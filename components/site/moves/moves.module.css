@@ -26,7 +26,7 @@
   align-items:center;gap:4px 10px;padding:6px 8px;border-radius:20px;background:var(--ov);color:var(--ov-ink);pointer-events:none}
 .top>*,.bar>*{pointer-events:auto}
 @container (max-width:560px){
-  .bar{left:6px;right:6px;bottom:6px;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"play scrub scrub" "steps . menus";padding:4px 6px;gap:0 8px;border-radius:18px}
+  .bar{left:6px;right:6px;bottom:6px;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"play scrub scrub" "steps steps menus";padding:4px 6px;gap:0 8px;border-radius:18px}
   .menuBtn{padding:0 8px}
 }
 .icon,.menuBtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;height:44px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ov-ink);font:800 15px/1 var(--sans);cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
@@ -34,7 +34,7 @@
 .icon svg{width:22px;height:22px}
 .menuBtn{gap:4px;padding:0 10px 0 12px}
 .chev{width:12px;height:12px;opacity:.75}
-.play{grid-area:play;background:var(--ov-ink);color:#14221d}
+.play{grid-area:play;justify-self:start;background:var(--ov-ink);color:#14221d}
 .icon:hover,.menuBtn:hover,.menuBtn[aria-expanded=true],.icon[aria-expanded=true]{background:var(--ov-hover)}
 .play:hover{background:#fff}
 .icon:disabled{opacity:.35;cursor:default;background:transparent}
