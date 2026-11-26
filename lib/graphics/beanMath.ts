@@ -41,7 +41,6 @@ export const BEAN_MATH={
  maxBrake:.31,       // rad, soft limit back (~18 degrees)
  maxBank:.38,        // rad, soft limit of the bank (~22 degrees; the 90 degree cut keeps its signed-off shape)
  leanRate:30,        // 1/s, critically damped hand-over of the lean to and from a kick or a touch (the rate the drive lean had)
- stepAccel:2,        // x g: a speed change faster than this is a cut in the input, not a push of the legs: it carries no lean
  leanFrom:.85,       // m/s of speed change under way (against the last pendulum time) before the body leans at all: about what
  leanFull:1.15,      //   one push of the legs delivers (3.55 m/s2 x .25 s); the full lean by this much. Scales with sqrt(size)
  supportSoft:.25,    // softness of the support dead zone (share of the support acceleration)
@@ -90,29 +89,29 @@ export const supportAccel=(reach:number)=>B.g*reach/B.com;
 const SUPPORT_FWD=supportAccel(.5*TRANSITION_STEP),SUPPORT_SIDE=supportAccel(B.hipHalf);
 
 /** 6.1 Dynamics-consistent lean and bank. One filtered acceleration vector from the root's own velocity:
- *    v_lp += (v - v_lp)(1 - e^(-dt/tau));  a1 = (v - v_lp) / tau        (exact lag, then its derivative: contains v x yawRate)
- *    a1 <- a1 / (1 + (|a1| / (mu g))^4)^(1/4)                            (traction: a boot cannot push harder than friction)
- *    a_f += (a1 - a_f)(1 - e^(-dt/tau))                                  (second exact lag: no one-frame step in the pose)
+ *    a_raw = (v - v_prev) / dt                                           (2D: contains the centripetal term v x yawRate)
+ *    a_raw <- a_raw / (1 + (|a_raw| / (mu g))^4)^(1/4)                   (traction: a boot cannot push harder than friction,
+ *                                                                          so a cut in the input, a one-frame speed step, carries no lean)
+ *    a_1 += (a_raw - a_1)(1 - e^(-dt/tau));  a_f += (a_1 - a_f)(1 - e^(-dt/tau))
+ *  Two exact first-order lags: a steady acceleration reads the same at 20, 30 and 60 fps, and the pose never steps.
  *  In the body frame, the legs supply up to g reach / h without a lean (reach = half a transition step fore-aft, the hip
  *  half-width sideways); the rest tilts the body along apparent gravity:
  *    pitch = k_p atan2(a_fwd', g),  roll = k_r atan2(a_side', g),  then theta_max tanh(theta / theta_max).
  *  The fore-aft lean is also sized by the speed change under way, dv = (v - v_avg) . forward, v_avg = v through a lag of one
  *  pendulum time: a tap to walking pace (dv ~ 1 m/s) is a push of the legs, a start to a run is a fall into the lean.
  *  Also holds the peak speed of the last pendulum time (state `peak`), which sizes a stop (stopDemand below).
- *  `live` false (a kick, a touch, a paused replay) feeds zero acceleration, so the lean eases out instead of freezing. */
+ *  `live` false feeds zero acceleration, so the lean eases out instead of freezing. */
 export function stepLeanBank(S:Float64Array,live:boolean,reset:boolean){
  const vx=S[MS.inx],vz=S[MS.inz],dt=S[MS.dt],yaw=S[MS.yaw],scale=S[MS.scale]; // inputs: root velocity (world m/s), frame time, rig yaw, world scale
- if(reset){S[MS.vx]=S[MS.sx]=S[MS.px]=vx;S[MS.vz]=S[MS.sz]=S[MS.pz]=vz;S[MS.ax]=S[MS.az]=S[MS.pitch]=S[MS.roll]=0;S[MS.peak]=Math.hypot(vx,vz);return;}
+ if(reset){S[MS.sx]=S[MS.px]=vx;S[MS.sz]=S[MS.pz]=vz;S[MS.vx]=S[MS.vz]=S[MS.ax]=S[MS.az]=S[MS.pitch]=S[MS.roll]=0;S[MS.peak]=Math.hypot(vx,vz);return;}
  if(dt<=0)return;
  const k=1-Math.exp(-dt/M.accelTau),top=M.traction*B.g;
- const jx=vx-S[MS.px],jz=vz-S[MS.pz],j=Math.hypot(jx,jz),free=M.stepAccel*B.g*dt;S[MS.px]=vx;S[MS.pz]=vz;
- if(j>free){const e=(j-free)/j;S[MS.vx]+=jx*e;S[MS.vz]+=jz*e;S[MS.sx]+=jx*e;S[MS.sz]+=jz*e;}
- S[MS.vx]+=(vx-S[MS.vx])*k;S[MS.vz]+=(vz-S[MS.vz])*k;
+ let ax=live?(vx-S[MS.px])/dt:0,az=live?(vz-S[MS.pz])/dt:0;S[MS.px]=vx;S[MS.pz]=vz;
+ const a0=Math.hypot(ax,az);
+ if(a0>1e-6){const q=a0/top,f=1/Math.sqrt(Math.sqrt(1+q*q*q*q));ax*=f;az*=f;}
+ S[MS.vx]+=(ax-S[MS.vx])*k;S[MS.vz]+=(az-S[MS.vz])*k; // a_1 (slots vx, vz)
+ S[MS.ax]+=(S[MS.vx]-S[MS.ax])*k;S[MS.az]+=(S[MS.vz]-S[MS.az])*k;
  const ks=1-Math.exp(-dt/PENDULUM_TIME);S[MS.sx]+=(vx-S[MS.sx])*ks;S[MS.sz]+=(vz-S[MS.sz])*ks;
- let ax=live?(vx-S[MS.vx])/M.accelTau:0,az=live?(vz-S[MS.vz])/M.accelTau:0;
- const a1=Math.hypot(ax,az);
- if(a1>1e-6){const q=a1/top,f=1/Math.sqrt(Math.sqrt(1+q*q*q*q));ax*=f;az*=f;}
- S[MS.ax]+=(ax-S[MS.ax])*k;S[MS.az]+=(az-S[MS.az])*k;
  const s=Math.sin(yaw),c=Math.cos(yaw),fwd=S[MS.ax]*s+S[MS.az]*c,side=S[MS.ax]*c-S[MS.az]*s;
  const m=Math.hypot(fwd/SUPPORT_FWD,side/SUPPORT_SIDE),f=m>1e-6?supportDeadZone(m)/m:0;
  const dv=Math.abs((vx-S[MS.sx])*s+(vz-S[MS.sz])*c)/Math.sqrt(scale),gate=smooth((dv-M.leanFrom)/(M.leanFull-M.leanFrom));
