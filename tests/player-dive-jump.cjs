@@ -45,6 +45,7 @@ function runScenario(name){
  r.dispose();return h.digest('hex');
 }
 if(process.argv.includes('--write-golden')){
+ setBeanMotion?.(false); // (Nov 26 2026) the golden is the previous motion, as the comparison below runs it: written with the switch on, it could never match
  const out={};for(const name of Object.keys(SCENARIOS))out[name]=runScenario(name);
  fs.mkdirSync(path.dirname(GOLDEN),{recursive:true});fs.writeFileSync(GOLDEN,JSON.stringify(out,null,1)+'\n');console.log('wrote',GOLDEN);process.exit(0);
 }

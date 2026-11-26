@@ -551,7 +551,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     P={...IDENTITY_PROFILE,...value};
     // Speed = step length x step rate, so at one speed the two multipliers trade off. Stride wins
     // half of cadence: at each role's own top speed a forward shows longer AND quicker steps.
-    strideScale=P.stride/Math.sqrt(P.cadence);stridePersonality=T.MathUtils.clamp(strideScale/Math.sqrt(P.height),.9,1.12);
+    // (Nov 26) Under the Froude gait the law already gives the faster, longer-legged forward the longer stride (v^.6, L^.7), so the
+    // profile's share must take cadence at FULL weight (speed = step length x rate) or the 'quicker' half is lost: with the
+    // half-weight above, fwd and def tied at 4.2 steps/s at their own top speeds (live: 6.4 against 5.9). Now 4.4 against 4.1,
+    // and the forward's stride is still the longer one. The old gait (?math=0) keeps strideScale.
+    strideScale=P.stride/Math.sqrt(P.cadence);stridePersonality=T.MathUtils.clamp(P.stride/P.cadence/Math.sqrt(P.height),.9,1.12);
     rootBase.copy(root.scale).divideScalar(profileScale);profileScale=P.height;root.scale.copy(rootBase).multiplyScalar(profileScale);
     applyShape();cacheBodyTransforms();
   };
@@ -696,6 +700,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   let travelHeading=0,travelRate=0;
   let feetKick=0,feetKickNow=0; // (Feet, batch C) kick progress last frame and this one: the plant step's time to contact
   const footYaw=[0,0]; // (Feet, batch C) each boot's world heading, held while it is planted
+  /** This frame's boot heading relative to the body (one rule for the sole solve and the heel-toe pivot arm): a planted boot keeps
+   *  its WORLD heading while the body turns over it and gives at +-.7 rad of `target`; a free boot eases to `target` by `ease`. */
+  const bootLocalYaw=(index:number,target:number,planted:boolean,ease:number,reset:boolean)=>{
+    let local=footYaw[index]-yaw;local-=6.283185307179586*Math.round(local/6.283185307179586);
+    if(reset||!(local>-1.3&&local<1.3))return target;
+    return planted?Math.max(target-.7,Math.min(target+.7,local)):local+(target-local)*ease;
+  };
   const footLocked=[false,false],lockBlend=[0,0],lastFootZ=[0,0],staggerSide=seed%2?1:-1;
   // planted: the boot stood still on the pitch last frame (gait/brake lock or grounded at rest), so its
   // next move must start from there. liftOff: the running replant is a lift-off blend onto the swing curve.
@@ -1104,13 +1115,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const airAllowed=!motion?.truckRiding&&!(motion?.travelMode&&motion.travelMode!=='walk')&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat&&motion?.shotStep===undefined&&motion?.juggle===undefined;
     const diveIn=airAllowed?motion?.dive:undefined,jumpIn=airAllowed?motion?.jump:undefined;
     const airJump=!initialized||!!motion?.resumePose;
-    if(diveIn){const p=T.MathUtils.clamp(diveIn.progress,0,1);if(diveFade===0||p<diveP-.3)diveLast=-1;diveP=p;diveDir=diveIn.dir<0?-1:1;diveH=T.MathUtils.clamp(diveIn.height??.5,0,1);diveFade=1;}
+    if(diveIn){(()=>{const p=T.MathUtils.clamp(diveIn.progress,0,1);if(diveFade===0||p<diveP-.3)diveLast=-1;diveP=p;diveDir=diveIn.dir<0?-1:1;diveH=T.MathUtils.clamp(diveIn.height??.5,0,1);diveFade=1;})();}
     else if(diveFade>0)diveFade=airJump||!airAllowed?0:Math.max(0,diveFade-dt/.15);
     if(jumpIn){const p=T.MathUtils.clamp(jumpIn.progress,0,1);if(jumpFade===0||p<jumpP-.3)jumpLast=-1;jumpP=p;jumpH=T.MathUtils.clamp(jumpIn.height,0,.8);jumpFade=1;}
     else if(jumpFade>0)jumpFade=airJump||!airAllowed?0:Math.max(0,jumpFade-dt/.15);
     if(diveIn){diveKind=diveIn.kind??'side';diveOut=diveIn.outcome??'catch';}
     const moveIn=airAllowed?motion?.move:undefined;
-    if(moveIn){const p=T.MathUtils.clamp(moveIn.progress,0,1);if(moveFade===0||moveIn.kind!==moveKind||p<moveP-.3)moveLast=-1;moveKind=moveIn.kind;moveP=p;moveSide=moveIn.side<0?-1:1;moveH=T.MathUtils.clamp(moveIn.height??.5,0,1);moveFade=1;}
+    if(moveIn){(()=>{const p=T.MathUtils.clamp(moveIn.progress,0,1);if(moveFade===0||moveIn.kind!==moveKind||p<moveP-.3)moveLast=-1;moveKind=moveIn.kind;moveP=p;moveSide=moveIn.side<0?-1:1;moveH=T.MathUtils.clamp(moveIn.height??.5,0,1);moveFade=1;})();}
     else if(moveFade>0)moveFade=airJump||!airAllowed?0:Math.max(0,moveFade-dt/.15);
     const diving=diveFade>0,jumping=jumpFade>0,signing=moveFade>0,airMove=signing&&AIR_MOVES.has(moveKind);
     skill.input(airAllowed?motion?.skill:undefined,dt,airJump||!airAllowed);const skilling=skill.active; // skill moves lane
@@ -1205,6 +1216,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     previousAction=action;
     contactOffsets[0].set(0,-.025,.405);contactOffsets[1].set(0,-.025,.405);
     if(action>0)contactOffsets[kickSide<0?0:1].set(strikeKind==='pass'?-kickSide*.21:0,.08,strikeKind==='pass'?.062:.32);
+    // (Nov 26) The toe-up pass pitches the boot ABOUT THE ANKLE: the contact centre is un-pitched here, so the ankle stays where the
+    // flat boot had it. Pitched about the contact centre (batch C) the ankle needed ~14 mm more reach than the leg has at the .65 m
+    // contact: the boot fell short of the ball and stalled at impact (tests/player-strike-contact.cjs: .31 against 2.4).
+    if(FEET&&action>0&&strikeKind==='pass'){const c=Math.cos(strike.pitch),n=Math.sin(strike.pitch);contactOffsets[kickSide<0?0:1].set(-kickSide*.21,.08*c+.062*n,.062*c-.08*n);}
     // One-shot reactions: the host drives progress; the rig fades a cleared reaction out over ~.15 s and
     // cross-fades a new one over the old, so a pose never snaps.
     const reactOK=!rideBase&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat&&motion?.shotStep===undefined&&motion?.juggle===undefined;
@@ -1329,7 +1344,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Kicking on the move: the non-kicking boot bears the weight, world-planted, stepping along with the body.
     const kickHold=(action>0||reactHold)&&motion?.juggle===undefined&&!hardReset;
     const supportIndex=skillSupport!==0&&action===0?(skillSupport<0?0:1):action>0||!reactHold?kickSide<0?1:0:(legMove&&moveReact?moveSide:reactKind==='thigh'?reactSide:prevSide)<0?1:0;
-    if(hardReset){replant[0]=replant[1]=0;stancePlanted[0]=stancePlanted[1]=false;footLocked[0]=footLocked[1]=false;lockBlend[0]=lockBlend[1]=0;plantSide=0;plantTimer=0;brakeHold=0;planted[0]=planted[1]=liftOff[0]=liftOff[1]=false;kickSupport=-1;}
+    if(hardReset){(()=>{replant[0]=replant[1]=0;stancePlanted[0]=stancePlanted[1]=false;footLocked[0]=footLocked[1]=false;lockBlend[0]=lockBlend[1]=0;plantSide=0;plantTimer=0;brakeHold=0;planted[0]=planted[1]=liftOff[0]=liftOff[1]=false;kickSupport=-1;})();}
     else if(busy){
       // A touch takes over the touching leg (both for keep-ups); a boot on the ground leaves from where it
       // stands (blended, never popped). The other leg keeps bearing weight on its gait/kick-support locks.
@@ -1338,14 +1353,14 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     }
     if(hardReset||busy)recoveryRemaining=0;
     else if(dt>0)recoveryRemaining=Math.max(0,recoveryRemaining-dt);
-    if(finishedStrike&&!hardReset&&flowingBody&&receive===0&&speed<.8){
+    if(finishedStrike&&!hardReset&&flowingBody&&receive===0&&speed<.8){(()=>{
       // At low speed, land the striking foot into a short next step rather than returning it
       // straight underneath the hip. Running already has a recovery stride;
       // forcing a second one would interrupt its support transfer.
       const i=strikeFoot<0?0:1,lead=Math.min(speed*.08,.18);
       recoveryRemaining=.18;
       stepFoot(i,x+Math.sin(yaw)*lead*ws,z+Math.cos(yaw)*lead*ws,yaw,strikeFoot*.14,.14,.18);
-    }
+    })();}
     // After the kick the support boot hands over to the gait where it stands: a planted boot stays planted
     // (the gait lock or a lift-off blend takes it from there), a boot mid re-step lands first.
     if(kickSupport>=0&&!(kickHold&&kickSupport===supportIndex)&&replant[kickSupport]===0&&recoveryRemaining===0){
@@ -1388,7 +1403,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // leg reach, so the reach clamp dragged a nominally planted foot across the pitch.
     const brakeStep=T.MathUtils.clamp(.09+.03*(P.weight/P.agility-1),.075,.12),frontReach=.26+.04*P.weight;
     const travelX=distance>.00001?dx/distance:Math.sin(yaw),travelZ=distance>.00001?dz/distance:Math.cos(yaw);
-    if(!braking&&!footLocked[0]&&!footLocked[1]&&plantSide===0&&anticipates&&!busy&&brakeNow>.45&&speed>.7){
+    if(!braking&&!footLocked[0]&&!footLocked[1]&&plantSide===0&&anticipates&&!busy&&brakeNow>.45&&speed>.7){(()=>{
       predictStop(x,z,travelX,travelZ,frontReach);
       for(let i=0;i<2;i++){
         const side=i===0?-1:1,front=i===brakeFront,lz=front?frontReach:-.08;
@@ -1399,7 +1414,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
           else stepFoot(i,stopX,stopZ,yaw,side*.128+lz*gaitSide,lz*gaitFwd,brakeStep);
         }else stepFoot(i,stopX,stopZ,yaw,side*.128+lz*gaitSide,lz*gaitFwd,brakeStep);
       }
-    }else if(braking&&(brake<.2||drive>.4&&speed>1)){for(let i=0;i<2;i++)releaseFoot(i);
+    })();}else if(braking&&(brake<.2||drive>.4&&speed>1)){for(let i=0;i<2;i++)releaseFoot(i);
       // Maths phase 1: the closing step of a stop lands with a small settle of the body (squash spring), not a dead stand.
       if(MA&&!lite&&speed<.6){squashV-=BMA_settleSquash;squashActive=true;}}
     else if(braking&&replant[0]===0&&replant[1]===0&&speed>.4){
@@ -1437,7 +1452,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(referenceShot>0)sampleMotionReference('shot',kick,referencePose,6);
     const crouch=(Math.max(defensive,motion?.keeper??0)*.07+readyBlend*.05)*P.crouch+compact*.025+backpedal*.02;
     const effort = amount*(1-.8*action)*(1-.35*receive);
-    const hipLead=M2?T.MathUtils.clamp(turn*BM.hipLead,-BM.hipLeadMax,BM.hipLeadMax)*amount*(1-action)*(1-receive):0;
+    // (Nov 26) The hips lead a turn only while travelling forwards. Turning out of a backpedal into a chase, the pelvis yaw swung
+    // the hip ~3 cm away from the boot being released, past the leg's reach: the whole boot popped 1-2 cm up in the lift-off
+    // frame (scripts/audit-motion-study.cjs retreat-chase, .021 against the .006 budget; live .005).
+    const hipLead=M2?T.MathUtils.clamp(turn*BM.hipLead,-BM.hipLeadMax,BM.hipLeadMax)*smooth((gaitFwd-.4)/.4)*amount*(1-action)*(1-receive):0;
     const lb=motion?.leanBoost??0,bank = (mathS[MS_roll]*(1+.6*lb)*mathW+T.MathUtils.clamp(turn*speed*.055*(1+.6*lb), -.18-.1*lb, .18+.1*lb)*(1-mathW))*effort;
     const coilAmplitude=(.11+.08*sprint)*(1-.6*shuffle)*(1-.7*backpedal)*effort;
     const coil=Math.sin(phase-.25)*coilAmplitude;
@@ -1505,7 +1523,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       -bank-cutLean-agilityFlow*.25 + chestSway - sideways*.085*shuffle + weightShift*.045 - turnBalance*.35 - kickSide*.07*action + plantSide*.16*plantBlend);
     head.rotation.y = reduced ? 0 : (M2?T.MathUtils.clamp(turn*BM.headLead,-BM.headLeadMax,BM.headLeadMax):T.MathUtils.clamp(turn*.25,-.25,.25))*amount + Math.sin(time*.7+seed)*.05*(1-amount);
     head.rotation.x = -lean*.72 - .02*effort + .04*receive - .06*backpedal - .05*readyBlend*(1-amount) - (reduced?0:Math.sin(phase*2-.4)*.012*effort);
-    if(action>0){
+    if(action>0){(()=>{
       const load=strike.load*action;
       const hipDrive=strike.drive*action,chestDrive=smooth((kick-.26)/.3)*(1-smooth((kick-.78)/.22))*action;
       const strength=strikeKind==='shot'?1+(motion?.shotPower??0)*.25:strikeKind==='loft'?.8:.5;
@@ -1513,7 +1531,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       pelvis.rotation.y+=kickSide*(-.22*load+.22*hipDrive)*strength+approach*.22*load;
       torso.rotation.y+=kickSide*(-.32*load+.4*chestDrive)*strength;
       torso.rotation.x+=.14*chestDrive*strength;
-    }
+    })();}
 
     torso.rotation.x+=referencePose[0]*referenceRun+referencePose[6]*referenceShot;
     torso.rotation.y+=referencePose[1]*referenceRun+referencePose[7]*referenceShot*kickSide;
@@ -1779,7 +1797,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         const heel=-.38+.24*run,off=.5+.2*run;
         gaitToe=(stance?heel*(1-smooth(t/.22))+off*smooth((t-.55)/.45):off*(1-smooth(t/.4))+heel*smooth((t-.6)/.4))*feetGait;
         // Ankle = pivot + R(pitch)·(pivot → ankle): arm .12 m to the ball of the foot, −.06 m to the heel, sole .08 m below.
-        const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe);footY+=arm*sn-.08*vc;footZ+=.08*sn+arm*vc;
+        const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe),reach=(.08*sn+arm*vc)*P.legs;footY+=(arm*sn-.08*vc)*P.legs; // the boot is scaled with the leg
+        // (Nov 26) The arm points along the BOOT, which keeps its world heading while the body turns over it (up to .7 rad off the
+        // body's): along the body's heading the pivot slid up to 12 mm a frame in a cut (planted support drift, motion study).
+        const ly=bootLocalYaw(index,openingSide*opening*.25+side*(.045+.1*compact)+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
+        footX+=reach*Math.sin(ly);footZ+=reach*Math.cos(ly);
       }
       // Targets are yaw-aligned; solve in the pitched/rolled pelvis frame so soles stay on the pitch.
       footTarget.set(footX+side*.108,footY,footZ).applyQuaternion(inversePelvis);
@@ -1819,12 +1841,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         if(FEET){
           // A planted boot keeps its WORLD heading while the body turns over it (no spin on the spot; it gives at ±.7 rad);
           // a free boot eases to the travel direction. Then the authored foot yaw / roll of a skill move or reaction.
-          const target=soleYaw+feetCut;let local=footYaw[index]-yaw;local-=6.283185307179586*Math.round(local/6.283185307179586);
-          if(hardReset||!(local>-1.3&&local<1.3))local=target;
           // In the air the boot turns to its new line; a free boot on the grass only creeps there (never a spin on the spot).
           // An authored (reacting) boot follows the body at once: its yaw is the move's, even through a spin.
-          else if(lockWeight<.5)local+=(target-local)*Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW);
-          else local=Math.max(target-.7,Math.min(target+.7,local));
+          const local=bootLocalYaw(index,soleYaw+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
           footYaw[index]=yaw+local;soleYaw=local+reactYaw;
         }
         soleTarget.setFromEuler(soleEuler.set(solePitch,soleYaw,(freeAnkle?side*.055*swing*effort*smooth((shownFeet[index].y-.13)/.08):0)+reactRoll,'YXZ'));
@@ -1892,7 +1911,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       else head.rotation.z=0;
       if(kind==='head'){head.rotation.x-=.2*tap;pelvis.position.y+=.045*tap;torso.rotation.x-=.07*tap;}
     }else head.rotation.z=reduced?0:-torso.rotation.z*.18;
-    if(SKY_W.trap>0&&motion?.skyTrap===2){const w=SKY_W.trap*skyAmp;torso.rotation.x-=.28*w;pelvis.position.y-=.03*w;arms[0].shoulder.rotation.z-=.3*w;arms[1].shoulder.rotation.z+=.3*w;}
+    if(SKY_W.trap>0&&motion?.skyTrap===2){(()=>{const w=SKY_W.trap*skyAmp;torso.rotation.x-=.28*w;pelvis.position.y-=.03*w;arms[0].shoulder.rotation.z-=.3*w;arms[1].shoulder.rotation.z+=.3*w;})();}
     if(skyWind>0)torso.rotation.x-=.16*skyWind;
     }
     // Only involved, nearby actors track the ball. No scene queries or extra loops.
@@ -1959,11 +1978,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       for(let i=0;i<2;i++){const side=i===0?-1:1;legs[i].hip.rotation.set(-1.4,0,side*.1);legs[i].knee.rotation.x=1.35;legs[i].ankle.rotation.x=.05;arms[i].shoulder.rotation.set(-.4,0,side*.18);arms[i].elbow.rotation.x=-.65;}
     })();
     if(!motion?.truckRiding){wasTruckRiding=false;truckPreviousSpeed=0;truckLean=0;truckSway=0;truckPhase=0;}
-    if(motion?.travelMode==='moped'&&(motion.mopedStand??0)>0){
+    if(motion?.travelMode==='moped'&&(motion.mopedStand??0)>0){(()=>{
       // The bean's round body and noodle legs sit ~17 cm lower on the saddle than the classic legs: lift further.
       const stand=motion.mopedStand!;pelvis.position.y+=(root.userData.beanBody?.79:.62)*stand;torso.rotation.x*=1-stand;head.rotation.x*=1-stand;
       for(let i=0;i<2;i++){const side=i===0?-1:1;legs[i].hip.rotation.x*=1-stand;legs[i].knee.rotation.x*=1-stand;legs[i].ankle.rotation.x*=1-stand;arms[i].shoulder.rotation.x*=1-stand;arms[i].shoulder.rotation.z=side*1.1*stand;arms[i].elbow.rotation.x*=1-stand;}
-    }
+    })();}
     for(let index=0;index<arms.length;index++){
       const arm=arms[index],side=index===0?-1:1,detail=flowingBody&&!reduced?amount*(1-.7*action):0;
       const follow=Math.sin(phase+(1-index)*Math.PI-.65),channel=14+index*4;
@@ -2084,7 +2103,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       }
     })();
     if(motion?.job||jobW>0)poseJob(motion?.job,dt,time,reduced,amount,sprint);
-    if(motion?.wallSplat){pelvis.position.set(0,.94,0);pelvis.rotation.set(0,0,0);torso.rotation.set(0,0,0);head.rotation.set(0,0,0);for(let i=0;i<2;i++){const side=i===0?-1:1;arms[i].shoulder.rotation.set(0,0,side*2);arms[i].elbow.rotation.x=-.12;legs[i].hip.rotation.set(0,0,side*.5);legs[i].knee.rotation.x=.1;legs[i].ankle.rotation.x=0;}}
+    if(motion?.wallSplat){(()=>{pelvis.position.set(0,.94,0);pelvis.rotation.set(0,0,0);torso.rotation.set(0,0,0);head.rotation.set(0,0,0);for(let i=0;i<2;i++){const side=i===0?-1:1;arms[i].shoulder.rotation.set(0,0,side*2);arms[i].elbow.rotation.x=-.12;legs[i].hip.rotation.set(0,0,side*.5);legs[i].knee.rotation.x=.1;legs[i].ankle.rotation.x=0;}})();}
     // Gait-specific spine coupling. The carrier still owns balance/action lean;
     // the waist and ribcage articulate independently without disturbing leg IK.
     const spineEffort=flowingBody?effort*(1-action)*(1-receive)*(1-brake):0;
@@ -2189,14 +2208,14 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       for(let i=0;i<breathMeshes.length;i++){const m=breathMeshes[i];m.scale.set(r,s,r);m.updateMatrix();}
       breathOn=breath!==0;
     }
-    if(squashActive){
+    if(squashActive){(()=>{
       if(dt>0){
         const steps=Math.min(6,Math.ceil(dt*60-1e-9)),h=dt/steps;
         for(let i=0;i<steps;i++){squashV+=(-SQUASH_STIFFNESS*squashX-SQUASH_DAMPING*squashV)*h;squashX+=squashV*h;}
       }
       if(Math.abs(squashX)<2e-4&&Math.abs(squashV)<3e-3){squashX=squashV=0;squashActive=false;torso.scale.copy(torsoBase);}
       else{const s=1+T.MathUtils.clamp(squashX,-.22,.25),r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);}
-    }
+    })();}
     // Body mechanics A: each run plant squashes the bean a little and the flight stretches it (in step with the bob; no spring).
     const stepSq=M2&&flowingBody&&!lite&&!sample&&!motion?.zipline?-BM.stepSquash*Math.cos(phase*2-Math.PI*2*duty)*runGait*run*effort*(1-brake)*(1-action):0;
     if(stepSq!==0||stepSqOn){const s=1+T.MathUtils.clamp(squashX,-.22,.25)+stepSq,r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);stepSqOn=stepSq!==0;}
