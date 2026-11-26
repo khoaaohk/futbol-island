@@ -25,7 +25,8 @@ const STORAGE_KEY='futbol-island-customization-v1';
 type View='front'|'side'|'behind'|'top';
 const SPEEDS=[.25,.5,1] as const;
 const VIEWS:View[]=['front','side','behind','top'];
-const HOUSE:CharacterCustomization={...DEFAULT_CUSTOMIZATION};
+// Owner Nov 26 2026: the house bean wears no hair and no hat in the viewer (the brown cap hid the head's shape and tilt).
+const HOUSE:CharacterCustomization={...DEFAULT_CUSTOMIZATION,hair:'none',headwear:'none'};
 function savedLook():{look:CharacterCustomization;own:boolean}{
  // Read-only on purpose: loadCustomization() would SAVE a random look for a first-time visitor.
  try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)return {look:sanitizeLook(JSON.parse(raw)),own:true};}catch{/* private mode or bad JSON */}
