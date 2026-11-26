@@ -1576,7 +1576,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // boot's contact point stays on its spot.
       let gaitToe=0;
       if(feetGait>0){
-        const heel=-.3+.18*run,off=.42+.25*run;
+        const heel=-.38+.24*run,off=.5+.2*run;
         gaitToe=(stance?heel*(1-smooth(t/.22))+off*smooth((t-.55)/.45):off*(1-smooth(t/.4))+heel*smooth((t-.6)/.4))*feetGait;
         // Ankle = pivot + R(pitch)·(pivot → ankle): arm .12 m to the ball of the foot, −.06 m to the heel, sole .08 m below.
         const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe);footY+=arm*sn-.08*vc;footZ+=.08*sn+arm*vc;
