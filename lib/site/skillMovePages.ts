@@ -97,7 +97,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['you want quicker, lighter feet.','quieres pies más rápidos y ligeros.']},
  {slug:'around-the-world',move:null,solo:'aroundWorld',badges:['soft'],name:'Around the world',es:'Vuelta al mundo',level:'advanced',group:'juggling',status:'built',
   use:['your keep-ups are steady and you want a challenge.','tus dominadas ya salen y quieres un reto.']},
- {slug:'crossover',move:null,trick:'crossover',badges:['soft'],name:'Crossover',es:'Cruce',level:'advanced',group:'juggling',status:'later',note:'rig: the knee points forward (L4), small circle (L6)',
+ {slug:'crossover',move:null,solo:'crossover',badges:['soft'],name:'Crossover',es:'Cruce',level:'advanced',group:'juggling',status:'built',note:'rig: the knee points forward (L4), small circle (L6); the circle reads from Front',
   use:['around the world is easy with both feet.','la vuelta al mundo ya te sale con los dos pies.']},
  {slug:'neck-stall',move:null,trick:'neckStall',badges:['soft'],name:'Neck stall',es:'Balón en la nuca',level:'advanced',group:'juggling',status:'later',note:'soft ball first',
   use:['you want to test your balance and soft control.','quieres probar tu equilibrio y tu control.']},

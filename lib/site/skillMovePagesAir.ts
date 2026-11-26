@@ -112,6 +112,7 @@ const atw:MovePage={
  links:[
   {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'Get to 20 of these first.'},
   {path:P('toe-bounce'),name:'Toe bounce',line:'The rung before: quick, low touches.'},
+  {path:P('crossover'),name:'Crossover',line:'The next rung: the other leg circles the ball.'},
   {path:P('toe-flick-up'),name:'Pull-back toe flick',line:'Start the trick without your hands.'},
   WEAK,CHALLENGE,GAME],
  play:{line:'On Futbol Island the freestyler Teo does around the world on the court, and your own player circles the ball once near the end of a juggling run when you use the Juggle ball button.',
@@ -217,4 +218,29 @@ const bounce:MovePage={
   where:'Find the arcade room and play Keepy-Uppy Beat: keep to the beat with both feet. Then walk to the freestyle court and watch Zuri. The line under her name says TOE TAPS when she plays them.'},
  poster:{src:'/moves/toe-bounce/poster.webp',width:1280,height:800,alt:'A bean player taps the ball below knee height from one foot to the other, with a line showing how high the ball goes'},
 };
-export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder,stall,bounce];
+const crossover:MovePage={
+ slug:'crossover',move:null,solo:'crossover',path:P('crossover'),name:'Crossover',
+ title:'Crossover Soccer Trick: Circle the Ball With Your Other Leg',
+ h1:'How to do a crossover',
+ desc:'The crossover for kids: tap the ball up, then circle it with your OTHER leg and touch it again before it lands. Six steps in slow-motion 3D, mistakes and a drill.',
+ answer:'To do a crossover, tap the ball straight up to about waist height and put that foot down to stand on. While the ball is in the air, swing your other leg in one quick circle around it: out, over the top and back down. Then touch the ball up again with your first foot before it lands. It is a hard trick: learn around the world first.',
+ facts:{who:'',foot:'Laces, the other leg circles',best:'Around the world is easy for you'},
+ when:{intro:'The crossover is a freestyle trick, the next step after around the world. Be honest about it: it will not beat a defender and you will not use it in a match. What it trains is balance while your weight swaps from one leg to the other, quick feet, and exact control of how high you send the ball.',
+  items:['When around the world works most of the time with your best foot. The crossover uses the same circle with the other leg.','As a challenge at the end of practice, when your touch is already warm.','To train weight changes: you stand on one leg, then the other, faster than in any keep-up.','To train coordination: one leg touches while the other leg circles, a bit like the quick feet of a stepover.','Practise on grass or another soft surface, never on concrete or when your legs are tired. You are on one leg and can slip.']},
+ mistakes:['Kicking the set-up touch forward. The ball has to go straight up, or your other leg cannot get round it.','Keeping the touching foot in the air. Put it down straight away: it is your standing leg for the circle.','A big, slow circle. Keep the circle small and close to the ball, led by your knee.','Looking at your legs. Watch the ball the whole time.','Trying it before around the world is steady. Learn that first, on both feet.'],
+ drill:{name:'Cross without the ball',setup:'Grass or a soft surface, one ball each, inside a square of four cones. Start with no ball at all.',
+  steps:['Stand on your right leg and draw five quick circles in the air with your left foot. Then stand on your left and circle with your right.','Now swap legs: put your right foot down, lift your left and circle once. Do it five times, slowly.','Hold the ball, drop it, tap it up once with your first foot, circle with the other leg and catch the ball in your hands.','Last, tap, circle, touch it again. Count clean ones: 1 in 10 tries is a good first week, then 3, then 5.'],
+  coach:'Watch the first foot: if it lands quickly after the set-up touch, the circle has a leg to stand on. Most misses come from standing on the wrong leg.',
+  map:square([{x:214,y:64,t:'Cone square',big:true},{x:214,y:80,t:'on grass'},{x:166,y:126,t:'You',big:true},{x:30,y:84,t:'Straight up,'},{x:30,y:100,t:'other leg circles'},{x:30,y:150,t:'Count clean ones:'},{x:30,y:166,t:'1 in 10, then 3'}],
+   'Drill set-up: a small square of four cones on grass with the player in the middle and the ball in front. An arrow shows the ball going straight up before the other leg circles it.')},
+ history:[],sources:[],
+ links:[
+  {path:P('around-the-world'),name:'Around the world',line:'The rung before: the same circle with the touching foot.'},
+  {path:P('alternating-keep-ups'),name:'Alternating-feet keep-ups',line:'Steady touches with both feet come first.'},
+  {path:P('step-over'),name:'Step-over',line:'A match move that also circles the ball with quick feet.'},
+  WEAK,CHALLENGE,GAME],
+ play:{line:'On Futbol Island the freestyler Teo plays crossovers on the freestyle court, between his around the worlds.',
+  where:'Walk to the freestyle court and watch Teo from a few steps away. When the line under his name says CROSSOVER, watch his other leg go round the ball, then try it on grass at home.'},
+ poster:{src:'/moves/crossover/poster.webp',width:1280,height:800,alt:'A bean player swings the other leg around the ball in the air in a crossover, with a line showing how high the ball goes'},
+};
+export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder,stall,bounce,crossover];
