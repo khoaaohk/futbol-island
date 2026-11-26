@@ -216,7 +216,7 @@ export default function SkillMoveViewer({move,onClose,labels}:{move:SkillMove;on
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
   const tick=(time:number)=>{
-   raf=0;if(!awake())return;const t0=performance.now();const dt=Math.min(.1,(time-last)/1000);last=time;slot=t0;
+   raf=0;if(!awake())return;const t0=performance.now();void time;/* one clock for dt (wake() seeds `last` from performance.now; the rAF stamp can sit behind it, e.g. after CPU throttling, which gave dt < 0 and a move stuck at its end, drawing forever) */const dt=Math.max(0,Math.min(.1,(t0-last)/1000));last=t0;slot=t0;
    if(playingNow){const md=dt*rate;
     if(p<1)seekTo(p+md/spec.seconds);
     else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=MAX_PLAYS){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
