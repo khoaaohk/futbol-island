@@ -32,7 +32,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender is about to block your pass or cross.','un defensa está a punto de taparte el pase o el centro.']},
  {slug:'step-over',move:'stepover',name:'Step-over',es:'Bicicleta',level:'beginner',group:'feints',status:'built',
   use:['a defender stands square in front of you, waiting.','un defensa te espera de frente, quieto.']},
- {slug:'drag-back',move:'dragBack',name:'Drag-back',es:'Arrastre hacia atrás',level:'beginner',group:'turns',status:'next',
+ {slug:'drag-back',move:'dragBack',name:'Drag-back',es:'Pisada hacia atrás',level:'beginner',group:'turns',status:'built',
   use:['a defender blocks the way and you need to go back.','un defensa te cierra el camino y tienes que volver.']},
  {slug:'inside-cut',move:'insideCut',name:'Inside cut',es:'Recorte hacia dentro',level:'beginner',group:'cuts',status:'next',
   use:['a defender runs beside you and the middle is open.','un defensa corre a tu lado y el centro está libre.']},
@@ -143,8 +143,38 @@ const stepOver:MovePage={
   where:'Join a live game on one of the island’s pitches, get the ball and run at a defender, then tap Trick (without holding Sprint): your player does a step-over. Tap again for La Croqueta.'},
  poster:{src:'/moves/step-over/poster.webp',width:1280,height:800,alt:'A bean player swings one foot over the ball in a step-over'},
 };
+const dragBack:MovePage={
+ slug:'drag-back',move:'dragBack',path:`${MOVES_HUB_PATH}/drag-back`,name:'Drag-back',
+ title:'How to Do a Drag-Back: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do a drag-back',
+ desc:'The drag-back for kids: rest your sole on the ball, roll it back as the defender tackles, then turn away. Six steps, a 3D player, mistakes and a drill.',
+ answer:'To do a drag-back, stop the ball by resting the sole of your foot on top of it, then roll it back toward you, under your body. The defender’s tackle lands where the ball used to be. Then turn and take the ball away the other way, into the space you just made.',
+ facts:{who:'Ferenc Puskás, 1953',foot:'Sole of the foot',best:'A defender lunges in'},
+ when:{intro:'Use the drag-back when a defender rushes in to tackle you, or when the way ahead is blocked and you need to change direction without losing the ball.',
+  items:['A defender stretches a leg in to win the ball. Pull it back and their foot meets thin air.','You are dribbling forward and the way ahead is closed. Drag it back, turn, and pass to a teammate behind you.','Near goal, a defender throws themselves in front of your shot. Drag the ball back, let them slide past, then shoot.','In futsal and small games on a hard court, the sole is the safest way to keep the ball when space is tight.','Do not use it when a defender is right behind you or at your side: pulling the ball back rolls it straight to them. Shield the ball instead.']},
+ mistakes:['Stamping on the ball. Press too hard and the ball stops dead or squirts out. Rest the sole on top and roll it.','Doing it too early. If the defender is still far away, they just stop and wait. Do it when they commit to the tackle.','Pulling it too far. Roll it back about one step, so it stays under your body and you can reach it again.','Leaning back. Keep your weight over your standing foot, knee bent, or you fall over as the ball rolls.','Not looking up after it. The space and your teammates are behind you now, so look before you go.'],
+ drill:{name:'Beat the tackle line',setup:'Three cones in a row make a tackle line. A partner with no ball stands just behind it. You start at a cone gate 10 yards away, with a ball.',
+  steps:['Dribble toward the tackle line with small touches.','When your partner steps forward and reaches for the ball, put your sole on top and roll it back.','Turn away and dribble back through your start gate, fast.','Start with your partner only pretending to tackle. When it feels easy, they really try to touch the ball. Do five with each foot.'],
+  coach:'Look at the standing foot. If it is bent and right under the body, the player stays balanced and turns quickly.',
+  map:{cones:[[110,94],[150,94],[190,94],[118,200],[182,200]],defenders:[[150,62]],player:[150,188],ball:[150,174],
+   paths:[{d:'M150 170 L150 124',kind:'dribble'},{d:'M150 74 L150 104',kind:'fake'},{d:'M146 122 C132 128 126 152 134 180',kind:'move',head:'M127 172 L134 186 L142 173'}],
+   labels:[{x:202,y:99,t:'Tackle line',big:true},{x:166,y:58,t:'Partner',big:true},{x:194,y:206,t:'Start',big:true},{x:24,y:66,t:'Partner'},{x:24,y:82,t:'reaches in'},{x:24,y:146,t:'Drag back,'},{x:24,y:162,t:'turn and go'}],
+   alt:'Drill set-up: a start gate at the bottom, a line of three cones in the middle and a partner behind it. The player dribbles up, the partner reaches in, the player drags the ball back, turns and dribbles back through the start gate.'}},
+ history:['The drag-back is tied to one famous goal. On 25 November 1953 Hungary played England at Wembley Stadium in London. In the 24th minute the Hungarian captain, Ferenc Puskás, had the ball close to goal when the England captain, Billy Wright, came in to tackle him.','Puskás pulled the ball back with the sole of his boot, so Wright’s tackle found only empty space, and then Puskás scored. Hungary won the match 6 to 3. Puskás did not invent the drag-back, but that goal made it famous.'],
+ sources:[{name:'Wikipedia: Match of the Century (1953 England v Hungary)',url:'https://en.wikipedia.org/wiki/Match_of_the_Century_(1953_England_v_Hungary_football_match)'}],
+ links:[
+  {path:'/learn/soccer-terms/shielding',name:'What is shielding?',line:'Keep your body between the defender and the ball.'},
+  {path:'/learn/soccer-terms/tackle',name:'What is a tackle?',line:'What the defender is trying to do, and how to beat it.'},
+  {path:'/learn/futsal-for-kids',name:'Futsal for kids',line:'The small-court game where the sole of the foot is used all the time.'},
+  {path:'/learn/soccer-drills/turn-and-go',name:'Turn and go drill',line:'Practise sharp turns and the burst away.'},
+  {path:'/learn/soccer-drills/toe-taps-and-foundations',name:'Toe taps and foundations',line:'Sole touches that make the drag-back easy.'},
+ ],
+ play:{line:'On Futbol Island your player does the drag-back in live island matches, where it is called the pull-back.',
+  where:'Join a live game on one of the island’s pitches and get the ball. As a defender comes in, hold the stick back, away from the goal you are attacking, and tap Trick: your player pulls the ball back with the sole.'},
+ poster:{src:'/moves/drag-back/poster.webp',width:1280,height:800,alt:'A bean player rolls the ball back with the sole of the boot in a drag-back'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

@@ -212,7 +212,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     spec:{label:'Drag-back',group:'dribble',seconds:1.1,phases:[.14,.34,.6],contacts:[{p:.26,leg:'s',surface:'sole'},{p:.46,leg:'s',surface:'sole'}],priority:1,ball:true,
       teach:'Sole on top, pull it back: the defender\'s tackle hits nothing.',
       history:'Ferenc Puskás\'s drag-back beat England captain Billy Wright at Wembley in 1953 (England 3–6 Hungary).',
-      trigger:'A defender lunges in, or the carrier needs to change direction.'},
+      trigger:'A defender lunges in, or the carrier needs to change direction.',
+      steps:[
+        {p:0,name:'Dribble in close',say:'Dribble toward the defender with small touches, the ball close to your foot, so you can stop it at any moment.',show:.06},
+        {p:.12,name:'Lift your foot',say:'Stop running. Your standing foot takes all your weight while you lift your other foot up above the ball.',show:.2},
+        {p:.22,name:'Sole on top',say:'Put the sole of your boot on top of the ball, toes up a little. Do not stamp on it: just rest it there and start to roll.',show:.27},
+        {p:.4,name:'Roll it back',say:'Pull the ball back under your body with the sole, your weight moving back over your standing leg. The tackle hits nothing.',show:.45},
+        {p:.5,name:'Turn',say:'Turn your hips and head away from the defender and swing round to face the other way, the ball still close.',show:.6},
+        {p:.7,name:'Go the other way',say:'Push the ball into the space behind you and run after it, keeping your body between the defender and the ball.',show:.86},
+      ]},
     hold:[0,1,.62,1,.66,0],
     s:{w:[0,0,.1,0,.14,1,.62,1,.72,0],x:[.14,.12,.26,PIN,.46,PIN,.58,.14],z:[.14,0,.2,.22,.26,PIN,.46,PIN,.58,.04],lift:[.14,0,.2,.44,.26,PIN,.46,PIN,.53,.2,.6,0],toe:[.14,0,.22,-.3,.46,-.3,.58,0],
       // (Feet) the sole sits on top with the boot a little open (the natural angle for a roll back)
