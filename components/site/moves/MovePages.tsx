@@ -70,7 +70,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
   <JsonLd data={es?esLd(ld):ld}/>
   <Intro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}/>
   <Section id="watch" title={t.watch(page.name,fem)}>
-   <MoveViewerLauncher move={page.move} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es}/>
+   <MoveViewerLauncher move={page.move} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
   </Section>
   <Section id="steps" title={t.steps}>
    <ol className={m.steps}>{steps.map(x=><li key={x.name} className={m.step}>
