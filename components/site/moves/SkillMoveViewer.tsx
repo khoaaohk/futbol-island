@@ -298,9 +298,33 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
   else if(e.key===']'){const i=SPEEDS.indexOf(speed as typeof SPEEDS[number]);setSpeed(SPEEDS[Math.min(SPEEDS.length-1,i+1)]);}
   else if(e.key==='r'||e.key==='R'){api.current?.replay();}
   else if(e.key==='+'||e.key==='='){api.current?.zoom(.85);}else if(e.key==='-'){api.current?.zoom(1.18);}
-  else if(e.key==='Escape'){onClose();}
+  else if(e.key==='f'||e.key==='F'){toggleFull();}
+  else if(e.key==='Escape'){if(full)exitFull();else onClose();}
  };
  useEffect(()=>{root.current?.focus({preventScroll:true});},[]);
+ // Full screen (Nov 26 2026: on a phone held sideways the page's sticky header + side nav covered most of the viewer). The
+ // Fullscreen API on the viewer itself where it exists; else (iPhone Safari has no element full screen) the viewer is pinned over
+ // the page with position:fixed and the page's scroll is locked. Esc, the button or F leave it; focus stays on the button. The
+ // stage's ResizeObserver re-fits the camera to the new frame, so rotating the phone in full screen re-frames too. No extra frames:
+ // the loop only draws when it already would.
+ const [full,setFull]=useState(false);const fullBtn=useRef<HTMLButtonElement>(null),pinned=useRef(false);
+ type FsDoc=Document&{webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>void};type FsEl=HTMLElement&{webkitRequestFullscreen?:()=>void};
+ const fsEl=()=>document.fullscreenElement??(document as FsDoc).webkitFullscreenElement??null;
+ const pin=(on:boolean)=>{pinned.current=on;document.documentElement.classList.toggle(s.fullLock,on);setFull(on);};
+ const enterFull=()=>{const el=root.current as FsEl|null;if(!el)return;
+  try{if(el.requestFullscreen){el.requestFullscreen({navigationUI:'hide'}).catch(()=>pin(true));return;}if(el.webkitRequestFullscreen){el.webkitRequestFullscreen();return;}}catch{/* refused: pin instead */}
+  pin(true);};
+ const exitFull=()=>{if(pinned.current){pin(false);}else if(fsEl()){const d=document as FsDoc;if(d.exitFullscreen)d.exitFullscreen().catch(()=>{});else d.webkitExitFullscreen?.();}
+  requestAnimationFrame(()=>fullBtn.current?.focus({preventScroll:true}));};
+ const toggleFull=()=>{if(full)exitFull();else enterFull();};
+ useEffect(()=>{
+  const sync=()=>{if(pinned.current)return;setFull(fsEl()===root.current);requestAnimationFrame(()=>fullBtn.current?.focus({preventScroll:true}));};
+  document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
+  return()=>{document.removeEventListener('fullscreenchange',sync);document.removeEventListener('webkitfullscreenchange',sync);
+   // closing the viewer while full: leave full screen and unlock the page
+   document.documentElement.classList.remove(s.fullLock);if(fsEl()&&fsEl()===root.current){const d=document as FsDoc;if(d.exitFullscreen)d.exitFullscreen().catch(()=>{});else d.webkitExitFullscreen?.();}};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const cur=steps[step];
  const [menu,setMenu]=useState<string|null>(null);
  const pick=(v:View)=>{setView(v);api.current?.view(v);};
@@ -310,10 +334,11 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
  // (Speed, View, More: foot + defender + ball path + start over). Only the controls take pointer events: drags, pinch and
  // wheel on the rest of the frame still reach the canvas. The default framing is fitted to the frame minus these two rows.
  const playLabel=playing?W.pause:ended?W.replay:W.play;
- return <div ref={root} className={s.viewer} tabIndex={-1} onKeyDown={key} role="group" aria-label={W.group(moveName)} data-move-viewer="">
+ return <div ref={root} className={full?`${s.viewer} ${s.full}`:s.viewer} data-full={full||undefined} tabIndex={-1} onKeyDown={key} role="group" aria-label={W.group(moveName)} data-move-viewer="">
   <div ref={host} className={s.stage}>
    {failed&&<p className={s.fail}>{W.fail}</p>}
    <div className={s.top} data-top="">
+    <button ref={fullBtn} type="button" className={s.icon} onClick={toggleFull} aria-label={full?W.exitFull:W.full} aria-pressed={full} data-ctl="full">{full?<Ico d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>:<Ico d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>}</button>
     <button type="button" className={s.icon} onClick={onClose} aria-label={W.close} data-ctl="close"><Ico d="M6 6l12 12M18 6L6 18"/></button>
    </div>
    <div className={s.bar} data-bar="">

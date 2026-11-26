@@ -17,7 +17,7 @@ export const VIEWER_WORDS={
   show:'Show',defender:'Defender',feet:'Foot paths',ball:'Ball path',over:'Start over',
   own:'This is your own player from the island.',make:'Make your own player on the island and it shows up here.',
   legend:'Arrows: solid gold is the right foot, dashed mint the left, cream the ball. Drag to turn the camera, pinch or scroll to zoom.',
-  keys:' Keys: Space plays, ← → step, [ ] speed, R replays.',
+  keys:' Keys: Space plays, ← → step, [ ] speed, R replays, F full screen.',
  },
  es:{
   views:{front:'Frente',side:'Lado',behind:'Detrás',top:'Arriba'},
@@ -31,7 +31,7 @@ export const VIEWER_WORDS={
   show:'Mostrar',defender:'Defensa',feet:'Recorrido de los pies',ball:'Recorrido del balón',over:'Empezar de nuevo',
   own:'Este es tu propio jugador de la isla.',make:'Crea tu jugador en la isla y aparecerá aquí.',
   legend:'Flechas: el dorado continuo es el pie derecho, el menta discontinuo el izquierdo y el crema el balón. Arrastra para girar la cámara; pellizca o usa la rueda para acercarte.',
-  keys:' Teclas: Espacio reproduce, ← → cambian de paso, [ ] la velocidad, R repite.',
+  keys:' Teclas: Espacio reproduce, ← → cambian de paso, [ ] la velocidad, R repite, F pantalla completa.',
  },
 } as const;
 export type ViewerWords=typeof VIEWER_WORDS[ViewerLang];
