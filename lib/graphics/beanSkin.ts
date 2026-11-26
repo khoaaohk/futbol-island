@@ -262,7 +262,7 @@ export function evalLimbVertex(data:Float32Array,limb:[number,number,number,numb
   const s=sec<.5?beanLimbAt(_curve,1,0,_lc,_lt):sec>3.5?beanLimbAt(_curve,3,1,_lc,_lt):beanLimbAt(_curve,sec,t,_lc,_lt);
   const f=s/_curve.S;let r=Math.max((w(base)+(w(base+1)-w(base))*f)*w(BD.shape1)*(1+w(base+2)*Math.sin(Math.PI*f)),.015);
   // The limb tubes were wound inside out; with the form wanted the ring angle runs the other way (same points, outside faces front).
-  const seat=BEAN_FORM.uBeanSeat.value>.5,ang=seat?-ang0:ang0,LL=BEAN_LIMB_LOOK,lv=BEAN_FORM.uBeanLimb.value,lt=arm?lv.z:lv.x,lk=arm?lv.w:lv.y;
+  const seat=BEAN_FORM.uBeanSeat.value>.5,ang=seat?-ang0:ang0,LL=BEAN_LIMB_LOOK,lv=BEAN_FORM.uBeanLimb.value,lt=arm?lv.z:lv.x,lk=w(BD.armsT+1)>.5?0:arm?lv.w:lv.y;
   if(seat&&lt+lk>0){
    const u1=s/Math.max(_curve.l1,1e-3),u2=Math.min(1,Math.max(0,(s-_curve.l1)/Math.max(_curve.l2,1e-3))),sm=Math.min(1,Math.max(0,(u1-LL.blend[0])/(LL.blend[1]-LL.blend[0])));
    r*=1+lt*((1+(LL.upper-1)*Math.min(u1,1))*(1-sm*sm*(3-2*sm))+(arm?-LL.wrist*u2*u2:LL.calf*6.75*u2*(1-u2)*(1-u2)));
@@ -552,7 +552,7 @@ void beanShape(){
   vec3 off=Nf*cos(ang)+Bf*sin(ang);
   #ifdef BEAN_LIMBLOOK
   // Limb definition (setBeanLimbLook, default off): a fuller upper segment that tapers to the joint, and a soft cap on the outside of the bend.
-  float lt=arm?uBeanLimb.z:uBeanLimb.x,lk=arm?uBeanLimb.w:uBeanLimb.y,kc=0.;
+  float lt=arm?uBeanLimb.z:uBeanLimb.x,lk=bt(${BD.armsT+1}).w>.5?0.:arm?uBeanLimb.w:uBeanLimb.y,kc=0.;
   if(uBeanSeat>.5&&lt+lk>0.){
    float u1=s/max(L.l1,1e-3),u2=clamp((s-L.l1)/max(L.l2,1e-3),0.,1.);
    r*=1.+lt*(mix(1.,${g(BEAN_LIMB_LOOK.upper)},min(u1,1.))*(1.-smoothstep(${g(BEAN_LIMB_LOOK.blend[0])},${g(BEAN_LIMB_LOOK.blend[1])},u1))+(arm?-${g(BEAN_LIMB_LOOK.wrist)}*u2*u2:${g(BEAN_LIMB_LOOK.calf*6.75)}*u2*(1.-u2)*(1.-u2)));
@@ -748,7 +748,8 @@ flat varying float vBeanPaint;
 varying vec3 vBeanS;
 varying float vBeanAO;`;
 /** Knee / elbow cap tint (setBeanLimbLook; compiled in only under BEAN_LIMBLOOK): lighter on the outside of the bend with a soft
- *  darker edge under it, a faint crease opposite. `lk` = the cap's switch for this limb. */
+ *  darker edge under it, a faint crease opposite. `lk` = the cap's switch for this limb. Under a bean costume the vertex shader
+ *  leaves vBeanS.z at 0, so nothing is tinted. */
 const LIMB_CAP=(lk:string)=>`
   #ifdef BEAN_LIMBLOOK
   if(${lk}>0.){float kw=(vBeanS.x-${g(BEAN_LIMB_LOOK.patchAt)})/${g(BEAN_LIMB_LOOK.patchS)},kc=vBeanS.z,ku=(vBeanS.x-${g(BEAN_LIMB_LOOK.patchAt+BEAN_LIMB_LOOK.patchS*1.7)})/${g(BEAN_LIMB_LOOK.patchS*.5)};kw=${lk}*exp(-kw*kw);
@@ -1254,7 +1255,7 @@ export function createBeanSkin(j:BeanJoints,id:string,team:string,articulatedHan
    _v.setFromMatrixPosition(top.matrixWorld).applyMatrix4(_inv);
    if(arm){_v.lerp(chestP,.55);_v.y-=.045;}else{_v.lerp(pelvisP,.35);_v.y+=.07;}
    put(base,_v.x,_v.y,_v.z,spec.r0);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side,_w.x,_w.y,_w.z,j.torso.scale.x);}// w: the torso's x scale (profile build × body type), for the limbs' egg (BEAN_SEAT)
-   _v.setFromMatrixPosition(mid.matrixWorld).applyMatrix4(_inv);put(base+1,_v.x,_v.y,_v.z,spec.r1);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side+1,_w.x,_w.y,_w.z,0);}
+   _v.setFromMatrixPosition(mid.matrixWorld).applyMatrix4(_inv);put(base+1,_v.x,_v.y,_v.z,spec.r1);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side+1,_w.x,_w.y,_w.z,body.material===bodyBase?0:1);}// w: 1 under a bean costume (no knee / elbow caps on a suit)
    if(arm){_m.multiplyMatrices(j.arms[side].elbow.matrixWorld,_hand);if(articulatedHands&&j.arms[side].hand.parent===j.arms[side].elbow)_m.copy(j.arms[side].hand.matrixWorld);}
    else _m.copy(j.legs[side].ankle.matrixWorld);
    _v.setFromMatrixPosition(_m).applyMatrix4(_inv);put(base+2,_v.x,_v.y,_v.z,spec.bulge);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side+2,_w.x,_w.y,_w.z,0);}
