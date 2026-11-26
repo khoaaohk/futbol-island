@@ -7240,3 +7240,16 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
 - **Download:** the viewer chunk grows by about 16 KB encoded (the freestyle sampler + the solo clips): 466 KB on open
   (around-the-world, measured), was 445-450 KB.
 - Foot shadows in the viewer are now placed before the renderer refreshes matrices (they drew one render late), no extra pass.
+
+## Skill moves: ball clearance pass and the viewer's safety net (Nov 26 2026, branch `moves-polish`)
+
+- **Driver (`lib/graphics/skillMoves.ts`, `clearLeg` / `legMode`)**: for LIBRARY moves only (a move with teaching `steps`), each keyed
+  leg target is pushed clear of the move's own ball before it reaches the rig: one boot-ellipsoid distance (26 bisection steps) and
+  three sphere tests per keyed leg, two iterations, scalars only, no allocation. It runs only while such a move plays (a few times
+  a match per rig; continuously only in the move viewer). `tests/rig-optimizable.cjs`: update() still optimised (6.3 kB per update,
+  inside its budget). Other moves (shots, keeper, celebrations) take the old path unchanged.
+- **Move viewer (`components/site/moves/SkillMoveViewer.tsx`, `clearanceNet`)**: once per DRAWN frame (30 fps cap, 0 when asleep) the
+  drawn ball is measured against both legs and the body on the skin's data row (`lib/graphics/skillClearance.ts`: 28 capsule
+  segments + 2 ellipsoids, plus one extra `skin.sync()`), and nudged out of any non-contact overlap. Viewer only; the game never
+  runs it. Not measured on a phone; the added work is far below the rig update it follows.
+- Presentation only: `tests/presentation-only.cjs` (simulation byte-identical), `live-mechanics`, `live-balance` unchanged.

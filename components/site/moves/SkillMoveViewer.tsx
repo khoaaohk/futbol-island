@@ -8,7 +8,8 @@ import {SOLO_SKILLS,SOLO_GLOW_AT,SOLO_BALL_R,SOLO_LOOP_SECONDS,createSoloCtx,cre
 import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {addStageLights,createFootShadows} from '@/lib/graphics/beanFormStage';
-import {beanFormOn} from '@/lib/graphics/beanSkin';
+import {beanFormOn,beanSkinOf} from '@/lib/graphics/beanSkin';
+import {beanClearance,clearanceNudge,createClearance,moveContactMask,soloContactMask} from '@/lib/graphics/skillClearance';
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
@@ -289,7 +290,21 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // as well as every frame (a sleeping or off-screen viewer draws nothing, and the caption kept the old step's words).
   const syncStep=()=>{const i=stepAt(p);if(i!==shownStep){shownStep=i;setStep(i);}};
   const gl={k:0,i:-1};let shownTouches=-1;
-  const render=()=>{placeGhost();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
+  // Last-resort safety net (owner, Nov 26 2026: "the foot is going through the ball. this shouldn't happen"): the moves are keyed
+  // and tested to clear the ball on the house bean (tests/skill-move-clearance.cjs), so this normally does nothing. If a boot,
+  // shin, thigh or the body that is NOT in a contact still overlaps the ball by a hair (a visitor's own build, a numerical edge),
+  // the DRAWN ball is moved out along the contact normal by that overlap. Viewer only: the move, the paths and the game never see it.
+  const skinNet=beanSkinOf(rig),clr=createClearance(),nud={x:0,y:0,z:0},invRoot=new T.Matrix4(),bq=new T.Vector3();let netLog=-1;
+  const clearanceNet=()=>{
+   if(!skinNet)return;rig.root.updateMatrixWorld(true);skinNet.sync();invRoot.copy(rig.root.matrixWorld).invert();bq.set(bp.x,bp.y,bp.z).applyMatrix4(invRoot);
+   beanClearance(skinNet.data,bq.x,bq.y,bq.z,.19/rootS,clr,1);
+   const mask=tail>0?0:clip?soloContactMask(clip.def.beats,clip.def.starts,p*clip.seconds,sd):moveContactMask(spec.contacts,spec.seconds,p,sd),over=clearanceNudge(clr,mask,nud);
+   if(over<=0){ball.position.set(bp.x,bp.y,bp.z);return;}
+   const len=Math.hypot(nud.x,nud.y,nud.z);bq.set(nud.x,nud.y,nud.z).transformDirection(rig.root.matrixWorld).multiplyScalar(len*rootS);
+   ball.position.set(bp.x+bq.x,Math.max(bp.y+bq.y,.19),bp.z+bq.z);ballBlob.position.set(ball.position.x,-.003,ball.position.z);
+   if(process.env.NODE_ENV!=='production'&&Math.abs(p-netLog)>.02){netLog=p;console.debug(`[move viewer] clearance net: ${(over*1000).toFixed(1)} mm at p ${p.toFixed(3)}${tail>0?' (run-out)':''}`);}
+  };
+  const render=()=>{placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}

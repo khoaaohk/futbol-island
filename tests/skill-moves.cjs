@@ -212,14 +212,16 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
  const B=f=>new T.Vector3(f.ball.x,f.ball.y,f.ball.z);
  for(const side of [1,-1]){
   // Inside cut: the ball is cut across the body and he leaves toward the other foot's side; outside cut: the active side.
-  {const {frames}=K('insideCut',side),end=at(frames,1);assert(end.yaw*side<-.9,`insideCut ${side}: turns toward the other foot (${end.yaw.toFixed(2)})`);assert((end.ball.x-1.5)*side<-.9,`insideCut ${side}: the ball goes across the body`);}
+  {const {frames}=K('insideCut',side),end=at(frames,1);/* (polish, Nov 26 2026) the cut goes diagonally forward-across (about 45 degrees), so the ball passes in FRONT of the standing boot instead of through it */assert(end.yaw*side<-.7,`insideCut ${side}: turns toward the other foot (${end.yaw.toFixed(2)})`);assert((end.ball.x-1.5)*side<-.75,`insideCut ${side}: the ball goes across the body`);}
   {const {frames}=K('outsideCut',side),end=at(frames,1);assert(end.yaw*side>.8,`outsideCut ${side}: turns toward the active foot`);assert((end.ball.x-1.5)*side>.9,`outsideCut ${side}: the ball goes away with the outside`);}
   // Fake shot: a real back-swing, the boot swings through close to the ball without moving it, then the cut.
-  {const {frames}=K('fakeShot',side),ank=f=>f.ankles[side<0?0:1],wind=at(frames,.3);
-   assert(ank(wind).z-wind.pelvis.z<-.25&&ank(wind).y>.3,`fakeShot ${side}: the leg winds back like a shot`);
-   const sell=frames.filter(f=>f.p<.54);assert(sell.every(f=>B(f).distanceTo(B(frames[0]))<1e-6),`fakeShot ${side}: the ball does not move during the fake`);
-   const near=Math.min(...frames.filter(f=>f.p>.4&&f.p<.52).map(f=>ank(f).distanceTo(B(f))));assert(near<.45,`fakeShot ${side}: the boot swings through over the ball (${near.toFixed(2)})`);
-   const end=at(frames,1);assert(end.yaw*side<-1.1,`fakeShot ${side}: cuts away from the fake`);}
+  {const {frames}=K('fakeShot',side),ank=f=>f.ankles[side<0?0:1],wind=at(frames,.36);
+   // (polish, Nov 26 2026, audit 3.3) redesigned: full wind-up at p .36 (heel up behind: ankle >= .45 m up and >= .45 m behind the hips), the ball rolls
+   // slowly beside the plant foot until the cut at .6, the downswing STOPS short of it (.46 to .5), then the cut goes forward-across past the standing boot.
+   assert(ank(wind).z-wind.pelvis.z<-.45&&ank(wind).y>.45,`fakeShot ${side}: the leg winds back like a shot`);
+   const sell=frames.filter(f=>f.p>.28&&f.p<.58);assert(sell.every(f=>B(f).distanceTo(B(sell[0]))<.06),`fakeShot ${side}: the ball is not struck during the fake`);
+   const near=Math.min(...frames.filter(f=>f.p>.44&&f.p<.52).map(f=>ank(f).distanceTo(B(f))));assert(near<.5&&near>.3,`fakeShot ${side}: the downswing stops just short of the ball (${near.toFixed(2)})`);
+   const end=at(frames,1);assert(end.yaw*side<-.7,`fakeShot ${side}: cuts away from the fake`);}
   // Nutmeg: the ball goes straight on (through the legs) while he runs round and collects it.
   {const {frames}=K('nutmeg',side),end=at(frames,1);assert(end.ball.z-frames[0].ball.z>2,`nutmeg ${side}: the ball goes straight on through`);
    assert(Math.max(...frames.map(f=>Math.abs(f.ball.x-1.5)))<.2,`nutmeg ${side}: in a straight line`);
