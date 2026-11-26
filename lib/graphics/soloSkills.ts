@@ -156,8 +156,8 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   rep:clip(stallRep,st(stallRep.seconds,[
    [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],
    [1.1,'Two easy touches','Take two small touches on your laces to settle the ball and your balance.',1.18],
-   [2.1,'Meet it high','Lift your foot to meet the falling ball and keep it still and level. The ball lands on top of your foot.',2.2],
-   [2.5,'Hold it still','Keep the ball balanced there, standing knee a little bent, arms out. Count one, two, three.',2.9],
+   [2.1,'Foot under the ball','Lift your foot a little under the falling ball, toes up a touch, and keep it still. The ball lands on top of your foot.',2.2],
+   [2.5,'Hold it still','Keep the ball balanced there, just off the ground, standing knee a little bent, arms out. Count one, two, three.',2.9],
    [3.5,'Pop it off','Lift your foot to pop the ball up and play on. That is one stall.',3.62],
    [4.05,'Land it','One more touch, then let it land and step on it with your sole.',4.6]])),
   loop:clip(stallLoop,LOOP_STEP('Touch, then stall','Four touches, then stop the ball on your foot. Count the touches; try to hold every stall.'))},

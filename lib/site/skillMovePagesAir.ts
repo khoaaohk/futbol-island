@@ -160,11 +160,36 @@ const ladder:MovePage={
  history:[],sources:[],
  links:[
   {path:P('thigh-keep-ups'),name:'Thigh keep-ups',line:'The rung before: the thigh on its own.'},
-  {path:P('around-the-world'),name:'Around the world',line:'A hard trick for when your keep-ups are steady.'},
+  {path:P('toe-stall'),name:'Toe stall',line:'The next rung: stop the ball on your foot.'},
   {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Bring a high ball down with the same touch.'},
   FIRST_TOUCH,CHALLENGE,GAME],
  play:{line:'On Futbol Island the Juggle ball button climbs the same ladder: two touches on the feet, then two on the thighs. On the freestyle court, Kei plays a thigh-and-foot trick.',
   where:'Walk with your ball and press Juggle ball, and watch your player go from the feet to the thighs. Then walk to the freestyle court and watch Kei. The line under his name says THIGH–FOOT COMBO while he plays it.'},
  poster:{src:'/moves/foot-thigh-ladder/poster.webp',width:1280,height:800,alt:'A bean player bounces the ball off a flat thigh and then the laces, with a line showing how high the ball goes'},
 };
-export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder];
+const stall:MovePage={
+ slug:'toe-stall',move:null,solo:'toeStall',path:P('toe-stall'),name:'Toe stall',
+ title:'Toe Stall: How to Stop the Ball on Your Foot, for Kids in 3D',
+ h1:'How to do a toe stall',
+ desc:'The toe stall for kids: lift your foot under a dropping ball and let it stop dead on top of your foot. Six steps in 3D, mistakes and a drill you can count.',
+ answer:'To do a toe stall, take a couple of small keep-ups, then lift your foot a little under the falling ball with your toes slightly up. Keep the foot still and let it give a tiny bit as the ball lands, so the ball stops on top of your foot instead of bouncing off. Hold it for a count of three, then pop it up and play on.',
+ facts:{who:'',foot:'Top of the foot, near the toes',best:'You want to kill a dropping ball'},
+ when:{intro:'A stall is the softest touch there is: the ball arrives and stops. That is exactly what a good first touch does with a high ball in a match, when you want it dead at your feet instead of bouncing away. The stall itself is practice; the soft foot is what you take into a game.',
+  items:['When you can do about 10 keep-ups. Two easy touches before each stall make the drop gentle.','To practise killing a dropping ball, like a long pass or a goal kick that comes down near you.','To train balance: you stand still on one leg with the ball on the other foot.','To train your weaker foot: a stall on the foot you trust less is a great test of a soft touch.','Start with the ball low, just off the ground, as the player in the 3D view does. Hold it higher as you get better.']},
+ mistakes:['A stiff foot that does not give. The ball bounces off. Let the foot drop a tiny bit as the ball lands, then hold it still.','Foot too flat or toes pointed down. The ball rolls off the front. Toes up a little make a small dip for the ball to sit in.','Reaching for a ball that is too high. Make the touch before the stall small, so the ball drops gently onto the foot.','Looking at your foot. Watch the ball until it lands, then keep your eyes on it while you hold it.','Locking the standing knee. A straight standing leg wobbles. Bend it a little and hold your arms out.'],
+ drill:{name:'Drop and stall',setup:'One ball each, on grass or a flat floor, inside a small square of four cones. Start with the ball in your hands.',
+  steps:['Drop the ball from your hands straight onto your raised foot and try to stop it there. Count how many of 10 drops stay on the foot.','When 3 of 10 stay, take one touch first, then the stall. Then two touches, then the stall.','Hold each stall for a count of three before you pop the ball up again. Then stall on the other foot.','Count stalls in a row, each held for three. Aim for 1, then 3, then 5, and keep your best number.'],
+  coach:'Watch the moment the ball lands. If the foot moves down with it for a split second, the ball stops. If the foot stays rigid, it bounces.',
+  map:square([{x:214,y:64,t:'Cone square',big:true},{x:166,y:126,t:'You',big:true},{x:30,y:84,t:'Small touch,'},{x:30,y:100,t:'then stop it'},{x:30,y:150,t:'Hold for 3:'},{x:30,y:166,t:'1, then 3, then 5'}],
+   'Drill set-up: a small square of four cones with the player in the middle and the ball in front. An arrow shows the ball going up a short way before it stops on the foot.')},
+ history:[],sources:[],
+ links:[
+  {path:P('foot-thigh-ladder'),name:'Foot-thigh ladder',line:'The rung before: thigh, then foot.'},
+  {path:P('around-the-world'),name:'Around the world',line:'A hard trick for when your keep-ups are steady.'},
+  {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Kill a high ball with other parts of your body.'},
+  FIRST_TOUCH,CHALLENGE,GAME],
+ play:{line:'On Futbol Island a low ball that drops back to you in sky keep-ups is trapped dead on your foot. Teo on the freestyle court and Ollie on the East Pier both play toe stalls.',
+  where:'While you juggle, hold Juggle ball to kick the ball high, then let go: if it reaches you low, your player stops it with the foot. Watch Teo or Ollie too: the line under the name says TOE STALL while they hold the ball.'},
+ poster:{src:'/moves/toe-stall/poster.webp',width:1280,height:800,alt:'A bean player holds the ball still on top of the foot, with a line showing the ball dropping onto it'},
+};
+export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder,stall];

@@ -91,7 +91,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a ball drops to you at waist height.','te cae un balón a la altura de la cintura.']},
  {slug:'foot-thigh-ladder',move:null,solo:'footThighLadder',name:'Foot-thigh ladder',es:'Escalera pie-muslo',level:'intermediate',group:'juggling',status:'built',
   use:['you want to pick the right surface for the height.','quieres elegir la superficie según la altura.']},
- {slug:'toe-stall',move:null,trick:'toeStall',name:'Toe stall',es:'Parar el balón en el pie',level:'intermediate',group:'juggling',status:'next',
+ {slug:'toe-stall',move:null,solo:'toeStall',name:'Toe stall',es:'Parada en el pie',level:'intermediate',group:'juggling',status:'built',
   use:['you want to kill a dropping ball dead.','quieres dejar muerto un balón que cae.']},
  {slug:'toe-bounce',move:null,trick:'keepUps',name:'Toe bounce',es:'Toques de punta',level:'intermediate',group:'juggling',status:'later',
   use:['you want quicker, lighter feet.','quieres pies más rápidos y ligeros.']},
