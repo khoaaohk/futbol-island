@@ -551,7 +551,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     P={...IDENTITY_PROFILE,...value};
     // Speed = step length x step rate, so at one speed the two multipliers trade off. Stride wins
     // half of cadence: at each role's own top speed a forward shows longer AND quicker steps.
-    strideScale=P.stride/Math.sqrt(P.cadence);stridePersonality=T.MathUtils.clamp(strideScale/Math.sqrt(P.height),.9,1.12);
+    // (Nov 26) Under the Froude gait the law already gives the faster, longer-legged forward the longer stride (v^.6, L^.7), so the
+    // profile's share must take cadence at FULL weight (speed = step length x rate) or the 'quicker' half is lost: with the
+    // half-weight above, fwd and def tied at 4.2 steps/s at their own top speeds (live: 6.4 against 5.9). Now 4.4 against 4.1,
+    // and the forward's stride is still the longer one. The old gait (?math=0) keeps strideScale.
+    strideScale=P.stride/Math.sqrt(P.cadence);stridePersonality=T.MathUtils.clamp(P.stride/P.cadence/Math.sqrt(P.height),.9,1.12);
     rootBase.copy(root.scale).divideScalar(profileScale);profileScale=P.height;root.scale.copy(rootBase).multiplyScalar(profileScale);
     applyShape();cacheBodyTransforms();
   };
@@ -1205,14 +1209,14 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     previousAction=action;
     contactOffsets[0].set(0,-.025,.405);contactOffsets[1].set(0,-.025,.405);
     if(action>0)contactOffsets[kickSide<0?0:1].set(strikeKind==='pass'?-kickSide*.21:0,.08,strikeKind==='pass'?.062:.32);
-    // One-shot reactions: the host drives progress; the rig fades a cleared reaction out over ~.15 s and
-    // cross-fades a new one over the old, so a pose never snaps.
-    const reactOK=!rideBase&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat&&motion?.shotStep===undefined&&motion?.juggle===undefined;
-    const nextReaction=reactOK?motion?.reaction:undefined;
     // (Nov 26) The toe-up pass pitches the boot ABOUT THE ANKLE: the contact centre is un-pitched here, so the ankle stays where the
     // flat boot had it. Pitched about the contact centre (batch C) the ankle needed ~14 mm more reach than the leg has at the .65 m
     // contact: the boot fell short of the ball and stalled at impact (tests/player-strike-contact.cjs: .31 against 2.4).
     if(FEET&&action>0&&strikeKind==='pass'){const c=Math.cos(strike.pitch),n=Math.sin(strike.pitch);contactOffsets[kickSide<0?0:1].set(-kickSide*.21,.08*c+.062*n,.062*c-.08*n);}
+    // One-shot reactions: the host drives progress; the rig fades a cleared reaction out over ~.15 s and
+    // cross-fades a new one over the old, so a pose never snaps.
+    const reactOK=!rideBase&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat&&motion?.shotStep===undefined&&motion?.juggle===undefined;
+    const nextReaction=reactOK?motion?.reaction:undefined;
     if(nextReaction||reactKind||prevKind)(()=>{
       const nextP=T.MathUtils.clamp(motion?.reactionProgress??0,0,1);
       if(nextReaction&&(nextReaction!==reactKind||nextP<reactP-.3)){
