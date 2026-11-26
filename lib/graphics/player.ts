@@ -11,8 +11,8 @@ import {inertialResponse,poseResponse} from './poseResponse';
 import {BEAN_BODY,BEAN_MATH,FROUDE_RUN,MS,absorbHeadSteps,beanMathOn,follow2,froude,froudeBob,froudeDuty,froudeStride,inertialWeight,stepLeanBank,stepResponse,stopDemand} from './beanMath';
 export {setBeanMath,beanMathOn} from './beanMath';
 // Slot numbers and gains as plain locals: `MS.x` inside update() is two property loads per use, and update() sits at V8's 60 KB bytecode limit.
-const MS_a0=MS.a0,MS_a1=MS.a1,MS_a2=MS.a2,MS_a3=MS.a3,MS_a4=MS.a4,MS_a5=MS.a5,MS_a6=MS.a6,MS_air=MS.air,MS_drop=MS.drop,MS_dt=MS.dt,MS_headPitch=MS.headPitch,MS_headPitchV=MS.headPitchV,MS_headYaw=MS.headYaw,MS_inx=MS.inx,MS_inz=MS.inz,MS_lean=MS.lean,MS_pitch=MS.pitch,MS_plant=MS.plant,MS_roll=MS.roll,MS_scale=MS.scale,MS_size=MS.size,MS_skill=MS.skill,MS_yaw=MS.yaw,MS_wx=MS.wx,MS_wz=MS.wz,MS_wyaw=MS.wyaw,MS_wscale=MS.wscale;
-const BMA_blendTime=BEAN_MATH.blendTime,BMA_leanRate=BEAN_MATH.leanRate,BMA_settleSquash=BEAN_MATH.settleSquash,BMA_sprintArms=BEAN_MATH.sprintArms,BMA_sprintLean=BEAN_MATH.sprintLean,BMA_stanceDrop=BEAN_MATH.stanceDrop;
+const MS_a0=MS.a0,MS_a1=MS.a1,MS_a2=MS.a2,MS_a3=MS.a3,MS_a4=MS.a4,MS_a5=MS.a5,MS_a6=MS.a6,MS_air=MS.air,MS_drop=MS.drop,MS_dt=MS.dt,MS_headPitch=MS.headPitch,MS_headPitchV=MS.headPitchV,MS_headYaw=MS.headYaw,MS_inx=MS.inx,MS_inz=MS.inz,MS_lean=MS.lean,MS_pitch=MS.pitch,MS_plant=MS.plant,MS_roll=MS.roll,MS_scale=MS.scale,MS_size=MS.size,MS_skill=MS.skill,MS_yaw=MS.yaw,MS_wx=MS.wx,MS_wz=MS.wz,MS_wyaw=MS.wyaw,MS_wscale=MS.wscale,MS_sprint=MS.sprint;
+const BMA_blendTime=BEAN_MATH.blendTime,BMA_leanRate=BEAN_MATH.leanRate,BMA_settleSquash=BEAN_MATH.settleSquash,BMA_sprintArms=BEAN_MATH.sprintArms,BMA_sprintWide=BEAN_MATH.sprintWide,BMA_sprintLean=BEAN_MATH.sprintLean,BMA_stanceDrop=BEAN_MATH.stanceDrop;
 const RIDE_KEYS:string[]=['scooter','bike','moped','jetpack'];
 import {strikePose,STRIKE_CONTACT,type StrikePose} from './strikeMotion';
 import {createLegContactSolver} from './legContact';
@@ -609,6 +609,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     S[MS_a0]=duty;
     // The walk-run switch sits at Froude .5 (blended .4 to .65: 1.86 to 2.37 m/s for the adult, lower for a kid); flight starts there.
     S[MS_air]=smooth((speed-2.8)/1.2)*(1-gaitW)+smooth((froude(speed,S[MS_a2])-FROUDE_RUN+.1)/.25)*gaitW;
+    // The sprint's own silhouette (lean, arm drive) belongs to SPEED, not to the sim's run intensity: nothing at a jog
+    // (v / sqrt(g L) = 1.22 at 3.6 m/s), all of it by 2.2 (6.5 m/s for the adult).
+    S[MS_sprint]=smooth((speed/Math.sqrt(BEAN_BODY.g*S[MS_a2])-1.45)/.75)*gaitW;
   };
   /** 6.2: bob amplitude (in: a0 the amplitude before, a1 gait weight, a2 world leg, a3 stride, a4 duty, a5 run blend, a6 sprint; out: a0). */
   const mathBob=()=>{const S=mathS;S[MS_a0]+=(froudeBob(speed,S[MS_a3],S[MS_a4],S[MS_a2],S[MS_a5],S[MS_a6],ws)-S[MS_a0])*S[MS_a1];};
@@ -1464,7 +1467,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const breathing = reduced ? 0 : Math.sin(time*2+seed)*.004*(1-amount);
     const pelvisRest=.88+(P.legs-1)*.83;
     // Whole-body pitch: pelvis carries ~35 %, torso the rest, head counter-pitches to keep the gaze level.
-    const runLean=amount*(M2?BM.leanSpeed+(BM.leanSprint+(MA?BMA_sprintLean:0)+.06*lb)*Math.pow(sprint,1.3):.15+(.27+.06*lb)*Math.pow(sprint,1.3))*P.lean*(1-backpedal)*(1-.5*shuffle);
+    const runLean=amount*(M2?BM.leanSpeed+(BM.leanSprint+.06*lb)*Math.pow(sprint,1.3)+(MA?BMA_sprintLean*mathS[MS_sprint]*(1-Math.min(1,Math.max(0,dynPitch)/.62)):0):.15+(.27+.06*lb)*Math.pow(sprint,1.3))*P.lean*(1-backpedal)*(1-.5*shuffle);
     // Braking sits back: a firm brake (the sim's request or the body's own deceleration) replaces the
     // run lean outright, whatever the run intensity, instead of only scaling it down.
     // Critically damped loading eases both onset and release instead of reversing
@@ -1841,9 +1844,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // (Skill moves lane) Arms swing with the OPPOSITE leg (and the chest coil): (1-index)·π, not index·π, which paced.
       // (The shoulder yaw above stays coil-driven, as before.)
       // The coil now adds to the swing instead of cancelling it, so the amplitude is ~20 % smaller for a similar hand travel.
-      const armSwing=Math.sin(phase+(1-index)*Math.PI-.32),armAmp=(.34+.4*sprint)*(1-.65*shuffle)*(1-.7*backpedal)*P.armSwing*effort*(1+BM.armDrive*driveEnv)*(MA?1+BMA_sprintArms*sprint:1);
+      const armSwing=Math.sin(phase+(1-index)*Math.PI-.32),armAmp=(.34+.4*sprint)*(1-.65*shuffle)*(1-.7*backpedal)*P.armSwing*effort*(1+BM.armDrive*driveEnv)*(MA?1+BMA_sprintArms*mathS[MS_sprint]:1);
       let shoulderX=armSwing*armAmp - .16*receive - .15*defensive + BM.armBack*runArm*effort;
-      let shoulderZ=side*(.12+.16*action+.09*receive+.2*compact+armOut)+(reduced?0:side*.075*Math.sin(phase+(1-index)*Math.PI-.6)*effort-weightShift*.04-turnBalance*.4)-bank*.3;
+      let shoulderZ=side*(.12+.16*action+.09*receive+.2*compact+armOut+(MA?BMA_sprintWide*mathS[MS_sprint]:0))+(reduced?0:side*.075*Math.sin(phase+(1-index)*Math.PI-.6)*effort-weightShift*.04-turnBalance*.4)-bank*.3;
       // Body mechanics A: elbows held near 90 degrees running (the forearm carries the swing in front of the bean), loose walking.
       let elbowX=M2?-.3-(BM.elbowWalk+BM.elbowRun*runArm)*effort-.12*action+(reduced?0:(BM.elbowSwingWalk+(BM.elbowSwingRun-BM.elbowSwingWalk)*runArm)*P.armSwing*Math.sin(phase+(1-index)*Math.PI-.55)*effort)
         :-.3-(.5+.3*sprint)*effort-.12*action+(reduced?0:(.34+.32*sprint)*P.armSwing*Math.sin(phase+(1-index)*Math.PI-.55)*effort);

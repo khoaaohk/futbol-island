@@ -58,8 +58,10 @@ export const BEAN_MATH={
  bobStanceRun:.02,
  bobVault:.5,        // share of the stiff-leg vault a walk shows (the knee gives)
  // --- sprint silhouette at the island camera (audit P1-2): a lower, more driven shape than the jog
- sprintLean:.06,     // rad of extra steady lean at a full sprint (the sprint's own lean: .12 -> .18)
- sprintArms:.25,     // share of extra arm swing at a full sprint
+ sprintLean:.065,   // rad of extra steady lean at a full sprint. No more than this: "top speed runs tall" is a signed-off rule
+                     //   (tests/bean-motion.cjs, under .27 rad in all). It gives way to the drive lean of a start (x (1 - pitch / maxDrive))
+ sprintArms:.65,     // share of extra arm swing at a full sprint
+ sprintWide:.16,     // rad the upper arms open sideways at a full sprint (a wider shape from the island camera, which looks down 33 degrees)
  // --- 6.2 capture point
  stopFloor:.25,      // steps: a stop that needs less than this is free (no brace at all)
  stopFull:1.5,       // steps: a stop that needs this many is a full brace
@@ -85,7 +87,7 @@ export const MS={vx:0,vz:1,ax:2,az:3,pitch:4,roll:5,peak:6,stop:7,headYaw:8,head
  // 6.1 lean: the intent-weighted acceleration through its two lags (lx, lz then l2x, l2z), last frame's intended velocity u (rx, rz); pdt = last frame's dt x lead
  lx:48,lz:49,l2x:50,l2z:51,rx:52,rz:53 /* last frame's u */,plant:54 /* the plant blend shown */,
  // 6.7: last frame's root (x, z, yaw, world scale), to know where a boot was in the world when a pose source switches
- wx:55,wz:56,wyaw:57,wscale:58,size:59} as const;
+ wx:55,wz:56,wyaw:57,wscale:58,sprint:59 /* 0 at a jog to 1 at a full sprint, by speed */,size:60} as const;
 
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
 /** Soft limit: theta_max tanh(theta / theta_max). Slope 1 at zero, never passes the limit, no kink. */
