@@ -25,11 +25,11 @@ import {MOVES_HUB_PATH,MOVE_GROUPS,MOVE_LEVELS,builtMoves,catalogMove,moveCardIm
  */
 type Lang='en'|'es';
 const T={
- en:{hub:'Skill moves',all:'All skill moves',onPage:(n:string)=>`${n}: on this page`,watch:(n:string)=>`Watch the ${n} in 3D`,railWatch:'See it in 3D',steps:'How to do it, step by step',railSteps:'Step by step',
-  when:'When to use it',mistakes:'Common mistakes',railMistakes:'Mistakes',drill:(n:string)=>`Practice drill: ${n.toLowerCase()}`,railDrill:'Practice drill',history:(n:string)=>`Where the ${n} comes from`,railHistory:'History',
+ en:{hub:'Skill moves',all:'All skill moves',onPage:(n:string)=>`${n}: on this page`,watch:(n:string)=>`Watch the ${mid(n)} in 3D`,railWatch:'See it in 3D',steps:'How to do it, step by step',railSteps:'Step by step',
+  when:'When to use it',mistakes:'Common mistakes',railMistakes:'Mistakes',drill:(n:string)=>`Practice drill: ${n.toLowerCase()}`,railDrill:'Practice drill',history:(n:string)=>`Where the ${mid(n)} comes from`,railHistory:'History',
   related:'Keep learning',try:'Try it in the game',railTry:'Try it',more:'More skill moves',railMore:'More moves',prev:'Previous move',next:'Next move',like:'More moves like this',
   sources:'Sources',stepAlt:(s:string)=>`Step: ${s.toLowerCase()}`,steps_:'Steps',stepsV:(n:number)=>`${n} steps`,who:'Made famous by',foot:'Touch',best:'Use it when',level:'Level',group:'Type of move',
-  playBar:(n:string)=>`Try the ${n} on the island`,useWhen:'Use it when',moves:'Moves',levels:'Levels',ages:'Ages',agesV:'7 to 12'},
+  playBar:(n:string)=>`Try the ${mid(n)} on the island`,useWhen:'Use it when',moves:'Moves',levels:'Levels',ages:'Ages',agesV:'7 to 12'},
  es:{hub:'Movimientos',all:'Todos los movimientos',onPage:(n:string)=>`${n}: en esta página`,watch:(n:string,f?:boolean)=>`Mira ${f?'la':'el'} ${lc1(n)} en 3D`,railWatch:'Velo en 3D',steps:'Cómo hacerlo, paso a paso',railSteps:'Paso a paso',
   when:'Cuándo usarlo',mistakes:'Errores comunes',railMistakes:'Errores',drill:(n:string)=>`Ejercicio: ${n.toLowerCase()}`,railDrill:'Ejercicio',history:(n:string,f?:boolean)=>`De dónde viene ${f?'la':'el'} ${lc1(n)}`,railHistory:'Historia',
   related:'Sigue aprendiendo',try:'Pruébalo en el juego',railTry:'Pruébalo',more:'Más movimientos',railMore:'Más movimientos',prev:'Movimiento anterior',next:'Movimiento siguiente',like:'Movimientos parecidos',
@@ -37,6 +37,9 @@ const T={
   playBar:(n:string,f?:boolean)=>`Prueba ${f?'la':'el'} ${lc1(n)} en la isla`,useWhen:'Úsalo cuando',moves:'Movimientos',levels:'Niveles',ages:'Edades',agesV:'7 a 12 años'}};
 /** lower-case the first letter only ("Giro de Cruyff" -> "giro de Cruyff") */
 const lc1=(x:string)=>x?x[0].toLowerCase()+x.slice(1):x;
+/** a move name inside an English sentence: sentence case ("Watch the body feint in 3D"), proper nouns and letter names kept
+ *  ("Cruyff turn", "V-pull", "L-turn") */
+const mid=(x:string)=>/^(Cruyff\b|[A-Z]-)/.test(x)?x:lc1(x);
 const esLd=<X,>(x:X):X=>JSON.parse(JSON.stringify(x),(k,v)=>k==='inLanguage'?'es':v);
 const inLang=(p:string,lang:Lang)=>lang==='es'?toEs(p):p;
 const levelName=(id:string,lang:Lang)=>{const l=MOVE_LEVELS.find(x=>x.id===id)!;return lang==='es'?l.es:l.en;};
