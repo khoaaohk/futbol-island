@@ -42,7 +42,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['you run at a defender who is backing off.','corres hacia un defensa que va retrocediendo.']},
  {slug:'fake-shot',move:'fakeShot',name:'Fake shot',es:'Amague de tiro',level:'intermediate',group:'feints',status:'built',
   use:['you are near goal and a defender dives in to block.','estás cerca del arco y un defensa se tira a tapar.']},
- {slug:'nutmeg',move:'nutmeg',name:'Nutmeg',es:'Caño',level:'intermediate',group:'tricks',status:'later',
+ {slug:'nutmeg',move:'nutmeg',name:'Nutmeg',es:'Caño',level:'intermediate',group:'tricks',status:'built',
   use:['a defender opens their legs as they reach for the ball.','un defensa abre las piernas al ir por el balón.']},
  {slug:'croqueta',move:'croqueta',name:'La croqueta',es:'La croqueta',level:'intermediate',group:'mastery',status:'later',note:'history needs a citable source (Laudrup "first")',
   use:['two defenders close the gap in front of you.','dos defensas cierran el hueco delante de ti.']},
@@ -293,8 +293,39 @@ const fakeShot:MovePage={
   where:'Join a live game on one of the island’s pitches and watch the attackers near the box: when a defender comes out to block, they often swing as if to shoot, stop, and cut the ball inside. Spot it, then try your own shot from the new angle.'},
  poster:{src:'/moves/fake-shot/poster.webp',width:1280,height:800,alt:'A bean player swings a leg back as if to shoot in a fake shot'},
 };
+// Batch C (Nov 26 2026): nutmeg. The term page /learn/soccer-terms/nutmeg says what a nutmeg is; this page is how to do one.
+const nutmeg:MovePage={
+ slug:'nutmeg',move:'nutmeg',path:`${MOVES_HUB_PATH}/nutmeg`,name:'Nutmeg',
+ title:'How to Do a Nutmeg: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do a nutmeg',
+ desc:'How to nutmeg for kids: read the defender’s feet, sell a small dip, slide the ball through the gap and run round to collect it. Six steps and a drill.',
+ answer:'To do a nutmeg, dribble close to a defender who stands square on with their feet wide apart. Dip your shoulder a little so they stay rooted, then push the ball low and firm with the inside of your foot through the gap between their feet. Run round them on the other side and reach the ball first. It is a pass to yourself through the legs, not a trick to show someone up.',
+ facts:{who:'',foot:'Inside of the foot',best:'A defender stands square with feet wide apart'},
+ when:{intro:'Use the nutmeg when a defender is close, faces you flat on, and has their feet wide apart: the gap between their feet is the shortest way past them. You also need space behind them, so you can get to the ball first.',
+  items:['A defender stands square in front of you, feet wide, and is too close to close the gap in time.','A defender stretches a leg out to reach for the ball: as the leg goes out, the gap opens.','You are in a tight space near the touchline and there is no room to go round. The legs are the only way through.','You want to pass to a teammate behind the defender and the gap between the feet is the clear line. A nutmeg can be a pass, too.','Do not use it when the defender stands side-on, one foot in front of the other: there is no gap. Do not try it near your own goal, where losing the ball costs a goal, or when a teammate is free for an easy pass.']},
+ mistakes:['Trying it when the gap is closed. Look at the feet first: if they are not side by side and apart, go round, or pass.','A soft push. A slow ball gets stuck between the defender’s feet. Push it low and firm, like a short pass.','Lifting the ball. A bouncing ball hits the shins. Keep it on the grass with the inside of your foot over the middle of the ball.','Stopping to watch, or to celebrate. The defender turns and wins it back. Run round straight away and collect it.','Doing it to show someone up. A nutmeg is a pass or a dribble like any other. Respect the player you beat, and look for the next pass.'],
+ drill:{name:'Feet gate nutmegs',setup:'A partner stands still with feet wide apart, about 10 yards in front of you. Put two cones just outside their feet so they do not move. You start with a ball.',
+  steps:['Dribble up to your partner slowly, with your head up to look at their feet.','About one big step away, push the ball through the gap with the inside of your foot.','Run round your partner on the side away from your kicking foot and collect the ball behind them.','Do five each, then swap. Next round, the partner may close their feet on one go in three: only push it through when the gap is open.'],
+  coach:'Ask where the eyes were. The best nutmegs come from looking at the defender’s feet, not at the ball, just before the push.',
+  map:{cones:[[126,98],[174,98]],defenders:[[150,92]],player:[150,198],ball:[150,184],
+   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M150 128 L150 50',kind:'move',head:'M141 60 L150 46 L159 60'},{d:'M142 132 C100 120 96 64 140 44',kind:'fake'}],
+   labels:[{x:186,y:96,t:'Partner',big:true},{x:186,y:114,t:'(feet apart)'},{x:160,y:40,t:'Ball through'},{x:160,y:56,t:'the gap'},{x:14,y:150,t:'You run'},{x:14,y:166,t:'round'}],
+   alt:'Drill set-up: a partner stands with feet apart between two cones. The player dribbles up, pushes the ball through the gap between the partner’s feet and runs round to collect it behind them.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-terms/nutmeg',name:'What is a nutmeg?',line:'What the word means, why it is also called megs, and how defenders stop one.'},
+  {path:'/learn/soccer-terms/jockeying',name:'What is jockeying?',line:'Why a defender who stands side-on leaves no gap.'},
+  {path:'/learn/soccer-terms/dribble',name:'What is a dribble?',line:'Running with the ball under control.'},
+  {path:'/learn/soccer-drills/one-v-one-to-end-zones',name:'1v1 to end zones drill',line:'Spot when a defender’s feet open, then go through.'},
+  {path:'/learn/soccer-drills/one-v-one-defending',name:'1v1 defending drill',line:'The other side: how to stand so nobody nutmegs you.'},
+  {path:'/games/soccer-runner-game',name:'Breakaway Run',line:'The arcade game where a nutmeg beats the defender who stands with feet apart.'},
+ ],
+ play:{line:'On Futbol Island the island’s players nutmeg a close defender who stands square in their way in live matches, and in Breakaway Run the nutmeg is the move that beats the defender with feet wide apart.',
+  where:'Walk into the arcade on the island and play Breakaway Run. When a defender stands square with their feet apart, tap the skill button just before you reach them.'},
+ poster:{src:'/moves/nutmeg/poster.webp',width:1280,height:800,alt:'A bean player slides the ball through a defender’s feet in a nutmeg'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,fakeShot].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,fakeShot,nutmeg].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

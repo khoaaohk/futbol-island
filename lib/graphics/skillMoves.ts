@@ -448,7 +448,15 @@ const MOVES:Record<SkillMove,MoveDef>={
   nutmeg:{
     spec:{label:'Nutmeg',group:'dribble',seconds:1.6,phases:[.18,.36,.6],contacts:[{p:.34,leg:'s',surface:'inside'}],priority:2,ball:true,
       teach:'Watch the defender\'s feet: when they open, slide the ball through the legs and run round to collect it.',
-      trigger:'A tight 1v1 with the defender square on and the feet wide apart.'},
+      trigger:'A tight 1v1 with the defender square on and the feet wide apart.',
+      steps:[
+        {p:0,name:'Watch the feet',say:'Dribble up close to the defender and look at their feet. You want both feet side by side and wide apart: that gap is your way through.',show:.06},
+        {p:.08,name:'Sell a dip',say:'Dip your shoulder a little, as if you might go one way. Your standing foot steps down beside the ball.',show:.11},
+        {p:.16,name:'Line it up',say:'Bring your kicking foot out to the side of the ball and turn it out, so the inside of your foot faces the gap.',show:.27},
+        {p:.3,name:'Slide it through',say:'Push the ball with the inside of your foot, low and firm, straight between the defender\'s feet.',show:.38},
+        {p:.42,name:'Run round',say:'Do not stop to watch it. Run round the defender on the other side, fast, while they turn to look for the ball.',show:.55},
+        {p:.8,name:'Collect it',say:'Reach the ball first behind them and carry it on. A nutmeg only counts if you keep the ball.',show:.92},
+      ]},
     hold:[0,-1,.12,-1,.14,1,.42,1,.46,0],
     o:{w:[.02,0,.06,1,.42,1,.5,0],x:[.06,-.12,.14,-.24],z:[.06,0,.14,.3],lift:[.06,0,.1,.07,.14,0]},
     s:{w:[.12,0,.16,1,.44,1,.52,0],x:[.16,.12,.26,.32,.34,PIN,.42,.24],z:[.16,0,.26,.12,.34,PIN,.42,.62],lift:[.16,0,.26,.12,.34,PIN,.42,.06,.46,0],toe:[.16,0,.26,-.2,.34,-.25,.46,0]},
@@ -724,6 +732,10 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // between you and goal: closes down, and on the backswing lunges a foot in front of the ball to block the shot; the ball
   // is cut back across, the blocker is stuck on that leg, gets up late and chases the other way.
   fakeShot:{keys:[[0,.2,1.85,PI,'set'],[.2,.2,1.6,PI,'set'],[.36,.18,1.42,PI,'lunge'],[.54,.18,1.4,PI,'lunge'],[.64,.15,1.38,PI+.3,'set'],[.82,-.1,1.3,PI+1.1,'chase'],[1,-.4,1.2,PI+1.35,'chase']]},
+  // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
+  // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
+  // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.
+  nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.3,.07,1.62,PI,'set'],[.66,.06,1.55,PI,'set'],[.8,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};
