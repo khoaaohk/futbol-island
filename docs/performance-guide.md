@@ -292,6 +292,29 @@ with it off the skill-move viewer's resting frame is pixel-identical to the buil
   `npm test` chain: add it at merge), `tests/bean-skin.cjs` (GPU / CPU limb parity with the flare). Sheets, metric and tools:
   `.claude/worktrees/_recovery-nov20/bean-form/`.
 
+## Bean seat: limb tubes right side out, no flare, limb definition options (Nov 26 2026, branch `bean-seat`, local, not deployed)
+Owner: "the shoulder / arm areas looks like it's see through". Cause: the four limb tubes were indexed inside out (triangle ring i,
+ring i+1, next angle faces INTO the tube), so with back faces culled only the far inner wall drew: a thin cup with spiked tips wherever a
+limb left the body, and the body visible "through" the arm. It was always so; the form's radius flare (x 1.30 / 1.26) made it obvious.
+- **Fix, no geometry or index change:** with the form wanted (`uBeanSeat`, NOT dropped by heat tiers) the limb vertex shader mirrors the
+  ring angle, which turns the tubes right side out. `?form=0` keeps the old winding, so it stays bit-exact (0 of 84 frames, 268.8 M
+  channels, differ from the build before: `bean-seat/tools/seat.cjs ... id`). Recommended follow-up once the owner accepts: flip the index
+  order in `limbGeometry` and drop the uniform.
+- **Flare removed** (saves one `exp` and one distance evaluation per limb vertex). The limbs' analytic egg is now a tapered spheroid
+  fitted to the body (was a capsule up to 6 cm outside it at the hips): about +8 arithmetic instructions per evaluation, hand-counted;
+  same row reads + 1 (`armsT.w`). It only shades (normal blend + occlusion), as before. No row layout change: two spare `w` channels of
+  the arm texels now carry the torso's x scale and a costume flag (already uploaded bytes).
+- **Limb definition (`setBeanLimbLook`, URL `?thigh=12|22`, `?knee=1`, `?arm=12|22`, `?elbow=1`, all default OFF):** compiled in only
+  while one is on (`BEAN_LIMBLOOK` define on the limbs materials: one program recompile when first switched on, none otherwise), so
+  the default limbs program has zero added instructions. On: about +25 vertex instructions per limb vertex (two smoothstep / polynomial
+  terms, one `exp`, one dot) and, with a cap on, about +14 fragment instructions per limb-tube fragment (two `exp`, no texture read).
+- **Draws / passes / textures / triangles:** unchanged (30 beans on `/form-lab`: 86 calls, 158,000 triangles before and after).
+  Frame cost, M4 desktop, 30 beans: 1.40 to 1.42 ms before, 1.40 to 1.42 ms after, 1.42 to 1.46 ms with every limb option on (inside
+  the run-to-run noise of about 3 %); one bean filling the frame 0.85 before, 0.83 to 0.96 after (noisy). Not measured on a phone.
+- With correct winding the GPU now shades the near wall of each limb instead of the far wall, so limbs are lit from the right side
+  (visible as slightly brighter, rounder arms and legs at every distance) and limb fragments hidden behind the body are rejected by
+  depth as before: no extra overdraw.
+
 ## Bean body mechanics A + B: the run and the bending bean (Nov 26 2026, local, not deployed)
 Presentation only (`lib/graphics/player.ts`, constants in `BEAN_MOTION`, dev switch `?motion=0` / `setBeanMotion(false)`): the lean follows
 acceleration, strides / flight / pelvis bob change with speed, elbows hold near 90 degrees running, and about a third of the lean, bank and
