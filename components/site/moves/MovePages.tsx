@@ -30,11 +30,11 @@ const T={
   related:'Keep learning',try:'Try it in the game',railTry:'Try it',more:'More skill moves',railMore:'More moves',prev:'Previous move',next:'Next move',like:'More moves like this',
   sources:'Sources',stepAlt:(s:string)=>`Step: ${s.toLowerCase()}`,steps_:'Steps',stepsV:(n:number)=>`${n} steps`,who:'Made famous by',foot:'Touch',best:'Use it when',level:'Level',group:'Type of move',
   playBar:(n:string)=>`Try the ${n} on the island`,useWhen:'Use it when',moves:'Moves',levels:'Levels',ages:'Ages',agesV:'7 to 12'},
- es:{hub:'Movimientos',all:'Todos los movimientos',onPage:(n:string)=>`${n}: en esta página`,watch:(n:string)=>`Mira el ${lc1(n)} en 3D`,railWatch:'Velo en 3D',steps:'Cómo hacerlo, paso a paso',railSteps:'Paso a paso',
-  when:'Cuándo usarlo',mistakes:'Errores comunes',railMistakes:'Errores',drill:(n:string)=>`Ejercicio: ${n.toLowerCase()}`,railDrill:'Ejercicio',history:(n:string)=>`De dónde viene el ${lc1(n)}`,railHistory:'Historia',
+ es:{hub:'Movimientos',all:'Todos los movimientos',onPage:(n:string)=>`${n}: en esta página`,watch:(n:string,f?:boolean)=>`Mira ${f?'la':'el'} ${lc1(n)} en 3D`,railWatch:'Velo en 3D',steps:'Cómo hacerlo, paso a paso',railSteps:'Paso a paso',
+  when:'Cuándo usarlo',mistakes:'Errores comunes',railMistakes:'Errores',drill:(n:string)=>`Ejercicio: ${n.toLowerCase()}`,railDrill:'Ejercicio',history:(n:string,f?:boolean)=>`De dónde viene ${f?'la':'el'} ${lc1(n)}`,railHistory:'Historia',
   related:'Sigue aprendiendo',try:'Pruébalo en el juego',railTry:'Pruébalo',more:'Más movimientos',railMore:'Más movimientos',prev:'Movimiento anterior',next:'Movimiento siguiente',like:'Movimientos parecidos',
   sources:'Fuentes',stepAlt:(s:string)=>`Paso: ${s.toLowerCase()}`,steps_:'Pasos',stepsV:(n:number)=>`${n} pasos`,who:'Lo hizo famoso',foot:'Toque',best:'Úsalo cuando',level:'Nivel',group:'Tipo',
-  playBar:(n:string)=>`Prueba el ${lc1(n)} en la isla`,useWhen:'Úsalo cuando',moves:'Movimientos',levels:'Niveles',ages:'Edades',agesV:'7 a 12 años'}};
+  playBar:(n:string,f?:boolean)=>`Prueba ${f?'la':'el'} ${lc1(n)} en la isla`,useWhen:'Úsalo cuando',moves:'Movimientos',levels:'Niveles',ages:'Edades',agesV:'7 a 12 años'}};
 /** lower-case the first letter only ("Giro de Cruyff" -> "giro de Cruyff") */
 const lc1=(x:string)=>x?x[0].toLowerCase()+x.slice(1):x;
 const esLd=<X,>(x:X):X=>JSON.parse(JSON.stringify(x),(k,v)=>k==='inLanguage'?'es':v);
@@ -59,15 +59,17 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
  const base=movePageBySlug(slug)!,page=movePageIn(base,lang),t=T[lang],es=lang==='es',cat=catalogMove(slug)!;
  const steps=page.steps,url=inLang(page.path,lang),crumbs=crumbsFor(lang,{name:page.name,path:url});
  const nb=moveNeighbours(slug);
+ // Spanish names that take "la" (la finta de cuerpo, la tijera) set `fem` in lib/i18n/es/skillMoves.ts
+ const fem=es&&!!MOVE_PAGES_ES[slug]?.fem;
  const rail=pageRail(t.onPage(page.name),{href:inLang(MOVES_HUB_PATH,lang),name:t.all},[sec('watch',t.railWatch),sec('steps',t.railSteps),sec('when',t.when),sec('mistakes',t.railMistakes),sec('drill',t.railDrill),...(page.history.length?[sec('history',t.railHistory)]:[]),sec('related',t.related),sec('try',t.railTry),sec('more-moves',t.railMore)],es);
- const facts:Fact[]=[{icon:'steps',label:t.steps_,value:t.stepsV(steps.length),href:'#steps'},{icon:'tag',label:t.who,value:page.facts.who,href:'#history'},{icon:'link',label:t.foot,value:page.facts.foot},{icon:'diagram',label:t.best,value:page.facts.best,href:'#when'}];
+ const facts:Fact[]=[{icon:'steps',label:t.steps_,value:t.stepsV(steps.length),href:'#steps'},...(page.history.length?[{icon:'tag' as const,label:t.who,value:page.facts.who,href:'#history'}]:[{icon:'tag' as const,label:t.level,value:levelName(cat.level,lang)}]),{icon:'link',label:t.foot,value:page.facts.foot},{icon:'diagram',label:t.best,value:page.facts.best,href:'#when'}];
  const ld=articleLd({headline:page.title,path:url,description:page.desc,published:SKILL_MOVES_UPDATED,modified:SKILL_MOVES_UPDATED,about:es?`${page.name} (movimiento de fútbol)`:`${page.name} (soccer skill move)`,teaches:page.answer});
  const Intro=es?EsIntro:GuideIntro;
  const card=(c:CatalogMove)=>({path:inLang(movePath(c.slug),lang),name:moveName(c,lang),line:`${levelName(c.level,lang)} · ${t.useWhen.toLowerCase()} ${c.use[es?1:0]}`});
  return <>
   <JsonLd data={es?esLd(ld):ld}/>
   <Intro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}/>
-  <Section id="watch" title={t.watch(page.name)}>
+  <Section id="watch" title={t.watch(page.name,fem)}>
    <MoveViewerLauncher move={page.move} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es}/>
   </Section>
   <Section id="steps" title={t.steps}>
@@ -81,7 +83,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
   <Section id="drill" title={t.drill(page.drill.name)}>
    <div className={m.drill}><DrillMap map={page.drill.map} id="drill-svg" labels={page.labels} alt={page.drillAlt}/><div><p>{page.drill.setup}</p><ol>{page.drill.steps.map(x=><li key={x}>{x}</li>)}</ol><p>{page.drill.coach}</p></div></div>
   </Section>
-  {page.history.length>0&&<Section id="history" title={t.history(page.name)}>
+  {page.history.length>0&&<Section id="history" title={t.history(page.name,fem)}>
    {page.history.map(x=><p key={x.slice(0,20)}>{x}</p>)}
    <p className={m.note}>{t.sources}: {page.sources.map((x,i)=><span key={x.url}>{i>0?' · ':''}<a href={x.url}>{x.name}</a></span>)}</p>
   </Section>}
@@ -98,7 +100,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
    <LinkList links={[{path:inLang(MOVES_HUB_PATH,lang),name:t.all,line:es?`${groupName(cat.group,'es')}, fintas, recortes y más, por nivel.`:`${groupName(cat.group,'en')}, feints, cuts and more, by level.`}]}/>
   </Section>
   {SKILL_MOVES_PUBLIC&&(es?<EsGuideEnd cta={false}/>:<GuideEnd cta={false} path={page.path}/>)}
-  {es?<EsPlayEnd label="Juega en la isla" bar={t.playBar(page.name)}/>:<PlayEnd label="Play it on the island" bar={t.playBar(page.name)}/>}
+  {es?<EsPlayEnd label="Juega en la isla" bar={t.playBar(page.name,fem)}/>:<PlayEnd label="Play it on the island" bar={t.playBar(page.name)}/>}
  </>;
 }
 
