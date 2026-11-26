@@ -32,7 +32,8 @@ export const TRANSITION_STEP=.5*relativeStride(FROUDE_RUN)*B.leg;
 /** Style gains and limits. Everything else in this file is physics or a rig measurement. */
 export const BEAN_MATH={
  // --- 6.1 lean and bank from the filtered acceleration
- accelTau:.05,       // s, each of the two exact first-order lags (velocity, then acceleration): ~.1 s in all, the same at any frame rate
+ accelTau:.05,       // s, each of the two equal first-order lags on the acceleration (the bank): ~.1 s in all, the same at any frame rate
+ leanTau:.04,        // s, the same two lags for the fore-aft lean (its input is already weighed by intent, so it can be quicker)
  traction:1,         // boot-on-grass friction: the body never shows more than traction x g of acceleration
  kDrive:2.15,        // style gain on the forward lean of an acceleration (physics x this)
  kBrake:.65,         // style gain on the backward lean of a deceleration (the bean sits back, it does not fall back)
@@ -41,9 +42,10 @@ export const BEAN_MATH={
  maxBrake:.31,       // rad, soft limit back (~18 degrees)
  maxBank:.38,        // rad, soft limit of the bank (~22 degrees; the 90 degree cut keeps its signed-off shape)
  leanRate:30,        // 1/s, critically damped hand-over of the lean to and from a kick or a touch (the rate the drive lean had)
- leanFrom:.85,       // m/s of speed change under way (against the last pendulum time) before the body leans at all: about what
- leanFull:1.15,      //   one push of the legs delivers (3.55 m/s2 x .25 s); the full lean by this much. Scales with sqrt(size)
- supportSoft:.25,    // softness of the support dead zone (share of the support acceleration)
+ intentRate:9,       // 1/s, k of the first-order law the controllers follow to a set speed (lib/town/simulation.ts: 9 to start)
+ leanFrom:1.45,      // m/s of INTENDED speed change before a snap of the stick leans the body at all: just over walking pace (1.4),
+ leanFull:2.05,      //   which the legs push; the full lean by the walk-run transition speed (2.08 m/s). Scales with sqrt(size)
+ supportSoft:.1,     // softness of the support dead zone (share of the support acceleration)
  comShift:0,         // OFF (was .6): share of a lean's centre-of-mass travel the pelvis takes back. At .6 a planted boot jumped 7.6 cm on a
                      //   standing start (tests/player-seams.cjs): the leg solve must re-target first. Left for phase 2
  // --- 6.2 gait from the Froude number
@@ -79,9 +81,11 @@ const M=BEAN_MATH;
 
 /** State layout of the per-rig buffer. */
 export const MS={vx:0,vz:1,ax:2,az:3,pitch:4,roll:5,peak:6,stop:7,headYaw:8,headYawV:9,headPitch:10,headPitchV:11,
- closeT:12,closeLeg:13,closeFrom:14,restT:15,head:16,sx:25,sz:26,px:27,pz:28,lean:30,skill:32,drop:34,
+ closeT:12,closeLeg:13,closeFrom:14,restT:15,head:16,sx:25,sz:26,px:27,pz:28,pdt:29,lean:30,skill:32,drop:34,
  // call slots: doubles cross a function boundary through the buffer (a double argument or return is a heap allocation in V8)
- dt:35,inx:36,inz:37,yaw:38,scale:39,a0:40,a1:41,a2:42,a3:43,a4:44,a5:45,a6:46,air:47,size:48} as const;
+ dt:35,inx:36,inz:37,yaw:38,scale:39,a0:40,a1:41,a2:42,a3:43,a4:44,a5:45,a6:46,air:47,
+ // 6.1 lean: the intent-weighted acceleration through its two lags (lx, lz then l2x, l2z), last frame's intended velocity u (rx, rz); pdt = last frame's dt x lead
+ lx:48,lz:49,l2x:50,l2z:51,rx:52,rz:53 /* last frame's u */,plant:54 /* the plant blend shown */,size:55} as const;
 
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
 /** Soft limit: theta_max tanh(theta / theta_max). Slope 1 at zero, never passes the limit, no kink. */
@@ -92,34 +96,60 @@ export const supportDeadZone=(m:number)=>{const e=M.supportSoft,d=m-1;return .5*
 export const supportAccel=(reach:number)=>B.g*reach/B.com;
 const SUPPORT_FWD=supportAccel(.5*TRANSITION_STEP),SUPPORT_SIDE=supportAccel(B.hipHalf);
 
-/** 6.1 Dynamics-consistent lean and bank. One filtered acceleration vector from the root's own velocity:
+/** 6.1 Dynamics-consistent lean and bank. One acceleration vector from the root's own velocity, no measured lag on the onset:
  *    a_raw = (v - v_prev) / dt                                           (2D: contains the centripetal term v x yawRate)
- *    a_raw <- a_raw / (1 + (|a_raw| / (mu g))^4)^(1/4)                   (traction: a boot cannot push harder than friction,
- *                                                                          so a cut in the input, a one-frame speed step, carries no lean)
- *    a_1 += (a_raw - a_1)(1 - e^(-dt/tau));  a_f += (a_1 - a_f)(1 - e^(-dt/tau))
- *  Two exact first-order lags: a steady acceleration reads the same at 20, 30 and 60 fps, and the pose never steps.
- *  In the body frame, the legs supply up to g reach / h without a lean (reach = half a transition step fore-aft, the hip
+ *    a = a_raw / (1 + (|a_raw| / (mu g))^4)^(1/4)                        (traction: a boot cannot push harder than friction)
+ *  BANK: a through two equal first-order lags tau, stepped with the exact solution for an input held over the frame
+ *    y1' = a + (y1 - a) e,   y2' = a + (y2 - a) e + (y1 - a) (dt / tau) e,   e = e^(-dt / tau)
+ *  (the double pole's own closed form, not two chained single steps: 20, 30, 60 fps and a ragged dt trace one curve).
+ *  LEAN: the fore-aft lean must not wait to see how long a push lasts (that was a quarter-second of lag on a sprint start),
+ *  and must not answer a tap either. Two closed-form readings of the intent, both available on the first frame
+ *  (v is distance / dt, the velocity the controller applied over the frame, so dv / dt is that frame's acceleration):
+ *    u = v + (v - v_prev) / (e^(k dt) - 1)
+ *      the speed a first-order approach to a set speed is heading for (rate k: the controllers' own law,
+ *      v += (target - v)(1 - e^(-k dt)); exact for it at any dt: the commanded speed, read from two frames);
+ *      w = |u - v_avg| is the speed change INTENDED, v_avg = v through a lag of one pendulum time (exact for a ramp).
+ *      Under `leanFrom` (a change that stays inside a walk) the legs push it and the body stays up; by `leanFull` it is a fall
+ *      into the lean: gate = smooth((w - leanFrom) / (leanFull - leanFrom)).
+ *    keep = clamp((u - u_prev) . dv / (|dv|^2 (g(dt) - g(dt_prev) + dt_prev) / dt), 0, 1),  g(dt) = dt / (1 - e^(-k dt))
+ *      the share of the acceleration that is SUSTAINED: while that law runs, u stands still (keep = 0: the push is dying away
+ *      as fast as an approach to a set speed does); under a held acceleration u runs ahead by exactly the denominator
+ *      (keep = 1: a ramp to a sprint), at any frame time, ragged or not.
+ *    a_lean = a (keep + (1 - keep) gate), through the same exact double lag (tau = leanTau, a little quicker).
+ *  A ramp to a sprint leans from its first frame; a tap to walking pace never does; a snap to a run does, at once.
+ *  In the body frame the legs supply up to g reach / h without a lean (reach = half a transition step fore-aft, the hip
  *  half-width sideways); the rest tilts the body along apparent gravity:
  *    pitch = k_p atan2(a_fwd', g),  roll = k_r atan2(a_side', g),  then theta_max tanh(theta / theta_max).
- *  The fore-aft lean is also sized by the speed change under way, dv = (v - v_avg) . forward, v_avg = v through a lag of one
- *  pendulum time: a tap to walking pace (dv ~ 1 m/s) is a push of the legs, a start to a run is a fall into the lean.
  *  Also holds the peak speed of the last pendulum time (state `peak`), which sizes a stop (stopDemand below).
  *  `live` false feeds zero acceleration, so the lean eases out instead of freezing. */
 export function stepLeanBank(S:Float64Array,live:boolean,reset:boolean){
  const vx=S[MS.inx],vz=S[MS.inz],dt=S[MS.dt],yaw=S[MS.yaw],scale=S[MS.scale]; // inputs: root velocity (world m/s), frame time, rig yaw, world scale
- if(reset){S[MS.sx]=S[MS.px]=vx;S[MS.sz]=S[MS.pz]=vz;S[MS.vx]=S[MS.vz]=S[MS.ax]=S[MS.az]=S[MS.pitch]=S[MS.roll]=0;S[MS.peak]=Math.hypot(vx,vz);return;}
+ if(reset){S[MS.sx]=S[MS.px]=vx;S[MS.sz]=S[MS.pz]=vz;S[MS.vx]=S[MS.vz]=S[MS.ax]=S[MS.az]=S[MS.lx]=S[MS.lz]=S[MS.l2x]=S[MS.l2z]=S[MS.pdt]=S[MS.pitch]=S[MS.roll]=0;S[MS.rx]=vx;S[MS.rz]=vz;S[MS.peak]=Math.hypot(vx,vz);return;}
  if(dt<=0)return;
- const k=1-Math.exp(-dt/M.accelTau),top=M.traction*B.g;
- let ax=live?(vx-S[MS.px])/dt:0,az=live?(vz-S[MS.pz])/dt:0;S[MS.px]=vx;S[MS.pz]=vz;
+ const pvx=S[MS.px],pvz=S[MS.pz],dvx=live?vx-pvx:0,dvz=live?vz-pvz:0;S[MS.px]=vx;S[MS.pz]=vz;
+ let ax=dvx/dt,az=dvz/dt;
  const a0=Math.hypot(ax,az);
- if(a0>1e-6){const q=a0/top,f=1/Math.sqrt(Math.sqrt(1+q*q*q*q));ax*=f;az*=f;}
- S[MS.vx]+=(ax-S[MS.vx])*k;S[MS.vz]+=(az-S[MS.vz])*k; // a_1 (slots vx, vz)
- S[MS.ax]+=(S[MS.vx]-S[MS.ax])*k;S[MS.az]+=(S[MS.vz]-S[MS.az])*k;
- const ks=1-Math.exp(-dt/PENDULUM_TIME);S[MS.sx]+=(vx-S[MS.sx])*ks;S[MS.sz]+=(vz-S[MS.sz])*ks;
- const s=Math.sin(yaw),c=Math.cos(yaw),fwd=S[MS.ax]*s+S[MS.az]*c,side=S[MS.ax]*c-S[MS.az]*s;
+ if(a0>1e-6){const q=a0/(M.traction*B.g),f=1/Math.sqrt(Math.sqrt(1+q*q*q*q));ax*=f;az*=f;}
+ // intent: the speed the controller's law is heading for (u), and the share of this acceleration that is sustained (keep)
+ const ek=Math.exp(-M.intentRate*dt),lead=ek/(1-ek),span=dt*(1+lead)-S[MS.pdt],d2=dvx*dvx+dvz*dvz;S[MS.pdt]=dt*lead;
+ let ux=vx+dvx*lead,uz=vz+dvz*lead,keep=1;
+ if(d2>1e-8){const drift=((ux-S[MS.rx])*dvx+(uz-S[MS.rz])*dvz)*dt/(d2*span);keep=drift<0?0:drift>1?1:drift;}
+ S[MS.rx]=ux;S[MS.rz]=uz;
+ if(ux*pvx+uz*pvz<0)ux=uz=0; // a stop heads for rest, not for a reversal
+ // v_avg: one pendulum time behind, exact for a velocity that ramps across the frame
+ const ep=Math.exp(-dt/PENDULUM_TIME),tx=(vx-pvx)/dt*PENDULUM_TIME,tz=(vz-pvz)/dt*PENDULUM_TIME;
+ S[MS.sx]=vx-tx+(S[MS.sx]-pvx+tx)*ep;S[MS.sz]=vz-tz+(S[MS.sz]-pvz+tz)*ep;
+ const w=Math.hypot(ux-S[MS.sx],uz-S[MS.sz])/Math.sqrt(scale),share=keep+(1-keep)*smooth((w-M.leanFrom)/(M.leanFull-M.leanFrom));
+ // the exact double lag, for the bank (a) and for the lean (a x share)
+ const x=dt/M.accelTau,e=Math.exp(-x),xe=x*e,gx=ax*share,gz=az*share;
+ S[MS.ax]=ax+(S[MS.ax]-ax)*e+(S[MS.vx]-ax)*xe;S[MS.vx]=ax+(S[MS.vx]-ax)*e;
+ S[MS.az]=az+(S[MS.az]-az)*e+(S[MS.vz]-az)*xe;S[MS.vz]=az+(S[MS.vz]-az)*e;
+ const xl=dt/M.leanTau,el=Math.exp(-xl),xel=xl*el;
+ S[MS.l2x]=gx+(S[MS.l2x]-gx)*el+(S[MS.lx]-gx)*xel;S[MS.lx]=gx+(S[MS.lx]-gx)*el;
+ S[MS.l2z]=gz+(S[MS.l2z]-gz)*el+(S[MS.lz]-gz)*xel;S[MS.lz]=gz+(S[MS.lz]-gz)*el;
+ const s=Math.sin(yaw),c=Math.cos(yaw),fwd=S[MS.l2x]*s+S[MS.l2z]*c,side=S[MS.ax]*c-S[MS.az]*s;
  const m=Math.hypot(fwd/SUPPORT_FWD,side/SUPPORT_SIDE),f=m>1e-6?supportDeadZone(m)/m:0;
- const dv=Math.abs((vx-S[MS.sx])*s+(vz-S[MS.sz])*c)/Math.sqrt(scale),gate=smooth((dv-M.leanFrom)/(M.leanFull-M.leanFrom));
- const p=Math.atan2(fwd*f,B.g)*gate,r=Math.atan2(side*f,B.g);
+ const p=Math.atan2(fwd*f,B.g),r=Math.atan2(side*f,B.g);
  S[MS.pitch]=p>=0?softLimit(M.kDrive*p,M.maxDrive):softLimit(M.kBrake*p,M.maxBrake);
  S[MS.roll]=softLimit(M.kBank*r,M.maxBank);
  const v=Math.hypot(vx,vz);
