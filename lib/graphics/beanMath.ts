@@ -60,6 +60,7 @@ export const BEAN_MATH={
  // --- 6.2 capture point
  stopFloor:.25,      // steps: a stop that needs less than this is free (no brace at all)
  stopFull:1.5,       // steps: a stop that needs this many is a full brace
+ settleSquash:1.2,   // squash-spring impulse as the closing step of a stop lands (~3 % of height, one soft rebound)
  closeGap:.2,        // m, the feet count as closed when they are this near fore-aft
  closeTime:.18,      // s, the closing step
  // --- 6.5 followers

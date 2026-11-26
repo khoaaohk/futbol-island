@@ -602,7 +602,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   const mathDuty=(snap:boolean)=>{
     const S=mathS,old=S[MS.a0],gaitW=S[MS.a1],duty=gaitW>0?old+(froudeDuty(speed,S[MS.a2])-old)*gaitW:old;
     const half=S[MS.a3]*Math.min(duty,.5+.5*(1-smooth((speed-3)/1.5)))/(1.7*ws),fit=Math.sqrt(Math.max(0,(.828*P.legs)**2-half*half))+.075;
-    S[MS.drop]=snap?0:T.MathUtils.damp(S[MS.drop],T.MathUtils.clamp(S[MS.a4]+S[MS.drop]-fit,0,BEAN_MATH.stanceDrop*P.legs)*gaitW,8,S[MS.dt]);
+    S[MS.drop]=snap?0:T.MathUtils.damp(S[MS.drop],T.MathUtils.clamp(S[MS.a4]+S[MS.drop]-fit,0,BEAN_MATH.stanceDrop*P.legs)*gaitW*smooth(speed),8,S[MS.dt]);
     S[MS.a0]=duty;
     // The walk-run switch sits at Froude .5 (blended .4 to .65: 1.86 to 2.37 m/s for the adult, lower for a kid); flight starts there.
     S[MS.air]=smooth((speed-2.8)/1.2)*(1-gaitW)+smooth((froude(speed,S[MS.a2])-FROUDE_RUN+.1)/.25)*gaitW;
@@ -1361,7 +1361,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
           else stepFoot(i,stopX,stopZ,yaw,side*.128+lz*gaitSide,lz*gaitFwd,brakeStep);
         }else stepFoot(i,stopX,stopZ,yaw,side*.128+lz*gaitSide,lz*gaitFwd,brakeStep);
       }
-    }else if(braking&&(brake<.2||drive>.4&&speed>1)){for(let i=0;i<2;i++)releaseFoot(i);}
+    }else if(braking&&(brake<.2||drive>.4&&speed>1)){for(let i=0;i<2;i++)releaseFoot(i);
+      // Maths phase 1: the closing step of a stop lands with a small settle of the body (squash spring), not a dead stand.
+      if(MA&&!lite&&speed<.6){squashV-=BEAN_MATH.settleSquash;squashActive=true;}}
     else if(braking&&replant[0]===0&&replant[1]===0&&speed>.4){
       // Still carrying momentum: a boot the hips have passed chops through to become the new front foot.
       for(let i=0;i<2;i++)if(footAhead(i,x,z,yaw)*gaitFwd+footAcross(i,x,z,yaw)*gaitSide<-.4){predictStop(x,z,travelX,travelZ,frontReach);brakeFront=i;stepFoot(i,stopX,stopZ,yaw,(i===0?-1:1)*.128+frontReach*gaitSide,frontReach*gaitFwd,brakeStep);break;}
