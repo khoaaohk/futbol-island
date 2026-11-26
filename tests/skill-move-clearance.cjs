@@ -1,105 +1,173 @@
-// Ball clearance of the move library (lib/graphics/skillClearance.ts; move polish, Nov 26 2026).
-// Owner: "the foot is going through the ball. this shouldn't happen". Every built ground move and every solo ball skill, both
-// foot sides, is played on the SOLVED house bean the way the viewer plays it (fixed steps, then the run-out), at two step sizes
-// (1x and slow motion), and the ball is measured against each boot, shin, thigh and the body egg on the row the limb shader
-// draws from. Rules:
-//   1. nothing overlaps the ball by more than 5 mm with the legs measured 10 % thicker (CLEARANCE_MARGIN), and nothing overlaps
-//      it at all as drawn, EXCEPT the touching part inside its contact window (<= 8 mm: a pressed ball);
-//   2. the leg that is not playing the ball stays >= 2 cm clear (a leg with no contact in the move: always; otherwise during
-//      the other leg's contact windows);
-//   3. at each contact the touching boot really meets the ball (gap <= 2 cm);
-//   4. the ball never sinks into the grass;
-//   5. the viewer's safety net (clearanceNudge) never fires for the house bean.
-// Run: node tests/skill-move-clearance.cjs [--report] [--only=a,b] [--json=file]   (--report prints the table and never fails)
+// Move-library quality gate (lib/graphics/skillClearance.ts; move polish + the Nov 26 2026 audit, skill-moves/audit/MOVES-AUDIT.md § 8.2).
+// Owner: "the foot is going through the ball. this shouldn't happen" / "this should be smooth and accurate".
+// Every built ground move and every solo ball skill, both foot sides, is played on the SOLVED house bean the way the viewer plays
+// it (fixed 1/60 s steps, then the run-out; again at 1/240 s for slow motion), and measured on the row the limb shader draws from
+// (the real boot frame with its yaw / roll / pitch, the real leg curve). Checks (audit ids):
+//  A1  ball clearance: no boot / shin / thigh / body overlaps the ball as drawn (>= 5 mm of air), nor by more than 5 mm with the
+//      legs 10 % thicker (CLEARANCE_MARGIN); the touching boot may press <= 8 mm inside its contact window; the leg that is not
+//      playing keeps >= 20 mm; at each contact the boot really meets the ball (gap <= 20 mm); the viewer's safety net never fires.
+//  A3  the ball never sinks into the grass.                A4  a planted (support) boot drifts <= 10 mm.
+//  A5  no pops: per 1/60 s step, residual from the neighbours' midpoint: pelvis 8, head 12, hands 25, knees / ankles 35 mm.
+//  A6  turn rate <= 540 deg/s, no support swap above 200 deg/s.
+//  A7  the ball's speed jumps (> 1 m/s per step) only at a listed contact.
+//  A8  the boot drives the ball: boot speed along the ball's exit = 0.8 to 1.3 x the launch speed, direction cosine >= 0.7 (sole 0.5).
+//  A9  no overtaking: after a touch the ankle stays >= R + 7 cm from the ball centre until the ball is 0.5 m away or the next touch.
+//  A10 contact surface: the ball centre in the boot's own frame is within 40 mm of the authored surface offset.
+//  A11 live ball: the ball is dead (< 0.05 m/s) for <= 15 % of the move before the first touch.
+//  A13 the defender challenges: comes within 0.6 m of the ball (not the nutmeg).   A14 and ends beaten.
+//  A15 mirror: both feet measure the same (5 mm).  A16 solo loop seam (2 mm).  A19 no dead hold > 0.10 s inside the move.
+// NOT automated here (see the polish HANDOFF): A2 limb-limb, A12 step assertions, A13 commit timing (needs an authored fake peak),
+// A17 touch count from physics, A18 camera visibility.
+// Run: node tests/skill-move-clearance.cjs [--report] [--only=a,b] [--json=file] [--why] [--trace=move --from= --to= --every= --side=]
+//      --report prints the tables and never fails;  MOVES_FILE=<path> measures another copy of skillMoves.ts (the "before" table).
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path'),T=require('three');
-const ROOT=path.resolve(__dirname,'..'),GRAPHICS=path.join(ROOT,'lib/graphics');
+const ROOT=path.resolve(__dirname,'..'),GRAPHICS=path.join(ROOT,'lib/graphics'),MOVES_TS=path.join(GRAPHICS,'skillMoves.ts');
 const loaded=new Map();
-function load(file,relativeDir){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);const dir=relativeDir??path.dirname(file);
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(dir,n+'.ts')):require(n),console,Math,Map,WeakMap,Set,Float64Array,Float32Array,URLSearchParams});return m.exports;}
+function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);const dir=path.dirname(file);
+ let src=fs.readFileSync(file===MOVES_TS&&process.env.MOVES_FILE?process.env.MOVES_FILE:file,'utf8');
+ if(file===MOVES_TS&&!/export function skillSupport/.test(src))src+='\nexport function skillSupport(type:SkillMove,progress:number,side:-1|1):-1|0|1{const d=MOVES[type],hv=d.hold?kf(Math.min(1,Math.max(0,progress)),d.hold):0;return hv>.5?(-side as -1|1):hv<-.5?side:0;}\n';
+ vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(dir,n+'.ts')):require(n),console,Math,Map,WeakMap,Set,Float64Array,Float32Array,URLSearchParams});return m.exports;}
 const style=load(path.join(GRAPHICS,'characterStyle.ts'));
 const {createPlayer}=load(path.join(GRAPHICS,'player.ts'));
-const S=load(path.join(GRAPHICS,'skillMoves.ts')),SO=load(path.join(GRAPHICS,'soloSkills.ts')),FT=load(path.join(GRAPHICS,'freestyleTricks.ts'));
+const S=load(MOVES_TS),SO=load(path.join(GRAPHICS,'soloSkills.ts')),FT=load(path.join(GRAPHICS,'freestyleTricks.ts'));
 const B=load(path.join(GRAPHICS,'beanSkin.ts')),C=load(path.join(GRAPHICS,'skillClearance.ts'));
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1],REPORT=process.argv.includes('--report'),ONLY=arg('only')?.split(',');
-const TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1);
+const TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
 const GROUND=['cruyffTurn','stepover','dragBack','insideCut','bodyFeint','scissors','fakeShot','nutmeg','outsideCut','croqueta','roulette','elastico'];
-const R=S.SKILL_BALL_RADIUS,TAIL_S=.8,WARM=40,PARTS=C.CLEAR_PARTS;
-// the boot the module measures is the boot the skin draws
-{const E=C.BOOT_ELLIPSOID;assert(fs.readFileSync(path.join(GRAPHICS,'beanSkin.ts'),'utf8').includes(`ellipsoidPart(0,${String(E.cy).replace('0.','.')},${String(E.cz).replace('0.','.')},${String(E.rx).replace('0.','.')},${String(E.ry).replace('0.','.')},${String(E.rz).replace('0.','.')},`),'BOOT_ELLIPSOID mirrors beanSkin\'s boot');}
+const R=S.SKILL_BALL_RADIUS,TAIL_S=.8,WARM=40,PARTS=C.CLEAR_PARTS,DT=1/60;
+{const E=C.BOOT_ELLIPSOID,n=v=>String(v).replace('0.','.');assert(fs.readFileSync(path.join(GRAPHICS,'beanSkin.ts'),'utf8').includes(`ellipsoidPart(0,${n(E.cy)},${n(E.cz)},${n(E.rx)},${n(E.ry)},${n(E.rz)},`),'BOOT_ELLIPSOID mirrors beanSkin\'s boot');}
 for(const k of GROUND)assert(S.SKILL_MOVES[k]?.steps,k+': a built library move');
-assert(Object.keys(S.SKILL_MOVES).filter(k=>S.SKILL_MOVES[k].steps).every(k=>GROUND.includes(k)),'every library move (a move with steps) is in the clearance list');
+assert(Object.keys(S.SKILL_MOVES).filter(k=>S.SKILL_MOVES[k].steps).every(k=>GROUND.includes(k)),'every library move (a move with steps) is in the list');
 
 function bean(id){style.setCharacterStyle('bean');const r=createPlayer(id,'home');style.setCharacterStyle(undefined);const skin=B.beanSkinOf(r);assert(skin,'the house bean has a bean skin');return {r,skin};}
 const inv=new T.Matrix4(),bv=new T.Vector3(),cm=C.createClearance(),c1=C.createClearance(),nudge={x:0,y:0,z:0};
-function measure(run,{r,skin},ball,mask,p,phase){
- r.root.updateMatrixWorld(true);skin.sync();inv.copy(r.root.matrixWorld).invert();bv.set(ball.x,ball.y,ball.z).applyMatrix4(inv);
+const W=(r,n)=>r.root.getObjectByName(n).getWorldPosition(new T.Vector3());
+// --trace: the solved timeline: ball and ankles in ROOT space (cm), each part's gap (mm), * = may touch
+function trace({skin},p,mask){const d=skin.data,f=B.BD.frames,c=v=>(v*100).toFixed(0).padStart(4),an=k=>`${c(d[(f+3*k)*4+3])}${c(d[(f+3*k+2)*4+3])}${c(d[(f+3*k+1)*4+3])}`;
+ console.log(`p ${p.toFixed(3)} ball x z y ${c(bv.x)}${c(bv.z)}${c(bv.y)} | ankL ${an(2)} | ankR ${an(3)} | `+PARTS.map((n,i)=>n+(mask>>i&1?'*':' ')+(cm.d[i]*1000).toFixed(0).padStart(4)).join(' '));}
+function why(run,i,kind,d,p,{skin}){if(!WHY||run.dt<.01)return;const key=kind+PARTS[i],L=run.why,last=L.findLast(x=>x.key===key&&p-x.p1<.03);
+ const c=v=>(v*100).toFixed(0),f=B.BD.frames+3*(2+(i%2)),D=skin.data,at=`ball ${c(bv.x)},${c(bv.z)} ank ${c(D[f*4+3])},${c(D[(f+2)*4+3])},y${c(D[(f+1)*4+3])}`;
+ if(last){last.p1=p;if(d<last.d){last.d=d;last.pw=p;last.at=at;}}else L.push({key,p0:p,p1:p,d,pw:p,at});}
+function measure(run,b,ball,mask,p,phase){
+ const {r,skin}=b;r.root.updateMatrixWorld(true);skin.sync();inv.copy(r.root.matrixWorld).invert();bv.set(ball.x,ball.y,ball.z).applyMatrix4(inv);
  C.beanClearance(skin.data,bv.x,bv.y,bv.z,R,cm);C.beanClearance(skin.data,bv.x,bv.y,bv.z,R,c1,1);
  const fired=C.clearanceNudge(c1,mask,nudge);if(fired>run.net.depth)run.net={depth:fired,p,phase};
  for(let i=0;i<7;i++){
-  const touching=mask>>i&1,d=cm.d[i],slot=touching?run.touch:run.free;
-  if(d<slot[i].d)slot[i]={d,p,phase};
-  // the other leg while a boot is on the ball (or always, for a leg that never plays): 2 cm of air
-  if(i<6&&!touching){const side=i%2,legBits=0b010101<<side,playing=run.legPlays[side],otherOn=mask&~legBits&63;if((!playing||otherOn)&&d<run.idle[i].d)run.idle[i]={d,p,phase};}
+  const touching=mask>>i&1,d=Math.min(cm.d[i]+.005,c1.d[i]-.005),slot=touching?run.touch:run.free; // one number: < 0 breaks A1 (5 mm inside when 10 % thicker, or < 5 mm of air as drawn)
+  if(touching){if(c1.d[i]<slot[i].d)slot[i]={d:c1.d[i],p,phase};if(c1.d[i]<-C.CONTACT_OVERLAP)why(run,i,'press ',c1.d[i],p,b);}
+  else{if(d<slot[i].d)slot[i]={d,p,phase};if(d<0)why(run,i,'in ',d,p,b);}
+  if(i<6&&!touching){const side=i%2,legBits=0b010101<<side,playing=run.legPlays[side],otherOn=mask&~legBits&63;if(!playing||otherOn){if(c1.d[i]<run.idle[i].d)run.idle[i]={d:c1.d[i],p,phase};if(c1.d[i]<.02&&d>=0)why(run,i,'near ',c1.d[i],p,b);}}
  }
  if(ball.y-R<run.grass.d)run.grass={d:ball.y-R,p,phase};
 }
-// --trace=<move>: the solved timeline (side +1, 1/60 s steps): ball and ankles in ROOT space (cm), each part's gap (mm), * = may touch
-function trace({skin},p,mask){const d=skin.data,f=B.BD.frames,c=v=>(v*100).toFixed(0).padStart(4),an=k=>`${c(d[(f+3*k)*4+3])}${c(d[(f+3*k+2)*4+3])}${c(d[(f+3*k+1)*4+3])}`;
- console.log(`p ${p.toFixed(3)} ball x z y ${c(bv.x)}${c(bv.z)}${c(bv.y)} | ankL ${an(2)} | ankR ${an(3)} | `+PARTS.map((n,i)=>n+(mask>>i&1?'*':' ')+(cm.d[i]*1000).toFixed(0).padStart(4)).join(' '));}
 const blank=()=>PARTS.map(()=>({d:Infinity,p:0,phase:''}));
-const newRun=(name,side,legPlays)=>({name,side,legPlays,free:blank(),touch:blank(),idle:blank(),grass:{d:Infinity,p:0},net:{depth:0,p:0},hits:[]});
+const newRun=(name,side,legPlays,dt)=>({name,side,legPlays,dt,free:blank(),touch:blank(),idle:blank(),grass:{d:Infinity,p:0},net:{depth:0,p:0},hits:[],why:[],frames:[]});
+function snap(run,{r,skin},p,ball,extra){if(run.dt<.01)return;const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);
+ const D=skin.data,f=B.BD.frames,fr=k=>{const o=f+3*k;return [0,1,2].map(i=>[D[(o+i)*4],D[(o+i)*4+1],D[(o+i)*4+2],D[(o+i)*4+3]]);};
+ run.frames.push({p,ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
 
 function playMove(type,side,dt){
- const spec=S.SKILL_MOVES[type],b=bean('clr-'+type+side+dt),r=b.r,run=newRun(type,side,[0,1].map(i=>spec.contacts.some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)));
+ const spec=S.SKILL_MOVES[type],b=bean('clr-'+type+side+dt),r=b.r,run=newRun(type,side,[0,1].map(i=>spec.contacts.some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
  const start={x:0,z:0,yaw:0},at={x:0,z:0},ball={x:0,y:R,z:0},m={facing:0};let el=0;
  S.applySkill(m,type,0,side,start,at,ball);m.skill=undefined;
- for(let i=0;i<WARM;i++){el+=1/60;r.update(0,0,1/60,el,false,{facing:0,turnSmoothing:60});}
+ for(let i=0;i<WARM;i++){el+=DT;r.update(0,0,DT,el,false,{facing:0,turnSmoothing:60});}
  const n=Math.round(spec.seconds/dt),prev={x:0,z:0},prevB={x:0,y:0,z:0};
  for(let i=0;i<=n;i++){const p=Math.min(1,i/n);
-  if(i===n){S.applySkill(m,type,1-dt/spec.seconds,side,start,prev,prevB);}
+  if(i===n)S.applySkill(m,type,1-dt/spec.seconds,side,start,prev,prevB);
   const alive=S.applySkill(m,type,p,side,start,at,ball);el+=dt;r.update(at.x,at.z,dt,el,false,m);if(!alive)m.skill=undefined;
   const mask=C.moveContactMask(spec.contacts,spec.seconds,p,side);measure(run,b,ball,mask,p,'move');
-  if(TRACE===type&&side===TSIDE&&dt>.01&&i%TSTEP===0)trace(b,p,mask);
-  for(const c of spec.contacts)if(Math.abs(p-c.p)<.5/n){const part=(c.leg==='s'?side:-side)<0?0:1;run.hits.push({p:c.p,part,gap:cm.d[part]});}
+  snap(run,b,p,ball,{support:S.skillSupport(type,p,side),heading:S.skillFrame(type,p,side).heading,def:S.skillDefender(type,p,side)&&{...S.skillDefender(type,p,side)},root:{...at}});
+  if(TRACE===type&&side===TSIDE&&dt>.01&&i%TSTEP===0&&p>=FROM&&p<=TO)trace(b,p,mask);
+  for(const c of spec.contacts)if(Math.abs(p-c.p)<.5/n){const part=(c.leg==='s'?side:-side)<0?0:1;run.hits.push({p:c.p,part,gap:c1.d[part],c,i:run.frames.length-1});}
  }
  // the viewer's run-out: the end velocity of root and ball decays by exp(-2.4 t) for TAIL_S
  const v={x:(at.x-prev.x)/dt,z:(at.z-prev.z)/dt,bx:(ball.x-prevB.x)/dt,bz:(ball.z-prevB.z)/dt};
- for(let t=0;t<TAIL_S;t+=dt){const k=Math.exp(-dt*2.4);el+=dt;at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;ball.x+=v.bx*dt;ball.z+=v.bz*dt;v.bx*=k;v.bz*=k;
-  r.update(at.x,at.z,dt,el,false,m);measure(run,b,ball,0,1+t/spec.seconds,'run-out');if(TRACE===type&&side===TSIDE&&dt>.01&&Math.round(t/dt)%(TSTEP*2)===0)trace(b,1+t/spec.seconds,0);}
+ for(let t=0;t<TAIL_S;t+=dt){const k=Math.exp(-dt*2.4);el+=dt;at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;ball.x+=v.bx*dt;ball.z+=v.bz*dt;v.bx*=k;v.bz*=k;const p=1+(t+dt)/spec.seconds;
+  r.update(at.x,at.z,dt,el,false,m);measure(run,b,ball,0,p,'run-out');snap(run,b,p,ball,{support:0,heading:S.skillFrame(type,1,side).heading,root:{...at}});
+  if(TRACE===type&&side===TSIDE&&dt>.01&&Math.round(t/dt)%(TSTEP*2)===0&&p>=FROM&&p<=TO)trace(b,p,0);}
  r.dispose();return run;
 }
 function playSolo(id,side,dt){
  const sk=SO.SOLO_SKILLS[id],clip=sk.rep,b=bean('clr-'+id+side+dt),r=b.r,legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
  const cx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:r.headTop!==undefined?r.headTop/sc:pr+1.01,ground:r.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame();
- const beats=clip.def.beats,run=newRun(id,side,[0,1].map(i=>beats.some(q=>q.s!==0&&q.c!=='ground'&&(q.s*side>0?1:0)===i)));
+ const beats=clip.def.beats,run=newRun(id,side,[0,1].map(i=>beats.some(q=>q.s!==0&&q.c!=='ground'&&(q.s*side>0?1:0)===i)),dt);
  const n=Math.round(clip.seconds/dt),m={facing:0},ball={x:0,y:0,z:0};
- SO.sampleSolo(clip,0,side,cx,f);m.trick=f.pose;for(let i=0;i<WARM;i++)r.update(0,0,1/60,100,false,m);
+ SO.sampleSolo(clip,0,side,cx,f);m.trick=f.pose;for(let i=0;i<WARM;i++)r.update(0,0,DT,100,false,m);
  for(let i=0;i<=n;i++){const p=i/n;SO.sampleSolo(clip,p,side,cx,f);m.trick=f.pose;r.update(0,0,dt,100+p*clip.seconds,false,m);
-  ball.x=f.ball.x;ball.y=f.ball.y;ball.z=f.ball.z;measure(run,b,ball,C.soloContactMask(beats,clip.def.starts,p*clip.seconds,side),p,'move');}
+  ball.x=f.ball.x;ball.y=f.ball.y;ball.z=f.ball.z;measure(run,b,ball,C.soloContactMask(beats,clip.def.starts,p*clip.seconds,side),p,'move');snap(run,b,p,ball,{});}
  r.dispose();return run;
 }
 
-const mm=d=>d===Infinity?'   -':(d*1000).toFixed(0).padStart(4),rows=[],fails=[],json={};
-const moves=[...GROUND.map(k=>['move',k]),...SO.SOLO_SKILL_IDS.map(k=>['solo',k])].filter(([,k])=>!ONLY||ONLY.includes(k));
-for(const [kind,k] of moves)for(const side of [1,-1]){
- // two step sizes: the viewer's 1/60 s step and a slow-motion step, so no overlap hides between samples (>= 120 samples a move)
- const runs=[1/60,1/240].map(dt=>kind==='move'?playMove(k,side,dt):playSolo(k,side,dt)),tag=`${k} ${side>0?'+1':'-1'}`;
- const worst=(slot,i)=>runs.map(r=>r[slot][i]).reduce((a,b)=>b.d<a.d?b:a);
- let wf={d:Infinity},wfi=0,wt={d:Infinity},wti=0,wi={d:Infinity},wii=0;
- for(let i=0;i<7;i++){const f=worst('free',i),t=worst('touch',i),id=worst('idle',i);if(f.d<wf.d){wf=f;wfi=i;}if(t.d<wt.d){wt=t;wti=i;}if(id.d<wi.d){wi=id;wii=i;}
-  if(f.d<-.005)fails.push(`${tag}: ${PARTS[i]} is ${(-f.d*1000).toFixed(0)} mm inside the ball at p ${f.p.toFixed(3)} (${f.phase})`);
-  if(t.d<-C.CONTACT_OVERLAP-.0005)fails.push(`${tag}: touching ${PARTS[i]} presses ${(-t.d*1000).toFixed(0)} mm into the ball at p ${t.p.toFixed(3)} (max 8)`);
-  if(i<6&&id.d<.02)fails.push(`${tag}: the non-playing ${PARTS[i]} is ${(id.d*1000).toFixed(0)} mm from the ball at p ${id.p.toFixed(3)} (${id.phase}; needs 20)`);}
- const grass=runs.map(r=>r.grass).reduce((a,b)=>b.d<a.d?b:a),net=runs.map(r=>r.net).reduce((a,b)=>b.depth>a.depth?b:a);
- if(grass.d<-.002)fails.push(`${tag}: the ball is ${(-grass.d*1000).toFixed(0)} mm in the grass at p ${grass.p.toFixed(3)}`);
- if(net.depth>0)fails.push(`${tag}: the viewer's safety net would fire (${(net.depth*1000).toFixed(1)} mm at p ${net.p.toFixed(3)}, ${net.phase})`);
- let gapMax=-Infinity;for(const r of runs)for(const h of r.hits){gapMax=Math.max(gapMax,h.gap);if(h.gap>.02)fails.push(`${tag}: at the contact p ${h.p} the ${PARTS[h.part]} is ${(h.gap*1000).toFixed(0)} mm short of the ball`);}
- const pen=Math.max(0,-wf.d,-wt.d),at=-wf.d>=-wt.d?wf:wt,ati=-wf.d>=-wt.d?wfi:wti;
- rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | ${(pen*1000).toFixed(0).padStart(4)} mm ${pen>0?PARTS[ati].padEnd(6)+' p '+at.p.toFixed(2):'              '} | free ${mm(wf.d)} ${PARTS[wfi].padEnd(6)} p ${wf.p?.toFixed(2)} | touch ${mm(wt.d)} | idle leg ${mm(wi.d)} ${wi.d===Infinity?'':PARTS[wii].padEnd(6)+' p '+wi.p.toFixed(2)} | contact gap ${gapMax===-Infinity?'   -':mm(gapMax)} | net ${(net.depth*1000).toFixed(1)}`);
- json[tag]={pen:+(pen*1000).toFixed(1),part:pen>0?PARTS[ati]:null,p:pen>0?+at.p.toFixed(3):null,free:+(wf.d*1000).toFixed(1),touch:wt.d===Infinity?null:+(wt.d*1000).toFixed(1),idle:wi.d===Infinity?null:+(wi.d*1000).toFixed(1),net:+(net.depth*1000).toFixed(1)};
+// ------------------------------------------------------------------ the motion checks (1/60 s run)
+const hd=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),mmf=v=>(v*1000).toFixed(0);
+function motionChecks(kind,k,side,run,fail){
+ const F=run.frames,spec=kind==='move'?S.SKILL_MOVES[k]:null,sec=spec?spec.seconds:SO.SOLO_SKILLS[k].rep.seconds,out={};
+ // A5 pops
+ const lim={pelvis:.008,head:.012,hand:.025,knee:.035,ank:.035},pop={v:0};
+ for(let i=1;i<F.length-1;i++)for(const j of Object.keys(lim))for(const [a,q,c] of (Array.isArray(F[i][j])?[0,1].map(s=>[F[i-1][j][s],F[i][j][s],F[i+1][j][s]]):[[F[i-1][j],F[i][j],F[i+1][j]]])){
+  const res=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(res/lim[j]>pop.v)pop.v=res/lim[j],pop.at=`${j} ${mmf(res)} mm at p ${F[i].p.toFixed(3)} (limit ${mmf(lim[j])})`;}
+ out.A5=pop.v<=1?'':pop.at;
+ // A19 dead holds
+ {let runLen=0,worst=0,at=0;for(let i=1;i<F.length;i++){if(F[i].p>1||F[i].p<.02){runLen=0;continue;}
+   const still=['pelvis','head'].every(j=>d3(F[i][j],F[i-1][j])<.002)&&['ank','knee','hand'].every(j=>[0,1].every(s=>d3(F[i][j][s],F[i-1][j][s])<.002))&&d3(F[i].ball,F[i-1].ball)<.002;
+   runLen=still?runLen+1:0;if(runLen>worst){worst=runLen;at=F[i].p;}}
+  out.A19=worst*DT<=.1?'':`nothing moves for ${(worst*DT).toFixed(2)} s up to p ${at.toFixed(2)}`;}
+ // A7 ball continuity (speed jump > 1 m/s per step away from a contact)
+ const sp=F.map((f,i)=>i?d3(f.ball,F[i-1].ball)/DT:0);
+ if(spec){let bad='';for(let i=2;i<F.length;i++){const dv=sp[i]-sp[i-1];if(Math.abs(dv)>1&&!spec.contacts.some(c=>Math.abs(F[i].p-c.p)*sec<=2.2*DT)){bad=`ball speed ${sp[i-1].toFixed(1)} -> ${sp[i].toFixed(1)} m/s at p ${F[i].p.toFixed(3)} with no touch`;break;}}out.A7=bad;}
+ if(kind==='solo'){const a=F[0],z=F[F.length-1],d=Math.max(d3(a.ball,z.ball),d3(a.pelvis,z.pelvis),...[0,1].map(s=>d3(a.ank[s],z.ank[s])));out.A16=d<=.002?'':`loop seam ${mmf(d)} mm`;return out;}
+ // A4 planted drift
+ {let worst=0,at=0;for(let i=1;i<F.length;i++){const s=F[i].support;if(!s||F[i].p>1)continue;let j=i;while(j+1<F.length&&F[j+1].support===s&&F[j+1].p<=1)j++;
+   if(j-i>=6){const leg=s<0?0:1,ref=F[i+3].ank[leg];for(let q=i+3;q<j;q++){const d=hd(F[q].ank[leg],ref);if(d>worst){worst=d;at=F[q].p;}}}i=j;}
+  out.A4=worst<=.01?'':`support boot drifts ${mmf(worst)} mm (p ${at.toFixed(2)})`;}
+ // A6 turn rate
+ {let worst=0,at=0,swap='';for(let i=1;i<F.length;i++){if(F[i].p>1)break;const rate=Math.abs(F[i].heading-F[i-1].heading)/DT;if(rate>worst){worst=rate;at=F[i].p;}if(F[i].support!==F[i-1].support&&rate>200*Math.PI/180)swap=`support swap at p ${F[i].p.toFixed(2)} while turning ${(rate*180/Math.PI).toFixed(0)} deg/s`;}
+  out.A6=worst>540*Math.PI/180?`turn ${(worst*180/Math.PI).toFixed(0)} deg/s at p ${at.toFixed(2)}`:swap;}
+ // A8 boot drives the ball, A9 no overtaking, A10 contact surface
+ out.A8=out.A9=out.A10='';
+ for(const h of run.hits){const i=h.i,c=h.c;if(i<1||i+2>=F.length)continue;const leg=h.part,a=F[i].ank[leg],a0=F[i-1].ank[leg];
+  const vx=(F[i+2].ball.x-F[i].ball.x)/(2*DT),vz=(F[i+2].ball.z-F[i].ball.z)/(2*DT),v=Math.hypot(vx,vz),bx=(a.x-a0.x)/DT,bz=(a.z-a0.z)/DT,bs=Math.hypot(bx,bz);
+  if(v>.3){const along=(bx*vx+bz*vz)/v,ratio=along/v,cos=bs>1e-6?along/bs:0;if(ratio<.8||ratio>1.3||cos<(c.surface==='sole'?.5:.7))out.A8=out.A8||`touch p ${c.p}: boot ${bs.toFixed(1)} m/s (${along.toFixed(1)} along the exit, cos ${cos.toFixed(2)}) vs ball ${v.toFixed(1)} m/s`;}
+  const next=Math.min(...spec.contacts.filter(x=>x.p>c.p+1e-6).map(x=>x.p),9);
+  for(let q=i+1;q<F.length&&F[q].p<next&&d3(F[q].ball,F[i].ball)<.5;q++){const d=d3(F[q].ank[leg],F[q].ball);if(d<R+.068){out.A9=out.A9||`after the touch p ${c.p} the ankle is ${mmf(d)} mm from the ball centre at p ${F[q].p.toFixed(3)} (min ${mmf(R+.07)})`;break;}}
+  const M=F[i].boot[leg],px=F[i].bl.x-M[0][3],py=F[i].bl.y-M[1][3],pz=F[i].bl.z-M[2][3],loc=[0,1,2].map(col=>M[0][col]*px+M[1][col]*py+M[2][col]*pz),off=S.skillSurfaceOffset(c.surface,leg?1:-1),e=Math.hypot(loc[0]-off[0],loc[1]-off[1],loc[2]-off[2]);
+  if(e>.04)out.A10=out.A10||`touch p ${c.p}: the ball is ${mmf(e)} mm from the ${c.surface} of the boot`;}
+ // A11 live ball before the first touch
+ {const first=Math.min(...spec.contacts.map(c=>c.p),1);let dead=0,n=0;for(let i=1;i<F.length;i++){if(F[i].p>1)break;n++;if(F[i].p<first&&sp[i]<.05)dead++;}out.A11=dead/n<=.15?'':`ball dead for ${(dead/n*100).toFixed(0)} % of the move before the first touch`;}
+ // A13 the defender challenges, A14 ends beaten
+ {let min=9;for(const f of F)if(f.def)min=Math.min(min,hd(f.def,f.ball));const e=F.findLast(f=>f.p<=1);
+  out.A13=k==='nutmeg'||min<=.6?'':`the defender never comes within 0.6 m of the ball (closest ${min.toFixed(2)} m)`;
+  out.A14=e.def&&hd(e.def,e.ball)<=hd(e.root,e.ball)?`at the end the defender is nearer the ball (${hd(e.def,e.ball).toFixed(2)} m) than the attacker`:'';}
+ return out;
 }
-console.log('move                side | worst penetration        | closest free part (mm, legs +10 %) | touching part | non-playing leg | boot at contact | safety net (mm)');
-console.log(rows.join('\n'));
+
+const mm=d=>d===Infinity?'   -':(d*1000).toFixed(0).padStart(4),rows=[],fails=[],json={},verdict=[];
+const moves=[...GROUND.map(k=>['move',k]),...SO.SOLO_SKILL_IDS.map(k=>['solo',k])].filter(([,k])=>!ONLY||ONLY.includes(k));
+for(const [kind,k] of moves){const perSide={},bad=new Set();
+ for(const side of [1,-1]){
+  const runs=[DT,1/240].map(dt=>kind==='move'?playMove(k,side,dt):playSolo(k,side,dt)),tag=`${k} ${side>0?'+1':'-1'}`,fail=(id,msg)=>{fails.push(`${tag} ${id}: ${msg}`);bad.add(id);};
+  const worst=(slot,i)=>runs.map(r=>r[slot][i]).reduce((a,b)=>b.d<a.d?b:a);
+  let wf={d:Infinity},wfi=0,wt={d:Infinity},wti=0,wi={d:Infinity},wii=0;
+  for(let i=0;i<7;i++){const f=worst('free',i),t=worst('touch',i),id=worst('idle',i);if(f.d<wf.d){wf=f;wfi=i;}if(t.d<wt.d){wt=t;wti=i;}if(id.d<wi.d){wi=id;wii=i;}
+   if(f.d<0)fail('A1',`${PARTS[i]} is ${(5-f.d*1000).toFixed(0)} mm short of 5 mm clear of the ball at p ${f.p.toFixed(3)} (${f.phase})`);
+   if(t.d<-C.CONTACT_OVERLAP-.0005)fail('A1',`touching ${PARTS[i]} presses ${(-t.d*1000).toFixed(0)} mm into the ball at p ${t.p.toFixed(3)} (max 8)`);
+   if(i<6&&id.d<.02)fail('A1',`the non-playing ${PARTS[i]} is ${(id.d*1000).toFixed(0)} mm from the ball at p ${id.p.toFixed(3)} (${id.phase}; needs 20)`);}
+  const grass=runs.map(r=>r.grass).reduce((a,b)=>b.d<a.d?b:a),net=runs.map(r=>r.net).reduce((a,b)=>b.depth>a.depth?b:a);
+  if(grass.d<-.002)fail('A3',`the ball is ${(-grass.d*1000).toFixed(0)} mm in the grass at p ${grass.p.toFixed(3)}`);
+  if(net.depth>0)fail('A1',`the viewer's safety net would fire (${(net.depth*1000).toFixed(1)} mm at p ${net.p.toFixed(3)}, ${net.phase})`);
+  let gapMax=-Infinity;for(const r of runs)for(const h of r.hits){gapMax=Math.max(gapMax,h.gap);if(h.gap>.02)fail('A1',`at the contact p ${h.p} the ${PARTS[h.part]} is ${(h.gap*1000).toFixed(0)} mm short of the ball`);}
+  const mc=motionChecks(kind,k,side,runs[0],fail);for(const [id,msg] of Object.entries(mc))if(msg)fail(id,msg);
+  const pen=Math.max(0,5e-3-wf.d,-wt.d),at=5e-3-wf.d>=-wt.d?wf:wt,ati=5e-3-wf.d>=-wt.d?wfi:wti;
+  if(WHY)for(const r of runs)for(const w of r.why)console.log(`  ${tag} ${w.key} p ${w.p0.toFixed(2)}-${w.p1.toFixed(2)} worst ${(w.d*1000).toFixed(0)} mm at ${w.pw.toFixed(3)} (${w.at})`);
+  rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | ${(pen>.005?(pen-.005)*1000:0).toFixed(0).padStart(4)} mm ${pen>.005?PARTS[ati].padEnd(6)+' p '+at.p.toFixed(2):'              '} | free ${mm(wf.d+.005)} ${PARTS[wfi].padEnd(6)} | touch ${mm(wt.d)} | idle leg ${mm(wi.d)} | contact gap ${gapMax===-Infinity?'   -':mm(gapMax)} | net ${(net.depth*1000).toFixed(1).padStart(5)}`);
+  perSide[side]={free:Math.min(.05,wf.d),gap:gapMax};
+  json[tag]={pen:+(Math.max(0,pen-.005)*1000).toFixed(1),part:pen>.005?PARTS[ati]:null,p:pen>.005?+at.p.toFixed(3):null,free:+((wf.d+.005)*1000).toFixed(1),touch:wt.d===Infinity?null:+(wt.d*1000).toFixed(1),idle:wi.d===Infinity?null:+(wi.d*1000).toFixed(1),net:+(net.depth*1000).toFixed(1),motion:mc};
+ }
+ if(Math.abs(perSide[1].free-perSide[-1].free)>.005||(Number.isFinite(perSide[1].gap)&&Math.abs(perSide[1].gap-perSide[-1].gap)>.005)){fails.push(`${k} A15: the two feet measure differently (clearance ${mm(perSide[1].free)} / ${mm(perSide[-1].free)} mm, contact gap ${mm(perSide[1].gap)} / ${mm(perSide[-1].gap)} mm)`);bad.add('A15');}
+ verdict.push(`${k.padEnd(19)} ${bad.size?'FAIL '+[...bad].sort((a,b)=>+a.slice(1)-+b.slice(1)).join(' '):'PASS'}`);json[k]={fails:[...bad]};
+}
+console.log('move                side | worst penetration        | closest free part (mm) | touching part | non-playing leg | boot at contact | safety net (mm)');
+console.log(rows.join('\n'));console.log('\nverdict (all checks, both feet):\n'+verdict.join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));
-if(REPORT){console.log(`\n${fails.length} rule breaks:\n`+fails.join('\n'));}
-else{assert.equal(fails.length,0,fails.length+' clearance rule breaks:\n'+fails.join('\n'));console.log('skill-move-clearance: '+moves.length+' moves x 2 foot sides, boots / shins / thighs / body clear of the ball, contacts meet, safety net silent — all passed');}
+if(REPORT){console.log(`\n${fails.length} check failures`+(process.argv.includes('--quiet')?'':':\n'+fails.join('\n')));}
+else{assert.equal(fails.length,0,fails.length+' move-quality failures:\n'+fails.join('\n'));console.log('skill-move-clearance: '+moves.length+' moves x 2 foot sides: ball clearance, planted feet, pops, turn rate, ball continuity, boot drives ball, no overtaking, contact surface, live ball, defender, mirror, loop seam — all passed');}

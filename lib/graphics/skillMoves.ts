@@ -57,7 +57,10 @@ export type SkillDefender={keys:readonly DefenderKey[]};
 export const SKILL_BALL_RADIUS=.19;
 /** Rig-frame metres from the ankle joint to the ball centre for each boot surface (σ = +1 for a +x leg). */
 const SURFACE:Record<SkillSurface,(σ:number)=>[number,number,number]>={
-  inside:σ=>[-σ*.2,.095,.1],outside:σ=>[σ*.2,.095,.1],sole:()=>[0,-.26,.05],toe:()=>[0,.115,.34],
+  // (Polish, Nov 26 2026) inside / outside / sole / toe are solved against the drawn boot (skillClearance.ts BOOT_ELLIPSOID) and a
+  // 10 % thicker shin: the ball presses the boot by 3 mm and clears the shin, so it sits against the instep IN FRONT of the ankle
+  // (z .16), never round the lower leg (owner: "the foot is going through the ball"). Solver: skill-moves/polish/calib.cjs.
+  inside:σ=>[-σ*.203,.1,.16],outside:σ=>[σ*.203,.1,.16],sole:()=>[0,-.275,.052],toe:()=>[0,.115,.315],
   heel:()=>[0,.115,-.26],flick:()=>[0,.2,-.16],toeLift:()=>[0,.13,.3],laces:()=>[0,.03,.24],
 };
 export const skillSurfaceOffset=(surface:SkillSurface,legSide:number):[number,number,number]=>SURFACE[surface](legSide);
@@ -88,7 +91,10 @@ type ArmDef={w:K;sx:K;sz:K;el:K};
 type Body=Partial<Record<'pelvisDrop'|'pelvisPitch'|'pelvisYaw'|'pelvisRoll'|'torsoPitch'|'torsoYaw'|'torsoRoll'|'headPitch'|'headYaw'|'headRoll'|'chestArch',K>>;
 /** Ball waypoint [p, x, y, z, ease to the next, bend]: h hold, s smooth, l linear, o ease-out (a pushed ball), b ballistic.
  *  `bend` (ballistic only, metres, + toward the side +1 leg) bows the flight sideways: a curled or swerving strike. */
-type BallKey=[number,number,number,number,'h'|'s'|'l'|'o'|'b',number?];
+type BallKey=[number,number,number,number,'h'|'s'|'l'|'o'|'b',number?,1?];
+/** (Polish) A ball key written relative to the PLAYER at that moment (x to the side +1 leg's side, z ahead of the hips, in the
+ *  root's own frame: travel and heading applied at module load), so the ball can be keyed to stay a believable, boot-clear
+ *  distance from the feet while the body travels and turns: `[p, x, y, z, ease, bend, 1]`. */
 type MoveDef={
   spec:SkillSpec;s?:LegDef;o?:LegDef;
   /** Weight-bearing leg over progress: +1 = the other (o) leg, −1 = the active (s) leg, 0 = none (gait). Stepwise. */
@@ -139,15 +145,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     s:{w:[0,0,.15,0,.2,1,.42,1,.5,0],x:[.2,.12,.3,.32,.39,.42],z:[.2,0,.39,.14],lift:[.2,0,.29,.12,.39,0],toe:[.2,0,.3,.15,.39,0],
       // (Feet) the fake step lands toe-out, pointing where the dribbler pretends to go
       yaw:[.2,0,.3,.35,.42,.3,.5,0]},
-    o:{w:[.39,0,.43,1,.72,1,.8,0],x:[.43,-.12,.5,-.02,.56,PIN,.68,-.3],z:[.43,0,.5,.2,.56,PIN,.68,.5],lift:[.43,0,.5,.07,.56,PIN,.61,.06,.68,0],toe:[.43,0,.56,.05,.68,0],
+    o:{w:[.39,0,.43,1,.72,1,.8,0],x:[.43,-.12,.5,-.07,.56,PIN,.68,-.13],z:[.43,0,.48,.16,.53,.3,.56,PIN,.68,.36],lift:[.43,0,.5,.07,.56,PIN,.62,.05,.68,0],toe:[.43,0,.56,.05,.68,0],
       // (Feet) the escape touch: toe turned in, inside edge up, so the OUTSIDE of the boot pushes the ball away
-      yaw:[.43,0,.5,-.3,.56,-.5,.68,0],roll:[.43,0,.56,-.28,.68,0]},
-    body:{pelvisDrop:[0,0,.3,.1,.5,.1,.62,.05,1,0],torsoRoll:[0,0,.18,0,.38,-.46,.5,-.4,.62,.2,.82,.08,1,0],torsoYaw:[0,0,.38,.32,.5,.26,.62,-.24,.85,-.06,1,0],pelvisRoll:[0,0,.38,-.07,.5,-.06,.62,.05,1,0],
+      yaw:[.43,0,.5,-.2,.56,-.3,.68,0],roll:[.43,0,.56,-.2,.68,0]},
+    body:{pelvisDrop:[0,0,.3,.1,.44,.09,.56,.04,.7,.04,1,0],torsoRoll:[0,0,.18,0,.38,-.46,.5,-.4,.62,.2,.82,.08,1,0],torsoYaw:[0,0,.38,.32,.5,.26,.62,-.24,.85,-.06,1,0],pelvisRoll:[0,0,.38,-.07,.5,-.06,.62,.05,1,0],
       pelvisYaw:[0,0,.36,.14,.52,.12,.64,-.18,1,0],torsoPitch:[0,.05,.4,.14,.62,.3,.85,.22,1,.08],headPitch:[0,.15,.3,.1,.52,.3,.62,0,1,0],headRoll:[0,0,.38,.2,.6,0]},
     armS:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,-.3,.62,.5,.8,-.4],sz:[0,.2,.38,.95,.62,.35],el:[0,-.5,.38,-.6,.62,-1.2]},
     armO:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,.35,.62,-.6,.8,.4],sz:[0,.2,.38,.4,.62,.55,.8,.3],el:[0,-.5,.62,-1.3]},
     heading:[0,0,.56,0,.78,-.5,1,-.4],travelX:[0,0,.16,0,.42,.1,.56,.06,1,-.62],travelZ:[0,0,.42,.06,.56,.1,1,.95],
-    ball:[[0,-.1,R,.5,'h'],[.56,-.1,R,.5,'o'],[1,-.8,R,1.45,'h']],squash:[[.4,-1.4],[.56,.9]],
+    ball:[[0,-.1,R,.5,'s'],[.56,-.16,R,.66,'o'],[1,0,R,.8,'h',0,1]],squash:[[.4,-1.4],[.56,.9]],
   },
   // Stepover (pedalada): the active boot goes over the top and round the front of the ball, lands beside it and
   // the body leans that way; the other boot takes it away with the outside.
@@ -164,18 +170,18 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.52,name:'Take it the other way',say:'Now push the ball the other way with the outside of your other foot.',show:.58},
         {p:.66,name:'Burst away',say:'Run after the ball fast, before the defender can get back across. Two quick touches and you are gone.',show:.84},
       ]},
-    hold:[0,1,.43,1,.45,-1,.64,-1,.66,1,.8,1,.84,0],
-    s:{w:[0,0,.12,0,.16,1,.45,1,.52,0],x:[.16,.12,.24,-.06,.31,-.22,.37,.02,.44,.34],z:[.16,0,.24,.2,.31,.44,.37,.56,.44,.42],lift:[.16,0,.24,.24,.31,.43,.37,.26,.44,0],toe:[.16,0,.3,.35,.44,0],
+    hold:[0,1,.44,1,.46,-1,.64,-1,.66,1,.8,1,.84,0],
+    s:{w:[0,0,.12,0,.16,1,.45,1,.52,0],x:[.16,.12,.22,-.2,.27,-.3,.32,-.14,.37,.1,.41,.26,.45,.3],z:[.16,0,.22,.04,.27,.32,.32,.6,.37,.6,.41,.46,.45,.36],lift:[.16,0,.22,.18,.27,.3,.32,.34,.37,.3,.41,.14,.45,0],toe:[.16,0,.3,.35,.45,0],
       // (Feet) the boot wraps the ball as it circles: toe in across the front, sole tilted toward the ball, then it opens to land
-      yaw:[.16,0,.24,-.5,.31,-.8,.37,-.25,.44,.35,.52,.2],roll:[.16,0,.24,-.2,.31,-.38,.38,-.1,.44,0]},
-    o:{w:[.44,0,.47,1,.7,1,.78,0],x:[.47,-.12,.53,-.02,.58,PIN,.65,-.3],z:[.47,0,.53,.2,.58,PIN,.65,.48],lift:[.47,0,.53,.08,.58,PIN,.61,.06,.65,0],
-      yaw:[.47,0,.53,-.3,.58,-.5,.66,0],roll:[.47,0,.58,-.28,.66,0]},
-    body:{pelvisDrop:[0,0,.3,.06,.46,.08,.6,.04,1,0],torsoRoll:[0,0,.16,.05,.3,-.12,.44,-.28,.56,-.2,.68,.14,.85,.05,1,0],torsoYaw:[0,0,.3,.15,.44,.3,.58,.1,.7,-.2,1,0],
+      yaw:[.16,0,.22,-.3,.27,-.6,.32,-.8,.37,-.5,.41,0,.45,.35,.52,.2],roll:[.16,0,.24,-.2,.31,-.38,.38,-.1,.45,0]},
+    o:{w:[.44,0,.47,1,.7,1,.78,0],x:[.47,-.12,.58,PIN,.66,-.12],z:[.47,-.2,.53,.05,.58,PIN,.66,.3],lift:[.47,0,.53,.08,.58,PIN,.62,.04,.66,0],
+      yaw:[.47,0,.53,-.5,.58,-.8,.66,-.2,.74,0],roll:[.47,0,.58,-.2,.66,0]},
+    body:{pelvisDrop:[0,0,.3,.06,.46,.08,.58,.04,1,0],torsoRoll:[0,0,.16,.05,.3,-.12,.44,-.28,.56,-.2,.68,.14,.85,.05,1,0],torsoYaw:[0,0,.3,.15,.44,.3,.58,.1,.7,-.2,1,0],
       pelvisYaw:[0,0,.3,.2,.44,.15,.66,-.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.18,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
     armS:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,-.3,.44,.1,.68,.3,.85,-.3],sz:[0,.25,.3,.6,.44,.8,.68,.35],el:[0,-.6,.44,-.5,.68,-1.1]},
     armO:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,.2,.44,-.1,.68,-.45,.85,.3],sz:[0,.25,.3,.5,.44,.3,.68,.5,.85,.3],el:[0,-.6,.68,-1.2]},
-    heading:[0,0,.58,0,.8,-.5,1,-.4],travelX:[0,0,.44,.06,.58,.03,1,-.6],travelZ:[0,0,.3,.08,.58,.14,1,.95],
-    ball:[[0,-.18,R,.5,'h'],[.58,-.18,R,.5,'o'],[1,-.95,R,1.45,'h']],squash:[[.45,-1.6],[.58,.9]],
+    heading:[0,0,.58,0,.8,-.5,1,-.4],travelX:[0,0,.3,0,.46,.1,.58,.1,1,-.6],travelZ:[0,0,.3,.16,.46,.24,.58,.26,1,1.1],
+    ball:[[0,-.03,R,.5,'s'],[.3,-.03,R,.52,'s'],[.58,-.03,R,.76,'o'],[1,0,R,.8,'h',0,1]],squash:[[.45,-1.6],[.58,.9]],
   },
   // Scissors: the active boot swings round the FRONT of the ball the other way (outside to inside) and lands across
   // it, the body leans across; then weight goes back to the other foot and the SAME boot takes it out with the outside.
@@ -192,17 +198,17 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.56,name:'Outside touch',say:'Push the ball away the other way with the outside of the same kicking foot.',show:.6},
         {p:.68,name:'Burst away',say:'Sprint after the ball, past the side the defender has just left.',show:.86},
       ]},
-    hold:[0,1,.41,1,.43,-1,.51,-1,.53,1,.71,1,.73,-1,.84,-1,.88,0],
-    s:{w:[0,0,.12,0,.16,1,.43,1,.48,0,.52,0,.55,1,.76,1,.84,0],x:[.16,.12,.25,.32,.33,.1,.41,-.34,.51,-.34,.56,-.28,.6,PIN,.72,.3],z:[.16,0,.25,.26,.33,.62,.41,.4,.51,.4,.6,PIN,.72,.62],
-      lift:[.16,0,.25,.14,.33,.2,.41,0,.51,0,.55,.06,.6,PIN,.66,.05,.72,0],toe:[.16,0,.3,.25,.41,0,.6,.05,.72,0],
+    hold:[0,1,.44,1,.46,-1,.52,-1,.54,1,.71,1,.73,-1,.84,-1,.88,0],
+    s:{w:[0,0,.12,0,.16,1,.76,1,.84,0],x:[.16,.12,.22,.32,.27,.32,.32,.16,.37,-.1,.41,-.26,.45,-.3,.53,-.3,.56,-.2,.6,PIN,.72,0],z:[.16,0,.22,.12,.27,.4,.32,.62,.37,.62,.41,.46,.45,.36,.53,.36,.56,.3,.6,PIN,.72,.36],
+      lift:[.16,0,.22,.16,.27,.3,.32,.34,.37,.3,.41,.14,.45,0,.53,0,.56,.05,.6,PIN,.66,.04,.72,0],toe:[.16,0,.3,.25,.45,0,.6,.05,.72,0],
       // (Feet) the scissor: the boot opens, then turns in as it crosses in front of the ball; the escape is the outside of the same boot
-      yaw:[.16,0,.25,.3,.33,-.4,.41,-.6,.51,-.3,.56,-.45,.6,-.5,.72,0],roll:[.16,0,.25,0,.33,-.3,.41,0,.55,0,.6,-.28,.72,0]},
+      yaw:[.16,0,.22,.3,.27,.2,.32,-.3,.37,-.6,.41,-.5,.45,-.3,.53,-.3,.6,-.2,.72,0],roll:[.16,0,.27,0,.33,-.3,.41,0,.55,0,.6,-.2,.72,0]},
     body:{pelvisDrop:[0,0,.4,.08,.6,.05,1,0],torsoRoll:[0,0,.2,-.06,.42,.26,.5,.22,.62,-.14,.85,-.05,1,0],torsoYaw:[0,0,.3,-.2,.44,-.3,.6,.1,.75,.2,1,0],
       pelvisYaw:[0,0,.3,-.1,.44,-.2,.62,.12,1,0],torsoPitch:[0,.06,.4,.12,.62,.2,1,.08],headPitch:[0,.3,.5,.3,.64,.1,1,0]},
     armS:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.3,.25,.44,-.2,.62,-.3,.8,.3],sz:[0,.25,.3,.7,.44,.35,.62,.45],el:[0,-.6,.62,-1.1]},
     armO:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.3,-.2,.44,.2,.62,.35,.8,-.3],sz:[0,.25,.3,.35,.44,.75,.62,.35],el:[0,-.6,.44,-.5,.62,-1.1]},
-    heading:[0,0,.6,0,.8,.5,1,.4],travelX:[0,0,.42,-.06,.6,-.03,1,.6],travelZ:[0,0,.3,.08,.6,.14,1,.95],
-    ball:[[0,.02,R,.5,'h'],[.6,.02,R,.5,'o'],[1,.95,R,1.45,'h']],squash:[[.43,-1.5],[.6,.9]],
+    heading:[0,0,.6,0,.8,.5,1,.4],travelX:[0,0,.3,0,.46,-.08,.6,-.08,1,.6],travelZ:[0,0,.3,.16,.46,.22,.6,.24,1,1.1],
+    ball:[[0,.03,R,.5,'s'],[.3,.03,R,.52,'s'],[.6,.03,R,.72,'o'],[1,0,R,.8,'h',0,1]],squash:[[.43,-1.5],[.6,.9]],
   },
   // Cruyff turn: shape to pass or cross, then drag the ball back behind the standing leg with the inside of the
   // boot, pivot on the standing foot and go the other way.
@@ -222,14 +228,14 @@ const MOVES:Record<SkillMove,MoveDef>={
     // Plant (Nov 26 2026, move library close-up): the kicking foot carries the weight while the standing foot steps down
     // beside and a little ahead of the ball (.16), which then holds it, world-planted, through the fake, the drag and the pivot.
     hold:[0,-1,.15,-1,.17,1,.72,1,.76,0],
-    o:{w:[.02,0,.06,1,.16,1,.2,0],x:[.04,-.12,.16,-.15],z:[.04,0,.16,.2],lift:[.04,0,.1,.09,.16,0],toe:[.04,0,.1,.2,.16,0]},
+    o:{w:[.02,0,.06,1,.16,1,.2,0],x:[.04,-.12,.16,-.2],z:[.04,0,.16,.2],lift:[.04,0,.1,.09,.16,0],toe:[.04,0,.1,.2,.16,0]},
     // The fake's backswing as the plant lands, the boot wraps past the ball, then two inside touches drag it back behind the
     // standing heel (.36 and .44 pinned) before the foot lets it roll on across.
-    s:{w:[0,0,.16,0,.2,1,.7,1,.78,0],x:[.17,.12,.23,.18,.31,.38,.36,PIN,.44,PIN,.52,.14,.6,.04,.7,.12],z:[.17,0,.23,-.36,.31,.4,.36,PIN,.44,PIN,.52,-.3,.6,-.08,.7,.2],
-      lift:[.17,0,.23,.34,.31,.12,.36,PIN,.44,PIN,.5,.1,.62,.08,.7,0],toe:[.17,0,.23,.45,.31,.05,.36,.06,.44,.06,.52,0],
+    s:{w:[0,0,.16,0,.2,1,.7,1,.78,0],x:[.17,.12,.23,.18,.29,.42,.33,.38,.36,PIN,.44,PIN,.52,.14,.6,.04,.7,.12],z:[.17,0,.23,-.36,.29,.1,.33,.24,.36,PIN,.44,PIN,.52,-.3,.6,-.08,.7,.2],
+      lift:[.17,0,.23,.34,.29,.2,.33,.1,.36,PIN,.44,PIN,.5,.1,.62,.08,.7,0],toe:[.17,0,.23,.45,.31,.05,.36,.06,.44,.06,.52,0],
       // (Feet) THE HOOK: the boot swings past the ball, the toe turns in ~75° so the inside of the boot faces back, and it
       // drags the ball behind the standing leg; the surface offset turns with it (pin), so the ball sits BEHIND the boot.
-      yaw:[.2,0,.27,-.2,.31,-.9,.36,-1.3,.44,-1.15,.54,-.5,.62,0],roll:[.27,0,.36,.18,.44,.18,.54,0]},
+      yaw:[.2,0,.29,-.2,.33,-.8,.36,-1.3,.44,-1.15,.54,-.5,.62,0],roll:[.27,0,.36,.18,.44,.18,.54,0]},
     body:{pelvisDrop:[0,0,.17,.08,.36,.11,.6,.09,.8,.05,1,.02],pelvisPitch:[0,0,.2,-.04,.36,.06,.6,.04,.8,.1,1,.06],
       // Hips open for the fake (+), then lead the turn (−) ahead of the chest, which twists against them and follows.
       pelvisYaw:[0,0,.23,.16,.36,.04,.5,-.42,.62,-.2,.76,0],torsoYaw:[0,0,.23,.24,.36,.08,.5,.2,.62,-.12,.76,-.06,.9,0],
@@ -240,8 +246,8 @@ const MOVES:Record<SkillMove,MoveDef>={
     armO:{w:[0,0,.1,1,.92,1,1,0],sx:[0,0,.23,-.7,.36,.25,.5,-.2,.62,.2,.74,.7,.82,-.55,.9,.5,.97,0],sz:[0,.2,.23,1.05,.36,.8,.6,.55,.72,.18],el:[0,-.5,.23,-.6,.6,-1.1,.74,-1.35]},
     // Accelerate away: one long travel segment past the end (keys beyond 1 are never reached), so the root is still speeding up
     // when the move hands back to the host, and the gait's strides lengthen with it.
-    heading:[0,0,.44,0,.72,-Math.PI,1,-Math.PI],travelX:[0,0,.3,0,.46,-.06,.72,-.1,1,-.18],travelZ:[0,0,.16,.19,.46,.2,.6,.13,1.25,-1.1],
-    ball:[[0,.14,R,.2,'o'],[.36,.14,R,.36,'l'],[.44,.1,R,.08,'s'],[.54,-.12,R,-.14,'o'],[.74,-.28,R,-.62,'l'],[1,-.28,R,-1.3,'h']],squash:[[.36,.8]],
+    heading:[0,0,.44,0,.72,-Math.PI,1,-Math.PI],travelX:[0,0,.3,0,.46,-.05,.72,-.12,1,-.24],travelZ:[0,0,.16,.3,.36,.36,.5,.34,.62,.23,1.3,-1.15],
+    ball:[[0,.1,R,.5,'s'],[.36,.1,R,.54,'l'],[.44,.08,R,.26,'l'],[.54,-.1,R,0,'l'],[.74,-.24,R,-.6,'l'],[1,-.24,R,-1.38,'h']],squash:[[.36,.8]],
   },
   // Drag-back (pull-back): sole on top of the ball, roll it back under the body while stepping back, then turn.
   dragBack:{
@@ -724,6 +730,10 @@ function ball1(d:MoveDef,p:number,out:{x:number;y:number;z:number}){
   const l=b[b.length-1];out.x=l[1];out.y=l[2];out.z=l[3];return out;
 }
 const tmpF={x:0,z:0,heading:0},tmpB={x:0,y:0,z:0};
+/** Player-relative ball keys (BallKey[6]) → the start frame. */
+function rootKeys(d:MoveDef){
+  if(d.ball)for(const k of d.ball)if(k[6]){frame1(d,k[0],tmpF);const c=Math.cos(tmpF.heading),s=Math.sin(tmpF.heading),lx=k[1],lz=k[3];k[1]=tmpF.x+lx*c+lz*s;k[3]=tmpF.z-lx*s+lz*c;k[6]=undefined;}
+}
 /** Pins every contact: the touching boot's x/z/lift keyframe at the contact time is solved from the ball path. */
 function pin(d:MoveDef){
   for(const c of d.spec.contacts){
@@ -736,7 +746,7 @@ function pin(d:MoveDef){
     set(leg.x,lx-off[0]);set(leg.z,lz-off[2]);set(leg.lift,tmpB.y-off[1]-.075);
   }
 }
-for(const k of SKILL_TYPES)pin(MOVES[k]);
+for(const k of SKILL_TYPES){rootKeys(MOVES[k]);pin(MOVES[k]);}
 
 // ------------------------------------------------------------------------------------------------ ghost defenders
 // The move library's ghost defender (Nov 26 2026, viewer pass 2): one scripted track per built move, authored for side +1
@@ -793,6 +803,11 @@ export function skillDefender(type:SkillMove,progress:number,side:-1|1,out={x:0,
   out.x=m(1)*side;out.z=m(2);out.face=m(3)*side;out.lunge=wa[0]+(wb[0]-wa[0])*u;out.lean=(wa[1]+(wb[1]-wa[1])*u)*side;out.chase=wa[2]+(wb[2]-wa[2])*u;return out;
 }
 
+/** The weight-bearing rig side at progress p (−1 / +1, 0 = none: gait), as the driver hands it to the rig's support lock
+ *  (read-only: tests/skill-move-clearance.cjs checks a planted boot does not drift). */
+export function skillSupport(type:SkillMove,progress:number,side:-1|1):-1|0|1{
+  const d=MOVES[type],hv=d.hold?kf(Math.min(1,Math.max(0,progress)),d.hold):0;return hv>.5?(-side as -1|1):hv<-.5?side:0;
+}
 /** Where the host puts the root and which way it faces, relative to where the move started (side applied). */
 export function skillFrame(type:SkillMove,progress:number,side:-1|1,out:{x:number;z:number;heading:number}={x:0,z:0,heading:0}){
   frame1(MOVES[type],Math.min(1,Math.max(0,progress)),out);out.x*=side;out.heading*=side;return out;
