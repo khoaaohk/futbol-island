@@ -9,6 +9,7 @@ import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {addStageLights,createFootShadows} from '@/lib/graphics/beanFormStage';
 import {beanFormOn} from '@/lib/graphics/beanSkin';
 import s from './moves.module.css';
+import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
  * one skill move (lib/graphics/skillMoves.ts) on a small grass disc, with the ball, a blob shadow, a ball-path trail, the touch
@@ -21,7 +22,7 @@ const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,TAIL_S=.8,WARM=40;
 const STORAGE_KEY='futbol-island-customization-v1';
 type View='front'|'side'|'behind'|'top';
 const SPEEDS=[.25,.5,1] as const;
-const VIEWS:{id:View;label:string}[]=[{id:'front',label:'Front'},{id:'side',label:'Side'},{id:'behind',label:'Behind'},{id:'top',label:'Top'}];
+const VIEWS:View[]=['front','side','behind','top'];
 const HOUSE:CharacterCustomization={...DEFAULT_CUSTOMIZATION};
 function savedLook():{look:CharacterCustomization;own:boolean}{
  // Read-only on purpose: loadCustomization() would SAVE a random look for a first-time visitor.
@@ -29,8 +30,9 @@ function savedLook():{look:CharacterCustomization;own:boolean}{
  return {look:HOUSE,own:false};
 }
 type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;feet(on:boolean):void;zoom(f:number):void};
-export default function SkillMoveViewer({move,onClose,labels}:{move:SkillMove;onClose:()=>void;/** the page's own words for each step (the Spanish page), same order as the move's steps */labels?:readonly {name:string;say:string}[]}){
- const spec=SKILL_MOVES[move];
+export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{move:SkillMove;onClose:()=>void;/** the page's own words for each step (the Spanish page), same order as the move's steps */labels?:readonly {name:string;say:string}[];
+ /** the viewer's own control words (Spanish pages: 'es') and the move's name in that language (aria labels) */lang?:ViewerLang;name?:string}){
+ const spec=SKILL_MOVES[move],W=VIEWER_WORDS[lang],moveName=name??spec.label;
  // eslint-disable-next-line react-hooks/exhaustive-deps
  const steps=useMemo(()=>{const b=spec.steps??[{p:0,name:spec.label,say:spec.teach}];return labels?b.map((x,i)=>({...x,...(labels[i]??{})})):b;},[move,labels]);
  const host=useRef<HTMLDivElement>(null),scrub=useRef<HTMLInputElement>(null),api=useRef<Api|null>(null),root=useRef<HTMLDivElement>(null);
@@ -44,7 +46,7 @@ export default function SkillMoveViewer({move,onClose,labels}:{move:SkillMove;on
   const phone=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<700;
   try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});}catch{setFailed(true);return;}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,phone?1.5:2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
-  const canvas=renderer.domElement;canvas.className=s.canvas;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`3D view: a bean player doing the ${spec.label}. Drag to turn the camera, pinch or scroll to zoom.`);el.appendChild(canvas);
+  const canvas=renderer.domElement;canvas.className=s.canvas;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',W.canvas(moveName));el.appendChild(canvas);
   const scene=new T.Scene();scene.background=new T.Color('#cfe3dc');
   const camera=new T.PerspectiveCamera(30,1,.1,40);
   // Bean form (Nov 26 2026): key + soft fill + a gentle warm rim (lib/graphics/beanFormStage.ts); ?form=0 = the flat set-up before.
@@ -296,9 +298,33 @@ export default function SkillMoveViewer({move,onClose,labels}:{move:SkillMove;on
   else if(e.key===']'){const i=SPEEDS.indexOf(speed as typeof SPEEDS[number]);setSpeed(SPEEDS[Math.min(SPEEDS.length-1,i+1)]);}
   else if(e.key==='r'||e.key==='R'){api.current?.replay();}
   else if(e.key==='+'||e.key==='='){api.current?.zoom(.85);}else if(e.key==='-'){api.current?.zoom(1.18);}
-  else if(e.key==='Escape'){onClose();}
+  else if(e.key==='f'||e.key==='F'){toggleFull();}
+  else if(e.key==='Escape'){if(full)exitFull();else onClose();}
  };
  useEffect(()=>{root.current?.focus({preventScroll:true});},[]);
+ // Full screen (Nov 26 2026: on a phone held sideways the page's sticky header + side nav covered most of the viewer). The
+ // Fullscreen API on the viewer itself where it exists; else (iPhone Safari has no element full screen) the viewer is pinned over
+ // the page with position:fixed and the page's scroll is locked. Esc, the button or F leave it; focus stays on the button. The
+ // stage's ResizeObserver re-fits the camera to the new frame, so rotating the phone in full screen re-frames too. No extra frames:
+ // the loop only draws when it already would.
+ const [full,setFull]=useState(false);const fullBtn=useRef<HTMLButtonElement>(null),pinned=useRef(false);
+ type FsDoc=Document&{webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>void};type FsEl=HTMLElement&{webkitRequestFullscreen?:()=>void};
+ const fsEl=()=>document.fullscreenElement??(document as FsDoc).webkitFullscreenElement??null;
+ const pin=(on:boolean)=>{pinned.current=on;document.documentElement.classList.toggle(s.fullLock,on);setFull(on);};
+ const enterFull=()=>{const el=root.current as FsEl|null;if(!el)return;
+  try{if(el.requestFullscreen){el.requestFullscreen({navigationUI:'hide'}).catch(()=>pin(true));return;}if(el.webkitRequestFullscreen){el.webkitRequestFullscreen();return;}}catch{/* refused: pin instead */}
+  pin(true);};
+ const exitFull=()=>{if(pinned.current){pin(false);}else if(fsEl()){const d=document as FsDoc;if(d.exitFullscreen)d.exitFullscreen().catch(()=>{});else d.webkitExitFullscreen?.();}
+  requestAnimationFrame(()=>fullBtn.current?.focus({preventScroll:true}));};
+ const toggleFull=()=>{if(full)exitFull();else enterFull();};
+ useEffect(()=>{
+  const sync=()=>{if(pinned.current)return;setFull(fsEl()===root.current);requestAnimationFrame(()=>fullBtn.current?.focus({preventScroll:true}));};
+  document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
+  return()=>{document.removeEventListener('fullscreenchange',sync);document.removeEventListener('webkitfullscreenchange',sync);
+   // closing the viewer while full: leave full screen and unlock the page
+   document.documentElement.classList.remove(s.fullLock);if(fsEl()&&fsEl()===root.current){const d=document as FsDoc;if(d.exitFullscreen)d.exitFullscreen().catch(()=>{});else d.webkitExitFullscreen?.();}};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const cur=steps[step];
  const [menu,setMenu]=useState<string|null>(null);
  const pick=(v:View)=>{setView(v);api.current?.view(v);};
@@ -307,38 +333,39 @@ export default function SkillMoveViewer({move,onClose,labels}:{move:SkillMove;on
  // dropdowns"): a top row with Close, a bottom bar with Play/Pause/Replay, the timeline, the step arrows and three menus
  // (Speed, View, More: foot + defender + ball path + start over). Only the controls take pointer events: drags, pinch and
  // wheel on the rest of the frame still reach the canvas. The default framing is fitted to the frame minus these two rows.
- const playLabel=playing?'Pause':ended?'Replay':'Play';
- return <div ref={root} className={s.viewer} tabIndex={-1} onKeyDown={key} role="group" aria-label={`${spec.label} in 3D`} data-move-viewer="">
+ const playLabel=playing?W.pause:ended?W.replay:W.play;
+ return <div ref={root} className={full?`${s.viewer} ${s.full}`:s.viewer} data-full={full||undefined} tabIndex={-1} onKeyDown={key} role="group" aria-label={W.group(moveName)} data-move-viewer="">
   <div ref={host} className={s.stage}>
-   {failed&&<p className={s.fail}>The 3D view could not start on this device. The steps below show every part of the move.</p>}
+   {failed&&<p className={s.fail}>{W.fail}</p>}
    <div className={s.top} data-top="">
-    <button type="button" className={s.icon} onClick={onClose} aria-label="Close the 3D view" data-ctl="close"><Ico d="M6 6l12 12M18 6L6 18"/></button>
+    <button ref={fullBtn} type="button" className={s.icon} onClick={toggleFull} aria-label={full?W.exitFull:W.full} aria-pressed={full} data-ctl="full">{full?<Ico d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>:<Ico d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>}</button>
+    <button type="button" className={s.icon} onClick={onClose} aria-label={W.close} data-ctl="close"><Ico d="M6 6l12 12M18 6L6 18"/></button>
    </div>
    <div className={s.bar} data-bar="">
     <button type="button" className={`${s.icon} ${s.play}`} onClick={()=>api.current?.toggle()} aria-label={playLabel} data-ctl="play">
      {playing?<Ico d="M8 5v14M16 5v14" w={3.4}/>:ended?<Ico d="M5 12a7 7 0 1 0 2.1-5M5 4v4h4"/>:<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>}
     </button>
-    <div className={s.stepper} role="group" aria-label="Steps">
-     <button type="button" className={s.icon} onClick={()=>go(step-1)} disabled={step===0} aria-label="Previous step" data-ctl="prev"><Ico d="M15 5l-7 7 7 7"/></button>
+    <div className={s.stepper} role="group" aria-label={W.steps}>
+     <button type="button" className={s.icon} onClick={()=>go(step-1)} disabled={step===0} aria-label={W.prev} data-ctl="prev"><Ico d="M15 5l-7 7 7 7"/></button>
      <span className={s.count} aria-hidden="true">{step+1}/{steps.length}</span>
-     <button type="button" className={s.icon} onClick={()=>go(step+1)} disabled={step===steps.length-1} aria-label="Next step" data-ctl="next"><Ico d="M9 5l7 7-7 7"/></button>
+     <button type="button" className={s.icon} onClick={()=>go(step+1)} disabled={step===steps.length-1} aria-label={W.next} data-ctl="next"><Ico d="M9 5l7 7-7 7"/></button>
     </div>
     <div className={s.scrubBox}>
-     <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label="Move timeline" aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
+     <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label={W.timeline} aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
      <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} ref={el=>{if(el)el.style.left=`${x.p*100}%`;}}/* set by ref: tests/seo-design.cjs bans inline style props in site templates *//>)}</div>
     </div>
     <div className={s.menus}>
-     <Menu id="speed" open={menu} setOpen={setMenu} label={`Speed ${speed}×`} btn={<>{speed}×<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:`${v}×${v===1?' (match speed)':''}`,on:speed===v,act:()=>setSpeed(v)}))}]}/>
-     <Menu id="view" open={menu} setOpen={setMenu} label={`Camera view ${VIEWS.find(v=>v.id===view)?.label}`} btn={<>{VIEWS.find(v=>v.id===view)?.label}<Chev/></>} sections={[{items:VIEWS.map(v=>({ctl:`view-${v.id}`,label:v.label,on:view===v.id,act:()=>pick(v.id)}))}]}/>
-     <Menu id="more" open={menu} setOpen={setMenu} label="More options" icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
-      {title:'Kicking foot',items:([[1,'Right foot'],[-1,'Left foot']] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
-      {title:'Show',items:[{ctl:'defender',label:'Defender',on:defender,check:true,act:()=>{setDefender(!defender);api.current?.defender(!defender);}},{ctl:'feet',label:'Foot paths',on:feet,check:true,act:()=>{setFeet(!feet);api.current?.feet(!feet);}},{ctl:'trail',label:'Ball path',on:trail,check:true,act:()=>{setTrail(!trail);api.current?.trail(!trail);}}]},
-      {items:[{ctl:'replay',label:'Start over',act:()=>api.current?.replay()}]}]}/>
+     <Menu id="speed" open={menu} setOpen={setMenu} label={W.speed(speed)} btn={<>{W.speedBtn(speed)}<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:W.speedItem(v),on:speed===v,act:()=>setSpeed(v)}))}]}/>
+     <Menu id="view" open={menu} setOpen={setMenu} label={W.view(W.views[view])} btn={<>{W.views[view]}<Chev/></>} sections={[{items:VIEWS.map(v=>({ctl:`view-${v}`,label:W.views[v],on:view===v,act:()=>pick(v)}))}]}/>
+     <Menu id="more" open={menu} setOpen={setMenu} label={W.more} icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
+      {title:W.foot,items:([[1,W.right],[-1,W.left]] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
+      {title:W.show,items:[{ctl:'defender',label:W.defender,on:defender,check:true,act:()=>{setDefender(!defender);api.current?.defender(!defender);}},{ctl:'feet',label:W.feet,on:feet,check:true,act:()=>{setFeet(!feet);api.current?.feet(!feet);}},{ctl:'trail',label:W.ball,on:trail,check:true,act:()=>{setTrail(!trail);api.current?.trail(!trail);}}]},
+      {items:[{ctl:'replay',label:W.over,act:()=>api.current?.replay()}]}]}/>
     </div>
    </div>
   </div>
   <p className={s.caption} aria-live="polite" data-step-caption=""><strong>{step+1}/{steps.length} · {cur.name}.</strong> {cur.say}</p>
-  <p className={s.note}>{own?'This is your own player from the island.':'Make your own player on the island and it shows up here.'} Arrows: solid gold is the right foot, dashed mint the left, cream the ball. Drag to turn the camera, pinch or scroll to zoom.<span className={s.keys}> Keys: Space plays, ← → step, [ ] speed, R replays.</span></p>
+  <p className={s.note}>{own?W.own:W.make} {W.legend}<span className={s.keys}>{W.keys}</span></p>
  </div>;
 }
 

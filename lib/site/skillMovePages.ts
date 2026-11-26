@@ -36,9 +36,9 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender blocks the way and you need to go back.','un defensa te cierra el camino y tienes que volver.']},
  {slug:'inside-cut',move:'insideCut',name:'Inside cut',es:'Recorte hacia dentro',level:'beginner',group:'cuts',status:'built',
   use:['a defender runs beside you and the middle is open.','un defensa corre a tu lado y el centro está libre.']},
- {slug:'body-feint',move:'bodyFeint',name:'Body feint',es:'Finta de cuerpo',level:'beginner',group:'feints',status:'next',
+ {slug:'body-feint',move:'bodyFeint',name:'Body feint',es:'Finta de cuerpo',level:'beginner',group:'feints',status:'built',
   use:['a defender waits for you to pick a side.','un defensa espera a ver por qué lado sales.']},
- {slug:'scissors',move:'scissors',name:'Scissors',es:'Tijera',level:'intermediate',group:'feints',status:'next',
+ {slug:'scissors',move:'scissors',name:'Scissors',es:'Tijera',level:'intermediate',group:'feints',status:'built',
   use:['you run at a defender who is backing off.','corres hacia un defensa que va retrocediendo.']},
  {slug:'fake-shot',move:'fakeShot',name:'Fake shot',es:'Amague de tiro',level:'intermediate',group:'feints',status:'later',
   use:['you are near goal and a defender dives in to block.','estás cerca del arco y un defensa se tira a tapar.']},
@@ -202,8 +202,69 @@ const insideCut:MovePage={
   where:'Join a live game on one of the island’s pitches and watch the dribblers: when a defender runs alongside, they often cut the ball inside across their body. Spot it, then turn sharply with the stick to change direction the same way.'},
  poster:{src:'/moves/inside-cut/poster.webp',width:1280,height:800,alt:'A bean player hooks the ball across the body with the inside of the foot in an inside cut'},
 };
+// Batch B (Nov 26 2026): body feint + scissors, one block in catalog order (the step-over / drag-back / inside cut batch merges above it).
+const bodyFeint:MovePage={
+ slug:'body-feint',move:'bodyFeint',path:`${MOVES_HUB_PATH}/body-feint`,name:'Body feint',
+ title:'How to Do the Body Feint: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do the body feint',
+ desc:'The body feint for kids: dip your shoulder, step one way, then take the ball the other way with the outside of your foot. Six steps, a 3D player and a drill.',
+ answer:'To do a body feint, dribble at the defender, then drop your shoulder and step out to one side as if you are going that way. When the defender leans with you, push off that foot and take the ball the other way with the outside of your other foot. The ball does not move during the fake: your body does all the fooling.',
+ facts:{who:'Stanley Matthews, 1930s',foot:'Outside of the foot',best:'A defender waits for you to pick a side'},
+ when:{intro:'Use the body feint when a defender stands in front of you, waiting to see which way you will go. You need a little space: about two big steps between you and them.',
+  items:['A defender is square on in front of you and has stopped, ready to react to your first move.','You are dribbling down the wing and the defender is waiting for you to choose: inside or down the line.','You are in a 1v1 near the halfway line and want a quick, simple way past without tricks.','You need to beat someone fast, at speed: the body feint takes only a moment, and the ball keeps rolling.','Do not use it when the defender is already running at you full speed, or is so close they can touch the ball. Then pass, or protect the ball with your body.']},
+ mistakes:['Only moving your head or arms. The defender reads the ball and your hips, so your hips and shoulder have to go with the fake step.','Faking too close to the defender. If they can reach the ball, they just take it. Start the feint about two big steps away.','Touching the ball during the fake. In a body feint the ball stays still; only your body goes one way.','A slow touch after the fake. As soon as the defender leans, push the ball away the other way and sprint.','Always faking to the same side. A good defender learns it. Practise faking both ways, with both feet.'],
+ drill:{name:'Pick-a-gate feint',setup:'One cone in the middle is the defender. Two cone gates sit behind it, one on the left and one on the right, about 10 yards from the start. Each player has a ball.',
+  steps:['Dribble from the start straight at the middle cone.','Two big steps before the cone, dip your shoulder and step out toward the right gate.','Push off and take the ball left with the outside of your left foot, then dribble through the left gate.','Do five each way. Then a partner stands at the middle cone as a defender and calls the side they guess.'],
+  coach:'Watch the hips. If the hips go with the fake step, the defender believes it. If only the head moves, nobody is fooled.',
+  map:{cones:[[50,40],[100,40],[200,40],[250,40]],defenders:[[150,100]],player:[150,192],ball:[150,178],
+   paths:[{d:'M150 184 L150 136',kind:'dribble'},{d:'M150 136 L184 112',kind:'fake'},{d:'M146 132 C122 112 90 86 76 54',kind:'move',head:'M66 62 L75 50 L86 59'}],
+   labels:[{x:48,y:28,t:'Left gate',big:true},{x:180,y:28,t:'Right gate',big:true},{x:166,y:105,t:'Defender',big:true},{x:194,y:132,t:'Dip right'},{x:194,y:148,t:'(the fake)'},{x:20,y:150,t:'Outside touch,'},{x:20,y:166,t:'go left'}],
+   alt:'Drill set-up: a cone defender in the middle with a gate behind it on each side. The player dribbles up, fakes toward the right gate, then takes the ball left through the left gate.'}},
+ history:['Stanley Matthews, an English winger who played for Stoke City and Blackpool, was one of the most famous dribblers of all time. His nickname was the Wizard of Dribble.','As a young player in the 1930s he added a double body swerve to his tricks: leaning one way and then the other as the defender committed to a tackle. He did not invent fooling a defender with the body, and nobody knows who did first, but he made it famous. In 1965 he became the first footballer to be knighted, as Sir Stanley Matthews.'],
+ sources:[{name:'Wikipedia: Stanley Matthews',url:'https://en.wikipedia.org/wiki/Stanley_Matthews'}],
+ links:[
+  {path:'/learn/soccer-terms/dummy',name:'What is a dummy?',line:'A pretend pass or shot that sends a defender the wrong way.'},
+  {path:'/learn/soccer-terms/dribble',name:'What is a dribble?',line:'Running with the ball under control.'},
+  {path:'/learn/soccer-terms/jockeying',name:'What is jockeying?',line:'How a defender waits, and why a feint beats them.'},
+  {path:'/learn/soccer-terms/step-over',name:'What is a step-over?',line:'A feint where your foot goes round the ball.'},
+  {path:'/learn/soccer-drills/sharks-and-minnows',name:'Sharks and Minnows drill',line:'Dribble past chasers: try a feint on every shark.'},
+  {path:'/games/soccer-runner-game',name:'Breakaway Run',line:'The arcade running game where a body feint beats a line of defenders.'},
+ ],
+ play:{line:'On Futbol Island your player uses the body feint in island matches to get past a defender who is waiting square on, and in Breakaway Run a well-timed body feint beats a line of defenders.',
+  where:'Walk into the arcade on the island and play Breakaway Run. When a line of defenders blocks the way, tap the skill button just before you reach them.'},
+ poster:{src:'/moves/body-feint/poster.webp',width:1280,height:800,alt:'A bean player dips a shoulder and steps one way in a body feint'},
+};
+const scissors:MovePage={
+ slug:'scissors',move:'scissors',path:`${MOVES_HUB_PATH}/scissors`,name:'Scissors',
+ title:'How to Do the Scissors: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do the scissors',
+ desc:'The scissors for kids: swing your foot across the front of the ball, lean that way, then take it out the other way. Seven steps, a 3D player, mistakes and a drill.',
+ answer:'To do the scissors, swing your kicking foot out and then across the front of the ball, from the outside in, without touching it, and land it on the far side. Lean that way so the defender follows, then shift your weight back and push the ball out the other way with the outside of the same foot. Think of it as the step-over turned around: in a step-over your foot circles from the inside out and your other foot takes the ball, while in the scissors your foot cuts from the outside in, across the front, and the same foot takes it.',
+ facts:{who:'A classic wing move',foot:'Outside of the same foot',best:'A defender backs off in front of you'},
+ when:{intro:'Use the scissors when you are running at a defender who is backing off in front of you, and you want to make them lean one way before you go the other.',
+  items:['A defender is backing off as you dribble at them, keeping their distance and waiting.','The defender has already seen your step-over once. The scissors moves the other way round the ball, so it looks different.','You are on the wing and want to go down the line, but first need the defender to lean inside.','You have a little space and time: the scissors needs one big swing of the leg.','Do not use it when a defender is already touching distance away, or chasing you from behind. Then use a quick touch or pass instead.']},
+ mistakes:['Touching the ball with the swinging foot. The foot goes across the front of the ball, close to it but never on it.','A tiny swing. If the foot only wiggles, the defender does not move. Make the swing big enough to look like a real touch.','Not leaning. The swing alone is not the fake: your shoulders and hips have to go with the foot.','Crossing the foot behind the ball. In the scissors the foot goes across the FRONT, between the ball and the defender.','Running out of balance. After the swing, put your weight back on your other foot before you push the ball away, or you fall over.'],
+ drill:{name:'Scissors slalom',setup:'Four cones in a line, 3 yards apart, with a cone gate on each side at the end. Each player has a ball.',
+  steps:['Walk the ball up to the first cone and do a slow scissors: swing out, across the front, land, then take it out the other way.','Dribble to the next cone and do one with the other foot.','After the last cone, finish with a scissors and go out through the gate on the side you took the ball.','When it feels easy, speed up. Then try it against a partner who walks backward in front of you.'],
+  coach:'Say it out loud at first: out, across, land, out. Saying the rhythm helps the feet learn the order.',
+  map:{cones:[[150,160],[150,130],[150,100],[150,70],[70,36],[110,36],[190,36],[230,36]],defenders:[],player:[150,200],ball:[150,186],
+   paths:[{d:'M150 180 Q124 170 130 160 T150 145 T170 130 T150 115 T130 100 T150 85 T170 70 T150 56',kind:'dribble'},{d:'M150 56 L124 46',kind:'fake'},{d:'M150 56 C172 52 192 48 206 42',kind:'move',head:'M195 35 L208 41 L198 50'}],
+   labels:[{x:70,y:22,t:'Gate',big:true},{x:190,y:22,t:'Gate',big:true},{x:184,y:154,t:'Cones',big:true},{x:14,y:120,t:'One scissors'},{x:14,y:136,t:'at every cone'},{x:184,y:84,t:'Last one:'},{x:184,y:100,t:'out the gate'}],
+   alt:'Drill set-up: a line of four cones with a gate on each side at the end. The player dribbles up the line doing a scissors at each cone, then takes the ball out through a gate.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-terms/step-over',name:'What is a step-over?',line:'The scissors’ twin: the foot goes round the ball the other way.'},
+  {path:'/learn/soccer-terms/dummy',name:'What is a dummy?',line:'A fake that makes a defender move the wrong way.'},
+  {path:'/learn/soccer-terms/jockeying',name:'What is jockeying?',line:'Why a defender who backs off can be fooled.'},
+  {path:'/learn/soccer-terms/weak-foot',name:'What is your weak foot?',line:'Practise the scissors with both feet.'},
+  {path:'/learn/soccer-drills/cone-weave-dribbling',name:'Cone weave dribbling drill',line:'Close control around cones, the base for the slalom.'},
+ ],
+ play:{line:'On Futbol Island your player uses the scissors in island matches to beat a defender who is waiting square on, and in the arcade room you can do one with your own ball.',
+  where:'Walk into the arcade on the island, then tap Scissors (or press C) to do one with your ball while you walk between the machines.'},
+ poster:{src:'/moves/scissors/poster.webp',width:1280,height:800,alt:'A bean player swings a foot across the front of the ball in a scissors'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;
