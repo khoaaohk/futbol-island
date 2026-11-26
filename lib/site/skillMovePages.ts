@@ -36,7 +36,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender blocks the way and you need to go back.','un defensa te cierra el camino y tienes que volver.']},
  {slug:'inside-cut',move:'insideCut',name:'Inside cut',es:'Recorte hacia dentro',level:'beginner',group:'cuts',status:'next',
   use:['a defender runs beside you and the middle is open.','un defensa corre a tu lado y el centro está libre.']},
- {slug:'body-feint',move:'bodyFeint',name:'Body feint',es:'Finta de cuerpo',level:'beginner',group:'feints',status:'next',
+ {slug:'body-feint',move:'bodyFeint',name:'Body feint',es:'Finta de cuerpo',level:'beginner',group:'feints',status:'built',
   use:['a defender waits for you to pick a side.','un defensa espera a ver por qué lado sales.']},
  {slug:'scissors',move:'scissors',name:'Scissors',es:'Tijera',level:'intermediate',group:'feints',status:'next',
   use:['you run at a defender who is backing off.','corres hacia un defensa que va retrocediendo.']},
@@ -112,8 +112,40 @@ const cruyff:MovePage={
   where:'Find the red buoy in the whale shark’s sea off the north-west coast of Summit Isle, open your parachute above it and glide down to collect the Cruyff turn ball.'},
  poster:{src:'/moves/cruyff-turn/poster.webp',width:1280,height:800,alt:'A bean player drags the ball behind the standing leg in a Cruyff turn'},
 };
+// Batch B (Nov 26 2026): body feint + scissors, one block in catalog order (the step-over / drag-back / inside cut batch merges above it).
+const bodyFeint:MovePage={
+ slug:'body-feint',move:'bodyFeint',path:`${MOVES_HUB_PATH}/body-feint`,name:'Body feint',
+ title:'How to Do the Body Feint: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do the body feint',
+ desc:'The body feint for kids: dip your shoulder, step one way, then take the ball the other way with the outside of your foot. Six steps, a 3D player and a drill.',
+ answer:'To do a body feint, dribble at the defender, then drop your shoulder and step out to one side as if you are going that way. When the defender leans with you, push off that foot and take the ball the other way with the outside of your other foot. The ball does not move during the fake: your body does all the fooling.',
+ facts:{who:'Stanley Matthews, 1930s',foot:'Outside of the foot',best:'A defender waits for you to pick a side'},
+ when:{intro:'Use the body feint when a defender stands in front of you, waiting to see which way you will go. You need a little space: about two big steps between you and them.',
+  items:['A defender is square on in front of you and has stopped, ready to react to your first move.','You are dribbling down the wing and the defender is waiting for you to choose: inside or down the line.','You are in a 1v1 near the halfway line and want a quick, simple way past without tricks.','You need to beat someone fast, at speed: the body feint takes only a moment, and the ball keeps rolling.','Do not use it when the defender is already running at you full speed, or is so close they can touch the ball. Then pass, or protect the ball with your body.']},
+ mistakes:['Only moving your head or arms. The defender reads the ball and your hips, so your hips and shoulder have to go with the fake step.','Faking too close to the defender. If they can reach the ball, they just take it. Start the feint about two big steps away.','Touching the ball during the fake. In a body feint the ball stays still; only your body goes one way.','A slow touch after the fake. As soon as the defender leans, push the ball away the other way and sprint.','Always faking to the same side. A good defender learns it. Practise faking both ways, with both feet.'],
+ drill:{name:'Pick-a-gate feint',setup:'One cone in the middle is the defender. Two cone gates sit behind it, one on the left and one on the right, about 10 yards from the start. Each player has a ball.',
+  steps:['Dribble from the start straight at the middle cone.','Two big steps before the cone, dip your shoulder and step out toward the right gate.','Push off and take the ball left with the outside of your left foot, then dribble through the left gate.','Do five each way. Then a partner stands at the middle cone as a defender and calls the side they guess.'],
+  coach:'Watch the hips. If the hips go with the fake step, the defender believes it. If only the head moves, nobody is fooled.',
+  map:{cones:[[50,40],[100,40],[200,40],[250,40]],defenders:[[150,100]],player:[150,192],ball:[150,178],
+   paths:[{d:'M150 184 L150 136',kind:'dribble'},{d:'M150 136 L184 112',kind:'fake'},{d:'M146 132 C122 112 90 86 76 54',kind:'move',head:'M66 62 L75 50 L86 59'}],
+   labels:[{x:48,y:28,t:'Left gate',big:true},{x:180,y:28,t:'Right gate',big:true},{x:166,y:105,t:'Defender',big:true},{x:194,y:132,t:'Dip right'},{x:194,y:148,t:'(the fake)'},{x:20,y:150,t:'Outside touch,'},{x:20,y:166,t:'go left'}],
+   alt:'Drill set-up: a cone defender in the middle with a gate behind it on each side. The player dribbles up, fakes toward the right gate, then takes the ball left through the left gate.'}},
+ history:['Stanley Matthews, an English winger who played for Stoke City and Blackpool, was one of the most famous dribblers of all time. His nickname was the Wizard of Dribble.','As a young player in the 1930s he added a double body swerve to his tricks: leaning one way and then the other as the defender committed to a tackle. He did not invent fooling a defender with the body, and nobody knows who did first, but he made it famous. In 1965 he became the first footballer to be knighted, as Sir Stanley Matthews.'],
+ sources:[{name:'Wikipedia: Stanley Matthews',url:'https://en.wikipedia.org/wiki/Stanley_Matthews'}],
+ links:[
+  {path:'/learn/soccer-terms/dummy',name:'What is a dummy?',line:'A pretend pass or shot that sends a defender the wrong way.'},
+  {path:'/learn/soccer-terms/dribble',name:'What is a dribble?',line:'Running with the ball under control.'},
+  {path:'/learn/soccer-terms/jockeying',name:'What is jockeying?',line:'How a defender waits, and why a feint beats them.'},
+  {path:'/learn/soccer-terms/step-over',name:'What is a step-over?',line:'A feint where your foot goes round the ball.'},
+  {path:'/learn/soccer-drills/sharks-and-minnows',name:'Sharks and Minnows drill',line:'Dribble past chasers: try a feint on every shark.'},
+  {path:'/games/soccer-runner-game',name:'Breakaway Run',line:'The arcade running game where a body feint beats a line of defenders.'},
+ ],
+ play:{line:'On Futbol Island your player uses the body feint in island matches to get past a defender who is waiting square on, and in Breakaway Run a well-timed body feint beats a line of defenders.',
+  where:'Walk into the arcade on the island and play Breakaway Run. When a line of defenders blocks the way, tap the skill button just before you reach them.'},
+ poster:{src:'/moves/body-feint/poster.webp',width:1280,height:800,alt:'A bean player dips a shoulder and steps one way in a body feint'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,bodyFeint].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

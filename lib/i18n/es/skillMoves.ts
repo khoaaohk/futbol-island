@@ -13,6 +13,8 @@ export type MovePageEs={
  history:string[];sources:{name:string;url:string}[];
  links:{path:string;name:string;line:string}[];
  play:{line:string;where:string};posterAlt:string;
+ /** the Spanish name takes "la" ("Mira la finta de cuerpo en 3D"); default "el" */
+ fem?:boolean;
 };
 export const MOVES_HUB_ES={
  title:'Movimientos de fútbol para niños: regates paso a paso en 3D',
@@ -55,4 +57,42 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   play:{line:'En Futbol Island tu jugador hace el giro de Cruyff en los partidos de la isla para escaparse de un defensa, y una pelota escondida también lo enseña.',
    where:'Busca la boya roja en el mar del tiburón ballena, frente a la costa noroeste de Summit Isle. Abre el paracaídas encima de ella y baja planeando para recoger la pelota del giro de Cruyff.'},
   posterAlt:'Un jugador frijol arrastra el balón por detrás del pie de apoyo en un giro de Cruyff'},
+ // Batch B (Nov 26 2026): body feint + scissors. Names: "finta de cuerpo" (the catalog's name; "amague" is the everyday word in
+ // much of Latin America, said in the answer). "Tijera" is the catalog's name, but in Spanish football "tijera" also means the
+ // overhead scissor kick and the site's own term page lists it as another name for the bicicleta, so the page says which tijera it
+ // is (the bicicleta the other way round, "bicicleta inversa") and that the ball never leaves the ground.
+ 'body-feint':{
+  name:'Finta de cuerpo',fem:true,
+  title:'Cómo hacer la finta de cuerpo: regate para niños en 3D',
+  h1:'Cómo hacer la finta de cuerpo',
+  desc:'La finta de cuerpo para niños: baja el hombro, amaga hacia un lado y sal por el otro con el exterior del pie. Seis pasos y un jugador 3D.',
+  answer:'Para hacer la finta de cuerpo, conduce hacia el defensa, baja el hombro y da un paso hacia un lado como si fueras a salir por ahí. Cuando el defensa se inclina contigo, empuja con ese pie y llévate el balón hacia el otro lado con el exterior del otro pie. Mientras amagas, el balón no se mueve: todo el engaño lo hace tu cuerpo. En muchos países a este regate también lo llaman amague.',
+  facts:{who:'Stanley Matthews, años 30',foot:'Exterior del pie',best:'Un defensa espera a ver por dónde sales'},
+  steps:[
+   {name:'Conduce',say:'Conduce derecho hacia el defensa con el balón cerca. Levanta la cabeza y espera a estar a unos dos pasos largos de él.'},
+   {name:'Baja el hombro y amaga',say:'Baja el hombro y saca tu pie bueno hacia un lado, junto al balón, como si fueras a salir por ahí.'},
+   {name:'Que se lo crea',say:'Deja caer de verdad tu peso sobre ese pie e inclínate encima, con la cabeza y la mirada hacia ese lado. El defensa se inclina contigo.'},
+   {name:'Empuja',say:'Empuja fuerte con ese pie hacia el otro lado. Tu otro pie se acerca al balón.'},
+   {name:'Toque con el exterior',say:'Toca el balón hacia el otro lado con el exterior de tu otro pie, por el hueco que acaba de dejar el defensa.'},
+   {name:'Arranca',say:'Corre detrás del balón con zancadas fuertes, antes de que el defensa recupere el equilibrio.'}],
+  when:{intro:'Usa la finta de cuerpo cuando un defensa está delante de ti, esperando a ver por qué lado vas a salir. Necesitas un poco de espacio: unos dos pasos largos entre tú y él.',
+   items:['Un defensa está de frente, quieto, listo para reaccionar a tu primer movimiento.','Vas por la banda y el defensa espera a que elijas: hacia dentro o pegado a la línea.','Estás en un uno contra uno cerca de la mitad de la cancha y quieres pasar rápido, sin trucos difíciles.','Tienes que superar a alguien a toda velocidad: la finta dura un momento y el balón sigue rodando.','No la uses cuando el defensa ya viene corriendo a por ti, o está tan cerca que puede tocar el balón. En ese caso, pasa o protege el balón con el cuerpo.']},
+  mistakes:['Mover solo la cabeza o los brazos. El defensa mira el balón y tus caderas, así que las caderas y el hombro tienen que ir con el paso falso.','Amagar demasiado cerca del defensa. Si alcanza el balón, te lo quita. Empieza la finta a unos dos pasos largos.','Tocar el balón durante el amague. En la finta de cuerpo el balón se queda quieto; solo tu cuerpo va hacia un lado.','Tardar en tocar después del amague. En cuanto el defensa se inclina, saca el balón hacia el otro lado y corre.','Amagar siempre hacia el mismo lado. Un buen defensa lo aprende. Practica hacia los dos lados y con los dos pies.'],
+  drill:{name:'Elige la puerta',setup:'Un cono en el medio hace de defensa. Detrás hay dos puertas de conos, una a la izquierda y otra a la derecha, a unos 10 metros de la salida. Cada jugador tiene un balón.',
+   steps:['Conduce desde la salida derecho hacia el cono del medio.','Dos pasos largos antes del cono, baja el hombro y da un paso hacia la puerta derecha.','Empuja y llévate el balón a la izquierda con el exterior del pie izquierdo, y pasa por la puerta izquierda.','Haz cinco hacia cada lado. Después un compañero se pone en el cono del medio como defensa y dice en voz alta el lado que cree.'],
+   coach:'Fíjate en las caderas. Si las caderas van con el paso falso, el defensa se lo cree. Si solo se mueve la cabeza, no engañas a nadie.',
+   labels:['Puerta izquierda','Puerta derecha','Defensa','Amago a la','derecha','Toque de exterior','hacia la izquierda'],
+   alt:'Montaje del ejercicio: un cono de defensa en el medio y una puerta detrás a cada lado. El jugador conduce, amaga hacia la puerta derecha y sale con el balón por la puerta izquierda.'},
+  history:['Stanley Matthews, un extremo inglés que jugó en el Stoke City y en el Blackpool, fue uno de los regateadores más famosos de la historia. Lo apodaban el Mago del Regate.','De joven, en los años treinta, sumó a sus trucos un doble quiebro de cintura: inclinarse hacia un lado y después hacia el otro justo cuando el defensa se lanzaba a quitarle el balón. No inventó la idea de engañar con el cuerpo, y nadie sabe quién fue el primero, pero la hizo famosa. En 1965 fue el primer futbolista nombrado caballero, Sir Stanley Matthews.'],
+  sources:[{name:'Wikipedia (inglés): Stanley Matthews',url:'https://en.wikipedia.org/wiki/Stanley_Matthews'}],
+  links:[
+   {path:'/learn/soccer-terms/dummy',name:'¿Qué es dejar pasar el balón?',line:'Un amague de pase o de tiro que manda al defensa hacia el lado equivocado.'},
+   {path:'/learn/soccer-terms/dribble',name:'¿Qué es un regate?',line:'Avanzar con el balón controlado.'},
+   {path:'/learn/soccer-terms/jockeying',name:'¿Qué es temporizar?',line:'Cómo espera un defensa, y por qué una finta lo supera.'},
+   {path:'/learn/soccer-terms/step-over',name:'¿Qué es una bicicleta?',line:'Una finta en la que el pie rodea el balón.'},
+   {path:'/learn/soccer-drills/sharks-and-minnows',name:'Ejercicio: tiburones y pececitos',line:'Conduce entre perseguidores: prueba una finta con cada tiburón.'},
+   {path:'/games/soccer-runner-game',name:'Breakaway Run',line:'El juego de carreras de la sala de juegos, donde una finta de cuerpo supera a una línea de defensas.'}],
+  play:{line:'En Futbol Island tu jugador usa la finta de cuerpo en los partidos de la isla para superar a un defensa que lo espera de frente, y en Breakaway Run una finta a tiempo supera a una línea de defensas.',
+   where:'Entra en la sala de juegos de la isla y juega a Breakaway Run. Cuando una línea de defensas te cierre el paso, toca el botón de regate justo antes de llegar.'},
+  posterAlt:'Un jugador frijol baja el hombro y da un paso hacia un lado en una finta de cuerpo'},
 };

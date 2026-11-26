@@ -48,7 +48,7 @@ const QZ='/learn/quizzes';
 export const ES_QUIZ_PAGES:readonly string[]=[QZ,...Object.keys(ES_QUIZ_SLUGS).map(s=>`${QZ}/${s}`)];
 /** The skill-moves library (Nov 26 2026; lib/site/skillMovePages.ts, words in lib/i18n/es/skillMoves.ts): the hub and each move
     with a Spanish record. Kept as plain slugs here (no imports); tests/skill-move-pages.cjs checks it against both data files. */
-export const ES_MOVE_SLUGS=['cruyff-turn'] as const;
+export const ES_MOVE_SLUGS=['cruyff-turn','body-feint'] as const;
 const MV='/learn/soccer-skill-moves';
 export const ES_MOVE_PAGES:readonly string[]=[MV,...ES_MOVE_SLUGS.map(s=>`${MV}/${s}`)];
 /** English paths with a Spanish page. */

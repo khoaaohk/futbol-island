@@ -107,7 +107,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     spec:{label:'Body feint',group:'dribble',seconds:1.05,phases:[.16,.56,.7],contacts:[{p:.56,leg:'o',surface:'outside'}],priority:1,ball:true,
       teach:'Sell it with your body: make the defender lean one way, then go the other way.',
       history:'Sir Stanley Matthews made the shoulder-drop feint famous: dip one way, burst away with the outside of the other foot.',
-      trigger:'A dribbler meets a defender square on, 1.5 to 3 m away.'},
+      trigger:'A dribbler meets a defender square on, 1.5 to 3 m away.',
+      steps:[
+        {p:0,name:'Approach',say:'Dribble straight at the defender with the ball close. Keep your head up and wait until they are about two big steps away.',show:.06},
+        {p:.16,name:'Dip and step',say:'Drop your shoulder and step your kicking foot out wide, beside the ball, as if you are going that way.',show:.27},
+        {p:.34,name:'Sell it',say:'Let your weight really land on that foot and lean over it, head and eyes going that way too. The defender leans with you.',show:.4},
+        {p:.44,name:'Push off',say:'Push off hard from that foot, back the other way. Your other foot comes across to the ball.',show:.5},
+        {p:.52,name:'Outside touch',say:'Touch the ball the other way with the outside of your other foot, into the side the defender has just left.',show:.57},
+        {p:.66,name:'Burst away',say:'Sprint after the ball with big pushes, before the defender gets their balance back.',show:.85},
+      ]},
     hold:[0,1,.38,1,.41,-1,.67,-1,.69,1,.8,1,.84,0],
     s:{w:[0,0,.15,0,.2,1,.42,1,.5,0],x:[.2,.12,.3,.32,.39,.42],z:[.2,0,.39,.14],lift:[.2,0,.29,.12,.39,0],toe:[.2,0,.3,.15,.39,0],
       // (Feet) the fake step lands toe-out, pointing where the dribbler pretends to go
