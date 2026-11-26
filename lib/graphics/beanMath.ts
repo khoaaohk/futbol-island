@@ -56,6 +56,9 @@ export const BEAN_MATH={
  bobStance:.012,     // m of stance compression at a jog, + bobStanceRun at a sprint
  bobStanceRun:.02,
  bobVault:.5,        // share of the stiff-leg vault a walk shows (the knee gives)
+ // --- sprint silhouette at the island camera (audit P1-2): a lower, more driven shape than the jog
+ sprintLean:.06,     // rad of extra steady lean at a full sprint (the sprint's own lean: .12 -> .18)
+ sprintArms:.25,     // share of extra arm swing at a full sprint
  // --- 6.2 capture point
  stopFloor:.25,      // steps: a stop that needs less than this is free (no brace at all)
  stopFull:1.5,       // steps: a stop that needs this many is a full brace

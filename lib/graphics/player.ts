@@ -1429,7 +1429,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const breathing = reduced ? 0 : Math.sin(time*2+seed)*.004*(1-amount);
     const pelvisRest=.88+(P.legs-1)*.83;
     // Whole-body pitch: pelvis carries ~35 %, torso the rest, head counter-pitches to keep the gaze level.
-    const runLean=amount*(M2?BM.leanSpeed+(BM.leanSprint+.06*lb)*Math.pow(sprint,1.3):.15+(.27+.06*lb)*Math.pow(sprint,1.3))*P.lean*(1-backpedal)*(1-.5*shuffle);
+    const runLean=amount*(M2?BM.leanSpeed+(BM.leanSprint+(MA?BEAN_MATH.sprintLean:0)+.06*lb)*Math.pow(sprint,1.3):.15+(.27+.06*lb)*Math.pow(sprint,1.3))*P.lean*(1-backpedal)*(1-.5*shuffle);
     // Braking sits back: a firm brake (the sim's request or the body's own deceleration) replaces the
     // run lean outright, whatever the run intensity, instead of only scaling it down.
     // Critically damped loading eases both onset and release instead of reversing
@@ -1804,7 +1804,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // (Skill moves lane) Arms swing with the OPPOSITE leg (and the chest coil): (1-index)·π, not index·π, which paced.
       // (The shoulder yaw above stays coil-driven, as before.)
       // The coil now adds to the swing instead of cancelling it, so the amplitude is ~20 % smaller for a similar hand travel.
-      const armSwing=Math.sin(phase+(1-index)*Math.PI-.32),armAmp=(.34+.4*sprint)*(1-.65*shuffle)*(1-.7*backpedal)*P.armSwing*effort*(1+BM.armDrive*driveEnv);
+      const armSwing=Math.sin(phase+(1-index)*Math.PI-.32),armAmp=(.34+.4*sprint)*(1-.65*shuffle)*(1-.7*backpedal)*P.armSwing*effort*(1+BM.armDrive*driveEnv)*(MA?1+BEAN_MATH.sprintArms*sprint:1);
       let shoulderX=armSwing*armAmp - .16*receive - .15*defensive + BM.armBack*runArm*effort;
       let shoulderZ=side*(.12+.16*action+.09*receive+.2*compact+armOut)+(reduced?0:side*.075*Math.sin(phase+(1-index)*Math.PI-.6)*effort-weightShift*.04-turnBalance*.4)-bank*.3;
       // Body mechanics A: elbows held near 90 degrees running (the forearm carries the swing in front of the bean), loose walking.
