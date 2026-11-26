@@ -25,7 +25,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Giro de Cruyff',
   title:'Cómo hacer el giro de Cruyff: regate para niños en 3D',
   h1:'Cómo hacer el giro de Cruyff',
-  desc:'El giro de Cruyff para niños: amaga un pase, arrastra el balón por detrás del pie de apoyo y sal hacia el otro lado. Seis pasos, un jugador en 3D y un ejercicio.',
+  desc:'El giro de Cruyff para niños: amaga un pase, arrastra el balón detrás del pie de apoyo y sal hacia el otro lado. Seis pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer el giro de Cruyff, haz como si fueras a pasar o a tirar, pero en vez de pegarle al balón, arrástralo hacia atrás, por detrás de tu pie de apoyo, con la parte de adentro del pie. Después gira sobre el pie de apoyo y sal corriendo hacia el otro lado, mientras el defensa sigue tapando un pase que nunca llegó.',
   facts:{who:'Johan Cruyff, 1974',foot:'Interior del pie',best:'Un defensa te tapa el pase'},
   steps:[

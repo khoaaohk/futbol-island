@@ -143,6 +143,8 @@ export const LIBRARY_IDS:Readonly<Record<string,string>>={'/learn/lessons':'less
  '/learn/soccer-positions':'positions','/learn/soccer-formations':'formations','/learn/soccer-practice-plans':'practice-plans','/tools':'coach-tools','/learn/soccer-age-groups':'age-groups',
  '/games':'games','/videos':'videos','/cards':'player-cards','/books':'story-books','/fish':'fishbook','/exhibits':'museum'};
 const firstOfEach=<T,K>(xs:readonly T[],key:(x:T)=>K,n=4)=>xs.filter((x,i)=>xs.findIndex(y=>key(y)===key(x))===i).slice(0,n);
+/** The skill-moves hub's sections used as Library examples while few moves are built (Spanish names in LibraryEs.tsx). */
+export const MOVES_HUB_PARTS:readonly (readonly [string,string])[]=[['start-here','Where to start'],['by-level','Moves by level'],['what','When to learn skill moves']];
 const CARD_PICKS=['strikers','goalkeepers','women','world-cup-winners'];
 /** The example pages of a section (English names and paths). */
 export function libraryExamples(path:string):LibraryLink[]{
@@ -152,7 +154,8 @@ export function libraryExamples(path:string):LibraryLink[]{
   case '/learn/soccer-rules':return RULES_HUB.groups.slice(0,4).map(g=>({href:g.rules[0].path,name:g.rules[0].name}));
   case '/learn/soccer-terms':return TERM_PAGES.slice(0,4).map(x=>({href:x.path,name:x.name}));
   case '/learn/soccer-drills':return SKILLS.map(k=>drillsBySkill(k.id)[0]).filter(Boolean).slice(0,4).map(x=>({href:x.path,name:x.name}));
-  case '/learn/soccer-skill-moves':return builtMoves().slice(0,4).map(c=>({href:movePath(c.slug),name:c.name}));
+  case '/learn/soccer-skill-moves':{/* the built moves first, then the hub's own parts, so there are always 3 to 4 */const mv=builtMoves().slice(0,4).map(c=>({href:movePath(c.slug),name:c.name}));
+   return [...mv,...MOVES_HUB_PARTS.map(([id,name])=>({href:`${path}#${id}`,name}))].slice(0,Math.max(3,mv.length));}
   case '/learn/soccer-positions':return POSITIONS.slice(0,4).map(x=>({href:x.path,name:x.name}));
   case '/learn/soccer-formations':return firstOfEach(FORMATIONS,x=>x.format).map(x=>({href:x.path,name:x.name}));
   case '/learn/soccer-practice-plans':return firstOfEach(PLANS,x=>x.age).map((a,k)=>{const of=PLANS.filter(x=>x.age===a.age),x=of[k%of.length];return {href:x.path,name:x.name};});// one plan per age, a different theme each

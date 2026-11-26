@@ -67,8 +67,9 @@ export function libraryGroupsEs():LibraryGroup[]{
 /** Spanish names of the example pages, by English path: a Spanish section's examples link to the Spanish pages; an English-only
  * section keeps its English examples (English pages), as its button does. */
 const AGE_ES:Readonly<Record<string,string>>={chart:'La tabla de categorías',how:'Encuentra la categoría de tu hijo',formats:'Qué partido juega cada categoría',faq:'Preguntas sobre las categorías'};
+const MOVES_PARTS_ES:Readonly<Record<string,string>>={'start-here':'Por dónde empezar','by-level':'Movimientos por nivel','what':'Cuándo aprender movimientos'};
 function esName(en:string):string|undefined{
- const [path,hash]=en.split('#');if(hash)return AGE_ES[hash];
+ const [path,hash]=en.split('#');if(hash)return path==='/learn/soccer-skill-moves'?MOVES_PARTS_ES[hash]:AGE_ES[hash];
  if(path.startsWith('/learn/quizzes/'))return quizBySlug(path.slice('/learn/quizzes/'.length),'es')?.h1;
  const slug=path.split('/').pop()!;
  const all:{path:string;name?:string;title?:string}[]=[...ES_RULES(),...ES_TERMS(),...ES_POSITIONS(),...ES_FORMATIONS(),...ES_DRILLS(),...ES_PLANS()];
