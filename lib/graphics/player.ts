@@ -8,11 +8,11 @@ import { flightChannel, FC, ORBIT_POSE } from './flightPoses';
 import type { TravelMode } from '../town/travelModes';
 import {createClubCostume} from './clubCostume';
 import {inertialResponse,poseResponse} from './poseResponse';
-import {BEAN_BODY,BEAN_MATH,FROUDE_RUN,MS,absorbHeadSteps,beanMathOn,comShift,follow2,froude,froudeBob,froudeDuty,froudeStride,inertialWeight,stepLeanBank,stopDemand} from './beanMath';
+import {BEAN_BODY,BEAN_MATH,FROUDE_RUN,MS,absorbHeadSteps,beanMathOn,follow2,froude,froudeBob,froudeDuty,froudeStride,inertialWeight,stepLeanBank,stepResponse,stopDemand} from './beanMath';
 export {setBeanMath,beanMathOn} from './beanMath';
 // Slot numbers and gains as plain locals: `MS.x` inside update() is two property loads per use, and update() sits at V8's 60 KB bytecode limit.
-const MS_a0=MS.a0,MS_a1=MS.a1,MS_a2=MS.a2,MS_a3=MS.a3,MS_a4=MS.a4,MS_a5=MS.a5,MS_a6=MS.a6,MS_air=MS.air,MS_drop=MS.drop,MS_dt=MS.dt,MS_headPitch=MS.headPitch,MS_headPitchV=MS.headPitchV,MS_headYaw=MS.headYaw,MS_inx=MS.inx,MS_inz=MS.inz,MS_lean=MS.lean,MS_pitch=MS.pitch,MS_plant=MS.plant,MS_roll=MS.roll,MS_scale=MS.scale,MS_size=MS.size,MS_skill=MS.skill,MS_yaw=MS.yaw;
-const BMA_blendTime=BEAN_MATH.blendTime,BMA_headOmega=BEAN_MATH.headOmega,BMA_headZeta=BEAN_MATH.headZeta,BMA_leanRate=BEAN_MATH.leanRate,BMA_settleSquash=BEAN_MATH.settleSquash,BMA_sprintArms=BEAN_MATH.sprintArms,BMA_sprintLean=BEAN_MATH.sprintLean,BMA_stanceDrop=BEAN_MATH.stanceDrop;
+const MS_a0=MS.a0,MS_a1=MS.a1,MS_a2=MS.a2,MS_a3=MS.a3,MS_a4=MS.a4,MS_a5=MS.a5,MS_a6=MS.a6,MS_air=MS.air,MS_drop=MS.drop,MS_dt=MS.dt,MS_headPitch=MS.headPitch,MS_headPitchV=MS.headPitchV,MS_headYaw=MS.headYaw,MS_inx=MS.inx,MS_inz=MS.inz,MS_lean=MS.lean,MS_pitch=MS.pitch,MS_plant=MS.plant,MS_roll=MS.roll,MS_scale=MS.scale,MS_size=MS.size,MS_skill=MS.skill,MS_yaw=MS.yaw,MS_wx=MS.wx,MS_wz=MS.wz,MS_wyaw=MS.wyaw,MS_wscale=MS.wscale;
+const BMA_blendTime=BEAN_MATH.blendTime,BMA_leanRate=BEAN_MATH.leanRate,BMA_settleSquash=BEAN_MATH.settleSquash,BMA_sprintArms=BEAN_MATH.sprintArms,BMA_sprintLean=BEAN_MATH.sprintLean,BMA_stanceDrop=BEAN_MATH.stanceDrop;
 const RIDE_KEYS:string[]=['scooter','bike','moped','jetpack'];
 import {strikePose,STRIKE_CONTACT,type StrikePose} from './strikeMotion';
 import {createLegContactSolver} from './legContact';
@@ -593,9 +593,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
    *  out and back through a critically damped response (exact), never a step. */
   const mathLean=(frozen:boolean,live:boolean,reset:boolean,skilling:boolean)=>{
     const S=mathS,dt=S[MS_dt];
-    if(!frozen){const k=dt>0?Math.min(1/dt,8/Math.max(Math.hypot(S[MS_inx],S[MS_inz]),1e-6)):0;S[MS_inx]*=k;S[MS_inz]*=k;S[MS_yaw]=yaw;S[MS_scale]=ws;stepLeanBank(S,true,reset);}
-    poseResponse(S,MS_lean/2,live?1:0,dt,BMA_leanRate,reset);
-    poseResponse(S,MS_skill/2,skilling?1:0,dt,20,reset);
+    if(!frozen){const k=dt>0?Math.min(1/dt,8/Math.max(Math.sqrt(S[MS_inx]*S[MS_inx]+S[MS_inz]*S[MS_inz]),1e-6)):0;S[MS_inx]*=k;S[MS_inz]*=k;S[MS_yaw]=yaw;S[MS_scale]=ws;stepLeanBank(S,true,reset);}
+    S[MS_a0]=live?1:0;stepResponse(S,MS_lean,BMA_leanRate,reset);
+    S[MS_a0]=skilling?1:0;stepResponse(S,MS_skill,20,reset);
   };
   /** 6.2: Froude stride (in: a0 stride now, a1 gait weight, a2 world leg, a3 the touch / drive / cut shortenings x the profile's stride scale; out: a0). */
   const mathStride=()=>{const S=mathS;S[MS_a0]+=(froudeStride(speed,S[MS_a2])*S[MS_a3]/strideScale*stridePersonality-S[MS_a0])*S[MS_a1];};
@@ -614,28 +614,57 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   const mathBob=()=>{const S=mathS;S[MS_a0]+=(froudeBob(speed,S[MS_a3],S[MS_a4],S[MS_a2],S[MS_a5],S[MS_a6],ws)-S[MS_a0])*S[MS_a1];};
   // Maths phase 1 (6.7): inertialized pose-source switches. Mounting a ride, opening or landing a parachute, entering the water
   // or a truck replaces the whole pose in one frame. The new pose is in control from that frame; the DIFFERENCE to the pose
-  // shown a frame earlier is kept as an offset per joint (and the pelvis position) and faded with the quintic
+  // shown a frame earlier (per joint, and the pelvis position) is faded with the quintic
   // w(u) = 1 - 10u^3 + 15u^4 - 6u^5 over BMA_blendTime. 15 joint rotations + 3 position channels, no allocation.
-  let blendJoints:T.Object3D[]=[],blendLast:T.Quaternion[]=[],blendOff:T.Quaternion[]=[];
-  const blendPos=new T.Vector3(),blendPosOff=new T.Vector3(),blendQ=new T.Quaternion();
-  let blendT=-1,blendMode=-1,blendValid=false,headLayers=-1;
+  let blendJoints:T.Object3D[]=[],blendLast:T.Quaternion[]=[];
+  const blendPos=new T.Vector3(),blendQ=new T.Quaternion(),blendFoot=[new T.Vector3(),new T.Vector3()],blendFootQ=[new T.Quaternion(),new T.Quaternion()],blendFootLastQ=[new T.Quaternion(),new T.Quaternion()],blendFootW=[new T.Vector3(),new T.Vector3()],blendPoleLast=[new T.Vector3(),new T.Vector3()],blendV=new T.Vector3(),blendPole=new T.Vector3();
+  let blendT=-1,blendW=1,blendMode=-1,blendValid=false,headLayers=-1;
   const mathFinish=(mode:number,reset:boolean,layers:number)=>{
     const dt=mathS[MS_dt];
     if(!blendJoints.length){blendJoints=[pelvis,torso,lumbar,chest,head,legs[0].hip,legs[0].knee,legs[0].ankle,legs[1].hip,legs[1].knee,legs[1].ankle,arms[0].shoulder,arms[0].elbow,arms[1].shoulder,arms[1].elbow];
-      blendLast=blendJoints.map(()=>new T.Quaternion());blendOff=blendJoints.map(()=>new T.Quaternion());}
+      blendLast=blendJoints.map(()=>new T.Quaternion());}
         const ev=layers!==headLayers&&headLayers>=0;headLayers=layers;
     absorbHeadSteps(mathS,head.rotation,reset,ev);
+    const S=mathS,X=S[MS_a5],Z=S[MS_a6],feet=mode===0;
     if(reset||!blendValid)blendT=-1;
-    else if(mode!==blendMode){
-      for(let i=0;i<blendJoints.length;i++)blendOff[i].copy(blendJoints[i].quaternion).invert().premultiply(blendLast[i]);
-      blendPosOff.copy(blendPos).sub(pelvis.position);blendT=0;
+    else if(mode!==blendMode){blendT=0;blendW=1;
+      // Onto the feet (a landing, a dismount, out of the water): where each boot was shown a frame ago, in the WORLD.
+      if(feet){const c=Math.cos(S[MS_wyaw]),sn=Math.sin(S[MS_wyaw]),k=S[MS_wscale];
+        for(let i=0;i<2;i++){const L=legs[i],j=5+3*i,v=blendV;
+          v.copy(L.ankle.position).applyQuaternion(blendLast[j+1]).add(L.knee.position).applyQuaternion(blendLast[j]).add(L.hip.position).applyQuaternion(blendLast[0]).add(blendPos);
+          blendFootW[i].set(S[MS_wx]+k*(v.x*c+v.z*sn),k*v.y,S[MS_wz]+k*(v.z*c-v.x*sn));
+          blendFootLastQ[i].copy(blendLast[0]).multiply(blendLast[j]).multiply(blendLast[j+1]).multiply(blendLast[j+2]);
+          blendPoleLast[i].copy(L.knee.position).applyQuaternion(blendLast[j]);}}
     }
     blendMode=mode;
     if(blendT>=0&&dt>0){
-      blendT+=dt;const w=inertialWeight(blendT/BMA_blendTime);
+      // shown_n = new_n + g_n (shown_(n-1) - new_n), g_n = w(u_n) / w(u_(n-1)): for a new pose that holds still this IS the quintic fade
+      // of the first offset; for one that is already moving (the swim's own exit ramp, a landing into a run) the shown pose leaves
+      // the old one from rest and closes on the new one, so the rate never steps either.
+      blendT+=dt;const w=inertialWeight(blendT/BMA_blendTime),g=w/blendW;blendW=w;
       if(w<=0)blendT=-1;
-      else{for(let i=0;i<blendJoints.length;i++)blendJoints[i].quaternion.premultiply(blendQ.identity().slerp(blendOff[i],w));pelvis.position.addScaledVector(blendPosOff,w);}
+      else{
+        // The boots are blended as WORLD points, not as joint angles: each travels once from where it was to where the new pose
+        // plants it (the same fade), whatever the root does meanwhile, and the legs are solved to it under the blending pelvis.
+        // A planted boot therefore stops sliding the moment it arrives; joint-space blending dragged it for the whole .22 s.
+        const c=Math.cos(yaw),sn=Math.sin(yaw);
+        if(feet)for(let i=0;i<2;i++){const L=legs[i],v=blendFoot[i],W=blendFootW[i];
+          v.copy(L.ankle.position).applyQuaternion(L.knee.quaternion).add(L.knee.position).applyQuaternion(L.hip.quaternion).add(L.hip.position).applyQuaternion(pelvis.quaternion).add(pelvis.position);
+          const nx=X+ws*(v.x*c+v.z*sn),ny=ws*v.y,nz=Z+ws*(v.z*c-v.x*sn);
+          W.set(nx+(W.x-nx)*g,ny+(W.y-ny)*g,nz+(W.z-nz)*g);
+          v.set(((W.x-X)*c-(W.z-Z)*sn)/ws,W.y/ws,((W.z-Z)*c+(W.x-X)*sn)/ws);
+          blendFootQ[i].copy(pelvis.quaternion).multiply(L.hip.quaternion).multiply(L.knee.quaternion).multiply(L.ankle.quaternion).slerp(blendFootLastQ[i],g);blendFootLastQ[i].copy(blendFootQ[i]);}
+        for(let i=0;i<blendJoints.length;i++)if(!feet||i<5||i>10)blendJoints[i].quaternion.slerp(blendLast[i],g);
+        pelvis.position.lerp(blendPos,g);
+        if(feet){blendQ.copy(pelvis.quaternion).invert();
+          for(let i=0;i<2;i++){const L=legs[i];
+            blendPole.copy(L.knee.position).applyQuaternion(L.hip.quaternion).lerp(blendPoleLast[i],g);blendPoleLast[i].copy(blendPole); // where the knee points (pelvis frame): the same fade
+            blendV.copy(blendFoot[i]).sub(pelvis.position).applyQuaternion(blendQ).sub(L.hip.position);
+            solveContact(L.hip,L.knee,blendV,blendPole,-L.knee.position.y,-L.ankle.position.y);
+            L.ankle.quaternion.copy(pelvis.quaternion).multiply(L.hip.quaternion).multiply(L.knee.quaternion).invert().multiply(blendFootQ[i]);}}
+      }
     }
+    S[MS_wx]=X;S[MS_wz]=Z;S[MS_wyaw]=yaw;S[MS_wscale]=ws;
     for(let i=0;i<blendJoints.length;i++)blendLast[i].copy(blendJoints[i].quaternion);
     blendPos.copy(pelvis.position);blendValid=true;
   };
@@ -1452,7 +1481,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const reqLean=Math.min(0,brakePitch-.045*retreat)*sitBack*brakeRequest,dynLean=dynPitch*P.lean,lean=MA?leanOld+mathW*((dynLean>0?dynLean+reqLean:Math.min(dynLean,reqLean))-driveOld*BM.leanDrive*(1-sitBack)*P.lean+(.045*retreat-brakePitch)*sitBack):leanOld;
     const sink=(.03+.075*P.weight)*brake+(M2?BM.plantSink+.05*P.weight:.02+.04*P.weight)*plantBlend;
     pelvis.position.x = reduced||rideBase?0:balanceShift;
-    pelvis.position.z = -.04*brake*gaitFwd+(.065*strike.drive+Math.max(0,(motion?.strikeZ??.65)-.65)*.55)*action-(MA?comShift(lean)*mathW:0);
+    pelvis.position.z = -.04*brake*gaitFwd+(.065*strike.drive+Math.max(0,(motion?.strikeZ??.65)-.65)*.55)*action;
     if(action>0&&!hardReset)pelvis.position.z+=.12*smooth(kick/.2)*action; // skill moves lane: hips over the plant foot
     // Body mechanics A: the bob grows with speed and follows the step: a walk vaults over the stance leg (highest at passing), a
     // run sinks at mid-stance and rises into the flight phase. `runGait` turns the phase half a step as the duty factor falls.
@@ -1528,7 +1557,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const runArm=M2?smooth(run/.45):0,armOut=M2?BM.armCutOut*Math.min(1,Math.abs(bank)/.13):0;
     // (Feet, batch C) Gait feet weight (heel strike → roll → toe-off) and the swing boot's turn toward the travel on a cut.
     // Scalars only; zero for samples, reduced motion, strikes, receives, brakes, backpedals, shuffles, reactions and skill moves.
-    const feetGait=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*Math.max(0,gaitFwd)**2*(1-backpedal)*(1-shuffle)*(1-action)*(1-receive)*(1-brake):0;
+    const feetGait=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*Math.max(0,gaitFwd)**2*(1-backpedal)*(1-shuffle)*(1-action)*(1-receive)*(1-brake)*(MA?smooth(speed/.6):1):0; // maths: a stop's brace lets go early; no heel-toe roll at a stand
     const feetCut=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*(1-shuffle)*Math.max(-.5,Math.min(.5,gaitSide))*Math.max(0,gaitFwd):0;
     const legPass=(index:number)=>{
       const { hip, knee, ankle } = legs[index];
@@ -1870,11 +1899,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         const lx=motion.lookX-x,lz=motion.lookZ-z,d2=lx*lx+lz*lz;
         if(d2>.09&&d2<400)target=T.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(lx,lz)-yaw),Math.cos(Math.atan2(lx,lz)-yaw)),-.55,.55);
       }
-      attentionYaw=MA?follow2(mathS,MS_headYaw,discontinuity&&!sample?0:target,dt,BMA_headOmega,BMA_headZeta,!!sample||discontinuity):sample?target:discontinuity?0:T.MathUtils.damp(attentionYaw,target,9,dt);
+      attentionYaw=MA?(mathS[MS_a0]=discontinuity&&!sample?0:target,follow2(mathS,MS_headYaw,!!sample||discontinuity),mathS[MS_headYaw]):sample?target:discontinuity?0:T.MathUtils.damp(attentionYaw,target,9,dt);
       head.rotation.y+=motion?.scanYaw??0;
       // Maths phase 1 (6.5): the look pitch goes through the same exact second-order follower as the yaw (it was applied raw).
       const lookPitch=motion?.lookY!==undefined?T.MathUtils.clamp(Math.atan2(motion.lookY-1.6,Math.hypot((motion.lookX??x)-x,(motion.lookZ??z)-z)),-.18,.3):0;
-      head.rotation.x-=MA?follow2(mathS,MS_headPitch,lookPitch,dt,BMA_headOmega,BMA_headZeta,!!sample||discontinuity):lookPitch;
+      head.rotation.x-=MA?(mathS[MS_a0]=lookPitch,follow2(mathS,MS_headPitch,!!sample||discontinuity),mathS[MS_headPitch]):lookPitch;
       head.rotation.y=T.MathUtils.clamp(head.rotation.y+attentionYaw+turnLead*effort,-.65,.65);
     } else{attentionYaw=0;if(MA)mathS.fill(0,MS_headYaw,MS_headPitchV+1);}
     head.rotation.set(
@@ -2170,7 +2199,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(stepSq!==0||stepSqOn){const s=1+T.MathUtils.clamp(squashX,-.22,.25)+stepSq,r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);stepSqOn=stepSq!==0;}
     // Bean neck: overlap spring (target = momentum: lag back accelerating, tip forward braking, nod after a landing
     // squash), ζ ≈ .4 so a hard stop overshoots once and settles. Reduced motion, rides and seeks keep it still.
-    mathEnd(MA&&!reduced&&!sample,motion,rideBase,swimming,discontinuity,tricking);
+    mathS[MS_a5]=x;mathS[MS_a6]=z;mathEnd(MA&&!reduced&&!sample,motion,rideBase,swimming,discontinuity,tricking);
     (()=>{ // its own function: keeps update() under V8's optimising-compiler size limit (heat QA, Oct 22 2026)
       const springy=flowingBody&&!hardReset&&!frozen;
       const neckTarget=springy?T.MathUtils.clamp(-.11*Math.max(0,drive)*smooth(speed/1.2)+.1*brake+.06*plantBlend-.5*Math.min(0,squashX),-.12,.16):0;

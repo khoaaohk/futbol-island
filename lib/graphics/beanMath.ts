@@ -46,12 +46,10 @@ export const BEAN_MATH={
  leanFrom:1.45,      // m/s of INTENDED speed change before a snap of the stick leans the body at all: just over walking pace (1.4),
  leanFull:2.05,      //   which the legs push; the full lean by the walk-run transition speed (2.08 m/s). Scales with sqrt(size)
  supportSoft:.1,     // softness of the support dead zone (share of the support acceleration)
- comShift:0,         // OFF (was .6): share of a lean's centre-of-mass travel the pelvis takes back. At .6 a planted boot jumped 7.6 cm on a
-                     //   standing start (tests/player-seams.cjs): the leg solve must re-target first. Left for phase 2
  // --- 6.2 gait from the Froude number
  strideSprint:.85,   // style gain on the stride at a full sprint (short legs: 1.45 m steps instead of 1.70)
  strideMin:.9,       // stride floor, in leg lengths (the law goes to zero stride at zero speed; a shuffle still takes real steps)
- stanceDrop:.025,    // m, the most the hips sit lower so the stance leg can reach the stride the law asks for
+ stanceDrop:.045,    // m, the most the hips sit lower so the stance leg can reach the stride the law asks for
  dutyWalk:.62,       // duty factor at rest
  dutySlope:.22,      // duty factor lost per unit of v / sqrt(g L)
  dutyMin:.26,
@@ -85,7 +83,9 @@ export const MS={vx:0,vz:1,ax:2,az:3,pitch:4,roll:5,peak:6,stop:7,headYaw:8,head
  // call slots: doubles cross a function boundary through the buffer (a double argument or return is a heap allocation in V8)
  dt:35,inx:36,inz:37,yaw:38,scale:39,a0:40,a1:41,a2:42,a3:43,a4:44,a5:45,a6:46,air:47,
  // 6.1 lean: the intent-weighted acceleration through its two lags (lx, lz then l2x, l2z), last frame's intended velocity u (rx, rz); pdt = last frame's dt x lead
- lx:48,lz:49,l2x:50,l2z:51,rx:52,rz:53 /* last frame's u */,plant:54 /* the plant blend shown */,size:55} as const;
+ lx:48,lz:49,l2x:50,l2z:51,rx:52,rz:53 /* last frame's u */,plant:54 /* the plant blend shown */,
+ // 6.7: last frame's root (x, z, yaw, world scale), to know where a boot was in the world when a pose source switches
+ wx:55,wz:56,wyaw:57,wscale:58,size:59} as const;
 
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
 /** Soft limit: theta_max tanh(theta / theta_max). Slope 1 at zero, never passes the limit, no kink. */
@@ -124,11 +124,11 @@ const SUPPORT_FWD=supportAccel(.5*TRANSITION_STEP),SUPPORT_SIDE=supportAccel(B.h
  *  `live` false feeds zero acceleration, so the lean eases out instead of freezing. */
 export function stepLeanBank(S:Float64Array,live:boolean,reset:boolean){
  const vx=S[MS.inx],vz=S[MS.inz],dt=S[MS.dt],yaw=S[MS.yaw],scale=S[MS.scale]; // inputs: root velocity (world m/s), frame time, rig yaw, world scale
- if(reset){S[MS.sx]=S[MS.px]=vx;S[MS.sz]=S[MS.pz]=vz;S[MS.vx]=S[MS.vz]=S[MS.ax]=S[MS.az]=S[MS.lx]=S[MS.lz]=S[MS.l2x]=S[MS.l2z]=S[MS.pdt]=S[MS.pitch]=S[MS.roll]=0;S[MS.rx]=vx;S[MS.rz]=vz;S[MS.peak]=Math.hypot(vx,vz);return;}
+ if(reset){S[MS.sx]=S[MS.px]=vx;S[MS.sz]=S[MS.pz]=vz;S[MS.vx]=S[MS.vz]=S[MS.ax]=S[MS.az]=S[MS.lx]=S[MS.lz]=S[MS.l2x]=S[MS.l2z]=S[MS.pdt]=S[MS.pitch]=S[MS.roll]=0;S[MS.rx]=vx;S[MS.rz]=vz;S[MS.peak]=Math.sqrt(vx*vx+vz*vz);return;}
  if(dt<=0)return;
  const pvx=S[MS.px],pvz=S[MS.pz],dvx=live?vx-pvx:0,dvz=live?vz-pvz:0;S[MS.px]=vx;S[MS.pz]=vz;
  let ax=dvx/dt,az=dvz/dt;
- const a0=Math.hypot(ax,az);
+ const a0=Math.sqrt(ax*ax+az*az);
  if(a0>1e-6){const q=a0/(M.traction*B.g),f=1/Math.sqrt(Math.sqrt(1+q*q*q*q));ax*=f;az*=f;}
  // intent: the speed the controller's law is heading for (u), and the share of this acceleration that is sustained (keep)
  const ek=Math.exp(-M.intentRate*dt),lead=ek/(1-ek),span=dt*(1+lead)-S[MS.pdt],d2=dvx*dvx+dvz*dvz;S[MS.pdt]=dt*lead;
@@ -139,7 +139,7 @@ export function stepLeanBank(S:Float64Array,live:boolean,reset:boolean){
  // v_avg: one pendulum time behind, exact for a velocity that ramps across the frame
  const ep=Math.exp(-dt/PENDULUM_TIME),tx=(vx-pvx)/dt*PENDULUM_TIME,tz=(vz-pvz)/dt*PENDULUM_TIME;
  S[MS.sx]=vx-tx+(S[MS.sx]-pvx+tx)*ep;S[MS.sz]=vz-tz+(S[MS.sz]-pvz+tz)*ep;
- const w=Math.hypot(ux-S[MS.sx],uz-S[MS.sz])/Math.sqrt(scale),share=keep+(1-keep)*smooth((w-M.leanFrom)/(M.leanFull-M.leanFrom));
+ const wx=ux-S[MS.sx],wz=uz-S[MS.sz],gt=(Math.sqrt((wx*wx+wz*wz)/scale)-M.leanFrom)/(M.leanFull-M.leanFrom),gc=gt<0?0:gt>1?1:gt,share=keep+(1-keep)*gc*gc*(3-2*gc);
  // the exact double lag, for the bank (a) and for the lean (a x share)
  const x=dt/M.accelTau,e=Math.exp(-x),xe=x*e,gx=ax*share,gz=az*share;
  S[MS.ax]=ax+(S[MS.ax]-ax)*e+(S[MS.vx]-ax)*xe;S[MS.vx]=ax+(S[MS.vx]-ax)*e;
@@ -148,11 +148,13 @@ export function stepLeanBank(S:Float64Array,live:boolean,reset:boolean){
  S[MS.l2x]=gx+(S[MS.l2x]-gx)*el+(S[MS.lx]-gx)*xel;S[MS.lx]=gx+(S[MS.lx]-gx)*el;
  S[MS.l2z]=gz+(S[MS.l2z]-gz)*el+(S[MS.lz]-gz)*xel;S[MS.lz]=gz+(S[MS.lz]-gz)*el;
  const s=Math.sin(yaw),c=Math.cos(yaw),fwd=S[MS.l2x]*s+S[MS.l2z]*c,side=S[MS.ax]*c-S[MS.az]*s;
- const m=Math.hypot(fwd/SUPPORT_FWD,side/SUPPORT_SIDE),f=m>1e-6?supportDeadZone(m)/m:0;
+ // (written out, no helper calls and no Math.hypot: a double that crosses a call that V8 did not inline is a heap allocation)
+ const mf=fwd/SUPPORT_FWD,ms=side/SUPPORT_SIDE,m=Math.sqrt(mf*mf+ms*ms),e2=M.supportSoft*M.supportSoft,d=m-1;
+ const f=m>1e-6?(.5*(d+Math.sqrt(d*d+e2))-.5*(Math.sqrt(1+e2)-1))/m:0; // supportDeadZone(m) / m
  const p=Math.atan2(fwd*f,B.g),r=Math.atan2(side*f,B.g);
- S[MS.pitch]=p>=0?softLimit(M.kDrive*p,M.maxDrive):softLimit(M.kBrake*p,M.maxBrake);
- S[MS.roll]=softLimit(M.kBank*r,M.maxBank);
- const v=Math.hypot(vx,vz);
+ S[MS.pitch]=p>=0?M.maxDrive*Math.tanh(M.kDrive*p/M.maxDrive):M.maxBrake*Math.tanh(M.kBrake*p/M.maxBrake); // softLimit
+ S[MS.roll]=M.maxBank*Math.tanh(M.kBank*r/M.maxBank);
+ const v=Math.sqrt(vx*vx+vz*vz);
  S[MS.peak]=Math.max(v,S[MS.peak]*Math.exp(-dt/PENDULUM_TIME));
 }
 
@@ -165,10 +167,6 @@ export function stopDemand(S:Float64Array,scale:number,legs:number){
  const steps=captureOffset(S[MS.peak],scale)/(TRANSITION_STEP*scale*legs);
  return smooth((steps-M.stopFloor)/(M.stopFull-M.stopFloor));
 }
-/** Pelvis shift (m, backwards for a forward lean) that keeps the centre of mass over the feet: a lean of theta about the hips
- *  carries the centre of mass (h - L) sin(theta) forward; the pelvis takes `comShift` of it back. */
-export const comShift=(lean:number)=>M.comShift*(B.com-B.leg)*Math.sin(lean);
-
 /** 6.2 Froude-scaled gait. `v` world m/s, `leg` world leg length (rig leg x profile legs x world scale). */
 export const froude=(v:number,leg:number)=>v*v/(B.g*leg);
 /** Stride (two steps), world metres: lambda L k_s, lambda = 2.3 Fr^0.3; k_s falls from 1 at the transition to `strideSprint`
@@ -195,13 +193,22 @@ export function froudeBob(v:number,stride:number,duty:number,leg:number,run:numb
  *    y' = e (y cos(wd dt) + (v + zeta omega y) / wd sin(wd dt))
  *    v' = e (v cos(wd dt) - (zeta omega v + omega^2 y) / wd sin(wd dt))
  *  Exact for a target held over the step, so 20, 30 and 60 fps trace the same curve. State: S[i] value, S[i+1] velocity. */
-export function follow2(S:Float64Array,i:number,target:number,dt:number,omega:number,zeta:number,reset:boolean){
- if(reset){S[i]=target;S[i+1]=0;return target;}
- if(dt<=0)return S[i];
+export function follow2(S:Float64Array,i:number,reset:boolean){
+ // target in S[MS.a0], dt in S[MS.dt], result in S[i]: no double crosses the call (each one would be a heap allocation)
+ const target=S[MS.a0],dt=S[MS.dt],omega=M.headOmega,zeta=M.headZeta;
+ if(reset){S[i]=target;S[i+1]=0;return;}
+ if(dt<=0)return;
  const wd=omega*Math.sqrt(1-zeta*zeta),e=Math.exp(-zeta*omega*dt),c=Math.cos(wd*dt),s=Math.sin(wd*dt),y=S[i]-target,v=S[i+1];
  S[i]=target+e*(y*c+(v+zeta*omega*y)/wd*s);
  S[i+1]=e*(v*c-(zeta*omega*v+omega*omega*y)/wd*s);
- return S[i];
+}
+/** poseResponse (critically damped, exact for a held target) without a return value: target in S[MS.a0], dt in S[MS.dt]. */
+export function stepResponse(S:Float64Array,i:number,rate:number,reset:boolean){
+ const target=S[MS.a0],dt=S[MS.dt];
+ if(reset){S[i]=target;S[i+1]=0;return;}
+ if(dt<=0)return;
+ const error=S[i]-target,velocity=S[i+1],impulse=velocity+rate*error,decay=Math.exp(-rate*dt);
+ S[i]=target+(error+impulse*dt)*decay;S[i+1]=(velocity-rate*impulse*dt)*decay;
 }
 
 /** 6.7 Inertialization weight: the quintic that takes an offset from 1 to 0 with zero velocity and acceleration at both ends,
