@@ -20,7 +20,7 @@ import {createGhostDefender} from './ghostDefender';
  * on phones, 2 on desktop; asleep off-screen and in a hidden tab; stops after 3 plays until the visitor taps again; full dispose
  * and context loss on close. The move is simulated at a fixed 1/60 s of MOVE time, so 0.25× shows exactly the 1× poses, slower.
  */
-const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,TAIL_S=.8,WARM=40;
+const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,TAIL_S=.8,WARM=40,SETTLE=6;
 const STORAGE_KEY='futbol-island-customization-v1';
 type View='front'|'side'|'behind'|'top';
 const SPEEDS=[.25,.5,1] as const;
@@ -80,7 +80,9 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const ghostDef=clip?null:createGhostDefender(),ghost=ghostDef?.group;if(ghostDef&&ghost){own.push(ghostDef);scene.add(ghost);}
   const rig=createPlayer('you','home');const {look,own:mine}=savedLook();setOwn(mine);
   // A contact shadow under each boot (shadow set-up; updated as the scene renders, after the rig's matrices are current).
-  if(beanFormOn()){const feet=keep(createFootShadows(scene,rig.root,stageLights.key.position));scene.onBeforeRender=()=>feet.update();}
+  // Updated in render() BEFORE the renderer refreshes world matrices: from scene.onBeforeRender the quads moved after their
+  // matrices were computed, so each shadow drew where the boot was one render earlier (a still depended on the seek before it).
+  let feetUpdate:(()=>void)|null=null;if(beanFormOn()){const feet=keep(createFootShadows(scene,rig.root,stageLights.key.position));feetUpdate=()=>{rig.root.updateMatrixWorld(true);feet.update();};}
   rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),playerOutfit(look));rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('focused');scene.add(rig.root);
 
   // ---------------------------------------------------------------- the deterministic simulation
@@ -99,7 +101,9 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const ballAt=(q:number,sd_:-1|1,o:XYZ):boolean=>{if(!clip)return !!skillBall(move!,q,sd_,o);sampleSolo(clip,q,sd_,sctx,sframe);o.x=sframe.ball.x;o.y=sframe.ball.y;o.z=sframe.ball.z;return true;};
   const motion:PlayerMotion={facing:0},start={x:0,z:0,yaw:0},at={x:0,z:0},bp={x:0,y:.19,z:.34},prevBall=new T.Vector3();
   const ankle=new T.Vector3(),touch=new T.Vector3();
-  const placeBall=()=>{ball.position.set(bp.x,bp.y,bp.z);const dx=bp.x-prevBall.x,dz=bp.z-prevBall.z;ball.rotation.x+=dz/.19;ball.rotation.z-=dx/.19;prevBall.copy(ball.position);ballBlob.position.set(bp.x,-.003,bp.z);
+  const placeBall=()=>{ball.position.set(bp.x,bp.y,bp.z);const dx=bp.x-prevBall.x,dz=bp.z-prevBall.z;
+   // a solo clip's ball spin is a pure function of where the ball is (rolls with z / x, turns gently with height), so a seek from any direction shows the same ball
+   if(clip){ball.rotation.x=bp.z/.19+bp.y*1.6;ball.rotation.z=-bp.x/.19;}else{ball.rotation.x+=dz/.19;ball.rotation.z-=dx/.19;}prevBall.copy(ball.position);ballBlob.position.set(bp.x,-.003,bp.z);
    const lift=Math.max(0,bp.y-.19);ballBlob.scale.setScalar(.42*(1+lift*.8));
    if(drop){drop.visible=airOn&&lift>.06;drop.position.set(bp.x,0,bp.z);drop.scale.y=Math.max(.01,bp.y-SOLO_BALL_R);}};
   const reset=()=>{
@@ -128,7 +132,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const seekTo=(target:number)=>{target=Math.max(0,Math.min(1,target));const q=SIM_DT/spec.seconds;
    // A solo clip is a pure function of p (the trick pose is absolute), so any jump lands 6 fixed steps before the target and
    // settles there: a 12 s keep-up loop scrubs backward at the cost of 6 steps, and forward / backward seeks give the same frame.
-   if(clip){if(target<p-1e-6||target-p>8*q||tail>0){tail=0;p=Math.max(0,target-6*q);elapsed=100+p*spec.seconds;apply(motion,p,sd,start,at,bp);rig.update(0,0,SIM_DT,elapsed,false,motion);prevBall.set(bp.x,bp.y,bp.z);placeBall();}}
+   if(clip){if(target<p-1e-6||target-p>8*q||tail>0){tail=0;p=Math.max(0,target-6*q);elapsed=100+p*spec.seconds;apply(motion,p,sd,start,at,bp);motion.resumePose=true;rig.update(0,0,SIM_DT,elapsed,false,motion);motion.resumePose=undefined;for(let i=0;i<SETTLE;i++)rig.update(0,0,SIM_DT,elapsed,false,motion);/* snap: the rig drops its smoothed state, so the frame does not depend on where the seek came from */prevBall.set(bp.x,bp.y,bp.z);placeBall();}}
    else if(target<p-1e-6||tail>0)reset();let guard=0;while(p<target-1e-6&&guard++<400)stepSim(Math.min(q,target-p));};
   // Foot paths + ball path (owner, Nov 26 2026: "arrows that show the movement of the feet ... see through ... draw out the
   // direction"): one ribbon mesh on the grass, built once per move / foot side from the solved boot positions (the rig is run
@@ -288,7 +292,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
-   spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();renderer.render(scene,camera);frames++;
+   spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();feetUpdate?.();renderer.render(scene,camera);frames++;
    syncStep();const v=Math.round(p*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
@@ -442,7 +446,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     </div>
    </div>
   </div>
-  <p className={s.caption} aria-live="polite" data-step-caption=""><strong>{step+1}/{steps.length} · {cur.name}.</strong> {cur.say}</p>
+  <p className={s.caption} aria-live="polite" data-step-caption=""><strong>{steps.length>1?`${step+1}/${steps.length} · `:''}{cur.name}.</strong> {cur.say}</p>
   <p className={s.note}>{own?W.own:W.make} {soloSkill?W.legendAir:W.legend}<span className={s.keys}>{W.keys}</span></p>
  </div>;
 }
