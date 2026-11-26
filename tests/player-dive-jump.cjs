@@ -17,7 +17,7 @@ function load(file,relativeDir){file=path.resolve(file);if(loaded.has(file))retu
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(dir,n+'.ts')):require(n),console,Math,Map,WeakMap,Set,Float64Array,URLSearchParams});return m.exports;}
 const style=load(path.join(GRAPHICS,'characterStyle.ts'));
 const PLAYER=process.env.PLAYER_TS?path.resolve(process.env.PLAYER_TS):path.join(GRAPHICS,'player.ts');
-const {createPlayer,profileFor,DIVE_PHASE,JUMP_PHASE,DIVE_KINDS}=load(PLAYER,GRAPHICS);
+const {createPlayer,profileFor,DIVE_PHASE,JUMP_PHASE,DIVE_KINDS,setBeanMotion}=load(PLAYER,GRAPHICS);
 const DT=1/60,GOLDEN=path.join(__dirname,'fixtures/player-motion-parity.json');
 const J=(r,n)=>r.root.getObjectByName(n),W=(r,n)=>J(r,n).getWorldPosition(new T.Vector3());
 const JOINTS=['player-pelvis','armor-torso','player-lumbar','player-chest','player-head','left-shoulder','right-shoulder','left-elbow','right-elbow','left-hand','right-hand','left-hip','right-hip','left-knee','right-knee','left-ankle','right-ankle'];
@@ -50,9 +50,12 @@ if(process.argv.includes('--write-golden')){
 }
 {
  const golden=JSON.parse(fs.readFileSync(GOLDEN,'utf8'));
+ // Body mechanics A / B (Nov 26 2026) change the gait on purpose; the fixture is the previous motion, which the dev switch
+ // (`?motion=0`, setBeanMotion(false)) must still reproduce joint for joint. So the parity runs with the switch off.
+ setBeanMotion?.(false);
  for(const st of ['classic','bean']){style.setCharacterStyle(st);
   for(const name of Object.keys(SCENARIOS))assert.equal(runScenario(name),golden[name],`${name} (${st}): no dive/jump field ⇒ identical joints to the pre-dive rig`);}
- style.setCharacterStyle(undefined);
+ style.setCharacterStyle(undefined);setBeanMotion?.(true);
 }
 
 // ---------------------------------------------------------------- helpers

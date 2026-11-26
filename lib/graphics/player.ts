@@ -216,6 +216,56 @@ export const REACT = {
   leg: 22,   // + index*6: weight, foot x, foot z, lift, toe, free (release the boot's lock)
   size: 34,
 } as const;
+/** Body mechanics, batch A (the run), Nov 26 2026. Presentation only: scalar terms on the solved pose inside update(); the root, the
+ *  ball, contact timing and input are untouched. `?motion=0` (or setBeanMotion(false)) restores the previous motion to compare. */
+export const BEAN_MOTION={
+ leanSpeed:.07,      // rad of forward lean any travel carries (a walk leans ~4 degrees)
+ leanSprint:.12,     // extra rad at a full sprint (top speed ~11 degrees; it was ~24)
+ leanDrive:.44,      // rad added by a full-strength acceleration: the first 3-4 steps lean hard
+ leanDriveIn:30,     // 1/s, how fast the drive lean arrives (critically damped: ~60 % in .07 s)
+ leanDriveOut:5,     // 1/s, how slowly it comes up as speed plateaus
+ leanDriveSlow:.7,   // share of the drive lean a walking-pace start gets (grows to 1 by ~3.5 m/s)
+ leanDriveTop:.5,    // share of the drive lean given up near top speed (the sprint's own lean takes over)
+ brakeLean:.08,      // rad of lean BACK any brake carries
+ brakeLeanFull:.14,  // extra rad back at a full brake (~12.5 degrees in all; it was ~9)
+ strideRun:.32,      // stride gain at a full run (longer steps, lower cadence; the duty factor falls, so flight grows)
+ strideDribble:.5,   // share of that gain kept with the ball at the feet (touch rhythm stays close)
+ bobWalk:.012,       // m, pelvis bob amplitude walking: highest at passing (mid-stance), lowest at contact
+ bobRun:.028,        // m, at a full sprint: lowest at mid-stance, highest in flight
+ airLift:.05,        // m both boots leave the grass by in the flight phase of a full sprint
+ kneeLift:.07,       // m of extra front-knee lift in the second half of a sprint swing
+ stepSquash:.022,    // bean squash at each run plant / stretch in flight (share of height at a full sprint)
+ plantSink:.04,      // m the hips sink into a cut's plant, plus .05 x body weight (~9 cm; it was ~6)
+ plantSquash:1.6,    // squash-spring impulse when a cut plants (~4 %)
+ brakeSquash:2,      // squash-spring impulse when a hard stop starts (~5 %)
+ elbowWalk:.22,      // rad of elbow bend walking adds to the .3 rest bend (loose: ~30 degrees)
+ elbowRun:1,         // extra rad running (held near 90 degrees)
+ elbowSwingWalk:.17, // rad the elbow opens / closes per stride walking
+ elbowSwingRun:.26,  // rad per stride running (~90 +/- 15 degrees)
+ armBack:.12,        // rad the running upper arm sits back, so the hands travel hip to chest
+ armDrive:.4,        // extra arm-swing share while accelerating hard
+ armAcross:.45,      // share of the across-the-body shoulder turn removed at a sprint
+ armCutOut:.3,       // rad both arms come out for balance in a hard bank / cut
+ hipDrop:.05,        // rad of pelvis roll per step: the swing-side hip drops (it was .012)
+ spineSway:.06,      // rad the waist bends back over the stance leg (it was .032)
+ // --- batch B: the bending bean
+ spinePitch:.38,     // share of the body's forward / back lean carried by the waist and chest (the bean curls instead of tipping)
+ spineRoll:.5,       // share of the bank / side lean carried by the waist and chest (side bend into a cut or a feint)
+ spineTwist:.35,     // share of the torso twist carried by the chest (the top of the bean turns against the bottom)
+ spineLumbar:.45,    // of the lean and side bend, the waist's part (the chest takes the rest)
+ spineMax:.3,        // rad, the most any one axis may bend (dives, slides and big reactions never fold the bean)
+ pelvisCoil:.85,     // hips counter-rotate against the shoulders in a run (share of the stride coil; it was .5)
+ hipLead:.5,         // hips turn into a change of direction ahead of the chest (rad per rad of yaw still to turn)
+ hipLeadMax:.5,      // rad, most the hips may lead
+ chestTrail:.8,      // share of that lead the chest stays behind by (it catches up as the turn completes)
+ headLead:.55,       // head looks into the turn (rad per rad of yaw still to turn; it was .25)
+ headLeadMax:.6,     // rad, most the head may lead (it was .25)
+ shoulderDrop:.022,  // m the inside shoulder drops (and the outside one lifts half as much) in a hard bank
+};
+let beanMotion=!(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&new URLSearchParams(location.search).get('motion')==='0');
+/** Dev switch for body-mechanics batches A / B (also `?motion=0`): false restores the previous motion. */
+export function setBeanMotion(on:boolean){beanMotion=on;}
+export const beanMotionOn=()=>beanMotion;
 /** Torso squash spring: ω = 14 rad/s, damping ratio .6 (under critical: one soft ~1 % rebound). Integrated
  *  at ≤1/60 s substeps, a −3.5 receive squashes ~9 %, a +4 strike stretches ~10 %, settled in ~.75 s. */
 export const SQUASH_STIFFNESS = 196, SQUASH_DAMPING = 16.8;
@@ -523,6 +573,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   const yawTurn=createYawState();
   const spineResponse=new Float64Array(36);
   const bodyResponse=new Float64Array(132),supportResponse=new Float64Array(4);
+  // Body mechanics (BEAN_MOTION): drive-lean envelope (one poseResponse channel), the bob last applied, the step squash flag.
+  const gaitResponse=new Float64Array(2);let bobNow=0,stepSqOn=false;
   const strike:StrikePose={forward:0,height:.075,open:0,pitch:0,load:0,drive:0,follow:0};
   const solveContact=createLegContactSolver(),kneePole=new T.Vector3(),strikeOffset=new T.Vector3(),strikeAnkle=new T.Vector3();
   const contactOffsets=[new T.Vector3(0,-.025,.405),new T.Vector3(0,-.025,.405)];
@@ -1093,6 +1145,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Weight: the body's own momentum drives acceleration lean, braking and plants.
     const drive=anticipates||frozen&&!rideBase&&!reduced?T.MathUtils.clamp(acceleration/5,-1,1):0;
     const accelLean=Math.max(0,drive)*smooth(speed/.9)*(1-backpedal);
+    // Body mechanics A: the lean follows ACCELERATION (the speed's own slope, so it starts with the first step), arrives fast
+    // and comes up slowly as speed plateaus. `lite` drops the extra bob / squash on a hot phone (heat tier 3+).
+    const BM=BEAN_MOTION,M2=beanMotion,lite=M2&&effectiveTier()>=3;
+    const driveWant=M2&&anticipates&&!busy?T.MathUtils.clamp((speed-oldSpeed)/dt/5,0,1)*smooth(Math.max(speed,velocity*.6)/.35)*(1-backpedal)*(1-BM.leanDriveTop*sprint)*(BM.leanDriveSlow+(1-BM.leanDriveSlow)*smooth((Math.max(speed,velocity)-1)/2.5)):0;
+    const driveEnv=M2?poseResponse(gaitResponse,0,driveWant,dt,driveWant>gaitResponse[0]?BM.leanDriveIn:BM.leanDriveOut,discontinuity||!!sample||rideBase||reduced):0;
     const distanceBrake=motion?.stopDistance===undefined?0:(1-smooth(motion.stopDistance/Math.max(.2,speed*speed/8)))*smooth(speed/1.5);
     const brakeRequest=T.MathUtils.clamp(Math.max(motion?.brake??0,distanceBrake),0,1);
     const brakeNow=anticipates&&!busy?Math.max(smooth(-drive/.7)*smooth((speed+Math.max(0,-drive)*1.2)/1.2),brakeRequest*smooth(speed/.5)):0;
@@ -1100,17 +1157,22 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(!frozen)brakeHold=!anticipates||sample?0:brakeNow>brakeHold?Math.min(brakeNow,brakeHold+dt/.08):Math.max(brakeNow,brakeHold-dt*(P.agility/(.3*P.weight)+4*Math.max(0,drive)));
     const brake=brakeHold;
     if(brake>.05&&previousBrake<=.05)brakeFront=(lastFootZ[0]-lastFootZ[1])*gaitFwd>=0?0:1;
+    if(M2&&!lite&&!motion?.zipline&&brake>.5&&previousBrake<=.5&&speed>2){squashV-=BM.brakeSquash;squashActive=true;}
     previousBrake=brake;
     // Same original-island movement principles, retargeted to II's shorter procedural limbs.
     // Travel drives gait; no clock-driven running while the replay is paused.
     let stride = gaitStride(run,compact,!!motion?.dribbling,drive,backpedal,strideScale,cutPreparation,opening);
+    // The new stride, bob and flight are for travelling forwards: sideways, diagonal and backward footwork keep their own gait.
+    // A skill move owns its footwork (its keyframed steps were timed on the short stride).
+    const fwdGait=M2&&!skilling?smooth((gaitFwd-.75)/.2):0;
+    if(M2)stride*=1+BM.strideRun*run*(1-compact)*fwdGait*(motion?.dribbling?BM.strideDribble:1);
     // Duty factor: a walk keeps a boot down 60 % of the cycle, a sprint ~34 % (a flight phase). A fixed
     // 60 % asked a sprinting stance boot to sweep ~1.3 m under the hips, far past leg reach, so the reach
     // clamp dragged the planted boot along the pitch (players looked like they were skating).
     // The stance sweep (world stride x duty) must also fit the leg's reach along the travel direction at
     // the current hip height: fast running takes shorter stances (sideways running above all); walks and
     // jogs keep a support boot (duty >= .5) and take shorter, quicker steps instead of skating.
-    const hipHeight=(sample||discontinuity?.88+(P.legs-1)*.83-(.035+.04*run)*amount:pelvisY)+.012;
+    const hipHeight=(sample||discontinuity?.88+(P.legs-1)*.83-(.035+.04*run)*amount:pelvisY-bobNow)+(M2?.008:.012);
     const reachAtHips=Math.sqrt(Math.max(.0004,(.828*P.legs)**2-(hipHeight-.075)**2));
     const sweepLimit=ws/Math.max(Math.abs(gaitFwd)/(1.7*reachAtHips),Math.abs(gaitSide)/(.5-.18*shuffle),.01);
     const naturalDuty=.6-.26*sprint;
@@ -1179,6 +1241,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(plantSide===0&&anticipates&&!busy&&(speed>1.5&&cutSpeed>2.2||plantRequest>.3&&speed>.6||defensive>.5&&speed>.3&&cutSpeed>2.2))(()=>{
       plantSide=Math.abs(cutPreparation)>.3?-Math.sign(cutPreparation):opening>.2?-openingSide:cutSpeed>.5?-Math.sign(travelRate):yawSpeed>.5?-Math.sign(yawRate):staggerSide;plantTotal=plantTimer=.04+(.12+.05*plantRequest)*P.weight/P.agility;
       const i=plantSide<0?0:1;
+      if(M2&&!lite&&!motion?.zipline&&speed>2){squashV-=BM.plantSquash;squashActive=true;}
       // A boot out of place reaches into the plant with a short arc (no one-frame snap); the dwell starts on landing.
       if(!(stancePlanted[i]&&lastFootZ[i]>-.08)){
         stepFoot(i,previousX,previousZ,previousYaw,plantSide*(.108+.1),.14,.05);
@@ -1243,6 +1306,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(referenceShot>0)sampleMotionReference('shot',kick,referencePose,6);
     const crouch=(Math.max(defensive,motion?.keeper??0)*.07+readyBlend*.05)*P.crouch+compact*.025+backpedal*.02;
     const effort = amount*(1-.8*action)*(1-.35*receive);
+    const hipLead=M2?T.MathUtils.clamp(turn*BM.hipLead,-BM.hipLeadMax,BM.hipLeadMax)*amount*(1-action)*(1-receive):0;
     const lb=motion?.leanBoost??0,bank = T.MathUtils.clamp(turn*speed*.055*(1+.6*lb), -.18-.1*lb, .18+.1*lb)*effort;
     const coilAmplitude=(.11+.08*sprint)*(1-.6*shuffle)*(1-.7*backpedal)*effort;
     const coil=Math.sin(phase-.25)*coilAmplitude;
@@ -1272,7 +1336,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const breathing = reduced ? 0 : Math.sin(time*2+seed)*.004*(1-amount);
     const pelvisRest=.88+(P.legs-1)*.83;
     // Whole-body pitch: pelvis carries ~35 %, torso the rest, head counter-pitches to keep the gaze level.
-    const runLean=amount*(.15+(.27+.06*lb)*Math.pow(sprint,1.3))*P.lean*(1-backpedal)*(1-.5*shuffle);
+    const runLean=amount*(M2?BM.leanSpeed+(BM.leanSprint+.06*lb)*Math.pow(sprint,1.3):.15+(.27+.06*lb)*Math.pow(sprint,1.3))*P.lean*(1-backpedal)*(1-.5*shuffle);
     // Braking sits back: a firm brake (the sim's request or the body's own deceleration) replaces the
     // run lean outright, whatever the run intensity, instead of only scaling it down.
     // Critically damped loading eases both onset and release instead of reversing
@@ -1281,23 +1345,27 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const sitBack=sitBackBlend;
     // Bracing opposes travel: retreating keeps the chest slightly forward, not in
     // the forward-run sit-back pose. Retain gait direction at rest through the dwell.
-    const brakePitch=-(.06+.1*brake)*Math.max(0,gaitFwd)*(1-retreat)+.045*retreat;
-    const lean=(runLean+accelLean*.18*P.lean+.025*backpedal+.055*jockey+.2*readyBlend*(1-.6*amount))*(1-sitBack)+brakePitch*sitBack;
-    const sink=(.03+.075*P.weight)*brake+(.02+.04*P.weight)*plantBlend;
+    const brakePitch=-(M2?BM.brakeLean+BM.brakeLeanFull*brake:.06+.1*brake)*Math.max(0,gaitFwd)*(1-retreat)+.045*retreat;
+    const lean=(runLean+(M2?driveEnv*BM.leanDrive:accelLean*.18)*P.lean+.025*backpedal+.055*jockey+.2*readyBlend*(1-.6*amount))*(1-sitBack)+brakePitch*sitBack;
+    const sink=(.03+.075*P.weight)*brake+(M2?BM.plantSink+.05*P.weight:.02+.04*P.weight)*plantBlend;
     pelvis.position.x = reduced||rideBase?0:balanceShift;
     pelvis.position.z = -.04*brake*gaitFwd+(.065*strike.drive+Math.max(0,(motion?.strikeZ??.65)-.65)*.55)*action;
     if(action>0&&!hardReset)pelvis.position.z+=.12*smooth(kick/.2)*action; // skill moves lane: hips over the plant foot
-    pelvis.position.y = pelvisRest + Math.cos(phase*2)*.012*effort*(1-brake) + breathing - .018*receive - (.05+.035*strike.load+Math.max(0,(motion?.strikeZ??.65)-.65)*.35)*action-crouch-(.05+.025*run)*effort-sink;
+    // Body mechanics A: the bob grows with speed and follows the step: a walk vaults over the stance leg (highest at passing), a
+    // run sinks at mid-stance and rises into the flight phase. `runGait` turns the phase half a step as the duty factor falls.
+    const runGait=M2?smooth((.5-duty)/.12):0;
+    bobNow=M2?Math.cos(phase*2-Math.PI*2*duty-Math.PI*runGait)*(lite?BM.bobWalk:BM.bobWalk+(BM.bobRun-BM.bobWalk)*run)*effort*(1-brake)*fwdGait:0;
+    pelvis.position.y = pelvisRest + bobNow+Math.cos(phase*2)*.012*effort*(1-brake)*(1-fwdGait) + breathing - .018*receive - (.05+.035*strike.load+Math.max(0,(motion?.strikeZ??.65)-.65)*.35)*action-crouch-(.05+.025*run)*effort-sink;
     // Hips carry mass: sinks, dwells and releases (brake, plant, stance, run effort) move the pelvis at
     // most ~2 cm per 1/60 s frame. Seeks, teleports, rides and authored samples still snap.
     if(!discontinuity&&!sample&&!rideBase)pelvis.position.y=pelvisY+T.MathUtils.clamp(pelvis.position.y-pelvisY,-1.2*dt,1.2*dt);
     pelvisY=pelvis.position.y;
     torso.position.x = reduced||rideBase?0:-balanceShift*.3;
-    pelvis.rotation.set(lean*.35-spinePulse*.3, -coil*.5-agilityFlow*.35+openingSide*opening*.22+cutPreparation*.055 + receive*.14*kickSide - plantSide*.2*plantBlend*defensive, -bank*.3 + plantSide*.06*plantBlend+weightShift*.012);
+    pelvis.rotation.set(lean*.35-spinePulse*.3, hipLead-coil*(M2?BM.pelvisCoil:.5)-agilityFlow*.35+openingSide*opening*.22+cutPreparation*.055 + receive*.14*kickSide - plantSide*.2*plantBlend*defensive, -bank*.3 + plantSide*.06*plantBlend+weightShift*(M2?BM.hipDrop:.012));
     torso.rotation.set(lean*.65 + spinePulse + .08*receive - .035*action,
-      chestCoil*(1.3+.5*(1-brake))+agilityFlow+cutLean*.65-openingSide*opening*.12+sideways*.1*backpedal + (turn*.08+turnLead)*effort - .12*receive*kickSide - Math.sin(kick*Math.PI*2)*.13*action*kickSide,
+      chestCoil*(1.3+.5*(1-brake))+agilityFlow+cutLean*.65-openingSide*opening*.12+sideways*.1*backpedal + (turn*.08+turnLead)*effort - hipLead*BM.chestTrail - .12*receive*kickSide - Math.sin(kick*Math.PI*2)*.13*action*kickSide,
       -bank-cutLean-agilityFlow*.25 + chestSway - sideways*.085*shuffle + weightShift*.045 - turnBalance*.35 - kickSide*.07*action + plantSide*.16*plantBlend);
-    head.rotation.y = reduced ? 0 : T.MathUtils.clamp(turn*.25,-.25,.25)*amount + Math.sin(time*.7+seed)*.05*(1-amount);
+    head.rotation.y = reduced ? 0 : (M2?T.MathUtils.clamp(turn*BM.headLead,-BM.headLeadMax,BM.headLeadMax):T.MathUtils.clamp(turn*.25,-.25,.25))*amount + Math.sin(time*.7+seed)*.05*(1-amount);
     head.rotation.x = -lean*.72 - .02*effort + .04*receive - .06*backpedal - .05*readyBlend*(1-amount) - (reduced?0:Math.sin(phase*2-.4)*.012*effort);
     if(action>0){
       const load=strike.load*action;
@@ -1349,6 +1417,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // optimising limit, so it never left the baseline tier and boxed every float (~20 KB of garbage per rig per frame). Heat QA, Oct 22 2026.
     {const age=motion?.skyMoveAge??-1;if(age>=0)skyMoveWeights(age,SKY_W,(motion?.skyTrap??-1)>=0);else SKY_W.trap=SKY_W.kick=0;}
     const skyAmp=reduced?.5:1,skyWind=reduced?0:Math.max(0,Math.min(1,motion?.skyWindup??0)),skySide=motion?.skyKickSide??1,skyBal=Math.max(0,Math.min(1,motion?.skyBalance??0));
+    // Flight belongs to a real run: walks, jogs under ~3 m/s and sideways shuffles always keep a boot on the grass.
+    const airGate=M2?smooth((speed-2.8)/1.2)*(1-shuffle)*fwdGait:0;
+    const runArm=M2?smooth(run/.45):0,armOut=M2?BM.armCutOut*Math.min(1,Math.abs(bank)/.13):0;
     const legPass=(index:number)=>{
       const { hip, knee, ankle } = legs[index];
       const side = index === 0 ? -1 : 1;
@@ -1371,6 +1442,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // Zero vertical velocity at lift-off and landing, with the same mid-step clearance.
       // A plain sine hits the ground at full downward speed and stops in one frame.
       let lift = stance ? 0 : swing*swing*(.15+.27*sprint)*(1-.65*compact)*Math.max(amount,.5*stepAmount);
+      // Body mechanics A: the flight phase is real (both boots leave the grass while neither is in stance; zero vertical
+      // speed at lift-off and touch-down), and the front knee drives higher late in a sprint swing.
+      if(M2&&!stance&&duty<.5){
+        // The boot that just pushed off peels up at once; the one about to land comes down softly.
+        const u=(cycle<.5?cycle-duty:cycle-.5-duty)/(.5-duty),sn=Math.sin(Math.PI*u),air=u<=0||u>=1?0:cycle<.5?6.75*u*(1-u)*(1-u):sn*sn;
+        lift+=(BM.airLift*air*run*airGate+BM.kneeLift*sprint*swing*swing*smooth((t-.2)/.5))*(1-compact)*amount;
+      }
       // Sideways walk/shuffle only (duty keeps a support boot; a lateral run's flight phase is untouched): the
       // trailing boot leaves at leg reach, so a lead boot in its last 3 cm sets down as soon as the trailing one
       // lifts off, never leaving both boots in the air. The touch-down lock then holds it where it landed.
@@ -1591,22 +1669,24 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         ankle.quaternion.copy(ankleParent.invert()).multiply(soleTarget);
       }
       const arm = arms[index];
-      arm.shoulder.position.y=.385-CHEST_HEIGHT+(flowingBody&&!reduced?Math.sin(phase+(1-index)*Math.PI-.45)*(.012+.01*(1-brake))*effort:0);
+      arm.shoulder.position.y=.385-CHEST_HEIGHT+(flowingBody&&!reduced?Math.sin(phase+(1-index)*Math.PI-.45)*(.012+.01*(1-brake))*effort-(M2?BM.shoulderDrop*T.MathUtils.clamp(side*bank/.13,-.5,1):0):0);
       // Flight and parachuting twist this axis; walking owns a neutral shoulder yaw.
-      arm.shoulder.rotation.y = reduced?0:side*(.065+.1*(.5+.5*Math.sin(phase+index*Math.PI-.5)))*effort-coil*.6+turnBalance*.3;
+      arm.shoulder.rotation.y = reduced?0:side*(.065+.1*(.5+.5*Math.sin(phase+index*Math.PI-.5)))*effort*(1-(M2?BM.armAcross*sprint:0))-coil*.6+turnBalance*.3;
       // Arms swing from the shoulder; the elbow closes on the forward swing and opens behind.
       // (Skill moves lane) Arms swing with the OPPOSITE leg (and the chest coil): (1-index)·π, not index·π, which paced.
       // (The shoulder yaw above stays coil-driven, as before.)
       // The coil now adds to the swing instead of cancelling it, so the amplitude is ~20 % smaller for a similar hand travel.
-      const armSwing=Math.sin(phase+(1-index)*Math.PI-.32),armAmp=(.34+.4*sprint)*(1-.65*shuffle)*(1-.7*backpedal)*P.armSwing*effort;
-      let shoulderX=armSwing*armAmp - .16*receive - .15*defensive;
-      let shoulderZ=side*(.12+.16*action+.09*receive+.2*compact)+(reduced?0:side*.075*Math.sin(phase+(1-index)*Math.PI-.6)*effort-weightShift*.04-turnBalance*.4)-bank*.3;
-      let elbowX=-.3-(.5+.3*sprint)*effort-.12*action+(reduced?0:(.34+.32*sprint)*P.armSwing*Math.sin(phase+(1-index)*Math.PI-.55)*effort);
+      const armSwing=Math.sin(phase+(1-index)*Math.PI-.32),armAmp=(.34+.4*sprint)*(1-.65*shuffle)*(1-.7*backpedal)*P.armSwing*effort*(1+BM.armDrive*driveEnv);
+      let shoulderX=armSwing*armAmp - .16*receive - .15*defensive + BM.armBack*runArm*effort;
+      let shoulderZ=side*(.12+.16*action+.09*receive+.2*compact+armOut)+(reduced?0:side*.075*Math.sin(phase+(1-index)*Math.PI-.6)*effort-weightShift*.04-turnBalance*.4)-bank*.3;
+      // Body mechanics A: elbows held near 90 degrees running (the forearm carries the swing in front of the bean), loose walking.
+      let elbowX=M2?-.3-(BM.elbowWalk+BM.elbowRun*runArm)*effort-.12*action+(reduced?0:(BM.elbowSwingWalk+(BM.elbowSwingRun-BM.elbowSwingWalk)*runArm)*P.armSwing*Math.sin(phase+(1-index)*Math.PI-.55)*effort)
+        :-.3-(.5+.3*sprint)*effort-.12*action+(reduced?0:(.34+.32*sprint)*P.armSwing*Math.sin(phase+(1-index)*Math.PI-.55)*effort);
       // Balance arms for braking, planting, backpedalling and the ready stance: elbows bent, upper arms
       // out and turned out, hands low and wide beside the hips. Never both arms reaching straight ahead.
       const balance=Math.max(sitBack,plantBlend,backpedal,readyBlend)*(1-action)*(1-receive);
       if(balance>0){
-        shoulderX+=(-.06+.35*backpedal*armSwing*armAmp-shoulderX)*balance;
+        shoulderX+=((M2?.04*sitBack:0)-.06+.35*backpedal*armSwing*armAmp-shoulderX)*balance;
         shoulderZ+=(side*(.5+.06*compact)-shoulderZ)*balance;
         elbowX+=(-1.05-elbowX)*balance;
         arm.shoulder.rotation.y+=(side*.3-arm.shoulder.rotation.y)*balance;
@@ -1844,7 +1924,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const waistTurn=kickSide*(-.035*strike.load+.025*strike.drive)*strikeSpine;
     const chestTurn=kickSide*(-.045*strike.load+.075*strike.follow)*strikeSpine;
     const bend=.022*Math.cos(phase*2-.4)*spineEffort*(1-.6*backpedal);
-    const sway=.032*Math.sin(phase-.55)*spineEffort;
+    const sway=(M2?BM.spineSway:.032)*Math.sin(phase-.55)*spineEffort;
     lumbar.rotation.set(
       inertialResponse(spineResponse,0,bend+.018*strike.drive*strikeSpine,dt,30,resetBody,transitionBody),
       inertialResponse(spineResponse,1,-twist*.6+waistTurn,dt,30,resetBody,transitionBody),
@@ -1854,10 +1934,20 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       inertialResponse(spineResponse,4,twist+chestTurn,dt,34,resetBody,transitionBody),
       inertialResponse(spineResponse,5,-sway*.65,dt,34,resetBody,transitionBody));
     if(reacting){lumbar.rotation.x+=react[REACT.lumbarBend];chest.rotation.x+=react[REACT.chestArch];}
-    applySpineSurface(jersey,lumbar.rotation,chest.rotation);
     // Keep the gaze stable while the upper spine moves beneath it.
     head.rotation.x-=(lumbar.rotation.x+chest.rotation.x)*.65;
     head.rotation.z-=(lumbar.rotation.z+chest.rotation.z)*.65;
+    // Body mechanics B: the bean bends. A share of the carrier's lean, bank and twist moves up into the waist and chest, so the
+    // top of the bean ends where it did (arms, head, hats) while the bottom stays nearer upright: a curl, not a tipped skittle.
+    // One-shot reactions (chest trap, header, slide...) keep their authored torso; gait, cuts, strikes and skill moves bend.
+    if(M2&&flowingBody&&!reactKind&&!prevKind&&!motion?.trick&&trickFade===0&&!motion?.zipline){
+      const mx=BM.spineMax,bx=T.MathUtils.clamp(torso.rotation.x*BM.spinePitch,-mx,mx),by=T.MathUtils.clamp(torso.rotation.y*BM.spineTwist,-mx,mx),bz=T.MathUtils.clamp(torso.rotation.z*BM.spineRoll,-mx,mx),l=BM.spineLumbar;
+      torso.rotation.x-=bx;torso.rotation.y-=by;torso.rotation.z-=bz;
+      // The twist goes to the chest alone: the waist keeps its own counter-twist against it (it would cancel there).
+      lumbar.rotation.x+=bx*l;lumbar.rotation.z+=bz*l;
+      chest.rotation.x+=bx*(1-l);chest.rotation.y+=by;chest.rotation.z+=bz*(1-l);
+    }
+    applySpineSurface(jersey,lumbar.rotation,chest.rotation);
     if(motion?.zipline)poseZipArms(motion.zipline);
     if(netGripW>0&&jobW>0)poseNetGrip(reduced);
     // "To me!": the receiver raises the ball-side arm high and waves it; the rig eases in and out.
@@ -1937,6 +2027,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       if(Math.abs(squashX)<2e-4&&Math.abs(squashV)<3e-3){squashX=squashV=0;squashActive=false;torso.scale.copy(torsoBase);}
       else{const s=1+T.MathUtils.clamp(squashX,-.22,.25),r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);}
     }
+    // Body mechanics A: each run plant squashes the bean a little and the flight stretches it (in step with the bob; no spring).
+    const stepSq=M2&&flowingBody&&!lite&&!sample&&!motion?.zipline?-BM.stepSquash*Math.cos(phase*2-Math.PI*2*duty)*runGait*run*effort*(1-brake)*(1-action):0;
+    if(stepSq!==0||stepSqOn){const s=1+T.MathUtils.clamp(squashX,-.22,.25)+stepSq,r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);stepSqOn=stepSq!==0;}
     // Bean neck: overlap spring (target = momentum: lag back accelerating, tip forward braking, nod after a landing
     // squash), ζ ≈ .4 so a hard stop overshoots once and settles. Reduced motion, rides and seeks keep it still.
     (()=>{ // its own function: keeps update() under V8's optimising-compiler size limit (heat QA, Oct 22 2026)

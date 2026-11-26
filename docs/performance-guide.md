@@ -261,6 +261,23 @@ Owner: "all of them are the same. give them variety in shape and styles". The Oc
 - The full map's "You" marker moved out of the memoized terrain (drawn after the friend dots), so the terrain no longer rebuilds when the map's own marker moves.
 - Validation: `tests/friend-map-dots.cjs`, `scripts/check-friend-map-live.cjs` (dev relay, 3 scripted friends, phone). Reduced work only; no iPhone thermal measurement.
 
+## Bean body mechanics A + B: the run and the bending bean (Nov 26 2026, local, not deployed)
+Presentation only (`lib/graphics/player.ts`, constants in `BEAN_MOTION`, dev switch `?motion=0` / `setBeanMotion(false)`): the lean follows
+acceleration, strides / flight / pelvis bob change with speed, elbows hold near 90 degrees running, and about a third of the lean, bank and
+twist moves from the carrier into the lumbar / chest joints (the bean shader already bends on all three axes). Hips and head lead turns.
+- Added work: scalar terms inside the existing `update()` and its `legPass`; one more `poseResponse` channel (a 2-float buffer made once per
+  rig). No mesh, draw call, texture, timer, per-frame allocation or extra loop. Far townsfolk, culled match players and friends keep their
+  existing 10 / 5 Hz pose cadence and rig caps: nothing was raised to show the motion off.
+- Heat tier 3+ (`effectiveTier()>=3`) drops the extra bob amplitude, the per-step squash and the plant / brake squash impulses. Reduced
+  motion keeps its still path (no drive lean, no squash). Sideways / backward footwork, skill moves, rides, swimming and the zipline keep
+  their previous gait.
+- Measured (desktop Node 25, 30 rigs, mixed walk / jog / sprint with turning, 1/60 s steps, a busy machine so +/- 1 us of noise): about
+  7.0 to 8.1 us per rig update on origin/main, 7.0 to 7.8 with the switch off, 8.0 to 9.5 with it on: roughly +1 us per rig (+0.03 ms per
+  frame for 30 rigs). `tests/rig-optimizable.cjs` still passes (the update stays in V8's optimising tier). Not measured on a phone; no
+  thermal claim.
+- Validation: `tests/bean-motion.cjs` (lean by acceleration, flight, cadence, planted-boot slip under 1.2 cm per frame, spine bend, rest
+  pose unchanged) and the parity fixtures run with the switch off (`tests/player-dive-jump.cjs`, `tests/skill-moves.cjs`).
+
 ## Heat QA: rig update back in V8's optimising tier, Arcade hub and Kit Shop sleep (Oct 22 2026, local, not deployed)
 Measured first (headless Chrome, production build with the multiplayer flag, desktop 1280x800, a dev relay + bots; rAF callbacks,
 rendered frames, CDP TaskDuration and a heap *sampling* profile that counts collected objects too). Script: /tmp/qa-heat-scripts.

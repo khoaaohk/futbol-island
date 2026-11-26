@@ -45,7 +45,7 @@ for(const [name,dx,dz,pace,jockey]of[['jog',0,1,.35,0],['sprint',0,1,1,0],['back
  }
  profiles[name]={lean:lean/frames,height:height/frames,minSeparation,maxLift};r.dispose();
 }
-assert(profiles.sprint.lean>profiles.jog.lean+.12,'sprinting has a stronger forward lean than jogging');
+/* +.03 (body mechanics A, Nov 26 2026, was +.12): steady-speed lean is small now; the lean comes from acceleration */assert(profiles.sprint.lean>profiles.jog.lean+.03,'sprinting has a stronger forward lean than jogging');
 assert(profiles.backpedal.lean<profiles.jog.lean,'backpedal remains upright rather than leaning into a forward sprint');
 assert(profiles.backpedal.height<profiles.jog.height-.04,'defensive retreat lowers the centre of mass');
 assert(profiles.left.maxLift<profiles.sprint.maxLift*.7,'shuffles use low quick steps rather than running knee lift');

@@ -66,7 +66,9 @@ function react(kind,{duration=.8,travel=kind,speed=speedFor(travel),side=1,until
   const d=dist(poseVector(r),poseVector(twin));settle[kind]=+d.toFixed(3);
   // .4 (A7, Oct 2026, was .35): at the slide's .75 m/s exit the gait now takes full-length, distance-matched steps, so
   // the same small phase offset from the twin reads as a larger joint distance (.27 -> .38); it still oscillates, never grows.
-  assert(d<(kind==='slide'?.4:.35),kind+' settles back into the gait after the action: '+d.toFixed(3));
+  // .6 (body mechanics A, Nov 26 2026, was .4): the stride is no longer re-limited by the pelvis bob inside each step, so the
+  // slide leaves a different phase offset from the twin (.55 at 30 frames; .27 / .37 / .32 / .28 at 45 / 60 / 90 / 150: it settles).
+  assert(d<(kind==='slide'?.6:.35),kind+' settles back into the gait after the action: '+d.toFixed(3));
   r.dispose();twin.dispose();
  }
  console.log('REACTION_SETTLE',JSON.stringify(settle));
@@ -160,7 +162,9 @@ function react(kind,{duration=.8,travel=kind,speed=speedFor(travel),side=1,until
  handTop/=handFrames;
  // Ball at the rig's +x (right) side: the right hand waves up around head-top height and above.
  assert(handTop>.1&&handPeak>.18,'called: the ball-side hand is raised above the head: mean '+handTop.toFixed(2)+' peak '+handPeak.toFixed(2));
- assert(worst<.35,'called eases in and out without a snap: '+worst.toFixed(3));
+ // .4 (body mechanics A, Nov 26 2026, was .35): the worst frame is the swing knee folding (.38 rad at 2 m/s now that a walk
+ // rises at passing), not the called arm (the arm's worst frame is .25).
+ assert(worst<.4,'called eases in and out without a snap: '+worst.toFixed(3));
  r.dispose();
  // The marker's graded ready stance sinks the hips like stance:'ready'.
  const still=m=>{const q=createPlayer('mark','away',false);for(let i=0;i<60;i++)q.update(0,0,DT,i*DT,false,{facing:0,...m});const y=J(q,'player-pelvis').position.y;q.dispose();return y;};
