@@ -207,11 +207,11 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const airMat=keep(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uP:{value:0},uFade:{value:.25/spec.seconds}},
    vertexShader:`attribute vec3 aTan,aCol;attribute vec2 aOff,aUv;attribute float aT,aEnd,aKind,aSide;varying vec2 vUv;varying float vT,vEnd,vKind;varying vec3 vCol;
     void main(){vUv=aUv;vT=aT;vEnd=aEnd;vKind=aKind;vCol=aCol;vec4 mv=modelViewMatrix*vec4(position,1.);
-     if(aKind<.5){vec3 t=(modelViewMatrix*vec4(aTan,0.)).xyz;vec2 n=vec2(-t.y,t.x);float l=length(n);n=l>1e-4?n/l:vec2(1.,0.);mv.xy+=n*aSide*.026;}else mv.xy+=aOff;
+     if(aKind<.5){vec3 t=(modelViewMatrix*vec4(aTan,0.)).xyz;vec2 n=vec2(-t.y,t.x);float l=length(n);n=l>1e-4?n/l:vec2(1.,0.);mv.xy+=n*aSide*.034;}else mv.xy+=aOff;
      gl_Position=projectionMatrix*mv;}`,
    fragmentShader:`uniform float uP,uFade;varying vec2 vUv;varying float vT,vEnd,vKind;varying vec3 vCol;
     void main(){float a=1.-smoothstep(vEnd,vEnd+uFade,uP);
-     if(vKind<.5){if(uP<vT)discard;a*=.62*(1.-smoothstep(.35,1.,abs(vUv.x)));}
+     if(vKind<.5){if(uP<vT)discard;a*=.78*(1.-smoothstep(.4,1.,abs(vUv.x)));}
      else{a*=smoothstep(vT,vT+uFade*.3,uP);float u=abs(vUv.x),v=vUv.y;
       if(vKind<1.5){float head=1.-smoothstep(.13,.22,abs(v-(.62-u*.9)));head*=step(u,.78);float stem=(1.-smoothstep(.07,.14,u))*step(-.85,v)*step(v,.5);a*=.9*max(head,stem);}
       else a*=.85*(1.-smoothstep(.1,.2,abs(v)))*(1.-smoothstep(.8,.95,u));}
@@ -233,8 +233,8 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    airMesh=new T.Mesh(g,airMat);airMesh.renderOrder=2;airMesh.frustumCulled=false;airMesh.visible=airOn;scene.add(airMesh);
   };
   const drop=clip?new T.Mesh(keep(new T.CylinderGeometry(.007,.007,1,6).translate(0,.5,0)),keep(new T.MeshBasicMaterial({color:'#fff6dc',transparent:true,opacity:.5,depthWrite:false}))):null;if(drop){drop.visible=false;scene.add(drop);}
-  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;{const g=glowCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,236,150,1)');r.addColorStop(.35,'rgba(255,224,102,.55)');r.addColorStop(1,'rgba(255,224,102,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
-  const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=3;if(clip)scene.add(glowSprite);
+  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;{const g=glowCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,214,70,.5)');r.addColorStop(.42,'rgba(255,214,70,.3)');r.addColorStop(.6,'rgba(255,221,90,1)');r.addColorStop(.78,'rgba(255,221,90,.9)');r.addColorStop(1,'rgba(255,221,90,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
+  const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=3;if(clip)scene.add(glowSprite);
   let ghostOn=defender;
   const dg={x:0,z:1.5,face:Math.PI,lunge:0,lean:0,chase:0};
   const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;};
@@ -287,7 +287,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const render=()=>{placeGhost();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
-    if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.85*gl.k;glowSprite.scale.setScalar(.3+.14*gl.k);}}
+    if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
    spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();renderer.render(scene,camera);frames++;
    syncStep();const v=Math.round(p*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};

@@ -79,7 +79,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   rep:clip(lacesRep,st(lacesRep.seconds,[
    [0,'Get the ball up','Pull the ball back with your sole and flick it up with your toe. You can also drop it from your hands.',.74],
    [1.1,'Lock your ankle','Point your toes a little and hold your ankle firm. Meet the ball on your laces, low, below your knee.',1.18],
-   [1.45,'Keep it small','Tap it up only to about knee height. A small touch is easy to reach again.',1.5],
+   [1.45,'Keep it small','Tap it up no higher than your waist. A small touch is easy to reach again.',1.5],
    [2.1,'Watch the ball','Keep your eyes on the ball and your arms out for balance. Bend your standing knee a little.',2.18],
    [2.6,'Same foot again','Touch it again with the same foot each time it drops. Try to make every touch the same height.',2.68],
    [3.18,'Let it land','Let the ball drop in front of you and put your sole on it. Now count how many touches you made.',3.7]])),
@@ -89,7 +89,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [0,'Sole on the ball','Stand over the ball and rest the sole of your kicking foot on top of it. Bend your standing knee a little.',.04],
    [.1,'Roll it back','Pull the ball back toward you with your sole. A short, gentle roll is enough.',.3],
    [.38,'Toe under the ball','As the ball rolls, drop your foot behind it and slide your toe under it, pointing down at the ground.',.62],
-   [.66,'Lift it','Lift your toe and your knee together. The ball pops up off your foot to about knee height.',.9],
+   [.66,'Lift it','Lift your toe and your knee together. The ball pops up off your foot to just above your knee.',.9],
    [1.12,'First touch','Meet the ball on your laces with a locked ankle. That is your first keep-up.',1.18],
    [1.68,'Bring it down','Let the ball land in front of you and step on it with your sole. Then try the flick again.',2.2]])),
   loop:null},
@@ -97,7 +97,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   rep:clip(thighRep,st(thighRep.seconds,[
    [0,'Get the ball up','Flick the ball up with your toe, a little higher than for your foot. You can also drop it from your hands.',.78],
    [1.1,'Make a table','Lift your knee until your thigh is flat like a table. Meet the ball in the middle of your thigh, not on your knee.',1.18],
-   [1.45,'Soft bounce','Let the ball bounce gently, up to about chest height. Do not kick up at it with your knee.',1.48],
+   [1.45,'Soft bounce','Let the ball bounce gently, no higher than your head. Do not kick up at it with your knee.',1.48],
    [1.78,'Foot down, then up','Put your foot back down after each touch, then lift your thigh again under the ball.',2.08],
    [2.38,'Last one lower','Make the last touch smaller so the ball drops toward your foot.',2.68],
    [2.98,'Foot, then land','Take one touch on your laces, let the ball land and put your sole on it.',2.98]])),
@@ -136,5 +136,7 @@ export const SOLO_GLOW_AT:Readonly<Record<SoloPart,P3>>={laces:[0,-.17,-.04],thi
 export function soloBounds(c:SoloClip,side:-1|1,ctx:TrickCtx=CTX){
  let top=0,x0=0,x1=0,z0=0,z1=0;const n=Math.max(60,Math.ceil(c.seconds*30));
  for(let i=0;i<=n;i++){const b=sampleSolo(c,i/n,side,ctx,scratch).ball;if(b.y+SOLO_BALL_R>top)top=b.y+SOLO_BALL_R;x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);z0=Math.min(z0,b.z);z1=Math.max(z1,b.z);}
+ // every flight again at the resolution its apex was found with, so the bounds always contain the highest point
+ for(const f of c.flights)for(let k=0;k<=24;k++){const y=sampleSolo(c,Math.min(1-1e-9,f.p0+(f.p1-f.p0)*k/24),side,ctx,scratch).ball.y+SOLO_BALL_R;if(y>top)top=y;}
  return {top,x0,x1,z0,z1};
 }

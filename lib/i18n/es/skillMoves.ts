@@ -5,6 +5,7 @@
  * word for word. `steps` follow the move's own steps one to one (tests/skill-move-pages.cjs checks the count); the drill's
  * `labels` follow the English map's labels one to one. Names: "giro de Cruyff" is the usual Spanish name (also "regate de Cruyff").
  */
+import {MOVE_PAGES_ES_AIR} from './skillMovesAir';
 export type MovePageEs={
  name:string;title:string;h1:string;desc:string;answer:string;facts:{who:string;foot:string;best:string};
  steps:readonly {name:string;say:string}[];
@@ -326,4 +327,6 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   play:{line:'En Futbol Island los jugadores de la isla usan la elástica en los partidos de futsal, cuando encaran a un defensa que los espera de frente.',
    where:'Únete a un partido de futsal en vivo en una de las canchas de la isla y fíjate en el jugador con el balón cuando un defensa se le pone delante: afuera con el exterior, adentro con el interior, y se va.'},
   posterAlt:'Un jugador frijol devuelve el balón con la parte de adentro del pie en una elástica'},
+ // air-ball pages (juggling, flick-ups): lib/i18n/es/skillMovesAir.ts
+ ...MOVE_PAGES_ES_AIR,
 };
