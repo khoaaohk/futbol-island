@@ -317,7 +317,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   drill:{name:'Hacia la puerta de la banda',setup:'Una puerta de conos a la derecha, a unos 12 metros por delante. Un compañero sin balón empieza a tu izquierda, unos metros por delante. Tú empiezas en el centro con un balón.',
    steps:['Conduce recto hacia delante. Tu compañero entra trotando desde la izquierda para cerrarte el centro.','Cuando tu compañero esté a dos pasos largos, lleva el pie derecho por dentro del balón y empújalo hacia la derecha con el exterior de la bota.','Inclínate, arranca y pasa por la puerta antes de que tu compañero se dé la vuelta.','Haz cinco y después pon la puerta a la izquierda y al compañero a la derecha, y recorta con el exterior del pie izquierdo.'],
    coach:'Mira la bota en el toque: punta hacia abajo y el dedo pequeño sobre el balón. Si toca con el empeine o con la parte de adentro, hazlo más despacio y vuelve a probar.',
-   labels:['Puerta de banda','Compañero','El compañero','cierra el centro','Recorta hacia fuera,','sal abierto'],
+   labels:['Puerta','Compañero','El compañero','cierra el centro','Hacia fuera,','sal abierto'],
    alt:'Montaje del ejercicio: una puerta a la derecha, el jugador con balón en el centro y un compañero que entra desde la izquierda. El jugador conduce hacia arriba y recorta el balón hacia la derecha con el exterior del pie derecho, por la puerta.'},
   history:[],sources:[],
   links:[

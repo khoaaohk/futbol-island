@@ -277,9 +277,9 @@ const fakeShot:MovePage={
  drill:{name:'Fake and finish',setup:'Set up a goal with two cones or a small goal. A partner stands about 5 yards in front of it as the blocker. You start 15 yards out with a ball.',
   steps:['Dribble straight at the blocker. At about two big steps away, plant and swing back for a big shot.','Your partner sticks out a leg to block. Swing your foot past the ball without kicking it and cut it to the left with the inside of your right foot.','Take one more touch and shoot into the goal from the new spot.','Do five, then cut the other way with your left foot. Then your partner may choose to block or not: if they do not move, shoot for real.'],
   coach:'Ask the blocker: did you believe it? If they say no, the backswing was too small. Make it look exactly like a real shot.',
-  map:{cones:[[110,24],[190,24]],defenders:[[150,92]],player:[150,198],ball:[150,184],
-   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M152 128 L162 64',kind:'fake'},{d:'M146 128 C128 128 106 126 92 122',kind:'move',head:'M100 114 L88 122 L100 131'},{d:'M90 116 L128 40',kind:'move',head:'M118 44 L130 36 L132 50'}],
-   labels:[{x:136,y:14,t:'Goal',big:true},{x:170,y:96,t:'Blocker',big:true},{x:176,y:60,t:'Fake the'},{x:176,y:76,t:'shot'},{x:14,y:150,t:'Cut it across,'},{x:14,y:166,t:'then shoot'}],
+  map:{cones:[[110,40],[190,40]],defenders:[[150,92]],player:[150,198],ball:[150,184],
+   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M152 128 L162 64',kind:'fake'},{d:'M146 128 C128 128 106 126 92 122',kind:'move',head:'M100 114 L88 122 L100 131'},{d:'M90 116 L128 54',kind:'move',head:'M118 58 L130 50 L132 64'}],
+   labels:[{x:136,y:28,t:'Goal',big:true},{x:170,y:96,t:'Blocker',big:true},{x:176,y:60,t:'Fake the'},{x:176,y:76,t:'shot'},{x:14,y:150,t:'Cut it across,'},{x:14,y:166,t:'then shoot'}],
    alt:'Drill set-up: a small goal at the top with a partner blocking in front of it. The player dribbles up, fakes a shot at the goal, cuts the ball across to the left and shoots from there.'}},
  history:[],sources:[],
  links:[
@@ -340,7 +340,7 @@ const outsideCut:MovePage={
   coach:'Watch the boot at the touch: toe pointed down, little toe on the ball. If the laces or the inside touch it, slow it down and try again.',
   map:{cones:[[198,48],[238,48]],defenders:[[70,148]],player:[150,198],ball:[150,184],
    paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M82 140 L126 118',kind:'fake'},{d:'M154 128 C176 106 200 82 216 62',kind:'move',head:'M206 64 L218 56 L218 72'}],
-   labels:[{x:190,y:36,t:'Wing gate',big:true},{x:30,y:176,t:'Partner',big:true},{x:14,y:110,t:'Partner closes'},{x:14,y:126,t:'the middle'},{x:200,y:128,t:'Outside cut,'},{x:200,y:144,t:'go wide'}],
+   labels:[{x:180,y:36,t:'Wing gate',big:true},{x:30,y:176,t:'Partner',big:true},{x:14,y:110,t:'Partner closes'},{x:14,y:126,t:'the middle'},{x:200,y:128,t:'Outside cut,'},{x:200,y:144,t:'go wide'}],
    alt:'Drill set-up: a gate on the right, the player with a ball in the middle and a partner coming in from the left. The player dribbles up and cuts the ball to the right with the outside of the right foot, through the gate.'}},
  history:[],sources:[],
  links:[
