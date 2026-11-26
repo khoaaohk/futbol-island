@@ -111,7 +111,7 @@ const atw:MovePage={
  sources:[{name:'Wikipedia: Freestyle football',url:'https://en.wikipedia.org/wiki/Freestyle_football'},{name:'SkillAddicts: easy freestyle football tricks',url:'https://skilladdicts.com/freestyle-football-tricks-easy/'}],
  links:[
   {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'Get to 20 of these first.'},
-  {path:P('thigh-keep-ups'),name:'Thigh keep-ups',line:'Another surface for your juggling.'},
+  {path:P('toe-bounce'),name:'Toe bounce',line:'The rung before: quick, low touches.'},
   {path:P('toe-flick-up'),name:'Pull-back toe flick',line:'Start the trick without your hands.'},
   WEAK,CHALLENGE,GAME],
  play:{line:'On Futbol Island the freestyler Teo does around the world on the court, and your own player circles the ball once near the end of a juggling run when you use the Juggle ball button.',
@@ -185,11 +185,36 @@ const stall:MovePage={
  history:[],sources:[],
  links:[
   {path:P('foot-thigh-ladder'),name:'Foot-thigh ladder',line:'The rung before: thigh, then foot.'},
-  {path:P('around-the-world'),name:'Around the world',line:'A hard trick for when your keep-ups are steady.'},
+  {path:P('toe-bounce'),name:'Toe bounce',line:'The next rung: tiny, quick touches.'},
   {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Kill a high ball with other parts of your body.'},
   FIRST_TOUCH,CHALLENGE,GAME],
  play:{line:'On Futbol Island a low ball that drops back to you in sky keep-ups is trapped dead on your foot. Teo on the freestyle court and Ollie on the East Pier both play toe stalls.',
   where:'While you juggle, hold Juggle ball to kick the ball high, then let go: if it reaches you low, your player stops it with the foot. Watch Teo or Ollie too: the line under the name says TOE STALL while they hold the ball.'},
  poster:{src:'/moves/toe-stall/poster.webp',width:1280,height:800,alt:'A bean player holds the ball still on top of the foot, with a line showing the ball dropping onto it'},
 };
-export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder,stall];
+const bounce:MovePage={
+ slug:'toe-bounce',move:null,solo:'toeBounce',path:P('toe-bounce'),name:'Toe bounce',
+ title:'Toe Bounce Juggling: Quick, Low Touches Foot to Foot, for Kids',
+ h1:'How to do a toe bounce',
+ desc:'The toe bounce for kids: tiny, quick keep-ups from foot to foot, below knee height. Six steps in 3D with a touch counter, mistakes and a rhythm drill.',
+ answer:'To do a toe bounce, stand light on the balls of your feet and tap the ball up with the front of one foot, no higher than your knee. Before it drops far, tap it with the other foot. Keep swapping feet with tiny, quick touches. The lower the ball stays, the faster your feet have to move.',
+ facts:{who:'',foot:'Front of the foot, both feet',best:'You want quicker, lighter feet'},
+ when:{intro:'The toe bounce is a freestyle trick that trains quick, light feet and a soft ankle. Be honest about it: you will not toe bounce in a match, and it does not beat anyone. What carries over is speed of feet and the habit of touching the ball gently many times in a row.',
+  items:['When alternating keep-ups are steady, about 10 in a row. The toe bounce is the same swap, much lower and faster.','As a fast warm-up: 20 quick touches wake up both feet before a game.','To train rhythm: every touch should sound the same, like a quick clock.','To make your weaker foot quicker: it gets every second touch, with no time to think.','Practise on grass or a flat floor in trainers, never in socks on a slippery floor.']},
+ mistakes:['Touching too high. Then it is just ordinary keep-ups. Keep the ball below your knee.','Flat feet. If your heels are down, your feet are slow. Stay on the balls of your feet with your knees bent.','Stabbing with the toe end. Use the top of the foot near the toes with a soft ankle, or the ball shoots forward.','Leaning back. Keep your head and chest over the ball so it stays under you.','Rushing before the rhythm is there. Start slow and a little higher, then make it lower and faster.'],
+ drill:{name:'Low and fast',setup:'One ball each on flat grass, inside a small square of four cones. A slightly soft ball bounces less and is easier.',
+  steps:['Do alternating keep-ups at knee height: 6 touches, one each foot. Then catch.','Make them lower, about shin height: 6 touches, then catch.','Now lower still, as quick as you can: count the touches before the ball hits the ground.','Count your best run. Aim for 6, then 12, then 20, and write the number down each week.'],
+  coach:'Listen to the rhythm. Quick, even taps mean light feet. A gap and a loud slap mean the player waited flat-footed and kicked.',
+  map:square([{x:214,y:64,t:'Cone square',big:true},{x:166,y:126,t:'You',big:true},{x:30,y:84,t:'Below the knee,'},{x:30,y:100,t:'foot to foot'},{x:30,y:150,t:'6, then 12,'},{x:30,y:166,t:'then 20'}],
+   'Drill set-up: a small square of four cones with the player in the middle and the ball in front. A short arrow shows the ball going up only a little from the foot.')},
+ history:[],sources:[],
+ links:[
+  {path:P('toe-stall'),name:'Toe stall',line:'The rung before: stop the ball on your foot.'},
+  {path:P('around-the-world'),name:'Around the world',line:'The next rung: circle the ball in the air.'},
+  {path:P('alternating-keep-ups'),name:'Alternating-feet keep-ups',line:'The same swap, higher and slower.'},
+  WEAK,CHALLENGE,GAME],
+ play:{line:'On Futbol Island the Keepy-Uppy Beat game in the arcade is about soft touches with both feet in rhythm, and Zuri on the freestyle court plays toe taps, the same quick feet with the ball on the ground.',
+  where:'Find the arcade room and play Keepy-Uppy Beat: keep to the beat with both feet. Then walk to the freestyle court and watch Zuri. The line under her name says TOE TAPS when she plays them.'},
+ poster:{src:'/moves/toe-bounce/poster.webp',width:1280,height:800,alt:'A bean player taps the ball below knee height from one foot to the other, with a line showing how high the ball goes'},
+};
+export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder,stall,bounce];

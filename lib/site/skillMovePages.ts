@@ -93,7 +93,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['you want to pick the right surface for the height.','quieres elegir la superficie según la altura.']},
  {slug:'toe-stall',move:null,solo:'toeStall',name:'Toe stall',es:'Parada en el pie',level:'intermediate',group:'juggling',status:'built',
   use:['you want to kill a dropping ball dead.','quieres dejar muerto un balón que cae.']},
- {slug:'toe-bounce',move:null,trick:'keepUps',name:'Toe bounce',es:'Toques de punta',level:'intermediate',group:'juggling',status:'later',
+ {slug:'toe-bounce',move:null,solo:'toeBounce',name:'Toe bounce',es:'Toques de punta',level:'intermediate',group:'juggling',status:'built',
   use:['you want quicker, lighter feet.','quieres pies más rápidos y ligeros.']},
  {slug:'around-the-world',move:null,solo:'aroundWorld',badges:['soft'],name:'Around the world',es:'Vuelta al mundo',level:'advanced',group:'juggling',status:'built',
   use:['your keep-ups are steady and you want a challenge.','tus dominadas ya salen y quieres un reto.']},

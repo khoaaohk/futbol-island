@@ -164,7 +164,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  toeBounce:{id:'toeBounce',label:'Toe bounce',teach:'Very low, quick touches from one foot to the other.',view:'front',
   rep:clip(bounceRep,st(bounceRep.seconds,[
    [0,'Get the ball up','Flick the ball up with your toe, only a little. You can also drop it from your hands.',.74],
-   [1.1,'Stay on your toes','Stand light, knees bent. Tap the ball with the front of your foot, just over ankle height.',1.2],
+   [1.1,'Stay on your toes','Stand light, knees bent. Tap the ball with the front of your foot, no higher than your knee.',1.2],
    [1.55,'Quick swap','Before the ball drops far, the other foot taps it. The ball hardly goes up at all.',1.62],
    [1.9,'Tiny and fast','Keep every touch tiny. The lower the ball, the faster your feet have to move.',2],
    [2.6,'Same rhythm','Tap, tap, tap: try to make every touch the same height and the same beat.',2.7],
