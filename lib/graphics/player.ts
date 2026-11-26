@@ -1115,13 +1115,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const airAllowed=!motion?.truckRiding&&!(motion?.travelMode&&motion.travelMode!=='walk')&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat&&motion?.shotStep===undefined&&motion?.juggle===undefined;
     const diveIn=airAllowed?motion?.dive:undefined,jumpIn=airAllowed?motion?.jump:undefined;
     const airJump=!initialized||!!motion?.resumePose;
-    if(diveIn){const p=T.MathUtils.clamp(diveIn.progress,0,1);if(diveFade===0||p<diveP-.3)diveLast=-1;diveP=p;diveDir=diveIn.dir<0?-1:1;diveH=T.MathUtils.clamp(diveIn.height??.5,0,1);diveFade=1;}
+    if(diveIn){(()=>{const p=T.MathUtils.clamp(diveIn.progress,0,1);if(diveFade===0||p<diveP-.3)diveLast=-1;diveP=p;diveDir=diveIn.dir<0?-1:1;diveH=T.MathUtils.clamp(diveIn.height??.5,0,1);diveFade=1;})();}
     else if(diveFade>0)diveFade=airJump||!airAllowed?0:Math.max(0,diveFade-dt/.15);
     if(jumpIn){const p=T.MathUtils.clamp(jumpIn.progress,0,1);if(jumpFade===0||p<jumpP-.3)jumpLast=-1;jumpP=p;jumpH=T.MathUtils.clamp(jumpIn.height,0,.8);jumpFade=1;}
     else if(jumpFade>0)jumpFade=airJump||!airAllowed?0:Math.max(0,jumpFade-dt/.15);
     if(diveIn){diveKind=diveIn.kind??'side';diveOut=diveIn.outcome??'catch';}
     const moveIn=airAllowed?motion?.move:undefined;
-    if(moveIn){const p=T.MathUtils.clamp(moveIn.progress,0,1);if(moveFade===0||moveIn.kind!==moveKind||p<moveP-.3)moveLast=-1;moveKind=moveIn.kind;moveP=p;moveSide=moveIn.side<0?-1:1;moveH=T.MathUtils.clamp(moveIn.height??.5,0,1);moveFade=1;}
+    if(moveIn){(()=>{const p=T.MathUtils.clamp(moveIn.progress,0,1);if(moveFade===0||moveIn.kind!==moveKind||p<moveP-.3)moveLast=-1;moveKind=moveIn.kind;moveP=p;moveSide=moveIn.side<0?-1:1;moveH=T.MathUtils.clamp(moveIn.height??.5,0,1);moveFade=1;})();}
     else if(moveFade>0)moveFade=airJump||!airAllowed?0:Math.max(0,moveFade-dt/.15);
     const diving=diveFade>0,jumping=jumpFade>0,signing=moveFade>0,airMove=signing&&AIR_MOVES.has(moveKind);
     skill.input(airAllowed?motion?.skill:undefined,dt,airJump||!airAllowed);const skilling=skill.active; // skill moves lane
@@ -1344,7 +1344,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Kicking on the move: the non-kicking boot bears the weight, world-planted, stepping along with the body.
     const kickHold=(action>0||reactHold)&&motion?.juggle===undefined&&!hardReset;
     const supportIndex=skillSupport!==0&&action===0?(skillSupport<0?0:1):action>0||!reactHold?kickSide<0?1:0:(legMove&&moveReact?moveSide:reactKind==='thigh'?reactSide:prevSide)<0?1:0;
-    if(hardReset){replant[0]=replant[1]=0;stancePlanted[0]=stancePlanted[1]=false;footLocked[0]=footLocked[1]=false;lockBlend[0]=lockBlend[1]=0;plantSide=0;plantTimer=0;brakeHold=0;planted[0]=planted[1]=liftOff[0]=liftOff[1]=false;kickSupport=-1;}
+    if(hardReset){(()=>{replant[0]=replant[1]=0;stancePlanted[0]=stancePlanted[1]=false;footLocked[0]=footLocked[1]=false;lockBlend[0]=lockBlend[1]=0;plantSide=0;plantTimer=0;brakeHold=0;planted[0]=planted[1]=liftOff[0]=liftOff[1]=false;kickSupport=-1;})();}
     else if(busy){
       // A touch takes over the touching leg (both for keep-ups); a boot on the ground leaves from where it
       // stands (blended, never popped). The other leg keeps bearing weight on its gait/kick-support locks.
@@ -1353,14 +1353,14 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     }
     if(hardReset||busy)recoveryRemaining=0;
     else if(dt>0)recoveryRemaining=Math.max(0,recoveryRemaining-dt);
-    if(finishedStrike&&!hardReset&&flowingBody&&receive===0&&speed<.8){
+    if(finishedStrike&&!hardReset&&flowingBody&&receive===0&&speed<.8){(()=>{
       // At low speed, land the striking foot into a short next step rather than returning it
       // straight underneath the hip. Running already has a recovery stride;
       // forcing a second one would interrupt its support transfer.
       const i=strikeFoot<0?0:1,lead=Math.min(speed*.08,.18);
       recoveryRemaining=.18;
       stepFoot(i,x+Math.sin(yaw)*lead*ws,z+Math.cos(yaw)*lead*ws,yaw,strikeFoot*.14,.14,.18);
-    }
+    })();}
     // After the kick the support boot hands over to the gait where it stands: a planted boot stays planted
     // (the gait lock or a lift-off blend takes it from there), a boot mid re-step lands first.
     if(kickSupport>=0&&!(kickHold&&kickSupport===supportIndex)&&replant[kickSupport]===0&&recoveryRemaining===0){
@@ -1403,7 +1403,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // leg reach, so the reach clamp dragged a nominally planted foot across the pitch.
     const brakeStep=T.MathUtils.clamp(.09+.03*(P.weight/P.agility-1),.075,.12),frontReach=.26+.04*P.weight;
     const travelX=distance>.00001?dx/distance:Math.sin(yaw),travelZ=distance>.00001?dz/distance:Math.cos(yaw);
-    if(!braking&&!footLocked[0]&&!footLocked[1]&&plantSide===0&&anticipates&&!busy&&brakeNow>.45&&speed>.7){
+    if(!braking&&!footLocked[0]&&!footLocked[1]&&plantSide===0&&anticipates&&!busy&&brakeNow>.45&&speed>.7){(()=>{
       predictStop(x,z,travelX,travelZ,frontReach);
       for(let i=0;i<2;i++){
         const side=i===0?-1:1,front=i===brakeFront,lz=front?frontReach:-.08;
@@ -1414,7 +1414,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
           else stepFoot(i,stopX,stopZ,yaw,side*.128+lz*gaitSide,lz*gaitFwd,brakeStep);
         }else stepFoot(i,stopX,stopZ,yaw,side*.128+lz*gaitSide,lz*gaitFwd,brakeStep);
       }
-    }else if(braking&&(brake<.2||drive>.4&&speed>1)){for(let i=0;i<2;i++)releaseFoot(i);
+    })();}else if(braking&&(brake<.2||drive>.4&&speed>1)){for(let i=0;i<2;i++)releaseFoot(i);
       // Maths phase 1: the closing step of a stop lands with a small settle of the body (squash spring), not a dead stand.
       if(MA&&!lite&&speed<.6){squashV-=BMA_settleSquash;squashActive=true;}}
     else if(braking&&replant[0]===0&&replant[1]===0&&speed>.4){
@@ -1523,7 +1523,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       -bank-cutLean-agilityFlow*.25 + chestSway - sideways*.085*shuffle + weightShift*.045 - turnBalance*.35 - kickSide*.07*action + plantSide*.16*plantBlend);
     head.rotation.y = reduced ? 0 : (M2?T.MathUtils.clamp(turn*BM.headLead,-BM.headLeadMax,BM.headLeadMax):T.MathUtils.clamp(turn*.25,-.25,.25))*amount + Math.sin(time*.7+seed)*.05*(1-amount);
     head.rotation.x = -lean*.72 - .02*effort + .04*receive - .06*backpedal - .05*readyBlend*(1-amount) - (reduced?0:Math.sin(phase*2-.4)*.012*effort);
-    if(action>0){
+    if(action>0){(()=>{
       const load=strike.load*action;
       const hipDrive=strike.drive*action,chestDrive=smooth((kick-.26)/.3)*(1-smooth((kick-.78)/.22))*action;
       const strength=strikeKind==='shot'?1+(motion?.shotPower??0)*.25:strikeKind==='loft'?.8:.5;
@@ -1531,7 +1531,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       pelvis.rotation.y+=kickSide*(-.22*load+.22*hipDrive)*strength+approach*.22*load;
       torso.rotation.y+=kickSide*(-.32*load+.4*chestDrive)*strength;
       torso.rotation.x+=.14*chestDrive*strength;
-    }
+    })();}
 
     torso.rotation.x+=referencePose[0]*referenceRun+referencePose[6]*referenceShot;
     torso.rotation.y+=referencePose[1]*referenceRun+referencePose[7]*referenceShot*kickSide;
@@ -1911,7 +1911,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       else head.rotation.z=0;
       if(kind==='head'){head.rotation.x-=.2*tap;pelvis.position.y+=.045*tap;torso.rotation.x-=.07*tap;}
     }else head.rotation.z=reduced?0:-torso.rotation.z*.18;
-    if(SKY_W.trap>0&&motion?.skyTrap===2){const w=SKY_W.trap*skyAmp;torso.rotation.x-=.28*w;pelvis.position.y-=.03*w;arms[0].shoulder.rotation.z-=.3*w;arms[1].shoulder.rotation.z+=.3*w;}
+    if(SKY_W.trap>0&&motion?.skyTrap===2){(()=>{const w=SKY_W.trap*skyAmp;torso.rotation.x-=.28*w;pelvis.position.y-=.03*w;arms[0].shoulder.rotation.z-=.3*w;arms[1].shoulder.rotation.z+=.3*w;})();}
     if(skyWind>0)torso.rotation.x-=.16*skyWind;
     }
     // Only involved, nearby actors track the ball. No scene queries or extra loops.
@@ -1978,11 +1978,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       for(let i=0;i<2;i++){const side=i===0?-1:1;legs[i].hip.rotation.set(-1.4,0,side*.1);legs[i].knee.rotation.x=1.35;legs[i].ankle.rotation.x=.05;arms[i].shoulder.rotation.set(-.4,0,side*.18);arms[i].elbow.rotation.x=-.65;}
     })();
     if(!motion?.truckRiding){wasTruckRiding=false;truckPreviousSpeed=0;truckLean=0;truckSway=0;truckPhase=0;}
-    if(motion?.travelMode==='moped'&&(motion.mopedStand??0)>0){
+    if(motion?.travelMode==='moped'&&(motion.mopedStand??0)>0){(()=>{
       // The bean's round body and noodle legs sit ~17 cm lower on the saddle than the classic legs: lift further.
       const stand=motion.mopedStand!;pelvis.position.y+=(root.userData.beanBody?.79:.62)*stand;torso.rotation.x*=1-stand;head.rotation.x*=1-stand;
       for(let i=0;i<2;i++){const side=i===0?-1:1;legs[i].hip.rotation.x*=1-stand;legs[i].knee.rotation.x*=1-stand;legs[i].ankle.rotation.x*=1-stand;arms[i].shoulder.rotation.x*=1-stand;arms[i].shoulder.rotation.z=side*1.1*stand;arms[i].elbow.rotation.x*=1-stand;}
-    }
+    })();}
     for(let index=0;index<arms.length;index++){
       const arm=arms[index],side=index===0?-1:1,detail=flowingBody&&!reduced?amount*(1-.7*action):0;
       const follow=Math.sin(phase+(1-index)*Math.PI-.65),channel=14+index*4;
@@ -2103,7 +2103,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       }
     })();
     if(motion?.job||jobW>0)poseJob(motion?.job,dt,time,reduced,amount,sprint);
-    if(motion?.wallSplat){pelvis.position.set(0,.94,0);pelvis.rotation.set(0,0,0);torso.rotation.set(0,0,0);head.rotation.set(0,0,0);for(let i=0;i<2;i++){const side=i===0?-1:1;arms[i].shoulder.rotation.set(0,0,side*2);arms[i].elbow.rotation.x=-.12;legs[i].hip.rotation.set(0,0,side*.5);legs[i].knee.rotation.x=.1;legs[i].ankle.rotation.x=0;}}
+    if(motion?.wallSplat){(()=>{pelvis.position.set(0,.94,0);pelvis.rotation.set(0,0,0);torso.rotation.set(0,0,0);head.rotation.set(0,0,0);for(let i=0;i<2;i++){const side=i===0?-1:1;arms[i].shoulder.rotation.set(0,0,side*2);arms[i].elbow.rotation.x=-.12;legs[i].hip.rotation.set(0,0,side*.5);legs[i].knee.rotation.x=.1;legs[i].ankle.rotation.x=0;}})();}
     // Gait-specific spine coupling. The carrier still owns balance/action lean;
     // the waist and ribcage articulate independently without disturbing leg IK.
     const spineEffort=flowingBody?effort*(1-action)*(1-receive)*(1-brake):0;
@@ -2208,14 +2208,14 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       for(let i=0;i<breathMeshes.length;i++){const m=breathMeshes[i];m.scale.set(r,s,r);m.updateMatrix();}
       breathOn=breath!==0;
     }
-    if(squashActive){
+    if(squashActive){(()=>{
       if(dt>0){
         const steps=Math.min(6,Math.ceil(dt*60-1e-9)),h=dt/steps;
         for(let i=0;i<steps;i++){squashV+=(-SQUASH_STIFFNESS*squashX-SQUASH_DAMPING*squashV)*h;squashX+=squashV*h;}
       }
       if(Math.abs(squashX)<2e-4&&Math.abs(squashV)<3e-3){squashX=squashV=0;squashActive=false;torso.scale.copy(torsoBase);}
       else{const s=1+T.MathUtils.clamp(squashX,-.22,.25),r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);}
-    }
+    })();}
     // Body mechanics A: each run plant squashes the bean a little and the flight stretches it (in step with the bob; no spring).
     const stepSq=M2&&flowingBody&&!lite&&!sample&&!motion?.zipline?-BM.stepSquash*Math.cos(phase*2-Math.PI*2*duty)*runGait*run*effort*(1-brake)*(1-action):0;
     if(stepSq!==0||stepSqOn){const s=1+T.MathUtils.clamp(squashX,-.22,.25)+stepSq,r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);stepSqOn=stepSq!==0;}
