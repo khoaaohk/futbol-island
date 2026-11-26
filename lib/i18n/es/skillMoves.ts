@@ -16,6 +16,8 @@ export type MovePageEs={
  play:{line:string;where:string};posterAlt:string;
  /** the Spanish name takes "la" ("Mira la finta de cuerpo en 3D"); default "el" */
  fem?:boolean;
+ /** the Spanish name is plural ("Mira las dominadas con el muslo en 3D", "los toques de punta"); with `fem` = "las" */
+ pl?:boolean;
 };
 export const MOVES_HUB_ES={
  title:'Movimientos de fútbol para niños: regates paso a paso en 3D',

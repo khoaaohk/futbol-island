@@ -11,7 +11,7 @@ const PRIMER={path:'/learn/soccer-terms/first-touch',name:'¿Qué es el primer t
 const DEBIL={path:'/learn/soccer-terms/weak-foot',name:'¿Qué es la pierna menos hábil?',line:'Por qué se practica con los dos pies.'};
 export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
  'laces-keep-ups':{
-  name:'Dominadas con el empeine',fem:true,
+  name:'Dominadas con el empeine',fem:true,pl:true,
   title:'Cómo hacer dominadas con el balón: guía para niños',
   h1:'Cómo hacer dominadas con el empeine',
   desc:'Dominadas para niños: mantén el balón en el aire con toques cortos de empeine. Seis pasos en 3D con contador de toques, errores y un ejercicio.',
@@ -37,8 +37,8 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
    {path:`${M}/toe-flick-up`,name:'Levantar con la punta',line:'Levanta el balón sin usar las manos.'},
    {path:`${M}/thigh-keep-ups`,name:'Dominadas con el muslo',line:'El siguiente escalón de las dominadas.'},
    PRIMER,DEBIL,RETO,JUEGO],
-  play:{line:'En Futbol Island tu jugador hace dominadas cuando caminas con un balón y tocas Dominar, y el juego Keepy-Uppy Beat de la sala de arcade trata de mantenerlo arriba con ritmo.',
-   where:'Toma cualquier balón de la isla, camina con él y toca el botón de dominar para contar tus toques. Después busca la sala de arcade e intenta superar tu número en Keepy-Uppy Beat.'},
+  play:{line:'En Futbol Island tu jugador hace dominadas cuando caminas con tu balón y tocas el botón «Juggle ball» (el juego está en inglés), y el juego Keepy-Uppy Beat de la sala de arcade trata de mantenerlo arriba con ritmo.',
+   where:'Camina con tu balón, toca «Juggle ball» y cuenta los toques mientras tu jugador lo mantiene arriba. Después busca la sala de arcade e intenta superar tu número en Keepy-Uppy Beat.'},
   posterAlt:'Un jugador frijol sube el balón con el empeine; una línea muestra hasta dónde sube el balón'},
  'toe-flick-up':{
   name:'Levantar con la punta',
@@ -67,11 +67,11 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
    {path:`${M}/laces-keep-ups`,name:'Dominadas con el empeine',line:'Qué hacer cuando el balón ya está en el aire.'},
    {path:`${M}/drag-back`,name:'Pisada hacia atrás',line:'El mismo rodado de planta, para escapar de un defensa.'},
    PRIMER,DEBIL,RETO,JUEGO],
-  play:{line:'En Futbol Island tu jugador empieza cada truco de dominadas con esta levantada, y puedes verla en la vista previa al crear tu jugador.',
-   where:'Abre el creador de personaje y elige la levantada entre los movimientos de la vista previa. Después usa el gesto de dominar juntos al lado de otro jugador: los dos levantan el balón para empezar.'},
+  play:{line:'En Futbol Island casi todos los trucos de los freestylers de la cancha empiezan con esta levantada, y puedes ver una levantada en la vista previa de «Make it yours» (el juego está en inglés).',
+   where:'Abre «Make it yours» y usa las flechas bajo la vista previa hasta llegar a «Flick-up», en «Ball mastery». Después ve a la cancha de freestyle y mira cómo Teo empieza sus trucos con la levantada.'},
   posterAlt:'Un jugador frijol levanta el balón del suelo con la punta; una línea muestra el balón subiendo'},
  'thigh-keep-ups':{
-  name:'Dominadas con el muslo',fem:true,
+  name:'Dominadas con el muslo',fem:true,pl:true,
   title:'Dominadas con el muslo: cómo hacerlas, para niños',
   h1:'Cómo hacer dominadas con el muslo',
   desc:'Dominadas con el muslo para niños: sube la rodilla hasta dejar el muslo plano y deja que el balón rebote suave. Seis pasos en 3D, errores y un ejercicio.',
@@ -98,8 +98,8 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
    {path:`${M}/around-the-world`,name:'Vuelta al mundo',line:'Un truco difícil para cuando tus dominadas ya salen.'},
    {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Ejercicio de control con muslo y pecho',line:'Usa el mismo toque para bajar un balón alto.'},
    PRIMER,RETO,JUEGO],
-  play:{line:'En Futbol Island tu jugador baja con el muslo un balón que cae en las dominadas al cielo, y cuenta toques de rodilla con un amigo en el gesto de dominar juntos.',
-   where:'Patea un balón bien alto en cualquier cancha abierta y ponte debajo: cuando cae a la altura de la cintura, tu jugador lo recibe con el muslo. Después prueba el gesto de dominar juntos al lado de otro jugador.'},
+  play:{line:'En Futbol Island tu jugador baja con el muslo un balón que cae en las dominadas al cielo, y el gesto «Juggle with me» tiene una cuenta de toques de rodilla para hacer con un amigo (el juego está en inglés).',
+   where:'Mientras haces dominadas, mantén pulsado «Juggle ball» para mandar el balón muy alto. Suelta y ponte sobre la marca: si cae a la altura de la cintura, tu jugador lo recibe con el muslo. Después prueba «Juggle with me» junto a otro jugador.'},
   posterAlt:'Un jugador frijol hace rebotar el balón en el muslo plano; una línea muestra hasta dónde sube el balón'},
  'around-the-world':{
   name:'Vuelta al mundo',fem:true,
@@ -130,7 +130,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
    {path:`${M}/thigh-keep-ups`,name:'Dominadas con el muslo',line:'Otra superficie para tus dominadas.'},
    {path:`${M}/toe-flick-up`,name:'Levantar con la punta',line:'Empieza el truco sin usar las manos.'},
    DEBIL,RETO,JUEGO],
-  play:{line:'En Futbol Island el freestyler Teo hace la vuelta al mundo en la cancha, y tu propio jugador termina una serie de dominadas con una cuando usas el botón de dominar.',
-   where:'Camina hasta la cancha de freestyle y mira a Teo: su cartel dice qué truco está haciendo. Después toma un balón, toca el botón de dominar y sigue hasta que tu jugador rodee el balón.'},
+  play:{line:'En Futbol Island el freestyler Teo hace la vuelta al mundo en la cancha, y tu propio jugador rodea el balón una vez hacia el final de una serie de dominadas cuando usas el botón «Juggle ball» (el juego está en inglés).',
+   where:'Ve a la cancha de freestyle y mira a Teo desde unos pasos: la línea bajo su nombre dice qué truco hace. Después camina con tu balón, toca «Juggle ball» y sigue hasta que tu jugador rodee el balón.'},
   posterAlt:'Un jugador frijol pasa el pie alrededor del balón en el aire en una vuelta al mundo; una línea muestra hasta dónde sube el balón'},
 };

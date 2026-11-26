@@ -36,8 +36,8 @@ const laces:MovePage={
   {path:P('toe-flick-up'),name:'Pull-back toe flick',line:'Get the ball up without your hands.'},
   {path:P('thigh-keep-ups'),name:'Thigh keep-ups',line:'The next step on the juggling ladder.'},
   FIRST_TOUCH,WEAK,CHALLENGE,GAME],
- play:{line:'On Futbol Island your player does keep-ups whenever you walk with a ball and press Juggle, and the Keepy-Uppy Beat game in the arcade is all about keeping it up in rhythm.',
-  where:'Pick up any ball on the island, walk with it and tap the Juggle button to count your touches. Then find the arcade room and try to beat your number in Keepy-Uppy Beat.'},
+ play:{line:'On Futbol Island your player does keep-ups when you walk with your ball and press Juggle ball, and the Keepy-Uppy Beat game in the arcade is all about keeping it up in rhythm.',
+  where:'Walk with your ball and tap the Juggle ball button, and count the touches as your player keeps it up. Then find the arcade room and try to beat your number in Keepy-Uppy Beat.'},
  poster:{src:'/moves/laces-keep-ups/poster.webp',width:1280,height:800,alt:'A bean player taps the ball up with the laces, with a line showing how high the ball goes'},
 };
 
@@ -61,8 +61,8 @@ const flick:MovePage={
   {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'What to do once the ball is in the air.'},
   {path:P('drag-back'),name:'Drag-back',line:'The same sole roll, used to escape a defender.'},
   FIRST_TOUCH,WEAK,CHALLENGE,GAME],
- play:{line:'On Futbol Island your player starts every juggling trick with this flick, and you can watch it in the Make it yours preview before you choose your look.',
-  where:'Open the character maker and pick the flick-up in the preview moves. Then use the Juggle with me emote next to another player: both of you flick the ball up to begin.'},
+ play:{line:'On Futbol Island most tricks the freestylers play on the court start with this flick, and you can watch a flick-up in the Make it yours preview.',
+  where:'Open Make it yours and use the arrows under the preview to reach Flick-up, in Ball mastery. Then walk to the freestyle court and watch Teo start his tricks with the flick.'},
  poster:{src:'/moves/toe-flick-up/poster.webp',width:1280,height:800,alt:'A bean player lifts the ball off the ground with the toe, with a line showing the ball rising'},
 };
 
@@ -87,8 +87,8 @@ const thigh:MovePage={
   {path:P('around-the-world'),name:'Around the world',line:'A hard trick for when your keep-ups are steady.'},
   {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Use the same touch to bring a high ball down.'},
   FIRST_TOUCH,CHALLENGE,GAME],
- play:{line:'On Futbol Island your player traps a dropping ball on the thigh in sky keep-ups, and counts knee touches with a friend in the Juggle with me emote.',
-  where:'Kick a ball high on any open pitch and stand under it: when it drops at waist height your player takes it on the thigh. Then try the Juggle with me emote beside another player.'},
+ play:{line:'On Futbol Island your player traps a dropping ball on the thigh in sky keep-ups, and the Juggle with me emote has a knee count you play with a friend.',
+  where:'While you juggle, hold Juggle ball to kick the ball high. Let go and stand on the landing mark: if it drops at about waist height, your player takes it on the thigh. Then try Juggle with me beside another player.'},
  poster:{src:'/moves/thigh-keep-ups/poster.webp',width:1280,height:800,alt:'A bean player bounces the ball on a flat thigh, with a line showing how high the ball goes'},
 };
 
@@ -114,8 +114,8 @@ const atw:MovePage={
   {path:P('thigh-keep-ups'),name:'Thigh keep-ups',line:'Another surface for your juggling.'},
   {path:P('toe-flick-up'),name:'Pull-back toe flick',line:'Start the trick without your hands.'},
   WEAK,CHALLENGE,GAME],
- play:{line:'On Futbol Island the freestyler Teo does around the world on the court, and your own player finishes a juggling run with one when you use the Juggle button.',
-  where:'Walk to the freestyle court and watch Teo: his name tag says which trick he is doing. Then pick up a ball, press Juggle and keep going until your player circles the ball.'},
+ play:{line:'On Futbol Island the freestyler Teo does around the world on the court, and your own player circles the ball once near the end of a juggling run when you use the Juggle ball button.',
+  where:'Walk to the freestyle court and watch Teo from a few steps away: the line under his name shows the trick he is doing. Then walk with your ball, press Juggle ball and keep going until your player circles the ball.'},
  poster:{src:'/moves/around-the-world/poster.webp',width:1280,height:800,alt:'A bean player swings a foot around the ball in the air in an around the world, with a line showing how high the ball goes'},
 };
 export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw];
