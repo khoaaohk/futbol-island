@@ -94,9 +94,10 @@ function classicLowest(r){
 const finite=r=>{let ok=true;r.root.updateMatrixWorld(true);r.root.traverse(o=>{for(const e of o.matrixWorld.elements)if(!Number.isFinite(e))ok=false;});return ok;};
 // Boot surface point (ankle + the surface offset in the body's heading frame).
 // The offset turns with the boot's authored yaw (feet, batch C): a toe-in inside hook meets the ball behind the boot.
-function surfacePoint(r,legSide,surface,moveSide,footYaw=0){
- const an=W(r,legSide<0?'left-ankle':'right-ankle'),off=S.skillSurfaceOffset(surface,legSide*moveSide),yaw=r.root.rotation.y,a=footYaw*legSide*moveSide,ox=(off[0]*Math.cos(a)+off[2]*Math.sin(a))*moveSide,oz=-off[0]*Math.sin(a)+off[2]*Math.cos(a);
- return new T.Vector3(an.x+ox*Math.cos(yaw)+oz*Math.sin(yaw),an.y+off[1],an.z-ox*Math.sin(yaw)+oz*Math.cos(yaw));
+function surfacePoint(r,legSide,surface,moveSide,footYaw=0,tilt=[0,0]){
+ // (move polish 3, Nov 26 2026) the surface turns with the boot's authored pitch and roll too (a sole with the toe up has the ball ahead of the ankle), as the driver's pins now do
+ const an=W(r,legSide<0?'left-ankle':'right-ankle'),sg=legSide*moveSide,off=S.skillSurfaceOffset(surface,sg),yaw=r.root.rotation.y,v=new T.Vector3(off[0],off[1],off[2]).applyEuler(new T.Euler(tilt[0],footYaw*sg,tilt[1]*sg,'YXZ')),ox=v.x*moveSide,oz=v.z;
+ return new T.Vector3(an.x+ox*Math.cos(yaw)+oz*Math.sin(yaw),an.y+v.y,an.z-ox*Math.sin(yaw)+oz*Math.cos(yaw));
 }
 // Plays one move with a host driving root + facing + ball through applySkill (start at (sx,0) facing `yaw`).
 function play(type,side,{st='classic',reduced=false,yaw=0,role='mid',tail=24,sample}={}){
@@ -114,7 +115,7 @@ function play(type,side,{st='classic',reduced=false,yaw=0,role='mid',tail=24,sam
   for(const c of spec.contacts)if(p<=1&&Math.abs(p-c.p)<.5/n){const legSide=c.leg==='s'?side:-side;f.contact=(f.contact??[]);const fy=S.skillFootYaw(type,c.p,c.leg),q=J(r,legSide<0?'left-ankle':'right-ankle').getWorldQuaternion(new T.Quaternion()),fwd=new T.Vector3(0,0,1).applyQuaternion(q);
    // the boot's real heading relative to the body (toe out + for that leg), to compare with the authored yaw
    let turn=(Math.atan2(fwd.x,fwd.z)-r.root.rotation.y)*legSide;turn-=2*Math.PI*Math.round(turn/(2*Math.PI));
-   f.contact.push({c,fy,turn,err:surfacePoint(r,legSide,c.surface,side,fy).distanceTo(new T.Vector3(ball.x,ball.y,ball.z))});}
+   f.contact.push({c,fy,turn,err:surfacePoint(r,legSide,c.surface,side,fy,S.skillFootTilt(type,c.p,c.leg)).distanceTo(new T.Vector3(ball.x,ball.y,ball.z))});}
   if(sample)sample(r,f);
   frames.push(f);
  }

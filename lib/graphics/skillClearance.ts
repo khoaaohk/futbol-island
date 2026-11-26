@@ -83,12 +83,12 @@ export const CONTACT_WINDOW=[.06,.08] as const;
 export const CONTACT_CARRY=.3;
 /** The touching part may overlap the ball by this much inside its window (a pressed ball); everything else: not at all. */
 export const CONTACT_OVERLAP=.008;
-type ContactLike={p:number;leg:'s'|'o'};
+type ContactLike={p:number;leg:'s'|'o';to?:number};
 /** Bit i set = CLEAR_PARTS[i] may touch the ball at progress p of a keyframed move (`side` = the move's rig side). */
 export function moveContactMask(contacts:readonly ContactLike[],seconds:number,p:number,side:-1|1){
  let mask=0;
  for(let i=0;i<contacts.length;i++){
-  const c=contacts[i];let a=c.p-CONTACT_WINDOW[0]/seconds,b=c.p+CONTACT_WINDOW[1]/seconds;
+  const c=contacts[i];let a=c.p-CONTACT_WINDOW[0]/seconds,b=(c.to??c.p)+CONTACT_WINDOW[1]/seconds;
   for(let k=i+1;k<contacts.length;k++)if(contacts[k].leg===c.leg&&(contacts[k].p-c.p)*seconds<CONTACT_CARRY){b=Math.max(b,contacts[k].p);break;}
   if(p>=a&&p<=b)mask|=1<<((c.leg==='s'?side:-side)<0?0:1);
  }

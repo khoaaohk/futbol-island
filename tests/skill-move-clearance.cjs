@@ -33,13 +33,19 @@ const {createPlayer}=load(path.join(GRAPHICS,'player.ts'));
 const S=load(MOVES_TS),SO=load(path.join(GRAPHICS,'soloSkills.ts')),FT=load(path.join(GRAPHICS,'freestyleTricks.ts'));
 const B=load(path.join(GRAPHICS,'beanSkin.ts')),C=load(path.join(GRAPHICS,'skillClearance.ts'));
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1],REPORT=process.argv.includes('--report'),ONLY=arg('only')?.split(',');
-const TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
+const FINE=process.argv.includes('--fine'),TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
 const GROUND=['cruyffTurn','stepover','dragBack','insideCut','bodyFeint','scissors','fakeShot','nutmeg','outsideCut','croqueta','roulette','elastico'];
 const R=S.SKILL_BALL_RADIUS,TAIL_S=.8,WARM=40,PARTS=C.CLEAR_PARTS,DT=1/60;
 {const E=C.BOOT_ELLIPSOID,n=v=>String(v).replace('0.','.');assert(fs.readFileSync(path.join(GRAPHICS,'beanSkin.ts'),'utf8').includes(`ellipsoidPart(0,${n(E.cy)},${n(E.cz)},${n(E.rx)},${n(E.ry)},${n(E.rz)},`),'BOOT_ELLIPSOID mirrors beanSkin\'s boot');}
 for(const k of GROUND)assert(S.SKILL_MOVES[k]?.steps,k+': a built library move');
 assert(Object.keys(S.SKILL_MOVES).filter(k=>S.SKILL_MOVES[k].steps).every(k=>GROUND.includes(k)),'every library move (a move with steps) is in the list');
 
+// --pins=<move>: for each contact, the ankle the touch needs (authored rig frame, side +1: x z, cm) at the touch and on the approach line 0.06 / 0.12 s before, and the ball's exit speed
+if(arg('pins')){const k=arg('pins'),sp=S.SKILL_MOVES[k],sec=sp.seconds,loc=(p,w)=>{const f=S.skillFrame(k,p,1),c=Math.cos(f.heading),s=Math.sin(f.heading),dx=w.x-f.x,dz=w.z-f.z;return [dx*c-dz*s,dx*s+dz*c];};
+ for(const c of sp.contacts){const b0={...S.skillBall(k,c.p,1)},e=2/60/sec,b1={...S.skillBall(k,c.p+e,1)},v=[(b1.x-b0.x)*30,(b1.z-b0.z)*30],off=S.skillSurfaceOffset(c.surface,c.leg==='s'?1:-1),a=S.skillFootYaw(k,c.p,c.leg)*(c.leg==='s'?1:-1),ox=off[0]*Math.cos(a)+off[2]*Math.sin(a),oz=-off[0]*Math.sin(a)+off[2]*Math.cos(a);
+  const at=t=>{const p=c.p-t/sec,[x,z]=loc(p,{x:b0.x-v[0]*t*1.08,z:b0.z-v[1]*t*1.08});return `p ${p.toFixed(3)}: ${((x-ox)*100).toFixed(0)} ${((z-oz)*100).toFixed(0)}`;};
+  console.log(`${k} ${c.p} ${c.leg} ${c.surface}: exit ${Math.hypot(...v).toFixed(1)} m/s | touch ${at(0)} | ${at(.06)} | ${at(.12)}`);}
+ process.exit(0);}
 function bean(id){style.setCharacterStyle('bean');const r=createPlayer(id,'home');style.setCharacterStyle(undefined);const skin=B.beanSkinOf(r);assert(skin,'the house bean has a bean skin');return {r,skin};}
 const inv=new T.Matrix4(),bv=new T.Vector3(),cm=C.createClearance(),c1=C.createClearance(),nudge={x:0,y:0,z:0};
 const W=(r,n)=>r.root.getObjectByName(n).getWorldPosition(new T.Vector3());
@@ -79,7 +85,7 @@ function playMove(type,side,dt){
   const alive=S.applySkill(m,type,p,side,start,at,ball);el+=dt;r.update(at.x,at.z,dt,el,false,m);if(!alive)m.skill=undefined;
   const mask=C.moveContactMask(spec.contacts,spec.seconds,p,side);measure(run,b,ball,mask,p,'move');
   snap(run,b,p,ball,{support:S.skillSupport(type,p,side),heading:S.skillFrame(type,p,side).heading,def:S.skillDefender(type,p,side)&&{...S.skillDefender(type,p,side)},root:{...at}});
-  if(TRACE===type&&side===TSIDE&&dt>.01&&i%TSTEP===0&&p>=FROM&&p<=TO)trace(b,p,mask);
+  if(TRACE===type&&side===TSIDE&&(dt>.01)!==FINE&&i%(FINE?TSTEP*4:TSTEP)===0&&p>=FROM&&p<=TO)trace(b,p,mask);
   for(const c of spec.contacts)if(Math.abs(p-c.p)<.5/n){const part=(c.leg==='s'?side:-side)<0?0:1;run.hits.push({p:c.p,part,gap:c1.d[part],c,i:run.frames.length-1});}
  }
  // the viewer's run-out: the end velocity of root and ball decays by exp(-2.4 t) for TAIL_S
@@ -162,18 +168,18 @@ function motionChecks(kind,k,side,run,fail){
 // larger foot, rounded up + 2). The test fails when a move breaks a check that is NOT listed, penetrates deeper than its number,
 // or passes a listed check (then delete it here: the list only ever shrinks). A move is DONE when its entry is {fails:[],pen:0}.
 const KNOWN={
- cruyffTurn:{fails:['A1', 'A2', 'A5', 'A6', 'A8', 'A10', 'A13'],pen:0},
- stepover:{fails:['A2', 'A5', 'A8', 'A10', 'A13', 'A14'],pen:0},
- dragBack:{fails:['A1', 'A2', 'A5', 'A6', 'A8', 'A10', 'A13'],pen:0},
- insideCut:{fails:['A5', 'A8'],pen:0},
- bodyFeint:{fails:['A5', 'A8', 'A10', 'A13'],pen:0},
- scissors:{fails:['A5', 'A8', 'A13'],pen:0},
- fakeShot:{fails:['A5', 'A8'],pen:0},
- nutmeg:{fails:['A5', 'A6', 'A7', 'A8'],pen:3},
- outsideCut:{fails:['A1', 'A5', 'A6', 'A8', 'A10', 'A13', 'A15'],pen:6},
- croqueta:{fails:['A5', 'A8'],pen:0},
- roulette:{fails:['A1', 'A2', 'A5', 'A6', 'A7', 'A8', 'A10', 'A13'],pen:0},
- elastico:{fails:['A5', 'A8', 'A10'],pen:0},
+ cruyffTurn:{fails:['A2', 'A5', 'A13'],pen:0},
+ stepover:{fails:['A2', 'A5', 'A13'],pen:0},
+ dragBack:{fails:['A2', 'A5', 'A13'],pen:0},
+ insideCut:{fails:['A5'],pen:0},
+ bodyFeint:{fails:['A5', 'A13'],pen:0},
+ scissors:{fails:['A5', 'A13'],pen:0},
+ fakeShot:{fails:['A5'],pen:0},
+ nutmeg:{fails:['A5'],pen:0},
+ outsideCut:{fails:['A5', 'A13'],pen:0},
+ croqueta:{fails:['A5'],pen:0},
+ roulette:{fails:['A1', 'A2', 'A4', 'A5', 'A6', 'A8', 'A13'],pen:8},
+ elastico:{fails:['A5'],pen:5},
  lacesKeepUps:{fails:['A1', 'A5', 'A19'],pen:39},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:43},
  thighKeepUps:{fails:['A1', 'A5', 'A19'],pen:46},

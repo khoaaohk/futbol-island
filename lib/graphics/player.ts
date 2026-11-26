@@ -759,15 +759,15 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   //    frame for frame; a jump becomes a quick step of a few frames. Only skill moves run it; ordinary play never enters here.
   // 2. Ball clearance. A free boot is pushed out of the move's ball (skillMoves' clearBoot) as it will be DRAWN: the target
   //    before the follow (so the follow smooths the push), the shown boot after it.
-  const bootP=[new T.Vector3(),new T.Vector3()],bootV=[new T.Vector3(),new T.Vector3()],bootT=[new T.Vector3(),new T.Vector3()],bootS=[0,0],bootOn=[false,false],fixV=new T.Vector3(),BOOT_A=220;
-  const clearShown=(index:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number)=>{
+  const bootP=[new T.Vector3(),new T.Vector3()],bootV=[new T.Vector3(),new T.Vector3()],bootT=[new T.Vector3(),new T.Vector3()],bootS=[0,0],bootOn=[false,false],fixV=new T.Vector3(),BOOT_A=220,soleP=[0,0],soleR=[0,0]; // soleP / soleR: the pitch and roll each boot was last drawn with (the surface a touch uses turns with them)
+  const clearShown=(index:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,drive:boolean)=>{
     const wx=(fixV.x-x)/ws,wz=(fixV.z-z)/ws;
-    if(skill.clearBoot(index,wx*cosYaw-wz*sinYaw,fixV.y,wx*sinYaw+wz*cosYaw,bootYaw,lag)){fixV.x=x+(SKILL_FIX.x*cosYaw+SKILL_FIX.z*sinYaw)*ws;fixV.y=SKILL_FIX.y;fixV.z=z+(SKILL_FIX.z*cosYaw-SKILL_FIX.x*sinYaw)*ws;return true;}
+    if(skill.clearBoot(index,wx*cosYaw-wz*sinYaw,fixV.y,wx*sinYaw+wz*cosYaw,bootYaw,lag,drive,soleP[index],soleR[index])){fixV.x=x+(SKILL_FIX.x*cosYaw+SKILL_FIX.z*sinYaw)*ws;fixV.y=SKILL_FIX.y;fixV.z=z+(SKILL_FIX.z*cosYaw-SKILL_FIX.x*sinYaw)*ws;return true;}
     return false;
   };
   const skillBoot=(index:number,nx:number,ny:number,nz:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,dt:number,reset:boolean,locked:boolean,live:boolean,owned:boolean)=>{
     const p=bootP[index],v=bootV[index],tp=bootT[index];
-    fixV.set(nx,ny,nz);if(!locked&&live&&clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag))owned=true; // a gait boot the ball pushes aside is followed too (a step, not a jump)
+    fixV.set(nx,ny,nz);if(!locked&&live&&clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag,true))owned=true; // a gait boot the ball pushes aside is followed too (a step, not a jump)
     if(reset||dt<=0||!owned&&!bootOn[index]){bootOn[index]=false;return;}
     // the follow runs on a leg the move holds (a keyed leg, or its weight-bearing boot) and until it has handed the boot back
     if(!bootOn[index]){bootOn[index]=true;p.copy(shownFeet[index]).addScaledVector(footVelocity[index],dt);v.copy(footVelocity[index]);tp.copy(fixV);bootS[index]=v.length();}
@@ -783,7 +783,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     }
     // a boot travelling fast is in the air (2 to 4 m/s: up to 2.5 cm), never skimming the grass
     fixV.copy(p);{const low=.075+(locked?0:.025*smooth((Math.hypot(v.x,v.z)/ws-2)/2));if(fixV.y<low)fixV.y=low;}
-    if(!locked&&live)clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag);
+    if(!locked&&live)clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag,false);
   };
   // Readable intent (pass puzzle): the "to me!" call, one-shot reactions and the torso squash spring.
   // All of it idles at zero cost when the host never sets the fields.
@@ -1878,7 +1878,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // Retain deliberate toe pitch and leave striking/receiving and special action feet alone.
       if(lateralSolve&&motion?.shotStep===undefined&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat){
         const solePitch=(lockWeight>0?0:stance?0:-.12*swing*effort)+toe;
-        const freeAnkle=lockWeight===0&&!stance&&shownFeet[index].y>.13&&!reduced;
+        const freeAnkle=lockWeight===0&&!stance&&shownFeet[index].y>.13&&!reduced;soleP[index]=solePitch;soleR[index]=reactRoll;
         let soleYaw=openingSide*opening*.25+side*(.045+.1*compact);
         if(FEET){
           // A planted boot keeps its WORLD heading while the body turns over it (no spin on the spot; it gives at ±.7 rad);
