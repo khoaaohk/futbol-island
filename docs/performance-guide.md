@@ -7158,3 +7158,12 @@ Presentation only: no input, gameplay, network or relay change; no new mesh, dra
   the rig is frame-identical to the previous parity fixture.
 - **Move viewer download:** the look tables moved to `lib/town/customizationLooks.ts` (no unlock imports) so the on-tap viewer
   no longer pulls ball-hunt and fishing data; see the bean-feet handoff for the measured size.
+
+## Nov 26 2026: Bean maths phase 1 (branch `bean-math`, local, not deployed)
+
+Presentation only, behind `?math=0` (`setBeanMath`): lean and bank from one filtered root acceleration, Froude-scaled gait, capture-point stop sizing, an exact second-order head follower, spline skill keys and inertialized ride / parachute / swim switches (`lib/graphics/beanMath.ts`, hooks in `lib/graphics/player.ts`).
+
+- Work added per posed near rig per frame: 4 `exp`, 2 `atan2`, 2 `tanh`, 1 `pow`, about 6 `sqrt`, 15 quaternion copies (60 float stores). The switch blend (15 slerps) runs only for 0.22 s after a pose-source switch. Reduced / far / sampled rigs skip all of it (`mathEnd(false)`, filters reset).
+- `update()` stays in V8's optimising tier (`tests/rig-optimizable.cjs` passes): the passes are their own closures and pass doubles through one `Float64Array(48)` per rig. The first attempt pushed `update()` past the 60 KB bytecode limit; keep new terms out of its top-level body.
+- Measured in Node (Mac under load, 30 rigs, `bean-math/tmp/measure.cjs bench`): 9.3 to 11.2 us per rig with the switch off, 10.0 to 11.1 us on: inside the noise, under +1 us.
+- Tradeoff, not hidden: the sampled allocation per update rose from about 6.0 to 6.3 KB to about 6.6 to 7.0 KB (V8 inlining budget in `update()`, not objects created by the new code). Not measured on a phone; no thermal claim.
