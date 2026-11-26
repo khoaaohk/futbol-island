@@ -146,7 +146,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   rep:clip(ladderRep,st(ladderRep.seconds,[
    [0,'Get the ball up','Flick the ball up with your toe, a little higher than for a foot touch. You can also drop it from your hands.',.78],
    [1.1,'Thigh first','The ball drops at waist height, so meet it on the flat top of your thigh. A small lift is enough.',1.2],
-   [1.7,'Then the foot','Let it fall below your knee and tap it with the laces of the same leg, a bit higher, back to thigh height.',1.8],
+   [1.7,'Then the foot','Let it fall below your knee and tap it with the laces of the same leg, a bit harder, so it rises again for a thigh touch.',1.8],
    [2.25,'Switch legs','Now the same pair on your other leg: thigh, then foot. Put each foot down after its touch.',2.4],
    [3.4,'One more pair','Thigh, then laces again. High ball: thigh. Low ball: foot.',3.5],
    [4.5,'Low to finish','One small touch on each foot brings the ball down low and under control.',4.62],

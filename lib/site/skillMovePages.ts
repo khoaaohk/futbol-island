@@ -89,7 +89,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['you want your weak foot to catch up.','quieres que tu pierna menos hábil mejore.']},
  {slug:'thigh-keep-ups',move:null,solo:'thighKeepUps',name:'Thigh keep-ups',es:'Dominadas con el muslo',level:'beginner',group:'juggling',status:'built',
   use:['a ball drops to you at waist height.','te cae un balón a la altura de la cintura.']},
- {slug:'foot-thigh-ladder',move:null,trick:'thighFoot',name:'Foot-thigh ladder',es:'Escalera pie-muslo',level:'intermediate',group:'juggling',status:'next',
+ {slug:'foot-thigh-ladder',move:null,solo:'footThighLadder',name:'Foot-thigh ladder',es:'Escalera pie-muslo',level:'intermediate',group:'juggling',status:'built',
   use:['you want to pick the right surface for the height.','quieres elegir la superficie según la altura.']},
  {slug:'toe-stall',move:null,trick:'toeStall',name:'Toe stall',es:'Parar el balón en el pie',level:'intermediate',group:'juggling',status:'next',
   use:['you want to kill a dropping ball dead.','quieres dejar muerto un balón que cae.']},

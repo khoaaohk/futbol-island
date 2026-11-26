@@ -84,7 +84,7 @@ const thigh:MovePage={
  history:[],sources:[],
  links:[
   {path:P('alternating-keep-ups'),name:'Alternating-feet keep-ups',line:'The rung before: one touch on each foot.'},
-  {path:P('around-the-world'),name:'Around the world',line:'A hard trick for when your keep-ups are steady.'},
+  {path:P('foot-thigh-ladder'),name:'Foot-thigh ladder',line:'The next rung: thigh, then foot, on both legs.'},
   {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Use the same touch to bring a high ball down.'},
   FIRST_TOUCH,CHALLENGE,GAME],
  play:{line:'On Futbol Island your player traps a dropping ball on the thigh in sky keep-ups, and the Juggle with me emote has a knee count you play with a friend.',
@@ -142,4 +142,29 @@ const alt:MovePage={
   where:'Walk with your ball and press Juggle ball: watch your player touch with one foot, then the other. Then walk to the freestyle court and watch Zuri. The line under her name says KEEP-UPS while she swaps feet.'},
  poster:{src:'/moves/alternating-keep-ups/poster.webp',width:1280,height:800,alt:'A bean player taps the ball up with one foot and then the other, with a line showing how high the ball goes'},
 };
-export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt];
+const ladder:MovePage={
+ slug:'foot-thigh-ladder',move:null,solo:'footThighLadder',path:P('foot-thigh-ladder'),name:'Foot-thigh ladder',
+ title:'Foot-Thigh Juggling Ladder: Pick the Right Surface, for Kids',
+ h1:'How to juggle foot to thigh',
+ desc:'The foot-thigh juggling ladder for kids: thigh for a high ball, laces for a low one, then switch legs. Seven steps in 3D, a touch counter and a counting drill.',
+ answer:'To juggle foot to thigh, meet a ball that drops at waist height on the flat top of your thigh, and a ball that drops below your knee on your laces. Give the laces touch a little more lift so the ball rises high enough for a thigh touch, then switch legs: thigh, foot, other thigh, other foot. The height of the ball tells you which surface to use.',
+ facts:{who:'',foot:'Thigh and laces, both legs',best:'Your laces and thigh keep-ups are steady'},
+ when:{intro:'The ladder trains one real match decision: which part of your body should meet this ball? A pass that drops at waist height is a thigh ball; one that drops near your feet is a foot ball. Here you make that choice many times a minute. It is control practice, not a trick to beat a defender.',
+  items:['When you can do about 10 laces keep-ups and 5 thigh keep-ups. The ladder joins them.','To practise for passes that arrive at different heights, like goal kicks, throw-ins and long balls that bounce.','To train both legs. The ladder goes thigh, foot on one leg, then thigh, foot on the other.','To learn to change the strength of a touch: the thigh only needs a small lift, the foot a slightly bigger one.','Coaches keep heading out of practice until about age 11, so this ladder stops at the thigh. Older players can add the head later.']},
+ mistakes:['Using the foot for every ball. If the ball is at waist height, your foot has to reach too high. Lift the thigh instead.','Using the knee for a low ball. A ball below your knee belongs to the foot. Do not bend down to reach it with the thigh.','The same touch on both surfaces. The thigh needs a small lift; the laces need a bit more to send the ball back up to thigh height.','Forgetting to switch legs. Thigh and foot on one side, then the other. Count each side so the weaker one gets its turn.','Thigh pointing down. Lift the knee until the thigh is flat, or the ball rolls off toward your knee.'],
+ drill:{name:'Call the surface',setup:'Two players and one ball inside a square of four cones, about three big steps wide. One player throws, the other juggles.',
+  steps:['The thrower tosses the ball gently, sometimes to waist height, sometimes to knee height. The juggler calls "thigh" or "foot" before touching it.','One touch on the surface you called, then catch. Ten throws each, then swap jobs.','Now no thrower: start with a flick or a drop, then thigh, foot, catch. Then thigh, foot, other thigh, other foot, catch.','Count your best ladder without a catch. Aim for 4 touches, then 8, then 12, and write the number down.'],
+  coach:'Listen for the call before the touch. A player who calls early has read the height of the ball, which is the real skill here.',
+  map:square([{x:214,y:64,t:'Cone square',big:true},{x:214,y:80,t:'3 steps wide'},{x:166,y:126,t:'You',big:true},{x:30,y:84,t:'Waist: thigh'},{x:30,y:100,t:'Low: foot'},{x:30,y:150,t:'4, then 8,'},{x:30,y:166,t:'then 12'}],
+   'Drill set-up: a square of four cones with the player in the middle and the ball in front. An arrow shows the ball going up from the foot to thigh height.')},
+ history:[],sources:[],
+ links:[
+  {path:P('thigh-keep-ups'),name:'Thigh keep-ups',line:'The rung before: the thigh on its own.'},
+  {path:P('around-the-world'),name:'Around the world',line:'A hard trick for when your keep-ups are steady.'},
+  {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Bring a high ball down with the same touch.'},
+  FIRST_TOUCH,CHALLENGE,GAME],
+ play:{line:'On Futbol Island the Juggle ball button climbs the same ladder: two touches on the feet, then two on the thighs. On the freestyle court, Kei plays a thigh-and-foot trick.',
+  where:'Walk with your ball and press Juggle ball, and watch your player go from the feet to the thighs. Then walk to the freestyle court and watch Kei. The line under his name says THIGH–FOOT COMBO while he plays it.'},
+ poster:{src:'/moves/foot-thigh-ladder/poster.webp',width:1280,height:800,alt:'A bean player bounces the ball off a flat thigh and then the laces, with a line showing how high the ball goes'},
+};
+export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder];
