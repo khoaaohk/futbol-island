@@ -328,28 +328,37 @@ const MOVES:Record<SkillMove,MoveDef>={
     heading:[0,0,.55,0,.85,-.3,1,-.3],travelX:[0,0,.28,.02,.5,.2,.6,.18,1.25,-.675],travelZ:[0,0,.28,.12,.5,.2,.6,.24,1.25,.89],
     ball:[[0,.16,R,.5,'l'],[.28,.2,R,.68,'l'],[.5,.46,R,.8,'l'],[1,-.54,R,1.51,'h']],squash:[[.28,.5],[.5,.8]],
   },
-  // Roulette (Marseille turn): sole drag, spin with the back to the defender, the other sole drags it on round.
+  // Roulette (Marseille turn; re-authored in polish 5): the sole of the foot nearest the defender (the OTHER rig leg) stops the
+  // ball and drags it back while the body starts to spin away over the planted active foot; that sole comes off and plants
+  // beyond the ball (back to the defender, the ball under the body); the spin goes on over it and the sole of the ACTIVE foot
+  // takes the ball and rolls it on the way he was going. Two half-turns with the weight swap between them (A6), 1.1 s of spin.
   roulette:{
-    spec:{label:'Roulette',group:'dribble',seconds:1.3,phases:[.12,.62,.8],contacts:[{p:.26,leg:'s',surface:'sole',to:.33},{p:.52,leg:'o',surface:'sole',to:.55}],priority:3,ball:true,
+    spec:{label:'Roulette',group:'dribble',seconds:2,phases:[.2,.66,.82],contacts:[{p:.25,leg:'o',surface:'sole',to:.32},{p:.56,leg:'s',surface:'sole',to:.64}],priority:3,ball:true,
       teach:'Keep your body between the ball and the defender while you spin round.',
       history:'Zinedine Zidane and Diego Maradona made the roulette (Marseille turn) famous.',
       trigger:'A defender coming in from the side.',
       steps:[
-        {p:0,name:'Dribble in close',say:'Dribble toward the defender who is closing you down, the ball close in front of your kicking foot.',show:.08},
-        {p:.2,name:'Sole on top',say:'Lift your kicking foot and put the sole on top of the ball. Your body starts to turn, away from the defender.',show:.26},
-        {p:.32,name:'Spin on the ball',say:'Keep turning on your other foot while the sole rolls the ball round with you. Your shoulder, then your back, turns to the defender.',show:.4},
-        {p:.46,name:'Other sole on top',say:'Halfway round, with your back to the defender, your other foot comes over the ball and its sole rolls it on, round with you.',show:.53},
-        {p:.62,name:'Finish the spin',say:'Keep spinning until you face forward again. The ball is in front of you and the defender is behind your shoulder.',show:.7},
-        {p:.76,name:'Go past',say:'Push the ball on and sprint past, before the defender can turn round.',show:.9},
+        {p:0,name:'Dribble in close',say:'Dribble toward the defender who is closing you down, the ball close in front of you. Plant your kicking foot beside the ball.',show:.1},
+        {p:.18,name:'Sole on top',say:'Put the sole of your other foot flat on top of the ball and stop it. This is the foot nearest the defender.',show:.25},
+        {p:.26,name:'Drag back and turn',say:'Drag the ball back toward you with that sole and start to spin away from the defender. Your shoulder turns to them first, then your back.',show:.31},
+        {p:.34,name:'Step over the ball',say:'Lift the foot off the ball and step it down on the far side. Now you stand over the ball with your back to the defender, who cannot reach it.',show:.45},
+        {p:.5,name:'Other sole rolls it on',say:'Keep spinning. The sole of your kicking foot comes down on top of the ball and rolls it on, the way you were going.',show:.6},
+        {p:.66,name:'Finish and go',say:'Finish the turn until you face forward again, with the defender behind your shoulder. Push off and sprint after the ball.',show:.8},
       ]},
-    hold:[0,1,.335,1,.355,-1,.64,-1,.67,1,.78,1,.82,0],
-    s:{w:[0,0,.05,0,.11,1,.4,1,.46,0],x:[.09,.12,.26,PIN,.335,.14],z:[.09,.05,.26,PIN,.335,-.06],lift:[.09,0,.2,.4,.26,PIN,.3,.2,.335,0],toe:[.09,0,.2,-.3,.34,0]},
-    o:{w:[.335,0,.385,1,.7,1,.78,0],x:[.355,-.12,.52,PIN,.64,-.14],z:[.355,0,.52,PIN,.64,.1],lift:[.355,0,.45,.36,.52,PIN,.59,.28,.66,0],toe:[.355,0,.45,-.3,.6,0]},
-    body:{pelvisDrop:[0,0,.2,.06,.6,.07,1,0],torsoPitch:[0,.05,.3,.1,.6,.1,1,.05],headPitch:[0,.3,.6,.3,.8,.05,1,0],torsoRoll:[0,0,.3,-.08,.6,.06,1,0]},
-    armS:{w:[0,0,.12,1,.8,1,.95,0],sx:[0,0,.3,-.2,.6,.1],sz:[0,.2,.3,.95,.6,.8,.8,.3],el:[0,-.5,.3,-.4,.8,-.9]},
-    armO:{w:[0,0,.12,1,.8,1,.95,0],sx:[0,0,.3,.1,.6,-.2],sz:[0,.2,.3,.8,.6,.95,.8,.3],el:[0,-.5,.3,-.4,.8,-.9]},
-    heading:[0,0,.14,0,.26,.5,.4,2.3,.52,3.7,.64,5.4,.76,6.2832,1,6.2832],travelX:[0,0,.2,0,.52,.2,.76,.4,1,.5],travelZ:[0,0,.26,.14,.52,.1,.76,.24,1,.74],
-    ball:[[0,.1,R,.44,'l'],[.26,.1,R,.5,'l'],[.34,.17,R,.4,'l'],[.52,.3,R,.3,'l'],[1,0,R,.8,'h',0,1]],squash:[[.26,-.6],[.52,-.6]],
+    // weight: the other foot (start) -> the active foot steps down beside the ball (.15) and carries the first half-turn -> the
+    // other foot lands beyond the ball (.46, the turn rate is zero there) and carries the second -> the active foot's first stride (.79)
+    hold:[0,1,.1,1,.12,-1,.45,-1,.47,1,.78,1,.8,-1,.94,-1,.98,0],
+    s:{w:[0,0,.01,0,.04,1,.9,1,.96,0],x:[.01,.12,.1,.12,.47,.11,.52,.2,.56,PIN,.65,-.04,.7,.1,.76,.14],z:[.01,0,.1,.32,.47,.17,.52,.2,.56,PIN,.65,.29,.7,.32,.76,.3],
+      lift:[.01,0,.055,.09,.1,0,.47,0,.52,.36,.56,PIN,.65,.4,.7,.22,.76,0],toe:[.01,0,.055,.15,.1,0,.47,0,.52,.1,.66,.1,.76,0]},
+    o:{w:[.1,0,.14,1,.8,1,.84,1,.94,1,1,0],x:[.12,-.12,.2,-.17,.25,PIN,.33,-.25,.39,-.24,.44,-.21,.8,-.06,.9,-.12],z:[.12,-.13,.2,.12,.25,PIN,.33,-.03,.39,-.02,.44,0,.8,-.26,.9,.1,1,.3],
+      lift:[.12,0,.2,.42,.25,PIN,.33,.4,.39,.2,.44,0,.8,0,.88,.1,.96,.02],toe:[.12,0,.22,.1,.34,.1,.44,0]},
+    body:{pelvisDrop:[0,0,.2,.07,.5,.09,.8,.06,1,0],torsoPitch:[0,.06,.25,.12,.4,.06,.52,.08,.64,.16,.81,.14,1,.22],headPitch:[0,.3,.25,.4,.64,.35,.8,.1,1,0],
+      // shoulders and head lead each half-turn (+ = the way he spins)
+      torsoYaw:[0,0,.22,.1,.34,.3,.46,.1,.56,.3,.7,.1,.81,0],headYaw:[0,0,.3,.4,.46,.15,.6,.45,.78,0],torsoRoll:[0,0,.26,0,.4,.16,.5,.06,.64,.08,.81,0]},
+    armS:{w:[0,0,.12,1,.84,1,.97,0],sx:[0,0,.3,-.2,.6,.1],sz:[0,.2,.3,.9,.64,.8,.84,.3],el:[0,-.5,.3,-.4,.84,-.9]},
+    armO:{w:[0,0,.12,1,.84,1,.97,0],sx:[0,0,.3,.1,.6,-.2],sz:[0,.2,.3,.8,.64,.9,.84,.3],el:[0,-.5,.3,-.4,.84,-.9]},
+    heading:[0,0,.24,0,.46,2.3562,.81,6.2832,1,6.2832],travelX:[0,0,.24,.03,.46,.1,.64,.17,.81,.3,1.25,-.03],travelZ:[0,0,.24,.27,.46,.62,.64,.85,.81,1.04,1.2,2.3],
+    ball:[[0,-.19,R,.42,'o'],[.25,-.19,R,.72,'s'],[.32,-.16,R,.52,'o'],[.56,-.14,R,.47,'l'],[.6,-.19,R,.57,'l'],[.64,-.2,R,.72,'l'],[1,.05,R,2.44,'h']],squash:[[.25,-.4],[.56,-.4]],
   },
   // Rainbow flick (lambreta): the ball is trapped behind the active heel, the other boot rolls it up the back of the
   // active calf, then the active heel flicks it up and over the head; land, look up and run on to it.
@@ -798,7 +807,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // presses you close from the front, on the side away from the spin, and stabs a foot at the ball as the sole takes it; the
   // spin puts the attacker's back between them and the ball, then the attacker comes out on the other side and goes past; the
   // defender turns late and chases.
-  roulette:{keys:[[0,-.3,1.65,PI,'set'],[.16,-.28,1.22,PI,'set'],[.3,-.28,1.14,PI-.15,'lunge'],[.46,-.28,1.12,PI-.2,'lunge'],[.62,-.3,1.1,PI-.4,'set'],[.82,-.32,1.12,PI-1,'chase'],[1,-.3,1.25,PI-1.35,'chase']]},
+  roulette:{keys:[[0,-.5,1.95,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.76,1.1,PI-1.6,'chase'],[1,-.7,1.3,PI-2.6,'chase']]},
   // square on and close: leans with the outside touch (weight to +x, the way the ball goes first), the inside touch snaps
   // the ball back the other way; the defender turns late and chases across.
   elastico:{keys:[[0,0,1.6,PI,'set'],[.2,.05,1.45,PI,'set'],[.36,.45,1.34,PI-.05,'lean+'],[.5,.65,1.32,PI,'lean+'],[.62,.62,1.36,PI+.4,'set'],[.82,.5,1.42,PI+1.1,'chase'],[1,.4,1.45,PI+1.3,'chase']]},

@@ -186,7 +186,7 @@ const KNOWN={
  nutmeg:{fails:['A5'],pen:0},
  outsideCut:{fails:['A5', 'A13'],pen:0},
  croqueta:{fails:['A5'],pen:0},
- roulette:{fails:['A1', 'A2', 'A4', 'A5', 'A6', 'A8', 'A13'],pen:12},
+ roulette:{fails:['A5'],pen:0},
  elastico:{fails:['A5'],pen:4},
  lacesKeepUps:{fails:['A1', 'A5', 'A19'],pen:39},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:43},
