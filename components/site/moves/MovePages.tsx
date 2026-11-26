@@ -157,7 +157,7 @@ export function MovesHubView({lang}:{lang:Lang}){
  return <>
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={es?esLd(ld):ld}/>
-  <Intro top cta={false} toc={false} rail={rail} onward={{play:{href:PLAY_PATH,label:es?'Pruébalos en el juego':'Try them in the game'},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}} crumbs={crumbs} h1={H.h1} lead={H.lead} facts={facts}/>
+  <Intro top cta={false} toc={false} names={false} rail={rail} onward={{play:{href:PLAY_PATH,label:es?'Pruébalos en el juego':'Try them in the game'}}} crumbs={crumbs} h1={H.h1} lead={H.lead} facts={facts}/>
   <Section id="what" title={w.title}>{w.p.map(x=><p key={x.slice(0,16)}>{x}</p>)}<Bullets items={w.items}/></Section>
   {start.length>0&&<Section id="start-here" title={w.start}><p>{w.startLine}</p>
    <ol className={m.path}>{start.map(c=><li key={c.slug}><a href={inLang(movePath(c.slug),lang)}><span className={m.moveName}>{moveName(c,lang)}</span><span className={m.moveUse}>{t.useWhen} {c.use[es?1:0]}</span></a></li>)}</ol></Section>}
