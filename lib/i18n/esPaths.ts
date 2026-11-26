@@ -46,10 +46,15 @@ export const ES_QUIZ_SLUGS:Readonly<Record<string,string>>={'soccer-rules-quiz':
  'womens-world-cup-quiz':'quiz-del-mundial-femenino'};
 const QZ='/learn/quizzes';
 export const ES_QUIZ_PAGES:readonly string[]=[QZ,...Object.keys(ES_QUIZ_SLUGS).map(s=>`${QZ}/${s}`)];
+/** The skill-moves library (Nov 26 2026; lib/site/skillMovePages.ts, words in lib/i18n/es/skillMoves.ts): the hub and each move
+    with a Spanish record. Kept as plain slugs here (no imports); tests/skill-move-pages.cjs checks it against both data files. */
+export const ES_MOVE_SLUGS=['cruyff-turn'] as const;
+const MV='/learn/soccer-skill-moves';
+export const ES_MOVE_PAGES:readonly string[]=[MV,...ES_MOVE_SLUGS.map(s=>`${MV}/${s}`)];
 /** English paths with a Spanish page. */
 /** Nov 20 2026: the Library (lib/site/library.ts), the hub of hubs. */
 export const ES_LIBRARY='/library';
-export const ES_PAGES:readonly string[]=['/',ES_LIBRARY,'/about','/about/how-we-check-facts',R,...ES_RULE_SLUGS.map(s=>`${R}/${s}`),T,...ES_TERM_SLUGS.map(s=>`${T}/${s}`),P,...ES_POSITION_SLUGS.map(s=>`${P}/${s}`),...ROUND2,...ES_LESSON_PAGES,...ES_HUB_PAGES,...ES_TOOL_PAGES,...ROUNDC,...ROUNDE,...ES_QUIZ_PAGES];
+export const ES_PAGES:readonly string[]=['/',ES_LIBRARY,'/about','/about/how-we-check-facts',R,...ES_RULE_SLUGS.map(s=>`${R}/${s}`),T,...ES_TERM_SLUGS.map(s=>`${T}/${s}`),P,...ES_POSITION_SLUGS.map(s=>`${P}/${s}`),...ROUND2,...ES_LESSON_PAGES,...ES_HUB_PAGES,...ES_TOOL_PAGES,...ROUNDC,...ROUNDE,...ES_QUIZ_PAGES,...ES_MOVE_PAGES];
 const SET=new Set(ES_PAGES);
 export const hasEs=(enPath:string)=>SET.has(enPath);
 /** Round 4D: the one exception to "English slug kept": a Spanish page with its own slug, because Spanish coaches search for

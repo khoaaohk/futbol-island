@@ -17,6 +17,7 @@ import {libraryEsRoute} from './pages/LibraryEs';
 import {gamesEsRoute} from './pages/GamesEs';
 import {booksEsRoute} from './pages/BooksEs';
 import {quizzesEsRoute} from './pages/QuizzesEs';
+import {movesEsRoute} from './pages/MovesEs';
 import {PositionEsPage,PositionsHubEsPage,RuleEsPage,RulesHubEsPage,TermEsPage,TermsHubEsPage} from './pages/GuidesEs';
 /**
  * The Spanish route table: English path -> metadata + page. Only paths in lib/i18n/esPaths.ts ES_PAGES resolve, so the language
@@ -56,5 +57,5 @@ export function esRoute(enPath:string):EsRoute|null{
   return {meta:()=>esMeta(t.title,t.desc,enPath,{url:diagramUrl(t.picture),alt:`Diagrama: ${t.name.toLowerCase()} en el fútbol`}),render:()=><TermEsPage t={t}/>};}
  if(enPath.startsWith(P)){const p=esPosition(enPath.slice(P.length));if(!p)return null;
   return {meta:()=>esMeta(p.title,p.desc,enPath,{url:positionImage(p.slug),alt:`Diagrama de dónde juega: ${p.name.toLowerCase()}`}),render:()=><PositionEsPage p={p}/>};}
- return lessonsEsRoute(enPath)??hubsEsRoute(enPath)??toolsEsRoute(enPath)??libraryEsRoute(enPath)??gamesEsRoute(enPath)??booksEsRoute(enPath)??quizzesEsRoute(enPath);/* round D families, round E games and books (each file owns its paths) */
+ return lessonsEsRoute(enPath)??hubsEsRoute(enPath)??toolsEsRoute(enPath)??libraryEsRoute(enPath)??gamesEsRoute(enPath)??booksEsRoute(enPath)??quizzesEsRoute(enPath)??movesEsRoute(enPath);/* round D families, round E games and books (each file owns its paths) */
 }

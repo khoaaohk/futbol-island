@@ -79,3 +79,38 @@
 @media(max-width:640px){.drill{grid-template-columns:minmax(0,1fr)}}
 .tryBox{display:grid;gap:var(--s2);padding:var(--pad-box);border-radius:var(--r-lg);background:var(--surface)}
 .tryBox p{margin:0}
+
+/* The hub (Nov 26 2026): move cards with a still from the viewer (no 3D on the hub: heat), the level chips, the beginner path and the
+   level filter. Surfaces step in tone (paper on surface), no shadows at rest; chip and button text centred (check:ui-align). */
+.moveGrid{list-style:none;padding:0!important;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--s3)}
+.moveCard{margin:0!important}
+.moveCard[hidden],.group[hidden]{display:none}
+.moveGrid a.moveLink{display:grid;gap:8px;height:100%;padding:10px 10px 16px;box-sizing:border-box;border-radius:var(--r-lg);background:var(--surface);color:var(--ink);text-decoration:none;transition:background-color .16s,translate .16s}
+.moveLink img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-md);background:#cfe3dc;margin-bottom:4px}
+@media(hover:hover){.moveLink:hover{background:color-mix(in srgb,var(--gold) 22%,var(--surface));translate:0 -2px}}
+.moveLink:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+.moveName{font-size:var(--t-h3);line-height:1.2;font-weight:800;padding:0 6px}
+.moveUse{font-size:var(--t-cap);line-height:1.4;color:var(--ink);padding:0 6px}
+.moveLink .chip{margin-left:6px}
+.chip{display:inline-flex;align-items:center;justify-content:center;justify-self:start;box-sizing:border-box;min-height:26px;padding:0 12px;border-radius:999px;font:800 13px/1 var(--sans);background:#d7ead0;color:#1f4a2c}
+.chip[data-level=intermediate]{background:#f6e2ad;color:#5c4210}
+.chip[data-level=advanced]{background:#f3cfd4;color:#6d1f2c}
+.group{display:grid;gap:var(--s2);margin-top:var(--s4)}
+.groupTitle{margin:0;font-size:var(--t-h3);line-height:1.2}
+.groupLine{margin:0}
+.path{list-style:none;padding:0!important;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:var(--s2);counter-reset:path}
+.path li{margin:0!important;counter-increment:path}
+.path li a{display:grid;gap:6px;height:100%;padding:14px 16px;box-sizing:border-box;border-radius:var(--r-md);background:var(--surface);color:var(--ink);text-decoration:none}
+.path a .moveName::before{content:counter(path) ". ";color:var(--accent)}
+.path a .moveName,.path a .moveUse{padding:0}
+@media(hover:hover){.path a:hover{background:color-mix(in srgb,var(--gold) 22%,var(--surface))}}
+.path a:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--s3)}
+.level{display:grid;gap:var(--s1);align-content:start;scroll-margin-top:96px}
+.level h3{margin:0}
+.level p{margin:0}
+.filter{display:flex;flex-wrap:wrap;gap:8px;margin:var(--s2) 0 0}
+.filter a.filterChip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:var(--tap,44px);padding:0 18px;border-radius:999px;background:var(--surface);color:var(--ink);font:800 15px/1 var(--sans);text-decoration:none;cursor:pointer}
+.filter a.filterChip[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+@media(hover:hover){.filterChip:hover{background:color-mix(in srgb,var(--gold) 30%,var(--surface))}.filterChip[aria-pressed=true]:hover{background:var(--ink)}}
+.filterChip:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
