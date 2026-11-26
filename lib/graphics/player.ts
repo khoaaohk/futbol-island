@@ -248,6 +248,19 @@ export const BEAN_MOTION={
  armCutOut:.3,       // rad both arms come out for balance in a hard bank / cut
  hipDrop:.05,        // rad of pelvis roll per step: the swing-side hip drops (it was .012)
  spineSway:.06,      // rad the waist bends back over the stance leg (it was .032)
+ // --- batch B: the bending bean
+ spinePitch:.38,     // share of the body's forward / back lean carried by the waist and chest (the bean curls instead of tipping)
+ spineRoll:.5,       // share of the bank / side lean carried by the waist and chest (side bend into a cut or a feint)
+ spineTwist:.35,     // share of the torso twist carried by the chest (the top of the bean turns against the bottom)
+ spineLumbar:.45,    // of the lean and side bend, the waist's part (the chest takes the rest)
+ spineMax:.3,        // rad, the most any one axis may bend (dives, slides and big reactions never fold the bean)
+ pelvisCoil:.85,     // hips counter-rotate against the shoulders in a run (share of the stride coil; it was .5)
+ hipLead:.5,         // hips turn into a change of direction ahead of the chest (rad per rad of yaw still to turn)
+ hipLeadMax:.5,      // rad, most the hips may lead
+ chestTrail:.8,      // share of that lead the chest stays behind by (it catches up as the turn completes)
+ headLead:.55,       // head looks into the turn (rad per rad of yaw still to turn; it was .25)
+ headLeadMax:.6,     // rad, most the head may lead (it was .25)
+ shoulderDrop:.022,  // m the inside shoulder drops (and the outside one lifts half as much) in a hard bank
 };
 let beanMotion=!(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&new URLSearchParams(location.search).get('motion')==='0');
 /** Dev switch for body-mechanics batches A / B (also `?motion=0`): false restores the previous motion. */
@@ -1293,6 +1306,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(referenceShot>0)sampleMotionReference('shot',kick,referencePose,6);
     const crouch=(Math.max(defensive,motion?.keeper??0)*.07+readyBlend*.05)*P.crouch+compact*.025+backpedal*.02;
     const effort = amount*(1-.8*action)*(1-.35*receive);
+    const hipLead=M2?T.MathUtils.clamp(turn*BM.hipLead,-BM.hipLeadMax,BM.hipLeadMax)*amount*(1-action)*(1-receive):0;
     const lb=motion?.leanBoost??0,bank = T.MathUtils.clamp(turn*speed*.055*(1+.6*lb), -.18-.1*lb, .18+.1*lb)*effort;
     const coilAmplitude=(.11+.08*sprint)*(1-.6*shuffle)*(1-.7*backpedal)*effort;
     const coil=Math.sin(phase-.25)*coilAmplitude;
@@ -1347,11 +1361,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(!discontinuity&&!sample&&!rideBase)pelvis.position.y=pelvisY+T.MathUtils.clamp(pelvis.position.y-pelvisY,-1.2*dt,1.2*dt);
     pelvisY=pelvis.position.y;
     torso.position.x = reduced||rideBase?0:-balanceShift*.3;
-    pelvis.rotation.set(lean*.35-spinePulse*.3, -coil*.5-agilityFlow*.35+openingSide*opening*.22+cutPreparation*.055 + receive*.14*kickSide - plantSide*.2*plantBlend*defensive, -bank*.3 + plantSide*.06*plantBlend+weightShift*(M2?BM.hipDrop:.012));
+    pelvis.rotation.set(lean*.35-spinePulse*.3, hipLead-coil*(M2?BM.pelvisCoil:.5)-agilityFlow*.35+openingSide*opening*.22+cutPreparation*.055 + receive*.14*kickSide - plantSide*.2*plantBlend*defensive, -bank*.3 + plantSide*.06*plantBlend+weightShift*(M2?BM.hipDrop:.012));
     torso.rotation.set(lean*.65 + spinePulse + .08*receive - .035*action,
-      chestCoil*(1.3+.5*(1-brake))+agilityFlow+cutLean*.65-openingSide*opening*.12+sideways*.1*backpedal + (turn*.08+turnLead)*effort - .12*receive*kickSide - Math.sin(kick*Math.PI*2)*.13*action*kickSide,
+      chestCoil*(1.3+.5*(1-brake))+agilityFlow+cutLean*.65-openingSide*opening*.12+sideways*.1*backpedal + (turn*.08+turnLead)*effort - hipLead*BM.chestTrail - .12*receive*kickSide - Math.sin(kick*Math.PI*2)*.13*action*kickSide,
       -bank-cutLean-agilityFlow*.25 + chestSway - sideways*.085*shuffle + weightShift*.045 - turnBalance*.35 - kickSide*.07*action + plantSide*.16*plantBlend);
-    head.rotation.y = reduced ? 0 : T.MathUtils.clamp(turn*.25,-.25,.25)*amount + Math.sin(time*.7+seed)*.05*(1-amount);
+    head.rotation.y = reduced ? 0 : (M2?T.MathUtils.clamp(turn*BM.headLead,-BM.headLeadMax,BM.headLeadMax):T.MathUtils.clamp(turn*.25,-.25,.25))*amount + Math.sin(time*.7+seed)*.05*(1-amount);
     head.rotation.x = -lean*.72 - .02*effort + .04*receive - .06*backpedal - .05*readyBlend*(1-amount) - (reduced?0:Math.sin(phase*2-.4)*.012*effort);
     if(action>0){
       const load=strike.load*action;
@@ -1655,7 +1669,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         ankle.quaternion.copy(ankleParent.invert()).multiply(soleTarget);
       }
       const arm = arms[index];
-      arm.shoulder.position.y=.385-CHEST_HEIGHT+(flowingBody&&!reduced?Math.sin(phase+(1-index)*Math.PI-.45)*(.012+.01*(1-brake))*effort:0);
+      arm.shoulder.position.y=.385-CHEST_HEIGHT+(flowingBody&&!reduced?Math.sin(phase+(1-index)*Math.PI-.45)*(.012+.01*(1-brake))*effort-(M2?BM.shoulderDrop*T.MathUtils.clamp(side*bank/.13,-.5,1):0):0);
       // Flight and parachuting twist this axis; walking owns a neutral shoulder yaw.
       arm.shoulder.rotation.y = reduced?0:side*(.065+.1*(.5+.5*Math.sin(phase+index*Math.PI-.5)))*effort*(1-(M2?BM.armAcross*sprint:0))-coil*.6+turnBalance*.3;
       // Arms swing from the shoulder; the elbow closes on the forward swing and opens behind.
@@ -1920,10 +1934,20 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       inertialResponse(spineResponse,4,twist+chestTurn,dt,34,resetBody,transitionBody),
       inertialResponse(spineResponse,5,-sway*.65,dt,34,resetBody,transitionBody));
     if(reacting){lumbar.rotation.x+=react[REACT.lumbarBend];chest.rotation.x+=react[REACT.chestArch];}
-    applySpineSurface(jersey,lumbar.rotation,chest.rotation);
     // Keep the gaze stable while the upper spine moves beneath it.
     head.rotation.x-=(lumbar.rotation.x+chest.rotation.x)*.65;
     head.rotation.z-=(lumbar.rotation.z+chest.rotation.z)*.65;
+    // Body mechanics B: the bean bends. A share of the carrier's lean, bank and twist moves up into the waist and chest, so the
+    // top of the bean ends where it did (arms, head, hats) while the bottom stays nearer upright: a curl, not a tipped skittle.
+    // One-shot reactions (chest trap, header, slide...) keep their authored torso; gait, cuts, strikes and skill moves bend.
+    if(M2&&flowingBody&&!reactKind&&!prevKind&&!motion?.trick&&trickFade===0&&!motion?.zipline){
+      const mx=BM.spineMax,bx=T.MathUtils.clamp(torso.rotation.x*BM.spinePitch,-mx,mx),by=T.MathUtils.clamp(torso.rotation.y*BM.spineTwist,-mx,mx),bz=T.MathUtils.clamp(torso.rotation.z*BM.spineRoll,-mx,mx),l=BM.spineLumbar;
+      torso.rotation.x-=bx;torso.rotation.y-=by;torso.rotation.z-=bz;
+      // The twist goes to the chest alone: the waist keeps its own counter-twist against it (it would cancel there).
+      lumbar.rotation.x+=bx*l;lumbar.rotation.z+=bz*l;
+      chest.rotation.x+=bx*(1-l);chest.rotation.y+=by;chest.rotation.z+=bz*(1-l);
+    }
+    applySpineSurface(jersey,lumbar.rotation,chest.rotation);
     if(motion?.zipline)poseZipArms(motion.zipline);
     if(netGripW>0&&jobW>0)poseNetGrip(reduced);
     // "To me!": the receiver raises the ball-side arm high and waves it; the rig eases in and out.
