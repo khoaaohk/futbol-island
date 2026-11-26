@@ -44,7 +44,8 @@ export const BEAN_MATH={
  leanFrom:.85,       // m/s of speed change under way (against the last pendulum time) before the body leans at all: about what
  leanFull:1.15,      //   one push of the legs delivers (3.55 m/s2 x .25 s); the full lean by this much. Scales with sqrt(size)
  supportSoft:.25,    // softness of the support dead zone (share of the support acceleration)
- comShift:.6,        // share of the centre-of-mass travel of a lean that the pelvis takes back (the rest is the real fall forward)
+ comShift:0,         // OFF (was .6): share of a lean's centre-of-mass travel the pelvis takes back. At .6 a planted boot jumped 7.6 cm on a
+                     //   standing start (tests/player-seams.cjs): the leg solve must re-target first. Left for phase 2
  // --- 6.2 gait from the Froude number
  strideSprint:.85,   // style gain on the stride at a full sprint (short legs: 1.45 m steps instead of 1.70)
  strideMin:.9,       // stride floor, in leg lengths (the law goes to zero stride at zero speed; a shuffle still takes real steps)

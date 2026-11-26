@@ -639,7 +639,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   };
   const mathEnd=(on:boolean,motion:PlayerMotion|undefined,rideBase:boolean,swimming:boolean,discontinuity:boolean,tricking:boolean)=>{
     if(!on){blendValid=false;headLayers=-1;return;}
-    mathFinish((rideBase?1+RIDE_KEYS.indexOf(motion?.travelMode??'')+(motion?.truckRiding?8:0):0)+(motion?.parachute?16:0)+(swimming?32:0)+(motion?.rooftopPose?64:0)+(motion?.zipline?128:0),discontinuity,
+    mathFinish((rideBase?1+RIDE_KEYS.indexOf(motion?.travelMode??'')+(motion?.truckRiding?8:0):0)+(motion?.parachute?16:0)+(swimming?32:0)+(motion?.rooftopPose?64:0),discontinuity,
       (skill.active?1+SKILL_KEYS.indexOf(skill.type):0)+(tricking?64:0)+(motion?.juggle!==undefined?128:0));
   };
   const strike:StrikePose={forward:0,height:.075,open:0,pitch:0,load:0,drive:0,follow:0};
@@ -1245,7 +1245,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Maths phase 1 (6.2): Froude-scaled gait. Stride, duty factor, flight and bob follow from speed and LEG LENGTH (world metres:
     // rig leg x profile legs x root scale), so a kid takes shorter, quicker steps for free. The touch, drive, cut and opening
     // shortenings stay as ratios; the profile's stride keeps only its personality (its size share, sqrt(height), is the law's now).
-    const gaitW=mathW*fwdGait,legW=BEAN_BODY.leg*P.legs*ws;
+    const gaitW=airAllowed&&!motion?.zipline?mathW*fwdGait:0,legW=BEAN_BODY.leg*P.legs*ws;
     if(gaitW>0){mathS[MS.a0]=stride;mathS[MS.a1]=gaitW;mathS[MS.a2]=legW;mathS[MS.a3]=strideShape/(1.1+.8*run);mathStride();stride=mathS[MS.a0];}
     // Duty factor: a walk keeps a boot down 60 % of the cycle, a sprint ~34 % (a flight phase). A fixed
     // 60 % asked a sprinting stance boot to sweep ~1.3 m under the hips, far past leg reach, so the reach
@@ -1453,7 +1453,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     let bobAmp=lite?BM.bobWalk:BM.bobWalk+(BM.bobRun-BM.bobWalk)*run;
     if(gaitW>0){mathS[MS.a0]=bobAmp;mathS[MS.a1]=gaitW;mathS[MS.a2]=legW;mathS[MS.a3]=stride;mathS[MS.a4]=duty;mathS[MS.a5]=lite?0:runGait;mathS[MS.a6]=sprint;mathBob();bobAmp=mathS[MS.a0];}
     bobNow=M2?Math.cos(phase*2-Math.PI*2*duty-Math.PI*runGait)*bobAmp*effort*(1-brake)*fwdGait:0;
-    pelvis.position.y = pelvisRest + bobNow+Math.cos(phase*2)*.012*effort*(1-brake)*(1-fwdGait) + breathing - .018*receive - (.05+.035*strike.load+Math.max(0,(motion?.strikeZ??.65)-.65)*.35)*action-crouch-(.05+.025*run)*effort-sink-(MA?mathS[MS.drop]:0);
+    pelvis.position.y = pelvisRest + bobNow+Math.cos(phase*2)*.012*effort*(1-brake)*(1-fwdGait) + breathing - .018*receive - (.05+.035*strike.load+Math.max(0,(motion?.strikeZ??.65)-.65)*.35)*action-crouch-(.05+.025*run)*effort-sink-(MA&&flowingBody&&!motion?.zipline?mathS[MS.drop]*effort:0);
     // Hips carry mass: sinks, dwells and releases (brake, plant, stance, run effort) move the pelvis at
     // most ~2 cm per 1/60 s frame. Seeks, teleports, rides and authored samples still snap.
     if(!discontinuity&&!sample&&!rideBase)pelvis.position.y=pelvisY+T.MathUtils.clamp(pelvis.position.y-pelvisY,-1.2*dt,1.2*dt);
