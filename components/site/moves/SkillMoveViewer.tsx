@@ -104,10 +104,39 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const placeGhost=()=>{const k=Math.max(0,Math.min(1,(p-.14)/.24)),bite=k*k*(3-2*k);ghost.position.set(sd*(.05+.32*bite),0,1.2-.15*bite);ghost.rotation.set(-.12*bite,Math.PI,sd*.22*bite);ghost.visible=ghostOn;};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
-  const target=new T.Vector3(-.03,.8,-.05);let theta=Math.PI/2,phi=1.3,radius=4.1;const goal={theta,phi,radius};let gliding=false;
+  const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();let theta=Math.PI/2,phi=1.3,radius=4.1,maxR=7.5,curView:View='side';const goal={theta,phi,radius};let gliding=false;
+  // Default framing (owner, Nov 26 2026: "zoom out more to see the entire move"): fitted from the move's own extents, so every
+  // move frames itself. The points: the bean (a 0.7 m wide, 1.7 m tall box) along its whole root path, the ball along its path,
+  // the run-out after the move (the tail's eased travel), and the ghost defender. Fitted per view to the frame's SAFE area: the
+  // frame minus the control bar at the bottom and the close button's row at the top (both overlay the canvas), with a margin.
+  const extents=():T.Vector3[]=>{
+   const out:T.Vector3[]=[],m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60;
+   const box=(x:number,z:number,w:number,y0:number,y1:number)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])out.push(new T.Vector3(x+dx,y,z+dz));};
+   for(let i=0;i<=60;i++){applySkill(m,move,i/60,sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
+   // the run-out: the tail decays its end velocity by exp(-2.4 t) for TAIL_S seconds of move time
+   const k=(1-Math.exp(-2.4*TAIL_S))/2.4,r0={x:0,z:0},b0={x:0,y:0,z:0};applySkill(m,move,1-q/spec.seconds,sd,st,r0,b0);applySkill(m,move,1,sd,st,r,b);
+   box(r.x+(r.x-r0.x)/q*k,r.z+(r.z-r0.z)/q*k,.35,0,1.7);box(b.x+(b.x-b0.x)/q*k,b.z+(b.z-b0.z)/q*k,.19,0,.38);
+   box(sd*.05,1.2,.3,0,1.7);box(sd*.37,1.05,.3,0,1.7);
+   return out;};
+  let pts3=extents();
+  const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
+   const m=.1;return {lo:Math.min(-.2,-1+2*(bar+10)/h+m),hi:Math.max(.2,1-2*top/h-m),mx:1-m*h/w};};
+  const fit=(th:number,ph:number)=>{
+   const sp=Math.sin(ph),back=new T.Vector3(sp*Math.sin(th),Math.cos(ph),sp*Math.cos(th)),right=new T.Vector3().crossVectors(back.clone().negate(),new T.Vector3(0,1,0));
+   if(right.lengthSq()<1e-6)right.set(Math.cos(th),0,-Math.sin(th));right.normalize();const up=new T.Vector3().crossVectors(right,back.clone().negate()).normalize();
+   const tv=Math.tan(T.MathUtils.degToRad(camera.fov/2)),th_=tv*camera.aspect,{lo,hi,mx}=safe();
+   const c=new T.Box3().setFromPoints(pts3).getCenter(new T.Vector3());let r=4;const rel=new T.Vector3();
+   for(let it=0;it<6;it++){
+    r=0;for(const q of pts3){rel.subVectors(q,c);const a=rel.dot(back),x=rel.dot(right),y=rel.dot(up);
+     r=Math.max(r,a+Math.abs(x)/(mx*th_),y>0?a+y/(hi*tv):a+y/(lo*tv),a+.5);}
+    let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;for(const q of pts3){rel.subVectors(q,c);const d=r-rel.dot(back),ny=rel.dot(up)/(tv*d),nx=rel.dot(right)/(th_*d);y0=Math.min(y0,ny);y1=Math.max(y1,ny);x0=Math.min(x0,nx);x1=Math.max(x1,nx);}
+    c.addScaledVector(up,((y0+y1)/2-(lo+hi)/2)*tv*r).addScaledVector(right,((x0+x1)/2)*th_*r);}
+   return {c,r};};
   const viewAngles=(v:View)=>v==='front'?{theta:0,phi:1.3}:v==='side'?{theta:sd*Math.PI/2,phi:1.32}:v==='behind'?{theta:Math.PI,phi:1.25}:{theta:sd*.35,phi:.16};
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
-  const setView_=(v:View,snap=false)=>{const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;goal.radius=v==='top'?5:radius;if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;placeCamera();gliding=false;}else gliding=true;};
+  const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
+   const f=fit(a.theta,a.phi);goal.radius=f.r;goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
+   if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);placeCamera();gliding=false;}else gliding=true;};
 
   // ---------------------------------------------------------------- the frame loop (sleeps whenever nothing changes)
   let slot=0,cost=0,costN=0,frames=0,visible=true,disposed=false,raf=0,timer:ReturnType<typeof setTimeout>|0=0,last=0,shownStep=-1,uiP=-1;
@@ -122,7 +151,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
    if(playingNow){const md=dt*rate;
     if(p<1)seekTo(p+md/spec.seconds);
     else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=MAX_PLAYS){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
-   if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;gliding=false;}}
+   if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;target.lerp(goalT,k);if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)+target.distanceTo(goalT)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);gliding=false;}}
    render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };
   const schedule=()=>{if(raf||timer||disposed)return;timer=setTimeout(()=>{timer=0;if(awake())raf=requestAnimationFrame(tick);},Math.max(0,1000/FPS-(performance.now()-slot)));};
@@ -131,7 +160,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
 
   // ---------------------------------------------------------------- input: drag to orbit, pinch / wheel to zoom
   const pts=new Map<number,{x:number;y:number}>();let pinch=0;
-  const clampR=(r:number)=>Math.max(1.8,Math.min(7.5,r));
+  const clampR=(r:number)=>Math.max(1.8,Math.min(maxR,r));
   const down=(e:PointerEvent)=>{if(e.button>0)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);gliding=false;if(pts.size===2){const [a,b]=[...pts.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);}};
   const moveP=(e:PointerEvent)=>{const q=pts.get(e.pointerId);if(!q)return;
    if(pts.size===1){theta-=(e.clientX-q.x)*.009;phi=Math.max(.12,Math.min(1.5,phi-(e.clientY-q.y)*.007));}
@@ -143,7 +172,9 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',moveP);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('wheel',wheel,{passive:false});
   const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;
    // A tall (phone) frame keeps the whole move in view: back the camera off a little.
-   const tall=w/h<1.1;camera.fov=tall?36:30;if(tall!==wasTall){wasTall=tall;radius=goal.radius=tall?5.1:4.1;}camera.updateProjectionMatrix();drawOnce();};let wasTall=false;
+   const tall=w/h<1.1;camera.fov=tall?36:30;camera.updateProjectionMatrix();
+   // a new frame shape re-fits the default framing of the current view (rotating a phone, the bar wrapping to two rows)
+   const shape=`${w}x${h}x${el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0}`;if(shape!==wasShape){wasShape=shape;setView_(curView,true);}drawOnce();};let wasShape='';
   const ro=new ResizeObserver(resize);ro.observe(el);
   const io=new IntersectionObserver(es=>{visible=es[0]?.isIntersecting??true;if(visible){if(wants())wake();else drawOnce();}else stop();});io.observe(el);
   const vis=()=>{if(document.hidden)stop();else if(wants())wake();};document.addEventListener('visibilitychange',vis);
@@ -152,10 +183,10 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
    toggle(){if(playingNow)this.pause();else this.play();},
    play(){if(p>=1)seekTo(0);plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    pause(){playingNow=false;setPlaying(false);drawOnce();},
-   replay(){reset();plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
+   replay(){setView_(curView);reset();plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    seek(t){playingNow=false;setPlaying(false);seekTo(t);drawOnce();},
    speed(v){rate=v;},
-   side(v){const was=p;sd=v;reset();buildTrail();seekTo(was);const a=viewAngles('side');if(Math.abs(Math.abs(theta)-Math.PI/2)<.4)setView_('side');void a;drawOnce();if(wants())wake();},
+   side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
    view(v){setView_(v);wake();},
    defender(on){ghostOn=on;drawOnce();},
    trail(on){trailOn=on;if(trailMesh)trailMesh.visible=on;drawOnce();},
@@ -187,37 +218,80 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
  };
  useEffect(()=>{root.current?.focus({preventScroll:true});},[]);
  const cur=steps[step];
+ const [menu,setMenu]=useState<string|null>(null);
+ const pick=(v:View)=>{setView(v);api.current?.view(v);};
+ const foot=(v:-1|1)=>{setSide(v);api.current?.side(v);};
+ // Controls live INSIDE the 3D frame (owner, Nov 26 2026: "move all the btns into the viewer area ... combine many into
+ // dropdowns"): a top row with Close, a bottom bar with Play/Pause/Replay, the timeline, the step arrows and three menus
+ // (Speed, View, More: foot + defender + ball path + start over). Only the controls take pointer events: drags, pinch and
+ // wheel on the rest of the frame still reach the canvas. The default framing is fitted to the frame minus these two rows.
+ const playLabel=playing?'Pause':ended?'Replay':'Play';
  return <div ref={root} className={s.viewer} tabIndex={-1} onKeyDown={key} role="group" aria-label={`${spec.label} in 3D`} data-move-viewer="">
-  <div ref={host} className={s.stage}>{failed&&<p className={s.fail}>The 3D view could not start on this device. The steps below show every part of the move.</p>}</div>
+  <div ref={host} className={s.stage}>
+   {failed&&<p className={s.fail}>The 3D view could not start on this device. The steps below show every part of the move.</p>}
+   <div className={s.top} data-top="">
+    <button type="button" className={s.icon} onClick={onClose} aria-label="Close the 3D view" data-ctl="close"><Ico d="M6 6l12 12M18 6L6 18"/></button>
+   </div>
+   <div className={s.bar} data-bar="">
+    <button type="button" className={`${s.icon} ${s.play}`} onClick={()=>api.current?.toggle()} aria-label={playLabel} data-ctl="play">
+     {playing?<Ico d="M8 5v14M16 5v14" w={3.4}/>:ended?<Ico d="M5 12a7 7 0 1 0 2.1-5M5 4v4h4"/>:<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>}
+    </button>
+    <div className={s.stepper} role="group" aria-label="Steps">
+     <button type="button" className={s.icon} onClick={()=>go(step-1)} disabled={step===0} aria-label="Previous step" data-ctl="prev"><Ico d="M15 5l-7 7 7 7"/></button>
+     <span className={s.count} aria-hidden="true">{step+1}/{steps.length}</span>
+     <button type="button" className={s.icon} onClick={()=>go(step+1)} disabled={step===steps.length-1} aria-label="Next step" data-ctl="next"><Ico d="M9 5l7 7-7 7"/></button>
+    </div>
+    <div className={s.scrubBox}>
+     <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label="Move timeline" aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
+     <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} style={{left:`${x.p*100}%`}}/>)}</div>
+    </div>
+    <div className={s.menus}>
+     <Menu id="speed" open={menu} setOpen={setMenu} label={`Speed ${speed}×`} btn={<>{speed}×<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:`${v}×${v===1?' (match speed)':''}`,on:speed===v,act:()=>setSpeed(v)}))}]}/>
+     <Menu id="view" open={menu} setOpen={setMenu} label={`Camera view ${VIEWS.find(v=>v.id===view)?.label}`} btn={<>{VIEWS.find(v=>v.id===view)?.label}<Chev/></>} sections={[{items:VIEWS.map(v=>({ctl:`view-${v.id}`,label:v.label,on:view===v.id,act:()=>pick(v.id)}))}]}/>
+     <Menu id="more" open={menu} setOpen={setMenu} label="More options" icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
+      {title:'Kicking foot',items:([[1,'Right foot'],[-1,'Left foot']] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
+      {title:'Show',items:[{ctl:'defender',label:'Defender',on:defender,check:true,act:()=>{setDefender(!defender);api.current?.defender(!defender);}},{ctl:'trail',label:'Ball path',on:trail,check:true,act:()=>{setTrail(!trail);api.current?.trail(!trail);}}]},
+      {items:[{ctl:'replay',label:'Start over',act:()=>api.current?.replay()}]}]}/>
+    </div>
+   </div>
+  </div>
   <p className={s.caption} aria-live="polite" data-step-caption=""><strong>{step+1}/{steps.length} · {cur.name}.</strong> {cur.say}</p>
-  <div className={s.scrubRow}>
-   <button type="button" className={s.btnMain} onClick={()=>api.current?.toggle()} aria-label={playing?'Pause':'Play'} data-ctl="play">{playing?'Pause':ended?'Play again':'Play'}</button>
-   <div className={s.scrubBox}>
-    <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label="Move timeline" aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
-    <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} style={{left:`${x.p*100}%`}}/>)}</div>
-   </div>
-  </div>
-  <div className={s.controls}>
-   <div className={s.group} role="group" aria-label="Steps">
-    <button type="button" className={s.btn} onClick={()=>go(step-1)} disabled={step===0} data-ctl="prev">Previous step</button>
-    <button type="button" className={s.btn} onClick={()=>go(step+1)} disabled={step===steps.length-1} data-ctl="next">Next step</button>
-   </div>
-   <div className={s.group} role="group" aria-label="Speed">
-    {SPEEDS.map(v=><button key={v} type="button" className={s.btn} aria-pressed={speed===v} onClick={()=>setSpeed(v)} data-ctl={`speed-${v}`}>{v===1?'1×':`${v}×`}</button>)}
-   </div>
-   <div className={s.group} role="group" aria-label="Camera">
-    {VIEWS.map(v=><button key={v.id} type="button" className={s.btn} aria-pressed={view===v.id} onClick={()=>{setView(v.id);api.current?.view(v.id);}} data-ctl={`view-${v.id}`}>{v.label}</button>)}
-   </div>
-   <div className={s.group} role="group" aria-label="Foot">
-    {([[1,'Right foot'],[-1,'Left foot']] as const).map(([v,l])=><button key={v} type="button" className={s.btn} aria-pressed={side===v} onClick={()=>{setSide(v);api.current?.side(v);}} data-ctl={`foot-${v}`}>{l}</button>)}
-   </div>
-   <div className={s.group} role="group" aria-label="Show">
-    <button type="button" className={s.btn} aria-pressed={defender} onClick={()=>{setDefender(!defender);api.current?.defender(!defender);}} data-ctl="defender">Defender</button>
-    <button type="button" className={s.btn} aria-pressed={trail} onClick={()=>{setTrail(!trail);api.current?.trail(!trail);}} data-ctl="trail">Ball path</button>
-    <button type="button" className={s.btn} onClick={()=>api.current?.replay()} data-ctl="replay">Replay</button>
-    <button type="button" className={s.btn} onClick={onClose} data-ctl="close">Close 3D</button>
-   </div>
-  </div>
-  <p className={s.note}>{own?'This is your own player from the island.':'Make your own player on the island and it shows up here.'} Keys: Space plays, ← → step, [ ] speed, R replays.</p>
+  <p className={s.note}>{own?'This is your own player from the island.':'Make your own player on the island and it shows up here.'} Drag to turn the camera, pinch or scroll to zoom.<span className={s.keys}> Keys: Space plays, ← → step, [ ] speed, R replays.</span></p>
+ </div>;
+}
+
+function Ico({d,w=2.4}:{d:string;w?:number}){return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"/></svg>;}
+function Chev(){return <svg className={s.chev} viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"/></svg>;}
+type Item={ctl:string;label:string;on?:boolean;check?:boolean;act:()=>void};
+/** A menu button + a menu that opens upward (one open at a time): arrows / Home / End move, Enter or Space picks, Escape and a
+ *  click outside close it and focus returns to the button. Radio items close the menu; toggles keep it open. */
+function Menu({id,open,setOpen,label,btn,icon,sections}:{id:string;open:string|null;setOpen:(v:string|null)=>void;label:string;btn:React.ReactNode;icon?:boolean;sections:{title?:string;items:Item[]}[]}){
+ const wrap=useRef<HTMLDivElement>(null),b=useRef<HTMLButtonElement>(null),on=open===id,first=useRef<'first'|'last'|null>(null);
+ const items=()=>[...(wrap.current?.querySelectorAll<HTMLButtonElement>('[role^=menuitem]')??[])];
+ useEffect(()=>{
+  if(!on)return;const all=items();const k=first.current==='last'?all.length-1:first.current==='first'?0:Math.max(0,all.findIndex(x=>x.getAttribute('aria-checked')==='true'));first.current=null;all[k]?.focus({preventScroll:true});
+  const out=(e:PointerEvent)=>{if(!wrap.current?.contains(e.target as Node))setOpen(null);};document.addEventListener('pointerdown',out);return()=>document.removeEventListener('pointerdown',out);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[on]);
+ const close=()=>{setOpen(null);b.current?.focus({preventScroll:true});};
+ const onKey=(e:React.KeyboardEvent)=>{
+  if(!on){if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();e.stopPropagation();first.current=e.key==='ArrowUp'?'last':'first';setOpen(id);}return;}
+  e.stopPropagation();
+  if(e.key==='Escape'){e.preventDefault();close();return;}
+  if(e.key==='Tab'){setOpen(null);return;}
+  const all=items(),i=all.indexOf(document.activeElement as HTMLButtonElement);
+  const to=e.key==='ArrowDown'?(i+1)%all.length:e.key==='ArrowUp'?(i-1+all.length)%all.length:e.key==='Home'?0:e.key==='End'?all.length-1:-1;
+  if(to>=0){e.preventDefault();all[to]?.focus();}
+ };
+ return <div ref={wrap} className={s.menuWrap} onKeyDown={onKey}>
+  <button ref={b} type="button" className={icon?s.icon:s.menuBtn} aria-haspopup="menu" aria-expanded={on} aria-controls={`mv-${id}`} aria-label={label} onClick={()=>setOpen(on?null:id)} data-ctl={`menu-${id}`}>{btn}</button>
+  {on&&<div id={`mv-${id}`} className={s.menu} role="menu" aria-label={label}>
+   {sections.map((g,gi)=><div key={gi} role="group" aria-label={g.title} className={s.menuGroup}>
+    {g.title&&<p className={s.menuTitle} aria-hidden="true">{g.title}</p>}
+    {g.items.map(x=><button key={x.ctl} type="button" tabIndex={-1} role={x.on===undefined?'menuitem':x.check?'menuitemcheckbox':'menuitemradio'} aria-checked={x.on===undefined?undefined:x.on} className={s.item}
+     onClick={()=>{x.act();if(!x.check)close();}} data-ctl={x.ctl}>
+     <span className={s.mark} aria-hidden="true">{x.on&&<Ico d="M5 12.5l4.5 4.5L19 7"/>}</span>{x.label}</button>)}
+   </div>)}
+  </div>}
  </div>;
 }
