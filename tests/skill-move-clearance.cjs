@@ -105,7 +105,8 @@ function motionChecks(kind,k,side,run,fail){
  // A5 pops
  const lim={pelvis:.008,head:.012,hand:.025,knee:.035,ank:.035},pop={v:0};
  for(let i=1;i<F.length-1;i++)for(const j of Object.keys(lim))for(const [a,q,c] of (Array.isArray(F[i][j])?[0,1].map(s=>[F[i-1][j][s],F[i][j][s],F[i+1][j][s]]):[[F[i-1][j],F[i][j],F[i+1][j]]])){
-  const res=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(res/lim[j]>pop.v)pop.v=res/lim[j],pop.at=`${j} ${mmf(res)} mm at p ${F[i].p.toFixed(3)} (limit ${mmf(lim[j])})`;}
+  const res=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(res/lim[j]>pop.v)pop.v=res/lim[j],pop.at=`${j} ${mmf(res)} mm at p ${F[i].p.toFixed(3)} (limit ${mmf(lim[j])})`;if(res>lim[j]&&res>(pop[j]?.r??0))pop[j]={r:res,p:F[i].p};}
+ if(pop.v>1)pop.at=Object.keys(lim).filter(j=>pop[j]).map(j=>`${j} ${mmf(pop[j].r)} mm @ ${pop[j].p.toFixed(3)}`).join(', ')+' (limits pelvis 8, head 12, hand 25, knee / ankle 35)';
  out.A5=pop.v<=1?'':pop.at;
  // A19 dead holds
  {let runLen=0,worst=0,at=0;for(let i=1;i<F.length;i++){if(F[i].p>1||F[i].p<.02){runLen=0;continue;}
@@ -116,9 +117,9 @@ function motionChecks(kind,k,side,run,fail){
  const sp=F.map((f,i)=>i?d3(f.ball,F[i-1].ball)/DT:0);
  if(spec){let bad='';for(let i=2;i<F.length;i++){const dv=sp[i]-sp[i-1];if(Math.abs(dv)>1&&!spec.contacts.some(c=>Math.abs(F[i].p-c.p)*sec<=2.2*DT)){bad=`ball speed ${sp[i-1].toFixed(1)} -> ${sp[i].toFixed(1)} m/s at p ${F[i].p.toFixed(3)} with no touch`;break;}}out.A7=bad;}
  if(kind==='solo'){const a=F[0],z=F[F.length-1],d=Math.max(d3(a.ball,z.ball),d3(a.pelvis,z.pelvis),...[0,1].map(s=>d3(a.ank[s],z.ank[s])));out.A16=d<=.002?'':`loop seam ${mmf(d)} mm`;return out;}
- // A4 planted drift
- {let worst=0,at=0;for(let i=1;i<F.length;i++){const s=F[i].support;if(!s||F[i].p>1)continue;let j=i;while(j+1<F.length&&F[j+1].support===s&&F[j+1].p<=1)j++;
-   if(j-i>=6){const leg=s<0?0:1,ref=F[i+3].ank[leg];for(let q=i+3;q<j;q++){const d=hd(F[q].ank[leg],ref);if(d>worst){worst=d;at=F[q].p;}}}i=j;}
+ // A4 planted drift: while a boot carries the weight and stands on the grass it stays where it stood (a lifted re-step is a step, not a drift)
+ {let worst=0,at=0;for(const leg of [0,1]){let ref=null,n=0;for(let i=1;i<F.length;i++){const f=F[i];if(f.p>1)break;
+   if(f.support!==(leg?1:-1)||f.ank[leg].y>.085){ref=null;n=0;continue;}if(++n<3)continue;if(!ref){ref=f.ank[leg];continue;}const d=hd(f.ank[leg],ref);if(d>worst){worst=d;at=f.p;}}}
   out.A4=worst<=.01?'':`support boot drifts ${mmf(worst)} mm (p ${at.toFixed(2)})`;}
  // A6 turn rate
  {let worst=0,at=0,swap='';for(let i=1;i<F.length;i++){if(F[i].p>1)break;const rate=Math.abs(F[i].heading-F[i-1].heading)/DT;if(rate>worst){worst=rate;at=F[i].p;}if(F[i].support!==F[i-1].support&&rate>200*Math.PI/180)swap=`support swap at p ${F[i].p.toFixed(2)} while turning ${(rate*180/Math.PI).toFixed(0)} deg/s`;}

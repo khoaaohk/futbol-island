@@ -59,8 +59,8 @@ export const SKILL_BALL_RADIUS=.19;
 const SURFACE:Record<SkillSurface,(σ:number)=>[number,number,number]>={
   // (Polish, Nov 26 2026) inside / outside / sole / toe are solved against the drawn boot (skillClearance.ts BOOT_ELLIPSOID) and a
   // 10 % thicker shin: the ball presses the boot by 3 mm and clears the shin, so it sits against the instep IN FRONT of the ankle
-  // (z .16), never round the lower leg (owner: "the foot is going through the ball"). Solver: skill-moves/polish/calib.cjs.
-  inside:σ=>[-σ*.203,.1,.16],outside:σ=>[σ*.203,.1,.16],sole:()=>[0,-.275,.052],toe:()=>[0,.115,.315],
+  // (z .2: the front of the instep), never round the lower leg (owner: "the foot is going through the ball"). Solver: skill-moves/polish/calib.cjs.
+  inside:σ=>[-σ*.187,.1,.2],outside:σ=>[σ*.187,.1,.2],sole:()=>[0,-.275,.052],toe:()=>[0,.115,.315],
   heel:()=>[0,.115,-.26],flick:()=>[0,.2,-.16],toeLift:()=>[0,.13,.3],laces:()=>[0,.03,.24],
 };
 export const skillSurfaceOffset=(surface:SkillSurface,legSide:number):[number,number,number]=>SURFACE[surface](legSide);
@@ -458,27 +458,36 @@ const MOVES:Record<SkillMove,MoveDef>={
   // Fake shot (shot fake, then an inside cut): plant as if to shoot, full back-swing, the boot stops over the ball
   // and lands in front of it; then its inside cuts the ball back across the body and he goes the other way.
   fakeShot:{
-    spec:{label:'Fake shot',group:'dribble',seconds:1.35,phases:[.14,.52,.66],contacts:[{p:.56,leg:'s',surface:'inside'}],priority:1,ball:true,
-      teach:'Shape to shoot and swing, but stop your foot over the ball. When the defender blocks or dives in, cut it inside and go.',
+    // (Polish, Nov 26 2026: owner "doesn't look like a fake shot, looks like it's just cutting back"; audit § 3.3) A committed
+    // shot that never comes: two running strides behind a rolling ball, the standing foot planted BESIDE the ball, a full wind-up
+    // (heel up behind, shoulders counter-rotated, arms out), a fast downswing that STOPS short of the ball, and only then the
+    // hook round the outside and the inside-foot cut, the boot trailing the ball.
+    spec:{label:'Fake shot',group:'dribble',seconds:1.6,phases:[.12,.6,.72],contacts:[{p:.6,leg:'s',surface:'inside'}],priority:1,ball:true,
+      teach:'Shape to shoot and swing, but stop your foot before the ball. When the defender blocks or dives in, cut it inside and go.',
       trigger:'In shooting range with a defender stretching or sliding to block the shot.',
       steps:[
-        {p:0,name:'Run at goal',say:'Dribble toward goal with the ball a little in front of your kicking foot, as if you are about to shoot.',show:.04},
-        {p:.06,name:'Plant to shoot',say:'Step your standing foot down beside the ball, just like a real shot. Arms out, eyes on the ball.',show:.13},
-        {p:.16,name:'Big backswing',say:'Swing your kicking leg right back, high and strong. The defender has to believe the shot is coming.',show:.3},
-        {p:.4,name:'Swing, do not strike',say:'Swing forward as if to strike, but do not kick it: your foot swings just past the side of the ball and lands beside it, a little in front.',show:.47},
-        {p:.52,name:'Cut it inside',say:'While the defender blocks the shot that never came, hook the inside of that same foot round the ball and pull it across your body.',show:.58},
-        {p:.66,name:'Go the new way',say:'Turn with the ball and push off. Now shoot from the new angle, or pass, before the defender gets up.',show:.84},
+        {p:0,name:'Run at goal',say:'Dribble toward goal with the ball a little in front of your kicking foot, as if you are about to shoot.',show:.08},
+        {p:.14,name:'Plant to shoot',say:'Step your standing foot down beside the ball, just like a real shot. Arms out, eyes on the ball.',show:.27},
+        {p:.28,name:'Big backswing',say:'Swing your kicking leg right back, heel up high behind you. The defender has to believe the shot is coming.',show:.36},
+        {p:.38,name:'Swing and stop',say:'Swing down fast as if to strike, but stop your foot just before the ball. The defender jumps in to block a shot that never comes.',show:.48},
+        {p:.53,name:'Cut it inside',say:'Now hook the inside of that same foot round the ball and pull it across your body, past the blocking leg.',show:.6},
+        {p:.68,name:'Go the new way',say:'Turn with the ball and push off. Now shoot from the new angle, or pass, before the defender gets up.',show:.86},
       ]},
-    hold:[0,-1,.14,-1,.16,1,.62,1,.64,-1,.74,-1,.78,0],
-    o:{w:[.02,0,.06,1,.6,1,.7,0],x:[.06,-.12,.14,-.28],z:[.06,0,.14,.3],lift:[.06,0,.1,.08,.14,0]},
-    s:{w:[.14,0,.18,1,.66,1,.74,0],x:[.18,.12,.3,.16,.4,.3,.47,.38,.56,PIN,.64,.02],z:[.18,0,.3,-.4,.4,.3,.47,.68,.56,PIN,.64,.45],
-      lift:[.18,0,.3,.36,.4,.25,.47,.1,.52,.07,.56,PIN,.61,.04,.66,0],toe:[.18,0,.3,.5,.44,.3,.52,0,.56,-.15,.66,0]},
-    body:{pelvisDrop:[0,0,.16,.06,.44,.08,.62,.1,.8,.04,1,0],torsoPitch:[0,.05,.3,.1,.44,.24,.6,.2,.85,.16,1,.06],headPitch:[0,.3,.44,.45,.6,.3,.8,.05,1,0],
-      torsoRoll:[0,0,.3,-.1,.46,.05,.6,.28,.8,.1,1,0],torsoYaw:[0,0,.3,.2,.46,-.05,.6,-.3,.78,-.35,1,0],pelvisYaw:[0,0,.3,.12,.5,0,.66,-.2,1,0]},
-    armS:{w:[0,0,.12,1,.82,1,.95,0],sx:[0,0,.3,.45,.46,-.3,.62,.3,.8,-.2],sz:[0,.25,.3,.6,.46,.45,.62,.4],el:[0,-.5,.3,-.5,.62,-1.1]},
-    armO:{w:[0,0,.12,1,.82,1,.95,0],sx:[0,0,.3,-.45,.46,.3,.62,-.35,.8,.3],sz:[0,.25,.3,1.1,.46,.7,.62,.5],el:[0,-.5,.3,-.4,.62,-1.1]},
-    heading:[0,0,.54,0,.72,-1.3,1,-1.45],travelX:[0,0,.56,-.04,.72,-.25,1,-.9],travelZ:[0,0,.14,.06,.56,.12,.72,.2,1,.28],
-    ball:[[0,.1,R,.58,'h'],[.56,.1,R,.58,'o'],[1,-1.2,R,.55,'h']],squash:[[.16,-.7],[.47,.9],[.56,.6]],
+    hold:[0,0,.26,0,.28,1,.76,1,.78,-1,.86,-1,.9,0],
+    // two keyed running strides (no support lock: each standing boot is keyed against the root's travel, so it stays on its spot), then the plant
+    o:{w:[0,0,.05,1,.86,1,.94,0],x:[0,-.12,.13,-.12,.27,-.27,.78,-.27,.86,-.12],z:[0,0,.13,-.35,.2,-.08,.27,.14,.78,.14,.86,.3],lift:[0,0,.13,0,.2,.14,.27,0,.78,0,.82,.1,.86,0]},
+    s:{w:[0,0,.05,1,.82,1,.9,0],x:[0,.12,.27,.12,.36,.12,.46,.05,.5,.05,.535,.26,.57,.46,.6,PIN,.7,.2],
+    z:[0,0,.07,.02,.13,.05,.27,-.3,.36,-.58,.42,-.38,.46,-.22,.5,-.22,.535,-.1,.57,.12,.6,PIN,.7,.3],
+    lift:[0,0,.07,.12,.13,0,.27,0,.36,.52,.42,.22,.46,.05,.5,.05,.57,.1,.6,PIN,.65,.06,.7,0],toe:[.27,0,.36,.6,.46,.5,.52,.3,.58,0],
+    yaw:[.5,0,.58,-.5,.6,-.5,.7,-.1,.78,0]},
+    body:{pelvisDrop:[0,0,.27,.07,.46,.08,.6,.09,.8,.04,1,0],torsoPitch:[0,.12,.27,.14,.36,.18,.46,.32,.52,.34,.62,.22,.85,.16,1,.08],headPitch:[0,-.05,.14,-.05,.27,.45,.6,.4,.72,.1,.85,0],
+      pelvisYaw:[0,0,.27,0,.36,.35,.46,0,.6,-.1,.7,-.25,1,0],torsoYaw:[0,0,.27,0,.36,-.3,.46,.15,.6,-.1,.7,-.35,.9,0],torsoRoll:[0,0,.36,.12,.46,.05,.6,.15,.7,.25,.85,.08,1,0],chestArch:[.27,0,.36,.08,.46,0]},
+    // wind-up: the standing-side arm out to the SIDE and a little forward with a soft elbow, the kicking-side arm back; they swap on the downswing
+    armS:{w:[0,0,.2,0,.27,1,.82,1,.95,0],sx:[.27,0,.36,.6,.46,-.4,.6,.2,.8,-.2],sz:[.27,.3,.36,.7,.46,.45,.62,.4],el:[.27,-.5,.36,-.6,.46,-.5,.62,-1]},
+    armO:{w:[0,0,.2,0,.27,1,.82,1,.95,0],sx:[.27,0,.36,-.25,.46,.35,.6,-.2,.8,.3],sz:[.27,.3,.36,1.25,.46,.7,.62,.5],el:[.27,-.4,.36,-.35,.46,-.6,.62,-1]},
+    stops:[.13,.27,.46,.5], // the strides land; THE STOP: the boot freezes short of the ball
+    heading:[0,0,.6,0,.64,-.2,.74,-.75,1,-.8],travelX:[0,0,.5,0,.6,.09,.72,0,1.3,-.605],travelZ:[0,0,.13,.35,.27,.7,.6,.76,.72,.8,1.3,2.011],
+    ball:[[0,.03,R,.52,'l'],[.13,.03,R,.82,'o'],[.27,.03,R,.99,'l'],[.6,.03,R,1.04,'l'],[1,-.896,R,1.966,'h']],squash:[[.46,.9],[.6,.6]],
   },
   // Nutmeg: sell a little dip, then side-foot the ball straight on (through the defender's legs) and run round him
   // to collect it.
@@ -782,7 +791,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   elastico:{keys:[[0,0,1.6,PI,'set'],[.2,0,1.45,PI,'set'],[.36,.18,1.42,PI-.05,'lean+'],[.5,.26,1.42,PI,'lean+'],[.62,.22,1.45,PI+.4,'set'],[.82,.1,1.52,PI+1.1,'chase'],[1,0,1.58,PI+1.3,'chase']]},
   // between you and goal: closes down, and on the backswing lunges a foot in front of the ball to block the shot; the ball
   // is cut back across, the blocker is stuck on that leg, gets up late and chases the other way.
-  fakeShot:{keys:[[0,.2,1.85,PI,'set'],[.2,.2,1.6,PI,'set'],[.36,.18,1.42,PI,'lunge'],[.54,.18,1.4,PI,'lunge'],[.64,.15,1.38,PI+.3,'set'],[.82,-.1,1.3,PI+1.1,'chase'],[1,-.4,1.2,PI+1.35,'chase']]},
+  fakeShot:{keys:[[0,.2,2.9,PI,'set'],[.24,.18,2.15,PI,'set'],[.36,.14,1.8,PI-.5,'set'],[.46,.1,1.57,PI-.6,'lunge'],[.62,.1,1.56,PI-.6,'lunge'],[.74,.08,1.6,PI+.2,'set'],[.9,.2,1.8,PI+.9,'chase'],[1,.2,1.9,PI+1.1,'chase']]},
   // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.
@@ -834,6 +843,57 @@ export function applySkill(motion:{skill?:SkillMotion;facing?:number;turnSmoothi
   return progress<1;
 }
 
+// ------------------------------------------------------------------------------------------------ ball clearance of leg targets
+// (Polish, Nov 26 2026; audit R1 / G2 / G4) A keyed leg target is rig-local and turns with the heading, so a boot could be keyed
+// straight through the ball. Before a target reaches the rig it is pushed out of the ball: the drawn boot (an ellipsoid turned by
+// the authored foot yaw) and an upright shin keep CLEAR_AIR of air; inside its own contact window the touching boot may press
+// CLEAR_PRESS; after its touch it TRAILS the ball (the ankle stays TRAIL from the ball centre until the next touch or the ball is
+// half a metre away), so a follow-through can never overtake the ball it has just played. Pure maths on the move's own ball path.
+const CLEAR_AIR=.014,CLEAR_PRESS=.004,TRAIL=R+.08,SHIN_R=.064,BOOT=[.072,.058,.132,-.03,.052] as const;
+const CL={x:0,z:0,l:0},EQ={x:0,y:0,z:0};
+/** Distance from a point to the boot ellipsoid at the origin (closest point → EQ); negative inside. */
+function bootDistance(x:number,y:number,z:number){
+  const ex=BOOT[0],ey=BOOT[1],ez=BOOT[2],k=Math.sqrt((x/ex)**2+(y/ey)**2+(z/ez)**2);
+  if(k<=1){const m=Math.max(k,1e-6);EQ.x=x/m;EQ.y=y/m;EQ.z=z/m;return -Math.hypot(EQ.x-x,EQ.y-y,EQ.z-z);}
+  let lo=0,hi=Math.sqrt((ex*x)**2+(ey*y)**2+(ez*z)**2);
+  for(let i=0;i<26;i++){const t=(lo+hi)/2,f=(ex*x/(t+ex*ex))**2+(ey*y/(t+ey*ey))**2+(ez*z/(t+ez*ez))**2;if(f>1)lo=t;else hi=t;}
+  const t=(lo+hi)/2;EQ.x=ex*ex*x/(t+ex*ex);EQ.y=ey*ey*y/(t+ey*ey);EQ.z=ez*ez*z/(t+ez*ez);return Math.hypot(EQ.x-x,EQ.y-y,EQ.z-z);
+}
+/** Pushes one leg target (side +1 authoring space: ankle x, z, lift; `a` = the boot's yaw toward +x) clear of the ball at
+ *  (bx, by, bz) in the same frame. `mode` 0 free, 1 touching (inside its contact window), 2 trailing (after its touch). → CL */
+function clearLeg(x:number,z:number,l:number,a:number,bx:number,by:number,bz:number,mode:number){
+  const ca=Math.cos(a),sa=Math.sin(a),air=mode===1?-CLEAR_PRESS:CLEAR_AIR;
+  for(let it=0;it<2;it++){
+    const cx=x+sa*BOOT[4],cz=z+ca*BOOT[4],cy=l+.075+BOOT[3],rx=bx-cx,ry=by-cy,rz=bz-cz,lx=rx*ca-rz*sa,lz=rx*sa+rz*ca;
+    const dist=bootDistance(lx,ry,lz),need=air-(dist-R);
+    if(need>0){
+      // away from the ball: from the ball centre toward the boot's closest point (boot frame → rig frame)
+      const m=Math.max(Math.abs(dist),1e-5)*(dist<0?-1:1),nx=(EQ.x-lx)/m,ny=(EQ.y-ry)/m,nz=(EQ.z-lz)/m;
+      let wx=nx*ca+nz*sa,wz=-nx*sa+nz*ca;const up=ny>0?ny:0,h=Math.hypot(wx,wz);
+      if(ny<0&&h>1e-4){wx/=h;wz/=h;} // a boot under the ball leaves sideways, never into the grass
+      x+=wx*need;z+=wz*need;l+=up*need;
+    }
+    // the shin above the ankle (upright estimate) and the trailing distance: horizontal pushes
+    for(let k=0;k<3;k++){
+      const hy=k<2?l+.075+.13*(k+1):l+.075,min=k<2?R+SHIN_R+CLEAR_AIR:mode===2?TRAIL:0;if(min===0)continue;
+      const dx=x-bx,dz=z-bz,dy=hy-by,d=Math.hypot(dx,dy,dz);
+      if(d<min){const h=Math.hypot(dx,dz),want=Math.sqrt(Math.max(min*min-dy*dy,0));if(h>1e-4&&want>h){x+=dx/h*(want-h);z+=dz/h*(want-h);}}
+    }
+  }
+  CL.x=x;CL.z=z;CL.l=l;
+}
+/** 0 free, 1 = this leg is inside one of its contact windows at p, 2 = it has touched and the ball is still close (trail). */
+function legMode(d:MoveDef,leg:'s'|'o',p:number){
+  const cs=d.spec.contacts,sec=d.spec.seconds;let mode=0;
+  for(let i=0;i<cs.length;i++){
+    const c=cs[i];if(c.leg!==leg)continue;let b=c.p+.08/sec;const nx=i+1<cs.length?cs[i+1]:undefined;
+    if(nx&&nx.leg===leg&&(nx.p-c.p)*sec<.3)b=Math.max(b,nx.p);
+    if(p>=c.p-.06/sec&&p<=b)return 1;
+    if(p>b&&(!nx||p<nx.p-.06/sec)){ball1(d,c.p,tmpB2);const cx=tmpB2.x,cz=tmpB2.z;ball1(d,p,tmpB2);if(Math.hypot(tmpB2.x-cx,tmpB2.z-cz)<.5)mode=2;}
+  }
+  return mode;
+}
+const tmpB2={x:0,y:0,z:0},tmpF2={x:0,z:0,heading:0};
 // ------------------------------------------------------------------------------------------------ rig driver
 /** Per-rig state: progress, fade-out (~.15 s after the host clears the field), and the contact squash. A move that
  *  starts part-way through (a live tackle joined at its lunge) fades in over ~.08 s instead of popping. */
@@ -856,15 +916,21 @@ export function createSkillDriver(){
       STOPS=d.stops;for(const key in d.body){const k=d.body[key as keyof Body]!,ch=C[key as keyof typeof C];out[ch]+=ks(p,k)*(LATERAL.has(key)?s:1)*wb;}
       const hv=d.hold?kf(p,d.hold):0,support:-1|0|1=hv>.5?o:hv<-.5?s:0;
       if(support!==0)out[C.hold]+=w;
+      // the move's ball in the rig's frame (side +1 space), for the clearance pass on the leg targets
+      let hasBall=false,blx=0,bly=0,blz=0;
+      if(d.ball){frame1(d,p,tmpF2);ball1(d,p,tmpB2);const dx=tmpB2.x-tmpF2.x,dz=tmpB2.z-tmpF2.z,cs=Math.cos(tmpF2.heading),sn=Math.sin(tmpF2.heading);blx=dx*cs-dz*sn;blz=dx*sn+dz*cs;bly=tmpB2.y;hasBall=true;}
       const leg=(L:LegDef|undefined,σ:-1|1)=>{
         // A weight-bearing leg belongs to the rig's support lock (planted where the boot stood when it took the
         // weight, i.e. on this target): no target of ours may drag it while the body travels or turns over it.
-        if(!L||support===σ)return;const k=kf(p,L.w)*w;if(k<=0)return;
-        const b=C.leg+(σ<0?0:1)*6,ax=(L.x?ks(p,L.x):σ*s*.12)*s;
+        if(!L||support===σ)return;let k=kf(p,L.w)*w;if(k<=0)return;
+        const σ1=σ*s;
+        const b=C.leg+(σ<0?0:1)*6;let x1=L.x?ks(p,L.x):σ1*.12,z1=L.z?ks(p,L.z):0,l1=L.lift?ks(p,L.lift):0;
+        if(hasBall){clearLeg(x1,z1,l1,FEET&&L.yaw?ks(p,L.yaw)*σ1:0,blx,bly,blz,legMode(d,σ1>0?'s':'o',p));x1=CL.x;z1=CL.z;l1=CL.l;}
+        const ax=x1*s;
         // While a free leg blends between its target and wherever the gait or a lock left it, the boot lifts (a step,
         // never a skid): the rig blends height first, so the hand-over happens in the air.
         const clear=.07*4*k*(1-k);
-        out[b]+=k;out[b+1]+=k*(ax-σ*.108);out[b+2]+=k*(L.z?ks(p,L.z):0);out[b+3]+=k*((L.lift?ks(p,L.lift):0)+clear);out[b+4]+=k*(L.toe?ks(p,L.toe):0);
+        out[b]+=k;out[b+1]+=k*(ax-σ*.108);out[b+2]+=k*z1;out[b+3]+=k*(l1+clear);out[b+4]+=k*(L.toe?ks(p,L.toe):0);
         out[b+5]=Math.max(out[b+5],k);
         if(FEET){const f=C.foot+(σ<0?0:1)*2;if(L.yaw)out[f]+=k*σ*ks(p,L.yaw);if(L.roll)out[f+1]+=k*σ*ks(p,L.roll);}
       };
