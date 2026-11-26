@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import * as T from 'three';
 import {createPlayer,type PlayerMotion} from '@/lib/graphics/player';
 import {SKILL_MOVES,applySkill,skillBall,type SkillMove} from '@/lib/graphics/skillMoves';
-import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeCustomization,type CharacterCustomization} from '@/lib/town/customization';
+import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import s from './moves.module.css';
 /**
@@ -22,7 +22,7 @@ const VIEWS:{id:View;label:string}[]=[{id:'front',label:'Front'},{id:'side',labe
 const HOUSE:CharacterCustomization={...DEFAULT_CUSTOMIZATION};
 function savedLook():{look:CharacterCustomization;own:boolean}{
  // Read-only on purpose: loadCustomization() would SAVE a random look for a first-time visitor.
- try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)return {look:sanitizeCustomization(JSON.parse(raw)),own:true};}catch{/* private mode or bad JSON */}
+ try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)return {look:sanitizeLook(JSON.parse(raw)),own:true};}catch{/* private mode or bad JSON */}
  return {look:HOUSE,own:false};
 }
 type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;zoom(f:number):void};

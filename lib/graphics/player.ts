@@ -16,7 +16,7 @@ import {characterStyle} from './characterStyle';
 import {attachBeanSkin} from './beanSkin';
 import {attachBeanCostumes} from './beanCostumes';
 import type {BeanLook,Outfit,BeanExpression} from './beanLook';
-import {createSkillDriver,type SkillMotion} from './skillMoves';
+import {createSkillDriver,FEET,type SkillMotion} from './skillMoves';
 import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
 import type {JobPose} from '../town/jobs/jobMoves';
 import type {ZipRigPose} from '../town/zipline';
@@ -214,7 +214,10 @@ export const REACT = {
   headPitch: 7, headYaw: 8, headRoll: 9, chestArch: 10, lumbarBend: 11, toesUp: 12, hold: 13,
   arm: 14,   // + index*4: weight, shoulder x, shoulder z, elbow x
   leg: 22,   // + index*6: weight, foot x, foot z, lift, toe, free (release the boot's lock)
-  size: 34,
+  // (Feet, batch C) + index*2: foot yaw, foot roll (radians × the leg's weight above; RIG signs: + yaw turns the toe toward +x,
+  // + roll lifts the +x edge). Appended after the legs so every older index is unchanged; 0 = the old flat, forward boot.
+  foot: 34,
+  size: 38,
 } as const;
 /** Body mechanics, batch A (the run), Nov 26 2026. Presentation only: scalar terms on the solved pose inside update(); the root, the
  *  ball, contact timing and input are untouched. `?motion=0` (or setBeanMotion(false)) restores the previous motion to compare. */
@@ -593,6 +596,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   let travelSpeed=0,travelDecel=0,stopX=0,stopZ=0;
   // Turn rate of the TRAVEL direction: plants follow real cuts, not body yaw (live facing overrides snap yaw).
   let travelHeading=0,travelRate=0;
+  let feetKick=0,feetKickNow=0; // (Feet, batch C) kick progress last frame and this one: the plant step's time to contact
+  const footYaw=[0,0]; // (Feet, batch C) each boot's world heading, held while it is planted
   const footLocked=[false,false],lockBlend=[0,0],lastFootZ=[0,0],staggerSide=seed%2?1:-1;
   // planted: the boot stood still on the pitch last frame (gait/brake lock or grounded at rest), so its
   // next move must start from there. liftOff: the running replant is a lift-off blend onto the swing curve.
@@ -1084,7 +1089,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const windingUp=!heldStrike&&motion?.kick===undefined&&motion?.windup!==undefined;
     const kick = heldStrike?.15:windingUp?.15*T.MathUtils.clamp(motion!.windup!,0,1):T.MathUtils.clamp(motion?.kick ?? 0, 0, 1);
     const strikeKind=motion?.powerKick||heldStrike||windingUp?'shot':motion?.actionKind??'pass';
-    strikePose(kick,strikeKind,motion?.shotPower??.5,strike);
+    feetKick=feetKickNow;feetKickNow=kick;strikePose(kick,strikeKind,motion?.shotPower??.5,strike);
+    // (Feet, batch C) Locked ankle: a pointed toe for the instep drive (~30° at contact), toe up for the inside-foot pass.
+    if(FEET){if(strikeKind==='shot')strike.pitch*=2.4;else if(strikeKind==='pass')strike.pitch=-.12*strike.open;}
     // Lesson dribbles also use ballContact: keep the ball clear of the stride, while
     // preserving the exact boot contact during an authored kick or first-touch cushion.
     dribbleActive=!!motion?.dribbling&&!kick&&!(motion.receive??0);
@@ -1288,14 +1295,23 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       const i=supportIndex,side=i===0?-1:1,lead=Math.min(speed,8)*.09;kickSupport=i;
       // (Skill moves lane) Plant foot up beside the ball, not left behind: the kick starts with a short step of the
       // support boot to ~.3 m beside the ball and ~.4 m behind its centre (.46 for a loft), toe by the ball.
-      if(plantKick&&action>0){plantKick=false;const bx=motion?.strikeX??kickSide*.14,bz=motion?.strikeZ??.65;stepFoot(i,x,z,yaw,bx-kickSide*.3,bz-(strikeKind==='loft'?.46:.4),.1);}
+      if(plantKick&&action>0){plantKick=false;const bx=motion?.strikeX??kickSide*.14,bz=motion?.strikeZ??.65;
+        // (Feet, batch C) ...and nearer level with it: the ankle lands .27 m behind the ball centre (toe by the ball's middle; it
+        // was .40) and .27 m to the side. The contact point is .65 m ahead of the hips (strikeZ, the host's number), so a boot
+        // any further forward is past the leg's reach and skids: fully beside the ball needs the body closer to the ball.
+        // On the run the spot is led by the travel left before contact and the step lasts until the spot is within the leg's reach (2-3 frames before contact): the
+        // last stride lands ON the plant spot beside the ball instead of short of it.
+        if(FEET){const rate=dt>0?(kick-feetKick)/dt:0,tc=rate>.2?Math.min(.4,(STRIKE_CONTACT-kick)/rate):.2,go=Math.min(speed*tc,.9)*ws;
+          stepFoot(i,x+travelX*go,z+travelZ*go,yaw,bx-kickSide*.27,bz-(strikeKind==='loft'?.36:.27),speed<.5?.1:Math.max(.1,Math.min(.3,tc-Math.min(.05,.07/speed))));}
+        else stepFoot(i,x,z,yaw,bx-kickSide*.3,bz-(strikeKind==='loft'?.46:.4),.1);}
       // A grounded boot plants where it stands and cancels any old gait release.
       // An airborne one reaches down beside the body's path.
       if(!footLocked[i]){
         if(shownFeet[i].y<.09){supportFeet[i].set(shownFeet[i].x,.075,shownFeet[i].z);footLocked[i]=true;lockBlend[i]=1;replant[i]=0;liftOff[i]=false;}
         else stepFoot(i,x+travelX*lead*ws,z+travelZ*lead*ws,yaw,side*.14,.12,.08);
       // Once the hips carry past it, the support boot steps along instead of being dragged.
-      }else if(replant[i]===0&&speed>.3&&(footAhead(i,x,z,yaw)<-.24||Math.hypot(supportFeet[i].x-x,supportFeet[i].z-z)>.5*P.legs*ws))
+      // (Feet, batch C: a plant boot AHEAD of the hips is being arrived over, so it stays; only one left behind steps on.)
+      }else if(replant[i]===0&&speed>.3&&(footAhead(i,x,z,yaw)<-.24||Math.hypot(supportFeet[i].x-x,supportFeet[i].z-z)>.5*P.legs*ws&&!(FEET&&footAhead(i,x,z,yaw)>0)))
         stepFoot(i,x+travelX*lead*ws,z+travelZ*lead*ws,yaw,side*.14,.2,.09);
     })();
     for(let i=0;i<2;i++)if(footLocked[i])lockBlend[i]=Math.min(1,lockBlend[i]+dt/.035);
@@ -1420,6 +1436,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Flight belongs to a real run: walks, jogs under ~3 m/s and sideways shuffles always keep a boot on the grass.
     const airGate=M2?smooth((speed-2.8)/1.2)*(1-shuffle)*fwdGait:0;
     const runArm=M2?smooth(run/.45):0,armOut=M2?BM.armCutOut*Math.min(1,Math.abs(bank)/.13):0;
+    // (Feet, batch C) Gait feet weight (heel strike → roll → toe-off) and the swing boot's turn toward the travel on a cut.
+    // Scalars only; zero for samples, reduced motion, strikes, receives, brakes, backpedals, shuffles, reactions and skill moves.
+    const feetGait=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*Math.max(0,gaitFwd)**2*(1-backpedal)*(1-shuffle)*(1-action)*(1-receive)*(1-brake):0;
+    const feetCut=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*(1-shuffle)*Math.max(-.5,Math.min(.5,gaitSide))*Math.max(0,gaitFwd):0;
     const legPass=(index:number)=>{
       const { hip, knee, ankle } = legs[index];
       const side = index === 0 ? -1 : 1;
@@ -1573,7 +1593,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         // toe-off clearance starts at zero and rises with the transfer. A fixed initial
         // heel offset would pop the ankle upward on the first release frame.
         const travel=Math.hypot(ax-footX,az-footZ);
-        footX=ax*(1-q)+footX*q;footZ=az*(1-q)+footZ*q;
+        // (Feet, batch C) A stepping boot is over its spot for the last tenth of the step and only sets down: no landing skid.
+        const qh=FEET&&anchored?smooth(Math.min(1,u*1.1)):q;
+        footX=ax*(1-qh)+footX*qh;footZ=az*(1-qh)+footZ*qh;
         footY=ay*(1-q)+footY*q+Math.sin(q*Math.PI)*Math.min(.14,travel*.4)+(liftOff[index]?.02*smooth(q/.15)*(1-q):0);
         if(anchored){
           // Cubic Hermite start tangent carries swing momentum into the landing;
@@ -1596,12 +1618,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       }
       // Reaction leg targets (thigh raised to cushion; slide lead leg long, trail leg tucked) blend in last,
       // from wherever the boot is, before the reach clamp.
-      let reactToe=0;
+      let reactToe=0,reactYaw=0,reactRoll=0,reactW=0;
       if(reacting){
         const b=REACT.leg+index*6,w=react[b];reactToe=react[REACT.toesUp];
         // Height leads the horizontal blend: a boot lifts before it travels and is back over its spot
         // before it sets down, so it never lands with a skid.
-        if(w>1e-5){const k=Math.min(w,1),kh=smooth((k-.3)/.7);footX+=(react[b+1]/w-footX)*kh;footZ+=(react[b+2]/w-footZ)*kh;footY+=(.075-pelvis.position.y+react[b+3]/w-footY)*k;reactToe+=react[b+4]/w*k;}
+        if(w>1e-5){const k=Math.min(w,1),kh=smooth((k-.3)/.7);footX+=(react[b+1]/w-footX)*kh;footZ+=(react[b+2]/w-footZ)*kh;footY+=(.075-pelvis.position.y+react[b+3]/w-footY)*k;reactToe+=react[b+4]/w*k;
+          if(FEET){const f=REACT.foot+index*2;reactW=k;reactYaw=react[f]/w*k;reactRoll=react[f+1]/w*k;}}
       }
       // Keep the requested sole within reach instead of solving an overlong leg,
       // which otherwise lifts a nominally planted boot above the pitch. Clamp in the
@@ -1625,6 +1648,17 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // A boot standing still (locked, or grounded at rest) is where its next move starts from.
       planted[index]=!hardReset&&replant[index]===0&&(lockWeight>=.5||!moving&&shownFeet[index].y<.08);
       stancePlanted[index]=plantStance||planted[index]&&!moving;lastFootZ[index]=footZ;
+      // (Feet, batch C) Heel strike (toe up), flat through mid-stance, toe-off (heel up), pointed toe trailing into the
+      // swing, toe up again before landing. The boot pivots about its heel or the ball of the foot, not the ankle: the
+      // ankle target rises by the pivot arm AFTER the lock bookkeeping above, so locks and anchors are untouched and the
+      // boot's contact point stays on its spot.
+      let gaitToe=0;
+      if(feetGait>0){
+        const heel=-.38+.24*run,off=.5+.2*run;
+        gaitToe=(stance?heel*(1-smooth(t/.22))+off*smooth((t-.55)/.45):off*(1-smooth(t/.4))+heel*smooth((t-.6)/.4))*feetGait;
+        // Ankle = pivot + R(pitch)·(pivot → ankle): arm .12 m to the ball of the foot, −.06 m to the heel, sole .08 m below.
+        const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe);footY+=arm*sn-.08*vc;footZ+=.08*sn+arm*vc;
+      }
       // Targets are yaw-aligned; solve in the pitched/rolled pelvis frame so soles stay on the pitch.
       footTarget.set(footX+side*.108,footY,footZ).applyQuaternion(inversePelvis);
       footX=footTarget.x-side*.108;footY=footTarget.y;footZ=footTarget.z;
@@ -1651,7 +1685,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         hip.quaternion.slerp(contactHip,1-action);knee.quaternion.slerp(contactKnee,1-action);
       }
       // Flat sole under a pitched pelvis; toe-first backpedal steps and heels up in the ready stance.
-      const toe=(1-action)*(1-receive)*(backpedal*(stance?.06:.3*swing)+.14*still)+reactToe+soleW*feel.footToe;
+      const toe=(1-action)*(1-receive)*(backpedal*(stance?.06:.3*swing)+.14*still)+reactToe+soleW*feel.footToe+gaitToe;
       ankle.rotation.x = -hipAngle-kneeAngle-pelvisPitch + (stance ? 0 : -.12*swing*effort) + toe;
       // Cancel the whole parent rotation, not only its sagittal angles. Abducted hips and
       // banking otherwise tip the support boot onto its edge (especially in a wide jockey).
@@ -1659,7 +1693,19 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       if(lateralSolve&&motion?.shotStep===undefined&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat){
         const solePitch=(lockWeight>0?0:stance?0:-.12*swing*effort)+toe;
         const freeAnkle=lockWeight===0&&!stance&&shownFeet[index].y>.13&&!reduced;
-        soleTarget.setFromEuler(soleEuler.set(solePitch,openingSide*opening*.25+side*(.045+.1*compact),freeAnkle?side*.055*swing*effort*smooth((shownFeet[index].y-.13)/.08):0,'YXZ'));
+        let soleYaw=openingSide*opening*.25+side*(.045+.1*compact);
+        if(FEET){
+          // A planted boot keeps its WORLD heading while the body turns over it (no spin on the spot; it gives at ±.7 rad);
+          // a free boot eases to the travel direction. Then the authored foot yaw / roll of a skill move or reaction.
+          const target=soleYaw+feetCut;let local=footYaw[index]-yaw;local-=6.283185307179586*Math.round(local/6.283185307179586);
+          if(hardReset||!(local>-1.3&&local<1.3))local=target;
+          // In the air the boot turns to its new line; a free boot on the grass only creeps there (never a spin on the spot).
+          // An authored (reacting) boot follows the body at once: its yaw is the move's, even through a spin.
+          else if(lockWeight<.5)local+=(target-local)*Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW);
+          else local=Math.max(target-.7,Math.min(target+.7,local));
+          footYaw[index]=yaw+local;soleYaw=local+reactYaw;
+        }
+        soleTarget.setFromEuler(soleEuler.set(solePitch,soleYaw,(freeAnkle?side*.055*swing*effort*smooth((shownFeet[index].y-.13)/.08):0)+reactRoll,'YXZ'));
         ankleParent.copy(pelvis.quaternion).multiply(hip.quaternion).multiply(knee.quaternion);
         ankle.quaternion.copy(ankleParent.invert()).multiply(soleTarget);
       }

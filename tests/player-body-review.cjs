@@ -8,10 +8,14 @@ for(const angle of[-Math.PI/2,Math.PI/2]){
  if(maxJump>.04)errors.push(`pivot ${angle}: inside foot frame jump ${maxJump}m`);
  if(maxSupportHeightError>.005)errors.push(`pivot ${angle}: support height error ${maxSupportHeightError}m`);summary.push({angle,maxJump,maxInsideLift,maxSupportHeightError});r.dispose();
 }
-// At least one supporting ankle stays at pitch height for sustained directional travel.
+// At least one supporting boot stays at pitch height for sustained directional travel. Feet, batch C (Nov 26 2026): a
+// support boot rolls heel → toe, so its ankle rises while the heel or the ball of the foot stays down; the measure is the
+// lowest SOLE point of either boot (ankle-local heel / ball of the foot; −.005 when standing flat), not the ankle.
+const sole=r=>{let y=Infinity;r.root.updateMatrixWorld(true);for(const n of['left-ankle','right-ankle']){const m=r.root.getObjectByName(n).matrixWorld;for(const pz of[-.06,.12])y=Math.min(y,new T.Vector3(0,-.08,pz).applyMatrix4(m).y);}return y;};
 for(const [dx,dz]of[[0,1],[0,-1],[1,0],[-1,0],[Math.SQRT1_2,Math.SQRT1_2]])for(const reduced of[false,true]){
  const r=createPlayer('feet','home');let maxError=0;
- for(let i=0;i<240;i++){r.update(dx*i*.05,dz*i*.05,1/60,i/60,reduced,{facing:0});if(i>60)maxError=Math.max(maxError,Math.abs(Math.min(ankle(r,'left').y,ankle(r,'right').y)-.075));}
+ for(let i=0;i<240;i++){r.update(dx*i*.05,dz*i*.05,1/60,i/60,reduced,{facing:0});// (Backpedal keeps the ankle measure: its toe-first steps were always pitched about the ankle.)
+  if(i>60)maxError=Math.max(maxError,dz<0?Math.abs(Math.min(ankle(r,'left').y,ankle(r,'right').y)-.075):Math.abs(sole(r)+.005));}
  if(maxError>.005)errors.push(`support height direction ${dx},${dz} reduced=${reduced}: ${maxError}m`);
  summary.push({direction:[dx,dz],reduced,maxError});r.dispose();
 }

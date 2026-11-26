@@ -16,6 +16,10 @@ const J=(r,n)=>r.root.getObjectByName(n),W=(r,n)=>J(r,n).getWorldPosition(new T.
 
 // ---------------------------------------------------------------- 1. data
 assert.deepEqual({...S.SKILL_CHANNELS},{...REACT},'skill channels mirror the rig\'s REACT layout');
+// Feet, batch C (Nov 26 2026): the layout grew on purpose by ONE block appended after the legs: foot yaw + foot roll per leg
+// (2 × 2 values at 34, size 34 → 38). Every older index is pinned unchanged, so reactions, signature moves and arcade rigs
+// that write arms / legs by index keep working. Change these numbers only together with REACT and SKILL_CHANNELS.
+assert.deepEqual({arm:REACT.arm,leg:REACT.leg,foot:REACT.foot,size:REACT.size},{arm:14,leg:22,foot:34,size:38},'pinned channel layout: arms 14, legs 22 (6 each), feet 34 (yaw, roll each), 38 values');
 assert(S.SKILL_TYPES.length>=29,'at least 29 skill moves');
 const BATCH2=['insideCut','outsideCut','fakeShot','nutmeg','chipShot','trivela','toePoke','finesseShot','knuckleball','blockTackle','pokeTackle','keeperThrow','keeperRoll','keeperPunt','airplane','kneeSlide','thankPasser'];
 for(const k of ['bodyFeint','stepover','scissors','cruyffTurn','dragBack','croqueta','elastico','roulette','rainbowFlick','shield','shoulderCharge','scan',...BATCH2])assert(S.SKILL_TYPES.includes(k),k+' exists');
@@ -65,8 +69,9 @@ function classicLowest(r){
 }
 const finite=r=>{let ok=true;r.root.updateMatrixWorld(true);r.root.traverse(o=>{for(const e of o.matrixWorld.elements)if(!Number.isFinite(e))ok=false;});return ok;};
 // Boot surface point (ankle + the surface offset in the body's heading frame).
-function surfacePoint(r,legSide,surface,moveSide){
- const an=W(r,legSide<0?'left-ankle':'right-ankle'),off=S.skillSurfaceOffset(surface,legSide*moveSide),yaw=r.root.rotation.y,ox=off[0]*moveSide,oz=off[2];
+// The offset turns with the boot's authored yaw (feet, batch C): a toe-in inside hook meets the ball behind the boot.
+function surfacePoint(r,legSide,surface,moveSide,footYaw=0){
+ const an=W(r,legSide<0?'left-ankle':'right-ankle'),off=S.skillSurfaceOffset(surface,legSide*moveSide),yaw=r.root.rotation.y,a=footYaw*legSide*moveSide,ox=(off[0]*Math.cos(a)+off[2]*Math.sin(a))*moveSide,oz=-off[0]*Math.sin(a)+off[2]*Math.cos(a);
  return new T.Vector3(an.x+ox*Math.cos(yaw)+oz*Math.sin(yaw),an.y+off[1],an.z-ox*Math.sin(yaw)+oz*Math.cos(yaw));
 }
 // Plays one move with a host driving root + facing + ball through applySkill (start at (sx,0) facing `yaw`).
@@ -82,7 +87,10 @@ function play(type,side,{st='classic',reduced=false,yaw=0,role='mid',tail=24,sam
   const f={p,i,alive,finite:finite(r),root:{...root},yaw:r.root.rotation.y,ball:{...ball},ankles:[W(r,'left-ankle'),W(r,'right-ankle')],hips:[W(r,'left-hip'),W(r,'right-hip')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),
    torsoQ:J(r,'armor-torso').getWorldQuaternion(new T.Quaternion()),knees:[J(r,'left-knee').rotation.x,J(r,'right-knee').rotation.x],squash:J(r,'armor-torso').scale.y,
    kneeW:[W(r,'left-knee'),W(r,'right-knee')],shoulders:[W(r,'left-shoulder'),W(r,'right-shoulder')],handsW:(()=>{const a=new T.Vector3(),b=new T.Vector3();r.handPositions(a,b);return [a,b];})()};
-  for(const c of spec.contacts)if(p<=1&&Math.abs(p-c.p)<.5/n){const legSide=c.leg==='s'?side:-side;f.contact=(f.contact??[]);f.contact.push({c,err:surfacePoint(r,legSide,c.surface,side).distanceTo(new T.Vector3(ball.x,ball.y,ball.z))});}
+  for(const c of spec.contacts)if(p<=1&&Math.abs(p-c.p)<.5/n){const legSide=c.leg==='s'?side:-side;f.contact=(f.contact??[]);const fy=S.skillFootYaw(type,c.p,c.leg),q=J(r,legSide<0?'left-ankle':'right-ankle').getWorldQuaternion(new T.Quaternion()),fwd=new T.Vector3(0,0,1).applyQuaternion(q);
+   // the boot's real heading relative to the body (toe out + for that leg), to compare with the authored yaw
+   let turn=(Math.atan2(fwd.x,fwd.z)-r.root.rotation.y)*legSide;turn-=2*Math.PI*Math.round(turn/(2*Math.PI));
+   f.contact.push({c,fy,turn,err:surfacePoint(r,legSide,c.surface,side,fy).distanceTo(new T.Vector3(ball.x,ball.y,ball.z))});}
   if(sample)sample(r,f);
   frames.push(f);
  }
@@ -103,7 +111,10 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
  const {r,frames,spec,n}=play(type,side,{st,yaw:.6,sample:(r,f)=>{f.low=st==='bean'?beanLowest(r):classicLowest(r);}});
  assert(frames.every(f=>f.finite),tag+': no NaN');
  // Boot meets ball at every contact (solved rig, not just the keyframes).
- for(const c of spec.contacts){const f=frames.find(f=>f.contact?.some(x=>x.c===c));assert(f,tag+': contact frame sampled');const e=f.contact.find(x=>x.c===c).err;assert(e<.07,tag+`: ${c.leg} ${c.surface} meets the ball at ${c.p} (${e.toFixed(3)} m)`);}
+ for(const c of spec.contacts){const f=frames.find(f=>f.contact?.some(x=>x.c===c));assert(f,tag+': contact frame sampled');const e=f.contact.find(x=>x.c===c).err;assert(e<.07,tag+`: ${c.leg} ${c.surface} meets the ball at ${c.p} (${e.toFixed(3)} m)`);
+  // Feet, batch C: the boot on the solved rig is really turned the authored amount at the touch (so the SURFACE that meets the
+  // ball is the named one), within the rig's own small toe-out and the cross-fade.
+  const x=f.contact.find(x=>x.c===c);assert(Math.abs(x.turn-x.fy)<.22,tag+`: boot turned ${x.turn.toFixed(2)} rad at ${c.p}, authored ${x.fy.toFixed(2)}`);}
  // Ground guard: nothing under the pitch; boots never below their flat standing depth.
  const low=Math.min(...frames.map(f=>f.low));assert(low>-.006,tag+`: body and limbs stay above the pitch (${low.toFixed(3)})`);
  const boot=Math.min(...frames.flatMap(f=>f.ankles.map(a=>a.y)));assert(boot>standY.classic-.004,tag+`: boots never sink (${boot.toFixed(3)})`);
@@ -136,7 +147,12 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
   assert(clear>R+.05,`stepover: the circling boot never hits the ball (${clear.toFixed(3)})`);}
  // Cruyff turn: faces the other way by the end; the ball ends up behind where he started.
  {const {frames}=K('cruyffTurn');const end=at(frames,1);assert(Math.abs(Math.abs(end.yaw)-Math.PI)<.25,`cruyff: turned ~180° (${end.yaw.toFixed(2)})`);assert(end.ball.z< -2-.8,'cruyff: ball goes back the way he came');
-  const kick=at(frames,.22);assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');}
+  const kick=at(frames,.22);assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');
+  // Feet, batch C: the hook. The toe is turned in more than 60° and the ball is BEHIND the boot (inside of the foot facing back).
+  const hook=frames.find(f=>f.contact?.some(x=>x.c.p===.36));assert(hook.contact[0].turn<-1.05,'cruyff: the boot hooks toe-in at the drag ('+hook.contact[0].turn.toFixed(2)+' rad)');
+  assert(hook.ball.z<hook.ankles[1].z-.08,'cruyff: the ball sits behind the hooked boot');}
+ {const {frames}=K('elastico');const out=frames.find(f=>f.contact?.some(x=>x.c.p===.28)).contact[0],inn=frames.find(f=>f.contact?.some(x=>x.c.p===.5)).contact[0];
+  assert(out.turn<0&&inn.turn>.2,'elastico: toe in for the outside touch, then toe out for the inside snap of the same boot');}
  // Drag-back: sole on top of the ball, then it rolls back under the body.
  {const {frames}=K('dragBack');const top=at(frames,.26);assert(top.ankles[1].y>.4,'dragBack: sole on top of the ball');assert(at(frames,.46).ball.z<top.ball.z-.3,'dragBack: the ball rolls back');}
  // La Croqueta: the ball crosses from one foot to the other.

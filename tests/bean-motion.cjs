@@ -8,7 +8,9 @@ function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(
  return m.exports;}
 const {createPlayer,setBeanMotion,beanMotionOn,BEAN_MOTION}=load(path.join(ROOT,'lib/graphics/player.ts'));
 const DT=1/60,J=(r,n)=>r.root.getObjectByName(n),v=new T.Vector3(),q=new T.Quaternion();
-const ankleY=(r,s)=>J(r,s+'-ankle').getWorldPosition(v).y;
+// Grounding is judged by the SOLE, not the ankle (merge with the feet batch, Nov 26 2026): the boot now rolls heel → toe, so the ankle
+// rises while the toe is still on the grass. Lowest sole point (heel or ball, ankle-local) + the flat boot's .08 keeps the old thresholds.
+const ankleY=(r,s)=>{const m=J(r,s+'-ankle').matrixWorld;let y=Infinity;for(const pz of[-.06,.12])y=Math.min(y,v.set(0,-.08,pz).applyMatrix4(m).y);return y+.08;};
 const pitchOf=(r,n)=>{J(r,n).getWorldQuaternion(q);v.set(0,1,0).applyQuaternion(q);return Math.atan2(v.z,v.y);};// facing 0: +z is forward
 const rollOf=(r,n)=>{J(r,n).getWorldQuaternion(q);v.set(0,1,0).applyQuaternion(q);return Math.atan2(v.x,v.y);};
 function run(seconds,speed,sample,motion=()=>({facing:0})){const r=createPlayer('bm','home',false),out=[];let x=0,z=0;

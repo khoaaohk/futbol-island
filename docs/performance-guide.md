@@ -7137,3 +7137,24 @@ A fast football shooting gallery (docs/arcade-aaa/popup-direction.md) that will 
   (no draw added).
 - Validation: `tests/island-stamps.cjs` (art size and structure, stand pick/reach, sign mesh count), `scripts/check-island-stamps.cjs`
   (desktop + phone). No device measurement (the change adds no per-frame work beyond the checks above).
+
+## Nov 26 2026: Bean feet, batch C (branch `bean-feet`, local, not deployed)
+
+Presentation only: no input, gameplay, network or relay change; no new mesh, draw, texture, loop or per-frame allocation.
+
+- **What runs.** Scalar terms inside the existing leg pass (`lib/graphics/player.ts`, `legPass`): a heel-strike / toe-off pitch
+  with a pivot correction (2 trig calls per leg while walking or running on foot), a held world heading per boot (one wrap and
+  one clamp per leg) and two new one-shot channels per leg (foot yaw, foot roll: `REACT.foot`, 34 → 38 values in the per-rig
+  Float64Array that already existed). Per update, before the leg pass: two products (`feetGait`, `feetCut`). State added per
+  rig: two numbers for the boots' headings and two for the kick progress, created with the rig.
+- **Who gets it.** Every rig on the ordinary update path. Gait feet are zero for samples, reduced motion, rides, swimming,
+  flight, juggling, strikes, receives, brakes, backpedals, shuffles, reactions and skill moves. Far townsfolk and friends keep
+  their 10 Hz / 5 Hz pose rate; nothing here needs every frame.
+- **Measured (desktop Node, vm context, machine under load, 30 rigs running, median of 7 × 600 frames, three rounds each):**
+  31.2 to 32.4 µs per rig update with `?feet=0`, 32.2 to 32.7 µs with feet on: about +0.7 µs (2 %), inside the run-to-run
+  noise. `tests/rig-optimizable.cjs` still reports `update()` optimised and no growth in bytes allocated per update.
+- **Not measured on a phone. No thermal claim.**
+- **Off switch:** `?feet=0` (read once at module load in `lib/graphics/skillMoves.ts`, `FEET`) restores the old boots; with it
+  the rig is frame-identical to the previous parity fixture.
+- **Move viewer download:** the look tables moved to `lib/town/customizationLooks.ts` (no unlock imports) so the on-tap viewer
+  no longer pulls ball-hunt and fishing data; see the bean-feet handoff for the measured size.
