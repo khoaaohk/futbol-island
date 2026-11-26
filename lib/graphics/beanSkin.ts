@@ -739,14 +739,19 @@ const CLAY=/* glsl */`
  // Form lighting (Nov 26 2026, uBeanForm; 0 = the block as it was): less flat lift, so the shadow side stays a shadow side; the
  // rim only on the side away from the key (it separates the shadow edge from the background instead of filling the terminator);
  // a soft cool ramp across the terminator; the face panel lifted like any other part. One key direction for every part.
- #if NUM_DIR_LIGHTS > 0
- vec3 bKey=directionalLights[0].direction;
- #else
- vec3 bKey=normalize((viewMatrix*vec4(-.5,.62,.6,0.)).xyz);
- #endif
- float bNl=dot(normal,bKey);
- outgoingLight+=mix(ind,neutral,.75)*(uBeanShade.x+fres*(uBeanShade.y+uBeanShade.z*smoothstep(-.25,.55,-bNl))+beanFaceMask*uBeanShade.w);
- outgoingLight*=1.-uBeanCool*(1.-smoothstep(-.10,.30,bNl));
+ // Under a weak key (night: the moon) the ramp eases off to 40 %, so beans are shaped, not darkened. One uniform branch: with the
+ // form off (or dropped on heat tiers 3+) none of it runs and the two lines below are the old block exactly.
+ float bRim=0.,bRamp=0.;
+ if(uBeanForm>0.){
+  #if NUM_DIR_LIGHTS > 0
+  vec3 bKey=directionalLights[0].direction;float bKs=clamp(dot(directionalLights[0].color,vec3(.085,.286,.029)),.4,1.);
+  #else
+  vec3 bKey=normalize((viewMatrix*vec4(-.5,.62,.6,0.)).xyz);float bKs=1.;
+  #endif
+  float bNl=dot(normal,bKey);bRim=smoothstep(-.25,.55,-bNl);bRamp=bKs*(1.-smoothstep(-.10,.30,bNl));
+ }
+ outgoingLight+=mix(ind,neutral,.75)*(uBeanShade.x+fres*(uBeanShade.y+uBeanShade.z*bRim)+beanFaceMask*uBeanShade.w);
+ outgoingLight*=1.-uBeanCool*bRamp;
  // Contact shading from the vertex stage (1 = open): a soft, slightly violet darkening, never black.
  outgoingLight*=mix(vec3(${BEAN_SHADE.contact.map(g).join(',')}),vec3(1.),beanAO);
  // Keep half of each part's own hue under tinted light (a blue kit stays blue at sunset); shading is unchanged.
@@ -849,7 +854,7 @@ export class BeanMaterial extends T.MeshStandardMaterial{
    const pars=kind==='body'?BODY_FRAG_PARS:kind==='limbs'?LIMB_FRAG_PARS:HEAD_FRAG_PARS,body=kind==='body'?BODY_FRAG:kind==='limbs'?LIMB_FRAG:HEAD_FRAG;
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+FRAG_COMMON+pars+BEAN_UNDER_PARS).replace('#include <color_fragment>',body).replace('#include <opaque_fragment>',CLAY+BEAN_UNDER+'\n#include <opaque_fragment>');
   };
-  this.customProgramCacheKey=()=>'bean-'+kind+'-v5';
+  this.customProgramCacheKey=()=>'bean-'+kind+'-v7';
   // Heat tiers 3 and 4 drop the form terms (one shared uniform; nothing else changes).
   this.onBeforeRender=(renderer:T.WebGLRenderer)=>{viewport.value=renderer.getSize(_size).y||800;applyBeanForm(beanFormWanted&&effectiveTier()<3?1:0);};
  }

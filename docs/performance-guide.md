@@ -261,6 +261,37 @@ Owner: "all of them are the same. give them variety in shape and styles". The Oc
 - The full map's "You" marker moved out of the memoized terrain (drawn after the friend dots), so the terrain no longer rebuilds when the map's own marker moves.
 - Validation: `tests/friend-map-dots.cjs`, `scripts/check-friend-map-live.cjs` (dev relay, 3 scripted friends, phone). Reduced work only; no iPhone thermal measurement.
 
+## Bean form: shading and how the parts sit together (Nov 26 2026, branch `bean-form`, local, not deployed)
+Owner: "each view looks different and can't tell its exact position ... the way it's shaded and placed together". Spec: bean-motion-audit-2
+`AUDIT2.md` section 5. Everything is behind ONE switch, `?form=0` / `setBeanForm(false)` (`BEAN_FORM.uBeanForm`, `lib/graphics/beanSkin.ts`):
+with it off the skill-move viewer's resting frame is pixel-identical to the build before (0 of 1,364,904 channels differ, `identity.cjs`).
+- **No new render pass, no shadow map, no texture read, no draw call in the game.** The skill-move viewer (one bean) gains one directional
+  light (a warm rim) and two small blended quads (a contact shadow per boot, one shared 64 px data texture), `lib/graphics/beanFormStage.ts`.
+- **Fragment (every bean):** the clay block's weights are blended on the CPU into two uniforms (`uBeanShade`, `uBeanCool`), so the switch
+  costs no per-fragment mixes. Added work, hand-counted from the GLSL (not from a compiler): about 20 arithmetic instructions per bean
+  fragment (n·key, two smoothsteps, the key-strength clamp, two multiply-adds, one vec3 mix for contact shading), inside one uniform branch;
+  with the form off or dropped only the two multiply-adds and the mix remain (about 6). No texture reads.
+- **Vertex (every bean), all behind `if(uBeanForm>0.)`:** body about +110 instructions and +6 row reads per vertex (each arm as two
+  capsules: 4 occluders, plus a closed-form under-egg term); limbs about +120 and +7 row reads (the egg as one capsule, evaluated twice:
+  seating flare and normal blend / occlusion; the other leg as two capsules; a ground term on boots). 10 occluders per character in all.
+- **Per-frame data:** the body's dynamic row grew from 2 to 8 texels (`BD.armsT`: the arms in torso space), +96 bytes per bean per frame;
+  the full row from 46 to 52 texels. Pin updated in `tests/bean-skin.cjs` with a dated note. No per-frame allocations (module temporaries).
+- **Measured (desktop only: Apple M4, ANGLE Metal, `/form-lab`, 1000x800, every frame forced to finish; `cost.cjs`):** 30 individually
+  drawn beans 3.44 ms -> 3.60 ms per frame (+0.16 ms, +4.6 %; a second run 3.06 -> 3.19, +4 %), draws 84 -> 86 (the two viewer quads),
+  triangles unchanged; one bean filling the frame 1.47 -> 1.51 ms (+3 %). These numbers were taken before the fragment terms moved behind
+  the uniform branch; the form-on path is the same work. **Not measured on a phone. No thermal claim.**
+- **Tiers:** heat tiers 0 to 2: all terms on every bean (shader only). Heat tiers 3 and 4: `uBeanForm` goes to 0 in
+  `BeanMaterial.onBeforeRender` (the vertex block and the fragment branch are skipped; the look steps back to the earlier one, no
+  recompile). Viewer only: the three-light set-up and the foot contact shadows. The game adds no foot quads: the shadow map already
+  places the feet and a flat quad would cut into sloped ground; the boot's ground term is the all-characters version.
+- **Not done here (possible saving):** distant beans (under about 34 px tall) still run the vertex terms; they could be gated on the
+  projected size the way small parts already are.
+- Kit-look sub-switch `?kit=1` (`uBeanKit`, default OFF, awaiting the owner): one uniform branch in the body and boot fragment shaders,
+  about 25 instructions when on, none when off.
+- Validation: `tests/bean-form.cjs` (layout, switch exactness, tier rule, seating flare, stage lights, foot shadows; not yet in the
+  `npm test` chain: add it at merge), `tests/bean-skin.cjs` (GPU / CPU limb parity with the flare). Sheets, metric and tools:
+  `.claude/worktrees/_recovery-nov20/bean-form/`.
+
 ## Bean body mechanics A + B: the run and the bending bean (Nov 26 2026, local, not deployed)
 Presentation only (`lib/graphics/player.ts`, constants in `BEAN_MOTION`, dev switch `?motion=0` / `setBeanMotion(false)`): the lean follows
 acceleration, strides / flight / pelvis bob change with speed, elbows hold near 90 degrees running, and about a third of the lean, bank and
