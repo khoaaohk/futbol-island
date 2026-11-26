@@ -11,8 +11,9 @@ import s from './moves.module.css';
  * closes the viewer (then "See it in 3D" opens it again). Heat: nothing of three.js is fetched until the block nears the
  * screen; the viewer itself sleeps off-screen and in a hidden tab, stops after 3 plays and disposes everything on close.
  */
-type Viewer=ComponentType<{move:SkillMove;onClose:()=>void}>;
-export default function MoveViewerLauncher({move,poster,alt}:{move:SkillMove;poster:{src:string;width:number;height:number};alt:string}){
+type Labels=readonly {name:string;say:string}[];
+type Viewer=ComponentType<{move:SkillMove;onClose:()=>void;labels?:Labels}>;
+export default function MoveViewerLauncher({move,poster,alt,labels,es}:{move:SkillMove;poster:{src:string;width:number;height:number};alt:string;labels?:Labels;es?:boolean}){
  const [V,setV]=useState<Viewer|null>(null),[open,setOpen]=useState(false),[busy,setBusy]=useState(false);
  const btn=useRef<HTMLAnchorElement>(null),wrap=useRef<HTMLDivElement>(null),closed=useRef(false),loading=useRef(false);
  const load=(byTap:boolean)=>{
@@ -34,12 +35,12 @@ export default function MoveViewerLauncher({move,poster,alt}:{move:SkillMove;pos
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  // One stable wrapper: the phones' Play bar (PlayBar.tsx) watches it at load and stays hidden while the viewer's controls are on screen.
- return <div data-playbar-hide="" ref={wrap}>{open&&V?<div className={s.frame} data-move-3d="open"><V move={move} onClose={()=>{closed.current=true;setOpen(false);requestAnimationFrame(()=>btn.current?.focus({preventScroll:true}));}}/></div>:
+ return <div data-playbar-hide="" ref={wrap}>{open&&V?<div className={s.frame} data-move-3d="open"><V move={move} labels={labels} onClose={()=>{closed.current=true;setOpen(false);requestAnimationFrame(()=>btn.current?.focus({preventScroll:true}));}}/></div>:
  <figure className={s.frame} data-move-3d="poster">
   <a href="#steps" className={s.poster} onClick={go} tabIndex={-1} aria-hidden="true"><img src={poster.src} width={poster.width} height={poster.height} alt="" fetchPriority="high"/></a>
   <figcaption className={s.posterBar}>
-   <a ref={btn} href="#steps" className={s.open} onClick={go} aria-busy={busy||undefined} data-open-3d="">{busy?'Loading the 3D view…':'See it in 3D'}</a>
-   <span className={s.posterNote}>{alt}. Turn the camera, zoom in and slow it down to 0.25×.</span>
+   <a ref={btn} href="#steps" className={s.open} onClick={go} aria-busy={busy||undefined} data-open-3d="">{busy?(es?'Cargando la vista 3D…':'Loading the 3D view…'):(es?'Velo en 3D':'See it in 3D')}</a>
+   <span className={s.posterNote}>{alt}. {es?'Gira la cámara, acércate y frénalo a 0,25×.':'Turn the camera, zoom in and slow it down to 0.25×.'}</span>
   </figcaption>
  </figure>}</div>;
 }

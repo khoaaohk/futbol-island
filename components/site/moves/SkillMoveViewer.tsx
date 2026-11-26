@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,type PlayerMotion} from '@/lib/graphics/player';
@@ -29,8 +29,10 @@ function savedLook():{look:CharacterCustomization;own:boolean}{
  return {look:HOUSE,own:false};
 }
 type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;feet(on:boolean):void;zoom(f:number):void};
-export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:()=>void}){
- const spec=SKILL_MOVES[move],steps=spec.steps??[{p:0,name:spec.label,say:spec.teach}];
+export default function SkillMoveViewer({move,onClose,labels}:{move:SkillMove;onClose:()=>void;/** the page's own words for each step (the Spanish page), same order as the move's steps */labels?:readonly {name:string;say:string}[]}){
+ const spec=SKILL_MOVES[move];
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ const steps=useMemo(()=>{const b=spec.steps??[{p:0,name:spec.label,say:spec.teach}];return labels?b.map((x,i)=>({...x,...(labels[i]??{})})):b;},[move,labels]);
  const host=useRef<HTMLDivElement>(null),scrub=useRef<HTMLInputElement>(null),api=useRef<Api|null>(null),root=useRef<HTMLDivElement>(null);
  const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const [playing,setPlaying]=useState(!reduced),[speed,setSpeed]=useState<number>(.5),[side,setSide]=useState<-1|1>(1),[view,setView]=useState<View>('side');
@@ -220,7 +222,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
   const tick=(time:number)=>{
-   raf=0;if(!awake())return;const t0=performance.now();const dt=Math.min(.1,(time-last)/1000);last=time;slot=t0;
+   raf=0;if(!awake())return;const t0=performance.now();void time;/* one clock for dt (wake() seeds `last` from performance.now; the rAF stamp can sit behind it, e.g. after CPU throttling, which gave dt < 0 and a move stuck at its end, drawing forever) */const dt=Math.max(0,Math.min(.1,(t0-last)/1000));last=t0;slot=t0;
    if(playingNow){const md=dt*rate;
     if(p<1)seekTo(p+md/spec.seconds);
     else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=MAX_PLAYS){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
@@ -271,7 +273,13 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   render();if(playingNow)wake();
   // Test hook (strips, idle proof): frames drawn so far, seek + capture one still, the loop's state.
   (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},
-   still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);}};
+   still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);},
+   /** Stills tool (_recovery-nov20/skill-moves/tools/stills.cjs): the pose at progress p in a view, framed by the view's own fitted
+       default (the whole move) times k (k < 1 moves in), the extras on or off; returns a WebP data URL of the canvas. */
+   shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean}){stop();playingNow=false;setPlaying(false);
+    if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined)pathMat.uniforms.uFeet.value=o.feet?1:0;if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
+    seekTo(o.p);setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);render();return canvas.toDataURL('image/webp',.9);},
+   get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));}};
   return()=>{disposed=true;stop();cancelAnimationFrame(once);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);
    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',moveP);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('wheel',wheel);
    delete (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer;api.current=null;
@@ -317,7 +325,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
     </div>
     <div className={s.scrubBox}>
      <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label="Move timeline" aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
-     <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} style={{left:`${x.p*100}%`}}/>)}</div>
+     <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} ref={el=>{if(el)el.style.left=`${x.p*100}%`;}}/* set by ref: tests/seo-design.cjs bans inline style props in site templates *//>)}</div>
     </div>
     <div className={s.menus}>
      <Menu id="speed" open={menu} setOpen={setMenu} label={`Speed ${speed}×`} btn={<>{speed}×<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:`${v}×${v===1?' (match speed)':''}`,on:speed===v,act:()=>setSpeed(v)}))}]}/>

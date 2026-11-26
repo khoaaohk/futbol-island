@@ -18,7 +18,8 @@ for(const p of paths){
  if(ep.hasEs(p)||scope.ES_OUT_OF_SCOPE.some(re=>re.test(p)))continue;
  const f=scope.esPendingFamily(p);assert(f,`${p}: no Spanish page and not listed as pending or out of scope (lib/i18n/esScope.ts)`);(pending[f]=pending[f]||[]).push(p);
 }
-for(const p of ep.ES_PAGES){assert(paths.includes(p),`${p}: a Spanish page must have an English sitemap page`);assert(!scope.esPendingFamily(p)||true);}
+const noindexMoves=L('lib/site/paths.ts').noindexMovePaths();/* Nov 26 2026: the skill-moves pair stays noindex until SKILL_MOVES_PUBLIC */
+for(const p of ep.ES_PAGES){assert(paths.includes(p)||noindexMoves.includes(p),`${p}: a Spanish page must have an English sitemap page`);assert(!scope.esPendingFamily(p)||true);}
 const fam=[['lib/site/rules.ts','RULES','lib/i18n/es/rules.ts','RULES_ES','ES_RULE_SLUGS'],['lib/site/terms.ts','TERM_PAGES','lib/i18n/es/terms.ts','TERMS_ES','ES_TERM_SLUGS'],['lib/site/positions.ts','POSITIONS','lib/i18n/es/positions.ts','POSITIONS_ES','ES_POSITION_SLUGS']];
 const ARR=['scenes','refs','mixups','formats','faq','how','mistakes','withBall','withoutBall','habits'];
 for(const [enF,enK,esF,esK,slugK] of fam){
@@ -114,7 +115,7 @@ for(const enPath of ep.ES_PAGES){
 }
 // sitemap
 {const sm=L('lib/site/sitemaps.ts').sitemapEntries();const byUrl=new Map(sm.map(x=>[x.url,x]));
- for(const p of ep.ES_PAGES){const e=byUrl.get(seo.abs(ep.toEs(p))),n=byUrl.get(seo.abs(p));assert(e&&n,`${p}: both languages in the sitemap`);
+ for(const p of ep.ES_PAGES){const e=byUrl.get(seo.abs(ep.toEs(p))),n=byUrl.get(seo.abs(p));if(noindexMoves.includes(p)){assert(!e&&!n,`${p}: noindex skill-moves pair out of the sitemap`);continue;}assert(e&&n,`${p}: both languages in the sitemap`);
   assert.deepEqual(e.alternates,n.alternates,`${p}: same hreflang set on both sitemap entries`);assert.equal(e.alternates.languages.es,seo.abs(ep.toEs(p)));}}
 // Spanish search (round D): /es/learn?q= (noindex, follow), its index has only /es pages with Spanish names, "fuera" finds offside
 {const idx=L('lib/i18n/es/search.ts').buildSearchIndexEs(),core=L('lib/site/searchCore.ts');assert(idx.length>150,`Spanish search index: ${idx.length} entries`);

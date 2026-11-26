@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),zlib=require('node:zlib');
 const {root,L,read,render,React,ldOf}=require('./lib/tsLoad.cjs');process.chdir(root);
 (async()=>{
  const si=L('lib/site/searchIndex.ts'),paths=L('lib/site/paths.ts');
- const PATHS=new Set(paths.sitePaths().map(p=>p.path)),idx=si.buildSearchIndex(),json=JSON.stringify(idx);
+ const PATHS=new Set([...paths.sitePaths().map(p=>p.path),...paths.noindexMovePaths()]/* Nov 26 2026: the skill-moves library is searchable while noindex */),idx=si.buildSearchIndex(),json=JSON.stringify(idx);
  for(const t of si.SEARCH_TYPES)assert(idx.some(e=>e.t===t),`index has ${t}`);
  for(const e of idx){
   const base=e.p.split('#')[0];assert(PATHS.has(base),`${e.n}: ${e.p} is a real page`);
