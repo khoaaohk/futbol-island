@@ -1209,6 +1209,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // cross-fades a new one over the old, so a pose never snaps.
     const reactOK=!rideBase&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat&&motion?.shotStep===undefined&&motion?.juggle===undefined;
     const nextReaction=reactOK?motion?.reaction:undefined;
+    // (Nov 26) The toe-up pass pitches the boot ABOUT THE ANKLE: the contact centre is un-pitched here, so the ankle stays where the
+    // flat boot had it. Pitched about the contact centre (batch C) the ankle needed ~14 mm more reach than the leg has at the .65 m
+    // contact: the boot fell short of the ball and stalled at impact (tests/player-strike-contact.cjs: .31 against 2.4).
+    if(FEET&&action>0&&strikeKind==='pass'){const c=Math.cos(strike.pitch),n=Math.sin(strike.pitch);contactOffsets[kickSide<0?0:1].set(-kickSide*.21,.08*c+.062*n,.062*c-.08*n);}
     if(nextReaction||reactKind||prevKind)(()=>{
       const nextP=T.MathUtils.clamp(motion?.reactionProgress??0,0,1);
       if(nextReaction&&(nextReaction!==reactKind||nextP<reactP-.3)){
