@@ -9,7 +9,7 @@ const loaded=new Map();
 function load(file,relativeDir){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);const dir=relativeDir??path.dirname(file);
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(dir,n+'.ts')):require(n),console,Math,Map,WeakMap,Set,Float64Array,Float32Array,URLSearchParams});return m.exports;}
 const style=load(path.join(GRAPHICS,'characterStyle.ts'));
-const {createPlayer,profileFor,REACT}=load(path.join(GRAPHICS,'player.ts'));
+const {createPlayer,profileFor,REACT,setBeanMotion}=load(path.join(GRAPHICS,'player.ts'));
 const S=load(path.join(GRAPHICS,'skillMoves.ts'));
 const DT=1/60,R=S.SKILL_BALL_RADIUS;
 const J=(r,n)=>r.root.getObjectByName(n),W=(r,n)=>J(r,n).getWorldPosition(new T.Vector3());
@@ -235,10 +235,13 @@ for(const type of ['stepover','cruyffTurn','rainbowFlick']){const {frames,spec}=
   walkIdle:{role:'you',frames:140,m:(i,s)=>{s.z+=(i<80?1.3:0)*DT;return {runIntensity:i<80?.2:0,scanYaw:.4*Math.sin(i*.05)};}},
  };
  const golden=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/player-motion-parity.json'),'utf8'));
+ // Body mechanics A / B (Nov 26 2026) change the gait on purpose; the fixture is the previous motion, which the dev switch
+ // (`?motion=0`, setBeanMotion(false)) must still reproduce joint for joint. So the parity runs with the switch off.
+ setBeanMotion(false);
  for(const [name,sc] of Object.entries(SC)){
   const r=createPlayer('parity-'+name,name.length%2?'home':'away',false),s={x:0,z:0},h=crypto.createHash('sha256');r.setProfile(profileFor(sc.role,name.length*7));
   for(let i=0;i<sc.frames;i++){const m=sc.m(i,s);m.skill=undefined;r.update(s.x,s.z,DT,i*DT,false,m);if(i%2===0)h.update(jointState(r).map(v=>(Math.abs(v)<5e-10?0:v).toFixed(8)).join(','));}
-  assert.equal(h.digest('hex'),golden[name],name+': no skill field ⇒ identical joints to the parity fixture');r.dispose();
+  assert.equal(h.digest('hex'),golden[name],name+': no skill field ⇒ identical joints to the parity fixture');r.dispose();if(name==='walkIdle')setBeanMotion(true);
  }
 }
 console.log('skill-moves: data, contacts on the solved rig, planted support, ground guard, reach, key poses, fade-out, reduced motion, helpers, parity — all passed');

@@ -86,7 +86,7 @@ const joint=(r,n)=>r.root.getObjectByName(n),world=(r,n)=>joint(r,n).getWorldPos
    brakeSink:Math.max(...brake.slice(30,90))-Math.min(...brake.slice(90)),crouch:joint(still,'player-pelvis').position.y-joint(q,'player-pelvis').position.y};
   r.dispose();b.dispose();q.dispose();still.dispose();
  }
- assert(m.fwd.pitch>m.def.pitch+.06,'a forward leans further into the sprint than a defender');
+ /* +.02 (body mechanics A, Nov 26 2026, was +.06): the steady sprint lean is ~.19 rad (was ~.42), so the same profile ratio is a smaller gap */assert(m.fwd.pitch>m.def.pitch+.02,'a forward leans further into the sprint than a defender');
  assert(m.fwd.stride>m.def.stride*1.02,'a forward strides longer (per unit of body size) than a defender');
  assert(m.fwd.steps>m.def.steps,'a forward turns the legs over quicker than a defender at their own top speeds');
  assert(m.fwd.arm>m.def.arm*1.1,'a forward pumps the arms harder than a defender');
