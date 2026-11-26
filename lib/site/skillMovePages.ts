@@ -40,7 +40,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender waits for you to pick a side.','un defensa espera a ver por qué lado sales.']},
  {slug:'scissors',move:'scissors',name:'Scissors',es:'Tijera',level:'intermediate',group:'feints',status:'built',
   use:['you run at a defender who is backing off.','corres hacia un defensa que va retrocediendo.']},
- {slug:'fake-shot',move:'fakeShot',name:'Fake shot',es:'Amague de tiro',level:'intermediate',group:'feints',status:'later',
+ {slug:'fake-shot',move:'fakeShot',name:'Fake shot',es:'Amague de tiro',level:'intermediate',group:'feints',status:'built',
   use:['you are near goal and a defender dives in to block.','estás cerca del arco y un defensa se tira a tapar.']},
  {slug:'nutmeg',move:'nutmeg',name:'Nutmeg',es:'Caño',level:'intermediate',group:'tricks',status:'later',
   use:['a defender opens their legs as they reach for the ball.','un defensa abre las piernas al ir por el balón.']},
@@ -263,8 +263,38 @@ const scissors:MovePage={
   where:'Walk into the arcade on the island, then tap Scissors (or press C) to do one with your ball while you walk between the machines.'},
  poster:{src:'/moves/scissors/poster.webp',width:1280,height:800,alt:'A bean player swings a foot across the front of the ball in a scissors'},
 };
+// Batch C (Nov 26 2026): fake shot.
+const fakeShot:MovePage={
+ slug:'fake-shot',move:'fakeShot',path:`${MOVES_HUB_PATH}/fake-shot`,name:'Fake shot',
+ title:'How to Do a Fake Shot: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do a fake shot',
+ desc:'The fake shot for kids: plant, swing back like a real shot, stop your foot over the ball, then cut it inside. Six steps, a 3D player and a drill.',
+ answer:'To do a fake shot, plant your standing foot beside the ball and swing your kicking leg back as if you are going to shoot hard. Swing it forward, but do not strike: your foot swings just past the ball without touching it and lands beside it. When the defender throws out a leg or turns away to block, hook the ball back across your body with the inside of the same foot and shoot or pass from the new spot.',
+ facts:{who:'',foot:'Inside of the same foot',best:'A defender rushes out to block your shot'},
+ when:{intro:'Use the fake shot near goal, when a defender is between you and the goal and is ready to block. A defender who is sure a shot is coming will stick out a leg, slide, or turn their back to protect their face. That is your moment.',
+  items:['You are in shooting range and a defender runs out at you to block the shot.','A defender has already blocked one of your shots, so they will believe the next one too.','You are on the edge of the box and the goalkeeper and the defender are both set for a shot to one side. The cut moves the ball to a new angle.','A defender is chasing you from the side and dives in as you shape to shoot.','Do not use it when the goal is open and nobody can block you: then just shoot. And do not fake when you are far from goal: nobody believes a shot from there.']},
+ mistakes:['A small backswing. If your leg only twitches, the defender does not move. Swing it back as far as a real shot.','Touching the ball on the swing. The foot swings past the side of the ball, close to it but never on it.','Looking at the defender instead of the ball. A real shooter looks at the ball, so the fake must look the same.','Cutting the ball too far. One sharp touch across your body is enough; a long touch runs into the goalkeeper or another defender.','Faking every time. If you never shoot, defenders stop believing it. Mix real shots and fake shots.'],
+ drill:{name:'Fake and finish',setup:'Set up a goal with two cones or a small goal. A partner stands about 5 yards in front of it as the blocker. You start 15 yards out with a ball.',
+  steps:['Dribble straight at the blocker. At about two big steps away, plant and swing back for a big shot.','Your partner sticks out a leg to block. Swing your foot past the ball without kicking it and cut it to the left with the inside of your right foot.','Take one more touch and shoot into the goal from the new spot.','Do five, then cut the other way with your left foot. Then your partner may choose to block or not: if they do not move, shoot for real.'],
+  coach:'Ask the blocker: did you believe it? If they say no, the backswing was too small. Make it look exactly like a real shot.',
+  map:{cones:[[110,24],[190,24]],defenders:[[150,92]],player:[150,198],ball:[150,184],
+   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M152 128 L162 64',kind:'fake'},{d:'M146 128 C128 128 106 126 92 122',kind:'move',head:'M100 114 L88 122 L100 131'},{d:'M90 116 L128 40',kind:'move',head:'M118 44 L130 36 L132 50'}],
+   labels:[{x:136,y:14,t:'Goal',big:true},{x:170,y:96,t:'Blocker',big:true},{x:176,y:60,t:'Fake the'},{x:176,y:76,t:'shot'},{x:14,y:150,t:'Cut it across,'},{x:14,y:166,t:'then shoot'}],
+   alt:'Drill set-up: a small goal at the top with a partner blocking in front of it. The player dribbles up, fakes a shot at the goal, cuts the ball across to the left and shoots from there.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-terms/dummy',name:'What is a dummy?',line:'Pretending to pass or shoot to send a defender the wrong way.'},
+  {path:'/learn/soccer-terms/penalty-area',name:'What is the penalty area?',line:'The box where most fake shots happen.'},
+  {path:'/learn/soccer-terms/weak-foot',name:'What is your weak foot?',line:'Cut onto your other foot and still be able to shoot.'},
+  {path:'/learn/soccer-drills/dribble-and-shoot',name:'Dribble and shoot drill',line:'Run at goal and finish: add a fake shot before the real one.'},
+  {path:'/learn/soccer-drills/shooting',name:'Shooting drills for kids',line:'A real shot first: the fake only works if your real shot is a threat.'},
+ ],
+ play:{line:'On Futbol Island the island’s players use the fake shot in live matches when they are in shooting range with a defender between them and goal.',
+  where:'Join a live game on one of the island’s pitches and watch the attackers near the box: when a defender comes out to block, they often swing as if to shoot, stop, and cut the ball inside. Spot it, then try your own shot from the new angle.'},
+ poster:{src:'/moves/fake-shot/poster.webp',width:1280,height:800,alt:'A bean player swings a leg back as if to shoot in a fake shot'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,fakeShot].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

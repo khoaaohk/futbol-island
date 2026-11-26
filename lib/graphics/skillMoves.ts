@@ -423,7 +423,15 @@ const MOVES:Record<SkillMove,MoveDef>={
   fakeShot:{
     spec:{label:'Fake shot',group:'dribble',seconds:1.35,phases:[.14,.52,.66],contacts:[{p:.56,leg:'s',surface:'inside'}],priority:1,ball:true,
       teach:'Shape to shoot and swing, but stop your foot over the ball. When the defender blocks or dives in, cut it inside and go.',
-      trigger:'In shooting range with a defender stretching or sliding to block the shot.'},
+      trigger:'In shooting range with a defender stretching or sliding to block the shot.',
+      steps:[
+        {p:0,name:'Run at goal',say:'Dribble toward goal with the ball a little in front of your kicking foot, as if you are about to shoot.',show:.04},
+        {p:.06,name:'Plant to shoot',say:'Step your standing foot down beside the ball, just like a real shot. Arms out, eyes on the ball.',show:.13},
+        {p:.16,name:'Big backswing',say:'Swing your kicking leg right back, high and strong. The defender has to believe the shot is coming.',show:.3},
+        {p:.4,name:'Swing, do not strike',say:'Swing forward as if to strike, but do not kick it: your foot swings just past the side of the ball and lands beside it, a little in front.',show:.47},
+        {p:.52,name:'Cut it inside',say:'While the defender blocks the shot that never came, hook the inside of that same foot round the ball and pull it across your body.',show:.58},
+        {p:.66,name:'Go the new way',say:'Turn with the ball and push off. Now shoot from the new angle, or pass, before the defender gets up.',show:.84},
+      ]},
     hold:[0,-1,.14,-1,.16,1,.62,1,.64,-1,.74,-1,.78,0],
     o:{w:[.02,0,.06,1,.6,1,.7,0],x:[.06,-.12,.14,-.28],z:[.06,0,.14,.3],lift:[.06,0,.1,.08,.14,0]},
     s:{w:[.14,0,.18,1,.66,1,.74,0],x:[.18,.12,.3,.16,.4,.3,.47,.38,.56,PIN,.64,.02],z:[.18,0,.3,-.4,.4,.3,.47,.68,.56,PIN,.64,.45],
@@ -713,6 +721,9 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.45,PI,'set'],[.36,.18,1.42,PI-.05,'lean+'],[.5,.24,1.42,PI,'lean+'],[.62,.18,1.48,PI+.4,'set'],[.82,-.02,1.62,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
   scissors:{keys:[[0,0,1.85,PI,'set'],[.3,0,1.95,PI,'set'],[.42,-.18,1.95,PI+.05,'lean-'],[.55,-.22,1.95,PI,'lean-'],[.66,-.15,1.98,PI-.4,'set'],[.84,.05,2.05,PI-1.1,'chase'],[1,.15,2.1,PI-1.25,'chase']]},
+  // between you and goal: closes down, and on the backswing lunges a foot in front of the ball to block the shot; the ball
+  // is cut back across, the blocker is stuck on that leg, gets up late and chases the other way.
+  fakeShot:{keys:[[0,.2,1.85,PI,'set'],[.2,.2,1.6,PI,'set'],[.36,.18,1.42,PI,'lunge'],[.54,.18,1.4,PI,'lunge'],[.64,.15,1.38,PI+.3,'set'],[.82,-.1,1.3,PI+1.1,'chase'],[1,-.4,1.2,PI+1.35,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};

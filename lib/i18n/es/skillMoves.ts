@@ -227,4 +227,38 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   play:{line:'En Futbol Island tu jugador usa la tijera en los partidos de la isla para superar a un defensa que lo espera de frente, y en la sala de juegos puedes hacer una con tu propio balón.',
    where:'Entra en la sala de juegos de la isla y toca Scissors (o pulsa C) para hacer una tijera con tu balón mientras caminas entre las máquinas.'},
   posterAlt:'Un jugador frijol cruza el pie por delante del balón en una tijera'},
+ // Batch C (Nov 26 2026): fake shot. Name: "amague de tiro" (the catalog's name). "Amague" is the Latin-American word the
+ // site already uses (body feint page); in Spain the same move is the "amago de tiro", which the answer mentions.
+ 'fake-shot':{
+  name:'Amague de tiro',
+  title:'Cómo hacer el amague de tiro: regate para niños en 3D',
+  h1:'Cómo hacer el amague de tiro',
+  desc:'El amague de tiro para niños: apoya, arma la pierna como para patear, frena el pie sobre el balón y recórtalo hacia dentro. Seis pasos y un ejercicio.',
+  answer:'Para hacer el amague de tiro (en España, amago de tiro), pon el pie de apoyo al lado del balón y arma la pierna hacia atrás como si fueras a patear fuerte. Llévala hacia delante, pero no le pegues: el pie pasa justo al lado del balón sin tocarlo y cae junto a él. Cuando el defensa saca la pierna o se da la vuelta para tapar, engancha el balón con la parte de adentro del mismo pie, crúzalo por delante de tu cuerpo y patea o pasa desde el nuevo sitio.',
+  facts:{who:'',foot:'Interior del mismo pie',best:'Un defensa sale a tapar tu tiro'},
+  steps:[
+   {name:'Ve hacia el arco',say:'Conduce hacia el arco con el balón un poco delante del pie con el que pateas, como si fueras a tirar.'},
+   {name:'Apoya para tirar',say:'Pon el pie de apoyo al lado del balón, igual que en un tiro de verdad. Brazos abiertos y la mirada en el balón.'},
+   {name:'Arma la pierna',say:'Lleva la pierna de patear bien atrás, alta y con fuerza. El defensa tiene que creerse que viene el tiro.'},
+   {name:'Amaga, no le pegues',say:'Lleva la pierna hacia delante como para patear, pero no le pegas: el pie pasa rozando el costado del balón y cae junto a él, un poco por delante.'},
+   {name:'Recorta hacia dentro',say:'Mientras el defensa tapa un tiro que nunca llegó, engancha el balón con la parte de adentro del mismo pie y crúzalo por delante de tu cuerpo.'},
+   {name:'Sal por el otro lado',say:'Gira con el balón y arranca. Ahora patea desde el nuevo ángulo, o pasa, antes de que el defensa se levante.'}],
+  when:{intro:'Usa el amague de tiro cerca del arco, cuando un defensa está entre tú y el arco y listo para tapar. Un defensa que está seguro de que vas a patear saca la pierna, se tira al suelo o se da la vuelta para protegerse. Ese es tu momento.',
+   items:['Estás en zona de tiro y un defensa sale corriendo hacia ti para tapar el tiro.','Un defensa ya te tapó un tiro antes, así que también se va a creer el siguiente.','Estás en la frontal del área y el portero y el defensa esperan el tiro a un lado. El recorte te deja el balón en otro ángulo.','Un defensa te persigue de lado y se tira cuando armas la pierna.','No lo uses si el arco está libre y nadie te puede tapar: entonces patea. Y no amagues lejos del arco: desde ahí nadie se cree el tiro.']},
+  mistakes:['Armar poco la pierna. Si la pierna solo tiembla, el defensa no se mueve. Llévala tan atrás como en un tiro de verdad.','Tocar el balón al amagar. El pie pasa por el costado del balón, muy cerca, pero sin tocarlo.','Mirar al defensa en vez de al balón. Quien va a patear de verdad mira el balón, así que el amague tiene que verse igual.','Recortar demasiado largo. Basta un toque seco por delante del cuerpo; un toque largo se lo lleva el portero u otro defensa.','Amagar siempre. Si nunca pateas, los defensas dejan de creerte. Mezcla tiros de verdad y amagues.'],
+  drill:{name:'Amaga y define',setup:'Arma un arco con dos conos o usa un arco pequeño. Un compañero se pone unos 5 metros delante, como defensa que tapa. Tú empiezas a 15 metros con un balón.',
+   steps:['Conduce recto hacia el compañero. A unos dos pasos largos, apoya y arma la pierna para un tiro fuerte.','Tu compañero saca la pierna para tapar. Pasa el pie junto al balón sin pegarle y recórtalo hacia la izquierda con la parte de adentro del pie derecho.','Da un toque más y patea al arco desde el nuevo sitio.','Haz cinco y después recorta hacia el otro lado con el pie izquierdo. Luego tu compañero elige si tapa o no: si no se mueve, patea de verdad.'],
+   coach:'Pregúntale al que tapa: ¿te lo creíste? Si dice que no, armaste poco la pierna. Tiene que parecer un tiro de verdad.',
+   labels:['Arco','Defensa','Amaga el','tiro','Recórtalo,','y patea'],
+   alt:'Montaje del ejercicio: un arco pequeño arriba con un compañero tapando delante. El jugador conduce hacia arriba, amaga un tiro al arco, recorta el balón hacia la izquierda y patea desde ahí.'},
+  history:[],sources:[],
+  links:[
+   {path:'/learn/soccer-terms/dummy',name:'¿Qué es dejar pasar el balón?',line:'Otra forma de engañar al defensa haciendo como que juegas el balón.'},
+   {path:'/learn/soccer-terms/penalty-area',name:'¿Qué es el área penal?',line:'El área grande, donde se hacen casi todos los amagues de tiro.'},
+   {path:'/learn/soccer-terms/weak-foot',name:'¿Qué es la pierna menos hábil?',line:'Recorta hacia tu otro pie y sigue pudiendo patear.'},
+   {path:'/learn/soccer-drills/dribble-and-shoot',name:'Ejercicio: conducir y tirar',line:'Ve hacia el arco y define: agrega un amague antes del tiro de verdad.'},
+   {path:'/learn/soccer-drills/shooting',name:'Ejercicios de tiro para niños',line:'Primero un buen tiro: el amague solo funciona si tu tiro da miedo.'}],
+  play:{line:'En Futbol Island los jugadores de la isla usan el amague de tiro en los partidos en vivo cuando están en zona de tiro con un defensa entre ellos y el arco.',
+   where:'Únete a un partido en vivo en una de las canchas de la isla y mira a los atacantes cerca del área: cuando un defensa sale a tapar, muchas veces arman la pierna como para patear, frenan y recortan hacia dentro. Fíjate bien y después prueba tu propio tiro desde el nuevo ángulo.'},
+  posterAlt:'Un jugador frijol arma la pierna como para patear en un amague de tiro'},
 };
