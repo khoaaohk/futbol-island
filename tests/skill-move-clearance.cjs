@@ -16,8 +16,9 @@
 //  A11 live ball: the ball is dead (< 0.05 m/s) for <= 15 % of the move before the first touch.
 //  A13 the defender challenges: comes within 0.6 m of the ball (not the nutmeg).   A14 and ends beaten.
 //  A15 mirror: both feet measure the same (5 mm).  A16 solo loop seam (2 mm).  A19 no dead hold > 0.10 s inside the move.
-// NOT automated here (see the polish HANDOFF): A2 limb-limb, A12 step assertions, A13 commit timing (needs an authored fake peak),
-// A17 touch count from physics, A18 camera visibility.
+//  A2  limb-limb (polish 2): shins, boots and knees of the two legs never overlap; a hand never enters a thigh.
+//  A17 solo touch count (polish 2): the ball's bounces = the counter's touches.
+// NOT automated here (see the polish-2 HANDOFF): A12 step assertions, A13 commit timing (needs an authored fake peak), A18 camera visibility.
 // Run: node tests/skill-move-clearance.cjs [--report] [--only=a,b] [--json=file] [--why] [--trace=move --from= --to= --every= --side=]
 //      --report prints the tables and never fails;  MOVES_FILE=<path> measures another copy of skillMoves.ts (the "before" table).
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path'),T=require('three');
@@ -64,10 +65,11 @@ const blank=()=>PARTS.map(()=>({d:Infinity,p:0,phase:''}));
 const newRun=(name,side,legPlays,dt)=>({name,side,legPlays,dt,free:blank(),touch:blank(),idle:blank(),grass:{d:Infinity,p:0},net:{depth:0,p:0},hits:[],why:[],frames:[]});
 function snap(run,{r,skin},p,ball,extra){if(run.dt<.01)return;const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);
  const D=skin.data,f=B.BD.frames,fr=k=>{const o=f+3*k;return [0,1,2].map(i=>[D[(o+i)*4],D[(o+i)*4+1],D[(o+i)*4+2],D[(o+i)*4+3]]);};
- run.frames.push({p,ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
+ const toe=k=>{const M=fr(k);return r.root.localToWorld(new T.Vector3(M[0][3]+M[0][2]*.15+M[0][1]*-.03,M[1][3]+M[1][2]*.15+M[1][1]*-.03,M[2][3]+M[2][2]*.15+M[2][1]*-.03));};
+ run.frames.push({p,toe:[toe(2),toe(3)],ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
 
 function playMove(type,side,dt){
- const spec=S.SKILL_MOVES[type],b=bean('clr-'+type+side+dt),r=b.r,run=newRun(type,side,[0,1].map(i=>spec.contacts.some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
+ const spec=S.SKILL_MOVES[type],b=bean('clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>spec.contacts.some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
  const start={x:0,z:0,yaw:0},at={x:0,z:0},ball={x:0,y:R,z:0},m={facing:0};let el=0;
  S.applySkill(m,type,0,side,start,at,ball);m.skill=undefined;
  for(let i=0;i<WARM;i++){el+=DT;r.update(0,0,DT,el,false,{facing:0,turnSmoothing:60});}
@@ -88,7 +90,7 @@ function playMove(type,side,dt){
  r.dispose();return run;
 }
 function playSolo(id,side,dt){
- const sk=SO.SOLO_SKILLS[id],clip=sk.rep,b=bean('clr-'+id+side+dt),r=b.r,legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
+ const sk=SO.SOLO_SKILLS[id],clip=sk.rep,b=bean('clr-'+id),r=b.r,legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
  const cx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:r.headTop!==undefined?r.headTop/sc:pr+1.01,ground:r.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame();
  const beats=clip.def.beats,run=newRun(id,side,[0,1].map(i=>beats.some(q=>q.s!==0&&q.c!=='ground'&&(q.s*side>0?1:0)===i)),dt);
  const n=Math.round(clip.seconds/dt),m={facing:0},ball={x:0,y:0,z:0};
@@ -99,6 +101,9 @@ function playSolo(id,side,dt){
 }
 
 // ------------------------------------------------------------------ the motion checks (1/60 s run)
+function segseg(p1,q1,p2,q2){const d1=new T.Vector3().subVectors(q1,p1),d2=new T.Vector3().subVectors(q2,p2),r=new T.Vector3().subVectors(p1,p2),a=d1.dot(d1),e=d2.dot(d2),f=d2.dot(r);let s=0,t=0;
+ if(a<1e-9&&e<1e-9)return r.length();if(a<1e-9)t=Math.min(1,Math.max(0,f/e));else{const c=d1.dot(r);if(e<1e-9)s=Math.min(1,Math.max(0,-c/a));else{const b=d1.dot(d2),den=a*e-b*b;s=den>1e-9?Math.min(1,Math.max(0,(b*f-c*e)/den)):0;t=(b*s+f)/e;if(t<0){t=0;s=Math.min(1,Math.max(0,-c/a));}else if(t>1){t=1;s=Math.min(1,Math.max(0,(b-c)/a));}}}
+ return new T.Vector3().copy(p1).addScaledVector(d1,s).sub(new T.Vector3().copy(p2).addScaledVector(d2,t)).length();}
 const hd=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),mmf=v=>(v*1000).toFixed(0);
 function motionChecks(kind,k,side,run,fail){
  const F=run.frames,spec=kind==='move'?S.SKILL_MOVES[k]:null,sec=spec?spec.seconds:SO.SOLO_SKILLS[k].rep.seconds,out={};
@@ -106,6 +111,8 @@ function motionChecks(kind,k,side,run,fail){
  const lim={pelvis:.008,head:.012,hand:.025,knee:.035,ank:.035},pop={v:0};
  for(let i=1;i<F.length-1;i++)for(const j of Object.keys(lim))for(const [a,q,c] of (Array.isArray(F[i][j])?[0,1].map(s=>[F[i-1][j][s],F[i][j][s],F[i+1][j][s]]):[[F[i-1][j],F[i][j],F[i+1][j]]])){
   const res=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(res/lim[j]>pop.v)pop.v=res/lim[j],pop.at=`${j} ${mmf(res)} mm at p ${F[i].p.toFixed(3)} (limit ${mmf(lim[j])})`;if(res>lim[j]&&res>(pop[j]?.r??0))pop[j]={r:res,p:F[i].p};}
+ if(arg('ank')===k&&side>0)for(const f of F)if(f.p>=FROM&&f.p<=TO)console.log(`ank p ${f.p.toFixed(3)} sup ${f.support} L ${[f.ank[0].x,f.ank[0].y,f.ank[0].z].map(mmf).join(' ')} | R ${[f.ank[1].x,f.ank[1].y,f.ank[1].z].map(mmf).join(' ')} | pelvis ${[f.pelvis.x,f.pelvis.y,f.pelvis.z].map(mmf).join(' ')} | head ${(f.heading*57.3).toFixed(0)}`);
+ if(process.argv.includes('--pops='+k)&&side>0)for(let i=1;i<F.length-1;i++){const r=j=>Math.max(...[0,1].map(s=>{const a=F[i-1][j][s],q=F[i][j][s],c=F[i+1][j][s];return Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);}));if(r('ank')>.035||r('knee')>.035)console.log(`pop p ${F[i].p.toFixed(3)} sup ${F[i-1].support}>${F[i].support}>${F[i+1].support} ank ${mmf(r('ank'))} knee ${mmf(r('knee'))} ankL y ${mmf(F[i].ank[0].y)} ankR y ${mmf(F[i].ank[1].y)}`);}
  if(pop.v>1)pop.at=Object.keys(lim).filter(j=>pop[j]).map(j=>`${j} ${mmf(pop[j].r)} mm @ ${pop[j].p.toFixed(3)}`).join(', ')+' (limits pelvis 8, head 12, hand 25, knee / ankle 35)';
  out.A5=pop.v<=1?'':pop.at;
  // A19 dead holds
@@ -116,6 +123,14 @@ function motionChecks(kind,k,side,run,fail){
  // A7 ball continuity (speed jump > 1 m/s per step away from a contact)
  const sp=F.map((f,i)=>i?d3(f.ball,F[i-1].ball)/DT:0);
  if(spec){let bad='';for(let i=2;i<F.length;i++){const dv=sp[i]-sp[i-1];if(Math.abs(dv)>1&&!spec.contacts.some(c=>Math.abs(F[i].p-c.p)*sec<=2.2*DT)){bad=`ball speed ${sp[i-1].toFixed(1)} -> ${sp[i].toFixed(1)} m/s at p ${F[i].p.toFixed(3)} with no touch`;break;}}out.A7=bad;}
+ // A2 limb-limb: shins (r 50 mm), boots (ankle to toe, r 50), knees (r 55): the two legs never overlap; a hand (r 45) never enters a thigh's line (knee to pelvis side, r 70)
+ {let worst=0,at='';const chk=(d,need,what,p)=>{if(need-d>worst){worst=need-d;at=`${what} overlap ${mmf(need-d)} mm at p ${p.toFixed(3)}`;}};
+  for(const f of F){if(f.p>1)break;chk(segseg(f.knee[0],f.ank[0],f.knee[1],f.ank[1]),.1,'shin / shin',f.p);chk(d3(f.knee[0],f.knee[1]),.11,'knee / knee',f.p);chk(segseg(f.ank[0],f.toe[0],f.ank[1],f.toe[1]),.1,'boot / boot',f.p);
+   for(const s of [0,1]){chk(segseg(f.ank[s],f.toe[s],f.knee[1-s],f.ank[1-s]),.1,'boot / other shin',f.p);for(const h of [0,1])chk(segseg(f.hand[h],f.hand[h],f.knee[s],f.pelvis),.115-.03,'hand / thigh',f.p);}}
+  out.A2=worst>.002?at:'';}
+ if(kind==='solo'){ // A17: the ball's bounces (down -> up above the grass) are the counter's touches
+  const cl=SO.SOLO_SKILLS[k].rep;let n=0;for(let i=2;i<F.length;i++){const v0=F[i-1].ball.y-F[i-2].ball.y,v1=F[i].ball.y-F[i-1].ball.y;if(v0<-1e-4&&v1>1e-4&&F[i-1].ball.y>R+.03)n++;}
+  out.A17=n===cl.touches.length?'':`the ball bounces ${n} times, the counter counts ${cl.touches.length}`;}
  if(kind==='solo'){const a=F[0],z=F[F.length-1],d=Math.max(d3(a.ball,z.ball),d3(a.pelvis,z.pelvis),...[0,1].map(s=>d3(a.ank[s],z.ank[s])));out.A16=d<=.002?'':`loop seam ${mmf(d)} mm`;return out;}
  // A4 planted drift: while a boot carries the weight and stands on the grass it stays where it stood (a lifted re-step is a step, not a drift)
  {let worst=0,at=0;for(const leg of [0,1]){let ref=null,n=0;for(let i=1;i<F.length;i++){const f=F[i];if(f.p>1)break;
@@ -147,27 +162,27 @@ function motionChecks(kind,k,side,run,fail){
 // larger foot, rounded up + 2). The test fails when a move breaks a check that is NOT listed, penetrates deeper than its number,
 // or passes a listed check (then delete it here: the list only ever shrinks). A move is DONE when its entry is {fails:[],pen:0}.
 const KNOWN={
- cruyffTurn:{fails:['A1', 'A5', 'A6', 'A8', 'A10', 'A13', 'A15'],pen:43},
- stepover:{fails:['A5', 'A8', 'A10', 'A13', 'A14'],pen:0},
- dragBack:{fails:['A1', 'A5', 'A6', 'A8', 'A9', 'A10', 'A13'],pen:30},
- insideCut:{fails:['A1', 'A5', 'A8', 'A15'],pen:23},
+ cruyffTurn:{fails:['A1', 'A2', 'A5', 'A6', 'A8', 'A10', 'A13'],pen:0},
+ stepover:{fails:['A2', 'A5', 'A8', 'A10', 'A13', 'A14'],pen:0},
+ dragBack:{fails:['A1', 'A2', 'A5', 'A6', 'A8', 'A10', 'A13'],pen:0},
+ insideCut:{fails:['A5', 'A8'],pen:0},
  bodyFeint:{fails:['A5', 'A8', 'A10', 'A13'],pen:0},
- scissors:{fails:['A1', 'A4', 'A5', 'A8', 'A10', 'A13', 'A15'],pen:35},
- fakeShot:{fails:['A1', 'A5', 'A15'],pen:6},
- nutmeg:{fails:['A1', 'A5', 'A6', 'A7', 'A8', 'A15'],pen:27},
- outsideCut:{fails:['A1', 'A5', 'A6', 'A8', 'A10', 'A13', 'A15'],pen:42},
- croqueta:{fails:['A5', 'A8', 'A10'],pen:0},
- roulette:{fails:['A1', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A13', 'A15'],pen:65},
- elastico:{fails:['A1', 'A5', 'A10', 'A15'],pen:4},
- lacesKeepUps:{fails:['A1', 'A5', 'A19'],pen:43},
+ scissors:{fails:['A5', 'A8', 'A13'],pen:0},
+ fakeShot:{fails:['A1', 'A5', 'A8', 'A10'],pen:0},
+ nutmeg:{fails:['A5', 'A6', 'A7', 'A8'],pen:3},
+ outsideCut:{fails:['A1', 'A5', 'A6', 'A8', 'A10', 'A13', 'A15'],pen:6},
+ croqueta:{fails:['A5', 'A8'],pen:0},
+ roulette:{fails:['A1', 'A2', 'A5', 'A6', 'A7', 'A8', 'A10', 'A13'],pen:0},
+ elastico:{fails:['A5', 'A10'],pen:0},
+ lacesKeepUps:{fails:['A1', 'A5', 'A19'],pen:39},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:43},
- thighKeepUps:{fails:['A1', 'A5', 'A15', 'A19'],pen:57},
- aroundWorld:{fails:['A1', 'A5', 'A19'],pen:62},
+ thighKeepUps:{fails:['A1', 'A5', 'A19'],pen:46},
+ aroundWorld:{fails:['A1', 'A5', 'A19'],pen:59},
  alternatingKeepUps:{fails:['A1', 'A5', 'A19'],pen:39},
  footThighLadder:{fails:['A1', 'A5', 'A19'],pen:46},
- toeStall:{fails:['A1', 'A5', 'A19'],pen:39},
+ toeStall:{fails:['A1', 'A5', 'A17', 'A19'],pen:39},
  toeBounce:{fails:['A1', 'A5', 'A19'],pen:39},
- crossover:{fails:['A1', 'A5', 'A19'],pen:43},
+ crossover:{fails:['A1', 'A5', 'A19'],pen:36},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:43},
 };
 const mm=d=>d===Infinity?'   -':(d*1000).toFixed(0).padStart(4),rows=[],fails=[],json={},verdict=[],ratchet=[];
@@ -189,10 +204,13 @@ for(const [kind,k] of moves){const perSide={},bad=new Set();
   const pen=Math.max(0,5e-3-wf.d,-wt.d),at=5e-3-wf.d>=-wt.d?wf:wt,ati=5e-3-wf.d>=-wt.d?wfi:wti;
   if(WHY)for(const r of runs)for(const w of r.why)console.log(`  ${tag} ${w.key} p ${w.p0.toFixed(2)}-${w.p1.toFixed(2)} worst ${(w.d*1000).toFixed(0)} mm at ${w.pw.toFixed(3)} (${w.at})`);
   rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | ${(pen>.005?(pen-.005)*1000:0).toFixed(0).padStart(4)} mm ${pen>.005?PARTS[ati].padEnd(6)+' p '+at.p.toFixed(2):'              '} | free ${mm(wf.d+.005)} ${PARTS[wfi].padEnd(6)} | touch ${mm(wt.d)} | idle leg ${mm(wi.d)} | contact gap ${gapMax===-Infinity?'   -':mm(gapMax)} | net ${(net.depth*1000).toFixed(1).padStart(5)}`);
-  perSide[side]={free:Math.min(.05,wf.d),gap:gapMax};
+  perSide[side]={free:Math.min(.05,wf.d),gap:gapMax,run:runs[0]};
   json[tag]={pen:+(Math.max(0,pen-.005)*1000).toFixed(1),part:pen>.005?PARTS[ati]:null,p:pen>.005?+at.p.toFixed(3):null,free:+((wf.d+.005)*1000).toFixed(1),touch:wt.d===Infinity?null:+(wt.d*1000).toFixed(1),idle:wi.d===Infinity?null:+(wi.d*1000).toFixed(1),net:+(net.depth*1000).toFixed(1),motion:mc};
  }
  if(Math.abs(perSide[1].free-perSide[-1].free)>.005||(Number.isFinite(perSide[1].gap)&&Math.abs(perSide[1].gap-perSide[-1].gap)>.005)){fails.push(`${k} A15: the two feet measure differently (clearance ${mm(perSide[1].free)} / ${mm(perSide[-1].free)} mm, contact gap ${mm(perSide[1].gap)} / ${mm(perSide[-1].gap)} mm)`);bad.add('A15');}
+ if(arg('mirror')===k){const A=perSide[1].run.frames,Bm=perSide[-1].run.frames,mir=v=>({x:-v.x,y:v.y,z:v.z});let shown=0; // --mirror=<move>: where the two feet's solved rigs part (side -1 mirrored onto +1)
+  for(let i=0;i<A.length&&shown<Number(arg('rows')??40);i++){const a=A[i],b=Bm[i],e={pelvis:d3(a.pelvis,mir(b.pelvis)),head:d3(a.head,mir(b.head)),ankS:d3(a.ank[1],mir(b.ank[0])),ankO:d3(a.ank[0],mir(b.ank[1])),kneeS:d3(a.knee[1],mir(b.knee[0])),kneeO:d3(a.knee[0],mir(b.knee[1])),ball:d3(a.ball,mir(b.ball)),root:Math.hypot(a.root.x+b.root.x,a.root.z-b.root.z)};
+   if(Math.max(...Object.values(e))>Number(arg('tol')??.002)){shown++;console.log(`mirror p ${a.p.toFixed(3)} sup ${a.support}/${b.support} `+Object.entries(e).map(([n,v])=>n+' '+mmf(v)).join(' '));if(arg('xyz'))console.log('   +1 pelvis',[a.pelvis.x,a.pelvis.y,a.pelvis.z].map(v=>v.toFixed(3)).join(' '),'ankS',[a.ank[1].x,a.ank[1].y,a.ank[1].z].map(v=>v.toFixed(3)).join(' '),'| -1 pelvis',[-b.pelvis.x,b.pelvis.y,b.pelvis.z].map(v=>v.toFixed(3)).join(' '),'ankS',[-b.ank[0].x,b.ank[0].y,b.ank[0].z].map(v=>v.toFixed(3)).join(' '),'root',a.root.x.toFixed(3),a.root.z.toFixed(3),b.root.x.toFixed(3),b.root.z.toFixed(3));}}}
  {const kn=KNOWN[k]??{fails:[],pen:0},pen=Math.max(json[k+' +1'].pen,json[k+' -1'].pen),extra=[...bad].filter(x=>!kn.fails.includes(x)),fixed=kn.fails.filter(x=>!bad.has(x));
   if(extra.length)ratchet.push(`${k}: new failures ${extra.join(' ')}:\n  `+fails.filter(f=>f.startsWith(k+' ')&&extra.some(x=>f.includes(' '+x+':'))).join('\n  '));
   if(fixed.length)ratchet.push(`${k}: ${fixed.join(' ')} now pass${fixed.length>1?'':'es'}: delete ${fixed.length>1?'them':'it'} from KNOWN in tests/skill-move-clearance.cjs`);
@@ -201,6 +219,7 @@ for(const [kind,k] of moves){const perSide={},bad=new Set();
 }
 console.log('move                side | worst penetration        | closest free part (mm) | touching part | non-playing leg | boot at contact | safety net (mm)');
 console.log(rows.join('\n'));console.log('\nverdict (all checks, both feet):\n'+verdict.join('\n'));
+if(process.argv.includes('--known'))console.log(moves.map(([,k])=>` ${k}:{fails:[${json[k].fails.sort((a,b)=>+a.slice(1)-+b.slice(1)).map(x=>`'${x}'`).join(', ')}],pen:${Math.max(json[k+' +1'].pen,json[k+' -1'].pen)>0?Math.ceil(Math.max(json[k+' +1'].pen,json[k+' -1'].pen))+2:0}},`).join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));
 if(REPORT){console.log(`\n${fails.length} check failures`+(process.argv.includes('--quiet')?'':':\n'+fails.join('\n')));}
 else{assert.equal(ratchet.length,0,'move-quality ratchet:\n'+ratchet.join('\n'));

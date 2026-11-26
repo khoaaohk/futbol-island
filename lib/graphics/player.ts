@@ -22,7 +22,7 @@ import {characterStyle} from './characterStyle';
 import {attachBeanSkin} from './beanSkin';
 import {attachBeanCostumes} from './beanCostumes';
 import type {BeanLook,Outfit,BeanExpression} from './beanLook';
-import {createSkillDriver,FEET,type SkillMotion} from './skillMoves';
+import {createSkillDriver,FEET,SKILL_FIX,type SkillMotion} from './skillMoves';
 import {SKILL_TYPES as SKILL_KEYS} from './skillMoves';
 import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
 import type {JobPose} from '../town/jobs/jobMoves';
@@ -751,6 +751,40 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(!footLocked[index])return;footLocked[index]=false;lockBlend[index]=0;
     replant[index]=replantTotal[index]=T.MathUtils.clamp(.18-.02*speed,.1,.18);replantAnchors[index].copy(shownFeet[index]);liftOff[index]=false;
   };
+  // (Move polish 2, audit G3 / R2 / R1) The last word on a boot during a skill move, on the WORLD ankle the rig is about to show (→ fixV).
+  // 1. No pops. A boot's target can jump in one frame: the move hands the weight to the other boot and the released one leaves
+  //    its world lock for its keyed target, a leg weight ramps in over two or three frames, the gait takes a leg back (ankles
+  //    118 to 228 mm in one step, knees with them). The shown boot FOLLOWS its target under an acceleration limit (BOOT_A, with
+  //    a braking curve so it lands on the target without overshoot): a target that moves within the limit is tracked exactly,
+  //    frame for frame; a jump becomes a quick step of a few frames. Only skill moves run it; ordinary play never enters here.
+  // 2. Ball clearance. A free boot is pushed out of the move's ball (skillMoves' clearBoot) as it will be DRAWN: the target
+  //    before the follow (so the follow smooths the push), the shown boot after it.
+  const bootP=[new T.Vector3(),new T.Vector3()],bootV=[new T.Vector3(),new T.Vector3()],bootT=[new T.Vector3(),new T.Vector3()],bootS=[0,0],bootOn=[false,false],fixV=new T.Vector3(),BOOT_A=220;
+  const clearShown=(index:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number)=>{
+    const wx=(fixV.x-x)/ws,wz=(fixV.z-z)/ws;
+    if(skill.clearBoot(index,wx*cosYaw-wz*sinYaw,fixV.y,wx*sinYaw+wz*cosYaw,bootYaw,lag)){fixV.x=x+(SKILL_FIX.x*cosYaw+SKILL_FIX.z*sinYaw)*ws;fixV.y=SKILL_FIX.y;fixV.z=z+(SKILL_FIX.z*cosYaw-SKILL_FIX.x*sinYaw)*ws;return true;}
+    return false;
+  };
+  const skillBoot=(index:number,nx:number,ny:number,nz:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,dt:number,reset:boolean,locked:boolean,live:boolean,owned:boolean)=>{
+    const p=bootP[index],v=bootV[index],tp=bootT[index];
+    fixV.set(nx,ny,nz);if(!locked&&live&&clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag))owned=true; // a gait boot the ball pushes aside is followed too (a step, not a jump)
+    if(reset||dt<=0||!owned&&!bootOn[index]){bootOn[index]=false;return;}
+    // the follow runs on a leg the move holds (a keyed leg, or its weight-bearing boot) and until it has handed the boot back
+    if(!bootOn[index]){bootOn[index]=true;p.copy(shownFeet[index]).addScaledVector(footVelocity[index],dt);v.copy(footVelocity[index]);tp.copy(fixV);bootS[index]=v.length();}
+    else{
+      // the target's own speed (the smaller of this step's and the last one's: a jump is not a speed)
+      const sT=Math.min(tp.distanceTo(fixV)/dt,8*ws),vT=Math.min(sT,bootS[index]);bootS[index]=sT;tp.copy(fixV);
+      // catching up is a STEP, never a skid: while the boot is further behind than its target travels in a frame, it lifts
+      {const far=(Math.hypot(fixV.x-p.x,fixV.z-p.z)-vT*dt)/ws-.02;if(far>0)fixV.y+=Math.min(.07,far*.6);}
+      const dx=fixV.x-p.x,dy=fixV.y-p.y,dz=fixV.z-p.z,dist=Math.hypot(dx,dy,dz),A=BOOT_A*ws,k=dist>1e-7?Math.min(1/dt,(Math.sqrt(2*A*dist)+vT)/dist):0;
+      const ax=dx*k-v.x,ay=dy*k-v.y,az=dz*k-v.z,dv=Math.hypot(ax,ay,az),c=dv>A*dt?A*dt/dv:1;
+      v.x+=ax*c;v.y+=ay*c;v.z+=az*c;p.addScaledVector(v,dt);
+      if(!owned&&dist<.004)bootOn[index]=false;
+    }
+    // a boot travelling fast is in the air (2 to 4 m/s: up to 2.5 cm), never skimming the grass
+    fixV.copy(p);{const low=.075+(locked?0:.025*smooth((Math.hypot(v.x,v.z)/ws-2)/2));if(fixV.y<low)fixV.y=low;}
+    if(!locked&&live)clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag);
+  };
   // Readable intent (pass puzzle): the "to me!" call, one-shot reactions and the torso squash spring.
   // All of it idles at zero cost when the host never sets the fields.
   let calledBlend=0,calledSide:-1|1=1;
@@ -1124,7 +1158,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(moveIn){(()=>{const p=T.MathUtils.clamp(moveIn.progress,0,1);if(moveFade===0||moveIn.kind!==moveKind||p<moveP-.3)moveLast=-1;moveKind=moveIn.kind;moveP=p;moveSide=moveIn.side<0?-1:1;moveH=T.MathUtils.clamp(moveIn.height??.5,0,1);moveFade=1;})();}
     else if(moveFade>0)moveFade=airJump||!airAllowed?0:Math.max(0,moveFade-dt/.15);
     const diving=diveFade>0,jumping=jumpFade>0,signing=moveFade>0,airMove=signing&&AIR_MOVES.has(moveKind);
-    skill.input(airAllowed?motion?.skill:undefined,dt,airJump||!airAllowed);const skilling=skill.active; // skill moves lane
+    // (Move polish 2) A move begun from REST starts the gait cycle on a fixed boot for its foot side: the gait under and after the
+    // move (un-keyed approach steps, the weight sway, the run-out) is then the mirror image for the other foot. It used to start
+    // wherever the cycle happened to stand, so the two feet of one move differed by up to 7 cm of hip sway. Nothing shows at rest.
+    if(skill.input(airAllowed?motion?.skill:undefined,dt,airJump||!airAllowed)&&speed<.3)phase=skill.side>0?2.2:2.2-Math.PI;
+    const skilling=skill.active; // skill moves lane
     const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
     const discontinuity = !initialized || !!motion?.resumePose || distance > (motion?.travelMode && motion.travelMode !== 'walk' ? 3 : 1.2);
     const velocity = motion?.truckRiding || discontinuity || dt <= 0 ? 0 : Math.min(distance / dt, 8);
@@ -1758,12 +1796,14 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       }
       // Reaction leg targets (thigh raised to cushion; slide lead leg long, trail leg tucked) blend in last,
       // from wherever the boot is, before the reach clamp.
+      // (Move polish 2) A skill move keys its boots against the ROOT (the ball's frame): the hips sway over them. They used to
+      // ride the hips' weight shift (up to 4 cm), which is what put a keyed boot into, or short of, the ball.
       let reactToe=0,reactYaw=0,reactRoll=0,reactW=0;
       if(reacting){
         const b=REACT.leg+index*6,w=react[b];reactToe=react[REACT.toesUp];
         // Height leads the horizontal blend: a boot lifts before it travels and is back over its spot
         // before it sets down, so it never lands with a skid.
-        if(w>1e-5){const k=Math.min(w,1),kh=smooth((k-.3)/.7);footX+=(react[b+1]/w-footX)*kh;footZ+=(react[b+2]/w-footZ)*kh;footY+=(.075-pelvis.position.y+react[b+3]/w-footY)*k;reactToe+=react[b+4]/w*k;
+        if(w>1e-5){const k=Math.min(w,1),kh=smooth((k-.3)/.7),sk=skilling?1:0;footX+=(react[b+1]/w-sk*pelvis.position.x-footX)*kh;footZ+=(react[b+2]/w-sk*pelvis.position.z-footZ)*kh;footY+=(.075-pelvis.position.y+react[b+3]/w-footY)*k;reactToe+=react[b+4]/w*k;
           if(FEET){const f=REACT.foot+index*2;reactW=k;reactYaw=react[f]/w*k;reactRoll=react[f+1]/w*k;}}
       }
       // Keep the requested sole within reach instead of solving an overlong leg,
@@ -1779,7 +1819,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // Two bounded support targets, no world-matrix traversals or ground raycasts.
       {
         const ox=pelvis.position.x+footX+side*.108,oz=pelvis.position.z+footZ;
-        const nx=x+(ox*cosYaw+oz*sinYaw)*ws,ny=footY+pelvis.position.y,nz=z+(oz*cosYaw-ox*sinYaw)*ws;
+        let nx=x+(ox*cosYaw+oz*sinYaw)*ws,ny=footY+pelvis.position.y,nz=z+(oz*cosYaw-ox*sinYaw)*ws;
+        if(skilling||bootOn[index]){skillBoot(index,nx,ny,nz,x,z,cosYaw,sinYaw,reactYaw,skilling&&motion?.facing!==undefined?yaw-motion.facing:0,dt,hardReset,lockWeight>0,skilling,skilling&&(react[REACT.leg+index*6]>1e-5||skillSupport===side));nx=fixV.x;ny=fixV.y;nz=fixV.z;
+          const wx=(nx-x)/ws,wz=(nz-z)/ws;footX=wx*cosYaw-wz*sinYaw-pelvis.position.x-side*.108;footZ=wx*sinYaw+wz*cosYaw-pelvis.position.z;footY=ny-pelvis.position.y;}
         if(hardReset)footVelocity[index].set(0,0,0);
         else if(dt>0){footVelocity[index].set((nx-shownFeet[index].x)/dt,(ny-shownFeet[index].y)/dt,(nz-shownFeet[index].z)/dt);footVelocity[index].clampLength(0,6*ws);}
         shownFeet[index].set(nx,ny,nz);

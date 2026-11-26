@@ -1,11 +1,11 @@
 import * as T from 'three';
-import {BD,BEAN_SEAT,LIMB_LEG,beanLimbAt,beanLimbCurve,type BeanLimbCurve} from './beanSkin';
+import {BD,LIMB_LEG,beanEggDistance,beanLimbAt,beanLimbCurve,type BeanLimbCurve} from './beanSkin';
 // Ball clearance for the bean (move library polish, Nov 26 2026): how far the ball's surface is from each boot, shin, thigh and
 // the body egg of a SOLVED bean, measured on the same data row the limb shader draws from (`beanSkinOf(rig).data` after
 // `sync()`, root space). Pure maths, no allocation per call. Two users:
 //   • tests/skill-move-clearance.cjs samples every library move and fails on any interpenetration;
 //   • the move viewer's last-resort safety net nudges the DRAWN ball out of a limb by the overlap (never the game).
-// Limb radii come from the rig's own numbers (LIMB_LEG, the row's per-limb radii and build thickness, the seating flare), times
+// Limb radii come from the rig's own numbers (LIMB_LEG, the row's per-limb radii and build thickness), times
 // CLEARANCE_MARGIN: limb shapes are being thickened in parallel (bean-seat), so the moves are keyed to clear a 10 % thicker leg.
 
 /** Legs are measured this much thicker than they are drawn today. */
@@ -21,7 +21,7 @@ export type ClearPart=typeof CLEAR_PARTS[number];
 export type Clearance={d:Float64Array;n:Float64Array};
 export const createClearance=():Clearance=>({d:new Float64Array(7),n:new Float64Array(21)});
 
-const _a=new T.Vector3(),_b=new T.Vector3(),_c=new T.Vector3(),_h=new T.Vector3(),_p=new T.Vector3(),_q=new T.Vector3(),_t=new T.Vector3(),_e1=new T.Vector3(),_e2=new T.Vector3(),_ax=new T.Vector3(),_prev=new T.Vector3();
+const _a=new T.Vector3(),_b=new T.Vector3(),_c=new T.Vector3(),_h=new T.Vector3(),_p=new T.Vector3(),_q=new T.Vector3(),_t=new T.Vector3(),_prev=new T.Vector3();
 let _curve:BeanLimbCurve|undefined;
 const tx=(d:Float32Array,k:number,o:T.Vector3)=>o.set(d[k*4],d[k*4+1],d[k*4+2]);
 const SEC:readonly [number,number][]=[[1,0],[1,.34],[1,.67],[2,0],[2,.17],[2,.33],[2,.5],[2,.67],[2,.83],[3,0],[3,.25],[3,.5],[3,.75],[3,1]];
@@ -45,12 +45,10 @@ export function beanClearance(data:Float32Array,bx:number,by:number,bz:number,R:
  const w=(k:number)=>data[k*4+3],d=out.d,n=out.n,L=BD.limbs;
  const set=(i:number,dist:number,v:T.Vector3)=>{if(dist<d[i]){d[i]=dist;const l=v.length()||1;n[i*3]=v.x/l;n[i*3+1]=v.y/l;n[i*3+2]=v.z/l;}};
  d.fill(Infinity);_p.set(bx,by,bz);
- // the egg capsule (the limb shader's own: hip mid → shoulder mid, seated by BEAN_SEAT)
- tx(data,L+8,_e1).add(tx(data,L+12,_q)).multiplyScalar(.5);tx(data,L,_e2).add(tx(data,L+4,_q)).multiplyScalar(.5);
- _ax.subVectors(_e2,_e1);_ax.divideScalar(Math.max(_ax.length(),1e-4));_e1.addScaledVector(_ax,BEAN_SEAT.lo);_e2.addScaledVector(_ax,BEAN_SEAT.hi);_ax.subVectors(_e2,_e1);
- const eggR=data[BD.shape0*4+1]*BEAN_SEAT.r,al=Math.max(_ax.lengthSq(),1e-6);
- const egg=(p:T.Vector3)=>{const u=Math.min(1,Math.max(0,_q.subVectors(p,_e1).dot(_ax)/al));return _q.copy(_e1).addScaledVector(_ax,u).distanceTo(p)-eggR;};
- {const dist=egg(_p);_t.subVectors(_p,_q);set(6,dist-R,_t);}
+ // the body: the limbs' analytic egg of the row (beanSkin's beanEggDistance: the tapered spheroid the limb shader seats against;
+ // bean-seat, Nov 26: no flare any more. The old capsule read BEAN_SEAT.lo / hi / legA, which that work removed: every shin,
+ // thigh and body distance was NaN on the merged base, so only the boots were being measured.)
+ {const dist=beanEggDistance(data,_p,_t);set(6,dist-R,_t);}
  for(let side=0;side<2;side++){
   // the leg tube: the limb shader's curve (straight, knee fillet, straight) as a chain of tapered capsules
   const base=L+4*(2+side);
@@ -59,7 +57,7 @@ export function beanClearance(data:Float32Array,bx:number,by:number,bz:number,R:
   let pr=0;
   for(let i=0;i<SEC.length;i++){
    const s=beanLimbAt(_curve,SEC[i][0],SEC[i][1],_c,_t),f=s/_curve.S;
-   const r=Math.max((r0+(r1-r0)*f)*(1+bulge*Math.sin(Math.PI*f)),.015)*thick*(1+BEAN_SEAT.legA*Math.exp(-Math.max(egg(_c),0)/BEAN_SEAT.legW));
+   const r=Math.max((r0+(r1-r0)*f)*(1+bulge*Math.sin(Math.PI*f)),.015)*thick;
    if(i>0){
     _a.subVectors(_c,_prev);const u=Math.min(1,Math.max(0,_b.subVectors(_p,_prev).dot(_a)/Math.max(_a.lengthSq(),1e-9)));
     _b.copy(_prev).addScaledVector(_a,u);_t.subVectors(_p,_b);set((i<=KNEE?4:2)+side,_t.length()-(pr+(r-pr)*u)-R,_t);

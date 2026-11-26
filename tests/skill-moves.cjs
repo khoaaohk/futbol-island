@@ -171,7 +171,7 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
   assert(clear>R+.05,`stepover: the circling boot never hits the ball (${clear.toFixed(3)})`);}
  // Cruyff turn: faces the other way by the end; the ball ends up behind where he started.
  {const {frames}=K('cruyffTurn');const end=at(frames,1);assert(Math.abs(Math.abs(end.yaw)-Math.PI)<.25,`cruyff: turned ~180° (${end.yaw.toFixed(2)})`);assert(end.ball.z< -2-.8,'cruyff: ball goes back the way he came');
-  const kick=at(frames,.22);assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');
+  const kick=at(frames,.25);/* (move polish 2, Nov 26 2026) the wind-up peaks at .24 now: a shorter one the leg can make without a pop */assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');
   // Feet, batch C: the hook. The toe is turned in more than 60° and the ball is BEHIND the boot (inside of the foot facing back).
   const hook=frames.find(f=>f.contact?.some(x=>x.c.p===.36));assert(hook.contact[0].turn<-1.05,'cruyff: the boot hooks toe-in at the drag ('+hook.contact[0].turn.toFixed(2)+' rad)');
   assert(hook.ball.z<hook.ankles[1].z-.08,'cruyff: the ball sits behind the hooked boot');}
