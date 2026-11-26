@@ -3,6 +3,7 @@ import {LUMBAR_HEIGHT,CHEST_HEIGHT} from './spineSurface';
 import {shirtDigitAtlas,shirtInk,SHIRT_NUMBER_COVER_GLSL,BEAN_NUMBER_U,BEAN_DIGIT_HEIGHT,BEAN_NAME_U,BEAN_NAME_W,BEAN_NAME_H,BEAN_NAME_CAP} from './shirtNumbers';
 import {styleIndexRange} from './playerBatch';
 import {WATER_UNIFORMS} from './waterSurface';
+import {effectiveTier} from './heatTier';
 import {clubMarkTexture,wantClubMarks,clubCodeTexel,CLUB_PALETTE_GLSL} from './clubMark';
 import {BEAN_EYES,BEAN_MOUTHS,BEAN_EXPRESSIONS,defaultBeanLookFor,defaultOutfitForTeam,
  type BeanLook,type Outfit,type BeanExpression,type BeanBuild,type BeanEyes,type BeanMouth} from './beanLook';
@@ -30,9 +31,32 @@ import {BEAN_EYES,BEAN_MOUTHS,BEAN_EXPRESSIONS,defaultBeanLookFor,defaultOutfitF
 
 // ---------------------------------------------------------------- per-instance data layout (texels, RGBA float)
 export const BD={shirt:0,shirt2:1,shorts:2,socks:3,socks2:4,boots:5,body:6,skin:7,blush:8,hands:9,hair:10,hat1:11,hat2:12,
- shape0:13,shape1:14,misc:15,lumbar:16,chest:17,limbs:18,frames:34,size:46} as const;
+ shape0:13,shape1:14,misc:15,lumbar:16,chest:17,armsT:18,limbs:24,frames:40,size:52} as const;
 /** Texels the body / hair / hat shaders read (a prefix of the row); the limbs read all of it. */
 export const BEAN_STATIC_WIDTH=18;
+/** Nov 26 2026 (bean form, contact shading): the body also reads the two arms as capsules in its own (torso) space: texels
+ *  armsT .. armsT+5 = left shoulder, elbow, hand, right shoulder, elbow, hand. Hair / hat keep the 18-texel prefix. */
+export const BEAN_BODY_WIDTH=24;
+
+// ---------------------------------------------------------------- bean form (Nov 26 2026, AUDIT2 section 5: shading + how the parts sit together)
+const urlFlag=(k:string)=>typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search).get(k):null;
+let beanFormWanted=urlFlag('form')!=='0';
+/**
+ * One switch for every form term (lighting ramp, directional rim, analytic contact shading, limb seating): `uBeanForm` 1 = on,
+ * 0 = the look before Nov 26 exactly (every term is a mix / multiply by it, the vertex work sits behind one uniform branch).
+ * `?form=0` or setBeanForm(false) turns it off; heat tiers 3 and 4 drop it (BeanMaterial.onBeforeRender). `uBeanKit` is the
+ * separate kit-look sub-switch (`?kit=1`, default OFF until the owner approves it): bigger shorts, side stripes, collar V, toe caps.
+ */
+export const BEAN_FORM={uBeanForm:{value:beanFormWanted?1:0},uBeanKit:{value:urlFlag('kit')==='1'?1:0}};
+export function setBeanForm(on:boolean){beanFormWanted=on;BEAN_FORM.uBeanForm.value=on?1:0;}
+export const beanFormOn=()=>beanFormWanted;
+export function setBeanKit(on:boolean){BEAN_FORM.uBeanKit.value=on?1:0;}
+/** The egg as one capsule for seating and occlusion (root space, from the limb roots): centre offsets along the hip → shoulder axis and radius per unit of shape width. */
+/** Clay-block form values (AUDIT2 5.4 F1) and the multiplier at full contact occlusion. Before: lift .22, rim .55 (all round), face .35. */
+export const BEAN_SHADE={lift:.10,rim:.45,face:.12,shadow:[.80,.84,.92],contact:[.42,.39,.52]};
+/** Kit-look sub-switch values (uBeanKit): shorts band height, collar V depth / back rise (fractions of the height), side-stripe half width (m). */
+export const BEAN_KIT={shorts:.19,collarV:.03,collarBack:.012,stripe:.013};
+export const BEAN_SEAT={lo:.04,hi:.15,r:.94,armA:.30,armW:.04,legA:.26,legW:.045,reach:.11};
 
 // ---------------------------------------------------------------- shape (mirrors the GLSL exactly)
 export type BeanShape={H:number;W:number;D:number;taper:number;belly:number;leanX:number;leanZ:number};
@@ -177,6 +201,15 @@ let _curve:BeanLimbCurve|undefined;
  * data row. `limb` = the vertex's beanLimb attribute (part, section, t, angle); `local` = beanLocal (rigid parts).
  * Used by tests (joint endpoints, continuity, GPU parity), never per frame.
  */
+const _g1=new T.Vector3(),_g2=new T.Vector3(),_ga=new T.Vector3(),_gq=new T.Vector3();
+/** Distance from a root-space point to the egg capsule of a data row (mirrors the limb shader's beanEggD). */
+export function beanEggDistance(data:Float32Array,p:T.Vector3){
+ const at=(k:number,o:T.Vector3)=>o.set(data[k*4],data[k*4+1],data[k*4+2]),L=BD.limbs;
+ at(L+8,_g1).add(at(L+12,_gq)).multiplyScalar(.5);at(L,_g2).add(at(L+4,_gq)).multiplyScalar(.5);
+ _ga.subVectors(_g2,_g1);_ga.divideScalar(Math.max(_ga.length(),1e-4));_g1.addScaledVector(_ga,BEAN_SEAT.lo);_g2.addScaledVector(_ga,BEAN_SEAT.hi);
+ _ga.subVectors(_g2,_g1);const t=Math.min(1,Math.max(0,_gq.subVectors(p,_g1).dot(_ga)/Math.max(_ga.lengthSq(),1e-6)));
+ return _gq.copy(_g1).addScaledVector(_ga,t).distanceTo(p)-data[BD.shape0*4+1]*BEAN_SEAT.r;
+}
 export function evalLimbVertex(data:Float32Array,limb:[number,number,number,number],local:T.Vector3,out:T.Vector3,normal?:T.Vector3){
  const tx=(k:number,o:T.Vector3)=>o.set(data[k*4],data[k*4+1],data[k*4+2]),w=(k:number)=>data[k*4+3];
  const [part,sec,t,ang]=limb;
@@ -184,7 +217,9 @@ export function evalLimbVertex(data:Float32Array,limb:[number,number,number,numb
   const k=Math.round(part),base=BD.limbs+4*k,arm=k<2,spec=arm?LIMB_ARM:LIMB_LEG;
   _curve=beanLimbCurve(tx(base,_la),tx(base+1,_l1),tx(base+2,_l2),tx(base+3,_lh),w(base+3),spec.K,spec.RHO,_curve);
   const s=sec<.5?beanLimbAt(_curve,1,0,_lc,_lt):sec>3.5?beanLimbAt(_curve,3,1,_lc,_lt):beanLimbAt(_curve,sec,t,_lc,_lt);
-  const f=s/_curve.S,r=Math.max((w(base)+(w(base+1)-w(base))*f)*w(BD.shape1)*(1+w(base+2)*Math.sin(Math.PI*f)),.015);
+  const f=s/_curve.S;let r=Math.max((w(base)+(w(base+1)-w(base))*f)*w(BD.shape1)*(1+w(base+2)*Math.sin(Math.PI*f)),.015);
+  // Seating flare (bean form): the same smooth union with the egg capsule as the shader (positions only; the normal blend is GPU-side).
+  const F=BEAN_FORM.uBeanForm.value;if(F>0)r*=1+F*(arm?BEAN_SEAT.armA:BEAN_SEAT.legA)*Math.exp(-Math.max(beanEggDistance(data,_lc),0)/(arm?BEAN_SEAT.armW:BEAN_SEAT.legW));
   beanRingFrame(_lh,_lt,_ln,_lb);_lo.copy(_ln).multiplyScalar(Math.cos(ang)).addScaledVector(_lb,Math.sin(ang));
   let al=0,dir=0;if(sec<.5){al=(1-t)*Math.PI/2;dir=-1;}else if(sec>3.5){al=t*Math.PI/2;dir=1;}
   out.copy(_lc).addScaledVector(_lt,dir*r*Math.sin(al)).addScaledVector(_lo,r*Math.cos(al));
@@ -302,6 +337,13 @@ vec4 bt(int k){return beanRowU[k];}
 #endif`;
 const COMMON=/* glsl */`
 uniform float uBeanViewport;
+uniform float uBeanForm;
+// Analytic occlusion of point p (normal n) by a capsule a-b of radius r (the sphere formula at the closest point of the axis).
+float beanCapOcc(vec3 p,vec3 n,vec3 a,vec3 b,float r){
+ vec3 ab=b-a;float t=clamp(dot(p-a,ab)/max(dot(ab,ab),1e-6),0.,1.);
+ vec3 d=a+ab*t-p;float d2=max(dot(d,d),r*r);
+ return r*r/d2*max(dot(n,d)*inversesqrt(d2),0.);
+}
 int beanRowI;
 ${ROW_ACCESS}
 float beanEase(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
@@ -365,6 +407,7 @@ flat varying float vBeanRow;
 varying float vBeanU;
 varying vec4 vBeanSC;
 varying float vBeanPx;
+varying float vBeanAO;
 void beanShape(){
  beanRow();beanSpineSetup();beanCollapse=false;
  vec4 s0=bt(${BD.shape0}),s1=bt(${BD.shape1}),mc=bt(${BD.misc});
@@ -376,6 +419,15 @@ void beanShape(){
  vBeanSC=vec4(sin(a),cos(a),r,p.y);
  vBeanRow=float(beanRowI);
  beanP=beanSpine(p,p.y);beanN=beanSpineN(n,p.y);
+ vBeanAO=1.;
+ if(uBeanForm>0.){
+  // Contact shading (closed form, per vertex): each arm as two capsules, and the underside of the egg where the legs come out.
+  float occ=0.;
+  for(int k=0;k<2;k++){vec3 a=bt(${BD.armsT}+3*k).xyz,e=bt(${BD.armsT}+3*k+1).xyz,h=bt(${BD.armsT}+3*k+2).xyz;
+   occ+=beanCapOcc(beanP,beanN,a,e,.078)+beanCapOcc(beanP,beanN,e,h,.066);}
+  float under=(1.-smoothstep(.02,.26,u))*(1.-smoothstep(-.45,.25,n.y));
+  vBeanAO=1.-uBeanForm*min(.62*occ+.5*under,.62);
+ }
 }`;
 const LIMB_VERTEX=/* glsl */`
 attribute vec4 beanLimb;
@@ -386,6 +438,10 @@ attribute float beanDetail;
 flat varying float vBeanRow;
 flat varying float vBeanPaint;
 varying vec3 vBeanS;
+varying float vBeanAO;
+// Closest point of the egg capsule (beanE1-beanE2, radius beanEr) to p; returns the distance to its surface.
+vec3 beanE1,beanE2;float beanEr;
+float beanEggD(vec3 p,out vec3 q){vec3 ab=beanE2-beanE1;float t=clamp(dot(p-beanE1,ab)/max(dot(ab,ab),1e-6),0.,1.);q=beanE1+ab*t;return distance(p,q)-beanEr;}
 struct BeanLimbC{vec3 P0;vec3 P2;vec3 d1;vec3 m;vec3 nP;vec3 A;vec3 Cc;vec3 E;vec3 T2;float rho;float th;float L1a;float Larc;float L3;float S;float l1;float l2;};
 BeanLimbC beanLimbSetup(vec3 P0,vec3 P1,vec3 P2,vec3 h,float sgn,float K,float RHO){
  BeanLimbC L;L.P0=P0;L.P2=P2;
@@ -420,6 +476,11 @@ void beanShape(){
  beanRow();beanCollapse=false;
  vBeanRow=float(beanRowI);
  float part=beanLimb.x;
+ bool form=uBeanForm>0.;vec3 eq;vBeanAO=1.;
+ if(form){
+  vec3 hipM=.5*(bt(${BD.limbs+8}).xyz+bt(${BD.limbs+12}).xyz),shM=.5*(bt(${BD.limbs}).xyz+bt(${BD.limbs+4}).xyz),ax=shM-hipM;
+  ax/=max(length(ax),1e-4);beanE1=hipM+ax*${g(BEAN_SEAT.lo)};beanE2=shM+ax*${g(BEAN_SEAT.hi)};beanEr=bt(${BD.shape0}).y*${g(BEAN_SEAT.r)};
+ }
  if(part<3.5){
   int k=int(part+.5),base=${BD.limbs}+4*k;
   vec4 A=bt(base),B=bt(base+1),C=bt(base+2),H=bt(base+3);
@@ -433,6 +494,8 @@ void beanShape(){
   else s=beanLimbAt(L,sec,t,c,tn);
   float f=s/L.S;
   float r=max(mix(A.w,B.w,f)*limbK*(1.+C.w*sin(3.14159265*f)),.015);
+  // Seating (smooth union with the egg): the tube flares where it leaves the body, in any pose.
+  if(form)r*=1.+uBeanForm*(arm?${g(BEAN_SEAT.armA)}:${g(BEAN_SEAT.legA)})*exp(-max(beanEggD(c,eq),0.)/(arm?${g(BEAN_SEAT.armW)}:${g(BEAN_SEAT.legW)}));
   vec3 Bf=L.nP-tn*dot(L.nP,tn);
   if(dot(Bf,Bf)<1e-8)Bf=cross(tn,abs(tn.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.));
   Bf=normalize(Bf);vec3 Nf=cross(Bf,tn);
@@ -442,6 +505,15 @@ void beanShape(){
   else{beanP=c+off*r;beanN=off;}
   vBeanPaint=arm?-1.:-2.;
   vBeanS=vec3(s/max(L.l1,1e-3),(L.S-s)/max(L.l2,1e-3),0.);
+  if(form){
+   // The join shades as one form: the tube's normal blends to the egg's over the fillet; the egg occludes the limb near it.
+   float dE=beanEggD(beanP,eq);vec3 nE=(beanP-eq)/max(dE+beanEr,1e-4);
+   float occ=exp(-max(dE,0.)*${g(1/BEAN_SEAT.reach)})*(.45+.55*max(dot(beanN,-nE),0.))*.5;
+   beanN=normalize(mix(beanN,mix(nE,beanN,smoothstep(0.,(arm?${g(BEAN_SEAT.armW)}:${g(BEAN_SEAT.legW)})*1.4,dE)),uBeanForm));
+   // Legs against each other (the other leg as two capsules).
+   if(!arm){int ob=${BD.limbs}+4*(5-k);vec3 oa=bt(ob).xyz,oe=bt(ob+1).xyz,oh=bt(ob+2).xyz;occ+=.45*(beanCapOcc(beanP,beanN,oa,oe,.07)+beanCapOcc(beanP,beanN,oe,oh,.058));}
+   vBeanAO=1.-uBeanForm*min(occ,.6);
+  }
  }else{
   int fi=int(part-4.+.5),base=${BD.frames}+3*fi;
   vec4 r0=bt(base),r1=bt(base+1),r2=bt(base+2);
@@ -451,6 +523,14 @@ void beanShape(){
   beanN=normalize(vec3(dot(r0.xyz,beanLocalN),dot(r1.xyz,beanLocalN),dot(r2.xyz,beanLocalN)));
   vBeanPaint=beanPaint;
   vBeanS=vec3(beanLocal.x,beanLocal.z,beanLocal.y);// x / z: the Drip FC boot mark (LIMB_FRAG); z = local height (the sole)
+  if(form){
+   // Hands near the body and boots near the ground and the other shin darken softly (root space: the root stands on the ground).
+   float dE=beanEggD(beanP,eq);vec3 nE=(beanP-eq)/max(dE+beanEr,1e-4);
+   float occ=exp(-max(dE,0.)*${g(1/BEAN_SEAT.reach)})*(.3+.7*max(dot(beanN,-nE),0.))*.45;
+   if(fi>1){int ob=${BD.limbs}+4*(5-fi);occ+=.5*beanCapOcc(beanP,beanN,bt(ob+1).xyz,bt(ob+2).xyz,.058);
+    occ+=.3*(1.-smoothstep(0.,.075,beanP.y))*(1.-smoothstep(-.35,.35,beanN.y));}
+   vBeanAO=1.-uBeanForm*min(occ,.6);
+  }
  }
 }`;
 const HEAD_VERTEX=/* glsl */`
@@ -496,6 +576,8 @@ if(beanCollapse)gl_Position=vec4(0.,0.,2.,1.);`;
 const FRAG_COMMON=/* glsl */`
 int beanRowI;
 float beanFaceMask;
+float beanAO;
+uniform float uBeanForm,uBeanKit;
 ${ROW_ACCESS}`;
 const BODY_FRAG_PARS=/* glsl */`
 uniform sampler2D beanClub;
@@ -509,16 +591,28 @@ flat varying float vBeanRow;
 varying float vBeanU;
 varying vec4 vBeanSC;
 varying float vBeanPx;
+varying float vBeanAO;
 ${SHIRT_NUMBER_COVER_GLSL}`;
 const BODY_FRAG=/* glsl */`
 {
- beanRowI=int(vBeanRow+.5);beanFaceMask=0.;
+ beanRowI=int(vBeanRow+.5);beanFaceMask=0.;beanAO=vBeanAO;
  float u=vBeanU;
  vec4 mc=bt(${BD.misc}),s0=bt(${BD.shape0});float span=s0.x-(${g(Y0)});
  // Face coordinates (arc length from the front, height from the panel centre) and back coordinates (from the back).
  vec2 vBeanFace=vec2(atan(vBeanSC.x,vBeanSC.y)*vBeanSC.z,vBeanSC.w-(${g(Y0)}+mc.x*span));
  vec2 vBeanBack=vec2(atan(-vBeanSC.x,-vBeanSC.y)*vBeanSC.z,vBeanSC.w-(${g(Y0)}+mc.y*span));
  vec3 col=u<${g(BEAN_BANDS.shorts)}?bt(${BD.shorts}).rgb:u<${g(BEAN_BANDS.shirt)}?bt(${BD.shirt}).rgb:u<${g(BEAN_BANDS.collar)}?bt(${BD.shirt2}).rgb:bt(${BD.body}).rgb;
+ // Kit look sub-switch (?kit=1, Nov 26 2026, OFF by default until approved): bigger shorts with a waistband, side stripes that
+ // shear under a twist, a collar that dips to a V at the front and rides up at the back.
+ if(uBeanKit>.5){
+  float kl=max(length(vBeanSC.xy),1e-4),kc=vBeanSC.y/kl,ka=abs(atan(vBeanSC.x,vBeanSC.y));
+  float kv=${g(BEAN_KIT.collarV)}*max(0.,1.-ka/.6)-${g(BEAN_KIT.collarBack)}*max(-kc,0.),ks=${g(BEAN_KIT.shorts)};
+  col=u<ks?bt(${BD.shorts}).rgb:u<${g(BEAN_BANDS.shirt)}-kv?bt(${BD.shirt}).rgb:u<${g(BEAN_BANDS.collar)}-kv?bt(${BD.shirt2}).rgb:bt(${BD.body}).rgb;
+  float kpx=smoothstep(1.,2.5,${g(BEAN_KIT.stripe*2)}*vBeanPx),kaa=max(fwidth(kc*vBeanSC.z),1e-4);
+  float kst=(1.-smoothstep(${g(BEAN_KIT.stripe)}-kaa,${g(BEAN_KIT.stripe)}+kaa,abs(kc)*vBeanSC.z))*step(.03,u)*step(u,${g(BEAN_BANDS.shirt)}-kv)*kpx;
+  col=mix(col,bt(${BD.shirt2}).rgb,kst);
+  col*=1.-.22*(1.-smoothstep(.0,.006,abs(u-ks-.006)-.006))*kpx;
+ }
  // Derivatives outside the region branches (explicit-gradient lookups inside them).
  vec2 bdx=dFdx(vBeanBack),bdy=dFdy(vBeanBack),fdx=dFdx(vBeanFace),fdy=dFdy(vBeanFace);
  vec2 fp=vBeanFace/vec2(${g(FACE_RX)},${g(FACE_RY)});float fr=length(fp),faa=max(fwidth(fr),1e-4);
@@ -590,16 +684,19 @@ uniform sampler2D beanClub;
 ${CLUB_PALETTE_GLSL}
 flat varying float vBeanRow;
 flat varying float vBeanPaint;
-varying vec3 vBeanS;`;
+varying vec3 vBeanS;
+varying float vBeanAO;`;
 const LIMB_FRAG=/* glsl */`
 {
- beanRowI=int(vBeanRow+.5);beanFaceMask=0.;
+ beanRowI=int(vBeanRow+.5);beanFaceMask=0.;beanAO=vBeanAO;
  vec3 col;
  // Legs: shorts on the thigh top, kit socks up most of the shin (stripe at the top); arms: kit sleeves + cuff.
  if(vBeanPaint<-1.5){float ft=vBeanS.x,fb=vBeanS.y;col=ft<.42?bt(${BD.shorts}).rgb:fb<.64?bt(${BD.socks}).rgb:fb<.71?bt(${BD.socks2}).rgb:bt(${BD.body}).rgb;}
  else if(vBeanPaint<-.5){float ft=vBeanS.x;col=ft<.86?bt(${BD.shirt}).rgb:ft<.93?bt(${BD.shirt2}).rgb:bt(${BD.body}).rgb;}
  else if(abs(vBeanPaint-${BD.boots}.)<.5){
   col=vBeanS.z<-.062?vec3(.93,.88,.8):bt(${BD.boots}).rgb;
+  // Kit look sub-switch: a lighter toe cap and a heel tab in the sock colour, so a boot shows which way it points from above.
+  if(uBeanKit>.5&&vBeanS.z>=-.062){col=mix(col,col*1.3+.06,smoothstep(.098,.106,vBeanS.y));col=mix(col,bt(${BD.socks}).rgb,(1.-smoothstep(-.058,-.05,vBeanS.y))*smoothstep(-.03,-.022,vBeanS.z)*step(abs(vBeanS.x),.03));}
   // Drip FC drop on the boot (misc.w bits: 1 sides, 2 heel; clubMark.ts right cell). Boot-local x across, y = forward, z up.
   float bw=bt(${BD.misc}).w;
   vec2 sq=vec2((vBeanS.x>0.?-1.:1.)*(vBeanS.y-.03),vBeanS.z+.024)/.028,hq=vec2(-vBeanS.x,vBeanS.z+.022)/.026;
@@ -617,7 +714,7 @@ flat varying float vBeanRow;
 flat varying float vBeanPaint;`;
 const HEAD_FRAG=/* glsl */`
 {
- beanRowI=int(vBeanRow+.5);beanFaceMask=0.;
+ beanRowI=int(vBeanRow+.5);beanFaceMask=0.;beanAO=1.;
  diffuseColor.rgb=vBeanPaint>2.5?vec3(.93,.88,.8):bt(${BD.hair}+int(vBeanPaint+.5)).rgb;
 }`;
 // Soft clay: a warm rim and a little extra ambient, both proportional to the scene's ambient light (night stays dark).
@@ -627,7 +724,19 @@ const CLAY=/* glsl */`
  // Lift by the ambient's brightness in the part's own colour (kit colours stay true under warm or cool skies).
  vec3 ind=reflectedLight.indirectDiffuse;
  vec3 neutral=diffuseColor.rgb*(dot(ind,vec3(.3333))/max(dot(diffuseColor.rgb,vec3(.3333)),.03));
- outgoingLight+=mix(ind,neutral,.75)*(.22+fres*.55+beanFaceMask*.35);
+ // Form lighting (Nov 26 2026, uBeanForm; 0 = the block as it was): less flat lift, so the shadow side stays a shadow side; the
+ // rim only on the side away from the key (it separates the shadow edge from the background instead of filling the terminator);
+ // a soft cool ramp across the terminator; the face panel lifted like any other part. One key direction for every part.
+ #if NUM_DIR_LIGHTS > 0
+ vec3 bKey=directionalLights[0].direction;
+ #else
+ vec3 bKey=normalize((viewMatrix*vec4(-.5,.62,.6,0.)).xyz);
+ #endif
+ float bNl=dot(normal,bKey),bF=uBeanForm;
+ outgoingLight+=mix(ind,neutral,.75)*(mix(.22,${g(BEAN_SHADE.lift)},bF)+fres*mix(.55,${g(BEAN_SHADE.rim)}*smoothstep(-.25,.55,-bNl),bF)+beanFaceMask*mix(.35,${g(BEAN_SHADE.face)},bF));
+ outgoingLight*=mix(vec3(1.),mix(vec3(${BEAN_SHADE.shadow.map(g).join(',')}),vec3(1.),smoothstep(-.10,.30,bNl)),bF);
+ // Contact shading from the vertex stage (1 = open): a soft, slightly violet darkening, never black.
+ outgoingLight*=mix(vec3(${BEAN_SHADE.contact.map(g).join(',')}),vec3(1.),beanAO);
  // Keep half of each part's own hue under tinted light (a blue kit stays blue at sunset); shading is unchanged.
  float lo=dot(outgoingLight,vec3(.2126,.7152,.0722)),la=max(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)),.02);
  outgoingLight=mix(outgoingLight,diffuseColor.rgb*(lo/la),.5);
@@ -692,7 +801,7 @@ function patchVertex(src:string,kind:BeanKind,depth:boolean){
  return src.replace('#include <project_vertex>','#include <project_vertex>\n'+lod);
 }
 type BeanUniforms={beanData:{value:T.Texture|null};beanDyn:{value:T.Texture|null};beanRowU:{value:Float32Array};uBeanViewport:{value:number};beanFace:{value:T.Texture|null};beanDigits:{value:T.Texture|null};beanName:{value:T.Texture|null};beanClub:{value:T.Texture|null};
- /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number}};
+ /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number};uBeanForm:{value:number};uBeanKit:{value:number}};
 const EMPTY_ROW=new Float32Array(BD.size*4);
 /** A rig's row wrapped as a texture handle: identifies the row for code that clones bean materials; never uploaded. */
 export function beanRowHandle(row:Float32Array){const t=new T.DataTexture(row,BD.size,1,T.RGBAFormat,T.FloatType);t.userData.beanRow=true;t.name='bean-row-handle';return t;}
@@ -706,7 +815,7 @@ const isBatchTexture=(source:RowSource)=>!!source&&!(source instanceof Float32Ar
  * frame re-uploads only the small dynamic texture.
  */
 function uniformsFor(kind:BeanKind,row:Float32Array|null,texture:T.Texture|null):BeanUniforms{
- return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill};
+ return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill,uBeanForm:BEAN_FORM.uBeanForm,uBeanKit:BEAN_FORM.uBeanKit};
 }
 /** Clay MeshStandardMaterial for one bean part; clones (playerBatch) keep the shader with their own data texture. */
 export class BeanMaterial extends T.MeshStandardMaterial{
@@ -728,8 +837,9 @@ export class BeanMaterial extends T.MeshStandardMaterial{
    const pars=kind==='body'?BODY_FRAG_PARS:kind==='limbs'?LIMB_FRAG_PARS:HEAD_FRAG_PARS,body=kind==='body'?BODY_FRAG:kind==='limbs'?LIMB_FRAG:HEAD_FRAG;
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+FRAG_COMMON+pars+BEAN_UNDER_PARS).replace('#include <color_fragment>',body).replace('#include <opaque_fragment>',CLAY+BEAN_UNDER+'\n#include <opaque_fragment>');
   };
-  this.customProgramCacheKey=()=>'bean-'+kind+'-v3';
-  this.onBeforeRender=(renderer:T.WebGLRenderer)=>{viewport.value=renderer.getSize(_size).y||800;};
+  this.customProgramCacheKey=()=>'bean-'+kind+'-v4';
+  // Heat tiers 3 and 4 drop the form terms (one shared uniform; nothing else changes).
+  this.onBeforeRender=(renderer:T.WebGLRenderer)=>{viewport.value=renderer.getSize(_size).y||800;BEAN_FORM.uBeanForm.value=beanFormWanted&&effectiveTier()<3?1:0;};
  }
  copy(source:T.MeshStandardMaterial){
   super.copy(source);
@@ -754,7 +864,7 @@ export class BeanDepthMaterial extends T.MeshDepthMaterial{
  beanSetup(){
   const kind=this.beanKind;
   this.onBeforeCompile=shader=>{Object.assign(shader.uniforms,this.beanUniforms);shader.vertexShader=patchVertex(shader.vertexShader,kind,true);};
-  this.customProgramCacheKey=()=>'bean-depth-'+kind+'-v1';
+  this.customProgramCacheKey=()=>'bean-depth-'+kind+'-v2';
  }
  copy(source:T.MeshDepthMaterial){
   super.copy(source);
@@ -1014,7 +1124,7 @@ export type BeanSkin={
  sync:()=>void;
  dispose:()=>void;
 };
-const _inv=new T.Matrix4(),_m=new T.Matrix4(),_v=new T.Vector3(),_w=new T.Vector3(),_col=new T.Color(),_hand=new T.Matrix4().makeTranslation(0,-.265,0);
+const _inv=new T.Matrix4(),_toTorso=new T.Matrix4(),_m=new T.Matrix4(),_v=new T.Vector3(),_w=new T.Vector3(),_col=new T.Color(),_hand=new T.Matrix4().makeTranslation(0,-.265,0);
 /**
  * Builds the bean skin on a rig's joints (hidden classic meshes stay in place for the classic fallback).
  * The skin's four meshes are added now, so playerBatch's cached part list includes them.
@@ -1029,7 +1139,7 @@ export function createBeanSkin(j:BeanJoints,id:string,team:string,articulatedHan
   mesh.onBeforeRender=renderer=>syncFor(renderer);mesh.onBeforeShadow=renderer=>syncFor(renderer);
   parent.add(mesh);mesh.updateMatrix();mesh.matrixAutoUpdate=false;return mesh;
  };
- const body=make('body',geos.body,j.torso,BEAN_STATIC_WIDTH),limbs=make('limbs',geos.limbs,j.root,BD.size);
+ const body=make('body',geos.body,j.torso,BEAN_BODY_WIDTH),limbs=make('limbs',geos.limbs,j.root,BD.size);
  const hair=make('hair',geos.hair,j.torso,BEAN_STATIC_WIDTH),hat=make('hat',geos.hat,j.torso,BEAN_STATIC_WIDTH);
  hair.raycast=hat.raycast=raycastBase;
  // The number panel is shaded on the body: no separate draw, no shadow.
@@ -1060,7 +1170,7 @@ export function createBeanSkin(j:BeanJoints,id:string,team:string,articulatedHan
  };
  const rest=[[-1,LIMB_ARM],[1,LIMB_ARM],[-1,LIMB_LEG],[1,LIMB_LEG]] as const;
  const sync=()=>{
-  _inv.copy(j.root.matrixWorld).invert();
+  _inv.copy(j.root.matrixWorld).invert();_toTorso.copy(j.torso.matrixWorld).invert().multiply(j.root.matrixWorld);// root space → the body mesh's (torso) space
   const gaze=body.material===bodyBase?j.head.userData.beanGaze as Float32Array|undefined:undefined;
   put(BD.lumbar,j.lumbar.rotation.x,j.lumbar.rotation.y,j.lumbar.rotation.z,gaze?gaze[0]:0);put(BD.chest,j.chest.rotation.x,j.chest.rotation.y,j.chest.rotation.z,gaze?gaze[1]:0);
   const chestP=_w.setFromMatrixPosition(j.chest.matrixWorld).applyMatrix4(_inv).clone(),pelvisP=_v.setFromMatrixPosition(j.pelvis.matrixWorld).applyMatrix4(_inv).clone();
@@ -1069,11 +1179,11 @@ export function createBeanSkin(j:BeanJoints,id:string,team:string,articulatedHan
    const top=arm?j.arms[side].shoulder:j.legs[side].hip,mid=arm?j.arms[side].elbow:j.legs[side].knee;
    _v.setFromMatrixPosition(top.matrixWorld).applyMatrix4(_inv);
    if(arm){_v.lerp(chestP,.55);_v.y-=.045;}else{_v.lerp(pelvisP,.35);_v.y+=.07;}
-   put(base,_v.x,_v.y,_v.z,spec.r0);
-   _v.setFromMatrixPosition(mid.matrixWorld).applyMatrix4(_inv);put(base+1,_v.x,_v.y,_v.z,spec.r1);
+   put(base,_v.x,_v.y,_v.z,spec.r0);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side,_w.x,_w.y,_w.z,0);}
+   _v.setFromMatrixPosition(mid.matrixWorld).applyMatrix4(_inv);put(base+1,_v.x,_v.y,_v.z,spec.r1);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side+1,_w.x,_w.y,_w.z,0);}
    if(arm){_m.multiplyMatrices(j.arms[side].elbow.matrixWorld,_hand);if(articulatedHands&&j.arms[side].hand.parent===j.arms[side].elbow)_m.copy(j.arms[side].hand.matrixWorld);}
    else _m.copy(j.legs[side].ankle.matrixWorld);
-   _v.setFromMatrixPosition(_m).applyMatrix4(_inv);put(base+2,_v.x,_v.y,_v.z,spec.bulge);
+   _v.setFromMatrixPosition(_m).applyMatrix4(_inv);put(base+2,_v.x,_v.y,_v.z,spec.bulge);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side+2,_w.x,_w.y,_w.z,0);}
    // Hinge: the upper joint's x axis (knees and elbows bend about it), in root space.
    _w.setFromMatrixColumn(top.matrixWorld,0).transformDirection(_inv);put(base+3,_w.x,_w.y,_w.z,arm?-1:1);
    // End frame (hand or ankle) as three rows of a root-space 3×4 matrix.

@@ -6,6 +6,8 @@ import {createPlayer,type PlayerMotion} from '@/lib/graphics/player';
 import {SKILL_MOVES,applySkill,skillBall,type SkillMove} from '@/lib/graphics/skillMoves';
 import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
+import {addStageLights,createFootShadows} from '@/lib/graphics/beanFormStage';
+import {beanFormOn} from '@/lib/graphics/beanSkin';
 import s from './moves.module.css';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
@@ -43,7 +45,8 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const canvas=renderer.domElement;canvas.className=s.canvas;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`3D view: a bean player doing the ${spec.label}. Drag to turn the camera, pinch or scroll to zoom.`);el.appendChild(canvas);
   const scene=new T.Scene();scene.background=new T.Color('#cfe3dc');
   const camera=new T.PerspectiveCamera(30,1,.1,40);
-  scene.add(new T.HemisphereLight('#fff6e0','#5d7a52',2.1));const sun=new T.DirectionalLight('#fff1d6',2.2);sun.position.set(-3,6,4);scene.add(sun);
+  // Bean form (Nov 26 2026): key + soft fill + a gentle warm rim (lib/graphics/beanFormStage.ts); ?form=0 = the flat set-up before.
+  const stageLights=addStageLights(scene);
   // Ground: a grass disc with a lighter mown ring, both flat colour; blob shadows instead of a shadow map.
   const own:{dispose():void}[]=[];const keep=<X extends {dispose():void}>(x:X)=>{own.push(x);return x;};
   const grass=new T.Mesh(keep(new T.CircleGeometry(2.6,64)),keep(new T.MeshLambertMaterial({color:'#7fae62'})));grass.rotation.x=-Math.PI/2;grass.position.y=-.012;scene.add(grass);
@@ -51,6 +54,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(24,48,30,.42)');r.addColorStop(.6,'rgba(24,48,30,.16)');r.addColorStop(1,'rgba(24,48,30,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const blobMap=keep(new T.CanvasTexture(blobCanvas)),blobGeo=keep(new T.PlaneGeometry(1,1)),blobMat=keep(new T.MeshBasicMaterial({map:blobMap,transparent:true,depthWrite:false}));
   const blob=new T.Mesh(blobGeo,blobMat);blob.rotation.x=-Math.PI/2;blob.position.y=-.004;blob.scale.set(.95,.75,1);blob.renderOrder=-1;scene.add(blob);
+  if(beanFormOn()){blob.material=keep(blobMat.clone());blob.material.opacity=.6;}// the body's soft shadow steps back: each boot now has its own contact shadow
   const ballBlob=new T.Mesh(blobGeo,blobMat);ballBlob.rotation.x=-Math.PI/2;ballBlob.position.y=-.003;ballBlob.scale.set(.42,.42,1);ballBlob.renderOrder=-1;scene.add(ballBlob);
   const ballMap=keep(createMatchBallTexture()),ball=new T.Mesh(keep(new T.SphereGeometry(.19,24,16)),keep(new T.MeshStandardMaterial({map:ballMap,roughness:.8})));scene.add(ball);
   // Teaching aids: the ball's path (a thin tube on the grass) and a gold marker where the boot touches the ball.
@@ -76,6 +80,8 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const ghost=new T.Group();{const pre=new T.Mesh(ghostGeo,ghostDepth),col=new T.Mesh(ghostGeo,ghostMat);pre.renderOrder=2;col.renderOrder=3;ghost.add(pre,col);}
   scene.add(ghost);
   const rig=createPlayer('you','home');const {look,own:mine}=savedLook();setOwn(mine);
+  // A contact shadow under each boot (shadow set-up; updated as the scene renders, after the rig's matrices are current).
+  if(beanFormOn()){const feet=keep(createFootShadows(scene,rig.root,stageLights.key.position));scene.onBeforeRender=()=>feet.update();}
   rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),playerOutfit(look));rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('focused');scene.add(rig.root);
 
   // ---------------------------------------------------------------- the deterministic simulation
