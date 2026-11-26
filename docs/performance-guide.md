@@ -7189,3 +7189,12 @@ Presentation only: no input, gameplay, network or relay change; no new mesh, dra
   the rig is frame-identical to the previous parity fixture.
 - **Move viewer download:** the look tables moved to `lib/town/customizationLooks.ts` (no unlock imports) so the on-tap viewer
   no longer pulls ball-hunt and fishing data; see the bean-feet handoff for the measured size.
+
+## Nov 26 2026: Bean maths phase 1 (branch `bean-math`, local, not deployed)
+
+Presentation only, behind `?math=0` (`setBeanMath`): lean and bank from one filtered root acceleration, Froude-scaled gait, capture-point stop sizing, an exact second-order head follower, spline skill keys and inertialized ride / parachute / swim switches (`lib/graphics/beanMath.ts`, hooks in `lib/graphics/player.ts`).
+
+- Work added per posed near rig per frame: about 6 `exp`, 2 `atan2`, 3 `tanh`, 1 `pow`, about 8 `sqrt`, 15 quaternion copies (60 float stores). The switch blend (15 slerps, and two leg solves when the switch is onto the feet) runs only for 0.22 s after a pose-source switch. Reduced / far / sampled rigs skip all of it (`mathEnd(false)`, filters reset); reduced motion keeps the old gait.
+- `update()` stays in V8's optimising tier (`tests/rig-optimizable.cjs` passes) but only just: 60 918 bytes of bytecode against the 61 440 limit (57 363 before the branch). Slot numbers and gains are module locals (`MS_x`, `BMA_x`) because `MS.x` inside `update()` costs two property loads each. Keep new terms out of its top-level body; `bean-math/tmp/bc.cjs` prints the size.
+- No double crosses a function call in the new code (state and arguments go through one `Float64Array(60)` per rig; no `Math.hypot`). Sampled allocation per update with 30 rigs: 6 524 B on the base, 6 194 to 6 642 B on the branch (inside the sampling noise).
+- Measured in Node (Mac under load, 30 rigs, optimised tier, `bean-math/tmp/alloc.cjs`): 5.5 to 7.7 us per rig on the base, 6.1 to 8.6 us on the branch in the same sessions (+0.7 to +0.9 us). Not measured on a phone; no thermal claim.

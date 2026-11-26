@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path'),T=require('three');
 const loaded=new Map();function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(path.dirname(file),n+'.ts')):require(n),console,Math,Map,WeakMap,Set});return m.exports;}
-const{createPlayer}=load('lib/graphics/player.ts'),ankle=(r,side)=>r.root.getObjectByName(side+'-ankle').getWorldPosition(new T.Vector3());
+const{createPlayer,setBeanMath,beanMathOn}=load('lib/graphics/player.ts'),BMATH=load('lib/graphics/beanMath.ts'),ankle=(r,side)=>r.root.getObjectByName(side+'-ankle').getWorldPosition(new T.Vector3());
 const errors=[],summary=[];
 for(const angle of[-Math.PI/2,Math.PI/2]){
  const r=createPlayer('pivot','home');r.update(0,0,1/60,0,false,{facing:0});const inside=angle>0?'left':'right';let old=ankle(r,inside),maxJump=0,maxInsideLift=0,maxSupportHeightError=0;
@@ -16,8 +16,30 @@ for(const [dx,dz]of[[0,1],[0,-1],[1,0],[-1,0],[Math.SQRT1_2,Math.SQRT1_2]])for(c
  const r=createPlayer('feet','home');let maxError=0;
  for(let i=0;i<240;i++){r.update(dx*i*.05,dz*i*.05,1/60,i/60,reduced,{facing:0});// (Backpedal keeps the ankle measure: its toe-first steps were always pitched about the ankle.)
   if(i>60)maxError=Math.max(maxError,dz<0?Math.abs(Math.min(ankle(r,'left').y,ankle(r,'right').y)-.075):Math.abs(sole(r)+.005));}
- if(maxError>.005)errors.push(`support height direction ${dx},${dz} reduced=${reduced}: ${maxError}m`);
+ // Maths phase 1 (Nov 26 2026): 3 m/s forward is a RUN under the Froude gait (Fr = v^2 / (g L) = 1.04; the walk-run switch is at
+ // Fr = .5, 2.08 m/s), so it has a flight phase by design. The old rule ("a boot always down at 3 m/s") encoded the previous
+ // heuristic, which only started flight above ~3 m/s; it is kept below with the maths off, and at a walk with it on. With the
+ // maths on, the flight itself is checked against the model instead (flightRun, further down).
+ if(maxError>.005&&!(dx===0&&dz===1&&!reduced&&beanMathOn()))errors.push(`support height direction ${dx},${dz} reduced=${reduced}: ${maxError}m`);
  summary.push({direction:[dx,dz],reduced,maxError});r.dispose();
+}
+// Forward travel, maths on. (a) A walk (1.4 m/s, Fr .23) always keeps a boot on the pitch. (b) A 3 m/s run leaves the ground once per
+// step for no longer than the model's flight time t_f = (1 - 2 duty) stride / (2 v) (+ 1 frame of sampling), never sinks a boot, and
+// clears the pitch by no more than the shown rise the audit allows for that flight (2.5 g t_f^2 / 8 + .035 m). (c) Maths off: the old rule.
+{
+ const forward=(v,frames)=>{const r=createPlayer('feet','home');let worst=0,sink=0,air=0,airMax=0,clear=0;
+  for(let i=0;i<frames;i++){r.update(0,v*i/60,1/60,i/60,false,{facing:0});if(i>60){const y=sole(r)+.005;worst=Math.max(worst,Math.abs(y));sink=Math.min(sink,y);if(y>.005){air++;airMax=Math.max(airMax,air);clear=Math.max(clear,y);}else air=0;}}
+  r.dispose();return{worst,sink,airMax,clear};};
+ const walk=forward(1.4,300);if(walk.worst>.005)errors.push(`walk 1.4 m/s: support height error ${walk.worst}m`);
+ const L=BMATH.BEAN_BODY.leg,stride=BMATH.froudeStride(3,L),duty=BMATH.froudeDuty(3,L),tf=BMATH.flightTime(3,stride,duty),run=forward(3,300);
+ if(!(tf>.03&&tf<.12))errors.push(`3 m/s flight time from the model ${tf}s`);
+ if(run.sink<-.005)errors.push(`run 3 m/s: a boot sinks ${-run.sink}m`);
+ if(run.airMax>Math.ceil(tf*60)+1)errors.push(`run 3 m/s: airborne ${run.airMax} frames, model flight ${tf.toFixed(3)}s`);
+ if(run.airMax<1)errors.push('run 3 m/s: no flight phase');
+ if(run.clear>2.5*9.81*tf*tf/8+.035)errors.push(`run 3 m/s: clears the pitch by ${run.clear}m, more than the flight allows`);
+ setBeanMath(false);const old=forward(3,240);setBeanMath(true);
+ if(old.worst>.005)errors.push(`maths off, 3 m/s: support height error ${old.worst}m`);
+ summary.push({walk,run,tf,old});
 }
 // Teaching poses stay frozen through pause and do not depend on a reduced-motion transition.
 const r=createPlayer('pause-review','home'),fresh=createPlayer('pause-review','home'),sample={facing:.8,receive:.65,kickSide:-1,samplePose:{speed:1.8,distance:2.7,heading:1.3},lookX:4,lookZ:2,lookY:.295};

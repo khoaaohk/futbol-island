@@ -161,7 +161,10 @@ function react(kind,{duration=.8,travel=kind,speed=speedFor(travel),side=1,until
  for(let i=0;i<120;i++){r.update(0,i*DT*2,DT,i*DT,false,{facing:0,lookX:1.5,lookZ:i*DT*2+5,called:i>=20&&i<80?1:0,runIntensity:.3});const [v,d]=jump(r,prev);prev=v;if(i>20)worst=Math.max(worst,d);if(i>=40&&i<80){const h=W(r,'right-hand').y-W(r,'player-head').y;handTop+=h;handPeak=Math.max(handPeak,h);handFrames++;}}
  handTop/=handFrames;
  // Ball at the rig's +x (right) side: the right hand waves up around head-top height and above.
- assert(handTop>.1&&handPeak>.18,'called: the ball-side hand is raised above the head: mean '+handTop.toFixed(2)+' peak '+handPeak.toFixed(2));
+ // (Maths phase 1: the hand's MEAN height over the head is unchanged, .138 against .136. The old peak of .20 was the wave (1.43 Hz)
+ // riding the old gait's shoulder rise, which at this speed had almost the same frequency (1.45 strides a second). The Froude
+ // stride is longer (1.25 a second), so the two no longer add up: the wave alone reaches .17 to .18.)
+ assert(handTop>.1&&handPeak>.16,'called: the ball-side hand is raised above the head: mean '+handTop.toFixed(2)+' peak '+handPeak.toFixed(2));
  // .4 (body mechanics A, Nov 26 2026, was .35): the worst frame is the swing knee folding (.38 rad at 2 m/s now that a walk
  // rises at passing), not the called arm (the arm's worst frame is .25).
  assert(worst<.4,'called eases in and out without a snap: '+worst.toFixed(3));
