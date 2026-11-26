@@ -104,13 +104,13 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const placeGhost=()=>{const k=Math.max(0,Math.min(1,(p-.14)/.24)),bite=k*k*(3-2*k);ghost.position.set(sd*(.05+.32*bite),0,1.2-.15*bite);ghost.rotation.set(-.12*bite,Math.PI,sd*.22*bite);ghost.visible=ghostOn;};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
-  const target=new T.Vector3(-.03,.55,-.05);let theta=Math.PI/2,phi=1.3,radius=4.1;const goal={theta,phi,radius};let gliding=false;
+  const target=new T.Vector3(-.03,.8,-.05);let theta=Math.PI/2,phi=1.3,radius=4.1;const goal={theta,phi,radius};let gliding=false;
   const viewAngles=(v:View)=>v==='front'?{theta:0,phi:1.3}:v==='side'?{theta:sd*Math.PI/2,phi:1.32}:v==='behind'?{theta:Math.PI,phi:1.25}:{theta:sd*.35,phi:.16};
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;goal.radius=v==='top'?5:radius;if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;placeCamera();gliding=false;}else gliding=true;};
 
   // ---------------------------------------------------------------- the frame loop (sleeps whenever nothing changes)
-  let frames=0,visible=true,disposed=false,raf=0,timer:ReturnType<typeof setTimeout>|0=0,last=0,shownStep=-1,uiP=-1;
+  let slot=0,cost=0,costN=0,frames=0,visible=true,disposed=false,raf=0,timer:ReturnType<typeof setTimeout>|0=0,last=0,shownStep=-1,uiP=-1;
   const awake=()=>!disposed&&visible&&!document.hidden;
   const render=()=>{placeGhost();placeCamera();renderer.render(scene,camera);frames++;
    const i=stepAt(p);if(i!==shownStep){shownStep=i;setStep(i);}
@@ -118,14 +118,14 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
   const tick=(time:number)=>{
-   raf=0;if(!awake())return;const dt=Math.min(.1,(time-last)/1000);last=time;
+   raf=0;if(!awake())return;const t0=performance.now();const dt=Math.min(.1,(time-last)/1000);last=time;slot=t0;
    if(playingNow){const md=dt*rate;
     if(p<1)seekTo(p+md/spec.seconds);
     else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=MAX_PLAYS){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
    if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;gliding=false;}}
-   render();if(wants())schedule();
+   render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };
-  const schedule=()=>{if(raf||timer||disposed)return;timer=setTimeout(()=>{timer=0;if(awake())raf=requestAnimationFrame(tick);},Math.max(0,1000/FPS-(performance.now()-last)));};
+  const schedule=()=>{if(raf||timer||disposed)return;timer=setTimeout(()=>{timer=0;if(awake())raf=requestAnimationFrame(tick);},Math.max(0,1000/FPS-(performance.now()-slot)));};
   const wake=()=>{if(!awake()){stop();return;}if(!raf&&!timer){last=performance.now();raf=requestAnimationFrame(tick);}};
   let once=0;const drawOnce=()=>{if(once||!awake())return;once=requestAnimationFrame(()=>{once=0;if(!raf&&!timer&&awake())render();});};
 
@@ -165,7 +165,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   if(reduced)seekTo(steps[0].show??steps[0].p);
   render();if(playingNow)wake();
   // Test hook (strips, idle proof): frames drawn so far, seek + capture one still, the loop's state.
-  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},
+  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},
    still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);}};
   return()=>{disposed=true;stop();cancelAnimationFrame(once);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);
    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',moveP);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('wheel',wheel);
