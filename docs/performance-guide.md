@@ -7198,3 +7198,22 @@ Presentation only, behind `?math=0` (`setBeanMath`): lean and bank from one filt
 - `update()` stays in V8's optimising tier (`tests/rig-optimizable.cjs` passes) but only just: 60 918 bytes of bytecode against the 61 440 limit (57 363 before the branch). Slot numbers and gains are module locals (`MS_x`, `BMA_x`) because `MS.x` inside `update()` costs two property loads each. Keep new terms out of its top-level body; `bean-math/tmp/bc.cjs` prints the size.
 - No double crosses a function call in the new code (state and arguments go through one `Float64Array(60)` per rig; no `Math.hypot`). Sampled allocation per update with 30 rigs: 6 524 B on the base, 6 194 to 6 642 B on the branch (inside the sampling noise).
 - Measured in Node (Mac under load, 30 rigs, optimised tier, `bean-math/tmp/alloc.cjs`): 5.5 to 7.7 us per rig on the base, 6.1 to 8.6 us on the branch in the same sessions (+0.7 to +0.9 us). Not measured on a phone; no thermal claim.
+
+## Move viewer: solo ball skills (Nov 26 2026, branch `moves-air`, not deployed)
+
+The library viewer (`components/site/moves/SkillMoveViewer.tsx`) now also plays solo ball skills (juggling, flick-ups) from the
+freestyle-trick format (`lib/graphics/soloSkills.ts`, pure maths, no allocation per sample). Runtime cost, measured on a
+production build with headless Chrome at 4x CPU throttle (desktop emulation, not an iPhone; no thermal claim):
+
+- **Same loop rules as before:** 30 fps cap, frames only while playing / scrubbing / dragging, asleep off-screen and in a hidden
+  tab, full dispose on close. Solo pages: 23.5-24.5 fps drawn, 1.17-1.37 ms sim + render per frame, idle 0 frames, off-screen 0.
+- **Draw calls on a solo stage:** +3 (one mesh for the height trail, lift arrows and apex bars, revealed by one uniform; one
+  drop line; one glow sprite) and -4 against a ground move (no ghost defender: 2, no foot / ball ribbons + x-ray: 2; no touch
+  markers). All built once per clip / foot side.
+- **Keep-up loop:** one play, capped at 20 touches and 30 s of wall time, then it stops like any move (idle 0 frames). The
+  touch counter is a React state write only when the count changes (at most 20 per loop).
+- **Seeking:** a solo clip is a pure function of progress, so a seek jumps (one rig snap + 6 settle steps + 6 fixed steps)
+  instead of replaying from the start: scrubbing a 12 s loop backward costs 13 rig updates per input event, not ~700.
+- **Download:** the viewer chunk grows by about 16 KB encoded (the freestyle sampler + the solo clips): 466 KB on open
+  (around-the-world, measured), was 445-450 KB.
+- Foot shadows in the viewer are now placed before the renderer refreshes matrices (they drew one render late), no extra pass.

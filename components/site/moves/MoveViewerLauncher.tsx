@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type ComponentType} from 'react';
 import type {SkillMove} from '@/lib/graphics/skillMoves';
+import type {SoloSkillId} from '@/lib/graphics/soloSkills';
 import {retryImport} from '@/lib/retryImport';
 import s from './moves.module.css';
 /**
@@ -12,8 +13,8 @@ import s from './moves.module.css';
  * screen; the viewer itself sleeps off-screen and in a hidden tab, stops after 3 plays and disposes everything on close.
  */
 type Labels=readonly {name:string;say:string}[];
-type Viewer=ComponentType<{move:SkillMove;onClose:()=>void;labels?:Labels;lang?:'en'|'es';name?:string}>;
-export default function MoveViewerLauncher({move,poster,alt,labels,es,name}:{move:SkillMove;poster:{src:string;width:number;height:number};alt:string;labels?:Labels;es?:boolean;/** the move's name in the page's language (the viewer's aria labels) */name?:string}){
+type Viewer=ComponentType<{move?:SkillMove|null;solo?:SoloSkillId;onClose:()=>void;labels?:Labels;lang?:'en'|'es';name?:string}>;
+export default function MoveViewerLauncher({move,solo,poster,alt,labels,es,name}:{move?:SkillMove|null;/** a solo ball skill (lib/graphics/soloSkills.ts) instead of a keyframed move */solo?:SoloSkillId;poster:{src:string;width:number;height:number};alt:string;labels?:Labels;es?:boolean;/** the move's name in the page's language (the viewer's aria labels) */name?:string}){
  const [V,setV]=useState<Viewer|null>(null),[open,setOpen]=useState(false),[busy,setBusy]=useState(false);
  const btn=useRef<HTMLAnchorElement>(null),wrap=useRef<HTMLDivElement>(null),closed=useRef(false),loading=useRef(false);
  const load=(byTap:boolean)=>{
@@ -35,7 +36,7 @@ export default function MoveViewerLauncher({move,poster,alt,labels,es,name}:{mov
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  // One stable wrapper: the phones' Play bar (PlayBar.tsx) watches it at load and stays hidden while the viewer's controls are on screen.
- return <div data-playbar-hide="" ref={wrap}>{open&&V?<div className={s.frame} data-move-3d="open"><V move={move} labels={labels} lang={es?'es':'en'} name={name} onClose={()=>{closed.current=true;setOpen(false);requestAnimationFrame(()=>btn.current?.focus({preventScroll:true}));}}/></div>:
+ return <div data-playbar-hide="" ref={wrap}>{open&&V?<div className={s.frame} data-move-3d="open"><V move={move} solo={solo} labels={labels} lang={es?'es':'en'} name={name} onClose={()=>{closed.current=true;setOpen(false);requestAnimationFrame(()=>btn.current?.focus({preventScroll:true}));}}/></div>:
  <figure className={s.frame} data-move-3d="poster">
   <a href="#steps" className={s.poster} onClick={go} tabIndex={-1} aria-hidden="true"><img src={poster.src} width={poster.width} height={poster.height} alt="" fetchPriority="high"/></a>
   <figcaption className={s.posterBar}>

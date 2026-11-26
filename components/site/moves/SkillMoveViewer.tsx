@@ -2,7 +2,9 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
 import {createPlayer,type PlayerMotion} from '@/lib/graphics/player';
-import {SKILL_MOVES,applySkill,skillBall,skillDefender,type SkillMove} from '@/lib/graphics/skillMoves';
+import {SKILL_MOVES,applySkill,skillBall,skillDefender,type SkillMove,type SkillSpec} from '@/lib/graphics/skillMoves';
+import {CLASSIC_GROUND} from '@/lib/graphics/freestyleTricks';
+import {SOLO_SKILLS,SOLO_GLOW_AT,SOLO_BALL_R,SOLO_LOOP_SECONDS,createSoloCtx,createSoloFrame,sampleSolo,soloBounds,soloClip,soloGlow,soloTouchCount,type SoloSkillId} from '@/lib/graphics/soloSkills';
 import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {addStageLights,createFootShadows} from '@/lib/graphics/beanFormStage';
@@ -18,7 +20,7 @@ import {createGhostDefender} from './ghostDefender';
  * on phones, 2 on desktop; asleep off-screen and in a hidden tab; stops after 3 plays until the visitor taps again; full dispose
  * and context loss on close. The move is simulated at a fixed 1/60 s of MOVE time, so 0.25× shows exactly the 1× poses, slower.
  */
-const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,TAIL_S=.8,WARM=40;
+const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,TAIL_S=.8,WARM=40,SETTLE=6;
 const STORAGE_KEY='futbol-island-customization-v1';
 type View='front'|'side'|'behind'|'top';
 const SPEEDS=[.25,.5,1] as const;
@@ -29,15 +31,22 @@ function savedLook():{look:CharacterCustomization;own:boolean}{
  try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)return {look:sanitizeLook(JSON.parse(raw)),own:true};}catch{/* private mode or bad JSON */}
  return {look:HOUSE,own:false};
 }
-type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;stepTo(i:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;feet(on:boolean):void;zoom(f:number):void};
-export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{move:SkillMove;onClose:()=>void;/** the page's own words for each step (the Spanish page), same order as the move's steps */labels?:readonly {name:string;say:string}[];
+type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;stepTo(i:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;air(on:boolean):void;glow(on:boolean):void;feet(on:boolean):void;zoom(f:number):void};
+export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name}:{/** a keyframed skill move (skillMoves.ts) ... */move?:SkillMove|null;/** ... or a solo ball skill (soloSkills.ts: freestyle-trick beats played through the rig's trick pose) */solo?:SoloSkillId;onClose:()=>void;/** the page's own words for each step (the Spanish page), same order as the move's steps */labels?:readonly {name:string;say:string}[];
  /** the viewer's own control words (Spanish pages: 'es') and the move's name in that language (aria labels) */lang?:ViewerLang;name?:string}){
- const spec=SKILL_MOVES[move],W=VIEWER_WORDS[lang],moveName=name??spec.label;
+ // Solo ball skills (air-ball foundation): the same viewer plays a second kind of clip. `loop` = keep-ups with a touch counter
+ // (one play, capped at ~20 touches or 30 s); off = one repetition with its teaching steps.
+ const soloSkill=solo?SOLO_SKILLS[solo]:null,W=VIEWER_WORDS[lang];
+ const [loop,setLoop]=useState(false);
+ const looping=!!soloSkill?.loop&&loop,clipNow=soloSkill?soloClip(soloSkill.id,looping):null;
+ const spec:Pick<SkillSpec,'label'|'teach'|'seconds'|'contacts'|'steps'>=soloSkill?{label:soloSkill.label,teach:soloSkill.teach,seconds:clipNow!.seconds,contacts:[],steps:clipNow!.steps}:SKILL_MOVES[move!];
+ const moveName=name??spec.label;
  // eslint-disable-next-line react-hooks/exhaustive-deps
- const steps=useMemo(()=>{const b=spec.steps??[{p:0,name:spec.label,say:spec.teach}];return labels?b.map((x,i)=>({...x,...(labels[i]??{})})):b;},[move,labels]);
+ const steps=useMemo(()=>{if(looping)return [{p:0,name:W.loopName,say:W.loopSay}];const b=spec.steps??[{p:0,name:spec.label,say:spec.teach}];return labels?b.map((x,i)=>({...x,...(labels[i]??{})})):b;},[move,solo,looping,labels]);
  const host=useRef<HTMLDivElement>(null),scrub=useRef<HTMLInputElement>(null),api=useRef<Api|null>(null),root=useRef<HTMLDivElement>(null);
  const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- const [playing,setPlaying]=useState(!reduced),[speed,setSpeed]=useState<number>(.5),[side,setSide]=useState<-1|1>(-1),[view,setView]=useState<View>('side');
+ const [playing,setPlaying]=useState(!reduced),[speed,setSpeed]=useState<number>(.5),[side,setSide]=useState<-1|1>(-1),[view,setView]=useState<View>(soloSkill?.view??'side');
+ const [air,setAir]=useState(true),[glow,setGlow]=useState(true),[touches,setTouches]=useState(0);
  const [step,setStep]=useState(0),[defender,setDefender]=useState(true),[trail,setTrail]=useState(true),[feet,setFeet]=useState(true),[failed,setFailed]=useState(false),[own,setOwn]=useState(false),[ended,setEnded]=useState(false);
  const stepAt=useCallback((p:number)=>{let i=0;for(let k=0;k<steps.length;k++)if(p>=steps[k].p-1e-6)i=k;return i;},[steps]);
  useEffect(()=>{
@@ -67,28 +76,44 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
   for(const _ of spec.contacts){void _;const m=new T.Mesh(markGeo,markMat);const h=new T.Mesh(haloGeo,haloMat);h.rotation.x=-Math.PI/2;m.add(h);m.visible=false;scene.add(m);marks.push(m);}
   // Ghost defender (viewer pass 2): the bean's own body on short bent legs, one translucent tint with a Fresnel edge, 2 draws;
   // it follows the move's own scripted track (skillMoves.ts DEFENDERS: hold, step in / lunge, bite on the fake, turn late and chase).
-  const ghostDef=createGhostDefender(),ghost=ghostDef.group;own.push(ghostDef);scene.add(ghost);
+  const clip=clipNow;// a solo stage has no defender
+  const ghostDef=clip?null:createGhostDefender(),ghost=ghostDef?.group;if(ghostDef&&ghost){own.push(ghostDef);scene.add(ghost);}
   const rig=createPlayer('you','home');const {look,own:mine}=savedLook();setOwn(mine);
   // A contact shadow under each boot (shadow set-up; updated as the scene renders, after the rig's matrices are current).
-  if(beanFormOn()){const feet=keep(createFootShadows(scene,rig.root,stageLights.key.position));scene.onBeforeRender=()=>feet.update();}
+  // Updated in render() BEFORE the renderer refreshes world matrices: from scene.onBeforeRender the quads moved after their
+  // matrices were computed, so each shadow drew where the boot was one render earlier (a still depended on the seek before it).
+  let feetUpdate:(()=>void)|null=null;if(beanFormOn()){const feet=keep(createFootShadows(scene,rig.root,stageLights.key.position));feetUpdate=()=>{rig.root.updateMatrixWorld(true);feet.update();};}
   rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),playerOutfit(look));rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('focused');scene.add(rig.root);
 
   // ---------------------------------------------------------------- the deterministic simulation
   // Foot side (viewer pass 2): sd is the move's rig side. The rig's `right-*` leg (+x) is the bean's anatomical LEFT (the bean
   // faces +z; beanSkin.ts: "π/2 = the bean's left, x+"), so the visitor's "Right foot" is sd −1. Default: the right foot.
-  let sd:-1|1=-1,p=0,tail=0,elapsed=0,plays=0,playingNow=!reduced,rate=.5;
+  let sd:-1|1=side,p=0,tail=0,elapsed=0,plays=0,playingNow=!reduced,rate=speed,loopClock=0;setPlaying(playingNow);setEnded(false);
+  // The clip source (adapter): a keyframed skill move, or a solo ball skill sampled from the freestyle-trick format. Both are pure
+  // functions of progress; the solo one poses the rig through `motion.trick` and never moves the root.
+  const legsK=rig.profile.legs,rootS=Math.abs(rig.root.scale.y)||1,pelvisRest=.88+(legsK-1)*.83;
+  const sctx=createSoloCtx({legs:legsK,pelvisRest,headTop:rig.headTop!==undefined?rig.headTop/rootS:pelvisRest+1.01,ground:(rig.root.userData.beanBody as {ground?:number[]}|undefined)?.ground??CLASSIC_GROUND});
+  const sframe=createSoloFrame();
+  type XZ={x:number;z:number};type XYZ={x:number;y:number;z:number};
+  const apply=(m:PlayerMotion,q:number,sd_:-1|1,st:{x:number;z:number;yaw:number},a:XZ,b:XYZ):boolean=>{
+   if(!clip)return applySkill(m,move!,q,sd_,st,a,b);
+   sampleSolo(clip,q,sd_,sctx,sframe);m.skill=undefined;m.trick=sframe.pose;a.x=0;a.z=0;b.x=sframe.ball.x;b.y=sframe.ball.y;b.z=sframe.ball.z;return true;};
+  const ballAt=(q:number,sd_:-1|1,o:XYZ):boolean=>{if(!clip)return !!skillBall(move!,q,sd_,o);sampleSolo(clip,q,sd_,sctx,sframe);o.x=sframe.ball.x;o.y=sframe.ball.y;o.z=sframe.ball.z;return true;};
   const motion:PlayerMotion={facing:0},start={x:0,z:0,yaw:0},at={x:0,z:0},bp={x:0,y:.19,z:.34},prevBall=new T.Vector3();
   const ankle=new T.Vector3(),touch=new T.Vector3();
-  const placeBall=()=>{ball.position.set(bp.x,bp.y,bp.z);const dx=bp.x-prevBall.x,dz=bp.z-prevBall.z;ball.rotation.x+=dz/.19;ball.rotation.z-=dx/.19;prevBall.copy(ball.position);ballBlob.position.set(bp.x,-.003,bp.z);
-   const lift=Math.max(0,bp.y-.19);ballBlob.scale.setScalar(.42*(1+lift*.8));};
+  const placeBall=()=>{ball.position.set(bp.x,bp.y,bp.z);const dx=bp.x-prevBall.x,dz=bp.z-prevBall.z;
+   // a solo clip's ball spin is a pure function of where the ball is (rolls with z / x, turns gently with height), so a seek from any direction shows the same ball
+   if(clip){ball.rotation.x=bp.z/.19+bp.y*1.6;ball.rotation.z=-bp.x/.19;}else{ball.rotation.x+=dz/.19;ball.rotation.z-=dx/.19;}prevBall.copy(ball.position);ballBlob.position.set(bp.x,-.003,bp.z);
+   const lift=Math.max(0,bp.y-.19);ballBlob.scale.setScalar(.42*(1+lift*.8));
+   if(drop){drop.visible=airOn&&lift>.06;drop.position.set(bp.x,0,bp.z);drop.scale.y=Math.max(.01,bp.y-SOLO_BALL_R);}};
   const reset=()=>{
-   p=0;tail=0;motion.skill=undefined;motion.facing=0;motion.turnSmoothing=60;applySkill(motion,move,0,sd,start,at,bp);motion.skill=undefined;
-   for(let i=0;i<WARM;i++){elapsed+=SIM_DT;rig.update(0,0,SIM_DT,elapsed,false,{facing:0,turnSmoothing:60});}
+   p=0;tail=0;motion.skill=undefined;motion.facing=0;motion.turnSmoothing=60;apply(motion,0,sd,start,at,bp);motion.skill=undefined;
+   for(let i=0;i<WARM;i++){elapsed+=SIM_DT;rig.update(0,0,SIM_DT,elapsed,false,clip?motion:{facing:0,turnSmoothing:60});}
    prevBall.set(bp.x,bp.y,bp.z);placeBall();for(const m of marks)m.visible=false;blob.position.set(0,-.004,0);
   };
   const stepSim=(dp:number)=>{
-   const before=p;p=Math.min(1,p+dp);const alive=applySkill(motion,move,p,sd,start,at,bp);
-   rig.update(at.x,at.z,dp*spec.seconds,elapsed+=dp*spec.seconds,false,motion);
+   const before=p;p=Math.min(1,p+dp);const alive=apply(motion,p,sd,start,at,bp);
+   rig.update(at.x,at.z,dp*spec.seconds,clip?(elapsed=100+p*spec.seconds):(elapsed+=dp*spec.seconds),false,motion);
    if(!alive)motion.skill=undefined;
    spec.contacts.forEach((c,i)=>{if(before<c.p&&p>=c.p){rig.root.updateMatrixWorld(true);rig.root.getObjectByName((c.leg==='s'?sd:-sd)<0?'left-ankle':'right-ankle')?.getWorldPosition(ankle);
     touch.set(bp.x,bp.y,bp.z);const dir=ankle.clone().sub(touch);dir.y=0;dir.normalize();touch.addScaledVector(dir,.2);touch.y=Math.max(.09,Math.min(bp.y,ankle.y+.06));marks[i].position.copy(touch);}});
@@ -97,14 +122,18 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
   // After the move the player keeps running out (the move hands over at full speed) and the ball keeps rolling, both easing off.
   const vel={x:0,z:0,bx:0,bz:0},prevAt={x:0,z:0},prevBp={x:0,z:0};
   const stepTail=(dt:number)=>{
-   if(tail===0){const q=SIM_DT;applySkill(motion,move,1-q/spec.seconds,sd,start,prevAt,bp);const px=prevAt.x,pz=prevAt.z;applySkill(motion,move,1,sd,start,at,bp);
-    vel.x=(at.x-px)/q;vel.z=(at.z-pz)/q;void prevBp;skillBall(move,1-q/spec.seconds,sd,tmpB);vel.bx=(bp.x-tmpB.x)/q;vel.bz=(bp.z-tmpB.z)/q;}
+   if(tail===0){const q=SIM_DT;apply(motion,1-q/spec.seconds,sd,start,prevAt,bp);const px=prevAt.x,pz=prevAt.z;apply(motion,1,sd,start,at,bp);
+    vel.x=(at.x-px)/q;vel.z=(at.z-pz)/q;void prevBp;ballAt(1-q/spec.seconds,sd,tmpB);vel.bx=(bp.x-tmpB.x)/q;vel.bz=(bp.z-tmpB.z)/q;}
    tail+=dt;motion.skill=undefined;elapsed+=dt;const k=Math.exp(-dt*2.4);
    at.x+=vel.x*dt;at.z+=vel.z*dt;vel.x*=k;vel.z*=k;bp.x+=vel.bx*dt;bp.z+=vel.bz*dt;vel.bx*=k;vel.bz*=k;placeBall();
    rig.update(at.x,at.z,dt,elapsed,false,motion);blob.position.set(rig.root.position.x,-.004,rig.root.position.z);};
   const tmpB={x:0,y:0,z:0};
   /** Advance the move to progress `target` in fixed 1/60 s move-time steps (a backward seek replays from the start). */
-  const seekTo=(target:number)=>{target=Math.max(0,Math.min(1,target));if(target<p-1e-6||tail>0)reset();const q=SIM_DT/spec.seconds;let guard=0;while(p<target-1e-6&&guard++<400)stepSim(Math.min(q,target-p));};
+  const seekTo=(target:number)=>{target=Math.max(0,Math.min(1,target));const q=SIM_DT/spec.seconds;
+   // A solo clip is a pure function of p (the trick pose is absolute), so any jump lands 6 fixed steps before the target and
+   // settles there: a 12 s keep-up loop scrubs backward at the cost of 6 steps, and forward / backward seeks give the same frame.
+   if(clip){if(target<p-1e-6||target-p>8*q||tail>0){tail=0;p=Math.max(0,target-6*q);elapsed=100+p*spec.seconds;apply(motion,p,sd,start,at,bp);motion.resumePose=true;rig.update(0,0,SIM_DT,elapsed,false,motion);motion.resumePose=undefined;for(let i=0;i<SETTLE;i++)rig.update(0,0,SIM_DT,elapsed,false,motion);/* snap: the rig drops its smoothed state, so the frame does not depend on where the seek came from */prevBall.set(bp.x,bp.y,bp.z);placeBall();}}
+   else if(target<p-1e-6||tail>0)reset();let guard=0;while(p<target-1e-6&&guard++<400)stepSim(Math.min(q,target-p));};
   // Foot paths + ball path (owner, Nov 26 2026: "arrows that show the movement of the feet ... see through ... draw out the
   // direction"): one ribbon mesh on the grass, built once per move / foot side from the solved boot positions (the rig is run
   // through the move once, off-screen), and revealed by ONE uniform (uP = move progress) in the fragment shader: a stroke grows
@@ -129,6 +158,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
   let pathMesh:T.Mesh|null=null,xrayMesh:T.Mesh|null=null;
   const GOLD=new T.Color('#ffe066'),MINT=new T.Color('#b8f0e0'),CREAM=new T.Color('#fff6dc');
   const buildTrail=()=>{
+   if(clip){reset();buildAir();return;}
    if(pathMesh){scene.remove(pathMesh,xrayMesh!);pathMesh.geometry.dispose();}
    // 1. run the move once and record both boots (x, z, progress)
    reset();const rec:{L:number[][];R:number[][]}={L:[],R:[]},w=new T.Vector3(),q=SIM_DT/spec.seconds;
@@ -164,18 +194,57 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
       if(len>.1){const key=touchP.some(t=>t>=seg[0][2]-.02&&t<=seg[seg.length-1][2]+.02);const right=(k==='R');
        stroke(seg,right?GOLD:MINT,key?.12:.065,key?1:.72,right?0:1,0,key?.024:.018);}a=-1;}}}
    // 3. the ball's path, same language, drawn out with the move
-   const o={x:0,y:0,z:0},bpts:number[][]=[];for(let i=0;i<=60;i++){if(skillBall(move,i/60,sd,o))bpts.push([o.x,o.z,i/60]);}
+   const o={x:0,y:0,z:0},bpts:number[][]=[];for(let i=0;i<=60;i++){if(ballAt(i/60,sd,o))bpts.push([o.x,o.z,i/60]);}
    if(bpts.length>2)stroke(bpts,CREAM,.055,.7,0,1,.012);
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.position,3));g.setAttribute('aCol',new T.Float32BufferAttribute(A.aCol,3));
    for(const n of ['aT','aV','aD','aU','aFade','aK','aDash','aHead','aBall'])g.setAttribute(n,new T.Float32BufferAttribute(A[n],1));g.setIndex(idx);
    pathMesh=new T.Mesh(g,pathMat);pathMesh.renderOrder=1;pathMesh.frustumCulled=false;xrayMesh=new T.Mesh(g,xrayMat);xrayMesh.renderOrder=.5;xrayMesh.frustumCulled=false;scene.add(pathMesh,xrayMesh);
   };
-  let ghostOn=true;
+  // ---------------------------------------------------------------- air-ball language (solo skills)
+  // The ground arrows cannot show a ball in the air, so a solo clip draws, in the same calm palette: a soft cream HEIGHT TRAIL
+  // along each flight that draws itself out with the ball and fades after it lands; a small gold up-arrow where each lift starts;
+  // a cream apex bar at the top of each flight; a thin drop line from the ball to its ground shadow (height reads from any
+  // angle); and a gentle gold glow on the part of the body that touches the ball. One mesh for trail + arrows + bars (camera-facing
+  // in the vertex shader, revealed by the one progress uniform, built once per clip / foot side), one for the drop line, one
+  // sprite for the glow: 3 draws, nothing allocated per frame.
+  let airOn=air,glowOn=glow;
+  const airMat=keep(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uP:{value:0},uFade:{value:.25/spec.seconds}},
+   vertexShader:`attribute vec3 aTan,aCol;attribute vec2 aOff,aUv;attribute float aT,aEnd,aKind,aSide;varying vec2 vUv;varying float vT,vEnd,vKind;varying vec3 vCol;
+    void main(){vUv=aUv;vT=aT;vEnd=aEnd;vKind=aKind;vCol=aCol;vec4 mv=modelViewMatrix*vec4(position,1.);
+     if(aKind<.5){vec3 t=(modelViewMatrix*vec4(aTan,0.)).xyz;vec2 n=vec2(-t.y,t.x);float l=length(n);n=l>1e-4?n/l:vec2(1.,0.);mv.xy+=n*aSide*.034;}else mv.xy+=aOff;
+     gl_Position=projectionMatrix*mv;}`,
+   fragmentShader:`uniform float uP,uFade;varying vec2 vUv;varying float vT,vEnd,vKind;varying vec3 vCol;
+    void main(){float a=1.-smoothstep(vEnd,vEnd+uFade,uP);
+     if(vKind<.5){if(uP<vT)discard;a*=.78*(1.-smoothstep(.4,1.,abs(vUv.x)));}
+     else{a*=smoothstep(vT,vT+uFade*.3,uP);float u=abs(vUv.x),v=vUv.y;
+      if(vKind<1.5){float head=1.-smoothstep(.13,.22,abs(v-(.62-u*.9)));head*=step(u,.78);float stem=(1.-smoothstep(.07,.14,u))*step(-.85,v)*step(v,.5);a*=.9*max(head,stem);}
+      else a*=.85*(1.-smoothstep(.1,.2,abs(v)))*(1.-smoothstep(.8,.95,u));}
+     if(a<.01)discard;gl_FragColor=vec4(vCol,a);}`}));
+  let airMesh=new T.Mesh(keep(new T.BufferGeometry()),airMat);airMesh.visible=false;
+  const AIR_CREAM=new T.Color('#fff6dc'),AIR_GOLD=new T.Color('#ffe066');
+  const buildAir=()=>{
+   if(!clip)return;scene.remove(airMesh);airMesh.geometry.dispose();
+   const A:Record<string,number[]>={position:[],aTan:[],aCol:[],aOff:[],aUv:[],aT:[],aEnd:[],aKind:[],aSide:[]},idx:number[]=[],o={x:0,y:0,z:0},o2={x:0,y:0,z:0};
+   const v=(x:number,y:number,z:number,tan:number[],col:T.Color,off:number[],uv:number[],t:number,end:number,kind:number,sideV:number)=>{A.position.push(x,y,z);A.aTan.push(tan[0],tan[1],tan[2]);A.aCol.push(col.r,col.g,col.b);A.aOff.push(off[0],off[1]);A.aUv.push(uv[0],uv[1]);A.aT.push(t);A.aEnd.push(end);A.aKind.push(kind);A.aSide.push(sideV);return A.position.length/3-1;};
+   const quad=(x:number,y:number,z:number,cx:number,cy:number,h:number,col:T.Color,t:number,end:number,kind:number)=>{const b=[[-1,-1],[1,-1],[1,1],[-1,1]].map(c=>v(x,y,z,[0,0,0],col,[cx+c[0]*h,cy+c[1]*h],c,t,end,kind,0));idx.push(b[0],b[1],b[2],b[0],b[2],b[3]);};
+   for(const f of clip.flights){const N=22;let prev=-1;
+    for(let i=0;i<=N;i++){const q=f.p0+(f.p1-f.p0)*i/N;ballAt(q,sd,o);ballAt(Math.min(1,q+(f.p1-f.p0)/N*.5),sd,o2);let tx=o2.x-o.x,ty=o2.y-o.y,tz=o2.z-o.z;const l=Math.hypot(tx,ty,tz);if(l<1e-5){tx=0;ty=i<N/2?1:-1;tz=0;}else{tx/=l;ty/=l;tz/=l;}
+     const a=v(o.x,o.y,o.z,[tx,ty,tz],AIR_CREAM,[0,0],[-1,i/N],q,f.p1,0,-1);v(o.x,o.y,o.z,[tx,ty,tz],AIR_CREAM,[0,0],[1,i/N],q,f.p1,0,1);if(prev>=0)idx.push(prev,prev+1,a,prev+1,a+1,a);prev=a;}
+    ballAt(f.p0,sd,o);quad(o.x,o.y+.1,o.z,.34,0,.11,AIR_GOLD,f.p0,f.pTop,1);// the up-arrow beside the ball where the lift starts
+    ballAt(f.pTop,sd,o);quad(o.x,o.y+SOLO_BALL_R+.05,o.z,0,0,.17,AIR_CREAM,f.p0,f.p1,2);}// the apex bar just above the ball's highest point
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.position,3));g.setAttribute('aTan',new T.Float32BufferAttribute(A.aTan,3));g.setAttribute('aCol',new T.Float32BufferAttribute(A.aCol,3));
+   g.setAttribute('aOff',new T.Float32BufferAttribute(A.aOff,2));g.setAttribute('aUv',new T.Float32BufferAttribute(A.aUv,2));for(const n of ['aT','aEnd','aKind','aSide'])g.setAttribute(n,new T.Float32BufferAttribute(A[n],1));g.setIndex(idx);
+   airMesh=new T.Mesh(g,airMat);airMesh.renderOrder=2;airMesh.frustumCulled=false;airMesh.visible=airOn;scene.add(airMesh);
+  };
+  const drop=clip?new T.Mesh(keep(new T.CylinderGeometry(.007,.007,1,6).translate(0,.5,0)),keep(new T.MeshBasicMaterial({color:'#fff6dc',transparent:true,opacity:.5,depthWrite:false}))):null;if(drop){drop.visible=false;scene.add(drop);}
+  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;{const g=glowCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,214,70,.5)');r.addColorStop(.42,'rgba(255,214,70,.3)');r.addColorStop(.6,'rgba(255,221,90,1)');r.addColorStop(.78,'rgba(255,221,90,.9)');r.addColorStop(1,'rgba(255,221,90,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
+  const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=3;if(clip)scene.add(glowSprite);
+  let ghostOn=defender;
   const dg={x:0,z:1.5,face:Math.PI,lunge:0,lean:0,chase:0};
-  const placeGhost=()=>{if(!skillDefender(move,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;};
+  const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
-  const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View='side';const goal={theta,phi,radius};let gliding=false;
+  const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View=view;const goal={theta,phi,radius};let gliding=false;
   // Default framing (owner, Nov 26 2026: "zoom out more to see the entire move"): fitted from the move's own extents, so every
   // move frames itself. The points: the bean (a 0.7 m wide, 1.7 m tall box) along its whole root path, the ball along its path,
   // the run-out after the move (the tail's eased travel), and the ghost defender. Fitted per view to the frame's SAFE area: the
@@ -183,11 +252,13 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
   const extents=():T.Vector3[]=>{
    const out:T.Vector3[]=[],m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60;
    const box=(x:number,z:number,w:number,y0:number,y1:number)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])out.push(new T.Vector3(x+dx,y,z+dz));};
-   for(let i=0;i<=60;i++){applySkill(m,move,i/60,sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
+   // solo stage: the bean (arms out) where it stands and the ball's whole reach up to its highest point, so head-height balls are in frame
+   if(clip){const bb=soloBounds(clip,sd,sctx);box(0,0,.45,0,1.72);for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])out.push(new T.Vector3(x,y,z));return out;}
+   for(let i=0;i<=60;i++){apply(m,i/60,sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
    // the run-out: the tail decays its end velocity by exp(-2.4 t) for TAIL_S seconds of move time
-   const k=(1-Math.exp(-2.4*TAIL_S))/2.4,r0={x:0,z:0},b0={x:0,y:0,z:0};applySkill(m,move,1-q/spec.seconds,sd,st,r0,b0);applySkill(m,move,1,sd,st,r,b);
+   const k=(1-Math.exp(-2.4*TAIL_S))/2.4,r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
    box(r.x+(r.x-r0.x)/q*k,r.z+(r.z-r0.z)/q*k,.35,0,1.7);box(b.x+(b.x-b0.x)/q*k,b.z+(b.z-b0.z)/q*k,.19,0,.38);
-   const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0};for(let i=0;i<=20;i++){if(!skillDefender(move,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
+   const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0};for(let i=0;i<=20;i++){if(!skillDefender(move!,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
    return out;};
   let pts3=extents();
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
@@ -210,22 +281,27 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);placeCamera();gliding=false;}else gliding=true;};
 
   // ---------------------------------------------------------------- the frame loop (sleeps whenever nothing changes)
-  let reveal=-1,uFeetOn=true;const stepEnd=(i:number)=>(steps[i+1]?.p??1.001)-.002;
+  let reveal=-1,uFeetOn=feet;pathMat.uniforms.uFeet.value=feet?1:0;pathMat.uniforms.uBall.value=trail?1:0;const stepEnd=(i:number)=>(steps[i+1]?.p??1.001)-.002;
   let slot=0,cost=0,costN=0,frames=0,visible=true,disposed=false,raf=0,timer:ReturnType<typeof setTimeout>|0=0,last=0,shownStep=-1,uiP=-1;
   const awake=()=>!disposed&&visible&&!document.hidden;
   // The caption, the n/N counter and the active dot follow the step whose START (p) the move has passed; synced on every seek
   // as well as every frame (a sleeping or off-screen viewer draws nothing, and the caption kept the old step's words).
   const syncStep=()=>{const i=stepAt(p);if(i!==shownStep){shownStep=i;setStep(i);}};
+  const gl={k:0,i:-1};let shownTouches=-1;
   const render=()=>{placeGhost();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
-   spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();renderer.render(scene,camera);frames++;
+   if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
+    soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
+    if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
+   spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();feetUpdate?.();renderer.render(scene,camera);frames++;
    syncStep();const v=Math.round(p*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
   const tick=(time:number)=>{
    raf=0;if(!awake())return;const t0=performance.now();void time;/* one clock for dt (wake() seeds `last` from performance.now; the rAF stamp can sit behind it, e.g. after CPU throttling, which gave dt < 0 and a move stuck at its end, drawing forever) */const dt=Math.max(0,Math.min(.1,(t0-last)/1000));last=t0;slot=t0;
+   if(playingNow&&looping){loopClock+=dt;if(loopClock>=SOLO_LOOP_SECONDS){playingNow=false;setPlaying(false);setEnded(true);}}
    if(playingNow){const md=dt*rate;
     if(p<1)seekTo(p+md/spec.seconds);
-    else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=MAX_PLAYS){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
+    else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
    if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;target.lerp(goalT,k);if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)+target.distanceTo(goalT)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);gliding=false;}}
    render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };
@@ -256,37 +332,41 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
 
   api.current={
    toggle(){if(playingNow)this.pause();else this.play();},
-   play(){reveal=-1;if(p>=1)seekTo(0);plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
+   play(){reveal=-1;if(p>=1)seekTo(0);plays=0;loopClock=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    pause(){playingNow=false;setPlaying(false);drawOnce();},
-   replay(){reveal=-1;setView_(curView);reset();plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
+   replay(){reveal=-1;setView_(curView);reset();plays=0;loopClock=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    seek(t){reveal=-1;playingNow=false;setPlaying(false);seekTo(t);syncStep();drawOnce();},
    stepTo(i){playingNow=false;setPlaying(false);seekTo(steps[i].show??steps[i].p);reveal=stepEnd(i);syncStep();drawOnce();},
    speed(v){rate=v;},
    side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
    view(v){setView_(v);wake();},
    defender(on){ghostOn=on;drawOnce();},
+   air(on){airOn=on;airMesh.visible=on;placeBall();drawOnce();},
+   glow(on){glowOn=on;drawOnce();},
    trail(on){pathMat.uniforms.uBall.value=on?1:0;drawOnce();},
    feet(on){uFeetOn=on;pathMat.uniforms.uFeet.value=on?1:0;drawOnce();},
    zoom(f){goal.radius=clampR(radius*f);gliding=true;wake();},
   };
-  reset();buildTrail();setView_('side',true);resize();
+  reset();buildTrail();setView_(view,true);resize();
   if(reduced)seekTo(steps[0].show??steps[0].p);
   render();if(playingNow)wake();
   // Test hook (strips, idle proof): frames drawn so far, seek + capture one still, the loop's state.
-  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},
+  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},get touches(){return shownTouches;},get mode(){return clip?(looping?'loop':'rep'):'move';},get hasDefender(){return !!ghostDef;},
+   /** framing proof (tests): the ball's highest point in normalised screen coordinates, with the safe band of the frame */
+   apexFrame(v?:View){if(!clip)return null;if(v)setView_(v,true);placeCamera();camera.updateMatrixWorld(true);const bb=soloBounds(clip,sd,sctx),q=new T.Vector3((bb.x0+bb.x1)/2,bb.top,(bb.z0+bb.z1)/2).project(camera),sf=safe();return {x:q.x,y:q.y,lo:sf.lo,hi:sf.hi,mx:sf.mx};},
    still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);},
    /** Stills tool (_recovery-nov20/skill-moves/tools/stills.cjs): the pose at progress p in a view, framed by the view's own fitted
        default (the whole move) times k (k < 1 moves in), the extras on or off; returns a WebP data URL of the canvas. */
-   shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean;stepArrows?:boolean}){stop();playingNow=false;setPlaying(false);
-    if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined){uFeetOn=o.feet;pathMat.uniforms.uFeet.value=o.feet?1:0;}if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
+   shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean;air?:boolean;stepArrows?:boolean}){stop();playingNow=false;setPlaying(false);
+    if(o.air!==undefined){airOn=o.air;airMesh.visible=o.air;}if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined){uFeetOn=o.feet;pathMat.uniforms.uFeet.value=o.feet?1:0;}if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
     seekTo(o.p);reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);render();return canvas.toDataURL('image/webp',.9);},
    get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));},get stepStarts(){return steps.map(x=>x.p);},get side(){return sd;}};
   return()=>{disposed=true;stop();cancelAnimationFrame(once);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);
    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',moveP);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('wheel',wheel);
    delete (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer;api.current=null;
-   if(pathMesh)pathMesh.geometry.dispose();own.forEach(x=>x.dispose());rig.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
+   if(pathMesh)pathMesh.geometry.dispose();airMesh.geometry.dispose();own.forEach(x=>x.dispose());rig.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[move]);
+ },[move,solo,looping]);
  useEffect(()=>{api.current?.speed(speed);},[speed]);
  const go=(i:number)=>{const k=Math.max(0,Math.min(steps.length-1,i));api.current?.stepTo(k);setStep(k);};
  const key=(e:React.KeyboardEvent)=>{
@@ -324,7 +404,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    document.documentElement.classList.remove(s.fullLock);if(fsEl()&&fsEl()===root.current){const d=document as FsDoc;if(d.exitFullscreen)d.exitFullscreen().catch(()=>{});else d.webkitExitFullscreen?.();}};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- const cur=steps[step];
+ const cur=steps[Math.min(step,steps.length-1)];
  const [menu,setMenu]=useState<string|null>(null);
  const pick=(v:View)=>{setView(v);api.current?.view(v);};
  const foot=(v:-1|1)=>{setSide(v);api.current?.side(v);};
@@ -336,6 +416,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
  return <div ref={root} className={full?`${s.viewer} ${s.full}`:s.viewer} data-full={full||undefined} tabIndex={-1} onKeyDown={key} role="group" aria-label={W.group(moveName)} data-move-viewer="">
   <div ref={host} className={s.stage}>
    {failed&&<p className={s.fail}>{W.fail}</p>}
+   {looping&&<p className={s.counter} data-touch-count={touches} aria-label={W.touchCount(touches)}><span className={s.counterN} aria-hidden="true">{touches}</span><span className={s.counterL} aria-hidden="true">{W.touches}</span></p>}
    <div className={s.top} data-top="">
     <button ref={fullBtn} type="button" className={s.icon} onClick={toggleFull} aria-label={full?W.exitFull:W.full} aria-pressed={full} data-ctl="full">{full?<Ico d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>:<Ico d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>}</button>
     <button type="button" className={s.icon} onClick={onClose} aria-label={W.close} data-ctl="close"><Ico d="M6 6l12 12M18 6L6 18"/></button>
@@ -344,11 +425,11 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
     <button type="button" className={`${s.icon} ${s.play}`} onClick={()=>api.current?.toggle()} aria-label={playLabel} data-ctl="play">
      {playing?<Ico d="M8 5v14M16 5v14" w={3.4}/>:ended?<Ico d="M5 12a7 7 0 1 0 2.1-5M5 4v4h4"/>:<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>}
     </button>
-    <div className={s.stepper} role="group" aria-label={W.steps}>
+    {steps.length>1&&<div className={s.stepper} role="group" aria-label={W.steps}>
      <button type="button" className={s.icon} onClick={()=>go(step-1)} disabled={step===0} aria-label={W.prev} data-ctl="prev"><Ico d="M15 5l-7 7 7 7"/></button>
      <span className={s.count} aria-hidden="true">{step+1}/{steps.length}</span>
      <button type="button" className={s.icon} onClick={()=>go(step+1)} disabled={step===steps.length-1} aria-label={W.next} data-ctl="next"><Ico d="M9 5l7 7-7 7"/></button>
-    </div>
+    </div>}
     <div className={s.scrubBox}>
      <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label={W.timeline} aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
      <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} ref={el=>{if(el)el.style.left=`${x.p*100}%`;}}/* set by ref: tests/seo-design.cjs bans inline style props in site templates *//>)}</div>
@@ -358,13 +439,15 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
      <Menu id="view" open={menu} setOpen={setMenu} label={W.view(W.views[view])} btn={<>{W.views[view]}<Chev/></>} sections={[{items:VIEWS.map(v=>({ctl:`view-${v}`,label:W.views[v],on:view===v,act:()=>pick(v)}))}]}/>
      <Menu id="more" open={menu} setOpen={setMenu} label={W.more} icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
       {title:W.foot,items:([[-1,W.right],[1,W.left]] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
+      ...(soloSkill?.loop?[{title:W.mode,items:[{ctl:'mode-rep',label:W.modeRep,on:!looping,act:()=>{setStep(0);setLoop(false);}},{ctl:'mode-loop',label:W.modeLoop,on:looping,act:()=>{setStep(0);setLoop(true);}}]}]:[]),
+      soloSkill?{title:W.show,items:[{ctl:'air',label:W.air,on:air,check:true,act:()=>{setAir(!air);api.current?.air(!air);}},{ctl:'glow',label:W.glow,on:glow,check:true,act:()=>{setGlow(!glow);api.current?.glow(!glow);}}]}:
       {title:W.show,items:[{ctl:'defender',label:W.defender,on:defender,check:true,act:()=>{setDefender(!defender);api.current?.defender(!defender);}},{ctl:'feet',label:W.feet,on:feet,check:true,act:()=>{setFeet(!feet);api.current?.feet(!feet);}},{ctl:'trail',label:W.ball,on:trail,check:true,act:()=>{setTrail(!trail);api.current?.trail(!trail);}}]},
       {items:[{ctl:'replay',label:W.over,act:()=>api.current?.replay()}]}]}/>
     </div>
    </div>
   </div>
-  <p className={s.caption} aria-live="polite" data-step-caption=""><strong>{step+1}/{steps.length} · {cur.name}.</strong> {cur.say}</p>
-  <p className={s.note}>{own?W.own:W.make} {W.legend}<span className={s.keys}>{W.keys}</span></p>
+  <p className={s.caption} aria-live="polite" data-step-caption=""><strong>{steps.length>1?`${step+1}/${steps.length} · `:''}{cur.name}.</strong> {cur.say}</p>
+  <p className={s.note}>{own?W.own:W.make} {soloSkill?W.legendAir:W.legend}<span className={s.keys}>{W.keys}</span></p>
  </div>;
 }
 

@@ -6,6 +6,7 @@
 const assert=require('assert'),fs=require('fs'),path=require('path');
 const {root,L,read,render,React,ldOf}=require('./lib/tsLoad.cjs');process.chdir(root);
 const SP=L('lib/site/skillMovePages.ts'),PUB=L('lib/site/skillMovesPublic.ts'),ES=L('lib/i18n/es/skillMoves.ts'),EP=L('lib/i18n/esPaths.ts');
+const SOLO=L('lib/graphics/soloSkills.ts'),FT=L('lib/graphics/freestyleTricks.ts');
 const SM=L('lib/graphics/skillMoves.ts'),V=L('components/site/moves/MovePages.tsx'),routes=L('components/es/routes.tsx'),paths=L('lib/site/paths.ts');
 const seo=L('lib/site/seo.ts'),sitemaps=L('lib/site/sitemaps.ts'),lib=L('lib/site/library.ts'),search=L('lib/site/searchIndex.ts');
 const EnPage=L('app/(site)/learn/soccer-skill-moves/[slug]/page.tsx'),EnHub=L('app/(site)/learn/soccer-skill-moves/page.tsx');
@@ -14,8 +15,9 @@ const ownText=p=>[p.answer,...p.when.items,p.when.intro,...p.mistakes,p.drill.se
 assert(SP.MOVE_PAGES.length>=1,'at least one move page');
 const titles=new Set(),descs=new Set();
 for(const p of SP.MOVE_PAGES){
- const c=SP.catalogMove(p.slug),spec=SM.SKILL_MOVES[p.move],tag=p.slug;
- assert(c&&c.move===p.move,`${tag}: in the catalog with its move`);assert(['beginner','intermediate','advanced'].includes(c.level)&&SP.MOVE_GROUPS.some(g=>g.id===c.group),`${tag}: level and group`);
+ // a page plays a keyframed move, or a solo ball skill (lib/graphics/soloSkills.ts: `solo`, with `move` null)
+ const c=SP.catalogMove(p.slug),spec=p.solo?{steps:SOLO.SOLO_SKILLS[p.solo]?.rep.steps}:SM.SKILL_MOVES[p.move],tag=p.slug;
+ assert(c&&c.move===p.move&&c.solo===p.solo&&(p.move||p.solo),`${tag}: in the catalog with its move`);assert(['beginner','intermediate','advanced'].includes(c.level)&&SP.MOVE_GROUPS.some(g=>g.id===c.group),`${tag}: level and group`);
  assert.equal(p.path,`${SP.MOVES_HUB_PATH}/${p.slug}`,`${tag}: path`);
  assert(spec&&spec.steps&&spec.steps.length>=5,`${tag}: the move has >= 5 steps in lib/graphics/skillMoves.ts`);
  assert(new Set(spec.steps.map(s=>s.name)).size===spec.steps.length,`${tag}: step names unique`);
@@ -56,7 +58,28 @@ for(const p of SP.MOVE_PAGES){
 assert.deepEqual([...EP.ES_MOVE_SLUGS].sort(),SP.MOVE_PAGES.map(p=>p.slug).filter(s=>ES.MOVE_PAGES_ES[s]).sort(),'ES_MOVE_SLUGS = the pages with a Spanish record');
 // the catalog: unique slugs, moves exist, rig moves have no move id, pages only for keyframed moves
 assert.equal(new Set(SP.MOVE_CATALOG.map(c=>c.slug)).size,SP.MOVE_CATALOG.length,'catalog slugs unique');
-for(const c of SP.MOVE_CATALOG){assert(c.move===null?c.status==='rig':!!SM.SKILL_MOVES[c.move],`${c.slug}: a keyframed move, or flagged as rig work`);if(c.status==='built')assert(SM.SKILL_MOVES[c.move].defender?.keys.length,`${c.slug}: a built move has a ghost defender track (skillMoves.ts DEFENDERS)`);assert(c.use[0].length<=70&&c.use[1].length<=80,`${c.slug}: one-line "use it when"`);}
+for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move===null:c.trick?!!FT.trickById(c.trick)&&c.status!=='built':c.move===null?c.status==='rig':!!SM.SKILL_MOVES[c.move],`${c.slug}: a keyframed move, a solo skill, an existing freestyle trick, or flagged as rig work`);
+ for(const b of c.badges||[])assert(SP.MOVE_BADGES[b],`${c.slug}: badge ${b} exists`);
+ if(c.status==='built'&&!c.solo)assert(SM.SKILL_MOVES[c.move].defender?.keys.length,`${c.slug}: a built move has a ghost defender track (skillMoves.ts DEFENDERS)`);assert(c.use[0].length<=70&&c.use[1].length<=80,`${c.slug}: one-line "use it when"`);}
+// solo ball skills (air-ball foundation): no defender on the page data, badges from the catalog on the page and the hub card
+{const solo=SP.MOVE_PAGES.filter(p=>p.solo);assert(solo.length>=2,'at least the keep-ups and the flick-up pages');
+ for(const p of solo){assert.equal(p.move,null,`${p.slug}: a solo page has no keyframed move (so no defender track)`);
+  const html=render(React.createElement(V.MovePageView,{slug:p.slug,lang:'en'})),c=SP.catalogMove(p.slug);
+  assert(html.includes('data-move-badges=""')&&html.includes(`data-level="${c.level}"`),`${p.slug}: the level badge on the page`);
+  for(const b of c.badges||[])assert(html.includes(`data-badge="${b}"`)&&html.includes(SP.MOVE_BADGES[b].en),`${p.slug}: badge ${b} on the page`);}
+ const atw=render(React.createElement(V.MovePageView,{slug:'around-the-world',lang:'es'}));assert(atw.includes('data-badge="soft"')&&atw.includes(SP.MOVE_BADGES.soft.es),'around the world: the soft-surface badge in Spanish');
+ // the age badge is supported (no heading page is built yet): it renders from data in both languages, long and short
+ const age=render(React.createElement(V.MoveBadges,{level:'intermediate',badges:['age11','soft'],lang:'en'})),ageEs=render(React.createElement(V.MoveBadges,{level:'intermediate',badges:['age11'],lang:'es',short:true}));
+ assert(age.includes('data-badge="age11"')&&age.includes('Age 11+')&&age.includes('grass or a soft surface')&&ageEs.includes('Desde 11 años'),'badges: age 11+ and soft surface render from data');
+ assert(!SP.MOVE_PAGES.some(p=>(SP.catalogMove(p.slug).badges||[]).includes('age11')),'no heading page is built in this session');
+ // the hub's ladders: Juggling and Flick-ups, each a numbered start-here list in catalog order, both languages
+ const hub=render(React.createElement(V.MovesHubView,{lang:'en'})),hubEs=render(React.createElement(V.MovesHubView,{lang:'es'}));
+ for(const g of ['juggling','flickups']){const order=SP.builtMoves().filter(c=>c.group===g).map(c=>c.slug),m=hub.match(new RegExp(`data-move-ladder="${g}">(.*?)</ol>`,'s'));
+  assert(m&&order.length>=1,`hub: the ${g} ladder`);const at=order.map(s=>m[1].indexOf(`/learn/soccer-skill-moves/${s}"`));assert(at.every((x,i)=>x>=0&&(i===0||x>at[i-1])),`hub: the ${g} ladder lists its built moves in catalog order`);}
+ assert(hub.includes('id="juggling"')&&hub.includes('id="flickups"')&&hub.includes('href="#juggling"')&&hubEs.includes('Dominadas')&&hubEs.includes('Levantadas'),'hub: the two groups, in the side nav, in Spanish too');
+ assert(hub.includes('data-badge="soft"')&&hub.includes('Grass first'),'hub: the short badge on the card');
+ const ladder=SP.MOVE_CATALOG.filter(c=>c.group==='juggling').map(c=>c.slug);assert.deepEqual(ladder.slice(0,4),['bounce-juggling','laces-keep-ups','alternating-keep-ups','thigh-keep-ups'],'catalog: the juggling ladder order');
+ assert.equal(SP.MOVE_CATALOG.find(c=>c.group==='flickups').slug,'toe-flick-up','catalog: the flick-up ladder starts with the toe flick');}
 // the hub: only built moves, both languages, side nav, filters as anchors
 {const html=render(React.createElement(V.MovesHubView,{lang:'en'})),built=SP.builtMoves();
  assert.equal((html.match(/data-move-card=""/g)||[]).length,built.length,'hub: one card per built move, no coming-soon cards');

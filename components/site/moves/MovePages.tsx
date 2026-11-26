@@ -17,7 +17,7 @@ import {PLAY_PATH,articleLd,breadcrumbLd,collectionLd} from '@/lib/site/seo';
 import {toEs} from '@/lib/i18n/esPaths';
 import {MOVES_HUB_ES,MOVE_PAGES_ES} from '@/lib/i18n/es/skillMoves';
 import {SKILL_MOVES_PUBLIC,SKILL_MOVES_UPDATED} from '@/lib/site/skillMovesPublic';
-import {MOVES_HUB_PATH,MOVE_GROUPS,MOVE_LEVELS,builtMoves,catalogMove,moveCardImage,moveNeighbours,movePageBySlug,movePath,moveSteps,type CatalogMove,type MovePage} from '@/lib/site/skillMovePages';
+import {MOVES_HUB_PATH,MOVE_BADGES,MOVE_GROUPS,MOVE_LEVELS,builtMoves,catalogMove,moveCardImage,moveNeighbours,movePageBySlug,movePath,moveSteps,type CatalogMove,type MoveBadge,type MovePage} from '@/lib/site/skillMovePages';
 /**
  * The skill-moves library's two templates, English and Spanish (Nov 26 2026): the move page (any MOVE_PAGES entry; the Cruyff
  * turn prototype's layout) and the hub. Side nav per the site rule: Back + Overview + the page's own sections (pageRail / hubRail).
@@ -45,6 +45,13 @@ const inLang=(p:string,lang:Lang)=>lang==='es'?toEs(p):p;
 const levelName=(id:string,lang:Lang)=>{const l=MOVE_LEVELS.find(x=>x.id===id)!;return lang==='es'?l.es:l.en;};
 const groupName=(id:string,lang:Lang)=>{const g=MOVE_GROUPS.find(x=>x.id===id)!;return lang==='es'?g.es:g.en;};
 const moveName=(c:CatalogMove,lang:Lang)=>lang==='es'?c.es:c.name;
+/** The move's badges (data: MOVE_CATALOG `badges`): the level, then safety and age notes. `short` = the hub card's wording. */
+export function MoveBadges({level,badges=[],lang,short}:{level:CatalogMove['level'];badges?:readonly MoveBadge[];lang:Lang;short?:boolean}){
+ return <>
+  <span className={m.chip} data-level={level}>{levelName(level,lang)}</span>
+  {badges.map(b=><span key={b} className={m.chip} data-badge={b}>{short?MOVE_BADGES[b].short[lang==='es'?1:0]:MOVE_BADGES[b][lang]}</span>)}
+ </>;
+}
 const hubCrumb=(lang:Lang)=>({name:T[lang].hub,path:inLang(MOVES_HUB_PATH,lang)});
 const crumbsFor=(lang:Lang,...tail:{name:string;path:string}[])=>lang==='es'?esLibCrumbs(hubCrumb(lang),...tail):guideCrumbs(hubCrumb(lang),...tail);
 /** The `types-of-dribbling` term page (another branch adds it): linked by path only when its route exists at build time. */
@@ -73,7 +80,8 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
   <JsonLd data={es?esLd(ld):ld}/>
   <Intro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}/>
   <Section id="watch" title={t.watch(page.name,fem)}>
-   <MoveViewerLauncher move={page.move} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
+   <p className={m.badges} data-move-badges=""><MoveBadges level={cat.level} badges={cat.badges} lang={lang}/></p>
+   <MoveViewerLauncher move={page.move} solo={page.solo} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
   </Section>
   <Section id="steps" title={t.steps}>
    <ol className={m.steps}>{steps.map(x=><li key={x.name} className={m.step}>
@@ -136,7 +144,7 @@ function MoveCard({c,lang}:{c:CatalogMove;lang:Lang}){
   <a href={inLang(movePath(c.slug),lang)} className={m.moveLink}>
    <img src={moveCardImage(c.slug)} width={480} height={360} alt="" loading="lazy" decoding="async"/>
    <span className={m.moveName}>{moveName(c,lang)}</span>
-   <span className={m.chip} data-level={c.level}>{levelName(c.level,lang)}</span>
+   <span className={m.cardChips}><MoveBadges level={c.level} badges={c.badges} lang={lang} short/></span>
    <span className={m.moveUse}>{T[lang].useWhen} {c.use[es?1:0]}</span>
   </a>
  </li>;
@@ -145,7 +153,8 @@ function MoveCard({c,lang}:{c:CatalogMove;lang:Lang}){
 export function MovesHubView({lang}:{lang:Lang}){
  const es=lang==='es',t=T[lang],w=WHAT[lang],H=es?MOVES_HUB_ES:MOVES_HUB_EN,url=inLang(MOVES_HUB_PATH,lang),crumbs=crumbsFor(lang);
  const built=builtMoves(),groups=MOVE_GROUPS.filter(g=>built.some(c=>c.group===g.id)),levels=MOVE_LEVELS.filter(l=>built.some(c=>c.level===l.id));
- const start=built.filter(c=>c.level==='beginner');
+ // the main "start here" list is the ground moves; a ladder group (juggling, flick-ups) carries its own numbered list
+ const ladders=new Set(MOVE_GROUPS.filter(g=>g.ladder).map(g=>g.id)),start=built.filter(c=>c.level==='beginner'&&!ladders.has(c.group));
  const rail=<RailNav rail={hubRail(es?'Movimientos de fútbol':'Skill moves',[{items:[sec('what',es?'Qué son':'What they are'),...(start.length?[sec('start-here',w.start)]:[]),...groups.map(g=>sec(g.id,es?g.es:g.en)),sec('by-level',es?'Por nivel':'By level'),sec('island',es?'En la isla':'On the island'),sec('related',w.related)]}],es)} current="#top"/>;
  const facts:Fact[]=[{icon:'steps',label:t.moves,value:String(built.length),href:'#all-moves'},{icon:'tag',label:t.levels,value:levels.map(l=>es?l.es:l.en).join(', '),href:'#by-level'},{icon:'kid',label:t.ages,value:t.agesV}];
  const ld=collectionLd({name:H.h1,path:url,description:H.desc,published:SKILL_MOVES_UPDATED,modified:SKILL_MOVES_UPDATED,items:built.map(c=>({name:moveName(c,lang),path:inLang(movePath(c.slug),lang)}))});
@@ -166,6 +175,8 @@ export function MovesHubView({lang}:{lang:Lang}){
    <MoveFilter label={w.filter} any={w.any} levels={levels.map(l=>({id:l.id,name:es?l.es:l.en}))}/>
    {groups.map(g=><div key={g.id} className={m.group} data-move-group="">
     <h3 id={g.id} className={`${m.groupTitle} ${rt.target}`}>{es?g.es:g.en}</h3><p className={m.groupLine}>{g.line[es?1:0]}</p>
+    {g.ladder&&<><p className={m.groupLine}><strong>{w.start}.</strong> {g.ladder[es?1:0]}</p>
+     <ol className={m.path} data-move-ladder={g.id}>{built.filter(c=>c.group===g.id).map(c=><li key={c.slug}><a href={inLang(movePath(c.slug),lang)}><span className={m.moveName}>{moveName(c,lang)}</span><span className={m.moveUse}>{levelName(c.level,lang)} · {t.useWhen.toLowerCase()} {c.use[es?1:0]}</span></a></li>)}</ol></>}
     <ul className={m.moveGrid}>{built.filter(c=>c.group===g.id).map(c=><MoveCard key={c.slug} c={c} lang={lang}/>)}</ul>
    </div>)}
   </div></Section>

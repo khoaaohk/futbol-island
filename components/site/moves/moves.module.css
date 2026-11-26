@@ -25,6 +25,10 @@
 .bar{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"play steps scrub menus";
   align-items:center;gap:4px 10px;padding:6px 8px;border-radius:20px;background:var(--ov);color:var(--ov-ink);pointer-events:none}
 .top>*,.bar>*{pointer-events:auto}
+/* Keep-up loop: the touch count, top left, in the same ink bar as the controls (a big numeral: IslandBrush is allowed there) */
+.counter{position:absolute;top:10px;left:10px;z-index:2;display:flex;align-items:baseline;gap:8px;margin:0;padding:8px 16px 10px;border-radius:20px;background:var(--ov);color:var(--ov-ink);pointer-events:none;max-width:none}
+.counterN{min-width:1.2em;text-align:right;font:400 40px/1 IslandBrush,var(--sans);font-variant-numeric:tabular-nums}
+.counterL{font:800 15px/1 var(--sans)}
 @container (max-width:560px){
   .bar{left:6px;right:6px;bottom:6px;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"play scrub scrub" "steps steps menus";padding:4px 6px;gap:0 8px;border-radius:18px}
   .menuBtn{padding:0 8px}
@@ -100,7 +104,13 @@ html.fullLock,html.fullLock body{overflow:hidden}
 .moveLink:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
 .moveName{font-size:var(--t-h3);line-height:1.2;font-weight:800;padding:0 6px}
 .moveUse{font-size:var(--t-cap);line-height:1.4;color:var(--ink);padding:0 6px}
-.moveLink .chip{margin-left:6px}
+.moveLink .chip{margin-left:0}
+.cardChips{display:flex;flex-wrap:wrap;gap:6px;padding:0 6px}
+/* badges (data: MOVE_CATALOG badges): the level chip's own language, in a quiet tone; the age badge reads stronger */
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 var(--s2);max-width:none}
+.chip[data-badge]{background:var(--surface);color:var(--ink)}
+.chip[data-badge=age11]{background:var(--ink);color:var(--paper)}
+.badges .chip{min-height:30px;padding:0 14px;font-size:14px}
 .chip{display:inline-flex;align-items:center;justify-content:center;justify-self:start;box-sizing:border-box;min-height:26px;padding:0 12px;border-radius:999px;font:800 13px/1 var(--sans);background:#d7ead0;color:#1f4a2c}
 .chip[data-level=intermediate]{background:#f6e2ad;color:#5c4210}
 .chip[data-level=advanced]{background:#f3cfd4;color:#6d1f2c}

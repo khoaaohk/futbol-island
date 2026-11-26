@@ -300,4 +300,63 @@ for(const type of ['stepover','cruyffTurn','rainbowFlick']){const {frames,spec}=
   assert.equal(h.digest('hex'),golden[name],name+': no skill field ⇒ identical joints to the parity fixture');r.dispose();if(name==='walkIdle')setBeanMotion(true);
  }
 }
-console.log('skill-moves: data, contacts on the solved rig, planted support, ground guard, reach, key poses, fade-out, reduced motion, helpers, parity — all passed');
+// ---------------------------------------------------------------- solo ball skills (air-ball foundation, lib/graphics/soloSkills.ts)
+// The viewer's second clip source: freestyle-trick beats sampled as a pure function of progress. Checks: steps, determinism
+// (the same state after seeking forward and back), the touch counter against the trick data, the loop cap, the apex inside the
+// bounds the viewer frames, contacts on the SOLVED rig, and that a solo stage has no defender.
+{
+ const SO=load(path.join(GRAPHICS,'soloSkills.ts')),FT=load(path.join(GRAPHICS,'freestyleTricks.ts'));
+ const COUNTED=['laces','thigh','head','chest'],snap=f=>JSON.stringify([f.ball,f.pose,f.contact,f.air]);
+ assert(SO.SOLO_SKILL_IDS.length>=4,'four solo skills');
+ for(const id of SO.SOLO_SKILL_IDS){
+  const sk=SO.SOLO_SKILLS[id],ctx=SO.createSoloCtx();
+  for(const [kind,c] of [['rep',sk.rep],['loop',sk.loop]]){if(!c)continue;const tag=`${id} ${kind}`;
+   assert(Math.abs(c.seconds-c.def.beats.reduce((s,b)=>s+b.d,0))<1e-9,tag+': seconds = the beats');
+   // only the game's own beat vocabulary: every beat is a contact the freestyle sampler knows
+   for(const b of c.def.beats)assert(['laces','thigh','sole','scoop','ground'].includes(b.c)&&(!b.fx||b.fx==='atw'),tag+': beats from the existing trick vocabulary');
+   // determinism: forward, backward and shuffled seeks give byte-identical frames; and it IS the game's sampler
+   const N=90,fwd=[],f=SO.createSoloFrame();for(let i=0;i<=N;i++)fwd.push(snap(SO.sampleSolo(c,i/N,1,ctx,f)));
+   for(let i=N;i>=0;i--)assert.equal(snap(SO.sampleSolo(c,i/N,1,ctx,f)),fwd[i],tag+': the same frame after seeking back to '+i/N);
+   for(const i of [37,3,88,0,61,12,90,45])assert.equal(snap(SO.sampleSolo(c,i/N,1,ctx,f)),fwd[i],tag+': the same frame after a jump');
+   const g=FT.createTrickFrame();for(const i of [0,17,44,90])assert.equal(snap(FT.sampleTrick(c.def,i/N*c.seconds,1,ctx,g)),fwd[i],tag+': the adapter plays the game\'s own sampleTrick');
+   // mirror: the other foot is the same clip mirrored in x
+   const a=SO.sampleSolo(c,.4,1,ctx,SO.createSoloFrame()).ball,b=SO.sampleSolo(c,.4,-1,ctx,SO.createSoloFrame()).ball;assert(Math.abs(a.x+b.x)<1e-9&&a.y===b.y&&a.z===b.z,tag+': mirrored for the other foot');
+   // touch counter = the trick data: one per counted, non-held contact beat, never decreasing, the same from either direction
+   const want=c.def.beats.filter(b=>!b.hold&&COUNTED.includes(b.c)).length;assert.equal(c.touches.length,want,tag+': touch times from the beats');
+   assert.equal(SO.soloTouchCount(c,1),want,tag+': the counter ends on the beat count');assert.equal(SO.soloTouchCount(c,0),0,tag+': the counter starts at 0');
+   let prev=0;for(let i=0;i<=400;i++){const n=SO.soloTouchCount(c,i/400);assert(n>=prev&&n-prev<=1,tag+': the count rises one touch at a time');prev=n;}
+   c.touches.forEach((p,i)=>{assert.equal(SO.soloTouchCount(c,p-1e-4),i,tag+': not counted before touch '+(i+1));assert.equal(SO.soloTouchCount(c,p+1e-4),i+1,tag+': counted at touch '+(i+1));});
+   for(const t of FT.trickContacts(c.def).filter(x=>!x.hold&&COUNTED.includes(x.c)))assert(c.touches.some(p=>Math.abs(p*c.seconds-t.t)<1e-9),tag+': every trickContacts touch is counted');
+   // flights and framing: the bounds the viewer fits contain every apex (ball top), for both feet
+   assert(c.flights.length>=1,tag+': at least one flight');
+   for(const sd of [1,-1]){const bb=SO.soloBounds(c,sd,ctx);for(const fl of c.flights){assert(fl.p0<fl.pTop&&fl.pTop<=fl.p1+1e-9,tag+': apex inside its flight');assert(bb.top>=fl.top+SO.SOLO_BALL_R-1e-6,tag+': framing bounds contain the apex');}
+    const q=SO.sampleSolo(c,c.flights[0].pTop,sd,ctx,f).ball;assert(q.x>=bb.x0-1e-9&&q.x<=bb.x1+1e-9&&q.z>=bb.z0-1e-9&&q.z<=bb.z1+1e-9,tag+': apex inside the horizontal bounds');}
+   // the glow: on at each contact, off between touches
+   const gl={k:0,i:-1};for(const [i,ct] of c.contacts.entries()){SO.soloGlow(c,ct.p,gl);assert(gl.k>.95&&gl.i===i&&SO.SOLO_GLOW_AT[ct.part],tag+': glow at contact '+i);}
+   // starts and ends standing with the sole on the ball (so reps and loops chain)
+   const s0=SO.sampleSolo(c,0,1,ctx,SO.createSoloFrame()).ball,s1=SO.sampleSolo(c,1,1,ctx,SO.createSoloFrame()).ball;assert(Math.hypot(s0.x-s1.x,s0.y-s1.y,s0.z-s1.z)<1e-6&&Math.abs(s0.y-SO.SOLO_BALL_R)<1e-6,tag+': loops cleanly (same rest at both ends)');
+  }
+  // the teaching rep: 5-7 steps, rising from 0, `show` inside its step, every contact inside a step, unique names
+  const st=sk.rep.steps;assert(st.length>=5&&st.length<=7&&st[0].p===0,id+': 5-7 steps from p 0');assert.equal(new Set(st.map(x=>x.name)).size,st.length,id+': step names unique');
+  st.forEach((x,i)=>{const end=st[i+1]?.p??1;assert(i===0||x.p>st[i-1].p,id+': steps rise');assert(x.show===undefined||(x.show>=x.p-1e-9&&x.show<end),`${id}: step ${i+1} shows a pose inside itself`);assert(x.name.split(' ').length<=4&&x.say.length<=170,id+': kid-sized step '+(i+1));});
+  assert(sk.rep.touches.length>=1&&sk.rep.touches.every(p=>p>st[1].p-1e-9),id+': the first step is the lift, the touches come after it');
+  // the loop: capped at about 20 touches and well inside 30 s at the default half speed
+  if(sk.loop){assert(sk.loop.touches.length>=16&&sk.loop.touches.length<=SO.SOLO_LOOP_TOUCHES,id+': loop capped at about 20 touches');assert(sk.loop.seconds*2<=SO.SOLO_LOOP_SECONDS,id+': the loop fits 30 s at 0.5x');}
+  // contacts on the SOLVED bean rig (the viewer's own set-up: the rig's measurements feed the context, the pose goes in as motion.trick)
+  {const r=createPlayer('solo-'+id,'home',false),legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
+   const cx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:r.headTop!==undefined?r.headTop/sc:pr+1.01,ground:r.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame();
+   for(const sd of [1,-1])for(const ct of sk.rep.contacts){if(ct.s===0)continue;
+    SO.sampleSolo(sk.rep,ct.p,sd,cx,f);for(let i=0;i<8;i++)r.update(0,0,DT,100+ct.p*sk.rep.seconds,false,{facing:0,trick:f.pose});r.root.updateMatrixWorld(true);
+    const leg=ct.s*sd>0?'right':'left',ball=new T.Vector3(f.ball.x,f.ball.y,f.ball.z).multiplyScalar(sc),d=W(r,leg+(ct.part==='thigh'?'-knee':'-ankle')).distanceTo(ball);
+    assert(d<(ct.part==='thigh'?.5:.42)*sc,`${id}: ${ct.part} contact at p ${ct.p.toFixed(2)} (side ${sd}) meets the ball on the solved rig (${d.toFixed(2)} m)`);
+    assert(Math.abs(r.root.position.x)<1e-6&&Math.abs(r.root.position.z)<1e-6,id+': a solo skill never moves the root');}
+   r.dispose();}
+ }
+ // the viewer: a solo stage has no defender (none is built, the menu shows no Defender item), frames from the ball's bounds, and caps the loop
+ const V=fs.readFileSync(path.join(ROOT,'components/site/moves/SkillMoveViewer.tsx'),'utf8');
+ assert(/const ghostDef=clip\?null:createGhostDefender\(\)/.test(V),'viewer: no ghost defender is created for a solo clip');
+ assert(/soloSkill\?\{title:W\.show,items:\[\{ctl:'air'/.test(V)&&/if\(clip\)\{const bb=soloBounds\(clip,sd,sctx\)/.test(V),'viewer: solo menu without the Defender item; framing from the ball\'s highest point');
+ assert(/loopClock>=SOLO_LOOP_SECONDS/.test(V)&&/plays>=\(looping\?1:MAX_PLAYS\)/.test(V),'viewer: the loop stops after one run or 30 s');
+ const PG=load(path.join(ROOT,'lib/site/skillMovePages.ts'));for(const c of PG.MOVE_CATALOG.filter(c=>c.solo))assert(c.move===null&&SO.SOLO_SKILLS[c.solo],c.slug+': a solo catalog move has no keyframed move, so no defender track');
+}
+console.log('skill-moves: data, contacts on the solved rig, planted support, ground guard, reach, key poses, fade-out, reduced motion, helpers, parity, solo ball skills — all passed');
