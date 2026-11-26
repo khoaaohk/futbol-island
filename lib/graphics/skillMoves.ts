@@ -147,27 +147,38 @@ const MOVES:Record<SkillMove,MoveDef>={
   // Cruyff turn: shape to pass or cross, then drag the ball back behind the standing leg with the inside of the
   // boot, pivot on the standing foot and go the other way.
   cruyffTurn:{
-    spec:{label:'Cruyff turn',group:'dribble',seconds:1.3,phases:[.2,.46,.72],contacts:[{p:.36,leg:'s',surface:'inside'}],priority:1,ball:true,
+    spec:{label:'Cruyff turn',group:'dribble',seconds:1.3,phases:[.17,.46,.72],contacts:[{p:.36,leg:'s',surface:'inside'},{p:.44,leg:'s',surface:'inside'}],priority:1,ball:true,
       teach:'Pretend to kick, hide the ball behind your standing leg, then turn away.',
-      history:'Johan Cruyff first did it at the 1974 World Cup against Sweden, leaving defender Jan Olsson behind.',
+      history:'Johan Cruyff made it famous at the 1974 World Cup against Sweden, leaving defender Jan Olsson behind.',
       trigger:'A winger with a defender blocking the pass or cross in front.',
       steps:[
-        {p:0,name:'Approach',say:'Run with the ball close to your kicking foot, head up so you can see the defender.',show:.04},
-        {p:.1,name:'Shape to pass or shoot',say:'Swing your kicking leg back as if you are going to pass or shoot. Arms out, eyes on the ball. The defender must believe it.',show:.22},
-        {p:.26,name:'Plant',say:'Your standing foot is planted beside the ball, knee bent. All your weight is on it now.',show:.3},
-        {p:.33,name:'Drag it behind',say:'Instead of kicking, bring your foot over the ball and drag it back behind your standing leg with the inside of your foot.',show:.4},
-        {p:.46,name:'Turn',say:'Spin on your standing foot. Your hips and shoulders turn to follow the ball.',show:.58},
-        {p:.72,name:'Accelerate away',say:'Push off hard and chase the ball. The defender is still facing the wrong way.',show:.84},
+        {p:0,name:'Approach',say:'Run with the ball close to your kicking foot, head up so you can see the defender.',show:.05},
+        {p:.1,name:'Plant',say:'Step your standing foot down beside the ball, a little ahead of it, knee bent. All your weight goes onto it.',show:.18},
+        {p:.2,name:'Shape to pass or shoot',say:'Swing your kicking leg back as if you are going to pass or shoot. Arms out, eyes on the ball. The defender must believe it.',show:.25},
+        {p:.33,name:'Drag it behind',say:'Instead of kicking, reach past the ball and drag it back behind your standing leg with the inside of your foot.',show:.42},
+        {p:.48,name:'Turn',say:'Spin on your standing foot. Your hips turn first and your shoulders follow, toward the ball.',show:.57},
+        {p:.68,name:'Accelerate away',say:'Lean forward, push off hard and take quick, growing steps after the ball. The defender is still facing the wrong way.',show:.86},
       ]},
-    hold:[0,1,.72,1,.76,0],
-    s:{w:[0,0,.06,0,.1,1,.7,1,.78,0],x:[.1,.12,.22,.18,.31,.34,.36,PIN,.44,.16,.56,.06,.7,.12],z:[.1,0,.22,-.36,.31,.24,.36,PIN,.44,.02,.56,-.04,.7,.2],
-      lift:[.1,0,.22,.34,.31,.12,.36,PIN,.42,.06,.5,.12,.62,.08,.7,0],toe:[.1,0,.22,.45,.31,.05,.36,-.05,.5,0]},
-    body:{pelvisDrop:[0,0,.2,.06,.36,.09,.6,.08,.8,.03,1,0],torsoPitch:[0,.05,.22,-.12,.36,.22,.6,.16,.8,.22,1,.1],torsoYaw:[0,0,.22,-.4,.34,.12,.46,-.25,.62,-.3,.8,0],
-      pelvisYaw:[0,0,.22,-.25,.34,.05,.5,-.2,.7,0],torsoRoll:[0,0,.22,.1,.36,-.06,.6,.12,.85,0],headPitch:[0,.25,.2,.3,.36,.4,.5,.1,.62,-.05,1,0],headYaw:[0,0,.4,0,.52,-.45,.66,-.2,.8,0]},
-    armS:{w:[0,0,.1,1,.8,1,.95,0],sx:[0,0,.22,.55,.34,-.2,.6,.3,.8,-.3],sz:[0,.2,.22,.6,.36,.35,.6,.45],el:[0,-.5,.22,-.5,.6,-1.1]},
-    armO:{w:[0,0,.1,1,.8,1,.95,0],sx:[0,0,.22,-.7,.34,.3,.6,-.3,.8,.3],sz:[0,.2,.22,1.05,.36,.6,.6,.5],el:[0,-.5,.22,-.6,.6,-1.1]},
-    heading:[0,0,.42,0,.72,-Math.PI,1,-Math.PI],travelX:[0,0,.3,0,.46,-.06,.72,-.1,1,-.18],travelZ:[0,0,.46,-.02,.72,-.1,1,-.75],
-    ball:[[0,.14,R,.34,'h'],[.36,.14,R,.34,'l'],[.5,.13,R,-.12,'o'],[.72,-.25,R,-.62,'o'],[1,-.25,R,-1.3,'h']],squash:[[.36,.8]],
+    // Plant (Nov 26 2026, move library close-up): the kicking foot carries the weight while the standing foot steps down
+    // beside and a little ahead of the ball (.16), which then holds it, world-planted, through the fake, the drag and the pivot.
+    hold:[0,-1,.15,-1,.17,1,.72,1,.76,0],
+    o:{w:[.02,0,.06,1,.16,1,.2,0],x:[.04,-.12,.16,-.15],z:[.04,0,.16,.2],lift:[.04,0,.1,.09,.16,0],toe:[.04,0,.1,.2,.16,0]},
+    // The fake's backswing as the plant lands, the boot wraps past the ball, then two inside touches drag it back behind the
+    // standing heel (.36 and .44 pinned) before the foot lets it roll on across.
+    s:{w:[0,0,.16,0,.2,1,.7,1,.78,0],x:[.17,.12,.23,.18,.31,.36,.36,PIN,.44,PIN,.52,.14,.6,.04,.7,.12],z:[.17,0,.23,-.36,.31,.2,.36,PIN,.44,PIN,.52,-.3,.6,-.08,.7,.2],
+      lift:[.17,0,.23,.34,.31,.12,.36,PIN,.44,PIN,.5,.1,.62,.08,.7,0],toe:[.17,0,.23,.45,.31,.05,.36,-.05,.44,-.05,.52,0]},
+    body:{pelvisDrop:[0,0,.17,.08,.36,.11,.6,.09,.8,.05,1,.02],pelvisPitch:[0,0,.2,-.04,.36,.06,.6,.04,.8,.1,1,.06],
+      // Hips open for the fake (+), then lead the turn (−) ahead of the chest, which twists against them and follows.
+      pelvisYaw:[0,0,.23,.16,.36,.04,.5,-.42,.62,-.2,.76,0],torsoYaw:[0,0,.23,.24,.36,.08,.5,.2,.62,-.12,.76,-.06,.9,0],
+      torsoPitch:[0,.05,.23,-.1,.36,.22,.5,.2,.66,.16,.8,.26,1,.18],torsoRoll:[0,0,.23,.1,.36,-.06,.52,.16,.7,.06,.85,0],
+      // Head: up at the fake's target, down to the ball for the drag, then it leads the turn.
+      headPitch:[0,.25,.2,.08,.33,.42,.44,.38,.52,.05,.66,-.05,.8,.05,1,0],headYaw:[0,0,.36,0,.46,-.35,.56,-.5,.68,-.15,.8,0]},
+    armS:{w:[0,0,.1,1,.92,1,1,0],sx:[0,0,.23,.55,.36,-.1,.5,.2,.62,-.2,.74,-.7,.82,.55,.9,-.5,.97,0],sz:[0,.2,.23,.6,.36,.45,.6,.45,.72,.18],el:[0,-.5,.23,-.5,.6,-1.1,.74,-1.35]},
+    armO:{w:[0,0,.1,1,.92,1,1,0],sx:[0,0,.23,-.7,.36,.25,.5,-.2,.62,.2,.74,.7,.82,-.55,.9,.5,.97,0],sz:[0,.2,.23,1.05,.36,.8,.6,.55,.72,.18],el:[0,-.5,.23,-.6,.6,-1.1,.74,-1.35]},
+    // Accelerate away: one long travel segment past the end (keys beyond 1 are never reached), so the root is still speeding up
+    // when the move hands back to the host, and the gait's strides lengthen with it.
+    heading:[0,0,.44,0,.72,-Math.PI,1,-Math.PI],travelX:[0,0,.3,0,.46,-.06,.72,-.1,1,-.18],travelZ:[0,0,.16,.19,.46,.2,.6,.13,1.25,-1.1],
+    ball:[[0,.14,R,.2,'o'],[.36,.14,R,.36,'l'],[.44,.1,R,.08,'s'],[.54,-.12,R,-.14,'o'],[.74,-.28,R,-.62,'l'],[1,-.28,R,-1.3,'h']],squash:[[.36,.8]],
   },
   // Drag-back (pull-back): sole on top of the ball, roll it back under the body while stepping back, then turn.
   dragBack:{

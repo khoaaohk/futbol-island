@@ -42,7 +42,8 @@ for(const k of S.SKILL_TYPES){
   assert(x.name.length>2&&x.say.length>30&&x.say.length<220,k+`: step ${x.name} has a name and a kid-sized line`);
   const end=i+1<st.length?st[i+1].p:1;if(x.show!==undefined)assert(x.show>=x.p&&x.show<end,k+`: ${x.name} still inside its step`);}
  for(const c of S.SKILL_MOVES[k].contacts){const i=st.findIndex((x,j)=>x.p<=c.p&&c.p<(st[j+1]?.p??1));assert(i>=0,k+`: contact ${c.p} inside a step`);
-  assert(c.p-st[i].p<.08,k+`: contact ${c.p} early in its step (${st[i].name}), so the step names the touch`);}
+  const first=Math.min(...S.SKILL_MOVES[k].contacts.filter(d=>d.p>=st[i].p&&d.p<(st[i+1]?.p??1)).map(d=>d.p));
+  assert(first-st[i].p<.08,k+`: the first touch ${first} comes early in its step (${st[i].name}), so the step names the touch`);}
 }
 assert(S.SKILL_MOVES.cruyffTurn.steps?.length>=5,'cruyffTurn: named teaching steps');
 
