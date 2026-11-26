@@ -85,7 +85,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['you are just starting to juggle.','estás empezando con las dominadas.']},
  {slug:'laces-keep-ups',move:null,solo:'lacesKeepUps',name:'Laces keep-ups',es:'Dominadas con el empeine',level:'beginner',group:'juggling',status:'built',
   use:['you want a softer, surer first touch.','quieres un primer toque más suave y seguro.']},
- {slug:'alternating-keep-ups',move:null,trick:'keepUps',name:'Alternating-feet keep-ups',es:'Dominadas alternando pies',level:'beginner',group:'juggling',status:'next',
+ {slug:'alternating-keep-ups',move:null,solo:'alternatingKeepUps',name:'Alternating-feet keep-ups',es:'Dominadas alternando pies',level:'beginner',group:'juggling',status:'built',
   use:['you want your weak foot to catch up.','quieres que tu pierna menos hábil mejore.']},
  {slug:'thigh-keep-ups',move:null,solo:'thighKeepUps',name:'Thigh keep-ups',es:'Dominadas con el muslo',level:'beginner',group:'juggling',status:'built',
   use:['a ball drops to you at waist height.','te cae un balón a la altura de la cintura.']},

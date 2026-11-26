@@ -34,7 +34,7 @@ const laces:MovePage={
  history:[],sources:[],
  links:[
   {path:P('toe-flick-up'),name:'Pull-back toe flick',line:'Get the ball up without your hands.'},
-  {path:P('thigh-keep-ups'),name:'Thigh keep-ups',line:'The next step on the juggling ladder.'},
+  {path:P('alternating-keep-ups'),name:'Alternating-feet keep-ups',line:'The next rung: one touch on each foot.'},
   FIRST_TOUCH,WEAK,CHALLENGE,GAME],
  play:{line:'On Futbol Island your player does keep-ups when you walk with your ball and press Juggle ball, and the Keepy-Uppy Beat game in the arcade is all about keeping it up in rhythm.',
   where:'Walk with your ball and tap the Juggle ball button, and count the touches as your player keeps it up. Then find the arcade room and try to beat your number in Keepy-Uppy Beat.'},
@@ -83,7 +83,7 @@ const thigh:MovePage={
    'Drill set-up: a small square of four cones with the player in the middle and the ball in front. An arrow shows the ball bouncing straight up from the thigh.')},
  history:[],sources:[],
  links:[
-  {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'Learn these first.'},
+  {path:P('alternating-keep-ups'),name:'Alternating-feet keep-ups',line:'The rung before: one touch on each foot.'},
   {path:P('around-the-world'),name:'Around the world',line:'A hard trick for when your keep-ups are steady.'},
   {path:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Use the same touch to bring a high ball down.'},
   FIRST_TOUCH,CHALLENGE,GAME],
@@ -118,4 +118,28 @@ const atw:MovePage={
   where:'Walk to the freestyle court and watch Teo from a few steps away: the line under his name shows the trick he is doing. Then walk with your ball, press Juggle ball and keep going until your player circles the ball.'},
  poster:{src:'/moves/around-the-world/poster.webp',width:1280,height:800,alt:'A bean player swings a foot around the ball in the air in an around the world, with a line showing how high the ball goes'},
 };
-export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw];
+const alt:MovePage={
+ slug:'alternating-keep-ups',move:null,solo:'alternatingKeepUps',path:P('alternating-keep-ups'),name:'Alternating-feet keep-ups',
+ title:'Alternating Feet Keep-Ups: Juggle With Both Feet, for Kids',
+ h1:'How to do keep-ups with both feet',
+ desc:'Alternating-feet keep-ups for kids: one touch on each foot, first foot then the other. Six steps in 3D with a touch counter, mistakes and a weak-foot drill.',
+ answer:'To juggle with both feet, tap the ball up on the laces of one foot so it rises no higher than your waist and drifts a little toward your other foot. Then touch it up with the other foot, and keep swapping: one touch each. Put each foot back down after its touch, so you always have a leg to stand on.',
+ facts:{who:'',foot:'Laces, one touch each foot',best:'Your weaker foot needs work'},
+ when:{intro:'Alternating keep-ups are practice for your weaker foot. Every second touch is on the foot you trust less, so it gets as many touches as your best one. That is the honest value: a calmer weak foot when a pass arrives on that side in a match. It is not a way past a defender.',
+  items:['When you can do about 10 laces keep-ups on your best foot. Then the swap is the next rung of the ladder.','To even out your feet. Most kids find one foot easy and the other clumsy. Here the clumsy one cannot hide.','To train balance on both legs: you stand on your left leg, then your right, many times in a row.','As a warm-up before training or a game: 20 touches, one each foot, wakes up both ankles.','In a match you will not juggle, but the same soft ankle on your weaker foot helps you control a bouncing ball on either side.']},
+ mistakes:['Kicking across too hard. The ball should drift only a little toward the other foot. A big sideways kick sends it away from both feet.','Weak foot swinging harder. A foot you trust less often stabs at the ball. Make its touch smaller, not bigger.','Staying on one leg. Put each foot down after its touch, or you will have nothing to stand on for the next one.','Floppy ankle on the second foot. Lock the ankle on both feet, toes pointed a little, so both touches feel the same.','Going back to one foot when it gets hard. If you lose the rhythm, catch the ball and start again with the swap.'],
+ drill:{name:'Swap and catch',setup:'One ball each and a square of four cones, about two big steps wide, on flat grass. Stand in the middle with the ball in your hands.',
+  steps:['Drop the ball onto your best foot, one touch up, then catch it. Now drop it onto your weaker foot, one touch, catch. Five of each.','Drop, touch with your best foot, touch with the other foot, catch. That is one swap. Do five swaps.','Now three touches, then four, always swapping feet. If the ball leaves the square, make the touches smaller.','Count your best run of swaps without a catch. Aim for 4 in a row, then 10, then 20, and write the number down each week.'],
+  coach:'Watch the weaker foot, not the ball. If that foot swings back before it touches, it is kicking. Ask for a still foot that waits for the ball.',
+  map:square([{x:214,y:64,t:'Cone square',big:true},{x:214,y:80,t:'2 steps wide'},{x:166,y:126,t:'You',big:true},{x:30,y:84,t:'One touch'},{x:30,y:100,t:'each foot'},{x:30,y:150,t:'4, then 10,'},{x:30,y:166,t:'then 20'}],
+   'Drill set-up: a small square of four cones with the player in the middle and the ball in front. An arrow shows the ball going up a short way between the feet.')},
+ history:[],sources:[],
+ links:[
+  {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'The rung before: one foot only.'},
+  {path:P('thigh-keep-ups'),name:'Thigh keep-ups',line:'The next rung on the juggling ladder.'},
+  WEAK,FIRST_TOUCH,CHALLENGE,GAME],
+ play:{line:'On Futbol Island your player swaps feet too: the Juggle ball button starts with one touch on each foot. On the freestyle court, Zuri plays keep-ups that swap feet every touch.',
+  where:'Walk with your ball and press Juggle ball: watch your player touch with one foot, then the other. Then walk to the freestyle court and watch Zuri. The line under her name says KEEP-UPS while she swaps feet.'},
+ poster:{src:'/moves/alternating-keep-ups/poster.webp',width:1280,height:800,alt:'A bean player taps the ball up with one foot and then the other, with a line showing how high the ball goes'},
+};
+export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt];
