@@ -15,9 +15,9 @@ type V=[number,number,number];
 type Pose={h:number;ox:number;pitch:number;roll:number;yaw:number;feet:[V,V];hands:[V,V]};
 // Local metres, ghost facing +z. Feet are ankle points (ankle .075 above the grass). The left foot (−x) leads in the stance.
 const POSES:Record<'set'|'lunge'|'leanX'|'chase',Pose>={
- set:{h:.66,ox:0,pitch:.24,roll:0,yaw:.4,feet:[[-.2,.075,.2],[.2,.075,-.17]],hands:[[-.46,.66,.2],[.47,.72,-.02]]},
- lunge:{h:.56,ox:0,pitch:.42,roll:0,yaw:.18,feet:[[-.12,.075,.52],[.2,.075,-.3]],hands:[[-.44,.64,.3],[.46,.86,-.18]]},
- leanX:{h:.62,ox:.1,pitch:.2,roll:-.22,yaw:.3,feet:[[-.1,.075,.14],[.36,.075,-.04]],hands:[[-.5,.82,.12],[.52,.6,.04]]},
+ set:{h:.6,ox:0,pitch:.3,roll:0,yaw:.42,feet:[[-.24,.075,.22],[.22,.075,-.18]],hands:[[-.48,.62,.2],[.48,.68,-.04]]},
+ lunge:{h:.5,ox:0,pitch:.55,roll:0,yaw:.16,feet:[[-.12,.075,.55],[.2,.075,-.32]],hands:[[-.44,.6,.32],[.46,.84,-.2]]},
+ leanX:{h:.57,ox:.12,pitch:.24,roll:-.26,yaw:.3,feet:[[-.12,.075,.14],[.38,.075,-.04]],hands:[[-.5,.8,.12],[.52,.56,.04]]},
  chase:{h:.78,ox:0,pitch:.32,roll:0,yaw:0,feet:[[-.1,.075,.34],[.12,.22,-.3]],hands:[[-.3,.78,-.16],[.28,.98,.26]]},
 };
 const THIGH=.43,SHIN=.40,UPPER=.28,FORE=.255,HIP_X=.108,SHOULDER:V=[.235,.45,0];
@@ -39,24 +39,24 @@ function poseGeometry(P:Pose){
  P.feet.forEach((f,i)=>{const hip=at([i?HIP_X:-HIP_X,0,0]),ank=new T.Vector3(...f),d=ank.clone().sub(hip),L=Math.min(d.length(),THIGH+SHIN-.005);d.normalize();
   const along=(L*L+THIGH*THIGH-SHIN*SHIN)/(2*L),up=Math.sqrt(Math.max(0,THIGH*THIGH-along*along)),side=fwd.clone().addScaledVector(d,-fwd.dot(d)).normalize();
   const knee=hip.clone().addScaledVector(d,along).addScaledVector(side,up),foot=hip.clone().addScaledVector(d,L);
-  limb(hip,knee,.08);limb(knee,foot,.06);
-  add(new T.SphereGeometry(1,12,8),new T.Matrix4().compose(foot.clone().add(new T.Vector3(fwd.x*.06,-.025,fwd.z*.06)),new T.Quaternion().setFromAxisAngle(Y,P.yaw),new T.Vector3(.071,.054,.145)));});
+  limb(hip,knee,.095);limb(knee,foot,.072);
+  add(new T.SphereGeometry(1,12,8),new T.Matrix4().compose(foot.clone().add(new T.Vector3(fwd.x*.06,-.025,fwd.z*.06)),new T.Quaternion().setFromAxisAngle(Y,P.yaw),new T.Vector3(.08,.06,.155)));});
  // arms out a little for balance: the elbow sits between shoulder and hand, pushed out and down
  P.hands.forEach((h,i)=>{const sh=at([i?SHOULDER[0]:-SHOULDER[0],SHOULDER[1],SHOULDER[2]]),hand=new T.Vector3(...h),d=hand.clone().sub(sh),L=Math.min(d.length(),UPPER+FORE-.005);d.normalize();
   const along=(L*L+UPPER*UPPER-FORE*FORE)/(2*L),off=Math.sqrt(Math.max(0,UPPER*UPPER-along*along)),out=new T.Vector3(i?1:-1,-.6,0).addScaledVector(d,-new T.Vector3(i?1:-1,-.6,0).dot(d)).normalize();
   const elbow=sh.clone().addScaledVector(d,along).addScaledVector(out,off),tip=sh.clone().addScaledVector(d,L);
-  limb(sh,elbow,.062);limb(elbow,tip,.048);add(new T.SphereGeometry(.05,8,6),new T.Matrix4().makeTranslation(tip.x,tip.y,tip.z));});
+  limb(sh,elbow,.068);limb(elbow,tip,.054);add(new T.SphereGeometry(.058,8,6),new T.Matrix4().makeTranslation(tip.x,tip.y,tip.z));});
  const g=mergeGeometries(parts)!;parts.forEach(x=>x.dispose());return g;
 }
 export function createGhostDefender(){
  const base=poseGeometry(POSES.set),targets=(['lunge','leanX','chase'] as const).map(k=>poseGeometry(POSES[k]));
  base.morphAttributes.position=targets.map(t=>t.getAttribute('position') as T.BufferAttribute);
  base.morphAttributes.normal=targets.map(t=>t.getAttribute('normal') as T.BufferAttribute);
- const mat=new T.MeshLambertMaterial({color:'#d9566b',emissive:'#8a2236',transparent:true,opacity:.3,depthWrite:false,depthFunc:T.LessEqualDepth});
+ const mat=new T.MeshLambertMaterial({color:'#5468d8',emissive:'#1f2c7a',transparent:true,opacity:.3,depthWrite:false,depthFunc:T.LessEqualDepth});
  // Fresnel edge: the rim of the silhouette is denser and a little deeper in colour, so the shape reads on any background.
  mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
   float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.55,.09,.2),rim*.55);gl_FragColor.a=min(1.,gl_FragColor.a*(.75+2.1*rim));`);};
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.1,.14,.42),rim*.55);gl_FragColor.a=min(1.,gl_FragColor.a*(.75+2.1*rim));`);};
  const depth=new T.MeshBasicMaterial({colorWrite:false});
  const group=new T.Group(),pre=new T.Mesh(base,depth),col=new T.Mesh(base,mat);pre.renderOrder=2;col.renderOrder=3;group.add(pre,col);
  const infl=[0,0,0];pre.morphTargetInfluences=infl;col.morphTargetInfluences=infl;

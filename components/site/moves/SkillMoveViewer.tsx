@@ -29,7 +29,7 @@ function savedLook():{look:CharacterCustomization;own:boolean}{
  try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)return {look:sanitizeLook(JSON.parse(raw)),own:true};}catch{/* private mode or bad JSON */}
  return {look:HOUSE,own:false};
 }
-type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;feet(on:boolean):void;zoom(f:number):void};
+type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;stepTo(i:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;feet(on:boolean):void;zoom(f:number):void};
 export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{move:SkillMove;onClose:()=>void;/** the page's own words for each step (the Spanish page), same order as the move's steps */labels?:readonly {name:string;say:string}[];
  /** the viewer's own control words (Spanish pages: 'es') and the move's name in that language (aria labels) */lang?:ViewerLang;name?:string}){
  const spec=SKILL_MOVES[move],W=VIEWER_WORDS[lang],moveName=name??spec.label;
@@ -111,19 +111,25 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
   // from where the foot lifts to where it lands, ends in a soft arrowhead, and fades at the next step; scrubbing back un-draws.
   // Right foot = solid gold, left foot = dashed mint (told apart without colour), ball = cream; the stroke carrying a touch on
   // the ball is wider and stronger. One draw call, no per-frame allocation, no extra pass.
-  const pathMat=keep(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+  // Pass 2: the ribbons write depth and each stroke sinks a hair along its length, so where a path crosses itself (the step-over's
+  // and the scissors' circling arcs) or another stroke, the later layer is hidden instead of doubling the colour (no dark knots).
+  const pathMat=keep(new T.ShaderMaterial({transparent:true,depthWrite:true,depthFunc:T.LessDepth,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
    uniforms:{uP:{value:0},uFeet:{value:1},uBall:{value:1}},
    vertexShader:`attribute float aT,aV,aD,aU,aFade,aK,aDash,aHead,aBall;attribute vec3 aCol;varying float vT,vV,vD,vU,vFade,vK,vDash,vHead,vBall;varying vec3 vCol;
     void main(){vT=aT;vV=aV;vD=aD;vU=aU;vFade=aFade;vK=aK;vDash=aDash;vHead=aHead;vBall=aBall;vCol=aCol;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`uniform float uP,uFeet,uBall;varying float vT,vV,vD,vU,vFade,vK,vDash,vHead,vBall;varying vec3 vCol;
-    void main(){if(uP<vT)discard;float a=vK*mix(uFeet,uBall,vBall)*(1.-smoothstep(vFade,vFade+.1,uP));
+    void main(){if(uP<vT)discard;float a=vK*mix(uFeet,uBall,vBall)*(1.-smoothstep(vFade,vFade+.05,uP));
      if(vHead>.5)a*=smoothstep(vT,vT+.035,uP);
      else{a*=1.-smoothstep(.45,1.,abs(vV));a*=smoothstep(0.,.07,vD)*mix(.4,1.,vU);if(vDash>.5&&fract(vD/.13)>.58)discard;}
      if(a<.01)discard;gl_FragColor=vec4(vCol,a);}`}));
-  let pathMesh:T.Mesh|null=null;
+  // X-ray pass (pass 2): where the ball, a boot or the bean hides a stroke (the step-over's arc runs under the ball; from Top the
+  // head hides the feet), the hidden part still shows faintly: same geometry and uniforms, drawn only where something is in front.
+  const xrayMat=keep(pathMat.clone());xrayMat.uniforms=pathMat.uniforms;xrayMat.depthWrite=false;xrayMat.depthFunc=T.GreaterDepth;
+  xrayMat.fragmentShader=pathMat.fragmentShader.replace('gl_FragColor=vec4(vCol,a);','gl_FragColor=vec4(vCol,a*.4);');
+  let pathMesh:T.Mesh|null=null,xrayMesh:T.Mesh|null=null;
   const GOLD=new T.Color('#ffe066'),MINT=new T.Color('#b8f0e0'),CREAM=new T.Color('#fff6dc');
   const buildTrail=()=>{
-   if(pathMesh){scene.remove(pathMesh);pathMesh.geometry.dispose();}
+   if(pathMesh){scene.remove(pathMesh,xrayMesh!);pathMesh.geometry.dispose();}
    // 1. run the move once and record both boots (x, z, progress)
    reset();const rec:{L:number[][];R:number[][]}={L:[],R:[]},w=new T.Vector3(),q=SIM_DT/spec.seconds;
    const grab=()=>{rig.root.updateMatrixWorld(true);for(const [k,n] of [['R','left-ankle'],['L','right-ankle']] as const)/* R / L = the bean's own right / left foot (the rig's names are mirrored) */{rig.root.getObjectByName(n)?.getWorldPosition(w);rec[k].push([w.x,w.z,p]);}};
@@ -133,14 +139,14 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    const A:Record<string,number[]>={position:[],aT:[],aV:[],aD:[],aU:[],aFade:[],aK:[],aDash:[],aHead:[],aBall:[],aCol:[]};const idx:number[]=[];
    const smooth=(pts:number[][])=>{ // resample every 4 cm along the path, then two 3-tap smoothing passes (no per-frame jaggies)
     const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-    const L=cum[cum.length-1],n=Math.max(2,Math.ceil(L/.04)),out:number[][]=[];let j=1;
+    const L=cum[cum.length-1],n=Math.max(2,Math.ceil(L/.03)),out:number[][]=[];let j=1;
     for(let k=0;k<=n;k++){const at=L*k/n;while(j<pts.length-1&&cum[j]<at)j++;const a=pts[j-1],b=pts[j],f=cum[j]>cum[j-1]?(at-cum[j-1])/(cum[j]-cum[j-1]):1;
      out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]);}
-    for(let k=0;k<2;k++)for(let i=1;i<out.length-1;i++){out[i]=[(out[i-1][0]+2*out[i][0]+out[i+1][0])/4,(out[i-1][1]+2*out[i][1]+out[i+1][1])/4,out[i][2]];}
+    for(let k=0;k<3;k++)for(let i=1;i<out.length-1;i++){out[i]=[(out[i-1][0]+2*out[i][0]+out[i+1][0])/4,(out[i-1][1]+2*out[i][1]+out[i+1][1])/4,out[i][2]];}
     return out;};
    const stroke=(raw:number[][],col:T.Color,width:number,k:number,dash:number,ball:number,y:number)=>{
     const pts=smooth(raw);if(pts.length<3)return;const t1=pts[pts.length-1][2],fade=ball?9:fadeAt(t1);let d=0;const total=pts.reduce((s,x,i)=>i?s+Math.hypot(x[0]-pts[i-1][0],x[1]-pts[i-1][1]):0,0);
-    const base=A.position.length/3,push=(x:number,z:number,t:number,v:number,dd:number,u:number,head:number)=>{A.position.push(x,y,z);A.aT.push(t);A.aV.push(v);A.aD.push(dd);A.aU.push(u);A.aFade.push(fade);A.aK.push(k);A.aDash.push(dash);A.aHead.push(head);A.aBall.push(ball);A.aCol.push(col.r,col.g,col.b);};
+    const base=A.position.length/3,push=(x:number,z:number,t:number,v:number,dd:number,u:number,head:number)=>{A.position.push(x,y-dd*.0006,z);A.aT.push(t);A.aV.push(v);A.aD.push(dd);A.aU.push(u);A.aFade.push(fade);A.aK.push(k);A.aDash.push(dash);A.aHead.push(head);A.aBall.push(ball);A.aCol.push(col.r,col.g,col.b);};
     let tx=0,tz=1;const headL=Math.min(.16,total*.35),stop=total-headL*.6;let n=0;
     for(let i=0;i<pts.length;i++){if(i)d+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(d>stop&&i>1)break;
      const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];tx=b[0]-a[0];tz=b[1]-a[1];const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;
@@ -156,13 +162,13 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
     for(let i=0;i<=r.length;i++){if(i<r.length&&moving[i]){if(a<0)a=Math.max(0,i-1);continue;}
      if(a>=0){const seg=r.slice(a,i);const len=seg.reduce((s,x,j)=>j?s+Math.hypot(x[0]-seg[j-1][0],x[1]-seg[j-1][1]):0,0);
       if(len>.1){const key=touchP.some(t=>t>=seg[0][2]-.02&&t<=seg[seg.length-1][2]+.02);const right=(k==='R');
-       stroke(seg,right?GOLD:MINT,key?.12:.075,key?.95:.7,right?0:1,0,key?.022:.018);}a=-1;}}}
+       stroke(seg,right?GOLD:MINT,key?.12:.065,key?1:.72,right?0:1,0,key?.024:.018);}a=-1;}}}
    // 3. the ball's path, same language, drawn out with the move
    const o={x:0,y:0,z:0},bpts:number[][]=[];for(let i=0;i<=60;i++){if(skillBall(move,i/60,sd,o))bpts.push([o.x,o.z,i/60]);}
-   if(bpts.length>2)stroke(bpts,CREAM,.065,.75,0,1,.014);
+   if(bpts.length>2)stroke(bpts,CREAM,.055,.7,0,1,.012);
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.position,3));g.setAttribute('aCol',new T.Float32BufferAttribute(A.aCol,3));
    for(const n of ['aT','aV','aD','aU','aFade','aK','aDash','aHead','aBall'])g.setAttribute(n,new T.Float32BufferAttribute(A[n],1));g.setIndex(idx);
-   pathMesh=new T.Mesh(g,pathMat);pathMesh.renderOrder=1;pathMesh.frustumCulled=false;scene.add(pathMesh);
+   pathMesh=new T.Mesh(g,pathMat);pathMesh.renderOrder=1;pathMesh.frustumCulled=false;xrayMesh=new T.Mesh(g,xrayMat);xrayMesh.renderOrder=.5;xrayMesh.frustumCulled=false;scene.add(pathMesh,xrayMesh);
   };
   let ghostOn=true;
   const dg={x:0,z:1.5,face:Math.PI,lunge:0,lean:0,chase:0};
@@ -204,11 +210,15 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);placeCamera();gliding=false;}else gliding=true;};
 
   // ---------------------------------------------------------------- the frame loop (sleeps whenever nothing changes)
+  let reveal=-1,uFeetOn=true;const stepEnd=(i:number)=>(steps[i+1]?.p??1.001)-.002;
   let slot=0,cost=0,costN=0,frames=0,visible=true,disposed=false,raf=0,timer:ReturnType<typeof setTimeout>|0=0,last=0,shownStep=-1,uiP=-1;
   const awake=()=>!disposed&&visible&&!document.hidden;
-  const render=()=>{placeGhost();pathMat.uniforms.uP.value=tail>0?1:p;placeCamera();renderer.render(scene,camera);frames++;
-   const i=stepAt(p);if(i!==shownStep){shownStep=i;setStep(i);}
-   const v=Math.round(p*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
+  // The caption, the n/N counter and the active dot follow the step whose START (p) the move has passed; synced on every seek
+  // as well as every frame (a sleeping or off-screen viewer draws nothing, and the caption kept the old step's words).
+  const syncStep=()=>{const i=stepAt(p);if(i!==shownStep){shownStep=i;setStep(i);}};
+  const render=()=>{placeGhost();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
+   spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();renderer.render(scene,camera);frames++;
+   syncStep();const v=Math.round(p*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
   const tick=(time:number)=>{
@@ -246,16 +256,17 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
 
   api.current={
    toggle(){if(playingNow)this.pause();else this.play();},
-   play(){if(p>=1)seekTo(0);plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
+   play(){reveal=-1;if(p>=1)seekTo(0);plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    pause(){playingNow=false;setPlaying(false);drawOnce();},
-   replay(){setView_(curView);reset();plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
-   seek(t){playingNow=false;setPlaying(false);seekTo(t);drawOnce();},
+   replay(){reveal=-1;setView_(curView);reset();plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
+   seek(t){reveal=-1;playingNow=false;setPlaying(false);seekTo(t);syncStep();drawOnce();},
+   stepTo(i){playingNow=false;setPlaying(false);seekTo(steps[i].show??steps[i].p);reveal=stepEnd(i);syncStep();drawOnce();},
    speed(v){rate=v;},
    side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
    view(v){setView_(v);wake();},
    defender(on){ghostOn=on;drawOnce();},
    trail(on){pathMat.uniforms.uBall.value=on?1:0;drawOnce();},
-   feet(on){pathMat.uniforms.uFeet.value=on?1:0;drawOnce();},
+   feet(on){uFeetOn=on;pathMat.uniforms.uFeet.value=on?1:0;drawOnce();},
    zoom(f){goal.radius=clampR(radius*f);gliding=true;wake();},
   };
   reset();buildTrail();setView_('side',true);resize();
@@ -266,10 +277,10 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);},
    /** Stills tool (_recovery-nov20/skill-moves/tools/stills.cjs): the pose at progress p in a view, framed by the view's own fitted
        default (the whole move) times k (k < 1 moves in), the extras on or off; returns a WebP data URL of the canvas. */
-   shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean}){stop();playingNow=false;setPlaying(false);
-    if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined)pathMat.uniforms.uFeet.value=o.feet?1:0;if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
-    seekTo(o.p);setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);render();return canvas.toDataURL('image/webp',.9);},
-   get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));}};
+   shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean;stepArrows?:boolean}){stop();playingNow=false;setPlaying(false);
+    if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined){uFeetOn=o.feet;pathMat.uniforms.uFeet.value=o.feet?1:0;}if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
+    seekTo(o.p);reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);render();return canvas.toDataURL('image/webp',.9);},
+   get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));},get stepStarts(){return steps.map(x=>x.p);},get side(){return sd;}};
   return()=>{disposed=true;stop();cancelAnimationFrame(once);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);
    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',moveP);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('wheel',wheel);
    delete (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer;api.current=null;
@@ -277,7 +288,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[move]);
  useEffect(()=>{api.current?.speed(speed);},[speed]);
- const go=(i:number)=>{const k=Math.max(0,Math.min(steps.length-1,i));api.current?.seek(steps[k].show??steps[k].p);setStep(k);};
+ const go=(i:number)=>{const k=Math.max(0,Math.min(steps.length-1,i));api.current?.stepTo(k);setStep(k);};
  const key=(e:React.KeyboardEvent)=>{
   if((e.target as HTMLElement).tagName==='INPUT'&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))return;
   if(e.key===' '&&(e.target as HTMLElement).tagName!=='BUTTON'){e.preventDefault();api.current?.toggle();}

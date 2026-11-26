@@ -64,7 +64,7 @@ assert(S.SKILL_MOVES.cruyffTurn.steps?.length>=5,'cruyffTurn: named teaching ste
    const runOut={x:a1.x+(a1.x-a0.x)/q*K,z:a1.z+(a1.z-a0.z)/q*K},ballOut={x:b1.x+(b1.x-b0.x)/q*K,z:b1.z+(b1.z-b0.z)/q*K};
    let minBall=9,minBody=9,minFoot=9;
    for(let i=0;i<=121;i++){const p=Math.min(1,i/120),g=S.skillDefender(k,p,side),a=i>120?runOut:S.skillFrame(k,p,side),b=i>120?ballOut:S.skillBall(k,p,side);
-    const tip={x:g.x+(Math.sin(g.face)*.52+Math.cos(g.face)*-.12*side)*g.lunge,z:g.z+(Math.cos(g.face)*.52-Math.sin(g.face)*-.12*side)*g.lunge};
+    const tip={x:g.x+(Math.sin(g.face)*.55+Math.cos(g.face)*-.12*side)*g.lunge,z:g.z+(Math.cos(g.face)*.55-Math.sin(g.face)*-.12*side)*g.lunge};
     minBall=Math.min(minBall,Math.hypot(g.x-b.x,g.z-b.z));minBody=Math.min(minBody,Math.hypot(g.x-a.x,g.z-a.z));
     if(g.lunge>.05)minFoot=Math.min(minFoot,Math.hypot(tip.x-b.x,tip.z-b.z),Math.hypot(tip.x-a.x,tip.z-a.z)-.2);}
    assert(minBall>=.5,k+` side ${side}: the defender stays clear of the ball (${minBall.toFixed(2)} m)`);

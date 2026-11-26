@@ -685,9 +685,9 @@ for(const k of SKILL_TYPES)pin(MOVES[k]);
 // never pops. tests/skill-moves.cjs keeps the defender clear of the ball and the attacker over the whole move and run-out.
 const PI=Math.PI;
 const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
-  // blocks the pass: closes on the passing side and lunges to block it; the attacker drags the ball behind and turns away;
+  // blocks the pass: closes on the side the pass would go (across the body, away from the kicking foot) and lunges to block it; the attacker drags the ball behind and turns away;
   // the defender recovers and chases late, facing the way the attacker went.
-  cruyffTurn:{keys:[[0,.45,1.55,PI,'set'],[.18,.38,1.3,PI-.12,'set'],[.32,.3,1.05,PI-.15,'lunge'],[.46,.3,1.03,PI-.1,'lunge'],[.62,.25,1.0,PI,'set'],[.78,.18,.85,PI,'chase'],[1,.1,.55,PI,'chase']]},
+  cruyffTurn:{keys:[[0,-.4,1.6,PI+.12,'set'],[.18,-.34,1.38,PI+.12,'set'],[.32,-.34,1.26,PI+.15,'lunge'],[.46,-.34,1.24,PI+.1,'lunge'],[.62,-.22,1.05,PI,'set'],[.78,-.18,.9,PI,'chase'],[1,-.12,.6,PI,'chase']]},
   // square on, waiting: bites on the step-over (weight to the fake side), then turns late and chases the other way.
   stepover:{keys:[[0,0,1.6,PI,'set'],[.28,0,1.55,PI,'set'],[.4,.2,1.5,PI-.05,'lean+'],[.52,.24,1.5,PI,'lean+'],[.64,.16,1.56,PI+.4,'set'],[.82,-.02,1.68,PI+1.1,'chase'],[1,-.15,1.72,PI+1.3,'chase']]},
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
@@ -695,7 +695,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   dragBack:{keys:[[0,.08,1.75,PI,'set'],[.2,.12,1.25,PI,'set'],[.36,.12,1.08,PI,'lunge'],[.47,.12,1.08,PI,'lunge'],[.6,.1,1.0,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},
   // closes in from the front, on the outside of the cutting foot, and reaches for the ball; the cut takes it inside, away
   // from the reach; the defender overruns, turns late and chases across.
-  insideCut:{keys:[[0,.75,1.35,PI+.5,'set'],[.25,.62,1.17,PI+.5,'set'],[.42,.55,1.08,PI+.5,'lunge'],[.5,.53,1.07,PI+.45,'lunge'],[.6,.5,1.06,PI+.6,'set'],[.78,.25,1.1,PI+1.3,'chase'],[1,-.1,1.15,PI+1.45,'chase']]},
+  insideCut:{keys:[[0,.45,1.55,PI+.3,'set'],[.25,.4,1.36,PI+.3,'set'],[.42,.38,1.28,PI+.3,'lunge'],[.5,.38,1.27,PI+.3,'lunge'],[.6,.36,1.25,PI+.6,'set'],[.78,.15,1.25,PI+1.3,'chase'],[1,-.2,1.3,PI+1.45,'chase']]},
   // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
   bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.45,PI,'set'],[.36,.18,1.42,PI-.05,'lean+'],[.5,.24,1.42,PI,'lean+'],[.62,.18,1.48,PI+.4,'set'],[.82,-.02,1.62,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
