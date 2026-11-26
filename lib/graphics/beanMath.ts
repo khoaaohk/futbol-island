@@ -49,6 +49,7 @@ export const BEAN_MATH={
  // --- 6.2 gait from the Froude number
  strideSprint:.85,   // style gain on the stride at a full sprint (short legs: 1.45 m steps instead of 1.70)
  strideMin:.9,       // stride floor, in leg lengths (the law goes to zero stride at zero speed; a shuffle still takes real steps)
+ stanceDrop:.025,    // m, the most the hips sit lower so the stance leg can reach the stride the law asks for
  dutyWalk:.62,       // duty factor at rest
  dutySlope:.22,      // duty factor lost per unit of v / sqrt(g L)
  dutyMin:.26,
