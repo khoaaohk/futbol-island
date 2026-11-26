@@ -155,7 +155,16 @@ const MOVES:Record<SkillMove,MoveDef>={
   scissors:{
     spec:{label:'Scissors',group:'dribble',seconds:1.15,phases:[.14,.44,.62],contacts:[{p:.6,leg:'s',surface:'outside'}],priority:2,ball:true,
       teach:'Swing your foot round the front of the ball and across, then take it out the other way.',
-      trigger:'1v1 when the defender has already bought one stepover.'},
+      trigger:'1v1 when the defender has already bought one stepover.',
+      steps:[
+        {p:0,name:'Approach',say:'Dribble at the defender with the ball just in front of you, head up.',show:.06},
+        {p:.14,name:'Swing out',say:'Lift your kicking foot and swing it out to the outside of the ball.',show:.25},
+        {p:.3,name:'Across the front',say:'Sweep that foot across the front of the ball, from the outside in, without touching it.',show:.33},
+        {p:.4,name:'Land and lean',say:'Land the foot on the far side of the ball and lean that way, as if you will go there. The defender leans too.',show:.42},
+        {p:.5,name:'Weight back',say:'Shift your weight back onto your other foot and bring the kicking foot back beside the ball.',show:.55},
+        {p:.56,name:'Outside touch',say:'Push the ball away the other way with the outside of the same kicking foot.',show:.6},
+        {p:.68,name:'Burst away',say:'Sprint after the ball, past the side the defender has just left.',show:.86},
+      ]},
     hold:[0,1,.41,1,.43,-1,.51,-1,.53,1,.71,1,.73,-1,.84,-1,.88,0],
     s:{w:[0,0,.12,0,.16,1,.43,1,.48,0,.52,0,.55,1,.76,1,.84,0],x:[.16,.12,.25,.32,.33,.1,.41,-.34,.51,-.34,.56,-.28,.6,PIN,.72,.3],z:[.16,0,.25,.26,.33,.62,.41,.4,.51,.4,.6,PIN,.72,.62],
       lift:[.16,0,.25,.14,.33,.2,.41,0,.51,0,.55,.06,.6,PIN,.66,.05,.72,0],toe:[.16,0,.3,.25,.41,0,.6,.05,.72,0],
