@@ -344,7 +344,15 @@ const MOVES:Record<SkillMove,MoveDef>={
   insideCut:{
     spec:{label:'Inside cut',group:'dribble',seconds:1,phases:[.2,.46,.62],contacts:[{p:.42,leg:'s',surface:'inside'}],priority:1,ball:true,
       teach:'Hook the inside of your foot round the ball and cut it across your body: a sharp change of direction leaves the defender running the wrong way.',
-      trigger:'A dribbler with a defender running alongside or closing from the front.'},
+      trigger:'A dribbler with a defender running alongside or closing from the front.',
+      steps:[
+        {p:0,name:'Dribble',say:'Run with the ball just in front of your cutting foot, head up, so you can see where the defender is.',show:.06},
+        {p:.08,name:'Plant',say:'Step your other foot down beside the ball and a little behind it, knee bent. It will hold you up for the cut.',show:.2},
+        {p:.25,name:'Reach round the ball',say:'Swing your cutting foot past the ball to its outside, with your toe turned in a little.',show:.34},
+        {p:.38,name:'Cut it across',say:'Hook the inside of your foot round the ball and cut it sharply across your body, in front of your standing foot.',show:.44},
+        {p:.5,name:'Turn with it',say:'Your hips, shoulders and head follow the ball the new way. Bend low and push off your standing foot.',show:.58},
+        {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space. The defender is still running the old way.',show:.86},
+      ]},
     hold:[0,-1,.21,-1,.23,1,.5,1,.52,-1,.6,-1,.64,0],
     o:{w:[.04,0,.08,1,.5,1,.6,0],x:[.08,-.12,.21,-.22],z:[.08,0,.21,.34],lift:[.08,0,.14,.08,.21,0]},
     s:{w:[.21,0,.25,1,.54,1,.62,0],x:[.25,.12,.34,.36,.42,PIN,.5,.02],z:[.25,0,.34,.5,.42,PIN,.5,.5],lift:[.25,0,.34,.1,.42,PIN,.46,.05,.5,0],toe:[.25,0,.34,.1,.42,-.15,.5,0],

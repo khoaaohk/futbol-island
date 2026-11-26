@@ -60,7 +60,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
  const steps=page.steps,url=inLang(page.path,lang),crumbs=crumbsFor(lang,{name:page.name,path:url});
  const nb=moveNeighbours(slug);
  const rail=pageRail(t.onPage(page.name),{href:inLang(MOVES_HUB_PATH,lang),name:t.all},[sec('watch',t.railWatch),sec('steps',t.railSteps),sec('when',t.when),sec('mistakes',t.railMistakes),sec('drill',t.railDrill),...(page.history.length?[sec('history',t.railHistory)]:[]),sec('related',t.related),sec('try',t.railTry),sec('more-moves',t.railMore)],es);
- const facts:Fact[]=[{icon:'steps',label:t.steps_,value:t.stepsV(steps.length),href:'#steps'},{icon:'tag',label:t.who,value:page.facts.who,href:'#history'},{icon:'link',label:t.foot,value:page.facts.foot},{icon:'diagram',label:t.best,value:page.facts.best,href:'#when'}];
+ const facts:Fact[]=[{icon:'steps',label:t.steps_,value:t.stepsV(steps.length),href:'#steps'},...(page.history.length?[{icon:'tag',label:t.who,value:page.facts.who,href:'#history'} as Fact]:[]),{icon:'link',label:t.foot,value:page.facts.foot},{icon:'diagram',label:t.best,value:page.facts.best,href:'#when'}];
  const ld=articleLd({headline:page.title,path:url,description:page.desc,published:SKILL_MOVES_UPDATED,modified:SKILL_MOVES_UPDATED,about:es?`${page.name} (movimiento de fútbol)`:`${page.name} (soccer skill move)`,teaches:page.answer});
  const Intro=es?EsIntro:GuideIntro;
  const card=(c:CatalogMove)=>({path:inLang(movePath(c.slug),lang),name:moveName(c,lang),line:`${levelName(c.level,lang)} · ${t.useWhen.toLowerCase()} ${c.use[es?1:0]}`});

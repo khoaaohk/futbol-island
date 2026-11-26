@@ -34,7 +34,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender stands square in front of you, waiting.','un defensa te espera de frente, quieto.']},
  {slug:'drag-back',move:'dragBack',name:'Drag-back',es:'Pisada hacia atrás',level:'beginner',group:'turns',status:'built',
   use:['a defender blocks the way and you need to go back.','un defensa te cierra el camino y tienes que volver.']},
- {slug:'inside-cut',move:'insideCut',name:'Inside cut',es:'Recorte hacia dentro',level:'beginner',group:'cuts',status:'next',
+ {slug:'inside-cut',move:'insideCut',name:'Inside cut',es:'Recorte hacia dentro',level:'beginner',group:'cuts',status:'built',
   use:['a defender runs beside you and the middle is open.','un defensa corre a tu lado y el centro está libre.']},
  {slug:'body-feint',move:'bodyFeint',name:'Body feint',es:'Finta de cuerpo',level:'beginner',group:'feints',status:'next',
   use:['a defender waits for you to pick a side.','un defensa espera a ver por qué lado sales.']},
@@ -173,8 +173,37 @@ const dragBack:MovePage={
   where:'Join a live game on one of the island’s pitches and get the ball. As a defender comes in, hold the stick back, away from the goal you are attacking, and tap Trick: your player pulls the ball back with the sole.'},
  poster:{src:'/moves/drag-back/poster.webp',width:1280,height:800,alt:'A bean player rolls the ball back with the sole of the boot in a drag-back'},
 };
+const insideCut:MovePage={
+ slug:'inside-cut',move:'insideCut',path:`${MOVES_HUB_PATH}/inside-cut`,name:'Inside cut',
+ title:'How to Do an Inside Cut: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do an inside cut',
+ desc:'The inside cut for kids: plant beside the ball, hook it across your body with the inside of your foot and burst away. Six steps, a 3D player and a drill.',
+ answer:'To do an inside cut, plant your standing foot beside the ball, reach your other foot round the outside of the ball and hook it sharply across your body with the inside of your foot. Then turn your hips and sprint after it, while the defender is still running the old way.',
+ facts:{who:'',foot:'Inside of the foot',best:'A defender runs beside you'},
+ when:{intro:'Use the inside cut when a defender is running beside you or closing in from the front, and the space you need is on the other side of your body. It is one sharp touch, so it works at speed.',
+  items:['A defender chases you down the wing on your outside. Cut the ball inside and they run straight on past it.','You are dribbling toward the corner and the way is closed. Cut back inside toward the middle, where your teammates are.','A defender comes at you from the front and leans one way. Cut the ball across them the other way.','You want to shoot with your stronger foot. Cut inside first to bring the ball onto it and open up the goal.','Do not use it when the middle is full of defenders: cutting inside takes you straight into them. Keep going down the line, or pass.']},
+ mistakes:['Cutting too softly. A gentle touch leaves the ball near the defender’s feet. Cut it hard enough to move one or two big steps across.','Standing foot too far from the ball. Plant it close, beside and a little behind the ball, or you cannot reach round it.','The body keeps going the old way. Bend low and turn your hips with the ball, or you slip and fall over.','Cutting too early. Wait until the defender is level with you and running hard; then they cannot stop in time.','Only cutting with your best foot. Defenders soon learn which way you always go. Practise it with both feet.'],
+ drill:{name:'Cut inside the chaser',setup:'Two cones make a small goal gate on the left, about 15 yards ahead. You start on the right with a ball. A partner without a ball stands just outside you, level with you.',
+  steps:['Dribble straight up the field at jogging speed. Your partner jogs beside you, on your outside.','When you are level with the goal gate, plant your standing foot and cut the ball across your body with the inside of your other foot.','Sprint through the goal gate before your partner can turn round.','Do five cutting with your right foot to the left. Then switch sides and cut with your left foot to the right.'],
+  coach:'Listen for the cut: one sharp touch, not a soft push. Then watch the first two steps after it. They should be quick and low.',
+  map:{cones:[[64,48],[104,48]],defenders:[[246,176]],player:[212,196],ball:[212,182],
+   paths:[{d:'M212 178 L212 128',kind:'dribble'},{d:'M246 162 L246 86',kind:'fake'},{d:'M208 126 C190 104 142 80 96 64',kind:'move',head:'M104 54 L90 62 L102 74'}],
+   labels:[{x:50,y:36,t:'Goal gate',big:true},{x:186,y:212,t:'Partner',big:true},{x:200,y:58,t:'Partner runs'},{x:200,y:74,t:'straight on'},{x:24,y:150,t:'Cut inside,'},{x:24,y:166,t:'across your body'}],
+   alt:'Drill set-up: a small goal gate at the top left, the player with a ball at the bottom right and a partner just outside. The player dribbles up, the partner keeps running straight, and the player cuts the ball inside and dribbles through the gate.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-terms/dribble',name:'What is a dribble?',line:'Running with the ball under control.'},
+  {path:'/learn/soccer-terms/weak-foot',name:'What is your weak foot?',line:'Why the cut should work with both feet.'},
+  {path:'/learn/soccer-terms/jockeying',name:'What is jockeying?',line:'How defenders slow a dribbler down, and why a sharp cut beats them.'},
+  {path:'/learn/soccer-drills/cone-weave-dribbling',name:'Cone weave dribbling',line:'Lots of small cuts with the inside of both feet.'},
+  {path:'/learn/soccer-drills/one-v-one-to-end-zones',name:'1v1 to end zones drill',line:'Use the cut against a real defender.'},
+ ],
+ play:{line:'On Futbol Island the island’s players use the inside cut in live matches when a defender runs beside them.',
+  where:'Join a live game on one of the island’s pitches and watch the dribblers: when a defender runs alongside, they often cut the ball inside across their body. Spot it, then turn sharply with the stick to change direction the same way.'},
+ poster:{src:'/moves/inside-cut/poster.webp',width:1280,height:800,alt:'A bean player hooks the ball across the body with the inside of the foot in an inside cut'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;
