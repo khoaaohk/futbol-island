@@ -51,6 +51,27 @@ for(const k of S.SKILL_TYPES){
 }
 assert(S.SKILL_MOVES.cruyffTurn.steps?.length>=5,'cruyffTurn: named teaching steps');
 
+// Ghost defender tracks (move library viewer pass 2, Nov 26 2026): every move with teaching steps (a library move) has one; keys
+// rise from 0 to 1; over the whole move and the viewer's run-out, on both foot sides, the defender's body, and its stabbing foot
+// in the lunge, stay clear of the ball and the attacker (nothing passes through the ghost).
+{const POSES=new Set(['set','lunge','lean+','lean-','chase']);let n=0;
+ for(const k of S.SKILL_TYPES){const st=S.SKILL_MOVES[k].steps;if(!st)continue;const d=S.SKILL_MOVES[k].defender;
+  assert(d&&d.keys.length>=4,k+': a library move has a defender track');n++;
+  assert.equal(d.keys[0][0],0,k+': the defender track starts the move');assert.equal(d.keys[d.keys.length-1][0],1,k+': the defender track ends with the move');
+  d.keys.forEach((x,i)=>{assert(POSES.has(x[4]),k+`: defender pose ${x[4]}`);if(i)assert(x[0]>d.keys[i-1][0],k+': defender keys rise');});
+  for(const side of [1,-1]){const sec=S.SKILL_MOVES[k].seconds,q=1/60,K=(1-Math.exp(-2.4*.8))/2.4;
+   const a1=S.skillFrame(k,1,side),a0=S.skillFrame(k,1-q/sec,side),b1=S.skillBall(k,1,side),b0=S.skillBall(k,1-q/sec,side);
+   const runOut={x:a1.x+(a1.x-a0.x)/q*K,z:a1.z+(a1.z-a0.z)/q*K},ballOut={x:b1.x+(b1.x-b0.x)/q*K,z:b1.z+(b1.z-b0.z)/q*K};
+   let minBall=9,minBody=9,minFoot=9;
+   for(let i=0;i<=121;i++){const p=Math.min(1,i/120),g=S.skillDefender(k,p,side),a=i>120?runOut:S.skillFrame(k,p,side),b=i>120?ballOut:S.skillBall(k,p,side);
+    const tip={x:g.x+(Math.sin(g.face)*.52+Math.cos(g.face)*-.12*side)*g.lunge,z:g.z+(Math.cos(g.face)*.52-Math.sin(g.face)*-.12*side)*g.lunge};
+    minBall=Math.min(minBall,Math.hypot(g.x-b.x,g.z-b.z));minBody=Math.min(minBody,Math.hypot(g.x-a.x,g.z-a.z));
+    if(g.lunge>.05)minFoot=Math.min(minFoot,Math.hypot(tip.x-b.x,tip.z-b.z),Math.hypot(tip.x-a.x,tip.z-a.z)-.2);}
+   assert(minBall>=.5,k+` side ${side}: the defender stays clear of the ball (${minBall.toFixed(2)} m)`);
+   assert(minBody>=.75,k+` side ${side}: the defender stays clear of the attacker (${minBody.toFixed(2)} m)`);
+   assert(minFoot>=.25,k+` side ${side}: the lunging foot misses the ball and the attacker (${minFoot.toFixed(2)} m)`);}}
+ assert(n>=6,'the six library moves have defender tracks');}
+
 // ---------------------------------------------------------------- helpers
 function beanLowest(r){
  r.root.updateMatrixWorld(true);let low=Infinity;const p=new T.Vector3();

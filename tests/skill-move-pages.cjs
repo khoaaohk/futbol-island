@@ -56,7 +56,7 @@ for(const p of SP.MOVE_PAGES){
 assert.deepEqual([...EP.ES_MOVE_SLUGS].sort(),SP.MOVE_PAGES.map(p=>p.slug).filter(s=>ES.MOVE_PAGES_ES[s]).sort(),'ES_MOVE_SLUGS = the pages with a Spanish record');
 // the catalog: unique slugs, moves exist, rig moves have no move id, pages only for keyframed moves
 assert.equal(new Set(SP.MOVE_CATALOG.map(c=>c.slug)).size,SP.MOVE_CATALOG.length,'catalog slugs unique');
-for(const c of SP.MOVE_CATALOG){assert(c.move===null?c.status==='rig':!!SM.SKILL_MOVES[c.move],`${c.slug}: a keyframed move, or flagged as rig work`);assert(c.use[0].length<=70&&c.use[1].length<=80,`${c.slug}: one-line "use it when"`);}
+for(const c of SP.MOVE_CATALOG){assert(c.move===null?c.status==='rig':!!SM.SKILL_MOVES[c.move],`${c.slug}: a keyframed move, or flagged as rig work`);if(c.status==='built')assert(SM.SKILL_MOVES[c.move].defender?.keys.length,`${c.slug}: a built move has a ghost defender track (skillMoves.ts DEFENDERS)`);assert(c.use[0].length<=70&&c.use[1].length<=80,`${c.slug}: one-line "use it when"`);}
 // the hub: only built moves, both languages, side nav, filters as anchors
 {const html=render(React.createElement(V.MovesHubView,{lang:'en'})),built=SP.builtMoves();
  assert.equal((html.match(/data-move-card=""/g)||[]).length,built.length,'hub: one card per built move, no coming-soon cards');

@@ -1,15 +1,15 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
-import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,type PlayerMotion} from '@/lib/graphics/player';
-import {SKILL_MOVES,applySkill,skillBall,type SkillMove} from '@/lib/graphics/skillMoves';
+import {SKILL_MOVES,applySkill,skillBall,skillDefender,type SkillMove} from '@/lib/graphics/skillMoves';
 import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {addStageLights,createFootShadows} from '@/lib/graphics/beanFormStage';
 import {beanFormOn} from '@/lib/graphics/beanSkin';
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
+import {createGhostDefender} from './ghostDefender';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
  * one skill move (lib/graphics/skillMoves.ts) on a small grass disc, with the ball, a blob shadow, a ball-path trail, the touch
@@ -37,7 +37,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
  const steps=useMemo(()=>{const b=spec.steps??[{p:0,name:spec.label,say:spec.teach}];return labels?b.map((x,i)=>({...x,...(labels[i]??{})})):b;},[move,labels]);
  const host=useRef<HTMLDivElement>(null),scrub=useRef<HTMLInputElement>(null),api=useRef<Api|null>(null),root=useRef<HTMLDivElement>(null);
  const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- const [playing,setPlaying]=useState(!reduced),[speed,setSpeed]=useState<number>(.5),[side,setSide]=useState<-1|1>(1),[view,setView]=useState<View>('side');
+ const [playing,setPlaying]=useState(!reduced),[speed,setSpeed]=useState<number>(.5),[side,setSide]=useState<-1|1>(-1),[view,setView]=useState<View>('side');
  const [step,setStep]=useState(0),[defender,setDefender]=useState(true),[trail,setTrail]=useState(true),[feet,setFeet]=useState(true),[failed,setFailed]=useState(false),[own,setOwn]=useState(false),[ended,setEnded]=useState(false);
  const stepAt=useCallback((p:number)=>{let i=0;for(let k=0;k<steps.length;k++)if(p>=steps[k].p-1e-6)i=k;return i;},[steps]);
  useEffect(()=>{
@@ -65,31 +65,18 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
   const marks:T.Mesh[]=[];const markGeo=keep(new T.SphereGeometry(.045,14,10)),markMat=keep(new T.MeshBasicMaterial({color:'#ffd451'}));
   const haloGeo=keep(new T.RingGeometry(.07,.095,28)),haloMat=keep(new T.MeshBasicMaterial({color:'#fff2cd',side:T.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
   for(const _ of spec.contacts){void _;const m=new T.Mesh(markGeo,markMat);const h=new T.Mesh(haloGeo,haloMat);h.rotation.x=-Math.PI/2;m.add(h);m.visible=false;scene.add(m);marks.push(m);}
-  // Ghost defender: a soft see-through bean shape ahead of the ball that bites on the fake.
-  // Ghost defender (owner, Nov 26 2026: "simpler but look more like the bean character"): the bean's own silhouette (the egg
-  // body with a hair-line band, short bent legs, stubby arms) in a low, side-on defending stance, merged into ONE geometry and
-  // drawn as one flat see-through tint: a depth-only pass first, then the colour pass, so the overlapping parts never double up.
-  const ghostGeo=(()=>{const parts:T.BufferGeometry[]=[];const add=(g:T.BufferGeometry,m:T.Matrix4)=>{const x=g.index?g.toNonIndexed():g;if(x!==g)g.dispose();x.deleteAttribute('uv');x.applyMatrix4(m);parts.push(x);};
-   const M=(x:number,y:number,z:number,rx=0,ry=0,rz=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(1,1,1));
-   const egg:T.Vector2[]=[];for(let i=0;i<=16;i++){const s=i/16,r=.31*Math.pow(Math.sin(Math.PI*s),.5)*(1+.08*Math.cos(Math.PI*s));egg.push(new T.Vector2(Math.max(.001,r),s*1.0));}
-   add(new T.LatheGeometry(egg,20),M(0,.6,0,.18));                            // the egg (body + head in one), leaning in
-   add(new T.TorusGeometry(.235,.02,6,24),M(0,1.32,.13,Math.PI/2+.18));        // the hair-line band
-   for(const sx of [-1,1]){add(new T.CapsuleGeometry(.075,.24,3,8),M(sx*.17,.5,.1,-.55,0,sx*.12));   // thigh, knee forward
-    add(new T.CapsuleGeometry(.07,.22,3,8),M(sx*.2,.2,.08,.35,0,sx*.08));                            // shin
-    add(new T.SphereGeometry(.09,10,6).scale(1,.55,1.5),M(sx*.21,.05,.12));                          // boot
-    add(new T.CapsuleGeometry(.06,.1,3,8),M(sx*.36,1.0,.08,-.5,0,sx*.9));}                           // stubby arm, out for balance
-   const g=mergeGeometries(parts)!;parts.forEach(x=>x.dispose());return keep(g);})();
-  const ghostMat=keep(new T.MeshLambertMaterial({color:'#c4475a',transparent:true,opacity:.24,depthWrite:false,depthFunc:T.LessEqualDepth}));
-  const ghostDepth=keep(new T.MeshBasicMaterial({colorWrite:false}));
-  const ghost=new T.Group();{const pre=new T.Mesh(ghostGeo,ghostDepth),col=new T.Mesh(ghostGeo,ghostMat);pre.renderOrder=2;col.renderOrder=3;ghost.add(pre,col);}
-  scene.add(ghost);
+  // Ghost defender (viewer pass 2): the bean's own body on short bent legs, one translucent tint with a Fresnel edge, 2 draws;
+  // it follows the move's own scripted track (skillMoves.ts DEFENDERS: hold, step in / lunge, bite on the fake, turn late and chase).
+  const ghostDef=createGhostDefender(),ghost=ghostDef.group;own.push(ghostDef);scene.add(ghost);
   const rig=createPlayer('you','home');const {look,own:mine}=savedLook();setOwn(mine);
   // A contact shadow under each boot (shadow set-up; updated as the scene renders, after the rig's matrices are current).
   if(beanFormOn()){const feet=keep(createFootShadows(scene,rig.root,stageLights.key.position));scene.onBeforeRender=()=>feet.update();}
   rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),playerOutfit(look));rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('focused');scene.add(rig.root);
 
   // ---------------------------------------------------------------- the deterministic simulation
-  let sd:-1|1=1,p=0,tail=0,elapsed=0,plays=0,playingNow=!reduced,rate=.5;
+  // Foot side (viewer pass 2): sd is the move's rig side. The rig's `right-*` leg (+x) is the bean's anatomical LEFT (the bean
+  // faces +z; beanSkin.ts: "π/2 = the bean's left, x+"), so the visitor's "Right foot" is sd −1. Default: the right foot.
+  let sd:-1|1=-1,p=0,tail=0,elapsed=0,plays=0,playingNow=!reduced,rate=.5;
   const motion:PlayerMotion={facing:0},start={x:0,z:0,yaw:0},at={x:0,z:0},bp={x:0,y:.19,z:.34},prevBall=new T.Vector3();
   const ankle=new T.Vector3(),touch=new T.Vector3();
   const placeBall=()=>{ball.position.set(bp.x,bp.y,bp.z);const dx=bp.x-prevBall.x,dz=bp.z-prevBall.z;ball.rotation.x+=dz/.19;ball.rotation.z-=dx/.19;prevBall.copy(ball.position);ballBlob.position.set(bp.x,-.003,bp.z);
@@ -139,7 +126,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    if(pathMesh){scene.remove(pathMesh);pathMesh.geometry.dispose();}
    // 1. run the move once and record both boots (x, z, progress)
    reset();const rec:{L:number[][];R:number[][]}={L:[],R:[]},w=new T.Vector3(),q=SIM_DT/spec.seconds;
-   const grab=()=>{rig.root.updateMatrixWorld(true);for(const [k,n] of [['L','left-ankle'],['R','right-ankle']] as const){rig.root.getObjectByName(n)?.getWorldPosition(w);rec[k].push([w.x,w.z,p]);}};
+   const grab=()=>{rig.root.updateMatrixWorld(true);for(const [k,n] of [['R','left-ankle'],['L','right-ankle']] as const)/* R / L = the bean's own right / left foot (the rig's names are mirrored) */{rig.root.getObjectByName(n)?.getWorldPosition(w);rec[k].push([w.x,w.z,p]);}};
    grab();let guard=0;while(p<1-1e-6&&guard++<600){stepSim(Math.min(q,1-p));grab();}
    reset();
    const stepEnds=steps.map(x=>x.p).slice(1);const fadeAt=(t:number)=>stepEnds.find(e=>e>t+1e-4)??9;
@@ -178,7 +165,8 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    pathMesh=new T.Mesh(g,pathMat);pathMesh.renderOrder=1;pathMesh.frustumCulled=false;scene.add(pathMesh);
   };
   let ghostOn=true;
-  const placeGhost=()=>{const k=Math.max(0,Math.min(1,(p-.14)/.24)),bite=k*k*(3-2*k);ghost.position.set(sd*(.05+.32*bite),0,1.2-.15*bite);ghost.rotation.set(-.12*bite,Math.PI+sd*.5,sd*.22*bite);ghost.visible=ghostOn;};
+  const dg={x:0,z:1.5,face:Math.PI,lunge:0,lean:0,chase:0};
+  const placeGhost=()=>{if(!skillDefender(move,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
   const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View='side';const goal={theta,phi,radius};let gliding=false;
@@ -193,7 +181,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
    // the run-out: the tail decays its end velocity by exp(-2.4 t) for TAIL_S seconds of move time
    const k=(1-Math.exp(-2.4*TAIL_S))/2.4,r0={x:0,z:0},b0={x:0,y:0,z:0};applySkill(m,move,1-q/spec.seconds,sd,st,r0,b0);applySkill(m,move,1,sd,st,r,b);
    box(r.x+(r.x-r0.x)/q*k,r.z+(r.z-r0.z)/q*k,.35,0,1.7);box(b.x+(b.x-b0.x)/q*k,b.z+(b.z-b0.z)/q*k,.19,0,.38);
-   box(sd*.05,1.2,.3,0,1.7);box(sd*.37,1.05,.3,0,1.7);
+   const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0};for(let i=0;i<=20;i++){if(!skillDefender(move,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
    return out;};
   let pts3=extents();
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
@@ -358,7 +346,7 @@ export default function SkillMoveViewer({move,onClose,labels,lang='en',name}:{mo
      <Menu id="speed" open={menu} setOpen={setMenu} label={W.speed(speed)} btn={<>{W.speedBtn(speed)}<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:W.speedItem(v),on:speed===v,act:()=>setSpeed(v)}))}]}/>
      <Menu id="view" open={menu} setOpen={setMenu} label={W.view(W.views[view])} btn={<>{W.views[view]}<Chev/></>} sections={[{items:VIEWS.map(v=>({ctl:`view-${v}`,label:W.views[v],on:view===v,act:()=>pick(v)}))}]}/>
      <Menu id="more" open={menu} setOpen={setMenu} label={W.more} icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
-      {title:W.foot,items:([[1,W.right],[-1,W.left]] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
+      {title:W.foot,items:([[-1,W.right],[1,W.left]] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
       {title:W.show,items:[{ctl:'defender',label:W.defender,on:defender,check:true,act:()=>{setDefender(!defender);api.current?.defender(!defender);}},{ctl:'feet',label:W.feet,on:feet,check:true,act:()=>{setFeet(!feet);api.current?.feet(!feet);}},{ctl:'trail',label:W.ball,on:trail,check:true,act:()=>{setTrail(!trail);api.current?.trail(!trail);}}]},
       {items:[{ctl:'replay',label:W.over,act:()=>api.current?.replay()}]}]}/>
     </div>

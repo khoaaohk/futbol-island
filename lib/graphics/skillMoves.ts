@@ -43,7 +43,16 @@ export type SkillSpec={
   holdWindow?:readonly [number,number];
   /** Teaching steps, the single source for the page text and the viewer's step buttons (text and 3D never disagree). */
   steps?:readonly SkillStep[];
+  /** The move library viewer's ghost defender (Nov 26 2026): where a real defender stands and how it reacts (see DEFENDERS). */
+  defender?:SkillDefender;
 };
+/** A ghost defender's pose: `set` = low side-on defending stance, `lunge` = steps in and stabs a foot at the ball,
+ *  `lean+` / `lean-` = weight shifted toward start-frame +x / −x (biting on a fake), `chase` = turned and running. */
+export type DefenderPose='set'|'lunge'|'lean+'|'lean-'|'chase';
+/** One defender key: at progress p, the defender's centre (x, z, start frame of side +1: +z is the attacker's forward, +x
+ *  the side of the move's active rig leg), `face` (its rotation about y: π faces the attacker, π/2 faces +x) and its pose. */
+export type DefenderKey=readonly [p:number,x:number,z:number,face:number,pose:DefenderPose];
+export type SkillDefender={keys:readonly DefenderKey[]};
 export const SKILL_BALL_RADIUS=.19;
 /** Rig-frame metres from the ankle joint to the ball centre for each boot surface (σ = +1 for a +x leg). */
 const SURFACE:Record<SkillSurface,(σ:number)=>[number,number,number]>={
@@ -668,6 +677,41 @@ function pin(d:MoveDef){
   }
 }
 for(const k of SKILL_TYPES)pin(MOVES[k]);
+
+// ------------------------------------------------------------------------------------------------ ghost defenders
+// The move library's ghost defender (Nov 26 2026, viewer pass 2): one scripted track per built move, authored for side +1
+// from what a real defender does in the situation the move's page names ("when to use it"), mirrored with the foot side.
+// Not keyframes of the bean: the viewer reads it, nothing in the game does. Keys blend smoothly (smoothstep), so a reaction
+// never pops. tests/skill-moves.cjs keeps the defender clear of the ball and the attacker over the whole move and run-out.
+const PI=Math.PI;
+const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
+  // blocks the pass: closes on the passing side and lunges to block it; the attacker drags the ball behind and turns away;
+  // the defender recovers and chases late, facing the way the attacker went.
+  cruyffTurn:{keys:[[0,.45,1.55,PI,'set'],[.18,.38,1.3,PI-.12,'set'],[.32,.3,1.05,PI-.15,'lunge'],[.46,.3,1.03,PI-.1,'lunge'],[.62,.25,1.0,PI,'set'],[.78,.18,.85,PI,'chase'],[1,.1,.55,PI,'chase']]},
+  // square on, waiting: bites on the step-over (weight to the fake side), then turns late and chases the other way.
+  stepover:{keys:[[0,0,1.6,PI,'set'],[.28,0,1.55,PI,'set'],[.4,.2,1.5,PI-.05,'lean+'],[.52,.24,1.5,PI,'lean+'],[.64,.16,1.56,PI+.4,'set'],[.82,-.02,1.68,PI+1.1,'chase'],[1,-.15,1.72,PI+1.3,'chase']]},
+  // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
+  // hits nothing; the defender recovers and chases late.
+  dragBack:{keys:[[0,.08,1.75,PI,'set'],[.2,.12,1.25,PI,'set'],[.36,.12,1.08,PI,'lunge'],[.47,.12,1.08,PI,'lunge'],[.6,.1,1.0,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},
+  // closes in from the front, on the outside of the cutting foot, and reaches for the ball; the cut takes it inside, away
+  // from the reach; the defender overruns, turns late and chases across.
+  insideCut:{keys:[[0,.75,1.35,PI+.5,'set'],[.25,.62,1.17,PI+.5,'set'],[.42,.55,1.08,PI+.5,'lunge'],[.5,.53,1.07,PI+.45,'lunge'],[.6,.5,1.06,PI+.6,'set'],[.78,.25,1.1,PI+1.3,'chase'],[1,-.1,1.15,PI+1.45,'chase']]},
+  // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
+  bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.45,PI,'set'],[.36,.18,1.42,PI-.05,'lean+'],[.5,.24,1.42,PI,'lean+'],[.62,.18,1.48,PI+.4,'set'],[.82,-.02,1.62,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
+  // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
+  scissors:{keys:[[0,0,1.85,PI,'set'],[.3,0,1.95,PI,'set'],[.42,-.18,1.95,PI+.05,'lean-'],[.55,-.22,1.95,PI,'lean-'],[.66,-.15,1.98,PI-.4,'set'],[.84,.05,2.05,PI-1.1,'chase'],[1,.15,2.1,PI-1.25,'chase']]},
+};
+for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
+const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};
+/** The ghost defender at progress p (side applied): centre x, z, `face` (rotation about y), and pose weights: lunge 0-1,
+ *  lean −1..1 (toward start-frame +x, side applied), chase 0-1. False when the move has no defender track. */
+export function skillDefender(type:SkillMove,progress:number,side:-1|1,out={x:0,z:0,face:0,lunge:0,lean:0,chase:0}):typeof out|false{
+  const d=MOVES[type].spec.defender;if(!d)return false;const K=d.keys,p=Math.min(1,Math.max(0,progress));
+  let a=K[0],b=K[0],u=0;
+  if(p>=K[K.length-1][0])a=b=K[K.length-1];else for(let i=1;i<K.length;i++)if(p<=K[i][0]){a=K[i-1];b=K[i];u=smooth((p-a[0])/(b[0]-a[0]||1));break;}
+  const wa=POSE_W[a[4]],wb=POSE_W[b[4]],m=(i:number)=>a[i] as number+((b[i] as number)-(a[i] as number))*u;
+  out.x=m(1)*side;out.z=m(2);out.face=m(3)*side;out.lunge=wa[0]+(wb[0]-wa[0])*u;out.lean=(wa[1]+(wb[1]-wa[1])*u)*side;out.chase=wa[2]+(wb[2]-wa[2])*u;return out;
+}
 
 /** Where the host puts the root and which way it faces, relative to where the move started (side applied). */
 export function skillFrame(type:SkillMove,progress:number,side:-1|1,out:{x:number;z:number;heading:number}={x:0,z:0,heading:0}){
