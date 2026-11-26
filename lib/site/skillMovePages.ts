@@ -40,9 +40,9 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender waits for you to pick a side.','un defensa espera a ver por qué lado sales.']},
  {slug:'scissors',move:'scissors',name:'Scissors',es:'Tijera',level:'intermediate',group:'feints',status:'built',
   use:['you run at a defender who is backing off.','corres hacia un defensa que va retrocediendo.']},
- {slug:'fake-shot',move:'fakeShot',name:'Fake shot',es:'Amague de tiro',level:'intermediate',group:'feints',status:'later',
+ {slug:'fake-shot',move:'fakeShot',name:'Fake shot',es:'Amague de tiro',level:'intermediate',group:'feints',status:'built',
   use:['you are near goal and a defender dives in to block.','estás cerca del arco y un defensa se tira a tapar.']},
- {slug:'nutmeg',move:'nutmeg',name:'Nutmeg',es:'Caño',level:'intermediate',group:'tricks',status:'later',
+ {slug:'nutmeg',move:'nutmeg',name:'Nutmeg',es:'Caño',level:'intermediate',group:'tricks',status:'built',
   use:['a defender opens their legs as they reach for the ball.','un defensa abre las piernas al ir por el balón.']},
  {slug:'croqueta',move:'croqueta',name:'Croqueta',es:'Croqueta',level:'intermediate',group:'mastery',status:'built',
   use:['two defenders close the gap in front of you.','dos defensas cierran el hueco delante de ti.']},
@@ -50,7 +50,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender presses you close from the front.','un defensa te presiona de cerca por delante.']},
  {slug:'elastico',move:'elastico',name:'Elastico',es:'Elástica',level:'advanced',group:'tricks',status:'built',
   use:['a defender leans one way and you want the other.','un defensa se inclina hacia un lado y tú quieres el otro.']},
- {slug:'outside-cut',move:'outsideCut',name:'Outside cut',es:'Recorte hacia fuera',level:'intermediate',group:'cuts',status:'later',
+ {slug:'outside-cut',move:'outsideCut',name:'Outside cut',es:'Recorte hacia fuera',level:'intermediate',group:'cuts',status:'built',
   use:['a defender shows you inside and the wing is open.','un defensa te deja el centro y la banda está libre.']},
  {slug:'stop-and-go',move:null,name:'Stop and go',es:'Pausa y arranque',level:'beginner',group:'mastery',status:'rig',note:'needs keyframes (rig work)',
   use:['a defender runs with you and slows when you slow.','un defensa corre contigo y frena cuando frenas.']},
@@ -263,6 +263,97 @@ const scissors:MovePage={
   where:'Walk into the arcade on the island, then tap Scissors (or press C) to do one with your ball while you walk between the machines.'},
  poster:{src:'/moves/scissors/poster.webp',width:1280,height:800,alt:'A bean player swings a foot across the front of the ball in a scissors'},
 };
+// Batch C (Nov 26 2026): fake shot.
+const fakeShot:MovePage={
+ slug:'fake-shot',move:'fakeShot',path:`${MOVES_HUB_PATH}/fake-shot`,name:'Fake shot',
+ title:'How to Do a Fake Shot: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do a fake shot',
+ desc:'The fake shot for kids: plant, swing back like a real shot, stop your foot over the ball, then cut it inside. Six steps, a 3D player and a drill.',
+ answer:'To do a fake shot, plant your standing foot beside the ball and swing your kicking leg back as if you are going to shoot hard. Swing it forward, but do not strike: your foot swings just past the ball without touching it and lands beside it. When the defender throws out a leg or turns away to block, hook the ball back across your body with the inside of the same foot and shoot or pass from the new spot.',
+ facts:{who:'',foot:'Inside of the same foot',best:'A defender rushes out to block your shot'},
+ when:{intro:'Use the fake shot near goal, when a defender is between you and the goal and is ready to block. A defender who is sure a shot is coming will stick out a leg, slide, or turn their back to protect their face. That is your moment.',
+  items:['You are in shooting range and a defender runs out at you to block the shot.','A defender has already blocked one of your shots, so they will believe the next one too.','You are on the edge of the box and the goalkeeper and the defender are both set for a shot to one side. The cut moves the ball to a new angle.','A defender is chasing you from the side and dives in as you shape to shoot.','Do not use it when the goal is open and nobody can block you: then just shoot. And do not fake when you are far from goal: nobody believes a shot from there.']},
+ mistakes:['A small backswing. If your leg only twitches, the defender does not move. Swing it back as far as a real shot.','Touching the ball on the swing. The foot swings past the side of the ball, close to it but never on it.','Looking at the defender instead of the ball. A real shooter looks at the ball, so the fake must look the same.','Cutting the ball too far. One sharp touch across your body is enough; a long touch runs into the goalkeeper or another defender.','Faking every time. If you never shoot, defenders stop believing it. Mix real shots and fake shots.'],
+ drill:{name:'Fake and finish',setup:'Set up a goal with two cones or a small goal. A partner stands about 5 yards in front of it as the blocker. You start 15 yards out with a ball.',
+  steps:['Dribble straight at the blocker. At about two big steps away, plant and swing back for a big shot.','Your partner sticks out a leg to block. Swing your foot past the ball without kicking it and cut it to the left with the inside of your right foot.','Take one more touch and shoot into the goal from the new spot.','Do five, then cut the other way with your left foot. Then your partner may choose to block or not: if they do not move, shoot for real.'],
+  coach:'Ask the blocker: did you believe it? If they say no, the backswing was too small. Make it look exactly like a real shot.',
+  map:{cones:[[110,40],[190,40]],defenders:[[150,92]],player:[150,198],ball:[150,184],
+   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M152 128 L162 64',kind:'fake'},{d:'M146 128 C128 128 106 126 92 122',kind:'move',head:'M100 114 L88 122 L100 131'},{d:'M90 116 L128 54',kind:'move',head:'M118 58 L130 50 L132 64'}],
+   labels:[{x:136,y:28,t:'Goal',big:true},{x:170,y:96,t:'Blocker',big:true},{x:176,y:60,t:'Fake the'},{x:176,y:76,t:'shot'},{x:14,y:150,t:'Cut it across,'},{x:14,y:166,t:'then shoot'}],
+   alt:'Drill set-up: a small goal at the top with a partner blocking in front of it. The player dribbles up, fakes a shot at the goal, cuts the ball across to the left and shoots from there.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-terms/dummy',name:'What is a dummy?',line:'Pretending to pass or shoot to send a defender the wrong way.'},
+  {path:'/learn/soccer-terms/penalty-area',name:'What is the penalty area?',line:'The box where most fake shots happen.'},
+  {path:'/learn/soccer-terms/weak-foot',name:'What is your weak foot?',line:'Cut onto your other foot and still be able to shoot.'},
+  {path:'/learn/soccer-drills/dribble-and-shoot',name:'Dribble and shoot drill',line:'Run at goal and finish: add a fake shot before the real one.'},
+  {path:'/learn/soccer-drills/shooting',name:'Shooting drills for kids',line:'A real shot first: the fake only works if your real shot is a threat.'},
+ ],
+ play:{line:'On Futbol Island the island’s players use the fake shot in live matches when they are in shooting range with a defender between them and goal.',
+  where:'Join a live game on one of the island’s pitches and watch the attackers near the box: when a defender comes out to block, they often swing as if to shoot, stop, and cut the ball inside. Spot it, then try your own shot from the new angle.'},
+ poster:{src:'/moves/fake-shot/poster.webp',width:1280,height:800,alt:'A bean player swings a leg back as if to shoot in a fake shot'},
+};
+// Batch C (Nov 26 2026): nutmeg. The term page /learn/soccer-terms/nutmeg says what a nutmeg is; this page is how to do one.
+const nutmeg:MovePage={
+ slug:'nutmeg',move:'nutmeg',path:`${MOVES_HUB_PATH}/nutmeg`,name:'Nutmeg',
+ title:'How to Do a Nutmeg: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do a nutmeg',
+ desc:'How to nutmeg for kids: read the defender’s feet, sell a small dip, slide the ball through the gap and run round to collect it. Six steps and a drill.',
+ answer:'To do a nutmeg, dribble close to a defender who stands square on with their feet wide apart. Dip your shoulder a little so they stay rooted, then push the ball low and firm with the inside of your foot through the gap between their feet. Run round them on the other side and reach the ball first. It is a pass to yourself through the legs, not a trick to show someone up.',
+ facts:{who:'',foot:'Inside of the foot',best:'A defender stands square with feet wide apart'},
+ when:{intro:'Use the nutmeg when a defender is close, faces you flat on, and has their feet wide apart: the gap between their feet is the shortest way past them. You also need space behind them, so you can get to the ball first.',
+  items:['A defender stands square in front of you, feet wide, and is too close to close the gap in time.','A defender stretches a leg out to reach for the ball: as the leg goes out, the gap opens.','You are in a tight space near the touchline and there is no room to go round. The legs are the only way through.','You want to pass to a teammate behind the defender and the gap between the feet is the clear line. A nutmeg can be a pass, too.','Do not use it when the defender stands side-on, one foot in front of the other: there is no gap. Do not try it near your own goal, where losing the ball costs a goal, or when a teammate is free for an easy pass.']},
+ mistakes:['Trying it when the gap is closed. Look at the feet first: if they are not side by side and apart, go round, or pass.','A soft push. A slow ball gets stuck between the defender’s feet. Push it low and firm, like a short pass.','Lifting the ball. A bouncing ball hits the shins. Keep it on the grass with the inside of your foot over the middle of the ball.','Stopping to watch, or to celebrate. The defender turns and wins it back. Run round straight away and collect it.','Doing it to show someone up. A nutmeg is a pass or a dribble like any other. Respect the player you beat, and look for the next pass.'],
+ drill:{name:'Feet gate nutmegs',setup:'A partner stands still with feet wide apart, about 10 yards in front of you. Put two cones just outside their feet so they do not move. You start with a ball.',
+  steps:['Dribble up to your partner slowly, with your head up to look at their feet.','About one big step away, push the ball through the gap with the inside of your foot.','Run round your partner on the side away from your kicking foot and collect the ball behind them.','Do five each, then swap. Next round, the partner may close their feet on one go in three: only push it through when the gap is open.'],
+  coach:'Ask where the eyes were. The best nutmegs come from looking at the defender’s feet, not at the ball, just before the push.',
+  map:{cones:[[126,98],[174,98]],defenders:[[150,92]],player:[150,198],ball:[150,184],
+   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M150 128 L150 50',kind:'move',head:'M141 60 L150 46 L159 60'},{d:'M142 132 C100 120 96 64 140 44',kind:'fake'}],
+   labels:[{x:186,y:96,t:'Partner',big:true},{x:186,y:114,t:'(feet apart)'},{x:160,y:40,t:'Ball through'},{x:160,y:56,t:'the gap'},{x:14,y:150,t:'You run'},{x:14,y:166,t:'round'}],
+   alt:'Drill set-up: a partner stands with feet apart between two cones. The player dribbles up, pushes the ball through the gap between the partner’s feet and runs round to collect it behind them.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-terms/nutmeg',name:'What is a nutmeg?',line:'What the word means, why it is also called megs, and how defenders stop one.'},
+  {path:'/learn/soccer-terms/jockeying',name:'What is jockeying?',line:'Why a defender who stands side-on leaves no gap.'},
+  {path:'/learn/soccer-terms/dribble',name:'What is a dribble?',line:'Running with the ball under control.'},
+  {path:'/learn/soccer-drills/one-v-one-to-end-zones',name:'1v1 to end zones drill',line:'Spot when a defender’s feet open, then go through.'},
+  {path:'/learn/soccer-drills/one-v-one-defending',name:'1v1 defending drill',line:'The other side: how to stand so nobody nutmegs you.'},
+  {path:'/games/soccer-runner-game',name:'Breakaway Run',line:'The arcade game where a nutmeg beats the defender who stands with feet apart.'},
+ ],
+ play:{line:'On Futbol Island the island’s players nutmeg a close defender who stands square in their way in live matches, and in Breakaway Run the nutmeg is the move that beats the defender with feet wide apart.',
+  where:'Walk into the arcade on the island and play Breakaway Run. When a defender stands square with their feet apart, tap the skill button just before you reach them.'},
+ poster:{src:'/moves/nutmeg/poster.webp',width:1280,height:800,alt:'A bean player slides the ball through a defender’s feet in a nutmeg'},
+};
+// Batch C (Nov 26 2026): outside cut (after the croqueta / roulette / elastico block in catalog order).
+const outsideCut:MovePage={
+ slug:'outside-cut',move:'outsideCut',path:`${MOVES_HUB_PATH}/outside-cut`,name:'Outside cut',
+ title:'How to Do an Outside Cut: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do an outside cut',
+ desc:'The outside cut for kids: bring your foot inside the ball, push it away with the outside of your boot and burst into space. Five steps and a drill.',
+ answer:'To do an outside cut, bring your kicking foot to the inside of the ball with your toe pointed down, then push the ball away from the defender with the outside of your foot. Lean the same way, push off and sprint after it. It is the mirror of the inside cut: the inside cut takes the ball across your body, the outside cut takes it away from your body, to the side of your kicking foot.',
+ facts:{who:'',foot:'Outside of the foot',best:'A defender closes you from the inside'},
+ when:{intro:'Use the outside cut when a defender comes at you from your inside, the side of your other foot, and the open space is on the side of your kicking foot. Because you never reach round the ball, it is one quick touch, and your body ends up between the defender and the ball.',
+  items:['A defender runs in from the middle to close you down, and the wing beside you is empty. Cut it out to the wing.','A defender reaches in for the ball from your inside. Push it away from the reaching foot with the outside of yours.','You have just done an inside cut, and the defender expects another. Cut the other way with the outside.','You want to stay on your strong foot: the outside cut keeps the ball on that side, ready to cross or shoot.','Do not use it when the defender is already on your outside: you would push the ball straight to them. Then cut inside instead, with the inside of your foot.']},
+ mistakes:['Using the inside of the foot. The outside cut is struck with the little-toe side of the boot, toe pointed down and turned in, or the ball goes the wrong way.','Pushing it too far. One firm touch of a few steps, not a long kick: the ball must stay yours.','Not leaning. If your body stays upright and still, the defender just follows. Lean low and push off after the ball.','Cutting too late. If the defender can already touch the ball, it is too late. Cut just before they arrive.','Never using the inside cut. A defender who only ever sees the outside cut will wait for it. Learn both and mix them.'],
+ drill:{name:'Out to the wing gate',setup:'A cone gate sits on the right, about 12 yards ahead. A partner without a ball starts on your left, a few yards ahead of you. You start in the middle with a ball.',
+  steps:['Dribble straight up the field. Your partner jogs in from the left to close down the middle.','When your partner is two big steps away, bring your right foot inside the ball and push it to the right with the outside of your boot.','Lean, push off and dribble through the gate before your partner can turn round.','Do five, then put the gate on the left and the partner on the right, and cut with the outside of your left foot.'],
+  coach:'Watch the boot at the touch: toe pointed down, little toe on the ball. If the laces or the inside touch it, slow it down and try again.',
+  map:{cones:[[198,48],[238,48]],defenders:[[70,148]],player:[150,198],ball:[150,184],
+   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M82 140 L126 118',kind:'fake'},{d:'M154 128 C176 106 200 82 216 62',kind:'move',head:'M206 64 L218 56 L218 72'}],
+   labels:[{x:180,y:36,t:'Wing gate',big:true},{x:30,y:176,t:'Partner',big:true},{x:14,y:110,t:'Partner closes'},{x:14,y:126,t:'the middle'},{x:200,y:128,t:'Outside cut,'},{x:200,y:144,t:'go wide'}],
+   alt:'Drill set-up: a gate on the right, the player with a ball in the middle and a partner coming in from the left. The player dribbles up and cuts the ball to the right with the outside of the right foot, through the gate.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-skill-moves/inside-cut',name:'How to do an inside cut',line:'The same idea the other way: the inside of the foot takes it across your body.'},
+  {path:'/learn/soccer-terms/shielding',name:'What is shielding?',line:'Keeping your body between the defender and the ball, like after an outside cut.'},
+  {path:'/learn/soccer-terms/width',name:'What is width?',line:'Why the open space on the wing is worth cutting into.'},
+  {path:'/learn/soccer-terms/weak-foot',name:'What is your weak foot?',line:'Practise the outside cut with both feet.'},
+  {path:'/learn/soccer-drills/gates-dribbling',name:'Gates dribbling drill',line:'Lots of quick cuts through small gates, both ways.'},
+ ],
+ play:{line:'On Futbol Island the island’s players use the outside cut in live matches: about half their cuts are taken with the outside of the foot.',
+  where:'Join a live game on one of the island’s pitches and watch the dribblers when a defender comes in from the middle: they push the ball out wide with the outside of the foot and race after it. Spot it, then try the same turn with the stick.'},
+ poster:{src:'/moves/outside-cut/poster.webp',width:1280,height:800,alt:'A bean player pushes the ball away with the outside of the foot in an outside cut'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
 const croqueta:MovePage={
  slug:'croqueta',move:'croqueta',path:`${MOVES_HUB_PATH}/croqueta`,name:'Croqueta',
@@ -354,7 +445,7 @@ const elastico:MovePage={
   where:'Join a live futsal game on one of the island’s courts and watch the player on the ball when a defender stands in front of them: out with the outside, back with the inside, and away.'},
  poster:{src:'/moves/elastico/poster.webp',width:1280,height:800,alt:'A bean player snaps the ball back with the inside of the foot in an elastico'},
 };
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta,roulette,elastico].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,fakeShot,nutmeg,outsideCut,croqueta,roulette,elastico].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

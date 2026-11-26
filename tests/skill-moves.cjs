@@ -54,7 +54,7 @@ assert(S.SKILL_MOVES.cruyffTurn.steps?.length>=5,'cruyffTurn: named teaching ste
 // Ghost defender tracks (move library viewer pass 2, Nov 26 2026): every move with teaching steps (a library move) has one; keys
 // rise from 0 to 1; over the whole move and the viewer's run-out, on both foot sides, the defender's body, and its stabbing foot
 // in the lunge, stay clear of the ball and the attacker (nothing passes through the ghost).
-{const POSES=new Set(['set','lunge','lean+','lean-','chase']);let n=0;
+{const POSES=new Set(['set','lunge','lean+','lean-','chase']),THROUGH_LEGS=new Set(['nutmeg']);let n=0;
  for(const k of S.SKILL_TYPES){const st=S.SKILL_MOVES[k].steps;if(!st)continue;const d=S.SKILL_MOVES[k].defender;
   assert(d&&d.keys.length>=4,k+': a library move has a defender track');n++;
   assert.equal(d.keys[0][0],0,k+': the defender track starts the move');assert.equal(d.keys[d.keys.length-1][0],1,k+': the defender track ends with the move');
@@ -65,7 +65,10 @@ assert(S.SKILL_MOVES.cruyffTurn.steps?.length>=5,'cruyffTurn: named teaching ste
    let minBall=9,minBody=9,minFoot=9;
    for(let i=0;i<=121;i++){const p=Math.min(1,i/120),g=S.skillDefender(k,p,side),a=i>120?runOut:S.skillFrame(k,p,side),b=i>120?ballOut:S.skillBall(k,p,side);
     const tip={x:g.x+(Math.sin(g.face)*.55+Math.cos(g.face)*-.12*side)*g.lunge,z:g.z+(Math.cos(g.face)*.55-Math.sin(g.face)*-.12*side)*g.lunge};
-    minBall=Math.min(minBall,Math.hypot(g.x-b.x,g.z-b.z));minBody=Math.min(minBody,Math.hypot(g.x-a.x,g.z-a.z));
+    // The nutmeg (batch C) is the one track the ball goes THROUGH: it may pass the centre only rolling on the grass, between
+    // the feet of the planted, square-on `set` stance (feet at local x ±.23: the ball within .04 m of the middle line clears them).
+    const legs=THROUGH_LEGS.has(k)&&g.lunge<.02&&Math.abs(g.lean)<.02&&g.chase<.02&&(b.y===undefined||b.y<R+.02)&&Math.abs((b.x-g.x)*Math.cos(g.face)-(b.z-g.z)*Math.sin(g.face))<.04;
+    if(!legs)minBall=Math.min(minBall,Math.hypot(g.x-b.x,g.z-b.z));minBody=Math.min(minBody,Math.hypot(g.x-a.x,g.z-a.z));
     if(g.lunge>.05)minFoot=Math.min(minFoot,Math.hypot(tip.x-b.x,tip.z-b.z),Math.hypot(tip.x-a.x,tip.z-a.z)-.2);}
    assert(minBall>=.5,k+` side ${side}: the defender stays clear of the ball (${minBall.toFixed(2)} m)`);
    assert(minBody>=.75,k+` side ${side}: the defender stays clear of the attacker (${minBody.toFixed(2)} m)`);

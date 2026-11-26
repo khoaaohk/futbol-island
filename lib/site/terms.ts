@@ -307,7 +307,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   faq:[{q:'What does “megs” mean?',a:'It is short for nutmeg: the ball went between a player’s legs.'},
    {q:'Is a nutmeg allowed in soccer?',a:'Yes. It is a normal, fair way to pass or dribble past an opponent.'},
    {q:'How do defenders stop a nutmeg?',a:'By standing side-on, one foot in front of the other, instead of square with the feet apart.'},{q:'How do you nutmeg someone?',a:'Wait for the defender to stand square with their feet apart. Drop a shoulder or fake a pass to one side so they open their legs, then push the ball through the gap with the inside or outside of your foot and run around them to collect it.'},{q:'Is a nutmeg a pass or a dribble?',a:'It can be both. If you play the ball through the defender’s legs and get it yourself, it is a dribble. If a teammate collects it behind the defender, it is a pass.'}],
-  lessonIds:['learn7_carry','next7_dribbleroom','expf_2v1'],related:['two-v-one','tackle','first-touch','give-and-go','dribble']},
+  links:[{path:'/learn/soccer-skill-moves/nutmeg',name:'How to do a nutmeg',line:'How to do it, step by step, with a 3D player'}],/* move library back-link, Nov 26 2026 */lessonIds:['learn7_carry','next7_dribbleroom','expf_2v1'],related:['two-v-one','tackle','first-touch','give-and-go','dribble']},
 
  {slug:'clean-sheet',name:'Clean Sheet',also:'shutout',short:'A game in which a team does not let in any goals. In the United States it is also called a shutout.',
   title:'What Is a Clean Sheet in Soccer? Meaning for Kids (Shutout)',h1:'What is a clean sheet in soccer?',
