@@ -114,7 +114,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['the toe flick is easy and you want a smoother one.','la punta ya te sale y quieres una más fina.']},
  {slug:'side-foot-scoop',move:null,name:'Side-foot scoop',es:'Cuchara con el interior',level:'intermediate',group:'flickups',status:'rig',note:'needs keyframes (foot yaw + roll)',
   use:['you want the feel of a chipped pass.','quieres sentir el toque de un pase picado.']},
- {slug:'heel-flick-up',move:null,trick:'heelFlick',badges:['soft'],name:'Heel flick-up',es:'Levantada de talón',level:'intermediate',group:'flickups',status:'next',note:'soft ball: it can come down on the back of the head',
+ {slug:'heel-flick-up',move:null,solo:'heelFlick',badges:['soft'],name:'Heel flick-up',es:'Levantada de talón',level:'intermediate',group:'flickups',status:'built',note:'soft ball: it can come down on the back of the head',
   use:['the ball is behind you and you want it in front.','el balón está detrás de ti y lo quieres delante.']},
  {slug:'outside-flick-up',move:null,name:'Outside flick-up',es:'Levantada con el exterior',level:'advanced',group:'flickups',status:'rig',note:'rig limit L3: the outside cannot point the toe down',
   use:['you want to link a flick into around the world.','quieres unir una levantada con la vuelta al mundo.']},

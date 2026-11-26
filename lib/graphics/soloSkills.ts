@@ -182,9 +182,9 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  heelFlick:{id:'heelFlick',label:'Heel flick-up',teach:'Roll the ball behind your standing leg, then flick it up and over with your heel.',view:'side',
   rep:clip(heelRep,st(heelRep.seconds,[
    [0,'Sole on the ball','Rest the sole of your kicking foot on top of the ball. Roll it a little out to the side.',.2],
-   [.45,'Roll it behind','Keep your sole on it and roll it back, past your standing foot, until it is behind you.',.8],
-   [.95,'Heel to the ball','Take your foot off, then put your heel against the front of the ball, low down.',1.2],
-   [1.35,'Flick up and over','Lift your heel up fast, behind you. The ball rolls up your leg and pops up over your head.',1.6],
+   [.45,'Roll it behind','Keep your sole on it and roll it back beside you, until it is just behind your heels.',.8],
+   [.95,'Heel to the ball','Lift your sole off, then set your heel against the ball, low down, on the side nearest you.',1.2],
+   [1.35,'Flick up and over','Kick your heel up fast behind you. The ball pops up behind you, then drops over your head to the front.',1.6],
    [2.1,'Find it in front','Look up and find the ball as it drops in front of you. Get your foot ready under it.',2.3],
    [2.38,'Touch and land','Meet it on your laces, one touch on each foot, then let it land and step on it.',2.9]])),
   loop:null},

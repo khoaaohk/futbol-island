@@ -59,6 +59,7 @@ const flick:MovePage={
  history:[],sources:[],
  links:[
   {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'What to do once the ball is in the air.'},
+  {path:P('heel-flick-up'),name:'Heel flick-up',line:'The next rung: lift it from behind with your heel.'},
   {path:P('drag-back'),name:'Drag-back',line:'The same sole roll, used to escape a defender.'},
   FIRST_TOUCH,WEAK,CHALLENGE,GAME],
  play:{line:'On Futbol Island most tricks the freestylers play on the court start with this flick, and you can watch a flick-up in the Make it yours preview.',
@@ -243,4 +244,29 @@ const crossover:MovePage={
   where:'Walk to the freestyle court and watch Teo from a few steps away. When the line under his name says CROSSOVER, watch his other leg go round the ball, then try it on grass at home.'},
  poster:{src:'/moves/crossover/poster.webp',width:1280,height:800,alt:'A bean player swings the other leg around the ball in the air in a crossover, with a line showing how high the ball goes'},
 };
-export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder,stall,bounce,crossover];
+const heel:MovePage={
+ slug:'heel-flick-up',move:null,solo:'heelFlick',path:P('heel-flick-up'),name:'Heel flick-up',
+ title:'Heel Flick-Up: Lift the Ball Over Your Head, for Kids in 3D',
+ h1:'How to do a heel flick-up',
+ desc:'The heel flick-up for kids: roll the ball behind you, then flick it up and over your head with your heel. Six steps in slow-motion 3D, safety tips and a drill.',
+ answer:'To do a heel flick-up, roll the ball back beside you with your sole until it is just behind your heels. Lift your sole off, set your heel against the ball low down, then kick your heel up fast behind you. The ball pops up behind you and drops over your head to the front, where you meet it with your laces. Use a soft ball at first.',
+ facts:{who:'',foot:'Sole, then the heel',best:'The toe flick is easy for you'},
+ when:{intro:'The heel flick-up is mostly a show trick: a fun way to start juggling that you will not use in a match. What it does train is body awareness: knowing where the ball is when you cannot see it, and finding it quickly when it reappears in front of you. That last part, picking up a ball that drops out of the sky, is a real football habit.',
+  items:['When the pull-back toe flick works almost every time. The heel flick is the next way to start keep-ups without your hands.','To practise finding the ball: you lose sight of it for a moment and must spot it and get under it as it drops in front.','To train a quick, strong heel lift, the same snap you use in a back-heel pass, though here it goes up, not along the ground.','In a kick-about with friends, to start a juggling game in style.','Use a soft or slightly flat ball and practise on grass. A hard ball can come down on the back of your head.']},
+ mistakes:['Ball too far behind you. If it rolls away, your heel cannot reach under it. Stop it just behind your heels.','Heel too high on the ball. Set the heel low, near the ground, so it lifts the ball instead of pushing it away.','A slow lift. The heel has to snap up quickly, or the ball only rolls up your leg and falls behind you.','Not looking up. As soon as you flick, look up and forward: the ball appears over your head and drops in front of you.','Trying it with a hard ball on a hard floor. Start soft, on grass, and keep your head up, not tipped back.'],
+ drill:{name:'Flick and find',setup:'One soft ball each, on grass, with space behind you. A partner stands in front to help you spot the ball.',
+  steps:['Roll the ball behind you with your sole and stop it just behind your heels. Do this five times with no flick, to feel where it is.','Now flick it with your heel and turn around to see where it went. Most first tries go up and back, not over. That is normal.','When it starts going over your head, let it bounce in front and catch it. Count how many of 10 land in front.','Last, flick and meet it with one touch on your laces. Count clean ones: 1 in 10, then 3, then 5.'],
+  coach:'Watch the heel, not the ball: a quick snap upward is what sends the ball over. A slow lift only rolls the ball up the leg.',
+  map:square([{x:214,y:64,t:'Cone square',big:true},{x:214,y:80,t:'on grass'},{x:166,y:126,t:'You',big:true},{x:30,y:84,t:'Soft ball,'},{x:30,y:100,t:'heel snaps up'},{x:30,y:150,t:'Lands in front:'},{x:30,y:166,t:'1 in 10, then 3'}],
+   'Drill set-up: a small square of four cones on grass with the player in the middle. An arrow shows the ball going up from behind the player and over the head to the front.')},
+ history:[],sources:[],
+ links:[
+  {path:P('toe-flick-up'),name:'Pull-back toe flick',line:'The rung before: the first way to lift the ball.'},
+  {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'What to do once the ball drops in front of you.'},
+  {path:P('drag-back'),name:'Drag-back',line:'The same sole roll, used in a match.'},
+  FIRST_TOUCH,CHALLENGE,GAME],
+ play:{line:'On Futbol Island the freestyler Teo plays heel flick-ups on the freestyle court, and one of the Juggle with me routines starts with a heel flick over the head to your partner.',
+  where:'Walk to the freestyle court and watch Teo from a few steps away: the line under his name says HEEL FLICK-UP when he plays it. Then try the Juggle with me emote beside another player.'},
+ poster:{src:'/moves/heel-flick-up/poster.webp',width:1280,height:800,alt:'A bean player flicks the ball up from behind with the heel, with a line showing the ball going over the head'},
+};
+export const AIR_MOVE_PAGES:readonly MovePage[]=[laces,flick,thigh,atw,alt,ladder,stall,bounce,crossover,heel];
