@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import * as T from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,type PlayerMotion} from '@/lib/graphics/player';
 import {SKILL_MOVES,applySkill,skillBall,type SkillMove} from '@/lib/graphics/skillMoves';
 import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
@@ -25,13 +26,13 @@ function savedLook():{look:CharacterCustomization;own:boolean}{
  try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)return {look:sanitizeLook(JSON.parse(raw)),own:true};}catch{/* private mode or bad JSON */}
  return {look:HOUSE,own:false};
 }
-type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;zoom(f:number):void};
+type Api={toggle():void;play():void;pause():void;replay():void;seek(p:number):void;speed(v:number):void;side(v:-1|1):void;view(v:View):void;defender(on:boolean):void;trail(on:boolean):void;feet(on:boolean):void;zoom(f:number):void};
 export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:()=>void}){
  const spec=SKILL_MOVES[move],steps=spec.steps??[{p:0,name:spec.label,say:spec.teach}];
  const host=useRef<HTMLDivElement>(null),scrub=useRef<HTMLInputElement>(null),api=useRef<Api|null>(null),root=useRef<HTMLDivElement>(null);
  const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const [playing,setPlaying]=useState(!reduced),[speed,setSpeed]=useState<number>(.5),[side,setSide]=useState<-1|1>(1),[view,setView]=useState<View>('side');
- const [step,setStep]=useState(0),[defender,setDefender]=useState(true),[trail,setTrail]=useState(true),[failed,setFailed]=useState(false),[own,setOwn]=useState(false),[ended,setEnded]=useState(false);
+ const [step,setStep]=useState(0),[defender,setDefender]=useState(true),[trail,setTrail]=useState(true),[feet,setFeet]=useState(true),[failed,setFailed]=useState(false),[own,setOwn]=useState(false),[ended,setEnded]=useState(false);
  const stepAt=useCallback((p:number)=>{let i=0;for(let k=0;k<steps.length;k++)if(p>=steps[k].p-1e-6)i=k;return i;},[steps]);
  useEffect(()=>{
   const el=host.current;if(!el)return;
@@ -53,14 +54,26 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const ballBlob=new T.Mesh(blobGeo,blobMat);ballBlob.rotation.x=-Math.PI/2;ballBlob.position.y=-.003;ballBlob.scale.set(.42,.42,1);ballBlob.renderOrder=-1;scene.add(ballBlob);
   const ballMap=keep(createMatchBallTexture()),ball=new T.Mesh(keep(new T.SphereGeometry(.19,24,16)),keep(new T.MeshStandardMaterial({map:ballMap,roughness:.8})));scene.add(ball);
   // Teaching aids: the ball's path (a thin tube on the grass) and a gold marker where the boot touches the ball.
-  const trailMat=keep(new T.MeshBasicMaterial({color:'#ffd451',transparent:true,opacity:.95,depthWrite:false}));let trailMesh:T.Mesh|null=null;
   const marks:T.Mesh[]=[];const markGeo=keep(new T.SphereGeometry(.045,14,10)),markMat=keep(new T.MeshBasicMaterial({color:'#ffd451'}));
   const haloGeo=keep(new T.RingGeometry(.07,.095,28)),haloMat=keep(new T.MeshBasicMaterial({color:'#fff2cd',side:T.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
   for(const _ of spec.contacts){void _;const m=new T.Mesh(markGeo,markMat);const h=new T.Mesh(haloGeo,haloMat);h.rotation.x=-Math.PI/2;m.add(h);m.visible=false;scene.add(m);marks.push(m);}
   // Ghost defender: a soft see-through bean shape ahead of the ball that bites on the fake.
-  const ghostMat=keep(new T.MeshLambertMaterial({color:'#c4475a',transparent:true,opacity:.2,depthWrite:false}));
-  const ghost=new T.Group();{const body=new T.Mesh(keep(new T.CapsuleGeometry(.3,.55,6,16)),ghostMat);body.position.y=.62;const head=new T.Mesh(keep(new T.SphereGeometry(.26,18,12)),ghostMat);head.position.y=1.42;
-   const legGeo=keep(new T.CapsuleGeometry(.09,.28,4,10));const l=new T.Mesh(legGeo,ghostMat),r=new T.Mesh(legGeo,ghostMat);l.position.set(-.14,.2,0);r.position.set(.14,.2,0);ghost.add(body,head,l,r);}
+  // Ghost defender (owner, Nov 26 2026: "simpler but look more like the bean character"): the bean's own silhouette (the egg
+  // body with a hair-line band, short bent legs, stubby arms) in a low, side-on defending stance, merged into ONE geometry and
+  // drawn as one flat see-through tint: a depth-only pass first, then the colour pass, so the overlapping parts never double up.
+  const ghostGeo=(()=>{const parts:T.BufferGeometry[]=[];const add=(g:T.BufferGeometry,m:T.Matrix4)=>{const x=g.index?g.toNonIndexed():g;if(x!==g)g.dispose();x.deleteAttribute('uv');x.applyMatrix4(m);parts.push(x);};
+   const M=(x:number,y:number,z:number,rx=0,ry=0,rz=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(1,1,1));
+   const egg:T.Vector2[]=[];for(let i=0;i<=16;i++){const s=i/16,r=.31*Math.pow(Math.sin(Math.PI*s),.5)*(1+.08*Math.cos(Math.PI*s));egg.push(new T.Vector2(Math.max(.001,r),s*1.0));}
+   add(new T.LatheGeometry(egg,20),M(0,.6,0,.18));                            // the egg (body + head in one), leaning in
+   add(new T.TorusGeometry(.235,.02,6,24),M(0,1.32,.13,Math.PI/2+.18));        // the hair-line band
+   for(const sx of [-1,1]){add(new T.CapsuleGeometry(.075,.24,3,8),M(sx*.17,.5,.1,-.55,0,sx*.12));   // thigh, knee forward
+    add(new T.CapsuleGeometry(.07,.22,3,8),M(sx*.2,.2,.08,.35,0,sx*.08));                            // shin
+    add(new T.SphereGeometry(.09,10,6).scale(1,.55,1.5),M(sx*.21,.05,.12));                          // boot
+    add(new T.CapsuleGeometry(.06,.1,3,8),M(sx*.36,1.0,.08,-.5,0,sx*.9));}                           // stubby arm, out for balance
+   const g=mergeGeometries(parts)!;parts.forEach(x=>x.dispose());return keep(g);})();
+  const ghostMat=keep(new T.MeshLambertMaterial({color:'#c4475a',transparent:true,opacity:.24,depthWrite:false,depthFunc:T.LessEqualDepth}));
+  const ghostDepth=keep(new T.MeshBasicMaterial({colorWrite:false}));
+  const ghost=new T.Group();{const pre=new T.Mesh(ghostGeo,ghostDepth),col=new T.Mesh(ghostGeo,ghostMat);pre.renderOrder=2;col.renderOrder=3;ghost.add(pre,col);}
   scene.add(ghost);
   const rig=createPlayer('you','home');const {look,own:mine}=savedLook();setOwn(mine);
   rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),playerOutfit(look));rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('focused');scene.add(rig.root);
@@ -81,7 +94,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
    rig.update(at.x,at.z,dp*spec.seconds,elapsed+=dp*spec.seconds,false,motion);
    if(!alive)motion.skill=undefined;
    spec.contacts.forEach((c,i)=>{if(before<c.p&&p>=c.p){rig.root.updateMatrixWorld(true);rig.root.getObjectByName((c.leg==='s'?sd:-sd)<0?'left-ankle':'right-ankle')?.getWorldPosition(ankle);
-    touch.set(bp.x,bp.y,bp.z);const dir=ankle.clone().sub(touch);dir.y=0;dir.normalize();touch.addScaledVector(dir,.2);touch.y=Math.max(.09,Math.min(bp.y,ankle.y+.06));marks[i].position.copy(touch);marks[i].visible=true;}});
+    touch.set(bp.x,bp.y,bp.z);const dir=ankle.clone().sub(touch);dir.y=0;dir.normalize();touch.addScaledVector(dir,.2);touch.y=Math.max(.09,Math.min(bp.y,ankle.y+.06));marks[i].position.copy(touch);}});
    placeBall();blob.position.set(rig.root.position.x,-.004,rig.root.position.z);
   };
   // After the move the player keeps running out (the move hands over at full speed) and the ball keeps rolling, both easing off.
@@ -95,24 +108,107 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   const tmpB={x:0,y:0,z:0};
   /** Advance the move to progress `target` in fixed 1/60 s move-time steps (a backward seek replays from the start). */
   const seekTo=(target:number)=>{target=Math.max(0,Math.min(1,target));if(target<p-1e-6||tail>0)reset();const q=SIM_DT/spec.seconds;let guard=0;while(p<target-1e-6&&guard++<400)stepSim(Math.min(q,target-p));};
+  // Foot paths + ball path (owner, Nov 26 2026: "arrows that show the movement of the feet ... see through ... draw out the
+  // direction"): one ribbon mesh on the grass, built once per move / foot side from the solved boot positions (the rig is run
+  // through the move once, off-screen), and revealed by ONE uniform (uP = move progress) in the fragment shader: a stroke grows
+  // from where the foot lifts to where it lands, ends in a soft arrowhead, and fades at the next step; scrubbing back un-draws.
+  // Right foot = solid gold, left foot = dashed mint (told apart without colour), ball = cream; the stroke carrying a touch on
+  // the ball is wider and stronger. One draw call, no per-frame allocation, no extra pass.
+  const pathMat=keep(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+   uniforms:{uP:{value:0},uFeet:{value:1},uBall:{value:1}},
+   vertexShader:`attribute float aT,aV,aD,aU,aFade,aK,aDash,aHead,aBall;attribute vec3 aCol;varying float vT,vV,vD,vU,vFade,vK,vDash,vHead,vBall;varying vec3 vCol;
+    void main(){vT=aT;vV=aV;vD=aD;vU=aU;vFade=aFade;vK=aK;vDash=aDash;vHead=aHead;vBall=aBall;vCol=aCol;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`uniform float uP,uFeet,uBall;varying float vT,vV,vD,vU,vFade,vK,vDash,vHead,vBall;varying vec3 vCol;
+    void main(){if(uP<vT)discard;float a=vK*mix(uFeet,uBall,vBall)*(1.-smoothstep(vFade,vFade+.1,uP));
+     if(vHead>.5)a*=smoothstep(vT,vT+.035,uP);
+     else{a*=1.-smoothstep(.45,1.,abs(vV));a*=smoothstep(0.,.07,vD)*mix(.4,1.,vU);if(vDash>.5&&fract(vD/.13)>.58)discard;}
+     if(a<.01)discard;gl_FragColor=vec4(vCol,a);}`}));
+  let pathMesh:T.Mesh|null=null;
+  const GOLD=new T.Color('#ffe066'),MINT=new T.Color('#b8f0e0'),CREAM=new T.Color('#fff6dc');
   const buildTrail=()=>{
-   if(trailMesh){scene.remove(trailMesh);trailMesh.geometry.dispose();}
-   const pts:T.Vector3[]=[];const o={x:0,y:0,z:0};for(let i=0;i<=60;i++){if(skillBall(move,i/60,sd,o))pts.push(new T.Vector3(o.x,.012,o.z));}
-   trailMesh=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),90,.028,6,false),trailMat);trailMesh.renderOrder=-1;trailMesh.visible=trailOn;scene.add(trailMesh);
+   if(pathMesh){scene.remove(pathMesh);pathMesh.geometry.dispose();}
+   // 1. run the move once and record both boots (x, z, progress)
+   reset();const rec:{L:number[][];R:number[][]}={L:[],R:[]},w=new T.Vector3(),q=SIM_DT/spec.seconds;
+   const grab=()=>{rig.root.updateMatrixWorld(true);for(const [k,n] of [['L','left-ankle'],['R','right-ankle']] as const){rig.root.getObjectByName(n)?.getWorldPosition(w);rec[k].push([w.x,w.z,p]);}};
+   grab();let guard=0;while(p<1-1e-6&&guard++<600){stepSim(Math.min(q,1-p));grab();}
+   reset();
+   const stepEnds=steps.map(x=>x.p).slice(1);const fadeAt=(t:number)=>stepEnds.find(e=>e>t+1e-4)??9;
+   const A:Record<string,number[]>={position:[],aT:[],aV:[],aD:[],aU:[],aFade:[],aK:[],aDash:[],aHead:[],aBall:[],aCol:[]};const idx:number[]=[];
+   const smooth=(pts:number[][])=>{ // resample every 4 cm along the path, then two 3-tap smoothing passes (no per-frame jaggies)
+    const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    const L=cum[cum.length-1],n=Math.max(2,Math.ceil(L/.04)),out:number[][]=[];let j=1;
+    for(let k=0;k<=n;k++){const at=L*k/n;while(j<pts.length-1&&cum[j]<at)j++;const a=pts[j-1],b=pts[j],f=cum[j]>cum[j-1]?(at-cum[j-1])/(cum[j]-cum[j-1]):1;
+     out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]);}
+    for(let k=0;k<2;k++)for(let i=1;i<out.length-1;i++){out[i]=[(out[i-1][0]+2*out[i][0]+out[i+1][0])/4,(out[i-1][1]+2*out[i][1]+out[i+1][1])/4,out[i][2]];}
+    return out;};
+   const stroke=(raw:number[][],col:T.Color,width:number,k:number,dash:number,ball:number,y:number)=>{
+    const pts=smooth(raw);if(pts.length<3)return;const t1=pts[pts.length-1][2],fade=ball?9:fadeAt(t1);let d=0;const total=pts.reduce((s,x,i)=>i?s+Math.hypot(x[0]-pts[i-1][0],x[1]-pts[i-1][1]):0,0);
+    const base=A.position.length/3,push=(x:number,z:number,t:number,v:number,dd:number,u:number,head:number)=>{A.position.push(x,y,z);A.aT.push(t);A.aV.push(v);A.aD.push(dd);A.aU.push(u);A.aFade.push(fade);A.aK.push(k);A.aDash.push(dash);A.aHead.push(head);A.aBall.push(ball);A.aCol.push(col.r,col.g,col.b);};
+    let tx=0,tz=1;const headL=Math.min(.16,total*.35),stop=total-headL*.6;let n=0;
+    for(let i=0;i<pts.length;i++){if(i)d+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(d>stop&&i>1)break;
+     const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];tx=b[0]-a[0];tz=b[1]-a[1];const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;
+     const nx=-tz*width/2,nz=tx*width/2;push(pts[i][0]+nx,pts[i][1]+nz,pts[i][2],-1,d,d/total,0);push(pts[i][0]-nx,pts[i][1]-nz,pts[i][2],1,d,d/total,0);
+     if(n)idx.push(base+2*n-2,base+2*n-1,base+2*n,base+2*n-1,base+2*n+1,base+2*n);n++;}
+    // the arrowhead: from the ribbon's end to the landing point, in the direction of travel
+    const e=pts[pts.length-1],hb=A.position.length/3,bx=e[0]-tx*headL,bz=e[1]-tz*headL,hw=width*1.5,th=Math.max(0,t1-.035);
+    push(bx-tz*hw,bz+tx*hw,th,0,total,1,1);push(bx+tz*hw,bz-tx*hw,th,0,total,1,1);push(e[0]+tx*.02,e[1]+tz*.02,th,0,total,1,1);idx.push(hb,hb+1,hb+2);};
+   // 2. each boot's strokes: the stretches where it travels (≥0.35 m/s of move time, ≥10 cm), short pauses bridged
+   const touchP=spec.contacts.map(c=>c.p);
+   for(const k of ['R','L'] as const){const r=rec[k];let a=-1;const spd=(i:number)=>i?Math.hypot(r[i][0]-r[i-1][0],r[i][1]-r[i-1][1])/(SIM_DT):0;
+    const moving=r.map((_,i)=>spd(i)>.35);for(let i=1;i<moving.length-2;i++)if(!moving[i]&&moving[i-1]&&(moving[i+1]||moving[i+2]))moving[i]=true;
+    for(let i=0;i<=r.length;i++){if(i<r.length&&moving[i]){if(a<0)a=Math.max(0,i-1);continue;}
+     if(a>=0){const seg=r.slice(a,i);const len=seg.reduce((s,x,j)=>j?s+Math.hypot(x[0]-seg[j-1][0],x[1]-seg[j-1][1]):0,0);
+      if(len>.1){const key=touchP.some(t=>t>=seg[0][2]-.02&&t<=seg[seg.length-1][2]+.02);const right=(k==='R');
+       stroke(seg,right?GOLD:MINT,key?.12:.075,key?.95:.7,right?0:1,0,key?.022:.018);}a=-1;}}}
+   // 3. the ball's path, same language, drawn out with the move
+   const o={x:0,y:0,z:0},bpts:number[][]=[];for(let i=0;i<=60;i++){if(skillBall(move,i/60,sd,o))bpts.push([o.x,o.z,i/60]);}
+   if(bpts.length>2)stroke(bpts,CREAM,.065,.75,0,1,.014);
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.position,3));g.setAttribute('aCol',new T.Float32BufferAttribute(A.aCol,3));
+   for(const n of ['aT','aV','aD','aU','aFade','aK','aDash','aHead','aBall'])g.setAttribute(n,new T.Float32BufferAttribute(A[n],1));g.setIndex(idx);
+   pathMesh=new T.Mesh(g,pathMat);pathMesh.renderOrder=1;pathMesh.frustumCulled=false;scene.add(pathMesh);
   };
-  let trailOn=true,ghostOn=true;
-  const placeGhost=()=>{const k=Math.max(0,Math.min(1,(p-.14)/.24)),bite=k*k*(3-2*k);ghost.position.set(sd*(.05+.32*bite),0,1.2-.15*bite);ghost.rotation.set(-.12*bite,Math.PI,sd*.22*bite);ghost.visible=ghostOn;};
+  let ghostOn=true;
+  const placeGhost=()=>{const k=Math.max(0,Math.min(1,(p-.14)/.24)),bite=k*k*(3-2*k);ghost.position.set(sd*(.05+.32*bite),0,1.2-.15*bite);ghost.rotation.set(-.12*bite,Math.PI+sd*.5,sd*.22*bite);ghost.visible=ghostOn;};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
-  const target=new T.Vector3(-.03,.8,-.05);let theta=Math.PI/2,phi=1.3,radius=4.1;const goal={theta,phi,radius};let gliding=false;
-  const viewAngles=(v:View)=>v==='front'?{theta:0,phi:1.3}:v==='side'?{theta:sd*Math.PI/2,phi:1.32}:v==='behind'?{theta:Math.PI,phi:1.25}:{theta:sd*.35,phi:.16};
+  const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View='side';const goal={theta,phi,radius};let gliding=false;
+  // Default framing (owner, Nov 26 2026: "zoom out more to see the entire move"): fitted from the move's own extents, so every
+  // move frames itself. The points: the bean (a 0.7 m wide, 1.7 m tall box) along its whole root path, the ball along its path,
+  // the run-out after the move (the tail's eased travel), and the ghost defender. Fitted per view to the frame's SAFE area: the
+  // frame minus the control bar at the bottom and the close button's row at the top (both overlay the canvas), with a margin.
+  const extents=():T.Vector3[]=>{
+   const out:T.Vector3[]=[],m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60;
+   const box=(x:number,z:number,w:number,y0:number,y1:number)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])out.push(new T.Vector3(x+dx,y,z+dz));};
+   for(let i=0;i<=60;i++){applySkill(m,move,i/60,sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
+   // the run-out: the tail decays its end velocity by exp(-2.4 t) for TAIL_S seconds of move time
+   const k=(1-Math.exp(-2.4*TAIL_S))/2.4,r0={x:0,z:0},b0={x:0,y:0,z:0};applySkill(m,move,1-q/spec.seconds,sd,st,r0,b0);applySkill(m,move,1,sd,st,r,b);
+   box(r.x+(r.x-r0.x)/q*k,r.z+(r.z-r0.z)/q*k,.35,0,1.7);box(b.x+(b.x-b0.x)/q*k,b.z+(b.z-b0.z)/q*k,.19,0,.38);
+   box(sd*.05,1.2,.3,0,1.7);box(sd*.37,1.05,.3,0,1.7);
+   return out;};
+  let pts3=extents();
+  const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
+   const m=.1;return {lo:Math.min(-.2,-1+2*(bar+10)/h+m),hi:Math.max(.2,1-2*top/h-m),mx:1-m*h/w};};
+  const fit=(th:number,ph:number)=>{
+   const sp=Math.sin(ph),back=new T.Vector3(sp*Math.sin(th),Math.cos(ph),sp*Math.cos(th)),right=new T.Vector3().crossVectors(back.clone().negate(),new T.Vector3(0,1,0));
+   if(right.lengthSq()<1e-6)right.set(Math.cos(th),0,-Math.sin(th));right.normalize();const up=new T.Vector3().crossVectors(right,back.clone().negate()).normalize();
+   const tv=Math.tan(T.MathUtils.degToRad(camera.fov/2)),th_=tv*camera.aspect,{lo,hi,mx}=safe();
+   const c=new T.Box3().setFromPoints(pts3).getCenter(new T.Vector3());let r=4;const rel=new T.Vector3();
+   for(let it=0;it<6;it++){
+    r=0;for(const q of pts3){rel.subVectors(q,c);const a=rel.dot(back),x=rel.dot(right),y=rel.dot(up);
+     r=Math.max(r,a+Math.abs(x)/(mx*th_),y>0?a+y/(hi*tv):a+y/(lo*tv),a+.5);}
+    let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;for(const q of pts3){rel.subVectors(q,c);const d=r-rel.dot(back),ny=rel.dot(up)/(tv*d),nx=rel.dot(right)/(th_*d);y0=Math.min(y0,ny);y1=Math.max(y1,ny);x0=Math.min(x0,nx);x1=Math.max(x1,nx);}
+    c.addScaledVector(up,((y0+y1)/2-(lo+hi)/2)*tv*r).addScaledVector(right,((x0+x1)/2)*th_*r);}
+   return {c,r};};
+  const viewAngles=(v:View)=>v==='front'?{theta:0,phi:1.1}:v==='side'?{theta:sd*Math.PI/2,phi:1.08}:v==='behind'?{theta:Math.PI,phi:1.05}:{theta:sd*.35,phi:.16};
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
-  const setView_=(v:View,snap=false)=>{const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;goal.radius=v==='top'?5:radius;if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;placeCamera();gliding=false;}else gliding=true;};
+  const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
+   const f=fit(a.theta,a.phi);goal.radius=f.r;goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
+   if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);placeCamera();gliding=false;}else gliding=true;};
 
   // ---------------------------------------------------------------- the frame loop (sleeps whenever nothing changes)
   let slot=0,cost=0,costN=0,frames=0,visible=true,disposed=false,raf=0,timer:ReturnType<typeof setTimeout>|0=0,last=0,shownStep=-1,uiP=-1;
   const awake=()=>!disposed&&visible&&!document.hidden;
-  const render=()=>{placeGhost();placeCamera();renderer.render(scene,camera);frames++;
+  const render=()=>{placeGhost();pathMat.uniforms.uP.value=tail>0?1:p;placeCamera();renderer.render(scene,camera);frames++;
    const i=stepAt(p);if(i!==shownStep){shownStep=i;setStep(i);}
    const v=Math.round(p*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
@@ -122,7 +218,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
    if(playingNow){const md=dt*rate;
     if(p<1)seekTo(p+md/spec.seconds);
     else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=MAX_PLAYS){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
-   if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;gliding=false;}}
+   if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;target.lerp(goalT,k);if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)+target.distanceTo(goalT)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);gliding=false;}}
    render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };
   const schedule=()=>{if(raf||timer||disposed)return;timer=setTimeout(()=>{timer=0;if(awake())raf=requestAnimationFrame(tick);},Math.max(0,1000/FPS-(performance.now()-slot)));};
@@ -131,7 +227,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
 
   // ---------------------------------------------------------------- input: drag to orbit, pinch / wheel to zoom
   const pts=new Map<number,{x:number;y:number}>();let pinch=0;
-  const clampR=(r:number)=>Math.max(1.8,Math.min(7.5,r));
+  const clampR=(r:number)=>Math.max(1.8,Math.min(maxR,r));
   const down=(e:PointerEvent)=>{if(e.button>0)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);gliding=false;if(pts.size===2){const [a,b]=[...pts.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);}};
   const moveP=(e:PointerEvent)=>{const q=pts.get(e.pointerId);if(!q)return;
    if(pts.size===1){theta-=(e.clientX-q.x)*.009;phi=Math.max(.12,Math.min(1.5,phi-(e.clientY-q.y)*.007));}
@@ -143,7 +239,9 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',moveP);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('wheel',wheel,{passive:false});
   const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;
    // A tall (phone) frame keeps the whole move in view: back the camera off a little.
-   const tall=w/h<1.1;camera.fov=tall?36:30;if(tall!==wasTall){wasTall=tall;radius=goal.radius=tall?5.1:4.1;}camera.updateProjectionMatrix();drawOnce();};let wasTall=false;
+   const tall=w/h<1.1;camera.fov=tall?36:30;camera.updateProjectionMatrix();
+   // a new frame shape re-fits the default framing of the current view (rotating a phone, the bar wrapping to two rows)
+   const shape=`${w}x${h}x${el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0}`;if(shape!==wasShape){wasShape=shape;setView_(curView,true);}drawOnce();};let wasShape='';
   const ro=new ResizeObserver(resize);ro.observe(el);
   const io=new IntersectionObserver(es=>{visible=es[0]?.isIntersecting??true;if(visible){if(wants())wake();else drawOnce();}else stop();});io.observe(el);
   const vis=()=>{if(document.hidden)stop();else if(wants())wake();};document.addEventListener('visibilitychange',vis);
@@ -152,13 +250,14 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
    toggle(){if(playingNow)this.pause();else this.play();},
    play(){if(p>=1)seekTo(0);plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    pause(){playingNow=false;setPlaying(false);drawOnce();},
-   replay(){reset();plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
+   replay(){setView_(curView);reset();plays=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    seek(t){playingNow=false;setPlaying(false);seekTo(t);drawOnce();},
    speed(v){rate=v;},
-   side(v){const was=p;sd=v;reset();buildTrail();seekTo(was);const a=viewAngles('side');if(Math.abs(Math.abs(theta)-Math.PI/2)<.4)setView_('side');void a;drawOnce();if(wants())wake();},
+   side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
    view(v){setView_(v);wake();},
    defender(on){ghostOn=on;drawOnce();},
-   trail(on){trailOn=on;if(trailMesh)trailMesh.visible=on;drawOnce();},
+   trail(on){pathMat.uniforms.uBall.value=on?1:0;drawOnce();},
+   feet(on){pathMat.uniforms.uFeet.value=on?1:0;drawOnce();},
    zoom(f){goal.radius=clampR(radius*f);gliding=true;wake();},
   };
   reset();buildTrail();setView_('side',true);resize();
@@ -170,7 +269,7 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
   return()=>{disposed=true;stop();cancelAnimationFrame(once);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);
    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',moveP);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('wheel',wheel);
    delete (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer;api.current=null;
-   if(trailMesh)trailMesh.geometry.dispose();own.forEach(x=>x.dispose());rig.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
+   if(pathMesh)pathMesh.geometry.dispose();own.forEach(x=>x.dispose());rig.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[move]);
  useEffect(()=>{api.current?.speed(speed);},[speed]);
@@ -187,37 +286,80 @@ export default function SkillMoveViewer({move,onClose}:{move:SkillMove;onClose:(
  };
  useEffect(()=>{root.current?.focus({preventScroll:true});},[]);
  const cur=steps[step];
+ const [menu,setMenu]=useState<string|null>(null);
+ const pick=(v:View)=>{setView(v);api.current?.view(v);};
+ const foot=(v:-1|1)=>{setSide(v);api.current?.side(v);};
+ // Controls live INSIDE the 3D frame (owner, Nov 26 2026: "move all the btns into the viewer area ... combine many into
+ // dropdowns"): a top row with Close, a bottom bar with Play/Pause/Replay, the timeline, the step arrows and three menus
+ // (Speed, View, More: foot + defender + ball path + start over). Only the controls take pointer events: drags, pinch and
+ // wheel on the rest of the frame still reach the canvas. The default framing is fitted to the frame minus these two rows.
+ const playLabel=playing?'Pause':ended?'Replay':'Play';
  return <div ref={root} className={s.viewer} tabIndex={-1} onKeyDown={key} role="group" aria-label={`${spec.label} in 3D`} data-move-viewer="">
-  <div ref={host} className={s.stage}>{failed&&<p className={s.fail}>The 3D view could not start on this device. The steps below show every part of the move.</p>}</div>
+  <div ref={host} className={s.stage}>
+   {failed&&<p className={s.fail}>The 3D view could not start on this device. The steps below show every part of the move.</p>}
+   <div className={s.top} data-top="">
+    <button type="button" className={s.icon} onClick={onClose} aria-label="Close the 3D view" data-ctl="close"><Ico d="M6 6l12 12M18 6L6 18"/></button>
+   </div>
+   <div className={s.bar} data-bar="">
+    <button type="button" className={`${s.icon} ${s.play}`} onClick={()=>api.current?.toggle()} aria-label={playLabel} data-ctl="play">
+     {playing?<Ico d="M8 5v14M16 5v14" w={3.4}/>:ended?<Ico d="M5 12a7 7 0 1 0 2.1-5M5 4v4h4"/>:<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>}
+    </button>
+    <div className={s.stepper} role="group" aria-label="Steps">
+     <button type="button" className={s.icon} onClick={()=>go(step-1)} disabled={step===0} aria-label="Previous step" data-ctl="prev"><Ico d="M15 5l-7 7 7 7"/></button>
+     <span className={s.count} aria-hidden="true">{step+1}/{steps.length}</span>
+     <button type="button" className={s.icon} onClick={()=>go(step+1)} disabled={step===steps.length-1} aria-label="Next step" data-ctl="next"><Ico d="M9 5l7 7-7 7"/></button>
+    </div>
+    <div className={s.scrubBox}>
+     <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label="Move timeline" aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
+     <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} style={{left:`${x.p*100}%`}}/>)}</div>
+    </div>
+    <div className={s.menus}>
+     <Menu id="speed" open={menu} setOpen={setMenu} label={`Speed ${speed}×`} btn={<>{speed}×<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:`${v}×${v===1?' (match speed)':''}`,on:speed===v,act:()=>setSpeed(v)}))}]}/>
+     <Menu id="view" open={menu} setOpen={setMenu} label={`Camera view ${VIEWS.find(v=>v.id===view)?.label}`} btn={<>{VIEWS.find(v=>v.id===view)?.label}<Chev/></>} sections={[{items:VIEWS.map(v=>({ctl:`view-${v.id}`,label:v.label,on:view===v.id,act:()=>pick(v.id)}))}]}/>
+     <Menu id="more" open={menu} setOpen={setMenu} label="More options" icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
+      {title:'Kicking foot',items:([[1,'Right foot'],[-1,'Left foot']] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
+      {title:'Show',items:[{ctl:'defender',label:'Defender',on:defender,check:true,act:()=>{setDefender(!defender);api.current?.defender(!defender);}},{ctl:'feet',label:'Foot paths',on:feet,check:true,act:()=>{setFeet(!feet);api.current?.feet(!feet);}},{ctl:'trail',label:'Ball path',on:trail,check:true,act:()=>{setTrail(!trail);api.current?.trail(!trail);}}]},
+      {items:[{ctl:'replay',label:'Start over',act:()=>api.current?.replay()}]}]}/>
+    </div>
+   </div>
+  </div>
   <p className={s.caption} aria-live="polite" data-step-caption=""><strong>{step+1}/{steps.length} · {cur.name}.</strong> {cur.say}</p>
-  <div className={s.scrubRow}>
-   <button type="button" className={s.btnMain} onClick={()=>api.current?.toggle()} aria-label={playing?'Pause':'Play'} data-ctl="play">{playing?'Pause':ended?'Play again':'Play'}</button>
-   <div className={s.scrubBox}>
-    <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label="Move timeline" aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
-    <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} style={{left:`${x.p*100}%`}}/>)}</div>
-   </div>
-  </div>
-  <div className={s.controls}>
-   <div className={s.group} role="group" aria-label="Steps">
-    <button type="button" className={s.btn} onClick={()=>go(step-1)} disabled={step===0} data-ctl="prev">Previous step</button>
-    <button type="button" className={s.btn} onClick={()=>go(step+1)} disabled={step===steps.length-1} data-ctl="next">Next step</button>
-   </div>
-   <div className={s.group} role="group" aria-label="Speed">
-    {SPEEDS.map(v=><button key={v} type="button" className={s.btn} aria-pressed={speed===v} onClick={()=>setSpeed(v)} data-ctl={`speed-${v}`}>{v===1?'1×':`${v}×`}</button>)}
-   </div>
-   <div className={s.group} role="group" aria-label="Camera">
-    {VIEWS.map(v=><button key={v.id} type="button" className={s.btn} aria-pressed={view===v.id} onClick={()=>{setView(v.id);api.current?.view(v.id);}} data-ctl={`view-${v.id}`}>{v.label}</button>)}
-   </div>
-   <div className={s.group} role="group" aria-label="Foot">
-    {([[1,'Right foot'],[-1,'Left foot']] as const).map(([v,l])=><button key={v} type="button" className={s.btn} aria-pressed={side===v} onClick={()=>{setSide(v);api.current?.side(v);}} data-ctl={`foot-${v}`}>{l}</button>)}
-   </div>
-   <div className={s.group} role="group" aria-label="Show">
-    <button type="button" className={s.btn} aria-pressed={defender} onClick={()=>{setDefender(!defender);api.current?.defender(!defender);}} data-ctl="defender">Defender</button>
-    <button type="button" className={s.btn} aria-pressed={trail} onClick={()=>{setTrail(!trail);api.current?.trail(!trail);}} data-ctl="trail">Ball path</button>
-    <button type="button" className={s.btn} onClick={()=>api.current?.replay()} data-ctl="replay">Replay</button>
-    <button type="button" className={s.btn} onClick={onClose} data-ctl="close">Close 3D</button>
-   </div>
-  </div>
-  <p className={s.note}>{own?'This is your own player from the island.':'Make your own player on the island and it shows up here.'} Keys: Space plays, ← → step, [ ] speed, R replays.</p>
+  <p className={s.note}>{own?'This is your own player from the island.':'Make your own player on the island and it shows up here.'} Arrows: solid gold is the right foot, dashed mint the left, cream the ball. Drag to turn the camera, pinch or scroll to zoom.<span className={s.keys}> Keys: Space plays, ← → step, [ ] speed, R replays.</span></p>
+ </div>;
+}
+
+function Ico({d,w=2.4}:{d:string;w?:number}){return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"/></svg>;}
+function Chev(){return <svg className={s.chev} viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"/></svg>;}
+type Item={ctl:string;label:string;on?:boolean;check?:boolean;act:()=>void};
+/** A menu button + a menu that opens upward (one open at a time): arrows / Home / End move, Enter or Space picks, Escape and a
+ *  click outside close it and focus returns to the button. Radio items close the menu; toggles keep it open. */
+function Menu({id,open,setOpen,label,btn,icon,sections}:{id:string;open:string|null;setOpen:(v:string|null)=>void;label:string;btn:React.ReactNode;icon?:boolean;sections:{title?:string;items:Item[]}[]}){
+ const wrap=useRef<HTMLDivElement>(null),b=useRef<HTMLButtonElement>(null),on=open===id,first=useRef<'first'|'last'|null>(null);
+ const items=()=>[...(wrap.current?.querySelectorAll<HTMLButtonElement>('[role^=menuitem]')??[])];
+ useEffect(()=>{
+  if(!on)return;const all=items();const k=first.current==='last'?all.length-1:first.current==='first'?0:Math.max(0,all.findIndex(x=>x.getAttribute('aria-checked')==='true'));first.current=null;all[k]?.focus({preventScroll:true});
+  const out=(e:PointerEvent)=>{if(!wrap.current?.contains(e.target as Node))setOpen(null);};document.addEventListener('pointerdown',out);return()=>document.removeEventListener('pointerdown',out);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[on]);
+ const close=()=>{setOpen(null);b.current?.focus({preventScroll:true});};
+ const onKey=(e:React.KeyboardEvent)=>{
+  if(!on){if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();e.stopPropagation();first.current=e.key==='ArrowUp'?'last':'first';setOpen(id);}return;}
+  e.stopPropagation();
+  if(e.key==='Escape'){e.preventDefault();close();return;}
+  if(e.key==='Tab'){setOpen(null);return;}
+  const all=items(),i=all.indexOf(document.activeElement as HTMLButtonElement);
+  const to=e.key==='ArrowDown'?(i+1)%all.length:e.key==='ArrowUp'?(i-1+all.length)%all.length:e.key==='Home'?0:e.key==='End'?all.length-1:-1;
+  if(to>=0){e.preventDefault();all[to]?.focus();}
+ };
+ return <div ref={wrap} className={s.menuWrap} onKeyDown={onKey}>
+  <button ref={b} type="button" className={icon?s.icon:s.menuBtn} aria-haspopup="menu" aria-expanded={on} aria-controls={`mv-${id}`} aria-label={label} onClick={()=>setOpen(on?null:id)} data-ctl={`menu-${id}`}>{btn}</button>
+  {on&&<div id={`mv-${id}`} className={s.menu} role="menu" aria-label={label}>
+   {sections.map((g,gi)=><div key={gi} role="group" aria-label={g.title} className={s.menuGroup}>
+    {g.title&&<p className={s.menuTitle} aria-hidden="true">{g.title}</p>}
+    {g.items.map(x=><button key={x.ctl} type="button" tabIndex={-1} role={x.on===undefined?'menuitem':x.check?'menuitemcheckbox':'menuitemradio'} aria-checked={x.on===undefined?undefined:x.on} className={s.item}
+     onClick={()=>{x.act();if(!x.check)close();}} data-ctl={x.ctl}>
+     <span className={s.mark} aria-hidden="true">{x.on&&<Ico d="M5 12.5l4.5 4.5L19 7"/>}</span>{x.label}</button>)}
+   </div>)}
+  </div>}
  </div>;
 }
