@@ -4,6 +4,8 @@ import m from '@/components/site/moves/moves.module.css';
 import {Bullets,GuideIntro,LinkList,PlayEnd,Section,type Fact} from '@/lib/site/GuideParts';
 import {guideCrumbs} from '@/lib/site/guides';
 import {LIBRARY_PATH} from '@/lib/site/libraryPath';
+import RailNav from '@/components/site/shell/RailNav';
+import {pageRail,sec} from '@/lib/site/railNavMore';
 import {PLAY_PATH,articleLd,pageMeta} from '@/lib/site/seo';
 import {movePageBySlug,moveSteps} from '@/lib/site/skillMovePages';
 import {SITE_UPDATED} from '@/lib/site/updated';
@@ -33,10 +35,12 @@ function DrillDiagram(){
 export default function CruyffTurnPage(){
  const steps=moveSteps(page);
  const crumbs=guideCrumbs({name:page.name,path:page.path});
+ // the side nav every internal page has (owner, Nov 20 and Nov 26 2026): Back, Overview, then this page's sections in page order
+ const rail=pageRail('Cruyff turn: on this page',{href:LIBRARY_PATH,name:'Library'},[sec('watch','See it in 3D'),sec('steps','Step by step'),sec('when','When to use it'),sec('mistakes','Mistakes'),sec('drill','Practice drill'),sec('history','History'),sec('related','Keep learning'),sec('try','Try it')]);
  const facts:Fact[]=[{icon:'steps',label:'Steps',value:`${steps.length} steps`,href:'#steps'},{icon:'tag',label:'Made famous by',value:page.facts.who,href:'#history'},{icon:'link',label:'Touch',value:page.facts.foot},{icon:'diagram',label:'Use it when',value:page.facts.best,href:'#when'}];
  return <>
   <JsonLd data={articleLd({headline:page.title,path:page.path,description:page.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${page.name} (soccer skill move)`,teaches:page.answer})}/>
-  <GuideIntro crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:'Try it in the game'},library:{href:LIBRARY_PATH,name:'Everything in the Library'}}}/>
+  <GuideIntro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:'Try it in the game'},library:{href:LIBRARY_PATH,name:'Everything in the Library'}}}/>
   <Section id="watch" title="Watch the Cruyff turn in 3D">
    <MoveViewerLauncher move={page.move} poster={page.poster} alt={page.poster.alt}/>
   </Section>
