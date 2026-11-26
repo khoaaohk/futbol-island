@@ -50,7 +50,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender presses you close from the front.','un defensa te presiona de cerca por delante.']},
  {slug:'elastico',move:'elastico',name:'Elastico',es:'Elástica',level:'advanced',group:'tricks',status:'later',note:'history needs a citable source (Echigo / Rivelino)',
   use:['a defender leans one way and you want the other.','un defensa se inclina hacia un lado y tú quieres el otro.']},
- {slug:'outside-cut',move:'outsideCut',name:'Outside cut',es:'Recorte hacia fuera',level:'intermediate',group:'cuts',status:'later',
+ {slug:'outside-cut',move:'outsideCut',name:'Outside cut',es:'Recorte hacia fuera',level:'intermediate',group:'cuts',status:'built',
   use:['a defender shows you inside and the wing is open.','un defensa te deja el centro y la banda está libre.']},
  {slug:'stop-and-go',move:null,name:'Stop and go',es:'Pausa y arranque',level:'beginner',group:'mastery',status:'rig',note:'needs keyframes (rig work)',
   use:['a defender runs with you and slows when you slow.','un defensa corre contigo y frena cuando frenas.']},
@@ -324,8 +324,38 @@ const nutmeg:MovePage={
   where:'Walk into the arcade on the island and play Breakaway Run. When a defender stands square with their feet apart, tap the skill button just before you reach them.'},
  poster:{src:'/moves/nutmeg/poster.webp',width:1280,height:800,alt:'A bean player slides the ball through a defender’s feet in a nutmeg'},
 };
+// Batch C (Nov 26 2026): outside cut (after the croqueta / roulette / elastico block in catalog order).
+const outsideCut:MovePage={
+ slug:'outside-cut',move:'outsideCut',path:`${MOVES_HUB_PATH}/outside-cut`,name:'Outside cut',
+ title:'How to Do an Outside Cut: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do an outside cut',
+ desc:'The outside cut for kids: bring your foot inside the ball, push it away with the outside of your boot and burst into space. Five steps and a drill.',
+ answer:'To do an outside cut, bring your kicking foot to the inside of the ball with your toe pointed down, then push the ball away from the defender with the outside of your foot. Lean the same way, push off and sprint after it. It is the mirror of the inside cut: the inside cut takes the ball across your body, the outside cut takes it away from your body, to the side of your kicking foot.',
+ facts:{who:'',foot:'Outside of the foot',best:'A defender closes you from the inside'},
+ when:{intro:'Use the outside cut when a defender comes at you from your inside, the side of your other foot, and the open space is on the side of your kicking foot. Because you never reach round the ball, it is one quick touch, and your body ends up between the defender and the ball.',
+  items:['A defender runs in from the middle to close you down, and the wing beside you is empty. Cut it out to the wing.','A defender reaches in for the ball from your inside. Push it away from the reaching foot with the outside of yours.','You have just done an inside cut, and the defender expects another. Cut the other way with the outside.','You want to stay on your strong foot: the outside cut keeps the ball on that side, ready to cross or shoot.','Do not use it when the defender is already on your outside: you would push the ball straight to them. Then cut inside instead, with the inside of your foot.']},
+ mistakes:['Using the inside of the foot. The outside cut is struck with the little-toe side of the boot, toe pointed down and turned in, or the ball goes the wrong way.','Pushing it too far. One firm touch of a few steps, not a long kick: the ball must stay yours.','Not leaning. If your body stays upright and still, the defender just follows. Lean low and push off after the ball.','Cutting too late. If the defender can already touch the ball, it is too late. Cut just before they arrive.','Never using the inside cut. A defender who only ever sees the outside cut will wait for it. Learn both and mix them.'],
+ drill:{name:'Out to the wing gate',setup:'A cone gate sits on the right, about 12 yards ahead. A partner without a ball starts on your left, a few yards ahead of you. You start in the middle with a ball.',
+  steps:['Dribble straight up the field. Your partner jogs in from the left to close down the middle.','When your partner is two big steps away, bring your right foot inside the ball and push it to the right with the outside of your boot.','Lean, push off and dribble through the gate before your partner can turn round.','Do five, then put the gate on the left and the partner on the right, and cut with the outside of your left foot.'],
+  coach:'Watch the boot at the touch: toe pointed down, little toe on the ball. If the laces or the inside touch it, slow it down and try again.',
+  map:{cones:[[198,48],[238,48]],defenders:[[70,148]],player:[150,198],ball:[150,184],
+   paths:[{d:'M150 180 L150 132',kind:'dribble'},{d:'M82 140 L126 118',kind:'fake'},{d:'M154 128 C176 106 200 82 216 62',kind:'move',head:'M206 64 L218 56 L218 72'}],
+   labels:[{x:190,y:36,t:'Wing gate',big:true},{x:30,y:176,t:'Partner',big:true},{x:14,y:110,t:'Partner closes'},{x:14,y:126,t:'the middle'},{x:200,y:128,t:'Outside cut,'},{x:200,y:144,t:'go wide'}],
+   alt:'Drill set-up: a gate on the right, the player with a ball in the middle and a partner coming in from the left. The player dribbles up and cuts the ball to the right with the outside of the right foot, through the gate.'}},
+ history:[],sources:[],
+ links:[
+  {path:'/learn/soccer-skill-moves/inside-cut',name:'How to do an inside cut',line:'The same idea the other way: the inside of the foot takes it across your body.'},
+  {path:'/learn/soccer-terms/shielding',name:'What is shielding?',line:'Keeping your body between the defender and the ball, like after an outside cut.'},
+  {path:'/learn/soccer-terms/width',name:'What is width?',line:'Why the open space on the wing is worth cutting into.'},
+  {path:'/learn/soccer-terms/weak-foot',name:'What is your weak foot?',line:'Practise the outside cut with both feet.'},
+  {path:'/learn/soccer-drills/gates-dribbling',name:'Gates dribbling drill',line:'Lots of quick cuts through small gates, both ways.'},
+ ],
+ play:{line:'On Futbol Island the island’s players use the outside cut in live matches: about half their cuts are taken with the outside of the foot.',
+  where:'Join a live game on one of the island’s pitches and watch the dribblers when a defender comes in from the middle: they push the ball out wide with the outside of the foot and race after it. Spot it, then try the same turn with the stick.'},
+ poster:{src:'/moves/outside-cut/poster.webp',width:1280,height:800,alt:'A bean player pushes the ball away with the outside of the foot in an outside cut'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,fakeShot,nutmeg].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,fakeShot,nutmeg,outsideCut].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

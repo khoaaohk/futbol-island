@@ -406,7 +406,14 @@ const MOVES:Record<SkillMove,MoveDef>={
   outsideCut:{
     spec:{label:'Outside cut',group:'dribble',seconds:1,phases:[.18,.44,.6],contacts:[{p:.4,leg:'s',surface:'outside'}],priority:1,ball:true,
       teach:'Push it away with the outside of your foot and go with it: your body stays between the defender and the ball.',
-      trigger:'A dribbler with space on the side of the ball away from the defender.'},
+      trigger:'A dribbler with space on the side of the ball away from the defender.',
+      steps:[
+        {p:0,name:'Dribble and look',say:'Run with the ball in front of you, head up. The defender is coming from your inside; the open space is on your outside.',show:.06},
+        {p:.1,name:'Foot inside the ball',say:'Lift your kicking foot and bring it to the inside of the ball, toe pointed down and turned in a little.',show:.26},
+        {p:.34,name:'Push it out',say:'Push the ball away from the defender with the outside of your foot, the little-toe side of your boot.',show:.41},
+        {p:.48,name:'Lean and push off',say:'Lean the way the ball went and push off your standing foot. Your body is now between the defender and the ball.',show:.58},
+        {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space before the defender can turn round.',show:.86},
+      ]},
     hold:[0,1,.5,1,.52,-1,.6,-1,.64,0],
     s:{w:[.08,0,.14,1,.58,1,.66,0],x:[.14,.12,.26,-.02,.4,PIN,.5,.3],z:[.14,0,.26,.34,.4,PIN,.5,.58],lift:[.14,0,.26,.1,.4,PIN,.46,.06,.52,0],toe:[.14,0,.26,.2,.4,.3,.52,0],
       // (Feet) toe in and down, inside edge up: the outside of the boot carries the ball away
@@ -736,6 +743,9 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.
   nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.3,.07,1.62,PI,'set'],[.66,.06,1.55,PI,'set'],[.8,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
+  // comes from the inside (the other foot's side) to close the middle and reaches for the ball; the outside of the foot pushes
+  // it away from the reach, to the open side; stuck on the reaching leg, the defender turns late and chases behind.
+  outsideCut:{keys:[[0,-.55,1.7,PI-.45,'set'],[.25,-.5,1.3,PI-.45,'set'],[.38,-.48,1.2,PI-.5,'lunge'],[.5,-.48,1.2,PI-.5,'lunge'],[.62,-.4,1.15,PI-.9,'set'],[.8,-.15,1.1,PI-1.4,'chase'],[1,.2,1.05,PI-1.5,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};

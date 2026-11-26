@@ -296,4 +296,37 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   play:{line:'En Futbol Island los jugadores de la isla le hacen un caño a un defensa que se les planta de frente en los partidos en vivo, y en Breakaway Run el caño es el regate que supera al defensa con los pies abiertos.',
    where:'Entra en la sala de juegos de la isla y juega a Breakaway Run. Cuando un defensa se planta de frente con los pies abiertos, toca el botón de regate justo antes de llegar a él.'},
   posterAlt:'Un jugador frijol pasa el balón entre los pies de un defensa en un caño'},
+ // Batch C (Nov 26 2026): outside cut. Name: "recorte hacia fuera" (the catalog's name, the pair of batch A's "recorte hacia
+ // dentro"); the answer adds "recorte con el exterior", how coaches often say it. Body text: "parte de afuera" like the site.
+ 'outside-cut':{
+  name:'Recorte hacia fuera',
+  title:'Cómo hacer el recorte hacia fuera: regate para niños en 3D',
+  h1:'Cómo hacer el recorte hacia fuera',
+  desc:'El recorte hacia fuera para niños: lleva el pie al lado de adentro del balón, empújalo con el exterior de la bota y arranca. Cinco pasos y un ejercicio.',
+  answer:'Para hacer el recorte hacia fuera (o recorte con el exterior), lleva el pie de tocar al lado de adentro del balón, con la punta hacia abajo, y empuja el balón lejos del defensa con la parte de afuera del pie. Inclínate hacia el mismo lado, empuja con el pie de apoyo y corre detrás del balón. Es el espejo del recorte hacia dentro: el recorte hacia dentro cruza el balón por delante de tu cuerpo; el recorte hacia fuera lo aleja de tu cuerpo, hacia el lado del pie con el que tocas.',
+  facts:{who:'',foot:'Exterior del pie',best:'Un defensa te cierra por dentro'},
+  steps:[
+   {name:'Conduce y mira',say:'Corre con el balón delante, con la cabeza levantada. El defensa viene por tu lado de adentro; el espacio libre está por fuera.'},
+   {name:'Pie por dentro del balón',say:'Levanta el pie de tocar y llévalo al lado de adentro del balón, con la punta hacia abajo y un poco girada hacia dentro.'},
+   {name:'Empújalo hacia fuera',say:'Empuja el balón lejos del defensa con la parte de afuera del pie, el lado del dedo pequeño de la bota.'},
+   {name:'Inclínate y arranca',say:'Inclínate hacia donde fue el balón y empuja con el pie de apoyo. Ahora tu cuerpo queda entre el defensa y el balón.'},
+   {name:'Acelera',say:'Corre rápido detrás del balón hacia el espacio libre antes de que el defensa se pueda dar la vuelta.'}],
+  when:{intro:'Usa el recorte hacia fuera cuando un defensa te sale por dentro, por el lado de tu otro pie, y el espacio libre está del lado del pie con el que tocas. Como nunca rodeas el balón, es un solo toque rápido, y tu cuerpo termina entre el defensa y el balón.',
+   items:['Un defensa viene desde el centro para cerrarte y la banda a tu lado está vacía. Recórtalo hacia la banda.','Un defensa estira la pierna por dentro para llegar al balón. Aléjalo de ese pie con el exterior del tuyo.','Acabas de hacer un recorte hacia dentro y el defensa espera otro. Recorta hacia el otro lado con el exterior.','Quieres seguir con tu pierna buena: el recorte hacia fuera deja el balón en ese lado, listo para centrar o patear.','No lo uses si el defensa ya está por fuera de ti: le darías el balón. Entonces recorta hacia dentro, con la parte de adentro del pie.']},
+  mistakes:['Usar la parte de adentro del pie. El recorte hacia fuera se hace con el lado del dedo pequeño, con la punta hacia abajo y girada hacia dentro, o el balón sale hacia el lado equivocado.','Empujarlo demasiado lejos. Un toque firme de pocos pasos, no un pelotazo: el balón tiene que seguir siendo tuyo.','No inclinarte. Si el cuerpo se queda recto y quieto, el defensa te sigue sin problema. Agáchate y arranca detrás del balón.','Recortar demasiado tarde. Si el defensa ya puede tocar el balón, llegaste tarde. Recorta justo antes de que llegue.','No usar nunca el recorte hacia dentro. Un defensa que solo ve recortes hacia fuera los espera. Aprende los dos y mézclalos.'],
+  drill:{name:'Hacia la puerta de la banda',setup:'Una puerta de conos a la derecha, a unos 12 metros por delante. Un compañero sin balón empieza a tu izquierda, unos metros por delante. Tú empiezas en el centro con un balón.',
+   steps:['Conduce recto hacia delante. Tu compañero entra trotando desde la izquierda para cerrarte el centro.','Cuando tu compañero esté a dos pasos largos, lleva el pie derecho por dentro del balón y empújalo hacia la derecha con el exterior de la bota.','Inclínate, arranca y pasa por la puerta antes de que tu compañero se dé la vuelta.','Haz cinco y después pon la puerta a la izquierda y al compañero a la derecha, y recorta con el exterior del pie izquierdo.'],
+   coach:'Mira la bota en el toque: punta hacia abajo y el dedo pequeño sobre el balón. Si toca con el empeine o con la parte de adentro, hazlo más despacio y vuelve a probar.',
+   labels:['Puerta de banda','Compañero','El compañero','cierra el centro','Recorta hacia fuera,','sal abierto'],
+   alt:'Montaje del ejercicio: una puerta a la derecha, el jugador con balón en el centro y un compañero que entra desde la izquierda. El jugador conduce hacia arriba y recorta el balón hacia la derecha con el exterior del pie derecho, por la puerta.'},
+  history:[],sources:[],
+  links:[
+   {path:'/learn/soccer-skill-moves/inside-cut',name:'Cómo hacer el recorte hacia dentro',line:'La misma idea hacia el otro lado: la parte de adentro del pie cruza el balón por delante de tu cuerpo.'},
+   {path:'/learn/soccer-terms/shielding',name:'¿Qué es proteger el balón?',line:'Dejar tu cuerpo entre el defensa y el balón, como después de un recorte hacia fuera.'},
+   {path:'/learn/soccer-terms/width',name:'¿Qué es la amplitud?',line:'Por qué vale la pena recortar hacia el espacio libre de la banda.'},
+   {path:'/learn/soccer-terms/weak-foot',name:'¿Qué es la pierna menos hábil?',line:'Practica el recorte hacia fuera con los dos pies.'},
+   {path:'/learn/soccer-drills/gates-dribbling',name:'Ejercicio: regate por las puertas',line:'Muchos recortes rápidos por puertas pequeñas, hacia los dos lados.'}],
+  play:{line:'En Futbol Island los jugadores de la isla usan el recorte hacia fuera en los partidos en vivo: más o menos la mitad de sus recortes son con el exterior del pie.',
+   where:'Únete a un partido en vivo en una de las canchas de la isla y mira a los que conducen cuando un defensa les sale desde el centro: empujan el balón hacia la banda con el exterior del pie y corren detrás. Fíjate bien y después prueba el mismo giro con el stick.'},
+  posterAlt:'Un jugador frijol empuja el balón hacia fuera con el exterior del pie en un recorte hacia fuera'},
 };
