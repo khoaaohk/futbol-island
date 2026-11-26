@@ -46,7 +46,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['a defender opens their legs as they reach for the ball.','un defensa abre las piernas al ir por el balón.']},
  {slug:'croqueta',move:'croqueta',name:'Croqueta',es:'Croqueta',level:'intermediate',group:'mastery',status:'built',
   use:['two defenders close the gap in front of you.','dos defensas cierran el hueco delante de ti.']},
- {slug:'roulette',move:'roulette',name:'Roulette',es:'Ruleta',level:'advanced',group:'turns',status:'later',
+ {slug:'roulette',move:'roulette',name:'Roulette',es:'Ruleta',level:'advanced',group:'turns',status:'built',
   use:['a defender presses you close from the front.','un defensa te presiona de cerca por delante.']},
  {slug:'elastico',move:'elastico',name:'Elastico',es:'Elástica',level:'advanced',group:'tricks',status:'later',note:'history needs a citable source (Echigo / Rivelino)',
   use:['a defender leans one way and you want the other.','un defensa se inclina hacia un lado y tú quieres el otro.']},
@@ -294,7 +294,37 @@ const croqueta:MovePage={
   where:'Walk into the arcade on the island and play Breakaway Run. In the later stages two defenders stand side by side to close the gap: tap the skill button just before you reach them and your player slides the ball through.'},
  poster:{src:'/moves/croqueta/poster.webp',width:1280,height:800,alt:'A bean player slides the ball from the inside of one foot to the other in la croqueta'},
 };
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+const roulette:MovePage={
+ slug:'roulette',move:'roulette',path:`${MOVES_HUB_PATH}/roulette`,name:'Roulette',
+ title:'How to Do the Roulette: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do the roulette',
+ desc:'The roulette for kids: sole on the ball, spin with your back to the defender, roll it on with your other sole and go past. Six steps, a 3D player and a drill.',
+ answer:'To do the roulette, put the sole of your kicking foot on the ball and roll it as you start to spin. Halfway round, with your back to the defender, your other sole takes over and rolls the ball on as you finish the full circle. You come out facing forward again, on the other side of the defender, with your body between them and the ball all the way round.',
+ facts:{who:'Diego Maradona, Zinedine Zidane',foot:'Sole of both feet',best:'A defender presses you close'},
+ when:{intro:'Use the roulette when a defender presses you close from the front and you want to go past them, not away from them. It is an advanced move, so learn the drag-back and the Cruyff turn first, and practise rolling the ball with your sole. Every great roulette started as a slow, wobbly one, so take your time.',
+  items:['A defender closes you down from the front and stabs a foot at the ball. Spin round the tackle and go on.','A defender comes at you a little from one side. Spin away from that side, so your back is between them and the ball.','You want to keep going forward. A drag-back or a Cruyff turn sends you back the way you came; the roulette spins you all the way round and on, past the defender.','In tight spaces, like futsal or a crowded midfield, when there is no room to knock the ball past and run.','Do not use it when a second player is close behind you or on the side you spin toward. For a moment you cannot see, and you spin straight into them. Look over your shoulder first.']},
+ mistakes:['Spinning on flat feet or straight legs. You turn slowly and wobble. Stay on the front of your feet, knees bent, low over the ball.','Kicking the ball with the sole. Rest the sole on top and roll it, so the ball stays close and keeps turning with you.','Spinning away from the ball. Your feet should stay right next to it the whole way round, or the defender just steps in and takes it.','Not looking before you spin. Halfway round you cannot see the pitch, so check what is behind you before you start.','Doing it when the defender is still far away. They wait for you to finish the spin. Do it when they come in close to tackle.'],
+ drill:{name:'Spin past the partner',setup:'A partner with no ball stands in the middle. Put a cone gate about 5 yards behind them. You start 10 yards in front of your partner with a ball.',
+  steps:['Walk the ball to your partner, then do a slow roulette: sole on top, spin, other sole, finish facing forward.','Dribble on through the gate behind your partner.','When the spin feels smooth, jog at your partner. They step in and reach for the ball as you arrive.','Spin to one side, then the other: do five each way.'],
+  coach:'Watch the feet during the spin. If they stay right beside the ball, the player keeps it; if the ball drifts away, slow the spin down.',
+  map:{cones:[[124,38],[176,38]],defenders:[[150,108]],player:[150,204],ball:[150,190],
+   paths:[{d:'M150 186 L150 146',kind:'dribble'},{d:'M150 120 L150 132',kind:'fake'},{d:'M150 144 C166 152 186 140 180 124 C176 112 168 104 162 92 L158 58',kind:'move',head:'M151 70 L158 56 L165 70'}],
+   labels:[{x:188,y:42,t:'Gate',big:true},{x:94,y:112,t:'Partner',big:true},{x:166,y:208,t:'Start',big:true},{x:196,y:138,t:'Spin round,'},{x:196,y:154,t:'then go'}],
+   alt:'Drill set-up: a partner in the middle and a cone gate behind them. The player dribbles up to the partner, spins round in a roulette on one side and dribbles through the gate.'}},
+ history:['Nobody knows for sure where the roulette started. It has many names, among them the Marseille turn, the 360, the spin and the double drag-back. The French striker Yves Mariot made it popular in Europe in the 1970s.','Two of the best-known players to use it were Diego Maradona of Argentina and Zinedine Zidane of France, so it is also called the Maradona turn or the Zidane turn. When he was running fast, Zidane sometimes did the first part with the inside of his foot instead of the sole.'],
+ sources:[{name:'Wikipedia: Marseille turn',url:'https://en.wikipedia.org/wiki/Marseille_turn'}],
+ links:[
+  {path:'/learn/soccer-skill-moves/drag-back',name:'How to do the drag-back',line:'The first sole touch of the roulette, as a beginner move on its own.'},
+  {path:'/learn/soccer-skill-moves/cruyff-turn',name:'How to do the Cruyff turn',line:'A beginner turn that goes away from the defender instead of past.'},
+  {path:'/learn/soccer-terms/shielding',name:'What is shielding?',line:'Keeping your body between the defender and the ball, as in the spin.'},
+  {path:'/learn/soccer-terms/scanning',name:'What is scanning?',line:'Looking over your shoulder before you spin.'},
+  {path:'/learn/soccer-drills/turn-and-go',name:'Turn and go drill',line:'Practise sharp turns and the burst away.'},
+ ],
+ play:{line:'On Futbol Island your player spins a roulette in Breakaway Run to beat a defender who rushes in, and the island’s players use it in futsal matches when a defender closes them down.',
+  where:'Walk into the arcade on the island and play Breakaway Run. From stage 3 a presser runs at you: tap the skill button just before they reach you and your player spins round them.'},
+ poster:{src:'/moves/roulette/poster.webp',width:1280,height:800,alt:'A bean player spins with the sole on the ball in a roulette'},
+};
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta,roulette].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;
