@@ -700,6 +700,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   let travelHeading=0,travelRate=0;
   let feetKick=0,feetKickNow=0; // (Feet, batch C) kick progress last frame and this one: the plant step's time to contact
   const footYaw=[0,0]; // (Feet, batch C) each boot's world heading, held while it is planted
+  /** This frame's boot heading relative to the body (one rule for the sole solve and the heel-toe pivot arm): a planted boot keeps
+   *  its WORLD heading while the body turns over it and gives at +-.7 rad of `target`; a free boot eases to `target` by `ease`. */
+  const bootLocalYaw=(index:number,target:number,planted:boolean,ease:number,reset:boolean)=>{
+    let local=footYaw[index]-yaw;local-=6.283185307179586*Math.round(local/6.283185307179586);
+    if(reset||!(local>-1.3&&local<1.3))return target;
+    return planted?Math.max(target-.7,Math.min(target+.7,local)):local+(target-local)*ease;
+  };
   const footLocked=[false,false],lockBlend=[0,0],lastFootZ=[0,0],staggerSide=seed%2?1:-1;
   // planted: the boot stood still on the pitch last frame (gait/brake lock or grounded at rest), so its
   // next move must start from there. liftOff: the running replant is a lift-off blend onto the swing curve.
@@ -1445,7 +1452,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(referenceShot>0)sampleMotionReference('shot',kick,referencePose,6);
     const crouch=(Math.max(defensive,motion?.keeper??0)*.07+readyBlend*.05)*P.crouch+compact*.025+backpedal*.02;
     const effort = amount*(1-.8*action)*(1-.35*receive);
-    const hipLead=M2?T.MathUtils.clamp(turn*BM.hipLead,-BM.hipLeadMax,BM.hipLeadMax)*amount*(1-action)*(1-receive):0;
+    // (Nov 26) The hips lead a turn only while travelling forwards. Turning out of a backpedal into a chase, the pelvis yaw swung
+    // the hip ~3 cm away from the boot being released, past the leg's reach: the whole boot popped 1-2 cm up in the lift-off
+    // frame (scripts/audit-motion-study.cjs retreat-chase, .021 against the .006 budget; live .005).
+    const hipLead=M2?T.MathUtils.clamp(turn*BM.hipLead,-BM.hipLeadMax,BM.hipLeadMax)*smooth((gaitFwd-.4)/.4)*amount*(1-action)*(1-receive):0;
     const lb=motion?.leanBoost??0,bank = (mathS[MS_roll]*(1+.6*lb)*mathW+T.MathUtils.clamp(turn*speed*.055*(1+.6*lb), -.18-.1*lb, .18+.1*lb)*(1-mathW))*effort;
     const coilAmplitude=(.11+.08*sprint)*(1-.6*shuffle)*(1-.7*backpedal)*effort;
     const coil=Math.sin(phase-.25)*coilAmplitude;
@@ -1787,7 +1797,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         const heel=-.38+.24*run,off=.5+.2*run;
         gaitToe=(stance?heel*(1-smooth(t/.22))+off*smooth((t-.55)/.45):off*(1-smooth(t/.4))+heel*smooth((t-.6)/.4))*feetGait;
         // Ankle = pivot + R(pitch)·(pivot → ankle): arm .12 m to the ball of the foot, −.06 m to the heel, sole .08 m below.
-        const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe);footY+=arm*sn-.08*vc;footZ+=.08*sn+arm*vc;
+        const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe),reach=(.08*sn+arm*vc)*P.legs;footY+=(arm*sn-.08*vc)*P.legs; // the boot is scaled with the leg
+        // (Nov 26) The arm points along the BOOT, which keeps its world heading while the body turns over it (up to .7 rad off the
+        // body's): along the body's heading the pivot slid up to 12 mm a frame in a cut (planted support drift, motion study).
+        const ly=bootLocalYaw(index,openingSide*opening*.25+side*(.045+.1*compact)+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
+        footX+=reach*Math.sin(ly);footZ+=reach*Math.cos(ly);
       }
       // Targets are yaw-aligned; solve in the pitched/rolled pelvis frame so soles stay on the pitch.
       footTarget.set(footX+side*.108,footY,footZ).applyQuaternion(inversePelvis);
@@ -1827,12 +1841,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         if(FEET){
           // A planted boot keeps its WORLD heading while the body turns over it (no spin on the spot; it gives at ±.7 rad);
           // a free boot eases to the travel direction. Then the authored foot yaw / roll of a skill move or reaction.
-          const target=soleYaw+feetCut;let local=footYaw[index]-yaw;local-=6.283185307179586*Math.round(local/6.283185307179586);
-          if(hardReset||!(local>-1.3&&local<1.3))local=target;
           // In the air the boot turns to its new line; a free boot on the grass only creeps there (never a spin on the spot).
           // An authored (reacting) boot follows the body at once: its yaw is the move's, even through a spin.
-          else if(lockWeight<.5)local+=(target-local)*Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW);
-          else local=Math.max(target-.7,Math.min(target+.7,local));
+          const local=bootLocalYaw(index,soleYaw+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
           footYaw[index]=yaw+local;soleYaw=local+reactYaw;
         }
         soleTarget.setFromEuler(soleEuler.set(solePitch,soleYaw,(freeAnkle?side*.055*swing*effort*smooth((shownFeet[index].y-.13)/.08):0)+reactRoll,'YXZ'));
