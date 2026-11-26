@@ -33,7 +33,7 @@ function load(file){
 const L=rel=>load(path.join(root,rel));
 const {renderToStaticMarkup}=require('react-dom/server'),React=require('react');
 const guides=L('lib/site/guides.ts'),rules=L('lib/site/rules.ts'),sizes=L('lib/site/sizes.ts'),terms=L('lib/site/terms.ts'),paths=L('lib/site/paths.ts');
-const PATHS=new Set(paths.sitePaths().map(p=>p.path)),A='app/(site)/learn',PAGES=guides.REFERENCE_PAGES;
+const PATHS=new Set([...paths.sitePaths().map(p=>p.path),...paths.NOINDEX_PATHS]),/* Nov 26 2026: like seo-links/seo-discovery, on-purpose noindex pages (cards, fish, skill moves while SKILL_MOVES_PUBLIC is false) are real link targets */A='app/(site)/learn',PAGES=guides.REFERENCE_PAGES;
 
 // ---- 1. registry, sitemap, metadata -------------------------------------------------------------------------------------------
 const WANT_RULES=['offside','throw-in','goal-kick','corner-kick','handball','fouls-and-free-kicks','penalty-kick','yellow-and-red-cards','back-pass-rule','build-out-line','kick-off','drop-ball','advantage','substitutions-and-game-length','heading-rules-for-kids','futsal-rules'];
