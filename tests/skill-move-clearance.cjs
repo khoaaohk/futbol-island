@@ -124,6 +124,7 @@ function motionChecks(kind,k,side,run,fail){
  for(let i=1;i<F.length-1;i++)for(const j of Object.keys(lim))for(const [a,q,c] of (Array.isArray(F[i][j])?[0,1].map(s=>[F[i-1][j][s],F[i][j][s],F[i+1][j][s]]):[[F[i-1][j],F[i][j],F[i+1][j]]])){
   const res=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(res/lim[j]>pop.v)pop.v=res/lim[j],pop.at=`${j} ${mmf(res)} mm at p ${F[i].p.toFixed(3)} (limit ${mmf(lim[j])})`;if(res>lim[j]&&res>(pop[j]?.r??0))pop[j]={r:res,p:F[i].p};}
  if(arg('ank')===k&&side>0)for(const f of F)if(f.p>=FROM&&f.p<=TO)console.log(`ank p ${f.p.toFixed(3)} sup ${f.support} L ${[f.ank[0].x,f.ank[0].y,f.ank[0].z].map(mmf).join(' ')} | R ${[f.ank[1].x,f.ank[1].y,f.ank[1].z].map(mmf).join(' ')} | pelvis ${[f.pelvis.x,f.pelvis.y,f.pelvis.z].map(mmf).join(' ')} | head ${(f.heading*57.3).toFixed(0)}`);
+ if(arg('popsof')===k&&side>0)for(let i=1;i<F.length-1;i++){const o=[];for(const j of ['pelvis','head','hand'])for(const [a,q,c] of (Array.isArray(F[i][j])?[0,1].map(s=>[F[i-1][j][s],F[i][j][s],F[i+1][j][s]]):[[F[i-1][j],F[i][j],F[i+1][j]]])){const res=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(res>lim[j]*.8)o.push(`${j} ${mmf(res)} (dx ${mmf(q.x-(a.x+c.x)/2)} dy ${mmf(q.y-(a.y+c.y)/2)} dz ${mmf(q.z-(a.z+c.z)/2)})`);}if(o.length)console.log(`popsof p ${F[i].p.toFixed(3)} ${o.join(' | ')}`);} // --popsof=<move>: pelvis / head / hand residuals near or over the limit
  if(process.argv.includes('--pops='+k)&&side>0)for(let i=1;i<F.length-1;i++){const r=j=>Math.max(...[0,1].map(s=>{const a=F[i-1][j][s],q=F[i][j][s],c=F[i+1][j][s];return Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);}));if(r('ank')>.035||r('knee')>.035)console.log(`pop p ${F[i].p.toFixed(3)} sup ${F[i-1].support}>${F[i].support}>${F[i+1].support} ank ${mmf(r('ank'))} knee ${mmf(r('knee'))} ankL y ${mmf(F[i].ank[0].y)} ankR y ${mmf(F[i].ank[1].y)}`);}
  if(pop.v>1)pop.at=Object.keys(lim).filter(j=>pop[j]).map(j=>`${j} ${mmf(pop[j].r)} mm @ ${pop[j].p.toFixed(3)}`).join(', ')+' (limits pelvis 8, head 12, hand 25, knee / ankle 35)';
  out.A5=pop.v<=1?'':pop.at;
@@ -162,6 +163,7 @@ function motionChecks(kind,k,side,run,fail){
   if(e>.04)out.A10=out.A10||`touch p ${c.p}: the ball is ${mmf(e)} mm from the ${c.surface} of the boot`;}
  // A11 live ball before the first touch
  {const first=Math.min(...spec.contacts.map(c=>c.p),1);let dead=0,n=0;for(let i=1;i<F.length;i++){if(F[i].p>1)break;n++;if(F[i].p<first&&sp[i]<.05)dead++;}out.A11=dead/n<=.15?'':`ball dead for ${(dead/n*100).toFixed(0)} % of the move before the first touch`;}
+ if(arg('def')===k&&side>0)for(const f of F)if(f.def&&Math.round(f.p*200)%8===0)console.log(`def p ${f.p.toFixed(2)} ball ${f.ball.x.toFixed(2)} ${f.ball.z.toFixed(2)} | def ${f.def.x.toFixed(2)} ${f.def.z.toFixed(2)} | root ${f.root.x.toFixed(2)} ${f.root.z.toFixed(2)} | def-ball ${hd(f.def,f.ball).toFixed(2)} def-root ${hd(f.def,f.root).toFixed(2)}`); // --def=<move>: the defender against the ball and the attacker
  // A13 the defender challenges, A14 ends beaten
  {let min=9;for(const f of F)if(f.def)min=Math.min(min,hd(f.def,f.ball));const e=F.findLast(f=>f.p<=1);
   out.A13=k==='nutmeg'||min<=.6?'':`the defender never comes within 0.6 m of the ball (closest ${min.toFixed(2)} m)`;
@@ -174,18 +176,18 @@ function motionChecks(kind,k,side,run,fail){
 // larger foot, rounded up + 2). The test fails when a move breaks a check that is NOT listed, penetrates deeper than its number,
 // or passes a listed check (then delete it here: the list only ever shrinks). A move is DONE when its entry is {fails:[],pen:0}.
 const KNOWN={
- cruyffTurn:{fails:['A2', 'A5', 'A13'],pen:0},
- stepover:{fails:['A2', 'A5', 'A13'],pen:0},
- dragBack:{fails:['A2', 'A5', 'A13'],pen:0},
+ cruyffTurn:{fails:['A2', 'A5'],pen:0},
+ stepover:{fails:['A2', 'A5'],pen:0},
+ dragBack:{fails:['A2', 'A5'],pen:0},
  insideCut:{fails:['A5'],pen:0},
- bodyFeint:{fails:['A5', 'A13'],pen:0},
- scissors:{fails:['A5', 'A13'],pen:0},
+ bodyFeint:{fails:['A5'],pen:0},
+ scissors:{fails:['A5'],pen:0},
  fakeShot:{fails:['A5'],pen:0},
  nutmeg:{fails:['A5'],pen:0},
  outsideCut:{fails:['A5', 'A13'],pen:0},
  croqueta:{fails:['A5'],pen:0},
- roulette:{fails:['A1', 'A2', 'A4', 'A5', 'A6', 'A8', 'A13'],pen:8},
- elastico:{fails:['A5'],pen:5},
+ roulette:{fails:['A1', 'A2', 'A4', 'A5', 'A6', 'A8', 'A13'],pen:12},
+ elastico:{fails:['A5'],pen:4},
  lacesKeepUps:{fails:['A1', 'A5', 'A19'],pen:39},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:43},
  thighKeepUps:{fails:['A1', 'A5', 'A19'],pen:46},

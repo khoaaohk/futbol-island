@@ -61,7 +61,7 @@ const SURFACE:Record<SkillSurface,(σ:number)=>[number,number,number]>={
   // (Polish, Nov 26 2026) inside / outside / sole / toe are solved against the drawn boot (skillClearance.ts BOOT_ELLIPSOID) and a
   // 10 % thicker shin: the ball presses the boot by 3 mm and clears the shin, so it sits against the instep IN FRONT of the ankle
   // (z .2: the front of the instep), never round the lower leg (owner: "the foot is going through the ball"). Solver: skill-moves/polish/calib.cjs.
-  inside:σ=>[-σ*.187,.1,.2],outside:σ=>[σ*.187,.1,.2],sole:()=>[0,-.288,.052],toe:()=>[0,.115,.315],
+  inside:σ=>[-σ*.187,.1,.2],outside:σ=>[σ*.187,.1,.2],sole:()=>[0,-.279,.052],toe:()=>[0,.115,.315],
   heel:()=>[0,.115,-.26],flick:()=>[0,.2,-.16],toeLift:()=>[0,.13,.3],laces:()=>[0,.03,.24],
 };
 export const skillSurfaceOffset=(surface:SkillSurface,legSide:number):[number,number,number]=>SURFACE[surface](legSide);
@@ -480,15 +480,17 @@ const MOVES:Record<SkillMove,MoveDef>={
     hold:[0,0,.26,0,.28,1,.76,1,.78,-1,.86,-1,.9,0],
     // two keyed running strides (no support lock: each standing boot is keyed against the root's travel, so it stays on its spot), then the plant
     o:{w:[0,1,.86,1,.94,0],x:[0,-.12,.13,-.12,.24,-.28,.27,-.28,.76,-.22,.86,-.12],z:[0,0,.13,-.27,.19,-.06,.24,.13,.27,.13,.76,.21,.86,.3],lift:[0,0,.13,0,.15,.1,.19,.14,.23,.06,.245,0,.76,0,.775,.05,.81,.1,.86,0]},
-    s:{w:[0,1,.82,1,.9,0],x:[0,.12,.27,.12,.36,.12,.46,.05,.5,.05,.53,.22,.56,.37,.6,PIN,.7,.2],
-    z:[0,0,.07,.02,.13,.05,.27,-.22,.36,-.58,.42,-.38,.46,-.22,.5,-.22,.53,-.12,.56,.04,.6,PIN,.7,.3],
-    lift:[0,0,.07,.12,.13,0,.27,0,.36,.52,.42,.22,.46,.05,.5,.05,.57,.1,.6,PIN,.65,.06,.7,0],toe:[.27,0,.36,.6,.46,.5,.52,.3,.58,0],
+    s:{w:[0,1,.82,1,.9,0],x:[0,.12,.27,.12,.36,.14,.46,.05,.5,.05,.53,.2,.555,.33,.6,PIN,.7,.2],
+    // (polish 4) the wind-up reaches its top by .345 and HOLDS there to .385 (0.06 s: long enough to read as "about to shoot" at 1x), then the downswing
+    z:[0,0,.07,.02,.13,.05,.27,-.22,.345,-.6,.385,-.6,.43,-.38,.46,-.22,.5,-.22,.53,-.12,.555,.03,.6,PIN,.7,.3],
+    lift:[0,0,.07,.12,.13,0,.27,0,.345,.56,.385,.56,.43,.2,.46,.05,.5,.05,.57,.1,.6,PIN,.65,.06,.7,0],toe:[.27,0,.345,.7,.385,.7,.46,.5,.52,.3,.58,0],
     yaw:[.5,0,.58,-.5,.6,-.5,.7,-.1,.78,0]},
-    body:{pelvisDrop:[0,0,.27,.07,.46,.08,.6,.09,.8,.04,1,0],torsoPitch:[0,.12,.27,.14,.36,.18,.46,.32,.52,.34,.62,.22,.85,.16,1,.08],headPitch:[0,-.05,.14,-.05,.27,.45,.6,.4,.72,.1,.85,0],
-      pelvisYaw:[0,0,.27,0,.36,.35,.46,0,.6,-.1,.7,-.25,1,0],torsoYaw:[0,0,.27,0,.36,-.3,.46,.15,.6,-.1,.7,-.35,.9,0],torsoRoll:[0,0,.36,.12,.46,.05,.6,.15,.7,.25,.85,.08,1,0],chestArch:[.27,0,.36,.08,.46,0]},
+    body:{pelvisDrop:[0,0,.27,.07,.46,.08,.6,.09,.8,.04,1,0],torsoPitch:[0,.12,.27,.14,.345,.1,.385,.1,.46,.34,.52,.36,.62,.22,.85,.16,1,.08],headPitch:[0,-.05,.14,-.05,.27,.3,.345,.05,.385,.05,.46,.45,.6,.4,.72,.1,.85,0],
+      // eyes come UP to the goal at the top of the wind-up, the chest opens and the trunk leans over the plant foot; then everything drives down at the ball
+      pelvisYaw:[0,0,.27,0,.345,.4,.385,.4,.46,0,.6,-.1,.7,-.25,1,0],torsoYaw:[0,0,.27,0,.345,-.38,.385,-.38,.46,.18,.6,-.1,.7,-.35,.9,0],torsoRoll:[0,0,.345,.18,.385,.18,.46,.05,.6,.15,.7,.25,.85,.08,1,0],chestArch:[.27,0,.345,.16,.385,.16,.46,0]},
     // wind-up: the standing-side arm out to the SIDE and a little forward with a soft elbow, the kicking-side arm back; they swap on the downswing
-    armS:{w:[0,0,.2,0,.27,1,.82,1,.95,0],sx:[.27,0,.36,.6,.46,-.4,.6,.2,.8,-.2],sz:[.27,.3,.36,.7,.46,.45,.62,.4],el:[.27,-.5,.36,-.6,.46,-.5,.62,-1]},
-    armO:{w:[0,0,.2,0,.27,1,.82,1,.95,0],sx:[.27,0,.36,-.25,.46,.35,.6,-.2,.8,.3],sz:[.27,.3,.36,1.25,.46,.7,.62,.5],el:[.27,-.4,.36,-.35,.46,-.6,.62,-1]},
+    armS:{w:[0,0,.2,0,.27,1,.82,1,.95,0],sx:[.27,0,.345,.7,.385,.7,.46,-.4,.6,.2,.8,-.2],sz:[.27,.3,.345,.8,.385,.8,.46,.45,.62,.4],el:[.27,-.5,.345,-.5,.385,-.5,.46,-.5,.62,-1]},
+    armO:{w:[0,0,.2,0,.27,1,.82,1,.95,0],sx:[.27,0,.345,-.3,.385,-.3,.46,.35,.6,-.2,.8,.3],sz:[.27,.3,.345,1.35,.385,1.35,.46,.7,.62,.5],el:[.27,-.4,.345,-.3,.385,-.3,.46,-.6,.62,-1]},
     stops:[0,.13,.27,.46,.5], // the strides land; THE STOP: the boot freezes short of the ball
     heading:[0,0,.6,0,.64,-.2,.74,-.75,1,-.8],travelX:[0,0,.5,0,.6,.09,.72,0,1.3,-.605],travelZ:[0,0,.13,.27,.27,.54,.6,.6,.72,.64,1.3,1.851],
     ball:[[0,.03,R,.52,'l'],[.13,.03,R,.7,'o'],[.27,.03,R,.83,'l'],[.6,.03,R,.88,'l'],[1,-.896,R,1.806,'h']],squash:[[.46,.9],[.6,.6]],
@@ -777,19 +779,19 @@ const PI=Math.PI;
 const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // blocks the pass: closes on the side the pass would go (across the body, away from the kicking foot) and lunges to block it; the attacker drags the ball behind and turns away;
   // the defender recovers and chases late, facing the way the attacker went.
-  cruyffTurn:{keys:[[0,-.4,1.6,PI+.12,'set'],[.18,-.34,1.38,PI+.12,'set'],[.32,-.34,1.26,PI+.15,'lunge'],[.46,-.34,1.24,PI+.1,'lunge'],[.62,-.22,1.05,PI,'set'],[.78,-.18,.9,PI,'chase'],[1,-.12,.6,PI,'chase']]},
+  cruyffTurn:{keys:[[0,-.4,1.6,PI+.12,'set'],[.16,-.3,1.3,PI+.12,'set'],[.3,-.1,1,PI+.75,'lunge'],[.46,-.14,1.06,PI+.75,'lunge'],[.62,-.2,1.05,PI,'set'],[.78,-.18,.9,PI,'chase'],[1,-.12,.6,PI,'chase']]},
   // square on, waiting: bites on the step-over (weight to the fake side), then turns late and chases the other way.
-  stepover:{keys:[[0,0,1.6,PI,'set'],[.28,0,1.55,PI,'set'],[.4,.2,1.5,PI-.05,'lean+'],[.52,.24,1.5,PI,'lean+'],[.64,.16,1.56,PI+.4,'set'],[.82,.06,1.68,PI+1.1,'chase'],[1,0,1.72,PI+1.3,'chase']]},
+  stepover:{keys:[[0,0,1.6,PI,'set'],[.28,0,1.32,PI,'set'],[.42,.2,1.2,PI-.05,'lean+'],[.54,.24,1.2,PI,'lean+'],[.66,.16,1.3,PI+.4,'set'],[.82,.06,1.68,PI+1.1,'chase'],[1,0,1.72,PI+1.3,'chase']]},
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
   // hits nothing; the defender recovers and chases late.
-  dragBack:{keys:[[0,.08,1.75,PI,'set'],[.2,.12,1.25,PI,'set'],[.36,.12,1.13,PI,'lunge'],[.47,.12,1.13,PI,'lunge'],[.6,.1,1.05,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},
+  dragBack:{keys:[[0,.08,1.75,PI,'set'],[.18,.12,1.14,PI,'set'],[.3,.12,1.04,PI,'set'],[.42,.12,1.04,PI,'lunge'],[.5,.12,1.04,PI,'lunge'],[.62,.1,1.02,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},
   // closes in from the front, on the outside of the cutting foot, and reaches for the ball; the cut takes it inside, away
   // from the reach; the defender overruns, turns late and chases across.
   insideCut:{keys:[[0,.5,2.14,PI+.3,'set'],[.25,.48,1.54,PI+.3,'set'],[.42,.45,1.3,PI,'lunge'],[.5,.45,1.29,PI,'lunge'],[.6,.45,1.32,PI+.6,'set'],[.78,.48,1.56,PI+1,'chase'],[1,.4,1.8,PI+1.2,'chase']]},
   // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
-  bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.45,PI,'set'],[.36,.18,1.42,PI-.05,'lean+'],[.5,.24,1.42,PI,'lean+'],[.62,.18,1.48,PI+.4,'set'],[.82,-.02,1.62,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
+  bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.3,PI,'set'],[.38,.16,1.08,PI-.05,'lean+'],[.52,.2,1.08,PI,'lean+'],[.64,.18,1.24,PI+.4,'set'],[.82,-.02,1.55,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
-  scissors:{keys:[[0,0,1.85,PI,'set'],[.3,0,1.95,PI,'set'],[.42,-.18,1.95,PI+.05,'lean-'],[.55,-.22,1.95,PI,'lean-'],[.66,-.15,1.98,PI-.4,'set'],[.84,.05,2.05,PI-1.1,'chase'],[1,.15,2.1,PI-1.25,'chase']]},
+  scissors:{keys:[[0,0,1.7,PI,'set'],[.3,0,1.32,PI,'set'],[.43,-.18,1.2,PI+.05,'lean-'],[.56,-.22,1.2,PI,'lean-'],[.67,-.15,1.3,PI-.4,'set'],[.84,.05,1.75,PI-1.1,'chase'],[1,.15,2.05,PI-1.25,'chase']]},
   // steps in to tackle: closes from the front on the ball's side and stabs a foot at it; the first touch has already taken the ball
   // across and the second one past it, so the defender is left stuck on the wrong side, turns late and chases across.
   croqueta:{keys:[[0,.32,1.65,PI,'set'],[.18,.32,1.4,PI,'set'],[.32,.3,1.16,PI+.1,'lunge'],[.46,.3,1.14,PI+.1,'lunge'],[.6,.32,1.3,PI+.4,'set'],[.8,.3,1.4,PI+1.1,'chase'],[1,.4,1.5,PI+1.4,'chase']]},
