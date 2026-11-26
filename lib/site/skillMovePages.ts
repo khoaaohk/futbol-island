@@ -48,7 +48,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['two defenders close the gap in front of you.','dos defensas cierran el hueco delante de ti.']},
  {slug:'roulette',move:'roulette',name:'Roulette',es:'Ruleta',level:'advanced',group:'turns',status:'built',
   use:['a defender presses you close from the front.','un defensa te presiona de cerca por delante.']},
- {slug:'elastico',move:'elastico',name:'Elastico',es:'Elástica',level:'advanced',group:'tricks',status:'later',note:'history needs a citable source (Echigo / Rivelino)',
+ {slug:'elastico',move:'elastico',name:'Elastico',es:'Elástica',level:'advanced',group:'tricks',status:'built',
   use:['a defender leans one way and you want the other.','un defensa se inclina hacia un lado y tú quieres el otro.']},
  {slug:'outside-cut',move:'outsideCut',name:'Outside cut',es:'Recorte hacia fuera',level:'intermediate',group:'cuts',status:'later',
   use:['a defender shows you inside and the wing is open.','un defensa te deja el centro y la banda está libre.']},
@@ -324,7 +324,37 @@ const roulette:MovePage={
   where:'Walk into the arcade on the island and play Breakaway Run. From stage 3 a presser runs at you: tap the skill button just before they reach you and your player spins round them.'},
  poster:{src:'/moves/roulette/poster.webp',width:1280,height:800,alt:'A bean player spins with the sole on the ball in a roulette'},
 };
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta,roulette].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+const elastico:MovePage={
+ slug:'elastico',move:'elastico',path:`${MOVES_HUB_PATH}/elastico`,name:'Elastico',
+ title:'How to Do the Elastico: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do the elastico',
+ desc:'The elastico (flip flap) for kids: push the ball out with the outside of your foot, then snap it back with the inside of the same foot. Six steps and a drill.',
+ answer:'To do the elastico, push the ball out to the side with the outside of your kicking foot, then, in the same movement, whip that foot round the ball and snap it back the other way with the inside of the same foot. The defender follows the first touch, and you go the other way. It is also called the flip flap.',
+ facts:{who:'Roberto Rivellino, 1970',foot:'Outside, then inside of the same foot',best:'A defender leans one way'},
+ when:{intro:'Use the elastico when a defender stands close and square on and follows the ball with their weight. It is an advanced move that needs soft, quick ankles, so learn the body feint and the inside cut first. Even the best players needed thousands of slow ones before it looked easy, so be patient with yourself.',
+  items:['A defender is close and square on, and leans toward the ball. The first touch really moves the ball, so they lean with it; then it is gone the other way.','A body feint is not working because the defender watches the ball, not your shoulders. The elastico fools them with the ball itself.','You want to change direction in one movement. An inside cut needs a step and a touch; the elastico does out and back in with one foot, so it is quicker in a small space.','One against one on the wing or in futsal, when the defender is standing still in front of you and waiting.','Do not use it when you are sprinting or the defender is running beside you. At speed the outside touch runs away from you and you cannot snap it back. Use an inside cut there.']},
+ mistakes:['Pushing the first touch too far. If the ball rolls away you cannot reach round it. Move it only a little, about half a step.','Two separate touches with a stop in between. The elastico is one movement: out and back in, like a snake, with no pause.','A floppy or stiff ankle. Keep the ankle firm but loose, so the foot can turn quickly from the outside to the inside.','Not selling it. If only the foot moves, the defender stays put. Lean your body the way of the first touch.','Trying it at full speed in a game first. Do it standing still, then walking, then jogging, and only use it in games once it feels easy.'],
+ drill:{name:'Snake touches',setup:'One ball each and a cone as the defender in the middle, with a cone gate up and to one side of it. Start 10 yards from the cone.',
+  steps:['Standing still, do slow elastico touches: out with the outside, back in with the inside. Ten with each foot.','Walk the ball to the cone and do an elastico: push it out toward one side of the cone, then snap it back and go round the other side.','Dribble through the gate on that side, then jog back to the start.','When it feels smooth, jog at the cone. Do five with each foot, going both ways.'],
+  coach:'Listen to the touches. When the two touches sound almost like one, the ankle is loose and the move is quick enough for a game.',
+  map:{cones:[[96,40],[136,40]],defenders:[[150,104]],player:[150,204],ball:[150,190],
+   paths:[{d:'M150 186 L150 146',kind:'dribble'},{d:'M150 146 L182 134',kind:'fake'},{d:'M176 134 C158 132 128 128 120 112 L116 56',kind:'move',head:'M109 68 L116 54 L123 68'}],
+   labels:[{x:166,y:108,t:'Cone defender',big:true},{x:144,y:44,t:'Gate',big:true},{x:166,y:208,t:'Start',big:true},{x:192,y:154,t:'Out with the outside,'},{x:192,y:170,t:'back with the inside'}],
+   alt:'Drill set-up: a cone defender in the middle and a cone gate up and to one side. The player dribbles up, pushes the ball out with the outside of the foot, snaps it back with the inside and dribbles round the other side of the cone and through the gate.'}},
+ history:['The elastico was invented by Sérgio Echigo, a Brazilian-Japanese player. Roberto Rivellino learned it from Echigo in 1964, when they were teammates in the Corinthians youth team in Brazil. Rivellino later said that he had perfected it.','Rivellino showed the move to the whole world at the 1970 World Cup. In the late 1990s and the 2000s, Romário, Ronaldo and Ronaldinho made it popular again. In parts of Africa it is called the Gaúcho, after Ronaldinho.'],
+ sources:[{name:'Wikipedia: Flip flap (association football)',url:'https://en.wikipedia.org/wiki/Flip_flap_(association_football)'}],
+ links:[
+  {path:'/learn/soccer-skill-moves/body-feint',name:'How to do the body feint',line:'A beginner fake to learn first: the body sells it, the ball stays still.'},
+  {path:'/learn/soccer-skill-moves/inside-cut',name:'How to do the inside cut',line:'The inside touch of the elastico, as a beginner move on its own.'},
+  {path:'/learn/soccer-drills/toe-taps-and-foundations',name:'Toe taps and foundations',line:'Quick touches that make your ankles soft.'},
+  {path:'/learn/soccer-drills/one-v-one-two-goals',name:'One v one to two goals',line:'A game to try the elastico against a real defender.'},
+  {path:'/learn/soccer-terms/weak-foot',name:'What is the weak foot?',line:'Practise the elastico with both feet.'},
+ ],
+ play:{line:'On Futbol Island the island’s players use the elastico in futsal matches, when they take on a defender who is square on.',
+  where:'Join a live futsal game on one of the island’s courts and watch the player on the ball when a defender stands in front of them: out with the outside, back with the inside, and away.'},
+ poster:{src:'/moves/elastico/poster.webp',width:1280,height:800,alt:'A bean player snaps the ball back with the inside of the foot in an elastico'},
+};
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta,roulette,elastico].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

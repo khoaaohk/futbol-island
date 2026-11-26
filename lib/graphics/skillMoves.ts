@@ -297,7 +297,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     spec:{label:'Elastico',group:'dribble',seconds:1,phases:[.14,.5,.64],contacts:[{p:.28,leg:'s',surface:'outside'},{p:.5,leg:'s',surface:'inside'}],priority:3,ball:true,
       teach:'Out, then in, with the same foot. It needs soft ankles and a lot of practice.',
       history:'Rivelino made the elastico famous (he credited Sérgio Echigo); Ronaldinho brought it back.',
-      trigger:'Flair move; a defender close and square on.'},
+      trigger:'Flair move; a defender close and square on.',
+      steps:[
+        {p:0,name:'Dribble in',say:'Dribble toward the defender, the ball just in front of your kicking foot and a little to that side.',show:.08},
+        {p:.22,name:'Outside push',say:'Touch the ball out to the side with the outside of your kicking foot, as if you are going that way.',show:.3},
+        {p:.36,name:'Sell it',say:'Lean your body and hips the same way, so the defender shifts their weight to block that side.',show:.43},
+        {p:.46,name:'Snap it back',say:'Before the ball gets away, whip your foot round it and snap it back across with the inside of the same foot.',show:.51},
+        {p:.58,name:'Change direction',say:'Push off your standing foot and go the other way, after the ball.',show:.68},
+        {p:.76,name:'Burst away',say:'Speed up past the defender on the side they just left open.',show:.9},
+      ]},
     hold:[0,1,.69,1,.71,-1,.8,-1,.84,0],
     s:{w:[0,0,.14,0,.18,1,.74,1,.82,0],x:[.18,.1,.28,PIN,.4,.12,.5,PIN,.6,-.05,.68,-.18],z:[.18,.05,.28,PIN,.5,PIN,.6,.4,.68,.34],lift:[.18,.02,.28,PIN,.38,.06,.5,PIN,.56,.06,.66,.04,.7,0],
       // (Feet) the snake: OUTSIDE of the boot first (toe in, inside edge up), then the same boot whips round and the INSIDE
@@ -736,6 +744,9 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // spin puts the attacker's back between them and the ball, then the attacker comes out on the other side and goes past; the
   // defender turns late and chases.
   roulette:{keys:[[0,-.3,1.65,PI,'set'],[.16,-.28,1.22,PI,'set'],[.3,-.28,1.08,PI-.15,'lunge'],[.46,-.28,1.06,PI-.2,'lunge'],[.62,-.3,1.04,PI-.4,'set'],[.82,-.32,1.12,PI-1,'chase'],[1,-.3,1.25,PI-1.35,'chase']]},
+  // square on and close: leans with the outside touch (weight to +x, the way the ball goes first), the inside touch snaps
+  // the ball back the other way; the defender turns late and chases across.
+  elastico:{keys:[[0,0,1.6,PI,'set'],[.2,0,1.45,PI,'set'],[.36,.18,1.42,PI-.05,'lean+'],[.5,.26,1.42,PI,'lean+'],[.62,.22,1.45,PI+.4,'set'],[.82,.1,1.52,PI+1.1,'chase'],[1,0,1.58,PI+1.3,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};
