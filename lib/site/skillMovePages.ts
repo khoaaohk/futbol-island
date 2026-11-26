@@ -30,7 +30,7 @@ export type CatalogMove={slug:string;move:SkillMove|null;name:string;es:string;l
 export const MOVE_CATALOG:readonly CatalogMove[]=[
  {slug:'cruyff-turn',move:'cruyffTurn',name:'Cruyff turn',es:'Giro de Cruyff',level:'beginner',group:'turns',status:'built',
   use:['a defender is about to block your pass or cross.','un defensa está a punto de taparte el pase o el centro.']},
- {slug:'step-over',move:'stepover',name:'Step-over',es:'Bicicleta',level:'beginner',group:'feints',status:'next',
+ {slug:'step-over',move:'stepover',name:'Step-over',es:'Bicicleta',level:'beginner',group:'feints',status:'built',
   use:['a defender stands square in front of you, waiting.','un defensa te espera de frente, quieto.']},
  {slug:'drag-back',move:'dragBack',name:'Drag-back',es:'Arrastre hacia atrás',level:'beginner',group:'turns',status:'next',
   use:['a defender blocks the way and you need to go back.','un defensa te cierra el camino y tienes que volver.']},
@@ -112,8 +112,39 @@ const cruyff:MovePage={
   where:'Find the red buoy in the whale shark’s sea off the north-west coast of Summit Isle, open your parachute above it and glide down to collect the Cruyff turn ball.'},
  poster:{src:'/moves/cruyff-turn/poster.webp',width:1280,height:800,alt:'A bean player drags the ball behind the standing leg in a Cruyff turn'},
 };
+const stepOver:MovePage={
+ slug:'step-over',move:'stepover',path:`${MOVES_HUB_PATH}/step-over`,name:'Step-over',
+ title:'How to Do a Step-Over: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do a step-over',
+ desc:'The step-over for kids: swing your foot round the ball, lean one way, then take it the other. Six steps, a 3D player to slow down, mistakes and a drill.',
+ answer:'To do a step-over, dribble at the defender, then swing one foot over the top and round the front of the ball without touching it. Put that foot down wide and lean your body the same way, so the defender moves. Then push the ball the other way with the outside of your other foot and run.',
+ facts:{who:'Ronaldo Nazário, 1990s',foot:'Outside of the other foot',best:'A defender waits square on'},
+ when:{intro:'Use the step-over when a defender stands in front of you, square on, waiting to see which way you will go. The fake asks them to choose a side, and you take the other one.',
+  items:['A defender is about two big steps in front of you, feet side by side, with space on both sides of them.','You are dribbling down the wing and the defender keeps backing off. A step-over toward the line makes them step across, and then you cut inside.','In a small game in a crowded space, when you want the defender to shift their weight before you pass or shoot.','Do not use it when the defender is already right on top of you, or running beside you at full speed: there is no time to step round the ball. Cut, shield or pass instead.']},
+ mistakes:['Touching the ball. The stepping foot goes round the ball, not on it. If you kick it by accident, it rolls straight to the defender.','Only moving the foot. The fake works when your hips and shoulders lean with the foot. A foot on its own fools nobody.','Starting too far away. From far off, the defender has time to wait and watch. Do it about two big steps from them.','Too many step-overs. One or two good ones are enough. Five in a row gives the defender time to step in and take the ball.','Slow after the fake. The step-over only opens a small gap for a moment. Push the ball into it and sprint.'],
+ drill:{name:'Pick a gate',setup:'One cone in the middle is the defender. Two small gates of cones sit behind it, one to the left and one to the right, about 5 yards past the cone. Each player has a ball.',
+  steps:['Start 10 yards from the cone and dribble at it at jogging speed.','Two big steps before the cone, step over the ball toward the right gate and lean that way.','Push the ball the other way with the outside of your other foot and dribble through the left gate.','Do five each way, with both feet. Then a partner takes the cone’s place and tries to touch the ball: if they lean the wrong way, you score through the open gate.'],
+  coach:'Watch the shoulders, not the feet. If the shoulders do not lean with the step-over, the defender will not believe it.',
+  map:{cones:[[56,42],[96,42],[204,42],[244,42]],defenders:[[150,104]],player:[150,196],ball:[150,182],
+   paths:[{d:'M150 178 L150 130',kind:'dribble'},{d:'M152 128 L190 106',kind:'fake'},{d:'M146 128 C126 118 96 88 78 58',kind:'move',head:'M70 68 L77 54 L89 64'}],
+   labels:[{x:44,y:30,t:'Left gate',big:true},{x:194,y:30,t:'Right gate',big:true},{x:166,y:110,t:'Defender',big:true},{x:196,y:136,t:'Step over'},{x:196,y:152,t:'to the right'},{x:26,y:132,t:'Take it left,'},{x:26,y:148,t:'then sprint'}],
+   alt:'Drill set-up: a cone defender in the middle, a small gate behind it on the left and another on the right. The player dribbles up, fakes toward the right gate with a step-over and takes the ball through the left gate.'}},
+ history:['In Portuguese the step-over is called the pedalada, and in Spanish the bicicleta. The Brazilian striker Ronaldo Nazário made it famous around the world in the mid-1990s, and today it is used by attackers everywhere, Cristiano Ronaldo and Neymar among them.','Nobody can say for sure who did it first. Some sources name the Argentine winger Pedro Calomino in the 1910s; others name players of the 1920s and 1930s, such as Luis Indaco in Argentina and Law Adam in the Netherlands. It is an old move, and it still works.'],
+ sources:[{name:'Wikipedia: Step over',url:'https://en.wikipedia.org/wiki/Step_over'},{name:'Wikipedia (Portuguese): Pedalada',url:'https://pt.wikipedia.org/wiki/Pedalada'},{name:'Wikipedia (Spanish): Bicicleta (fútbol)',url:'https://es.wikipedia.org/wiki/Bicicleta_(f%C3%BAtbol)'}],
+ links:[
+  {path:'/learn/soccer-terms/step-over',name:'What is a step-over?',line:'The word, its other names, and how defenders deal with it.'},
+  {path:'/learn/soccer-terms/dummy',name:'What is a dummy?',line:'Another way to fool a defender without touching the ball.'},
+  {path:'/learn/soccer-terms/dribble',name:'What is a dribble?',line:'Running with the ball under control.'},
+  {path:'/learn/soccer-drills/one-v-one-two-goals',name:'1v1 to two goals drill',line:'Try your step-over against a real defender.'},
+  {path:'/learn/soccer-drills/gates-dribbling',name:'Gates dribbling drill',line:'Close control and quick changes of direction.'},
+  {path:'/books/ronaldo',name:'Ronaldo Nazário’s story (pop-up book)',line:'How he came back from two knee injuries.'},
+ ],
+ play:{line:'On Futbol Island your player does the step-over in live island matches, and the island’s own players use it to beat you, too.',
+  where:'Join a live game on one of the island’s pitches, get the ball and run at a defender, then tap Trick (without holding Sprint): your player does a step-over. Tap again for La Croqueta.'},
+ poster:{src:'/moves/step-over/poster.webp',width:1280,height:800,alt:'A bean player swings one foot over the ball in a step-over'},
+};
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

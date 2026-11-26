@@ -128,7 +128,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     spec:{label:'Stepover',group:'dribble',seconds:1.15,phases:[.14,.44,.64],contacts:[{p:.58,leg:'o',surface:'outside'}],priority:1,ball:true,
       teach:'Your foot goes round the ball, not on it. Lean with it, then go the other way.',
       history:'Called the pedalada in Brazil; Ronaldo Nazário and Cristiano Ronaldo made the stepover a trademark.',
-      trigger:'1v1 at walking or jogging pace with the defender in front.'},
+      trigger:'1v1 at walking or jogging pace with the defender in front.',
+      steps:[
+        {p:0,name:'Jog at the defender',say:'Dribble toward the defender at jogging speed, the ball just in front of you, between your feet. Get close, about two big steps away.',show:.08},
+        {p:.14,name:'Lift your foot',say:'Lift your stepping foot and bring it across, to the inside of the ball. Your other foot holds all your weight.',show:.24},
+        {p:.28,name:'Step over the ball',say:'Swing your foot over the top and round the front of the ball, from the inside to the outside. Do not touch the ball.',show:.34},
+        {p:.4,name:'Land and lean',say:'Put that foot down wide, beside the ball, and lean your body and shoulders the same way. The defender thinks you are going there.',show:.46},
+        {p:.52,name:'Take it the other way',say:'Now push the ball the other way with the outside of your other foot.',show:.58},
+        {p:.66,name:'Burst away',say:'Run after the ball fast, before the defender can get back across. Two quick touches and you are gone.',show:.84},
+      ]},
     hold:[0,1,.43,1,.45,-1,.64,-1,.66,1,.8,1,.84,0],
     s:{w:[0,0,.12,0,.16,1,.45,1,.52,0],x:[.16,.12,.24,-.06,.31,-.22,.37,.02,.44,.34],z:[.16,0,.24,.2,.31,.44,.37,.56,.44,.42],lift:[.16,0,.24,.24,.31,.43,.37,.26,.44,0],toe:[.16,0,.3,.35,.44,0],
       // (Feet) the boot wraps the ball as it circles: toe in across the front, sole tilted toward the ball, then it opens to land
