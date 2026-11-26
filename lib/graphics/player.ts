@@ -1540,13 +1540,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       }
       // Reaction leg targets (thigh raised to cushion; slide lead leg long, trail leg tucked) blend in last,
       // from wherever the boot is, before the reach clamp.
-      let reactToe=0,reactYaw=0,reactRoll=0;
+      let reactToe=0,reactYaw=0,reactRoll=0,reactW=0;
       if(reacting){
         const b=REACT.leg+index*6,w=react[b];reactToe=react[REACT.toesUp];
         // Height leads the horizontal blend: a boot lifts before it travels and is back over its spot
         // before it sets down, so it never lands with a skid.
         if(w>1e-5){const k=Math.min(w,1),kh=smooth((k-.3)/.7);footX+=(react[b+1]/w-footX)*kh;footZ+=(react[b+2]/w-footZ)*kh;footY+=(.075-pelvis.position.y+react[b+3]/w-footY)*k;reactToe+=react[b+4]/w*k;
-          if(FEET){const f=REACT.foot+index*2;reactYaw=react[f]/w*k;reactRoll=react[f+1]/w*k;}}
+          if(FEET){const f=REACT.foot+index*2;reactW=k;reactYaw=react[f]/w*k;reactRoll=react[f+1]/w*k;}}
       }
       // Keep the requested sole within reach instead of solving an overlong leg,
       // which otherwise lifts a nominally planted boot above the pitch. Clamp in the
@@ -1622,7 +1622,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
           const target=soleYaw+feetCut;let local=footYaw[index]-yaw;local-=6.283185307179586*Math.round(local/6.283185307179586);
           if(hardReset||!(local>-1.3&&local<1.3))local=target;
           // In the air the boot turns to its new line; a free boot on the grass only creeps there (never a spin on the spot).
-          else if(lockWeight<.5)local+=(target-local)*Math.min(1,dt*(shownFeet[index].y>.09?14:5));
+          // An authored (reacting) boot follows the body at once: its yaw is the move's, even through a spin.
+          else if(lockWeight<.5)local+=(target-local)*Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW);
           else local=Math.max(target-.7,Math.min(target+.7,local));
           footYaw[index]=yaw+local;soleYaw=local+reactYaw;
         }

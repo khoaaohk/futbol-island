@@ -111,7 +111,10 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
  const {r,frames,spec,n}=play(type,side,{st,yaw:.6,sample:(r,f)=>{f.low=st==='bean'?beanLowest(r):classicLowest(r);}});
  assert(frames.every(f=>f.finite),tag+': no NaN');
  // Boot meets ball at every contact (solved rig, not just the keyframes).
- for(const c of spec.contacts){const f=frames.find(f=>f.contact?.some(x=>x.c===c));assert(f,tag+': contact frame sampled');const e=f.contact.find(x=>x.c===c).err;assert(e<.07,tag+`: ${c.leg} ${c.surface} meets the ball at ${c.p} (${e.toFixed(3)} m)`);}
+ for(const c of spec.contacts){const f=frames.find(f=>f.contact?.some(x=>x.c===c));assert(f,tag+': contact frame sampled');const e=f.contact.find(x=>x.c===c).err;assert(e<.07,tag+`: ${c.leg} ${c.surface} meets the ball at ${c.p} (${e.toFixed(3)} m)`);
+  // Feet, batch C: the boot on the solved rig is really turned the authored amount at the touch (so the SURFACE that meets the
+  // ball is the named one), within the rig's own small toe-out and the cross-fade.
+  const x=f.contact.find(x=>x.c===c);assert(Math.abs(x.turn-x.fy)<.22,tag+`: boot turned ${x.turn.toFixed(2)} rad at ${c.p}, authored ${x.fy.toFixed(2)}`);}
  // Ground guard: nothing under the pitch; boots never below their flat standing depth.
  const low=Math.min(...frames.map(f=>f.low));assert(low>-.006,tag+`: body and limbs stay above the pitch (${low.toFixed(3)})`);
  const boot=Math.min(...frames.flatMap(f=>f.ankles.map(a=>a.y)));assert(boot>standY.classic-.004,tag+`: boots never sink (${boot.toFixed(3)})`);
@@ -144,7 +147,12 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
   assert(clear>R+.05,`stepover: the circling boot never hits the ball (${clear.toFixed(3)})`);}
  // Cruyff turn: faces the other way by the end; the ball ends up behind where he started.
  {const {frames}=K('cruyffTurn');const end=at(frames,1);assert(Math.abs(Math.abs(end.yaw)-Math.PI)<.25,`cruyff: turned ~180° (${end.yaw.toFixed(2)})`);assert(end.ball.z< -2-.8,'cruyff: ball goes back the way he came');
-  const kick=at(frames,.22);assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');}
+  const kick=at(frames,.22);assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');
+  // Feet, batch C: the hook. The toe is turned in more than 60° and the ball is BEHIND the boot (inside of the foot facing back).
+  const hook=frames.find(f=>f.contact?.some(x=>x.c.p===.36));assert(hook.contact[0].turn<-1.05,'cruyff: the boot hooks toe-in at the drag ('+hook.contact[0].turn.toFixed(2)+' rad)');
+  assert(hook.ball.z<hook.ankles[1].z-.08,'cruyff: the ball sits behind the hooked boot');}
+ {const {frames}=K('elastico');const out=frames.find(f=>f.contact?.some(x=>x.c.p===.28)).contact[0],inn=frames.find(f=>f.contact?.some(x=>x.c.p===.5)).contact[0];
+  assert(out.turn<0&&inn.turn>.2,'elastico: toe in for the outside touch, then toe out for the inside snap of the same boot');}
  // Drag-back: sole on top of the ball, then it rolls back under the body.
  {const {frames}=K('dragBack');const top=at(frames,.26);assert(top.ankles[1].y>.4,'dragBack: sole on top of the ball');assert(at(frames,.46).ball.z<top.ball.z-.3,'dragBack: the ball rolls back');}
  // La Croqueta: the ball crosses from one foot to the other.

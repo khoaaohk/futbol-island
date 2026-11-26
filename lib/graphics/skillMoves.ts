@@ -109,8 +109,12 @@ const MOVES:Record<SkillMove,MoveDef>={
       history:'Sir Stanley Matthews made the shoulder-drop feint famous: dip one way, burst away with the outside of the other foot.',
       trigger:'A dribbler meets a defender square on, 1.5 to 3 m away.'},
     hold:[0,1,.38,1,.41,-1,.67,-1,.69,1,.8,1,.84,0],
-    s:{w:[0,0,.15,0,.2,1,.42,1,.5,0],x:[.2,.12,.3,.32,.39,.42],z:[.2,0,.39,.14],lift:[.2,0,.29,.12,.39,0],toe:[.2,0,.3,.15,.39,0]},
-    o:{w:[.39,0,.43,1,.72,1,.8,0],x:[.43,-.12,.5,-.02,.56,PIN,.68,-.3],z:[.43,0,.5,.2,.56,PIN,.68,.5],lift:[.43,0,.5,.07,.56,PIN,.61,.06,.68,0],toe:[.43,0,.56,-.1,.68,0]},
+    s:{w:[0,0,.15,0,.2,1,.42,1,.5,0],x:[.2,.12,.3,.32,.39,.42],z:[.2,0,.39,.14],lift:[.2,0,.29,.12,.39,0],toe:[.2,0,.3,.15,.39,0],
+      // (Feet) the fake step lands toe-out, pointing where the dribbler pretends to go
+      yaw:[.2,0,.3,.35,.42,.3,.5,0]},
+    o:{w:[.39,0,.43,1,.72,1,.8,0],x:[.43,-.12,.5,-.02,.56,PIN,.68,-.3],z:[.43,0,.5,.2,.56,PIN,.68,.5],lift:[.43,0,.5,.07,.56,PIN,.61,.06,.68,0],toe:[.43,0,.56,.05,.68,0],
+      // (Feet) the escape touch: toe turned in, inside edge up, so the OUTSIDE of the boot pushes the ball away
+      yaw:[.43,0,.5,-.3,.56,-.5,.68,0],roll:[.43,0,.56,-.28,.68,0]},
     body:{pelvisDrop:[0,0,.3,.1,.5,.1,.62,.05,1,0],torsoRoll:[0,0,.18,0,.38,-.46,.5,-.4,.62,.2,.82,.08,1,0],torsoYaw:[0,0,.38,.32,.5,.26,.62,-.24,.85,-.06,1,0],pelvisRoll:[0,0,.38,-.07,.5,-.06,.62,.05,1,0],
       pelvisYaw:[0,0,.36,.14,.52,.12,.64,-.18,1,0],torsoPitch:[0,.05,.4,.14,.62,.3,.85,.22,1,.08],headPitch:[0,.15,.3,.1,.52,.3,.62,0,1,0],headRoll:[0,0,.38,.2,.6,0]},
     armS:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,-.3,.62,.5,.8,-.4],sz:[0,.2,.38,.95,.62,.35],el:[0,-.5,.38,-.6,.62,-1.2]},
@@ -126,8 +130,11 @@ const MOVES:Record<SkillMove,MoveDef>={
       history:'Called the pedalada in Brazil; Ronaldo Nazário and Cristiano Ronaldo made the stepover a trademark.',
       trigger:'1v1 at walking or jogging pace with the defender in front.'},
     hold:[0,1,.43,1,.45,-1,.64,-1,.66,1,.8,1,.84,0],
-    s:{w:[0,0,.12,0,.16,1,.45,1,.52,0],x:[.16,.12,.24,-.06,.31,-.22,.37,.02,.44,.34],z:[.16,0,.24,.2,.31,.44,.37,.56,.44,.42],lift:[.16,0,.24,.24,.31,.43,.37,.26,.44,0],toe:[.16,0,.3,.35,.44,0]},
-    o:{w:[.44,0,.47,1,.7,1,.78,0],x:[.47,-.12,.53,-.02,.58,PIN,.65,-.3],z:[.47,0,.53,.2,.58,PIN,.65,.48],lift:[.47,0,.53,.08,.58,PIN,.61,.06,.65,0]},
+    s:{w:[0,0,.12,0,.16,1,.45,1,.52,0],x:[.16,.12,.24,-.06,.31,-.22,.37,.02,.44,.34],z:[.16,0,.24,.2,.31,.44,.37,.56,.44,.42],lift:[.16,0,.24,.24,.31,.43,.37,.26,.44,0],toe:[.16,0,.3,.35,.44,0],
+      // (Feet) the boot wraps the ball as it circles: toe in across the front, sole tilted toward the ball, then it opens to land
+      yaw:[.16,0,.24,-.5,.31,-.8,.37,-.25,.44,.35,.52,.2],roll:[.16,0,.24,-.2,.31,-.38,.38,-.1,.44,0]},
+    o:{w:[.44,0,.47,1,.7,1,.78,0],x:[.47,-.12,.53,-.02,.58,PIN,.65,-.3],z:[.47,0,.53,.2,.58,PIN,.65,.48],lift:[.47,0,.53,.08,.58,PIN,.61,.06,.65,0],
+      yaw:[.47,0,.53,-.3,.58,-.5,.66,0],roll:[.47,0,.58,-.28,.66,0]},
     body:{pelvisDrop:[0,0,.3,.06,.46,.08,.6,.04,1,0],torsoRoll:[0,0,.16,.05,.3,-.12,.44,-.28,.56,-.2,.68,.14,.85,.05,1,0],torsoYaw:[0,0,.3,.15,.44,.3,.58,.1,.7,-.2,1,0],
       pelvisYaw:[0,0,.3,.2,.44,.15,.66,-.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.18,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
     armS:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,-.3,.44,.1,.68,.3,.85,-.3],sz:[0,.25,.3,.6,.44,.8,.68,.35],el:[0,-.6,.44,-.5,.68,-1.1]},
@@ -143,7 +150,9 @@ const MOVES:Record<SkillMove,MoveDef>={
       trigger:'1v1 when the defender has already bought one stepover.'},
     hold:[0,1,.41,1,.43,-1,.51,-1,.53,1,.71,1,.73,-1,.84,-1,.88,0],
     s:{w:[0,0,.12,0,.16,1,.43,1,.48,0,.52,0,.55,1,.76,1,.84,0],x:[.16,.12,.25,.32,.33,.1,.41,-.34,.51,-.34,.56,-.28,.6,PIN,.72,.3],z:[.16,0,.25,.26,.33,.62,.41,.4,.51,.4,.6,PIN,.72,.62],
-      lift:[.16,0,.25,.14,.33,.2,.41,0,.51,0,.55,.06,.6,PIN,.66,.05,.72,0],toe:[.16,0,.3,.25,.41,0,.6,-.1,.72,0]},
+      lift:[.16,0,.25,.14,.33,.2,.41,0,.51,0,.55,.06,.6,PIN,.66,.05,.72,0],toe:[.16,0,.3,.25,.41,0,.6,.05,.72,0],
+      // (Feet) the scissor: the boot opens, then turns in as it crosses in front of the ball; the escape is the outside of the same boot
+      yaw:[.16,0,.25,.3,.33,-.4,.41,-.6,.51,-.3,.56,-.45,.6,-.5,.72,0],roll:[.16,0,.25,0,.33,-.3,.41,0,.55,0,.6,-.28,.72,0]},
     body:{pelvisDrop:[0,0,.4,.08,.6,.05,1,0],torsoRoll:[0,0,.2,-.06,.42,.26,.5,.22,.62,-.14,.85,-.05,1,0],torsoYaw:[0,0,.3,-.2,.44,-.3,.6,.1,.75,.2,1,0],
       pelvisYaw:[0,0,.3,-.1,.44,-.2,.62,.12,1,0],torsoPitch:[0,.06,.4,.12,.62,.2,1,.08],headPitch:[0,.3,.5,.3,.64,.1,1,0]},
     armS:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.3,.25,.44,-.2,.62,-.3,.8,.3],sz:[0,.25,.3,.7,.44,.35,.62,.45],el:[0,-.6,.62,-1.1]},
@@ -172,8 +181,11 @@ const MOVES:Record<SkillMove,MoveDef>={
     o:{w:[.02,0,.06,1,.16,1,.2,0],x:[.04,-.12,.16,-.15],z:[.04,0,.16,.2],lift:[.04,0,.1,.09,.16,0],toe:[.04,0,.1,.2,.16,0]},
     // The fake's backswing as the plant lands, the boot wraps past the ball, then two inside touches drag it back behind the
     // standing heel (.36 and .44 pinned) before the foot lets it roll on across.
-    s:{w:[0,0,.16,0,.2,1,.7,1,.78,0],x:[.17,.12,.23,.18,.31,.36,.36,PIN,.44,PIN,.52,.14,.6,.04,.7,.12],z:[.17,0,.23,-.36,.31,.2,.36,PIN,.44,PIN,.52,-.3,.6,-.08,.7,.2],
-      lift:[.17,0,.23,.34,.31,.12,.36,PIN,.44,PIN,.5,.1,.62,.08,.7,0],toe:[.17,0,.23,.45,.31,.05,.36,-.05,.44,-.05,.52,0]},
+    s:{w:[0,0,.16,0,.2,1,.7,1,.78,0],x:[.17,.12,.23,.18,.31,.38,.36,PIN,.44,PIN,.52,.14,.6,.04,.7,.12],z:[.17,0,.23,-.36,.31,.4,.36,PIN,.44,PIN,.52,-.3,.6,-.08,.7,.2],
+      lift:[.17,0,.23,.34,.31,.12,.36,PIN,.44,PIN,.5,.1,.62,.08,.7,0],toe:[.17,0,.23,.45,.31,.05,.36,.06,.44,.06,.52,0],
+      // (Feet) THE HOOK: the boot swings past the ball, the toe turns in ~75° so the inside of the boot faces back, and it
+      // drags the ball behind the standing leg; the surface offset turns with it (pin), so the ball sits BEHIND the boot.
+      yaw:[.2,0,.27,-.2,.31,-.9,.36,-1.3,.44,-1.15,.54,-.5,.62,0],roll:[.27,0,.36,.18,.44,.18,.54,0]},
     body:{pelvisDrop:[0,0,.17,.08,.36,.11,.6,.09,.8,.05,1,.02],pelvisPitch:[0,0,.2,-.04,.36,.06,.6,.04,.8,.1,1,.06],
       // Hips open for the fake (+), then lead the turn (−) ahead of the chest, which twists against them and follows.
       pelvisYaw:[0,0,.23,.16,.36,.04,.5,-.42,.62,-.2,.76,0],torsoYaw:[0,0,.23,.24,.36,.08,.5,.2,.62,-.12,.76,-.06,.9,0],
@@ -194,7 +206,9 @@ const MOVES:Record<SkillMove,MoveDef>={
       history:'Ferenc Puskás\'s drag-back beat England captain Billy Wright at Wembley in 1953 (England 3–6 Hungary).',
       trigger:'A defender lunges in, or the carrier needs to change direction.'},
     hold:[0,1,.62,1,.66,0],
-    s:{w:[0,0,.1,0,.14,1,.62,1,.72,0],x:[.14,.12,.26,PIN,.46,PIN,.58,.14],z:[.14,0,.2,.22,.26,PIN,.46,PIN,.58,.04],lift:[.14,0,.2,.44,.26,PIN,.46,PIN,.53,.2,.6,0],toe:[.14,0,.22,-.3,.46,-.3,.58,0]},
+    s:{w:[0,0,.1,0,.14,1,.62,1,.72,0],x:[.14,.12,.26,PIN,.46,PIN,.58,.14],z:[.14,0,.2,.22,.26,PIN,.46,PIN,.58,.04],lift:[.14,0,.2,.44,.26,PIN,.46,PIN,.53,.2,.6,0],toe:[.14,0,.22,-.3,.46,-.3,.58,0],
+      // (Feet) the sole sits on top with the boot a little open (the natural angle for a roll back)
+      yaw:[.14,0,.26,.22,.46,.3,.58,0]},
     body:{pelvisDrop:[0,0,.2,.03,.4,.08,.62,.06,1,0],torsoPitch:[0,.06,.26,-.04,.46,-.1,.62,.12,.85,.18,1,.08],torsoYaw:[0,0,.3,.08,.5,.12,.64,-.3,.8,0],pelvisYaw:[0,0,.5,.05,.64,-.25,.8,0],
       headPitch:[0,.3,.26,.45,.5,.35,.66,0,1,0],headYaw:[0,0,.5,0,.6,-.4,.75,0]},
     armS:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.26,-.25,.46,-.35,.66,.3,.85,-.3],sz:[0,.2,.26,.5,.46,.6,.66,.4],el:[0,-.5,.46,-.7,.66,-1.1]},
@@ -225,7 +239,10 @@ const MOVES:Record<SkillMove,MoveDef>={
       history:'Rivelino made the elastico famous (he credited Sérgio Echigo); Ronaldinho brought it back.',
       trigger:'Flair move; a defender close and square on.'},
     hold:[0,1,.69,1,.71,-1,.8,-1,.84,0],
-    s:{w:[0,0,.14,0,.18,1,.74,1,.82,0],x:[.18,.1,.28,PIN,.4,.12,.5,PIN,.6,-.05,.68,-.18],z:[.18,.05,.28,PIN,.5,PIN,.6,.4,.68,.34],lift:[.18,.02,.28,PIN,.38,.06,.5,PIN,.56,.06,.66,.04,.7,0],toe:[.2,0,.28,.1,.5,-.1,.6,0]},
+    s:{w:[0,0,.14,0,.18,1,.74,1,.82,0],x:[.18,.1,.28,PIN,.4,.12,.5,PIN,.6,-.05,.68,-.18],z:[.18,.05,.28,PIN,.5,PIN,.6,.4,.68,.34],lift:[.18,.02,.28,PIN,.38,.06,.5,PIN,.56,.06,.66,.04,.7,0],
+      // (Feet) the snake: OUTSIDE of the boot first (toe in, inside edge up), then the same boot whips round and the INSIDE
+      // (toe out, outside edge up) snaps the ball back across
+      yaw:[.18,0,.28,-.32,.4,.1,.5,.5,.6,.1,.68,0],roll:[.18,0,.28,-.45,.4,0,.5,.35,.62,0],toe:[.2,0,.28,.1,.5,-.1,.6,0]},
     body:{pelvisDrop:[0,0,.3,.09,.6,.07,1,0],torsoRoll:[0,0,.2,-.12,.42,-.48,.5,-.3,.6,.32,.8,.1,1,0],torsoYaw:[0,0,.42,.32,.56,-.26,1,0],pelvisYaw:[0,0,.42,.15,.56,-.14,1,0],pelvisRoll:[0,0,.42,-.07,.6,.06,1,0],
       torsoPitch:[0,.06,.4,.12,.6,.18,1,.08],headPitch:[0,.3,.5,.35,.7,.1,1,0]},
     armS:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.4,.3,.55,-.3,.8,.2],sz:[0,.2,.4,.75,.55,.3],el:[0,-.5,.4,-.6,.55,-1]},
@@ -314,7 +331,9 @@ const MOVES:Record<SkillMove,MoveDef>={
       trigger:'A dribbler with a defender running alongside or closing from the front.'},
     hold:[0,-1,.21,-1,.23,1,.5,1,.52,-1,.6,-1,.64,0],
     o:{w:[.04,0,.08,1,.5,1,.6,0],x:[.08,-.12,.21,-.22],z:[.08,0,.21,.34],lift:[.08,0,.14,.08,.21,0]},
-    s:{w:[.21,0,.25,1,.54,1,.62,0],x:[.25,.12,.34,.36,.42,PIN,.5,.02],z:[.25,0,.34,.5,.42,PIN,.5,.5],lift:[.25,0,.34,.1,.42,PIN,.46,.05,.5,0],toe:[.25,0,.34,.1,.42,-.15,.5,0]},
+    s:{w:[.21,0,.25,1,.54,1,.62,0],x:[.25,.12,.34,.36,.42,PIN,.5,.02],z:[.25,0,.34,.5,.42,PIN,.5,.5],lift:[.25,0,.34,.1,.42,PIN,.46,.05,.5,0],toe:[.25,0,.34,.1,.42,-.15,.5,0],
+      // (Feet) the chop: the boot reaches past the ball and the inside cuts across it, toe turned a little in
+      yaw:[.25,0,.34,-.1,.42,-.2,.5,0],roll:[.25,0,.42,.2,.5,0]},
     body:{pelvisDrop:[0,0,.24,.08,.46,.1,.7,.03,1,0],torsoRoll:[0,0,.2,-.08,.42,.22,.6,.3,.8,.1,1,0],torsoYaw:[0,0,.3,.1,.44,-.3,.62,-.35,1,0],pelvisYaw:[0,0,.44,-.15,.62,-.2,1,0],
       torsoPitch:[0,.06,.3,.16,.5,.2,.8,.16,1,.08],headPitch:[0,.25,.4,.4,.6,.1,1,0]},
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.35,.62,.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-.6,.42,-.8,.62,-1.1]},
@@ -329,7 +348,9 @@ const MOVES:Record<SkillMove,MoveDef>={
       teach:'Push it away with the outside of your foot and go with it: your body stays between the defender and the ball.',
       trigger:'A dribbler with space on the side of the ball away from the defender.'},
     hold:[0,1,.5,1,.52,-1,.6,-1,.64,0],
-    s:{w:[.08,0,.14,1,.58,1,.66,0],x:[.14,.12,.26,-.02,.4,PIN,.5,.3],z:[.14,0,.26,.34,.4,PIN,.5,.58],lift:[.14,0,.26,.1,.4,PIN,.46,.06,.52,0],toe:[.14,0,.26,.2,.4,.3,.52,0]},
+    s:{w:[.08,0,.14,1,.58,1,.66,0],x:[.14,.12,.26,-.02,.4,PIN,.5,.3],z:[.14,0,.26,.34,.4,PIN,.5,.58],lift:[.14,0,.26,.1,.4,PIN,.46,.06,.52,0],toe:[.14,0,.26,.2,.4,.3,.52,0],
+      // (Feet) toe in and down, inside edge up: the outside of the boot carries the ball away
+      yaw:[.14,0,.26,-.1,.4,-.2,.52,0],roll:[.14,0,.4,-.3,.52,0]},
     body:{pelvisDrop:[0,0,.2,.07,.45,.09,1,0],torsoRoll:[0,0,.2,.1,.4,-.25,.6,-.3,.8,-.1,1,0],torsoYaw:[0,0,.26,-.2,.42,.25,.62,.3,1,0],pelvisYaw:[0,0,.3,-.1,.5,.18,1,0],
       torsoPitch:[0,.06,.3,.14,.6,.2,1,.08],headPitch:[0,.25,.4,.4,.6,.1,1,0]},
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,.3,.62,-.4],sz:[0,.25,.42,.8,.62,.5],el:[0,-.6,.62,-1.1]},
