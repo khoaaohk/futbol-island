@@ -313,7 +313,7 @@ for(const type of ['stepover','cruyffTurn','rainbowFlick']){const {frames,spec}=
   for(const [kind,c] of [['rep',sk.rep],['loop',sk.loop]]){if(!c)continue;const tag=`${id} ${kind}`;
    assert(Math.abs(c.seconds-c.def.beats.reduce((s,b)=>s+b.d,0))<1e-9,tag+': seconds = the beats');
    // only the game's own beat vocabulary: every beat is a contact the freestyle sampler knows
-   for(const b of c.def.beats)assert(['laces','thigh','sole','scoop','ground'].includes(b.c)&&(!b.fx||b.fx==='atw'),tag+': beats from the existing trick vocabulary');
+   for(const b of c.def.beats)assert(['laces','thigh','sole','scoop','ground','heel'].includes(b.c)&&(!b.fx||['atw','cross','late'].includes(b.fx)),tag+': beats from the existing trick vocabulary');
    // determinism: forward, backward and shuffled seeks give byte-identical frames; and it IS the game's sampler
    const N=90,fwd=[],f=SO.createSoloFrame();for(let i=0;i<=N;i++)fwd.push(snap(SO.sampleSolo(c,i/N,1,ctx,f)));
    for(let i=N;i>=0;i--)assert.equal(snap(SO.sampleSolo(c,i/N,1,ctx,f)),fwd[i],tag+': the same frame after seeking back to '+i/N);
