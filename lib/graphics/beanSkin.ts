@@ -41,6 +41,12 @@ export const BEAN_BODY_WIDTH=24;
 // ---------------------------------------------------------------- bean form (Nov 26 2026, AUDIT2 section 5: shading + how the parts sit together)
 const urlFlag=(k:string)=>typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search).get(k):null;
 let beanFormWanted=urlFlag('form')!=='0';
+/** The bean's definition look, ON by default (owner, Nov 26 2026: "go with the agent's pick"): kit landmarks, thigh +22%, kneecap,
+ *  upper arm +22%, no elbow cap. URL flags still override each (`?kit=0`, `?thigh=0|12|22`, `?knee=0`, `?arm=0`, `?elbow=1`),
+ *  and `?form=0` (the old look) turns all of them off unless a flag asks for one. */
+const LOOK_DEFAULT={kit:1,thigh:22,knee:1,arm:22,elbow:0} as const;
+const onFlag=(k:string,d:number)=>{const f=urlFlag(k);return f===null?(beanFormWanted?d:0):f==='1'?1:0;};
+const limbFlag=(k:string,d:number)=>{const f=urlFlag(k);return (f===null?(beanFormWanted?d:0):+f||0)/100;};
 /**
  * One switch for every form term (lighting ramp, directional rim, analytic contact shading, limb seating): `uBeanForm` 1 = on,
  * 0 = the look before Nov 26 exactly (every term is a mix / multiply by it, the vertex work sits behind one uniform branch).
@@ -51,7 +57,7 @@ export const BEAN_FORM={uBeanForm:{value:-1},
  /** 1 while the form is wanted (NOT dropped by heat tiers: it only turns the limb tubes right side out, see LIMB_VERTEX). */
  uBeanSeat:{value:0},
  /** Limb definition (setBeanLimbLook): x thigh taper, y kneecap, z upper-arm taper, w elbow cap. */
- uBeanLimb:{value:new T.Vector4((+(urlFlag('thigh')??0)||0)/100,urlFlag('knee')==='1'?1:0,(+(urlFlag('arm')??0)||0)/100,urlFlag('elbow')==='1'?1:0)},uBeanKit:{value:urlFlag('kit')==='1'?1:0},
+ uBeanLimb:{value:new T.Vector4(limbFlag('thigh',LOOK_DEFAULT.thigh),onFlag('knee',LOOK_DEFAULT.knee),limbFlag('arm',LOOK_DEFAULT.arm),onFlag('elbow',LOOK_DEFAULT.elbow))},uBeanKit:{value:onFlag('kit',LOOK_DEFAULT.kit)},
  /** Clay-block weights already blended by uBeanForm on the CPU (no per-fragment mixes): x lift, y rim all round, z rim away from the key, w face. */
  uBeanShade:{value:new T.Vector4()},
  /** 1 - the shadow-side tint, times uBeanForm (0 = no ramp). */

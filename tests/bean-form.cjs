@@ -19,6 +19,9 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
   assert(near(v.x,d[o],1e-5)&&near(v.y,d[o+1],1e-5)&&near(v.z,d[o+2],1e-5),'arm capsule point '+side+'/'+j+' is the limb point in torso space');}
  // 2. Seating (bean-seat, Nov 26 2026): nothing is displaced (the radius flare stood free of the body as a thin cup); the limbs' egg is
  // the body itself to about 2 cm at the sides of every build; with the form wanted the tubes are wound right side out; off = as before.
+ // Owner Nov 26 2026 ("go with the agent's pick"): the definition look is ON by default: kit landmarks, thigh +22%, kneecap, arm +22%, no elbow.
+ {const v=B.BEAN_FORM.uBeanLimb.value;assert(near(v.x,.22)&&v.y===1&&near(v.z,.22)&&v.w===0,'limb look defaults: thigh 22, knee, arm 22, no elbow');assert.equal(B.BEAN_FORM.uBeanKit.value,1,'kit look on by default');}
+ B.setBeanLimbLook({thigh:0,knee:0,arm:0,elbow:0});B.setBeanKit(false);// the sections below test each piece from a clean slate
  const ring=(sec,t)=>B.evalLimbVertex(d,[0,sec,t,0],new T.Vector3(),new T.Vector3()).r;
  B.setBeanForm(false);const r0=ring(1,.34),h0=ring(3,1);B.setBeanForm(true);const r1=ring(1,.34),h1=ring(3,1);
  assert(near(r1,r0)&&near(h1,h0),'no flare: the form does not change a limb radius');assert(!/armA|legA/.test(src),'the flare constants are gone');
@@ -44,9 +47,9 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
  B.setBeanForm(true);assert.equal(B.BEAN_FORM.uBeanForm.value,1);assert.deepEqual(B.BEAN_FORM.uBeanShade.value.toArray().map(v=>+v.toFixed(6)),[B.BEAN_SHADE.lift,0,B.BEAN_SHADE.rim,B.BEAN_SHADE.face]);
  assert(B.BEAN_SHADE.lift<.22&&B.BEAN_SHADE.face<.35,'less flat lift than before: the shadow side stays a shadow side');
  assert(B.BEAN_SHADE.contact.every(v=>v>=.3),'contact shading is soft: never darker than 0.3 of the lit colour');
- assert.equal(B.BEAN_FORM.uBeanKit.value,0,'kit look off by default');B.setBeanKit(true);assert.equal(B.BEAN_FORM.uBeanKit.value,1);B.setBeanKit(false);
+ assert.equal(B.BEAN_FORM.uBeanKit.value,0,'kit look off after setBeanKit(false)');B.setBeanKit(true);assert.equal(B.BEAN_FORM.uBeanKit.value,1);B.setBeanKit(false);
  assert(/if\(uBeanForm>0\.\)\{/.test(src)&&/bool form=uBeanForm>0\.;/.test(src),'the vertex work sits behind one uniform branch');
- assert(/if\(uBeanKit>\.5\)\{/.test(src),'kit landmarks behind uBeanKit');assert(/get\('form'\)|urlFlag\('form'\)!=='0'/.test(src),'?form=0');assert(/urlFlag\('kit'\)==='1'/.test(src),'?kit=1');
+ assert(/if\(uBeanKit>\.5\)\{/.test(src),'kit landmarks behind uBeanKit');assert(/get\('form'\)|urlFlag\('form'\)!=='0'/.test(src),'?form=0');assert(/onFlag\('kit',LOOK_DEFAULT\.kit\)/.test(src)&&/LOOK_DEFAULT=\{kit:1,thigh:22,knee:1,arm:22,elbow:0\}/.test(src),'kit + limb look default on, each with a URL flag (?kit=0 …)');
  assert(!/sampler2D beanAO|beanOcc/.test(src),'no texture for the contact shading');
  // heat tiers 3 and 4 drop the form terms (a material's onBeforeRender applies the tier)
  const m=new B.BeanMaterial('body',new Float32Array(B.BD.size*4)),fake={getSize:v=>v.set(800,800)};
