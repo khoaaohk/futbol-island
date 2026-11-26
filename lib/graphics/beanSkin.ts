@@ -47,15 +47,27 @@ let beanFormWanted=urlFlag('form')!=='0';
  * `?form=0` or setBeanForm(false) turns it off; heat tiers 3 and 4 drop it (BeanMaterial.onBeforeRender). `uBeanKit` is the
  * separate kit-look sub-switch (`?kit=1`, default OFF until the owner approves it): bigger shorts, side stripes, collar V, toe caps.
  */
-export const BEAN_FORM={uBeanForm:{value:beanFormWanted?1:0},uBeanKit:{value:urlFlag('kit')==='1'?1:0}};
-export function setBeanForm(on:boolean){beanFormWanted=on;BEAN_FORM.uBeanForm.value=on?1:0;}
+export const BEAN_FORM={uBeanForm:{value:-1},uBeanKit:{value:urlFlag('kit')==='1'?1:0},
+ /** Clay-block weights already blended by uBeanForm on the CPU (no per-fragment mixes): x lift, y rim all round, z rim away from the key, w face. */
+ uBeanShade:{value:new T.Vector4()},
+ /** 1 - the shadow-side tint, times uBeanForm (0 = no ramp). */
+ uBeanCool:{value:new T.Vector3()}};
+/** Sets uBeanForm (0..1) and the weights derived from it; at 0 they are the pre-Nov-26 constants exactly (.22, .55, 0, .35; no ramp). */
+function applyBeanForm(v:number){
+ if(BEAN_FORM.uBeanForm.value===v)return;BEAN_FORM.uBeanForm.value=v;
+ if(v===0){BEAN_FORM.uBeanShade.value.set(.22,.55,0,.35);BEAN_FORM.uBeanCool.value.set(0,0,0);return;}
+ BEAN_FORM.uBeanShade.value.set(.22+(BEAN_SHADE.lift-.22)*v,.55*(1-v),BEAN_SHADE.rim*v,.35+(BEAN_SHADE.face-.35)*v);
+ BEAN_FORM.uBeanCool.value.set(1-BEAN_SHADE.shadow[0],1-BEAN_SHADE.shadow[1],1-BEAN_SHADE.shadow[2]).multiplyScalar(v);
+}
+export function setBeanForm(on:boolean){beanFormWanted=on;applyBeanForm(on?1:0);}
 export const beanFormOn=()=>beanFormWanted;
 export function setBeanKit(on:boolean){BEAN_FORM.uBeanKit.value=on?1:0;}
 /** The egg as one capsule for seating and occlusion (root space, from the limb roots): centre offsets along the hip → shoulder axis and radius per unit of shape width. */
 /** Clay-block form values (AUDIT2 5.4 F1) and the multiplier at full contact occlusion. Before: lift .22, rim .55 (all round), face .35. */
-export const BEAN_SHADE={lift:.10,rim:.45,face:.12,shadow:[.80,.84,.92],contact:[.42,.39,.52]};
+export const BEAN_SHADE={lift:.10,rim:.45,face:.2,shadow:[.74,.78,.90],contact:[.42,.39,.52]};
 /** Kit-look sub-switch values (uBeanKit): shorts band height, collar V depth / back rise (fractions of the height), side-stripe half width (m). */
 export const BEAN_KIT={shorts:.19,collarV:.03,collarBack:.012,stripe:.013};
+applyBeanForm(beanFormWanted?1:0);
 export const BEAN_SEAT={lo:.04,hi:.15,r:.94,armA:.30,armW:.04,legA:.26,legW:.045,reach:.11};
 
 // ---------------------------------------------------------------- shape (mirrors the GLSL exactly)
@@ -426,7 +438,7 @@ void beanShape(){
   for(int k=0;k<2;k++){vec3 a=bt(${BD.armsT}+3*k).xyz,e=bt(${BD.armsT}+3*k+1).xyz,h=bt(${BD.armsT}+3*k+2).xyz;
    occ+=beanCapOcc(beanP,beanN,a,e,.078)+beanCapOcc(beanP,beanN,e,h,.066);}
   float under=(1.-smoothstep(.02,.26,u))*(1.-smoothstep(-.45,.25,n.y));
-  vBeanAO=1.-uBeanForm*min(.62*occ+.5*under,.62);
+  vBeanAO=1.-uBeanForm*min(.62*occ+.42*under,.62);
  }
 }`;
 const LIMB_VERTEX=/* glsl */`
@@ -577,7 +589,7 @@ const FRAG_COMMON=/* glsl */`
 int beanRowI;
 float beanFaceMask;
 float beanAO;
-uniform float uBeanForm,uBeanKit;
+uniform float uBeanForm,uBeanKit;uniform vec4 uBeanShade;uniform vec3 uBeanCool;
 ${ROW_ACCESS}`;
 const BODY_FRAG_PARS=/* glsl */`
 uniform sampler2D beanClub;
@@ -732,9 +744,9 @@ const CLAY=/* glsl */`
  #else
  vec3 bKey=normalize((viewMatrix*vec4(-.5,.62,.6,0.)).xyz);
  #endif
- float bNl=dot(normal,bKey),bF=uBeanForm;
- outgoingLight+=mix(ind,neutral,.75)*(mix(.22,${g(BEAN_SHADE.lift)},bF)+fres*mix(.55,${g(BEAN_SHADE.rim)}*smoothstep(-.25,.55,-bNl),bF)+beanFaceMask*mix(.35,${g(BEAN_SHADE.face)},bF));
- outgoingLight*=mix(vec3(1.),mix(vec3(${BEAN_SHADE.shadow.map(g).join(',')}),vec3(1.),smoothstep(-.10,.30,bNl)),bF);
+ float bNl=dot(normal,bKey);
+ outgoingLight+=mix(ind,neutral,.75)*(uBeanShade.x+fres*(uBeanShade.y+uBeanShade.z*smoothstep(-.25,.55,-bNl))+beanFaceMask*uBeanShade.w);
+ outgoingLight*=1.-uBeanCool*(1.-smoothstep(-.10,.30,bNl));
  // Contact shading from the vertex stage (1 = open): a soft, slightly violet darkening, never black.
  outgoingLight*=mix(vec3(${BEAN_SHADE.contact.map(g).join(',')}),vec3(1.),beanAO);
  // Keep half of each part's own hue under tinted light (a blue kit stays blue at sunset); shading is unchanged.
@@ -801,7 +813,7 @@ function patchVertex(src:string,kind:BeanKind,depth:boolean){
  return src.replace('#include <project_vertex>','#include <project_vertex>\n'+lod);
 }
 type BeanUniforms={beanData:{value:T.Texture|null};beanDyn:{value:T.Texture|null};beanRowU:{value:Float32Array};uBeanViewport:{value:number};beanFace:{value:T.Texture|null};beanDigits:{value:T.Texture|null};beanName:{value:T.Texture|null};beanClub:{value:T.Texture|null};
- /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number};uBeanForm:{value:number};uBeanKit:{value:number}};
+ /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number};uBeanForm:{value:number};uBeanKit:{value:number};uBeanShade:{value:T.Vector4};uBeanCool:{value:T.Vector3}};
 const EMPTY_ROW=new Float32Array(BD.size*4);
 /** A rig's row wrapped as a texture handle: identifies the row for code that clones bean materials; never uploaded. */
 export function beanRowHandle(row:Float32Array){const t=new T.DataTexture(row,BD.size,1,T.RGBAFormat,T.FloatType);t.userData.beanRow=true;t.name='bean-row-handle';return t;}
@@ -815,7 +827,7 @@ const isBatchTexture=(source:RowSource)=>!!source&&!(source instanceof Float32Ar
  * frame re-uploads only the small dynamic texture.
  */
 function uniformsFor(kind:BeanKind,row:Float32Array|null,texture:T.Texture|null):BeanUniforms{
- return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill,uBeanForm:BEAN_FORM.uBeanForm,uBeanKit:BEAN_FORM.uBeanKit};
+ return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill,uBeanForm:BEAN_FORM.uBeanForm,uBeanKit:BEAN_FORM.uBeanKit,uBeanShade:BEAN_FORM.uBeanShade,uBeanCool:BEAN_FORM.uBeanCool};
 }
 /** Clay MeshStandardMaterial for one bean part; clones (playerBatch) keep the shader with their own data texture. */
 export class BeanMaterial extends T.MeshStandardMaterial{
@@ -837,9 +849,9 @@ export class BeanMaterial extends T.MeshStandardMaterial{
    const pars=kind==='body'?BODY_FRAG_PARS:kind==='limbs'?LIMB_FRAG_PARS:HEAD_FRAG_PARS,body=kind==='body'?BODY_FRAG:kind==='limbs'?LIMB_FRAG:HEAD_FRAG;
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+FRAG_COMMON+pars+BEAN_UNDER_PARS).replace('#include <color_fragment>',body).replace('#include <opaque_fragment>',CLAY+BEAN_UNDER+'\n#include <opaque_fragment>');
   };
-  this.customProgramCacheKey=()=>'bean-'+kind+'-v4';
+  this.customProgramCacheKey=()=>'bean-'+kind+'-v5';
   // Heat tiers 3 and 4 drop the form terms (one shared uniform; nothing else changes).
-  this.onBeforeRender=(renderer:T.WebGLRenderer)=>{viewport.value=renderer.getSize(_size).y||800;BEAN_FORM.uBeanForm.value=beanFormWanted&&effectiveTier()<3?1:0;};
+  this.onBeforeRender=(renderer:T.WebGLRenderer)=>{viewport.value=renderer.getSize(_size).y||800;applyBeanForm(beanFormWanted&&effectiveTier()<3?1:0);};
  }
  copy(source:T.MeshStandardMaterial){
   super.copy(source);

@@ -5,6 +5,7 @@ import {createPlayer} from '@/lib/graphics/player';
 import * as beanSkin from '@/lib/graphics/beanSkin';
 import * as looks from '@/lib/town/customizationLooks';
 import * as beanLook from '@/lib/graphics/beanLook';
+import * as beanCostumes from '@/lib/graphics/beanCostumes';
 import {addStageLights,createFootShadows,type StageLights} from '@/lib/graphics/beanFormStage';
 /**
  * /form-lab (dev only, lib/dev/labRoutes.ts): the skill-move viewer's stage (same lights, grass disc and shadows, from
@@ -35,7 +36,7 @@ export default function FormLab(){
   };
   setForm(beanSkin.beanFormOn());
   scene.onBeforeRender=()=>{blob.position.set(rig.root.position.x,-.004,rig.root.position.z);feet?.update();};
-  const api={T,scene,camera,renderer,player:rig,ball,blob,looks,beanLook,beanSkin,createPlayer,setForm,setKit:beanSkin.setBeanKit,
+  const api={T,scene,camera,renderer,player:rig,ball,blob,looks,beanLook,beanSkin,beanCostumes,createPlayer,setForm,setKit:beanSkin.setBeanKit,
    /** n extra beans on a grid (individually drawn rigs: 4 draws each), posed once, for the cost check. */
    crowd(n:number){for(const r of crowd){r.root.removeFromParent();r.dispose();}crowd.length=0;
     for(let i=0;i<n;i++){const r=createPlayer('c'+i,i%2?'home':'away');r.root.position.set((i%6-2.5)*.9,0,-1-Math.floor(i/6)*.9);r.update(r.root.position.x,r.root.position.z,1/60,i*.37,false);scene.add(r.root);crowd.push(r);}},

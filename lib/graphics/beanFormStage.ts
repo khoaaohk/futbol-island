@@ -11,7 +11,7 @@ export type StageLights={hemi:T.HemisphereLight;key:T.DirectionalLight;rim:T.Dir
 /** Before Nov 26: fill as strong as the key (hemisphere 2.1, one directional 2.2). */
 export const STAGE_LIGHTS_FLAT={sky:'#fff6e0',ground:'#5d7a52',hemi:2.1,keyColor:'#fff1d6',key:2.2,keyAt:[-3,6,4] as const};
 /** Lit side : shadow side about 2.8 : 1 before tone mapping, near 2 : 1 on screen (the audit's 1.15 / 3.1 start measured darker than wanted on the legs); the rim is warm and gentle (the audit's cool mock tinted the kit). */
-export const STAGE_LIGHTS_FORM={sky:'#fff6e0',ground:'#6f8f66',hemi:1.4,keyColor:'#fff1d6',key:3.0,keyAt:[-3.6,5.2,3.2] as const,rimColor:'#ffe7c2',rim:.75,rimAt:[3.2,3.6,-4.4] as const};
+export const STAGE_LIGHTS_FORM={sky:'#fff6e0',ground:'#6f8f66',hemi:1.2,keyColor:'#fff1d6',key:3.2,keyAt:[-3.6,5.2,3.2] as const,rimColor:'#ffe7c2',rim:.75,rimAt:[3.2,3.6,-4.4] as const};
 export function addStageLights(scene:T.Scene,form=beanFormOn()):StageLights{
  const v=form?STAGE_LIGHTS_FORM:STAGE_LIGHTS_FLAT;
  const hemi=new T.HemisphereLight(v.sky,v.ground,v.hemi),key=new T.DirectionalLight(v.keyColor,v.key);key.position.set(v.keyAt[0],v.keyAt[1],v.keyAt[2]);scene.add(hemi,key);
