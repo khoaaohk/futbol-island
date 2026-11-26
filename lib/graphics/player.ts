@@ -8,7 +8,7 @@ import { flightChannel, FC, ORBIT_POSE } from './flightPoses';
 import type { TravelMode } from '../town/travelModes';
 import {createClubCostume} from './clubCostume';
 import {inertialResponse,poseResponse} from './poseResponse';
-import {BEAN_BODY,BEAN_MATH,FROUDE_RUN,MS,absorbStep,beanMathOn,comShift,follow2,froude,froudeBob,froudeDuty,froudeStride,inertialWeight,stepLeanBank,stopDemand} from './beanMath';
+import {BEAN_BODY,BEAN_MATH,FROUDE_RUN,MS,absorbHeadSteps,beanMathOn,comShift,follow2,froude,froudeBob,froudeDuty,froudeStride,inertialWeight,stepLeanBank,stopDemand} from './beanMath';
 export {setBeanMath,beanMathOn} from './beanMath';
 const RIDE_KEYS:string[]=['scooter','bike','moped','jetpack'];
 import {strikePose,STRIKE_CONTACT,type StrikePose} from './strikeMotion';
@@ -583,25 +583,32 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   // Body mechanics (BEAN_MOTION): drive-lean envelope (one poseResponse channel), the bob last applied, the step squash flag.
   const gaitResponse=new Float64Array(2);let bobNow=0,stepSqOn=false;
   const mathS=new Float64Array(MS.size); // maths phase 1 state (lib/graphics/beanMath.ts)
-  let gaitDrop=0,mathPitch=0,stridePersonality=1; // gaitDrop: m the hips ride lower so the stance leg reaches the Froude stride
+  let stridePersonality=1; // mathS[MS.drop]: m the hips ride lower so the stance leg reaches the Froude stride
   // The maths passes are their own functions: update() must stay under V8's 60 KB optimising limit (tests/rig-optimizable.cjs).
   /** 6.1: steps the lean / bank model; returns the skill cross-fade weight (a skill move keeps the lean, bank and brace it was
-   *  authored on: its contacts were pinned on them). `mathPitch` = the lean to show: a kick or a touch takes it over, so it eases
+   *  authored on: its contacts were pinned on them). mathS[MS.lean] = the lean to show: a kick or a touch takes it over, so it eases
    *  out and back through a critically damped response (exact), never a step. */
-  const mathLean=(dx:number,dz:number,distance:number,dt:number,frozen:boolean,live:boolean,reset:boolean,skilling:boolean)=>{
-    if(!frozen){const k=dt>0?Math.min(1/dt,8/Math.max(distance,1e-6)):0;stepLeanBank(mathS,dx*k,dz*k,dt,yaw,true,reset,ws);}
-    mathPitch=poseResponse(mathS,MS.lean/2,live?mathS[MS.pitch]:0,dt,BEAN_MATH.leanRate,reset);
-    return poseResponse(mathS,MS.skill/2,skilling?1:0,dt,20,reset);
+  const mathLean=(frozen:boolean,live:boolean,reset:boolean,skilling:boolean)=>{
+    const S=mathS,dt=S[MS.dt];
+    if(!frozen){const k=dt>0?Math.min(1/dt,8/Math.max(Math.hypot(S[MS.inx],S[MS.inz]),1e-6)):0;S[MS.inx]*=k;S[MS.inz]*=k;S[MS.yaw]=yaw;S[MS.scale]=ws;stepLeanBank(S,true,reset);}
+    poseResponse(S,MS.lean/2,live?S[MS.pitch]:0,dt,BEAN_MATH.leanRate,reset);
+    poseResponse(S,MS.skill/2,skilling?1:0,dt,20,reset);
   };
+  /** 6.2: Froude stride (in: a0 stride now, a1 gait weight, a2 world leg, a3 the touch / drive / cut shortenings x the profile's stride scale; out: a0). */
+  const mathStride=()=>{const S=mathS;S[MS.a0]+=(froudeStride(speed,S[MS.a2])*S[MS.a3]/strideScale*stridePersonality-S[MS.a0])*S[MS.a1];};
   /** 6.2: Froude duty factor, and the stance geometry: a boot sweeps stride x duty under the hips, so the hips must ride where the
-   *  leg reaches it, hip <= sqrt(reach^2 - (sweep / 1.7)^2) + ankle. Up to BEAN_MATH.stanceDrop of the difference is given. */
-  const mathDuty=(old:number,gaitW:number,legW:number,stride:number,hipHeight:number,dt:number,snap:boolean)=>{
-    const duty=gaitW>0?old+(froudeDuty(speed,legW)-old)*gaitW:old;
-    const half=stride*Math.min(duty,.5+.5*(1-smooth((speed-3)/1.5)))/(1.7*ws),fit=Math.sqrt(Math.max(0,(.828*P.legs)**2-half*half))+.075;
-    gaitDrop=snap?0:T.MathUtils.damp(gaitDrop,T.MathUtils.clamp(hipHeight+gaitDrop-fit,0,BEAN_MATH.stanceDrop*P.legs)*gaitW,8,dt);
-    return duty;
+   *  leg reaches it, hip <= sqrt(reach^2 - (sweep / 1.7)^2) + ankle. Up to BEAN_MATH.stanceDrop of the difference is given.
+   *  In: a0 the duty before, a1 gait weight, a2 world leg, a3 stride, a4 hip height; out: a0. */
+  const mathDuty=(snap:boolean)=>{
+    const S=mathS,old=S[MS.a0],gaitW=S[MS.a1],duty=gaitW>0?old+(froudeDuty(speed,S[MS.a2])-old)*gaitW:old;
+    const half=S[MS.a3]*Math.min(duty,.5+.5*(1-smooth((speed-3)/1.5)))/(1.7*ws),fit=Math.sqrt(Math.max(0,(.828*P.legs)**2-half*half))+.075;
+    S[MS.drop]=snap?0:T.MathUtils.damp(S[MS.drop],T.MathUtils.clamp(S[MS.a4]+S[MS.drop]-fit,0,BEAN_MATH.stanceDrop*P.legs)*gaitW,8,S[MS.dt]);
+    S[MS.a0]=duty;
+    // The walk-run switch sits at Froude .5 (blended .4 to .65: 1.86 to 2.37 m/s for the adult, lower for a kid); flight starts there.
+    S[MS.air]=smooth((speed-2.8)/1.2)*(1-gaitW)+smooth((froude(speed,S[MS.a2])-FROUDE_RUN+.1)/.25)*gaitW;
   };
-  const mathBob=(old:number,stride:number,duty:number,legW:number,runGait:number,sprint:number,gaitW:number)=>old+(froudeBob(speed,stride,duty,legW,runGait,sprint,ws)-old)*gaitW;
+  /** 6.2: bob amplitude (in: a0 the amplitude before, a1 gait weight, a2 world leg, a3 stride, a4 duty, a5 run blend, a6 sprint; out: a0). */
+  const mathBob=()=>{const S=mathS;S[MS.a0]+=(froudeBob(speed,S[MS.a3],S[MS.a4],S[MS.a2],S[MS.a5],S[MS.a6],ws)-S[MS.a0])*S[MS.a1];};
   // Maths phase 1 (6.7): inertialized pose-source switches. Mounting a ride, opening or landing a parachute, entering the water
   // or a truck replaces the whole pose in one frame. The new pose is in control from that frame; the DIFFERENCE to the pose
   // shown a frame earlier is kept as an offset per joint (and the pelvis position) and faded with the quintic
@@ -609,12 +616,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   let blendJoints:T.Object3D[]=[],blendLast:T.Quaternion[]=[],blendOff:T.Quaternion[]=[];
   const blendPos=new T.Vector3(),blendPosOff=new T.Vector3(),blendQ=new T.Quaternion();
   let blendT=-1,blendMode=-1,blendValid=false,headLayers=-1;
-  const mathFinish=(dt:number,mode:number,reset:boolean,layers:number)=>{
+  const mathFinish=(mode:number,reset:boolean,layers:number)=>{
+    const dt=mathS[MS.dt];
     if(!blendJoints.length){blendJoints=[pelvis,torso,lumbar,chest,head,legs[0].hip,legs[0].knee,legs[0].ankle,legs[1].hip,legs[1].knee,legs[1].ankle,arms[0].shoulder,arms[0].elbow,arms[1].shoulder,arms[1].elbow];
       blendLast=blendJoints.map(()=>new T.Quaternion());blendOff=blendJoints.map(()=>new T.Quaternion());}
-    const H=MS.head,BMa=BEAN_MATH;
+    const BMa=BEAN_MATH;
     const ev=layers!==headLayers&&headLayers>=0;headLayers=layers;
-    head.rotation.set(absorbStep(mathS,H,head.rotation.x,dt,BMa.headSlew,BMa.headSlewFull,BMa.headRate,reset,ev),absorbStep(mathS,H+3,head.rotation.y,dt,BMa.headSlew,BMa.headSlewFull,BMa.headRate,reset,ev),absorbStep(mathS,H+6,head.rotation.z,dt,BMa.headSlew,BMa.headSlewFull,BMa.headRate,reset,ev));
+    absorbHeadSteps(mathS,head.rotation,reset,ev);
     if(reset||!blendValid)blendT=-1;
     else if(mode!==blendMode){
       for(let i=0;i<blendJoints.length;i++)blendOff[i].copy(blendJoints[i].quaternion).invert().premultiply(blendLast[i]);
@@ -629,9 +637,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     for(let i=0;i<blendJoints.length;i++)blendLast[i].copy(blendJoints[i].quaternion);
     blendPos.copy(pelvis.position);blendValid=true;
   };
-  const mathEnd=(on:boolean,dt:number,motion:PlayerMotion|undefined,rideBase:boolean,swimming:boolean,discontinuity:boolean,tricking:boolean)=>{
+  const mathEnd=(on:boolean,motion:PlayerMotion|undefined,rideBase:boolean,swimming:boolean,discontinuity:boolean,tricking:boolean)=>{
     if(!on){blendValid=false;headLayers=-1;return;}
-    mathFinish(dt,(rideBase?1+RIDE_KEYS.indexOf(motion?.travelMode??'')+(motion?.truckRiding?8:0):0)+(motion?.parachute?16:0)+(swimming?32:0)+(motion?.rooftopPose?64:0)+(motion?.zipline?128:0),discontinuity,
+    mathFinish((rideBase?1+RIDE_KEYS.indexOf(motion?.travelMode??'')+(motion?.truckRiding?8:0):0)+(motion?.parachute?16:0)+(swimming?32:0)+(motion?.rooftopPose?64:0)+(motion?.zipline?128:0),discontinuity,
       (skill.active?1+SKILL_KEYS.indexOf(skill.type):0)+(tricking?64:0)+(motion?.juggle!==undefined?128:0));
   };
   const strike:StrikePose={forward:0,height:.075,open:0,pitch:0,load:0,drive:0,follow:0};
@@ -1212,7 +1220,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // and comes up slowly as speed plateaus. `lite` drops the extra bob / squash on a hot phone (heat tier 3+).
     const BM=BEAN_MOTION,M2=beanMotion,lite=M2&&effectiveTier()>=3,MA=M2&&beanMathOn();
     // Maths phase 1 (6.1): lean and bank come from ONE filtered acceleration vector of the root (beanMath.stepLeanBank).
-    const skillW=MA?mathLean(dx,dz,distance,dt,frozen,anticipates&&!busy,discontinuity||!!sample||rideBase||reduced||!!motion?.truckRiding,skilling):1,mathW=MA?1-skillW:0,dynPitch=MA?mathPitch:0;
+    if(MA){mathS[MS.dt]=dt;mathS[MS.inx]=dx;mathS[MS.inz]=dz;mathLean(frozen,anticipates&&!busy,discontinuity||!!sample||rideBase||reduced||!!motion?.truckRiding,skilling);}
+    const skillW=MA?mathS[MS.skill]:1,mathW=MA?1-skillW:0,dynPitch=MA?mathS[MS.lean]:0;
     const driveWant=M2&&anticipates&&!busy?T.MathUtils.clamp((speed-oldSpeed)/dt/5,0,1)*smooth(Math.max(speed,velocity*.6)/.35)*(1-backpedal)*(1-BM.leanDriveTop*sprint)*(BM.leanDriveSlow+(1-BM.leanDriveSlow)*smooth((Math.max(speed,velocity)-1)/2.5)):0;
     const driveOld=M2?poseResponse(gaitResponse,0,driveWant,dt,driveWant>gaitResponse[0]?BM.leanDriveIn:BM.leanDriveOut,discontinuity||!!sample||rideBase||reduced):0;
     const driveEnv=driveOld*(1-mathW)+Math.min(1,Math.max(0,dynPitch)/BM.leanDrive)*mathW;
@@ -1228,7 +1237,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     previousBrake=brake;
     // Same original-island movement principles, retargeted to II's shorter procedural limbs.
     // Travel drives gait; no clock-driven running while the replay is paused.
-    let stride = gaitStride(run,compact,!!motion?.dribbling,drive,backpedal,strideScale,cutPreparation,opening);
+    let stride = gaitStride(run,compact,!!motion?.dribbling,drive,backpedal,strideScale,cutPreparation,opening);const strideShape=stride;
     // The new stride, bob and flight are for travelling forwards: sideways, diagonal and backward footwork keep their own gait.
     // A skill move owns its footwork (its keyframed steps were timed on the short stride).
     const fwdGait=M2&&!skilling?smooth((gaitFwd-.75)/.2):0;
@@ -1236,8 +1245,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Maths phase 1 (6.2): Froude-scaled gait. Stride, duty factor, flight and bob follow from speed and LEG LENGTH (world metres:
     // rig leg x profile legs x root scale), so a kid takes shorter, quicker steps for free. The touch, drive, cut and opening
     // shortenings stay as ratios; the profile's stride keeps only its personality (its size share, sqrt(height), is the law's now).
-    const gaitW=mathW*fwdGait,legW=BEAN_BODY.leg*P.legs*ws,froudeNow=gaitW>0?froude(speed,legW):0;
-    if(gaitW>0)stride+=(froudeStride(speed,legW)*(1-.38*compact)*(motion?.dribbling?.82:1)*(1-.14*Math.max(0,drive))*(1-.12*Math.abs(cutPreparation)-.15*opening)*stridePersonality-stride)*gaitW;
+    const gaitW=mathW*fwdGait,legW=BEAN_BODY.leg*P.legs*ws;
+    if(gaitW>0){mathS[MS.a0]=stride;mathS[MS.a1]=gaitW;mathS[MS.a2]=legW;mathS[MS.a3]=strideShape/(1.1+.8*run);mathStride();stride=mathS[MS.a0];}
     // Duty factor: a walk keeps a boot down 60 % of the cycle, a sprint ~34 % (a flight phase). A fixed
     // 60 % asked a sprinting stance boot to sweep ~1.3 m under the hips, far past leg reach, so the reach
     // clamp dragged the planted boot along the pitch (players looked like they were skating).
@@ -1247,7 +1256,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const hipHeight=(sample||discontinuity?.88+(P.legs-1)*.83-(.035+.04*run)*amount:pelvisY-bobNow)+(M2?.008:.012);
     const reachAtHips=Math.sqrt(Math.max(.0004,(.828*P.legs)**2-(hipHeight-.075)**2));
     const sweepLimit=ws/Math.max(Math.abs(gaitFwd)/(1.7*reachAtHips),Math.abs(gaitSide)/(.5-.18*shuffle),.01);
-    const naturalDuty=MA?mathDuty(.6-.26*sprint,gaitW,legW,stride,hipHeight,dt,!!sample||discontinuity):.6-.26*sprint;
+    if(MA){mathS[MS.a0]=.6-.26*sprint;mathS[MS.a1]=gaitW;mathS[MS.a2]=legW;mathS[MS.a3]=stride;mathS[MS.a4]=hipHeight;mathDuty(!!sample||discontinuity);}
+    const naturalDuty=MA?mathS[MS.a0]:.6-.26*sprint;
     // The duty factor changes over a few frames (a cut flips the lateral terms instantly), so the step
     // curve is never remapped under a boot in one frame.
     const dutyTarget=Math.max(.24,Math.min(naturalDuty,.5)*(1-smooth((speed-3)/1.5)),Math.min(naturalDuty,sweepLimit/stride));
@@ -1428,7 +1438,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // the forward-run sit-back pose. Retain gait direction at rest through the dwell.
     const brakePitch=-(M2?BM.brakeLean+BM.brakeLeanFull*brake:.06+.1*brake)*Math.max(0,gaitFwd)*(1-retreat)+.045*retreat;
     const leanOld=(runLean+(M2?driveOld*BM.leanDrive:accelLean*.18)*P.lean+.025*backpedal+.055*jockey+.2*readyBlend*(1-.6*amount))*(1-sitBack)+brakePitch*sitBack;
-    const lean=MA?leanOld*skillW+((runLean+.025*backpedal+.055*jockey+.2*readyBlend*(1-.6*amount))*(1-sitBack)+dynPitch*P.lean+.045*retreat*sitBack)*mathW:leanOld;
+    // Maths phase 1: the drive and brake leans are replaced by the dynamics lean (weight mathW; a skill move keeps the old ones).
+    const lean=MA?leanOld+mathW*((dynPitch-driveOld*BM.leanDrive*(1-sitBack))*P.lean+(.045*retreat-brakePitch)*sitBack):leanOld;
     const sink=(.03+.075*P.weight)*brake+(M2?BM.plantSink+.05*P.weight:.02+.04*P.weight)*plantBlend;
     pelvis.position.x = reduced||rideBase?0:balanceShift;
     pelvis.position.z = -.04*brake*gaitFwd+(.065*strike.drive+Math.max(0,(motion?.strikeZ??.65)-.65)*.55)*action-(MA?comShift(lean)*mathW:0);
@@ -1437,9 +1448,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // run sinks at mid-stance and rises into the flight phase. `runGait` turns the phase half a step as the duty factor falls.
     const runGait=M2?smooth((.5-duty)/.12):0;
     // Maths phase 1: the bob is the flight's own ballistic rise (x style gain) plus stance compression; a walk vaults over a stiff leg.
-    const bobAmp=lite?BM.bobWalk:BM.bobWalk+(BM.bobRun-BM.bobWalk)*run;
-    bobNow=M2?Math.cos(phase*2-Math.PI*2*duty-Math.PI*runGait)*(gaitW>0?mathBob(bobAmp,stride,duty,legW,lite?0:runGait,sprint,gaitW):bobAmp)*effort*(1-brake)*fwdGait:0;
-    pelvis.position.y = pelvisRest + bobNow+Math.cos(phase*2)*.012*effort*(1-brake)*(1-fwdGait) + breathing - .018*receive - (.05+.035*strike.load+Math.max(0,(motion?.strikeZ??.65)-.65)*.35)*action-crouch-(.05+.025*run)*effort-sink-(MA?gaitDrop:0);
+    let bobAmp=lite?BM.bobWalk:BM.bobWalk+(BM.bobRun-BM.bobWalk)*run;
+    if(gaitW>0){mathS[MS.a0]=bobAmp;mathS[MS.a1]=gaitW;mathS[MS.a2]=legW;mathS[MS.a3]=stride;mathS[MS.a4]=duty;mathS[MS.a5]=lite?0:runGait;mathS[MS.a6]=sprint;mathBob();bobAmp=mathS[MS.a0];}
+    bobNow=M2?Math.cos(phase*2-Math.PI*2*duty-Math.PI*runGait)*bobAmp*effort*(1-brake)*fwdGait:0;
+    pelvis.position.y = pelvisRest + bobNow+Math.cos(phase*2)*.012*effort*(1-brake)*(1-fwdGait) + breathing - .018*receive - (.05+.035*strike.load+Math.max(0,(motion?.strikeZ??.65)-.65)*.35)*action-crouch-(.05+.025*run)*effort-sink-(MA?mathS[MS.drop]:0);
     // Hips carry mass: sinks, dwells and releases (brake, plant, stance, run effort) move the pelvis at
     // most ~2 cm per 1/60 s frame. Seeks, teleports, rides and authored samples still snap.
     if(!discontinuity&&!sample&&!rideBase)pelvis.position.y=pelvisY+T.MathUtils.clamp(pelvis.position.y-pelvisY,-1.2*dt,1.2*dt);
@@ -1502,8 +1514,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     {const age=motion?.skyMoveAge??-1;if(age>=0)skyMoveWeights(age,SKY_W,(motion?.skyTrap??-1)>=0);else SKY_W.trap=SKY_W.kick=0;}
     const skyAmp=reduced?.5:1,skyWind=reduced?0:Math.max(0,Math.min(1,motion?.skyWindup??0)),skySide=motion?.skyKickSide??1,skyBal=Math.max(0,Math.min(1,motion?.skyBalance??0));
     // Flight belongs to a real run: walks, jogs under ~3 m/s and sideways shuffles always keep a boot on the grass.
-    // Maths phase 1: the walk-run switch sits at Froude .5 (blended .4 to .65: 1.86 to 2.37 m/s for the adult, lower for a kid).
-    const airGate=M2?(smooth((speed-2.8)/1.2)*(1-gaitW)+smooth((froudeNow-FROUDE_RUN+.1)/.25)*gaitW)*(1-shuffle)*fwdGait:0;
+    const airGate=M2?(MA?mathS[MS.air]:smooth((speed-2.8)/1.2))*(1-shuffle)*fwdGait:0;
     const runArm=M2?smooth(run/.45):0,armOut=M2?BM.armCutOut*Math.min(1,Math.abs(bank)/.13):0;
     // (Feet, batch C) Gait feet weight (heel strike → roll → toe-off) and the swing boot's turn toward the travel on a cut.
     // Scalars only; zero for samples, reduced motion, strikes, receives, brakes, backpedals, shuffles, reactions and skill moves.
@@ -1849,14 +1860,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         const lx=motion.lookX-x,lz=motion.lookZ-z,d2=lx*lx+lz*lz;
         if(d2>.09&&d2<400)target=T.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(lx,lz)-yaw),Math.cos(Math.atan2(lx,lz)-yaw)),-.55,.55);
       }
-      attentionYaw=sample?target:discontinuity?0:MA?follow2(mathS,MS.headYaw,target,dt,BEAN_MATH.headOmega,BEAN_MATH.headZeta,false):T.MathUtils.damp(attentionYaw,target,9,dt);
+      attentionYaw=MA?follow2(mathS,MS.headYaw,discontinuity&&!sample?0:target,dt,BEAN_MATH.headOmega,BEAN_MATH.headZeta,!!sample||discontinuity):sample?target:discontinuity?0:T.MathUtils.damp(attentionYaw,target,9,dt);
       head.rotation.y+=motion?.scanYaw??0;
       // Maths phase 1 (6.5): the look pitch goes through the same exact second-order follower as the yaw (it was applied raw).
       const lookPitch=motion?.lookY!==undefined?T.MathUtils.clamp(Math.atan2(motion.lookY-1.6,Math.hypot((motion.lookX??x)-x,(motion.lookZ??z)-z)),-.18,.3):0;
       head.rotation.x-=MA?follow2(mathS,MS.headPitch,lookPitch,dt,BEAN_MATH.headOmega,BEAN_MATH.headZeta,!!sample||discontinuity):lookPitch;
-      if(MA&&(sample||discontinuity)){mathS[MS.headYaw]=attentionYaw;mathS[MS.headYawV]=0;}
       head.rotation.y=T.MathUtils.clamp(head.rotation.y+attentionYaw+turnLead*effort,-.65,.65);
-    } else{attentionYaw=0;if(MA)mathS[MS.headYaw]=mathS[MS.headYawV]=mathS[MS.headPitch]=mathS[MS.headPitchV]=0;}
+    } else{attentionYaw=0;if(MA)mathS.fill(0,MS.headYaw,MS.headPitchV+1);}
     head.rotation.set(
       inertialResponse(bodyResponse,11,head.rotation.x,dt,36,resetBody,transitionBody),
       inertialResponse(bodyResponse,12,head.rotation.y,dt,36,resetBody,transitionBody),
@@ -2150,7 +2160,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(stepSq!==0||stepSqOn){const s=1+T.MathUtils.clamp(squashX,-.22,.25)+stepSq,r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);stepSqOn=stepSq!==0;}
     // Bean neck: overlap spring (target = momentum: lag back accelerating, tip forward braking, nod after a landing
     // squash), ζ ≈ .4 so a hard stop overshoots once and settles. Reduced motion, rides and seeks keep it still.
-    mathEnd(MA&&!reduced&&!sample,dt,motion,rideBase,swimming,discontinuity,tricking);
+    mathEnd(MA&&!reduced&&!sample,motion,rideBase,swimming,discontinuity,tricking);
     (()=>{ // its own function: keeps update() under V8's optimising-compiler size limit (heat QA, Oct 22 2026)
       const springy=flowingBody&&!hardReset&&!frozen;
       const neckTarget=springy?T.MathUtils.clamp(-.11*Math.max(0,drive)*smooth(speed/1.2)+.1*brake+.06*plantBlend-.5*Math.min(0,squashX),-.12,.16):0;

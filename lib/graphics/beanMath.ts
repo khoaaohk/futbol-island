@@ -75,7 +75,9 @@ const M=BEAN_MATH;
 
 /** State layout of the per-rig buffer. */
 export const MS={vx:0,vz:1,ax:2,az:3,pitch:4,roll:5,peak:6,stop:7,headYaw:8,headYawV:9,headPitch:10,headPitchV:11,
- closeT:12,closeLeg:13,closeFrom:14,restT:15,head:16,sx:25,sz:26,px:27,pz:28,lean:30,skill:32,size:34} as const;
+ closeT:12,closeLeg:13,closeFrom:14,restT:15,head:16,sx:25,sz:26,px:27,pz:28,lean:30,skill:32,drop:34,
+ // call slots: doubles cross a function boundary through the buffer (a double argument or return is a heap allocation in V8)
+ dt:35,inx:36,inz:37,yaw:38,scale:39,a0:40,a1:41,a2:42,a3:43,a4:44,a5:45,a6:46,air:47,size:48} as const;
 
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
 /** Soft limit: theta_max tanh(theta / theta_max). Slope 1 at zero, never passes the limit, no kink. */
@@ -97,7 +99,8 @@ const SUPPORT_FWD=supportAccel(.5*TRANSITION_STEP),SUPPORT_SIDE=supportAccel(B.h
  *  pendulum time: a tap to walking pace (dv ~ 1 m/s) is a push of the legs, a start to a run is a fall into the lean.
  *  Also holds the peak speed of the last pendulum time (state `peak`), which sizes a stop (stopDemand below).
  *  `live` false (a kick, a touch, a paused replay) feeds zero acceleration, so the lean eases out instead of freezing. */
-export function stepLeanBank(S:Float64Array,vx:number,vz:number,dt:number,yaw:number,live:boolean,reset:boolean,scale:number){
+export function stepLeanBank(S:Float64Array,live:boolean,reset:boolean){
+ const vx=S[MS.inx],vz=S[MS.inz],dt=S[MS.dt],yaw=S[MS.yaw],scale=S[MS.scale]; // inputs: root velocity (world m/s), frame time, rig yaw, world scale
  if(reset){S[MS.vx]=S[MS.sx]=S[MS.px]=vx;S[MS.vz]=S[MS.sz]=S[MS.pz]=vz;S[MS.ax]=S[MS.az]=S[MS.pitch]=S[MS.roll]=0;S[MS.peak]=Math.hypot(vx,vz);return;}
  if(dt<=0)return;
  const k=1-Math.exp(-dt/M.accelTau),top=M.traction*B.g;
@@ -195,20 +198,22 @@ export function splineKeys(p:number,k:readonly number[],stops?:readonly number[]
  return (2*u3-3*u2+1)*v0+(u3-2*u2+u)*h*m0+(-2*u3+3*u2)*v1+(u3-u2)*h*m1;
 }
 
-/** 6.7 for one channel whose pose sources start on their own frames (the head: skill, reaction and look layers): a change
- *  faster than `lo` rad/s is (by `hi`, wholly) a step, not motion, and so is any change on a frame the caller flags (`event`:
+/** 6.7 for the head, whose pose sources start on their own frames (skill, reaction and look layers): a change faster than
+ *  `headSlew` rad/s is (by `headSlewFull`, wholly) a step, not motion, and so is any change on a frame the caller flags (`event`:
  *  a layer began or ended). The step goes into an offset that decays as an exact critically damped response,
  *  x(t) = (x0 + (v0 + r x0) t) e^(-r t); the new pose leads from the first frame, only the jump is spread.
- *  State: S[i] last raw value, S[i+1] offset, S[i+2] offset velocity. Returns the value to show. */
-export function absorbStep(S:Float64Array,i:number,value:number,dt:number,lo:number,hi:number,rate:number,reset:boolean,event:boolean){
- if(reset||dt<=0){if(reset){S[i+1]=S[i+2]=0;}S[i]=value;return value+S[i+1];}
- const d=value-S[i];S[i]=value;
- const f=event?1:smooth((Math.abs(d)/dt-lo)/(hi-lo));
- if(f>0)S[i+1]-=d*f;
- const x=S[i+1],v=S[i+2];
- if(x===0&&v===0)return value;
- const imp=v+rate*x,e=Math.exp(-rate*dt);
- S[i+1]=(x+imp*dt)*e;S[i+2]=(v-rate*imp*dt)*e;
- if(Math.abs(S[i+1])<1e-5&&Math.abs(S[i+2])<1e-4)S[i+1]=S[i+2]=0;
- return value+S[i+1];
+ *  State per axis at S[MS.head + 3 axis]: last raw value, offset, offset velocity. Reads and writes the Euler in place. */
+export function absorbHeadSteps(S:Float64Array,e:{x:number;y:number;z:number;set(x:number,y:number,z:number):unknown},reset:boolean,event:boolean){
+ const dt=S[MS.dt],lo=M.headSlew,hi=M.headSlewFull,rate=M.headRate,decay=Math.exp(-rate*dt);
+ for(let c=0;c<3;c++){
+  const i=MS.head+c*3,value=c===0?e.x:c===1?e.y:e.z;
+  if(reset||dt<=0){if(reset)S[i+1]=S[i+2]=0;S[i]=value;S[MS.a0+c]=value+S[i+1];continue;}
+  const d=value-S[i];S[i]=value;
+  const f=event?1:smooth((Math.abs(d)/dt-lo)/(hi-lo));
+  if(f>0)S[i+1]-=d*f;
+  const x=S[i+1],v=S[i+2];
+  if(x!==0||v!==0){const imp=v+rate*x;S[i+1]=(x+imp*dt)*decay;S[i+2]=(v-rate*imp*dt)*decay;if(Math.abs(S[i+1])<1e-5&&Math.abs(S[i+2])<1e-4)S[i+1]=S[i+2]=0;}
+  S[MS.a0+c]=value+S[i+1];
+ }
+ if(S[MS.a0]!==e.x||S[MS.a1]!==e.y||S[MS.a2]!==e.z)e.set(S[MS.a0],S[MS.a1],S[MS.a2]);
 }
