@@ -30,11 +30,13 @@ const T={
   related:'Keep learning',try:'Try it in the game',railTry:'Try it',more:'More skill moves',railMore:'More moves',prev:'Previous move',next:'Next move',like:'More moves like this',
   sources:'Sources',stepAlt:(s:string)=>`Step: ${s.toLowerCase()}`,steps_:'Steps',stepsV:(n:number)=>`${n} steps`,who:'Made famous by',foot:'Touch',best:'Use it when',level:'Level',group:'Type of move',
   playBar:(n:string)=>`Try the ${n} on the island`,useWhen:'Use it when',moves:'Moves',levels:'Levels',ages:'Ages',agesV:'7 to 12'},
- es:{hub:'Movimientos',all:'Todos los movimientos',onPage:(n:string)=>`${n}: en esta página`,watch:(n:string)=>`Mira el ${n.toLowerCase()} en 3D`,railWatch:'Velo en 3D',steps:'Cómo hacerlo, paso a paso',railSteps:'Paso a paso',
-  when:'Cuándo usarlo',mistakes:'Errores comunes',railMistakes:'Errores',drill:(n:string)=>`Ejercicio: ${n.toLowerCase()}`,railDrill:'Ejercicio',history:(n:string)=>`De dónde viene el ${n.toLowerCase()}`,railHistory:'Historia',
+ es:{hub:'Movimientos',all:'Todos los movimientos',onPage:(n:string)=>`${n}: en esta página`,watch:(n:string)=>`Mira el ${lc1(n)} en 3D`,railWatch:'Velo en 3D',steps:'Cómo hacerlo, paso a paso',railSteps:'Paso a paso',
+  when:'Cuándo usarlo',mistakes:'Errores comunes',railMistakes:'Errores',drill:(n:string)=>`Ejercicio: ${n.toLowerCase()}`,railDrill:'Ejercicio',history:(n:string)=>`De dónde viene el ${lc1(n)}`,railHistory:'Historia',
   related:'Sigue aprendiendo',try:'Pruébalo en el juego',railTry:'Pruébalo',more:'Más movimientos',railMore:'Más movimientos',prev:'Movimiento anterior',next:'Movimiento siguiente',like:'Movimientos parecidos',
   sources:'Fuentes',stepAlt:(s:string)=>`Paso: ${s.toLowerCase()}`,steps_:'Pasos',stepsV:(n:number)=>`${n} pasos`,who:'Lo hizo famoso',foot:'Toque',best:'Úsalo cuando',level:'Nivel',group:'Tipo',
-  playBar:(n:string)=>`Prueba el ${n.toLowerCase()} en la isla`,useWhen:'Úsalo cuando',moves:'Movimientos',levels:'Niveles',ages:'Edades',agesV:'7 a 12 años'}};
+  playBar:(n:string)=>`Prueba el ${lc1(n)} en la isla`,useWhen:'Úsalo cuando',moves:'Movimientos',levels:'Niveles',ages:'Edades',agesV:'7 a 12 años'}};
+/** lower-case the first letter only ("Giro de Cruyff" -> "giro de Cruyff") */
+const lc1=(x:string)=>x?x[0].toLowerCase()+x.slice(1):x;
 const esLd=<X,>(x:X):X=>JSON.parse(JSON.stringify(x),(k,v)=>k==='inLanguage'?'es':v);
 const inLang=(p:string,lang:Lang)=>lang==='es'?toEs(p):p;
 const levelName=(id:string,lang:Lang)=>{const l=MOVE_LEVELS.find(x=>x.id===id)!;return lang==='es'?l.es:l.en;};
