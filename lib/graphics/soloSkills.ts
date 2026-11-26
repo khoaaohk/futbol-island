@@ -1,0 +1,140 @@
+// Solo ball skills for the move library's 3D viewer (Nov 26 2026: "air ball + juggling loop foundation"). Pure maths and data,
+// no three.js, no allocation per sample. This is an ADAPTER, not new motion: every solo skill is a list of beats in the freestyle
+// trick format (freestyleTricks.ts `TrickBeat`), sampled by the game's own `sampleTrick` and posed by the rig through
+// `PlayerMotion.trick`, so the bean in the viewer moves exactly as the island's freestylers do (the sole pull-back + toe flick
+// that starts every trick, the laces / thigh postures, the around-the-world circle). No keyframe, posture or contact time of the
+// game is changed here; the lists below only choose WHICH existing beats play and in what order.
+//
+// A solo skill has two clips:
+//  - `rep`: one teaching repetition with the `steps` track (same rules as skillMoves.ts steps: p rises from 0, each step's first
+//    contact sits inside it, 5-7 steps, `show` = the clearest pose);
+//  - `loop` (optional): keep-ups for counting, built from `cycle` beats repeated up to `SOLO_LOOP_TOUCHES` touches. Tricks start
+//    and end standing with the sole on the ball at TRICK_REST, so both clips loop by construction.
+// Everything is a pure function of progress p (0..1): seeking backward gives the same pose, ball and touch count as playing forward.
+// Sides: `side` is the rig side of the trick foot, as in skillMoves.ts (the viewer's "Right foot" = -1).
+import {createTrickCtx,createTrickFrame,sampleTrick,TRICK_R,TRICK_REST,type TrickBeat,type TrickContact,type TrickCtx,type TrickDef,type TrickFrame,type TrickStance} from './freestyleTricks';
+import type {SkillStep} from './skillMoves';
+
+export type SoloSkillId='lacesKeepUps'|'toeFlick'|'thighKeepUps'|'aroundWorld';
+/** The body part a contact glows on (the viewer's touch glow and the tests). `toe` = the scoop that starts a flick-up. */
+export type SoloPart='laces'|'thigh'|'head'|'chest'|'neck'|'sole'|'inside'|'outside'|'heel'|'toe';
+export type SoloContact={p:number;t:number;part:SoloPart;/** -1 | 1 = which leg relative to the trick foot (1 = the trick foot), 0 = no leg */s:-1|0|1;/** counts as a keep-up touch */counts:boolean;hold:boolean};
+/** One flight of the ball (a beat that sends it through the air): from p0 to p1, apex height `top` (ball centre, metres) at pTop. */
+export type SoloFlight={p0:number;p1:number;pTop:number;top:number};
+export type SoloClip={def:TrickDef;seconds:number;contacts:readonly SoloContact[];touches:readonly number[];flights:readonly SoloFlight[];steps:readonly SkillStep[]};
+export type SoloSkill={id:SoloSkillId;label:string;teach:string;/** the view the viewer opens in */view:'side'|'front';rep:SoloClip;loop:SoloClip|null};
+
+export const SOLO_LOOP_TOUCHES=20,SOLO_LOOP_SECONDS=30;
+export const SOLO_BALL_R=TRICK_R;
+
+// ------------------------------------------------------------------------------------------------ beats (the trick vocabulary)
+type B=TrickBeat;type P3=readonly [number,number,number];
+const R0:P3=[TRICK_REST.x,TRICK_REST.y,TRICK_REST.z];
+const J=(c:TrickContact,s:-1|0|1,d:number,h:number,st:TrickStance='stand',more:Partial<B>={}):B=>({c,s,d,h,st,...more});
+const H=(c:TrickContact,s:-1|0|1,d:number,st:TrickStance='stand',more:Partial<B>={}):B=>({c,s,d,st,hold:true,...more});
+/** The freestylers' own start (freestyleTricks.ts `intro`): sole drag-back, the boot slides behind the ball, toe flick-up. */
+const intro=(st:TrickStance='stand',h=.32):B[]=>[H('sole',1,.38,'stand',{at:R0,to:[0,.19,.42]}),J('ground',0,.3,0,'stand',{at:[0,.19,.42]}),J('scoop',1,.5,h,st,{at:[0,.19,.42]})];
+/** The freestylers' own finish (`outro`): the ball lands in front with a small bounce and the trick foot steps on it. */
+const outro=():B[]=>[J('ground',0,.34,.07,'stand',{at:R0}),H('sole',1,.36,'stand',{at:R0,to:R0})];
+const L1=(d=.5,h=.45,st:TrickStance='stand',more:Partial<B>={})=>J('laces',1,d,h,st,more);
+
+const mkDef=(id:string,label:string,purpose:string,beats:B[]):TrickDef=>{const starts:number[]=[];let t=0;for(const b of beats){starts.push(t);t+=b.d;}return {id,label,purpose,category:'lower',beats,seconds:t,starts,pair:false,followSt:'stand'};};
+const COUNTED:readonly TrickContact[]=['laces','thigh','head','chest'];
+const partOf=(c:TrickContact):SoloPart|null=>c==='ground'?null:c==='scoop'?'toe':c;
+const CTX=createTrickCtx();
+const scratch=createTrickFrame();
+function clip(def:TrickDef,steps:readonly SkillStep[]):SoloClip{
+ const T=def.seconds,contacts:SoloContact[]=[],flights:SoloFlight[]=[];
+ def.beats.forEach((b,i)=>{
+  const part=partOf(b.c),t=def.starts[i];
+  // a hold that continues the same contact (the sole resting on the ball after a roll) is not a new touch
+  const prev=i>0?def.beats[i-1]:null,same=!!prev&&!!prev.hold&&prev.c===b.c&&prev.s===b.s;
+  if(part&&!same&&!(i===0&&b.hold))contacts.push({p:t/T,t,part,s:b.s,counts:!b.hold&&COUNTED.includes(b.c),hold:!!b.hold});
+  if(!b.hold&&(b.h??0)>.05){let top=0,pTop=t/T;for(let k=0;k<=24;k++){const τ=t+b.d*k/24,y=sampleTrick(def,Math.min(τ,T-1e-6),1,CTX,scratch).ball.y;if(y>top){top=y;pTop=τ/T;}}
+   flights.push({p0:t/T,p1:(t+b.d)/T,pTop,top});}
+ });
+ return {def,seconds:T,contacts,touches:contacts.filter(c=>c.counts).map(c=>c.p),flights,steps};
+}
+/** Repeat `cycle` until `n` counted touches, between `head` and `tail`. */
+const loopBeats=(head:B[],cycle:B[],tail:B[],n=SOLO_LOOP_TOUCHES):B[]=>{const out=[...head];let k=0;const per=cycle.filter(b=>!b.hold&&COUNTED.includes(b.c)).length||1;while(k+per<=n){out.push(...cycle);k+=per;}return [...out,...tail];};
+const LOOP_STEP=(name:string,say:string):SkillStep[]=>[{p:0,name,say}];
+
+// ------------------------------------------------------------------------------------------------ the skills
+// Step times: p = seconds into the clip / the clip's length. Intro: sole drag 0-.38 s, the boot goes behind the ball .38-.68 s,
+// the toe lifts it at .68 s, first touch at 1.18 s.
+const st=(T:number,rows:readonly [number,string,string,number?][]):SkillStep[]=>rows.map(([t,name,say,show])=>({p:+(t/T).toFixed(4),name,say,...(show===undefined?{}:{show:+(show/T).toFixed(4)})}));
+
+const lacesRep=mkDef('soloLaces','Laces keep-ups','Soft touches with a firm ankle: the base of every good first touch.',[...intro(),L1(.5,.45),L1(.5,.48),L1(.5,.45),L1(.5,.42),...outro()]);
+const lacesLoop=mkDef('soloLacesLoop','Laces keep-ups','Count your touches.',loopBeats(intro(),[L1(.5,.45),L1(.5,.48)],outro()));
+const flickRep=mkDef('soloToeFlick','Pull-back toe flick','Lift a ball off the ground without your hands: how every keep-up starts.',[...intro(),L1(.5,.45),...outro()]);
+const thighBeat=(s:-1|1,h=.5)=>J('thigh',s,.6,h,'low');
+const thighRep=mkDef('soloThigh','Thigh keep-ups','Cushion a dropping ball on the flat top of the thigh.',[...intro('low'),thighBeat(1),thighBeat(1),thighBeat(1,.4),L1(.5,.45),...outro()]);
+const thighLoop=mkDef('soloThighLoop','Thigh keep-ups','Count your touches.',loopBeats(intro('low'),[thighBeat(1),thighBeat(-1)],[thighBeat(1,.4),L1(.5,.45),...outro()],SOLO_LOOP_TOUCHES-2));
+const atw=()=>L1(.68,.6,'stand',{fx:'atw'});
+const atwRep=mkDef('soloAtw','Around the world','The foot circles the ball in the air and comes back underneath it.',[...intro(),L1(.5,.45),atw(),L1(.5,.45),...outro()]);
+const atwLoop=mkDef('soloAtwLoop','Around the world','Count your touches.',loopBeats(intro(),[L1(.5,.45),atw(),L1(.5,.45)],outro(),18));
+
+export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
+ lacesKeepUps:{id:'lacesKeepUps',label:'Laces keep-ups',teach:'Small touches on the laces with a locked ankle keep the ball up.',view:'side',
+  rep:clip(lacesRep,st(lacesRep.seconds,[
+   [0,'Get the ball up','Pull the ball back with your sole and flick it up with your toe. You can also drop it from your hands.',.74],
+   [1.1,'Lock your ankle','Point your toes a little and hold your ankle firm. Meet the ball on your laces, low, below your knee.',1.18],
+   [1.45,'Keep it small','Tap it up only to about knee height. A small touch is easy to reach again.',1.5],
+   [2.1,'Watch the ball','Keep your eyes on the ball and your arms out for balance. Bend your standing knee a little.',2.18],
+   [2.6,'Same foot again','Touch it again with the same foot each time it drops. Try to make every touch the same height.',2.68],
+   [3.18,'Let it land','Let the ball drop in front of you and put your sole on it. Now count how many touches you made.',3.7]])),
+  loop:clip(lacesLoop,LOOP_STEP('Keep it up','Count each touch out loud. Small touches, locked ankle, eyes on the ball.'))},
+ toeFlick:{id:'toeFlick',label:'Pull-back toe flick',teach:'Roll the ball back with the sole, slip the toe under it and lift.',view:'side',
+  rep:clip(flickRep,st(flickRep.seconds,[
+   [0,'Sole on the ball','Stand over the ball and rest the sole of your kicking foot on top of it. Bend your standing knee a little.',.04],
+   [.1,'Roll it back','Pull the ball back toward you with your sole. A short, gentle roll is enough.',.3],
+   [.38,'Toe under the ball','As the ball rolls, drop your foot behind it and slide your toe under it, pointing down at the ground.',.62],
+   [.66,'Lift it','Lift your toe and your knee together. The ball pops up off your foot to about knee height.',.9],
+   [1.12,'First touch','Meet the ball on your laces with a locked ankle. That is your first keep-up.',1.18],
+   [1.68,'Bring it down','Let the ball land in front of you and step on it with your sole. Then try the flick again.',2.2]])),
+  loop:null},
+ thighKeepUps:{id:'thighKeepUps',label:'Thigh keep-ups',teach:'Lift the knee so the thigh is flat, and let the ball bounce softly off the middle of it.',view:'side',
+  rep:clip(thighRep,st(thighRep.seconds,[
+   [0,'Get the ball up','Flick the ball up with your toe, a little higher than for your foot. You can also drop it from your hands.',.78],
+   [1.1,'Make a table','Lift your knee until your thigh is flat like a table. Meet the ball in the middle of your thigh, not on your knee.',1.18],
+   [1.45,'Soft bounce','Let the ball bounce gently, up to about chest height. Do not kick up at it with your knee.',1.48],
+   [1.78,'Foot down, then up','Put your foot back down after each touch, then lift your thigh again under the ball.',2.08],
+   [2.38,'Last one lower','Make the last touch smaller so the ball drops toward your foot.',2.68],
+   [2.98,'Foot, then land','Take one touch on your laces, let the ball land and put your sole on it.',2.98]])),
+  loop:clip(thighLoop,LOOP_STEP('Keep it up','Count each touch out loud. One thigh, then the other: flat thigh, soft bounce.'))},
+ aroundWorld:{id:'aroundWorld',label:'Around the world',teach:'Kick the ball up, circle the same foot around it, and touch it again before it lands.',view:'front',
+  rep:clip(atwRep,st(atwRep.seconds,[
+   [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],
+   [1.1,'One easy touch','Take one normal touch on your laces first, to set your rhythm.',1.18],
+   [1.6,'Pop it up','Give the next touch a little more lift, straight up, to about waist height. This buys you time.',1.68],
+   [1.76,'Circle the ball','While the ball is in the air, swing the same foot around it in one quick circle: out, over the top and back under.',2],
+   [2.2,'Back underneath','Bring your foot back under the ball before it drops, and touch it up again with your laces.',2.36],
+   [2.86,'Finish','Let the ball land in front of you and step on it. One circle and a clean touch is a full around the world.',3.4]])),
+  loop:clip(atwLoop,LOOP_STEP('Keep it going','Two normal touches, then one circle. Count your touches out loud.'))},
+};
+export const SOLO_SKILL_IDS=Object.keys(SOLO_SKILLS) as SoloSkillId[];
+export const soloClip=(id:SoloSkillId,loop:boolean):SoloClip=>{const s=SOLO_SKILLS[id];return loop&&s.loop?s.loop:s.rep;};
+
+// ------------------------------------------------------------------------------------------------ sampling (pure, seekable)
+export type SoloFrame=TrickFrame;
+export const createSoloFrame=createTrickFrame;
+export const createSoloCtx=(o:Partial<TrickCtx>={})=>createTrickCtx(o);
+/** Pose and ball at progress p (0..1) of a clip, trick foot `side`. Writes into `out` (no allocation). */
+export function sampleSolo(c:SoloClip,p:number,side:-1|1,ctx:TrickCtx,out:SoloFrame):SoloFrame{return sampleTrick(c.def,(p<0?0:p>1?1:p)*c.seconds,side,ctx,out);}
+/** Keep-up touches made by progress p (the viewer's counter): a pure count of the clip's touch times, so it is the same
+ *  whether the clip was played or scrubbed to p from either direction. */
+export function soloTouchCount(c:SoloClip,p:number){let n=0;for(let i=0;i<c.touches.length;i++)if(c.touches[i]<=p+1e-9)n++;return n;}
+/** Touch-glow strength 0..1 at progress p and the contact it belongs to (-1 = none): quick in, slower out, around each contact. */
+export function soloGlow(c:SoloClip,p:number,out:{k:number;i:number}){
+ out.k=0;out.i=-1;const T=c.seconds;
+ for(let i=0;i<c.contacts.length;i++){const dt=(p-c.contacts[i].p)*T,k=dt<-.06?0:dt<0?1+dt/.06:dt<.22?1-dt/.22:0;if(k>out.k){out.k=k;out.i=i;}}
+ return out;
+}
+/** Where the glow sits relative to the ball's centre for each body part (the point of the ball that touches the part). */
+export const SOLO_GLOW_AT:Readonly<Record<SoloPart,P3>>={laces:[0,-.17,-.04],thigh:[0,-.18,0],head:[0,-.18,0],chest:[0,-.05,-.18],neck:[0,-.17,.05],sole:[0,.17,0],inside:[0,-.06,0],outside:[0,-.06,0],heel:[0,-.1,.14],toe:[0,-.15,-.1]};
+/** The highest point the ball's top reaches in a clip (for framing), and the ball's horizontal reach. */
+export function soloBounds(c:SoloClip,side:-1|1,ctx:TrickCtx=CTX){
+ let top=0,x0=0,x1=0,z0=0,z1=0;const n=Math.max(60,Math.ceil(c.seconds*30));
+ for(let i=0;i<=n;i++){const b=sampleSolo(c,i/n,side,ctx,scratch).ball;if(b.y+SOLO_BALL_R>top)top=b.y+SOLO_BALL_R;x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);z0=Math.min(z0,b.z);z1=Math.max(z1,b.z);}
+ return {top,x0,x1,z0,z1};
+}

@@ -1,5 +1,7 @@
 import {SKILL_MOVES,type SkillMove,type SkillStep} from '../graphics/skillMoves';
 import {MOVES_HUB_PATH} from './skillMovesPublic';
+import {SOLO_SKILLS,type SoloSkillId} from '../graphics/soloSkills';
+import {AIR_MOVE_PAGES} from './skillMovePagesAir';
 /**
  * The skill-moves library (Nov 26 2026: owner "teaching the moves with the bean character ... ties nicely to the game and drives
  * users to play"). Hub /learn/soccer-skill-moves, one page per move at /learn/soccer-skill-moves/<slug>, both from this file:
@@ -13,20 +15,34 @@ import {MOVES_HUB_PATH} from './skillMovesPublic';
  */
 export {MOVES_HUB_PATH};
 export type MoveLevel='beginner'|'intermediate'|'advanced';
-export type MoveGroupId='turns'|'feints'|'cuts'|'mastery'|'tricks'|'finishing';
+export type MoveGroupId='turns'|'feints'|'cuts'|'mastery'|'tricks'|'finishing'|'juggling'|'flickups';
 export const MOVE_LEVELS:readonly {id:MoveLevel;en:string;es:string;line:readonly [string,string]}[]=[
  {id:'beginner',en:'Beginner',es:'Principiante',line:['The first moves to learn. Simple footwork that works in every game.','Los primeros movimientos. Pasos sencillos que sirven en cualquier partido.']},
  {id:'intermediate',en:'Intermediate',es:'Intermedio',line:['Once the beginner moves are easy at speed. More touches, better timing.','Cuando los de principiante salen rápido. Más toques y mejor momento.']},
  {id:'advanced',en:'Advanced',es:'Avanzado',line:['Quick feet and lots of practice. Learn them slowly first.','Pies rápidos y mucha práctica. Apréndelos primero despacio.']}];
-export const MOVE_GROUPS:readonly {id:MoveGroupId;en:string;es:string;line:readonly [string,string]}[]=[
+/** `ladder`: the group is a learning ladder (its catalog order is the order to learn in); the hub shows a numbered "start here" list with this line. */
+export const MOVE_GROUPS:readonly {id:MoveGroupId;en:string;es:string;line:readonly [string,string];ladder?:readonly [string,string]}[]=[
  {id:'turns',en:'Turns',es:'Giros',line:['Change direction and leave the defender facing the wrong way.','Cambia de dirección y deja al defensa mirando hacia el otro lado.']},
  {id:'feints',en:'Feints',es:'Fintas',line:['Fool the defender with your body or a fake touch, then go the other way.','Engaña al defensa con el cuerpo o un toque falso y sal por el otro lado.']},
  {id:'cuts',en:'Cuts',es:'Recortes',line:['One sharp touch across the defender to find space.','Un toque seco por delante del defensa para encontrar espacio.']},
  {id:'mastery',en:'Ball mastery',es:'Dominio del balón',line:['Keep the ball close and move it from foot to foot under pressure.','Lleva el balón pegado y pásalo de un pie al otro con presión.']},
  {id:'tricks',en:'Tricks',es:'Trucos',line:['Moves for the right moment, when the defender gives you the chance.','Movimientos para el momento justo, cuando el defensa te da la ocasión.']},
- {id:'finishing',en:'Finishing',es:'Definición',line:['Ways to strike the ball at goal.','Maneras de pegarle al balón hacia la portería.']}];
+ {id:'finishing',en:'Finishing',es:'Definición',line:['Ways to strike the ball at goal.','Maneras de pegarle al balón hacia la portería.']},
+ // Air-ball foundation (Nov 26 2026): solo ball skills, played in the viewer from the freestyle-trick format (lib/graphics/soloSkills.ts).
+ {id:'juggling',en:'Juggling',es:'Dominadas',line:['Soft touches that keep the ball up: the base of every first touch.','Toques suaves para que el balón no caiga: la base de todo primer toque.'],
+  ladder:['Learn them in this order. Each one uses the touch you learned in the one before.','Apréndelas en este orden. Cada una usa el toque que aprendiste en la anterior.']},
+ {id:'flickups',en:'Flick-ups',es:'Levantadas',line:['Get the ball off the ground without your hands.','Levanta el balón del suelo sin usar las manos.'],
+  ladder:['Start with the first one. It is how every keep-up begins.','Empieza por la primera. Así empiezan todas las dominadas.']}];
+/** Badges (data-driven, on the move page and the hub card): `soft` = practise on grass or a soft surface first; `age11` = heading
+ *  content, for players aged 11 and over (US Soccer and The FA limit heading for younger players: _recovery-nov20/skill-moves/more-moves/CATALOG.md). */
+export type MoveBadge='soft'|'age11';
+export const MOVE_BADGES:Readonly<Record<MoveBadge,{en:string;es:string;short:readonly [string,string]}>>={
+ soft:{en:'Practise on grass or a soft surface first',es:'Practica primero en pasto o en una superficie blanda',short:['Grass first','Primero en pasto']},
+ age11:{en:'Age 11+: this skill uses your head',es:'Desde los 11 años: se juega con la cabeza',short:['Age 11+','Desde 11 años']}};
 /** Queue status (for the authoring guide): built = has a page; next / later = keyframes exist; rig = needs new keyframes first. */
-export type CatalogMove={slug:string;move:SkillMove|null;name:string;es:string;level:MoveLevel;group:MoveGroupId;use:readonly [string,string];status:'built'|'next'|'later'|'rig';note?:string};
+/** `solo`: a solo ball skill the viewer plays (soloSkills.ts). `trick`: the freestyle trick (freestyleTricks.ts id) whose motion already
+ *  exists for a move that has no page yet. A move with neither a `move`, a `solo` nor a `trick` needs rig work first. */
+export type CatalogMove={slug:string;move:SkillMove|null;solo?:SoloSkillId;trick?:string;badges?:readonly MoveBadge[];name:string;es:string;level:MoveLevel;group:MoveGroupId;use:readonly [string,string];status:'built'|'next'|'later'|'rig';note?:string};
 export const MOVE_CATALOG:readonly CatalogMove[]=[
  {slug:'cruyff-turn',move:'cruyffTurn',name:'Cruyff turn',es:'Giro de Cruyff',level:'beginner',group:'turns',status:'built',
   use:['a defender is about to block your pass or cross.','un defensa está a punto de taparte el pase o el centro.']},
@@ -63,14 +79,54 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
  {slug:'chip-shot',move:'chipShot',name:'Chip shot',es:'Vaselina',level:'intermediate',group:'finishing',status:'later',
   use:['the goalkeeper comes off the line early.','el portero sale pronto de la línea.']},
  {slug:'toe-poke',move:'toePoke',name:'Toe poke',es:'Puntazo',level:'beginner',group:'finishing',status:'later',
-  use:['you have no time to set up a shot.','no tienes tiempo para preparar el tiro.']}];
+  use:['you have no time to set up a shot.','no tienes tiempo para preparar el tiro.']},
+ // ---- Juggling ladder (CATALOG.md §3 order). Unbuilt entries stay hidden, as above.
+ {slug:'bounce-juggling',move:null,trick:'keepUps',name:'Bounce juggling',es:'Dominadas con bote',level:'beginner',group:'juggling',status:'later',note:'drop, bounce, one touch, catch: lives first as the drill inside laces-keep-ups',
+  use:['you are just starting to juggle.','estás empezando con las dominadas.']},
+ {slug:'laces-keep-ups',move:null,solo:'lacesKeepUps',name:'Laces keep-ups',es:'Dominadas con el empeine',level:'beginner',group:'juggling',status:'built',
+  use:['you want a softer, surer first touch.','quieres un primer toque más suave y seguro.']},
+ {slug:'alternating-keep-ups',move:null,trick:'keepUps',name:'Alternating-feet keep-ups',es:'Dominadas alternando pies',level:'beginner',group:'juggling',status:'next',
+  use:['you want your weak foot to catch up.','quieres que tu pierna menos hábil mejore.']},
+ {slug:'thigh-keep-ups',move:null,solo:'thighKeepUps',name:'Thigh keep-ups',es:'Dominadas con el muslo',level:'beginner',group:'juggling',status:'built',
+  use:['a ball drops to you at waist height.','te cae un balón a la altura de la cintura.']},
+ {slug:'foot-thigh-ladder',move:null,trick:'thighFoot',name:'Foot-thigh ladder',es:'Escalera pie-muslo',level:'intermediate',group:'juggling',status:'next',
+  use:['you want to pick the right surface for the height.','quieres elegir la superficie según la altura.']},
+ {slug:'toe-stall',move:null,trick:'toeStall',name:'Toe stall',es:'Parar el balón en el pie',level:'intermediate',group:'juggling',status:'next',
+  use:['you want to kill a dropping ball dead.','quieres dejar muerto un balón que cae.']},
+ {slug:'toe-bounce',move:null,trick:'keepUps',name:'Toe bounce',es:'Toques de punta',level:'intermediate',group:'juggling',status:'later',
+  use:['you want quicker, lighter feet.','quieres pies más rápidos y ligeros.']},
+ {slug:'around-the-world',move:null,solo:'aroundWorld',badges:['soft'],name:'Around the world',es:'Vuelta al mundo',level:'advanced',group:'juggling',status:'built',
+  use:['your keep-ups are steady and you want a challenge.','tus dominadas ya salen y quieres un reto.']},
+ {slug:'crossover',move:null,trick:'crossover',badges:['soft'],name:'Crossover',es:'Cruce',level:'advanced',group:'juggling',status:'later',note:'rig: the knee points forward (L4), small circle (L6)',
+  use:['around the world is easy with both feet.','la vuelta al mundo ya te sale con los dos pies.']},
+ {slug:'neck-stall',move:null,trick:'neckStall',badges:['soft'],name:'Neck stall',es:'Balón en la nuca',level:'advanced',group:'juggling',status:'later',note:'soft ball first',
+  use:['you want to test your balance and soft control.','quieres probar tu equilibrio y tu control.']},
+ {slug:'hop-the-world',move:null,badges:['soft'],name:'Hop the world',es:'Vuelta al mundo con salto',level:'advanced',group:'juggling',status:'rig',note:'needs a jump inside a trick beat (rig work)',
+  use:['around the world is easy and you want the next one.','la vuelta al mundo ya es fácil y quieres más.']},
+ {slug:'head-keep-ups',move:null,trick:'headJuggles',badges:['age11'],name:'Head keep-ups',es:'Dominadas de cabeza',level:'intermediate',group:'juggling',status:'later',note:'age 11+ only (heading rules); do not build before the age gate is agreed',
+  use:['you are 11 or older and want cleaner headers.','tienes 11 años o más y quieres cabecear mejor.']},
+ // ---- Flick-ups ladder
+ {slug:'toe-flick-up',move:null,solo:'toeFlick',name:'Pull-back toe flick',es:'Levantar con la punta',level:'beginner',group:'flickups',status:'built',
+  use:['you want to start juggling without your hands.','quieres empezar las dominadas sin usar las manos.']},
+ {slug:'instep-lift',move:null,name:'Instep lift',es:'Levantada con el empeine',level:'intermediate',group:'flickups',status:'rig',note:'needs a short clip: one laces contact under a still ball',
+  use:['the ball is still and you want to lift and volley.','el balón está quieto y quieres levantarlo y volear.']},
+ {slug:'roll-on-flick',move:null,name:'Roll-on flick',es:'Pisada y levantada',level:'intermediate',group:'flickups',status:'rig',note:'compose the rig sole roll with a toe lift',
+  use:['the toe flick is easy and you want a smoother one.','la punta ya te sale y quieres una más fina.']},
+ {slug:'side-foot-scoop',move:null,name:'Side-foot scoop',es:'Cuchara con el interior',level:'intermediate',group:'flickups',status:'rig',note:'needs keyframes (foot yaw + roll)',
+  use:['you want the feel of a chipped pass.','quieres sentir el toque de un pase picado.']},
+ {slug:'heel-flick-up',move:null,trick:'heelFlick',badges:['soft'],name:'Heel flick-up',es:'Levantada de talón',level:'intermediate',group:'flickups',status:'next',note:'soft ball: it can come down on the back of the head',
+  use:['the ball is behind you and you want it in front.','el balón está detrás de ti y lo quieres delante.']},
+ {slug:'outside-flick-up',move:null,name:'Outside flick-up',es:'Levantada con el exterior',level:'advanced',group:'flickups',status:'rig',note:'rig limit L3: the outside cannot point the toe down',
+  use:['you want to link a flick into around the world.','quieres unir una levantada con la vuelta al mundo.']},
+ {slug:'jump-up',move:null,badges:['soft'],name:'Jump-up',es:'Levantada con los dos pies',level:'intermediate',group:'flickups',status:'rig',note:'needs two-foot contact keyframes; go / no-go still from Front first',
+  use:['you want a two-footed way to lift the ball.','quieres levantar el balón con los dos pies.']}];
 export const catalogMove=(slug:string)=>MOVE_CATALOG.find(m=>m.slug===slug);
 
 /** The drill's set-up picture as data (a 300 x 220 pitch seen from above): one generic SVG draws any move's drill. */
 export type DrillMap={cones:readonly (readonly [number,number])[];defenders:readonly (readonly [number,number])[];player:readonly [number,number];ball:readonly [number,number];
  paths:readonly {d:string;kind:'dribble'|'fake'|'move';head?:string}[];labels:readonly {x:number;y:number;t:string;big?:boolean}[];alt:string};
 export type MovePage={
- slug:string;move:SkillMove;path:string;name:string;title:string;h1:string;desc:string;answer:string;
+ slug:string;/** the keyframed move, or null for a solo ball skill (then `solo` names it) */move:SkillMove|null;solo?:SoloSkillId;path:string;name:string;title:string;h1:string;desc:string;answer:string;
  facts:{who:string;foot:string;best:string};
  when:{intro:string;items:string[]};mistakes:string[];
  drill:{name:string;setup:string;steps:string[];coach:string;map:DrillMap};
@@ -354,8 +410,8 @@ const elastico:MovePage={
   where:'Join a live futsal game on one of the island’s courts and watch the player on the ball when a defender stands in front of them: out with the outside, back with the inside, and away.'},
  poster:{src:'/moves/elastico/poster.webp',width:1280,height:800,alt:'A bean player snaps the ball back with the inside of the foot in an elastico'},
 };
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta,roulette,elastico].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
-for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta,roulette,elastico,...AIR_MOVE_PAGES].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move||c.solo!==p.solo||(!p.move&&!p.solo))throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;
 /** Every path of the library (hub first), for the sitemap switch and the noindex list. */
@@ -366,7 +422,7 @@ export const builtMoves=()=>MOVE_CATALOG.filter(c=>MOVE_PAGES.some(p=>p.slug===c
 export const moveCardImage=(slug:string)=>`/moves/${slug}/card.webp`;
 /** The move's teaching steps (the viewer's step list) with their still pictures. */
 export function moveSteps(page:MovePage):(SkillStep&{img:string})[]{
- const steps=SKILL_MOVES[page.move].steps??[];
+ const steps=(page.solo?SOLO_SKILLS[page.solo].rep.steps:page.move?SKILL_MOVES[page.move].steps:undefined)??[];
  return steps.map((x,i)=>({...x,img:`/moves/${page.slug}/step-${i+1}.webp`}));
 }
 /** Previous / next in teaching order (none past the ends), and up to 3 more moves of the same group, then of the same level. */
