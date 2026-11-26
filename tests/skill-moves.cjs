@@ -31,6 +31,21 @@ for(const k of S.SKILL_TYPES){
  assert.equal(!!s.ball,S.skillBall(k,.5,1)!==false,k+': ball flag matches skillBall');
 }
 
+// Teaching steps (move library, Nov 26 2026): rising, inside the move, named, and every contact inside one step.
+for(const k of S.SKILL_TYPES){
+ const st=S.SKILL_MOVES[k].steps;if(!st)continue;
+ assert(st.length>=3,k+': at least three teaching steps');
+ assert.equal(st[0].p,0,k+': the first step starts the move');
+ for(let i=0;i<st.length;i++){const x=st[i];
+  assert(x.p>=0&&x.p<1,k+`: step ${x.name} inside the move`);
+  if(i>0)assert(x.p>st[i-1].p,k+`: steps increase (${x.name})`);
+  assert(x.name.length>2&&x.say.length>30&&x.say.length<220,k+`: step ${x.name} has a name and a kid-sized line`);
+  const end=i+1<st.length?st[i+1].p:1;if(x.show!==undefined)assert(x.show>=x.p&&x.show<end,k+`: ${x.name} still inside its step`);}
+ for(const c of S.SKILL_MOVES[k].contacts){const i=st.findIndex((x,j)=>x.p<=c.p&&c.p<(st[j+1]?.p??1));assert(i>=0,k+`: contact ${c.p} inside a step`);
+  assert(c.p-st[i].p<.08,k+`: contact ${c.p} early in its step (${st[i].name}), so the step names the touch`);}
+}
+assert(S.SKILL_MOVES.cruyffTurn.steps?.length>=5,'cruyffTurn: named teaching steps');
+
 // ---------------------------------------------------------------- helpers
 function beanLowest(r){
  r.root.updateMatrixWorld(true);let low=Infinity;const p=new T.Vector3();

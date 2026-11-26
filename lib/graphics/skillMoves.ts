@@ -28,6 +28,9 @@ export type SkillSurface='inside'|'outside'|'sole'|'toe'|'heel'|'flick'|'toeLift
 /** What a move teaches (the preview groups its arrows by it). */
 export type SkillGroup='dribble'|'shoot'|'defend'|'keeper'|'celebrate'|'vision';
 export type SkillContact={p:number;leg:'s'|'o';surface:SkillSurface};
+/** A named teaching step (the move library's pages and 3D viewer, Nov 26 2026): starts at progress `p`; `show` is the
+ *  progress of its still picture (default `p`). Steps rise, sit inside the move, and every contact falls in one. */
+export type SkillStep={p:number;name:string;say:string;show?:number};
 export type SkillSpec={
   label:string;seconds:number;group:SkillGroup;
   /** Start of the action, follow-through and recovery (anticipation runs from 0 to the first). */
@@ -38,6 +41,8 @@ export type SkillSpec={
   ball:boolean;
   /** The host may freeze progress inside this window to hold the pose (shield). */
   holdWindow?:readonly [number,number];
+  /** Teaching steps, the single source for the page text and the viewer's step buttons (text and 3D never disagree). */
+  steps?:readonly SkillStep[];
 };
 export const SKILL_BALL_RADIUS=.19;
 /** Rig-frame metres from the ankle joint to the ball centre for each boot surface (σ = +1 for a +x leg). */
@@ -145,7 +150,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     spec:{label:'Cruyff turn',group:'dribble',seconds:1.3,phases:[.2,.46,.72],contacts:[{p:.36,leg:'s',surface:'inside'}],priority:1,ball:true,
       teach:'Pretend to kick, hide the ball behind your standing leg, then turn away.',
       history:'Johan Cruyff first did it at the 1974 World Cup against Sweden, leaving defender Jan Olsson behind.',
-      trigger:'A winger with a defender blocking the pass or cross in front.'},
+      trigger:'A winger with a defender blocking the pass or cross in front.',
+      steps:[
+        {p:0,name:'Approach',say:'Run with the ball close to your kicking foot, head up so you can see the defender.',show:.04},
+        {p:.1,name:'Shape to pass or shoot',say:'Swing your kicking leg back as if you are going to pass or shoot. Arms out, eyes on the ball. The defender must believe it.',show:.22},
+        {p:.26,name:'Plant',say:'Your standing foot is planted beside the ball, knee bent. All your weight is on it now.',show:.3},
+        {p:.33,name:'Drag it behind',say:'Instead of kicking, bring your foot over the ball and drag it back behind your standing leg with the inside of your foot.',show:.4},
+        {p:.46,name:'Turn',say:'Spin on your standing foot. Your hips and shoulders turn to follow the ball.',show:.58},
+        {p:.72,name:'Accelerate away',say:'Push off hard and chase the ball. The defender is still facing the wrong way.',show:.84},
+      ]},
     hold:[0,1,.72,1,.76,0],
     s:{w:[0,0,.06,0,.1,1,.7,1,.78,0],x:[.1,.12,.22,.18,.31,.34,.36,PIN,.44,.16,.56,.06,.7,.12],z:[.1,0,.22,-.36,.31,.24,.36,PIN,.44,.02,.56,-.04,.7,.2],
       lift:[.1,0,.22,.34,.31,.12,.36,PIN,.42,.06,.5,.12,.62,.08,.7,0],toe:[.1,0,.22,.45,.31,.05,.36,-.05,.5,0]},
