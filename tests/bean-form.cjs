@@ -17,10 +17,27 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
  const torso=skin.meshes[0].parent,toTorso=new T.Matrix4().copy(torso.matrixWorld).invert().multiply(rig.root.matrixWorld);
  for(let side=0;side<2;side++)for(let j=0;j<3;j++){const k=B.BD.limbs+4*side+j,v=new T.Vector3(d[k*4],d[k*4+1],d[k*4+2]).applyMatrix4(toTorso),o=(B.BD.armsT+3*side+j)*4;
   assert(near(v.x,d[o],1e-5)&&near(v.y,d[o+1],1e-5)&&near(v.z,d[o+2],1e-5),'arm capsule point '+side+'/'+j+' is the limb point in torso space');}
- // 2. Seating: with the form on a limb is wider where it leaves the egg and unchanged at its far end; off = the old radius exactly.
+ // 2. Seating (bean-seat, Nov 26 2026): nothing is displaced (the radius flare stood free of the body as a thin cup); the limbs' egg is
+ // the body itself to about 2 cm at the sides of every build; with the form wanted the tubes are wound right side out; off = as before.
  const ring=(sec,t)=>B.evalLimbVertex(d,[0,sec,t,0],new T.Vector3(),new T.Vector3()).r;
  B.setBeanForm(false);const r0=ring(1,.34),h0=ring(3,1);B.setBeanForm(true);const r1=ring(1,.34),h1=ring(3,1);
- assert(r1>r0*1.05&&r1<=r0*(1+B.BEAN_SEAT.armA)+1e-9,'the arm flares near the body ('+(r1/r0).toFixed(3)+')');assert(near(h1,h0,h0*.02),'no flare at the hand');
+ assert(near(r1,r0)&&near(h1,h0),'no flare: the form does not change a limb radius');assert(!/armA|legA/.test(src),'the flare constants are gone');
+ const toRoot=new T.Matrix4().copy(rig.root.matrixWorld).invert().multiply(torso.matrixWorld),n=new T.Vector3();
+ for(const build of ['regular','tall','short','wide']){const s=B.BEAN_SHAPES[build],dd=d.slice();dd[B.BD.shape0*4]=s.H;dd[B.BD.shape0*4+1]=s.W;dd[B.BD.shape0*4+2]=s.D;dd[B.BD.shape0*4+3]=s.taper;
+  for(const u of [.1,.2,.3,.44,.55])for(const a of [Math.PI/2,-Math.PI/2]){const p=B.beanPoint(s,u,a).applyMatrix4(toRoot),e=B.beanEggDistance(dd,p,n);
+   assert(Math.abs(e)<.02,build+' u '+u+': the limbs\' egg is the body\'s side to 2 cm ('+(e*100).toFixed(1)+' cm)');assert(near(B.beanEggDistance(dd,p.clone().addScaledVector(n,.01))-e,.01,.003),'its normal points straight out');}}
+ assert(d[B.BD.armsT*4+3]>0,'the torso x scale rides in the first arm texel (w)');
+ const tri=on=>{B.setBeanForm(on);const P=[[0,1,.34,0],[0,1,.67,0],[0,1,.34,Math.PI/5]].map(l=>B.evalLimbVertex(d,l,new T.Vector3(),new T.Vector3())&&B.evalLimbVertex(d,l,new T.Vector3(),new T.Vector3()).centre.clone()&&(()=>{const o=new T.Vector3();B.evalLimbVertex(d,l,new T.Vector3(),o);return o;})());
+  const c=B.evalLimbVertex(d,[0,1,.34,0],new T.Vector3(),new T.Vector3()).centre.clone();return new T.Vector3().subVectors(P[1],P[0]).cross(new T.Vector3().subVectors(P[2],P[0])).dot(new T.Vector3().subVectors(P[0],c));};
+ assert(tri(false)<0,'before: triangle (ring i, ring i+1, next angle) faces INTO the tube (the old winding, kept under ?form=0)');assert(tri(true)>0,'form wanted: the same triangle faces out');
+ assert(/ang=uBeanSeat>\.5\?-beanLimb\.w:beanLimb\.w/.test(src),'the shader mirrors the ring angle on uBeanSeat');
+ // 2b. Limb definition (default off): fuller upper segment tapering to the joint, a cap on the outside of the bend; nothing at the hand / foot end changes side.
+ assert.deepEqual(B.BEAN_FORM.uBeanLimb.value.toArray(),[0,0,0,0],'limb definition off by default');
+ const leg=(sec,t,ang)=>B.evalLimbVertex(d,[2,sec,t,ang],new T.Vector3(),new T.Vector3()).r,t0=leg(1,0,0),k0=leg(2,.5,Math.PI),s0=leg(3,1,0);
+ B.setBeanLimbLook({thigh:.22});assert(near(leg(1,0,0)/t0,1.22,1e-3),'thigh +22% at the top');assert(leg(2,.5,0)/k0<1.06,'back to today\'s width by the knee');assert(near(leg(3,1,0),s0,s0*.03),'ankle unchanged');
+ B.setBeanLimbLook({thigh:0,knee:1});assert(leg(2,.5,Math.PI)/k0>1.2,'kneecap bulges on the outside of the bend (the front)');assert(near(leg(2,.5,0),k0,1e-9),'nothing behind the knee');assert(near(leg(1,0,Math.PI),t0,t0*.01),'nothing at the hip');
+ B.setBeanLimbLook({knee:0,arm:.22});const armTop=ring(1,0)/B.evalLimbVertex(d,[0,1,0,0],new T.Vector3(),new T.Vector3()).r;assert(near(armTop,1),'(same call)');assert(ring(3,1)<h0*.9,'slimmer wrist');assert(ring(1,.34)>r0*1.1,'fuller upper arm');
+ B.setBeanLimbLook({arm:0});B.setBeanForm(false);B.setBeanLimbLook({thigh:.22,knee:1});assert(near(leg(1,0,0),t0)&&near(leg(2,.5,Math.PI),k0),'?form=0 ignores the limb look');B.setBeanLimbLook({thigh:0,knee:0});B.setBeanForm(true);
  rig.dispose();}
 // 3. The switch: off restores the pre-Nov-26 clay weights exactly; on uses BEAN_SHADE; the kit look is a separate switch, off by default.
 {B.setBeanForm(false);assert.equal(B.BEAN_FORM.uBeanForm.value,0);assert.deepEqual(B.BEAN_FORM.uBeanShade.value.toArray().map(v=>+v.toFixed(6)),[.22,.55,0,.35]);assert.deepEqual(B.BEAN_FORM.uBeanCool.value.toArray(),[0,0,0]);

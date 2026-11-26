@@ -47,7 +47,11 @@ let beanFormWanted=urlFlag('form')!=='0';
  * `?form=0` or setBeanForm(false) turns it off; heat tiers 3 and 4 drop it (BeanMaterial.onBeforeRender). `uBeanKit` is the
  * separate kit-look sub-switch (`?kit=1`, default OFF until the owner approves it): bigger shorts, side stripes, collar V, toe caps.
  */
-export const BEAN_FORM={uBeanForm:{value:-1},uBeanKit:{value:urlFlag('kit')==='1'?1:0},
+export const BEAN_FORM={uBeanForm:{value:-1},
+ /** 1 while the form is wanted (NOT dropped by heat tiers: it only turns the limb tubes right side out, see LIMB_VERTEX). */
+ uBeanSeat:{value:0},
+ /** Limb definition (setBeanLimbLook): x thigh taper, y kneecap, z upper-arm taper, w elbow cap. */
+ uBeanLimb:{value:new T.Vector4((+(urlFlag('thigh')??0)||0)/100,urlFlag('knee')==='1'?1:0,(+(urlFlag('arm')??0)||0)/100,urlFlag('elbow')==='1'?1:0)},uBeanKit:{value:urlFlag('kit')==='1'?1:0},
  /** Clay-block weights already blended by uBeanForm on the CPU (no per-fragment mixes): x lift, y rim all round, z rim away from the key, w face. */
  uBeanShade:{value:new T.Vector4()},
  /** 1 - the shadow-side tint, times uBeanForm (0 = no ramp). */
@@ -59,16 +63,39 @@ function applyBeanForm(v:number){
  BEAN_FORM.uBeanShade.value.set(.22+(BEAN_SHADE.lift-.22)*v,.55*(1-v),BEAN_SHADE.rim*v,.35+(BEAN_SHADE.face-.35)*v);
  BEAN_FORM.uBeanCool.value.set(1-BEAN_SHADE.shadow[0],1-BEAN_SHADE.shadow[1],1-BEAN_SHADE.shadow[2]).multiplyScalar(v);
 }
-export function setBeanForm(on:boolean){beanFormWanted=on;applyBeanForm(on?1:0);}
+export function setBeanForm(on:boolean){beanFormWanted=on;BEAN_FORM.uBeanSeat.value=on?1:0;applyBeanForm(on?1:0);}
 export const beanFormOn=()=>beanFormWanted;
 export function setBeanKit(on:boolean){BEAN_FORM.uBeanKit.value=on?1:0;}
+/**
+ * Limb definition (bean-seat, Nov 26 2026; kit-look family, every value default OFF until the owner picks): `thigh` / `arm` = how
+ * much fuller the upper segment is at its top (0, .12 or .22: it tapers to the joint, the lower segment keeps today's width with a
+ * small calf swell on legs and a slimmer wrist on arms); `knee` / `elbow` = 1 for a soft cap on the outside of the bend (the front
+ * of the knee, the point of the elbow) with a lighter patch and a faint crease opposite. URL: `?thigh=12|22`, `?knee=1`,
+ * `?arm=12|22`, `?elbow=1`. Presentation only (vertex shader radius + one fragment tint); `?form=0` does not read them.
+ */
+export type BeanLimbLook={thigh?:number;knee?:number;arm?:number;elbow?:number};
+export function setBeanLimbLook(l:BeanLimbLook){const v=BEAN_FORM.uBeanLimb.value;v.set(l.thigh??v.x,l.knee??v.y,l.arm??v.z,l.elbow??v.w);for(const m of limbMaterials)limbDefine(m);}
+/** The limb-look GLSL is compiled in only while a limb look is on (`BEAN_LIMBLOOK`): with everything off the limbs program is the
+ *  one without it, at no cost (and `?form=0` stays bit-exact: even an untaken branch changed a few pixels by one level). */
+const limbMaterials=new Set<T.Material>();
+const limbLookOn=()=>{const v=BEAN_FORM.uBeanLimb.value;return v.x+v.y+v.z+v.w>0;};
+function limbDefine(m:T.Material){const on=limbLookOn(),has=!!m.defines&&'BEAN_LIMBLOOK' in m.defines;if(on===has)return;
+ const d={...(m.defines??{})};if(on)d.BEAN_LIMBLOOK='';else delete d.BEAN_LIMBLOOK;m.defines=d;m.needsUpdate=true;}
+function trackLimbMaterial(m:T.Material){if(limbMaterials.has(m))return;limbMaterials.add(m);m.addEventListener('dispose',()=>limbMaterials.delete(m));limbDefine(m);}
+export const BEAN_LIMB_LOOK={upper:.45,blend:[.85,1.15],calf:.35,wrist:.6,kneeS:.045,elbowS:.038,kneeBump:.34,elbowBump:.3,patchAt:.96,patchS:.1,light:.34,crease:.22,under:.2} as const;
 /** The egg as one capsule for seating and occlusion (root space, from the limb roots): centre offsets along the hip → shoulder axis and radius per unit of shape width. */
 /** Clay-block form values (AUDIT2 5.4 F1) and the multiplier at full contact occlusion. Before: lift .22, rim .55 (all round), face .35. */
 export const BEAN_SHADE={lift:.10,rim:.45,face:.2,shadow:[.74,.78,.90],contact:[.42,.39,.52]};
 /** Kit-look sub-switch values (uBeanKit): shorts band height, collar V depth / back rise (fractions of the height), side-stripe half width (m). */
 export const BEAN_KIT={shorts:.19,collarV:.03,collarBack:.012,stripe:.013};
-applyBeanForm(beanFormWanted?1:0);
-export const BEAN_SEAT={lo:.04,hi:.15,r:.94,armA:.30,armW:.04,legA:.26,legW:.045,reach:.11};
+BEAN_FORM.uBeanSeat.value=beanFormWanted?1:0;applyBeanForm(beanFormWanted?1:0);
+/** Limb seating (bean-seat, Nov 26 2026). The limbs' analytic egg is a tapered spheroid fitted to the body itself (centre on the
+ *  hip → shoulder axis `hipY` above the leg roots, half height (H − Y0) / 2, radius W × the torso's own x scale × `r`, the build's
+ *  taper), so "distance to the body" is right to about 1 cm at the shoulders and hips of every build. It only SHADES: the tube's
+ *  normal blends to the egg's over `armW` / `legW` × 1.4 outside the surface and the egg occludes the limb within `reach`.
+ *  Nothing is displaced: the earlier radius flare (× 1.30 / 1.26 from a hip-to-shoulder capsule that sat up to 6 cm outside
+ *  the real body) stood free of the surface as a thin cup with spiked tips close up, and is gone. */
+export const BEAN_SEAT={hipY:.07,r:1,armW:.04,legW:.045,reach:.11};
 
 // ---------------------------------------------------------------- shape (mirrors the GLSL exactly)
 export type BeanShape={H:number;W:number;D:number;taper:number;belly:number;leanX:number;leanZ:number};
@@ -152,7 +179,7 @@ export function beanBodyDims(build:BeanBuild='regular'):BeanBodyDims{
 // ---------------------------------------------------------------- noodle limb curve (mirrors the GLSL exactly)
 /** Per limb type: K caps the fillet tangent length (fraction of the shorter segment), RHO the preferred bend radius. */
 export const LIMB_ARM={r0:.058,r1:.045,bulge:.1,K:.44,RHO:.5},LIMB_LEG={r0:.068,r1:.05,bulge:.06,K:.42,RHO:.5};
-export type BeanLimbCurve={P0:T.Vector3;P2:T.Vector3;d1:T.Vector3;m:T.Vector3;A:T.Vector3;Cc:T.Vector3;E:T.Vector3;T2:T.Vector3;h:T.Vector3;rho:number;th:number;L1a:number;Larc:number;L3:number;S:number;l1:number;l2:number};
+export type BeanLimbCurve={P0:T.Vector3;P2:T.Vector3;d1:T.Vector3;m:T.Vector3;A:T.Vector3;Cc:T.Vector3;E:T.Vector3;T2:T.Vector3;h:T.Vector3;rho:number;th:number;L1a:number;Larc:number;L3:number;S:number;l1:number;l2:number;/** 1, or -1 when the joint bends against its hinge (the cap then stays on the hinge's outside). */fs:number};
 const _e1=new T.Vector3(),_e2=new T.Vector3(),_d2=new T.Vector3(),_hp=new T.Vector3(),_mt=new T.Vector3(),_mfb=new T.Vector3();
 /**
  * A continuous curve through the limb joints: straight from P0 toward P1, a circular fillet round P1, straight
@@ -160,7 +187,7 @@ const _e1=new T.Vector3(),_e2=new T.Vector3(),_d2=new T.Vector3(),_hp=new T.Vect
  * at a full fold the arc shrinks toward a point and the tube rounds over it at full radius. Endpoints are exact.
  */
 export function beanLimbCurve(P0:T.Vector3,P1:T.Vector3,P2:T.Vector3,h:T.Vector3,sgn:number,K:number,RHO:number,out?:BeanLimbCurve):BeanLimbCurve{
- const L=out??{P0:new T.Vector3(),P2:new T.Vector3(),d1:new T.Vector3(),m:new T.Vector3(),A:new T.Vector3(),Cc:new T.Vector3(),E:new T.Vector3(),T2:new T.Vector3(),h:new T.Vector3(),rho:0,th:0,L1a:0,Larc:0,L3:0,S:0,l1:0,l2:0};
+ const L=out??{P0:new T.Vector3(),P2:new T.Vector3(),d1:new T.Vector3(),m:new T.Vector3(),A:new T.Vector3(),Cc:new T.Vector3(),E:new T.Vector3(),T2:new T.Vector3(),h:new T.Vector3(),rho:0,th:0,L1a:0,Larc:0,L3:0,S:0,l1:0,l2:0,fs:1};
  L.P0.copy(P0);L.P2.copy(P2);
  _e1.subVectors(P1,P0);_e2.subVectors(P2,P1);const l1=_e1.length(),l2=_e2.length();
  if(l1>1e-5)L.d1.copy(_e1).divideScalar(l1);else if(l2>1e-5)L.d1.copy(_e2).divideScalar(l2);else L.d1.set(0,-1,0);
@@ -174,6 +201,7 @@ export function beanLimbCurve(P0:T.Vector3,P1:T.Vector3,P2:T.Vector3,h:T.Vector3
  // The true in-plane bend direction whenever the joint bends at all (the arc then ends exactly along the lower
  // segment: no kink). Only a dead-straight or exactly folded limb, where it is undefined, uses the hinge side.
  if(sl>1e-3)L.m.copy(_mt).divideScalar(sl);
+ L.fs=L.m.dot(_mfb)<0?-1:1;
  // Ring-frame reference: the bend plane's normal. Both straight parts and the arc lie in that plane, so the
  // reference is perpendicular to every tangent and constant along the limb: rings never twist or flip.
  L.h.crossVectors(L.d1,L.m).normalize();
@@ -214,24 +242,32 @@ let _curve:BeanLimbCurve|undefined;
  * Used by tests (joint endpoints, continuity, GPU parity), never per frame.
  */
 const _g1=new T.Vector3(),_g2=new T.Vector3(),_ga=new T.Vector3(),_gq=new T.Vector3();
-/** Distance from a root-space point to the egg capsule of a data row (mirrors the limb shader's beanEggD). */
-export function beanEggDistance(data:Float32Array,p:T.Vector3){
- const at=(k:number,o:T.Vector3)=>o.set(data[k*4],data[k*4+1],data[k*4+2]),L=BD.limbs;
+/** Signed distance (first order) from a root-space point to the limbs' analytic egg of a data row, and optionally its outward
+ *  normal there (mirrors the limb shader's beanEggD). */
+export function beanEggDistance(data:Float32Array,p:T.Vector3,normal?:T.Vector3){
+ const at=(k:number,o:T.Vector3)=>o.set(data[k*4],data[k*4+1],data[k*4+2]),L=BD.limbs,H=data[BD.shape0*4],W=data[BD.shape0*4+1],tp=data[BD.shape0*4+3];
  at(L+8,_g1).add(at(L+12,_gq)).multiplyScalar(.5);at(L,_g2).add(at(L+4,_gq)).multiplyScalar(.5);
- _ga.subVectors(_g2,_g1);_ga.divideScalar(Math.max(_ga.length(),1e-4));_g1.addScaledVector(_ga,BEAN_SEAT.lo);_g2.addScaledVector(_ga,BEAN_SEAT.hi);
- _ga.subVectors(_g2,_g1);const t=Math.min(1,Math.max(0,_gq.subVectors(p,_g1).dot(_ga)/Math.max(_ga.lengthSq(),1e-6)));
- return _gq.copy(_g1).addScaledVector(_ga,t).distanceTo(p)-data[BD.shape0*4+1]*BEAN_SEAT.r;
+ _ga.subVectors(_g2,_g1);_ga.divideScalar(Math.max(_ga.length(),1e-4));_g1.addScaledVector(_ga,(H+Y0)*.5-BEAN_SEAT.hipY);
+ const ra=(H-Y0)*.5,v=_gq.subVectors(p,_g1),a=v.dot(_ga);v.addScaledVector(_ga,-a);
+ const rr=W*(data[BD.armsT*4+3]||1)*BEAN_SEAT.r*(1+tp*a/(2*ra)),k0=Math.sqrt(v.lengthSq()/(rr*rr)+a*a/(ra*ra));
+ v.multiplyScalar(1/(rr*rr)).addScaledVector(_ga,a/(ra*ra));const k1=Math.max(v.length(),1e-4);normal?.copy(v).divideScalar(k1);
+ return k0*(k0-1)/k1;
 }
 export function evalLimbVertex(data:Float32Array,limb:[number,number,number,number],local:T.Vector3,out:T.Vector3,normal?:T.Vector3){
  const tx=(k:number,o:T.Vector3)=>o.set(data[k*4],data[k*4+1],data[k*4+2]),w=(k:number)=>data[k*4+3];
- const [part,sec,t,ang]=limb;
+ const [part,sec,t,ang0]=limb;
  if(part<3.5){
   const k=Math.round(part),base=BD.limbs+4*k,arm=k<2,spec=arm?LIMB_ARM:LIMB_LEG;
   _curve=beanLimbCurve(tx(base,_la),tx(base+1,_l1),tx(base+2,_l2),tx(base+3,_lh),w(base+3),spec.K,spec.RHO,_curve);
   const s=sec<.5?beanLimbAt(_curve,1,0,_lc,_lt):sec>3.5?beanLimbAt(_curve,3,1,_lc,_lt):beanLimbAt(_curve,sec,t,_lc,_lt);
   const f=s/_curve.S;let r=Math.max((w(base)+(w(base+1)-w(base))*f)*w(BD.shape1)*(1+w(base+2)*Math.sin(Math.PI*f)),.015);
-  // Seating flare (bean form): the same smooth union with the egg capsule as the shader (positions only; the normal blend is GPU-side).
-  const F=BEAN_FORM.uBeanForm.value;if(F>0)r*=1+F*(arm?BEAN_SEAT.armA:BEAN_SEAT.legA)*Math.exp(-Math.max(beanEggDistance(data,_lc),0)/(arm?BEAN_SEAT.armW:BEAN_SEAT.legW));
+  // The limb tubes were wound inside out; with the form wanted the ring angle runs the other way (same points, outside faces front).
+  const seat=BEAN_FORM.uBeanSeat.value>.5,ang=seat?-ang0:ang0,LL=BEAN_LIMB_LOOK,lv=BEAN_FORM.uBeanLimb.value,lt=arm?lv.z:lv.x,lk=arm?lv.w:lv.y;
+  if(seat&&lt+lk>0){
+   const u1=s/Math.max(_curve.l1,1e-3),u2=Math.min(1,Math.max(0,(s-_curve.l1)/Math.max(_curve.l2,1e-3))),sm=Math.min(1,Math.max(0,(u1-LL.blend[0])/(LL.blend[1]-LL.blend[0])));
+   r*=1+lt*((1+(LL.upper-1)*Math.min(u1,1))*(1-sm*sm*(3-2*sm))+(arm?-LL.wrist*u2*u2:LL.calf*6.75*u2*(1-u2)*(1-u2)));
+   if(lk>0&&sec>.5&&sec<3.5){const ks=(s-_curve.L1a-.5*_curve.Larc)/(arm?LL.elbowS:LL.kneeS),kf=Math.max(-Math.cos(ang)*_curve.fs,0);r*=1+lk*(arm?LL.elbowBump:LL.kneeBump)*Math.exp(-ks*ks)*kf*kf;}
+  }
   beanRingFrame(_lh,_lt,_ln,_lb);_lo.copy(_ln).multiplyScalar(Math.cos(ang)).addScaledVector(_lb,Math.sin(ang));
   let al=0,dir=0;if(sec<.5){al=(1-t)*Math.PI/2;dir=-1;}else if(sec>3.5){al=t*Math.PI/2;dir=1;}
   out.copy(_lc).addScaledVector(_lt,dir*r*Math.sin(al)).addScaledVector(_lo,r*Math.cos(al));
@@ -349,7 +385,7 @@ vec4 bt(int k){return beanRowU[k];}
 #endif`;
 const COMMON=/* glsl */`
 uniform float uBeanViewport;
-uniform float uBeanForm;
+uniform float uBeanForm,uBeanSeat;uniform vec4 uBeanLimb;
 // Analytic occlusion of point p (normal n) by a capsule a-b of radius r (the sphere formula at the closest point of the axis).
 float beanCapOcc(vec3 p,vec3 n,vec3 a,vec3 b,float r){
  vec3 ab=b-a;float t=clamp(dot(p-a,ab)/max(dot(ab,ab),1e-6),0.,1.);
@@ -451,10 +487,12 @@ flat varying float vBeanRow;
 flat varying float vBeanPaint;
 varying vec3 vBeanS;
 varying float vBeanAO;
-// Closest point of the egg capsule (beanE1-beanE2, radius beanEr) to p; returns the distance to its surface.
-vec3 beanE1,beanE2;float beanEr;
-float beanEggD(vec3 p,out vec3 q){vec3 ab=beanE2-beanE1;float t=clamp(dot(p-beanE1,ab)/max(dot(ab,ab),1e-6),0.,1.);q=beanE1+ab*t;return distance(p,q)-beanEr;}
-struct BeanLimbC{vec3 P0;vec3 P2;vec3 d1;vec3 m;vec3 nP;vec3 A;vec3 Cc;vec3 E;vec3 T2;float rho;float th;float L1a;float Larc;float L3;float S;float l1;float l2;};
+// The body as a tapered spheroid (centre beanEc, axis beanEax, radius / half height beanEr, taper beanEt): first-order signed
+// distance from p to its surface and the outward normal there.
+vec3 beanEc,beanEax;vec2 beanEr;float beanEt;
+float beanEggD(vec3 p,out vec3 n){vec3 v=p-beanEc;float a=dot(v,beanEax);v-=beanEax*a;float rr=beanEr.x*(1.+beanEt*a),ia=a/(beanEr.y*beanEr.y);
+ float k0=sqrt(dot(v,v)/(rr*rr)+a*ia);v=v/(rr*rr)+beanEax*ia;float k1=max(length(v),1e-4);n=v/k1;return k0*(k0-1.)/k1;}
+struct BeanLimbC{vec3 P0;vec3 P2;vec3 d1;vec3 m;vec3 nP;vec3 A;vec3 Cc;vec3 E;vec3 T2;float rho;float th;float L1a;float Larc;float L3;float S;float l1;float l2;float fs;};
 BeanLimbC beanLimbSetup(vec3 P0,vec3 P1,vec3 P2,vec3 h,float sgn,float K,float RHO){
  BeanLimbC L;L.P0=P0;L.P2=P2;
  vec3 e1=P1-P0,e2=P2-P1;float l1=length(e1),l2=length(e2);
@@ -467,6 +505,7 @@ BeanLimbC beanLimbSetup(vec3 P0,vec3 P1,vec3 P2,vec3 h,float sgn,float K,float R
  vec3 mt=d2-d1*c;float sl=length(mt);
  vec3 m=mfb;
  if(sl>1e-3)m=mt/sl;
+ L.fs=dot(m,mfb)<0.?-1.:1.;
  L.nP=normalize(cross(d1,m));
  float tanHalf=sqrt(max(0.,1.-c)/max(1e-6,1.+c));
  float a=min(RHO*tanHalf,K*min(l1,l2));
@@ -488,10 +527,11 @@ void beanShape(){
  beanRow();beanCollapse=false;
  vBeanRow=float(beanRowI);
  float part=beanLimb.x;
- bool form=uBeanForm>0.;vec3 eq;vBeanAO=1.;
+ bool form=uBeanForm>0.;vec3 nE;vBeanAO=1.;
  if(form){
   vec3 hipM=.5*(bt(${BD.limbs+8}).xyz+bt(${BD.limbs+12}).xyz),shM=.5*(bt(${BD.limbs}).xyz+bt(${BD.limbs+4}).xyz),ax=shM-hipM;
-  ax/=max(length(ax),1e-4);beanE1=hipM+ax*${g(BEAN_SEAT.lo)};beanE2=shM+ax*${g(BEAN_SEAT.hi)};beanEr=bt(${BD.shape0}).y*${g(BEAN_SEAT.r)};
+  vec4 es=bt(${BD.shape0});float eh=(es.x-(${g(Y0)}))*.5;
+  beanEax=ax/max(length(ax),1e-4);beanEc=hipM+beanEax*(es.x-eh-${g(BEAN_SEAT.hipY)});beanEr=vec2(es.y*bt(${BD.armsT}).w*${g(BEAN_SEAT.r)},eh);beanEt=es.w*.5/eh;
  }
  if(part<3.5){
   int k=int(part+.5),base=${BD.limbs}+4*k;
@@ -499,27 +539,36 @@ void beanShape(){
   float limbK=bt(${BD.shape1}).w;
   bool arm=k<2;
   BeanLimbC L=beanLimbSetup(A.xyz,B.xyz,C.xyz,H.xyz,H.w,arm?${g(LIMB_ARM.K)}:${g(LIMB_LEG.K)},arm?${g(LIMB_ARM.RHO)}:${g(LIMB_LEG.RHO)});
-  float sec=beanLimb.y,t=beanLimb.z,ang=beanLimb.w;
+  float sec=beanLimb.y,t=beanLimb.z,ang=uBeanSeat>.5?-beanLimb.w:beanLimb.w;
   vec3 c,tn;float s;
   if(sec<.5){s=beanLimbAt(L,1.,0.,c,tn);}
   else if(sec>3.5){s=beanLimbAt(L,3.,1.,c,tn);}
   else s=beanLimbAt(L,sec,t,c,tn);
   float f=s/L.S;
   float r=max(mix(A.w,B.w,f)*limbK*(1.+C.w*sin(3.14159265*f)),.015);
-  // Seating (smooth union with the egg): the tube flares where it leaves the body, in any pose.
-  if(form)r*=1.+uBeanForm*(arm?${g(BEAN_SEAT.armA)}:${g(BEAN_SEAT.legA)})*exp(-max(beanEggD(c,eq),0.)/(arm?${g(BEAN_SEAT.armW)}:${g(BEAN_SEAT.legW)}));
   vec3 Bf=L.nP-tn*dot(L.nP,tn);
   if(dot(Bf,Bf)<1e-8)Bf=cross(tn,abs(tn.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.));
   Bf=normalize(Bf);vec3 Nf=cross(Bf,tn);
   vec3 off=Nf*cos(ang)+Bf*sin(ang);
+  #ifdef BEAN_LIMBLOOK
+  // Limb definition (setBeanLimbLook, default off): a fuller upper segment that tapers to the joint, and a soft cap on the outside of the bend.
+  float lt=arm?uBeanLimb.z:uBeanLimb.x,lk=arm?uBeanLimb.w:uBeanLimb.y,kc=0.;
+  if(uBeanSeat>.5&&lt+lk>0.){
+   float u1=s/max(L.l1,1e-3),u2=clamp((s-L.l1)/max(L.l2,1e-3),0.,1.);
+   r*=1.+lt*(mix(1.,${g(BEAN_LIMB_LOOK.upper)},min(u1,1.))*(1.-smoothstep(${g(BEAN_LIMB_LOOK.blend[0])},${g(BEAN_LIMB_LOOK.blend[1])},u1))+(arm?-${g(BEAN_LIMB_LOOK.wrist)}*u2*u2:${g(BEAN_LIMB_LOOK.calf*6.75)}*u2*(1.-u2)*(1.-u2)));
+   if(lk>0.&&sec>.5&&sec<3.5){kc=-dot(off,Nf)*L.fs;float ks=(s-L.L1a-.5*L.Larc)/(arm?${g(BEAN_LIMB_LOOK.elbowS)}:${g(BEAN_LIMB_LOOK.kneeS)}),kf=max(kc,0.);r*=1.+lk*(arm?${g(BEAN_LIMB_LOOK.elbowBump)}:${g(BEAN_LIMB_LOOK.kneeBump)})*exp(-ks*ks)*kf*kf;}
+  }
+  #else
+  float kc=0.;
+  #endif
   if(sec<.5){float al=(1.-t)*1.5707963;beanP=c-tn*(r*sin(al))+off*(r*cos(al));beanN=normalize(off*cos(al)-tn*sin(al));}
   else if(sec>3.5){float al=t*1.5707963;beanP=c+tn*(r*sin(al))+off*(r*cos(al));beanN=normalize(off*cos(al)+tn*sin(al));}
   else{beanP=c+off*r;beanN=off;}
   vBeanPaint=arm?-1.:-2.;
-  vBeanS=vec3(s/max(L.l1,1e-3),(L.S-s)/max(L.l2,1e-3),0.);
+  vBeanS=vec3(s/max(L.l1,1e-3),(L.S-s)/max(L.l2,1e-3),kc);// z: how far round to the outside of the bend (limb caps)
   if(form){
-   // The join shades as one form: the tube's normal blends to the egg's over the fillet; the egg occludes the limb near it.
-   float dE=beanEggD(beanP,eq);vec3 nE=(beanP-eq)/max(dE+beanEr,1e-4);
+   // Seating is shading only (nothing is displaced: see BEAN_SEAT): the tube's normal blends to the body's where it leaves it, and the body occludes the limb near it.
+   float dE=beanEggD(beanP,nE);
    float occ=exp(-max(dE,0.)*${g(1/BEAN_SEAT.reach)})*(.45+.55*max(dot(beanN,-nE),0.))*.5;
    beanN=normalize(mix(beanN,mix(nE,beanN,smoothstep(0.,(arm?${g(BEAN_SEAT.armW)}:${g(BEAN_SEAT.legW)})*1.4,dE)),uBeanForm));
    // Legs against each other (the other leg as two capsules).
@@ -537,7 +586,7 @@ void beanShape(){
   vBeanS=vec3(beanLocal.x,beanLocal.z,beanLocal.y);// x / z: the Drip FC boot mark (LIMB_FRAG); z = local height (the sole)
   if(form){
    // Hands near the body and boots near the ground and the other shin darken softly (root space: the root stands on the ground).
-   float dE=beanEggD(beanP,eq);vec3 nE=(beanP-eq)/max(dE+beanEr,1e-4);
+   float dE=beanEggD(beanP,nE);
    float occ=exp(-max(dE,0.)*${g(1/BEAN_SEAT.reach)})*(.3+.7*max(dot(beanN,-nE),0.))*.45;
    if(fi>1){int ob=${BD.limbs}+4*(5-fi);occ+=.5*beanCapOcc(beanP,beanN,bt(ob+1).xyz,bt(ob+2).xyz,.058);
     occ+=.3*(1.-smoothstep(0.,.075,beanP.y))*(1.-smoothstep(-.35,.35,beanN.y));}
@@ -589,7 +638,7 @@ const FRAG_COMMON=/* glsl */`
 int beanRowI;
 float beanFaceMask;
 float beanAO;
-uniform float uBeanForm,uBeanKit;uniform vec4 uBeanShade;uniform vec3 uBeanCool;
+uniform float uBeanForm,uBeanKit;uniform vec4 uBeanShade,uBeanLimb;uniform vec3 uBeanCool;
 ${ROW_ACCESS}`;
 const BODY_FRAG_PARS=/* glsl */`
 uniform sampler2D beanClub;
@@ -698,13 +747,21 @@ flat varying float vBeanRow;
 flat varying float vBeanPaint;
 varying vec3 vBeanS;
 varying float vBeanAO;`;
+/** Knee / elbow cap tint (setBeanLimbLook; compiled in only under BEAN_LIMBLOOK): lighter on the outside of the bend with a soft
+ *  darker edge under it, a faint crease opposite. `lk` = the cap's switch for this limb. */
+const LIMB_CAP=(lk:string)=>`
+  #ifdef BEAN_LIMBLOOK
+  if(${lk}>0.){float kw=(vBeanS.x-${g(BEAN_LIMB_LOOK.patchAt)})/${g(BEAN_LIMB_LOOK.patchS)},kc=vBeanS.z,ku=(vBeanS.x-${g(BEAN_LIMB_LOOK.patchAt+BEAN_LIMB_LOOK.patchS*1.7)})/${g(BEAN_LIMB_LOOK.patchS*.5)};kw=${lk}*exp(-kw*kw);
+   col=kc>0.?(col*(1.+${g(BEAN_LIMB_LOOK.light)}*kw*kc*kc)+.045*kw*kc*kc)*(1.-${g(BEAN_LIMB_LOOK.under)}*${lk}*exp(-ku*ku)*kc*kc):col*(1.-${g(BEAN_LIMB_LOOK.crease)}*kw*kc*kc);}
+  #endif
+ `;
 const LIMB_FRAG=/* glsl */`
 {
  beanRowI=int(vBeanRow+.5);beanFaceMask=0.;beanAO=vBeanAO;
  vec3 col;
  // Legs: shorts on the thigh top, kit socks up most of the shin (stripe at the top); arms: kit sleeves + cuff.
- if(vBeanPaint<-1.5){float ft=vBeanS.x,fb=vBeanS.y;col=ft<.42?bt(${BD.shorts}).rgb:fb<.64?bt(${BD.socks}).rgb:fb<.71?bt(${BD.socks2}).rgb:bt(${BD.body}).rgb;}
- else if(vBeanPaint<-.5){float ft=vBeanS.x;col=ft<.86?bt(${BD.shirt}).rgb:ft<.93?bt(${BD.shirt2}).rgb:bt(${BD.body}).rgb;}
+ if(vBeanPaint<-1.5){float ft=vBeanS.x,fb=vBeanS.y;col=ft<.42?bt(${BD.shorts}).rgb:fb<.64?bt(${BD.socks}).rgb:fb<.71?bt(${BD.socks2}).rgb:bt(${BD.body}).rgb;${LIMB_CAP('uBeanLimb.y')}}
+ else if(vBeanPaint<-.5){float ft=vBeanS.x;col=ft<.86?bt(${BD.shirt}).rgb:ft<.93?bt(${BD.shirt2}).rgb:bt(${BD.body}).rgb;${LIMB_CAP('uBeanLimb.w')}}
  else if(abs(vBeanPaint-${BD.boots}.)<.5){
   col=vBeanS.z<-.062?vec3(.93,.88,.8):bt(${BD.boots}).rgb;
   // Kit look sub-switch: a lighter toe cap and a heel tab in the sock colour, so a boot shows which way it points from above.
@@ -818,7 +875,7 @@ function patchVertex(src:string,kind:BeanKind,depth:boolean){
  return src.replace('#include <project_vertex>','#include <project_vertex>\n'+lod);
 }
 type BeanUniforms={beanData:{value:T.Texture|null};beanDyn:{value:T.Texture|null};beanRowU:{value:Float32Array};uBeanViewport:{value:number};beanFace:{value:T.Texture|null};beanDigits:{value:T.Texture|null};beanName:{value:T.Texture|null};beanClub:{value:T.Texture|null};
- /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number};uBeanForm:{value:number};uBeanKit:{value:number};uBeanShade:{value:T.Vector4};uBeanCool:{value:T.Vector3}};
+ /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number};uBeanForm:{value:number};uBeanSeat:{value:number};uBeanLimb:{value:T.Vector4};uBeanKit:{value:number};uBeanShade:{value:T.Vector4};uBeanCool:{value:T.Vector3}};
 const EMPTY_ROW=new Float32Array(BD.size*4);
 /** A rig's row wrapped as a texture handle: identifies the row for code that clones bean materials; never uploaded. */
 export function beanRowHandle(row:Float32Array){const t=new T.DataTexture(row,BD.size,1,T.RGBAFormat,T.FloatType);t.userData.beanRow=true;t.name='bean-row-handle';return t;}
@@ -832,7 +889,7 @@ const isBatchTexture=(source:RowSource)=>!!source&&!(source instanceof Float32Ar
  * frame re-uploads only the small dynamic texture.
  */
 function uniformsFor(kind:BeanKind,row:Float32Array|null,texture:T.Texture|null):BeanUniforms{
- return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill,uBeanForm:BEAN_FORM.uBeanForm,uBeanKit:BEAN_FORM.uBeanKit,uBeanShade:BEAN_FORM.uBeanShade,uBeanCool:BEAN_FORM.uBeanCool};
+ return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill,uBeanForm:BEAN_FORM.uBeanForm,uBeanSeat:BEAN_FORM.uBeanSeat,uBeanLimb:BEAN_FORM.uBeanLimb,uBeanKit:BEAN_FORM.uBeanKit,uBeanShade:BEAN_FORM.uBeanShade,uBeanCool:BEAN_FORM.uBeanCool};
 }
 /** Clay MeshStandardMaterial for one bean part; clones (playerBatch) keep the shader with their own data texture. */
 export class BeanMaterial extends T.MeshStandardMaterial{
@@ -854,7 +911,7 @@ export class BeanMaterial extends T.MeshStandardMaterial{
    const pars=kind==='body'?BODY_FRAG_PARS:kind==='limbs'?LIMB_FRAG_PARS:HEAD_FRAG_PARS,body=kind==='body'?BODY_FRAG:kind==='limbs'?LIMB_FRAG:HEAD_FRAG;
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+FRAG_COMMON+pars+BEAN_UNDER_PARS).replace('#include <color_fragment>',body).replace('#include <opaque_fragment>',CLAY+BEAN_UNDER+'\n#include <opaque_fragment>');
   };
-  this.customProgramCacheKey=()=>'bean-'+kind+'-v7';
+  this.customProgramCacheKey=()=>'bean-'+kind+'-v8';if(kind==='limbs')trackLimbMaterial(this);
   // Heat tiers 3 and 4 drop the form terms (one shared uniform; nothing else changes).
   this.onBeforeRender=(renderer:T.WebGLRenderer)=>{viewport.value=renderer.getSize(_size).y||800;applyBeanForm(beanFormWanted&&effectiveTier()<3?1:0);};
  }
@@ -881,7 +938,7 @@ export class BeanDepthMaterial extends T.MeshDepthMaterial{
  beanSetup(){
   const kind=this.beanKind;
   this.onBeforeCompile=shader=>{Object.assign(shader.uniforms,this.beanUniforms);shader.vertexShader=patchVertex(shader.vertexShader,kind,true);};
-  this.customProgramCacheKey=()=>'bean-depth-'+kind+'-v2';
+  this.customProgramCacheKey=()=>'bean-depth-'+kind+'-v3';if(kind==='limbs')trackLimbMaterial(this);
  }
  copy(source:T.MeshDepthMaterial){
   super.copy(source);
@@ -1196,7 +1253,7 @@ export function createBeanSkin(j:BeanJoints,id:string,team:string,articulatedHan
    const top=arm?j.arms[side].shoulder:j.legs[side].hip,mid=arm?j.arms[side].elbow:j.legs[side].knee;
    _v.setFromMatrixPosition(top.matrixWorld).applyMatrix4(_inv);
    if(arm){_v.lerp(chestP,.55);_v.y-=.045;}else{_v.lerp(pelvisP,.35);_v.y+=.07;}
-   put(base,_v.x,_v.y,_v.z,spec.r0);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side,_w.x,_w.y,_w.z,0);}
+   put(base,_v.x,_v.y,_v.z,spec.r0);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side,_w.x,_w.y,_w.z,j.torso.scale.x);}// w: the torso's x scale (profile build × body type), for the limbs' egg (BEAN_SEAT)
    _v.setFromMatrixPosition(mid.matrixWorld).applyMatrix4(_inv);put(base+1,_v.x,_v.y,_v.z,spec.r1);if(arm){_w.copy(_v).applyMatrix4(_toTorso);put(BD.armsT+3*side+1,_w.x,_w.y,_w.z,0);}
    if(arm){_m.multiplyMatrices(j.arms[side].elbow.matrixWorld,_hand);if(articulatedHands&&j.arms[side].hand.parent===j.arms[side].elbow)_m.copy(j.arms[side].hand.matrixWorld);}
    else _m.copy(j.legs[side].ankle.matrixWorld);
