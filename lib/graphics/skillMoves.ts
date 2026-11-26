@@ -51,15 +51,22 @@ const SURFACE:Record<SkillSurface,(σ:number)=>[number,number,number]>={
   heel:()=>[0,.115,-.26],flick:()=>[0,.2,-.16],toeLift:()=>[0,.13,.3],laces:()=>[0,.03,.24],
 };
 export const skillSurfaceOffset=(surface:SkillSurface,legSide:number):[number,number,number]=>SURFACE[surface](legSide);
+/** Authored foot yaw (radians, + toe out, for that leg) at progress p: 0 when the move has none or feet are off. */
+export const skillFootYaw=(type:SkillMove,p:number,leg:'s'|'o')=>{const L=MOVES[type][leg];return FEET&&L?.yaw?kf(p,L.yaw):0;};
 /** Reaction channel layout (mirrors REACT in player.ts; tests/skill-moves.cjs asserts they match). */
-export const SKILL_CHANNELS={pelvisPitch:0,pelvisYaw:1,pelvisRoll:2,pelvisDrop:3,torsoPitch:4,torsoYaw:5,torsoRoll:6,headPitch:7,headYaw:8,headRoll:9,chestArch:10,lumbarBend:11,toesUp:12,hold:13,arm:14,leg:22,size:34} as const;
+export const SKILL_CHANNELS={pelvisPitch:0,pelvisYaw:1,pelvisRoll:2,pelvisDrop:3,torsoPitch:4,torsoYaw:5,torsoRoll:6,headPitch:7,headYaw:8,headRoll:9,chestArch:10,lumbarBend:11,toesUp:12,hold:13,arm:14,leg:22,foot:34,size:38} as const;
+/** (Feet, batch C) Dev switch: `?feet=0` restores the old flat, forward-pointing boots (no foot yaw / roll, no heel-toe gait,
+ *  old plant spot) for a side-by-side comparison. Read once at module load; always on outside a browser. */
+export const FEET=!(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&new URLSearchParams(location.search).get('feet')==='0');
 
 type K=number[];
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
 /** Smoothstep keyframes [t0,v0,t1,v1,…]; holds the end values outside. */
 const kf=(p:number,k:readonly number[])=>{if(p<=k[0])return k[1];for(let i=2;i<k.length;i+=2)if(p<=k[i]){const a=k[i-2];return k[i-1]+(k[i+1]-k[i-1])*smooth((p-a)/(k[i]-a||1));}return k[k.length-1];};
 const PIN=NaN;
-type LegDef={w:K;x?:K;z?:K;lift?:K;toe?:K};
+/** `yaw`: the boot turns OUT (+) or IN (−) about the ankle, radians; `roll`: + lifts the boot's OUTSIDE edge (the sole shows
+ *  to the outside), − lifts the inside edge (the outside of the boot leads). Both are per leg, mirrored with the leg. */
+type LegDef={w:K;x?:K;z?:K;lift?:K;toe?:K;yaw?:K;roll?:K};
 type ArmDef={w:K;sx:K;sz:K;el:K};
 type Body=Partial<Record<'pelvisDrop'|'pelvisPitch'|'pelvisYaw'|'pelvisRoll'|'torsoPitch'|'torsoYaw'|'torsoRoll'|'headPitch'|'headYaw'|'headRoll'|'chestArch',K>>;
 /** Ball waypoint [p, x, y, z, ease to the next, bend]: h hold, s smooth, l linear, o ease-out (a pushed ball), b ballistic.
@@ -592,6 +599,8 @@ function pin(d:MoveDef){
     const leg=d[c.leg]!,σ=c.leg==='s'?1:-1;frame1(d,c.p,tmpF);ball1(d,c.p,tmpB);
     const dx=tmpB.x-tmpF.x,dz=tmpB.z-tmpF.z,h=tmpF.heading,cs=Math.cos(h),sn=Math.sin(h);
     const lx=dx*cs-dz*sn,lz=dx*sn+dz*cs,off=SURFACE[c.surface](σ);
+    // The surface turns with the boot: a toe-in inside hook has the ball BEHIND the boot, not beside it.
+    if(FEET&&leg.yaw){const a=kf(c.p,leg.yaw)*σ,ca=Math.cos(a),sa=Math.sin(a),ox=off[0],oz=off[2];off[0]=ox*ca+oz*sa;off[2]=-ox*sa+oz*ca;}
     const set=(k:K|undefined,v:number)=>{if(!k)return;for(let i=0;i<k.length;i+=2)if(Math.abs(k[i]-c.p)<1e-9&&Number.isNaN(k[i+1]))k[i+1]=v;};
     set(leg.x,lx-off[0]);set(leg.z,lz-off[2]);set(leg.lift,tmpB.y-off[1]-.075);
   }
@@ -656,6 +665,7 @@ export function createSkillDriver(){
         const clear=.07*4*k*(1-k);
         out[b]+=k;out[b+1]+=k*(ax-σ*.108);out[b+2]+=k*(L.z?kf(p,L.z):0);out[b+3]+=k*((L.lift?kf(p,L.lift):0)+clear);out[b+4]+=k*(L.toe?kf(p,L.toe):0);
         out[b+5]=Math.max(out[b+5],k);
+        if(FEET){const f=C.foot+(σ<0?0:1)*2;if(L.yaw)out[f]+=k*σ*kf(p,L.yaw);if(L.roll)out[f+1]+=k*σ*kf(p,L.roll);}
       };
       leg(d.s,s);leg(d.o,o);
       const arm=(A:ArmDef|undefined,σ:-1|1)=>{if(!A)return;const k=kf(p,A.w)*wb;if(k<=0)return;const b=C.arm+(σ<0?0:1)*4;out[b]+=k;out[b+1]+=k*kf(p,A.sx);out[b+2]+=k*σ*kf(p,A.sz);out[b+3]+=k*kf(p,A.el);};
