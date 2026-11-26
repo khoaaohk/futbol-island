@@ -44,7 +44,7 @@ export const MOVE_CATALOG:readonly CatalogMove[]=[
   use:['you are near goal and a defender dives in to block.','estás cerca del arco y un defensa se tira a tapar.']},
  {slug:'nutmeg',move:'nutmeg',name:'Nutmeg',es:'Caño',level:'intermediate',group:'tricks',status:'later',
   use:['a defender opens their legs as they reach for the ball.','un defensa abre las piernas al ir por el balón.']},
- {slug:'croqueta',move:'croqueta',name:'La croqueta',es:'La croqueta',level:'intermediate',group:'mastery',status:'later',note:'history needs a citable source (Laudrup "first")',
+ {slug:'croqueta',move:'croqueta',name:'Croqueta',es:'Croqueta',level:'intermediate',group:'mastery',status:'built',
   use:['two defenders close the gap in front of you.','dos defensas cierran el hueco delante de ti.']},
  {slug:'roulette',move:'roulette',name:'Roulette',es:'Ruleta',level:'advanced',group:'turns',status:'later',
   use:['a defender presses you close from the front.','un defensa te presiona de cerca por delante.']},
@@ -264,7 +264,37 @@ const scissors:MovePage={
  poster:{src:'/moves/scissors/poster.webp',width:1280,height:800,alt:'A bean player swings a foot across the front of the ball in a scissors'},
 };
 /** The built pages, in the library's teaching order (the catalog's order). */
-export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
+const croqueta:MovePage={
+ slug:'croqueta',move:'croqueta',path:`${MOVES_HUB_PATH}/croqueta`,name:'Croqueta',
+ title:'How to Do La Croqueta: Soccer Skill Move for Kids, Step by Step in 3D',
+ h1:'How to do la croqueta',
+ desc:'La croqueta for kids: slide the ball from the inside of one foot to the other, past the tackle, then burst away. Six steps, a 3D player and a drill.',
+ answer:'To do la croqueta, use the inside of your kicking foot to push the ball sideways across your body, then meet it straight away with the inside of your other foot and push it forward, past the defender. It is two quick touches, one with each foot, while you shuffle sideways with the ball. The defender’s foot comes in where the ball was a moment ago.',
+ facts:{who:'Michael Laudrup, Andrés Iniesta',foot:'Inside of both feet',best:'A defender steps in to tackle'},
+ when:{intro:'Use la croqueta in tight spaces, when a defender steps in close to take the ball and you want to keep going forward, not turn back. It is an intermediate move: before you try it, you should be happy with the inside cut and with fast inside-to-inside taps standing still. If those feel easy, you are ready.',
+  items:['A defender steps in and reaches for the ball. Slide it across, out of their reach, and go past the foot they put in.','Two defenders close the gap between them. A quick sideways shift lets you slip through before the gap shuts.','In futsal and small games on a crowded court, where there is no room for a big trick but one sideways touch is enough.','You want to keep the ball moving forward. A drag-back or a Cruyff turn takes you away from goal; la croqueta goes round the tackle and on.','Do not use it when the defender is standing off a few steps away, just waiting. There is no tackle to slide past, so you only move the ball sideways into their path. Make them move first with a step-over or a body feint.']},
+ mistakes:['Pushing the first touch too hard. The ball runs past your other foot and away. Move it about one ball-width, soft, so your other foot is right there.','Standing tall with straight legs. Bend your knees and stay low, so your feet can move quickly and your body can shuffle sideways.','Doing it too early. If the defender has not stepped in yet, they just slide across with you. Wait until they reach for the ball.','Stopping after the second touch. The move only works if you burst away at once, before the defender can turn.','Always going the same way. Practise leading with each foot, so the defender cannot guess which way you will slide.'],
+ drill:{name:'Croqueta slalom',setup:'Two cones in a line, about 4 yards apart, and a partner with no ball standing a few yards past the second cone. You start at the bottom with a ball.',
+  steps:['Dribble at the first cone. Just before you reach it, slide the ball across with the inside of one foot and push it on with the inside of the other, so you pass the cone on one side.','Dribble at the second cone and slide past it the other way, leading with your other foot.','Last, dribble at your partner. When they step in to reach for the ball, do la croqueta past them and dribble on.','Walk it first, then jog, then go at match speed. Do three runs leading with each foot.'],
+  coach:'Watch the first touch. If the ball stops right in front of the other foot, the player can do the second touch without reaching and burst away.',
+  map:{cones:[[150,150],[150,98]],defenders:[[150,46]],player:[150,206],ball:[150,192],
+   paths:[{d:'M150 188 L150 170',kind:'dribble'},{d:'M150 170 L174 166 L176 124',kind:'move',head:'M169 134 L176 122 L183 134'},{d:'M176 120 L128 114 L126 72',kind:'move',head:'M119 82 L126 70 L133 82'},{d:'M150 58 L136 66',kind:'fake'},{d:'M126 68 L170 62 L172 22',kind:'move',head:'M165 32 L172 20 L179 32'}],
+   labels:[{x:162,y:154,t:'Cone',big:true},{x:162,y:102,t:'Cone',big:true},{x:192,y:50,t:'Partner',big:true},{x:194,y:210,t:'Start',big:true},{x:16,y:140,t:'Slide across,'},{x:16,y:156,t:'then push on'},{x:200,y:120,t:'Other foot'},{x:200,y:136,t:'leads'}],
+   alt:'Drill set-up: two cones in a line and a partner at the top. The player dribbles up, slides past the first cone on one side and the second cone on the other, then does la croqueta past the partner, who reaches in.'}},
+ history:['La croqueta is tied to Michael Laudrup, a Danish attacking midfielder who played for Barcelona from 1989 to 1994 and then for Real Madrid. Moving the ball from one foot to the other past a defender was one of the best-known parts of his game, and it was known as the Laudrup dribble. ESPN calls Laudrup the move’s originator.','Years later Andrés Iniesta, a Barcelona midfielder who looked up to Laudrup, used the same dribble so often that it became his trademark. Iniesta made la croqueta famous all over the world. In Spanish, a croqueta is a croquette, a small fried snack.'],
+ sources:[{name:'Wikipedia: Michael Laudrup',url:'https://en.wikipedia.org/wiki/Michael_Laudrup'},{name:'ESPN: From Iniesta’s croqueta to the Kroos shuffle, modern football’s best signature moves',url:'https://www.espn.com/soccer/story/_/id/37506736/iniesta-croqueta-kroos-shuffle-modern-football-best-signature-moves'}],
+ links:[
+  {path:'/learn/soccer-skill-moves/inside-cut',name:'How to do the inside cut',line:'The beginner move to learn first: one inside touch to change direction.'},
+  {path:'/learn/soccer-drills/toe-taps-and-foundations',name:'Toe taps and foundations',line:'Inside-to-inside taps, the fast feet la croqueta is made of.'},
+  {path:'/learn/soccer-terms/dribble',name:'What is a dribble?',line:'Keeping the ball close while you move with it.'},
+  {path:'/learn/soccer-terms/tackle',name:'What is a tackle?',line:'What the defender is trying to do when they step in.'},
+  {path:'/learn/futsal-for-kids',name:'Futsal for kids',line:'The small-court game where quick touches like this win the ball every day.'},
+ ],
+ play:{line:'On Futbol Island your player does la croqueta in Breakaway Run to split a pair of defenders, and the island’s players use it in futsal matches when a defender steps in close.',
+  where:'Walk into the arcade on the island and play Breakaway Run. In the later stages two defenders stand side by side to close the gap: tap the skill button just before you reach them and your player slides the ball through.'},
+ poster:{src:'/moves/croqueta/poster.webp',width:1280,height:800,alt:'A bean player slides the ball from the inside of one foot to the other in la croqueta'},
+};
+export const MOVE_PAGES:readonly MovePage[]=[cruyff,stepOver,dragBack,insideCut,bodyFeint,scissors,croqueta].sort((a,b)=>MOVE_CATALOG.findIndex(m=>m.slug===a.slug)-MOVE_CATALOG.findIndex(m=>m.slug===b.slug));
 for(const p of MOVE_PAGES){const c=catalogMove(p.slug);if(!c||c.move!==p.move)throw new Error(`lib/site/skillMovePages.ts: ${p.slug} is not in MOVE_CATALOG with move ${p.move}`);}
 export const movePageBySlug=(slug:string)=>MOVE_PAGES.find(m=>m.slug===slug);
 export const movePath=(slug:string)=>`${MOVES_HUB_PATH}/${slug}`;

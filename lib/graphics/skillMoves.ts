@@ -273,7 +273,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     spec:{label:'La Croqueta',group:'dribble',seconds:.95,phases:[.2,.56,.7],contacts:[{p:.3,leg:'s',surface:'inside'},{p:.56,leg:'o',surface:'inside'}],priority:2,ball:true,
       teach:'Fast feet: the ball goes from one foot to the other, right past the tackle.',
       history:'Michael Laudrup used it first; Andrés Iniesta made La Croqueta his signature.',
-      trigger:'Tight space, a defender stepping in to tackle.'},
+      trigger:'Tight space, a defender stepping in to tackle.',
+      steps:[
+        {p:0,name:'Dribble in close',say:'Dribble toward the defender with small touches, the ball close, and wait for them to step in and reach for it.',show:.06},
+        {p:.12,name:'Get low',say:'Bend your knees and get low, the ball just in front of your kicking foot. Keep your eyes on the ball and the defender\'s feet.',show:.2},
+        {p:.22,name:'Touch it across',say:'Use the inside of your kicking foot to push the ball sideways, across the front of your body, toward your other foot.',show:.3},
+        {p:.36,name:'Shuffle with it',say:'Step sideways the same way as the ball, so your body stays over it. The defender\'s foot lands where the ball just was.',show:.46},
+        {p:.5,name:'Second touch',say:'Before the ball runs away, the inside of your other foot meets it and pushes it forward, past the defender.',show:.57},
+        {p:.64,name:'Burst away',say:'Run after the ball into the space the defender left, and lift your head to look for the next pass.',show:.86},
+      ]},
     hold:[0,1,.36,1,.38,-1,.64,-1,.67,1,.78,1,.82,0],
     s:{w:[0,0,.18,0,.22,1,.38,1,.46,0],x:[.22,.12,.3,PIN,.36,.08],z:[.22,.04,.3,PIN,.36,.3],lift:[.22,0,.26,.05,.3,PIN,.33,.04,.36,0],toe:[.22,0,.3,-.05,.36,0]},
     o:{w:[.37,0,.41,1,.7,1,.78,0],x:[.41,-.12,.47,-.08,.56,PIN,.66,-.3],z:[.41,0,.56,PIN,.66,.45],lift:[.41,0,.48,.06,.56,PIN,.6,.04,.66,0]},
@@ -713,6 +721,9 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.45,PI,'set'],[.36,.18,1.42,PI-.05,'lean+'],[.5,.24,1.42,PI,'lean+'],[.62,.18,1.48,PI+.4,'set'],[.82,-.02,1.62,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
   scissors:{keys:[[0,0,1.85,PI,'set'],[.3,0,1.95,PI,'set'],[.42,-.18,1.95,PI+.05,'lean-'],[.55,-.22,1.95,PI,'lean-'],[.66,-.15,1.98,PI-.4,'set'],[.84,.05,2.05,PI-1.1,'chase'],[1,.15,2.1,PI-1.25,'chase']]},
+  // steps in to tackle: closes from the front on the ball's side and stabs a foot at it; the first touch has already taken the ball
+  // across and the second one past it, so the defender is left stuck on the wrong side, turns late and chases across.
+  croqueta:{keys:[[0,.32,1.65,PI,'set'],[.18,.32,1.4,PI,'set'],[.32,.3,1.16,PI+.1,'lunge'],[.46,.3,1.14,PI+.1,'lunge'],[.6,.32,1.3,PI+.4,'set'],[.8,.3,1.4,PI+1.1,'chase'],[1,.26,1.55,PI+1.4,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};
