@@ -1,3 +1,4 @@
+import {beanMathOn,splineKeys} from './beanMath';
 // Skill moves for the procedural player rig (docs/player-moves/MOVES.md; hooks in docs/bean-characters/CONTRACT.md,
 // "Skill moves lane"). Pure maths, no three.js and no allocation per frame.
 //
@@ -52,7 +53,7 @@ const SURFACE:Record<SkillSurface,(σ:number)=>[number,number,number]>={
 };
 export const skillSurfaceOffset=(surface:SkillSurface,legSide:number):[number,number,number]=>SURFACE[surface](legSide);
 /** Authored foot yaw (radians, + toe out, for that leg) at progress p: 0 when the move has none or feet are off. */
-export const skillFootYaw=(type:SkillMove,p:number,leg:'s'|'o')=>{const L=MOVES[type][leg];return FEET&&L?.yaw?kf(p,L.yaw):0;};
+export const skillFootYaw=(type:SkillMove,p:number,leg:'s'|'o')=>{const L=MOVES[type][leg];STOPS=MOVES[type].stops;return FEET&&L?.yaw?ks(p,L.yaw):0;};
 /** Reaction channel layout (mirrors REACT in player.ts; tests/skill-moves.cjs asserts they match). */
 export const SKILL_CHANNELS={pelvisPitch:0,pelvisYaw:1,pelvisRoll:2,pelvisDrop:3,torsoPitch:4,torsoYaw:5,torsoRoll:6,headPitch:7,headYaw:8,headRoll:9,chestArch:10,lumbarBend:11,toesUp:12,hold:13,arm:14,leg:22,foot:34,size:38} as const;
 /** (Feet, batch C) Dev switch: `?feet=0` restores the old flat, forward-pointing boots (no foot yaw / roll, no heel-toe gait,
@@ -63,6 +64,13 @@ type K=number[];
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
 /** Smoothstep keyframes [t0,v0,t1,v1,…]; holds the end values outside. */
 const kf=(p:number,k:readonly number[])=>{if(p<=k[0])return k[1];for(let i=2;i<k.length;i+=2)if(p<=k[i]){const a=k[i-2];return k[i-1]+(k[i+1]-k[i-1])*smooth((p-a)/(k[i]-a||1));}return k[k.length-1];};
+/** (Maths phase 1) Pose channels run through the keys as a monotone cubic spline (continuous velocity, no overshoot, the key
+ *  values themselves unchanged) instead of stopping at every key. Root travel, heading, blend weights and the support switch keep
+ *  `kf`: their timing is gameplay. `STOPS` = the current move's explicit hold times (MoveDef.stops). `?math=0` = `kf`. */
+let STOPS:readonly number[]|undefined;
+/** HOLD flag for a whole move: every key is reached at rest (the smoothstep it was authored on). */
+const HOLD_ALL:number[]=[];
+const ks=(p:number,k:readonly number[])=>beanMathOn()&&STOPS!==HOLD_ALL?splineKeys(p,k,STOPS):kf(p,k);
 const PIN=NaN;
 /** `yaw`: the boot turns OUT (+) or IN (−) about the ankle, radians; `roll`: + lifts the boot's OUTSIDE edge (the sole shows
  *  to the outside), − lifts the inside edge (the outside of the boot leads). Both are per leg, mirrored with the leg. */
@@ -77,6 +85,8 @@ type MoveDef={
   /** Weight-bearing leg over progress: +1 = the other (o) leg, −1 = the active (s) leg, 0 = none (gait). Stepwise. */
   hold?:K;body:Body;armS?:ArmDef;armO?:ArmDef;
   heading?:K;travelX?:K;travelZ?:K;ball?:BallKey[];squash?:[number,number][];
+  /** (Maths phase 1) HOLD flags: key times every pose channel reaches at rest (zero velocity), e.g. a sole held on the ball. */
+  stops?:number[];
 };
 const R=SKILL_BALL_RADIUS;
 // Body channels mirrored with the side (lateral): x, yaw and roll flip for a left-footed move.
@@ -514,6 +524,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       torsoPitch:[0,.02,.42,-.12,.55,.25,.75,.18,1,.04],headPitch:[0,.1,.42,-.05,.6,.1,1,0],pelvisDrop:[0,0,.2,.05,.55,.07,1,0]},
     armS:{w:[0,0,.06,1,.82,1,.96,0],sx:[0,-.6,.12,-.6,.34,-2.7,.44,-2.75,.5,-2.3,.6,-1,.8,-.4],sz:[0,-.2,.12,-.2,.34,.7,.44,.65,.5,.3,.6,-.1,.8,.15],el:[0,-1.5,.12,-1.5,.34,-1.8,.44,-1.75,.5,-.35,.6,-.3,.8,-.5]},
     armO:{w:[0,0,.06,1,.82,1,.96,0],sx:[0,-.6,.12,-.6,.3,-1.1,.46,-1.05,.56,-.3,.8,-.2],sz:[0,-.2,.12,-.2,.3,.8,.46,.8,.56,.5,.8,.25],el:[0,-1.5,.12,-1.5,.3,-.1,.46,-.15,.56,-.6,.8,-.5]},
+    stops:HOLD_ALL, // (maths phase 1) the ball is keyed to the hands between these keys: every key holds
     travelZ:[0,0,.2,.12,.55,.2,.7,.32,1,.36],
     ball:[[0,0,1.08,.5,'s'],[.07,.08,1.2,.55,'s'],[.14,.22,1.18,.53,'s'],[.2,.45,1.45,.3,'s'],[.26,.3,1.64,-.1,'s'],[.32,.08,1.5,-.4,'s'],[.44,.04,1.45,-.41,'l'],[.46,.27,1.65,-.27,'l'],[.48,.46,1.83,.31,'l'],[.5,.3,1.74,.76,'b'],[.95,.1,R,10,'o'],[1,.1,R,10.6,'h']],squash:[[.2,-.6],[.5,1]],
   },
@@ -530,6 +541,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       torsoYaw:[0,0,.3,-.25,.46,.1,.6,.15,1,0],pelvisYaw:[0,0,.3,-.15,.46,.08,1,0]},
     armS:{w:[0,0,.06,1,.82,1,.96,0],sx:[0,-.6,.12,-.6,.32,.9,.46,-.85,.6,-1.4,.8,-.6],sz:[0,-.2,.12,-.2,.32,.25,.46,.1,.6,.1,.8,.2],el:[0,-1.5,.12,-1.5,.32,-.25,.46,-.15,.6,-.2,.8,-.5]},
     armO:{w:[0,0,.06,1,.82,1,.96,0],sx:[0,-.6,.12,-.6,.32,-.9,.46,-.8,.6,-.5,.8,-.2],sz:[0,-.2,.12,-.2,.32,.5,.46,.6,.6,.45,.8,.25],el:[0,-1.5,.12,-1.5,.32,-.4,.6,-.5,.8,-.5]},
+    stops:HOLD_ALL, // (maths phase 1) the ball is keyed to the hands between these keys: every key holds
     travelZ:[0,0,.22,.2,.46,.3,.7,.36,1,.4],
     ball:[[0,0,1.08,.5,'s'],[.07,-.02,1.14,.59,'s'],[.13,-.07,1,.7,'s'],[.2,.08,.6,.62,'s'],[.24,.3,.5,.23,'s'],[.28,.48,.62,.01,'s'],[.32,.57,.74,-.05,'s'],[.36,.48,.58,-.03,'l'],[.4,.35,.27,.27,'l'],[.43,.37,.22,.59,'l'],[.46,.39,.2,.72,'o'],[1,.2,R,5.5,'h']],squash:[[.24,-.8],[.46,.6]],
   },
@@ -545,6 +557,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     body:{pelvisDrop:[0,0,.2,.05,.4,.04,1,0],torsoPitch:[0,.04,.3,.12,.42,-.1,.52,-.22,.7,-.05,1,.04],headPitch:[0,.1,.3,.4,.42,.45,.55,-.1,.8,-.1,1,0],torsoYaw:[0,0,.3,.1,.5,-.1,1,0]},
     armS:{w:[0,0,.06,1,.82,1,.96,0],sx:[0,-.6,.12,-.6,.26,-1.05,.32,-.9,.42,-.3,.6,-.1],sz:[0,-.2,.12,-.2,.26,-.12,.32,.3,.42,.9,.6,.6],el:[0,-1.5,.12,-1.5,.26,-.45,.32,-.4,.42,-.3,.6,-.4]},
     armO:{w:[0,0,.06,1,.82,1,.96,0],sx:[0,-.6,.12,-.6,.26,-1.05,.32,-.9,.42,-.5,.6,-.3],sz:[0,-.2,.12,-.2,.26,-.12,.32,.3,.42,1.1,.6,.7],el:[0,-1.5,.12,-1.5,.26,-.45,.32,-.4,.42,-.3,.6,-.4]},
+    stops:HOLD_ALL, // (maths phase 1) the ball is keyed to the hands between these keys: every key holds
     travelZ:[0,0,.2,.12,.42,.2,.62,.3,1,.34],
     ball:[[0,0,1.08,.5,'s'],[.07,.01,1.17,.57,'s'],[.14,.02,1.12,.64,'s'],[.2,.03,1.08,.72,'s'],[.26,.05,1.04,.79,'s'],[.3,.05,1,.78,'b'],[.42,.07,.5,.76,'b'],[1,.1,2.8,9,'h']],squash:[[.22,-.5],[.42,1.2]],
   },
@@ -673,23 +686,23 @@ export function createSkillDriver(){
      *  Reduced motion calms the body and arms (×.6); the legs keep full reach so boot and ball still meet. */
     write(out:Float64Array,reduced:boolean):-1|0|1{
       const d=MOVES[type],w=smooth(fade),wb=w*(reduced?.6:1),s=side,o=-s as -1|1;
-      for(const key in d.body){const k=d.body[key as keyof Body]!,ch=C[key as keyof typeof C];out[ch]+=kf(p,k)*(LATERAL.has(key)?s:1)*wb;}
+      STOPS=d.stops;for(const key in d.body){const k=d.body[key as keyof Body]!,ch=C[key as keyof typeof C];out[ch]+=ks(p,k)*(LATERAL.has(key)?s:1)*wb;}
       const hv=d.hold?kf(p,d.hold):0,support:-1|0|1=hv>.5?o:hv<-.5?s:0;
       if(support!==0)out[C.hold]+=w;
       const leg=(L:LegDef|undefined,σ:-1|1)=>{
         // A weight-bearing leg belongs to the rig's support lock (planted where the boot stood when it took the
         // weight, i.e. on this target): no target of ours may drag it while the body travels or turns over it.
         if(!L||support===σ)return;const k=kf(p,L.w)*w;if(k<=0)return;
-        const b=C.leg+(σ<0?0:1)*6,ax=(L.x?kf(p,L.x):σ*s*.12)*s;
+        const b=C.leg+(σ<0?0:1)*6,ax=(L.x?ks(p,L.x):σ*s*.12)*s;
         // While a free leg blends between its target and wherever the gait or a lock left it, the boot lifts (a step,
         // never a skid): the rig blends height first, so the hand-over happens in the air.
         const clear=.07*4*k*(1-k);
-        out[b]+=k;out[b+1]+=k*(ax-σ*.108);out[b+2]+=k*(L.z?kf(p,L.z):0);out[b+3]+=k*((L.lift?kf(p,L.lift):0)+clear);out[b+4]+=k*(L.toe?kf(p,L.toe):0);
+        out[b]+=k;out[b+1]+=k*(ax-σ*.108);out[b+2]+=k*(L.z?ks(p,L.z):0);out[b+3]+=k*((L.lift?ks(p,L.lift):0)+clear);out[b+4]+=k*(L.toe?ks(p,L.toe):0);
         out[b+5]=Math.max(out[b+5],k);
-        if(FEET){const f=C.foot+(σ<0?0:1)*2;if(L.yaw)out[f]+=k*σ*kf(p,L.yaw);if(L.roll)out[f+1]+=k*σ*kf(p,L.roll);}
+        if(FEET){const f=C.foot+(σ<0?0:1)*2;if(L.yaw)out[f]+=k*σ*ks(p,L.yaw);if(L.roll)out[f+1]+=k*σ*ks(p,L.roll);}
       };
       leg(d.s,s);leg(d.o,o);
-      const arm=(A:ArmDef|undefined,σ:-1|1)=>{if(!A)return;const k=kf(p,A.w)*wb;if(k<=0)return;const b=C.arm+(σ<0?0:1)*4;out[b]+=k;out[b+1]+=k*kf(p,A.sx);out[b+2]+=k*σ*kf(p,A.sz);out[b+3]+=k*kf(p,A.el);};
+      const arm=(A:ArmDef|undefined,σ:-1|1)=>{if(!A)return;const k=kf(p,A.w)*wb;if(k<=0)return;const b=C.arm+(σ<0?0:1)*4;out[b]+=k;out[b+1]+=k*ks(p,A.sx);out[b+2]+=k*σ*ks(p,A.sz);out[b+3]+=k*ks(p,A.el);};
       arm(d.armS,s);arm(d.armO,o);
       return support;
     },

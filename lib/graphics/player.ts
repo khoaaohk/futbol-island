@@ -8,6 +8,9 @@ import { flightChannel, FC, ORBIT_POSE } from './flightPoses';
 import type { TravelMode } from '../town/travelModes';
 import {createClubCostume} from './clubCostume';
 import {inertialResponse,poseResponse} from './poseResponse';
+import {BEAN_MATH,MS,absorbStep,beanMathOn,comShift,follow2,inertialWeight,stepLeanBank,stopDemand} from './beanMath';
+export {setBeanMath,beanMathOn} from './beanMath';
+const RIDE_KEYS:string[]=['scooter','bike','moped','jetpack'];
 import {strikePose,STRIKE_CONTACT,type StrikePose} from './strikeMotion';
 import {createLegContactSolver} from './legContact';
 import {sampleMotionReference} from './sampleMotionReference';
@@ -17,6 +20,7 @@ import {attachBeanSkin} from './beanSkin';
 import {attachBeanCostumes} from './beanCostumes';
 import type {BeanLook,Outfit,BeanExpression} from './beanLook';
 import {createSkillDriver,FEET,type SkillMotion} from './skillMoves';
+import {SKILL_TYPES as SKILL_KEYS} from './skillMoves';
 import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
 import type {JobPose} from '../town/jobs/jobMoves';
 import type {ZipRigPose} from '../town/zipline';
@@ -578,6 +582,34 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   const bodyResponse=new Float64Array(132),supportResponse=new Float64Array(4);
   // Body mechanics (BEAN_MOTION): drive-lean envelope (one poseResponse channel), the bob last applied, the step squash flag.
   const gaitResponse=new Float64Array(2);let bobNow=0,stepSqOn=false;
+  const mathS=new Float64Array(MS.size); // maths phase 1 state (lib/graphics/beanMath.ts)
+  // Maths phase 1 (6.7): inertialized pose-source switches. Mounting a ride, opening or landing a parachute, entering the water
+  // or a truck replaces the whole pose in one frame. The new pose is in control from that frame; the DIFFERENCE to the pose
+  // shown a frame earlier is kept as an offset per joint (and the pelvis position) and faded with the quintic
+  // w(u) = 1 - 10u^3 + 15u^4 - 6u^5 over BEAN_MATH.blendTime. 15 joint rotations + 3 position channels, no allocation.
+  let blendJoints:T.Object3D[]=[],blendLast:T.Quaternion[]=[],blendOff:T.Quaternion[]=[];
+  const blendPos=new T.Vector3(),blendPosOff=new T.Vector3(),blendQ=new T.Quaternion();
+  let blendT=-1,blendMode=-1,blendValid=false,headLayers=-1;
+  const mathFinish=(dt:number,mode:number,reset:boolean,layers:number)=>{
+    if(!blendJoints.length){blendJoints=[pelvis,torso,lumbar,chest,head,legs[0].hip,legs[0].knee,legs[0].ankle,legs[1].hip,legs[1].knee,legs[1].ankle,arms[0].shoulder,arms[0].elbow,arms[1].shoulder,arms[1].elbow];
+      blendLast=blendJoints.map(()=>new T.Quaternion());blendOff=blendJoints.map(()=>new T.Quaternion());}
+    const H=MS.head,BMa=BEAN_MATH;
+    const ev=layers!==headLayers&&headLayers>=0;headLayers=layers;
+    head.rotation.set(absorbStep(mathS,H,head.rotation.x,dt,BMa.headSlew,BMa.headSlewFull,BMa.headRate,reset,ev),absorbStep(mathS,H+3,head.rotation.y,dt,BMa.headSlew,BMa.headSlewFull,BMa.headRate,reset,ev),absorbStep(mathS,H+6,head.rotation.z,dt,BMa.headSlew,BMa.headSlewFull,BMa.headRate,reset,ev));
+    if(reset||!blendValid)blendT=-1;
+    else if(mode!==blendMode){
+      for(let i=0;i<blendJoints.length;i++)blendOff[i].copy(blendJoints[i].quaternion).invert().premultiply(blendLast[i]);
+      blendPosOff.copy(blendPos).sub(pelvis.position);blendT=0;
+    }
+    blendMode=mode;
+    if(blendT>=0&&dt>0){
+      blendT+=dt;const w=inertialWeight(blendT/BMa.blendTime);
+      if(w<=0)blendT=-1;
+      else{for(let i=0;i<blendJoints.length;i++)blendJoints[i].quaternion.premultiply(blendQ.identity().slerp(blendOff[i],w));pelvis.position.addScaledVector(blendPosOff,w);}
+    }
+    for(let i=0;i<blendJoints.length;i++)blendLast[i].copy(blendJoints[i].quaternion);
+    blendPos.copy(pelvis.position);blendValid=true;
+  };
   const strike:StrikePose={forward:0,height:.075,open:0,pitch:0,load:0,drive:0,follow:0};
   const solveContact=createLegContactSolver(),kneePole=new T.Vector3(),strikeOffset=new T.Vector3(),strikeAnkle=new T.Vector3();
   const contactOffsets=[new T.Vector3(0,-.025,.405),new T.Vector3(0,-.025,.405)];
@@ -1154,12 +1186,20 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const accelLean=Math.max(0,drive)*smooth(speed/.9)*(1-backpedal);
     // Body mechanics A: the lean follows ACCELERATION (the speed's own slope, so it starts with the first step), arrives fast
     // and comes up slowly as speed plateaus. `lite` drops the extra bob / squash on a hot phone (heat tier 3+).
-    const BM=BEAN_MOTION,M2=beanMotion,lite=M2&&effectiveTier()>=3;
+    const BM=BEAN_MOTION,M2=beanMotion,lite=M2&&effectiveTier()>=3,MA=M2&&beanMathOn();
+    // Maths phase 1 (6.1): lean and bank come from ONE filtered acceleration vector of the root (beanMath.stepLeanBank).
+    if(MA&&!frozen){const k=dt>0?Math.min(1/dt,8/Math.max(distance,1e-6)):0;stepLeanBank(mathS,dx*k,dz*k,dt,yaw,true,discontinuity||!!sample||rideBase||reduced||!!motion?.truckRiding,ws);}
+    // A kick or a touch takes the lean over: it eases out and back through a critically damped response (exact), never a step.
+    const dynPitch=MA?poseResponse(mathS,MS.lean/2,anticipates&&!busy?mathS[MS.pitch]:0,dt,BEAN_MATH.leanRate,discontinuity||!!sample||rideBase||reduced):0;
+    // A skill move keeps the lean, bank and brace it was authored on (its contacts were pinned on them): `skillW` cross-fades.
+    const skillW=MA?poseResponse(mathS,MS.skill/2,skilling?1:0,dt,20,discontinuity||!!sample):1,mathW=MA?1-skillW:0;
     const driveWant=M2&&anticipates&&!busy?T.MathUtils.clamp((speed-oldSpeed)/dt/5,0,1)*smooth(Math.max(speed,velocity*.6)/.35)*(1-backpedal)*(1-BM.leanDriveTop*sprint)*(BM.leanDriveSlow+(1-BM.leanDriveSlow)*smooth((Math.max(speed,velocity)-1)/2.5)):0;
-    const driveEnv=M2?poseResponse(gaitResponse,0,driveWant,dt,driveWant>gaitResponse[0]?BM.leanDriveIn:BM.leanDriveOut,discontinuity||!!sample||rideBase||reduced):0;
+    const driveOld=M2?poseResponse(gaitResponse,0,driveWant,dt,driveWant>gaitResponse[0]?BM.leanDriveIn:BM.leanDriveOut,discontinuity||!!sample||rideBase||reduced):0;
+    const driveEnv=driveOld*(1-mathW)+Math.min(1,Math.max(0,dynPitch)/BM.leanDrive)*mathW;
     const distanceBrake=motion?.stopDistance===undefined?0:(1-smooth(motion.stopDistance/Math.max(.2,speed*speed/8)))*smooth(speed/1.5);
     const brakeRequest=T.MathUtils.clamp(Math.max(motion?.brake??0,distanceBrake),0,1);
-    const brakeNow=anticipates&&!busy?Math.max(smooth(-drive/.7)*smooth((speed+Math.max(0,-drive)*1.2)/1.2),brakeRequest*smooth(speed/.5)):0;
+    // Maths phase 1 (6.2): a brake is sized by the capture point of the speed being lost (a walk stop is one normal step, not a brace).
+    const brakeNow=anticipates&&!busy?Math.max(smooth(-drive/.7)*smooth((speed+Math.max(0,-drive)*1.2)/1.2),brakeRequest*smooth(speed/.5))*(MA?1-mathW+mathW*stopDemand(mathS,ws,P.legs):1):0;
     // The body takes ~.08 s to load into a brake (no one-frame pose snap), then dwells and eases out.
     if(!frozen)brakeHold=!anticipates||sample?0:brakeNow>brakeHold?Math.min(brakeNow,brakeHold+dt/.08):Math.max(brakeNow,brakeHold-dt*(P.agility/(.3*P.weight)+4*Math.max(0,drive)));
     const brake=brakeHold;
@@ -1323,7 +1363,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const crouch=(Math.max(defensive,motion?.keeper??0)*.07+readyBlend*.05)*P.crouch+compact*.025+backpedal*.02;
     const effort = amount*(1-.8*action)*(1-.35*receive);
     const hipLead=M2?T.MathUtils.clamp(turn*BM.hipLead,-BM.hipLeadMax,BM.hipLeadMax)*amount*(1-action)*(1-receive):0;
-    const lb=motion?.leanBoost??0,bank = T.MathUtils.clamp(turn*speed*.055*(1+.6*lb), -.18-.1*lb, .18+.1*lb)*effort;
+    const lb=motion?.leanBoost??0,bank = (mathS[MS.roll]*(1+.6*lb)*mathW+T.MathUtils.clamp(turn*speed*.055*(1+.6*lb), -.18-.1*lb, .18+.1*lb)*(1-mathW))*effort;
     const coilAmplitude=(.11+.08*sprint)*(1-.6*shuffle)*(1-.7*backpedal)*effort;
     const coil=Math.sin(phase-.25)*coilAmplitude;
     // Authored phase offset for chest counter-rotation; not a universal biological lag.
@@ -1337,7 +1377,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Small distance-driven variation keeps running from repeating like a metronome.
     // It modulates support transfer, never the root path, and disappears at rest.
     const agilityFlow=reduced||rideBase?0:Math.sin(phase*.5+seed)*effort*sprint*(motion?.dribbling?.055:.025);
-    const cutLean=reduced||rideBase?0:T.MathUtils.clamp(travelRate*.025+cutPreparation*.065,-.15,.15)*effort*(1-backpedal);
+    const cutLean=reduced||rideBase?0:T.MathUtils.clamp(travelRate*.025*(1-mathW)+cutPreparation*.065,-.15,.15)*effort*(1-backpedal);
     // Previous-frame contacts define a support-centre estimate in body space.
     // A bounded pendulum offset h*a/g adds a little counterbalance in a cut.
     const supportCount=Number(planted[0])+Number(planted[1]);
@@ -1362,10 +1402,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Bracing opposes travel: retreating keeps the chest slightly forward, not in
     // the forward-run sit-back pose. Retain gait direction at rest through the dwell.
     const brakePitch=-(M2?BM.brakeLean+BM.brakeLeanFull*brake:.06+.1*brake)*Math.max(0,gaitFwd)*(1-retreat)+.045*retreat;
-    const lean=(runLean+(M2?driveEnv*BM.leanDrive:accelLean*.18)*P.lean+.025*backpedal+.055*jockey+.2*readyBlend*(1-.6*amount))*(1-sitBack)+brakePitch*sitBack;
+    const leanOld=(runLean+(M2?driveOld*BM.leanDrive:accelLean*.18)*P.lean+.025*backpedal+.055*jockey+.2*readyBlend*(1-.6*amount))*(1-sitBack)+brakePitch*sitBack;
+    const lean=MA?leanOld*skillW+((runLean+.025*backpedal+.055*jockey+.2*readyBlend*(1-.6*amount))*(1-sitBack)+dynPitch*P.lean+.045*retreat*sitBack)*mathW:leanOld;
     const sink=(.03+.075*P.weight)*brake+(M2?BM.plantSink+.05*P.weight:.02+.04*P.weight)*plantBlend;
     pelvis.position.x = reduced||rideBase?0:balanceShift;
-    pelvis.position.z = -.04*brake*gaitFwd+(.065*strike.drive+Math.max(0,(motion?.strikeZ??.65)-.65)*.55)*action;
+    pelvis.position.z = -.04*brake*gaitFwd+(.065*strike.drive+Math.max(0,(motion?.strikeZ??.65)-.65)*.55)*action-(MA?comShift(lean)*mathW:0);
     if(action>0&&!hardReset)pelvis.position.z+=.12*smooth(kick/.2)*action; // skill moves lane: hips over the plant foot
     // Body mechanics A: the bob grows with speed and follows the step: a walk vaults over the stance leg (highest at passing), a
     // run sinks at mid-stance and rises into the flight phase. `runGait` turns the phase half a step as the duty factor falls.
@@ -1780,11 +1821,14 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         const lx=motion.lookX-x,lz=motion.lookZ-z,d2=lx*lx+lz*lz;
         if(d2>.09&&d2<400)target=T.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(lx,lz)-yaw),Math.cos(Math.atan2(lx,lz)-yaw)),-.55,.55);
       }
-      attentionYaw=sample?target:discontinuity?0:T.MathUtils.damp(attentionYaw,target,9,dt);
+      attentionYaw=sample?target:discontinuity?0:MA?follow2(mathS,MS.headYaw,target,dt,BEAN_MATH.headOmega,BEAN_MATH.headZeta,false):T.MathUtils.damp(attentionYaw,target,9,dt);
       head.rotation.y+=motion?.scanYaw??0;
-      if(motion?.lookY!==undefined)head.rotation.x-=T.MathUtils.clamp(Math.atan2(motion.lookY-1.6,Math.hypot((motion.lookX??x)-x,(motion.lookZ??z)-z)),-.18,.3);
+      // Maths phase 1 (6.5): the look pitch goes through the same exact second-order follower as the yaw (it was applied raw).
+      const lookPitch=motion?.lookY!==undefined?T.MathUtils.clamp(Math.atan2(motion.lookY-1.6,Math.hypot((motion.lookX??x)-x,(motion.lookZ??z)-z)),-.18,.3):0;
+      head.rotation.x-=MA?follow2(mathS,MS.headPitch,lookPitch,dt,BEAN_MATH.headOmega,BEAN_MATH.headZeta,!!sample||discontinuity):lookPitch;
+      if(MA&&(sample||discontinuity)){mathS[MS.headYaw]=attentionYaw;mathS[MS.headYawV]=0;}
       head.rotation.y=T.MathUtils.clamp(head.rotation.y+attentionYaw+turnLead*effort,-.65,.65);
-    } else attentionYaw=0;
+    } else{attentionYaw=0;if(MA)mathS[MS.headYaw]=mathS[MS.headYawV]=mathS[MS.headPitch]=mathS[MS.headPitchV]=0;}
     head.rotation.set(
       inertialResponse(bodyResponse,11,head.rotation.x,dt,36,resetBody,transitionBody),
       inertialResponse(bodyResponse,12,head.rotation.y,dt,36,resetBody,transitionBody),
@@ -2078,6 +2122,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(stepSq!==0||stepSqOn){const s=1+T.MathUtils.clamp(squashX,-.22,.25)+stepSq,r=1/Math.sqrt(s);torso.scale.set(torsoBase.x*r,torsoBase.y*s,torsoBase.z*r);stepSqOn=stepSq!==0;}
     // Bean neck: overlap spring (target = momentum: lag back accelerating, tip forward braking, nod after a landing
     // squash), ζ ≈ .4 so a hard stop overshoots once and settles. Reduced motion, rides and seeks keep it still.
+    if(MA&&!reduced&&!sample)mathFinish(dt,(rideBase?1+RIDE_KEYS.indexOf(motion?.travelMode??'')+(motion?.truckRiding?8:0):0)+(motion?.parachute?16:0)+(swimming?32:0)+(motion?.rooftopPose?64:0)+(motion?.zipline?128:0),discontinuity,(skilling?1+SKILL_KEYS.indexOf(skill.type):0)+(tricking?64:0)+(motion?.juggle!==undefined?128:0));
+    else{blendValid=false;headLayers=-1;}
     (()=>{ // its own function: keeps update() under V8's optimising-compiler size limit (heat QA, Oct 22 2026)
       const springy=flowingBody&&!hardReset&&!frozen;
       const neckTarget=springy?T.MathUtils.clamp(-.11*Math.max(0,drive)*smooth(speed/1.2)+.1*brake+.06*plantBlend-.5*Math.min(0,squashX),-.12,.16):0;
