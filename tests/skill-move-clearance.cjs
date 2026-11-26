@@ -33,7 +33,7 @@ const {createPlayer}=load(path.join(GRAPHICS,'player.ts'));
 const S=load(MOVES_TS),SO=load(path.join(GRAPHICS,'soloSkills.ts')),FT=load(path.join(GRAPHICS,'freestyleTricks.ts'));
 const B=load(path.join(GRAPHICS,'beanSkin.ts')),C=load(path.join(GRAPHICS,'skillClearance.ts'));
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1],REPORT=process.argv.includes('--report'),ONLY=arg('only')?.split(',');
-const FINE=process.argv.includes('--fine'),TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
+const FINE=process.argv.includes('--fine'),RATE=process.argv.includes('--rate'),TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
 const GROUND=['cruyffTurn','stepover','dragBack','insideCut','bodyFeint','scissors','fakeShot','nutmeg','outsideCut','croqueta','roulette','elastico'];
 const R=S.SKILL_BALL_RADIUS,TAIL_S=.8,WARM=40,PARTS=C.CLEAR_PARTS,DT=1/60;
 {const E=C.BOOT_ELLIPSOID,n=v=>String(v).replace('0.','.');assert(fs.readFileSync(path.join(GRAPHICS,'beanSkin.ts'),'utf8').includes(`ellipsoidPart(0,${n(E.cy)},${n(E.cz)},${n(E.rx)},${n(E.ry)},${n(E.rz)},`),'BOOT_ELLIPSOID mirrors beanSkin\'s boot');}
@@ -47,6 +47,11 @@ if(arg('pins')){const k=arg('pins'),sp=S.SKILL_MOVES[k],sec=sp.seconds,loc=(p,w)
   console.log(`${k} ${c.p} ${c.leg} ${c.surface}: exit ${Math.hypot(...v).toFixed(1)} m/s | touch ${at(0)} | ${at(.06)} | ${at(.12)}`);}
  process.exit(0);}
 function bean(id){style.setCharacterStyle('bean');const r=createPlayer(id,'home');style.setCharacterStyle(undefined);const skin=B.beanSkinOf(r);assert(skin,'the house bean has a bean skin');return {r,skin};}
+// --gait=<m/s>: the A5 residuals (mm per 1/60 s step) of the ordinary run at that speed, no skill move: the floor a run-out can reach
+if(arg('gait')){const v=Number(arg('gait')),{r}=bean('clr-gait'),Wp=n=>r.root.getObjectByName(n).getWorldPosition(new T.Vector3()),F=[];let el=0,z=0;
+ for(let i=0;i<200;i++){el+=1/60;const sp=Math.min(v,v*i/30);z+=sp/60;r.update(0,z,1/60,el,false,{facing:0});r.root.updateMatrixWorld(true);const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);if(i>60)F.push({ank:[Wp('left-ankle'),Wp('right-ankle')],knee:[Wp('left-knee'),Wp('right-knee')],pelvis:[Wp('player-pelvis')],head:[Wp('player-head')],hand:[a,h]});}
+ const out={};for(const j of ['pelvis','head','hand','knee','ank']){let m=0,ymax=0;for(let i=1;i<F.length-1;i++)for(let s=0;s<F[i][j].length;s++){const a=F[i-1][j][s],q=F[i][j][s],c=F[i+1][j][s];m=Math.max(m,Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2));ymax=Math.max(ymax,q.y);}out[j]=(m*1000).toFixed(0)+' mm (top '+(ymax*100).toFixed(0)+' cm)';}
+ console.log('plain run at',v,'m/s:',JSON.stringify(out));process.exit(0);}
 const inv=new T.Matrix4(),bv=new T.Vector3(),cm=C.createClearance(),c1=C.createClearance(),nudge={x:0,y:0,z:0};
 const W=(r,n)=>r.root.getObjectByName(n).getWorldPosition(new T.Vector3());
 // --trace: the solved timeline: ball and ankles in ROOT space (cm), each part's gap (mm), * = may touch
@@ -69,7 +74,7 @@ function measure(run,b,ball,mask,p,phase){
 }
 const blank=()=>PARTS.map(()=>({d:Infinity,p:0,phase:''}));
 const newRun=(name,side,legPlays,dt)=>({name,side,legPlays,dt,free:blank(),touch:blank(),idle:blank(),grass:{d:Infinity,p:0},net:{depth:0,p:0},hits:[],why:[],frames:[]});
-function snap(run,{r,skin},p,ball,extra){if(run.dt<.01)return;const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);
+function snap(run,{r,skin},p,ball,extra){if(run.dt<.01){if(RATE)run.frames.push({p,ank:[W(r,'left-ankle'),W(r,'right-ankle')]});return;}const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);
  const D=skin.data,f=B.BD.frames,fr=k=>{const o=f+3*k;return [0,1,2].map(i=>[D[(o+i)*4],D[(o+i)*4+1],D[(o+i)*4+2],D[(o+i)*4+3]]);};
  const toe=k=>{const M=fr(k);return r.root.localToWorld(new T.Vector3(M[0][3]+M[0][2]*.15+M[0][1]*-.03,M[1][3]+M[1][2]*.15+M[1][1]*-.03,M[2][3]+M[2][2]*.15+M[2][1]*-.03));};
  run.frames.push({p,toe:[toe(2),toe(3)],ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
@@ -85,6 +90,7 @@ function playMove(type,side,dt){
   const alive=S.applySkill(m,type,p,side,start,at,ball);el+=dt;r.update(at.x,at.z,dt,el,false,m);if(!alive)m.skill=undefined;
   const mask=C.moveContactMask(spec.contacts,spec.seconds,p,side);measure(run,b,ball,mask,p,'move');
   snap(run,b,p,ball,{support:S.skillSupport(type,p,side),heading:S.skillFrame(type,p,side).heading,def:S.skillDefender(type,p,side)&&{...S.skillDefender(type,p,side)},root:{...at}});
+  if(arg('lag')===type&&side>0&&dt>.01){const L=r.root.userData.bootLag;if((L[0]>.006||L[1]>.006)&&p>=FROM&&p<=TO)console.log(`lag p ${p.toFixed(3)} L ${(L[0]*1000).toFixed(0)} R ${(L[1]*1000).toFixed(0)} mm`);L[0]=L[1]=0;} // --lag=<move>: where the acceleration limit leaves a held boot behind its keyed target
   if(TRACE===type&&side===TSIDE&&(dt>.01)!==FINE&&i%(FINE?TSTEP*4:TSTEP)===0&&p>=FROM&&p<=TO)trace(b,p,mask);
   for(const c of spec.contacts)if(Math.abs(p-c.p)<.5/n){const part=(c.leg==='s'?side:-side)<0?0:1;run.hits.push({p:c.p,part,gap:c1.d[part],c,i:run.frames.length-1});}
  }
@@ -196,6 +202,7 @@ const moves=[...GROUND.map(k=>['move',k]),...SO.SOLO_SKILL_IDS.map(k=>['solo',k]
 for(const [kind,k] of moves){const perSide={},bad=new Set();
  for(const side of [1,-1]){
   const runs=[DT,1/240].map(dt=>kind==='move'?playMove(k,side,dt):playSolo(k,side,dt)),tag=`${k} ${side>0?'+1':'-1'}`,fail=(id,msg)=>{fails.push(`${tag} ${id}: ${msg}`);bad.add(id);};
+  if(RATE&&side>0&&kind==='move'){let m=0,at=0,all=0;const A=runs[0].frames,Bf=runs[1].frames,sp=S.SKILL_MOVES[k];for(let i=0;i<A.length&&i*4<Bf.length;i++)for(const l of [0,1]){const d=d3(A[i].ank[l],Bf[i*4].ank[l]);if(A[i].p<=1&&d>all)all=d;if(sp.contacts.some(c=>((c.leg==='s'?1:-1)<0?0:1)===l&&A[i].p>=c.p-.12/sp.seconds&&A[i].p<=(c.to??c.p)+.05/sp.seconds)&&d>m){m=d;at=A[i].p;}}console.log(`rate ${k}: touching boot within 0.12 s of its contacts: 1/60 s vs 1/240 s differ by up to ${mmf(m)} mm (p ${at.toFixed(3)}); any ankle over the move ${mmf(all)} mm`);} // --rate: step-rate independence of the solved boots
   const worst=(slot,i)=>runs.map(r=>r[slot][i]).reduce((a,b)=>b.d<a.d?b:a);
   let wf={d:Infinity},wfi=0,wt={d:Infinity},wti=0,wi={d:Infinity},wii=0;
   for(let i=0;i<7;i++){const f=worst('free',i),t=worst('touch',i),id=worst('idle',i);if(f.d<wf.d){wf=f;wfi=i;}if(t.d<wt.d){wt=t;wti=i;}if(id.d<wi.d){wi=id;wii=i;}

@@ -759,27 +759,66 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   //    frame for frame; a jump becomes a quick step of a few frames. Only skill moves run it; ordinary play never enters here.
   // 2. Ball clearance. A free boot is pushed out of the move's ball (skillMoves' clearBoot) as it will be DRAWN: the target
   //    before the follow (so the follow smooths the push), the shown boot after it.
-  const bootP=[new T.Vector3(),new T.Vector3()],bootV=[new T.Vector3(),new T.Vector3()],bootT=[new T.Vector3(),new T.Vector3()],bootS=[0,0],bootOn=[false,false],fixV=new T.Vector3(),BOOT_A=220,soleP=[0,0],soleR=[0,0]; // soleP / soleR: the pitch and roll each boot was last drawn with (the surface a touch uses turns with them)
+  const bootP=[new T.Vector3(),new T.Vector3()],bootV=[new T.Vector3(),new T.Vector3()],bootT=[new T.Vector3(),new T.Vector3()],bootS=[0,0],bootOn=[false,false],bootBack=[false,false],bootExact=[false,false],bootLag=new Float32Array(2),bootTV=[new T.Vector3(),new T.Vector3()],fixV=new T.Vector3(),BOOT_A=220,BOOT_E=150,BOOT_W=90,BOOT_H=1/240,BACK_W=34,BACK_A=150,soleP=[0,0],soleR=[0,0]; // soleP / soleR: the pitch and roll each boot was last drawn with (the surface a touch uses turns with them)
   const clearShown=(index:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,drive:boolean)=>{
     const wx=(fixV.x-x)/ws,wz=(fixV.z-z)/ws;
     if(skill.clearBoot(index,wx*cosYaw-wz*sinYaw,fixV.y,wx*sinYaw+wz*cosYaw,bootYaw,lag,drive,soleP[index],soleR[index])){fixV.x=x+(SKILL_FIX.x*cosYaw+SKILL_FIX.z*sinYaw)*ws;fixV.y=SKILL_FIX.y;fixV.z=z+(SKILL_FIX.z*cosYaw-SKILL_FIX.x*sinYaw)*ws;return true;}
     return false;
   };
+  // One fixed step of the acceleration-limited follow toward (tx, ty, tz), a target that itself moves at (ux, uy, uz) (speed vT).
+  // (Move polish 4) A critically damped pull onto the target with the target's own velocity fed forward, under the same
+  // acceleration limit: a smooth target is tracked exactly (gap 0, same velocity), a rough one (a weight ramp, a clearance push,
+  // a released lock) is followed without hunting. Pass 2's braking curve (closing speed sqrt(2 A gap) + the target's SPEED along
+  // the gap) is time-optimal only for a target running straight away from the boot: on a curving or uneven target it overshot
+  // and hunted (boot at 8 to 9 m/s round a 4 to 6 m/s step-over circle), which the 1/60 s step's "land in one frame" hid.
+  const bootStep=(p:T.Vector3,v:T.Vector3,h:number,tx:number,ty:number,tz:number,ux:number,uy:number,uz:number,vT:number,W:number)=>{
+    // catching up is a STEP, never a skid: while the boot is further behind than its target travels in a frame, it lifts
+    {const far=(Math.hypot(tx-p.x,tz-p.z)-vT/60)/ws-.02;if(far>0)ty+=Math.min(.07,far*.6);}
+    const A=BOOT_A*ws;let ax=W*W*(tx-ux*h-p.x)+2*W*(ux-v.x),ay=W*W*(ty-uy*h-p.y)+2*W*(uy-v.y),az=W*W*(tz-uz*h-p.z)+2*W*(uz-v.z); // the gap at the START of the step (the target then moves on by u h with the boot)
+    const m=Math.hypot(ax,ay,az);if(m>A){const c=A/m;ax*=c;ay*=c;az*=c;}
+    v.x+=ax*h;v.y+=ay*h;v.z+=az*h;p.addScaledVector(v,h);
+  };
   const skillBoot=(index:number,nx:number,ny:number,nz:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,dt:number,reset:boolean,locked:boolean,live:boolean,owned:boolean)=>{
     const p=bootP[index],v=bootV[index],tp=bootT[index];
     fixV.set(nx,ny,nz);if(!locked&&live&&clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag,true))owned=true; // a gait boot the ball pushes aside is followed too (a step, not a jump)
-    if(reset||dt<=0||!owned&&!bootOn[index]){bootOn[index]=false;return;}
+    if(reset||dt<=0||!owned&&!bootOn[index]){bootOn[index]=false;bootBack[index]=false;return;}
     // the follow runs on a leg the move holds (a keyed leg, or its weight-bearing boot) and until it has handed the boot back
-    if(!bootOn[index]){bootOn[index]=true;p.copy(shownFeet[index]).addScaledVector(footVelocity[index],dt);v.copy(footVelocity[index]);tp.copy(fixV);bootS[index]=v.length();}
+    if(!bootOn[index]){bootOn[index]=true;bootBack[index]=false;bootExact[index]=false;p.copy(shownFeet[index]).addScaledVector(footVelocity[index],dt);v.copy(footVelocity[index]);tp.copy(fixV);bootS[index]=v.length();}
     else{
-      // the target's own speed (the smaller of this step's and the last one's: a jump is not a speed)
-      const sT=Math.min(tp.distanceTo(fixV)/dt,8*ws),vT=Math.min(sT,bootS[index]);bootS[index]=sT;tp.copy(fixV);
-      // catching up is a STEP, never a skid: while the boot is further behind than its target travels in a frame, it lifts
-      {const far=(Math.hypot(fixV.x-p.x,fixV.z-p.z)-vT*dt)/ws-.02;if(far>0)fixV.y+=Math.min(.07,far*.6);}
-      const dx=fixV.x-p.x,dy=fixV.y-p.y,dz=fixV.z-p.z,dist=Math.hypot(dx,dy,dz),A=BOOT_A*ws,k=dist>1e-7?Math.min(1/dt,(Math.sqrt(2*A*dist)+vT)/dist):0;
-      const ax=dx*k-v.x,ay=dy*k-v.y,az=dz*k-v.z,dv=Math.hypot(ax,ay,az),c=dv>A*dt?A*dt/dv:1;
-      v.x+=ax*c;v.y+=ay*c;v.z+=az*c;p.addScaledVector(v,dt);
-      if(!owned&&dist<.004)bootOn[index]=false;
+      // (Move polish 4) Both modes integrate in fixed BOOT_H steps toward the target interpolated across the frame, so a 1/60 s
+      // frame and four 1/240 s frames (the 0.25x playback) put the boot in the same place.
+      const n=Math.max(1,Math.round(dt/BOOT_H)),h=dt/n,x0=tp.x,y0=tp.y,z0=tp.z,gx=fixV.x-x0,gy=fixV.y-y0,gz=fixV.z-z0;
+      if(owned){
+        // the target's own speed (the smaller of this step's and the last one's: a jump is not a speed)
+        const sT=Math.min(Math.hypot(gx,gy,gz)/dt,8*ws),vT=Math.min(sT,bootS[index]);bootS[index]=sT;bootBack[index]=false;
+        // ON the target (gap under 1.5 mm, speeds matched): a target that moves within BOOT_E is tracked exactly, frame for frame, at any step.
+        let on=bootExact[index];
+        if(!skill.solved){
+          // a move without a solved ball (the live game's tackles, shots, keeper moves) keeps pass 2's follow unchanged: lunges
+          // keyed for it land where they did (preview-moves pins them); the new follow is for the 12 library moves
+          let ty=fixV.y;{const far=(Math.hypot(fixV.x-p.x,fixV.z-p.z)-vT*dt)/ws-.02;if(far>0)ty+=Math.min(.07,far*.6);}
+          const dx=fixV.x-p.x,dy=ty-p.y,dz=fixV.z-p.z,dist=Math.hypot(dx,dy,dz),A=BOOT_A*ws,k=dist>1e-7?Math.min(1/dt,(Math.sqrt(2*A*dist)+vT)/dist):0;
+          const ax=dx*k-v.x,ay=dy*k-v.y,az=dz*k-v.z,dv=Math.hypot(ax,ay,az),c=dv>A*dt?A*dt/dv:1;
+          v.x+=ax*c;v.y+=ay*c;v.z+=az*c;p.addScaledVector(v,dt);on=true;
+        }else
+        if(on&&skill.solved){const rx=gx/dt+(x0-p.x)/dt-v.x,ry=gy/dt+(y0-p.y)/dt-v.y,rz=gz/dt+(z0-p.z)/dt-v.z;if(Math.hypot(rx,ry,rz)<=BOOT_E*ws*dt){v.x+=rx;v.y+=ry;v.z+=rz;p.copy(fixV);}else on=false;}
+        if(!on){const us=sT>1e-6?vT/sT/dt:0,ux=gx*us,uy=gy*us,uz=gz*us;for(let i=1;i<=n;i++)bootStep(p,v,h,x0+gx*i/n,y0+gy*i/n,z0+gz*i/n,ux,uy,uz,vT,locked?BOOT_W*2:BOOT_W);
+          on=Math.hypot(p.x-fixV.x,p.y-fixV.y,p.z-fixV.z)<.0015*ws&&Math.hypot(v.x-gx/dt,v.y-gy/dt,v.z-gz/dt)<BOOT_E*ws*dt;}
+        bootExact[index]=on&&skill.solved;
+        bootLag[index]=Math.hypot(p.x-fixV.x,p.y-fixV.y,p.z-fixV.z)/ws; // tests: how far the limit left the boot behind its keyed target
+      }else{
+        // HAND-BACK. The move has let go of this leg and its target is the gait's again (usually somewhere else, moving at
+        // another speed). Chasing it at the limit made the whole run-out a string of knee pops; the boot now rides the
+        // target's own (rate-limited) velocity and its offset decays critically damped, solved exactly per step.
+        const tv=bootTV[index];if(!bootBack[index]){bootBack[index]=true;bootExact[index]=false;tv.copy(v);}
+        {const rx=gx/dt-tv.x,ry=gy/dt-tv.y,rz=gz/dt-tv.z,m=Math.hypot(rx,ry,rz),lim=BACK_A*ws*dt,c=m>lim?lim/m:1;tv.x+=rx*c;tv.y+=ry*c;tv.z+=rz*c;}
+        const dec=Math.exp(-BACK_W*h);
+        for(let i=1;i<=n;i++){const f=(i-1)/n,ex=p.x-(x0+gx*f),ey=p.y-(y0+gy*f),ez=p.z-(z0+gz*f),ux=v.x-tv.x,uy=v.y-tv.y,uz=v.z-tv.z,jx=ux+BACK_W*ex,jy=uy+BACK_W*ey,jz=uz+BACK_W*ez;
+          p.x+=tv.x*h+(ex+jx*h)*dec-ex;p.y+=tv.y*h+(ey+jy*h)*dec-ey;p.z+=tv.z*h+(ez+jz*h)*dec-ez;v.set(tv.x+(ux-BACK_W*jx*h)*dec,tv.y+(uy-BACK_W*jy*h)*dec,tv.z+(uz-BACK_W*jz*h)*dec);}
+        bootS[index]=Math.min(Math.hypot(gx,gy,gz)/dt,8*ws);
+        if(Math.hypot(p.x-fixV.x,p.y-fixV.y,p.z-fixV.z)<.002*ws&&Math.hypot(v.x-gx/dt,v.y-gy/dt,v.z-gz/dt)<.08*ws){bootOn[index]=false;bootBack[index]=false;}
+      }
+      tp.copy(fixV);
     }
     // a boot travelling fast is in the air (2 to 4 m/s: up to 2.5 cm), never skimming the grass
     fixV.copy(p);{const low=.075+(locked?0:.025*smooth((Math.hypot(v.x,v.z)/ws-2)/2));if(fixV.y<low)fixV.y=low;}
@@ -796,7 +835,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   // `beanGaze` = [pitch, yaw] the bean shader bends the top of the bean by (beanSkin.ts, lumbar.w / chest.w texels):
   // the gaze (ball attention, look into turns, scans, header nods) plus a damped overlap spring that lags on a start,
   // overshoots on a stop and nods with each footfall. Preallocated; the spring sleeps once settled.
-  const beanGaze=new Float32Array(2);head.userData.beanGaze=beanGaze;
+  const beanGaze=new Float32Array(2);head.userData.beanGaze=beanGaze;root.userData.bootLag=bootLag;
   let neckX=0,neckV=0,neckActive=false,breathOn=false,breathMeshes:T.Object3D[]|undefined;
   let truckPreviousSpeed=0,truckLean=0,truckSway=0,truckPhase=0,wasTruckRiding=false;
   // Keeper dive / jump (lane B, docs/bean-characters/CONTRACT.md): pose from progress, faded out over ~.15 s

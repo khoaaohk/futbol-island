@@ -202,8 +202,8 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.68,name:'Burst away',say:'Sprint after the ball, past the side the defender has just left.',show:.86},
       ]},
     hold:[0,1,.71,1,.73,-1,.84,-1,.88,0],
-    s:{w:[0,0,.12,0,.16,1,.76,1,.84,0],x:[.16,.12,.22,.32,.27,.32,.32,.16,.37,-.1,.41,-.26,.45,-.3,.48,-.3,.545,-.17,.6,PIN,.72,.12],z:[.16,0,.22,.12,.27,.4,.32,.62,.37,.62,.41,.46,.45,.36,.48,.36,.545,.13,.6,PIN,.72,.24],
-      lift:[.16,0,.22,.16,.27,.3,.32,.34,.37,.3,.41,.14,.45,0,.48,0,.53,.06,.6,PIN,.66,.04,.72,0],toe:[.16,0,.3,.25,.45,0,.6,.05,.72,0],
+    s:{w:[0,0,.12,0,.16,1,.76,1,.84,0],x:[.16,.12,.22,.32,.27,.32,.32,.16,.37,-.1,.41,-.26,.45,-.3,.465,-.3,.535,-.17,.6,PIN,.72,.12],z:[.16,0,.22,.12,.27,.4,.32,.62,.37,.62,.41,.46,.45,.36,.465,.36,.535,.13,.6,PIN,.72,.24],
+      lift:[.16,0,.22,.16,.27,.3,.32,.34,.37,.3,.41,.14,.45,0,.465,0,.53,.06,.6,PIN,.66,.04,.72,0],toe:[.16,0,.3,.25,.45,0,.6,.05,.72,0],
       // (Feet) the scissor: the boot opens, then turns in as it crosses in front of the ball; the escape is the outside of the same boot
       yaw:[.16,0,.22,.3,.27,.2,.32,-.3,.37,-.6,.41,-.5,.45,-.3,.53,-.3,.6,-.2,.72,0],roll:[.16,0,.27,0,.33,-.3,.41,0,.55,0,.6,-.2,.72,0]},
     body:{pelvisDrop:[0,0,.4,.08,.6,.05,1,0],torsoRoll:[0,0,.2,-.06,.42,.26,.5,.22,.62,-.14,.85,-.05,1,0],torsoYaw:[0,0,.3,-.2,.44,-.3,.6,.1,.75,.2,1,0],
@@ -981,6 +981,8 @@ export function createSkillDriver(){
       return false;
     },
     get active(){return fade>0;},
+    /** True while the move playing has a solved ball (a library move): the rig's boot follow and clearance run against it. */
+    get solved(){return cbOn;},
     get type(){return type;},get progress(){return p;},get side(){return side;},
     /** Adds the pose to the reaction channels. Returns the weight-bearing rig side (−1/+1) or 0 (gait/none).
      *  Reduced motion calms the body and arms (×.6); the legs keep full reach so boot and ball still meet. */
