@@ -759,10 +759,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   //    frame for frame; a jump becomes a quick step of a few frames. Only skill moves run it; ordinary play never enters here.
   // 2. Ball clearance. A free boot is pushed out of the move's ball (skillMoves' clearBoot) as it will be DRAWN: the target
   //    before the follow (so the follow smooths the push), the shown boot after it.
-  const bootP=[new T.Vector3(),new T.Vector3()],bootV=[new T.Vector3(),new T.Vector3()],bootT=[new T.Vector3(),new T.Vector3()],bootS=[0,0],bootOn=[false,false],bootBack=[false,false],bootExact=[false,false],bootLag=new Float32Array(2),bootTV=[new T.Vector3(),new T.Vector3()],fixV=new T.Vector3(),BOOT_A=220,BOOT_E=150,BOOT_W=90,BOOT_H=1/240,BACK_W=34,BACK_A=150,soleP=[0,0],soleR=[0,0]; // soleP / soleR: the pitch and roll each boot was last drawn with (the surface a touch uses turns with them)
+  const bootP=[new T.Vector3(),new T.Vector3()],bootV=[new T.Vector3(),new T.Vector3()],bootT=[new T.Vector3(),new T.Vector3()],bootS=[0,0],bootOn=[false,false],bootBack=[false,false],bootExact=[false,false],bootLag=new Float32Array(2),bootTV=[new T.Vector3(),new T.Vector3()],fixV=new T.Vector3(),BOOT_A=220,BOOT_E=150,BOOT_W=90,BOOT_H=1/240,BACK_W=34,BACK_A=150,soleP=[0,0],soleR=[0,0],soleOwn=[0,0],soleNow=[0,0]; // soleP / soleR / soleOwn: the pitch, the roll and the rig's own yaw (the toe-out and the held world heading, on top of the move's authored yaw) each boot was last DRAWN with, less the move's own toe / roll of that frame (soleNow: this frame's, so a keyed toe or roll that is moving at the touch is not a frame late): the surface a touch uses turns with all three (polish 5: the solver knew the authored yaw only, so the drawn boot met the ball 14 to 24 mm from the named patch)
   const clearShown=(index:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,drive:boolean)=>{
     const wx=(fixV.x-x)/ws,wz=(fixV.z-z)/ws;
-    if(skill.clearBoot(index,wx*cosYaw-wz*sinYaw,fixV.y,wx*sinYaw+wz*cosYaw,bootYaw,lag,drive,soleP[index],soleR[index])){fixV.x=x+(SKILL_FIX.x*cosYaw+SKILL_FIX.z*sinYaw)*ws;fixV.y=SKILL_FIX.y;fixV.z=z+(SKILL_FIX.z*cosYaw-SKILL_FIX.x*sinYaw)*ws;return true;}
+    if(skill.clearBoot(index,wx*cosYaw-wz*sinYaw,fixV.y,wx*sinYaw+wz*cosYaw,bootYaw+soleOwn[index],lag,drive,soleNow[0]+soleP[index],soleNow[1]+soleR[index],soleOwn[index])){fixV.x=x+(SKILL_FIX.x*cosYaw+SKILL_FIX.z*sinYaw)*ws;fixV.y=SKILL_FIX.y;fixV.z=z+(SKILL_FIX.z*cosYaw-SKILL_FIX.x*sinYaw)*ws;return true;}
     return false;
   };
   // One fixed step of the acceleration-limited follow toward (tx, ty, tz), a target that itself moves at (ux, uy, uz) (speed vT).
@@ -778,9 +778,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const m=Math.hypot(ax,ay,az);if(m>A){const c=A/m;ax*=c;ay*=c;az*=c;}
     v.x+=ax*h;v.y+=ay*h;v.z+=az*h;p.addScaledVector(v,h);
   };
+  const driveW=[0,0],driveT=[new T.Vector3(),new T.Vector3()]; // the contact track's weight and the solved target of each boot this frame
   const skillBoot=(index:number,nx:number,ny:number,nz:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,dt:number,reset:boolean,locked:boolean,live:boolean,owned:boolean)=>{
     const p=bootP[index],v=bootV[index],tp=bootT[index];
     fixV.set(nx,ny,nz);if(!locked&&live&&clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag,true))owned=true; // a gait boot the ball pushes aside is followed too (a step, not a jump)
+    driveW[index]=!locked&&live?SKILL_FIX.w:0;driveT[index].copy(fixV);
     if(reset||dt<=0||!owned&&!bootOn[index]){bootOn[index]=false;bootBack[index]=false;return;}
     // the follow runs on a leg the move holds (a keyed leg, or its weight-bearing boot) and until it has handed the boot back
     if(!bootOn[index]){bootOn[index]=true;bootBack[index]=false;bootExact[index]=false;p.copy(shownFeet[index]).addScaledVector(footVelocity[index],dt);v.copy(footVelocity[index]);tp.copy(fixV);bootS[index]=v.length();}
@@ -821,7 +823,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       tp.copy(fixV);
     }
     // a boot travelling fast is in the air (2 to 4 m/s: up to 2.5 cm), never skimming the grass
-    fixV.copy(p);{const low=.075+(locked?0:.025*smooth((Math.hypot(v.x,v.z)/ws-2)/2));if(fixV.y<low)fixV.y=low;}
+    // (Move polish 5) INSIDE A TOUCH THE BOOT IS SOLVED, NOT CHASED. The follow above is a pursuit under an acceleration limit: it
+    // arrives when it arrives (polish 4: the touching boot was 5 to 18 mm off the ball at the touch, and 13 to 52 mm apart between
+    // the 1/60 s step and the 0.25x playback's 1/240 s). The contact track's own weight (skillMoves `carry`: eased in over 0.12 s
+    // before the touch, 1 from the touch to the end of a carried touch, eased out after) now also closes what is left of the chase:
+    // drawn boot = chase + weight x (solved target - chase). At the touch the boot is exactly where the ball needs it, at any step.
+    {const k=owned&&!locked&&skill.solved?driveW[index]:0;if(k>0)fixV.set(p.x+(driveT[index].x-p.x)*k,p.y+(driveT[index].y-p.y)*k,p.z+(driveT[index].z-p.z)*k);else fixV.copy(p);}
+    {const low=.075+(locked?0:.025*smooth((Math.hypot(v.x,v.z)/ws-2)/2));if(fixV.y<low)fixV.y=low;}
     if(!locked&&live)clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag,false);
   };
   // Readable intent (pass puzzle): the "to me!" call, one-shot reactions and the torso squash spring.
@@ -1216,6 +1224,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(motion?.samplePose)speed=motion.samplePose.speed;
     if(discontinuity||velocity<.5){travelRate=0;if(distance>.00001)travelHeading=Math.atan2(dx,dz);}
     else{const h=Math.atan2(dx,dz),d=Math.atan2(Math.sin(h-travelHeading),Math.cos(h-travelHeading));travelRate=T.MathUtils.damp(travelRate,dt>0?d/dt:0,25,dt);travelHeading=h;}
+    const leanRate=skilling&&skill.solved?0:travelRate; // (Move polish 5) a library move authors its own lean. Its root path stops and reverses by design, and the travel heading of a velocity passing through zero flips half a turn in one frame: a 60 rad/s "cut" that the cut lean and the bank answered with a 55 mm head pop (inside cut p .417)
     const previousYaw = yaw;
     let delta = 0;
     if (motion?.facing !== undefined || velocity > .05 && !diving && !airMove) {
@@ -1547,12 +1556,12 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Small distance-driven variation keeps running from repeating like a metronome.
     // It modulates support transfer, never the root path, and disappears at rest.
     const agilityFlow=reduced||rideBase?0:Math.sin(phase*.5+seed)*effort*sprint*(motion?.dribbling?.055:.025);
-    const cutLean=reduced||rideBase?0:T.MathUtils.clamp(travelRate*.025*(1-mathW)+cutPreparation*.065,-.15,.15)*effort*(1-backpedal);
+    const cutLean=reduced||rideBase?0:T.MathUtils.clamp(leanRate*.025*(1-mathW)+cutPreparation*.065,-.15,.15)*effort*(1-backpedal);
     // Previous-frame contacts define a support-centre estimate in body space.
     // A bounded pendulum offset h*a/g adds a little counterbalance in a cut.
     const supportCount=Number(planted[0])+Number(planted[1]);
     const supportX=supportCount?((planted[0]?(shownFeet[0].x-x)*Math.cos(yaw)-(shownFeet[0].z-z)*Math.sin(yaw):0)+(planted[1]?(shownFeet[1].x-x)*Math.cos(yaw)-(shownFeet[1].z-z)*Math.sin(yaw):0))/(supportCount*ws):0;
-    const lateralAcceleration=T.MathUtils.clamp(travelRate*speed,-3,3);
+    const lateralAcceleration=T.MathUtils.clamp(leanRate*speed,-3,3);
     const supportTarget=flowingBody&&!reduced&&!sample?T.MathUtils.clamp(supportX*.18-lateralAcceleration*.8/9.81*.08,-.035,.035)*effort*(1-action)*(1-receive)*(1-Math.abs(drive))*defensive:0;
     const supportShift=poseResponse(supportResponse,0,supportTarget,dt,22,resetBody);
     // Move weight toward the support leg during loading, then release it into
@@ -1859,7 +1868,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       {
         const ox=pelvis.position.x+footX+side*.108,oz=pelvis.position.z+footZ;
         let nx=x+(ox*cosYaw+oz*sinYaw)*ws,ny=footY+pelvis.position.y,nz=z+(oz*cosYaw-ox*sinYaw)*ws;
-        if(skilling||bootOn[index]){skillBoot(index,nx,ny,nz,x,z,cosYaw,sinYaw,reactYaw,skilling&&motion?.facing!==undefined?yaw-motion.facing:0,dt,hardReset,lockWeight>0,skilling,skilling&&(react[REACT.leg+index*6]>1e-5||skillSupport===side));nx=fixV.x;ny=fixV.y;nz=fixV.z;
+        if(skilling||bootOn[index]){soleNow[0]=reactToe;soleNow[1]=reactRoll;skillBoot(index,nx,ny,nz,x,z,cosYaw,sinYaw,reactYaw,skilling&&motion?.facing!==undefined?yaw-motion.facing:0,dt,hardReset,lockWeight>0,skilling,skilling&&(react[REACT.leg+index*6]>1e-5||skillSupport===side));nx=fixV.x;ny=fixV.y;nz=fixV.z;
           const wx=(nx-x)/ws,wz=(nz-z)/ws;footX=wx*cosYaw-wz*sinYaw-pelvis.position.x-side*.108;footZ=wx*sinYaw+wz*cosYaw-pelvis.position.z;footY=ny-pelvis.position.y;}
         if(hardReset)footVelocity[index].set(0,0,0);
         else if(dt>0){footVelocity[index].set((nx-shownFeet[index].x)/dt,(ny-shownFeet[index].y)/dt,(nz-shownFeet[index].z)/dt);footVelocity[index].clampLength(0,6*ws);}
@@ -1917,7 +1926,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // Retain deliberate toe pitch and leave striking/receiving and special action feet alone.
       if(lateralSolve&&motion?.shotStep===undefined&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat){
         const solePitch=(lockWeight>0?0:stance?0:-.12*swing*effort)+toe;
-        const freeAnkle=lockWeight===0&&!stance&&shownFeet[index].y>.13&&!reduced;soleP[index]=solePitch;soleR[index]=reactRoll;
+        const freeAnkle=lockWeight===0&&!stance&&shownFeet[index].y>.13&&!reduced;soleP[index]=solePitch-reactToe;
         let soleYaw=openingSide*opening*.25+side*(.045+.1*compact);
         if(FEET){
           // A planted boot keeps its WORLD heading while the body turns over it (no spin on the spot; it gives at ±.7 rad);
@@ -1925,9 +1934,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
           // In the air the boot turns to its new line; a free boot on the grass only creeps there (never a spin on the spot).
           // An authored (reacting) boot follows the body at once: its yaw is the move's, even through a spin.
           const local=bootLocalYaw(index,soleYaw+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
-          footYaw[index]=yaw+local;soleYaw=local+reactYaw;
+          footYaw[index]=yaw+local;soleYaw=local+reactYaw;soleOwn[index]=local;
         }
-        soleTarget.setFromEuler(soleEuler.set(solePitch,soleYaw,(freeAnkle?side*.055*swing*effort*smooth((shownFeet[index].y-.13)/.08):0)+reactRoll,'YXZ'));
+        soleTarget.setFromEuler(soleEuler.set(solePitch,soleYaw,(freeAnkle?side*.055*swing*effort*smooth((shownFeet[index].y-.13)/.08):0)+reactRoll,'YXZ'));soleR[index]=soleEuler.z-reactRoll;
         ankleParent.copy(pelvis.quaternion).multiply(hip.quaternion).multiply(knee.quaternion);
         ankle.quaternion.copy(ankleParent.invert()).multiply(soleTarget);
       }

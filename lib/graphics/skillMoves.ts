@@ -867,7 +867,7 @@ const CL={x:0,z:0,l:0},EQ={x:0,y:0,z:0};
 /** How far a touching boot may press into the ball: CLEAR_PRESS for a target, 0 for the boot as it is drawn. */
 let press=CLEAR_PRESS;
 /** Result of the driver's `clearBoot` (the rig's frame). */
-export const SKILL_FIX={x:0,y:0,z:0};
+export const SKILL_FIX={x:0,y:0,z:0,/** the contact track's weight for the boot of the last `clearBoot(..., drive=true)` call (0 = no touch near) */w:0};
 /** Distance from a point to the boot ellipsoid at the origin (closest point → EQ); negative inside. */
 function bootDistance(x:number,y:number,z:number){
   const ex=BOOT[0],ey=BOOT[1],ez=BOOT[2],k=Math.sqrt((x/ex)**2+(y/ey)**2+(z/ez)**2);
@@ -955,17 +955,17 @@ export function createSkillDriver(){
   let cbOn=false,cbx=0,cby=0,cbz=0,cm0=0,cm1=0;
   return {
     /** (Move polish 2) The LAST word on a free boot: the rig hands in the ankle it is about to draw (its own frame: x, height,
-     *  z; `a` = the boot's authored yaw; `lag` = the rig's yaw minus the move's authored facing, because the body turns with a
+     *  z; `a` = the boot's yaw as drawn (authored + `own`, the rig's own toe-out / held heading); `lag` = the rig's yaw minus the move's authored facing, because the body turns with a
      *  short ease and the ball does not), and gets back the ankle pushed clear of the move's ball in SKILL_FIX (true = moved).
      *  The keyed targets are cleared in `write` already, but only as targets: the hips' sway, a blend with the gait or a
      *  released lock, the reach clamp and the turn ease all move the drawn boot afterwards. Call after `write`, same frame. */
-    clearBoot(index:number,x:number,y:number,z:number,a:number,lag:number,drive=false,pitch=0,roll=0):boolean{
-      if(!cbOn)return false;
+    clearBoot(index:number,x:number,y:number,z:number,a:number,lag:number,drive=false,pitch=0,roll=0,own=0):boolean{
+      if(!cbOn){if(drive)SKILL_FIX.w=0;return false;}
       const c=Math.cos(lag),sn=Math.sin(lag),bx=(cbx*c-cbz*sn)*side,bz=cbx*sn+cbz*c;let x1=x*side,l=y-.075;const x0=x1,z0=z,l0=l;
-      if(drive){
+      if(drive){SKILL_FIX.w=0;
         // the boot drives the ball: the target the follower tracks is pulled onto the contact track (see `carry`)
         const leg=(index?1:-1)===side?'s':'o',d=MOVES[type];STOPS=d.stops;const w=carry(d,leg,p);
-        if(w>0){const off=SURFACE[CT.surface](leg==='s'?1:-1),ls=lag*side,cl=Math.cos(ls),sl=Math.sin(ls),M=BM;bootM(CT.on?a*side:CT.yaw,pitch,roll*side);
+        if(w>0){SKILL_FIX.w=w;const off=SURFACE[CT.surface](leg==='s'?1:-1),ls=lag*side,cl=Math.cos(ls),sl=Math.sin(ls),M=BM;bootM(CT.on?a*side:CT.yaw+own*side,pitch,roll*side);
           // leaving the ball, the boot eases off its surface (up to 7 % of the offset, ~2 cm) instead of pressing into a ball that slows
           const e=CT.on?1+.07*(1-w):1,tx=CT.x*cl-CT.z*sl-(M[0]*off[0]+M[1]*off[1]+M[2]*off[2])*e,tz=CT.x*sl+CT.z*cl-(M[6]*off[0]+M[7]*off[1]+M[8]*off[2])*e,tl=CT.y-(M[3]*off[0]+M[4]*off[1]+M[5]*off[2])*e-.075;
           x1+=(tx-x1)*w;z+=(tz-z)*w;l+=(tl-l)*w;}
