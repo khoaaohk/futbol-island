@@ -141,7 +141,7 @@ export function buildRailComic(ctx:RailComicContext){
  for(let i=0,k=0;i<n;i+=40){const a=pt(i);RAIL_COMIC_STATS.spots.push([(a.kind===TrackKind.Sea?'sea':a.kind===TrackKind.Land?'land':'other')+(k++),+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);}
  for(const st of TRAIN_STATIONS){const a=trackAt(st.s-12);RAIL_COMIC_STATS.spots.push([st.id,+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);}
  TRAIN_CROSSINGS.forEach((c,k)=>{const a=trackAt(c.s-14);RAIL_COMIC_STATS.spots.push(['xing'+k,+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);});
- const STONE=['#857e76','#aaa296','#a39b8f','#8c8690'] as const,WEED=['#7fa35c','#9dbb70','#5f8a52','#b7c97a'] as const,SAND='#e3cc9f',SAND_L='#ecd9b0',TIMBER='#6a513b',TIMBER_D='#4f3b2b',TIMBER_L='#8b6d50';
+ const STONE=['#857e76','#aaa296','#a39b8f','#8c8690'] as const,WEED=['#7fa35c','#9dbb70','#5f8a52','#b7c97a'] as const,TIMBER='#6a513b',TIMBER_D='#4f3b2b',TIMBER_L='#8b6d50';
 
  // ------------------------------------------------------------------------------------------------ trackside kit builders
  const milepost=(g:Soup,p:Pt,v:number,k:number)=>{const [x,,z]=off(p,v,0),y=ground(x,z,p.s),kind=k%3,accent=[K.red,K.navy,K.teal,K.orange][k%4];
@@ -194,10 +194,6 @@ export function buildRailComic(ctx:RailComicContext){
      flat.tri([c[0]+Math.cos(t)*r,c[1],c[2]+Math.sin(t)*r],[c[0]+Math.cos(t+2.1)*r,c[1],c[2]+Math.sin(t+2.1)*r],[c[0]+Math.cos(t+4.2)*r*1.3,c[1],c[2]+Math.sin(t+4.2)*r*1.3],STONE[k%4],[c[0],c[1]-9,c[2]]);}
     {const gy=onSummitTrackS(a.s)?a.bed:0,fa=1.9+(a.bed-gy)*1.4;for(let k=0;k<2;k++){const side=k?1:-1,f=.25+h(40+k)*.5,v=side*(1.45+(fa-1.45)*f),y=a.bed+BT+(gy-.06-a.bed-BT)*f+.02,c=off(a,v,y),r=.07+h(42+k)*.05,u=h(44+k)*DS;c[0]+=a.tx*u;c[2]+=a.tz*u;
       flat.tri([c[0]-a.tx*r,c[1],c[2]-a.tz*r],[c[0]+a.tx*r,c[1],c[2]+a.tz*r],[c[0]+a.tz*side*r,c[1]-.03,c[2]-a.tx*side*r],STONE[(k+i)%4],[a.x,a.bed-9,a.z]);}}
-    // sand drifted over the ballast toe (no hard ribbon edge): irregular tongues lapping up the slope, by position
-    if(a.bed<.12&&!onSummitTrackS(a.s))for(const side of [-1,1])for(let k=0;k<2;k++){if(h(70+k+side)>.62)continue;const u0=h(72+k+side)*DS*.7,len=.5+h(74+k+side)*1.1,up=1.5+h(76+k+side)*.28,o=(u:number,v:number,y:number)=>[a.x+a.tx*u+a.tz*side*v,y,a.z+a.tz*u-a.tx*side*v];
-     if(!onLand(o(u0,2.6,0)[0],o(u0,2.6,0)[2]))continue;const yU=a.bed+BT+(-.06-a.bed-BT)*((up-1.45)/.45)+.03;
-     flat.tri(o(u0,2.08,.012),o(u0+len,2.08,.012),o(u0+len*.45,up,yU),SAND,[a.x,-9,a.z]);flat.tri(o(u0+len*.2,2.3,.01),o(u0+len*.9,2.3,.01),o(u0+len*.62,up+.1,yU-.02),SAND_L,[a.x,-9,a.z]);}
     // weeds between the sleepers and on the shoulder, in patches
     if(rnd(Math.floor(a.s/16)*3.3+5,3)<.42&&!stationNear(a.s,0)){for(let k=0;k<2;k++)if(h(50+k)<.6){const mid2=k===0,v=mid2?(h(52)-.5)*.9:(h(53)>.5?1:-1)*(1.2+h(54)*.2),u=h(55+k),x=a.x+(b.x-a.x)*u+a.tz*v,z=a.z+(b.z-a.z)*u-a.tx*v;tuft(flat,x,a.bed+BT,z,i*7.7+k,mid2?.9:1.2);}}
     // the ground beside the line: pebbles, clumps, flowers, shells, driftwood

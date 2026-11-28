@@ -541,7 +541,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   const sag=Math.min(.32,span*span/2600),lift=(j:number)=>{const u=j/rows;return .4-sag*4*u*(1-u);};
   let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){const B=wireRing(i0+j,lift(j));wireSeg(A,B);A=B;
    if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi);}}}
- if(comic&&!lite)try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
+ if(comic&&!lite&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
  const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();if(cat)tubeRoot.add(cat);// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
  return {
   /** Added to the scene after the batching pass (its own mesh, never merged). */
@@ -585,7 +585,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   if(comic)mat.onBeforeCompile=sh=>{sh.uniforms.uCatH=catH;
    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 catC;uniform float uCatH;varying vec3 vCatW;varying float vCatArm;')
     .replace('#include <project_vertex>',`{vec3 cc=(modelMatrix*vec4(catC,1.0)).xyz;vec3 co=transformed-catC;float cd=distance(cc,cameraPosition);vCatArm=dot(co,co)>1e-10?0.:1.;
-     float ck=clamp(cd*1.5/(projectionMatrix[1][1]*uCatH*${WIRE_R.toFixed(3)}),1.,80.)*smoothstep(2.2,4.4,cd)*smoothstep(420.,300.,cd)*smoothstep(.34,.13,(cc.y-cameraPosition.y)/max(cd,.01));/* overhead it thins to nothing like a pen stroke lifting (no line up the middle of the sky from a view on the track) */transformed=catC+co*ck;}
+     float ck=clamp(cd*1.5/(projectionMatrix[1][1]*uCatH*${WIRE_R.toFixed(3)}),1.,80.)*smoothstep(2.2,4.4,cd)*smoothstep(420.,300.,cd)*smoothstep(.215,.185,(cc.y-cameraPosition.y)/max(cd,.01));/* overhead it thins to nothing like a pen stroke lifting (no line up the middle of the sky from a view on the track) */transformed=catC+co*ck;}
     #include <project_vertex>
     vCatW=(modelMatrix*vec4(transformed,1.0)).xyz;`);
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCatW;varying float vCatArm;').replace('#include <clipping_planes_fragment>',
