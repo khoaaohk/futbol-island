@@ -567,6 +567,23 @@ the white drop (`dropPts`, and `DFC` lettered in the atlas). tris from `node tes
 - Lettering: ONE 1024 x 1024 atlas and material (`MATCH_ATLAS`, `drawMatchdaySigns`, wording in `MATCHDAY_WORDS`), one signs mesh a place:
   +1 draw call a place, +1 texture. Fixture = the West station posters' own (Drip FC v Summit Goats).
 - Dressed so far: "stadium-approach" (88 rows, 9 lines, 33.0k triangles at density .7 = everything) and "west-steps" (10 rows, 4.7k).
+- West side kits (Nov 28, the railway face; `WEST_WALL`, 45 rows, 12.0k triangles). HUNG on the wall (`MATCHDAY_HUNG`: the origin is the
+  place's `wallY`, an absolute height, because the bank at the wall's foot rises and falls 1 m): `westMural` (a 14 m move from the back
+  to the net: keeper, defender, playmaker, striker, the ball's dotted path, the goal; 666), `block` (W1 to W4 with an arrow; 39),
+  `station` (the way to the trains; 84), `lampHung`, `posterHung`. On the ground at the wall's foot: `door` (service door, grounds
+  team / kit room, lit; 248), `players` (the players' entrance under a canopy, lit; ~1,000), `ivy` (~400), `bed` (~300), `ballstore`
+  (592). The strip: `barrow` (300), `marker` (line-marking machine and its line; 302), `cones` (264 to 384), `fence` (156, posts
+  collide), `hut` (crossing keeper's hut, lit; 482), `gravel` (flat, level ground only; 123), `post` (fingerpost).
+- `late: true` on a place = built after the west park (world.ts): the park's tree scatter is seeded and reads the colliders, so a
+  place dressed before it that adds a collider on a candidate spot reshuffles every later tree. Keep late places clear of the park's
+  own trees by hand (tests/comic-matchday.cjs lists them).
+- The terrace's retaining wall in the comic look (`westTerrain.ts` `comicWall`): a FLAT ashlar face (blocks 1.5 x 0.6 m, each its own
+  tint), a battered plinth, a string course, an overhanging coping and battered buttresses at `COMIC_WEST_BUTTRESS_Z` on the west
+  face (lay wall rows out between them). Do not put the look's banded light on a bellied (pillowed) face that also carries painted
+  course rows: every row lands in its own light band and the wall reads as a smear of horizontal streaks (owner shot 275).
+- Catenary rule (`trainWorld.ts` `catSpan`): a wire is drawn whole, pole to pole, or not at all (hidden while the camera is under it
+  and within 4.5 m); never thin a wire per vertex by distance or elevation: its end reads as a stray wire curling into the sky.
+- Crossing machines (`trainRunning.ts`): comic arms are capped at `XING_COMIC_ARM` (3.4 m: a half barrier) and carry a crossbuck.
 
 ### Harbour kit (`lib/town/comicHarbour.ts`; placed by data with `lib/town/comicHarbourDress.ts`)
 Same contract as the matchday kit (one `put`, painted, seeded, casting batch, 0 draw calls; a prop is a `HarbourProp`: `body`, lit `glow`,

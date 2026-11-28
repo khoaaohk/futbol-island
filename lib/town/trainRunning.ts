@@ -116,11 +116,13 @@ export {buildCarGeometry,buildCarBox};
 export const DUSK_LIT=.62;
 let duskAt=-9,duskOn=false;
 const litFactor=(night:number,clock:number)=>{if(!comicOn())return night;if(Math.abs(clock-duskAt)>1){duskAt=clock;duskOn=(comicTimeOverride()??readTimeOfDay())==='sunset';}return duskOn?Math.max(night,DUSK_LIT):night;};
+/** Comic look: the longest crossing arm (m). */
+export const XING_COMIC_ARM=3.4;
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)
 function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn();
  const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g=new VGeo();
  // local frame: +z along the line (the arms lie along it, across the path), +x left of travel, y up from the bed
- const uBase=-(c.width/2+.5),len=c.width+.6;
+ const uBase=-(c.width/2+.5),len=comicOn()?Math.min(c.width+.6,XING_COMIC_ARM):c.width+.6;// comic (owner 275: "very tall plain crossing poles"): a raised arm on a wide footpath crossing (9.6 m: a 10 m pole) is capped: a half barrier at a believable height
  // Phase 4: a footpath crossing's machine is smaller (5 post bands, lamps at 1.5 m, the arm at 0.85 m: hip height for walkers).
  const bands=c.ped?5:7,lampY=c.ped?1.5:2.05,barY=c.ped?1.74:2.32,armY=c.ped?.85:1;
  // A skewed footpath (c.skew: metres along the line per metre across it) shifts each side's post and arm with the path, so the
@@ -149,6 +151,10 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
   g.box(pv[0],pv[1],pv[2],.12,.18,.14,COL.post);// the arm's motor box (still)
   for(let s=0;s<seg;s++){const z=u0+(s+.5)/seg*len;g.box(pv[0],pv[1],z,.04,.05,len/seg/2,s%2?COL.post:COL.yellow,PART.rearWheel,pv);}
   g.box(pv[0],pv[1],u0-.35,.07,.09,.25,COL.metal,PART.rearWheel,pv);}// counterweight
+  if(comicOn()){// comic: a crossbuck over the lamps (two crossed boards with red tips, read from both sides of the line) and a bell on the post's head
+   const yc=barY+.5,r=.46,w=.06,q=Math.SQRT1_2;for(const sx of [-1,1])for(const dy of [-1,1]){const x=v+sx*.09,P=(t:number,o:number):V=>[x,yc+q*t*dy-q*o*dy,u0+q*t+q*o],ins:V=[v,yc,u0];
+    g.quad(P(-r,-w),P(-r,w),P(r,w),P(r,-w),'#f6f1e4',ins);for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',[v-sx*.5,yc,u0]);}
+   g.box(v,barY+.98,u0,.07,.05,.07,COL.metal);g.box(v,barY+1.06,u0,.045,.035,.045,COL.yellow);}
   if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*u0,z:a.z-a.tx*v+a.tz*u0,w:.3,d:.3,train:true} as Obstacle);}
  const look=createVehicleMaterial(),mesh=new T.Mesh(g.build(),look.material);mesh.name='train-crossing-'+c.id;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
  const z=new T.Vector3(a.tx,0,a.tz),y=new T.Vector3(0,1,0),x=new T.Vector3().crossVectors(y,z);mesh.matrix.makeBasis(x,y,z).setPosition(a.x,bed,a.z);mesh.matrixWorldNeedsUpdate=true;

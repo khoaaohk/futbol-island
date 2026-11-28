@@ -257,11 +257,11 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // out overhead. With ?look=comic the catenary is drawn as a real one: the level contact wire plus a messenger wire that SAGS from
  // support to support with droppers, both kept at least ~1.6 px wide at any distance (the vertex shader widens the section round
  // its centre line `catC`), and thinned to nothing close to the camera instead of the dotted dither. Same single draw.
- const comic=comicOn(),cw={p:[] as number[],n:[] as number[],c:[] as number[]},catPoles:number[]=[];
+ const comic=comicOn(),cw={p:[] as number[],n:[] as number[],c:[] as number[],r:[] as number[]},catPoles:number[]=[];
  const wireRing=(i:number,lift:number,f=0)=>{const p=pt(i),q=pt(i+1),x=p.x+(q.x-p.x)*f,z=p.z+(q.z-p.z)*f,y=p.bed+(q.bed-p.bed)*f+WIRE_Y+lift,nx=p.tz,nz=-p.tx,r=WIRE_R;return {c:[x,y,z],o:[[nx*r,0,nz*r],[0,r,0],[-nx*r,0,-nz*r],[0,-r,0]]};};
  type WR=ReturnType<typeof wireRing>;
- const wireSeg=(A:WR,B:WR)=>{for(let k=0;k<4;k++){const m=(k+1)%4;for(const [R,j] of [[A,k],[B,k],[B,m],[A,k],[B,m],[A,m]] as [WR,number][]){const o=R.o[j],l=Math.hypot(o[0],o[1],o[2])||1;cw.p.push(R.c[0]+o[0],R.c[1]+o[1],R.c[2]+o[2]);cw.n.push(o[0]/l,o[1]/l,o[2]/l);cw.c.push(R.c[0],R.c[1],R.c[2]);}}};
- if(!lite&&comic){let A=wireRing(0,0);for(let i=0;i<n;i++){const B=wireRing(i+1,0);wireSeg(A,B);A=B;}}
+ const wireSeg=(A:WR,B:WR,row:number)=>{for(let k=0;k<4;k++){const m=(k+1)%4;for(const [R,j] of [[A,k],[B,k],[B,m],[A,k],[B,m],[A,m]] as [WR,number][]){const o=R.o[j],l=Math.hypot(o[0],o[1],o[2])||1;cw.r.push(row);cw.p.push(R.c[0]+o[0],R.c[1]+o[1],R.c[2]+o[2]);cw.n.push(o[0]/l,o[1]/l,o[2]/l);cw.c.push(R.c[0],R.c[1],R.c[2]);}}};
+ if(!lite&&comic){let A=wireRing(0,0);for(let i=0;i<n;i++){const B=wireRing(i+1,0);wireSeg(A,B,i);A=B;}}
  else if(!lite){const r=WIRE_R,ring=(i:number)=>{const p=pt(i),y=p.bed+WIRE_Y,nx=p.tz,nz=-p.tx;return [[p.x+nx*r,y,p.z+nz*r],[p.x,y+r,p.z],[p.x-nx*r,y,p.z-nz*r],[p.x,y-r,p.z]];};
   let A=ring(0);for(let i=0;i<n;i++){const B=ring(i+1),c=[(A[0][0]+A[2][0])/2,A[0][1],(A[0][2]+A[2][2])/2];for(let k=0;k<4;k++)catWire.quad(A[k],B[k],B[(k+1)%4],A[(k+1)%4],c);A=B;}}
 
@@ -539,8 +539,8 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // 8 cm over the contact wire at mid-span, with a dropper every ~8 m.
  if(!lite&&comic)for(let k=0;k<catPoles.length;k++){const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=i1-i0,span=rows*TRACK_DS;if(rows<2||span>70)continue;
   const sag=Math.min(.32,span*span/2600),lift=(j:number)=>{const u=j/rows;return .4-sag*4*u*(1-u);};
-  let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){const B=wireRing(i0+j,lift(j));wireSeg(A,B);A=B;
-   if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi);}}}
+  let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){const B=wireRing(i0+j,lift(j));wireSeg(A,B,i0+j-1);A=B;
+   if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}
  if(comic&&!lite&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
  const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();if(cat)tubeRoot.add(cat);// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
  return {
@@ -570,7 +570,12 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
   if(comic){tmp.set(C.wire);const join=(a:number[],b:number[])=>{const o=new Float32Array(a.length+b.length);o.set(a);o.set(b,a.length);return o;},wc=new Float32Array(cw.p.length);for(let k=0;k<wc.length;k+=3){wc[k]=tmp.r;wc[k+1]=tmp.g;wc[k+2]=tmp.b;}
    const cc=new Float32Array(col.length+wc.length);cc.set(col);cc.set(wc,col.length);
-   geo.setAttribute('position',new T.BufferAttribute(join(pos,cw.p),3));geo.setAttribute('normal',new T.BufferAttribute(join(nor,cw.n),3));geo.setAttribute('color',new T.BufferAttribute(cc,3));geo.setAttribute('catC',new T.BufferAttribute(join(pos,cw.c),3));}
+   geo.setAttribute('position',new T.BufferAttribute(join(pos,cw.p),3));geo.setAttribute('normal',new T.BufferAttribute(join(nor,cw.n),3));geo.setAttribute('color',new T.BufferAttribute(cc,3));geo.setAttribute('catC',new T.BufferAttribute(join(pos,cw.c),3));
+    // Listed fix A (Nov 28, owner shots 275 / 276: "a thin wire still rises / curls into the sky from a pole ahead"): each wire vertex
+    // carries its SPAN (the two supports' spots), so the shader hides a whole span, pole to pole, when the camera is under it.
+    const sp=new Float32Array((pos.length+cw.p.length)/3*4),base=pos.length/3;for(let v=0;v<cw.r.length;v++){const r=((cw.r[v]%n)+n)%n;let k=catPoles.length-1;for(let q=0;q<catPoles.length;q++)if(catPoles[q]<=r)k=q;else break;
+     const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=((i1-i0)%n+n)%n||n;if(!catPoles.length||rows*TRACK_DS>70)continue;const a=pt(i0),b=pt(i1);sp.set([a.x,a.z,b.x,b.z],(base+v)*4);}
+    geo.setAttribute('catSpan',new T.BufferAttribute(sp,4));}
   if(up)geo.setAttribute('catWire',new T.Float32BufferAttribute(wire,1));geo.computeBoundingSphere();
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});
   // Nov 26 2026 (owner shots 129 / 132 / 133: "a black line shoots up into the sky"): it was the contact wire itself, seen from the
@@ -583,9 +588,14 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   mat.customProgramCacheKey=()=>'train-catenary-fade'+(up?'-sky':'')+(comic?'-comic':'');
   const catH={value:800};
   if(comic)mat.onBeforeCompile=sh=>{sh.uniforms.uCatH=catH;
-   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 catC;uniform float uCatH;varying vec3 vCatW;varying float vCatArm;')
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 catC;attribute vec4 catSpan;uniform float uCatH;varying vec3 vCatW;varying float vCatArm;')
     .replace('#include <project_vertex>',`{vec3 cc=(modelMatrix*vec4(catC,1.0)).xyz;vec3 co=transformed-catC;float cd=distance(cc,cameraPosition);vCatArm=dot(co,co)>1e-10?0.:1.;
-     float ck=clamp(cd*1.5/(projectionMatrix[1][1]*uCatH*${WIRE_R.toFixed(3)}),1.,80.)*smoothstep(2.2,4.4,cd)*smoothstep(420.,300.,cd)*smoothstep(.215,.185,(cc.y-cameraPosition.y)/max(cd,.01));/* overhead it thins to nothing like a pen stroke lifting (no line up the middle of the sky from a view on the track) */transformed=catC+co*ck;}
+     vec2 sab=catSpan.zw-catSpan.xy;float sl=dot(sab,sab),dy=cc.y-cameraPosition.y,sk;
+      /* A wire with a span (pole to pole) is drawn whole or not at all: gone when the camera is under it and within 4.5 m of the span (a cab, a roof ride, a walker under the line), so no
+         line ever ends in mid-air or runs up the middle of the sky (it thinned per vertex by elevation and read as a stray wire curling up from the pole ahead). From above: the old near thinning. No span (over 70 m): the old rule. */
+      if(sl>1.&&dy>-.6){vec2 cp=cameraPosition.xz-catSpan.xy;float dh=length(cp-sab*clamp(dot(cp,sab)/sl,0.,1.));sk=smoothstep(4.5,5.5,length(vec2(dh,dy)));}
+      else sk=smoothstep(2.2,4.4,cd)*(sl>1.?1.:smoothstep(.215,.185,dy/max(cd,.01)));
+      float ck=clamp(cd*1.5/(projectionMatrix[1][1]*uCatH*${WIRE_R.toFixed(3)}),1.,80.)*smoothstep(420.,300.,cd)*sk;transformed=catC+co*ck;}
     #include <project_vertex>
     vCatW=(modelMatrix*vec4(transformed,1.0)).xyz;`);
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCatW;varying float vCatArm;').replace('#include <clipping_planes_fragment>',

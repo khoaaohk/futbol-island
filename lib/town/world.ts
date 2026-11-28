@@ -105,6 +105,8 @@ export const STREET_POOL_SIZE=12;
  *  POOL_SPREAD wider (the texture's long skirt), and the pool is drawn POOL_BIAS m nearer along the view ray (not cut by small steps). */
 export const POOL_OVAL=.8,POOL_SPREAD=2.5,POOL_BIAS=.9;
 export const SOUTH_STATION_RAIL_GAPS:[number,number][]=[[146.5,155.2],[164.8,173.5]];
+/** The ferry's lock marker (matchday-ferry-locked + its particles) is seen only near the dock: full to [0] m, faded out by [1] m. */
+export const FERRY_LOCK_FADE=[55,90] as const;
 export function buildTown(scene: T.Scene) {return runSteps(buildTownSteps(scene));}
 export type TownWorld=ReturnType<typeof buildTown>;
 /** Runs a sliced build to the end in one go. */
@@ -1324,12 +1326,17 @@ export function* buildTownSteps(scene: T.Scene) {
   const shackleGeometry=new T.TorusGeometry(.73,.17,5,14,Math.PI).toNonIndexed();shackleGeometry.translate(0,.65,0);
   const lockGeometry=mergeGeometries([bodyGeometry,shackleGeometry])!;bodyGeometry.dispose();shackleGeometry.dispose();
   const lockMaterial=new T.MeshBasicMaterial({color:'#65ffab',transparent:true,opacity:.48,depthWrite:false,toneMapped:false});materials.push(lockMaterial);
+  // Nov 28 2026 (owner, on the lock showing as a pale green shape in distant vistas: "yes hidden from far away"): a pure distance fade in
+  // the shader, both looks: full within FERRY_LOCK_FADE[0] m of the camera, gone by FERRY_LOCK_FADE[1] m. No per-frame work.
+  lockMaterial.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vLockD;').replace('#include <project_vertex>','#include <project_vertex>\nvLockD=distance((modelMatrix*vec4(transformed,1.0)).xyz,cameraPosition);');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLockD;').replace('#include <premultiplied_alpha_fragment>',`gl_FragColor.a*=1.0-smoothstep(${FERRY_LOCK_FADE[0].toFixed(1)},${FERRY_LOCK_FADE[1].toFixed(1)},vLockD);\n#include <premultiplied_alpha_fragment>`);};
+  lockMaterial.customProgramCacheKey=()=>'ferry-lock-far';
   const ferryLock=new T.Mesh(lockGeometry,lockMaterial);ferryLock.name='matchday-ferry-locked';ferryLock.position.set(0,8.8,0);ferryLock.scale.setScalar(1.7);ferry.add(ferryLock);
   const lockParticleGeometry=new T.BufferGeometry(),lockSeeds=new Float32Array(36);
   for(let i=0;i<12;i++){const angle=i*2.399;lockSeeds.set([Math.cos(angle)*2.4,i/12*4,Math.sin(angle)*2.4],i*3);}
   lockParticleGeometry.setAttribute('position',new T.BufferAttribute(lockSeeds,3));lockParticleGeometry.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),5);
   const lockParticleMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,toneMapped:false,uniforms:{time:{value:0},tint:{value:new T.Color('#65ffab')}},
-    vertexShader:'uniform float time; varying float alpha; void main(){float angle=time*.65+position.y*1.570796;float radius=2.6+.25*sin(position.y*3.0);vec3 p=vec3(cos(angle)*radius,.5+sin(angle+position.y)*1.5,sin(angle)*radius);alpha=.65;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(130.0/max(1.0,-mv.z),2.5,8.0);}',
+    vertexShader:'uniform float time; varying float alpha; void main(){float angle=time*.65+position.y*1.570796;float radius=2.6+.25*sin(position.y*3.0);vec3 p=vec3(cos(angle)*radius,.5+sin(angle+position.y)*1.5,sin(angle)*radius);alpha=.65*(1.0-smoothstep('+FERRY_LOCK_FADE[0].toFixed(1)+','+FERRY_LOCK_FADE[1].toFixed(1)+',distance((modelMatrix*vec4(p,1.0)).xyz,cameraPosition)));vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(130.0/max(1.0,-mv.z),2.5,8.0);}',
     fragmentShader:'uniform vec3 tint; varying float alpha; void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(tint,alpha*(1.0-smoothstep(.12,.5,r)));}'});materials.push(lockParticleMaterial);
   const lockParticles=new T.Points(lockParticleGeometry,lockParticleMaterial);lockParticles.name='ferry-lock-particles';lockParticles.position.copy(ferryLock.position);ferry.add(lockParticles);
   let ferryTime=0,lockReduced=false;const ferrySwell={heave:0,pitch:0,roll:0};
@@ -1653,6 +1660,8 @@ export function* buildTownSteps(scene: T.Scene) {
   softFar=false;
   // Comic look (Nov 28 2026): Lily Pond Park dressed by data (comicParkDress.ts); the shipped park above is untouched.
   if(comicOn())try{town.userData.comicPark=dressParksComic({put,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic park dressing failed to build',error);}
+  // Comic look: the matchday places built AFTER the park (`late`: the stadium's west side by the railway), so their colliders cannot shift the park's seeded tree scatter (tests/comic-trees.cjs).
+  if(comicOn())try{(town.userData.comicMatchday??=[]).push(...dressMatchdayComic({put,lit,obstacles,town,textures,materials,nightSigns},true));}catch(error){console.error('Comic matchday dressing (west side) failed to build',error);}
   westAreas[1]=surfaceAreas.length;
   // Stadium Plaza's national flags (plazaFlags.ts): poles + waving cloth, one mesh of its own (never batched), 'flag' prop reactions.
   const plazaFlags=createPlazaFlags(plazaFlagPoles());town.add(plazaFlags.mesh);textures.push(plazaFlags.texture);materials.push(plazaFlags.material);

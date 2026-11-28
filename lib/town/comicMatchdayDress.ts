@@ -19,7 +19,7 @@
  */
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {seedAt,glowSpot,planter,streetBin,bollardBell,type Kit,type PotKind} from './comicProps';
+import {seedAt,glowSpot,planter,streetBin,bollardBell,fingerpost,type Kit,type PotKind} from './comicProps';
 import * as Z from './comicPlaza';
 import * as M from './comicMatchday';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
@@ -52,6 +52,16 @@ export const MATCHDAY_KITS={
  pot:(s:number,a?:number,b?:number):Prop=>({body:planter(s,{pot:a===undefined?undefined:POTS[a%6],plant:b===undefined?undefined:PLANTS[b%4]}),solid:[[0,0,.6,.6]]}),
  bin:(_s:number,a?:number,b?:number):Prop=>({body:streetBin({kind:BINS[(a??0)%3],body:[C.teal,C.red,C.blue][(b??0)%3],band:C.gold}),solid:[[0,0,.5,.5]]}),
  bollard:(s:number):Prop=>({body:bollardBell(s&1?C.teal:C.ink,C.gold),solid:[[0,0,.4,.4]]}),
+ // the west side (railway face). Hung on the wall (MATCHDAY_HUNG): westMural a x b; block a = number (0 W1 .. 3 W4), b = arrow; station a = arrow (-1 / 1);
+ // lampHung, posterHung (a = design, b = 1 with a lamp). On the ground at the wall's foot: door a = kind; players; ivy a x b; bed a = length; ballstore.
+ westMural:(s:number,a?:number,b?:number)=>M.westMural(s,a??14,b??2.0),block:(s:number,a?:number,b?:number)=>M.blockNumber(s,a??0,b??0),station:(s:number,a?:number)=>M.stationSign(s,a??-1),
+ lampHung:(s:number)=>M.wallLamp(s),posterHung:(s:number,a?:number,b?:number)=>M.posterFrame(s,a??0,b!==0),
+ door:(s:number,a?:number)=>M.serviceDoor(s,a??0),players:(s:number):Prop=>({...M.playersEntrance(s),noLand:[[0,.4,4.2,.5,2.2,3.6],[0,1.2,4.2,.5,2.2,3.6]]}),ivy:(s:number,a?:number,b?:number)=>M.wallIvy(s,a??2.6,b??2.4),bed:(s:number,a?:number)=>M.wallBed(s,a??3),
+ ballstore:(s:number):Prop=>({...M.ballStore(s),noLand:[[0,.5,2.6,.5,1.9,3.0]]}),
+ // the strip: barrow, marker (its line runs along -z), cones a = stacks, fence a = length, b = 1 with the board; hut; gravel a = width, b = length; post = a fingerpost
+ barrow:(s:number)=>M.groundsBarrow(s),marker:(s:number)=>M.lineMarker(s),cones:(s:number,a?:number)=>M.coneStack(s,a??3),fence:(s:number,a?:number,b?:number)=>M.trackFence(s,a??8,b??0),
+ hut:(s:number):Prop=>({...M.keeperHut(s),noLand:[[0,-.5,2.5,.5,1.9,3.3],[0,.5,2.5,.5,1.9,3.3]]}),gravel:(s:number,a?:number,b?:number)=>M.gravelPath(s,a??1.6,b??9),
+ post:(_s:number):Prop=>({body:fingerpost([C.teal,C.red,C.goldD],2.3),solid:[[0,0,.3,.3]]}),
 } as const;
 export type MatchdayKitName=keyof typeof MATCHDAY_KITS;
 /** [kit, x, z, yaw, a, b]: yaw turns the kit's front (+z) toward (sin yaw, cos yaw). */
@@ -60,19 +70,26 @@ export type MatchdayLine=readonly [kind:'bunting'|'bulbs',x0:number,z0:number,x1
 /** Density tiers: a row is built when its kit's tier <= the place's `density` (0 = bare, 1 = everything). The identity of the
  *  place comes first (arch, crest, lamps, the wall, the stalls, the teaching pieces); small scattered things last. */
 export const MATCHDAY_TIER:Record<MatchdayKitName,number>={arch:.15,crest:.15,mast:.15,lamp:.15,welcome:.15,mural:.15,windows:.15,legends:.15,totem:.15,wagon:.15,stall:.15,booth:.15,wallLamp:.15,turnstile:.15,
+ westMural:.15,players:.15,door:.15,hut:.15,ballstore:.15,station:.15,lampHung:.15,block:.3,ivy:.3,bed:.3,fence:.3,gravel:.3,posterHung:.4,barrow:.4,marker:.4,cones:.4,post:.4,
  tree:.3,flag:.3,pledge:.3,tactics:.3,record:.3,sizes:.3,way:.3,plate:.3,poster:.4,firstaid:.4,facepaint:.4,programme:.4,queue:.4,bikes:.6,bin:.6,pot:.6,bollard:.6,lostballs:.6,pipe:.6,stripes:.6};
 export const MATCHDAY_LINES_TIER=.4;
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const MATCHDAY_FAR_FADE:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['pot','bin','bollard','queue','lostballs','programme','facepaint','pipe','poster','plate','way','stripes','bikes','record']);
 /** Flat marks on the paving: painted, out of the shadow pass (they still receive shadows). */
-export const MATCHDAY_FLAT:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['crest','way','stripes']);
+export const MATCHDAY_FLAT:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['crest','way','stripes','gravel']);
 /** Out of the shadow pass too: pieces flat against the stadium wall and thin rails (their shadow is a sliver on the wall or under a texel). */
-export const MATCHDAY_NO_SHADOW:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['crest','way','stripes','mural','windows','poster','plate','pipe','tactics','queue','turnstile']);
+export const MATCHDAY_NO_SHADOW:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['crest','way','stripes','mural','windows','poster','plate','pipe','tactics','queue','turnstile','westMural','block','station','posterHung','ivy','gravel','fence','door']);
+/** Hung on a wall whose foot rises and falls: the kit's origin is the place's `wallY` (an absolute height), not the ground under it. */
+export const MATCHDAY_HUNG:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['westMural','block','station','lampHung','posterHung']);
 export type MatchdayDef={id:string;
  /** 0..1, see MATCHDAY_TIER (dev: `&matchday=<n>` overrides it for every place; 0 = bare) */
  density:number;
  /** the walking surface's height above the ground datum, and the lower surface west of `low.x` (the bowl's apron) */
  floor:number;low?:{x:number;floor:number};
+ /** the height (m above the datum) of the origin of MATCHDAY_HUNG kits */
+ wallY?:number;
+ /** built after the west park (world.ts), so its colliders never shift the park's seeded tree scatter; it stands clear of the park's own trees by hand */
+ late?:boolean;
  /** the dressed rectangle (tests: every row inside it) */
  box:readonly [minX:number,maxX:number,minZ:number,maxZ:number];
  rows:readonly MatchdayRow[];lines?:readonly MatchdayLine[]};
@@ -91,6 +108,7 @@ export const MATCHDAY_WORDS={
   {head:'JUNIOR DAY',lines:['BRING YOUR','BOOTS'],foot:'EVERY POSITION GETS A TURN'},{head:'KNOW THE LAW',lines:['A GOAL?','The WHOLE ball','must cross','the WHOLE line.'],foot:'LAW 10'}],
  tactics:{head:'THE 4-3-3',sub:'Four defend · three link · three attack'},mural:{line:'PLAY FAIR · PLAY TOGETHER',sub:'DRIP FC STADIUM'},legends:'WALL OF LEGENDS',
  plates:[['THE KEEPER','Last line, first pass'],['THE DEFENDER','Wins it, plays it simple'],['THE PLAYMAKER','Head up, picks the pass'],['THE STRIKER','Finishes the move']],
+ west:{mural:'FROM THE BACK TO THE NET · PASS · MOVE · SCORE',players:"PLAYERS' ENTRANCE",grounds:'GROUNDS TEAM',kitroom:'KIT ROOM',station:'WEST BEACH STATION',blocks:['W1','W2','W3','W4'],keeper:'CROSSING KEEPER',stop:['STOP · LOOK','LISTEN'],ballstore:'BALL STORE'},
  fascia:{scarves:'SCARVES & SHIRTS',wagon:'THE PIE WAGON',tickets:'TICKETS',programmes:'PROGRAMMES',facepaint:'FACE PAINT',firstaid:'FIRST AID',lostballs:'LOST BALLS',windows:'TICKET WINDOWS · COLLECTIONS'},
 } as const;
 
@@ -130,7 +148,32 @@ export const STADIUM_APPROACH:MatchdayDef={id:'stadium-approach',density:.7,floo
 export const WEST_STEPS:MatchdayDef={id:'west-steps',density:.7,floor:-.06,box:[-286,-270,-32,-9],
  rows:[['welcome',-280.6,-12.4,-P/2],['mast',-283.7,-15.2,-P/2,0],['mast',-283.7,-21.8,-P/2,1],['flag',-281,-24.6,P,7.6,0],['bollard',-285,-15.8],['bollard',-285,-21.2],['pot',-283.6,-23.5,0,4,0],['bin',-279.6,-22.4,0,2,0],['tree',-281,-29.6,0,5.4,1],['bikes',-281.6,-27,P/2,2]],
  lines:[['bunting',-283.7,-15.2,-283.7,-21.8,3.4,0]]};
-export const COMIC_MATCHDAY:readonly MatchdayDef[]=[STADIUM_APPROACH,WEST_STEPS];
+/** The stadium's west side, seen from the railway (owner shot 275, Nov 28: "the stadium walls doesn't look right"). The terrace's
+ *  retaining wall (westTerrain.ts: built ashlar in the comic look, buttresses at COMIC_WEST_BUTTRESS_Z) runs along x -289 from z -82 to
+ *  18.5, then round the south-west corner (centre -244, 18.5, radius 45). Dressed bay by bay between the buttresses: north of the
+ *  station (block W1, ivy, posters, the way to the trains), behind the platform (the players' entrance, the club mural), south of the
+ *  stair, the wall the train's front camera sees at West Beach (the long mural of a move from the back to the net, the grounds team's
+ *  door, block W3), and the corner (the ball store, posters, ivy). The strip to the track: the groundsman's yard (barrow, line marker,
+ *  cones), a gravel path, a fence with a STOP · LOOK · LISTEN board, the crossing keeper's hut, lamps, a fingerpost. The platform, the
+ *  station house, the stair's foot and the west trail to the crossing stay clear (tests/comic-matchday.cjs). */
+const WX=-289.02,WY=-P/2,arc=(kit:MatchdayKitName,deg:number,a?:number,b?:number,out=.02):MatchdayRow=>{const f=deg*P/180,r=45+out;return [kit,+(-244-r*Math.cos(f)).toFixed(2),+(18.5+r*Math.sin(f)).toFixed(2),+Math.atan2(-Math.cos(f),Math.sin(f)).toFixed(4),a,b];};
+export const WEST_WALL:MatchdayDef={id:'west-wall',density:.7,floor:0,wallY:.75,late:true,box:[-303,-262,-84,52],
+ rows:[
+  // --- north of the station (the bank stands 1.2 m against the wall)
+  ['block',WX,-76.5,WY,0,1],['bed',WX,-76.5,WY,5.6],['ivy',WX,-67.5,WY,3.2,2.3],['lampHung',WX,-67.5,WY],['posterHung',WX,-59.4,WY,0,1],['posterHung',WX,-57.6,WY,2,0],['bed',WX,-58.5,WY,4.6],['station',WX,-49.5,WY,1],['pipe',WX,-46.1,WY,3.95],
+  ['lamp',-294.6,-70,P/2,2,3],['bikes',-292.4,-50.6,P/2,2],
+  // --- behind the platform (level ground, the wall 4 m): the players' entrance, the club mural, block W2
+  ['players',WX,-40.5,WY],['lampHung',WX,-43.5,WY],['lampHung',WX,-37.5,WY],['mural',WX,-31.5,WY,7.2,2.4],['block',WX,-25.05,WY,1,1],
+  // --- south of the stair: what the train's front camera sees at West Beach
+  ['westMural',WX,-1.5,WY,14,2.0],['lampHung',WX,-5.2,WY],['lampHung',WX,2.2,WY],['bed',WX,-5.4,WY,5.6],['bed',WX,2.6,WY,5.2],
+  ['station',WX,10.1,WY,-1],['door',WX,13,WY,0],['block',WX,15,WY,2,0],['pipe',WX,17.45,WY,3.35],
+  // --- the groundsman's yard, the gravel path, the fence and the keeper's hut
+  ['barrow',-292.4,10.4,.6],['cones',-292.3,14.9,-P/2,3],['marker',-296.6,17.4,P],['gravel',-298.0,15.6,P/2+.04,1.6,9],['gravel',-297.3,24.5,P/2+.1,1.6,9],['gravel',-296.0,33.3,P/2+.17,1.6,9],
+  ['fence',-300.7,15.4,1.65,8,0],['fence',-299.8,24.2,1.69,8,1],['fence',-298.4,33,1.76,8,0],['hut',-300.4,8.7,P],['post',-294.9,5.9,.4],['lamp',-296.1,21.4,P/2,1,0],['bin',-294.2,8.4,0,1,0],
+  // --- the south-west corner
+  arc('ballstore',2.9),arc('ivy',7.4,2.6,2.3),arc('posterHung',14.8,1,1),arc('posterHung',17,3,0),arc('block',19.6,3,0),arc('pipe',25,3.0),arc('ivy',29,3,1.9),
+ ]};
+export const COMIC_MATCHDAY:readonly MatchdayDef[]=[STADIUM_APPROACH,WEST_STEPS,WEST_WALL];
 
 /** Draws the matchday signs atlas (our own wording; the signs teach). Canvas calls kept to the plain 2D set. */
 export function drawMatchdaySigns(ctx:CanvasRenderingContext2D){const A=M.MATCH_ATLAS,W=MATCHDAY_WORDS,TEAL=C.teal,GOLD=C.gold,CREAM='#fdfaf0',INK='#2c2433',RED=C.red;
@@ -159,6 +202,17 @@ export function drawMatchdaySigns(ctx:CanvasRenderingContext2D){const A=M.MATCH_
  const fas:[readonly number[],string,string,string][]=[[A.scarves,W.fascia.scarves,TEAL,CREAM],[A.wagon,W.fascia.wagon,TEAL,GOLD],[A.tickets,W.fascia.tickets,TEAL,GOLD],[A.programmes,W.fascia.programmes,TEAL,CREAM],[A.facepaint,W.fascia.facepaint,TEAL,'#f7b9cc'],
   [A.firstaid,W.fascia.firstaid,'#2f9a5a',CREAM],[A.lostballs,W.fascia.lostballs,TEAL,GOLD],[A.windows,W.fascia.windows,TEAL,CREAM]];
  for(const [r,t,bg,ink] of fas){const [x,y,w,h]=r;ground(r,bg);text(t,x+w/2,y+h/2+1,w-22,34,ink);}
+ {const V=W.west,arrow=(x:number,y:number,dir:number,col:string)=>{ctx.fillStyle=col;ctx.fillRect(x-22,y-5,44,10);ctx.beginPath();ctx.moveTo(x+dir*34,y);ctx.lineTo(x+dir*12,y-17);ctx.lineTo(x+dir*12,y+17);ctx.fill();};
+  {const [x,y,w,h]=A.westmural;ground(A.westmural,TEAL);text(V.mural,x+w/2,y+h/2+2,w-60,40,GOLD,ital);}
+  {const [x,y,w,h]=A.players;ground(A.players,TEAL);text(V.players,x+w/2,y+h/2+2,w-30,40,GOLD,ital);}
+  {const [x,y,w,h]=A.grounds;ground(A.grounds,TEAL);text(V.grounds,x+w/2,y+h/2+2,w-24,34,CREAM);}
+  {const [x,y,w,h]=A.kitroom;ground(A.kitroom,TEAL);text(V.kitroom,x+w/2,y+h/2+2,w-24,34,CREAM);}
+  {const [x,y,w,h]=A.tostation;ground(A.tostation,TEAL);arrow(x+44,y+h/2,-1,GOLD);text(V.station,x+w/2+34,y+h/2+2,w-110,34,CREAM);}
+  {const [x,y,w,h]=A.tostation2;ground(A.tostation2,TEAL);arrow(x+w-44,y+h/2,1,GOLD);text(V.station,x+w/2-34,y+h/2+2,w-110,34,CREAM);}
+  [A.block1,A.block2,A.block3,A.block4].forEach((r,i)=>{const [x,y,w,h]=r;ground(r,CREAM);text(V.blocks[i],x+w/2,y+h/2+3,w-16,58,TEAL,ital);});
+  {const [x,y,w,h]=A.keeper;ground(A.keeper,TEAL);text(V.keeper,x+w/2,y+h/2+2,w-20,26,GOLD);}
+  {const [x,y,w,h]=A.stoplook;ground(A.stoplook,RED);text(V.stop[0],x+w/2,y+22,w-16,26,CREAM);text(V.stop[1],x+w/2,y+52,w-16,26,CREAM);void h;}
+  {const [x,y,w,h]=A.ballstore;ground(A.ballstore,TEAL);text(V.ballstore,x+w/2,y+h/2+2,w-12,22,GOLD);}}
  const plates=[A.plate1,A.plate2,A.plate3,A.plate4];W.plates.forEach((p,i)=>{const [x,y,w,h]=plates[i];ground(plates[i],INK);text(p[0],x+w/2,y+15,w-14,18,GOLD);text(p[1],x+w/2,y+35,w-14,13,CREAM);void h;});
 }
 
@@ -170,15 +224,15 @@ export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Materi
  const lift=(x:number,z:number)=>elevBuild.active?regionLift(x,z):0;
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
- const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
+ const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false,hung=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
   const body=place(p.body,x,y,z,yaw,fade,flat);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
   if(p.noLand)body.userData.noLanding=p.noLand.map(([dx,dz,w,dd,f0,f1])=>{const [ox,oz]=at(dx,dz);return [ox-x,oz-z,w*Math.abs(c)+dd*Math.abs(s),w*Math.abs(s)+dd*Math.abs(c),f0,f1];});
   for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz);t.obstacles.push({x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)});solids++;}
-  for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,up+y+.03,g.r,g.halo??0);spots++;}
+  for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,hung?lift(gx,gz)+d.floor+.04:up+y+.03,g.r,g.halo??0);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=M.MATCH_ATLAS[q.r],A=M.MATCH_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(MATCHDAY_TIER[row[0]]<=density){rows++;drop(matchdayProp(row),row[1],floorAt(d,row[1]),row[2],row[3]??0,MATCHDAY_FAR_FADE.has(row[0]),MATCHDAY_NO_SHADOW.has(row[0]));}
+ for(const row of d.rows)if(MATCHDAY_TIER[row[0]]<=density){rows++;const hung=d.wallY!==undefined&&MATCHDAY_HUNG.has(row[0]);drop(matchdayProp(row),row[1],hung?d.wallY!-lift(row[1],row[2]):floorAt(d,row[1]),row[2],row[3]??0,MATCHDAY_FAR_FADE.has(row[0]),MATCHDAY_NO_SHADOW.has(row[0]),hung);}
  if(density>=MATCHDAY_LINES_TIER)for(const [kind,x0,z0,x1,z1,y,set=0] of d.lines??[]){const f0=floorAt(d,x0),to=[x1-x0,lift(x1,z1)+floorAt(d,x1)-lift(x0,z0)-f0,z1-z0] as const,s=seedAt(x0+x1,z0+z1);
   drop(shared(kind==='bunting'?Z.buntingLine(s,to,.42,set):Z.bulbString(s,to,.38,y,set===0)),x0,f0+y,z0,0);}
  let signs:T.Mesh|null=null;
@@ -186,10 +240,12 @@ export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Materi
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
 
 /** Every matchday place (world.ts, comic look only). One atlas texture and one material for all the lettering. */
-export function dressMatchdayComic(t:BeachTools){let sign:{material:T.Material}|null=null;
+const SIGN_OF=new WeakMap<object,{material:T.Material}>();
+/** `late`: the places flagged `late` (world.ts calls this again after the west park), lettered from the first call's atlas. */
+export function dressMatchdayComic(t:BeachTools,late=false){let sign:{material:T.Material}|null=late?SIGN_OF.get(t.town)??null:null;
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('matchday');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
- if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=M.MATCH_ATLAS.w;canvas.height=M.MATCH_ATLAS.h;const ctx=canvas.getContext('2d');
+ if(!late&&typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=M.MATCH_ATLAS.w;canvas.height=M.MATCH_ATLAS.h;const ctx=canvas.getContext('2d');
   if(ctx){drawMatchdaySigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
-   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-matchday-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
- return COMIC_MATCHDAY.map(d=>dressMatchday(t,d,sign,density??d.density));}
+   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-matchday-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};SIGN_OF.set(t.town,sign);}}
+ return COMIC_MATCHDAY.filter(d=>!!d.late===late).map(d=>dressMatchday(t,d,sign,density??d.density));}

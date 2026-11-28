@@ -20,11 +20,14 @@ import {KitBuilder,COMIC_PAINT as K,rnd,pick,football,bulb,awning,crate,planter,
 
 const PI=Math.PI,kb=()=>new KitBuilder();
 /** The matchday signs atlas (1024 x 1024, one texture and one material for every place): region = [x, y, w, h] in pixels. */
-export const MATCH_ATLAS={w:1024,h:1024,arch:[0,0,640,96],crest:[640,0,128,160],record:[768,0,256,160],welcome:[0,96,384,256],menu:[384,96,256,256],sizes:[640,160,384,192],
+export const MATCH_ATLAS={w:1024,h:1296,arch:[0,0,640,96],crest:[640,0,128,160],record:[768,0,256,160],welcome:[0,96,384,256],menu:[384,96,256,256],sizes:[640,160,384,192],
  law1:[0,352,160,208],law2:[160,352,160,208],law3:[320,352,160,208],law4:[480,352,160,208],pledge:[640,352,384,208],
  poster1:[0,560,160,224],poster2:[160,560,160,224],poster3:[320,560,160,224],poster4:[480,560,160,224],tactics:[640,560,384,64],mural:[640,624,384,96],legends:[640,720,384,64],
  scarves:[0,784,384,60],wagon:[384,784,384,60],tickets:[768,784,256,60],programmes:[0,844,320,60],facepaint:[320,844,256,60],firstaid:[576,844,224,60],lostballs:[800,844,224,60],
- plate1:[0,904,256,48],plate2:[256,904,256,48],plate3:[512,904,256,48],plate4:[768,904,256,48],windows:[0,952,384,56]} as const;
+ plate1:[0,904,256,48],plate2:[256,904,256,48],plate3:[512,904,256,48],plate4:[768,904,256,48],windows:[0,952,384,56],
+ // the west side (the railway face, Nov 28): rows under the first 1024 px (the canvas is 1024 x 1296)
+ westmural:[0,1024,1024,72],players:[0,1096,448,64],grounds:[448,1096,288,64],kitroom:[736,1096,288,64],tostation:[0,1160,448,64],tostation2:[448,1160,448,64],
+ block1:[0,1224,128,72],block2:[128,1224,128,72],block3:[256,1224,128,72],block4:[384,1224,128,72],keeper:[512,1224,256,72],stoplook:[768,1224,256,72],ballstore:[896,1160,128,64]} as const;
 export type MatchRegion=Exclude<keyof typeof MATCH_ATLAS,'w'|'h'>;
 /** A lettering quad in the prop's frame: centre, size, yaw (its face looks along (sin yaw, cos yaw)). */
 export type MatchSign={r:MatchRegion;w:number;h:number;x:number;y:number;z:number;yaw?:number;tilt?:number};
@@ -324,3 +327,121 @@ export function wallLamp(seed:number):MatchProp{const b=kb(),g=kb(),c=seed&1?C.g
 export function gateTurnstile(seed:number):MatchProp{const b=kb(),g=kb();b.kit(turnstile(C.teal,K.metal),0,0,0);
  b.box(.07,2.3,.07,C.teal,-.42,1.15,-.1).box(1.0,.08,.7,C.teal,0,2.32,.12).box(1.04,.05,.74,C.gold,0,2.38,.12);g.box(.7,.04,.1,C.lit,.05,2.27,.3);void seed;
  return {body:b.done(),glow:g.done(),spots:[{x:0,y:2.2,z:.5,r:1.8}]};}
+
+// ---------------------------------------------------------------------------------------------------------------- the west side (railway face)
+// Nov 28 2026 (owner shot 275: the stadium's west retaining wall from the train was bare). Wall pieces here are either HUNG (origin =
+// a fixed height on the wall, comicMatchdayDress.ts `wallY`: the bank at the wall's foot rises and falls 1 m along it) or stand on the
+// ground at the wall's foot (doors, beds, ivy, the ball store). Face at z 0, front +z, like the pieces above.
+const IVY=['#4f7f4a','#6a9a55','#3f6b44','#86ad62'] as const,SOIL='#5a4a3c',DOORD='#1b3a37';
+/** A two-tone ball in 20 triangles (the ball store's shelves, the yard). */
+const miniBall=(b:KitBuilder,r:number,dark:string,x:number,y:number,z:number,turn=0)=>b.add(new T.IcosahedronGeometry(r,0),(_x:number,yy:number)=>Math.abs(yy)>r*.4?dark:K.white,x,y,z,turn*.7,turn);
+/** The long mural (hung): the move from the back to the net. Keeper, defender, playmaker, striker (our beans, `BEAN_POSES`), the
+ *  ball's path dotted from one to the next, the goal with the ball in the net, a lettered band along the top. */
+export function westMural(seed:number,w=14,h=2.0):MatchProp{const b=kb(),y0=.7,cy=y0+h/2,z=.05,o=Math.floor(rnd(seed,1)*3),gx=w/2-1.55,gy=y0+.5;
+ b.box(w+.26,h+.26,.04,C.gold,0,cy,.02);bandsX(b,w,h,.03,Math.round(w/1.75)*2,C.tealL,'#5a9d92',0,cy,.04);bandsX(b,w,.5,.034,Math.round(w/.7),C.pitch,C.pitchL,0,y0+.25,.041);
+ b.box(w,.44,.036,C.teal,0,y0+h-.22,.042).box(w,.05,.05,C.gold,0,y0+h-.46,z);
+ const xs=[-w/2+1.2,-w/2+4.0,-w/2+6.9,-w/2+9.8],poses=[BEAN_POSES.keeper,BEAN_POSES.defender,BEAN_POSES.playmaker,BEAN_POSES.striker],sets=[[K.yellow,K.navy],[C.cream,C.gold],[C.gold,C.teal],[C.cream,C.red]] as const;
+ xs.forEach((x,i)=>{const [c1,c2]=sets[i?1+(i-1+o)%3:0];beanSil(b,x,y0+.98,z+.012,1.2,c1,c2,poses[i],i===3?K.white:null);
+  const x1=i<3?xs[i+1]-.55:gx-.2;for(let k=1;k<=5;k++){const u=k/6;dot(b,.055,K.white,x+.6+(x1-x-.6)*u,y0+.52+Math.sin(u*PI)*(i%2?.62:.4),z+.014,6);}});
+ for(const sx of [-.95,.95])b.box(.09,1.2,.03,K.white,gx+sx,gy+.6,z);b.box(1.99,.09,.03,K.white,gx,gy+1.2,z);
+ for(let k=1;k<6;k++)rect(b,.022,1.15,C.cream,gx-.95+k*.317,gy+.6,z+.008);for(let k=1;k<4;k++)rect(b,1.85,.022,C.cream,gx,gy+k*.3,z+.008);
+ dot(b,.15,K.white,gx+.4,gy+.72,z+.016,10);dot(b,.06,K.ink,gx+.4,gy+.72,z+.02,5);
+ for(const sx of [-1,1]){up(b,dropPts(.13,sx*(w/2-.42),y0+h-.3),K.white,0,0,z+.012);}
+ return {body:b.done(),signs:[{r:'westmural',w:5.4,h:.38,x:0,y:y0+h-.22,z:z+.03}]};}
+/** A block number painted on the wall (hung): a cream panel in a teal rim lettered W1 to W4, an arrow bar under it (dir -1 / 0 / 1). */
+export function blockNumber(seed:number,n=0,dir=0):MatchProp{const b=kb(),y=1.95;b.box(1.5,1.0,.04,C.teal,0,y,.02).box(1.36,.86,.02,C.cream,0,y,.045);void seed;
+ if(dir){b.box(1.5,.3,.04,C.gold,0,y-.72,.02);rect(b,.7,.08,C.teal,-dir*.1,y-.72,.045);up(b,[[dir*.5,y-.72],[dir*.24,y-.6],[dir*.24,y-.84]],C.teal,0,0,.045);}
+ return {body:b.done(),signs:[{r:(['block1','block2','block3','block4'] as const)[n%4],w:1.3,h:.73,x:0,y,z:.062}]};}
+/** The way to the trains (hung): a long teal board in a gold rim with a little tram at one end. dir -1: the arrow points along -x. */
+export function stationSign(seed:number,dir=-1):MatchProp{const b=kb(),y=1.75,tx=-dir*1.5;b.box(3.5,.62,.04,C.gold,0,y,.02).box(3.38,.5,.02,C.teal,0,y,.045);void seed;
+ b.box(.5,.26,.02,C.cream,tx,y+.02,.06).box(.5,.07,.022,C.red,tx,y-.07,.062).box(.1,.1,.022,C.teal,tx-.12,y+.06,.064).box(.1,.1,.022,C.teal,tx+.12,y+.06,.064);dot(b,.045,K.ink,tx-.14,y-.14,.066,6);dot(b,.045,K.ink,tx+.14,y-.14,.066,6);
+ return {body:b.done(),signs:[{r:dir<0?'tostation':'tostation2',w:2.5,h:.357,x:dir*.4,y,z:.062}]};}
+/** A service door in the wall (stands on the ground): stone surround and lintel, a panelled door with a vent and a kick plate, a
+ *  name board, a lit bulkhead lamp, a step, a broom and a bucket. k 0: the grounds team (teal), 1: the kit room (red). */
+export function serviceDoor(seed:number,k=0):MatchProp{const b=kb(),g=kb(),c=k%2?C.red:C.teal,cd=k%2?C.redD:DOORD;void seed;
+ b.box(1.62,2.42,.1,C.stone,0,1.21,.05).box(1.8,.2,.17,C.stoneD,0,2.5,.085).box(1.3,2.16,.03,C.ink,0,1.08,.105).box(1.14,2.02,.04,c,0,1.03,.125);
+ b.box(.42,.7,.02,cd,-.27,1.52,.15).box(.42,.7,.02,cd,.27,1.52,.15).box(.96,.5,.02,cd,0,.66,.15).box(1.14,.2,.02,K.metal,0,.14,.15).box(.05,.22,.07,C.gold,.44,1.07,.17).box(1.72,.16,.62,C.stoneD,0,.04,.31);
+ for(let i=0;i<3;i++)b.box(.7,.03,.02,C.ink,0,.55+i*.09,.165);
+ b.box(1.26,.32,.05,C.teal,0,2.8,.03).box(.3,.12,.16,C.ink,0,3.07,.08);g.box(.24,.1,.1,C.lit,0,3.0,.13);
+ b.beam([1.02,0,.34],[.94,1.5,.08],.035,.035,K.woodL).box(.3,.1,.08,K.woodD,1.02,.05,.36).cyl(.15,.12,.28,k%2?K.sea:K.orange,-1.05,.14,.4,8);
+ return {body:b.done(),glow:g.done(),signs:[{r:k%2?'kitroom':'grounds',w:1.17,h:.26,x:0,y:2.8,z:.06}],spots:[{x:0,y:2.9,z:.8,r:2.5,halo:.35}]};}
+/** The players' entrance (stands on the ground): double doors with lit glass in teal panelling between gold pilasters, a canopy on
+ *  struts with a striped valance and two lit lanterns, the name fascia, a stud mat, a boot brush, a ball, two glazed pots. */
+export function playersEntrance(seed:number):MatchProp{const b=kb(),g=kb(),W=3.2;
+ b.box(W+.5,2.75,.12,C.stone,0,1.375,.06).box(W+.1,2.5,.04,C.teal,0,1.25,.13);
+ for(const s of [-1,1]){b.box(1.05,2.1,.04,DOORD,s*.56,1.07,.16);g.box(.62,.8,.03,C.lit,s*.56,1.5,.185);for(const q of [-1,0,1])b.box(.03,.8,.02,C.ink,s*.56+q*.2,1.5,.205);
+  b.box(.8,.5,.02,C.tealL,s*.56,.5,.185).box(.05,.5,.07,C.gold,s*.12,1.05,.21).box(.14,2.3,.14,C.gold,s*(W/2+.02),1.15,.2).cyl(.3,.22,.5,s<0?C.blue:C.red,s*(W/2+.6),.25,.6,8).cyl(.33,.3,.07,C.gold,s*(W/2+.6),.52,.6,8).add(new T.IcosahedronGeometry(.36,0).scale(1,1.15,1),IVY[s<0?0:1],s*(W/2+.6),.95,.6,0,seed+s);
+  b.beam([s*(W/2+.2),1.85,.12],[s*(W/2+.2),2.66,1.3],.06,.06,C.ink).box(.04,.25,.04,C.ink,s*1.1,2.55,1.0);g.box(.16,.2,.16,C.lit,s*1.1,2.36,1.0);}
+ b.box(W+.7,.1,1.5,C.teal,0,2.72,.75).box(W+.8,.06,1.6,C.gold,0,2.8,.78);bandsX(b,W+.7,.26,.03,13,C.cream,C.teal,0,2.56,1.5);
+ b.box(W-.2,.5,.06,C.teal,0,3.15,.04).box(W-.1,.05,.1,C.gold,0,3.42,.05).box(W-.1,.05,.1,C.gold,0,2.9,.05);
+ b.box(2.2,.07,.9,SOIL,0,.03,.95).box(.5,.2,.2,K.woodD,W/2+.1,.1,1.25);miniBall(b,.12,C.teal,-W/2-.1,.14,1.3,1);
+ return {body:b.done(),glow:g.done(),signs:[{r:'players',w:2.9,h:.414,x:0,y:3.15,z:.075}],spots:[{x:0,y:2.3,z:1.3,r:3.4,halo:.5}],solid:[[-W/2-.6,.6,.6,.6],[W/2+.6,.6,.6,.6]]};}
+/** Ivy on the wall (grows from the ground): three stems and chunky leaves, thinning upward. */
+export function wallIvy(seed:number,w=2.6,h=2.4):MatchProp{const b=kb(),n=Math.round(w*h*1.9);
+ for(let s=0;s<3;s++){const x=(s-1)*w*.3+(rnd(seed,s)-.5)*.3;b.beam([x,0,.04],[x+(rnd(seed,s+5)-.5)*.6,h*(.6+.3*rnd(seed,s+9)),.04],.06,.04,SOIL);}
+ // leaf masses (flattened clumps, three greens), wide at the foot and thinning to a few shoots at the top, each with two leaves breaking its edge
+ for(let i=0;i<n;i++){const v=Math.pow((i+.5)/n,1.25),u=rnd(seed,20+i),y=.25+v*(h-.4),x=(u-.5)*w*(1-.55*v),r=.3-.11*v+.07*rnd(seed,60+i),c=IVY[(i+Math.floor(rnd(seed,90+i)*3))%4];
+  b.add(new T.OctahedronGeometry(r,1).scale(1.3-.5*rnd(seed,70+i),.75+.5*rnd(seed,80+i),.2),c,x,y,.08+.02*(i%3),0,0,rnd(seed,120+i)*3);
+  for(let k=0;k<1;k++)b.leaf(.3,.2,IVY[(i+k+1)%4],x+(k?r*.7:-r*.6),y+(k?.5:-.3)*r,.1,-1.35,PI+(k?-1.1:1.2)+(rnd(seed,180+i+k)-.5)*.6);}
+ return {body:b.done()};}
+/** A planting bed at the wall's foot (on the ground): a timber kerb, soil, clipped ball bushes, grasses and flowers by seed. */
+export function wallBed(seed:number,w=3):MatchProp{const b=kb(),d=.85,n=Math.max(2,Math.round(w/.78));
+ b.box(w,.4,.07,K.woodD,0,.08,d).box(.07,.4,d,K.woodD,-w/2,.08,d/2).box(.07,.4,d,K.woodD,w/2,.08,d/2).box(w-.1,.34,d-.06,SOIL,0,.07,d/2);
+ for(let i=0;i<n;i++){const x=-w/2+.32+(w-.64)*i/(n-1),kind=Math.floor(rnd(seed,i)*3),z=.34+rnd(seed,i+30)*.22;
+  if(kind===0)b.add(new T.IcosahedronGeometry(.27+.1*rnd(seed,i+60),0).scale(1,.82,1),IVY[i%4],x,.46,z,0,i);
+  else if(kind===1)for(let k=0;k<5;k++)b.leaf(.52,.13,IVY[(i+k)%4],x,.22,z,1.0+.3*rnd(seed,i*7+k),k*1.26+i);
+  else for(let k=0;k<3;k++){const a=k*2.1+i,px=x+Math.cos(a)*.15,pz=z+Math.sin(a)*.1;b.leaf(.44,.07,IVY[0],px,.24,pz,1.5,a).add(new T.OctahedronGeometry(.1,0),[K.yellow,K.pink,K.white,K.coral][(i+k)%4],px,.68,pz);}}
+ return {body:b.done()};}
+/** The ball store (a lean-to against the wall, on the ground): a slab, teal posts, slatted sides, three shelves of balls behind a
+ *  rail door with a padlock, a sloped roof with a gold edge, its name board. */
+export function ballStore(seed:number):MatchProp{const b=kb(),W=2.2,D=.95,H=1.9,darks=[K.ink,C.red,K.navy,C.teal,K.orange],o=Math.floor(rnd(seed,1)*5);
+ b.box(W+.1,.14,D+.1,C.stoneD,0,.03,D/2).box(W,H,.04,K.woodD,0,H/2,.03);
+ for(const s of [-1,1]){for(const z of [.06,D-.06])b.box(.08,H,.08,C.teal,s*(W/2-.04),H/2,z);for(let k=0;k<5;k++)b.box(.03,.14,D-.16,K.woodL,s*(W/2-.04),.3+k*.34,D/2);}
+ ([[.14,5,.16],[.74,5,.16],[1.34,4,.13]] as const).forEach(([y,n,r],q)=>{b.box(W-.12,.05,D-.1,K.wood,0,y,D/2);for(let i=0;i<n;i++)miniBall(b,r,darks[(i+q*2+o)%5],-W/2+.32+i*(W-.64)/(n-1),y+.03+r,D/2+(i%2?.1:-.08),i+q);});
+ for(const y of [.1,H-.06])b.box(W-.1,.05,.04,C.teal,0,y,D-.04);b.box(.05,H-.1,.04,C.teal,0,H/2,D-.04).box(.1,.14,.05,C.gold,.1,.95,D-.01);
+ b.box(W+.3,.07,D+.4,C.teal,0,H+.13,D/2+.08,.16).box(W+.3,.06,.06,C.gold,0,H+.01,D+.27).box(1.3,.34,.05,C.teal,0,H+.52,.04);
+ return {body:b.done(),signs:[{r:'ballstore',w:1.2,h:.3,x:0,y:H+.52,z:.07}],solid:[[0,D/2,W,D]]};}
+/** The groundsman's wheelbarrow: a tray of sand on one wheel, a rake and a fork standing in it, a sack of seed, a watering can. */
+export function groundsBarrow(seed:number):MatchProp{const b=kb(),c=seed&1?C.teal:C.red;
+ b.box(.72,.3,1.0,c,0,.62,0,-.08).box(.78,.04,1.06,C.gold,0,.78,0,-.08).box(.6,.1,.86,'#d8c79a',0,.73,0,-.08).add(new T.CylinderGeometry(.2,.2,.1,10),K.ink,0,.2,.62,0,0,PI/2);
+ for(const s of [-1,1])b.beam([s*.3,.62,-.5],[s*.34,.74,-1.15],.04,.04,K.woodL).beam([s*.28,.5,-.3],[s*.28,0,-.38],.04,.04,K.ink).beam([s*.2,.5,.3],[s*.06,.2,.62],.04,.04,K.ink);
+ b.beam([.15,.7,-.1],[.5,1.75,.25],.035,.035,K.woodL).box(.4,.04,.04,K.ink,.5,1.75,.25).beam([-.2,.7,.1],[-.5,1.6,-.2],.035,.035,K.wood);for(let k=0;k<4;k++)b.box(.025,.14,.025,K.ink,.35+k*.1,1.68,.25);
+ b.box(.5,.26,.34,'#d9c9a3',.85,.13,.2,0,.4).box(.2,.1,.05,C.pitch,.92,.2,.36,0,.4).cyl(.14,.14,.28,K.metal,-.85,.14,.3,8).beam([-.85,.2,.4],[-.85,.36,.68],.05,.05,K.metal);
+ return {body:b.done(),solid:[[0,-.1,.9,1.5]]};}
+/** The line-marking machine: a white hopper with a red lid on four wheels, its handle, the white line it has just painted between
+ *  two pegs and a string, a tin of paint. The line runs along -z. */
+export function lineMarker(seed:number):MatchProp{const b=kb();void seed;
+ b.box(.4,.34,.5,K.white,0,.42,0).box(.44,.05,.54,C.red,0,.61,0).box(.3,.1,.3,C.red,0,.2,0).box(.48,.04,.04,K.ink,0,1.0,.75);
+ for(const s of [-1,1]){for(const z of [-.22,.22])b.add(new T.CylinderGeometry(.11,.11,.05,8),K.ink,s*.24,.11,z,0,0,PI/2);b.beam([s*.17,.5,.22],[s*.2,1.0,.75],.035,.035,K.metal);}
+ layRect(b,.12,3.2,K.white,0,-1.85,.025);for(const z of [-3.6,.5])b.box(.05,.34,.05,K.woodL,.36,.17,z);b.beam([.36,.3,-3.6],[.36,.3,.5],.02,.02,C.cream).cyl(.1,.1,.2,K.metal,-.5,.1,-.3,8).cyl(.1,.1,.02,K.white,-.5,.21,-.3,8);
+ return {body:b.done(),solid:[[0,0,.6,.7]]};}
+/** Training kit left out: stacks of cones (n), a row of disc markers, three slalom poles in a base. */
+export function coneStack(seed:number,n=3):MatchProp{const b=kb(),cols=[K.orange,K.yellow,C.red,C.blue],o=Math.floor(rnd(seed,9)*4);
+ for(let i=0;i<n;i++){const x=(i-(n-1)/2)*.5,z=(rnd(seed,i)-.5)*.3,c=cols[(i+o)%4],k=1+Math.floor(rnd(seed,i+3)*3);b.box(.34,.03,.34,c,x,.015,z);for(let j=0;j<k;j++)b.cyl(.035,.14,.34,j%2?K.white:c,x,.19+j*.1,z,6);}
+ for(let i=0;i<4;i++)b.cyl(.09,.13,.05,cols[(i+o+1)%4],-.42+i*.28,.025,.62,6);
+ for(let i=0;i<3;i++)b.cyl(.022,.022,1.5,i%2?K.yellow:C.red,n*.25+.45+i*.12,.75,-.1+i*.05,4);b.box(.5,.08,.3,K.ink,n*.25+.57,.04,-.05);
+ return {body:b.done(),solid:[[0,0,n*.5+.2,.5]]};}
+/** A low post-and-rail fence along the line (len along x; posts collide, rails do not): teal posts with gold caps, two cream rails,
+ *  and with `board` a red "STOP · LOOK · LISTEN" board on its +z face. */
+export function trackFence(seed:number,len=8,board=0):MatchProp{const b=kb(),n=Math.max(1,Math.round(len/2)),solid:[number,number,number,number][]=[];void seed;
+ for(let i=0;i<=n;i++){const x=-len/2+i*len/n;b.box(.11,1.0,.11,C.teal,x,.5,0).box(.15,.05,.15,C.gold,x,1.02,0);solid.push([x,0,.2,.2]);}
+ for(const y of [.82,.46])b.box(len,.07,.05,C.cream,0,y,0);if(board)b.box(1.5,.46,.05,C.red,0,.66,.05);
+ return {body:b.done(),signs:board?[{r:'stoplook',w:1.4,h:.394,x:0,y:.66,z:.08}]:undefined,solid};}
+/** The crossing keeper's hut: boarded walls on a teal dado, a pitched red roof with a gold ridge, a door, a lit window with a
+ *  flower box, the name board, a stovepipe, a hand lantern on a hook and the keeper's red and green flags by the door. */
+export function keeperHut(seed:number):MatchProp{const b=kb(),g=kb(),W=1.9,D=1.7,H=2.1,f=D/2;void seed;
+ b.box(W+.2,.14,D+.2,C.stoneD,0,.05,0);bandsX(b,W,H,D,8,C.cream,'#e7dfca',0,H/2+.1,0);b.box(W+.06,.5,D+.06,C.teal,0,.37,0);
+ for(const s of [-1,1]){b.box(W+.5,.07,D*.78,'#a3423a',0,H+.5,s*D*.31,s*.62);up(b,[[-D/2,H+.1],[D/2,H+.1],[0,H+.74]],C.cream,s*W/2,0,0,s*PI/2);}
+ b.box(W+.5,.08,.1,C.gold,0,H+.78,0).cyl(.07,.07,.7,K.ink,.6,H+.75,-.35,6).cyl(.11,.09,.06,K.ink,.6,H+1.12,-.35,6);
+ b.box(.72,1.7,.05,C.teal,-.45,.97,f+.01).box(.5,.6,.02,DOORD,-.45,1.35,f+.04).box(.5,.5,.02,DOORD,-.45,.6,f+.04).box(.05,.14,.06,C.gold,-.17,1.0,f+.05);
+ g.box(.6,.6,.03,C.lit,.45,1.4,f+.02);b.box(.7,.06,.06,C.teal,.45,1.73,f+.03).box(.7,.06,.06,C.teal,.45,1.07,f+.03).box(.04,.6,.04,C.teal,.45,1.4,f+.045).box(.6,.04,.04,C.teal,.45,1.4,f+.045);
+ b.box(.72,.14,.18,K.woodD,.45,.96,f+.1);for(let k=0;k<4;k++)b.add(new T.OctahedronGeometry(.08,0),[K.pink,K.yellow,K.coral,K.white][k],.2+k*.17,1.1,f+.1);
+ b.box(1.36,.4,.05,C.teal,0,1.98,f+.03).beam([-.9,1.6,f+.02],[-.9,1.66,f+.3],.03,.03,K.ink);g.box(.12,.16,.12,C.lit,-.9,1.5,f+.3);
+ for(const [x,c] of [[.98,C.red],[1.12,'#2f9a5a']] as const){b.beam([x,0,f+.1],[x+.08,1.25,f+.2],.03,.03,K.woodL);rect(b,.3,.22,c,x+.22,1.1,f+.2);rect(b,.3,.22,c,x+.22,1.1,f+.19,0,PI);}
+  b.box(.66,.56,.03,DOORD,0,1.42,-f-.015).box(.74,.06,.05,C.teal,0,1.73,-f-.03).box(.74,.06,.05,C.teal,0,1.11,-f-.03).box(.04,.56,.04,C.teal,0,1.42,-f-.035);for(let k=0;k<3;k++)b.box(1.3,.16,.22,k%2?K.woodD:K.wood,-.1+k*.06,.2+k*.17,-f-.2);
+ return {body:b.done(),glow:g.done(),signs:[{r:'keeper',w:1.3,h:.366,x:0,y:1.98,z:f+.06}],spots:[{x:.45,y:1.3,z:f+1.3,r:2.3,halo:.3}],solid:[[0,0,W+.2,D+.2]]};}
+/** A gravel maintenance path (flat, level ground only; len along x): a pale bed between darker verges with stones in three tones. */
+export function gravelPath(seed:number,w=1.6,len=9,y=.02):MatchProp{const b=kb(),tones=['#b3a791','#ddd2bb','#9c917e','#c9b79c'];
+ layRect(b,len,w,'#b3a58c',0,0,y);layRect(b,len,w-.26,'#cbbfa6',0,0,y+.004);for(const z of [-.38,.38])layRect(b,len,.2,'#b9ac93',0,z,y+.007);
+ for(let i=0;i<Math.round(len*2.6);i++){const x=(rnd(seed,i)-.5)*(len-.2),z=(rnd(seed,i+50)-.5)*(w-.2),r=.05+.06*rnd(seed,i+90);b.add(new T.CircleGeometry(r,5),tones[i%4],x,y+.011,z,-PI/2,i);}
+ return {body:b.done()};}
