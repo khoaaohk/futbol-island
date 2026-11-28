@@ -16,7 +16,7 @@ const TRAIN_CUT_DRAW=17;
 import {trunkCollider,bushCollider,type Obstacle} from './simulation';
 import {INTERIOR_GRASS_COLOR} from './shoreline';
 import {surfOn} from './surfaceEdges';
-import {applyGroundTint} from '../graphics/groundTint';
+import {applyGroundTint} from '../graphics/groundTint';import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';
 import {stripePlan,stripedSlabGeometry} from '../graphics/pitchStripes';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {ORCHARD_OFF,planOrchard,orchardParts,orchardRig,roundTreeRig,palmRig,type TreeRig,type OrchardForm} from './summitOrchard';
@@ -398,7 +398,9 @@ export function buildSummitIsle(t:SummitTools){
   const TM=at(x+Math.cos(yaw)*lean*h/2,y+h/2,z+Math.sin(yaw)*lean*h/2,Math.sin(yaw)*lean,0,-Math.cos(yaw)*lean),TIP=new T.Vector3(0,h/2,0).applyMatrix4(TM);
   bake(piece,new T.CylinderGeometry(.11,.21,h,6),'#9d805b',TM);
   const tx=TIP.x,tz=TIP.z,ty=TIP.y;PALM_CROWNS.push({x,z,where:'summit',gap:0});
-  for(let k=0;k<6;k++){const a=k/6*Math.PI*2+i;bakeBox(piece,2.6,.06,.5,k%2?'#5b895e':'#3f7a4f',tx+Math.cos(a)*1.15,ty-.25,tz+Math.sin(a)*1.15,0,-a,-.42);}
+  // Comic look: the island's shared leaflet frond (comicPlants.ts palmFrond), scaled to this palm's 2.6 m crown: 6 fronds, 9 leaflets a side
+  if(comicOn())for(let k=0;k<6;k++){const f=palmFrond(k/6*Math.PI*2+i,0,i*31.7+k*17.3,false),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(f.positions,3));g.computeVertexNormals();bakeShaded(piece,g,k%2?'#5b895e':'#3f7a4f',new Float32Array(f.tint),at(tx,ty-.1,tz,0,0,0,.8,.8,.8));}
+  else for(let k=0;k<6;k++){const a=k/6*Math.PI*2+i;bakeBox(piece,2.6,.06,.5,k%2?'#5b895e':'#3f7a4f',tx+Math.cos(a)*1.15,ty-.25,tz+Math.sin(a)*1.15,0,-a,-.42);}
   bake(piece,new T.IcosahedronGeometry(.28,0),'#7a5a3a',at(tx,ty-.14,tz));// the knob covers the trunk's tip
   piece.tid=0;
   obstacles.push(trunkCollider(x,z,.21));assets.push({kind:'palm',x,z,w:.45,d:.45,visualW:5.5,visualD:5.5,canopyHeight:ty,baseY:y});SUMMIT_TREE_SITES.push({kind:'palm',x,z,y,size:h,seed:i,top:{x:tx,y:ty,z:tz},tid,rig:palmRig(x,z,y,{x:tx,y:ty,z:tz})});}
