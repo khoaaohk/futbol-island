@@ -31,7 +31,7 @@ ok('OFF: the ground / ocean sources hold the comic branches only behind defines 
  assert.deepEqual(L0.ISLAND_LIGHT_PRESETS.day,{sky:'#b4d3e3',upper:'#e1e8f1',lower:'#a7a68f',sun:'#fff7ee',hemi:1.5,direct:3.7,exposure:1},'the shipped day preset');});
 
 // ---- COMIC ----------------------------------------------------------------------------------------------------------------------
-global.window={location:{search:'?look=comic'},matchMedia:()=>({matches:true}),devicePixelRatio:3};
+global.window={location:{search:'?look=comic&sea=comic'},matchMedia:()=>({matches:true}),devicePixelRatio:3};
 const on=createLoader();on('lib/graphics/shadowEdgeFade.ts');
 const C=on('lib/graphics/comicLook.ts'),G=on('lib/graphics/groundTint.ts'),W=on('lib/graphics/waterSurface.ts'),L=on('lib/graphics/islandLighting.ts'),S=on('lib/graphics/comicSky.ts'),SD=on('lib/graphics/skyDome.ts');
 C.comicOn();// read once, cached; the stub window stays (comicOn() is false without one)
@@ -45,7 +45,7 @@ ok('comic: the chunk table carries the look (define, bands, wash, Lambert direct
 ok('comic budgets: ground, sea and sky cost less per pixel than the shipped programs',()=>{
  const rows=[];
  for(const kind of ['grass','path','asphalt']){const c=ground(G,kind,chunks).cost,a=live[kind];rows.push(`ground.${kind} live ${a.alu}/${a.tex} -> comic ${c.alu}/${c.tex}`);assert(c.alu<=a.alu+25,`${kind}: comic ALU ${c.alu} vs live ${a.alu} (+25 allowed for the bands / wash: the saving is the 4-tap shadow filter, counted as texture reads at run time)`);assert(c.tex<=a.tex);}
- const o=ocean(W,chunks);rows.push(`ocean (phone, near) live ${live.ocean.alu}/${live.ocean.tex} -> comic ${o.cost.alu}/${o.cost.tex}`);
+ const o=ocean(W,chunks);rows.push(`ocean draft (&sea=comic; rejected by the owner, the look ships the live water) live ${live.ocean.alu}/${live.ocean.tex} -> comic ${o.cost.alu}/${o.cost.tex}`);
  assert(/painted streaks/.test(o.source)&&!/float wp=sin\(vWaterXZ\.x\*\.024/.test(o.source),'the comic sea block replaced the live one');
  assert(o.cost.alu<live.ocean.alu*.75,`sea: comic ALU ${o.cost.alu} is not 25 % under ${live.ocean.alu}`);assert(o.cost.tex<live.ocean.tex,'sea: fewer texture reads (no ripple tile)');
  const sky=s=>P.programCost(s,{}),a=sky(SD.SKY_FRAG),b=sky(S.COMIC_SKY_FRAG);rows.push(`sky live ${a.alu}/${a.tex} -> comic ${b.alu}/${b.tex}`);

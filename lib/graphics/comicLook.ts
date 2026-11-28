@@ -199,6 +199,9 @@ export function islandSunOffset():readonly [number,number,number]{
 }
 /** `?look=comic&time=day|sunset|night`: a time-of-day preset for review (the settings offer Day = the golden-hour preset, and Night). */
 export function comicTimeOverride():'day'|'sunset'|'night'|null{if(!comicOn())return null;try{const t=new URLSearchParams(window.location.search).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
+/** `?look=comic&sea=comic`: the rejected flat-band sea draft (waterSurface.ts COMIC_OCEAN). Read once. */
+let seaFlag:boolean|null=null;
+export function comicSeaOn():boolean{if(seaFlag===null){try{seaFlag=new URLSearchParams(window.location.search).get('sea')==='comic';}catch{seaFlag=false;}}return seaFlag;}
 export function lowCamOn():boolean{return typeof window!=='undefined'&&qs().cam;}
 /**
  * `?cam=low`: a low, wide chase camera close behind the walker, for the DRAWN frame only (Town's own follow camera keeps its state:

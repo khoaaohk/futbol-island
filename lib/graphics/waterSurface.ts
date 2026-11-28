@@ -8,7 +8,7 @@ import {SWIM_FX} from './swimFx';
 import {gfxFlag} from './gfxFlags';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
 import {skyOn} from './skySwitch';
-import {comicOn} from './comicLook';
+import {comicOn,comicSeaOn} from './comicLook';
 /** The dive patch's blob test (diveSpots.ts diveBlobR, same formula): q < 1 inside; q > 1 past the widest reach skips the atan. */
 // Oct 20 2026 (user: "look more like the shore where it's see through", "blend in more on the edges"): the patch's look reaches past
 // the dive blob (q < 1, where Dive shows) and dissolves over a wide noise-broken band out to q = DIVE_SHOAL.fade, so the quick reject
@@ -398,7 +398,8 @@ const SKY_SEA_FAR=/* glsl */`
       gl_FragColor.rgb+=uSkyGlow*road*.32*sp;
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,hz*.5);}}`;
 /**
- * The comic look's sea (`?look=comic`, rollout stage 1, Nov 27 2026; owner: flat saturated blue / teal fields in depth bands, long
+ * REJECTED DRAFT (owner, Nov 27, shot 260: "the ocean looks terrible with no details"); only with `?look=comic&sea=comic`, kept as the
+ * starting point for the redesign (docs: ROLLOUT-1.md stage 2). The comic look's sea (rollout stage 1, Nov 27 2026; owner: flat saturated blue / teal fields in depth bands, long
  * painted highlight streaks that drift, a clean white foam line, a simple stylised sparkle, no reflections). It REPLACES the live
  * surface maths between the dive-shoal set-up and the swim rings in the ocean program (comicOcean below cuts the live block out):
  * no ripple-tile reads, no wind field, no swell trains, no light net, no GGX sun lobe. Kept: the shore field read, dive shoals / the
@@ -434,7 +435,7 @@ const COMIC_OCEAN=(rings:boolean)=>{const C=COMIC_SEA,v=(a:readonly number[])=>`
 function comicOcean(src:string,rings:boolean){const a=src.indexOf('float wp=sin(vWaterXZ.x*.024'),m=src.indexOf('// Dive shoals: no tint of their own'),b=m<0?-1:src.indexOf('}',m);
  return a<0||b<0?src:src.slice(0,a)+COMIC_OCEAN(rings)+src.slice(b+1);}
 export function patchOceanMaterial(material:T.MeshStandardMaterial){
- const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),comic=comicOn();
+ const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),comic=comicOn()&&comicSeaOn();// owner Nov 27 (shot 260): the flat banded sea was rejected; the comic look draws the shipped water until the redesign (clear shallows, depth gradient, painted wave lines) is ready. `&sea=comic` shows the rejected draft.
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,CLEAR_WIN_UNIFORMS);if(sky)Object.assign(shader.uniforms,SKY_SEA_UNIFORMS);if(rings)Object.assign(shader.uniforms,BOAT_RING_UNIFORMS);
   // Nov 17 2026 (plan W1): the ocean program is three's LAMBERT source + the same GGX sun highlight (sunHighlight.ts) instead of the

@@ -49,8 +49,10 @@ blue with a pale rim `#8f9de0`. Ink `#231a2e`. Lamp light `#ffc470` core to neut
 - Wood: warm mid brown field, plank lines, darker end grain; no speckle.
 - Grass: one lively green field with flat darker patches; tufts and flowers sway.
 - Sand: golden cream, wet band darker by the foam line, sparse pebbles / shells.
-- Water: three flat depth bands with wandering clean edges, drifting painted streaks, a white lapping foam line, four-point sparkles
-  near the camera, no reflections. The pond keeps its clear shallows (restyle: stage 2).
+- Water: the comic look draws the SHIPPED water for now. A flat three-band draft (`&sea=comic`) was rejected by the owner ("terrible
+  with no details"). Wanted: transparent shallows (sand, reef, fish show through, caustics), a smooth depth gradient aqua to deep
+  blue, thin white wave lines of varied length that follow the coast, foam scallops with a wet-sand band, a sun glint path. No slabs,
+  no rectangles, no star stickers. The pond keeps its clear shallows.
 - Sky: clean three-stop gradient; clouds are authored shapes (flat base, lobed top, three flat tones) in two parallax layers with open
   sky between them; a clean sun disc with a flat halo; one contrail.
 - Light pools: a round smooth falloff (bright small core, long skirt to zero, no edge), never banded, never cut by a surface step.
