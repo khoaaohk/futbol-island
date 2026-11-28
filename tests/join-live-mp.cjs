@@ -554,7 +554,7 @@ t('QA2 an owner whose phone froze without handing on (the page got no visibility
 });
 // ---- Relay: burst guard + silent-owner promotion (Nov 5 2026, NOT deployed) ----
 t('relay burst guard: a token bucket (30/s sustained, FLOOD_BURST 120): a stalled phone\'s flushed backlog passes, a sustained or hostile flood is still closed',()=>{
-  assert.equal(P.RATE.closeAbovePerSec,30,'sustained rate unchanged');assert.equal(P.FLOOD_BURST,120);assert.equal(P.MATCH_OWNER_SILENT_MS,6000);
+  assert.equal(P.RATE.closeAbovePerSec,45,'sustained rate (pose v1.3: 30 -> 45 for 15 Hz poses)');assert.equal(P.FLOOD_BURST,120);assert.equal(P.MATCH_OWNER_SILENT_MS,6000);
   {const {r,clock}=room();const a=member(r,CAPS_ALL,r.hostKey);clock.t+=5000;a.clear();
    for(let i=0;i<100;i++){r.message(a,j([C.Beat,i]));clock.t+=10;}assert.equal(a.closed,null,'100 frames in 1 s from a legit client');assert.equal(a.of(S.Beat).length,100,'all answered');
    clock.t+=5000;a.clear();for(let i=0;i<100;i++)r.message(a,j([C.Beat,i]));assert.equal(a.closed,null,'100 frames at one instant (a flushed backlog)');

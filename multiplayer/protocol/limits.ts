@@ -3,12 +3,12 @@ import { Mode, Zone, type PoseBody } from './types';
 import { RoomCode, roomOf } from './rooms';
 
 export const RATE = {
-  pose: [12, 16], // relay v1.2: 10 Hz near poses (was [8, 12] for 5 Hz)
+  pose: [17, 24], // pose v1.3 (Nov 27 2026): 15 Hz near poses from Cap.Anim clients (v1.2: [12, 16] for 10 Hz; [8, 12] for 5 Hz)
   ball: [12, 16],
   emote: [0.5, 2],
   ping: [0.33, 2],
   control: [1, 3],
-  closeAbovePerSec: 30,
+  closeAbovePerSec: 45, // pose v1.3: 15 Hz poses + 10 Hz balls + match frames (~13 Hz) is ~38 frames/s (was 30)
   emotePerMin: 10,
 } as const;
 

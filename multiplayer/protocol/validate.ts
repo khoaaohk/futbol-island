@@ -1,6 +1,7 @@
 // parseClient / parseServer / encode. Never throw on bad input; return null.
-import { C, S, Emote, MatchKind, MATCH_FIELDS, MATCH_SLOT_MAX, MATCH_SNAP_MAX, KIT_INDEX_MAX, KIT_LEN, KIT_MAX_BYTES, KIT_CLUB_LEN, KIT_CLUB_MAX_BYTES, KIT_CLUB_COLOR_LEN, KIT_CLUB_COLOR_MAX_BYTES, CLUB_PALETTE_LEN, CLUB_NO_BACKING_IDX, Cap, LIVE_POSE_STRIDE, LIVE_BALL_STRIDE, LOOK_LEN, MAX_INBOUND_BYTES, MAX_MEMBER_ID, WORLD_HARD, CAPS_MAX, CAPS_PARTY_HI, ISLAND_GOAL, MAP_DOTS, type ClientMsg, type ServerMsg, type MemberInfo, type NameIdx, type PoseBody } from './types';
+import { C, S, Emote, MatchKind, MATCH_FIELDS, MATCH_SLOT_MAX, MATCH_SNAP_MAX, KIT_INDEX_MAX, KIT_LEN, KIT_MAX_BYTES, KIT_CLUB_LEN, KIT_CLUB_MAX_BYTES, KIT_CLUB_COLOR_LEN, KIT_CLUB_COLOR_MAX_BYTES, CLUB_PALETTE_LEN, CLUB_NO_BACKING_IDX, Cap, LIVE_POSE_STRIDE, LIVE_BALL_STRIDE, LOOK_LEN, MAX_INBOUND_BYTES, MAX_MEMBER_ID, WORLD_HARD, CAPS_MAX, CAPS_PARTY_HI, CAPS_X, ISLAND_GOAL, MAP_DOTS, type ClientMsg, type ServerMsg, type MemberInfo, type NameIdx, type PoseBody } from './types';
 import { normalizeCode } from './codes';
+import { POSE_EXT_LEN, LIVE_EXT_STRIDE, extOk } from './anim';
 import { REEF_COUNTS_MAX } from './rooms';
 import { clampPose, WORLD_BOUNDS } from './limits';
 import { NAME_COLOURS, RESERVED_NAME_SLOTS, normalizeNick } from './names';
@@ -184,7 +185,8 @@ export function parseClient(raw: string): ClientMsg | null {
       return null;
     }
     case C.Pose:
-      if (a.length === 10 && inRange(a[1], 0, 0x7fffffff) && clampPose(a.slice(2) as PoseBody)) return a as ClientMsg;
+      // pose v1.3 (Cap.Anim): + a POSE_EXT_LEN tail; the relay keeps the tail only from a Cap.Anim member (roomCore pose())
+      if ((a.length === 10 || (a.length === 10 + POSE_EXT_LEN && extOk(a, 10))) && inRange(a[1], 0, 0x7fffffff) && clampPose(a.slice(2, 10) as PoseBody)) return a as ClientMsg;
       return null;
     case C.Emote:
       return a.length === 2 && inRange(a[1], 0, 9) ? (a as ClientMsg) : null;
@@ -273,6 +275,8 @@ export function parseServer(raw: string): ServerMsg | null {
       return a.length === 3 && inRange(a[1], 0, MAX_MEMBER_ID) && a[2] === null ? (a as ServerMsg) : null;
     case S.Caps:
       return a.length === 2 && inRange(a[1], 0, CAPS_MAX) ? (a as ServerMsg) : null;
+    case S.CapsX: // pose v1.3 (Nov 27 2026): only the bits above 0xffff (CAPS_X)
+      return a.length === 2 && inRange(a[1], 0, CAPS_MAX) && (a[1] & ~CAPS_X) === 0 ? (a as ServerMsg) : null;
     case S.CapsHi: // party Drip FC kits (Nov 16 2026): only the bits above 255 a party may agree
       return a.length === 2 && inRange(a[1], 0, CAPS_MAX) && (a[1] & ~CAPS_PARTY_HI) === 0 ? (a as ServerMsg) : null;
     case S.Quiet: // relay v2.0 world
@@ -300,7 +304,13 @@ export function parseServer(raw: string): ServerMsg | null {
     case S.Match: // relay v1.8; the roster travels as kind Join (MatchKind.Join = 0 = "Roster")
       return matchServerOk(a) ? (a as ServerMsg) : null;
     case S.Live: {
-      if (a.length !== 4 || !inRange(a[1], 0, MAX_INT) || !Array.isArray(a[2]) || !Array.isArray(a[3])) return null;
+      // pose v1.3: a 5th slot (Cap.Anim recipients only) = flat [id, ...PoseExt] for entries of the poses list
+      if ((a.length !== 4 && !(a.length === 5 && Array.isArray(a[4]))) || !inRange(a[1], 0, MAX_INT) || !Array.isArray(a[2]) || !Array.isArray(a[3])) return null;
+      if (a.length === 5) {
+        const x = a[4] as unknown[];
+        if (x.length % LIVE_EXT_STRIDE !== 0 || x.length / LIVE_EXT_STRIDE > WORLD_HARD) return null;
+        for (let i = 0; i < x.length; i += LIVE_EXT_STRIDE) if (!inRange(x[i], 0, MAX_MEMBER_ID) || !extOk(x, i + 1)) return null;
+      }
       const p = a[2] as unknown[], b = a[3] as unknown[];
       if (p.length % LIVE_POSE_STRIDE !== 0 || p.length / LIVE_POSE_STRIDE > WORLD_HARD) return null;
       if (b.length % LIVE_BALL_STRIDE !== 0 || b.length / LIVE_BALL_STRIDE > WORLD_HARD) return null;

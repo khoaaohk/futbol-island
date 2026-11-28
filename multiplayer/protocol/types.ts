@@ -51,7 +51,11 @@ export type PoseFlag = (typeof PoseFlag)[keyof typeof PoseFlag];
  *  it (an old relay) the host's Lock name button is hidden.
  *  Hit (relay v1.6, Oct 23 2026) = a friend's kicked ball can knock a party friend over (C.Hit / S.Hit: a harmless ~1 s cartoon tumble).
  *  Without it (an old relay or an old client) friends are never knocked over; the NPC knock-over by my own ball is unchanged. */
-export const Cap = { Live: 1, Ball: 2, Rename: 4, EmoteAsk: 8, NameLock: 16, Hit: 32, Kit: 64, Match: 128, World: 256, Quiet: 512, Report: 1024, Goal: 2048, Map: 4096, KitClub: 8192, KitClubColor: 16384, Reef: 32768 } as const;
+export const Cap = { Live: 1, Ball: 2, Rename: 4, EmoteAsk: 8, NameLock: 16, Hit: 32, Kit: 64, Match: 128, World: 256, Quiet: 512, Report: 1024, Goal: 2048, Map: 4096, KitClub: 8192, KitClubColor: 16384, Reef: 32768,
+  /** Pose v1.3 (Nov 27 2026, multiplayer/protocol/anim.ts): poses carry a POSE_EXT_LEN tail (heading 16-bit, pitch, velocity, gait phase,
+   *  action layer) and the relay forwards near poses at once (no tick wait). Offered ONLY in S.CapsX (never in S.Caps / S.CapsHi, whose
+   *  old parsers stop at 0xffff), answered in C.Caps like every other bit. */
+  Anim: 65536 } as const;
 /** What a PARTY socket is offered (S.Caps): exactly 255, as before relay v2.0, so every old client keeps parsing S.Caps. */
 export const CAPS_ALL = 255;
 /** Relay v2.0 (public worlds, Nov 11 2026; docs/multiplayer/WORLD-HANDOFF.md). Only a WORLD socket (/world/:shard/ws) is offered
@@ -73,7 +77,11 @@ export const CAPS_ALL = 255;
  *  room 41..47, counts only) joins CAPS_WORLD. A client ANDs with S.Caps, so an old relay never offers it and the client keeps its
  *  friends-only count; an old client never answers Cap.Reef, so it is never sent S.Reef (and would drop the unknown type anyway). */
 export const CAPS_WORLD = Cap.Live | Cap.Ball | Cap.EmoteAsk | Cap.Kit | Cap.Match | Cap.World | Cap.Quiet | Cap.Report | Cap.Goal | Cap.Map | Cap.KitClub | Cap.KitClubColor | Cap.Reef;
-export const CAPS_MAX = 0xffff;
+/** Nov 27 2026: 0x1ffff (Cap.Anim). Only C.Caps (a new relay parses it) and S.CapsX ever carry bit 16; S.Caps stays <= 0xffff. */
+export const CAPS_MAX = 0x1ffff;
+/** Pose v1.3: the caps a relay offers in S.CapsX [47, bits], to party AND world sockets, right before S.Caps. Old clients drop the
+ *  unknown type; a new client ORs (S.CapsX & CAPS_X) into its C.Caps answer. An old relay never sends it (so never sees bit 16). */
+export const CAPS_X = 65536;
 /** Party Drip FC kits (Nov 16 2026, docs/dripfc-colors.md): Cap.KitClub + Cap.KitClubColor for PARTY sockets too. S.Caps to a party stays
  *  exactly CAPS_ALL (255): a client built before relay v2.0 (Nov 11 2026) parses S.Caps 0..255 only and would drop a larger S.Caps,
  *  losing every party cap (Live, Ball, Kit...). So a party relay first sends S.CapsHi [45, CAPS_PARTY_HI] (every older client drops the
@@ -243,7 +251,7 @@ export const C = { Hello: 0, Pose: 1, Emote: 2, Ping: 3, Kick: 4, Lock: 5, Rotat
 export type C = (typeof C)[keyof typeof C];
 export type CHello = [typeof C.Hello, v: number, look: Look, resumeToken: string | null, hostKey: string | null,
   reservedAnimal?: number | null, nick?: string | null]; // slot 5 reserved (old animal index: parsed, ignored; send null). nick (slot 6) is REQUIRED for new clients: a 7-element Hello with a missing or invalid nick is refused with ErrorCode.BadName. Old 5 / 6-element Hellos (no nick) are still accepted as colour-name-only during the transition period.
-export type CPose = [typeof C.Pose, seq: number, ...body: PoseBody];
+export type CPose = [typeof C.Pose, seq: number, ...body: PoseBody] | [typeof C.Pose, seq: number, ...rest: number[]]; // pose v1.3: + POSE_EXT_LEN tail (Cap.Anim)
 export type CEmote = [typeof C.Emote, emote: Emote];
 export type CPing = [typeof C.Ping, kind: PingKind, x_dm: number, z_dm: number];
 export type CKick = [typeof C.Kick, target: MemberId]; // host only
@@ -303,6 +311,8 @@ export const S = {
   CapsHi: 45,
   /** Reef counts (Nov 21 2026), world only (Cap.Reef): S.Reef [46, [n41, ..., n47]] = players in each reef room (REEF_COUNTS). */
   Reef: 46,
+  /** Pose v1.3 (Nov 27 2026): S.CapsX [47, bits] = the caps above 0xffff (CAPS_X: Cap.Anim), sent right before S.Caps. */
+  CapsX: 47,
 } as const;
 export type S = (typeof S)[keyof typeof S];
 export type SWelcome = [typeof S.Welcome, v: number, you: MemberId, resumeToken: string, codeExpiresAt: number,
@@ -324,10 +334,11 @@ export type SRenamed = [typeof S.Renamed, id: MemberId, nick: null];
 /** Relay v1.2: sent right after every Welcome. Old clients cannot parse it and ignore it (parseServer -> null). */
 export type SCaps = [typeof S.Caps, bits: number];
 export type SCapsHi = [typeof S.CapsHi, bits: number];
+export type SCapsX = [typeof S.CapsX, bits: number];
 /** Relay v1.2, only to a client that answered C.Caps with Cap.Live: replaces S.Poses for it. t = relay clock (ms);
  *  poses = flat [id, ...PoseBody, ageMs] (stride LIVE_POSE_STRIDE), balls = flat [id, state, x_dm, y_dm, z_dm, ageMs] (stride LIVE_BALL_STRIDE).
  *  ageMs = how long before t the relay received that frame, so the receiver can place every snapshot on the sender's timeline. */
-export type SLive = [typeof S.Live, t: number, poses: number[], balls: number[]];
+export type SLive = [typeof S.Live, t: number, poses: number[], balls: number[], ext?: number[]];
 /** Relay v1.4, to the asked friend only: `from` asks me to play `emote` together (a card with Join / No thanks). */
 export type SEmoteAsk = [typeof S.EmoteAsk, from: MemberId, emote: Emote];
 /** Relay v1.4, to the asker only: what `by` said (AskReply). A Yes is followed by S.Duet. */
@@ -358,4 +369,4 @@ export type SMap = [typeof S.Map, cells: MapCell[]];
 /** Reef counts (Cap.Reef): REEF_AREAS counts, index i = reef room 41 + i (RoomCode.Reef + area), each 0..WORLD_HARD: the OTHER
  *  connected, visible players of my world in that reef (never me, never anyone held apart from me). Counts only: no id, name or spot. */
 export type SReef = [typeof S.Reef, counts: number[]];
-export type ServerMsg = SReef | SCapsHi | SMap | SGoal | SQuiet | SWorld | SMatch | SWelcome | SJoined | SLeft | SPoses | SEmote | SPing | SHost | SCode | SEnded | SError | SBeat | SRenamed | SCaps | SLive | SEmoteAsk | SEmoteAnswer | SDuet | SNameLock | SHit | SKit;
+export type ServerMsg = SReef | SCapsHi | SCapsX | SMap | SGoal | SQuiet | SWorld | SMatch | SWelcome | SJoined | SLeft | SPoses | SEmote | SPing | SHost | SCode | SEnded | SError | SBeat | SRenamed | SCaps | SLive | SEmoteAsk | SEmoteAnswer | SDuet | SNameLock | SHit | SKit;

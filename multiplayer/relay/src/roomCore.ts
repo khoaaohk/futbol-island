@@ -5,7 +5,7 @@ import {
   ErrorCode, Mode, EndReason, LeaveReason, Zone, PoseFlag, RATE, TokenBucket, Cap, CAPS_ALL, CAPS_PARTY, CAPS_PARTY_HI, LIVE_NEAR, LIVE_RANGE_M, BALL_RANGE_M, BallState, EMOTE_ASK, AskReply,
   HIT_RANGE_M, HIT_RATE_MAX, HIT_RATE_WINDOW_MS, HIT_PAIR_COOLDOWN_MS, KIT_RATE, isKit, kitForCaps, MatchKind, MATCH_ROSTER, MATCH_RATE, MATCH_JOIN_RATE, FLOOD_BURST, MATCH_OWNER_SILENT_MS,
   parseClient, encode, clampPose, roomBoundsOk, roomOf, speedOk, generateCode, pickNameWith, sha256Hex, normalizeNick, AWAY_SILENCE_MS, presenceOf, shielded,
-  CAPS_WORLD, WORLD_HARD, WORLD_SEE_M, WORLD_SEE_BACK_M, QUIET_RANGE_M, WORLD_AWAY_GRACE_MS, WORLD_IDLE_MS, FOLLOW, REPORT, REPORT_REASON_IDS, CloseCode,
+  CAPS_WORLD, CAPS_X, POSE_EXT_LEN, extOk, WORLD_HARD, WORLD_SEE_M, WORLD_SEE_BACK_M, QUIET_RANGE_M, WORLD_AWAY_GRACE_MS, WORLD_IDLE_MS, FOLLOW, REPORT, REPORT_REASON_IDS, CloseCode,
   pickWorldName, ISLAND_GOAL, MAP_DOTS, RoomCode, REEF_AREAS,
   seatedWire, SEATED_IDLE_MS, WORLD_LEAVE_MAX_BODY,
 } from '../../protocol';
@@ -91,6 +91,10 @@ interface Member {
    *  ball: [state, x_dm, y_dm, z_dm] (null = never sent), ballAt: when it arrived. */
   caps: number; poseNo: number; ballNo: number; seen: Map<number, number>; seenBall: Map<number, number>;
   ball: number[] | null; ballAt: number; ballBucket: TokenBucket;
+  /** Pose v1.3 (Cap.Anim, Nov 27 2026): the current pose's POSE_EXT_LEN tail (null = none: an old sender, or a pose without one), and
+   *  fast = the ids this Cap.Anim RECIPIENT gets at once (its nearest LIVE_NEAR friends in its room within LIVE_RANGE_M, refreshed on
+   *  every 10 Hz step): a pose from one of them is forwarded the moment it arrives (forwardNow), with no tick wait. */
+  ext: number[] | null; fast: Set<number>;
   /** Relay v1.5 (Oct 23 2026): the host locked this member's name (C.NameLock), so C.Rename is ignored until the host unlocks it. Kept
    *  on the slot, so it survives a resume. renameTimes: recent C.Rename times (RENAME_PER_MIN per minute). */
   nickLocked: boolean; renameTimes: number[];
@@ -183,7 +187,7 @@ export class RoomCore {
   /** When restoredWorld() last ran (a woken world): see canSee. */
   private restoredAt = -1e12;
   /** Fan-out counters for the cost model / smoke test: Poses frames sent and pose entries inside them. */
-  stats = { poseFrames: 0, poseEntries: 0, ballEntries: 0 };
+  stats = { poseFrames: 0, poseEntries: 0, ballEntries: 0, fastFrames: 0 };
   private emptySince: number;
   private hostId = -1;
   private hadHost = false;
@@ -516,10 +520,17 @@ export class RoomCore {
         if (t === undefined) { t = d.id + ',' + (d.ball as number[]).join(',') + ',' + Math.min(60000, Math.max(0, now - d.ballAt)); balls.set(d, t); }
         return t;
       };
+      const exts = new Map<Member, string>();
+      const extText = (d: Member): string => {
+        let t = exts.get(d);
+        if (t === undefined) { t = d.id + ',' + (d.ext as number[]).join(','); exts.set(d, t); }
+        return t;
+      };
       let sentAny = false;
       this.members.forEach((r) => {
         if (!r.peer) return;
-        const isLive = (r.caps & Cap.Live) !== 0;
+        const isLive = (r.caps & Cap.Live) !== 0, isAnim = isLive && (r.caps & Cap.Anim) !== 0;
+        if (isAnim) this.fastSet(r, posed); // pose v1.3: who r hears at once until the next step
         const list = half ? (isLive ? this.nearLive(r, posed) : []) : this.interest(r, posed, beacon);
         const bl = (r.caps & Cap.Ball) !== 0 ? this.ballInterest(r, posed) : [];
         if (!list.length && !bl.length) return;
@@ -529,6 +540,11 @@ export class RoomCore {
           for (let i = 0; i < list.length; i++) body += (i ? ',' : '') + liveText(list[i]);
           body += '],[';
           for (let i = 0; i < bl.length; i++) body += (i ? ',' : '') + ballText(bl[i]);
+          if (isAnim) { // pose v1.3: the 5th slot, the tails of the entries that have one
+            body += '],[';
+            let k = 0;
+            for (let i = 0; i < list.length; i++) if (list[i].ext) body += (k++ ? ',' : '') + extText(list[i]);
+          }
           body += ']]';
         } else {
           if (!list.length) return;
@@ -568,6 +584,33 @@ export class RoomCore {
       if (dx * dx + dz * dz <= R * R) out.push(d);
     }
     return out.length <= LIVE_NEAR ? out : this.nearest(r, out, LIVE_NEAR);
+  }
+
+  /** Pose v1.3: r's fast set = its nearest LIVE_NEAR friends in its room within LIVE_RANGE_M (whether or not r has their pose yet). */
+  private fastSet(r: Member, posed: Member[]): void {
+    r.fast.clear();
+    if (!r.pose) return;
+    const R = LIVE_RANGE_M * 10, ox = r.pose[0], oz = r.pose[2], out: Member[] = [];
+    for (const d of posed) {
+      if (d === r || d.room !== r.room || !this.vis(r, d)) continue;
+      const p = d.pose as PoseBody, dx = p[0] - ox, dz = p[2] - oz;
+      if (dx * dx + dz * dz <= R * R) out.push(d);
+    }
+    const near = out.length <= LIVE_NEAR ? out : this.nearest(r, out, LIVE_NEAR);
+    for (const d of near) r.fast.add(d.id);
+  }
+
+  /** Pose v1.3: a pose just accepted from `d` goes out NOW (one S.Live, age 0) to every connected Cap.Anim member whose fast set holds d;
+   *  they are marked as having it, so the 10 Hz step never sends it twice. Everyone else (old clients, far / beacon tiers) is unchanged. */
+  private forwardNow(d: Member, now: number): void {
+    if (!d.pose) return;
+    let body: string | null = null;
+    this.members.forEach((r) => {
+      if (r === d || !r.peer || !r.fast.has(d.id) || (r.caps & (Cap.Live | Cap.Anim)) !== (Cap.Live | Cap.Anim) || d.room !== r.room || !this.vis(r, d)) return;
+      if (body === null) body = '[' + S.Live + ',' + now + ',[' + d.id + ',' + (d.pose as PoseBody).join(',') + ',0],[],[' + (d.ext ? d.id + ',' + d.ext.join(',') : '') + ']]';
+      r.seen.set(d.id, d.poseNo);
+      try { r.peer.send(body); this.stats.poseFrames++; this.stats.poseEntries++; this.stats.fastFrames++; } catch { /* peer already gone */ }
+    });
   }
 
   /** Balls r has not had: same room, the ball (or, for Feet / Juggle / None, its owner) within BALL_RANGE_M of r. */
@@ -1020,7 +1063,7 @@ export class RoomCore {
     return {
       id, name, nick, look: look.slice(), token, joinSeq,
       peer, goneAt: null, pose: null, poseAt: now, lastSeq: -1, dirty: false, farDirty: false, lastWarpAt: -1e12, room: -1, lastFlipAt: -1e12, flipped: false,
-      caps: 0, poseNo: 0, ballNo: 0, seen: new Map(), seenBall: new Map(), ball: null, ballAt: now, ballBucket: new TokenBucket(RATE.ball[0], RATE.ball[1]),
+      caps: 0, poseNo: 0, ballNo: 0, seen: new Map(), seenBall: new Map(), ext: null, fast: new Set(), ball: null, ballAt: now, ballBucket: new TokenBucket(RATE.ball[0], RATE.ball[1]),
       poseBucket: new TokenBucket(RATE.pose[0], RATE.pose[1]), emoteBucket: new TokenBucket(RATE.emote[0], RATE.emote[1]),
       pingBucket: new TokenBucket(RATE.ping[0], RATE.ping[1]), ctlBucket: new TokenBucket(RATE.control[0], RATE.control[1]),
       emoteTimes: [], bad: 0, floodBucket: new TokenBucket(RATE.closeAbovePerSec, FLOOD_BURST), heardAt: now, relayAway: false, nickLocked: false, renameTimes: [], hitTimes: [], knockedAt: 0,
@@ -1042,7 +1085,7 @@ export class RoomCore {
       const p = m.pose;
       if (!p || m.relayAway || (p[7] & PoseFlag.Hidden) !== 0 || (p[6] === Zone.Indoors && m.room < 0) || now - m.heardAt < AWAY_SILENCE_MS) return;
       const q = p.slice() as PoseBody; q[7] = (q[7] | PoseFlag.Hidden) & ~PoseFlag.Warp;
-      m.pose = q; m.relayAway = true; m.dirty = true; m.farDirty = true; m.poseNo = ++this.stampSeq;
+      m.pose = q; m.ext = null; m.relayAway = true; m.dirty = true; m.farDirty = true; m.poseNo = ++this.stampSeq;
     });
   }
 
@@ -1083,7 +1126,7 @@ export class RoomCore {
   /** C.Caps: what this client understands. A Cap.NameLock client then hears every current name lock, a Cap.Kit client every friend's
    *  worn kit (a join or a resume). */
   private caps(m: Member, bits: number): void {
-    m.caps = bits & (this.world ? CAPS_WORLD : CAPS_PARTY); this.matchUnwatch(m); // a party: 255 + CAPS_PARTY_HI (S.CapsHi); a (re)connect: the client sends its Watch again
+    m.caps = bits & ((this.world ? CAPS_WORLD : CAPS_PARTY) | CAPS_X); this.matchUnwatch(m); m.fast.clear(); // pose v1.3: CAPS_X (Cap.Anim) for both // a party: 255 + CAPS_PARTY_HI (S.CapsHi); a (re)connect: the client sends its Watch again
     if (!m.peer) return;
     const peer = m.peer;
     if (m.caps & Cap.NameLock) this.members.forEach((x) => { if (x.nickLocked) this.send(peer, [S.NameLock, x.id, 1]); });
@@ -1230,10 +1273,11 @@ export class RoomCore {
     }
     // Relay v1.2: the roster carries every pose, so this socket has them all; a fresh socket starts as an old client (caps 0) until it
     // answers S.Caps (old clients cannot parse S.Caps and ignore it).
-    m.seen.clear(); m.seenBall.clear(); m.caps = 0;
+    m.seen.clear(); m.seenBall.clear(); m.caps = 0; m.fast.clear();
     this.members.forEach((x) => { if (x !== m && x.pose && this.vis(m, x)) m.seen.set(x.id, x.poseNo); });
     // Party Drip FC kits (Nov 16 2026): S.CapsHi first (older clients drop the unknown type), then S.Caps exactly 255 as before.
     if (!this.world) this.send(m.peer as Peer, [S.CapsHi, CAPS_PARTY_HI]);
+    this.send(m.peer as Peer, [S.CapsX, CAPS_X]); // pose v1.3 (Nov 27 2026): older clients drop the unknown type
     this.send(m.peer as Peer, [S.Caps, this.world ? CAPS_WORLD : CAPS_ALL]);
   }
 
@@ -1253,8 +1297,10 @@ export class RoomCore {
     if (!m.poseBucket.take(now)) return;
     const seq = msg[1];
     if (seq <= m.lastSeq) return;
-    const body = clampPose(msg.slice(2) as PoseBody);
+    const body = clampPose(msg.slice(2, 10) as PoseBody);
     if (!body) { this.bad(m); return; }
+    // pose v1.3: the tail is kept only from a Cap.Anim member (parseClient already checked it); anything else has none
+    const ext = msg.length === 10 + POSE_EXT_LEN && (m.caps & Cap.Anim) !== 0 && extOk(msg, 10) ? msg.slice(10) : null;
     // Relay v1.1 item 1: a room pose outside its room is dropped (counted), never bad(): a layout change must not kick anyone.
     if (!roomBoundsOk(body)) { this.count('roomOob'); return; }
     const room = roomOf(body);
@@ -1275,7 +1321,8 @@ export class RoomCore {
       const p = m.pose;
       if ((body[7] & PoseFlag.Hidden) === 0 && body[5] !== Mode.Busy && (!p || p[5] !== body[5] || room !== m.room || !(Math.abs(m.ax - body[0]) + Math.abs(m.az - body[2]) < 5))) { m.activeAt = now; m.ax = body[0]; m.az = body[2]; }
     }
-    m.lastSeq = seq; m.pose = body; m.poseAt = now; m.dirty = true; m.farDirty = true; m.relayAway = false; m.room = room; m.poseNo = ++this.stampSeq;
+    m.lastSeq = seq; m.pose = body; m.ext = ext; m.poseAt = now; m.dirty = true; m.farDirty = true; m.relayAway = false; m.room = room; m.poseNo = ++this.stampSeq;
+    if (!flip) this.forwardNow(m, now); // pose v1.3: near Cap.Anim friends hear it now (a room flip waits for the tick: its door step goes to everyone)
   }
 
   private bad(m: Member): void {
