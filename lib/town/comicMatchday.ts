@@ -117,10 +117,12 @@ export function clubFlag(seed:number,h=7.6,set=0):MatchProp{const b=kb(),L=2.5,t
 export function bannerMast(seed:number,set=0):MatchProp{const b=kb(),H=4.9,[c1,c2]=([[C.teal,C.gold],[C.gold,C.teal],[C.red,C.cream]] as const)[set%3],L=streetLamp(pick(['globe','lantern'] as const,seed,1),{accent:c2,dark:C.teal,h:H});
  b.kit(L.body).cyl(.13,.1,.12,C.gold,0,.9,0,6);
  for(const s of [-1,1]){const x=s*.5,y1=4.15,y0=2.35;b.box(.82,.05,.05,C.ink,s*.44,y1+.03,0).box(.82,.04,.04,C.ink,s*.44,y0+.26,0);
-  const m=b.at();sheet(b,[[x-.3,y1,0],[x+.3,y1,0],[x+.3,y0+.28,0],[x,y0,0],[x-.3,y0+.28,0]],c1);
+  const m=b.at();sheet(b,[[x-.3,y1,0],[x+.3,y1,0],[x+.3,y0+.28,0],[x-.3,y0+.28,0]],c1);sheet(b,[[x-.3,y0+.28,0],[x+.3,y0+.28,0],[x,y0,0]],c1);// face + point apart (motion audit: a fan through the point swayed the face under its still crest)
   for(const f of [0,1]){const zz=f?-.012:.012,ry=f*PI;up(b,dropPts(.17),K.white,x,3.2,zz,ry);dot(b,.075,c1,x,3.2,zz*1.6,8,ry);rect(b,.6,.09,c2,x,3.98,zz,0,ry);rect(b,.6,.06,c2,x,2.72,zz,0,ry);}
   // held on a rod top and bottom: the cloth between them bellies in and out, the point below the lower rod flicks
-  b.cloth(m,CLOTH_HUNG,.07,(_x,y)=>[y<y0+.28?(y0+.28-y)/.28:Math.sin(PI*(y1-y)/(y1-y0-.28))*.8,0]);}
+  // motion audit Nov 28: the face between the rods is held still (its corners are all on a rod, so it never bellied; only the
+  // crest decals on it moved and slid through it); the point below the lower rod flicks
+  b.cloth(m,CLOTH_HUNG,.07,(_x,y)=>[y<y0+.28?(y0+.28-y)/.28:0,0]);}
  return {body:b.done(),glow:L.glass,spots:[{x:L.lens[0],y:L.lens[1],z:L.lens[2],r:3.8,halo:.6}],solid:[[0,0,.36,.36]]};}
 
 /** The Welcome board: today's fixture under a little roof, the crest on the back, flower tubs at its feet. */

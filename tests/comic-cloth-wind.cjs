@@ -69,5 +69,15 @@ const base=path.resolve(__dirname,'..');
  assert.ok(!/new T\.(Mesh|[A-Za-z]*Material)\(/.test(src),'clothWind.ts makes no mesh and no material');
  for(const f of ['comicPlazaDress','comicHarbourDress','comicParkDress','comicMatchdayDress','comicBeachDress'])assert.ok(fs.readFileSync(path.join(base,'lib/town/'+f+'.ts'),'utf8').includes('if(k.cloth)m.userData.cloth=k.cloth;'),f+' passes cloth on');
  console.table(table);console.log(`street bunting (stadium-road): ${lines.length} lines, ${flags} flags, ${tris} triangles; furthest any vertex moves: ${worst.toFixed(2)} m`);
+ // 7. decals stay on their cloth (motion audit, Nov 28 2026): a number patch / crest lying a few mm over a coarse cloth face (whose
+ // inside is interpolated linearly) must not slide through it as the cloth moves (they popped in and out on the washing line)
+ for(const [name,k] of [['shirt',P.hangingShirt('#59c98a','#2c2433',.85)],['kitStall',M.kitStall(4).body],['bannerMast',M.bannerMast(5).body]]){const n=k.geometry.getAttribute('position').count;
+  const g=k.geometry.clone().applyMatrix4(new T.Matrix4().makeRotationY(.7).setPosition(40,2,-60));g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(n*2),2));C.markCloth(g,k.cloth);
+  const pos=g.getAttribute('position'),uv=g.getAttribute('uv'),idx=g.index,V=[],R=[];for(let i=0;i<n;i++){V.push(C.unpackCloth(uv.getX(i),uv.getY(i)));R.push(new T.Vector3(pos.getX(i),pos.getY(i),pos.getZ(i)));}
+  const TR=new T.Triangle(),pl=new T.Plane(),q=new T.Vector3(),bc=new T.Vector3(),pairs=[];const nt=idx?idx.count/3:n/3;
+  for(let t=0;t<nt;t++){const c=[0,1,2].map(j=>idx?idx.getX(3*t+j):3*t+j);if(!c.every(j=>V[j]))continue;TR.set(R[c[0]],R[c[1]],R[c[2]]);if(TR.getArea()<1e-4)continue;TR.getPlane(pl);
+   for(let i=0;i<n;i++){if(!V[i]||c.includes(i))continue;const d=pl.distanceToPoint(R[i]);if(Math.abs(d)>.02||Math.abs(d)<1e-5)continue;pl.projectPoint(R[i],q);if(!TR.containsPoint(q))continue;TR.getBarycoord(q,bc);if(Math.min(bc.x,bc.y,bc.z)<.02)continue;pairs.push([i,c,d]);}}
+  assert.ok(pairs.length>0,name+': has decals on cloth');const at=(i,t)=>{const o=C.clothOffset(R[i].x,R[i].y,R[i].z,V[i],t,1);return new T.Vector3(R[i].x+o[0],R[i].y+o[1],R[i].z+o[2]);};
+  for(const t of TIMES)for(const [i,c,d] of pairs){TR.set(at(c[0],t),at(c[1],t),at(c[2],t));TR.getPlane(pl);assert.ok(Math.abs(pl.distanceToPoint(at(i,t))-d)<.005,`${name}: a decal stays within 5 mm of its cloth (t ${t})`);}}
  console.log('comic-cloth-wind: ok');
 })().catch(e=>{console.error(e);process.exit(1);});

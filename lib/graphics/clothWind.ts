@@ -19,6 +19,10 @@
  * edge, each flag with its own phase / speed / strength; slow gusts travelling across the island along the wind (the trees' gust
  * wave, islandWind.ts), so neighbours answer one after another; lift and lee push in a gust, droop in a lull; a small quick flutter
  * at the tip; strings sway and their sag breathes. Nothing faster than ~1.5 Hz.
+ * Motion audit (Nov 28 2026): hung cloth moves AFFINELY in its pin weight
+ * (offset = w x one vector per flag): a shirt's number patch or a banner's crest sits a few mm over a coarse cloth face whose
+ * inside is interpolated linearly, so any curve in w (the old phase lag and flutter down the cloth) slid the decals up to 7 cm
+ * through the face and they popped in and out (keepers' washing line, kit stall, banner masts).
  *
  * Heat: two uniforms stepped where the island wind is stepped (frames that already render); the vertex cost is one branch for
  * every paint vertex and ~14 sines for cloth vertices only (a few thousand on screen). Reduced motion / static ambience: a very
@@ -104,8 +108,8 @@ export function clothOffset(px:number,py:number,pz:number,v:ClothVertex,t:number
  if(kind<.5){const rp=Math.sin(a*5.5-t*4.2*sp+ph+py*.6),fl=.22*w*Math.sin(a*13-t*9.6*sp+ph*1.7);
   lat=amp*k*w*((.35+.65*G)*(.8*rp+fl)+.45*Math.sin(t*sl+ph*2.3));
   dy=amp*w*(.3*G-1.5*(1-G)*w+.22*Math.sin(a*3.8-t*3.4*sp+ph+1.3));dw=amp*w*.5*(G-.5);}
- else if(kind<1.5){const sw=Math.sin(t*4.4*sp+ph-w*1.6),fl=.25*w*Math.sin(t*8.6*sp+ph*1.9-w*5);
-  lat=amp*k*w*((.3+.7*G)*(.8*sw+fl)+.9*G*(nx*wx+nz*wz));dy=Math.abs(lat)*.35*w;
+ else if(kind<1.5){const sw=Math.sin(t*4.4*sp+ph-1.6),fl=.25*Math.sin(t*8.6*sp+ph*1.9-5);
+  lat=amp*k*w*((.3+.7*G)*(.8*sw+fl)+.9*G*(nx*wx+nz*wz));dy=Math.abs(lat)*.35;
   dw=a*(.2*(G-.35)+.07*Math.sin(t*.9+px*.31+pz*.17));dy+=a*(.07*Math.sin(t*.6+px*.13-pz*.21)+.05*(G-.5));}
  else dy=amp*k*w*(.3+.7*G)*Math.sin(t*5*sp+ph+a*6.2832);
  return [(nx*lat+wx*dw)*A,dy*A,(nz*lat+wz*dw)*A];
@@ -124,8 +128,8 @@ vec3 clothWind(vec3 p,vec2 c){
  if(kind<.5){float rp=sin(a*5.5-t*4.2*sp+ph+p.y*.6);float fl=.22*w*sin(a*13.-t*9.6*sp+ph*1.7);
   lat=amp*k*w*((.35+.65*G)*(.8*rp+fl)+.45*sin(t*sl+ph*2.3));
   dy=amp*w*(.3*G-1.5*(1.-G)*w+.22*sin(a*3.8-t*3.4*sp+ph+1.3));dw=amp*w*.5*(G-.5);}
- else if(kind<1.5){float sw=sin(t*4.4*sp+ph-w*1.6);float fl=.25*w*sin(t*8.6*sp+ph*1.9-w*5.);
-  lat=amp*k*w*((.3+.7*G)*(.8*sw+fl)+.9*G*dot(N,W));dy=abs(lat)*.35*w;
+ else if(kind<1.5){float sw=sin(t*4.4*sp+ph-1.6);float fl=.25*sin(t*8.6*sp+ph*1.9-5.);
+  lat=amp*k*w*((.3+.7*G)*(.8*sw+fl)+.9*G*dot(N,W));dy=abs(lat)*.35;
   dw=a*(.2*(G-.35)+.07*sin(t*.9+p.x*.31+p.z*.17));dy+=a*(.07*sin(t*.6+p.x*.13-p.z*.21)+.05*(G-.5));}
  else dy=amp*k*w*(.3+.7*G)*sin(t*5.*sp+ph+a*6.2832);
  vec2 h=N*lat+W*dw;return vec3(h.x,dy,h.y)*uClothAmp;}`;
@@ -137,5 +141,5 @@ export function patchClothWind<M extends T.Material>(m:M):M{
  m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);if(!s.vertexShader.includes(HOOK))return;s.uniforms.uClothT=CLOTH_WIND.uClothT;s.uniforms.uClothAmp=CLOTH_WIND.uClothAmp;
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+GLSL)
    .replace(HOOK,`if(uv.x>=1048576.&&uv.y>=256.&&uv.y<384.)mvPosition.xyz+=clothWind((modelMatrix*mvPosition).xyz,uv);\n${HOOK}`);};
- m.customProgramCacheKey=()=>previousKey()+'|cloth-wind-v1';return m;
+ m.customProgramCacheKey=()=>previousKey()+'|cloth-wind-v2';return m;
 }

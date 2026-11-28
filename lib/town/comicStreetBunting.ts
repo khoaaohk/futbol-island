@@ -50,7 +50,7 @@ export function buntingKit(l:BuntingLine):Kit&{flags:number}{const b=new KitBuil
  const slots=buntingSlots(l);
  for(const f of slots){const S=SHAPES[f.shape],w=S.w*l.size*f.scale,d=S.h*l.size*f.scale,c=buntingPoint(l,f.u),e=buntingPoint(l,Math.min(1,f.u+.01)),slope=(e[1]-c[1])/(Math.hypot(e[0]-c[0],e[2]-c[2])||1);
   const m=b.at(),top=(s:number)=>c[1]+slope*s-.012;b.addM(sheet(S.pts.map(([s,t])=>[c[0]+ux*s*w,top(s*w)-t*d,c[2]+uz*s*w] as const)),f.paint,new T.Matrix4());
-  b.cloth(m,CLOTH_HUNG,Math.min(.3,d*.3),(px,py,pz)=>{const s=(px-c[0])*ux+(pz-c[2])*uz;return [(top(s)-py)/d,str(px,pz)];});}
+  b.cloth(m,CLOTH_HUNG,Math.min(.3,d*.36),/* motion audit Nov 28: a step more swing (read as still from the play camera) */(px,py,pz)=>{const s=(px-c[0])*ux+(pz-c[2])*uz;return [(top(s)-py)/d,str(px,pz)];});}
  return {...b.done(),flags:slots.length};}
 /** The lowest a line ever hangs above its ground (m): the cord's lowest point, less its longest flag and the wind's reach down. */
 export function buntingClearance(l:BuntingLine):number{let low=Infinity;for(let i=0;i<=40;i++){const u=i/40;low=Math.min(low,l.a[1]+buntingPoint(l,u)[1]);}
