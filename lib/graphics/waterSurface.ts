@@ -8,6 +8,7 @@ import {SWIM_FX} from './swimFx';
 import {gfxFlag} from './gfxFlags';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
 import {skyOn} from './skySwitch';
+import {comicOn} from './comicLook';
 /** The dive patch's blob test (diveSpots.ts diveBlobR, same formula): q < 1 inside; q > 1 past the widest reach skips the atan. */
 // Oct 20 2026 (user: "look more like the shore where it's see through", "blend in more on the edges"): the patch's look reaches past
 // the dive blob (q < 1, where Dive shows) and dissolves over a wide noise-broken band out to q = DIVE_SHOAL.fade, so the quick reject
@@ -396,15 +397,51 @@ const SKY_SEA_FAR=/* glsl */`
        sp=mix(.55,.35+smoothstep(.55,.95,w)*1.1,1.-smoothstep(.25,1.,skyPx));}
       gl_FragColor.rgb+=uSkyGlow*road*.32*sp;
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,hz*.5);}}`;
+/**
+ * The comic look's sea (`?look=comic`, rollout stage 1, Nov 27 2026; owner: flat saturated blue / teal fields in depth bands, long
+ * painted highlight streaks that drift, a clean white foam line, a simple stylised sparkle, no reflections). It REPLACES the live
+ * surface maths between the dive-shoal set-up and the swim rings in the ocean program (comicOcean below cuts the live block out):
+ * no ripple-tile reads, no wind field, no swell trains, no light net, no GGX sun lobe. Kept: the shore field read, dive shoals / the
+ * clear window / swimming (their alpha code follows unchanged), the boats' rings, the night tint, the far glitter road and haze.
+ *  - Three flat bands by distance from shore (the edges wander on the field's noise): pale aqua over the sand, turquoise, deep blue.
+ *  - A second, inner foam line that laps with the swash clock (the shore strip keeps the waterline's own foam).
+ *  - Streaks: thin horizontal dashes in world space, a per-row hash for length and speed; fade before they get under ~1.5 px.
+ *  - Sparkle: four-point glints on a cell hash near the camera, on the sun-glitter gate (off on the still path / hot tiers).
+ * Cost: tests/comic-look.cjs prints the live and comic ALU / reads for the same paths.
+ */
+export const COMIC_SEA={aqua:[.36,.86,.84],turquoise:[.07,.62,.8],deep:[.035,.36,.74],streak:[.74,.94,.99],bands:[2.2,9.,34.]} as const;
+const COMIC_OCEAN=(rings:boolean)=>{const C=COMIC_SEA,v=(a:readonly number[])=>`vec3(${a.join(',')})`;return /* glsl */`
+    float wp=0.,rough=1.,seaN=.5;
+    {vec2 wq=vWaterXZ*.11;seaN=.5+.5*sin(wq.x+1.7*sin(wq.y*.8))*sin(wq.y*1.2+1.7*sin(wq.x*.7));
+     float db=dd+(seaN-.5)*2.4*smoothstep(1.,8.,dd)+(s.g-.5)*1.6,ew=fwidth(db)*.8+.04;
+     vec3 c=mix(${v(C.aqua)},${v(C.turquoise)},smoothstep(${C.bands[1].toFixed(1)}-ew,${C.bands[1].toFixed(1)}+ew,db));
+     c=mix(c,${v(C.deep)},smoothstep(${C.bands[2].toFixed(1)}-ew*2.,${C.bands[2].toFixed(1)}+ew*2.,db));
+     c=mix(mix(${v(C.aqua)},vec3(.93,.9,.72),.38),c,smoothstep(${C.bands[0].toFixed(1)}-ew,${C.bands[0].toFixed(1)}+ew,db));// the sand showing through at the edge
+     diffuseColor.rgb=c;${rings?BOAT_RING_GLSL:''}
+     diffuseColor.rgb*=uWaterNight;
+     if(uWaterDetail>.5){
+      // painted streaks: rows 1.8 m apart, dashes of a hashed length drifting along x
+      vec2 q=vec2(vWaterXZ.x*.05+uWaterTime*.035,vWaterXZ.y*.55+seaN*.6);float row=floor(q.y),hh=fract(sin(row*12.9898)*43758.5453),x=fract(q.x*(.55+.9*hh)+hh*7.3);
+      waterStreak=step(x,.16+.3*hh)*step(.66,fract(hh*13.7))*(1.-smoothstep(.1,.16,abs(fract(q.y)-.5)))*(1.-smoothstep(.45,1.5,pxS))*smoothstep(3.,9.,dd);
+      diffuseColor.rgb=mix(diffuseColor.rgb,${v(C.streak)}*uWaterNight,waterStreak*.6);
+      // the inner foam line: laps in and out with the swash, broken by the field's noise
+      float lap=2.1+.7*sin(uSwashClock*6.2832+s.g*5.),fw=fwidth(d)*1.2+.05;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.)*uWaterNight,(1.-smoothstep(.13,.13+fw,abs(d-lap)))*step(.42,s.b+.3*seaN)*.9);}
+     if(uSunGlitter>0.&&uWaterDetail>.5){vec2 g=vWaterXZ*.55,f=abs(fract(g)-.5);float h=fract(sin(dot(floor(g),vec2(12.99,78.23)))*43758.5);
+      waterGlim=vec3(1.,.98,.9)*(step(.975,h)*step(.5,sin(uWaterTime*2.2+h*90.))*(1.-smoothstep(.02,.2,min(f.x,f.y)+.35*max(f.x,f.y)))*(1.-smoothstep(.35,.9,pxS))*smoothstep(2.,6.,dd));}
+    }`;};
+/** Cut the live surface block out of the patched ocean fragment source and put the comic one in (markers are the live block's own lines). */
+function comicOcean(src:string,rings:boolean){const a=src.indexOf('float wp=sin(vWaterXZ.x*.024'),m=src.indexOf('// Dive shoals: no tint of their own'),b=m<0?-1:src.indexOf('}',m);
+ return a<0||b<0?src:src.slice(0,a)+COMIC_OCEAN(rings)+src.slice(b+1);}
 export function patchOceanMaterial(material:T.MeshStandardMaterial){
- const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn();
+ const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),comic=comicOn();
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,CLEAR_WIN_UNIFORMS);if(sky)Object.assign(shader.uniforms,SKY_SEA_UNIFORMS);if(rings)Object.assign(shader.uniforms,BOAT_RING_UNIFORMS);
   // Nov 17 2026 (plan W1): the ocean program is three's LAMBERT source + the same GGX sun highlight (sunHighlight.ts) instead of the
   // full physical light loop; SEA_WATER_LOOK's roughness and 2 % metalness are folded in as constants. `?gfx=pbr-ocean` (dev) keeps the old one.
   if(!pbr){shader.vertexShader=T.ShaderLib.lambert.vertexShader;
    shader.fragmentShader=T.ShaderLib.lambert.fragmentShader.replace('#include <lights_lambert_fragment>',`#include <lights_lambert_fragment>\nvec3 seaF0=mix(vec3(.04),diffuseColor.rgb,${SEA_WATER_LOOK.metalness.toFixed(3)});material.diffuseColor*=${(1-SEA_WATER_LOOK.metalness).toFixed(3)};`)
-    .replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+sunHighlightGlsl(ggxA2(SEA_WATER_LOOK.roughness).toFixed(5),'seaF0'));}
+    .replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+(comic?'':sunHighlightGlsl(ggxA2(SEA_WATER_LOOK.roughness).toFixed(5),'seaF0')));}
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+OCEAN_VERT_GLSL)
    .replace('#include <project_vertex>','#include <project_vertex>\nvWaterXZ=(modelMatrix*vec4(transformed,1.)).xz;oceanVaryings(vWaterXZ);');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWaterXZ,vDiveHit;varying vec4 vSeaA,vSeaCam;\n'+(sky?'uniform vec3 uSkyGlow;\n':'')+(rings?`uniform vec4 uBoatRing[${BOAT_RING_SLOTS}],uBoatRingS[${BOAT_RING_SLOTS}];\n`:'')+DIVE_GLSL+SHORE_GLSL+SWIM_CLEAR_GLSL+SWIM_FX_GLSL+CLEAR_WIN_GLSL)
@@ -538,7 +575,8 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
     #endif
     #include <opaque_fragment>`)
    .replace('#include <fog_fragment>','#include <fog_fragment>'+(sky?'\n#ifdef USE_FOG'+SKY_SEA_FAR+'\n#endif':''));
+  if(comic)shader.fragmentShader=comicOcean(shader.fragmentShader,rings);
  };
- material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'');
+ material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic':'');
  material.needsUpdate=true;
 }

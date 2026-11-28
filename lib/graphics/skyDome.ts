@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {ISLAND_SUN_POSITION,type TimeOfDay} from './islandLighting';
 import {comicOn} from './comicLook';
+import {createComicSky} from './comicSky';
 /**
  * Sky dome, layered clouds and the far horizon (Nov 26 2026, owner shot 129: "add clouds in the background and improve the skyline
  * distance ... make sure the clouds have depth and look nice"). Switch: `?sky=0` (lib/graphics/skySwitch.ts) never builds it.
@@ -88,7 +89,7 @@ void main(){
  col=mix(col,mix(uHorizon,uZenith,.22)*.93,il*.55);
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 export function createSkyDome(background:T.Color){
- const comic=comicOn();
+ const comic=comicOn();if(comic)return createComicSky(background,new T.Vector3(...ISLAND_SUN_POSITION).normalize());
  const sun=new T.Vector3(...ISLAND_SUN_POSITION).normalize(),V3=()=>new T.Vector3();
  const u={uHorizon:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uLit:{value:V3()},uShade:{value:V3()},uRim:{value:V3()},uSunDir:{value:sun},
   uTime:{value:0},uDisc:{value:1},uStars:{value:0},uCamY:{value:0},uCam:{value:new T.Vector2()},uCloud:{value:cloudNoise()}};

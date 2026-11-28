@@ -77,6 +77,7 @@ import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';
+import {comicOn} from '../graphics/comicLook';
 import {patchMachineGlowPaint,markMachineGlow} from '../graphics/machineNightGlow';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
@@ -100,6 +101,9 @@ export const NIGHT_WINDOW_TONES=['#ffbe70','#ffcf8c','#ffb565','#ffd9a0'] as con
 /** A street lamp's ground pool (metres, square) when its site names no size. Nov 24 2026: 10 -> 12 (larger, warmer pools; same instanced
  *  batches, same texture, so no draw or texture cost; a little more additive fill on the ground under each lamp). */
 export const STREET_POOL_SIZE=12;
+/** Night pools (Nov 27 2026, owner 247 / 248): the shorter side of a pool is at least POOL_OVAL of the longer one (no streaks), every pool is
+ *  POOL_SPREAD wider (the texture's long skirt), and the pool is drawn POOL_BIAS m nearer along the view ray (not cut by small steps). */
+export const POOL_OVAL=.8,POOL_SPREAD=1.4,POOL_BIAS=.9;
 export const SOUTH_STATION_RAIL_GAPS:[number,number][]=[[146.5,155.2],[164.8,173.5]];
 export function buildTown(scene: T.Scene) {return runSteps(buildTownSteps(scene));}
 export type TownWorld=ReturnType<typeof buildTown>;
@@ -2229,11 +2233,20 @@ export function* buildTownSteps(scene: T.Scene) {
   const nightPools=new T.Group();nightPools.name='night-light-pools';nightPools.visible=false;nightRoot.add(nightPools);
   // One 32px radial texture, generated once, for all selected ground pools.
   // Separate spatial chunks retain local culling instead of one island-sized bound.
-  const poolCanvas=document.createElement('canvas');poolCanvas.width=poolCanvas.height=32;
-  const poolCtx=poolCanvas.getContext('2d')!,gradient=poolCtx.createRadialGradient(16,16,0,16,16,16);
-  gradient.addColorStop(0,'rgba(255,204,128,.78)');gradient.addColorStop(.3,'rgba(255,186,100,.52)');gradient.addColorStop(.7,'rgba(255,170,84,.17)');gradient.addColorStop(1,'rgba(255,196,112,0)');poolCtx.fillStyle=gradient;poolCtx.fillRect(0,0,32,32);
+  // Nov 27 2026 (owner 247 / 248: "the light's radiation needs to spread out more naturally and fade out. it also gets cut off by the
+  // path and ground"): a 64 px texture with a bright core and a long skirt that reaches 0 with no visible edge; every pool is round
+  // (slightly oval where a site asked for a strip: POOL_OVAL) and 1.4x wider, centred under its lamp; and the pool material pulls each
+  // vertex POOL_BIAS m toward the eye along its own view ray (same pixel, nearer depth), so one pool carries on across deck / path /
+  // lawn / sand steps of a few decimetres instead of being cut by the higher surface, and also warms post feet, trunks, bench legs and
+  // people standing in it. No light, no new draw, no texture read added. `?look=comic`: two soft bands (core, skirt), warm to lavender.
+  const poolCanvas=document.createElement('canvas');poolCanvas.width=poolCanvas.height=64;
+  const poolCtx=poolCanvas.getContext('2d')!,gradient=poolCtx.createRadialGradient(32,32,0,32,32,32);
+  if(comicOn())for(const [t,c] of [[0,'rgba(255,214,140,.74)'],[.2,'rgba(255,206,130,.7)'],[.27,'rgba(255,186,112,.36)'],[.5,'rgba(250,170,120,.3)'],[.6,'rgba(214,150,170,.15)'],[.8,'rgba(170,140,230,.06)'],[1,'rgba(150,130,240,0)']] as const)gradient.addColorStop(t,c);
+  else for(const [t,c] of [[0,'rgba(255,206,130,.8)'],[.12,'rgba(255,196,116,.62)'],[.28,'rgba(255,184,100,.38)'],[.46,'rgba(255,174,90,.2)'],[.64,'rgba(255,170,86,.09)'],[.82,'rgba(255,176,96,.028)'],[1,'rgba(255,190,110,0)']] as const)gradient.addColorStop(t,c);
+  poolCtx.fillStyle=gradient;poolCtx.fillRect(0,0,64,64);
   const poolTexture=new T.CanvasTexture(poolCanvas);poolTexture.colorSpace=T.SRGBColorSpace;textures.push(poolTexture);
   const poolMaterial=new T.MeshBasicMaterial({map:poolTexture,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});materials.push(poolMaterial);
+  poolMaterial.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\nmvPosition.xyz*=1.-min(${POOL_BIAS.toFixed(2)}/max(length(mvPosition.xyz),1e-3),.5);gl_Position=projectionMatrix*mvPosition;`);};poolMaterial.customProgramCacheKey=()=>'night-pool-bias-v1';
   trainRun?.useNightPool(poolMaterial);// POLISH 3: the trains' night glow shares this material (trainNightGlow.ts)
   const poolGeometry=new T.PlaneGeometry(1,1);poolGeometry.rotateX(-Math.PI/2);
   const poolChunks=new Map<string,typeof lampSites>();
@@ -2243,7 +2256,7 @@ export function* buildTownSteps(scene: T.Scene) {
   const poolInstances:{site:LampSite;mesh:T.InstancedMesh;index:number}[]=[];
   for(const [key,sites] of poolChunks){
     const mesh=new T.InstancedMesh(poolGeometry,poolMaterial,sites.length);mesh.name='night-pool-chunk-'+key;
-    for(let i=0;i<sites.length;i++){const site=sites[i];poolInstances.push({site,mesh,index:i});poolPosition.set(site.x,site.ground,site.z);poolScale.set(site.poolWidth??STREET_POOL_SIZE,1,site.poolDepth??STREET_POOL_SIZE);poolMatrix.compose(poolPosition,poolRotation,poolScale);mesh.setMatrixAt(i,poolMatrix);}
+    for(let i=0;i<sites.length;i++){const site=sites[i];poolInstances.push({site,mesh,index:i});poolPosition.set(site.x,site.ground,site.z);{const pw=site.poolWidth??STREET_POOL_SIZE,pd=site.poolDepth??STREET_POOL_SIZE,big=Math.max(pw,pd);poolScale.set(Math.max(pw,big*POOL_OVAL)*POOL_SPREAD,1,Math.max(pd,big*POOL_OVAL)*POOL_SPREAD);}poolMatrix.compose(poolPosition,poolRotation,poolScale);mesh.setMatrixAt(i,poolMatrix);}
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;nightPools.add(mesh);
   }
   const detailPools=new T.Group();detailPools.name='night-detail-pools';nightPools.add(detailPools);

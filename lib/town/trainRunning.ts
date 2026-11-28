@@ -520,7 +520,13 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
      // Nov 27 2026 (owner 201: "the lights in front of the train should be more gradual and one, not three separate lights"): ONE beam,
      // BEAM_N long soft pools overlapping 3x along the track (each on the curve's own tangent), narrow + bright at the nose, wider and
      // fading to nothing by ~35 m: they sum into one continuous cone with no gaps. The wall wash on every other pool in the bore.
-     for(let b=0;b<BEAM_N;b++){const t=b/(BEAM_N-1),sb=st.s+BEAM_FROM+b*BEAM_STEP;trackAt(sb,gp);const y=bedAt(L.profile,sb)+RAIL_TOP,w=.4*(1-t)**1.25*(1+.4*tr.tun)+.02;nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);
+     // Nov 27 2026 (owner 246: "the light should be facing the direction the train is facing, not follow the curve of the track"): a
+     // STRAIGHT cone along the lead car's own heading (the tangent at the nose), so on a curve it shines off the rails onto the sand /
+     // grass ahead like a real headlamp. Each pool lies at the nose's rail height (the pool material's view-ray bias carries it over
+     // small steps). In the bore the pools keep to the track's centre line (a straight beam would go through the lining on the bend).
+     trackAt(st.s,gp);const hx=gp.x,hz=gp.z,htx=gp.tx,htz=gp.tz,hy=bedAt(L.profile,st.s)+RAIL_TOP;
+     for(let b=0;b<BEAM_N;b++){const t=b/(BEAM_N-1),db=BEAM_FROM+b*BEAM_STEP,sb=st.s+db,bore=sb>TUNNEL.west.s&&sb<TUNNEL.east.s;trackAt(sb,gp);const y=bedAt(L.profile,sb)+RAIL_TOP,w=.4*(1-t)**1.25*(1+.4*tr.tun)+.02;
+      if(bore)nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);else nightGlow.beam(hx+htx*db,Math.min(hy,y+.6),hz+htz*db,htx,htz,w,2.4+4.2*t,BEAM_STEP*3);
       if(b%2===0&&sb>TUNNEL.west.s&&sb<TUNNEL.east.s){nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,TUNNEL_HALF_WIDTH-.06,w);nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,-(TUNNEL_HALF_WIDTH-.06),w);}}}
     for(let c=0;c<TRAIN_CARS;c++){const rev=c%2===1?-1:1;carMatrix(st.s,c,m4,st.v,i);tr.mesh.setMatrixAt(c,m4);glass.shadow(m4);
      if(glow){const sc=st.s-c*(CAR_LENGTH+CAR_GAP)-CAR_LENGTH/2,kind=L.profile.kind[Math.round(wrapS(sc)/TRACK_DS)%TRACK.n];let ps=0;

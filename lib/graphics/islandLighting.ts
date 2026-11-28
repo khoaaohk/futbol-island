@@ -26,9 +26,13 @@ const presets={
 /** `?look=comic` prototype (lib/graphics/comicLook.ts): a saturated sky / haze, a periwinkle fill (shade side) and a warm bounce;
  * the comic shader flattens and tints the fill further. Night keeps a readable blue-violet fill. */
 const comicPresets:typeof presets={
- day:{sky:'#8ccdf0',upper:'#dfe0ff',lower:'#d9b98a',sun:'#ffe2b4',hemi:1.45,direct:3.6,exposure:1.05},// owner Nov 27: warmer day (gold sun, warmer bounce; the shade stays lavender)
- sunset:{sky:'#f3a774',upper:'#e8c3e6',lower:'#b98a5e',sun:'#ffc383',hemi:1.3,direct:3.3,exposure:1.05},
- night:{sky:'#232a5a',upper:'#9a9ce4',lower:'#4d4262',sun:'#b8c2f0',hemi:1.2,direct:.75,exposure:1},// owner Nov 27: a little darker (fill 1.5 -> 1.2, moon .9 -> .75, deeper sky); lamps / windows are emissive, unchanged
+ // Rollout stage 1 (Nov 27 2026; tone mapping = Khronos Neutral, so these are near the colours on screen). `upper` IS the shade colour
+ // (comicLook.ts: flat fill in shade, a neutral fill of the same strength in the sun), `sky` the horizon / haze colour (the sky dome's
+ // lowest stop), `lower` only tints faces that look down. Owner: "day time needs to be a little warmer" (gold sun, cream stays cream),
+ // "night time needs to be a little darker" (fill 1.3 -> 1.05 of a deeper blue-violet, a dimmer moon; lamps / windows are emissive).
+ day:{sky:'#bfe6fb',upper:'#b3b0f3',lower:'#d9b98a',sun:'#ffe6bd',hemi:2.75,direct:1.75,exposure:1},
+ sunset:{sky:'#ffc48a',upper:'#c79ad6',lower:'#c98a5e',sun:'#ffb469',hemi:2.3,direct:1.95,exposure:1},
+ night:{sky:'#28306a',upper:'#6f73d8',lower:'#3d3560',sun:'#aebcf5',hemi:1.05,direct:.5,exposure:1},
 };
 /** The island's light presets, shared with the shop snapshots (components/StorePreviews.tsx) so a ball picture is lit like the island. */
 export const ISLAND_LIGHT_PRESETS=presets;
