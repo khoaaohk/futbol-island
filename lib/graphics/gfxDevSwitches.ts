@@ -2,6 +2,7 @@ import {AgXToneMapping,NeutralToneMapping} from 'three';
 import type {WebGLRenderer} from 'three';
 import {gfxFlag} from './gfxFlags';
 import {installShadowKernel} from './shadowKernel';
+import {installComicLook} from './comicLook';
 /**
  * The island renderer's dev-only A/B switches (Nov 17 2026, plan T1 and T6), applied right after its normal settings by
  * configureIslandRenderer (lib/town/islandWarm.ts) and components/Town.tsx. Without a `?gfx=` flag on a development build this
@@ -15,4 +16,5 @@ import {installShadowKernel} from './shadowKernel';
 export function applyGfxDevSwitches(renderer:WebGLRenderer){
  if(gfxFlag('tone-neutral'))renderer.toneMapping=NeutralToneMapping;else if(gfxFlag('tone-agx'))renderer.toneMapping=AgXToneMapping;
  if(gfxFlag('shadow4'))installShadowKernel(renderer,4);else if(gfxFlag('shadow5'))installShadowKernel(renderer,5);
+ installComicLook(renderer);// `?look=comic` style prototype (lib/graphics/comicLook.ts); a no-op without the switch, in any build
 }

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
+import {comicOn} from './comicLook';
 import {gfxFlag} from './gfxFlags';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
 import {STADIUM,STADIUM_PLAZA} from '../town/westParkLayout';
@@ -140,7 +141,8 @@ const LAWN_COLOR='#608870';
  * changes, inside onBeforeCompile. `?gfx=pbr-ground` on a dev build keeps the old program for side-by-side shots.
  * Estimated cost (tests/ground-shader-cost.cjs, whole fragment program): see the table that test prints.
  */
-export const GROUND_SUN_GLSL=sunHighlightGlsl('uGroundA2','.04');
+// `?look=comic` (comicLook.ts defines COMIC_LIT in the patched light chunk): flat ground, no sun lobe on grass / paths (the wet sand keeps it)
+export const GROUND_SUN_GLSL='\n#ifndef COMIC_LIT\n'+sunHighlightGlsl('uGroundA2','.04')+'#endif\n';
 const f=(v:number)=>v.toFixed(3);
 const lin=(hex:string)=>{const c=new T.Color(hex);return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`;};
 

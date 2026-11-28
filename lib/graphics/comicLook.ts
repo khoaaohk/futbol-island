@@ -1,0 +1,200 @@
+import * as T from 'three';
+import {effectiveTier,subscribeHeatTier} from './heatTier';
+import {installShadowKernel} from './shadowKernel';
+/**
+ * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
+ * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the
+ * switch nothing in this file runs: installComicLook() returns at once and every other module only reads comicOn() === false.
+ *
+ * Scope: the ISLAND renderer only (applied by applyGfxDevSwitches, which Town and the warm-up both call). Like the shadow filter
+ * (shadowKernel.ts), the shader edits are made to three's global chunk table only while THIS renderer is inside render / compile /
+ * compileAsync, so the shop, arcade and preview renderers never see them.
+ *
+ * 1. Banded light (lights_fragment_begin, every lit island program: ground, ocean, buildings, props, beans, trees): the sun's
+ *    lambert term times the shadow map is cut into three flat bands (shade / half / lit) with an fwidth-wide step (1-2 px); the
+ *    shadow map's soft edge goes crisp the same way. Specular follows the band (no extra term).
+ * 2. Coloured shade: the hemisphere fill is flattened toward its mean and pushed lavender / periwinkle (COMIC_SHADE), and lifted a
+ *    little so a shaded wall reads as a mid tone, not a dark one. The fill colour is still the time of day's (islandLighting.ts
+ *    comic presets), so dusk shade goes mauve and night stays a readable blue-violet.
+ * 3. Hatching: thin 45 degree lines in screen space, only in the shade band, very faint (a printed look; stable on screen).
+ * 4. Ink lines (one extra full-screen pass): the scene is drawn into one render target with a depth texture; the composite pass
+ *    reads 5 depths and inks where the Laplacian of 1/z (exactly 0 on any plane) jumps: silhouettes (strong) and creases (lighter),
+ *    a constant width on screen, thinned with distance. The same pass adds a faint paper grain. Ink #231a2e = the arcade house ink.
+ *    Dropped first: heat tier >= 2 and Battery saver draw straight to the canvas (no target, no pass); bands stay.
+ * 5. Palette: colour saturation +12 % (color_fragment), AgX tone curve; the sky / sea / light presets read comicOn().
+ */
+let cached:boolean|null=null;
+export function comicOn():boolean{
+ if(typeof window==='undefined')return false;
+ if(cached===null){try{cached=new URLSearchParams(window.location.search).get('look')==='comic';}catch{cached=false;}}
+ return cached;
+}
+/** Shade tint (multiplies the hemisphere fill): lavender / periwinkle. Luminance kept near 1. */
+export const COMIC_SHADE=[.74,.77,1.32] as const;
+const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
+
+const DIR_MARK='getDirectionalLightInfo( directionalLight, directLight );';
+const HEMI_LINE='irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
+/** three's lights_fragment_begin with the comic band and shade; null when the chunk no longer has the expected markers. */
+export function comicLightsChunk(chunk:string):string|null{
+ if(chunk.includes('#define COMIC_LIT'))return null;// already patched (a nested render / compile)
+ const a=chunk.indexOf(DIR_MARK);if(a<0||!chunk.includes(HEMI_LINE))return null;
+ const r=chunk.indexOf('RE_Direct(',a);if(r<0)return null;
+ const head=/* glsl */`
+#define COMIC_LIT
+float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
+`;
+ const band=/* glsl */`
+		#ifndef COMIC_SKIP
+		{float cNL=saturate(dot(geometryNormal,directLight.direction));
+		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
+		 float cL=cNL*cSh,cW=fwidth(cL)*.9+.004;
+		 float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);
+		 comicLit=min(comicLit,cB);
+		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
+		 float cUp=dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+		 comicBounce+=comicSun*vec3(1.,.72,.45)*(.075*(1.-cB)*saturate(1.-abs(cUp)*1.4));
+		 directLight.color=comicSun*cB/max(cNL,.25);}
+		#endif
+		`;
+ let out=chunk.slice(0,a+DIR_MARK.length)+'\n\t\tcomicSun=directLight.color;'+chunk.slice(a+DIR_MARK.length,r)+band+chunk.slice(r);
+ const [sr,sg,sb]=COMIC_SHADE;
+ out=out.replace(HEMI_LINE,/* glsl */`#ifdef COMIC_SKIP
+			${HEMI_LINE}
+			#else
+			{vec3 cH=getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cM=(hemisphereLights[ i ].skyColor+hemisphereLights[ i ].groundColor)*.5;
+			 irradiance+=mix(cH,cM,.45)*vec3(${f(sr)},${f(sg)},${f(sb)})*1.18+comicBounce;comicBounce=vec3(0.);}
+			#endif`);
+ return head+out;
+}
+/** Shade-band hatching just before the fragment is written (lit programs only). */
+const OPAQUE_PRE=/* glsl */`
+#if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
+{float cS=abs(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)-.5)*2.;
+ outgoingLight*=1.-.07*(1.-smoothstep(.12,.3,cS))*(1.-comicLit);}
+#endif
+`;
+const COLOR_POST=/* glsl */`
+diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.12),0.);
+`;
+/** Physical (MeshStandard) programs: Lambert direct light and no indirect specular (no environment map on the island): the GGX
+ *  lobe and its set-up are the most expensive part of three's light loop, and the banded look has no use for it. */
+const PHYSICAL_POST=/* glsl */`
+#ifndef COMIC_SKIP
+#undef RE_Direct
+#define RE_Direct RE_Direct_Comic
+void RE_Direct_Comic( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+}
+#ifndef USE_ENVMAP
+#undef RE_IndirectSpecular
+#endif
+#endif
+`;
+type Chunks=Record<string,string>;
+function patched(table:Chunks):Partial<Chunks>|null{
+ const lights=comicLightsChunk(table.lights_fragment_begin);if(!lights)return null;
+ return {lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+}
+
+/** Ink + tone + paper composite (the only pass the look adds). */
+const COMPOSITE_FRAG=/* glsl */`
+uniform sampler2D tColor,tDepth;uniform vec2 uTexel;uniform float uNear,uFar,uW,uGrain;uniform vec3 uInk;
+varying vec2 vUv;
+float iz(vec2 uv){float d=texture2D(tDepth,uv).r;return (uFar-d*(uFar-uNear))/(uNear*uFar);}
+void main(){
+ vec2 o=uTexel*uW;
+ float c=iz(vUv),l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
+ float lap=(abs(l+r-2.*c)+abs(u+d-2.*c))/c,z=1./c;
+ // creases (a change of slope on one surface) light, silhouettes (a jump) full; thinner with distance, none on the sky
+ float e=max(smoothstep(.0025,.006,lap)*.55,smoothstep(.03,.09,lap));
+ e*=1.-smoothstep(90.,220.,z)*.75;
+ // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
+ gl_FragColor=vec4(texture2D(tColor,vUv).rgb,1.);
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,uInk,e*.88);
+ vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);
+ gl_FragColor.rgb*=1.+(h-.5)*uGrain;
+}`;
+const COMPOSITE_VERT=/* glsl */`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
+
+export type ComicStats={pass:boolean;width:number;height:number};
+const installed=new WeakSet<T.WebGLRenderer>();
+export const comicStats:ComicStats={pass:false,width:0,height:0};
+/** Install the look on the island renderer (no-op without `?look=comic`). Idempotent. */
+export function installComicLook(renderer:T.WebGLRenderer):boolean{
+ if(!comicOn())return false;
+ const table=T.ShaderChunk as unknown as Chunks;
+ if(!table.lights_fragment_begin.includes(DIR_MARK))return false;
+ renderer.toneMapping=T.AgXToneMapping;// every time (Town re-applies its own settings to the warm renderer, then calls this)
+ if(installed.has(renderer))return true;
+ installed.add(renderer);
+ // cheaper shadows: the 4-tap bilinear filter (shadowKernel.ts) instead of 16 taps; the band step makes the edge crisp either way
+ installShadowKernel(renderer,4);
+ const withChunks=<A extends unknown[],R>(fn:(...a:A)=>R)=>(...a:A):R=>{
+  if(table.lights_fragment_begin.includes('#define COMIC_LIT'))return fn(...a);// nested call: the table is already patched
+  const p=patched(table);if(!p)return fn(...a);
+  const keep:Partial<Chunks>={};for(const k of Object.keys(p)){keep[k]=table[k];table[k]=p[k]!;}
+  try{return fn(...a);}finally{for(const k of Object.keys(keep))table[k]=keep[k]!;}
+ };
+ // the ink pass: one target (colour half-float, depth float), one full-screen triangle
+ let passOn=effectiveTier()<2;subscribeHeatTier(()=>{passOn=effectiveTier()<2;});
+ let target:T.WebGLRenderTarget|null=null;
+ const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+ const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
+  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:.035},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)}}});
+ const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
+ const vp=new T.Vector4(),samples=4;
+ const baseRender=renderer.render.bind(renderer);
+ const render=(scene:T.Object3D,camera:T.Camera)=>{
+  const cam=camera as T.PerspectiveCamera;
+  if(!passOn||renderer.getRenderTarget()!==null||!cam.isPerspectiveCamera||!(scene as T.Scene).isScene||scene===quadScene){comicStats.pass=false;return baseRender(scene,camera);}
+  renderer.getCurrentViewport(vp);const w=Math.max(1,vp.z|0),h=Math.max(1,vp.w|0);
+  if(!target){
+   // Flagged as an XR target so three writes the SAME finished picture into it as to the canvas (tone mapping + sRGB encode in
+   // every program, including the raw-output ShaderMaterials such as the sky dome), stored as plain RGBA8 (no hardware sRGB):
+   // the program keys match the canvas path, so dropping the pass (heat tier) never recompiles anything.
+   target=new T.WebGLRenderTarget(w,h,{samples,depthBuffer:true,colorSpace:T.SRGBColorSpace});target.texture.internalFormat='RGBA8';
+   (target as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;target.depthTexture=new T.DepthTexture(w,h,T.FloatType);}
+  else if(target.width!==w||target.height!==h)target.setSize(w,h);
+  renderer.setRenderTarget(target);baseRender(scene,camera);
+  const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
+  renderer.setRenderTarget(null);
+  const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;
+  u.uW.value=Math.max(1,renderer.getPixelRatio()*.7);
+  baseRender(quadScene,quadCam);
+  renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
+  comicStats.pass=true;comicStats.width=w;comicStats.height=h;
+ };
+ renderer.render=withChunks(render);
+ renderer.compile=withChunks(renderer.compile.bind(renderer));
+ // compileAsync calls this.compile (wrapped above) synchronously, so it is not wrapped again
+ return true;
+}
+
+/** URL switches read once (comparison aids for the owner, any build): `?sun=low` (longer shadows), `?cam=low` (low chase camera). */
+let q:{sun:boolean;cam:boolean}|null=null;
+function qs(){if(q)return q;try{const p=new URLSearchParams(window.location.search);q={sun:p.get('sun')==='low',cam:p.get('cam')==='low'};}catch{q={sun:false,cam:false};}return q;}
+/** The island sun's offset from its target: the live one (36 degrees up) or, with `?sun=low`, 23 degrees up (shadows ~1.75x longer).
+ *  Read at module load by islandLighting (ISLAND_SUN_POSITION) and islandShadows (SUN_OFFSET); Town uses SUN_OFFSET. */
+export function islandSunOffset():readonly [number,number,number]{
+ return typeof window!=='undefined'&&qs().sun?[-288,150,198]:[-288,252,198];
+}
+export function lowCamOn():boolean{return typeof window!=='undefined'&&qs().cam;}
+/**
+ * `?cam=low`: a low, wide chase camera close behind the walker, for the DRAWN frame only (Town's own follow camera keeps its state:
+ * lowChaseBegin saves it, lowChaseEnd puts it back after the render, like the tunnel's per-frame light). Comparison aid, not a mode.
+ */
+const saved={p:new T.Vector3(),q:new T.Quaternion(),fov:40,on:false};let chaseYaw=NaN;const tmp=new T.Vector3();
+export function lowChaseBegin(camera:T.PerspectiveCamera,body:T.Object3D,dt:number){
+ if(!lowCamOn())return;
+ const yaw=body.rotation.y;if(chaseYaw!==chaseYaw)chaseYaw=yaw;
+ let d=yaw-chaseYaw;d=Math.atan2(Math.sin(d),Math.cos(d));chaseYaw+=d*(1-Math.exp(-Math.max(0,dt)*3));
+ saved.p.copy(camera.position);saved.q.copy(camera.quaternion);saved.fov=camera.fov;saved.on=true;
+ const b=body.getWorldPosition(tmp),fx=Math.sin(chaseYaw),fz=Math.cos(chaseYaw);
+ camera.position.set(b.x-fx*5.2,b.y+2.1,b.z-fz*5.2);camera.lookAt(b.x+fx*6,b.y+1.3,b.z+fz*6);
+ camera.fov=58;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}
+export function lowChaseEnd(camera:T.PerspectiveCamera){
+ if(!saved.on)return;saved.on=false;camera.position.copy(saved.p);camera.quaternion.copy(saved.q);camera.fov=saved.fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}

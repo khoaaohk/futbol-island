@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {SUMMIT_BOX,summitGridGround} from '../town/summitIsle';
 import {SHADOW_EDGE_FADE} from './shadowEdgeFade';
+import {islandSunOffset} from './comicLook';
 
 /** The island sun's fixed offset from its target (Town: sun.position = target + SUN_OFFSET). */
-export const SUN_OFFSET=[-288,252,198] as const;
+export const SUN_OFFSET=islandSunOffset();// [-288,252,198]; `?sun=low` comparison: lib/graphics/comicLook.ts
 const SUN_DISTANCE=Math.hypot(...SUN_OFFSET);
 /** Receivers stand up to this high above the ground under them (roofs, the lighthouse gallery, tree tops). */
 export const RECEIVER_HEADROOM=24;
