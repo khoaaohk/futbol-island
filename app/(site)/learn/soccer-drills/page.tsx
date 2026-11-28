@@ -51,6 +51,6 @@ export default function DrillsHub(){
   <QA id="faq" title="Questions about soccer drills" faq={HUB.faq}/>
   <KeepReading groups={[{id:'lessons',label:'Lesson',icon:'steps',links:lessonLinks(HUB.lessons)},{id:'related',links:[{path:'/learn/soccer-rules',name:'Soccer rules for kids',line:'Every rule with a diagram'},{path:'/learn/soccer-positions',name:'Soccer positions for kids',line:'What each player does'},{path:'/tools/soccer-playing-time-calculator',name:'Soccer playing time calculator',line:'Plan fair playing time for every player on game day'},{path:'/tools/soccer-practice-plan-generator',name:'Soccer practice plan generator',line:'A timed practice built from these drills'},{path:'/tools/soccer-beep-test',name:'Soccer beep test for kids',line:'A 20 m shuttle run with gentler kids’ levels'},{path:'/tools/soccer-tournament-schedule-maker',name:'Soccer tournament schedule maker',line:'Round robin fixtures for a festival of short games'},
    {path:'/learn/soccer-age-groups',name:'Soccer age groups explained',line:'What U6, U8, U10 and U12 mean'},{path:'/learn/soccer-terms',name:'Soccer terms for kids',line:'The words coaches use, explained'}]}]}/>
-  <GuideEnd cta={false}/>
+  <GuideEnd cta={false} path="/learn/soccer-drills"/>
  </>;
 }

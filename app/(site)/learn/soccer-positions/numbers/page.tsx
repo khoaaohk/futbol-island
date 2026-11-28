@@ -49,7 +49,7 @@ export default function NumbersPage(){
    {path:'/learn/soccer-positions/striker-vs-winger',name:'Striker vs winger',line:'The 9 and the 7 and 11, side by side'},
    {path:'/tools/11v11-lineup-builder',name:'11v11 lineup builder',line:'Put names on the numbers and print your lineup'},
    {path:'/learn/soccer-terms',name:'Soccer terms A to Z',line:'Every soccer word in plain English'}]}/></Section>
-  <GuideEnd checked={FAMILY_CHECKED.positions}/>
+  <GuideEnd checked={FAMILY_CHECKED.positions} path="/learn/soccer-positions/numbers"/>
   <ReadNext path={P.path}/>
  </>;
 }

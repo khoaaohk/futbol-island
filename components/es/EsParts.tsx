@@ -1,5 +1,7 @@
 import PitchDiagram from '@/lib/site/PitchDiagram';
 import {OnwardRow,type Onward} from '@/lib/site/GuideParts';
+import {esPageRef} from './esRequest';
+import {pageModified} from '@/lib/site/lastmod';
 import rt from '@/components/site/railTarget.module.css';
 import {sceneMotion} from '@/lib/site/sceneMotion';
 import type {Scene} from '@/lib/site/scenes';
@@ -65,8 +67,15 @@ export function EsPlayEnd({href=PLAY_PATH,label=ES_UI.playIsland,bar=ES_UI.learn
  return <><p className={styles.end}><a className={styles.cta} href={href} rel={deepLinkRel(href)} data-play-cta="">{label}</a></p>{sticky&&<PlayBar href={href} text={bar} lang="es"/>}</>;
 }
 /** The end of a Spanish guide: the about line, "Última revisión", then the gold button (to the page's lesson when it has one). */
+/** "Última actualización" (Nov 27 2026): the page's last real change, the English twin's date (lib/site/lastmod.ts), so the
+ *  visible date, the sitemap <lastmod> and JSON-LD dateModified agree. Shown only when the date is known. */
+export function EsUpdatedLine({en}:{en:string}){
+ const date=pageModified(en,'');if(!date)return null;
+ return <p className={styles.caption} data-updated={date}>{ES_UI.lastUpdated}: <time dateTime={date}>{longDateEs(date)}</time>.</p>;
+}
 export function EsGuideEnd({cta=true,checked,lessonId}:{cta?:boolean;checked?:string;lessonId?:string}){
- return <><div className={styles.endNote}><p className={styles.caption}>{ES_UI.guideFoot}</p>{checked&&<EsCheckedLine date={checked}/>}</div>
+ const en=esPageRef().en;
+ return <><div className={styles.endNote}><p className={styles.caption}>{ES_UI.guideFoot}</p>{checked&&<EsCheckedLine date={checked}/>}{en&&<EsUpdatedLine en={en}/>}</div>
   {cta&&(lessonId?<EsPlayEnd href={playLessonHref(lessonId)} label={ES_UI.playLesson}/>:<EsPlayEnd/>)}</>;
 }
 export function EsCoachNotes({name,notes}:{name:string;notes:CoachNotesEs}){

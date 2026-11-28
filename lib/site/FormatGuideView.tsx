@@ -53,6 +53,6 @@ export default function FormatGuideView({format}:{format:FormatGuide['format']})
   </Section>}
   <KeepReading groups={[{id:'lessons',label:'Lesson',icon:'steps',links:lessonLinks(g.lessons)},{id:'related',links:[...others.map(o=>({path:o.path,name:o.h1,line:o.blurb})),...(printable?[{path:cheatSheetPath(g.format),name:`${g.format} formations cheat sheet`,line:'Every shape on one printable page'}]:[]),{path:`/tools/${g.format}-lineup-builder`,name:`${g.format} lineup builder`,line:'Put your players’ names on the field and print it'},
    /* Nov 23 2026 (seo-unindexed): the format's blank field and rotation had 3-4 inlinks ('Discovered, not indexed') */...(printable?[{path:`/tools/soccer-field-diagrams/blank-${g.format}-soccer-field`,name:`Blank ${g.format} soccer field`,line:'A printable field to draw plays and drills'}]:[]),...(g.format==='11v11'||g.format==='8v8'?[]:[{path:`/tools/${g.format}-substitution-rotation`,name:`${g.format} substitution rotation`,line:'Equal minutes for the whole squad'}]),{path:FORMATIONS_HUB.path,name:'All soccer formations',line:FORMATIONS_HUB.blurb},{path:POSITIONS_HUB.path,name:POSITIONS_HUB.h1,line:POSITIONS_HUB.blurb},{path:'/learn/7v7-9v9-11v11',name:'7v7, 9v9 and 11v11 lessons',line:'Every lesson by team size'}]}]}/>
-  <GuideEnd cta={false}/>
+  <GuideEnd cta={false} path={g.path}/>
  </>;
 }

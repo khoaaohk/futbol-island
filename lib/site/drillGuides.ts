@@ -154,7 +154,7 @@ const RAW:RawGuide[]=[
  {slug:'dribbling',kind:'skill',name:'Dribbling drills',title:'Soccer Dribbling Drills for Kids: Games and Ball Mastery',h1:'Soccer dribbling drills for kids',
   desc:'Soccer dribbling drills for kids: ball mastery moves, games with a ball each such as Sharks and Minnows and gates, turns, and 1v1 to beat a defender.',
   blurb:'Ball mastery, ball-each games, turns and 1v1 for every age',
-  lead:'Soccer dribbling drills work best when every child has a ball and a reason to look up. This page groups ours into ball mastery, games with a ball each, turns, and 1v1 against a real defender.',
+  lead:'Soccer dribbling drills work best when every child has a ball and a reason to look up. This page groups ours into ball mastery, games with a ball each, turns, and 1v1 against a real defender. Each drill has a setup diagram, the steps and coaching points, so a volunteer coach can run it at the next practice.',
   more:'Dribbling is the first skill to teach and the one young players enjoy most. A player who is comfortable with the ball has time to see a pass, and one who is not has no time for anything.',
   before:[{id:'technique',title:'What good dribbling looks like',items:['Small touches, so the ball stays within one step.','Both feet, and both the inside and the outside of the foot.','Eyes up between touches.','A change of speed or direction to get away from a defender.']},
    {id:'order',title:'What to teach at each age',items:['U6: games with a story. Stop, go and turn.','U8: turns, gates with defenders, and 1v1 on small fields.','U10: moves to beat a player, and dribbling to set up a pass.','U12: when to dribble and when to pass, at game speed.']}],

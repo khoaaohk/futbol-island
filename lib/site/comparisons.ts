@@ -36,7 +36,8 @@ export const COMPARISONS:readonly Comparison[]=[
  {slug:'fullback-vs-wingback',path:`${POSITIONS_HUB.path}/fullback-vs-wingback`,kind:'position',hub:PH,a:FB.slug,b:WB.slug,
   title:'Fullback vs Wingback in Soccer: The Difference',h1:'Fullback vs wingback: what is the difference?',
   desc:'Fullback vs wingback in soccer, explained for kids and coaches: where each one stands, their jobs with and without the ball, and which formations use them.',
-  answer:faqAnswer(WB.faq,/difference between a wingback and a fullback/i,'wingback'),head:['Topic',FB.name,WB.name],rows:posRows(FB,WB),
+  // Nov 27 2026 (ai-visibility): + one sentence from this page's own "fit" lines, so the answer under the H1 stands alone (34 -> 52 words).
+  answer:faqAnswer(WB.faq,/difference between a wingback and a fullback/i,'wingback')+' A team with four defenders, such as a 4-3-3 or a 4-4-2, plays fullbacks; a team with three center backs, such as a 3-5-2, plays wingbacks.',head:['Topic',FB.name,WB.name],rows:posRows(FB,WB),
   fit:['A team with four defenders (a 4-3-3 or a 4-4-2) plays fullbacks. A team with three center backs (a 3-5-2) plays wingbacks.',
    'Both jobs need a lot of running. A wingback runs more, because nobody plays in front of them on that side.'],
   switching:['A fullback who loves to attack is already halfway to the wingback job: the overlapping run down the side is the same run, a wingback just makes it far more often.',
@@ -61,7 +62,8 @@ export const COMPARISONS:readonly Comparison[]=[
   /* Nov 23 2026 (seo-unindexed): crawled, not indexed; the title now asks the searcher's question and the page says more of its own */
   title:'4-3-3 vs 4-4-2: Which Formation Is Better? (Kids & Coaches)',h1:'4-3-3 vs 4-4-2: which formation is better?',
   desc:'4-3-3 vs 4-4-2: the 4-3-3 has one more central midfielder, the 4-4-2 two strikers. Lines, strengths, weak spots and which one fits your team.',
-  answer:faqAnswer(F442.faq,/difference between 4-4-2 and 4-3-3/i,'4-4-2'),head:['Topic',F433.shape,F442.shape],rows:formRows(F433,F442),
+  // Nov 27 2026 (ai-visibility): + which one fits (a coaching note, as the "fit" lines), so the answer stands alone (32 -> 57 words).
+  answer:faqAnswer(F442.faq,/difference between 4-4-2 and 4-3-3/i,'4-4-2')+' Neither is better for every team: the 4-4-2 is simpler to learn, with two straight lines of four, and the 4-3-3 suits a team that likes to keep the ball and attack down the wings. Both are 11v11 formations.',head:['Topic',F433.shape,F442.shape],rows:formRows(F433,F442),
   fit:['Neither is better for every team. Pick the shape that fits your players.',`The ${F433.shape} suits ${F433.best.toLowerCase().replace(/\.$/,'')}. The ${F442.shape} suits ${F442.best.toLowerCase().replace(/\.$/,'')}.`,
    'In the middle, a 4-3-3 has three central midfielders against the two of a 4-4-2, so the 4-3-3 team often finds the spare player there and keeps the ball more.',
    'Up front, a 4-4-2 has two strikers: they can press both center backs, and each one always has a partner close by for a knock-down or a through ball.',

@@ -9,7 +9,7 @@ export const ES_UI={
  home:'Inicio',lessons:'Lecciones',playFree:'Juega gratis',playIsland:'Juega esto en la isla',learnIsland:'Apréndelo en la isla',play:'Jugar',
  guideNames:'El fútbol se llama soccer en Estados Unidos y Canadá. Esta guía es parte de las lecciones gratis de fútbol de Futbol Island para niños de 7 a 12 años.',
  guideFoot:'Futbol Island es un juego gratis para aprender fútbol, para niños de 7 a 12 años. Cada idea de esta página se enseña en una cancha con jugadores que se mueven y luego se repasa con una prueba rápida. El juego está en inglés por ahora.',
- openPicture:'Abre este diagrama como imagen',lastChecked:'Última revisión',howWeCheck:'Cómo revisamos los datos',
+ openPicture:'Abre este diagrama como imagen',lastChecked:'Última revisión',lastUpdated:'Última actualización',howWeCheck:'Cómo revisamos los datos',
  coachNotes:'Notas del entrenador',coachPoint:'Punto clave',inMatch:'En un partido',mistakes:'Errores comunes',byAge:'Por edad',
  readNext:'Lee después',previous:'Anterior',backTo:'Volver a',keepReading:'Sigue leyendo',drills:'Ejercicios para practicarlo',
  print:'Imprimir / Guardar como PDF',printHint:(what:string,has='diagrama, pasos y puntos clave')=>`Una ${what} de una página para la cancha: ${has}.`,
