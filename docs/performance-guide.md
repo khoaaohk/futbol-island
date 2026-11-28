@@ -7452,3 +7452,12 @@ sign, fence, post, crate, stall, bollard, signal, net, goal, pole) round automat
   0.82 ruling before the kit and still is). Reduced or unchanged work on a desktop GPU only: no iPhone measurement, no thermal claim.
 - Tradeoff: near buildings carry 2 to 3 times the soft house's triangles inside the LOD range; lit windows and lamps add glow spots
   to the one instanced glow draw (2 to 4 a building). `&facades=0` restores the soft houses for an A/B.
+
+## Comic look: night lighting (Nov 28 2026, `?look=comic` only; local, not deployed)
+- Implementation: lamp pools, comic glow spots, lantern pools and the trains' glows read one 128 px half-float pool texture (`world.ts`,
+  `COMIC_POOL_PEAK`): a smooth profile with no core and no 8-bit alpha steps (the visible rings). The headlamp beam is one quad drawn
+  as a cone by the pool program (`trainNightGlow.ts` `cone`, instance colour r + 8; `trainRunning.ts` `COMIC_BEAM`): 7 fewer instances
+  a train, same draw. The moon is drawn in the camera's picture plane (`comicSky.ts` `COMIC_MOON`); cirrus are soft wisps at Night.
+- Cost: no new draw, pass, light or texture read. Pool texture 128 KB. Sky static count 300 ALU / 2 reads -> 394 / 2 (the moon is on
+  the night-only uniform branch). The shipped look is untouched (`tests/comic-inert.cjs`).
+- Validation: stills only (desktop headless + phone viewport); no phone heat run, no real-device evidence.

@@ -45,6 +45,8 @@ const tunnelLamps=(s:number)=>{const a=wrapS(s-TUNNEL.west.s+20);return a<TUNNEL
 /** Phase 4: wheel clack within CLACK_RANGE m (one per CLACK_STEP m run), door chime within DOOR_SOUND m, arrival melody within ARRIVE_SOUND m. */
 /** The headlamp beam (Nov 27 2026): pools from BEAM_FROM m ahead of the train's s, BEAM_STEP apart (trainNightGlow GLOW_PER_TRAIN). */
 export const BEAM_N=8,BEAM_FROM=7,BEAM_STEP=4;
+/** Comic look: the one-quad headlamp cone: starts `from` m ahead of the train's s (its nose), `len` m long, `width` m wide at its far end, strength w. */
+export const COMIC_BEAM={from:.5,len:38,width:9,w:1.15,drop:.18} as const;
 export const CLACK_RANGE=45,CLACK_STEP=CAR_LENGTH+CAR_GAP,DOOR_SOUND=35,ARRIVE_SOUND=70;
 /** Platform announcements (Nov 24 polish): within ON_PLATFORM m of the platform's middle, ANNOUNCE_S s before the train pulls in. */
 export const ON_PLATFORM=22,ANNOUNCE_S=10;
@@ -580,8 +582,12 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
      // grass ahead like a real headlamp. Each pool lies at the nose's rail height (the pool material's view-ray bias carries it over
      // small steps). In the bore the pools keep to the track's centre line (a straight beam would go through the lining on the bend).
      trackAt(st.s,gp);const hx=gp.x,hz=gp.z,htx=gp.tx,htz=gp.tz,hy=bedAt(L.profile,st.s)+RAIL_TOP;
+     // Comic look (owner 287, Nov 28 2026: "a row of separate circles"): ONE quad drawn as a cone (trainNightGlow cone), from just
+     // under the nose, straight along the lead car's heading, pitched to the rail height at its far end (a gradient). The wall
+     // washes in the bore are unchanged.
+     if(comic){const y0=hy-COMIC_BEAM.drop;/* just over the sleepers, not at the rail top: seen from beside the track a sheet at rail height slid off the sleepers onto the far sand; the pool material's view-ray bias still lights the rails standing over it */nightGlow.cone(hx+htx*COMIC_BEAM.from,y0,hz+htz*COMIC_BEAM.from,htx,htz,Math.max(y0-1.2,Math.min(y0+1.2,bedAt(L.profile,st.s+COMIC_BEAM.from+COMIC_BEAM.len)+RAIL_TOP-COMIC_BEAM.drop)),COMIC_BEAM.w*(1+.4*tr.tun),COMIC_BEAM.width,COMIC_BEAM.len);}
      for(let b=0;b<BEAM_N;b++){const t=b/(BEAM_N-1),db=BEAM_FROM+b*BEAM_STEP,sb=st.s+db,bore=sb>TUNNEL.west.s&&sb<TUNNEL.east.s;trackAt(sb,gp);const y=bedAt(L.profile,sb)+RAIL_TOP,w=.4*(1-t)**1.25*(1+.4*tr.tun)+.02;
-      if(bore)nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);else nightGlow.beam(hx+htx*db,Math.min(hy,y+.6),hz+htz*db,htx,htz,w,2.4+4.2*t,BEAM_STEP*3);
+      if(comic){/* the cone above */}else if(bore)nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);else nightGlow.beam(hx+htx*db,Math.min(hy,y+.6),hz+htz*db,htx,htz,w,2.4+4.2*t,BEAM_STEP*3);
       if(b%2===0&&sb>TUNNEL.west.s&&sb<TUNNEL.east.s){nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,TUNNEL_HALF_WIDTH-.06,w);nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,-(TUNNEL_HALF_WIDTH-.06),w);}}}
     for(let c=0;c<TRAIN_CARS;c++){const rev=c%2===1?-1:1;carMatrix(st.s,c,m4,st.v,i);tr.mesh.setMatrixAt(c,m4);glass.shadow(m4);
      if(glow){const sc=st.s-c*(CAR_LENGTH+CAR_GAP)-CAR_LENGTH/2,kind=L.profile.kind[Math.round(wrapS(sc)/TRACK_DS)%TRACK.n];let ps=0;

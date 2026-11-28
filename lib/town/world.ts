@@ -104,6 +104,11 @@ export const STREET_POOL_SIZE=12;
 /** Night pools (Nov 27 2026, owner 247 / 248): the shorter side of a pool is at least POOL_OVAL of the longer one (no streaks), every pool is
  *  POOL_SPREAD wider (the texture's long skirt), and the pool is drawn POOL_BIAS m nearer along the view ray (not cut by small steps). */
 export const POOL_OVAL=.8,POOL_SPREAD=2.5,POOL_BIAS=.9;
+/** Comic look: the pool texture's peak alpha (the shipped texture's is ~0.88). */
+export const COMIC_POOL_PEAK=.55;
+/** Comic look: two steady numbers 0 .. 1 from a lamp's position (its pool's size and strength). */
+const POOL_VARY:[number,number]=[0,0];
+export function comicPoolVary(x:number,z:number){const a=Math.sin(x*12.9898+z*78.233)*43758.5453,b=Math.sin(x*39.346+z*11.135)*24634.6345;POOL_VARY[0]=a-Math.floor(a);POOL_VARY[1]=b-Math.floor(b);return POOL_VARY;}
 export const SOUTH_STATION_RAIL_GAPS:[number,number][]=[[146.5,155.2],[164.8,173.5]];
 /** The ferry's lock marker (matchday-ferry-locked + its particles) is seen only near the dock: full to [0] m, faded out by [1] m. */
 export const FERRY_LOCK_FADE=[55,90] as const;
@@ -2285,18 +2290,41 @@ export function* buildTownSteps(scene: T.Scene) {
     px[o]=255;px[o+1]=Math.round(196+34*r);px[o+2]=Math.round(112+78*r);px[o+3]=Math.max(0,Math.min(255,Math.round(a*.86*255+n)));}
    poolCtx.putImageData(img,0,0);}
   const poolTexture=new T.CanvasTexture(poolCanvas);poolTexture.colorSpace=T.SRGBColorSpace;textures.push(poolTexture);
-  const poolMaterial=new T.MeshBasicMaterial({map:poolTexture,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});materials.push(poolMaterial);
-  poolMaterial.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\nmvPosition.xyz*=1.-min(${POOL_BIAS.toFixed(2)}/max(length(mvPosition.xyz),1e-3),.5);gl_Position=projectionMatrix*mvPosition;`);};poolMaterial.customProgramCacheKey=()=>'night-pool-bias-v1';
+  // Comic look, Nov 28 2026 (owner 283, the park at night: "harsh rings", near-white centres, cool white on a blue scene, every lamp
+  // the same; his approved spec: a third dimmer, warm cream / peach, wider, a smooth continuous falloff, slight variety a lamp). The
+  // rings were the 8-bit alpha: the long skirt is a handful of levels, each a visible step once the dark scene is encoded for the
+  // screen (the +-1 noise only made the steps ragged). The comic pool is a HALF-FLOAT texture (128 px, linear filtered: no levels
+  // to step between), one wide soft profile with no bright core (two gaussians, zero slope at the centre and at the rim), peak
+  // COMIC_POOL_PEAK (was ~0.88). Its colour is a deep amber in linear terms: the pools ADD to the encoded picture, and on the blue
+  // night ground a pale cream adds up to cool white (the first try); amber adds up to warm cream on paving and warm sand on grass. Every pool, glow spot, lantern pool and train glow shares it (one lamp language).
+  const comicPool=comicOn();let poolMap:T.Texture=poolTexture;
+  if(comicPool){const N=128,px=new Uint16Array(N*N*4),hf=T.DataUtils.toHalfFloat;
+   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const r=Math.min(1,Math.hypot(x-63.5,y-63.5)/63.5),rim=(1-r*r)*(1-r*r),a=(.5*Math.exp(-r*r/.05)+.5*Math.exp(-r*r/.2))*rim*COMIC_POOL_PEAK,o=(y*N+x)*4;
+    px[o]=hf(1);px[o+1]=hf(.38-.08*r);px[o+2]=hf(.09-.03*r);px[o+3]=hf(a);}
+   const t=new T.DataTexture(px,N,N,T.RGBAFormat,T.HalfFloatType);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;textures.push(t);poolMap=t;}
+  const poolMaterial=new T.MeshBasicMaterial({map:poolMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});materials.push(poolMaterial);
+  const poolBias=`#include <project_vertex>\nmvPosition.xyz*=1.-min(${POOL_BIAS.toFixed(2)}/max(length(mvPosition.xyz),1e-3),.5);gl_Position=projectionMatrix*mvPosition;`;
+  poolMaterial.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',poolBias);};poolMaterial.customProgramCacheKey=()=>'night-pool-bias-v1';
+  // Comic look: the train's headlamp beam is ONE quad of this material (trainNightGlow.ts cone: instance colour r + 8 marks it), drawn
+  // as a cone computed per pixel (float: no steps): brightest at the nose, widening and fading along the quad, soft edges. Same
+  // draw, same texture read; only the instance-colour variant of the program carries it.
+  if(comicPool){poolMaterial.onBeforeCompile=sh=>{
+    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',poolBias).replace('#include <common>','#include <common>\nvarying float vBeam;').replace('#include <color_vertex>','#include <color_vertex>\nvBeam=0.;\n#ifdef USE_INSTANCING_COLOR\nvBeam=step(6.,instanceColor.r);vColor.r-=8.*vBeam;\n#endif');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBeam;').replace('#include <map_fragment>',`vec4 sampledDiffuseColor=texture2D(map,vMapUv);
+if(vBeam>.5){float bt=1.-vMapUv.y,bw=.34+.66*bt,bx=(vMapUv.x-.5)*2./bw,be=max(0.,1.-bx*bx),bf=1.-bt;sampledDiffuseColor=vec4(1.,.6,.26,be*be*smoothstep(0.,.07,bt)*bf*sqrt(sqrt(bf))*(.3+.1/bw));}
+diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'night-pool-comic-v4';}
   trainRun?.useNightPool(poolMaterial);// POLISH 3: the trains' night glow shares this material (trainNightGlow.ts)
   const poolGeometry=new T.PlaneGeometry(1,1);poolGeometry.rotateX(-Math.PI/2);
   const poolChunks=new Map<string,typeof lampSites>();
   for(const x of [81.5,90.5])for(const z of [-61.4,-56.6])lampSites.push({x,z,ground:.085,poolWidth:13,poolDepth:10});
   for(const site of lampSites){const key=site.chunk??Math.floor(site.x/50)+':'+Math.floor(site.z/50);let chunk=poolChunks.get(key);if(!chunk){chunk=[];poolChunks.set(key,chunk);}chunk.push(site);}
   const poolMatrix=new T.Matrix4(),poolPosition=new T.Vector3(),poolScale=new T.Vector3(10,1,10),poolRotation=new T.Quaternion();
-  const poolInstances:{site:LampSite;mesh:T.InstancedMesh;index:number}[]=[];
+  const poolInstances:{site:LampSite;mesh:T.InstancedMesh;index:number}[]=[],poolTint=new T.Color();
   for(const [key,sites] of poolChunks){
     const mesh=new T.InstancedMesh(poolGeometry,poolMaterial,sites.length);mesh.name='night-pool-chunk-'+key;
-    for(let i=0;i<sites.length;i++){const site=sites[i];poolInstances.push({site,mesh,index:i});poolPosition.set(site.x,site.ground,site.z);{const pw=site.poolWidth??STREET_POOL_SIZE,pd=site.poolDepth??STREET_POOL_SIZE,big=Math.max(pw,pd);poolScale.set(Math.max(pw,big*POOL_OVAL)*POOL_SPREAD,1,Math.max(pd,big*POOL_OVAL)*POOL_SPREAD);}poolMatrix.compose(poolPosition,poolRotation,poolScale);mesh.setMatrixAt(i,poolMatrix);}
+    for(let i=0;i<sites.length;i++){const site=sites[i];poolInstances.push({site,mesh,index:i});poolPosition.set(site.x,site.ground,site.z);{const pw=site.poolWidth??STREET_POOL_SIZE,pd=site.poolDepth??STREET_POOL_SIZE,big=Math.max(pw,pd);poolScale.set(Math.max(pw,big*POOL_OVAL)*POOL_SPREAD,1,Math.max(pd,big*POOL_OVAL)*POOL_SPREAD);}
+     if(comicPool){/* slight variety a lamp, picked by its position: size 0.9 .. 1.16, strength 0.78 .. 1 */const h=comicPoolVary(site.x,site.z);poolScale.x*=.9+.26*h[0];poolScale.z*=.9+.26*h[0];mesh.setColorAt(i,poolTint.setScalar(.78+.22*h[1]));}
+     poolMatrix.compose(poolPosition,poolRotation,poolScale);mesh.setMatrixAt(i,poolMatrix);}
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;nightPools.add(mesh);
   }
   const detailPools=new T.Group();detailPools.name='night-detail-pools';nightPools.add(detailPools);
@@ -2331,7 +2359,7 @@ export function* buildTownSteps(scene: T.Scene) {
     // (3.4 m) plus a tight warm core (1.5 m) right under the lantern: the centre reads ~2x, the edge stays soft (not a brighter flat
     // disc; the lantern's own emission stays as it was, no peach). +2 triangles a lantern, same draw.
     poolRotation.identity();// audit Nov 27: the practice pools above leave it at 90° (a wall pool last), which stood every lantern's floor pool on edge
-    for(const l of spots){for(const [size,lift] of [[3.4,.03],[1.5,.035]] as const){poolPosition.set(l.x,l.floor+lift,l.z);poolScale.set(size*l.r,1,size*l.r);poolMatrix.compose(poolPosition,poolRotation,poolScale);glows.setMatrixAt(k++,poolMatrix);}
+    for(const l of spots){for(const [size0,lift] of [[3.4,.03],[1.5,.035]] as const){const size=comicPool?(size0>2?4.6:0):size0;/* comic: one wider disc, no stacked core (the hard dot) */poolPosition.set(l.x,l.floor+lift,l.z);poolScale.set(size*l.r,1,size*l.r);poolMatrix.compose(poolPosition,poolRotation,poolScale);glows.setMatrixAt(k++,poolMatrix);}
      if(l.wx!==undefined&&l.wz!==undefined){q.setFromUnitVectors(up,out.set(-l.wx,0,-l.wz));
       for(const [back,size,dy] of [[.3,1.25,0],[.66,2.1,-.25]] as const){poolPosition.set(l.x+l.wx*back,l.y+dy,l.z+l.wz*back);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,q,poolScale);glows.setMatrixAt(k++,poolMatrix);}continue;}
      for(const [yaw,tilt] of [[Math.PI/4,1],[-Math.PI/4,1],[Math.PI/4,-1],[-Math.PI/4,-1]]){q.setFromAxisAngle(new T.Vector3(1,0,0),tilt*Math.PI/2);yawQ.setFromAxisAngle(up,yaw);q.premultiply(yawQ);poolPosition.set(l.x,l.y,l.z);poolScale.set(1.35*l.r,1,1.35*l.r);poolMatrix.compose(poolPosition,q,poolScale);glows.setMatrixAt(k++,poolMatrix);}}
@@ -2339,9 +2367,9 @@ export function* buildTownSteps(scene: T.Scene) {
   // Comic look: the "lit at Sunset / Night" glow spots (comicProps.ts glowSpot): one instanced draw island-wide on a clone of the lamp
   // pools' material (same program), its own group so it can show at Sunset as well (softer); nothing is built without spots.
   const duskGlowMaterial=poolMaterial.clone();materials.push(duskGlowMaterial);const duskGlows=new T.Group();duskGlows.name='comic-glow-spots';duskGlows.visible=false;nightRoot.add(duskGlows);
-  if(comicOn()&&COMIC_GLOW_SPOTS.length){/* Nov 28 (owner 285, pools drawn as flickering stripes; and his lamp-pool ruling: softer, warm, no hard dot): ONE ground quad a spot (the second, smaller quad stacked 5 mm over it was the hard bright dot), drawn with a polygon offset so it never fights the paving it lies on, in a warm cream / peach. */duskGlowMaterial.polygonOffset=true;duskGlowMaterial.polygonOffsetFactor=-2;duskGlowMaterial.polygonOffsetUnits=-24;duskGlowMaterial.color.set('#ffd9b3');
+  if(comicOn()&&COMIC_GLOW_SPOTS.length){/* Nov 28 (owner 285, pools drawn as flickering stripes; and his lamp-pool ruling: softer, warm, no hard dot): ONE ground quad a spot (the second, smaller quad stacked 5 mm over it was the hard bright dot), drawn with a polygon offset so it never fights the paving it lies on, in a warm cream / peach. */duskGlowMaterial.polygonOffset=true;duskGlowMaterial.polygonOffsetFactor=-2;duskGlowMaterial.polygonOffsetUnits=-24;/* the comic pool texture is itself cream / peach (above) */
    const n=COMIC_GLOW_SPOTS.reduce((s,g)=>s+1+(g.halo?4:0),0),mesh=new T.InstancedMesh(poolGeometry,duskGlowMaterial,n),q=new T.Quaternion(),yawQ=new T.Quaternion(),up=new T.Vector3(0,1,0),flat=new T.Quaternion();let k=0;
-   for(const g of COMIC_GLOW_SPOTS){for(const [size,lift] of [[g.r*1.12,0]] as const){poolPosition.set(g.x,g.floor+lift,g.z);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,flat,poolScale);mesh.setMatrixAt(k++,poolMatrix);}
+   for(const g of COMIC_GLOW_SPOTS){for(const [size0,lift] of [[g.r*1.12,0]] as const){const size=size0*(1.25+.3*comicPoolVary(g.x,g.z)[0]);/* wider (the profile has no core), a little variety */poolPosition.set(g.x,g.floor+lift,g.z);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,flat,poolScale);mesh.setMatrixAt(k++,poolMatrix);}
     if(g.halo)for(const [yaw,tilt] of [[Math.PI/4,1],[-Math.PI/4,1],[Math.PI/4,-1],[-Math.PI/4,-1]]){q.setFromAxisAngle(new T.Vector3(1,0,0),tilt*Math.PI/2);yawQ.setFromAxisAngle(up,yaw);q.premultiply(yawQ);poolPosition.set(g.x,g.y,g.z);poolScale.set(g.halo,1,g.halo);poolMatrix.compose(poolPosition,q,poolScale);mesh.setMatrixAt(k++,poolMatrix);}}
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;mesh.name='comic-glow-spot-instances';duskGlows.add(mesh);nightRoot.userData.comicGlowSpots=COMIC_GLOW_SPOTS.length;}
   COMIC_GLOW_SPOTS.length=0;// consumed: a rebuilt world registers its own

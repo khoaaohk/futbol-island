@@ -27,7 +27,7 @@ export function createTrainNightGlow(trains:number,extra=0){
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3),3).setUsage(T.DynamicDrawUsage);
  mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;mesh.visible=false;mesh.count=0;mesh.renderOrder=3;
  let n=0,k=0,kw=0,ready=false;const cam=new T.Vector3(),m=new T.Matrix4(),l=new T.Matrix4(),p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),d=new T.Vector3(),ax=new T.Vector3();
- const col=mesh.instanceColor.array as Float32Array;
+ const col=mesh.instanceColor.array as Float32Array;const d4=new T.Quaternion();
  const put=(mat:T.Matrix4,c:readonly number[],w:number,abs=false)=>{const f=abs?w:k*w;if(n>=cap||f<=.003)return;mesh.setMatrixAt(n,mat);const o=n*3;col[o]=c[0]*f;col[o+1]=c[1]*f;col[o+2]=c[2]*f;n++;};
  /** Rotation taking the plane's normal (+y) to the car-local side x = sg. */
  const SIDE=[new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-Math.PI/2),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/2)];
@@ -70,6 +70,12 @@ export function createTrainNightGlow(trains:number,extra=0){
    if(dusk>0){m.compose(p.set(x,groundY+.04,z),q.identity(),s.set(2.6,1,2.6));put(m,C.signal,.28*dusk,true);}},
   /** The beam pool on the track ahead (world x, y, z, tangent tx, tz), weight w (nearer = brighter). */
   beam(x:number,y:number,z:number,tx:number,tz:number,w:number,width=3.4,len=7.5){q.setFromAxisAngle(Y_UP,Math.atan2(tx,tz));m.compose(p.set(x,y+.06,z),q,s.set(width,1,len));put(m,C.beam,w);},
+  /** Comic look (owner 287, Nov 28 2026: "a row of circles"): the whole beam as ONE quad from (x, y, z) at the nose along (tx, tz),
+   *  `len` m long and `width` m wide at its far end, pitched to end at height y1. Its instance colour carries r + 8: the comic pool
+   *  program (world.ts) draws such a quad as a cone computed per pixel (brightest at the nose, widening, fading, soft edges). */
+  cone(x:number,y:number,z:number,tx:number,tz:number,y1:number,w:number,width:number,len:number){const n0=n,pitch=Math.atan2(y1-y,len);
+   q.setFromAxisAngle(Y_UP,Math.atan2(tx,tz));ax.set(1,0,0);q.multiply(d4.setFromAxisAngle(ax,-pitch));const c=len*.5;
+   m.compose(p.set(x+tx*c,(y+y1)*.5+.06,z+tz*c),q,s.set(width,1,len/Math.max(.5,Math.cos(pitch))));put(m,C.beam,w);if(n>n0)col[n0*3]+=8;},
   /** The beam on a tunnel wall: a vertical wash at lateral offset v (signed, m) from the centre line at (x, z), floor height y. */
   wall(x:number,y:number,z:number,tx:number,tz:number,v:number,w:number){
    const sg=Math.sign(v),ix=-tz*sg,iz=tx*sg;/* inward normal (the track's right normal is (tz, −tx)) */

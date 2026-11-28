@@ -15,7 +15,8 @@ import type {TimeOfDay} from './islandLighting';
  *    the sun / moon. Designs: one towering cumulus, three hero cumulus (none wider than ~21 deg), medium clouds, small puffs, high
  *    cirrus strokes; far layer: two lumpy banks low on the horizon and four ranks of puffs, smaller and flatter toward the horizon.
  *    Two parallax layers: the top half of the atlas is the near layer (once round), the bottom half the far layer (twice round, hazed).
- *  - Sun: a clean disc, a flat pale halo ring, a faint wide glow. Night: a big clean moon, small stars with a faint milky band.
+ *  - Sun: a clean disc, a flat pale halo ring, a faint wide glow. Night: the comic moon (COMIC_MOON: small, round in the picture
+ *    plane, cream, maria, a graded glow), small stars with a faint milky band, cirrus as soft filled wisps, a faint rim on the clouds.
  * Cost per sky pixel (tests/comic-look.cjs, static count): 2 texture reads, 300 ALU or fewer (the slab clouds: 2 / 305; the live sky: 5 / 401). Drift: one time
  * uniform, frozen on the still path (reduced motion, heat tier >= 2, Battery saver), like the live dome.
  */
@@ -26,7 +27,7 @@ type Look={mid:string;zenith:string;glow:string;top:string;lit:string;body:strin
 export const COMIC_SKY:Record<TimeOfDay,Look>={
  day:{mid:'#6cbcf5',zenith:'#1d6fdc',glow:'#fff6dc',top:'#ffffff',lit:'#ffffff',body:'#e2e5ff',under:'#a9b1ee',disc:'#fffdf2',discSize:1,stars:0,low:.05},
  sunset:{mid:'#f48fa8',zenith:'#6858c2',glow:'#ffe2a8',top:'#ffd391',lit:'#f5aa9c',body:'#b497da',under:'#927bcf',disc:'#fff3cf',discSize:1.15,stars:0,low:.2},
- night:{mid:'#171e58',zenith:'#090d36',glow:'#aab8f2',top:'#8f9de0',lit:'#3a437e',body:'#252d66',under:'#171d4a',disc:'#f4f6ff',discSize:1.5,stars:1,low:0},
+ night:{mid:'#171e58',zenith:'#090d36',glow:'#aab8f2',top:'#5a66ad',lit:'#343d78',body:'#252d66',under:'#171d4a',disc:'#fff1d2',discSize:1.5,stars:1,low:0},// Nov 28 (owner 288): the rim was #8f9de0 (bright line art): now a faint moon-side edge; the moon soft cream (was #f4f6ff)
 };
 /** 2048 x 512 RGBA8, no mips: 4 MB (was 1024 x 512, 2 MB). The top half is the near layer (once round the horizon, elevation sin
  *  0 .. 0.62), the bottom half the far layer (twice round, 0 .. 0.3). */
@@ -108,7 +109,7 @@ export function comicSkyAtlas():Uint8Array{
    sil=Math.max(sil,c.wob*(1+Math.sin(ux*.11+cx))-uy);if(wisp&&sil<0)sil*=3;/* a wisp's field climbs fast inside: no room for a rim, it is lit all over */const A=Math.max(0,Math.min(1,.5-sil/(2*soft)))*255;if(A<=0)continue;
    const o=(ty*w+((tx%w)+w)%w)*4;if(A<data[o+3])continue;// nearer / later clouds overwrite where they are more solid
    const f=(d:number)=>Math.max(0,Math.min(1,.5-d/(2*soft)))*255;
-   data[o]=wisp?A:f(cl);data[o+1]=wisp?0:f(Math.max(sil,-sh));data[o+2]=wisp?A:f(cr);data[o+3]=A;}};
+   data[o]=wisp?A:f(cl);data[o+1]=wisp?COMIC_SKY_WISP_MARK:f(Math.max(sil,-sh));data[o+2]=wisp?A:f(cr);data[o+3]=A;}};
  const H=h/2,NS=1.27,FS=1.31;// row units per texel along x: near layer, far layer (so lobes come out round on screen)
  // ---- near layer (rows H .. h-1): 1 row ~ 0.14 deg, 1 texel ~ 0.18 deg. A tower, three heroes, medium clouds, puffs, cirrus.
  {const W=COMIC_SKY_TOWER;paint(tower(rand,W.width,W.height,1),W.x,H+W.y0,H,h-2,NS,3);}
@@ -123,29 +124,37 @@ export function comicSkyAtlas():Uint8Array{
  for(const [row,count,cw,dw,flat] of ranks)for(let i=0;i<count;i++){const g=(i+.5+(rand()-.5)*.9)/count,wd=cw+(rand()-.5)*2*dw;paint(puff(rand,wd,wd*flat*(.85+.3*rand())),g*w+row*7,row+(rand()-.5)*row*.3,0,H-2,FS,2.5);}
  return data;
 }
+/** A wisp's G value in the atlas (0.25: under every threshold the shaded-base test uses, so Day / Sunset draw it as before); the
+ *  Night shader reads it to draw cirrus as soft filled wisps (a wide threshold, part see-through, no rim). */
+export const COMIC_SKY_WISP_MARK=64;
+/** The comic moon (Nov 28 2026; owner 288: "a huge flat white squashed ellipse inside a big flat grey halo disc"): drawn in the
+ *  camera's own picture plane, so it is a ROUND disc of the same size anywhere on screen (the old one was round on the sky sphere,
+ *  which a wide lens stretches toward the frame's edge). `radius` = tan of its half angle (0.04: ~4.6 deg across, a real moon drawn
+ *  large); `elevation` deg above the horizon, on the moonlight's own bearing (the light's 36 deg put it out of most views). */
+export const COMIC_MOON={radius:.04,elevation:21} as const;
 /** The towering cumulus (near layer; texel x of the atlas, rows above the layer's base, width / height in rows). */
 export const COMIC_SKY_TOWER={x:892,y0:10,width:60,height:128} as const;
 /** The hero cumulus: x, base row, width, height (rows), lean. The widest is ~21 deg x 11 deg: under a sixth of a view's sky. */
 export const COMIC_SKY_HEROES=[[250,48,150,78,1],[1330,62,130,66,-1],[1800,40,140,72,1]] as const;
 const VERT=/* glsl */`
-varying vec3 vSkyDir;
-void main(){vSkyDir=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}`;
+varying vec3 vSkyDir,vViewDir,vMoonV;uniform vec3 uMoonDir;
+void main(){vSkyDir=position;vViewDir=(viewMatrix*vec4(position,0.)).xyz;vMoonV=(viewMatrix*vec4(uMoonDir,0.)).xyz;/* for the moon: both in the camera's frame (linear in position: exact per pixel) */vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}`;
 const FRAG=/* glsl */`
 uniform vec3 uHorizon,uMidSky,uZenith,uGlow,uTop,uLit,uBody,uUnder,uDiscCol,uSunDir;uniform vec2 uSunXZ;uniform float uTime,uDisc,uDiscSize,uStars,uLow;uniform sampler2D uAtlas;
-varying vec3 vSkyDir;
+varying vec3 vSkyDir,vViewDir,vMoonV;
 // One layer of painted clouds: thresholded fields -> flat tones (body, lit lobes, shaded base, a thin rim toward the light), premultiplied.
 // w: half the width of one screen pixel in field units (from the elevation's derivative, so the tone edges INSIDE a cloud, where
 // the silhouette field is flat, are as clean as its outline).
 vec4 comicClouds(vec2 uv,float haze,float side,float w){
- vec4 t=texture2D(uAtlas,uv);float a=smoothstep(.5-w,.5+w,t.a),l=mix(t.r,t.b,side);
+ vec4 t=texture2D(uAtlas,uv);float l=mix(t.r,t.b,side),wp=uStars*clamp(1.-abs(t.g-.25)*16.,0.,1.)*step(t.a-.02,l),ws=w+wp*.4,a=smoothstep(.5-ws,.5+ws,t.a)*(1.-.4*wp);// wp: a cirrus wisp at Night = soft, part see-through
  vec3 c=mix(uBody,uLit,smoothstep(.5-w,.5+w,l));c=mix(c,uUnder,smoothstep(.5-w,.5+w,t.g));
- c=mix(c,uTop,clamp(l*16.-5.8,0.,1.)*clamp((.69-t.a)/w,0.,1.));// the rim: about one texel deep, only where the edge faces the light
+ c=mix(c,uTop,clamp(l*16.-5.8,0.,1.)*clamp((.69-t.a)/w,0.,1.)*(1.-wp));// the rim: about one texel deep, only where the edge faces the light
  return vec4(mix(c,uHorizon,haze)*a,a);}
 void main(){
  vec3 d=normalize(vSkyDir);float e=d.y,eu=max(e,0.);
  vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu)),uZenith,smoothstep(.1,.8,eu));
  float mu=dot(d,uSunDir),mp=max(mu,0.);
- col+=uGlow*(mp*mp*mp*mp*mp*mp*mp*mp*.2*uDisc);// a faint wide glow
+ float sunK=uDisc*(1.-uStars);col+=uGlow*(mp*mp*mp*mp*mp*mp*mp*mp*.2*sunK);// a faint wide glow (the sun's; the moon has its own below)
  if(uStars>.01){vec3 p=d*150.,c=floor(p),f=fract(p)-.5;float h=fract(sin(dot(c,vec3(12.99,78.23,37.72)))*43758.55);
   float band=exp(-abs(dot(d,vec3(.52,.3,.8)))*7.);// a faint milky band
   col+=vec3(.9,.93,1.)*step(.9955-.004*band,h)*(1.-smoothstep(.05,.2,length(f)))*smoothstep(.02,.16,e)*uStars+vec3(.1,.11,.2)*band*uStars*.5;}
@@ -157,13 +166,19 @@ void main(){
   {vec2 uv=vec2(az*${COMIC_SKY_LAYERS.nearWrap.toFixed(1)}+uTime*.0007,.5+e*${(.5/COMIC_SKY_LAYERS.nearTop).toFixed(4)});if(uv.y<.997&&uv.y>.503){vec4 p=comicClouds(uv,.2*exp(-e*5.),side,max(fw*55.,.012))*smoothstep(.01,.05,e);col=col*(1.-p.a)+p.rgb;}}}
  // sun / moon: a flat halo ring, then the disc (in front of the clouds: a graphic sun)
  float r0=1.-.0052*uDiscSize,r1=1.-.0011*uDiscSize;
- col=mix(col,mix(col,uDiscCol,.38),smoothstep(r0-.0003,r0,mu)*uDisc);col=mix(col,uDiscCol,smoothstep(r1-.00012,r1,mu)*uDisc);
+ col=mix(col,mix(col,uDiscCol,.38),smoothstep(r0-.0003,r0,mu)*sunK);col=mix(col,uDiscCol,smoothstep(r1-.00012,r1,mu)*sunK);
+ // the moon (Night): a round disc in the picture plane, soft cream, three faint maria, a thin brighter rim, a glow that fades out smoothly
+ if(uStars>.01){vec3 vm=vMoonV,vd=vViewDir;
+  if(vm.z<-.05&&vd.z<-.05){vec2 q=(vm.xy/vm.z-vd.xy/vd.z)*${(1/COMIC_MOON.radius).toFixed(1)},qa=(q-vec2(-.14,.34))*vec2(1.5,2.5),qb=q-vec2(.36,-.3);float d2=dot(q,q),dm=sqrt(d2),k=uStars*uDisc;
+   col+=uGlow*(k*.26/(1.+d2*.12));// the glow: one smooth curve out to nothing (no ring, no disc)
+   float ma=clamp(max(1.-dot(qa,qa),1.-dot(qb,qb)*9.)*1.6,0.,1.);// a long sea across the upper left, a small one lower right
+   col=mix(col,mix(uDiscCol*(1.-ma*vec3(.1,.09,.04)),vec3(1.),clamp(dm*7.-5.9,0.,1.)*.55),clamp((1.-dm)/fwidth(dm)+.5,0.,1.)*k);}}
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 export const COMIC_SKY_FRAG=FRAG;
 export function createComicSky(background:T.Color,sun:T.Vector3){
- const V3=()=>new T.Vector3(),{w,h}=COMIC_SKY_ATLAS;
+ const V3=()=>new T.Vector3(),{w,h}=COMIC_SKY_ATLAS,me=COMIC_MOON.elevation*Math.PI/180,sh=Math.hypot(sun.x,sun.z)||1,moon=new T.Vector3(sun.x/sh*Math.cos(me),Math.sin(me),sun.z/sh*Math.cos(me));
  const atlas=new T.DataTexture(comicSkyAtlas(),w,h,T.RGBAFormat);atlas.wrapS=T.RepeatWrapping;atlas.wrapT=T.ClampToEdgeWrapping;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;
- const u={uHorizon:{value:V3()},uMidSky:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uTop:{value:V3()},uLit:{value:V3()},uBody:{value:V3()},uUnder:{value:V3()},uDiscCol:{value:V3()},uSunDir:{value:sun},uSunXZ:{value:new T.Vector2(sun.x,sun.z).normalize()},
+ const u={uHorizon:{value:V3()},uMidSky:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uTop:{value:V3()},uLit:{value:V3()},uBody:{value:V3()},uUnder:{value:V3()},uDiscCol:{value:V3()},uSunDir:{value:sun},uMoonDir:{value:moon},uSunXZ:{value:new T.Vector2(sun.x,sun.z).normalize()},
   uTime:{value:0},uDisc:{value:1},uDiscSize:{value:1},uStars:{value:0},uLow:{value:0},uAtlas:{value:atlas}};
  const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:FRAG,depthWrite:false,fog:false,side:T.BackSide});
  const mesh=new T.Mesh(new T.SphereGeometry(100,32,16),mat);mesh.name='sky-dome';mesh.frustumCulled=false;mesh.renderOrder=1e6;mesh.matrixAutoUpdate=false;
