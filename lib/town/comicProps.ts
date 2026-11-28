@@ -12,6 +12,13 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+/** "Lit at Sunset / Night" glow spots (comic look only): one call anywhere on the island adds a soft warm pool on the floor under a
+ *  light and, with `halo`, a soft halo round the light itself. world.ts draws every spot in ONE instanced additive draw on the lamp
+ *  pools' material (no light, no new program or texture; 4 triangles a pool, +8 with a halo), visible at Sunset (softer) and Night.
+ *  Pair it with a prop whose paint is marked `1+DUSK_LIT` (machineNightGlow.ts) so the bulb / lantern itself glows at Sunset too. */
+export type GlowSpot={x:number;y:number;z:number;floor:number;r:number;halo?:number};
+export const COMIC_GLOW_SPOTS:GlowSpot[]=[];
+export function glowSpot(x:number,y:number,z:number,floor:number,r=3,halo=0){COMIC_GLOW_SPOTS.push({x,y,z,floor,r,halo});}
 export type Kit={geometry:T.BufferGeometry;tint:Float32Array;triangles:number};
 export type P3=readonly [number,number,number];
 type Col=string|((x:number,y:number,z:number)=>string);

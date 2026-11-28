@@ -16,7 +16,7 @@ import {depthLowTier} from './townDepth';
 import {softOn,SoftBoxGeometry} from '../graphics/softBox';
 import {comicOn} from '../graphics/comicLook';
 import {comicCafeFurniture,comicRail,comicDeckBoards,dressCafeComic,comicBulb,drawCafeComicSigns,cafeComicSignQuads,CAFE_COMIC_ATLAS_H} from './seasideCafeComic';
-import type {Kit} from './comicProps';
+import {glowSpot,type Kit} from './comicProps';import {DUSK_LIT} from '../graphics/machineNightGlow';
 
 type Mesh=T.Mesh;
 export type CafeTools={
@@ -128,9 +128,9 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
   for(const x of poles)skip(cylinder(.05,2.55,WOOD_D,x,F+1.27,z));
   for(let k=0;k<poles.length-1;k++){const a=poles[k],b=poles[k+1],n=10;let prev=V(a,hy,z);
    for(let i=1;i<=n;i++){const u=i/n,x=a+(b-a)*u,y=hy-Math.sin(u*Math.PI)*.45,p=V(x,y,z);skip(line(prev,p,.008,'#3b3530'));prev=p;
-    if(i<n){if(comic)lit(place(comicBulb(i+k*10),x,y,z),1);else{const bulb=skip(put(new T.IcosahedronGeometry(.065,0),BULB,x,y-.07,z));lit(bulb,1);}}}}
+    if(i<n){if(comic){lit(place(comicBulb(i+k*10),x,y,z),1+DUSK_LIT);if(i%3===2)glowSpot(x,y-.08,z+.02,F+.03,4,.55);}else{const bulb=skip(put(new T.IcosahedronGeometry(.065,0),BULB,x,y-.07,z));lit(bulb,1);}}}}
   // and a short run from the awning's corner to the first pole
-  for(let i=1;i<6;i++){const u=i/6,bulb=comic?place(comicBulb(i+30),x0+(700.3-x0)*u,F+2.77-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u):skip(put(new T.IcosahedronGeometry(.06,0),BULB,x0+(700.3-x0)*u,F+2.7-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u));lit(bulb,1);}}
+  for(let i=1;i<6;i++){const u=i/6,bulb=comic?place(comicBulb(i+30),x0+(700.3-x0)*u,F+2.77-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u):skip(put(new T.IcosahedronGeometry(.06,0),BULB,x0+(700.3-x0)*u,F+2.7-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u));lit(bulb,comic?1+DUSK_LIT:1);if(comic&&i===3)glowSpot(x0+(700.3-x0)*u,F+2.6,zf+1.9+(-88.25-zf-1.9)*u,F+.03,4,.55);}}
  // ---- Tables and chairs on the deck (colliders: a table and its chairs).
  if(comic){comicCafeFurniture({put,box,lit},place);dressCafeComic({put,box,lit,obstacles},place);}
  CAFE_TABLES.forEach((tb,i)=>{if(comic){if(tb.chairs)obstacles.push({x:tb.x,z:tb.z,w:1.5,d:1.5});return;}skip(cylinder(.46,.05,CREAM,tb.x,F+.74,tb.z));skip(cylinder(.05,.72,'#5a4636',tb.x,F+.37,tb.z));

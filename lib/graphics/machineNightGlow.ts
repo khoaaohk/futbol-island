@@ -26,6 +26,11 @@ export const MACHINE_GLOW_LANTERN_FLAG=3000,LANTERN_WARM_MIX=.2;
 export const MACHINE_GLOW={warm:[1,.82,.58],vendingFace:.3,vendingCabinet:.32,gashaGlass:.5,gashaGlassOpacity:.48} as const;
 /** The shared night factor (0 by day): the same object every patch binds as its uniform. */
 export const MACHINE_NIGHT=STADIUM_NIGHT;
+/** Comic look, "lit at Sunset" (owner Nov 27: string bulbs and lanterns that glow at Sunset / Night): a glow weight of
+ *  `w+DUSK_LIT` (markMachineGlow(g,1+DUSK_LIT,true)) also glows by COMIC_DUSK at golden hour, where the night factor is 0. The
+ *  flag rides in the weight's fraction (1.005 reads as 1 at night); world.ts sets COMIC_DUSK with the time of day (0 outside the
+ *  comic look, so the shipped look never lights the branch, which is compiled only under COMIC_LOOK). */
+export const DUSK_LIT=.005,COMIC_DUSK={value:0};
 
 /** Mark a world-space piece (with a uv attribute) as glowing at night, `weight` 0…1; warm: a lit-interior white, else its own colour. */
 export function markMachineGlow(g:T.BufferGeometry,weight:number,warm:boolean|'lantern'=false){
@@ -37,7 +42,7 @@ const f=(n:number)=>n.toFixed(3);
 function chain(m:T.Material,key:string,fn:(s:T.WebGLProgramParametersWithUniforms)=>void){
  if(m.userData.machineGlow)return m;m.userData.machineGlow=key;
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
- m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);s.uniforms.uMachineNight=MACHINE_NIGHT;fn(s);};
+ m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);s.uniforms.uMachineNight=MACHINE_NIGHT;s.uniforms.uComicDusk=COMIC_DUSK;fn(s);};
  m.customProgramCacheKey=()=>previousKey()+'|'+key;return m;
 }
 /** The merged chunks' plain paint (world.ts): marked vertices glow with the night factor. */
@@ -46,8 +51,8 @@ export function patchMachineGlowPaint<M extends T.Material>(m:M):M{
  return chain(m,'machine-glow-paint-v2',s=>{
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vMachineGlow;')
    .replace('#include <begin_vertex>',`#include <begin_vertex>\nvMachineGlow=uv.y>${f(MACHINE_GLOW_FLAG/2)}?vec2(uv.x,uv.y>${f((MACHINE_GLOW_WARM_FLAG+MACHINE_GLOW_LANTERN_FLAG)/2)}?${f(LANTERN_WARM_MIX)}:uv.y>${f((MACHINE_GLOW_FLAG+MACHINE_GLOW_WARM_FLAG)/2)}?1.:0.):vec2(0.);`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vMachineGlow;uniform float uMachineNight;')
-   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\nif(vMachineGlow.x>0.&&uMachineNight>0.)totalEmissiveRadiance+=mix(diffuseColor.rgb,vec3(${f(r)},${f(g)},${f(b)}),vMachineGlow.y)*vMachineGlow.x*uMachineNight;`);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vMachineGlow;uniform float uMachineNight,uComicDusk;')
+   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\nif(vMachineGlow.x>0.&&uMachineNight>0.)totalEmissiveRadiance+=mix(diffuseColor.rgb,vec3(${f(r)},${f(g)},${f(b)}),vMachineGlow.y)*vMachineGlow.x*uMachineNight;\n#ifdef COMIC_LOOK\nif(uComicDusk>0.&&vMachineGlow.x>0.){float dk=fract(vMachineGlow.x*100.);if(dk>.25&&dk<.75)totalEmissiveRadiance+=mix(diffuseColor.rgb,vec3(${f(r)},${f(g)},${f(b)}),vMachineGlow.y)*uComicDusk;}\n#endif\n`);
  }) as M;
 }
 /** The vending machines' shared material: `faceTest` is the GLSL condition its printed-face patch already uses. */
