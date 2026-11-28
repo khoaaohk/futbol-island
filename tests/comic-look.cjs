@@ -64,7 +64,12 @@ ok('comic budgets: ground, sea and sky cost less per pixel than the shipped prog
   console.log(`     composite: tier 1 (ink + depth softness) ${t1.alu}/${t1.tex}; with the far blur (tier 2, far pixels only) ${all.alu}/${all.tex}`);
   assert(i>0&&j>i&&all.tex-t1.tex===8,'the far blur is eight reads behind a uniform branch');
   // heat budget (MORNING SUMMARY 5, Nov 28): the centre depth is read once (the sky test reuses it): 6 reads, 134 ALU at tier 1
-  assert(t1.tex<=6&&t1.alu<=134,`composite tier 1 over budget: ${t1.alu}/${t1.tex} (budget 134 ALU / 6 reads)`);assert(C2.COMIC_DEPTH.from>=60,'nothing softens within reach of the player');});}
+  assert(t1.tex<=6&&t1.alu<=134,`composite tier 1 over budget: ${t1.alu}/${t1.tex} (budget 134 ALU / 6 reads)`);assert(C2.COMIC_DEPTH.from>=60,'nothing softens within reach of the player');});
+ // heat PROPOSALS ?aa= (MORNING SUMMARY 6, Nov 28): off by default (default program untouched); the smoother adds six reads at most, no pass
+ ok('aa proposals: off by default, smoother variant = the default composite + six reads',()=>{
+  assert.equal(C2.comicAaMode(),'msaa','no ?aa flag: today\'s MSAA target');const F=C2.COMIC_COMPOSITE_FRAG,S2=C2.COMIC_SMOOTH_FRAG;
+  assert(!/uSmooth/.test(F)&&/uSmooth/.test(S2),'the smoother lives only in the proposal program');
+  const a=P.programCost(F,{}),b=P.programCost(S2,{});console.log(`     composite ${a.alu}/${a.tex} -> with smoother ${b.alu}/${b.tex}`);assert(b.tex-a.tex<=6,'smoother reads '+(b.tex-a.tex));});}
 ok('comic sky atlas: authored clouds with open sky between them (not a noise field)',()=>{
  const d=S.comicSkyAtlas(),{w,h}=S.COMIC_SKY_ATLAS;let solid=0;for(let i=3;i<d.length;i+=4)if(d[i]>127)solid++;const cover=solid/(w*h);
  assert(cover>.04&&cover<.3,'cloud cover '+cover.toFixed(3));let top=0;for(let x=0;x<w;x++)if(d[((h-1)*w+x)*4+3]>0)top++;assert.equal(top,0,'nothing touches the atlas top (clamped edge)');});
