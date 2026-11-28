@@ -93,6 +93,18 @@ the shipped look's place is untouched (`comicOn()` branches in the place's build
   `planter` (6 pots x 4 plantings), `edgeClump` (dune grass, flowers), `railPost` + `KitBuilder.rope`, `signBracket`, `aFrame`,
   `boardSigns`, `wallFrame`, `awning`, `lifebuoy`, `surfboard`, `crate` (oranges / balls), `football`, `shelfRow`, `sandBits`
   (shells, pebbles, footprints), `bulb`. Add a new prop as a new export; do not change an approved prop's look.
+- Street furniture (moved out of `railComic.ts`, Nov 28; flat-shaded `PaintSoup` kits, same `put` + `vertexTint` pattern; keep them
+  in the CASTING batch): `streetBin` (drum / slatted / dome), `streetLamp` (lantern / box / globe / swan; returns body, glass and the
+  lens point: put the glass in a mesh lit with `lit(m,.9,'lantern')` and push the lens to the lantern list for a floor pool),
+  `noticeBoard` (poster / notice board with a gabled roof or none; returns the art face point), `timetableBoard`, `streetBench`
+  (slatted / backless / scroll / log, decoration only: sitters use the island bench), `paperLantern` (frame + glowing paper).
+  One-off pieces: `hangingShirt`, `turnstile`, `fingerpost`, `bollardBell`, `luggagePile`, `coralPot`. Rail-only kit (milepost,
+  relay cabinet, signal, warning board) stays in `railComic.ts`.
+- Lanterns (the `'lantern'` glow flag) are lit at Sunset too in the comic look: `LANTERN_DUSK` (machineNightGlow.ts) = DUSK_LIT
+  (0.62), and their pools / halos are in their own group `night-lantern-pools` (world.ts), shown at night and at comic Sunset.
+- Dressing a station: one `IDENTITY` entry in `railComic.ts` (accent / dark / cream, club, crest, poster motif, name-board style
+  enamel / stadium / harbour / carved / mosaic, two posters, roof tile paints, lamp pair, bin, bench, pots, one-off prop set).
+  Back-edge boards use the sight-line rule `freeU`: the board's span plus a pad clears every upright in front of the back edge.
 - Density that read as "custom": about 0.5 props per m² on the place's floor (the deck: 180 m², ~90 kits), thinning to one
   cluster per ~10 m² on the ground round it. Per 10 m of wall: one opening with depth (door or hatch), two signs, one hanging
   thing, two planters. Never two identical neighbours: pin the pot kind / paint by hand where the seed repeats.
