@@ -13,7 +13,7 @@
  * flat ground pieces (plazaBorder, slabTiles, ballEmblem, ballRoundel, drainCover, chalkHopscotch, chalkTactics, kickCorner).
  */
 import * as T from 'three';
-import {KitBuilder,CLOTH_HUNG,COMIC_PAINT as K,rnd,pick,football,bulb,awning,roundTable,tableSetting,bistroChair,parasol,barStool,plantOn,streetLamp,crate,type Kit,type P3} from './comicProps';
+import {KitBuilder,CLOTH_HUNG,CLOTH_PENNANT,pennantA,COMIC_PAINT as K,rnd,pick,football,bulb,awning,roundTable,tableSetting,bistroChair,parasol,barStool,plantOn,streetLamp,crate,type Kit,type P3} from './comicProps';
 import {shadeTree} from './comicPlants';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
@@ -222,9 +222,9 @@ export function bulbPole(seed:number,h=3.1):PlazaProp{const b=kb(),[c1,c2]=pick(
 /** Bunting from the origin to `to` (relative), sagging: a cord and pennants in club colours (two-sided). */
 export function buntingLine(seed:number,to:P3,sag=.45,set=0):PlazaProp{const b=kb(),len=Math.hypot(to[0],to[1],to[2]),n=Math.max(5,Math.round(len/.55)),cols=[...CLUB_SETS[set%CLUB_SETS.length].slice(0,2),...CLUB_SETS[(set+1)%CLUB_SETS.length].slice(0,1),K.yellow];
  b.rope([0,0,0],to,sag,.014,C.ink,8);const ux=to[0]/len,uz=to[2]/len,h2=to[0]*to[0]+to[2]*to[2]||1,ride=Math.min(1,len/8),str=(x:number,z:number)=>Math.sin(PI*Math.max(0,Math.min(1,(x*to[0]+z*to[2])/h2)))*ride;
- b.cloth(0,CLOTH_HUNG,0,(x,_y,z)=>[0,str(x,z)]);// the cord sways and its sag breathes; each pennant rides on it and swings on its own
+ b.cloth(0,CLOTH_PENNANT,0,(x,_y,z)=>[0,pennantA(str(x,z))]);// the cord sways and its sag breathes; each pennant rides on it and swings on its own
  for(let i=0;i<n;i++){const u=(i+.5)/n,x=to[0]*u,y=to[1]*u-Math.sin(u*PI)*sag,z=to[2]*u,w=.17,drop=.34+rnd(seed,i)*.06,m=b.at();
-  b.addM(triGeo([x-ux*w,y,z-uz*w],[x+ux*w,y,z+uz*w],[x+(rnd(seed,i+40)-.5)*.05,y-drop,z]),cols[i%cols.length],new T.Matrix4());b.cloth(m,CLOTH_HUNG,.1,(px,py,pz)=>[(y-py)/drop,str(px,pz)]);}
+  b.addM(triGeo([x-ux*w,y,z-uz*w],[x+ux*w,y,z+uz*w],[x+(rnd(seed,i+40)-.5)*.05,y-drop,z]),cols[i%cols.length],new T.Matrix4());b.cloth(m,CLOTH_PENNANT,drop*.36,(px,py,pz)=>[(y-py)/drop,pennantA(str(px,pz))]);}
  return {body:b.done()};}
 /** A string of bulbs from the origin to `to` (relative): the cord is the body, the bulbs the lit kit; a glow spot every third bulb
  *  (y = height above the floor at the origin, `floor` m below it). */

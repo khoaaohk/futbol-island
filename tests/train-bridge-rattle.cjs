@@ -1,8 +1,10 @@
 // The Island Line rattles a little on the trestle (Nov 28 2026, owner 290). Run: node tests/train-bridge-rattle.cjs
 //  1. the bridge factor (lib/town/trainRattle.ts, from the line's own row kinds): 0 on land / tunnel / sea wall, 1 well inside every
-//     trestle span, a smooth ramp (no step, monotone) over about a car length at each bridge head
-//  2. the rattle: 0 at a stop and off the bridge; bounded at full speed (≤ 1.8 cm dip, ≤ ~3 mm lift, ≤ 0.5° roll, tiny pitch);
-//     reduced motion / still is a third; neighbouring cars (and a car's two bogies) out of step; the camera term ≤ 5 mm / 0.12° and
+//     trestle span, a smooth ramp (no step, monotone) over about a car length at each bridge head, STARTING at the joint (readability
+//     pass, Nov 28: it was centred on the joint and began 6 m early, over the sand)
+//  2. the rattle: 0 at a stop and off the bridge; bounded at full speed (≤ 1.8 cm dip, ≤ ~3 mm lift, ≤ ~1° roll (readability pass:
+//     was 0.5°; the roll carries the rattle now, drawn as a shear about the rail plane so the wheels stay on the rail), tiny pitch);
+//     reduced motion / still is a third; neighbouring cars (and a car's two bogies) out of step; the camera term ≤ 6.5 mm / 0.19° and
 //     gone with reduced motion
 //  3. the real trains (the island world in Node): with a train at speed on the trestle, the drawn car matrices move with the rattle
 //     while the LOGICAL ones (carMatrixOf: seats, roof, colliders, the hover outline), the seat poses and the roof test are identical
@@ -15,12 +17,12 @@ const prof=TL.trainLayout().profile,tab=R.bridgeTable(prof.kind),n=tt.TRACK.n,DS
 // 1. the bridge factor
 {let spans=0,inside=0;const f=s=>R.bridgeFactor(tab,s);
  for(let i=0;i<n;i++){const s=i*DS,sea=prof.kind[i]===Sea;
-  if(sea&&tab[i]>R.RATTLE.ease/2+.01){assert.equal(f(s),1,`row ${i}: deep in a span is 1`);inside++;}
-  if(!sea&&tab[i]<-R.RATTLE.ease/2-.01)assert.equal(f(s),0,`row ${i}: off the bridge is 0`);
-  if(sea&&prof.kind[(i-1+n)%n]!==Sea){spans++;// a bridge head (land → trestle): monotone, smooth, centred on the joint, ~a car length
-   const j=s-DS/2;let prev=-1,maxStep=0;for(let x=-10;x<=10;x+=.25){const v=f(j+x);assert(v>=prev-1e-6,`head at ${j.toFixed(1)}: monotone`);if(prev>=0)maxStep=Math.max(maxStep,v-prev);prev=v;}
+  if(sea&&tab[i]>R.RATTLE.ease+.01){assert.equal(f(s),1,`row ${i}: deep in a span is 1`);inside++;}
+  if(!sea)assert.equal(f(s),0,`row ${i}: off the bridge is 0`);
+  if(sea&&prof.kind[(i-1+n)%n]!==Sea){spans++;// a bridge head (land → trestle): monotone, smooth, starting AT the joint, full a car length on
+   const j=s-DS/2;let prev=-1,maxStep=0;for(let x=-10;x<=16;x+=.25){const v=f(j+x);assert(v>=prev-1e-6,`head at ${j.toFixed(1)}: monotone`);if(prev>=0)maxStep=Math.max(maxStep,v-prev);prev=v;}
    const run=(()=>{let k=0;while(prof.kind[(i+k)%n]===Sea&&k<n)k++;return k*DS;})();
-   if(run>R.RATTLE.ease+2){assert(Math.abs(f(j)-.5)<.08,`head at ${j.toFixed(1)}: half way at the joint (${f(j)})`);assert(f(j-R.RATTLE.ease/2-.5)<1e-6&&f(j+R.RATTLE.ease/2+.5)>1-1e-6,'full within a car length');}
+   if(run>R.RATTLE.ease+2){assert(f(j-.3)===0&&f(j)<.02,`head at ${j.toFixed(1)}: nothing before the joint (${f(j)})`);assert(Math.abs(f(j+R.RATTLE.ease/2)-.5)<.08,'half way half a car on');assert(f(j+R.RATTLE.ease+.5)>1-1e-6,'full a car length on');}
    assert(maxStep<.04,`head at ${j.toFixed(1)}: no step (${maxStep})`);}}
  assert(spans>=2&&inside>20,`trestle spans found from the data (${spans} heads, ${inside} rows)`);
  for(const s of [tt.TUNNEL.west.s+20,...tt.TRAIN_STATIONS.map(st=>st.s)])if(prof.kind[Math.round(tt.wrapS(s)/DS)%n]!==Sea&&tab[Math.round(tt.wrapS(s)/DS)%n]<-R.RATTLE.ease)assert.equal(f(s),0,`no rattle at s ${s.toFixed(0)}`);}
@@ -29,19 +31,20 @@ let deep=0,best=-1;for(let i=0;i<n;i++)if(tab[i]>best){best=tab[i];deep=i*DS;}
 assert(best>R.RATTLE.ease+R.RATTLE.bogie,`a span longer than a car (${best})`);
 // 2. the rattle
 {const r={dy:0,slope:0,roll:0},V=S.CRUISE;
- for(let k=0;k<200;k++){R.carRattle(tab,deep+k*.13,0,1,r);assert(r.dy===0&&r.slope===0&&r.roll===0,'stopped: no rattle');}
- let off=0;for(let i=0;i<n;i++)if(tab[i]<-R.RATTLE.ease-R.RATTLE.bogie-1){R.carRattle(tab,i*DS+.37,V,1,r);off+=Math.abs(r.dy)+Math.abs(r.roll);}assert.equal(off,0,'plain track: no rattle');
+ for(let k=0;k<200;k++){R.carRattle(tab,deep+k*.13,0,1,r);assert(r.dy===0&&r.slope===0&&r.roll===0&&r.heave===0,'stopped: no rattle');}
+ let off=0;for(let i=0;i<n;i++)if(tab[i]<-R.RATTLE.ease-R.RATTLE.bogie-1){R.carRattle(tab,i*DS+.37,V,1,r);off+=Math.abs(r.dy)+Math.abs(r.roll)+Math.abs(r.heave);}assert.equal(off,0,'plain track: no rattle');
  let minDy=0,maxDy=0,maxRoll=0,maxSlope=0,moved=0;const A=[],B=[],bA=[],bB=[];const rq={dy:0,slope:0,roll:0},cs={dy:0,roll:0};
  for(let k=0;k<2000;k++){const s=deep-6+k*.006;// 12 m of travel at cruise
   R.carRattle(tab,s,V,1,r);minDy=Math.min(minDy,r.dy);maxDy=Math.max(maxDy,r.dy);maxRoll=Math.max(maxRoll,Math.abs(r.roll));maxSlope=Math.max(maxSlope,Math.abs(r.slope));if(Math.abs(r.dy)>.003)moved++;
   A.push(r.dy);R.carRattle(tab,s-(S.CAR_LENGTH+S.CAR_GAP),V,1,rq);B.push(rq.dy);
   const yA=r.dy+r.slope*R.RATTLE.bogie,yB=r.dy-r.slope*R.RATTLE.bogie;bA.push(yA);bB.push(yB);
   assert(yA>-R.RATTLE.bounce-1e-6&&yA<.0035&&yB<.0035,`a wheel never lifts more than a hair (${(Math.max(yA,yB)*1000).toFixed(1)} mm)`);
-  R.carRattle(tab,s,V,R.RATTLE.quiet,rq);assert(Math.abs(rq.dy-r.dy/3)<1e-9&&Math.abs(rq.roll-r.roll/3)<1e-9,'reduced / still: a third');
-  R.cameraShake(r,3,false,cs);assert(Math.abs(cs.dy)<=.0065&&Math.abs(cs.roll)<=.0021,`camera: a few mm, ~0.1° (${cs.dy}, ${cs.roll})`);
+  assert(Math.abs(r.heave)<=R.RATTLE.heave+R.RATTLE.heave2+1e-9,'the slow heave of the body: under 1.7 cm at the middle of the body (drawn as a scale about the rail: the treads stay put)');
+  R.carRattle(tab,s,V,R.RATTLE.quiet,rq);assert(Math.abs(rq.dy-r.dy/3)<1e-9&&Math.abs(rq.roll-r.roll/3)<1e-9&&Math.abs(rq.heave-r.heave/3)<1e-9,'reduced / still: a third');
+  R.cameraShake(r,3,false,cs);assert(Math.abs(cs.dy)<=.0065&&Math.abs(cs.roll)<=.0033,`camera: a few mm, under 0.2° (${cs.dy}, ${cs.roll})`);
   R.cameraShake(rq,3,true,cs);assert(cs.dy===0&&cs.roll===0,'reduced motion: no camera shake');}
  assert(minDy<-.012&&minDy>=-R.RATTLE.bounce-1e-6,`dip 1.2 … 1.8 cm (${(minDy*100).toFixed(2)} cm)`);assert(maxDy<.0035,`rebound ≤ 3.5 mm (${(maxDy*1000).toFixed(1)})`);
- assert(maxRoll>.003&&maxRoll<=.0088,`roll ≤ 0.5° (${(maxRoll*180/Math.PI).toFixed(2)}°)`);assert(maxSlope<.003,`pitch ≤ 0.17° (${maxSlope})`);assert(moved>200,'it does rattle');
+ assert(maxRoll>.008&&maxRoll<=.0179,`roll 0.5 … 1.03° (${(maxRoll*180/Math.PI).toFixed(2)}°)`);assert(maxSlope<.003,`pitch ≤ 0.17° (${maxSlope})`);assert(moved>200,'it does rattle');
  const corr=(x,y)=>{const mx=x.reduce((a,b)=>a+b)/x.length,my=y.reduce((a,b)=>a+b)/y.length;let sxy=0,sx=0,sy=0;for(let i=0;i<x.length;i++){sxy+=(x[i]-mx)*(y[i]-my);sx+=(x[i]-mx)**2;sy+=(y[i]-my)**2;}return sxy/Math.sqrt(sx*sy);};
  const cc=corr(A,B),cb=corr(bA,bB);assert(cc<.6,`neighbouring cars out of step (r ${cc.toFixed(2)})`);assert(cb<.6,`a car's two bogies out of step (r ${cb.toFixed(2)})`);
  // clickety-clack: each bogie knocks twice per rail joint per rail (two axles), so 4 dips a bogie a 10.7 m rail
@@ -70,4 +73,7 @@ assert(best>R.RATTLE.ease+R.RATTLE.bogie,`a span longer than a car (${best})`);
  assert.equal(full.s,quiet.s);assert.equal(full.v,quiet.v);
  const dif=(a,b)=>Math.max(...a.map((x,i)=>Math.abs(x-b[i])));const dd=dif(full.d[0],full.lg[0])+dif(full.d[1],full.lg[1]);
  assert(dd>1e-4&&dd<.05,`drawn cars rattle on the trestle (${dd})`);
+ // readability pass: the rattle is a shear / scale about the rail plane, so only the matrix's y column differs: a point on the rail
+ // head (the wheel treads, y = 0 in the car) is drawn exactly where the logical car has it (no sinking, no lift)
+ for(const c of [0,1])for(let i=0;i<16;i++)if(i<4||i>6)assert(Math.abs(full.d[c][i]-full.lg[c][i])<3e-4,`car ${c}: the rail plane does not move (element ${i})`);
  console.log('train-bridge-rattle: ok (bridge heads, bounds, phases, camera, drawn-only)');})().catch(e=>{console.error(e);process.exit(1);});

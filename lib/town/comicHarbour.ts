@@ -16,7 +16,7 @@
  * Wording is ours (comicHarbourDress.ts HARBOUR_WORDS): each board teaches a bit of football.
  */
 import * as T from 'three';
-import {KitBuilder,CLOTH_FLAG,CLOTH_HUNG,COMIC_PAINT as K,rnd,pick,football,lifebuoy,crate,luggagePile,awning,type Kit,type P3} from './comicProps';
+import {KitBuilder,CLOTH_FLAG,CLOTH_PENNANT,pennantA,COMIC_PAINT as K,rnd,pick,football,lifebuoy,crate,luggagePile,awning,type Kit,type P3} from './comicProps';
 import {beanSil,BEAN_POSES,KIT_SETS} from './comicMatchday';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
@@ -206,10 +206,10 @@ export function noDiving(_seed:number):HarbourProp{const b=kb();b.box(.1,1.6,.1,
  *  patterns (halves, quarters, border, cross, diagonal) like the real code flags, not spelling anything. */
 export function signalFlags(seed:number,to:P3,sag=.4):HarbourProp{const b=kb(),L=Math.hypot(to[0],to[2]),n=Math.max(2,Math.floor(L/.62)),yaw=Math.atan2(to[0],to[2])-PI/2;
  b.rope([0,0,0],to,sag,.012,K.ink,8);const h2=to[0]*to[0]+to[2]*to[2]||1,ride=Math.min(1,L/8),str=(x:number,z:number)=>Math.sin(PI*Math.max(0,Math.min(1,(x*to[0]+z*to[2])/h2)))*ride;
- b.cloth(0,CLOTH_HUNG,0,(x,_y,z)=>[0,str(x,z)]);const pairs=[[H.red,H.white],[H.navy,H.white],[K.yellow,H.navy],[H.red,K.yellow],[H.white,H.navy],[K.yellow,H.red]] as const;
+ b.cloth(0,CLOTH_PENNANT,0,(x,_y,z)=>[0,pennantA(str(x,z))]);const pairs=[[H.red,H.white],[H.navy,H.white],[K.yellow,H.navy],[H.red,K.yellow],[H.white,H.navy],[K.yellow,H.red]] as const;
  for(let i=0;i<n;i++){const u=(i+.5)/n,x=to[0]*u,z=to[2]*u,y=to[1]*u-Math.sin(u*PI)*sag-.2,[c1,c2]=pairs[(i+Math.floor(rnd(seed,1)*6))%6],k=Math.floor(rnd(seed,10+i)*5);
   const col=(px:number,py:number)=>k===0?(px<0?c1:c2):k===1?((px<0)!==(py<0)?c1:c2):k===2?(Math.abs(px)>.09||Math.abs(py)>.09?c1:c2):k===3?(Math.abs(px)<.06||Math.abs(py)<.06?c2:c1):(px>py?c1:c2);
-  const m=b.at();twoSided(b,.36,.36,col,x,y,z,yaw,3,3);b.cloth(m,CLOTH_HUNG,.1,(px,py,pz)=>[(y+.18-py)/.36,str(px,pz)]);}
+  const m=b.at();twoSided(b,.36,.36,col,x,y,z,yaw,3,3);b.cloth(m,CLOTH_PENNANT,.13,(px,py,pz)=>[(y+.18-py)/.36,pennantA(str(px,pz),((px-x)*to[0]+(pz-z)*to[2])/(L||1)/.18)]);}
  return {body:b.done()};}
 
 // ---------------------------------------------------------------------------------------------------------------- football

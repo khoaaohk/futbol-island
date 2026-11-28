@@ -13,8 +13,8 @@ const base=path.resolve(__dirname,'..');
  const T=require('three');
  const TIMES=[0,.37,1.9,4.4,11.3,63.7,301.2,611.9];
  // 1. packing
- for(const [w,a,s,y,q,k] of [[0,0,0,0,0,0],[1,1,127,63,15,2],[.5,.25,64,31,7,1],[1,0,3,40,9,0]]){const [ux,uy]=C.packCloth(w,a,s,y,q,k),f=Math.fround,v=C.unpackCloth(f(ux),f(uy));
-  assert.ok(v,'cloth uv decodes');assert.ok(Math.abs(v.w-w)<.003&&Math.abs(v.a-a)<.003,'w, a survive float32');assert.equal(Math.round(v.s*127),s);assert.equal(Math.round(v.th/Math.PI*64),y);assert.equal(v.kind,k);
+ for(const [w,a,s,y,q,k] of [[0,0,0,0,0,0],[1,1,127,63,15,2],[.5,.25,64,31,7,1],[1,0,3,40,9,0],[1,C.pennantA(.5,-1),90,17,11,3]]){const [ux,uy]=C.packCloth(w,a,s,y,q,k),f=Math.fround,v=C.unpackCloth(f(ux),f(uy));
+  assert.ok(v,'cloth uv decodes');assert.ok(Math.abs(v.w-w)<.003&&Math.abs(v.a-a)<.003,'w, a survive float32');assert.equal(Math.round(v.s*127),s);assert.equal(Math.round(v.th/Math.PI*(k===0?32:64)),y,'yaw: half a turn in 64 steps, a pole flag (kind 0) its own direction over the full turn');assert.equal(v.kind,k);
   assert.ok(Math.abs(v.amp-q*q*C.CLOTH_AMP_MAX/225)<1e-9);assert.ok(uy>-500&&uy<500,'never the island wind flag (uv.y < -500) or the night glow flag (uv.y > 500)');}
  assert.equal(C.unpackCloth(0,0),null,'plain paint is not cloth');assert.equal(C.unpackCloth(.5,1),null);assert.equal(C.unpackCloth(300,300),null,'an extrude uv in the band is not cloth (uv.x gate)');
  // 2. every cloth kit: records, pinned vertices still, flags moving, bounded, neighbours differ
@@ -32,7 +32,7 @@ const base=path.resolve(__dirname,'..');
   for(let i=0;i<n;i++){const id=k.cloth[i*C.CLOTH_STRIDE+2],v=C.unpackCloth(uv.getX(i),uv.getY(i));
    if(!id){assert.equal(v,null,name+': a plain vertex stays plain');assert.equal(uv.getX(i),0);continue;}
    assert.ok(v,name+': a cloth vertex decodes');cloth++;const w=k.cloth[i*C.CLOTH_STRIDE],a=k.cloth[i*C.CLOTH_STRIDE+1];assert.ok(w>=0&&w<=1&&a>=0&&a<=1,name+': weights in 0..1');
-   const still=v.w===0&&(v.kind!==1||v.a===0);if(still)pinned++;if(v.w>.5)free++;
+   const still=v.w===0&&(v.kind===1?v.a===0:v.kind===3?Math.round(v.a*255)<4/* a pennant's a = ride x 4 + side */:true);if(still)pinned++;if(v.w>.5)free++;
    let f=byId.get(id);if(!f)byId.set(id,f={seed:v.s,th:v.th,kind:v.kind,tip:null,order:byId.size});assert.equal(v.s,f.seed,name+': one seed per flag');assert.equal(v.th,f.th,name+': one direction per flag (the cloth never tears)');
    if(!f.tip||v.w>f.tip.v.w)f.tip={v,p:[pos.getX(i),pos.getY(i),pos.getZ(i)]};
    for(const t of TIMES)for(const A of [1,C.CLOTH_STILL.amp]){const o=C.clothOffset(pos.getX(i),pos.getY(i),pos.getZ(i),v,t,A),m=Math.hypot(o[0],o[1],o[2]);assert.ok(Number.isFinite(m),name+': finite');
@@ -45,9 +45,10 @@ const base=path.resolve(__dirname,'..');
    if(F[i].kind===F[i-1].kind&&F[i].tip.v.amp===F[i-1].tip.v.amp){let d=0;for(const t of TIMES){const a=C.clothOffset(...F[i].tip.p,F[i].tip.v,t),b=C.clothOffset(...F[i-1].tip.p,F[i-1].tip.v,t);d=Math.max(d,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]));}
     assert.ok(d>F[i].tip.v.amp*.05,name+': neighbours are not in step');}}
   table.push({kit:name,triangles:k.triangles,clothVerts:cloth,pinned,flags});}
- assert.ok(worst<=2.2,'nothing moves further than a kite on its line: '+worst.toFixed(2));
- // 3. nothing faster than a real flag: the quickest term is under 2 Hz at the fastest seed (9.6 rad/s x 1.25)
- assert.ok(9.6*1.25/(2*Math.PI)<2);
+ assert.ok(worst<=2.4,'nothing moves further than a 2.5 m club flag turning down about its hoist in a lull (readability pass: was 2.2, a kite): '+worst.toFixed(2));
+ // 3. nothing faster than a real flag: the quickest term is under 2 Hz at the fastest seed (8.6 rad/s x 1.25)
+ {const src=fs.readFileSync(path.join(base,'lib/graphics/clothWind.ts'),'utf8'),js=src.slice(src.indexOf('export function clothOffset('),src.indexOf('export const clothBound'));
+  const rates=[...js.matchAll(/t\*([\d.]+)\*sp/g)].map(m=>+m[1]);assert.ok(rates.length>=8&&Math.max(...rates)*1.25/(2*Math.PI)<2,'quickest term '+Math.max(...rates)+' rad/s');}
  // 4. reduced motion / static ambience: a small slow sway, never a stop; the clock eases, it never jumps
  assert.ok(C.CLOTH_STILL.amp>0&&C.CLOTH_STILL.amp<=.35&&C.CLOTH_STILL.rate>0&&C.CLOTH_STILL.rate<=.5);
  {const t0=C.CLOTH_WIND.uClothT.value;for(let i=0;i<600;i++)C.stepClothWind(1/60,true);assert.ok(Math.abs(C.CLOTH_WIND.uClothAmp.value-C.CLOTH_STILL.amp)<.01,'eases to the still amplitude');const dt=C.CLOTH_WIND.uClothT.value-t0;assert.ok(dt>10*C.CLOTH_STILL.rate-.5&&dt<10,'the clock slows');
@@ -59,6 +60,18 @@ const base=path.resolve(__dirname,'..');
   assert.ok(l.a[2]>=-123&&l.a[2]<=-37.5&&l.b[2]>=-123&&l.b[2]<=-37.5,'on Stadium Road');assert.ok(Math.abs(l.a[2]+73)>2&&Math.abs(l.b[2]+73)>2,'not on top of the shipped line at z -73');
   const sl=S.buntingSlots(l),gaps=sl.slice(1).map((s,k)=>s.u-sl[k].u);assert.ok(Math.max(...gaps)/Math.min(...gaps)>1.25,`line ${i}: irregular spacing`);assert.ok(new Set(sl.map(s=>s.scale.toFixed(2))).size>3,'sizes vary');
   for(const s of sl)shapes.add(s.shape);sags.add(l.sag);zs.push((l.a[2]+l.b[2])/2);const k=S.buntingKit(l);flags+=k.flags;tris+=k.triangles;}
+ // 5b. readability pass (Nov 28 2026): at the new amplitudes no pennant or cord ever reaches a wall it hangs from (the rock ALONG the
+ // cord is toward the hooks) or comes under the clearance, and every pennant now rocks along its cord as well as across it
+ {const WX=-56.95,EX=-34.05;let minY=Infinity,minWall=Infinity,along=0,flagsSeen=0;
+  for(const [i,l] of lines.entries()){const k=S.buntingKit(l),n=k.geometry.getAttribute('position').count,g=k.geometry.clone().applyMatrix4(new T.Matrix4().setPosition(l.a[0],l.a[1],l.a[2]));g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(n*2),2));C.markCloth(g,k.cloth);
+   const pos=g.getAttribute('position'),uv=g.getAttribute('uv'),dx=l.b[0]-l.a[0],dz=l.b[2]-l.a[2],h=Math.hypot(dx,dz),tips=new Map();
+   for(let v=0;v<n;v++){const c=C.unpackCloth(uv.getX(v),uv.getY(v));if(!c)continue;assert.equal(c.kind,C.CLOTH_PENNANT,'street bunting is the pennant kind');const p=[pos.getX(v),pos.getY(v),pos.getZ(v)];let a0=Infinity,a1=-Infinity;
+    for(let q=0;q<240;q++){const t=q*.31,o=C.clothOffset(p[0],p[1],p[2],c,t,1),x=p[0]+o[0],y=p[1]+o[1];minY=Math.min(minY,y);if(c.w>0)minWall=Math.min(minWall,x-WX,EX-x);/* the cord's ends and the hooks are ON the wall and still */const al=(o[0]*dx+o[2]*dz)/h;a0=Math.min(a0,al);a1=Math.max(a1,al);}
+    if(c.w>.95&&c.amp>.1){const id=k.cloth[v*C.CLOTH_STRIDE+2];tips.set(id,Math.max(tips.get(id)||0,a1-a0));}}
+   for(const r of tips.values()){flagsSeen++;if(r>.12)along++;}}
+  assert.ok(minWall>=.03,`no pennant or cord reaches a wall (closest ${minWall.toFixed(3)} m)`);assert.ok(minY>=S.BUNTING_CLEAR,`lowest any street cloth comes in the wind: ${minY.toFixed(2)} m >= ${S.BUNTING_CLEAR} m`);
+  assert.ok(flagsSeen>150&&along>flagsSeen*.9,`pennants rock along the cord (${along} of ${flagsSeen} tips travel more than 12 cm along it)`);
+  console.log(`street bunting in the wind: closest to a wall ${minWall.toFixed(2)} m, lowest ${minY.toFixed(2)} m, ${along}/${flagsSeen} tips rock > 12 cm along the cord`);}
  assert.ok(shapes.size>=4,'mixed flag shapes');assert.equal(sags.size,lines.length,'every line its own sag');
  {const d=zs.slice().sort((a,b)=>a-b).map((z,i,a)=>i?z-a[i-1]:0).slice(1);assert.ok(Math.max(...d)/Math.min(...d)>1.5,'lines unevenly spaced up the street');}
  assert.ok(tris<4500,'street bunting triangle ceiling: '+tris);

@@ -304,8 +304,10 @@ type Person={x:number;y:number;z:number};
 export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null){
  const L=trainLayout(),root=new T.Group();root.name='island-line-trains';scene.add(root);
  // the trestle rattle (trainRattle.ts): the line's bridge table once; per drawn car a local matrix on top of the logical one
- const bridgeTab=bridgeTable(L.profile.kind),rt:Rattle={dy:0,slope:0,roll:0},rm=new T.Matrix4(),re=new T.Euler();let rattleK=1;
- function applyRattle(m:T.Matrix4,r:Rattle,rev:number){re.set(-Math.atan(r.slope*rev),0,r.roll*rev);rm.makeRotationFromEuler(re);rm.setPosition(0,r.dy,0);m.multiply(rm);}
+ const bridgeTab=bridgeTable(L.profile.kind),rt:Rattle={dy:0,slope:0,roll:0},rm=new T.Matrix4();let rattleK=1;
+ // Readability pass (Nov 28 2026): a shear / scale about the rail plane (the car's y = 0), so the wheel treads stay on the rail head
+ // while the body and roof rock (trainRattle.ts): x -= roll y, z -= pitch y, y (1 + (dy + heave) / href).
+ function applyRattle(m:T.Matrix4,r:Rattle,rev:number){const e=rm.identity().elements;e[4]=-r.roll*rev;e[5]=1+(r.dy+(r.heave||0))/RATTLE.href;e[6]=-r.slope*rev;m.multiply(rm);}
  // ---- trains: per train one InstancedMesh (2 cars) with the vehicle material; the far tier swaps in the box geometry
  const detail=LIVERIES.map(lv=>buildCarGeometry(lv)),boxes=LIVERIES.map(buildCarBox),leaf=buildDoorLeaf();
  // The open (ridden) variant per livery, built the first time someone rides that livery (CPU only; same program, no compile).

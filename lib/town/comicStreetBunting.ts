@@ -17,7 +17,7 @@
  * merge, STADIUM_ROAD_PAINTS can read the street's defs instead.
  */
 import * as T from 'three';
-import {KitBuilder,CLOTH_HUNG,rnd,type Kit,type P3} from './comicProps';
+import {KitBuilder,CLOTH_PENNANT,pennantA,rnd,type Kit,type P3} from './comicProps';
 
 export type BuntingShape='tri'|'small'|'swallow'|'square'|'long';
 export type BuntingLine={/** anchors, world metres (y above the street's ground) */a:P3;b:P3;sag:number;shapes:readonly BuntingShape[];/** a flag's drop, m */size:number;/** mean spacing, m */gap:number;paints:readonly string[];seed:number;cord?:string;
@@ -45,16 +45,19 @@ function sheet(pts:readonly P3[]){const p:number[]=[],n:number[]=[],u=new T.Vect
 export function buntingKit(l:BuntingLine):Kit&{flags:number}{const b=new KitBuilder(),dx=l.b[0]-l.a[0],dz=l.b[2]-l.a[2],h=Math.hypot(dx,dz)||1,ux=dx/h,uz=dz/h,len=Math.hypot(h,l.b[1]-l.a[1]),cord=l.cord??'#4a3a33';
  const ride=Math.min(1,len/8),str=(x:number,z:number)=>Math.sin(PI*Math.max(0,Math.min(1,(x*dx+z*dz)/(h*h))))*ride,N=Math.max(8,Math.round(len/1.6));
  let p=buntingPoint(l,0);for(let i=1;i<=N;i++){const q=buntingPoint(l,i/N);b.beam(p,q,.03,.03,cord,4);p=q;}
- b.cloth(0,CLOTH_HUNG,0,(x,_y,z)=>[0,str(x,z)]);// the cord: no flutter of its own, it sways and its sag breathes
+ b.cloth(0,CLOTH_PENNANT,0,(x,_y,z)=>[0,pennantA(str(x,z))]);// the cord: no flutter of its own, it sways and its sag breathes
  for(const e of [buntingPoint(l,0),buntingPoint(l,1)])b.add(new T.OctahedronGeometry(.07,0),cord,e[0],e[1],e[2]);// wall hooks (still)
  const slots=buntingSlots(l);
  for(const f of slots){const S=SHAPES[f.shape],w=S.w*l.size*f.scale,d=S.h*l.size*f.scale,c=buntingPoint(l,f.u),e=buntingPoint(l,Math.min(1,f.u+.01)),slope=(e[1]-c[1])/(Math.hypot(e[0]-c[0],e[2]-c[2])||1);
   const m=b.at(),top=(s:number)=>c[1]+slope*s-.012;b.addM(sheet(S.pts.map(([s,t])=>[c[0]+ux*s*w,top(s*w)-t*d,c[2]+uz*s*w] as const)),f.paint,new T.Matrix4());
-  b.cloth(m,CLOTH_HUNG,Math.min(.3,d*.36),/* motion audit Nov 28: a step more swing (read as still from the play camera) */(px,py,pz)=>{const s=(px-c[0])*ux+(pz-c[2])*uz;return [(top(s)-py)/d,str(px,pz)];});}
+  // readability pass Nov 28: a pennant (clothWind kind 3: it also rocks ALONG the cord, which a camera looking down the street sees);
+  // the ones by a wall swing less, so a tip never reaches the wall (the rock is toward the hooks)
+  const wall=Math.min(f.u,1-f.u)*len-w,calm=Math.min(1,.4+.6*Math.max(0,Math.min(1,wall/d)));
+  b.cloth(m,CLOTH_PENNANT,Math.min(.3,d*.36)*calm,(px,py,pz)=>{const s=(px-c[0])*ux+(pz-c[2])*uz;return [(top(s)-py)/d,pennantA(str(px,pz),s/w)];});}
  return {...b.done(),flags:slots.length};}
 /** The lowest a line ever hangs above its ground (m): the cord's lowest point, less its longest flag and the wind's reach down. */
 export function buntingClearance(l:BuntingLine):number{let low=Infinity;for(let i=0;i<=40;i++){const u=i/40;low=Math.min(low,l.a[1]+buntingPoint(l,u)[1]);}
- return low-Math.max(...l.shapes.map(s=>SHAPES[s].h))*l.size*1.16-.15;}
+ return low-Math.max(...l.shapes.map(s=>SHAPES[s].h))*l.size*1.16-.2;}
 
 // ------------------------------------------------------------------------------------------------------------------- the streets
 /** Stadium Road's family (see the header): muted wall tones and its accents. */

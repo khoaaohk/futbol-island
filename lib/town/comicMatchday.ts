@@ -16,7 +16,7 @@
  * Club identity: the stadium's own dark teal (#244d49, the gate sign), the gate's gold (#e2c766) and the white drop of the crest.
  */
 import * as T from 'three';
-import {KitBuilder,CLOTH_FLAG,CLOTH_HUNG,COMIC_PAINT as K,rnd,pick,football,bulb,awning,crate,planter,streetLamp,turnstile,hangingShirt,wallFrame,type Kit,type P3} from './comicProps';
+import {KitBuilder,CLOTH_FLAG,CLOTH_HUNG,CLOTH_PENNANT,COMIC_PAINT as K,rnd,pick,football,bulb,awning,crate,planter,streetLamp,turnstile,hangingShirt,wallFrame,type Kit,type P3} from './comicProps';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
 /** The matchday signs atlas (1024 x 1024, one texture and one material for every place): region = [x, y, w, h] in pixels. */
@@ -96,7 +96,7 @@ export function clubArch(seed:number,span=16,h=6.4):MatchProp{const b=kb(),g=kb(
   b.box(1.15,.22,1.15,C.gold,x,h+.11,0).kit(football(.36,C.teal),x,h+.58,0,seed+s);
   for(const k of [0,1])b.beam([x-s*.45,h-.5-k*1.4,0],[x-s*1.9,h-.5-k*1.4+(k?-.0:0),0],.1,.1,C.goldD);b.beam([x-s*.45,h-3.2,0],[x-s*1.9,h-1.9,0],.09,.09,C.teal);}
  b.box(span-.9,.16,.2,C.teal,0,h-.5,0).box(span-.9,.14,.2,C.teal,0,h-1.9,0).box(span-3.8,1.28,.09,C.teal,0,h-1.2,0).box(span-3.8,.07,.13,C.gold,0,h-.6,0).box(span-3.8,.07,.13,C.gold,0,h-1.8,0);
- const n=Math.round((span-3.8)/.7),w=(span-3.8)/n,cols=[C.gold,C.cream,C.red];for(let i=0;i<n;i++){const x=-(span-3.8)/2+w*i,m=b.at();sheet(b,[[x,h-1.97,0],[x+w,h-1.97,0],[x+w/2,h-2.55,0]],cols[i%3]);b.cloth(m,CLOTH_HUNG,.09,(_x,y)=>[(h-1.97-y)/.58,0]);}
+ const n=Math.round((span-3.8)/.7),w=(span-3.8)/n,cols=[C.gold,C.cream,C.red];for(let i=0;i<n;i++){const x=-(span-3.8)/2+w*i,m=b.at();sheet(b,[[x,h-1.97,0],[x+w,h-1.97,0],[x+w/2,h-2.55,0]],cols[i%3]);b.cloth(m,CLOTH_PENNANT,.2,(_x,y)=>[(h-1.97-y)/.58,0]);}
  b.box(2.3,2.7,.1,C.gold,0,h+.95,0).box(2.06,2.46,.14,C.teal,0,h+.95,0).cyl(.1,.1,.5,C.goldD,-.9,h-.2,0,6).cyl(.1,.1,.5,C.goldD,.9,h-.2,0,6);
  for(const f of [0,1]){const yaw=f*PI,zz=f?-.08:.08;signs.push({r:'crest',w:1.6,h:2,x:0,y:h+.95,z:zz,yaw},{r:'arch',w:8.2,h:1.23,x:0,y:h-1.2,z:f?-.055:.055,yaw});}
  for(const s of [-1,1]){const x=s*(hs-2.7),y=h-2.75;b.beam([x,h-1.95,0],[x,y+.3,0],.03,.03,C.ink).box(.4,.06,.4,C.ink,x,y+.27,0).box(.3,.05,.3,C.ink,x,y-.25,0);for(const [dx,dz] of [[-.17,-.17],[.17,-.17],[-.17,.17],[.17,.17]])b.box(.03,.5,.03,C.ink,x+dx,y,dz);

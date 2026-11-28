@@ -11,8 +11,8 @@
  */
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {ClothTrack,newClothId,CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM} from '../graphics/clothWind';
-export {CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM};
+import {ClothTrack,newClothId,CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';
+export {CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM,CLOTH_PENNANT,pennantA};
 
 /** "Lit at Sunset / Night" glow spots (comic look only): one call anywhere on the island adds a soft warm pool on the floor under a
  *  light and, with `halo`, a soft halo round the light itself. world.ts draws every spot in ONE instanced additive draw on the lamp
@@ -132,7 +132,7 @@ export function parasolCanopy(b:KitBuilder,r:number,h:number,c1:string,c2:string
  b.add(new T.ConeGeometry(r,rise,n,1,true),K.woodL,0,h+rise/2-.012,0,0,0,0,true);
  {const m=b.at();b.add(new T.CylinderGeometry(r,r,.13,n,1,true),(x,y,z)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n*2+.001)%2?c1:c2,0,h-.06,0).add(new T.CylinderGeometry(r,r,.13,n,1,true),c2,0,h-.06,0,0,0,0,true);
   // cloth in the wind: the valance's free (lower) edge bobs a little, travelling round the rim; its top edge stays on the canopy
-  b.cloth(m,CLOTH_RIM,.03,(x,y,z)=>[y<h-.06?1:0,(Math.atan2(z,x)+Math.PI)/(Math.PI*2)]);}
+  b.cloth(m,CLOTH_RIM,.043,/* readability pass Nov 28: a lazy flap you can see from the play camera (was .03; more squashes the 13 cm valance) */(x,y,z)=>[y<h-.06?1:0,(Math.atan2(z,x)+Math.PI)/(Math.PI*2)]);}
  for(let i=0;i<n;i++){const a=i*Math.PI*2/n;b.beam([0,h-.25,0],[Math.cos(a)*r*.62,h+rise*.36,Math.sin(a)*r*.62],.014,.014,K.woodD);}
  b.add(new T.OctahedronGeometry(.05,0),c1,0,top+.07,0);return b;}
 
@@ -204,7 +204,7 @@ export function wallFrame(w:number,h:number,c:string=K.woodD):Kit{const b=kb(),t
 export function awning(w:number,out:number,drop:number,stripes:number,c1:string,c2:string):Kit{const b=kb(),sw=w/stripes,ang=Math.atan2(drop,out),len=Math.hypot(out,drop),yc=-drop/2,zc=out/2;
  for(let i=0;i<stripes;i++){const x=-w/2+sw*(i+.5),c=i%2?c2:c1;b.box(sw+.004,.03,len,c,x,yc,zc,ang);
   const m=b.at(),sc=new T.CircleGeometry(sw/2,6,Math.PI,Math.PI);b.add(sc,c,x,-drop-.03,out+.005).add(new T.CircleGeometry(sw/2,6,Math.PI,Math.PI),c,x,-drop-.03,out+.003,0,0,0,true);
-  b.cloth(m,CLOTH_HUNG,.025,(_x,y)=>[Math.min(1,(-drop-.03-y)/(sw/2)),0]);// each scallop swings a little from its top edge
+  b.cloth(m,CLOTH_HUNG,Math.min(.05,sw*.14),/* readability pass Nov 28 (was .025) */(_x,y)=>[Math.min(1,(-drop-.03-y)/(sw/2)),0]);// each scallop swings a little from its top edge
   b.box(sw+.004,.07,.02,c,x,-drop+.005,out);}
  for(const x of [-w/2+.04,w/2-.04]){b.beam([x,-.02,0],[x,-drop,out],.028,.028,K.ink).beam([x,-drop-.42,0],[x,-drop*.75,out*.72],.022,.022,K.ink).box(.03,.5,.05,K.ink,x,-drop/2-.2,.012);}
  b.beam([-w/2,-drop+.01,out],[w/2,-drop+.01,out],.03,.03,K.ink);return b.done();}
