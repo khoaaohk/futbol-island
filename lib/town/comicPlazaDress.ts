@@ -93,7 +93,7 @@ export const TOWN_SQUARE:PlazaDef={id:'town-square',density:1,x:85,z:-35,w:54,d:
   ['kiosk',63.2,-41,P/2],['cafe',67.7,-39.3,0,1],['cafe',68.5,-43,0,0],['cafe',71.3,-41.1,0,1],['pole',72.7,-38.5],['pole',72.7,-44.1],
   ['board',66.3,-37.8,P/2,0],['bin',65.4,-44.9,0,2,1],['pot',64.7,-39.1,0,4,0],['pot',64.7,-42.9,0,1,2],['pigeons',69.8,-37.4,0,4,.7],['tree',59.8,-38.7,0,5.6,2],
   // the Kick Wall corner
-  ['kickWall',63.5,-20.55,P],['scorePost',67.4,-21.7,P],['board',59.9,-26.4,P/2,1],
+  /* owner, Nov 28 2026: the Kick Wall ("PLAY TO THE WHISTLE!" mural) stood at the foot of the ride ramp and blocked the landing: removed */['scorePost',67.4,-21.7,P],['board',59.9,-26.4,P/2,1],
   // south side: the Kick-Off Clock by the entrance, beds, a bench
   ['clock',98.7,-22.4,0],['bed',86,-21.15,0,9,1.2],['bed',108.6,-21.15,0,5,1.2],['bench',87.6,-22.7,P,2,1],['bin',90.6,-22.7,0,1,0],['tree',91.9,-25.3,0,5.2,1],['pigeons',100.4,-24.2,0,5,1],
   // north side: notice pillar, busker, bikes, arcade pots

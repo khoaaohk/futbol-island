@@ -77,7 +77,7 @@ import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
-import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_HUNG} from '../graphics/clothWind';import {dressStreetBunting} from './comicStreetBunting';
+import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting} from './comicStreetBunting';
 import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
@@ -575,9 +575,9 @@ export function* buildTownSteps(scene: T.Scene) {
   for(const z of [-73]){// the z -55 string hung from CORNER DELI (now Stadium Plaza)
     const from=-56.95,to=-34.05,height=6.5;
     const y=(t:number)=>height-Math.sin(t*Math.PI)*.75;
-    for(let i=0;i<24;i++){const a=i/24,b=(i+1)/24;line(new T.Vector3(from+(to-from)*a,y(a),z),new T.Vector3(from+(to-from)*b,y(b),z),.022,'#9d805b').userData.clothAt=[CLOTH_HUNG,0,(px:number)=>[0,Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from))))]];}// comic look: the cord sways (clothWind.ts); unread in the shipped look
+    for(let i=0;i<24;i++){const a=i/24,b=(i+1)/24;line(new T.Vector3(from+(to-from)*a,y(a),z),new T.Vector3(from+(to-from)*b,y(b),z),.022,'#9d805b').userData.clothAt=[CLOTH_PENNANT,0,(px:number)=>[0,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}// comic look: the cord sways (clothWind.ts); unread in the shipped look
     for(const x of [from,to]){const hook=put(new T.SphereGeometry(.1,8,6),'#385a4e',x,height,z);hook.name='bunting-wall-anchor';}
-    for(let i=1;i<15;i++){const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_HUNG,.2,(px:number,py:number)=>[(top-py)/.8,Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from))))]];}
+    for(let i=1;i<15;i++){const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_PENNANT,.24,(px:number,py:number)=>[(top-py)/.8,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}
   }
 
   const clubStart=checkpoint();
@@ -1085,7 +1085,7 @@ export function* buildTownSteps(scene: T.Scene) {
   // Keep the square’s southern landing/runout lane clear; move its corner planter north-east.
   for(const [x,z] of [[165,-109],[215,-109],[165,-89],[218,-95]])planter(x,z);
   // (213,-104) lands at (108,-39) after the hub shift: at (108,-35) the table sat in the middle of the 4 m plaza walk path(112,-35).
-  for(const [x,z] of [[177,-96],[213,-104],[212,-92]])table(x,z);
+  for(const [x,z] of [[177,-96],[213,-104],[212,-92]]){if(x===177&&comicOn())continue;/* owner, Nov 28 2026: in the comic look the table by the kiosk (72,-31 after the hub shift) read as a stray canopy: "not needed" */table(x,z);}
   for(const x of [181,210])bench(x,-90);
 
 

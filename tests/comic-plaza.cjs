@@ -43,7 +43,7 @@ const base=path.resolve(__dirname,'..');
     for(const [px,pz,pw,pd] of own)assert.ok(Math.abs(ox-px)>=hw+pw/2-.05||Math.abs(oz-pz)>=hd+pd/2-.05,`${d.id}: ${kit} at ${x},${z} stands on the square's own prop at ${px},${pz}`);}}
   if(d.tiles)tris+=Z.slabTiles(P.seedAt(d.tiles.x,d.tiles.z),d.tiles.w,d.tiles.d,d.tiles.cell).triangles;
   for(const [kind,ax,az,bx,bz,y] of d.lines||[]){const p=kind==='bunting'?Z.buntingLine(1,[bx-ax,0,bz-az]):Z.bulbString(1,[bx-ax,0,bz-az]);tris+=p.body.triangles+(p.glow?p.glow.triangles:0);if(p.glow)lit++;assert.ok(y>=2.8,d.id+': a hung line clears heads');}
-  assert.ok(count.fountain===1,d.id+': one centrepiece');assert.ok(lit>=6,d.id+': lit at Sunset (lamps, bulbs, kiosk)');assert.ok((count.tree||0)>=3&&(count.pigeons||0)>=2&&count.kickWall===1&&count.kiosk===1,d.id+': the listed furniture');
+  assert.ok(count.fountain===1,d.id+': one centrepiece');assert.ok(lit>=6,d.id+': lit at Sunset (lamps, bulbs, kiosk)');assert.ok((count.tree||0)>=3&&(count.pigeons||0)>=2&&!count.kickWall/* owner Nov 28: the Kick Wall blocked the ride ramp's landing: removed from the square */&&count.kiosk===1,d.id+': the listed furniture');
   assert.ok(tris<=60000,`${d.id}: ${tris} triangles > 60k`);
   console.log(`${d.id}: ${d.rows.length} rows, ${(d.lines||[]).length} hung lines, ${solids} colliders, ${lit} lit kits, ${tris} triangles`);}
  // 3. Wording: our own names; the signs teach
