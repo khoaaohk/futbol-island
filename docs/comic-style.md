@@ -122,7 +122,9 @@ the shipped look's place is untouched (`comicOn()` branches in the place's build
 70 m to 330 m the picture eases up to 30 % toward the horizon colour (70 %) and its own grey (30 %), ink offsets shrink 40 % and ink
 fades 60 %. Tier 2, `&dof=1` / `&dof=0` (default: on off phones): eight more reads of the same picture, a far-only blur of up to
 1.6 ink widths, behind a uniform branch, only on far pixels. Nothing changes nearer than 70 m. Off in lessons (`comicDepthSoft`).
-Static cost (tests/comic-look.cjs): composite 108 ALU / 7 reads with tier 1; 141 / 15 on far pixels with tier 2.
+Static cost (tests/comic-look.cjs): composite 134 ALU / 6 reads with tier 1 (budget pinned Nov 28); 167 / 14 on far pixels with tier 2.
+Running cost (Nov 28 heat pass, ROLLOUT-1.md MORNING SUMMARY 5): the composite alone is ~3 % of the frame; the look's real price is
+the scene-to-texture with 2x MSAA and its resolve (0.5 to 1.5 ms on an Apple GPU). Comic materials alone are 0.5 to 0.8 of the shipped ones.
 
 ## Sea, redesign (`&sea=comic2`, proposal until the owner picks it)
 `waterSurface.ts` `COMIC_OCEAN2`: smooth depth ramp, painted shallows (sand, rocks, coral heads, fish in rows) that fade out where the
@@ -224,4 +226,5 @@ Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). 
    10 m of wall, one object with a story; pin variants by hand where neighbours repeat; our own names on the signs atlas.
 4. Lights: `lit(...,1+DUSK_LIT)` + `glowSpot` per light. Colliders for anything solid. Count triangles (`STATS=1`): stop at ~+30k.
 5. Check the island-wide systems in the new frame (sand, shadows, ink, palms, people) at Sunset and Day, then shoot the "after".
-6. Cost: `node comic-look/scripts/heat-ab.cjs` (alternating A/B blocks in one browser) at the place, with the load under ~4.
+6. Cost: `PRESENT=1 R=16 SPOTS=<place> node comic-look/scripts/gpusplit.cjs` (alternating A/B in one browser, canvas resolve counted;
+   heat-ab.cjs left the current look's canvas MSAA resolve out of the timed span) at the place, with the load under ~4.
