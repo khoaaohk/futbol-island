@@ -118,7 +118,7 @@ export function ropeBarrier(pts:readonly (readonly [number,number])[],rope:strin
 /** The trim that turns a plain plinth into a museum plinth: a wood kick board with a line in the gallery's colour, a brass lip under
  *  the top and an inset panel in the gallery's tint on the front, below the case's own label (the room adds a plaque on the side). Origin = the plinth's floor centre. */
 export function plinthTrim(w:number,d:number,top:number,accent:string,wood:string=G.walnut):Kit{const b=kb();
- b.box(w+.05,.11,d+.05,wood,0,.055,0).box(w+.05,.035,d+.05,accent,0,.128,0).box(w+.05,.035,d+.05,G.brass,0,top-.03,0).box(w-.22,.34,.012,tone(accent,'#fff6e0',.45),0,.4,d/2+.004);return b.done();}
+ b.box(w+.05,.11,d+.05,wood,0,.055,0).box(w+.05,.035,d+.05,accent,0,.128,0).box(w+.05,.035,d+.05,G.brass,0,top-.03,0).box(w-.22,.34,.012,tone(accent,'#fff6e0',.18),0,.4,d/2+.004);return b.done();}
 /** A museum bench: a button-tufted leather seat on a wood frame with turned legs and a stretcher. Origin = floor centre, long axis x. */
 export const BENCH={d:.52,h:.46} as const;
 export function museumBench(len:number,seed:number,leather:string=G.oxblood,wood:string=G.walnut):Kit{const b=kb(),hi=tone(leather,'#ffffff',.14);
