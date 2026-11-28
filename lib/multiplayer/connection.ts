@@ -2,7 +2,7 @@
 // All timers / clock / randomness / WebSocket / visibility are injectable. Design: docs/multiplayer-design.md 2.5, 4.3, 4.4, 5.1.
 import {
   C, PARTY_MAX_MS, PROTOCOL_VERSION, S, PoseFlag, TokenBucket, ErrorCode, encode, normalizeCode, normalizeNick, parseServer,
-  Cap, CAPS_ALL, CAPS_PARTY_HI, CAPS_WORLD, CloseCode, WORLD_AWAY_GRACE_MS, BallState, WORLD_BOUNDS, KIT_GAP_MS, kitForCaps, type ClientMsg, type Kit, type Emote, type Look, type MemberId, type PingKind, type PoseBody, type ServerMsg,
+  Cap, CAPS_ALL, CAPS_PARTY_HI, CAPS_WORLD, CAPS_X, POSE_EXT_LEN, CloseCode, WORLD_AWAY_GRACE_MS, BallState, WORLD_BOUNDS, KIT_GAP_MS, kitForCaps, type ClientMsg, type Kit, type Emote, type Look, type MemberId, type PingKind, type PoseBody, type ServerMsg,
 } from '../../multiplayer/protocol';
 import { relayWsUrl, relayLobbyUrl, relayWorldWsUrl, relayWorldLeaveUrl, validShard } from './config';
 import { admitStrangerEmote, isHiddenStranger, noteStrangerName } from './strangers';
@@ -64,7 +64,11 @@ export interface PartyConnection {
   readonly lapsed: boolean;
   /** tab / lapsed changed. */
   onLocal(fn: () => void): () => void;
-  sendPose(body: PoseBody, nowMs: number): void;
+  /** ext: the pose v1.3 tail (multiplayer/protocol/anim.ts encodeExt; may be reused by the caller), sent only once the relay offered
+   *  Cap.Anim (S.CapsX). With it the moving gap is FAST_MOVE_GAP_MS (~15 Hz) and an action change (a kick starting) goes out at once. */
+  sendPose(body: PoseBody, nowMs: number, ext?: readonly number[] | null): void;
+  /** Pose v1.3: true once this socket agreed Cap.Anim (the relay forwards near poses at once; liveClock may use its short delay). */
+  readonly anim?: boolean;
   /** Live feel: the local ball (metres; island only). Sent only to a v1.2 relay (Cap.Ball), on a state change, and for a Free ball at
    *  most every BALL_GAP_MS while it moves. Visual only for friends. */
   sendBall(state: BallState, x: number, y: number, z: number, nowMs: number): void;
@@ -145,6 +149,11 @@ export const RESUME_ATTEMPTS = 4;
 const CLOSE_KICKED = 4003, CLOSE_ENDED = 4004, CLOSE_REPLACED = 4005, CLOSE_REFUSED = 4006; // relay close codes (roomCore CLOSE)
 const MOVE_GAP_MS = 200; // 5 Hz (an old relay: its pose bucket is 8 / s)
 /** Live feel: ~10 Hz while moving once the relay said it is v1.2 (S.Caps with Cap.Live); its pose bucket is 12 / s. */
+/** Pose v1.3 (Cap.Anim, Nov 27 2026): ~15 Hz while moving (62, not 66: on a 60 / 30 fps loop the real gap lands on 67 ms). The relay's
+ *  pose bucket is 17 / s (burst 24) for these clients. Idle / far / quiet gaps are unchanged. */
+export const FAST_MOVE_GAP_MS = 62;
+/** Pose v1.3: an action change (a kick, a jump starting) is sent at once, but never closer than this to the previous pose. */
+export const ACT_GAP_MS = 30;
 export const LIVE_MOVE_GAP_MS = 90; // 90, not 100: on a 60 / 30 fps frame loop the real gap lands on 90-107 / 100 ms (never the 117-133 a 100 ms gap gives)
 /** A free (shot / rolling) ball: at most 10 updates a second, and only when it moved more than BALL_MOVE_DM. */
 export const BALL_GAP_MS = 100;
@@ -243,6 +252,8 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
   let beforeBeat: (() => void) | null = null;
   let lastEmoteAt = -1e12;
   let caps = 0; // agreed with the relay after each Welcome (S.Caps -> C.Caps)
+  let capsX = 0, lastAct = 0; // pose v1.3: S.CapsX (Cap.Anim), and the action id last sent in a tail
+  const poseOut: number[] = []; // the C.Pose frame, reused (pose v1.3: 19 slots with the tail)
   let capsHi = 0; // party Drip FC kits (Nov 16 2026): S.CapsHi, the party bits above 255 a new relay offers right before S.Caps
   let ballSt = -1, ballX = 0, ballY = 0, ballZ = 0, ballAt = -1e12;
   // Relay v1.7 (Cap.Kit): my kit, whether this page set one at all, what this socket last sent (null = nothing since S.Caps), when.
@@ -484,16 +495,18 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
       if (!worldOn) setLocal('here', false);
       if (dropped) { dropped = false; reconnects++; }
       last = null; // first pose after (re)connect is always sent
-      caps = 0; capsHi = 0; ballSt = -1; // the relay sends S.Caps after every Welcome (an old relay never does)
+      caps = 0; capsHi = 0; capsX = 0; lastAct = 0; ballSt = -1; // the relay sends S.Caps after every Welcome (an old relay never does)
       writeSession();
       if (worldOn) { fullRetried = false; writeWorldSession(); }
       setStatus('live');
       if (worldOn) emitWorld({ type: 'live' });
+    } else if (m[0] === S.CapsX) {
+      capsX = m[1] & CAPS_X; // pose v1.3: only a new relay sends it, right before S.Caps
     } else if (m[0] === S.CapsHi) {
       if (!worldOn) capsHi = m[1] & CAPS_PARTY_HI; // only a new party relay sends it (an old one never sees C.Caps above 255)
     } else if (m[0] === S.Caps) {
       // never answer a bit the relay did not offer; a party: S.Caps is 255 at most, plus what S.CapsHi offered
-      caps = worldOn ? m[1] & CAPS_WORLD : (m[1] & CAPS_ALL) | (capsHi & CAPS_PARTY_HI);
+      caps = (worldOn ? m[1] & CAPS_WORLD : (m[1] & CAPS_ALL) | (capsHi & CAPS_PARTY_HI)) | (capsX & CAPS_X);
       if (caps & Cap.NameLock) nameLocked = false; // a v1.5 relay re-sends every current lock right after our C.Caps
       if (caps) raw([C.Caps, caps]);
       if (renamePending && nick !== null && (caps & Cap.Rename) && !nameLocked && raw([C.Rename, nick])) renamePending = false;
@@ -762,20 +775,27 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
     get lapsed() { return lapsed; },
     onLocal(fn) { localSubs.add(fn); return () => { localSubs.delete(fn); }; },
     onBeforeBeat(fn) { beforeBeat = fn; },
-    sendPose(body, nowMs) {
+    get anim() { return (caps & Cap.Anim) !== 0; },
+    sendPose(body, nowMs, ext) {
       // Hidden (away) is sent like any flag change (once); while hidden, emotes and pings stay off.
       localHidden = (body[7] & 2) !== 0;
       if (!open() || status !== 'live') return;
       if (kitSet && kitSentKey !== myKitKey) flushKit(); // a kit change that waited for KIT_GAP_MS (string compare only otherwise)
       body = governPose(gov, body, nowMs, nowMs - lastMatchSendAt < 1500); /* a joined player's match inputs flow at 2 Hz or more */ // relay-safe: in bounds, never faster than the relay keeps (presence.ts governPose)
+      const tail = (caps & Cap.Anim) !== 0 && ext && ext.length === POSE_EXT_LEN ? ext : null, act = tail ? tail[6] : 0;
       let send = false;
       if (!last) send = true;
+      else if (tail && act !== lastAct) send = nowMs - lastPoseAt >= ACT_GAP_MS; // pose v1.3: a kick / jump starts (or ends) on time
       else if (body[5] !== last[5] || body[6] !== last[6] || (body[7] & 1) !== 0 || body[7] !== last[7]) send = true; // mode / zone / flags: immediate
-      else if (poseMoved(last, body)) send = nowMs - lastPoseAt >= (worldOn && near === 0 ? QUIET_MOVE_GAP_MS : (caps & Cap.Live) ? LIVE_MOVE_GAP_MS : MOVE_GAP_MS);
+      else if (poseMoved(last, body)) send = nowMs - lastPoseAt >= (worldOn && near === 0 ? QUIET_MOVE_GAP_MS : tail ? FAST_MOVE_GAP_MS : (caps & Cap.Live) ? LIVE_MOVE_GAP_MS : MOVE_GAP_MS);
+      else if (tail && act !== 0) send = nowMs - lastPoseAt >= (worldOn && near === 0 ? QUIET_MOVE_GAP_MS : FAST_MOVE_GAP_MS); // juggling / charging on the spot
       else if (body.some((v, i) => v !== last![i])) send = nowMs - lastPoseAt >= IDLE_GAP_MS;
       else send = nowMs - lastPoseAt >= STILL_RESEND_MS;
       if (!send) return;
-      if (raw([C.Pose, seq, ...body] as ClientMsg)) { seq++; last = body; lastPoseAt = nowMs; commitPose(gov, body, nowMs); }
+      const out = poseOut; out.length = 0; out.push(C.Pose, seq);
+      for (let i = 0; i < 8; i++) out.push(body[i]);
+      if (tail) for (let i = 0; i < POSE_EXT_LEN; i++) out.push(tail[i]);
+      if (raw(out as unknown as ClientMsg)) { seq++; last = body; lastPoseAt = nowMs; lastAct = act; commitPose(gov, body, nowMs); }
     },
     sendBall(state, x, y, z, nowMs) {
       if (!(caps & Cap.Ball) || !open() || status !== 'live') return;
