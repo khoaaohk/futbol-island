@@ -11,8 +11,8 @@
 // the FRONT half of each roof: every mass and solid roof piece stays behind z = -0.4 (`lane`), tests/comic-facades.cjs.
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {COMIC_PAINT,seedAt,glowSpot,type Kit} from './comicProps';
-import {comicFacade,facadePaint,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
+import {COMIC_PAINT,seedAt,type Kit} from './comicProps';
+import {comicFacade,facadePaint,PANE_SOURCE,PANE_NIGHT,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 
 const K=COMIC_PAINT,LANE=[.2,5.2] as const;
@@ -122,7 +122,7 @@ export function drawFacadeSigns(ctx:CanvasRenderingContext2D,defs:readonly Facad
 /** Dev override: `&facades=0` builds the street with the shared soft houses (the before picture, cost A/B). */
 export function facadesOn(){if(typeof location==='undefined')return true;try{return new URLSearchParams(location.search).get('facades')!=='0';}catch{return true;}}
 export type FacadeTools={put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;lit:(m:T.Mesh,w:number,warm?:boolean)=>T.Mesh;town:T.Group;textures:T.Texture[];materials:T.Material[];nightSigns:T.MeshStandardMaterial[]};
-export type FacadePlaced={label:string;slot:number;tris:ReturnType<typeof comicFacade>['tris'];masses:{x:number;z:number;w:number;d:number;floor:number;top:number;kind:string}[];signs:number;spots:number};
+export type FacadePlaced={label:string;slot:number;tris:ReturnType<typeof comicFacade>['tris'];masses:{x:number;z:number;w:number;d:number;floor:number;top:number;kind:string;roof?:{kind:string;ridge:'x'|'z';eave:number}}[];signs:number;spots:number;/** the footprint's centre where the shell ended up (world) */x?:number;z?:number};
 // A district can be moved after its houses are built (world.ts shift()): everything that is not a mesh (lettering quads, glow
 // spots, the near-detail anchor, the stats) is resolved in finishComicFacades from where the building's shell mesh ended up.
 type Deferred={anchor:T.Mesh;ox:number;oz:number;lift:number;fine:T.Mesh|null;near:[number,number,number];signs:FacadeSign[];spots:ReturnType<typeof comicFacade>['spots'];rec:FacadePlaced};
@@ -136,17 +136,23 @@ export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:nu
  // near-only detail: world.ts's batch keeps `lampNear` pieces in a tail range drawn within LAMP_LOD.near m of this point
  const fine=place(B.fine,o.x,0,o.z);if(fine)fine.userData.skipRoofObstacle=true;
  const lit=place(B.lit,o.x,0,o.z);if(lit){lit.userData.skipRoofObstacle=true;t.lit(lit,1+DUSK_LIT,true);}
+ // window panes: the lit share goes into the shipped window paint (same glow as the old buildings by time of day); its tint cancels
+ // the source colour back to the painted glass. The night-only share: plain paint with the warm night glow (no dusk flag).
+ if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}
+  const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;}
+ const paneN=place(B.paneN,o.x,0,o.z);if(paneN){paneN.userData.skipRoofObstacle=true;t.lit(paneN,PANE_NIGHT,true);}
  // extra storeys and solid roof furniture: NOT skipped, so world.ts's roof scan makes each a roof obstacle (landable on its level top)
- const masses=B.masses.map(m=>{place(m.kit,o.x+(m.x0+m.x1)/2,m.y0,o.z+(m.z0+m.z1)/2);return {x:o.x+(m.x0+m.x1)/2,z:o.z+(m.z0+m.z1)/2,w:m.x1-m.x0,d:m.z1-m.z0,floor:lift+m.y0,top:lift+m.top,kind:m.kind};});
+ const masses=B.masses.map(m=>{place(m.kit,o.x+(m.x0+m.x1)/2,m.y0,o.z+(m.z0+m.z1)/2);return {x:o.x+(m.x0+m.x1)/2,z:o.z+(m.z0+m.z1)/2,w:m.x1-m.x0,d:m.z1-m.z0,floor:lift+m.y0,top:lift+m.top,kind:m.kind,...(m.roof?{roof:{...m.roof,eave:lift+m.roof.eave}}:{})};});
  const r={label:def.label,slot,tris:B.tris,masses,signs:B.signs.length,spots:B.spots.length};deferred.push({anchor,ox:o.x,oz:o.z,lift,fine,near:[o.x,lift+o.h*.5,o.z+o.d/2],signs:B.signs,spots:B.spots,rec:r});return r;}
 /** After every house is built: ONE signs mesh for the town (one atlas, one material, 1 draw call). Returns what was placed (stats, tests). */
 export function finishComicFacades(t:FacadeTools):FacadePlaced[]{
  const pending:FacadeSign[]=[],placed:FacadePlaced[]=[];
  for(const e of deferred){const dx=e.anchor.position.x-e.ox,dz=e.anchor.position.z-e.oz,x=e.ox+dx,z=e.oz+dz;
   if(e.fine)e.fine.userData.lampNear=[e.near[0]+dx,e.near[1],e.near[2]+dz];
-  for(const s of e.spots)glowSpot(x+s.x,e.lift+s.y,z+s.z,e.lift+s.floor,s.r,s.halo);
+  // (Nov 28, owner: "remove these light spots in front of buildings": no ground glow spots from shop windows or wall lamps; the glow
+  //  stays on the building: lit panes, lamp lenses, signs)
   for(const q of e.signs)pending.push({...q,x:x+q.x,y:e.lift+q.y,z:z+q.z});
-  for(const m of e.rec.masses){m.x+=dx;m.z+=dz;}placed.push(e.rec);}
+  for(const m of e.rec.masses){m.x+=dx;m.z+=dz;}e.rec.x=x;e.rec.z=z;placed.push(e.rec);}
  deferred.length=0;
  const quads=pending.map(q=>{const r=facadeRegion(q.r),g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
   for(let k=0;k<uv.count;k++)uv.setXY(k,(r[0]+uv.getX(k)*r[2])/FACADE_ATLAS.w,1-(r[1]+(1-uv.getY(k))*r[3])/FACADE_ATLAS.h);

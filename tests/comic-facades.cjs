@@ -33,7 +33,7 @@ const base=path.resolve(__dirname,'..');
  // the colour rule: chroma = (max - min) of sRGB; a colour is neutral when it is on the kit's list or nearly grey
  const hsv=hex=>{const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),mx=Math.max(...c),mn=Math.min(...c),ch=mx-mn;let hue=0;if(ch>0)hue=mx===c[0]?((c[1]-c[2])/ch+6)%6:mx===c[1]?(c[2]-c[0])/ch+2:(c[0]-c[1])/ch+4;return {ch,hue:hue*60};};
  const hueGap=(a,b)=>{const g=Math.abs(a-b)%360;return Math.min(g,360-g);},NEUTRAL=new Set(F.NEUTRALS.map(c=>c.toLowerCase())),col=new T3.Color();
- const coloursOf=B=>{const set=new Set(B.shell.map(p=>p.c.toLowerCase()));for(const k of [B.mid,B.fine,B.lit,...B.masses.map(m=>m.kit)]){if(!k)continue;for(let i=0;i<k.tint.length;i+=9)set.add('#'+col.setRGB(k.tint[i],k.tint[i+1],k.tint[i+2]).getHexString());}return [...set];};
+ const coloursOf=B=>{const set=new Set(B.shell.map(p=>p.c.toLowerCase()));for(const k of [B.mid,B.fine,B.lit,B.pane,B.paneN,...B.masses.map(m=>m.kit)]){if(!k)continue;for(let i=0;i<k.tint.length;i+=9)set.add('#'+col.setRGB(k.tint[i],k.tint[i+1],k.tint[i+2]).getHexString());}return [...set];};
  for(const tone of Object.values(F.WALL_TONES))assert.ok(hsv(tone).ch<.3,'wall tone '+tone+' is a calm, pale tone');
  for(const street of D.FACADE_STREETS){assert.ok(new Set(street.defs.map(d=>d.wall)).size<=4,street.id+': a family of at most four wall tones');
   street.defs.forEach((d,i)=>{if(i)assert.ok(d.shape.kind!==street.defs[i-1].shape.kind||d.parapet!==street.defs[i-1].parapet,street.id+': '+d.label+' and its neighbour differ in shape');});
@@ -64,8 +64,41 @@ const base=path.resolve(__dirname,'..');
    // nothing but the front parapet in the lane above the roof
    if(def.lane&&n!=='fine')for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);if(y>roofY+.45&&Math.abs(x)<w/2-.1&&z>def.lane[0]&&z<def.lane[1]&&z<d/2-.3)assert.fail(`${def.label} ${n}: a piece in the roof ramp lane at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`);}}
   for(const q of B.signs){const r=D.facadeRegion(q.r);assert.ok(r[0]>=0&&r[1]>=0&&r[0]+r[2]<=D.FACADE_ATLAS.w&&r[1]+r[3]<=D.FACADE_ATLAS.h,def.label+': sign region '+q.r+' inside the atlas');}
-  assert.ok(B.spots.length>=2&&B.lit.triangles>=10,def.label+': lit at Sunset (lit layer, glow spots)');
+  assert.ok(B.lit.triangles>=10&&(B.pane||B.paneN),def.label+': lit at Sunset (lit layer: lamp lenses; window panes)');
   table.push(`${def.label}: soft house ${before[def.label]} -> comic far ${B.tris.far} (shell ${B.tris.shell}, mid ${B.tris.mid}, lit ${B.tris.lit}, storeys ${B.tris.mass}), near ${B.tris.near} (+${B.tris.fine} fine); ${B.signs.length} signs, ${B.spots.length} glow spots`);}
+ // FLICKER (owner Nov 28: "a lot of them are flickering"): no two faces of a building in one plane overlap with a different colour or
+ // layer (15 mm stand-off for the far layers, 3 mm for the near-only fine layer), and none lies on the shell (the ground storey's skin).
+ {const {coplanar}=require('./lib/facade-coplanar.cjs');let moved=0;const bad=[];
+  for(const [slot,def] of D.ALL_FACADES.entries()){const [, ,w,d,h,radius]=SHELLS[def.label],B=F.comicFacade(def,{w,d,h,radius,seed:7,slot});moved+=B.standoff;const hits=coplanar(B);if(hits.length)bad.push(`${def.label}: ${hits.length} (${hits[0].why} at ${hits[0].at})`);}
+  assert.deepEqual(bad,[],'coplanar overlapping faces (z-fighting)');console.log(`flicker: no coplanar overlaps on ${D.ALL_FACADES.length} buildings (${moved} panels stood off)`);}
+ // WINDOWS (owner Nov 28: "the windows are also just white"; "i like the colors of the windows of the old one"): a window is a frame
+ // (accent or a soft neutral, never white), glass (blue-grey, sky above) and, when lit, it glows in the old buildings' window paint.
+ {const P=F.facadePaint('cream','teal','tile'),lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],cols=k=>{const o=new Set();for(let i=0;i<k.tint.length;i+=3)o.add('#'+col.setRGB(k.tint[i],k.tint[i+1],k.tint[i+2]).getHexString());return [...o];};
+  for(const kind of ['sash','shut','arch','french']){let seed=1;while(F.paneLayer(kind,seed)!=='pane')seed++;const f=new F.Fac();f.at(0,0,0,1,0);F.windowPiece(f,kind,0,1,1,1.5,P,seed);
+   const mid=f.mid.done(),pane=f.pane.done(),fine=f.fine.done();assert.ok(mid&&pane&&fine,kind+': frame (mid), pane and near detail');
+   const frame=cols(mid);assert.ok(frame.every(c=>c!=='#ffffff'),kind+': no bright white frame ('+frame+')');
+   for(let i=0;i<pane.tint.length;i+=3)assert.ok(lum([pane.tint[i],pane.tint[i+1],pane.tint[i+2]])<.25,kind+': the lit pane is painted glass by Day, not white');
+   let seed2=1;while(F.paneLayer(kind,seed2)!=='mid')seed2++;const g=new F.Fac();g.at(0,0,0,1,0);F.windowPiece(g,kind,0,1,1,1.5,P,seed2);assert.ok(!g.pane.done()&&!g.paneN.done(),kind+': an unlit window has no glowing pane');
+   assert.ok(cols(g.mid.done()).includes(F.FACADE.glass)&&cols(g.mid.done()).includes(F.FACADE.glassSky),kind+': unlit glass, sky above');}
+  const src=require('node:fs').readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok(new RegExp(`windowSources=\\[[^\\]]*'${F.PANE_SOURCE}'`).test(src),'lit panes use one of the shipped window materials (the old warm glow)');
+  assert.ok(/windowPaint\.emissive\.set\(windowColor\)/.test(src)&&/'#ffd294'/.test(src),'the shipped window glow is the warm peach, not white');
+  let share=0,n=0;for(let s2=0;s2<400;s2++){const l=F.paneLayer('sash',s2);n++;if(l!=='mid')share++;}assert.ok(share/n>.45&&share/n<.75,'about 40 % lit at Sunset, about 60 % at Night');}
+ // GROUND SPOTS (owner Nov 28: "remove these light spots in front of buildings"): the facade dresser registers no ground glow spots.
+ {const src=require('node:fs').readFileSync(path.join(base,'lib/town/comicFacadesDress.ts'),'utf8');assert.ok(!/glowSpot\(/.test(src),'the facade dresser places no ground glow spots');}
+ // ROOFS (owner Nov 28: "the roof has a gap"): every pitched extra storey is closed: rays aimed through a gable end below the roof line hit
+ // the wall, and rays up through the eave / verge overhang hit the roof's underside (no background through any junction).
+ {const ray=new T3.Raycaster(),mat=new T3.MeshBasicMaterial({side:T3.DoubleSide});let roofs=0;const open=[];
+  for(const [slot,def] of D.ALL_FACADES.entries()){const [, ,w,d,h,radius]=SHELLS[def.label],B=F.comicFacade(def,{w,d,h,radius,seed:7,slot});
+   for(const m of B.masses){if(!m.roof||m.roof.kind==='flat')continue;roofs++;const mesh=new T3.Mesh(m.kit.geometry,mat);mesh.updateMatrixWorld();m.kit.geometry.computeBoundingBox();const bb=m.kit.geometry.boundingBox;
+    const a=(m.x1-m.x0)/2,b=(m.z1-m.z0)/2,eave=m.roof.eave-m.y0,top=m.top-m.y0;
+    // up through the overhang band all round (0.05 to 0.14 m outside the walls)
+    for(const [x,z] of [[a+.1,0],[-a-.1,0],[0,b+.1],[0,-b-.1],[a*.5,b+.1],[-a*.5,-b-.1],[a+.1,b*.5],[-a-.1,-b*.5]]){ray.set(new T3.Vector3(x,eave-1,z),new T3.Vector3(0,1,0));ray.far=top+2;
+     if(!ray.intersectObject(mesh).length)open.push(`${def.label} ${m.roof.kind}: sky up through the eave at ${x.toFixed(2)}, ${z.toFixed(2)}`);}
+    // level rays across the building between the eave and the top: anything under the roof surface is solid
+    for(let k=1;k<6;k++){const y=eave+(top-eave)*k/6;for(const [o,dir] of [[new T3.Vector3(-a-2,y,0),new T3.Vector3(1,0,0)],[new T3.Vector3(0,y,-b-2),new T3.Vector3(0,0,1)]]){
+     ray.set(o,dir);ray.far=2*Math.max(a,b)+4;const hits=ray.intersectObject(mesh);if(!hits.length)continue;// above the roof line here
+     const first=hits[0].distance,last=hits[hits.length-1].distance,span=last-first;if(hits.length<2||span<.05)open.push(`${def.label} ${m.roof.kind}: a single sheet at ${y.toFixed(2)} (no closed form)`);}}}}
+  assert.deepEqual(open.slice(0,8),[],'pitched roofs are closed forms');console.log(`roofs: ${roofs} pitched extra storeys closed (eaves, verges, gable ends)`);}
  // awnings: steep enough never to read as a level canopy
  {const f=new F.Fac();f.at(0,0,0,1,0);F.awning(f,-2,2,3,1.28,.52,8,'#ffffff','#000000','scallop');const N=f.mid.done().geometry.getAttribute('normal');let top=0;for(let i=0;i<N.count;i++)top=Math.max(top,N.getY(i));assert.ok(top<.95&&top>.8,'the awning cloth slopes 20 degrees or more (normal y '+top.toFixed(3)+')');}
  // 2. the island with the facades
