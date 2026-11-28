@@ -57,6 +57,9 @@ export type PlayerMotion = {
   resumePose?: boolean;
   /** Normalized action progress; ball release belongs at PLAYER_KICK_CONTACT. */
   kick?: number;
+  /** Pose v1.3 (multiplayer, Nov 27 2026): a friend's gait phase as their own rig had it (rad, sampled from the wire). The rig's stride
+   *  phase is pulled toward it (GAIT_LOCK per second, along the shortest arc), so the friend's feet step on the sender's beat. */
+  gaitPhase?: number;
   /** Repeating keep-up phase, alternating the kicking foot. */
   juggle?: number;
   juggleTouch?: JuggleTouch;
@@ -361,8 +364,12 @@ export type PlayerRig = {
   /** Bean face expression (atlas cell); a no-op in classic style. */
   setExpression: (e: BeanExpression) => void;
   update: (x: number, z: number, dt: number, time: number, reduced: boolean, motion?: PlayerMotion) => void;
+  /** Pose v1.3: the stride phase (rad, unwrapped) after the last update; what the local player sends friends (multiplayer/protocol/anim.ts). */
+  readonly gaitPhase?: number;
   dispose: () => void;
 };
+/** Pose v1.3: how fast a friend's stride phase converges on the sender's (1/s): a half-stride error is gone in ~0.4 s, no step. */
+export const GAIT_LOCK = 7;
 
 // Zipline grip solve (poseZipArms): shoulder → elbow, and elbow → the middle of the mitten (the hand joint + 2 cm, where the bar
 // runs through the closed hand: lib/graphics/beanSkin.ts centres the mitten 2 cm down the hand joint); shared temporaries.
@@ -1123,6 +1130,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if (!discontinuity) phase += motion?.travelMode==='bike'
       ?dt*(.8+.85*Math.min(speed/8,1))*Math.PI*2*amount
       :distance / stride * Math.PI * 2;
+    if(motion?.gaitPhase!==undefined&&motion.gaitPhase>=0&&!discontinuity&&motion.travelMode!=='bike'){ // pose v1.3: lock onto the sender's beat
+      let e=(motion.gaitPhase-phase)%(Math.PI*2);if(e>Math.PI)e-=Math.PI*2;else if(e<-Math.PI)e+=Math.PI*2;
+      phase+=e*Math.min(1,dt*GAIT_LOCK);
+    }
     // Gentle alternating balance follows the same crank phase as the feet.
     const cycling=motion?.travelMode==='bike'&&!motion?.rooftopPose&&!reduced;
     bikeRoll=T.MathUtils.damp(bikeRoll,cycling?Math.sin(phase)*.07*amount:0,12,dt);
@@ -1973,5 +1984,5 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   // Bean skin hook (lane A, lib/graphics/beanSkin.ts): hides the classic meshes and attaches the bean in 'bean' style.
   // Lane E (lib/graphics/beanCostumes.ts) wraps the skinned rig for bean-fitted costumes; a no-op in classic style.
   return attachBeanCostumes(attachBeanSkin({ root, update, dribbleContact, setDribbleFeel:(on:boolean)=>{feelOn=on;if(!on)feelLive=false;}, get dribblePress(){return feelLive?feel.press:0;}, ballContact:(side:-1|1,out:T.Vector3)=>{if(dribbleActive)return laneContact(out);root.updateWorldMatrix(true,true);legs[side===-1?0:1].ankle.localToWorld(out.copy(contactOffsets[side===-1?0:1]).divideScalar(P.legs));const forward=(out.x-root.position.x)*Math.sin(yaw)+(out.z-root.position.z)*Math.cos(yaw);if(forward<contactLead){out.x+=Math.sin(yaw)*(contactLead-forward);out.z+=Math.cos(yaw)*(contactLead-forward);}
- out.y=Math.max(root.position.y+.19,out.y);return out;}, get juggleHead(){return juggleHead;}, get headTop(){const b=root.userData.beanBody as {attach:{headTop:{y:number}}}|undefined;return b?(.88+(P.legs-1)*.83+b.attach.headTop.y+.03)*Math.abs(root.scale.y):undefined;}, get rideTurnRoll(){return rideTurnRoll;}, get bikeRoll(){return bikeRoll;}, get profileScale(){return profileScale;}, get profile(){return P;}, setAppearance, setProfile, setShirtNumber:shirtNumber.set, setBeanLook:(look:BeanLook,outfit:Outfit)=>{void look;void outfit;}, setExpression:(e:BeanExpression)=>{void e;}, handPositions:(left:T.Vector3,right:T.Vector3)=>{root.updateWorldMatrix(true,true);arms[0].elbow.localToWorld(left.set(0,-.265,0));arms[1].elbow.localToWorld(right.set(0,-.265,0));}, dispose: () => { clubCostume?.dispose();shirtNumber.dispose();spineSurfaces.dispose();geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); root.removeFromParent(); } },{root,pelvis,torso,lumbar,chest,head,arms,legs},id,team,articulatedHands,characterStyle()));
+ out.y=Math.max(root.position.y+.19,out.y);return out;}, get juggleHead(){return juggleHead;}, get headTop(){const b=root.userData.beanBody as {attach:{headTop:{y:number}}}|undefined;return b?(.88+(P.legs-1)*.83+b.attach.headTop.y+.03)*Math.abs(root.scale.y):undefined;}, get rideTurnRoll(){return rideTurnRoll;}, get bikeRoll(){return bikeRoll;}, get gaitPhase(){return phase;}, get profileScale(){return profileScale;}, get profile(){return P;}, setAppearance, setProfile, setShirtNumber:shirtNumber.set, setBeanLook:(look:BeanLook,outfit:Outfit)=>{void look;void outfit;}, setExpression:(e:BeanExpression)=>{void e;}, handPositions:(left:T.Vector3,right:T.Vector3)=>{root.updateWorldMatrix(true,true);arms[0].elbow.localToWorld(left.set(0,-.265,0));arms[1].elbow.localToWorld(right.set(0,-.265,0));}, dispose: () => { clubCostume?.dispose();shirtNumber.dispose();spineSurfaces.dispose();geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); root.removeFromParent(); } },{root,pelvis,torso,lumbar,chest,head,arms,legs},id,team,articulatedHands,characterStyle()));
 }

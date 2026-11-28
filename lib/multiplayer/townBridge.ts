@@ -8,6 +8,8 @@ import { arcadeDoorHintText } from '../town/arcadeDoorHint';
 import { bounceOffField, fieldHit, type FieldBall } from '../town/forceFieldBounce';
 import { NOT_BUSY, type LocalSeat, type LocalTrain, armEntryWarp, entryWarp, entryWarpDue, fillLocalBody, islandJump, localPoseState, roomActivity, roomText } from './presence';
 import { multiplayerEnabled } from './config';
+import { POSE_EXT_LEN, encodeExt } from '../../multiplayer/protocol';
+import { localAnimOf } from './localAnim';
 import type { RemotePose } from './interp';
 import type { LocalBump } from '../graphics/friendBump';
 import { beginSeatFrame, clearRemoteSeats, seatFriend } from '../town/stadiumSeatShare';
@@ -25,8 +27,10 @@ export { partyConnection, setHiddenFriends, setMutedFriends, hiddenFriends, mute
 /** activity: NOT_BUSY (-1) while playing, else the Activity code (lib/multiplayer/presence.ts townActivity); optional for old callers. */
 export type LocalPoseSource = () => { x: number; y: number; z: number; facing: number; speed: number; mode: Mode;
   zone: Zone; warp: boolean; hidden: boolean; activity?: number; pitch?: number;
+  /** Pose v1.3: the horizontal velocity (m/s) the sim moves me at (the pose tail's velocity; vertical comes from the y track). */
+  vx?: number; vz?: number;
   /** The stadium seat I sit in (sent as the seated pose, multiplayer/protocol/seat.ts); null / absent = not seated. */
-  seat?: LocalSeat | null };
+  seat?: LocalSeat | null; train?: LocalTrain | null };
 export interface PartyRuntime { update(dt: number, nowMs: number, camera: THREE.Camera): void; dispose(): void;
   /** The friends' latest interpolated poses (read-only, reused objects): the emote button looks for a friend flying nearby.
    *  Friends inside a force field (busy / away) and friends indoors are NOT listed: nothing can emote at them or pick them. */
@@ -89,14 +93,14 @@ export type RoomDoorHint = { room: number; x: number; y: number; z: number };
 
 // Town helper: assembles the local pose from values Town already has, into one reused object (no allocation per call).
 const SUMMIT = { x: 640, z: 130, r: 150 }, CAY = { x: 612, z: -160, r: 120 };
-const localOut = { x: 0, y: 0, z: 0, facing: 0, speed: 0, mode: Mode.Idle as Mode, zone: Zone.Main as Zone, warp: false, hidden: false, activity: NOT_BUSY, pitch: 0, seat: null as LocalSeat | null, train: null as LocalTrain | null };
+const localOut = { vx: 0, vz: 0, x: 0, y: 0, z: 0, facing: 0, speed: 0, mode: Mode.Idle as Mode, zone: Zone.Main as Zone, warp: false, hidden: false, activity: NOT_BUSY, pitch: 0, seat: null as LocalSeat | null, train: null as LocalTrain | null };
 export function partyLocal(
   loc: { x: number; z: number }, root: { position: { y: number }; rotation: { y: number } }, vel: { x: number; z: number },
   ride: string, swimming: boolean, diving: boolean, hidden: boolean, activity = NOT_BUSY, pitch = 0, seat: LocalSeat | null = null,
   train: LocalTrain | null = null,
 ) {
   const o = localOut, speed = Math.hypot(vel.x, vel.z);
-  o.x = loc.x; o.y = root.position.y; o.z = loc.z; o.facing = root.rotation.y; o.speed = speed; o.hidden = hidden;
+  o.x = loc.x; o.y = root.position.y; o.z = loc.z; o.facing = root.rotation.y; o.speed = speed; o.hidden = hidden; o.vx = vel.x; o.vz = vel.z;
   o.mode = diving ? Mode.Dive : swimming ? Mode.Swim : ride === 'scooter' ? Mode.Scooter : ride === 'bike' ? Mode.Bike
     : ride === 'moped' ? Mode.Moped : ride === 'jetpack' ? Mode.Jetpack : speed > 2.6 ? Mode.Run : speed > 0.15 ? Mode.Walk : Mode.Idle;
   const sx = loc.x - SUMMIT.x, sz = loc.z - SUMMIT.z, cx = loc.x - CAY.x, cz = loc.z - CAY.z;
@@ -135,6 +139,8 @@ export function atRoomDoor(m: { room: number; presence: string; activity: number
 
 export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUnitRoots(r: THREE.Object3D[]): void };
   local: LocalPoseSource; phone: boolean; reducedMotion: () => boolean;
+  /** Pose v1.3: the local rig's stride phase (PlayerRig.gaitPhase) for the pose tail; absent = no gait sent. */
+  gaitPhase?: () => number | undefined;
   /** Island Line riders (train Phase 3): put friend `id` riding seat code `code` into that moving seat (x, y, z, yaw); false = not drawn
    *  there (left seated = false). Returns 1 seated, 2 standing in the aisle (p.speed = their walking speed), 0 not drawn there.
    *  Called for every sampled riding friend, allocation-free. */
@@ -252,12 +258,26 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
     if (entryWarpDue(ew, nowMs)) body[7] |= 1;
     return body;
   }
+  // Pose v1.3 (Cap.Anim): the tail for the pose just filled, or null (busy / seated / on a train / indoors: the body is frozen or coded).
+  // The vertical velocity is tracked from the drawn y every frame (sendLocal runs every frame); nothing allocates.
+  const extBuf: number[] = new Array(POSE_EXT_LEN).fill(0);
+  let tailY = NaN, tailAt = 0, tailVy = 0;
+  function tail(nowMs: number, l: ReturnType<LocalPoseSource>): number[] | null {
+    const dt = (nowMs - tailAt) / 1000;
+    if (tailY === tailY && dt > 0 && dt < 0.25) tailVy += ((l.y - tailY) / dt - tailVy) * Math.min(1, dt * 20); else tailVy = 0;
+    tailY = l.y; tailAt = nowMs;
+    if (!conn.anim || body[5] === Mode.Busy || body[6] === Zone.Indoors || l.seat || l.train || (body[7] & 1)) return null;
+    const foot = body[5] === Mode.Walk || body[5] === Mode.Run || body[5] === Mode.Idle;
+    return encodeExt(localAnimOf(l.facing, l.pitch ?? 0, l.vx ?? 0, tailVy, l.vz ?? 0, ctx.gaitPhase?.(), foot), extBuf);
+  }
   let mutedHint = -1; // a door hint hidden while the dive prompt's invite says the same
   let roomLayer: { sendNow(): void } | null = null; // shared reefs: the dive room's layer owns the pose meanwhile
   function sendLocal(nowMs: number) {
     if (conn.status !== 'live') return;
     if (roomLayer) { roomLayer.sendNow(); return; }
-    conn.sendPose(fill(nowMs, ctx.local()), nowMs);
+    const l = ctx.local();
+    const b = fill(nowMs, l);
+    conn.sendPose(b, nowMs, tail(nowMs, l));
   }
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   conn.onBeforeBeat(() => { if (core.live && now() - lastUpdateAt > SLEEP_SAMPLE_MS) sendLocal(now()); });

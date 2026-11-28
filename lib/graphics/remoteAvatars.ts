@@ -36,7 +36,7 @@ import {kitBall,kitBallKey,kitKey,kitOutfit} from '../multiplayer/kit';
 import {wireToLook} from '../multiplayer/look';
 import type {RemotePose} from '../multiplayer/interp';
 import {npcSeatPose} from './npcSeatPose';import {trainRiderPose,trainSurfPose,surfPose} from './trainSeatPose';
-import {BallState,Emote,Mode,PoseFlag,Zone,PARTY_MAX,WORLD_HARD,WORLD_SEE_M,presenceOf,shielded,type Kit,type Look,type MemberId} from '../../multiplayer/protocol';
+import {Act,BallState,Emote,Mode,PoseFlag,Zone,PARTY_MAX,WORLD_HARD,WORLD_SEE_M,presenceOf,shielded,type Kit,type Look,type MemberId} from '../../multiplayer/protocol';
 import {presenceIconAt,presenceTextAt} from '../multiplayer/presence';
 import {createForceFields} from './forceField';
 import {createRemoteJets} from './remoteJets';
@@ -74,6 +74,9 @@ export interface RemoteAvatars{
  setMuted(ids:ReadonlySet<MemberId>):void;
  /** Plays a friend's emote; false when it is not shown (muted, hidden, inside a force field, unknown). */
  emote(id:MemberId,e:Emote):boolean;
+ /** Pose v1.3 (Nov 27 2026): a friend's emote starts this many seconds after it arrives (the render delay), so it plays where their body
+  *  is drawn, in step with the sender (the S.Emote frame is not delayed; their poses are). 0 (default) = at once. */
+ setEmoteLag?(seconds:number):void;
  /** Relay v1.4: this friend plays a two-ball duet (lib/town/emoteDuet.ts) with `partner` (another friend's id, or -1 = the local player, whose
   *  feet come from the `local` ring each frame) as `role` (0 = the asker). Their body and their own ball follow the shared routine (the ball
   *  is drawn here from the routine, not from the network, so it meets their foot). Ends by itself, or when either one moves away. */
@@ -163,6 +166,8 @@ type Entry={
  pd2:number;plan:number;dem:boolean;out:number;
  motion:PlayerMotion;swim:SwimPose;
  emote:number;emoteAge:number;hidden:boolean;muted:boolean;
+ /** Pose v1.3: an emote waiting for the render delay (setEmoteLag): its id (-1 none) and the seconds left. */
+ emPend:number;emPendT:number;wj:{progress:number;height:number};
  /** Jetpack idle gestures (Nov 8 2026): the same machine as the local player, driven by their mode + speed (no extra network field). */
  iw:IdleWave;
  /** The sender's last mode (so a wire emote picks the flying / swimming flourish) and whether a flourish rotation is on the rig. */
@@ -305,6 +310,22 @@ export function drawnAs(mode:number,zone:number,shield:boolean,land:boolean,agl:
 export const KIT_SKINS=2;
 const ballAxis=new T.Vector3(),ballSpin=new T.Quaternion(),feelSpot=new T.Vector3();
 const onFoot=(mode:number)=>mode===Mode.Walk||mode===Mode.Run||mode===Mode.Idle;
+/** Pose v1.3 (Cap.Anim tail, Nov 27 2026): drive a friend's rig from the SENDER's own layers, sampled on the render timeline: the gait
+ *  phase lock (feet on the sender's beat) and one action (kick / keep-up / charge / wind-up / jump at the sender's progress). on = false
+ *  (no tail: an old sender; or riding / swimming / seated / in the field / reduced motion) clears them, so the speed-based rebuild stays.
+ *  Allocation-free: `jump` is the friend's own reused object. Exported for tests. */
+export function applyWireAnim(motion:PlayerMotion,p:RemotePose,on:boolean,jump:{progress:number;height:number}):boolean{
+ const a=on&&p.anim===true;
+ motion.gaitPhase=a&&(p.gait??-1)>=0?p.gait:undefined;
+ const act=a?p.act??0:0,t=p.actT??0,f=p.actF??0,side:-1|1=(f&1)?1:-1;
+ if(act===Act.Kick){motion.kick=Math.max(.001,t);motion.kickSide=side;motion.powerKick=(f&2)!==0;motion.actionKind='shot';motion.strikeX=0;motion.strikeZ=.65;}
+ else if(motion.actionKind==='shot'&&motion.kick!==undefined){motion.kick=undefined;motion.powerKick=undefined;motion.actionKind=undefined;motion.strikeX=undefined;motion.strikeZ=undefined;}
+ motion.juggle=act===Act.Juggle?t:undefined;if(act===Act.Juggle)motion.kickSide=side;
+ motion.shotCharge=act===Act.Charge?t:undefined;
+ motion.windup=act===Act.Windup?t:undefined;
+ if(act===Act.Jump){jump.progress=t;jump.height=f/10;motion.jump=jump;}
+ return a;
+}
 /** West Stadium phase 5: a friend seated in the stands (pose.seated, already snapped onto the seat by the island runtime) wears the same
  *  bench pose the local sitter does (stadiumSit.ts: npcSeatPose('bench')), at full weight; their name tag (and status / emote bubble)
  *  sits SEATED_LABEL_DROP m lower, over the seated head. Inside a force field (busy / away) they stand as before. */
@@ -490,8 +511,11 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
   e.labelTexture?.dispose();e.label=e.bubble=null;e.labelTexture=null;e.admitted=false;e.dem=false;
  }
 
+ let emoteLag=0;// pose v1.3: seconds a friend's emote waits (setEmoteLag)
+ /** Starts friend e's emote now (the checks were made when it arrived). */
+ function startEmote(e:Entry,em:Emote){/* inside the force field: no emotes from them */e.emote=em;e.emoteAge=0;e.emMode=e.lastMode;const ms=moveForWire(em,e.lastMode,e.spd);e.mv=ms?ms.emote:-1;e.mvDur=ms?ms.seconds:0;if(ms)e.mvV=pickMoveVariant(ms.emote,MOVE_ROLE.Friend);/* walking / running: the moving version over their walk cycle */const fl=flourishForWire(em,e.lastMode);e.hf=!ms&&!fl?highFivePlan(em,false,Math.random,hfBag):-1;if(!ms&&!fl&&(em===Emote.PassBall||em===Emote.JuggleWithMe)){/* flying / swimming / riding: the ball-free version (their flourish), no ball *//* the moving Call for it / Juggle are mimes: no ball */e.ball??=createPassBallOut();pickBallRoutine(e.ball,em===Emote.PassBall?'pass':'solo');}e.rig?.setExpression('happy');}
  function friendRingPitch(e:Entry,pose:RemotePose,dt:number):number{
-  const target=pose.mode===Mode.Jetpack&&!e.shield?friendFlightPitch(pose.speed):0;
+  const target=pose.mode===Mode.Jetpack&&!e.shield?(pose.anim&&Number.isFinite(pose.pitch)?Math.max(0,pose.pitch as number):friendFlightPitch(pose.speed)):0;// pose v1.3: the sender's own pitch
   e.rp+=(target-e.rp)*(1-Math.exp(-4*dt)); // damped, no allocation
   return ringPitchFor(pose.mode,e.rp);
  }
@@ -566,7 +590,7 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
    let e=byId.get(id);const key=look.join(',');const st=style??null;
    if(!e){
     e={id,name,lookKey:key,look:look.slice(),style:st,kit:null,kitKey:'',ballKey:'',colour:new T.Color(st?st.hex:'#ffffff'),rig:null,label:null,labelTexture:null,bubble:null,admitted:false,shown:false,pd2:0,plan:0,dem:false,out:1,
-     motion:{facing:0},swim:{w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'feet',shake:0},emote:-1,emoteAge:0,iw:createIdleWave(id*2654435761),du:null,lastMode:0,emMode:0,flOn:false,wet:true,jet:true,lift:0,mv:-1,mvV:0,mvDur:0,spd:0,rp:0,hf:-1,ball:null,hidden:false,muted:false,acc:0,slot:(id*.618034)%1,needResume:true,ld2:0,d2:0,
+     motion:{facing:0},swim:{w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'feet',shake:0},emote:-1,emoteAge:0,emPend:-1,emPendT:0,wj:{progress:0,height:0},iw:createIdleWave(id*2654435761),du:null,lastMode:0,emMode:0,flOn:false,wet:true,jet:true,lift:0,mv:-1,mvV:0,mvDur:0,spd:0,rp:0,hf:-1,ball:null,hidden:false,muted:false,acc:0,slot:(id*.618034)%1,needResume:true,ld2:0,d2:0,
 shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKey:'',prWas:'',actWas:-1,lineWas:'',bx:0,by:0,bz:0,bOn:false,bq:new T.Quaternion(),bump:createBumpReact(),rb:false,ra:0,ca:0,
      st:false,given:name,uh:false,ps:1,leaving:false,lv:1,lp:{x:0,y:0,z:0,yaw:0,speed:0,mode:Mode.Idle,zone:Zone.Main,fade:0,flags:0,activity:0},sel:true,em:new Float64Array(STRANGER_EMOTES_PER_MIN).fill(-Infinity),emI:0,pc:-1,pa:-1};
     syncPublic(false);e.st=pub;if(pub&&inRoom)e.sel=selCount()<ROOM_CAP;e.name=labelText(e);/* a stranger: the generated pair, never `name` */
@@ -596,7 +620,10 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
   bumpField(id,nx,ny,nz){const e=byId.get(id);if(!e||!e.shield)return;e.shake=1;e.ripple=0;e.hx=nx;e.hy=ny;e.hz=nz;},
   emote(id,em){const e=byId.get(id);if(!e||e.muted||e.hidden||e.shield||!e.sel||e.st&&publicDraw.hidden(id))return false;
    if(e.st){if(clock-e.em[e.emI]<60)return false;e.em[e.emI]=clock;e.emI=(e.emI+1)%STRANGER_EMOTES_PER_MIN;}/* at most 6 a minute per stranger reach the scene (the client drops extras first) */
-   /* inside the force field: no emotes from them */e.emote=em;e.emoteAge=0;e.emMode=e.lastMode;const ms=moveForWire(em,e.lastMode,e.spd);e.mv=ms?ms.emote:-1;e.mvDur=ms?ms.seconds:0;if(ms)e.mvV=pickMoveVariant(ms.emote,MOVE_ROLE.Friend);/* walking / running: the moving version over their walk cycle */const fl=flourishForWire(em,e.lastMode);e.hf=!ms&&!fl?highFivePlan(em,false,Math.random,hfBag):-1;if(!ms&&!fl&&(em===Emote.PassBall||em===Emote.JuggleWithMe)){/* flying / swimming / riding: the ball-free version (their flourish), no ball *//* the moving Call for it / Juggle are mimes: no ball */e.ball??=createPassBallOut();pickBallRoutine(e.ball,em===Emote.PassBall?'pass':'solo');}e.rig?.setExpression('happy');return true;},
+   if(emoteLag>0){e.emPend=em;e.emPendT=emoteLag;return true;}/* pose v1.3: starts when their drawn body gets there */
+   startEmote(e,em);return true;},
+  setEmoteLag(sec){emoteLag=sec>0&&sec<2?sec:0;},
+
   update(dt,poses,camera,reduced,local,balls){
    if(disposed)return;
    ringN=0;ghostRingN=0;ghostRingA=1;candL.length=0;candB.length=0;syncPublic(false);
@@ -631,6 +658,7 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
     let fs0=e.emote>=0?flourishForWire(e.emote,e.emMode):undefined;
     // Like yours: a moving emote eases out over MOVE_STOP_FADE once they stop (their streamed speed) and ends off their feet; a flying / swimming /
     // ride flourish ends when they land, leave the water or get off (the standing emote never restarts: it only ends).
+    if(e.emPend>=0){e.emPendT-=dt;if(e.emPendT<=0){const em=e.emPend;e.emPend=-1;if(!e.muted&&!e.hidden&&!e.shield)startEmote(e,em as Emote);if(e.emote>=0)fs0=flourishForWire(e.emote,e.emMode);}}// pose v1.3: a lagged emote starts
     if(e.emote>=0){e.emoteAge+=dt;if(e.mv>=0)e.mvDur=friendMoveEnd(e.emoteAge,e.mvDur,e.spd,emoteCtxOfMode(e.lastMode)===0);
      if((fs0!==undefined&&friendFlourishLapsed(e.emMode,e.lastMode))||e.emoteAge>=(e.mv>=0?e.mvDur:fs0?fs0.seconds:e.hf>=0?HIGH_FIVES[e.hf].duration:emoteSeconds(e.emote))){e.emote=-1;e.hf=-1;e.mv=-1;fs0=undefined;rig?.setExpression('neutral');}}
     if(e.du&&e.du.on)stepDuet(e,dt,poses,local??null);
@@ -698,6 +726,7 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
      if(e.ball&&(reduced||e.mv>=0||!(e.emote===Emote.PassBall||e.emote===Emote.JuggleWithMe))&&motion.turnSmoothing!==undefined)clearBallMotion(motion);
      {const du=e.du;if(du&&du.on){const pa=du.role===0?du.b:du.a;actorMotion(du.out.actors[du.role],Math.atan2(pa.x-pose.x,pa.z-pose.z),motion);motion.dribbling=false;du.was=true;}/* a duet: the shared routine's body, facing the partner */
       else if(du&&du.was){du.was=false;clearBallMotion(motion);}}
+     applyWireAnim(motion,pose,!shield&&!sat&&!reduced&&!e.wet&&onFoot(mode)&&!(e.du&&e.du.on),e.wj);/* pose v1.3: the sender's own gait beat + action */
      rig.update(pose.x,pose.z,step,clock,reduced,motion);
      if(e.emote>=0&&e.mv>=0&&!reduced)applyMoveEmote(rig.root,e.mv,e.mvV,e.emoteAge,moveWeight(e.emoteAge,e.mvDur));/* a moving emote: layered on their own walk / run cycle */
      else if(e.emote>=0&&!reduced&&e.hf<0&&!fs0&&e.emote!==Emote.JuggleWithMe&&e.emote!==Emote.PassBall)applyEmoteArms(rig.root,e.emote,e.emoteAge,emoteSeconds(e.emote));
