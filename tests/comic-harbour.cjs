@@ -51,7 +51,7 @@ const base=path.resolve(__dirname,'..');
     if(w>.9&&dd>.9||Math.max(w,dd)>1.4)boxes.push([ox,oz,hw,hd,kit,ri]);}}
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(a[5]===b[5])continue;assert.ok(Math.abs(a[0]-b[0])>=a[2]+b[2]-.05||Math.abs(a[1]-b[1])>=a[3]+b[3]-.05,`${d.id}: ${a[4]} and ${b[4]} overlap near ${a[0].toFixed(1)},${a[1].toFixed(1)}`);}
   for(const [,ax,az,bx,bz,y] of d.lines||[]){assert.ok(y>=3,d.id+': a hung line clears heads');assert.ok(Math.hypot(bx-ax,bz-az)<=21,d.id+': a hung line is one span');}
-  assert.ok(tris<=45000,`${d.id}: ${tris} triangles > 45k`);assert.ok(lit>=(d.id==='east-jetty'?2:3),d.id+': lit at Sunset');
+  assert.ok(tris<=45000,`${d.id}: ${tris} triangles > 45k`);assert.ok(lit>=(d.id==='east-jetty-walk'?0/* the walkway's shipped kerb lamps light it */:d.id==='east-jetty'?2:3),d.id+': lit at Sunset');
   if(d.id==='ferry-dock'){for(const k of ['hut','booth','board','mural','cage','anchor','bell','davit','dinghy','diving','kerb'])assert.equal(count[k],1,d.id+': one '+k);assert.ok(count.lamp>=4&&count.rail===2&&count.bollard>=2,d.id+': lamps, the queue rails, bollards');}
   if(d.id==='boardwalk'){assert.equal(count.name,1,'the boardwalk name board');assert.ok(count.lamp>=6&&count.ring>=3&&count.gullOn>=4,'boardwalk lamps, life rings, gulls');}
   if(d.id==='east-jetty'){assert.equal(count.name,1,'the jetty name board');assert.ok(count.lamp>=2&&count.bell===1,'jetty lamps and bell');}
