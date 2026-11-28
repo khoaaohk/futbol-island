@@ -145,10 +145,10 @@ export function createFriendCore(ctx: {
   let lastKind = conn.kind;
   const offKind = typeof conn.onStatus !== 'function' ? () => {} : conn.onStatus(() => { if (conn.kind !== lastKind) { lastKind = conn.kind; applyFilters(); } });
   const offStore = partyStore.subscribe(sync);
-  const offPoses = onPoses((id, b, recvMs) => {
+  const offPoses = onPoses((id, b, recvMs, ext, ageMs) => {
     if (id === you || !known.has(id)) return;
     const body = ctx.admit(id, b, recvMs);
-    if (body) interp.push(id, body, recvMs);
+    if (body) interp.push(id, body, recvMs, body === b ? ext : null, ageMs); // pose v1.3 tail (an admitted room pose re-mapped to the island: none)
   });
   const offBalls = onBalls((id, state, x, y, z, tMs) => {
     if (id === you || !known.has(id)) return;
@@ -180,6 +180,7 @@ export function createFriendCore(ctx: {
     sample(nowMs, adapt) {
       const delay = liveClock.delay(nowMs);
       interp.setDelay(delay); ballInterp.setDelay(delay);
+      avatars.setEmoteLag?.(liveClock.live ? delay / 1000 : 0); // pose v1.3: a friend's emote starts where their body is drawn
       for (let i = 0; i < ids.length; i++) {
         const id = ids[i], p = spare.get(id)!;
         if (interp.sample(id, nowMs, p)) {

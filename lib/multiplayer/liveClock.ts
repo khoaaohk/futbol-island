@@ -10,6 +10,11 @@ export const LIVE_BASE_DELAY_MS = 240;
 export const LIVE_MIN_DELAY_MS = 230;
 export const LIVE_MAX_DELAY_MS = 500;
 export const LEGACY_DELAY_MS = 380;
+// Pose v1.3 (Cap.Anim, Nov 27 2026): a relay that forwards near poses the moment they arrive (no half-tick wait) and senders at ~15 Hz
+// (67 ms apart) need one sender interval + the jitter: 150 ms (the Shopify BFCM world renders 150-170 ms in the past). Far friends that
+// still ride the 10 Hz step get their own extra delay from their snapshots' relay age (interp.ts), so they never starve.
+export const FAST_BASE_DELAY_MS = 150;
+export const FAST_MIN_DELAY_MS = 140;
 /** How fast the offset may creep up (ms per ms): 0.05 % (0.5 ms a second) covers real clock drift and a route that got slower. */
 const DRIFT = 0.0005;
 /** The delay moves toward its target at most this fast (ms per ms of real time): a 4 % slow-down / speed-up, not a jump. */
@@ -20,6 +25,9 @@ export interface LiveClock {
   map(serverT: number, ageMs: number, localNow: number): number;
   /** The render delay to use now (ms); slews toward the target. */
   delay(localNow: number): number;
+  /** Pose v1.3: the relay forwards near poses at once (an S.Live with the tails slot arrived). Cleared by reset(). */
+  setFast(on: boolean): void;
+  readonly fast: boolean;
   /** True once an S.Live arrived (a v1.2 relay); false again after reset(). */
   readonly live: boolean;
   /** The jitter estimate (ms). */
@@ -30,8 +38,9 @@ export interface LiveClock {
 }
 
 export function createLiveClock(): LiveClock {
-  let live = false, off = 0, lastAt = 0, jit = 0, cur = LEGACY_DELAY_MS, curAt = -1;
-  const target = () => (live ? Math.min(LIVE_MAX_DELAY_MS, Math.max(LIVE_MIN_DELAY_MS, LIVE_BASE_DELAY_MS + jit)) : LEGACY_DELAY_MS);
+  let live = false, fast = false, off = 0, lastAt = 0, jit = 0, cur = LEGACY_DELAY_MS, curAt = -1;
+  const target = () => (!live ? LEGACY_DELAY_MS : fast ? Math.min(LIVE_MAX_DELAY_MS, Math.max(FAST_MIN_DELAY_MS, FAST_BASE_DELAY_MS + jit))
+    : Math.min(LIVE_MAX_DELAY_MS, Math.max(LIVE_MIN_DELAY_MS, LIVE_BASE_DELAY_MS + jit)));
   return {
     map(serverT, ageMs, localNow) {
       const o = localNow - serverT;
@@ -52,10 +61,12 @@ export function createLiveClock(): LiveClock {
       cur = want > cur ? Math.min(want, cur + step) : Math.max(want, cur - step);
       return cur;
     },
+    setFast(on) { fast = on; },
+    get fast() { return fast; },
     get live() { return live; },
     get jitter() { return jit; },
     serverNow(localNow) { return live ? localNow - off : NaN; },
-    reset() { live = false; off = 0; jit = 0; cur = LEGACY_DELAY_MS; curAt = -1; lastAt = 0; },
+    reset() { live = false; fast = false; off = 0; jit = 0; cur = LEGACY_DELAY_MS; curAt = -1; lastAt = 0; },
   };
 }
 

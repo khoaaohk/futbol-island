@@ -3,7 +3,7 @@
 // must never leave the avatar parked somewhere the sender never was). A Warp flag or a >25 m jump (x, y or z) fades
 // out/in over 300 ms. The drawn y never sinks more than Y_SINK_M below the poses it comes from (landings, warps).
 // sample() allocates nothing. Positions are metres, yaw radians (wire yaw256 * 2pi/256), speed m/s.
-import { MAX_SPEED_MS, Mode as M, Zone as Z, activityOf, seatedWire, trainWire, type MemberId, type Mode, type PoseBody, type Zone } from '../../multiplayer/protocol';
+import { POSE_EXT_LEN, MAX_SPEED_MS, Mode as M, Zone as Z, activityOf, seatedWire, trainWire, type MemberId, type Mode, type PoseBody, type Zone } from '../../multiplayer/protocol';
 
 /** flags: the pose flags of the newest snapshot at or before the render time (Hidden = away; design 4.4.1). Optional for old callers. */
 export type RemotePose = { x: number; y: number; z: number; yaw: number; speed: number; mode: Mode; zone: Zone; fade: number; flags?: number;
@@ -18,9 +18,14 @@ export type RemotePose = { x: number; y: number; z: number; yaw: number; speed: 
   /** Gameplay 2: the train seat's lean (lib/town/trainRunning.ts SEAT_TABLE: ±1, the way the train runs), written with the seat. */
   lean?: number;
   /** Nov 24 2026: riding on the train's ROOF (seat.ts riderRoof; the island runtime sets it): drawn in the arms-out surfer stance. */
-  roof?: boolean };
+  roof?: boolean;
+  /** Pose v1.3 (Cap.Anim tail; multiplayer/protocol/anim.ts). anim: the sampled snapshots carried a tail; then pitch (rad), vx / vy / vz
+   *  (m/s), gait (the sender's stride phase in rad, -1 = none / unknown), act (Act), actT (0..1), actF (Act flags) are set; else they are
+   *  left at NaN / -1 / 0 and the receiver falls back to the speed-based rebuild. */
+  anim?: boolean; pitch?: number; vx?: number; vy?: number; vz?: number; gait?: number; act?: number; actT?: number; actF?: number };
 export interface Interp {
-  push(id: MemberId, body: PoseBody, recvMs: number): void;
+  /** ext: the pose v1.3 tail (copied here; may be a reused buffer). ageMs: the relay's hold time for this snapshot (S.Live age). */
+  push(id: MemberId, body: PoseBody, recvMs: number, ext?: readonly number[] | null, ageMs?: number): void;
   /** renderMs is the current clock (same base as recvMs); the delay is subtracted inside. */
   sample(id: MemberId, renderMs: number, out: RemotePose): boolean;
   drop(id: MemberId): void;
@@ -31,7 +36,16 @@ export interface Interp {
 // live feel: 10 Hz snapshots behind a delay of up to 500 ms need ~7, but a beacon-tier member that comes near is still drawn up to
 // BEACON_DELAY_MAX_MS behind while its stream is already 10 Hz: 8 slots (0.8 s) fell off the ring there (one 59 m frame, live QA Nov 12)
 const SLOTS = 24;
-const F = 9; // floats per slot: t, x, y, z, yaw(rad), speed, mode, zone, flags
+const F = 19; // floats per slot: t, x, y, z, yaw(rad), speed, mode, zone, flags | pose v1.3: hasExt, yaw16(rad), pitch, vx, vy, vz, gait, act, actT, actF
+const X = 9; // the first tail slot
+// Pose v1.3: a snapshot the relay held (the 10 Hz step for friends outside a watcher's fast set) arrives up to ~100 ms after its
+// sender-timeline stamp. Each ring keeps a peak of that age (AGE_DECAY per push) and is drawn far enough in the past to cover one
+// stream interval + that age + AGE_PAD, so the short 150 ms delay of an immediate-forwarding relay never starves a batched friend.
+const AGE_PAD_MS = 40, AGE_DECAY = 0.1;
+/** Pose v1.3: the gait / action layers are only interpolated across a gap this short (a beacon-tier gap is not one stride). */
+const ANIM_GAP_MS = 260;
+/** Pose v1.3: a sent velocity is a Hermite tangent only while it agrees with the snapshots' own secant (m/s): never a kink. */
+const VEL_AGREE_MPS = 1.5;
 const FADE_HALF_MS = 150;
 const JUMP_M = 25;
 const RETURN_MS = 300; // after the extrapolation cap: ease the extrapolated offset back to zero over this long
@@ -79,7 +93,7 @@ const BRAKE_MPS = 8, BRAKE_E_MS = 120, BRAKE_FLOOR = 0.15, LIN_MS = 300, BRAKE_R
  *  the activity; a room pose: it is the room code). */
 export const seedable = (body: PoseBody): boolean => body[4] === 0 || body[5] === M.Busy || body[6] === Z.Indoors || seatedWire(body[5], body[4], body[6]) || trainWire(body[5], body[4], body[3]) >= 0; // riding a train: still too; seated in the stands (speed byte = seat marker) is still
 
-type Ring = { d: Float64Array; cut: Uint8Array; n: number; head: number; iv: number; lastMoved: boolean; ex: number; exv: number; lt: number };
+type Ring = { d: Float64Array; cut: Uint8Array; n: number; head: number; iv: number; lastMoved: boolean; ex: number; exv: number; lt: number; age: number };
 
 export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }): Interp {
   let delay = opts?.delayMs ?? 250;
@@ -91,9 +105,11 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
   const ci = (r: Ring, k: number): number => (r.head - r.n + k + SLOTS * 2) % SLOTS; // k = 0 is the oldest
   const at = (r: Ring, k: number): number => ci(r, k) * F;
 
-  function push(id: MemberId, body: PoseBody, recvMs: number): void {
+  function push(id: MemberId, body: PoseBody, recvMs: number, ext?: readonly number[] | null, ageMs = 0): void {
     let r = rings.get(id);
-    if (!r) { r = { d: new Float64Array(SLOTS * F), cut: new Uint8Array(SLOTS), n: 0, head: 0, iv: 0, lastMoved: false, ex: 0, exv: 0, lt: -1 }; rings.set(id, r); }
+    if (!r) { r = { d: new Float64Array(SLOTS * F), cut: new Uint8Array(SLOTS), n: 0, head: 0, iv: 0, lastMoved: false, ex: 0, exv: 0, lt: -1, age: 0 }; rings.set(id, r); }
+    const ag = Math.max(0, Math.min(1000, ageMs || 0));
+    r.age = ag >= r.age ? ag : r.age + (ag - r.age) * AGE_DECAY;
     const x = body[0] / 10, y = body[1] / 10, z = body[2] / 10;
     let cut = r.n === 0 || (body[7] & 1) !== 0 ? 1 : 0;
     if (r.n > 0) {
@@ -116,6 +132,13 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     const s = r.head * F;
     r.d[s] = recvMs; r.d[s + 1] = x; r.d[s + 2] = y; r.d[s + 3] = z;
     r.d[s + 4] = (body[3] * TAU) / 256; r.d[s + 5] = body[4] * 0.25; r.d[s + 6] = body[5]; r.d[s + 7] = body[6]; r.d[s + 8] = body[7] & ~1;
+    if (ext && ext.length >= POSE_EXT_LEN) { // pose v1.3 tail (anim.ts PX order), decoded in place
+      const yh = (ext[0] * TAU) / 65536;
+      let dy = Math.abs(yh - r.d[s + 4]) % TAU; if (dy > Math.PI) dy = TAU - dy;
+      r.d[s + X] = 1; r.d[s + X + 1] = dy < (2.5 * TAU) / 256 ? yh : r.d[s + 4]; // a coded yaw byte (a train rider): keep the byte
+      r.d[s + X + 2] = (ext[1] * Math.PI) / 180; r.d[s + X + 3] = ext[2] / 10; r.d[s + X + 4] = ext[3] / 10; r.d[s + X + 5] = ext[4] / 10;
+      r.d[s + X + 6] = ext[5] < 0 ? -1 : ((ext[5] + 0.5) * TAU) / 256; r.d[s + X + 7] = ext[6]; r.d[s + X + 8] = ext[7] / 255; r.d[s + X + 9] = ext[8];
+    } else r.d[s + X] = 0;
     r.cut[r.head] = cut;
     r.head = (r.head + 1) % SLOTS;
     if (r.n < SLOTS) r.n++;
@@ -128,7 +151,41 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     return v < 0 ? v + TAU : v;
   }
 
+  // Pose v1.3: the tail layers of slot s (held, no interpolation), or the fallback values without a tail.
+  function putAnim(out: RemotePose, r: Ring, s: number): void {
+    const d = r.d;
+    if (d[s + X] !== 1) { out.anim = false; out.pitch = NaN; out.vx = out.vy = out.vz = 0; out.gait = -1; out.act = 0; out.actT = 0; out.actF = 0; return; }
+    out.anim = true; out.pitch = d[s + X + 2]; out.vx = d[s + X + 3]; out.vy = d[s + X + 4]; out.vz = d[s + X + 5];
+    out.gait = d[s + X + 6]; out.act = d[s + X + 7]; out.actT = d[s + X + 8]; out.actF = d[s + X + 9];
+  }
+  const wrapPi = (v: number): number => { v %= TAU; return v > Math.PI ? v - TAU : v < -Math.PI ? v + TAU : v; };
+  const yawOf = (r: Ring, s: number): number => (r.d[s + X] === 1 ? r.d[s + X + 1] : r.d[s + 4]);
+  // Pose v1.3: sa -> sb at u (both with a tail, h ms apart): lerp pitch / velocity, the gait phase along the shortest arc, the action's
+  // value while it is the same action (a restarted one, or a change of action, switches at the midpoint: within half a 15 Hz frame).
+  function lerpAnim(out: RemotePose, r: Ring, sa: number, sb: number, u: number, h: number): void {
+    const d = r.d;
+    putAnim(out, r, u < 0.5 ? sa : sb);
+    if (d[sa + X] !== 1 || d[sb + X] !== 1) return;
+    const L = (k: number) => d[sa + X + k] + (d[sb + X + k] - d[sa + X + k]) * u;
+    out.pitch = L(2); out.vx = L(3); out.vy = L(4); out.vz = L(5);
+    const ga = d[sa + X + 6], gb = d[sb + X + 6];
+    if (ga >= 0 && gb >= 0 && h <= ANIM_GAP_MS) { const g = (ga + wrapPi(gb - ga) * u) % TAU; out.gait = g < 0 ? g + TAU : g; }
+    if (d[sa + X + 7] === d[sb + X + 7] && d[sa + X + 7] !== 0 && d[sb + X + 8] >= d[sa + X + 8] && h <= ANIM_GAP_MS) out.actT = L(8);
+  }
+  // Pose v1.3, extrapolating past the newest slot sw by dt ms: the gait and the action value run on at their last rate (from the slot
+  // before), at most ANIM_GAP_MS; then the gait is released (-1: the rig steps on its own) and the action holds.
+  function extrapAnim(out: RemotePose, r: Ring, a: number, dt: number): void {
+    const sw = at(r, a); putAnim(out, r, sw);
+    if (r.d[sw + X] !== 1 || a < 1) return;
+    const sp = at(r, a - 1), d = r.d, h = d[sw] - d[sp];
+    if (d[sp + X] !== 1 || h <= 0 || h > ANIM_GAP_MS) return;
+    if (dt > ANIM_GAP_MS) { out.gait = -1; return; }
+    if (d[sw + X + 6] >= 0 && d[sp + X + 6] >= 0) { const g = (d[sw + X + 6] + wrapPi(d[sw + X + 6] - d[sp + X + 6]) / h * dt) % TAU; out.gait = g < 0 ? g + TAU : g; }
+    if (d[sw + X + 7] === d[sp + X + 7] && d[sw + X + 7] !== 0 && d[sw + X + 8] >= d[sp + X + 8]) out.actT = Math.min(1, d[sw + X + 8] + (d[sw + X + 8] - d[sp + X + 8]) / h * dt);
+  }
+
   function put(out: RemotePose, r: Ring, s: number, x: number, y: number, z: number, yaw: number): void {
+    putAnim(out, r, s);
     out.x = x; out.y = y; out.z = z; out.yaw = yaw; out.speed = r.d[s + 5];
     out.mode = r.d[s + 6] as Mode; out.zone = r.d[s + 7] as Zone; out.flags = r.d[s + 8]; out.activity = activityOf(r.d[s + 6], r.d[s + 5] * 4);
     out.seated = isSeated(r, s); if (out.seated) out.speed = 0;
@@ -141,12 +198,12 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     if (!r || r.n === 0) return false;
     const s0 = at(r, 0);
     if (r.n === 1 && speedAt(r, s0) >= BRAKE_MPS) { // one snapshot of a fast mover: no velocity, no interval yet; wait unseen
-      put(out, r, s0, r.d[s0 + 1], r.d[s0 + 2], r.d[s0 + 3], r.d[s0 + 4]);
+      put(out, r, s0, r.d[s0 + 1], r.d[s0 + 2], r.d[s0 + 3], yawOf(r, s0));
       out.fade = 0; r.lt = -1; // the second snapshot starts the extra delay at its target (no ease from 0)
       return true;
     }
     const exMax = Math.max(0, BEACON_DELAY_MAX_MS - delay);
-    const want = Math.max(0, Math.min(exMax, r.iv * BEACON_K - delay));
+    const want = Math.max(0, Math.min(exMax, Math.max(r.iv * BEACON_K, r.n > 1 && r.age > 0 ? r.iv + r.age + AGE_PAD_MS : 0) - delay));
     const sw = at(r, r.n - 1), tn = r.d[sw], base = renderMs - delay;
     const fast = !r.cut[ci(r, r.n - 1)] && speedAt(r, sw) >= BRAKE_MPS; // the newest pose is a fast mover
     if (r.lt < 0 || r.n < 2) { r.ex = want; r.exv = 0; }
@@ -182,14 +239,14 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     out.fade = fade;
     if (a < 0) { // before the first snapshot: sit on it, invisible
       const s = at(r, 0);
-      put(out, r, s, r.d[s + 1], r.d[s + 2], r.d[s + 3], r.d[s + 4]);
+      put(out, r, s, r.d[s + 1], r.d[s + 2], r.d[s + 3], yawOf(r, s));
       out.fade = 0;
       return true;
     }
     const sa = at(r, a);
     // Seated (stadium stands): exactly on the seat, never extrapolated, and never sliding into or out of it (it pops, as the sitter snaps).
     if (isSeated(r, sa) || (a + 1 < r.n && isSeated(r, at(r, a + 1)))) {
-      put(out, r, sa, r.d[sa + 1], r.d[sa + 2], r.d[sa + 3], r.d[sa + 4]);
+      put(out, r, sa, r.d[sa + 1], r.d[sa + 2], r.d[sa + 3], yawOf(r, sa));
       return true;
     }
     if (a === r.n - 1) { // extrapolate, velocity easing to zero across the cap, then glide back onto the real pose
@@ -201,8 +258,11 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
         while (b > 0 && !r.cut[ci(r, b)] && r.d[sa] - r.d[at(r, b)] < VEL_SPAN_MS) b--;
         const sp = at(r, b);
         const span = r.d[sa] - r.d[sp];
-        if (span > 0) {
+        if (r.d[sa + X] === 1) { vx = r.d[sa + X + 3] / 1000; vy = r.d[sa + X + 4] / 1000; vz = r.d[sa + X + 5] / 1000; } // pose v1.3: the sender's own velocity (per ms)
+        else if (span > 0) {
           vx = (r.d[sa + 1] - r.d[sp + 1]) / span; vy = (r.d[sa + 2] - r.d[sp + 2]) / span; vz = (r.d[sa + 3] - r.d[sp + 3]) / span;
+        }
+        if (vx || vy || vz) {
           const lim = extrapLimit(r.d[sa + 6]);
           if ((vx * vx + vy * vy + vz * vz) * 1e6 > lim * lim) { vx = 0; vy = 0; vz = 0; } // per ms -> m/s
         }
@@ -212,11 +272,12 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
       if (dt > lin + cap) { const w = Math.min(1, (dt - lin - cap) / RETURN_MS); disp *= 1 - w * w * (3 - 2 * w); } // stream quiet: ease back
       const ya = r.d[sa + 2];
       const y = Math.max(ya - Y_SINK_M, ya + vy * disp);
-      put(out, r, sa, r.d[sa + 1] + vx * disp, y, r.d[sa + 3] + vz * disp, r.d[sa + 4]);
+      put(out, r, sa, r.d[sa + 1] + vx * disp, y, r.d[sa + 3] + vz * disp, yawOf(r, sa));
+      extrapAnim(out, r, a, dt);
       return true;
     }
     if (r.cut[ci(r, a + 1)]) { // hold until the cut
-      put(out, r, sa, r.d[sa + 1], r.d[sa + 2], r.d[sa + 3], r.d[sa + 4]);
+      put(out, r, sa, r.d[sa + 1], r.d[sa + 2], r.d[sa + 3], yawOf(r, sa));
       return true;
     }
     const sb = at(r, a + 1);
@@ -228,18 +289,22 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     const u2 = u * u, u3 = u2 * u;
     const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
     let px = 0, py = 0, pz = 0;
+    const velA = r.d[sa + X] === 1 && h <= ANIM_GAP_MS, velB = r.d[sb + X] === 1 && h <= ANIM_GAP_MS;
     for (let c = 1; c <= 3; c++) {
       const p0 = r.d[sa + c], p1 = r.d[sb + c];
       const sec = (p1 - p0) / h;
-      const m0 = hasPrev ? (p1 - r.d[sp + c]) / (t1 - r.d[sp]) : sec;
-      const m1 = hasNext ? (r.d[sn + c] - p0) / (r.d[sn] - t0) : sec;
+      let m0 = hasPrev ? (p1 - r.d[sp + c]) / (t1 - r.d[sp]) : sec;
+      let m1 = hasNext ? (r.d[sn + c] - p0) / (r.d[sn] - t0) : sec;
+      if (velA) { const v = r.d[sa + X + 2 + c] / 1000; if (Math.abs(v - sec) * 1000 <= Math.max(VEL_AGREE_MPS, Math.abs(sec) * 500)) m0 = v; } // pose v1.3: the sender's velocity
+      if (velB) { const v = r.d[sb + X + 2 + c] / 1000; if (Math.abs(v - sec) * 1000 <= Math.max(VEL_AGREE_MPS, Math.abs(sec) * 500)) m1 = v; }
       const v = h00 * p0 + h10 * h * m0 + h01 * p1 + h11 * h * m1;
       if (c === 1) px = v; else if (c === 2) py = v; else pz = v;
     }
     const yFloor = Math.min(r.d[sa + 2], r.d[sb + 2]) - Y_SINK_M; // Hermite overshoot on a landing must not sink the avatar
     if (py < yFloor) py = yFloor;
-    put(out, r, sa, px, py, pz, angLerp(r.d[sa + 4], r.d[sb + 4], u));
+    put(out, r, sa, px, py, pz, angLerp(yawOf(r, sa), yawOf(r, sb), u));
     out.speed = r.d[sa + 5] + (r.d[sb + 5] - r.d[sa + 5]) * u;
+    lerpAnim(out, r, sa, sb, u, h);
     return true;
   }
 
