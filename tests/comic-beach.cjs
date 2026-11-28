@@ -28,7 +28,7 @@ for(const kind of ["post","torch","jar"]){const l=K.beachLantern(5,kind);ok('glo
  // 2. The two dressed beaches
  const rail=[];for(let s=0;s<6000;s+=1){const p=tt.trackAt(s);rail.push(p);}
  const railDist=(x,z)=>{let d=1e9;for(const p of rail)d=Math.min(d,Math.hypot(p.x-x,p.z-z));return d;};
- assert.equal(D.COMIC_BEACHES.length,2);const ids=new Set();
+ assert.equal(D.COMIC_BEACHES.length,3);const ids=new Set();
  for(const d of D.COMIC_BEACHES){ids.add(d.id);const rows=[...d.rows,...D.shoreRows(d),...D.edgeRows(d)];let tris=0;const count={};
   for(const [kit,x,z,yaw,a,b] of rows){assert.ok(D.BEACH_KITS[kit],d.id+': unknown kit '+kit);assert.ok(d.land(x,z),`${d.id}: ${kit} at ${x},${z} is on land`);
    assert.ok(railDist(x,z)>=4.5,`${d.id}: ${kit} at ${x},${z} is ${railDist(x,z).toFixed(1)} m from the Island Line`);
@@ -41,7 +41,7 @@ for(const kind of ["post","torch","jar"]){const l=K.beachLantern(5,kind);ok('glo
   assert.ok(tris<=30000,`${d.id}: ${tris} triangles > 30k`);
   console.log(`${d.id}: ${rows.length} rows (${d.rows.length} by hand, ${D.shoreRows(d).length} shore scatter, ${D.edgeRows(d).length} edge patches), ${(d.fences||[]).length} fences, ${(d.lamps||[]).length} lamps, ${tris} triangles`);}
  // the two beaches are not copies: each has kits the other lacks
- {const [a,b]=D.COMIC_BEACHES.map(d=>new Set(d.rows.map(r=>r[0])));assert.ok(b.has('pitch')&&!a.has('pitch')&&b.has('lifeguard')&&!a.has('lifeguard')&&b.has('iceStand')&&!a.has('iceStand'),'Kick-About Sands has its own kits');}
+ {const [a,b]=D.COMIC_BEACHES.slice(0,2).map(d=>new Set(d.rows.map(r=>r[0])));assert.ok(b.has('pitch')&&!a.has('pitch')&&b.has('lifeguard')&&!a.has('lifeguard')&&b.has('iceStand')&&!a.has('iceStand'),'Kick-About Sands has its own kits');}
  // 3. Wording: our own names; the rules teach
  const W=D.BEACH_WORDS;assert.equal(W.north.name,'KICK-ABOUT SANDS');assert.equal(W.cove.name,'NUTMEG COVE');assert.ok(W.north.rules.includes('NO BALL HOGGING!'));assert.ok(W.cove.rules.some(r=>/NUTMEG = THROUGH THE LEGS/.test(r)));
  for(const r of Object.values(D.BEACH_ATLAS).filter(Array.isArray))assert.ok(r[0]+r[2]<=D.BEACH_ATLAS.w&&r[1]+r[3]<=D.BEACH_ATLAS.h,'atlas region inside the canvas');
@@ -51,8 +51,8 @@ for(const kind of ["post","torch","jar"]){const l=K.beachLantern(5,kind);ok('glo
  {const F=L('lib/graphics/farFade.ts').FAR_FADE;assert.ok(F.from>=60&&F.to<=90&&F.to>F.from,'far fade starts beyond the play camera\'s near field (~40 m past the player)');
   for(const k of ['sign','parasol','lounger','deckChair','lifeguard','surfRack','iceStand','tree','pitch','castle'])assert.ok(!D.FAR_FADE_KITS.has(k),k+' never fades');
   for(const k of D.NO_SHADOW_KITS)assert.ok(['prints','gull','drag','seaweed','starfish'].includes(k),k+': only flat kits leave the shadow pass');
-  const pins={'nutmeg-cove':{total:8300,shadow:7800,fade:5300},'kick-about-sands':{total:24200,shadow:22700,fade:16000}};/* rows only (fences, lamps apart); measured Nov 28 */
-  for(const d of D.COMIC_BEACHES){assert.ok(d.density.scatter===1&&d.density.edge===1,d.id+': density as designed (thin here, never by deleting hand rows)');
+  const pins={'nutmeg-cove':{total:8300,shadow:7800,fade:5300},'kick-about-sands':{total:24200,shadow:22700,fade:16000},'golden-goal-beach':{total:15000,shadow:14600,fade:9200}};/* rows only (fences, lamps apart); measured Nov 28 */
+  for(const d of D.COMIC_BEACHES){assert.ok(d.id==='golden-goal-beach'?d.density.scatter<=.5&&d.density.edge<=.5:d.density.scatter===1&&d.density.edge===1,d.id+': density as designed (thin here, never by deleting hand rows; the water-heavy West Beach at half)');
    let total=0,fade=0,flat=0;for(const [kit,x,z,yaw,a,b] of [...d.rows,...D.shoreRows(d),...D.edgeRows(d)]){const t=D.BEACH_KITS[kit](P.seedAt(x,z),a,b).triangles;total+=t;if(D.FAR_FADE_KITS.has(kit))fade+=t;if(D.NO_SHADOW_KITS.has(kit))flat+=t;}
    const p=pins[d.id];assert.ok(total<=p.total&&total-flat<=p.shadow&&fade<=p.fade,`${d.id}: rows ${total} (pin ${p.total}), shadow pass ${total-flat} (pin ${p.shadow}), far-fade ${fade} (pin ${p.fade})`);
    console.log(`${d.id} budget: rows ${total} tris, far-fade ${fade} (${Math.round(100*fade/total)} %), shadow pass ${total-flat} (flat marks out: ${flat})`);}}
