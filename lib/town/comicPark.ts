@@ -72,14 +72,8 @@ export type TreeKind='round'|'blossom'|'tall'|'willow';
  * strands (lean toward +z: turn it to face the water). h in metres. Give the trunk a collider; carries no-landing strips.
  */
 export function parkTree(seed:number,h=5,kind:TreeKind='round'):ParkProp{
- if(kind==='round'||kind==='blossom'){const t=shadeTree(seed,h);if(kind==='round')return {body:t,solid:[[0,0,.5,.5]],noLand:t.noLand as unknown as ParkProp['noLand']};
-  const b=kb();b.kit(t);const lx=(rnd(seed,1)-.5)*.5*h*.2,lz=(rnd(seed,2)-.5)*.5*h*.2,cy=h*.8,R=h*.37;
-  for(let i=0;i<16;i++){const a=rnd(seed,70+i)*6.28,el=rnd(seed,90+i)*1.2-.2,rr=R*(.75+.55*rnd(seed,80+i));b.add(new T.IcosahedronGeometry(h*(.045+.02*rnd(seed,60+i)),0),i%3?C.blossom:i%2?C.pinkL:C.pink,lx+Math.cos(a)*rr*Math.cos(el),cy+Math.sin(el)*h*.22,lz+Math.sin(a)*rr*Math.cos(el));}
-  const k=b.done();k.noLand=t.noLand;return {body:k,solid:[[0,0,.5,.5]],noLand:t.noLand as unknown as ParkProp['noLand']};}
- const b=kb(),lean=(rnd(seed,1)-.5)*.3;
- if(kind==='tall'){b.cyl(h*.03,h*.05,h*.35,C.bark,0,h*.175,0,6);
-  for(let i=0;i<5;i++){const y=h*(.38+i*.13),r=h*(.13-.012*Math.abs(i-1.5)*2)*(.9+.2*rnd(seed,10+i));mass(b,lean*y*.15+(rnd(seed,20+i)-.5)*.3,y,(rnd(seed,30+i)-.5)*.3,r,1.25,1,'#a6d26e','#74b062',C.under,rnd(seed,40+i)*6,.85);}
-  const k=b.done();return {body:k,solid:[[0,0,.5,.5]],noLand:[[0,-.4,1.2,.4,h*.4,h*1.1],[0,.4,1.2,.4,h*.4,h*1.1]]};}
+ if(kind!=='willow'){const t=shadeTree(seed,h,{species:kind==='round'?(rnd(seed,9)>.7?'fruit':'shade'):kind==='blossom'?'blossom':'tall'});return {body:t,solid:[[0,0,.5,.5]],noLand:t.noLand as unknown as ParkProp['noLand']};}
+ const b=kb();
  // willow
  const th=h*.55,fx=0,fz=h*.12;b.beam([0,0,0],[fx*.5,th*.55,fz*.4],h*.08,h*.08,C.bark,6).beam([fx*.5,th*.55,fz*.4],[fx,th,fz],h*.065,h*.065,C.bark,6);
  for(let i=0;i<3;i++){const a=i*2.1+rnd(seed,2)*6;b.beam([fx,th,fz],[fx+Math.cos(a)*h*.22,th+h*.2,fz+Math.sin(a)*h*.22],h*.035,h*.035,C.barkD,5);}

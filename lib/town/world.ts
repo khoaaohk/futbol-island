@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,placeComicFacade,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,placeComicFacade,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -440,14 +440,14 @@ export function* buildTownSteps(scene: T.Scene) {
   function planterParts(x:number,z:number){
     assets.push({kind:'planter',x,z,w:1.6,d:1.6,visualW:1.9,visualD:1.9});
     box(1.6,.55,1.6,'#d2bc94',x,.3,z);
-    if(broadleafTreesOn()){const b=broadleafBush(x,z,.95);put(b.leaves,'#5b8c5c',x,1,z).userData.leafShade=b.shade;}// broadleafTrees.ts: 3 clumps, not one ball
+    if(broadleafTreesOn()){const b=broadleafBush(x,z,.95);put(b.leaves,b.paint??'#5b8c5c',x,1,z).userData.leafShade=b.shade;}// broadleafTrees.ts: 3 clumps, not one ball
     else put(new T.IcosahedronGeometry(.95,0),'#5b8c5c',x,1,z);
     obstacles.push({x,z,w:1.6,d:1.6});
   }
   function tree(x:number,z:number){prop('tree',()=>treeParts(x,z));}
   function treeParts(x:number,z:number){
     if(broadleafTreesOn()){// broadleafTrees.ts (Nov 26 2026): clumped canopy, one of 7 shapes, forked trunk; same pieces, same batches
-      const t=broadleafTree(x,z,1,{trunkFoot:.2,trunkTop:.13,sides:7});assets.push({kind:'tree',x,z,w:.45,d:.45,visualW:2*t.reach,visualD:2*t.reach,canopyHeight:t.top-.7});put(t.bark,'#9d805b',x,0,z);put(t.leaves,TREE_GREENS[Math.floor(spotHash(x,z,11)*TREE_GREENS.length)],x,0,z).userData.leafShade=t.shade;}
+      const t=broadleafTree(x,z,1,{trunkFoot:.2,trunkTop:.13,sides:7,context:'street'});assets.push({kind:'tree',x,z,w:.45,d:.45,visualW:2*t.reach,visualD:2*t.reach,canopyHeight:t.top-.7});put(t.bark,'#9d805b',x,0,z);put(t.leaves,t.paint??TREE_GREENS[Math.floor(spotHash(x,z,11)*TREE_GREENS.length)],x,0,z).userData.leafShade=t.shade;}
     else{assets.push({kind:'tree',x,z,w:.45,d:.45,visualW:3.6,visualD:3.6,canopyHeight:4.4});cylinder(.18,2.4,'#9d805b',x,1.18,z);put(new T.IcosahedronGeometry(1.8,1),'#5b8c5c',x,3.3,z);}
     obstacles.push(trunkCollider(x,z,.18));
   }
@@ -882,7 +882,7 @@ export function* buildTownSteps(scene: T.Scene) {
     assets.push({kind:'small-tree',x,z,w:.9,d:.9,visualW:1.5,visualD:1.5,baseY:y,canopyHeight:y+2.55});
     box(.9,.65,.9,'#bd7657',x,y+.325,z);
     cylinder(.06,1.4,'#9d805b',x,y+1,z);
-    if(broadleafTreesOn()){const b=broadleafBush(x,z,.75);put(b.leaves,'#477c6a',x,y+1.65,z).userData.leafShade=b.shade;}
+    if(broadleafTreesOn()){const b=broadleafBush(x,z,.75);put(b.leaves,b.paint??'#477c6a',x,y+1.65,z).userData.leafShade=b.shade;}
     else put(new T.IcosahedronGeometry(.75,1),'#477c6a',x,y+1.65,z);
     put(new T.IcosahedronGeometry(.5,1),'#8baa69',x+.25,y+2.05,z);
   }
@@ -1163,7 +1163,7 @@ export function* buildTownSteps(scene: T.Scene) {
   for(const x of [67,75,94,111]){
     assets.push({kind:'planter',x,z:-46.8,w:2.4,d:1.1,visualW:2.6,visualD:1.3});
     prop('planter',()=>{box(2.4,.42,1.1,'#bd7657',x,.27,-46.8);box(2.1,.08,.85,'#6b6049',x,.5,-46.8);
-    if(broadleafTreesOn()){const b=broadleafBush(x,-46.8,1,{soft:true,low:depthLowTier(),lobes:PLANTER_LOBES});put(b.leaves,'#6a9662',x,.83,-46.8).userData.leafShade=b.shade;}// Leftovers B: one soft 3-clump shrub row
+    if(broadleafTreesOn()){const b=broadleafBush(x,-46.8,1,{soft:true,low:depthLowTier(),lobes:PLANTER_LOBES});put(b.leaves,b.paint??'#6a9662',x,.83,-46.8).userData.leafShade=b.shade;}// Leftovers B: one soft 3-clump shrub row
     else for(const dx of [-.7,0,.7]){const shrub=put(new T.IcosahedronGeometry(.6,1),dx===0?'#7a9e67':'#5b895e',x+dx,.83,-46.8);shrub.scale.y=.8;}
     for(const dx of [-.5,.45])put(new T.IcosahedronGeometry(.13,0),'#f4cc7c',x+dx,1.2,-46.7);});
     obstacles.push({x,z:-46.8,w:2.4,d:1.1});
@@ -1175,7 +1175,7 @@ export function* buildTownSteps(scene: T.Scene) {
   for(const [i,z] of [-21.65,-20.3,-18.95].entries()){
     const x=55.05;
     assets.push({kind:'ramp-bush',x,z,w:1.2,d:1.25,visualW:1.5,visualD:1.4});
-    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,.7,{soft:true,low:depthLowTier(),lobes:RAMP_BUSH_LOBES,stretch:[.85,1.9,.95]});put(b.leaves,i%2?'#7a9e67':'#5b895e',x,1.55,z).userData.leafShade=b.shade;return;}// Leftovers B: soft clumps
+    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,.7,{soft:true,low:depthLowTier(),lobes:RAMP_BUSH_LOBES,stretch:[.85,1.9,.95]});put(b.leaves,b.paint??i%2?'#7a9e67':'#5b895e',x,1.55,z).userData.leafShade=b.shade;return;}// Leftovers B: soft clumps
       for(const [dx,dy,r] of [[-.15,1.45,.65],[.15,1.65,.7]]){
       const shrub=put(new T.IcosahedronGeometry(r,1),i%2?'#7a9e67':'#5b895e',x+dx,dy,z);
       shrub.scale.set(.85,1.9,.95);
