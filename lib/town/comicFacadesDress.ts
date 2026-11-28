@@ -201,7 +201,7 @@ export const WALL_DRESS:readonly WallDress[]=[
  {label:'HISTORY MUSEUM WEST WING',wall:'stone',accent:'slate',faces:[{side:'left',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'front',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
  {label:'ROOFTOP KNOCKOUT',wall:'sand',accent:'olive',faces:[{side:'left',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4.2,door:-12,bands:[3.6,6.6]},{side:'back',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4,door:0,bands:[3.6,6.6]}]},
  // the café: the low south block (d 40, h 9) and the tall north wing over its north half (to 18 m); x along the west wall runs south (+) to north (-)
- {label:'HALF-TIME CAFÉ',wall:'clay',accent:'olive',faces:[{side:'left',rows:[{y:6.2,h:1.7,w:1.1,xs:[12,8.7,1.65]},{y:10.5,h:1.7,w:1.1,xs:[-1.65,-8.7,-12]},{y:14.2,h:1.7,w:1.1,xs:[-1.65,-8.7,-12]}]},
+ {label:'HALF-TIME CAFÉ',wall:'clay',accent:'olive',faces:[{side:'left',rows:[{y:6.2,h:1.7,w:1.1,xs:[12,8.7,1.65,-1.65,-8.7,-12]},{y:10.2,h:1.7,w:1.1,xs:[-8.7,-12]}]},
   {side:'back',rows:[{y:1.4,h:1.6,w:1.1},{y:6.2,h:1.7,w:1.1},{y:10.5,h:1.7,w:1.1},{y:14.2,h:1.7,w:1.1}],gap:3.2,inset:4.4,door:0}]},
 ];
 export const COMIC_WALLS:ReadonlyMap<string,WallDress>=new Map(WALL_DRESS.map(d=>[d.label,d]));

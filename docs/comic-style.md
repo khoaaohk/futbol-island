@@ -366,12 +366,29 @@ Owner fixes, Nov 28 (commit 9bfced81; pinned in `tests/comic-facades.cjs`):
   neutrals, hip caps, spire soffit. Each mass record carries `roof:{kind, ridge, eave}` for a later slide-off-the-roof feature.
 - No ground glow spots from facades (the glow stays on the building).
 - Triangles, 37 buildings: far 50.3k -> 79.1k, near 186.6k -> 217.6k.
-- Not under the kit yet: the six Eleven Park school blocks and Island High School (own builders; awnings that read as grey boulders, roof
-  blobs). Bringing them in = a FacadeDef each with their footprints / heights from their builders, their awnings replaced by `awning()`,
-  their roof clutter by roof items, and their builders' comic branch calling `placeComicFacade`.
+- Separate-code buildings (Nov 28, second pass; owner: "are there any other buildings that are separate code? if so add this to the list
+  and do it at once"). Three ways in, all only with `?look=comic` (`&facades=0` = the old builders):
+  1. FULL KIT for buildings world.ts `building()` drew as plain boxes: `houseParts` asks `COMIC_FACADES` for the landmark labels too. The six
+     Eleven Park school blocks (`ELEVEN_PARK`: clay / sand / cream / linen; teal, olive, brick, slate; gable + stepped front, clock tower,
+     mansard attic, step, U, twin), the Arcade and Player Development (`TOWN_LANDMARKS`), the Coral Cay village and hostel (`CORAL_CAY`).
+     World.ts keeps what is theirs: the Arcade's neon and double door, the COACHES roof sign and NOW OPEN board, the hostel's verandah,
+     hammocks, roof sign, zipline deck and stair (its gabled dormitory stands on the west half only: the east half is the landing deck).
+  2. FULL KIT PER VOLUME for Island High School (`ISLAND_HIGH`, five touching volumes; world.ts's school loop calls `placeComicFacade`
+     for each and keeps the portal, signs, roof parapets, rails, gardens, stairs). The clock over the portal is new.
+  3. WALL DRESS (`WALL_DRESS`, `comicWalls()` / `placeComicWalls()`) for landmarks whose own code draws a real front: the Konbini, the
+     Coral Cay Konbini, the Kit Shop, the History Museum (+ west wing), the Half-Time Café, Rooftop Knockout. Their blank side and back
+     walls get the kit's windows (same lit share and window paint), a service door with a striped awning, string courses, a downpipe.
+     No shell, no masses, no signs, no colliders.
+  New def fields: `entry` (the landmark's own entrance: the ground storey leaves it clear, no kit door / number / name plate),
+  `blind` (a side wall standing against a lower neighbour: no detail below that height). `finishComicFacades` follows a district
+  raised after it is built (Coral Cay's terraces). The atlas now holds 66 fascias (6 x 11); chalk boards take a place only when a def has one.
+- No blank walls (all 54): side and back walls carry one window per about 4.2 m / 3.6 m of wall on every upper storey (they had 2 / 3
+  whatever the length) and windows on the ground storey of sides and backs (they had one small dark window / none).
+- Not under the kit: see the inventory in ROLLOUT-1.md, MORNING SUMMARY 16 (station houses, the lighthouse and keeper's hut, the six
+  Coral Cay homes, the farmhouse, thatch huts, the stadium, Palm Street Futsal's frame and garage: left or not reached, with reasons).
 A building with a `FacadeDef` (keyed by its `house()` label) is drawn by the kit instead of the shared soft house. Footprint, collider,
 door spot, building record and walkable roof height are the shell's (`tests/comic-facades.cjs` compares them with the shipped look).
-`&facades=0` shows the soft houses. 37 buildings on 8 streets wear it (Nov 28, second pass); landmarks keep their own builders.
+`&facades=0` shows the soft houses / old builders. 54 buildings in 12 groups wear it (Nov 28, third pass) and 7 landmarks wear the wall dress.
 - **The colour rule** (owner: "too colorful, keep it simpler and not too many colors for the same buildings"). A def names ONE wall
   tone and ONE accent; `facadePaint(wall, accent, roof)` derives everything else, so a building cannot break the rule:
   - `WALL_TONES`: white, cream, linen, sand, butter, clay (pale terracotta), blush, mist (soft grey-blue), sage, stone.
