@@ -24,7 +24,7 @@ import {createFishingBackdrop,chunkCellKey,isChunk,type FishingBackdrop} from '.
  */
 export const NEAR_M=45;
 /** Roots whose direct children are separate units (a townsperson, a car, a ball-hunt spot): each is skipped when away from the angler. */
-export const FAR_UNITS=['island-townsfolk','island-street-cars','matchday-coin-hunt','vending-machines','ride-boost-ramps','night-light-pools'];
+export const FAR_UNITS=['island-townsfolk','island-street-cars','matchday-coin-hunt','vending-machines','ride-boost-ramps','night-light-pools','night-lantern-pools'];
 /** Roots skipped whole when no part of them is near the angler (matches' players and effects, groups, finds, fruit). */
 export const FAR_ROOTS=['match-futsal','match-7v7','match-9v9','match-11v11','match-beach','pier-volleyball-game','coaches-wall-practice','live-rooftop-knockout','beach-finds','summit-fruit-trees','coin-buoy-scenery','east-pier-target'];
 /** Small props spread over the whole island in one mesh (no unit to keep near), and overworld markers: never drawn behind a fishing

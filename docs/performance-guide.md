@@ -7379,3 +7379,18 @@ sign, fence, post, crate, stall, bollard, signal, net, goal, pole) round automat
   times can sit at 1.75 and 1.5 (check `drawingBufferWidth`: 682 vs 585 at 390 px). Set the ratio before every timed sample
   (`scripts/aasplit.cjs`, Nov 28). Measured that way, the comic look with its 2x MSAA target is 1.07 to 1.52x the current look at 1.75
   (not 0.64 to 0.93 as first reported); the `?aa=` proposals (comicLook.ts, off by default) bring it to 0.42 to 0.95.
+
+## Comic look: building facade kit (Nov 28 2026, `?look=comic` only; local, not deployed)
+- Implementation: `lib/town/comicFacades.ts` + `comicFacadesDress.ts` draw a building with a `FacadeDef` (Bakery Row: BAKERY, RUA DO SOL,
+  FISH MARKET) instead of the shared soft house. All geometry joins the chunk's casting paint batch (0 draw calls); one signs mesh and
+  one 1024 x 512 atlas a street (+1 call, +1 texture) replace the soft houses' own name boards (-1 call, -1 texture each).
+- Far level of detail: the `fine` layer (bars, sills, railings, goods, plants) is tagged `lampNear`, so it rides the existing lamp LOD
+  range of its chunk batch (drawn within `LAMP_LOD.near` 60 m, 32 m at heat tier 2 and up) and is out of the shadow pass. Triangles a
+  building, soft house -> far / near: 2,238 -> 1,682 / 5,041; 1,878 -> 2,482 / 6,225; 2,680 -> 1,872 / 4,582. A chunk that holds a
+  dressed building keeps its lamps on the near model within that range of the building's front as well (same switch).
+- Measured (desktop headless, phone viewport, `plazasplit.cjs` PRESENT=1 R=16, Sunset, two runs, load 3.5 to 4.9): comic frame 1.64 /
+  1.52 ms -> 1.66 / 1.75 ms from the futsal roof, 1.82 / 1.69 -> 1.74 / 1.74 ms in the lane: no change outside the spread. Against
+  the current look at the same resolution: roof view 0.77 / 0.75 -> 0.89 / 0.76, lane 0.99 / 0.89 -> 0.97 / 0.88 (the lane was over the
+  0.82 ruling before the kit and still is). Reduced or unchanged work on a desktop GPU only: no iPhone measurement, no thermal claim.
+- Tradeoff: near buildings carry 2 to 3 times the soft house's triangles inside the LOD range; lit windows and lamps add glow spots
+  to the one instanced glow draw (2 to 4 a building). `&facades=0` restores the soft houses for an A/B.

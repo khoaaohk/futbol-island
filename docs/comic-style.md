@@ -121,6 +121,18 @@ the shipped look's place is untouched (`comicOn()` branches in the place's build
   `planter` (6 pots x 4 plantings), `edgeClump` (dune grass, flowers), `railPost` + `KitBuilder.rope`, `signBracket`, `aFrame`,
   `boardSigns`, `wallFrame`, `awning`, `lifebuoy`, `surfboard`, `crate` (oranges / balls), `football`, `shelfRow`, `sandBits`
   (shells, pebbles, footprints), `bulb`. Add a new prop as a new export; do not change an approved prop's look.
+- Street furniture (moved out of `railComic.ts`, Nov 28; flat-shaded `PaintSoup` kits, same `put` + `vertexTint` pattern; keep them
+  in the CASTING batch): `streetBin` (drum / slatted / dome), `streetLamp` (lantern / box / globe / swan; returns body, glass and the
+  lens point: put the glass in a mesh lit with `lit(m,.9,'lantern')` and push the lens to the lantern list for a floor pool),
+  `noticeBoard` (poster / notice board with a gabled roof or none; returns the art face point), `timetableBoard`, `streetBench`
+  (slatted / backless / scroll / log, decoration only: sitters use the island bench), `paperLantern` (frame + glowing paper).
+  One-off pieces: `hangingShirt`, `turnstile`, `fingerpost`, `bollardBell`, `luggagePile`, `coralPot`. Rail-only kit (milepost,
+  relay cabinet, signal, warning board) stays in `railComic.ts`.
+- Lanterns (the `'lantern'` glow flag) are lit at Sunset too in the comic look: `LANTERN_DUSK` (machineNightGlow.ts) = DUSK_LIT
+  (0.62), and their pools / halos are in their own group `night-lantern-pools` (world.ts), shown at night and at comic Sunset.
+- Dressing a station: one `IDENTITY` entry in `railComic.ts` (accent / dark / cream, club, crest, poster motif, name-board style
+  enamel / stadium / harbour / carved / mosaic, two posters, roof tile paints, lamp pair, bin, bench, pots, one-off prop set).
+  Back-edge boards use the sight-line rule `freeU`: the board's span plus a pad clears every upright in front of the back edge.
 - Density that read as "custom": about 0.5 props per m² on the place's floor (the deck: 180 m², ~90 kits), thinning to one
   cluster per ~10 m² on the ground round it. Per 10 m of wall: one opening with depth (door or hatch), two signs, one hanging
   thing, two planters. Never two identical neighbours: pin the pot kind / paint by hand where the seed repeats.
@@ -136,6 +148,26 @@ the shipped look's place is untouched (`comicOn()` branches in the place's build
 - Test loader trap: `scripts/island-world-load.cjs` transpiles with JSX on; a generic arrow `<V>(...)=>` in a .ts file parses as
   JSX there. Use `function f<V>()`.
 - Cost of the café dressing: see ROLLOUT-1.md "Running cost" (draw calls, triangles, phone-profile ms).
+
+## The carriage interior (train interior pass, Nov 28; `trainCarModel.ts` `comicInterior` + `comicInterior2`, `trainRunning.ts` `insideQuads`)
+The ridden / close-up car only, all in the car's own vertex-colour mesh plus the boards canvas (no new texture or material).
+- Paints, one per surface so depth comes from value steps: slate floor `#4f6672`, kick `#3b4652`, dado `#b9a98a`, wall `#f3e3c2`, ceiling
+  `#fbf2dc` / `#f6e6c2`, timber seat end screens `#b88a5e` (inset `#c3966a`, two slat lines), door-bay poles `#e2b340`, door leaves
+  `#5f9d98`, steel fittings `#7d8791`, ink `#2c2933`. Seats keep the livery moquette (green / blue), the priority bench coral `#d2644f`.
+- Moquette (`comicMoquette`): cream headrest line over a thin club line, five diamonds (cream centre, club accent, lighter weave) over
+  four small ones on the backrest, three stripes on the cushion; priority seats carry a cream badge with a seated figure instead.
+- Print lives in the comic band of the boards canvas (`PRINT`, 512 x 400 px under the chime row; only with `?look=comic`): the next-stop
+  label and one LED cell per stop, four law cards, four notices, four stickers. Add a cell there, then a quad in `insideQuads` (`cardZ`
+  faces along the car, `cardX` on a wall; corners in reading order; `uv2` = the wording on the other car). Wording is ours and teaches
+  a law (`PRINT_CARDS`, `PRINT_NOTES`, `PRINT_STICKERS`); check a law before printing it.
+- The next-stop sign shows `st.next` (the stop the train will reach next): its quads take the stop's cell in `setPlateUv`, which
+  already runs only when a train's next stop changes. No canvas redraw.
+- Light without lights (`trainLightPatches.ts`): at Sunset warm window patches on the side away from the sun (mirrored by the instance
+  matrix, faded as the car turns toward the sun and in the tunnel); at Night warm lamp pools under the light panels, and the interior
+  channel rises to `INTERIOR_GLOW_NIGHT` so the cream walls carry the warmth. One additive draw at a time, ridden / close-up cars only.
+- Lived-in set, by train (livery) for the racks and by car for the wording: suitcase, kit duffel, a forgotten ball, a fan's scarf over
+  the rail, a stack of training markers, a boot box; a fire extinguisher by the crew door; heater grilles under the benches.
+- A seated rider's bag is tucked under the knees against the seat base (`BAG_TUCK`), never standing in the aisle.
 
 ## Depth softness (owner Nov 27: "further away things should be a little blur for depth")
 `comicLook.ts` `COMIC_DEPTH`, in the look's one composite pass (no pass added). Tier 1, every device that runs the ink pass: from
@@ -244,6 +276,74 @@ Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). 
   rows). Pinned in tests/comic-beach.cjs. Dressing a beach costs ~7 to 16 % of the comic frame there; see ROLLOUT-1 summary 7.
 - Traps: keep rows on land by the island's own test (`onCay` / `onIsland`): the drawn waterline on the cay is ~2 m outside `CAY_SHORE`, so
   a prop can look dry and still be "in the sea" for the game. The cafe's butterfly garden fills x 689.6 to 697.6, z -98.2 to -85.4.
+
+### Plaza and street-furniture kit (`lib/town/comicPlaza.ts`; placed by data with `lib/town/comicPlazaDress.ts`)
+Same contract as the other kits (one `put`, painted, seeded, 0 draw calls). A plaza prop is a `PlazaProp`: `body` kit and, when it has
+them, a lit kit (`glow`, marked `1+DUSK_LIT`), `spots` (glow spots), `signs` (lettering quads: regions of the ONE plaza atlas) and
+`solid` (colliders), all in the prop's own frame; `dressPlaza` turns them with the row's yaw. tris from `node tests/comic-plaza.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `fountain` (`firstTouchFountain`) | the First Touch Fountain: a golden boot cushioning a ball on a stepped plinth, five ball spouts with water arcs, a scarf-tiled basin (2 paint sets), a lectern with the name plaque | 1,700 |
+| `curvedBench(seed,radius,arc)` | slatted bench on a circle (origin = the circle's centre, faces it); 5 paints | 672 |
+| `kiosk` (`newsKiosk`) | "The Back Page": lit hatch with magazine shelves, counter, striped awning, name fascia, stepped roof with a ball finial, side racks, postcard spinner, crate of balls; 2 paint sets | 2,536 |
+| `cafe` (`cafeSet(seed,shade)`) | shared round table + setting + 2 or 3 bistro chairs, parasol or not | 1,260 to 1,600 |
+| `bikes` (`bikeRack(seed,n)`) | iron hoops and n bicycles (7 paints, basket / ball / carrier) | 1,640 to 1,740 (3 bikes) |
+| `tree` (`treePit(seed,h,flags)`) | `shadeTree` + a square iron grate with a slotted ring + a hooped guard in a club paint; flags 1 ball, 2 blossom | 1,036 |
+| `lamp` (`plazaLamp(seed,kind,set)`) | twin-arm lamp (globe / swan / lantern heads), ball collar, club banner, hanging flower basket; lit glass + one glow spot with a halo; 5 club sets | 750 to 830 |
+| `pole` (`bulbPole`), lines `bulbs` / `bunting` (`bulbString`, `buntingLine`) | striped pole; a cord of bulbs (lit, a glow spot every third bulb; warm or coloured); a cord of two-sided pennants in club colours | 248; 636 / 100 per 10 m |
+| `clock` (`clockPost`) | the Kick-Off Clock: two faces set to three o'clock, ticks, scroll brackets, ball finial, name plate | 1,096 |
+| `pillar` (`noticePillar`) | eight-sided notice pillar: four match posters (lettering) and painted bills, stepped cap | 304 |
+| `board` (`standBoard(seed,region)`) | standing sign, lettering on both faces (three boards in the atlas) | 152 |
+| `kickWall`, `scorePost` (`keepyUppyPost`), `kickCorner` | a wall with a painted goal, net, "top bins" targets and a bean keeper; mural on the back; the keepy-uppy record board with a ball on a cord; the goal area, penalty spot and keepy-uppy circle painted on the ground | 584, 188, 70 |
+| `busker` (`buskerSpot`) | rug, stool, guitar, open case with coins, amp, hat | 656 |
+| `pigeons(seed,n,r)` | static cluster; 3 poses x 5 plumages | 84 a bird |
+| `bed` (`flowerBed(seed,w,d)`) | kerb stones, soil, leaf-shaped plantings (`plantOn`), a marker stake | 1,250 to 1,370 (6 m) |
+| ground: `border` (`plazaBorder`), tiles (`slabTiles`), `emblem` (`ballEmblem`), `roundel`, `drain`, `hopscotch`, `tactics` | scarf border with corner balls; inset slab tiles in three tones with patched and cracked slabs (the paving's own joints show in the gaps); our football emblem (rim, rays, pentagons); small inlaid ball; drain covers; chalk drawings. All merged flat geometry 8 to 30 mm above the paving (no transparent quads) | 504, 400 to 570, 264, 68, 12 to 39, 142, 120 |
+| shared rows: `pot`, `bench`, `bin` | `planter`, `streetBench`, `streetBin` from comicProps | see above |
+- A place is a `PlazaDef`: `rows` of `[kit, x, z, yaw, a, b]`, `lines` (`['bunting'|'bulbs', x0, z0, x1, z1, y, set]`), `tiles` (the paving grid and the
+  spots to leave bare), `glow` (shop-front glow spots) and ONE `density` number (0 to 1). A row is built when `PLAZA_TIER[kit] <= density`:
+  .15 the core (ground, centrepiece, lamps, trees, kiosk, kick wall, clock), .4 benches / cafe / beds / pillar / lines, .5 slab tiles,
+  .6 bikes / busker / boards / bins / pots / chalk, .8 pigeons and drains. Heat tuning is that one number; `&plaza=<n>` overrides it (dev; 0 = bare).
+- Lettering: ONE 1024 x 512 atlas and material for every plaza (`PLAZA_ATLAS`, `drawPlazaSigns`, wording in `PLAZA_WORDS`), one signs mesh a
+  plaza: +1 draw call, +1 texture. Our own names; the signs teach ("Play to the whistle!", "Head up before you pass", Law 11 poster).
+- Dressed so far: "Town Square" (by the Arcade and the Konbini; 61 rows, 8 lines, 38.8k triangles at density 1). The square's own benches,
+  tables, planters, lamps and vending machines are untouched (sitters, jobs and kicks use them). `tests/comic-plaza.cjs` keeps colliders off
+  the doors, the arrival spot, the spawn, the walking lanes and the square's own props.
+- Not built: far-fade (the paint batches have no per-prop distance fade; density is the lever), moving water / birds (static on purpose).
+
+### Building facade kit (`lib/town/comicFacades.ts`; one entry per building in `lib/town/comicFacadesDress.ts`)
+A building with a `FacadeDef` (keyed by its `house()` label) is drawn by the kit instead of the shared soft house: its own wall, base,
+trim, roof and awning paints, its own shop, storeys, roof and extra storeys. Footprint, collider, door spot, building record and
+walkable roof height are the shell's (`tests/comic-facades.cjs` compares them with the shipped look). `&facades=0` shows the soft houses.
+- Layers (all in the chunk's casting paint batch, 0 draw calls): `shell` (plinth, wall, base-storey skin, string courses, cornice,
+  roof deck: `softPrism`, rounded where the collider is), `mid` (kept at any distance: window plates and glass, awnings, balcony
+  slabs, bays, fascia, parapet, mural, washing, ivy's first leaf), `fine` (near only: bars, sills, shutter slats, railings, goods,
+  brackets, pipes, plants; tagged `lampNear`, so the batch drops it beyond `LAMP_LOD.near` 60 m, 32 m on a hot phone, and it is
+  out of the shadow pass), `lit` (`1+DUSK_LIT`: lit windows, shop windows, lamp glass, bulbs), `masses` (extra storeys and solid
+  roof furniture, each its own piece: a roof obstacle, landable on its level top).
+| Piece | Variants / parameters | tris |
+|---|---|---|
+| shop front (`shop`) | kinds `bakery` (loaves, buns, cakes, baguettes), `boots` (boots, balls), `fish` (ice slab, fish, price cards), `kit` (shirts on a rail, scarves, balls); riser `tile` / `panel` / `plank`; fascia with the name, piers, recessed door with lit transom and step, lit display, chalk board, wall lamp + glow spots | 500 to 900 |
+| `awning(f,x0,x1,y,out,drop,n,c1,c2,style)` | `slope`, `box` (closed ends, deep valance), `scallop`; flat cloth strips on iron arms (22 degrees: never a level canopy) | 8 to 10 a stripe |
+| hanging sign | `bun`, `boot`, `fish`, `ball` on an iron bracket, painted both faces | 110 to 150 |
+| windows (`FacadeRow.win`, `kind+flag`) | `sash`, `shut` (shutters), `arch`, `bay`, `french`, `port`, `clock`; flags `balc`, `box` (flower box), `awn`, `hood`, `lit`, `dark`; blinds / curtains by seed; about half are lit | 14 (far) to 90 |
+| `balcony` | iron bars, solid panel with a ball roundel, cross-braced; two things by seed: pot, washing, ball, club flag | 110 to 190 |
+| wall pieces | downpipe with hopper, wall lamp (lit + `glowSpot`), vent, quoins, string courses, `ivy` (`def.ivy`), mural (sunburst + ball + lettering) or painted advert (`def.side`), a line strung to the next building (`def.span`: `bunting` / `laundry`) | 30 to 400 |
+| extra storeys (`def.masses`) | `flat` (parapet), `mansard`, `hip`; own wall / roof paints; own window rows | 30 to 60 + windows |
+| roof (`def.roof`) | solid: `tank`, `stairhead`, `flue`; decoration: `chimney`, `skylight` (lit), `garden`, `pergola` (bulbs, glow spot), `aerial`, `dish`, `laundry`, `sign` (lettering, bulbs), `vent`; a 6th number lifts a piece onto a mass | 20 to 250 |
+- Rules: every solid roof piece is its own `put` with a level top at its bounds' top (world.ts's roof scan then makes it a roof obstacle,
+  landable from 0.9 m across; it is also in `walls`, so the hidden-player marker and balls see it); decoration has no level face 0.4 m
+  or more across standing over 0.4 m above the surface under it; nothing solid in a def's `lane` (Bakery Row's roof ramp run). Extra
+  storeys go UP only: a shell is never lowered (its roof height is gameplay); fewer, taller storeys in `rows` make it read lower.
+- Lettering: ONE 1024 x 512 atlas and material a street (four building slots: fascia, rooftop sign, mural / advert, chalk board;
+  `drawFacadeSigns`), one signs mesh: +1 draw call and +1 texture a street, and the soft house's own name board (a texture and a draw
+  call per building) is not built. Our own names: The Hot Cross Bakery ("every bun a pinpoint cross"), Studs & Laces (boot menders),
+  The Offside Trap (fishmonger; the mural teaches "stay onside: level with the last defender").
+- Dressed so far: Bakery Row (BAKERY, RUA DO SOL, FISH MARKET, facing Palm Street Futsal, one block west of the Town Square). Per
+  building, soft house -> comic far / near triangles: 2,238 -> 1,682 / 5,041; 1,878 -> 2,482 / 6,225; 2,680 -> 1,872 / 4,582.
+- The old awnings read as boulders because each stripe was its own puffed box or barrel strip (a 0.35 m chamfer on a 0.10 m slab,
+  tilted 8 degrees): the ink drew every pillow's outline and the shade bands rounded it. The kit's awning is one sheet of flat strips.
+- Add a building: one `FacadeDef` in a street's list in `FACADE_STREETS` (a new street = a new list: its own atlas and signs mesh).
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.

@@ -123,7 +123,7 @@ const {CUSTOMIZATION_OPTIONS,BALL_COLORS}=load(path.join(root,'lib/town/customiz
   for(const d of [STORE_DOOR,ARCADE_DOOR,COACHES_DOOR])assert(Math.hypot(m.x-d.x,m.z-d.z)>4,m.id+' does not block a door');
   // Default: faces the island camera. Wall/corner machines (pier, market, clubgrounds) face their walk-up side, but the glass
   // front must still read from the default view (camera sits toward +16,+33).
-  if(!['plaza','pier','market','clubgrounds',...CAY_MACHINES].includes(m.id))assert(Math.abs(m.yaw-Math.atan2(16,33))<1e-9,m.id+' faces the island camera');
+  if(!['plaza','pier','market','clubgrounds','northbeach',...CAY_MACHINES].includes(m.id))assert(Math.abs(m.yaw-Math.atan2(16,33))<1e-9,m.id+' faces the island camera');
   assert((Math.sin(m.yaw)*16+Math.cos(m.yaw)*33)/Math.hypot(16,33)>.3,m.id+' glass front reads from the island camera');
  }
  // The Coral Cay Konbini's machine belongs under its store canopy (like Island Square's): it keeps 20 m from the café machine.

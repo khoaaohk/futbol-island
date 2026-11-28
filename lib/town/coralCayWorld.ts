@@ -331,7 +331,9 @@ export function buildCoralCay(t:CayTools){
   sign(text,w,.65,x,1.8,z+.08,'#477c6a');});obstacles.push({x,z,w:w+.2,d:.3});
  }
  /** Name board on two posts over a spur entrance, clear of the spur rails. */
- function postSign(text:string,x:number,z:number){prop('sign',()=>{box(6.3,.7,.12,'#294f43',x,2.2,z);for(const dx of [-3.1,3.1])cylinder(.07,2.5,'#9d805b',x+dx,1.25,z);sign(text,6,.55,x,2.2,z+.07,'#294f43','#f4cc7c');});for(const dx of [-3.1,3.1])obstacles.push({x:x+dx,z,w:.2,d:.2});}
+ /* rail audit Nov 27 (owner 269 "plain blue box on the shore road"): the board's back was the sign's dark green, a blank slab from
+  the trestle; it is timber now, like the posts (same paint batch, 0 draws) */
+ function postSign(text:string,x:number,z:number){prop('sign',()=>{box(6.3,.7,.12,'#9d805b',x,2.2,z);for(const dx of [-3.1,3.1])cylinder(.07,2.5,'#9d805b',x+dx,1.25,z);sign(text,6,.55,x,2.2,z+.07,'#294f43','#f4cc7c');});for(const dx of [-3.1,3.1])obstacles.push({x:x+dx,z,w:.2,d:.2});}
  /** Flat outline slab (built relative to its centre) — the sandbars' irregular sand and wet rim. */
  function outlineSlab(points:{x:number;z:number}[],cx:number,cz:number,scale:number,top:number,depth:number,color:string){
   const shape=new T.Shape();points.forEach((p,i)=>{const x=(p.x-cx)*scale,z=-(p.z-cz)*scale;i?shape.lineTo(x,z):shape.moveTo(x,z);});shape.closePath();

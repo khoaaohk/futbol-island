@@ -229,3 +229,150 @@ export function sandBits(seed:number,kind:'shells'|'pebbles'|'prints',sand:reado
 /** A string-light bulb: a cap and a teardrop bulb hanging below the origin (mark the mesh `lit` so it glows at night). */
 export function bulb(seed:number,warm=true):Kit{const b=kb(),c=warm?pick(['#ffe9a8','#ffd98a','#fff1c4'],seed,1):pick([K.orange,K.sea,K.yellow,K.pink],seed,1);
  b.add(new T.OctahedronGeometry(.05,1).scale(1,1.25,1),c,0,-.085,0).cyl(.022,.026,.035,K.ink,0,-.02,0,5);return b.done();}
+
+// ================================================================================================ street furniture
+// Moved out of railComic.ts (stations, Nov 28 2026) so streets, plazas and squares can use the same pieces. Built in a PaintSoup:
+// flat-shaded painted triangles (the station kit's look), returned as a Kit (origin = the foot, front = +z, along = x). Place with
+// put(kit.geometry,'#ffffff',x,y,z) + rotation.y + userData.vertexTint=kit.tint, or PaintSoup.kit(k,x,y,z,yaw) into a merged soup.
+// Keep these in the CASTING batch: a mesh with castShadow=false loses its vertexTint and lands in its own batch (rail audit, Nov 27).
+type V3=number[];
+/** A painted triangle soup (flat normals, a tint per triangle). World or local space; `done()` turns it into a Kit. */
+export class PaintSoup{
+ p:number[]=[];n:number[]=[];t:number[]=[];
+ tri(a:V3,b:V3,c:V3,col:string,inside?:V3){const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  if(inside&&nx*((a[0]+b[0]+c[0])/3-inside[0])+ny*((a[1]+b[1]+c[1])/3-inside[1])+nz*((a[2]+b[2]+c[2])/3-inside[2])<0){const s=b;b=c;c=s;nx=-nx;ny=-ny;nz=-nz;}
+  const l=Math.hypot(nx,ny,nz)||1,k=rgb(col);this.p.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);for(let i=0;i<3;i++){this.n.push(nx/l,ny/l,nz/l);this.t.push(k[0],k[1],k[2]);}}
+ quad(a:V3,b:V3,c:V3,d:V3,col:string,inside?:V3){this.tri(a,b,c,col,inside);this.tri(a,c,d,col,inside);}
+ /** A quad facing up. */
+ up(a:V3,b:V3,c:V3,d:V3,col:string){this.quad(a,b,c,d,col,[a[0],a[1]-50,a[2]]);}
+ /** Four upright sides of a box (centre cx, cz; half length hl along (tx, tz), half width hw across; from y0 to y1). */
+ ring(cx:number,cz:number,tx:number,tz:number,hl:number,hw:number,y0:number,y1:number,col:string){const nx=tz,nz=-tx,P=(a:number,b:number,y:number)=>[cx+tx*hl*a+nx*hw*b,y,cz+tz*hl*a+nz*hw*b],c=[cx,(y0+y1)/2,cz];
+  this.quad(P(-1,-1,y0),P(1,-1,y0),P(1,-1,y1),P(-1,-1,y1),col,c);this.quad(P(-1,1,y0),P(1,1,y0),P(1,1,y1),P(-1,1,y1),col,c);this.quad(P(-1,-1,y0),P(-1,1,y0),P(-1,1,y1),P(-1,-1,y1),col,c);this.quad(P(1,-1,y0),P(1,1,y0),P(1,1,y1),P(1,-1,y1),col,c);}
+ box(cx:number,cz:number,tx:number,tz:number,hl:number,hw:number,y0:number,y1:number,col:string,top:string=col){this.ring(cx,cz,tx,tz,hl,hw,y0,y1,col);const nx=tz,nz=-tx,P=(a:number,b:number)=>[cx+tx*hl*a+nx*hw*b,y1,cz+tz*hl*a+nz*hw*b];this.up(P(-1,-1),P(1,-1),P(1,1),P(-1,1),top);}
+ /** A thin member from a to b: a diamond section of half size r (no level face). */
+ beam(a:V3,b:V3,r:number,col:string){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1e-6,d=[dx/l,dy/l,dz/l],u=Math.abs(d[1])>.9?[1,0,0]:[0,1,0];
+  const s1=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],l1=Math.hypot(s1[0],s1[1],s1[2]);for(let i=0;i<3;i++)s1[i]/=l1;
+  const s2=[d[1]*s1[2]-d[2]*s1[1],d[2]*s1[0]-d[0]*s1[2],d[0]*s1[1]-d[1]*s1[0]],c=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],P=(e:V3,i:number,j:number)=>[e[0]+(s1[0]*i+s2[0]*j)*r,e[1]+(s1[1]*i+s2[1]*j)*r,e[2]+(s1[2]*i+s2[2]*j)*r];
+  for(const [i,j,k,m] of [[1,0,0,-1],[0,-1,-1,0],[-1,0,0,1],[0,1,1,0]])this.quad(P(a,i,j),P(b,i,j),P(b,k,m),P(a,k,m),col,c);}
+ /** An upright frustum (sides, and a top cap when `cap`). */
+ cyl(cx:number,cz:number,r0:number,r1:number,y0:number,y1:number,sides:number,col:string,cap?:string){const c=[cx,(y0+y1)/2,cz],P=(k:number,r:number,y:number)=>{const a=k/sides*Math.PI*2;return [cx+Math.cos(a)*r,y,cz+Math.sin(a)*r];};
+  for(let k=0;k<sides;k++){this.quad(P(k,r0,y0),P(k+1,r0,y0),P(k+1,r1,y1),P(k,r1,y1),col,c);if(cap)this.tri([cx,y1,cz],P(k,r1,y1),P(k+1,r1,y1),cap,[cx,y1-9,cz]);}}
+ /** A two-sided blade (a leaf of grass). */
+ blade(a:V3,b:V3,tip:V3,col:string){this.tri(a,b,tip,col);this.tri(a,tip,b,col);}
+ /** A Kit placed (yaw about y, then scale; rx tilts about x first). Consumes the kit's geometry. */
+ kit(k:Kit,x:number,y:number,z:number,ry=0,s=1,rx=0){const P=k.geometry.getAttribute('position'),N=k.geometry.getAttribute('normal'),cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);
+  const R=(vx:number,vy:number,vz:number)=>{const y1=vy*cx-vz*sx,z1=vy*sx+vz*cx;return [vx*cy+z1*sy,y1,-vx*sy+z1*cy];};
+  for(let i=0;i<P.count;i++){const q=R(P.getX(i),P.getY(i),P.getZ(i)),m=R(N.getX(i),N.getY(i),N.getZ(i));this.p.push(x+q[0]*s,y+q[1]*s,z+q[2]*s);this.n.push(m[0],m[1],m[2]);}
+  for(let i=0;i<k.tint.length;i++)this.t.push(k.tint[i]);k.geometry.dispose();}
+ get tris(){return this.p.length/9;}
+ done():Kit{const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(this.p,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));
+  return {geometry,tint:new Float32Array(this.t),triangles:this.p.length/9};}
+}
+const ps=()=>new PaintSoup();
+export const FURNITURE_INK='#2c2433',FURNITURE_IRON='#3f4650',FURNITURE_TIMBER='#5e4630',FURNITURE_TIMBER_L='#8b6d50';
+
+export type BinKind='drum'|'slatted'|'dome';
+/** A litter bin. drum: a painted steel drum with a band and a lid (the first station bin); slatted: timber slats round a dark liner
+ *  with a steel rim; dome: a round bin with a domed hood and a front slot. ~60 to 140 triangles. */
+export function streetBin(opt:{kind?:BinKind;body?:string;band?:string}={}):Kit{const g=ps(),kind=opt.kind??'drum',body=opt.body??K.navy,band=opt.band??K.cream;
+ if(kind==='drum'){g.cyl(0,0,.2,.23,.06,.68,8,body,FURNITURE_INK);g.cyl(0,0,.24,.24,.5,.58,8,band);g.cyl(0,0,.25,.2,.68,.76,8,FURNITURE_IRON,FURNITURE_INK);for(const e of [-1,1])g.ring(.15*e,0,1,0,.02,.02,0,.08,FURNITURE_INK);}
+ else if(kind==='slatted'){g.cyl(0,0,.19,.19,.04,.7,8,FURNITURE_INK,FURNITURE_INK);for(let k=0;k<10;k++){const a=k/10*Math.PI*2,x=Math.cos(a)*.215,z=Math.sin(a)*.215;g.box(x,z,-Math.sin(a),Math.cos(a),.05,.018,.06,.72,k%2?K.woodL:K.wood,K.woodL);}
+  for(const y of [.16,.6])g.cyl(0,0,.24,.24,y,y+.05,10,body);g.cyl(0,0,.25,.25,.72,.76,10,FURNITURE_IRON,FURNITURE_INK);}
+ else{g.cyl(0,0,.22,.24,0,.62,10,body);g.cyl(0,0,.235,.235,.12,.17,10,band);g.cyl(0,0,.25,.16,.62,.78,10,body);g.cyl(0,0,.16,.04,.78,.84,10,band,band);g.box(0,.2,1,0,.12,.05,.48,.56,FURNITURE_INK,FURNITURE_INK);}
+ return g.done();}
+
+export type LampKind='lantern'|'box'|'globe'|'swan';
+/** A platform / street lamp: a post (base in `dark`), an arm reaching `reach` m toward +z and a head. Returns the body (paint batch),
+ *  the glass (put it in a glowing mesh: world.ts lit(m, .9, 'lantern')) and the lens centre for a floor pool. lantern: a tapered
+ *  glass with a hood; box: a square lantern with an accent cap; globe: a round glass on a scrolled bracket; swan: a curved arm and a
+ *  hanging bell shade. ~80 to 160 triangles + 12 to 40 glass. */
+export function streetLamp(kind:LampKind,opt:{accent?:string;dark?:string;h?:number;reach?:number}={}):{body:Kit;glass:Kit;lens:P3}{
+ const g=ps(),gl=ps(),hh=opt.h??2.62,r=opt.reach??.55,dark=opt.dark??K.navy,accent=opt.accent??K.red,ly=hh-.22,glass='#fff1c4';
+ g.cyl(0,0,.07,.045,0,hh,6,FURNITURE_IRON,FURNITURE_INK);g.cyl(0,0,.13,.09,0,.3,6,dark);
+ if(kind==='swan'){let p=[0,hh-.05,0];for(let k=1;k<=4;k++){const a=k/4*Math.PI/2,q=[0,hh-.05+Math.sin(a)*.3,r*(1-Math.cos(a))];g.beam(p,q,.03,FURNITURE_IRON);p=q;}
+  g.beam(p,[0,hh+.25,r],.03,FURNITURE_IRON);g.beam([0,hh+.25,r],[0,ly+.2,r],.012,FURNITURE_INK);g.cyl(0,r,.2,.06,ly+.05,ly+.2,8,accent,FURNITURE_IRON);gl.cyl(0,r,.1,.1,ly-.06,ly+.05,8,glass,glass);
+  g.ring(0,.06,1,0,.015,.015,hh-.6,hh-.1,FURNITURE_IRON);}
+ else{g.beam([0,hh-.05,0],[0,hh+.12,r],.035,FURNITURE_IRON);
+  if(kind==='lantern'){g.cyl(0,r,.15,.02,ly+.14,ly+.25,6,FURNITURE_IRON);gl.cyl(0,r,.075,.11,ly-.06,ly+.14,6,glass,glass);g.cyl(0,r,.06,.075,ly-.1,ly-.06,6,FURNITURE_IRON);}
+  else if(kind==='box'){g.box(0,r,1,0,.13,.13,ly+.14,ly+.18,FURNITURE_IRON,accent);gl.ring(0,r,1,0,.085,.085,ly-.08,ly+.14,glass);g.box(0,r,1,0,.1,.1,ly-.11,ly-.08,FURNITURE_IRON,FURNITURE_IRON);}
+  else{gl.cyl(0,r,.09,.13,ly-.04,ly+.06,8,glass);gl.cyl(0,r,.13,.07,ly+.06,ly+.16,8,glass,glass);g.cyl(0,r,.05,.08,ly-.1,ly-.04,8,accent);g.cyl(0,r,.03,.03,ly+.16,ly+.22,6,accent,accent);
+   g.beam([0,hh-.45,0],[0,hh-.05,r*.6],.02,FURNITURE_IRON);}
+  g.beam([0,ly+.2,r],[0,hh+.12,r],.012,FURNITURE_INK);}
+ return {body:g.done(),glass:gl.done(),lens:[0,ly,r]};}
+
+/** A notice / poster / timetable board: two posts, a dark backing panel w x h centred `yc` m up, a little pitched roof with accent
+ *  gable ends. `face`: where the art quad goes (just in front of the panel, +z). ~70 triangles. */
+export function noticeBoard(w:number,h:number,yc:number,opt:{dark?:string;accent?:string;roof?:boolean}={}):{kit:Kit;face:P3}{const g=ps(),dark=opt.dark??K.navy,accent=opt.accent??K.red,Y=yc+h/2+.12;
+ for(const e of [-1,1])g.box(e*(w/2+.05),0,1,0,.045,.045,0,Y,FURNITURE_TIMBER,FURNITURE_TIMBER_L);
+ g.box(0,0,1,0,w/2+.02,.03,yc-h/2-.04,yc+h/2+.04,dark,dark);
+ if(opt.roof!==false){const a=[0,Y,.3],b=[0,Y,-.3],r=[0,Y+.18,0],E=(q:V3,e:number)=>[q[0]+e*(w/2+.16),q[1],q[2]],ins=[0,0,0];
+  g.quad(E(a,-1),E(a,1),E(r,1),E(r,-1),'#566270',ins);g.quad(E(b,-1),E(b,1),E(r,1),E(r,-1),'#465160',ins);for(const e of [-1,1])g.tri(E(a,e),E(b,e),E(r,e),accent,ins);}
+ return {kit:g.done(),face:[0,yc,.034]};}
+/** The timetable board: a low wide notice board (departures + route) on the same frame. */
+export const timetableBoard=(w:number,opt:{dark?:string;accent?:string}={})=>noticeBoard(w,.38,1.5,opt);
+
+export type BenchKind='slatted'|'backless'|'scroll'|'log';
+/** A bench (seat top .6 m like the island bench, 1.6 to 2 m long along x, back toward -z). slatted: three seat slats and two back
+ *  slats on iron ends; backless: a plank on two timber blocks; scroll: cast-iron scroll ends with a painted back; log: a split
+ *  log on two stumps. Decoration only (no seat pose): sitters use the station's own bench. ~60 to 180 triangles. */
+export function streetBench(kind:BenchKind,opt:{paint?:string;iron?:string;len?:number}={}):Kit{const g=ps(),L=(opt.len??1.8)/2,paint=opt.paint??K.wood,iron=opt.iron??FURNITURE_IRON,st=.6;
+ if(kind==='backless'){for(const e of [-1,1])g.box(e*(L-.22),0,1,0,.09,.17,0,st-.06,FURNITURE_TIMBER,FURNITURE_TIMBER_L);g.box(0,0,1,0,L,.2,st-.06,st,paint,K.woodL);g.box(0,.205,1,0,L,.012,st-.05,st-.01,K.woodD,K.woodD);}
+ else if(kind==='log'){for(const e of [-1,1])g.cyl(e*(L-.25),0,.15,.17,0,st-.13,7,K.woodD,K.woodL);
+  const n=7;for(let k=0;k<n;k++){const a0=Math.PI*k/n,a1=Math.PI*(k+1)/n,R=.19,y=st-.13,P=(x:number,a:number)=>[x,y+Math.sin(a)*R*.7,Math.cos(a)*R];g.quad(P(-L,a0),P(L,a0),P(L,a1),P(-L,a1),k%2?K.woodD:'#7a5436',[0,y-1,0]);}
+  g.up([-L,st-.13+.002,-.19],[L,st-.13+.002,-.19],[L,st-.13+.002,.19],[-L,st-.13+.002,.19],K.woodL);for(const e of [-1,1])g.quad([e*L,st-.13,-.19],[e*L,st-.13,.19],[e*L,st-.13+.13,.0],[e*L,st-.13+.13,-.0],K.woodL,[0,st-.13,0]);}
+ else{const scroll=kind==='scroll';
+  for(const e of [-1,1]){const x=e*(L-.12);if(scroll){g.beam([x,0,.22],[x,st-.04,.12],.03,iron);g.beam([x,0,-.22],[x,st-.04,-.12],.03,iron);g.beam([x,st-.04,.2],[x,st-.04,-.2],.028,iron);g.beam([x,st-.04,-.2],[x,st+.5,-.3],.028,iron);g.beam([x,st+.25,-.25],[x,st+.42,.05],.022,iron);g.beam([x,st+.42,.05],[x,st+.24,.18],.022,iron);}
+   else{g.box(x,.0,1,0,.03,.22,0,.06,iron,iron);g.beam([x,.05,.18],[x,st-.03,.12],.03,iron);g.beam([x,.05,-.18],[x,st-.03,-.15],.03,iron);g.beam([x,st-.03,-.15],[x,st+.45,-.27],.03,iron);g.box(x,0,1,0,.03,.2,st-.06,st-.03,iron,iron);}}
+  for(let k=0;k<3;k++)g.box(0,.14-k*.135,1,0,L,.055,st-.03,st,k%2?K.woodL:paint,k%2?K.woodL:paint);
+  for(let k=0;k<(scroll?1:2);k++){const y=st+.17+k*.17;g.box(0,-.2-k*.035,1,0,L,.02,y,y+(scroll?.26:.1),scroll?paint:k%2?K.woodL:paint,paint);}}
+ return g.done();}
+
+/** A hanging paper lantern (origin = the hook): a cap, a ribbed round body in `paper` and a tassel. Returns the frame (paint batch)
+ *  and the paper (put it in a glowing mesh: lit(m, .42, 'lantern')); `centre` for a floor pool. ~40 + 50 triangles. */
+export function paperLantern(paper:string=K.red,opt:{r?:number;drop?:number}={}):{frame:Kit;paper:Kit;centre:P3}{const f=ps(),pp=ps(),r=opt.r??.16,d=opt.drop??.3,cy=-d-r*1.1;
+ f.beam([0,0,0],[0,-d+.02,0],.01,FURNITURE_INK);f.cyl(0,0,r*.55,r*.55,-d-.02,-d+.02,6,FURNITURE_INK,FURNITURE_INK);
+ const rows=[[-1.1,.55],[-.7,.92],[0,1],[.7,.92],[1.1,.55]];for(let k=0;k<rows.length-1;k++)pp.cyl(0,0,r*rows[k][1],r*rows[k+1][1],cy+rows[k][0]*r,cy+rows[k+1][0]*r,8,paper,k===rows.length-2?paper:undefined);
+ f.cyl(0,0,r*.55,r*.55,cy-r*1.14,cy-r*1.08,6,FURNITURE_INK);f.beam([0,cy-r*1.12,0],[0,cy-r*1.12-.14,0],.018,K.yellow);
+ return {frame:f.done(),paper:pp.done(),centre:[0,cy,0]};}
+
+// ------------------------------------------------------------------------------------------------ one-off pieces (stations, Nov 28)
+/** A football shirt hanging flat (origin = the top of the collar, facing +z): body, sleeves, a collar and a side panel in `trim`,
+ *  a two-piece number patch. For washing lines, shop fronts, a club's window. ~40 triangles. */
+export function hangingShirt(body:string,trim:string=K.white,s=1):Kit{const g=ps(),w=.26*s,h=.5*s,z=0,F=[0,0,9];
+ g.quad([-w,-.06*s,z],[w,-.06*s,z],[w,-h,z],[-w,-h,z],body,F);g.quad([-w,-.06*s,z-.004],[-w,-h,z-.004],[w,-h,z-.004],[w,-.06*s,z-.004],body,[0,0,-9]);
+ for(const e of [-1,1]){const a=[e*w,-.04*s,z],b=[e*(w+.17*s),-.13*s,z],c=[e*(w+.11*s),-.25*s,z],d=[e*w,-.2*s,z];g.quad(a,b,c,d,body,F);g.quad(a,d,c,b,body,[0,0,-9]);g.quad(b,[e*(w+.2*s),-.17*s,z+.002],[e*(w+.14*s),-.28*s,z+.002],c,trim,F);
+  g.quad([e*w*.92,-.08*s,z+.003],[e*w,-.08*s,z+.003],[e*w,-h+.02,z+.003],[e*w*.92,-h+.02,z+.003],trim,F);}
+ g.quad([-.09*s,0,z+.004],[.09*s,0,z+.004],[.05*s,-.08*s,z+.004],[-.05*s,-.08*s,z+.004],trim,F);
+ g.quad([-.07*s,-.2*s,z+.004],[.07*s,-.2*s,z+.004],[.07*s,-.36*s,z+.004],[-.07*s,-.36*s,z+.004],trim,F);
+ g.quad([-.02*s,-.22*s,z+.006],[.02*s,-.22*s,z+.006],[.02*s,-.34*s,z+.006],[-.02*s,-.34*s,z+.006],body,F);
+ return g.done();}
+/** A turnstile (stadium gate): a painted post with a ball top, a drum and three arms. ~110 triangles. */
+export function turnstile(paint:string=K.navy,arms:string=K.metal):Kit{const g=ps();
+ g.box(0,0,1,0,.17,.17,0,.95,paint,K.cream);g.box(0,0,1,0,.19,.19,0,.08,FURNITURE_INK,FURNITURE_INK);g.cyl(0,0,.06,.06,.95,1.05,6,FURNITURE_IRON);g.cyl(0,0,.08,.05,1.05,1.12,6,K.cream,K.cream);
+ const hub=[.0,.86,.2];g.cyl(hub[0],hub[2],.07,.07,.78,.94,8,arms,arms);for(let k=0;k<3;k++){const a=k*Math.PI*2/3+.3,y=.86+Math.sin(a)*.0;g.beam([0,y,.2],[Math.cos(a)*.5,y+Math.sin(a)*.3,.2+.12],.025,arms);}
+ g.box(0,.2,1,0,.14,.012,.5,.72,K.yellow,K.yellow);return g.done();}
+/** A fingerpost: a timber post, a cap, and arrow boards pointing different ways (`paints`, one per board). ~30 triangles a board. */
+export function fingerpost(paints:readonly string[],h=2.2):Kit{const g=ps();g.box(0,0,1,0,.055,.055,0,h,FURNITURE_TIMBER,FURNITURE_TIMBER_L);g.cyl(0,0,.09,.0,h,h+.12,4,K.cream);
+ paints.forEach((c,k)=>{const y=h-.2-k*.27,a=[.7,-.5,2.4,-2.2][k%4],dx=Math.cos(a),dz=Math.sin(a),L=.72,t=.016,P=(u:number,v:number,o:number)=>[dx*u-dz*o,y+v,dz*u+dx*o];
+  g.quad(P(.05,-.09,t),P(L,-.09,t),P(L+.12,0,t),P(L,.09,t),c,[-dz*-9,y,dx*-9]);g.tri(P(.05,-.09,t),P(L,.09,t),P(.05,.09,t),c,[-dz*-9,y,dx*-9]);
+  g.quad(P(.05,-.09,-t),P(L,-.09,-t),P(L+.12,0,-t),P(L,.09,-t),c,[-dz*9,y,dx*9]);g.tri(P(.05,-.09,-t),P(L,.09,-t),P(.05,.09,-t),c,[-dz*9,y,dx*9]);
+  g.quad(P(.12,-.02,t+.002),P(L-.05,-.02,t+.002),P(L-.05,.02,t+.002),P(.12,.02,t+.002),K.cream,[-dz*-9,y,dx*-9]);});
+ return g.done();}
+/** A mooring bollard with a coil of rope and a ship's bell on a little gallows (harbour stations). ~170 triangles. */
+export function bollardBell(paint:string=FURNITURE_INK,bell:string=K.yellow):Kit{const g=ps();
+ g.cyl(0,0,.17,.15,0,.42,8,paint);g.cyl(0,0,.22,.2,.42,.5,8,paint,paint);g.cyl(.0,0,.2,.2,.08,.13,10,K.rope);g.cyl(0,0,.21,.21,.16,.21,10,K.rope);
+ for(let k=0;k<3;k++){const r=.26+k*.05;g.cyl(.55,.05,r,r,.0,.04,12,K.rope);}
+ const gx=-.5;g.box(gx,0,1,0,.04,.04,0,1.35,FURNITURE_TIMBER,FURNITURE_TIMBER_L);g.beam([gx,1.3,0],[gx+.42,1.3,0],.03,FURNITURE_TIMBER);g.beam([gx+.38,1.3,0],[gx+.38,1.18,0],.008,FURNITURE_INK);
+ g.cyl(gx+.38,0,.06,.13,.96,1.18,8,bell,bell);g.cyl(gx+.38,0,.13,.14,.94,.97,8,K.terracottaD);g.beam([gx+.38,.96,0],[gx+.38,.86,0],.012,FURNITURE_INK);return g.done();}
+/** A stack of hostel luggage: a big suitcase on its side, a small one on top, a rolled mat and a backpack. Paints by seed. ~150 triangles. */
+export function luggagePile(seed:number):Kit{const g=ps(),c1=pick([K.teal,K.orange,K.navy,K.coral],seed,1),c2=pick([K.yellow,K.sea,K.pink,K.cream],seed,2),c3=pick([K.red,K.leaf,K.violet],seed,3);
+ g.box(0,0,1,0,.36,.16,0,.5,c1,c1);g.ring(0,0,1,0,.37,.165,.22,.27,FURNITURE_INK);g.beam([-.1,.5,0],[-.1,.56,0],.012,FURNITURE_INK);g.beam([.1,.5,0],[.1,.56,0],.012,FURNITURE_INK);g.beam([-.1,.56,0],[.1,.56,0],.015,FURNITURE_INK);
+ g.box(.05,.02,1,0,.22,.12,.5,.8,c2,c2);g.ring(.05,.02,1,0,.225,.125,.62,.66,K.cream);
+ g.box(.55,.05,1,0,.12,.1,0,.5,c3,c3);g.cyl(.55,.16,.09,.09,.08,.3,6,c3,c3);g.ring(.55,.05,1,0,.13,.11,.38,.42,FURNITURE_INK);
+ const mat=[-.62,.12,.05];g.beam([mat[0],mat[1],-.2],[mat[0],mat[1],.25],.11,K.sea);g.beam([mat[0],mat[1],-.21],[mat[0],mat[1],-.15],.115,K.cream);return g.done();}
+/** A branching coral in a pot (reef stations, gardens by the sea): stout zig-zag branches with round tips. ~200 triangles. */
+export function coralPot(seed:number,coral:string=K.pink,pot:string=K.sea):Kit{const g=ps();g.cyl(0,0,.28,.2,0,.3,9,pot);g.cyl(0,0,.3,.3,.27,.33,9,K.white);g.cyl(0,0,.25,.25,.3,.31,9,K.soil,K.soil);
+ for(let k=0;k<5;k++){const a=k*1.26+rnd(seed,k)*.6,l=.35+rnd(seed,k+9)*.35;let p=[Math.cos(a)*.06,.3,Math.sin(a)*.06];
+  for(let j=0;j<3;j++){const q=[p[0]+Math.cos(a+(j%2?.5:-.5))*l*.25,p[1]+l*.33,p[2]+Math.sin(a+(j%2?.5:-.5))*l*.25];g.beam(p,q,.045-j*.008,j===2?K.white:coral);p=q;}
+  g.cyl(p[0],p[2],.035,.05,p[1]-.02,p[1]+.05,5,coral,K.white);}
+ return g.done();}
