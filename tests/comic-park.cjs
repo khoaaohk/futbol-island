@@ -46,7 +46,10 @@ const base=path.resolve(__dirname,'..');
    const at=`${d.id}: ${kit} at ${x.toFixed(1)},${z.toFixed(1)}`;
    chk(x>=x0-.01&&x<=x1+.01&&z>=z0-.01&&z<=z1+.01,at+' is outside the place');
    const pond=d.id==='lily-pond',F=SI.SUMMIT_FENCE,inFence=(px,pz,m)=>Math.abs(px-SI.TERRACE.x)<F.halfX+m&&Math.abs(pz-SI.TERRACE.z)<F.halfZ+m;
-   if(!pond){chk(SI.onSummitIsle(x,z),at+' is off Summit Isle');chk(!inFence(x,z,.6),at+' is inside the pitch fence');chk(SI.summitTrailDistance(x,z)>2.3,at+' stands on a trail');}
+   const cay=d.id.startsWith('cay-'),Cy=cay?L('lib/town/coralCay.ts'):null,onCourt=(px,pz,m)=>Math.abs(px-Cy.BEACH_COURT.x)<Cy.BEACH_COURT.length/2+m&&Math.abs(pz-Cy.BEACH_COURT.z)<Cy.BEACH_COURT.width/2+m;
+   if(cay){chk(Cy.onCay(x,z),at+' is off Coral Cay');chk(!onCourt(x,z,1.5),at+' is on the beach court');chk(!Cy.HOSTEL_PATHS.some(([px,pz,w,dd])=>Math.abs(x-px)<w/2+.4&&Math.abs(z-pz)<dd/2+.4),at+' stands on a hostel path');
+    if(d.id==='cay-farm'){const F=Cy.FARM;chk(Math.abs(z-F.track.z)>F.track.w/2+.3,at+' stands on the farm track');chk(!(x>F.crops.x0-.5&&x<F.crops.x1+.5),at+' stands in the crops');}}
+   else if(!pond){chk(SI.onSummitIsle(x,z),at+' is off Summit Isle');chk(!inFence(x,z,.6),at+' is inside the pitch fence');chk(SI.summitTrailDistance(x,z)>2.3,at+' stands on a trail');}
    else if(WATER.has(kit)){chk(Lay.inPond(x,z),at+' is not on the water');chk(!Lay.onPondJetty(x,z,1.6),at+' is on the jetty');}
    else{chk(!Lay.inPond(x,z,Lay.POND_RIM),at+' is in the pond or on its rim');if(kit!=='pergola')chk(!Lay.onWalkPath(x,z,.2),at+' stands on a walk');}
    if(pond)chk(Math.hypot(x-stall.x,z-stall.z)>3,at+' crowds the fishing stall');
@@ -55,6 +58,7 @@ const base=path.resolve(__dirname,'..');
    for(const [dx,dz,w,dd] of p.solid||[]){const o={x:x+dx*c+dz*s,z:z-dx*s+dz*c,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)},r=Math.max(o.w,o.d)/2;
     if(pond){chk(!Lay.onWalkPath(o.x,o.z,Math.min(o.w,o.d)/2+.1),at+': a collider on a walk (a trail, the ring, the stair walk or the pond rim)');
      chk(!Lay.inPond(o.x,o.z,Lay.POND_RIM+.2),at+': a collider in the water or on the rim');chk(!near(o.x,o.z,4.6+r),at+': a collider by the Island Line');}
+    else if(d.id.startsWith('cay-')){}/* Coral Cay: the shipped-prop check below */
     else{chk(SI.summitTrailDistance(o.x,o.z)>1.7+.5+r,at+': a collider on a trail');chk(!inFence(o.x,o.z,r+.9),at+': a collider in the walkway round the fence');chk(SI.summitSlope(o.x,o.z)<.4,at+': a collider on a steep slope');}/* the Island Line runs in a tunnel 50 m under the summit */
     chk(!hit(o,bare,.25),at+': a collider on a shipped prop (bench, tree, lamp, sign, stair wall)');
     if(Math.max(w,dd)>.9)boxes.push([o,kit,ri]);}}

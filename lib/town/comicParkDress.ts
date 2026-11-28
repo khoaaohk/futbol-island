@@ -52,6 +52,8 @@ export const PARK_KITS={
  finger:(_s:number,a?:number):Prop=>({body:fingerpost([[C.red,C.cream,C.iron],[C.teal,C.yellow,C.cream],[C.navy,C.cream,C.red]][(a??0)%3],2.3),solid:[[0,0,.3,.3]]}),
  sname:(s:number)=>K.parkBoard(s,'summit',2.6,.5,true,'#294f43'),
  tmap:(s:number)=>K.parkBoard(s,'trail',1.6,.6,true,'#294f43'),
+ cname:(s:number)=>K.parkBoard(s,'cay',2.6,.5,true,C.navy),crules:(s:number)=>K.parkBoard(s,'cayRules',1.1,1.1,true,C.navy),
+ fname:(s:number)=>K.parkBoard(s,'farm',2.6,.5,true,C.woodD),frules:(s:number)=>K.parkBoard(s,'farmRules',1.1,1.1,true,C.woodD),
  // shared: bench a = kind, b = paint
  bench:(_s:number,a?:number,b?:number):Prop=>({body:streetBench(BENCHES[(a??0)%4],{paint:[C.wood,C.iron,C.cream,C.teal][(b??0)%4],iron:C.ironD}),solid:[[0,0,1.8,.6]]}),
 } as const;
@@ -61,7 +63,7 @@ export type ParkRow=readonly [kit:ParkKitName,x:number,z:number,yaw?:number,a?:n
 /** Density tiers (0 = bare, 1 = everything): the identity first (name board, bandstand, arch, map, rules, willow, lamps, football). */
 export const PARK_TIER:Record<ParkKitName,number>={name:.15,band:.15,pergola:.15,map:.15,rules:.15,lamp:.15,rebound:.15,stumps:.15,jumpers:.3,
  tree:.3,cones:.3,drill:.3,ssg:.3,keepy:.3,duckhouse:.3,fountain:.3,bugs:.3,sundial:.3,ptable:.3,bed:.3,
- topo:.15,sname:.15,cairn:.3,finger:.3,alpine:.45,ducks:.45,kite:.45,blanket:.45,bench:.45,hedge:.45,shrub:.45,birdbox:.45,lily:.45,reeds:.45,stones:.6,swim:.6,tmap:.15};
+ topo:.15,sname:.15,cairn:.3,finger:.3,alpine:.45,ducks:.45,kite:.45,blanket:.45,bench:.45,hedge:.45,shrub:.45,birdbox:.45,lily:.45,reeds:.45,stones:.6,swim:.6,tmap:.15,cname:.15,crules:.15,fname:.15,frules:.15};
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const PARK_FAR_FADE:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['ducks','swim','blanket','cones','jumpers','stones','birdbox','lily','reeds','fountain','sundial','shrub','kite']);
 /** Out of the shadow pass: flat pieces (pads, stones, blankets), thin blades and strings, things sitting on the water. */
@@ -89,6 +91,8 @@ export const PARK_WORDS={
  keepy:{head:'KEEPY-UPPY CIRCLE',lines:['Laces, thigh, head','Soft touches, ball low','Beat your best:','10 · 25 · 50!']},
  summit:'SUMMIT ISLE · 50 m',
  trail:{head:'SUMMIT TRAIL · 50 m UP',foot:'Warm up first, like before kick-off'},
+ cay:'CAY CUP SANDS',cayRules:{head:'TOURNAMENT DAY',lines:['Warm up on the sand','Subs wait behind the line','Water at every break','Shake hands with the hosts','Swap shirts at full time']},
+ farm:'CORAL CAY FARM · FRUIT FOR THE TEAM',farmRules:{head:'FARM RULES',lines:['Close the gate behind you','Walk round the crops','Fruit at half-time, not sweets','Water the beds, then the players','Tidy tools like a kit bag']},
  topo:{head:'WHAT CAN YOU SEE?',foot:'Look up before you pass!',marks:[['CORAL CAY',612,-160],['EAST JETTY',343,68],['FERRY DOCK',224,202],['STADIUM',-205,-30]] as const},
  rebound:'REBOUND WALL · PASS · CONTROL · PASS',bugs:'BUG HOTEL',duck:'DUCK HOUSE',band:'BANDSTAND',water:'WATER BREAK',sundial:'TIME FOR A KICK-ABOUT',
 } as const;
@@ -154,7 +158,26 @@ export const SUMMIT_TRAIL:ParkDef={id:'summit-trail',density:.5,box:[596,722,14,
   T_('cairn',1,144,1,4.6,1.4),T_('finger',1,162,1,3.4,2),T_('alpine',1,156,-1,3.6,1),
  ]};
 void TERRACE;
-export const COMIC_PARKS:readonly ParkDef[]=[LILY_POND,SUMMIT_TOP,SUMMIT_TRAIL];
+/** Coral Cay beyond the café cove (coverage pass, Nov 28). The beach-soccer court's sand strip (court x 662-698, z -174.5..-147.5; the
+ *  sand runs south to z -133): CAY CUP SANDS board, TOURNAMENT DAY rules (the court's stand and subs' benches are shipped), a water break, a warm-up cone lane, two lamps.
+ *  The hostel yard and the zipline's landing: a bench by the landing (the queue waits here), flower beds and a bird box by the paths. */
+export const CAY_SANDS:ParkDef={id:'cay-sands',density:.6,box:[540,705,-150,-100],
+ rows:[
+  ['cname',680,-135.6,0],['crules',695.6,-138.6,0],['fountain',700.4,-140.6,-P/2],['cones',665,-140,P/2,5,6],
+  ['lamp',662.4,-137.4,0],['lamp',697.6,-137.4,0],
+  ['bench',568.6,-123.4,P/2,0,0],['bed',546.2,-110.6,0,4,2.4],['bed',590,-102.8,0,0,2],['birdbox',552.6,-104.4,.6,2.4],['shrub',589.6,-116.2,0,0,1],
+ ]};
+/** The Coral Cay farm (coverage pass, Nov 28): its barn, stand, windmill, tank and scarecrow are the shipped ones; the kit adds the
+ *  FARM RULES board at the west gate, a name board outside the south gate, benches on the track, sunflower beds between the crop
+ *  blocks, bird boxes, a water break and lamps. Crops, jobs and pickables unchanged. NOT from the kits (none exists): hay bales,
+ *  a coop with hens, a water butt, produce crates (see ROLLOUT-1.md). */
+export const CAY_FARM:ParkDef={id:'cay-farm',density:.6,box:[592,690,-130,-84],
+ rows:[
+  ['fname',614.6,-86.6,0],['frules',600.2,-115.4,P/2],['bench',646.5,-114,0,3,0],['bench',614.6,-109.2,P,3,0],
+  ['bed',646.4,-105.8,0,3,2.2],['bed',669,-105.8,0,3,1.8],['birdbox',687.6,-121,-P/2,2.4],['birdbox',599,-126.6,P/2,2.2],['fountain',618.6,-114.2,P/2],
+  ['lamp',600.4,-108,0],['lamp',650.4,-114.2,0],['shrub',599.6,-91.4,0,1,1],['shrub',684.8,-126.4,0,2,1],
+ ]};
+export const COMIC_PARKS:readonly ParkDef[]=[LILY_POND,SUMMIT_TOP,SUMMIT_TRAIL,CAY_SANDS,CAY_FARM];
 
 /** Draws the park signs atlas (our own wording; the boards teach). Canvas calls kept to the plain 2D set. */
 export function drawParkSigns(ctx:CanvasRenderingContext2D){const A=K.PARK_ATLAS,W=PARK_WORDS,GREEN=C.iron,CREAM='#fdfaf0',GOLD='#f4cc4c',INK='#2c2433',RED='#cf4a3e',BLUE='#4d9fd0',LEAF='#6fae5e';
@@ -196,6 +219,8 @@ export function drawParkSigns(ctx:CanvasRenderingContext2D){const A=K.PARK_ATLAS
  {const [x,y,w,h]=A.trail;ground(A.trail,'#294f43',GOLD);text(W.trail.head,x+w/2,y+24,w-24,18,CREAM,ital);text(W.trail.foot,x+w/2,y+h-16,w-24,12,GOLD,sans);
   ctx.strokeStyle=CREAM;ctx.lineWidth=3;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(x+30,y+h-32);ctx.lineTo(x+80,y+44);ctx.lineTo(x+130,y+h-38);ctx.lineTo(x+180,y+42);ctx.lineTo(x+226,y+50);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle=RED;ctx.beginPath();ctx.arc(x+30,y+h-32,5,0,7);ctx.fill();ball(x+226,y+50,7);}
+ for(const [r,t,bg,rim] of [[A.cay,W.cay,C.navy,GOLD],[A.farm,W.farm,'#6b4a2f',GOLD]] as const){const [x,y,w,h]=r;ground(r,bg,rim);text(t,x+w/2,y+h/2+2,w-60,40,CREAM,ital);void h;}
+ listBoard(A.cayRules,W.cayRules,CREAM,'#27446a',C.navy);listBoard(A.farmRules,W.farmRules,'#f3e6c4',INK,'#6b4a2f');
  {const [x,y,w,h]=A.sundial;ground(A.sundial,'#c9a94a');text(W.sundial,x+w/2,y+h/2,w-20,22,INK,ital);ball(x+18,y+h/2,10);void h;}
 }
 
