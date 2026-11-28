@@ -5,7 +5,7 @@
 // - the look's target: no MSAA with the phone edge smoother, 4x otherwise; ONE target, ONE full-screen triangle, the scene drawn once;
 // - the composite's texture reads per pixel: 5 depth + 1 colour (+ 6 for the smoother on phones); the far blur's 8 reads sit behind
 //   uDof, which a room sets to 0, and the depth softness (uSoft) is 0 indoors;
-// - both rooms (Konbini, Museum) build their renderer through comicRoomCanvasAntialias(); the Arcade room must do the same.
+// - the three rooms (Konbini, Museum, Arcade) build their renderer through comicRoomCanvasAntialias().
 // usage: node tests/comic-room-cost.cjs
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f),'utf8');
@@ -35,7 +35,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
   assert.match(f,/if\(uDof>0\.&&fw>\.02\)/,'the far blur stays behind uDof');}
  assert.match(look,/uSoft:\{value:0\},uDof:\{value:0\}/,'no depth softness and no far blur indoors');
  // 4. both rooms build their renderer through the switch
- for(const f of ['lib/konbini/konbiniScene.ts','lib/museum/museumScene.ts']){const s=read(f);
+ for(const f of ['lib/konbini/konbiniScene.ts','lib/museum/museumScene.ts','lib/arcade/arcadeRoomScene.ts']){const s=read(f);
   assert.match(s,/new T\.WebGLRenderer\(\{canvas,antialias:comicRoomCanvasAntialias\(\),powerPreference:'low-power'\}\)/,f+': renderer antialias from comicRoomCanvasAntialias()');
   assert.equal(count(s,/installComicRoomLook\(renderer\)/g),1,f+': the room look installed once');}
  console.log('comic room cost: ok (canvas MSAA off under the look; target 0 / 4 samples; 1 target, 1 triangle; reads 6 desktop / 12 phone per pixel)');
