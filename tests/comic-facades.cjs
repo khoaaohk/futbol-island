@@ -29,6 +29,8 @@ const base=path.resolve(__dirname,'..');
  const BUDGET={far:4200,near:11000};const table=[];
  assert.ok(D.BAKERY_ROW.length>=3,'the hero street has at least three buildings');
  for(const k in PIN)assert.deepEqual(SHELLS[k],PIN[k],k+': the shell the first pass was built on');
+ // small separate-code houses (keeper's hut, Coral Cay homes): no town building record; their shell is their own footprint (SMALL_BUILDINGS)
+ for(const b of D.SMALL_BUILDINGS){assert.ok(!SHELLS[b.label],b.label+': not a town building record');SHELLS[b.label]=[b.x,b.z,b.w,b.d,b.h,0];}
  for(const def of D.ALL_FACADES){assert.ok(SHELLS[def.label],def.label+': a building of the town');before[def.label]=count(SHELLS[def.label]);}
  // the colour rule: chroma = (max - min) of sRGB; a colour is neutral when it is on the kit's list or nearly grey
  const hsv=hex=>{const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),mx=Math.max(...c),mn=Math.min(...c),ch=mx-mn;let hue=0;if(ch>0)hue=mx===c[0]?((c[1]-c[2])/ch+6)%6:mx===c[1]?(c[2]-c[0])/ch+2:(c[0]-c[1])/ch+4;return {ch,hue:hue*60};};
@@ -121,6 +123,10 @@ const base=path.resolve(__dirname,'..');
  const R=L('lib/town/rooftopTravel.ts'),TL=L('lib/town/trainLayout.ts'),RR=L('lib/town/rideRamps.ts');
  const rt=R.createRooftopTravel([...world.buildings,...world.walkSurfaces],world.obstacles,{x:0,z:0},world.roofObstacles,(x,z)=>TL.trainWalkHeight(x,z),world.landingExclusions,world.canopies);
  for(const def of D.ALL_FACADES){const [x,z,w,d,h,radius]=SHELLS[def.label],b=world.buildings.find(q=>q.name===def.label),p0=plain.world.buildings.find(q=>q.name===def.label);
+  if(D.COMIC_SMALL.has(def.label)){// a small separate-code house: still no town record, its own colliders kept, its roof under a no-landing strip
+   assert.ok(!b&&!p0,def.label+': no town building record in either look');const ob=q=>q.obstacles.filter(o=>Math.abs(o.x-x)<Math.max(w,d)/2+1.5&&Math.abs(o.z-z)<Math.max(w,d)/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();
+   {const was=new Set(ob(plain.world)),now=ob(world);assert.ok([...was].every(k=>now.includes(k)),def.label+': ground colliders kept '+JSON.stringify([...was].filter(k=>!now.includes(k))));}const me=placed.find(q=>q.label===def.label);assert.ok(me&&me.masses.length,def.label+': placed with its roof');
+   for(const m of me.masses)assert.ok(world.roofObstacles.some(o=>o.noLanding&&Math.abs(o.x-m.x)<o.w/2&&Math.abs(o.z-m.z)<o.d/2&&o.top>=m.top-.02),`${def.label} ${m.kind}: under a no-landing strip (top ${m.top.toFixed(2)})`);continue;}
   assert.equal(JSON.stringify([b.x,b.z,b.w,b.d,b.height,b.cornerRadius]),JSON.stringify([p0.x,p0.z,p0.w,p0.d,p0.height,p0.cornerRadius]),def.label+': the building record is the shipped one');
   assert.ok(Math.abs(b.height-(h+.23))<1e-3&&b.x===x&&b.z===z&&(b.cornerRadius||0)===radius,def.label+': shell as the test expects');
   const ob=q=>q.obstacles.filter(o=>Math.abs(o.x-x)<w/2+1.5&&Math.abs(o.z-z)<d/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();

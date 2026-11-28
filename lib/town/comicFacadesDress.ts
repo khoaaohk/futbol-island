@@ -14,6 +14,8 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {COMIC_PAINT,seedAt,type Kit} from './comicProps';
 import {comicFacade,facadePaint,Fac,windowPiece,awning,downpipe,vent,standOff,STANDOFF,PANE_SOURCE,PANE_NIGHT,type Side,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
+import {KEEPER_HUT} from './eastPier';
+import {CAY_HOMES} from './coralCay';
 
 const K=COMIC_PAINT,LANE=[.2,5.2] as const;
 const HANG:Record<ShopKind,HangKind|'none'>={bakery:'bun',boots:'boot',fish:'fish',kit:'ball',cafe:'cup',books:'book',grocer:'ball',none:'none'};
@@ -131,10 +133,32 @@ export const CORAL_CAY:readonly FacadeDef[]=[
   masses:[{x0:-8.4,x1:2.4,z0:-4.9,z1:3.6,h:3.9,roof:'gable',axis:'x'}],
   rows:[{h:3.75,win:[]},{h:3.41,win:['shut','french+balc','shut','french+balc','shut','french+balc'],ww:.95}]}),
 ];
+/** Coverage pass (Nov 28): the small separate-code houses. Coral Cay homes (the four walled ones; the two thatch huts stay organic):
+ *  each keeps its own colour family (mint, peach, butter, pink -> sage, clay, butter, blush), a closed gabled tile roof on the whole
+ *  footprint, the porch, deck, stilts and garden of coralCayWorld.ts. Names teach a position each. */
+const HOME=(label:string,name:string,sub:string,wall:WallTone,accent:Accent,roof:RoofTone,axis:'x'|'z',parapet:FacadeDef['parapet'],w:number,d:number):FacadeDef=>
+ B(label,name,sub,wall,accent,roof,'none','shut','flat',{parapet,clutter:false,masses:[{x0:-w/2+.15,x1:w/2-.15,z0:-d/2+.15,z1:d/2-.15,h:axis==='x'?1.6:1.75,roof:'gable',axis}]});
+export const CAY_HOMES_DEFS:readonly FacadeDef[]=[
+ HOME('CAY HOME 1','THE SWEEPER\'S HOUSE','SWEEPER · TIDIES UP BEHIND THE BACK LINE','sage','teal','tile','x','none',5.4,4.6),
+ HOME('CAY HOME 2','THE WING-BACK\'S HOUSE','WING-BACK · UP AND DOWN THE TOUCHLINE','clay','olive','moss','z','plain',4.8,4.2),
+ HOME('CAY HOME 3','THE TARGET MAN\'S HOUSE','CENTRE FORWARD · HOLD IT UP, BRING OTHERS IN','butter','slate','tile','x','none',5.4,4.6),
+ HOME('CAY HOME 5','THE ANCHOR\'S HOUSE','HOLDING MIDFIELDER · SCREEN THE BACK FOUR','blush','rose','zinc','z','plain',5.4,4.6),
+];
+/** The lighthouse keeper's hut at the foot of the East Jetty lighthouse: whitewash, brick red (the tower's bands), a tiled gable. */
+export const OUTPOSTS:readonly FacadeDef[]=[
+ B('KEEPER\'S HUT','THE LAMP KEEPER','KEEP YOUR HEAD UP: SEE THE WHOLE PITCH','white','brick','tile','none','sash','flat',{parapet:'none',clutter:false,masses:[{x0:-1.45,x1:1.45,z0:-1.05,z1:1.05,h:1.5,roof:'gable',axis:'x'}]}),
+];
+/** Where each small building stands (world), in its own frame (w along its front), on its floor, turned to face its door. */
+export const SMALL_BUILDINGS:readonly SmallBuilding[]=[
+ ...[0,1,2,4].map(i=>{const h=CAY_HOMES[i],stilt=h.style==='stilt';return {label:'CAY HOME '+(i+1),x:h.x,z:h.z,w:stilt?4.8:5.4,d:stilt?4.2:4.6,h:2.5,floor:(stilt?1.2:.35)+.1,yaw:0 as const};}),
+ {label:'KEEPER\'S HUT',x:KEEPER_HUT.x,z:KEEPER_HUT.z,w:KEEPER_HUT.d,d:KEEPER_HUT.w,h:KEEPER_HUT.h,floor:0,yaw:1},
+];
+export const COMIC_SMALL:ReadonlyMap<string,SmallBuilding>=new Map(SMALL_BUILDINGS.map(b=>[b.label,b]));
 /** Every dressed street. Add a street = add a list here; a building's place on the atlas is its place in this order. */
 export const FACADE_STREETS:readonly {id:string;name:string;defs:readonly FacadeDef[]}[]=[{id:'bakery-row',name:'Bakery Row',defs:BAKERY_ROW},{id:'palm-street',name:'Palm Street',defs:PALM_STREET},{id:'stadium-road',name:'Stadium Road',defs:STADIUM_ROAD},
  {id:'old-town-lane',name:'Old Town Lane',defs:OLD_TOWN_LANE},{id:'market-street',name:'Market Street',defs:MARKET_STREET},{id:'square-park',name:'Town Square corner and the park',defs:SQUARE_AND_PARK},{id:'beach-front',name:'Beach fronts',defs:BEACH_FRONT},{id:'club-grounds',name:'Club Grounds',defs:CLUB_GROUNDS},
- {id:'eleven-park',name:'Eleven Park school blocks',defs:ELEVEN_PARK},{id:'island-high',name:'Island High School',defs:ISLAND_HIGH},{id:'town-landmarks',name:'Town landmarks',defs:TOWN_LANDMARKS},{id:'coral-cay',name:'Coral Cay',defs:CORAL_CAY}];
+ {id:'eleven-park',name:'Eleven Park school blocks',defs:ELEVEN_PARK},{id:'island-high',name:'Island High School',defs:ISLAND_HIGH},{id:'town-landmarks',name:'Town landmarks',defs:TOWN_LANDMARKS},{id:'coral-cay',name:'Coral Cay',defs:CORAL_CAY},
+ {id:'cay-homes',name:'Coral Cay homes',defs:CAY_HOMES_DEFS},{id:'outposts',name:'Outposts (keeper\'s hut)',defs:OUTPOSTS}];
 export const ALL_FACADES:readonly FacadeDef[]=FACADE_STREETS.flatMap(s=>s.defs);
 export const COMIC_FACADES:ReadonlyMap<string,{def:FacadeDef;street:number;slot:number}>=new Map(FACADE_STREETS.flatMap((s,i)=>s.defs.map(def=>[def.label,{def,street:i,slot:ALL_FACADES.indexOf(def)}] as const)));
 
@@ -185,6 +209,31 @@ export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:nu
  // extra storeys and solid roof furniture: NOT skipped, so world.ts's roof scan makes each a roof obstacle (landable on its level top)
  const masses=B.masses.map(m=>{place(m.kit,o.x+(m.x0+m.x1)/2,m.y0,o.z+(m.z0+m.z1)/2);return {x:o.x+(m.x0+m.x1)/2,z:o.z+(m.z0+m.z1)/2,w:m.x1-m.x0,d:m.z1-m.z0,floor:lift+m.y0,top:lift+m.top,kind:m.kind,...(m.roof?{roof:{...m.roof,eave:lift+m.roof.eave}}:{})};});
  const r={label:def.label,slot,tris:B.tris,masses,signs:B.signs.length,spots:B.spots.length};deferred.push({anchor,ox:o.x,oz:o.z,lift,fine,near:[o.x,lift+o.h*.5,o.z+o.d/2],signs:B.signs,spots:B.spots,rec:r});return r;}
+// ------------------------------------------------------------------------------------------------------- small buildings (coverage)
+// Separate-code small buildings that had a box body and loose roof slabs (the lighthouse keeper's hut, the six Coral Cay homes, the
+// Summit kiosk...): the full kit on their own footprint, turned to face their door (yaw in quarter turns), standing on their own floor
+// (a deck, stilts). Their builders keep the collider, the porch / deck and every gameplay piece; nothing is recorded as a town building
+// (the minimap and the roof-landing records are unchanged); the roof is a no-landing strip (the old bodies were not landable either).
+export type SmallBuilding={label:string;/** world centre of the footprint */x:number;z:number;/** the BUILDING frame (w along its front) */w:number;d:number;h:number;/** floor height (deck, stilts) */floor:number;/** quarter turns: the front faces +z turned by yaw */yaw:0|1|2|3};
+export function placeComicSmall(t:FacadeTools,def:FacadeDef,slot:number,o:SmallBuilding):FacadePlaced{
+ const B=comicFacade(def,{w:o.w,d:o.d,h:o.h,radius:0,seed:seedAt(o.x,o.z),slot}),a=o.yaw*Math.PI/2,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a)),turn=!!(o.yaw&1);
+ const R=(x:number,z:number)=>[x*c+z*s,-x*s+z*c] as const;// three.js rotateY(a)
+ const put=(g:T.BufferGeometry,col:string,x:number,y:number,z:number)=>{if(o.yaw)g.rotateY(a);return t.put(g,col,o.x+x,o.floor+y,o.z+z);};
+ let lift=0,anchor=null as unknown as T.Mesh;
+ B.shell.forEach((p,i)=>{const m=put(p.g,p.c,0,0,0);m.userData.skipRoofObstacle=true;if(!i){lift=m.position.y;anchor=m;}});
+ const place=(k:Kit|null,x=0,y=0,z=0)=>{if(!k)return null;const m=put(k.geometry,'#ffffff',x,y,z);m.userData.vertexTint=k.tint;return m;};
+ const mid=place(B.mid);if(mid)mid.userData.skipRoofObstacle=true;const fine=place(B.fine);if(fine)fine.userData.skipRoofObstacle=true;
+ const lit=place(B.lit);if(lit){lit.userData.skipRoofObstacle=true;t.lit(lit,1+DUSK_LIT,true);}
+ if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=put(B.pane.geometry,PANE_SOURCE,0,0,0);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;}
+ const paneN=place(B.paneN);if(paneN){paneN.userData.skipRoofObstacle=true;t.lit(paneN,PANE_NIGHT,true);}
+ const masses=B.masses.map(m=>{const [cx,cz]=R((m.x0+m.x1)/2,(m.z0+m.z1)/2);place(m.kit,cx,m.y0,cz);const w=m.x1-m.x0,d=m.z1-m.z0;
+  return {x:o.x+cx,z:o.z+cz,w:turn?d:w,d:turn?w:d,floor:lift+m.y0,top:lift+m.top,kind:m.kind,...(m.roof?{roof:{...m.roof,ridge:(turn?(m.roof.ridge==='x'?'z':'x'):m.roof.ridge) as 'x'|'z',eave:lift+m.roof.eave}}:{})};});
+ // not a town building, so its roof is no roof obstacle (as the old box and slabs): a no-landing strip over the whole house, so a parachute
+ // or jetpack landing is moved beside it instead of sinking into the roof
+ const top=Math.max(o.h+.25,...B.masses.map(m=>m.top)),fw=turn?o.d:o.w,fd=turn?o.w:o.d;anchor.userData.noLanding=[[0,0,fw+.6,fd+.6,0,top]];
+ const signs=B.signs.map(q=>{const [x,z]=R(q.x,q.z);return {...q,x,z,yaw:q.yaw+a};});
+ const r={label:def.label,slot,tris:B.tris,masses,signs:B.signs.length,spots:B.spots.length};
+ deferred.push({anchor,ox:o.x,oz:o.z,lift,fine,near:[o.x,lift+o.h*.5,o.z],signs,spots:[],rec:r});return r;}
 // ------------------------------------------------------------------------------------------------------------- wall dress (light)
 // Landmarks with a front of their own (the Konbini, the Kit Shop, the History Museum, the Half-Time Café, Rooftop Knockout: glazed
 // fronts, signs, doors, stairs and roof courts built by their own code) keep their builders; their BLANK side and back walls get the
@@ -205,7 +254,13 @@ export const WALL_DRESS:readonly WallDress[]=[
  // the café: the low south block (d 40, h 9) and the tall north wing over its north half (to 18 m); x along the west wall runs south (+) to north (-)
  {label:'HALF-TIME CAFÉ',wall:'clay',accent:'olive',faces:[{side:'left',rows:[{y:6.2,h:1.7,w:1.1,xs:[12,8.7,1.65,-1.65,-8.7,-12]},{y:10.2,h:1.7,w:1.1,xs:[-8.7,-12]}]},
   {side:'back',rows:[{y:1.4,h:1.6,w:1.1},{y:6.2,h:1.7,w:1.1},{y:10.5,h:1.7,w:1.1},{y:14.2,h:1.7,w:1.1}],gap:3.2,inset:4.4,door:0},
-  {side:'front',rows:[],awning:{x0:-4.9,x1:4.9,y:2.72,stripes:8}}]},
+  // the south front: one row between the awning and the COFFEE, CLUBS & CONVERSATION board (building() skips its old panes / balconies)
+  {side:'front',rows:[{y:3.2,h:1.35,w:1,xs:[-3.7,-1.25,1.25,3.7]}],inset:4.4,awning:{x0:-4.9,x1:4.9,y:2.72,stripes:8}},
+  // the east (stair) side: x runs north (+) to south (-); the north wing's three storeys, and the low block's upper storey where the
+  // stair has dropped below it (the flight runs z 70 -> 84 = x -3.5 -> -17.5, a solid block under each step)
+  {side:'right',rows:[{y:1.4,h:1.6,w:1.1,xs:[15,11.5,8,4.5,1.2]},{y:6.2,h:1.7,w:1.1,xs:[15,11.5,8,4.5,1.2,-11,-14.6]},{y:10.5,h:1.7,w:1.1,xs:[15,11.5,8,4.5,1.2]},{y:14.2,h:1.7,w:1.1,xs:[15,11.5,8,4.5,1.2]}],bands:[]}]},
+ // the tall north wing's south face over the terrace: windows either side of the glazed double door and over the CAFE TERRACE board
+ {label:'HALF-TIME CAFÉ NORTH WING',wall:'clay',accent:'olive',faces:[{side:'front',rows:[{y:10.3,h:1.7,w:1,xs:[-4.5,4.5]},{y:14.6,h:1.6,w:1,xs:[-4.5,-1.5,1.5,4.5]}]}]},
 ];
 export const COMIC_WALLS:ReadonlyMap<string,WallDress>=new Map(WALL_DRESS.map(d=>[d.label,d]));
 /** The wall dress of one landmark as kit layers, in the building's frame (footprint w x d centred on 0, 0; walls from y 0). */

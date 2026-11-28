@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,placeComicFacade,placeComicWalls,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -333,8 +333,10 @@ export function* buildTownSteps(scene: T.Scene) {
     if(!knockout){const deck=rounded?roundedBlock(w-.9,.02,d-.9,Math.max(.1,radius-.45),roofDeckColour(roofPaint),x,h+.195,z):box(w-.9,.02,d-.9,roofDeckColour(roofPaint),x,h+.205,z);deck.userData.skipRoofObstacle=true;}
     obstacles.push({x,z,w,d,...(rounded?{cornerRadius:radius}:{})});
     const floors=Math.min(label==='HALF-TIME CAFÉ'?2:4,Math.floor(h/2.5)),columns=Math.max(2,Math.min(6,Math.floor(front/2)));
+    const dressedFront=comicOn()&&facadesOn()&&!!COMIC_WALLS.get(label)?.faces.some(q=>q.side==='front'&&q.rows.length);// comic look: the wall dress draws the front's windows
     for(let floor=0;floor<floors;floor++)for(let col=0;col<columns;col++){
       const xx=x-front/2+(col+.5)*front/columns, yy=1.35+floor*2.45;
+      if(dressedFront)continue;
       // The knockout stair occupies the western 21 m of this facade.
       if(knockout&&(floor===0||xx<x+w/2-5))continue;
       // Arcade: keep the wall above the double door clear of windows/balconies.
@@ -369,6 +371,8 @@ export function* buildTownSteps(scene: T.Scene) {
   // corners and one of the curated shapes. Same data as the box recipe: footprint, obstacle, height and roof furniture boxes.
   const pickShape=createShapePicker();
   // Comic look: landmarks that keep their own front get the kit's windows on their blank side and back walls (comicFacadesDress.ts WALL_DRESS).
+  // Comic look: small separate-code houses (keeper's hut, Coral Cay homes) wear the full kit on their own footprint (comicFacadesDress.ts SMALL_BUILDINGS)
+  const comicSmallOf=(label:string)=>{if(!comicOn()||!facadesOn())return;const b=COMIC_SMALL.get(label),f=COMIC_FACADES.get(label);if(b&&f)try{placeComicSmall({put,lit,town,textures,materials,nightSigns},f.def,f.slot,b);}catch(error){console.error('Comic small building failed to build: '+label,error);}};
   const comicWallsFor=(label:string,x:number,z:number,w:number,d:number,h:number)=>{if(!comicOn()||!facadesOn())return;const dress=COMIC_WALLS.get(label);if(dress)try{placeComicWalls({put,lit,town,textures,materials,nightSigns},dress,{x,z,w,d,h});}catch(error){console.error('Comic walls failed to build: '+label,error);}};
   const comicWallsOf=(name:string)=>{const b=buildings.find(q=>q.name===name);if(b)comicWallsFor(name,b.x,b.z,b.w,b.d,b.height-.23);};
   function house(x:number,z:number,w:number,d:number,h:number,label:string,index:number){anchored(x,z,()=>houseParts(x,z,w,d,h,label,index));}
@@ -397,7 +401,7 @@ export function* buildTownSteps(scene: T.Scene) {
       roundedBlock(w+.45,.23,20.5,4.2,'#eddfbb',x,17.965,northZ);
       buildings.push({x,z:northZ,w,d:20,height:18.23,name:'HALF-TIME CAFÉ NORTH WING',cornerRadius:4});
       obstacles.push({x,z:northZ,w,d:20,cornerRadius:4});
-      comicWallsFor(label,x,z,w,d,18);
+      comicWallsFor(label,x,z,w,d,18);comicWallsFor('HALF-TIME CAFÉ NORTH WING',x,northZ,w,20,18);
       return;
     }
     building(x,z,w,d,h,scheme?.wall??warm[index%warm.length],label,index%3?'#bd7657':'#477c6a',scheme);
@@ -1640,12 +1644,12 @@ export function* buildTownSteps(scene: T.Scene) {
 
   buildEastCoast({box,put,obstacles,prop});
   // East Jetty (eastPierWorld.ts): static pieces join the same batches; its lamps join the night pools below.
-  const eastPier=buildEastPier({box,cylinder,put,sign,obstacles,assets,prop});destinations.push(eastPier.destination);
+  const eastPier=buildEastPier({box,cylinder,put,sign,obstacles,assets,prop});destinations.push(eastPier.destination);comicSmallOf('KEEPER\'S HUT');
   // Coral Cay, its causeway and the two sandbar stops (lib/town/coralCayWorld.ts). Built before the batching pass below,
   // so it shares the same 50 m spatial paint batches; its lamps join the night pools after the lamp placement pass.
   yield;
   CAY_ARCH_LANTERNS.length=0;STATION_LANTERNS.length=0;// filled by the builds below (polish Nov 27: lantern night glows)
-  const coralCay=buildCoralCay({box,cylinder,put,line,sign,palm,house,table,planter,path,districtSign,obstacles,buildings,assets,surfaceAreas,prop});comicWallsOf('CORAL CAY KONBINI');
+  const coralCay=buildCoralCay({box,cylinder,put,line,sign,palm,house,table,planter,path,districtSign,obstacles,buildings,assets,surfaceAreas,prop});comicWallsOf('CORAL CAY KONBINI');for(const n of [1,2,3,5])comicSmallOf('CAY HOME '+n);
   // Café by the Sea + butterfly garden on the cay's east point (seasideCafeWorld.ts, Nov 24 2026): batched; one signs-atlas draw.
   // 'fi-no-cafe' (localStorage '1'): build without the café's scenery, for the gfx-budget before column (GFX_NO_CAFE=1) only.
   const noCafe=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-cafe')==='1';}catch{return false;}})();
