@@ -1,0 +1,84 @@
+/**
+ * Street bunting by data (comic look, Nov 28 2026; owner, on Stadium Road by the 7v7 pitch: "add more of the string flags up more
+ * along the street. they also need to be moving with the wind. not all the same. it has to be random and realistic").
+ *
+ * A street gets lines by adding rows to STREET_BUNTING: each line is two anchor points (wall hooks, a lamp-post top, a pole), a sag,
+ * the flag shapes it mixes, a flag size and spacing, and its paints. `buntingKit` turns one line into ONE painted Kit (a cord, two
+ * hooks, two-sided flags) that goes into the chunk's shared paint batch like every comic prop: no draw call, material or texture.
+ * Every flag is its own piece of cloth for the cloth wind (lib/graphics/clothWind.ts): it swings and flutters on its own seed while
+ * the cord sways and its sag breathes; the flags ride on the cord.
+ *
+ * Rules for a new line (tests/comic-cloth-wind.cjs checks them): the lowest point of the cord, less the longest flag and the wind's
+ * reach, stays BUNTING_CLEAR m above the ground (riders, the walk camera's subject, the train never pass under these streets);
+ * anchors sit on a wall at least BUNTING_PARAPET m under that building's roof line, so nothing is strung over a rooftop.
+ *
+ * Colours: a street's own family. Stadium Road's (lib/town/comicFacadesDress.ts on the facades branch: walls sand, pale terracotta,
+ * linen, stone; accents olive, brick, teal, mustard) is copied here as paints because that data is not on this branch yet: after the
+ * merge, STADIUM_ROAD_PAINTS can read the street's defs instead.
+ */
+import * as T from 'three';
+import {KitBuilder,CLOTH_HUNG,rnd,type Kit,type P3} from './comicProps';
+
+export type BuntingShape='tri'|'small'|'swallow'|'square'|'long';
+export type BuntingLine={/** anchors, world metres (y above the street's ground) */a:P3;b:P3;sag:number;shapes:readonly BuntingShape[];/** a flag's drop, m */size:number;/** mean spacing, m */gap:number;paints:readonly string[];seed:number;cord?:string;
+ /** the buildings (or posts) it hangs from: label + roof height, for the height check */from?:readonly [string,number];to?:readonly [string,number]};
+export const BUNTING_CLEAR=4.6,BUNTING_PARAPET=.8;
+const PI=Math.PI;
+/** [half width, drop] of a shape as multiples of the line's size, and its outline (s along the cord, d down), fanned from the first point. */
+const SHAPES:Record<BuntingShape,{w:number;h:number;pts:readonly (readonly [number,number])[]}>={
+ tri:{w:.5,h:1,pts:[[-1,0],[1,0],[0,1]]},small:{w:.36,h:.7,pts:[[-1,0],[1,0],[0,1]]},long:{w:.34,h:1.35,pts:[[-1,0],[1,0],[0,1]]},
+ square:{w:.46,h:.82,pts:[[-1,0],[1,0],[1,1],[-1,1]]},swallow:{w:.44,h:1.1,pts:[[0,.66],[-1,1],[-1,0],[1,0],[1,1]]}};
+/** The cord's point at u (0..1) in the line's own space (origin = anchor a). */
+export const buntingPoint=(l:BuntingLine,u:number):P3=>[(l.b[0]-l.a[0])*u,(l.b[1]-l.a[1])*u-Math.sin(u*PI)*l.sag,(l.b[2]-l.a[2])*u];
+/** Where the flags hang (u along the cord), irregular: seeded spacing, a missing flag now and then. */
+export function buntingSlots(l:BuntingLine):{u:number;shape:BuntingShape;scale:number;paint:string}[]{
+ const len=Math.hypot(l.b[0]-l.a[0],l.b[1]-l.a[1],l.b[2]-l.a[2]),out:{u:number;shape:BuntingShape;scale:number;paint:string}[]=[];let s=l.gap*(.5+rnd(l.seed,1)*.4),i=0,last='';
+ while(s<len-l.gap*.45){i++;if(rnd(l.seed,i+200)>.07){let paint=l.paints[Math.floor(rnd(l.seed,i+60)*l.paints.length)%l.paints.length];if(paint===last)paint=l.paints[(l.paints.indexOf(paint)+1)%l.paints.length];last=paint;
+   out.push({u:s/len,shape:l.shapes[Math.floor(rnd(l.seed,i+20)*l.shapes.length)%l.shapes.length],scale:.86+rnd(l.seed,i+100)*.3,paint});}
+  s+=l.gap*(.78+rnd(l.seed,i+140)*.5);}
+ return out;}
+function sheet(pts:readonly P3[]){const p:number[]=[],n:number[]=[],u=new T.Vector3(),v=new T.Vector3();
+ for(let i=1;i<pts.length-1;i++){const a=pts[0],b=pts[i],c=pts[i+1];u.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);v.set(c[0]-a[0],c[1]-a[1],c[2]-a[2]);u.cross(v).normalize();
+  for(const q of [a,b,c]){p.push(q[0],q[1],q[2]);n.push(u.x,u.y,u.z);}for(const q of [a,c,b]){p.push(q[0],q[1],q[2]);n.push(-u.x,-u.y,-u.z);}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));return g;}
+/** One line as a Kit (origin = anchor a; place it there unrotated). Flat flags in the cord's own vertical plane, so the shadow at rest is plain. */
+export function buntingKit(l:BuntingLine):Kit&{flags:number}{const b=new KitBuilder(),dx=l.b[0]-l.a[0],dz=l.b[2]-l.a[2],h=Math.hypot(dx,dz)||1,ux=dx/h,uz=dz/h,len=Math.hypot(h,l.b[1]-l.a[1]),cord=l.cord??'#4a3a33';
+ const ride=Math.min(1,len/8),str=(x:number,z:number)=>Math.sin(PI*Math.max(0,Math.min(1,(x*dx+z*dz)/(h*h))))*ride,N=Math.max(8,Math.round(len/1.6));
+ let p=buntingPoint(l,0);for(let i=1;i<=N;i++){const q=buntingPoint(l,i/N);b.beam(p,q,.03,.03,cord,4);p=q;}
+ b.cloth(0,CLOTH_HUNG,0,(x,_y,z)=>[0,str(x,z)]);// the cord: no flutter of its own, it sways and its sag breathes
+ for(const e of [buntingPoint(l,0),buntingPoint(l,1)])b.add(new T.OctahedronGeometry(.07,0),cord,e[0],e[1],e[2]);// wall hooks (still)
+ const slots=buntingSlots(l);
+ for(const f of slots){const S=SHAPES[f.shape],w=S.w*l.size*f.scale,d=S.h*l.size*f.scale,c=buntingPoint(l,f.u),e=buntingPoint(l,Math.min(1,f.u+.01)),slope=(e[1]-c[1])/(Math.hypot(e[0]-c[0],e[2]-c[2])||1);
+  const m=b.at(),top=(s:number)=>c[1]+slope*s-.012;b.addM(sheet(S.pts.map(([s,t])=>[c[0]+ux*s*w,top(s*w)-t*d,c[2]+uz*s*w] as const)),f.paint,new T.Matrix4());
+  b.cloth(m,CLOTH_HUNG,Math.min(.3,d*.3),(px,py,pz)=>{const s=(px-c[0])*ux+(pz-c[2])*uz;return [(top(s)-py)/d,str(px,pz)];});}
+ return {...b.done(),flags:slots.length};}
+/** The lowest a line ever hangs above its ground (m): the cord's lowest point, less its longest flag and the wind's reach down. */
+export function buntingClearance(l:BuntingLine):number{let low=Infinity;for(let i=0;i<=40;i++){const u=i/40;low=Math.min(low,l.a[1]+buntingPoint(l,u)[1]);}
+ return low-Math.max(...l.shapes.map(s=>SHAPES[s].h))*l.size*1.16-.15;}
+
+// ------------------------------------------------------------------------------------------------------------------- the streets
+/** Stadium Road's family (see the header): muted wall tones and its accents. */
+export const STADIUM_ROAD_PAINTS={linen:'#efe6d2',sand:'#e3c68e',clay:'#d99a7a',stone:'#c9c2b4',olive:'#8a9a5b',brick:'#b5553f',teal:'#3f8f8a',mustard:'#d9a83a'} as const;
+const R=STADIUM_ROAD_PAINTS,WX=-56.95,EX=-34.05;// the west row's east wall, the east row's west wall (world.ts house(-64, ...) w 14; old town x -29 w 10)
+const W=(z:number,y:number):P3=>[WX,y,z],E=(z:number,y:number):P3=>[EX,y,z];
+const BOOKS=['WEST END BOOKS',10] as const,SOL=['CASA DO SOL',11] as const,MAKERS=['MAKERS HOUSE',9] as const,RUA=['RUA 90',10] as const,ROSA=['CASA ROSA',12] as const,CORNER=['THE CORNER',9] as const,CAFE=['PARK CAFÉ',7] as const;
+/** Lines by street. Stadium Road (road centre x -45, z -123 to -37.5): nine lines up the street, north to south, beside the shipped
+ *  one at z -73: straight across and on the skew, 5.9 to 9.2 m at the hooks, each with its own sag, shapes, size and tones. */
+export const STREET_BUNTING:Readonly<Record<string,readonly BuntingLine[]>>={'stadium-road':[
+ {a:W(-113.6,7.6),b:E(-111.8,8.0),sag:.9,shapes:['tri'],size:.62,gap:.92,paints:[R.brick,R.linen,R.mustard,R.linen],seed:11,from:BOOKS,to:RUA},
+ {a:W(-106.2,8.3),b:E(-104.6,7.3),sag:1.15,shapes:['swallow','tri','swallow'],size:.6,gap:1.05,paints:[R.teal,R.sand,R.linen],seed:23,from:BOOKS,to:RUA},
+ {a:W(-103.4,6.9),b:E(-96.6,8.7),sag:.8,shapes:['small'],size:.6,gap:.7,paints:[R.olive,R.linen,R.clay,R.mustard],seed:37,from:BOOKS,to:ROSA},
+ {a:W(-95.2,8.9),b:E(-93.1,9.3),sag:1.35,shapes:['square','tri','long'],size:.66,gap:1.1,paints:[R.brick,R.sand,R.teal,R.linen],seed:41,from:SOL,to:ROSA},
+ {a:W(-88.1,7.4),b:E(-89.6,8.1),sag:.7,shapes:['tri','small'],size:.56,gap:.84,paints:[R.mustard,R.linen,R.olive],seed:53,from:SOL,to:ROSA},
+ {a:W(-85.6,8.4),b:E(-78.2,7.3),sag:1.0,shapes:['long','tri'],size:.58,gap:.96,paints:[R.clay,R.linen,R.teal,R.sand],seed:67,from:SOL,to:CORNER},
+ {a:W(-77.6,7.6),b:E(-76.4,7.0),sag:.6,shapes:['swallow'],size:.52,gap:.9,paints:[R.linen,R.brick,R.linen,R.olive],seed:71,from:MAKERS,to:CORNER},
+ {a:W(-68.6,7.3),b:E(-69.4,7.8),sag:.95,shapes:['tri','square'],size:.6,gap:1.0,paints:[R.teal,R.mustard,R.linen,R.clay],seed:83,from:MAKERS,to:CORNER},
+ {a:W(-67.1,7.0),b:E(-59.6,6.1),sag:.5,shapes:['small','tri'],size:.5,gap:.78,paints:[R.sand,R.brick,R.linen],seed:97,from:MAKERS,to:CAFE},
+]};
+export type StreetBuntingTools={put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh};
+export type StreetBuntingStats={lines:number;flags:number;triangles:number};
+/** Hang every street's lines (world.ts, comic look only). */
+export function dressStreetBunting(t:StreetBuntingTools):StreetBuntingStats{const s={lines:0,flags:0,triangles:0};
+ for(const lines of Object.values(STREET_BUNTING))for(const l of lines){const k=buntingKit(l),m=t.put(k.geometry,'#ffffff',l.a[0],l.a[1],l.a[2]);m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;m.name='comic-street-bunting';
+  s.lines++;s.flags+=k.flags;s.triangles+=k.triangles;}
+ return s;}

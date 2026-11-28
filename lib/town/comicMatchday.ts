@@ -16,7 +16,7 @@
  * Club identity: the stadium's own dark teal (#244d49, the gate sign), the gate's gold (#e2c766) and the white drop of the crest.
  */
 import * as T from 'three';
-import {KitBuilder,COMIC_PAINT as K,rnd,pick,football,bulb,awning,crate,planter,streetLamp,turnstile,hangingShirt,wallFrame,type Kit,type P3} from './comicProps';
+import {KitBuilder,CLOTH_FLAG,CLOTH_HUNG,COMIC_PAINT as K,rnd,pick,football,bulb,awning,crate,planter,streetLamp,turnstile,hangingShirt,wallFrame,type Kit,type P3} from './comicProps';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
 /** The matchday signs atlas (1024 x 1024, one texture and one material for every place): region = [x, y, w, h] in pixels. */
@@ -96,27 +96,31 @@ export function clubArch(seed:number,span=16,h=6.4):MatchProp{const b=kb(),g=kb(
   b.box(1.15,.22,1.15,C.gold,x,h+.11,0).kit(football(.36,C.teal),x,h+.58,0,seed+s);
   for(const k of [0,1])b.beam([x-s*.45,h-.5-k*1.4,0],[x-s*1.9,h-.5-k*1.4+(k?-.0:0),0],.1,.1,C.goldD);b.beam([x-s*.45,h-3.2,0],[x-s*1.9,h-1.9,0],.09,.09,C.teal);}
  b.box(span-.9,.16,.2,C.teal,0,h-.5,0).box(span-.9,.14,.2,C.teal,0,h-1.9,0).box(span-3.8,1.28,.09,C.teal,0,h-1.2,0).box(span-3.8,.07,.13,C.gold,0,h-.6,0).box(span-3.8,.07,.13,C.gold,0,h-1.8,0);
- const n=Math.round((span-3.8)/.7),w=(span-3.8)/n,cols=[C.gold,C.cream,C.red];for(let i=0;i<n;i++){const x=-(span-3.8)/2+w*i;sheet(b,[[x,h-1.97,0],[x+w,h-1.97,0],[x+w/2,h-2.55,(i%2?.05:-.05)]],cols[i%3]);}
+ const n=Math.round((span-3.8)/.7),w=(span-3.8)/n,cols=[C.gold,C.cream,C.red];for(let i=0;i<n;i++){const x=-(span-3.8)/2+w*i,m=b.at();sheet(b,[[x,h-1.97,0],[x+w,h-1.97,0],[x+w/2,h-2.55,0]],cols[i%3]);b.cloth(m,CLOTH_HUNG,.09,(_x,y)=>[(h-1.97-y)/.58,0]);}
  b.box(2.3,2.7,.1,C.gold,0,h+.95,0).box(2.06,2.46,.14,C.teal,0,h+.95,0).cyl(.1,.1,.5,C.goldD,-.9,h-.2,0,6).cyl(.1,.1,.5,C.goldD,.9,h-.2,0,6);
  for(const f of [0,1]){const yaw=f*PI,zz=f?-.08:.08;signs.push({r:'crest',w:1.6,h:2,x:0,y:h+.95,z:zz,yaw},{r:'arch',w:8.2,h:1.23,x:0,y:h-1.2,z:f?-.055:.055,yaw});}
  for(const s of [-1,1]){const x=s*(hs-2.7),y=h-2.75;b.beam([x,h-1.95,0],[x,y+.3,0],.03,.03,C.ink).box(.4,.06,.4,C.ink,x,y+.27,0).box(.3,.05,.3,C.ink,x,y-.25,0);for(const [dx,dz] of [[-.17,-.17],[.17,-.17],[-.17,.17],[.17,.17]])b.box(.03,.5,.03,C.ink,x+dx,y,dz);
   g.box(.3,.44,.3,C.lit,x,y,0);spots.push({x,y,z:0,r:3.6,halo:.5});}
  return {body:b.done(),glow:g.done(),signs,spots,solid:[[-hs,0,1.5,1.5],[hs,0,1.5,1.5]]};}
 
-/** A club flag on a pole: a swallow-tailed cloth caught mid-wave (static), three designs. */
-export function clubFlag(seed:number,h=7.6,set=0):MatchProp{const b=kb(),L=2.5,top=h-.2,drop=1.5,n=5,ph=rnd(seed,1)*6.28,[c1,c2,c3]=([[C.teal,C.gold,C.cream],[C.gold,C.teal,C.cream],[C.red,C.cream,C.gold]] as const)[set%3];
+/** A club flag on a pole: a swallow-tailed cloth, three designs. Built FLAT and flying (so its ground shadow is a plain flag shape);
+ *  the wave, the lift in a gust and the droop in a lull are the cloth wind's (lib/graphics/clothWind.ts). */
+export function clubFlag(seed:number,h=7.6,set=0):MatchProp{const b=kb(),L=2.5,top=h-.2,drop=1.5,n=7,[c1,c2,c3]=([[C.teal,C.gold,C.cream],[C.gold,C.teal,C.cream],[C.red,C.cream,C.gold]] as const)[set%3];
  b.cyl(.2,.26,.3,C.stone,0,.15,0,8).cyl(.05,.085,h,C.cream,0,h/2,0,6).add(new T.IcosahedronGeometry(.13,0),C.gold,0,h+.1,0);
- const P=(i:number,v:number):P3=>{const u=i/n;return [.06+u*L,top-v*drop-u*u*.35,Math.sin(ph+u*5)*.22*u];};
+ const P=(i:number,v:number):P3=>{const u=i/n;return [.06+u*L,top-v*drop-u*u*.2,0];},m=b.at();void seed;
  for(let i=0;i<n;i++){const last=i===n-1;sheet(b,[P(i,0),P(i+1,0),P(i+1,.36),P(i,.36)],c1);sheet(b,[P(i,.36),P(i+1,.36),P(i+1,.64),P(i,.64)],i<2&&set%3!==2?c3:c2);
   if(last)sheet(b,[P(i,.64),P(i+1,1),P(i,1)],c1);else sheet(b,[P(i,.64),P(i+1,.64),P(i+1,1),P(i,1)],c1);}
+ b.cloth(m,CLOTH_FLAG,.3,x=>{const u=(x-.06)/L;return [Math.min(1,u*1.1),u];});
  return {body:b.done(),solid:[[0,0,.4,.4]]};}
 
 /** A tall lamp with two crest banners (the drop painted on both faces of each cloth) and a ball collar. */
 export function bannerMast(seed:number,set=0):MatchProp{const b=kb(),H=4.9,[c1,c2]=([[C.teal,C.gold],[C.gold,C.teal],[C.red,C.cream]] as const)[set%3],L=streetLamp(pick(['globe','lantern'] as const,seed,1),{accent:c2,dark:C.teal,h:H});
  b.kit(L.body).cyl(.13,.1,.12,C.gold,0,.9,0,6);
  for(const s of [-1,1]){const x=s*.5,y1=4.15,y0=2.35;b.box(.82,.05,.05,C.ink,s*.44,y1+.03,0).box(.82,.04,.04,C.ink,s*.44,y0+.26,0);
-  sheet(b,[[x-.3,y1,0],[x+.3,y1,0],[x+.3,y0+.28,0],[x,y0,0],[x-.3,y0+.28,0]],c1);
-  for(const f of [0,1]){const zz=f?-.012:.012,ry=f*PI;up(b,dropPts(.17),K.white,x,3.2,zz,ry);dot(b,.075,c1,x,3.2,zz*1.6,8,ry);rect(b,.6,.09,c2,x,3.98,zz,0,ry);rect(b,.6,.06,c2,x,2.72,zz,0,ry);}}
+  const m=b.at();sheet(b,[[x-.3,y1,0],[x+.3,y1,0],[x+.3,y0+.28,0],[x,y0,0],[x-.3,y0+.28,0]],c1);
+  for(const f of [0,1]){const zz=f?-.012:.012,ry=f*PI;up(b,dropPts(.17),K.white,x,3.2,zz,ry);dot(b,.075,c1,x,3.2,zz*1.6,8,ry);rect(b,.6,.09,c2,x,3.98,zz,0,ry);rect(b,.6,.06,c2,x,2.72,zz,0,ry);}
+  // held on a rod top and bottom: the cloth between them bellies in and out, the point below the lower rod flicks
+  b.cloth(m,CLOTH_HUNG,.07,(_x,y)=>[y<y0+.28?(y0+.28-y)/.28:Math.sin(PI*(y1-y)/(y1-y0-.28))*.8,0]);}
  return {body:b.done(),glow:L.glass,spots:[{x:L.lens[0],y:L.lens[1],z:L.lens[2],r:3.8,halo:.6}],solid:[[0,0,.36,.36]]};}
 
 /** The Welcome board: today's fixture under a little roof, the crest on the back, flower tubs at its feet. */
@@ -153,7 +157,7 @@ export function kitStall(seed:number):MatchProp{const b=kb(),g=kb(),o=Math.floor
  for(const sx of [-1,1])for(const sz of [-1,1])b.box(.1,2.62,.1,C.cream,sx*1.68,1.31,sz*.68);
  bandsX(b,3.4,.88,.08,10,C.teal,C.cream,0,.44,.66);b.box(3.5,.07,.5,C.goldD,0,.92,.5).box(3.4,.9,.06,C.tealL,0,.45,-.7).box(3.3,.05,.05,C.ink,0,2.3,-.5).box(3.6,.08,1.5,C.teal,0,2.66,0);
  for(let i=0;i<5;i++){const [body,trim]=KIT_SETS[(i+o)%6];b.kit(hangingShirt(body,trim,1.3),-1.3+i*.65,2.28,-.5+(i%2)*.03);}
- for(const s of [-1,1])for(let k=0;k<3;k++){const [c1,c2]=KIT_SETS[(k*2+o+(s>0?1:0))%6];b.box(.04,.04,1.3,C.ink,s*1.68,2.2,0);bandsY(b,.03,1.0,.17,5,c1,c2,s*1.7,1.68,-.36+k*.36);}
+ for(const s of [-1,1])for(let k=0;k<3;k++){const [c1,c2]=KIT_SETS[(k*2+o+(s>0?1:0))%6];b.box(.04,.04,1.3,C.ink,s*1.68,2.2,0);const m=b.at();bandsY(b,.03,1.0,.17,5,c1,c2,s*1.7,1.68,-.36+k*.36);b.cloth(m,CLOTH_HUNG,.07,(_x,y)=>[(2.18-y)/1,0]);}
  for(let i=0;i<4;i++){const [c1,c2]=KIT_SETS[(i+o+2)%6];b.box(.34,.1+i%2*.05,.3,c1,-1.25+i*.5,1.0+i%2*.025,.5).box(.34,.02,.09,c2,-1.25+i*.5,1.06+i%2*.05,.5);}
  b.kit(awning(3.6,1,.34,9,C.red,C.cream),0,2.64,.72).box(3.5,.5,.07,C.teal,0,2.98,.72).box(3.6,.05,.1,C.gold,0,3.25,.72).kit(football(.2,C.teal),2.0,.2,.5,seed).kit(football(.17,C.red),2.3,.17,.2,seed+1);
  const spots:MatchGlow[]=[];for(let i=0;i<4;i++){const x=-1.26+i*.84;g.kit(bulb(seed+i,true),x,2.5,.1);if(i%2===1)spots.push({x,y:2.4,z:.5,r:2.5});}b.box(3.3,.025,.025,C.ink,0,2.58,.1);
@@ -181,7 +185,7 @@ export function facePaintTable(seed:number):MatchProp{const b=kb(),pots=[C.red,K
  for(let i=0;i<6;i++){const x=-.6+i*.19,z=.16+(i%2)*.1;b.cyl(.06,.055,.1,K.white,x,.84,z,6).cyl(.05,.05,.02,pots[(i+Math.floor(rnd(seed,1)*6))%6],x,.9,z,6);if(i%2===0)b.beam([x+.02,.9,z],[x+.14,1.08,z-.1],.022,.022,K.wood);}
  b.cyl(.03,.03,.5,C.goldD,.5,1.04,-.2,6).add(new T.CylinderGeometry(.25,.25,.04,12),C.gold,.5,1.42,-.2,PI/2-.18).add(new T.CircleGeometry(.21,12),K.glass,.5,1.42,-.172,-.18);
  for(const s of [-1,1]){b.cyl(.18,.16,.07,s<0?C.teal:C.gold,s*.48,.47,.82,8).cyl(.04,.06,.44,K.woodD,s*.48,.22,.82,6);}
- b.box(.06,2.4,.06,C.teal,-.9,1.2,-.4).box(1.4,.34,.05,C.teal,-.2,2.2,-.4).box(1.46,.04,.08,C.gold,-.2,2.39,-.4);sheet(b,[[-.9,2.9,-.4],[-.3,2.75,-.38],[-.9,2.6,-.4]],C.red);
+ b.box(.06,2.4,.06,C.teal,-.9,1.2,-.4).box(1.4,.34,.05,C.teal,-.2,2.2,-.4).box(1.46,.04,.08,C.gold,-.2,2.39,-.4);{const m=b.at();sheet(b,[[-.9,2.9,-.4],[-.3,2.75,-.4],[-.9,2.6,-.4]],C.red);b.cloth(m,CLOTH_FLAG,.1,x=>[(x+.9)/.6,(x+.9)/.6]);}
  b.box(.3,.4,.02,K.white,-.35,.99,-.3,-.3);dot(b,.1,K.yellow,-.35,1.0,-.283,10);rect(b,.2,.03,C.red,-.35,1.02,-.28);
  return {body:b.done(),signs:[{r:'facepaint',w:1.34,h:.31,x:-.2,y:2.2,z:-.37},{r:'facepaint',w:1.34,h:.31,x:-.2,y:2.2,z:-.43,yaw:PI}],solid:[[0,0,1.6,.95]]};}
 

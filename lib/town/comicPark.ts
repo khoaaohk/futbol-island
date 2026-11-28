@@ -16,7 +16,7 @@
  * zig-zag dribbling lane), stumpCircle (the keepy-uppy circle of log seats).
  */
 import * as T from 'three';
-import {KitBuilder,rnd,pick,football,type Kit} from './comicProps';
+import {KitBuilder,CLOTH_FLAG,rnd,pick,football,type Kit} from './comicProps';
 import {shadeTree} from './comicPlants';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
@@ -158,11 +158,13 @@ export function picnicSet(seed:number):ParkProp{const b=kb(),cl=pick([[C.red,C.w
  return prop(b);}
 /** A kite flying on its string from a peg in the lawn: diamond in two colours, cross spars, a tail of bows; ~8 m up. No collider. */
 export function kite(seed:number,up=8):ParkProp{const b=kb(),[c1,c2]=pick([[C.red,C.yellow],[C.blue,C.white],[C.orange,C.teal],[C.pink,C.violet]] as const,seed,1),kx=up*.45,ky=up,kz=0;
- b.box(.05,.25,.05,C.woodD,0,.12,0);b.rope([0,.2,0],[kx,ky,kz],up*.06,.012,C.ink,6);
+ b.box(.05,.25,.05,C.woodD,0,.12,0);const km=b.at();b.rope([0,.2,0],[kx,ky,kz],up*.06,.012,C.ink,6);
  const g=new T.BufferGeometry(),P=[0,.55,0,-.38,0,0,0,-.75,0, 0,.55,0,0,-.75,0,.38,0,0];g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.computeVertexNormals();
  b.add(g,(x)=>x<0?c1:c2,kx,ky,kz,-.5,-PI/2.4);b.add(g.clone(),(x)=>x<0?c1:c2,kx,ky,kz,-.5,-PI/2.4,0,true);
  for(let i=0;i<5;i++){const t=(i+1)*.32;b.add(new T.OctahedronGeometry(1,0).scale(.1,.02,.05),i%2?c1:c2,kx-t*.2,ky-.75-t,kz-t*.12,0,0,.3*(i%2?1:-1));}
  b.rope([kx,ky-.7,kz],[kx-.35,ky-2.3,kz-.2],.1,.008,C.ink,3);
+ // cloth wind: the whole kite rides on its line (pinned at the peg), dips in a lull and swings in a gust
+ b.cloth(km,CLOTH_FLAG,.6,x=>{const u=Math.max(0,Math.min(1,x/kx));return [Math.pow(u,1.3),u*.35];});
  return prop(b);}
 /** A drinking fountain: a stone pedestal, a bowl with a brass spout and push button, a kids' step, a damp patch; the WATER BREAK plaque. */
 export function drinkFountain(seed:number):ParkProp{const b=kb(),body=pick([C.iron,C.stone,C.teal],seed,1);

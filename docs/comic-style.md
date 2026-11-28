@@ -648,6 +648,27 @@ tris from `node tests/comic-park.cjs`.
   round (it is a walk), the water (swimming, koi, dragonflies), the jetty and the fishing stall, the shipped benches, trees, orchards, lamps, the LILY
   POND and STADIUM PARK signs, the stair walls, the Island Line (colliders 4.6 m + their size off the rails).
 
+### Cloth in the wind (`lib/graphics/clothWind.ts`, Nov 28; built, not audited)
+One vertex patch for all cloth in the merged paint chunks: no mesh, material or draw. A builder marks cloth once per flag:
+`const m=b.at(); ...add the cloth parts...; b.cloth(m,KIND,amp,(x,y,z)=>[pin,along])` (`KitBuilder` and `PaintSoup`, `comicProps.ts`).
+- `pin` 0 at the attachment (pole edge, cord, rail) to 1 at the free edge; pinned vertices never move.
+- `KIND`: `CLOTH_FLAG` (pole flag: `along` = distance from the hoist 0..1; ripples, lifts in a gust, droops in a lull), `CLOTH_HUNG`
+  (pennant, washing, banner, valance: swings from its top; `along` = how much it rides on its cord's sway, 0 without a cord; mark the
+  cord itself with amp 0, pin 0), `CLOTH_RIM` (a canopy edge bobbing; `along` = turn round the rim).
+- `amp`: metres at the free edge (about 0.12 x a pole flag's length, 0.3 x a pennant's drop, 2 to 3 cm for valances; max 0.6).
+- One `cloth` call = one flag with its own seed: call it per pennant, not per line. Build cloth FLAT (the shadow is drawn at rest).
+- The kit carries `Kit.cloth`; every `place` must copy it: `if(k.cloth)m.userData.cloth=k.cloth;` beside `vertexTint`. For a piece
+  already in world space use `mesh.userData.clothAt=[KIND,amp,(x,y,z)=>[pin,along]]` (world.ts, the shipped Stadium Road line).
+- Far-fade pieces (`userData.farFade`) and stadium-paint pieces are not animated. Reduced motion: x0.3 amplitude, x0.35 speed.
+- Test: `tests/comic-cloth-wind.cjs` (add a new cloth kit to its `kits` list).
+
+### Street bunting by data (`lib/town/comicStreetBunting.ts`, Nov 28)
+`STREET_BUNTING['street-id']` is a list of lines: `{a,b,sag,shapes,size,gap,paints,seed,from,to}` (anchors in world metres; shapes
+`tri | small | long | square | swallow`; `from` / `to` = [building, roof height]). `buntingKit(line)` makes one Kit a line (cord,
+hooks, flags, each flag its own cloth); `dressStreetBunting` hangs them all (world.ts, comic look, `&bunting=0` off). Rules the test
+checks: `buntingClearance(line) >= BUNTING_CLEAR` (4.6 m under the lowest flag tip), hooks `BUNTING_PARAPET` under the roof line,
+irregular spacing, every line its own sag. Use the street's own wall / accent family for `paints`.
+
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
 2. In the place's builder add an `if(comicOn())` branch that calls one `dress<Place>Comic(tools,place)` in its own file.

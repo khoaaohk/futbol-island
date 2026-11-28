@@ -18,7 +18,7 @@
  * Minimum feature size is ~8 cm (the ink line): shells, pebbles and blades are chunky on purpose.
  */
 import * as T from 'three';
-import {KitBuilder,COMIC_PAINT as K,rnd,pick,parasolCanopy,lifebuoy,surfboard,football,plantOn,type Kit,type P3} from './comicProps';
+import {KitBuilder,CLOTH_FLAG,COMIC_PAINT as K,rnd,pick,parasolCanopy,lifebuoy,surfboard,football,plantOn,type Kit,type P3} from './comicProps';
 
 const kb=()=>new KitBuilder();
 /** Sand tones for marks and built sand (the same paint family as the beach's sand slab; the batch's light multiplies them). */
@@ -114,7 +114,7 @@ export function sandcastle(seed:number,s=1):Kit{const b=kb(),flag=pick([K.red,K.
   b.cyl(.13*s,.17*s,h,S.built,x,.14*s+h/2,z,7).add(new T.ConeGeometry(.16*s,.2*s,7),S.builtD,x,.14*s+h+.1*s,z);
   b.box(Math.hypot(x2-x,z2-z)-.2*s,.2*s,.09*s,i%2?S.built:S.builtD,(x+x2)/2,.24*s,(z+z2)/2,0,-Math.atan2(z2-z,x2-x));}
  b.box(.16*s,.17*s,.03*s,S.wet,0,.225*s,R*.885+.05*s);shellOn(b,seed+3,.3*s,R*.9+.07*s,.07*s);
- b.beam([0,.64*s,0],[0,1.02*s,0],.022,.022,K.woodD).add(tris([0,1.0*s,0, 0,.86*s,0, .24*s,.93*s,0, 0,1.0*s,.001, 0,.86*s,.001, .24*s,.93*s,.001],[0,0,1]),flag).add(tris([0,1.0*s,0, 0,.86*s,0, .24*s,.93*s,0],[0,0,-1]),flag);
+ b.beam([0,.64*s,0],[0,1.02*s,0],.022,.022,K.woodD);const cm=b.at();b.add(tris([0,1.0*s,0, 0,.86*s,0, .24*s,.93*s,0, 0,1.0*s,.001, 0,.86*s,.001, .24*s,.93*s,.001],[0,0,1]),flag).add(tris([0,1.0*s,0, 0,.86*s,0, .24*s,.93*s,0],[0,0,-1]),flag);b.cloth(cm,CLOTH_FLAG,.04*s,x=>[x/(.24*s),x/(.24*s)]);
  b.add(new T.RingGeometry(R*1.95,R*2.3,12),S.wet,0,.009,0,-Math.PI/2);
  b.cyl(.1*s,.14*s,.2*s,S.builtD,-R*2.6,.1*s,R*1.1,8);bucketSpade(b,seed+7,R*2.5,R*1.3);return b.done();}
 const FLIPFLOP=[[K.orange,K.white],[K.sea,K.yellow],[K.pink,K.white],[K.teal,K.cream],[K.red,K.navy]] as const;
@@ -132,7 +132,7 @@ export function miniPitch(seed:number,w=6,l=9):Kit{const b=kb(),hw=w/2,hl=l/2;
  mark(b,.3,.3,S.markD,0,0);
  // corner flags: a stick and a pennant at each corner, so the pitch reads from the play camera
  for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]] as const){const x=sx*hw,z=sz*hl,c=sx*sz>0?K.orange:K.teal,lean=(rnd(seed,sx*3+sz+40)-.5)*.16;b.beam([x,0,z],[x+lean,1.05,z],.035,.035,K.woodL);
-  for(const f of [1,-1])b.add(tris([0,1.03,0, 0,.8,0, .34,.915,0],[0,0,f]),c,x+lean,0,z,0,sx*.6);mark(b,.3,.26,S.ridge,x,z,0,.01,6);}
+  {const m=b.at();for(const f of [1,-1])b.add(tris([0,1.03,0, 0,.8,0, .34,.915,0],[0,0,f]),c,x+lean,0,z,0,sx*.6);b.cloth(m,CLOTH_FLAG,.07,(px,_py,pz)=>{const u=Math.hypot(px-x-lean,pz-z)/.34;return [u,u];});}mark(b,.3,.26,S.ridge,x,z,0,.01,6);}
  for(const e of [-1,1]){const gz=e*hl;mark(b,2.2,1.3,S.mark,(rnd(seed,e+60)-.5)*.3,gz-e*.6,0,.006,8);mark(b,1.1,.7,S.markD,(rnd(seed,e+62)-.5)*.5,gz-e*.5,.4,.007,7);mark(b,.9,.3,S.ridge,.8*e,gz-e*1.35,.3*e,.009,6);
   for(const sd of [-1,1])flipFlop(b,seed+e*5+sd*11,sd*.85,gz,(e>0?Math.PI:0)+sd*.2,true);}
  for(let i=0;i<5;i++)mark(b,.5+rnd(seed,70+i)*.5,.25+rnd(seed,75+i)*.2,i%2?S.mark:S.markD,(rnd(seed,80+i)-.5)*w*.7,(rnd(seed,85+i)-.5)*l*.7,rnd(seed,90+i)*3,.006,6);
@@ -238,7 +238,7 @@ export function lifeguardChair(seed:number):Kit{const b=kb(),W=K.white,C=K.cream
  for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]] as const)b.beam([sx*(t-.02),H+.07,sz*(t-.05)],[sx*(t+.06),H+(sz>0?1.72:1.5),sz*(t+.02)],.045,.045,W);
  b.add(new T.BoxGeometry(t*2+.5,.05,t*2+.56,6,1,1),(x)=>Math.floor((x+2)/((t*2+.5)/6)+.001)%2?acc:W,0,H+1.64,0,-.21,0);
  // pennant with a ball dot, lifebuoy, rescue float
- b.beam([t+.1,H+1.5,-t-.02],[t+.1,H+2.5,-t-.02],.03,.03,W).add(tris([0,0,0, 0,-.3,0, .46,-.15,0],[0,0,1]),K.yellow,t+.1,H+2.48,-t-.02).add(tris([0,0,0, 0,-.3,0, .46,-.15,0],[0,0,-1]),K.yellow,t+.1,H+2.48,-t-.02).add(new T.CircleGeometry(.06,6),acc,t+.24,H+2.33,-t-.015).add(new T.CircleGeometry(.06,6),acc,t+.24,H+2.33,-t-.025,0,Math.PI);
+ b.beam([t+.1,H+1.5,-t-.02],[t+.1,H+2.5,-t-.02],.03,.03,W);const pm=b.at();b.add(tris([0,0,0, 0,-.3,0, .46,-.15,0],[0,0,1]),K.yellow,t+.1,H+2.48,-t-.02).add(tris([0,0,0, 0,-.3,0, .46,-.15,0],[0,0,-1]),K.yellow,t+.1,H+2.48,-t-.02).add(new T.CircleGeometry(.06,6),acc,t+.24,H+2.33,-t-.015).add(new T.CircleGeometry(.06,6),acc,t+.24,H+2.33,-t-.025,0,Math.PI);b.cloth(pm,CLOTH_FLAG,.08,x=>[(x-t-.1)/.46,(x-t-.1)/.46]);
  b.kit(lifebuoy(seed+2,.26),-t-.14,H-.45,0,-Math.PI/2);
  b.add(new T.SphereGeometry(.09,7,4).scale(1,3.2,1),K.orange,t+.13,H-.4,0,0,0,.08).beam([t+.13,H-.1,0],[t+.06,H,0],.015,.015,K.rope);
  b.box(LIFEGUARD.plank.w+.08,LIFEGUARD.plank.h+.06,.04,K.tealD,0,LIFEGUARD.plank.y,LIFEGUARD.plank.z-.03);return b.done();}

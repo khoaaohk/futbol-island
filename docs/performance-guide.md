@@ -7461,3 +7461,12 @@ sign, fence, post, crate, stall, bollard, signal, net, goal, pole) round automat
 - Cost: no new draw, pass, light or texture read. Pool texture 128 KB. Sky static count 300 ALU / 2 reads -> 394 / 2 (the moon is on
   the night-only uniform branch). The shipped look is untouched (`tests/comic-inert.cjs`).
 - Validation: stills only (desktop headless + phone viewport); no phone heat run, no real-device evidence.
+
+## Cloth in the wind (comic look, Nov 28 2026; built, not audited, not measured)
+- `lib/graphics/clothWind.ts`: flags, bunting, washing, valances move in the vertex shader of the chunks' shared paint material
+  (chained after the island wind; comic look only, `tests/comic-inert.cjs`). Per-vertex data rides in the paint's unused uv slot
+  (uv.x >= 2^20, uv.y in 256..384: outside the island wind's and the night glow's flags). No draw, material, texture or light.
+- Cost: CPU two uniforms a rendered frame; GPU one compare per paint vertex, ~14 sines per cloth vertex. Street bunting
+  (`comicStreetBunting.ts`) +1,778 triangles on Stadium Road. Shadow pass unchanged (cloth is drawn at rest there).
+- Tradeoffs: far-fade pieces stay still (their uv slot is the fade pivot); reduced motion / static ambience keep a x0.3, x0.35 sway.
+- Validation: Node maths test (`tests/comic-cloth-wind.cjs`) and desktop headless stills only; no frame-time or phone heat run.

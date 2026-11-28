@@ -13,7 +13,7 @@
  * flat ground pieces (plazaBorder, slabTiles, ballEmblem, ballRoundel, drainCover, chalkHopscotch, chalkTactics, kickCorner).
  */
 import * as T from 'three';
-import {KitBuilder,COMIC_PAINT as K,rnd,pick,football,bulb,awning,roundTable,tableSetting,bistroChair,parasol,barStool,plantOn,streetLamp,crate,type Kit,type P3} from './comicProps';
+import {KitBuilder,CLOTH_HUNG,COMIC_PAINT as K,rnd,pick,football,bulb,awning,roundTable,tableSetting,bistroChair,parasol,barStool,plantOn,streetLamp,crate,type Kit,type P3} from './comicProps';
 import {shadeTree} from './comicPlants';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
@@ -211,7 +211,8 @@ export function plazaLamp(seed:number,kind:0|1|2=0,set=0):PlazaProp{const b=kb()
  b.cyl(.11,.16,.5,cd,0,.25,0,8).cyl(.14,.14,.06,c2,0,.53,0,8);b.kit(football(.09,cd),0,H+.2,0);b.cyl(.1,.1,.05,c2,0,H-.5,0,6);
  // banner (toward +x) and basket (toward -x)
  b.beam([0,H-.55,0],[.55,H-.55,0],.03,.03,C.iron).beam([0,H-1.55,0],[.5,H-1.55,0],.025,.025,C.iron);
- b.addM(new T.PlaneGeometry(.42,.94,1,3),(_x,yy)=>yy>.16?c1:yy>-.16?c2:c1,new T.Matrix4().makeTranslation(.3,H-1.05,0));b.addM(new T.PlaneGeometry(.42,.94,1,3).rotateY(PI),(_x,yy)=>yy>.16?c1:yy>-.16?c2:c1,new T.Matrix4().makeTranslation(.3,H-1.05,-.004));
+ {const m=b.at();b.addM(new T.PlaneGeometry(.42,.94,1,3),(_x,yy)=>yy>.16?c1:yy>-.16?c2:c1,new T.Matrix4().makeTranslation(.3,H-1.05,0));b.addM(new T.PlaneGeometry(.42,.94,1,3).rotateY(PI),(_x,yy)=>yy>.16?c1:yy>-.16?c2:c1,new T.Matrix4().makeTranslation(.3,H-1.05,-.004));
+  b.cloth(m,CLOTH_HUNG,.06,(_x,y)=>[Math.sin(PI*(H-.58-y)/.94)*.8,0]);}// held top and bottom: the banner bellies
  b.beam([0,H-.9,0],[-.5,H-.8,0],.03,.03,C.iron);for(const s of [-1,1])b.beam([-.5,H-.8,0],[-.5+s*.13,H-1.16,0],.012,.012,C.ink);
  b.cyl(.2,.1,.2,K.woodD,-.5,H-1.25,0,7);const p=kb();plantOn(p,seed+3,rnd(seed,5)>.5?'flowers':'bushy',.2,0,.8);b.kit(p.done(),-.5,H-1.16,0);
  return {body:b.done(),glow:g.done(),warm:true,spots:[{x:0,y:ly,z:0,r:5.2,halo:.85}],solid:[[0,0,.34,.34]]};}
@@ -220,9 +221,10 @@ export function bulbPole(seed:number,h=3.1):PlazaProp{const b=kb(),[c1,c2]=pick(
  b.cyl(.1,.13,.3,C.iron,0,.15,0,6);for(let i=0;i<6;i++)b.cyl(.045,.045,(h-.3)/6,i%2?c1:c2,0,.3+(i+.5)*(h-.3)/6,0,6);b.kit(football(.1,K.navy),0,h+.08,0);return {body:b.done(),solid:[[0,0,.3,.3]]};}
 /** Bunting from the origin to `to` (relative), sagging: a cord and pennants in club colours (two-sided). */
 export function buntingLine(seed:number,to:P3,sag=.45,set=0):PlazaProp{const b=kb(),len=Math.hypot(to[0],to[1],to[2]),n=Math.max(5,Math.round(len/.55)),cols=[...CLUB_SETS[set%CLUB_SETS.length].slice(0,2),...CLUB_SETS[(set+1)%CLUB_SETS.length].slice(0,1),K.yellow];
- b.rope([0,0,0],to,sag,.014,C.ink,8);const ux=to[0]/len,uz=to[2]/len;
- for(let i=0;i<n;i++){const u=(i+.5)/n,x=to[0]*u,y=to[1]*u-Math.sin(u*PI)*sag,z=to[2]*u,w=.17,drop=.34+rnd(seed,i)*.06;
-  b.addM(triGeo([x-ux*w,y,z-uz*w],[x+ux*w,y,z+uz*w],[x+(rnd(seed,i+40)-.5)*.05,y-drop,z]),cols[i%cols.length],new T.Matrix4());}
+ b.rope([0,0,0],to,sag,.014,C.ink,8);const ux=to[0]/len,uz=to[2]/len,h2=to[0]*to[0]+to[2]*to[2]||1,ride=Math.min(1,len/8),str=(x:number,z:number)=>Math.sin(PI*Math.max(0,Math.min(1,(x*to[0]+z*to[2])/h2)))*ride;
+ b.cloth(0,CLOTH_HUNG,0,(x,_y,z)=>[0,str(x,z)]);// the cord sways and its sag breathes; each pennant rides on it and swings on its own
+ for(let i=0;i<n;i++){const u=(i+.5)/n,x=to[0]*u,y=to[1]*u-Math.sin(u*PI)*sag,z=to[2]*u,w=.17,drop=.34+rnd(seed,i)*.06,m=b.at();
+  b.addM(triGeo([x-ux*w,y,z-uz*w],[x+ux*w,y,z+uz*w],[x+(rnd(seed,i+40)-.5)*.05,y-drop,z]),cols[i%cols.length],new T.Matrix4());b.cloth(m,CLOTH_HUNG,.1,(px,py,pz)=>[(y-py)/drop,str(px,pz)]);}
  return {body:b.done()};}
 /** A string of bulbs from the origin to `to` (relative): the cord is the body, the bulbs the lit kit; a glow spot every third bulb
  *  (y = height above the floor at the origin, `floor` m below it). */

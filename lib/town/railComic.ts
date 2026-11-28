@@ -21,7 +21,7 @@
  */
 import * as T from 'three';
 import type {TrainTools} from './trainWorld';
-import {COMIC_PAINT as K,rnd,seedAt,edgeClump,sandBits,planter,crate,lifebuoy,surfboard,awning,football,PaintSoup,streetBin,streetLamp,streetBench,noticeBoard as boardKit,hangingShirt,turnstile,fingerpost,bollardBell,luggagePile,coralPot,type LampKind,type BinKind,type BenchKind,type PotKind} from './comicProps';
+import {CLOTH_FLAG,COMIC_PAINT as K,rnd,seedAt,edgeClump,sandBits,planter,crate,lifebuoy,surfboard,awning,football,PaintSoup,streetBin,streetLamp,streetBench,noticeBoard as boardKit,hangingShirt,turnstile,fingerpost,bollardBell,luggagePile,coralPot,type LampKind,type BinKind,type BenchKind,type PotKind} from './comicProps';
 import {TRACK,TRACK_DS,TrackKind,onSummitTrackS,inSouthBridgeS,TRAIN_STATIONS,TRAIN_CROSSINGS,TUNNEL,STATION_HALF,STATION_PLATFORM_Y,trackAt,leftNormal,wrapS,type TrainStation} from './trainTrack';
 import {STAMP_STAND_U,trainLayout,PIER_COLUMN_OFFSET,PIER_COLUMN_HALF,MAIN_COLUMN_HALF} from './trainLayout';
 import {summitGround} from './summitIsle';
@@ -128,7 +128,7 @@ export function buildRailComic(ctx:RailComicContext){
  const land=(i:number)=>pt(i).kind===TrackKind.Land&&pt(i+1).kind===TrackKind.Land,sea=(i:number)=>pt(i).kind===TrackKind.Sea&&pt(i+1).kind===TrackKind.Sea;
  const emit=(g:Soup,ox:number,oz:number,cast:boolean)=>{if(!g.p.length)return;const pos=new Float32Array(g.p);for(let i=0;i<pos.length;i+=3){pos[i]-=ox;pos[i+2]-=oz;}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(g.n),3));
-  const m=put(geo,'#ffffff',ox,0,oz);m.userData.vertexTint=new Float32Array(g.t);m.userData.skipRoofObstacle=true;m.userData.train=true;void cast;RAIL_COMIC_STATS.triangles+=g.tris;RAIL_COMIC_STATS.meshes++;};
+  const m=put(geo,'#ffffff',ox,0,oz);m.userData.vertexTint=new Float32Array(g.t);{const cl=g.cl.done(g.p.length/3);if(cl)m.userData.cloth=cl;}m.userData.skipRoofObstacle=true;m.userData.train=true;void cast;RAIL_COMIC_STATS.triangles+=g.tris;RAIL_COMIC_STATS.meshes++;};
  RAIL_COMIC_STATS.triangles=0;RAIL_COMIC_STATS.meshes=0;RAIL_COMIC_STATS.spots=[];RAIL_COMIC_STATS.frames=[];
  for(let i=0,k=0;i<n;i+=40){const a=pt(i);RAIL_COMIC_STATS.spots.push([(a.kind===TrackKind.Sea?'sea':a.kind===TrackKind.Land?'land':'other')+(k++),+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);}
  for(const st of TRAIN_STATIONS){const a=trackAt(st.s-12);RAIL_COMIC_STATS.spots.push([st.id,+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);}
@@ -280,7 +280,7 @@ export function buildRailComic(ctx:RailComicContext){
   if(I.prop==='surf'){const m=P(-4.22,hm-1.1,top+.1);kit.kit(surfboard(seed),m[0],m[1],m[2],yaw+Math.PI/2*sg,1,-.16);const q=P(-5.0,hm+.6,top);kit.kit(crate(seed,'oranges'),q[0],q[1],q[2],yaw+.3);}
   else if(I.prop==='balls'){const q=P(-4.75,hm+.4,top);kit.kit(crate(seed,'balls',.6,.34,.42),q[0],q[1],q[2],yaw+.2);const q2=P(-5.1,hm-.5,top);kit.kit(crate(seed+1,'none'),q2[0],q2[1],q2[2],yaw-.4);kit.kit(football(.11,I.dark),q2[0]+.1,q2[1]+.41,q2[2]);}
   else if(I.prop==='buoy'){const q=P(-3.2,hv0-.02,y0+.62);kit.kit(lifebuoy(seed,.26),q[0],q[1],q[2],yaw);const q2=P(4.6,hv0+1.2,top);kit.kit(crate(seed,'oranges'),q2[0],q2[1],q2[2],yaw+.5);}
-  else if(I.prop==='flags'){for(const e of [-1,1]){const m=P(e*4.6,hv0-1.15,0),hh=3.3;kit.cyl(m[0],m[2],.03,.02,top,top+hh,5,'#f3ecdc');for(let k=0;k<3;k++){const yy=top+hh-.08-k*.2;kit.tri([m[0],yy,m[2]],[m[0],yy-.18,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],k%2?I.cream:I.accent);kit.tri([m[0],yy,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],[m[0],yy-.18,m[2]],k%2?I.cream:I.accent);}}
+  else if(I.prop==='flags'){for(const e of [-1,1]){const m=P(e*4.6,hv0-1.15,0),hh=3.3;kit.cyl(m[0],m[2],.03,.02,top,top+hh,5,'#f3ecdc');for(let k=0;k<3;k++){const cm=kit.at();const yy=top+hh-.08-k*.2;kit.tri([m[0],yy,m[2]],[m[0],yy-.18,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],k%2?I.cream:I.accent);kit.tri([m[0],yy,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],[m[0],yy-.18,m[2]],k%2?I.cream:I.accent);kit.cloth(cm,CLOTH_FLAG,.07,(px,_py,pz)=>{const u=Math.hypot(px-m[0],pz-m[2])/.42;return [u,u];});}}
    const q=P(-4.8,hm,top);kit.kit(crate(seed,'balls'),q[0],q[1],q[2],yaw+.25);}
   {const q=P(-9.3,v1-.5,top);
    if(I.prop==='surf'){// North: the keepers' washing line (No. 1 is the goalkeeper's shirt): two posts, a rope, three keeper shirts

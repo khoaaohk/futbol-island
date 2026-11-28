@@ -11,6 +11,8 @@
  */
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {ClothTrack,newClothId,CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM} from '../graphics/clothWind';
+export {CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM};
 
 /** "Lit at Sunset / Night" glow spots (comic look only): one call anywhere on the island adds a soft warm pool on the floor under a
  *  light and, with `halo`, a soft halo round the light itself. world.ts draws every spot in ONE instanced additive draw on the lamp
@@ -21,7 +23,11 @@ export const COMIC_GLOW_SPOTS:GlowSpot[]=[];
 export function glowSpot(x:number,y:number,z:number,floor:number,r=3,halo=0){COMIC_GLOW_SPOTS.push({x,y,z,floor,r,halo});}
 /** `noLand`: no parachute / jetpack landing on it, narrow strips [dx, dz, w, d, floor, top] around its origin in WORLD axes (a crown or a cloth that is
  *  not a floor; the place copies them to `userData.noLanding`, world.ts makes them no-landing roof props). Keep them symmetric (yaw is not applied). */
-export type Kit={geometry:T.BufferGeometry;tint:Float32Array;triangles:number;noLand?:number[][]};
+/** `cloth`: per-vertex cloth-wind records (lib/graphics/clothWind.ts), present only when the kit has cloth; every place copies it to
+ *  `userData.cloth` beside `vertexTint` (world.ts writes it into the chunk's uv slot). */
+export type Kit={geometry:T.BufferGeometry;tint:Float32Array;triangles:number;noLand?:number[][];cloth?:Float32Array};
+/** [pin weight 0..1, along / string weight 0..1] from a vertex position (the builder's own space). */
+export type ClothWA=(x:number,y:number,z:number)=>readonly [number,number];
 export type P3=readonly [number,number,number];
 type Col=string|((x:number,y:number,z:number)=>string);
 const _c=new T.Color(),_m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3(),_d=new T.Vector3(),_one=new T.Vector3(1,1,1),UP=new T.Vector3(0,1,0);
@@ -41,7 +47,14 @@ const K=COMIC_PAINT;
 /** Collects painted parts and merges them into one Kit. Colours are per triangle (flat fields), from a hex or a function of the
  *  triangle's centre in the part's own space (stripes, bands). */
 export class KitBuilder{
- private parts:T.BufferGeometry[]=[];private tints:number[]=[];
+ private parts:T.BufferGeometry[]=[];private tints:number[]=[];private nv=0;private cl=new ClothTrack();
+ /** A mark for `cloth`: everything added after it. */
+ at(){return this.parts.length;}
+ /** Mark every part added since `from` (see `at`) as ONE piece of cloth moving in the wind (clothWind.ts): kind (CLOTH_FLAG /
+  *  CLOTH_HUNG / CLOTH_RIM), amp in metres at the free edge, `wa` -> [pin weight, along]. Call once per flag / pennant. */
+ cloth(from:number,kind:number,amp:number,wa:ClothWA){let v0=0;for(let i=0;i<from;i++)v0+=this.parts[i].getAttribute('position').count;const id=newClothId();
+  for(let i=from;i<this.parts.length;i++){const P=this.parts[i].getAttribute('position');this.cl.mark(v0,P.count,k=>[P.getX(k),P.getY(k),P.getZ(k)],kind,amp,wa,id);v0+=P.count;}
+  return this;}
  /** Add a part with a full matrix. flip: reverse the winding (the inside of an open shell). */
  addM(g:T.BufferGeometry,c:Col,m:T.Matrix4,flip=false){
   const n=g.index?g.toNonIndexed():g;if(n!==g)g.dispose();n.deleteAttribute('uv');
@@ -50,7 +63,7 @@ export class KitBuilder{
    for(let k=0;k<3;k++)this.tints.push(col[0],col[1],col[2]);
    if(flip){const a=i+1,b=i+2;for(const A of [P,N]){const x=A.getX(a),y=A.getY(a),z=A.getZ(a);A.setXYZ(a,A.getX(b),A.getY(b),A.getZ(b));A.setXYZ(b,x,y,z);}
     for(let k=0;k<3;k++)N.setXYZ(i+k,-N.getX(i+k),-N.getY(i+k),-N.getZ(i+k));}}
-  n.applyMatrix4(m);this.parts.push(n);return this;}
+  n.applyMatrix4(m);this.parts.push(n);this.nv+=P.count;return this;}
  /** Add a part at a position with yaw / pitch / roll (applied roll, pitch, then yaw). */
  add(g:T.BufferGeometry,c:Col,x=0,y=0,z=0,rx=0,ry=0,rz=0,flip=false){return this.addM(g,c,_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,rz,'YXZ')),_one),flip);}
  box(w:number,h:number,d:number,c:Col,x=0,y=0,z=0,rx=0,ry=0,rz=0){return this.add(new T.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz);}
@@ -64,8 +77,8 @@ export class KitBuilder{
  /** A flat leaf / petal: a thin diamond from the origin along +z, lifted by `pitch` and turned by `yaw`. */
  leaf(len:number,wid:number,c:Col,x:number,y:number,z:number,pitch:number,yaw:number,thick=.012){return this.add(new T.OctahedronGeometry(1,0).scale(wid/2,thick,len/2).translate(0,0,len/2),c,x,y,z,-pitch,yaw,0);}
  /** Another kit, placed. */
- kit(k:Kit,x=0,y=0,z=0,ry=0,s=1,rx=0){const g=k.geometry.clone();g.applyMatrix4(_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,0,'YXZ')),new T.Vector3(s,s,s)));this.parts.push(g);for(let i=0;i<k.tint.length;i++)this.tints.push(k.tint[i]);return this;}
- done():Kit{const geometry=mergeGeometries(this.parts)!;this.parts.forEach(p=>p.dispose());this.parts=[];return {geometry,tint:new Float32Array(this.tints),triangles:geometry.getAttribute('position').count/3};}
+ kit(k:Kit,x=0,y=0,z=0,ry=0,s=1,rx=0){const g=k.geometry.clone();g.applyMatrix4(_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,0,'YXZ')),new T.Vector3(s,s,s)));this.parts.push(g);for(let i=0;i<k.tint.length;i++)this.tints.push(k.tint[i]);const c=g.getAttribute('position').count;this.cl.append(k.cloth,this.nv,c,s);this.nv+=c;return this;}
+ done():Kit{const geometry=mergeGeometries(this.parts)!;this.parts.forEach(p=>p.dispose());this.parts=[];const cloth=this.cl.done(this.nv);return {geometry,tint:new Float32Array(this.tints),triangles:geometry.getAttribute('position').count/3,...(cloth?{cloth}:{})};}
 }
 const kb=()=>new KitBuilder();
 
@@ -117,7 +130,9 @@ export function parasolCanopy(b:KitBuilder,r:number,h:number,c1:string,c2:string
  // (ConeGeometry heightSegments > 1), which left triangular holes in the canopy (owner, Nov 27).
  for(let k=0;k<4;k++)b.add(new T.CylinderGeometry(r*k/4,r*(k+1)/4,rise/4,n,1,true),mode==='rings'?(k%2?c2:c1):sector,0,h+rise-(k+.5)*rise/4,0);
  b.add(new T.ConeGeometry(r,rise,n,1,true),K.woodL,0,h+rise/2-.012,0,0,0,0,true);
- b.add(new T.CylinderGeometry(r,r,.13,n,1,true),(x,y,z)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n*2+.001)%2?c1:c2,0,h-.06,0).add(new T.CylinderGeometry(r,r,.13,n,1,true),c2,0,h-.06,0,0,0,0,true);
+ {const m=b.at();b.add(new T.CylinderGeometry(r,r,.13,n,1,true),(x,y,z)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n*2+.001)%2?c1:c2,0,h-.06,0).add(new T.CylinderGeometry(r,r,.13,n,1,true),c2,0,h-.06,0,0,0,0,true);
+  // cloth in the wind: the valance's free (lower) edge bobs a little, travelling round the rim; its top edge stays on the canopy
+  b.cloth(m,CLOTH_RIM,.03,(x,y,z)=>[y<h-.06?1:0,(Math.atan2(z,x)+Math.PI)/(Math.PI*2)]);}
  for(let i=0;i<n;i++){const a=i*Math.PI*2/n;b.beam([0,h-.25,0],[Math.cos(a)*r*.62,h+rise*.36,Math.sin(a)*r*.62],.014,.014,K.woodD);}
  b.add(new T.OctahedronGeometry(.05,0),c1,0,top+.07,0);return b;}
 
@@ -188,7 +203,9 @@ export function wallFrame(w:number,h:number,c:string=K.woodD):Kit{const b=kb(),t
  *  Origin = the middle of its wall edge. */
 export function awning(w:number,out:number,drop:number,stripes:number,c1:string,c2:string):Kit{const b=kb(),sw=w/stripes,ang=Math.atan2(drop,out),len=Math.hypot(out,drop),yc=-drop/2,zc=out/2;
  for(let i=0;i<stripes;i++){const x=-w/2+sw*(i+.5),c=i%2?c2:c1;b.box(sw+.004,.03,len,c,x,yc,zc,ang);
-  const sc=new T.CircleGeometry(sw/2,6,Math.PI,Math.PI);b.add(sc,c,x,-drop-.03,out+.005).add(new T.CircleGeometry(sw/2,6,Math.PI,Math.PI),c,x,-drop-.03,out+.003,0,0,0,true).box(sw+.004,.07,.02,c,x,-drop+.005,out);}
+  const m=b.at(),sc=new T.CircleGeometry(sw/2,6,Math.PI,Math.PI);b.add(sc,c,x,-drop-.03,out+.005).add(new T.CircleGeometry(sw/2,6,Math.PI,Math.PI),c,x,-drop-.03,out+.003,0,0,0,true);
+  b.cloth(m,CLOTH_HUNG,.025,(_x,y)=>[Math.min(1,(-drop-.03-y)/(sw/2)),0]);// each scallop swings a little from its top edge
+  b.box(sw+.004,.07,.02,c,x,-drop+.005,out);}
  for(const x of [-w/2+.04,w/2-.04]){b.beam([x,-.02,0],[x,-drop,out],.028,.028,K.ink).beam([x,-drop-.42,0],[x,-drop*.75,out*.72],.022,.022,K.ink).box(.03,.5,.05,K.ink,x,-drop/2-.2,.012);}
  b.beam([-w/2,-drop+.01,out],[w/2,-drop+.01,out],.03,.03,K.ink);return b.done();}
 /** A lifebuoy on a wall hook: a ring in two paints (four bands) with a rope loop. Faces +z. */
@@ -240,7 +257,11 @@ export function bulb(seed:number,warm=true):Kit{const b=kb(),c=warm?pick(['#ffe9
 type V3=number[];
 /** A painted triangle soup (flat normals, a tint per triangle). World or local space; `done()` turns it into a Kit. */
 export class PaintSoup{
- p:number[]=[];n:number[]=[];t:number[]=[];
+ p:number[]=[];n:number[]=[];t:number[]=[];cl=new ClothTrack();
+ /** A mark for `cloth`: every triangle added after it. */
+ at(){return this.p.length/3;}
+ /** Mark the vertices added since `from` as ONE piece of cloth in the wind (KitBuilder.cloth, clothWind.ts). */
+ cloth(from:number,kind:number,amp:number,wa:ClothWA){const p=this.p;this.cl.mark(from,p.length/3-from,i=>[p[(from+i)*3],p[(from+i)*3+1],p[(from+i)*3+2]],kind,amp,wa);return this;}
  tri(a:V3,b:V3,c:V3,col:string,inside?:V3){const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
   if(inside&&nx*((a[0]+b[0]+c[0])/3-inside[0])+ny*((a[1]+b[1]+c[1])/3-inside[1])+nz*((a[2]+b[2]+c[2])/3-inside[2])<0){const s=b;b=c;c=s;nx=-nx;ny=-ny;nz=-nz;}
   const l=Math.hypot(nx,ny,nz)||1,k=rgb(col);this.p.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);for(let i=0;i<3;i++){this.n.push(nx/l,ny/l,nz/l);this.t.push(k[0],k[1],k[2]);}}
@@ -263,12 +284,13 @@ export class PaintSoup{
  blade(a:V3,b:V3,tip:V3,col:string){this.tri(a,b,tip,col);this.tri(a,tip,b,col);}
  /** A Kit placed (yaw about y, then scale; rx tilts about x first). Consumes the kit's geometry. */
  kit(k:Kit,x:number,y:number,z:number,ry=0,s=1,rx=0){const P=k.geometry.getAttribute('position'),N=k.geometry.getAttribute('normal'),cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);
+  this.cl.append(k.cloth,this.p.length/3,P.count,s);
   const R=(vx:number,vy:number,vz:number)=>{const y1=vy*cx-vz*sx,z1=vy*sx+vz*cx;return [vx*cy+z1*sy,y1,-vx*sy+z1*cy];};
   for(let i=0;i<P.count;i++){const q=R(P.getX(i),P.getY(i),P.getZ(i)),m=R(N.getX(i),N.getY(i),N.getZ(i));this.p.push(x+q[0]*s,y+q[1]*s,z+q[2]*s);this.n.push(m[0],m[1],m[2]);}
   for(let i=0;i<k.tint.length;i++)this.t.push(k.tint[i]);k.geometry.dispose();}
  get tris(){return this.p.length/9;}
  done():Kit{const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(this.p,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));
-  return {geometry,tint:new Float32Array(this.t),triangles:this.p.length/9};}
+  const cloth=this.cl.done(this.p.length/3);return {geometry,tint:new Float32Array(this.t),triangles:this.p.length/9,...(cloth?{cloth}:{})};}
 }
 const ps=()=>new PaintSoup();
 export const FURNITURE_INK='#2c2433',FURNITURE_IRON='#3f4650',FURNITURE_TIMBER='#5e4630',FURNITURE_TIMBER_L='#8b6d50';
@@ -347,6 +369,7 @@ export function hangingShirt(body:string,trim:string=K.white,s=1):Kit{const g=ps
  g.quad([-.09*s,0,z+.004],[.09*s,0,z+.004],[.05*s,-.08*s,z+.004],[-.05*s,-.08*s,z+.004],trim,F);
  g.quad([-.07*s,-.2*s,z+.004],[.07*s,-.2*s,z+.004],[.07*s,-.36*s,z+.004],[-.07*s,-.36*s,z+.004],trim,F);
  g.quad([-.02*s,-.22*s,z+.006],[.02*s,-.22*s,z+.006],[.02*s,-.34*s,z+.006],[-.02*s,-.34*s,z+.006],body,F);
+ g.cloth(0,CLOTH_HUNG,.11*s,(_x,y)=>[Math.min(1,Math.max(0,(-y-.06*s)/(h-.06*s))),0]);// pegged along the shoulders, the hem swings
  return g.done();}
 /** A turnstile (stadium gate): a painted post with a ball top, a drum and three arms. ~110 triangles. */
 export function turnstile(paint:string=K.navy,arms:string=K.metal):Kit{const g=ps();
