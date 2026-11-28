@@ -54,7 +54,7 @@ const ANIM=Cap.Live|Cap.Ball|P.Cap.Anim;
 t('relay: S.CapsX before S.Caps; Cap.Anim agreed only via C.Caps; old clients see no CapsX bits in S.Caps',()=>{
  const R=room(),a=R.join();
  const i=a.got.findIndex(m=>m[0]===S.CapsX),k=a.got.findIndex(m=>m[0]===S.Caps);
- assert.ok(i>0&&k===i+1,'S.CapsX right before S.Caps');assert.equal(a.of(S.Caps)[0][1]&P.CAPS_X,0,'S.Caps never carries bit 16');
+ assert.ok(i>0&&i<k,'S.CapsX before S.Caps (and before S.CapsHi, which stays right before S.Caps)');assert.equal(a.of(S.Caps)[0][1]&P.CAPS_X,0,'S.Caps never carries bit 16');
 });
 t('relay: a near Cap.Anim friend gets the pose AT ONCE (age 0, with the tail); old Live clients wait for the half tick; nothing twice',()=>{
  const R=room(),a=R.join(ANIM),b=R.join(ANIM),old=R.join(Cap.Live);

@@ -1276,8 +1276,8 @@ export class RoomCore {
     m.seen.clear(); m.seenBall.clear(); m.caps = 0; m.fast.clear();
     this.members.forEach((x) => { if (x !== m && x.pose && this.vis(m, x)) m.seen.set(x.id, x.poseNo); });
     // Party Drip FC kits (Nov 16 2026): S.CapsHi first (older clients drop the unknown type), then S.Caps exactly 255 as before.
+    this.send(m.peer as Peer, [S.CapsX, CAPS_X]); // pose v1.3 (Nov 27 2026): older clients drop the unknown type; first, so S.CapsHi stays right before S.Caps
     if (!this.world) this.send(m.peer as Peer, [S.CapsHi, CAPS_PARTY_HI]);
-    this.send(m.peer as Peer, [S.CapsX, CAPS_X]); // pose v1.3 (Nov 27 2026): older clients drop the unknown type
     this.send(m.peer as Peer, [S.Caps, this.world ? CAPS_WORLD : CAPS_ALL]);
   }
 
