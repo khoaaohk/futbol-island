@@ -7,12 +7,15 @@ import {TOOL_PAGES} from './registry';
 import {SHAPES_8V8} from './shapes8';
 import {GAME_LISTINGS} from '../games';
 import {COMPARISONS} from '../comparisons';
+import {hasEs,toEs} from '../../i18n/esPaths';
 /**
  * /sitemap-images.xml (Nov 10 2026): the pictures of each page for image search, as Google's image sitemap extension. Next
  * 14.2.15's MetadataRoute.Sitemap has no `images` field (it arrived in a later release), so this is its own static file,
  * named in robots.txt beside /sitemap.xml. Listed: every guide diagram PNG (formations, positions, rules, terms, size charts),
  * every printable PNG and SVG on its own page, the tool pages' pictures, each fish drawing and the share picture of every fish
- * and exhibit page (single card pages are noindex since Nov 20 2026, so they are not listed). Every page here is also in /sitemap.xml (tests/seo-tools.cjs checks it).
+ * and exhibit page (single card pages are noindex since Nov 20 2026, so they are not listed). Nov 27 2026 (rich-results-images):
+ * each guide and comparison page's Spanish twin is listed with the same diagram PNG, which it shows as a thumbnail under the
+ * diagram (lib/site/DiagramPicture.tsx) and uses as its og:image. Every page here is also in /sitemap.xml (tests/seo-tools.cjs checks it).
  */
 export type ImageEntry={path:string;images:string[]};
 export function imageEntries():ImageEntry[]{
@@ -24,6 +27,8 @@ export function imageEntries():ImageEntry[]{
   ...INDEXED_FISH.map(f=>({path:fishPath(f.id),images:[fishArtPath(f.id),ogPath(fishPath(f.id))]})),/* Nov 21 2026: the noindex fish pages (lib/site/paths.ts NOINDEX_FISH_PATHS) are not listed */
   ...SITE_EXHIBITS.map(e=>({path:exhibitPath(e.id),images:[ogPath(exhibitPath(e.id))]})),
   ...COMPARISONS.map(c=>({path:c.path,images:c.images})),/* Nov 15 2026: the two diagrams an "A vs B" page compares */
+  ...[...ALL_GUIDE_PAGES.filter(g=>g.image).map(g=>({path:g.path,images:[g.image!]})),...COMPARISONS.map(c=>({path:c.path,images:c.images}))]
+   .filter(e=>hasEs(e.path)).map(e=>({path:toEs(e.path),images:e.images})),
  ];
 }
 const x=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
