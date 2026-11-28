@@ -381,6 +381,10 @@ export function* buildTownSteps(scene: T.Scene) {
       buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});
       return;
     }
+    // Landmarks built by building() (the six Eleven Park school blocks, the Arcade, Player Development, the Coral Cay hostel): with the
+    // comic look and a FacadeDef they wear the facade kit too (Nov 28 2026). Same collider, record and roof height as building().
+    {const lm=comicOn()&&facadesOn()?COMIC_FACADES.get(label):undefined;
+     if(lm){try{const radius=buildingRadius(label);placeComicFacade({put,lit,town,textures,materials,nightSigns},lm.def,lm.slot,{x,z,w,d,h,radius});obstacles.push({x,z,w,d,...(radius?{cornerRadius:radius}:{})});buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});return;}catch(error){console.error('Comic facade failed to build: '+label,error);}}}
     if(label==='HALF-TIME CAFÉ'){
       building(x,z,w,d,9,warm[index%warm.length],label,'#bd7657');
       buildings.push({x,z,w,d,height:9.23,name:label,cornerRadius:4});
@@ -642,13 +646,17 @@ export function* buildTownSteps(scene: T.Scene) {
     {dx:-30,w:12,h:9,name:'HIGH SCHOOL WEST GARDEN'},{dx:30,w:12,h:9,name:'HIGH SCHOOL EAST GARDEN'}];
   for(const {dx,w,h,name} of schoolVolumes){
     const x=schoolX+dx,d=20,roof=h+.23;
-    box(w,h,d,'#d6b58a',x,h/2,schoolZ);
+    // Comic look (Nov 28 2026): each of the five volumes wears the facade kit (comicFacadesDress.ts ISLAND_HIGH): walls, windows on
+    // every face, cornice. The portal, signs, roof parapets, rails, gardens and stairs below are unchanged, as are record and collider.
+    const hsDef=comicOn()&&facadesOn()?COMIC_FACADES.get(name):undefined;let hsKit=false;
+    if(hsDef)try{placeComicFacade({put,lit,town,textures,materials,nightSigns},hsDef.def,hsDef.slot,{x,z:schoolZ,w,d,h,radius:0});hsKit=true;}catch(error){console.error('Comic facade failed to build: '+name,error);}
+    if(!hsKit){box(w,h,d,'#d6b58a',x,h/2,schoolZ);
     box(w,.5,d+.12,'#b88472',x,.25,schoolZ);
-    box(w+.18,.23,d+.3,'#eddfbb',x,h+.115,schoolZ);
+    box(w+.18,.23,d+.3,'#eddfbb',x,h+.115,schoolZ);}
     buildings.push({x,z:schoolZ,w,d,height:roof,name});obstacles.push({x,z:schoolZ,w,d});
     // Deep green window bays, warm reveals and continuous floor bands tie all
     // five pieces together; the middle bay leaves room for the entrance portal.
-    for(let y=2;y<h-1;y+=3.5){
+    if(!hsKit)for(let y=2;y<h-1;y+=3.5){
       for(let col=0;col<w/3;col++){
         const xx=x-w/2+1.5+col*3;
         if(dx===0&&Math.abs(xx-schoolX)<4.6&&y<9)continue;
@@ -663,7 +671,7 @@ export function* buildTownSteps(scene: T.Scene) {
       for(const side of [-1,1])box(w,.16,.26,'#eddfbb',x,y+1.35,schoolZ+side*10.08);
     }
     // Outer end walls carry the same window rhythm in the oblique island view.
-    if(Math.abs(dx)===30)for(const z of [-73,-67,-61])for(const y of [2,5.5]){
+    if(Math.abs(dx)===30&&!hsKit)for(const z of [-73,-67,-61])for(const y of [2,5.5]){
       box(.12,2.1,2.05,'#eddfbb',x+Math.sign(dx)*6.05,y,z);
       box(.14,1.8,1.7,'#365b56',x+Math.sign(dx)*6.13,y,z);
     }
@@ -1074,7 +1082,7 @@ export function* buildTownSteps(scene: T.Scene) {
   town.add(neon.backing,neon.halo,neon.tubes);
   box(4.1,3.35,.22,'#eddfbb',78+sx,1.72,.25+sz);box(3.4,2.94,.08,'#274c48',78+sx,1.5,.39+sz);box(.1,2.9,.1,'#d7c49e',78+sx,1.5,.47+sz);
   for(const dx of [-.3,.3])box(.07,.48,.1,'#f8d9a2',78+sx+dx,1.35,.56+sz);
-  for(const side of [-1,1])for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])box(.34,.34,.09,'#d69b61',78+sx+side*5.7+dx*.35,2.9+dy*.35,.4+sz);
+  if(!(comicOn()&&facadesOn()&&COMIC_FACADES.has('ARCADE')))for(const side of [-1,1])for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])box(.34,.34,.09,'#d69b61',78+sx+side*5.7+dx*.35,2.9+dy*.35,.4+sz);
   // Keep the square’s southern landing/runout lane clear; move its corner planter north-east.
   for(const [x,z] of [[165,-109],[215,-109],[165,-89],[218,-95]])planter(x,z);
   // (213,-104) lands at (108,-39) after the hub shift: at (108,-35) the table sat in the middle of the 4 m plaza walk path(112,-35).

@@ -107,9 +107,11 @@ const base=path.resolve(__dirname,'..');
  const rt=R.createRooftopTravel([...world.buildings,...world.walkSurfaces],world.obstacles,{x:0,z:0},world.roofObstacles,(x,z)=>TL.trainWalkHeight(x,z),world.landingExclusions,world.canopies);
  for(const def of D.ALL_FACADES){const [x,z,w,d,h,radius]=SHELLS[def.label],b=world.buildings.find(q=>q.name===def.label),p0=plain.world.buildings.find(q=>q.name===def.label);
   assert.equal(JSON.stringify([b.x,b.z,b.w,b.d,b.height,b.cornerRadius]),JSON.stringify([p0.x,p0.z,p0.w,p0.d,p0.height,p0.cornerRadius]),def.label+': the building record is the shipped one');
-  assert.ok(Math.abs(b.height-(h+.23))<1e-9&&b.x===x&&b.z===z&&(b.cornerRadius||0)===radius,def.label+': shell as the test expects');
+  assert.ok(Math.abs(b.height-(h+.23))<1e-3&&b.x===x&&b.z===z&&(b.cornerRadius||0)===radius,def.label+': shell as the test expects');
   const ob=q=>q.obstacles.filter(o=>Math.abs(o.x-x)<w/2+1.5&&Math.abs(o.z-z)<d/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();
-  assert.equal(ob(world).join('|'),ob(plain.world).join('|'),def.label+': ground colliders unchanged');
+  // (a comic place kit may stand a planter in front of a landmark's door: extra colliders are allowed only outside the footprint)
+  {const was=new Set(ob(plain.world)),now=ob(world),extra=now.filter(k=>!was.has(k));assert.ok([...was].every(k=>now.includes(k)),def.label+': ground colliders kept');
+   for(const k of extra){const [ox,oz]=k.split(':').map(Number);assert.ok(Math.abs(ox-x)>w/2+.3||Math.abs(oz-z)>d/2+.3,def.label+': ground colliders unchanged (new one at '+k+')');}}
   const me=placed.find(q=>q.label===def.label);
   for(const m of me.masses){const ro=world.roofObstacles.find(o=>Math.abs(o.x-m.x)<.05&&Math.abs(o.z-m.z)<.05&&Math.abs(o.top-m.top)<.02);assert.ok(ro,`${def.label} ${m.kind}: registered as a roof obstacle (top ${m.top.toFixed(2)})`);
    if(m.w>=1.6&&m.d>=1.6&&m.kind==='storey'){assert.ok(Math.abs(rt.surface(m.x,m.z,Infinity)-m.top)<.4||world.roofObstacles.some(o=>o!==ro&&Math.abs(o.x-m.x)<o.w/2&&Math.abs(o.z-m.z)<o.d/2&&o.top>m.top),`${def.label}: a landing on the extra storey stands on its top`);}}

@@ -184,6 +184,9 @@ export type FacadeDef={label:string;name:string;sub:string;/** the colour rule: 
  /** occasional accents only */side?:{right?:'mural'|'ad';left?:'mural'|'ad'};/** climbing plants: wall, x0, x1 (wall frame), y0, y1 */ivy?:readonly (readonly [Side,number,number,number,number])[];/** a line strung from the right-hand wall across the gap to the next building: its length (m) and height */span?:{kind:'bunting'|'laundry';len:number;y:number};
  /** the front roof edge: a parapet, a rail, or a false front (pediment, stepped gable, arched) */parapet:'plain'|'rail'|'none'|'pediment'|'stepped'|'arched';quoins?:boolean;
  words?:{mural?:string[];roof?:string;board?:string[]};
+ /** A landmark's own entrance (its builder draws the doors): the ground storey leaves x +- w/2 clear, no kit door, no number plate.
+  *  plate:false: no name plate either (a plain front whose name is on its own sign). */entry?:{x:number;w:number;plate?:boolean};
+ /** A side wall that stands against a lower neighbour (one building in several volumes): no detail below this height. */blind?:{left?:number;right?:number};
  /** A strip of roof nothing solid may stand in (z0..z1 in the building frame): the roof ramp run. */lane?:readonly [number,number]};
 export type FacadeBuild={/** panels the flicker pass moved off a face they shared a plane with */standoff:number;shell:{g:T.BufferGeometry;c:string}[];mid:Kit|null;fine:Kit|null;lit:Kit|null;/** window panes lit by the window paint (Sunset + Night) / at Night only */pane:Kit|null;paneN:Kit|null;masses:{kit:Kit;x0:number;x1:number;z0:number;z1:number;y0:number;top:number;kind:string;/** slope data for a later slide-off-the-roof feature: the roof form, the ridge's direction (gable: the slopes fall across it;
   lean: falls toward +z; hip / mansard / spire: toward every side), the eave height (the ridge / level top is `top`) */roof?:{kind:MassRoof;ridge:'x'|'z';eave:number}}[];
@@ -315,8 +318,8 @@ function hangingSign(f:Fac,kind:HangKind,x:number,y:number,P:FacadePaint){const 
 /** A wall lamp: bracket and a four-sided lantern; the glass goes in the lit layer. Returns the light's spot (wall frame). */
 function wallLamp(f:Fac,x:number,y:number):V{const I=FACADE.iron,z=.34;f.L('fine').bx(x-.05,x+.05,y-.12,y+.16,0,.025,I).beam([x,y+.1,.02],[x,y+.1,z],.018,I).beam([x,y-.1,.02],[x,y+.08,z-.08],.014,I)
   .cyl(x,z,.11,.02,y-.02,y+.09,4,I).cyl(x,z,.05,.085,y-.3,y-.26,4,I);f.L('lit').cyl(x,z,.085,.105,y-.26,y-.02,4,FACADE.lit);return [x,y-.14,z];}
-function downpipe(f:Fac,x:number,y0:number,y1:number,col:string){f.L('fine').bx(x-.05,x+.05,y0,y1,.03,.13,col,{nb:true,nt:true}).bx(x-.11,x+.11,y1-.18,y1,.0,.19,col);for(let y=y0+.6;y<y1-.4;y+=2.1)f.bx(x-.075,x+.075,y,y+.07,0,.15,FACADE.iron,{nb:true});}
-function vent(f:Fac,x:number,y:number,col:string){f.L('fine').bx(x-.22,x+.22,y-.15,y+.15,0,.06,col);for(let i=0;i<3;i++)f.pl(x-.17,x+.17,y-.1+i*.08,y-.06+i*.08,.064,FACADE.glassD);}
+export function downpipe(f:Fac,x:number,y0:number,y1:number,col:string){f.L('fine').bx(x-.05,x+.05,y0,y1,.03,.13,col,{nb:true,nt:true}).bx(x-.11,x+.11,y1-.18,y1,.0,.19,col);for(let y=y0+.6;y<y1-.4;y+=2.1)f.bx(x-.075,x+.075,y,y+.07,0,.15,FACADE.iron,{nb:true});}
+export function vent(f:Fac,x:number,y:number,col:string){f.L('fine').bx(x-.22,x+.22,y-.15,y+.15,0,.06,col);for(let i=0;i<3;i++)f.pl(x-.17,x+.17,y-.1+i*.08,y-.06+i*.08,.064,FACADE.glassD);}
 /** A painted wall: sunburst, a big football, a line of lettering from the atlas. */
 function mural(f:Fac,x0:number,x1:number,y0:number,y1:number,P:FacadePaint,region:string,ad:boolean){const w=x1-x0,h=y1-y0,cx=(x0+x1)/2;f.L('mid').pl(x0,x1,y0,y1,.02,ad?P.sign:P.accent2).pl(x0-.08,x1+.08,y0-.08,y0,.025,P.trim).pl(x0-.08,x1+.08,y1,y1+.08,.025,P.trim);
  const tw=Math.min(w*.92,4.4),th=tw/2.5,ty=y0+th/2+.06,by=y0+th+.12;
@@ -340,13 +343,13 @@ function spanLine(f:Fac,kind:'bunting'|'laundry',x:number,y:number,len:number,se
     .q2([x+.004,m[1]-.34,m[2]-w],[x+.004,m[1]-.34,m[2]+w],[x+.004,m[1]-.27,m[2]+w],[x+.004,m[1]-.27,m[2]-w],K.white,c);}}}
 /** The ground storey: pilasters, fascia with the shop's name, stall riser, lit display windows with goods, recessed door with a
  *  lit transom and a step, awning, hanging sign, menu board, wall lamp. */
-function shopFront(f:Fac,def:FacadeDef,L:number,R:number,H:number,doorX:number,seed:number,spots:FacadeSpot[]){const P=CP,S=def.shop,run=R-L,yF=H-.82,dw=.66,r=`fascia:${CS}`;
- const plain=S.kind==='none';f.L('mid').bx(L-.05,R+.05,H-.14,H-.04,0,.22,P.trim);if(plain){f.bx(doorX-1.55,doorX+1.55,yF+.14,H-.2,0,.06,P.sign);f.sign(r,doorX,yF+.4,.07,2.9,2.9/8);}else{f.bx(L,R,yF,H-.14,0,.13,P.sign);f.sign(r,(L+R)/2,yF+.34,.14,Math.min(run-.5,4.9),Math.min(run-.5,4.9)/8);}
+function shopFront(f:Fac,def:FacadeDef,L:number,R:number,H:number,doorX:number,seed:number,spots:FacadeSpot[]){const P=CP,S=def.shop,E=def.entry,run=R-L,yF=H-.82,dw=E?E.w/2:.66,r=`fascia:${CS}`;if(E)doorX=E.x;
+ const plain=S.kind==='none';f.L('mid').bx(L-.05,R+.05,H-.14,H-.04,0,.22,P.trim);if(plain){if(E?.plate!==false){const px=E?Math.max(L+1.7,Math.min(R-1.7,E.x<=0?E.x+dw+2.2:E.x-dw-2.2)):doorX;f.bx(px-1.55,px+1.55,yF+.14,H-.2,0,.06,P.sign);f.sign(r,px,yF+.4,.07,2.9,2.9/8);}}else{f.bx(L,R,yF,H-.14,0,.13,P.sign);f.sign(r,(L+R)/2,yF+.34,.14,Math.min(run-.5,4.9),Math.min(run-.5,4.9)/8);}
  const piers=[L,doorX-dw-.3,doorX+dw+.02,R-.28];for(const px of piers)f.L('mid').bx(px,px+.28,.38,yF,0,.12,P.trim,{nb:true,nt:true});
  // door: reveal, leaf with panels, lit transom, step, number
- const dt=Math.min(2.62,yF-.1),dl=dt-.54;f.L('mid').pl(doorX-dw,doorX+dw,.16,dt,.02,FACADE.glassD).bx(doorX-dw-.12,doorX+dw+.12,0,.16,0,.82,P.trim);
+ if(!E){const dt=Math.min(2.62,yF-.1),dl=dt-.54;f.L('mid').pl(doorX-dw,doorX+dw,.16,dt,.02,FACADE.glassD).bx(doorX-dw-.12,doorX+dw+.12,0,.16,0,.82,P.trim);
  f.L('fine').bx(doorX-dw+.07,doorX+dw-.07,.16,dl,.02,.07,P.door,{nb:true});for(const [a,b] of [[.3,.95],[1.08,dl-.13]])for(const s of [-1,1])f.pl(doorX+s*.08,doorX+s*(dw-.16),a,b,.074,a>1&&S.kind!=='fish'?FACADE.glass:P.accent2);
- f.orb(doorX+dw-.2,1.05,.1,.04,K.rope);f.L('pane').pl(doorX-dw+.07,doorX+dw-.07,dl+.06,dt-.06,.04,FACADE.glassSky);f.L('fine').pl(doorX-.02,doorX+.02,dl+.06,dt-.06,.045,P.trim).bx(doorX-dw-.02,doorX+dw+.02,dt,dt+.08,0,.1,P.trim);
+ f.orb(doorX+dw-.2,1.05,.1,.04,K.rope);f.L('pane').pl(doorX-dw+.07,doorX+dw-.07,dl+.06,dt-.06,.04,FACADE.glassSky);f.L('fine').pl(doorX-.02,doorX+.02,dl+.06,dt-.06,.045,P.trim).bx(doorX-dw-.02,doorX+dw+.02,dt,dt+.08,0,.1,P.trim);}
  // display bays between the piers
  const bays:[number,number][]=[[L+.28,doorX-dw-.3],[doorX+dw+.3,R-.28]],sill=S.riser==='plank'?.86:1.02,top=yF-.12;
  for(const [a,b] of bays){if(b-a<.7)continue;if(S.kind==='none'){if(b-a<1.6)continue;const n=Math.max(1,Math.round((b-a)/2.6)),k=def.win==='shut'&&(b-a)/n>2.3?'shut':'sash';for(let i=0;i<n;i++)windowPiece(f,k,a+(b-a)*(i+.5)/n,1.1,Math.min(1,(b-a)/n-.7),Math.min(1.55,yF-1.75),P,seed+a*5.1+i);continue;}const tc=S.riser==='tile'?K.white:S.riser==='panel'?P.accent2:K.wood;f.L('mid').bx(a,b,.38,sill,0,.1,tc,{nb:true,top:P.trim});
@@ -357,12 +360,12 @@ function shopFront(f:Fac,def:FacadeDef,L:number,R:number,H:number,doorX:number,s
   f.L('fine').bx(a-.02,b+.02,sill-.05,sill+.03,.0,.2,P.trim).pl(a,b,top-.5,top-.44,.19,P.trim);const n=Math.max(1,Math.round((b-a)/1.25));for(let i=0;i<=n;i++){const mx=a+(b-a)*i/n;f.bx(mx-.035,mx+.035,sill,top,.14,.2,P.trim,{nb:true,nt:true});}
   f.bx(a-.02,b+.02,top,top+.08,0,.2,P.trim);}
  // awning over the bays, split at the door when there is room
- if(S.awn!=='none'&&!plain&&!S.arcade){awning(f,L+.05,R-.05,yF-.02,1.28,.52,S.stripes,P.awn[0],P.awn[1],S.awn);}
+ if(S.awn!=='none'&&!plain&&!S.arcade){if(E){for(const [a,b] of [[L+.05,doorX-dw-.2],[doorX+dw+.2,R-.05]])if(b-a>1.4)awning(f,a,b,yF-.02,1.28,.52,Math.max(2,Math.round(S.stripes*(b-a)/run)),P.awn[0],P.awn[1],S.awn);}else awning(f,L+.05,R-.05,yF-.02,1.28,.52,S.stripes,P.awn[0],P.awn[1],S.awn);}
  if(S.hang!=='none'&&!plain)hangingSign(f,S.hang,S.hangAt<0?L+.2:R-.2,H+.9,P);
  if(!plain){const bx=doorX+(doorX<0?1:-1)*(dw+.62);f.L('fine').bx(bx-.36,bx+.36,1.28,1.82,0,.045,K.woodD);f.sign(`board:${CS}`,bx,1.55,.05,.66,.42);}
  const lx=doorX-(doorX<0?1:-1)*(dw+.2),lp=wallLamp(f,Math.max(L+.14,Math.min(R-.14,lx)),2.5),o=f.W(lp[0],lp[1],lp[2]);spots.push({x:o[0],y:o[1],z:o[2],floor:.03,r:2.2,halo:.5});
  if(!plain){const c=f.W((L+R)/2,1.4,1.3);spots.push({x:c[0],y:c[1],z:c[2],floor:.03,r:3.6,halo:0});}
- f.L('fine').bx(doorX+dw+.16,doorX+dw+.38,1.9,2.08,0,.03,K.cream).pl(doorX+dw+.2,doorX+dw+.34,1.94,2.04,.034,P.sign);if(S.arcade)arcade(f,L,R,yF,doorX,P);}
+ if(!E)f.L('fine').bx(doorX+dw+.16,doorX+dw+.38,1.9,2.08,0,.03,K.cream).pl(doorX+dw+.2,doorX+dw+.34,1.94,2.04,.034,P.sign);if(S.arcade)arcade(f,L,R,yF,doorX,P);}
 /** Windows across a wall run for one storey. */
 function storey(f:Fac,row:FacadeRow,L:number,R:number,y:number,P:FacadePaint,seed:number,simple=false){const n=row.win.length,run=R-L;
  for(let c=0;c<n;c++){const spec=row.win[c],x=L+(c+.5)*run/n,balc=spec.includes('balc'),kind=spec.split('+')[0],ww=row.ww??(kind==='bay'?1.5:kind==='french'||balc?1.15:1.0);
@@ -549,15 +552,15 @@ export function comicFacade(def:FacadeDef,o:{w:number;d:number;h:number;radius:n
  if(def.parapet==='rail'){f.L('fine').beam([L,h+.2+.85,-.12],[R,h+.2+.85,-.12],.03,P.rail).beam([L,h+.2+.45,-.12],[R,h+.2+.45,-.12],.018,P.rail);const n=Math.round((R-L)/1.1);for(let i=0;i<=n;i++){const x=L+(R-L)*i/n;f.beam([x,h+.19,-.12],[x,h+.2+.85,-.12],.026,P.rail);}}
  else if(def.parapet!=='none'){f.L('mid').bx(L,R,h+.19,h+.5,-.26,0,P.trim,{back:true,nb:true});if(def.parapet!=='plain')crown(f,def.parapet,L,R,h+.5,P);}
  // sides and back: simpler windows; a side that faces a street gets full windows and shop windows; a mural or advert only where asked
- for(const side of ['right','left'] as const){f.face(side,0,0,w,d);const Ls=-b+r,Rs=b-r,art=rows[1]?def.side?.[side]:undefined,rich=!!def.shopSides?.includes(side);let y=H0;
+ for(const side of ['right','left'] as const){f.face(side,0,0,w,d);const Ls=-b+r,Rs=b-r,art=rows[1]?def.side?.[side]:undefined,rich=!!def.shopSides?.includes(side),blind=def.blind?.[side]??0;let y=H0;
   for(let i=1;i<rows.length;i++){const row=rows[i],k=row.win[0].split('+')[0],kind=k==='bay'||k==='french'||k==='clock'||k==='blank'?'sash':k;
-   if(!(art&&i<=2)){if(rich)storey(f,row,Ls,Rs,y,P,seed+i*31.7+(side==='right'?5:9));else storey(f,{h:row.h,win:[kind,kind+(i===1?'+hood':'')],wh:row.wh},Ls,Rs,y,P,seed+i*31.7+(side==='right'?5:9),true);}y+=row.h;}
+   if(y+.5<blind){y+=row.h;continue;}if(!(art&&i<=2)){if(rich)storey(f,row,Ls,Rs,y,P,seed+i*31.7+(side==='right'?5:9));else storey(f,{h:row.h,win:Array.from({length:Math.max(2,Math.round((Rs-Ls)/4.2))},(_,c)=>kind+(i===1&&c%2?'+hood':'')),wh:row.wh},Ls,Rs,y,P,seed+i*31.7+(side==='right'?5:9),true);}y+=row.h;}
   if(art){const top=H0+rows[1].h+(rows[2]?rows[2].h:0)-.35;f.face(side,0,0,w,d);mural(f,Ls+.35,Rs-.35,H0+.4,top,P,`mural:${CS}`,art==='ad');}
   if(side==='right'&&def.span){f.face(side,0,0,w,d);spanLine(f,def.span.kind,Ls+.7,def.span.y,def.span.len,seed+11);}
-  f.face(side,0,0,w,d,0,SKIN);if(rich)sideShop(f,def,Ls,Rs,H0,seed+(side==='right'?71:83),spots);else{windowPiece(f,'sash+dark',side==='right'?Rs-1.4:Ls+1.4,1.9,.8,.9,P,seed+3,true);vent(f,side==='right'?Ls+1:Rs-1,2.6,P.trim);}
+  if(blind){if(side==='left'&&blind<h-1){f.face(side,0,0,w,d);downpipe(f,Ls+.2,blind+.3,h-.34,P.rail);}continue;}f.face(side,0,0,w,d,0,SKIN);if(rich)sideShop(f,def,Ls,Rs,H0,seed+(side==='right'?71:83),spots);else{const n=Rs-Ls<7?0:Math.round((Rs-Ls)/4.2),bw=(Rs-Ls)/Math.max(1,n),wh=Math.min(1.5,H0-2.6);if(!n||wh<.8)windowPiece(f,'sash+dark',side==='right'?Rs-1.4:Ls+1.4,1.9,.8,.9,P,seed+3,true);else for(let c=0;c<n;c++)windowPiece(f,'sash',Ls+(c+.5)*bw,1.1,.95,wh,P,seed+c*5.3+(side==='right'?41:47),true);vent(f,side==='right'?Ls+1:Rs-1,2.6,P.trim);}
   f.face(side,0,0,w,d);if(side==='left')downpipe(f,Ls+.2,.42,h-.34,P.rail);}
- {f.face('back',0,0,w,d);let y=H0;for(let i=1;i<rows.length;i++){const row=rows[i],k=row.win[0].split('+')[0],kind=k==='shut'||k==='arch'?k:'sash';storey(f,{h:row.h,win:[kind+'+dark',i===1?'sash+balc':kind,kind+(i===2?'+box':'')],wh:row.wh},L,R,y,P,seed+i*43.1,true);y+=row.h;}
-  f.face('back',0,0,w,d,0,SKIN);f.L('mid').pl(-.55,.55,.4,2.4,.03,P.door).bx(-.7,.7,0,.4,0,.5,P.trim);f.L('fine').pl(-.4,.4,1.5,2.2,.036,FACADE.glass).pl(-.025,.025,1.5,2.2,.04,P.trim);awning(f,-.95,.95,2.95,.8,.36,4,P.awn[0],P.awn[1],'slope',true);
+ {f.face('back',0,0,w,d);let y=H0;for(let i=1;i<rows.length;i++){const row=rows[i],k=row.win[0].split('+')[0],kind=k==='shut'||k==='arch'?k:'sash';const n=Math.max(3,Math.round((R-L)/3.6));storey(f,{h:row.h,win:Array.from({length:n},(_,c)=>c===0?kind+'+dark':c===n>>1&&i===1?'sash+balc':kind+(c===n-1&&i===2?'+box':'')),wh:row.wh},L,R,y,P,seed+i*43.1,true);y+=row.h;}
+  f.face('back',0,0,w,d,0,SKIN);f.L('mid').pl(-.55,.55,.4,2.4,.03,P.door).bx(-.7,.7,0,.4,0,.5,P.trim);f.L('fine').pl(-.4,.4,1.5,2.2,.036,FACADE.glass).pl(-.025,.025,1.5,2.2,.04,P.trim);awning(f,-.95,.95,2.95,.8,.36,4,P.awn[0],P.awn[1],'slope',true);{const wh=Math.min(1.5,H0-2.6),m=wh<.8?0:Math.round((R-2.3)/3.6);for(const sgn of [-1,1])for(let c=0;c<m;c++)windowPiece(f,'sash',sgn*(2.3+(c+.5)*(R-2.3)/m),1.1,.95,wh,P,seed+c*3.9+sgn*7+53,true);}
   {const lp=wallLamp(f,1.25,2.45),o2=f.W(lp[0],lp[1],lp[2]);spots.push({x:o2[0],y:o2[1],z:o2[2],floor:.03,r:2,halo:.4});}downpipe(f,R-.3,.42,h-.34,P.rail);vent(f,L+.8,2.7,P.trim);}
  for(const [side,x0,x1,y0,y1] of def.ivy??[]){f.face(side,0,0,w,d);ivy(f,x0,x1,y0,y1,seed+x0*3.7+y1);}
  // the shape: extra storeys, towers, pavilions; then roof furniture

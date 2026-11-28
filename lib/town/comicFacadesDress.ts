@@ -12,7 +12,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {COMIC_PAINT,seedAt,type Kit} from './comicProps';
-import {comicFacade,facadePaint,PANE_SOURCE,PANE_NIGHT,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
+import {comicFacade,facadePaint,Fac,windowPiece,awning,downpipe,vent,standOff,STANDOFF,PANE_SOURCE,PANE_NIGHT,type Side,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 
 const K=COMIC_PAINT,LANE=[.2,5.2] as const;
@@ -91,18 +91,59 @@ export const CLUB_GROUNDS:readonly FacadeDef[]=[
  B('JUNIOR CLUB','JUNIOR CLUB','UNDER 7s TO UNDER 12s · EVERYONE PLAYS','stone','slate','zinc','none','sash',{kind:'step',roof:'mansard'},{parapet:'stepped'}),
  B('THE GARDEN CAFÉ','THE GARDEN CAFÉ','POST-MATCH TABLES','sage','brick','tile','cafe','arch','flat',{awn:'scallop',parapet:'rail',words:{board:['POST-MATCH','Tea','Scones','Talk it through']}}),
 ];
+/** Eleven Park (owner Nov 28: "are these buildings not part of the buildings check?" "see here how they are just flat?"): the six
+ *  school blocks round the pitch, built by world.ts building() until now (plain boxes, windows on one face). One campus family:
+ *  clay, sand, cream, linen; accents teal, olive, brick, slate. The west column's right wall and the east column's left wall face the pitch. */
+export const ELEVEN_PARK:readonly FacadeDef[]=[
+ B('ARTS WING','THE ARTS WING','PAINT · MUSIC · MATCHDAY BANNERS','clay','teal','tile','none','arch',{kind:'gable',axis:'z'},{parapet:'stepped',shopSides:['right'],quoins:true}),
+ B('CLASSROOMS','CLASSROOMS','LEARN THE GAME · ROOMS 1 TO 12','sand','olive','slate','none','sash',{kind:'tower',side:1},{shopSides:['right'],parapet:'plain'}),
+ B('DINING HALL','THE DINING HALL','FUEL UP · FRUIT, PASTA, WATER','cream','brick','tile','cafe','french',{kind:'attic',roof:'mansard'},{awn:'slope',stripes:10,shopSides:['right'],parapet:'rail',words:{board:['TODAY','Pasta and greens','Fruit','Water before kick-off']}}),
+ B('SCHOOL OFFICES','SCHOOL OFFICES','VISITORS REPORT HERE','linen','slate','slate','none','sash',{kind:'step',roof:'mansard'},{parapet:'pediment',shopSides:['left'],quoins:true}),
+ B('LIBRARY','SCHOOL LIBRARY','LAWS OF THE GAME · QUIET STUDY','sand','teal','zinc','books','arch','U',{awn:'box',stripes:6,parapet:'arched',shopSides:['left'],words:{board:['NEW IN','Laws of the Game','Great goalkeepers','Shh: reading']}}),
+ B('STUDENT CENTRE','STUDENT CENTRE','CLUBS · TEAMS · NOTICEBOARD','clay','olive','tile','none','bay','twin',{parapet:'rail',shopSides:['left']}),
+];
+/** Island High School: one school in five touching volumes (world.ts keeps its portal, signs, roof parapets, rails, gardens and
+ *  stairs). The campus family again; the clock over the portal is the school's. */
+const HS=(label:string,name:string,wall:WallTone,parapet:FacadeDef['parapet'],rows:FacadeDef['rows'],o:Extra={}):FacadeDef=>B(label,name,'LEARN THE GAME · PLAY TOGETHER',wall,'olive','slate','none','sash','flat',{parapet,clutter:false,rows,entry:{x:0,w:0,plate:false},...o});
+const S4=['sash','sash','sash','sash'],S4B=['sash','sash+box','sash+box','sash'];
+export const ISLAND_HIGH:readonly FacadeDef[]=[
+ HS('HIGH SCHOOL WEST GARDEN','ISLAND HIGH WEST GARDEN','linen','none',[{h:3.9,win:[]},{h:4.76,win:S4B,ww:1.25,wh:2.2}],{blind:{right:20}}),
+ HS('HIGH SCHOOL WEST WING','ISLAND HIGH WEST WING','sand','plain',[{h:3.9,win:[]},{h:3.2,win:S4,ww:1.25,wh:1.8},{h:2.8,win:S4B,ww:1.25,wh:1.6},{h:2.76,win:S4,ww:1.25,wh:1.6}],{blind:{left:9.3,right:20}}),
+ HS('ISLAND HIGH SCHOOL','ISLAND HIGH SCHOOL','sand','none',[{h:3.9,win:[]},{h:3.2,win:['sash','sash','blank','blank','blank','sash','sash'],ww:1.25,wh:1.8},{h:3.6,win:['blank']},{h:3.0,win:['sash','sash','sash','clock','sash','sash','sash'],ww:1.25,wh:1.7},{h:2.96,win:['sash','sash+box','sash','sash','sash','sash+box','sash'],ww:1.25,wh:1.6}],{entry:{x:0,w:10.6,plate:false},blind:{left:13.3,right:13.3},quoins:true}),
+ HS('HIGH SCHOOL EAST WING','ISLAND HIGH EAST WING','sand','plain',[{h:3.9,win:[]},{h:3.2,win:S4,ww:1.25,wh:1.8},{h:2.8,win:S4B,ww:1.25,wh:1.6},{h:2.76,win:S4,ww:1.25,wh:1.6}],{blind:{right:9.3,left:20}}),
+ HS('HIGH SCHOOL EAST GARDEN','ISLAND HIGH EAST GARDEN','linen','none',[{h:3.9,win:[]},{h:4.76,win:S4B,ww:1.25,wh:2.2}],{blind:{left:20}}),
+];
+/** Town landmarks that keep their own signs and doors (world.ts draws them; `entry` leaves the ground storey clear there). */
+export const TOWN_LANDMARKS:readonly FacadeDef[]=[
+ B('ARCADE','THE ARCADE','FOOTBALL GAMES · ONE MORE GO','mist','plum','slate','kit','sash',{kind:'attic',roof:'mansard'},{awn:'box',stripes:6,hang:'none',entry:{x:0,w:4.5},clutter:false,
+  rows:[{h:4.3,win:[]},{h:1.56,win:['port','port','port','port','port'],wh:.92}]}),
+ B('PLAYER DEVELOPMENT','PLAYER DEVELOPMENT','COACHES CENTRE · TRAIN, REVIEW, IMPROVE','linen','olive','slate','none','sash',{kind:'attic',roof:'hip',h:2.4},{parapet:'rail',quoins:true,shopSides:['left','right'],
+  rows:[{h:4.1,win:[]},{h:3.06,win:['sash','sash+balc','sash','sash','sash','sash+balc','sash'],wh:1.7}]}),
+];
+/** Coral Cay village and the hostel (house() from coralCayWorld.ts; the hostel keeps its verandah, hammocks and roof sign).
+ *  Family: seaside white, cream, soft blue, blush; accents navy, teal, mustard, rose. */
+export const CORAL_CAY:readonly FacadeDef[]=[
+ B('COCONUT CAFÉ','THE COCONUT CAFÉ','COLD COCONUTS · THE MATCH ON THE RADIO','cream','mustard','tile','cafe','shut',{kind:'gable',axis:'z'},{awn:'scallop',riser:'plank',shopSides:['left'],words:{board:['COLD TODAY','Coconut water','Mango ice','Share the shade']}}),
+ B('SURF SHOP','THE SURF SHOP','BOARDS · WAX · BEACH BALLS','mist','teal','zinc','kit','sash','lean',{awn:'box',stripes:6,riser:'plank',parapet:'stepped',words:{board:['BEACH RULES','Barefoot only','No slide tackles','Three periods']}}),
+ B('CAY GUESTHOUSE','CAY GUESTHOUSE','ROOMS WITH A SEA VIEW','blush','rose','tile','none','french',{kind:'attic',roof:'hip'},{parapet:'rail',shopSides:['right']}),
+ B('CORAL CAY HOSTEL','CORAL CAY HOSTEL','VISITING TEAMS WELCOME','white','navy','zinc','none','french','flat',{parapet:'none',shopSides:['left'],entry:{x:-4.68,w:1.5,plate:false},clutter:false,
+  // the roof's east half is the zipline's landing deck and the east wall carries its stair (zipline.ts): the gabled dormitory stands west of them
+  masses:[{x0:-8.4,x1:2.4,z0:-4.9,z1:3.6,h:3.9,roof:'gable',axis:'x'}],
+  rows:[{h:3.75,win:[]},{h:3.41,win:['shut','french+balc','shut','french+balc','shut','french+balc'],ww:.95}]}),
+];
 /** Every dressed street. Add a street = add a list here; a building's place on the atlas is its place in this order. */
 export const FACADE_STREETS:readonly {id:string;name:string;defs:readonly FacadeDef[]}[]=[{id:'bakery-row',name:'Bakery Row',defs:BAKERY_ROW},{id:'palm-street',name:'Palm Street',defs:PALM_STREET},{id:'stadium-road',name:'Stadium Road',defs:STADIUM_ROAD},
- {id:'old-town-lane',name:'Old Town Lane',defs:OLD_TOWN_LANE},{id:'market-street',name:'Market Street',defs:MARKET_STREET},{id:'square-park',name:'Town Square corner and the park',defs:SQUARE_AND_PARK},{id:'beach-front',name:'Beach fronts',defs:BEACH_FRONT},{id:'club-grounds',name:'Club Grounds',defs:CLUB_GROUNDS}];
+ {id:'old-town-lane',name:'Old Town Lane',defs:OLD_TOWN_LANE},{id:'market-street',name:'Market Street',defs:MARKET_STREET},{id:'square-park',name:'Town Square corner and the park',defs:SQUARE_AND_PARK},{id:'beach-front',name:'Beach fronts',defs:BEACH_FRONT},{id:'club-grounds',name:'Club Grounds',defs:CLUB_GROUNDS},
+ {id:'eleven-park',name:'Eleven Park school blocks',defs:ELEVEN_PARK},{id:'island-high',name:'Island High School',defs:ISLAND_HIGH},{id:'town-landmarks',name:'Town landmarks',defs:TOWN_LANDMARKS},{id:'coral-cay',name:'Coral Cay',defs:CORAL_CAY}];
 export const ALL_FACADES:readonly FacadeDef[]=FACADE_STREETS.flatMap(s=>s.defs);
 export const COMIC_FACADES:ReadonlyMap<string,{def:FacadeDef;street:number;slot:number}>=new Map(FACADE_STREETS.flatMap((s,i)=>s.defs.map(def=>[def.label,{def,street:i,slot:ALL_FACADES.indexOf(def)}] as const)));
 
-// ONE lettering atlas for the town: 50 fascias (5 x 10), 48 chalk boards (16 x 3), 6 murals / painted adverts, 8 rooftop signs.
+// ONE lettering atlas for the town: 66 fascias (6 x 11), 48 chalk boards (16 x 3; only buildings with a board take a place), 6 murals / painted adverts, 8 rooftop signs.
 export const FACADE_ATLAS={w:2048,h:1024} as const;
-const MURALS=ALL_FACADES.filter(d=>d.words?.mural?.length),ROOFS=ALL_FACADES.filter(d=>d.words?.roof);
+const BOARDS=ALL_FACADES.filter(d=>d.words?.board?.length),MURALS=ALL_FACADES.filter(d=>d.words?.mural?.length),ROOFS=ALL_FACADES.filter(d=>d.words?.roof);
 /** An atlas region by its key (`fascia:12`, `board:3`, `mural:2`, `roof:1`; the number is the building's slot): x, y, w, h in pixels. */
 export function facadeRegion(key:string):readonly [number,number,number,number]{const [k,n]=key.split(':'),s=+n;
- if(k==='fascia')return [(s%5)*409+2,Math.floor(s/5)*52+1,404,50];if(k==='board')return [(s%16)*128+1,524+Math.floor(s/16)*82,126,80];
+ if(k==='fascia')return [(s%6)*341+2,Math.floor(s/6)*47+1,336,45];if(k==='board'){const i=Math.max(0,BOARDS.indexOf(ALL_FACADES[s]));return [(i%16)*128+1,524+Math.floor(i/16)*82,126,80];}
  if(k==='mural'){const i=Math.max(0,MURALS.indexOf(ALL_FACADES[s]));return [(i%6)*340+2,776,300,120];}
  const i=Math.max(0,ROOFS.indexOf(ALL_FACADES[s]));return [(i%4)*510+2,904+Math.floor(i/4)*50,500,46];}
 /** Draws the town's lettering (our own names; the signs carry football words) in each building's accent. Plain 2D canvas calls only. */
@@ -112,7 +153,7 @@ export function drawFacadeSigns(ctx:CanvasRenderingContext2D,defs:readonly Facad
  const ball=(cx:number,cy:number,r:number,a:string,b:string)=>{ctx.fillStyle=a;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();ctx.fillStyle=b;for(let i=0;i<5;i++){const q=i*1.2566-1.5708;ctx.beginPath();ctx.arc(cx+Math.cos(q)*r*.62,cy+Math.sin(q)*r*.62,r*.2,0,7);ctx.fill();}ctx.beginPath();ctx.arc(cx,cy,r*.24,0,7);ctx.fill();};
  ctx.clearRect(0,0,A.w,A.h);ctx.textAlign='center';ctx.textBaseline='middle';
  for(const d of defs){const P=facadePaint(d.wall,d.accent,d.roofTone),ink=K.cream,soft=P.accent2,slot=ALL_FACADES.indexOf(d),W=d.words??{};
-  {const [x,y,w,h]=facadeRegion('fascia:'+slot);ctx.fillStyle=P.sign;ctx.fillRect(x,y,w,h);text(d.name,x+w/2,y+h*.4,w-90,30,ink);text(d.sub,x+w/2,y+h*.82,w-96,11,soft);ball(x+24,y+h/2,14,ink,P.sign);ball(x+w-24,y+h/2,14,ink,P.sign);}
+  {const [x,y,w,h]=facadeRegion('fascia:'+slot);ctx.fillStyle=P.sign;ctx.fillRect(x,y,w,h);text(d.name,x+w/2,y+h*.4,w-78,27,ink);text(d.sub,x+w/2,y+h*.82,w-84,10,soft);ball(x+21,y+h/2,12,ink,P.sign);ball(x+w-21,y+h/2,12,ink,P.sign);}
   if(W.roof){const [x,y,w,h]=facadeRegion('roof:'+slot);ctx.fillStyle=P.sign;ctx.fillRect(x,y,w,h);ctx.strokeStyle=soft;ctx.lineWidth=3;ctx.strokeRect(x+4,y+4,w-8,h-8);text(W.roof,x+w/2,y+h/2+1,w-40,32,ink);}
   if(W.mural?.length){const [x,y,w,h]=facadeRegion('mural:'+slot),m=W.mural;ctx.fillStyle=P.sign;ctx.fillRect(x,y,w,h);ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.strokeRect(x+5,y+5,w-10,h-10);
    if(m.length>2){text(m[0],x+w/2,y+h*.24,w-30,30,ink);text(m[1],x+w/2,y+h*.54,w-30,34,soft);text(m[2],x+w/2,y+h*.84,w-30,15,ink);}else{text(m[0],x+w/2,y+h*.38,w-30,44,ink);text(m[1]??'',x+w/2,y+h*.78,w-30,19,soft);}}
@@ -125,7 +166,7 @@ export type FacadeTools={put:(g:T.BufferGeometry,c:string,x:number,y:number,z:nu
 export type FacadePlaced={label:string;slot:number;tris:ReturnType<typeof comicFacade>['tris'];masses:{x:number;z:number;w:number;d:number;floor:number;top:number;kind:string;roof?:{kind:string;ridge:'x'|'z';eave:number}}[];signs:number;spots:number;/** the footprint's centre where the shell ended up (world) */x?:number;z?:number};
 // A district can be moved after its houses are built (world.ts shift()): everything that is not a mesh (lettering quads, glow
 // spots, the near-detail anchor, the stats) is resolved in finishComicFacades from where the building's shell mesh ended up.
-type Deferred={anchor:T.Mesh;ox:number;oz:number;lift:number;fine:T.Mesh|null;near:[number,number,number];signs:FacadeSign[];spots:ReturnType<typeof comicFacade>['spots'];rec:FacadePlaced};
+type Deferred={anchor:T.Mesh;ox:number;oz:number;lift:number;fine:T.Mesh|null;near:[number,number,number];signs:FacadeSign[];spots:ReturnType<typeof comicFacade>['spots'];/** none: a wall dress (placeComicWalls), not a building of the kit */rec:FacadePlaced|null};
 const deferred:Deferred[]=[];
 /** Build one building's facade at its shell (world.ts house(), comic look). The caller records the footprint, collider and height. */
 export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:number;z:number;w:number;d:number;h:number;radius:number}):FacadePlaced{
@@ -144,15 +185,55 @@ export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:nu
  // extra storeys and solid roof furniture: NOT skipped, so world.ts's roof scan makes each a roof obstacle (landable on its level top)
  const masses=B.masses.map(m=>{place(m.kit,o.x+(m.x0+m.x1)/2,m.y0,o.z+(m.z0+m.z1)/2);return {x:o.x+(m.x0+m.x1)/2,z:o.z+(m.z0+m.z1)/2,w:m.x1-m.x0,d:m.z1-m.z0,floor:lift+m.y0,top:lift+m.top,kind:m.kind,...(m.roof?{roof:{...m.roof,eave:lift+m.roof.eave}}:{})};});
  const r={label:def.label,slot,tris:B.tris,masses,signs:B.signs.length,spots:B.spots.length};deferred.push({anchor,ox:o.x,oz:o.z,lift,fine,near:[o.x,lift+o.h*.5,o.z+o.d/2],signs:B.signs,spots:B.spots,rec:r});return r;}
+// ------------------------------------------------------------------------------------------------------------- wall dress (light)
+// Landmarks with a front of their own (the Konbini, the Kit Shop, the History Museum, the Half-Time Café, Rooftop Knockout: glazed
+// fronts, signs, doors, stairs and roof courts built by their own code) keep their builders; their BLANK side and back walls get the
+// kit's windows (owner Nov 28: no blank walls; the island is seen from the beach, the train and the air). Same window pieces, same
+// lit share and window paint as the facades; no shell, no masses, no signs, no ground colliders. 0 draw calls (the chunk's paint batch).
+export type WallRow={y:number;h:number;w?:number;kind?:'sash'|'arch'|'shut';/** window centres along the wall (its own frame); else evenly, one per `gap` m */xs?:readonly number[]};
+export type WallFace={side:Side;rows:readonly WallRow[];/** a service door (x along the wall) with a small awning */door?:number;gap?:number;/** keep clear of the wall's ends */inset?:number;/** string courses */bands?:readonly number[]};
+export type WallDress={label:string;wall:WallTone;accent:Accent;faces:readonly WallFace[]};
+export const WALL_DRESS:readonly WallDress[]=[
+ {label:'KONBINI',wall:'white',accent:'teal',faces:[{side:'left',rows:[{y:1.25,h:1.45}],gap:3.2},{side:'back',rows:[{y:1.25,h:1.45}],door:0,gap:3.2},{side:'right',rows:[{y:1.25,h:1.45}],gap:3.2}]},
+ {label:'CORAL CAY KONBINI',wall:'white',accent:'teal',faces:[{side:'back',rows:[{y:1.25,h:1.45}],door:0,gap:3.2},{side:'right',rows:[{y:1.25,h:1.45}],gap:3.2,inset:1.6}]},
+ {label:'KIT SHOP',wall:'linen',accent:'navy',faces:[{side:'back',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],door:0,gap:3.4,bands:[3.75]},{side:'left',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]},{side:'right',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]}]},
+ {label:'HISTORY MUSEUM',wall:'stone',accent:'slate',faces:[{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],door:9,gap:3.6},{side:'right',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
+ {label:'HISTORY MUSEUM WEST WING',wall:'stone',accent:'slate',faces:[{side:'left',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'front',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
+ {label:'ROOFTOP KNOCKOUT',wall:'sand',accent:'olive',faces:[{side:'left',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4.2,door:-12,bands:[3.6,6.6]},{side:'back',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4,door:0,bands:[3.6,6.6]}]},
+ // the café: the low south block (d 40, h 9) and the tall north wing over its north half (to 18 m); x along the west wall runs south (+) to north (-)
+ {label:'HALF-TIME CAFÉ',wall:'clay',accent:'olive',faces:[{side:'left',rows:[{y:6.2,h:1.7,w:1.1,xs:[12,8.7,1.65]},{y:10.5,h:1.7,w:1.1,xs:[-1.65,-8.7,-12]},{y:14.2,h:1.7,w:1.1,xs:[-1.65,-8.7,-12]}]},
+  {side:'back',rows:[{y:1.4,h:1.6,w:1.1},{y:6.2,h:1.7,w:1.1},{y:10.5,h:1.7,w:1.1},{y:14.2,h:1.7,w:1.1}],gap:3.2,inset:4.4,door:0}]},
+];
+export const COMIC_WALLS:ReadonlyMap<string,WallDress>=new Map(WALL_DRESS.map(d=>[d.label,d]));
+/** The wall dress of one landmark as kit layers, in the building's frame (footprint w x d centred on 0, 0; walls from y 0). */
+export function comicWalls(dress:WallDress,o:{w:number;d:number;h:number;seed:number}){const P=facadePaint(dress.wall,dress.accent,'slate'),f=new Fac();let windows=0;
+ for(const F of dress.faces){const run=F.side==='front'||F.side==='back'?o.w:o.d,ins=F.inset??.9,L=-run/2+ins,R=run/2-ins,OUT=.012;
+  for(const [i,row] of F.rows.entries()){f.face(F.side,0,0,o.w,o.d,0,OUT);const n=Math.max(1,Math.round((R-L)/(F.gap??3.4))),xs=row.xs??Array.from({length:n},(_,c)=>L+(c+.5)*(R-L)/n);
+   for(const [c,x] of xs.entries()){if(F.door!==undefined&&row.y<2.6&&Math.abs(x-F.door)<1.5)continue;windowPiece(f,row.kind??'sash',x,row.y,row.w??1,row.h,P,o.seed+i*17.3+c*7.7+F.side.length*3.1,true);windows++;}}
+  f.face(F.side,0,0,o.w,o.d,0,OUT);for(const y of F.bands??[])f.L('mid').bx(L-ins+.1,R+ins-.1,y,y+.12,0,.07,P.trim,{nb:true});
+  if(F.door!==undefined){const x=F.door;f.L('mid').pl(x-.55,x+.55,.02,2.2,.03,P.door).bx(x-.7,x+.7,0,.14,0,.5,P.trim);f.L('fine').pl(x-.4,x+.4,1.35,2,.036,'#3d5160').pl(x-.025,x+.025,1.35,2,.04,P.trim);awning(f,x-.95,x+.95,2.85,.8,.36,4,P.awn[0],P.awn[1],'slope',true);vent(f,x+1.5,2.5,P.trim);}
+  downpipe(f,R+ins-.35,.1,o.h-.3,P.rail);}
+ standOff([],[{s:f.mid,tol:STANDOFF.far},{s:f.pane,tol:STANDOFF.far},{s:f.paneN,tol:STANDOFF.far},{s:f.fine,tol:STANDOFF.fine}]);
+ const mid=f.mid.done(),fine=f.fine.done(),pane=f.pane.done(),paneN=f.paneN.done();
+ return {mid,fine,pane,paneN,windows,far:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0),near:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0)+(fine?.triangles??0)};}
+/** Dress a landmark's blank walls (world.ts, comic look only). x, z: the footprint's centre; h: its wall height. */
+export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:number;w:number;d:number;h:number}){
+ const B=comicWalls(dress,{w:o.w,d:o.d,h:o.h,seed:seedAt(o.x,o.z)});
+ const place=(k:Kit|null)=>{if(!k)return null;const m=t.put(k.geometry,'#ffffff',o.x,0,o.z);m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;return m;};
+ const mid=place(B.mid),fine=place(B.fine);
+ if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;}
+ const paneN=place(B.paneN);if(paneN)t.lit(paneN,PANE_NIGHT,true);
+ if(mid)deferred.push({anchor:mid,ox:o.x,oz:o.z,lift:mid.position.y,fine,near:[o.x,mid.position.y+o.h*.5,o.z],signs:[],spots:[],rec:null});
+ return B;}
 /** After every house is built: ONE signs mesh for the town (one atlas, one material, 1 draw call). Returns what was placed (stats, tests). */
 export function finishComicFacades(t:FacadeTools):FacadePlaced[]{
  const pending:FacadeSign[]=[],placed:FacadePlaced[]=[];
- for(const e of deferred){const dx=e.anchor.position.x-e.ox,dz=e.anchor.position.z-e.oz,x=e.ox+dx,z=e.oz+dz;
-  if(e.fine)e.fine.userData.lampNear=[e.near[0]+dx,e.near[1],e.near[2]+dz];
+ for(const e of deferred){const dx=e.anchor.position.x-e.ox,dz=e.anchor.position.z-e.oz,x=e.ox+dx,z=e.oz+dz,dy=e.anchor.position.y-e.lift;/* a district raised after it is built (Coral Cay's terraces) */
+  if(e.fine)e.fine.userData.lampNear=[e.near[0]+dx,e.near[1]+dy,e.near[2]+dz];
   // (Nov 28, owner: "remove these light spots in front of buildings": no ground glow spots from shop windows or wall lamps; the glow
   //  stays on the building: lit panes, lamp lenses, signs)
-  for(const q of e.signs)pending.push({...q,x:x+q.x,y:e.lift+q.y,z:z+q.z});
-  for(const m of e.rec.masses){m.x+=dx;m.z+=dz;}e.rec.x=x;e.rec.z=z;placed.push(e.rec);}
+  for(const q of e.signs)pending.push({...q,x:x+q.x,y:e.lift+dy+q.y,z:z+q.z});
+  if(!e.rec)continue;for(const m of e.rec.masses){m.x+=dx;m.z+=dz;m.floor+=dy;m.top+=dy;if(m.roof)m.roof.eave+=dy;}e.rec.x=x;e.rec.z=z;placed.push(e.rec);}
  deferred.length=0;
  const quads=pending.map(q=>{const r=facadeRegion(q.r),g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
   for(let k=0;k<uv.count;k++)uv.setXY(k,(r[0]+uv.getX(k)*r[2])/FACADE_ATLAS.w,1-(r[1]+(1-uv.getY(k))*r[3])/FACADE_ATLAS.h);
