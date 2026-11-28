@@ -9,7 +9,7 @@ import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,saniti
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {addStageLights,createFootShadows} from '@/lib/graphics/beanFormStage';
 import {beanFormOn,beanSkinOf} from '@/lib/graphics/beanSkin';
-import {beanClearance,clearanceNudge,createClearance,moveContactMask,soloContactMask} from '@/lib/graphics/skillClearance';
+import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,createClearance,moveContactMask,soloContactMask} from '@/lib/graphics/skillClearance';
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
@@ -367,7 +367,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   if(reduced)seekTo(steps[0].show??steps[0].p);
   render();if(playingNow)wake();
   // Test hook (strips, idle proof): frames drawn so far, seek + capture one still, the loop's state.
-  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},get touches(){return shownTouches;},get mode(){return clip?(looping?'loop':'rep'):'move';},get hasDefender(){return !!ghostDef;},
+  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},/* dev-only handle for the gate-truth captures (polish 5): the drawn rig, ball, camera and the clearance maths */...(process.env.NODE_ENV!=='production'?{dbg:{T,rig,ball,camera,scene,renderer,canvas,skin:beanSkinOf(rig),beanClearance,createClearance,bootSurfaceContact,createBootContact,draw:()=>{feetUpdate?.();renderer.render(scene,camera);return canvas.toDataURL('image/png');}}}:{}),get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},get touches(){return shownTouches;},get mode(){return clip?(looping?'loop':'rep'):'move';},get hasDefender(){return !!ghostDef;},
    /** framing proof (tests): the ball's highest point in normalised screen coordinates, with the safe band of the frame */
    apexFrame(v?:View){if(!clip)return null;if(v)setView_(v,true);placeCamera();camera.updateMatrixWorld(true);const bb=soloBounds(clip,sd,sctx),q=new T.Vector3((bb.x0+bb.x1)/2,bb.top,(bb.z0+bb.z1)/2).project(camera),sf=safe();return {x:q.x,y:q.y,lo:sf.lo,hi:sf.hi,mx:sf.mx};},
    still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);},
