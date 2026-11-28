@@ -44,6 +44,9 @@ export function comicGrade2():boolean{if(typeof window==='undefined')return fals
  *  shallow folds between big ground triangles. No colour, band level or light level changes. `&paper=old` keeps the earlier
  *  behaviour for a before / after. */
 let paperOld:boolean|null=null;
+/** Dev-only switch-off flags for the budget measurements (Nov 28 budget agent, comic-look/scripts/budget.cjs): `&dev_<name>=0`. Always
+ *  null in production builds, so nothing a player can reach changes. */
+export function comicDevFlag(name:string):string|null{if(process.env.NODE_ENV==='production'||typeof window==='undefined')return null;try{return new URLSearchParams(window.location.search).get('dev_'+name);}catch{return null;}}
 export function comicPaperOld():boolean{if(typeof window==='undefined')return false;if(paperOld===null){try{paperOld=new URLSearchParams(window.location.search).get('paper')==='old';}catch{paperOld=false;}}return paperOld;}
 /** The ink pass's ground marker: ground programs (groundTint.ts) write this as alpha while the look draws into its own target (0
  *  there, 1 everywhere else), so the ink pass can tell ground from everything else and leave small steps between ground layers

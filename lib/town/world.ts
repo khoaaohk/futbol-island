@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -1634,7 +1634,7 @@ export function* buildTownSteps(scene: T.Scene) {
   let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=buildSeasideCafe({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop});}catch(error){console.error('Café by the Sea failed to build',error);}
   // Comic look: the beach and shore kit dresses two beaches by data (comicBeachDress.ts: Nutmeg Cove at the café, Kick-About Sands at North
   // station). Paint-batch kits (0 draws) + one small signs mesh a beach on one shared atlas. The shipped look's beaches are untouched.
-  if(comicOn())try{town.userData.comicBeaches=dressBeachesComic({put,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic beach dressing failed to build',error);}
+  if(comicOn()&&comicDevFlag('beach')!=='0')try{town.userData.comicBeaches=dressBeachesComic({put,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic beach dressing failed to build',error);}
   // West Stadium (Nov 12 2026, docs/stadium/PLAN.md): Stadium Park, Stadium Plaza.
   westAreas[0]=surfaceAreas.length;
   softFar=true;
@@ -2078,6 +2078,7 @@ export function* buildTownSteps(scene: T.Scene) {
   const paints=new Set<T.Material>(palette.values());
   const paintBatches=new Map<string,T.MeshStandardMaterial>();
   const paintMaterials=new Map<T.Material,T.MeshStandardMaterial>();
+  const fadeMaterials=new Set<T.Material>(),farFadeOf=(paint:T.MeshStandardMaterial)=>{const m=farFadeMaterial(paint);if(!fadeMaterials.has(m)){fadeMaterials.add(m);materials.push(m);}return m;};
   for(const source of paints){
     const m=source as T.MeshStandardMaterial;
     if(m.map||m.emissive.getHex()!==0||m.transparent||m.vertexColors)continue;
@@ -2111,8 +2112,11 @@ export function* buildTownSteps(scene: T.Scene) {
     // West Stadium pieces (userData.stadiumPaint, stadiumWorld.ts) take a night-fill twin of their paint (stadiumNight.ts), shadowed
     // or not (the line markings), all keyed to the stadium's centre cell: two bowl-wide batches instead of a paint split per chunk.
     const stadiumPiece=object.userData.stadiumPaint===true;
-    const paint=stadiumPiece?stadiumPaintFor(object.material):object.castShadow?paintMaterials.get(object.material):undefined;
-    const material=paint??object.material;
+    const paint=stadiumPiece?stadiumPaintFor(object.material):object.castShadow||object.userData.paintNoShadow===true?paintMaterials.get(object.material):undefined;// paintNoShadow (comic beach marks): painted, out of the shadow pass
+    // Far fade (lib/graphics/farFade.ts, Nov 28 2026 budget pass): small comic dressing pieces go to their paint's far-fade twin (own batch
+    // per chunk), shrinking to nothing 62 to 86 m from the camera; the uv slot carries the piece's foot (no wind, no glow on them).
+    const fade=paint&&object.userData.farFade===true&&!stadiumPiece&&!object.userData.machineGlow&&!object.userData.swayRock?farFadeOf(paint):undefined;
+    const material=fade??paint??object.material;
     // userData.batchCell (Nov 26 2026): a small piece that sits just over a cell border joins its neighbour's batch (no batch of its own)
     const key=`${stadiumPiece&&paint?STADIUM_CELL:(object.userData.batchCell as string|undefined)??`${Math.floor(position.x/50)}:${Math.floor(position.z/50)}`}:${material.uuid}:${object.castShadow}`;
     const geom=object.geometry.clone().applyMatrix4(object.matrixWorld);
@@ -2159,6 +2163,7 @@ export function* buildTownSteps(scene: T.Scene) {
       {const tint=object.userData.vertexTint as Float32Array|undefined;if(tint&&tint.length===len)for(let i=0;i<len;i++)colors[i]*=tint[i];}
       geom.setAttribute('color',new T.BufferAttribute(colors,3));
     }
+    if(fade){const n=geom.getAttribute('position').count,u=new Float32Array(n*2);for(let i=0;i<n;i++){u[i*2]=position.x;u[i*2+1]=position.z;}geom.setAttribute('uv',new T.BufferAttribute(u,2));}
     if(!geom.getAttribute('uv'))geom.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(geom.getAttribute('position').count*2),2));
     // Night glow (Nov 13 2026, machineNightGlow.ts): the Konbini fronts and the gashapon panels carry their weight in the plain paint's uv slot.
     {const glow=object.userData.machineGlow as [number,boolean|'lantern']|undefined;if(glow&&paint)markMachineGlow(geom,glow[0],glow[1]);}
@@ -2202,7 +2207,7 @@ export function* buildTownSteps(scene: T.Scene) {
     // far lamps (lampPost.ts): near range [far twins' end, all] while a lamp of this chunk is within LAMP_LOD m, else [0, near lamps' start]
     if(nearIdx&&batch.lamps){const L=new Float32Array(batch.lamps),total=merged.index!.count,farEnd=total-nearIdx;mesh.userData.lampLod={farIdx,nearIdx,lamps:L.length/3};
      mesh.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,r2=lampNear2();let near=false;for(let i=0;i<L.length;i+=3){const dx=L[i]-e[12],dy=L[i+1]-e[13],dz=L[i+2]-e[14];if(dx*dx+dy*dy+dz*dz<r2){near=true;break;}}
-      if(near)merged.setDrawRange(farIdx,total-farIdx);else merged.setDrawRange(0,farEnd);};}if(material===arcadeNeonGlass){arcadeNeonTubes=mesh;arcadeNeonSphere.center.copy(merged.boundingSphere!.center);}mesh.name='island-chunk-'+key;mesh.userData.pieces={starts:batch.starts,kinds:batch.kinds};mesh.castShadow=castShadow;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh);mergedMeshes.push(mesh);}
+      if(near)merged.setDrawRange(farIdx,total-farIdx);else merged.setDrawRange(0,farEnd);};}if(material===arcadeNeonGlass){arcadeNeonTubes=mesh;arcadeNeonSphere.center.copy(merged.boundingSphere!.center);}mesh.name='island-chunk-'+key;mesh.userData.pieces={starts:batch.starts,kinds:batch.kinds};mesh.castShadow=castShadow;if(fadeMaterials.has(material as T.Material))bindFarFade(mesh);mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh);mergedMeshes.push(mesh);}
     geometries.forEach(g=>g.dispose());
     if(++merges%12===0)yield;
   }

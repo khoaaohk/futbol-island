@@ -14,7 +14,7 @@ import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {broadleafTreesOn,broadleafBush} from './broadleafTrees';
 import {depthLowTier} from './townDepth';
 import {softOn,SoftBoxGeometry} from '../graphics/softBox';
-import {comicOn} from '../graphics/comicLook';
+import {comicOn,comicDevFlag} from '../graphics/comicLook';
 import {comicCafeFurniture,comicRail,comicDeckBoards,dressCafeComic,comicBulb,drawCafeComicSigns,cafeComicSignQuads,CAFE_COMIC_ATLAS_H} from './seasideCafeComic';
 import {glowSpot,type Kit} from './comicProps';import {DUSK_LIT} from '../graphics/machineNightGlow';
 
@@ -132,7 +132,7 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
   // and a short run from the awning's corner to the first pole
   for(let i=1;i<6;i++){const u=i/6,bulb=comic?place(comicBulb(i+30),x0+(700.3-x0)*u,F+2.77-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u):skip(put(new T.IcosahedronGeometry(.06,0),BULB,x0+(700.3-x0)*u,F+2.7-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u));lit(bulb,comic?1+DUSK_LIT:1);if(comic&&i===3)glowSpot(x0+(700.3-x0)*u,F+2.6,zf+1.9+(-88.25-zf-1.9)*u,F+.03,4,.55);}}
  // ---- Tables and chairs on the deck (colliders: a table and its chairs).
- if(comic){comicCafeFurniture({put,box,lit},place);dressCafeComic({put,box,lit,obstacles},place);}
+ if(comic){comicCafeFurniture({put,box,lit},place);if(comicDevFlag('cafedress')!=='0')dressCafeComic({put,box,lit,obstacles},place);}
  CAFE_TABLES.forEach((tb,i)=>{if(comic){if(tb.chairs)obstacles.push({x:tb.x,z:tb.z,w:1.5,d:1.5});return;}skip(cylinder(.46,.05,CREAM,tb.x,F+.74,tb.z));skip(cylinder(.05,.72,'#5a4636',tb.x,F+.37,tb.z));
   for(let k=0;k<tb.chairs;k++){const a=k*Math.PI*2/tb.chairs+i*.6,cx=tb.x+Math.cos(a)*.72,cz=tb.z+Math.sin(a)*.72,c=k%2?TEAL:CORAL;
    skip(box(.42,.05,.42,c,cx,F+.45,cz));skip(box(.06,.45,.06,'#5a4636',cx,F+.22,cz));

@@ -87,4 +87,11 @@ ok('light guard: shade is never brighter than the lit side (every time of day, t
    if(name==='cream'){const s8=shade.map(enc),l8=lit.map(enc);rows.push(`${time}: lit cream rgb(${l8}) shade rgb(${s8})`);
     if(time==='night'){assert(Math.max(...s8)-Math.min(...s8)<=64,'night shade chroma '+s8);assert(Math.max(...s8)<=120&&Math.max(...s8)>=40,'night shade is dark but not black: '+s8);}}}}
  console.log('     '+rows.join('\n     '));});
+ok('budget pass (Nov 28): far fade is vertex-only and only for marked comic dressing; flat marks leave the shadow pass painted; dev flags are dev-only',()=>{
+ const rd=f=>require('fs').readFileSync(require('path').join(__dirname,'..',f),'utf8'),ff=rd('lib/graphics/farFade.ts'),w=rd('lib/town/world.ts'),cl=rd('lib/graphics/comicLook.ts');
+ assert(!/fragmentShader/.test(ff),'farFade.ts touches no fragment program (no per-pixel cost)');assert(/customDepthMaterial=depth/.test(ff),'the shadow pass shrinks the same pieces (no shadow of an absent prop)');
+ assert(/object\.userData\.farFade===true&&!stadiumPiece&&!object\.userData\.machineGlow&&!object\.userData\.swayRock\?farFadeOf\(paint\)/.test(w),'only marked pieces, never glow / sway pieces (their uv slot is taken)');
+ assert(/object\.castShadow\|\|object\.userData\.paintNoShadow===true\?paintMaterials\.get/.test(w),'paintNoShadow pieces keep their paint');
+ assert(/export function comicDevFlag[^\n]*process\.env\.NODE_ENV==='production'[^\n]*return null/.test(cl),'dev_* flags are null in production');
+});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('comic-look: all ok');
