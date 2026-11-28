@@ -201,6 +201,7 @@ void main(){
  vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);
  gl_FragColor.rgb*=1.+(h-.5)*uGrain*(1.-sky);// paper grain on the world, never on the sky (a clean gradient)
 }`;
+export const COMIC_COMPOSITE_FRAG=COMPOSITE_FRAG;
 const COMPOSITE_VERT=/* glsl */`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 
 export type ComicStats={pass:boolean;width:number;height:number};

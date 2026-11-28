@@ -51,6 +51,17 @@ ok('comic budgets: ground, sea and sky cost less per pixel than the shipped prog
  const sky=s=>P.programCost(s,{}),a=sky(SD.SKY_FRAG),b=sky(S.COMIC_SKY_FRAG);rows.push(`sky live ${a.alu}/${a.tex} -> comic ${b.alu}/${b.tex}`);
  assert(b.tex<a.tex,'sky: fewer texture reads');assert(b.alu<=a.alu+25,`sky ALU ${b.alu} vs ${a.alu}`);
  console.log('     '+rows.join('\n     '));});
+// The sea redesign (&sea=comic2) and the depth softness in the composite pass (rollout Nov 27 night).
+{global.window={location:{search:'?look=comic&sea=comic2'},matchMedia:()=>({matches:true}),devicePixelRatio:3};
+ const two=createLoader();two('lib/graphics/shadowEdgeFade.ts');const C2=two('lib/graphics/comicLook.ts'),W2=two('lib/graphics/waterSurface.ts');
+ ok('comic2 sea: replaces the live block, costs less than the shipped water (ALU and texture reads); depth softness adds no pass',()=>{
+  assert.equal(C2.comicSeaMode(),'comic2');const o=ocean(W2,{...stock,...C2.comicChunks(stock)});
+  assert(/comic2 depth ramp/.test(o.source)&&!/float wp=sin\(vWaterXZ\.x\*\.024/.test(o.source),'the comic2 block replaced the live one');
+  console.log(`     ocean comic2 live ${live.ocean.alu}/${live.ocean.tex} -> comic2 ${o.cost.alu}/${o.cost.tex}`);
+  assert(o.cost.alu<live.ocean.alu,`comic2 ALU ${o.cost.alu} vs live ${live.ocean.alu}`);assert(o.cost.tex<live.ocean.tex,'fewer texture reads (no ripple tile)');
+  const F=C2.COMIC_COMPOSITE_FRAG,all=P.programCost(F,{}),i=F.indexOf('if(uDof>0.'),j=F.indexOf('gl_FragColor.rgb=b/12.;}'),t1=P.programCost(F.slice(0,i)+F.slice(j+24),{});
+  console.log(`     composite: tier 1 (ink + depth softness) ${t1.alu}/${t1.tex}; with the far blur (tier 2, far pixels only) ${all.alu}/${all.tex}`);
+  assert(i>0&&j>i&&all.tex-t1.tex===8,'the far blur is eight reads behind a uniform branch');assert(C2.COMIC_DEPTH.from>=60,'nothing softens within reach of the player');});}
 ok('comic sky atlas: authored clouds with open sky between them (not a noise field)',()=>{
  const d=S.comicSkyAtlas(),{w,h}=S.COMIC_SKY_ATLAS;let solid=0;for(let i=3;i<d.length;i+=4)if(d[i]>127)solid++;const cover=solid/(w*h);
  assert(cover>.04&&cover<.3,'cloud cover '+cover.toFixed(3));let top=0;for(let x=0;x<w;x++)if(d[((h-1)*w+x)*4+3]>0)top++;assert.equal(top,0,'nothing touches the atlas top (clamped edge)');});

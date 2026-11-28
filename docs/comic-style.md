@@ -80,3 +80,43 @@ blue with a pale rim `#8f9de0`. Ink `#231a2e`. Lamp light `#ffc470` core to neut
 | 2+ / Battery saver | Ink pass and grain dropped (straight to the canvas; bands, wash, palette, sky and sea stay: same programs, no recompile). Cloud drift, sea sparkle and wind stop. |
 | 3 to 4 | As the shipped look's low tiers (no ground tile read, sea detail off: bands and foam only). |
 | Reduced motion | No drift, sparkle or wind; everything else unchanged. |
+
+## The dressed-place recipe (the café is the bar: owner Nov 27, "that's the level of details we need to have everywhere")
+Reference build: `lib/town/seasideCafeComic.ts` (placement, lettering) on top of `lib/town/comicProps.ts` (the kit library). Comic look only:
+the shipped look's place is untouched (`comicOn()` branches in the place's builder; colliders are shared).
+- How a prop is made: a `KitBuilder` collects painted parts (boxes, frusta, beams, ropes, leaf diamonds) and merges them into ONE
+  geometry with a per-triangle tint. One `put(kit.geometry,'#ffffff',x,y,z)` + `userData.vertexTint=kit.tint` drops it into the 50 m
+  chunk's paint batch: 0 draw calls, 0 materials, 0 textures, 0 lights. The batch's baked light (foot darkening, warm / cool side)
+  multiplies the tint. Variants come from a seed: `seedAt(x,z)`.
+- What the library offers: `bistroChair` (5 paints x 5 cushions x 2 backs), `roundTable` (4 tops, crossed legs or pedestal),
+  `tableSetting` (cup, plate with pastry or orange slices, vase or a little ball), `barStool`, `parasol` (4 cloths, rings or sectors),
+  `planter` (6 pots x 4 plantings), `edgeClump` (dune grass, flowers), `railPost` + `KitBuilder.rope`, `signBracket`, `aFrame`,
+  `boardSigns`, `wallFrame`, `awning`, `lifebuoy`, `surfboard`, `crate` (oranges / balls), `football`, `shelfRow`, `sandBits`
+  (shells, pebbles, footprints), `bulb`. Add a new prop as a new export; do not change an approved prop's look.
+- Density that read as "custom": about 0.5 props per m² on the place's floor (the deck: 180 m², ~90 kits), thinning to one
+  cluster per ~10 m² on the ground round it. Per 10 m of wall: one opening with depth (door or hatch), two signs, one hanging
+  thing, two planters. Never two identical neighbours: pin the pot kind / paint by hand where the seed repeats.
+- Dressing a kiosk: wall boards (grooves + skirting), a panelled door with a lit light, ONE hero opening (the Half-Time Hatch: lit
+  warm panel, shelves of jars, machine, pendant lamp, counter on brackets, pastry stand, stools), a striped awning, a hanging sign on
+  ironwork, stacked board signs, a framed menu, one object with a story (lifebuoy, surfboards, crate of half-time oranges).
+- Lettering: drawn into the place's ONE signs atlas (the café's canvas grows from 512 to 1024 px tall under the comic look); letters
+  on a transparent ground sit on painted planks (alphaTest). Our own names only; football woven in (match-day menu, Cay Cup poster).
+- Minimum feature size: the ink line is ~1 px, about 2 cm at 15 m. Anything thinner than ~8 cm turns into pure ink from the play
+  camera: leaves, stems and blades are chunky on purpose. Tiny scattered bits (pebbles, shells) read as specks: few, bigger, grouped.
+- three r169 trap: `ConeGeometry` / `CylinderGeometry(0, r, ...)` with heightSegments > 1 builds one triangle per quad (holes: the
+  parasol bug). Stack frusta instead. Also on main: `lib/arcade/rollball/view.ts:360`, `lib/town/fishing/underwater.ts:498`.
+- Test loader trap: `scripts/island-world-load.cjs` transpiles with JSX on; a generic arrow `<V>(...)=>` in a .ts file parses as
+  JSX there. Use `function f<V>()`.
+- Cost of the café dressing: see ROLLOUT-1.md "Running cost" (draw calls, triangles, phone-profile ms).
+
+## Depth softness (owner Nov 27: "further away things should be a little blur for depth")
+`comicLook.ts` `COMIC_DEPTH`, in the look's one composite pass (no pass added). Tier 1, every device that runs the ink pass: from
+70 m to 330 m the picture eases up to 30 % toward the horizon colour (70 %) and its own grey (30 %), ink offsets shrink 40 % and ink
+fades 60 %. Tier 2, `&dof=1` / `&dof=0` (default: on off phones): eight more reads of the same picture, a far-only blur of up to
+1.6 ink widths, behind a uniform branch, only on far pixels. Nothing changes nearer than 70 m. Off in lessons (`comicDepthSoft`).
+Static cost (tests/comic-look.cjs): composite 108 ALU / 7 reads with tier 1; 141 / 15 on far pixels with tier 2.
+
+## Sea, redesign (`&sea=comic2`, proposal until the owner picks it)
+`waterSurface.ts` `COMIC_OCEAN2`: smooth depth ramp, painted shallows (sand, rocks, coral heads, fish in rows) that fade out where the
+real seabed shows (the clear window / swimming), contour wave lines that move in with the swash, a scalloped foam front with a lace
+sheet behind it, glints along the sun. 1611 ALU / 19 reads against the shipped 1950 / 20.
