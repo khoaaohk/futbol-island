@@ -26,7 +26,8 @@
  *  - No allocation per frame; every mesh is built at load and warm() lets Town compile the programs before a train is seen.
  */
 import * as T from 'three';
-import {comicOn} from '../graphics/comicLook';
+import {comicOn,comicTimeOverride} from '../graphics/comicLook';
+import {readTimeOfDay} from './fishing/timeOfDay';
 import type {Obstacle} from './simulation';
 import {inSouthBridgeS,TRACK,TRACK_DS,TRAIN_STATIONS,TRAIN_CROSSINGS,STATION_HALF,STATION_PLATFORM_Y,TrackKind,TUNNEL,TUNNEL_HALF_WIDTH,trackAt,leftNormal,wrapS,bedAt} from './trainTrack';
 import {trainLayout,trainWalkHeight,trainDeckAt,swimDeckBlocked,trainSwimBlocked,bridgeHeads} from './trainLayout';
@@ -108,6 +109,12 @@ import {createTrainWraps} from './trainWraps';// WRAPS (train-wraps, Nov 24 2026
 export const PLAYER_R=.35;
 export {LIVERIES};
 export {buildCarGeometry,buildCarBox};
+/** Comic look (train exterior, Nov 27 night): at Sunset the carriage lights are already on, so the window band, the window washes
+ *  and the spill beside the train come up to this share of their night strength (headlamp beam, halos and tail lamps stay night-only).
+ *  The time setting is read about once a second (localStorage), never per frame. */
+export const DUSK_LIT=.62;
+let duskAt=-9,duskOn=false;
+const litFactor=(night:number,clock:number)=>{if(!comicOn())return night;if(Math.abs(clock-duskAt)>1){duskAt=clock;duskOn=(comicTimeOverride()??readTimeOfDay())==='sunset';}return duskOn?Math.max(night,DUSK_LIT):night;};
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)
 function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn();
  const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g=new VGeo();
@@ -492,7 +499,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
     if(!cluster&&dep<.5&&depWas[i]>=.5){trackAt(st.s-TRAIN_LENGTH/2,pc);const dp=riding===i?0:Math.hypot(pc.x-f.player.x,pc.z-f.player.z);if(dp<JOLT.sound)cue('train-depart',riding===i?.75:Math.max(.25,1-dp/JOLT.sound));}
     depWas[i]=dep;}
    // ---- draw: on screen and within HIDE_RANGE m; the box tier past LOD_RANGE m; wheels and doors move within ANIMATE_RANGE m
-   let nd=0,np=0;glass.begin();wraps.begin();/* WRAPS */const glow=nightGlow.begin(night,cam)&&!api.glowOff;
+   let nd=0,np=0;glass.begin();wraps.begin();/* WRAPS */const lit=litFactor(night,clock),glow=nightGlow.begin(night,cam,lit)&&!api.glowOff;
    // Nov 27 2026 (owner 204: "these lights need a glow"): the lit lamp of each flashing crossing's pair, on both posts (left: lamp.z > 0)
    if(!api.glowOff)for(const x of crossings){if(!x.lamps||!x.mesh.visible||x.look.lamp.z===0)continue;const o=x.look.lamp.z>0?0:1;for(const k of [o,o+2]){const l=x.lampAt[k];nightGlow.signal(l[0],l[1],l[2],x.bed);}}
    for(let i=0;i<TRAIN_COUNT;i++){const st=states[i],tr=trains[i];trackAt(st.s-TRAIN_LENGTH/2,pc);const d=Math.hypot(pc.x-cam.x,pc.z-cam.z);
@@ -511,7 +518,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
     // interior / window channel comes up), a soft pulse of shade under the South Bridge's truss members; the material's colour only
     const sm=st.s-TRAIN_LENGTH/2,inTun=sm>TUNNEL.west.s&&sm<TUNNEL.east.s,truss=inSouthBridgeS(sm)&&!f.reduced?.5+.5*Math.sin(sm*Math.PI*2/3.6):0;
     const shadeTo=inTun?SHADE.tunnel:1-SHADE.truss*truss*truss;tr.shade+=(shadeTo-tr.shade)*(1-Math.exp(-(inTun?3:9)*dt));tr.look.material.color.setScalar(tr.shade);
-    tr.look.lamp.z=night*INTERIOR_GLOW+(1-tr.shade)*SHADE.lamp;// the window band: the indicator channel, lit by the shared night factor
+    tr.look.lamp.z=lit*INTERIOR_GLOW+(1-tr.shade)*SHADE.lamp;// the window band: the indicator channel, lit by the shared night factor
     // AAA 4: the pantograph arm folds a little with the car's bounce on the rail joints (vehicle shader PART.panto), at speed only
     tr.look.sway.y=f.reduced||!animate?0:Math.min(1,st.v/8)*(.028*Math.sin(st.s*1.7+i)+.014*Math.sin(st.s*4.3));
     // Polish (Nov 24 2026): headlamps up at night and full in the tunnel (from 20 m before the west mouth until the rear is out of
@@ -547,7 +554,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    if(pvis){for(let i=0;i<TRAIN_COUNT;i++)if(!trains[i].mesh.visible||trains[i].far){platePos.fill(0,i*TRAIN_CARS*12,(i+1)*TRAIN_CARS*12);const b=(CABS+i*TRAIN_CARS*INSIDE_QUADS)*12;platePos.fill(0,b,b+TRAIN_CARS*INSIDE_QUADS*12);}
     (plateGeo.attributes.position as T.BufferAttribute).needsUpdate=true;(plateGeo.attributes.normal as T.BufferAttribute).needsUpdate=true;}
    if(doors.count!==nd)doors.count=nd;const dv=nd>0;if(doors.visible!==dv)doors.visible=dv;if(dv)doors.instanceMatrix.needsUpdate=true;
-   doorLook.lamp.z=night*2.6;doorLook.material.color.setScalar(riding>=0&&riding<TRAIN_COUNT?trains[riding].shade:1);glass.sheen.w=(f.tier??0)>=4?0:1-night*.75;glass.end();nightGlow.end();wraps.end(night);// WRAPS
+   doorLook.lamp.z=lit*2.6;doorLook.material.color.setScalar(riding>=0&&riding<TRAIN_COUNT?trains[riding].shade:1);glass.sheen.w=(f.tier??0)>=4?0:1-night*.75;glass.end();nightGlow.end();wraps.end(night);// WRAPS
    return result;
   },
   /** Phase 3: crossing ci's lamps are flashing or its arms are not up (road traffic stops at it: the causeway's cayTraffic). */
