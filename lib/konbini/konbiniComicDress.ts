@@ -1,7 +1,9 @@
 import {crate,planter,aFrame,A_FRAME_TILT,COMIC_PAINT as K,type Kit} from '../town/comicProps';
 import {ShopDresser,SHOP_PRINT as PR,SHOP_PAINT as S,TOPPER,CHEST,shopFloor,wornPath,wallCap,paveApron,floorReflection,pendantLamp,lightPool,windowPatch,floorQuad,aisleTopper,shelfTalker,crateStack,mopBucket,floorSign,luckyBean,iceChest,
- spinnerRack,newsRack,corkBoard,doorMat,basketStack,umbrellaBin,tillSet,sweetStand,coinJar,wallClock,wallShelf,paperBox,SHOP_POPS,type ShopDress,type ShopPrintSpec} from '../town/comicShopInterior';
+ spinnerRack,newsRack,bunting,ballBin,corkBoard,doorMat,basketStack,umbrellaBin,tillSet,sweetStand,coinJar,wallClock,wallShelf,paperBox,SHOP_POPS,type ShopDress,type ShopPrintSpec} from '../town/comicShopInterior';
+import {CylinderGeometry} from 'three';
 import type {KonbiniVariant,Fixture} from './konbiniVariants';
+import {gondolaFacings} from './productMeshes';
 import type {TimeOfDay} from '../town/fishing/timeOfDay';
 /**
  * The Konbini interior under the comic look (`?look=comic`, Nov 28 2026): what is placed where, the wording, the light by time of
@@ -10,16 +12,20 @@ import type {TimeOfDay} from '../town/fishing/timeOfDay';
  * hand-placed list mirrored for Coral Cay (its room is the mirror image), so the two stores stay one engine.
  * Wording is ours and teaches something small: a throw-in's three rules (Law 15), ninety minutes, water at half-time.
  */
+/** `sky` is the backdrop: the pavement covers the street in the wide view, so it shows only where a close-up's far plane cuts the
+ *  room: a calm wall tone by day, dusk blue at night. */
 export type RoomLight={sky:string;upper:string;lower:string;sun:string;hemi:number;direct:number;exposure:number};
 /** The island's comic presets (islandLighting.ts) indoors: the shop's own lamps are the key light at night, so night keeps a
  *  bright warm key under a cool fill, and only the street outside goes dark. */
 export const KONBINI_COMIC_LIGHT:Record<TimeOfDay,RoomLight>={
- day:{sky:'#bfe3f2',upper:'#fff3e0',lower:'#f0d8b0',sun:'#fff1d8',hemi:1.25,direct:3.3,exposure:1.05},
- sunset:{sky:'#f3b98a',upper:'#ffe2c8',lower:'#e0b088',sun:'#ffcf96',hemi:1.25,direct:3.1,exposure:1.05},
- night:{sky:'#262c58',upper:'#d8d6f4',lower:'#8f84a8',sun:'#fff0d2',hemi:1.15,direct:2.7,exposure:1},
+ day:{sky:'#efe6d2',upper:'#fff3e0',lower:'#f0d8b0',sun:'#fff1d8',hemi:1.25,direct:3.3,exposure:1.05},
+ sunset:{sky:'#ecd3b4',upper:'#ffe2c8',lower:'#e0b088',sun:'#ffcf96',hemi:1.25,direct:3.1,exposure:1.05},
+ night:{sky:'#3a3f66',upper:'#d8d6f4',lower:'#8f84a8',sun:'#fff0d2',hemi:1.15,direct:2.7,exposure:1},
 };
 /** Fitting paints under the comic look (merged over the variant's palette): warm creams instead of cool greys. */
 export const KONBINI_COMIC_PAINT:Record<'main'|'cay',Partial<KonbiniVariant['palette']>>={main:{shelf:'#f2e9d6',wall:'#fcf3df',counterTop:'#f7edd6',grout:'#cfc6b0'},cay:{shelf:'#f6ead2',grout:'#d9c4a0'}};
+/** Each aisle's own shelf-edge strip and end-panel paint (the shipped look paints them all alike). */
+export const KONBINI_AISLE_PAINT:Record<'snacks'|'sweets'|'gear',{tag:string;end:string}>={snacks:{tag:'#ffd35c',end:'#2f8f8a'},sweets:{tag:'#f6a08c',end:'#d9624e'},gear:{tag:'#9db2ea',end:'#4f63ad'}};
 export function konbiniPrintSpec(shop:'main'|'cay',cashier:string):ShopPrintSpec{const teal='#2f8f8a',yellow='#ffd35c',coral='#f07a5f',cream='#fff6dc',ink='#1f3d3a',blue='#5b6fb8',cay=shop==='cay';
  return {ink,cream,
   boards:[{title:'SNACKS',sub:'Half-time fuel',bg:teal,fg:cream},{title:'SWEETS',sub:'After the final whistle',bg:coral,fg:cream},{title:'TOYS & GEAR',sub:'Balls, cones, card packs',bg:blue,fg:cream},{title:'RICE & BENTO',sub:'Fuel for 90 minutes',bg:yellow,fg:ink}],
@@ -51,27 +57,36 @@ export function dressKonbini(V:KonbiniVariant,time:TimeOfDay):KonbiniDress{
   for(const z of [-6,-3,0,3])b.box(.12,1.1,.14,'#c9d2d0',low,.55,z);
   wallCap(b,-8.2,6.05,V.doorX-1.2,6.05,.5,.18,P.trim);wallCap(b,V.doorX+1.2,6.05,8.2,6.05,.5,.18,P.trim);}
  {const g=night?['#3a4160','#444c6e']:time==='sunset'?['#c9a184','#bb9478']:['#b9b3a2','#aaa594'];
-  put('pavement',paveApron(46,40,{a:g[0],b:g[1],kerb:'',seed}),0,-.125,0);}
+  put('pavement',paveApron(46,40,{a:g[0],b:g[1],kerb:'',seed}),0,-.125,0);
+  // the street: a kerb, the road and its dashed centre line, a zebra crossing in line with the door
+  const r=night?['#565e80','#2c3150','#8e94b8']:time==='sunset'?['#e0c4a8','#94807e','#f1dcc0']:['#d8d4c6','#8b929c','#eef0ea'],b=D.use('body');
+  b.box(46,.1,.24,r[0],0,-.1,8.75).box(46,.02,9.6,r[1],0,-.13,13.65);for(let x=-21;x<=21;x+=3)b.box(1.5,.02,.14,r[2],x,-.124,12.6);
+  for(let i=0;i<5;i++)b.box(.42,.02,2.4,r[2],V.doorX-1.7+i*.85,-.124,10.4);count('street');}
  {const b=D.use('body'),x=mx*7.985,tile=cay?'#f0d3a8':'#cfe6de';b.box(.02,1.3,12.0,tile,x,.81,0).box(.035,.07,12.0,P.trim,x-mx*.008,1.48,0);for(let z=-5.4;z<6;z+=1.2)b.box(.024,1.3,.03,cay?'#e2bf8e':'#b9d6cc',x-mx*.004,.81,z);}
+ // match-day bunting along the wall the camera faces, above the clock and the shelves
+ put('bunting',bunting(11.2,seed,[P.trim,P.trim2,'#f07a5f',S.cream,'#5b6fb8']),mx*7.93,3.12,cay?-5.6:5.6,cay?-H:H);
  D.print(PR.open,V.doorX+mx*2.1,.27,6.146,.72,.36);
  put('mat',doorMat(2.2,1.1,'#b98a5a',cay?'#b9603f':'#2d5a55'),V.doorX,0,5.2);
  // ---- per fixture
  let gondolas=0,talk=0;
  for(const f of V.fixtures){const len=f.len??2,hl=len/2,yaw=f.yaw;
   if(f.kind==='gondola'){const board=f.stock==='gear'?2:f.stock==='sweets'?1:0,w=Math.min(1.6,len-.6);
-   put('topper',aisleTopper(w,gondolas%2?P.trim2:P.trim),f.x,1.75,f.z,yaw);const py=1.75+TOPPER.lift+TOPPER.h/2;
+   put('topper',aisleTopper(w,KONBINI_AISLE_PAINT[f.stock??'snacks'].end),f.x,1.75,f.z,yaw);const py=1.75+TOPPER.lift+TOPPER.h/2;
    for(const s of [1,-1]){const p=at(f,0,s*.03);D.print(PR.board[board],p.x,py,p.z,w,TOPPER.h,yaw+(s>0?0:Math.PI));}
    // shelf talkers on the front edges: a different product name and card colour at each, never level with its neighbour
    const n=Math.max(2,Math.round(len/2.2));for(let i=0;i<n;i++){const lx=-hl+len*(i+.5)/n+(i%2?.22:-.18),row=(i+gondolas)%3,y=.38+row*.42+.03,p=at(f,lx,.47);
-    put('talker',shelfTalker(seed+talk*3.7,.32,.09),p.x,y,p.z,yaw);const q=at(f,lx,.497);D.print(PR.talker[talk%8],q.x,y-.055,q.z,.32,.08,yaw);talk++;}
+    put('talker',shelfTalker(seed+talk*3.7,.32,.09),p.x,y,p.z,yaw);const q=at(f,lx,.504);D.print(PR.talker[talk%8],q.x,y-.055,q.z,.32,.08,yaw);talk++;}
+   // price tickets on the front edge strips: one per facing, the odd one a red offer ticket
+   {const b=D.use('body'),nf=gondolaFacings(len);for(let r=0;r<3;r++)for(let i=0;i<nf;i++){const lx=-hl+.25+i*(len-.5)/Math.max(1,nf-1),q=at(f,lx,.462),offer=(i*7+r*3+gondolas)%9===0;b.box(offer?.13:.1,.048,.008,offer?S.red:S.cream,q.x,.38+r*.42-.03,q.z,0,yaw);}count('tickets');}
    // the end the camera sees: a hook panel of sticker packs under a NEW burst
    {const e=at(f,-mx*(hl+.09),0),ey=yaw-mx*H,b=D.use('body');for(let r=0;r<3;r++)for(let k=0;k<3;k++){const q=at({x:e.x,z:e.z,yaw:ey},-.24+k*.24,.02+0*r);b.box(.17,.22,.03,SHOP_POPS[(r*3+k+gondolas*2)%SHOP_POPS.length],q.x,.5+r*.3,q.z,0,ey).box(.17,.06,.034,(r+k)%2?S.cream:S.gold,q.x,.56+r*.3,q.z,0,ey);}
     const q=at({x:e.x,z:e.z,yaw:ey},0,.04);D.print(gondolas%2?PR.label[2]:PR.burst,q.x,1.4,q.z,gondolas%2?.56:.34,gondolas%2?.28:.34,ey);count('endcap');}
+   if(gondolas===1){const q=at(f,-mx*(hl+.55),0);put('ballBin',ballBin(seed),q.x,0,q.z,yaw-mx*.25);solid(q.x,q.z,.36,.32);const t=at({x:q.x,z:q.z,yaw:yaw-mx*.25},0,.258);D.print(PR.burst,t.x,.8,t.z,.15,.15,yaw-mx*.25);}
    gondolas++;}
   else if(f.kind==='fridgeWall'){const g=D.use('glow'),p=at(f,0,-.33),doors=Math.max(1,Math.round(len/1.1)),dw=len/doors;g.box(len-.16,2.14,.012,'#e2f8fd',p.x,1.3,p.z,0,yaw);{const h=at(f,0,.452);g.box(len-.3,.07,.012,S.lampCool,h.x,2.43,h.z,0,yaw);}
    for(let d=0;d<=doors;d++){const q=at(f,-hl+dw*d+(d===0?.07:d===doors?-.07:0),.3);g.box(.035,2.1,.035,S.lampCool,q.x,1.28,q.z,0,yaw);}
-   const a=at(f,-hl+.1,.5),b=at(f,hl-.1,.5),c=at(f,hl-.3,1.55),e=at(f,-hl+.3,1.55);floorQuad(D.use('pool'),[[a.x,a.z],[b.x,b.z],[c.x,c.z],[e.x,e.z]],.02,night?'#0a2026':'#06161a');
-   const a2=at(f,-hl+.2,.5),b2=at(f,hl-.2,.5),c2=at(f,hl-.3,1.0),e2=at(f,-hl+.3,1.0);floorQuad(D.pool,[[a2.x,a2.z],[b2.x,b2.z],[c2.x,c2.z],[e2.x,e2.z]],.024,night?'#0a2026':'#06161a');count('fridgeLight');}
+   D.use('pool');
+   const a2=at(f,-hl+.2,.5),b2=at(f,hl-.2,.5),c2=at(f,hl-.3,1.0),e2=at(f,-hl+.3,1.0);floorQuad(D.pool,[[a2.x,a2.z],[b2.x,b2.z],[c2.x,c2.z],[e2.x,e2.z]],.024,night?'#06181f':'#030f14');count('fridgeLight');}
   else if(f.kind==='riceCase'){const w=Math.min(1.6,len-.6);put('topper',aisleTopper(w,P.trim2),f.x,2.12,f.z-.1,yaw);const p=at(f,0,-.07);D.print(PR.board[3],p.x,2.12+TOPPER.lift+TOPPER.h/2,p.z,w,TOPPER.h,yaw);
    const q=at(f,0,.05);D.use('glow').box(len-.3,.03,.3,S.lampCool,q.x,1.935,q.z,0,yaw);const t=at(f,-mx*(hl-.55),.32);D.print(PR.label[3],t.x,2.06,t.z,.5,.25,yaw);}
   else if(f.kind==='counter'){const hx=-hl+.75,T=tillSet(seed),tp=at(f,.3,-.1);put('till',T.body,tp.x,1.06,tp.z,yaw+Math.PI);D.lit(T.glow,tp.x,1.06,tp.z,yaw+Math.PI);
@@ -81,7 +96,7 @@ export function dressKonbini(V:KonbiniVariant,time:TimeOfDay):KonbiniDress{
    const sp=at(f,1.15,.2);put('sweets',sweetStand(seed),sp.x,1.06,sp.z,yaw);
    const jp=at(f,-.08,.26),J=coinJar();put('jar',J.body,jp.x,1.06,jp.z,yaw);D.pane(J.glass,jp.x,1.06,jp.z,yaw);
    // the counter front: the shop's roundel and the lost-boot notice
-   const m1=at(f,-.25,.425);D.print(PR.mark,m1.x,.56,m1.z,.7,.7,yaw);const m2=at(f,1.55,.425);D.use('body').box(.42,.54,.012,S.cream,m2.x,.56,m2.z-0,0,yaw);const m3=at(f,1.55,.436);D.print(PR.poster[3],m3.x,.56,m3.z,.38,.5,yaw);
+   const m0=at(f,-.25,.43);D.use('body').add(new CylinderGeometry(.37,.37,.02,16).rotateX(Math.PI/2),P.trim,m0.x,.56,m0.z,0,yaw);const m1=at(f,-.25,.446);D.print(PR.mark,m1.x,.56,m1.z,.7,.7,yaw);const m2=at(f,1.55,.436);D.use('body').box(.42,.54,.012,S.cream,m2.x,.56,m2.z-0,0,yaw);const m3=at(f,1.55,.448);D.print(PR.poster[3],m3.x,.56,m3.z,.38,.5,yaw);
    // the wall behind the cashier: clock at ten (kick-off), a shelf of cups and tins, the framed match-day menu
    const wz=-2.68,c1=at(f,-1.45,wz);put('clock',wallClock(.24,P.trim),c1.x,2.6,c1.z,yaw);
    const s1=at(f,.1,wz);put('wallShelf',wallShelf(1.7,seed+2,cay?'#b98552':K.wood),s1.x,2.0,s1.z,yaw);const s2=at(f,-.2,wz);put('wallShelf',wallShelf(1.1,seed+9,cay?'#b98552':K.wood),s2.x,2.55,s2.z,yaw);
@@ -91,9 +106,9 @@ export function dressKonbini(V:KonbiniVariant,time:TimeOfDay):KonbiniDress{
  }
  // ---- hand-placed (main's coordinates; Coral Cay is the mirror image)
  {const cx=mx*1.5+(cay?-.8:0),cz=cay?.15:-.2,C=iceChest(1.8,seed,cay?'#f6a98f':'#e9644f');put('chest',C.body,cx,0,cz);D.lit(C.glow,cx,0,cz);D.pane(C.glass,cx,0,cz);solid(cx,cz,.93,CHEST.d/2+.02);
-  D.print(PR.label[1],cx,.46,cz+CHEST.d/2+.012,.56,.28);lightPool(D.use('pool'),cx,cz+.75,1.0,.35,'#061418');}
+  D.print(PR.label[1],cx,.46,cz+CHEST.d/2+.012,.56,.28);lightPool(D.use('pool'),cx,cz+.75,1.0,.35,'#030c10');}
  put('spinner',spinnerRack(seed),mx*4.75,0,-1.95);solid(mx*4.75,-1.95,.26,.26);
- put('newsRack',newsRack(seed,.8),-mx*7.3,0,1.4,mx*H);solid(-mx*7.3,1.4,.3,.45);
+ {const z=cay?-2.7:-1.6;put('newsRack',newsRack(seed,.8),-mx*6.95,0,z,0);solid(-mx*6.95,z,.45,.3);}
  put('crates',crateStack(seed,3),mx*7.1,0,-4.95,.1);put('crates',crateStack(seed+5,2),mx*6.5,0,-5.2,-.35);put('crates',crateStack(seed+8,1),mx*7.25,0,-4.4,.5);solid(mx*6.85,-4.95,.75,.65);
  put('mop',mopBucket(seed),mx*7.35,0,-2.35,mx*-.6);solid(mx*7.35,-2.35,.25,.25);
  {const x=mx*5.95,z=-3.35;put('floorSign',floorSign(),x,0,z,.5);for(const s of [1,-1])D.print(PR.caution,x+Math.sin(.5)*s*.115,.34,z+Math.cos(.5)*s*.115,.24,.24,.5+(s>0?0:Math.PI),s*-.3*(s>0?1:1));solid(x,z,.2,.2);}

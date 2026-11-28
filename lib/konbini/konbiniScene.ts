@@ -25,7 +25,7 @@ import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
 import {roomArrivalSpread} from '../town/roomArrival';
 import {installComicRoomLook,comicRoomTime} from '../graphics/comicRoomLook';
-import {dressKonbini,konbiniPrintSpec,KONBINI_COMIC_PAINT} from './konbiniComicDress';
+import {dressKonbini,konbiniPrintSpec,KONBINI_COMIC_PAINT,KONBINI_AISLE_PAINT} from './konbiniComicDress';
 import {kitGeometry,printGeometry,paintShopPrint,SHOP_PRINT_W,SHOP_PRINT_H} from '../town/comicShopInterior';
 
 /** The party friend layer a room hosts (lib/multiplayer/roomParty.ts createRoomParty; docs/multiplayer-rooms-design.md 3.2). The scene
@@ -129,7 +129,9 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
   const a=toWorld(f,-halfLen,out),b=toWorld(f,halfLen,out),c=[toWorld(f,-halfLen,-.6),toWorld(f,halfLen,-.6),toWorld(f,-halfLen,out-.3),toWorld(f,halfLen,out-.3)];
   pois.push({id,label:LABEL[id],verb:VERB[id],a,b,face:toWorld(f,0,0),box:new T.Box3(new T.Vector3(Math.min(...c.map(p=>p.x)),0,Math.min(...c.map(p=>p.z))),new T.Vector3(Math.max(...c.map(p=>p.x)),height,Math.max(...c.map(p=>p.z))))});
  }
- const tag=(f:Frame,lx:number,ly:number,lz:number,w:number)=>box(f,lx,ly,lz,w,.06,.02,P.trim2);
+ // Comic look: each aisle keeps its own edge-strip and end-panel paint (konbiniComicDress.ts KONBINI_AISLE_PAINT), so no two bays match.
+ let tagPaint=P.trim2,endPaint=P.trim;
+ const tag=(f:Frame,lx:number,ly:number,lz:number,w:number)=>box(f,lx,ly,lz,w,.06,.02,tagPaint);
 
  // ---- Room shell ------------------------------------------------------------------------------------------------------------
  const O:Frame={x:0,z:0,yaw:0};
@@ -164,6 +166,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  for(const fx of V.fixtures){build(fx);fixtureIndex++;}
  function build(fx:Fixture){
   const f:Frame={x:fx.x,z:fx.z,yaw:fx.yaw},len=fx.len??2,hl=len/2;
+  {const ap=comic&&fx.kind==='gondola'?KONBINI_AISLE_PAINT[fx.stock??'snacks']:null;tagPaint=ap?.tag??P.trim2;endPaint=ap?.end??P.trim;}
   switch(fx.kind){
    case 'fridgeWall':{
     box(f,0,1.2,-.4,len,2.4,.12,shadeHex(P.shelf,-.08));box(f,0,2.52,0,len,.26,.9,P.trim);box(f,0,.1,0,len,.2,.9,shadeHex(P.shelf,-.2));
@@ -182,12 +185,12 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
     block(f,hl,.5);poi(fx.poi??'rice',f,Math.max(.2,hl-.6),1.2,2.2);section('rice','Rice case',f,len,2.2,1.1,.5);break;}
    case 'gondola':{
     box(f,0,.12,0,len,.24,.9,shadeHex(P.shelf,-.12));box(f,0,.8,0,len,1.4,.1,P.shelf);
-    for(const e of [-1,1]){box(f,e*(hl+.04),.8,0,.08,1.55,.92,P.trim);}
+    for(const e of [-1,1]){box(f,e*(hl+.04),.8,0,.08,1.55,.92,endPaint);}
     const gearCells=V.gear.map(id=>id.startsWith('pack')?DECOR.pack:DECOR.ball);
     const stock=fx.stock==='gear'?[...gearCells,DECOR.goal,DECOR.cone,DECOR.shinpads]:fx.stock==='sweets'?[...bySection('sweets'),DECOR.crackers,DECOR.cans]:[DECOR.bagA,...bySection('sweets').slice(0,2),DECOR.bagB,DECOR.crackers,DECOR.banana,DECOR.noodles];
     for(const side of [-1,1])for(let r=0;r<3;r++){const y=.38+r*.42;box(f,0,y-.03,side*.25,len-.1,.04,.38,'#dfe4e2');tag(f,0,y-.03,side*.45,len-.3);
      const n=gondolaFacings(len);for(let i=0;i<n;i++){const k=i+r*2+(side>0?0:1),c=cycle(stock,k),gear=fx.stock==='gear'&&k%stock.length<V.gear.length?V.gear[k%stock.length]:null;item(f,c,side<0?null:gear?'gear':asFood(c),gear??refOf(c),-hl+.25+i*(len-.5)/Math.max(1,n-1),y+.17,side*.26,.34,.34,side>0?0:Math.PI,0,side>0?STOCK.gondolaDepth:1,STOCK.depthStep.gondola);}}
-    box(f,0,1.62,0,Math.min(len,1.6),.26,.06,P.trim2);
+    box(f,0,1.62,0,Math.min(len,1.6),.26,.06,tagPaint);
     block(f,hl+.08,.47);
     const front:Frame=f,back:Frame={x:f.x,z:f.z,yaw:f.yaw+Math.PI};poi(fx.poi??'snacks',front,Math.max(.2,hl-.4),.95,1.8);poi(fx.poi??'snacks',back,Math.max(.2,hl-.4),.95,1.8);
     section(fx.poi??'snacks',fx.stock==='gear'?'Toys & gear':fx.stock==='sweets'?'Sweets aisle':'Snack aisle',f,len,1.9,.85,.47);break;}

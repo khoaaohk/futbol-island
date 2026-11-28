@@ -876,6 +876,14 @@ User-approved. Full write-up, personas and sources: `docs/npc-cast.md`.
 | Konbini | 13.0 → 14.2 | 17.3 → 18.0 |
 | Pier cafés | 13.2 → 14.2 | 22.3 → 21.6 |
 
+**Konbini under `?look=comic` (Nov 28 2026; proposal, off without the switch).** `installComicRoomLook` (lib/graphics/comicRoomLook.ts)
+puts the island look on the room's renderer: banded light and tinted shade through the island installer's scoped shader chunks, and one
+extra full-screen ink triangle reading a render target with a depth texture (no MSAA on phones; dropped at heat tier >= 2 and in
+Battery saver, like the island). The dressing (lib/konbini/konbiniComicDress.ts) is four merged meshes and one 512 px canvas atlas:
+whole room 18 -> 22 draw calls, 41.1k -> 54.9k triangles, 5 -> 8 textures. Still one directional and one hemisphere light, no shadow
+maps, and the loop still sleeps when nothing moves (the target is only drawn on frames the room draws anyway). Reduced work is NOT
+claimed: the comic room draws more than the shipped one. No phone-profile or iPhone measurement yet; do one before enabling it.
+
 - At 4×, every view stays under 16.7 ms. At 6×, the baselines were already over the line on a heavily shared host, and the added cost is within the run-to-run spread.
 - At most +9 drawn and about +5 on screen in any view (the guidance allows +50 at 4× and +20–25 at 6×).
 - Focus mode and the 10 Hz far pose cover the new townsfolk (verified in the browser and in `tests/townsfolk-cast.cjs`).

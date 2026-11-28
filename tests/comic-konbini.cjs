@@ -21,7 +21,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  const kits={shopFloor:[()=>S.shopFloor(16,12,F),400],wornPath:[()=>S.wornPath([[0,5],[0,3],[4,1]],.8,'#e6e2d0','#dcd7c4',3),120],paveApron:[()=>S.paveApron(46,40,{a:'#b9b3a2',b:'#aaa594',kerb:'',seed:3}),1500],
   aisleTopper:[()=>S.aisleTopper(1.6,'#2f8f8a'),60],shelfTalker:[()=>S.shelfTalker(3),40],crateStack:[()=>S.crateStack(3,3),620],mopBucket:[()=>S.mopBucket(3),330],floorSign:[()=>S.floorSign(),70],luckyBean:[()=>S.luckyBean(3),700],
   spinnerRack:[()=>S.spinnerRack(3),700],newsRack:[()=>S.newsRack(3,.8),400],corkBoard:[()=>S.corkBoard(1.6,.86,3),150],doorMat:[()=>S.doorMat(2.2,1.1),70],basketStack:[()=>S.basketStack(3,4),150],umbrellaBin:[()=>S.umbrellaBin(3),180],
-  sweetStand:[()=>S.sweetStand(3),240],wallClock:[()=>S.wallClock(),230],wallShelf:[()=>S.wallShelf(1.7,3),600],doorFrame:[()=>S.doorFrame(2.3,2.5,'#c9d2d0','#2f8f8a'),70],paperBox:[()=>S.paperBox(3),90]};
+  sweetStand:[()=>S.sweetStand(3),240],wallClock:[()=>S.wallClock(),230],wallShelf:[()=>S.wallShelf(1.7,3),600],doorFrame:[()=>S.doorFrame(2.3,2.5,'#c9d2d0','#2f8f8a'),70],paperBox:[()=>S.paperBox(3),90],bunting:[()=>S.bunting(11.2,3),320],ballBin:[()=>S.ballBin(3),640]};
  for(const [name,[make,max]] of Object.entries(kits)){const a=ok(name,make(),max);assert.ok(same(a,make()),name+': the same seed builds the same prop');}
  for(const [name,make,max] of [['lightBatten',()=>S.lightBatten(2.8),80],['pendantLamp',()=>S.pendantLamp(3),200],['iceChest',()=>S.iceChest(1.8,3),520],['tillSet',()=>S.tillSet(3),260],['coinJar',()=>S.coinJar(),90]]){const k=make();let n=0;for(const part of Object.values(k)){ok(name,part,max);n+=part.triangles;}}
  assert.deepEqual(over,[],'every kit inside its triangle budget');
@@ -36,7 +36,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
   assert.ok(d.body&&d.glow&&d.pool&&d.glass,'four merged meshes');assert.ok(d.triangles<=17000,`${shop} ${time}: ${d.triangles} triangles > 17000`);assert.ok(d.kits>=40,'a dressed room: at least 40 props');
   for(const part of [d.body,d.glow,d.pool,d.glass]){const n=part.geometry.getAttribute('position');assert.equal(part.tint.length,n.count*3);for(let i=0;i<n.array.length;i+=97)assert.ok(Number.isFinite(n.array[i]));}
   for(const q of d.prints){assert.ok(rects.includes(q.r),'a print quad uses an atlas cell');assert.ok(Math.abs(q.x)<12&&q.z>-6.2&&q.z<9&&q.y>-.2&&q.y<3.6,'print inside the room or on the pavement');}
-  for(const need of ['floor','worn','pavement','mat','topper','talker','endcap','fridgeLight','till','mascot','clock','wallShelf','pendant','board','chest','spinner','newsRack','crates','mop','floorSign','baskets','ballCrate','panelReflection','windowLight','aFrame','paperBox','planter'])assert.ok(k.placed[need]>=1,`${shop}: ${need} placed`);
+  for(const need of ['floor','worn','pavement','mat','topper','talker','endcap','fridgeLight','till','mascot','clock','wallShelf','pendant','board','chest','spinner','newsRack','crates','mop','floorSign','baskets','ballCrate','panelReflection','windowLight','aFrame','paperBox','planter','bunting','ballBin','street','tickets'])assert.ok(k.placed[need]>=1,`${shop}: ${need} placed`);
   assert.equal(k.placed.mascot,1);assert.ok(k.placed.talker>=5,'talkers along the gondolas');
   // colliders: inside the room, clear of the door, the pay spot and each fixture's standing line
   const spots=[[v.doorX,5.4],[v.doorX,4.4],[v.pay.x,v.pay.z]];

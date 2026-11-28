@@ -319,6 +319,60 @@ walkable roof height are the shell's (`tests/comic-facades.cjs` compares them wi
   tilted 8 degrees): the ink drew every pillow's outline and the shade bands rounded it. The kit's awning is one sheet of flat strips.
 - Add a building: one `FacadeDef` in a street's list in `FACADE_STREETS` (a new street = a new list: its own atlas and signs mesh).
 
+### Shop interior kit (`lib/town/comicShopInterior.ts`; first room: the Konbini, `lib/konbini/konbiniComicDress.ts`, Nov 28)
+The walk-in rooms are their own pages with their own renderer and an orthographic dollhouse camera, so two things differ from the island:
+- The look: `installComicRoomLook(renderer)` (`lib/graphics/comicRoomLook.ts`) calls the island installer (bands, lavender shade, AgX)
+  and adds the SAME ink composite with one line swapped (an orthographic depth, read as `exp(metres / ROOM_INK_REF)` so a step inks
+  the same anywhere in the room). Null without `?look=comic`. The room's time of day = `&time=` or the player's island setting
+  (`comicRoomTime()`); the door carries the switch (`withComicQuery(url)` on the way in and out).
+- The batch: no paint batch here. A `ShopDresser` collects kits into four merged meshes: `body` (lit, the room's own Lambert
+  material), `glow` (unlit: lenses, fridge light, screens), `pool` (additive, NOT tone mapped: light on the floor), `glass`, plus
+  print quads on ONE 512 px atlas (`paintShopPrint(canvas, spec)`: 4 aisle boards, 4 posters, a roundel, 8 talkers, 4 labels, a
+  menu, a chalk board, WET, NEW, OPEN; the cells are fixed, the wording and paints are the shop's `ShopPrintSpec`).
+| Kit | Variants / parameters | tris |
+|---|---|---|
+| `shopFloor` | one flat field (no steps: the ink draws no grid): two-tone checker, accent tiles, replaced tiles, border course | 384 (16 x 12 m) |
+| `wornPath` | two nested strips along a polyline + scuffs (door to till, along the fridge) | ~80 |
+| `paveApron`, `wallCap` | pavement under and round the room (two-tone slabs); the dark cut top of a dollhouse wall | ~900, 12 |
+| `aisleTopper`, `shelfTalker` | a board on two posts on a shelf top (print both faces); a bright card on the shelf edge strip (print the name) | 48, 36 |
+| `crateStack` | 1-4 plastic bottle crates, never two the same colour, caps on the top one | 540 (3) |
+| `mopBucket`, `floorSign` | wheeled bucket + wringer + mop (3 paints); yellow fold-out sign (print WET both faces) | 300, 60 |
+| `luckyBean` | the shop mascot: a waving bean with a club scarf (3 scarves), whistle, ball, cushion | 680 |
+| `iceChest` | body, glass lid, inside light; tubs and lolly boxes never two alike in a row; band paint | 516 |
+| `spinnerRack`, `newsRack`, `ballBin` | card / sticker spinner (3 rings of packs); wire magazine rack (3 tiers); wire bin of footballs | 696, 300, 628 |
+| `corkBoard`, `wallClock`, `wallShelf`, `bunting` | pinned slips (posters are prints); hands at ten = kick-off; cups, tins, boxes by seed; pennants never two alike | 144, 196, ~560, ~300 |
+| `tillSet`, `sweetStand`, `coinJar`, `pendantLamp` | keyed register + customer display (glow); lollies + sticker packs; glass jar; cord, stepped shade (2 shapes, 4 paints), bulb | 252, 232, 96, 144 |
+| `doorMat`, `basketStack`, `umbrellaBin`, `paperBox` | coir + ball motif; nested baskets; drum + 3 umbrellas; pavement newspaper box | 63, 128, 172, 84 |
+| `floorReflection`, `lightPool`, `windowPatch` | ceiling panels as their reflection in the floor; stepped lamp pool; light through a window (Day short, Sunset long and warm; at Night thrown OUT onto the pavement) | 4, ~40, 4 |
+| `lightBatten`, `doorFrame` | built but not used in the Konbini (see the rule below); for rooms with a ceiling or a lower camera | 72, 60 |
+Rules learned in the Konbini:
+- Nothing hangs in the open air: from the dollhouse camera a thing at 3.3 m sits on top of whatever is 4 m behind it (the first
+  light battens covered the shelves). Ceiling light is shown as reflections in the floor; hanging things go against a wall or over
+  a counter (pendants), and signs stand on the shelf tops.
+- The camera-side wall is cut down to a sill (`lowL` / `lowR` in `konbiniScene.ts`): it used to hide a third of the room.
+- The floor is near white, so additive light clips to white fast: pool colours stay under about `#3c3420`, one or two layers.
+- The shipped greys go flat under the lavender shade: the room merges warmer fitting paints over its palette (`KONBINI_COMIC_PAINT`)
+  and gives each aisle its own edge-strip and end-panel paint (`KONBINI_AISLE_PAINT`).
+- Light by time: the island's comic preset ranges, but the shop's own lamps are the key at Night (bright warm key, cool fill, dark
+  street: `KONBINI_COMIC_LIGHT`). No real-time lamp lights, no shadow maps.
+- Every product a player can see on a shelf must still open its card (owner, Sep 30): the dressing adds furniture, signs and stock
+  that is clearly not on a zoomable shelf (the chest, the spinner, end-cap packs), never loose items among the real products.
+- Cost in the Konbini (wide view): 18 -> 22 draw calls, 41.1k -> 54.7k triangles, 5 -> 8 textures (the print atlas, the look's
+  target and its depth); the room still sleeps when nothing moves.
+
+How to do the next shop interior (the Arcade room and the Museum come next):
+1. Shoot it as it is, current look and `?look=comic` (`comic-look/scripts/konbini.cjs` is the pattern: straight to the room's page,
+   `zoomToPoi` for the close views; add the room's page and hook). Note what the look reaches: if the room has its own renderer, nothing.
+2. In the room's scene: `const roomLook=installComicRoomLook(renderer),comic=!!roomLook`; light from a `RoomLight` table by
+   `comicRoomTime()`; `renderer.toneMappingExposure`; dispose it. A perspective room camera needs no room look: `installComicLook`.
+3. Write `<room>ComicDress.ts`: a `ShopDresser`, the room's fixtures walked once (toppers, lights, labels hang off each fixture's own
+   frame, so a mirrored or re-laid-out room follows), then a short hand-placed list. Return the dress, colliders and the light.
+4. In the scene add the four meshes (see `konbiniScene.ts`, "Comic dressing"), push the colliders BEFORE the pathfinder and the ball
+   are built, guard anything the dressing replaces with `if(!comic)` (the shipped room must not change by one triangle).
+5. Wording: a `ShopPrintSpec` of our own names with football in them; check a law before printing it.
+6. Test like `tests/comic-konbini.cjs`: kits build and are seeded, budgets, colliders clear of every standing spot, banned-name list.
+7. Shoot Day / Sunset / Night + phone, list what still reads flat or repeated, fix, shoot again.
+
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
 2. In the place's builder add an `if(comicOn())` branch that calls one `dress<Place>Comic(tools,place)` in its own file.

@@ -166,6 +166,19 @@ export function wallShelf(w:number,seed:number,wood:string=K.wood):Kit{const b=k
   else{b.box(.11,.16,.09,c,x,.08,d/2,0,(rnd(seed,i+9)-.5)*.4).box(.112,.05,.092,S.cream,x,.1,d/2,0,(rnd(seed,i+9)-.5)*.4);x+=.17;}
   i++;}
  return b.done();}
+/** Match-day bunting: a sagging cord of pennants in a run of paints (never two neighbours the same). Runs along +x from the origin;
+ *  hang it on a wall with the yaw of the wall's face minus a quarter turn, a few centimetres off the wall. */
+export function bunting(len:number,seed:number,paints:readonly string[]=SHOP_POPS,sag=.16):Kit{const b=kb(),n=Math.max(4,Math.round(len/.34));let last=-1;
+ b.rope([0,0,0],[len,0,0],sag,.008,S.ink,Math.min(10,Math.ceil(n/2)));
+ for(let i=0;i<n;i++){const u=(i+.5)/n,x=len*u,y=-Math.sin(u*Math.PI)*sag;let ci=Math.floor(rnd(seed,i)*paints.length);if(ci===last)ci=(ci+1)%paints.length;last=ci;
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.11,0,0,.11,0,0,0,-.24,0, .11,0,0,-.11,0,0,0,-.24,0],3));g.computeVertexNormals();b.add(g,paints[ci],x,y-.01,0,0,0,(rnd(seed,i+40)-.5)*.16);}
+ return b.done();}
+/** A wire dump bin of footballs for a shelf end (take one, try a few keep-ups). Origin = the middle of its footprint. */
+export function ballBin(seed:number,frame:string=S.steelD):Kit{const b=kb(),w=.62,d=.5,h=.7;
+ for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]])b.box(.03,h,.03,frame,x*w/2,h/2,z*d/2);
+ for(const y of [.22,.46,h])for(const s of [-1,1])b.box(w,.022,.022,frame,0,y,s*d/2).box(.022,.022,d,frame,s*w/2,y,0);b.box(w,.02,d,S.ink,0,.2,0);
+ const darks=[K.ink,'#2f6f70','#b9483c','#2f5f8f'];for(let i=0;i<5;i++)b.kit(football(.115,darks[Math.floor(rnd(seed,i)*darks.length)]),(i%3-1)*.2+(rnd(seed,i+5)-.5)*.05,i<3?.34:.52,i<3?(rnd(seed,i+9)-.5)*.22:(i-3.5)*.22,rnd(seed,i+20)*3);
+ b.box(.3,.16,.012,S.cream,0,h+.1,d/2).box(.02,.1,.02,frame,0,h+.03,d/2-.01);return b.done();}
 /** A door frame for a glass front: two tall posts and a header box (print the shop's sign on its street face). Origin = the sill centre. */
 export function doorFrame(w:number,h:number,post:string,head:string):Kit{const b=kb();for(const s of [-1,1])b.box(.12,h,.16,post,s*(w/2+.06),h/2,0);b.box(w+.5,.42,.2,head,0,h+.21,0).box(w+.56,.05,.26,post,0,h+.445,0).box(w+.56,.05,.26,post,0,h-.025,0);return b.done();}
 /** A newspaper stand box for the pavement (a weighted top, a window of front pages). */
