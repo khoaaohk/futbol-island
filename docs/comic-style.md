@@ -208,7 +208,31 @@ stated. "tris" = triangles per use, counted from the builders on Nov 27 (seeds 3
 | `planter(seed,{pot,plant,scale})` | 6 pots x 4 plantings (`flowers`, `rosette`, `bushy`, `grass`) | 370 to 480 |
 | `edgeClump(seed,scale)` | dune grass, flowers | 48 to 114 |
 | `plantOn(builder,seed,kind,r,y)` | puts a planting into another kit (window box, crate) | by kind |
-| `shadeTree(seed,h,{blossom,ball})` (`comicPlants.ts`) | a leaning trunk, limbs, a crown of SEPARATE leaf masses in three flat tones, so its cast shadow is broken (dappled) with no texture or pass; flame blossoms; a football stuck in the crown | 812 |
+| `shadeTree(seed,h,{species,blossom,ball})` (`comicPlants.ts`) | the kits' tree = `comicTrees.ts heroTree` (crafted tier of the ONE tree builder): bent flared trunk, four boughs, leaf clusters + three leaf sprays a cluster; species shade / tall / blossom / fruit / street; flame blossoms; a football in the crown; no-landing strips | 330 to 514 (was 812) |
+
+### Trees, bushes, hedges: ONE builder (`lib/town/comicTrees.ts`, Nov 28)
+Every non-palm tree on every island comes from it. Do not build a tree from icosahedra again.
+- The unit is the leaf CLUSTER (`cluster`): a lit cap, an upper whorl of drooping leaf blades, a lower whorl half a step round (a tone
+  darker, shows in the gaps), a belly out to the leaf tips. 4 n triangles, flat normals, three tones per face as ABSOLUTE colours
+  (`TREE_PAL`, the approved greens; the leaves' paint is white). The batching bake adds the lit top / sun side as for every canopy.
+- A tree = a tapered, bent trunk + two boughs into the crown + 3 or 4 clusters + a leaf spray tipped outward on two or three of them.
+- How the shipped trees are re-skinned: `broadleafTrees.ts` (`broadleafTree`, `broadleafBush`, `pineTiers`, `hedgeClump`) hands over to
+  the kit when the look is on (`installComicTrees` -> `setComicTreeKit`) and gets the same data back (leaves, per-vertex colour, bark,
+  lobes, crown box, top, reach): position, trunk collider, asset, kick / fruit rig, landing rule, shadow and wind sway (islandWind.ts,
+  vertex shader, by height) are the caller's, unchanged. Orchard and farm crowns (`summitOrchard.ts`, `coralCayWorld.ts`) take `comicLobe`
+  (a closed cluster on the fruit rig's ball). Dev: `&dev_ctrees=0` = the shipped trees in the comic look (before / after).
+| Builder | Variants | tris (shipped) |
+|---|---|---|
+| `comicTree(x,z,s,{context,species,low})` | species by position (`speciesAt`: street / park / summit mixes): `shade` broad round, `tall` narrow stack, `blossom` small pink ornamental (rare), `fruit` low wide dome, `street` clipped cloud tree (3 shapes); cluster count, ring, heights, bend seeded | 144 near, 70 low tier (151 avg, 72) |
+| `comicPine` | three skirts of boughs, scalloped rims, seeded turn / offset | 72, low 24 (72, 36) |
+| `comicBush` | one cluster a lobe the caller asks for (planter row, ramp bush, cay pair / trio); two palettes | 40 to 80 (60 to 240) |
+| `comicLobe(r,seed,sides)` | orchard / farm crown lobe, closed, toothed band | 20 / 28 (20 / 80) |
+| `comicHedgeClump` | six-toothed hedge-top swell | 6 (6) |
+| `heroTree(seed,h,species)` | the crafted tier for kits (`shadeTree`, `parkTree` round / blossom / tall, `treePit` = `street`) | 330 to 514 |
+- Island total (the 188 trees, 54 bushes, 33 pines, 76 swells built by broadleafTrees.ts): 38,836 -> 33,228 triangles; 0 new draw calls,
+  materials or textures. `tests/comic-trees.cjs` pins counts, budgets, colliders (kit on = kit off) and the species mix.
+- Not from the builder yet: the park kit's `willow`, `shrub` and `hedge` (comicPark.ts), banana / papaya plants. There is no distance
+  LOD (trees are baked into static chunks); the cheap variant is the low (battery-saver) tier.
 
 ### Lit props ("lit at Sunset / Night")
 - The prop: mark its paint with `lit(mesh,1+DUSK_LIT)` (`machineNightGlow.ts`): it glows at night as before and at golden hour by
@@ -582,7 +606,7 @@ A row can sit on the pond's bank by bearing: `onBank(kit, deg, out, 'in'|'out'|y
 tris from `node tests/comic-park.cjs`.
 | Kit (row name) | What it is / variants | tris |
 |---|---|---|
-| `tree` (`parkTree(seed,h,kind)`) | a = 0 round (the shared `shadeTree`), 1 blossom (+ a pink cloud), 2 tall (columnar poplar), 3 willow (dome + two rings of hanging curtains; leans to +z: face it to the water) | 660, 980, 424, ~900 |
+| `tree` (`parkTree(seed,h,kind)`) | a = 0 round (`heroTree` shade, some fruit), 1 blossom, 2 tall (all from comicTrees.ts), 3 willow (its own dome + two rings of hanging curtains; leans to +z: face it to the water) | 426 to 514, 506, 422 to 510, ~900 |
 | `shrub`, `hedge` | clipped ball / dome / cone (topiary) / box, a seeded half in flower; a clipped hedge with a scalloped top and a few flowers | 24 to 220, 184 (3 m) |
 | `bed` (`flowerBed(seed,w,d,scheme)`) | timber or stone edging, soil, real flower shapes: tulips, daisies, lavender, sunflowers, mixed, poppies, and a round bed planted as a FOOTBALL (white and violet pompoms in the ball's pattern) | 812 to 1,568 |
 | `reeds`, `lily` | rushes, bulrushes and (seeded) yellow irises at the water's edge; notched lily pads with a water lily (flat, no shadow) | 172 to 260, 264 to 472 |

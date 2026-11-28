@@ -54,11 +54,16 @@ const _v=new T.Vector3();
  */
 function cluster(S:Soup,m:T.Matrix4,pal:Pal,seed:number,n:number,value=1,closed=false){
  const h=(k:number)=>spotHash(seed*1.37+k*.61,seed*.71+3.1,k),P=(x:number,y:number,z:number):V=>{_v.set(x,y,z).applyMatrix4(m);return [_v.x,_v.y,_v.z];};
- const apex=P((h(1)-.5)*.3,1,(h(2)-.5)*.3),low=P(0,closed?-.95:.12,0),inside=P(0,.3,0),above=P(0,1.2,0),U:V[]=[],Tp:V[]=[],Vr:V[]=[],Sp:V[]=[],a0=h(3)*6.28,vr=closed?.95:.9;
+ const apex=P((h(1)-.5)*.3,1,(h(2)-.5)*.3),low=P(0,closed?-.95:.12,0),inside=P(0,.3,0),above=P(0,1.2,0),U:V[]=[],Tp:V[]=[],Vr:V[]=[],Sp:V[]=[],a0=h(3)*6.28,vr=closed?.95:.84;
  for(let k=0;k<n;k++){const a=a0+k/n*6.2832,b=a+3.1416/n,c=a+6.2832/n,ur=(closed?.8:.74)*(.92+.16*h(10+k)),tr=(closed?1.06:1.12)*(.9+.2*h(30+k)),sr=(closed?1:1.16)*(.9+.2*h(60+k));// closed (an orchard lobe): rounder, the fruit rig's ball
   U.push(P(Math.cos(a)*ur,.62*(.86+.28*h(20+k)),Math.sin(a)*ur));Tp.push(P(Math.cos(b)*tr,.1-.2*h(40+k),Math.sin(b)*tr));
-  Vr.push(P(Math.cos(b)*vr,closed?-.08:.08,Math.sin(b)*vr));Sp.push(P(Math.cos(c)*sr,(closed?-.5:-.45)-.2*h(70+k),Math.sin(c)*sr));}
+  Vr.push(P(Math.cos(b)*vr,closed?-.08:.42,Math.sin(b)*vr));Sp.push(P(Math.cos(c)*sr,(closed?-.5:-.45)-.2*h(70+k),Math.sin(c)*sr));}
  const top=lin(pal.top),mid=lin(pal.mid),under=lin(pal.under),belly:V=closed?under:[(top[0]+under[0])*.62,(top[1]+under[1])*.58,(top[2]+under[2])*.42];// seen from below a leaf lets the light through (as the palms): a warm green, never a black blade
+ if(closed){// an orchard lobe: a whole leafy ball (cap, a toothed body band, a belly), no notches: the fruit sits on it
+  for(let k=0;k<n;k++){const k1=(k+1)%n,j=value*(.95+.1*h(50+k)),a=a0+(k+.5)/n*6.2832,rr=(k%2?.94:1.1)*(.94+.12*h(80+k));Tp[k]=P(Math.cos(a)*rr,(k%2?-.2:-.42)-.1*h(90+k),Math.sin(a)*rr);}
+  for(let k=0;k<n;k++){const k1=(k+1)%n,j=value*(.95+.1*h(50+k));
+   S.tri(apex,U[k],U[k1],top,inside,j);S.tri(U[k],Tp[k],U[k1],k%2?top:mid,inside,j*(k%2?.92:1.06));S.tri(Tp[k],Tp[k1],U[k1],k%2?mid:under,inside,j*(k%2?.9:1.15));S.tri(Tp[k],Tp[k1],low,under,inside,value);}
+  return;}
  for(let k=0;k<n;k++){const k1=(k+1)%n,j=value*(.95+.1*h(50+k));
   S.tri(apex,U[k],U[k1],top,inside,j);// the lit cap
   S.tri(U[k],Tp[k],U[k1],k%2?top:mid,inside,j*(k%2?.93:1.08));// the upper whorl of leaves
@@ -84,7 +89,7 @@ export function treeLayout(sp:TreeSpecies,h:(k:number)=>number):{fork:number;lob
   case 'shade':{const n=3+(h(101)>.45?1:0),a0=h(102)*6.28,wide=.9+.3*h(103);out.push([(h(104)-.5)*.5,3.85+.3*h(105),(h(106)-.5)*.5,1.02+.12*h(107),.8,1.05,6]);
    for(let i=0;i<n;i++){const a=a0+i*6.2832/n+(h(110+i)-.5)*.5,rr=wide*(.85+.2*h(120+i));out.push([Math.cos(a)*rr,2.95+.5*h(130+i),Math.sin(a)*rr,.95+.25*h(140+i),.76,1.08,i<2?6:5]);}
    return {fork:1.75+.3*h(108),lobes:out};}
-  case 'tall':{const n=4+(h(101)>.6?1:0);for(let i=0;i<n;i++){const t=i/(n-1);out.push([(h(110+i)-.5)*.45,2.25+t*2.75,(h(120+i)-.5)*.45,(.95-.5*t)*(.92+.16*h(130+i)),1.15+.2*h(140+i),1,i<2?6:5]);}
+  case 'tall':{const n=4+(h(101)>.6?1:0);for(let i=0;i<n;i++){const t=i/(n-1);out.push([(h(110+i)-.5)*.45,2.25+t*2.75,(h(120+i)-.5)*.45,(1-.5*t)*(.92+.16*h(130+i)),.92+.14*h(140+i),1,i<2?6:5]);}
    return {fork:1.35+.25*h(108),lobes:out};}
   case 'blossom':{const n=3,a0=h(102)*6.28;out.push([(h(104)-.5)*.3,3.3+.2*h(105),(h(106)-.5)*.3,.85,.8,1,6,0]);
    for(let i=0;i<n;i++){const a=a0+i*2.094+(h(110+i)-.5)*.4,rr=.72+.2*h(120+i);out.push([Math.cos(a)*rr,2.6+.4*h(130+i),Math.sin(a)*rr,.74+.16*h(140+i),.78,1.05,5,i===1?1:0]);}
