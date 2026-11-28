@@ -25,7 +25,7 @@ ok('OFF: comicOn() is false, install is a no-op, three\'s chunks are untouched',
  for(const k of Object.keys(stock))assert.equal(T.ShaderChunk[k],stock[k],'chunk '+k);
  assert.equal(C0.comicGrade2(),false);assert(!/COMIC_/.test(T.ShaderChunk.common+T.ShaderChunk.lights_fragment_begin+T.ShaderChunk.opaque_fragment));});
 ok('OFF: the ground / ocean sources hold the comic branches only behind defines the stock chunks never set',()=>{
- const g=ground(G0,'grass');live.grass=g.cost;live.path=ground(G0,'path').cost;live.asphalt=ground(G0,'asphalt').cost;
+ const g=ground(G0,'grass');live.grass=g.cost;live.path=ground(G0,'path').cost;live.asphalt=ground(G0,'asphalt').cost;for(const k of ['sand','beach','land'])live[k]=ground(G0,k).cost;
  const pre=P.preprocess(g.source,P.PHONE_DEFINES);assert(!/diffuseColor\.rgb\*=vec3\(\.98,1\.2,\.8\)/.test(pre),'the comic grass multiply is preprocessed away');
  const o=ocean(W0);live.ocean=o.cost;assert(/float wp=sin\(vWaterXZ\.x\*\.024/.test(o.source),'the live sea block');assert(!/painted streaks/.test(o.source));
  assert.deepEqual(L0.ISLAND_LIGHT_PRESETS.day,{sky:'#b4d3e3',upper:'#e1e8f1',lower:'#a7a68f',sun:'#fff7ee',hemi:1.5,direct:3.7,exposure:1},'the shipped day preset');});
@@ -44,6 +44,7 @@ ok('comic: the chunk table carries the look (define, bands, wash, Lambert direct
  const B=C.COMIC_BANDS;assert(B.shade<B.half&&B.halfTone>0&&B.halfTone<1&&B.wash>0&&B.wash<=1);});
 ok('comic budgets: ground, sea and sky cost less per pixel than the shipped programs',()=>{
  const rows=[];
+ for(const kind of ['sand','beach','land']){const c=ground(G,kind,chunks).cost,a=live[kind];rows.push(`ground.${kind} live ${a.alu}/${a.tex} -> comic ${c.alu}/${c.tex} (painted sand)`);assert(c.alu<=a.alu+32&&c.tex<=a.tex,`${kind}: comic sand ${c.alu}/${c.tex} vs live ${a.alu}/${a.tex}`);}
  for(const kind of ['grass','path','asphalt']){const c=ground(G,kind,chunks).cost,a=live[kind];rows.push(`ground.${kind} live ${a.alu}/${a.tex} -> comic ${c.alu}/${c.tex}`);assert(c.alu<=a.alu+25,`${kind}: comic ALU ${c.alu} vs live ${a.alu} (+25 allowed for the bands / wash: the saving is the 4-tap shadow filter, counted as texture reads at run time)`);assert(c.tex<=a.tex);}
  const o=ocean(W,chunks);rows.push(`ocean draft (&sea=comic; rejected by the owner, the look ships the live water) live ${live.ocean.alu}/${live.ocean.tex} -> comic ${o.cost.alu}/${o.cost.tex}`);
  assert(/painted streaks/.test(o.source)&&!/float wp=sin\(vWaterXZ\.x\*\.024/.test(o.source),'the comic sea block replaced the live one');

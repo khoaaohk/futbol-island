@@ -449,19 +449,19 @@ const COMIC_OCEAN=(rings:boolean)=>{const C=COMIC_SEA,v=(a:readonly number[])=>`
  * Cost: tests/comic-look.cjs prints the live and comic2 ALU / texture reads.
  */
 export const COMIC_SEA2={sand:[.93,.86,.66],rock:[.3,.34,.5],rockL:[.47,.5,.66],pink:[.95,.42,.55],orange:[.98,.58,.26],violet:[.6,.44,.86],fish:[.04,.2,.38],fishO:[.98,.5,.16],clearFall:.15} as const;
-const COMIC_OCEAN2=(rings:boolean)=>{const C=COMIC_SEA,B=COMIC_SEA2,v=(a:readonly number[])=>`vec3(${a.join(',')})`;return /* glsl */`
+const COMIC_OCEAN2=(rings:boolean,sky=false)=>{const C=COMIC_SEA,B=COMIC_SEA2,v=(a:readonly number[])=>`vec3(${a.join(',')})`;return /* glsl */`
     float wp=0.,rough=1.,seaN=.5;
     {vec2 wq=vWaterXZ*.11;seaN=.5+.5*sin(wq.x+1.7*sin(wq.y*.8))*sin(wq.y*1.2+1.7*sin(wq.x*.7));
      float fwD=fwidth(d),det=step(.5,uWaterDetail),farK=1.-smoothstep(.5,1.6,pxS);
      // comic2 depth ramp
      float dn=dd+(seaN-.5)*3.*smoothstep(2.,14.,dd);
-     vec3 c=mix(${v(C.aqua)},${v(C.turquoise)},smoothstep(1.,15.,dn));c=mix(c,${v(C.deep)},smoothstep(13.,64.,dn));
+     vec3 c=mix(${v(C.aqua)},${v(C.turquoise)},smoothstep(2.,20.,dn));c=mix(c,${v(C.deep)},smoothstep(18.,70.,dn));
      c*=1.+.06*sin(vWaterXZ.x*.021+1.5*sin(vWaterXZ.y*.017))*smoothstep(20.,60.,dd);
      // wave lines (contours of the shore distance; then open-sea dashes)
      float cyc=d*.36+uSwashClock*.5+s.g*1.1+seaN*.4,wi=floor(cyc),lw=fwidth(cyc);
-     float lines=(1.-smoothstep(.035,.035+lw*1.2,abs(fract(cyc)-.5)))*smoothstep(.1+.012*d,.3+.012*d,sin(vWaterXZ.x*.33+wi*2.3)*sin(vWaterXZ.y*.29-wi*1.7)+s.b-.5)*smoothstep(1.5,3.,d)*(1.-smoothstep(26.,38.,d));
-     float cy=vWaterXZ.y*.2+seaN*1.5+.7*sin(vWaterXZ.x*.023)+uWaterTime*.012,wj=floor(cy);
-     lines=max(lines,(1.-smoothstep(.02,.02+fwidth(cy)*1.2,abs(fract(cy)-.5)))*smoothstep(.55,.75,sin(vWaterXZ.x*.21+wj*4.1+seaN*2.))*smoothstep(24.,40.,dd)*.8)*farK;
+     float lines=(1.-smoothstep(.05,.05+lw*1.2,abs(fract(cyc)-.5)))*smoothstep(-.05+.014*d,.15+.014*d,sin(vWaterXZ.x*.33+wi*2.3)*sin(vWaterXZ.y*.29-wi*1.7)+s.b-.5)*smoothstep(1.5,3.,d)*(1.-smoothstep(26.,38.,d));
+     float cy=vWaterXZ.y*.14+seaN*2.2+.9*sin(vWaterXZ.x*.023)+uWaterTime*.012,wj=floor(cy);
+     lines=max(lines,(1.-smoothstep(.02,.02+fwidth(cy)*1.2,abs(fract(cy)-.5)))*smoothstep(.35,.6,sin(vWaterXZ.x*.11+wj*4.1+seaN*2.))*smoothstep(24.,40.,dd)*.7)*farK;
      // painted shallows
      float clear=exp(-dd*${B.clearFall.toFixed(2)})*.9;
      #ifndef OPAQUE
@@ -477,20 +477,28 @@ const COMIC_OCEAN2=(rings:boolean)=>{const C=COMIC_SEA,B=COMIC_SEA2,v=(a:readonl
        float fish=max(1.-smoothstep(.05,.065,length(ff*vec2(1.,2.6))),1.-smoothstep(.028,.04,length((ff-vec2(.085*dir,0.))*vec2(1.6,2.2))))*step(.6,fh.x)*smoothstep(2.5,4.,d)*(1.-smoothstep(11.,16.,d));
        bed=mix(bed,fh.y<.3?${v(B.fishO)}:${v(B.fish)},fish);}
       c=mix(c,mix(bed,c,.3),clear);}
+     // the sky in the water (TARGET-259 / owner: "the water picking up the sky"): toward a LOW sun a warm tint at a distance and a
+     // drawn reflection road, a solid core far out breaking into drifting dashes toward the viewer. Albedo only: no extra light.
+     {vec2 sv=vWaterXZ-cameraPosition.xz;float sdist=length(sv),az=max(dot(sv/max(sdist,1e-3),normalize(uSunDir.xz)),0.),low=1.-smoothstep(.3,.65,uSunDir.y);
+      vec3 glow=${sky?'uSkyGlow':'vec3(1.,.85,.65)'};
+      c=mix(c,c*.55+glow*.5,low*.34*smoothstep(15.,140.,sdist)*(.4+.6*az));
+      float rowc=sdist*.16+seaN*1.4-uWaterTime*.04,row=fract(rowc),dash=smoothstep(.5,.56,row)*(1.-smoothstep(.9,.96,row));
+      float road=max(smoothstep(.9965,.9992,az)*mix(dash,1.,smoothstep(120.,260.,sdist)),smoothstep(.975,.992,az)*dash*step(.45,sin(az*900.+floor(rowc)*2.7))*.6)*smoothstep(10.,45.,sdist);
+      c=mix(c,min(glow*1.25+.15,vec3(1.)),road*(.25+.6*low));}
      diffuseColor.rgb=c;${rings?BOAT_RING_GLSL:''}
      diffuseColor.rgb*=uWaterNight;
      // foam scallops: a solid lapping front, a translucent sheet with a lace rim behind it
      {float al=s.g*9.+s.b*4.,sw=sin(uSwashClock*6.2832),fw=fwD+.02;
-      float lap1=.9+.55*sw+.5*abs(sin(al*2.3)),lap2=2.+.5*sin(uSwashClock*6.2832-1.3)+.7*abs(sin(al*1.7+1.));
-      float foam=max(1.-smoothstep(lap1-fw,lap1+fw,d),max((1.-smoothstep(lap2-fw,lap2+fw,d))*.4,(1.-smoothstep(.02,.1+fw,abs(d-lap2)))*.9));
+      float lap1=1.1+.6*sw+.9*abs(sin(al*2.3)),lap2=2.9+.6*sin(uSwashClock*6.2832-1.3)+1.1*abs(sin(al*1.7+1.));
+      float foam=max(1.-smoothstep(lap1-fw,lap1+fw,d),max((1.-smoothstep(lap2-fw,lap2+fw,d))*.5,(1.-smoothstep(.02,.1+fw,abs(d-lap2)))*.9));
       waterStreak=lines;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.97,1.,1.)*uWaterNight,max(lines*.85,foam));}
      if(uSunGlitter>0.&&uWaterDetail>.5){float lr=max(waterSunLobe(vWaterXZ)-.35,0.)*1.54;vec2 gg=vWaterXZ*vec2(.8,1.6),gf=abs(fract(gg)-.5);float gh=glimHash(floor(gg));
       waterGlim=vec3(1.,.97,.86)*(step(1.-.3*lr*lr,gh)*step(.2,sin(uWaterTime*2.4+gh*80.))*(1.-smoothstep(.1,.3,gf.x+gf.y*2.))*farK*smoothstep(3.,8.,dd));}
     }`;};
 /** Cut the live surface block out of the patched ocean fragment source and put the comic one in (markers are the live block's own lines). */
-function comicOcean(src:string,rings:boolean,two=false){const a=src.indexOf('float wp=sin(vWaterXZ.x*.024'),m=src.indexOf('// Dive shoals: no tint of their own'),b=m<0?-1:src.indexOf('}',m);
- return a<0||b<0?src:src.slice(0,a)+(two?COMIC_OCEAN2(rings):COMIC_OCEAN(rings))+src.slice(b+1);}
+function comicOcean(src:string,rings:boolean,two=false,sky=false){const a=src.indexOf('float wp=sin(vWaterXZ.x*.024'),m=src.indexOf('// Dive shoals: no tint of their own'),b=m<0?-1:src.indexOf('}',m);
+ return a<0||b<0?src:src.slice(0,a)+(two?COMIC_OCEAN2(rings,sky):COMIC_OCEAN(rings))+src.slice(b+1);}
 export function patchOceanMaterial(material:T.MeshStandardMaterial){
  const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),seaMode=comicSeaMode(),comic=seaMode!=='live';// owner Nov 27 (shot 260): the flat banded sea was rejected; the comic look draws the shipped water until the redesign (clear shallows, depth gradient, painted wave lines) is ready. `&sea=comic` shows the rejected draft.
  material.onBeforeCompile=shader=>{
@@ -633,7 +641,7 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
     #endif
     #include <opaque_fragment>`)
    .replace('#include <fog_fragment>','#include <fog_fragment>'+(sky?'\n#ifdef USE_FOG'+SKY_SEA_FAR+'\n#endif':''));
-  if(comic)shader.fragmentShader=comicOcean(shader.fragmentShader,rings,seaMode==='comic2');
+  if(comic)shader.fragmentShader=comicOcean(shader.fragmentShader,rings,seaMode==='comic2',sky);
  };
  material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'');
  material.needsUpdate=true;

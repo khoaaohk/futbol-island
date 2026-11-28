@@ -38,6 +38,18 @@ export function comicOn():boolean{
 let grade2Flag:boolean|null=null;
 export function comicGrade2():boolean{if(typeof window==='undefined')return false;if(grade2Flag===null){try{grade2Flag=comicOn()&&new URLSearchParams(window.location.search).get('grade')==='2';}catch{grade2Flag=false;}}return grade2Flag;}
 /** Shade tint (multiplies the hemisphere fill): lavender / periwinkle. Luminance kept near 1. */
+/** Sand-and-ground clean-up (owner Nov 27 22:45, shot OURS-271): the cast-shadow edge is cut once at half coverage (the two band cuts
+ *  on N.L x coverage drew a stepped double rim that followed the shadow-map texels), the 45 degree shade hatching is gone and the
+ *  paper grain is an even 1.2 % (both read as speckle on sand, platforms and train panels), and the ink pass no longer creases the
+ *  shallow folds between big ground triangles. No colour, band level or light level changes. `&paper=old` keeps the earlier
+ *  behaviour for a before / after. */
+let paperOld:boolean|null=null;
+export function comicPaperOld():boolean{if(typeof window==='undefined')return false;if(paperOld===null){try{paperOld=new URLSearchParams(window.location.search).get('paper')==='old';}catch{paperOld=false;}}return paperOld;}
+/** The ink pass's ground marker: ground programs (groundTint.ts) write this as alpha while the look draws into its own target (0
+ *  there, 1 everywhere else), so the ink pass can tell ground from everything else and leave small steps between ground layers
+ *  (the beach ribbon on the land base, path patches) uninked: the long straight seam lines across sand. */
+export const COMIC_GROUND_MARK={value:1};
+export const COMIC_GRAIN={old:.035,clean:.012,grade2:.012} as const;
 export const COMIC_SHADE=[.74,.77,1.32] as const;
 const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
 
@@ -56,6 +68,9 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 		#ifndef COMIC_SKIP
 		{float cNL=saturate(dot(geometryNormal,directLight.direction));
 		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
+		 #ifndef COMIC_PAPER_OLD
+		 cSh=smoothstep(.42,.58,cSh);// one clean cut at half coverage of the filtered shadow map
+		 #endif
 		 float cL=cNL*cSh,cW=fwidth(cL)*.9+.004;
 		 float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);
 		 comicLit=min(comicLit,cB);
@@ -77,7 +92,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 }
 /** Shade-band hatching just before the fragment is written (lit programs only). */
 const OPAQUE_PRE=/* glsl */`
-#if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
+#if defined( COMIC_LIT ) && !defined( COMIC_SKIP ) && defined( COMIC_PAPER_OLD )
 {float cS=abs(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)-.5)*2.;
  outgoingLight*=1.-.07*(1.-smoothstep(.12,.3,cS))*(1.-comicLit);}
 #endif
@@ -159,8 +174,8 @@ type Chunks=Record<string,string>;
 export function comicChunks(table:Chunks):Partial<Chunks>|null{return patched(table);}
 function patched(table:Chunks):Partial<Chunks>|null{
  const g2=comicGrade2(),lights=(g2?comicLightsChunk2:comicLightsChunk)(table.lights_fragment_begin);if(!lights)return null;
- if(g2)return {common:'#define COMIC_GRADE2\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE2+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST2,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
- return {lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+ if(g2)return {common:'#define COMIC_LOOK\n#define COMIC_GRADE2\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE2+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST2,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+ return {common:'#define COMIC_LOOK\n'+(comicPaperOld()?'#define COMIC_PAPER_OLD\n':'')+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
 }
 
 /** Depth softness (owner Nov 27 2026). Tier 1 (every device with the ink pass): from `from` to `to` metres the picture eases toward
@@ -174,7 +189,7 @@ let dofFlag:boolean|null=null;
 export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearchParams(window.location.search).get('dof');dofFlag=v==='1'?true:v==='0'?false:!comicPhone();}catch{dofFlag=false;}}return dofFlag;}
 /** Ink + tone + paper composite (the only pass the look adds). */
 const COMPOSITE_FRAG=/* glsl */`
-uniform sampler2D tColor,tDepth;uniform vec2 uTexel;uniform float uNear,uFar,uW,uGrain,uSoft,uDof;uniform vec3 uInk,uHaze;
+uniform sampler2D tColor,tDepth;uniform vec2 uTexel;uniform float uNear,uFar,uW,uGrain,uSoft,uDof,uOld;uniform vec3 uInk,uHaze;
 varying vec2 vUv;
 float iz(vec2 uv){float d=texture2D(tDepth,uv).r;return (uFar-d*(uFar-uNear))/(uNear*uFar);}
 void main(){
@@ -185,11 +200,15 @@ void main(){
  vec2 o=uTexel*uW*(1.-.4*far);
  float l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
  float lap=(abs(l+r-2.*c)+abs(u+d-2.*c))/c,z=1./c;
+ // Ground pixels (alpha 0: groundTint.ts COMIC_GROUND_MARK) are inked only where the jump is many pixels' worth of the ground's own
+ // depth slope: an object or a ridge in front, not the fold between two big triangles or the 3 cm step between two ground layers.
+ float grad=(min(abs(l-c),abs(r-c))+min(abs(u-c),abs(d-c)))/c;
  // creases (a change of slope on one surface) light, silhouettes (a jump) full; thinner with distance, none on the sky
  float e=max(smoothstep(.0025,.006,lap)*.55,smoothstep(.03,.09,lap));
  e*=(1.-smoothstep(90.,220.,z)*.75)*(1.-.6*far);
  // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
- gl_FragColor=vec4(texture2D(tColor,vUv).rgb,1.);
+ vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);
+ e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6)),step(px.a,.5)*(1.-uOld));
  float sky=step(.99999,texture2D(tDepth,vUv).r),fw=far*(1.-sky);
  // tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0
  if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;
@@ -198,7 +217,7 @@ void main(){
   gl_FragColor.rgb=b/12.;}
  {float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(lum),uHaze,${COMIC_DEPTH.haze.toFixed(2)}),fw*${COMIC_DEPTH.mix.toFixed(2)});}
  gl_FragColor.rgb=mix(gl_FragColor.rgb,uInk,e*.88);
- vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);
+ vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);// even white grain, one cell per ink width
  gl_FragColor.rgb*=1.+(h-.5)*uGrain*(1.-sky);// paper grain on the world, never on the sky (a clean gradient)
 }`;
 export const COMIC_COMPOSITE_FRAG=COMPOSITE_FRAG;
@@ -229,7 +248,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
  const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
-  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:comicGrade2()?.012:.035},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)}}});
+  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:comicGrade2()?COMIC_GRAIN.grade2:comicPaperOld()?COMIC_GRAIN.old:COMIC_GRAIN.clean},uOld:{value:comicPaperOld()?1:0},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)}}});
  const hazeTmp=new T.Color();
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
@@ -245,7 +264,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
    target=new T.WebGLRenderTarget(w,h,{samples,depthBuffer:true,colorSpace:T.SRGBColorSpace});target.texture.internalFormat='RGBA8';
    (target as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;target.depthTexture=new T.DepthTexture(w,h,T.FloatType);}
   else if(target.width!==w||target.height!==h)target.setSize(w,h);
-  renderer.setRenderTarget(target);baseRender(scene,camera);
+  renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
   renderer.setRenderTarget(null);
   const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;

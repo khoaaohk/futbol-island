@@ -495,7 +495,7 @@ function barrel(r:Rng,h:number,c:T.Color){const top=h*.42,bot=h*.24,seg=7,cup=ne
  const inside=new T.CircleGeometry(top*.9,seg).rotateX(-Math.PI/2).translate(0,h*.72,0);cup.rotateY(r()*6);
  return [paint(cup,shade(c,.55),lighten(c,.2),0,false,.12),paint(inside,shade(c,.2),shade(c,.3),0)];}
 /** Plate / mushroom coral: a low ridged dome lying on the sand (ridges = alternating vertex colours round the rim). */
-function plate(r:Rng,s:number,c:T.Color){const seg=12,g=new T.ConeGeometry(s,s*.28,seg,2,false).translate(0,s*.14,0);g.scale(1,1,.8+r()*.3);g.rotateY(r()*6);
+function plate(r:Rng,s:number,c:T.Color){const seg=12,g=new T.CylinderGeometry(s*.002,s,s*.28,seg,2,false).translate(0,s*.14,0);g.scale(1,1,.8+r()*.3);g.rotateY(r()*6);
  const out=paint(g,shade(c,.6),lighten(c,.45),0,false,.08),p=out.getAttribute('position'),col=out.getAttribute('color');
  for(let i=0;i<p.count;i++){const a=Math.atan2(p.getZ(i),p.getX(i)),f=Math.cos(a*seg*1.5)>0?1.12:.8;col.setXYZ(i,col.getX(i)*f,col.getY(i)*f,col.getZ(i)*f);}
  return [out];}
