@@ -345,6 +345,45 @@ walkable roof height are the shell's (`tests/comic-facades.cjs` compares them wi
   tilted 8 degrees): the ink drew every pillow's outline and the shade bands rounded it. The kit's awning is one sheet of flat strips.
 - Add a building: one `FacadeDef` in a street's list in `FACADE_STREETS` (a new street = a new list: its own atlas and signs mesh).
 
+### Matchday kit (`lib/town/comicMatchday.ts`; placed by data with `lib/town/comicMatchdayDress.ts`)
+Same contract as the plaza kit (one `put`, painted, seeded, 0 draw calls; a prop is a `MatchProp`: `body`, lit `glow`, `spots`, `signs`,
+`solid`). Club paints are the stadium's own (`CLUB`: the gate sign's teal #244d49, the gate's gold, the east stand's red) and the crest is
+the white drop (`dropPts`, and `DFC` lettered in the atlas). tris from `node tests/comic-matchday.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `arch` (`clubArch(seed,span,h)`) | club gateway: banded pylons with ball finials, a banner truss with pennants, the crest shield, two lit lanterns; lettering on both faces | 798 |
+| `flag` (`clubFlag(seed,h,set)`) | pole + swallow-tailed cloth caught mid-wave (static); 3 designs | 134 |
+| `mast` (`bannerMast(seed,set)`) | tall lamp (globe / lantern) with two crest banners; lit glass + a glow spot; 3 sets | 276 to 316 |
+| `welcome` (`welcomeBoard`) | today's fixture under a little roof, the crest on the back, a flower tub | 778 to 852 |
+| `booth` (`ticketBooth`) | banded base, lit window, brass counter, striped awning, fascia, stepped roof with a ball | 688 |
+| `programme` (`programmeStand`) | a barrow with stacks of programmes, satchel, name board | 428 to 464 |
+| `stall` (`kitStall`) | scarf and shirt stall: striped counter, five hanging shirts in island colours, scarves on the side rails, awning, lit bulbs | 1,554 |
+| `wagon` (`pieWagon`) | The Pie Wagon: trailer with a lit hatch, pies and cups, awning, chalk menu, chimney, a steaming pie on the roof | 1,436 |
+| `facepaint`, `firstaid`, `lostballs`, `queue` | face-paint table (pots, brushes, mirror, stools); first-aid cabinet (green cross, stretcher, water); a crate of stray balls and one boot; a brass-and-belt queue maze (`queueMaze(seed,lanes,len)`, posts collide, belts do not) | 710, 336, 744, 736 |
+| `legends` (`legendsWall`) | Wall of Legends: four painted bays, one of OUR beans in each as a silhouette (`beanSil` + `BEAN_POSES`: keeper, defender, playmaker, striker), a plate naming the job, lit uplights | 434 |
+| `totem` (`lawsTotem`) | four-sided pillar, one Law a face (2, 11, 12, 15) over its picture (ball, flag, cards, throw-in), a whistle on top | 291 |
+| `record`, `sizes` | keepy-uppy record board with a ball on a spring and footprints; ball sizes by age with three real balls of growing size and a ruler | 496, 404 |
+| `pledge` (`pledgeWall`) | fair-play pledge in a ring of painted handprints, a tray of paint tins | 748 |
+| ground: `crest`, `way`, `stripes` | the crest inlaid in the paving; an arrow + a block letter in a roundel (`letterBars`: A to D); a hatched keep-clear box. Merged flat geometry, out of the shadow pass. LEVEL paving only (a rigid flat piece sinks into a ramp) | 127, 28, 22 |
+| wall: `mural`, `windows`, `poster`, `plate`, `pipe`, `wallLamp`, `tactics` | origin at the wall's foot, wall face at z 0, row yaw = the wall's outward side: club mural (rays, drop, four cheering beans, lettered band); a row of lit ticket windows under one awning; framed posters (4 designs, optional picture lamp); gate plate (block letter + arrow); downpipe; swan-neck lamp; a 4-3-3 tactics board with runs | 336, 957, 60, 113, 98, 116, 385 |
+| `turnstile` (`gateTurnstile`) | the shared turnstile in club paint under a lit hood | 156 |
+| shared rows: `tree`, `lamp`, `bikes`, `pot`, `bin`, `bollard` | `treePit`, `plazaLamp`, `bikeRack` (plaza kit), `planter`, `streetBin`, `bollardBell` | see above |
+- A place is a `MatchdayDef`: `rows` of `[kit, x, z, yaw, a, b]`, hung `lines`, `floor` (+ `low` for a lower surface: the bowl's apron) and ONE
+  `density` (0 to 1; `MATCHDAY_TIER`: .15 the identity (arch, crest, lamps, wall mural and windows, stalls, legends, totem), .3 flags / trees /
+  teaching boards / wayfinding / plates, .4 posters / first aid / face paint / programme / queue / lines, .6 bikes / bins / pots / bollards /
+  lost balls / pipes / stripes). `&matchday=<n>` overrides it (dev; 0 = bare).
+- Budget levers built in: `MATCHDAY_FAR_FADE` (small pieces shrink away 62 to 86 m out, own batch a chunk) and `MATCHDAY_NO_SHADOW` (flat
+  ground art, pieces flat against the wall, thin rails: painted, out of the shadow pass).
+- Elevation: `put` lifts each kit to the ground at its own spot; the dresser gives signs, glow spots and hung lines the same lift.
+- Landing: a prop whose top is not a floor and is wider than its collider (a tree crown, the arch's truss) carries `noLand` = a narrow
+  strips `[dx, dz, w, d, floor, top]` (a tree: three across its 7.4 m crown) -> `userData.noLanding` -> a roof prop with `noLanding` (world.ts): a parachute / jetpack landing is moved
+  beside it. This is the cause of the 5 comic fall-throughs `LOOK=comic node tests/roof-landing.cjs` reports elsewhere (cafe parasol,
+  Kick-About Sands tree, three Town Square trees): comic kits carry `skipRoofObstacle` (no canopy floor), their colliders cover only the
+  trunk / pole, so a level leaf or cloth face seen from above is landable ground with nothing to stand on. Same fix there: one `noLand`.
+- Lettering: ONE 1024 x 1024 atlas and material (`MATCH_ATLAS`, `drawMatchdaySigns`, wording in `MATCHDAY_WORDS`), one signs mesh a place:
+  +1 draw call a place, +1 texture. Fixture = the West station posters' own (Drip FC v Summit Goats).
+- Dressed so far: "stadium-approach" (88 rows, 9 lines, 33.0k triangles at density .7 = everything) and "west-steps" (10 rows, 4.7k).
+
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
 2. In the place's builder add an `if(comicOn())` branch that calls one `dress<Place>Comic(tools,place)` in its own file.
