@@ -31,6 +31,8 @@ import {mmSeconds} from './marketingVisitReport';
 import {WEEKDAYS,hourId,isGeo} from './marketingVisitGeo';
 import {MK_CLICKS} from './marketingIds';
 import {LESSON_TEXT} from './learningText.generated';
+import {AI_ENGINES,aiDay,type AiDay} from './aiReport';
+import {SEARCH_SINCE,engineLabel} from './searchIds';
 
 import {aggregate,byWeekday,previousPeriod,totalOf,weekly,type Agg,type DailyPoint,type PrevPeriod,type WeekRow} from './dailyMath';
 // The arithmetic lives in dailyMath.ts (Nov 6 2026: the dashboard runs it in the browser); re-exported so callers keep one import.
@@ -145,6 +147,14 @@ function catalog(rollups:DailyRollup[]):Def[]{
  const DIM_HOW:Record<string,string>={country:'country from the network (2 letters)',region:'country-state/province',source:'direct / search / social / referral / campaign',referrer:'the linking site’s host',campaign:'utm campaign · source / medium',device:'phone / tablet / desktop',entry:'the first page of the session'};
  for(const dim of DIMS)for(const k of keysOf(r=>r.dims?.[dim]))defs.push({section:'audience',metric:'sessions_by_'+dim,part:k,label:`Sessions by ${dim}: ${k}`,unit:'sessions',agg:'sum',firstSession:true,since:T,source:`rollup.dims.${dim}`,
   how:`Sessions by ${DIM_HOW[dim]}. Each day keeps its top ${dim==='region'?1000:100} keys.`,value:x=>x.r.dims?.[dim]?.[k]?.s||0});
+ // Nov 27 2026 (ai-visibility): AI assistants as their own source (lib/analytics/aiReport.ts), the "AI answers" panel's numbers.
+ {const memo=new WeakMap<DailyRollup,AiDay>(),A=(x:X)=>memo.get(x.r)??memo.set(x.r,aiDay(x.r)).get(x.r)!;
+  const HOW='a session whose referring site or link tag (utm_source, e.g. chatgpt.com) names an AI assistant; per assistant the largest of its arrival counters, tagged sessions and referred sessions, so a session is never counted twice';
+  defs.push({section:'ai',metric:'sessions',label:'AI answers: sessions',unit:'sessions',agg:'sum',firstSession:true,since:T,source:'aiReport.aiDay (se: counters, rollup.dims.campaign, rollup.dims.referrer)',how:`Sessions from AI assistants: ${HOW}.`,value:x=>A(x).ai},
+   {section:'ai',metric:'share_of_sessions',label:'AI answers: share of all sessions',unit:'share',agg:'ratio',firstSession:true,since:T,source:'AI sessions / rollup.sessions',how:'AI-assistant sessions as a share of all sessions of the day.',num:x=>A(x).ai,den:x=>x.r.sessions});
+  for(const e of AI_ENGINES)defs.push({section:'ai',metric:'sessions_by_source',part:e,label:`AI answers: ${engineLabel(e)}`,unit:'sessions',agg:'sum',firstSession:true,since:T,source:'aiReport.aiDay',how:`Sessions from ${engineLabel(e)}: ${HOW}.`,value:x=>A(x).byEngine[e]||0});
+  const paths=new Set<string>();for(const r of rollups)for(const p of Object.keys(aiDay(r).landings))paths.add(p);
+  for(const p of [...paths].sort())defs.push({section:'ai',metric:'sessions_by_landing',part:p,label:`AI answers: landing page ${p}`,unit:'sessions',agg:'sum',since:SEARCH_SINCE,need:'counts',source:'se:<landing>:<AI engine> counters',how:'AI-assistant sessions whose first page was this public page (search-arrival counters, all AI assistants together).',value:x=>A(x).landings[p]||0});}
 
  // Engagement: the Overview cards and their parts, from the same definitions (sponsor.ts SPONSOR_DEFS). Exact.
  for(const d of SPONSOR_DEFS){

@@ -18,7 +18,7 @@ export default function SearchSection({report,rangeText,dayLabel}:{report:Pick<R
  const s=report.search;
  const head=<div className={styles.sectionHead}><h2 id="sec-search">Search arrivals</h2>
   <p>Sessions for {rangeText} whose first page came from a search engine (Google, Bing, DuckDuckGo, Yahoo, Ecosia, Brave, Yandex, Baidu) or an AI assistant
-   (ChatGPT, Perplexity, Copilot, Claude, Gemini), by engine and by the page they landed on. Every number is exact. Search engines do not pass on the words
+   (ChatGPT, Perplexity, Copilot, Claude, Gemini, You.com, Meta AI), by engine and by the page they landed on. Every number is exact. Search engines do not pass on the words
    people typed, so there are none here.</p></div>;
  if(!s||!s.hasData)return <section className={styles.island} aria-labelledby="sec-search" data-search>{head}<p className={styles.empty}>{EMPTY}</p></section>;
  const ids=s.engines.map(e=>e.id),names=s.engines.map(e=>e.label),top=s.landings[0];

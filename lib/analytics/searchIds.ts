@@ -22,10 +22,12 @@ export type EngineKind='search'|'ai';
 /** [id (≤ 12 letters), label, kind, hosts]. Order matters: Gemini and Copilot sit on google.com / bing.com style hosts. */
 export const ENGINES:readonly (readonly [string,string,EngineKind,readonly RegExp[]])[]=[
  ['gemini','Gemini','ai',[/^gemini\.google\.com$/,/^bard\.google\.com$/]],
- ['copilot','Copilot','ai',[/^copilot\.microsoft\.com$/,/^copilot\.com$/,/(^|\.)copilot\.cloud\.microsoft$/]],
+ // Nov 27 2026 (ai-visibility): Bing chat's Edge sidebar (edgeservices.bing.com) is Copilot too; it must sit before 'bing'.
+ ['copilot','Copilot','ai',[/^copilot\.microsoft\.com$/,/^copilot\.com$/,/(^|\.)copilot\.cloud\.microsoft$/,/^edgeservices\.bing\.com$/]],
  ['chatgpt','ChatGPT','ai',[/(^|\.)chatgpt\.com$/,/(^|\.)openai\.com$/]],
  ['perplexity','Perplexity','ai',[/(^|\.)perplexity\.ai$/]],
  ['claude','Claude','ai',[/(^|\.)claude\.ai$/,/(^|\.)anthropic\.com$/]],
+ /* Nov 27 2026 (ai-visibility) */['you','You.com','ai',[/(^|\.)you\.com$/]],['metaai','Meta AI','ai',[/(^|\.)meta\.ai$/]],
  ['google','Google','search',[/(^|\.)google\.[a-z.]+$/]],
  ['bing','Bing','search',[/(^|\.)bing\.com$/]],
  ['duckduckgo','DuckDuckGo','search',[/(^|\.)duckduckgo\.com$/]],

@@ -60,7 +60,7 @@ const SUMMARY_KEYS:{key:string;label?:string}[]=[
  {key:'audience.players_per_day',label:'Players per day (average of daily unique visitors, complete days)'},{key:'audience.sessions'},
  {key:'audience.avg_session_minutes'},{key:'audience.session_minutes'},{key:'audience.minutes_per_player'},{key:'audience.pageviews'},{key:'audience.bounce_rate'},
 ];
-const SUMMARY_SECTIONS=['engagement','kit','where_time_goes','live_matches','fishing','marketing'];
+const SUMMARY_SECTIONS=['engagement','kit','where_time_goes','live_matches','fishing','marketing',/* Nov 27 2026: AI answers (aiReport.ts) */'ai'];
 
 export function summaryCsv(layer:DailyLayer,extras:SummaryExtras):string{
  const {from,to,today}=layer,n=layer.days.length,partial=!!layer.partialDay;

@@ -32,6 +32,7 @@ import {buildFishingFunnel} from './fishingFunnel';
 import {buildWelcome} from './welcomeReport';
 import {buildMarketingVisits} from './marketingVisitReport';
 import {buildSearch} from './searchReport';
+import {buildAi} from './aiReport';
 import {buildSiteFunnel} from './siteFunnelReport';
 import {buildGamePlays} from './gamePlayReport';
 import {SEARCH_SINCE} from './searchIds';
@@ -153,6 +154,8 @@ export async function buildReport(store:AnalyticsStore|null,range:{from:string;t
  {let earlier:DailyRollup[]=[];const a=addDays(range.from,-120)<SEARCH_SINCE?SEARCH_SINCE:addDays(range.from,-120),b=addDays(range.from,-1);
   if(a<=b)try{earlier=(await loadRollups(store,dayList(a,b),now,mode)).rollups;}catch{}
   report.search=buildSearch(rollups,earlier);}
+ // Nov 27 2026 (ai-visibility): AI assistants as their own source (aiReport.ts), same rollups.
+ report.ai=buildAi(rollups);
  // Nov 20 2026: site pages to Play, per section (siteFunnelReport.ts), same merged counters.
  report.siteFunnel=buildSiteFunnel(merged);
  // Nov 22 2026: game pages to Play, per arcade game (gamePlayReport.ts), same merged counters.
