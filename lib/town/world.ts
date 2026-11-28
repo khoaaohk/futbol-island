@@ -247,7 +247,7 @@ export function* buildTownSteps(scene: T.Scene) {
   // triangles. UVs are stretched with the size so the ripple tiles keep their size (texture repeat is set for 1400 m).
   const oceanGeometry=new T.PlaneGeometry(2100,1700),oceanUv=oceanGeometry.getAttribute('uv');for(let i=0;i<oceanUv.count;i++){oceanUv.setX(i,oceanUv.getX(i)*2100/1400);oceanUv.setY(i,oceanUv.getY(i)*1700/1400);}
   const water=new T.Mesh(oceanGeometry,oceanMat);water.rotation.x=-Math.PI/2;water.position.set(350,-.43,-90);
-  water.name='surrounding-ocean';scene.add(water);
+  water.name='surrounding-ocean';scene.add(water);if(comicOn())scene.userData.comicSea=water.position.y;/* comic look: the ink pass skips what lies under the sea surface (comicLook.ts COMIC_UNDERWATER) */
   // Island-wide moving shoreline (lib/graphics/islandShore.ts): swash, foam, wet sand and the ocean's depth gradient off ONE shore
   // field baked once at mount (Town calls islandShore.bake). It replaces the static shallows bands, the foam rings/lines round the
   // cay, causeway and East Pier, and the 30 static wave boxes off the west coast (Oct 12 2026).

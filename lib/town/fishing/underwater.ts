@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {SHORE_GLSL,WATER_UNIFORMS} from '../../graphics/waterSurface';
 import {distanceToLandableDeck} from '../landableDecks';
 import {comicOn} from '../../graphics/comicLook';
+import * as CR from '../comicReef';
 
 /**
  * Clear water for the fishing view (Oct 12 2026, "make the water more see-through where we can see coral and the fish and not just
@@ -461,12 +462,17 @@ const PALETTE={
  kelp:C('#6a5a1e'),kelpTip:C('#d8bc3a'),wood:C('#4a3a2a'),woodTip:C('#6a5a40'),barnacle:C('#e9e4d6'),mussel:C('#1f2533'),
 };
 type Rng=()=>number;
+/** Comic look: a piece comes from the reef kit (lib/town/comicReef.ts). The shipped builder still runs first and is thrown away, so
+ *  the caller's seeded random advances exactly as it does in the shipped look: every piece lands in the same place, with the same
+ *  size, in both looks (the kit draws its own randoms from the facet stream `jr`, which is re-seeded per build). */
+let ship=false;
+function kit<G extends T.BufferGeometry|T.BufferGeometry[]>(shipped:()=>G,comic:()=>G):G{ship=true;let g:G;try{g=shipped();}finally{ship=false;}for(const q of (Array.isArray(g)?g:[g]) as T.BufferGeometry[])q.dispose();return comic();}
 const shade=(c:T.Color,k:number)=>c.clone().multiplyScalar(k),lighten=(c:T.Color,k:number)=>c.clone().lerp(WHITE,k);
-function rock(r:Rng,s:number,col:T.Color,algae:T.Color|null,flat=.55){const c=col.clone().multiplyScalar(.85+r()*.3);
+function rock(r:Rng,s:number,col:T.Color,algae:T.Color|null,flat=.55):T.BufferGeometry{if(comicOn()&&!ship)return kit(()=>rock(r,s,col,algae,flat),()=>CR.boulder(jr,s*1.05,CR.comicRock(col),algae?CR.comicGreen(algae):null,flat+.12,5,3));/* comic look: the reef kit (lib/town/comicReef.ts) draws the pieces from here down; the shipped shapes are untouched */const c=col.clone().multiplyScalar(.85+r()*.3);
  return paint(put(new T.IcosahedronGeometry(s,0),0,s*.06,0,(r()-.5)*.4,r()*6,(r()-.5)*.4,1,flat,1+r()*.3),c,algae?c.clone().lerp(algae,.6):c.clone().multiplyScalar(1.15),0,false,.12);}
 function pebbles(r:Rng,parts:T.BufferGeometry[],x:number,y:number,z:number,count:number,col:T.Color){for(let i=0;i<count;i++){const s=.04+r()*.06;parts.push(put(paint(new T.OctahedronGeometry(s,0),col.clone().multiplyScalar(.9+r()*.4),PALETTE.shell[0],0),x+(r()-.5)*.6,y+s*.3,z+(r()-.5)*.6,(r()-.5)*.5,r()*3,0,1,.7,1));}}
 // ---- Coral shapes (each a list of painted parts, base at y 0).
-function brain(r:Rng,s:number,c:T.Color){const g=paint(put(new T.IcosahedronGeometry(s,1),0,s*.2,0,0,r()*6,0,1,.6+r()*.15,1),shade(c,.62),lighten(c,.3),0,false,.2);
+function brain(r:Rng,s:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>brain(r,s,c),()=>[CR.brain(jr,s,CR.comicCoral(c),7,3)]);const g=paint(put(new T.IcosahedronGeometry(s,1),0,s*.2,0,0,r()*6,0,1,.6+r()*.15,1),shade(c,.62),lighten(c,.3),0,false,.2);
  // Oct 14 2026 polish: meandering grooves (darker valleys between pale ridges) in the vertex colours, so a brain coral reads as one
  // and not as a smooth pink rock. Same triangles.
  const p=g.getAttribute('position'),col=g.getAttribute('color'),k=9/s,o=r()*6;
@@ -480,10 +486,10 @@ function arms(r:Rng,h:number,n:number,tilt:[number,number],rad:number,forks:numb
   for(let f=0;f<forks;f++)if(r()<.75){const at=.45+r()*.3,l2=len*(.4+r()*.2),p=new T.Vector3(0,len*at,0).applyAxisAngle(AX,t).applyAxisAngle(AY,a);
    const g2=new T.CylinderGeometry(rad*.35,rad*.6,l2,3,1,true).translate(0,l2/2,0);g2.rotateZ(t+(f?-.5:.55));g2.rotateY(a+(r()-.5)*.8);g2.translate(p.x,p.y,p.z);parts.push(g2);}}
  return merged(parts);}
-function branch(r:Rng,h:number,c:T.Color){return [paint(arms(r,h,4+Math.floor(r()*3),[.25,.8],.045,1),shade(c,.65),lighten(c,.35),0,false,.1)];}
+function branch(r:Rng,h:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>branch(r,h,c),()=>[CR.branch(jr,h,CR.comicCoral(c),3,.11,0,0,1.15,.4)]);return [paint(arms(r,h,4+Math.floor(r()*3),[.25,.8],.045,1),shade(c,.65),lighten(c,.35),0,false,.1)];}
 /** Staghorn: upright antlers that fork twice, with pale tips. */
-function stag(r:Rng,h:number,c:T.Color){return [paint(arms(r,h*1.15,5+Math.floor(r()*2),[.08,.42],.032,2,3),shade(c,.7),lighten(c,.6),0,false,.08)];}
-function fan(r:Rng,h:number,c:T.Color){const seg=11,g=new T.CircleGeometry(h,seg,0,Math.PI);g.scale(1.3,1,1);
+function stag(r:Rng,h:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>stag(r,h,c),()=>[CR.branch(jr,h*1.1,CR.comicCoral(c),4,.075,.8,0,1,.5)]);return [paint(arms(r,h*1.15,5+Math.floor(r()*2),[.08,.42],.032,2,3),shade(c,.7),lighten(c,.6),0,false,.08)];}
+function fan(r:Rng,h:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>fan(r,h,c),()=>[CR.fan(jr,h,CR.comicCoral(c),6,2)]);const seg=11,g=new T.CircleGeometry(h,seg,0,Math.PI);g.scale(1.3,1,1);
  // Oct 14 2026 polish: a gently cupped, wavy fan (not a flat sheet), with darker ribs fanning out from the foot (vertex colours).
  {const p=g.getAttribute('position');for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),q=x/(1.3*h);p.setZ(i,q*q*h*.22+Math.sin(x*9/h)*h*.03*(y/h));}}
  g.rotateY(r()*Math.PI);const out=paint(g,shade(c,.7),lighten(c,.3),.5,true,.14);
@@ -491,37 +497,37 @@ function fan(r:Rng,h:number,c:T.Color){const seg=11,g=new T.CircleGeometry(h,seg
  const p=out.getAttribute('position'),col=out.getAttribute('color');for(let i=0;i<p.count;i++){const y=p.getY(i);if(y<h*.15)continue;const a=Math.atan2(y,Math.hypot(p.getX(i),p.getZ(i))),f=Math.round(a*seg/Math.PI)%2?1.15:.78;col.setXYZ(i,col.getX(i)*f,col.getY(i)*f,col.getZ(i)*f);}
  return [out];}
 /** Barrel (vase) sponge: a flared open cup, dark inside (Oct 14 2026 polish). */
-function barrel(r:Rng,h:number,c:T.Color){const top=h*.42,bot=h*.24,seg=7,cup=new T.CylinderGeometry(top,bot,h,seg,2,true).translate(0,h/2,0);
+function barrel(r:Rng,h:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>barrel(r,h,c),()=>[CR.barrel(jr,h,CR.comicCoral(c),6)]);const top=h*.42,bot=h*.24,seg=7,cup=new T.CylinderGeometry(top,bot,h,seg,2,true).translate(0,h/2,0);
  {const p=cup.getAttribute('position');for(let i=0;i<p.count;i++){const y=p.getY(i)/h,a=Math.atan2(p.getZ(i),p.getX(i)),k=1+Math.sin(y*Math.PI)*.12+Math.sin(a*seg)*.04;p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k);}}
  const inside=new T.CircleGeometry(top*.9,seg).rotateX(-Math.PI/2).translate(0,h*.72,0);cup.rotateY(r()*6);
  return [paint(cup,shade(c,.55),lighten(c,.2),0,false,.12),paint(inside,shade(c,.2),shade(c,.3),0)];}
 /** Plate / mushroom coral: a low ridged dome lying on the sand (ridges = alternating vertex colours round the rim). */
-function plate(r:Rng,s:number,c:T.Color){const seg=12,g=(comicOn()?new T.CylinderGeometry(s*.002,s,s*.28,seg,2,false):new T.ConeGeometry(s,s*.28,seg,2,false)).translate(0,s*.14,0);/* the near-cone (no hole at the tip under the ink pass) only under `?look=comic`: the shipped seabed keeps main's cone and triangle count */g.scale(1,1,.8+r()*.3);g.rotateY(r()*6);
+function plate(r:Rng,s:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>plate(r,s,c),()=>[CR.plate(jr,s,CR.comicCoral(c),8)]);const seg=12,g=(comicOn()?new T.CylinderGeometry(s*.002,s,s*.28,seg,2,false):new T.ConeGeometry(s,s*.28,seg,2,false)).translate(0,s*.14,0);/* the near-cone (no hole at the tip under the ink pass) only under `?look=comic`: the shipped seabed keeps main's cone and triangle count */g.scale(1,1,.8+r()*.3);g.rotateY(r()*6);
  const out=paint(g,shade(c,.6),lighten(c,.45),0,false,.08),p=out.getAttribute('position'),col=out.getAttribute('color');
  for(let i=0;i<p.count;i++){const a=Math.atan2(p.getZ(i),p.getX(i)),f=Math.cos(a*seg*1.5)>0?1.12:.8;col.setXYZ(i,col.getX(i)*f,col.getY(i)*f,col.getZ(i)*f);}
  return [out];}
-function table(r:Rng,s:number,c:T.Color){const top=new T.CylinderGeometry(s,s*.8,.05,8).translate(0,s*.55,0),stem=new T.CylinderGeometry(.04,.07,s*.55,5,1,true).translate(0,s*.275,0);
+function table(r:Rng,s:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>table(r,s,c),()=>[CR.table(jr,s,CR.comicCoral(c),6,.58)]);const top=new T.CylinderGeometry(s,s*.8,.05,8).translate(0,s*.55,0),stem=new T.CylinderGeometry(.04,.07,s*.55,5,1,true).translate(0,s*.275,0);
  const g=merged([top,stem]);g.rotateY(r()*6);return [paint(g,shade(c,.55),lighten(c,.28),0,false,.16)];}
 /** Anemone: a short column and a ring of tentacles with bright tips (they sway on desktop). */
-function anemone(r:Rng,s:number,c:T.Color,foot:T.Color){const t:T.BufferGeometry[]=[],n=10;
+function anemone(r:Rng,s:number,c:T.Color,foot:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>anemone(r,s,c,foot),()=>CR.anemone(jr,s,CR.comicCoral(c),CR.comicCoral(foot),5,true));const t:T.BufferGeometry[]=[],n=10;
  for(let i=0;i<n;i++){const g=new T.ConeGeometry(.026,s,3,1,true).translate(0,s/2,0);g.rotateZ(.25+r()*.5);g.rotateY(i/n*Math.PI*2+r()*.3);g.translate(0,.05,0);t.push(g);}
  return [paint(merged(t),shade(c,.85),lighten(c,.55),.8),paint(new T.CylinderGeometry(.07,.085,.06,6).translate(0,.03,0),foot,shade(foot,1.2),0)];}
 /** Tube sponges: a few open tubes, dark inside. */
-function tube(r:Rng,h:number,c:T.Color){const tubes:T.BufferGeometry[]=[],holes:T.BufferGeometry[]=[],n=3+Math.floor(r()*3);
+function tube(r:Rng,h:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>tube(r,h,c),()=>[CR.tube(jr,h,CR.comicCoral(c),2+Math.floor(jr()*2))]);const tubes:T.BufferGeometry[]=[],holes:T.BufferGeometry[]=[],n=3+Math.floor(r()*3);
  for(let i=0;i<n;i++){const rr=.035+r()*.03,hh=h*(.5+r()*.65),x=(r()-.5)*.16,z=(r()-.5)*.16;tubes.push(new T.CylinderGeometry(rr,rr*1.15,hh,6,1,true).translate(x,hh/2,z));
   holes.push(new T.CircleGeometry(rr*.92,6).rotateX(-Math.PI/2).translate(x,hh-.02,z));}
  return [paint(merged(tubes),shade(c,.6),lighten(c,.15),0,false,.1),paint(merged(holes),shade(c,.18),shade(c,.18),0)];}
 /** Soft coral: fat fronds that sway (desktop). */
-function soft(r:Rng,h:number,c:T.Color){const pos:number[]=[],n=5+Math.floor(r()*3);
+function soft(r:Rng,h:number,c:T.Color):T.BufferGeometry[]{if(comicOn()&&!ship)return kit(()=>soft(r,h,c),()=>[CR.branch(jr,h,CR.comicCoral(c),3,.06,.2,.9,1.5,0,3)]);const pos:number[]=[],n=5+Math.floor(r()*3);
  for(let i=0;i<n;i++){const a=r()*Math.PI*2,x=Math.cos(a)*.05,z=Math.sin(a)*.05,hh=h*(.6+r()*.5),lx=Math.cos(a)*hh*.35,lz=Math.sin(a)*hh*.35,w=.04+r()*.02,ca=Math.cos(a+1.57)*w,sa=Math.sin(a+1.57)*w,m=.55;
   const b0=[x-ca,0,z-sa],b1=[x+ca,0,z+sa],m0=[x+lx*m-ca*1.4,hh*m,z+lz*m-sa*1.4],m1=[x+lx*m+ca*1.4,hh*m,z+lz*m+sa*1.4],tp=[x+lx,hh,z+lz];
   pos.push(...b0,...b1,...m1,...b0,...m1,...m0,...m0,...m1,...tp);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));return [paint(g,shade(c,.7),lighten(c,.45),1,true,.1)];}
-function grass(r:Rng,h:number,base:T.Color,tip:T.Color){const pos:number[]=[],n=5+Math.floor(r()*5);
+function grass(r:Rng,h:number,base:T.Color,tip:T.Color):T.BufferGeometry{if(comicOn()&&!ship)return kit(()=>grass(r,h,base,tip),()=>CR.grass(jr,h,CR.comicGreen(base),CR.comicGreen(tip).lerp(WHITE,.15),3));const pos:number[]=[],n=5+Math.floor(r()*5);
  for(let i=0;i<n;i++){const a=r()*Math.PI*2,x=Math.cos(a)*.08*r(),z=Math.sin(a)*.08*r(),hh=h*(.6+r()*.5),lean=(r()-.5)*.25,w=.025+r()*.015,ca=Math.cos(a+1.57),sa=Math.sin(a+1.57);
   pos.push(x-ca*w,0,z-sa*w, x+ca*w,0,z+sa*w, x+lean,hh,z+lean*.5);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));return paint(g,base,tip,1,true);}
-function kelp(r:Rng,h:number){const pos:number[]=[],strands=3+Math.floor(r()*3);
+function kelp(r:Rng,h:number):T.BufferGeometry{if(comicOn()&&!ship)return kit(()=>kelp(r,h),()=>CR.kelp(jr,h,CR.comicGreen(PALETTE.kelp),CR.comicGreen(PALETTE.kelpTip).lerp(WHITE,.1)));const pos:number[]=[],strands=3+Math.floor(r()*3);
  // Narrow wavy ribbons, each turning a little as it rises, with a small leaf every other segment.
  for(let s=0;s<strands;s++){const a=r()*Math.PI*2,ox=Math.cos(a)*.14*r(),oz=Math.sin(a)*.14*r(),w=.028+r()*.018,seg=6,hh=h*(.65+r()*.35);let yaw=r()*Math.PI;
   for(let i=0;i<seg;i++){const y0=hh*i/seg,y1=hh*(i+1)/seg,b0=Math.sin(i*1.1+a)*.07,b1=Math.sin((i+1)*1.1+a)*.07,y2=yaw+.35;const c0=Math.cos(yaw)*w,s0=Math.sin(yaw)*w,c1=Math.cos(y2)*w,s1=Math.sin(y2)*w;
@@ -530,12 +536,12 @@ function kelp(r:Rng,h:number){const pos:number[]=[],strands=3+Math.floor(r()*3);
    yaw=y2;}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));return paint(g,PALETTE.kelp,PALETTE.kelpTip,1,true);}
 let starShape:T.Shape|null=null;
-function star(r:Rng,s:number){starShape??=new T.Shape(Array.from({length:10},(_,i)=>{const a=i/10*Math.PI*2,rr=i%2?.38:1;return new T.Vector2(Math.sin(a)*rr,Math.cos(a)*rr);}));
+function star(r:Rng,s:number):T.BufferGeometry{if(comicOn()&&!ship)return kit(()=>star(r,s),()=>CR.star(jr,s*1.15,CR.comicCoral(PALETTE.star[Math.floor(jr()*PALETTE.star.length)])));starShape??=new T.Shape(Array.from({length:10},(_,i)=>{const a=i/10*Math.PI*2,rr=i%2?.38:1;return new T.Vector2(Math.sin(a)*rr,Math.cos(a)*rr);}));
  const g=new T.ExtrudeGeometry(starShape,{depth:.25,bevelEnabled:false,steps:1});g.rotateX(-Math.PI/2);g.scale(s,s,s);g.rotateY(r()*6);const c=PALETTE.star[Math.floor(r()*PALETTE.star.length)];return paint(g,c.clone().multiplyScalar(.85),c.clone().lerp(C('#fff0d8'),.25),0);}
 function shell(r:Rng){const c=PALETTE.shell[Math.floor(r()*4)];
  if(r()<.55){const s=.05+r()*.04,g=new T.SphereGeometry(s,6,3,0,Math.PI*2,0,Math.PI/2);g.scale(1,.4,.85);g.rotateY(r()*6);return paint(g,c.clone().multiplyScalar(.85),c,0);}
  const g=new T.ConeGeometry(.04,.13,6);g.rotateZ(Math.PI/2+.2);g.translate(0,.035,0);g.rotateY(r()*6);return paint(g,c,C('#ffb08a'),0);}
-function urchin(r:Rng,body:T.Color,tip:T.Color){const parts:T.BufferGeometry[]=[new T.IcosahedronGeometry(.07,0)];for(let i=0;i<10;i++){const g=new T.ConeGeometry(.012,.12,3,1,true).translate(0,.1,0);g.rotateX(r()*Math.PI);g.rotateY(r()*6);parts.push(g);}
+function urchin(r:Rng,body:T.Color,tip:T.Color):T.BufferGeometry{if(comicOn()&&!ship)return kit(()=>urchin(r,body,tip),()=>CR.urchin(jr,body,tip));const parts:T.BufferGeometry[]=[new T.IcosahedronGeometry(.07,0)];for(let i=0;i<10;i++){const g=new T.ConeGeometry(.012,.12,3,1,true).translate(0,.1,0);g.rotateX(r()*Math.PI);g.rotateY(r()*6);parts.push(g);}
  const g=merged(parts);g.translate(0,.05,0);return paint(g,body,tip,0);}
 function pile(r:Rng,h:number){const parts:T.BufferGeometry[]=[paint(new T.CylinderGeometry(.15,.17,h,7,1,true).translate(0,h/2,0),PALETTE.wood,PALETTE.woodTip,0,false,.1)];
  for(let i=0;i<14;i++){const a=r()*Math.PI*2,y=h*(.25+r()*.7),g=new T.ConeGeometry(.035,.045,5,1,true).rotateZ(-Math.PI/2).translate(.16,y,0);g.rotateY(a);parts.push(paint(g,PALETTE.barnacle.clone().multiplyScalar(.85),PALETTE.barnacle,0));}
@@ -569,6 +575,7 @@ function goal(r:Rng){const w=C('#efeee6'),moss=C('#7a9a4a'),parts=[new T.Cylinde
  */
 export type ClearReefKind='mound'|'branch'|'fan'|'grass';
 export function clearReefKit():Record<ClearReefKind,T.BufferGeometry>{
+ if(comicOn())return CR.clearKit();
  let s=7;const r:Rng=()=>{s=(s*16807)%2147483647;return (s-1)/2147483646;};jitSeed=3;
  const g=C('#d8d8d8');
  // A boulder coral with organ-pipe tubes and a stag tuft on it (four plain domes read as a turtle's shell from above).

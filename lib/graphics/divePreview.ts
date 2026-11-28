@@ -2,6 +2,8 @@ import * as T from 'three';
 import {DIVE_ROOM_R,DIVE_SLOTS,DIVE_SPOTS,diveBlobR,diveCrestMask,diveDepthAt,diveRipple,type DiveSpot} from '../town/water/diveSpots';
 import {diveLayout,diveLayoutCover,type DiveLayout} from '../town/water/diveLayout';
 import {clearReefKit} from '../town/fishing/underwater';
+import {comicOn} from './comicLook';
+import {comicCoral,comicRock,smoothNormals} from '../town/comicReef';
 import {DIVE_SHOAL,WATER_UNIFORMS,clearWinNoise,diveShoreD} from './waterSurface';
 import {createOceanBlend} from './swimClear';
 import {seaTurtleBand} from './seaTurtle';
@@ -77,7 +79,7 @@ export function buildDivePreview(spot:DiveSpot,bedAt?:(x:number,z:number)=>numbe
  const depthAt=(x:number,z:number,t=fracAt(x,z))=>{const [rx,rz]=toRoom(x,z),b=bedAt?bedAt(x,z):Infinity,pd=shelfDepth(spot,rx,rz,t);if(!Number.isFinite(b))return pd;
   const o=Math.min(1,Math.max(0,(t-.95)/.2));return Math.min(pd,b-.15)*(1-o)+(b+.4)*o;};
  const P:number[]=[],C:number[]=[],col=new T.Color(),TEAL=new T.Color().setRGB(...SHOAL_TEAL_LIN),DEEP=new T.Color().setRGB(...SHOAL_DEEP_LIN),LANE=new T.Color().setRGB(...SHOAL_LANE_LIN);
- const KELP=new T.Color(SHOAL_KELP_TOP),TURF=new T.Color(PITCH_TURF).lerp(TEAL,DIVE_PREVIEW_MUTE.turfMute),hues=spot.theme.coral.map((_,i)=>previewCoralColor(spot,i).lerp(TEAL,DIVE_PREVIEW_MUTE.coral)),rocks=ROCK.map(c=>c.clone().lerp(TEAL,DIVE_PREVIEW_MUTE.rock));
+ const KELP=new T.Color(SHOAL_KELP_TOP),TURF=new T.Color(PITCH_TURF).lerp(TEAL,DIVE_PREVIEW_MUTE.turfMute),comic=comicOn(),hues=spot.theme.coral.map((h,i)=>comic?comicCoral(new T.Color(h)).lerp(TEAL,.12)/* comic look: the reef kit's palette, round shading below */:previewCoralColor(spot,i).lerp(TEAL,DIVE_PREVIEW_MUTE.coral)),rocks=ROCK.map(c=>comic?comicRock(c).lerp(TEAL,.15):c.clone().lerp(TEAL,DIVE_PREVIEW_MUTE.rock));
  const push=(x:number,y:number,z:number,c:T.Color)=>{P.push(x,y,z);C.push(c.r,c.g,c.b);};
  // 1. The sand shelf: a polar grid bent to the blob, out to `reach` × the outline, painted with the layout.
  const {rings,segs,reach}=DIVE_PREVIEW,V:{x:number;y:number;z:number;c:T.Color}[][]=[];
@@ -137,7 +139,7 @@ export function buildDivePreview(spot:DiveSpot,bedAt?:(x:number,z:number)=>numbe
   const mast=new T.CylinderGeometry(.18,.22,1,5,1);mast.rotateZ(Math.PI/2);Q.setFromEuler(E.set(0,w.yaw+.9,.08));M.compose(PO.set(wx+len*.3,UNDER_SURFACE_Y-sb+.25,wz-len*.2),Q,S.set(len*.8,1,1));addShape(mast,M,deck);
   prow.dispose();mast.dispose();}
  for(const g of Object.values(kit))g.dispose();ico.dispose();stone.dispose();box.dispose();
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.computeVertexNormals();geo.computeBoundingSphere();
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));if(comic)geo.setAttribute('normal',new T.BufferAttribute(smoothNormals(P,.3),3));else geo.computeVertexNormals();geo.computeBoundingSphere();
  return geo;
 }
 
