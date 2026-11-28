@@ -1,4 +1,4 @@
-import {comicOn,islandSunOffset} from './comicLook';
+import {comicOn,comicGrade2,islandSunOffset} from './comicLook';
 import {Color,MathUtils,type HemisphereLight,type DirectionalLight,type Scene,type WebGLRenderer} from 'three';
 export type TimeOfDay='day'|'sunset'|'night';
 const presets={
@@ -26,6 +26,12 @@ const presets={
 /** `?look=comic` prototype (lib/graphics/comicLook.ts): a saturated sky / haze, a periwinkle fill (shade side) and a warm bounce;
  * the comic shader flattens and tints the fill further. Night keeps a readable blue-violet fill. */
 const comicPresets:typeof presets={
+ day:{sky:'#8ccdf0',upper:'#dfe0ff',lower:'#d9b98a',sun:'#ffe2b4',hemi:1.45,direct:3.6,exposure:1.05},// owner Nov 27: warmer day (gold sun, warmer bounce; the shade stays lavender)
+ sunset:{sky:'#f3a774',upper:'#e8c3e6',lower:'#b98a5e',sun:'#ffc383',hemi:1.3,direct:3.3,exposure:1.05},
+ night:{sky:'#232a5a',upper:'#9a9ce4',lower:'#4d4262',sun:'#b8c2f0',hemi:1.2,direct:.75,exposure:1},// owner Nov 27: a little darker (fill 1.5 -> 1.2, moon .9 -> .75, deeper sky); lamps / windows are emissive, unchanged
+};
+/** Grade-2 proposal (`?look=comic&grade=2`, comicLook.ts comicGrade2): not on the preview without the flag. */
+const comicPresets2:typeof presets={
  // Rollout stage 1 (Nov 27 2026; tone mapping = Khronos Neutral, so these are near the colours on screen). `upper` IS the shade colour
  // (comicLook.ts: flat fill in shade, a neutral fill of the same strength in the sun), `sky` the horizon / haze colour (the sky dome's
  // lowest stop), `lower` only tints faces that look down. Owner: "day time needs to be a little warmer" (gold sun, cream stays cream),
@@ -38,12 +44,12 @@ const comicPresets:typeof presets={
 /** The island's light presets, shared with the shop snapshots (components/StorePreviews.tsx) so a ball picture is lit like the island. */
 export const ISLAND_LIGHT_PRESETS=presets;
 /** The `?look=comic` presets (tests/comic-look.cjs light guard; docs/comic-style.md). */
-export const COMIC_LIGHT_PRESETS=comicPresets;
+export const COMIC_LIGHT_PRESETS=comicPresets,COMIC_LIGHT_PRESETS_2=comicPresets2;
 /** The island sun's fixed direction (components/Town.tsx `sun.position`). */
 export const ISLAND_SUN_POSITION=islandSunOffset();// [-288,252,198]; `?sun=low`: lib/graphics/comicLook.ts
 /** Reuses the scene's existing lights and fixed shadow direction. */
 export function createIslandLighting(scene:Scene,hemi:HemisphereLight,sun:DirectionalLight,renderer:WebGLRenderer){
- const presets=comicOn()?comicPresets:ISLAND_LIGHT_PRESETS;
+ const presets=comicOn()?(comicGrade2()?comicPresets2:comicPresets):ISLAND_LIGHT_PRESETS;
  const colors=Object.fromEntries(Object.entries(presets).map(([key,p])=>[key,{sky:new Color(p.sky),upper:new Color(p.upper),lower:new Color(p.lower),sun:new Color(p.sun)}])) as Record<TimeOfDay,{sky:Color;upper:Color;lower:Color;sun:Color}>;
  let lastMode:TimeOfDay|undefined,settled=false,transitionAge=0;
  return {update(mode:TimeOfDay,dt:number,immediate=false){

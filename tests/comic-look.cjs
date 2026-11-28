@@ -23,7 +23,7 @@ ok('OFF: comicOn() is false, install is a no-op, three\'s chunks are untouched',
  assert.equal(C0.comicOn(),false);const r={toneMapping:T.ACESFilmicToneMapping,render(){},compile(){}},render=r.render,compile=r.compile;
  assert.equal(C0.installComicLook(r),false);assert.equal(r.render,render);assert.equal(r.compile,compile);assert.equal(r.toneMapping,T.ACESFilmicToneMapping);
  for(const k of Object.keys(stock))assert.equal(T.ShaderChunk[k],stock[k],'chunk '+k);
- assert(!/COMIC_/.test(T.ShaderChunk.common+T.ShaderChunk.lights_fragment_begin+T.ShaderChunk.opaque_fragment));});
+ assert.equal(C0.comicGrade2(),false);assert(!/COMIC_/.test(T.ShaderChunk.common+T.ShaderChunk.lights_fragment_begin+T.ShaderChunk.opaque_fragment));});
 ok('OFF: the ground / ocean sources hold the comic branches only behind defines the stock chunks never set',()=>{
  const g=ground(G0,'grass');live.grass=g.cost;live.path=ground(G0,'path').cost;live.asphalt=ground(G0,'asphalt').cost;
  const pre=P.preprocess(g.source,P.PHONE_DEFINES);assert(!/diffuseColor\.rgb\*=vec3\(\.98,1\.2,\.8\)/.test(pre),'the comic grass multiply is preprocessed away');
@@ -31,13 +31,13 @@ ok('OFF: the ground / ocean sources hold the comic branches only behind defines 
  assert.deepEqual(L0.ISLAND_LIGHT_PRESETS.day,{sky:'#b4d3e3',upper:'#e1e8f1',lower:'#a7a68f',sun:'#fff7ee',hemi:1.5,direct:3.7,exposure:1},'the shipped day preset');});
 
 // ---- COMIC ----------------------------------------------------------------------------------------------------------------------
-global.window={location:{search:'?look=comic&sea=comic'},matchMedia:()=>({matches:true}),devicePixelRatio:3};
+global.window={location:{search:'?look=comic&sea=comic&grade=2'},matchMedia:()=>({matches:true}),devicePixelRatio:3};
 const on=createLoader();on('lib/graphics/shadowEdgeFade.ts');
 const C=on('lib/graphics/comicLook.ts'),G=on('lib/graphics/groundTint.ts'),W=on('lib/graphics/waterSurface.ts'),L=on('lib/graphics/islandLighting.ts'),S=on('lib/graphics/comicSky.ts'),SD=on('lib/graphics/skyDome.ts');
 C.comicOn();// read once, cached; the stub window stays (comicOn() is false without one)
 const chunks={...stock,...C.comicChunks(stock)};
 ok('comic: the chunk table carries the look (define, bands, wash, Lambert direct), and only for the caller\'s table',()=>{
- assert.equal(C.comicOn(),true);assert(/#define COMIC_LOOK/.test(chunks.common));assert(/#define COMIC_LIT/.test(chunks.lights_fragment_begin));
+ assert.equal(C.comicOn(),true);assert.equal(C.comicGrade2(),true,'this file tests the grade-2 proposal; the preview default is the prototype grade (070790d3)');assert(/#define COMIC_GRADE2/.test(chunks.common));assert(/#define COMIC_LIT/.test(chunks.lights_fragment_begin));
  assert(/comicFill\*\(cl\*\.3183\)/.test(chunks.opaque_fragment),'the wash is brightness x shade colour, with no floor');
  assert(/RE_Direct_Comic/.test(chunks.lights_physical_pars_fragment));assert.equal(C.comicLightsChunk(chunks.lights_fragment_begin),null,'patching twice is refused');
  assert.equal(T.ShaderChunk.common,stock.common,'the global table is only swapped inside the island renderer\'s render / compile');
@@ -57,7 +57,7 @@ ok('comic sky atlas: authored clouds with open sky between them (not a noise fie
 ok('light guard: shade is never brighter than the lit side (every time of day, three sample surfaces); night shade is a low-chroma navy-violet',()=>{
  const lin=hex=>{const c=new T.Color(hex);return [c.r,c.g,c.b];},lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],enc=v=>Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055));
  const B=C.COMIC_BANDS,rows=[];
- for(const [time,p] of Object.entries(L.COMIC_LIGHT_PRESETS)){const sky=lin(p.upper).map(v=>v*p.hemi),sun=lin(p.sun).map(v=>v*p.direct),mean=(sky[0]+sky[1]+sky[2])/3,warm=[1.05,1,.9];
+ for(const [time,p] of Object.entries(L.COMIC_LIGHT_PRESETS_2)){const sky=lin(p.upper).map(v=>v*p.hemi),sun=lin(p.sun).map(v=>v*p.direct),mean=(sky[0]+sky[1]+sky[2])/3,warm=[1.05,1,.9];
   // an upward face (the hemisphere irradiance = the sky colour): the patched light chunk's two fills
   const fillLit=sky.map((v,i)=>Math.max(v,mean*warm[i]));
   for(const [name,hex] of [['cream','#eddfbb'],['grass','#608870'],['asphalt','#4a4a52']]){const a=lin(hex),cl=lum(a);

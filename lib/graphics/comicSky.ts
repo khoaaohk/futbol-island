@@ -50,7 +50,7 @@ export function comicSkyAtlas():Uint8Array{
    data[o]=Math.max(0,Math.min(1,top))*255;data[o+1]=Math.max(0,Math.min(1,un))*255;data[o+2]=0;data[o+3]=A;}};
  const H=h/2;
  // near layer (rows H .. h-1): elevation 0 .. COMIC_SKY_NEAR_TOP. Five hero clouds with wide gaps, bases at different heights.
- for(const [cx,y0,cw,ch] of [[90,26,210,120],[330,70,150,84],[520,18,250,150],[760,58,170,96],[930,112,120,60]] as const)paint(cumulus(rand,cx,H+y0,cw,ch),H,h-1,3,-ch*.07,ch*.09,ch*.16);
+ for(const [cx,y0,cw,ch] of [[90,30,150,72],[330,84,110,50],[530,22,190,96],[770,64,120,56],[930,120,90,40]] as const)paint(cumulus(rand,cx,H+y0,cw,ch),H,h-1,3,-ch*.07,ch*.09,ch*.16);
  // far layer (rows 0 .. H-1): small flat-bottomed clouds in two ranks and long thin bands just above the horizon
  for(let i=0;i<9;i++){const cx=40+i*113+rand()*40,ch=34+rand()*26;paint(cumulus(rand,cx,46+rand()*70,ch*(1.9+rand()),ch),0,H-1,2.5,-ch*.07,ch*.09,ch*.2);}
  for(let i=0;i<7;i++){const cx=70+i*146+rand()*50,ch=16+rand()*10;paint(cumulus(rand,cx,14+rand()*22,ch*(4+2*rand()),ch),0,H-1,2,-1.5,2,ch*.3);}

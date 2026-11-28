@@ -29,19 +29,84 @@ export function comicOn():boolean{
  if(cached===null){try{cached=new URLSearchParams(window.location.search).get('look')==='comic';}catch{cached=false;}}
  return cached;
 }
-/** Shade key (rollout stage 1): in the comic look the hemisphere light's SKY colour is the shade colour itself (lavender / periwinkle by
- *  day, mauve at golden hour, blue-violet at night: islandLighting.ts comic presets). Kept for the style guide and tests. */
+/**
+ * COLOUR RESPONSE (owner, Nov 27 2026 21:40): the look on the preview is the PROTOTYPE's (070790d3: AgX, the banded light / tinted fill /
+ * hatching below, its presets in islandLighting.ts), which he approved. The rollout's re-grade (Neutral tone map, soft-terminator bands,
+ * the flat shade wash, lit fill, the ground palette, its own presets) is a PROPOSAL only: `?look=comic&grade=2` (comicGrade2()), to be
+ * shown to him as before / after pairs. Nothing in the grade-2 block below runs without the flag.
+ */
+let grade2Flag:boolean|null=null;
+export function comicGrade2():boolean{if(typeof window==='undefined')return false;if(grade2Flag===null){try{grade2Flag=comicOn()&&new URLSearchParams(window.location.search).get('grade')==='2';}catch{grade2Flag=false;}}return grade2Flag;}
+/** Shade tint (multiplies the hemisphere fill): lavender / periwinkle. Luminance kept near 1. */
 export const COMIC_SHADE=[.74,.77,1.32] as const;
-/** Band thresholds on N.L (the sun's lambert term): below SHADE the face is in shade, up to HALF it takes the half tone (HALF_TONE of
- *  the sun), above it the full sun. Each step is SOFT wide (a soft terminator on smooth hills; flat faces are one tone either way).
- *  The shadow map's edge is cut at half coverage over SHADOW_EDGE (a clean line that sits on the filtered edge, not on the texels). */
-export const COMIC_BANDS={shade:.05,half:.3,soft:.07,halfTone:.6,shadowEdge:.14,wash:.78,bounce:.06} as const;
 const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
 
 const DIR_MARK='getDirectionalLightInfo( directionalLight, directLight );';
 const HEMI_LINE='irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
 /** three's lights_fragment_begin with the comic band and shade; null when the chunk no longer has the expected markers. */
 export function comicLightsChunk(chunk:string):string|null{
+ if(chunk.includes('#define COMIC_LIT'))return null;// already patched (a nested render / compile)
+ const a=chunk.indexOf(DIR_MARK);if(a<0||!chunk.includes(HEMI_LINE))return null;
+ const r=chunk.indexOf('RE_Direct(',a);if(r<0)return null;
+ const head=/* glsl */`
+#define COMIC_LIT
+float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
+`;
+ const band=/* glsl */`
+		#ifndef COMIC_SKIP
+		{float cNL=saturate(dot(geometryNormal,directLight.direction));
+		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
+		 float cL=cNL*cSh,cW=fwidth(cL)*.9+.004;
+		 float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);
+		 comicLit=min(comicLit,cB);
+		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
+		 float cUp=dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+		 comicBounce+=comicSun*vec3(1.,.72,.45)*(.075*(1.-cB)*saturate(1.-abs(cUp)*1.4));
+		 directLight.color=comicSun*cB/max(cNL,.25);}
+		#endif
+		`;
+ let out=chunk.slice(0,a+DIR_MARK.length)+'\n\t\tcomicSun=directLight.color;'+chunk.slice(a+DIR_MARK.length,r)+band+chunk.slice(r);
+ const [sr,sg,sb]=COMIC_SHADE;
+ out=out.replace(HEMI_LINE,/* glsl */`#ifdef COMIC_SKIP
+			${HEMI_LINE}
+			#else
+			{vec3 cH=getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cM=(hemisphereLights[ i ].skyColor+hemisphereLights[ i ].groundColor)*.5;
+			 irradiance+=mix(cH,cM,.45)*vec3(${f(sr)},${f(sg)},${f(sb)})*1.18+comicBounce;comicBounce=vec3(0.);}
+			#endif`);
+ return head+out;
+}
+/** Shade-band hatching just before the fragment is written (lit programs only). */
+const OPAQUE_PRE=/* glsl */`
+#if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
+{float cS=abs(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)-.5)*2.;
+ outgoingLight*=1.-.07*(1.-smoothstep(.12,.3,cS))*(1.-comicLit);}
+#endif
+`;
+const COLOR_POST=/* glsl */`
+diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.12),0.);
+`;
+/** Physical (MeshStandard) programs: Lambert direct light and no indirect specular (no environment map on the island): the GGX
+ *  lobe and its set-up are the most expensive part of three's light loop, and the banded look has no use for it. */
+const PHYSICAL_POST=/* glsl */`
+#ifndef COMIC_SKIP
+#undef RE_Direct
+#define RE_Direct RE_Direct_Comic
+void RE_Direct_Comic( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+}
+#ifndef USE_ENVMAP
+#undef RE_IndirectSpecular
+#endif
+#endif
+`;
+// ---- grade 2 (proposal, `&grade=2`) ----
+/** Band thresholds on N.L (the sun's lambert term): below SHADE the face is in shade, up to HALF it takes the half tone (HALF_TONE of
+ *  the sun), above it the full sun. Each step is SOFT wide (a soft terminator on smooth hills; flat faces are one tone either way).
+ *  The shadow map's edge is cut at half coverage over SHADOW_EDGE (a clean line that sits on the filtered edge, not on the texels). */
+export const COMIC_BANDS={shade:.05,half:.3,soft:.07,halfTone:.6,shadowEdge:.14,wash:.78,bounce:.06} as const;
+
+/** three's lights_fragment_begin with the comic band and shade; null when the chunk no longer has the expected markers. */
+export function comicLightsChunk2(chunk:string):string|null{
  if(chunk.includes('#define COMIC_LIT'))return null;// already patched (a nested render / compile)
  const a=chunk.indexOf(DIR_MARK);if(a<0||!chunk.includes(HEMI_LINE))return null;
  const r=chunk.indexOf('RE_Direct(',a);if(r<0)return null;
@@ -78,7 +143,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.),comicFill=vec3(0.)
  *  its brightness times the shade colour: cream, brick and grass all fall into one lavender family instead of going muddy; no
  *  floor, so shade is never brighter than the lit surface: the Nov 27 night regression, guarded by tests/comic-look.cjs), then
  *  faint 45 degree hatching in the shade band (screen space: stable). Emissive pixels (lit windows, lamps) are left alone. */
-const OPAQUE_PRE=/* glsl */`
+const OPAQUE_PRE2=/* glsl */`
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
 {float cK=(1.-comicLit)*(1.-saturate(dot(totalEmissiveRadiance,vec3(2.))));
  float cl=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
@@ -86,29 +151,16 @@ const OPAQUE_PRE=/* glsl */`
 }// (per-material shade hatching removed Nov 27: the owner read it as dither noise; the paper texture is the composite's even grain)
 #endif
 `;
-const COLOR_POST=/* glsl */`
+const COLOR_POST2=/* glsl */`
 diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.14),0.);
-`;
-/** Physical (MeshStandard) programs: Lambert direct light and no indirect specular (no environment map on the island): the GGX
- *  lobe and its set-up are the most expensive part of three's light loop, and the banded look has no use for it. */
-const PHYSICAL_POST=/* glsl */`
-#ifndef COMIC_SKIP
-#undef RE_Direct
-#define RE_Direct RE_Direct_Comic
-void RE_Direct_Comic( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
-	reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
-}
-#ifndef USE_ENVMAP
-#undef RE_IndirectSpecular
-#endif
-#endif
 `;
 type Chunks=Record<string,string>;
 /** The look's chunk overrides for a chunk table (tests/comic-look.cjs; the island renderer swaps them in around render / compile). */
 export function comicChunks(table:Chunks):Partial<Chunks>|null{return patched(table);}
 function patched(table:Chunks):Partial<Chunks>|null{
- const lights=comicLightsChunk(table.lights_fragment_begin);if(!lights)return null;
- return {common:'#define COMIC_LOOK\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+ const g2=comicGrade2(),lights=(g2?comicLightsChunk2:comicLightsChunk)(table.lights_fragment_begin);if(!lights)return null;
+ if(g2)return {common:'#define COMIC_GRADE2\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE2+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST2,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+ return {lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
 }
 
 /** Ink + tone + paper composite (the only pass the look adds). */
@@ -139,7 +191,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(!comicOn())return false;
  const table=T.ShaderChunk as unknown as Chunks;
  if(!table.lights_fragment_begin.includes(DIR_MARK))return false;
- renderer.toneMapping=T.NeutralToneMapping;// flat authored colours (only the brightest highlights are compressed); cheaper than AgX / ACES// every time (Town re-applies its own settings to the warm renderer, then calls this)
+ renderer.toneMapping=comicGrade2()?T.NeutralToneMapping:T.AgXToneMapping;// every time (Town re-applies its own settings to the warm renderer, then calls this); Neutral only in the grade-2 proposal
  if(installed.has(renderer))return true;
  installed.add(renderer);
  // cheaper shadows: the 4-tap bilinear filter (shadowKernel.ts) instead of 16 taps; the band step makes the edge crisp either way
@@ -156,7 +208,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
  const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
-  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:.012},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)}}});
+  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:comicGrade2()?.012:.035},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)}}});
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
  const baseRender=renderer.render.bind(renderer);

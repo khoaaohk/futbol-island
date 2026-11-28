@@ -178,7 +178,7 @@ export const PLAZA_CREST={course:.85,soft:.1,line:.13} as const;
 export const LIP_BLEND={from:.3,to:.7,noise:1} as const;
 const LAWN_EDGE_VERTEX=(()=>{const E=LAWN_EDGE,i0=1/(E.to-E.from),i1=1/(E.paveTo-E.paveFrom),iL=1/(LIP_BLEND.to-LIP_BLEND.from);
  return `{float eu=min(aEdge.y,1.),el=step(1.5,aEdge.y);vEdge=vec4(aEdge.x,eu,el*(aEdge.y-${f(WEAR_BASE)}),mix(1.-${f(1-E.paveNoise)}*eu,${f(LIP_BLEND.noise)},el));vEdgeR=mix(vec2(${f(E.from)}+${f(E.paveFrom-E.from)}*eu,${f(i0)}+${f(i1-i0)}*eu),vec2(${f(LIP_BLEND.from)},${f(iL)}),el);}`;})();
-/** `?look=comic` ground palette (rollout stage 1): a linear-space multiply per kind, compiled only under the look's COMIC_LOOK define
+/** `?look=comic` ground palette (rollout stage 1): a linear-space multiply per kind, compiled only under the grade-2 proposal's COMIC_GRADE2 define (`?look=comic&grade=2`)
  *  (comicLook.ts adds it to three's common chunk for the island renderer): vivid flat grass, warm cream paving, a lighter lavender-grey
  *  road, golden sand. The shipped look never sees the branch. */
 export const COMIC_GROUND:Partial<Record<GroundKind,readonly [number,number,number]>>={grass:[.98,1.2,.8],mixed:[1.,1.15,.82],path:[1.04,1.01,.94],trail:[1.05,1.,.9],asphalt:[1.5,1.46,1.72],sand:[1.03,1.,.9],beach:[1.03,1.,.9],land:[1.02,1.03,.9]};
@@ -208,7 +208,7 @@ ${kind==='grass'?'diffuseColor.rgb*=mix(vec3(.94,.99,1.03),vec3(1.07,1.05,.9),.5
 vec4 gt=vec4(.5);
 if(uGroundDetail>0.){gt=texture2D(uGroundTile,mat2(.83,.56,-.56,.83)*vGT.xz*${(1/GROUND_TILE.metres).toFixed(5)}+n*.11);
  ${kind==='grass'?`float gd=${detail};diffuseColor.rgb*=vec3(1.+gd*.8,1.+gd,1.+gd*.45);`:`diffuseColor.rgb*=1.+${detail};`}}
-${COMIC_GROUND[kind]?`\n#ifdef COMIC_LOOK\ndiffuseColor.rgb*=vec3(${COMIC_GROUND[kind]!.join(',')});\n#endif\n`:''}${wet?'float wt=smoothstep(-.11,-.30,vGT.y);diffuseColor.rgb*=vec3(1.-.14*wt,1.-.12*wt,1.-.08*wt);':''}
+${COMIC_GROUND[kind]?`\n#ifdef COMIC_GRADE2\ndiffuseColor.rgb*=vec3(${COMIC_GROUND[kind]!.join(',')});\n#endif\n`:''}${wet?'float wt=smoothstep(-.11,-.30,vGT.y);diffuseColor.rgb*=vec3(1.-.14*wt,1.-.12*wt,1.-.08*wt);':''}
 ${beach?`gWet=1.-smoothstep(${f(B.from)},${f(B.to)},vShore+(gt.a-.5)*${f(B.noise)}+(gt.r-.5)*.3);diffuseColor.rgb*=vec3(1.-${f(B.dark[0])}*gWet,1.-${f(B.dark[1])}*gWet,1.-${f(B.dark[2])}*gWet);`:''}
 ${trail?`{float ed=vVerge.y>.01?vVerge.y-abs(vVerge.x):9.;if(ed<1.){float ek=smoothstep(.02,${f(E.blend)},ed+(gt.a-.5)*${f(E.noise)}+(gt.r-.5)*.2);
  diffuseColor.rgb*=1.-${f(E.lineDark)}*(1.-smoothstep(0.,${f(E.lineWidth)},abs(ed-${f(E.line)})))*ek;
