@@ -16,7 +16,7 @@ const TRAIN_CUT_DRAW=17;
 import {trunkCollider,bushCollider,type Obstacle} from './simulation';
 import {INTERIOR_GRASS_COLOR} from './shoreline';
 import {surfOn} from './surfaceEdges';
-import {applyGroundTint} from '../graphics/groundTint';import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';
+import {applyGroundTint} from '../graphics/groundTint';import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();
 import {stripePlan,stripedSlabGeometry} from '../graphics/pitchStripes';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {ORCHARD_OFF,planOrchard,orchardParts,orchardRig,roundTreeRig,palmRig,type TreeRig,type OrchardForm} from './summitOrchard';
@@ -407,7 +407,7 @@ export function buildSummitIsle(t:SummitTools){
  function tree(x:number,z:number,s:number,i:number){const y=yAt(x,z),piece=propsAt(x,z),tid=SUMMIT_TREE_SITES.length+1;piece.tid=tid;
   let drawn:Parameters<typeof roundTreeRig>[5];
   if(broadleafTreesOn()){// Leftovers B (Nov 26 2026 night): the main island's broadleaf kit (clumps, forked trunk, per-vertex occlusion)
-   const t=broadleafTree(x,z,s,{trunkFoot:.2,trunkTop:.13,sides:6,low:depthLowTier()});drawn={leaves:t.leaves.clone(),crown:t.crown};bake(piece,t.bark,'#8a6a48',at(x,y,z));bakeShaded(piece,t.leaves,i%3?'#5b895e':'#4f7f55',t.shade,at(x,y,z));}
+   const t=broadleafTree(x,z,s,{trunkFoot:.2,trunkTop:.13,sides:6,low:depthLowTier(),context:'summit'});drawn={leaves:t.leaves.clone(),crown:t.crown};bake(piece,t.bark,'#8a6a48',at(x,y,z));bakeShaded(piece,t.leaves,t.paint??(i%3?'#5b895e':'#4f7f55'),t.shade,at(x,y,z));}
   else{bake(piece,new T.CylinderGeometry(.2*s,.2*s,2.2*s,6),'#8a6a48',at(x,y+1.1*s,z));
   bake(piece,new T.IcosahedronGeometry(1.7*s,0),i%3?'#5b895e':'#4f7f55',at(x,y+2.9*s,z,0,i));
   bake(piece,new T.IcosahedronGeometry(1.15*s,0),i%2?'#6f9a62':'#5b895e',at(x+.6*s,y+3.9*s,z-.3*s,0,i*2));}
@@ -505,7 +505,7 @@ export function buildSummitIsle(t:SummitTools){
  {const isle=obstacles.filter(o=>o.x>C.x-260&&o.x<C.x+260&&o.z>C.z-260&&o.z<C.z+260);
   const blockedNear=(x:number,z:number,r:number)=>nearLine(x,z,r+3.5)||isle.some(o=>Math.abs(o.x-x)<o.w/2+r&&Math.abs(o.z-z)<o.d/2+r);// AAA audit: orchard trees keep off the line too (one stood at (690.3, 21.5), its crown over the rails)
   for(const o of ORCHARD_OFF?[]:planOrchard(blockedNear,SUMMIT_TREE_SITES.map(t=>({x:t.x,z:t.z})))){const piece=propsAt(o.x,o.z),tid=SUMMIT_TREE_SITES.length+1,rig=orchardRig(o);piece.tid=tid;
-   for(const part of orchardParts(o))bake(piece,part.geo(),part.color,part.matrix);piece.tid=0;
+   for(const part of orchardParts(o)){const g=part.geo(),sh=g.userData.leafShade as Float32Array|undefined;if(sh)bakeShaded(piece,g,part.color,sh,part.matrix);else bake(piece,g,part.color,part.matrix);}piece.tid=0;
    const plant=o.form==='banana'||o.form==='papaya',top=rig.sway.h;
    obstacles.push(trunkCollider(o.x,o.z,rig.baseR));assets.push({kind:plant?'palm':'tree',x:o.x,z:o.z,w:rig.baseR*2.5,d:rig.baseR*2.5,visualW:plant?4.5:3.6*o.s,visualD:plant?4.5:3.6*o.s,canopyHeight:o.y+top,baseY:o.y});
    SUMMIT_TREE_SITES.push({kind:'tree',x:o.x,z:o.z,y:o.y,size:o.s,seed:o.seed,top:{x:rig.crown.x,y:o.y+top,z:rig.crown.z},tid,rig,form:o.form,fruit:o.fruit});}}

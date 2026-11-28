@@ -26,7 +26,7 @@ export function createStaticShadowBatches(renderer:T.WebGLRenderer,scene:T.Scene
  stats.groups=groups.length;
  const original=renderer.shadowMap.render;
  renderer.shadowMap.render=function(...args){
-  stats.savedCalls=0;if(!enabled)return original.apply(this,args);
+  stats.savedCalls=0;if(!enabled||this.enabled===false||(this.autoUpdate===false&&this.needsUpdate===false))return original.apply(this,args);// a frame that reuses the map: nothing to batch
   // Heat pass 6: a member culled by shadowVisibility (`userData.shadowCulled`, its shadow cannot reach the view) no longer breaks the
   // group into one depth draw per remaining member; the proxy draws it too, which adds only shadow texels nothing on screen samples.
   for(const group of groups){let live=0;for(const m of group.members){if(!m.visible||!m.material.visible||!(m.castShadow||m.userData.shadowCulled===true)){live=-1;break;}if(m.castShadow)live++;}

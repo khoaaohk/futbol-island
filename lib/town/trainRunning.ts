@@ -607,6 +607,8 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
   sched:{trainAt,crossingFor,trainPhase,clock:()=>trainClockSec(),stops:TRAIN_STOPS,crossings:TRAIN_CROSSINGS,trackAt:(s:number)=>trackAt(s,{x:0,z:0,tx:1,tz:0}),bed:(s:number)=>bedAt(L.profile,s),
    /** headless checks (check-train-aaa track / roof parts): the row kind at s (TrackKind), the walk top, deck tests */kind:(s:number)=>L.profile.kind[Math.round(wrapS(s)/TRACK_DS)%TRACK.n],tunnelS:[TUNNEL.west.s,TUNNEL.east.s],walkTop:trainWalkHeight,deckAt:trainDeckAt,swimDeckBlocked,swimBlocked:trainSwimBlocked,heads:bridgeHeads},
   /** For tests and the gfx probe: what is drawn right now. */
+  /** Comic shadow skip (lib/graphics/shadowSkip.ts): a train drawn at the near tier and moving (its shadow must not lag a frame). */
+  get movingNear(){for(let i=0;i<TRAIN_COUNT;i++)if(trains[i].mesh.visible&&!trains[i].far&&Math.abs(states[i].v)>.3)return true;return false;},
   get drawn(){let cars=0,far=0;for(const t of trains)if(t.mesh.visible){cars+=TRAIN_CARS;if(t.far)far+=TRAIN_CARS;}
    return {cars,far,plates:plates.visible,ridden:api.ridden.reduce((a,b)=>a+b,0),doors:doors.visible?doors.count:0,crossings:crossings.filter(x=>x.mesh.visible).length,boards:boards.meshes.filter(b=>b.mesh.visible).length,wraps:wraps.drawn,wrapArt:wraps.clubArt/* WRAPS */,now:lastNow};},
   dispose(){sunPatch?.dispose();lampPool?.dispose();nightGlow.dispose();for(const d of detail)d.geometry.dispose();for(const g of openGeo)g?.dispose();plateGeo.dispose();for(const b of boxes)b.dispose();leaf.dispose();for(const t of trains){t.look.material.dispose();t.mesh.dispose();}

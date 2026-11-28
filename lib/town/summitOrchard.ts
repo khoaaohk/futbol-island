@@ -20,7 +20,7 @@
  */
 import * as T from 'three';
 import {canopyHang,canopyLobe} from './canopyHang';
-import {softOn} from './broadleafTrees';
+import {softOn,comicTreeKit} from './broadleafTrees';
 import {SUMMIT_PATHS,SUMMIT_LANDMARKS,SUMMIT_PITCH,SUMMIT_FENCE,SUMMIT_PEAK,TERRACE,SUMMIT_VISUAL_DROP,summitGround,summitSlope,onSummitIsle,terraceWeight,
  summitTrailDistance,summitEdgeRadius,heightPoint,beachPoint,summitCameraPull,isleJitter as jitter,type IslePoint} from './summitIsle';
 import {kickLayout} from './summitKick';
@@ -179,7 +179,7 @@ export function orchardParts(p:OrchardPlan,detail=orchardDetail()):OrchardPart[]
  add(()=>new T.CylinderGeometry(t.top,t.r,h,6),trunkColor,local(0,h/2,0));
  const leaf=(k:number)=>LEAVES[(i+k)%LEAVES.length],bright=(k:number)=>BRIGHT[(i+k)%BRIGHT.length];
  switch(p.form){
-  case 'round':case 'oval':case 'umbrella':case 'lobed':case 'columnar':lobesOf(p,h).forEach((L,k)=>add(()=>softLobe(L.r,k?0:detail),leaf(L.leaf),L.m));break;
+  case 'round':case 'oval':case 'umbrella':case 'lobed':case 'columnar':{const kit=comicTreeKit();/* comic look: a leaf cluster a lobe (comicTrees.ts comicLobe), colours in userData.leafShade */lobesOf(p,h).forEach((L,k)=>add(()=>kit?kit.lobe(L.r,i*7+k,k?5:7):softLobe(L.r,k?0:detail),kit?'#ffffff':leaf(L.leaf),L.m));}break;
   case 'banana':for(let k=0;k<7;k++){const a=k/7*Math.PI*2+i*.7,len=2.3*s,tilt=.42-.27*(k%3);
     // A paddle leaf from the stem's top: the young ones rise, the older ones arch out and droop.
     add(()=>new T.BoxGeometry(len,.05,.72*s),bright(k),local(Math.cos(a)*len*.45,h+.12+Math.sin(tilt)*len*.45,Math.sin(a)*len*.45,0,-a,tilt));}

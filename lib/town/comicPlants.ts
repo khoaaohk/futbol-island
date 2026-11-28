@@ -13,6 +13,7 @@
  */
 import * as T from 'three';
 import {rnd,KitBuilder,COMIC_PAINT,football,type Kit} from './comicProps';
+import {heroTree,type TreeSpecies} from './comicTrees';
 
 export type FrondData={positions:number[];tint:number[];triangles:number};
 /** Tint multipliers on the frond's base paint (world.ts keeps the shipped greens): top leaflets alternate, the underside is lighter and warmer, the midrib pale. */
@@ -43,24 +44,15 @@ export function palmFrond(angle:number,height:number,seed:number,full=true):Fron
 
 export const SHADE_TREE={top:'#9ccf6a',mid:'#6fae5e',under:'#467f58',bark:'#8a6a4c',barkD:'#6f533b'} as const;
 /**
- * A leafy shade tree (one put, the casting batch): a leaning trunk with root flares, limbs, and a crown of SEPARATE flattened leaf
- * masses (a ring of five, a cap, three small outliers) in three flat tones (lit top, body, shade underside). The gaps between the
- * masses let the sun through, so its cast shadow is a broken, dappled patch and not one blob; no texture, no extra pass.
- * h = height in metres (the crown is about 0.95 h wide). opt.blossom: flame-tree blossoms; opt.ball: a football stuck in the crown.
- * ~700 triangles. Give the trunk a collider.
+ * The comic kits' tree (one put, the casting batch): the island's ONE tree builder (comicTrees.ts heroTree) at its crafted tier: a
+ * bent, flared trunk, four boughs, a crown of separate leaf clusters with toothed rims and small satellite clusters, three tones a
+ * cluster. The gaps let the sun through (a dappled shadow, no texture or pass). h = height in metres. opt.species: shade (default),
+ * tall, blossom, fruit, street; opt.blossom: flame blossoms on a green crown; opt.ball: a football stuck in the crown.
+ * ~330 to 420 triangles (was 812). Give the trunk a collider. Carries no-landing strips across the crown.
  */
-export function shadeTree(seed:number,h=5,opt:{blossom?:boolean;ball?:boolean}={}):Kit{const b=new KitBuilder(),S=SHADE_TREE,lx=(rnd(seed,1)-.5)*.5*h*.2,lz=(rnd(seed,2)-.5)*.5*h*.2,th=h*.52;
- const q=new T.Quaternion(),up=new T.Vector3(0,1,0),d=new T.Vector3(),m=new T.Matrix4(),one=new T.Vector3(1,1,1);
- const limb=(a:readonly number[],c:readonly number[],r0:number,r1:number,col:string)=>{d.set(c[0]-a[0],c[1]-a[1],c[2]-a[2]);const L=d.length();q.setFromUnitVectors(up,d.normalize());
-  b.addM(new T.CylinderGeometry(r1,r0,L,6,1,true),col,m.compose(new T.Vector3((a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2),q,one));};
- const fork=[lx,th,lz],r=h*.045;limb([0,0,0],[lx*.4,th*.5,lz*.4],r*1.5,r*1.15,S.bark);limb([lx*.4,th*.5,lz*.4],fork,r*1.15,r*.95,S.bark);
- for(let i=0;i<3;i++){const a=i*2.1+rnd(seed,3)*6;limb([Math.cos(a)*r*2.6,0,Math.sin(a)*r*2.6],[lx*.1,th*.2,lz*.1],r*.5,r*.9,S.barkD);}
- const mass=(x:number,y:number,z:number,rr:number,detail:number,k:number)=>b.add(new T.IcosahedronGeometry(rr,detail).scale(1,.6,1),(_x,yy)=>yy>rr*.17?S.top:yy<-rr*.14?S.under:S.mid,x,y,z,0,rnd(seed,k)*6);
- const cy=h*.8,R=h*.37;
- for(let i=0;i<5;i++){const a=i*1.2566+rnd(seed,4)*6,x=lx+Math.cos(a)*R,z=lz+Math.sin(a)*R,y=cy+(rnd(seed,10+i)-.5)*h*.1,rr=h*(.185+.04*rnd(seed,20+i));limb(fork,[x,y-rr*.2,z],r*.6,r*.3,S.barkD);mass(x,y,z,rr,1,30+i);}
- mass(lx,cy+h*.13,lz,h*.23,1,40);
- for(let i=0;i<3;i++){const a=i*2.1+rnd(seed,5)*6,x=lx+Math.cos(a)*R*1.85,z=lz+Math.sin(a)*R*1.85;mass(x,cy-h*.07+rnd(seed,50+i)*h*.08,z,h*.1,0,60+i);}
- if(opt.blossom)for(let i=0;i<9;i++){const a=rnd(seed,70+i)*6.28,rr=R*(.4+.9*rnd(seed,80+i));b.add(new T.OctahedronGeometry(h*.03,0),i%3?COMIC_PAINT.coral:COMIC_PAINT.orange,lx+Math.cos(a)*rr,cy+h*.1+rnd(seed,90+i)*h*.1,lz+Math.sin(a)*rr);}
- if(opt.ball){const a=rnd(seed,6)*6.28;b.kit(football(.12),lx+Math.cos(a)*R*.55,cy-h*.085,lz+Math.sin(a)*R*.55,seed);}
- // the crown is ~1.5 h across and not a floor: three no-landing strips across it (canLand keeps 1 m off each)
- const k=b.done();k.noLand=[-.42,0,.42].map(f=>[lx,lz+f*h,1.55*h,.5,h*.45,h*1.25]);return k;}
+export function shadeTree(seed:number,h=5,opt:{blossom?:boolean;ball?:boolean;species?:TreeSpecies}={}):Kit{const t=heroTree(seed,h,opt.species??'shade'),g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(t.positions,3));g.computeVertexNormals();const b=new KitBuilder();b.kit({geometry:g,tint:new Float32Array(t.tint),triangles:t.triangles});g.dispose();
+ if(opt.blossom)for(let i=0;i<9;i++){const m=t.masses[i%t.masses.length],a=rnd(seed,70+i)*6.28,rr=m[3]*(.3+.5*rnd(seed,80+i));b.add(new T.OctahedronGeometry(h*.03,0),i%3?COMIC_PAINT.coral:COMIC_PAINT.orange,m[0]+Math.cos(a)*rr,m[1]+m[3]*.5,m[2]+Math.sin(a)*rr);}
+ if(opt.ball){const m=t.masses[1%t.masses.length],a=rnd(seed,6)*6.28;b.kit(football(.12),m[0]+Math.cos(a)*m[3]*.5,m[1]+m[3]*.52,m[2]+Math.sin(a)*m[3]*.5,seed);}
+ // the crown is not a floor: three no-landing strips across it (canLand keeps 1 m off each)
+ const k=b.done();k.noLand=[-.55,0,.55].map(f=>[0,f*t.reach,2.1*t.reach,.5,h*.4,t.top+.4]);return k;}

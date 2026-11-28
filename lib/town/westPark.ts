@@ -262,7 +262,7 @@ export function buildWestPark(t:Tools):WestParkStats{
  for(const o of stadiumOrchardTrees()){if(nearWestWall(o.x,o.z,1.2,1.6))continue;if(local.some(b=>Math.abs(o.x-b.x)<b.w/2+2.5&&Math.abs(o.z-b.z)<b.d/2+2.5))continue;
   const plan=orchardPlanOf(o);placed.push([o.x,o.z]);stats.orchard.push(o);
   prop('tree',()=>{assets.push({kind:'tree',x:o.x,z:o.z,w:.4,d:.4,visualW:3.4*o.s,visualD:3.4*o.s,canopyHeight:4.2*o.s});
-   for(const part of orchardParts(plan,0)){/* detail 0: the west triangle budget */const g=part.geo();g.applyMatrix4(part.matrix);g.translate(-o.x,0,-o.z);stats.orchardTriangles+=(g.index?g.index.count:g.getAttribute('position').count)/3;put(g,part.color,o.x,0,o.z);}});
+   for(const part of orchardParts(plan,0)){/* detail 0: the west triangle budget */const g=part.geo();g.applyMatrix4(part.matrix);g.translate(-o.x,0,-o.z);stats.orchardTriangles+=(g.index?g.index.count:g.getAttribute('position').count)/3;{const m=put(g,part.color,o.x,0,o.z);if(g.userData.leafShade)m.userData.leafShade=g.userData.leafShade;}}});
   obstacles.push(trunkCollider(o.x,o.z,orchardRig(plan,0).baseR));}
  // Nov 13 2026 (owner: more fruit trees): every orchard tree past the first 14 takes the place of a plain park tree (every 8th
  // broadleaf spot is left to the orchards until they are paid for), so the park's tree triangles stay about flat.
@@ -282,10 +282,10 @@ export function buildWestPark(t:Tools):WestParkStats{
   prop('tree',()=>{
    if(!conifer&&broadleafTreesOn()){// broadleafTrees.ts (Nov 26 2026): clumped canopy, one of 7 shapes, forked trunk; same 2 pieces
     const t=broadleafTree(x,z,s,{trunkFoot:.2,trunkTop:.13,sides:6,low:depthLowTier()});
-    assets.push({kind:'tree',x,z,w:.45*s,d:.45*s,visualW:2*t.reach,visualD:2*t.reach,canopyHeight:t.top-.7*s/* as the ball: 0.7 m under its top */});put(t.bark,'#9d805b',x,0,z);put(t.leaves,colour,x,0,z).userData.leafShade=t.shade;stats.broadleafTriangles+=t.triangles;return;}
+    assets.push({kind:'tree',x,z,w:.45*s,d:.45*s,visualW:2*t.reach,visualD:2*t.reach,canopyHeight:t.top-.7*s/* as the ball: 0.7 m under its top */});put(t.bark,'#9d805b',x,0,z);put(t.leaves,t.paint??colour,x,0,z).userData.leafShade=t.shade;stats.broadleafTriangles+=t.triangles;return;}
    assets.push({kind:'tree',x,z,w:.45*s,d:.45*s,visualW:3.6*s,visualD:3.6*s,canopyHeight:4.4*s});
    put(new T.CylinderGeometry(.13*s,.2*s,2.4*s,6),'#9d805b',x,1.2*s,z);
-   if(conifer&&broadleafTreesOn()){const p=pineTiers(x,z,s,{low:depthLowTier()});put(p.leaves,'#4a7552',x,0,z).userData.leafShade=p.shade;stats.pineTriangles+=p.triangles;}// Leftovers B: 3 offset tiers
+   if(conifer&&broadleafTreesOn()){const p=pineTiers(x,z,s,{low:depthLowTier()});put(p.leaves,p.paint??'#4a7552',x,0,z).userData.leafShade=p.shade;stats.pineTriangles+=p.triangles;}// Leftovers B: 3 offset tiers
    else if(conifer)put(new T.ConeGeometry(1.6*s,4.2*s,8),'#4a7552',x,2.4*s+1.6*s,z);
    else{put(new T.IcosahedronGeometry(1.8*s,1),colour,x,3.3*s,z);stats.broadleafTriangles+=104;}
   });
