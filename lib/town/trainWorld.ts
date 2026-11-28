@@ -527,7 +527,14 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    for(let u=depth-.1;u<=depth+WING_LENGTH+1e-6;u+=.75){const top=Math.max(.3,Math.min(lowAt(v1+sg*.3,u)-.05,1.5));/* low, on the bank behind it (no fins) */const cur=[P(v0,u,-.4),P(v0,u,top),P(v1,u,top),P(v1,u,-.4)];
     if(prev){g.quad(prev[0],cur[0],cur[1],prev[1],inside);g.quad(prev[1],cur[1],cur[2],prev[2],inside);g.quad(prev[2],cur[2],cur[3],prev[3],inside);}prev=cur;}
    if(prev)g.quad(prev[0],prev[1],prev[2],prev[3],P(sg*(R+1),0,-2));}
-  const ox=Math.round(p.x),oz=Math.round(p.z);emit(g,C.stoneDark,ox,oz);emit(gd,C.stoneDark,ox,oz);
+  // Comic coverage (Nov 28): a keystone proud of the ring's crown, impost blocks where the arch springs, and a dressed stone tablet on
+  // each side of the mouth (a framed panel with three cut lines). Paint batch only (0 draw calls); nothing above the hill, no colliders.
+  const gk=new Geo();if(comic){const face=(y:number,out:number)=>depth-y*lean+out,ky=2.4+R+.4;
+   gd.box(...P(0,face(ky,.1),ky-.1) as [number,number,number],a.x,a.z,.34,.12,.42,false);gd.box(...P(0,face(ky+.3,.14),ky+.36) as [number,number,number],a.x,a.z,.4,.14,.05,false);
+   for(const sg of [-1,1]){gd.box(...P(sg*(R+.35),face(2.3,.08),2.16) as [number,number,number],a.x,a.z,.42,.1,.14,false);
+    const v=sg*(R+1.05);gd.box(...P(v,face(1.2,.04),.95) as [number,number,number],a.x,a.z,.36,.07,.27,false);gk.box(...P(v,face(1.2,.11),.97) as [number,number,number],a.x,a.z,.29,.04,.2,false);
+    for(const dy of [-.08,.04,.16])gd.box(...P(v,face(1.2,.15),.97+dy) as [number,number,number],a.x,a.z,.2,.012,.012,false);}}
+  const ox=Math.round(p.x),oz=Math.round(p.z);emit(g,C.stoneDark,ox,oz);emit(gd,C.stoneDark,ox,oz);emit(gk,C.stone,ox,oz);
   if(!tunnelOn()){const mouth=new T.ShapeGeometry(portalArch(),10);mouth.applyMatrix4(basis);skip(put(mouth,C.mouth,p.x+o.x*.12,TUNNEL_BED,p.z+o.z*.12));}/* Nov 26 2026: with the lit tunnel the mouth is open (no black cap): the tube shows through it */// POLISH 4 (owner shot 70): 0.12 m out from the headwall's back, inside its arched hole, so it is in front of the drawn hill's cliff at the plane (the summit grid snaps it to ±0.03 m; on the curved west portal a cliff triangle at +0.03 stood in front of the old cap at +0.05 in and showed as a green band inside the arch)
   // POLISH 4: a dark floor through the headwall's arched hole (the summit terrain is cut out of the opening: summitIsleWorld)
   {const fl=new Geo(),R2=TUNNEL_HALF_WIDTH;fl.quad(P(-R2,-.15,-.02),P(R2,-.15,-.02),P(R2,depth+.4,-.02),P(-R2,depth+.4,-.02),P(0,1,-2));emit(fl,tunnelOn()?'#4f4840':C.mouth,ox,oz);}/* Nov 27 2026 (owner 155: a pale grey slab at the mouth): the sunlit paint read pale; now the bore floor's dark ballast */
