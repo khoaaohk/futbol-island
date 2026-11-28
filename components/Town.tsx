@@ -54,7 +54,7 @@ import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,setWaterDetail,setSu
 import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS} from '@/lib/town/npcThoughts';import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
 import {applyLambertScenery,sharpenSceneTextures} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {lowChaseBegin,lowChaseEnd} from '@/lib/graphics/comicLook';
+import {lowChaseBegin,lowChaseEnd,comicTimeOverride} from '@/lib/graphics/comicLook';
 import {emitIslandFrame} from '@/lib/town/islandFrames';
 import {findWallJuggleTarget} from '@/lib/town/wallJuggleTarget';
 import {assistedShotYaw} from '@/lib/town/shotAssist';
@@ -682,6 +682,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const hemi=new T.HemisphereLight('#ffe0aa','#9b785c',2.0);scene.add(hemi);
     const sun=new T.DirectionalLight('#ffc477',3.0);sun.position.set(...SUN_OFFSET);sun.castShadow=true;sun.shadow.mapSize.set(quality.shadowSize,quality.shadowSize);Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:100});sun.shadow.normalBias=.12*2048/quality.shadowSize;/* bias scales with the texel: 1024² phones would show acne stripes on flat roofs at .12 (heat pass 4) */sun.shadow.bias=-.0002;sun.shadow.radius=3;scene.add(sun);scene.add(sun.target);
     try{const saved=localStorage.getItem('fi2-time-of-day');if(saved==='day'||saved==='sunset'||saved==='night'){const t=saved==='day'?'sunset':saved;/* owner Nov 25 2026: the settings offer Day (the sunset look) and Night only; an old saved 'day' becomes it */timeRef.current=t;setTimeOfDay(t);}}catch{}
+    // `?look=comic&time=day|sunset|night` (review aid, comic look only): show a preset the settings do not offer (the blue midday `day`). Not saved.
+    try{const forced=comicTimeOverride();if(forced){timeRef.current=forced;setTimeOfDay(forced);}}catch{}
     const lighting=createIslandLighting(scene,hemi,sun,renderer);lighting.update(timeRef.current,0,true);
     // Sky dome, clouds, far islets (Nov 26 2026; lib/graphics/skyDome.ts; `?sky=0` = the flat background as before). One draw on layer 1.
     const skyDome=skyOn()?createSkyDome(scene.background as T.Color):null;if(skyDome){scene.add(skyDome.mesh);camera.layers.enable(1);setSkySeaGlow(skyDome.glow);skyDome.update(camera,timeRef.current,0,false);disposers.add(()=>skyDome.dispose());}

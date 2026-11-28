@@ -181,7 +181,7 @@ const LAWN_EDGE_VERTEX=(()=>{const E=LAWN_EDGE,i0=1/(E.to-E.from),i1=1/(E.paveTo
 /** `?look=comic` ground palette (rollout stage 1): a linear-space multiply per kind, compiled only under the look's COMIC_LOOK define
  *  (comicLook.ts adds it to three's common chunk for the island renderer): vivid flat grass, warm cream paving, a lighter lavender-grey
  *  road, golden sand. The shipped look never sees the branch. */
-export const COMIC_GROUND:Partial<Record<GroundKind,readonly [number,number,number]>>={grass:[1.02,1.3,.72],mixed:[1.02,1.24,.76],path:[1.06,1.01,.9],trail:[1.08,1.,.84],asphalt:[1.5,1.46,1.72],sand:[1.06,1.,.84],beach:[1.06,1.,.84],land:[1.04,1.04,.86]};
+export const COMIC_GROUND:Partial<Record<GroundKind,readonly [number,number,number]>>={grass:[.98,1.2,.8],mixed:[1.,1.15,.82],path:[1.04,1.01,.94],trail:[1.05,1.,.9],asphalt:[1.5,1.46,1.72],sand:[1.03,1.,.9],beach:[1.03,1.,.9],land:[1.02,1.03,.9]};
 export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kind:GroundKind):M{
  ensureSubscribed();
  const {amp,grain,wet}=GROUND_TINT[kind],[mr,mg,mb]=GROUND_DETAIL_MIX[kind];

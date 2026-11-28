@@ -35,7 +35,7 @@ export const COMIC_SHADE=[.74,.77,1.32] as const;
 /** Band thresholds on N.L (the sun's lambert term): below SHADE the face is in shade, up to HALF it takes the half tone (HALF_TONE of
  *  the sun), above it the full sun. Each step is SOFT wide (a soft terminator on smooth hills; flat faces are one tone either way).
  *  The shadow map's edge is cut at half coverage over SHADOW_EDGE (a clean line that sits on the filtered edge, not on the texels). */
-export const COMIC_BANDS={shade:.05,half:.3,soft:.07,halfTone:.6,shadowEdge:.14,wash:.6,hatch:.045,bounce:.06} as const;
+export const COMIC_BANDS={shade:.05,half:.3,soft:.07,halfTone:.6,shadowEdge:.14,wash:.78,bounce:.06} as const;
 const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
 
 const DIR_MARK='getDirectionalLightInfo( directionalLight, directLight );';
@@ -58,7 +58,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.),comicFill=vec3(0.)
 		 float cB=(${f(B.halfTone)}*smoothstep(${f(B.shade-.03)},${f(B.shade+.03)},cNL)+${f(1-B.halfTone)}*smoothstep(${f(B.half-B.soft)},${f(B.half+B.soft)},cNL))*cSh;
 		 comicLit=min(comicLit,cB);
 		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
-		 float cUp=dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+		 float cUp=dot(geometryNormal,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));// world up in view space (no matrix multiply)
 		 comicBounce+=comicSun*vec3(1.,.7,.42)*(${f(B.bounce)}*(1.-cB)*saturate(1.-abs(cUp)*1.4));
 		 directLight.color=comicSun*cB/max(cNL,.05);}
 		#endif
@@ -70,24 +70,24 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.),comicFill=vec3(0.)
 			${HEMI_LINE}
 			#else
 			{vec3 cS=hemisphereLights[ i ].skyColor,cH=mix(getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cS,.7);
-			 comicFill=cH;irradiance+=mix(cH,vec3(dot(cS,vec3(.3333)))*vec3(1.05,1.,.9),comicLit)+comicBounce;comicBounce=vec3(0.);}
+			 comicFill=cH;irradiance+=mix(cH,max(cH,vec3(dot(cS,vec3(.3333)))*vec3(1.05,1.,.9)),comicLit)+comicBounce;comicBounce=vec3(0.);}// lit fill >= the shade fill in every channel
 			#endif`);
  return head+out;
 }
 /** Just before the fragment is written (lit programs only): the shade WASH (in shade a surface's own colour gives way, by `wash`, to
- *  its brightness times the shade colour: cream, brick and grass all fall into one lavender family instead of going muddy), then
+ *  its brightness times the shade colour: cream, brick and grass all fall into one lavender family instead of going muddy; no
+ *  floor, so shade is never brighter than the lit surface: the Nov 27 night regression, guarded by tests/comic-look.cjs), then
  *  faint 45 degree hatching in the shade band (screen space: stable). Emissive pixels (lit windows, lamps) are left alone. */
 const OPAQUE_PRE=/* glsl */`
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
 {float cK=(1.-comicLit)*(1.-saturate(dot(totalEmissiveRadiance,vec3(2.))));
  float cl=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
- outgoingLight=mix(outgoingLight,comicFill*((.3+.7*cl)*.3183),cK*${f(COMIC_BANDS.wash)});
- float cS=abs(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)-.5)*2.;
- outgoingLight*=1.-${f(COMIC_BANDS.hatch)}*(1.-smoothstep(.12,.3,cS))*cK;}
+ outgoingLight=mix(outgoingLight,comicFill*(cl*.3183),cK*${f(COMIC_BANDS.wash)});// brightness x shade colour, no floor: a dark surface stays dark, and shade is never brighter than the same surface in the light
+}// (per-material shade hatching removed Nov 27: the owner read it as dither noise; the paper texture is the composite's even grain)
 #endif
 `;
 const COLOR_POST=/* glsl */`
-diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.38),0.);
+diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.14),0.);
 `;
 /** Physical (MeshStandard) programs: Lambert direct light and no indirect specular (no environment map on the island): the GGX
  *  lobe and its set-up are the most expensive part of three's light loop, and the banded look has no use for it. */
@@ -104,6 +104,8 @@ void RE_Direct_Comic( const in IncidentLight directLight, const in vec3 geometry
 #endif
 `;
 type Chunks=Record<string,string>;
+/** The look's chunk overrides for a chunk table (tests/comic-look.cjs; the island renderer swaps them in around render / compile). */
+export function comicChunks(table:Chunks):Partial<Chunks>|null{return patched(table);}
 function patched(table:Chunks):Partial<Chunks>|null{
  const lights=comicLightsChunk(table.lights_fragment_begin);if(!lights)return null;
  return {common:'#define COMIC_LOOK\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
@@ -187,13 +189,16 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
 /** Phone / tablet (the same test as quality.ts dynamicResolutionEnabled; not imported: quality.ts imports this file). */
 export function comicPhone():boolean{try{return window.matchMedia('(pointer: coarse)').matches||(window.devicePixelRatio||1)>2;}catch{return false;}}
 /** URL switches read once (comparison aids for the owner, any build): `?sun=low` (longer shadows), `?cam=low` (low chase camera). */
-let q:{sun:boolean;cam:boolean}|null=null;
-function qs(){if(q)return q;try{const p=new URLSearchParams(window.location.search);q={sun:p.get('sun')==='low',cam:p.get('cam')==='low'};}catch{q={sun:false,cam:false};}return q;}
+let q:{sun:boolean;cam:boolean}|null=null,qSearch='';
+function qs(){if(q&&(typeof window==='undefined'||window.location.search===qSearch))return q;/* re-read when the query changes: a client-side navigation used to keep `cam=low` (owner 255: a low camera without the flag) */try{qSearch=window.location.search;}catch{}
+ try{const p=new URLSearchParams(window.location.search);q={sun:p.get('sun')==='low',cam:p.get('cam')==='low'};}catch{q={sun:false,cam:false};}return q;}
 /** The island sun's offset from its target: the live one (36 degrees up) or, with `?sun=low`, 23 degrees up (shadows ~1.75x longer).
  *  Read at module load by islandLighting (ISLAND_SUN_POSITION) and islandShadows (SUN_OFFSET); Town uses SUN_OFFSET. */
 export function islandSunOffset():readonly [number,number,number]{
  return typeof window!=='undefined'&&qs().sun?[-288,150,198]:[-288,252,198];
 }
+/** `?look=comic&time=day|sunset|night`: a time-of-day preset for review (the settings offer Day = the golden-hour preset, and Night). */
+export function comicTimeOverride():'day'|'sunset'|'night'|null{if(!comicOn())return null;try{const t=new URLSearchParams(window.location.search).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
 export function lowCamOn():boolean{return typeof window!=='undefined'&&qs().cam;}
 /**
  * `?cam=low`: a low, wide chase camera close behind the walker, for the DRAWN frame only (Town's own follow camera keeps its state:

@@ -88,6 +88,8 @@ void main(){
  float an=atan(d.z,d.x),il=max(islet(an,e,2.55,.07,.011),max(islet(an,e,-2.2,.05,.008),islet(an,e,2.95,.035,.014)));
  col=mix(col,mix(uHorizon,uZenith,.22)*.93,il*.55);
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
+/** The shipped sky's fragment source (tests/comic-look.cjs compares its cost with the comic sky's). */
+export const SKY_FRAG=FRAG;
 export function createSkyDome(background:T.Color){
  const comic=comicOn();if(comic)return createComicSky(background,new T.Vector3(...ISLAND_SUN_POSITION).normalize());
  const sun=new T.Vector3(...ISLAND_SUN_POSITION).normalize(),V3=()=>new T.Vector3();

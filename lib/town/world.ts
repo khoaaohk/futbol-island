@@ -77,7 +77,6 @@ import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';
-import {comicOn} from '../graphics/comicLook';
 import {patchMachineGlowPaint,markMachineGlow} from '../graphics/machineNightGlow';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
@@ -103,7 +102,7 @@ export const NIGHT_WINDOW_TONES=['#ffbe70','#ffcf8c','#ffb565','#ffd9a0'] as con
 export const STREET_POOL_SIZE=12;
 /** Night pools (Nov 27 2026, owner 247 / 248): the shorter side of a pool is at least POOL_OVAL of the longer one (no streaks), every pool is
  *  POOL_SPREAD wider (the texture's long skirt), and the pool is drawn POOL_BIAS m nearer along the view ray (not cut by small steps). */
-export const POOL_OVAL=.8,POOL_SPREAD=1.4,POOL_BIAS=.9;
+export const POOL_OVAL=.8,POOL_SPREAD=2.5,POOL_BIAS=.9;
 export const SOUTH_STATION_RAIL_GAPS:[number,number][]=[[146.5,155.2],[164.8,173.5]];
 export function buildTown(scene: T.Scene) {return runSteps(buildTownSteps(scene));}
 export type TownWorld=ReturnType<typeof buildTown>;
@@ -2239,11 +2238,16 @@ export function* buildTownSteps(scene: T.Scene) {
   // vertex POOL_BIAS m toward the eye along its own view ray (same pixel, nearer depth), so one pool carries on across deck / path /
   // lawn / sand steps of a few decimetres instead of being cut by the higher surface, and also warms post feet, trunks, bench legs and
   // people standing in it. No light, no new draw, no texture read added. `?look=comic`: two soft bands (core, skirt), warm to lavender.
-  const poolCanvas=document.createElement('canvas');poolCanvas.width=poolCanvas.height=64;
-  const poolCtx=poolCanvas.getContext('2d')!,gradient=poolCtx.createRadialGradient(32,32,0,32,32,32);
-  if(comicOn())for(const [t,c] of [[0,'rgba(255,214,140,.74)'],[.2,'rgba(255,206,130,.7)'],[.27,'rgba(255,186,112,.36)'],[.5,'rgba(250,170,120,.3)'],[.6,'rgba(214,150,170,.15)'],[.8,'rgba(170,140,230,.06)'],[1,'rgba(150,130,240,0)']] as const)gradient.addColorStop(t,c);
-  else for(const [t,c] of [[0,'rgba(255,206,130,.8)'],[.12,'rgba(255,196,116,.62)'],[.28,'rgba(255,184,100,.38)'],[.46,'rgba(255,174,90,.2)'],[.64,'rgba(255,170,86,.09)'],[.82,'rgba(255,176,96,.028)'],[1,'rgba(255,190,110,0)']] as const)gradient.addColorStop(t,c);
-  poolCtx.fillStyle=gradient;poolCtx.fillRect(0,0,64,64);
+  // Owner 253 (same day): "way too harsh in shape, it should be fading out and more blur": no band step in either look. A 128 px
+  // texture computed per texel: a small bright core (a narrow gaussian), a long gaussian skirt and a faint tail that reaches 0 at the
+  // rim with zero slope, a slight warm -> neutral shift outward, and +-1 level of noise so the slow gradient never bands.
+  const poolCanvas=document.createElement('canvas');poolCanvas.width=poolCanvas.height=128;
+  const poolCtx=poolCanvas.getContext('2d')!;
+  {const img=poolCtx.createImageData(128,128),px=img.data;let sd=977;
+   for(let y=0;y<128;y++)for(let x=0;x<128;x++){const r=Math.min(1,Math.hypot(x-63.5,y-63.5)/64),rim=(1-r)*(1-r)*(3-2*(1-r));
+    const a=(.5*Math.exp(-r*r/.012)+.42*Math.exp(-r*r/.075)+.1*Math.exp(-r*r/.3))*rim;sd=(sd*1664525+1013904223)>>>0;const n=(sd/4294967296-.5)*2.2,o=(y*128+x)*4;
+    px[o]=255;px[o+1]=Math.round(196+34*r);px[o+2]=Math.round(112+78*r);px[o+3]=Math.max(0,Math.min(255,Math.round(a*.86*255+n)));}
+   poolCtx.putImageData(img,0,0);}
   const poolTexture=new T.CanvasTexture(poolCanvas);poolTexture.colorSpace=T.SRGBColorSpace;textures.push(poolTexture);
   const poolMaterial=new T.MeshBasicMaterial({map:poolTexture,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});materials.push(poolMaterial);
   poolMaterial.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\nmvPosition.xyz*=1.-min(${POOL_BIAS.toFixed(2)}/max(length(mvPosition.xyz),1e-3),.5);gl_Position=projectionMatrix*mvPosition;`);};poolMaterial.customProgramCacheKey=()=>'night-pool-bias-v1';
