@@ -296,3 +296,23 @@ export function stumpCircle(seed:number,n=6,r=2.3):ParkProp{const b=kb(),solid:[
   b.add(new T.CylinderGeometry(rr,rr*1.1,h,8),(_x,yy)=>yy>h/2-.02?C.woodL:C.bark,x,h/2,z);b.add(new T.RingGeometry(rr*.4,rr*.5,8).rotateX(-PI/2),C.woodD,x,h+.003,z);solid.push([x,z,rr*2,rr*2]);
   if(i===1)b.kit(football(.11),x,h+.11,z,seed);}
  return prop(b,{solid});}
+
+// ---------------------------------------------------------------------------------------------------------------- hilltop (Summit Isle)
+/** A toposcope: a stone drum with a brass rim; its dial (atlas 'topo', laid flat on top, north = -z) names what you can see. Place it
+ *  with yaw 0 so the arrows point true. */
+export function toposcope(seed:number):ParkProp{const b=kb(),H=1.05;
+ b.cyl(.42,.5,H,pick([C.stone,C.stoneL],seed,1),0,H/2,0,10).cyl(.52,.46,.1,C.stoneD,0,H+.05,0,10).cyl(.5,.5,.03,C.gold,0,H+.11,0,12);
+ for(let i=0;i<10;i++){const a=i*PI/5;b.box(.2,.08,.06,i%2?C.stoneD:C.stone,Math.cos(a)*.47,.25+(i%3)*.22,Math.sin(a)*.47,0,-a);}
+ b.cyl(.75,.8,.08,C.stoneD,0,.04,0,10);
+ return prop(b,{solid:[[0,0,1,1]],signs:[{r:'topo',w:.84,h:.63,x:0,y:H+.13,z:0,tilt:-PI/2}]});}
+/** A walkers' cairn: stacked flat stones, smaller to the top; on a seeded half a tiny pennant. */
+export function cairn(seed:number,h=1.3):ParkProp{const b=kb(),n=6;let y=0;
+ for(let i=0;i<n;i++){const r=(.5-i*.065)*(h/1.3),t=r*.55;b.add(new T.IcosahedronGeometry(r,0).scale(1,.5,1),i%2?C.stoneD:C.stone,(rnd(seed,i)-.5)*.08,y+t*.5,(rnd(seed,i+9)-.5)*.08,0,rnd(seed,20+i)*6);y+=t*.95;}
+ if(rnd(seed,30)>.5){b.beam([0,y-.05,0],[0,y+.6,0],.025,.025,C.woodD);b.add(new T.PlaneGeometry(.3,.18),C.red,.15,y+.5,0).add(new T.PlaneGeometry(.3,.18).rotateY(PI),C.red,.15,y+.5,0);}
+ return prop(b,{solid:[[0,0,1,1]]});}
+/** Alpine flowers: low cushion plants round a stone, starred with tiny gentians, campions, saxifrage and buttercups. No collider. */
+export function alpineClump(seed:number,s=1):ParkProp{const b=kb(),cols=[C.blue,C.pink,C.white,C.yellow,C.violet];
+ b.add(new T.IcosahedronGeometry(.28*s,0).scale(1,.55,.9),C.stoneD,(rnd(seed,1)-.5)*.3,.06,(rnd(seed,2)-.5)*.3,0,rnd(seed,3)*6);
+ for(let i=0;i<3;i++){const a=i*2.1+rnd(seed,4)*6,r=.38*s,x=Math.cos(a)*r,z=Math.sin(a)*r,rr=(.22+.08*rnd(seed,5+i))*s;mass(b,x,.04,z,rr,.45,0,C.top,C.mid,C.under,a);
+  const c=pick(cols,seed,10+i);for(let j=0;j<4;j++){const q=j*1.6+rnd(seed,20+j);b.add(new T.OctahedronGeometry(.055*s,0),j%3?c:C.white,x+Math.cos(q)*rr*.6,.04+rr*.32,z+Math.sin(q)*rr*.6);}}
+ return prop(b);}

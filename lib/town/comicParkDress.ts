@@ -17,11 +17,12 @@
  */
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {seedAt,glowSpot,streetBench,type Kit,type BenchKind} from './comicProps';
+import {seedAt,glowSpot,streetBench,fingerpost,type Kit,type BenchKind} from './comicProps';
 import * as K from './comicPark';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import {pondEdge,PARK_POND,POND_Y} from './westParkLayout';
+import {summitGround,SUMMIT_VISUAL_DROP,TERRACE} from './summitIsle';
 import type {BeachTools} from './comicBeachDress';
 
 const P=Math.PI,C=K.PARK;
@@ -46,6 +47,10 @@ export const PARK_KITS={
  drill:(s:number)=>K.parkBoard(s,'drill',1.2,.75,false,C.woodD),ssg:(s:number)=>K.parkBoard(s,'ssg',1.2,.75,true,C.teal),keepy:(s:number)=>K.parkBoard(s,'keepy',1.2,.75,false,C.woodD),
  // football
  jumpers:(s:number,a?:number)=>K.jumpers(s,a??3.2),rebound:(s:number)=>K.reboundWall(s),cones:(s:number,a?:number,b?:number)=>K.coneCourse(s,a??6,b??7),stumps:(s:number)=>K.stumpCircle(s),
+ // hilltop (Summit Isle)
+ topo:(s:number)=>K.toposcope(s),cairn:(s:number,a?:number)=>K.cairn(s,a??1.3),alpine:(s:number,a?:number)=>K.alpineClump(s,a??1),
+ finger:(_s:number,a?:number):Prop=>({body:fingerpost([[C.red,C.cream,C.iron],[C.teal,C.yellow,C.cream],[C.navy,C.cream,C.red]][(a??0)%3],2.3),solid:[[0,0,.3,.3]]}),
+ sname:(s:number)=>K.parkBoard(s,'summit',2.6,.5,true,'#294f43'),
  // shared: bench a = kind, b = paint
  bench:(_s:number,a?:number,b?:number):Prop=>({body:streetBench(BENCHES[(a??0)%4],{paint:[C.wood,C.iron,C.cream,C.teal][(b??0)%4],iron:C.ironD}),solid:[[0,0,1.8,.6]]}),
 } as const;
@@ -55,7 +60,7 @@ export type ParkRow=readonly [kit:ParkKitName,x:number,z:number,yaw?:number,a?:n
 /** Density tiers (0 = bare, 1 = everything): the identity first (name board, bandstand, arch, map, rules, willow, lamps, football). */
 export const PARK_TIER:Record<ParkKitName,number>={name:.15,band:.15,pergola:.15,map:.15,rules:.15,lamp:.15,rebound:.15,stumps:.15,jumpers:.3,
  tree:.3,cones:.3,drill:.3,ssg:.3,keepy:.3,duckhouse:.3,fountain:.3,bugs:.3,sundial:.3,ptable:.3,bed:.3,
- ducks:.45,kite:.45,blanket:.45,bench:.45,hedge:.45,shrub:.45,birdbox:.45,lily:.45,reeds:.45,stones:.6,swim:.6};
+ topo:.15,sname:.15,cairn:.3,finger:.3,alpine:.45,ducks:.45,kite:.45,blanket:.45,bench:.45,hedge:.45,shrub:.45,birdbox:.45,lily:.45,reeds:.45,stones:.6,swim:.6};
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const PARK_FAR_FADE:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['ducks','swim','blanket','cones','jumpers','stones','birdbox','lily','reeds','fountain','sundial','shrub','kite']);
 /** Out of the shadow pass: flat pieces (pads, stones, blankets), thin blades and strings, things sitting on the water. */
@@ -69,7 +74,9 @@ export type ParkDef={id:string;
  density:number;
  /** the dressed rectangle (tests: every row inside it) */
  box:readonly [minX:number,maxX:number,minZ:number,maxZ:number];
- rows:readonly ParkRow[]};
+ rows:readonly ParkRow[];
+ /** the walked ground's drawn height under a row (a hill); absent: the park lawn (PARK_LAWN_Y) */
+ ground?:(x:number,z:number)=>number};
 
 /** Our own wording (tests pin it): every board teaches a bit of football, or how to enjoy the pond. */
 export const PARK_WORDS={
@@ -79,6 +86,8 @@ export const PARK_WORDS={
  drill:{head:'CONE DRIBBLE',lines:['Little touches, both feet','Inside, outside, inside','Eyes up between cones','Back again: weaker foot!']},
  ssg:{head:'SMALL-SIDED GAMES',lines:['3 v 3, jumpers for posts','First to 3 goals wins','Everyone touches it','Winners stay on']},
  keepy:{head:'KEEPY-UPPY CIRCLE',lines:['Laces, thigh, head','Soft touches, ball low','Beat your best:','10 · 25 · 50!']},
+ summit:'SUMMIT ISLE · 50 m',
+ topo:{head:'WHAT CAN YOU SEE?',foot:'Look up before you pass!',marks:[['CORAL CAY',612,-160],['EAST JETTY',343,68],['FERRY DOCK',224,202],['STADIUM',-205,-30]] as const},
  rebound:'REBOUND WALL · PASS · CONTROL · PASS',bugs:'BUG HOTEL',duck:'DUCK HOUSE',band:'BANDSTAND',water:'WATER BREAK',sundial:'TIME FOR A KICK-ABOUT',
 } as const;
 
@@ -119,7 +128,17 @@ export const LILY_POND:ParkDef={id:'lily-pond',density:.8,box:[-210,-103,44,122]
   ...[15,22,46,128,165,178,190,206,216,232,242,262,312,328,343].map(d=>onBank('reeds',d,-.7,0,1.3)),
   ...[30,140,200,252,330,100].map(d=>onBank('lily',d,-4)),
  ]};
-export const COMIC_PARKS:readonly ParkDef[]=[LILY_POND];
+/** Summit Isle's top (the terrace round the Summit 5s pitch, 50 m up; fence x 611..653, z 104.6..131.4): its name board where the trail
+ *  arrives at the gate, a toposcope by the lookout naming what you can see, benches looking north over Coral Cay, cairns, fingerposts,
+ *  alpine flowers along the terrace's edge. A different mix from the park: stone, timber and small flowers, no lawns' furniture. */
+export const SUMMIT_TOP:ParkDef={id:'summit-top',density:.8/* heat: the NW view measures 0.70-0.82 BARE; `&park=0.3` keeps only the name board, toposcope, cairns and fingerposts */,box:[598,668,92,146],ground:(x,z)=>summitGround(x,z)-SUMMIT_VISUAL_DROP,
+ rows:[
+  ['sname',627.6,137.4,0],['finger',634.6,138.2,.3,0],['topo',618.6,99.6,0],['bench',623.8,99.4,P,3,0],['bench',630.4,99.2,P,3,0],['cairn',604.4,112,0,1.4],['cairn',660.4,122,0,1.1],
+  ['finger',606,124.6,-1.2,1],['bench',659.8,112.4,P/2,3,0],
+  ...([[612,99.4],[636,99.2],[644,99.4],[652,100.2],[659.2,106],[659.4,129.6],[604.6,104],[604.8,130.2],[652.4,136.6],[620.2,137.6]] as const).map(([x,z]):ParkRow=>['alpine',x,z,0,1.1]),
+ ]};
+void TERRACE;
+export const COMIC_PARKS:readonly ParkDef[]=[LILY_POND,SUMMIT_TOP];
 
 /** Draws the park signs atlas (our own wording; the boards teach). Canvas calls kept to the plain 2D set. */
 export function drawParkSigns(ctx:CanvasRenderingContext2D){const A=K.PARK_ATLAS,W=PARK_WORDS,GREEN=C.iron,CREAM='#fdfaf0',GOLD='#f4cc4c',INK='#2c2433',RED='#cf4a3e',BLUE='#4d9fd0',LEAF='#6fae5e';
@@ -148,6 +167,16 @@ export function drawParkSigns(ctx:CanvasRenderingContext2D){const A=K.PARK_ATLAS
  {const [x,y,w,h]=A.rebound;ground(A.rebound,CREAM);text(W.rebound,x+w/2,y+h/2+1,w-24,26,'#27446a',ital);void h;}
  for(const [r,t,bg,ink] of [[A.bugs,W.bugs,'#7c6650',CREAM],[A.duck,W.duck,CREAM,'#27446a'],[A.band,W.band,'#a93a31',CREAM],[A.water,W.water,'#27446a',CREAM],[A.walk,W.walk,GREEN,CREAM]] as const){
   const [x,y,w,h]=r;ground(r,bg);text(t,x+w/2,y+h/2+1,w-22,h*.6,ink,sans);}
+ {const [x,y,w,h]=A.summit;ground(A.summit,'#294f43',GOLD);text(W.summit,x+w/2,y+h/2+2,w-120,48,CREAM,ital);
+  ctx.fillStyle=CREAM;ctx.beginPath();ctx.moveTo(x+22,y+h-22);ctx.lineTo(x+46,y+24);ctx.lineTo(x+70,y+h-22);ctx.fill();ctx.beginPath();ctx.moveTo(x+w-70,y+h-22);ctx.lineTo(x+w-46,y+24);ctx.lineTo(x+w-22,y+h-22);ctx.fill();}
+ {const [x,y,w,h]=A.topo,cx=x+w/2,cy=y+h/2,R=h/2-6;ctx.fillStyle='#e9d9a6';ctx.fillRect(x,y,w,h);ctx.fillStyle='#d9ab4c';ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.fill();
+  ctx.fillStyle='#f6ecc8';ctx.beginPath();ctx.arc(cx,cy,R-8,0,7);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=2;
+  for(let i=0;i<16;i++){const q=i*Math.PI/8;ctx.beginPath();ctx.moveTo(cx+Math.cos(q)*(R-8),cy+Math.sin(q)*(R-8));ctx.lineTo(cx+Math.cos(q)*(R-(i%4?16:24)),cy+Math.sin(q)*(R-(i%4?16:24)));ctx.stroke();}
+  text('N',cx,cy-R+30,20,16,RED);
+  for(const [name,tx,tz] of W.topo.marks){const q=Math.atan2(tz-TERRACE.z,tx-TERRACE.x),ex=cx+Math.cos(q)*(R-34),ey=cy+Math.sin(q)*(R-34);
+   ctx.strokeStyle='#27446a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(ex,ey);ctx.stroke();ctx.fillStyle='#27446a';ctx.beginPath();ctx.arc(ex,ey,4,0,7);ctx.fill();
+   const lx=cx+Math.cos(q)*(R*.55),ly=cy+Math.sin(q)*(R*.55)+(Math.sin(q)>0?10:-10);text(name,lx,ly,72,11,INK);}
+  ball(cx,cy,9);text(W.topo.head,x+w/2,y+12,w-20,12,'#27446a');text(W.topo.foot,x+w/2,y+h-10,w-20,11,RED);}
  {const [x,y,w,h]=A.sundial;ground(A.sundial,'#c9a94a');text(W.sundial,x+w/2,y+h/2,w-20,22,INK,ital);ball(x+18,y+h/2,10);void h;}
 }
 
@@ -167,7 +196,7 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=K.PARK_ATLAS[q.r],A=K.PARK_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(PARK_TIER[row[0]]<=density){rows++;drop(parkProp(row),row[1],PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0]));}
+ for(const row of d.rows)if(PARK_TIER[row[0]]<=density){rows++;drop(parkProp(row),row[1],d.ground?d.ground(row[1],row[2]):PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0]));}
  let signs:T.Mesh|null=null;
  if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-park-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}

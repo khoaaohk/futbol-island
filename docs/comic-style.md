@@ -594,14 +594,15 @@ tris from `node tests/comic-park.cjs`.
 | `bugs`, `sundial`, `stones` | bug hotel (logs, bamboo, pine cones, brick; BUG HOTEL plank); sundial (TIME FOR A KICK-ABOUT plaque); stepping stones (flat) | 669 to 942, 402, 168 |
 | boards: `name`, `map`, `rules`, `drill`, `ssg`, `keepy` (`parkBoard(seed,region,w,h,roof,paint,both)`) | any atlas region on two posts, gabled roof or not, lettered both sides: LILY POND PARK; the park map (YOU ARE HERE); POND RULES; CONE DRIBBLE; SMALL-SIDED GAMES; KEEPY-UPPY CIRCLE | 92 |
 | football: `jumpers`, `rebound`, `cones`, `stumps` | jumpers for goalposts (two clothes piles 3.2 m apart, a bag, a bottle, a ball); rebound wall (painted goal + targets, REBOUND WALL plank, worn strip); a zig-zag cone lane with a start line and flag; the keepy-uppy circle of log seats round a worn patch | 124 to 204, 338, 386, 382 |
+| hilltop: `topo`, `cairn`, `alpine`, `finger`, `sname` | toposcope (stone drum, brass rim; its dial, laid flat with north = -z, draws an arrow to each landmark in `PARK_WORDS.topo.marks` from the summit: place it with yaw 0); walkers' cairn (a seeded pennant); alpine cushions starred with gentians / campions / saxifrage; the shared `fingerpost` (3 paint sets); the SUMMIT ISLE · 50 m board | 276, ~140, ~170, (fingerpost), 92 |
 | shared: `bench` | `streetBench` (a = kind, b = paint) | see above |
 - A place is a `ParkDef`: `rows` of `[kit, x, z, yaw, a, b]` and ONE `density` (`PARK_TIER`: .15 identity (name board, bandstand, arch, map, rules, lamps,
   rebound wall, stump circle), .3 trees / beds / boards / tables / duck house / fountain / bug hotel / sundial / cones / jumpers, .45 ducks / kite /
   blankets / benches / hedges / shrubs / bird boxes / lilies / reeds, .6 stepping stones / swimming ducks). `&park=<n>` overrides it (dev; 0 = bare).
   `PARK_FAR_FADE` (small pieces) and `PARK_NO_SHADOW` (flat pieces, blades, strings, things on the water) are the budget levers.
 - Lettering: ONE 1024 x 512 atlas (`PARK_ATLAS`, `drawParkSigns`, wording in `PARK_WORDS`): +1 draw call a place, +1 texture. Regions `summit` and
-  `topo` are reserved for Summit Isle.
-- Dressed so far: "lily-pond" (89 rows, 34.7k triangles at density .8; Stadium Park's Lily Pond and its lawns, x -210..-103, z 44..122).
+  `topo` serve Summit Isle.
+- Dressed so far: "lily-pond" (89 rows, 34.7k triangles at density .8; Stadium Park's Lily Pond and its lawns, x -210..-103, z 44..122); "summit-top" (19 rows, 2.7k triangles; Summit Isle's terrace round the Summit 5s pitch: a `ParkDef` with `ground` = the summit's drawn height, so rows stand on the hill).
 - Shipped things the dressing keeps (pinned in `tests/comic-park.cjs`): every trail, the ring, the pond walk and stair walk, the pond rim all the way
   round (it is a walk), the water (swimming, koi, dragonflies), the jetty and the fishing stall, the shipped benches, trees, orchards, lamps, the LILY
   POND and STADIUM PARK signs, the stair walls, the Island Line (colliders 4.6 m + their size off the rails).
