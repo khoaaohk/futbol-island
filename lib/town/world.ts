@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {COMIC_FACADES,placeComicFacade,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -373,6 +373,10 @@ export function* buildTownSteps(scene: T.Scene) {
     if(scheme&&shape){
       const radius=buildingRadius(label);
       obstacles.push({x,z,w,d,...(radius?{cornerRadius:radius}:{})});
+      // Comic look facade kit (comicFacades.ts, Nov 28 2026): a building with a FacadeDef wears its own front, colours, roof and visual
+      // extra storeys. Same footprint, collider, door spot, record and walkable roof height as the soft house below.
+      const facade=comicOn()&&facadesOn()?COMIC_FACADES.get(label):undefined;
+      if(facade){try{placeComicFacade({put,lit,town,textures,materials,nightSigns},facade.def,facade.street,{x,z,w,d,h,radius});buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});return;}catch(error){console.error('Comic facade failed to build: '+label,error);}}
       buildSoftHouse({put,box,cylinder,sign,trimBox,sillBox},{x,z,w,d,h,label,index,scheme,shape,dataRadius:radius,wall:scheme.wall});
       buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});
       return;
@@ -1636,6 +1640,7 @@ export function* buildTownSteps(scene: T.Scene) {
   // station). Paint-batch kits (0 draws) + one small signs mesh a beach on one shared atlas. The shipped look's beaches are untouched.
   if(comicOn())try{town.userData.comicBeaches=dressBeachesComic({put,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic beach dressing failed to build',error);}
   // Comic look: the town square dressed by data (comicPlazaDress.ts: fountain, kiosk, lamps, bunting, kick wall...). Its own benches, tables and planters stay.
+  if(comicOn())try{town.userData.comicFacades=finishComicFacades({put,lit,town,textures,materials,nightSigns});}catch(error){console.error('Comic facade signs failed to build',error);}
   if(comicOn())try{town.userData.comicPlazas=dressPlazasComic({put,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic plaza dressing failed to build',error);}
   // West Stadium (Nov 12 2026, docs/stadium/PLAN.md): Stadium Park, Stadium Plaza.
   westAreas[0]=surfaceAreas.length;
