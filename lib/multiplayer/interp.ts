@@ -158,9 +158,11 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     out.anim = true; out.pitch = d[s + X + 2]; out.vx = d[s + X + 3]; out.vy = d[s + X + 4]; out.vz = d[s + X + 5];
     out.gait = d[s + X + 6]; out.act = d[s + X + 7]; out.actT = d[s + X + 8]; out.actF = d[s + X + 9];
   }
-  const wrapPi = (v: number): number => { v %= TAU; return v > Math.PI ? v - TAU : v < -Math.PI ? v + TAU : v; };
+  // the stride phase only ever runs forward (player.ts adds distance / stride), so between snapshots it is unwrapped forward: a 15 Hz
+  // (or a 10 Hz batched) sprint advances it by up to ~2.7 rad per snapshot, past the reach of a shortest-arc lerp.
+  const fwd = (v: number): number => { v %= TAU; return v < 0 ? v + TAU : v; };
   const yawOf = (r: Ring, s: number): number => (r.d[s + X] === 1 ? r.d[s + X + 1] : r.d[s + 4]);
-  // Pose v1.3: sa -> sb at u (both with a tail, h ms apart): lerp pitch / velocity, the gait phase along the shortest arc, the action's
+  // Pose v1.3: sa -> sb at u (both with a tail, h ms apart): lerp pitch / velocity, the gait phase forward (fwd), the action's
   // value while it is the same action (a restarted one, or a change of action, switches at the midpoint: within half a 15 Hz frame).
   function lerpAnim(out: RemotePose, r: Ring, sa: number, sb: number, u: number, h: number): void {
     const d = r.d;
@@ -169,7 +171,7 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     const L = (k: number) => d[sa + X + k] + (d[sb + X + k] - d[sa + X + k]) * u;
     out.pitch = L(2); out.vx = L(3); out.vy = L(4); out.vz = L(5);
     const ga = d[sa + X + 6], gb = d[sb + X + 6];
-    if (ga >= 0 && gb >= 0 && h <= ANIM_GAP_MS) { const g = (ga + wrapPi(gb - ga) * u) % TAU; out.gait = g < 0 ? g + TAU : g; }
+    if (ga >= 0 && gb >= 0 && h <= ANIM_GAP_MS) { const g = (ga + fwd(gb - ga) * u) % TAU; out.gait = g < 0 ? g + TAU : g; }
     if (d[sa + X + 7] === d[sb + X + 7] && d[sa + X + 7] !== 0 && d[sb + X + 8] >= d[sa + X + 8] && h <= ANIM_GAP_MS) out.actT = L(8);
   }
   // Pose v1.3, extrapolating past the newest slot sw by dt ms: the gait and the action value run on at their last rate (from the slot
@@ -180,7 +182,7 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
     const sp = at(r, a - 1), d = r.d, h = d[sw] - d[sp];
     if (d[sp + X] !== 1 || h <= 0 || h > ANIM_GAP_MS) return;
     if (dt > ANIM_GAP_MS) { out.gait = -1; return; }
-    if (d[sw + X + 6] >= 0 && d[sp + X + 6] >= 0) { const g = (d[sw + X + 6] + wrapPi(d[sw + X + 6] - d[sp + X + 6]) / h * dt) % TAU; out.gait = g < 0 ? g + TAU : g; }
+    if (d[sw + X + 6] >= 0 && d[sp + X + 6] >= 0) { const g = (d[sw + X + 6] + fwd(d[sw + X + 6] - d[sp + X + 6]) / h * dt) % TAU; out.gait = g < 0 ? g + TAU : g; }
     if (d[sw + X + 7] === d[sp + X + 7] && d[sw + X + 7] !== 0 && d[sw + X + 8] >= d[sp + X + 8]) out.actT = Math.min(1, d[sw + X + 8] + (d[sw + X + 8] - d[sp + X + 8]) / h * dt);
   }
 

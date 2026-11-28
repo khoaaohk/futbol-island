@@ -101,7 +101,7 @@ t('live clock: fast mode targets ~150 ms (>= FAST_MIN), slews from the v1.2 valu
  for(let k=41;k<=60;k++)c.map(1e9+k*67,0,1000+k*67+(k%2?60:0));for(let ms=0;ms<4000;ms+=16)d=c.delay(17100+ms);assert.ok(d>LC.FAST_BASE_DELAY_MS+20,'jitter adds: '+d);
  c.reset();assert.equal(c.fast,false);
 });
-t('interp: out-of-order and gaps; tail layers: 16-bit yaw, velocity tangents, gait along the shortest arc, action progress',()=>{
+t('interp: out-of-order and gaps; tail layers: 16-bit yaw, velocity tangents, gait unwrapped forward, action progress',()=>{
  const it=IP.createInterp({delayMs:150}),out={};
  for(let k=0;k<10;k++)it.push(1,[k*4,0,0,64,24,Mode.Run,Zone.Main,0],k*67,ext({yaw:Math.PI/2+.004,vx:6,gait:k*.8,act:k>=5?Act.Kick:0,actT:k>=5?(k-5)*.2:0}));
  it.push(1,[3*4,0,0,64,24,Mode.Run,Zone.Main,0],3*67,null);// out of order: ignored
@@ -109,7 +109,7 @@ t('interp: out-of-order and gaps; tail layers: 16-bit yaw, velocity tangents, ga
  assert.ok(Math.abs(out.yaw-(Math.PI/2+.004))<.001,'16-bit heading wins over the byte');
  assert.ok(Math.abs(out.gait-((6.5*.8)%(2*Math.PI)))<.03,'gait '+out.gait);assert.equal(out.act,Act.Kick);assert.ok(Math.abs(out.actT-.3)<.01,'actT '+out.actT);
  assert.ok(Math.abs(out.vx-6)<.05);
- // across the gait wrap (6.0 -> 0.5 rad): the short way forward
+ // across the gait wrap (6.0 -> 0.5 rad): forward
  const g=IP.createInterp({delayMs:100});g.push(2,pose(0,0),0,ext({gait:6.0}));g.push(2,pose(4,0),67,ext({gait:.5}));g.push(2,pose(8,0),134,ext({gait:1.2}));
  g.sample(2,33.5+100,out);const want=(6.0+((.5-6.0+2*Math.PI)%(2*Math.PI))/2)%(2*Math.PI);assert.ok(Math.abs(out.gait-want)<.03,out.gait+' vs '+want);
  // a gap: past the newest snapshot the gait runs on at its rate, then is released (-1); old senders: no anim
@@ -133,7 +133,7 @@ function run(after,seed=7){
  let rs=seed;const rnd=()=>(rs=(rs*48271)%2147483647)/2147483647;
  run._s=-1;const R=room(),A=R.join(after?ANIM:Cap.Live|Cap.Ball),B=R.join(after?ANIM:Cap.Live|Cap.Ball);
  const clock=LC.createLiveClock(),it=IP.createInterp({delayMs:250}),out={};
- const STRIDE=1.4,TAU=Math.PI*2,GAP=after?62:90;
+ const STRIDE=2.2,TAU=Math.PI*2,GAP=after?62:90;
  // truth: a run on a curve, a stop, sharp cuts, a kick (sender timeline, ms)
  const truth=(ms)=>{const s=ms/1000;let x,z,v;
   if(s<7){const a=s*6/15;x=Math.sin(a)*15;z=15-Math.cos(a)*15;v=6;}
@@ -177,11 +177,23 @@ function run(after,seed=7){
  const shape=[];for(let i=0;i<drawn.length;i+=W){const rt=drawn[i]-lag,tr=truth(rt);shape.push(Math.hypot(drawn[i+1]-tr.x,drawn[i+2]-tr.z));
   if(rt>4500&&rt<6900){let e=Math.abs((drawn[i+3]-gaitOf(rt))%TAU);if(e>Math.PI)e=TAU-e;phase.push(e);} // feet vs the sender's beat
   if(rt>=kickAt-300&&rt<kickAt+kickLen+300){if(drawn[i+4]>0&&startDrawn<0)startDrawn=rt;if(after)kick.push(Math.abs(drawn[i+4]-kickT(rt)));}}
- return {lagMs:lag,shapeP50:q(shape,.5),shapeP95:q(shape,.95),shapeMax:q(shape,1),delayP50:q(delays,.5),phaseP50:q(phase,.5),phaseP95:q(phase,.95),kickErrP95:after?q(kick,.95):NaN,
+ const res={lagMs:lag,shapeP50:q(shape,.5),shapeP95:q(shape,.95),shapeMax:q(shape,1),delayP50:q(delays,.5),phaseP50:q(phase,.5),phaseP95:q(phase,.95),kickErrP95:after?q(kick,.95):NaN,
   kickStartMs:startDrawn<0?NaN:startDrawn-kickAt,upBps:sentBytes/20,downBps:recvBytes/20};
+ if(process.env.MPS_DBG){const top=[];for(let i=0;i<drawn.length;i+=W){const tr=truth(drawn[i]-lag);top.push([Math.hypot(drawn[i+1]-tr.x,drawn[i+2]-tr.z),Math.round(drawn[i]-lag)]);}top.sort((x,y)=>y[0]-x[0]);console.log(after?'after':'before',j(top.slice(0,8).map(([e,t])=>[+e.toFixed(2),t])));}
+ Object.defineProperty(res,'trace',{value:{drawn,lag,truth,gaitOf,kickT,W}});return res;
+}
+// MPS_STRIP=file.svg: a strip of the friend's feet (stride phase as left / right foot swing) and kick vs the sender, before / after
+function strip(file,b,a){
+ const rows=[],w=1200,h=90,t0=4300,t1=5800,k0=12350,k1=13150;
+ const line=(pts,col,y0,dash)=>'<polyline fill="none" stroke="'+col+'" stroke-width="2"'+(dash?' stroke-dasharray="5 4"':'')+' points="'+pts.map(([x,y])=>x.toFixed(1)+','+(y0-y).toFixed(1)).join(' ')+'"/>';
+ const block=(r,label,y0,span,fn)=>{const T=r.trace,pts=[],tru=[];for(let i=0;i<T.drawn.length;i+=T.W){const rt=T.drawn[i]-T.lag;if(rt<span[0]||rt>span[1])continue;const x=(rt-span[0])/(span[1]-span[0])*w;const [d,tv]=fn(T,i,rt);pts.push([x,d]);tru.push([x,tv]);}
+  rows.push('<text x="4" y="'+(y0-h+14)+'" font-size="13" font-family="sans-serif">'+label+'</text>'+line(tru,'#111',y0,false)+line(pts,'#e4572e',y0,true));};
+ let y=110;for(const [r,n] of [[b,'BEFORE'],[a,'AFTER']]){block(r,n+': left foot swing, sender (black) vs friend (red dashed), 1.5 s of running',y,[t0,t1],(T,i,rt)=>[Math.sin(T.drawn[i+3])*30,Math.sin(T.gaitOf(rt))*30]);y+=h+20;}
+ for(const [r,n] of [[b,'BEFORE'],[a,'AFTER']]){block(r,n+': kick progress, sender vs friend (before: no kick on the wire)',y,[k0,k1],(T,i,rt)=>[T.drawn[i+4]*60,T.kickT(rt)*60]);y+=h+20;}
+ require('node:fs').writeFileSync(file,'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+y+'" style="background:#fff">'+rows.join('')+'</svg>');
 }
 t('two clients, seeded: AFTER is smoother and closer than BEFORE (position, delay, gait phase), kick replays on the sender timeline',()=>{
- const b=run(false),a=run(true);
+ const b=run(false),a=run(true);if(process.env.MPS_STRIP)strip(process.env.MPS_STRIP,b,a);
  if(process.env.MPS_REPORT){const f=(v)=>Number.isFinite(v)?(+v.toFixed(3)):'n/a';console.log('metric            before   after');for(const k of Object.keys(a))console.log(k.padEnd(16),String(f(b[k])).padStart(8),String(f(a[k])).padStart(8));}
  assert.ok(a.delayP50<b.delayP50-60,'render delay: '+b.delayP50+' -> '+a.delayP50);
  assert.ok(a.delayP50<=200,'~150 ms + jitter: '+a.delayP50);
