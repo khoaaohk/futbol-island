@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -1632,6 +1632,9 @@ export function* buildTownSteps(scene: T.Scene) {
   // 'fi-no-cafe' (localStorage '1'): build without the café's scenery, for the gfx-budget before column (GFX_NO_CAFE=1) only.
   const noCafe=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-cafe')==='1';}catch{return false;}})();
   let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=buildSeasideCafe({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop});}catch(error){console.error('Café by the Sea failed to build',error);}
+  // Comic look: the beach and shore kit dresses two beaches by data (comicBeachDress.ts: Nutmeg Cove at the café, Kick-About Sands at North
+  // station). Paint-batch kits (0 draws) + one small signs mesh a beach on one shared atlas. The shipped look's beaches are untouched.
+  if(comicOn())try{town.userData.comicBeaches=dressBeachesComic({put,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic beach dressing failed to build',error);}
   // West Stadium (Nov 12 2026, docs/stadium/PLAN.md): Stadium Park, Stadium Plaza.
   westAreas[0]=surfaceAreas.length;
   softFar=true;

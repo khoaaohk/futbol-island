@@ -29,7 +29,7 @@ const rgb=(hex:string)=>{let v=linear.get(hex);if(!v){_c.set(hex);v=[_c.r,_c.g,_
 export const rnd=(seed:number,k=0)=>{const s=Math.sin(seed*12.9898+k*78.233+1.7)*43758.5453;return s-Math.floor(s);};
 /** A stable seed for a world spot. */
 export const seedAt=(x:number,z:number)=>Math.round(x*10)*7.13+Math.round(z*10)*3.71;
-function pick<V>(list:readonly V[],seed:number,k=0):V{return list[Math.floor(rnd(seed,k)*list.length)%list.length];}
+export function pick<V>(list:readonly V[],seed:number,k=0):V{return list[Math.floor(rnd(seed,k)*list.length)%list.length];}
 
 export const COMIC_PAINT={wood:'#c9995e',woodD:'#96683f',woodL:'#e0b983',ink:'#4a3a33',cream:'#f6efe0',white:'#fdfaf0',teal:'#3f8f8a',tealD:'#2f6f70',sea:'#4d9fd0',navy:'#2f5f8f',
  coral:'#e0775a',orange:'#ea8a3e',yellow:'#f4cc4c',pink:'#f08fb4',rose:'#e7609a',red:'#e4505a',violet:'#b98ae0',leaf:'#6aa85c',leafD:'#447f55',leafL:'#9ccf6a',terracotta:'#c8693f',terracottaD:'#a4522f',
@@ -62,7 +62,7 @@ export class KitBuilder{
  /** A flat leaf / petal: a thin diamond from the origin along +z, lifted by `pitch` and turned by `yaw`. */
  leaf(len:number,wid:number,c:Col,x:number,y:number,z:number,pitch:number,yaw:number,thick=.012){return this.add(new T.OctahedronGeometry(1,0).scale(wid/2,thick,len/2).translate(0,0,len/2),c,x,y,z,-pitch,yaw,0);}
  /** Another kit, placed. */
- kit(k:Kit,x=0,y=0,z=0,ry=0,s=1){const g=k.geometry.clone();g.applyMatrix4(_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(0,ry,0)),new T.Vector3(s,s,s)));this.parts.push(g);for(let i=0;i<k.tint.length;i++)this.tints.push(k.tint[i]);return this;}
+ kit(k:Kit,x=0,y=0,z=0,ry=0,s=1,rx=0){const g=k.geometry.clone();g.applyMatrix4(_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,0,'YXZ')),new T.Vector3(s,s,s)));this.parts.push(g);for(let i=0;i<k.tint.length;i++)this.tints.push(k.tint[i]);return this;}
  done():Kit{const geometry=mergeGeometries(this.parts)!;this.parts.forEach(p=>p.dispose());this.parts=[];return {geometry,tint:new Float32Array(this.tints),triangles:geometry.getAttribute('position').count/3};}
 }
 const kb=()=>new KitBuilder();
@@ -104,16 +104,20 @@ export function barStool(seed:number,h=.74):Kit{const b=kb(),[seat,leg]=pick(STO
  return b.done();}
 const PARASOLS=[[K.orange,K.cream,'rings'],[K.teal,K.cream,'sectors'],[K.cream,K.sea,'rings'],[K.yellow,K.white,'sectors']] as const;
 /** A café parasol: pole, weighted foot, a shallow striped canopy (rings or sectors) with ribs and a scalloped valance. ~260 triangles. */
-export function parasol(seed:number,r=1.45,h=2.45):Kit{const b=kb(),[c1,c2,mode]=pick(PARASOLS,seed,1),n=8,rise=.42,top=h+rise;
- const sector=(x:number,_y:number,z:number)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n+.001)%2?c1:c2;
+export function parasol(seed:number,r=1.45,h=2.45):Kit{const b=kb(),[c1,c2,mode]=pick(PARASOLS,seed,1),rise=.42,top=h+rise;
  b.cyl(.022,.022,top+.06,K.cream,0,(top+.06)/2,0,6).cyl(.2,.24,.07,K.stone,0,.035,0,10).cyl(.03,.03,.2,K.metal,0,.17,0,6);
+ return parasolCanopy(b,r,h,c1,c2,mode,rise).done();}
+/** The parasol's canopy on its own (the café parasol's, shared so every parasol on the island has the same sound cloth): a shallow
+ *  cone of two paints in `rings` or `sectors`, a pale underside, a striped valance, ribs and a finial. h = the canopy's rim height. */
+export function parasolCanopy(b:KitBuilder,r:number,h:number,c1:string,c2:string,mode:'rings'|'sectors',rise=.42,n=8){const top=h+rise;
+ const sector=(x:number,_y:number,z:number)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n+.001)%2?c1:c2;
  // Four stacked frusta, not one cone with height segments: three r169 builds only ONE triangle per quad of a cone's upper rows
  // (ConeGeometry heightSegments > 1), which left triangular holes in the canopy (owner, Nov 27).
  for(let k=0;k<4;k++)b.add(new T.CylinderGeometry(r*k/4,r*(k+1)/4,rise/4,n,1,true),mode==='rings'?(k%2?c2:c1):sector,0,h+rise-(k+.5)*rise/4,0);
  b.add(new T.ConeGeometry(r,rise,n,1,true),K.woodL,0,h+rise/2-.012,0,0,0,0,true);
  b.add(new T.CylinderGeometry(r,r,.13,n,1,true),(x,y,z)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n*2+.001)%2?c1:c2,0,h-.06,0).add(new T.CylinderGeometry(r,r,.13,n,1,true),c2,0,h-.06,0,0,0,0,true);
- for(let i=0;i<n;i++){const a=i*Math.PI*2/n+Math.PI/n*0;b.beam([0,h-.25,0],[Math.cos(a)*r*.62,h+rise*.36,Math.sin(a)*r*.62],.014,.014,K.woodD);}
- b.add(new T.OctahedronGeometry(.05,0),c1,0,top+.07,0);return b.done();}
+ for(let i=0;i<n;i++){const a=i*Math.PI*2/n;b.beam([0,h-.25,0],[Math.cos(a)*r*.62,h+rise*.36,Math.sin(a)*r*.62],.014,.014,K.woodD);}
+ b.add(new T.OctahedronGeometry(.05,0),c1,0,top+.07,0);return b;}
 
 // ------------------------------------------------------------------------------------------------------------------- plants
 const BLOOMS=[[K.pink,K.rose,K.white],[K.red,K.orange,K.yellow],[K.yellow,K.white,K.orange],[K.violet,K.pink,K.white],[K.white,K.yellow,K.sea]] as const;
