@@ -351,7 +351,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   useEffect(()=>{if(!konbiniDoor)return;saveKonbiniDeparture(konbiniDoor,rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(konbiniUrl(konbiniDoor)));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[konbiniDoor]);
   const saveArcadeDeparture=useRef<()=>void>(()=>{});
   // A document boundary aborts island loading and releases its complete runtime.
-  useEffect(()=>{if(!arcadeOpen)return;saveArcadeDeparture.current();musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign('/arcade'+arcadeQueryRef.current);},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[arcadeOpen]);
+  useEffect(()=>{if(!arcadeOpen)return;saveArcadeDeparture.current();musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery('/arcade'+arcadeQueryRef.current));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[arcadeOpen]);
   // The Store became eight vending machines (docs/vending-machines.md); storeOpen = a vending machine's dialog is open.
   const [storeOpen,setStoreOpen]=useState(false),[vendingId,setVendingId]=useState<VendingMachineId>('plaza'),vendingRef=useRef<VendingMachines|null>(null);
   const [formatPathRequest,setFormatPathRequest]=useState<FormatPathLaunch|null>(null);

@@ -152,8 +152,8 @@ export function tubeFrame(w:number,h:number,a:string,c:string,r=.05):Kit{const g
 export function wallBurst(r:number,c:string,points=12,seed=1):Kit{const b=kb(),g=new T.BufferGeometry(),pos:number[]=[];
  for(let i=0;i<points*2;i++){const a0=i/(points*2)*Math.PI*2,a1=(i+1)/(points*2)*Math.PI*2,r0=i%2?r:r*(.62+rnd(seed,i)*.1),r1=i%2?r*(.62+rnd(seed,i+1)*.1):r;pos.push(0,0,0,Math.cos(a0)*r0,Math.sin(a0)*r0,0,Math.cos(a1)*r1,Math.sin(a1)*r1,0);}
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();b.add(g,c);return b.done();}
-/** A stepped pool of machine light on the carpet (two rings; additive in the room's pool mesh). */
-export function machinePool(b:KitBuilder,x:number,z:number,rx:number,rz:number,c:string,yaw=0,y=.012){for(const k of [1,.6])b.add(new T.CircleGeometry(1,16).rotateX(-H).scale(rx*k,1,rz*k),c,x,y+(1-k)*.004,z,0,yaw);return b;}
+/** A stepped pool of machine light on the carpet (three rings; additive in the room's pool mesh). */
+export function machinePool(b:KitBuilder,x:number,z:number,rx:number,rz:number,c:string,yaw=0,y=.012){for(const k of [1,.72,.44])b.add(new T.CircleGeometry(1,16).rotateX(-H).scale(rx*k,1,rz*k),c,x,y+(1-k)*.004,z,0,yaw);return b;}
 
 // ------------------------------------------------------------------------------------------------------------------ print atlas
 /** The arcade print atlas: 1024 x 1024, fixed cells. Marquees and kick-panel art per machine (up to 16), the room sign, the

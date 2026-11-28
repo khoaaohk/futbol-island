@@ -80,6 +80,11 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  for(const [n,s] of [['scene',scene],['props',props],['kit',kit],['dress',dress]]){assert.equal(count(s,/new T\.(Point|Spot|RectArea)Light\(/g),0,n+': no real-time lamp');assert.ok(!/castShadow|shadowMap/.test(s),n+': no shadow maps');}
  assert.equal(count(scene,/new T\.HemisphereLight\(/g),2,'one hemisphere light either way');assert.equal(count(scene,/new T\.DirectionalLight\(/g),1,'one directional light');
  assert.ok(!/toneMapping=|ColorManagement|comicLook'/.test(kit+dress),'kit and dressing leave tone mapping, grading and the look alone');
+ // the look follows the player through the door both ways and across the room's own URL rewrites
+ assert.match(read('components/Town.tsx'),/window\.location\.assign\(withComicQuery\('\/arcade'\+arcadeQueryRef\.current\)\)/,'island -> Arcade carries the look');
+ const room=read('components/ArcadeRoom.tsx');assert.match(room,/m\.withComicQuery\(destination\)/,'Arcade -> island carries the look');assert.equal(count(room,/history\.replaceState\(null,'',keepLook\(/g),2,'opening and closing a game keep the look on the URL');
+ assert.ok(!/from '@\/lib\/graphics\/comicRoomLook'/.test(room),'the room shell does not import the look statically (load split)');
  assert.match(read('tests/comic-room-cost.cjs'),/lib\/arcade\/arcadeRoomScene\.ts/,'the Arcade room is in the room cost pins');
+ if(process.env.ROWS)console.log(rows.join(', '));
  console.log(`comic arcade room: ok (${rows.length} kit builds; dressed room ${tris.day} / ${tris.sunset} / ${tris.night} triangles day / sunset / night, ${cabinets.length} machines)`);
 })().catch(e=>{console.error(e);process.exit(1);});

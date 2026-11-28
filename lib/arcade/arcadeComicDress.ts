@@ -15,9 +15,9 @@ export type ArcadeRoomLight={sky:string;upper:string;lower:string;sun:string;hem
 /** The room is lit by its machines: at Night a dark room of glowing screens with coloured pools, by Day and at Sunset the door's
  *  light fills it and the pools fade. No real-time lamp lights, no shadow maps. */
 export const ARCADE_COMIC_LIGHT:Record<TimeOfDay,ArcadeRoomLight>={
- day:{sky:'#d9d0ee',upper:'#fbf4ff',lower:'#a79ad6',sun:'#fff1d8',hemi:1.7,direct:2.7,exposure:1.05,pool:.06},
- sunset:{sky:'#e9bf9c',upper:'#ffdcc6',lower:'#9478b4',sun:'#ffc48a',hemi:1.45,direct:2.5,exposure:1.05,pool:.17},
- night:{sky:'#120f2a',upper:'#8a82d6',lower:'#3b3070',sun:'#b4acff',hemi:.52,direct:.8,exposure:1,pool:.45},
+ day:{sky:'#d9d0ee',upper:'#fbf4ff',lower:'#a79ad6',sun:'#fff1d8',hemi:1.7,direct:2.7,exposure:1.05,pool:.045},
+ sunset:{sky:'#e9bf9c',upper:'#ffdcc6',lower:'#9478b4',sun:'#ffc48a',hemi:1.45,direct:2.5,exposure:1.05,pool:.085},
+ night:{sky:'#120f2a',upper:'#9a80d8',lower:'#4a2f72',sun:'#c0acff',hemi:.52,direct:.8,exposure:1,pool:.2},
 };
 type Identity={art:ArcadeArt;style:number;crest:CabinetSpec['crest'];controls:CabinetControls;topper:CabinetTopper;body:string;side:string;deck:string;bg:string;fg:string;accent:string};
 const I=(art:ArcadeArt,style:number,crest:CabinetSpec['crest'],controls:CabinetControls,topper:CabinetTopper,body:string,side:string,deck:string,bg:string,fg:string,accent:string):Identity=>({art,style,crest,controls,topper,body,side,deck,bg,fg,accent});
@@ -85,7 +85,7 @@ export function dressArcade(cabinets:readonly ArcadeDressCabinet[],time:TimeOfDa
  [[12.55,3.3],[14.2,3.45],[12.7,5.25],[14.3,5.3]].forEach(([x,y],i)=>{body.box(1.44,1.7,.05,i%2?A.paper:A.ink,x,y,-11.87,0,0,(i%2?-1:1)*.03);D.print(PR.poster[i],x,y,-11.84,1.36,1.61,0,0);count('poster');});
  // ---- machines: one identity each (ARCADE_MACHINES), a pool of its own colour on the carpet
  cabinets.forEach((c,i)=>{const id=ARCADE_MACHINES[c.id]??ARCADE_MACHINES.runner,pc=dimPaint(c.color,L.pool*.42);
-  if(c.id===TABLE){D.print(PR.marquee[i],c.x,1.13,c.z+2.33,2.2,.55);machinePool(pool,c.x,c.z,3.1,3.9,dimPaint(c.color,L.pool*.3));count('table sign');return;}
+  if(c.id===TABLE){D.print(PR.marquee[i],c.x,1.13,c.z+2.33,2.2,.55);machinePool(pool,c.x,c.z,2.5,3.3,dimPaint(c.color,L.pool*.26));count('table sign');return;}
   const k=arcadeCabinet({style:id.style,body:id.body,side:id.side,trim:c.color,deck:id.deck,controls:id.controls,topper:id.topper,crest:id.crest,seed:i});D.put(k.body,c.x,0,c.z,c.yaw);D.lit(k.glow,c.x,0,c.z,c.yaw);count('cabinet');
   const t=cabinetTopper(id.topper,c.color,i),tp=at(c,0,id.crest==='flat'?.2:-.28);if(t.body)D.put(t.body,tp.x,CABINET.h+(id.crest==='flat'?.03:0),tp.z,c.yaw+(i%3-1)*.3,1.3);if(t.glow)D.lit(t.glow,tp.x,CABINET.h,tp.z,c.yaw,1.3);
   const m=at(c,0,CABINET.marqueeZ),a=at(c,0,CABINET.kickZ+.006);D.print(PR.marquee[i],m.x,CABINET.marqueeY,m.z,CABINET.marqueeW,CABINET.marqueeH,c.yaw);D.print(PR.art[i],a.x,CABINET.kickY,a.z,CABINET.kickS,CABINET.kickS,c.yaw);

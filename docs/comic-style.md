@@ -440,8 +440,45 @@ How to do the next interior (the Arcade room is next; the Kit Shop after it):
 9. Function smoke in the browser (`comic-look/scripts/museum-walk.cjs` is the pattern): walk to every look-at spot in both looks,
    zoom, sleep, leave through the door and check the look follows (`withComicQuery`). Cost: `comic-look/scripts/roomsplit.cjs`
    (`ROOMS=<room>`; add the room's URL and hook) and report the ratio as measured, even over budget.
-10. For the Arcade: follow the room-pass rules above from the first commit. A perspective or animated room may not fit `installComicRoomLook` as is (it expects an orthographic camera and a
+10. (Done, see the Arcade interior kit.) For the Arcade: follow the room-pass rules above from the first commit. A perspective or animated room may not fit `installComicRoomLook` as is (it expects an orthographic camera and a
    sleeping loop); cabinets with lit screens belong in the glow part; ask which of the room's own textures are unlit.
+
+### Arcade interior kit (`lib/town/comicArcadeInterior.ts`; first room: the Arcade, `lib/arcade/arcadeComicDress.ts`, Nov 28)
+Same API as the shop and gallery kits (a `ShopDresser`: `body` lit, `glow` unlit, `pool` additive, print quads on ONE atlas), but this
+room is REPLACED, not dressed on top: under `?look=comic` `arcadeRoomScene.ts` builds none of its own ~600 rounded boxes (300
+triangles and a material per colour each), per-machine sign textures, pool quads or tube signs (`box()` / `sign()` return at once),
+and `arcadeRoomProps.ts` merges its furniture into one vertex-coloured mesh. What a machine DOES is untouched (screen quad and its
+attract texture, the green highlight, colliders, the Play prompt, the claw, the capsule pair, the attendant, the crowd, the exit).
+| Kit | Variants / parameters | tris |
+|---|---|---|
+| `arcadeCarpet` | ONE flat field: two-tone 2 m check, a motif per tile (football patch, d-pad cross, zigzag, corner flag, corner arc; never the same twice running) + two confetti flecks; `lanes` = worn lines (ragged strips of uneven width; motifs fade and go threadbare on them); `clear(x,z)` keeps motifs from under machines | ~2,200 (32 x 24 m) |
+| `arcadeCabinet` | 4 side silhouettes x 4 crests (flat board, peak, arch, ears) x 4 control sets (stick, twin sticks, trackball, dome button); paints: body, side (also the marquee housing), trim (the machine's catalogue colour: edge tubes, frames), deck. Returns `body` + `glow` (edge tubes, backlit marquee box, buttons, coin slots). Envelope = the shipped 1.9 x 1.35 x 3.1 (`CABINET` has the screen, marquee and kick-panel spots) | 270-340 + 120-150 (shipped: ~7,500) |
+| `cabinetTopper` | what stands on a roof (the camera sees every roof): football (split icosahedron, the five triangles round each corner dark), cup, three cones, pennant, beacon (glow), boot, star (glow) | 30-110 |
+| `tokenMachine` | `'change'` or `'tickets'` (ticket eater with a strip of tickets): tall box, lit panel, tray | 130-160 + 24 |
+| `arcadeStool`, `arcadeBin`, `arcadePlant`, `arcadeSofa` | cushion paint; band paint; seed + glazed pot paint; body + cushion paints | 108, 108, 152, 96 |
+| `wallTrim` | a back wall's paint: dado, skirting, a row of paint pennants (never two alike running), two neon lines (glow) | 84 + 24 |
+| `tubeFrame`, `wallBurst`, `wallBall` | a sign's two nested glowing tube rectangles; a flat comic burst; a flat painted football | 96, 24, 48 |
+| `machinePool`, `floorChevron` | a three-step pool of machine light (additive); a painted floor arrow | 48, 8 |
+| `paintArcadePrint` | the 1024 px atlas: the room sign (letters only, alphaTest), 16 marquees (four band layouts), 16 kick-panel emblems (`paintArcadeArt`: one per game, flat paint + ink line + burst / Ben-Day dots, the games' Breakaway print), the high-score board, 4 posters, 6 labels, 2 wide signs, the door mat | 1 texture |
+Rules learned in the Arcade:
+- The dollhouse camera looks straight down the room: side walls and the flanks of the row machines are edge-on and never seen (the
+  shipped side-wall posters were invisible). Put the room's identity on the FLOOR first (it is most of the picture), then roofs and
+  fronts, then the back wall. Only the four wall machines (turned 60 degrees) show a flank: they get side art.
+- One identity per game in `ARCADE_MACHINES` (emblem, silhouette, crest, controls, roof piece, paints); `tests/comic-arcade-room.cjs`
+  checks no two machines are alike and no two row neighbours share a roof piece, crest, silhouette or control set. Marquees carry
+  the catalogue's own short names, the sign counts the games from the catalogue.
+- Nothing new is solid: furniture stands off the walkable floor (|x| > 14, z < -11 or z > 12) or on an existing collider, so the
+  crowd's routes and the colliders' tests are untouched. That is why there are no stools in front of the machines.
+- Light by time (`ARCADE_COMIC_LIGHT`): Night = dim violet hemisphere (0.52) + the pools at 0.2; Sunset / Day = the door's light
+  (`windowPatch`, long and warm at Sunset) and pools at 0.085 / 0.045. Additive pools on a dark carpet do not clip the way they do
+  on the Konbini's white floor, but three stacked rings triple the centre: keep one ring under about 0.1 linear.
+- The room's own URL rewrites (`/arcade?game=`) and both doors carry `look=comic` (`keepLook` in `ArcadeRoom.tsx`, `withComicQuery`).
+- The whole dressed room (shell, carpet, 14 cabinets, furniture, pools, 49 prints) is 13.1k triangles in four draws.
+- Cost (phone canvas 585 x 1266, Sunset): 58-73 -> 19-24 draw calls, 197-209k -> 35-42k triangles, 37 -> 17 textures, 122 -> 52
+  materials. Comic / current GPU 0.65 (14 alternating rounds, 0.45-0.76, load 3.0; 0.78-0.80 in two noisier runs at load 4.5-7.5):
+  the first comic room UNDER the owner's 0.82. Desktop canvas 2560 x 1600: 95-127 -> 37-58 draw calls, ratio 1.26-1.28 (the 4x MSAA
+  target, as in the other rooms; `&aa=ink` is the owner option that removes it). The lesson for the Konbini and the Museum: the way
+  under budget indoors is to rebuild the room's own static geometry into the dresser's meshes, not to add dressing on top.
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
