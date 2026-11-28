@@ -104,13 +104,13 @@ const base=path.resolve(__dirname,'..');
  {const {coplanar}=require('./lib/facade-coplanar.cjs');let far=0,near=0;const rows=[];
   for(const dress of D.WALL_DRESS){const S=SHELLS[dress.label];assert.ok(S,dress.label+': a building of the town');const [, ,w,d]=S,h=dress.label==='HALF-TIME CAFÉ'?18:S[4];
    const B=D.comicWalls(dress,{w,d,h,seed:7});assert.ok(B.mid&&B.fine&&(B.pane||B.paneN),dress.label+': frames, near detail and lit panes');for(const k of [B.mid,B.fine,B.pane,B.paneN])if(k)okKit(dress.label+' walls',k);
-   assert.ok(B.windows>=dress.faces.length*2,dress.label+': windows on every dressed wall ('+B.windows+')');assert.ok(B.far<=2600&&B.near<=5200,`${dress.label}: wall dress ${B.far} far / ${B.near} near triangles over the budget`);
+   assert.ok(B.windows>=dress.faces.filter(q=>q.rows.length).length*2,dress.label+': windows on every dressed wall ('+B.windows+')');assert.ok(B.far<=2600&&B.near<=5200,`${dress.label}: wall dress ${B.far} far / ${B.near} near triangles over the budget`);
    const P=F.facadePaint(dress.wall,dress.accent,'slate'),wh=hsv(P.wall),ah=hsv(P.accent),extra=[];
    for(const c of coloursOf({shell:[],mid:B.mid,fine:B.fine,lit:null,pane:B.pane,paneN:B.paneN,masses:[]})){if(NEUTRAL.has(c))continue;const q=hsv(c);if(q.ch<.1)continue;if(wh.ch>=.04&&hueGap(q.hue,wh.hue)<=10)continue;if(hueGap(q.hue,ah.hue)<=10)continue;extra.push(c);}
    assert.deepEqual(extra,[],dress.label+': wall dress colours outside its tone, its accent and the neutrals');
    const hits=coplanar({shell:[],mid:B.mid,fine:B.fine,lit:null,pane:B.pane,paneN:B.paneN,masses:[]});assert.equal(hits.length,0,dress.label+': coplanar faces in the wall dress '+(hits[0]?hits[0].why+' at '+hits[0].at:''));
-   // every piece hugs a wall (nothing over the roof, nothing more than 1 m off the footprint)
-   for(const k of [B.mid,B.fine]){k.geometry.computeBoundingBox();const bb=k.geometry.boundingBox;assert.ok(bb.max.y<=h+.2&&bb.min.y>=-.01&&bb.max.x<=w/2+1&&bb.min.x>=-w/2-1&&bb.max.z<=d/2+1&&bb.min.z>=-d/2-1,dress.label+': the dress stays on its walls');}
+   // every piece hugs a wall (nothing over the roof, nothing more than 1.4 m off the footprint)
+   for(const k of [B.mid,B.fine]){k.geometry.computeBoundingBox();const bb=k.geometry.boundingBox;assert.ok(bb.max.y<=h+.2&&bb.min.y>=-.01&&bb.max.x<=w/2+1.4&&bb.min.x>=-w/2-1.4&&bb.max.z<=d/2+1.4&&bb.min.z>=-d/2-1.4,dress.label+': the dress stays on its walls (an awning reaches 1.3 m)');}
    const b=world.buildings.find(q=>q.name===dress.label),p0=plain.world.buildings.find(q=>q.name===dress.label);assert.equal(JSON.stringify(b),JSON.stringify(p0),dress.label+': the building record is the shipped one');
    far+=B.far;near+=B.near;rows.push(`${dress.label}: wall dress ${B.windows} windows, far ${B.far}, near ${B.near}`);}
   console.log(rows.join('\n'));console.log(`WALL DRESS ${D.WALL_DRESS.length} landmarks: far ${far}, near ${near}`);}

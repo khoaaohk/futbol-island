@@ -378,7 +378,9 @@ Owner fixes, Nov 28 (commit 9bfced81; pinned in `tests/comic-facades.cjs`):
   3. WALL DRESS (`WALL_DRESS`, `comicWalls()` / `placeComicWalls()`) for landmarks whose own code draws a real front: the Konbini, the
      Coral Cay Konbini, the Kit Shop, the History Museum (+ west wing), the Half-Time Café, Rooftop Knockout. Their blank side and back
      walls get the kit's windows (same lit share and window paint), a service door with a striped awning, string courses, a downpipe.
-     No shell, no masses, no signs, no colliders.
+     No shell, no masses, no signs, no colliders. A face may carry `awning` (the Half-Time Café's front: one striped sheet; `building()`
+     then skips its eight puffed awning boxes) and a listed `right` face replaces `building()`'s flat side panes (Rooftop Knockout).
+     Cost: far 4,846 / near 8,150 triangles for the seven, 0 draw calls.
   New def fields: `entry` (the landmark's own entrance: the ground storey leaves it clear, no kit door / number / name plate),
   `blind` (a side wall standing against a lower neighbour: no detail below that height). `finishComicFacades` follows a district
   raised after it is built (Coral Cay's terraces). The atlas now holds 66 fascias (6 x 11); chalk boards take a place only when a def has one.

@@ -191,7 +191,7 @@ export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:nu
 // kit's windows (owner Nov 28: no blank walls; the island is seen from the beach, the train and the air). Same window pieces, same
 // lit share and window paint as the facades; no shell, no masses, no signs, no ground colliders. 0 draw calls (the chunk's paint batch).
 export type WallRow={y:number;h:number;w?:number;kind?:'sash'|'arch'|'shut';/** window centres along the wall (its own frame); else evenly, one per `gap` m */xs?:readonly number[]};
-export type WallFace={side:Side;rows:readonly WallRow[];/** a service door (x along the wall) with a small awning */door?:number;gap?:number;/** keep clear of the wall's ends */inset?:number;/** string courses */bands?:readonly number[]};
+export type WallFace={side:Side;rows:readonly WallRow[];/** a service door (x along the wall) with a small awning */door?:number;gap?:number;/** keep clear of the wall's ends */inset?:number;/** string courses */bands?:readonly number[];/** one clean striped awning sheet in place of the builder's puffed per-stripe boxes (world.ts building() skips them) */awning?:{x0:number;x1:number;y:number;stripes:number}};
 export type WallDress={label:string;wall:WallTone;accent:Accent;faces:readonly WallFace[]};
 export const WALL_DRESS:readonly WallDress[]=[
  {label:'KONBINI',wall:'white',accent:'teal',faces:[{side:'left',rows:[{y:1.25,h:1.45}],gap:3.2},{side:'back',rows:[{y:1.25,h:1.45}],door:0,gap:3.2},{side:'right',rows:[{y:1.25,h:1.45}],gap:3.2}]},
@@ -199,10 +199,13 @@ export const WALL_DRESS:readonly WallDress[]=[
  {label:'KIT SHOP',wall:'linen',accent:'navy',faces:[{side:'back',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],door:0,gap:3.4,bands:[3.75]},{side:'left',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]},{side:'right',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]}]},
  {label:'HISTORY MUSEUM',wall:'stone',accent:'slate',faces:[{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],door:9,gap:3.6},{side:'right',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
  {label:'HISTORY MUSEUM WEST WING',wall:'stone',accent:'slate',faces:[{side:'left',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'front',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
- {label:'ROOFTOP KNOCKOUT',wall:'sand',accent:'olive',faces:[{side:'left',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4.2,door:-12,bands:[3.6,6.6]},{side:'back',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4,door:0,bands:[3.6,6.6]}]},
+ {label:'ROOFTOP KNOCKOUT',wall:'sand',accent:'olive',faces:[{side:'left',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4.2,door:-12,bands:[3.6,6.6]},{side:'back',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4,door:0,bands:[3.6,6.6]},
+  // the east wall: the kit's windows instead of building()'s flat panes (world.ts skips those when this face is listed)
+  {side:'right',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1,xs:[-22.3,-18.3,-14.2,14.2,18.3,22.3]/* clear of the 22 m ROOFTOP KNOCKOUT sign */}],gap:4.2,bands:[3.6]}]},
  // the café: the low south block (d 40, h 9) and the tall north wing over its north half (to 18 m); x along the west wall runs south (+) to north (-)
  {label:'HALF-TIME CAFÉ',wall:'clay',accent:'olive',faces:[{side:'left',rows:[{y:6.2,h:1.7,w:1.1,xs:[12,8.7,1.65,-1.65,-8.7,-12]},{y:10.2,h:1.7,w:1.1,xs:[-8.7,-12]}]},
-  {side:'back',rows:[{y:1.4,h:1.6,w:1.1},{y:6.2,h:1.7,w:1.1},{y:10.5,h:1.7,w:1.1},{y:14.2,h:1.7,w:1.1}],gap:3.2,inset:4.4,door:0}]},
+  {side:'back',rows:[{y:1.4,h:1.6,w:1.1},{y:6.2,h:1.7,w:1.1},{y:10.5,h:1.7,w:1.1},{y:14.2,h:1.7,w:1.1}],gap:3.2,inset:4.4,door:0},
+  {side:'front',rows:[],awning:{x0:-4.9,x1:4.9,y:2.72,stripes:8}}]},
 ];
 export const COMIC_WALLS:ReadonlyMap<string,WallDress>=new Map(WALL_DRESS.map(d=>[d.label,d]));
 /** The wall dress of one landmark as kit layers, in the building's frame (footprint w x d centred on 0, 0; walls from y 0). */
@@ -211,8 +214,9 @@ export function comicWalls(dress:WallDress,o:{w:number;d:number;h:number;seed:nu
   for(const [i,row] of F.rows.entries()){f.face(F.side,0,0,o.w,o.d,0,OUT);const n=Math.max(1,Math.round((R-L)/(F.gap??3.4))),xs=row.xs??Array.from({length:n},(_,c)=>L+(c+.5)*(R-L)/n);
    for(const [c,x] of xs.entries()){if(F.door!==undefined&&row.y<2.6&&Math.abs(x-F.door)<1.5)continue;windowPiece(f,row.kind??'sash',x,row.y,row.w??1,row.h,P,o.seed+i*17.3+c*7.7+F.side.length*3.1,true);windows++;}}
   f.face(F.side,0,0,o.w,o.d,0,OUT);for(const y of F.bands??[])f.L('mid').bx(L-ins+.1,R+ins-.1,y,y+.12,0,.07,P.trim,{nb:true});
+  if(F.awning)awning(f,F.awning.x0,F.awning.x1,F.awning.y,1.28,.52,F.awning.stripes,P.awn[0],P.awn[1],'slope',true);
   if(F.door!==undefined){const x=F.door;f.L('mid').pl(x-.55,x+.55,.02,2.2,.03,P.door).bx(x-.7,x+.7,0,.14,0,.5,P.trim);f.L('fine').pl(x-.4,x+.4,1.35,2,.036,'#3d5160').pl(x-.025,x+.025,1.35,2,.04,P.trim);awning(f,x-.95,x+.95,2.85,.8,.36,4,P.awn[0],P.awn[1],'slope',true);vent(f,x+1.5,2.5,P.trim);}
-  downpipe(f,R+ins-.35,.1,o.h-.3,P.rail);}
+  if(F.rows.length)downpipe(f,R+ins-.35,.1,o.h-.3,P.rail);}
  standOff([],[{s:f.mid,tol:STANDOFF.far},{s:f.pane,tol:STANDOFF.far},{s:f.paneN,tol:STANDOFF.far},{s:f.fine,tol:STANDOFF.fine}]);
  const mid=f.mid.done(),fine=f.fine.done(),pane=f.pane.done(),paneN=f.paneN.done();
  return {mid,fine,pane,paneN,windows,far:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0),near:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0)+(fine?.triangles??0)};}

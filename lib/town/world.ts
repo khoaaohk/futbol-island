@@ -346,14 +346,15 @@ export function* buildTownSteps(scene: T.Scene) {
       if(!knockout&&!nowOpen&&floor>0&&col%2===(scheme?.balconyOdd&&columns>2?1:0)){trimBox(1.4,.11,.7,'#e9cfa5',xx,yy-.64,z+d/2+.35);for(let q=-2;q<=2;q++)cylinder(.018,.55,'#647169',xx+q*.26,yy-.32,z+d/2+.65);box(1.4,.04,.045,'#526b5e',xx,yy-.04,z+d/2+.65);}
     }
     // Side windows remain visible from the follow camera.
-    for(let floor=0;floor<floors;floor++)for(let k=0;k<3;k++)if(!knockout||k!==1)box(.065,1.22,.86,'#3d625c',x+w/2+.035,1.4+floor*2.45,z-d/2+(k+.5)*d/3);
+    const dressed=comicOn()&&facadesOn()?COMIC_WALLS.get(label):undefined;// comic look: the wall dress draws these walls' windows / the awning
+    if(!dressed?.faces.some(q=>q.side==='right'))for(let floor=0;floor<floors;floor++)for(let k=0;k<3;k++)if(!knockout||k!==1)box(.065,1.22,.86,'#3d625c',x+w/2+.035,1.4+floor*2.45,z-d/2+(k+.5)*d/3);
     if(knockout)return; // Plain stair wall: no shopfront, balcony or awning projections.
     // The arcade's name lives on its roof neon only; its awning splits around the door.
     // Signs audit (Nov 25 2026): the Coral Cay hostel's ground-floor name sat 3 m behind its verandah's columns (one stood across the
     // words); the big lit sign on its roof names it.
     if(label&&!arcade&&label!=='CORAL CAY HOSTEL')sign(label,front*.86,.62,x,2.45,z+d/2+.1,scheme?.sign);
     if(arcade)for(const side of [-1,1])for(let col=0;col<3;col++){const inner=2.35,span=(front/2-inner)/3,awning=trimBox(span,.10,1.3,col%2?'#ecdcb8':accent,x+side*(inner+(col+.5)*span),2.08,z+d/2+.58);awning.rotation.x=.14;}
-    else for(let col=0;col<8;col++){const awning=trimBox(front/8,.10,1.3,scheme?awningColour(scheme,col,8):col%2?'#ecdcb8':accent,x-front/2+(col+.5)*front/8,2.08,z+d/2+.58);awning.rotation.x=.14;}
+    else if(!dressed?.faces.some(q=>q.awning))for(let col=0;col<8;col++){const awning=trimBox(front/8,.10,1.3,scheme?awningColour(scheme,col,8):col%2?'#ecdcb8':accent,x-front/2+(col+.5)*front/8,2.08,z+d/2+.58);awning.rotation.x=.14;}
     box(front-.6,1.65,.06,'#274c48',x,.97,z+d/2+.07);
     for(let col=1;col<3;col++)box(.055,1.7,.09,mullion,x-front/2+col*front/3,.96,z+d/2+.13);
     if(label!=='ROOFTOP KNOCKOUT')softly({r:.22,seg:1},()=>box(1.2,1.1,1.1,'#dbccaa',x+w*.22,h+.7,z-d*.2));
