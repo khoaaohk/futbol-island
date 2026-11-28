@@ -31,8 +31,11 @@ const comicPresets:typeof presets={
  // lowest stop), `lower` only tints faces that look down. Owner: "day time needs to be a little warmer" (gold sun, cream stays cream),
  // "night time needs to be a little darker" (fill 1.3 -> 1.05 of a deeper blue-violet, a dimmer moon; lamps / windows are emissive).
  day:{sky:'#bfe6fb',upper:'#b3b0f3',lower:'#d9b98a',sun:'#ffe6bd',hemi:2.75,direct:1.75,exposure:1},
- sunset:{sky:'#ffc48a',upper:'#c79ad6',lower:'#c98a5e',sun:'#ffb469',hemi:2.3,direct:1.95,exposure:1},
- night:{sky:'#28306a',upper:'#6f73d8',lower:'#3d3560',sun:'#aebcf5',hemi:1.05,direct:.5,exposure:1},
+ // owner Nov 27: "warmer so it feels even more like sunset": a deep gold-orange sun, more of it, a peach-orange horizon; the shade stays cool violet
+ sunset:{sky:'#ffb26b',upper:'#a98ce0',lower:'#d08a55',sun:'#ff9a45',hemi:2.15,direct:2.35,exposure:1},
+ // owner Nov 27 (second ask): "also night time to be darker": fill 1.05 -> .66 of a deeper navy-violet, moon .5 -> .4, a darker horizon;
+ // the lit things (pools, windows, trains, floodlit pitches, the moon) carry the scene. Never black: shade on cream is still ~#3a3d86.
+ night:{sky:'#1a2050',upper:'#585cc8',lower:'#2c2850',sun:'#b4c2ff',hemi:.66,direct:.4,exposure:1},
 };
 /** The island's light presets, shared with the shop snapshots (components/StorePreviews.tsx) so a ball picture is lit like the island. */
 export const ISLAND_LIGHT_PRESETS=presets;
