@@ -21,7 +21,7 @@
  */
 import * as T from 'three';
 import type {TrainTools} from './trainWorld';
-import {COMIC_PAINT as K,rnd,seedAt,edgeClump,sandBits,planter,crate,lifebuoy,surfboard,awning,football,PaintSoup,streetBin,streetLamp,streetBench,noticeBoard as boardKit,timetableBoard,hangingShirt,turnstile,fingerpost,bollardBell,luggagePile,coralPot,type LampKind,type BinKind,type BenchKind,type PotKind} from './comicProps';
+import {COMIC_PAINT as K,rnd,seedAt,edgeClump,sandBits,planter,crate,lifebuoy,surfboard,awning,football,PaintSoup,streetBin,streetLamp,streetBench,noticeBoard as boardKit,hangingShirt,turnstile,fingerpost,bollardBell,luggagePile,coralPot,type LampKind,type BinKind,type BenchKind,type PotKind} from './comicProps';
 import {TRACK,TRACK_DS,TrackKind,onSummitTrackS,inSouthBridgeS,TRAIN_STATIONS,TRAIN_CROSSINGS,TUNNEL,STATION_HALF,STATION_PLATFORM_Y,trackAt,leftNormal,wrapS,type TrainStation} from './trainTrack';
 import {STAMP_STAND_U,trainLayout,PIER_COLUMN_OFFSET,PIER_COLUMN_HALF,MAIN_COLUMN_HALF} from './trainLayout';
 import {summitGround} from './summitIsle';
@@ -36,24 +36,29 @@ export type RailComicContext={tools:TrainTools;lite:boolean;poles:number[];
  dims:{ballastTop:number;sleeperTop:number;railTop:number;gauge:number};
  lanterns:{x:number;y:number;z:number;floor:number;wx:number;wz:number}[]};
 /** Counts for the handoff / a console check (`window.__railComic`). */
-export const RAIL_COMIC_STATS={triangles:0,meshes:0,art:0,/** review spots: [name, x, z, tx, tz] (trestle rows every 80 m, the stations, the crossings) */spots:[] as (string|number)[][],/** review frames: [id, cx, cz, tx, tz, house-side nx, nz, platform top] */frames:[] as (string|number)[][]};
+export const RAIL_COMIC_STATS={triangles:0,meshes:0,art:0,/** station kit triangles by id (paint + lamp glass, not the art quads) */stations:{} as Record<string,number>,/** review spots: [name, x, z, tx, tz] (trestle rows every 80 m, the stations, the crossings) */spots:[] as (string|number)[][],/** review frames: [id, cx, cz, tx, tz, house-side nx, nz, platform top] */frames:[] as (string|number)[][]};
 
 /** Each station's identity (stations pass, Nov 28 2026: every stop on the line dressed from the kit, none alike): accent paints, its
  *  invented club, name-board style, crest, poster motif, two posters (title, second line, a football line), the lamp pair, bin, bench
  *  and pot mix, and its one-off props (`prop`: pieces that exist at no other station). */
 type Identity={accent:string;dark:string;cream:string;club:string;crest:'round'|'shield'|'diamond'|'hex'|'star';motif:'sun'|'stripes'|'waves'|'peaks'|'reef';
  board:'enamel'|'stadium'|'harbour'|'carved'|'mosaic';posters:readonly (readonly [string,string,string])[];prop:'surf'|'balls'|'buoy'|'flags'|'reef';
- lamps:readonly [LampKind,LampKind];bin:BinKind;bench:BenchKind;benchPaint:string;pots:readonly PotKind[]};
+ lamps:readonly [LampKind,LampKind];bin:BinKind;bench:BenchKind;benchPaint:string;pots:readonly PotKind[];/** the roof's two tile paints (alternate courses) */roof:readonly [string,string]};
 const IDENTITY:Record<string,Identity>={
  north:{accent:'#e4505a',dark:'#8f2f3c',cream:'#fbf1dc',club:'North Beach Gulls',crest:'round',motif:'sun',board:'enamel',prop:'surf',lamps:['box','lantern'],bin:'drum',bench:'slatted',benchPaint:'#e0b983',pots:['barrel','terracotta','crate','bucket'],
+  roof:['#b8574a','#cc6b57'],
   posters:[['GULLS v TIDE','Saturday 3 pm · beach pitch','Throw-in: both feet on the ground'],['BAREFOOT 7s','Every evening at low tide','7-a-side: no offside, more touches']]},
  west:{accent:'#2f5f8f',dark:'#1d3c5e',cream:'#f4efe2',club:'Drip FC',crest:'shield',motif:'stripes',board:'stadium',prop:'balls',lamps:['globe','globe'],bin:'dome',bench:'scroll',benchPaint:'#2f5f8f',pots:['glazed','tall','glazed','tall'],
+  roof:['#3d5878','#4c6a8d'],
   posters:[['MATCH DAY','Drip FC v Summit Goats','Kick-off: the ball must move forward or back'],['STADIUM TOUR','Tunnel · dugout · centre spot','The centre circle keeps rivals 9.15 m away']]},
  south:{accent:'#3f8f8a',dark:'#255f60',cream:'#f6f0df',club:'Harbour Lights',crest:'diamond',motif:'waves',board:'harbour',prop:'buoy',lamps:['swan','swan'],bin:'slatted',bench:'backless',benchPaint:'#3f8f8a',pots:['bucket','barrel','bucket','barrel'],
+  roof:['#3f7f78','#4f948a'],
   posters:[['FERRY CUP','Final · Sunday at the pier','A draw? Extra time, then penalties'],['THE BALL','Its story, at the museum','Size 5: 68 to 70 cm round']]},
  summit:{accent:'#ea8a3e',dark:'#a4522f',cream:'#fbf3e0',club:'Summit Goats',crest:'hex',motif:'peaks',board:'carved',prop:'flags',lamps:['lantern','lantern'],bin:'slatted',bench:'log',benchPaint:'#7a5436',pots:['crate','terracotta','crate','terracotta'],
+  roof:['#7a5436','#8f6845'],
   posters:[['NIGHT 5s','Under the lights · every Friday','5-a-side: kick-ins, no throw-ins'],['HILL RUNS','Train like a full-back','Full-backs sprint the whole touchline']]},
  cay:{accent:'#d45d9c',dark:'#7e3563',cream:'#fdf0ea',club:'Cay Corals',crest:'star',motif:'reef',board:'mosaic',prop:'reef',lamps:['swan','globe'],bin:'dome',bench:'slatted',benchPaint:'#d45d9c',pots:['glazed','bucket','terracotta','glazed'],
+  roof:['#4d8fc0','#62a6d2'],
   posters:[['REEF CUP','Hostel pitch · Sunday sunrise','Back-pass? The keeper may not pick it up'],['HALF-TIME','Fresh oranges from the Cay farm','Half-time lasts up to 15 minutes']]},
 };
 const ART_ROW=256,ART_H=ART_ROW*TRAIN_STATIONS.length,NAME={x:0,y:0,w:600,h:100},TIME={x:0,y:104,w:300,h:152},ROUTE={x:304,y:104,w:296,h:152},POSTER=[{x:604,y:0,w:200,h:256},{x:808,y:0,w:200,h:256}] as const;
@@ -236,8 +241,9 @@ export function buildRailComic(ctx:RailComicContext){
     flat.up([A[0]-g.tx*.03,A[1],A[2]-g.tz*.03],[A[0]+g.tx*.03,A[1],A[2]+g.tz*.03],[B[0]+g.tx*.03,B[1],B[2]+g.tz*.03],[B[0]-g.tx*.03,B[1],B[2]-g.tz*.03],'#d9a521');}}
   // roof: tile ribs down both long slopes, an accent fascia with a gutter under it, eave brackets
   {const ew=4.8,ed=hd/2+1.25,rh=1.9,ry=y0+H+.14,ridgeL=ew-ed*.75,R=(u:number,v:number,y:number)=>P(u,hm+v,y);
-   for(const t of [-1,1])for(let u=-4.4;u<=4.41;u+=.55){const kk=Math.abs(u)<=ridgeL?1:(ew-Math.abs(u))/(ew-ridgeL),w=.05,lift=.035,col=Math.round(u/.55)%2?'#465160':'#6a7684';
+   for(const t of [-1,1])for(let u=-4.4;u<=4.41;u+=.55){const kk=Math.abs(u)<=ridgeL?1:(ew-Math.abs(u))/(ew-ridgeL),w=.275,lift=.035,col=I.roof[Math.abs(Math.round(u/.55))%2];
     flat.up(R(u-w,t*ed*1.01,ry+lift-.02),R(u+w,t*ed*1.01,ry+lift-.02),R(u+w,t*ed*(1-kk),ry+rh*kk+lift),R(u-w,t*ed*(1-kk),ry+rh*kk+lift),col);}
+   for(const e of [-1,1])flat.quad(R(e*(ew+.01),-ed*1.01,ry+.015),R(e*(ew+.01),ed*1.01,ry+.015),R(e*ridgeL,.05,ry+rh+.035),R(e*ridgeL,-.05,ry+rh+.035),I.roof[0],R(0,0,ry));
    for(const t of [-1,1]){const m=R(0,t*(ed+.03),0);kit.box(m[0],m[2],c.tx,c.tz,ew+.04,.035,ry-.1,ry+.02,I.accent,I.accent);const g2=R(0,t*(ed+.1),0);kit.box(g2[0],g2[2],c.tx,c.tz,ew+.1,.06,ry-.2,ry-.1,'#3d4650','#2c2433');}
    for(const e of [-1,1]){const m=R(e*(ew+.03),0,0);kit.box(m[0],m[2],c.tx,c.tz,.035,ed+.04,ry-.1,ry+.02,I.accent,I.accent);}
    for(const u of [-4,-2.4,2.4,4])kit.beam(P(u,hv0-.1,y0+2.2),P(u,hv0-1.0,y0+H+.05),.05,'#5e4630');}
@@ -250,16 +256,18 @@ export function buildRailComic(ctx:RailComicContext){
    const aw=P(0,hv0-.14,y0+2.22);flat.kit(awning(4.7,.42,.2,9,I.accent,I.cream),aw[0],aw[1],aw[2],yaw);
    const nb=P(0,hv0-.03,y0+2.63);kit.box(nb[0],nb[2],c.tx,c.tz,1.66,.025,y0+2.35,y0+2.91,'#5e4630','#5e4630');art(P(0,hv0-.062,y0+2.63),fx,fz,3.2,.5,NAME,row);}
   // the poster board (two posters under a little roof) and the timetable board (departures and the route)
-  const noticeBoard=(u:number,w:number,h:number,yc:number)=>{const m=P(u,v1-.22,0),b=h===.38&&yc===1.5?timetableBoard(w,{dark:I.dark,accent:I.accent}):boardKit(w,h,yc,{dark:I.dark,accent:I.accent});kit.kit(b.kit,m[0],top,m[2],yaw);return P(u,v1-.22-b.face[2],top+b.face[1]);};
+  const noticeBoard=(u:number,w:number,h:number,yc:number,roof=true)=>{const m=P(u,v1-.22,0),b=boardKit(w,h,yc,{dark:I.dark,accent:I.accent,roof});kit.kit(b.kit,m[0],top,m[2],yaw);return P(u,v1-.22-b.face[2],top+b.face[1]);};
   // Placement rule for the boards on the back edge (stations pass, Nov 28; owner 267: the North poster board was half hidden behind
   // the big name sign). A board keeps its own sight line from the platform: its span plus `pad` either side must clear every upright
   // standing in front of the back edge (the name sign 9.5 ± 1.52, the line board -12.5 ± 1.01, the stamp stand, the house front) and
   // the back-edge pieces already placed (lamps, bin). Same numbers at every station (trainWorld.ts builds them all from one layout),
   // so the rule holds for every layout; the search walks out from the preferred u in 0.25 m steps.
-  const taken:[number,number,number][]=[[9.5-1.52,9.5+1.52,.8],[-12.5-1.01,-12.5+1.01,.8],[STAMP_STAND_U-.55,STAMP_STAND_U+.55,.5],[-4.8,4.8,.5],[-13.95,-13.45,.1],[13.75,14.25,.1],[-11,-10.5,.1]];
+  const taken:[number,number,number][]=[[9.5-1.52,9.5+1.52,.8],[-12.5-1.01,-12.5+1.01,.8],[STAMP_STAND_U-.55,STAMP_STAND_U+.55,.5],[-4.8,4.8,.5],[-13.95,-13.45,.1],[13.75,14.25,.1],[-11,-10.5,.1],/* the station bench (an islander sits there) */[-9.8,-8.2,.6]];
   const freeU=(prefer:number,w:number)=>{for(let d=0;d<15;d+=.25)for(const u of [prefer+d,prefer-d]){const a=u-w/2,b=u+w/2;if(a<-STATION_HALF+.4||b>STATION_HALF-.4)continue;if(taken.some(([t0,t1,pad])=>a-pad<t1&&b+pad>t0))continue;taken.push([a,b,.1]);return u;}return prefer;};
-  {const tu=freeU(12.9,1.5),tc=noticeBoard(tu,1.5,.38,1.5);for(const k of [0,1])art([tc[0]+c.tx*(k?.376:-.376),tc[1],tc[2]+c.tz*(k?.376:-.376)],fx,fz,.74,.375,(sg>0?k:1-k)?ROUTE:TIME,row);}
-  {const pu=freeU(-7,1.36),pc=noticeBoard(pu,1.36,.86,1.45);for(const k of [0,1])art([pc[0]+c.tx*(k?.345:-.345),pc[1],pc[2]+c.tz*(k?.345:-.345)],fx,fz,.66,.845,POSTER[sg>0?k:1-k],row);}
+  // the posters take the clear stretch past the name sign; the printed timetable hangs (no roof) under the live departure board
+  // (trainRunning.ts: post at u -6.2, board 2.3 m wide from 2.06 m up), where the islander reading the board stands
+  {const pu=freeU(12.9,1.36),pc=noticeBoard(pu,1.36,.86,1.45);for(const k of [0,1])art([pc[0]+c.tx*(k?.345:-.345),pc[1],pc[2]+c.tz*(k?.345:-.345)],fx,fz,.66,.845,POSTER[sg>0?k:1-k],row);}
+  {const tc=noticeBoard(-7.4,1.5,.38,1.3,false);for(const k of [0,1])art([tc[0]+c.tx*(k?.376:-.376),tc[1],tc[2]+c.tz*(k?.376:-.376)],fx,fz,.74,.375,(sg>0?k:1-k)?ROUTE:TIME,row);}
   // two lamps at the platform's ends (the station's pair of kinds), its bin, its bench, its pots
   for(const u of [-13.7,14]){const m=P(u,v1-.3,0),L=streetLamp(I.lamps[u<0?0:1],{accent:I.accent,dark:I.dark}),lens=P(u,v1-.3-L.lens[2],top+L.lens[1]);
    kit.kit(L.body,m[0],top,m[2],yaw);glass.kit(L.glass,m[0],top,m[2],yaw);ctx.lanterns.push({x:lens[0],y:lens[1],z:lens[2],floor:top,wx:-fx,wz:-fz});}
@@ -274,16 +282,17 @@ export function buildRailComic(ctx:RailComicContext){
   else if(I.prop==='buoy'){const q=P(-3.2,hv0-.02,y0+.62);kit.kit(lifebuoy(seed,.26),q[0],q[1],q[2],yaw);const q2=P(4.6,hv0+1.2,top);kit.kit(crate(seed,'oranges'),q2[0],q2[1],q2[2],yaw+.5);}
   else if(I.prop==='flags'){for(const e of [-1,1]){const m=P(e*4.6,hv0-1.15,0),hh=3.3;kit.cyl(m[0],m[2],.03,.02,top,top+hh,5,'#f3ecdc');for(let k=0;k<3;k++){const yy=top+hh-.08-k*.2;kit.tri([m[0],yy,m[2]],[m[0],yy-.18,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],k%2?I.cream:I.accent);kit.tri([m[0],yy,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],[m[0],yy-.18,m[2]],k%2?I.cream:I.accent);}}
    const q=P(-4.8,hm,top);kit.kit(crate(seed,'balls'),q[0],q[1],q[2],yaw+.25);}
-  {const q=P(-8.6,v1-.5,top);
+  {const q=P(-9.3,v1-.5,top);
    if(I.prop==='surf'){// North: the keepers' washing line (No. 1 is the goalkeeper's shirt): two posts, a rope, three keeper shirts
-    const A=P(-9.7,v1-.5,0),B=P(-7.9,v1-.5,0),hy=top+1.85;for(const e of [A,B])kit.box(e[0],e[2],c.tx,c.tz,.04,.04,top,hy+.08,'#5e4630','#8b6d50');
+    const A=P(-10.2,v1-.5,0),B=P(-8.4,v1-.5,0),hy=top+1.85;for(const e of [A,B])kit.box(e[0],e[2],c.tx,c.tz,.04,.04,top,hy+.08,'#5e4630','#8b6d50');
     const M=[(A[0]+B[0])/2,hy-.14,(A[2]+B[2])/2];kit.beam([A[0],hy,A[2]],M,.012,K.rope);kit.beam(M,[B[0],hy,B[2]],.012,K.rope);
     [['#59c98a','#2c2433'],['#f4cc4c','#2c2433'],[I.accent,'#fff']].forEach(([b2,t2],k)=>{const f2=.22+k*.28,x=A[0]+(B[0]-A[0])*f2,z=A[2]+(B[2]-A[2])*f2,y=hy-Math.sin(f2*Math.PI)*.14;kit.kit(hangingShirt(b2,t2,.85),x,y,z,yaw+(k-1)*.08);});}
    else if(I.prop==='balls'){// West (the stadium stop): a pair of match-day turnstiles
-    for(const du of [-.55,.55]){const t2=P(-8.6+du,v1-.55,top);kit.kit(turnstile(I.dark,'#cfc8ba'),t2[0],t2[1],t2[2],yaw);}}
+    for(const du of [-.55,.55]){const t2=P(-9.3+du,v1-.55,top);kit.kit(turnstile(I.dark,'#cfc8ba'),t2[0],t2[1],t2[2],yaw);}}
    else if(I.prop==='buoy'){kit.kit(bollardBell('#2c2433','#f4cc4c'),q[0],q[1],q[2],yaw+.2);}// South (the ferry): a bollard with its rope and the ship's bell
    else if(I.prop==='flags'){kit.kit(fingerpost([I.accent,I.cream,'#2f5f8f']),q[0],q[1],q[2],yaw+.4);}// Summit: the trail fingerpost
    else{kit.kit(luggagePile(seed),q[0],q[1],q[2],yaw-.25);const q2=P(-12.05,v1-.45,top);kit.kit(crate(seed+2,'oranges'),q2[0],q2[1],q2[2],yaw+.3);}}// Coral Cay: the hostel's luggage, the farm's oranges
+  RAIL_COMIC_STATS.stations[st.id]=flat.tris+kit.tris+glass.tris;
   emit(flat,ox,oz,false);emit(kit,ox,oz,true);
   if(glass.p.length){const pos=new Float32Array(glass.p);for(let i=0;i<pos.length;i+=3){pos[i]-=ox;pos[i+2]-=oz;}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(glass.n),3));
    const m=put(geo,'#fff1c4',ox,0,oz);m.userData.skipRoofObstacle=true;m.userData.train=true;tools.lit(m,.9,'lantern');glassTris+=glass.tris;}}
