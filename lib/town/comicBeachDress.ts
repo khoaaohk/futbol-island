@@ -81,11 +81,12 @@ export function edgeRows(d:BeachDef):BeachRow[]{const out:BeachRow[]=[],e=d.edge
 const inPoly=(P:readonly {x:number;z:number}[],x:number,z:number)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)c=!c;}return c;};
 const P=Math.PI;
 /** The atlas (1024 x 512): name and rules boards for each beach, the ice cart's panel, the keeper's chair plank. */
-export const BEACH_ATLAS={w:1024,h:1024,northName:[0,0,512,148],northRules:[0,148,384,261],coveName:[512,0,512,148],coveRules:[512,148,384,261],ice:[0,409,412,103],plank:[412,409,430,103],westName:[0,512,512,148],westRules:[0,660,384,261]} as const;
+export const BEACH_ATLAS={w:1024,h:1024,northName:[0,0,512,148],northRules:[0,148,384,261],coveName:[512,0,512,148],coveRules:[512,148,384,261],ice:[0,409,412,103],plank:[412,409,430,103],westName:[0,512,512,148],westRules:[0,660,384,261],longName:[512,512,512,148],longRules:[512,660,384,261]} as const;
 export const BEACH_WORDS={
  north:{name:'KICK-ABOUT SANDS',sub:'NORTH BEACH · EVERYONE PLAYS',title:'BEACH RULES',rules:['NO BALL HOGGING!','HEAD UP, THEN PASS','CALL FOR THE BALL','FLIP-FLOPS MAKE FINE GOALPOSTS','SHAKE HANDS, THEN SWIM']},
  cove:{name:'NUTMEG COVE',sub:'CORAL CAY · SOFT TOUCHES ONLY',title:'COVE RULES',rules:['A SOFT FIRST TOUCH','SHARE THE BALL AND THE SHADE','NUTMEG = THROUGH THE LEGS!','KEEPERS MIND THE CRABS','TIDY UP AT FULL TIME']},
  west:{name:'GOLDEN GOAL BEACH',sub:'WEST BEACH · MATCHDAY SAND',title:'BEACH SOCCER',rules:['5 A SIDE, KEEPER INCLUDED','3 PERIODS OF 12 MINUTES','KICK-INS, NOT THROW-INS','OVERHEAD KICKS WELCOME!','CHEER BOTH TEAMS OFF']},
+ long:{name:'LONG BALL BEACH',sub:'NORTH BEACH · ROOM TO RUN',title:'THE LONG BALL',rules:['PICK OUT A TEAMMATE','STRIKE IT WITH YOUR LACES','RUN ONTO IT, DON\'T WAIT','CHIP IT OVER THE TOWELS','JOG BACK, GET YOUR BREATH']},
  ice:'HAT-TRICK ICES',plank:'KEEPER’S CHAIR'} as const;
 
 /** Nutmeg Cove: the sand in front of the Cafe by the Sea (deck x 700 to 713.8, z -95.5 to -88; the butterfly garden fills
@@ -148,7 +149,23 @@ export const GOLDEN_GOAL_BEACH:BeachDef={id:'golden-goal-beach',density:{scatter
  scatter:{box:[-334,-78,-320,10],n:260,wet:[.8,3.2],seed:29},
  edge:{line:[[-315.2,-78],[-315.2,10]],toward:[-1,0],step:2.9,skip:(x,z)=>Math.abs(z+22.5)<2||Math.abs(z+17)<1.6||Math.abs(z+70)<2},
 };
-export const COMIC_BEACHES:readonly BeachDef[]=[NUTMEG_COVE,KICK_ABOUT_SANDS,GOLDEN_GOAL_BEACH];
+/** Long Ball Beach (coverage pass, Nov 28): the rest of North Beach either side of Kick-About Sands (east x 62 to 180, where the sand
+ *  is 25 m deep; west x -110 to -30, a narrow strip). A light continuation: the board by the east end's path, three shade groups, a
+ *  few towels and a kite, driftwood at the tide line; half the scatter of Kick-About Sands, no dune edge. */
+export const LONG_BALL_BEACH:BeachDef={id:'long-ball-beach',density:{scatter:.5,edge:0},signs:{name:BEACH_ATLAS.longName,rules:BEACH_ATLAS.longRules},dist:distanceToShore,land:onIsland,
+ clear:(x,z)=>z< -213&&(x< -30||x>62),
+ rows:[
+  ['sign',72,-217.2,0],
+  ['parasol',86,-228.6,.4,1,1.6,.08],['lounger',87.3,-227.7,P,1],['towel',84.2,-231.2,.3,2],['ball',88.6,-232.4,0,.24],
+  ['parasol',116,-226.2,1.3,3,1.6,-.07],['deckChair',114.8,-225.2,P+.3],['deckChair',117.4,-225.3,P-.4],['towel',118.2,-228.6,-.2,4],['kite',121,-229.6,.6,1],
+  ['parasol',146,-222.6,2.1,5,1.6,.1],['lounger',147.4,-221.8,P-.1,2],['towel',144,-225.2,1.1,0],['castle',134,-232.2,1.8,1],['prints',100,-230,P+.3,10,.5],
+  ['driftwood',103,-236.4,.7,1.7],['driftwood',160,-228.6,2.1,1.4],['crab',125.6,-233.4,.6],
+  ['parasol',-76,-218.6,.9,2,1.5,-.06],['towel',-78.4,-220.8,.4,1],['deckChair',-73.6,-217.8,P+.2],['kite',-92,-219.8,1.1,1],['driftwood',-58,-223.4,1.2,1.5],['towel',-46,-220.2,-.3,3],
+ ],
+ lamps:[['post',70,-215.6,0],['jar',112,-223.4],['post',150,-218.4,0],['post',-82,-214.6,0]],
+ scatter:{box:[-110,-244,180,-213],n:700,wet:[1,3.6],seed:41},
+};
+export const COMIC_BEACHES:readonly BeachDef[]=[NUTMEG_COVE,KICK_ABOUT_SANDS,GOLDEN_GOAL_BEACH,LONG_BALL_BEACH];
 
 /** Draws the beach signs atlas (our own names and wording; the rules teach how to play together). */
 export function drawBeachSigns(ctx:CanvasRenderingContext2D){const A=BEACH_ATLAS,W=BEACH_WORDS;
@@ -160,7 +177,7 @@ export function drawBeachSigns(ctx:CanvasRenderingContext2D){const A=BEACH_ATLAS
  const rules=(r:readonly number[],w:{title:string;rules:readonly string[]},accent:string)=>{const [x,y,rw,rh]=r;ctx.fillStyle='#2e3b36';ctx.fillRect(x,y,rw,rh);ctx.strokeStyle='#f6f1df';ctx.lineWidth=3;ctx.strokeRect(x+8,y+8,rw-16,rh-16);
   ctx.fillStyle=accent;fit(w.title,rw-60,36,chalk);ctx.fillText(w.title,x+rw/2,y+36);ctx.strokeStyle=accent;ctx.beginPath();ctx.moveTo(x+50,y+60);ctx.lineTo(x+rw-50,y+60);ctx.stroke();
   w.rules.forEach((line,i)=>{const yy=y+88+i*36;ctx.fillStyle=accent;ctx.font=chalk(24);ctx.textAlign='left';ctx.fillText(String(i+1),x+24,yy);ctx.fillStyle=i===0?'#ffd98a':'#f6f1df';fit(line,rw-74,23,chalk);ctx.fillText(line,x+50,yy);ctx.textAlign='center';});};
- name(A.northName,W.north,'#2f5f8f','#e0775a');rules(A.northRules,W.north,'#f4cc4c');name(A.westName,W.west,'#2f7a4f','#d98a2b');rules(A.westRules,W.west,'#9fe0a8');name(A.coveName,W.cove,'#2f6f70','#ea8a3e');rules(A.coveRules,W.cove,'#ff9b7a');
+ name(A.northName,W.north,'#2f5f8f','#e0775a');rules(A.northRules,W.north,'#f4cc4c');name(A.westName,W.west,'#2f7a4f','#d98a2b');rules(A.westRules,W.west,'#9fe0a8');name(A.longName,W.long,'#7a4f2f','#3f8fbf');rules(A.longRules,W.long,'#f0b86c');name(A.coveName,W.cove,'#2f6f70','#ea8a3e');rules(A.coveRules,W.cove,'#ff9b7a');
  {const [x,y,w,h]=A.ice;ctx.fillStyle='#fdfaf0';ctx.fillRect(x,y,w,h);ctx.fillStyle='#e0775a';fit(W.ice,w-120,54,sans);ctx.fillText(W.ice,x+w/2,y+h/2+2);ball(x+38,y+h/2,22,'#2f6f70','#fdfaf0');ball(x+w-38,y+h/2,22,'#2f6f70','#fdfaf0');}
  {const [x,y,w,h]=A.plank;ctx.fillStyle='#2f6f70';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#f4cc4c';ctx.lineWidth=4;ctx.strokeRect(x+7,y+7,w-14,h-14);ctx.fillStyle='#fdfaf0';fit(W.plank,w-60,56,sans);ctx.fillText(W.plank,x+w/2,y+h/2+2);}
 }
