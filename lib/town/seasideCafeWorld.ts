@@ -42,7 +42,7 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  const x0=C.x-C.w/2,x1=C.x+C.w/2,zb=C.z-C.d/2,zf=C.front,top=CAFE_BALCONY_Y;
  const skip=(m:Mesh)=>{m.userData.skipRoofObstacle=true;return m;};
  // Comic look (?look=comic; seasideCafeComic.ts): crafted kits replace the plain slabs below (same spots, same colliders); OFF = the shipped café, unchanged.
- const comic=comicOn(),place=(k:Kit,x:number,y:number,z:number,ry=0,rx=0)=>{const m=skip(put(k.geometry,'#ffffff',x,y,z));m.rotation.set(rx,ry,0,'YXZ');m.userData.vertexTint=k.tint;return m;};
+ const comic=comicOn(),place=(k:Kit,x:number,y:number,z:number,ry=0,rx=0)=>{const m=skip(put(k.geometry,'#ffffff',x,y,z));m.rotation.set(rx,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.noLand)m.userData.noLanding=k.noLand;return m;};
  // ---- Floors: the walk surfaces and their colliders (step access), the building's footprint and its walkable balcony top.
  for(const s of cafeWalkSurfaces()){walkSurfaces.push(s);obstacles.push({x:s.x,z:s.z,w:s.w,d:s.d,stepAccess:true});}
  obstacles.push({x:C.x,z:C.z,w:C.w,d:C.d});buildings.push({x:C.x,z:C.z,w:C.w,d:C.d,height:top+.08,name:CAFE_NAME.toUpperCase()});

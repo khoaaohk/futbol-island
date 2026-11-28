@@ -202,7 +202,7 @@ export function treePit(seed:number,h=5.4,flags=0):PlazaProp{const b=kb(),c=pick
  for(const [x,z] of [[-.7,-.7],[.7,-.7],[.7,.7],[-.7,.7]])disc(b,.05,'#596270',x,z,y+.008,5);
  for(let i=0;i<6;i++){const a=i/6*PI*2;b.beam([Math.sin(a)*.3,0,Math.cos(a)*.3],[Math.sin(a)*.36,1.3,Math.cos(a)*.36],.035,.035,c);}
  for(const [yy,r] of [[.4,.32],[1.1,.36],[1.3,.38]] as const)b.add(new T.TorusGeometry(r,.022,4,10),c,0,yy,0,PI/2);
- b.kit(shadeTree(seed,h,{ball:(flags&1)>0,blossom:(flags&2)>0}));return {body:b.done(),solid:[[0,0,.8,.8]]};}
+ const crown=shadeTree(seed,h,{ball:(flags&1)>0,blossom:(flags&2)>0});b.kit(crown);const body=b.done();body.noLand=crown.noLand;return {body,solid:[[0,0,.8,.8]]};}
 export const PLAZA_LAMP={h:3.5,line:3.26} as const;
 /** A plaza lamp with character: a twin-arm lamp (globe / swan / lantern heads by `kind`), a fluted base with a ball collar, a club
  *  banner on a bracket and a hanging flower basket. The glass is the lit kit; one glow spot with a halo. */

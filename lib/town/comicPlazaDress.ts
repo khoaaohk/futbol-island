@@ -136,7 +136,7 @@ export const plazaProp=(row:PlazaRow):Prop=>{const [kit,x,z,,a,b]=row;return PLA
 
 /** Dress one plaza from its definition. Returns the counts (tests, the cost table). */
 export function dressPlaza(t:BeachTools,d:PlazaDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[];let triangles=0,pieces=0,solids=0,spots=0;
- const place=(k:Kit,x:number,y:number,z:number,ry=0)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;triangles+=k.triangles;pieces++;return m;};
+ const place=(k:Kit,x:number,y:number,z:number,ry=0)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;if(k.noLand)m.userData.noLanding=k.noLand;triangles+=k.triangles;pieces++;return m;};
  const drop=(p:Prop,x:number,y:number,z:number,yaw:number)=>{const c=Math.cos(yaw),s=Math.sin(yaw),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
   place(p.body,x,y,z,yaw);if(p.glow)t.lit(place(p.glow,x,y,z,yaw),1+DUSK_LIT,p.warm??false);
   for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz);t.obstacles.push({x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)});solids++;}
