@@ -62,4 +62,5 @@ export function shadeTree(seed:number,h=5,opt:{blossom?:boolean;ball?:boolean}={
  for(let i=0;i<3;i++){const a=i*2.1+rnd(seed,5)*6,x=lx+Math.cos(a)*R*1.85,z=lz+Math.sin(a)*R*1.85;mass(x,cy-h*.07+rnd(seed,50+i)*h*.08,z,h*.1,0,60+i);}
  if(opt.blossom)for(let i=0;i<9;i++){const a=rnd(seed,70+i)*6.28,rr=R*(.4+.9*rnd(seed,80+i));b.add(new T.OctahedronGeometry(h*.03,0),i%3?COMIC_PAINT.coral:COMIC_PAINT.orange,lx+Math.cos(a)*rr,cy+h*.1+rnd(seed,90+i)*h*.1,lz+Math.sin(a)*rr);}
  if(opt.ball){const a=rnd(seed,6)*6.28;b.kit(football(.12),lx+Math.cos(a)*R*.55,cy-h*.085,lz+Math.sin(a)*R*.55,seed);}
- return b.done();}
+ // the crown is ~1.5 h across and not a floor: three no-landing strips across it (canLand keeps 1 m off each)
+ const k=b.done();k.noLand=[-.42,0,.42].map(f=>[lx,lz+f*h,1.55*h,.5,h*.45,h*1.25]);return k;}

@@ -52,9 +52,29 @@ blue with a pale rim `#8f9de0`. Ink `#231a2e`. Lamp light `#ffc470` core to neut
 - Wall: one flat cream / pastel, lit + half + shade tones from the bands; trim in a darker flat tone; no noise. Detail is silhouette
   (soffit, awning, balcony, sign) and painted wear, not texture.
 - Glass: flat blues with diagonal highlight bands (to build: stage 2). Lit windows at night are emissive cream, left out of the wash.
-- Paving: warm cream field, slab joints as thin darker lines (`GROUND_SLAB`), a few faint stains. Road: light lavender grey.
+- Paving: warm cream field, slab joints as thin darker lines, a few off-tone slabs and faint stains. Road: tone patches, repair patches, hairline cracks (both: the painted tiles below).
 - Wood: warm mid brown field, plank lines, darker end grain; no speckle.
-- Grass: one lively green field with flat darker patches; tufts and flowers sway.
+- Grass: three painted tones (sunlit / mid / cool shade) with drawn edges, stroke clumps, flower dots; tufts and flowers sway.
+- Grass, roads, pavements (`lib/graphics/comicGround.ts`, Nov 28 2026, island-wide, no new draw, no extra texture read). RECIPE: the
+  pattern is PAINTED INTO A TILE, never worked out per pixel. Each surface has one 256 x 256 RGBA tile (built on the CPU on first use)
+  bound in place of the shared detail tile for that kind's program, so the pixel still does one ground read and LESS arithmetic than
+  the shipped detail. Channels read signed have a mean of exactly .5, so the mip chain fades the paint out with distance (no repeat
+  from the flying camera); broad fields come from the mottle (grass, paving) or one warped sine (road), which never repeat.
+  - Grass (tile 12.8 m): R leaning stroke clumps (light and dark dabs in groups, plus flat mid patches), B flower dots (shown on the
+    sunlit fields only), A tuft noise. Shader: the mottle cut into three tones with drawn edges (sunlit: lighter, warmer; shade:
+    darker, cooler), plus strokes. `COMIC_GRASS` holds every number.
+  - Edges (lawn against sand, paving, trails; the `?surf` edge band): the shipped soft blend becomes a crisp ragged silhouette (the
+    band's ramp x `sharp`, broken by the tuft noise) with a thin darker lip on the grass side (`lip`). The beach grass-edge props stay.
+  - Road (tile 16 m): R three flat tone levels + fine aggregate, G hairline cracks and the tar seal round repair patches, B repair
+    patches (rectangles: dark new asphalt, pale old). Paving (tile 9.6 m): R per-slab tone (a few slabs clearly off-tone), G joints of
+    1.2 m slabs in half-bond with an expansion joint every 4th course and a few cracks, B stains. Both: ONE scalar sum
+    (`dot(gt.rgb-.5, weights)`, `COMIC_FLAT`). The stadium plaza's analytic joints are dropped under the look (the tile has them).
+  - Park trails: the lawn's tile and tone (the verge continues the lawn exactly), a lighter worn centre, a crisp ragged edge.
+  - Pitches (`pitchStripes.ts` `GOAL_WEAR`): worn goalmouths as flat tinted cells in the pitch's vertex colours (nothing per pixel).
+  - Filtering: anisotropy 4 off phones (the low camera needs it); 1 on phones, with a -0.5 mip bias instead (`comicTileAniso`,
+    `comicTileBias`; `&ganiso=N` to try). `&gpaint=0` = the comic ground before the paint (before / after, paired timings).
+  - Budget (tests/comic-look.cjs, shipped -> comic, ALU / reads): grass 438 / 17 -> 436 / 17, path 420 -> 395, asphalt 372 -> 361.
+    To add a mark: draw it into a channel of the tile; do not add maths. A new term must keep each kind at or under the shipped ALU.
 - Sand (`groundTint.ts` `COMIC_SAND`, kinds sand / beach / land, shader only, island-wide): three painted tones from the existing
   8 to 20 m mottle field (dry lighter and warmer, base, damp darker and cooler) with soft drawn edges, a shade rim on the dry fields
   (low dunes without geometry), wind-ripple crest lines cut from the detail tile (curved, broken, none on damp sand), a wet band at
@@ -173,6 +193,8 @@ stated. "tris" = triangles per use, counted from the builders on Nov 27 (seeds 3
 | Light bands, shade, clean shadow cut | `comicLook.ts` prototype chunk | `COMIC_SHADE`; shadow cut at half coverage | 4 shadow reads (16 shipped) |
 | Ink + paper + depth softness | `comicLook.ts` composite | `COMIC_GRAIN`, `COMIC_DEPTH`, `COMIC_GROUND_MARK`; `&dof=0/1`, `&paper=old` | 134 ALU / 7 reads a pixel; 167 / 15 on far pixels with the blur |
 | Painted sand | `groundTint.ts` `COMIC_SAND` | tone, rim, ripple, wet numbers | +20 to +31 ALU over shipped sand, same reads |
+| Painted grass / road / paving | `comicGround.ts` (tiles), `groundTint.ts` (bind + one sum) | `COMIC_GRASS`, `COMIC_FLAT`, `COMIC_TRAIL`, `COMIC_TILE`; `&gpaint=0`, `&ganiso=N` | grass 436 (shipped 438), path 395 (420), asphalt 361 (372) ALU; reads unchanged |
+| Worn goalmouths | `pitchStripes.ts` `GOAL_WEAR` | depth, side, tint, steps | vertex colours only; a few hundred triangles per pitch |
 | Sky | `comicSky.ts` | atlas clouds, `COMIC_SKY_TOWER` | 305 ALU / 2 reads (shipped 401 / 5) |
 | Sea | shipped water; `&sea=comic2` proposal (`COMIC_OCEAN2`) | `COMIC_SEA`, `COMIC_SEA2` | comic2 1703 ALU / 19 reads (shipped 1950 / 20) |
 | Lamp pools | `world.ts` night pools | `POOL_SPREAD`, `POOL_OVAL` | 1 instanced draw a chunk |
@@ -248,6 +270,10 @@ Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). 
   call a beach, +1 texture island-wide. Our own names and wording (`BEACH_WORDS`); the rules teach how to play together.
 - Dressed so far: "Nutmeg Cove" (the cafe's beach on Coral Cay; 9,994 tris, 40 rows) and "Kick-About Sands" (North Beach by North
   station; 26,941 tris, 127 rows). In view: +1 to +3 draw calls, +9k to +11k triangles at the cove, +25k to +29k at the sands.
+- Budget (Nov 28 2026): the small kits (`FAR_FADE_KITS`: scatter, marks, grass edge, towels, balls, kites) shrink to nothing 62 to
+  86 m from the camera (`lib/graphics/farFade.ts`, own batch per chunk, vertex-only, shadow too); flat marks (`NO_SHADOW_KITS`) stay
+  painted but leave the shadow pass; each BeachDef has `density:{scatter,edge}` (1 = as designed; thin there, never by deleting hand
+  rows). Pinned in tests/comic-beach.cjs. Dressing a beach costs ~7 to 16 % of the comic frame there; see ROLLOUT-1 summary 7.
 - Traps: keep rows on land by the island's own test (`onCay` / `onIsland`): the drawn waterline on the cay is ~2 m outside `CAY_SHORE`, so
   a prop can look dry and still be "in the sea" for the game. The cafe's butterfly garden fills x 689.6 to 697.6, z -98.2 to -85.4.
 
@@ -479,6 +505,106 @@ Rules learned in the Arcade:
   the first comic room UNDER the owner's 0.82. Desktop canvas 2560 x 1600: 95-127 -> 37-58 draw calls, ratio 1.26-1.28 (the 4x MSAA
   target, as in the other rooms; `&aa=ink` is the owner option that removes it). The lesson for the Konbini and the Museum: the way
   under budget indoors is to rebuild the room's own static geometry into the dresser's meshes, not to add dressing on top.
+### Matchday kit (`lib/town/comicMatchday.ts`; placed by data with `lib/town/comicMatchdayDress.ts`)
+Same contract as the plaza kit (one `put`, painted, seeded, 0 draw calls; a prop is a `MatchProp`: `body`, lit `glow`, `spots`, `signs`,
+`solid`). Club paints are the stadium's own (`CLUB`: the gate sign's teal #244d49, the gate's gold, the east stand's red) and the crest is
+the white drop (`dropPts`, and `DFC` lettered in the atlas). tris from `node tests/comic-matchday.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `arch` (`clubArch(seed,span,h)`) | club gateway: banded pylons with ball finials, a banner truss with pennants, the crest shield, two lit lanterns; lettering on both faces | 798 |
+| `flag` (`clubFlag(seed,h,set)`) | pole + swallow-tailed cloth caught mid-wave (static); 3 designs | 134 |
+| `mast` (`bannerMast(seed,set)`) | tall lamp (globe / lantern) with two crest banners; lit glass + a glow spot; 3 sets | 276 to 316 |
+| `welcome` (`welcomeBoard`) | today's fixture under a little roof, the crest on the back, a flower tub | 778 to 852 |
+| `booth` (`ticketBooth`) | banded base, lit window, brass counter, striped awning, fascia, stepped roof with a ball | 688 |
+| `programme` (`programmeStand`) | a barrow with stacks of programmes, satchel, name board | 428 to 464 |
+| `stall` (`kitStall`) | scarf and shirt stall: striped counter, five hanging shirts in island colours, scarves on the side rails, awning, lit bulbs | 1,554 |
+| `wagon` (`pieWagon`) | The Pie Wagon: trailer with a lit hatch, pies and cups, awning, chalk menu, chimney, a steaming pie on the roof | 1,436 |
+| `facepaint`, `firstaid`, `lostballs`, `queue` | face-paint table (pots, brushes, mirror, stools); first-aid cabinet (green cross, stretcher, water); a crate of stray balls and one boot; a brass-and-belt queue maze (`queueMaze(seed,lanes,len)`, posts collide, belts do not) | 710, 336, 744, 736 |
+| `legends` (`legendsWall`) | Wall of Legends: four painted bays, one of OUR beans in each as a silhouette (`beanSil` + `BEAN_POSES`: keeper, defender, playmaker, striker), a plate naming the job, lit uplights | 434 |
+| `totem` (`lawsTotem`) | four-sided pillar, one Law a face (2, 11, 12, 15) over its picture (ball, flag, cards, throw-in), a whistle on top | 291 |
+| `record`, `sizes` | keepy-uppy record board with a ball on a spring and footprints; ball sizes by age with three real balls of growing size and a ruler | 496, 404 |
+| `pledge` (`pledgeWall`) | fair-play pledge in a ring of painted handprints, a tray of paint tins | 748 |
+| ground: `crest`, `way`, `stripes` | the crest inlaid in the paving; an arrow + a block letter in a roundel (`letterBars`: A to D); a hatched keep-clear box. Merged flat geometry, out of the shadow pass. LEVEL paving only (a rigid flat piece sinks into a ramp) | 127, 28, 22 |
+| wall: `mural`, `windows`, `poster`, `plate`, `pipe`, `wallLamp`, `tactics` | origin at the wall's foot, wall face at z 0, row yaw = the wall's outward side: club mural (rays, drop, four cheering beans, lettered band); a row of lit ticket windows under one awning; framed posters (4 designs, optional picture lamp); gate plate (block letter + arrow); downpipe; swan-neck lamp; a 4-3-3 tactics board with runs | 336, 957, 60, 113, 98, 116, 385 |
+| `turnstile` (`gateTurnstile`) | the shared turnstile in club paint under a lit hood | 156 |
+| shared rows: `tree`, `lamp`, `bikes`, `pot`, `bin`, `bollard` | `treePit`, `plazaLamp`, `bikeRack` (plaza kit), `planter`, `streetBin`, `bollardBell` | see above |
+- A place is a `MatchdayDef`: `rows` of `[kit, x, z, yaw, a, b]`, hung `lines`, `floor` (+ `low` for a lower surface: the bowl's apron) and ONE
+  `density` (0 to 1; `MATCHDAY_TIER`: .15 the identity (arch, crest, lamps, wall mural and windows, stalls, legends, totem), .3 flags / trees /
+  teaching boards / wayfinding / plates, .4 posters / first aid / face paint / programme / queue / lines, .6 bikes / bins / pots / bollards /
+  lost balls / pipes / stripes). `&matchday=<n>` overrides it (dev; 0 = bare).
+- Budget levers built in: `MATCHDAY_FAR_FADE` (small pieces shrink away 62 to 86 m out, own batch a chunk) and `MATCHDAY_NO_SHADOW` (flat
+  ground art, pieces flat against the wall, thin rails: painted, out of the shadow pass).
+- Elevation: `put` lifts each kit to the ground at its own spot; the dresser gives signs, glow spots and hung lines the same lift.
+- Landing: a prop whose top is not a floor and is wider than its collider (a tree crown, the arch's truss) carries `noLand` = a narrow
+  strips `[dx, dz, w, d, floor, top]` (a tree: three across its 7.4 m crown) -> `userData.noLanding` -> a roof prop with `noLanding` (world.ts): a parachute / jetpack landing is moved
+  beside it. This is the cause of the 5 comic fall-throughs `LOOK=comic node tests/roof-landing.cjs` reports elsewhere (cafe parasol,
+  Kick-About Sands tree, three Town Square trees): comic kits carry `skipRoofObstacle` (no canopy floor), their colliders cover only the
+  trunk / pole, so a level leaf or cloth face seen from above is landable ground with nothing to stand on. Fixed (Nov 28, harbour agent): `Kit.noLand` on the shared `parasol` and `shadeTree` (so `treePit` too), copied to `userData.noLanding` by the cafe, beach, plaza and harbour dressers; `LOOK=comic node tests/roof-landing.cjs` reports none.
+- Lettering: ONE 1024 x 1024 atlas and material (`MATCH_ATLAS`, `drawMatchdaySigns`, wording in `MATCHDAY_WORDS`), one signs mesh a place:
+  +1 draw call a place, +1 texture. Fixture = the West station posters' own (Drip FC v Summit Goats).
+- Dressed so far: "stadium-approach" (88 rows, 9 lines, 33.0k triangles at density .7 = everything) and "west-steps" (10 rows, 4.7k).
+
+### Harbour kit (`lib/town/comicHarbour.ts`; placed by data with `lib/town/comicHarbourDress.ts`)
+Same contract as the matchday kit (one `put`, painted, seeded, casting batch, 0 draw calls; a prop is a `HarbourProp`: `body`, lit `glow`,
+`spots`, `signs`, `solid`, `noLand`). Harbour paints `HARB` (ferry-line navy and white, signal red, weathered timber, tar, brass); club
+pennants use the matchday `KIT_SETS`. tris from `node tests/comic-harbour.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `bollard`, `cleat` | iron mushroom bollard with a rope looped round it and a coil (3 paints); deck cleat with a rope figure and a coil | 472, 240 |
+| `cargo`, `pots`, `fishbox`, `buoys` | crates + barrels in 3 layouts (stencils `HALF-TIME ORANGES` / `MATCH BALLS`); three netted lobster pots + marker buoy; fish boxes with ice and the catch; four striped buoys in a rack | 808 to 856, 414, 238, 388 |
+| `net` (`netRack(seed,w)`), `davit`, `dinghy` | a net hung to dry (cords as a grid, floats along the top, a bundle below); small crane lifting a crate of balls, winch; an upturned rowing boat on trestles, half repainted | 480, 632, 242 |
+| `kerb` (`kerb(seed,len)`), `planks`, `rose` | timber wheel-guard with tyre fenders on its outer face; replaced boards with nail dots; a compass rose inlaid in the deck with a ball at its heart (flat, walk-through) | 492, 50, 133 |
+| `gull`, `gullOn`, `ring` | a piling with a static gull; a gull on a rail post top; a life ring on a red-and-white post | 256, 108, 336 |
+| `hut` (`harbourHut`) | harbour master: plank walls, red pitched roof, chimney, weathervane, panelled door, lit window, porch light, fascia, tide board on its +x side | 552 |
+| `booth` (`ferryBooth`) | ferry ticket booth: lit hatch on a brass counter, striped awning, fascia, roof flag, the timetable (`KNOW YOUR TIMES`: 2 x 45, half-time, extra time, shoot-out) on its side | 508 |
+| `board` (`matchdayBoard`) | Matchday Ferry departures under a little roof, two hooded lamps (the game's own run: Matchday final, coach's exam, trophy ceremony) | 284 |
+| `lamp` (`harbourLamp(seed,set)`) | striped standard on a chained base, caged ship's lantern on a swan arm, club pennant; lit glass + a pool; 6 pennant sets | 570 |
+| `rail` (`ropeRail(seed,len)`), `trolley` | rope queue rails on brass-capped posts (posts collide); luggage trolley with a seeded pile of cases | 468 (6 m), 264 |
+| `anchor`, `bell`, `diving`, `name` | anchor on a plinth (plaque: the holding midfielder); ship's bell (plaque: full time); `NO DIVING (that's a foul!)` (faking a foul = a yellow card); place-name board (`THE BOARDWALK` / `THE EAST JETTY`) with a rope trim and a ring | 368, 168, 24, 424 |
+| `mural` (`seaMural(seed,w)`), `cage` (`kickCage`) | sea-wall mural: sky, sun, clouds, gulls, waves, three of OUR beans going up for a header, a painted goal, `HEAD IT HOME!`; dockside kick-about cage: nets on three sides, mini goal, ball, painted line, name plate | 436 (8 m), 966 |
+| lines: `flags`, `bunting` | signal flags (two-colour code patterns, spell nothing) / the plaza kit's bunting, hung between lamps | ~1,216 a 20 m line |
+| shared rows: `bench`, `bin`, `pot`, `cafe` | `streetBench`, `streetBin`, `planter`, the plaza kit's `cafeSet` (table, chairs, parasol; no-landing strips) | see above |
+- A place is a `HarbourDef`: `rows` of `[kit, x, z, yaw, a, b]`, hung `lines` and ONE `density` (`HARBOUR_TIER`: .15 identity (hut, booth, board,
+  mural, cage, lamps, anchor, bell, name board, compass rose), .3 working kit, .45 fish boxes / trolleys / gulls / benches / kerb / lines, .6 cleats /
+  planks / bins / pots). `&harbour=<n>` overrides it (dev; 0 = bare). `HARBOUR_FAR_FADE` (small pieces) and `HARBOUR_NO_SHADOW` (flat deck
+  pieces, rails, wall art, birds on posts, nets, hung lines) are the budget levers.
+- Lettering: ONE 1024 x 512 atlas (`HARBOUR_ATLAS`, `drawHarbourSigns`, wording in `HARBOUR_WORDS`): +1 draw call a place, +1 texture.
+- Dressed so far: "ferry-dock" (37 rows, 2 lines, 13.2k triangles), "boardwalk" (45 rows, 5 lines, 15.8k), "east-jetty" plaza (12 rows, 1 line, 4.7k).
+- Shipped things the dressing keeps (pinned in `tests/comic-harbour.cjs`): the forecourt path, the diagonal walk and the gangway lane, the beach
+  gate, the boardwalk walk line and west gate, both South station openings, the coin spot, the shipped benches / planters / table / lifebuoys
+  (x 58 and 216 on the rail), the FERRY DOCK sign, the jetty's lighthouse, gashapon, benches and its arrival.
+
+### Park kit (`lib/town/comicPark.ts`; placed by data with `lib/town/comicParkDress.ts`)
+Same contract as the harbour kit (one `put`, painted, seeded, casting batch, 0 draw calls; a prop is a `ParkProp`: `body`, lit `glow`, `spots`,
+`signs`, `solid`, `noLand`). Park paints `PARK` (three leaf tones lit / body / shade, park-railing green, timber, stone, brick, flower colours).
+Rows stand on the lawn (`PARK_LAWN_Y` -0.1); `PARK_ON_WATER` kits (lily pads, swimming ducks, duck house, rushes) stand on the pond (`POND_Y`).
+A row can sit on the pond's bank by bearing: `onBank(kit, deg, out, 'in'|'out'|yaw)` (`out` m past the water's edge; negative = in the water).
+tris from `node tests/comic-park.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `tree` (`parkTree(seed,h,kind)`) | a = 0 round (the shared `shadeTree`), 1 blossom (+ a pink cloud), 2 tall (columnar poplar), 3 willow (dome + two rings of hanging curtains; leans to +z: face it to the water) | 660, 980, 424, ~900 |
+| `shrub`, `hedge` | clipped ball / dome / cone (topiary) / box, a seeded half in flower; a clipped hedge with a scalloped top and a few flowers | 24 to 220, 184 (3 m) |
+| `bed` (`flowerBed(seed,w,d,scheme)`) | timber or stone edging, soil, real flower shapes: tulips, daisies, lavender, sunflowers, mixed, poppies, and a round bed planted as a FOOTBALL (white and violet pompoms in the ball's pattern) | 812 to 1,568 |
+| `reeds`, `lily` | rushes, bulrushes and (seeded) yellow irises at the water's edge; notched lily pads with a water lily (flat, no shadow) | 172 to 260, 264 to 472 |
+| `ptable`, `blanket`, `kite` | picnic table with a checked runner, basket, plates, a jug of orange, cups, a ball; a picnic on a checked blanket (flat); a kite flying 8 m up on its string from a peg | 528, 240 to 300, 128 |
+| `fountain`, `duckhouse`, `ducks` / `swim`, `birdbox` | drinking fountain (WATER BREAK plaque, a kids' step); duck house on a raft with a ramp (DUCK HOUSE); mallards or white ducks on the grass / on the water; bird box on a pole (a seeded bird) | 200, 120, 252, 72 to 98 |
+| `lamp` (`parkLamp`) | fluted iron post, caged lantern (lit glass), scroll arm with a hanging basket of flowers; pool + halo | 476 |
+| `band` (`bandstand`) | octagonal brick plinth with steps, eight posts, lacy frieze, striped roof of stacked frusta, finial + pennant, music stands and a drum, BANDSTAND fascia; lit, no-landing strips, the plinth collides | 956 |
+| `pergola` | a rose arch over a walk (posts at +-span/2 across x: turn it square to the walk), climbing roses, leafy top; only the posts collide | 1,324 |
+| `bugs`, `sundial`, `stones` | bug hotel (logs, bamboo, pine cones, brick; BUG HOTEL plank); sundial (TIME FOR A KICK-ABOUT plaque); stepping stones (flat) | 669 to 942, 402, 168 |
+| boards: `name`, `map`, `rules`, `drill`, `ssg`, `keepy` (`parkBoard(seed,region,w,h,roof,paint,both)`) | any atlas region on two posts, gabled roof or not, lettered both sides: LILY POND PARK; the park map (YOU ARE HERE); POND RULES; CONE DRIBBLE; SMALL-SIDED GAMES; KEEPY-UPPY CIRCLE | 92 |
+| football: `jumpers`, `rebound`, `cones`, `stumps` | jumpers for goalposts (two clothes piles 3.2 m apart, a bag, a bottle, a ball); rebound wall (painted goal + targets, REBOUND WALL plank, worn strip); a zig-zag cone lane with a start line and flag; the keepy-uppy circle of log seats round a worn patch | 124 to 204, 338, 386, 382 |
+| shared: `bench` | `streetBench` (a = kind, b = paint) | see above |
+- A place is a `ParkDef`: `rows` of `[kit, x, z, yaw, a, b]` and ONE `density` (`PARK_TIER`: .15 identity (name board, bandstand, arch, map, rules, lamps,
+  rebound wall, stump circle), .3 trees / beds / boards / tables / duck house / fountain / bug hotel / sundial / cones / jumpers, .45 ducks / kite /
+  blankets / benches / hedges / shrubs / bird boxes / lilies / reeds, .6 stepping stones / swimming ducks). `&park=<n>` overrides it (dev; 0 = bare).
+  `PARK_FAR_FADE` (small pieces) and `PARK_NO_SHADOW` (flat pieces, blades, strings, things on the water) are the budget levers.
+- Lettering: ONE 1024 x 512 atlas (`PARK_ATLAS`, `drawParkSigns`, wording in `PARK_WORDS`): +1 draw call a place, +1 texture. Regions `summit` and
+  `topo` are reserved for Summit Isle.
+- Dressed so far: "lily-pond" (89 rows, 34.7k triangles at density .8; Stadium Park's Lily Pond and its lawns, x -210..-103, z 44..122).
+- Shipped things the dressing keeps (pinned in `tests/comic-park.cjs`): every trail, the ring, the pond walk and stair walk, the pond rim all the way
+  round (it is a walk), the water (swimming, koi, dragonflies), the jetty and the fishing stall, the shipped benches, trees, orchards, lamps, the LILY
+  POND and STADIUM PARK signs, the stair walls, the Island Line (colliders 4.6 m + their size off the rails).
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.

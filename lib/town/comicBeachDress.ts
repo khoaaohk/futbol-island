@@ -21,6 +21,7 @@ import {seedAt,rnd,glowSpot,football,type Kit} from './comicProps';
 import * as B from './comicBeach';
 import {shadeTree} from './comicPlants';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
+import {comicDevFlag} from '../graphics/comicLook';
 import {distanceToShore,onIsland} from './shoreline';
 import {distanceToCayShore,onCay,CAY_LAWN} from './coralCay';
 
@@ -56,11 +57,14 @@ export type BeachDef={id:string;rows:readonly BeachRow[];
  /** shore scatter: n tries in the box; inside `wet` (m from the waterline) nearly every try lands, elsewhere 1 in ~9 */
  scatter?:{box:readonly [number,number,number,number];n:number;wet:readonly [number,number];seed:number};
  /** grass-to-sand edge: a dune patch every `step` m along the line, thinning toward `toward` */
- edge?:{line:readonly (readonly [number,number])[];toward:readonly [number,number];step:number;skip?:(x:number,z:number)=>boolean}};
+ edge?:{line:readonly (readonly [number,number])[];toward:readonly [number,number];step:number;skip?:(x:number,z:number)=>boolean};
+ /** per-place density of the generated kits (1 = as designed): shore scatter tries x scatter, grass-edge patches x edge (step / edge).
+  *  The budget knob (Nov 28 2026): thin here, never by deleting hand rows. */
+ density:{scatter:number;edge:number}};
 
 /** Shore scatter rows: tide-line groups, shells, starfish, seaweed and pebbles clustered along the wet band, sparse on dry sand. */
 export function shoreRows(d:BeachDef):BeachRow[]{const out:BeachRow[]=[],sc=d.scatter;if(!sc)return out;const [x0,z0,x1,z1]=sc.box,taken=d.rows.filter(r=>BEACH_SOLID[r[0]]||r[0]==='pitch'||r[0]==='castle'||r[0]==='towel').map(r=>[r[1],r[2],r[0]==='pitch'?5.5:1.6]);
- for(let i=0;i<sc.n;i++){const x=x0+(x1-x0)*rnd(sc.seed,i*2+1),z=z0+(z1-z0)*rnd(sc.seed,i*2+2);if(!d.land(x,z)||(d.clear&&!d.clear(x,z)))continue;
+ for(let i=0,n=Math.round(sc.n*d.density.scatter);i<n;i++){const x=x0+(x1-x0)*rnd(sc.seed,i*2+1),z=z0+(z1-z0)*rnd(sc.seed,i*2+2);if(!d.land(x,z)||(d.clear&&!d.clear(x,z)))continue;
   const w=d.dist(x,z),wet=w>=sc.wet[0]&&w<=sc.wet[1],k=rnd(sc.seed,i+900);if(w<sc.wet[0]||(!wet&&rnd(sc.seed,i+500)>.11))continue;
   if(taken.some(t=>Math.hypot(t[0]-x,t[1]-z)<t[2])||out.some(r=>Math.hypot(r[1]-x,r[2]-z)<(wet?1.5:3)))continue;
   const kit:BeachKitName=wet?(k<.42?'tide':k<.57?'shell':k<.7?'starfish':k<.84?'seaweed':k<.94?'pebbles':'gull'):(k<.4?'shell':k<.75?'pebbles':'gull');
@@ -69,7 +73,7 @@ export function shoreRows(d:BeachDef):BeachRow[]{const out:BeachRow[]=[],sc=d.sc
 /** Grass-to-sand edge rows: dune patches along a line, turned so they thin out toward the sand. */
 export function edgeRows(d:BeachDef):BeachRow[]{const out:BeachRow[]=[],e=d.edge;if(!e)return out;const yaw=Math.atan2(e.toward[0],e.toward[1]),tl=Math.hypot(e.toward[0],e.toward[1])||1;let carry=0,k=0;
  for(let i=0;i<e.line.length-1;i++){const a=e.line[i],b=e.line[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);let s=carry;
-  for(;s<L;s+=e.step,k++){const j=(rnd(k,7)-.5)*e.step*.4,off=(rnd(k,8)-.3)*.9,x=a[0]+(b[0]-a[0])*(s+j)/L+e.toward[0]/tl*off,z=a[1]+(b[1]-a[1])*(s+j)/L+e.toward[1]/tl*off;
+  for(const step=e.step/d.density.edge;s<L;s+=step,k++){const j=(rnd(k,7)-.5)*step*.4,off=(rnd(k,8)-.3)*.9,x=a[0]+(b[0]-a[0])*(s+j)/L+e.toward[0]/tl*off,z=a[1]+(b[1]-a[1])*(s+j)/L+e.toward[1]/tl*off;
    if(e.skip&&e.skip(x,z))continue;out.push(['patch',+x.toFixed(2),+z.toFixed(2),+(yaw+(rnd(k,9)-.5)*.5).toFixed(2),1.2+rnd(k,10)*.7,4+Math.floor(rnd(k,11)*3)]);}
   carry=s-L;}
  return out;}
@@ -86,7 +90,7 @@ export const BEACH_WORDS={
 /** Nutmeg Cove: the sand in front of the Cafe by the Sea (deck x 700 to 713.8, z -95.5 to -88; the butterfly garden fills
  *  x 689.6 to 697.6, z -98.2 to -85.4, so the cove is the sand south of both, x 690 to 713). */
 const inGarden=(x:number,z:number)=>x>689&&x<698.2&&z>-98.8&&z<-85.1;
-export const NUTMEG_COVE:BeachDef={id:'nutmeg-cove',signs:{name:BEACH_ATLAS.coveName,rules:BEACH_ATLAS.coveRules},dist:distanceToCayShore,land:onCay,
+export const NUTMEG_COVE:BeachDef={id:'nutmeg-cove',density:{scatter:1,edge:1},signs:{name:BEACH_ATLAS.coveName,rules:BEACH_ATLAS.coveRules},dist:distanceToCayShore,land:onCay,
  clear:(x,z)=>!inPoly(CAY_LAWN,x,z)&&!inGarden(x,z)&&!(x>698.2&&z<-87.7)&&!(x<689.5&&z>-86.5),
  rows:[
   ['sign',693.3,-83.1,1.8],
@@ -102,7 +106,7 @@ export const NUTMEG_COVE:BeachDef={id:'nutmeg-cove',signs:{name:BEACH_ATLAS.cove
  edge:{line:[[693.6,-105.5],[694.2,-99.2],[690.4,-98.6],[689.2,-93],[688.2,-88],[682.4,-88.6]],toward:[.75,.66],step:2.3,skip:(x,z)=>inGarden(x,z)||(x<689.5&&z>-87.2)||Math.hypot(x-687.1,z+93.4)<1.5},
 };
 /** Kick-About Sands: North Beach beside North station (track at z ~ -207; everything here is at z <= -212.8). */
-export const KICK_ABOUT_SANDS:BeachDef={id:'kick-about-sands',signs:{name:BEACH_ATLAS.northName,rules:BEACH_ATLAS.northRules},dist:distanceToShore,land:onIsland,
+export const KICK_ABOUT_SANDS:BeachDef={id:'kick-about-sands',density:{scatter:1,edge:1},signs:{name:BEACH_ATLAS.northName,rules:BEACH_ATLAS.northRules},dist:distanceToShore,land:onIsland,
  clear:(x,z)=>z< -213&&Math.hypot(x-60,z+238)>3.5,
  rows:[
   ['sign',5.6,-215.2,.5],['iceStand',19.6,-215.9,P-.25],['surfRack',-7.5,-216.4,P+.2,4],
@@ -141,20 +145,29 @@ export function drawBeachSigns(ctx:CanvasRenderingContext2D){const A=BEACH_ATLAS
  {const [x,y,w,h]=A.plank;ctx.fillStyle='#2f6f70';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#f4cc4c';ctx.lineWidth=4;ctx.strokeRect(x+7,y+7,w-14,h-14);ctx.fillStyle='#fdfaf0';fit(W.plank,w-60,56,sans);ctx.fillText(W.plank,x+w/2,y+h/2+2);}
 }
 
+/** Far fade (lib/graphics/farFade.ts, Nov 28 2026 budget pass): the small kits shrink to nothing 62 to 86 m from the camera, in
+ *  their own batch per chunk. Everything a player reads from afar stays: furniture, trees, lamps, fences, signs, the pitch, the castle. */
+export const FAR_FADE_KITS:ReadonlySet<BeachKitName>=new Set<BeachKitName>(['shell','starfish','pebbles','seaweed','tide','crab','driftwood','gull','prints','drag','patch','grass','plant','towel','ball','kite','football']);
+/** Out of the shadow pass (same budget pass): marks pressed into the sand and things lying flat on it (1 to 3 cm high: their shadow
+ *  is under one shadow-map texel). Still painted and still RECEIVE shadows: a footprint in the parasol's shade stays shaded. */
+export const NO_SHADOW_KITS:ReadonlySet<BeachKitName>=new Set<BeachKitName>(['prints','gull','drag','seaweed','starfish']);
+/** Dev-only measuring classes (`&dev_split=1`: each class its own batch so budget.cjs can hide it in place). */
+const DEV_CLASS:Partial<Record<BeachKitName,string>>={shell:'small',starfish:'small',pebbles:'small',seaweed:'small',tide:'small',crab:'small',driftwood:'small',gull:'flat',prints:'flat',drag:'flat',pitch:'flat',patch:'edge',grass:'edge',plant:'edge',tree:'tree',towel:'mid',ball:'mid',kite:'mid',castle:'mid',football:'mid'};
 /** Dress one beach from its definition. Returns the counts (tests, the cost table). */
-export function dressBeach(t:BeachTools,d:BeachDef,sign:{material:T.Material}|null){const rows=[...d.rows,...shoreRows(d),...edgeRows(d)],quads:T.BufferGeometry[]=[];let triangles=0,pieces=0;
- const place=(k:Kit,x:number,y:number,z:number,ry=0,rx=0)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(rx,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;triangles+=k.triangles;pieces++;return m;};
+export function dressBeach(t:BeachTools,d:BeachDef,sign:{material:T.Material}|null){const rows=[...(comicDevFlag('rows')==='0'?[]:d.rows),...(comicDevFlag('scatter')==='0'?[]:shoreRows(d)),...(comicDevFlag('edge')==='0'?[]:edgeRows(d))],quads:T.BufferGeometry[]=[];let triangles=0,pieces=0;
+ const split=comicDevFlag('split')==='1',noFade=comicDevFlag('fade')==='0'||comicDevFlag('budget')==='0',noFlat=comicDevFlag('budget')==='0';let cls='',fade=false,flat=false;
+ const place=(k:Kit,x:number,y:number,z:number,ry=0,rx=0)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);if(split)m.userData.batchCell=`${Math.floor(x/50)}:${Math.floor(z/50)}:dress-${cls}`;if(fade&&!noFade)m.userData.farFade=true;if(flat&&!noFlat){m.castShadow=false;m.userData.paintNoShadow=true;}m.rotation.set(rx,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;if(k.noLand)m.userData.noLanding=k.noLand;triangles+=k.triangles;pieces++;return m;};
  const solid=(x:number,z:number,w:number,dd:number,yaw:number)=>{const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw));t.obstacles.push({x,z,w:w*c+dd*s,d:w*s+dd*c});};
  const quad=(r:readonly number[],w:number,h:number,x:number,y:number,z:number,yaw:number,out:number)=>{const g=new T.PlaneGeometry(w,h),uv=g.getAttribute('uv') as T.BufferAttribute,A=BEACH_ATLAS;
   for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
   quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x+Math.sin(yaw)*out,y,z+Math.cos(yaw)*out),new T.Quaternion().setFromEuler(new T.Euler(0,yaw,0)),new T.Vector3(1,1,1))));};
- for(const [kit,x,z,yaw=0,a,b,tilt=0] of rows){const s=seedAt(x,z);place(BEACH_KITS[kit](s,a,b),x,0,z,yaw,tilt);
+ for(const [kit,x,z,yaw=0,a,b,tilt=0] of rows){const s=seedAt(x,z);cls=DEV_CLASS[kit]??'big';fade=FAR_FADE_KITS.has(kit);flat=NO_SHADOW_KITS.has(kit);place(BEACH_KITS[kit](s,a,b),x,0,z,yaw,tilt);
   const box=BEACH_SOLID[kit];if(box)solid(x,z,box[0],box[1],yaw);
   if(kit==='sign'){const S=B.BEACH_SIGN;for(const side of [0,P]){quad(d.signs.name,S.name.w,S.name.h,x,S.name.y,z,yaw+side,S.z);quad(d.signs.rules,S.rules.w-.06,S.rules.h-.06,x,S.rules.y,z,yaw+side,S.z);}}
   else if(kit==='iceStand'){const I=B.ICE_STAND.panel;quad(BEACH_ATLAS.ice,I.w,I.h,x,I.y,z,yaw,I.z+.006);}
   else if(kit==='lifeguard'){const L=B.LIFEGUARD.plank;quad(BEACH_ATLAS.plank,L.w,L.h,x,L.y,z,yaw,L.z-.004);}}
- for(const line of d.fences??[]){const [ox,oz]=line[0];place(B.ropeFence(seedAt(ox,oz),line.map(([x,z])=>[x-ox,z-oz] as const)),ox,0,oz);for(const [x,z] of line)t.obstacles.push({x,z,w:.26,d:.26});}
- for(const [kind,x,z,yaw=0] of d.lamps??[]){const L=B.beachLantern(seedAt(x,z),kind);place(L.body,x,0,z,yaw);t.lit(place(L.glow,x,0,z,yaw),1+DUSK_LIT,true);
+ cls='fence';fade=false;flat=false;for(const line of d.fences??[]){const [ox,oz]=line[0];place(B.ropeFence(seedAt(ox,oz),line.map(([x,z])=>[x-ox,z-oz] as const)),ox,0,oz);for(const [x,z] of line)t.obstacles.push({x,z,w:.26,d:.26});}
+ cls='lamp';fade=false;flat=false;for(const [kind,x,z,yaw=0] of d.lamps??[]){const L=B.beachLantern(seedAt(x,z),kind);place(L.body,x,0,z,yaw);t.lit(place(L.glow,x,0,z,yaw),1+DUSK_LIT,true);
   const off=kind==='post'?.58:0;glowSpot(x+Math.cos(yaw)*off,L.y,z-Math.sin(yaw)*off,.03,L.r,L.halo);if(kind!=='jar')t.obstacles.push({x,z,w:.24,d:.24});}
  let signs:Mesh|null=null;
  if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-beach-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}

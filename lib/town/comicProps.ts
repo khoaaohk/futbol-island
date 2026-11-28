@@ -19,7 +19,9 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export type GlowSpot={x:number;y:number;z:number;floor:number;r:number;halo?:number};
 export const COMIC_GLOW_SPOTS:GlowSpot[]=[];
 export function glowSpot(x:number,y:number,z:number,floor:number,r=3,halo=0){COMIC_GLOW_SPOTS.push({x,y,z,floor,r,halo});}
-export type Kit={geometry:T.BufferGeometry;tint:Float32Array;triangles:number};
+/** `noLand`: no parachute / jetpack landing on it, narrow strips [dx, dz, w, d, floor, top] around its origin in WORLD axes (a crown or a cloth that is
+ *  not a floor; the place copies them to `userData.noLanding`, world.ts makes them no-landing roof props). Keep them symmetric (yaw is not applied). */
+export type Kit={geometry:T.BufferGeometry;tint:Float32Array;triangles:number;noLand?:number[][]};
 export type P3=readonly [number,number,number];
 type Col=string|((x:number,y:number,z:number)=>string);
 const _c=new T.Color(),_m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3(),_d=new T.Vector3(),_one=new T.Vector3(1,1,1),UP=new T.Vector3(0,1,0);
@@ -106,7 +108,7 @@ const PARASOLS=[[K.orange,K.cream,'rings'],[K.teal,K.cream,'sectors'],[K.cream,K
 /** A café parasol: pole, weighted foot, a shallow striped canopy (rings or sectors) with ribs and a scalloped valance. ~260 triangles. */
 export function parasol(seed:number,r=1.45,h=2.45):Kit{const b=kb(),[c1,c2,mode]=pick(PARASOLS,seed,1),rise=.42,top=h+rise;
  b.cyl(.022,.022,top+.06,K.cream,0,(top+.06)/2,0,6).cyl(.2,.24,.07,K.stone,0,.035,0,10).cyl(.03,.03,.2,K.metal,0,.17,0,6);
- return parasolCanopy(b,r,h,c1,c2,mode,rise).done();}
+ const k=parasolCanopy(b,r,h,c1,c2,mode,rise).done();k.noLand=[-.5,.5].map(dz=>[0,dz*r,2*r+.3,.5,h-.4,top+.3]);return k;}
 /** The parasol's canopy on its own (the café parasol's, shared so every parasol on the island has the same sound cloth): a shallow
  *  cone of two paints in `rings` or `sectors`, a pale underside, a striped valance, ribs and a finial. h = the canopy's rim height. */
 export function parasolCanopy(b:KitBuilder,r:number,h:number,c1:string,c2:string,mode:'rings'|'sectors',rise=.42,n=8){const top=h+rise;

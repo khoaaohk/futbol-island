@@ -1,0 +1,182 @@
+/**
+ * Park dressing for the comic look (Nov 28 2026): Stadium Park's LILY POND and the lawns round it, dressed BY DATA with the park kit
+ * (comicPark.ts) plus shared kits (benches). Only built with `?look=comic` (world.ts calls dressParksComic); the shipped look's park
+ * is untouched, and so are its trails, the pond, its rim, water, swimming, koi, dragonflies, lily pads, reeds, rocks, the jetty, the
+ * fishing stall, the two benches, the LILY POND and STADIUM PARK signs, the trees and orchards (kicks rustle them), the lamps, the
+ * pond stair and every collider. Everything is kits `put` into the chunk paint batches (0 draw calls) except ONE signs mesh a place
+ * (one 1024 x 512 atlas and one material for all): +1 draw call a place, +1 texture.
+ *
+ * Lily Pond Park (pond centre -150, 89): the east entrance (the LILY POND PARK board, a rose arch over the pond walk, the park map,
+ * a drinking fountain, a flower bed planted as a football, clipped hedges and beds); the kick-about lawn north of the walk (jumpers
+ * for goalposts, a rebound wall, a cone dribbling lane with its drill board, the small-sided games board); the bandstand under the
+ * terrace wall north of the pond (a poplar, beds, benches); the picnic lawn by the pond stair (the keepy-uppy stump circle and its
+ * board, picnic tables, a kite, the bug hotel, a sundial, bird boxes); the west bank (a weeping willow over the water, the duck house,
+ * ducks); the sandy south shore (POND RULES, picnics on the grass); round the water: rushes and irises, water lilies, park lamps.
+ *
+ * To dress another park: add a ParkDef (rows of `[kit, x, z, yaw, a, b]`) and it is built.
+ */
+import * as T from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {seedAt,glowSpot,streetBench,type Kit,type BenchKind} from './comicProps';
+import * as K from './comicPark';
+import {DUSK_LIT} from '../graphics/machineNightGlow';
+import {elevBuild,regionLift} from './elevation';
+import {pondEdge,PARK_POND,POND_Y} from './westParkLayout';
+import type {BeachTools} from './comicBeachDress';
+
+const P=Math.PI,C=K.PARK;
+type Prop=K.ParkProp;
+const BENCHES:readonly BenchKind[]=['slatted','backless','scroll','log'];
+const TREES:readonly K.TreeKind[]=['round','blossom','tall','willow'];
+const SHRUBS:readonly K.ShrubShape[]=['ball','dome','cone','box'];
+const BEDS:readonly K.BedScheme[]=['tulips','daisies','lavender','sunflowers','mixed','poppies','ball'];
+/** The kits a row can name. a, b = the kit's own two numbers; leave them out for the seeded default. */
+export const PARK_KITS={
+ // trees and planting: tree a = kind (0 round, 1 blossom, 2 tall, 3 willow), b = height; shrub a = shape; bed a = scheme, b = width
+ tree:(s:number,a?:number,b?:number)=>K.parkTree(s,b??5,TREES[(a??0)%4]),shrub:(s:number,a?:number,b?:number)=>K.shrub(s,SHRUBS[(a??0)%4],b??1),hedge:(s:number,a?:number)=>K.hedge(s,a??3),
+ bed:(s:number,a?:number,b?:number)=>{const sc=BEDS[(a??4)%7];return K.flowerBed(s,b??(sc==='ball'?2.2:2.4),sc==='ball'?b??2.2:1.1,sc);},
+ reeds:(s:number,a?:number)=>K.reeds(s,a??1),lily:(s:number,a?:number)=>K.lilyPads(s,a??4),
+ // furniture
+ ptable:(s:number)=>K.picnicTable(s),blanket:(s:number)=>K.picnicSet(s),kite:(s:number,a?:number)=>K.kite(s,a??8),fountain:(s:number)=>K.drinkFountain(s),
+ duckhouse:(s:number)=>K.duckHouse(s),ducks:(s:number,a?:number)=>K.ducks(s,a??3,false),swim:(s:number,a?:number)=>K.ducks(s,a??3,true),birdbox:(s:number,a?:number)=>K.birdBox(s,a??2.4),
+ lamp:(s:number)=>K.parkLamp(s),band:(s:number)=>K.bandstand(s,2.8),pergola:(s:number,a?:number)=>K.pergola(s,a??5.6),bugs:(s:number)=>K.bugHotel(s),sundial:(s:number)=>K.sundial(s),
+ stones:(s:number,a?:number,b?:number)=>K.steppingStones(s,a??6,b??5),
+ // boards
+ name:(s:number)=>K.parkBoard(s,'name',2.6,.5,true,C.iron),map:(s:number)=>K.parkBoard(s,'map',1.2,1.2,true,C.iron),rules:(s:number)=>K.parkBoard(s,'rules',1.1,1.1,true,C.navy),
+ drill:(s:number)=>K.parkBoard(s,'drill',1.2,.75,false,C.woodD),ssg:(s:number)=>K.parkBoard(s,'ssg',1.2,.75,true,C.teal),keepy:(s:number)=>K.parkBoard(s,'keepy',1.2,.75,false,C.woodD),
+ // football
+ jumpers:(s:number,a?:number)=>K.jumpers(s,a??3.2),rebound:(s:number)=>K.reboundWall(s),cones:(s:number,a?:number,b?:number)=>K.coneCourse(s,a??6,b??7),stumps:(s:number)=>K.stumpCircle(s),
+ // shared: bench a = kind, b = paint
+ bench:(_s:number,a?:number,b?:number):Prop=>({body:streetBench(BENCHES[(a??0)%4],{paint:[C.wood,C.iron,C.cream,C.teal][(b??0)%4],iron:C.ironD}),solid:[[0,0,1.8,.6]]}),
+} as const;
+export type ParkKitName=keyof typeof PARK_KITS;
+/** [kit, x, z, yaw, a, b]: yaw turns the kit's front (+z) toward (sin yaw, cos yaw). */
+export type ParkRow=readonly [kit:ParkKitName,x:number,z:number,yaw?:number,a?:number,b?:number];
+/** Density tiers (0 = bare, 1 = everything): the identity first (name board, bandstand, arch, map, rules, willow, lamps, football). */
+export const PARK_TIER:Record<ParkKitName,number>={name:.15,band:.15,pergola:.15,map:.15,rules:.15,lamp:.15,rebound:.15,stumps:.15,jumpers:.3,
+ tree:.3,cones:.3,drill:.3,ssg:.3,keepy:.3,duckhouse:.3,fountain:.3,bugs:.3,sundial:.3,ptable:.3,bed:.3,
+ ducks:.45,kite:.45,blanket:.45,bench:.45,hedge:.45,shrub:.45,birdbox:.45,lily:.45,reeds:.45,stones:.6,swim:.6};
+/** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
+export const PARK_FAR_FADE:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['ducks','swim','blanket','cones','jumpers','stones','birdbox','lily','reeds','fountain','sundial','shrub','kite']);
+/** Out of the shadow pass: flat pieces (pads, stones, blankets), thin blades and strings, things sitting on the water. */
+export const PARK_NO_SHADOW:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['lily','stones','blanket','kite','reeds','swim','jumpers','cones','duckhouse']);
+/** Kits that stand on the pond's water (POND_Y), not on the lawn. */
+export const PARK_ON_WATER:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['lily','swim','duckhouse','reeds']);
+/** The lawn's top (westPark.ts: the lawn lies at -0.112); kits stand a centimetre into it. */
+export const PARK_LAWN_Y=-.1;
+export type ParkDef={id:string;
+ /** 0..1, see PARK_TIER (dev: `&park=<n>` overrides it for every place; 0 = bare) */
+ density:number;
+ /** the dressed rectangle (tests: every row inside it) */
+ box:readonly [minX:number,maxX:number,minZ:number,maxZ:number];
+ rows:readonly ParkRow[]};
+
+/** Our own wording (tests pin it): every board teaches a bit of football, or how to enjoy the pond. */
+export const PARK_WORDS={
+ name:'LILY POND PARK',walk:'TO THE STADIUM',
+ map:{head:'YOU ARE HERE',labels:['STADIUM','LILY POND','BANDSTAND','KICK-ABOUT','PICNIC LAWN','BEACH']},
+ rules:{head:'POND RULES',lines:['Swim near the bank','Ducks have right of way','Leave the lilies be','Ball in the water? Wade, don\'t dive','Fish are friends, not footballs']},
+ drill:{head:'CONE DRIBBLE',lines:['Little touches, both feet','Inside, outside, inside','Eyes up between cones','Back again: weaker foot!']},
+ ssg:{head:'SMALL-SIDED GAMES',lines:['3 v 3, jumpers for posts','First to 3 goals wins','Everyone touches it','Winners stay on']},
+ keepy:{head:'KEEPY-UPPY CIRCLE',lines:['Laces, thigh, head','Soft touches, ball low','Beat your best:','10 · 25 · 50!']},
+ rebound:'REBOUND WALL · PASS · CONTROL · PASS',bugs:'BUG HOTEL',duck:'DUCK HOUSE',band:'BANDSTAND',water:'WATER BREAK',sundial:'TIME FOR A KICK-ABOUT',
+} as const;
+
+/** A point on the pond's bank: `out` m out from the water's edge at `deg` (the pondEdge angle; negative out = in the water). */
+const bank=(deg:number,out:number):[number,number]=>{const e=pondEdge(deg*P/180,out);return [+e.x.toFixed(2),+e.z.toFixed(2)];};
+/** The yaw that turns a kit's front away from the pond's centre (faceIn: toward it). */
+const faceOut=(x:number,z:number)=>+Math.atan2(x-PARK_POND.x,z-PARK_POND.z).toFixed(3),faceIn=(x:number,z:number)=>+Math.atan2(PARK_POND.x-x,PARK_POND.z-z).toFixed(3);
+const onBank=(kit:ParkKitName,deg:number,out:number,turn:'in'|'out'|number=0,a?:number,b?:number):ParkRow=>{const [x,z]=bank(deg,out);
+ return [kit,x,z,turn==='in'?faceIn(x,z):turn==='out'?faceOut(x,z):turn,a,b];};
+
+/** Lily Pond Park: the pond and the lawns round it, x -210..-104, z 45..122. Kept clear: the trails, the pond walk and the rim (a walk),
+ *  the pond stair and its walk, the jetty and the fishing stall, the shipped benches, trees, lamps and signs, the Island Line (south). */
+export const LILY_POND:ParkDef={id:'lily-pond',density:.8,box:[-210,-103,44,122],
+ rows:[
+  // --- the east entrance off the south-east trail
+  ['name',-106.6,91.4,P/2],['pergola',-108,84.7,1.753,6],['map',-106.6,78,P/2],['fountain',-109.4,91.2],['bed',-111,96.2,0,6,2.2],
+  ['hedge',-107,94.9,P/2,2.4],['bed',-112.6,80.6,0,0],
+  ['hedge',-105.1,81.2,0,2.2],['hedge',-105.1,87.6,0,2.2],['tree',-112.2,94.6,0,1,4.6],
+  // --- the kick-about lawn north of the walk
+  ['jumpers',-113.6,61.6,0],['jumpers',-113.6,76.4,P],['rebound',-108.4,68.8,-P/2],['cones',-119.2,69.4,0,6,6.4],['drill',-119.2,64.6,0],['ssg',-109.2,75.6,-.5],
+  ['bench',-110.6,58.6,0,0,1],['lamp',-121.4,61.4],['birdbox',-117.4,58.2,0,2.4],['shrub',-107.8,61.4,0,1],['blanket',-110.6,63.4,.3],
+  // --- the bandstand under the terrace wall
+  ['band',-137.4,54.4,.2],['tree',-131.6,49.2,0,2,6.5],['bench',-142.6,57.6,2.2,2,0],['bench',-132,59.4,-2.5,2,0],['lamp',-129.6,58.6],
+  // --- the picnic lawn by the pond stair
+  ['stumps',-195.6,68.6],['keepy',-195.6,65,0],['ptable',-201.2,73,.3],['ptable',-189.8,66.4,-.2],['kite',-200.4,67.4],['bugs',-200.2,77.4,P/2],
+  ['sundial',-189.6,72],['birdbox',-193.6,75.6,0,2.6],['tree',-199.8,64.9,0,1,5.2],['bed',-191.6,64.9,0,2,2],
+  ['blanket',-191.4,69.6,1.2],['shrub',-198.2,74.6,0,1],['bed',-195.6,73.4,0,3,2.2],
+  // --- the west bank: the willow, the duck house, ducks
+  onBank('tree',165,4.6,'in',3,6.6),onBank('duckhouse',174,-2.4,'out'),onBank('ducks',180,3.4,0,3),onBank('swim',158,-5,0,4),onBank('lamp',200,3.2),onBank('lamp',130,3.2),
+  onBank('birdbox',185,6.4,0,2.6),
+  // --- the sandy south shore and the south-east verge
+  onBank('rules',74,3.4,'in'),onBank('blanket',98,4.2,.4),onBank('blanket',110,4.4,-.3),onBank('tree',48,4.6,0,1,5),onBank('lamp',20,3.2),onBank('swim',60,-6,0,3),
+  // --- the verge round the rim (out 4.2 m): beds and hedges along the bank, shrubs, benches looking over the water
+  ...([[28,'bed',0],[44,'shrub',1],[58,'hedge',3],[66,'shrub',2],[84,'bench',2],[90,'bed',5],[104,'shrub',0],[118,'bench',2],[124,'hedge',3],[138,'bed',1],[192,'shrub',2],
+   [222,'bed',2],[230,'shrub',0],[268,'lamp',0],[318,'bed',4],[326,'shrub',3]] as const).map(([d,k,a])=>
+   onBank(k,d,k==='bench'?3.6:k==='lamp'?3.2:4.4,k==='bench'?'in':'out',a,k==='bench'?(d>200?2:3):undefined)),
+  // --- round the water: rushes and irises, water lilies
+  ...[15,22,46,128,165,178,190,206,216,232,242,262,312,328,343].map(d=>onBank('reeds',d,-.7,0,1.3)),
+  ...[30,140,200,252,330,100].map(d=>onBank('lily',d,-4)),
+ ]};
+export const COMIC_PARKS:readonly ParkDef[]=[LILY_POND];
+
+/** Draws the park signs atlas (our own wording; the boards teach). Canvas calls kept to the plain 2D set. */
+export function drawParkSigns(ctx:CanvasRenderingContext2D){const A=K.PARK_ATLAS,W=PARK_WORDS,GREEN=C.iron,CREAM='#fdfaf0',GOLD='#f4cc4c',INK='#2c2433',RED='#cf4a3e',BLUE='#4d9fd0',LEAF='#6fae5e';
+ const sans=(s:number)=>`800 ${s}px "Trebuchet MS", "Avenir Next", system-ui, sans-serif`,ital=(s:number)=>`italic 900 ${s}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+ const fit=(t:string,max:number,size:number,font:(s:number)=>string)=>{let s=size;ctx.font=font(s);while(s>8&&ctx.measureText(t).width>max){s-=1;ctx.font=font(s);}return s;};
+ const text=(t:string,x:number,y:number,max:number,size:number,col:string,font=sans)=>{ctx.fillStyle=col;fit(t,max,size,font);ctx.fillText(t,x,y);};
+ const ground=(r:readonly number[],col:string,rim?:string)=>{const [x,y,w,h]=r;ctx.fillStyle=col;ctx.fillRect(x,y,w,h);if(rim){ctx.strokeStyle=rim;ctx.lineWidth=4;ctx.strokeRect(x+6,y+6,w-12,h-12);}};
+ const ball=(cx:number,cy:number,r:number)=>{ctx.fillStyle=CREAM;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();ctx.fillStyle=INK;for(let i=0;i<5;i++){const q=i*1.2566-1.5708;ctx.beginPath();ctx.arc(cx+Math.cos(q)*r*.62,cy+Math.sin(q)*r*.62,r*.2,0,7);ctx.fill();}ctx.beginPath();ctx.arc(cx,cy,r*.25,0,7);ctx.fill();};
+ const lily=(cx:number,cy:number,r:number)=>{ctx.fillStyle=LEAF;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,.4,2*Math.PI-.4);ctx.closePath();ctx.fill();ctx.fillStyle='#f3a6c4';for(let i=0;i<6;i++){const q=i*1.047;ctx.beginPath();ctx.ellipse(cx+Math.cos(q)*r*.35,cy+Math.sin(q)*r*.35,r*.3,r*.14,q,0,7);ctx.fill();}};
+ const listBoard=(r:readonly number[],o:{head:string;lines:readonly string[]},bg:string,ink:string,accent:string)=>{const [x,y,w,h]=r;ground(r,bg,accent);text(o.head,x+w/2,y+30,w-30,24,accent,ital);
+  ctx.fillStyle=accent;ctx.fillRect(x+22,y+48,w-44,3);o.lines.forEach((l,i)=>{const yy=y+70+i*((h-84)/o.lines.length);ctx.fillStyle=accent;ctx.beginPath();ctx.arc(x+26,yy,4,0,7);ctx.fill();ctx.textAlign='left';text(l,x+36,yy,w-50,16,ink);ctx.textAlign='center';});};
+ ctx.clearRect(0,0,A.w,A.h);ctx.textAlign='center';ctx.textBaseline='middle';
+ {const [x,y,w,h]=A.name;ground(A.name,GREEN,GOLD);text(W.name,x+w/2,y+h/2+2,w-150,52,CREAM,ital);lily(x+44,y+h/2,24);lily(x+w-44,y+h/2,24);}
+ {const [x,y,w,h]=A.map;ground(A.map,'#e9e2c8',GREEN);const X=(u:number)=>x+u*w,Y=(v:number)=>y+v*h;
+  ctx.fillStyle='#bfe0a0';ctx.fillRect(x+10,y+40,w-20,h-70);ctx.fillStyle='#f0dfae';ctx.fillRect(x+10,Y(.86),w-20,h*.14-10);// lawn, beach
+  ctx.strokeStyle='#d8c08a';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(X(.92),Y(.15));ctx.lineTo(X(.9),Y(.86));ctx.moveTo(X(.9),Y(.5));ctx.lineTo(X(.62),Y(.53));ctx.stroke();
+  ctx.fillStyle='#c9c3d6';ctx.beginPath();ctx.ellipse(X(.22),Y(.22),w*.2,h*.14,0,0,7);ctx.fill();ctx.fillStyle='#7fbf6a';ctx.beginPath();ctx.ellipse(X(.22),Y(.22),w*.11,h*.07,0,0,7);ctx.fill();
+  ctx.fillStyle=BLUE;ctx.beginPath();ctx.ellipse(X(.45),Y(.55),w*.17,h*.14,0,0,7);ctx.fill();
+  const tag=(t:string,u:number,v:number,col=INK)=>text(t,X(u),Y(v),w*.42,12,col);
+  tag(W.map.labels[0],.22,.22);tag(W.map.labels[1],.45,.55,CREAM);tag(W.map.labels[2],.55,.33);tag(W.map.labels[3],.76,.38);tag(W.map.labels[4],.18,.45);tag(W.map.labels[5],.5,.92);
+  ctx.fillStyle=RED;ctx.beginPath();ctx.arc(X(.86),Y(.53),8,0,7);ctx.fill();text(W.map.head,x+w/2,y+22,w-30,20,GREEN,ital);}
+ listBoard(A.rules,W.rules,CREAM,INK,'#27446a');
+ listBoard(A.drill,W.drill,'#2e3b36',CREAM,GOLD);
+ listBoard(A.ssg,W.ssg,CREAM,INK,C.teal);
+ listBoard(A.keepy,W.keepy,'#2e3b36',CREAM,GOLD);
+ {const [x,y,w,h]=A.rebound;ground(A.rebound,CREAM);text(W.rebound,x+w/2,y+h/2+1,w-24,26,'#27446a',ital);void h;}
+ for(const [r,t,bg,ink] of [[A.bugs,W.bugs,'#7c6650',CREAM],[A.duck,W.duck,CREAM,'#27446a'],[A.band,W.band,'#a93a31',CREAM],[A.water,W.water,'#27446a',CREAM],[A.walk,W.walk,GREEN,CREAM]] as const){
+  const [x,y,w,h]=r;ground(r,bg);text(t,x+w/2,y+h/2+1,w-22,h*.6,ink,sans);}
+ {const [x,y,w,h]=A.sundial;ground(A.sundial,'#c9a94a');text(W.sundial,x+w/2,y+h/2,w-20,22,INK,ital);ball(x+18,y+h/2,10);void h;}
+}
+
+export const parkProp=(row:ParkRow):Prop=>{const [kit,x,z,,a,b]=row;return PARK_KITS[kit](seedAt(x,z),a,b);};
+
+/** Dress one place from its definition. Returns the counts and its colliders (tests, the cost table). */
+export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[];let triangles=0,pieces=0,spots=0,rows=0;
+ const solids:{x:number;z:number;w:number;d:number}[]=[];
+ const lift=(x:number,z:number)=>elevBuild.active?regionLift(x,z):0;
+ const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;
+  if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
+ const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
+  const body=place(p.body,x,y,z,yaw,fade,flat);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
+  if(p.noLand)body.userData.noLanding=p.noLand.map(([dx,dz,w,dd,f0,f1])=>{const [ox,oz]=at(dx,dz);return [ox-x,oz-z,w*Math.abs(c)+dd*Math.abs(s),w*Math.abs(s)+dd*Math.abs(c),f0,f1];});
+  for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz),o={x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)};t.obstacles.push(o);solids.push(o);}
+  for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,up+y+.03,g.r,g.halo??0);spots++;}
+  for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=K.PARK_ATLAS[q.r],A=K.PARK_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
+   for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
+   quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
+ for(const row of d.rows)if(PARK_TIER[row[0]]<=density){rows++;drop(parkProp(row),row[1],PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0]));}
+ let signs:T.Mesh|null=null;
+ if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-park-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
+ return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
+
+/** Every park place (world.ts, comic look only). One atlas texture and one material for all the lettering. */
+export function dressParksComic(t:BeachTools,places:readonly ParkDef[]=COMIC_PARKS){let sign:{material:T.Material}|null=null;
+ let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('park');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
+ if(density===0)return [];
+ if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=K.PARK_ATLAS.w;canvas.height=K.PARK_ATLAS.h;const ctx=canvas.getContext('2d');
+  if(ctx){drawParkSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
+   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-park-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
+ return places.map(d=>dressPark(t,d,sign,density??d.density));}
