@@ -46,7 +46,7 @@ ok('comic budgets: ground, sea and sky cost less per pixel than the shipped prog
  const rows=[];
  for(const kind of ['sand','beach','land']){const c=ground(G,kind,chunks).cost,a=live[kind];rows.push(`ground.${kind} live ${a.alu}/${a.tex} -> comic ${c.alu}/${c.tex} (painted sand)`);assert(c.alu<=a.alu+32&&c.tex<=a.tex,`${kind}: comic sand ${c.alu}/${c.tex} vs live ${a.alu}/${a.tex}`);}
  // painted grass / roads / pavements (comicGround.ts, Nov 28 2026): at or under the SHIPPED program per pixel, same texture reads (this file compiles the grade-2 multiply too: the default grade is 3 ALU under these)
- const PAINTED={grass:436,path:395,asphalt:341};
+ const PAINTED={grass:436,path:395,asphalt:361};
  for(const kind of ['grass','path','asphalt']){const c=ground(G,kind,chunks).cost,a=live[kind];rows.push(`ground.${kind} live ${a.alu}/${a.tex} -> comic ${c.alu}/${c.tex} (painted)`);assert(c.alu<=a.alu,`${kind}: comic ALU ${c.alu} is over the shipped ${a.alu}`);assert(c.alu<=PAINTED[kind],`${kind}: comic ALU ${c.alu} is over its pinned ${PAINTED[kind]}`);assert(c.tex<=a.tex,`${kind}: texture reads ${c.tex} vs ${a.tex}`);}
  const o=ocean(W,chunks);rows.push(`ocean draft (&sea=comic; rejected by the owner, the look ships the live water) live ${live.ocean.alu}/${live.ocean.tex} -> comic ${o.cost.alu}/${o.cost.tex}`);
  assert(/painted streaks/.test(o.source)&&!/float wp=sin\(vWaterXZ\.x\*\.024/.test(o.source),'the comic sea block replaced the live one');
@@ -66,7 +66,7 @@ ok('comic ground paint: one small tile per surface bound in place of the detail 
  assert.equal(g.uniforms.uGroundTile.value.name,'comic-ground-grass');assert.equal(tr.uniforms.uGroundTile,g.uniforms.uGroundTile,'the trail verge reads the lawn\'s tile: it continues the lawn');assert.equal(a.uniforms.uGroundTile.value.name,'comic-ground-road');assert.equal(p.uniforms.uGroundTile.value.name,'comic-ground-paving');
  assert.equal(sd.uniforms.uGroundTile.value.name,'ground-detail-tile','sand keeps the shared tile (its ripples)');assert.equal(g.uniforms.uGroundTile.value.generateMipmaps,true);assert.equal(CG.comicTileAniso(),1,'no anisotropy unless the page asks (phones: 1)');
  const pre=k=>P.preprocess(P.patched(T,G.applyGroundTint(new T.MeshStandardMaterial({roughness:.9}),k),'physical','ACESFilmicToneMapping',chunks).source,P.PHONE_DEFINES);
- const ga=pre('asphalt');assert(!/groundMottle\(vGT\.xz\)/.test(ga.slice(ga.indexOf('float gWet'))),'the comic road pays for no mottle');assert(/dot\(gt\.rgb-\.5,vec3\(/.test(ga)&&/dot\(gt\.rgb-\.5,vec3\(/.test(pre('path')),'road and paving: one scalar sum');
+ const ga=pre('asphalt');assert(!/groundMottle\(vGT\.xz\)/.test(ga.slice(ga.indexOf('float gWet')))&&/clamp\(sin\(vGT\.x\*/.test(ga),'the comic road pays for no mottle: its broad fields are one warped sine cut flat');assert(/dot\(gt\.rgb-\.5,vec3\(/.test(ga)&&/dot\(gt\.rgb-\.5,vec3\(/.test(pre('path')),'road and paving: one scalar sum');
  const gg=pre('grass');assert(/vec3 cg=1\.\+/.test(gg)&&!/float gd=/.test(gg)&&!/mat2\(\.83/.test(gg),'grass: the painted tone replaces the shipped detail and its rotated UV');assert(/clamp\(er\+1\.,0\.,1\.\)/.test(gg),'the edge has its darker lip');
  assert(!/sf=abs\(fract\(sp\)-\.5\)/.test(pre('path')),'paving: no analytic slab joints under the look (they are in the tile)');});
 // The sea redesign (&sea=comic2) and the depth softness in the composite pass (rollout Nov 27 night).

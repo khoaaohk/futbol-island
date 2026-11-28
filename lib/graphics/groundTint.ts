@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {comicOn,COMIC_GROUND_MARK} from './comicLook';
-import {comicGroundTile,comicTileUv,comicGrassToneGlsl,comicFlatGlsl,COMIC_GRASS,COMIC_TRAIL,COMIC_TILE_BIAS} from './comicGround';
+import {comicGroundTile,comicTileUv,comicGrassToneGlsl,comicFlatGlsl,COMIC_GRASS,COMIC_TRAIL,comicTileBias} from './comicGround';
 import {gfxFlag} from './gfxFlags';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
 import {STADIUM,STADIUM_PLAZA} from '../town/westParkLayout';
@@ -227,9 +227,9 @@ float gWet=0.;
 {${kind==='asphalt'?'\n#ifdef COMIC_LOOK\nfloat n=0.,w=0.;\n#else\n':''}float n=groundMottle(vGT.xz),w=max(n,0.);${kind==='asphalt'?'\n#endif\n':''}${painted?'\n#ifndef COMIC_LOOK\n':''}diffuseColor.rgb*=(1.+${f(amp)}*n)*vec3(1.+${f(amp*.5)}*w,1.,1.-${f(amp*.8)}*w);
 ${kind==='grass'?'diffuseColor.rgb*=mix(vec3(.94,.99,1.03),vec3(1.07,1.05,.9),.5+.5*n);':''}${painted?'\n#endif\n':''}
 vec4 gt=vec4(.5);
-if(uGroundDetail>0.){gt=texture2D(uGroundTile,${cuv?`\n#ifdef COMIC_LOOK\n${cuv}\n#else\n`:''}mat2(.83,.56,-.56,.83)*vGT.xz*${(1/GROUND_TILE.metres).toFixed(5)}+n*.11${cuv?`\n#endif\n#ifdef COMIC_LOOK\n,${f(COMIC_TILE_BIAS)}\n#endif\n`:''});
+if(uGroundDetail>0.){gt=texture2D(uGroundTile,${cuv?`\n#ifdef COMIC_LOOK\n${cuv}\n#else\n`:''}mat2(.83,.56,-.56,.83)*vGT.xz*${(1/GROUND_TILE.metres).toFixed(5)}+n*.11${cuv?`\n#endif\n#ifdef COMIC_LOOK\n,${f(comicTileBias())}\n#endif\n`:''});
  ${kind==='grass'?`\n#ifndef COMIC_LOOK\nfloat gd=${detail};diffuseColor.rgb*=vec3(1.+gd*.8,1.+gd,1.+gd*.45);\n#endif\n`:SAND_KINDS[kind]||cuv?`\n#ifndef COMIC_LOOK\ndiffuseColor.rgb*=1.+${detail};\n#endif\n`:`\n#ifdef COMIC_LOOK\ndiffuseColor.rgb*=1.+${f(grain*mr*.45)}*(gt.r-.5);\n#else\ndiffuseColor.rgb*=1.+${detail};\n#endif\n`}}
-${cuv?`\n#ifdef COMIC_LOOK\n${kind==='grass'?comicGrassToneGlsl()+'diffuseColor.rgb*=cg;':trail?comicGrassToneGlsl()+`diffuseColor.rgb*=(1.+${f(amp)}*n)*(1.+${f(COMIC_TRAIL.stroke)}*gs);`:comicFlatGlsl(kind==='asphalt'?'road':'paving',kind==='asphalt'?0:amp)}\n#endif\n`:''}
+${cuv?`\n#ifdef COMIC_LOOK\n${kind==='grass'?comicGrassToneGlsl()+'diffuseColor.rgb*=cg;':trail?comicGrassToneGlsl()+`diffuseColor.rgb*=(1.+${f(amp)}*n)*(1.+${f(COMIC_TRAIL.stroke)}*gs);`:comicFlatGlsl(kind==='asphalt'?'road':'paving',amp)}\n#endif\n`:''}
 ${SAND_KINDS[kind]?`\n#ifdef COMIC_LOOK\n${comicSandGlsl()}\n#endif\n`:''}
 ${COMIC_GROUND[kind]?`\n#ifdef COMIC_GRADE2\ndiffuseColor.rgb*=vec3(${COMIC_GROUND[kind]!.join(',')});\n#endif\n`:''}${wet?`\n#ifdef COMIC_LOOK\n{float wt=clamp((${f(COMIC_SAND.wetFrom)}-vGT.y-(gt.a-.5)*.05)*${f(1/(COMIC_SAND.wetFrom-COMIC_SAND.wetTo))},0.,1.);diffuseColor.rgb*=1.-vec3(${COMIC_SAND.wet.map(f).join(',')})*wt;}\n#else\nfloat wt=smoothstep(-.11,-.30,vGT.y);diffuseColor.rgb*=vec3(1.-.14*wt,1.-.12*wt,1.-.08*wt);\n#endif\n`:''}
 ${beach?`gWet=1.-smoothstep(${f(B.from)},${f(B.to)},vShore+(gt.a-.5)*${f(B.noise)}+(gt.r-.5)*.3);diffuseColor.rgb*=vec3(1.-${f(B.dark[0])}*gWet,1.-${f(B.dark[1])}*gWet,1.-${f(B.dark[2])}*gWet);

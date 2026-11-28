@@ -23,19 +23,20 @@ import {comicOn,comicPhone} from './comicLook';
  */
 export type ComicTileKind='grass'|'road'|'paving';
 export const COMIC_TILE={size:256,metres:{grass:12.8,road:16,paving:9.6},slab:1.2} as const;
-/** Mip bias of the painted tile's read (free: an argument of the same read). The play camera looks down at ~32 degrees, so plain
- *  trilinear filtering picks a mip about one level too soft for joints and strokes; anisotropic filtering would cost extra taps. */
-export const COMIC_TILE_BIAS=-.6;
 /** Anisotropy of the painted tiles: 1 on phones (heat: extra taps on every grazing ground pixel; could not be shown free), 4 elsewhere
  *  (the low camera sees the ground at a grazing angle, where plain trilinear filtering blurs joints and strokes). `&ganiso=N` to try. */
 export function comicTileAniso(){try{const m=/[?&]ganiso=(\d+)/.exec(window.location.search);return m?+m[1]:comicPhone()?1:4;}catch{return 1;}}
+/** Mip bias of the painted tile's read (free: an argument of the same read), only where there is no anisotropic filtering (phones):
+ *  the play camera looks down at ~32 degrees, so plain trilinear filtering picks a mip about one level too soft for joints and strokes. */
+export const comicTileBias=()=>comicTileAniso()>1?0:-.5;
 /** Which painted tile a ground kind reads under the comic look (the sand kinds keep the shared detail tile: its ripples). */
 export const COMIC_TILE_OF:Partial<Record<string,ComicTileKind>>={grass:'grass',trail:'grass',asphalt:'road',path:'paving'};
 /** Multipliers on the surface's own colour (linear). Grass: sunlit field, cool shade field, strokes, mid patches, flowers; `lip` =
  *  the thin darker line on the grass side of an edge, `sharp` = how much crisper the comic edge is than the shipped soft band. */
 export const COMIC_GRASS={hi:[.2,.17,.02],lo:[.2,.15,.06],stroke:[.22,.25,.13],patch:.42,flower:[2.6,1.9,1.5],cut:8,noise:1.4,lip:.2,sharp:3} as const;
-/** Road and paving: one scalar sum, weights for (R tone, G lines, B patches / stains). */
-export const COMIC_FLAT={road:[.18,.4,.22],paving:[.12,.4,.16]} as const;
+/** Road and paving: one scalar sum, weights for (R tone, G lines, B patches / stains). `roadField`: the road's broad light / dark
+ *  fields (one warped sine, a third of the mottle's cost, cut into flat patches with drawn edges; they do not mip away, so the road is not one grey from the low camera). */
+export const COMIC_FLAT={road:[.24,.4,.22],paving:[.12,.4,.16],roadField:.075} as const;
 /** Park trails: lighter worn centre (from ~0.3 m inside the edge), faint dirt strokes. */
 export const COMIC_TRAIL={worn:.06,stroke:.05,sharp:6,from:.3,noise:.7} as const;
 
@@ -49,7 +50,7 @@ export function comicTileUv(kind:string){const t=comicTileOf(kind);if(!t)return 
 export function comicGrassToneGlsl(){const G=COMIC_GRASS;return `float ca=gt.a*${f(G.noise)},hi=clamp(n*${f(G.cut)}+ca-2.,0.,1.),lo=clamp(ca-n*${f(G.cut)}-1.9,0.,1.),gs=gt.r-.5;
 vec3 cg=1.+${v3(G.hi)}*hi-${v3(G.lo)}*lo+${v3(G.stroke)}*gs+${v3(G.flower)}*(max(gt.b-.5,0.)*hi);`;}
 /** Road / paving: the whole comic treatment is this one line. */
-export function comicFlatGlsl(kind:'road'|'paving',amp:number){const [a,b,c]=COMIC_FLAT[kind];return `diffuseColor.rgb*=${amp?`(1.+${f(amp)}*n)*`:''}(1.+dot(gt.rgb-.5,${v3([a,b,c])}));`;}
+export function comicFlatGlsl(kind:'road'|'paving',amp:number){const [a,b,c]=COMIC_FLAT[kind];return `diffuseColor.rgb*=(1.+${kind==='road'?`${f(COMIC_FLAT.roadField)}*clamp(sin(vGT.x*.19+vGT.z*.07+sin(vGT.z*.13)*2.2)*6.,-1.,1.)`:`${f(amp)}*n`})*(1.+dot(gt.rgb-.5,${v3([a,b,c])}));`;}
 
 // ---- The tiles ----------------------------------------------------------------------------------------------------------------------
 function rng(seed:number){let s=seed|0;return ()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}

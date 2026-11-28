@@ -52,9 +52,29 @@ blue with a pale rim `#8f9de0`. Ink `#231a2e`. Lamp light `#ffc470` core to neut
 - Wall: one flat cream / pastel, lit + half + shade tones from the bands; trim in a darker flat tone; no noise. Detail is silhouette
   (soffit, awning, balcony, sign) and painted wear, not texture.
 - Glass: flat blues with diagonal highlight bands (to build: stage 2). Lit windows at night are emissive cream, left out of the wash.
-- Paving: warm cream field, slab joints as thin darker lines (`GROUND_SLAB`), a few faint stains. Road: light lavender grey.
+- Paving: warm cream field, slab joints as thin darker lines, a few off-tone slabs and faint stains. Road: tone patches, repair patches, hairline cracks (both: the painted tiles below).
 - Wood: warm mid brown field, plank lines, darker end grain; no speckle.
-- Grass: one lively green field with flat darker patches; tufts and flowers sway.
+- Grass: three painted tones (sunlit / mid / cool shade) with drawn edges, stroke clumps, flower dots; tufts and flowers sway.
+- Grass, roads, pavements (`lib/graphics/comicGround.ts`, Nov 28 2026, island-wide, no new draw, no extra texture read). RECIPE: the
+  pattern is PAINTED INTO A TILE, never worked out per pixel. Each surface has one 256 x 256 RGBA tile (built on the CPU on first use)
+  bound in place of the shared detail tile for that kind's program, so the pixel still does one ground read and LESS arithmetic than
+  the shipped detail. Channels read signed have a mean of exactly .5, so the mip chain fades the paint out with distance (no repeat
+  from the flying camera); broad fields come from the mottle (grass, paving) or one warped sine (road), which never repeat.
+  - Grass (tile 12.8 m): R leaning stroke clumps (light and dark dabs in groups, plus flat mid patches), B flower dots (shown on the
+    sunlit fields only), A tuft noise. Shader: the mottle cut into three tones with drawn edges (sunlit: lighter, warmer; shade:
+    darker, cooler), plus strokes. `COMIC_GRASS` holds every number.
+  - Edges (lawn against sand, paving, trails; the `?surf` edge band): the shipped soft blend becomes a crisp ragged silhouette (the
+    band's ramp x `sharp`, broken by the tuft noise) with a thin darker lip on the grass side (`lip`). The beach grass-edge props stay.
+  - Road (tile 16 m): R three flat tone levels + fine aggregate, G hairline cracks and the tar seal round repair patches, B repair
+    patches (rectangles: dark new asphalt, pale old). Paving (tile 9.6 m): R per-slab tone (a few slabs clearly off-tone), G joints of
+    1.2 m slabs in half-bond with an expansion joint every 4th course and a few cracks, B stains. Both: ONE scalar sum
+    (`dot(gt.rgb-.5, weights)`, `COMIC_FLAT`). The stadium plaza's analytic joints are dropped under the look (the tile has them).
+  - Park trails: the lawn's tile and tone (the verge continues the lawn exactly), a lighter worn centre, a crisp ragged edge.
+  - Pitches (`pitchStripes.ts` `GOAL_WEAR`): worn goalmouths as flat tinted cells in the pitch's vertex colours (nothing per pixel).
+  - Filtering: anisotropy 4 off phones (the low camera needs it); 1 on phones, with a -0.5 mip bias instead (`comicTileAniso`,
+    `comicTileBias`; `&ganiso=N` to try). `&gpaint=0` = the comic ground before the paint (before / after, paired timings).
+  - Budget (tests/comic-look.cjs, shipped -> comic, ALU / reads): grass 438 / 17 -> 436 / 17, path 420 -> 395, asphalt 372 -> 361.
+    To add a mark: draw it into a channel of the tile; do not add maths. A new term must keep each kind at or under the shipped ALU.
 - Sand (`groundTint.ts` `COMIC_SAND`, kinds sand / beach / land, shader only, island-wide): three painted tones from the existing
   8 to 20 m mottle field (dry lighter and warmer, base, damp darker and cooler) with soft drawn edges, a shade rim on the dry fields
   (low dunes without geometry), wind-ripple crest lines cut from the detail tile (curved, broken, none on damp sand), a wet band at
@@ -141,6 +161,8 @@ stated. "tris" = triangles per use, counted from the builders on Nov 27 (seeds 3
 | Light bands, shade, clean shadow cut | `comicLook.ts` prototype chunk | `COMIC_SHADE`; shadow cut at half coverage | 4 shadow reads (16 shipped) |
 | Ink + paper + depth softness | `comicLook.ts` composite | `COMIC_GRAIN`, `COMIC_DEPTH`, `COMIC_GROUND_MARK`; `&dof=0/1`, `&paper=old` | 134 ALU / 7 reads a pixel; 167 / 15 on far pixels with the blur |
 | Painted sand | `groundTint.ts` `COMIC_SAND` | tone, rim, ripple, wet numbers | +20 to +31 ALU over shipped sand, same reads |
+| Painted grass / road / paving | `comicGround.ts` (tiles), `groundTint.ts` (bind + one sum) | `COMIC_GRASS`, `COMIC_FLAT`, `COMIC_TRAIL`, `COMIC_TILE`; `&gpaint=0`, `&ganiso=N` | grass 436 (shipped 438), path 395 (420), asphalt 361 (372) ALU; reads unchanged |
+| Worn goalmouths | `pitchStripes.ts` `GOAL_WEAR` | depth, side, tint, steps | vertex colours only; a few hundred triangles per pitch |
 | Sky | `comicSky.ts` | atlas clouds, `COMIC_SKY_TOWER` | 305 ALU / 2 reads (shipped 401 / 5) |
 | Sea | shipped water; `&sea=comic2` proposal (`COMIC_OCEAN2`) | `COMIC_SEA`, `COMIC_SEA2` | comic2 1703 ALU / 19 reads (shipped 1950 / 20) |
 | Lamp pools | `world.ts` night pools | `POOL_SPREAD`, `POOL_OVAL` | 1 instanced draw a chunk |
