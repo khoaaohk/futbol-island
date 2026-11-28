@@ -106,6 +106,7 @@ import {softOn} from '../graphics/softBox';
 import {createLightPatches,SUN_H,MIRROR_X} from './trainLightPatches';// comic: the low sun's window patches, the lamps' night pools
 import {ROOF_HALF,ROOF_END_PAD,roofY,roofLift} from './trainRoof';
 import {KENJI,kenjiWarn,KENJI_SEAT} from './trainConductor';
+import {RATTLE,bridgeTable,bridgeFactor,carRattle,carCentreS,type Rattle} from './trainRattle';// the trestle rattle (Nov 28 2026, owner 290): drawn matrix only
 import {createTrainNightGlow} from './trainNightGlow';
 import {createTrainWraps} from './trainWraps';// WRAPS (train-wraps, Nov 24 2026): the kindness wraps, one mesh
 /** Gameplay 2: the player's radius against a car's box (block and slide); a car's box: ±HALF_W across, ±CAR_LENGTH/2 along. */
@@ -286,6 +287,7 @@ export type TrainFrame={dt:number;camera:T.Camera;player:{x:number;y:number;z:nu
  /** The shared clock (s) for this frame (AAA 2: Town passes trainFrameClock at the rAF timestamp; tests pass their own); else trainClockSec(). */nowSec?:number;
  /** Phase 3: the train the local player rides (-1: none): they are not a person on the track and are never pushed out of it. */riding?:number;
  /** prefers-reduced-motion: the boards change without the flip. */reduced?:boolean;
+ /** Nov 28 2026: static ambience (the heat governor's still flag): the trestle rattle drops to a third, no ride camera shake. */still?:boolean;
  /** Nov 24 2026: the local player stands on a train's roof (trainRoof.ts): not a person on the track, never pushed. */onRoof?:boolean;/** AAA 2: the local player is in the air (jetpack, a fall, a jump, easing down to land): not blocked or knocked by the cars. */air?:boolean;
  /** Nov 24 2026: the local player is on a ride faster than Town's bonk speed: a stopped car bonks instead of blocking. */fast?:boolean;
  /** AAA 4: Town's effective heat tier (0 best … 4 lowest): the spark and the glass sheen are off on the lowest. */tier?:number;
@@ -301,6 +303,9 @@ export type TrainFrameResult={/** gentle slide for the local player (m this fram
 type Person={x:number;y:number;z:number};
 export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null){
  const L=trainLayout(),root=new T.Group();root.name='island-line-trains';scene.add(root);
+ // the trestle rattle (trainRattle.ts): the line's bridge table once; per drawn car a local matrix on top of the logical one
+ const bridgeTab=bridgeTable(L.profile.kind),rt:Rattle={dy:0,slope:0,roll:0},rm=new T.Matrix4(),re=new T.Euler();let rattleK=1;
+ function applyRattle(m:T.Matrix4,r:Rattle,rev:number){re.set(-Math.atan(r.slope*rev),0,r.roll*rev);rm.makeRotationFromEuler(re);rm.setPosition(0,r.dy,0);m.multiply(rm);}
  // ---- trains: per train one InstancedMesh (2 cars) with the vehicle material; the far tier swaps in the box geometry
  const detail=LIVERIES.map(lv=>buildCarGeometry(lv)),boxes=LIVERIES.map(buildCarBox),leaf=buildDoorLeaf();
  // The open (ridden) variant per livery, built the first time someone rides that livery (CPU only; same program, no compile).
@@ -441,6 +446,10 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    return false;},
   /** Gameplay 2: car c of train k's matrix this frame (the hover outline, the car colliders). Allocation-free. */
   carMatrixOf(k:number,c:number,out:T.Matrix4){return carMatrix(states[k].s,c,out,states[k].v,k,JOLT.ride);},
+  /** Nov 28 2026: car c of train k's trestle rattle as drawn this frame (trainRattle.ts; its own frame) for the riders' camera; true:
+   *  reduced motion / static ambience (no camera shake). The logical matrix above never has it. */
+  rattleOf(k:number,c:number,out:Rattle){carRattle(bridgeTab,carCentreS(states[k].s,c),states[k].v,rattleK,out);return rattleK<1;},
+  /** headless checks (train-bridge-rattle): the bridge factor at track s */bridgeAt:(s:number)=>bridgeFactor(bridgeTab,s),
   /** Gameplay 2: the open door of train k (standing at a stop) nearest x, z: a spot on the platform just outside it, facing in
    *  (out.yaw), and which car / door it is. Null while the train runs. Allocation-free. */
   /** AAA 4: the platform top (world y) of the stop train k stands at (the passengers' step down), NaN while it runs. */
@@ -467,7 +476,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    result.nudgeX=result.nudgeZ=0;result.walkInTrain=-1;result.note=null;result.say=null;result.sayTrain=-1;result.knock=null;result.knockTrain=-1;if(warming)return result;
    if(primeLeft>0){primeLeft--;api.primedAt=typeof performance!=='undefined'?performance.now():0;m4.makeTranslation(0,-600,0);
     for(const t of trains){t.mesh.visible=true;t.mesh.count=TRAIN_CARS;for(let c=0;c<TRAIN_CARS;c++)t.mesh.setMatrixAt(c,m4);t.mesh.instanceMatrix.needsUpdate=true;}
-    doors.visible=true;doors.count=1;doors.setMatrixAt(0,m4);doors.instanceMatrix.needsUpdate=true;glass.prime(m4);wraps.prime(m4)/* WRAPS */;return result;}const dt=Math.max(0,Math.min(f.dt,.25));clock+=dt;
+    doors.visible=true;doors.count=1;doors.setMatrixAt(0,m4);doors.instanceMatrix.needsUpdate=true;glass.prime(m4);wraps.prime(m4)/* WRAPS */;return result;}const dt=Math.max(0,Math.min(f.dt,.25));clock+=dt;rattleK=f.reduced||f.still?RATTLE.quiet:1;
    const now=f.nowSec??trainClockSec();lastNow=now;if(f.camPos)cam.copy(f.camPos);else f.camera.getWorldPosition(cam);
    if(f.viewProj)pv.copy(f.viewProj);else pv.multiplyMatrices(f.camera.projectionMatrix,f.camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pv);
    const riding=f.riding??-1;nPeople=0;bestGap=Infinity;{const p=people[nPeople++];p.x=f.player.x;p.y=riding>=0||f.onRoof?-999:f.player.y;p.z=f.player.z;}f.eachRemote?.(addRemote);// riding: never on the track
@@ -567,7 +576,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
     const shadeTo=inTun?SHADE.tunnel:1-SHADE.truss*truss*truss;tr.shade+=(shadeTo-tr.shade)*(1-Math.exp(-(inTun?3:9)*dt));tr.look.material.color.setScalar(tr.shade);
     tr.look.lamp.z=(comic?Math.max(lit*INTERIOR_GLOW,night*INTERIOR_GLOW_NIGHT):lit*INTERIOR_GLOW)+(1-tr.shade)*SHADE.lamp;// the window band: the indicator channel, lit by the shared night factor
     // AAA 4: the pantograph arm folds a little with the car's bounce on the rail joints (vehicle shader PART.panto), at speed only
-    tr.look.sway.y=f.reduced||!animate?0:Math.min(1,st.v/8)*(.028*Math.sin(st.s*1.7+i)+.014*Math.sin(st.s*4.3));
+    tr.look.sway.y=f.reduced||!animate?0:Math.min(1,st.v/8)*(.028*Math.sin(st.s*1.7+i)+.014*Math.sin(st.s*4.3))*(1+.8*bridgeFactor(bridgeTab,carCentreS(st.s,0)));// a little more on the trestle
     // Polish (Nov 24 2026): headlamps up at night and full in the tunnel (from 20 m before the west mouth until the rear is out of
     // the east one), eased over ~0.3 s: the head / tail lamp channels of the same uniform, no light, no new shader.
     {const want=tunnelLamps(st.s)?1:0;tr.tun+=(want-tr.tun)*(1-Math.exp(-3*dt));if(want!==tr.tw){tr.tw=want;tr.flick=clock;}
@@ -589,7 +598,9 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
      for(let b=0;b<BEAM_N;b++){const t=b/(BEAM_N-1),db=BEAM_FROM+b*BEAM_STEP,sb=st.s+db,bore=sb>TUNNEL.west.s&&sb<TUNNEL.east.s;trackAt(sb,gp);const y=bedAt(L.profile,sb)+RAIL_TOP,w=.4*(1-t)**1.25*(1+.4*tr.tun)+.02;
       if(comic){/* the cone above */}else if(bore)nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);else nightGlow.beam(hx+htx*db,Math.min(hy,y+.6),hz+htz*db,htx,htz,w,2.4+4.2*t,BEAM_STEP*3);
       if(b%2===0&&sb>TUNNEL.west.s&&sb<TUNNEL.east.s){nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,TUNNEL_HALF_WIDTH-.06,w);nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,-(TUNNEL_HALF_WIDTH-.06),w);}}}
-    for(let c=0;c<TRAIN_CARS;c++){const rev=c%2===1?-1:1;carMatrix(st.s,c,m4,st.v,i);tr.mesh.setMatrixAt(c,m4);glass.shadow(m4);
+    for(let c=0;c<TRAIN_CARS;c++){const rev=c%2===1?-1:1;carMatrix(st.s,c,m4,st.v,i);
+     if(animate){carRattle(bridgeTab,carCentreS(st.s,c),st.v,rattleK,rt);if(rt.dy!==0||rt.roll!==0)applyRattle(m4,rt,rev);}// drawn only (trainRattle.ts)
+     tr.mesh.setMatrixAt(c,m4);glass.shadow(m4);
      if(glow){const sc=st.s-c*(CAR_LENGTH+CAR_GAP)-CAR_LENGTH/2,kind=L.profile.kind[Math.round(wrapS(sc)/TRACK_DS)%TRACK.n];let ps=0;
       for(const ts of TRAIN_STATIONS){const ds=Math.abs(((sc-ts.s)%TRACK.length+TRACK.length*1.5)%TRACK.length-TRACK.length/2);if(ds<STATION_HALF){ps=ts.side*rev;break;}}
       nightGlow.car(m4,-RAIL_TOP,ps,STATION_PLATFORM_Y-RAIL_TOP,c===0,c===TRAIN_CARS-1,kind!==TrackKind.Sea);

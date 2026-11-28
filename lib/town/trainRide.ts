@@ -27,6 +27,7 @@ import {springTo} from './zipline';
 import {camClearFraction,camCeiling,trussLift} from './trainCamClear';
 import {PHONE_STICK_QUERY} from './floatingStick';
 import {wrapBoardNote} from './trainWraps';// WRAPS (train-wraps)
+import {cameraShake,type Rattle} from './trainRattle';
 
 export const TRAIN_BOARD_KEY='train-board';
 /** Owner (Nov 25 2026): Board is offered on foot and from the scooter, bike and moped (never from the jetpack: it lands first).
@@ -202,6 +203,7 @@ type DoorSpot={x:number;y:number;z:number;yaw:number;car:number;door:number};
 type Run={states:readonly {s:number;at:number;doors:number;dwellLeft:number;next:number;t:number;v?:number}[];seatPose(k:number,j:number,out:SeatPose,now?:number):SeatPose;ridden:Uint8Array;
  /** The local runner (door hold for a rider: how long train i's doors have been held at this stop). */runner?:{doorHeldFor(i:number):number};
  /** Car c of train k's matrix this frame (Gameplay 3: the standing rider's train-relative spot). */carMatrixOf?(k:number,c:number,out:T.Matrix4):T.Matrix4;
+ /** Nov 28 2026: car c's trestle rattle as drawn (trainRattle.ts); true: reduced motion / still (no camera shake). */rattleOf?(k:number,c:number,out:Rattle):boolean;
  /** The open door nearest x, z (trainRunning.doorSpot); null while the train runs. */doorSpot?(k:number,x:number,z:number,out:DoorSpot):DoorSpot|null};
 type Ports={
  run:()=>Run|null;
@@ -229,6 +231,7 @@ export function createTrainRide(ports:Ports){
  const tight={x:0,v:0};let dragging=false,dragId=-1,dragX=0,dragY=0,dragT=0,fovSaved=0,arm=-1;
  // the free camera: yaw round the rider (unlimited), added elevation, zoom; yaw inertia; key / stick input; pinch; double tap
  const orb={yaw:0,pitch:0,zoom:1,vy:0};let keyYaw=0,keyPitch=0,recentering=false,pinchId=-1,pinchX=0,pinchY=0,pinchD=0,pinchZ=1,tapT=-1,tapX=0,tapY=0;
+ const shakeR:Rattle={dy:0,slope:0,roll:0},shake={dy:0,roll:0},shakeQ=new T.Quaternion(),Z_AXIS=new T.Vector3(0,0,1);
  const ceil={w:0,y:0},camPos=new T.Vector3(),camLook=new T.Vector3(),aimer=new T.PerspectiveCamera(),camQ=new T.Quaternion(),normalPos=new T.Vector3(),normalQ=new T.Quaternion(),v=new T.Vector3();
  // Gameplay 3: standing in the aisle. sp = the train-frame spot (trainWalk.ts: x across, u along car 0), moved by the stick / WASD
  // relative to the camera; tw = the stand-up / sit-down ease (twSit: the seat being sat in, -1 standing up); the strap pose fades in
@@ -628,7 +631,14 @@ export function createTrainRide(ports:Ports){
      swingLift+=(want-swingLift)*(1-Math.exp(-(want>swingLift?9:4)*h));el=Math.min(1.5,el+swingLift*fade);}
     const ce=Math.cos(el)*r;camPos.set(camLook.x+Math.sin(az)*ce,camLook.y+Math.sin(el)*r,camLook.z+Math.cos(az)*ce);
     rideFov=fovFrom+(vFov-fovFrom)*ev;}
-   aimer.position.copy(camPos);aimer.up.set(0,1,0);aimer.lookAt(camLook);camQ.copy(aimer.quaternion);
+   // Nov 28 2026 (owner 290): on the trestle the riders' views (seat, inside, driver: the eye is in the car) take a small part of the
+   // car's drawn rattle (trainRattle.ts: ≤ ~4 mm, ≤ ~0.1° of roll); the outside / overview views never shake; none with reduced motion
+   shake.dy=shake.roll=0;
+   if(run.rattleOf&&(camView==='seat'||camView==='inside'||camView==='driver')){
+    const c=camView==='driver'?0:camView==='inside'?carL2.car:j>=0?SEAT_TABLE[PLAYER_SEATS[j]].car:0,rev=c%2?-1:1;
+    const z=camView==='driver'?DRIVER.z:camView==='inside'?carL2.z*rev:j>=0?SEAT_TABLE[PLAYER_SEATS[j]].z*rev:0;
+    cameraShake(shakeR,z,run.rattleOf(kk,c,shakeR),shake);if(shake.dy!==0){camPos.y+=shake.dy;camLook.y+=shake.dy;}}
+   aimer.position.copy(camPos);aimer.up.set(0,1,0);aimer.lookAt(camLook);camQ.copy(aimer.quaternion);if(shake.roll!==0)camQ.multiply(shakeQ.setFromAxisAngle(Z_AXIS,shake.roll));
    lastP.copy(camPos);lastL.copy(camLook);lastQ.copy(camQ);havePose=true;lastFov=rideFov;
    // the ride camera's weight: the seat blend (boarding), or 1 while standing / walking to a seat / stepping out (then the exit ease)
    const wc=Math.max(blend,standing||exitT>=0?1:0),e=wc*wc*(3-2*wc);
