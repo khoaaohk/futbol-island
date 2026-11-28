@@ -30,14 +30,10 @@ const comicPresets:typeof presets={
  // (comicLook.ts: flat fill in shade, a neutral fill of the same strength in the sun), `sky` the horizon / haze colour (the sky dome's
  // lowest stop), `lower` only tints faces that look down. Owner: "day time needs to be a little warmer" (gold sun, cream stays cream),
  // "night time needs to be a little darker" (fill 1.3 -> 1.05 of a deeper blue-violet, a dimmer moon; lamps / windows are emissive).
- day:{sky:'#bfe6fb',upper:'#bdb9f6',lower:'#d9b98a',sun:'#fff0d6',hemi:2.9,direct:1.7,exposure:1},
- // owner Nov 27: "warmer so it feels even more like sunset": a deep gold-orange sun, more of it, a peach-orange horizon; the shade stays cool violet
- sunset:{sky:'#ffb26b',upper:'#a98ce0',lower:'#d08a55',sun:'#ff9a45',hemi:2.15,direct:2.2,exposure:1},
- // owner Nov 27 (second ask): "also night time to be darker": fill 1.05 -> .66 of a deeper navy-violet, moon .5 -> .4, a darker horizon;
- // the lit things (pools, windows, trains, floodlit pitches, the moon) carry the scene. Never black: shade on cream is still ~#3a3d86.
- // Regression fix (same day, owner 257 "electric blue"): the shade colour is a LOW-saturation navy-violet (shade on cream ~#1d2444), and
- // comicLook's wash no longer lifts dark surfaces; lit fill >= shade fill per channel, so shade is always the darker, calmer side.
- night:{sky:'#1a2050',upper:'#3b4078',lower:'#2c2850',sun:'#b4c2ff',hemi:1.3,direct:.42,exposure:1},
+ day:{sky:'#bfe6fb',upper:'#bdb9f6',lower:'#d9b98a',sun:'#fff0d6',hemi:2.9,direct:1.7,exposure:1},// midday: not offered by the settings (Day = `sunset` since Nov 25); `?time=day` shows it
+ sunset:{sky:'#ffc48a',upper:'#c79ad6',lower:'#c98a5e',sun:'#ffb469',hemi:2.3,direct:1.95,exposure:1},
+ // Night as at 1f13a2ed (owner Nov 27: the warmer-sunset / darker-night step was reverted; no time-of-day grading until he asks).
+ night:{sky:'#28306a',upper:'#6f73d8',lower:'#3d3560',sun:'#aebcf5',hemi:1.05,direct:.5,exposure:1},
 };
 /** The island's light presets, shared with the shop snapshots (components/StorePreviews.tsx) so a ball picture is lit like the island. */
 export const ISLAND_LIGHT_PRESETS=presets;

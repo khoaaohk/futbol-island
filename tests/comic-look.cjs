@@ -66,6 +66,6 @@ ok('light guard: shade is never brighter than the lit side (every time of day, t
    // per channel: the shade may keep its own hue (lavender on cream by day) but never out-shine the lit side's brightest channel
    assert(Math.max(...shade)<=Math.max(...lit)+1e-6,`${time} ${name}: a shade channel out-shines the lit colour`);
    if(name==='cream'){const s8=shade.map(enc),l8=lit.map(enc);rows.push(`${time}: lit cream rgb(${l8}) shade rgb(${s8})`);
-    if(time==='night'){assert(Math.max(...s8)-Math.min(...s8)<=48,'night shade chroma '+s8);assert(Math.max(...s8)<=80&&Math.max(...s8)>=40,'night shade is dark but not black: '+s8);}}}}
+    if(time==='night'){assert(Math.max(...s8)-Math.min(...s8)<=64,'night shade chroma '+s8);assert(Math.max(...s8)<=120&&Math.max(...s8)>=40,'night shade is dark but not black: '+s8);}}}}
  console.log('     '+rows.join('\n     '));});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('comic-look: all ok');
