@@ -195,7 +195,7 @@ export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearc
  *  Desktop is a proposal as well (the flags act on any device, so the owner can compare on a laptop). */
 export type ComicAa='msaa'|'move'|'ink'|'moveink';
 let aaFlag:ComicAa|null=null;
-export function comicAaMode():ComicAa{if(aaFlag===null){let m:ComicAa='msaa';try{const v=new URLSearchParams(window.location.search).get('aa');if(v==='move'||v==='ink'||v==='moveink')m=v;}catch{}aaFlag=m;}return aaFlag;}
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. */let m:ComicAa=comicPhone()?'ink':'msaa';try{const v=new URLSearchParams(window.location.search).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa')m=v;}catch{}aaFlag=m;}return aaFlag;}
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
