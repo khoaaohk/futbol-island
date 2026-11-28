@@ -199,7 +199,7 @@ export function comicAaMode():ComicAa{if(aaFlag===null){let m:ComicAa='msaa';try
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
-export const comicMotion:{still:boolean;stillSince:number;switches:number;force?:'moving'|'still'}={still:true,stillSince:-1,switches:0};// force: dev scripts only
+export const comicMotion:{still:boolean;stillSince:number;switches:number;force?:'moving'|'still';forceSmooth?:0|1}={still:true,stillSince:-1,switches:0};// force: dev scripts only
 export function comicMotionUpdate(now:number,moving:boolean,sharpNow:boolean){
  const m=comicMotion;let still=m.still;
  if(sharpNow){still=true;m.stillSince=-1;}else if(moving){still=false;m.stillSince=-1;}
@@ -322,7 +322,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);return t;}
  let targetNo:T.WebGLRenderTarget|null=null;
  function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number){
-  if(smooth)mat.uniforms.uSmooth.value=aa==='ink'||!aaStill()?1:0;
+  if(smooth)mat.uniforms.uSmooth.value=comicMotion.forceSmooth??(aa==='ink'||!aaStill()?1:0);
   renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
   renderer.setRenderTarget(null);
