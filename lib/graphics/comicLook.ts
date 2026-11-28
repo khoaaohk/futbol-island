@@ -163,23 +163,43 @@ function patched(table:Chunks):Partial<Chunks>|null{
  return {lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
 }
 
+/** Depth softness (owner Nov 27 2026). Tier 1 (every device with the ink pass): from `from` to `to` metres the picture eases toward
+ *  the horizon colour (`mix` at most, `haze` of it the horizon, the rest its own grey) and the ink thins and fades. Tier 2
+ *  (`&dof=1` / `&dof=0`; default ON off phones): a far-only blur up to `blur` ink-widths, in the same pass. Nothing changes nearer
+ *  than `from`: the player, the ball and anything a few seconds away stay crisp. */
+export const COMIC_DEPTH={from:70,to:330,mix:.3,haze:.7,blur:1.6} as const;
+/** Town sets this each frame: 0 in lessons (players must read the far end of a pitch), 1 otherwise. */
+export const comicDepthSoft={value:1};
+let dofFlag:boolean|null=null;
+export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearchParams(window.location.search).get('dof');dofFlag=v==='1'?true:v==='0'?false:!comicPhone();}catch{dofFlag=false;}}return dofFlag;}
 /** Ink + tone + paper composite (the only pass the look adds). */
 const COMPOSITE_FRAG=/* glsl */`
-uniform sampler2D tColor,tDepth;uniform vec2 uTexel;uniform float uNear,uFar,uW,uGrain;uniform vec3 uInk;
+uniform sampler2D tColor,tDepth;uniform vec2 uTexel;uniform float uNear,uFar,uW,uGrain,uSoft,uDof;uniform vec3 uInk,uHaze;
 varying vec2 vUv;
 float iz(vec2 uv){float d=texture2D(tDepth,uv).r;return (uFar-d*(uFar-uNear))/(uNear*uFar);}
 void main(){
- vec2 o=uTexel*uW;
- float c=iz(vUv),l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
+ // Depth softness (owner Nov 27: "further away things should be a little blur for depth"), tier 1, in this same pass (no extra
+ // read): far rises from COMIC_DEPTH.from to .to metres; far ink is thinner and fades sooner, far colour eases toward the
+ // horizon colour and loses a little saturation. uSoft 0 (lessons) = the look as before.
+ float c=iz(vUv),far=smoothstep(${COMIC_DEPTH.from.toFixed(1)},${COMIC_DEPTH.to.toFixed(1)},1./c)*uSoft;
+ vec2 o=uTexel*uW*(1.-.4*far);
+ float l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
  float lap=(abs(l+r-2.*c)+abs(u+d-2.*c))/c,z=1./c;
  // creases (a change of slope on one surface) light, silhouettes (a jump) full; thinner with distance, none on the sky
  float e=max(smoothstep(.0025,.006,lap)*.55,smoothstep(.03,.09,lap));
- e*=1.-smoothstep(90.,220.,z)*.75;
+ e*=(1.-smoothstep(90.,220.,z)*.75)*(1.-.6*far);
  // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
  gl_FragColor=vec4(texture2D(tColor,vUv).rgb,1.);
+ float sky=step(.99999,texture2D(tDepth,vUv).r),fw=far*(1.-sky);
+ // tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0
+ if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;
+  b+=(texture2D(tColor,vUv+r*vec2(1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(1.,-1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,-1.)).rgb)*1.5;
+  b+=texture2D(tColor,vUv+r*vec2(2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(-2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(0.,2.)).rgb+texture2D(tColor,vUv+r*vec2(0.,-2.)).rgb;
+  gl_FragColor.rgb=b/12.;}
+ {float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(lum),uHaze,${COMIC_DEPTH.haze.toFixed(2)}),fw*${COMIC_DEPTH.mix.toFixed(2)});}
  gl_FragColor.rgb=mix(gl_FragColor.rgb,uInk,e*.88);
  vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);
- gl_FragColor.rgb*=1.+(h-.5)*uGrain*step(texture2D(tDepth,vUv).r,.99999);// paper grain on the world, never on the sky (a clean gradient)
+ gl_FragColor.rgb*=1.+(h-.5)*uGrain*(1.-sky);// paper grain on the world, never on the sky (a clean gradient)
 }`;
 const COMPOSITE_VERT=/* glsl */`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 
@@ -208,7 +228,8 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
  const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
-  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:comicGrade2()?.012:.035},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)}}});
+  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:comicGrade2()?.012:.035},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)}}});
+ const hazeTmp=new T.Color();
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
  const baseRender=renderer.render.bind(renderer);
@@ -228,6 +249,8 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   renderer.setRenderTarget(null);
   const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;
   u.uW.value=Math.max(1,renderer.getPixelRatio()*.7);
+  u.uSoft.value=comicDepthSoft.value;u.uDof.value=comicDofOn()?COMIC_DEPTH.blur:0;
+  {const fog=(scene as T.Scene).fog as T.Fog|null,bg=(scene as T.Scene).background as T.Color|null,c=fog?.color??(bg&&(bg as T.Color).isColor?bg:null);if(c){hazeTmp.copy(c).getRGB(hazeTmp as unknown as T.RGB,T.SRGBColorSpace);u.uHaze.value.set(hazeTmp.r,hazeTmp.g,hazeTmp.b);}}
   baseRender(quadScene,quadCam);
   renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
   comicStats.pass=true;comicStats.width=w;comicStats.height=h;

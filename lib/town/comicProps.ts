@@ -98,9 +98,12 @@ export function barStool(seed:number,h=.74):Kit{const b=kb(),[seat,leg]=pick(STO
 const PARASOLS=[[K.orange,K.cream,'rings'],[K.teal,K.cream,'sectors'],[K.cream,K.sea,'rings'],[K.yellow,K.white,'sectors']] as const;
 /** A café parasol: pole, weighted foot, a shallow striped canopy (rings or sectors) with ribs and a scalloped valance. ~260 triangles. */
 export function parasol(seed:number,r=1.45,h=2.45):Kit{const b=kb(),[c1,c2,mode]=pick(PARASOLS,seed,1),n=8,rise=.42,top=h+rise;
- const stripe=(x:number,y:number,z:number)=>mode==='rings'?(Math.floor((y+rise/2)/rise*4.001)%2?c1:c2):(Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n+.001)%2?c1:c2);
+ const sector=(x:number,_y:number,z:number)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n+.001)%2?c1:c2;
  b.cyl(.022,.022,top+.06,K.cream,0,(top+.06)/2,0,6).cyl(.2,.24,.07,K.stone,0,.035,0,10).cyl(.03,.03,.2,K.metal,0,.17,0,6);
- b.add(new T.ConeGeometry(r,rise,n,4,true),stripe,0,h+rise/2,0).add(new T.ConeGeometry(r,rise,n,1,true),K.woodL,0,h+rise/2-.012,0,0,0,0,true);
+ // Four stacked frusta, not one cone with height segments: three r169 builds only ONE triangle per quad of a cone's upper rows
+ // (ConeGeometry heightSegments > 1), which left triangular holes in the canopy (owner, Nov 27).
+ for(let k=0;k<4;k++)b.add(new T.CylinderGeometry(r*k/4,r*(k+1)/4,rise/4,n,1,true),mode==='rings'?(k%2?c2:c1):sector,0,h+rise-(k+.5)*rise/4,0);
+ b.add(new T.ConeGeometry(r,rise,n,1,true),K.woodL,0,h+rise/2-.012,0,0,0,0,true);
  b.add(new T.CylinderGeometry(r,r,.13,n,1,true),(x,y,z)=>Math.floor((Math.atan2(z,x)+Math.PI)/(Math.PI*2)*n*2+.001)%2?c1:c2,0,h-.06,0).add(new T.CylinderGeometry(r,r,.13,n,1,true),c2,0,h-.06,0,0,0,0,true);
  for(let i=0;i<n;i++){const a=i*Math.PI*2/n+Math.PI/n*0;b.beam([0,h-.25,0],[Math.cos(a)*r*.62,h+rise*.36,Math.sin(a)*r*.62],.014,.014,K.woodD);}
  b.add(new T.OctahedronGeometry(.05,0),c1,0,top+.07,0);return b.done();}
