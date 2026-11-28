@@ -195,11 +195,11 @@ export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearc
  *  Desktop is a proposal as well (the flags act on any device, so the owner can compare on a laptop). */
 export type ComicAa='msaa'|'move'|'ink'|'moveink';
 let aaFlag:ComicAa|null=null;
-export function comicAaMode():ComicAa{if(aaFlag===null){let m:ComicAa='msaa';try{const v=new URLSearchParams(window.location.search).get('aa');if(v==='move'||v==='ink'||v==='moveink')m=v;}catch{}aaFlag=m;}return aaFlag;}
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. */let m:ComicAa=comicPhone()?'ink':'msaa';try{const v=new URLSearchParams(window.location.search).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa')m=v;}catch{}aaFlag=m;}return aaFlag;}
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
-export const comicMotion:{still:boolean;stillSince:number;switches:number;force?:'moving'|'still'}={still:true,stillSince:-1,switches:0};// force: dev scripts only
+export const comicMotion:{still:boolean;stillSince:number;switches:number;force?:'moving'|'still';forceSmooth?:0|1}={still:true,stillSince:-1,switches:0};// force: dev scripts only
 export function comicMotionUpdate(now:number,moving:boolean,sharpNow:boolean){
  const m=comicMotion;let still=m.still;
  if(sharpNow){still=true;m.stillSince=-1;}else if(moving){still=false;m.stillSince=-1;}
@@ -322,7 +322,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);return t;}
  let targetNo:T.WebGLRenderTarget|null=null;
  function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number){
-  if(smooth)mat.uniforms.uSmooth.value=aa==='ink'||!aaStill()?1:0;
+  if(smooth)mat.uniforms.uSmooth.value=comicMotion.forceSmooth??(aa==='ink'||!aaStill()?1:0);
   renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
   renderer.setRenderTarget(null);

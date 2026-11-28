@@ -7375,3 +7375,7 @@ sign, fence, post, crate, stall, bollard, signal, net, goal, pole) round automat
 - WebGL MSAA render targets (renderbuffer + blitFramebuffer) cost far more on tile GPUs than canvas MSAA: the comic look's 2x target
   costs 0.5 to 1.5 ms; invalidating it after the blit made it worse. Desktop numbers, not a thermal claim.
 
+- Compare looks at the SAME pixel ratio: a phone page drops to 1.5 after 8 s at rest (REST_SOFT_MS), so two pages loaded at different
+  times can sit at 1.75 and 1.5 (check `drawingBufferWidth`: 682 vs 585 at 390 px). Set the ratio before every timed sample
+  (`scripts/aasplit.cjs`, Nov 28). Measured that way, the comic look with its 2x MSAA target is 1.07 to 1.52x the current look at 1.75
+  (not 0.64 to 0.93 as first reported); the `?aa=` proposals (comicLook.ts, off by default) bring it to 0.42 to 0.95.
