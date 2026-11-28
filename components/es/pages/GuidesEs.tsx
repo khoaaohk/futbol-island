@@ -230,6 +230,7 @@ export function PositionsHubEsPage(){
   <JsonLd data={faqLd(H.faq)}/>
   <EsIntro top rail={<RailNav rail={hubRail('Posiciones en esta página',[{title:'Cada posición',items:all.map(p=>anchor('position',p.esPath,p.name))}],true)} current="#top"/>} crumbs={crumbs} h1={H.h1} lead={H.lead} cta/>
   <p>Las letras de cada posición (DFC, MCD, MCO, DC…), en un campo que puedes tocar: <a href={toEs('/learn/soccer-positions/abbreviations')}>abreviaturas de las posiciones</a>.</p>
+  <p>¿Y tu hijo? <a href={toEs('/learn/soccer-positions/what-position-should-my-child-play')}>Qué posición debe jugar mi hijo</a>: por qué probar todas hasta los 12 años.</p>
   <Section id="pitch" title="Las once posiciones en una cancha">
    <EsDiagram id="all" format="11v11" lines={full.lines} what="las once posiciones del fútbol en una formación 4-3-3" image={formationImage(full.slug)}/>
    <ul>{H.lines.map(l=><li key={l.name}><b>{l.name}.</b> {l.text}</li>)}</ul>

@@ -245,6 +245,86 @@ const POSS:GapPage={key:'teaching-possession',path:`${D}/teaching-kids-possessio
  about:'Teaching possession to kids in soccer',image:diagramUrl('rondo-3v1-drill.png'),imageAlt:'Diagram of a 3v1 rondo soccer drill',
  sources:'Coaching practice, written for these pages. Ages follow the U6 to U12 stages used on the drills pages.'};
 
-export const GAP_PAGES:readonly GapPage[]=[ABBR,SOLO,FUTSAL,DRIB,POSS];
+/* Nov 27 2026 (ai-visibility): two questions next to the pages AI assistants and search already send visitors to (drills,
+ * positions, tools). SOURCES: the warm-up injury figure is the FIFA 11+ Kids trial (Rössler R. et al., "Soccer Injuries in
+ * Players Aged 7 to 12 Years", Sports Medicine 2018; University of Basel news "Correct warm-up reduces soccer injuries in
+ * children by half"), and the 2022 meta-analysis (PMC9566496, risk ratio 0.52). Formats by age: lib/site/sizes.ts (U.S. Soccer
+ * small-sided standards: U6-U8 4v4 with no goalkeeper). Everything else is coaching practice, said as advice, never as a rule. */
+const WARM:GapPage={key:'warm-up',path:`${D}/soccer-warm-up-for-kids`,hub:{name:'Soccer drills',path:D},crumb:'Warm-up for kids',rail:'Warm-up',
+ title:'Soccer Warm-Up for Kids: A 10-Minute Plan by Age',
+ desc:'A soccer warm-up for kids, step by step: how long by age, a 10-minute plan with a ball, moving stretches, and FIFA 11+ Kids.',
+ h1:'Soccer warm-up for kids: a 10-minute plan',
+ answer:'A good soccer warm-up for kids lasts about 10 minutes and uses a ball as much as possible: easy dribbling, moving stretches such as skips and side shuffles, quick feet, then a short game. FIFA 11+ Kids, a free warm-up for ages 7 to 13, cut injuries by about half in a study of youth teams.',
+ facts:[{icon:'steps',label:'How long',value:'About 10 minutes'},{icon:'ball',label:'Steps',value:'5, with a ball',href:'#warm-up-plan'},{icon:'shield',label:'FIFA 11+ Kids',value:'About half the injuries',href:'#fifa-11-kids'},{icon:'quiz',label:'Quick quiz',value:'3 questions',href:'#quiz'}],
+ blocks:[
+  {k:'steps',id:'warm-up-plan',title:'A 10-minute warm-up, step by step',intro:'About two minutes for each step. Every player has a ball unless the step says not.',items:[
+   {icon:'ball',t:'1. Dribble and jog',d:'Dribble slowly around a grid with small touches. On “stop”, put a foot on the ball.'},
+   {icon:'arrow',t:'2. Moving stretches',d:'Without the ball: skips, high knees, heel flicks and side shuffles across the grid and back.'},
+   {icon:'steps',t:'3. Quick feet',d:'Toe taps on the ball, then inside-inside touches between the feet. Short bursts of 20 to 30 seconds.'},
+   {icon:'swap',t:'4. Pass in pairs',d:'Partners 5 to 10 yards apart pass and stop the ball, with both feet.'},
+   {icon:'goal',t:'5. A quick game',d:'Finish with a fun game such as Sharks and Minnows, so the warm-up ends at game speed.'}]},
+  {k:'table',id:'by-age',title:'How long should a warm-up be at each age?',head:['Age','How long','What to do'],rows:[
+   ['5 to 8 (U6, U8)','5 to 10 minutes','Tag and dribbling games with a ball each; no standing still'],
+   ['9 to 10 (U9, U10)','About 10 minutes','Dribbling, moving stretches, passing in pairs'],
+   ['11 to 13 (U11 to U13)','10 to 15 minutes','Moving stretches, quick feet, passing and a programme such as FIFA 11+ Kids']],
+   note:'Coaching practice, not a rule: young children warm up best by playing.'},
+  {k:'callout',id:'fifa-11-kids',title:'What is FIFA 11+ Kids?',tone:'tip',text:'FIFA 11+ Kids is a free warm-up from FIFA for children aged 7 to 13, built to prevent injuries. It mixes running, balance, jumping and learning how to fall safely. In a trial with youth teams (University of Basel, published in Sports Medicine in 2018), teams that used it had about half as many injuries as teams with their usual warm-up.'},
+  {k:'list',id:'stretches',title:'Moving stretches kids can do',intro:'Moving (dynamic) stretches get the body ready to run. Long, still stretches fit better at the end of practice.',items:['Skips, swinging the arms.','High knees, then heel flicks.','Side shuffles, facing the same way there and back.','Walking lunges, a few each side.','Open and close the gate: lift the knee and turn it out, then in.']},
+  {k:'callout',id:'mistakes',title:'Common mistakes',tone:'mistakes',items:['Laps without a ball. Kids lose interest, and the ball is the point of the day.','Long, still stretches before playing. Keep moving instead.','Skipping the warm-up when time is short. Cut the drills, not the warm-up.']}],
+ faq:[{q:'How long should a soccer warm-up be for kids?',a:'About 10 minutes for most ages: 5 to 10 minutes for under-8s, and 10 to 15 minutes for 11 to 13 year olds.'},
+  {q:'What is a good warm-up for kids soccer?',a:'Dribbling with a ball, moving stretches such as skips and side shuffles, quick feet, passing in pairs and a short game.'},
+  {q:'Does a warm-up prevent injuries in kids soccer?',a:'It helps. In a trial of FIFA 11+ Kids, a warm-up made for ages 7 to 13, teams that used it had about half as many injuries.'},
+  {q:'Should kids stretch before soccer?',a:'Yes, with moving stretches like skips, high knees and lunges. Save long, still stretches for after practice.'}],
+ quizName:'soccer warm-up',quiz:[
+  q('About how long is a good warm-up for most kids?',['1 minute','10 minutes','45 minutes'],1,'About 10 minutes gets the body ready and leaves time to play.'),
+  q('Which is a moving stretch?',['Sitting and holding your toes','High knees','Lying down'],1,'High knees keep you moving, which gets your muscles ready to run.'),
+  q('What should most of a kids’ warm-up use?',['A ball','A whistle','A chair'],0,'A ball makes the warm-up fun and practises skills at the same time.')],
+ tryIt:[{href:`${D}/sharks-and-minnows`,name:'Sharks and Minnows',line:'The quick game to end the warm-up'},
+  {href:`${D}/toe-taps-and-foundations`,name:'Toe taps and foundations',line:'Quick feet on the ball'},
+  {href:playLessonHref('learn7_carry'),name:'Carry the ball on the island',line:'A lesson in the game: dribble with small touches'}],
+ links:[{path:`${D}/u6`,name:'U6 soccer drills',line:'Games for 5 and 6 year olds'},{path:`${D}/u8`,name:'U8 soccer drills',line:'Games for 7 and 8 year olds'},{path:`${D}/u10`,name:'U10 soccer drills',line:'Games for 9 and 10 year olds'},{path:'/learn/soccer-practice-plans',name:'Soccer practice plans',line:'Whole practices, warm-up first'}],
+ about:'A soccer warm-up for kids',image:diagramUrl('sharks-and-minnows-drill.png'),imageAlt:'Diagram of the Sharks and Minnows soccer game',
+ sources:'FIFA 11+ Kids: the University of Basel trial (Sports Medicine, 2018) and a 2022 review of studies. Ages: U.S. Soccer’s small-sided stages. The rest is coaching practice, written for these pages.'};
+
+const WHICH:GapPage={key:'which-position',path:`${P}/what-position-should-my-child-play`,hub:{name:'Soccer positions',path:P},crumb:'Which position for my child',rail:'Which position',
+ title:'What Position Should My Child Play in Soccer? Parent Guide',
+ desc:'What position should your child play in soccer? Why kids try every position until about 12, which strengths suit which spot, and how to rotate.',
+ h1:'What position should my child play in soccer?',
+ answer:'Let your child try every position, goalkeeper included, until about age 12. Playing everywhere teaches the whole game, and young players change fast. Under-9s play 4v4 with no goalkeeper, so fixed positions start later. A child who loves to score may enjoy attack; one who likes to tackle may enjoy defence.',
+ facts:[{icon:'steps',label:'Fixed position',value:'Not before about 12'},{icon:'glove',label:'Goalkeeper',value:'Everyone gets a turn'},{icon:'swap',label:'Rotate',value:'Each half or game',href:'#how-to-rotate'},{icon:'quiz',label:'Quick quiz',value:'3 questions',href:'#quiz'}],
+ blocks:[
+  {k:'table',id:'by-age',title:'Positions at each age',head:['Age','The game','Positions'],rows:[
+   ['5 to 8 (U6, U8)','4v4, no goalkeeper','No fixed positions: everyone attacks and defends'],
+   ['9 to 10 (U9, U10)','7v7 with goalkeepers','Try every spot, goalkeeper included, a half at a time'],
+   ['11 to 12 (U11, U12)','9v9','Still rotate, with a favourite spot or two'],
+   ['13 and up','11v11','A main position, and one or two backups']],note:'Game formats: U.S. Soccer’s small-sided standards. Positions by age: coaching practice.'},
+  {k:'table',id:'strengths',title:'Which position suits which strengths?',intro:'A starting idea, not a label. Let them try the others too.',head:['If your child…','Try','Why'],rows:[
+   ['Loves to score','Striker or winger','Forwards get the most chances to shoot'],
+   ['Likes to tackle and is calm','Center back or fullback','Defenders win the ball and keep it simple'],
+   ['Passes well and looks around','Central midfielder','The middle touches the ball the most'],
+   ['Is brave and has safe hands','Goalkeeper','The only player who may use their hands, in their own penalty area'],
+   ['Runs all day','Fullback, wingback or winger','The wide players cover the whole side of the field']]},
+  {k:'steps',id:'how-to-rotate',title:'How coaches rotate positions fairly',items:[
+   {icon:'swap',t:'Swap each half',d:'Write a simple plan so every player has a turn in defence, midfield and attack.'},
+   {icon:'glove',t:'A goalkeeper turn for all',d:'Short turns in goal, never as a punishment.'},
+   {icon:'steps',t:'Equal minutes',d:'Fair playing time first, then positions. A playing time calculator helps.'},
+   {icon:'whistle',t:'Ask the child',d:'Ask where they enjoyed playing and why, and praise effort in every spot.'}]},
+  {k:'callout',id:'mistakes',title:'Common mistakes',tone:'mistakes',items:['Picking one position at 7 or 8. Kids who play everywhere understand the game better.','Putting the smallest child in defence or the slowest in goal. Every position needs skill.','Talking only about goals. Praise a good pass, a tackle or a save too.']}],
+ faq:[{q:'What position should my child play in soccer?',a:'Every position, goalkeeper included, until about age 12. Then a main position and one or two backups.'},
+  {q:'At what age do kids get a fixed position in soccer?',a:'Usually not before about 12 or 13, when they move to 11v11. Under-9s play 4v4 with no goalkeeper.'},
+  {q:'What is the easiest position in soccer for kids?',a:'None is easy; each needs different skills. Many kids enjoy attack first because they get to shoot.'},
+  {q:'Should my child play goalkeeper?',a:'Give it a try. A turn in goal teaches catching, bravery and how attacks are built, and some kids love it.'}],
+ quizName:'choosing a position',quiz:[
+  q('Until about what age should kids try every position?',['6','12','20'],1,'Playing everywhere until about 12 teaches the whole game.'),
+  q('Do under-8s play with a goalkeeper in 4v4?',['Yes, always','No, 4v4 has no goalkeeper','Only in the final'],1,'In U.S. Soccer’s 4v4 for U6 to U8 there is no goalkeeper.'),
+  q('Which player may use their hands in their own penalty area?',['The striker','The goalkeeper','The captain'],1,'Only the goalkeeper, and only in their own penalty area.')],
+ tryIt:[{href:'/tools/soccer-lineup-builder',name:'Soccer lineup builder',line:'Plan who plays where, then print it'},
+  {href:'/tools/soccer-playing-time-calculator',name:'Playing time calculator',line:'Equal minutes for every player'},
+  {href:playLessonHref('learn7_roles'),name:'Learn the roles on the island',line:'A lesson in the game: what each position does'}],
+ links:[{path:`${P}/goalkeeper`,name:'Goalkeeper',line:'What a goalkeeper does'},{path:`${P}/center-back`,name:'Center back',line:'The defender in the middle'},{path:`${P}/central-midfielder`,name:'Central midfielder',line:'The engine of the team'},{path:`${P}/striker`,name:'Striker',line:'The player closest to goal'},{path:`${P}/abbreviations`,name:'Position abbreviations',line:'CB, CDM, CAM and the rest'}],
+ about:'Choosing a soccer position for a child',image:formationImage('11v11-4-3-3'),imageAlt:'Diagram of the 11 soccer positions in a 4-3-3',
+ sources:'Game formats: U.S. Soccer’s small-sided standards (lib/site/sizes.ts). The goalkeeper’s hands: IFAB Laws of the Game, Law 12. The rest is coaching practice, written for these pages.'};
+
+export const GAP_PAGES:readonly GapPage[]=[ABBR,SOLO,FUTSAL,DRIB,POSS,WARM,WHICH];
 export const gapByKey=(k:string)=>GAP_PAGES.find(p=>p.key===k);
 export const gapByPath=(path:string)=>GAP_PAGES.find(p=>p.path===path);

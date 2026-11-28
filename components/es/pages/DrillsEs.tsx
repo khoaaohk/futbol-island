@@ -58,7 +58,7 @@ export function DrillsHubEsPage(){
   <Section id="by-age" title="Ejercicios de fútbol por edad">
    <p>Cada página por edad es una guía corta: qué pueden hacer los jugadores, cómo agruparlos, los mejores ejercicios y qué evitar.</p>
    <LinkList ids="age" links={ages.map(guideLink)}/>
-   <p>Y además: <a href={toEs('/learn/soccer-drills/solo-soccer-drills')}>ejercicios de fútbol para hacer solo</a> y <a href={toEs('/learn/soccer-drills/teaching-kids-possession')}>cómo enseñar la posesión a los niños</a>.</p>
+   <p>Y además: <a href={toEs('/learn/soccer-drills/solo-soccer-drills')}>ejercicios de fútbol para hacer solo</a>, <a href={toEs('/learn/soccer-drills/soccer-warm-up-for-kids')}>un calentamiento de 10 minutos para niños</a> y <a href={toEs('/learn/soccer-drills/teaching-kids-possession')}>cómo enseñar la posesión a los niños</a>.</p>
   </Section>
   <Section id="by-skill" title="Ejercicios de fútbol por habilidad">
    <p>Salta a una habilidad en esta página.</p>
