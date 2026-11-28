@@ -307,7 +307,9 @@ Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). 
 - Lettering: ONE 1024 x 512 atlas and material for every beach (`BEACH_ATLAS`, `drawBeachSigns`), one small signs mesh a beach: +1 draw
   call a beach, +1 texture island-wide. Our own names and wording (`BEACH_WORDS`); the rules teach how to play together.
 - Dressed so far: "Nutmeg Cove" (the cafe's beach on Coral Cay; 9,994 tris, 40 rows) and "Kick-About Sands" (North Beach by North
-  station; 26,941 tris, 127 rows). In view: +1 to +3 draw calls, +9k to +11k triangles at the cove, +25k to +29k at the sands.
+  station; 26,941 tris, 127 rows). Nov 28: "Golden Goal Beach" (West Beach below West Beach station, x -334..-314, z -78..10;
+  the matchday beach: beach-soccer court, club-colour towels along it, keeper's chair, ice cart; 63 rows, 16.2k tris, density .5 / .5 because the
+  water-heavy West Beach measured break-even bare). The atlas is 1024 x 1024 since (West regions at y 512). In view: +1 to +3 draw calls, +9k to +11k triangles at the cove, +25k to +29k at the sands.
 - Budget (Nov 28 2026): the small kits (`FAR_FADE_KITS`: scatter, marks, grass edge, towels, balls, kites) shrink to nothing 62 to
   86 m from the camera (`lib/graphics/farFade.ts`, own batch per chunk, vertex-only, shadow too); flat marks (`NO_SHADOW_KITS`) stay
   painted but leave the shadow pass; each BeachDef has `density:{scatter,edge}` (1 = as designed; thin there, never by deleting hand
@@ -350,6 +352,23 @@ them, a lit kit (`glow`, marked `1+DUSK_LIT`), `spots` (glow spots), `signs` (le
 - Not built: far-fade (the paint batches have no per-prop distance fade; density is the lever), moving water / birds (static on purpose).
 
 ### Building facade kit (`lib/town/comicFacades.ts`; one entry per building in `lib/town/comicFacadesDress.ts`)
+Owner fixes, Nov 28 (commit 9bfced81; pinned in `tests/comic-facades.cjs`):
+- Flicker: the ground storey draws on the shell's base skin (`SKIN` 3 cm; `Fac.face(..., out)`), and `standOff()` runs after every building:
+  a panel (a run of triangles in one plane and colour) that overlaps an earlier face of another colour / layer within 15 mm (far layers) or
+  3 mm (near-only `fine`) is moved out along its normal. The test (`tests/lib/facade-coplanar.cjs`) finds 0 coplanar overlaps on all 37.
+  Cost: tens of ms a building at load in Node on a loaded Mac (not measured in a phone browser): a candidate for caching if load time matters.
+- Windows: frame ring (accent or a soft neutral, never white) with a reveal round a recessed pane; glass `FACADE.glass` below, `glassSky`
+  above, a `streak`; glazing bars and accent sills near only. Lit panes are put with `PANE_SOURCE` (one of world.ts `windowSources`) so they
+  batch into the shipped `windowPaint` and glow exactly like the old buildings ('#ffd294' x 0.26 at Sunset, '#ffc176' x 1.3 at Night,
+  glass by Day); `paneN` lights at Night only (warm machine glow `PANE_NIGHT`). About 40 % lit at Sunset, 60 % at Night (`paneLayer`). Lit
+  windows show curtains, a blind, a plant, a lamp, a figure or a darker lower pane. No porthole at a row's end, no hanging sign on a plain front.
+- Roofs: gable and lean ends rise into the roof, sheets have thickness (underside, fascia), barge boards, gutters, courses in the two roof
+  neutrals, hip caps, spire soffit. Each mass record carries `roof:{kind, ridge, eave}` for a later slide-off-the-roof feature.
+- No ground glow spots from facades (the glow stays on the building).
+- Triangles, 37 buildings: far 50.3k -> 79.1k, near 186.6k -> 217.6k.
+- Not under the kit yet: the six Eleven Park school blocks and Island High School (own builders; awnings that read as grey boulders, roof
+  blobs). Bringing them in = a FacadeDef each with their footprints / heights from their builders, their awnings replaced by `awning()`,
+  their roof clutter by roof items, and their builders' comic branch calling `placeComicFacade`.
 A building with a `FacadeDef` (keyed by its `house()` label) is drawn by the kit instead of the shared soft house. Footprint, collider,
 door spot, building record and walkable roof height are the shell's (`tests/comic-facades.cjs` compares them with the shipped look).
 `&facades=0` shows the soft houses. 37 buildings on 8 streets wear it (Nov 28, second pass); landmarks keep their own builders.
