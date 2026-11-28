@@ -26,6 +26,7 @@
  *  - No allocation per frame; every mesh is built at load and warm() lets Town compile the programs before a train is seen.
  */
 import * as T from 'three';
+import {comicOn} from '../graphics/comicLook';
 import type {Obstacle} from './simulation';
 import {inSouthBridgeS,TRACK,TRACK_DS,TRAIN_STATIONS,TRAIN_CROSSINGS,STATION_HALF,STATION_PLATFORM_Y,TrackKind,TUNNEL,TUNNEL_HALF_WIDTH,trackAt,leftNormal,wrapS,bedAt} from './trainTrack';
 import {trainLayout,trainWalkHeight,trainDeckAt,swimDeckBlocked,trainSwimBlocked,bridgeHeads} from './trainLayout';
@@ -169,6 +170,7 @@ function insideQuads(){
   out.push({p:[...coveCorner(s,u0,zl,off),...coveCorner(s,u0,zr,off),...coveCorner(s,u1,zr,off),...coveCorner(s,u1,zl,off)],n:[...coveNormal(s)],uv:[0,vb,1,vb,1,vt,0,vt],chime:false,side:s});};
  for(const ps of POSTERS){const L=ps.z1-ps.z0,a=ps.z0+L*.05,b=ps.z1-L*.05;add(ps.s,.66,.84,a,b,.02,POSTER_TOP+ps.kind*POSTER_ROW,POSTER_ROW);
   if(ps.kind===3)add(ps.s,.17,.6,ps.z0+L*.04,ps.z1-L*.04,.02,ROUTE_TOP,ROUTE_ROW);}
+ if(comicOn())for(const s of [1,-1])for(const zc of DOORS)add(s,.16,.84,zc-.56,zc+.56,.012,ROUTE_TOP,ROUTE_ROW);// comic: a clear line map over every door (its card: trainCarModel.ts comicInterior)
  for(const s of [1,-1])for(const zc of DOORS){const x=s*CHIME.x,zl=s>0?zc-CHIME.hz:zc+CHIME.hz,zr=s>0?zc+CHIME.hz:zc-CHIME.hz,[vb,vt]=row(CHIME_TOP,CHIME_ROW);
   out.push({p:[x,CHIME.y-CHIME.hy,zl,x,CHIME.y-CHIME.hy,zr,x,CHIME.y+CHIME.hy,zr,x,CHIME.y+CHIME.hy,zl],n:[-s,0,0],uv:[.3,vb,.7,vb,.7,vt,.3,vt],chime:true,side:s});}
  return out;
@@ -195,7 +197,7 @@ function buildBoards(obstacles:Obstacle[]|null){
   const c=trackAt(st.s),bed=L.profile.bed[Math.round(wrapS(st.s)/TRACK_DS)%TRACK.n],top=bed+STATION_PLATFORM_Y,sg=st.side,nrm=leftNormal(c.tx,c.tz);
   // On its own post at the platform's back half, between the bench and the house (independent of the station house's shape).
   const U=-6.2,Vv=4.6,P=(u:number,v:number,y:number)=>new T.Vector3(c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v);
-  const w=1.6,h=.5,yc=top+2.25,pos:number[]=[],uv:number[]=[],nor:number[]=[];
+  const big=comicOn(),w=big?2.3:1.6,h=big?.72:.5,yc=top+(big?2.42:2.25),pos:number[]=[],uv:number[]=[],nor:number[]=[];// comic (owner 267: "departure board text tiny / unreadable"): a 44 % larger board, larger type, no "Next train:" prefix
   const vt=1-(r*BOARD_ROW)/cv.height,vb=1-((r+1)*BOARD_ROW)/cv.height,dark=1-(PLATE_TOP-6)/cv.height;
   // A face in the plane at v, seen from the track side (toward) or from behind: anticlockwise for its viewer, reading left to right.
   const face=(u0:number,u1:number,v:number,y0:number,y1:number,uu0:number,uu1:number,t0:number,t1:number,toward:boolean)=>{
@@ -218,7 +220,8 @@ function buildBoards(obstacles:Obstacle[]|null){
   g.fillStyle='#000';g.fillRect(10,cy-1,BOARD_W-20,2);};
  const draw=(r:number,l1:string,l2:string,o1=l1,o2=l2,p=1)=>{if(!g)return;const y=r*BOARD_ROW;
   g.fillStyle='#16191c';g.fillRect(0,y,BOARD_W,BOARD_ROW);g.fillStyle='#2f7d5b';g.fillRect(0,y,BOARD_W,8);g.fillStyle='#000';g.fillRect(0,y+BOARD_ROW-6,BOARD_W,6);
-  g.textAlign='left';g.textBaseline='middle';line(l1,o1,y+58,`800 38px ${sans}`,'#ffb43a',p);line(l2,o2,y+116,`700 30px ${sans}`,'#e9eef0',p);};
+  g.textAlign='left';g.textBaseline='middle';if(comicOn()){const cut=(t:string)=>t.replace('Next train: ','').replace(' · to ',' → ');line(cut(l1),cut(o1),y+56,`800 52px ${sans}`,'#ffb43a',p);line(l2,o2,y+120,`700 38px ${sans}`,'#e9eef0',p);return;}
+  line(l1,o1,y+58,`800 38px ${sans}`,'#ffb43a',p);line(l2,o2,y+116,`700 30px ${sans}`,'#e9eef0',p);};
  return {meshes,mat,tex,draw};
 }
 

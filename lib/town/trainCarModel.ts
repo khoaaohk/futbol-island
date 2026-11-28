@@ -7,6 +7,7 @@ import * as T from 'three';
 import {PART,createVehicleMaterial} from '../graphics/trafficVehicles';
 import type {Livery} from './trainLiveries';
 import {softOn,SoftBoxGeometry} from '../graphics/softBox';
+import {comicOn} from '../graphics/comicLook';
 /** Soft sweep (owner Nov 27 2026: "check for blockyness inside the train too"; `?soft=0` = before): cushioned benches, round poles
  *  and rails, ring straps, rounded fittings. Same VGeo, same material, same draws per car. */
 const SOFT_ON=softOn();
@@ -176,10 +177,17 @@ const SCREEN:readonly Hole[]=[{z0:-1.0,z1:-.07,y0:2.3,y1:3.04},{z0:.07,z1:1.0,y0
  *  nearly the full width, a slim frame and a narrow centre pillar (x as z). Through them, past Kenji at his desk, the windscreen. */
 const PART_WINS:readonly Hole[]=[{z0:-1.22,z1:-.05,y0:2.12,y1:3.02},{z0:.05,z1:1.22,y0:2.12,y1:3.02}];
 /** Light palette (owner: nothing reads as a void in warm evening light). */
-const K={frame:'#d5d2ca',rubber:'#5b5853',step:'#b4b6b6',yellow:'#f2c230',under:'#605b55',under2:'#76716a',bogie:'#5a554f',wheel:'#6c6760',
+const K_BASE={frame:'#d5d2ca',rubber:'#5b5853',step:'#b4b6b6',yellow:'#f2c230',under:'#605b55',under2:'#76716a',bogie:'#5a554f',wheel:'#6c6760',
  hub:'#8f8a83',spring:'#4e4943',roofUnit:'#cfd0cc',roofTop:'#bfc1bd',grille:'#7b7e80',panto:'#8f969c',insul:'#e3dccb',surround:'#45423f',
  wall:'#ecd9b2',ceil:'#f0ddb6',ceilMid:'#f7d8a3',light:'#fff1cc',floor:'#a49886',floor2:'#b8ad99',kick:'#b9bcbf',pole:'#d3d6d8',cab:'#9a9f9c',desk:'#6b7472',
  bellows:'#5f5a54',bellowsIn:'#77716a',chime:'#f3a73a',blind:'#ebe1c8',rack:'#c8cbcd',vent:'#dcd8ce',slot:'#b9b4a8'} as const;
+/** Comic look (train pass, Nov 27 night; owner shots 270 to 272: "everything is one washed-out pale beige ... no depth", "the underframe
+ *  is a brown slab"). The comic shade wash keeps a surface's BRIGHTNESS and little of its hue, so inside a carriage depth has to come
+ *  from value steps between the parts' own paints: a dark slate floor, dark kick plates and seals, mid dado, light walls, a near-white
+ *  ceiling, charcoal running gear. Only with ?look=comic (K is switched when a car is built); the shipped look keeps K_BASE. */
+const K_COMIC:Record<keyof typeof K_BASE,string>={...K_BASE,rubber:'#35323a',under:'#3d3b44',under2:'#5b5964',bogie:'#474550',wheel:'#57545e',hub:'#b1aeb6',spring:'#2f2d36',roofUnit:'#dcdedb',roofTop:'#c2c5c2',
+ grille:'#565b60',panto:'#6a7178',surround:'#2c2933',wall:'#f1e6cd',ceil:'#fbf8ef',ceilMid:'#f4ecd9',floor:'#4f6672',floor2:'#93a8ae',kick:'#3b4652',pole:'#c9ced3',cab:'#7d8989',desk:'#49575a',rack:'#8d969f',vent:'#d2d9dc',slot:'#56616a'};
+let K:Record<keyof typeof K_BASE,string>=K_BASE,COMIC=false;
 const _c=new T.Color();
 const col=(hex:string,k=1)=>new T.Color(hex).multiplyScalar(k);
 /** A vertical ambient-occlusion ramp: k0 at y0, 1 at y1 and above. */
@@ -232,7 +240,7 @@ function coveQuad(g:VGeo,s:number,u0:number,u1:number,z0:number,z1:number,off:nu
 /** Four football posters for the ad frames over the windows (vertex colour blocks, no texture). */
 function poster(g:VGeo,s:number,z0:number,z1:number,kind:number){
  const q=(u0:number,u1:number,a:number,b:number,c:string,o=.008)=>coveQuad(g,s,u0,u1,z0+(z1-z0)*a,z0+(z1-z0)*b,o,c);
- if(SOFT_ON){const dx=(COVE_X-IW)*s,dy=CEIL_Y-SIDE_TOP,l=Math.hypot(dx,dy);g.shade=.5;// Train interior (Nov 27): a rounded, padded frame
+ if(SOFT_ON&&!COMIC){const dx=(COVE_X-IW)*s,dy=CEIL_Y-SIDE_TOP,l=Math.hypot(dx,dy);g.shade=.5;// Train interior (Nov 27): a rounded, padded frame
   g.rslab(coveCorner(s,.5,(z0+z1)/2,-.002),[dx/l,dy/l,0],[0,0,1],coveNormal(s),.42*l,(z1-z0)/2,.014,.07,'#f4f1e8',0,3,2,false);g.shade=0;}
  else q(.08,.92,0,1,'#f4f1e8',.004);// the frame
  if(kind===0){q(.14,.86,.03,.97,'#2f7d4f');q(.68,.82,.08,.92,'#f6e9b8',.012);// Island League fixtures: green, a header, three fixture rows
@@ -261,7 +269,7 @@ const moquette=(lv:Livery)=>lv.emblem?'#3f7d5c':'#3f68ad';
 /** closeUp (Phase 3's "open" flag): the variant for the train someone rides or stands next to (CLOSE_RANGE): the full interior
  *  (dividers, luggage racks, straps, posters, vents, the cab, blinds, door chime lamps, the aisle line). Same material, same program. */
 export function buildCarGeometry(lv:Livery,closeUp=false){
- const g=new VGeo();
+ COMIC=comicOn();K=COMIC?K_COMIC:K_BASE;const g=new VGeo();
  const prof:[number,number][]=[[-HALF_W,BODY_Y0],[-HALF_W,SPLIT_Y],[-HALF_W,SIDE_TOP],[-1.36,3.36],[-1.24,3.54],[-1.02,3.66],[-.55,3.73],[0,ROOF_TOP],[.55,3.73],[1.02,3.66],[1.24,3.54],[1.36,3.36],[HALF_W,SIDE_TOP],[HALF_W,SPLIT_Y],[HALF_W,BODY_Y0]];
  const segColor=(ya:number,yb:number)=>Math.max(ya,yb)<=SPLIT_Y+.01?lv.lower:Math.min(ya,yb)>=3.35?lv.roof:lv.upper;// the shoulder in the body colour, the roof grey
  const rings:[number,number][]=[[-6,.985],[Z0,1],[Z1,1],[5.88,.95],[6,.86]];
@@ -286,10 +294,14 @@ export function buildCarGeometry(lv:Livery,closeUp=false){
    g.quad([s*(HALF_W+.09),CAR_FLOOR_Y,d.z0],[xi,CAR_FLOOR_Y,d.z0],[xi,CAR_FLOOR_Y,d.z1],[s*(HALF_W+.09),CAR_FLOOR_Y,d.z1],K.step,[s*HALF_W,0,(d.z0+d.z1)/2]);// threshold
    g.box(s*(HALF_W+.05),BODY_Y0-.04,(d.z0+d.z1)/2,.05,.03,DOOR_HALF+.04,K.step);}// the step plate under the doorway
   // stripes, broken at the doorways
-  for(const [y,h,c] of lv.stripes){const y0=y-h/2,y1=y+h/2;let z=Z0;for(const d of DOOR_HOLES){if(y1>d.y0&&y0<d.y1){g.panelX(s*(HALF_W+.006),z,d.z0-.06,y0,y1,s,c);z=d.z1+.06;}}g.panelX(s*(HALF_W+.006),z,Z1,y0,y1,s,c);}
+  for(const [y,h,c] of (COMIC?[...lv.stripes,[SPLIT_Y+.016,.026,'#f6efe0'],[SIDE_TOP-.035,.04,lv.lower]] as [number,number,string][]:lv.stripes)){const y0=y-h/2,y1=y+h/2;let z=Z0;for(const d of DOOR_HOLES){if(y1>d.y0&&y0<d.y1){g.panelX(s*(HALF_W+.006),z,d.z0-.06,y0,y1,s,c);z=d.z1+.06;}}g.panelX(s*(HALF_W+.006),z,Z1,y0,y1,s,c);}
   // panel seams (thin, a shade darker) and the rain gutter along the roof edge
   for(const zs of [-4.95,-1.98,1.45,4.65])for(const [y0,y1,c] of [[BODY_Y0+.04,SPLIT_Y,lv.lower],[SPLIT_Y,WIN_Y0-.06,lv.upper]] as const)g.panelX(s*(HALF_W+.005),zs-.008,zs+.008,y0,y1,s,col(c,.8).getStyle());
-  g.beam([s*(HALF_W+.01),SIDE_TOP+.03,Z0],[s*(HALF_W+.01),SIDE_TOP+.03,Z1],.025,col(lv.roof,.85).getStyle());}
+  g.beam([s*(HALF_W+.01),SIDE_TOP+.03,Z0],[s*(HALF_W+.01),SIDE_TOP+.03,Z1],.025,col(lv.roof,.85).getStyle());
+  if(COMIC){for(const d of DOOR_HOLES){const zc=(d.z0+d.z1)/2;g.panelX(s*(HALF_W+.008),zc-.07,zc+.07,d.y1+.085,d.y1+.135,s,'#2c2933');g.panelX(s*(HALF_W+.011),zc-.05,zc+.05,d.y1+.095,d.y1+.125,s,'#f3a73a',PART.head);// door-open lamp
+    g.box(s*(HALF_W+.06),BODY_Y0-.2,zc,.07,.02,DOOR_HALF-.08,K.step);for(const e of [-1,1])g.box(s*(HALF_W+.06),BODY_Y0-.12,zc+e*(DOOR_HALF-.1),.012,.09,.012,K.under2);}// a step under each door
+   g.panelX(s*(HALF_W-.015),-2.95,2.95,BODY_Y0-.26,BODY_Y0,s,K.under2);g.panelX(s*(HALF_W-.012),-2.95,2.95,BODY_Y0-.045,BODY_Y0-.02,s,'#8d8b96');// the skirt between the bogies, a light lip
+   for(const zz of [-2.2,-.9,.6,1.9])g.panelX(s*(HALF_W-.011),zz-.008,zz+.008,BODY_Y0-.26,BODY_Y0-.05,s,K.under);}}
  // ---- ends: the cab front (+z) with a two-pane windscreen in a dark surround, and the gangway end (−z) with its opening
  {const z=6,w=HALF_W*.86,inC=ramp(K.cab,CAR_FLOOR_Y,CAR_FLOOR_Y+1.2,.8);
   wallCells(-w,w,[BODY_Y0,SPLIT_Y,2.22,SIDE_TOP],SCREEN,(a,b,y0,y1)=>{const yc=(y0+y1)/2,xc=(a+b)/2;endQuad(g,z,1,a,b,y0,y1,yc>2.22&&Math.abs(xc)<1.1?K.surround:yc<SPLIT_Y?lv.lower:lv.upper);},[-1.1,1.1]);
@@ -317,9 +329,20 @@ export function buildCarGeometry(lv:Livery,closeUp=false){
  {const z=6.004;
   g.panelZ(0,3.43,z,.64,.16,1,K.surround);g.panelZ(0,3.43,z+.003,.58,.11,1,COL.dest,PART.head);
   for(const [y,h,c] of lv.stripes)if(y+h/2<2.2)g.panelZ(0,y,z,1.2,h/2,1,c);
-  for(const x of [-.86,.86]){g.discZ(x,3.42,z+.002,.15,K.surround);g.discZ(x,3.42,z+.006,.11,COL.head,PART.head);
-   g.panelZ(x*1.18,1.45,z+.003,.1,.065,1,K.surround);g.panelZ(x*1.18-.045,1.45,z+.006,.04,.045,1,COL.tail,PART.brake);g.panelZ(x*1.18+.045,1.45,z+.006,.04,.045,1,'#fff3d2',PART.head);}
-  if(lv.emblem){g.discZ(0,1.66,z+.004,.24,COL.gold);g.discZ(0,1.66,z+.007,.2,COL.white);g.discZ(0,1.66,z+.01,.075,'#2c2a28',0,5);}
+  for(const x of [-.86,.86]){if(COMIC){g.discZ(x,3.42,z+.002,.165,K.surround,0,16);g.discZ(x,3.42,z+.005,.14,'#dcdedb',0,16);g.discZ(x,3.42,z+.008,.112,COL.head,PART.head,16);g.discZ(x-.03,3.45,z+.011,.04,'#ffffff',PART.head,10);}/* comic: a rim, a lens and a hot spot (they were flat hexagons) */
+   else{g.discZ(x,3.42,z+.002,.15,K.surround);g.discZ(x,3.42,z+.006,.11,COL.head,PART.head);}
+   g.panelZ(x*1.18,1.45,z+.003,COMIC?.125:.1,COMIC?.08:.065,1,K.surround);if(COMIC)g.panelZ(x*1.18,1.45,z+.0045,.108,.064,1,'#dcdedb');g.panelZ(x*1.18-.045,1.45,z+.006,.04,.045,1,COL.tail,PART.brake);g.panelZ(x*1.18+.045,1.45,z+.006,.04,.045,1,'#fff3d2',PART.head);}
+  if(COMIC){// our own line crest: a gold ring, a white field, a ball over a livery band and three wave ticks
+   g.discZ(0,1.66,z+.004,.27,COL.gold,0,18);g.discZ(0,1.66,z+.007,.235,COL.white,0,18);g.panelZ(0,1.545,z+.01,.17,.03,1,lv.lower);g.panelZ(0,1.49,z+.01,.11,.014,1,lv.lower);
+   g.discZ(0,1.72,z+.01,.105,'#2c2933',0,14);g.discZ(0,1.72,z+.013,.09,COL.white,0,14);g.discZ(0,1.72,z+.016,.036,'#2c2933',0,5);for(let k=0;k<5;k++){const a2=k*Math.PI*2/5+Math.PI/2;g.discZ(Math.cos(a2)*.074,1.72+Math.sin(a2)*.074,z+.016,.02,'#2c2933',0,5);}
+   // window frames, wiper blades and pivots, a striped buffer beam, the plate's frame, panel lines, corner steps
+   for(const h of SCREEN){const xc=(h.z0+h.z1)/2,hw=(h.z1-h.z0)/2,yc=(h.y0+h.y1)/2,hh=(h.y1-h.y0)/2,fc='#dcdedb';g.panelZ(xc,h.y1+.018,z+.004,hw+.036,.018,1,fc);g.panelZ(xc,h.y0-.018,z+.004,hw+.036,.018,1,fc);g.panelZ(h.z0-.018,yc,z+.004,.018,hh,1,fc);g.panelZ(h.z1+.018,yc,z+.004,.018,hh,1,fc);}
+   for(const x0 of [-.95,.12]){g.discZ(x0,2.34,z+.024,.03,'#2c2933',0,8);g.beam([x0+.33,2.72,z+.026],[x0+.5,2.5,z+.026],.02,'#1f1d24');}
+   for(let k=0;k<10;k++)g.panelZ(-1.035+k*.23,1.1,z+.004,.115,.04,1,k%2?'#2c2933':COL.yellow);
+   g.panelZ(0,1.3,z+.002,.335,.115,1,'#2c2933');for(const x of [-.3,.3])g.discZ(x,1.3,z+.012,.012,'#8d8b96',0,6);
+   for(const x of [-.66,.66])g.panelZ(x,1.6,z+.003,.007,.5,1,col(lv.lower,.78).getStyle());
+   for(const x of [-.98,.98]){g.box(x,.62,6.1,.14,.02,.09,K.step);g.box(x,.86,6.06,.012,.24,.012,K.under2);}}
+  else if(lv.emblem){g.discZ(0,1.66,z+.004,.24,COL.gold);g.discZ(0,1.66,z+.007,.2,COL.white);g.discZ(0,1.66,z+.01,.075,'#2c2a28',0,5);}
   else{g.discZ(0,1.66,z+.004,.22,COL.gold);g.discZ(0,1.66,z+.007,.18,lv.upper);g.discZ(0,1.66,z+.01,.07,COL.white,0,5);}
   g.panelZ(0,1.3,z+.004,.3,.085,1,COL.white,PART.left);/* POLISH 3: the number plate glows at night (the night channel) */plateText(g,lv.plate,0,1.3,z+.008,.11);
   for(const x0 of [-.95,.12])g.beam([x0,2.34,z+.02],[x0+.42,2.62,z+.02],.012,'#3b3a38');// wipers resting on each pane
@@ -348,6 +371,12 @@ export function buildCarGeometry(lv:Livery,closeUp=false){
   for(const x of [-.14,.14])g.beam([x,y+.17,pz-.3],[x*.4,knee[1],knee[2]],.03,K.panto,PP,PB);g.beam([0,y+.17,pz-.1],[0,y+.5,pz+.4],.02,K.panto,PP,PB);
   g.beam(knee,head,.022,K.panto,PP,PB);for(const dz of [-.07,.07])g.beam([-.62,4.77,head[2]+dz],[.62,4.77,head[2]+dz],.022,K.panto,PP,PB);
   for(const s of [-1,1])g.beam([s*.62,4.77,head[2]],[s*.86,4.66,head[2]],.018,K.panto,PP,PB);}
+ if(COMIC){const rc=col(lv.roof,.8).getStyle(),top:[number,number][]=[[-1.24,3.54],[-1.02,3.66],[-.55,3.73],[0,ROOF_TOP],[.55,3.73],[1.02,3.66],[1.24,3.54]];
+  for(let z=-5.5;z<=5.51;z+=1.1){if(Math.abs(z+2.7)<1||Math.abs(z-1.7)<1||Math.abs(z+.5)<.7)continue;for(let k=0;k<top.length-1;k++){const [xa,ya]=top[k],[xb,yb]=top[k+1];g.quad([xa,ya+.014,z-.03],[xb,yb+.014,z-.03],[xb,yb+.014,z+.03],[xa,ya+.014,z+.03],rc,[0,0,z]);}}
+  g.box(.5,3.76,-3.9,.05,.035,1.75,'#8b9299');g.box(.5,3.76,3.75,.05,.035,1.2,'#8b9299');for(const zz of [-5.4,-2.3,2.7,4.8])g.box(.5,3.775,zz,.075,.045,.09,K.grille);// cable ducts with junction boxes
+  for(const z of [-2.7,1.7])for(const dz of [-.42,-.14,.14,.42])for(const sx of [-1,1])g.quad([sx*.3,ROOF_TOP+.286,z+dz-.035],[sx*.42,ROOF_TOP+.286,z+dz-.035],[sx*.42,ROOF_TOP+.286,z+dz+.035],[sx*.3,ROOF_TOP+.286,z+dz+.035],K.grille,[0,0,z]);// lid louvres
+  for(const x of [-.42,.42])g.beam([x,ROOF_TOP+.13,-.95],[x,ROOF_TOP+.13,-.05],.022,K.panto);// the pantograph's base frame
+  for(const dz of [-.07,.07])g.beam([-.5,4.795,-.7+dz],[.5,4.795,-.7+dz],.014,'#26242b',PART.panto,[0,ROOF_TOP+.16,-.5]);}// carbon contact strips
  return {geometry:g.build(),triangles:g.tris};
 }
 const CAR_GAP_HALF=.2,INNER_BEND=.65;
@@ -381,13 +410,15 @@ function interior(g:VGeo,lv:Livery,closeUp:boolean){
   g.box(0,F+.42,5.62,1.02,.42,.3,K.desk);g.quad([-1.02,F+.84,5.32],[1.02,F+.84,5.32],[1.02,F+1.0,5.9],[-1.02,F+1.0,5.9],col(K.desk,1.15).getStyle(),[0,0,6]);}
  for(const s of [-1,1]){
   // benches: stainless kick panel, a moquette cushion (lighter top, darker sides) and a two-tone backrest
-  for(const [a,b] of BENCHES){const zc=(a+b)/2,hz=(b-a)/2;
+  for(const [a,b] of BENCHES){const zc=(a+b)/2,hz=(b-a)/2,seatC=COMIC&&closeUp&&a===BENCHES[0][0]?'#d2644f':seat;
    if(SOFT){g.shade=.5;g.rbox(s*1.06,F+.26,zc,.28,.26,hz-.02,ramp(K.kick,F,F+.5,.7),.08,0);g.shade=0;}// a rounded seat base
    else g.box(s*1.06,F+.26,zc,.28,.26,hz,ramp(K.kick,F,F+.5,.7));
    if(SOFT){// Train interior (Nov 27): a puffy cushion per seat (seat + backrest), round edges (~40% of the thickness), seam dips
     g.shade=1;const n=Math.max(1,SEAT_SLOTS_Z.filter(sz=>sz>a&&sz<b).length),w=(b-a)/n;
-    for(let k=0;k<n;k++){const z=a+w*(k+.5),hz2=w/2-.035;g.rbox(s*(BENCH_FRONT+.31),F+.56,z,.3,.085,hz2,seat,.07,1,0,undefined,.025);// the seat cushion (top F+.645 + dome)
-     g.rbox(s*(BENCH_BACK+.08),F+.87,z,.08,.2,hz2,seat,.075,1,0,undefined,.02);}// the backrest cushion
+    for(let k=0;k<n;k++){const z=a+w*(k+.5),hz2=w/2-.035;g.rbox(s*(BENCH_FRONT+.31),F+.56,z,.3,.085,hz2,seatC,.07,1,0,undefined,.025);// the seat cushion (top F+.645 + dome)
+     g.rbox(s*(BENCH_BACK+.08),F+.87,z,.08,.2,hz2,seatC,.075,1,0,undefined,.02);
+     if(COMIC){const xf=s*(BENCH_BACK-.024),lite=col(seatC,1.5).getStyle();g.panelX(xf,z-hz2+.03,z+hz2-.03,F+.99,F+1.02,-s,'#f6efe0');/* our moquette: a cream line and two pitch marks per seat */for(const dz of [-.12,.12]){g.panelX(xf,z+dz-.045,z+dz+.045,F+.8,F+.89,-s,lite);g.panelX(xf-s*.002,z+dz-.02,z+dz+.02,F+.825,F+.865,-s,seatC);}
+      g.beam([s*(BENCH_FRONT+.012),F+.632,z-hz2+.02],[s*(BENCH_FRONT+.012),F+.632,z+hz2-.02],.011,'#f6efe0');}}// the backrest cushion
     g.shade=0;}
    else if(SOFT_ON){g.shade=.8;g.rbox(s*(BENCH_FRONT+.31),F+.57,zc,.31,.072,hz-.02,seat,.06,0);g.shade=0;g.box(s*(BENCH_BACK+.07),F+.84,zc,.07,.2,hz-.02,seatDark);}// normal tier: one soft (chamfered, toned) cushion per bench
    else{g.box(s*(BENCH_FRONT+.31),F+.575,zc,.31,.065,hz,seatDark);g.quad([s*(BENCH_FRONT+.03),F+.642,a+.02],[s*(IW-.02),F+.642,a+.02],[s*(IW-.02),F+.642,b-.02],[s*(BENCH_FRONT+.03),F+.642,b-.02],seat,[0,F,zc]);
@@ -429,7 +460,39 @@ function interior(g:VGeo,lv:Livery,closeUp:boolean){
   else g.quad([-.2,CEIL_Y-.004,-5.6],[.2,CEIL_Y-.004,-5.6],[.2,CEIL_Y-.004,CAB_Z-.2],[-.2,CEIL_Y-.004,CAB_Z-.2],K.vent,[0,CEIL_Y+1,0]);
   const VY=CEIL_Y-(SOFT_ON?.028:.008);for(let z=-5.2;z<CAB_Z-.4;z+=1.3)g.quad([-.1,VY,z],[.1,VY,z],[.1,VY,z+.36],[-.1,VY,z+.36],K.slot,[0,CEIL_Y+1,0]);
   if(SOFT_ON){g.shade=.7;g.rbox(-.45,F+.3,5.05,.24,.3,.22,K.desk,.08,1);g.rbox(-.45,F+.75,4.86,.24,.25,.05,K.desk,.045,1);g.shade=0;}
-  else{g.box(-.45,F+.3,5.05,.24,.3,.22,K.desk);g.box(-.45,F+.75,4.86,.24,.25,.04,K.desk);}}
+  else{g.box(-.45,F+.3,5.05,.24,.3,.22,K.desk);g.box(-.45,F+.75,4.86,.24,.25,.04,K.desk);}
+  if(COMIC)comicInterior(g,lv);}
+}
+/** Comic look, the ridden car only: the parts that give the carriage depth and a lived-in feel (owner shot 270). ~700 triangles,
+ *  the car's own vertex-colour mesh (no draw, texture or light). Nothing enters the seat volume, the aisle or the door bays. */
+function comicInterior(g:VGeo,lv:Livery){const F=CAR_FLOOR_Y,ink='#2c2933',dado='#b9a98a',trim='#5a4d44';
+ const runs:[number,number][]=[[ZI0,DOORS[0]-DOOR_HALF],[DOORS[0]+DOOR_HALF,DOORS[1]-DOOR_HALF],[DOORS[1]+DOOR_HALF,DOORS[2]-DOOR_HALF],[DOORS[2]+DOOR_HALF,CAB_Z]];
+ for(const s of [-1,1]){const xw=s*(IW-.004);
+  // walls: a darker dado under the windows with a trim line and a skirting; window seals and sills
+  for(const [a,b] of runs){g.panelX(xw,a,b,F,WIN_Y0-.09,-s,dado);g.panelX(s*(IW-.007),a,b,WIN_Y0-.12,WIN_Y0-.09,-s,trim);g.panelX(s*(IW-.007),a,b,F,F+.09,-s,K.kick);}
+  for(const w of WINDOWS){if(w.z0>CAB_Z)continue;const e=.03,x=s*(IW-.008);g.panelX(x,w.z0-e,w.z1+e,w.y1,w.y1+e,-s,K.rubber);g.panelX(x,w.z0-e,w.z0,w.y0,w.y1,-s,K.rubber);g.panelX(x,w.z1,w.z1+e,w.y0,w.y1,-s,K.rubber);
+   g.box(s*(IW-.035),w.y0-.02,(w.z0+w.z1)/2,.035,.02,(w.z1-w.z0)/2+.04,'#d8cdb6');}
+  // doors: a button, an emergency handle, a hatched stand-clear strip on the floor
+  for(const zc of DOORS){const zb=zc+DOOR_HALF+.17;g.panelX(s*(IW-.006),zb-.05,zb+.05,F+1.18,F+1.36,-s,ink);g.panelX(s*(IW-.009),zb-.03,zb+.03,F+1.24,F+1.3,-s,'#59c98a',PART.head);
+   const ze=zc-DOOR_HALF-.17;g.panelX(s*(IW-.006),ze-.06,ze+.06,F+1.7,F+1.82,-s,'#d8433c');g.panelX(s*(IW-.009),ze-.035,ze+.035,F+1.735,F+1.785,-s,'#fff6e2');
+   for(let k=0;k<6;k++){const z0=zc-DOOR_HALF+k*(DOOR_HALF/3),z1=z0+DOOR_HALF/3;g.quad([s*(IW-.44),F+.005,z0],[s*(IW-.17),F+.005,z0],[s*(IW-.17),F+.005,z1],[s*(IW-.44),F+.005,z1],k%2?ink:K.yellow,[0,F-1,zc]);}}
+  // the ad strip: dark rails along the cove so the cards read as mounted; a line-map card over every door (its map: trainRunning.ts)
+  coveQuad(g,s,.04,.075,-5.7,CAB_Z-.1,.006,trim);coveQuad(g,s,.925,.96,-5.7,CAB_Z-.1,.006,trim);
+  for(const zc of DOORS)coveQuad(g,s,.1,.9,zc-.6,zc+.6,.005,'#f8f5ee');
+  // luggage rack brackets
+  for(const [a,b] of BENCHES)for(const z of [a+.12,b-.12])g.beam([s*(IW-.01),2.9,z],[s*1.02,3.045,z],.012,K.rack);
+  // priority seats (the first bench): a floor outline and a wall sticker
+  {const [a,b]=BENCHES[0],c='#d2644f',y=F+.005;for(const [x0,x1,z0,z1] of [[.3,.68,a,a+.04],[.3,.68,b-.04,b],[.3,.34,a,b]] as const)g.quad([s*x0,y,z0],[s*x1,y,z0],[s*x1,y,z1],[s*x0,y,z1],c,[0,F-1,0]);
+   const zs=a+.06;g.panelX(s*(IW-.006),zs,zs+.18,WIN_Y0-.42,WIN_Y0-.2,-s,c);g.panelX(s*(IW-.009),zs+.06,zs+.12,WIN_Y0-.37,WIN_Y0-.25,-s,'#fff6e2');}}
+ // floor: lighter tiles down the aisle; ceiling: panel joints
+ for(let z=-5.6;z<CAB_Z-.3;z+=.62)g.quad([-.12,F+.004,z],[.12,F+.004,z],[.12,F+.004,z+.24],[-.12,F+.004,z+.24],K.floor2,[0,F-1,0]);
+ for(let z=-5.0;z<CAB_Z-.3;z+=1.3)for(const s of [-1,1])g.quad([s*.72,CEIL_Y-.004,z+.7],[s*COVE_X,CEIL_Y-.004,z+.7],[s*COVE_X,CEIL_Y-.004,z+.72],[s*.72,CEIL_Y-.004,z+.72],'#bdb6a6',[0,CEIL_Y+1,0]);
+ // lived in: a suitcase and a forgotten ball on the racks, a scarf over a rack rail, notices by the gangway, a next-stop sign frame
+ g.shade=.6;g.rbox(1.17,3.2,-2.2,.14,.12,.3,'#b4573f',.05,1);g.shade=0;for(const dz of [-.14,.14])g.panelX(1.17-.142,-2.2+dz-.02,-2.2+dz+.02,3.09,3.31,-1,ink);
+ g.shade=1;g.rbox(-1.16,3.18,1.5,.11,.11,.11,'#fdfaf0',.1,2);g.shade=0;for(const [dy,dz] of [[0,0],[.06,.07],[-.05,-.06]] as const)g.panelX(-1.16+.106,1.5+dz-.03,1.5+dz+.03,3.18+dy-.03,3.18+dy+.03,1,ink);
+ for(let k=0;k<5;k++)g.panelX(-(1.0-.02),.9+k*.001,1.02,3.03-k*.07,3.03-(k+1)*.07+.002,1,k%2?'#f6efe0':lv.lower);
+ for(const [x0,x1,y0,y1,c] of [[.56,.92,F+1.25,F+1.75,'#fff6e2'],[.6,.88,F+1.62,F+1.7,'#d8433c'],[.6,.88,F+1.3,F+1.56,'#e9dcc0'],[-.92,-.6,F+1.3,F+1.62,lv.lower],[-.86,-.66,F+1.38,F+1.54,'#fff6e2']] as const)endQuad(g,ZI0+.006+(c==='#fff6e2'&&x0>0?0:.003),1,x0,x1,y0,y1,c);
+ endQuad(g,CAB_Z-.012,-1,-.5,.5,SIDE_TOP+.02,SIDE_TOP+.2,ink);endQuad(g,CAB_Z-.016,-1,-.44,.44,SIDE_TOP+.05,SIDE_TOP+.17,'#f3a73a');
 }
 /** The far tier: one box per car (12 triangles): the lower livery colour low, the upper high, the roof colour on top. */
 export function buildCarBox(lv:Livery){
@@ -438,9 +501,10 @@ export function buildCarBox(lv:Livery){
  return g.build();
 }
 /** One door leaf (stainless, both faces, a real hole for its glass pane and rubber edges), facing +x, centred on its closed spot. */
-export function buildDoorLeaf(){const g=new VGeo(),h=(DOOR_Y1-DOOR_Y0)/2,w=DOOR_HALF/2,yc=(DOOR_Y0+DOOR_Y1)/2,p0=DOOR_PANE[0]-yc,p1=DOOR_PANE[1]-yc,e=DOOR_EDGE,t=.015,st=ramp(COL.door,-h,0,.86);
+export function buildDoorLeaf(){COMIC=comicOn();K=COMIC?K_COMIC:K_BASE;const g=new VGeo(),h=(DOOR_Y1-DOOR_Y0)/2,w=DOOR_HALF/2,yc=(DOOR_Y0+DOOR_Y1)/2,p0=DOOR_PANE[0]-yc,p1=DOOR_PANE[1]-yc,e=DOOR_EDGE,t=.015,st=ramp(COL.door,-h,0,.86);
  for(const d of [1,-1]){const x=d*t;g.bend=d<0?INNER_BEND:0;g.panelX(x,-w,w,-h,p0,d,st);g.panelX(x,-w,w,p1,h,d,st);g.panelX(x,-w,-w+e,p0,p1,d,st);g.panelX(x,w-e,w,p0,p1,d,st);
-  g.panelX(d*(t+.002),-w,-w+.02,-h,h,d,K.rubber);g.panelX(d*(t+.002),w-.02,w,-h,h,d,K.rubber);}
+  g.panelX(d*(t+.002),-w,-w+.02,-h,h,d,K.rubber);g.panelX(d*(t+.002),w-.02,w,-h,h,d,K.rubber);
+  if(COMIC){g.panelX(d*(t+.003),-w+.02,w-.02,-h,-h+.26,d,d<0?K.kick:'#8d9399');g.panelX(d*(t+.004),w-.13,w-.1,-.25,.12,d,K.rubber);if(d<0)g.panelX(d*(t+.0025),-w+.02,w-.02,-h+.26,p0-.04,d,'#5f9d98');}}
  g.bend=0;g.defPart=0;reveal(g,{z0:-w+e,z1:w-e,y0:p0,y1:p1},-t,t,COL.door);for(const z of [-w,w])g.quad([-t,-h,z],[t,-h,z],[t,h,z],[-t,h,z],K.rubber,[0,0,0]);
  return g.build();}
 
@@ -458,7 +522,7 @@ function glassGeometry(){
  const vtx=(x:number,y:number,z:number,nx:number,ny:number,nz:number,hex:string,al:number)=>{cl.set(hex);p.push(x,y,z);n.push(nx,ny,nz);c.push(cl.r,cl.g,cl.b,al);a.push(0,0,0,0);};
  // the pane: top edge lighter (the sky), a diagonal sheen; front (+x) and back (−x) faces
  const corner=[[.5,-.5,'#d6e8f0',.5],[.5,.5,'#a8c0cd',.44],[-.5,.5,'#738c9b',.36],[-.5,-.5,'#88a2b1',.4]] as const;// [y, z, colour, alpha]
- for(const d of [1,-1]){const ord=d>0?[0,3,2,0,2,1]:[0,1,2,0,2,3];for(const k of ord){const [y,z,h,al]=corner[k];vtx(0,y,z,d,d>0?0:.6,0,h,d>0?al:al*.55);}}// inside: clearer, lit
+ for(const d of [1,-1]){const ord=d>0?[0,3,2,0,2,1]:[0,1,2,0,2,3];for(const k of ord){const [y,z,h,al]=corner[k];vtx(0,y,z,d,d>0?0:.6,0,h,d>0?al:al*(comicOn()?.2:.55));}}// comic (owner 270: "a flat hazy film"): the inside face is nearly clear// inside: clearer, lit
  // the shadow: a 4×4 grid, alpha .32 in the core, 0 at the edges
  const xs=[-.5,-SHADOW_CORE/SHADOW_HALF/2,SHADOW_CORE/SHADOW_HALF/2,.5],zs=[-.5,-.5+.35/SHADOW_LEN,.5-.35/SHADOW_LEN,.5];
  const al=(i:number,j:number)=>i===0||i===3||j===0||j===3?0:.32;
