@@ -30,7 +30,7 @@ const C=PARK;
 /** The park signs atlas (1024 x 512, one texture and one material): region = [x, y, w, h] in pixels. */
 export const PARK_ATLAS={w:1024,h:512,name:[0,0,512,96],map:[512,0,256,256],rules:[768,0,256,256],drill:[0,96,256,160],ssg:[256,96,256,160],
  keepy:[0,256,256,160],rebound:[256,256,256,64],bugs:[256,320,256,48],duck:[256,368,256,48],band:[512,256,256,48],water:[512,304,256,48],
- sundial:[512,352,256,64],walk:[768,256,256,64],summit:[0,416,512,96],topo:[768,320,256,192]} as const;
+ sundial:[512,352,256,64],walk:[768,256,256,64],summit:[0,416,512,96],topo:[768,320,256,192],trail:[512,416,256,96]} as const;
 export type ParkRegion=Exclude<keyof typeof PARK_ATLAS,'w'|'h'>;
 export type ParkSign={r:ParkRegion;w:number;h:number;x:number;y:number;z:number;yaw?:number;tilt?:number};
 export type ParkGlow={x:number;y:number;z:number;r:number;halo?:number};
