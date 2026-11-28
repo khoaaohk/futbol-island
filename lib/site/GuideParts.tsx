@@ -28,12 +28,13 @@ import {railId} from '@/lib/site/railId';
  *  the chip bar sits above the breadcrumb on phones. `onward`: a Play action tied to the topic plus the Library, right after the
  *  direct answer at every width (owner: "easy to navigate"), so nobody scrolls to the footer to move on. It is a mint button, not the gold
  *  `.cta`: the page keeps its one gold Play button at the end (tests/seo-formations-positions.cjs). */
-export type Onward={play:{href:string;label:string};library:{href:string;name:string}};
+export type Onward={play:{href:string;label:string};library?:{href:string;name:string}};
 export function OnwardRow({o}:{o:Onward}){
- return <p className={styles.onward} data-onward=""><a className={styles.onwardPlay} href={o.play.href} rel={deepLinkRel(o.play.href)}>{o.play.label}</a><a className={styles.onwardLib} href={o.library.href}>{o.library.name}</a></p>;
+ return <p className={styles.onward} data-onward=""><a className={styles.onwardPlay} href={o.play.href} rel={deepLinkRel(o.play.href)}>{o.play.label}</a>{o.library&&<a className={styles.onwardLib} href={o.library.href}>{o.library.name}</a>}</p>;
 }
 /** `top`: the head is #top, the Overview entry of a hub's in-page rail (layout batch 3, Nov 20 2026). */
-export function GuideIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,top}:{crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;top?:boolean}){
+/** `names={false}` drops the "Soccer is called football…" caption (owner, Nov 26 2026: not on the skill-moves hub). */
+export function GuideIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,top,names=true}:{crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;top?:boolean;names?:boolean}){
  return <>{rail}<header className={top?`${styles.intro} ${rt.target}`:styles.intro} id={top?'top':undefined}>
   <Breadcrumbs crumbs={crumbs}/>
   <h1 className={styles.title}>{h1}</h1>
@@ -41,7 +42,7 @@ export function GuideIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,t
   {/* after the direct answer, not between it and the H1 (Nov 20 2026 review: the answer must be the first paragraph after the H1, for search snippets) */}
   {onward&&<OnwardRow o={onward}/>}
   {more&&<p>{more}</p>}
-  <p className={styles.caption}>{GUIDE_NAMES}</p>
+  {names&&<p className={styles.caption}>{GUIDE_NAMES}</p>}
   {cta&&<a className={styles.cta} href={PLAY_PATH}>Play it on the island</a>}
  </header>{toc&&<OnThisPage/>}</>;
 }

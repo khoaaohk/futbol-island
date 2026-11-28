@@ -7,6 +7,8 @@ import {TERMS_HUB_ES} from './terms';
 import {ES_LESSONS} from './lessons';
 import {esHubLink} from './hubs';
 import {TOOLS_HUB_ES} from './tools';
+import {MOVES_HUB_ES,MOVE_PAGES_ES} from './skillMoves';
+import {ES_MOVE_SLUGS} from '../esPaths';
 import {ES_DRILLS,ES_DRILL_GUIDES,ES_DRILL_HUBS,ES_PLANS} from './drillsRegistry';
 /**
  * The Spanish guide search index (Spanish round D, Nov 16 2026): the same shape and rules as lib/site/searchIndex.ts, built from
@@ -27,6 +29,8 @@ export function buildSearchIndexEs():SearchEntry[]{
  for(const f of ES_FORMATIONS())add({t:'Formation',n:`Formación ${f.name}`,p:f.esPath,s:f.answer,k:`${f.format} ${f.shape} ${f.best}`});
  for(const d of ES_DRILLS())add({t:'Drill',n:d.name,p:d.esPath,s:d.answer,k:`${d.agesText} ${d.equipment} ${d.skillName}`});
  for(const p of ES_PLANS())add({t:'Plan',n:p.h1,p:p.esPath,s:p.lead,k:`${p.minutes} minutos ${p.goal}`});
+ for(const s of ES_MOVE_SLUGS){const m=MOVE_PAGES_ES[s];if(m)add({t:'Move',n:m.name,p:toEs(`/learn/soccer-skill-moves/${s}`),s:m.answer,k:`movimiento regate ${m.facts.best}`});}/* Nov 26 2026 */
+ add({t:'Guide',n:MOVES_HUB_ES.h1,p:toEs('/learn/soccer-skill-moves'),s:MOVES_HUB_ES.desc,k:'movimientos regates fintas giros'});
  for(const l of ES_LESSONS())add({t:'Lesson',n:`${l.title} (${l.formatLabel})`,p:l.esPath,s:l.concept,k:[l.formatLabel,l.categoryEs,l.chapterEs].filter(Boolean).join(' ')});
  for(const h of HUBS){const x=esHubLink(h.path);if(x)add({t:'Guide',n:x.name,p:x.path,s:x.blurb});}
  for(const h of [ES_HUBS.rules,ES_HUBS.terms,ES_HUBS.positions,ES_HUBS.formations])add({t:'Guide',n:h.h1,p:h.path,s:h.description,k:h.blurb});

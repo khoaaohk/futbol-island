@@ -15,9 +15,9 @@ import {createPreviewDriver,moveBounds,moveSeconds,type PreviewProbe} from '@/li
 import {applyCelebrationArms} from '@/lib/graphics/celebrations';
 import {CLASSIC_GROUND,FREESTYLE_TRICKS,createTrickCtx,createTrickFrame,sampleTrick,trickById,type TrickCtx} from '@/lib/graphics/freestyleTricks';
 
-type Base='run'|'turn'|'stop'|'pass'|'shot'|'idle'|'showcase';
-const BASES:Base[]=['run','turn','stop','pass','shot','idle','showcase'];
-const BASE_SECONDS:Record<Base,number>={run:2,turn:2.2,stop:2.4,pass:1.8,shot:2,idle:3,showcase:0};
+type Base='walk'|'run'|'turn'|'stop'|'pass'|'shot'|'idle'|'showcase';
+const BASES:Base[]=['walk','run','turn','stop','pass','shot','idle','showcase'];
+const BASE_SECONDS:Record<Base,number>={walk:2.4,run:2,turn:2.2,stop:2.4,pass:1.8,shot:2,idle:3,showcase:0};
 const DT=1/60;
 /** Short names for the demo URL (?skill=feint, ?skill=rainbow …). */
 const ALIASES:Record<string,SkillMove>={insidecut:'insideCut',hook:'insideCut',outsidecut:'outsideCut',fakeshot:'fakeShot',fake:'fakeShot',nutmeg:'nutmeg',chip:'chipShot',trivela:'trivela',outside:'trivela',toepoke:'toePoke',toe:'toePoke',curl:'finesseShot',finesse:'finesseShot',block:'blockTackle',tackle:'blockTackle',poke:'pokeTackle',throw:'keeperThrow',roll:'keeperRoll',rollout:'keeperRoll',punt:'keeperPunt',airplane:'airplane',kneeslide:'kneeSlide',thanks:'thankPasser',point:'thankPasser',feint:'bodyFeint',bodyfeint:'bodyFeint',shoulderdrop:'bodyFeint',stepover:'stepover',scissors:'scissors',cruyff:'cruyffTurn',dragback:'dragBack',pullback:'dragBack',croqueta:'croqueta',elastico:'elastico',flipflap:'elastico',roulette:'roulette',marseille:'roulette',rainbow:'rainbowFlick',lambreta:'rainbowFlick',shield:'shield',charge:'shoulderCharge',scan:'scan',showcase:'showcase' as SkillMove};
@@ -75,7 +75,8 @@ export default function SkillLab(){
    for(const key of Object.keys(m))delete (m as Record<string,unknown>)[key];
    if(k==='showcase'){if(i===0)show.set('showcase');probe.headTop=rig.headTop;probe.juggleHead=rig.juggleHead;const f=show.step(i===0?0:DT,probe);Object.assign(m,f.motion);root.x=f.x;root.z=f.z;bp.x=f.ball.x;bp.y=f.ball.y;bp.z=f.ball.z;showCelebrate=f.celebrate;ballShown=f.ballVisible;return;}
    const tt=i*DT;m.facing=0;
-   if(k==='run'){const v=Math.min(7,tt*6);root.z+=v*DT;m.runIntensity=v/7;}
+   if(k==='walk'){root.z+=1.3*DT;m.runIntensity=.2;}
+   else if(k==='run'){const v=Math.min(7,tt*6);root.z+=v*DT;m.runIntensity=v/7;}
    else if(k==='turn'){const h=tt<.9?0:Math.min(Math.PI/2,(tt-.9)*3.6);root.x+=Math.sin(h)*5*DT;root.z+=Math.cos(h)*5*DT;m.facing=h;m.runIntensity=.7;m.intentHeading=tt>.75?Math.PI/2:0;}
    else if(k==='stop'){const v=tt<1.1?Math.min(7,tt*7):Math.max(0,7-(tt-1.1)*15);root.z+=v*DT;m.runIntensity=v/7;m.brake=tt>1.1&&v>0?1:0;}
    else if(k==='pass'||k==='shot'){const kk=tt<.6?undefined:Math.min(1,(tt-.6)/(k==='pass'?.66:.75));const v=tt<.6?1.6:0;root.z+=v*DT;m.runIntensity=.2;m.kick=kk;m.actionKind=k;m.powerKick=k==='shot';m.shotPower=.8;m.kickSide=1;m.strikeX=.14;m.strikeZ=.62;}
@@ -115,7 +116,12 @@ export default function SkillLab(){
    const lx=box?(box.minX+box.maxX)/2:mid?mid.x*.6:(cx+ball.position.x)/2,lz=box?(box.minZ+box.maxZ)/2:mid?mid.z*.6+.35:(cz+ball.position.z)/2;
    if(trick?.pair)camera.position.set(lx-sd*7.5,2.4,lz+1.2);else if(v==='side')camera.position.set(lx-sd*4.5,1.05,lz+.1);else if(v==='front')camera.position.set(lx+.2,1.25,lz+4);else if(v==='top')camera.position.set(lx+.01,5.5,lz+.5);else if(v==='back')camera.position.set(lx+.3,1.4,lz-4);
    else camera.position.set(lx-sd*3.5,2.05,lz+3.6);
-   camera.lookAt(lx,.9,lz);sun.position.set(cx-3,7,cz+4);sun.target.position.set(cx,0,cz);
+   camera.lookAt(lx,.9,lz);
+   // (Feet, batch C) Review views that follow the boots: `feet` low from the front quarter, `feetside` low and square on,
+   // `feetback` low from behind.
+   if(v==='feet'||v==='feetside'||v==='feetback'){const fx=(cx+ball.position.x)/2,fz=(cz+ball.position.z)/2;
+    if(v==='feet')camera.position.set(fx-sd*1.5,.34,fz+1.25);else if(v==='feetside')camera.position.set(fx-sd*2.1,.3,fz);else camera.position.set(fx+sd*.45,.5,fz-1.7);camera.lookAt(fx,.14,fz);}
+   sun.position.set(cx-3,7,cz+4);sun.target.position.set(cx,0,cz);
   };
   const render=(v=config.current.view)=>{place(v);renderer.render(scene,camera);};
   const resize=()=>{renderer.setSize(node.clientWidth,node.clientHeight,false);camera.aspect=node.clientWidth/Math.max(1,node.clientHeight);camera.updateProjectionMatrix();render();};

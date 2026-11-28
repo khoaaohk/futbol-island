@@ -34,7 +34,7 @@ export const esCrumbs=(...tail:Crumb[]):Crumb[]=>[{name:ES_UI.home,path:toEs('/'
 export const esLibCrumbs=(...tail:Crumb[]):Crumb[]=>esCrumbs({name:'Biblioteca',path:toEs('/library')},...tail);
 /** Keep a formation shape such as 4-3-3 on one line (a phone otherwise breaks the h1 after a hyphen: “4-3-” / “3”). */
 const noBreak=(s:string)=>s.split(/(\d+(?:-\d+)+)/).map((x,i)=>i%2?<span key={i} style={{whiteSpace:'nowrap'}}>{x}</span>:x);
-export function EsIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,top}:{crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;top?:boolean}){
+export function EsIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,top,names=true}:{crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;top?:boolean;names?:boolean}){
  return <>{rail}<header className={top?`${styles.intro} ${rt.target}`:styles.intro} id={top?'top':undefined}>
   <EsBreadcrumbs crumbs={crumbs}/>
   <h1 className={styles.title}>{noBreak(h1)}</h1>
@@ -42,7 +42,7 @@ export function EsIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,top}
   {/* after the direct answer, not between it and the H1 (Nov 20 2026 review: the answer must be the first paragraph after the H1, for search snippets) */}
   {onward&&<OnwardRow o={onward}/>}
   {more&&<p>{more}</p>}
-  <p className={styles.caption}>{ES_UI.guideNames}</p>
+  {names&&<p className={styles.caption}>{ES_UI.guideNames}</p>}
   {cta&&<a className={styles.cta} href={PLAY_PATH}>{ES_UI.playIsland}</a>}
  </header>{toc&&<OnThisPage lang="es"/>}</>;
 }
