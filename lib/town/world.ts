@@ -2292,6 +2292,7 @@ export function* buildTownSteps(scene: T.Scene) {
     // Leftovers B (Nov 27, "the platform pool is faint"): the floor pool is two stacked discs of the same glow, a wide soft falloff
     // (3.4 m) plus a tight warm core (1.5 m) right under the lantern: the centre reads ~2x, the edge stays soft (not a brighter flat
     // disc; the lantern's own emission stays as it was, no peach). +2 triangles a lantern, same draw.
+    poolRotation.identity();// audit Nov 27: the practice pools above leave it at 90° (a wall pool last), which stood every lantern's floor pool on edge
     for(const l of spots){for(const [size,lift] of [[3.4,.03],[1.5,.035]] as const){poolPosition.set(l.x,l.floor+lift,l.z);poolScale.set(size*l.r,1,size*l.r);poolMatrix.compose(poolPosition,poolRotation,poolScale);glows.setMatrixAt(k++,poolMatrix);}
      if(l.wx!==undefined&&l.wz!==undefined){q.setFromUnitVectors(up,out.set(-l.wx,0,-l.wz));
       for(const [back,size,dy] of [[.3,1.25,0],[.66,2.1,-.25]] as const){poolPosition.set(l.x+l.wx*back,l.y+dy,l.z+l.wz*back);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,q,poolScale);glows.setMatrixAt(k++,poolMatrix);}continue;}

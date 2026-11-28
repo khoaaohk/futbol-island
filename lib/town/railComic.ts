@@ -66,7 +66,7 @@ export type RailComicContext={tools:TrainTools;lite:boolean;poles:number[];
  dims:{ballastTop:number;sleeperTop:number;railTop:number;gauge:number};
  lanterns:{x:number;y:number;z:number;floor:number;wx:number;wz:number}[]};
 /** Counts for the handoff / a console check (`window.__railComic`). */
-export const RAIL_COMIC_STATS={triangles:0,meshes:0,art:0,/** review spots: [name, x, z, tx, tz] (trestle rows every 80 m, the stations, the crossings) */spots:[] as (string|number)[][]};
+export const RAIL_COMIC_STATS={triangles:0,meshes:0,art:0,/** review spots: [name, x, z, tx, tz] (trestle rows every 80 m, the stations, the crossings) */spots:[] as (string|number)[][],/** review frames: [id, cx, cz, tx, tz, house-side nx, nz, platform top] */frames:[] as (string|number)[][]};
 
 /** Each dressed station's identity: accent paints, its invented club, sign style and the two posters (title, second line, a football line). */
 const IDENTITY:Record<string,{accent:string;dark:string;cream:string;club:string;crest:'round'|'shield'|'diamond'|'hex';motif:'sun'|'stripes'|'waves'|'peaks';
@@ -137,7 +137,7 @@ export function buildRailComic(ctx:RailComicContext){
  const emit=(g:Soup,ox:number,oz:number,cast:boolean)=>{if(!g.p.length)return;const pos=new Float32Array(g.p);for(let i=0;i<pos.length;i+=3){pos[i]-=ox;pos[i+2]-=oz;}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(g.n),3));
   const m=put(geo,'#ffffff',ox,0,oz);m.userData.vertexTint=new Float32Array(g.t);m.userData.skipRoofObstacle=true;m.userData.train=true;void cast;RAIL_COMIC_STATS.triangles+=g.tris;RAIL_COMIC_STATS.meshes++;};
- RAIL_COMIC_STATS.triangles=0;RAIL_COMIC_STATS.meshes=0;RAIL_COMIC_STATS.spots=[];
+ RAIL_COMIC_STATS.triangles=0;RAIL_COMIC_STATS.meshes=0;RAIL_COMIC_STATS.spots=[];RAIL_COMIC_STATS.frames=[];
  for(let i=0,k=0;i<n;i+=40){const a=pt(i);RAIL_COMIC_STATS.spots.push([(a.kind===TrackKind.Sea?'sea':a.kind===TrackKind.Land?'land':'other')+(k++),+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);}
  for(const st of TRAIN_STATIONS){const a=trackAt(st.s-12);RAIL_COMIC_STATS.spots.push([st.id,+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);}
  TRAIN_CROSSINGS.forEach((c,k)=>{const a=trackAt(c.s-14);RAIL_COMIC_STATS.spots.push(['xing'+k,+a.x.toFixed(1),+a.z.toFixed(1),+a.tx.toFixed(3),+a.tz.toFixed(3)]);});
@@ -239,6 +239,7 @@ export function buildRailComic(ctx:RailComicContext){
  let glassTris=0;
  for(const st of dressed){const glass=new Soup();const I=IDENTITY[st.id],row=TRAIN_STATIONS.indexOf(st),c=trackAt(st.s),i0=Math.round(st.s/DS)%n,bed=BED[i0],south=st.id==='south',top=bed+STATION_PLATFORM_Y,sg=st.side,nrm=leftNormal(c.tx,c.tz);
   const P=(u:number,v:number,y:number)=>[c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v],fx=-nrm.x*sg,fz=-nrm.z*sg,yaw=Math.atan2(fx,fz),ox=Math.round(c.x),oz=Math.round(c.z);
+  RAIL_COMIC_STATS.frames.push([st.id,+c.x.toFixed(2),+c.z.toFixed(2),+c.tx.toFixed(4),+c.tz.toFixed(4),+(nrm.x*sg).toFixed(4),+(nrm.z*sg).toFixed(4),+top.toFixed(3),+st.s.toFixed(2)]);
   const v0=1.45,v1=south?8.1:5.45,hd=south?3.8:4.6,hv0=south?v1-hd:v1,hm=hv0+hd/2,H=2.9,y0=top,flat=new Soup(),kit=new Soup(),seed=seedAt(c.x,c.z);
   // platform: slab joints, the coping line, tactile bars on the yellow strip
   for(let u=-STATION_HALF;u<STATION_HALF-.01;u+=2.5){const f=trackAt(st.s+u),f2=trackAt(st.s+u+2.5),fn=leftNormal(f.tx,f.tz),f2n=leftNormal(f2.tx,f2.tz),Q=(v:number,y:number)=>[f.x+fn.x*sg*v,y,f.z+fn.z*sg*v],Q2=(v:number,y:number)=>[f2.x+f2n.x*sg*v,y,f2.z+f2n.z*sg*v],y=top+.006;
@@ -283,7 +284,7 @@ export function buildRailComic(ctx:RailComicContext){
    const q=P(-4.8,hm,top);kit.kit(crate(seed,'balls'),q[0],q[1],q[2],yaw+.25);}
   emit(flat,ox,oz,false);emit(kit,ox,oz,true);
   if(glass.p.length){const pos=new Float32Array(glass.p);for(let i=0;i<pos.length;i+=3){pos[i]-=ox;pos[i+2]-=oz;}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(glass.n),3));
-   const m=put(geo,'#fff1c4',ox,0,oz);m.userData.skipRoofObstacle=true;m.userData.train=true;m.castShadow=false;tools.lit(m,.9,true);glassTris+=glass.tris;}}
+   const m=put(geo,'#fff1c4',ox,0,oz);m.userData.skipRoofObstacle=true;m.userData.train=true;tools.lit(m,.9,true);glassTris+=glass.tris;}}
  RAIL_COMIC_STATS.triangles+=glassTris;
  if(typeof document!=='undefined'&&artPos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(artPos,3));g.setAttribute('normal',new T.Float32BufferAttribute(artNor,3));g.setAttribute('uv',new T.Float32BufferAttribute(artUv,2));g.computeBoundingSphere();
   const m=new T.Mesh(g,tools.boardMaterial(drawArt(dressed)));m.name='station-comic-art';m.userData.train=true;m.userData.skipRoofObstacle=true;tools.town.add(m);RAIL_COMIC_STATS.art=artPos.length/9;}
