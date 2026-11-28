@@ -1,6 +1,6 @@
 import notes from './cardNotes.json';
 import {drillBySlug,type Drill} from './drills';
-import {abs,KIDS_AUDIENCE,PUBLISHER,SITE_NAME,SITE_URL} from './seo';
+import {abs,KIDS_AUDIENCE,pictureLd,PUBLISHER,SITE_NAME,SITE_URL} from './seo';
 import {SITE_PUBLISHED} from './updated';
 import type {SiteCard} from './cards';
 /**
@@ -38,7 +38,7 @@ export const noteWikipedia=(n:CardNote)=>noteSources(n).find(u=>/^https:\/\/en\.
 export function cardArticleLd(o:{c:SiteCard;n:CardNote;path:string;description:string;image:string;modified:string;person:Record<string,unknown>}){
  const wiki=noteWikipedia(o.n);
  return {'@context':'https://schema.org','@type':'Article',headline:`${o.c.displayName}: why they matter and what kids can learn`,name:`${o.c.displayName} · ${SITE_NAME} card #${o.c.number}`,
-  url:abs(o.path),mainEntityOfPage:abs(o.path),description:o.description,image:abs(o.image),inLanguage:'en',isAccessibleForFree:true,
+  url:abs(o.path),mainEntityOfPage:abs(o.path),description:o.description,image:pictureLd(o.image),inLanguage:'en',isAccessibleForFree:true,
   datePublished:SITE_PUBLISHED,dateModified:o.modified,audience:KIDS_AUDIENCE,learningResourceType:'Profile',educationalLevel:'Beginner',
   author:PUBLISHER,publisher:PUBLISHER,isPartOf:{'@type':'WebSite',name:SITE_NAME,url:SITE_URL+'/'},
   about:{...o.person,...(wiki?{sameAs:wiki}:{})},citation:noteSources(o.n)};

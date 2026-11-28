@@ -1,4 +1,5 @@
 import PitchDiagram from '@/lib/site/PitchDiagram';
+import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import {OnwardRow,type Onward} from '@/lib/site/GuideParts';
 import {esPageRef} from './esRequest';
 import {pageModified} from '@/lib/site/lastmod';
@@ -57,7 +58,7 @@ export function EsSceneDiagram({id,scene,small,image,animate}:{id:string;scene:S
   {motion
    ?<div className={`${styles.art} ${styles.anim}`} id={root} data-anim=""><style dangerouslySetInnerHTML={{__html:motion.css}}/>{art}<MotionToggle name={animate!} lang="es"/></div>
    :<div className={styles.art}>{art}</div>}
-  <figcaption className={styles.caption}>{scene.caption}{image&&<> <a href={image}>{ES_UI.openPicture}</a>.</>}</figcaption>
+  <figcaption className={styles.caption}>{scene.caption}{image&&<DiagramPicture image={image} alt={diagramAlt(scene.title,"es")} label={ES_UI.openPicture}/>}</figcaption>
  </figure>;
 }
 export function EsCheckedLine({date}:{date:string}){

@@ -3,7 +3,7 @@ import {GAME_PAGES,GAMES_HUB} from './games';
 import type {GameId} from './games';
 import {fullUrl,guideVideo,type GuideVideo} from './guideVideos';
 import {learnUrl} from './learnMedia';
-import {abs,type Crumb} from './seo';
+import {abs,COPYRIGHT_NOTICE,PUBLISHER,type Crumb} from './seo';
 import {libraryCrumbs} from '@/lib/site/libraryPath';
 /**
  * Watch pages (Nov 18 2026, Search Console Video indexing: 0 indexed, "Video isn't on a watch page"). Google indexes a video only
@@ -109,10 +109,13 @@ export function moreVideos(v:WatchVideo,n=6):WatchVideo[]{
  const all=allWatchVideos(),i=all.indexOf(v),ring=[...all.slice(i+1),...all.slice(0,i)];
  return ring.filter(x=>isPortrait(x)===isPortrait(v)).slice(0,n);
 }
-/** schema.org VideoObject: the clip's ONE structured-data home. No embedUrl: there is no separate embeddable player page. */
+/** schema.org VideoObject: the clip's ONE structured-data home. No embedUrl: there is no separate embeddable player page
+ *  (contentUrl is the file the page's own <video> plays, which Google accepts in place of embedUrl). */
 export const watchVideoLd=(v:WatchVideo)=>({'@context':'https://schema.org','@type':'VideoObject','@id':abs(v.path)+'#video',name:v.title,description:watchDescription(v),
  thumbnailUrl:[abs(v.poster)],uploadDate:v.uploadDate,duration:`PT${v.seconds}S`,contentUrl:v.contentUrl,width:v.w,height:v.h,
- isFamilyFriendly:true,inLanguage:'en',isAccessibleForFree:true,mainEntityOfPage:abs(v.path)});
+ isFamilyFriendly:true,inLanguage:'en',isAccessibleForFree:true,mainEntityOfPage:abs(v.path),
+ /* rich-results-images (Nov 27 2026): who made it (Google VideoObject `creator`, Sep 2026) — every clip is captured from the game itself */
+ creator:PUBLISHER,publisher:PUBLISHER,copyrightNotice:COPYRIGHT_NOTICE});
 const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 /** /sitemap-video.xml (Google video sitemap): one <url> per watch page, one <video:video> in each, the same words as the page. */
 export function videoSitemapXml():string{

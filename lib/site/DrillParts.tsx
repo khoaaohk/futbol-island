@@ -1,4 +1,5 @@
 import GridDiagram from './GridDiagram';
+import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import rt from '@/components/site/railTarget.module.css';
 import {railId} from '@/lib/site/railId';
 import {gridKey,type GridScene} from './grid';
@@ -12,7 +13,7 @@ import styles from '@/app/(site)/site.module.css';
 export function GridFigure({id,scene,small,image}:{id:string;scene:GridScene;small?:boolean;image?:string}){
  return <figure className={styles.figure}>
   <div className={styles.art}><GridDiagram id={id} scene={scene} small={small}/></div>
-  <figcaption className={styles.caption}>{scene.caption} {gridKey(scene)}{image&&<> <a href={image}>Open this diagram as a picture</a>.</>}</figcaption>
+  <figcaption className={styles.caption}>{scene.caption} {gridKey(scene)}{image&&<DiagramPicture image={image} alt={diagramAlt(scene.title)} label="Open this diagram as a picture"/>}</figcaption>
  </figure>;
 }
 export const Steps=({items}:{items:readonly string[]})=><ol>{items.map(t=><li key={t}>{t}</li>)}</ol>;

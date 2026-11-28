@@ -171,7 +171,8 @@ for(const f of ['components/site/tools/LineupBuilder.tsx','components/site/tools
   assert(/<rect/.test(svg)&&/<circle/.test(svg)&&/<polyline/.test(svg)&&/stroke-dasharray/.test(svg)&&!/<text/.test(svg),'the PNG draws the field from the sheet SVG (a picture), with the words laid over it');
   const t=si.sheetImage(pr.printFile('soccer-positions-and-numbers').sheet());assert.equal(t.width,1275);assert.equal(t.height,1650);}
  const im=L('lib/site/tools/imageSitemap.ts'),entries=im.imageEntries(),listed=new Set(entries.flatMap(e=>e.images));
- for(const e of entries){assert(PATHS.has(e.path),`image sitemap page ${e.path} is in the sitemap`);assert(e.images.length>=1&&e.images.every(i=>i.startsWith('/')));}
+ const esP=L('lib/i18n/esPaths.ts');/* Nov 27 2026: Spanish twins are listed too; they are in /sitemap.xml through hasEs (lib/site/sitemaps.ts) */
+ for(const e of entries){const en=e.path.startsWith('/es')?esP.toEn(e.path):null;assert(en?PATHS.has(en)&&esP.hasEs(en):PATHS.has(e.path),`image sitemap page ${e.path} is in the sitemap`);assert(e.images.length>=1&&e.images.every(i=>i.startsWith('/')));}
  assert.equal(new Set(entries.map(e=>e.path)).size,entries.length,'one image entry per page');
  for(const f of pr.PRINT_FILES)assert(listed.has(pr.fileUrl(f.name,'png')),`image sitemap lists ${f.name}.png`);
  for(const f of [...guides.DIAGRAM_FILES,...guides.REFERENCE_FILES])assert(listed.has(`/learn/diagrams/${f}`),`image sitemap lists ${f}`);

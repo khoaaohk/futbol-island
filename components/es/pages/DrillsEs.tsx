@@ -1,4 +1,5 @@
 import KeepReading from '@/components/site/KeepReading';
+import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import {AppLink} from '@/components/site/tools/ToolParts';
 import {withMesh} from '@/lib/site/mesh';
 import RailNav from '@/components/site/shell/RailNav';
@@ -35,7 +36,7 @@ import styles from '@/app/(site)/site.module.css';
 export function EsGridFigure({id,scene,small,image}:{id:string;scene:GridScene;small?:boolean;image?:string}){
  return <figure className={styles.figure}>
   <div className={styles.art}><GridDiagram id={id} scene={scene} small={small} desc={gridDescEs(scene)}/></div>
-  <figcaption className={styles.caption}>{scene.caption} {gridKeyEs(scene)}{image&&<> <a href={image}>{ES_UI.openPicture}</a>.</>}</figcaption>
+  <figcaption className={styles.caption}>{scene.caption} {gridKeyEs(scene)}{image&&<DiagramPicture image={image} alt={diagramAlt(scene.title,"es")} label={ES_UI.openPicture}/>}</figcaption>
  </figure>;
 }
 const Steps=({items}:{items:readonly string[]})=><ol>{items.map(t=><li key={t}>{t}</li>)}</ol>;
