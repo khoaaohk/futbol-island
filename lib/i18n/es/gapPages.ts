@@ -257,7 +257,8 @@ const ES:Record<string,Words>={
   faq:[{q:'¿Qué posición debe jugar mi hijo en el fútbol?',a:'Todas, portero incluido, hasta los 12 años más o menos. Después, una posición principal y una o dos de reserva.'},
    {q:'¿A qué edad tienen los niños una posición fija en el fútbol?',a:'Normalmente no antes de los 12 o 13, cuando pasan al 11 contra 11. Los menores de 9 juegan 4 contra 4 sin portero.'},
    {q:'¿Cuál es la posición más fácil del fútbol para niños?',a:'Ninguna es fácil; cada una pide habilidades distintas. A muchos niños les gusta atacar primero porque pueden tirar.'},
-   {q:'¿Debe jugar mi hijo de portero?',a:'Que lo pruebe. Un turno en el arco enseña a atrapar, a ser valiente y cómo se construyen los ataques, y a algunos niños les encanta.'}],
+   {q:'¿Debe jugar mi hijo de portero?',a:'Que lo pruebe. Un turno en el arco enseña a atrapar, a ser valiente y cómo se construyen los ataques, y a algunos niños les encanta.'},
+   {q:'¿Cómo ayudo a mi hijo a encontrar su posición favorita?',a:'Vean un partido juntos, en la tele o en la cancha del barrio, y hablen de lo que hace cada jugador. Practiquen en casa: tirar a un blanco, pasar contra una pared o lanzarse a atrapar balones suaves sobre el pasto. Fíjate qué parte le hace sonreír y cuéntaselo al entrenador.'}],
   quizName:'elegir una posición',quiz:[
    q('¿Hasta qué edad conviene probar todas las posiciones?',['6','12','20'],1,'Jugar en todas partes hasta los 12 años enseña el juego completo.'),
    q('¿Los menores de 8 juegan con portero en el 4 contra 4?',['Sí, siempre','No, el 4 contra 4 no tiene portero','Solo en la final'],1,'En el 4 contra 4 de U.S. Soccer para U6 a U8 no hay portero.'),

@@ -313,7 +313,8 @@ const WHICH:GapPage={key:'which-position',path:`${P}/what-position-should-my-chi
  faq:[{q:'What position should my child play in soccer?',a:'Every position, goalkeeper included, until about age 12. Then a main position and one or two backups.'},
   {q:'At what age do kids get a fixed position in soccer?',a:'Usually not before about 12 or 13, when they move to 11v11. Under-9s play 4v4 with no goalkeeper.'},
   {q:'What is the easiest position in soccer for kids?',a:'None is easy; each needs different skills. Many kids enjoy attack first because they get to shoot.'},
-  {q:'Should my child play goalkeeper?',a:'Give it a try. A turn in goal teaches catching, bravery and how attacks are built, and some kids love it.'}],
+  {q:'Should my child play goalkeeper?',a:'Give it a try. A turn in goal teaches catching, bravery and how attacks are built, and some kids love it.'},
+  {q:'How can I help my child find a favourite position?',a:'Watch a match together, on television or at the local park, and talk about what each player does. Practise at home: shooting at a target, passing against a wall, or diving for soft catches on grass. Notice which part makes them smile, then mention it to the coach.'}],
  quizName:'choosing a position',quiz:[
   q('Until about what age should kids try every position?',['6','12','20'],1,'Playing everywhere until about 12 teaches the whole game.'),
   q('Do under-8s play with a goalkeeper in 4v4?',['Yes, always','No, 4v4 has no goalkeeper','Only in the final'],1,'In U.S. Soccer’s 4v4 for U6 to U8 there is no goalkeeper.'),
