@@ -37,20 +37,34 @@ function cumulus(rand:()=>number,cx:number,y0:number,width:number,height:number)
  const side=rand()<.5?-.18:.2;lobes.push([cx+side*width,height*.66,height*.3],[cx+side*width*.6,height*.84,height*.2]);
  return {y0,lobes};
 }
+/** A towering cumulus (rollout Nov 27 night; owner: "at least one towering cumulus: crisp lobed edge, white top, pale lavender-blue
+ *  shadow"): tiers of billows stacked and drifting to one side, each with side puffs, on a low bank. The near layer's texels are
+ *  ~2.5 x wider than tall on screen (1024 texels round the horizon, 256 rows to elevation sin 0.62), so its lobes are laid out in
+ *  square units and squeezed by `sx` along x: they come out round, not as wide ovals. */
+export const COMIC_SKY_TOWER={x:446,y0:8,width:66,height:204,sx:2.5} as const;
+function tower(rand:()=>number,cx:number,y0:number,width:number,height:number,sx:number):{y0:number;lobes:Lobe[]}{
+ const lobes:Lobe[]=[],W=width*sx,tiers=6;let ox=0;
+ for(let i=0;i<tiers;i++){const t=i/(tiers-1),r=W*(.3-.17*t)*(.9+.2*rand()),y=height*(.1+.74*t);ox+=(rand()-.35)*W*.1;lobes.push([ox,y,r]);
+  for(const sd of [-1,1])if(rand()<.85)lobes.push([ox+sd*r*(.85+.3*rand()),y-r*(.15+.3*rand()),r*(.45+.25*rand())]);
+  if(rand()<.6)lobes.push([ox+(rand()-.5)*r,y+r*.7,r*.5]);}
+ for(let i=0;i<5;i++)lobes.push([(i/4-.5)*W*1.25,height*.06,W*.14*(.8+.5*rand())]);
+ return {y0,lobes:lobes.map(([x,y,r])=>[cx+x/sx,y,r] as const)};
+}
 /** The atlas (RGBA8): A silhouette, R lit top, G underside; each a soft field (0.5 = the edge, `soft` texels to either side). */
 export function comicSkyAtlas():Uint8Array{
  const {w,h}=COMIC_SKY_ATLAS,data=new Uint8Array(w*h*4);let seed=20261127;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
- const paint=(c:{y0:number;lobes:Lobe[]},rowMin:number,rowMax:number,soft:number,lx:number,ly:number,under:number)=>{
-  let x0=1e9,x1=-1e9,y1=0;for(const [x,y,r] of c.lobes){x0=Math.min(x0,x-r);x1=Math.max(x1,x+r);y1=Math.max(y1,y+r);}
-  const sd=(px:number,py:number)=>{let d=1e9;for(const [x,y,r] of c.lobes)d=Math.min(d,Math.hypot(px-x,py-y)-r);return Math.max(d,-py);};// union of lobes, cut flat at the base
+ const paint=(c:{y0:number;lobes:Lobe[]},rowMin:number,rowMax:number,soft:number,lx:number,ly:number,under:number,sx=1,shrink=1)=>{
+  let x0=1e9,x1=-1e9,y1=0;for(const [x,y,r] of c.lobes){x0=Math.min(x0,x-r/sx);x1=Math.max(x1,x+r/sx);y1=Math.max(y1,y+r);}
+  const sd=(px:number,py:number,k=1)=>{let d=1e9;for(const [x,y,r] of c.lobes)d=Math.min(d,Math.hypot((px-x)*sx,py-y)-r*k);return Math.max(d,-py);};// union of lobes, cut flat at the base
   for(let ty=Math.max(rowMin,Math.floor(c.y0-soft-1));ty<=Math.min(rowMax,Math.ceil(c.y0+y1+soft+1));ty++)for(let tx=Math.floor(x0-soft-1);tx<=Math.ceil(x1+soft+1);tx++){
    const px=tx+.5,py=ty+.5-c.y0,a=.5-sd(px,py)/(2*soft);if(a<=0)continue;
-   const top=.5-sd(px-lx,py-ly)/(2*soft)-.02,un=.5+(under*(.75+.25*Math.sin(px*.09+c.y0))-py)/(2*soft);
+   const top=.5-sd(px-lx,py-ly,shrink)/(2*soft)-.02,un=.5+(under*(.75+.25*Math.sin(px*.09+c.y0))-py)/(2*soft);
    const o=(ty*w+((tx%w)+w)%w)*4,A=Math.min(1,a)*255;if(A<data[o+3])continue;// nearer / later clouds overwrite where they are more solid
    data[o]=Math.max(0,Math.min(1,top))*255;data[o+1]=Math.max(0,Math.min(1,un))*255;data[o+2]=0;data[o+3]=A;}};
  const H=h/2;
  // near layer (rows H .. h-1): elevation 0 .. COMIC_SKY_NEAR_TOP. Five hero clouds with wide gaps, bases at different heights.
  for(const [cx,y0,cw,ch] of [[90,30,150,72],[330,84,110,50],[530,22,190,96],[770,64,120,56],[930,120,90,40]] as const)paint(cumulus(rand,cx,H+y0,cw,ch),H,h-1,3,-ch*.07,ch*.09,ch*.16);
+ {const W=COMIC_SKY_TOWER;paint(tower(rand,W.x,H+W.y0,W.width,W.height,W.sx),H,h-1,2.2,-4/W.sx,5,W.height*.035,W.sx,.8);}
  // far layer (rows 0 .. H-1): small flat-bottomed clouds in two ranks and long thin bands just above the horizon
  for(let i=0;i<9;i++){const cx=40+i*113+rand()*40,ch=34+rand()*26;paint(cumulus(rand,cx,46+rand()*70,ch*(1.9+rand()),ch),0,H-1,2.5,-ch*.07,ch*.09,ch*.2);}
  for(let i=0;i<7;i++){const cx=70+i*146+rand()*50,ch=16+rand()*10;paint(cumulus(rand,cx,14+rand()*22,ch*(4+2*rand()),ch),0,H-1,2,-1.5,2,ch*.3);}

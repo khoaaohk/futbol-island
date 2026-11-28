@@ -253,6 +253,12 @@ export function islandSunOffset():readonly [number,number,number]{
 export function comicTimeOverride():'day'|'sunset'|'night'|null{if(!comicOn())return null;try{const t=new URLSearchParams(window.location.search).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
 /** `?look=comic&sea=comic`: the rejected flat-band sea draft (waterSurface.ts COMIC_OCEAN). Read once. */
 let seaFlag:boolean|null=null;
+/** Which sea the comic look draws: 'live' = the shipped water, 'draft' = the rejected flat bands (`&sea=comic`), 'comic2' = the redesign
+ *  (clear painted shallows, depth gradient, wave lines, foam scallops, glints: waterSurface.ts COMIC_OCEAN2). `&sea=live|comic|comic2`
+ *  picks one for a side-by-side; without the flag the comic look draws COMIC_SEA_DEFAULT. */
+export const COMIC_SEA_DEFAULT:'live'|'comic2'='live';
+let seaMode:'live'|'draft'|'comic2'|null=null;
+export function comicSeaMode():'live'|'draft'|'comic2'{if(seaMode===null){let m:'live'|'draft'|'comic2'=COMIC_SEA_DEFAULT;try{const v=new URLSearchParams(window.location.search).get('sea');m=v==='comic'?'draft':v==='comic2'?'comic2':v==='live'?'live':COMIC_SEA_DEFAULT;}catch{}seaMode=comicOn()?m:'live';}return seaMode;}
 export function comicSeaOn():boolean{if(seaFlag===null){try{seaFlag=new URLSearchParams(window.location.search).get('sea')==='comic';}catch{seaFlag=false;}}return seaFlag;}
 export function lowCamOn():boolean{return typeof window!=='undefined'&&qs().cam;}
 /**
