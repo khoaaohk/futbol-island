@@ -175,6 +175,30 @@ Reading it: ALU is lower on every path of every program. The ONE added texture r
 - Verified: `tsc` clean, `npm run lint` 0 errors (Town's 5 dependency warnings kept on purpose), the ~150 tests that read Town after each step, the full suite once, and a headless Chrome check (390x844 touch: frames advance while walking, leaving to the Arcade clears `__fi2` and the canvas, coming back renders again, no console or page errors). **Nothing measured on a phone**; the ~790 ms setup task when Town mounts was not touched.
 - Next: the larger frame blocks (camera follow, movement, HUD tick) need per-frame values (`dt`, `active`) and a few loop `let`s in the context object; then `buildTownScene(ctx)` for the world build (warm and cold paths).
 
+## Comic look: shadow map every 2nd frame in water-heavy places (Nov 28 2026, branch `comic-rail`, local, not deployed, no phone test)
+
+Owner: "go with the beach savings" (ROLLOUT-1.md MORNING SUMMARY 7, option C). Comic look only (`?look=comic`); the shipped look never calls it.
+- **What** (`lib/graphics/shadowSkip.ts`, `islandHeat.setSkip`, Town right before `heat.beforeRender`): inside `SHADOW_SKIP_PLACES`
+  (Nutmeg Cove r 30 m, Kick-About Sands r 52 m, East Jetty r 26 m, Summit north-west r 24 m) on phones / tablets (`quality.phone`, the
+  heat-governed devices) the sun shadow map is drawn every 2nd frame, on the same cadence as focus mode and the quiet rest.
+  Desktop: off by default (no heat budget; its static shadow cache already helps at rest). Switch: `&shadowskip=0` off, `&shadowskip=1`
+  on everywhere (testing, desktop too).
+- **Never skipped** (drawn every frame): player faster than 2.2 m/s (full walking pace 3.7 m/s, running and every ride refresh every
+  frame; only standing, idle sway and slow steps skip), camera turning > 0.006 rad a frame, the player's ball off the feet faster
+  than 3 m/s, a near-tier train moving (`trainRunning.movingNear`), a lesson / watch view, a joined live match or knockout.
+  A switch on / off draws that frame (`needsUpdate`), so starting to run never shows an old shadow.
+- **Why it cannot swim**: on a reused frame three's `WebGLShadowMap.render` returns at once, so `light.shadow.matrix` (written only by
+  `updateMatrices` inside that pass) still belongs to the map that was drawn; the fit's box move (texel-snapped) waits for the next draw.
+  Proof: same JS task, drawn vs reused render at the cove and the sands: 0 pixels differ (`imgdiff.py`, max 0).
+- **Wrappers**: `shadowVisibility` and `staticShadowBatches` now return straight to three when the pass will not draw (no cull loop, no
+  proxy toggling on a reused frame; same image). `npcShadowBatch` already did.
+- **Measured (honest)**: the shadow pass is x0.59..0.96 of the comic frame at these spots (noshadow, budget.cjs). But on this Mac's
+  GPU timer the every-2nd-frame pattern does NOT show a saving in back-to-back renders (budget.cjs `EXPS=skip`: comic / current before
+  0.77..1.01, after 0.90..1.08, inside the noise): a draw that follows a reused frame costs more than one that follows a draw, about
+  as much as the skipped pass saved (cove: 8 draws then 8 reuses is exactly linear, (full+none)/2; strict alternation is +0.3..0.8 ms a
+  frame over that). Cause not found (it shows in both looks, only at the cove and the jetty). A real-phone check decides whether to keep
+  it on; at worst it costs nothing visible. Tests: `tests/comic-shadow-skip.cjs`.
+
 ## Heat audit follow-ups: clear window gate, shadow levers, warm room return, Town cleanup (Nov 10 2026, local, not deployed)
 
 Owner-approved items from the Nov 10 audit. The "Ocean, land and buildings look" entry below is unchanged (no shader, draw or program change here).

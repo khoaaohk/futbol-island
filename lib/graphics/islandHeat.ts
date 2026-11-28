@@ -16,7 +16,9 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed}
  // Heat offsets Oct 19 2026: a quiet 20 fps rest (Town: idle cap on and nothing moving near: no townsfolk, players or cars) refreshes the
  // shadow map every 2nd rendered frame too (10 Hz): only the player's idle sway moves in it.
  let resting=false,idleCap=0;
- const shadowEvery=()=>Math.max(settings.shadowEvery,focused||resting?2:1);
+ // Comic look, water-heavy places (lib/graphics/shadowSkip.ts, Nov 28 2026): every 2nd frame too, while nothing the eye follows moves fast.
+ let skipping=false;
+ const shadowEvery=()=>Math.max(settings.shadowEvery,focused||resting||skipping?2:1);
  // fewerAmbient (visible option, off): every 5th-and-3rd ordinary car (40%) is not drawn. Enabling it for real also needs them out of the traffic sim.
  const thinned=(car:Car)=>options.fewerAmbient&&governed&&!car.pickup&&(car.index%5===1||car.index%5===3);
  const applyLimit=()=>{const l=Math.min(settings.maxPixelRatio,spectating&&options.spectateDpr125&&governed?1.25:Infinity);if(l!==limitApplied){limitApplied=l;resolution.setLimit(l);}};
@@ -51,6 +53,10 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed}
    *  idle ride or treading water after 30 fps play stepped a phone to tier 1, 'median 50 ms vs baseline 33 ms'). */
   setRest(on:boolean,capMs=0){idleCap=capMs>0?capMs:0;if(on===resting)return;resting=on;renderer.shadowMap.autoUpdate=shadowEvery()<=1;renderer.shadowMap.needsUpdate=true;frame=0;},
   get resting(){return resting;},
+  /** Comic shadow skip on/off (Town, every frame; cheap when unchanged; shadowSkip.ts decides): every 2nd frame while on. A switch
+   *  draws the map on that frame (needsUpdate), so turning it off (the player starts running) never shows a stale shadow. */
+  setSkip(on:boolean){if(on===skipping)return;skipping=on;renderer.shadowMap.autoUpdate=shadowEvery()<=1;renderer.shadowMap.needsUpdate=true;frame=0;},
+  get skipping(){return skipping;},
   /** Right before renderer.render: shadow refresh cadence and far-traffic thinning (render only; every car keeps driving). */
   beforeRender(player:{x:number;z:number},isSpectating=false){
    if(isSpectating!==spectating){spectating=isSpectating;applyLimit();}
