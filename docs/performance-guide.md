@@ -898,6 +898,18 @@ on both pages (no ink pass) it is about 1.25 for both rooms. So indoors the comi
 island's 0.82 budget, and most of it is the look's room pass (target + full-screen ink), not the dressing. Not an iPhone measurement;
 no thermal claim. The rooms draw only while something moves, which bounds the cost, but it must be decided before players get it.
 
+**Comic rooms: canvas MSAA off under the look (Nov 28 2026, room heat; branch `comic-rail`, local).** Half of the room pass's extra
+was the room canvas's own MSAA: under the look the canvas only receives the one full-screen composite triangle, so its 4x buffer and
+resolve smoothed nothing. Both rooms now build their renderer with `antialias:comicRoomCanvasAntialias()` (false under `?look=comic`;
+true without it, with `&roomaa=canvas`, and when the room opens at heat tier 2 / Battery saver, whose picture goes straight to the
+canvas). Same-view pixel diffs before / after (phone and desktop, Konbini wide + counter, Museum hall + boots close-up): zero outside
+the moving beans. Measured comic / current GPU (roomsplit.cjs, 12 rounds, load 4.5-6): phone canvas 585 x 1266 Museum 1.67 -> about
+1.1-1.26, Konbini 1.82 -> about 1.0-1.2; desktop 2560 x 1600 Museum 2.14 -> about 1.57, Konbini 2.11 -> about 1.6-1.7. Tried and
+dropped: 24-bit depth texture (no change), a plain-copy composite (within noise: the composite's ALU is not the cost). Left for the
+owner: desktop 4x MSAA target (about 0.3-0.4 of the ratio; 2x gives about 1.2-1.4, the phone edge smoother `&aa=ink` about 0.75-0.9).
+The phone floor is the dressing + bands (about 1.25 with equal antialiasing). Rooms still draw zero frames at rest (checked).
+Pinned by `tests/comic-room-cost.cjs`. Not an iPhone measurement; no thermal claim.
+
 - At 4×, every view stays under 16.7 ms. At 6×, the baselines were already over the line on a heavily shared host, and the added cost is within the run-to-run spread.
 - At most +9 drawn and about +5 on screen in any view (the guidance allows +50 at 4× and +20–25 at 6×).
 - Focus mode and the 10 Hz far pose cover the new townsfolk (verified in the browser and in `tests/townsfolk-cast.cjs`).

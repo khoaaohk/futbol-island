@@ -405,6 +405,21 @@ Rules learned in the Museum:
   3.4 x the Konbini), 7 -> 10 textures. Measured comic / current frame cost (`comic-look/scripts/roomsplit.cjs`): about 1.9-2.1 on a
   desktop canvas and about 1.5-1.7 at phone size, in the Museum AND the Konbini alike: far over the island's 0.82. About 0.25 of that is
   dressing + bands, the rest is the look's room pass (target + full-screen ink). The rooms still draw nothing at rest.
+- Room heat (Nov 28, later): about half of that pass was the room CANVAS's own MSAA (`antialias:true`), which smoothed nothing (the
+  canvas only receives the one composite triangle) yet cost a 4x buffer and its resolve every frame. Now off under the look
+  (`comicRoomCanvasAntialias()`), picture unchanged. Comic / current after: phone canvas about 1.1-1.25 (was 1.7-1.8), desktop
+  about 1.5-1.7 (was 2.1). The phone floor is the dressing + bands (about 1.25 with equal antialiasing); desktop's extra is the 4x
+  MSAA target (the island rule); `&aa=ink` on desktop gives about 0.75-0.9 with a slightly softer edge (owner's call).
+
+Room-pass rules (every comic room, Arcade first; `tests/comic-room-cost.cjs` pins them):
+- Build the room renderer with `antialias:comicRoomCanvasAntialias()`, never `antialias:true`: under the look the canvas gets one
+  full-screen triangle, the scene's antialiasing lives in the look's target (none + the edge smoother on phones, 4x on desktop).
+- One target, one full-screen triangle, the scene drawn once (pass or straight-to-canvas fallback, never both). The target is the
+  canvas's own drawing-buffer size (`getCurrentViewport`), not a CSS size and not a second pixel ratio.
+- Indoors the composite runs with `uSoft 0` and `uDof 0` (no depth softness, no far blur, no haze); its reads per pixel are 5 depth +
+  1 colour (+ 6 smoother on phones). Do not add a room-only effect pass; put a room's light in its materials and dressing.
+- The room must still sleep: check `state.draws` does not move over 4 s at rest (`comic-look/scripts/idlecheck.cjs`).
+- Measure with `roomsplit.cjs` at phone AND desktop, 12+ rounds, load under ~5, and quote the range (phone frames are ~1 ms: noisy).
 
 How to do the next interior (the Arcade room is next; the Kit Shop after it):
 1. Shoot it as it is, current look and `?look=comic` (`comic-look/scripts/konbini.cjs` is the pattern: straight to the room's page,
@@ -425,7 +440,7 @@ How to do the next interior (the Arcade room is next; the Kit Shop after it):
 9. Function smoke in the browser (`comic-look/scripts/museum-walk.cjs` is the pattern): walk to every look-at spot in both looks,
    zoom, sleep, leave through the door and check the look follows (`withComicQuery`). Cost: `comic-look/scripts/roomsplit.cjs`
    (`ROOMS=<room>`; add the room's URL and hook) and report the ratio as measured, even over budget.
-10. For the Arcade: a perspective or animated room may not fit `installComicRoomLook` as is (it expects an orthographic camera and a
+10. For the Arcade: follow the room-pass rules above from the first commit. A perspective or animated room may not fit `installComicRoomLook` as is (it expects an orthographic camera and a
    sleeping loop); cabinets with lit screens belong in the glow part; ask which of the room's own textures are unlit.
 
 ### How to dress a place (short form of "The dressed-place recipe")
