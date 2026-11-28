@@ -191,12 +191,13 @@ export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearc
 const COMPOSITE_FRAG=/* glsl */`
 uniform sampler2D tColor,tDepth;uniform vec2 uTexel;uniform float uNear,uFar,uW,uGrain,uSoft,uDof,uOld;uniform vec3 uInk,uHaze;
 varying vec2 vUv;
-float iz(vec2 uv){float d=texture2D(tDepth,uv).r;return (uFar-d*(uFar-uNear))/(uNear*uFar);}
+float lin(float d){return (uFar-d*(uFar-uNear))/(uNear*uFar);}
+float iz(vec2 uv){return lin(texture2D(tDepth,uv).r);}
 void main(){
  // Depth softness (owner Nov 27: "further away things should be a little blur for depth"), tier 1, in this same pass (no extra
  // read): far rises from COMIC_DEPTH.from to .to metres; far ink is thinner and fades sooner, far colour eases toward the
  // horizon colour and loses a little saturation. uSoft 0 (lessons) = the look as before.
- float c=iz(vUv),far=smoothstep(${COMIC_DEPTH.from.toFixed(1)},${COMIC_DEPTH.to.toFixed(1)},1./c)*uSoft;
+ float d0=texture2D(tDepth,vUv).r,c=lin(d0),far=smoothstep(${COMIC_DEPTH.from.toFixed(1)},${COMIC_DEPTH.to.toFixed(1)},1./c)*uSoft;
  vec2 o=uTexel*uW*(1.-.4*far);
  float l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
  float lap=(abs(l+r-2.*c)+abs(u+d-2.*c))/c,z=1./c;
@@ -209,7 +210,7 @@ void main(){
  // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
  vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);
  e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6)),step(px.a,.5)*(1.-uOld));
- float sky=step(.99999,texture2D(tDepth,vUv).r),fw=far*(1.-sky);
+ float sky=step(.99999,d0),fw=far*(1.-sky);
  // tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0
  if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;
   b+=(texture2D(tColor,vUv+r*vec2(1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(1.,-1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,-1.)).rgb)*1.5;
@@ -238,10 +239,18 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  installShadowKernel(renderer,4);
  const withChunks=<A extends unknown[],R>(fn:(...a:A)=>R)=>(...a:A):R=>{
   if(table.lights_fragment_begin.includes('#define COMIC_LIT'))return fn(...a);// nested call: the table is already patched
-  const p=patched(table);if(!p)return fn(...a);
+  const p=patchedCached(table);if(!p)return fn(...a);
   const keep:Partial<Chunks>={};for(const k of Object.keys(p)){keep[k]=table[k];table[k]=p[k]!;}
   try{return fn(...a);}finally{for(const k of Object.keys(keep))table[k]=keep[k]!;}
  };
+ // the patched table is built once per set of source chunks (it was rebuilt by string search / replace on every render call: ~1 % of
+ // the frame's CPU at 4x throttle); a changed source chunk (another patcher) builds it again
+ let cacheSrc:string[]|null=null,cacheOut:Partial<Chunks>|null=null;
+ function patchedCached(t:Chunks):Partial<Chunks>|null{
+  const src=[t.common,t.lights_fragment_begin,t.opaque_fragment,t.color_fragment,t.lights_physical_pars_fragment];
+  if(!cacheSrc||src.some((v,i)=>v!==cacheSrc![i])){cacheSrc=src;cacheOut=patched(t);}
+  return cacheOut;
+ }
  // the ink pass: one target (colour half-float, depth float), one full-screen triangle
  let passOn=effectiveTier()<2;subscribeHeatTier(()=>{passOn=effectiveTier()<2;});
  let target:T.WebGLRenderTarget|null=null;
@@ -275,6 +284,8 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
   comicStats.pass=true;comicStats.width=w;comicStats.height=h;
  };
+ // dev-only measuring hook (heat A/B scripts: time the composite alone against the last frame's target)
+ if(process.env.NODE_ENV!=='production'){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>target;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
  renderer.render=withChunks(render);
  renderer.compile=withChunks(renderer.compile.bind(renderer));
  // compileAsync calls this.compile (wrapped above) synchronously, so it is not wrapped again
