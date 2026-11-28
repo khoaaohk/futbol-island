@@ -30,7 +30,7 @@ t('protocol: new frames parse, bad ones do not, old frames unchanged',()=>{
  const j=JSON.stringify;
  assert.deepEqual(P.parseClient(j([C.Caps,3])),[11,3]);
  assert.deepEqual(P.parseClient(j([C.Ball,BallState.Free,1000,5,-200])),[12,3,1000,5,-200]);
- for(const b of [[11],[11,-1],[11,65536],[11,1.5],[12,4,0,0,0],[12,3,99999,0,0],[12,3,0,0],[12,3,0,3000,0],[12,'3',0,0,0]])assert.equal(P.parseClient(j(b)),null,j(b));
+ for(const b of [[11],[11,-1],[11,0x20000]/* pose v1.3: CAPS_MAX 0x1ffff (Cap.Anim) */,[11,1.5],[12,4,0,0,0],[12,3,99999,0,0],[12,3,0,0],[12,3,0,3000,0],[12,'3',0,0,0]])assert.equal(P.parseClient(j(b)),null,j(b));
  assert.deepEqual(P.parseServer(j([S.Caps,3])),[32,3]);
  const live=[S.Live,1760000000000,[4,...pose(10,20),35,5,...pose(30,40),0],[4,BallState.Free,12,3,22,10]];
  assert.ok(P.parseServer(j(live)),'S.Live parses');
@@ -41,7 +41,7 @@ t('protocol: new frames parse, bad ones do not, old frames unchanged',()=>{
  // a full 19-friend S.Live with balls stays far below the 8 KB server cap
  const ps=[],bs=[];for(let i=0;i<19;i++){ps.push(i,-4000,-400,-6000,255,255,13,4,3,60000);bs.push(i,3,-4000,-400,-6000,60000);}
  const big=j([33,Number.MAX_SAFE_INTEGER,ps,bs]);assert.ok(big.length<2600,big.length+' B');assert.ok(P.parseServer(big));
- assert.deepEqual([P.RATE.pose,P.RATE.ball].map(x=>[...x]),[[12,16],[12,16]],'relay pose bucket 12 / s for ~10 Hz poses; ball bucket 12 / s');
+ assert.deepEqual([P.RATE.pose,P.RATE.ball].map(x=>[...x]),[[17,24],[12,16]],'relay pose bucket 17 / s for ~15 Hz poses (pose v1.3); ball bucket 12 / s');
 });
 
 // ---------------------------------------------------------------- relay core
@@ -58,7 +58,8 @@ t('relay: S.Caps after every Welcome; an old client (no C.Caps) keeps getting ex
  assert.deepEqual(a.of(S.Caps),[[32,P.CAPS_ALL]],'the relay offers its caps right after Welcome');
  // party Drip FC kits (Nov 16 2026): S.CapsHi (dropped as unknown by every older client) sits between Welcome and S.Caps
  assert.equal(a.got.findIndex(m=>m[0]===S.CapsHi),a.got.findIndex(m=>m[0]===S.Welcome)+1);
- assert.equal(a.got.findIndex(m=>m[0]===S.Caps),a.got.findIndex(m=>m[0]===S.Welcome)+2);
+ assert.equal(a.got.findIndex(m=>m[0]===S.CapsX),a.got.findIndex(m=>m[0]===S.Welcome)+2,'pose v1.3: S.CapsX right before S.Caps');
+ assert.equal(a.got.findIndex(m=>m[0]===S.Caps),a.got.findIndex(m=>m[0]===S.Welcome)+3);
  R.clock.adv(100);R.send(b,pose(100,100));R.core.halfTick();
  assert.equal(a.of(S.Poses).length+a.of(S.Live).length,0,'half ticks never reach an old client');
  R.core.tick();assert.equal(a.of(S.Poses).length,1);assert.equal(a.of(S.Live).length,0,'an old client never gets S.Live');
