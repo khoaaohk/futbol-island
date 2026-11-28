@@ -2243,7 +2243,8 @@ export function* buildTownSteps(scene: T.Scene) {
   // rim with zero slope, a slight warm -> neutral shift outward, and +-1 level of noise so the slow gradient never bands.
   const poolCanvas=document.createElement('canvas');poolCanvas.width=poolCanvas.height=128;
   const poolCtx=poolCanvas.getContext('2d')!;
-  {const img=poolCtx.createImageData(128,128),px=img.data;let sd=977;
+  const poolImg=typeof poolCtx.createImageData==='function'?poolCtx.createImageData(128,128):null;// headless test canvases have no image data: the pool keeps a blank texture there
+  if(poolImg&&poolImg.data){const img=poolImg,px=img.data;let sd=977;
    for(let y=0;y<128;y++)for(let x=0;x<128;x++){const r=Math.min(1,Math.hypot(x-63.5,y-63.5)/64),rim=(1-r)*(1-r)*(3-2*(1-r));
     const a=(.5*Math.exp(-r*r/.012)+.42*Math.exp(-r*r/.075)+.1*Math.exp(-r*r/.3))*rim;sd=(sd*1664525+1013904223)>>>0;const n=(sd/4294967296-.5)*2.2,o=(y*128+x)*4;
     px[o]=255;px[o+1]=Math.round(196+34*r);px[o+2]=Math.round(112+78*r);px[o+3]=Math.max(0,Math.min(255,Math.round(a*.86*255+n)));}

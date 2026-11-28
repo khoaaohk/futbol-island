@@ -21,7 +21,7 @@ type Look={mid:string;zenith:string;glow:string;top:string;body:string;under:str
 export const COMIC_SKY:Record<TimeOfDay,Look>={
  day:{mid:'#6cbcf5',zenith:'#1d6fdc',glow:'#fff6dc',top:'#ffffff',body:'#e2e5ff',under:'#a9b1ee',disc:'#fffdf2',discSize:1,stars:0},
  // golden hour: peach -> pink -> violet; clouds warm underneath, violet on top
- sunset:{mid:'#f48fa8',zenith:'#6858c2',glow:'#ffe2a8',top:'#b497da',body:'#f5aa9c',under:'#ffd391',disc:'#fff3cf',discSize:1.15,stars:.12},
+ sunset:{mid:'#f48fa8',zenith:'#6858c2',glow:'#ffe2a8',top:'#b497da',body:'#f5aa9c',under:'#ffd391',disc:'#fff3cf',discSize:1.15,stars:0},
  // night: rich navy, dark blue cloud silhouettes with a pale rim (the "top" tone), a big clean moon
  night:{mid:'#171e58',zenith:'#090d36',glow:'#aab8f2',top:'#8f9de0',body:'#252d66',under:'#171d4a',disc:'#f4f6ff',discSize:1.5,stars:1},
 };
