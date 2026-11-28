@@ -166,7 +166,7 @@ export function matchdayBoard(seed:number,w=2.8):HarbourProp{const b=kb(),g=kb()
  b.kit(football(.12,H.navyD),0,y0+h+.48,.05);
  return {body:b.done(),glow:g.done(),signs:[{r:'board',w,h:w/2,x:0,y:y0+h/2,z:.056}],solid:[[-(w/2+.08),0,.25,.25],[w/2+.08,0,.25,.25]],spots:[{x:0,y:y0+h,z:.6,r:2.8,halo:.35}],noLand:[[0,.1,w+.8,.6,y0,y0+h+.8]]};}
 /** A harbour lamp: striped standard on a chained base, a caged ship's lantern on a swan arm, a club pennant on a bracket. */
-export function harbourLamp(seed:number,set=0):HarbourProp{const b=kb(),g=kb(),Hh=3.4,[c1,c2]=KIT_SETS[set%KIT_SETS.length];
+export function harbourLamp(seed:number,set=0,halo=.45):HarbourProp{const b=kb(),g=kb(),Hh=3.4,[c1,c2]=KIT_SETS[set%KIT_SETS.length];
  b.cyl(.2,.26,.36,H.navyD,0,.18,0,8).cyl(.07,.09,Hh,(_x,y)=>Math.floor((y+Hh/2)/.42)%2||y<-Hh/2+.8?H.navy:H.white,0,Hh/2,0,8).cyl(.12,.12,.06,H.brass,0,.38,0,8);
  for(let i=0;i<6;i++){const a=i/6*PI*2;b.add(new T.TorusGeometry(.05,.015,3,6),H.iron,Math.cos(a)*.24,.3,Math.sin(a)*.24,0,a);}
  b.beam([0,Hh,0],[0,Hh+.2,.3],.05,.05,H.navy).beam([0,Hh+.2,.3],[0,Hh+.08,.55],.05,.05,H.navy);
@@ -177,7 +177,7 @@ export function harbourLamp(seed:number,set=0):HarbourProp{const b=kb(),g=kb(),H
  b.beam([0,Hh-.75,0],[0,Hh-.75,-.62],.03,.03,H.iron);const pen=new T.BufferGeometry();pen.setAttribute('position',new T.Float32BufferAttribute([0,0,0, 0,-.42,0, 0,-.21,-.6, 0,0,0, 0,-.21,-.6, 0,-.42,0],3));pen.computeVertexNormals();
  b.add(pen,(_x,y)=>y>-.14?c1:y>-.28?c2:c1,0,Hh-.77,-.02);
  b.add(new T.TorusGeometry(.12,.03,4,8),H.rope,0,1.35,.07);
- return {body:b.done(),glow:g.done(),spots:[{x:lx,y:ly+.1,z:lz,r:3.4,halo:.45}],solid:[[0,0,.4,.4]]};}
+ return {body:b.done(),glow:g.done(),spots:[{x:lx,y:ly+.1,z:lz,r:3.4,halo}],solid:[[0,0,.4,.4]]};}
 /** Queue rails: wooden posts with brass caps and a sagging rope between them, along x from 0 to len. */
 export function ropeRail(seed:number,len=6):HarbourProp{const b=kb(),n=Math.max(1,Math.round(len/1.5)),solid:[number,number,number,number][]=[];
  for(let i=0;i<=n;i++){const x=i*len/n;b.cyl(.06,.07,.95,H.woodD,x,.475,0,6).add(new T.IcosahedronGeometry(.075,0),H.brass,x,.98,0).cyl(.13,.13,.05,H.tar,x,.025,0,6);solid.push([x,0,.18,.18]);
@@ -218,6 +218,10 @@ export function seaMural(seed:number,w=8,h=1.7):HarbourProp{const b=kb(),z=.012;
  b.box(w,h,.3,H.stone,0,h/2,-.15).box(w+.2,.12,.42,H.stoneD,0,h+.06,-.15);
  b.add(new T.PlaneGeometry(w-.16,h-.2,16,6),(x,y)=>{const wave=Math.sin(x*3.1+rnd(seed,1)*6)*.07;return y<-.2+wave?(y<-.45+wave?H.seaD:H.sea):y>h*.32?H.sky:'#d6ecf1';},0,h/2,z);
  for(let i=0;i<6;i++){const x=-w/2+.6+i*(w-1.2)/5;b.add(new T.CircleGeometry(.09,6),H.white,x+(rnd(seed,i)-.5)*.3,h*.3,z+.002);}
+ // sun, clouds, two gulls, a painted goal at the right end
+ b.add(new T.CircleGeometry(.34,12),K.yellow,-w/2+.75,h-.5,z+.002);for(const [cx,cy,r] of [[-w*.18,h-.42,.2],[-w*.18+.26,h-.38,.24],[-w*.18+.52,h-.44,.17],[w*.05,h-.5,.15],[w*.05+.2,h-.47,.19]] as const)b.add(new T.CircleGeometry(r,8),H.white,cx,cy,z+.002);
+ for(const [gx,gy] of [[-w*.05,h-.38],[w*.02,h-.3]] as const)for(const sd of [-1,1])b.add(new T.PlaneGeometry(.16,.025),K.ink,gx+sd*.07,gy+.02,z+.003,0,0,sd*.35);
+ {const gx=w/2-.55;for(const sd of [-1,1])b.add(new T.PlaneGeometry(.06,.75),H.white,gx+sd*.4,.75,z+.003);b.add(new T.PlaneGeometry(.86,.06),H.white,gx,1.12,z+.003);}
  const kits=[KIT_SETS[1],KIT_SETS[3],KIT_SETS[2]],xs=[-w*.3,-w*.02,w*.27];
  xs.forEach((x,i)=>beanSil(b,x,.72,z+.004,1.15,kits[i][0],kits[i][1],i===1?BEAN_POSES.header:i===0?BEAN_POSES.cheer:BEAN_POSES.striker,i===1?H.white:null));
  for(let i=0;i<5;i++){const u=i/4;b.add(new T.CircleGeometry(.035,5),H.white,-w*.22+u*w*.2,1.25+Math.sin(u*PI)*.28,z+.003);}
@@ -240,3 +244,11 @@ export function nameBoard(seed:number,region:'walk'|'jetty'='walk',w=2.4):Harbou
  return {body:b.done(),signs:[{r:region,w:w-.1,h:(w-.1)*64/256,x:0,y:y+.15,z:.045}],solid:[[-(w/2+.05),0,.22,.22],[w/2+.05,0,.22,.22]]};}
 /** A gull standing on a rail post top (static): only the bird, at height h. */
 export function gullOn(seed:number,h=1.08):HarbourProp{const b=kb();gull(b,0,h,0,rnd(seed,1)*6.28);return {body:b.done()};}
+/** A compass rose inlaid in the deck (flat, walk-through): a ring, eight points in two paints, an N, a football at its heart. */
+export function compassRose(seed:number,r=1.6):HarbourProp{const b=kb(),y=.012,c1=pick([H.navy,H.red],seed,1),c2=H.white;
+ b.add(new T.RingGeometry(r*.92,r,24),c1,0,y,0,-PI/2).add(new T.RingGeometry(r*.8,r*.86,24),H.brass,0,y,0,-PI/2);
+ for(let i=0;i<8;i++){const a=i*PI/4,L=i%2?r*.62:r*.95,wd=i%2?.12:.2,g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute([0,0,0, Math.sin(a+PI/2)*wd,0,Math.cos(a+PI/2)*wd, Math.sin(a)*L,0,Math.cos(a)*L, 0,0,0, Math.sin(a)*L,0,Math.cos(a)*L, Math.sin(a-PI/2)*wd,0,Math.cos(a-PI/2)*wd],3));g.computeVertexNormals();
+  b.add(g,(x,_y,z)=>x*Math.cos(a)-z*Math.sin(a)>0?c1:c2,0,y+.002+(i%2?0:.001),0);}
+ b.add(new T.PlaneGeometry(.12,.3),c1,-.07,y+.004,-r*1.12,-PI/2,0,.4).add(new T.PlaneGeometry(.06,.34),c1,0,y+.004,-r*1.12,-PI/2).add(new T.PlaneGeometry(.06,.34),c1,.08,y+.004,-r*1.12,-PI/2);
+ b.add(new T.CircleGeometry(.2,10),H.white,0,y+.005,0,-PI/2).add(new T.CircleGeometry(.07,5),K.ink,0,y+.006,0,-PI/2);return {body:b.done()};}

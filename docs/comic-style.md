@@ -379,10 +379,40 @@ the white drop (`dropPts`, and `DFC` lettered in the atlas). tris from `node tes
   strips `[dx, dz, w, d, floor, top]` (a tree: three across its 7.4 m crown) -> `userData.noLanding` -> a roof prop with `noLanding` (world.ts): a parachute / jetpack landing is moved
   beside it. This is the cause of the 5 comic fall-throughs `LOOK=comic node tests/roof-landing.cjs` reports elsewhere (cafe parasol,
   Kick-About Sands tree, three Town Square trees): comic kits carry `skipRoofObstacle` (no canopy floor), their colliders cover only the
-  trunk / pole, so a level leaf or cloth face seen from above is landable ground with nothing to stand on. Same fix there: one `noLand`.
+  trunk / pole, so a level leaf or cloth face seen from above is landable ground with nothing to stand on. Fixed (Nov 28, harbour agent): `Kit.noLand` on the shared `parasol` and `shadeTree` (so `treePit` too), copied to `userData.noLanding` by the cafe, beach, plaza and harbour dressers; `LOOK=comic node tests/roof-landing.cjs` reports none.
 - Lettering: ONE 1024 x 1024 atlas and material (`MATCH_ATLAS`, `drawMatchdaySigns`, wording in `MATCHDAY_WORDS`), one signs mesh a place:
   +1 draw call a place, +1 texture. Fixture = the West station posters' own (Drip FC v Summit Goats).
 - Dressed so far: "stadium-approach" (88 rows, 9 lines, 33.0k triangles at density .7 = everything) and "west-steps" (10 rows, 4.7k).
+
+### Harbour kit (`lib/town/comicHarbour.ts`; placed by data with `lib/town/comicHarbourDress.ts`)
+Same contract as the matchday kit (one `put`, painted, seeded, casting batch, 0 draw calls; a prop is a `HarbourProp`: `body`, lit `glow`,
+`spots`, `signs`, `solid`, `noLand`). Harbour paints `HARB` (ferry-line navy and white, signal red, weathered timber, tar, brass); club
+pennants use the matchday `KIT_SETS`. tris from `node tests/comic-harbour.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `bollard`, `cleat` | iron mushroom bollard with a rope looped round it and a coil (3 paints); deck cleat with a rope figure and a coil | 472, 240 |
+| `cargo`, `pots`, `fishbox`, `buoys` | crates + barrels in 3 layouts (stencils `HALF-TIME ORANGES` / `MATCH BALLS`); three netted lobster pots + marker buoy; fish boxes with ice and the catch; four striped buoys in a rack | 808 to 856, 414, 238, 388 |
+| `net` (`netRack(seed,w)`), `davit`, `dinghy` | a net hung to dry (cords as a grid, floats along the top, a bundle below); small crane lifting a crate of balls, winch; an upturned rowing boat on trestles, half repainted | 480, 632, 242 |
+| `kerb` (`kerb(seed,len)`), `planks`, `rose` | timber wheel-guard with tyre fenders on its outer face; replaced boards with nail dots; a compass rose inlaid in the deck with a ball at its heart (flat, walk-through) | 492, 50, 133 |
+| `gull`, `gullOn`, `ring` | a piling with a static gull; a gull on a rail post top; a life ring on a red-and-white post | 256, 108, 336 |
+| `hut` (`harbourHut`) | harbour master: plank walls, red pitched roof, chimney, weathervane, panelled door, lit window, porch light, fascia, tide board on its +x side | 552 |
+| `booth` (`ferryBooth`) | ferry ticket booth: lit hatch on a brass counter, striped awning, fascia, roof flag, the timetable (`KNOW YOUR TIMES`: 2 x 45, half-time, extra time, shoot-out) on its side | 508 |
+| `board` (`matchdayBoard`) | Matchday Ferry departures under a little roof, two hooded lamps (the game's own run: Matchday final, coach's exam, trophy ceremony) | 284 |
+| `lamp` (`harbourLamp(seed,set)`) | striped standard on a chained base, caged ship's lantern on a swan arm, club pennant; lit glass + a pool; 6 pennant sets | 570 |
+| `rail` (`ropeRail(seed,len)`), `trolley` | rope queue rails on brass-capped posts (posts collide); luggage trolley with a seeded pile of cases | 468 (6 m), 264 |
+| `anchor`, `bell`, `diving`, `name` | anchor on a plinth (plaque: the holding midfielder); ship's bell (plaque: full time); `NO DIVING (that's a foul!)` (faking a foul = a yellow card); place-name board (`THE BOARDWALK` / `THE EAST JETTY`) with a rope trim and a ring | 368, 168, 24, 424 |
+| `mural` (`seaMural(seed,w)`), `cage` (`kickCage`) | sea-wall mural: sky, sun, clouds, gulls, waves, three of OUR beans going up for a header, a painted goal, `HEAD IT HOME!`; dockside kick-about cage: nets on three sides, mini goal, ball, painted line, name plate | 436 (8 m), 966 |
+| lines: `flags`, `bunting` | signal flags (two-colour code patterns, spell nothing) / the plaza kit's bunting, hung between lamps | ~1,216 a 20 m line |
+| shared rows: `bench`, `bin`, `pot`, `cafe` | `streetBench`, `streetBin`, `planter`, the plaza kit's `cafeSet` (table, chairs, parasol; no-landing strips) | see above |
+- A place is a `HarbourDef`: `rows` of `[kit, x, z, yaw, a, b]`, hung `lines` and ONE `density` (`HARBOUR_TIER`: .15 identity (hut, booth, board,
+  mural, cage, lamps, anchor, bell, name board, compass rose), .3 working kit, .45 fish boxes / trolleys / gulls / benches / kerb / lines, .6 cleats /
+  planks / bins / pots). `&harbour=<n>` overrides it (dev; 0 = bare). `HARBOUR_FAR_FADE` (small pieces) and `HARBOUR_NO_SHADOW` (flat deck
+  pieces, rails, wall art, birds on posts, nets, hung lines) are the budget levers.
+- Lettering: ONE 1024 x 512 atlas (`HARBOUR_ATLAS`, `drawHarbourSigns`, wording in `HARBOUR_WORDS`): +1 draw call a place, +1 texture.
+- Dressed so far: "ferry-dock" (37 rows, 2 lines, 13.2k triangles), "boardwalk" (45 rows, 5 lines, 15.8k), "east-jetty" plaza (12 rows, 1 line, 4.7k).
+- Shipped things the dressing keeps (pinned in `tests/comic-harbour.cjs`): the forecourt path, the diagonal walk and the gangway lane, the beach
+  gate, the boardwalk walk line and west gate, both South station openings, the coin spot, the shipped benches / planters / table / lifebuoys
+  (x 58 and 216 on the rail), the FERRY DOCK sign, the jetty's lighthouse, gashapon, benches and its arrival.
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.

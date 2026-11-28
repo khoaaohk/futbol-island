@@ -40,11 +40,11 @@ export const HARBOUR_KITS={
  fishbox:(s:number)=>H.fishBoxes(s),buoys:(s:number)=>H.buoyRack(s),davit:(s:number)=>H.davit(s),kerb:(s:number,a?:number)=>H.kerb(s,a??8),planks:(s:number,a?:number,b?:number)=>H.plankPatch(s,a??1.8,b??.7),
  gull:(s:number,a?:number)=>H.gullPost(s,a??1.3),gullOn:(s:number,a?:number)=>H.gullOn(s,a??1.08),ring:(s:number)=>H.lifeRingPost(s),dinghy:(s:number)=>H.upturnedDinghy(s),
  // buildings and boards
- hut:(s:number)=>H.harbourHut(s),booth:(s:number)=>H.ferryBooth(s),board:(s:number,a?:number)=>H.matchdayBoard(s,a??2.8),lamp:(s:number,a?:number)=>H.harbourLamp(s,a??0),
+ hut:(s:number)=>H.harbourHut(s),booth:(s:number)=>H.ferryBooth(s),board:(s:number,a?:number)=>H.matchdayBoard(s,a??2.8),lamp:(s:number,a?:number,b?:number)=>H.harbourLamp(s,a??0,b===1?0:.45)/* b = 1: pool only, no halo (a long row) */,
  rail:(s:number,a?:number)=>H.ropeRail(s,a??6),trolley:(s:number)=>H.trolley(s),anchor:(s:number)=>H.anchor(s),bell:(s:number)=>H.bellPost(s),diving:(s:number)=>H.noDiving(s),
  name:(s:number,a?:number,b?:number)=>H.nameBoard(s,a===1?'jetty':'walk',b??2.4),
  // football
- mural:(s:number,a?:number)=>H.seaMural(s,a??8),cage:(s:number)=>H.kickCage(s),
+ mural:(s:number,a?:number)=>H.seaMural(s,a??8),rose:(s:number,a?:number)=>H.compassRose(s,a??1.6),cage:(s:number)=>H.kickCage(s),
  // shared kits: bench a = kind, b = paint; pot a = pot, b = plant; bin a = kind; cafe = table, chairs and a parasol
  bench:(_s:number,a?:number,b?:number):Prop=>({body:streetBench(BENCHES[(a??0)%4],{paint:[C.wood,C.navy,C.white,C.woodG][(b??0)%4]}),solid:[[0,0,1.8,.6]]}),
  pot:(s:number,a?:number,b?:number):Prop=>({body:planter(s,{pot:a===undefined?undefined:POTS[a%6],plant:b===undefined?undefined:PLANTS[b%4]}),solid:[[0,0,.6,.6]]}),
@@ -57,14 +57,14 @@ export type HarbourRow=readonly [kit:HarbourKitName,x:number,z:number,yaw?:numbe
 /** A hung line: signal flags (harbour kit) or bunting (plaza kit), from (x0, z0) to (x1, z1) at height y. */
 export type HarbourLine=readonly [kind:'flags'|'bunting',x0:number,z0:number,x1:number,z1:number,y:number,set?:number];
 /** Density tiers (0 = bare, 1 = everything): the identity first (hut, booth, board, mural, cage, lamps, anchor, bell, name board). */
-export const HARBOUR_TIER:Record<HarbourKitName,number>={hut:.15,booth:.15,board:.15,mural:.15,cage:.15,lamp:.15,anchor:.15,bell:.15,name:.15,
+export const HARBOUR_TIER:Record<HarbourKitName,number>={hut:.15,rose:.15,booth:.15,board:.15,mural:.15,cage:.15,lamp:.15,anchor:.15,bell:.15,name:.15,
  bollard:.3,net:.3,pots:.3,cargo:.3,dinghy:.3,davit:.3,rail:.3,diving:.3,ring:.3,buoys:.3,cafe:.3,
  fishbox:.45,trolley:.45,gull:.45,gullOn:.45,bench:.45,kerb:.45,cleat:.6,planks:.6,bin:.6,pot:.6};
 export const HARBOUR_LINES_TIER=.45;
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const HARBOUR_FAR_FADE:ReadonlySet<HarbourKitName>=new Set<HarbourKitName>(['cleat','planks','fishbox','pots','gull','gullOn','trolley','bin','pot','cargo','ring','bollard','buoys','kerb']);
 /** Out of the shadow pass: flat deck pieces, thin rails and ropes, flat wall art, birds (their shadow is a speck). */
-export const HARBOUR_NO_SHADOW:ReadonlySet<HarbourKitName>=new Set<HarbourKitName>(['cleat','planks','kerb','rail','mural','gullOn','net']);
+export const HARBOUR_NO_SHADOW:ReadonlySet<HarbourKitName>=new Set<HarbourKitName>(['rose','cleat','planks','kerb','rail','mural','gullOn','net']);
 export type HarbourDef={id:string;
  /** 0..1, see HARBOUR_TIER (dev: `&harbour=<n>` overrides it for every place; 0 = bare) */
  density:number;floor:number;
@@ -78,7 +78,7 @@ export const HARBOUR_WORDS={
  times:{head:'KNOW YOUR TIMES',rows:[['Match','2 x 45 min'],['Half-time','15 min'],['Extra time','2 x 15 min'],['Shoot-out','5 kicks each']],foot:'The referee adds stoppage time'},
  tide:'TIDE',anchor:{head:'THE ANCHOR',lines:['Our holding midfielder:','sits deep, keeps us steady']},bell:{head:'FULL TIME',lines:['Ring the bell','at the final whistle']},
  tickets:'FERRY TICKETS',master:'HARBOUR MASTER',cage:'DOCKSIDE KICK-ABOUT',mural:{line:'HEAD IT HOME!',sub:'Eyes open · forehead · attack the ball'},
- diving:{head:'NO DIVING',sub:"(that's a foul!)",foot:'Faking a foul = a yellow card'},walk:'THE BOARDWALK',jetty:'THE SPIRAL JETTY',crate1:'HALF-TIME ORANGES',crate2:'MATCH BALLS',
+ diving:{head:'NO DIVING',sub:"(that's a foul!)",foot:'Faking a foul = a yellow card'},walk:'THE BOARDWALK',jetty:'THE EAST JETTY',crate1:'HALF-TIME ORANGES',crate2:'MATCH BALLS',
 } as const;
 
 /** The ferry dock: x 210..238, z 190..215 (east edge (238,190)-(235,204), gangway opening z 204..207.2, chamfer (235,207.2)-(226.5,215)).
@@ -89,14 +89,14 @@ export const FERRY_DOCK:HarbourDef={id:'ferry-dock',density:.8,floor:0,box:[209,
   // --- the working corner by the ferry's bow
   ['hut',234.2,192.4,-P/2],['bell',236.2,196.4,-P/2],['davit',236.6,190.9,0],['bollard',236.3,193.9,0,1],['bollard',234.5,202.6,0,1],['dinghy',230.4,192.0,.08],
   ['cargo',231.6,195.7,0],['pots',228.7,195.5,.2],['fishbox',233.7,197.4,.4],['buoys',226.6,190.8,0],['cleat',234.7,200.3,P/2],['ring',235.7,198.6,-P/2],
-  ['planks',226,200.6,.3,2,.8],['planks',232.5,190.9,0,1.6,.6],
+  ['planks',226,200.6,.3,2,.8],['rose',222.4,203.4,.2,1.7],['planks',232.5,190.9,0,1.6,.6],
   // --- the boarding lane to the gangway (z 204..207.2): rope queue rails, the ticket booth, the departures board, trolleys
   ['rail',228.4,203.5,0,5.4],['rail',228.4,207.8,0,3.6],['booth',228.2,210.3,P],['board',231.8,208.9,-P*.75],['trolley',232.6,200.8,-.8],
   ['kerb',230.4,210.75,.742,9.6],['diving',229.4,212.9,-P*.75],['cleat',227.3,214.1,0],['planks',222,209.6,0,2,.8],
   // --- the west side: anchor, net, kick-about cage
   ['anchor',212.8,193.6,P/2],['net',215.2,190.9,0,2.4],['cage',213.4,205.2,0],['bin',217.1,204.2,0,1,0],['pot',211,197.6,0,1,3],['planks',214,199.2,0,1.6,.6],
   // --- the south rail: the mural, a life ring
-  ['mural',215.8,214.55,P,8],['ring',210.7,214.3,P],
+  ['mural',212.85,214.55,P,5.2],['bench',218.7,213.9,P,3,0],
   // --- lamps (club pennants in turn)
   ['lamp',210.8,190.8,0,0],['lamp',229.2,190.5,P,1],['lamp',235.2,200.0,P,2],['lamp',226.3,212.7,P,3],['lamp',220.7,214.3,P,4],
  ],
@@ -106,7 +106,7 @@ const SR=214.25;// the boardwalk's south edge, inside the rail (rail at z 214.65
 export const BOARDWALK:HarbourDef={id:'boardwalk',density:.8,floor:0,box:[48,211,206.5,215],
  rows:[
   ['name',50.2,207.85,P/2,0,1.8],
-  ['lamp',60,SR,P,0],['lamp',80,SR,P,1],['lamp',100,SR,P,2],['lamp',120,SR,P,3],['lamp',140,SR,P,4],['lamp',180,SR,P,5],['lamp',200,SR,P,0],
+  ['lamp',60,SR,P,0,1],['lamp',80,SR,P,1,1],['lamp',100,SR,P,2,1],['lamp',120,SR,P,3,1],['lamp',140,SR,P,4,1],['lamp',180,SR,P,5,1],['lamp',200,SR,P,0,1],
   ['net',56,214.05,P,2.4],['cargo',73.5,213.9,P],['pots',90,213.95,P],['bollard',93.2,213.9],['fishbox',110,213.95,P],['buoys',128,214.05,P],['bollard',142.6,213.9,0,0],
   ['trolley',144,213.4,P*.55],['bench',160,213.7,P,1,1],['pot',157.4,214,0,0,0],['pot',162.6,214,0,4,1],['trolley',176.4,213.4,-P*.4],['cargo',186,213.9,P],['net',196,214.05,P,2.2],['bollard',199.2,213.9],['pots',205.6,213.95,P],
   ['ring',70,214.3,P],['ring',130,214.3,P],['ring',190,214.3,P],
@@ -116,7 +116,15 @@ export const BOARDWALK:HarbourDef={id:'boardwalk',density:.8,floor:0,box:[48,211
   ['bin',107.3,207.8,0,0,1],['bin',171,207.8,0,2,0],['pot',63.4,207.7,0,2,0],['pot',66.6,207.7,0,5,2],['cafe',119,208.7],
  ],
  lines:[['flags',60,SR,80,SR,3.3],['bunting',80,SR,100,SR,3.1,0],['flags',100,SR,120,SR,3.3],['flags',120,SR,140,SR,3.3],['bunting',180,SR,200,SR,3.1,3]]};
-export const COMIC_HARBOUR:readonly HarbourDef[]=[FERRY_DOCK,BOARDWALK];
+/** The East Jetty's plaza (eastPier.ts: centre 343, 68, walkable radius 7.5; the lighthouse base 6.2 m square in the middle, the gashapon
+ *  on its east side, benches north and south, the spiral arriving from the west). A different mix from the dock: a fishermen's end
+ *  (buoys, lobster pots, fish boxes, the bell, a gull on a piling), lamps either side of the arrival with signal flags between them,
+ *  and its own name board. The arrival (z 66.2..69.8 west of x 340) stays open. */
+export const EAST_JETTY:HarbourDef={id:'east-jetty',density:.8,floor:0,box:[335,351,60,76],
+ rows:[['name',339.3,64.0,-P/2,1,2.2],['lamp',337.8,65.6,1.14,2],['lamp',337.8,70.4,2.0,4],['bell',345.6,73.6,P],['fishbox',345.6,62.6,.3],['buoys',347,63.4,-.73],
+  ['pots',347.2,72.6,-2.4],['bollard',349.4,65.4],['bollard',349.4,70.6,0,0],['gull',339.6,73.6,0,1.2],['cleat',346,61.8,.4],['cargo',340.4,74.2,0]],
+ lines:[['flags',337.8,65.6,337.8,70.4,3.3]]};
+export const COMIC_HARBOUR:readonly HarbourDef[]=[FERRY_DOCK,BOARDWALK,EAST_JETTY];
 
 /** Draws the harbour signs atlas (our own wording; the boards teach). Canvas calls kept to the plain 2D set. */
 export function drawHarbourSigns(ctx:CanvasRenderingContext2D){const A=H.HARBOUR_ATLAS,W=HARBOUR_WORDS,NAVY=C.navy,RED=C.red,CREAM='#fdfaf0',GOLD='#f4cc4c',INK='#2c2433';

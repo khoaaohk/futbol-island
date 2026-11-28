@@ -20,7 +20,7 @@ const base=path.resolve(__dirname,'..');
   buoyRack:[s=>H.buoyRack(s),450],davit:[s=>H.davit(s),720],kerb:[s=>H.kerb(s,8),560],plankPatch:[s=>H.plankPatch(s),80],gullPost:[s=>H.gullPost(s),300],gullOn:[s=>H.gullOn(s),130],lifeRingPost:[s=>H.lifeRingPost(s),390],
   upturnedDinghy:[s=>H.upturnedDinghy(s),290],harbourHut:[s=>H.harbourHut(s),640],ferryBooth:[s=>H.ferryBooth(s),590],matchdayBoard:[s=>H.matchdayBoard(s),330],harbourLamp:[s=>H.harbourLamp(s,s%6),660],
   ropeRail:[s=>H.ropeRail(s,6),540],trolley:[s=>H.trolley(s),310],anchor:[s=>H.anchor(s),430],bellPost:[s=>H.bellPost(s),200],noDiving:[s=>H.noDiving(s),40],signalFlags:[s=>H.signalFlags(s,[20,0,0]),1400],
-  seaMural:[s=>H.seaMural(s),430],kickCage:[s=>H.kickCage(s),1100],nameBoard:[s=>H.nameBoard(s,s%2?'jetty':'walk'),490]};
+  seaMural:[s=>H.seaMural(s),520],kickCage:[s=>H.kickCage(s),1100],nameBoard:[s=>H.nameBoard(s,s%2?'jetty':'walk'),490],compassRose:[s=>H.compassRose(s),200]};
  const table=[];
  for(const [name,[f,max]] of Object.entries(kits)){const n=[3,7,11,19].map(s=>{const p=f(s);return ok(name,p.body,max)+(p.glow?ok(name+' (lit)',p.glow,max):0);});
   const a=f(7).body.geometry.getAttribute('position').array,b=f(7).body.geometry.getAttribute('position').array;assert.deepEqual(Array.from(a.slice(0,60)),Array.from(b.slice(0,60)),name+': deterministic');
@@ -31,16 +31,17 @@ const base=path.resolve(__dirname,'..');
  // 2. The dressed places
  const [g0,g1]=Wd.DOCK_BEACH_GATE,[w0,w1]=Wd.BOARDWALK_WEST_GATE;
  const lanes=[[217.5,225,189.5,198,'the forecourt path'],[226,234.1,203.75,207.45,'the gangway lane'],[g0,g1,212,215.2,'the beach gate'],[49,226,209.3,212.7,'the walk line'],[48,51,w0,w1,'the boardwalk west gate'],
-  ...Wd.SOUTH_STATION_RAIL_GAPS.map(([a,b])=>[a,b,212,215,'a South station opening'])];
+  [334,340,66.2,69.8,'the East Jetty arrival'],...Wd.SOUTH_STATION_RAIL_GAPS.map(([a,b])=>[a,b,212,215,'a South station opening'])];
  // the diagonal walk from the forecourt path to the gangway lane's mouth (3 m wide)
  const diag=[[221,196],[226.5,205.4]],diagClear=(x,z,r)=>{const [[ax,az],[bx,bz]]=diag,dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz,u=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/L2));return Math.hypot(x-ax-u*dx,z-az-u*dz)>=1.5+r;};
  // the shipped dock and boardwalk props (world.ts): benches, planters, the table, the sign's posts, the coin spot
- const own=[[213,196,2,.7],[213,202,2,.7],[216,196,1.6,1.6],[216,202,1.6,1.6],[219,202,3,1],[216,190,.3,.3],[228,190,.3,.3],[228,198,1.6,1.3],[208.5,208,2,.7],[65,208,2,.7],[105,208,2,.7],[173,208,2,.7]];
+ const own=[[213,196,2,.7],[213,202,2,.7],[216,196,1.6,1.6],[216,202,1.6,1.6],[219,202,3,1],[216,190,.3,.3],[228,190,.3,.3],[228,198,1.6,1.3],[208.5,208,2,.7],[65,208,2,.7],[105,208,2,.7],[173,208,2,.7],/* East Jetty plaza: lighthouse, gashapon, benches, posts */[343,68,6.2,6.2],[347.6,68,2.6,3.4],[342.2,63,2,.7],[342.2,73,2,.7],[338,68,.89,.82],[344.7,70.97,.6,.6]];
+ const jettyR=(x,z)=>Math.hypot(x-343,z-68);
  assert.ok(D.COMIC_HARBOUR.length>=2);
  for(const d of D.COMIC_HARBOUR){let tris=0,lit=0,solids=0,built=0,builtTris=0;const count={},[x0,x1,z0,z1]=d.box,boxes=[];
   for(const [ri,row] of d.rows.entries()){const [kit,x,z,yaw=0]=row;assert.ok(D.HARBOUR_KITS[kit],d.id+': unknown kit '+kit);assert.ok(D.HARBOUR_TIER[kit]>0,d.id+': '+kit+' has a tier');
    const p=D.harbourProp(row),t=p.body.triangles+(p.glow?p.glow.triangles:0);tris+=t;count[kit]=(count[kit]||0)+1;if(D.HARBOUR_TIER[kit]<=d.density){built++;builtTris+=t;if(p.glow)lit++;}
-   assert.ok(x>=x0-.01&&x<=x1+.01&&z>=z0-.01&&z<=z1+.01,`${d.id}: ${kit} at ${x},${z} is outside the place`);
+   assert.ok(x>=x0-.01&&x<=x1+.01&&z>=z0-.01&&z<=z1+.01,`${d.id}: ${kit} at ${x},${z} is outside the place`);if(d.id==='east-jetty')assert.ok(jettyR(x,z)<=7.2,`${d.id}: ${kit} at ${x},${z} is off the plaza`);
    for(const n of p.noLand||[])assert.ok(Math.min(n[2],n[3])<.9&&n[4]>=.45,`${d.id}: ${kit}: a no-landing strip is narrow and overhead`);
    const c=Math.cos(yaw),s=Math.sin(yaw);
    for(const [dx,dz,w,dd] of p.solid||[]){solids++;const ox=x+dx*c+dz*s,oz=z-dx*s+dz*c,hw=(w*Math.abs(c)+dd*Math.abs(s))/2,hd=(w*Math.abs(s)+dd*Math.abs(c))/2;
@@ -50,9 +51,10 @@ const base=path.resolve(__dirname,'..');
     if(w>.9&&dd>.9||Math.max(w,dd)>1.4)boxes.push([ox,oz,hw,hd,kit,ri]);}}
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(a[5]===b[5])continue;assert.ok(Math.abs(a[0]-b[0])>=a[2]+b[2]-.05||Math.abs(a[1]-b[1])>=a[3]+b[3]-.05,`${d.id}: ${a[4]} and ${b[4]} overlap near ${a[0].toFixed(1)},${a[1].toFixed(1)}`);}
   for(const [,ax,az,bx,bz,y] of d.lines||[]){assert.ok(y>=3,d.id+': a hung line clears heads');assert.ok(Math.hypot(bx-ax,bz-az)<=21,d.id+': a hung line is one span');}
-  assert.ok(tris<=45000,`${d.id}: ${tris} triangles > 45k`);assert.ok(lit>=3,d.id+': lit at Sunset');
+  assert.ok(tris<=45000,`${d.id}: ${tris} triangles > 45k`);assert.ok(lit>=(d.id==='east-jetty'?2:3),d.id+': lit at Sunset');
   if(d.id==='ferry-dock'){for(const k of ['hut','booth','board','mural','cage','anchor','bell','davit','dinghy','diving','kerb'])assert.equal(count[k],1,d.id+': one '+k);assert.ok(count.lamp>=4&&count.rail===2&&count.bollard>=2,d.id+': lamps, the queue rails, bollards');}
   if(d.id==='boardwalk'){assert.equal(count.name,1,'the boardwalk name board');assert.ok(count.lamp>=6&&count.ring>=3&&count.gullOn>=4,'boardwalk lamps, life rings, gulls');}
+  if(d.id==='east-jetty'){assert.equal(count.name,1,'the jetty name board');assert.ok(count.lamp>=2&&count.bell===1,'jetty lamps and bell');}
   console.log(`${d.id}: ${d.rows.length} rows (${built} built at density ${d.density}), ${(d.lines||[]).length} hung lines, ${solids} colliders, ${lit} lit kits, ${builtTris} triangles built (${tris} at density 1)`);}
  // 3. Wording: our own; the boards teach; the ferry's run is the game's own (Matchday Ferry -> the Matchday final)
  const W=D.HARBOUR_WORDS;assert.equal(W.board.head,'MATCHDAY FERRY');assert.equal(W.board.rows[0][0],'MATCHDAY FINAL');assert.equal(W.diving.head,'NO DIVING');assert.equal(W.diving.sub,"(that's a foul!)");
