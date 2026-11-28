@@ -21,46 +21,16 @@
  */
 import * as T from 'three';
 import type {TrainTools} from './trainWorld';
-import {COMIC_PAINT as K,rnd,seedAt,edgeClump,sandBits,planter,crate,lifebuoy,surfboard,awning,football,type Kit} from './comicProps';
+import {COMIC_PAINT as K,rnd,seedAt,edgeClump,sandBits,planter,crate,lifebuoy,surfboard,awning,football,PaintSoup,streetBin,streetLamp,streetBench,noticeBoard as boardKit,timetableBoard,hangingShirt,turnstile,fingerpost,bollardBell,luggagePile,coralPot,type LampKind,type BinKind,type BenchKind,type PotKind} from './comicProps';
 import {TRACK,TRACK_DS,TrackKind,onSummitTrackS,inSouthBridgeS,TRAIN_STATIONS,TRAIN_CROSSINGS,TUNNEL,STATION_HALF,STATION_PLATFORM_Y,trackAt,leftNormal,wrapS,type TrainStation} from './trainTrack';
-import {trainLayout,PIER_COLUMN_OFFSET,PIER_COLUMN_HALF,MAIN_COLUMN_HALF} from './trainLayout';
+import {STAMP_STAND_U,trainLayout,PIER_COLUMN_OFFSET,PIER_COLUMN_HALF,MAIN_COLUMN_HALF} from './trainLayout';
 import {summitGround} from './summitIsle';
 import {onLand} from './landmass';
 import {onWalkPath} from './westParkLayout';
 
 type V=number[];
-const _c=new T.Color(),lin=new Map<string,readonly number[]>();
-const rgb=(h:string)=>{let v=lin.get(h);if(!v){_c.set(h);v=[_c.r,_c.g,_c.b];lin.set(h,v);}return v;};
-/** A painted triangle soup in world space (flat normals, a tint per triangle). */
-class Soup{
- p:number[]=[];n:number[]=[];t:number[]=[];
- tri(a:V,b:V,c:V,col:string,inside?:V){const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-  if(inside&&nx*((a[0]+b[0]+c[0])/3-inside[0])+ny*((a[1]+b[1]+c[1])/3-inside[1])+nz*((a[2]+b[2]+c[2])/3-inside[2])<0){const s=b;b=c;c=s;nx=-nx;ny=-ny;nz=-nz;}
-  const l=Math.hypot(nx,ny,nz)||1,k=rgb(col);this.p.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);for(let i=0;i<3;i++){this.n.push(nx/l,ny/l,nz/l);this.t.push(k[0],k[1],k[2]);}}
- quad(a:V,b:V,c:V,d:V,col:string,inside?:V){this.tri(a,b,c,col,inside);this.tri(a,c,d,col,inside);}
- /** A quad facing up. */
- up(a:V,b:V,c:V,d:V,col:string){this.quad(a,b,c,d,col,[a[0],a[1]-50,a[2]]);}
- /** Four upright sides of a box (centre cx, cz; half length hl along (tx, tz), half width hw across; from y0 to y1). */
- ring(cx:number,cz:number,tx:number,tz:number,hl:number,hw:number,y0:number,y1:number,col:string){const nx=tz,nz=-tx,P=(a:number,b:number,y:number)=>[cx+tx*hl*a+nx*hw*b,y,cz+tz*hl*a+nz*hw*b],c=[cx,(y0+y1)/2,cz];
-  this.quad(P(-1,-1,y0),P(1,-1,y0),P(1,-1,y1),P(-1,-1,y1),col,c);this.quad(P(-1,1,y0),P(1,1,y0),P(1,1,y1),P(-1,1,y1),col,c);this.quad(P(-1,-1,y0),P(-1,1,y0),P(-1,1,y1),P(-1,-1,y1),col,c);this.quad(P(1,-1,y0),P(1,1,y0),P(1,1,y1),P(1,-1,y1),col,c);}
- box(cx:number,cz:number,tx:number,tz:number,hl:number,hw:number,y0:number,y1:number,col:string,top:string=col){this.ring(cx,cz,tx,tz,hl,hw,y0,y1,col);const nx=tz,nz=-tx,P=(a:number,b:number)=>[cx+tx*hl*a+nx*hw*b,y1,cz+tz*hl*a+nz*hw*b];this.up(P(-1,-1),P(1,-1),P(1,1),P(-1,1),top);}
- /** A thin member from a to b: a diamond section of half size r (no level face). */
- beam(a:V,b:V,r:number,col:string){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1e-6,d=[dx/l,dy/l,dz/l],u=Math.abs(d[1])>.9?[1,0,0]:[0,1,0];
-  const s1=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],l1=Math.hypot(s1[0],s1[1],s1[2]);for(let i=0;i<3;i++)s1[i]/=l1;
-  const s2=[d[1]*s1[2]-d[2]*s1[1],d[2]*s1[0]-d[0]*s1[2],d[0]*s1[1]-d[1]*s1[0]],c=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],P=(e:V,i:number,j:number)=>[e[0]+(s1[0]*i+s2[0]*j)*r,e[1]+(s1[1]*i+s2[1]*j)*r,e[2]+(s1[2]*i+s2[2]*j)*r];
-  for(const [i,j,k,m] of [[1,0,0,-1],[0,-1,-1,0],[-1,0,0,1],[0,1,1,0]])this.quad(P(a,i,j),P(b,i,j),P(b,k,m),P(a,k,m),col,c);}
- /** An upright frustum (sides, and a top cap when `cap`). */
- cyl(cx:number,cz:number,r0:number,r1:number,y0:number,y1:number,sides:number,col:string,cap?:string){const c=[cx,(y0+y1)/2,cz],P=(k:number,r:number,y:number)=>{const a=k/sides*Math.PI*2;return [cx+Math.cos(a)*r,y,cz+Math.sin(a)*r];};
-  for(let k=0;k<sides;k++){this.quad(P(k,r0,y0),P(k+1,r0,y0),P(k+1,r1,y1),P(k,r1,y1),col,c);if(cap)this.tri([cx,y1,cz],P(k,r1,y1),P(k+1,r1,y1),cap,[cx,y1-9,cz]);}}
- /** A two-sided blade (a leaf of grass). */
- blade(a:V,b:V,tip:V,col:string){this.tri(a,b,tip,col);this.tri(a,tip,b,col);}
- /** A crafted prop from the library, placed (yaw about y, then scale). */
- kit(k:Kit,x:number,y:number,z:number,ry=0,s=1,rx=0){const P=k.geometry.getAttribute('position'),N=k.geometry.getAttribute('normal'),cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);
-  const R=(vx:number,vy:number,vz:number)=>{const y1=vy*cx-vz*sx,z1=vy*sx+vz*cx;return [vx*cy+z1*sy,y1,-vx*sy+z1*cy];};
-  for(let i=0;i<P.count;i++){const q=R(P.getX(i),P.getY(i),P.getZ(i)),m=R(N.getX(i),N.getY(i),N.getZ(i));this.p.push(x+q[0]*s,y+q[1]*s,z+q[2]*s);this.n.push(m[0],m[1],m[2]);}
-  for(let i=0;i<k.tint.length;i++)this.t.push(k.tint[i]);k.geometry.dispose();}
- get tris(){return this.p.length/9;}
-}
+/** The painted triangle soup (moved to comicProps.ts with the general props, Nov 28). */
+const Soup=PaintSoup;type Soup=PaintSoup;
 
 export type RailComicContext={tools:TrainTools;lite:boolean;poles:number[];
  dims:{ballastTop:number;sleeperTop:number;railTop:number;gauge:number};
@@ -68,38 +38,55 @@ export type RailComicContext={tools:TrainTools;lite:boolean;poles:number[];
 /** Counts for the handoff / a console check (`window.__railComic`). */
 export const RAIL_COMIC_STATS={triangles:0,meshes:0,art:0,/** review spots: [name, x, z, tx, tz] (trestle rows every 80 m, the stations, the crossings) */spots:[] as (string|number)[][],/** review frames: [id, cx, cz, tx, tz, house-side nx, nz, platform top] */frames:[] as (string|number)[][]};
 
-/** Each dressed station's identity: accent paints, its invented club, sign style and the two posters (title, second line, a football line). */
-const IDENTITY:Record<string,{accent:string;dark:string;cream:string;club:string;crest:'round'|'shield'|'diamond'|'hex';motif:'sun'|'stripes'|'waves'|'peaks';
- posters:readonly (readonly [string,string,string])[];prop:'surf'|'balls'|'buoy'|'flags'}>={
- north:{accent:'#e4505a',dark:'#8f2f3c',cream:'#fbf1dc',club:'North Beach Gulls',crest:'round',motif:'sun',prop:'surf',
+/** Each station's identity (stations pass, Nov 28 2026: every stop on the line dressed from the kit, none alike): accent paints, its
+ *  invented club, name-board style, crest, poster motif, two posters (title, second line, a football line), the lamp pair, bin, bench
+ *  and pot mix, and its one-off props (`prop`: pieces that exist at no other station). */
+type Identity={accent:string;dark:string;cream:string;club:string;crest:'round'|'shield'|'diamond'|'hex'|'star';motif:'sun'|'stripes'|'waves'|'peaks'|'reef';
+ board:'enamel'|'stadium'|'harbour'|'carved'|'mosaic';posters:readonly (readonly [string,string,string])[];prop:'surf'|'balls'|'buoy'|'flags'|'reef';
+ lamps:readonly [LampKind,LampKind];bin:BinKind;bench:BenchKind;benchPaint:string;pots:readonly PotKind[]};
+const IDENTITY:Record<string,Identity>={
+ north:{accent:'#e4505a',dark:'#8f2f3c',cream:'#fbf1dc',club:'North Beach Gulls',crest:'round',motif:'sun',board:'enamel',prop:'surf',lamps:['box','lantern'],bin:'drum',bench:'slatted',benchPaint:'#e0b983',pots:['barrel','terracotta','crate','bucket'],
   posters:[['GULLS v TIDE','Saturday 3 pm · beach pitch','Throw-in: both feet on the ground'],['BAREFOOT 7s','Every evening at low tide','7-a-side: no offside, more touches']]},
- west:{accent:'#2f5f8f',dark:'#1d3c5e',cream:'#f4efe2',club:'Drip FC',crest:'shield',motif:'stripes',prop:'balls',
+ west:{accent:'#2f5f8f',dark:'#1d3c5e',cream:'#f4efe2',club:'Drip FC',crest:'shield',motif:'stripes',board:'stadium',prop:'balls',lamps:['globe','globe'],bin:'dome',bench:'scroll',benchPaint:'#2f5f8f',pots:['glazed','tall','glazed','tall'],
   posters:[['MATCH DAY','Drip FC v Summit Goats','Kick-off: the ball must move forward or back'],['STADIUM TOUR','Tunnel · dugout · centre spot','The centre circle keeps rivals 9.15 m away']]},
- south:{accent:'#3f8f8a',dark:'#255f60',cream:'#f6f0df',club:'Harbour Lights',crest:'diamond',motif:'waves',prop:'buoy',
+ south:{accent:'#3f8f8a',dark:'#255f60',cream:'#f6f0df',club:'Harbour Lights',crest:'diamond',motif:'waves',board:'harbour',prop:'buoy',lamps:['swan','swan'],bin:'slatted',bench:'backless',benchPaint:'#3f8f8a',pots:['bucket','barrel','bucket','barrel'],
   posters:[['FERRY CUP','Final · Sunday at the pier','A draw? Extra time, then penalties'],['THE BALL','Its story, at the museum','Size 5: 68 to 70 cm round']]},
- summit:{accent:'#ea8a3e',dark:'#a4522f',cream:'#fbf3e0',club:'Summit Goats',crest:'hex',motif:'peaks',prop:'flags',
+ summit:{accent:'#ea8a3e',dark:'#a4522f',cream:'#fbf3e0',club:'Summit Goats',crest:'hex',motif:'peaks',board:'carved',prop:'flags',lamps:['lantern','lantern'],bin:'slatted',bench:'log',benchPaint:'#7a5436',pots:['crate','terracotta','crate','terracotta'],
   posters:[['NIGHT 5s','Under the lights · every Friday','5-a-side: kick-ins, no throw-ins'],['HILL RUNS','Train like a full-back','Full-backs sprint the whole touchline']]},
+ cay:{accent:'#d45d9c',dark:'#7e3563',cream:'#fdf0ea',club:'Cay Corals',crest:'star',motif:'reef',board:'mosaic',prop:'reef',lamps:['swan','globe'],bin:'dome',bench:'slatted',benchPaint:'#d45d9c',pots:['glazed','bucket','terracotta','glazed'],
+  posters:[['REEF CUP','Hostel pitch · Sunday sunrise','Back-pass? The keeper may not pick it up'],['HALF-TIME','Fresh oranges from the Cay farm','Half-time lasts up to 15 minutes']]},
 };
-const ART_ROW=256,NAME={x:0,y:0,w:600,h:100},TIME={x:0,y:104,w:300,h:152},ROUTE={x:304,y:104,w:296,h:152},POSTER=[{x:604,y:0,w:200,h:256},{x:808,y:0,w:200,h:256}] as const;
+const ART_ROW=256,ART_H=ART_ROW*TRAIN_STATIONS.length,NAME={x:0,y:0,w:600,h:100},TIME={x:0,y:104,w:300,h:152},ROUTE={x:304,y:104,w:296,h:152},POSTER=[{x:604,y:0,w:200,h:256},{x:808,y:0,w:200,h:256}] as const;
 
 function drawArt(ids:readonly TrainStation[]):HTMLCanvasElement{
- const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const g=cv.getContext('2d');if(!g)return cv;
+ const cv=document.createElement('canvas');cv.width=1024;cv.height=ART_H;const g=cv.getContext('2d');if(!g)return cv;
  const sans='system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',brush=`"IslandBrush", ${sans}`,ink='#2c2433';
  const ball=(x:number,y:number,r:number,fill='#fff')=>{g.fillStyle=fill;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();g.fillStyle=ink;for(let k=0;k<5;k++){const a=k*Math.PI*2/5-Math.PI/2;g.beginPath();g.arc(x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62,r*.2,0,Math.PI*2);g.fill();}g.beginPath();g.arc(x,y,r*.24,0,Math.PI*2);g.fill();};
  const crest=(kind:string,x:number,y:number,r:number,a:string,d:string)=>{g.fillStyle=d;g.beginPath();
   if(kind==='round')g.arc(x,y,r,0,Math.PI*2);else if(kind==='shield'){g.moveTo(x-r,y-r);g.lineTo(x+r,y-r);g.lineTo(x+r,y+r*.2);g.quadraticCurveTo(x+r*.9,y+r,x,y+r*1.15);g.quadraticCurveTo(x-r*.9,y+r,x-r,y+r*.2);}
+  else if(kind==='star'){for(let k=0;k<10;k++){const t=k*Math.PI/5-Math.PI/2,q=k%2?r*.5:r*1.12;g[k?'lineTo':'moveTo'](x+Math.cos(t)*q,y+Math.sin(t)*q);}}
   else{const m=kind==='diamond'?4:6;for(let k=0;k<m;k++){const t=k*Math.PI*2/m-Math.PI/2;g[k?'lineTo':'moveTo'](x+Math.cos(t)*r*1.08,y+Math.sin(t)*r*1.08);}}
   g.closePath();g.fill();g.strokeStyle='#fff';g.lineWidth=r*.1;g.stroke();g.fillStyle=a;g.fillRect(x-r*.5,y+r*.34,r,r*.13);ball(x,y-r*.08,r*.42);};
  const motif=(kind:string,x:number,y:number,w:number,h:number,a:string,d:string,cream:string)=>{g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle=a;g.fillRect(x,y,w,h);
   if(kind==='sun'){g.fillStyle=cream;g.beginPath();g.arc(x+w*.5,y+h*.62,w*.36,0,Math.PI*2);g.fill();g.fillStyle=d;g.fillRect(x,y+h*.78,w,h);g.fillStyle=cream;for(let k=0;k<3;k++)g.fillRect(x+w*.1,y+h*(.83+k*.06),w*.8-k*w*.2,h*.018);}
   else if(kind==='stripes'){g.fillStyle=d;for(let k=-2;k<8;k++){g.beginPath();g.moveTo(x+k*w*.22,y+h);g.lineTo(x+k*w*.22+w*.11,y+h);g.lineTo(x+k*w*.22+w*.11+h*.5,y);g.lineTo(x+k*w*.22+h*.5,y);g.fill();}}
   else if(kind==='waves'){for(let k=0;k<4;k++){g.fillStyle=k%2?d:cream;g.beginPath();g.moveTo(x,y+h);for(let q=0;q<=12;q++)g.lineTo(x+w*q/12,y+h*(.56+k*.11)+Math.sin(q*1.3+k*2)*h*.03);g.lineTo(x+w,y+h);g.fill();}}
+  else if(kind==='reef'){g.fillStyle='#4d9fd0';g.fillRect(x,y,w,h);g.fillStyle='#7cc0e4';for(let k=0;k<5;k++)g.fillRect(x,y+h*(.1+k*.13),w,h*.025);
+   g.fillStyle=cream;g.fillRect(x,y+h*.84,w,h*.16);g.strokeStyle=a;g.lineCap='round';
+   for(const [bx,bh,lw] of [[.22,.5,9],[.5,.62,11],[.8,.44,8]] as const){g.lineWidth=lw;g.beginPath();g.moveTo(x+w*bx,y+h*.86);g.lineTo(x+w*bx,y+h*(.86-bh*.5));g.lineTo(x+w*(bx-.08),y+h*(.86-bh*.8));g.moveTo(x+w*bx,y+h*(.86-bh*.5));g.lineTo(x+w*(bx+.07),y+h*(.86-bh));g.moveTo(x+w*bx,y+h*(.86-bh*.25));g.lineTo(x+w*(bx+.1),y+h*(.86-bh*.45));g.stroke();}
+   g.fillStyle=d;for(const [fx,fy,fs] of [[.35,.3,1],[.66,.2,.8]] as const){g.beginPath();g.ellipse(x+w*fx,y+h*fy,w*.07*fs,h*.05*fs,0,0,Math.PI*2);g.fill();g.beginPath();g.moveTo(x+w*(fx+.06*fs),y+h*fy);g.lineTo(x+w*(fx+.11*fs),y+h*(fy-.04*fs));g.lineTo(x+w*(fx+.11*fs),y+h*(fy+.04*fs));g.fill();}}
   else{g.fillStyle=d;g.beginPath();g.moveTo(x,y+h);g.lineTo(x+w*.28,y+h*.38);g.lineTo(x+w*.5,y+h*.7);g.lineTo(x+w*.74,y+h*.3);g.lineTo(x+w,y+h*.75);g.lineTo(x+w,y+h);g.fill();g.fillStyle=cream;g.beginPath();g.moveTo(x+w*.74,y+h*.3);g.lineTo(x+w*.67,y+h*.42);g.lineTo(x+w*.75,y+h*.39);g.lineTo(x+w*.82,y+h*.43);g.fill();}
   g.restore();};
  const fit=(text:string,font:(px:number)=>string,px:number,w:number)=>{g.font=font(px);while(px>8&&g.measureText(text).width>w){px-=1;g.font=font(px);}};
- for(const st of ids){const r=TRAIN_STATIONS.indexOf(st),I=IDENTITY[st.id];if(!I||r<0||r>3)continue;const y0=r*ART_ROW,title=(st.id==='north'?'North Beach':st.name).toUpperCase();
+ for(const st of ids){const r=TRAIN_STATIONS.indexOf(st),I=IDENTITY[st.id];if(!I||r<0)continue;const y0=r*ART_ROW,title=(st.id==='north'?'North Beach':st.name).toUpperCase();
   // the name board: a painted plank in the station's accent, its club crest, the name, the stop line
-  {const {x,w,h}=NAME,y=y0+NAME.y,navy=st.id==='west'||st.id==='south';g.fillStyle=navy?I.dark:I.cream;g.fillRect(x,y,w,h);g.fillStyle=I.accent;g.fillRect(x,y,w,7);g.fillRect(x,y+h-7,w,7);g.fillStyle=navy?I.accent:I.dark;g.fillRect(x,y+h-13,w,3);
+  {const {x,w,h}=NAME,y=y0+NAME.y,navy=I.board!=='enamel'&&I.board!=='mosaic';g.fillStyle=navy?I.dark:I.cream;g.fillRect(x,y,w,h);g.fillStyle=I.accent;
+   if(I.board==='mosaic'){const tiles=[I.accent,'#4d9fd0',I.cream,'#f4cc4c'];for(let k=0;k*12<w;k++){g.fillStyle=tiles[k%4];g.fillRect(x+k*12,y,11,8);g.fillStyle=tiles[(k+2)%4];g.fillRect(x+k*12,y+h-8,11,8);}g.fillStyle=I.accent;}
+   else{g.fillRect(x,y,w,7);g.fillRect(x,y+h-7,w,7);}
+   if(I.board==='stadium'){g.save();g.beginPath();g.rect(x+w-118,y+7,118,h-14);g.clip();for(let k=0;k<5;k++){g.fillStyle=k%2?"#ffffff":I.accent;g.beginPath();g.moveTo(x+w-170+k*36,y+h);g.lineTo(x+w-152+k*36,y+h);g.lineTo(x+w-102+k*36,y);g.lineTo(x+w-120+k*36,y);g.fill();}g.restore();}
+   else if(I.board==='harbour'){g.save();g.strokeStyle=I.cream;g.lineWidth=3;g.setLineDash([10,6]);g.strokeRect(x+12,y+12,w-24,h-24);g.restore();}
+   else if(I.board==='carved'){g.fillStyle='rgba(0,0,0,.16)';for(let k=1;k<3;k++)g.fillRect(x,y+k*h/3,w,2);g.fillStyle='rgba(255,255,255,.08)';for(let k=0;k<9;k++)g.fillRect(x+40+k*61,y+10+((k*37)%60),34,2);g.fillStyle=I.cream;for(const [nx,ny] of [[10,14],[w-10,14],[10,h-14],[w-10,h-14]])g.fillRect(x+nx-3,y+ny-3,6,6);}
+   g.fillStyle=I.accent;g.fillStyle=navy?I.accent:I.dark;g.fillRect(x,y+h-13,w,3);
    crest(I.crest,x+58,y+h/2-2,30,I.accent,navy?ink:I.dark);g.textAlign='left';g.textBaseline='middle';g.fillStyle=navy?'#fff':ink;fit(title,px=>`800 ${px}px ${brush}`,54,w-240);g.fillText(title,x+108,y+42);
    g.fillStyle=navy?I.cream:I.dark;g.font=`700 17px ${sans}`;g.fillText(`Island Line · stop ${st.number} · home of ${I.club}`,x+110,y+77,w-230);
    g.fillStyle=I.accent;g.beginPath();g.arc(x+w-56,y+h/2,30,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.textAlign='center';g.font=`800 38px ${sans}`;g.fillText(String(st.number),x+w-56,y+h/2+2);}
@@ -115,7 +102,7 @@ function drawArt(ids:readonly TrainStation[]):HTMLCanvasElement{
     g.fillStyle=here?'#fff':ink;g.font=`800 ${here?15:11}px ${sans}`;g.fillText(String(s2.number),cx,y+79);g.fillStyle=ink;g.font=`${here?800:600} ${here?13:11}px ${sans}`;g.fillText(s2.name.split(' ')[0],cx,y+(k%2?52:106));});
    g.fillStyle=I.dark;g.font=`italic 700 13px ${sans}`;g.fillText(`${st.number} · ${st.shirt}`,x+w/2,y+h-13,w-12);}
   // two posters: our own clubs and fixtures, each with one football line
-  I.posters.forEach((po,k)=>{const {x,w,h}=POSTER[k],y=y0,alt=k===1;g.fillStyle=I.cream;g.fillRect(x,y,w,h);motif(alt?(['waves','peaks','sun','stripes'] as const)[r]:I.motif,x+8,y+8,w-16,h*.5,alt?I.dark:I.accent,alt?I.accent:I.dark,I.cream);
+  I.posters.forEach((po,k)=>{const {x,w,h}=POSTER[k],y=y0,alt=k===1;g.fillStyle=I.cream;g.fillRect(x,y,w,h);motif(alt?(['waves','peaks','sun','stripes','waves'] as const)[r%5]:I.motif,x+8,y+8,w-16,h*.5,alt?I.dark:I.accent,alt?I.accent:I.dark,I.cream);
    if(!alt)crest(I.crest,x+w-42,y+44,22,I.accent,ink);else ball(x+44,y+46,20);
    g.fillStyle=ink;g.textAlign='center';g.textBaseline='middle';fit(po[0],px=>`800 ${px}px ${brush}`,34,w-18);g.fillText(po[0],x+w/2,y+h*.5+34);
    g.fillStyle=I.dark;fit(po[1],px=>`700 ${px}px ${sans}`,15,w-16);g.fillText(po[1],x+w/2,y+h*.5+62);
@@ -231,10 +218,10 @@ export function buildRailComic(ctx:RailComicContext){
  }
 
  // ------------------------------------------------------------------------------------------------ stations
- const dressed=TRAIN_STATIONS.filter(st=>st.id!=='cay'&&IDENTITY[st.id]);
+ const dressed=TRAIN_STATIONS.filter(st=>IDENTITY[st.id]);
  const artPos:number[]=[],artNor:number[]=[],artUv:number[]=[];
  /** A textured quad facing (fx, fz), centred at c: w wide, h tall, showing the canvas rect. */
- const art=(c:V,fx:number,fz:number,w:number,h:number,r:{x:number;y:number;w:number;h:number},row:number)=>{const rx=fz,rz=-fx,u0=r.x/1024,u1=(r.x+r.w)/1024,vt=1-(row*ART_ROW+r.y)/1024,vb=1-(row*ART_ROW+r.y+r.h)/1024;
+ const art=(c:V,fx:number,fz:number,w:number,h:number,r:{x:number;y:number;w:number;h:number},row:number)=>{const rx=fz,rz=-fx,u0=r.x/1024,u1=(r.x+r.w)/1024,vt=1-(row*ART_ROW+r.y)/ART_H,vb=1-(row*ART_ROW+r.y+r.h)/ART_H;
   const q=[[-1,-1,u0,vb],[1,-1,u1,vb],[1,1,u1,vt],[-1,1,u0,vt]];for(const k of [0,1,2,0,2,3]){const [a,b,uu,vv]=q[k];artPos.push(c[0]+rx*a*w/2,c[1]+b*h/2,c[2]+rz*a*w/2);artNor.push(fx,0,fz);artUv.push(uu,vv);}};
  let glassTris=0;
  for(const st of dressed){const glass=new Soup();const I=IDENTITY[st.id],row=TRAIN_STATIONS.indexOf(st),c=trackAt(st.s),i0=Math.round(st.s/DS)%n,bed=BED[i0],south=st.id==='south',top=bed+STATION_PLATFORM_Y,sg=st.side,nrm=leftNormal(c.tx,c.tz);
@@ -263,28 +250,43 @@ export function buildRailComic(ctx:RailComicContext){
    const aw=P(0,hv0-.14,y0+2.22);flat.kit(awning(4.7,.42,.2,9,I.accent,I.cream),aw[0],aw[1],aw[2],yaw);
    const nb=P(0,hv0-.03,y0+2.63);kit.box(nb[0],nb[2],c.tx,c.tz,1.66,.025,y0+2.35,y0+2.91,'#5e4630','#5e4630');art(P(0,hv0-.062,y0+2.63),fx,fz,3.2,.5,NAME,row);}
   // the poster board (two posters under a little roof) and the timetable board (departures and the route)
-  const noticeBoard=(u:number,w:number,h:number,yc:number)=>{const v=v1-.22;for(const e of [-1,1]){const m=P(u+e*(w/2+.05),v,0);kit.box(m[0],m[2],c.tx,c.tz,.045,.045,top,top+yc+h/2+.12,'#5e4630','#8b6d50');}
-   const m=P(u,v,0);kit.box(m[0],m[2],c.tx,c.tz,w/2+.02,.03,top+yc-h/2-.04,top+yc+h/2+.04,I.dark,I.dark);
-   const a=P(u,v-.3,top+yc+h/2+.12),b=P(u,v+.3,top+yc+h/2+.12),r=P(u,v,top+yc+h/2+.3),E=(q:V,e:number)=>[q[0]+c.tx*e*(w/2+.16),q[1],q[2]+c.tz*e*(w/2+.16)],ins=P(u,v,top);
-   kit.quad(E(a,-1),E(a,1),E(r,1),E(r,-1),'#566270',ins);kit.quad(E(b,-1),E(b,1),E(r,1),E(r,-1),'#465160',ins);for(const e of [-1,1])kit.tri(E(a,e),E(b,e),E(r,e),I.accent,ins);return P(u,v-.034,top+yc);};
-  {const pc=noticeBoard(7.45,1.36,.86,1.45);for(const k of [0,1])art([pc[0]+c.tx*(k?.345:-.345),pc[1],pc[2]+c.tz*(k?.345:-.345)],fx,fz,.66,.845,POSTER[sg>0?k:1-k],row);}
-  {const tc=noticeBoard(12.9,1.5,.38,1.5);for(const k of [0,1])art([tc[0]+c.tx*(k?.376:-.376),tc[1],tc[2]+c.tz*(k?.376:-.376)],fx,fz,.74,.375,(sg>0?k:1-k)?ROUTE:TIME,row);}
-  // two lamps at the platform's ends (kinds differ by station), a bin, planters, one-off props
-  for(const u of [-13.7,6.1+7.9]){const m=P(u,v1-.3,0),hh=2.62,arm=P(u,v1-.85,top+hh),kind=(row+(u>0?1:0))%2;
-   kit.cyl(m[0],m[2],.07,.045,top,top+hh,6,'#3f4650','#2c2433');kit.cyl(m[0],m[2],.13,.09,top,top+.3,6,I.dark);kit.beam([m[0],top+hh-.05,m[2]],[arm[0],top+hh+.12,arm[2]],.035,'#3f4650');
-   const ly=top+hh-.22;if(kind){kit.cyl(arm[0],arm[2],.15,.02,ly+.14,ly+.25,6,'#3f4650');glass.cyl(arm[0],arm[2],.075,.11,ly-.06,ly+.14,6,'#fff1c4','#fff1c4');kit.cyl(arm[0],arm[2],.06,.075,ly-.1,ly-.06,6,'#3f4650');}
-   else{kit.box(arm[0],arm[2],c.tx,c.tz,.13,.13,ly+.14,ly+.18,'#3f4650',I.accent);glass.ring(arm[0],arm[2],c.tx,c.tz,.085,.085,ly-.08,ly+.14,'#fff1c4');kit.box(arm[0],arm[2],c.tx,c.tz,.1,.1,ly-.11,ly-.08,'#3f4650','#3f4650');}
-   kit.beam([arm[0],ly+.2,arm[2]],[arm[0],top+hh+.12,arm[2]],.012,'#2c2433');ctx.lanterns.push({x:arm[0],y:ly,z:arm[2],floor:top,wx:-fx,wz:-fz});}
-  {const m=P(-10.75,v1-.42,0);kit.cyl(m[0],m[2],.2,.23,top+.06,top+.68,8,I.dark,'#2c2433');kit.cyl(m[0],m[2],.24,.24,top+.5,top+.58,8,I.cream);kit.cyl(m[0],m[2],.25,.2,top+.68,top+.76,8,'#3f4650','#2c2433');for(const e of [-1,1])kit.ring(m[0]+c.tx*.15*e,m[2]+c.tz*.15*e,c.tx,c.tz,.02,.02,top,top+.08,'#2c2433');}
-  {const pots=['barrel','terracotta','glazed','crate','bucket','tall'] as const;[[-4.5,hv0-.4,1.1],[4.55,hv0-.42,.95],[-14.5,v1-.5,1.15],[11.45,v1-.45,1]].forEach(([u,v,s],k)=>{if(south&&k<2)return;const m=P(u,v,top);flat.kit(planter(seed+k*3.1,{pot:pots[(row*2+k)%pots.length],scale:s}),m[0],m[1],m[2],seed+k,1);});}
+  const noticeBoard=(u:number,w:number,h:number,yc:number)=>{const m=P(u,v1-.22,0),b=h===.38&&yc===1.5?timetableBoard(w,{dark:I.dark,accent:I.accent}):boardKit(w,h,yc,{dark:I.dark,accent:I.accent});kit.kit(b.kit,m[0],top,m[2],yaw);return P(u,v1-.22-b.face[2],top+b.face[1]);};
+  // Placement rule for the boards on the back edge (stations pass, Nov 28; owner 267: the North poster board was half hidden behind
+  // the big name sign). A board keeps its own sight line from the platform: its span plus `pad` either side must clear every upright
+  // standing in front of the back edge (the name sign 9.5 ± 1.52, the line board -12.5 ± 1.01, the stamp stand, the house front) and
+  // the back-edge pieces already placed (lamps, bin). Same numbers at every station (trainWorld.ts builds them all from one layout),
+  // so the rule holds for every layout; the search walks out from the preferred u in 0.25 m steps.
+  const taken:[number,number,number][]=[[9.5-1.52,9.5+1.52,.8],[-12.5-1.01,-12.5+1.01,.8],[STAMP_STAND_U-.55,STAMP_STAND_U+.55,.5],[-4.8,4.8,.5],[-13.95,-13.45,.1],[13.75,14.25,.1],[-11,-10.5,.1]];
+  const freeU=(prefer:number,w:number)=>{for(let d=0;d<15;d+=.25)for(const u of [prefer+d,prefer-d]){const a=u-w/2,b=u+w/2;if(a<-STATION_HALF+.4||b>STATION_HALF-.4)continue;if(taken.some(([t0,t1,pad])=>a-pad<t1&&b+pad>t0))continue;taken.push([a,b,.1]);return u;}return prefer;};
+  {const tu=freeU(12.9,1.5),tc=noticeBoard(tu,1.5,.38,1.5);for(const k of [0,1])art([tc[0]+c.tx*(k?.376:-.376),tc[1],tc[2]+c.tz*(k?.376:-.376)],fx,fz,.74,.375,(sg>0?k:1-k)?ROUTE:TIME,row);}
+  {const pu=freeU(-7,1.36),pc=noticeBoard(pu,1.36,.86,1.45);for(const k of [0,1])art([pc[0]+c.tx*(k?.345:-.345),pc[1],pc[2]+c.tz*(k?.345:-.345)],fx,fz,.66,.845,POSTER[sg>0?k:1-k],row);}
+  // two lamps at the platform's ends (the station's pair of kinds), its bin, its bench, its pots
+  for(const u of [-13.7,14]){const m=P(u,v1-.3,0),L=streetLamp(I.lamps[u<0?0:1],{accent:I.accent,dark:I.dark}),lens=P(u,v1-.3-L.lens[2],top+L.lens[1]);
+   kit.kit(L.body,m[0],top,m[2],yaw);glass.kit(L.glass,m[0],top,m[2],yaw);ctx.lanterns.push({x:lens[0],y:lens[1],z:lens[2],floor:top,wx:-fx,wz:-fz});}
+  {const m=P(-10.75,v1-.42,0);kit.kit(streetBin({kind:I.bin,body:I.dark,band:I.cream}),m[0],top,m[2],yaw);}
+  {const m=P(9.6,v1-.45,0);kit.kit(streetBench(I.bench,{paint:I.benchPaint,iron:I.bench==='scroll'?I.dark:undefined}),m[0],top,m[2],yaw);}
+  [[-4.5,hv0-.4,1.1],[4.55,hv0-.42,.95],[-14.5,v1-.5,1.15],[11.45,v1-.45,1]].forEach(([u,v,s2],k)=>{if(south&&k<2)return;const m=P(u,v,top);
+   if(I.prop==='reef'&&k<2)flat.kit(coralPot(seed+k*5.3,k?'#f08fb4':I.accent,k?'#4d9fd0':'#2f5f8f'),m[0],m[1],m[2],seed+k,s2);
+   else flat.kit(planter(seed+k*3.1,{pot:I.pots[k%I.pots.length],scale:s2}),m[0],m[1],m[2],seed+k,1);});
+  // one-off props: pieces that exist at no other station
   if(I.prop==='surf'){const m=P(-4.22,hm-1.1,top+.1);kit.kit(surfboard(seed),m[0],m[1],m[2],yaw+Math.PI/2*sg,1,-.16);const q=P(-5.0,hm+.6,top);kit.kit(crate(seed,'oranges'),q[0],q[1],q[2],yaw+.3);}
   else if(I.prop==='balls'){const q=P(-4.75,hm+.4,top);kit.kit(crate(seed,'balls',.6,.34,.42),q[0],q[1],q[2],yaw+.2);const q2=P(-5.1,hm-.5,top);kit.kit(crate(seed+1,'none'),q2[0],q2[1],q2[2],yaw-.4);kit.kit(football(.11,I.dark),q2[0]+.1,q2[1]+.41,q2[2]);}
   else if(I.prop==='buoy'){const q=P(-3.2,hv0-.02,y0+.62);kit.kit(lifebuoy(seed,.26),q[0],q[1],q[2],yaw);const q2=P(4.6,hv0+1.2,top);kit.kit(crate(seed,'oranges'),q2[0],q2[1],q2[2],yaw+.5);}
-  else{for(const e of [-1,1]){const m=P(e*4.6,hv0-1.15,0),hh=3.3;kit.cyl(m[0],m[2],.03,.02,top,top+hh,5,'#f3ecdc');for(let k=0;k<3;k++){const yy=top+hh-.08-k*.2;kit.tri([m[0],yy,m[2]],[m[0],yy-.18,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],k%2?I.cream:I.accent);kit.tri([m[0],yy,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],[m[0],yy-.18,m[2]],k%2?I.cream:I.accent);}}
+  else if(I.prop==='flags'){for(const e of [-1,1]){const m=P(e*4.6,hv0-1.15,0),hh=3.3;kit.cyl(m[0],m[2],.03,.02,top,top+hh,5,'#f3ecdc');for(let k=0;k<3;k++){const yy=top+hh-.08-k*.2;kit.tri([m[0],yy,m[2]],[m[0],yy-.18,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],k%2?I.cream:I.accent);kit.tri([m[0],yy,m[2]],[m[0]+c.tx*.42*e,yy-.09,m[2]+c.tz*.42*e],[m[0],yy-.18,m[2]],k%2?I.cream:I.accent);}}
    const q=P(-4.8,hm,top);kit.kit(crate(seed,'balls'),q[0],q[1],q[2],yaw+.25);}
+  {const q=P(-8.6,v1-.5,top);
+   if(I.prop==='surf'){// North: the keepers' washing line (No. 1 is the goalkeeper's shirt): two posts, a rope, three keeper shirts
+    const A=P(-9.7,v1-.5,0),B=P(-7.9,v1-.5,0),hy=top+1.85;for(const e of [A,B])kit.box(e[0],e[2],c.tx,c.tz,.04,.04,top,hy+.08,'#5e4630','#8b6d50');
+    const M=[(A[0]+B[0])/2,hy-.14,(A[2]+B[2])/2];kit.beam([A[0],hy,A[2]],M,.012,K.rope);kit.beam(M,[B[0],hy,B[2]],.012,K.rope);
+    [['#59c98a','#2c2433'],['#f4cc4c','#2c2433'],[I.accent,'#fff']].forEach(([b2,t2],k)=>{const f2=.22+k*.28,x=A[0]+(B[0]-A[0])*f2,z=A[2]+(B[2]-A[2])*f2,y=hy-Math.sin(f2*Math.PI)*.14;kit.kit(hangingShirt(b2,t2,.85),x,y,z,yaw+(k-1)*.08);});}
+   else if(I.prop==='balls'){// West (the stadium stop): a pair of match-day turnstiles
+    for(const du of [-.55,.55]){const t2=P(-8.6+du,v1-.55,top);kit.kit(turnstile(I.dark,'#cfc8ba'),t2[0],t2[1],t2[2],yaw);}}
+   else if(I.prop==='buoy'){kit.kit(bollardBell('#2c2433','#f4cc4c'),q[0],q[1],q[2],yaw+.2);}// South (the ferry): a bollard with its rope and the ship's bell
+   else if(I.prop==='flags'){kit.kit(fingerpost([I.accent,I.cream,'#2f5f8f']),q[0],q[1],q[2],yaw+.4);}// Summit: the trail fingerpost
+   else{kit.kit(luggagePile(seed),q[0],q[1],q[2],yaw-.25);const q2=P(-12.05,v1-.45,top);kit.kit(crate(seed+2,'oranges'),q2[0],q2[1],q2[2],yaw+.3);}}// Coral Cay: the hostel's luggage, the farm's oranges
   emit(flat,ox,oz,false);emit(kit,ox,oz,true);
   if(glass.p.length){const pos=new Float32Array(glass.p);for(let i=0;i<pos.length;i+=3){pos[i]-=ox;pos[i+2]-=oz;}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(glass.n),3));
-   const m=put(geo,'#fff1c4',ox,0,oz);m.userData.skipRoofObstacle=true;m.userData.train=true;tools.lit(m,.9,true);glassTris+=glass.tris;}}
+   const m=put(geo,'#fff1c4',ox,0,oz);m.userData.skipRoofObstacle=true;m.userData.train=true;tools.lit(m,.9,'lantern');glassTris+=glass.tris;}}
  RAIL_COMIC_STATS.triangles+=glassTris;
  if(typeof document!=='undefined'&&artPos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(artPos,3));g.setAttribute('normal',new T.Float32BufferAttribute(artNor,3));g.setAttribute('uv',new T.Float32BufferAttribute(artUv,2));g.computeBoundingSphere();
   const m=new T.Mesh(g,tools.boardMaterial(drawArt(dressed)));m.name='station-comic-art';m.userData.train=true;m.userData.skipRoofObstacle=true;tools.town.add(m);RAIL_COMIC_STATS.art=artPos.length/9;}
