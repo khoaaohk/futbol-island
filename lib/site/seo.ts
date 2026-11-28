@@ -118,6 +118,22 @@ export const ORG_SAME_AS:readonly string[]=['https://itch.io/profile/futbolislan
  'https://www.linkedin.com/company/futbol-island'];
 export const organizationLd=()=>({'@context':'https://schema.org',...PUBLISHER,logo:SITE_URL+'/icon.png',...(ORG_SAME_AS.length>0?{sameAs:[...ORG_SAME_AS]}:{}),
  description:'Futbol Island makes a free football (soccer) learning game for kids aged 7 to 12, built in San Diego with White Sports Ventures.'});
+/**
+ * A page's picture as an ImageObject (rich-results-images, Nov 27 2026; Google image metadata: creator, creditText,
+ * copyrightNotice). Futbol Island's OWN drawings (the guide diagram PNGs, the generated share pictures, the fish drawings) carry
+ * the credit and the copyright line; any other picture is a plain ImageObject with no rights claim. No `license` /
+ * acquireLicensePage: the site has no licence page for these pictures (the printables' licence, lib/site/tools/registry.ts,
+ * covers the printable sheets only), so no "Licensable" badge is claimed until the owner picks the terms.
+ */
+export const OWN_PICTURE=/^\/learn\/diagrams\/[\w-]+\.png$|\/og\.png$|\/art\.png$|^\/og\/[\w-]+\.(png|jpe?g|webp)$|^\/opengraph-image\.png$/;
+const FULL_SIZE=/^\/learn\/diagrams\/|\/og\.png$|^\/og\/|^\/opengraph-image\.png$/;/* all drawn at 1200 x 630 */
+export const COPYRIGHT_NOTICE=`© ${SITE_NAME}. All rights reserved.`;
+export const pictureLd=(src:string,caption?:string)=>{
+ const own=OWN_PICTURE.test(src),ext=/\.(png|jpe?g|webp|gif|svg)$/i.exec(src)?.[1].toLowerCase();
+ return {'@type':'ImageObject',url:abs(src),contentUrl:abs(src),...(ext?{encodingFormat:ext==='svg'?'image/svg+xml':`image/${ext==='jpg'?'jpeg':ext}`}:{}),
+  ...(FULL_SIZE.test(src)?{width:1200,height:630}:{}),...(caption?{caption}:{}),
+  ...(own?{creator:{'@type':'Organization','@id':ORG_ID,name:SITE_NAME},creditText:SITE_NAME,copyrightNotice:COPYRIGHT_NOTICE,copyrightHolder:{'@id':ORG_ID}}:{})};
+};
 /** Who the learning pages are for (seo-extras, Nov 15 2026): kids 7 to 12 and the grown-ups who coach them. */
 export const COACH_AUDIENCE={'@type':'EducationalAudience',educationalRole:'coach',audienceType:'Youth soccer coaches and parents'};
 export const LEARN_AUDIENCE=[KIDS_AUDIENCE,COACH_AUDIENCE];
@@ -126,16 +142,16 @@ export const resourceTypeFor=(path:string)=>/^\/learn\/soccer-drills\/./.test(pa
  :/^\/learn\/soccer-(rules|terms)\/./.test(path)?'Reference':'Guide';
 /** A guide page (formations, positions, drills, rules, plans, charts): an Article that is also a LearningResource (seo-extras,
  *  Nov 15 2026: one entity with both types, never a second node), for kids and coaches, with real content dates. */
-export const articleLd=(o:{headline:string;path:string;description:string;published:string;modified:string;about:string;teaches?:string;image?:string})=>({'@context':'https://schema.org','@type':['Article','LearningResource'],
+export const articleLd=(o:{headline:string;path:string;description:string;published:string;modified:string;about:string;teaches?:string;image?:string;imageCaption?:string})=>({'@context':'https://schema.org','@type':['Article','LearningResource'],
  headline:o.headline,name:o.headline,url:abs(o.path),mainEntityOfPage:abs(o.path),description:o.description,inLanguage:'en',isAccessibleForFree:true,
  datePublished:publishedBefore(o.published,pageModified(o.path,o.modified)),dateModified:pageModified(o.path,o.modified),learningResourceType:resourceTypeFor(o.path),educationalLevel:'Beginner',audience:LEARN_AUDIENCE,
- about:{'@type':'Thing',name:o.about},...(o.teaches?{teaches:o.teaches}:{}),...(o.image?{image:abs(o.image)}:{}),
+ about:{'@type':'Thing',name:o.about},...(o.teaches?{teaches:o.teaches}:{}),...(o.image?{image:pictureLd(o.image,o.imageCaption)}:{}),
  author:PUBLISHER,publisher:PUBLISHER,isPartOf:{'@type':'WebSite',name:SITE_NAME,url:SITE_URL+'/'}});
 /** A plain-text page about one thing (a fish, a card, an exhibit). */
 /** A long-tail page's own 1200×630 share picture (/cards/<n>/og.png, /exhibits/<id>/og.png, /fish/<id>/og.png; lib/site/ogImage.tsx, built statically). */
 export const ogPath=(pagePath:string)=>`${pagePath}/og.png`;
 export const creativeWorkLd=(o:{name:string;path:string;description:string;about:Record<string,unknown>|Record<string,unknown>[];image?:string})=>({'@context':'https://schema.org','@type':'CreativeWork',
- name:o.name,url:abs(o.path),description:o.description,...(o.image?{image:abs(o.image)}:{}),inLanguage:'en',isAccessibleForFree:true,audience:KIDS_AUDIENCE,
+ name:o.name,url:abs(o.path),description:o.description,...(o.image?{image:pictureLd(o.image)}:{}),inLanguage:'en',isAccessibleForFree:true,audience:KIDS_AUDIENCE,
  isPartOf:{'@type':'WebSite',name:SITE_NAME,url:SITE_URL+'/'},publisher:PUBLISHER,about:o.about});
 /** /play (Nov 10 2026): the same game entity with its own @id, the page it is the main thing of, and real screenshots (the
  *  home page's captures, public/learn). No ratings and no reviews: none exist, so none are stated. */
