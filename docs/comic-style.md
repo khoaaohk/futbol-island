@@ -326,38 +326,42 @@ them, a lit kit (`glow`, marked `1+DUSK_LIT`), `spots` (glow spots), `signs` (le
 - Not built: far-fade (the paint batches have no per-prop distance fade; density is the lever), moving water / birds (static on purpose).
 
 ### Building facade kit (`lib/town/comicFacades.ts`; one entry per building in `lib/town/comicFacadesDress.ts`)
-A building with a `FacadeDef` (keyed by its `house()` label) is drawn by the kit instead of the shared soft house: its own wall, base,
-trim, roof and awning paints, its own shop, storeys, roof and extra storeys. Footprint, collider, door spot, building record and
-walkable roof height are the shell's (`tests/comic-facades.cjs` compares them with the shipped look). `&facades=0` shows the soft houses.
-- Layers (all in the chunk's casting paint batch, 0 draw calls): `shell` (plinth, wall, base-storey skin, string courses, cornice,
-  roof deck: `softPrism`, rounded where the collider is), `mid` (kept at any distance: window plates and glass, awnings, balcony
-  slabs, bays, fascia, parapet, mural, washing, ivy's first leaf), `fine` (near only: bars, sills, shutter slats, railings, goods,
-  brackets, pipes, plants; tagged `lampNear`, so the batch drops it beyond `LAMP_LOD.near` 60 m, 32 m on a hot phone, and it is
-  out of the shadow pass), `lit` (`1+DUSK_LIT`: lit windows, shop windows, lamp glass, bulbs), `masses` (extra storeys and solid
-  roof furniture, each its own piece: a roof obstacle, landable on its level top).
-| Piece | Variants / parameters | tris |
-|---|---|---|
-| shop front (`shop`) | kinds `bakery` (loaves, buns, cakes, baguettes), `boots` (boots, balls), `fish` (ice slab, fish, price cards), `kit` (shirts on a rail, scarves, balls); riser `tile` / `panel` / `plank`; fascia with the name, piers, recessed door with lit transom and step, lit display, chalk board, wall lamp + glow spots | 500 to 900 |
-| `awning(f,x0,x1,y,out,drop,n,c1,c2,style)` | `slope`, `box` (closed ends, deep valance), `scallop`; flat cloth strips on iron arms (22 degrees: never a level canopy) | 8 to 10 a stripe |
-| hanging sign | `bun`, `boot`, `fish`, `ball` on an iron bracket, painted both faces | 110 to 150 |
-| windows (`FacadeRow.win`, `kind+flag`) | `sash`, `shut` (shutters), `arch`, `bay`, `french`, `port`, `clock`; flags `balc`, `box` (flower box), `awn`, `hood`, `lit`, `dark`; blinds / curtains by seed; about half are lit | 14 (far) to 90 |
-| `balcony` | iron bars, solid panel with a ball roundel, cross-braced; two things by seed: pot, washing, ball, club flag | 110 to 190 |
-| wall pieces | downpipe with hopper, wall lamp (lit + `glowSpot`), vent, quoins, string courses, `ivy` (`def.ivy`), mural (sunburst + ball + lettering) or painted advert (`def.side`), a line strung to the next building (`def.span`: `bunting` / `laundry`) | 30 to 400 |
-| extra storeys (`def.masses`) | `flat` (parapet), `mansard`, `hip`; own wall / roof paints; own window rows | 30 to 60 + windows |
-| roof (`def.roof`) | solid: `tank`, `stairhead`, `flue`; decoration: `chimney`, `skylight` (lit), `garden`, `pergola` (bulbs, glow spot), `aerial`, `dish`, `laundry`, `sign` (lettering, bulbs), `vent`; a 6th number lifts a piece onto a mass | 20 to 250 |
-- Rules: every solid roof piece is its own `put` with a level top at its bounds' top (world.ts's roof scan then makes it a roof obstacle,
-  landable from 0.9 m across; it is also in `walls`, so the hidden-player marker and balls see it); decoration has no level face 0.4 m
-  or more across standing over 0.4 m above the surface under it; nothing solid in a def's `lane` (Bakery Row's roof ramp run). Extra
-  storeys go UP only: a shell is never lowered (its roof height is gameplay); fewer, taller storeys in `rows` make it read lower.
-- Lettering: ONE 1024 x 512 atlas and material a street (four building slots: fascia, rooftop sign, mural / advert, chalk board;
-  `drawFacadeSigns`), one signs mesh: +1 draw call and +1 texture a street, and the soft house's own name board (a texture and a draw
-  call per building) is not built. Our own names: The Hot Cross Bakery ("every bun a pinpoint cross"), Studs & Laces (boot menders),
-  The Offside Trap (fishmonger; the mural teaches "stay onside: level with the last defender").
-- Dressed so far: Bakery Row (BAKERY, RUA DO SOL, FISH MARKET, facing Palm Street Futsal, one block west of the Town Square). Per
-  building, soft house -> comic far / near triangles: 2,238 -> 1,682 / 5,041; 1,878 -> 2,482 / 6,225; 2,680 -> 1,872 / 4,582.
-- The old awnings read as boulders because each stripe was its own puffed box or barrel strip (a 0.35 m chamfer on a 0.10 m slab,
-  tilted 8 degrees): the ink drew every pillow's outline and the shade bands rounded it. The kit's awning is one sheet of flat strips.
-- Add a building: one `FacadeDef` in a street's list in `FACADE_STREETS` (a new street = a new list: its own atlas and signs mesh).
+A building with a `FacadeDef` (keyed by its `house()` label) is drawn by the kit instead of the shared soft house. Footprint, collider,
+door spot, building record and walkable roof height are the shell's (`tests/comic-facades.cjs` compares them with the shipped look).
+`&facades=0` shows the soft houses. 37 buildings on 8 streets wear it (Nov 28, second pass); landmarks keep their own builders.
+- **The colour rule** (owner: "too colorful, keep it simpler and not too many colors for the same buildings"). A def names ONE wall
+  tone and ONE accent; `facadePaint(wall, accent, roof)` derives everything else, so a building cannot break the rule:
+  - `WALL_TONES`: white, cream, linen, sand, butter, clay (pale terracotta), blush, mist (soft grey-blue), sage, stone.
+  - `ACCENTS`: navy, teal, brick, olive, mustard, slate, rose, plum. Awning, door, shutters, fascia, balcony panels, washing, flags,
+    goods and blooms are the accent, its light step, its dark step (`step()`: the hue does not move) or white.
+  - Neutrals (`NEUTRALS`, shared by every building): roofs `ROOF_TONES` tile / slate / zinc / moss and their decks, stone, iron,
+    glass (a dark blue-grey, no longer green), lamp light, timber, plants, white and cream cloth.
+  - A street is a family: at most four wall tones, accents that sit together; a mural / painted advert / strung line at most once a
+    street. The test reads every colour a building is built with and fails on a hue that is not its wall's, its accent's or a neutral.
+- **Shapes** (owner: "buildings can have different shapes too"). `def.shape.kind` puts masses ON the shell's roof (the shell never
+  changes): `flat`, `attic` (set-back storey: mansard / hip / flat), `gable` (ridge along or across the street), `lean` (lean-to
+  roof over the back), `L`, `U` (round a roof terrace), `court` (a ring round a courtyard, with a gate), `step` (two set-back
+  storeys), `tower` (eight-sided corner tower with a spire and a clock, plus a low wing), `twin` (two gabled pavilions), `terrace`
+  (half a storey, half a roof terrace). `def.parapet`: `plain`, `rail`, `none`, or a false front `pediment` / `stepped` / `arched`.
+  `shop.arcade`: arches standing 0.42 m proud of the ground storey. Rounded corners where the collider is rounded; bay windows by row.
+  Neighbours on a street never share a shape (tested). Pitched roofs rise 27 degrees or more and end in a level ridge / cap, so the
+  landing audit reads them as pitched and a rider still has a level top to stand on.
+- Storeys: `def.rows`, or laid out from the shell's height in the `win` style (`sash`, `shut`, `arch`, `bay`, `french`). Ground storey
+  kinds: `bakery`, `boots`, `fish`, `kit`, `cafe`, `books`, `grocer`, or `none` (a house / office front: door, windows, name plate).
+  `shopSides`: a side wall that faces a road gets full windows, shop windows and the awning (the door stays the front's).
+- Layers (all in the chunk's casting paint batch, 0 draw calls): `shell`, `mid` (kept at any distance), `fine` (near only: `lampNear`,
+  dropped beyond `LAMP_LOD.near` 60 m, 32 m on a hot phone, and out of the shadow pass), `lit` (`1+DUSK_LIT`), `masses` (each its own
+  piece: a roof obstacle, landable on its level top, and in `world.walls`).
+- Roof clutter comes with the shape (one thing on each flat top, one group on each open stretch, by seed); `def.roof` adds more.
+- Rules: every solid roof piece is its own `put` with a level top at its bounds' top; decoration has no level face 0.4 m or more
+  across standing over 0.4 m above the surface under it; nothing solid in a def's `lane` (Bakery Row's roof ramp run: masses stay
+  behind z = -0.4). Extra storeys go UP only. A district moved after it is built (`world.ts shift()`): lettering, glow spots and the
+  near-detail anchor are resolved in `finishComicFacades` from where the shell mesh ended up.
+- Lettering: ONE 2048 x 1024 atlas and ONE signs mesh for the whole town (1 draw call; 50 fascias, 48 chalk boards, 6 murals, 8
+  rooftop signs), drawn in each building's accent; the soft houses' own name boards (a texture and a draw call each) are not built.
+- Cost (`node tests/comic-facades.cjs` prints every building): the 37 soft houses were 67,458 triangles; the facades are 46,060 at
+  distance and 153,631 with every near layer on. Per building far 580 to 2,400, near 2,000 to 8,400.
+- Add a building: one `B(label, name, strap line, wall, accent, roof, shop kind, window style, shape, {...})` line in a street's list.
 
 ### Shop interior kit (`lib/town/comicShopInterior.ts`; first room: the Konbini, `lib/konbini/konbiniComicDress.ts`, Nov 28)
 The walk-in rooms are their own pages with their own renderer and an orthographic dollhouse camera, so two things differ from the island:

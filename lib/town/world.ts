@@ -376,7 +376,7 @@ export function* buildTownSteps(scene: T.Scene) {
       // Comic look facade kit (comicFacades.ts, Nov 28 2026): a building with a FacadeDef wears its own front, colours, roof and visual
       // extra storeys. Same footprint, collider, door spot, record and walkable roof height as the soft house below.
       const facade=comicOn()&&facadesOn()?COMIC_FACADES.get(label):undefined;
-      if(facade){try{placeComicFacade({put,lit,town,textures,materials,nightSigns},facade.def,facade.street,{x,z,w,d,h,radius});buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});return;}catch(error){console.error('Comic facade failed to build: '+label,error);}}
+      if(facade){try{placeComicFacade({put,lit,town,textures,materials,nightSigns},facade.def,facade.slot,{x,z,w,d,h,radius});buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});return;}catch(error){console.error('Comic facade failed to build: '+label,error);}}
       buildSoftHouse({put,box,cylinder,sign,trimBox,sillBox},{x,z,w,d,h,label,index,scheme,shape,dataRadius:radius,wall:scheme.wall});
       buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});
       return;
