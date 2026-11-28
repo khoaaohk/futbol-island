@@ -195,7 +195,7 @@ Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). 
 | `pitch` (`miniPitch`) | scuffed lines, centre circle, worn goalmouths, two flip-flop goals, corner flags, a ball, the score as tally strokes; w, l | 582 to 602 |
 | `towel` (`towelSet`) | 6 palettes; striped or centre-circle towel; bag; sunhat / ball / bottle / book; flip-flops | 319 to 393 |
 | `ball` (`beachBall`), `kite` | 3 / 4 paint sets; the kite lies nose-up with its tail and spool | 127, 156 |
-| `grass` (`beachGrass`), `plant` (`dunePlant`) | marram tuft (flat two-faced blades, seed heads); creeper with trumpets / succulent / daisies | 12 to 42, 72 to 250 |
+| `grass` (`beachGrass`), `plant` (`dunePlant`) | marram tuft (flat two-faced blades, seed heads); creeper with trumpets / succulent / daisies | 12 to 42, 72 to 100 (daisies more) |
 | `patch` (`dunePatch`) | the grass-to-sand edge: tall and dense at the back, thinning toward +z; half width, count | 176 to 744 (about 350) |
 | `parasol` (`beachParasol`) | 6 cloths on the shared canopy (`parasolCanopy`, comicProps), bamboo pole, sand mound; cloth, radius, tilt | 335 |
 | `lounger`, `deckChair` | 4 frames x 5 pads x 3 back angles, a rolled towel; 5 striped slings | 284 to 312, 160 |
