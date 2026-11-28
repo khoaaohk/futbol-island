@@ -884,6 +884,20 @@ whole room 18 -> 22 draw calls, 41.1k -> 54.9k triangles, 5 -> 8 textures. Still
 maps, and the loop still sleeps when nothing moves (the target is only drawn on frames the room draws anyway). Reduced work is NOT
 claimed: the comic room draws more than the shipped one. No phone-profile or iPhone measurement yet; do one before enabling it.
 
+**History Museum under `?look=comic` (Nov 28 2026; proposal, off without the switch).** The same `installComicRoomLook`; the dressing
+(lib/museum/museumComicDress.ts on the gallery kit, lib/town/comicGalleryInterior.ts) is 27.0k triangles by day (28.1k at night: the
+lamp pools) and adds TWO draws: its lit props merge into the museum's own static mesh and its case glass into the vitrine mesh, prints
++ glow share one mesh on one 512 px canvas atlas, light pools are the other. Whole hall, desktop: 17 -> 20 draw calls (with the ink
+triangle), 69.5k -> 95.8k triangles, 7 -> 10 textures; phone 390 x 844: 10 -> 15 calls, 39.8k -> 66.4k triangles, 6 -> 9 textures.
+Still one directional + one hemisphere light, no shadow maps, nothing animated; the loop sleeps at rest exactly as before
+(tests/comic-museum.cjs pins it). Measured on this Mac with `comic-look/scripts/roomsplit.cjs` (one browser, two pages of the same
+room, alternating rounds, render + a 1-pixel read-back so the canvas resolve is inside the timed span, wall time and the GPU timer
+query): comic / current is about 1.9 (wall) to 2.1 (GPU) for the Museum and 1.8 to 2.1 for the Konbini on a 2560 x 1600 canvas, and
+about 1.5 (wall) to 1.7 (GPU) for both at the phone canvas (585 x 1266, noisier: single rounds from 0.7 to 2.9). With Battery saver
+on both pages (no ink pass) it is about 1.25 for both rooms. So indoors the comic look costs MORE than the shipped rooms, far from the
+island's 0.82 budget, and most of it is the look's room pass (target + full-screen ink), not the dressing. Not an iPhone measurement;
+no thermal claim. The rooms draw only while something moves, which bounds the cost, but it must be decided before players get it.
+
 - At 4×, every view stays under 16.7 ms. At 6×, the baselines were already over the line on a heavily shared host, and the added cost is within the run-to-run spread.
 - At most +9 drawn and about +5 on screen in any view (the guidance allows +50 at 4× and +20–25 at 6×).
 - Focus mode and the 10 Hz far pose cover the new townsfolk (verified in the browser and in `tests/townsfolk-cast.cjs`).

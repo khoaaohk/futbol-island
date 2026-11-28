@@ -372,7 +372,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const [museumOpen,setMuseumOpen]=useState(false);
   // The History Museum (Oct 3 2026) is a walk-in building like the Konbini: every way in (building tap, door prompt, ENDGAME_OPEN
   // 'museum') sets museumOpen; save the departure at its door, quiet the island and change page (components/Museum.tsx = the doors).
-  useEffect(()=>{if(!museumOpen)return;saveMuseumDeparture(rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(MUSEUM_URL);},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[museumOpen]);
+  useEffect(()=>{if(!museumOpen)return;saveMuseumDeparture(rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(MUSEUM_URL));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[museumOpen]);
   // The Kit Shop (Oct 12 2026, lib/shop/shopDoors.ts): the museum's walk-in recipe. Every way in (building tap, door prompt, the
   // map) sets shopOpen; save the departure at its door, quiet the island and change page (/shop, components/shop/ShopRoom.tsx).
   const [shopOpen,setShopOpen]=useState(false);

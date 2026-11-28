@@ -360,7 +360,53 @@ Rules learned in the Konbini:
 - Cost in the Konbini (wide view): 18 -> 22 draw calls, 41.1k -> 54.7k triangles, 5 -> 8 textures (the print atlas, the look's
   target and its depth); the room still sleeps when nothing moves.
 
-How to do the next shop interior (the Arcade room and the Museum come next):
+### Gallery interior kit (`lib/town/comicGalleryInterior.ts`; first room: the History Museum, `lib/museum/museumComicDress.ts`, Nov 28)
+A sibling of the shop kit with the same API (pure functions of parameters / a seed, one merged painted Kit each, collected by the same
+`ShopDresser`), for rooms that show things rather than sell them. Everything historical in it is an OBJECT TYPE, generic and true
+(ankle-high leather boots, laced leather balls, a supporters' rattle, a whistle): no real club, brand or player, no dates, no claims.
+| Kit | Variants / parameters | tris |
+|---|---|---|
+| `galleryFloor` | encaustic tiles as ONE flat field: 4 triangles a tile, N/S one paint and E/W the other = a harlequin of diamonds; accent diamonds, replaced tiles, border course | 1536 (24 x 16 m) |
+| `plankFloor`, `forecourt`, `rug` | boards with staggered joints in 4-6 paints; big two-tone slabs outside; a runner / rug with border, line, fringes, medallion | 1290 (9 x 26 m), 660, ~300 |
+| `dadoRun`, `pictureRail` | a painted dado with raised panels, skirting and rail along a wall (one paint per gallery); a slim moulding high on the wall | ~100 per 9 m, 24 |
+| `tallWindow`, `skylightPatches`, `wallGlow` | sash window with an arch (panes = unlit, the sky of the hour); a roof lantern's patches on the floor; a lamp's stepped glow on a wall | 172, 2 a pane, 36 |
+| `pictureFrame`, `pictureLight`, `brassPlaque` | 3 mouldings by seed (plain, stepped, corner blocks), print on its face; brass swan-neck light (lit lens); a wordless plaque | ~110, 48, 36 |
+| `wallSconce`, `clubPennant`, `clubScarf` | 2 shade shapes; a felt pennant in 4 cuts (point, swallowtail, short, banner) with band and roundel; a pinned scarf (print the name) | ~92, ~70, 132 |
+| `ropeBarrier`, `plinthTrim` | brass posts + sagging velvet rope along a polyline; kick board, gallery line, brass lip and a tinted front panel for a plain plinth | ~150 a post, 48 |
+| `museumBench`, `guestBook`, `donationBox`, `postSign` | button-tufted leather bench; lectern + open book + pen on a chain; coin box under a football dome; a notice on a brass post | 204, 276, 580, 88 |
+| `ticketDeskSet`, `unpackingCrate` | bell, ticket roll, banker's lamp (lit), maps, pencils; a crate with its lid off, straw and an old ball (the story object) | 416, 540 |
+| `leatherBall`, `matchBoot`, `fanRattle`, `refWhistle`, `rosette` | the old objects: laced panel ball; boot by era (`early` / `mid` / `modern`); rattle; whistle on a lanyard; rosette | 150-220 each |
+| `islandCup` | OUR trophy: shell bowl, palm-leaf handles, a bean finial holding a ball, two ribbons, walnut base | 700 |
+| `displayCase` | glass case with a lit interior (cabinet, brass lip, felt deck, corner posts, light strip); `boots` / `balls` / `matchday` / `trophy` | 750-1200 |
+| `pitchModel` | a scale-model pitch under glass: mown stripes, all the markings, goals, two stands with a crowd, four floodlights, 22 pegs (4-4-2 v 4-3-3) | 1900 |
+| `printGlowGeometry`, `roomDressMesh` | prints + the unlit glow kit as ONE draw (the glow samples the atlas's white swatch, its paint is the vertex colour) | - |
+Print: ONE 512 px atlas (`paintGalleryPrint(canvas, GalleryPrintSpec)`): a wordless frieze (how the ball and the boot changed), 4 portrait
+and 4 landscape pictures (a team photograph of beans, a keeper in a flat cap, a cup-final poster with invented clubs, the old 2-3-5 on
+a chalk board, a ground, a ball in the net, scarves and rattles up, a training pitch), a crest, 4 scarf names, 4 case labels, a gallery
+plan (the galleries' OWN titles), a notice, two small cards, a tent card, the white swatch.
+Rules learned in the Museum:
+- Fewer draws than the Konbini: the lit props join the room's OWN static mesh (give them the mesh's attribute set: here `uv` zeros and
+  `aCut`), the case glass joins the room's glass mesh, prints + glow share one draw, light pools are the second. +3 calls with the ink
+  triangle (17 -> 20), +3 textures (atlas, the look's target, its depth).
+- The room's own unlit prints (exhibit labels, the timeline) are taken OUT of the tone curve (`printMat.toneMapped=false`): the curve
+  greys an unlit white, and a label beside a lit cream plinth then reads grey. Teaching text stays as readable as shipped.
+- A baked-tone wall (the Museum solved each face's albedo against its two lights) cannot take the look: under `comic` the walls get
+  plain paints and the look's bands shade them; cap = the dark cut top; partitions = wood with battens and a brass line.
+- The wall nearest the camera goes down to a sill (as in the Konbini). What hangs on a wall the cutaway can open must be cut with it
+  (`museumDressCut`: an `aCut` attribute by position), or a frame hides the player the wall no longer hides.
+- A wall seen edge-on (20 degrees here: the side walls) is for light and rhythm (windows, sconces, bunting), not for pictures: pictures
+  go on the wall that faces the camera, in the gaps BETWEEN the cases in front of it (a 1.7 m case 2 m off the wall hides it to 3.2 m).
+- An opaque "worn path" erases a patterned floor: here the wear is a paler strip down a carpet runner (door to aisle, down the wing),
+  and only a faint track on the tiles.
+- Colliders stay 0.3 m clear of every look-at line and of the arrival slots round the door (r 1.6 and 2.6 m): the test walks every spot.
+- Night indoors = the same room light a notch lower + stepped pools (one per exhibit, per sconce, per case) + a dark street; Day and
+  Sunset = window and roof-lantern patches (short and pale, then long and orange).
+- Cost in the Museum (whole hall, desktop): 17 -> 20 draw calls, 69.5k -> 95.8k triangles (the dressing is 27.0k: the room is 700 m2,
+  3.4 x the Konbini), 7 -> 10 textures. Measured comic / current frame cost (`comic-look/scripts/roomsplit.cjs`): about 1.9-2.1 on a
+  desktop canvas and about 1.5-1.7 at phone size, in the Museum AND the Konbini alike: far over the island's 0.82. About 0.25 of that is
+  dressing + bands, the rest is the look's room pass (target + full-screen ink). The rooms still draw nothing at rest.
+
+How to do the next interior (the Arcade room is next; the Kit Shop after it):
 1. Shoot it as it is, current look and `?look=comic` (`comic-look/scripts/konbini.cjs` is the pattern: straight to the room's page,
    `zoomToPoi` for the close views; add the room's page and hook). Note what the look reaches: if the room has its own renderer, nothing.
 2. In the room's scene: `const roomLook=installComicRoomLook(renderer),comic=!!roomLook`; light from a `RoomLight` table by
@@ -370,8 +416,17 @@ How to do the next shop interior (the Arcade room and the Museum come next):
 4. In the scene add the four meshes (see `konbiniScene.ts`, "Comic dressing"), push the colliders BEFORE the pathfinder and the ball
    are built, guard anything the dressing replaces with `if(!comic)` (the shipped room must not change by one triangle).
 5. Wording: a `ShopPrintSpec` of our own names with football in them; check a law before printing it.
-6. Test like `tests/comic-konbini.cjs`: kits build and are seeded, budgets, colliders clear of every standing spot, banned-name list.
+6. Test like `tests/comic-konbini.cjs` / `tests/comic-museum.cjs`: kits build and are seeded, budgets, colliders clear of every
+   standing spot and arrival slot, every look-at spot still reachable (the room's own path finder), banned-name list.
 7. Shoot Day / Sunset / Night + phone, list what still reads flat or repeated, fix, shoot again.
+8. Before adding draws, look for the room's own merged meshes: lit props can usually join its static mesh and glass its glass mesh
+   (Museum: +2 draws instead of +4). Keep the room's existing source pins true (the Museum's mesh-constructor count: build new
+   meshes with `roomDressMesh`). Check what the look does to the room's own unlit prints (labels): see the Museum rules.
+9. Function smoke in the browser (`comic-look/scripts/museum-walk.cjs` is the pattern): walk to every look-at spot in both looks,
+   zoom, sleep, leave through the door and check the look follows (`withComicQuery`). Cost: `comic-look/scripts/roomsplit.cjs`
+   (`ROOMS=<room>`; add the room's URL and hook) and report the ratio as measured, even over budget.
+10. For the Arcade: a perspective or animated room may not fit `installComicRoomLook` as is (it expects an orthographic camera and a
+   sleeping loop); cabinets with lit screens belong in the glow part; ask which of the room's own textures are unlit.
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
