@@ -172,7 +172,7 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
  // Comic look (Nov 28 2026, lib/town/comicReef.ts): the reef kit's round, banded pieces instead of the low-poly ones, smooth normals on
  // what stays, and the ink / depth-softness ranges of the composite for a fogged room a few metres deep (comicLook.ts COMIC_UNDERWATER).
  const comic=comicOn(),kc=(c:C)=>new T.Color(c[0],c[1],c[2]),crC=(c:T.Color):C=>[c.r,c.g,c.b],cSm=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
- if(comic){scene.userData.comicDive={from:COMIC_UNDERWATER.from,to:th.fog[1]*COMIC_UNDERWATER.toShare};CR.KIT.two=false;}
+ if(comic){scene.userData.comicDive={from:COMIC_UNDERWATER.from,to:th.fog[1]*COMIC_UNDERWATER.toShare};CR.KIT.two=false;CR.KIT.sides=phone?4:6;/* round coral arms next to the camera off phones; the room is still under the shipped triangles */}
  // Explore v2: the water colour follows the camera's place in the water column (waterTokens ROOM_SHALLOW): the background IS the fog colour
  // (one Color, rewritten each frame), so far water, the rim and the surface's edge all meet in the same tint.
  scene.background=fog.color;const deepC=new T.Color(th.water).lerp(new T.Color(ROOM_DEEP),ROOM_DEEP_MIX)/* underwater pass: far water reads deep blue */,shallowC=new T.Color(ROOM_SHALLOW);fog.color.copy(deepC).lerp(shallowC,ROOM_SHALLOW_MIX[0]*ROOM_SHALLOW_K);
@@ -430,7 +430,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
  // colours, bending with the current more than anything else on the reef (36 triangles a bush; the same draw, the same shader).
  for(let i=0,n=Math.round((phone?12:18)*lite*Math.min(1,th.mix.coral/.6)/* fewer where the reef is thin (Ray Meadow's seagrass: its triangles stay at or under before) */);i<n;i++){const h=headAt(i),a=r()*6.28,d=r()*1.6,x=h.x+Math.cos(a)*d,z=h.z+Math.sin(a)*d;if(!clearOf(x,z,1.2))continue;
   const y0=F(x,z),H=Math.max(.5,Math.min(1.5,DIVE_SURFACE_Y-y0-1)*(.7+r()*.3)),c=fans[(i+1)%fans.length],c2=mix(c,[1,1,1],.4),pos:number[]=[];
-  if(comic){const g=CR.soft(r,H,kc(c));W.add(g,M(x,y0-.04,z),CR.seqPaint(g),CR.seqSway(g,1.5),r()*6.28);continue;}// fat soft fingers
+  if(comic){const g=CR.branch(r,H,kc(c),3,.042,.2,.9,1.7,0,phone?3:5);W.add(g,M(x,y0-.04,z),CR.seqPaint(g),CR.seqSway(g,1.5),r()*6.28);continue;}// fat soft fingers
   for(let b=0;b<6;b++){const aa=b/6*6.28+r()*.6,lean=.25+r()*.35,hh=H*(.6+r()*.4),ca=Math.cos(aa),sa=Math.sin(aa),w=.045;
    const P=(t:number,side:number)=>{const q=lean*t*t*hh,ww=w*(1-t*.75)*side;pos.push(ca*(.08+q)-sa*ww,t*hh,sa*(.08+q)+ca*ww);};
    for(let k=0;k<3;k++){const t0=k/3,t1=(k+1)/3;P(t0,-1);P(t0,1);P(t1,1);P(t0,-1);P(t1,1);P(t1,-1);}}
@@ -453,7 +453,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
   for(let k=0;k<nb;k++){const a=k/nb*6.28+r(),h=.3+r()*.45,bx=Math.cos(a)*.08,bz=Math.sin(a)*.08,lean=.15;pos.push(bx-.03,0,bz,bx+.03,0,bz,bx+Math.cos(a)*lean,h,bz+Math.sin(a)*lean);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();
   W.add(g,M(p.x,F(p.x,p.z)-.02,p.z),(v,n,l)=>scl(c,.7+.6*l.y),l=>Math.min(1,l.y*2),r()*6.28);}
- if(comic)CR.KIT.two=true;
+ if(comic){CR.KIT.two=true;CR.KIT.sides=4;}
  const swayAmp={value:opt.reduced?.25:1};
  const swayMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});swayMat.name='dive-sway';
  swayMat.onBeforeCompile=sh=>{sh.uniforms.uDiveTime=uTime;sh.uniforms.uSwayAmp=swayAmp;sh.uniforms.uDiver=uDiver;sh.uniforms.uReef=uReef;

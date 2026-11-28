@@ -174,7 +174,21 @@ The ridden / close-up car only, all in the car's own vertex-colour mesh plus the
 70 m to 330 m the picture eases up to 30 % toward the horizon colour (70 %) and its own grey (30 %), ink offsets shrink 40 % and ink
 fades 60 %. Tier 2, `&dof=1` / `&dof=0` (default: on off phones): eight more reads of the same picture, a far-only blur of up to
 1.6 ink widths, behind a uniform branch, only on far pixels. Nothing changes nearer than 70 m. Off in lessons (`comicDepthSoft`).
-Static cost (tests/comic-look.cjs): composite 134 ALU / 6 reads with tier 1 (budget pinned Nov 28); 167 / 14 on far pixels with tier 2.
+Static cost (tests/comic-look.cjs): composite 124 ALU / 6 reads with tier 1 (budget 126, pinned Nov 28; it was 134 until the depth
+read's two constants moved to the CPU, `uLin`), 157 / 14 on far pixels with tier 2.
+
+### Under water (owner Nov 28: "have it kind of blurred since it's in the water", "also blur farther things away")
+`comicLook.ts` `COMIC_UNDERWATER`, in the same composite pass (no pass, no read added).
+- From above (the island scene; `scene.userData.comicSea`, set by `world.ts`): a pixel whose world height is more than 7 cm under the sea
+  surface loses 93 % of its ink (it is seen THROUGH the water). The height comes from the depth already read times the view ray's rise
+  per metre (`vUwRow`, worked out per vertex). The reef's own shaders do the rest, as they did: tint and saturation by depth, the
+  refraction wobble in the vertex shader, the surface pattern drawn over each piece; the comic reef material fades its silhouette into
+  the water more (clearWindow.ts `CLEAR_UNDER` soft .66, was .4). The water SURFACE shader is untouched.
+- In the dive room (`scene.userData.comicDive`, set by `diveRoom.ts`): ink 0.6 of the island's width, tinted half way to the water
+  colour, fading out between 4 and 13 m (none in the distance); the picture eases up to 55 % toward the water colour from 7.5 m to
+  0.62 of the room's fog distance (21 to 26 m); the far blur (the tier-2 eight reads, radius 3.2 ink widths) is `&uwblur=1` / `&uwblur=0`,
+  default ON off phones, OFF on phones (it measured between +1 % and +20 % of the dive frame's GPU time in two runs on a phone profile).
+- Nothing under water is drawn with a crisp black line; near pieces keep a thin soft one so they stay readable.
 Running cost (Nov 28 heat pass, ROLLOUT-1.md MORNING SUMMARY 5): the composite alone is ~3 % of the frame; the look's real price is
 the scene-to-texture with 2x MSAA and its resolve (0.5 to 1.5 ms on an Apple GPU). Comic materials alone are 0.5 to 0.8 of the shipped ones.
 
@@ -191,7 +205,7 @@ stated. "tris" = triangles per use, counted from the builders on Nov 27 (seeds 3
 | System | Where | Parameters | Cost |
 |---|---|---|---|
 | Light bands, shade, clean shadow cut | `comicLook.ts` prototype chunk | `COMIC_SHADE`; shadow cut at half coverage | 4 shadow reads (16 shipped) |
-| Ink + paper + depth softness | `comicLook.ts` composite | `COMIC_GRAIN`, `COMIC_DEPTH`, `COMIC_GROUND_MARK`; `&dof=0/1`, `&paper=old` | 134 ALU / 7 reads a pixel; 167 / 15 on far pixels with the blur |
+| Ink + paper + depth softness | `comicLook.ts` composite | `COMIC_GRAIN`, `COMIC_DEPTH`, `COMIC_GROUND_MARK`; `&dof=0/1`, `&paper=old` | 124 ALU / 6 reads a pixel (Nov 28 reef pass; was 134); 157 / 14 on far pixels with the blur |
 | Painted sand | `groundTint.ts` `COMIC_SAND` | tone, rim, ripple, wet numbers | +20 to +31 ALU over shipped sand, same reads |
 | Painted grass / road / paving | `comicGround.ts` (tiles), `groundTint.ts` (bind + one sum) | `COMIC_GRASS`, `COMIC_FLAT`, `COMIC_TRAIL`, `COMIC_TILE`; `&gpaint=0`, `&ganiso=N` | grass 436 (shipped 438), path 395 (420), asphalt 361 (372) ALU; reads unchanged |
 | Worn goalmouths | `pitchStripes.ts` `GOAL_WEAR` | depth, side, tint, steps | vertex colours only; a few hundred triangles per pitch |
@@ -606,6 +620,40 @@ tris from `node tests/comic-park.cjs`.
 - Shipped things the dressing keeps (pinned in `tests/comic-park.cjs`): every trail, the ring, the pond walk and stair walk, the pond rim all the way
   round (it is a walk), the water (swimming, koi, dragonflies), the jetty and the fishing stall, the shipped benches, trees, orchards, lamps, the LILY
   POND and STADIUM PARK signs, the stair walls, the Island Line (colliders 4.6 m + their size off the rails).
+
+### Reef kit (`lib/town/comicReef.ts`; Nov 28 2026: everything under the sea, seen from above and in the dive view)
+The plant / prop kit rules, for things under water: every piece is ONE non-indexed geometry with `position`, creased-smooth `normal`
+(round shading under the banded light: no facets), `color` (three soft painted tones by height and by what faces up) and `aSway`
+(0 rigid .. 1 at the tips; the reef shaders' existing vertex sway reads it, no CPU); base on y 0, sizes in metres, deterministic from
+the caller's seeded `r()`. The kit is NOT placed by a dress file: the four reef systems keep their own placement, merging / instancing,
+footprints and colliders, and swap the shape under `comicOn()`:
+- fishing seabeds (`fishing/underwater.ts`, one merged mesh per spot): each shipped builder still runs first and is thrown away, so the
+  seeded random advances as shipped and every piece lands where it does in the shipped look (`kit(shipped, comic)`);
+- the clear-water window and the dive shoal preview (`clearKit()`: four instanced shapes painted neutral, the instance colour is the hue);
+- the dive room (`graphics/diveRoom.ts`): kit corals / boulders / fans / anemones / ribbons through `Merge.add(g, m, seqPaint(g))`, and
+  `comicSmooth` on every piece that stays (same triangles, round shading; box edges stay edges). Solids are the shipped ones.
+Palette: `comicCoral(c)` draws any theme colour to the nearest reef hue family (`REEF_HUES`: pink, coral, orange, yellow, violet,
+lilac, teal), saturated and mid-light; `comicRock(c)` = cool blue-violet stone; `comicGreen(c)` for grass and kelp; `REEF_PALETTE`,
+`FISH_PALETTE` for callers without a theme. Each zone's own theme still picks the mix. tris from `node tests/comic-reef.cjs`.
+| Piece | What it is / parameters | tris |
+|---|---|---|
+| `boulder(r,s,col,growth,flat,seg,rings)` | rounded lumpy rock, optional algae / coralline cap painted on top | 25 (5 x 3), 56 (8 x 4), 90 (10 x 5) |
+| `brain(r,s,c,seg,rings)` | low dome with painted meanders | 35 to 84 |
+| `branch(r,h,c,n,thick,upright,sway,spread,fork,sides)` | thick rounded arms that bend out and fork, blunt pale tips; `stag` = more, straighter; `soft` = thin swaying fingers | 20 an arm at 4 sides + 12 a fork |
+| `fan(r,h,c,seg,rings)` | ONE solid scalloped plate on a stalk, painted bands and veins (not a spray of sticks); sways | 38 to 102 (two windings) |
+| `table(r,s,c,seg,topY)` | bowl on a stalk, wavy pale rim, dark middle, shaded underside | 7 a side: 42 to 84 |
+| `plate`, `barrel`, `tube`, `bubble` | ridged cap on the sand; fat vase sponge with a dark well; 2 to 4 tube sponges; a mound of round heads | 40-50, 42-49, 30 a tube, 30 a head |
+| `anemone(r,s,c,foot,n,lite)` | fat foot and a crown of thick swaying tentacles | 63 (lite, 5) to 150 |
+| `grass(r,h,base,tip,n)`, `kelp(r,h,base,tip)` | soft leaf-shaped ribbons; wide wavy ribbons with round leaves | 6 a blade (two windings), ~66 |
+| `star`, `urchin` | puffy five-arm star; round body with spines | 10, 42 |
+| `clearKit()` | mound (a bommie of domes + tubes), branch, fan (stacked table corals: a standing fan is a line from above), grass | 179 / 206 / 112 / 36 (shipped 290 / 248 / 100 / 48) |
+| `comicFish(g,seed,neutral)`, `comicTwoTone(g,back,belly)` | repaint a fish model in place: smooth normals, saturated body over a pale belly, one of four patterns by seed (dark back, bars, side stripe, spots), eyes kept; silver fish take a `FISH_PALETTE` colour | same triangles |
+- `KIT.two=false` where the caller's material is double-sided (the dive room's sway draw): one winding, half the triangles.
+- Costs (same views, shipped kit -> comic kit): clear-water reef 14,636 -> 12,458 triangles at North Beach, 42,626 -> 34,451 at the cafe
+  cove; fishing seabeds 91,315 -> 88,149 over the 20 shore spots (phone 50,699 -> 49,218); Ball Crate Reef dive 72,521 -> 70,024 on
+  a desktop. No draw call, material or texture added anywhere.
+- Not done: the fishing spots' ambient fish (fishSchools.ts: several animals in one geometry), sharks, whale sharks, rays and the turtle
+  keep their shipped paint (already countershaded / spotted); the wreck, arch and goal are only smoothed.
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.

@@ -227,9 +227,9 @@ export function clearKit():Record<ReefKitKind,T.BufferGeometry>{
  const g=new T.Color('#dcdcdc'),gd=new T.Color('#bdbdbd');
  // Seen from the play camera (steeply from above): a "bommie" of meander domes, a spread of thick arms, stacked table corals
  // (round discs with a dark middle and a pale rim; a standing fan is a thin line from up there), a tuft of ribbons.
- const mound=mergePieces([brain(r,.5,g,8,4),place(brain(r,.26,g,6,3),.5,0,.2),place(brain(r,.2,g,6,3),-.42,0,-.32),place(tube(r,.42,g,2,.16),-.1,.2,.42)]);
+ const mound=mergePieces([brain(r,.5,g,12,4),place(brain(r,.26,g,7,3),.5,0,.2),place(tube(r,.42,g,2,.16),-.1,.2,.42)]);// 12 sides: a round outline at 2-3 x its size
  const branchG=mergePieces([branch(r,.74,g,4,.15,0,0,1.5),place(branch(r,.44,g,3,.16,0,0,1.4),.4,0,-.26),place(brain(r,.2,g,6,3),-.36,0,.3)]);
- const fanG=mergePieces([table(r,.52,g,7,.6),place(table(r,.32,g,6,.5),.52,0,.36)]);
+ const fanG=mergePieces([table(r,.52,g,9,.6),place(table(r,.32,g,7,.5),.52,0,.36)]);
  const grassG=mergePieces([grass(r,.6,gd,new T.Color('#f4f4f4'),4,.12),place(grass(r,.5,gd,new T.Color('#f4f4f4'),2,.1),.26,0,.16)]);
  return {mound,branch:branchG,fan:fanG,grass:grassG};
 }
@@ -254,7 +254,7 @@ export function comicFish(g:T.BufferGeometry,seed=0,neutral=false):T.BufferGeome
  if(!g.index&&p.count%3===0&&g.getAttribute('normal'))(g.getAttribute('normal').array as Float32Array).set(smoothNormals(p.array as ArrayLike<number>,.3));
  g.computeBoundingBox();const bb=g.boundingBox!,ex=bb.max.x-bb.min.x,ez=bb.max.z-bb.min.z,hy=Math.max(1e-4,bb.max.y-bb.min.y),ax=ex>=ez?0:2,len=Math.max(1e-4,ax?ez:ex),a0=ax?bb.min.z:bb.min.x,pat=Math.abs(seed)%4,per=!g.index&&p.count%3===0;
  const one=(i:number,t:number,v:number,h:number)=>{FA.fromBufferAttribute(c,i);FA.getHSL(hsl);if(hsl.l<.14)return;
-  if(neutral)FA.setRGB(.96,.96,.96);else if(hsl.s>.1)FA.setHSL(hsl.h,Math.min(.9,Math.max(.55,hsl.s*1.3)),Math.min(.66,Math.max(.5,hsl.l)));else FA.setHSL(hsl.h,hsl.s,Math.min(.8,Math.max(.6,hsl.l)));
+  if(neutral)FA.setRGB(.96,.96,.96);else if(hsl.s>.1)FA.setHSL(hsl.h,Math.min(.9,Math.max(.55,hsl.s*1.3)),Math.min(.66,Math.max(.5,hsl.l)));else{FB.set(FISH_PALETTE[Math.abs(seed>>2)%6]).getHSL(hsl);FA.setHSL(hsl.h,.62,.62);}// a silver fish takes a colour of the fish palette (a grey fish is a grey smudge under water)
   FD.copy(FA).multiplyScalar(.5).lerp(COOL,.2);FB.copy(FA).lerp(neutral?WHITE:CREAM,.7);
   if(v<.36)FA.copy(FB);else if(pat===0){if(v>.72)FA.multiplyScalar(.74);}else if(pat===1){if(Math.sin(t*PI*2*3.2+.6)>.3)FA.copy(FD);}else if(pat===2){if(Math.abs(v-.58)<.11)FA.lerp(WHITE,.7);else if(v>.8)FA.multiplyScalar(.78);}else if(h>.7)FA.copy(FD);
   c.setXYZ(i,FA.r,FA.g,FA.b);};
