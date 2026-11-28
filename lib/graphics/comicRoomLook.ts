@@ -27,6 +27,18 @@ export function roomCompositeFrag(smooth:boolean):string|null{const src=smooth?C
 export function comicRoomTime():TimeOfDay{return comicTimeOverride()??readTimeOfDay();}
 /** Carry the look (and a review time) across a room door: rooms are separate pages and the switch is read from the URL. */
 export function withComicQuery(url:string):string{if(!comicOn())return url;const t=comicTimeOverride();return `${url}${url.includes('?')?'&':'?'}look=comic${t?`&time=${t}`:''}`;}
+/** The room canvas's own MSAA (pass it as the room renderer's `antialias`; Nov 28 2026, room heat). Under the comic look the canvas
+ *  only ever receives ONE full-screen triangle (the composite), so its MSAA smooths nothing, yet it cost the canvas a 4x buffer and
+ *  its resolve every frame: about half of what the look added indoors (comic / current GPU 1.7-1.8 -> 0.8-1.2 on a phone canvas,
+ *  2.1 -> 1.6 on a desktop one; pixel diff of the picture before / after: zero outside the moving beans). The scene's own
+ *  antialiasing lives in the look's target (4x on desktop, the edge smoother on phones: comicAaMode, the island's rule). A room that
+ *  OPENS at heat tier 2 / Battery saver (no ink pass: the scene goes straight to this canvas) keeps the canvas MSAA, so its picture
+ *  is the one it had; a phone that only gets hot inside the room then draws unsmoothed until the next room (as the island's comic
+ *  canvas, which has no MSAA at all: quality.ts). Without the switch: true, as before. `&roomaa=canvas` forces the old canvas MSAA
+ *  (comparison only). */
+export function comicRoomCanvasAntialias():boolean{if(!comicOn()||effectiveTier()>=2)return true;try{return new URLSearchParams(window.location.search).get('roomaa')==='canvas';}catch{return false;}}
+/** The look's target MSAA in a room: none with the edge smoother (phones), 4x otherwise (desktop: the island's rule). */
+export function roomTargetSamples(smooth:boolean):number{return smooth?0:4;}
 export type ComicRoomLook={readonly pass:boolean;dispose():void};
 export function installComicRoomLook(renderer:T.WebGLRenderer):ComicRoomLook|null{
  if(!comicOn()||!installComicLook(renderer))return null;
@@ -45,7 +57,7 @@ export function installComicRoomLook(renderer:T.WebGLRenderer):ComicRoomLook|nul
   renderer.getCurrentViewport(vp);const w=Math.max(1,vp.z|0),h=Math.max(1,vp.w|0);
   if(!target){
    // as the island's target: flagged XR so every program writes the finished picture (tone curve + sRGB) into plain RGBA8
-   target=new T.WebGLRenderTarget(w,h,{samples:smooth?0:4,depthBuffer:true,colorSpace:T.SRGBColorSpace});target.texture.internalFormat='RGBA8';
+   target=new T.WebGLRenderTarget(w,h,{samples:roomTargetSamples(smooth),depthBuffer:true,colorSpace:T.SRGBColorSpace});target.texture.internalFormat='RGBA8';
    (target as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;target.depthTexture=new T.DepthTexture(w,h,T.FloatType);}
   else if(target.width!==w||target.height!==h)target.setSize(w,h);
   renderer.setRenderTarget(target);inner(scene,camera);const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;renderer.setRenderTarget(null);

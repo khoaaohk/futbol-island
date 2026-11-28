@@ -20,7 +20,7 @@ import {museumRoomHooks,type MuseumHookSource,type MuseumRoomLayer} from '../mul
 import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
-import {installComicRoomLook,comicRoomTime} from '../graphics/comicRoomLook';
+import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias} from '../graphics/comicRoomLook';
 import {dressMuseum,museumPrintSpec,museumDressCut,MUSEUM_COMIC_PAINT} from './museumComicDress';
 import {kitGeometry} from '../town/comicShopInterior';
 import {printGlowGeometry,roomDressMesh,paintGalleryPrint,GALLERY_PRINT,GALLERY_PRINT_W,GALLERY_PRINT_H} from '../town/comicGalleryInterior';
@@ -57,7 +57,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  /** The walk-through timeline: the case whose year tile you stand on (null when you step off). */
  onTimeline?:(id:string|null)=>void;}={}){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
+ const renderer=new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
  const pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
  renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
  // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.

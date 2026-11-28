@@ -24,7 +24,7 @@ import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
 import {roomArrivalSpread} from '../town/roomArrival';
-import {installComicRoomLook,comicRoomTime} from '../graphics/comicRoomLook';
+import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias} from '../graphics/comicRoomLook';
 import {dressKonbini,konbiniPrintSpec,KONBINI_COMIC_PAINT,KONBINI_AISLE_PAINT} from './konbiniComicDress';
 import {kitGeometry,printGeometry,paintShopPrint,SHOP_PRINT_W,SHOP_PRINT_H} from '../town/comicShopInterior';
 
@@ -63,7 +63,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  onBall?:(e:BallEvent)=>void;}={}){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const V:KonbiniVariant=KONBINI_VARIANTS[shop];
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
+ const renderer=new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
  const tier=tierSettings(),pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
  renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
  // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.
