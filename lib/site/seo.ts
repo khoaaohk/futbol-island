@@ -123,16 +123,21 @@ export const organizationLd=()=>({'@context':'https://schema.org',...PUBLISHER,l
  * copyrightNotice). Futbol Island's OWN drawings (the guide diagram PNGs, the generated share pictures, the fish drawings) carry
  * the credit and the copyright line; any other picture is a plain ImageObject with no rights claim. No `license` /
  * acquireLicensePage: the site has no licence page for these pictures (the printables' licence, lib/site/tools/registry.ts,
- * covers the printable sheets only), so no "Licensable" badge is claimed until the owner picks the terms.
+ * covers the printable sheets only), so only the guide diagrams (owner, Nov 27) claim the printables' free licence.
  */
 export const OWN_PICTURE=/^\/learn\/diagrams\/[\w-]+\.png$|\/og\.png$|\/art\.png$|^\/og\/[\w-]+\.(png|jpe?g|webp)$|^\/opengraph-image\.png$/;
 const FULL_SIZE=/^\/learn\/diagrams\/|\/og\.png$|^\/og\/|^\/opengraph-image\.png$/;/* all drawn at 1200 x 630 */
+/** Owner, Nov 27 2026: the guide diagram pictures are free to print and share, on the same terms as the printables
+ *  (lib/site/tools/sheet.ts LICENCE, shown at /tools/soccer-field-diagrams#licence): they carry license + acquireLicensePage. */
+export const DIAGRAM_PICTURE=/^\/learn\/diagrams\/[\w-]+\.png$/;
+export const DIAGRAM_LICENCE_PATH='/tools/soccer-field-diagrams#licence';
 export const COPYRIGHT_NOTICE=`© ${SITE_NAME}. All rights reserved.`;
 export const pictureLd=(src:string,caption?:string)=>{
  const own=OWN_PICTURE.test(src),ext=/\.(png|jpe?g|webp|gif|svg)$/i.exec(src)?.[1].toLowerCase();
  return {'@type':'ImageObject',url:abs(src),contentUrl:abs(src),...(ext?{encodingFormat:ext==='svg'?'image/svg+xml':`image/${ext==='jpg'?'jpeg':ext}`}:{}),
   ...(FULL_SIZE.test(src)?{width:1200,height:630}:{}),...(caption?{caption}:{}),
-  ...(own?{creator:{'@type':'Organization','@id':ORG_ID,name:SITE_NAME},creditText:SITE_NAME,copyrightNotice:COPYRIGHT_NOTICE,copyrightHolder:{'@id':ORG_ID}}:{})};
+  ...(own?{creator:{'@type':'Organization','@id':ORG_ID,name:SITE_NAME},creditText:SITE_NAME,copyrightNotice:COPYRIGHT_NOTICE,copyrightHolder:{'@id':ORG_ID}}:{}),
+  ...(DIAGRAM_PICTURE.test(src)?{license:abs(DIAGRAM_LICENCE_PATH),acquireLicensePage:abs(DIAGRAM_LICENCE_PATH)}:{})};
 };
 /** Who the learning pages are for (seo-extras, Nov 15 2026): kids 7 to 12 and the grown-ups who coach them. */
 export const COACH_AUDIENCE={'@type':'EducationalAudience',educationalRole:'coach',audienceType:'Youth soccer coaches and parents'};
