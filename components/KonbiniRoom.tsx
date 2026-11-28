@@ -14,6 +14,7 @@ import TravelIcon from './TravelIcon';
 import KeepUpCounter from './KeepUpCounter';
 import {readBallRecord,recordStreak,takeShotTip,keepUpTip,cashierShotLine,SHOT_TIP,type BallEvent} from '@/lib/konbini/konbiniBall';
 import styles from './KonbiniRoom.module.css';
+import {withComicQuery} from '@/lib/graphics/comicRoomLook';
 // The coin balance is a read-only HUD display: the island's cream coin card (IslandJobs), not a gold button.
 import jobStyles from './IslandJobs.module.css';
 import {paintJoystick} from '@/lib/town/joystickFeedback';
@@ -131,7 +132,7 @@ function KonbiniInterior({door}:{door:KonbiniDoor}){
   else if(e.type==='drop'){if(e.streak<=0){setStreak(null);return;}const r=recordStreak(e.streak);setBest(r.best);setStreak({n:e.streak,live:false,best:r.newBest&&e.streak>=2,key:nextFxKey()});}
  };
 
- const leave=()=>{if(leavingRef.current)return;setWalkingOut(true);leavingRef.current=true;setTimeout(()=>music.current?.dispose(),420);setOverlay(null);room.current?.clearInput();refreshKonbiniDeparture(door);setLeaving(true);setTimeout(()=>window.location.assign(KONBINI_RETURN_URL),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
+ const leave=()=>{if(leavingRef.current)return;setWalkingOut(true);leavingRef.current=true;setTimeout(()=>music.current?.dispose(),420);setOverlay(null);room.current?.clearInput();refreshKonbiniDeparture(door);setLeaving(true);setTimeout(()=>window.location.assign(withComicQuery(KONBINI_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
  /** Look at a shelf: zoom onto it. The ATM opens its read-out; the register also opens the cashier's slide-out. */
  const look=(p:KonbiniPoi|ShelfId)=>{const id=typeof p==='string'?p:p.id;setMessage('');setSelected(null);
   if(id==='atm'){setOverlay({kind:'atm'});return;}room.current?.zoomToPoi(id);if(id==='counter'){room.current?.greet();setTalking(true);}};

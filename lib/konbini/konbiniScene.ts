@@ -24,6 +24,9 @@ import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
 import {roomArrivalSpread} from '../town/roomArrival';
+import {installComicRoomLook,comicRoomTime} from '../graphics/comicRoomLook';
+import {dressKonbini,konbiniPrintSpec,KONBINI_COMIC_PAINT} from './konbiniComicDress';
+import {kitGeometry,printGeometry,paintShopPrint,SHOP_PRINT_W,SHOP_PRINT_H} from '../town/comicShopInterior';
 
 /** The party friend layer a room hosts (lib/multiplayer/roomParty.ts createRoomParty; docs/multiplayer-rooms-design.md 3.2). The scene
  *  only calls it: nothing here imports multiplayer code, and with no layer (flag off, no party) nothing below runs. */
@@ -59,13 +62,19 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  /** The ball actions (lib/konbini/konbiniBall.ts): strikes, shelf hits, keep-up touches, drops, the ball back at the feet. */
  onBall?:(e:BallEvent)=>void;}={}){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const V:KonbiniVariant=KONBINI_VARIANTS[shop],P=V.palette;
+ const V:KonbiniVariant=KONBINI_VARIANTS[shop];
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
  const tier=tierSettings(),pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
  renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
- const scene=new T.Scene();scene.background=new T.Color(P.sky);
+ // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.
+ const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicTime=comic?comicRoomTime():'day';
+ // Comic look: warmer fitting paints (the shipped greys go flat under the look's lavender shade); the shipped palette is untouched.
+ const P=comic?{...V.palette,...KONBINI_COMIC_PAINT[shop]}:V.palette;
+ // The comic dressing (lib/konbini/konbiniComicDress.ts): props, print, light by time of day. Null without the switch.
+ const comicDress=comic?dressKonbini(V,comicTime):null,CL=comicDress?.light;
+ const scene=new T.Scene();scene.background=new T.Color(CL?.sky??P.sky);if(CL)renderer.toneMappingExposure=CL.exposure;
  const camera=new T.OrthographicCamera(-8,8,6,-6,.1,80);
- scene.add(new T.HemisphereLight(P.hemiSky,P.hemiGround,2.1));const sun=new T.DirectionalLight(P.sun,1.05);sun.position.set(-3,10,6);scene.add(sun);
+ scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight(P.hemiSky,P.hemiGround,2.1));const sun=new T.DirectionalLight(CL?.sun??P.sun,CL?.direct??1.05);sun.position.set(-3,10,6);scene.add(sun);
 
  // ---- Atlas + shared materials ----------------------------------------------------------------------------------------------
  const atlasCanvas=paintKonbiniAtlas(document.createElement('canvas'));const atlas=new T.CanvasTexture(atlasCanvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
@@ -126,13 +135,16 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  const O:Frame={x:0,z:0,yaw:0};
  box(O,0,-.06,0,16.4,.12,12.4,P.grout);
  // Floor tiles: flat quads (2 triangles each instead of a 12-triangle box; their sides were never seen).
- for(let x=-7.5;x<=7.5;x+=1)for(let z=-5.5;z<=5.5;z+=1){const g=new T.PlaneGeometry(.94,.94);g.rotateX(-Math.PI/2);g.translate(x,.015,z);color.set((Math.round(x+z+20)%2)?P.floor:shadeHex(P.floor,-.025));g.setAttribute('color',new T.Float32BufferAttribute([0,1,2,3].flatMap(()=>[color.r,color.g,color.b]),3));boxes.push(g);}
- box(O,0,1.8,-6.1,16.4,3.6,.2,P.wall);box(O,-8.1,1.8,0,.2,3.6,12.4,P.wall);box(O,8.1,1.8,0,.2,3.6,12.4,P.wall);
+ if(!comic)for(let x=-7.5;x<=7.5;x+=1)for(let z=-5.5;z<=5.5;z+=1){const g=new T.PlaneGeometry(.94,.94);g.rotateX(-Math.PI/2);g.translate(x,.015,z);color.set((Math.round(x+z+20)%2)?P.floor:shadeHex(P.floor,-.025));g.setAttribute('color',new T.Float32BufferAttribute([0,1,2,3].flatMap(()=>[color.r,color.g,color.b]),3));boxes.push(g);}
+ // Comic look: the side wall nearest the camera is cut down to a sill (a dollhouse cutaway), so it no longer hides the room.
+ const lowL=comic&&V.camYaw<0,lowR=comic&&V.camYaw>0;
+ box(O,0,1.8,-6.1,16.4,3.6,.2,P.wall);if(lowL)box(O,-8.1,.25,0,.2,.5,12.4,P.wall);else box(O,-8.1,1.8,0,.2,3.6,12.4,P.wall);if(lowR)box(O,8.1,.25,0,.2,.5,12.4,P.wall);else box(O,8.1,1.8,0,.2,3.6,12.4,P.wall);
  // Our brand stripes: teal over yellow over coral, round the three walls near the ceiling.
- for(const [y,h,c] of [[3.42,.14,P.trim],[3.3,.08,P.trim2],[3.22,.06,'#f07a5f']] as const){box(O,0,y,-5.99,16.2,h,.02,c);box(O,-7.99,y,0,.02,h,12.2,c);box(O,7.99,y,0,.02,h,12.2,c);}
+ for(const [y,h,c] of [[3.42,.14,P.trim],[3.3,.08,P.trim2],[3.22,.06,'#f07a5f']] as const){box(O,0,y,-5.99,16.2,h,.02,c);if(!lowL)box(O,-7.99,y,0,.02,h,12.2,c);if(!lowR)box(O,7.99,y,0,.02,h,12.2,c);}
  box(O,0,.08,-5.98,16.2,.16,.02,shadeHex(P.wall,-.12));box(O,-7.98,.08,0,.02,.16,12.2,shadeHex(P.wall,-.12));box(O,7.98,.08,0,.02,.16,12.2,shadeHex(P.wall,-.12));
  // Front: low sill + posts either side of the sliding doors (the camera looks in through the glass front).
  const doorL=V.doorX-1.15,doorR=V.doorX+1.15;
+ if(comicDress)for(const o of comicDress.obstacles)obstacles.push({...o,fi:-1});
  box(O,(-8.1+doorL)/2,.25,6.05,doorL+8.1,.5,.18,P.wall);box(O,(doorR+8.1)/2,.25,6.05,8.1-doorR,.5,.18,P.wall);
  obstacles.push({minX:-9,maxX:doorL,minZ:5.62,maxZ:7,fi:-1},{minX:doorR,maxX:9,minZ:5.62,maxZ:7,fi:-1});
  for(const px of [-8,-4,doorL,doorR,4.5,8])box(O,px,.55,6.05,.12,1.1,.14,'#c9d2d0');
@@ -184,7 +196,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
     if(wood)for(let i=0;i<Math.floor(len/.25);i++)box(f,-hl+.12+i*.25,.5,.41,.07,.9,.03,i%2?wood:shadeHex(wood,-.1));
     else{box(f,0,.72,.41,len,.08,.02,P.trim2);}
     // register, card-pay pad and a small pack display
-    box(f,.3,1.2,-.1,.5,.28,.4,'#3a4a48');box(f,.3,1.47,-.05,.42,.26,.05,'#9fe0d6');box(f,.85,1.12,.15,.2,.12,.26,'#50605e');
+    if(!comic){box(f,.3,1.2,-.1,.5,.28,.4,'#3a4a48');box(f,.3,1.47,-.05,.42,.26,.05,'#9fe0d6');}box(f,.85,1.12,.15,.2,.12,.26,'#50605e');
     // Island stamp book (Nov 24 2026): the cashier's ink pad and rubber stamp beside the register (the stamp's own orange ink).
     box(f,-.36,1.075,.22,.17,.03,.12,'#2c2a28');box(f,-.36,1.093,.22,.135,.008,.09,'#d06a1e');
     box(f,-.6,1.068,.2,.09,.016,.09,'#d06a1e');box(f,-.6,1.1,.2,.1,.05,.1,'#3a3a3a');box(f,-.6,1.16,.2,.035,.075,.035,'#a57f57');box(f,-.6,1.215,.2,.065,.04,.065,'#d9483a');
@@ -226,9 +238,10 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
    case 'plant':{box(f,0,.25,0,.5,.5,.5,'#c98a5a');print(f,cell(DECOR.plant),0,.95,0,1.1,1.1);print(f,cell(DECOR.plant),0,.95,0,1.1,1.1,Math.PI/2);block(f,.3,.3);break;}
    case 'poster':print(f,POSTER_RECTS[fx.poster??0],0,fx.y??2.2,.03,.8,1.2);break;
    case 'sign':print(f,shop==='cay'?CAY_SIGN_RECT:SIGN_RECT,0,fx.y??3,.05,4.2,.52);break;
-   case 'mat':box(f,0,.012,0,2.2,.02,1.1,'#2d5a55');box(f,0,.024,0,1.9,.01,.12,P.trim2);break;
+   case 'mat':if(comic)break;box(f,0,.012,0,2.2,.02,1.1,'#2d5a55');box(f,0,.024,0,1.9,.01,.12,P.trim2);break;
   }
  }
+ let dressStats:{triangles:number;kits:number}|null=null;
  // One mesh each: static boxes, glass, prints.
  // Where each part landed in the merged mesh (vertex ranges), so a tapped product's own triangles can be hidden while its one
  // lifted copy (liftMesh) hops: the product must show ONCE (user, Sep 30 2026: "it jumps and there's two of them").
@@ -259,10 +272,19 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
   const k=.14*Math.exp(-w.age*6)*Math.sin(w.age*34),a=staticPos.array as Float32Array,sv=w.saved,off=w.from*3;
   for(const p of w.parts)for(let i=p.from;i<p.from+p.n;i++){const j=i*3,h=Math.max(0,sv[j-off+1]-p.baseY)*k;a[j]=sv[j-off]+w.dx*h;a[j+2]=sv[j-off+2]+w.dz*h;}
   staticPos.clearUpdateRanges();staticPos.addUpdateRange(off,sv.length);staticPos.needsUpdate=true;}
- const glassMesh=new T.Mesh(mergeGeometries(glass.map(g=>{g.deleteAttribute('uv');return g;}),false)!,glassMat);glassMesh.renderOrder=2;scene.add(glassMesh);
+ const glassMesh=new T.Mesh(mergeGeometries([...glass.map(g=>{g.deleteAttribute('uv');return comic?g.toNonIndexed():g;}),...(comicDress?.dress.glass?[comicDress.dress.glass.geometry]:[])],false)!,glassMat);glassMesh.renderOrder=2;scene.add(glassMesh);
  const printMesh=new T.Mesh(mergeGeometries(prints,false)!,printMat);printMesh.name='konbini-prints';scene.add(printMesh);
  for(const g of [...boxes,...glass,...prints])g.dispose();
  staticMesh.matrixAutoUpdate=glassMesh.matrixAutoUpdate=printMesh.matrixAutoUpdate=false;
+ // Comic dressing: at most four more draws (lit props, unlit glow, additive light pools, one 512 px print atlas), all merged.
+ let shopPrint:T.CanvasTexture|null=null;
+ if(comicDress){const d=comicDress.dress,add=(g:T.BufferGeometry,mat:T.Material,name:string,order=0)=>{const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;mesh.renderOrder=order;scene.add(mesh);return mesh;};
+  if(d.body)add(kitGeometry(d.body),staticMat,'konbini-dress');
+  if(d.glow)add(kitGeometry(d.glow),new T.MeshBasicMaterial({vertexColors:true}),'konbini-glow');
+  if(d.pool)add(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'konbini-pools',1);
+  const pg=printGeometry(d.prints,SHOP_PRINT_W,SHOP_PRINT_H);
+  if(pg){shopPrint=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),konbiniPrintSpec(shop,CASHIERS[shop].name)));shopPrint.colorSpace=T.SRGBColorSpace;shopPrint.anisotropy=2;add(pg,new T.MeshBasicMaterial({map:shopPrint,alphaTest:.45,side:T.DoubleSide}),'konbini-shop-print');}
+  dressStats={triangles:d.triangles,kits:d.kits};}
 
  // ---- Characters --------------------------------------------------------------------------------------------------------
  const shadowGeo=new T.CircleGeometry(1,24),shadowMat=new T.MeshBasicMaterial({color:'#20403c',transparent:true,opacity:.2,depthWrite:false});
@@ -543,9 +565,9 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
   debugShotSpots(){const out:{fi:number;x:number;z:number;yaw:number}[]=[];for(const o of obstacles){if(o.fi<0||!bayProducts.get(o.fi)?.length)continue;const cx=(o.minX+o.maxX)/2,cz=(o.minZ+o.maxZ)/2;
    for(const [px,pz] of [[cx,o.maxZ+.9],[cx,o.minZ-.9],[o.maxX+.9,cz],[o.minX-.9,cz]] as const)if(!blocked(px,pz,.35)){out.push({fi:o.fi,x:px,z:pz,yaw:Math.atan2(cx-px,cz-pz)});break;}}return out;},
   debugPlace(px:number,pz:number,a:number){if(leaving)return;x=px;z=pz;yaw=a;vx=vz=0;target=null;route=[];arrivePoi=null;wake();},
-  get state(){return {shop,x,z,yaw,ball:{x:ball.position.x,y:ball.position.y,z:ball.position.z,visible:ball.visible,moving:ballMoving||kb.moving,style:custom.ball},action:{mode:kb.state.mode,charge:kb.state.charge,streak:kb.state.streak,shots:kb.state.shots,hits:kb.state.hits,vx:kb.state.vx,vz:kb.state.vz,vy:kb.state.vy,held:shotHeldAt!==null,free:ballFree()},wobble:wobble?.fi??null,wobbles,zoom:zoomView(),zooming:!!zoom,slots:slots.length,highlight:highlight?.slot.key??null,near:near?.id??null,leaving,doorOpen,eating:!!eat,sleeping:frame===0,draws,frames,render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},pixelRatio:renderer.getPixelRatio(),frameMs:frameMs(),pois:pois.map(p=>p.id),remoteOnly,remoteFrames,emoteNear,party:friends?{shown:friends.shown??0,rigs:friends.rigs??null,meRing:friends.meRing,friends:friends.debugFriends?.()??[]}:null,emote:emote?.kind??-1};},
+  get state(){return {shop,x,z,yaw,ball:{x:ball.position.x,y:ball.position.y,z:ball.position.z,visible:ball.visible,moving:ballMoving||kb.moving,style:custom.ball},action:{mode:kb.state.mode,charge:kb.state.charge,streak:kb.state.streak,shots:kb.state.shots,hits:kb.state.hits,vx:kb.state.vx,vz:kb.state.vz,vy:kb.state.vy,held:shotHeldAt!==null,free:ballFree()},wobble:wobble?.fi??null,wobbles,zoom:zoomView(),zooming:!!zoom,slots:slots.length,highlight:highlight?.slot.key??null,near:near?.id??null,leaving,doorOpen,eating:!!eat,sleeping:frame===0,draws,frames,comic:comic?{pass:roomLook!.pass,time:comicTime,dress:dressStats}:null,render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},pixelRatio:renderer.getPixelRatio(),frameMs:frameMs(),pois:pois.map(p=>p.id),remoteOnly,remoteFrames,emoteNear,party:friends?{shown:friends.shown??0,rigs:friends.rigs??null,meRing:friends.meRing,friends:friends.debugFriends?.()??[]}:null,emote:emote?.kind??-1};},
   dispose(){disposed=true;cancelAnimationFrame(frame);frame=0;friends=null;bubbles?.dispose();bubbles=null;observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);
-   sound.dispose();pack?.dispose();player.dispose();cashier.dispose();ballLook.dispose();ballPatches.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());products.dispose();atlas.dispose();renderer.dispose();renderer.forceContextLoss();},
+   roomLook?.dispose();shopPrint?.dispose();sound.dispose();pack?.dispose();player.dispose();cashier.dispose();ballLook.dispose();ballPatches.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());products.dispose();atlas.dispose();renderer.dispose();renderer.forceContextLoss();},
  };
 }
 export type KonbiniScene=ReturnType<typeof createKonbiniScene>;

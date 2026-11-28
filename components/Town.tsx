@@ -1,4 +1,5 @@
 'use client';
+import {withComicQuery} from '@/lib/graphics/comicRoomLook';
 import {createDailyPlay,dailyPlayCounts} from '@/lib/town/dailyPlay';
 import {countProbeAllowed,debugMoveHooksAllowed} from '@/lib/dev/debugHooks';
 import {grantDailyPlayCoins} from '@/lib/arcade/arcadeWallet';
@@ -347,7 +348,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // The Enter tap's click (onClickCapture → ui('click')) is still sounding when this runs: disposing the island sound here closed
   // its context mid-click, so the Konbini/Arcade Enter was silent (user, Oct 1 2026). Stop the loops now; dispose as the page changes.
   const leaveIslandSound=()=>{const s=soundRef.current;s?.truck(0,false);s?.move('walk',0,false);return ()=>s?.dispose();};
-  useEffect(()=>{if(!konbiniDoor)return;saveKonbiniDeparture(konbiniDoor,rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(konbiniUrl(konbiniDoor));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[konbiniDoor]);
+  useEffect(()=>{if(!konbiniDoor)return;saveKonbiniDeparture(konbiniDoor,rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(konbiniUrl(konbiniDoor)));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[konbiniDoor]);
   const saveArcadeDeparture=useRef<()=>void>(()=>{});
   // A document boundary aborts island loading and releases its complete runtime.
   useEffect(()=>{if(!arcadeOpen)return;saveArcadeDeparture.current();musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign('/arcade'+arcadeQueryRef.current);},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[arcadeOpen]);
