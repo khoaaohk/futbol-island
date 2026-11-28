@@ -462,6 +462,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    return out;},
   /** Debug / gfx views only (window.__fi2.trains.cluster = s): all three trains pinned close together at track s; NaN = the timetable. */
   cluster:NaN,
+  /** Debug / gfx views only: the pinned trains' speed (m/s; the trestle rattle shots step `cluster` by speed × frame time). */clusterV:0,
   /** When the priming frame was drawn (performance.now(); NaN until then). */
   primedAt:NaN,
   /** Town's warm-up: show everything for one compileAsync (programs ready before a train is first seen), then hide again. */
@@ -483,7 +484,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    const cluster=Number.isFinite(api.cluster),night=MACHINE_NIGHT.value as number;
    // ---- trains near the camera are simulated (people, catch-up); the rest are exactly where the timetable says
    for(let i=0;i<TRAIN_COUNT;i++){const st=states[i];
-    if(cluster){trainAt(0,now,st);st.s=wrapS(api.cluster+i*(TRAIN_LENGTH+14));st.v=0;st.at=-1;st.doors=0;runner.t[i]=trainPhase(i,now);continue;}
+    if(cluster){trainAt(0,now,st);st.s=wrapS(api.cluster+i*(TRAIN_LENGTH+14));st.v=api.clusterV;st.at=-1;st.doors=0;runner.t[i]=trainPhase(i,now);continue;}
     scheduleAt(trainPhase(i,now)-runner.behind(i),st);trackAt(st.s-TRAIN_LENGTH/2,pc);const d=Math.hypot(pc.x-cam.x,pc.z-cam.z);// where it is on THIS screen
     if(d>SIM_RANGE&&!(runner.behind(i)>0&&d<HIDE_RANGE)){runner.reset(i);runner.t[i]=trainPhase(i,now);noted[i]=0;wasBlocked[i]=0;warned[i]=0;continue;}
     // Never held for people (owner, Nov 24 2026): the runner only keeps the local door hold for a boarder (paid back by its catch-up).

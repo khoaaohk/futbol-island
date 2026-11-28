@@ -13,15 +13,15 @@
 //  - Phase: everything is a function of distance along the track (s), so it is deterministic, the same for every viewer (the train's
 //    s is the shared timetable's), and each bogie / car is out of step with its neighbours (car pitch 12.4 m is not a multiple of the
 //    10.7 m rail; bogie centres 9 m apart).
-//  - Size: scaled by speed (0 at a stop, full from RATTLE.vFull m/s); at most RATTLE.bounce m of dip (1.2 cm) and ~0.5° of roll.
+//  - Size: scaled by speed (0 at a stop, full from RATTLE.vFull m/s); at most RATTLE.bounce m of dip (1.8 cm) and ~0.5° of roll.
 //    Reduced motion or static ambience (the heat governor's still flag): a third of the body rattle and NO camera shake.
 //  - Riders' camera (trainRide.ts, the views from inside the car only: seat, inside, driver): RATTLE.camT of the body's bounce at the
-//    eye (≤ ~4 mm) and RATTLE.camR of its roll (≤ ~0.1°). The outside / overview views never shake.
+//    eye (≤ ~6 mm) and RATTLE.camR of its roll (≤ ~0.1°). The outside / overview views never shake.
 // Cost: a few sin / exp per car per frame, a precomputed table (one float a track row); no meshes, materials or draw calls.
 import {TRACK,TRACK_DS,TrackKind,wrapS} from './trainTrack';
 import {CAR_LENGTH,CAR_GAP} from './trainSchedule';
 
-export const RATTLE={joint:10.7,axle:1.05,bogie:4.5,bounce:.012,roll:.0052,sway:.0035,swayLen:19,vFull:10,hz:4,damp:14,ease:CAR_LENGTH,quiet:1/3,camT:.35,camR:.25} as const;
+export const RATTLE={joint:10.7,axle:1.05,bogie:4.5,bounce:.018,roll:.0052,sway:.0035,swayLen:19,vFull:10,hz:4,damp:14,ease:CAR_LENGTH,quiet:1/3,camT:.35,camR:.25} as const;
 
 /** The body's rattle in the car's own frame: dy (m, at the car centre; + up), slope (dy per m along the car's +z: the pitch) and
  *  roll (rad about its long axis). */

@@ -1,7 +1,7 @@
 // The Island Line rattles a little on the trestle (Nov 28 2026, owner 290). Run: node tests/train-bridge-rattle.cjs
 //  1. the bridge factor (lib/town/trainRattle.ts, from the line's own row kinds): 0 on land / tunnel / sea wall, 1 well inside every
 //     trestle span, a smooth ramp (no step, monotone) over about a car length at each bridge head
-//  2. the rattle: 0 at a stop and off the bridge; bounded at full speed (≤ 1.2 cm dip, ≤ ~2 mm lift, ≤ 0.5° roll, tiny pitch);
+//  2. the rattle: 0 at a stop and off the bridge; bounded at full speed (≤ 1.8 cm dip, ≤ ~3 mm lift, ≤ 0.5° roll, tiny pitch);
 //     reduced motion / still is a third; neighbouring cars (and a car's two bogies) out of step; the camera term ≤ 5 mm / 0.12° and
 //     gone with reduced motion
 //  3. the real trains (the island world in Node): with a train at speed on the trestle, the drawn car matrices move with the rattle
@@ -36,11 +36,11 @@ assert(best>R.RATTLE.ease+R.RATTLE.bogie,`a span longer than a car (${best})`);
   R.carRattle(tab,s,V,1,r);minDy=Math.min(minDy,r.dy);maxDy=Math.max(maxDy,r.dy);maxRoll=Math.max(maxRoll,Math.abs(r.roll));maxSlope=Math.max(maxSlope,Math.abs(r.slope));if(Math.abs(r.dy)>.003)moved++;
   A.push(r.dy);R.carRattle(tab,s-(S.CAR_LENGTH+S.CAR_GAP),V,1,rq);B.push(rq.dy);
   const yA=r.dy+r.slope*R.RATTLE.bogie,yB=r.dy-r.slope*R.RATTLE.bogie;bA.push(yA);bB.push(yB);
-  assert(yA>-R.RATTLE.bounce-1e-6&&yA<.0025&&yB<.0025,`a wheel never lifts more than a hair (${(Math.max(yA,yB)*1000).toFixed(1)} mm)`);
+  assert(yA>-R.RATTLE.bounce-1e-6&&yA<.0035&&yB<.0035,`a wheel never lifts more than a hair (${(Math.max(yA,yB)*1000).toFixed(1)} mm)`);
   R.carRattle(tab,s,V,R.RATTLE.quiet,rq);assert(Math.abs(rq.dy-r.dy/3)<1e-9&&Math.abs(rq.roll-r.roll/3)<1e-9,'reduced / still: a third');
-  R.cameraShake(r,3,false,cs);assert(Math.abs(cs.dy)<=.005&&Math.abs(cs.roll)<=.0021,`camera: a few mm, ~0.1° (${cs.dy}, ${cs.roll})`);
+  R.cameraShake(r,3,false,cs);assert(Math.abs(cs.dy)<=.0065&&Math.abs(cs.roll)<=.0021,`camera: a few mm, ~0.1° (${cs.dy}, ${cs.roll})`);
   R.cameraShake(rq,3,true,cs);assert(cs.dy===0&&cs.roll===0,'reduced motion: no camera shake');}
- assert(minDy<-.008&&minDy>=-R.RATTLE.bounce-1e-6,`dip 0.8 … 1.2 cm (${(minDy*100).toFixed(2)} cm)`);assert(maxDy<.0025,`rebound ≤ 2.5 mm (${(maxDy*1000).toFixed(1)})`);
+ assert(minDy<-.012&&minDy>=-R.RATTLE.bounce-1e-6,`dip 1.2 … 1.8 cm (${(minDy*100).toFixed(2)} cm)`);assert(maxDy<.0035,`rebound ≤ 3.5 mm (${(maxDy*1000).toFixed(1)})`);
  assert(maxRoll>.003&&maxRoll<=.0088,`roll ≤ 0.5° (${(maxRoll*180/Math.PI).toFixed(2)}°)`);assert(maxSlope<.003,`pitch ≤ 0.17° (${maxSlope})`);assert(moved>200,'it does rattle');
  const corr=(x,y)=>{const mx=x.reduce((a,b)=>a+b)/x.length,my=y.reduce((a,b)=>a+b)/y.length;let sxy=0,sx=0,sy=0;for(let i=0;i<x.length;i++){sxy+=(x[i]-mx)*(y[i]-my);sx+=(x[i]-mx)**2;sy+=(y[i]-my)**2;}return sxy/Math.sqrt(sx*sy);};
  const cc=corr(A,B),cb=corr(bA,bB);assert(cc<.6,`neighbouring cars out of step (r ${cc.toFixed(2)})`);assert(cb<.6,`a car's two bogies out of step (r ${cb.toFixed(2)})`);
