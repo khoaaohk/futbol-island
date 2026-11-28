@@ -49,7 +49,14 @@ export type PlazaKitName=keyof typeof PLAZA_KITS;
 export type PlazaRow=readonly [kit:PlazaKitName,x:number,z:number,yaw?:number,a?:number,b?:number];
 /** A hung line between two points y m above the floor: pennants ('bunting') or bulbs ('bulbs'); set = club colour set / 0 warm, 1 coloured bulbs. */
 export type PlazaLine=readonly [kind:'bunting'|'bulbs',x0:number,z0:number,x1:number,z1:number,y:number,set?:number];
+/** Density tiers: a row is built when its kit's tier <= the place's `density` (0 = bare, 1 = everything). The core of a place
+ *  (ground, centrepiece, lamps, trees, kiosk, kick wall, clock) comes first; small scattered things last. Heat: tune one number. */
+export const PLAZA_TIER:Record<PlazaKitName,number>={border:.15,emblem:.15,roundel:.15,kickCorner:.15,fountain:.15,lamp:.15,kiosk:.15,kickWall:.15,clock:.15,tree:.15,
+ curvedBench:.4,cafe:.4,pillar:.4,scorePost:.4,bed:.4,pole:.4,bikes:.6,busker:.6,board:.6,bench:.6,bin:.6,pot:.6,hopscotch:.6,tactics:.6,pigeons:.8,drain:.8};
+export const PLAZA_LINES_TIER=.4,PLAZA_TILES_TIER=.5;
 export type PlazaDef={id:string;
+ /** 0..1, see PLAZA_TIER (dev: `&plaza=<n>` overrides it for every plaza) */
+ density:number;
  /** the paved rectangle (centre, size) and its top */
  x:number;z:number;w:number;d:number;floor:number;
  /** inset slab tiles: the paving's own grid (centre, size, cell); cells within `clear` m of a `bare` spot stay bare */
@@ -72,12 +79,12 @@ export const PLAZA_WORDS={
 } as const;
 
 /** Town Square (the civic square between the four towns: paving x 58..112, z -50..-20; Konbini and Arcade on its north side). */
-export const TOWN_SQUARE:PlazaDef={id:'town-square',x:85,z:-35,w:54,d:30,floor:.058,
- tiles:{x:84.5,z:-35,w:51,d:30,cell:3,bare:[[82.5,-36,7.6],[95,-35,2.6],[62.2,-23,4.6]]},
+export const TOWN_SQUARE:PlazaDef={id:'town-square',density:1,x:85,z:-35,w:54,d:30,floor:.058,
+ tiles:{x:84.5,z:-35,w:51,d:30,cell:3,bare:[[82.5,-36,7.6],[95,-35,2.6],[63.5,-23,4.6]]},
  rows:[
   // ground
   ['border',85,-35,0,54,30],['emblem',82.5,-36,0,6.4,3.05],['roundel',95,-35,0,1.7],['drain',67.5,-29.5],['drain',100.5,-38.5],['drain',106.5,-23.6],['drain',89.5,-47.4],['drain',74.5,-44.5],
-  ['hopscotch',100.2,-30.4,P/2],['tactics',81.4,-25.6,.15],['kickCorner',62.2,-20.75,P,4,2.2],
+  ['hopscotch',100.2,-30.4,P/2],['tactics',81.4,-25.6,.15],['kickCorner',63.5,-20.75,P,4,2.2],
   // the First Touch Fountain, three curved benches facing it
   ['fountain',82.5,-36,0],['curvedBench',82.5,-36,P,4.9,.8],['curvedBench',82.5,-36,.3*P,4.9,.8],['curvedBench',82.5,-36,-.3*P,4.9,.8],
   ['lamp',77.3,-41.2,P/2,0,0],['lamp',87.7,-41.2,P/2,0,1],['lamp',77.3,-30.8,P/2,0,1],['lamp',87.7,-30.8,P/2,0,0],
@@ -86,17 +93,17 @@ export const TOWN_SQUARE:PlazaDef={id:'town-square',x:85,z:-35,w:54,d:30,floor:.
   ['kiosk',63.2,-41,P/2],['cafe',67.7,-39.3,0,1],['cafe',68.5,-43,0,0],['cafe',71.3,-41.1,0,1],['pole',72.7,-38.5],['pole',72.7,-44.1],
   ['board',66.3,-37.8,P/2,0],['bin',65.4,-44.9,0,2,1],['pot',64.7,-39.1,0,4,0],['pot',64.7,-42.9,0,1,2],['pigeons',69.8,-37.4,0,4,.7],['tree',59.8,-38.7,0,5.6,2],
   // the Kick Wall corner
-  ['kickWall',62.2,-20.55,P],['scorePost',66,-21.6,P],['board',58.9,-22.3,P/2,1],
+  ['kickWall',63.5,-20.55,P],['scorePost',67.4,-21.7,P],['board',59.9,-26.4,P/2,1],
   // south side: the Kick-Off Clock by the entrance, beds, a bench
   ['clock',98.7,-22.4,0],['bed',86,-21.15,0,9,1.2],['bed',108.6,-21.15,0,5,1.2],['bench',87.6,-22.7,P,2,1],['bin',90.6,-22.7,0,1,0],['tree',91.9,-25.3,0,5.2,1],['pigeons',100.4,-24.2,0,5,1],
   // north side: notice pillar, busker, bikes, arcade pots
   ['pillar',91,-44.6,.2],['busker',96.6,-41.2,0],['board',94.8,-40.5,.25,2],['tree',97.6,-44.3,0,5.8,0],['bench',98,-47.2,0,0,2],['bin',106.3,-46.4,0,0,2],
   ['bikes',80.3,-48.2,0,3],['pot',101.2,-51.6,0,5,2],['pot',104.8,-51.6,0,5,0],
   // east side
-  ['tree',104.6,-30.9,0,5.4,2],['bed',111.3,-40.6,P/2,3.6,1.1],['bed',58.75,-30.9,P/2,3,1.1],
+  ['tree',104.6,-30.9,0,5.4,2],['bench',104.7,-32.3,0,2,0],['lamp',100.6,-27.6,0,1,2],['lamp',109.7,-42.2,P/2,2,3],['pot',111.2,-32.3,0,2,1],['pot',110.4,-31.9,0,0,3],['pigeons',106.5,-41.6,0,3,.6],['bed',111.3,-40.6,P/2,3.6,1.1],['bed',58.75,-30.9,P/2,3,1.1],
  ],
  lines:[['bunting',77.3,-41.2,87.7,-41.2,3.26,0],['bunting',77.3,-30.8,87.7,-30.8,3.26,1],['bulbs',77.3,-41.2,77.3,-30.8,3.26,0],['bulbs',87.7,-41.2,87.7,-30.8,3.26,0],
-  ['bulbs',64.5,-39.9,72.7,-38.5,3.0,1],['bulbs',72.7,-38.5,72.7,-44.1,3.1,1],['bulbs',72.7,-44.1,64.5,-42.1,3.1,1],['bunting',59.3,-20.55,65.1,-20.55,2.95,2]],
+  ['bulbs',64.5,-39.9,72.7,-38.5,3.0,1],['bulbs',72.7,-38.5,72.7,-44.1,3.1,1],['bulbs',72.7,-44.1,64.5,-42.1,3.1,1],['bunting',60.6,-20.55,66.4,-20.55,2.95,2]],
  glow:[[103,2.4,-51.8,4.6,0],[71,2.4,-51.6,3.6,0]],
 };
 export const COMIC_PLAZAS:readonly PlazaDef[]=[TOWN_SQUARE];
@@ -128,7 +135,7 @@ export function drawPlazaSigns(ctx:CanvasRenderingContext2D){const A=Z.PLAZA_ATL
 export const plazaProp=(row:PlazaRow):Prop=>{const [kit,x,z,,a,b]=row;return PLAZA_KITS[kit](seedAt(x,z),a,b);};
 
 /** Dress one plaza from its definition. Returns the counts (tests, the cost table). */
-export function dressPlaza(t:BeachTools,d:PlazaDef,sign:{material:T.Material}|null){const quads:T.BufferGeometry[]=[];let triangles=0,pieces=0,solids=0,spots=0;
+export function dressPlaza(t:BeachTools,d:PlazaDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[];let triangles=0,pieces=0,solids=0,spots=0;
  const place=(k:Kit,x:number,y:number,z:number,ry=0)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;triangles+=k.triangles;pieces++;return m;};
  const drop=(p:Prop,x:number,y:number,z:number,yaw:number)=>{const c=Math.cos(yaw),s=Math.sin(yaw),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
   place(p.body,x,y,z,yaw);if(p.glow)t.lit(place(p.glow,x,y,z,yaw),1+DUSK_LIT,p.warm??false);
@@ -137,17 +144,19 @@ export function dressPlaza(t:BeachTools,d:PlazaDef,sign:{material:T.Material}|nu
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=Z.PLAZA_ATLAS[q.r],A=Z.PLAZA_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- if(d.tiles){const g=d.tiles;place(Z.slabTiles(seedAt(g.x,g.z),g.w,g.d,g.cell,.008,(lx,lz)=>g.bare.some(([bx,bz,r])=>Math.hypot(g.x+lx-bx,g.z+lz-bz)<r)),g.x,d.floor,g.z);}
- for(const row of d.rows)drop(plazaProp(row),row[1],d.floor,row[2],row[3]??0);
- for(const [kind,x0,z0,x1,z1,y,set=0] of d.lines??[]){const to=[x1-x0,0,z1-z0] as const,s=seedAt(x0+x1,z0+z1);drop(kind==='bunting'?Z.buntingLine(s,to,.42,set):Z.bulbString(s,to,.38,y,set===0),x0,d.floor+y,z0,0);}
- for(const [x,y,z,r,halo=0] of d.glow??[]){glowSpot(x,y,z,d.floor+.03,r,halo);spots++;}
+ if(d.tiles&&density>=PLAZA_TILES_TIER){const g=d.tiles;place(Z.slabTiles(seedAt(g.x,g.z),g.w,g.d,g.cell,.008,(lx,lz)=>g.bare.some(([bx,bz,r])=>Math.hypot(g.x+lx-bx,g.z+lz-bz)<r)),g.x,d.floor,g.z);}
+ let rows=0;for(const row of d.rows)if(PLAZA_TIER[row[0]]<=density){rows++;drop(plazaProp(row),row[1],d.floor,row[2],row[3]??0);}
+ if(density>=PLAZA_LINES_TIER)for(const [kind,x0,z0,x1,z1,y,set=0] of d.lines??[]){const to=[x1-x0,0,z1-z0] as const,s=seedAt(x0+x1,z0+z1);drop(kind==='bunting'?Z.buntingLine(s,to,.42,set):Z.bulbString(s,to,.38,y,set===0),x0,d.floor+y,z0,0);}
+ if(density>0)for(const [x,y,z,r,halo=0] of d.glow??[]){glowSpot(x,y,z,d.floor+.03,r,halo);spots++;}
  let signs:T.Mesh|null=null;
  if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-plaza-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
- return {id:d.id,rows:d.rows.length,pieces,triangles,solids,spots,quads:quads.length,signs};}
+ return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
 
 /** Every plaza (world.ts, comic look only). One atlas texture and one material for all the lettering. */
 export function dressPlazasComic(t:BeachTools){let sign:{material:T.Material}|null=null;
+ let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('plaza');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
+ if(density===0)return [];
  if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=Z.PLAZA_ATLAS.w;canvas.height=Z.PLAZA_ATLAS.h;const ctx=canvas.getContext('2d');
   if(ctx){drawPlazaSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-plaza-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
- return COMIC_PLAZAS.map(d=>dressPlaza(t,d,sign));}
+ return COMIC_PLAZAS.map(d=>dressPlaza(t,d,sign,density??d.density));}

@@ -251,6 +251,40 @@ Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). 
 - Traps: keep rows on land by the island's own test (`onCay` / `onIsland`): the drawn waterline on the cay is ~2 m outside `CAY_SHORE`, so
   a prop can look dry and still be "in the sea" for the game. The cafe's butterfly garden fills x 689.6 to 697.6, z -98.2 to -85.4.
 
+### Plaza and street-furniture kit (`lib/town/comicPlaza.ts`; placed by data with `lib/town/comicPlazaDress.ts`)
+Same contract as the other kits (one `put`, painted, seeded, 0 draw calls). A plaza prop is a `PlazaProp`: `body` kit and, when it has
+them, a lit kit (`glow`, marked `1+DUSK_LIT`), `spots` (glow spots), `signs` (lettering quads: regions of the ONE plaza atlas) and
+`solid` (colliders), all in the prop's own frame; `dressPlaza` turns them with the row's yaw. tris from `node tests/comic-plaza.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `fountain` (`firstTouchFountain`) | the First Touch Fountain: a golden boot cushioning a ball on a stepped plinth, five ball spouts with water arcs, a scarf-tiled basin (2 paint sets), a lectern with the name plaque | 1,700 |
+| `curvedBench(seed,radius,arc)` | slatted bench on a circle (origin = the circle's centre, faces it); 5 paints | 672 |
+| `kiosk` (`newsKiosk`) | "The Back Page": lit hatch with magazine shelves, counter, striped awning, name fascia, stepped roof with a ball finial, side racks, postcard spinner, crate of balls; 2 paint sets | 2,536 |
+| `cafe` (`cafeSet(seed,shade)`) | shared round table + setting + 2 or 3 bistro chairs, parasol or not | 1,260 to 1,600 |
+| `bikes` (`bikeRack(seed,n)`) | iron hoops and n bicycles (7 paints, basket / ball / carrier) | 1,640 to 1,740 (3 bikes) |
+| `tree` (`treePit(seed,h,flags)`) | `shadeTree` + a square iron grate with a slotted ring + a hooped guard in a club paint; flags 1 ball, 2 blossom | 1,036 |
+| `lamp` (`plazaLamp(seed,kind,set)`) | twin-arm lamp (globe / swan / lantern heads), ball collar, club banner, hanging flower basket; lit glass + one glow spot with a halo; 5 club sets | 750 to 830 |
+| `pole` (`bulbPole`), lines `bulbs` / `bunting` (`bulbString`, `buntingLine`) | striped pole; a cord of bulbs (lit, a glow spot every third bulb; warm or coloured); a cord of two-sided pennants in club colours | 248; 636 / 100 per 10 m |
+| `clock` (`clockPost`) | the Kick-Off Clock: two faces set to three o'clock, ticks, scroll brackets, ball finial, name plate | 1,096 |
+| `pillar` (`noticePillar`) | eight-sided notice pillar: four match posters (lettering) and painted bills, stepped cap | 304 |
+| `board` (`standBoard(seed,region)`) | standing sign, lettering on both faces (three boards in the atlas) | 152 |
+| `kickWall`, `scorePost` (`keepyUppyPost`), `kickCorner` | a wall with a painted goal, net, "top bins" targets and a bean keeper; mural on the back; the keepy-uppy record board with a ball on a cord; the goal area, penalty spot and keepy-uppy circle painted on the ground | 584, 188, 70 |
+| `busker` (`buskerSpot`) | rug, stool, guitar, open case with coins, amp, hat | 656 |
+| `pigeons(seed,n,r)` | static cluster; 3 poses x 5 plumages | 84 a bird |
+| `bed` (`flowerBed(seed,w,d)`) | kerb stones, soil, leaf-shaped plantings (`plantOn`), a marker stake | 1,250 to 1,370 (6 m) |
+| ground: `border` (`plazaBorder`), tiles (`slabTiles`), `emblem` (`ballEmblem`), `roundel`, `drain`, `hopscotch`, `tactics` | scarf border with corner balls; inset slab tiles in three tones with patched and cracked slabs (the paving's own joints show in the gaps); our football emblem (rim, rays, pentagons); small inlaid ball; drain covers; chalk drawings. All merged flat geometry 8 to 30 mm above the paving (no transparent quads) | 504, 400 to 570, 264, 68, 12 to 39, 142, 120 |
+| shared rows: `pot`, `bench`, `bin` | `planter`, `streetBench`, `streetBin` from comicProps | see above |
+- A place is a `PlazaDef`: `rows` of `[kit, x, z, yaw, a, b]`, `lines` (`['bunting'|'bulbs', x0, z0, x1, z1, y, set]`), `tiles` (the paving grid and the
+  spots to leave bare), `glow` (shop-front glow spots) and ONE `density` number (0 to 1). A row is built when `PLAZA_TIER[kit] <= density`:
+  .15 the core (ground, centrepiece, lamps, trees, kiosk, kick wall, clock), .4 benches / cafe / beds / pillar / lines, .5 slab tiles,
+  .6 bikes / busker / boards / bins / pots / chalk, .8 pigeons and drains. Heat tuning is that one number; `&plaza=<n>` overrides it (dev; 0 = bare).
+- Lettering: ONE 1024 x 512 atlas and material for every plaza (`PLAZA_ATLAS`, `drawPlazaSigns`, wording in `PLAZA_WORDS`), one signs mesh a
+  plaza: +1 draw call, +1 texture. Our own names; the signs teach ("Play to the whistle!", "Head up before you pass", Law 11 poster).
+- Dressed so far: "Town Square" (by the Arcade and the Konbini; 61 rows, 8 lines, 38.8k triangles at density 1). The square's own benches,
+  tables, planters, lamps and vending machines are untouched (sitters, jobs and kicks use them). `tests/comic-plaza.cjs` keeps colliders off
+  the doors, the arrival spot, the spawn, the walking lanes and the square's own props.
+- Not built: far-fade (the paint batches have no per-prop distance fade; density is the lever), moving water / birds (static on purpose).
+
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
 2. In the place's builder add an `if(comicOn())` branch that calls one `dress<Place>Comic(tools,place)` in its own file.

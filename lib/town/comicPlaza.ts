@@ -93,13 +93,13 @@ export function drainCover(seed:number,y=.014):Kit{const b=kb();
  else{disc(b,.4,C.iron,0,0,y,12);ringFlat(b,.27,.33,'#596270',0,0,y+.008,12);poly(b,ngon(5,.13,0,0,rnd(seed,2)*6),'#596270',y+.008);}
  return b.done();}
 /** Chalk hopscotch: ten squares (single, double, single...), a rounded "home" and a pebble; along +z. */
-export function chalkHopscotch(seed:number,y=.014):Kit{const b=kb(),s=.62,cols=[C.chalk,C.chalkP,C.chalkB,C.chalkY],w=.06;let z=0,k=0;
+export function chalkHopscotch(seed:number,y=.014):Kit{const b=kb(),s=.8,cols=[C.chalk,C.chalkP,C.chalkB,C.chalkY],w=.1;let z=0,k=0;
  const sq=(x:number,zz:number)=>{const c=cols[k++%4];for(const [ax,az,bx,bz] of [[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]])stroke(b,x+ax*s/2,zz+az*s/2,x+bx*s/2,zz+bz*s/2,w,c,y);
   for(let i=0;i<=(k%3);i++)flat(b,.05,.2,c,x-.1+i*.1,zz,y);/* the number, as tally strokes */};
  for(const row of [1,1,2,1,2,1,2]){if(row===1)sq((rnd(seed,k)-.5)*.06,z);else{sq(-s/2,z);sq(s/2,z);}z+=s;}
  circleLine(b,0,z-s/2,s*.8,w,C.chalkY,y,8,0,PI);disc(b,.07,'#8f98a8',.2,s*2.3,y+.02,6);return b.done();}
 /** A chalk tactics board on the ground: a half pitch, our four (rings) against their three (crosses), a pass and a run. */
-export function chalkTactics(seed:number,y=.014):Kit{const b=kb(),w=.06,c=C.chalk,W=3.4,D=2.4;
+export function chalkTactics(seed:number,y=.014):Kit{const b=kb(),w=.1,c=C.chalk,W=4.6,D=3.2;
  for(const [ax,az,bx,bz] of [[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]])stroke(b,ax*W/2,az*D/2,bx*W/2,bz*D/2,w,c,y);
  for(const [ax,az,bx,bz] of [[-.75,-D/2,-.75,-D/2+.7],[-.75,-D/2+.7,.75,-D/2+.7],[.75,-D/2+.7,.75,-D/2]])stroke(b,ax,az,bx,bz,w,c,y);circleLine(b,0,D/2,.6,w,c,y,8,PI,PI*2);
  for(const [x,z] of [[-1.1,.5],[-.2,.1],[.9,.6],[.3,-.5]])circleLine(b,x+(rnd(seed,x)-.5)*.1,z,.15,.05,C.chalkB,y,6);
@@ -134,7 +134,7 @@ export function firstTouchFountain(seed:number):PlazaProp{const b=kb(),R=2.6,[c1
  for(let i=0;i<5;i++){const a=i/5*PI*2+.3,sx=Math.sin(a),sz=Math.cos(a);b.kit(football(.13,K.navy),sx*.78,1.16,sz*.78);b.rope([sx*.86,1.16,sz*.86],[sx*1.85,.52,sz*1.85],-.34,.04,C.waterL,5);
   ringFlat(b,.2,.3,C.waterL,sx*1.85,sz*1.85,.505,8);ringFlat(b,.42,.48,C.waterL,sx*1.85,sz*1.85,.504,8);}
  ringFlat(b,1.2,1.27,C.waterL,0,0,.503,16);
- b.kit(bootKit(C.gold,C.goldD,K.navy),0,1.62,-.78,0,1.2,-.4);b.kit(football(.36,K.navy),0,3.14,.5);b.cyl(.05,.05,.3,C.goldD,0,2.86,.5,5);
+ b.kit(bootKit(C.gold,C.goldD,K.navy),0,1.66,-1.12,0,1.75,-.42);b.kit(football(.5,K.navy),0,4.0,.82);
  // lectern + plaque backing
  const P=FOUNTAIN.plaque;b.box(.5,.5,.3,C.stone,0,.25,P.z).box(1.1,.06,.5,C.stoneD,0,P.y-.03,P.z,P.tilt+PI/2).box(1.02,.05,.42,K.navy,0,P.y-.012,P.z+.008,P.tilt+PI/2);
  return {body:b.done(),signs:[{r:'plaque',w:P.w,h:P.h,x:0,y:P.y+.02,z:P.z+.03,yaw:0,tilt:P.tilt}],solid:[[0,0,R*2-.2,R*2-.2],[0,P.z,1.1,.5]]};}
