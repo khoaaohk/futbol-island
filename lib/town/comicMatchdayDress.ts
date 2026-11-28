@@ -220,7 +220,9 @@ export const matchdayProp=(row:MatchdayRow):Prop=>{const [kit,x,z,,a,b]=row;retu
 const floorAt=(d:MatchdayDef,x:number)=>d.low&&x<d.low.x?d.low.floor:d.floor;
 
 /** Dress one place from its definition. Returns the counts (tests, the cost table). */
-export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[];let triangles=0,pieces=0,solids=0,spots=0,rows=0;
+/** A lamp's ground pool lies this far over the floor it lights (never in the paving's plane: owner shot 285, striped flicker). */
+export const MATCHDAY_POOL_LIFT=.07;
+export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[],pools:number[][]=[];let triangles=0,pieces=0,solids=0,spots=0,rows=0;
  const lift=(x:number,z:number)=>elevBuild.active?regionLift(x,z):0;
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
@@ -228,7 +230,7 @@ export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Materi
   const body=place(p.body,x,y,z,yaw,fade,flat);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
   if(p.noLand)body.userData.noLanding=p.noLand.map(([dx,dz,w,dd,f0,f1])=>{const [ox,oz]=at(dx,dz);return [ox-x,oz-z,w*Math.abs(c)+dd*Math.abs(s),w*Math.abs(s)+dd*Math.abs(c),f0,f1];});
   for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz);t.obstacles.push({x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)});solids++;}
-  for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,hung?lift(gx,gz)+d.floor+.04:up+y+.03,g.r,g.halo??0);spots++;}
+  for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);const fl=(hung?lift(gx,gz)+d.floor:up+y)+MATCHDAY_POOL_LIFT;glowSpot(gx,up+y+g.y,gz,fl,g.r,g.halo??0);pools.push([gx,fl,gz,g.r]);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=M.MATCH_ATLAS[q.r],A=M.MATCH_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
@@ -237,7 +239,7 @@ export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Materi
   drop(shared(kind==='bunting'?Z.buntingLine(s,to,.42,set):Z.bulbString(s,to,.38,y,set===0)),x0,f0+y,z0,0);}
  let signs:T.Mesh|null=null;
  if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-matchday-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
- return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
+ return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs,/** [x, floor, z, r] of every ground pool */pools};}
 
 /** Every matchday place (world.ts, comic look only). One atlas texture and one material for all the lettering. */
 const SIGN_OF=new WeakMap<object,{material:T.Material}>();
