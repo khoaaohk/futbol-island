@@ -78,11 +78,11 @@ export function dressCafeComic(t:ComicCafeTools,place:(k:Kit,x:number,y:number,z
   b.kit(planter(seedAt(sx+1.7,zf),{pot:'bucket',plant:'flowers',scale:.55}),1.72,0,.3).kit(football(.085),-1.78,.085,.32,.6);
   for(let i=0;i<3;i++)b.cyl(.04,.032,.1,i===1?K.orange:K.white,.72+i*.02,.05+i*.035,.36,7);b.cyl(.045,.04,.12,K.glass,1.05,.06,.3,7);for(let i=0;i<3;i++)b.beam([1.05,.1,.3],[1.03+i*.025,.24,.3+(i-1)*.02],.008,.008,[K.red,K.yellow,K.teal][i]);
   place(b.done(),sx,sy,zf);
-  [707.95,709.2,710.35,711.25].forEach((x,i)=>place(barStool(seedAt(x,zf)+i),x,F,zf+.82+(i%2)*.06,i*.8));}
+  [707.95,709.2,710.35,711.25].forEach((x,i)=>place(barStool(seedAt(x,zf)+i),x,F,zf+.82+(i%2)*.06,i*.8));t.obstacles?.push({x:709.6,z:zf+.85,w:3.7,d:.4});}
  // ---- sea-side hatch: a little striped awning, shelf of jars, name board frame, two stools, a crate of half-time oranges
  {const z=-99.5;place(awning(2,.95,.38,6,K.teal,K.cream),x1+.03,F+2.12,z,Math.PI/2);
   const b=new KitBuilder();b.box(1.5,.03,.1,K.woodL,0,0,.06).kit(shelfRow(seedAt(x1,z),1.4),0,.016,.06);place(b.done(),x1+.04,F+1.42,z,Math.PI/2);
-  place(barStool(seedAt(x1,z+1)),x1+.78,F,z-.55,.4);place(barStool(seedAt(x1,z-1)),x1+.8,F,z+.5,1.2);
+  place(barStool(seedAt(x1,z+1)),x1+.78,F,z-.55,.4);place(barStool(seedAt(x1,z-1)),x1+.8,F,z+.5,1.2);t.obstacles?.push({x:x1+.79,z,w:.4,d:1.4});
   place(crate(seedAt(x1,z+3),'oranges'),x1+.42,F,z+1.75,.2);}
  // ---- the hanging sign on the sea-side corner
  {const b=new KitBuilder();b.kit(signBracket(S.hang.w,S.hang.h));place(b.done(),x1+.14,F+2.98,zf+.12);}
@@ -91,9 +91,9 @@ export function dressCafeComic(t:ComicCafeTools,place:(k:Kit,x:number,y:number,z
   [713.2,F,-94.9,'terracotta',.9],[718.45,F,-105.5,'barrel',1],[712.6,F,-105.45,'glazed',.9],
   [698.4,0,-94.25,'barrel',1.15],[698.4,0,-89.25,'terracotta',1.2],[699.3,.47,-94.1,'bucket',.9],[699.3,.47,-89.4,'glazed',.9],
   [703.3,0,-87.55,'terracotta',1.2],[703.95,0,-87.35,'bucket',.85],[702.75,0,-87.2,'glazed',.75],[707.6,0,-87.6,'crate',1.1],[712.2,0,-87.55,'barrel',1.2],[711.5,0,-87.3,'terracotta',.8]];
- pots.forEach(([x,y,z,kind,s],i)=>place(planter(seedAt(x,z)+i,{pot:kind,scale:s}),x,y,z,i*1.3));
+ pots.forEach(([x,y,z,kind,s],i)=>{place(planter(seedAt(x,z)+i,{pot:kind,scale:s}),x,y,z,i*1.3);if(y!==.47)t.obstacles?.push({x,z,w:.46*s,d:.46*s});});// solid pots (the two on the steps' cheeks sit above the walk)
  // ---- on the sand in front: the Cay Cup poster on an A-frame, a surfboard against the rail, a crate of balls, a loose ball
- place(aFrame(S.poster.w,S.poster.h),S.poster.x,0,S.poster.z,S.poster.yaw);
+ place(aFrame(S.poster.w,S.poster.h),S.poster.x,0,S.poster.z,S.poster.yaw);t.obstacles?.push({x:S.poster.x,z:S.poster.z,w:.7,d:.7});
  place(surfboard(seedAt(S.surf.x,S.surf.z)),S.surf.x,.02,S.surf.z,.12,-.2);place(surfboard(seedAt(S.surf.x+.6,S.surf.z)+2,1.8),S.surf.x+.62,.02,S.surf.z+.02,-.1,-.17);
  place(crate(seedAt(700.9,-87.2),'balls'),700.9,0,-87.25,.35);place(football(.11),706.1,.11,-85.9,1);
  // ---- ground detail: dune grass along the deck's foot and round the steps, shells, pebbles and a trail of footprints to the water

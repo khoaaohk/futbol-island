@@ -51,9 +51,11 @@ export function installShadowKernel(renderer:WebGLRenderer,taps:ShadowTaps):bool
  const table=ShaderChunk as Record<string,string>;
  if(!liteShadowChunk(table.shadowmap_pars_fragment,taps))return false;
  installed.add(renderer);
+ // built once per source chunk (was a string search / slice on every render call)
+ let litSrc:string|null=null,litOut:string|null=null;
  const scoped=<A extends unknown[],R>(fn:(...a:A)=>R)=>(...a:A):R=>{
   // read at call time: the island's shadow-edge fade (shadowEdgeFade.ts) patches the same chunk at import
-  const keep=table.shadowmap_pars_fragment,lite=liteShadowChunk(keep,taps);if(!lite)return fn(...a);
+  const keep=table.shadowmap_pars_fragment;if(keep!==litSrc){litSrc=keep;litOut=liteShadowChunk(keep,taps);}const lite=litOut;if(!lite)return fn(...a);
   table.shadowmap_pars_fragment=lite;try{return fn(...a);}finally{table.shadowmap_pars_fragment=keep;}
  };
  renderer.render=scoped(renderer.render.bind(renderer));

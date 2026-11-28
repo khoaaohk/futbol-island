@@ -36,7 +36,10 @@ reads as a stock primitive or a copy-pasted repeat.
 ## Line
 - One full-screen pass (depth Laplacian): silhouettes at 88 % ink `#231a2e`, creases at 55 %, fading from 90 m to 220 m, none on the sky.
 - Width: 0.7 x the pixel ratio (about 1 px on a phone). Highlights ("you can enter") must be thicker than this and one accent colour.
-- Paper grain: 1.2 %, even, on the world only (never on the sky).
+- Paper grain: 1.2 %, even, on the world only (never on the sky). On the preview since Nov 27 night (was 3.5 % plus 45 degree shade
+  hatching, which read as speckle on sand, platforms and train panels); `&paper=old` shows the earlier grain / hatching / shadow cut.
+- Ground is never inked for its own folds or layer steps: ground programs write alpha 0 into the look's target (`COMIC_GROUND_MARK`)
+  and the ink pass skips a ground pixel unless the depth jump is 30+ pixels' worth of the ground's own slope (an object, a ridge).
 
 ## Palette (ground multiplies, linear, `COMIC_GROUND`)
 grass 0.98 / 1.20 / 0.80, paving 1.04 / 1.01 / 0.94, road 1.5 / 1.46 / 1.72 (a light lavender grey), sand 1.03 / 1.0 / 0.9.
@@ -52,7 +55,12 @@ blue with a pale rim `#8f9de0`. Ink `#231a2e`. Lamp light `#ffc470` core to neut
 - Paving: warm cream field, slab joints as thin darker lines (`GROUND_SLAB`), a few faint stains. Road: light lavender grey.
 - Wood: warm mid brown field, plank lines, darker end grain; no speckle.
 - Grass: one lively green field with flat darker patches; tufts and flowers sway.
-- Sand: golden cream, wet band darker by the foam line, sparse pebbles / shells.
+- Sand (`groundTint.ts` `COMIC_SAND`, kinds sand / beach / land, shader only, island-wide): three painted tones from the existing
+  8 to 20 m mottle field (dry lighter and warmer, base, damp darker and cooler) with soft drawn edges, a shade rim on the dry fields
+  (low dunes without geometry), wind-ripple crest lines cut from the detail tile (curved, broken, none on damp sand), a wet band at
+  the waterline (by height on the cays, by shore distance plus a wider damp band on the main beach). It replaces the tile speckle.
+  Static cost: sand 387 -> 417 ALU, beach 415 -> 435, land 375 -> 406, 17 reads unchanged (shipped -> comic). Sparse pebbles / shells
+  are props (`sandBits`).
 - Water: the comic look draws the SHIPPED water for now. A flat three-band draft (`&sea=comic`) was rejected by the owner ("terrible
   with no details"). Wanted: transparent shallows (sand, reef, fish show through, caustics), a smooth depth gradient aqua to deep
   blue, thin white wave lines of varied length that follow the coast, foam scallops with a wet-sand band, a sun glint path. No slabs,
@@ -146,9 +154,109 @@ The ridden / close-up car only, all in the car's own vertex-colour mesh plus the
 70 m to 330 m the picture eases up to 30 % toward the horizon colour (70 %) and its own grey (30 %), ink offsets shrink 40 % and ink
 fades 60 %. Tier 2, `&dof=1` / `&dof=0` (default: on off phones): eight more reads of the same picture, a far-only blur of up to
 1.6 ink widths, behind a uniform branch, only on far pixels. Nothing changes nearer than 70 m. Off in lessons (`comicDepthSoft`).
-Static cost (tests/comic-look.cjs): composite 108 ALU / 7 reads with tier 1; 141 / 15 on far pixels with tier 2.
+Static cost (tests/comic-look.cjs): composite 134 ALU / 6 reads with tier 1 (budget pinned Nov 28); 167 / 14 on far pixels with tier 2.
+Running cost (Nov 28 heat pass, ROLLOUT-1.md MORNING SUMMARY 5): the composite alone is ~3 % of the frame; the look's real price is
+the scene-to-texture with 2x MSAA and its resolve (0.5 to 1.5 ms on an Apple GPU). Comic materials alone are 0.5 to 0.8 of the shipped ones.
 
 ## Sea, redesign (`&sea=comic2`, proposal until the owner picks it)
 `waterSurface.ts` `COMIC_OCEAN2`: smooth depth ramp, painted shallows (sand, rocks, coral heads, fish in rows) that fade out where the
 real seabed shows (the clear window / swimming), contour wave lines that move in with the swash, a scalloped foam front with a lace
 sheet behind it, glints along the sun. 1611 ALU / 19 reads against the shipped 1950 / 20.
+
+## Catalogue: what exists, how to call it, what it costs
+Everything below is comic look only, deterministic by position (`seedAt(x,z)`), and adds 0 draw calls / materials / textures unless
+stated. "tris" = triangles per use, counted from the builders on Nov 27 (seeds 3, 7, 11, 19). A place is dressed by data: a list of `[kit, x, y, z, yaw]` rows passed to the place's `place()`.
+
+### Island-wide systems (no per-place work; check a new place against them)
+| System | Where | Parameters | Cost |
+|---|---|---|---|
+| Light bands, shade, clean shadow cut | `comicLook.ts` prototype chunk | `COMIC_SHADE`; shadow cut at half coverage | 4 shadow reads (16 shipped) |
+| Ink + paper + depth softness | `comicLook.ts` composite | `COMIC_GRAIN`, `COMIC_DEPTH`, `COMIC_GROUND_MARK`; `&dof=0/1`, `&paper=old` | 134 ALU / 7 reads a pixel; 167 / 15 on far pixels with the blur |
+| Painted sand | `groundTint.ts` `COMIC_SAND` | tone, rim, ripple, wet numbers | +20 to +31 ALU over shipped sand, same reads |
+| Sky | `comicSky.ts` | atlas clouds, `COMIC_SKY_TOWER` | 305 ALU / 2 reads (shipped 401 / 5) |
+| Sea | shipped water; `&sea=comic2` proposal (`COMIC_OCEAN2`) | `COMIC_SEA`, `COMIC_SEA2` | comic2 1703 ALU / 19 reads (shipped 1950 / 20) |
+| Lamp pools | `world.ts` night pools | `POOL_SPREAD`, `POOL_OVAL` | 1 instanced draw a chunk |
+| People | `beanSkin.ts` `CLAY` (COMIC_LIT branch) | flat fill .3, rim band on the lit side | under the shipped fresnel fill |
+| Palms | `comicPlants.ts` `palmFrond(angle,height,seed,full)` via `world.ts palmParts` and Summit `palm` | `PALM_FROND`, `PALM_TINT` | 266 tris a palm (`full`), 126 (lite); shipped 2.4k / 168 |
+
+### Plants (`lib/town/comicPlants.ts`, `comicProps.ts`)
+| Kit | Variants | tris |
+|---|---|---|
+| `palmFrond` | length, droop, rise, sideways bend, leaflet reach and three top tints per seed | 38 / 18 a frond |
+| `planter(seed,{pot,plant,scale})` | 6 pots x 4 plantings (`flowers`, `rosette`, `bushy`, `grass`) | 370 to 480 |
+| `edgeClump(seed,scale)` | dune grass, flowers | 48 to 114 |
+| `plantOn(builder,seed,kind,r,y)` | puts a planting into another kit (window box, crate) | by kind |
+| `shadeTree(seed,h,{blossom,ball})` (`comicPlants.ts`) | a leaning trunk, limbs, a crown of SEPARATE leaf masses in three flat tones, so its cast shadow is broken (dappled) with no texture or pass; flame blossoms; a football stuck in the crown | 812 |
+
+### Lit props ("lit at Sunset / Night")
+- The prop: mark its paint with `lit(mesh,1+DUSK_LIT)` (`machineNightGlow.ts`): it glows at night as before and at golden hour by
+  `COMIC_DUSK` (.9). `bulb(seed,warm)` is the string-light bulb (3 warm whites, or 4 colours; 52 tris).
+- The light it throws: `glowSpot(x,y,z,floorY,r=3,halo=0)` (`comicProps.ts`): a soft warm pool on the floor (two stacked discs) and,
+  with `halo`, a soft halo round the light. All spots on the island are ONE instanced additive draw on the lamp pools' material
+  (4 tris a pool, +8 with a halo), shown at Sunset (opacity .5) and Night (.8). One call per light; for a string, one spot every
+  third bulb. Used by: the cafe's string lights. Lanterns (`STATION_LANTERNS`, `CAY_ARCH_LANTERNS`) still glow at night only.
+
+### Furniture, signs, objects (`comicProps.ts`)
+| Kit | Variants | tris |
+|---|---|---|
+| `bistroChair(seed)` | 5 paints x 5 cushions x 2 backs | 156 to 220 |
+| `roundTable(seed,r)` | 4 tops, crossed legs or pedestal | 280 to 308 |
+| `tableSetting(seed)` | cup, plate with pastry or orange slices, vase or a little ball | 276 to 370 |
+| `barStool(seed,h)` | seat / leg paints | 176 |
+| `parasol(seed,r,h)` | 4 cloths, rings or sectors (four stacked frusta: no cone holes) | 288 |
+| `railPost(seed,h,paint,accent)` + `KitBuilder.rope` | ball or cap | 88 to 100 |
+| `signBracket(w,h)`, `boardSigns(seed,paints)`, `wallFrame(w,h)`, `aFrame(w,h)` | ironwork, stacked boards, frame, pavement sign | 136, 96 (three boards), 60, 144 |
+| `awning(w,out,drop,stripes,c1,c2)` | any two paints | 300 (six stripes) |
+| `lifebuoy`, `surfboard`, `crate(seed,fill)`, `football`, `shelfRow(seed,w)` | paints / fill by seed | 300, 212, 316, 80, 612 to 656 (1.4 m shelf) |
+| `sandBits(seed,kind)` | `shells`, `pebbles`, `prints` (a footprint trail) | 32 (shells) |
+Give anything a player could walk through a collider in the place's builder (`obstacles.push({x,z,w,d})`): the cafe's pots, hatch
+stools and A-frame have one.
+
+### Beach and shore kit (`lib/town/comicBeach.ts`; placed by data with `lib/town/comicBeachDress.ts`)
+Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). tris from `node tests/comic-beach.cjs` (seeds 3, 7, 11, 19).
+| Kit (row name) | Variants / parameters | tris |
+|---|---|---|
+| `shell` | 4 shapes (scallop fan, spiral, cockle, open clam) x 5 paints; size | 22 to 35 |
+| `starfish` | 5 paints, uneven arms; size | 10 |
+| `pebbles` | 5 stone tones; count | 80 (4 stones) |
+| `seaweed` | 3 to 4 wavy flat strands, 4 tones, float bladders; length | 46 to 56 |
+| `driftwood` | a log with a stub, or a forked branch; length | 67 |
+| `crab` | 3 paints, claws up (static); size | 282 |
+| `tide` (`tideCluster`) | a tide-line group: seaweed + 2 to 3 shells + pebbles + sometimes a starfish | 102 to 261 |
+| `prints` / `gull` (`footprintTrail`) | bare feet or gull tracks; steps, curve. Flat sand-tone geometry | 99 / 48 |
+| `drag` (`dragMark`) | two grooves with pale ridges; length, gap | 64 |
+| `castle` (`sandcastle`) | towers, walls, keep, club pennant, moat, a sand pie, bucket and spade; size | 590 |
+| `pitch` (`miniPitch`) | scuffed lines, centre circle, worn goalmouths, two flip-flop goals, corner flags, a ball, the score as tally strokes; w, l | 582 to 602 |
+| `towel` (`towelSet`) | 6 palettes; striped or centre-circle towel; bag; sunhat / ball / bottle / book; flip-flops | 319 to 393 |
+| `ball` (`beachBall`), `kite` | 3 / 4 paint sets; the kite lies nose-up with its tail and spool | 127, 156 |
+| `grass` (`beachGrass`), `plant` (`dunePlant`) | marram tuft (flat two-faced blades, seed heads); creeper with trumpets / succulent / daisies | 12 to 42, 72 to 100 (daisies more) |
+| `patch` (`dunePatch`) | the grass-to-sand edge: tall and dense at the back, thinning toward +z; half width, count | 176 to 744 (about 350) |
+| `parasol` (`beachParasol`) | 6 cloths on the shared canopy (`parasolCanopy`, comicProps), bamboo pole, sand mound; cloth, radius, tilt | 335 |
+| `lounger`, `deckChair` | 4 frames x 5 pads x 3 back angles, a rolled towel; 5 striped slings | 284 to 312, 160 |
+| `lifeguard` (`lifeguardChair`) | "Keeper's Chair": white timber tower, ladder, striped roof, pennant, lifebuoy, rescue float; name plank quad | 804 |
+| `surfRack` | driftwood rack, 3 to 4 boards (each its own paints and length) | 780 |
+| `sign` (`beachSign`) | name plank + rules board, readable from both sides, ball on a post, lifebuoy; lettering = sign quads | 616 |
+| `ropeFence(seed,points)` (a def's `fences`) | chunky driftwood posts, rope wraps, a thick sagging rope | 472 (4 posts) |
+| `iceStand` | the ice-lolly cart: wheels, striped roof, lolly rack, a big lolly and a football lolly; panel quad | 932 |
+| `beachLantern(seed,'post'/'torch'/'jar')` (a def's `lamps`) | body kit + a lit kit (`1+DUSK_LIT`) + `glowSpot`: glows at Sunset and Night | 212 / 180 / 152 (+ 16 to 64 lit) |
+| `tree` (`shadeTree`) | see Plants | 812 |
+- A beach is a `BeachDef`: hand rows `[kit, x, z, yaw, a, b, tilt]`, `fences`, `lamps`, a `scatter` box (shore scatter clustered in the wet
+  band, 1 try in ~9 kept on dry sand: `shoreRows`), an `edge` line (a `patch` every few metres, thinning toward the sand: `edgeRows`), and
+  its two sign regions. `dressBeach(tools,def,sign)` places it; colliders come from `BEACH_SOLID` only (parasol pole, lounger, deck chair,
+  lifeguard chair, surf rack, sign, ice cart, tree trunk, fence posts, lamp posts). Marks, shells, plants, towels: walk-through.
+- Lettering: ONE 1024 x 512 atlas and material for every beach (`BEACH_ATLAS`, `drawBeachSigns`), one small signs mesh a beach: +1 draw
+  call a beach, +1 texture island-wide. Our own names and wording (`BEACH_WORDS`); the rules teach how to play together.
+- Dressed so far: "Nutmeg Cove" (the cafe's beach on Coral Cay; 9,994 tris, 40 rows) and "Kick-About Sands" (North Beach by North
+  station; 26,941 tris, 127 rows). In view: +1 to +3 draw calls, +9k to +11k triangles at the cove, +25k to +29k at the sands.
+- Traps: keep rows on land by the island's own test (`onCay` / `onIsland`): the drawn waterline on the cay is ~2 m outside `CAY_SHORE`, so
+  a prop can look dry and still be "in the sea" for the game. The cafe's butterfly garden fills x 689.6 to 697.6, z -98.2 to -85.4.
+
+### How to dress a place (short form of "The dressed-place recipe")
+1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
+2. In the place's builder add an `if(comicOn())` branch that calls one `dress<Place>Comic(tools,place)` in its own file.
+3. Lay out rows of kits: ~0.5 props per m2 on the floor, one opening with depth + two signs + one hanging thing + two planters per
+   10 m of wall, one object with a story; pin variants by hand where neighbours repeat; our own names on the signs atlas.
+4. Lights: `lit(...,1+DUSK_LIT)` + `glowSpot` per light. Colliders for anything solid. Count triangles (`STATS=1`): stop at ~+30k.
+5. Check the island-wide systems in the new frame (sand, shadows, ink, palms, people) at Sunset and Day, then shoot the "after".
+6. Cost: `PRESENT=1 R=16 SPOTS=<place> node comic-look/scripts/gpusplit.cjs` (alternating A/B in one browser, canvas resolve counted;
+   heat-ab.cjs left the current look's canvas MSAA resolve out of the timed span) at the place, with the load under ~4.

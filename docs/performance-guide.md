@@ -7365,3 +7365,13 @@ sign, fence, post, crate, stall, bollard, signal, net, goal, pole) round automat
 - Cars: 14-sided wheels + rounded pickup bed: 11 cars 3,474 -> 4,446 tris (test cap 4,500). Train: close-up car only (the one ridden /
   stood beside) gets the rounded interior: 4,575 -> 7,039 tris; far cars unchanged (2,589). Pines: 3 lathe tiers, 72 tris (was 48).
 - Traffic signal lamps: 14-triangle round discs (were 4-triangle hexagons), still one instanced draw.
+
+## Measuring a post pass against the canvas path (Nov 28 2026, comic look heat pass)
+- A MSAA canvas (`antialias:true`) is resolved once per PRESENT. Timing N renders back to back (or one render per timer query) leaves
+  that resolve out, and it is 1 to 3 ms a frame on an Apple GPU at 390x844 DPR 3 x 1.75: a render-to-texture look that resolves its own
+  target inside render() is then compared unfairly. Copy one pixel from the canvas after every render (`copyTexSubImage2D`, no CPU
+  sync) to put the resolve inside the span: `.claude/worktrees/_recovery-nov20/comic-look/scripts/gpusplit.cjs PRESENT=1`.
+- One EXT_disjoint_timer_query around a single render swings ~2x with the GPU clock; one query around 16 renders is stable to ~15 %.
+- WebGL MSAA render targets (renderbuffer + blitFramebuffer) cost far more on tile GPUs than canvas MSAA: the comic look's 2x target
+  costs 0.5 to 1.5 ms; invalidating it after the blit made it worse. Desktop numbers, not a thermal claim.
+
