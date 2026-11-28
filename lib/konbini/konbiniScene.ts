@@ -278,6 +278,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  const glassMesh=new T.Mesh(mergeGeometries([...glass.map(g=>{g.deleteAttribute('uv');return comic?g.toNonIndexed():g;}),...(comicDress?.dress.glass?[comicDress.dress.glass.geometry]:[])],false)!,glassMat);glassMesh.renderOrder=2;scene.add(glassMesh);
  const printMesh=new T.Mesh(mergeGeometries(prints,false)!,printMat);printMesh.name='konbini-prints';scene.add(printMesh);
  for(const g of [...boxes,...glass,...prints])g.dispose();
+ comicDress?.dress.glass?.geometry.dispose();
  staticMesh.matrixAutoUpdate=glassMesh.matrixAutoUpdate=printMesh.matrixAutoUpdate=false;
  // Comic dressing: at most four more draws (lit props, unlit glow, additive light pools, one 512 px print atlas), all merged.
  let shopPrint:T.CanvasTexture|null=null;

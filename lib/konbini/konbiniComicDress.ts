@@ -83,7 +83,7 @@ export function dressKonbini(V:KonbiniVariant,time:TimeOfDay):KonbiniDress{
     const q=at({x:e.x,z:e.z,yaw:ey},0,.04);D.print(gondolas%2?PR.label[2]:PR.burst,q.x,1.4,q.z,gondolas%2?.56:.34,gondolas%2?.28:.34,ey);count('endcap');}
    if(gondolas===1){const q=at(f,-mx*(hl+.55),0);put('ballBin',ballBin(seed),q.x,0,q.z,yaw-mx*.25);solid(q.x,q.z,.36,.32);const t=at({x:q.x,z:q.z,yaw:yaw-mx*.25},0,.258);D.print(PR.burst,t.x,.8,t.z,.15,.15,yaw-mx*.25);}
    gondolas++;}
-  else if(f.kind==='fridgeWall'){const g=D.use('glow'),p=at(f,0,-.33),doors=Math.max(1,Math.round(len/1.1)),dw=len/doors;g.box(len-.16,2.14,.012,'#e2f8fd',p.x,1.3,p.z,0,yaw);{const h=at(f,0,.452);g.box(len-.3,.07,.012,S.lampCool,h.x,2.43,h.z,0,yaw);}
+  else if(f.kind==='fridgeWall'){const g=D.use('glow'),p=at(f,0,-.33),doors=Math.max(1,Math.round(len/1.1)),dw=len/doors;g.box(len-.16,2.14,.012,'#c9eef8',p.x,1.3,p.z,0,yaw);{const h=at(f,0,.452);g.box(len-.3,.07,.012,S.lampCool,h.x,2.43,h.z,0,yaw);}
    for(let d=0;d<=doors;d++){const q=at(f,-hl+dw*d+(d===0?.07:d===doors?-.07:0),.3);g.box(.035,2.1,.035,S.lampCool,q.x,1.28,q.z,0,yaw);}
    D.use('pool');
    const a2=at(f,-hl+.2,.5),b2=at(f,hl-.2,.5),c2=at(f,hl-.3,1.0),e2=at(f,-hl+.3,1.0);floorQuad(D.pool,[[a2.x,a2.z],[b2.x,b2.z],[c2.x,c2.z],[e2.x,e2.z]],.024,night?'#06181f':'#030f14');count('fridgeLight');}
