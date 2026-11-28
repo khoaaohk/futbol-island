@@ -23,10 +23,13 @@ import {installShadowKernel} from './shadowKernel';
  *    Dropped first: heat tier >= 2 and Battery saver draw straight to the canvas (no target, no pass); bands stay.
  * 5. Palette: colour saturation +12 % (color_fragment), AgX tone curve; the sky / sea / light presets read comicOn().
  */
+/** The page's query string, or '' with no window / no location (Node test sandboxes with a stub window, server render).
+ *  Every URL flag reader in the comic code goes through this, so a missing window, location or search reads as "off" and never throws. */
+export function urlSearch():string{try{if(typeof window==='undefined'||!window||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 let cached:boolean|null=null;
 export function comicOn():boolean{
  if(typeof window==='undefined')return false;
- if(cached===null){try{cached=new URLSearchParams(window.location.search).get('look')==='comic';}catch{cached=false;}}
+ if(cached===null){try{cached=new URLSearchParams(urlSearch()).get('look')==='comic';}catch{cached=false;}}
  return cached;
 }
 /**
@@ -36,7 +39,7 @@ export function comicOn():boolean{
  * shown to him as before / after pairs. Nothing in the grade-2 block below runs without the flag.
  */
 let grade2Flag:boolean|null=null;
-export function comicGrade2():boolean{if(typeof window==='undefined')return false;if(grade2Flag===null){try{grade2Flag=comicOn()&&new URLSearchParams(window.location.search).get('grade')==='2';}catch{grade2Flag=false;}}return grade2Flag;}
+export function comicGrade2():boolean{if(typeof window==='undefined')return false;if(grade2Flag===null){try{grade2Flag=comicOn()&&new URLSearchParams(urlSearch()).get('grade')==='2';}catch{grade2Flag=false;}}return grade2Flag;}
 /** Shade tint (multiplies the hemisphere fill): lavender / periwinkle. Luminance kept near 1. */
 /** Sand-and-ground clean-up (owner Nov 27 22:45, shot OURS-271): the cast-shadow edge is cut once at half coverage (the two band cuts
  *  on N.L x coverage drew a stepped double rim that followed the shadow-map texels), the 45 degree shade hatching is gone and the
@@ -46,8 +49,8 @@ export function comicGrade2():boolean{if(typeof window==='undefined')return fals
 let paperOld:boolean|null=null;
 /** Dev-only switch-off flags for the budget measurements (Nov 28 budget agent, comic-look/scripts/budget.cjs): `&dev_<name>=0`. Always
  *  null in production builds, so nothing a player can reach changes. */
-export function comicDevFlag(name:string):string|null{if(process.env.NODE_ENV==='production'||typeof window==='undefined')return null;try{return new URLSearchParams(window.location.search).get('dev_'+name);}catch{return null;}}
-export function comicPaperOld():boolean{if(typeof window==='undefined')return false;if(paperOld===null){try{paperOld=new URLSearchParams(window.location.search).get('paper')==='old';}catch{paperOld=false;}}return paperOld;}
+export function comicDevFlag(name:string):string|null{try{if(process.env.NODE_ENV==='production')return null;}catch{}if(typeof window==='undefined')return null;try{return new URLSearchParams(urlSearch()).get('dev_'+name);}catch{return null;}}
+export function comicPaperOld():boolean{if(typeof window==='undefined')return false;if(paperOld===null){try{paperOld=new URLSearchParams(urlSearch()).get('paper')==='old';}catch{paperOld=false;}}return paperOld;}
 /** The ink pass's ground marker: ground programs (groundTint.ts) write this as alpha while the look draws into its own target (0
  *  there, 1 everywhere else), so the ink pass can tell ground from everything else and leave small steps between ground layers
  *  (the beach ribbon on the land base, path patches) uninked: the long straight seam lines across sand. */
@@ -189,7 +192,7 @@ export const COMIC_DEPTH={from:70,to:330,mix:.3,haze:.7,blur:1.6} as const;
 /** Town sets this each frame: 0 in lessons (players must read the far end of a pitch), 1 otherwise. */
 export const comicDepthSoft={value:1};
 let dofFlag:boolean|null=null;
-export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearchParams(window.location.search).get('dof');dofFlag=v==='1'?true:v==='0'?false:!comicPhone();}catch{dofFlag=false;}}return dofFlag;}
+export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearchParams(urlSearch()).get('dof');dofFlag=v==='1'?true:v==='0'?false:!comicPhone();}catch{dofFlag=false;}}return dofFlag;}
 /** Heat PROPOSALS (Nov 28, MORNING SUMMARY 6; off by default, the default picture is unchanged): the scene target's antialiasing.
  *  `&aa=move`  MSAA off while the view moves, back on after the view has been still SHARP_SETTLE_MS (quality.ts, 500 ms): two targets
  *              kept allocated (no re-allocation on a switch), the still frame is the default frame.
@@ -198,7 +201,7 @@ export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearc
  *  Desktop is a proposal as well (the flags act on any device, so the owner can compare on a laptop). */
 export type ComicAa='msaa'|'move'|'ink'|'moveink';
 let aaFlag:ComicAa|null=null;
-export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. */let m:ComicAa=comicPhone()?'ink':'msaa';try{const v=new URLSearchParams(window.location.search).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa')m=v;}catch{}aaFlag=m;}return aaFlag;}
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. */let m:ComicAa=comicPhone()?'ink':'msaa';try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa')m=v;}catch{}aaFlag=m;}return aaFlag;}
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
@@ -351,15 +354,15 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
 export function comicPhone():boolean{try{return window.matchMedia('(pointer: coarse)').matches||(window.devicePixelRatio||1)>2;}catch{return false;}}
 /** URL switches read once (comparison aids for the owner, any build): `?sun=low` (longer shadows), `?cam=low` (low chase camera). */
 let q:{sun:boolean;cam:boolean}|null=null,qSearch='';
-function qs(){if(q&&(typeof window==='undefined'||window.location.search===qSearch))return q;/* re-read when the query changes: a client-side navigation used to keep `cam=low` (owner 255: a low camera without the flag) */try{qSearch=window.location.search;}catch{}
- try{const p=new URLSearchParams(window.location.search);q={sun:p.get('sun')==='low',cam:p.get('cam')==='low'};}catch{q={sun:false,cam:false};}return q;}
+function qs(){if(q&&urlSearch()===qSearch)return q;/* re-read when the query changes: a client-side navigation used to keep `cam=low` (owner 255: a low camera without the flag) */qSearch=urlSearch();
+ try{const p=new URLSearchParams(urlSearch());q={sun:p.get('sun')==='low',cam:p.get('cam')==='low'};}catch{q={sun:false,cam:false};}return q;}
 /** The island sun's offset from its target: the live one (36 degrees up) or, with `?sun=low`, 23 degrees up (shadows ~1.75x longer).
  *  Read at module load by islandLighting (ISLAND_SUN_POSITION) and islandShadows (SUN_OFFSET); Town uses SUN_OFFSET. */
 export function islandSunOffset():readonly [number,number,number]{
  return typeof window!=='undefined'&&qs().sun?[-288,150,198]:[-288,252,198];
 }
 /** `?look=comic&time=day|sunset|night`: a time-of-day preset for review (the settings offer Day = the golden-hour preset, and Night). */
-export function comicTimeOverride():'day'|'sunset'|'night'|null{if(!comicOn())return null;try{const t=new URLSearchParams(window.location.search).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
+export function comicTimeOverride():'day'|'sunset'|'night'|null{if(!comicOn())return null;try{const t=new URLSearchParams(urlSearch()).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
 /** `?look=comic&sea=comic`: the rejected flat-band sea draft (waterSurface.ts COMIC_OCEAN). Read once. */
 let seaFlag:boolean|null=null;
 /** Which sea the comic look draws: 'live' = the shipped water, 'draft' = the rejected flat bands (`&sea=comic`), 'comic2' = the redesign
@@ -367,8 +370,8 @@ let seaFlag:boolean|null=null;
  *  picks one for a side-by-side; without the flag the comic look draws COMIC_SEA_DEFAULT. */
 export const COMIC_SEA_DEFAULT:'live'|'comic2'='live';
 let seaMode:'live'|'draft'|'comic2'|null=null;
-export function comicSeaMode():'live'|'draft'|'comic2'{if(seaMode===null){let m:'live'|'draft'|'comic2'=COMIC_SEA_DEFAULT;try{const v=new URLSearchParams(window.location.search).get('sea');m=v==='comic'?'draft':v==='comic2'?'comic2':v==='live'?'live':COMIC_SEA_DEFAULT;}catch{}seaMode=comicOn()?m:'live';}return seaMode;}
-export function comicSeaOn():boolean{if(seaFlag===null){try{seaFlag=new URLSearchParams(window.location.search).get('sea')==='comic';}catch{seaFlag=false;}}return seaFlag;}
+export function comicSeaMode():'live'|'draft'|'comic2'{if(seaMode===null){let m:'live'|'draft'|'comic2'=COMIC_SEA_DEFAULT;try{const v=new URLSearchParams(urlSearch()).get('sea');m=v==='comic'?'draft':v==='comic2'?'comic2':v==='live'?'live':COMIC_SEA_DEFAULT;}catch{}seaMode=comicOn()?m:'live';}return seaMode;}
+export function comicSeaOn():boolean{if(seaFlag===null){try{seaFlag=new URLSearchParams(urlSearch()).get('sea')==='comic';}catch{seaFlag=false;}}return seaFlag;}
 export function lowCamOn():boolean{return typeof window!=='undefined'&&qs().cam;}
 /**
  * `?cam=low`: a low, wide chase camera close behind the walker, for the DRAWN frame only (Town's own follow camera keeps its state:
