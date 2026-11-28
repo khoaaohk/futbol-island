@@ -456,6 +456,24 @@ rendered frames, CDP TaskDuration and a heap *sampling* profile that counts coll
 - LOD without extra draws: ONE non-indexed geometry holds three bands (442 / 160 / 31 triangles, aTw.w); the vertex shader keeps the band each instance wants by camera distance (< 14 m, < 40 m, beyond) and collapses the others to a point. Heat tier 2+ forces the low band; tier 3-4, Battery saver and reduced motion hold the still pose. Rasterised turtle triangles: 442 near (was 188 room / 104 shore), 160 mid, 31 far; vertex work is all three bands (633) per instance, a few turtles per scene.
 - Animation is vertex-shader only (stPose: 4 s figure-8 front stroke with blade bend and feathering, glide, hind trim, body pitch/roll/heave, head bob, neck stretch; per-instance phase). No new CPU matrix writes; draws unchanged (room 14 desktop, one turtle draw per scene). Friend: 324 triangles ('mid' band, ≤ 340). Tests: `tests/realistic-turtle.cjs`.
 
+## Comic look: reef kit and the under-water feel (Nov 28 2026, branch `comic-water`, local, not deployed; only with `?look=comic`)
+- What: `lib/town/comicReef.ts` draws the reef pieces (round, smooth-shaded, banded) for the fishing seabeds, the clear-water window, the
+  dive shoal preview and the dive room; the comic composite (`comicLook.ts` `COMIC_UNDERWATER`) drops the ink on what lies under the sea
+  surface, and in the dive room keeps thin tinted lines near the camera only, fades far colour toward the water and (off phones, `&uwblur`)
+  blurs the far range with the existing eight tier-2 reads. The shipped look is untouched (`tests/comic-inert.cjs`).
+- Runtime cost added: none per frame on the CPU (static geometry, the existing vertex sway; the fish repaint and the smooth normals run
+  once at build). No draw call, material, texture or pass added. Triangles at or under the shipped ones: clear-water reef 14,636 -> 12,458
+  (North Beach) and 42,626 -> 34,451 (cafe cove), fishing seabeds 91,315 -> 88,149 over the 20 shore spots (phone 50,699 -> 49,218), the
+  Ball Crate Reef room 72,521 -> 70,024 on a desktop (phone: 4-sided arms, fewer still). Build time: a comic fishing seabed builds each
+  piece twice (the shipped one keeps the seeded random in step and is disposed), once per fishing session.
+- Composite: 124 ALU / 6 reads at tier 1 (was 134; the depth linearisation's constants moved to the CPU, the under-water test costs 5).
+- Measured (this Mac, phone profile 390x844 DPR 3, `PRESENT=1 R=16`, two runs, load 2.5 to 4.4), comic / current at the same resolution:
+  Nutmeg Cove 0.86 and 0.79 (0.84 to 0.92 before this pass), North Beach 0.72 and 0.77, cafe 0.83 and 0.87. Dive view (new script
+  `comic-look/scripts/divesplit.cjs`: three pages in one browser, alternating rounds, render + 1-pixel read): comic without the far blur
+  0.90 and 0.69 of current (GPU timer), with it 0.91 and 0.82; on a desktop 1440x810 the comic dive is 1.6 x current (the look's
+  4x MSAA target), the blur within noise. Reduced work, not a measured iPhone result: no real device was used.
+- Tradeoff: the 0.82 target is not shown for the dive on a phone in every run (0.69 to 0.91), so the far blur stays off there by default.
+
 ## Underwater visual pass: the reef room (Nov 18 2026, local, not deployed)
 
 Owner: "improve the visuals of the under water scene. make it more dynamic and more visually appealing"; heat must not increase.

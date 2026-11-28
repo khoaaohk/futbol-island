@@ -80,8 +80,9 @@ ok('comic ground paint: one small tile per surface bound in place of the detail 
   const F=C2.COMIC_COMPOSITE_FRAG,all=P.programCost(F,{}),i=F.indexOf('if(uDof>0.'),j=F.indexOf('gl_FragColor.rgb=b/12.;}'),t1=P.programCost(F.slice(0,i)+F.slice(j+24),{});
   console.log(`     composite: tier 1 (ink + depth softness) ${t1.alu}/${t1.tex}; with the far blur (tier 2, far pixels only) ${all.alu}/${all.tex}`);
   assert(i>0&&j>i&&all.tex-t1.tex===8,'the far blur is eight reads behind a uniform branch');
-  // heat budget (MORNING SUMMARY 5, Nov 28): the centre depth is read once (the sky test reuses it): 6 reads, 134 ALU at tier 1
-  assert(t1.tex<=6&&t1.alu<=134,`composite tier 1 over budget: ${t1.alu}/${t1.tex} (budget 134 ALU / 6 reads)`);assert(C2.COMIC_DEPTH.from>=60,'nothing softens within reach of the player');});
+  // heat budget (MORNING SUMMARY 5, Nov 28): the centre depth is read once (the sky test reuses it): 6 reads, 134 ALU at tier 1.
+  // MORNING SUMMARY 12 (reef): the depth read's two constants come from the CPU (uLin), which pays for the under-water ink test: 124 ALU.
+  assert(t1.tex<=6&&t1.alu<=126,`composite tier 1 over budget: ${t1.alu}/${t1.tex} (budget 126 ALU / 6 reads)`);assert(C2.COMIC_DEPTH.from>=60,'nothing softens within reach of the player');});
  // heat PROPOSALS ?aa= (MORNING SUMMARY 6, Nov 28): off by default (default program untouched); the smoother adds six reads at most, no pass
  ok('aa proposals: off by default, smoother variant = the default composite + six reads',()=>{
   assert.equal(C2.comicAaMode(),'ink','no ?aa flag on a phone (this test\'s window is a phone): the ink smoother, no MSAA target');assert(/comicPhone\(\)\?'ink':'msaa'/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/comicLook.ts'),'utf8')),'owner Nov 28: phones default to aa=ink, desktop keeps MSAA');const F=C2.COMIC_COMPOSITE_FRAG,S2=C2.COMIC_SMOOTH_FRAG;

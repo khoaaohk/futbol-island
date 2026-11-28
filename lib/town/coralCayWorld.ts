@@ -2,6 +2,7 @@
 // irregular tropical cay with its beach-soccer court. Built inside buildTown with the island's own helpers
 // (box/palm/house/sign…), so every mesh joins the existing 50 m spatial paint batches: no new materials beyond palette
 // colours, no animation, no per-frame work. Shapes come from coralCay.ts, which movement, flight and the maps also read.
+import {comicOn} from '../graphics/comicLook';import {facadesOn} from './comicFacadesDress';
 import {groundingOn,registerUpright,UPRIGHT_SINK} from './grounding';
 import {lampPost} from './lampPost';
 import * as T from 'three';
@@ -629,11 +630,13 @@ export function buildCoralCay(t:CayTools){
    obstacles.push({x:h.x,z:h.z,w:4.2,d:4.2,cornerRadius:2});}
   else{const stilt=h.style==='stilt',floor=stilt?1.2:.35,wall=2.5,w=stilt?4.8:5.4,d=stilt?4.2:4.6;
    if(stilt)for(const dx of [-1,1])for(const dz of [-1,1])cylinder(.1,floor,'#9d805b',h.x+dx*(w/2-.2),floor/2,h.z+dz*(d/2-.2));
-   box(w+.3,.2,d+.3,'#a67d55',h.x,floor,h.z);box(w,wall,d,h.color,h.x,floor+wall/2,h.z);
+   // (comic look: the facade kit draws body, door, windows and a closed tiled roof: comicFacadesDress.ts CAY_HOMES_DEFS, placed by world.ts)
+   const kit=comicOn()&&facadesOn();
+   box(w+.3,.2,d+.3,'#a67d55',h.x,floor,h.z);if(!kit)box(w,wall,d,h.color,h.x,floor+wall/2,h.z);
    // Door and two windows on the porch side (window colour joins the shared night-glow window batches).
-   box(.9,1.8,.08,'#365b56',h.x-.8,floor+.95,h.z+d/2+.04);for(const dx of [.9,-2])box(.8,.8,.08,'#3d625c',h.x+dx+(dx<0?0:.2),floor+1.4,h.z+d/2+.04);
+   if(!kit){box(.9,1.8,.08,'#365b56',h.x-.8,floor+.95,h.z+d/2+.04);for(const dx of [.9,-2])box(.8,.8,.08,'#3d625c',h.x+dx+(dx<0?0:.2),floor+1.4,h.z+d/2+.04);
    for(const side of [-1,1]){const r=box(w+1,.1,d/2+1,h.roof,h.x,floor+wall+.55,h.z+side*(d/4+.25));r.rotation.x=side*.42;}
-   const gable=new T.Shape();gable.moveTo(-d/2,0);gable.lineTo(d/2,0);gable.lineTo(0,1.05);gable.closePath();for(const end of [-1,1]){const g=new T.ExtrudeGeometry(gable,{depth:.1,bevelEnabled:false});g.rotateY(Math.PI/2);put(g,h.color,h.x+end*(w/2)-.05,floor+wall,h.z);}
+   const gable=new T.Shape();gable.moveTo(-d/2,0);gable.lineTo(d/2,0);gable.lineTo(0,1.05);gable.closePath();for(const end of [-1,1]){const g=new T.ExtrudeGeometry(gable,{depth:.1,bevelEnabled:false});g.rotateY(Math.PI/2);put(g,h.color,h.x+end*(w/2)-.05,floor+wall,h.z);}}
    // Porch: deck, two posts, a lean-to roof and steps down to the garden.
    box(w,.16,1.5,'#a67d55',h.x,floor,porchZ-.4);for(const dx of [-1,1])cylinder(.06,wall,'#eddfbb',h.x+dx*(w/2-.2),floor+wall/2,porchZ+.2);
    const lean=box(w+.4,.08,1.8,h.roof,h.x,floor+wall-.05,porchZ-.35);lean.rotation.x=.18;

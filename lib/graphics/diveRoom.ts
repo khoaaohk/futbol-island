@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {speciesModel} from '../town/fishing/fishModels';
+import {comicOn,COMIC_UNDERWATER} from './comicLook';
+import * as CR from '../town/comicReef';
 import {DIVE_ROOM_R,DIVE_SURFACE_Y,diveCrestMask,diveDepthAt,diveFindPoint,diveFloor,diveRipple,diveWreckPose,type DiveFind,type DiveSpot} from '../town/water/diveSpots';
 import {diveLayout,diveWreckSize,type DiveArchSpot} from '../town/water/diveLayout';
 import {addDiveBall} from './diveBall';
@@ -167,6 +169,10 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
  // See-through soft things near the diver / in front of the camera (proximityFade.ts); off with calm / lite (no discard: plain opaque).
  const seeThrough=!(opt.calm||opt.lite);
  const scene=new T.Scene();scene.name='dive-room';const fog=new T.Fog(th.water,th.fog[0]*ROOM_FOG_NEAR,th.fog[1]);scene.fog=fog;
+ // Comic look (Nov 28 2026, lib/town/comicReef.ts): the reef kit's round, banded pieces instead of the low-poly ones, smooth normals on
+ // what stays, and the ink / depth-softness ranges of the composite for a fogged room a few metres deep (comicLook.ts COMIC_UNDERWATER).
+ const comic=comicOn(),kc=(c:C)=>new T.Color(c[0],c[1],c[2]),crC=(c:T.Color):C=>[c.r,c.g,c.b],cSm=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+ if(comic){scene.userData.comicDive={from:COMIC_UNDERWATER.from,to:th.fog[1]*COMIC_UNDERWATER.toShare};CR.KIT.two=false;CR.KIT.sides=phone?4:6;/* round coral arms next to the camera off phones; the room is still under the shipped triangles */}
  // Explore v2: the water colour follows the camera's place in the water column (waterTokens ROOM_SHALLOW): the background IS the fog colour
  // (one Color, rewritten each frame), so far water, the rim and the surface's edge all meet in the same tint.
  scene.background=fog.color;const deepC=new T.Color(th.water).lerp(new T.Color(ROOM_DEEP),ROOM_DEEP_MIX)/* underwater pass: far water reads deep blue */,shallowC=new T.Color(ROOM_SHALLOW);fog.color.copy(deepC).lerp(shallowC,ROOM_SHALLOW_MIX[0]*ROOM_SHALLOW_K);
@@ -183,6 +189,7 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
 
  // ---- The static reef: ONE draw. Explore (Oct 22 2026): the solid pieces also add a collider to `solids` (diveSolids.ts).
  const S=new Merge(),solids:DiveSolid[]=[],solid=(q:DiveSolid)=>{solids.push(q);};
+ const comicAdd=(mg:Merge)=>{const add=mg.add.bind(mg);mg.add=(g,m,p,sw,seed)=>add(g.userData.comicReef||(g.index&&g.getAttribute('normal'))?g:CR.comicSmooth(g,.05),m,p,sw,seed);};if(comic)comicAdd(S);// same triangles, round shading (box edges stay edges)
  const sandA=col(th.sand[0]),sandB=col(th.sand[1]),deepTint=col(th.water),turfC=col(PITCH_TURF),reefFloor=mix(mix(col(th.rock[0]),col(th.kelp[0]),.35),sandA,.3),grassFloor=mix(col(th.kelp[1]),sandA,.45);
  {const N=phone?52:68,R=DIVE_ROOM_R+9,g=new T.PlaneGeometry(R*2,R*2,N,N);g.rotateX(-Math.PI/2);const p=g.getAttribute('position');
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,F(x,z));}g.computeVertexNormals();
@@ -209,23 +216,28 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
  S.tone=(c,v,n)=>{const d=n.x*sunL.x+n.y*sunL.y+n.z*sunL.z,k=Math.max(0,d);
   if(growth){const lo=Math.sin(v.x*1.7+v.z*2.3)*Math.sin(v.y*2.9+v.x*.8+v.z*.6),hi=Math.sin(v.x*12.9898+v.y*78.233+v.z*37.719)*43758.5453,g=Math.min(.72,Math.max(0,n.y)*.5+Math.max(0,lo)*.55+((hi-Math.floor(hi))>.7?.2:0));
    c=mix(scl(c,1.5),lo>.35?growB:lo<-.3?growC:growA,g);}
-  const o=scl(c,ROOM_SUN[1]+(ROOM_SUN[0]-ROOM_SUN[1])*k);return d<.3?mix(o,shadeC,ROOM_SHADE_TINT*(1-k/.3)):o;};
- const rockA=col(th.rock[0]),rockB=col(th.rock[1]);
+  const o=scl(c,ROOM_SUN[1]+(ROOM_SUN[0]-ROOM_SUN[1])*(comic?.5*cSm(.04,.2,d)+.5*cSm(.5,.68,d)/* two soft painted bands */:k));return d<.3?mix(o,shadeC,ROOM_SHADE_TINT*(1-k/.3)):o;};
+ const rockA=comic?crC(CR.comicRock(new T.Color(th.rock[0]))):col(th.rock[0]),rockB=comic?crC(CR.comicRock(new T.Color(th.rock[1])).multiplyScalar(1.12)):col(th.rock[1]);
  // Underwater pass: living rock: algae and pink coralline crust in soft patches on what faces up (vertex colour only).
- const rockAlgae=col(th.kelp[1]),rockPink=col('#c9829c');
- const paintRock=(v:T.Vector3,n:T.Vector3)=>{const base=scl(mix(rockA,rockB,.5+.5*n.y),.85+.15*Math.sin(v.x*2.3+v.z*1.7)),q=Math.sin(v.x*1.9+v.z*1.3)*Math.sin(v.z*2.1-v.y*1.7+v.x*.6);
+ const rockAlgae=comic?crC(CR.comicGreen(new T.Color(th.kelp[1]))):col(th.kelp[1]),rockPink=col(comic?'#e58fb0':'#c9829c');
+ const paintRockC=(v:T.Vector3,n:T.Vector3)=>{const base=mix(mix(scl(rockA,.8),rockA,cSm(-.3,-.1,n.y)),rockB,cSm(.3,.5,n.y)),q=Math.sin(v.x*1.9+v.z*1.3)*Math.sin(v.z*2.1-v.y*1.7+v.x*.6);
+  return mix(base,q>0?rockAlgae:rockPink,cSm(.2,.4,Math.abs(q))*.5*cSm(.35,.6,n.y));};
+ const paintRock=comic?paintRockC:(v:T.Vector3,n:T.Vector3)=>{const base=scl(mix(rockA,rockB,.5+.5*n.y),.85+.15*Math.sin(v.x*2.3+v.z*1.7)),q=Math.sin(v.x*1.9+v.z*1.3)*Math.sin(v.z*2.1-v.y*1.7+v.x*.6);
   return n.y>.15?mix(base,q>0?rockAlgae:rockPink,Math.min(.55,(n.y-.15)*Math.abs(q)*1.7)):base;};
  // Low reef rocks round the deeper rim (the fog finishes the view; their tops stay under the surface), boulders on the reef slope,
  // scattered stones.
+ // Comic look: a ground rock is the kit's round boulder (56 / 90 triangles; the low-poly lump is 80 / 320), same place, size and solid.
+ const rk=rng(spot.blob*13+7),rockMid=kc(mix(rockA,rockB,.45)),rockTop=[kc(rockAlgae),kc(rockPink),null] as (T.Color|null)[];
+ const comicRockAt=(m:T.Matrix4,big:boolean,i:number)=>{const g=CR.boulder(rk,1,rockMid,rockTop[i%3],1.5,big&&!phone?10:8,big&&!phone?5:4);g.translate(0,-.72,0);S.add(g,m,CR.seqPaint(g));};
  const ringN=Math.round((phone?18:24)*Math.max(.7,lite));
  for(let i=0;i<ringN;i++){const a=i/ringN*Math.PI*2+r()*.2,d=DIVE_ROOM_R+2.5+r()*4,x=Math.cos(a)*d,z=Math.sin(a)*d,s=Math.min(2.4+r()*2.6,(diveDepthAt(x,z,fl)-1.2)/1.1);
-  const rx=r()*.5,yaw=r()*6,rz=r()*.5,sy=s*(.7+r()*.5);S.add(rockGeo(i*1.7,1),M(x,F(x,z)+s*.15,z,rx,yaw,rz,[s*1.2,sy,s]),paintRock);solid(diveSolidRound('rock',x,F(x,z)+s*.15,z,s*1.2,sy,s,yaw));}
- lay.rocks.forEach(({x,z,s},i)=>{const rx=r()*.4,yaw=r()*6,rz=r()*.4;S.add(rockGeo(30+i,s>1.1?2:1/* underwater pass: the big boulders are rounder (320 triangles), not a 80-triangle lump */),M(x,F(x,z)+s*.2,z,rx,yaw,rz,[s*1.4,s,s*1.2]),paintRock);solid(diveSolidRound('boulder',x,F(x,z)+s*.2,z,s*1.4,s,s*1.2,yaw));});// the layout's boulders (the preview's dark spots)
+  const rx=r()*.5,yaw=r()*6,rz=r()*.5,sy=s*(.7+r()*.5);if(comic)comicRockAt(M(x,F(x,z)+s*.15,z,rx,yaw,rz,[s*1.2,sy,s]),true,i);else S.add(rockGeo(i*1.7,1),M(x,F(x,z)+s*.15,z,rx,yaw,rz,[s*1.2,sy,s]),paintRock);solid(diveSolidRound('rock',x,F(x,z)+s*.15,z,s*1.2,sy,s,yaw));}
+ lay.rocks.forEach(({x,z,s},i)=>{const rx=r()*.4,yaw=r()*6,rz=r()*.4;if(comic)comicRockAt(M(x,F(x,z)+s*.2,z,rx,yaw,rz,[s*1.4,s,s*1.2]),true,i);else S.add(rockGeo(30+i,s>1.1?2:1/* underwater pass: the big boulders are rounder (320 triangles), not a 80-triangle lump */),M(x,F(x,z)+s*.2,z,rx,yaw,rz,[s*1.4,s,s*1.2]),paintRock);solid(diveSolidRound('boulder',x,F(x,z)+s*.2,z,s*1.4,s,s*1.2,yaw));});// the layout's boulders (the preview's dark spots)
  for(let i=0;i<(phone?10:14);i++){let x=0,z=0;for(let k=0;k<20;k++){const a=r()*Math.PI*2,d=4+r()*(DIVE_ROOM_R-4);x=Math.cos(a)*d;z=Math.sin(a)*d;if(clearOf(x,z,2.2))break;}
-  const s=.3+r()*.45,yaw=r()*6;S.add(rockGeo(50+i,1),M(x,F(x,z)+s*.2,z,0,yaw,0,[s*1.3,s*.8,s]),paintRock);solid(diveSolidRound('stone',x,F(x,z)+s*.2,z,s*1.3,s*.8,s,yaw));}
+  const s=.3+r()*.45,yaw=r()*6;if(comic)comicRockAt(M(x,F(x,z)+s*.2,z,0,yaw,0,[s*1.3,s*.8,s]),false,i);else S.add(rockGeo(50+i,1),M(x,F(x,z)+s*.2,z,0,yaw,0,[s*1.3,s*.8,s]),paintRock);solid(diveSolidRound('stone',x,F(x,z)+s*.2,z,s*1.3,s*.8,s,yaw));}
  // Coral heads: seeded per zone, mostly on the crest and up the reef slope (fewer down in the deeper rim water), with sand lanes
  // between them to swim along.
- const corals=th.coral.map(h=>col(h));
+ const corals=th.coral.map(h=>comic?crC(CR.comicCoral(new T.Color(h))):col(h));
  // The heads are the layout's clusters (the darker patches seen from above), each with its own main colour and height cap.
  const heads=lay.clusters;
  // Every coral piece stays well under the surface (the crest is shallow): its size is capped by the water over its sand.
@@ -237,6 +249,16 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
  const speck=(v:T.Vector3)=>{const h=Math.sin(v.x*12.9898+v.y*78.233+v.z*37.719)*43758.5453;return .9+.2*(h-Math.floor(h));};
  const live=(c:C,v:T.Vector3,l:T.Vector3,k:number,ao=.28)=>scl(c,k*speck(v)*(1-ao+ao*Math.min(1,Math.max(0,l.y)/.3)));
  const coralPiece=(x:number,z:number,s0:number,base:C,kind:number,hCap=Infinity)=>{const s=Math.max(.2,Math.min(s0,Math.min(diveDepthAt(x,z,fl)-.9,hCap)/CORAL_H[kind])),y=F(x,z)-.05,tip=mix(base,[1,1,1],.35),yaw=r()*6.28;
+  if(comic){const c=kc(base);let g:T.BufferGeometry,m=M(x,y,z,0,yaw,0,s);// the reef kit: the same kinds, sizes and solids
+   if(kind===0){g=CR.branch(r,1.5,c,phone?3:4,.075);m=M(x,y,z,0,yaw,0,s*1.4);}
+   else if(kind===1){g=CR.brain(r,.55,c,phone?8:10,4);m=M(x,y+.05,z,0,yaw,0,s);if(s>=.45)solid(diveSolidRound('brain-coral',x,y+.1,z,.55*s,.34*s,.55*s));}
+   else if(kind===2){const parts=[CR.table(r,.78,c,phone?9:12,.8)];if(r()<.5)parts.push(CR.place(CR.table(r,.42,c,7,.75),.5,0,.2));g=CR.mergePieces(parts);m=M(x,y,z,(r()-.5)*.2,yaw,(r()-.5)*.2,s*1.2);if(s>=.45)solid(boxOf('table-coral',m,1.3,.12,1.3,0,.55,0,0));}
+   else if(kind===3)g=CR.tube(r,1,c,phone?3:4,.24);
+   else if(kind===4)g=CR.mergePieces([CR.brain(r,.36,c,6,3),CR.branch(r,.66,c,3,.13,.4)]);
+   else if(kind===5)g=CR.mergePieces([CR.table(r,.5,c,phone?8:10,1.1),CR.place(CR.plate(r,.34,c,8),.46,0,.22)]);
+   else if(kind===6)g=CR.mergePieces([CR.barrel(r,.88,c),CR.place(CR.barrel(r,.56,c,6),.44,0,.3)]);
+   else g=CR.bubble(r,.95,c,phone?3:4);
+   S.add(g,m,CR.seqPaint(g));return;}
   if(kind===0){S.add(branchGeo(r,phone?2:3),M(x,y,z,0,yaw,0,s*1.4),(v,n,l)=>live(mix(base,tip,Math.min(1,l.y/1.4)),v,l,.8+.2*n.y,.3));}
   else if(kind===1){const g=new T.IcosahedronGeometry(.55,phone?1:2),p=g.getAttribute('position'),v=new T.Vector3();
    for(let k=0;k<p.count;k++){v.fromBufferAttribute(p,k);const groove=Math.sin(v.x*16+Math.sin(v.z*13)*2.2+v.y*9);v.multiplyScalar(1+.04*groove);v.y=Math.max(-.1,v.y*.62);p.setXYZ(k,v.x,v.y,v.z);}g.computeVertexNormals();
@@ -295,7 +317,11 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
   for(let k=0;k<5;k++){const a=k/4*Math.PI,x=cx+Math.cos(a)*2.4,y=cy+Math.sin(a)*ch,yaw=r()*6;S.add(rockGeo(120+k,1),M(x,y,cz,0,yaw,0,[1.4*cs,1.2*cs,1.6*cs]),paintRock);solid(diveSolidRound('cave-rock',x,y,cz,1.4*cs,1.2*cs,1.6*cs,yaw));}
  }else if(lay.crates.length){// spilled ball crates colonised by coral, balls half-buried in the sand (the layout's crates and balls)
   const wood=col('#8a6440');for(let k=0;k<lay.crates.length;k++){const {x,z,yaw}=lay.crates[k];
-   const y=F(x,z),tilt=(r()-.5)*.5;const box=new T.BoxGeometry(1.1,.7,.8);box.translate(0,.3,0);const cm=M(x,y,z,tilt,yaw,0);solid(boxOf('crate',cm,1.1,.7,.8,0,.3,0));S.add(box,cm,(v,n,l)=>scl(wood,(Math.abs(l.y-.3)>.3||Math.abs(l.x)>.5?.65:.9)*(.8+.2*n.y)));
+   const y=F(x,z),tilt=(r()-.5)*.5;const box=new T.BoxGeometry(1.1,.7,.8);box.translate(0,.3,0);const cm=M(x,y,z,tilt,yaw,0);solid(boxOf('crate',cm,1.1,.7,.8,0,.3,0));
+   if(comic){// a slatted crate: dark panels inside a pale frame (two rims, four corner posts), same footprint and solid
+    const woodL=col('#c99c6a'),woodD=col('#8a6242'),fr=[new T.BoxGeometry(1.14,.1,.84).translate(0,.02,0),new T.BoxGeometry(1.14,.1,.84).translate(0,.6,0)];for(const sx of [-.53,.53])for(const sz of [-.38,.38])fr.push(new T.BoxGeometry(.1,.6,.1).translate(sx,.3,sz));
+    box.scale(.94,.9,.92);S.add(box,cm,(v,n)=>scl(woodD,.8+.2*n.y));S.add(mergeGeos(fr),cm,(v,n)=>scl(woodL,.82+.18*n.y));}
+   else S.add(box,cm,(v,n,l)=>scl(wood,(Math.abs(l.y-.3)>.3||Math.abs(l.x)>.5?.65:.9)*(.8+.2*n.y)));
    for(let b=0;b<2;b++)S.add(ballGeo(),M(x+(r()-.5)*.6,y+.75,z+(r()-.5)*.4,r(),r(),r()),paintBall);
    if(r()<.6)coralPiece(x+.2,z,.45,corals[k%corals.length],4);}
   for(const {x,z} of lay.balls)S.add(ballGeo(),M(x,F(x,z)+.12,z,r(),r(),r()),paintBall);
@@ -337,6 +363,7 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
   const starC=[col('#d8704a'),col('#e0a040'),col('#b85a8a'),col('#d85a5a')],urch=col('#3a2a4a'),rubC=col('#e8dccb');
   for(let i=0;i<k(8);i++){const p=near();if(!p)continue;const pts:number[]=[],R0=.1+rb()*.06;for(let q=0;q<10;q++){const a0=q/10*Math.PI*2,a1=(q+1)/10*Math.PI*2,r0=q%2?R0*.38:R0,r1=q%2?R0:R0*.38;pts.push(0,.03,0,Math.cos(a1)*r1,0,Math.sin(a1)*r1,Math.cos(a0)*r0,0,Math.sin(a0)*r0);}
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals();const c=starC[i%starC.length];
+   if(comic){g.dispose();const sg=CR.star(rb,R0*1.5,CR.comicCoral(kc(c)));S.add(sg,M(p.x,F(p.x,p.z)+.02,p.z),CR.seqPaint(sg));continue;}
    S.add(g,M(p.x,F(p.x,p.z)+.02,p.z,0,rb()*6,0),(v,n,l)=>scl(c,(.75+.35*Math.min(1,Math.hypot(l.x,l.z)/R0))*speck(v)));}
   for(let i=0;i<k(8);i++){const p=near();if(!p)continue;const g=new T.IcosahedronGeometry(.1+rb()*.04,0);g.scale(1,.7,1);S.add(g,M(p.x,F(p.x,p.z)+.05,p.z,0,rb()*6,0),(v,n)=>scl(urch,(.7+.5*Math.max(0,n.y))*speck(v)));}
   // Underwater pass: shells and pebbles strewn over the open sand lanes too (4 triangles each), so the bare sand has something on it
@@ -378,8 +405,8 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
  const reef=new T.Mesh(reefGeo,reefMat);reef.name='dive-reef';reef.matrixAutoUpdate=false;scene.add(reef);
 
  // ---- The swaying life: sea fans, anemones, kelp, seagrass. ONE draw, bent in the vertex shader.
- const W=new Merge();
- const fans=th.fan.map(h=>col(h)),anem=th.anemone.map(h=>col(h)),kelp=th.kelp.map(h=>col(h));
+ const W=new Merge();if(comic)comicAdd(W);
+ const fans=th.fan.map(h=>comic?crC(CR.comicCoral(new T.Color(h))):col(h)),anem=th.anemone.map(h=>comic?crC(CR.comicCoral(new T.Color(h))):col(h)),kelp=th.kelp.map(h=>comic?crC(CR.comicGreen(new T.Color(h))):col(h));
  const spotNear=(gap:number,minR=3,maxR=DIVE_ROOM_R)=>{for(let k=0;k<30;k++){const a=r()*Math.PI*2,d=minR+r()*(maxR-minR),x=Math.cos(a)*d,z=Math.sin(a)*d;if(clearOf(x,z,gap))return {x,z};}return {x:maxR,z:0};};
  const headAt=(i:number)=>heads.length?heads[i%heads.length]:{x:0,z:0};
  for(let i=0,n=cap('fans',th.mix.fans);i<n;i++){const h=headAt(i),a=r()*6.28,d=1.2+r()*2.2,x=h.x+Math.cos(a)*d,z=h.z+Math.sin(a)*d;if(!clearOf(x,z,1.4))continue;
@@ -387,6 +414,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
   // separate round-tipped blades (gaps between them: a lacy outline), cupped forward, with a second smaller spray set at an angle
   // behind it, so it has depth from every side. 44 triangles (was 9).
   const c=fans[i%fans.length],c2=mix(c,[1,1,1],.3),sz=.8+r()*.8,pos:number[]=[],yaw=r()*6.28;
+  if(comic){const g=CR.fan(r,sz*1.15,kc(c),phone?8:10);W.add(g,M(x,F(x,z)-.05,z,0,yaw,0),CR.seqPaint(g),CR.seqSway(g,1.7),r()*6.28);continue;}// one solid scalloped fan
   for(let layer=0;layer<2;layer++){const nb=layer?4:7,ry=layer?.75+r()*.5:0,cy=Math.cos(ry),sy=Math.sin(ry),k=layer?.68:1;
    for(let b=0;b<nb;b++){const a0=-1.15+(b+.5)/nb*2.3+(r()-.5)*.12,L=sz*k*(.72+r()*.3),w=sz*k*.13,dx=Math.sin(a0),dy=Math.cos(a0)*1.2;
     const P=(t:number,side:number)=>{const px=dx*L*t-dy*.6*w*side,py=.2+dy*L*t+dx*w*side,pz=.32*sz*t*t;pos.push(px*cy+pz*sy,py,-px*sy+pz*cy);};
@@ -394,13 +422,15 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();
   W.add(g,M(x,F(x,z)-.05,z,0,yaw,0),(v,n,l)=>{const q=Math.min(1,Math.hypot(l.x,l.y)/(sz*1.1));return scl(mix(c,c2,q*q),.62+.38*q);},l=>Math.min(1,l.y/(sz*1.3)),r()*6.28);}
  for(let i=0,n=cap('anemones',th.mix.anemones);i<n;i++){const h=headAt(i*3+1),a=r()*6.28,d=.8+r()*2.6,x=h.x+Math.cos(a)*d,z=h.z+Math.sin(a)*d;if(!clearOf(x,z,1.4))continue;
-  const c=anem[i%anem.length],tipC=mix(c,[1,1,1],.45),y=F(x,z)-.03,parts:T.BufferGeometry[]=[];const base=new T.CylinderGeometry(.22,.28,.25,8);base.translate(0,.12,0);parts.push(base);
+  const c=anem[i%anem.length],tipC=mix(c,[1,1,1],.45),y=F(x,z)-.03,parts:T.BufferGeometry[]=[];
+  if(comic){const g=CR.mergePieces(CR.anemone(r,.62,kc(c),kc(scl(c,.72)),phone?6:8));W.add(g,M(x,y,z,0,0,0,.9+r()*.5),CR.seqPaint(g),CR.seqSway(g,1.15),r()*6.28);continue;}const base=new T.CylinderGeometry(.22,.28,.25,8);base.translate(0,.12,0);parts.push(base);
   const n2=phone?14:22;for(let k=0;k<n2;k++){const aa=k/n2*6.28+r()*.2,rr=.08+r()*.14,len=.35+r()*.3,t=new T.ConeGeometry(.035,len,3);t.translate(0,len/2,0);t.rotateZ(.35+rr*1.5);t.rotateY(aa);t.translate(Math.cos(aa)*rr,.24,-Math.sin(aa)*rr);parts.push(t);}
   W.add(mergeGeos(parts),M(x,y,z,0,0,0,.9+r()*.5),(v,n,l)=>l.y<.25?scl(c,.7):mix(c,tipC,Math.min(1,(l.y-.25)*2.5)),l=>Math.max(0,Math.min(1,(l.y-.2)*2)),r()*6.28);}
  // Underwater pass (Nov 18 2026): soft coral whips: a bush of thin tapering ribbons in the middle of each coral head, in the fans'
  // colours, bending with the current more than anything else on the reef (36 triangles a bush; the same draw, the same shader).
  for(let i=0,n=Math.round((phone?12:18)*lite*Math.min(1,th.mix.coral/.6)/* fewer where the reef is thin (Ray Meadow's seagrass: its triangles stay at or under before) */);i<n;i++){const h=headAt(i),a=r()*6.28,d=r()*1.6,x=h.x+Math.cos(a)*d,z=h.z+Math.sin(a)*d;if(!clearOf(x,z,1.2))continue;
   const y0=F(x,z),H=Math.max(.5,Math.min(1.5,DIVE_SURFACE_Y-y0-1)*(.7+r()*.3)),c=fans[(i+1)%fans.length],c2=mix(c,[1,1,1],.4),pos:number[]=[];
+  if(comic){const g=CR.branch(r,H,kc(c),3,.042,.2,.9,1.7,0,phone?3:5);W.add(g,M(x,y0-.04,z),CR.seqPaint(g),CR.seqSway(g,1.5),r()*6.28);continue;}// fat soft fingers
   for(let b=0;b<6;b++){const aa=b/6*6.28+r()*.6,lean=.25+r()*.35,hh=H*(.6+r()*.4),ca=Math.cos(aa),sa=Math.sin(aa),w=.045;
    const P=(t:number,side:number)=>{const q=lean*t*t*hh,ww=w*(1-t*.75)*side;pos.push(ca*(.08+q)-sa*ww,t*hh,sa*(.08+q)+ca*ww);};
    for(let k=0;k<3;k++){const t0=k/3,t1=(k+1)/3;P(t0,-1);P(t0,1);P(t1,1);P(t0,-1);P(t1,1);P(t1,-1);}}
@@ -419,9 +449,11 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
  const gArea=lay.grass.reduce((n,g)=>n+g.r*g.r,0)||1,gPick=()=>{let t=r()*gArea;for(const g of lay.grass){t-=g.r*g.r;if(t<=0)return g;}return lay.grass[0];};
  for(let i=0,n=cap('grass',th.mix.grass);i<n;i++){const gp=lay.grass.length&&i%8?gPick():null,ga=r()*6.28,gd=gp?Math.sqrt(r())*gp.r:0;
   const p=gp?{x:gp.x+Math.cos(ga)*gd,z:gp.z+Math.sin(ga)*gd}:spotNear(1.2,2.5,DIVE_ROOM_R+2),c=mix(kelp[i%kelp.length],sandB,.15),pos:number[]=[],nb=6;
+  if(comic){const g=CR.grass(r,.72,kc(scl(c,.8)),kc(mix(c,[1,1,1],.35)),phone?2:3,.1);W.add(g,M(p.x,F(p.x,p.z)-.02,p.z),CR.seqPaint(g),CR.seqSway(g,1),r()*6.28);continue;}// soft ribbons
   for(let k=0;k<nb;k++){const a=k/nb*6.28+r(),h=.3+r()*.45,bx=Math.cos(a)*.08,bz=Math.sin(a)*.08,lean=.15;pos.push(bx-.03,0,bz,bx+.03,0,bz,bx+Math.cos(a)*lean,h,bz+Math.sin(a)*lean);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();
   W.add(g,M(p.x,F(p.x,p.z)-.02,p.z),(v,n,l)=>scl(c,.7+.6*l.y),l=>Math.min(1,l.y*2),r()*6.28);}
+ if(comic){CR.KIT.two=true;CR.KIT.sides=4;}
  const swayAmp={value:opt.reduced?.25:1};
  const swayMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});swayMat.name='dive-sway';
  swayMat.onBeforeCompile=sh=>{sh.uniforms.uDiveTime=uTime;sh.uniforms.uSwayAmp=swayAmp;sh.uniforms.uDiver=uDiver;sh.uniforms.uReef=uReef;
@@ -446,6 +478,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
   const tt=(model as {turtle?:ReturnType<typeof seaTurtleModel>['turtle']}).turtle??null;
   for(const a of ['position','normal','color','aTw'])if(src.getAttribute(a))g.setAttribute(a,new T.BufferAttribute((src.getAttribute(a).array as Float32Array).slice(),src.getAttribute(a).itemSize));
   if(custom)src.dispose();
+  if(comic&&!tt){let hsh=0;for(let i=0;i<name.length;i++)hsh=(hsh*31+name.charCodeAt(i))|0;CR.comicFish(g,Math.abs(hsh));}// two-tone body + a pattern per species (same triangles)
   const n=list.length,A=new Float32Array(n*4),B=new Float32Array(n*4),Cc=new Float32Array(n*4),D=new Float32Array(n*4);
   list.forEach((f,i)=>{A.set([f.cx,f.cy,f.cz,f.r],i*4);B.set([f.omega,f.phase,f.buddy?3:f.dir?2:f.eight?1:0,f.stretch],i*4);Cc.set([...(f.dir??[0,0,0]),f.scale],i*4);D.set([f.yaw,f.bob,f.wag,f.seed],i*4);});
   g.setAttribute('aPA',new T.InstancedBufferAttribute(A,4));g.setAttribute('aPB',new T.InstancedBufferAttribute(B,4));g.setAttribute('aPC',new T.InstancedBufferAttribute(Cc,4));g.setAttribute('aPD',new T.InstancedBufferAttribute(D,4));

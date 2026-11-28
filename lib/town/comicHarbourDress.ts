@@ -25,6 +25,7 @@ import * as H from './comicHarbour';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import type {BeachTools} from './comicBeachDress';
+import {JETTY_PATH,jettySide,EAST_PIER} from './eastPier';
 
 const P=Math.PI,C=H.HARB;
 type Prop=H.HarbourProp;
@@ -124,7 +125,15 @@ export const EAST_JETTY:HarbourDef={id:'east-jetty',density:.8,floor:0,box:[335,
  rows:[['name',339.3,64.0,-P/2,1,2.2],['lamp',337.8,65.6,1.14,2],['lamp',337.8,70.4,2.0,4],['bell',345.6,73.6,P],['fishbox',345.6,62.6,.3],['buoys',347,63.4,-.73],
   ['pots',347.2,72.6,-2.4],['bollard',349.4,65.4],['bollard',349.4,70.6,0,0],['gull',339.6,73.6,0,1.2],['cleat',346,61.8,.4],['cargo',340.4,74.2,0]],
  lines:[['flags',337.8,65.6,337.8,70.4,3.3]]};
-export const COMIC_HARBOUR:readonly HarbourDef[]=[FERRY_DOCK,BOARDWALK,EAST_JETTY];
+/** East Jetty walkway and spiral (coverage pass, Nov 28): rail-side details on the rock flank OUTSIDE the rail (3.45 m off the centre
+ *  line: the 4.8 m walkway and the kerb stay clear), every 16 m, alternating sides, clear of the kerb lamps (s = 10, 30, 50... on the
+ *  kerb). An EAST JETTY board at the seawall entrance. Water all round: about half Kick-About Sands' density (.4). */
+const J=(kit:HarbourKitName,s:number,side:number,a?:number,b?:number,d=3.45):HarbourRow=>{const p=JETTY_PATH.find(q=>q.s>=s)??JETTY_PATH[JETTY_PATH.length-1],q=jettySide(p,side*d);
+ return [kit,+q.x.toFixed(2),+q.z.toFixed(2),+Math.atan2(-p.tz*side,p.tx*side).toFixed(3),a,b];};
+const WALK_KITS:readonly (readonly [HarbourKitName,number?])[]=[['bollard'],['ring'],['pots'],['buoys'],['bollard',0],['net'],['ring'],['pots']];
+export const EAST_JETTY_WALK:HarbourDef={id:'east-jetty-walk',density:.4,floor:0,box:[EAST_PIER.x0-1,EAST_PIER.cx+EAST_PIER.r0+6,EAST_PIER.cz-EAST_PIER.r0-6,EAST_PIER.z+6],
+ rows:[J('name',8,1,1,2.2,3.6),...Array.from({length:17},(_,k)=>{const [kit,a]=WALK_KITS[k%WALK_KITS.length];return J(kit,20+k*16,k%2?1:-1,a);})]};
+export const COMIC_HARBOUR:readonly HarbourDef[]=[FERRY_DOCK,BOARDWALK,EAST_JETTY,EAST_JETTY_WALK];
 
 /** Draws the harbour signs atlas (our own wording; the boards teach). Canvas calls kept to the plain 2D set. */
 export function drawHarbourSigns(ctx:CanvasRenderingContext2D){const A=H.HARBOUR_ATLAS,W=HARBOUR_WORDS,NAVY=C.navy,RED=C.red,CREAM='#fdfaf0',GOLD='#f4cc4c',INK='#2c2433';

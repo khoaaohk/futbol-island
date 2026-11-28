@@ -174,7 +174,21 @@ The ridden / close-up car only, all in the car's own vertex-colour mesh plus the
 70 m to 330 m the picture eases up to 30 % toward the horizon colour (70 %) and its own grey (30 %), ink offsets shrink 40 % and ink
 fades 60 %. Tier 2, `&dof=1` / `&dof=0` (default: on off phones): eight more reads of the same picture, a far-only blur of up to
 1.6 ink widths, behind a uniform branch, only on far pixels. Nothing changes nearer than 70 m. Off in lessons (`comicDepthSoft`).
-Static cost (tests/comic-look.cjs): composite 134 ALU / 6 reads with tier 1 (budget pinned Nov 28); 167 / 14 on far pixels with tier 2.
+Static cost (tests/comic-look.cjs): composite 124 ALU / 6 reads with tier 1 (budget 126, pinned Nov 28; it was 134 until the depth
+read's two constants moved to the CPU, `uLin`), 157 / 14 on far pixels with tier 2.
+
+### Under water (owner Nov 28: "have it kind of blurred since it's in the water", "also blur farther things away")
+`comicLook.ts` `COMIC_UNDERWATER`, in the same composite pass (no pass, no read added).
+- From above (the island scene; `scene.userData.comicSea`, set by `world.ts`): a pixel whose world height is more than 7 cm under the sea
+  surface loses 93 % of its ink (it is seen THROUGH the water). The height comes from the depth already read times the view ray's rise
+  per metre (`vUwRow`, worked out per vertex). The reef's own shaders do the rest, as they did: tint and saturation by depth, the
+  refraction wobble in the vertex shader, the surface pattern drawn over each piece; the comic reef material fades its silhouette into
+  the water more (clearWindow.ts `CLEAR_UNDER` soft .66, was .4). The water SURFACE shader is untouched.
+- In the dive room (`scene.userData.comicDive`, set by `diveRoom.ts`): ink 0.6 of the island's width, tinted half way to the water
+  colour, fading out between 4 and 13 m (none in the distance); the picture eases up to 55 % toward the water colour from 7.5 m to
+  0.62 of the room's fog distance (21 to 26 m); the far blur (the tier-2 eight reads, radius 3.2 ink widths) is `&uwblur=1` / `&uwblur=0`,
+  default ON off phones, OFF on phones (it measured between +1 % and +20 % of the dive frame's GPU time in two runs on a phone profile).
+- Nothing under water is drawn with a crisp black line; near pieces keep a thin soft one so they stay readable.
 Running cost (Nov 28 heat pass, ROLLOUT-1.md MORNING SUMMARY 5): the composite alone is ~3 % of the frame; the look's real price is
 the scene-to-texture with 2x MSAA and its resolve (0.5 to 1.5 ms on an Apple GPU). Comic materials alone are 0.5 to 0.8 of the shipped ones.
 
@@ -191,7 +205,7 @@ stated. "tris" = triangles per use, counted from the builders on Nov 27 (seeds 3
 | System | Where | Parameters | Cost |
 |---|---|---|---|
 | Light bands, shade, clean shadow cut | `comicLook.ts` prototype chunk | `COMIC_SHADE`; shadow cut at half coverage | 4 shadow reads (16 shipped) |
-| Ink + paper + depth softness | `comicLook.ts` composite | `COMIC_GRAIN`, `COMIC_DEPTH`, `COMIC_GROUND_MARK`; `&dof=0/1`, `&paper=old` | 134 ALU / 7 reads a pixel; 167 / 15 on far pixels with the blur |
+| Ink + paper + depth softness | `comicLook.ts` composite | `COMIC_GRAIN`, `COMIC_DEPTH`, `COMIC_GROUND_MARK`; `&dof=0/1`, `&paper=old` | 124 ALU / 6 reads a pixel (Nov 28 reef pass; was 134); 157 / 14 on far pixels with the blur |
 | Painted sand | `groundTint.ts` `COMIC_SAND` | tone, rim, ripple, wet numbers | +20 to +31 ALU over shipped sand, same reads |
 | Painted grass / road / paving | `comicGround.ts` (tiles), `groundTint.ts` (bind + one sum) | `COMIC_GRASS`, `COMIC_FLAT`, `COMIC_TRAIL`, `COMIC_TILE`; `&gpaint=0`, `&ganiso=N` | grass 436 (shipped 438), path 395 (420), asphalt 361 (372) ALU; reads unchanged |
 | Worn goalmouths | `pitchStripes.ts` `GOAL_WEAR` | depth, side, tint, steps | vertex colours only; a few hundred triangles per pitch |
@@ -293,7 +307,9 @@ Same contract as the furniture kits (one `put`, painted, seeded, 0 draw calls). 
 - Lettering: ONE 1024 x 512 atlas and material for every beach (`BEACH_ATLAS`, `drawBeachSigns`), one small signs mesh a beach: +1 draw
   call a beach, +1 texture island-wide. Our own names and wording (`BEACH_WORDS`); the rules teach how to play together.
 - Dressed so far: "Nutmeg Cove" (the cafe's beach on Coral Cay; 9,994 tris, 40 rows) and "Kick-About Sands" (North Beach by North
-  station; 26,941 tris, 127 rows). In view: +1 to +3 draw calls, +9k to +11k triangles at the cove, +25k to +29k at the sands.
+  station; 26,941 tris, 127 rows). Nov 28: "Golden Goal Beach" (West Beach below West Beach station, x -334..-314, z -78..10;
+  the matchday beach: beach-soccer court, club-colour towels along it, keeper's chair, ice cart; 63 rows, 16.2k tris, density .5 / .5 because the
+  water-heavy West Beach measured break-even bare). The atlas is 1024 x 1024 since (West regions at y 512). In view: +1 to +3 draw calls, +9k to +11k triangles at the cove, +25k to +29k at the sands.
 - Budget (Nov 28 2026): the small kits (`FAR_FADE_KITS`: scatter, marks, grass edge, towels, balls, kites) shrink to nothing 62 to
   86 m from the camera (`lib/graphics/farFade.ts`, own batch per chunk, vertex-only, shadow too); flat marks (`NO_SHADOW_KITS`) stay
   painted but leave the shadow pass; each BeachDef has `density:{scatter,edge}` (1 = as designed; thin there, never by deleting hand
@@ -336,38 +352,87 @@ them, a lit kit (`glow`, marked `1+DUSK_LIT`), `spots` (glow spots), `signs` (le
 - Not built: far-fade (the paint batches have no per-prop distance fade; density is the lever), moving water / birds (static on purpose).
 
 ### Building facade kit (`lib/town/comicFacades.ts`; one entry per building in `lib/town/comicFacadesDress.ts`)
-A building with a `FacadeDef` (keyed by its `house()` label) is drawn by the kit instead of the shared soft house: its own wall, base,
-trim, roof and awning paints, its own shop, storeys, roof and extra storeys. Footprint, collider, door spot, building record and
-walkable roof height are the shell's (`tests/comic-facades.cjs` compares them with the shipped look). `&facades=0` shows the soft houses.
-- Layers (all in the chunk's casting paint batch, 0 draw calls): `shell` (plinth, wall, base-storey skin, string courses, cornice,
-  roof deck: `softPrism`, rounded where the collider is), `mid` (kept at any distance: window plates and glass, awnings, balcony
-  slabs, bays, fascia, parapet, mural, washing, ivy's first leaf), `fine` (near only: bars, sills, shutter slats, railings, goods,
-  brackets, pipes, plants; tagged `lampNear`, so the batch drops it beyond `LAMP_LOD.near` 60 m, 32 m on a hot phone, and it is
-  out of the shadow pass), `lit` (`1+DUSK_LIT`: lit windows, shop windows, lamp glass, bulbs), `masses` (extra storeys and solid
-  roof furniture, each its own piece: a roof obstacle, landable on its level top).
-| Piece | Variants / parameters | tris |
-|---|---|---|
-| shop front (`shop`) | kinds `bakery` (loaves, buns, cakes, baguettes), `boots` (boots, balls), `fish` (ice slab, fish, price cards), `kit` (shirts on a rail, scarves, balls); riser `tile` / `panel` / `plank`; fascia with the name, piers, recessed door with lit transom and step, lit display, chalk board, wall lamp + glow spots | 500 to 900 |
-| `awning(f,x0,x1,y,out,drop,n,c1,c2,style)` | `slope`, `box` (closed ends, deep valance), `scallop`; flat cloth strips on iron arms (22 degrees: never a level canopy) | 8 to 10 a stripe |
-| hanging sign | `bun`, `boot`, `fish`, `ball` on an iron bracket, painted both faces | 110 to 150 |
-| windows (`FacadeRow.win`, `kind+flag`) | `sash`, `shut` (shutters), `arch`, `bay`, `french`, `port`, `clock`; flags `balc`, `box` (flower box), `awn`, `hood`, `lit`, `dark`; blinds / curtains by seed; about half are lit | 14 (far) to 90 |
-| `balcony` | iron bars, solid panel with a ball roundel, cross-braced; two things by seed: pot, washing, ball, club flag | 110 to 190 |
-| wall pieces | downpipe with hopper, wall lamp (lit + `glowSpot`), vent, quoins, string courses, `ivy` (`def.ivy`), mural (sunburst + ball + lettering) or painted advert (`def.side`), a line strung to the next building (`def.span`: `bunting` / `laundry`) | 30 to 400 |
-| extra storeys (`def.masses`) | `flat` (parapet), `mansard`, `hip`; own wall / roof paints; own window rows | 30 to 60 + windows |
-| roof (`def.roof`) | solid: `tank`, `stairhead`, `flue`; decoration: `chimney`, `skylight` (lit), `garden`, `pergola` (bulbs, glow spot), `aerial`, `dish`, `laundry`, `sign` (lettering, bulbs), `vent`; a 6th number lifts a piece onto a mass | 20 to 250 |
-- Rules: every solid roof piece is its own `put` with a level top at its bounds' top (world.ts's roof scan then makes it a roof obstacle,
-  landable from 0.9 m across; it is also in `walls`, so the hidden-player marker and balls see it); decoration has no level face 0.4 m
-  or more across standing over 0.4 m above the surface under it; nothing solid in a def's `lane` (Bakery Row's roof ramp run). Extra
-  storeys go UP only: a shell is never lowered (its roof height is gameplay); fewer, taller storeys in `rows` make it read lower.
-- Lettering: ONE 1024 x 512 atlas and material a street (four building slots: fascia, rooftop sign, mural / advert, chalk board;
-  `drawFacadeSigns`), one signs mesh: +1 draw call and +1 texture a street, and the soft house's own name board (a texture and a draw
-  call per building) is not built. Our own names: The Hot Cross Bakery ("every bun a pinpoint cross"), Studs & Laces (boot menders),
-  The Offside Trap (fishmonger; the mural teaches "stay onside: level with the last defender").
-- Dressed so far: Bakery Row (BAKERY, RUA DO SOL, FISH MARKET, facing Palm Street Futsal, one block west of the Town Square). Per
-  building, soft house -> comic far / near triangles: 2,238 -> 1,682 / 5,041; 1,878 -> 2,482 / 6,225; 2,680 -> 1,872 / 4,582.
-- The old awnings read as boulders because each stripe was its own puffed box or barrel strip (a 0.35 m chamfer on a 0.10 m slab,
-  tilted 8 degrees): the ink drew every pillow's outline and the shade bands rounded it. The kit's awning is one sheet of flat strips.
-- Add a building: one `FacadeDef` in a street's list in `FACADE_STREETS` (a new street = a new list: its own atlas and signs mesh).
+Owner fixes, Nov 28 (commit 9bfced81; pinned in `tests/comic-facades.cjs`):
+- Flicker: the ground storey draws on the shell's base skin (`SKIN` 3 cm; `Fac.face(..., out)`), and `standOff()` runs after every building:
+  a panel (a run of triangles in one plane and colour) that overlaps an earlier face of another colour / layer within 15 mm (far layers) or
+  3 mm (near-only `fine`) is moved out along its normal. The test (`tests/lib/facade-coplanar.cjs`) finds 0 coplanar overlaps on all 37.
+  Cost: tens of ms a building at load in Node on a loaded Mac (not measured in a phone browser): a candidate for caching if load time matters.
+- Windows: frame ring (accent or a soft neutral, never white) with a reveal round a recessed pane; glass `FACADE.glass` below, `glassSky`
+  above, a `streak`; glazing bars and accent sills near only. Lit panes are put with `PANE_SOURCE` (one of world.ts `windowSources`) so they
+  batch into the shipped `windowPaint` and glow exactly like the old buildings ('#ffd294' x 0.26 at Sunset, '#ffc176' x 1.3 at Night,
+  glass by Day); `paneN` lights at Night only (warm machine glow `PANE_NIGHT`). About 40 % lit at Sunset, 60 % at Night (`paneLayer`). Lit
+  windows show curtains, a blind, a plant, a lamp, a figure or a darker lower pane. No porthole at a row's end, no hanging sign on a plain front.
+- Roofs: gable and lean ends rise into the roof, sheets have thickness (underside, fascia), barge boards, gutters, courses in the two roof
+  neutrals, hip caps, spire soffit. Each mass record carries `roof:{kind, ridge, eave}` for a later slide-off-the-roof feature.
+- No ground glow spots from facades (the glow stays on the building).
+- Triangles, 37 buildings: far 50.3k -> 79.1k, near 186.6k -> 217.6k.
+- Separate-code buildings (Nov 28, second pass; owner: "are there any other buildings that are separate code? if so add this to the list
+  and do it at once"). Three ways in, all only with `?look=comic` (`&facades=0` = the old builders):
+  1. FULL KIT for buildings world.ts `building()` drew as plain boxes: `houseParts` asks `COMIC_FACADES` for the landmark labels too. The six
+     Eleven Park school blocks (`ELEVEN_PARK`: clay / sand / cream / linen; teal, olive, brick, slate; gable + stepped front, clock tower,
+     mansard attic, step, U, twin), the Arcade and Player Development (`TOWN_LANDMARKS`), the Coral Cay village and hostel (`CORAL_CAY`).
+     World.ts keeps what is theirs: the Arcade's neon and double door, the COACHES roof sign and NOW OPEN board, the hostel's verandah,
+     hammocks, roof sign, zipline deck and stair (its gabled dormitory stands on the west half only: the east half is the landing deck).
+  2. FULL KIT PER VOLUME for Island High School (`ISLAND_HIGH`, five touching volumes; world.ts's school loop calls `placeComicFacade`
+     for each and keeps the portal, signs, roof parapets, rails, gardens, stairs). The clock over the portal is new.
+  3. WALL DRESS (`WALL_DRESS`, `comicWalls()` / `placeComicWalls()`) for landmarks whose own code draws a real front: the Konbini, the
+     Coral Cay Konbini, the Kit Shop, the History Museum (+ west wing), the Half-Time Café, Rooftop Knockout. Their blank side and back
+     walls get the kit's windows (same lit share and window paint), a service door with a striped awning, string courses, a downpipe.
+     No shell, no masses, no signs, no colliders. A face may carry `awning` (the Half-Time Café's front: one striped sheet; `building()`
+     then skips its eight puffed awning boxes) and a listed `right` face replaces `building()`'s flat side panes (Rooftop Knockout).
+     Cost: far 4,846 / near 8,150 triangles for the seven, 0 draw calls.
+  New def fields: `entry` (the landmark's own entrance: the ground storey leaves it clear, no kit door / number / name plate),
+  `blind` (a side wall standing against a lower neighbour: no detail below that height). `finishComicFacades` follows a district
+  raised after it is built (Coral Cay's terraces). The atlas now holds 66 fascias (6 x 11); chalk boards take a place only when a def has one.
+- Coverage pass (Nov 28, ROLLOUT-1.md MORNING SUMMARY 17): the Half-Time Café's south front, east stair side and the north wing's
+  terrace face join its wall dress (a dressed `front` with rows makes `building()` skip its old panes and balconies). SMALL
+  separate-code houses go on the full kit with `placeComicSmall(tools, def, slot, SMALL_BUILDINGS entry)`: the def is drawn on the
+  house's own footprint (`w` along its front), turned in quarter turns (`yaw`) to face its door, standing on its own `floor` (a deck,
+  stilts). No town building record (minimap and roof records unchanged), the builder keeps its collider, porch and gameplay pieces,
+  and the roof is a no-landing strip (the old bodies were not landable). In: the lighthouse keeper's hut (`OUTPOSTS`) and Coral
+  Cay homes 1, 2, 3, 5 (`CAY_HOMES_DEFS`: own pastel family, closed tiled gables, names that teach a position). Summit tunnel
+  portals (trainWorld.ts, comic only): keystone, imposts, stone tablets. Café by the Sea: windows on the upper back / west and
+  ground back walls. Still out: Summit kiosk (baked), farm barn (no walls), thatch huts, A3 fronts / roofs of the light landmarks.
+- No blank walls (all 54): side and back walls carry one window per about 4.2 m / 3.6 m of wall on every upper storey (they had 2 / 3
+  whatever the length) and windows on the ground storey of sides and backs (they had one small dark window / none).
+- Not under the kit: see the inventory in ROLLOUT-1.md, MORNING SUMMARY 16 (station houses, the lighthouse and keeper's hut, the six
+  Coral Cay homes, the farmhouse, thatch huts, the stadium, Palm Street Futsal's frame and garage: left or not reached, with reasons).
+A building with a `FacadeDef` (keyed by its `house()` label) is drawn by the kit instead of the shared soft house. Footprint, collider,
+door spot, building record and walkable roof height are the shell's (`tests/comic-facades.cjs` compares them with the shipped look).
+`&facades=0` shows the soft houses / old builders. 54 buildings in 12 groups wear it (Nov 28, third pass) and 7 landmarks wear the wall dress.
+- **The colour rule** (owner: "too colorful, keep it simpler and not too many colors for the same buildings"). A def names ONE wall
+  tone and ONE accent; `facadePaint(wall, accent, roof)` derives everything else, so a building cannot break the rule:
+  - `WALL_TONES`: white, cream, linen, sand, butter, clay (pale terracotta), blush, mist (soft grey-blue), sage, stone.
+  - `ACCENTS`: navy, teal, brick, olive, mustard, slate, rose, plum. Awning, door, shutters, fascia, balcony panels, washing, flags,
+    goods and blooms are the accent, its light step, its dark step (`step()`: the hue does not move) or white.
+  - Neutrals (`NEUTRALS`, shared by every building): roofs `ROOF_TONES` tile / slate / zinc / moss and their decks, stone, iron,
+    glass (a dark blue-grey, no longer green), lamp light, timber, plants, white and cream cloth.
+  - A street is a family: at most four wall tones, accents that sit together; a mural / painted advert / strung line at most once a
+    street. The test reads every colour a building is built with and fails on a hue that is not its wall's, its accent's or a neutral.
+- **Shapes** (owner: "buildings can have different shapes too"). `def.shape.kind` puts masses ON the shell's roof (the shell never
+  changes): `flat`, `attic` (set-back storey: mansard / hip / flat), `gable` (ridge along or across the street), `lean` (lean-to
+  roof over the back), `L`, `U` (round a roof terrace), `court` (a ring round a courtyard, with a gate), `step` (two set-back
+  storeys), `tower` (eight-sided corner tower with a spire and a clock, plus a low wing), `twin` (two gabled pavilions), `terrace`
+  (half a storey, half a roof terrace). `def.parapet`: `plain`, `rail`, `none`, or a false front `pediment` / `stepped` / `arched`.
+  `shop.arcade`: arches standing 0.42 m proud of the ground storey. Rounded corners where the collider is rounded; bay windows by row.
+  Neighbours on a street never share a shape (tested). Pitched roofs rise 27 degrees or more and end in a level ridge / cap, so the
+  landing audit reads them as pitched and a rider still has a level top to stand on.
+- Storeys: `def.rows`, or laid out from the shell's height in the `win` style (`sash`, `shut`, `arch`, `bay`, `french`). Ground storey
+  kinds: `bakery`, `boots`, `fish`, `kit`, `cafe`, `books`, `grocer`, or `none` (a house / office front: door, windows, name plate).
+  `shopSides`: a side wall that faces a road gets full windows, shop windows and the awning (the door stays the front's).
+- Layers (all in the chunk's casting paint batch, 0 draw calls): `shell`, `mid` (kept at any distance), `fine` (near only: `lampNear`,
+  dropped beyond `LAMP_LOD.near` 60 m, 32 m on a hot phone, and out of the shadow pass), `lit` (`1+DUSK_LIT`), `masses` (each its own
+  piece: a roof obstacle, landable on its level top, and in `world.walls`).
+- Roof clutter comes with the shape (one thing on each flat top, one group on each open stretch, by seed); `def.roof` adds more.
+- Rules: every solid roof piece is its own `put` with a level top at its bounds' top; decoration has no level face 0.4 m or more
+  across standing over 0.4 m above the surface under it; nothing solid in a def's `lane` (Bakery Row's roof ramp run: masses stay
+  behind z = -0.4). Extra storeys go UP only. A district moved after it is built (`world.ts shift()`): lettering, glow spots and the
+  near-detail anchor are resolved in `finishComicFacades` from where the shell mesh ended up.
+- Lettering: ONE 2048 x 1024 atlas and ONE signs mesh for the whole town (1 draw call; 50 fascias, 48 chalk boards, 6 murals, 8
+  rooftop signs), drawn in each building's accent; the soft houses' own name boards (a texture and a draw call each) are not built.
+- Cost (`node tests/comic-facades.cjs` prints every building): the 37 soft houses were 67,458 triangles; the facades are 46,060 at
+  distance and 153,631 with every near layer on. Per building far 580 to 2,400, near 2,000 to 8,400.
+- Add a building: one `B(label, name, strap line, wall, accent, roof, shop kind, window style, shape, {...})` line in a street's list.
 
 ### Shop interior kit (`lib/town/comicShopInterior.ts`; first room: the Konbini, `lib/konbini/konbiniComicDress.ts`, Nov 28)
 The walk-in rooms are their own pages with their own renderer and an orthographic dollhouse camera, so two things differ from the island:
@@ -668,6 +733,49 @@ One vertex patch for all cloth in the merged paint chunks: no mesh, material or 
 hooks, flags, each flag its own cloth); `dressStreetBunting` hangs them all (world.ts, comic look, `&bunting=0` off). Rules the test
 checks: `buntingClearance(line) >= BUNTING_CLEAR` (4.6 m under the lowest flag tip), hooks `BUNTING_PARAPET` under the roof line,
 irregular spacing, every line its own sag. Use the street's own wall / accent family for `paints`.
+### Reef kit (`lib/town/comicReef.ts`; Nov 28 2026: everything under the sea, seen from above and in the dive view)
+The plant / prop kit rules, for things under water: every piece is ONE non-indexed geometry with `position`, creased-smooth `normal`
+(round shading under the banded light: no facets), `color` (three soft painted tones by height and by what faces up) and `aSway`
+(0 rigid .. 1 at the tips; the reef shaders' existing vertex sway reads it, no CPU); base on y 0, sizes in metres, deterministic from
+the caller's seeded `r()`. The kit is NOT placed by a dress file: the four reef systems keep their own placement, merging / instancing,
+footprints and colliders, and swap the shape under `comicOn()`:
+- fishing seabeds (`fishing/underwater.ts`, one merged mesh per spot): each shipped builder still runs first and is thrown away, so the
+  seeded random advances as shipped and every piece lands where it does in the shipped look (`kit(shipped, comic)`);
+- the clear-water window and the dive shoal preview (`clearKit()`: four instanced shapes painted neutral, the instance colour is the hue);
+- the dive room (`graphics/diveRoom.ts`): kit corals / boulders / fans / anemones / ribbons through `Merge.add(g, m, seqPaint(g))`, and
+  `comicSmooth` on every piece that stays (same triangles, round shading; box edges stay edges). Solids are the shipped ones.
+Palette: `comicCoral(c)` draws any theme colour to the nearest reef hue family (`REEF_HUES`: pink, coral, orange, yellow, violet,
+lilac, teal), saturated and mid-light; `comicRock(c)` = cool blue-violet stone; `comicGreen(c)` for grass and kelp; `REEF_PALETTE`,
+`FISH_PALETTE` for callers without a theme. Each zone's own theme still picks the mix. tris from `node tests/comic-reef.cjs`.
+| Piece | What it is / parameters | tris |
+|---|---|---|
+| `boulder(r,s,col,growth,flat,seg,rings)` | rounded lumpy rock, optional algae / coralline cap painted on top | 25 (5 x 3), 56 (8 x 4), 90 (10 x 5) |
+| `brain(r,s,c,seg,rings)` | low dome with painted meanders | 35 to 84 |
+| `branch(r,h,c,n,thick,upright,sway,spread,fork,sides)` | thick rounded arms that bend out and fork, blunt pale tips; `stag` = more, straighter; `soft` = thin swaying fingers | 20 an arm at 4 sides + 12 a fork |
+| `fan(r,h,c,seg,rings)` | ONE solid scalloped plate on a stalk, painted bands and veins (not a spray of sticks); sways | 38 to 102 (two windings) |
+| `table(r,s,c,seg,topY)` | bowl on a stalk, wavy pale rim, dark middle, shaded underside | 7 a side: 42 to 84 |
+| `plate`, `barrel`, `tube`, `bubble` | ridged cap on the sand; fat vase sponge with a dark well; 2 to 4 tube sponges; a mound of round heads | 40-50, 42-49, 30 a tube, 30 a head |
+| `anemone(r,s,c,foot,n,lite)` | fat foot and a crown of thick swaying tentacles | 63 (lite, 5) to 150 |
+| `grass(r,h,base,tip,n)`, `kelp(r,h,base,tip)` | soft leaf-shaped ribbons; wide wavy ribbons with round leaves | 6 a blade (two windings), ~66 |
+| `star`, `urchin` | puffy five-arm star; round body with spines | 10, 42 |
+| `clearKit()` | mound (a bommie of domes + tubes), branch, fan (stacked table corals: a standing fan is a line from above), grass | 179 / 206 / 112 / 36 (shipped 290 / 248 / 100 / 48) |
+| `comicFish(g,seed,neutral)`, `comicTwoTone(g,back,belly)` | repaint a fish model in place: smooth normals, saturated body over a pale belly, one of four patterns by seed (dark back, bars, side stripe, spots), eyes kept; silver fish take a `FISH_PALETTE` colour | same triangles |
+- `KIT.two=false` where the caller's material is double-sided (the dive room's sway draw): one winding, half the triangles.
+- Costs (same views, shipped kit -> comic kit): clear-water reef 14,636 -> 12,458 triangles at North Beach, 42,626 -> 34,451 at the cafe
+  cove; fishing seabeds 91,315 -> 88,149 over the 20 shore spots (phone 50,699 -> 49,218); Ball Crate Reef dive 72,521 -> 70,024 on
+  a desktop. No draw call, material or texture added anywhere.
+- Not done: the fishing spots' ambient fish (fishSchools.ts: several animals in one geometry), sharks, whale sharks, rays and the turtle
+  keep their shipped paint (already countershaded / spotted); the wreck, arch and goal are only smoothed.
+
+### Places added in the coverage pass (Nov 28)
+- `SUMMIT_TRAIL` (park, .5): trailhead at the sandbar landing + the climb; rows placed with `offTrail(path, sample, side, out)` off
+  `SUMMIT_PATHS`, colliders only where the slope is under 0.3. New park board `tmap` (region `trail`).
+- `EAST_JETTY_WALK` (harbour, .4): rows on the rock flank 3.45 m off `JETTY_PATH` (`J(kit, s, side)`), outside the rail.
+- `LONG_BALL_BEACH` (beach, scatter .5, no edge): the rest of North Beach; regions `longName` / `longRules`.
+- `CAY_SANDS`, `CAY_FARM` (park, .6): Coral Cay's court strip, hostel yard, zipline landing, the farm. Boards `cname` / `crules` /
+  `fname` / `frules`; the park atlas is now 1024 x 1024 (regions below y 512 are these four). Missing kits (not made, rollout only):
+  hay bale, hen coop, water butt, produce crate, kit-style farm fence / gate, a queue rail.
+- Each new place brings its kit's one signs mesh (+1 draw call when in view), like every place before it.
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.

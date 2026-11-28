@@ -189,6 +189,16 @@ function patched(table:Chunks):Partial<Chunks>|null{
  *  (`&dof=1` / `&dof=0`; default ON off phones): a far-only blur up to `blur` ink-widths, in the same pass. Nothing changes nearer
  *  than `from`: the player, the ball and anything a few seconds away stay crisp. */
 export const COMIC_DEPTH={from:70,to:330,mix:.3,haze:.7,blur:1.6} as const;
+/** Under water (owner Nov 28 2026, on the reef: "have it kind of blurred since it's in the water", "also blur farther things away").
+ *  From above: pixels below the sea surface (`skin` m under it) lose the ink line (they are seen through the water; their own
+ *  shaders already tint, desaturate and wobble them). In the dive room (its own scene, fogged): thin (`line` of the island's width),
+ *  tinted lines (`tint` toward the water colour) near the camera only, fading out between `inkFrom` and `inkTo` metres; colour
+ *  eases toward the water colour from the room's `from` to `to` metres (`mix`); `blur` is the far-only blur radius in ink widths
+ *  (the same eight reads as the island's tier 2, no extra pass): `&uwblur=1` / `&uwblur=0`, default ON off phones. */
+export const COMIC_UNDERWATER={skin:.07,inkFrom:4,inkTo:13,line:.6,tint:.5,mix:.55,blur:3.2,from:7.5,toShare:.62} as const;
+const INK=[0x23/255,0x1a/255,0x2e/255] as const;
+let uwBlurFlag:boolean|null=null;
+export function comicUwBlurOn():boolean{if(uwBlurFlag===null){try{const v=new URLSearchParams(urlSearch()).get('uwblur');uwBlurFlag=v==='1'?true:v==='0'?false:!comicPhone();}catch{uwBlurFlag=false;}}return uwBlurFlag;}
 /** Town sets this each frame: 0 in lessons (players must read the far end of a pitch), 1 otherwise. */
 export const comicDepthSoft={value:1};
 let dofFlag:boolean|null=null;
@@ -232,15 +242,15 @@ const SMOOTH_GLSL=/* glsl */`
 const PX_LINE='vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);';
 /** Ink + tone + paper composite (the only pass the look adds). */
 const COMPOSITE_FRAG=/* glsl */`
-uniform sampler2D tColor,tDepth;uniform vec2 uTexel;uniform float uNear,uFar,uW,uGrain,uSoft,uDof,uOld;uniform vec3 uInk,uHaze;
-varying vec2 vUv;
-float lin(float d){return (uFar-d*(uFar-uNear))/(uNear*uFar);}
+uniform sampler2D tColor,tDepth;uniform vec2 uTexel,uLin;uniform float uW,uGrain,uSoft,uDof,uOld;uniform vec3 uInk,uHaze;uniform vec4 uRange,uUw;
+varying vec2 vUv;varying float vUwRow;
+float lin(float d){return uLin.x-d*uLin.y;}// 1 / view depth = (far - d (far - near)) / (near far), its two constants worked out on the CPU (15 ALU less over the five reads: pays for the under-water test)
 float iz(vec2 uv){return lin(texture2D(tDepth,uv).r);}
 void main(){
  // Depth softness (owner Nov 27: "further away things should be a little blur for depth"), tier 1, in this same pass (no extra
  // read): far rises from COMIC_DEPTH.from to .to metres; far ink is thinner and fades sooner, far colour eases toward the
  // horizon colour and loses a little saturation. uSoft 0 (lessons) = the look as before.
- float d0=texture2D(tDepth,vUv).r,c=lin(d0),far=smoothstep(${COMIC_DEPTH.from.toFixed(1)},${COMIC_DEPTH.to.toFixed(1)},1./c)*uSoft;
+ float d0=texture2D(tDepth,vUv).r,c=lin(d0),far=smoothstep(uRange.x,uRange.y,1./c)*uSoft;
  vec2 o=uTexel*uW*(1.-.4*far);
  float l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
  float lap=(abs(l+r-2.*c)+abs(u+d-2.*c))/c,z=1./c;
@@ -249,7 +259,11 @@ void main(){
  float grad=(min(abs(l-c),abs(r-c))+min(abs(u-c),abs(d-c)))/c;
  // creases (a change of slope on one surface) light, silhouettes (a jump) full; thinner with distance, none on the sky
  float e=max(smoothstep(.0025,.006,lap)*.55,smoothstep(.03,.09,lap));
- e*=(1.-smoothstep(90.,220.,z)*.75)*(1.-.6*far);
+ e*=(1.-smoothstep(uRange.z,uRange.w,z)*uUw.z)*(1.-.6*far);
+ // under water (COMIC_UNDERWATER): from above, a pixel whose world height lies below the sea surface carries almost no ink (it is seen
+ // THROUGH the water): depth along the view ray x the ray's rise per metre (vUwRow, linear across the screen: worked out per vertex)
+ // against the sea level under the camera (uUw.x). In the dive room the ranges above come from the room (near, soft, tinted lines only).
+ e*=1.-.93*step(z*vUwRow,uUw.x);
  // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
  vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);
  e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6)),step(px.a,.5)*(1.-uOld));
@@ -259,7 +273,7 @@ void main(){
   b+=(texture2D(tColor,vUv+r*vec2(1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(1.,-1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,-1.)).rgb)*1.5;
   b+=texture2D(tColor,vUv+r*vec2(2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(-2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(0.,2.)).rgb+texture2D(tColor,vUv+r*vec2(0.,-2.)).rgb;
   gl_FragColor.rgb=b/12.;}
- {float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(lum),uHaze,${COMIC_DEPTH.haze.toFixed(2)}),fw*${COMIC_DEPTH.mix.toFixed(2)});}
+ {float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(lum),uHaze,${COMIC_DEPTH.haze.toFixed(2)}),fw*uUw.w);}
  gl_FragColor.rgb=mix(gl_FragColor.rgb,uInk,e*.88);
  vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);// even white grain, one cell per ink width
  gl_FragColor.rgb*=1.+(h-.5)*uGrain*(1.-sky);// paper grain on the world, never on the sky (a clean gradient)
@@ -267,7 +281,7 @@ void main(){
 export const COMIC_COMPOSITE_FRAG=COMPOSITE_FRAG;
 /** aa=ink / moveink only: the same composite with the smoother after the centre colour read (the default program is untouched). */
 export const COMIC_SMOOTH_FRAG=COMPOSITE_FRAG.replace('uniform vec3 uInk,uHaze;','uniform vec3 uInk,uHaze;uniform float uSmooth;').replace(PX_LINE,PX_LINE+SMOOTH_GLSL);
-const COMPOSITE_VERT=/* glsl */`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
+const COMPOSITE_VERT=/* glsl */`uniform vec3 uUwRow;varying vec2 vUv;varying float vUwRow;void main(){vUv=position.xy*.5+.5;vUwRow=dot(uUwRow,vec3(vUv,1.));gl_Position=vec4(position.xy,0.,1.);}`;
 
 export type ComicStats={pass:boolean;width:number;height:number};
 const installed=new WeakSet<T.WebGLRenderer>();
@@ -303,8 +317,8 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
  const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink';
  const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:smooth?COMIC_SMOOTH_FRAG:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
-  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uW:{value:1},uGrain:{value:comicGrade2()?COMIC_GRAIN.grade2:comicPaperOld()?COMIC_GRAIN.old:COMIC_GRAIN.clean},uOld:{value:comicPaperOld()?1:0},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},...(smooth?{uSmooth:{value:1}}:{})}});
- const hazeTmp=new T.Color();
+  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uLin:{value:new T.Vector2(1,.998)},uW:{value:1},uGrain:{value:comicGrade2()?COMIC_GRAIN.grade2:comicPaperOld()?COMIC_GRAIN.old:COMIC_GRAIN.clean},uOld:{value:comicPaperOld()?1:0},uInk:{value:new T.Vector3(INK[0],INK[1],INK[2])},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},uRange:{value:new T.Vector4(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220)},uUw:{value:new T.Vector4(-1e9,0,.75,COMIC_DEPTH.mix)},uUwRow:{value:new T.Vector3()},...(smooth?{uSmooth:{value:1}}:{})}});
+ const hazeTmp=new T.Color(),inkDive=new T.Vector3();
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
  const baseRender=renderer.render.bind(renderer);
@@ -332,10 +346,15 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
   renderer.setRenderTarget(null);
-  const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;
+  const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;u.uLin.value.set(1/cam.near,(cam.far-cam.near)/(cam.near*cam.far));
   u.uW.value=Math.max(1,renderer.getPixelRatio()*.7);
-  u.uSoft.value=comicDepthSoft.value;u.uDof.value=comicDofOn()?COMIC_DEPTH.blur:0;
-  {const fog=(scene as T.Scene).fog as T.Fog|null,bg=(scene as T.Scene).background as T.Color|null,c=fog?.color??(bg&&(bg as T.Color).isColor?bg:null);if(c){hazeTmp.copy(c).getRGB(hazeTmp as unknown as T.RGB,T.SRGBColorSpace);u.uHaze.value.set(hazeTmp.r,hazeTmp.g,hazeTmp.b);}}
+  const hazeSet=()=>{const fog=(scene as T.Scene).fog as T.Fog|null,bg=(scene as T.Scene).background as T.Color|null,c=fog?.color??(bg&&(bg as T.Color).isColor?bg:null);if(c){hazeTmp.copy(c).getRGB(hazeTmp as unknown as T.RGB,T.SRGBColorSpace);u.uHaze.value.set(hazeTmp.r,hazeTmp.g,hazeTmp.b);}};
+  u.uSoft.value=comicDepthSoft.value;u.uDof.value=comicDofOn()?COMIC_DEPTH.blur:0;hazeSet();
+  {// under water (COMIC_UNDERWATER above): the dive room (scene.userData.comicDive, set by diveRoom.ts) or the island's sea level (scene.userData.comicSea, world.ts)
+   const ud=(scene as T.Scene).userData as {comicDive?:{from:number;to:number}|null;comicSea?:number},dv=ud.comicDive,U=COMIC_UNDERWATER;
+   if(dv){u.uRange.value.set(dv.from,dv.to,U.inkFrom,U.inkTo);u.uUw.value.set(-1e9,0,1,U.mix);u.uInk.value.copy(inkDive.set(INK[0],INK[1],INK[2]).lerp(u.uHaze.value as T.Vector3,U.tint));u.uSoft.value=1;u.uDof.value=comicUwBlurOn()?U.blur:0;u.uW.value=Math.max(1,u.uW.value*U.line);}
+   else{u.uRange.value.set(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220);const e=cam.matrixWorld.elements,ty=Math.tan(cam.fov*Math.PI/360)/(cam.zoom||1),tx=ty*cam.aspect;
+    u.uUw.value.set(ud.comicSea===undefined?-1e9:ud.comicSea-U.skin-e[13],0,.75,COMIC_DEPTH.mix);u.uUwRow.value.set(2*e[1]*tx,2*e[5]*ty,-e[9]-e[1]*tx-e[5]*ty);u.uInk.value.set(INK[0],INK[1],INK[2]);}}
   baseRender(quadScene,quadCam);
   renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
   comicStats.pass=true;comicStats.width=w;comicStats.height=h;lastTarget=target;

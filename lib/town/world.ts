@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,placeComicFacade,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -254,7 +254,7 @@ export function* buildTownSteps(scene: T.Scene) {
   // triangles. UVs are stretched with the size so the ripple tiles keep their size (texture repeat is set for 1400 m).
   const oceanGeometry=new T.PlaneGeometry(2100,1700),oceanUv=oceanGeometry.getAttribute('uv');for(let i=0;i<oceanUv.count;i++){oceanUv.setX(i,oceanUv.getX(i)*2100/1400);oceanUv.setY(i,oceanUv.getY(i)*1700/1400);}
   const water=new T.Mesh(oceanGeometry,oceanMat);water.rotation.x=-Math.PI/2;water.position.set(350,-.43,-90);
-  water.name='surrounding-ocean';scene.add(water);
+  water.name='surrounding-ocean';scene.add(water);if(comicOn())scene.userData.comicSea=water.position.y;/* comic look: the ink pass skips what lies under the sea surface (comicLook.ts COMIC_UNDERWATER) */
   // Island-wide moving shoreline (lib/graphics/islandShore.ts): swash, foam, wet sand and the ocean's depth gradient off ONE shore
   // field baked once at mount (Town calls islandShore.bake). It replaces the static shallows bands, the foam rings/lines round the
   // cay, causeway and East Pier, and the 30 static wave boxes off the west coast (Oct 12 2026).
@@ -340,8 +340,10 @@ export function* buildTownSteps(scene: T.Scene) {
     if(!knockout){const deck=rounded?roundedBlock(w-.9,.02,d-.9,Math.max(.1,radius-.45),roofDeckColour(roofPaint),x,h+.195,z):box(w-.9,.02,d-.9,roofDeckColour(roofPaint),x,h+.205,z);deck.userData.skipRoofObstacle=true;}
     obstacles.push({x,z,w,d,...(rounded?{cornerRadius:radius}:{})});
     const floors=Math.min(label==='HALF-TIME CAFÉ'?2:4,Math.floor(h/2.5)),columns=Math.max(2,Math.min(6,Math.floor(front/2)));
+    const dressedFront=comicOn()&&facadesOn()&&!!COMIC_WALLS.get(label)?.faces.some(q=>q.side==='front'&&q.rows.length);// comic look: the wall dress draws the front's windows
     for(let floor=0;floor<floors;floor++)for(let col=0;col<columns;col++){
       const xx=x-front/2+(col+.5)*front/columns, yy=1.35+floor*2.45;
+      if(dressedFront)continue;
       // The knockout stair occupies the western 21 m of this facade.
       if(knockout&&(floor===0||xx<x+w/2-5))continue;
       // Arcade: keep the wall above the double door clear of windows/balconies.
@@ -353,14 +355,15 @@ export function* buildTownSteps(scene: T.Scene) {
       if(!knockout&&!nowOpen&&floor>0&&col%2===(scheme?.balconyOdd&&columns>2?1:0)){trimBox(1.4,.11,.7,'#e9cfa5',xx,yy-.64,z+d/2+.35);for(let q=-2;q<=2;q++)cylinder(.018,.55,'#647169',xx+q*.26,yy-.32,z+d/2+.65);box(1.4,.04,.045,'#526b5e',xx,yy-.04,z+d/2+.65);}
     }
     // Side windows remain visible from the follow camera.
-    for(let floor=0;floor<floors;floor++)for(let k=0;k<3;k++)if(!knockout||k!==1)box(.065,1.22,.86,'#3d625c',x+w/2+.035,1.4+floor*2.45,z-d/2+(k+.5)*d/3);
+    const dressed=comicOn()&&facadesOn()?COMIC_WALLS.get(label):undefined;// comic look: the wall dress draws these walls' windows / the awning
+    if(!dressed?.faces.some(q=>q.side==='right'))for(let floor=0;floor<floors;floor++)for(let k=0;k<3;k++)if(!knockout||k!==1)box(.065,1.22,.86,'#3d625c',x+w/2+.035,1.4+floor*2.45,z-d/2+(k+.5)*d/3);
     if(knockout)return; // Plain stair wall: no shopfront, balcony or awning projections.
     // The arcade's name lives on its roof neon only; its awning splits around the door.
     // Signs audit (Nov 25 2026): the Coral Cay hostel's ground-floor name sat 3 m behind its verandah's columns (one stood across the
     // words); the big lit sign on its roof names it.
     if(label&&!arcade&&label!=='CORAL CAY HOSTEL')sign(label,front*.86,.62,x,2.45,z+d/2+.1,scheme?.sign);
     if(arcade)for(const side of [-1,1])for(let col=0;col<3;col++){const inner=2.35,span=(front/2-inner)/3,awning=trimBox(span,.10,1.3,col%2?'#ecdcb8':accent,x+side*(inner+(col+.5)*span),2.08,z+d/2+.58);awning.rotation.x=.14;}
-    else for(let col=0;col<8;col++){const awning=trimBox(front/8,.10,1.3,scheme?awningColour(scheme,col,8):col%2?'#ecdcb8':accent,x-front/2+(col+.5)*front/8,2.08,z+d/2+.58);awning.rotation.x=.14;}
+    else if(!dressed?.faces.some(q=>q.awning))for(let col=0;col<8;col++){const awning=trimBox(front/8,.10,1.3,scheme?awningColour(scheme,col,8):col%2?'#ecdcb8':accent,x-front/2+(col+.5)*front/8,2.08,z+d/2+.58);awning.rotation.x=.14;}
     box(front-.6,1.65,.06,'#274c48',x,.97,z+d/2+.07);
     for(let col=1;col<3;col++)box(.055,1.7,.09,mullion,x-front/2+col*front/3,.96,z+d/2+.13);
     if(label!=='ROOFTOP KNOCKOUT')softly({r:.22,seg:1},()=>box(1.2,1.1,1.1,'#dbccaa',x+w*.22,h+.7,z-d*.2));
@@ -374,6 +377,11 @@ export function* buildTownSteps(scene: T.Scene) {
   // Soft silhouettes (lib/town/softHouses.ts): every building with a paint scheme (all but the landmarks) is drawn with rounded
   // corners and one of the curated shapes. Same data as the box recipe: footprint, obstacle, height and roof furniture boxes.
   const pickShape=createShapePicker();
+  // Comic look: landmarks that keep their own front get the kit's windows on their blank side and back walls (comicFacadesDress.ts WALL_DRESS).
+  // Comic look: small separate-code houses (keeper's hut, Coral Cay homes) wear the full kit on their own footprint (comicFacadesDress.ts SMALL_BUILDINGS)
+  const comicSmallOf=(label:string)=>{if(!comicOn()||!facadesOn())return;const b=COMIC_SMALL.get(label),f=COMIC_FACADES.get(label);if(b&&f)try{placeComicSmall({put,lit,town,textures,materials,nightSigns},f.def,f.slot,b);}catch(error){console.error('Comic small building failed to build: '+label,error);}};
+  const comicWallsFor=(label:string,x:number,z:number,w:number,d:number,h:number)=>{if(!comicOn()||!facadesOn())return;const dress=COMIC_WALLS.get(label);if(dress)try{placeComicWalls({put,lit,town,textures,materials,nightSigns},dress,{x,z,w,d,h});}catch(error){console.error('Comic walls failed to build: '+label,error);}};
+  const comicWallsOf=(name:string)=>{const b=buildings.find(q=>q.name===name);if(b)comicWallsFor(name,b.x,b.z,b.w,b.d,b.height-.23);};
   function house(x:number,z:number,w:number,d:number,h:number,label:string,index:number){anchored(x,z,()=>houseParts(x,z,w,d,h,label,index));}
   function houseParts(x:number,z:number,w:number,d:number,h:number,label:string,index:number){
     const scheme=pickScheme(label),shape=scheme?pickShape(label,buildingRadius(label)):null;
@@ -383,11 +391,15 @@ export function* buildTownSteps(scene: T.Scene) {
       // Comic look facade kit (comicFacades.ts, Nov 28 2026): a building with a FacadeDef wears its own front, colours, roof and visual
       // extra storeys. Same footprint, collider, door spot, record and walkable roof height as the soft house below.
       const facade=comicOn()&&facadesOn()?COMIC_FACADES.get(label):undefined;
-      if(facade){try{placeComicFacade({put,lit,town,textures,materials,nightSigns},facade.def,facade.street,{x,z,w,d,h,radius});buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});return;}catch(error){console.error('Comic facade failed to build: '+label,error);}}
+      if(facade){try{placeComicFacade({put,lit,town,textures,materials,nightSigns},facade.def,facade.slot,{x,z,w,d,h,radius});buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});return;}catch(error){console.error('Comic facade failed to build: '+label,error);}}
       buildSoftHouse({put,box,cylinder,sign,trimBox,sillBox},{x,z,w,d,h,label,index,scheme,shape,dataRadius:radius,wall:scheme.wall});
       buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});
       return;
     }
+    // Landmarks built by building() (the six Eleven Park school blocks, the Arcade, Player Development, the Coral Cay hostel): with the
+    // comic look and a FacadeDef they wear the facade kit too (Nov 28 2026). Same collider, record and roof height as building().
+    {const lm=comicOn()&&facadesOn()?COMIC_FACADES.get(label):undefined;
+     if(lm){try{const radius=buildingRadius(label);placeComicFacade({put,lit,town,textures,materials,nightSigns},lm.def,lm.slot,{x,z,w,d,h,radius});obstacles.push({x,z,w,d,...(radius?{cornerRadius:radius}:{})});buildings.push({x,z,w,d,height:h+.23,name:label,...(radius?{cornerRadius:radius}:{})});return;}catch(error){console.error('Comic facade failed to build: '+label,error);}}}
     if(label==='HALF-TIME CAFÉ'){
       building(x,z,w,d,9,warm[index%warm.length],label,'#bd7657');
       buildings.push({x,z,w,d,height:9.23,name:label,cornerRadius:4});
@@ -396,10 +408,12 @@ export function* buildTownSteps(scene: T.Scene) {
       roundedBlock(w+.45,.23,20.5,4.2,'#eddfbb',x,17.965,northZ);
       buildings.push({x,z:northZ,w,d:20,height:18.23,name:'HALF-TIME CAFÉ NORTH WING',cornerRadius:4});
       obstacles.push({x,z:northZ,w,d:20,cornerRadius:4});
+      comicWallsFor(label,x,z,w,d,18);comicWallsFor('HALF-TIME CAFÉ NORTH WING',x,northZ,w,20,18);
       return;
     }
     building(x,z,w,d,h,scheme?.wall??warm[index%warm.length],label,index%3?'#bd7657':'#477c6a',scheme);
     buildings.push({x,z,w,d,height:h+.23,name:label,...(buildingRadius(label)?{cornerRadius:buildingRadius(label)}:{})});
+    if(label==='ROOFTOP KNOCKOUT')comicWallsFor(label,x,z,w,d,h);
     if(label==='HALF-TIME CAFÉ'||label==='ROOFTOP KNOCKOUT')return;
     // Roof tanks, stepped roof rooms and visible drainpipes vary silhouettes. The straight roof-edge rails are gone (user, Oct 12
     // 2026: "remove these side things on the building"); they were 0.18 m thin, never roof obstacles, so roof walking is unchanged.
@@ -601,7 +615,7 @@ export function* buildTownSteps(scene: T.Scene) {
   districtSign('CLUB GROUNDS',316,-192);
 
   shift(clubStart,-140,125);
-  buildKitShopExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials,nightSigns});
+  buildKitShopExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials,nightSigns});comicWallsOf('KIT SHOP');
   // Garden Café's east patio: a clear central aisle connects four outdoor tables.
   box(20,.035,14,'#d2bc94',217,-.035,-45);
   surfaceAreas.push({kind:'cafe-patio',x:217,z:-45,w:20,d:14});
@@ -649,13 +663,17 @@ export function* buildTownSteps(scene: T.Scene) {
     {dx:-30,w:12,h:9,name:'HIGH SCHOOL WEST GARDEN'},{dx:30,w:12,h:9,name:'HIGH SCHOOL EAST GARDEN'}];
   for(const {dx,w,h,name} of schoolVolumes){
     const x=schoolX+dx,d=20,roof=h+.23;
-    box(w,h,d,'#d6b58a',x,h/2,schoolZ);
+    // Comic look (Nov 28 2026): each of the five volumes wears the facade kit (comicFacadesDress.ts ISLAND_HIGH): walls, windows on
+    // every face, cornice. The portal, signs, roof parapets, rails, gardens and stairs below are unchanged, as are record and collider.
+    const hsDef=comicOn()&&facadesOn()?COMIC_FACADES.get(name):undefined;let hsKit=false;
+    if(hsDef)try{placeComicFacade({put,lit,town,textures,materials,nightSigns},hsDef.def,hsDef.slot,{x,z:schoolZ,w,d,h,radius:0});hsKit=true;}catch(error){console.error('Comic facade failed to build: '+name,error);}
+    if(!hsKit){box(w,h,d,'#d6b58a',x,h/2,schoolZ);
     box(w,.5,d+.12,'#b88472',x,.25,schoolZ);
-    box(w+.18,.23,d+.3,'#eddfbb',x,h+.115,schoolZ);
+    box(w+.18,.23,d+.3,'#eddfbb',x,h+.115,schoolZ);}
     buildings.push({x,z:schoolZ,w,d,height:roof,name});obstacles.push({x,z:schoolZ,w,d});
     // Deep green window bays, warm reveals and continuous floor bands tie all
     // five pieces together; the middle bay leaves room for the entrance portal.
-    for(let y=2;y<h-1;y+=3.5){
+    if(!hsKit)for(let y=2;y<h-1;y+=3.5){
       for(let col=0;col<w/3;col++){
         const xx=x-w/2+1.5+col*3;
         if(dx===0&&Math.abs(xx-schoolX)<4.6&&y<9)continue;
@@ -670,7 +688,7 @@ export function* buildTownSteps(scene: T.Scene) {
       for(const side of [-1,1])box(w,.16,.26,'#eddfbb',x,y+1.35,schoolZ+side*10.08);
     }
     // Outer end walls carry the same window rhythm in the oblique island view.
-    if(Math.abs(dx)===30)for(const z of [-73,-67,-61])for(const y of [2,5.5]){
+    if(Math.abs(dx)===30&&!hsKit)for(const z of [-73,-67,-61])for(const y of [2,5.5]){
       box(.12,2.1,2.05,'#eddfbb',x+Math.sign(dx)*6.05,y,z);
       box(.14,1.8,1.7,'#365b56',x+Math.sign(dx)*6.13,y,z);
     }
@@ -1069,7 +1087,7 @@ export function* buildTownSteps(scene: T.Scene) {
    sign('MATCH DAY',1.6,.55,x-3.5,2.65,front+.26,'#fff1d3','#247957');// 3 cm proud of the window's centre mullion (was flush: signs audit, Nov 25 2026)
    box(1.8,.65,1.3,'#bac5bc',x+2.6,4.98,z-2);
    for(let i=0;i<5;i++)box(1.3,.025,.05,'#536b65',x+2.6,5.32,z-2.4+i*.18);
-   buildings.push({x,z,w:10,d:10,height:4.72,name:'KONBINI'});
+   buildings.push({x,z,w:10,d:10,height:4.72,name:'KONBINI'});comicWallsFor('KONBINI',x,z,10,10,4.49);
    obstacles.push({x,z,w:10,d:10});
   }
   house(78+sx,-6+sz,14,12,6.2,'ARCADE',1);
@@ -1081,7 +1099,7 @@ export function* buildTownSteps(scene: T.Scene) {
   town.add(neon.backing,neon.halo,neon.tubes);
   box(4.1,3.35,.22,'#eddfbb',78+sx,1.72,.25+sz);box(3.4,2.94,.08,'#274c48',78+sx,1.5,.39+sz);box(.1,2.9,.1,'#d7c49e',78+sx,1.5,.47+sz);
   for(const dx of [-.3,.3])box(.07,.48,.1,'#f8d9a2',78+sx+dx,1.35,.56+sz);
-  for(const side of [-1,1])for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])box(.34,.34,.09,'#d69b61',78+sx+side*5.7+dx*.35,2.9+dy*.35,.4+sz);
+  if(!(comicOn()&&facadesOn()&&COMIC_FACADES.has('ARCADE')))for(const side of [-1,1])for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])box(.34,.34,.09,'#d69b61',78+sx+side*5.7+dx*.35,2.9+dy*.35,.4+sz);
   // Keep the square’s southern landing/runout lane clear; move its corner planter north-east.
   for(const [x,z] of [[165,-109],[215,-109],[165,-89],[218,-95]])planter(x,z);
   // (213,-104) lands at (108,-39) after the hub shift: at (108,-35) the table sat in the middle of the 4 m plaza walk path(112,-35).
@@ -1437,7 +1455,7 @@ export function* buildTownSteps(scene: T.Scene) {
   for(const [x,label] of [[99,'PIER BAKERY'],[118,'COAST CAFÉ']] as [number,string][])house(x,181,12,9,5,label,2);
   // The History Museum and its west wing ("L shape building", Oct 3 2026), restyled Oct 10 2026 as a modern art museum to match
   // the gallery inside: lib/town/museumExterior.ts (same footprints, roof height, door, names and obstacles; plaza included).
-  buildMuseumExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials});
+  buildMuseumExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials});comicWallsOf('HISTORY MUSEUM');comicWallsOf('HISTORY MUSEUM WEST WING');
   // Connected promenades: museum front, cafe entrance, and the southern boardwalk.
   path(190.75,190,30.5,4);path(204,177,4,30);path(204,205.25,4,3.5);
   path(200,169,12,4);
@@ -1638,12 +1656,12 @@ export function* buildTownSteps(scene: T.Scene) {
 
   buildEastCoast({box,put,obstacles,prop});
   // East Jetty (eastPierWorld.ts): static pieces join the same batches; its lamps join the night pools below.
-  const eastPier=buildEastPier({box,cylinder,put,sign,obstacles,assets,prop});destinations.push(eastPier.destination);
+  const eastPier=buildEastPier({box,cylinder,put,sign,obstacles,assets,prop});destinations.push(eastPier.destination);comicSmallOf('KEEPER\'S HUT');
   // Coral Cay, its causeway and the two sandbar stops (lib/town/coralCayWorld.ts). Built before the batching pass below,
   // so it shares the same 50 m spatial paint batches; its lamps join the night pools after the lamp placement pass.
   yield;
   CAY_ARCH_LANTERNS.length=0;STATION_LANTERNS.length=0;// filled by the builds below (polish Nov 27: lantern night glows)
-  const coralCay=buildCoralCay({box,cylinder,put,line,sign,palm,house,table,planter,path,districtSign,obstacles,buildings,assets,surfaceAreas,prop});
+  const coralCay=buildCoralCay({box,cylinder,put,line,sign,palm,house,table,planter,path,districtSign,obstacles,buildings,assets,surfaceAreas,prop});comicWallsOf('CORAL CAY KONBINI');for(const n of [1,2,3,5])comicSmallOf('CAY HOME '+n);
   // Café by the Sea + butterfly garden on the cay's east point (seasideCafeWorld.ts, Nov 24 2026): batched; one signs-atlas draw.
   // 'fi-no-cafe' (localStorage '1'): build without the café's scenery, for the gfx-budget before column (GFX_NO_CAFE=1) only.
   const noCafe=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-cafe')==='1';}catch{return false;}})();
