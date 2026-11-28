@@ -115,6 +115,12 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  for(const x of [C.x-2.7,C.x+2.7]){lit(box(1.1,1.1,.06,GLASS,x,uy+1.45,ufront+.03),.85,true);box(1.26,.09,.1,TRIM,x,uy+2.04,ufront+.04);box(1.26,.09,.12,TRIM,x,uy+.86,ufront+.05);box(.06,1.1,.08,TRIM,x,uy+1.45,ufront+.05);}
  lit(box(1.4,2.05,.06,GLASS,C.x,uy+1.03,ufront+.03),.85,true);box(.08,2.05,.08,TRIM,C.x,uy+1.03,ufront+.05);box(1.56,.1,.1,TRIM,C.x,uy+2.1,ufront+.05);
  lit(box(.06,1,1.2,GLASS,C.x+C.upperW/2+.03,uy+1.45,uz),.85,true);
+ // Comic coverage (Nov 28, "no blank walls"): the upper floor's back and west wall and the ground floor's back wall get windows in the
+ // same glass / trim as the front (the back faces the farm path and the zipline; it read as a blank lavender box from the air).
+ if(comic){const ub=uz-C.upperD/2,gb=C.z-C.d/2;
+  for(const x of [C.x-2.7,C.x+2.7]){lit(box(1.1,1.1,.06,GLASS,x,uy+1.45,ub-.03),.85,true);box(1.26,.09,.1,TRIM,x,uy+2.04,ub-.04);box(1.26,.09,.12,TRIM,x,uy+.86,ub-.05);box(.06,1.1,.08,TRIM,x,uy+1.45,ub-.05);}
+  lit(box(.06,1,1.2,GLASS,C.x-C.upperW/2-.03,uy+1.45,uz),.85,true);box(.1,.09,1.36,TRIM,C.x-C.upperW/2-.05,uy+.9,uz);
+  for(const x of [C.x-C.w/4,C.x+C.w/4]){lit(box(1.2,1,.06,GLASS,x,1.55,gb-.03),.85,true);box(1.36,.09,.12,TRIM,x,1.02,gb-.05);box(1.36,.09,.1,TRIM,x,2.08,gb-.04);}}
  {const rise=C.roofRise,half=C.upperW/2+.55,len=Math.hypot(half,rise),ang=Math.atan2(rise,half),deep=C.upperD+1.1,ry=uy+C.upperH;
   for(const s of [-1,1]){const slab=box(len+.1,.2,deep,s<0?ROOF:ROOF_D,C.x+s*half/2,ry+rise/2+.06,uz);slab.rotation.z=-s*ang;}
   box(.2,.2,deep+.04,'#2c4a52',C.x,ry+rise+.1,uz);

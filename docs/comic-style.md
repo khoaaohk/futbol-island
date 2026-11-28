@@ -384,6 +384,15 @@ Owner fixes, Nov 28 (commit 9bfced81; pinned in `tests/comic-facades.cjs`):
   New def fields: `entry` (the landmark's own entrance: the ground storey leaves it clear, no kit door / number / name plate),
   `blind` (a side wall standing against a lower neighbour: no detail below that height). `finishComicFacades` follows a district
   raised after it is built (Coral Cay's terraces). The atlas now holds 66 fascias (6 x 11); chalk boards take a place only when a def has one.
+- Coverage pass (Nov 28, ROLLOUT-1.md MORNING SUMMARY 17): the Half-Time Café's south front, east stair side and the north wing's
+  terrace face join its wall dress (a dressed `front` with rows makes `building()` skip its old panes and balconies). SMALL
+  separate-code houses go on the full kit with `placeComicSmall(tools, def, slot, SMALL_BUILDINGS entry)`: the def is drawn on the
+  house's own footprint (`w` along its front), turned in quarter turns (`yaw`) to face its door, standing on its own `floor` (a deck,
+  stilts). No town building record (minimap and roof records unchanged), the builder keeps its collider, porch and gameplay pieces,
+  and the roof is a no-landing strip (the old bodies were not landable). In: the lighthouse keeper's hut (`OUTPOSTS`) and Coral
+  Cay homes 1, 2, 3, 5 (`CAY_HOMES_DEFS`: own pastel family, closed tiled gables, names that teach a position). Summit tunnel
+  portals (trainWorld.ts, comic only): keystone, imposts, stone tablets. Café by the Sea: windows on the upper back / west and
+  ground back walls. Still out: Summit kiosk (baked), farm barn (no walls), thatch huts, A3 fronts / roofs of the light landmarks.
 - No blank walls (all 54): side and back walls carry one window per about 4.2 m / 3.6 m of wall on every upper storey (they had 2 / 3
   whatever the length) and windows on the ground storey of sides and backs (they had one small dark window / none).
 - Not under the kit: see the inventory in ROLLOUT-1.md, MORNING SUMMARY 16 (station houses, the lighthouse and keeper's hut, the six
@@ -720,6 +729,16 @@ lilac, teal), saturated and mid-light; `comicRock(c)` = cool blue-violet stone; 
   a desktop. No draw call, material or texture added anywhere.
 - Not done: the fishing spots' ambient fish (fishSchools.ts: several animals in one geometry), sharks, whale sharks, rays and the turtle
   keep their shipped paint (already countershaded / spotted); the wreck, arch and goal are only smoothed.
+
+### Places added in the coverage pass (Nov 28)
+- `SUMMIT_TRAIL` (park, .5): trailhead at the sandbar landing + the climb; rows placed with `offTrail(path, sample, side, out)` off
+  `SUMMIT_PATHS`, colliders only where the slope is under 0.3. New park board `tmap` (region `trail`).
+- `EAST_JETTY_WALK` (harbour, .4): rows on the rock flank 3.45 m off `JETTY_PATH` (`J(kit, s, side)`), outside the rail.
+- `LONG_BALL_BEACH` (beach, scatter .5, no edge): the rest of North Beach; regions `longName` / `longRules`.
+- `CAY_SANDS`, `CAY_FARM` (park, .6): Coral Cay's court strip, hostel yard, zipline landing, the farm. Boards `cname` / `crules` /
+  `fname` / `frules`; the park atlas is now 1024 x 1024 (regions below y 512 are these four). Missing kits (not made, rollout only):
+  hay bale, hen coop, water butt, produce crate, kit-style farm fence / gate, a queue rail.
+- Each new place brings its kit's one signs mesh (+1 draw call when in view), like every place before it.
 
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
