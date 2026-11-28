@@ -74,7 +74,7 @@ export type BeanPose={lean:number;legs:readonly [number,number];arms:readonly [n
 export const BEAN_POSES={keeper:{lean:-1.05,legs:[-.5,.35],arms:[2.5,2.95],ball:[1.55,.95],rise:.5},defender:{lean:.75,legs:[.8,-.3],arms:[-.9,1.9],ball:[1.25,-.9]},playmaker:{lean:.1,legs:[-.35,.75],arms:[-.8,.9],ball:[1.15,-1.05]},
  striker:{lean:-.28,legs:[-.75,1.35],arms:[-1.5,1.2],ball:[1.6,-.35]},cheer:{lean:0,legs:[-.22,.22],arms:[2.55,-2.55],ball:[0,0]},header:{lean:.12,legs:[-.3,.5],arms:[-1.1,1.1],ball:[.35,1.6],rise:.35}} as const;
 /** One of OUR beans as a flat silhouette (a pill body with a headband, stub arms and legs), facing +z at z. s = body height / 0.8 m. */
-function beanSil(b:KitBuilder,cx:number,cy:number,z:number,s:number,col:string,band:string,p:BeanPose,ball:string|null=K.white){
+export function beanSil(b:KitBuilder,cx:number,cy:number,z:number,s:number,col:string,band:string,p:BeanPose,ball:string|null=K.white){
  const bx=cx,by=cy+(p.rise??0)*s,ux=-Math.sin(p.lean),uy=Math.cos(p.lean),at=(lx:number,ly:number):Pt=>[bx+uy*lx+ux*ly,by-ux*lx+uy*ly];
  const put=(g:T.BufferGeometry,cc:string,x:number,y:number,dz:number,rz:number)=>b.add(g,cc,x,y,z+dz,0,0,rz);
  put(new T.CircleGeometry(.3*s,12).scale(1,1.35,1),col,bx,by,0,p.lean);
