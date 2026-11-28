@@ -317,7 +317,7 @@
 .figure .art{max-width:none}
 /* rich-results-images (Nov 27 2026): the diagram's PNG as a small lazy thumbnail beside "Open this diagram as a picture" (lib/site/DiagramPicture.tsx), so Google Images can index it; the inline SVG above stays the diagram. */
 .picLink{display:flex;align-items:center;gap:var(--s1);width:fit-content;margin-top:10px}
-.picThumb{display:block;flex:none;width:88px;height:auto;aspect-ratio:1200/630;border-radius:8px;box-shadow:0 0 0 1px var(--rule);background:var(--well)}
+.picThumb{display:block;flex:none;width:88px;height:auto;aspect-ratio:1200/630;border-radius:var(--r-sm);box-shadow:0 0 0 1px var(--rule);background:var(--well)}
 @media print{.picLink{display:none}}
 .pair{display:grid;gap:var(--s3);max-width:calc(var(--measure) + 2 * var(--s3));align-items:start}
 .pair>*{display:grid;gap:var(--s1);align-content:start;min-width:0}

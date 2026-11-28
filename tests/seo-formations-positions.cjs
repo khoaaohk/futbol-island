@@ -104,7 +104,7 @@ for(const g of guides.GUIDE_PAGES){
  if(g.hub){const c=ld.find(x=>x['@type']==='CollectionPage');assert(c&&c.mainEntity['@type']==='ItemList'&&c.mainEntity.numberOfItems>=(g.path==='/learn/8v8-soccer-formations'?3:4)/* round 4F: fútbol 8 has three shapes */,`${where}: ItemList on the hub`);
   for(const it of c.mainEntity.itemListElement)assert(PATHS.has(it.url.replace('https://futbolisland.app','')),`${where}: list item ${it.url} exists`);assert(c.audience,`${where}: audience`);}
  else{const a=ld.find(x=>[].concat(x['@type']).includes('Article'));assert(a&&a.audience&&a.datePublished&&a.dateModified&&a.headline===g.title,`${where}: Article with audience and dates`);
-  assert.equal(a.image,'https://futbolisland.app'+g.image,`${where}: Article image is the diagram`);}
+  assert.equal(a.image.contentUrl,'https://futbolisland.app'+g.image,`${where}: Article image is the diagram`);}
  // diagrams
  const svgs=(h.match(/<svg[\s\S]*?<\/svg>/g)||[]).filter(s=>!/^<svg[^>]*aria-hidden="true"/.test(s));/* not the key-facts icons (visual pass, Nov 17 2026) */assert(svgs.length>=1,`${where}: has a diagram`);
  for(const s of svgs){const fmt=/data-diagram="([^"]+)"/.exec(s)[1],players=(s.match(/data-player=/g)||[]).length;
