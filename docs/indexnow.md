@@ -37,3 +37,6 @@ Tests: `node tests/seo-indexnow.cjs` (key file present and valid, change detecti
 URLs). Add `--with-es` to also list each changed page's Spanish twin when the live `/sitemap.xml` lists it
 (`--with-es=http://localhost:<port>` reads a local production build instead). It reads the sitemaps even in a dry run; it sends nothing
 without `--send`.
+Since Nov 27 2026 the Spanish twin is the sitemap's own hreflang pair, so translated slugs (`/es/learn/soccer-positions/abreviaturas`)
+are pinged too. Add `--warm` to GET every listed URL first: `/es` pages render on their first request after a deploy (about 3 s);
+warming means the crawler that IndexNow sends gets the cached page. The Action passes `--with-es --warm` on every run.

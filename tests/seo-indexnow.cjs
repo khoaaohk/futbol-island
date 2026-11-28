@@ -26,6 +26,9 @@ const root=path.join(__dirname,'..');
  assert(/dry run: nothing sent/.test(lines[0]),'the dry run says so');
  const wf=fs.readFileSync(path.join(root,'.github/workflows/indexnow.yml'),'utf8');
  assert(/^on:\n  workflow_dispatch:/m.test(wf)&&!/^\s*push:/m.test(wf)&&!/schedule:/.test(wf),'the Action runs only by hand');
+ // Nov 27 2026 (ai-visibility): a real run (a sha given) keeps --with-es and warms the URLs first.
+ assert(/ARGS="--with-es --warm"/.test(wf)&&/ARGS="\$ARGS --since \$SINCE"/.test(wf),'a --since run must keep --with-es');
+ assert(typeof m.warm==='function','--warm helper');
  assert(fs.existsSync(path.join(root,'docs/indexnow.md')),'docs/indexnow.md');
  console.log(`seo-indexnow: ok (dry run listed ${r.urls.length} URLs in ${r.bodies.length} batch(es), nothing sent)`);
 })().catch(e=>{console.error(e);process.exit(1);});
