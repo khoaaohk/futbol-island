@@ -414,6 +414,38 @@ pennants use the matchday `KIT_SETS`. tris from `node tests/comic-harbour.cjs`.
   gate, the boardwalk walk line and west gate, both South station openings, the coin spot, the shipped benches / planters / table / lifebuoys
   (x 58 and 216 on the rail), the FERRY DOCK sign, the jetty's lighthouse, gashapon, benches and its arrival.
 
+### Park kit (`lib/town/comicPark.ts`; placed by data with `lib/town/comicParkDress.ts`)
+Same contract as the harbour kit (one `put`, painted, seeded, casting batch, 0 draw calls; a prop is a `ParkProp`: `body`, lit `glow`, `spots`,
+`signs`, `solid`, `noLand`). Park paints `PARK` (three leaf tones lit / body / shade, park-railing green, timber, stone, brick, flower colours).
+Rows stand on the lawn (`PARK_LAWN_Y` -0.1); `PARK_ON_WATER` kits (lily pads, swimming ducks, duck house, rushes) stand on the pond (`POND_Y`).
+A row can sit on the pond's bank by bearing: `onBank(kit, deg, out, 'in'|'out'|yaw)` (`out` m past the water's edge; negative = in the water).
+tris from `node tests/comic-park.cjs`.
+| Kit (row name) | What it is / variants | tris |
+|---|---|---|
+| `tree` (`parkTree(seed,h,kind)`) | a = 0 round (the shared `shadeTree`), 1 blossom (+ a pink cloud), 2 tall (columnar poplar), 3 willow (dome + two rings of hanging curtains; leans to +z: face it to the water) | 660, 980, 424, ~900 |
+| `shrub`, `hedge` | clipped ball / dome / cone (topiary) / box, a seeded half in flower; a clipped hedge with a scalloped top and a few flowers | 24 to 220, 184 (3 m) |
+| `bed` (`flowerBed(seed,w,d,scheme)`) | timber or stone edging, soil, real flower shapes: tulips, daisies, lavender, sunflowers, mixed, poppies, and a round bed planted as a FOOTBALL (white and violet pompoms in the ball's pattern) | 812 to 1,568 |
+| `reeds`, `lily` | rushes, bulrushes and (seeded) yellow irises at the water's edge; notched lily pads with a water lily (flat, no shadow) | 172 to 260, 264 to 472 |
+| `ptable`, `blanket`, `kite` | picnic table with a checked runner, basket, plates, a jug of orange, cups, a ball; a picnic on a checked blanket (flat); a kite flying 8 m up on its string from a peg | 528, 240 to 300, 128 |
+| `fountain`, `duckhouse`, `ducks` / `swim`, `birdbox` | drinking fountain (WATER BREAK plaque, a kids' step); duck house on a raft with a ramp (DUCK HOUSE); mallards or white ducks on the grass / on the water; bird box on a pole (a seeded bird) | 200, 120, 252, 72 to 98 |
+| `lamp` (`parkLamp`) | fluted iron post, caged lantern (lit glass), scroll arm with a hanging basket of flowers; pool + halo | 476 |
+| `band` (`bandstand`) | octagonal brick plinth with steps, eight posts, lacy frieze, striped roof of stacked frusta, finial + pennant, music stands and a drum, BANDSTAND fascia; lit, no-landing strips, the plinth collides | 956 |
+| `pergola` | a rose arch over a walk (posts at +-span/2 across x: turn it square to the walk), climbing roses, leafy top; only the posts collide | 1,324 |
+| `bugs`, `sundial`, `stones` | bug hotel (logs, bamboo, pine cones, brick; BUG HOTEL plank); sundial (TIME FOR A KICK-ABOUT plaque); stepping stones (flat) | 669 to 942, 402, 168 |
+| boards: `name`, `map`, `rules`, `drill`, `ssg`, `keepy` (`parkBoard(seed,region,w,h,roof,paint,both)`) | any atlas region on two posts, gabled roof or not, lettered both sides: LILY POND PARK; the park map (YOU ARE HERE); POND RULES; CONE DRIBBLE; SMALL-SIDED GAMES; KEEPY-UPPY CIRCLE | 92 |
+| football: `jumpers`, `rebound`, `cones`, `stumps` | jumpers for goalposts (two clothes piles 3.2 m apart, a bag, a bottle, a ball); rebound wall (painted goal + targets, REBOUND WALL plank, worn strip); a zig-zag cone lane with a start line and flag; the keepy-uppy circle of log seats round a worn patch | 124 to 204, 338, 386, 382 |
+| shared: `bench` | `streetBench` (a = kind, b = paint) | see above |
+- A place is a `ParkDef`: `rows` of `[kit, x, z, yaw, a, b]` and ONE `density` (`PARK_TIER`: .15 identity (name board, bandstand, arch, map, rules, lamps,
+  rebound wall, stump circle), .3 trees / beds / boards / tables / duck house / fountain / bug hotel / sundial / cones / jumpers, .45 ducks / kite /
+  blankets / benches / hedges / shrubs / bird boxes / lilies / reeds, .6 stepping stones / swimming ducks). `&park=<n>` overrides it (dev; 0 = bare).
+  `PARK_FAR_FADE` (small pieces) and `PARK_NO_SHADOW` (flat pieces, blades, strings, things on the water) are the budget levers.
+- Lettering: ONE 1024 x 512 atlas (`PARK_ATLAS`, `drawParkSigns`, wording in `PARK_WORDS`): +1 draw call a place, +1 texture. Regions `summit` and
+  `topo` are reserved for Summit Isle.
+- Dressed so far: "lily-pond" (89 rows, 34.7k triangles at density .8; Stadium Park's Lily Pond and its lawns, x -210..-103, z 44..122).
+- Shipped things the dressing keeps (pinned in `tests/comic-park.cjs`): every trail, the ring, the pond walk and stair walk, the pond rim all the way
+  round (it is a walk), the water (swimming, koi, dragonflies), the jetty and the fishing stall, the shipped benches, trees, orchards, lamps, the LILY
+  POND and STADIUM PARK signs, the stair walls, the Island Line (colliders 4.6 m + their size off the rails).
+
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
 2. In the place's builder add an `if(comicOn())` branch that calls one `dress<Place>Comic(tools,place)` in its own file.
