@@ -507,7 +507,8 @@ function interior(g:VGeo,lv:Livery,closeUp:boolean){
    g.box(s*(BENCH_BACK+.07),F+.74,zc,.07,.1,hz,seatDark);g.box(s*(BENCH_BACK+.07),F+.94,zc,.07,.1,hz,seat);}
    if(closeUp){if(!SOFT)g.quad([s*BENCH_FRONT,F+.6,a],[s*(BENCH_FRONT+.04),F+.642,a],[s*(BENCH_FRONT+.04),F+.642,b],[s*BENCH_FRONT,F+.6,b],seatLite,[0,F+.3,zc]);// a bevel on the cushion's front edge
     if(SOFT){g.shade=.6;for(const ze of [a,b])g.rslab([s*(BENCH_FRONT+.32),F+.52,ze],[1,0,0],[0,1,0],[0,0,1],.3,.44,.05,.16,COMIC?SCREEN_WOOD:K.pole,0,2,2);g.shade=0;
-     if(COMIC)for(const ze of [a,b])for(const d of [-1,1]){const xa=BENCH_FRONT+.12,xb=BENCH_FRONT+.52,z=ze+d*.0262;endQuad(g,z,d,Math.min(s*xa,s*xb),Math.max(s*xa,s*xb),F+.2,F+.84,'#a67a4f');endQuad(g,z+d*.001,d,Math.min(s*(xa+.03),s*(xb-.03)),Math.max(s*(xa+.03),s*(xb-.03)),F+.23,F+.81,'#c3966a');}}// padded end screens, round corners
+     if(COMIC)for(const ze of [a,b])for(const d of [-1,1]){const xa=BENCH_FRONT+.12,xb=BENCH_FRONT+.52,z=ze+d*.0262;endQuad(g,z,d,Math.min(s*xa,s*xb),Math.max(s*xa,s*xb),F+.2,F+.84,'#a67a4f');endQuad(g,z+d*.001,d,Math.min(s*(xa+.03),s*(xb-.03)),Math.max(s*(xa+.03),s*(xb-.03)),F+.23,F+.81,'#c3966a');
+      for(const y of [F+.42,F+.62])endQuad(g,z+d*.002,d,Math.min(s*(xa+.03),s*(xb-.03)),Math.max(s*(xa+.03),s*(xb-.03)),y,y+.012,'#a67a4f');}}// timber end screens: a framed panel with two slat lines// padded end screens, round corners
     else for(const ze of [a,b])g.box(s*(BENCH_FRONT+.32),F+.52,ze,.3,.44,.012,K.pole);// stainless end screens
     // POLISH 3 (owner shot 68: "remove this divider bar between seats, it's weird just sticking out"): no upright posts between slots
     if(SOFT){g.shade=.6;g.rbox(s*1.17,3.06,zc,.17,.014,hz,K.rack,.013,0);g.rbeam([s*1.0,3.04,a+.03],[s*1.0,3.04,b-.03],.016,K.pole,0,undefined,10);g.shade=0;}
@@ -603,6 +604,12 @@ function comicInterior2(g:VGeo,lv:Livery){const F=CAR_FLOOR_Y,ink=INK,steel='#7d
   if(z+.95<CAB_Z-.4){const zc=z+.83;discY(g,0,VY,zc,.085,'#b4bdc3');discY(g,0,VY-.002,zc,.06,'#56616a');for(const d of [-.025,.025])g.quad([-.045,VY-.004,zc+d-.006],[.045,VY-.004,zc+d-.006],[.045,VY-.004,zc+d+.006],[-.045,VY-.004,zc+d+.006],'#93a0aa',dn);}}
  // the next-stop signs: a dark housing over the gangway and over the cab partition
  for(const [z,d] of [[ZI0,1],[CAB_Z,-1]] as const){g.shade=.5;g.rbox(0,3.155,z+d*.03,.56,.15,.03,ink,.025,1);g.shade=0;endQuad(g,z+d*.0605,d,-.52,.52,3.022,3.292,'#15181c');}
+ // the cab partition: a dado with its trim and skirting, the crew door's seams and handle, a fire extinguisher on its bracket
+ {const z=CAB_Z-.004;endQuad(g,z,-1,-.74,.74,F,2.0,'#b9a98a');endQuad(g,z-.003,-1,-.74,.74,2.0,2.03,'#5a4d44');endQuad(g,z-.003,-1,-.74,.74,F,F+.09,K.kick);
+  for(const x of [-.34,.34])endQuad(g,z-.004,-1,x-.007,x+.007,F+.09,2.0,'#8c7f6c');endQuad(g,z-.005,-1,.22,.28,F+.92,F+1.06,steel);
+  g.shade=.8;g.rbox(.56,F+.6,CAB_Z-.07,.05,.18,.05,'#d8433c',.045,1);g.shade=0;g.rbox(.56,F+.81,CAB_Z-.07,.02,.03,.02,ink,.015,0);g.box(.56,F+.6,CAB_Z-.012,.075,.03,.012,steel);endQuad(g,CAB_Z-.121,-1,.535,.585,F+.56,F+.67,CREAM);}
+ // heater grilles on the seat bases
+ for(const s of [-1,1])for(const [a,b] of BENCHES){const zc=(a+b)/2,h=Math.min(.28,(b-a)/2-.1);for(let k=0;k<4;k++)g.panelX(s*(.78-.003),zc-h,zc+h,F+.15+k*.05,F+.172+k*.05,-s,'#66727e');}
  // card frames on the gangway end wall
  for(const [x0,x1,y0,y1,c] of [[.55,.93,F+1.5,F+1.79,CREAM],[.55,.93,F+1.17,F+1.46,CREAM],[-.93,-.55,F+1.36,F+1.65,lv.lower]] as const)endQuad(g,ZI0+.006,1,x0,x1,y0,y1,c);
  // on the racks

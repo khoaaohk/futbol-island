@@ -50,7 +50,7 @@ export const paxSeated=(bake:number)=>bake<PAX_EXTRA0?bake%PAX_POSES<4:bake<PAX_
 /** Prop bits (PaxLook.props). */
 /** Comic look (owner 270: a rider's bag stood alone in the aisle and read as a stray object): a seated rider's bag is tucked back
  *  under the knees, against the seat base, instead of standing in front of the feet. */
-const BAG_TUCK=-.12;
+const BAG_TUCK=-.19;
 export const PAX_PROP={ball:0,bento:1,paper:2,phone:3,notebook:4,camera:5,scarf:6,bag:7} as const;
 export type PaxProp=keyof typeof PAX_PROP;
 export const propMask=(list:readonly PaxProp[])=>list.reduce((m,p)=>m|1<<PAX_PROP[p],0);

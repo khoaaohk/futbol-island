@@ -121,6 +121,26 @@ the shipped look's place is untouched (`comicOn()` branches in the place's build
   JSX there. Use `function f<V>()`.
 - Cost of the café dressing: see ROLLOUT-1.md "Running cost" (draw calls, triangles, phone-profile ms).
 
+## The carriage interior (train interior pass, Nov 28; `trainCarModel.ts` `comicInterior` + `comicInterior2`, `trainRunning.ts` `insideQuads`)
+The ridden / close-up car only, all in the car's own vertex-colour mesh plus the boards canvas (no new texture or material).
+- Paints, one per surface so depth comes from value steps: slate floor `#4f6672`, kick `#3b4652`, dado `#b9a98a`, wall `#f3e3c2`, ceiling
+  `#fbf2dc` / `#f6e6c2`, timber seat end screens `#b88a5e` (inset `#c3966a`, two slat lines), door-bay poles `#e2b340`, door leaves
+  `#5f9d98`, steel fittings `#7d8791`, ink `#2c2933`. Seats keep the livery moquette (green / blue), the priority bench coral `#d2644f`.
+- Moquette (`comicMoquette`): cream headrest line over a thin club line, five diamonds (cream centre, club accent, lighter weave) over
+  four small ones on the backrest, three stripes on the cushion; priority seats carry a cream badge with a seated figure instead.
+- Print lives in the comic band of the boards canvas (`PRINT`, 512 x 400 px under the chime row; only with `?look=comic`): the next-stop
+  label and one LED cell per stop, four law cards, four notices, four stickers. Add a cell there, then a quad in `insideQuads` (`cardZ`
+  faces along the car, `cardX` on a wall; corners in reading order; `uv2` = the wording on the other car). Wording is ours and teaches
+  a law (`PRINT_CARDS`, `PRINT_NOTES`, `PRINT_STICKERS`); check a law before printing it.
+- The next-stop sign shows `st.next` (the stop the train will reach next): its quads take the stop's cell in `setPlateUv`, which
+  already runs only when a train's next stop changes. No canvas redraw.
+- Light without lights (`trainLightPatches.ts`): at Sunset warm window patches on the side away from the sun (mirrored by the instance
+  matrix, faded as the car turns toward the sun and in the tunnel); at Night warm lamp pools under the light panels, and the interior
+  channel rises to `INTERIOR_GLOW_NIGHT` so the cream walls carry the warmth. One additive draw at a time, ridden / close-up cars only.
+- Lived-in set, by train (livery) for the racks and by car for the wording: suitcase, kit duffel, a forgotten ball, a fan's scarf over
+  the rail, a stack of training markers, a boot box; a fire extinguisher by the crew door; heater grilles under the benches.
+- A seated rider's bag is tucked under the knees against the seat base (`BAG_TUCK`), never standing in the aisle.
+
 ## Depth softness (owner Nov 27: "further away things should be a little blur for depth")
 `comicLook.ts` `COMIC_DEPTH`, in the look's one composite pass (no pass added). Tier 1, every device that runs the ink pass: from
 70 m to 330 m the picture eases up to 30 % toward the horizon colour (70 %) and its own grey (30 %), ink offsets shrink 40 % and ink
