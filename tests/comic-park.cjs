@@ -11,13 +11,13 @@ const base=path.resolve(__dirname,'..');
 (async()=>{
  const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
  const {L,scene,obstacles}=await loadIslandWorld(base,{search:'?look=comic'});
- const K=L('lib/town/comicPark.ts'),D=L('lib/town/comicParkDress.ts'),Lay=L('lib/town/westParkLayout.ts'),sim=L('lib/town/simulation.ts'),TT=L('lib/town/trainTrack.ts');
+ const K=L('lib/town/comicPark.ts'),D=L('lib/town/comicParkDress.ts'),Lay=L('lib/town/westParkLayout.ts'),sim=L('lib/town/simulation.ts'),TT=L('lib/town/trainTrack.ts'),SI=L('lib/town/summitIsle.ts');
  const over=[];
  const ok=(name,k,max)=>{const n=k.geometry.getAttribute('position');assert.equal(k.tint.length,n.count*3,name+': one tint per vertex');assert.equal(k.triangles,n.count/3);
   for(let i=0;i<n.array.length;i++)assert.ok(Number.isFinite(n.array[i]),name+': finite positions');assert.ok(k.geometry.getAttribute('normal'),name+': normals');assert.ok(!k.geometry.getAttribute('uv'),name+': no uv (paint batch)');
   if(k.triangles>max)over.push(`${name}: ${k.triangles} > ${max}`);return k.triangles;};
  // 1. Every kit, four seeds
- const kits={treeRound:[s=>K.parkTree(s,5,'round'),900],treeBlossom:[s=>K.parkTree(s,5,'blossom'),1300],treeTall:[s=>K.parkTree(s,6,'tall'),520],treeWillow:[s=>K.parkTree(s,6.5,'willow'),900],
+ const kits={toposcope:[s=>K.toposcope(s),300],cairn:[s=>K.cairn(s),200],alpineClump:[s=>K.alpineClump(s),200],treeRound:[s=>K.parkTree(s,5,'round'),900],treeBlossom:[s=>K.parkTree(s,5,'blossom'),1300],treeTall:[s=>K.parkTree(s,6,'tall'),520],treeWillow:[s=>K.parkTree(s,6.5,'willow'),900],
   shrubBall:[s=>K.shrub(s,'ball'),260],shrubDome:[s=>K.shrub(s,'dome'),300],shrubCone:[s=>K.shrub(s,'cone'),200],shrubBox:[s=>K.shrub(s,'box'),220],hedge:[s=>K.hedge(s,3),260],
   ...Object.fromEntries(['tulips','daisies','lavender','sunflowers','mixed','poppies','ball'].map(b=>['bed_'+b,[s=>K.flowerBed(s,b==='ball'?2.2:2.4,b==='ball'?2.2:1.1,b),1900]])),
   reeds:[s=>K.reeds(s),280],lilyPads:[s=>K.lilyPads(s),500],picnicTable:[s=>K.picnicTable(s),700],picnicSet:[s=>K.picnicSet(s),420],kite:[s=>K.kite(s),220],drinkFountain:[s=>K.drinkFountain(s),260],
@@ -45,21 +45,24 @@ const base=path.resolve(__dirname,'..');
    const p=D.parkProp(row),t=p.body.triangles+(p.glow?p.glow.triangles:0);tris+=t;count[kit]=(count[kit]||0)+1;if(D.PARK_TIER[kit]<=d.density){built++;builtTris+=t;if(p.glow)lit++;}
    const at=`${d.id}: ${kit} at ${x.toFixed(1)},${z.toFixed(1)}`;
    chk(x>=x0-.01&&x<=x1+.01&&z>=z0-.01&&z<=z1+.01,at+' is outside the place');
-   if(WATER.has(kit)){chk(Lay.inPond(x,z),at+' is not on the water');chk(!Lay.onPondJetty(x,z,1.6),at+' is on the jetty');}
+   const pond=d.id==='lily-pond',F=SI.SUMMIT_FENCE,inFence=(px,pz,m)=>Math.abs(px-SI.TERRACE.x)<F.halfX+m&&Math.abs(pz-SI.TERRACE.z)<F.halfZ+m;
+   if(!pond){chk(SI.onSummitIsle(x,z),at+' is off Summit Isle');chk(!inFence(x,z,.6),at+' is inside the pitch fence');chk(SI.summitTrailDistance(x,z)>2.3,at+' stands on a trail');}
+   else if(WATER.has(kit)){chk(Lay.inPond(x,z),at+' is not on the water');chk(!Lay.onPondJetty(x,z,1.6),at+' is on the jetty');}
    else{chk(!Lay.inPond(x,z,Lay.POND_RIM),at+' is in the pond or on its rim');if(kit!=='pergola')chk(!Lay.onWalkPath(x,z,.2),at+' stands on a walk');}
-   chk(Math.hypot(x-stall.x,z-stall.z)>3,at+' crowds the fishing stall');
+   if(pond)chk(Math.hypot(x-stall.x,z-stall.z)>3,at+' crowds the fishing stall');
    for(const n of p.noLand||[])chk(Math.min(n[2],n[3])<.9&&n[4]>=.45,`${at}: a no-landing strip is narrow and overhead`);
    const c=Math.cos(yaw),s=Math.sin(yaw);
    for(const [dx,dz,w,dd] of p.solid||[]){const o={x:x+dx*c+dz*s,z:z-dx*s+dz*c,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)},r=Math.max(o.w,o.d)/2;
-    chk(!Lay.onWalkPath(o.x,o.z,Math.min(o.w,o.d)/2+.1),at+': a collider on a walk (a trail, the ring, the stair walk or the pond rim)');
-    chk(!Lay.inPond(o.x,o.z,Lay.POND_RIM+.2),at+': a collider in the water or on the rim');
-    chk(!near(o.x,o.z,4.6+r),at+': a collider by the Island Line');
+    if(pond){chk(!Lay.onWalkPath(o.x,o.z,Math.min(o.w,o.d)/2+.1),at+': a collider on a walk (a trail, the ring, the stair walk or the pond rim)');
+     chk(!Lay.inPond(o.x,o.z,Lay.POND_RIM+.2),at+': a collider in the water or on the rim');chk(!near(o.x,o.z,4.6+r),at+': a collider by the Island Line');}
+    else{chk(SI.summitTrailDistance(o.x,o.z)>1.7+.5+r,at+': a collider on a trail');chk(!inFence(o.x,o.z,r+.9),at+': a collider in the walkway round the fence');chk(SI.summitSlope(o.x,o.z)<.4,at+': a collider on a steep slope');}/* the Island Line runs in a tunnel 50 m under the summit */
     chk(!hit(o,bare,.25),at+': a collider on a shipped prop (bench, tree, lamp, sign, stair wall)');
     if(Math.max(w,dd)>.9)boxes.push([o,kit,ri]);}}
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const [a,ka,ia]=boxes[i],[b,kb,ib]=boxes[j];if(ia===ib)continue;chk(!hit(a,[b]),`${d.id}: ${ka} and ${kb} overlap near ${a.x.toFixed(1)},${a.z.toFixed(1)}`);}
-  chk(builtTris<=45000,`${d.id}: ${builtTris} triangles > 45k`);chk(lit>=4,d.id+': lit at Sunset');
+  chk(builtTris<=45000,`${d.id}: ${builtTris} triangles > 45k`);if(d.id==='lily-pond')chk(lit>=4,d.id+': lit at Sunset');
   if(d.id==='lily-pond'){for(const k of ['name','band','pergola','map','rules','rebound','drill','ssg','keepy','stumps','duckhouse','fountain','bugs','sundial'])chk(count[k]===1,d.id+': one '+k);
    chk(count.lamp>=5&&count.jumpers===2&&count.reeds>=10&&count.lily>=4&&count.tree>=3,d.id+': lamps, a jumpers goal at each end, reeds, lilies, trees');}
+  if(d.id==='summit-top')chk(count.sname===1&&count.topo===1&&count.cairn>=2&&count.bench>=2&&count.alpine>=8&&count.finger>=1&&d.density>=D.PARK_TIER.finger,d.id+': name board, toposcope, cairns, benches, alpine flowers, fingerposts');
   console.log(`${d.id}: ${d.rows.length} rows (${built} built at density ${d.density}), ${lit} lit kits, ${builtTris} triangles built (${tris} at density 1)`);}
  assert.deepEqual(bad,[],'park rows');
  // 3. Every walk the bare park leaves open stays open: the trails, the ring, the pond rim all round, the jetty, the stall's front
@@ -67,8 +70,9 @@ const base=path.resolve(__dirname,'..');
  for(let a=0;a<360;a+=2){const e=Lay.pondEdge(a*Math.PI/180,1.1);pts.push([e.x,e.z]);}
  {const J=Lay.POND_JETTY_AT;for(let u=.5;u<Lay.POND_JETTY.len;u+=.5)pts.push([J.x+J.ux*u,J.z+J.uz*u]);}
  pts.push([stall.x,stall.z+1.6]);
- let checked=0;const [bx0,bx1,bz0,bz1]=D.LILY_POND.box;
- for(const [x,z] of pts){if(x<bx0-6||x>bx1+6||z<bz0-6||z>bz1+6)continue;if(sim.blocked(x,z,bare,.32))continue;checked++;
+ {const F=SI.SUMMIT_FENCE,T=SI.TERRACE,hx=F.halfX+1.6,hz=F.halfZ+1.5;for(let u=-hx;u<=hx;u+=.5)pts.push([T.x+u,T.z-hz],[T.x+u,T.z+hz]);for(let v=-hz;v<=hz;v+=.5)pts.push([T.x-hx,T.z+v],[T.x+hx,T.z+v]);}
+ let checked=0;const inBox=(x,z)=>D.COMIC_PARKS.some(d=>x>=d.box[0]-6&&x<=d.box[1]+6&&z>=d.box[2]-6&&z<=d.box[3]+6);
+ for(const [x,z] of pts){if(!inBox(x,z))continue;if(sim.blocked(x,z,bare,.32))continue;checked++;
   assert.ok(!sim.blocked(x,z,obstacles,.32),`the dressing blocks the walk at ${x.toFixed(1)}, ${z.toFixed(1)}`);}
  assert.ok(checked>200,'walk points checked: '+checked);
  // 4. Wording: our own; the boards teach
