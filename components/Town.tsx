@@ -115,7 +115,7 @@ import {enforceRideUnlocks} from '@/lib/town/rideUnlocks';
 import {COACH_VOICES,primeLessonVoice,lessonVoiceSpeaking} from '@/lib/town/useLessonVoice';
 import {createIslandLighting,type TimeOfDay} from '@/lib/graphics/islandLighting';
 import {captainSellActions} from '@/lib/town/fishing/boatCaptains';
-import {SET_TIME_EVENT} from '@/lib/town/fishing/timeOfDay';
+import {SET_TIME_EVENT,readTimeOfDay} from '@/lib/town/fishing/timeOfDay';
 import {nearBoat,resolveBoatHull,boatUnstick} from '@/lib/town/fishing/boatHull';
 import {nearFerryDeck,ferryUnstick} from '@/lib/town/ferryBoarding';
 import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
@@ -438,7 +438,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   useEffect(()=>{try{setVoiceEnabled(localStorage.getItem('fi2-voice-enabled')!=='false');const coach=localStorage.getItem('fi2-coach-voice');if(COACH_VOICES.some(([id])=>id===coach))setCoachVoice(coach!);setControlsFlipped(localStorage.getItem('fi2-controls-flipped')==='true');}catch{}},[]);
   const savePreference=(key:string,value:string)=>{try{localStorage.setItem(key,value);}catch{}};
   const [timeOfDay,setTimeOfDay]=useState<TimeOfDay>('sunset'),timeRef=useRef<TimeOfDay>('sunset');
-  const changeTime=(mode:TimeOfDay)=>{timeRef.current=mode;setTimeOfDay(mode);try{localStorage.setItem('fi2-time-of-day',mode);}catch{}};
+  const changeTime=(mode:TimeOfDay)=>{timeRef.current=mode;setTimeOfDay(mode);try{readTimeOfDay();/* marks the device migrated first, so a chosen 'day' stays midday */localStorage.setItem('fi2-time-of-day',mode);}catch{}};
   // Nov 14 2026 (fishing reach): "Go fishing" from the map or the Welcome back note travels to the nearest spot.
   useEffect(()=>{const on=(e:Event)=>{goFishSpots.current=(e as CustomEvent<GoFishingDetail|undefined>).detail?.spots??null;fieldSession.current=null;setFieldCatalog(null);if(lessonRef.current)lessonCommand.current='exit';travel.current=null;goFish.current=true;setMap(false);};window.addEventListener(GO_FISHING_EVENT,on);return()=>window.removeEventListener(GO_FISHING_EVENT,on);},[]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{const on=(e:Event)=>{const m=(e as CustomEvent<unknown>).detail;if(m==='day'||m==='sunset'||m==='night')changeTime(m);};window.addEventListener(SET_TIME_EVENT,on);return()=>window.removeEventListener(SET_TIME_EVENT,on);},[]);// eslint-disable-line react-hooks/exhaustive-deps -- the Fishbook's night fish toggle (lib/town/fishing/timeOfDay.ts)
@@ -681,8 +681,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const camera=new T.PerspectiveCamera(40,1,1,500);let swimFovOff=0,swimFovBase=40;/* Oct 27 2026: the Swim fast FOV ease (swimMotion.ts fovKick) */if(returningFromArcade)camera.position.set(initialSpawn.x+18,23+fieldSurfaceHeight(initialSpawn.x,initialSpawn.z),initialSpawn.z+30);
     const hemi=new T.HemisphereLight('#ffe0aa','#9b785c',2.0);scene.add(hemi);
     const sun=new T.DirectionalLight('#ffc477',3.0);sun.position.set(...SUN_OFFSET);sun.castShadow=true;sun.shadow.mapSize.set(quality.shadowSize,quality.shadowSize);Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:100});sun.shadow.normalBias=.12*2048/quality.shadowSize;/* bias scales with the texel: 1024² phones would show acne stripes on flat roofs at .12 (heat pass 4) */sun.shadow.bias=-.0002;sun.shadow.radius=3;scene.add(sun);scene.add(sun.target);
-    try{const saved=localStorage.getItem('fi2-time-of-day');if(saved==='day'||saved==='sunset'||saved==='night'){const t=saved==='day'?'sunset':saved;/* owner Nov 25 2026: the settings offer Day (the sunset look) and Night only; an old saved 'day' becomes it */timeRef.current=t;setTimeOfDay(t);}}catch{}
-    // `?look=comic&time=day|sunset|night` (review aid, comic look only): show a preset the settings do not offer (the blue midday `day`). Not saved.
+    try{const t=readTimeOfDay();/* owner Nov 27 2026: Day (midday) / Sunset (golden hour) / Night; a 'day' saved before that was the golden hour and becomes 'sunset' once (timeOfDay.ts) */timeRef.current=t;setTimeOfDay(t);}catch{}
+    // `?look=comic&time=day|sunset|night` (review aid, comic look only): force a preset for a shot. Not saved.
     try{const forced=comicTimeOverride();if(forced){timeRef.current=forced;setTimeOfDay(forced);}}catch{}
     const lighting=createIslandLighting(scene,hemi,sun,renderer);lighting.update(timeRef.current,0,true);
     // Sky dome, clouds, far islets (Nov 26 2026; lib/graphics/skyDome.ts; `?sky=0` = the flat background as before). One draw on layer 1.
