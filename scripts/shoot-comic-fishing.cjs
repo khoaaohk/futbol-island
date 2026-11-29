@@ -18,7 +18,7 @@ const base=process.env.FUTBOL_BASE_URL||'http://localhost:9321/play';
   const waitPhase=(ph,t=40000)=>p.waitForFunction(ph=>[].concat(ph).includes(document.querySelector('[data-fishing-hud]')?.dataset.phase),ph,{timeout:t}).catch(async()=>{throw Error('phase '+ph+' not reached: '+await phase());});
   const info=()=>p.evaluate(()=>{const i=window.__fi2.renderer.info.render;return {calls:i.calls,tris:i.triangles};});
   const press=async()=>{const r=await p.evaluate(()=>{const b=document.querySelector('[data-fish-reel]').getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2,w:b.width};});return r;};
-  const fish=async(id,name,full)=>{/* twice: the first visit builds the spot (a boat's deck), the second starts on it */await p.evaluate(id=>window.__fi2.openFishing(id),id);await p.waitForTimeout(3500);await p.evaluate(id=>window.__fi2.openFishing(id),id);await waitPhase('ready');await p.waitForTimeout(2500);
+  const fish=async(id,name,full)=>{/* twice: the first visit builds the spot (a boat's deck), the second starts on it */await p.evaluate(id=>window.__fi2.openFishing(id),id);await p.waitForTimeout(6000);await p.evaluate(id=>window.__fi2.openFishing(id),id);await waitPhase('ready');await p.waitForTimeout(2500);
    let r=await press();await p.mouse.click(r.x,r.y);await waitPhase(['floating','approach']);await p.waitForTimeout(1200);
    const st=[];for(let i=0;i<3;i++){await p.waitForTimeout(400);st.push(await info());}console.log(name,'waiting',JSON.stringify(st[2]));await shot(name+'-1-waiting');
    if(!full)return;

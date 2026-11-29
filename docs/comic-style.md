@@ -886,6 +886,20 @@ the west portal and the overhead wire (`railComic.ts` / `trainWorld.ts`). Checks
 6. Cost: `PRESENT=1 R=16 SPOTS=<place> node comic-look/scripts/gpusplit.cjs` (alternating A/B in one browser, canvas resolve counted;
    heat-ab.cjs left the current look's canvas MSAA resolve out of the timed span) at the place, with the load under ~4.
 
+### Fishing view (`lib/graphics/comicFishing.ts`, Nov 29 2026; `&fishing=0` = before; built and looked at headless, not audited on a phone)
+The fishing view draws in the island's own renderer, so the island's bands / ink / grain already reach it; this pass converts what the
+fishing code draws itself. THE WATER IS NOT TOUCHED (owner): no water shader, shore wave, foam, tone map, palette or grading change.
+- Catch (held, reeled, swimming to the float): smooth normals with fins as creases (`fishModels.ts`), so the bands read as painted
+  tones, not facets; a crisp waving countershading line (pale belly, slightly darker back) for side-on swimmers; self-lift .12 -> .05.
+- Ambient fish (`fishSchools.ts`): smooth tones, a crisp waving belly line in their own program (cache key + `c`).
+- Rod / reel / line / float: no metal shine (golden rod too); the line is ink `#231a2e` (still turns red under strain).
+- Water signs, splashes, bite "!" and flash, drops, foam, sparkles, jumpers (`fishingOverlay.ts`, ONE draw): the same kinds drawn with
+  hard edges, ink inside the shape, cut not fade, motion on twos (`COMIC_OVERLAY_FRAG`), keeping the target alpha (no screen ink).
+- Stalls: kit paint per palette slot (`COMIC_KIOSK_PALETTES`: invented harbour clubs), passed in by fishingWorld (`comicKioskPaint`;
+  the kiosk kit still imports three only). Boats: `COMIC_BOAT_PAINT` per look key. Deep column: flat shafts / dots / jellies, no additive.
+- Cost: no new draw, material slot, texture, light or shadow caster; same triangles. Test: `node tests/comic-fishing.cjs`. Shots:
+  `node scripts/shoot-comic-fishing.cjs <out> look=comic [fishing=0] w=1400 h=820` (dev hook `__fi2.openFishing(spotId)`).
+
 ### Vending machines and island gashapon machines (`lib/graphics/vendingComic.ts`, Nov 29 2026)
 Everything below runs only under the look (`tests/comic-vending.cjs` builds every machine with the look off and on and compares).
 - **Cabinet** (`comicCabinetExtras`): appended to the machine's ONE merged mesh after the shipped parts (same material, same draw; the

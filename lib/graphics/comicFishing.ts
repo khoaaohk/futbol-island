@@ -49,18 +49,18 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float tear(vec2 p){float c=length(p-vec2(0.,-.28))-.5;float tri=max(abs(p.x)-(.82-p.y)*.46,-p.y-.28);return min(c,max(tri,p.y-.82));}
 void main(){
  vec2 d=vUv*2.-1.;float r=length(d),t=floor(uTime*12.)/12.,a=0.,ang=atan(d.y,d.x),fx=0.;vec3 col=${WHITE};
- if(vKind<.5){a=(r<.5?.3:r<.84?.17:0.);col=vec3(.01,.06,.16);}
+ if(vKind<.5){a=(r<.45?.19:r<.82?.11:0.);col=vec3(.01,.06,.16);}
  else if(vKind<1.5){float w=fract(r*2.6-t*.35+vSeed);a=step(w,.045)*step(r,.86)*step(.28,fract(ang*.955+vSeed))*.32;col=vec3(.92,.98,1.);}
  else if(vKind<2.5){vec2 g=vUv*9.;vec2 id=floor(g);float h=hash(id+floor(t*2.2+vSeed));float dt=step(length(fract(g)-.5),.17);
   a=dt*step(.78,h)*step(r,.8)*.85+step(r,.7)*.07;col=vec3(.9,.97,1.);}
  else if(vKind<3.5){a=step(abs(r-.72),.05)*step(.05,d.y)*.36;col=vec3(.45,.95,.85);}
- else if(vKind<4.5){float e=length(vec2(d.x/.42,d.y));a=step(e,.8)*.3;col=vec3(0.,.04,.08);}
+ else if(vKind<4.5){float e=length(vec2(d.x/.42,d.y));a=step(e,.8)*.22;col=vec3(0.,.04,.08);}
  else if(vKind<5.5){float sw=step(.5,sin(ang*3.+r*8.-t*.4+vSeed)*.5+.5);a=step(r,.82)*(.24+.1*sw);col=mix(vec3(0.,.07,.11),vec3(.1,.3,.32),sw*.4);}
  else if(vKind<6.5){float flap=sin(t*7.+vSeed*3.)*.35;vec2 q=vec2(abs(d.x),d.y);float wing=abs(q.y-(q.x*(.55+flap)-.1));
   a=step(wing,.1)*step(q.x,.95);col=mix(${INK},${WHITE},step(wing,.05)*step(.3,q.x));}
  else if(vKind<7.5){a=step(r,.82);col=mix(${CREAM},${INK},step(.56,r));}
  else if(vKind<8.5){float ring=step(abs(r-.78),.13),inner=step(abs(r-.78),.07),pip=step(r,.16);a=max(ring,pip)*.95;col=mix(${INK},${CREAM},max(inner,step(r,.1)));}
- else if(vKind<9.5){fx=1.;float k=vSeed,w=.022+.022*(1.-k),dash=step(k*.75,fract(ang*1.273+vSeed*7.));
+ else if(vKind<9.5){fx=1.;float k=vSeed,w=.014+.014*(1.-k),dash=step(k*.75,fract(ang*1.273+vSeed*7.));
   float ring=step(abs(r-.9),w),ink=step(abs(r-.9),w*.45),inner=step(abs(r-.7),w*.45)*step(k,.5);a=max(ring,inner)*dash*step(k,.86)*.9;col=${WHITE};}
  else if(vKind<10.5){fx=1.;float s=tear(d*1.1);a=step(s,0.);col=mix(${INK},${WATER},step(s,-.12));col=mix(col,${WHITE},step(length(d-vec2(-.15,-.25)),.16));}
  else if(vKind<11.5){float rim=step(.66,r)*step(r,.9),hi=step(length(d-vec2(-.3,.3)),.2);
