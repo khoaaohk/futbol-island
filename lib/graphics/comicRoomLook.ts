@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicOn,comicTimeOverride,installComicLook,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN} from './comicLook';
+import {comicOn,comicTimeOverride,installComicLook,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN,COMIC_DEPTH} from './comicLook';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {readTimeOfDay,type TimeOfDay} from '../town/fishing/timeOfDay';
 /**
@@ -19,8 +19,10 @@ import {readTimeOfDay,type TimeOfDay} from '../town/fishing/timeOfDay';
  * (the rooms sleep when nothing moves). Heat tier >= 2 and Battery saver draw straight to the canvas: bands stay, ink goes.
  */
 export const ROOM_INK_REF=5;
-const ORTHO_LIN=`float lin(float d){return exp((uNear+d*(uFar-uNear))*${(1/ROOM_INK_REF).toFixed(4)});}`;
-const PERSP_LIN='float lin(float d){return (uFar-d*(uFar-uNear))/(uNear*uFar);}';
+// The island composite takes its 1 / depth constants as uLin (Nov 28 2026, comic-water lane); the room feeds uLin = (near, far - near)
+// so the orthographic read is the same view depth as before.
+const ORTHO_LIN=`float lin(float d){return exp((uLin.x+d*uLin.y)*${(1/ROOM_INK_REF).toFixed(4)});}`;
+const PERSP_LIN='float lin(float d){return uLin.x-d*uLin.y;}';
 /** The island composite with the orthographic depth read (pure: tests/comic-konbini.cjs checks the swap happened). */
 export function roomCompositeFrag(smooth:boolean):string|null{const src=smooth?COMIC_SMOOTH_FRAG:COMIC_COMPOSITE_FRAG;return src.includes(PERSP_LIN)?src.replace(PERSP_LIN,ORTHO_LIN):null;}
 /** The time of day a room shows under the comic look: the review override (`&time=`) or the player's own island setting. */
@@ -46,8 +48,8 @@ export function installComicRoomLook(renderer:T.WebGLRenderer):ComicRoomLook|nul
  let passOn=effectiveTier()<2;const unsub=subscribeHeatTier(()=>{passOn=effectiveTier()<2;});
  let target:T.WebGLRenderTarget|null=null,drew=false;
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1),geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
- const mat=new T.ShaderMaterial({toneMapped:false,depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:frag,
-  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:80},uW:{value:1},uGrain:{value:COMIC_GRAIN.clean},uOld:{value:1},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)},uSoft:{value:0},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},...(smooth?{uSmooth:{value:1}}:{})}});
+ const mat=new T.ShaderMaterial({toneMapped:false,depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUv;varying float vUwRow;void main(){vUv=position.xy*.5+.5;vUwRow=0.;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:frag,
+  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:80},uLin:{value:new T.Vector2(1,79)},uRange:{value:new T.Vector4(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220)},uUw:{value:new T.Vector4(-1e9,0,.75,COMIC_DEPTH.mix)},uW:{value:1},uGrain:{value:COMIC_GRAIN.clean},uOld:{value:1},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)},uSoft:{value:0},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},...(smooth?{uSmooth:{value:1}}:{})}});
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
  const vp=new T.Vector4(),inner=renderer.render.bind(renderer);// the island installer's wrapper: band chunks while it runs
  const look:ComicRoomLook={get pass(){return drew;},dispose(){unsub();target?.depthTexture?.dispose();target?.dispose();target=null;geo.dispose();mat.dispose();}};
@@ -62,7 +64,7 @@ export function installComicRoomLook(renderer:T.WebGLRenderer):ComicRoomLook|nul
   else if(target.width!==w||target.height!==h)target.setSize(w,h);
   renderer.setRenderTarget(target);inner(scene,camera);const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;renderer.setRenderTarget(null);
   const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);
-  u.uNear.value=cam.near;u.uFar.value=cam.far;u.uW.value=Math.max(1,renderer.getPixelRatio()*.7);
+  u.uNear.value=cam.near;u.uFar.value=cam.far;u.uLin.value.set(cam.near,cam.far-cam.near);u.uW.value=Math.max(1,renderer.getPixelRatio()*.7);
   inner(quadScene,quadCam);renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;drew=true;
  };
  return look;

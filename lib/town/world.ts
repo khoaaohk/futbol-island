@@ -1687,6 +1687,8 @@ export function* buildTownSteps(scene: T.Scene) {
   if(comicOn())try{town.userData.comicPark=dressParksComic({put,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic park dressing failed to build',error);}
   // Comic look: the matchday places built AFTER the park (`late`: the stadium's west side by the railway), so their colliders cannot shift the park's seeded tree scatter (tests/comic-trees.cjs).
   if(comicOn())try{(town.userData.comicMatchday??=[]).push(...dressMatchdayComic({put,lit,obstacles,town,textures,materials,nightSigns},true));}catch(error){console.error('Comic matchday dressing (west side) failed to build',error);}
+  // Comic look: Golden Goal Beach (West Beach) after the park too, for the same reason (its colliders lie west of x -90).
+  if(comicOn()&&comicDevFlag('beach')!=='0')try{(town.userData.comicBeaches??=[]).push(...dressBeachesComic({put,lit,obstacles,town,textures,materials,nightSigns},true));}catch(error){console.error('Comic beach dressing (west) failed to build',error);}
   westAreas[1]=surfaceAreas.length;
   // Stadium Plaza's national flags (plazaFlags.ts): poles + waving cloth, one mesh of its own (never batched), 'flag' prop reactions.
   const plazaFlags=createPlazaFlags(plazaFlagPoles());town.add(plazaFlags.mesh);textures.push(plazaFlags.texture);materials.push(plazaFlags.material);

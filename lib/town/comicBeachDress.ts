@@ -47,6 +47,8 @@ export const BEACH_SOLID:Partial<Record<BeachKitName,readonly [number,number]>>=
 export type BeachRow=readonly [kit:BeachKitName,x:number,z:number,yaw?:number,a?:number,b?:number,tilt?:number];
 export type BeachSigns={name:readonly number[];rules:readonly number[]};
 export type BeachDef={id:string;rows:readonly BeachRow[];
+ /** built after Stadium Park (world.ts): a beach whose colliders lie west of x -90, where the park's seeded tree scatter looks for them */
+ late?:boolean;
  /** rope-and-post path edges: world [x,z] points */
  fences?:readonly (readonly (readonly [number,number])[])[];
  lamps?:readonly (readonly [kind:'post'|'torch'|'jar',x:number,z:number,yaw?:number])[];
@@ -134,7 +136,7 @@ export const KICK_ABOUT_SANDS:BeachDef={id:'kick-about-sands',density:{scatter:1
  *  x ~ -332). The matchday beach by the stadium: a beach-soccer court with fans' towels in club colours lined up like a terrace
  *  along it, the keeper's chair over the water, the ice cart by the station path. Water-heavy (it measured break-even bare), so it
  *  is dressed lightly: half the scatter and edge of Kick-About Sands, and fewer hand rows. */
-export const GOLDEN_GOAL_BEACH:BeachDef={id:'golden-goal-beach',density:{scatter:.5,edge:.5},signs:{name:BEACH_ATLAS.westName,rules:BEACH_ATLAS.westRules},dist:distanceToShore,land:onIsland,
+export const GOLDEN_GOAL_BEACH:BeachDef={id:'golden-goal-beach',late:true,density:{scatter:.5,edge:.5},signs:{name:BEACH_ATLAS.westName,rules:BEACH_ATLAS.westRules},dist:distanceToShore,land:onIsland,
  clear:(x,z)=>x< -314&&z> -80&&z<12,
  rows:[
   ['sign',-316.4,-22.5,P/2],['iceStand',-316.8,-17,P/2+.2],
@@ -210,9 +212,12 @@ export function dressBeach(t:BeachTools,d:BeachDef,sign:{material:T.Material}|nu
  if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-beach-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
  return {id:d.id,rows:rows.length,pieces,triangles,signs};}
 
-/** Both beaches (world.ts, comic look only). One atlas texture and one material for every beach's lettering. */
-export function dressBeachesComic(t:BeachTools){let sign:{material:T.Material}|null=null;
- if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=BEACH_ATLAS.w;canvas.height=BEACH_ATLAS.h;const ctx=canvas.getContext('2d');
+/** The beaches (world.ts, comic look only), in two calls: `late` false before Stadium Park, true after it (the `late` beaches, so
+ *  their colliders cannot shift the park's seeded tree scatter: tests/comic-trees.cjs). One atlas texture and one material for every
+ *  beach's lettering, made by the first call and kept (per town) for the second. */
+const BEACH_SIGN_OF=new WeakMap<T.Group,{material:T.Material}|null>();
+export function dressBeachesComic(t:BeachTools,late=false){let sign:{material:T.Material}|null=BEACH_SIGN_OF.get(t.town)??null;
+ if(!sign&&typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=BEACH_ATLAS.w;canvas.height=BEACH_ATLAS.h;const ctx=canvas.getContext('2d');
   if(ctx){drawBeachSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-beach-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
- return COMIC_BEACHES.map(d=>dressBeach(t,d,sign));}
+ BEACH_SIGN_OF.set(t.town,sign);return COMIC_BEACHES.filter(d=>!!d.late===late).map(d=>dressBeach(t,d,sign));}

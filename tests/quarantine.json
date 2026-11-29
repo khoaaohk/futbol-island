@@ -10,7 +10,6 @@
  "tests/choreo.cjs": "stub stale: callSim stub lacks teamCallers (TypeError reading 'size' in the transpiled sim)",
  "tests/field-light-collisions.cjs": "asserts old count: 20 field lights, world now has 22",
  "tests/game-engine-upgrade.cjs": "asserts old source/bounds: 'bounded frequency' check no longer matches",
- "tests/night-atmosphere.cjs": "asserts old source/bounds: 'bounded pool size' check no longer matches",
  "tests/heat-render.cjs": "asserts old source: render-call regex (setPixelRatio/setViewport before renderer.render) no longer matches",
  "tests/goal-collisions.cjs": "POSSIBLE PRODUCT BUG or stale harness: 'Rear net stops entry from outside' fails (walking into a goal from behind is not blocked in createRooftopTravel([],[],p))"
 }

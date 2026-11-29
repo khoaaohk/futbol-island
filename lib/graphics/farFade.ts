@@ -29,7 +29,7 @@ export function bindFarFade(mesh:T.Mesh){
  if(!depth){depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});depth.onBeforeCompile=patch;depth.customProgramCacheKey=()=>'far-fade-depth';}
  mesh.customDepthMaterial=depth;
  const eye=(camera:T.Camera)=>{const e=camera.matrixWorld.elements;uniforms.uFadeEye.value.set(e[12],e[13],e[14]);
-  if(process.env.NODE_ENV!=='production'&&typeof window!=='undefined'){const b=(window as unknown as {__fiBudget?:{fade?:number}}).__fiBudget;const v=b&&b.fade!==undefined?(b.fade===0?1e5:b.fade):null;uniforms.uFarFade.value.set(v??FAR_FADE.from,v===null?FAR_FADE.to:v+1);/* dev: 0 = no fade, d = cut at d m */}};
+  if(typeof process!=='undefined'&&process.env.NODE_ENV!=='production'&&typeof window!=='undefined'){const b=(window as unknown as {__fiBudget?:{fade?:number}}).__fiBudget;const v=b&&b.fade!==undefined?(b.fade===0?1e5:b.fade):null;uniforms.uFarFade.value.set(v??FAR_FADE.from,v===null?FAR_FADE.to:v+1);/* dev: 0 = no fade, d = cut at d m */}};
  mesh.onBeforeRender=(_r,_s,camera)=>{if((camera as T.PerspectiveCamera).isPerspectiveCamera)eye(camera);};
  mesh.onBeforeShadow=(_r,_o,camera)=>{eye(camera);};
 }
