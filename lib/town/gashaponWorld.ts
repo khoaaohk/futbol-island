@@ -17,6 +17,8 @@ import {footToGround} from './elevationDrape';
 import type {Obstacle} from './simulation';
 import {islandGashaponMachines} from '../gashapon/machines';
 import {gashaponPieces,gashaponBases,disposeBases,gashaponGlassMaterial,gashaponFootprint} from '../graphics/gashaponMesh';
+import {comicOn} from '../graphics/comicLook';
+import {glowSpot} from './comicProps';
 
 export type GashaponWorldTools={
  put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
@@ -31,6 +33,8 @@ export function buildGashaponProps(t:GashaponWorldTools){
    const mesh=t.put(piece.geometry,piece.color,m.x,m.y,m.z);mesh.rotation.y=m.yaw;mesh.castShadow=true;mesh.userData.gashaponId=m.id;if(m.onSlope){mesh.updateMatrixWorld(true);if(new T.Box3().setFromObject(mesh).min.y-m.y<.03){mesh.geometry=mesh.geometry.clone();footToGround(mesh,groundLift);}}/* on a grade the base meets the ground all round */if(piece.glow)mesh.userData.machineGlow=[piece.glow,false];// the front panel glows at night (machineNightGlow.ts)// world.ts keeps its vertex runs (gashaponStatic: the open machine swaps to its live copy)
   }
   t.obstacles.push(gashaponFootprint(m));
+  // Comic look: a small warm pool in front of each machine at Sunset / Night (the island's one instanced pool draw, comicProps.glowSpot).
+  if(comicOn())glowSpot(m.x+Math.sin(m.yaw)*.75,m.y+1.1,m.z+Math.cos(m.yaw)*.75,m.y+.035,1.1);
  });
  disposeBases(b);
  return {machines:machines.length};

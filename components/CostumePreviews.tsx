@@ -1,4 +1,5 @@
 'use client';
+import {comicPreview,VENDING_COMIC_STATS} from '@/lib/graphics/vendingComic';
 import {useEffect,useState} from 'react';
 import * as T from 'three';
 import {createPlayer} from '@/lib/graphics/player';
@@ -11,8 +12,9 @@ import {beanLookFor,playerOutfit,MAIN_PLAYER_NUMBER,type CharacterCustomization}
 // Bean rigs wear the bean costumes (hood over the player's own face, onesie pattern, tail and wings).
 const previewCostumes=[{id:COIN_REWARD_ID},...CLUB_COSTUMES];
 let cacheKey='',cache:Record<string,string>={};
-export function useCostumePreviews(open:boolean,value:CharacterCustomization){
- const key=[value.character,value.face,value.body,value.clothing,JSON.stringify(beanLookFor(value))].join(':');
+/** `comic` (the vending machine under `?look=comic` only): drawn through the look's shading path (vendingComic.comicPreview); cached apart. */
+export function useCostumePreviews(open:boolean,value:CharacterCustomization,comic=false){
+ const key=[value.character,value.face,value.body,value.clothing,JSON.stringify(beanLookFor(value)),...(comic?['comic']:[])].join(':');
  const [result,setResult]=useState<Record<string,string>>({});
  useEffect(()=>{
   if(!open)return;
@@ -25,7 +27,8 @@ export function useCostumePreviews(open:boolean,value:CharacterCustomization){
    renderer.setSize(320,280);renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,320/280,.1,20);
    camera.position.set(1.3,1.55,3.85);camera.lookAt(0,1.05,0);
-   scene.add(new T.HemisphereLight('#fff3da','#71817a',2.7));const sun=new T.DirectionalLight('#fff0db',3);sun.position.set(-3,5,4);scene.add(sun);
+   const hemi=new T.HemisphereLight('#fff3da','#71817a',2.7);scene.add(hemi);const sun=new T.DirectionalLight('#fff0db',3);sun.position.set(-3,5,4);scene.add(sun);
+   const cp=comic?comicPreview(renderer,scene):null;if(cp)hemi.visible=sun.visible=false;
    rig=attachBeanCostumes(createPlayer('costume-preview','home'));rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setBeanLook(beanLookFor(value),playerOutfit(value));rig.setExpression('neutral');scene.add(rig.root);
    const snapshots:Record<string,string>={};let index=0;
    const bounds=new T.Box3(),size=new T.Vector3(),center=new T.Vector3(),viewDirection=new T.Vector3(1.3,.47,3.85).normalize();
@@ -43,7 +46,7 @@ export function useCostumePreviews(open:boolean,value:CharacterCustomization){
      bounds.getSize(size);bounds.getCenter(center);
      const distance=Math.max(size.y,size.x/camera.aspect)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)))*1.12+size.z*.5;
      camera.position.copy(center).addScaledVector(viewDirection,distance);camera.lookAt(center);
-     renderer!.render(scene,camera);
+     if(cp){if(cp.render(camera))VENDING_COMIC_STATS.costumes++;}else renderer!.render(scene,camera);
      snapshots[item.id]=renderer!.domElement.toDataURL('image/png');
      if(index%3===0||index===previewCostumes.length)setResult({...snapshots});
      if(index<previewCostumes.length)frame=requestAnimationFrame(draw);

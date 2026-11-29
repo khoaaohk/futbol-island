@@ -43,7 +43,7 @@ import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
 import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
 import {trackPushOut,lineClearSpot} from './trainLayout';// Summit Isle → Coral Cay Hostel zipline (Oct 14 2026)
 import {buildPaintEasel} from './paintEaselWorld';
-import {buildGashaponProps} from './gashaponWorld';
+import {buildGashaponProps} from './gashaponWorld';import {vendingGlowSpots} from '../graphics/vendingComic';
 import {createCanopyCollector} from './canopySurfaces';// landable canopies (Oct 14 2026)
 import {createCaySharks} from '../graphics/caySharks';
 import {createCayMantas} from '../graphics/cayMantas';
@@ -2419,6 +2419,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // Comic look: the "lit at Sunset / Night" glow spots (comicProps.ts glowSpot): one instanced draw island-wide on a clone of the lamp
   // pools' material (same program), its own group so it can show at Sunset as well (softer); nothing is built without spots.
   const duskGlowMaterial=poolMaterial.clone();materials.push(duskGlowMaterial);const duskGlows=new T.Group();duskGlows.name='comic-glow-spots';duskGlows.visible=false;nightRoot.add(duskGlows);
+  if(comicOn())for(const g of vendingGlowSpots())COMIC_GLOW_SPOTS.push({...g,halo:0});// the vending machines' warm spill on the pavement (vendingComic.ts)
   if(comicOn()&&COMIC_GLOW_SPOTS.length){/* Nov 28 (owner 285, pools drawn as flickering stripes; and his lamp-pool ruling: softer, warm, no hard dot): ONE ground quad a spot (the second, smaller quad stacked 5 mm over it was the hard bright dot), drawn with a polygon offset so it never fights the paving it lies on, in a warm cream / peach. */duskGlowMaterial.polygonOffset=true;duskGlowMaterial.polygonOffsetFactor=-2;duskGlowMaterial.polygonOffsetUnits=-24;/* the comic pool texture is itself cream / peach (above) */
    const n=COMIC_GLOW_SPOTS.reduce((s,g)=>s+1+(g.halo?4:0),0),mesh=new T.InstancedMesh(poolGeometry,duskGlowMaterial,n),q=new T.Quaternion(),yawQ=new T.Quaternion(),up=new T.Vector3(0,1,0),flat=new T.Quaternion();let k=0;
    for(const g of COMIC_GLOW_SPOTS){for(const [size0,lift] of [[g.r*1.12,0]] as const){const size=size0*(1.25+.3*comicPoolVary(g.x,g.z)[0]);/* wider (the profile has no core), a little variety */poolPosition.set(g.x,g.floor+lift,g.z);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,flat,poolScale);mesh.setMatrixAt(k++,poolMatrix);}
