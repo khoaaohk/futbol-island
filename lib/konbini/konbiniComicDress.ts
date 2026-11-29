@@ -65,7 +65,7 @@ export function dressKonbini(V:KonbiniVariant,time:TimeOfDay):KonbiniDress{
  {const b=D.use('body'),x=mx*7.985,tile=cay?'#f0d3a8':'#cfe6de';b.box(.02,1.3,12.0,tile,x,.81,0).box(.035,.07,12.0,P.trim,x-mx*.008,1.48,0);for(let z=-5.4;z<6;z+=1.2)b.box(.024,1.3,.03,cay?'#e2bf8e':'#b9d6cc',x-mx*.004,.81,z);}
  // match-day bunting along the wall the camera faces, above the clock and the shelves
  put('bunting',bunting(11.2,seed,[P.trim,P.trim2,'#f07a5f',S.cream,'#5b6fb8']),mx*7.93,3.12,cay?-5.6:5.6,cay?-H:H);
- D.print(PR.open,V.doorX+mx*2.1,.27,6.146,.72,.36);
+
  put('mat',doorMat(2.2,1.1,'#b98a5a',cay?'#b9603f':'#2d5a55'),V.doorX,0,5.2);
  // ---- per fixture
  let gondolas=0,talk=0;
@@ -120,10 +120,6 @@ export function dressKonbini(V:KonbiniVariant,time:TimeOfDay):KonbiniDress{
  {const posts=[-8,-4,V.doorX-1.15,V.doorX+1.15,4.5,8],pool=D.use('pool');
   for(let i=0;i<posts.length-1;i++){const x0=posts[i]+.1,x1=posts[i+1]-.1;if(x1-x0<.4)continue;
    if(night)windowPatch(pool,x0,x1,6.2,-1.5,.25,'#3a2c12',-.118);else windowPatch(pool,x0,x1,5.95,day?1.5:2.9,day?.45:1.5,day?'#1c170b':'#33200b',.021);count('windowLight');}}
- // ---- the street side (seen in front of the glass): chalk board, newspaper box, planters
- {const y=-.125,ax=mx*.7,az=7.25,ay=mx*.18;put('aFrame',aFrame(.6,.8),ax,y,az,ay);D.print(PR.chalk,ax+Math.sin(ay)*.2,y+.53,az+Math.cos(ay)*.2,.56,.56,ay,-A_FRAME_TILT);
-  put('paperBox',paperBox(seed),mx*-4.9,y,6.95,mx*-.1);
-  put('planter',planter(seed+1,{pot:'barrel',plant:'bushy',scale:1.25}),mx*-7.3,y,6.85);put('planter',planter(seed+2,{pot:'glazed',plant:'flowers',scale:1.2}),mx*3.2,y,6.9);put('planter',planter(seed+3,{pot:'crate',plant:'rosette',scale:1.2}),mx*6.9,y,6.95);
-  put('planter',planter(seed+4,{pot:'tall',plant:'grass',scale:1.15}),-mx*8.9,y,2.2);put('planter',planter(seed+6,{pot:'terracotta',plant:'flowers',scale:1.3}),-mx*8.95,y,-2.4);}
+ // (owner, Nov 28 2026: no props on the pavement in front and no OPEN plate: the island's Konbini front has the gashapon and vending machines there, so the inside view must not show a chalk board, paper box or planters the outside does not have)
  return {dress:D.done(),obstacles,light:KONBINI_COMIC_LIGHT[time],placed};}
 export type {Fixture};

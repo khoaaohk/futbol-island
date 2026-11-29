@@ -33,10 +33,10 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  assert.ok(S.SHOP_PRINT_W*S.SHOP_PRINT_H*4<=1024*1024+1,'one small print atlas (1 MiB)');
  const table=[];
  for(const shop of ['main','cay'])for(const time of ['day','sunset','night']){const v=V.KONBINI_VARIANTS[shop],k=D.dressKonbini(v,time),d=k.dress;
-  assert.ok(d.body&&d.glow&&d.pool&&d.glass,'four merged meshes');assert.ok(d.triangles<=17000,`${shop} ${time}: ${d.triangles} triangles > 17000`);assert.ok(d.kits>=40,'a dressed room: at least 40 props');
+  assert.ok(d.body&&d.glow&&d.pool&&d.glass,'four merged meshes');assert.ok(d.triangles<=17000,`${shop} ${time}: ${d.triangles} triangles > 17000`);assert.ok(d.kits>=33,'a dressed room: at least 33 props (was 40 with the seven pavement props the owner removed on Nov 28)');
   for(const part of [d.body,d.glow,d.pool,d.glass]){const n=part.geometry.getAttribute('position');assert.equal(part.tint.length,n.count*3);for(let i=0;i<n.array.length;i+=97)assert.ok(Number.isFinite(n.array[i]));}
   for(const q of d.prints){assert.ok(rects.includes(q.r),'a print quad uses an atlas cell');assert.ok(Math.abs(q.x)<12&&q.z>-6.2&&q.z<9&&q.y>-.2&&q.y<3.6,'print inside the room or on the pavement');}
-  for(const need of ['floor','worn','pavement','mat','topper','talker','endcap','fridgeLight','till','mascot','clock','wallShelf','pendant','board','chest','spinner','newsRack','crates','mop','floorSign','baskets','ballCrate','panelReflection','windowLight','aFrame','paperBox','planter','bunting','ballBin','street','tickets'])assert.ok(k.placed[need]>=1,`${shop}: ${need} placed`);
+  for(const need of ['floor','worn','pavement','mat','topper','talker','endcap','fridgeLight','till','mascot','clock','wallShelf','pendant','board','chest','spinner','newsRack','crates','mop','floorSign','baskets','ballCrate','panelReflection','windowLight','bunting','ballBin','street','tickets'])assert.ok(k.placed[need]>=1,`${shop}: ${need} placed`);for(const gone of ['aFrame','paperBox','planter'])assert.ok(!k.placed[gone],`${shop}: no ${gone} on the pavement (owner Nov 28: the inside view matches the island's shop front)`);
   assert.equal(k.placed.mascot,1);assert.ok(k.placed.talker>=5,'talkers along the gondolas');
   // colliders: inside the room, clear of the door, the pay spot and each fixture's standing line
   const spots=[[v.doorX,5.4],[v.doorX,4.4],[v.pay.x,v.pay.z]];
