@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {fishById,type FishShape} from './fishCatalog';
+import {comicFishing} from '../../graphics/comicFishing';
+import {smoothNormals} from '../comicReef';
 
 /**
  * SPECIES MODELS for the caught / reeled animal (Oct 5 2026, user: "make sure they are what they say they are and not shape
@@ -826,6 +828,9 @@ export function speciesModel(id:string|undefined,shape?:FishShape,color='#6f8fa6
  const geometry=b.geometry();
  // Billfish bills, the saw shark's saw and the thresher's tail reach past the usual box: refit those to -0.5…+0.5 along X.
  if(id&&['sailfish','swordfish','blue-marlin','sawshark','thresher'].includes(id)){geometry.computeBoundingBox();const bb=geometry.boundingBox!,s=1.05/(bb.max.x-bb.min.x);geometry.translate(-bb.min.x,0,0);geometry.scale(s,s,s);geometry.translate(-.5,0,0);geometry.computeBoundingSphere();}
+ // Comic look (Nov 29 2026, ?look=comic only): smooth normals with the fins kept as creases, so the look's bands read as round
+ // painted tones instead of facets (lib/graphics/comicFishing.ts). Same vertices, triangles and draws.
+ if(comicFishing())geometry.setAttribute('normal',new T.BufferAttribute(smoothNormals(geometry.getAttribute('position').array as Float32Array,.5),3));
  const model:SpeciesModel={geometry,anim:extra.anim??FISH_ANIM,hold:extra.hold??{x:0,z:0},shadow:extra.shadow??'fish',triangles:geometry.getAttribute('position').count/3};
  CACHE.set(key,model);return model;
 }

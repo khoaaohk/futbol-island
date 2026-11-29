@@ -185,7 +185,7 @@ import {createTreeDebris} from '@/lib/graphics/treeDebris';
 import {createPropReactions} from '@/lib/graphics/propReactions';
 import {createPropKick,propKickTargets} from '@/lib/town/propKick';
 import {stallKickNote,stallLessonStorage} from '@/lib/town/market/stallKick';
-import {MARKET_STAND} from '@/lib/town/fishing/fishSpots';
+import {MARKET_STAND,FISH_SPOTS} from '@/lib/town/fishing/fishSpots';
 import {GO_FISHING_EVENT,goFishingTarget,type GoFishingDetail} from '@/lib/town/fishing/fishingReach';
 import {forageStore} from '@/lib/town/summitForage';
 import {createStreetTraffic} from '@/lib/graphics/streetTraffic';
@@ -1631,6 +1631,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const roofWireOut={train:0,seat:0,x:0,y:0,z:0,yaw:0,standing:false,u:0,sx:0,face:0,roof:true};
     function roofWire(){if(roofRide.k<0)return null;const w=roofWireOut;w.train=roofRide.k;w.x=location.x;w.y=roofPt.y;w.z=location.z;w.yaw=roofPt.yaw;w.u=roofRide.u;w.face=roofRide.yaw;return w;}
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.roofRide=roofRide;
+    /* dev only (screenshots / tests: scripts/shoot-comic-fishing.cjs): stand at a named fishing spot and start fishing there */if(debugMove)(window as unknown as {__fi2:Record<string,unknown>}).__fi2.openFishing=(spotId:string)=>{const s=FISH_SPOTS.find(f=>f.id===spotId);if(!s)return false;const at=s;location.x=at.x;location.z=at.z;velocity.x=velocity.z=0;rooftop.reset(at.x,at.z);walkBall.reset({x:at.x,y:rooftop.state.height,z:at.z,yaw:player.root.rotation.y});orb.x=at.x;orb.z=at.z;orb.vx=orb.vz=0;fishingSession.start(spotId);return true;};
     let meNearHid=false,kenjiNearHid=false;const kenjiBubble=createChatterBubbles(scene);disposers.add(()=>kenjiBubble.dispose());let kenjiShown=false;// Gameplay 2: Conductor Kenji's line from the cab (trainConductor.ts)// Gameplay 2: the green outline on a Board-eligible train
     trainRideActions.board=()=>{if(trainRide.board())wakeLoop();};trainRideActions.press=(id,phase)=>trainRide.press(id,phase);trainRideActions.view=v=>{if(trainRide.setView(v))wakeLoop();};
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.trainRide=trainRide;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.shadowFit=islandShadowFit;/* the sun's shadow box (stats, half size): flicker audits */(window as unknown as {__fi2:Record<string,unknown>}).__fi2.trainPassengers=trainPassengers;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.trainTalk=trainTalk;/* train-talk */

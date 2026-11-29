@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {UW_SURFACE,UW_UNIFORMS,type ReefTheme} from './underwater';
+import {comicDeepMaterial} from '../../graphics/comicFishing';
 
 /**
  * The deep-sea boats' water column (Oct 14 2026, user: "update the water scene for the boat. it doesn't look good. not sure what
@@ -83,7 +84,8 @@ export function createDeepSeaScene(scene:T.Scene,phone=false){
  const geometry=buildColumn(phone);
  const uniforms={uTime:{value:0},uStrength:{value:0},uShafts:{value:1},uJellies:{value:2},uPlankton:{value:new T.Color('#cfefff')},uJelly:{value:new T.Color('#c9a6ff')},
   uUwShallow:UW_UNIFORMS.uUwShallow,uUwDeep:UW_UNIFORMS.uUwDeep};
- const material=new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});
+ // Comic look (lib/graphics/comicFishing.ts): the same column drawn flat (no additive glow), same one draw.
+ const material=comicDeepMaterial(uniforms,VERT)??new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});
  const mesh=new T.Mesh(geometry,material);mesh.name='fishing-deep-column';mesh.renderOrder=.62;mesh.frustumCulled=false;mesh.visible=false;mesh.matrixAutoUpdate=false;mesh.raycast=()=>{};scene.add(mesh);
  let strength=0,target=0;
  return {mesh,
