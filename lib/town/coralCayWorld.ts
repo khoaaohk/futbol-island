@@ -137,7 +137,7 @@ export function buildCoralCay(t:CayTools){
   // It stops where the roundabout's west arm flares out (Oct 15 2026): beyond that its top edge (level with the pavement
   // at -.02) ran on under the flare's paving, two coplanar layers that flicker from the jetpack.
   const end=Math.min(landIndex(side),iW);
-  strip(firstWater,end,()=>side*deck,()=>side*(deck+2.4),-.02,-.5,'#bca987');
+  strip(firstWater,end,()=>side*deck,()=>side*(deck+2.4),-.02,-.5,'#bca987',false,12,comicOn()?'sand':undefined);/* comic: ground (owner Nov 29: the rim inked a line across the fishing view) */
   // The foam line and the shallows tint here are drawn by the island-wide moving shoreline (lib/graphics/islandShore.ts).
  }
  // Centre dashes share a 6 m rhythm along the curve, turned to the road's heading.
@@ -158,7 +158,7 @@ export function buildCoralCay(t:CayTools){
   const w=(p:PathSample)=>shoulderWidth(p.s,side);
   // Sand top, then a wet-sand slope into the sea whose width tapers with the bank, so bank tips stay pointed and soft.
   strip(a,b,()=>side*deck,p=>side*(deck+w(p)),-.09,-.09,'#f1d6a1',false,12,'sand');
-  strip(a,b,p=>side*(deck+w(p)),p=>side*(deck+w(p)+slopeOf(w(p))),-.09,-.47,'#dfc99e');
+  strip(a,b,p=>side*(deck+w(p)),p=>side*(deck+w(p)+slopeOf(w(p))),-.09,-.47,'#dfc99e',false,12,comicOn()?'sand':undefined);
   // Palms and a few umbrellas on the widest banks; shells at the tide line.
   for(let i=a+3;i<=b-3;i+=4){const p=P[i],wi=w(p);if(wi<5.5)continue;
    if(i%13===0&&wi>8){const q=offsetPoint(p,side*(deck+wi*.5));umbrella(q.x,q.z,i);continue;}
@@ -354,7 +354,7 @@ export function buildCoralCay(t:CayTools){
    for(let i=0;i<n;i++){const p=points[i],d=dirs[i];positions.push(p.x-cx+d.x*d0(i),y0,p.z-cz+d.z*d0(i),p.x-cx+d.x*d1(i),y1,p.z-cz+d.z*d1(i));const a=i*2,b=((i+1)%n)*2;indices.push(a,b,a+1,b,b+1,a+1);}
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
    if(g.getAttribute('normal').getY(0)<0){for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];g.setIndex(indices);g.computeVertexNormals();}
-   flat(put(g,color,cx,0,cz));};
+   const m=flat(put(g,color,cx,0,cz));if(comicOn())tintGroundMesh(m,'sand');};
   const w=(i:number,k:number)=>.35*Math.sin(i*.9+k)+.25*Math.sin(i*2.3+k*2),edge=skirt*(.43+topY)/(.47+topY)*.97;
   ring(()=>0,()=>skirt,topY,-.47,'#dfc99e');
  }

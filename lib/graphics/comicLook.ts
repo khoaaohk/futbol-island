@@ -60,6 +60,9 @@ export function comicPaperOld():boolean{if(typeof window==='undefined')return fa
  *  there, 1 everywhere else), so the ink pass can tell ground from everything else and leave small steps between ground layers
  *  (the beach ribbon on the land base, path patches) uninked: the long straight seam lines across sand. */
 export const COMIC_GROUND_MARK={value:1};
+/** A see-through sheet over the ground (the shore water) keeps the target's alpha: the ground marker under it survives, so the ink
+ *  pass treats the sand / seabed below as ground (owner Nov 29, fishing: straight dark lines across the screen at the water's edge). */
+export function comicKeepTargetAlpha<M extends T.Material>(m:M):M{m.blending=T.CustomBlending;m.blendEquation=T.AddEquation;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;}
 export const COMIC_GRAIN={old:.035,clean:.012,grade2:.012} as const;
 export const COMIC_SHADE=[.74,.77,1.32] as const;
 const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
@@ -281,6 +284,9 @@ void main(){
  // hill ground (alpha 0.25: Summit Isle's slopes, summitIsleWorld.ts hillMat) adds 0.02 to its own slope here, so a fold in front of a
  // fold (a jump of a few tenths) carries no ink: thin dark lines crossed the hill from the train. Objects (alpha 1) are not ground: unchanged.
  e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6+px.a*.08)),step(px.a,.5)*(1.-uOld));
+ // ground whose far neighbour lies under the sea (the beach ribbon's / land base's rim over the seabed seen through the water; owner
+ // Nov 29, fishing: straight dark lines across the screen at the water's edge): no ink. Objects (alpha 1) and the sky keep theirs.
+ {float zf=1./max(min(min(l,r),min(u,d)),1e-6);e*=1.-step(px.a,.5)*(1.-uOld)*step(zf*vUwRow,uUw.x)*step(zf*(uLin.x-uLin.y),.95);}
  float sky=step(.99999,d0),fw=far*(1.-sky);
  // tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0
  if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;
