@@ -137,7 +137,9 @@ export function createIslandShadowFit(light:T.DirectionalLight,groundAt:(x:numbe
   /** Held (the zipline ride, ~15 s: a fast camera dropping 40 m and a look-around): the box only grows, with more headroom, and
    *  never shrinks until released, so the shadow texels don't change size (every shadow edge re-quantising) a dozen times. */
   hold(on:boolean){hold=on;},
-  get half(){return {x:halfX,y:halfY};}};
+  get half(){return {x:halfX,y:halfY};},
+  /** Debug (flicker audits): the camera pose of the last refit and the receiver box relative to it. */
+  get debug(){return {last:last.toArray(),rel,hold};}};
 }
 
 /** Quality pass: the isolated watch view looks at one pitch from a high, angled camera, so the view-based fit spanned ~680 × 190 m of

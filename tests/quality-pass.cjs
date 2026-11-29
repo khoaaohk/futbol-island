@@ -25,7 +25,7 @@ const {createIslandShadowFit,fitShadowsToBox}=load('lib/graphics/islandShadows.t
  for(const x of [-34,34])for(const z of [-50,50])for(const y of [0,2.5]){const q=new T.Vector3(x,y,z).applyMatrix4(sv.matrixWorldInverse);assert(q.x>=c.left&&q.x<=c.right&&q.y>=c.bottom&&q.y<=c.top);}
  assert(c.right-c.left<160&&c.top-c.bottom<100,`pitch fit ${c.right-c.left}×${c.top-c.bottom}`);
  const town=read('components/Town.tsx');assert.match(town,/if\(watchedVenue\)fitShadowsToBox\(sun,watchedVenue\.width\/2\+3,watchedVenue\.length\/2\+3,0,6\);else islandShadowFit\.invalidate\(\);/);
- assert.match(town,/if\(watchedVenue\)\{sun\.target\.position\.set\(watchedVenue\.x,watchedVenue\.elevation\?\?0,watchedVenue\.z\);/);assert.match(town,/else islandShadowFit\.update\(camera\);/);}
+ assert.match(town,/if\(watchedVenue\)\{sun\.target\.position\.set\(watchedVenue\.x,watchedVenue\.elevation\?\?0,watchedVenue\.z\);/);assert.match(town,/if\(!\(learning&&venueById\(learning\)\)\)islandShadowFit\.update\(camera\);/);/* fitted right before the render (shadow-view-fit.cjs) */}
 // 3. Anisotropic filtering: 4× (capped by the device) on mipmapped textures only.
 {const {sharpenSceneTextures}=load('lib/graphics/lambertScenery.ts');const scene=new T.Scene();
  const mip=new T.Texture();mip.generateMipmaps=true;mip.minFilter=T.LinearMipmapLinearFilter;const flat=new T.Texture();flat.generateMipmaps=false;flat.minFilter=T.LinearFilter;
