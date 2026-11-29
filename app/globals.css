@@ -1098,6 +1098,6 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
 /* Comic look minimap (`?look=comic`; map restyle, Nov 28 2026): the same comic map at radar size. Opaque (the comic colours are the
    point), a cream rim with the ink ring, and none of the radar's ghosting rules. The shipped look's minimap is untouched. */
 .town-app:not(.in-lesson) .town-minimap:not(.is-collapsed):has(.local-overview[data-look=comic]){background:#fdfaf0;padding:4px;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;overflow:visible}
-.local-overview[data-look=comic]{background:#3d97d6!important}
+.local-overview[data-look=comic]{background:#5b8fa8!important}
 .local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:1}
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}

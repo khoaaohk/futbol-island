@@ -23,10 +23,10 @@ import {PARK_WORDS} from '@/lib/town/comicParkDress';
 import {HARBOUR_WORDS} from '@/lib/town/comicHarbourDress';
 import {COMIC_LANDMARKS,CLASSIC_MAP_NAMES,type MapNames} from '@/lib/town/mapLayout';
 
-/** The comic map's palette: the comic world's own colours (comicProps COMIC_PAINT, the sign ink, the sea and sand presets). */
-export const COMIC_MAP={ink:'#2c2433',sea:'#3d97d6',seaMid:'#5cc0dc',shallows:'#a9e8df',foam:'#fdfaf0',sand:'#f8dd9d',sandDeep:'#f0c97f',grass:'#8fd164',grass2:'#6cbd58',grove:'#4a9f58',
- paving:'#f3dcbf',road:'#857f99',wood:'#c9995e',woodD:'#96683f',pitch:'#5fb85a',pitchStripe:'#74c869',line:'#fdfaf0',court:'#4d9fd0',cream:'#fdfaf0',pond:'#5cc0dc',coral:'#e0775a',yellow:'#f4cc4c',teal:'#3f8f8a',red:'#e4505a',navy:'#2f5f8f',
- chip:'#fdfaf0',station:'#ffe9a8',market:'#ffd2bd'} as const;
+/** The comic map's palette (toned down Nov 29 2026, owner: "too vibrant"; muted toward the island's Sunset tones): the comic world's own colours (comicProps COMIC_PAINT, the sign ink, the sea and sand presets). */
+export const COMIC_MAP={ink:'#2c2433',sea:'#5b8fa8',seaMid:'#7fb2bd',shallows:'#b5d6cc',foam:'#fdfaf0',sand:'#ecd0a6',sandDeep:'#dfb98a',grass:'#8fae74',grass2:'#7a9d68',grove:'#5d8660',
+ paving:'#ead6c0',road:'#8c8694',wood:'#bf9566',woodD:'#8f6845',pitch:'#6f9f63',pitchStripe:'#80ad70',line:'#fdfaf0',court:'#6394b0',cream:'#fdfaf0',pond:'#7fb2bd',coral:'#d17e63',yellow:'#e6c264',teal:'#4f8983',red:'#cf6460',navy:'#46688a',
+ chip:'#fdfaf0',station:'#f7e3b0',market:'#f5d2c0'} as const;
 const C=COMIC_MAP;
 type Footprint={x:number;z:number;w:number;d:number;cornerRadius?:number;name?:string};
 const f=(v:number)=>Math.round(v*100)/100;
