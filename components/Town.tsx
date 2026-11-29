@@ -377,7 +377,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // The Kit Shop (Oct 12 2026, lib/shop/shopDoors.ts): the museum's walk-in recipe. Every way in (building tap, door prompt, the
   // map) sets shopOpen; save the departure at its door, quiet the island and change page (/shop, components/shop/ShopRoom.tsx).
   const [shopOpen,setShopOpen]=useState(false);
-  useEffect(()=>{if(!shopOpen)return;saveShopDeparture(rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(SHOP_URL);},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[shopOpen]);
+  useEffect(()=>{if(!shopOpen)return;saveShopDeparture(rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(SHOP_URL));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[shopOpen]);
   const [ballLessons,setBallLessons]=useState<string[]>([]),[coinNear,setCoinNear]=useState(''),[seaNote,setSeaNote]=useState('');
   // Card rewards: the "choose a card" offer is open (the island sleeps behind it like any other dialog).
   const [cardOfferOpen,setCardOfferOpen]=useState(false);

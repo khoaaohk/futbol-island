@@ -33,6 +33,7 @@ import {EDGE_IN,edgeTurnRate} from '@/lib/shop/ballPick';
 import {CLUB_STICKERS,MAX_CLUB_BALL} from '@/lib/shop/dripKit';
 import {ClubNote} from './ClubLabel';
 import {ClubColors} from './ClubColors';
+import StudioComicStage from './StudioComicStage';
 
 type Props={onClose():void;onBuy?(design:BallDesign):void};
 const STEPS=[{id:'panels',label:'Start'},{id:'colours',label:'Colours'},{id:'pattern',label:'Pattern'},{id:'finish',label:'Finish'},{id:'draw',label:'Draw'},{id:'stickers',label:'Stickers'},{id:'done',label:'Done'}] as const;
@@ -531,6 +532,7 @@ export default function BallStudio({onClose,onBuy}:Props){
    </div>
   <div ref={stageElRef} className={s.stage} data-painting={painting?'':undefined} data-tool={painting?tool:undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={e=>{if(step==='draw')e.preventDefault();}}>
    <div className={s.spot}/>
+   {!showoff&&<StudioComicStage floor={80} plinthAt={86} plinthW="min(64%,470px)"/>}
    <canvas ref={canvasRef} className={s.canvas} aria-label={painting?'Your football. Drag on it to paint; drag outside it, two fingers or the arrows turn it.':'Your football. Drag to spin it, pinch to zoom, double-tap to reset.'} role="img"/>
    {painting&&<div ref={cursorRef} className={s.cursor} aria-hidden style={{width:brushPx,height:brushPx,marginLeft:-brushPx/2,marginTop:-brushPx/2,borderColor:tool==='eraser'?'#244d40':ink}}/>}
    {bursts.map(b=><span key={b.id} className={s.burst} style={{'--s':.6+b.s*.8,...(b.y>0?{top:b.y}:null)} as React.CSSProperties} aria-hidden>{Array.from({length:7},(_,i)=><i key={i} style={{'--a':`${i*51+10}deg`} as React.CSSProperties}/>)}</span>)}

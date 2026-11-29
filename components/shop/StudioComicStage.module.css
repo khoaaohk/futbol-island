@@ -1,0 +1,28 @@
+/* The studios' comic stage (StudioComicStage.tsx): static CSS behind the transparent 3D canvas. Shop palette: cream wall, navy
+   #1f2a44, orange #ef5a2f, timber boards; the house ink #2a2333. */
+.stage{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(70% 62% at 50% 38%,#fffaf0 0,#fbf1dc 46%,#f1dcb4 100%)}
+.stage i{position:absolute;display:block}
+/* the shop's shelves of folded kits, out of focus, at the two sides only */
+.shelves{inset:7% 0 calc(100% - var(--floor) + 22px) 0;filter:blur(6px);opacity:.4;
+ background:repeating-linear-gradient(0deg,#c9a26d 0 8px,#0000 8px 40px,#fbf1dc 40px 62px),
+  repeating-linear-gradient(90deg,#ef5a2f 0 34px,#0000 34px 46px,#1f2a44 46px 80px,#0000 80px 92px,#f2c230 92px 126px,#0000 126px 138px,#2a5bd7 138px 172px,#0000 172px 184px,#fbfbf9 184px 218px,#0000 218px 230px,#1f8a5b 230px 264px,#0000 264px 276px);
+ -webkit-mask-image:linear-gradient(90deg,#000 0,#0000 19%,#0000 81%,#000 100%);mask-image:linear-gradient(90deg,#000 0,#0000 19%,#0000 81%,#000 100%)}
+/* a halftone tone that fades to clean paper behind the item */
+.tone{inset:0 0 calc(100% - var(--floor)) 0;opacity:.17;background:radial-gradient(circle,#ef5a2f 0 1.7px,#0000 2.3px) 0 0/13px 13px;
+ -webkit-mask-image:radial-gradient(72% 82% at 50% 46%,#0000 40%,#000 100%);mask-image:radial-gradient(72% 82% at 50% 46%,#0000 40%,#000 100%)}
+/* one track spot above: its head and its cone of light */
+.beam{left:10%;right:10%;top:0;height:var(--floor);opacity:.42;background:linear-gradient(#fffdf2,#fffdf200 96%);clip-path:polygon(46% 0,54% 0,96% 100%,4% 100%)}
+.lamp{left:50%;top:-4px;width:54px;height:20px;translate:-50% 0;background:#1f2a44;border:2.5px solid #2a2333;border-radius:4px 4px 12px 12px;box-shadow:inset 0 -5px 0 #ffe9a8}
+/* timber boards, the navy skirting with the shop's orange line, an inked edge where wall meets floor */
+.floor{left:0;right:0;top:var(--floor);bottom:0;border-top:2.5px solid #2a2333;
+ background:radial-gradient(60% 90% at 50% 30%,#fff3d640 0,#fff3d600 70%),repeating-linear-gradient(90deg,#0000 0 86px,#9c6f4570 86px 88px),linear-gradient(#e6bb88,#d09a62)}
+.floor::before{content:'';position:absolute;left:0;right:0;bottom:calc(100% + 2.5px);height:13px;background:#1f2a44;border-top:3px solid #ef5a2f}
+/* the display plinth: cream top with a soft contact shade, orange lip, navy drum, inked */
+.plinth{left:50%;top:var(--py);width:var(--pw);aspect-ratio:4.2;translate:-50% -50%;border-radius:50%;border:2.5px solid #2a2333;
+ background:radial-gradient(46% 46% at 50% 52%,#5a401833 0,#5a401800 100%),#fff6e2;
+ box-shadow:0 5px 0 #ef5a2f,0 5px 0 2.5px #2a2333,0 16px 0 #1f2a44,0 16px 0 2.5px #2a2333,0 30px 16px -6px #4a2f1640}
+.shadow{left:50%;top:var(--py);width:min(56%,380px);height:30px;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,#4a2f1645,#4a2f1600)}
+/* phones, Boot studio: under the fitted boot (the same media query and maths as BootStudio.module.css .stage[data-fit] .plinth) */
+@media(max-width:899px),(max-height:480px) and (orientation:landscape),(max-device-width:480px){
+ .fit{--py:calc(var(--fit-cy,70%) + var(--fit-ppw,0px) * .58)!important;--pw:min(92%,calc(var(--fit-ppw,200px) * 2.75))!important;--floor:calc(var(--fit-cy,57%) + var(--fit-ppw,0px) * .22)!important}
+}

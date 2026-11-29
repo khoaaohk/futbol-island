@@ -34,6 +34,7 @@ import {StudioIconButton,StudioIconRow,StudioModeToggle,StudioSheetHandle,Studio
 import type {StageInsets} from '@/lib/shop/studioSheet';
 import {countDesignSave} from '@/lib/analytics/shopEvents';
 import {countJerseyStyle} from '@/lib/analytics/sponsorEvents';
+import StudioComicStage from './StudioComicStage';
 
 type Step='style'|'colours'|'pattern'|'draw'|'crest'|'name'|'done';
 const STEPS:{id:Step;label:string}[]=[{id:'style',label:'Style'},{id:'colours',label:'Colours'},{id:'pattern',label:'Pattern'},{id:'draw',label:'Draw'},{id:'crest',label:'Crest'},{id:'name',label:'Name & number'},{id:'done',label:'Done'}];
@@ -500,6 +501,7 @@ export default function JerseyStudio({onClose,onBuy}:{onClose():void;onBuy?(desi
   </header>
 
   <div className={styles.stageWrap}>
+   {showOff==='off'&&<StudioComicStage floor={74} shadowAt={89}/>}
    <div className={styles.stage} ref={stage}>
     <div className={styles.placeholder} aria-hidden={sceneState==='ready'}>
      {sceneState!=='ready'&&<ShirtThumb design={d} prints back={face==='back'} size={240} className={styles.placeholderShirt}/>}

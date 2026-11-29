@@ -11,6 +11,7 @@ import {BallStudio,BootStudio,JerseyStudio,type StudioProps} from './studios';
 import {useModalFocus} from '@/lib/konbini/useModalFocus';
 import {useArcadeWallet,spendArcadeCoins} from '@/lib/arcade/arcadeWallet';
 import {refreshShopDeparture,SHOP_RETURN_URL} from '@/lib/shop/shopDoors';
+import {withComicQuery} from '@/lib/graphics/comicRoomLook';
 import {buyDesign,ownsDesign,loadOwned,writeOwned,KIND_LABEL,SHOP_KINDS,SHOP_OWNED_KEY,type OwnedItem,type ShopKind,type ShopOwned} from '@/lib/shop/shopPurchases';
 import {jerseyPrice,validateJersey,JERSEY_BASE_PRICE,type JerseyDesign} from '@/lib/shop/jersey';
 import {bootPrice,validateBoots,PRICE as BOOT_PRICE,type BootDesign} from '@/lib/shop/boots';
@@ -101,7 +102,7 @@ export default function ShopRoom(){
  // Done (or walking out of the doors) exits straight away: door slide, then the island at the shop door, like the Museum.
  const leave=useCallback(()=>{if(leavingRef.current)return;leavingRef.current=true;setStudio(null);setMyKit(false);setTalking(null);room.current?.clearInput();refreshShopDeparture();setLeaving(true);
   ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);
-  setTimeout(()=>window.location.assign(SHOP_RETURN_URL),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);},[]);
+  setTimeout(()=>window.location.assign(withComicQuery(SHOP_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);},[]);
  /** Open a studio (the prompt, E / Enter, arriving at a tapped wall, or a station card). Closing it leaves you where you stood. */
  const open=useCallback((s:ShopStation)=>{if(leavingRef.current)return;setTalking(null);setStudio(s);countStudioOpen(STATIONS.find(x=>x.id===s)!.kind);},[]);
  const closeStudio=useCallback(()=>{setStudio(null);canvas.current?.focus({preventScroll:true});},[]);
