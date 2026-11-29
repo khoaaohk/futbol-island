@@ -85,9 +85,12 @@ ok('comic ground paint: one small tile per surface bound in place of the detail 
   assert(t1.tex<=6&&t1.alu<=143,`composite tier 1 over budget: ${t1.alu}/${t1.tex} (budget 143 ALU / 6 reads)`)/* was 126 until Nov 29 2026: +17 for the shore rule (no ink on ground next to under-sea pixels: the full-width line at the water's edge). TO WIN BACK in heat trim 2. */;assert(C2.COMIC_DEPTH.from>=60,'nothing softens within reach of the player');});
  // heat PROPOSALS ?aa= (MORNING SUMMARY 6, Nov 28): off by default (default program untouched); the smoother adds six reads at most, no pass
  ok('aa proposals: off by default, smoother variant = the default composite + six reads',()=>{
-  assert.equal(C2.comicAaMode(),'ink','no ?aa flag on a phone (this test\'s window is a phone): the ink smoother, no MSAA target');assert(/comicPhone\(\)\?'ink':'msaa'/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/comicLook.ts'),'utf8')),'owner Nov 28: phones default to aa=ink, desktop keeps MSAA');const F=C2.COMIC_COMPOSITE_FRAG,S2=C2.COMIC_SMOOTH_FRAG;
+  assert.equal(C2.comicAaMode(),'post','no ?aa flag on a phone (this test\'s window is a phone): the smoother AFTER the ink (Nov 29 2026, deliberate: was ink)');assert(/comicPhone\(\)\?'post':'msaa'/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/comicLook.ts'),'utf8')),'owner Nov 28: phones default to aa=ink, desktop keeps MSAA');const F=C2.COMIC_COMPOSITE_FRAG,S2=C2.COMIC_SMOOTH_FRAG;
   assert(!/uSmooth/.test(F)&&/uSmooth/.test(S2),'the smoother lives only in the proposal program');
-  const a=P.programCost(F,{}),b=P.programCost(S2,{});console.log(`     composite ${a.alu}/${a.tex} -> with smoother ${b.alu}/${b.tex}`);assert(b.tex-a.tex<=6,'smoother reads '+(b.tex-a.tex));});}
+  const a=P.programCost(F,{}),b=P.programCost(S2,{});console.log(`     composite ${a.alu}/${a.tex} -> with smoother ${b.alu}/${b.tex}`);assert(b.tex-a.tex<=6,'smoother reads '+(b.tex-a.tex));
+  // aa=post (Nov 29): the composite stays the lean program; the post pass is 5 reads on flat pixels, 9 on edges
+  const pp=P.programCost(C2.COMIC_POST_FRAG,{});console.log(`     post pass ${pp.alu}/${pp.tex}`);assert(pp.tex<=9,'post reads '+pp.tex);assert(!/tDepth/.test(C2.COMIC_POST_FRAG),'no depth in the post pass');
+  assert.equal(C2.comicShadowTaps(),9,'comic shadows: 9-tap B-spline (Nov 29)');});}
 ok('comic sky atlas: authored clouds with open sky between them (not a noise field)',()=>{
  const d=S.comicSkyAtlas(),{w,h}=S.COMIC_SKY_ATLAS;let solid=0;for(let i=3;i<d.length;i+=4)if(d[i]>127)solid++;const cover=solid/(w*h);
  assert(cover>.04&&cover<.3,'cloud cover '+cover.toFixed(3));let top=0;for(let x=0;x<w;x++)if(d[((h-1)*w+x)*4+3]>0)top++;assert.equal(top,0,'nothing touches the atlas top (clamped edge)');});

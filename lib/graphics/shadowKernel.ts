@@ -16,7 +16,11 @@ import type {WebGLRenderer} from 'three';
  * built synchronously inside them) and the original text is put back before the call returns. Any other renderer compiles the
  * stock filter, flag or no flag. Without the flag nothing is wrapped at all.
  */
-export type ShadowTaps=4|5;
+export type ShadowTaps=4|5|9;
+/** 9 taps (the comic look's default since Nov 29 2026, owner's iPhone test: palm shadows drawn in pixel blocks): the 3x3 texels round
+ *  the sample weighted by the quadratic B-spline (per axis .5(.5-d)^2, .75-d^2, .5(.5+d)^2, d = offset from the nearest texel centre).
+ *  The bilinear 4-tap's coverage is only C0 across texel corners, so the comic cut at half coverage traced the texel grid (a stair of
+ *  45 degree notches); the B-spline's coverage is C1, so the same cut draws a smooth curve at the same shadow-map size. */
 const START='#elif defined( SHADOWMAP_TYPE_PCF_SOFT )',END='#elif defined( SHADOWMAP_TYPE_VSM )';
 const BODY:Record<ShadowTaps,string>={
  4:`
@@ -28,6 +32,16 @@ const BODY:Record<ShadowTaps,string>={
 				mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
 				mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ),
 				f.y );
+`,
+ 9:`
+			vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
+			vec2 pT = shadowCoord.xy * shadowMapSize, nT = floor( pT ) + 0.5, dT = pT - nT;
+			vec2 wA = 0.5 * ( 0.5 - dT ) * ( 0.5 - dT ), wB = 0.75 - dT * dT, wC = 0.5 * ( 0.5 + dT ) * ( 0.5 + dT );
+			vec2 cT = nT * texelSize; float zT = shadowCoord.z;
+			shadow =
+				wA.y * ( wA.x * texture2DCompare( shadowMap, cT + vec2( -texelSize.x, -texelSize.y ), zT ) + wB.x * texture2DCompare( shadowMap, cT + vec2( 0.0, -texelSize.y ), zT ) + wC.x * texture2DCompare( shadowMap, cT + vec2( texelSize.x, -texelSize.y ), zT ) ) +
+				wB.y * ( wA.x * texture2DCompare( shadowMap, cT + vec2( -texelSize.x, 0.0 ), zT ) + wB.x * texture2DCompare( shadowMap, cT, zT ) + wC.x * texture2DCompare( shadowMap, cT + vec2( texelSize.x, 0.0 ), zT ) ) +
+				wC.y * ( wA.x * texture2DCompare( shadowMap, cT + vec2( -texelSize.x, texelSize.y ), zT ) + wB.x * texture2DCompare( shadowMap, cT + vec2( 0.0, texelSize.y ), zT ) + wC.x * texture2DCompare( shadowMap, cT + texelSize, zT ) );
 `,
  5:`
 			vec2 texelSize = vec2( 1.0 ) / shadowMapSize;

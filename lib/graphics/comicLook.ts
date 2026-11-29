@@ -223,10 +223,12 @@ export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearc
  *              kept allocated (no re-allocation on a switch), the still frame is the default frame.
  *  `&aa=ink`   MSAA off always + a small edge smoother folded into the composite (COMIC_SMOOTH below; no extra pass).
  *  `&aa=moveink` = move, with the smoother on the moving frames only.
+ *  `&aa=post`  MSAA off always + the same smoother as its own small pass AFTER the ink (COMIC_POST_FRAG below): the ink lines are
+ *              smoothed too (the smoother inside the composite runs before the ink, so the ink stayed stair-stepped; Nov 29 2026).
  *  Desktop is a proposal as well (the flags act on any device, so the owner can compare on a laptop). */
-export type ComicAa='msaa'|'move'|'ink'|'moveink';
+export type ComicAa='msaa'|'move'|'ink'|'moveink'|'post';
 let aaFlag:ComicAa|null=null;
-export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. */let m:ComicAa=comicPhone()?'ink':'msaa';try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa')m=v;}catch{}aaFlag=m;}return aaFlag;}
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. Nov 29 2026 (owner's first real-iPhone test: the ink was stair-stepped): phones default to 'post', the same smoother moved AFTER the ink (its own small pass; `&aa=ink` = the Nov 28 default). */let m:ComicAa=comicPhone()?'post':'msaa';try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa'||v==='post')m=v;}catch{}aaFlag=m;}return aaFlag;}
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
@@ -301,6 +303,27 @@ void main(){
 export const COMIC_COMPOSITE_FRAG=COMPOSITE_FRAG;
 /** aa=ink / moveink only: the same composite with the smoother after the centre colour read (the default program is untouched). */
 export const COMIC_SMOOTH_FRAG=COMPOSITE_FRAG.replace('uniform vec3 uInk,uHaze;','uniform vec3 uInk,uHaze;uniform float uSmooth;').replace(PX_LINE,PX_LINE+SMOOTH_GLSL);
+/** aa=post (phones' default since Nov 29 2026, owner's first real-iPhone test: 'grainy', the ink stair-stepped even with MSAA): the
+ *  composite writes to one more RGBA8 target and this pass smooths the FINISHED picture, ink included, on its way to the canvas. Same
+ *  smoother as SMOOTH_GLSL (4 corner reads = the 3x3 neighbourhood, direction across the contrast), plus FXAA's wider pair (two more
+ *  reads, only on edge pixels) so a long shallow stair (rails, wires, frond edges) blends over 2-3 pixels, kept only when it stays
+ *  inside the neighbourhood's range. 5 reads on flat pixels, 9 on edges; the composite itself drops back to its lean 6-read program. */
+export const COMIC_POST_FRAG=/* glsl */`
+uniform sampler2D tColor;uniform vec2 uTexel;varying vec2 vUv;
+void main(){vec3 L=vec3(.299,.587,.114);vec2 t=uTexel;vec3 px=texture2D(tColor,vUv).rgb;
+ float nw=dot(texture2D(tColor,vUv+t*vec2(-.5,.5)).rgb,L),ne=dot(texture2D(tColor,vUv+t*vec2(.5,.5)).rgb,L),
+  sw=dot(texture2D(tColor,vUv+t*vec2(-.5,-.5)).rgb,L),se=dot(texture2D(tColor,vUv+t*vec2(.5,-.5)).rgb,L),m=dot(px,L);
+ float lo=min(m,min(min(nw,ne),min(sw,se))),hi=max(m,max(max(nw,ne),max(sw,se)));
+ if(hi-lo>max(.04,hi*.125)){
+  vec2 dir=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));
+  float rcp=1./(min(abs(dir.x),abs(dir.y))+max((nw+ne+sw+se)*.03125,.0078125));
+  dir=clamp(dir*rcp,-6.,6.)*t;
+  vec3 a=.5*(texture2D(tColor,vUv-dir*(1./6.)).rgb+texture2D(tColor,vUv+dir*(1./6.)).rgb);
+  vec3 b=a*.5+.25*(texture2D(tColor,vUv-dir*.5).rgb+texture2D(tColor,vUv+dir*.5).rgb);
+  float la=dot(a,L),lb=dot(b,L);
+  if(lb>=lo-.004&&lb<=hi+.004)px=b;else if(la>=lo-.004&&la<=hi+.004)px=a;}
+ gl_FragColor=vec4(px,1.);}`;
+const POST_VERT=/* glsl */`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 const COMPOSITE_VERT=/* glsl */`uniform vec3 uUwRow;varying vec2 vUv;varying float vUwRow;void main(){vUv=position.xy*.5+.5;vUwRow=dot(uUwRow,vec3(vUv,1.));gl_Position=vec4(position.xy,0.,1.);}`;
 
 export type ComicStats={pass:boolean;width:number;height:number};
@@ -314,8 +337,9 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  renderer.toneMapping=comicGrade2()?T.NeutralToneMapping:T.AgXToneMapping;// every time (Town re-applies its own settings to the warm renderer, then calls this); Neutral only in the grade-2 proposal
  if(installed.has(renderer))return true;
  installed.add(renderer);
- // cheaper shadows: the 4-tap bilinear filter (shadowKernel.ts) instead of 16 taps; the band step makes the edge crisp either way
- installShadowKernel(renderer,4);
+ // shadows: the 9-tap B-spline filter (shadowKernel.ts; Nov 29 2026: the 4-tap bilinear one drew the cut edge in texel blocks on phones)
+ // instead of three's 16 taps; `&shsoft=0` = the 4-tap filter as shipped before (A/B on a phone)
+ installShadowKernel(renderer,comicShadowTaps());
  const withChunks=<A extends unknown[],R>(fn:(...a:A)=>R)=>(...a:A):R=>{
   if(table.lights_fragment_begin.includes('#define COMIC_LIT'))return fn(...a);// nested call: the table is already patched
   const p=patchedCached(table);if(!p)return fn(...a);
@@ -335,11 +359,14 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  let target:T.WebGLRenderTarget|null=null;
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
- const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink';
+ const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink',post=aa==='post';
+ // aa=post: the composite goes to postTarget (no depth, no MSAA), then the smoother pass draws it to the canvas
+ let postTarget:T.WebGLRenderTarget|null=null;const postScene=new T.Scene(),postMat=post?new T.ShaderMaterial({toneMapped:false,vertexShader:POST_VERT,fragmentShader:COMIC_POST_FRAG,depthTest:false,depthWrite:false,uniforms:{tColor:{value:null},uTexel:{value:new T.Vector2()}}}):null;
  const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:smooth?COMIC_SMOOTH_FRAG:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
   uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uLin:{value:new T.Vector2(1,.998)},uW:{value:1},uGrain:{value:comicGrade2()?COMIC_GRAIN.grade2:comicPaperOld()?COMIC_GRAIN.old:COMIC_GRAIN.clean},uOld:{value:comicPaperOld()?1:0},uInk:{value:new T.Vector3(INK[0],INK[1],INK[2])},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},uRange:{value:new T.Vector4(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220)},uUw:{value:new T.Vector4(-1e9,0,.75,COMIC_DEPTH.mix)},uUwRow:{value:new T.Vector3()},...(smooth?{uSmooth:{value:1}}:{})}});
  const hazeTmp=new T.Color(),inkDive=new T.Vector3();
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
+ if(postMat){const pq=new T.Mesh(geo,postMat);pq.frustumCulled=false;postScene.add(pq);}
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
  const baseRender=renderer.render.bind(renderer);
  const render=(scene:T.Object3D,camera:T.Camera)=>{
@@ -349,13 +376,14 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   // aa=move / moveink: a second, MSAA-free target allocated with the first and resized with it; each frame picks one (no
   // re-allocation, no dispose on a switch). aa=ink: only the MSAA-free one. Default: only the MSAA one (as before).
   if(aa!=='msaa'){if(!targetNo){targetNo=makeTarget(w,h,0);}else if(targetNo.width!==w||targetNo.height!==h)targetNo.setSize(w,h);}
-  if(aa!=='ink'){if(!target){
+  if(post){if(!postTarget)postTarget=new T.WebGLRenderTarget(w,h,{samples:0,depthBuffer:false});else if(postTarget.width!==w||postTarget.height!==h)postTarget.setSize(w,h);}
+  if(aa!=='ink'&&!post){if(!target){
    // Flagged as an XR target so three writes the SAME finished picture into it as to the canvas (tone mapping + sRGB encode in
    // every program, including the raw-output ShaderMaterials such as the sky dome), stored as plain RGBA8 (no hardware sRGB):
    // the program keys match the canvas path, so dropping the pass (heat tier) never recompiles anything.
    target=makeTarget(w,h,samples);}
   else if(target.width!==w||target.height!==h)target.setSize(w,h);}
-  if(aa==='ink'||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h);else pass(target!,scene,camera,cam,w,h);
+  if(aa==='ink'||post||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h);else pass(target!,scene,camera,cam,w,h);
  };
  function makeTarget(w:number,h:number,n:number){
   const t=new T.WebGLRenderTarget(w,h,{samples:n,depthBuffer:true,colorSpace:T.SRGBColorSpace});t.texture.internalFormat='RGBA8';
@@ -375,7 +403,8 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
    if(dv){u.uRange.value.set(dv.from,dv.to,U.inkFrom,U.inkTo);u.uUw.value.set(-1e9,0,1,U.mix);u.uInk.value.copy(inkDive.set(INK[0],INK[1],INK[2]).lerp(u.uHaze.value as T.Vector3,U.tint));u.uSoft.value=1;u.uDof.value=comicUwBlurOn()?U.blur:0;u.uW.value=Math.max(1,u.uW.value*U.line);}
    else{u.uRange.value.set(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220);const e=cam.matrixWorld.elements,ty=Math.tan(cam.fov*Math.PI/360)/(cam.zoom||1),tx=ty*cam.aspect;
     u.uUw.value.set(ud.comicSea===undefined?-1e9:ud.comicSea-U.skin-e[13],0,.75,COMIC_DEPTH.mix);u.uUwRow.value.set(2*e[1]*tx,2*e[5]*ty,-e[9]-e[1]*tx-e[5]*ty);u.uInk.value.set(INK[0],INK[1],INK[2]);}}
-  baseRender(quadScene,quadCam);
+  if(postTarget&&postMat){renderer.setRenderTarget(postTarget);baseRender(quadScene,quadCam);renderer.setRenderTarget(null);postMat.uniforms.tColor.value=postTarget.texture;postMat.uniforms.uTexel.value.set(1/w,1/h);baseRender(postScene,quadCam);}
+  else baseRender(quadScene,quadCam);
   renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
   comicStats.pass=true;comicStats.width=w;comicStats.height=h;lastTarget=target;
  }
@@ -390,6 +419,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
 }
 
 /** Phone / tablet (the same test as quality.ts dynamicResolutionEnabled; not imported: quality.ts imports this file). */
+export function comicShadowTaps():4|9{try{return new URLSearchParams(urlSearch()).get('shsoft')==='0'?4:9;}catch{return 9;}}
 export function comicPhone():boolean{try{return window.matchMedia('(pointer: coarse)').matches||(window.devicePixelRatio||1)>2;}catch{return false;}}
 /** URL switches read once (comparison aids for the owner, any build): `?sun=low` (longer shadows), `?cam=low` (low chase camera). */
 let q:{sun:boolean;cam:boolean}|null=null,qSearch='';
