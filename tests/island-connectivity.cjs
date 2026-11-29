@@ -30,7 +30,10 @@ runChecks().then(r=>{const s=summarise(r);
  // LOOK=comic (Nov 28 2026): the comic look's island. Gated: the spawn and the Starfish Sandbar crossing above; the rest of the
  // audit is printed, not gated (its first comic run found a west-park path end at (-107, 85) the comic dressing reaches over).
  if(process.env.LOOK){const list=[...s.problems.map(l=>`${l.group} ${l.name}: ${l.why}`),...s.deadEnds.map(d=>`dead end path(${d.path.x.toFixed(1)}, ${d.path.z.toFixed(1)}): ${d.end.cause}`),...s.pinches.map(p=>`pinch path(${p.x.toFixed(1)}, ${p.z.toFixed(1)}): ${p.pinch.cause}`)];
-  console.log(`PASS island connectivity (LOOK=${process.env.LOOK}: spawn + Starfish Sandbar crossing gated); audit findings, not gated: ${list.length}${list.length?'\n  '+list.slice(0,8).join('\n  '):''}`);process.exit(0);}
+  // Nov 28 2026 night (roads + loose ends): the west-park finding was the pergola's no-landing strips, whose bounding box (turned
+  // 100 degrees) read as a 4.3 m roof over the walk; comicParkDress cuts turned strips now, and the comic audit is gated (0 findings).
+  assert.deepEqual(list,[],'the comic island has no unreachable landmark, dead-end path or pinch');
+  console.log(`PASS island connectivity (LOOK=${process.env.LOOK}: spawn, Starfish Sandbar crossing and the audit gated; 0 findings)`);process.exit(0);}
  assert.ok(s.reachM2>225000,`most of the islands are walkable from the spawn (${s.reachM2.toFixed(0)} m²)`);
  assert.ok(s.landmarks>500,'the landmark list loaded ('+s.landmarks+')');
  assert.deepEqual(s.problems.map(l=>`${l.group} ${l.name} (${l.x.toFixed(1)}, ${l.z.toFixed(1)}): ${l.why}`),[],'every landmark is reachable on foot (or listed as reached another way)');

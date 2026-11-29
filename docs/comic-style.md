@@ -351,6 +351,21 @@ them, a lit kit (`glow`, marked `1+DUSK_LIT`), `spots` (glow spots), `signs` (le
   the doors, the arrival spot, the spawn, the walking lanes and the square's own props.
 - Not built: far-fade (the paint batches have no per-prop distance fade; density is the lever), moving water / birds (static on purpose).
 
+### Road details by data (`lib/town/comicRoads.ts`, Nov 28 night; called from world.ts after the streets are final)
+Nothing placed by hand: everything comes from the canonical streets, junctions, the paths' sheet crossings (townDepth `sheetCrossings`),
+the Coral Cay roundabout and the boulevard (`CAUSEWAY_PATH`). Heights from townDepth `groundAt` (camber, gutters, dropped kerbs).
+| Kind (tier) | What | Where |
+|---|---|---|
+| dash, edge, zebra, stop (.15) | hand-painted: a few cm of wobble, three paint tones, worn gaps; replaces the shipped box dashes and junction zebras in comic | dashes on the 6 m phase; edge lines 0.45 m in from each kerb on streets over 40 m; stop lines on the approaching (right-hand) lane 7.7 m out; zebras at junction arms and path crossings |
+| giveway (.15) | shark's teeth behind the Cay's give-way dashes | both roundabout arms |
+| manhole, drain, patch, arrow (.4) | covers (our football cover on the streets nearest the stadium), gutter grates every 16 m, tarmac patches with a tar seal, faded arrows | lanes, gutters |
+| bollard, sign, group, bikes (.6) | bollards beside path crossings; our street signs (ball in a warning triangle; bike on a round plate; no words); bench + bin + planter; bike rack | on the lawn just behind the pavement (never the 2 m pavement), clear of doors / pitches / the line / colliders |
+| tyre, sand, tuft (.8) | rubber arcs through junctions and round the ring; sand blown onto the kerb side where a street runs past sand (none found on the current map); grass tufts in the gutter | |
+- Flat marks: ONE vertex-coloured piece per 50 m chunk in the paint batches (0 draws, no shadow), 8 to 26 mm over the street; layers
+  never stack closer than 4 mm (1 mm apart z-fought into a saw-tooth): a rim is a ring / frame, not a disc under a disc.
+- `&roads=<n>` (0..1); `&roads=0` = the comic island before (the shipped boxes). ~38.7k triangles island-wide; `tests/comic-roads.cjs`.
+- Not built: Night puddle sheen (needs a lit material: not cheap), bus / loading boxes (no lettering-free design yet).
+
 ### Building facade kit (`lib/town/comicFacades.ts`; one entry per building in `lib/town/comicFacadesDress.ts`)
 Owner fixes, Nov 28 (commit 9bfced81; pinned in `tests/comic-facades.cjs`):
 - Flicker: the ground storey draws on the shell's base skin (`SKIN` 3 cm; `Fac.face(..., out)`), and `standOff()` runs after every building:

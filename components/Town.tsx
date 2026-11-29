@@ -43,7 +43,7 @@ const SWIM_SOUND_IN:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed
 const SWIM_SOUND_OFF:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed:0,fast:false,lite:false,reduced:false};// Oct 19 2026: fed every frame the swim block is skipped, so the wash stops when a jetpack take-off returns early
 import {stopIslandNarration} from '@/lib/audio/islandNarration';
 import {createIslandMusic} from '@/lib/audio/islandMusic';
-import * as T from 'three';
+import * as T from 'three';import '@/lib/graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
 import TravelIcon from './TravelIcon';
 import {createSpinGesture} from '@/lib/town/spinGesture';
 import {tapHaptic} from '@/lib/town/haptics';

@@ -177,6 +177,14 @@ export function edgeClump(seed:number,scale=1):Kit{const b=kb();plantOn(b,seed,'
 export function railPost(seed:number,h=.95,paint:string=K.cream,accent:string=K.teal):Kit{const b=kb(),ball=rnd(seed,1)>.5;
  b.box(.13,.16,.13,paint,0,.08,0).cyl(.042,.055,h-.3,paint,0,.16+(h-.3)/2,0,7).cyl(.066,.066,.035,accent,0,h-.13,0,7).box(.11,.08,.11,paint,0,h-.07,0);
  if(ball)b.add(new T.IcosahedronGeometry(.06,0),accent,0,h+.05,0);else b.add(new T.ConeGeometry(.075,.1,4),accent,0,h+.05,0,0,.785);return b.done();}
+/** A fruit tree's trunk (comic look, Nov 28 2026 night; the Coral Cay Farm orchard was a plain cylinder): a root flare, a bend half
+ *  way, bark in two tones (the lit side lighter), a fork stub under the crown. Foot at the origin, h tall, radius r at the foot. */
+export function fruitTrunk(seed:number,h:number,r:number,papaya=false):Kit{const b=kb(),bend=(rnd(seed,1)-.5)*.16,lean=rnd(seed,2)*6.28,dx=Math.cos(lean)*bend,dz=Math.sin(lean)*bend;
+ b.cyl(r*.9,r*1.55,.22,K.woodD,0,.11,0,7);
+ b.beam([0,.15,0],[dx,h*.52,dz],r*1.7,r*1.7,K.woodD).beam([dx,h*.5,dz],[dx*.4,h,dz*.4],r*1.4,r*1.4,K.woodD).beam([dx*.6+r*.35,.3,dz*.6],[dx+r*.3,h*.5,dz],r*.5,r*.4,K.wood);
+ if(papaya)for(let i=1;i<6;i++)b.cyl(r*.95,r*.95,.035,K.wood,dx*i/6*.8,h*i/6,dz*i/6*.8,7);
+ else for(const a of [0,2.2]){b.beam([dx*.4,h*.9,dz*.4],[dx*.4+Math.cos(lean+a)*h*.22,h*1.08,dz*.4+Math.sin(lean+a)*h*.22],r*.8,r*.8,K.woodD);}
+ return b.done();}
 /** A hanging sign's ironwork: wall plate, arm with a curl, brace, two chains and the board's frame (the face is the caller's sign
  *  quad, w x h, hanging under the arm at x = reach/2 + .08). Origin = the wall plate; the arm runs along +x. */
 export function signBracket(w:number,h:number,frame:string=K.tealD):Kit{const b=kb(),reach=w+.22,drop=.16;

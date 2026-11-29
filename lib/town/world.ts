@@ -22,7 +22,7 @@ import {mergeLawnPatch} from './westTerrain';
 import {trackNearest,TRAIN_STATIONS,trackAt} from './trainTrack';
 import {groundingOn,buildGrounding,registerUpright,UPRIGHT_SINK} from './grounding';
 import {cayGround} from './coralCayElevation';
-import {CAY_BOULEVARD,ROUNDABOUT,CAUSEWAY} from './coralCay';
+import {CAY_BOULEVARD,ROUNDABOUT,CAUSEWAY,CAUSEWAY_PATH,onCourtBeach,onCay,CAY_LAWN} from './coralCay';import {dressRoadsComic} from './comicRoads';
 import {groundColor,groundAt as depthGroundAt,clipToStreets,pathClips,sheetCrossings,townDepthOn,depthLowTier,setDepthStreets,depthLift,depthStreets,asphaltBand,asphaltKnots,asphaltCorners,pavementCorners,pavementCell,pavementTrim,depthStats,depthNormal,kerbStrips,contactShade,smallObjects,depthLawn,depthWeight,Sink,DRAWN,KERB,type Crossing,type GroundedObject} from './townDepth';// town kerb depth (?depth=1, default off)
 import {VENDING_MACHINES,VENDING_SIZE} from './vendingCatalog';
 import {STADIUM_BASE} from './westElevation';
@@ -1814,7 +1814,9 @@ export function* buildTownSteps(scene: T.Scene) {
   roadSurface(false);roadSurface(true);
 
   // Dashes share a world-space phase and stop before the intersection square.
-  for(const r of roads){const start=(r.vertical?r.z:r.x)-(r.vertical?r.d:r.w)/2,end=(r.vertical?r.z:r.x)+(r.vertical?r.d:r.w)/2;
+  // Comic look: comicRoads.ts paints its own (hand-painted, worn) dashes and junction zebras instead of these boxes (`&roads=0`: these, the before).
+  const comicRoadsQ=comicOn()?(()=>{try{return typeof location==='undefined'?null:new URLSearchParams(location.search).get('roads');}catch{return null;}})():null,comicRoadsOff=comicRoadsQ!==null&&comicRoadsQ!==''&&+comicRoadsQ===0;
+  if(!comicOn()||comicRoadsOff)for(const r of roads){const start=(r.vertical?r.z:r.x)-(r.vertical?r.d:r.w)/2,end=(r.vertical?r.z:r.x)+(r.vertical?r.d:r.w)/2;
     for(let t=Math.ceil((start+8)/6)*6;t<end-8;t+=6){
       const x=r.vertical?r.x:t,z=r.vertical?t:r.z;
       if(roadJunctions.some(j=>Math.abs(x-j.x)<7&&Math.abs(z-j.z)<7))continue;
@@ -1822,11 +1824,20 @@ export function* buildTownSteps(scene: T.Scene) {
     }
   }
   // Crossings are generated only on genuine approaches, never across a dead arm.
-  for(const j of roadJunctions)for(const vertical of [true,false])for(const side of [-1,1]){
+  if(!comicOn()||comicRoadsOff)for(const j of roadJunctions)for(const vertical of [true,false])for(const side of [-1,1]){
     const x=j.x+(vertical?0:side*6),z=j.z+(vertical?side*6:0);
     if(!roads.some(r=>r.vertical===vertical&&Math.abs((vertical?r.x:r.z)-(vertical?x:z))<.001&&(vertical?z:x)>(vertical?r.z-r.d/2:r.x-r.w/2)+1&&(vertical?z:x)<(vertical?r.z+r.d/2:r.x+r.w/2)-1))continue;
     for(let n=-3;n<=3;n+=1.5)box(vertical?.65:1.6,.008,vertical?1.6:.65,'#f5eed5',x+(vertical?n:0),.009,z+(vertical?0:n));
   }
+  // Comic look (Nov 28 2026 night): road details by data (comicRoads.ts): hand-painted markings, covers, patches, kerb life, furniture.
+  if(comicOn())try{const q=comicRoadsQ,density=q!==null&&q!==''&&Number.isFinite(+q)?Math.max(0,Math.min(1,+q)):undefined;
+   if(density!==0){const R=ROUNDABOUT,armEnd=R.roadOuter+5,arm=(west:boolean)=>CAUSEWAY_PATH.filter(p=>west?p.x<R.x:p.x>R.x).reduce((b,p)=>Math.abs(Math.hypot(p.x-R.x,p.z-R.z)-armEnd)<Math.abs(Math.hypot(b.x-R.x,b.z-R.z)-armEnd)?p:b);
+    const inBox=(o:{x:number;z:number;w:number;d:number},x:number,z:number,m:number)=>Math.abs(x-o.x)<o.w/2+m&&Math.abs(z-o.z)<o.d/2+m;
+    town.userData.comicRoads=dressRoadsComic({put,obstacles},{roads,junctions:roadJunctions,crossings:depthCrossings.filter(k=>!roadJunctions.some(j=>Math.abs(k.x-j.x)<8&&Math.abs(k.z-j.z)<8)),
+     ground:(x,z)=>depthGroundAt(x,z),rail:(x,z,r)=>!!trackNearest(x,z,r),sand:(x,z)=>x<200&&depthGroundAt(x,z)===null&&!buildings.some(b=>inBox(b,x,z,1))&&!VENUES.some(v=>inBox({x:v.x,z:v.z,w:v.width,d:v.length},x,z,3)),
+     keepClear:(x,z,r)=>obstacles.some(o=>inBox(o,x,z,r))||buildings.some(b=>inBox(b,x,z,r+2.5))||VENUES.some(v=>inBox({x:v.x,z:v.z,w:v.width,d:v.length},x,z,r+4))||!!trackNearest(x,z,r+3)||surfaceAreas.some(a=>a.kind!=='grass'&&a.kind!=='garden'&&inBox(a,x,z,r+.3)),
+     cay:{line:CAUSEWAY_PATH.filter(p=>p.x>R.x+armEnd&&p.x<CAY_BOULEVARD.x1-2),ring:R,arms:[arm(true),arm(false)],sand:(x,z)=>onCourtBeach(x,z)||onCay(x,z)&&!insidePolygon(CAY_LAWN,x,z),shore:CAUSEWAY_PATH.filter(p=>p.x<R.x-armEnd&&onCay(p.x,p.z))},stadium:{x:STADIUM.x,z:STADIUM.z}},density);}}
+  catch(error){console.error('Comic road details failed to build',error);}
   // Corner poles carry mast arms over the approaching traffic lanes.
   // The lamps themselves are not built here (Nov 18 2026): every lamp on the island is one instanced draw that the traffic
   // drives through red, yellow and green (lib/graphics/trafficSignalLamps.ts); `signalHeads` tells it where each head hangs.

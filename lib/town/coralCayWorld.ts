@@ -2,7 +2,7 @@
 // irregular tropical cay with its beach-soccer court. Built inside buildTown with the island's own helpers
 // (box/palm/house/sign…), so every mesh joins the existing 50 m spatial paint batches: no new materials beyond palette
 // colours, no animation, no per-frame work. Shapes come from coralCay.ts, which movement, flight and the maps also read.
-import {comicOn} from '../graphics/comicLook';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
+import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
 import {groundingOn,registerUpright,UPRIGHT_SINK} from './grounding';
 import {lampPost} from './lampPost';
 import * as T from 'three';
@@ -519,8 +519,8 @@ export function buildCoralCay(t:CayTools){
   // Orchard: mango and citrus trees in rows, papayas at the ends, bananas along the east fence.
   const trees=CORAL_ORCHARD;
   trees.forEach(([x,z,kind],i)=>{prop('tree',()=>{
-   if(kind==='papaya'){cylinder(.12,3.2,'#9d805b',x,1.6,z);for(let k=0;k<6;k++){const leaf=box(1.3,.04,.3,'#739568',x+Math.cos(k)*.55,3.25,z+Math.sin(k)*.55);leaf.rotation.y=-k;leaf.rotation.z=.25;}for(let k=0;k<4;k++)put(new T.IcosahedronGeometry(.16,0),'#e8be71',x+Math.cos(k*1.6)*.18,2.8,z+Math.sin(k*1.6)*.18);}
-   else{const f=orchardScale(x,z);cylinder(.16,1.6*f,'#9d805b',x,.8*f,z);const kit=comicTreeKit(),lg=kit?.lobe((kind==='mango'?1.55:1.3)*f,x*3.1+z,7),c=put(lg??canopyLobe((kind==='mango'?1.55:1.3)*f,CAY_LOBE_DETAIL(),softOn()),lg?'#ffffff':kind==='mango'?'#5b895e':'#739568',x,2.4*f,z);c.scale.y=.85;if(lg)c.userData.leafShade=lg.userData.leafShade;
+   if(kind==='papaya'){if(comicOn()){const k=fruitTrunk(seedAt(x,z),3.25,.12,true),m=put(k.geometry,'#ffffff',x,0,z);m.userData.vertexTint=k.tint;}else cylinder(.12,3.2,'#9d805b',x,1.6,z);for(let k=0;k<6;k++){const leaf=box(1.3,.04,.3,'#739568',x+Math.cos(k)*.55,3.25,z+Math.sin(k)*.55);leaf.rotation.y=-k;leaf.rotation.z=.25;}for(let k=0;k<4;k++)put(new T.IcosahedronGeometry(.16,0),'#e8be71',x+Math.cos(k*1.6)*.18,2.8,z+Math.sin(k*1.6)*.18);}
+   else{const f=orchardScale(x,z);/* comic: the kit trunk (comicProps fruitTrunk) under the comic crown lobe */if(comicOn()){const k=fruitTrunk(seedAt(x,z),1.75*f,.15,false),m=put(k.geometry,'#ffffff',x,0,z);m.userData.vertexTint=k.tint;}else cylinder(.16,1.6*f,'#9d805b',x,.8*f,z);const kit=comicTreeKit(),lg=kit?.lobe((kind==='mango'?1.55:1.3)*f,x*3.1+z,7),c=put(lg??canopyLobe((kind==='mango'?1.55:1.3)*f,CAY_LOBE_DETAIL(),softOn()),lg?'#ffffff':kind==='mango'?'#5b895e':'#739568',x,2.4*f,z);c.scale.y=.85;if(lg)c.userData.leafShade=lg.userData.leafShade;
     /* polish Nov 27 (owner shot 195, fruit in the sky): coralTreeFruit is in WORLD height (it adds cayGround for the test), but put() lifts
     every piece of this prop to the ground again (elevation.ts buildLift): the fruit stood a whole hill too high. Place it relative. */
     const g0=cayGround(x,z);for(const f of coralTreeFruit(x,z,kind,i))put(new T.IcosahedronGeometry(.13,0),kind==='mango'?'#e6a341':'#f4a53d',f.x,f.y-g0,f.z);}});

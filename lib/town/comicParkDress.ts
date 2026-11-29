@@ -237,7 +237,10 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
  const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
   const body=place(p.body,x,y,z,yaw,fade,flat);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
-  if(p.noLand)body.userData.noLanding=p.noLand.map(([dx,dz,w,dd,f0,f1])=>{const [ox,oz]=at(dx,dz);return [ox-x,oz-z,w*Math.abs(c)+dd*Math.abs(s),w*Math.abs(s)+dd*Math.abs(c),f0,f1];});
+  // a narrow strip (< 0.9 m: never a landing surface) turned off the axes has a wide bounding box (the pergola at 100 degrees: 1.8 m,
+  // a 4.3 m "roof" over the east entrance's walk in the connectivity audit): cut it along its length so each piece's box stays narrow
+  if(p.noLand)body.userData.noLanding=p.noLand.flatMap(([dx,dz,w,dd,f0,f1])=>{const long=w>=dd,L=long?w:dd,n=Math.min(w,dd)<.9?Math.max(1,Math.ceil(L*Math.min(Math.abs(c),Math.abs(s))/Math.max(.05,.85-Math.min(w,dd)))):1;
+   return Array.from({length:n},(_,i)=>{const o=(i+.5)/n*L-L/2,pw=long?L/n:w,pd=long?dd:L/n,[ox,oz]=at(dx+(long?o:0),dz+(long?0:o));return [ox-x,oz-z,pw*Math.abs(c)+pd*Math.abs(s),pw*Math.abs(s)+pd*Math.abs(c),f0,f1];});});
   for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz),o={x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)};t.obstacles.push(o);solids.push(o);}
   for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,up+y+.03,g.r,g.halo??0);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=K.PARK_ATLAS[q.r],A=K.PARK_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
