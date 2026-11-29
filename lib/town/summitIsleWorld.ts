@@ -67,13 +67,15 @@ class Piece{
  pos:number[]=[];nor:number[]=[];colr:number[]=[];idx:number[]=[];
  /** The tree each vertex belongs to (SUMMIT_TREE_SITES tid; 0 = not a tree): the shaken tree's sway (SUMMIT_TREE_SWAY). */
  tree:number[]=[];tid=0;
+ /** Comic look (comicSummit.ts, the trail edge): per vertex [across m (+ = downhill side), half width m] on the trail ribbons, 0 elsewhere. */
+ trail:number[]=[];
  constructor(public ox:number,public oz:number){}
- vertex(x:number,y:number,z:number,c:T.Color,n:[number,number,number]=[0,1,0]){this.pos.push(x-this.ox,y,z-this.oz);this.nor.push(...n);this.colr.push(c.r,c.g,c.b);this.tree.push(this.tid);return this.pos.length/3-1;}
+ vertex(x:number,y:number,z:number,c:T.Color,n:[number,number,number]=[0,1,0],tr?:readonly [number,number]){this.pos.push(x-this.ox,y,z-this.oz);this.nor.push(...n);this.colr.push(c.r,c.g,c.b);this.tree.push(this.tid);this.trail.push(tr?tr[0]:0,tr?tr[1]:0);return this.pos.length/3-1;}
  tri(a:number,b:number,c:number){this.idx.push(a,b,c);}
  /** A quad strip (a, b) × (c, d) facing up. */
  quad(a:number,b:number,c:number,d:number){this.idx.push(a,c,b,b,c,d);}
  geometry(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.nor,3));g.setAttribute('color',new T.Float32BufferAttribute(this.colr,3));
-  if(this.tree.some(t=>t>0))g.setAttribute('aTree',new T.Float32BufferAttribute(this.tree,1));g.setIndex(this.idx);g.computeBoundingSphere();return g;}
+  if(this.tree.some(t=>t>0))g.setAttribute('aTree',new T.Float32BufferAttribute(this.tree,1));if(this.trail.some(t=>t!==0))g.setAttribute('aTrail',new T.Float32BufferAttribute(this.trail,2));g.setIndex(this.idx);g.computeBoundingSphere();return g;}
 }
 
 /** Every tree and palm the build bakes (refilled by each build): Summit Isle's fruit trees are picked from these
@@ -273,7 +275,7 @@ export function buildSummitIsle(t:SummitTools){
    // it, + 0.3 m), not a box to the crown: a box left holes in the hill above the arch's shoulders (seen white from above).
    const bands:number[][][]=[];for(let k=0;k<6;k++){const e0=-W2+k*W2/3,e1=e0+W2/3,m=Math.min(Math.abs(e0),Math.abs(e1))*(e0<0&&e1>0?0:1);bands.push(clip(clip(clip(base,v=>v[4]-e0),v=>e1-v[4]),v=>v[1]-(B+2.4+Math.sqrt(Math.max(0,W2*W2-m*m))+.3)));}
    for(const poly of [clip(base,v=>v[4]-W2),clip(base,v=>-W2-v[4]),...bands]){if(poly.length<3)continue;
-    const ids=poly.map(v=>{const ci=v[5]*3;piece.pos.push(v[0]-piece.ox,v[1],v[2]-piece.oz);piece.nor.push(0,1,0);piece.colr.push(piece.colr[ci],piece.colr[ci+1],piece.colr[ci+2]);piece.tree.push(piece.tree[v[5]]??0);return piece.pos.length/3-1;});
+    const ids=poly.map(v=>{const ci=v[5]*3;piece.pos.push(v[0]-piece.ox,v[1],v[2]-piece.oz);piece.nor.push(0,1,0);piece.colr.push(piece.colr[ci],piece.colr[ci+1],piece.colr[ci+2]);piece.tree.push(piece.tree[v[5]]??0);piece.trail.push(0,0);return piece.pos.length/3-1;});
     for(let k=1;k<ids.length-1;k++)extra.push(ids[0],ids[k],ids[k+1]);}};
   let extra:number[]=[];
   for(const piece of [...sectors,beach]){const P=piece.pos,I=piece.idx,keep:number[]=[];extra=[];
@@ -306,9 +308,9 @@ export function buildSummitIsle(t:SummitTools){
   let prev:number[]|null=null,prevPiece:Piece|null=null;
   // A cross-section at line[i] (its direction from two points either side), as vertices in `piece`.
   const section=(piece:Piece,i:number)=>{const p=line[i],a=line[Math.max(0,i-2)],b=line[Math.min(n-1,i+2)],ex=b.x-a.x,ez=b.z-a.z,el=Math.hypot(ex,ez)||1,tx=ex/el,tz=ez/el;
-   const tone=PATH.clone().multiplyScalar(.95+.07*jitter(Math.floor(i/6),7));
+   const tone=PATH.clone().multiplyScalar(.95+.07*jitter(Math.floor(i/6),7)),dn=summitGround(p.x-tz*2,p.z+tx*2)<summitGround(p.x+tz*2,p.z-tx*2)?1:-1;
    // The two edge rows a shade darker (a worn verge), so the strip reads as a path, not a decal.
-   return PATH_ACROSS.map(f=>{const x=p.x-tz*half*f,z=p.z+tx*half*f;return piece.vertex(x,drape(x,z,tx,tz)+lift,z,tone.clone().multiplyScalar(Math.abs(f)>.99?.9:surfOn()&&f===0?1.05:1));});};
+   return PATH_ACROSS.map(f=>{const x=p.x-tz*half*f,z=p.z+tx*half*f;return piece.vertex(x,drape(x,z,tx,tz)+lift,z,tone.clone().multiplyScalar(Math.abs(f)>.99?.9:surfOn()&&f===0?1.05:1),undefined,HILL?[half*f*dn,half]:undefined);});};
   for(let i=0;i<n;i++){const piece=sectorOf(line[i].x,line[i].z);
    // Rows join within one sector piece; at a sector seam the previous row is made again in the new piece (no gap).
    if(prev&&prevPiece!==piece)prev=section(piece,i-1);
@@ -317,14 +319,14 @@ export function buildSummitIsle(t:SummitTools){
    prev=ids;prevPiece=piece;}
   // Round ends (a half disc), so a path never stops in a square edge or a point.
   for(const [i,dir] of [[0,-1],[n-1,1]] as [number,number][]){const p=line[i],q=line[i-dir]??p,ex=(p.x-q.x)*dir,ez=(p.z-q.z)*dir,el=Math.hypot(ex,ez)||1,tx=ex/el*dir,tz=ez/el*dir,piece=sectorOf(p.x,p.z);
-   const c=piece.vertex(p.x,drape(p.x,p.z,tx,tz)+lift,p.z,PATH.clone().multiplyScalar(.97)),rim:number[]=[];
-   for(let k=0;k<=8;k++){const ang=k/8*Math.PI,ox=Math.cos(ang)*-tz+Math.sin(ang)*tx,oz=Math.cos(ang)*tx+Math.sin(ang)*tz,x=p.x+ox*half,z=p.z+oz*half;rim.push(piece.vertex(x,drape(x,z,tx,tz)+lift,z,PATH.clone().multiplyScalar(.9)));}
+   const c=piece.vertex(p.x,drape(p.x,p.z,tx,tz)+lift,p.z,PATH.clone().multiplyScalar(.97),undefined,HILL?[0,half]:undefined),rim:number[]=[];
+   for(let k=0;k<=8;k++){const ang=k/8*Math.PI,ox=Math.cos(ang)*-tz+Math.sin(ang)*tx,oz=Math.cos(ang)*tx+Math.sin(ang)*tz,x=p.x+ox*half,z=p.z+oz*half;rim.push(piece.vertex(x,drape(x,z,tx,tz)+lift,z,PATH.clone().multiplyScalar(.9),undefined,HILL?[-half,half]:undefined));}
    for(let k=0;k<8;k++)piece.idx.push(c,rim[k+1],rim[k]);}
  });
  // Comic look (comicSummit.ts): the goat track up the west face, draped like the trails (3 vertices across, no carve, same pieces)
  if(HILL)for(const rb of summitHillRibbons()){const line=rb.line,n=line.length;let prev:number[]|null=null,pp:Piece|null=null;
-  const sec=(piece:Piece,i:number)=>{const p=line[i],a=line[Math.max(0,i-1)],b=line[Math.min(n-1,i+1)],el=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/el,tz=(b.z-a.z)/el,w=rb.half*(.8+.45*jitter(i,3));
-   return [-1,0,1].map(f=>{const x=p.x-tz*w*f,z=p.z+tx*w*f;return piece.vertex(x,drape(x,z,tx,tz)+rb.lift,z,rb.tone(i,f));});};
+  const sec=(piece:Piece,i:number)=>{const p=line[i],a=line[Math.max(0,i-1)],b=line[Math.min(n-1,i+1)],el=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/el,tz=(b.z-a.z)/el,w=rb.half*(.8+.45*jitter(i,3)),dn=summitGround(p.x-tz*2,p.z+tx*2)<summitGround(p.x+tz*2,p.z-tx*2)?1:-1;
+   return [-1,0,1].map(f=>{const x=p.x-tz*w*f,z=p.z+tx*w*f;return piece.vertex(x,drape(x,z,tx,tz)+rb.lift,z,rb.tone(i,f),undefined,[w*f*dn,w]);});};
   for(let i=0;i<n;i++){const piece=sectorOf(line[i].x,line[i].z);if(prev&&pp!==piece)prev=sec(piece,i-1);const ids=sec(piece,i);
    if(prev)for(let j=0;j<2;j++)piece.idx.push(prev[j+1],ids[j+1],prev[j],prev[j],ids[j+1],ids[j]);prev=ids;pp=piece;}}
  sectors.forEach((p,i)=>ground(p,'summit-isle-ground-'+i,hillMat));ground(beach,'summit-isle-ground-beach',sandMat);

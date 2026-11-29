@@ -53,5 +53,19 @@ const base=path.resolve(__dirname,'..');
  const K=L('lib/town/comicPark.ts'),D=L('lib/town/comicParkDress.ts'),pk=K.pennantLine(3,10,Math.PI/2).body;
  assert.ok(pk.cloth&&pk.triangles<420,'pennant line: cloth records, '+pk.triangles+' triangles');
  assert.equal(D.SUMMIT_TOP.rows.filter(r=>r[0]==='pennants').length,2,'two pennant lines on the summit');
+ // 9. Nov 29: near = the island's grass (owner: "why is the summit grass looks different than the rest of the island")
+ {const G=CS.SUMMIT_GRASS_FADE,E=CS.SUMMIT_TRAIL_EDGE,SH=L('lib/town/shoreline.ts'),T=require(path.join(base,'node_modules/three'));
+  assert.equal(CS.SUMMIT_LAWN,SH.INTERIOR_GRASS_COLOR,'Summit near grass = the island lawn green');
+  assert.ok(G.full>=60&&G.gone-G.full>=90,`fade: fully the island's grass within ${G.full} m (the flying camera sees the ground 40-60 m away), a long cross-fade to ${G.gone} m`);
+  assert.ok(G.shift>0&&G.shift<1&&G.steep[0]<G.steep[1]&&E.sharp>0&&E.shadow>0&&E.lip>0,'tone shift / steep fade / trail edge constants');
+  // the hill bands are small shifts of the lawn: every grass tone has the lawn's hue family (green over red, blue under green, cool)
+  const lawn=new T.Color(CS.SUMMIT_LAWN),hl={},lh=lawn.getHSL(hl).h;for(const hex of ['#76a07f','#7fa384','#4c7866','#3e6758']){const h=new T.Color(hex).getHSL({}).h;assert.ok(Math.abs(h-lh)<.07,`grass tone ${hex} within the lawn's hue (${(h*360).toFixed(0)} vs ${(lh*360).toFixed(0)} deg)`);assert.ok(sw.includes(`'${hex}'`),'tone in the paint');}
+  assert.ok(!/'#8fb468'|'#a3b56e'/.test(sw.slice(0,sw.indexOf('const STONE'))),'no yellow-olive grass tones left');
+  // the trails carry the edge attribute (across, half width) in the hill pieces only; the shipped look has none
+  const tr=cm.filter(m=>m.geometry.getAttribute('aTrail'));assert.ok(tr.length>=6&&tr.every(m=>m.material.name==='summit-isle-hill'),'trail ribbons carry aTrail in the hill sectors');
+  assert.ok(!pm.some(m=>m.geometry.getAttribute('aTrail')),'shipped look: no aTrail');
+  const a=tr.flatMap(m=>{const t=m.geometry.getAttribute('aTrail'),o=[];for(let i=0;i<t.count;i++)if(t.getY(i)>0)o.push(Math.abs(t.getX(i))-t.getY(i));return o;});assert.ok(a.length>500&&a.every(d=>d<=1e-4),'across within the half width');
+  assert.ok(S.steps>=30&&S.stones>=60&&S.tufts>=150,`trail dressing: ${S.steps} log steps, ${S.stones} stones, ${S.tufts} tufts`);
+  assert.ok(sw.includes('distance(vGT,cameraPosition)')&&sw.includes("sh.uniforms.uGroundTile=tile"),'per-pixel distance cross-fade, the grass tile bound in place (one read)');}
  console.log(`comic-summit ok: +${added} Summit triangles (hill dressing ${S.triangles}), ${S.trees} trees, ${S.rocks} rocks, ${S.bushes} shrubs, ${S.flowers} flowers, ${S.posts} posts, ${S.walls} wall bays, ${added2.length} new colliders, 0 new draws`);
 })().catch(e=>{console.error(e.message||e);process.exit(1);});

@@ -6,7 +6,10 @@
  *  1. `summitHillPaint`: a HILL-SCALE colour layer in the terrain's vertex colours (the island-wide grass paint is tuned for close
  *     views and vanishes past ~60 m): three tone bands that follow the folds and a painted light from the south-west (sunlit
  *     shoulder, mid slope, cool shaded folds), contour bands (the grid's rings ARE contours), drier grass near the top, scree and
- *     bare-earth patches (`SCREE`), a worn verge along the trails and the goat track.
+ *     bare-earth patches (`SCREE`), a worn verge along the trails and the goat track. Nov 29 2026: the tones are shifts of the island's
+ *     lawn green, and up close (`SUMMIT_GRASS_FADE`, `summitHillMaterial`) the slopes cross-fade per pixel into the island's own brush
+ *     grass; the trails get the island path's ragged edge, lip and downhill shadow (`SUMMIT_TRAIL_EDGE`), and verge stones, tufts and
+ *     log steps (in the dressing).
  *  2. `summitHillRibbons`: the goat track, a worn zig-zag footpath up the west face (the face the train and the main island see),
  *     drawn like the trails (a draped ribbon in the ground pieces). Visual only: no carve, no map line.
  *  3. `summitDomeCrown` / `summitDomeLobe`: Summit's leaf-cluster crowns read spiky from the train; each cluster is redrawn as one
@@ -19,10 +22,11 @@
  */
 import * as T from 'three';
 import {comicPine,comicTree} from './comicTrees';
-import {heightPoint,summitSlope,terraceWeight,summitGround,summitTrailDistance,SUMMIT_PATHS,SUMMIT_LANDMARKS,SUMMIT_PEAK,isleJitter as jit,type IslePoint} from './summitIsle';
+import {heightPoint,summitSlope,terraceWeight,summitGround,summitTrailDistance,SUMMIT_PATHS,SUMMIT_PATH_WIDTH,SUMMIT_LANDMARKS,SUMMIT_PEAK,isleJitter as jit,type IslePoint} from './summitIsle';
 import {TUNNEL,trackAt,trackNearest,inTunnelS} from './trainTrack';
 import {trunkCollider,type Obstacle} from './simulation';
 import {applyGroundTint} from '../graphics/groundTint';
+import {comicGroundTile,comicTileUv,comicGrassToneGlsl,comicTileBias} from '../graphics/comicGround';
 
 const D2R=Math.PI/180;
 type V=[number,number,number];
@@ -56,7 +60,11 @@ export const HILL_FLOWERS:readonly (readonly [number,number,number,number])[]=[[
 /** Goat-track furniture: [corner index of GOAT_TRACK, kind]. */
 const GOAT_SPOTS:readonly (readonly [number,'bench'|'shrine'])[]=[[3,'bench'],[5,'shrine'],[6,'bench']];
 /** Hill greens and stones (the look's own: the lawn, the tree kit's greens, Summit's rock greys, the trail's sand). */
-const TONE={sun:lin('#8fb468'),dry:lin('#a3b56e'),cool:lin('#4a7a5c'),deep:lin('#3b6e4c'),scree:lin('#a8a397'),screeD:lin('#878b7e'),earth:lin('#b5a680'),worn:lin('#c4c39c')};
+/** Nov 29 2026 (owner: "why is the summit grass looks different than the rest of the island"): the grass tones are small shifts of the
+ *  island's own lawn green (INTERIOR_GRASS_COLOR '#608870', the same cool green under the main island's brush strokes), no more
+ *  yellow-olive: the sunlit shoulder a lighter lawn, the dry top a lighter, slightly warmer lawn, the folds a deeper, cooler lawn. */
+export const SUMMIT_LAWN='#608870';
+const TONE={sun:lin('#76a07f'),dry:lin('#7fa384'),cool:lin('#4c7866'),deep:lin('#3e6758'),lawn:lin(SUMMIT_LAWN),scree:lin('#a8a397'),screeD:lin('#878b7e'),earth:lin('#b5a680'),worn:lin('#c4c39c')};
 const STONE=['#aaa395','#9b9488','#b6ae9f','#8d8679'],COPING='#c4bcab',TIMBER='#9d805b',RAIL='#eddfbb';
 const FLOWER=[['#f08fb4','#f6c3d2'],['#f4cc4c','#f4cc7c'],['#fdfaf0','#f6efe0']] as const;
 
@@ -72,17 +80,58 @@ const goatDistance=(x:number,z:number)=>{let d=1e9;for(const p of goatTrack()){c
 export function summitHillRibbons():{line:IslePoint[];half:number;lift:number;tone:(i:number,f:number)=>T.Color}[]{const c=new T.Color();
  return [{line:goatTrack(),half:.5,lift:.05,tone:(i,f)=>c.setRGB(...TONE.worn).multiplyScalar((f?.8:.93)*(.94+.1*jit(Math.floor(i/5),31))).clone()}];}
 
+/**
+ * NEAR = THE ISLAND'S GRASS (Nov 29 2026, owner: "why is the summit grass looks different than the rest of the island", "the trail on
+ * the summit looks flat", "make sure to see it by here at least [the flying camera, ground 40-60 m away] ... or earlier when
+ * approaching. also make it fade in and not abrupt"). The hill-scale paint above is for the far view; up close the slopes now show
+ * the main island's own lawn: the same painted grass tile (same world-space UV, so the strokes line up with Coral Cay's), the same
+ * tone fields and the same lawn green, with the hill's bands kept as small light / dark shifts of it. A per-pixel cross-fade by
+ * camera distance (wobbled by the ground's mottle and the tile's tuft noise, so no ring sweeps the hill): fully the island's grass
+ * within `full` m, fully the hill bands past `gone` m. Scree, bare earth and rock patches (vertex colours that are not green) keep
+ * their paint. The trails and the goat track (aTrail: across in m, + = the downhill side; half width) get the island path's edge:
+ * the grass eats the edge raggedly (the tile's tuft noise), a thin dark lip on the grass side and a broader shadow on the downhill
+ * side, a lighter worn centre and dirt strokes; with distance the ribbon fades back to its plain painted strip.
+ * Cost: the same single texture read (the grass tile is bound in place of the shared detail tile), ~30 ALU on Summit's slopes only.
+ */
+/** `steep`: the tile is read straight down (the lawn's own UV), so on a steep bank its strokes would stretch down the fall line: they fade
+ *  out between these heights of the world normal (smooth vertex normal; 0.56 = about 56 degrees: only the cut banks and the steepest crests). */
+export const SUMMIT_GRASS_FADE={full:75,gone:190,wobble:.12,tuft:10,shift:.7,steep:[.32,.56]} as const;
+/** Trail edge (m and multipliers): the grass reaches `from` m inside the ribbon's edge, ± `noise` m ragged; `lip` dark line, `shadow` on the downhill side over `shadowW` m. */
+export const SUMMIT_TRAIL_EDGE={from:.28,noise:.75,sharp:5,lip:.22,shadow:.3,shadowW:.55,worn:.09,stroke:.07} as const;
+const g3=(hex:string)=>{const v=lin(hex);return `vec3(${v.map(n=>n.toFixed(4)).join(',')})`;},g1=(v:number)=>{const t=v.toFixed(4).replace(/0+$/,'');return t.endsWith('.')?t+'0':t;};
 /** The slopes' own copy of Summit's ground material (same shader and vertex colours as summit-isle-ground) that marks its pixels as
- *  HILL ground: alpha 0.25 in the look's target, which the ink pass reads (comicLook.ts: no ink where one fold stands in front of another). */
+ *  HILL ground: alpha 0.25 in the look's target, which the ink pass reads (comicLook.ts: no ink where one fold stands in front of another).
+ *  It also carries the near grass and the trail edge (above). */
 export function summitHillMaterial():T.MeshStandardMaterial{const m=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'mixed');m.name='summit-isle-hill';
- const oc=m.onBeforeCompile,ck=m.customProgramCacheKey;m.customProgramCacheKey=()=>ck.call(m)+'-hill';
- m.onBeforeCompile=(sh,r)=>{oc.call(m,sh,r);sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor.a=uComicMark;','gl_FragColor.a=uComicMark+.25*(1.-uComicMark);');};return m;}
+ const oc=m.onBeforeCompile,ck=m.customProgramCacheKey;m.customProgramCacheKey=()=>ck.call(m)+'-hill2';
+ const F=SUMMIT_GRASS_FADE,E=SUMMIT_TRAIL_EDGE,tile=comicGroundTile('grass');
+ m.onBeforeCompile=(sh,r)=>{oc.call(m,sh,r);sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor.a=uComicMark;','gl_FragColor.a=uComicMark+.25*(1.-uComicMark);');
+  if(!tile)return;
+  // the island's painted grass tile in place of the shared detail tile, read at the lawn's own UV (one read, as before)
+  sh.uniforms.uGroundTile=tile;
+  sh.fragmentShader=sh.fragmentShader.replace(/texture2D\(uGroundTile,mat2\(\.83,\.56,-\.56,\.83\)\*vGT\.xz\*[\d.]+\+n\*\.11\)/,`texture2D(uGroundTile,${comicTileUv('grass')},${g1(comicTileBias())})`);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aTrail;varying vec2 vTrail;').replace('#include <project_vertex>','#include <project_vertex>\nvTrail=aTrail;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vTrail;').replace('if(uGroundGrain>0.){',`
+#ifdef COMIC_LOOK
+{gt=mix(vec4(.5),gt,smoothstep(${g1(F.steep[0])},${g1(F.steep[1])},abs(dot(normalize(vNormal),vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])))));
+ ${comicGrassToneGlsl()}
+ float nk=1.-smoothstep(${g1(F.full)},${g1(F.gone)},distance(vGT,cameraPosition)*(1.+${g1(F.wobble)}*n)+(gt.a-.5)*${g1(F.tuft)});
+ vec3 lawn=${g3(SUMMIT_LAWN)}*cg;
+ if(vTrail.y>.01){float hw=clamp(vTrail.y,.5,1.),ed=vTrail.y-abs(vTrail.x),er=(ed+((gt.a-.5)*${g1(E.noise)}-${g1(E.from)})*hw)*${g1(E.sharp)},dn=step(0.,vTrail.x);
+  vec3 path=diffuseColor.rgb*(1.+${g1(E.worn)}*clamp(ed-.35,0.,1.)*nk)*(1.+${g1(E.stroke)}*gs*nk);
+  float tsh=1.-${g1(E.lip)}*clamp(er+1.5,0.,1.)-${g1(E.shadow)}*dn*clamp(1.+er/(${g1(E.sharp*E.shadowW)}),0.,1.);
+  diffuseColor.rgb=mix(path,lawn*tsh,(1.-clamp(er,0.,1.))*nk);}
+ else{vec3 vc=vColor.rgb;float gw=smoothstep(.02,.12,(vc.g-vc.r)/(vc.r+vc.g+vc.b+1e-4)),k=clamp(dot(vc,vec3(.2126,.7152,.0722))/${g1(LAWN_LUM)},.7,1.35);
+  diffuseColor.rgb=mix(diffuseColor.rgb,lawn*mix(1.,k,${g1(F.shift)}),nk*gw);}}
+#endif
+if(uGroundGrain>0.){`);};return m;}
 
 // ------------------------------------------------------------------------------------------------------------------ 1. the paint
 let screeSpots:{x:number;z:number;r:number;k:number}[]|null=null;
 const spots=()=>screeSpots??=[...SCREE.map(([a,h,r,k])=>({...at(a,h),r,k})),...HILL_OUTCROPS.filter(o=>o[1]>=30).map(([a,h,,s])=>({...at(a,h-2),r:4.5*s,k:0}))];
 /** The painted light: low from the south-west (the side the train, the station and the main island look from). */
 const LX=-.78,LZ=.62;
+const lum=(r:number,g:number,b:number)=>.2126*r+.7152*g+.0722*b,LAWN_LUM=lum(...TONE.lawn);
 /**
  * The hill-scale layer on one terrain vertex colour `c` (already the shipped slope colour): x, z, height h, slope, fold shade
  * (ridgeShade: 0.5 neutral, low in the gullies), the ring's index (rings are contours).
@@ -90,6 +139,8 @@ const LX=-.78,LZ=.62;
 export function summitHillPaint(c:T.Color,x:number,z:number,h:number,slope:number,shade:number,ring:number){
  const e=1.2,gx=(summitGround(x+e,z)-summitGround(x-e,z))/(2*e),gz=(summitGround(x,z+e)-summitGround(x,z-e))/(2*e),gl=Math.hypot(gx,gz,1);
  const facing=-(gx*LX+gz*LZ)/gl,n1=vnoise(x,z,26,1),n2=vnoise(x,z,9,2);
+ // the shipped slope colour (light meadow, scrub, yellow-green crests) takes the lawn's hue and keeps most of its lightness
+ {const L=lum(c.r,c.g,c.b)/LAWN_LUM,[lr,lg,lb]=TONE.lawn,k=Math.max(.7,Math.min(1.3,L));c.lerp(new T.Color(lr*k,lg*k,lb*k),.85);}
  // three bands with soft painted edges: the fold shade leads, the painted light and a broad wander move the edges
  const t=.5+(shade-.5)*2.1+facing*.42+(n1-.5)*.62+(n2-.5)*.12,sun=sm(.63,.71,t),cool=1-sm(.3,.38,t),deep=1-sm(.08,.17,t);
  const k=new T.Color();
@@ -105,7 +156,7 @@ export function summitHillPaint(c:T.Color,x:number,z:number,h:number,slope:numbe
  if(ea>0)c.lerp(k.setRGB(...TONE.earth),.62*ea);
  if(sc>0)c.lerp(k.setRGB(...(n2>.5?TONE.scree:TONE.screeD)),.72*sc);
  // worn verges: the trails and the goat track read from the sea as a pale line with a rubbed edge
- const td=Math.min(summitTrailDistance(x,z),goatDistance(x,z)*1.6);if(td<7)c.lerp(k.setRGB(...TONE.earth),.4*(1-td/7));
+ const td=Math.min(summitTrailDistance(x,z),goatDistance(x,z)*1.6);if(td<7)c.lerp(k.setRGB(...TONE.earth),.28*(1-td/7));
 }
 
 // ------------------------------------------------------------------------------------------------------------------ 4. the dressing
@@ -166,12 +217,12 @@ export type SummitHillTools={
  pathNear:(x:number,z:number,r:number)=>boolean;
  nearLine:(x:number,z:number,r:number)=>boolean;
 };
-export type SummitHillStats={triangles:number;trees:number;rocks:number;bushes:number;flowers:number;posts:number;walls:number;spots:{kind:string;x:number;z:number}[];treeSpots:{x:number;z:number;r:number}[]};
+export type SummitHillStats={triangles:number;trees:number;rocks:number;bushes:number;flowers:number;posts:number;walls:number;steps:number;stones:number;tufts:number;spots:{kind:string;x:number;z:number}[];treeSpots:{x:number;z:number;r:number}[]};
 /** What the last build added (tests/comic-summit.cjs, the dev console). */
-export const SUMMIT_HILL_STATS:SummitHillStats={triangles:0,trees:0,rocks:0,bushes:0,flowers:0,posts:0,walls:0,spots:[],treeSpots:[]};
+export const SUMMIT_HILL_STATS:SummitHillStats={triangles:0,trees:0,rocks:0,bushes:0,flowers:0,posts:0,walls:0,steps:0,stones:0,tufts:0,spots:[],treeSpots:[]};
 
 export function dressSummitHill(t:SummitHillTools):SummitHillStats{
- const S=SUMMIT_HILL_STATS;Object.assign(S,{triangles:0,trees:0,rocks:0,bushes:0,flowers:0,posts:0,walls:0,spots:[],treeSpots:[]});
+ const S=SUMMIT_HILL_STATS;Object.assign(S,{triangles:0,trees:0,rocks:0,bushes:0,flowers:0,posts:0,walls:0,steps:0,stones:0,tufts:0,spots:[],treeSpots:[]});
  const M=new T.Matrix4(),Q=new T.Quaternion(),UP=new T.Vector3(0,1,0),mat=(x:number,y:number,z:number,ry=0,sx=1,sy=sx,sz=sx)=>M.compose(new T.Vector3(x,y,z),Q.setFromAxisAngle(UP,ry),new T.Vector3(sx,sy,sz));
  const tris=(g:T.BufferGeometry)=>(g.index?g.index.count:g.getAttribute('position').count)/3;
  const isle=t.obstacles.filter(o=>Math.abs(o.x-SUMMIT_PEAK.x)<200&&Math.abs(o.z-SUMMIT_PEAK.z)<200),mine:{x:number;z:number;r:number}[]=[];
@@ -236,6 +287,33 @@ export function dressSummitHill(t:SummitHillTools):SummitHillStats{
     s.quad(A(-1,-.05,.035),A(1,-.05,.035),A(1,.05,.035),A(-1,.05,.035),C,I,.96);s.quad(A(-1,-.05,-.035),A(1,-.05,-.035),A(1,.05,-.035),A(-1,.05,-.035),C,I,.86);s.quad(A(-1,.05,-.035),A(1,.05,-.035),A(1,.05,.035),A(-1,.05,.035),C,I,1.06);}
    prev={x,y,z,i};if(s.triangles>900){put(s,x,z);s.p=[];s.c=[];}});
   if(line.length)put(s,line[line.length-1].x,line[line.length-1].z);}
+
+ // ---- the trails' verges and steps (Nov 29 2026, owner: "the trail on the summit looks flat"; the island path's treatment): small
+ // stones and grass tufts along both edges, and on the steep stretches of the trails a log step across the tread every ~1.5 m (like the
+ // island's plank steps). Visual only: no collider, no carve, low enough to walk over (a log's top 0.13 m over the tread).
+ {const s=new Soup(),TUFT=[lin('#5d8c69'),lin('#76a079'),lin('#4a7860')];let flush=0;
+  const lines:[IslePoint[],number,boolean][]=[...SUMMIT_PATHS.map(p=>[p,SUMMIT_PATH_WIDTH/2,true] as [IslePoint[],number,boolean]),[goatTrack(),.5,false]];
+  lines.forEach(([path,half,main],li)=>{let carry=0,lastStep=-9,run=0;
+   for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],l=Math.hypot(b.x-a.x,b.z-a.z);if(l<1e-3)continue;const tx=(b.x-a.x)/l,tz=(b.z-a.z)/l;
+    for(let d=carry;d<l;d+=.9){const x=a.x+tx*d,z=a.z+tz*d,seed=li*7919+i*131+Math.round(d*10);run+=.9;
+     if(terraceWeight(x,z)>0||t.nearLine(x,z,3)||summitGround(x,z)<1.2)continue;
+     // a log step: the climb is steep here (rise over 1.6 m of run)
+     const rise=Math.abs(summitGround(x+tx*.8,z+tz*.8)-summitGround(x-tx*.8,z-tz*.8))/1.6;
+     if(main&&rise>.2&&run-lastStep>=1.45&&!isle.some(o=>Math.abs(o.x-x)<o.w/2+.3&&Math.abs(o.z-z)<o.d/2+.3)){const y=t.yAt(x,z);s.box(x,y+.075,z,half*.86,.065,.1,-tz,tx,TIMBER,'#b0916a');lastStep=run;S.steps++;}
+     // verge things, either side, on the edge or just past it
+     for(const side of [-1,1]){const r=jit(seed+side*3,121);if(r>.42)continue;const off=half+(r<.12?.12:.02)+.3*jit(seed+side,122),vx=x-tz*side*off,vz=z+tx*side*off;
+      if(summitTrailDistance(vx,vz)<half-.05&&main||goatDistance(vx,vz)<.45||mine.some(o=>Math.hypot(o.x-vx,o.z-vz)<o.r+.2)||isle.some(o=>Math.abs(o.x-vx)<o.w/2+.2&&Math.abs(o.z-vz)<o.d/2+.2))continue;
+      const vy=t.yAt(vx,vz),I:V=[vx,vy-.2,vz],a0=jit(seed+side,123)*6.28;
+      if(r<.12){// a stone: a squat four-sided pyramid in the rock greys, lit top
+       const sr=.13+.16*jit(seed+side,124),sh=sr*(.45+.25*jit(seed+side,125)),R=[0,1,2,3].map(q=>[vx+Math.cos(a0+q*1.571)*sr*(.8+.4*jit(seed+q,126)),vy-.03,vz+Math.sin(a0+q*1.571)*sr*(.8+.4*jit(seed+q,127))] as V),top:V=[vx,vy+sh,vz];
+       for(let q=0;q<4;q++)s.tri(R[q],R[(q+1)%4],top,lin(STONE[(q+Math.floor(r*40))%4]),I,q%2?.9:1.06);S.stones++;}
+      else{// a grass tuft: two leaning blades of three faces
+       for(let q=0;q<2;q++){const bx=vx+Math.cos(a0+q*2.6)*.07,bz=vz+Math.sin(a0+q*2.6)*.07,h=.22+.16*jit(seed+q,128),lean=.08+.06*jit(seed+q,129),ap:V=[bx+Math.cos(a0+q*2.6)*lean,vy+h,bz+Math.sin(a0+q*2.6)*lean],
+        B=[0,1,2].map(k=>[bx+Math.cos(a0+k*2.094)*.05,vy-.02,bz+Math.sin(a0+k*2.094)*.05] as V),Ib:V=[bx,vy-.1,bz];
+        for(let k=0;k<3;k++)s.tri(B[k],B[(k+1)%3],ap,TUFT[(k+q)%3],Ib);}S.tufts++;}}
+     if(s.triangles-flush>1200){put(s,x,z);s.p=[];s.c=[];flush=0;}}
+    carry=(carry-l)%.9;if(carry<0)carry+=.9;}});
+  if(s.p.length){const g=goatTrack()[0];put(s,g.x,g.z);}}
 
  // ---- the goat track's corners: stone benches at two viewpoints, a wayside shrine half way (a stone house with a red roof)
  for(const [ci,kind] of GOAT_SPOTS){const [ba,bh]=GOAT_TRACK[ci],c=at(ba,bh),dir=Math.sign(GOAT_TRACK[ci][0]-GOAT_TRACK[ci-1][0])||1,p=at(ba+dir*2.2,bh+.3);let x=p.x,z=p.z;
