@@ -1,12 +1,12 @@
 /* Comic effects review: before | after frame strips (dev server only; not part of any test run). Usage:
-   node scripts/shot-comic-fx.cjs <outDir> [time=day|sunset|night] [groups=1,2,3,4,5] [tag=r1] [phone=1] [only=after]
+   node scripts/shot-comic-fx.cjs <outDir> [time=day|sunset|night] [groups=1,2,3,4,5,6] [tag=r1] [phone=1] [only=after] [off=3.2] [fwd=0] (stage offset from the player: right, forward)
    Loads /play?look=comic&fx=0 (the shipped effects inside the comic world = before) and /play?look=comic (after), holds the game
    loop, builds its OWN effect instances beside the player through the dev stage (lib/dev/fxStage.ts, window.__fxStage), steps
    each with a fixed dt and shoots 6 frames across its life. One PNG per group: for each effect a "before" row over an "after" row.
    phone=1: one 390 x 844 capture of a kick (trail + impact) and a goal burst instead. */
 const {chromium}=require('playwright'),fs=require('node:fs'),os=require('node:os');
 const arg=Object.fromEntries(process.argv.slice(3).map(a=>a.split('=')));
-const out=process.argv[2]||'/tmp/fxshots',time=arg.time||'day',groups=(arg.groups||'1,2,3,4,5').split(',').map(Number),phone=!!arg.phone,tag=arg.tag?'-'+arg.tag:'';
+const out=process.argv[2]||'/tmp/fxshots',time=arg.time||'day',groups=(arg.groups||'1,2,3,4,5,6').split(',').map(Number),phone=!!arg.phone,tag=arg.tag?'-'+arg.tag:'';
 const base=process.env.FUTBOL_BASE_URL||'http://localhost:9318/play';
 const W=phone?390:960,H=phone?844:720,CW=240,CH=180;
 const shell=(()=>{if(process.env.PW_CHROME)return process.env.PW_CHROME;const d=os.homedir()+'/Library/Caches/ms-playwright';try{for(const n of fs.readdirSync(d).filter(n=>n.startsWith('chromium_headless_shell-')).sort().reverse()){const f=`${d}/${n}/chrome-headless-shell-mac-arm64/chrome-headless-shell`;if(fs.existsSync(f))return f;}}catch{}return undefined;})();
@@ -16,7 +16,7 @@ function stage(){
  const F=window.__fi2,S=window.__fxStage,T=S.T,scene=F.scene,cam=F.camera,r=F.renderer;
  const pp=F.player.root.position.clone(),right=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0);right.y=0;right.normalize();
  const fwd=new T.Vector3().subVectors(pp,cam.position);fwd.y=0;fwd.normalize();
- const G=pp.y,P=pp.clone().addScaledVector(right,3.2);P.y=G+1;
+ const G=pp.y,P=pp.clone().addScaledVector(right,window.__fxOff||3.2).addScaledVector(fwd,window.__fxFwd||0);P.y=G+1;
  const inst={},roots={};
  const get=(name,add,a,b)=>{if(!inst[name]){inst[name]=S.make[name](a,b);roots[name]=inst[name].root||inst[name].mesh;}if(add&&roots[name])scene.add(roots[name]);return inst[name];};
  const yawR=Math.atan2(right.x,right.z),yawCam=Math.atan2(-fwd.x,-fwd.z),C='#fff1b3';
@@ -43,16 +43,23 @@ function stage(){
   glide:{g:2,d:14,times:[.15,.3,.45,.6,.75,.9],init(){this.o=get('createParachuteTrail',true);},step(t,dt){this.o.update(P.x,G-3.5,P.z,yawCam+Math.PI/2,dt,true,false);},end(){this.o.update(P.x,G,P.z,0,2,false,true);}},
   pickup:{g:3,d:7,times:[.05,.2,.45,.7,1,1.4],init(){this.o=get('createCoinEffects',true,new T.SphereGeometry(.3,12,8));this.o.collect({x:P.x,y:G,z:P.z});},step(t,dt){this.o.update(dt,false);}},
   rings:{g:5,d:9,times:[.03,.1,.18,.26,.36,.46],init(){const o=this.o=get('createFxRings',true);o.update(0,false);const c=new T.Color('#ffd257'),b=new T.Color('#6ad0ff'),w=new T.Color('#ffffff');o.spawn('flare',P.x-2,G+.3,P.z,c);o.spawn('impact',P.x,G+.3,P.z,w);o.spawn('got',P.x+2.2,G+.3,P.z,b);o.spawn('poke',P.x,G+.3,P.z+2.2,c);o.landing(true,P.x-1.5,G+.3,P.z+2.2,b);},step(t,dt){this.o.update(dt,true);},end(){this.o.update(0,false);}},
-  hover:{g:4,d:6,times:[.03,.08,.15,.4,.7,1],init(){this.o=get('createNpcHover',false,scene,'fx-stage-hover');scene.add(this.o.root);this.o.update(null,1,false);this.T={id:'stage'+(this.n=(this.n||0)+1),x:P.x,y:G,z:P.z};},step(t,dt){this.o.update(this.T,dt,false);},end(){this.o.update(null,0,true);}},
-  marker:{g:4,d:6,times:[.1,.3,.5,.7,.9,1.1],init(){this.o=get('createLandingMarker',true);},step(t,dt){this.o.update({x:P.x,z:P.z},G+6,()=>G,true,t,false,1.6);},end(){this.o.update(null,G,()=>G,false,9,true,1);}},
+  hover:{g:4,d:10,ly:1.3,times:[.03,.08,.15,.4,.7,1],init(){this.o=get('createNpcHover',false,scene,'fx-stage-hover');scene.add(this.o.root);this.o.update(null,1,false);this.T={id:'stage'+(this.n=(this.n||0)+1),x:P.x,y:G+(window.__fxLift||0),z:P.z};},step(t,dt){this.o.update(this.T,dt,false);},end(){this.o.update(null,0,true);}},
+  marker:{g:4,d:8,ly:.2,times:[.1,.3,.5,.7,.9,1.1],init(){this.o=get('createLandingMarker',true);},step(t,dt){this.o.update({x:P.x,z:P.z},G+6,()=>G,true,t,false,1.6);},end(){this.o.update(null,G,()=>G,false,9,true,1);}},
   field:{g:4,d:7,times:[.1,.3,.5,.6,.7,.9],init(){this.o=get('createForceFields',true,4);},step(t,dt){const o=this.o;o.begin();o.add(P.x,G,P.z,Math.min(1,t*5),1,0,t>.5?(t-.5)/.4:1,-fwd.x,.3,-fwd.z,.3);o.end(dt,false);},end(){this.o.begin();this.o.end(0,true);}},
   danger:{g:5,d:8,times:[.1,.25,.4,.55,.7,.85],init(){this.o=get('createKnockoutTelegraphs',false,scene,4,4);this.h=[{x:P.x+2,z:P.z,time:.2,ko:false},{x:P.x-2,z:P.z+1,time:.3,ko:true}];},step(t,dt){this.o.update([],this.h,t,Math.min(1,t*1.5),{x:P.x,z:P.z},false);},end(){this.o.update([],[],9,0,null,false);}},
+  change:{g:6,d:7,times:[.05,.15,.25,.35,.45,.55],init(){this.o=get('createRideChange',true);this.o.trigger(1.2);},step(t,dt){this.o.update(dt,P.x,G+(window.__fxLift||0),P.z,false);}},
+  crater:{g:6,d:9,ly:.3,times:[.05,.2,.5,2,4.4,5.2],init(){this.o=get('createCraterEffect',true);this.o.trigger(P.x,G+(window.__fxLift||0),P.z);},step(t,dt){this.o.update(dt,false);},end(){this.o.update(9,false);}},
+  join:{g:6,d:9,ly:.8,times:[.1,.3,.5,.7,.9,1.1],init(){this.o=get('createJoinMarkers',false,scene);this.o.setColour('#ff5a4d');this.pts=new Float32Array(15);for(let i=0;i<5;i++){this.pts[i*3]=P.x+right.x*(i-2)*.9+fwd.x*2;this.pts[i*3+1]=G+.6+(i%2)*.9;this.pts[i*3+2]=P.z+right.z*(i-2)*.9+fwd.z*2;}},
+   step(t,dt){const L=window.__fxLift||0;this.o.passTarget(P.x,G+L,P.z,t,false,P.x-right.x*5,P.z-right.z*5);this.o.aim(this.pts,1,cam,t,false);this.o.callPing(0,P.x+right.x*2.4,G,P.z+right.z*2.4,1,t,false);this.o.you(P.x-right.x*2.4,G+L,P.z-right.z*2.4,yawR);},end(){this.o.hide();}},
+  keeper:{g:6,d:10,ly:.3,times:[.1,.3,.5,.7,.9,1.1],init(){this.o=get('createKeeperMarkers',false,scene);},step(t,dt){this.o.show(P.x,G+(window.__fxLift||0),P.z,yawCam,2.2,{x:P.x+fwd.x*2,z:P.z+fwd.z*2,yaw:yawCam,width:6},1,t,false,dt);},end(){this.o.hide();}},
+  count:{g:6,d:16,ly:7,times:[.05,.15,.3,.45,.6,.75],init(){if(!this.grp){this.grp=new T.Group();scene.add(this.grp);}this.grp.position.set(P.x,G,P.z);this.o=get('createKnockoutCountdown',false,this.grp);},step(t,dt){this.o.update(0,t,false);},end(){this.o.update(0,5,false);}},
+  rjet:{g:6,d:8,times:[.1,.2,.3,.4,.5,.6],init(){this.o=get('createRemoteJets',true);},step(t,dt){this.o.begin();this.o.emit(0,P.x,G+2.4,P.z,yawCam,G,true);this.o.end(dt,false);},end(){this.o.begin();this.o.end(2,false);}},
   ...(window.__fxStageMore?window.__fxStageMore({T,scene,cam,P,G,right,fwd,get,yawR,yawCam}):{}),
  };
  const view=(d,look)=>{const a=look||P;cam.position.copy(a).addScaledVector(fwd,-d*.86);cam.position.y=a.y+d*.5;cam.lookAt(a.x,a.y-.1,a.z);cam.updateMatrixWorld(true);};
  let cur=null,t=0;
  return {names:g=>Object.keys(D).filter(k=>D[k].g===g),times:k=>D[k].times,
-  start(k){for(const n in roots)if(roots[n]&&roots[n].parent===scene&&!/Reactions|Arrival/.test(n))scene.remove(roots[n]);cur=D[k];t=0;cur.init();view(cur.d);},
+  start(k){for(const n in roots)if(roots[n]&&roots[n].parent===scene&&!/Reactions|Arrival/.test(n))scene.remove(roots[n]);cur=D[k];t=0;cur.init();view(cur.d,cur.ly!=null?new T.Vector3(P.x,G+cur.ly,P.z):undefined);},
   to(tt){const dt=1/60;while(t<tt-1e-6){t+=dt;cur.step(t,dt);}r.render(scene,cam);},
   end(){if(cur&&cur.end)cur.end();cur=null;},
   combo(){/* phone: a kick trail arriving, its impact and a goal-frame burst in one frame */const o=BE();o.shape.ribbon=.14;const p=new T.Vector3(),A=pp.clone().addScaledVector(right,1.6);A.y=G+1.6;o.update(.016,A,false,false,cam,0,-1,C,'classic');
@@ -71,7 +78,7 @@ async function load(browser,fx){
  await p.goto(`${base}?look=comic&time=${time}&from=arcade${fx?'':'&fx=0'}`,{timeout:600000,waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>window.__fi2&&window.__fi2.renderer&&window.__fi2.world&&window.__fi2.player&&window.__fxStage&&!document.querySelector('[data-island-return-loading]'),null,{timeout:600000});await p.waitForTimeout(7000);
  if(arg.at){const [x,z,yaw]=arg.at.split(',').map(Number);await p.evaluate(([x,z,yaw])=>window.__fi2.teleport&&window.__fi2.teleport(x,z,yaw||0),[x,z,yaw]);await p.waitForTimeout(4000);}
- await p.evaluate(`window.__hold=true;window.__st=(${stage.toString()})();`);await p.waitForTimeout(300);
+ await p.evaluate(`window.__fxOff=${Number(arg.off)||3.2};window.__fxFwd=${Number(arg.fwd)||0};window.__fxLift=${Number(arg.lift)||0};window.__hold=true;window.__st=(${stage.toString()})();`);await p.waitForTimeout(300);
  return {ctx,p};
 }
 const present=p=>p.evaluate(()=>new Promise(r=>window.__raf(()=>window.__raf(r))));

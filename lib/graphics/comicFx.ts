@@ -64,8 +64,8 @@ const DRAW:Record<FxCell,(g:G)=>void>={
  ring:g=>{line(g,49,7,3.5,1.3);line(g,34,3,2.5,4.1);},
  dash:g=>{line(g,49,7,3.5,1.3,[30,21.3]);line(g,34,3,2.5,4.1,[16,19.6]);},
  drop:g=>paint(g,g2=>{g2.moveTo(0,-50);g2.bezierCurveTo(10,-22,30,-2,30,20);g2.arc(0,20,30,0,Math.PI);g2.bezierCurveTo(-30,-2,-10,-22,0,-50);g2.closePath();},5,8,g2=>{g2.ellipse(-10,14,6,10,.4,0,Math.PI*2);}),
- // a tapered stroke, head at +x
- streak:g=>paint(g,g2=>{g2.moveTo(-56,0);g2.quadraticCurveTo(10,-13,46,-11);g2.arc(46,0,11,-Math.PI/2,Math.PI/2);g2.quadraticCurveTo(10,13,-56,0);g2.closePath();},4,0,g2=>{g2.moveTo(-30,0);g2.quadraticCurveTo(14,-5,44,-4);g2.arc(44,0,4,-Math.PI/2,Math.PI/2);g2.quadraticCurveTo(14,5,-30,0);g2.closePath();}),
+ // a tapered stroke, head at +x; the tail stays blunt (a pointed tail is all ink once it is small, and overlapping tails smear dark)
+ streak:g=>paint(g,g2=>{g2.moveTo(-56,-4.5);g2.quadraticCurveTo(10,-14,46,-11);g2.arc(46,0,11,-Math.PI/2,Math.PI/2);g2.quadraticCurveTo(10,14,-56,4.5);g2.closePath();},3.5,0,g2=>{g2.moveTo(-30,0);g2.quadraticCurveTo(14,-5,44,-4);g2.arc(44,0,4,-Math.PI/2,Math.PI/2);g2.quadraticCurveTo(14,5,-30,0);g2.closePath();}),
  // a splash crown from the side, with thrown droplets
  crown:g=>{paint(g,poly([[-46,40],[-52,-2],[-34,14],[-27,-26],[-12,10],[0,-36],[12,10],[27,-26],[34,14],[52,-2],[46,40],[0,48]]),5,8);for(const [x,y,r] of [[-38,-38,6],[0,-50,5],[40,-36,6],[-17,-44,4],[19,-46,4]])paint(g,g2=>{g2.arc(x,y,r,0,Math.PI*2);},3.5,0);},
  // a flat paper bit with a folded corner: two tones, thin line

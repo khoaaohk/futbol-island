@@ -22,6 +22,12 @@ import {createNpcHover} from '../graphics/npcHover';
 import {createLandingMarker} from '../graphics/landingMarker';
 import {createForceFields} from '../graphics/forceField';
 import {createKnockoutTelegraphs} from '../graphics/knockoutTelegraphs';
+import {createRideChange} from '../graphics/rideChange';
+import {createCraterEffect} from '../graphics/craterEffect';
+import {createJoinMarkers} from '../graphics/joinMarkers';
+import {createKeeperMarkers} from '../graphics/keeperMarkers';
+import {createRemoteJets} from '../graphics/remoteJets';
+import {createKnockoutCountdown} from '../graphics/knockoutCountdown';
 import {fxStats} from '../graphics/comicFx';
-export const FX_STAGE={T,fxStats,make:{createBallEffects,createGoalFrameBurst,createBallReactions,createCharacterArrival,createLandingDust,createRideTrail,createJetExhaust,createParachuteTrail,createSonicBurst,createFlightTrail,createBoundaryFeedback,createCoinEffects,createFxRings,createNpcHover,createLandingMarker,createForceFields,createKnockoutTelegraphs} as Record<string,unknown>};
+export const FX_STAGE={T,fxStats,make:{createBallEffects,createGoalFrameBurst,createBallReactions,createCharacterArrival,createLandingDust,createRideTrail,createJetExhaust,createParachuteTrail,createSonicBurst,createFlightTrail,createBoundaryFeedback,createCoinEffects,createFxRings,createNpcHover,createLandingMarker,createForceFields,createKnockoutTelegraphs,createRideChange,createCraterEffect,createJoinMarkers,createKeeperMarkers,createRemoteJets,createKnockoutCountdown} as Record<string,unknown>};
 try{if(typeof window!=='undefined')(window as unknown as {__fxStage?:typeof FX_STAGE}).__fxStage=FX_STAGE;}catch{}

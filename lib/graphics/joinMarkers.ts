@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 // Join a live game (slice 1, Nov 4 2026): the on-pitch markers for the player who joined.
 // - Compass ring at your feet in your bib colour with ONE chevron pointing at the goal you attack (who am I + which way).
 // - The pass assist marker: a thin ring at the teammate a Pass reaches, and the compass shape (smaller) at the runner a
@@ -27,13 +28,16 @@ function chevronGeometry(half:number,len:number,notch:number){
 }
 function ringGeometry(inner:number,outer:number,segments:number){const g=new T.RingGeometry(inner,outer,segments);g.rotateX(-Math.PI/2);return g;}
 export function createJoinMarkers(scene:T.Scene){
+  // Comic look: the solid team-colour rings / chevrons stay; the three additive glows become drawn shapes from the effects atlas
+  // (the Pass halo an open drawn ring, the aim marks inked targets, the call ping a drawn ring that pops off). Same meshes and draws.
+  const fx=comicFx(),flat=(g:T.BufferGeometry)=>{g.rotateX(-Math.PI/2);return g;};
   const material=new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.92,depthWrite:false,side:T.DoubleSide});
   const compassGeo=compassGeometry(.72,.9,40);
   const make=(g:T.BufferGeometry,name:string)=>{const m=new T.Mesh(g,material);m.name=name;m.visible=false;m.renderOrder=3;m.frustumCulled=false;scene.add(m);return m;};
   const compass=make(compassGeo,'join-compass'),forward=make(compassGeo,'join-forward-target');forward.scale.setScalar(.7);
   const passMat=new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:1,depthWrite:false,side:T.DoubleSide,toneMapped:false});
-  const haloMat=new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending});
-  const passGeo=ringGeometry(.6,.86,40),haloGeo=ringGeometry(.86,1.32,40);
+  const haloMat=fx?fxMaterial({color:'#ffd23f',opacity:.3,cut:.05,name:'comic-fx-join-halo'}):new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending});
+  const passGeo=ringGeometry(.6,.86,40),haloGeo=fx?flat(fxQuad('ripple',1.62)):ringGeometry(.86,1.32,40);
   const pass=new T.Mesh(passGeo,passMat),halo=new T.Mesh(haloGeo,haloMat);pass.name='join-pass-target';halo.name='join-pass-halo';
   // Receiver arrow (Nov 7 2026): a chevron just short of the Pass ring pointing along the pass (you → him), so the kid sees WHO
   // the pass goes to even in a crowd. Shares the ring's material; +1 draw call only while the ring shows. Static (no pulse).
@@ -43,7 +47,7 @@ export function createJoinMarkers(scene:T.Scene){
   const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');
   if(cx){const g=cx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.28,'rgba(255,255,255,.9)');g.addColorStop(.5,'rgba(255,255,255,.28)');g.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=g;cx.fillRect(0,0,64,64);cx.strokeStyle='rgba(255,255,255,.95)';cx.lineWidth=4;cx.beginPath();cx.arc(32,32,22,0,Math.PI*2);cx.stroke();}
   const aimTex=new T.CanvasTexture(cv);aimTex.colorSpace=T.SRGBColorSpace;
-  const aimGeo=new T.PlaneGeometry(1,1),aimMat=new T.MeshBasicMaterial({map:aimTex,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
+  const aimGeo:T.BufferGeometry=fx?fxQuad('target',.5):new T.PlaneGeometry(1,1),aimMat=fx?fxMaterial({color:'#ffffff',name:'comic-fx-join-aim'}):new T.MeshBasicMaterial({map:aimTex,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
   const aims=new T.InstancedMesh(aimGeo,aimMat,5);aims.name='join-aim-marks';aims.visible=false;aims.renderOrder=4;aims.frustumCulled=false;scene.add(aims);
   const aimM=new T.Matrix4(),aimP=new T.Vector3(),aimS=new T.Vector3(),aimC=new T.Color(),AIM_ON=new T.Color('#fff4cf'),AIM_OFF=new T.Color('#e9b94a').multiplyScalar(.7);
   for(let i=0;i<5;i++)aims.setColorAt(i,AIM_OFF);
@@ -51,7 +55,7 @@ export function createJoinMarkers(scene:T.Scene){
   // Teammates calling for the ball (Nov 5 2026, MatchSim.teamCallers): a soft ring pinging out round the caller's head (his arm is
   // up: choreo's `called` pose), up to two at once. One shared ring geometry, a material each (its own opacity); +1 draw call per
   // caller, only while one calls to the joined human. Transform / opacity only; reduced motion: a still ring.
-  const pingGeo=ringGeometry(.8,1,32),pings=[0,1].map(i=>{const m=new T.Mesh(pingGeo,new T.MeshBasicMaterial({color:'#fff4cf',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending}));m.name='join-call-ping-'+i;m.visible=false;m.renderOrder=4;m.frustumCulled=false;scene.add(m);return m;});
+  const pingGeo=fx?flat(fxQuad('ring',1.3)):ringGeometry(.8,1,32),pings=[0,1].map(i=>{const m=new T.Mesh(pingGeo,fx?fxMaterial({color:'#fff4cf',opacity:0,dash:.45,dashN:8,cut:.18,name:'comic-fx-join-ping'}):new T.MeshBasicMaterial({color:'#fff4cf',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending}));m.name='join-call-ping-'+i;m.visible=false;m.renderOrder=4;m.frustumCulled=false;scene.add(m);return m;});
   return {
     setColour(hex:string){material.color.set(hex);passMat.color.set(hex).lerp(AIM_ON,.25);haloMat.color.set(hex);for(const m of pings)(m.material as T.MeshBasicMaterial).color.set(hex).lerp(AIM_ON,.45);},
     hide(){compass.visible=pass.visible=halo.visible=arrow.visible=forward.visible=aims.visible=false;pings[0].visible=pings[1].visible=false;},

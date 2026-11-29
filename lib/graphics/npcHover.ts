@@ -6,7 +6,7 @@ export function createNpcHover(scene:T.Scene,name='npc-hover-glow'){
  // Comic look (the highlight language of comicHighlight.ts: warm white, ink edge, a double ground ring, pop ticks over the head):
  // the ring is a drawn double ring, the additive halo becomes the ticks (camera facing), the additive light column is not drawn.
  const fx=comicFx(),ringGeometry:T.BufferGeometry=fx?fxQuad('ring',.66):new T.RingGeometry(.43,.54,40),ringMaterial=fx?fxMaterial({color:'#fff4d8',opacity:0,cut:.12,name:'comic-fx-hover-ring'}):new T.MeshBasicMaterial({color:'#ffe093',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false});
- const ring=new T.Mesh(ringGeometry,ringMaterial);ring.rotation.x=-Math.PI/2;ring.position.y=.035;root.add(ring);
+ if(fx){ringMaterial.polygonOffset=true;ringMaterial.polygonOffsetFactor=-2;ringMaterial.polygonOffsetUnits=-2;}/* raised pavements: the flat quad must not sink into the kerb */const ring=new T.Mesh(ringGeometry,ringMaterial);ring.rotation.x=-Math.PI/2;ring.position.y=.035;root.add(ring);
  const haloGeometry:T.BufferGeometry=fx?fxQuad('ticks',.4):new T.RingGeometry(.39,.72,40),haloMaterial=fx?fxMaterial({color:'#fff4d8',opacity:0,billboard:true,cut:.03,name:'comic-fx-hover-ticks'}):new T.MeshBasicMaterial({color:'#8df0c8',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
  const halo=new T.Mesh(haloGeometry,haloMaterial);halo.rotation.x=-Math.PI/2;halo.position.y=fx?2.35:.03;root.add(halo);
  const geometry=new T.CylinderGeometry(.38,.55,2.1,32,1,true);geometry.translate(0,1.05,0);

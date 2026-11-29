@@ -1,14 +1,16 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 
 /** Finite kick feedback. Particles are created on demand and sleep when empty. */
 export function createUmbrellaReaction(){
  const entries:{mesh:T.Mesh;x:number;y:number;z:number;floor:number;radius:number;targets:T.Box3[];age:number;popped:boolean}[]=[];
  const active=new Set<typeof entries[number]>();
  const particles:{mesh:T.Mesh;age:number;vx:number;vy:number;vz:number}[]=[];
- let particleGeometry:T.OctahedronGeometry|undefined,particleMaterial:T.MeshBasicMaterial|undefined;
+ let particleGeometry:T.BufferGeometry|undefined,particleMaterial:T.MeshBasicMaterial|undefined;
  function burst(e:typeof entries[number]){
-  particleGeometry??=new T.OctahedronGeometry(.09,0);
-  particleMaterial??=new T.MeshBasicMaterial({color:0xffe8b0});
+  // Comic look: the pop throws flat inked paper bits (camera facing) instead of plain octahedra; the same lazy pool of 30.
+  particleGeometry??=comicFx()?fxQuad('bit',.15):new T.OctahedronGeometry(.09,0);
+  particleMaterial??=comicFx()?fxMaterial({color:0xffe8b0,billboard:true,name:'comic-fx-umbrella-bit'}):new T.MeshBasicMaterial({color:0xffe8b0});
   for(let i=0;i<10;i++){
    let p=particles.find(p=>!p.mesh.visible);
    if(!p){if(particles.length>=30)break;const mesh=new T.Mesh(particleGeometry,particleMaterial);p={mesh,age:0,vx:0,vy:0,vz:0};particles.push(p);}
