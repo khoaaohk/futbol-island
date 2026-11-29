@@ -10,13 +10,17 @@ import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {applyCelebrationArms} from '@/lib/graphics/celebrations';
 import {PREVIEW_MOVES,createPreviewDriver,moveBounds,stepBounds,type PreviewFrame,type PreviewProbe} from '@/lib/graphics/previewMoves';
 import {CUSTOMIZATION_OPTIONS,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,type CharacterCustomization} from '@/lib/town/customization';
+import {installComicPreviewLook,PREVIEW_STAGE} from '@/lib/graphics/comicPreviewLook';
 import styles from './CharacterCustomizer.module.css';
+import stage from './ComicPreviewStage.module.css';
 
 /** After an appearance change the rig keeps drawing briefly (so the idle settles), then the preview sleeps. */
 const SETTLE_MS=900;
 /** After a move's loops finish and it has settled into idle, the preview draws this long more, then sleeps. */
 const IDLE_TAIL_MS=700;
 const FPS=24;
+/** Comic look only: the display stand's radius (the moves' travel stays on it). */
+const STAND_R=1.7;
 /**
  * Uses the exact island rig (bean style by default). One small renderer exists only while the host is open.
  * The rig performs the selected move in place (lib/graphics/previewMoves.ts): a few loops, then idle.
@@ -45,12 +49,17 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   const camera=new T.PerspectiveCamera(32,1,.1,20);camera.position.set(2.2,1.85,4.7);camera.lookAt(0,.9,0);
   const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=true;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
   createIslandLighting(scene,hemi,sun,renderer).update('sunset',0,true);
-  const turntable=new T.Group(),rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
+  const turntable=new T.Group();
+  // `?look=comic` (lib/graphics/comicPreviewLook.ts): the island's banded shading, studio lights, the ink pass (this is the one hero
+  // canvas) and a display stand; the backdrop becomes a CSS halftone stage behind a transparent scene. Null without the switch.
+  const comic=installComicPreviewLook(renderer,scene,{ink:'pass',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element.clientHeight});
+  if(comic){scene.background=null;element.classList.add(stage.stage);}
+  const rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
   // No coloured ground (user, Sep 26 2026): the bean stands on the plain background. An invisible shadow catcher keeps
   // the sun's soft shadows (feet and ball), and a small radial blob under the player gives a contact shadow.
-  const groundGeometry=new T.CircleGeometry(2.1,48),groundMaterial=new T.ShadowMaterial({color:'#1d3b33',opacity:.22});
-  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;turntable.add(ground);
-  const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(29,59,51,.34)');r.addColorStop(.55,'rgba(29,59,51,.16)');r.addColorStop(1,'rgba(29,59,51,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
+  const groundGeometry=new T.CircleGeometry(2.1,48),groundMaterial=new T.ShadowMaterial({color:comic?PREVIEW_STAGE.shade:'#1d3b33',opacity:comic?.3:.22});// comic: the look's lavender shade
+  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;turntable.add(ground);if(comic)ground.scale.setScalar(STAND_R/2.1);// the shadow catcher ends with the stand's top
+  const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);const c=comic?'74,58,128':'29,59,51';r.addColorStop(0,`rgba(${c},.34)`);r.addColorStop(.55,`rgba(${c},.16)`);r.addColorStop(1,`rgba(${c},0)`);g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const blobMap=new T.CanvasTexture(blobCanvas),blobGeometry=new T.PlaneGeometry(1,1),blobMaterial=new T.MeshBasicMaterial({map:blobMap,transparent:true,depthWrite:false});
   const blob=new T.Mesh(blobGeometry,blobMaterial);blob.rotation.x=-Math.PI/2;blob.position.y=-.005;blob.scale.set(.95,.7,1);blob.renderOrder=-1;turntable.add(blob);
   const ballMap=createMatchBallTexture(),ballGeometry=new T.SphereGeometry(.19,20,14),ballMaterial=new T.MeshStandardMaterial({map:ballMap,roughness:.8});
@@ -118,7 +127,7 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   const poseStill=()=>{syncProbe();const f=driver.still(PREVIEW_MOVES[moveRef.current]?.id??'showcase',probe);for(let i=0;i<12;i++){elapsed+=1/60;apply(f,1/60,true);}still=true;};
   const draw=(dt=0)=>{
    if(!awake())return;
-   if(needsAppearance){const value=appearance.current,male=value.character!=='female';scene.background=new T.Color(male?'#a9cfe5':'#e8b6aa');rig.setAppearance(value);rig.setBeanLook(beanLookFor(value),playerOutfit(value));/* Oct 21 2026: the always-worn pack follows the kit (docs/backpack.md) */if(pack)pack.refresh(playerOutfit(value));else pack=wearBackpack(rig.root,playerOutfit(value));needsAppearance=false;syncProbe();}
+   if(needsAppearance){const value=appearance.current,male=value.character!=='female';if(comic)element.dataset.comicTone=male?'sky':'coral';else scene.background=new T.Color(male?'#a9cfe5':'#e8b6aa');rig.setAppearance(value);rig.setBeanLook(beanLookFor(value),playerOutfit(value));/* Oct 21 2026: the always-worn pack follows the kit (docs/backpack.md) */if(pack)pack.refresh(playerOutfit(value));else pack=wearBackpack(rig.root,playerOutfit(value));needsAppearance=false;syncProbe();}
    if(reduced.matches){if(!still)poseStill();}
    else{still=false;elapsed+=dt;syncProbe();apply(driver.step(dt,probe),dt,false);if(driver.id==='showcase'&&driver.stepIndex!==framedStep)needsFit=true;}
    if(needsFit){fit();needsFit=false;}
@@ -167,7 +176,7 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   resize();resume();
   // Dev/test hook (strips): seek the current move to t seconds and draw one frame.
   (window as unknown as {__fiPreview?:unknown}).__fiPreview={seek:(t:number)=>{stop();driver.set(PREVIEW_MOVES[moveRef.current].id);for(let s=0;s<t;s+=1/30){elapsed+=1/30;syncProbe();apply(driver.step(1/30,probe),1/30,false);}needsFit=true;cameraSnap=true;fit();renderer.render(scene,camera);},get sleeping(){return frame===0&&timer===0;},get step(){return driver.finished?'idle':'playing';}};
-  return()=>{disposed=true;refresh.current=null;selectMove.current=null;stop();cancelAnimationFrame(turnFrame);observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',resume);reduced.removeEventListener('change',motionChange);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',release);canvas.removeEventListener('pointercancel',release);canvas.removeEventListener('lostpointercapture',release);delete (window as unknown as {__fiPreview?:unknown}).__fiPreview;pack?.dispose();rig.dispose();groundGeometry.dispose();groundMaterial.dispose();blobGeometry.dispose();blobMaterial.dispose();blobMap.dispose();ballGeometry.dispose();ballMaterial.dispose();ballMap.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
+  return()=>{disposed=true;if(comic){comic.dispose();element.classList.remove(stage.stage);delete element.dataset.comicTone;}refresh.current=null;selectMove.current=null;stop();cancelAnimationFrame(turnFrame);observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',resume);reduced.removeEventListener('change',motionChange);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',release);canvas.removeEventListener('pointercancel',release);canvas.removeEventListener('lostpointercapture',release);delete (window as unknown as {__fiPreview?:unknown}).__fiPreview;pack?.dispose();rig.dispose();groundGeometry.dispose();groundMaterial.dispose();blobGeometry.dispose();blobMaterial.dispose();blobMap.dispose();ballGeometry.dispose();ballMaterial.dispose();ballMap.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
  },[open]);
  const option=(key:keyof CharacterCustomization)=>CUSTOMIZATION_OPTIONS[key].find(item=>item.id===value[key])?.label.toLowerCase();
  const name=value.character==='female'?'female':'male',kit=option('clothing');

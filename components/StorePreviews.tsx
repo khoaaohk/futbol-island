@@ -7,7 +7,8 @@ import {ISLAND_LIGHT_PRESETS,ISLAND_SUN_POSITION} from '@/lib/graphics/islandLig
 import {DEFAULT_CUSTOMIZATION} from '@/lib/town/customization';
 import {STORE_ITEMS,type StoreItem} from '@/lib/town/store';
 import {ballPictureUrl,ballPictureUrlNow,vendingBallPicture} from '@/lib/graphics/vendingProductArt';
-import {comicPreview,VENDING_COMIC_STATS} from '@/lib/graphics/vendingComic';
+import {comicPreview,comicBallOnCell,VENDING_COMIC_STATS} from '@/lib/graphics/vendingComic';
+import {comicPreviewOn,comicCutoutInk} from '@/lib/graphics/comicPreviewLook';
 /**
  * Ball framing (user, Sep 30 2026: "fix the perspective of the balls" / "the balls need to be the same as the real balls"):
  * a near-front camera 12° above the ball, looking from the island camera's side, the ball turned so one of the walking ball's six
@@ -16,6 +17,8 @@ import {comicPreview,VENDING_COMIC_STATS} from '@/lib/graphics/vendingComic';
  * `view` is the ball-local direction that faces the camera; `roll` turns the ball about that line (radians). A style may override
  * it so its signature marking faces front (baked into public/vending/products/ball-<style>.png by scripts/capture-vending-products.cjs).
  */
+/** The height (CSS px) these 340 x 220 pictures are typically shown at: sets the baked ink line's width (comicPreviewInkPx). */
+const SHOWN_H=120;
 export const BALL_VIEW={view:[.25,.25,1] as [number,number,number],roll:47*Math.PI/180};
 export const BALL_VIEW_BY_STYLE:Partial<Record<string,{view:[number,number,number];roll:number}>>={
  // The laces sit around the +x patch: turn them toward the front so the stitching shows beside it.
@@ -28,7 +31,9 @@ export const BALL_VIEW_BY_STYLE:Partial<Record<string,{view:[number,number,numbe
  *  slice (requestIdleCallback; Safari: a 400 ms timeout, then short timer slices). The map is still published once, complete,
  *  so callers that cache the first non-empty result (VendingMachine, Backpack) keep every picture. */
 /** `comic` (the vending machine under `?look=comic` only): the gear is drawn through the look's shading path (vendingComic.comicPreview). */
-export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=false,comic=false){
+/** Default under `?look=comic` (every other caller: backpack, wardrobe, onboarding; lib/graphics/comicPreviewLook.ts): `'ink'` = the same
+ *  shading path plus the silhouette inked in 2D on the snapshot (no render pass), and a live ball snapshot drawn as the baked ones are. */
+export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=false,comic:boolean|'ink'=comicPreviewOn()?'ink':false){
  const [previews,setPreviews]=useState<Record<string,string>>({});
  useEffect(()=>{
   if(!open)return;
@@ -75,14 +80,17 @@ export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=fals
     if(ball.visible){ballAppearance.setStyle(value.ball);ball.quaternion.copy(orient(BALL_VIEW_BY_STYLE[value.ball]??BALL_VIEW));}
     hemi.visible=sun.visible=!ball.visible&&!cp;if(cp)cp.hemi.visible=cp.sun.visible=!ball.visible;ballHemi.visible=ballSun.visible=shadow.visible=ball.visible;
     const tall=['helicopter','ironman'].includes(item.option.id),wide=item.option.id==='mini-plane';camera.position.set(wide?4.6:3,tall?2.65:wide?3:2.2,tall?4.4:wide?5.2:3.5);camera.lookAt(0,tall?1.15:.72,0);if(cp&&!ball.visible){if(cp.render(camera))VENDING_COMIC_STATS.previews++;}else r.render(scene,ball.visible?ballCamera:camera);
+    const inked=(c:HTMLCanvasElement)=>{if(comic!=='ink')return c.toDataURL('image/png');
+     if(ball.visible){const b=document.createElement('canvas');b.width=340;b.height=220;const g=b.getContext('2d');if(!g)return c.toDataURL('image/png');g.drawImage(c,0,0);comicBallOnCell(g,340,220);const url=b.toDataURL('image/png');b.width=b.height=1;return url;}
+     const k=comicCutoutInk(c,340,220,SHOWN_H),url=k.toDataURL('image/png');k.width=k.height=1;return url;};
     if(item.category!=='ball'&&source&&target&&read&&paint){
      read.clearRect(0,0,340,220);read.drawImage(r.domElement,0,0);
      const pixels=read.getImageData(0,0,340,220).data;let left=340,right=-1,top=220,bottom=-1;
      for(let y=0;y<220;y++)for(let x=0;x<340;x++)if(pixels[(y*340+x)*4+3]>12){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
      if(right>=left){const w=right-left+1,h=bottom-top+1,scale=Math.min(324/w,212/h),dw=w*scale,dh=h*scale;
-      paint.clearRect(0,0,340,220);paint.drawImage(source,left,top,w,h,(340-dw)/2,218-dh,dw,dh);result[item.id]=target.toDataURL('image/png');
-     }else result[item.id]=r.domElement.toDataURL('image/png');
-    }else result[item.id]=r.domElement.toDataURL('image/png');
+      paint.clearRect(0,0,340,220);paint.drawImage(source,left,top,w,h,(340-dw)/2,218-dh,dw,dh);result[item.id]=inked(target);
+     }else result[item.id]=inked(r.domElement);
+    }else result[item.id]=inked(r.domElement);
    };
   };
   // One slice: set up (first slice) and snapshot items until the idle budget runs out (always at least one item).
