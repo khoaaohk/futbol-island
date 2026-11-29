@@ -31,5 +31,3 @@ export const BORE_HIDE={depth:10,mouth:45} as const;
  *  further than this from the camera (m, to the batch's bounding sphere). The play camera sits ~23 m from the player. */
 export const DRESS_SHADOW_NEAR=45;
 
-/** Trim 2, far people: a person (beanSkin.ts) further than this from the camera (m) does not cast (shadow pass only). */
-export const PEOPLE_SHADOW_FAR=35;
