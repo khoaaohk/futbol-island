@@ -40,7 +40,7 @@ const vnoise=(x:number,z:number,s:number,k=0)=>{const fx=x/s,fz=z/s,ix=Math.floo
 export const GOAT_TRACK:readonly (readonly [number,number])[]=[[128.7,3.5],[142,12.5],[129.8,16.7],[164.5,22],[139.3,27.9],[155.5,35.1],[142.8,40.8],[153.4,46.6]];
 /** Tree clumps: [bearing, height, trees, kind (0 pines, 1 mixed, 2 round), spread m]. Open grass between them. */
 export const HILL_CLUMPS:readonly (readonly [number,number,number,number,number])[]=[
- [173,10,5,1,7],[127,12,5,0,6],[177,24,4,0,6],[130,27,6,0,7],[152,32,3,0,4.5],[187,37,4,0,5],[121,39,3,0,5],[197,14,5,1,7],[110,20,5,1,7],
+ [167,7,3,2,5],[173,10,5,1,7],[127,12,5,0,6],[177,24,4,0,6],[130,27,6,0,7],[152,32,3,0,4.5],[187,37,4,0,5],[121,39,3,0,5],[197,14,5,1,7],[110,20,5,1,7],
  [216,22,5,0,6],[237,10,4,2,6],[250,30,5,0,6],[268,16,6,1,7],[285,34,4,0,5],[300,12,5,1,7],[318,26,5,0,6],[338,10,4,2,6],[355,32,4,0,5],
  [15,18,5,1,7],[38,30,4,0,5],[55,10,5,2,6],[75,24,5,0,6],[95,12,4,1,6],[100,36,3,0,5]];
 /** Rock outcrops: [bearing, height, rocks, size m]. The first rock is the big rounded one. */
@@ -50,9 +50,9 @@ export const HILL_OUTCROPS:readonly (readonly [number,number,number,number])[]=[
 /** Painted scree / bare-earth patches: [bearing, height, radius m, kind (0 scree, 1 earth)]. Outcrops over 30 m add their own scree. */
 export const SCREE:readonly (readonly [number,number,number,number])[]=[[146,26,7,1],[168,21,6,1],[182,30,9,0],[120,24,7,1],[160,37,8,0],[255,22,8,1],[300,30,9,0],[40,22,8,1],[80,32,8,0],[225,34,8,0]];
 /** Gorse drifts: [bearing, height, bushes, spread m]. */
-export const HILL_GORSE:readonly (readonly [number,number,number,number])[]=[[162,11,7,6],[138,23,6,5],[179,17,7,6],[149,37,6,5],[124,18,6,5],[200,28,6,6],[228,16,7,6],[275,26,6,6],[310,18,6,6],[345,26,6,5],[30,14,6,6],[70,16,6,6],[105,28,6,5]];
+export const HILL_GORSE:readonly (readonly [number,number,number,number])[]=[[158,6,6,5],[143,6.5,5,5],[162,11,7,6],[138,23,6,5],[179,17,7,6],[149,37,6,5],[124,18,6,5],[200,28,6,6],[228,16,7,6],[275,26,6,6],[310,18,6,6],[345,26,6,5],[30,14,6,6],[70,16,6,6],[105,28,6,5]];
 /** Alpine flower drifts: [bearing, height, colour (0 pink, 1 gold, 2 white), spread m]. */
-export const HILL_FLOWERS:readonly (readonly [number,number,number,number])[]=[[156,13,0,6],[140,30,1,6],[172,27,2,6],[158,44,0,5],[128,7,1,6],[185,12,2,6],[210,30,0,6],[245,14,1,6],[280,14,2,6],[320,12,0,6],[10,28,1,6],[50,20,2,6],[90,20,0,6],[115,32,1,6]];
+export const HILL_FLOWERS:readonly (readonly [number,number,number,number])[]=[[163,7,1,6],[156,13,0,6],[140,30,1,6],[172,27,2,6],[158,44,0,5],[128,7,1,6],[185,12,2,6],[210,30,0,6],[245,14,1,6],[280,14,2,6],[320,12,0,6],[10,28,1,6],[50,20,2,6],[90,20,0,6],[115,32,1,6]];
 /** Goat-track furniture: [corner index of GOAT_TRACK, kind]. */
 const GOAT_SPOTS:readonly (readonly [number,'bench'|'shrine'])[]=[[3,'bench'],[5,'shrine'],[6,'bench']];
 /** Hill greens and stones (the look's own: the lawn, the tree kit's greens, Summit's rock greys, the trail's sand). */
@@ -70,7 +70,7 @@ export function goatTrack():IslePoint[]{if(goatLine)return goatLine;const out:Is
 const goatDistance=(x:number,z:number)=>{let d=1e9;for(const p of goatTrack()){const e=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);if(e<d)d=e;}return Math.sqrt(d);};
 /** Ribbons the terrain build drapes into its ground pieces (summitIsleWorld.ts): centre line, half width, lift, colour by row / edge. */
 export function summitHillRibbons():{line:IslePoint[];half:number;lift:number;tone:(i:number,f:number)=>T.Color}[]{const c=new T.Color();
- return [{line:goatTrack(),half:.62,lift:.05,tone:(i,f)=>c.setRGB(...TONE.worn).multiplyScalar((f?.84:.97)*(.94+.1*jit(Math.floor(i/5),31))).clone()}];}
+ return [{line:goatTrack(),half:.5,lift:.05,tone:(i,f)=>c.setRGB(...TONE.worn).multiplyScalar((f?.8:.93)*(.94+.1*jit(Math.floor(i/5),31))).clone()}];}
 
 /** The slopes' own copy of Summit's ground material (same shader and vertex colours as summit-isle-ground) that marks its pixels as
  *  HILL ground: alpha 0.25 in the look's target, which the ink pass reads (comicLook.ts: no ink where one fold stands in front of another). */
@@ -183,7 +183,7 @@ export function dressSummitHill(t:SummitHillTools):SummitHillStats{
  const put=(s:Soup,x:number,z:number)=>{if(!s.p.length)return;S.triangles+=s.triangles;t.soup(x,z,s.p,s.c);};
 
  // ---- trees: a pine (the park conifer on a bare trunk) and a round tree (the tree kit's own, crown eased round); no fruit rig
- const pine=(x:number,z:number,s:number)=>{const y=t.yAt(x,z),p=comicPine(x,z,s,{base:1.5}),th=1.9*s;
+ const pine=(x:number,z:number,s:number,low=false)=>{const y=t.yAt(x,z),p=comicPine(x,z,s,{base:1.5,low}),th=1.9*s;
   const tg=new T.CylinderGeometry(.09*s,.2*s,th+.5,5,1,true);S.triangles+=tris(tg)+p.triangles;t.bake(x,z,tg,'#8a6a48',mat(x,y+th/2-.25,z));t.shaded(x,z,p.leaves,p.paint,p.shade,mat(x,y-.1,z));
   t.obstacles.push(trunkCollider(x,z,.2*s));t.assets.push({kind:'tree',x,z,w:.5*s,d:.5*s,visualW:3.2*s,visualD:3.2*s,canopyHeight:y+p.top,baseY:y});S.trees++;S.treeSpots.push({x,z,r:1.6*s});};
  const round=(x:number,z:number,s:number)=>{const y=t.yAt(x,z),tr=comicTree(x,z,s,{trunkFoot:.2,trunkTop:.13,context:'summit',species:jit(x,z)>.6?'tall':'shade',low:true}),dc=summitDomeCrown(tr.leaves,tr.lobes,tr.shade);tr.leaves.dispose();tr.leaves=dc.leaves;tr.shade=dc.shade;tr.triangles=dc.leaves.getAttribute('position').count/3+tr.bark.getAttribute('position').count/3;
@@ -192,7 +192,7 @@ export function dressSummitHill(t:SummitHillTools):SummitHillStats{
  HILL_CLUMPS.forEach(([a,h,n,kind,spread],ci)=>{const c=at(a,h);let placed=0;
   for(let j=0;j<n*4&&placed<n;j++){const ang=jit(ci*13+j,61)*Math.PI*2,rad=spread*Math.sqrt(jit(ci*13+j,62))*(placed?1:.3),x=c.x+Math.cos(ang)*rad,z=c.z+Math.sin(ang)*rad;
    if(!free(x,z,1.5,1.12))continue;const big=placed===0,isPine=kind===0||kind===1&&jit(ci*13+j,63)<.6,s=(isPine?(big?1.45:.95+.4*jit(ci*13+j,64)):(big?1.2:.85+.3*jit(ci*13+j,64)))*(h>30?.85:1);
-   if(isPine)pine(x,z,s);else round(x,z,s);mine.push({x,z,r:isPine?1.5:1.9});placed++;}});
+   if(isPine)pine(x,z,s,!big&&!(a>105&&a<205));/* heat: the full three-skirt pine for each clump's big tree and on the west face (the train's view); two skirts elsewhere */else round(x,z,s);mine.push({x,z,r:isPine?1.5:1.9});placed++;}});
 
  // ---- rock outcrops: a big rounded rock (lit top, mid sides, dark foot, a moss cap) and smaller ones leaning on it; all solid
  const rock=(s:Soup,x:number,z:number,r:number,seed:number,detail:number)=>{const y=t.yAt(x,z),g=new T.IcosahedronGeometry(1,detail),P=g.getAttribute('position'),sx=r*(1+.35*jit(seed,3)),sy=r*(.62+.22*jit(seed,8)),sz=r*(1+.3*jit(seed,4)),yaw=jit(seed,5)*6.28,cs=Math.cos(yaw),sn=Math.sin(yaw);
@@ -211,14 +211,15 @@ export function dressSummitHill(t:SummitHillTools):SummitHillStats{
  // ---- gorse: low cushions in drifts, their lit tops in flower (the look's yellow); too low to block
  HILL_GORSE.forEach(([a,h,n,spread],gi)=>{const c=at(a,h),s=new Soup();
   for(let j=0,placed=0;j<n*3&&placed<n;j++){const ang=jit(gi*11+j,81)*6.28,rad=spread*Math.sqrt(jit(gi*11+j,82)),x=c.x+Math.cos(ang)*rad*1.5,z=c.z+Math.sin(ang)*rad*.8;
-   if(!free(x,z,.3,1.2))continue;const r=.8+.55*jit(gi*11+j,83);dome(s,x,t.yAt(x,z),z,r,r*.62,r,gi*37+j,GORSE.top,GORSE.mid,GORSE.under,GORSE.gold);mine.push({x,z,r:.4});S.bushes++;placed++;}
+   if(!free(x,z,.3,1.2))continue;const r=.8+.55*jit(gi*11+j,83);dome(s,x,t.yAt(x,z),z,r,r*.62,r,gi*37+j,GORSE.top,GORSE.mid,GORSE.under,GORSE.gold,6);mine.push({x,z,r:.4});S.bushes++;placed++;}
   put(s,c.x,c.z);});
 
  // ---- alpine flowers: drifts of small bright dabs in one colour (with a paler one mixed in), strung along the contour
  HILL_FLOWERS.forEach(([a,h,ck,spread],fi)=>{const c=at(a,h),s=new Soup(),[c1,c2]=FLOWER[ck%3];
   for(let j=0;j<44;j++){const ang=jit(fi*17+j,91)*6.28,rad=spread*.8*jit(fi*17+j,92),x=c.x+Math.cos(ang)*rad*1.5,z=c.z+Math.sin(ang)*rad*.75;
-   if(terraceWeight(x,z)>0||summitTrailDistance(x,z)<2.2||t.nearLine(x,z,3)||goatDistance(x,z)<.9||summitGround(x,z)<1.2)continue;
+   if(terraceWeight(x,z)>0||summitTrailDistance(x,z)<2.2||t.nearLine(x,z,9)||goatDistance(x,z)<.9||summitGround(x,z)<1.2||summitSlope(x,z)>1.3)continue;
    const y=t.yAt(x,z),r=.15+.14*jit(fi*17+j,93),col=lin(jit(fi*17+j,94)>.3?c1:c2),a0=jit(fi*17+j,95)*6.28,top:V=[x,y+r*.9+.05,z],I:V=[x,y-.2,z],R:V[]=[0,1,2].map(q=>[x+Math.cos(a0+q*2.094)*r,t.yAt(x+Math.cos(a0+q*2.094)*r,z+Math.sin(a0+q*2.094)*r)+.03,z+Math.sin(a0+q*2.094)*r] as V);
+   if(R.some(v=>Math.abs(v[1]-y)>.3))continue;// a bank's lip: no stretched petals
    for(let q=0;q<3;q++)s.tri(top,R[q],R[(q+1)%3],col,I,.92+.16*jit(fi*17+j+q,96));S.flowers++;}
   put(s,c.x,c.z);});
 

@@ -777,6 +777,32 @@ lilac, teal), saturated and mid-light; `comicRock(c)` = cool blue-violet stone; 
   hay bale, hen coop, water butt, produce crate, kit-style farm fence / gate, a queue rail.
 - Each new place brings its kit's one signs mesh (+1 draw call when in view), like every place before it.
 
+### Hillside kit: Summit Isle (`lib/town/comicSummit.ts`, Nov 28; owner: "move the summit hillside up the list, since that's most visible")
+
+A hill is read from 100 to 300 m (the train, the sea, the other islands), so it is dressed at HILL scale: tone bands, clumps and
+silhouettes, not small props. Everything lands in draws Summit already makes (terrain vertex colours, the sector ground pieces, the
+baked sector props): **no new draw call**. Dev: `&dev_hill=0` builds the comic Summit without the pass (before / after, heat A/B).
+
+| Piece | What | Data / call | Cost |
+|---|---|---|---|
+| Hill paint | three tone bands with soft painted edges that follow the folds and a painted light from the south-west (sunlit shoulder, mid slope, cool folds), contour bands (the grid's rings are contours), drier grass near the top, scree / bare-earth patches, worn verges along the trails | `summitHillPaint` on each terrain vertex colour; patches in `SCREE` | 0 triangles, 0 shader |
+| Goat track | a worn zig-zag footpath up the west face, draped like the trails; visual only (no carve, no map line) | `GOAT_TRACK` ([bearing, height] corners) | ~0.5k |
+| Hill ink | the slopes use `summitHillMaterial` (alpha 0.25 in the look's target): the ink pass adds 0.02 to a hill pixel's own slope, so a fold in front of a fold is not inked; the skyline keeps its line | `comicLook.ts` composite (one multiply-add) | 0 |
+| Round crowns | every leaf-cluster crown on Summit (rigged trees, orchard lobes) is redrawn as one closed rounded mass a cluster in the crown's own three tones banded by height; trunk, collider, fruit rig and sway unchanged | `summitDomeCrown`, `summitDomeLobe` | 42 / 36 a mass |
+| Shrubs | the shipped icosahedron bushes become rounded painted domes (same spot, size, collider) | `summitShrubSoup` | 35 to 65 |
+| Tree clumps | pines (park conifer on a bare trunk) and round trees in groups of 3 to 6, open grass between; no fruit rig, not tree sites; trunk colliders, tree assets (no landing on crowns) | `HILL_CLUMPS` [bearing, height, trees, kind, spread] | pine ~95, round ~110 |
+| Outcrops | a big rounded rock (lit top, mid sides, dark foot, moss cap) with smaller ones leaning on it; solid; painted scree under the high ones | `HILL_OUTCROPS` | ~140 an outcrop |
+| Gorse, flowers | low gorse domes in drifts with flowering tops; alpine flower drifts in one colour each (pink, gold, white) strung along the contour | `HILL_GORSE`, `HILL_FLOWERS` | 35 a bush, 3 a flower |
+| Trail fence | post-and-rail on the climb's steep side, 2.4 m off the tread's centre, no collider | from `SUMMIT_PATHS[1]` | ~30 a bay |
+| Goat-track spots | two stone benches at viewpoints, a wayside shrine (stone house, red gabled roof, gold lamp) | `GOAT_SPOTS` | < 80 each |
+| Cuttings | outside BOTH portals: coursed stone retaining walls in running bond that step down with the bank, a coping, a drain with a culvert mouth, ivy tongues and caps, shrubs on top, a low end pier | built from `TUNNEL.west / east` and the track curve | ~1.4k both portals |
+| Pennants | a string of cloth pennants between two timber poles (cloth wind, the street bunting's kit); two on the summit rim | park kit `pennants` (yaw 0, a = span, b = heading) in `SUMMIT_TOP` | ~250 a line |
+
+Rules: bearings are degrees round the peak (0 = east, 90 = south; the west portal is ~150, Coral Cay looks at ~260); a new row
+goes through `free()` (trails, goat track, the open Island Line, the terrace, landmarks, every shipped collider), so nothing shipped
+moves; most of the hill is too steep to walk, so colliders there only matter to balls and flyers. Not the rail kit's: the signal by
+the west portal and the overhead wire (`railComic.ts` / `trainWorld.ts`). Checks: `node tests/comic-summit.cjs`.
+
 ### How to dress a place (short form of "The dressed-place recipe")
 1. Shoot the "before" (`comic-look/scripts/cafe.cjs`, add the spot to `VIEWS`), Sunset low camera first, then Day play camera.
 2. In the place's builder add an `if(comicOn())` branch that calls one `dress<Place>Comic(tools,place)` in its own file.
