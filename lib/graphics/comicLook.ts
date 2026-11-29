@@ -30,7 +30,7 @@ export function urlSearch():string{try{if(typeof window==='undefined'||!window||
  *  NEXT_PUBLIC_LOOK_DEFAULT=comic (next.config sets it on Vercel builds; a local dev server / build passes it by hand). There,
  *  `?look=classic` shows the shipped look (the way back, and the before / after). Without it (Node tests, local runs) the look
  *  is on only with `?look=comic`, as before, so every pinned shipped-look test is untouched. */
-const COMIC_DEFAULT=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';
+let COMIC_DEFAULT=false;try{COMIC_DEFAULT=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{/* a sandbox with no `process` (tests): off */}
 let cached:boolean|null=null;
 export function comicOn():boolean{
  if(typeof window==='undefined')return false;
