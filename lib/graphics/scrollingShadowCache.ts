@@ -23,7 +23,7 @@ import * as T from 'three';
  */
 export const SHADOW_CACHE_PAD=.25;// of the map size, each side (1024 map: 256 texels, ~25-30 m of walking at the phone's box)
 const DEPTH_MARGIN=40,STATIC_LAYER=29;
-export type ScrollingShadowCacheHooks={/** Around a rebuild: culling that follows the view must be off (the cache outlives the view). */build?(on:boolean):void};
+export type ScrollingShadowCacheHooks={/** True = draw this frame in full (the Summit bore: a passenger shading difference was found there, unexplained). */skip?():boolean;/** Around a rebuild: culling that follows the view must be off (the cache outlives the view). */build?(on:boolean):void};
 type Key={n:number;l:number;r:number;t:number;b:number;dx:number;dy:number;dz:number;sig:number};
 const defaultShadowHook=T.Object3D.prototype.onBeforeShadow;
 export function staticShadowCaster(o:T.Object3D):o is T.Mesh{
@@ -40,7 +40,7 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
   const same=next.length===statics.length&&next.every((o,i)=>o===statics[i])&&nextProxies.length===proxies.length&&nextProxies.every((o,i)=>o===proxies[i]);
   statics=next;proxies=nextProxies;for(const o of [...statics,...proxies])o.layers.enable(STATIC_LAYER);childCount=scene.children.length;if(!same){force=true;stats.rescans++;}}
  const buildCamera=new T.PerspectiveCamera();buildCamera.layers.set(STATIC_LAYER);
- const stats={hits:0,builds:0,rescans:0,fallbacks:0,fallbackWhy:'',reasons:{} as Record<string,number>,lastBuildMs:0,offset:[0,0]};
+ const stats={hits:0,builds:0,skipped:0,rescans:0,fallbacks:0,fallbackWhy:'',reasons:{} as Record<string,number>,lastBuildMs:0,offset:[0,0]};
  let running=true,cache:T.WebGLRenderTarget|null=null,key:Key|null=null,force=true;
  let cacheX=0,cacheY=0,depthNear=0,depthFar=0,pad=0,appBias:number|null=null,lastBias=NaN;
  const dir=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),basis=new T.Matrix4(),yUp=new T.Vector3(0,1,0);
@@ -84,9 +84,10 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
   // A frame that reuses the map (islandHeat / shadowSkip every-2nd cadence, stadium feed, shore water): three returns at once.
   if(!sm.enabled||(!sm.autoUpdate&&!sm.needsUpdate)||!lights.includes(sun)||(!shadow.autoUpdate&&!shadow.needsUpdate))return original.call(this,lights,world,camera);// (no sun: the ink composite's quad scene)
   if(appBias!==null&&shadow.bias===lastBias){shadow.bias=appBias;}appBias=null;lastBias=NaN;// the app's bias for anything but a cached draw
+  if(hooks.skip?.()){stats.skipped++;return original.call(this,lights,world,camera);}// the cache stays; every key is re-checked on the next cached pass
   if(!running||world!==scene||lights.length!==1||lights[0]!==sun||!map||map.width!==map.height||map.width!==shadow.mapSize.x||!renderer.capabilities.isWebGL2||sm.type!==T.PCFSoftShadowMap){
    stats.fallbacks++;stats.fallbackWhy=!running?'off':world!==scene?'scene':lights.length!==1||lights[0]!==sun?'lights:'+lights.length:!map?'nomap':'other';
-   force=true;return original.call(this,lights,world,camera);}
+   if(running)force=true;return original.call(this,lights,world,camera);}
   if(scene.children.length!==childCount)rescan();
   dir.subVectors(sun.target.position,sun.position).normalize();
   const n=map.width,tx=(cam.right-cam.left)/n,ty=(cam.top-cam.bottom)/n;
@@ -119,6 +120,6 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
  }
  return {stats,invalidate,
   get statics(){return statics.length;},
-  setEnabled(value:boolean){running=value;force=true;},
+  setEnabled(value:boolean){running=value;},// no rebuild: every key is re-checked on the next cached pass (A/B renders in one task keep the scrolled cache)
   dispose(){renderer.shadowMap.render=original;restoreMesh.removeFromParent();restoreMaterial.dispose();restoreGeometry.dispose();(restoreMesh.material as T.Material).dispose();if(appBias!==null&&sun.shadow.bias===lastBias)sun.shadow.bias=appBias;cache?.dispose();cache=null;for(const o of [...statics,...proxies])o.layers.disable(STATIC_LAYER);renderer.domElement.removeEventListener('webglcontextrestored',invalidate);}};
 }

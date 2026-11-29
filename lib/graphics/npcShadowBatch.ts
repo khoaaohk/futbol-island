@@ -100,7 +100,7 @@ export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enab
   stats.batched=stats.draws=stats.savedCalls=stats.farMuted=0;
   if(!enabled||!roots.length||!this.enabled||(!this.autoUpdate&&!this.needsUpdate))return original.call(this,lights,world,camera);
   active.length=0;
-  const ce=camera.matrixWorld.elements,cx=ce[12],cy=ce[13],cz=ce[14],far2=farCast*farCast;
+  const ce=camera.matrixWorld.elements,cx=ce[12],cy=ce[13],cz=ce[14],far2=farCast*farCast;// camera, not player: the play camera sits ~23 m up and back
   for(const root of roots){if(!root.visible||!root.parent)continue;
    for(const unit of root.children){if(!unit.visible)continue;
     if(far2<Infinity){const e=unit.matrixWorld.elements,dx=e[12]-cx,dy=e[13]-cy,dz=e[14]-cz;
@@ -140,6 +140,11 @@ export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enab
   /** Drop a unit's cached part list after its meshes change (appearance, costume). */
   refresh(unit:T.Object3D){units.delete(unit);},
   setEnabled(value:boolean){enabled=value;},
+  /** Saving 2's distance (m; Infinity = off): Town sets it once from comicTrim('farcast'); dev A/B on one page. */
+  setFarCast(m:number){farCast=m;},
+  get farCast(){return farCast;},
+  /** Debug / audits: the registered roots. */
+  get roots(){return roots as readonly T.Object3D[];},
   dispose(){if(renderer.shadowMap.render===wrapped)renderer.shadowMap.render=original;original=()=>{};
    for(const g of groups.values()){if(!g.mesh)continue;g.mesh.removeFromParent();if(!g.bean)g.mesh.geometry.dispose();(g.mesh.material as T.Material).dispose();if(g.bean){g.bean.depth.dispose();g.bean.fixed.texture.dispose();g.bean.pose.texture.dispose();}g.mesh.dispose();}
    groups.clear();}};

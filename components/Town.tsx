@@ -708,7 +708,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>npcShadows.dispose());
     const shadowVisibility=createShadowVisibility(renderer,scene,sun);
     disposers.add(()=>shadowVisibility.dispose());
-    const shadowCache=comicTrim('cache')?createScrollingShadowCache(renderer,scene,sun,{build:on=>{shadowVisibility.setEnabled(!on);npcShadows.setEnabled(!on);}}):createStaticShadowCache(renderer,scene,sun,!window.matchMedia("(pointer: coarse)").matches);/* comic saving 1: static shadow reuse while moving, every device (scrollingShadowCache.ts); the shipped look keeps the desktop at-rest cache */
+    const shadowCache=comicTrim('cache')?createScrollingShadowCache(renderer,scene,sun,{build:on=>{shadowVisibility.setEnabled(!on);npcShadows.setEnabled(!on);},skip:()=>(world.train?.boreDepth??0)>0}):createStaticShadowCache(renderer,scene,sun,!window.matchMedia("(pointer: coarse)").matches);/* comic saving 1: static shadow reuse while moving, every device (scrollingShadowCache.ts); the shipped look keeps the desktop at-rest cache */
     disposers.add(()=>shadowCache.dispose());
     /* Lighting 2 (Nov 28 2026): the train casts one closed shell per car, swapped in only while the sun's shadow map is drawn (trainRunning shadowPass). */{const shadowRender=renderer.shadowMap.render;renderer.shadowMap.render=(lights,sc,cam)=>{const tr=world.trainRun;tr?.shadowPass(true);try{shadowRender.call(renderer.shadowMap,lights,sc,cam);}finally{tr?.shadowPass(false);}};}
     coinHunt.connectCollisions(world.obstacles,world.roofObstacles);
