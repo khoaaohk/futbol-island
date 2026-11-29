@@ -197,6 +197,32 @@ the scene-to-texture with 2x MSAA and its resolve (0.5 to 1.5 ms on an Apple GPU
 real seabed shows (the clear window / swimming), contour wave lines that move in with the swash, a scalloped foam front with a lace
 sheet behind it, glints along the sun. 1611 ALU / 19 reads against the shipped 1950 / 20.
 
+## Effects (`comicFx.ts`, Nov 29 2026; `?look=comic`, off with `&fx=0`; built and looked at on desktop headless, not audited on a phone)
+Effects are DRAWN, not lit: a flat colour, a lavender shade band, an ink line inside the drawing, a white core where it helps. Never
+additive, never a soft falloff, never tone mapped.
+- **One atlas.** `fxAtlas()` is one 512 px canvas of 16 shapes (burst, twinkle, puff, ring, dash, drop, streak, crown, bit, dot, ticks,
+  target, star, shard, disc, ripple), built once on first use. It is a mask (R tone, G paint / ink, B keep-white), so one atlas serves
+  every colour: the effect's own colour (team colour, power level, coin gold, ride colour) tints it; ink stays ink.
+- **How an effect converts.** It keeps its pool, its instance count and its draw call and swaps its geometry for `fxQuad(cell)` (or
+  `fxCross` for streaks that must read from above and from the side) and its material for `fxMaterial`. Nothing is added to the scene.
+- **Timing.** Opacity is a CUT, not a fade: the value the effect already animates shows the shape solid until it drops under `cut`,
+  then it is gone. Rings break into dashes first (`dash`). `fade:true` only for big flat fills (the landing pool, the crater pool).
+  Motion is held on twos (`fxStep`, 12 a second) and pops with `fxSnap`; `fxRoll(i)` gives each instance its own roll.
+- **Billboards** face the camera in the vertex shader (`billboard`, `spin`), so pooled particles need no camera in their update.
+- **Ink pass.** Effects draw with depth write off and keep the target's alpha, so the screen ink pass never outlines a particle
+  (a pass line round a 0.3 s shape would crawl).
+- **Density.** A drawn stroke is heavier than a glow: where the shipped pool overlaps many soft sprites the comic one draws fewer
+  (flight streaks one in three, helicopter rings one in two) and grows less (boundary rings). Fewer instances, never more.
+- **Colour.** Meaning colours are kept. Opaque shipped particles that were tone mapped (jet plumes) are lightened toward white so the
+  flat colour does not come out louder than the shipped one. Decorative picks come from `FX_PALETTE`.
+- **Markers that teach or steer** (join rings and chevrons, keeper ring, lesson lanes and labels) keep their solid shapes; only their
+  additive glows change (the Pass halo is an open drawn ring, aim marks are inked targets, the keeper's reach fan and goal zone are
+  flat tint pools in hard steps).
+- **Ground quads on kerbs.** A flat quad at +0.035 can sink into a raised pavement: give ground rings a polygon offset (-2 / -2), as
+  the landing target and the hover ring do.
+- Review: `node scripts/shot-comic-fx.cjs <outDir> [groups=1..6] [off=-3 fwd=-2 lift=.15]` on a dev server (port 9318): before | after
+  frame strips per effect from the dev stage (`lib/dev/fxStage.ts`, never in a production bundle). Test: `node tests/comic-fx.cjs`.
+
 ## Catalogue: what exists, how to call it, what it costs
 Everything below is comic look only, deterministic by position (`seedAt(x,z)`), and adds 0 draw calls / materials / textures unless
 stated. "tris" = triangles per use, counted from the builders on Nov 27 (seeds 3, 7, 11, 19). A place is dressed by data: a list of `[kit, x, y, z, yaw]` rows passed to the place's `place()`.
