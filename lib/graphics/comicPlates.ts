@@ -30,6 +30,9 @@ export const comicPlates=():boolean=>{if(!comicOn())return false;if(platesFlag==
  *  Call once per sprite at creation; nothing happens with the plates off. */
 export function solidPlate<S extends {material:any;onBeforeRender:any}>(sprite:S):S{
  if(!comicPlates())return sprite;const m=sprite.material;m.depthWrite=true;m.alphaTest=.5;
+ /* A tag drawn over everything (depthTest off: the townspeople's name tags) writes NO depth in WebGL, so the ink of a pole behind it
+    still crossed its paper (owner's phone shot, Nov 29 2026). Same picture, but through an always-pass depth test, which does write. */
+ if(m.depthTest===false){m.depthTest=true;m.depthFunc=1/* THREE.AlwaysDepth */;}
  sprite.onBeforeRender=()=>{const a=Math.max(.01,.5*(m.opacity??1));if(m.alphaTest!==a)m.alphaTest=a;};return sprite;}
 
 export type TagKind='neighbour'|'coach'|'shop'|'helper'|'friend';
