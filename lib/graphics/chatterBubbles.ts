@@ -3,7 +3,7 @@
 // raycast, so they never block taps or the joystick. Reduced motion: the text stays, the pop (small overshoot) is dropped.
 import * as T from 'three';
 import {CHATTER} from '@/lib/town/npcChatter';
-import {comicPlates, drawBalloon, plateFont, PLATE_INK, type BalloonTone} from './comicPlates';
+import {comicPlates, drawBalloon, plateFont, PLATE_INK, type BalloonTone,solidPlate} from './comicPlates';
 
 const W = 512, H = 128, POP = .22;
 const easeOutBack = (t: number) => { const c1 = 1.70158, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; };
@@ -29,7 +29,7 @@ export function createChatterBubbles(scene: T.Scene) {
   const BASE = 3.6, items = Array.from({length: CHATTER.MAX}, () => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-    const s = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 4;
+    const s = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 4; solidPlate(s);
     s.center.set(.5, 0); root.add(s); // anchored at the bottom: grows upward from the head
     return {c, tex, s, age: 0, left: 0, total: 0};
   });

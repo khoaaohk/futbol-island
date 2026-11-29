@@ -5,7 +5,7 @@
 // nothing is allocated per frame and update() does almost nothing while nothing is showing.
 import * as T from 'three';
 import {EMOTE_EMOJI} from '../town/emoteReact';
-import {comicPlates, drawBalloon, drawSticker, plateFont, popScale, PLATE_INK} from './comicPlates';
+import {comicPlates, drawBalloon, drawSticker, plateFont, popScale, PLATE_INK,solidPlate} from './comicPlates';
 import {BUBBLE_COPIES, BUBBLE_LIFE, bubbleFrame, copyStart, type BubbleFrame} from '../town/emoteBubbleMotion';
 
 const textures = new Map<number, T.CanvasTexture>();
@@ -40,14 +40,14 @@ const SIZE = .72;
 export function createEmoteBubbles(scene: T.Scene): EmoteBubbles {
   const comic = comicPlates();
   const root = new T.Group(); root.name = 'emote-bubbles'; scene.add(root);
-  const makeSprite = () => { const s = new T.Sprite(new T.SpriteMaterial({transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 3; root.add(s); return s; };
+  const makeSprite = () => { const s = new T.Sprite(new T.SpriteMaterial({transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 3; solidPlate(s); root.add(s); return s; };
   const slots = [0, 1].map(() => ({copies: Array.from({length: BUBBLE_COPIES}, makeSprite), age: 0, seconds: 0, on: false, x: 0, y: 0, z: 0, seed: 0}));
   const fr: BubbleFrame = {visible: false, dx: 0, dy: 0, scale: 1, opacity: 0};
   const hide = (i: 0 | 1) => { const sl = slots[i]; sl.on = false; for (const s of sl.copies) s.visible = false; };
   // the text line: one sprite over a canvas, redrawn only when a line is shown
   const tc = document.createElement('canvas'); tc.width = 512; tc.height = 96;
   const tTex = new T.CanvasTexture(tc); tTex.colorSpace = T.SRGBColorSpace;
-  const tSprite = new T.Sprite(new T.SpriteMaterial({map: tTex, transparent: true, depthWrite: false,toneMapped:!comicPlates()})); tSprite.visible = false; tSprite.raycast = () => {}; tSprite.renderOrder = 4; root.add(tSprite);
+  const tSprite = new T.Sprite(new T.SpriteMaterial({map: tTex, transparent: true, depthWrite: false,toneMapped:!comicPlates()})); tSprite.visible = false; tSprite.raycast = () => {}; tSprite.renderOrder = 4; solidPlate(tSprite); root.add(tSprite);
   const text = {left: 0, total: 0};
   const ringMat = new T.MeshBasicMaterial({color: 0xffe08a, transparent: true, depthWrite: false, side: T.DoubleSide});
   const ring = new T.Mesh(new T.RingGeometry(.8, 1, 24), ringMat); ring.visible = false; ring.rotation.x = -Math.PI / 2; ring.raycast = () => {}; root.add(ring);
