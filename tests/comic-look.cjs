@@ -112,4 +112,30 @@ ok('budget pass (Nov 28): far fade is vertex-only and only for marked comic dres
  assert(/object\.castShadow\|\|object\.userData\.paintNoShadow===true\?paintMaterials\.get/.test(w),'paintNoShadow pieces keep their paint');
  assert(/export function comicDevFlag[^\n]*process\.env\.NODE_ENV==='production'[^\n]*return null/.test(cl),'dev_* flags are null in production');
 });
+// The same-look sea (comic default, Nov 28 2026, audit/WATER-PERF.md): the shipped water through a cheaper program; `&sea=shipped`
+// compiles the shipped program byte for byte. The pruned cell search is checked against the full 3x3 search in JS (same two distances).
+{const fsrc=(search)=>{global.window={location:{search},matchMedia:()=>({matches:true}),devicePixelRatio:3};const L3=createLoader();L3('lib/graphics/shadowEdgeFade.ts');const C3=L3('lib/graphics/comicLook.ts'),W3=L3('lib/graphics/waterSurface.ts');C3.comicOn();
+  const m=new T.MeshStandardMaterial({...W3.SEA_WATER_LOOK});m.map=new T.Texture();W3.patchOceanMaterial(m);const sh={uniforms:{},vertexShader:T.ShaderLib.physical.vertexShader,fragmentShader:T.ShaderLib.physical.fragmentShader};m.onBeforeCompile(sh,null);
+  const p=P.patched(T,m,'physical','ACESFilmicToneMapping',{...stock,...C3.comicChunks(stock)});return {C3,W3,m,frag:sh.fragmentShader,vert:sh.vertexShader,cost:P.programCost(p.source,p.defines,[desk,fx])};};
+ const same=fsrc('?look=comic&time=sunset'),ship=fsrc('?look=comic&time=sunset&sea=shipped'),off=fsrc('');
+ ok('same-look sea: the comic default; &sea=shipped is the shipped program byte for byte; the same-look edits are all applied; static budget pinned',()=>{
+  assert.equal(same.C3.comicSeaMode(),'same');assert.equal(ship.C3.comicSeaMode(),'live');assert.equal(off.C3.comicSeaMode(),'live');
+  assert.equal(ship.frag,off.frag,'&sea=shipped: the shipped fragment source');assert.equal(ship.vert,same.vert,'the vertex stage is untouched');
+  assert.equal(ship.m.customProgramCacheKey(),off.m.customProgramCacheKey());assert(/-same1$/.test(same.m.customProgramCacheKey()));
+  assert.equal((same.frag.match(/waterRibbonP\(/g)||[]).length,3,'definition + both layers');assert(!/\bwaterRibbon\(mat2/.test(same.frag),'no full search left in the block');
+  for(const g of ['if(k1>0.)st=k1*waterRibbonP','if(k2>0.)st=max(st','if(nearK<1.&&pxS<3.5){float sw=','if(smoothstep(10.+20.*s.a*vSeaA.w,6.,d)*smoothstep(.8,3.5,d)>0.){float cyc=','&&road>0.&&skyPx<1.){','if(pxS<4.){float sb='])assert(same.frag.includes(g),'missing edit '+g);
+  // the shipped colour constants are all still there, unchanged (owner: "keep the water the exact same colour")
+  const nums=s=>(s.match(/vec3\([^()]*\)/g)||[]).sort().join('|');assert.equal(nums(same.frag.replace(W3x(same).RIBBON_PRUNED_GLSL,'')),nums(ship.frag),'same vec3 constants');
+  console.log(`     ocean same-look (worst-case static, both sides of every new skip) ${same.cost.alu}/${same.cost.tex} vs shipped ${ship.cost.alu}/${ship.cost.tex}`);
+  assert(same.cost.tex<=ship.cost.tex,'no added texture read');assert(same.cost.alu<=ship.cost.alu+105,'same-look worst-case ALU '+same.cost.alu+' over its pin (shipped + 105: the skip tests and the 9 bound tests)');});
+ ok('same-look sea: the pruned F1 / F2 search returns the very same two distances as the full 3x3 search (200k random cells, worst-case jitter)',()=>{
+  let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};
+  for(let n=0;n<200000;n++){const fx=rnd()-.5,fy=rnd()-.5,J={};for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const k=rnd()<.15;J[x+','+y]=[.38*(k?Math.sign(rnd()-.5):Math.sin(rnd()*7)),.38*(k?Math.sign(rnd()-.5):Math.sin(rnd()*7))];}
+   const cellE=(x,y)=>{const j=J[x+','+y],rx=Math.fround(x+fx+j[0]),ry=Math.fround(y+fy+j[1]);return Math.fround(rx*rx+ry*ry);};
+   let a1=8,a2=8;for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const e=cellE(x,y);if(e<a1){a2=a1;a1=e;}else a2=Math.min(a2,e);}
+   const sx=fx>0?-1:1,sy=fy>0?-1:1;let b1=8,b2=8;
+   for(const [x,y] of [[0,0],[sx,0],[0,sy],[sx,sy],[-sx,0],[0,-sy],[-sx,sy],[sx,-sy],[-sx,-sy]]){const lx=Math.max(Math.abs(x+fx)-.3801,0),ly=Math.max(Math.abs(y+fy)-.3801,0);if(!(lx*lx+ly*ly<b2))continue;const e=cellE(x,y);if(e<b1){b2=b1;b1=e;}else b2=Math.min(b2,e);}
+   if(a1!==b1||a2!==b2)throw new Error(`cell ${n}: full ${a1},${a2} pruned ${b1},${b2}`);}});
+ function W3x(o){return o.W3;}
+}
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('comic-look: all ok');

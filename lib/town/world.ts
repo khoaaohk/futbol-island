@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn,comicDevFlag} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag,comicSeaMode} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -254,7 +254,12 @@ export function* buildTownSteps(scene: T.Scene) {
   // triangles. UVs are stretched with the size so the ripple tiles keep their size (texture repeat is set for 1400 m).
   const oceanGeometry=new T.PlaneGeometry(2100,1700),oceanUv=oceanGeometry.getAttribute('uv');for(let i=0;i<oceanUv.count;i++){oceanUv.setX(i,oceanUv.getX(i)*2100/1400);oceanUv.setY(i,oceanUv.getY(i)*1700/1400);}
   const water=new T.Mesh(oceanGeometry,oceanMat);water.rotation.x=-Math.PI/2;water.position.set(350,-.43,-90);
-  water.name='surrounding-ocean';scene.add(water);if(comicOn())scene.userData.comicSea=water.position.y;/* comic look: the ink pass skips what lies under the sea surface (comicLook.ts COMIC_UNDERWATER) */
+  water.name='surrounding-ocean';scene.add(water);
+  // Comic look, same-look sea (Nov 28 2026, audit/WATER-PERF.md): the ocean is one 2100 m quad sorted by its far-off centre, so it
+  // could draw before land / buildings / trees that then cover it and pay its whole program for nothing. Drawn after the other opaque
+  // meshes (before the shore strip, .5; swimClear / underwater keep their own late order on top of this base) the depth test drops
+  // those pixels before they are shaded; what is seen is unchanged. `&sea=shipped` keeps the shipped order.
+  if(comicSeaMode()==='same'&&!comicDevFlag('oceanorder0'))water.renderOrder=.4;if(comicOn())scene.userData.comicSea=water.position.y;/* comic look: the ink pass skips what lies under the sea surface (comicLook.ts COMIC_UNDERWATER) */
   // Island-wide moving shoreline (lib/graphics/islandShore.ts): swash, foam, wet sand and the ocean's depth gradient off ONE shore
   // field baked once at mount (Town calls islandShore.bake). It replaces the static shallows bands, the foam rings/lines round the
   // cay, causeway and East Pier, and the 30 static wave boxes off the west coast (Oct 12 2026).
