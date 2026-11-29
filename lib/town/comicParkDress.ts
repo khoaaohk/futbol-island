@@ -49,6 +49,7 @@ export const PARK_KITS={
  jumpers:(s:number,a?:number)=>K.jumpers(s,a??3.2),rebound:(s:number)=>K.reboundWall(s),cones:(s:number,a?:number,b?:number)=>K.coneCourse(s,a??6,b??7),stumps:(s:number)=>K.stumpCircle(s),
  // hilltop (Summit Isle)
  topo:(s:number)=>K.toposcope(s),cairn:(s:number,a?:number)=>K.cairn(s,a??1.3),alpine:(s:number,a?:number)=>K.alpineClump(s,a??1),
+ pennants:(s:number,a?:number,b?:number)=>K.pennantLine(s,a??10,b??0),
  finger:(_s:number,a?:number):Prop=>({body:fingerpost([[C.red,C.cream,C.iron],[C.teal,C.yellow,C.cream],[C.navy,C.cream,C.red]][(a??0)%3],2.3),solid:[[0,0,.3,.3]]}),
  sname:(s:number)=>K.parkBoard(s,'summit',2.6,.5,true,'#294f43'),
  tmap:(s:number)=>K.parkBoard(s,'trail',1.6,.6,true,'#294f43'),
@@ -63,11 +64,11 @@ export type ParkRow=readonly [kit:ParkKitName,x:number,z:number,yaw?:number,a?:n
 /** Density tiers (0 = bare, 1 = everything): the identity first (name board, bandstand, arch, map, rules, willow, lamps, football). */
 export const PARK_TIER:Record<ParkKitName,number>={name:.15,band:.15,pergola:.15,map:.15,rules:.15,lamp:.15,rebound:.15,stumps:.15,jumpers:.3,
  tree:.3,cones:.3,drill:.3,ssg:.3,keepy:.3,duckhouse:.3,fountain:.3,bugs:.3,sundial:.3,ptable:.3,bed:.3,
- topo:.15,sname:.15,cairn:.3,finger:.3,alpine:.45,ducks:.45,kite:.45,blanket:.45,bench:.45,hedge:.45,shrub:.45,birdbox:.45,lily:.45,reeds:.45,stones:.6,swim:.6,tmap:.15,cname:.15,crules:.15,fname:.15,frules:.15};
+ topo:.15,sname:.15,pennants:.3,cairn:.3,finger:.3,alpine:.45,ducks:.45,kite:.45,blanket:.45,bench:.45,hedge:.45,shrub:.45,birdbox:.45,lily:.45,reeds:.45,stones:.6,swim:.6,tmap:.15,cname:.15,crules:.15,fname:.15,frules:.15};
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const PARK_FAR_FADE:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['ducks','swim','blanket','cones','jumpers','stones','birdbox','lily','reeds','fountain','sundial','shrub','kite']);
 /** Out of the shadow pass: flat pieces (pads, stones, blankets), thin blades and strings, things sitting on the water. */
-export const PARK_NO_SHADOW:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['lily','stones','blanket','kite','reeds','swim','jumpers','cones','duckhouse']);
+export const PARK_NO_SHADOW:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['pennants','lily','stones','blanket','kite','reeds','swim','jumpers','cones','duckhouse']);
 /** Kits that stand on the pond's water (POND_Y), not on the lawn. */
 export const PARK_ON_WATER:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['lily','swim','duckhouse','reeds']);
 /** The lawn's top (westPark.ts: the lawn lies at -0.112); kits stand a centimetre into it. */
@@ -141,6 +142,8 @@ export const SUMMIT_TOP:ParkDef={id:'summit-top',density:.8/* heat: the NW view 
  rows:[
   ['sname',627.6,137.4,0],['finger',634.6,138.2,.3,0],['topo',618.6,99.6,0],['bench',623.8,99.4,P,3,0],['bench',630.4,99.2,P,3,0],['cairn',604.4,112,0,1.4],['cairn',660.4,122,0,1.1],
   ['finger',606,124.6,-1.2,1],['bench',659.8,112.4,P/2,3,0],
+  // the hillside pass: pennant lines on the west rim (the train and the main island see it) and the north rim (Coral Cay does); yaw 0, a = span, b = heading
+  ['pennants',605.4,118.5,0,9.4,P/2],['pennants',644.2,98,0,11,0],
   ...([[612,99.4],[636,99.2],[644,99.4],[652,100.2],[659.2,106],[659.4,129.6],[604.6,104],[604.8,130.2],[652.4,136.6],[620.2,137.6]] as const).map(([x,z]):ParkRow=>['alpine',x,z,0,1.1]),
  ]};
 /** A point `out` m to one side of a Summit Isle trail (path p, sample i; side +1 / -1), and the yaw that faces the trail from there. */

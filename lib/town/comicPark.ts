@@ -18,6 +18,7 @@
 import * as T from 'three';
 import {KitBuilder,CLOTH_FLAG,rnd,pick,football,type Kit} from './comicProps';
 import {shadeTree} from './comicPlants';
+import {buntingKit} from './comicStreetBunting';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
 /** Park paints: lawn and leaf greens in three tones (lit, body, shade), park-railing green, timber, stone, brick, flower colours. */
@@ -307,6 +308,14 @@ export function cairn(seed:number,h=1.3):ParkProp{const b=kb(),n=6;let y=0;
  for(let i=0;i<n;i++){const r=(.5-i*.065)*(h/1.3),t=r*.55;b.add(new T.IcosahedronGeometry(r,0).scale(1,.5,1),i%2?C.stoneD:C.stone,(rnd(seed,i)-.5)*.08,y+t*.5,(rnd(seed,i+9)-.5)*.08,0,rnd(seed,20+i)*6);y+=t*.95;}
  if(rnd(seed,30)>.5){b.beam([0,y-.05,0],[0,y+.6,0],.025,.025,C.woodD);b.add(new T.PlaneGeometry(.3,.18),C.red,.15,y+.5,0).add(new T.PlaneGeometry(.3,.18).rotateY(PI),C.red,.15,y+.5,0);}
  return prop(b,{solid:[[0,0,1,1]]});}
+/** Summit pennants (the hillside pass, Nov 28): a string of small flags between two timber poles with gold finials, `span` m long,
+ *  running toward `heading` (radians from +x; place the row with yaw 0, like the street bunting, so the cloth wind's frame holds). Each
+ *  flag is its own piece of cloth (comicStreetBunting.ts buntingKit: the pennant kind). The poles are solid; no landing on the line. */
+export function pennantLine(seed:number,span=10,heading=0):ParkProp{const b=kb(),H=4.3,hx=Math.cos(heading)*span/2,hz=Math.sin(heading)*span/2;
+ for(const e of [-1,1]){b.beam([e*hx,-1.6,e*hz],[e*hx,H+.2,e*hz],.12,.12,C.woodD);b.add(new T.OctahedronGeometry(.11,0),C.gold,e*hx,H+.3,e*hz);}
+ b.kit(buntingKit({a:[-hx,H,-hz],b:[hx,H,hz],sag:.5,shapes:['tri','long','swallow','tri'],size:.66,gap:.8,paints:[C.red,C.yellow,C.cream,C.teal,C.blue],seed:seed+3}),-hx,H,-hz);
+ const alongX=Math.abs(hx)>=Math.abs(hz);
+ return prop(b,{solid:[[-hx,-hz,.3,.3],[hx,hz,.3,.3]],noLand:[[0,0,alongX?span:.7,alongX?.7:span,2.6,H+.5]]});}
 /** Alpine flowers: low cushion plants round a stone, starred with tiny gentians, campions, saxifrage and buttercups. No collider. */
 export function alpineClump(seed:number,s=1):ParkProp{const b=kb(),cols=[C.blue,C.pink,C.white,C.yellow,C.violet];
  b.add(new T.IcosahedronGeometry(.28*s,0).scale(1,.55,.9),C.stoneD,(rnd(seed,1)-.5)*.3,.06,(rnd(seed,2)-.5)*.3,0,rnd(seed,3)*6);
