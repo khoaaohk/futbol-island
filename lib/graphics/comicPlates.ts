@@ -23,6 +23,14 @@ export const plateFont=(px:number,weight=800,italic=false)=>`${italic?'italic ':
 let platesFlag:boolean|null=null;
 /** `&labels=0` keeps the old labels under the look (before / after in one build, like `&facades=0`). */
 export const comicPlates=():boolean=>{if(!comicOn())return false;if(platesFlag===null){try{platesFlag=new URLSearchParams(urlSearch()).get('labels')!=='0';}catch{platesFlag=true;}}return platesFlag;};
+/** Solid plates (owner, Nov 29 2026: "hard to read when you can see through the things in the back. make that solid"). The ink pass
+ *  reads the picture's depth, and a sprite that does not write depth lets the ink lines of whatever stands behind it (a fence, a
+ *  bunting wire) be drawn across its paper. With the comic plates on, a tag / balloon sprite writes depth where its drawing is
+ *  solid (alpha test at half of its current opacity, so a fading sprite keeps its shape and the soft drop shadow never counts).
+ *  Call once per sprite at creation; nothing happens with the plates off. */
+export function solidPlate<S extends {material:any;onBeforeRender:any}>(sprite:S):S{
+ if(!comicPlates())return sprite;const m=sprite.material;m.depthWrite=true;m.alphaTest=.5;
+ sprite.onBeforeRender=()=>{const a=Math.max(.01,.5*(m.opacity??1));if(m.alphaTest!==a)m.alphaTest=a;};return sprite;}
 
 export type TagKind='neighbour'|'coach'|'shop'|'helper'|'friend';
 export type TagMark='ball'|'whistle'|'awning'|'cap'|'heart';

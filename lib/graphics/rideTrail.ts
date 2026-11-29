@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad,fxRoll} from './comicFx';
 /** Palette and particle shape are cosmetic; ground speed and handling stay consistent. */
 export const GROUND_TRAILS:Record<string,{color:string;stretch:number;rise:number;spread:number;wave:number;life:number}>={
  mint:{color:'#8be2bd',stretch:1.8,rise:.1,spread:.2,wave:.7,life:.48},
@@ -14,9 +15,10 @@ export const GROUND_TRAILS:Record<string,{color:string;stretch:number;rise:numbe
 
 /** One pooled draw call, updated by the island's existing render loop. */
 export function createRideTrail(){
- const count=48,geometry=new T.IcosahedronGeometry(1,0),material=new T.MeshBasicMaterial({color:'#e8d4ad'});
+ // Comic look: small inked cloud puffs in the variant's colour (camera facing), the same 48-instance draw.
+ const fx=comicFx(),count=48,geometry:T.BufferGeometry=fx?fxQuad('puff',2.1):new T.IcosahedronGeometry(1,0),material=fx?fxMaterial({color:'#e8d4ad',billboard:true,spin:true,name:'comic-fx-ride-trail'}):new T.MeshBasicMaterial({color:'#e8d4ad'});
  const root=new T.InstancedMesh(geometry,material,count);root.name='ride-dust-trail';root.frustumCulled=false;root.instanceMatrix.setUsage(T.DynamicDrawUsage);root.count=0;
- const particles=Array.from({length:count},()=>({x:0,y:0,z:0,age:1,life:0,size:0}));
+ const particles=Array.from({length:count},(_,n)=>({x:0,y:0,z:0,age:1,life:0,size:0,n}));
  const dummy=new T.Object3D();let index=0,credit=0,lastX=NaN,lastZ=NaN,lastVariant='';
  function clear(){for(const p of particles)p.life=0;root.count=0;credit=0;}
  return {root,update(x:number,y:number,z:number,yaw:number,speed:number,dt:number,enabled:boolean,reduced:boolean,variant='classic',action=false){
@@ -32,7 +34,7 @@ export function createRideTrail(){
    }
   }
   lastX=x;lastZ=z;let visible=0;
-  for(const p of particles){p.age+=dt;if(p.age>=p.life)continue;const t=p.age/p.life,size=p.size*(1-t)*(.8+t),wave=Math.sin(t*Math.PI*2)*(style?.wave??0)*.12;dummy.position.set(p.x+Math.cos(yaw)*wave,p.y+t*(style?.rise??.2),p.z-Math.sin(yaw)*wave);dummy.rotation.set(0,yaw,0);dummy.scale.set(size,size,size*(style?.stretch??1));dummy.updateMatrix();root.setMatrixAt(visible++,dummy.matrix);}
+  for(const p of particles){p.age+=dt;if(p.age>=p.life)continue;const t=p.age/p.life,size=p.size*(1-t)*(.8+t),wave=Math.sin(t*Math.PI*2)*(style?.wave??0)*.12;dummy.position.set(p.x+Math.cos(yaw)*wave,p.y+t*(style?.rise??.2),p.z-Math.sin(yaw)*wave);if(fx)dummy.rotation.set(0,0,fxRoll(p.n)*.5);else dummy.rotation.set(0,yaw,0);dummy.scale.set(size,size,size*(style?.stretch??1));dummy.updateMatrix();root.setMatrixAt(visible++,dummy.matrix);}
   root.count=visible;root.visible=visible>0;if(visible){root.instanceMatrix.clearUpdateRanges();root.instanceMatrix.addUpdateRange(0,root.count*16);root.instanceMatrix.needsUpdate=true;}
  },dispose(){root.removeFromParent();geometry.dispose();material.dispose();}};
 }

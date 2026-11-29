@@ -83,7 +83,7 @@ export const TOWN_SQUARE:PlazaDef={id:'town-square',density:1,x:85,z:-35,w:54,d:
  tiles:{x:84.5,z:-35,w:51,d:30,cell:3,bare:[[82.5,-36,7.6],[95,-35,2.6],[63.5,-23,4.6]]},
  rows:[
   // ground
-  ['border',85,-35,0,54,30],['emblem',82.5,-36,0,6.4,3.05],['roundel',95,-35,0,1.7],['drain',67.5,-29.5],['drain',100.5,-38.5],['drain',106.5,-23.6],['drain',89.5,-47.4],['drain',74.5,-44.5],
+  ['border',85,-35,0,54,30],['emblem',82.5,-36,0,6.4,3.05],['drain',67.5,-29.5],['drain',100.5,-38.5],['drain',106.5,-23.6],['drain',89.5,-47.4],['drain',74.5,-44.5],
   ['hopscotch',100.2,-30.4,P/2],['tactics',81.4,-25.6,.15],['kickCorner',63.5,-20.75,P,4,2.2],
   // the First Touch Fountain, three curved benches facing it
   ['fountain',82.5,-36,0],['curvedBench',82.5,-36,P,4.9,.8],['curvedBench',82.5,-36,.3*P,4.9,.8],['curvedBench',82.5,-36,-.3*P,4.9,.8],

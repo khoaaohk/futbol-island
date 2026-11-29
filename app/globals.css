@@ -529,6 +529,8 @@
 .store-enter-prompt{position:absolute;z-index:12;transform:translate(-50%,-100%);display:flex;align-items:center;gap:8px;min-height:44px;padding:12px 18px;border:1px solid #fff0cc;border-radius:24px;background:#294f43;color:#fff0cc;box-shadow:0 4px 18px #142d3b55;font-weight:700;white-space:nowrap}.store-enter-prompt[hidden]{display:none}.store-enter-prompt:hover{background:#f39c82;color:#244d40}
 
 .live-position-tip{position:absolute;z-index:15;transform:translate(-50%,-100%);padding:10px 14px;border:1px solid #b9c9ad;border-radius:14px;background:#fff;color:#315845;box-shadow:0 5px 20px #193a3440;font:700 12px/1.4 Arial;pointer-events:none;max-width:240px;text-align:center}.live-position-tip[hidden]{display:none}
+/* Comic look (`?look=comic`): the lesson's position prompt as the cream caption plate of the name tags (comicPlates.ts): ink line, hard shadow, the sign face. Solid. */
+.live-position-tip[data-comic]{padding:9px 14px;border:2.5px solid #231a2e;border-radius:12px;background:#fff7e6;color:#231a2e;box-shadow:0 4px 0 rgba(35,26,46,.3);font:800 13px/1.35 "Trebuchet MS","Avenir Next",system-ui,sans-serif}
 
 /* Touch feedback follows thumb direction; the stick springs home on release. */
 /* Keep iOS long presses and drags inside the movement control. */
@@ -1096,6 +1098,6 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
 /* Comic look minimap (`?look=comic`; map restyle, Nov 28 2026): the same comic map at radar size. Opaque (the comic colours are the
    point), a cream rim with the ink ring, and none of the radar's ghosting rules. The shipped look's minimap is untouched. */
 .town-app:not(.in-lesson) .town-minimap:not(.is-collapsed):has(.local-overview[data-look=comic]){background:#fdfaf0;padding:4px;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;overflow:visible}
-.local-overview[data-look=comic]{background:#3d97d6!important}
+.local-overview[data-look=comic]{background:#5b8fa8!important}
 .local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:1}
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}

@@ -21,7 +21,7 @@
 //    status line over the name ("Taking a lesson", "Away"; one cached texture per line, shared); emotes to / from them are ignored;
 //    a friend who goes indoors fades out at the door (no fade with reduced motion); the field pops when they come back.
 import * as T from 'three';
-import {comicPlates,drawTag,drawChip,drawSticker,plateFont} from './comicPlates';
+import {comicPlates,drawTag,drawChip,drawSticker,plateFont,solidPlate} from './comicPlates';
 import {createPlayer,forgetRigGeometry,type PlayerMotion,type PlayerRig} from './player';
 import {playerBatch} from './playerBatch';
 import {effectiveTier,batterySaverOn,type HeatTier} from './heatTier';
@@ -457,8 +457,8 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
  function ensureLabel(e:Entry){
   if(e.label||disposed)return;
   const mat=new T.SpriteMaterial({map:e.labelTexture,transparent:true,depthWrite:false,toneMapped:!comicPlates()});
-  const label=new T.Sprite(mat);label.scale.set(LABEL_WORLD_W,LABEL_WORLD_W*labelH(e.style)/LABEL_W,1);label.visible=false;label.raycast=()=>{};label.renderOrder=3;/* after the transparent sea (renderOrder .5): the name must never sit behind the waves */label.name='remote-name';labels.add(label);e.label=label;
-  const bubble=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:!comicPlates()}));bubble.scale.set(.6,.6,1);bubble.visible=false;bubble.raycast=()=>{};bubble.renderOrder=3;bubble.name='remote-emote';labels.add(bubble);e.bubble=bubble;
+  const label=solidPlate(new T.Sprite(mat));label.scale.set(LABEL_WORLD_W,LABEL_WORLD_W*labelH(e.style)/LABEL_W,1);label.visible=false;label.raycast=()=>{};label.renderOrder=3;/* after the transparent sea (renderOrder .5): the name must never sit behind the waves */label.name='remote-name';labels.add(label);e.label=label;
+  const bubble=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:!comicPlates()}));solidPlate(bubble);bubble.scale.set(.6,.6,1);bubble.visible=false;bubble.raycast=()=>{};bubble.renderOrder=3;bubble.name='remote-emote';labels.add(bubble);e.bubble=bubble;
   const status=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,depthTest:false,sizeAttenuation:false,toneMapped:!comicPlates()}));status.scale.set(STATUS_SCREEN,STATUS_SCREEN*STATUS_H/STATUS_W,1);status.renderOrder=4;status.visible=false;status.raycast=()=>{};status.name='remote-status';labels.add(status);e.status=status;
  }
  const capNow=()=>batterySaverOn()?0:opts.maxFor(effectiveTier(),opts.phone);

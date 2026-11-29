@@ -7490,3 +7490,15 @@ sign, fence, post, crate, stall, bollard, signal, net, goal, pole) round automat
 - Validation: Node maths test (`tests/comic-cloth-wind.cjs`) and desktop headless stills only; no frame-time or phone heat run.
 
 November 28 map restyle (local, branch `comic-map`, not deployed): the travel map's labels and V / F / J / E / gashapon marks are laid out by one pure pass (`lib/town/mapLayout.ts`: one label per place, marks that would touch fanned into a ring, a collision pass in priority order) computed once per label size step and cached, so opening the map does no layout work after the first time; nothing loops and nothing was added per frame. With `?look=comic` the ground is drawn by `components/IslandMapComic.tsx` from the same world data, with shapes that share a colour merged into one path (all coasts, sand bands, roads, buildings per tone): measured in dev at 1280x800 the travel map's SVG went from 1073 nodes (508 paths / polygons / polylines) to about 700 (173) in the comic look and 1055 in the shipped look, and the comic minimap from 949 to about 520. No filters, gradients or animations; one small SVG pattern (sea ticks) on the travel map only. Desktop-emulation counts only: no iPhone heat claim. Validation: `tests/map-layout.cjs` (phone, phone landscape, tablet, desktop, both looks).
+
+## Comic effects kit (comic look only, Nov 29 2026; built, desktop headless only, not measured on a phone)
+- `lib/graphics/comicFx.ts`, on with `?look=comic` and off with `&fx=0`; with the look off nothing in it runs (`tests/comic-fx.cjs`:
+  no atlas, no kit material, same drawables).
+- Cost: ONE extra 512 px RGBA canvas texture (the shape atlas, with mipmaps, built on the first effect that needs it). Every
+  converted effect keeps its meshes, its instanced pools and their capacity (asserted per factory in `tests/comic-fx.cjs`), so no
+  draw call is added; flight streaks and helicopter rings draw fewer instances than shipped. Quads replace spheres / icosahedra /
+  tori, so triangles go down. No per-frame allocation was added; the kit's fragment work is one texture read and a discard.
+- Idle island draw calls in a headless desktop run were 226 with `&fx=0` and 226 with the effects on (one frame each; live matches make
+  single effects differ frame to frame). No frame-time or phone heat run: do not read this as a thermal result.
+- Alpha-tested quads (discard) replace additive blends; overdraw of a big drawn shape (goal burst, splash crown) is opaque-ish
+  instead of additive, the same area as before or smaller.

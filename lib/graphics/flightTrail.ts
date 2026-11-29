@@ -1,13 +1,17 @@
 import * as T from 'three';
+import {comicFx,fxCross,fxMaterial,fxQuad} from './comicFx';
 import type {CharacterCustomization} from '../town/customization';
 export const FLIGHT_TRAIL_COLORS:Record<CharacterCustomization['jetpack'],string>={classic:'#b8fff0','flying-car':'#92f78b',helicopter:'#c69bff',ironman:'#91efff',rocketboard:'#ffb768','mini-plane':'#b6ddff'};
 export const FLIGHT_ACTIONS:Record<CharacterCustomization['jetpack'],[string,string]>={classic:['Blast forward','Blast up and parachute'],'flying-car':['Blast forward','Blast up and parachute'],helicopter:['Blast forward','Blast up and parachute'],ironman:['Repulsor surge','Repulsor launch'],rocketboard:['Forward flip','Vertical corkscrew'],'mini-plane':['Barrel roll','Loop climb']};
 /** Fixed pools follow the island clock; no emitters survive teleports or ride changes. */
 export function createFlightTrail(){
  const root=new T.Group();root.name='flight-trails';
- const streakGeometry=new T.SphereGeometry(1,6,4),ringGeometry=new T.TorusGeometry(1,.045,4,24);
- const streakMaterial=new T.MeshBasicMaterial({color:'#92f78b',transparent:true,opacity:.85,depthWrite:false,toneMapped:false});
- const ringMaterial=new T.MeshBasicMaterial({color:'#c69bff',transparent:true,opacity:.4,depthWrite:false});
+ // Comic look: streaks are tapered inked strokes (two crossed quads, so they read from above and from the side), the helicopter
+ // wake drawn open rings that break into dashes as they sink (the instance's z scale is their life). Same two 64-instance pools,
+ // but only one streak in three (one ring in two) is drawn: at the shipped density the inked strokes overlap into a dark smear.
+ const fx=comicFx(),streakGeometry:T.BufferGeometry=fx?fxCross('streak',6.5,.17):new T.SphereGeometry(1,6,4),ringGeometry:T.BufferGeometry=fx?fxQuad('ripple',1.06):new T.TorusGeometry(1,.045,4,24);
+ const streakMaterial=fx?fxMaterial({color:'#92f78b',name:'comic-fx-flight-streak'}):new T.MeshBasicMaterial({color:'#92f78b',transparent:true,opacity:.85,depthWrite:false,toneMapped:false});
+ const ringMaterial=fx?fxMaterial({color:'#c69bff',zfade:true,dash:.42,dashN:8,cut:.12,name:'comic-fx-heli-wake'}):new T.MeshBasicMaterial({color:'#c69bff',transparent:true,opacity:.4,depthWrite:false});
  const streaks=new T.InstancedMesh(streakGeometry,streakMaterial,64),rings=new T.InstancedMesh(ringGeometry,ringMaterial,64);
  streaks.name='flying-car-trail';rings.name='helicopter-wake';root.add(streaks,rings);
  for(const mesh of [streaks,rings]){mesh.count=0;mesh.visible=false;/* heat pass 6: no empty instanced draw before the first flight */mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);}
@@ -23,8 +27,8 @@ export function createFlightTrail(){
   }
   if((!enabled||reduced)&&streaks.count===0&&rings.count===0)return;
   let count=0;const mesh=helicopter?rings:streaks;streaks.count=rings.count=0;
-  for(const p of pool){p.age+=dt;if(p.age>=p.life)continue;const t=p.age/p.life;dummy.position.set(p.x,p.y-(helicopter?t*1.5:armor?t*1.1:0),p.z);dummy.rotation.set(helicopter?Math.PI/2:0,p.yaw,0);
-   if(helicopter){const radius=.35+t*(p.boost?1.6:.9);dummy.scale.set(radius,radius,(1-t)*.8);}else if(armor)dummy.scale.set(.055*(1-t),(.32+(p.boost?.65:0))*(1-t),.055*(1-t));else if(board){dummy.scale.set(.1*(1-t),.065*(1-t),(p.boost?1.15:.5)*(1-t));dummy.position.x+=Math.cos(p.yaw)*Math.sin(t*12)*t*.18;}else if(plane)dummy.scale.set(.065*(1-t),.065*(1-t),(p.boost?2.4:1.25)*(1-t));else dummy.scale.set(.16*(1-t),.13*(1-t),(p.boost?1.7:.85)*(1-t));
+  let n=-1;for(const p of pool){n++;p.age+=dt;if(p.age>=p.life)continue;if(fx&&(helicopter?n%2:n%3))continue;const t=p.age/p.life;dummy.position.set(p.x,p.y-(helicopter?t*1.5:armor?t*1.1:0),p.z);dummy.rotation.set(helicopter?Math.PI/2:0,p.yaw,0);
+   const k=fx?(t>.7?0:1-t*.4):1-t;if(helicopter){const radius=.35+t*(p.boost?1.6:.9);dummy.scale.set(radius,radius,(1-t)*.8);}else if(armor)dummy.scale.set(.055*k,(.32+(p.boost?.65:0))*k,.055*k);else if(board){dummy.scale.set(.1*k,.065*k,(p.boost?1.15:.5)*k);dummy.position.x+=Math.cos(p.yaw)*Math.sin(t*12)*t*.18;}else if(plane)dummy.scale.set(.065*k,.065*k,(p.boost?2.4:1.25)*k);else dummy.scale.set(.16*k,.13*k,(p.boost?1.7:.85)*k);
    dummy.updateMatrix();mesh.setMatrixAt(count++,dummy.matrix);
   }
   mesh.count=count;streaks.visible=streaks.count>0;rings.visible=rings.count>0;if(count){mesh.instanceMatrix.clearUpdateRanges();mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);mesh.instanceMatrix.needsUpdate=true;}

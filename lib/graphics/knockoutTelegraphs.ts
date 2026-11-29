@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 import {AIM_LOCK} from '../games/rooftopKnockout';
 
 type Bot={id:number;x:number;z:number;alive:boolean;windup:number;windupTotal:number;aimYaw:number;target:number};
@@ -18,10 +19,12 @@ export function createKnockoutTelegraphs(parent:T.Group,maxBots=6,maxHits=8){
  const arrowMaterial=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false});
  const arrows=new T.InstancedMesh(arrowGeometry,arrowMaterial,maxBots);arrows.name='knockout-windup-arrows';
  arrows.instanceColor=new T.InstancedBufferAttribute(new Float32Array(maxBots*3),3);
- const ringGeometry=new T.RingGeometry(.72,.92,32);ringGeometry.rotateX(-Math.PI/2);
- const dangerMaterial=new T.MeshBasicMaterial({color:'#ff3b47',transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
+ // Comic look: the danger ring and the shock rings are drawn double rings with an ink edge (flat, never additive); a shock ring keeps
+ // its full colour and is gone at the end of its life instead of darkening.
+ const fx=comicFx(),ringGeometry:T.BufferGeometry=fx?fxQuad('ring',.98):new T.RingGeometry(.72,.92,32);ringGeometry.rotateX(-Math.PI/2);
+ const dangerMaterial=fx?fxMaterial({color:'#ff3b47',opacity:.8,cut:.05,name:'comic-fx-danger'}):new T.MeshBasicMaterial({color:'#ff3b47',transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
  const danger=new T.Mesh(ringGeometry,dangerMaterial);danger.name='knockout-danger-ring';
- const shockMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.85,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
+ const shockMaterial=fx?fxMaterial({opacity:.85,name:'comic-fx-shock'}):new T.MeshBasicMaterial({transparent:true,opacity:.85,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
  const shocks=new T.InstancedMesh(ringGeometry,shockMaterial,maxHits);shocks.name='knockout-shock-rings';
  shocks.instanceColor=new T.InstancedBufferAttribute(new Float32Array(maxHits*3),3);
  for(const mesh of [arrows,shocks]){mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;}
@@ -43,7 +46,7 @@ export function createKnockoutTelegraphs(parent:T.Group,maxBots=6,maxHits=8){
    shocks.count=0;
    for(const h of hits){const life=h.ko?KO_SHOCK_LIFE:SHOCK_LIFE,age=time-h.time;if(age<0||age>=life)continue;const u=age/life;
     dummy.position.set(h.x,.1,h.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(reduced?(h.ko?1.6:1.1):(.5+u*(h.ko?2.6:1.6)));dummy.updateMatrix();
-    shocks.setMatrixAt(shocks.count,dummy.matrix);color.copy(h.ko?gold:white).multiplyScalar(1-u);shocks.setColorAt(shocks.count++,color);}
+    shocks.setMatrixAt(shocks.count,dummy.matrix);color.copy(h.ko?gold:white).multiplyScalar(fx?1:1-u);shocks.setColorAt(shocks.count++,color);}
    shocks.visible=shocks.count>0;if(shocks.count){shocks.instanceMatrix.needsUpdate=true;shocks.instanceColor!.needsUpdate=true;}
   },
   get visibleMeshes(){return [arrows,danger,shocks].filter(m=>m.visible).length;},

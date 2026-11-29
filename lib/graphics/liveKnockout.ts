@@ -1,5 +1,6 @@
 import {recordExploreActivity} from '../town/exploreActivity';
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 import {knockoutPose,OUT_TELEPORT,OUT_ARRIVAL,SHIELD_DURATION} from '../games/knockoutAnimation';
 import {createPlayer} from './player';
 import {createKnockoutGrounding} from './knockoutGrounding';
@@ -31,9 +32,10 @@ export function createLiveKnockout(scene:T.Scene){
  const geo=new T.SphereGeometry(.25,10,8),mat=new T.MeshStandardMaterial({color:'#fff5db'}),balls=new T.InstancedMesh(geo,mat,32),dummy=new T.Object3D();balls.instanceMatrix.setUsage(T.DynamicDrawUsage);balls.frustumCulled=false;root.add(balls);
  const counter=createKnockoutCountdown(root);
  const queueWalls=createKnockoutQueueWalls(root);
- const ringGeo=new T.TorusGeometry(1,.08,6,32),ringMat=new T.MeshBasicMaterial({color:'#baffd9',transparent:true,opacity:.85,depthWrite:false});
+ // Comic look: arrival / out rings are drawn double rings, the shield a drawn blue ring round the player (camera facing). Same 7 + 1 draws.
+ const fxOn=comicFx(),ringGeo:T.BufferGeometry=fxOn?fxQuad('ring',1.12):new T.TorusGeometry(1,.08,6,32),ringMat=fxOn?fxMaterial({color:'#baffd9',opacity:.85,name:'comic-fx-knockout-ring'}):new T.MeshBasicMaterial({color:'#baffd9',transparent:true,opacity:.85,depthWrite:false});
  const rings=Array.from({length:7},()=>{const ring=new T.Mesh(ringGeo,ringMat);ring.rotation.x=Math.PI/2;root.add(ring);return ring;});
- const shieldGeo=new T.SphereGeometry(1,16,12),shieldMat=new T.MeshBasicMaterial({color:'#309aff',transparent:true,opacity:.3,depthWrite:false});
+ const shieldGeo:T.BufferGeometry=fxOn?fxQuad('ring',1.3):new T.SphereGeometry(1,16,12),shieldMat=fxOn?fxMaterial({color:'#6ab8ff',billboard:true,name:'comic-fx-knockout-shield'}):new T.MeshBasicMaterial({color:'#309aff',transparent:true,opacity:.3,depthWrite:false});
  const shields=new T.InstancedMesh(shieldGeo,shieldMat,7);shields.instanceMatrix.setUsage(T.DynamicDrawUsage);shields.frustumCulled=false;root.add(shields);
  const groundKnockout=createKnockoutGrounding();
  const poseFloor=new T.Vector3();

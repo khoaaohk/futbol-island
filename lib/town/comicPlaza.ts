@@ -56,7 +56,7 @@ const stroke=(b:KitBuilder,ax:number,az:number,bx:number,bz:number,w:number,c:st
 const circleLine=(b:KitBuilder,cx:number,cz:number,r:number,w:number,c:string,y:number,n=12,from=0,to=PI*2)=>{for(let i=0;i<n;i++){const a=from+(to-from)*i/n,e=from+(to-from)*(i+1)/n;stroke(b,cx+Math.cos(a)*r,cz+Math.sin(a)*r,cx+Math.cos(e)*r,cz+Math.sin(e)*r,w,c,y);}};
 
 // ------------------------------------------------------------------------------------------------------------ ground
-/** The scarf border: bars of two paints between two stone lines round a w x d rectangle, a ball roundel in each corner.
+/** The scarf border: bars of two paints between two stone lines round a w x d rectangle.
  *  Origin = the rectangle's centre; lies at y. `band` m wide. */
 export function plazaBorder(seed:number,w:number,d:number,y=.012,band=.9,set=0):Kit{const b=kb(),[c1,c2]=[[C.band,C.tileA],[K.teal,C.tileA],[K.navy,C.tileA]][set%3],hw=w/2,hd=d/2,bar=1.5;
  for(const s of [-1,1]){// the long sides (along x), then the short ones
@@ -64,7 +64,7 @@ export function plazaBorder(seed:number,w:number,d:number,y=.012,band=.9,set=0):
   flat(b,w-band*2,.09,C.stoneD,0,s*(hd-.06),y);flat(b,w-band*2,.09,C.stoneD,0,s*(hd-band+.06),y);
   for(let z=-hd+band;z<hd-band-1e-6;z+=bar){const l=Math.min(bar,hd-band-z),i=Math.round((z+hd)/bar);flat(b,band-.26,l-.05,i%2?c2:c1,s*(hw-band/2),z+l/2,y);}
   flat(b,.09,d-band*2,C.stoneD,s*(hw-.06),0,y);flat(b,.09,d-band*2,C.stoneD,s*(hw-band+.06),0,y);
-  for(const t of [-1,1])b.kit(ballRoundel(seed+s+t*3,band*.46,0),s*(hw-band/2),y,t*(hd-band/2));}
+  }// (the ball roundels in the corners were removed: owner, Nov 29 2026, 'keep it simpler')
  return b.done();}
 /** Inset slab tiles in a grid of `cell` m (the paving's own joints stay visible in the gaps): three stone tones, a few patched
  *  slabs (a grey repair with a rim) and cracked ones (a zig-zag line), all by seed. `skip`: cells to leave bare (local x, z). */
