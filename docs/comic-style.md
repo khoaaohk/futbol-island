@@ -951,3 +951,25 @@ go through ONE helper, `lib/graphics/comicPreviewLook.ts` (`tests/comic-previews
   renderer takes `ink:'pass'` + `plinth`; ball colours stay exact (no grading), as in the Kit Shop.
 - **Fishing view**: perspective, one canvas: `ink:'pass'`, `lights:false`; water / transparent materials are not inked (no depth
   write), as on the island. The composite is perspective-only: an orthographic view needs `comicRoomLook`'s depth read instead.
+
+## Stadium bowl interior (Nov 29 2026, coverage batch F rows 6 and 24)
+
+`lib/town/stadiumComic.ts`, on under `?look=comic`; `&stadium=0` = the bowl as shipped (before / after). Test: `tests/comic-stadium.cjs`.
+
+- Colours: one main (the club's teal: seats `#4f9186 / #5fa093 / #43857b` by block, trim `#244d49`) + one accent (gold `#d9bd5c`), cream
+  lettering, neutral concrete and steel. Drip FC marks, every sponsor board and the screen's content are untouched.
+- Seats: the shipped benches, back strips and per-seat back tops (same sizes: nothing a sitter touches moves) as ONE painted kit with a
+  paint per seat: DRIP FC in the west stand's seats, FUT | BOL either side of the gate, ISLAND in the north stand, gold diagonals south
+  (`SEAT_WORDS`, `seatColour`). No hidden faces; out of the shadow pass.
+- Dressing (one kit, painted quads only): gold step nosings and row numbers on all 14 stair aisles, a block letter per aisle (floor +
+  a sign at the back rail), EXIT portals over the 8 back stairs, toe boards / mid rails / fan banners on the concourse rail, the NORTH
+  BANK board, stand names on the end walls (TIDE STAND, GATE STAND, NORTH BANK, SCREEN END), gold caps and stays on the ad boards,
+  dugout bucket seats + HOME / AWAY fascias, the players' tunnel, mast plinths / hoops / platforms / lamp grids, and the big screen's
+  frame (cheeks, cap, sill, speaker stacks, a catwalk with the ISLAND VISION plate, bracing). Lettering = a 5 x 5 block font as quads
+  (`FONT`, no atlas, no texture).
+- Roof trusses are boxes inside each roof's own mesh (`comicRoofTruss`), so they fade with the roof.
+- Crowd (`stadiumCrowd.ts`, still one instanced draw, the shipped 72-triangle bean): shirts in families (home teal / gold / cream, a
+  coral away end in the north stand's east block), sizes 0.74-1.14, and in the fragment shader stripes / hoops / sashes, neck scarves,
+  four hair tones, bobble hats and caps; the stand flags fly the club's colours.
+- Heat: 0 new draws, 0 materials, 0 textures (both kits join the stadium's own paint batches); +13.5k triangles in the main pass, the
+  14.6k seat triangles leave the shadow pass. Frame-cost A/B numbers and their noise: see `comic-look/audit/STADIUM-NOV29.md`.
