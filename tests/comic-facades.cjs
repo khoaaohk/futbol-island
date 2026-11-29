@@ -105,7 +105,7 @@ const base=path.resolve(__dirname,'..');
  // wall a landmark's wall dress / designed front lists carries glass (at least two windows' worth of glazed triangles facing out),
  // (one window on a wall under 6.5 m) unless it is flagged blank on purpose (FACE_BLANK: a wall against a neighbour, a builder's own front, a stair wall's upper flight).
  {const FACE_BLANK={...Object.fromEntries(D.ALL_FACADES.filter(d=>d.blind).flatMap(d=>Object.keys(d.blind).map(k=>[d.label+':'+k,'stands against a lower neighbour (blind)']))),
-   'KEEPER\'S HUT:back':'a 3.2 m wall: its back door (with a glazed panel) fills it','BEACH KITCHEN:front':'a one-stripe box-awning cafe front: its counter hatch is open (no glass), the windows are its two sides (shopSides)'};
+   'KEEPER\'S HUT:back':'a 3.2 m wall: its back door (with a glazed panel) fills it','BEACH KITCHEN:front':'its cafe front is a full shop window in the shop-window paint (looked at: faces-beach-front.jpg), not the window glass counted here'};
   const glass=new Set([F.FACADE.glass,F.FACADE.glassSky,F.FACADE.glassD].map(h=>{const c=new T3.Color(h);return [c.r,c.g,c.b].map(v=>v.toFixed(3)).join(',');}));
   const faces=(layers,w,d)=>{const n={front:0,back:0,left:0,right:0};for(const [k,glassOnly] of layers){if(!k)continue;const g=k.geometry,P=g.getAttribute('position'),I=g.index,cnt=I?I.count:P.count,t=k.tint;
    for(let i=0;i<cnt;i+=3){const ids=[0,1,2].map(j=>I?I.getX(i+j):i+j);if(glassOnly&&!glass.has([t[ids[0]*3],t[ids[0]*3+1],t[ids[0]*3+2]].map(v=>v.toFixed(3)).join(',')))continue;
