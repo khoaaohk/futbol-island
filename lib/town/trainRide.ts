@@ -15,7 +15,8 @@
  * seat pose (a few multiply-adds) and the camera per frame. No allocation per frame, no timers, no rAF of its own.
  */
 import * as T from 'three';
-import {TRAIN_STATIONS,STATION_HALF,STATION_PLATFORM_Y,TRACK,trackAt,trackNearest,wrapS,bedAt,inTunnelS,type TrainStation} from './trainTrack';
+import {TRAIN_STATIONS,STATION_HALF,STATION_PLATFORM_Y,TRACK,TUNNEL,trackAt,trackNearest,wrapS,bedAt,inTunnelS,type TrainStation} from './trainTrack';
+import {boreAxis,boreNear} from './tunnelWalk';
 import {trainLayout} from './trainLayout';
 import {TRAIN_COUNT,TRAIN_STOPS,DOOR_DELAY,DOOR_MOVE,DOOR_HOLD,LAP,TRAIN_LENGTH} from './trainSchedule';
 import {TRAIN_SEATS,CAR_FLOOR_Y,SEAT_TABLE,PLAYER_SEATS,type SeatPose} from './trainRunning';
@@ -23,7 +24,6 @@ import {HALF_W,DOORS} from './trainCarModel';
 import {trainRiderPose,trainStrapPose,swayStrapPose,KNEEL} from '../graphics/trainSeatPose';
 import {toCar,fromCar,stepWalk,seatAisle,nearestFreeSeat,nearDoor,trackSOfU,WALK_IN,NEAR_SEAT,GLOW_SEAT,BAY_X,type TrainLocal} from './trainWalk';
 import type {TrickPose} from '../graphics/trickPose';
-import {springTo} from './zipline';
 import {camClearFraction,camCeiling,trussLift} from './trainCamClear';
 import {PHONE_STICK_QUERY} from './floatingStick';
 import {wrapBoardNote} from './trainWraps';// WRAPS (train-wraps)
@@ -121,6 +121,9 @@ export const OUTSIDE:Record<'front'|'back'|'left'|'right'|'above',{at:number;lh:
  *  views have no outside: the rock pulled their spring arm in to the train's centre line, inside the car. While any part of the
  *  train is in the tube they ease (TUBE.rate /s) to a shot along the tube: Front from `ahead` m before the nose looking back at the
  *  cab; Back, the sides and From above from `behind` m after the tail looking up the train over its roof. */
+/** Tunnel entry (Nov 28 2026): the ride cameras' "in the bore" framing by distance to a mouth (m in from it, negative = before it):
+ *  [starts, complete]. Seat: the rider's spot; the outside views: the train's nose (in) / tail (out). */
+export const SEAT_NEAR=[-24,-9] as const,TUBE_NEAR=[-34,-12] as const;
 export const TUBE={ahead:7.5,aheadUp:3.4,behind:7.5,behindUp:4.3,lookIn:4,lookUp:2.3,rate:3} as const;
 /** RIDE 3: switching views eases over VIEW_EASE s (smootherstep; reduced motion VIEW_EASE_REDUCED s): round an eased look point
  *  (bearing the shortest way, elevation and log distance), all relative to the moving train (its nose and heading), lifted over
@@ -228,7 +231,7 @@ export function createTrainRide(ports:Ports){
  const door:DoorSpot={x:0,y:0,z:0,yaw:0,car:0,door:0},from={x:0,y:0,z:0},walkPose:SeatPose={x:0,y:0,z:0,yaw:0};
  // Gameplay 2: riders kneel up on the bench facing out of their window, turned a little toward the way the train runs
  const tricks:[TrickPose,TrickPose]=[trainRiderPose(-1),trainRiderPose(1)];tricks[0].w=tricks[1].w=0;
- const tight={x:0,v:0};let dragging=false,dragId=-1,dragX=0,dragY=0,dragT=0,fovSaved=0,arm=-1;
+ const tight={x:0,v:0},axisOut={u:0,v:0};let dragging=false,dragId=-1,dragX=0,dragY=0,dragT=0,fovSaved=0,arm=-1;
  // the free camera: yaw round the rider (unlimited), added elevation, zoom; yaw inertia; key / stick input; pinch; double tap
  const orb={yaw:0,pitch:0,zoom:1,vy:0};let keyYaw=0,keyPitch=0,recentering=false,pinchId=-1,pinchX=0,pinchY=0,pinchD=0,pinchZ=1,tapT=-1,tapX=0,tapY=0;
  const shakeR:Rattle={dy:0,slope:0,roll:0},shake={dy:0,roll:0},shakeQ=new T.Quaternion(),Z_AXIS=new T.Vector3(0,0,1);
@@ -564,8 +567,14 @@ export function createTrainRide(ports:Ports){
    if(recentering){const q=reduced?1:1-Math.exp(-ORBIT.recenter*h);orb.yaw-=wrapPi(orb.yaw)*q;orb.pitch-=orb.pitch*q;orb.zoom+=(1-orb.zoom)*q;
     if(Math.abs(orb.yaw)<.005&&Math.abs(orb.pitch)<.005&&Math.abs(orb.zoom-1)<.005){orb.yaw=orb.pitch=0;orb.zoom=1;recentering=false;}}
    {const moved=Math.abs(orb.yaw)>ORBIT.moved||Math.abs(orb.pitch)>ORBIT.moved||Math.abs(orb.zoom-1)>ORBIT.moved;if(moved!==view.moved)trainRideStore.set({moved});}
-   const kk=k>=0?k:anchor.train,s=run.states[kk].s;springTo(tight,inTunnelS(wrapS(s-12))?1:0,3,h);
-   const t=trackAt(s),fx=-Math.sin(pose.yaw),fz=-Math.cos(pose.yaw),portrait=camera.aspect<1,tk=tight.x;// f: toward the aisle (Gameplay 2: the rider faces OUT of the window, so the camera outside it sees their face)
+   const kk=k>=0?k:anchor.train,s=run.states[kk].s;
+   // Tunnel entry (Nov 28 2026, owner: "there's a glitch right at the beginning ... train"): the seat camera pulled in on a 0.6 s
+   // spring that only started once the nose was 12 m INSIDE, so the wide camera (7.5 m out of the window) ran through the cutting
+   // wall, the headwall and the hill for ~35 frames, then popped into the bore. It now gathers in by DISTANCE: from SEAT_NEAR[0] m
+   // before a mouth, fully in by SEAT_NEAR[1] m before it (the rider, or the camera's spot behind them: whichever is nearer in), and
+   // opens out the same way after the far mouth. No timer: the same place always gives the same framing.
+   const t=trackAt(s);tight.x=inTunnelS(wrapS(s))&&inTunnelS(wrapS(s-TRAIN_LENGTH))?1/* the whole train is inside: so is the rider (the same value the distance gives) */:Math.max(boreNear(boreAxis(pose.x,pose.z,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]),boreNear(boreAxis(pose.x-t.tx*CAM.back,pose.z-t.tz*CAM.back,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]));tight.v=0;
+   const fx=-Math.sin(pose.yaw),fz=-Math.cos(pose.yaw),portrait=camera.aspect<1,tk=tight.x;// f: toward the aisle (Gameplay 2: the rider faces OUT of the window, so the camera outside it sees their face)
    const out=(CAM.out+(portrait?CAM.portraitOut:0))*(1-tk)+CAM.tunnelOut*tk,back=(portrait?CAM.portraitBack:CAM.back)*(1-tk)+CAM.tunnelBack*tk,up=CAM.up*(1-tk)+CAM.tunnelUp*tk;
    // the default framing (offset from the rider's head), then the free camera on top of it: in the tunnel (tk) it eases back to the
    // default and comes out again after (the orbit is kept, only its weight fades)
@@ -609,8 +618,9 @@ export function createTrainRide(ports:Ports){
     const el=Math.min(1.45,el0+lift),ce=Math.cos(el)*len;
     v.set(c.x+hx*ce,hy+Math.sin(el)*len,c.z+hz*ce);clearArm(c.x,hy,c.z,v,h);camPos.copy(v);camLook.set(c.x,hy,c.z);
     // in the tunnel: along the tube at the train's end (TUBE), so the shot is always of the train
-    const tubeOn=inTunnelS(wrapS(s+2))||inTunnelS(wrapS(s-TRAIN_LENGTH/2))||inTunnelS(wrapS(s-TRAIN_LENGTH-2));
-    tubeW=reduced?(tubeOn?1:0):tubeW+((tubeOn?1:0)-tubeW)*(1-Math.exp(-TUBE.rate*h));if(tubeW<.002)tubeW=0;else if(tubeW>.998)tubeW=1;
+    // Tunnel entry (Nov 28 2026): by distance, BEFORE the mouth (it began on a timer once the nose was inside: the high / side
+    // cameras met the hill first and the spring arm yanked them in). The nose leads in, the tail leads out.
+    {const bu=(q:number)=>Math.min(q-TUNNEL.west.s,TUNNEL.east.s-q);tubeW=Math.max(boreNear(bu(wrapS(s+2)),TUBE_NEAR[0],TUBE_NEAR[1]),boreNear(bu(wrapS(s-TRAIN_LENGTH-2)),TUBE_NEAR[0],TUBE_NEAR[1]));}
     if(tubeW>0){const fr=camView==='front',sc=wrapS(fr?s+TUBE.ahead:s-TRAIN_LENGTH-TUBE.behind),sl=wrapS(fr?s-TUBE.lookIn:s-TRAIN_LENGTH+TUBE.lookIn);
      const a=trackAt(sc,tpc),ax=a.x,az=a.z,b=trackAt(sl,tpc),w=tubeW*tubeW*(3-2*tubeW);
      camPos.set(camPos.x+(ax-camPos.x)*w,camPos.y+(bedAt(L.profile,sc)+(fr?TUBE.aheadUp:TUBE.behindUp)-camPos.y)*w,camPos.z+(az-camPos.z)*w);
