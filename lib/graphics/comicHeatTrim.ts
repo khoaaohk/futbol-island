@@ -30,3 +30,6 @@ export const BORE_HIDE={depth:10,mouth:70} as const;
 /** Trim 3, shadow cut-off: a chunk batch of comic dressing (world.ts key `:cd`) is left out of the shadow pass while every piece in it is
  *  further than this from the camera (m, to the batch's bounding sphere). The play camera sits ~23 m from the player. */
 export const DRESS_SHADOW_NEAR=45;
+
+/** Trim 2, far people: a person (beanSkin.ts) further than this from the camera (m) does not cast (shadow pass only). */
+export const PEOPLE_SHADOW_FAR=35;

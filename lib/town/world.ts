@@ -2191,13 +2191,10 @@ export function* buildTownSteps(scene: T.Scene) {
   // DRESS_SHADOW_NEAR m from the camera (a far parasol's shadow is a few pixels; the near ones are untouched).
   const bindShadowCut=(mesh:T.Mesh)=>{const g=mesh.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const sp=g.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld),cx=sp.center.x,cy=sp.center.y,cz=sp.center.z,r=sp.radius;
     mesh.onBeforeShadow=(_r,_o,camera)=>{const e=camera.matrixWorld.elements,d=Math.hypot(e[12]-cx,e[13]-cy,e[14]-cz)-r;if(d>DRESS_SHADOW_NEAR)g.setDrawRange(0,0);};mesh.onAfterShadow=()=>{g.setDrawRange(0,Infinity);};};
-  const castAt=comicDevFlag('castat')?.split('_').map(Number)??null,castLog:Record<string,number>={};town.userData.castLog=castLog;// TEMP heat-trim probe
   const batchObject=(object:T.Object3D)=>{
     if(!(object instanceof T.Mesh)||object.userData.umbrellaAnimated||object.userData.ownDraw||object.parent===ferry||Array.isArray(object.material))return;
     // Heat trim 1 (comicHeatTrim.ts, comic look only): small comic dressing is painted and receives shadows but does not cast.
-    const cast0=object.castShadow;// TEMP heat-trim probe
     if(trimShadow&&object.castShadow&&(object.userData.comicFlush===true||object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear&&comicSmallCaster(object))){object.castShadow=false;object.userData.paintNoShadow=true;}
-    if(castAt&&cast0){const gp=object.geometry,n=(gp.index?gp.index.count:gp.getAttribute('position').count)/3;object.getWorldPosition(position);if(Math.hypot(position.x-castAt[0],position.z-castAt[1])<70){const k=(object.castShadow?'':'TRIM:')+(object.userData.comicFlush?'F:':'')+(object.userData.lampNear?'N:':'')+(object.userData.comicDress?'D:':'')+gp.type+':'+(comicSmallCaster(object)?'small':'big')+(object.name?':'+object.name.slice(0,24):'');castLog[k]=(castLog[k]??0)+n;}}// TEMP heat-trim probe
     object.getWorldPosition(position);
     // West Stadium pieces (userData.stadiumPaint, stadiumWorld.ts) take a night-fill twin of their paint (stadiumNight.ts), shadowed
     // or not (the line markings), all keyed to the stadium's centre cell: two bowl-wide batches instead of a paint split per chunk.
