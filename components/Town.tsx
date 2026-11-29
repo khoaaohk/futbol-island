@@ -1309,7 +1309,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const npcRipples=islandNpcs.swimmers.map(()=>createSwimRipples({spawn:(x,z,r,life,op,_stretch,_angle,still)=>swimFx.ring(x,z,r,life,op*SWIM_RING_AMP*.8,still)})),npcRippleIn:SwimRippleInput={on:false,kind:'tread',phase:0,effort:0,fast:0,under:0,x:0,z:0,yaw:0,mode:0};
     // The whale shark swims UNDER the surface (whaleShark.ts): its seabed shadow shows only over the clear window's bed, and it reuses the pooled ring FX for its trail and fin wake.
     world.whaleShark.setClearBed({strength:()=>clearWin.strength,depth:(x,z)=>{const f=world.islandShore.field;return f?uwDepthAt(f.distance(x,z),CLEAR_BED.floor):-1;}});world.whaleShark.setFx(ballEffects);
-    openSea.setClearBed({strength:()=>clearWin.strength,depth:(x,z)=>{const f=world.islandShore.field;return f?uwDepthAt(f.distance(x,z),CLEAR_BED.floor):-1;}});openSea.setFx(ballEffects);
+    openSea.setClearBed({strength:()=>clearWin.strength,depth:(x,z)=>{const f=world.islandShore.field;return f?uwDepthAt(f.distance(x,z),CLEAR_BED.floor):-1;}});openSea.setFx(ballEffects);world.mantas.setFx(ballEffects);/* comic look only: breach splashes (cayMantas.ts) */
     // Kicked vending machines shake and vibrate with a thunk (lib/graphics/vendingKick.ts); idle = no work.
     const vendingKick=createVendingKick({scene,entries:vending.entries,material:vending.material,size:vending.size,host:parent.parentElement});
     disposers.add(()=>vendingKick.dispose());

@@ -2,7 +2,7 @@
 // irregular tropical cay with its beach-soccer court. Built inside buildTown with the island's own helpers
 // (box/palm/house/sign…), so every mesh joins the existing 50 m spatial paint batches: no new materials beyond palette
 // colours, no animation, no per-frame work. Shapes come from coralCay.ts, which movement, flight and the maps also read.
-import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
+import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt,crate as kitCrate,railPost,KitBuilder,COMIC_PAINT} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
 import {groundingOn,registerUpright,UPRIGHT_SINK} from './grounding';
 import {lampPost} from './lampPost';
 import * as T from 'three';
@@ -553,16 +553,27 @@ export function buildCoralCay(t:CayTools){
    const thatch=new T.ConeGeometry(Math.SQRT1_2,1,4);thatch.rotateY(Math.PI/4);put(thatch,'#d7ad62',S.x,2.75,S.z).scale.set(S.w+1.4,1,S.d+1.8);
    sign('FRESH FROM THE FARM',S.w-.2,.42,S.x,1.62,S.z+S.d/2+.06,'#e8a33d','#294f43');box(S.w-.1,.5,.06,'#294f43',S.x,1.62,S.z+S.d/2+.02);
    obstacles.push({x:S.x,z:S.z,w:S.w,d:S.d});}
-  const crate=(x:number,z:number,fruit:string,i:number)=>{prop('crate',()=>{box(.8,.42,.55,'#a67d55',x,.21,z);for(let k=0;k<4;k++)put(new T.IcosahedronGeometry(.11,0),fruit,x-.24+k*.16,.46,z+(k%2?.1:-.1));});assets.push({kind:'crate',x,z,w:.8,d:.55});obstacles.push({x,z,w:.8,d:.55});void i;};
+  // Comic look (Nov 28 night): the farm's box props come from the comic prop kit (comicProps.ts: slatted two-tone crates, turned fence
+  // posts, a built scarecrow); same spots, sizes and colliders.
+  const kitPut=(k:{geometry:T.BufferGeometry;tint:Float32Array},x:number,y:number,z:number)=>{const m=put(k.geometry,'#ffffff',x,y,z);m.userData.vertexTint=k.tint;return m;};
+  const crate=(x:number,z:number,fruit:string,i:number)=>{prop('crate',()=>{if(comicOn())kitPut(kitCrate(seedAt(x,z),'none',.8,.42,.55),x,0,z);else box(.8,.42,.55,'#a67d55',x,.21,z);for(let k=0;k<4;k++)put(new T.IcosahedronGeometry(.11,0),fruit,x-.24+k*.16,.46,z+(k%2?.1:-.1));});assets.push({kind:'crate',x,z,w:.8,d:.55});obstacles.push({x,z,w:.8,d:.55});void i;};
   ['#e8d25a','#d9534a','#e6a341','#4f8a4f'].forEach((c,i)=>crate(F.stand.x-1.5+i*1,F.stand.z+1.6,c,i));
   crate(F.barn.x+7.2,F.barn.z+3,'#e8be71',9);crate(F.barn.x+7.2,F.barn.z+1.9,'#e0873a',10);
   // Scarecrow in a football shirt keeps watch over the sweet potatoes.
-  {const C=F.scarecrow;cylinder(.06,2.2,'#9d805b',C.x,1.1,C.z);box(1.6,.08,.08,'#9d805b',C.x,1.75,C.z);box(.8,.75,.3,'#477c6a',C.x,1.55,C.z);box(.36,.32,.02,'#fff0cf',C.x,1.6,C.z+.16);
-   box(.7,.36,.28,'#eddfbb',C.x,1.05,C.z);put(new T.IcosahedronGeometry(.26,0),'#e8d5a3',C.x,2.2,C.z);put(new T.ConeGeometry(.42,.3,8),'#d7ad62',C.x,2.46,C.z);obstacles.push({x:C.x,z:C.z,w:.4,d:.4});}
+  {const C=F.scarecrow;if(comicOn()){const P=COMIC_PAINT,b=new KitBuilder();
+    b.cyl(.05,.07,2.2,P.woodD,0,1.1,0,7).box(1.6,.08,.08,P.woodD,0,1.75,0);// post and arms
+    b.cyl(.34,.4,.75,'#477c6a',0,1.55,0,8).box(.36,.32,.02,'#fff0cf',0,1.6,.37).box(.14,.2,.025,'#477c6a',0,1.6,.385);// the football shirt, a cream number panel with its number
+    for(const s of [-1,1])b.cyl(.13,.16,.55,'#477c6a',s*.52,1.72,0,6).add(new T.ConeGeometry(.08,.22,5),'#e8be71',s*.86,1.72,0,0,0,s*1.57);// sleeves and straw hands
+    b.cyl(.36,.33,.36,'#eddfbb',0,1.05,0,8).add(new T.IcosahedronGeometry(.26,1),'#e8d5a3',0,2.2,0);// shorts, a sack head
+    for(const s of [-1,1])b.add(new T.IcosahedronGeometry(.04,0),P.ink,s*.09,2.24,.23);b.box(.16,.025,.02,P.ink,0,2.12,.245);// button eyes, stitched smile
+    b.cyl(.06,.42,.3,'#d7ad62',0,2.46,0,10).cyl(.5,.5,.03,'#e8be71',0,2.33,0,12);// straw hat with a brim
+    kitPut(b.done(),C.x,0,C.z);}
+   else{cylinder(.06,2.2,'#9d805b',C.x,1.1,C.z);box(1.6,.08,.08,'#9d805b',C.x,1.75,C.z);box(.8,.75,.3,'#477c6a',C.x,1.55,C.z);box(.36,.32,.02,'#fff0cf',C.x,1.6,C.z+.16);
+   box(.7,.36,.28,'#eddfbb',C.x,1.05,C.z);put(new T.IcosahedronGeometry(.26,0),'#e8d5a3',C.x,2.2,C.z);put(new T.ConeGeometry(.42,.3,8),'#d7ad62',C.x,2.46,C.z);}obstacles.push({x:C.x,z:C.z,w:.4,d:.4});}
   // Fence: timber posts and rails, open at the gates (same pieces as the causeway rails; collision in FARM_FENCE_OBSTACLES).
   for(const o of FARM_FENCE_OBSTACLES){const horizontal=o.w>=o.d,len=Math.max(o.w,o.d);if(len<1){const k=groundingOn()?UPRIGHT_SINK.fence:0;cylinder(.06,1+k,'#9d805b',o.x,.5-k/2,o.z);if(k)registerUpright({what:'fence',x:o.x,z:o.z,r:.06,sink:k});obstacles.push(o);continue;}
    for(const y of [.45,.85]){const r=box(horizontal?len:.06,.07,horizontal?.06:len,'#a67d55',o.x,y,o.z);r.castShadow=false;}
-   const posts=Math.max(1,Math.round(len/2.4)),sk=groundingOn()?UPRIGHT_SINK.fence:0;for(let k=0;k<=posts;k++){const t=-len/2+k*len/posts,px=o.x+(horizontal?t:0),pz=o.z+(horizontal?0:t);cylinder(.07,1.05+sk,'#9d805b',px,.525-sk/2,pz);}
+   const posts=Math.max(1,Math.round(len/2.4)),sk=groundingOn()?UPRIGHT_SINK.fence:0;for(let k=0;k<=posts;k++){const t=-len/2+k*len/posts,px=o.x+(horizontal?t:0),pz=o.z+(horizontal?0:t);if(comicOn())kitPut(railPost(seedAt(px,pz),1.05+sk,COMIC_PAINT.wood,COMIC_PAINT.woodD),px,-sk,pz);else cylinder(.07,1.05+sk,'#9d805b',px,.525-sk/2,pz);}
    if(sk)registerUpright({what:'fence',x:o.x,z:o.z,r:.07,sink:sk,run:{hw:horizontal?len/2:.07,hd:horizontal?.07:len/2}});
    obstacles.push(o);}
   // Lush tropical planting (Sep 29 2026): sugar cane along the west fence, taro and hibiscus by the stand, bird-of-paradise

@@ -35,6 +35,7 @@ export function humpbackGeometry(){
   v(a,colors[k],N(i,k));v(d,colors[k2],N(i+1,k2));v(b,colors[k2],N(i,k2));v(a,colors[k],N(i,k));v(e,colors[k],N(i+1,k));v(d,colors[k2],N(i+1,k2));}
  for(let k=0;k<RING;k++){const k2=(k+1)%RING;v([6.85,-.05,0],colors[k],[1,0,0]);v(R(0,k2),colors[k2],N(0,k2));v(R(0,k),colors[k],N(0,k));}
  {const n=STATIONS.length-1;for(let k=0;k<RING;k++){const k2=(k+1)%RING;v([-5.4,0,0],colors[k],[-1,0,0]);v(R(n,k),colors[k],N(n,k));v(R(n,k2),colors[k2],N(n,k2));}}
+ const bodyEnd=pos.length/3;// comic look: the body's vertices (comicSeaLife.ts markBody)
  // The long pale flippers: a third of the body, swept back and a little down, with a scalloped leading edge (two panels).
  for(const s of [1,-1]){const root=[3.7,-.45,1.2*s],rootB=[2.5,-.55,1.22*s],mid=[1.6,-.95,3.1*s],tip=[-.4,-1.25,4.7*s],midB=[1.1,-.85,2.7*s];
   two(root,mid,rootB,'#d3d9dc');two(rootB,mid,midB,'#c4cbcf');two(mid,tip,midB,'#d3d9dc');}
@@ -45,7 +46,7 @@ export function humpbackGeometry(){
   two(stock,lead,mid,'#2a2f36');two(lead,tip,trail,'#2a2f36');two(lead,trail,notch,'#30363e');two(lead,notch,mid,'#2a2f36');}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
  // Room for the flippers' span and the lifted flukes (no per-frame bounds work).
- g.boundingSphere=new T.Sphere(new T.Vector3(-.3,.6,0),8.6);
+ g.boundingSphere=new T.Sphere(new T.Vector3(-.3,.6,0),8.6);g.userData.bodyVerts=bodyEnd;
  return g;
 }
 

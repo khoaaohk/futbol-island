@@ -77,7 +77,14 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 		 #ifndef COMIC_PAPER_OLD
 		 cSh=smoothstep(.42,.58,cSh);// one clean cut at half coverage of the filtered shadow map
 		 #endif
+		 // Ground (groundTint.ts, COMIC_GROUND_BAND; Nov 28 night, the "hard band on a grass hill"): the ground mesh's interpolated normals
+		 // cross the band thresholds along its triangle rows, so an fwidth-wide cut drew a straight step across a slope. A fixed soft width
+		 // in N.L spreads the terminator over the slope instead (and drops the fwidth: cheaper).
+		 #ifdef COMIC_GROUND_BAND
+		 float cL=cNL*cSh,cW=.05;
+		 #else
 		 float cL=cNL*cSh,cW=fwidth(cL)*.9+.004;
+		 #endif
 		 float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);
 		 comicLit=min(comicLit,cB);
 		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
