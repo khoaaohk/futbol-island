@@ -23,7 +23,7 @@ export function graphicsQuality() {
   // `?look=comic` prototype (lib/graphics/comicLook.ts): the flat style + ink lines hold up at less resolution, so phones draw at 1.5
   // (was 1.75) with a 1024² shadow map (was 1536²; the banded shadow edge is crisp anyway). The canvas has no MSAA (it only receives the
   // ink pass's one full-screen triangle); the scene target keeps 4x MSAA.
-  if (comicOn()) return { ...q, antialias: false, pixelRatio: q.phone ? Math.min(q.pixelRatio, 1.5) : q.pixelRatio, shadowSize: q.phone ? 1024 : q.shadowSize };
+  if (comicOn()) return { ...q, antialias: false, pixelRatio: q.pixelRatio /* owner, Nov 29 2026 (first real-phone test: 'a little grainy', phone only slightly warm): phones are back at the shipped look's resolution (PHONE_PIXEL_RATIO, was capped at 1.5 under comic); the 1024 shadow map and the ink edge smoother stay */, shadowSize: q.phone ? 1024 : q.shadowSize };
   return q;
 }
 /** Phones and tablets draw the island at a lower pixel ratio while the view moves and return to full sharpness once it
