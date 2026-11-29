@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicOn,comicDevFlag} from './comicLook';
+import {comicOn,comicDevFlag,urlSearch} from './comicLook';
 
 /**
  * Comic look heat trims (Nov 29 2026, HEAT-TRIM-NOV29.md). Budget: comic / current frame cost <= 0.82 at every place. Each trim
@@ -11,6 +11,10 @@ import {comicOn,comicDevFlag} from './comicLook';
  */
 export function comicTrim(name:'shadow'|'people'|'tunnel'|'night'|'cache'|'farcast'):boolean{
  if(!comicOn())return false;
+ /* The static shadow cache (scrollingShadowCache.ts) cuts shadow triangles by 32-67 % but showed NO frame-time gain on the Mac and holds
+    ~18 MB more on a phone: OFF by default until a real phone shows a gain (coordinator, Nov 29 2026). `&shcache=1` turns it on, on any
+    build, for that A/B. */
+ if(name==='cache'){try{if(new URLSearchParams(urlSearch()).get('shcache')!=='1')return false;}catch{return false;}}
  return comicDevFlag('trim')!=='0'&&comicDevFlag('trim_'+name)!=='0';
 }
 
