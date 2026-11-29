@@ -6,8 +6,10 @@ import {comicOn,comicDevFlag} from './comicLook';
  * acts ONLY under `?look=comic` and is invisible up close (no colour, tone, palette, grading or water change).
  * Dev A/B (dev server only, comicDevFlag): `&dev_trim=0` turns every trim off (the "before" page); `&dev_trim_<name>=0` one trim.
  * Names: shadow (small dressing out of the shadow pass), people (far people), tunnel (island hidden in the bore), night (halo cost).
+ * Nov 29 shadow-cache job (SHADOW-CACHE-NOV29.md): cache (static shadow reuse, scrollingShadowCache.ts), farcast (people further than
+ * FAR_PEOPLE_SHADOW m from the camera do not cast, npcShadowBatch.ts).
  */
-export function comicTrim(name:'shadow'|'people'|'tunnel'|'night'):boolean{
+export function comicTrim(name:'shadow'|'people'|'tunnel'|'night'|'cache'|'farcast'):boolean{
  if(!comicOn())return false;
  return comicDevFlag('trim')!=='0'&&comicDevFlag('trim_'+name)!=='0';
 }
@@ -31,3 +33,6 @@ export const BORE_HIDE={depth:10,mouth:45} as const;
  *  further than this from the camera (m, to the batch's bounding sphere). The play camera sits ~23 m from the player. */
 export const DRESS_SHADOW_NEAR=45;
 
+
+/** Saving 2 (SHADOW-CACHE-NOV29.md): townsfolk further than this from the camera (m, to the unit's origin) do not cast. */
+export const FAR_PEOPLE_SHADOW=35;

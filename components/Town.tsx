@@ -124,6 +124,8 @@ import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
 import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
 import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';
+import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
+import {comicTrim,FAR_PEOPLE_SHADOW} from '@/lib/graphics/comicHeatTrim';
 import {createCharacterArrival} from '@/lib/graphics/characterArrival';
 import {createCoinHunt} from '@/lib/graphics/coinHunt';
 import CoinHuntHud from './CoinHuntHud';
@@ -702,11 +704,11 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     games.setBallSound((kind,gain)=>kind==='kick'||kind==='bounce'||kind==='receive'?sound.ball(kind,gain,':match'):sound.match(kind,gain));/* + the layered kick / tackle / goal one-shots (Nov 5 2026) */// live-match ball: the walking ball's kick/bounce/receive sounds, own throttle (lib/town/liveBallSound.ts)
     const shadowBatches=createStaticShadowBatches(renderer,scene,window.matchMedia("(pointer: coarse)").matches);
     disposers.add(()=>shadowBatches.dispose());
-    const npcShadows=createNpcShadowBatch(renderer,scene);/* heat pass 6b: wrapped inside shadowVisibility, so it batches only casters that survive its culling */
+    const npcShadows=createNpcShadowBatch(renderer,scene,true,comicTrim('farcast')?FAR_PEOPLE_SHADOW:Infinity);/* comic saving 2: far townsfolk do not cast (SHADOW-CACHE-NOV29.md) *//* heat pass 6b: wrapped inside shadowVisibility, so it batches only casters that survive its culling */
     disposers.add(()=>npcShadows.dispose());
     const shadowVisibility=createShadowVisibility(renderer,scene,sun);
     disposers.add(()=>shadowVisibility.dispose());
-    const shadowCache=createStaticShadowCache(renderer,scene,sun,!window.matchMedia("(pointer: coarse)").matches);
+    const shadowCache=comicTrim('cache')?createScrollingShadowCache(renderer,scene,sun,{build:on=>{shadowVisibility.setEnabled(!on);npcShadows.setEnabled(!on);}}):createStaticShadowCache(renderer,scene,sun,!window.matchMedia("(pointer: coarse)").matches);/* comic saving 1: static shadow reuse while moving, every device (scrollingShadowCache.ts); the shipped look keeps the desktop at-rest cache */
     disposers.add(()=>shadowCache.dispose());
     /* Lighting 2 (Nov 28 2026): the train casts one closed shell per car, swapped in only while the sun's shadow map is drawn (trainRunning shadowPass). */{const shadowRender=renderer.shadowMap.render;renderer.shadowMap.render=(lights,sc,cam)=>{const tr=world.trainRun;tr?.shadowPass(true);try{shadowRender.call(renderer.shadowMap,lights,sc,cam);}finally{tr?.shadowPass(false);}};}
     coinHunt.connectCollisions(world.obstacles,world.roofObstacles);

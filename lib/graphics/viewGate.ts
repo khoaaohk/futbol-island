@@ -40,7 +40,7 @@ export function createViewGate(renderer:{render:(scene:T.Scene,camera:T.Camera)=
   if(direction.y>=-.01)return original.call(this,target,camera);
   if(!direction.equals(lastDirection)){lastDirection.copy(direction);for(const r of regions.values())sweep(r.box,r.swept);}
   camera.updateMatrixWorld();matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);
-  for(const r of regions.values()){if(frustum.intersectsBox(r.swept))continue;for(const mesh of r.meshes)if(mesh.visible){mesh.visible=false;hidden.push(mesh);}}
+  for(const r of regions.values()){if(frustum.intersectsBox(r.swept))continue;for(const mesh of r.meshes)if(mesh.visible){mesh.visible=false;mesh.userData.viewGated=true;hidden.push(mesh);}/* viewGated: the comic shadow cache (scrollingShadowCache.ts) still draws it into a rebuild */}
   stats.chunks=hidden.length;
   for(const root of roots){if(!root.visible)continue;
    for(const object of root.children){if(!object.visible)continue;const {radius}=unitFor(object);
@@ -50,7 +50,7 @@ export function createViewGate(renderer:{render:(scene:T.Scene,camera:T.Camera)=
    }
   }
   stats.units=hidden.length-stats.chunks;
-  try{return original.call(this,target,camera);}finally{for(const object of hidden)object.visible=true;hidden.length=0;}
+  try{return original.call(this,target,camera);}finally{for(const object of hidden){object.visible=true;if(object.userData.viewGated)object.userData.viewGated=false;}hidden.length=0;}
  };
  return {stats,
   /** Each direct child of these roots is a unit, measured once around its own origin (like shadowVisibility's dynamic roots). */

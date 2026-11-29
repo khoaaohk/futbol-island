@@ -46,8 +46,11 @@ function plainCaster(mesh:T.Mesh){
 const beanKind=(mesh:T.Mesh):Kind|null=>{const d=mesh.customDepthMaterial as (T.Material&{isBeanMaterial?:boolean;beanKind?:string})|undefined;
  if(!d?.isBeanMaterial||!mesh.userData.beanData||Array.isArray(mesh.material))return null;return d.beanKind==='body'||d.beanKind==='limbs'||d.beanKind==='hat'?d.beanKind:null;};
 
-export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enabled=true){
- const stats={groups:0,batched:0,draws:0,savedCalls:0};
+/** `farCast` (comic look saving 2, SHADOW-CACHE-NOV29.md): a unit further than this from the camera (m, its origin) casts nothing
+ *  this pass: its parts' `castShadow` is cleared for the pass and restored in `finally` (per mesh, like the batching itself). Shared
+ *  geometry, materials and the bean hooks are never touched (the Nov 29 d94c09c0 regression). Infinity = off (the shipped look). */
+export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enabled=true,farCast=Infinity){
+ const stats={groups:0,batched:0,draws:0,savedCalls:0,farMuted:0};const muted:T.Mesh[]=[];
  const roots:T.Object3D[]=[],units=new WeakMap<T.Object3D,Part[]>(),groups=new Map<string,Group>(),active:Group[]=[];
  const geometryKeys=new WeakMap<T.BufferGeometry,string>();let original=renderer.shadowMap.render;
  // Plain parts group by shape: same geometry type and parameters AND the same vertex data (a geometry translated or edited after
@@ -94,11 +97,14 @@ export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enab
   copyRow(b.fixed,i,source.array,0);copyRow(b.pose,i,source.array,b.fixed.width*4);
  }
  function wrapped(this:T.WebGLShadowMap,lights:T.Light[],world:T.Scene,camera:T.Camera){
-  stats.batched=stats.draws=stats.savedCalls=0;
+  stats.batched=stats.draws=stats.savedCalls=stats.farMuted=0;
   if(!enabled||!roots.length||!this.enabled||(!this.autoUpdate&&!this.needsUpdate))return original.call(this,lights,world,camera);
   active.length=0;
+  const ce=camera.matrixWorld.elements,cx=ce[12],cy=ce[13],cz=ce[14],far2=farCast*farCast;
   for(const root of roots){if(!root.visible||!root.parent)continue;
    for(const unit of root.children){if(!unit.visible)continue;
+    if(far2<Infinity){const e=unit.matrixWorld.elements,dx=e[12]-cx,dy=e[13]-cy,dz=e[14]-cz;
+     if(dx*dx+dy*dy+dz*dz>far2){for(const part of partsOf(unit))if(part.mesh.castShadow){part.mesh.castShadow=false;muted.push(part.mesh);}stats.farMuted++;continue;}}
     for(const part of partsOf(unit)){const mesh=part.mesh;
      // A swapped geometry (hat or hair style view) or material regroups the part; no work while it stays the same.
      if(part.geometry!==mesh.geometry||part.material!==mesh.material){part.geometry=mesh.geometry;part.material=mesh.material;part.group=groupFor(mesh);}
@@ -124,7 +130,7 @@ export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enab
    return original.call(this,lights,world,camera);
   }finally{
    for(const group of active){if(group.mesh?.visible){group.mesh.visible=false;for(const mesh of group.members)mesh.castShadow=true;}group.members.length=0;}
-   active.length=0;
+   active.length=0;for(const mesh of muted)mesh.castShadow=true;muted.length=0;
   }
  }
  renderer.shadowMap.render=wrapped;
