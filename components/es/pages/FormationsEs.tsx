@@ -1,4 +1,5 @@
 import KeepReading from '@/components/site/KeepReading';
+import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import {withMesh} from '@/lib/site/mesh';
 import RailNav from '@/components/site/shell/RailNav';
@@ -36,7 +37,7 @@ export function FormationDiagram({id,format,lines,what,image,small,mode}:{id:str
  const es=esLines(lines),desc=describeEs({format,what,lines:es,mode});
  return <figure className={styles.figure}>
   <div className={styles.art}><PitchDiagram id={id} format={format} spots={place(es,mode??'base')} arrows={arrows(es,mode??'base')} title={what[0].toUpperCase()+what.slice(1)} desc={desc} small={small}/></div>
-  {!small&&<figcaption className={styles.caption}>{desc}{image&&<> <a href={image}>Abre este diagrama como imagen</a>.</>}</figcaption>}
+  {!small&&<figcaption className={styles.caption}>{desc}{image&&<DiagramPicture image={image} alt={diagramAlt(what,"es")} label="Abre este diagrama como imagen"/>}</figcaption>}
  </figure>;
 }
 const firstSentence=(s:string)=>s.split('. ')[0].replace(/\.$/,'')+'.';

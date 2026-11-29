@@ -29,7 +29,8 @@ jobs:
           SINCE: ${{ inputs.since }}
           SEND: ${{ inputs.send }}
         run: |
-          ARGS="--with-es"
-          if [ -n "$SINCE" ]; then ARGS="--since $SINCE"; fi
+          # Nov 27 2026: "$ARGS --since" (before, a sha REPLACED --with-es, so no /es page was pinged on a real run).
+          ARGS="--with-es --warm"
+          if [ -n "$SINCE" ]; then ARGS="$ARGS --since $SINCE"; fi
           if [ "$SEND" = "true" ]; then ARGS="$ARGS --send"; fi
           node scripts/indexnow-ping.mjs $ARGS

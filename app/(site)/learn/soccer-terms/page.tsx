@@ -36,6 +36,6 @@ export default function TermsHub(){
   <QA id="faq" title="Questions about soccer words" faq={HUB.faq}/>
   <KeepReading groups={[{id:'lessons',label:'Lesson',icon:'steps',links:lessonLinks(HUB.lessons)},{id:'related',links:[{path:RULES_HUB.path,name:RULES_HUB.h1,line:RULES_HUB.blurb},{path:'/learn/soccer-positions',name:'Soccer positions for kids',line:'Every position and the numbers 1 to 11'},
    {path:'/learn/soccer-formations',name:'Soccer formations for kids',line:'Shapes for 7v7, 9v9, 11v11 and futsal'},{path:'/learn/soccer-age-groups',name:'Soccer age groups explained',line:'U6 to U19 and which game each one plays'}]}]}/>
-  <GuideEnd cta={false}/>
+  <GuideEnd cta={false} path="/learn/soccer-terms"/>
  </>;
 }

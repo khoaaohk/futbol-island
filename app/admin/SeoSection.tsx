@@ -10,6 +10,7 @@ import type {Report} from '@/lib/analytics/core';
 import {isQuickWin,QUICK_WIN,SNAPSHOT_PATH,type SeoLoad,type SeoSnapshot,type SeoWindow} from '@/lib/seo/snapshot';
 import {BarList,ChartCard,DayColumns,Delta,LineChart,fmtInt} from './charts';
 import SearchSection from './SearchSection';
+import AiSection from './AiSection';
 import SiteFunnelSection from './SiteFunnelSection';
 import styles from './admin.module.css';
 
@@ -116,7 +117,7 @@ function Snapshot({s,summary,warnings}:{s:SeoSnapshot;summary:string[];warnings:
  </>;
 }
 
-export default function SeoSection({seo,report,rangeText,dayLabel}:{seo:SeoLoad|null;report:Pick<Report,'search'|'siteFunnel'|'gamePlays'>;rangeText:string;dayLabel:(day:string)=>string}){
+export default function SeoSection({seo,report,rangeText,dayLabel}:{seo:SeoLoad|null;report:Pick<Report,'search'|'ai'|'siteFunnel'|'gamePlays'>;rangeText:string;dayLabel:(day:string)=>string}){
  const s=seo&&seo.status==='ok'?seo.data:null;
  const google=report.search?.engines.find(e=>e.id==='google')?.sessions??0;
  return <>
@@ -146,6 +147,7 @@ export default function SeoSection({seo,report,rangeText,dayLabel}:{seo:SeoLoad|
     </div>
    </div>
   </section>
+  <AiSection report={report} rangeText={rangeText} dayLabel={dayLabel}/>
   <SearchSection report={report} rangeText={rangeText} dayLabel={dayLabel}/>
   <SiteFunnelSection report={report} rangeText={rangeText} dayLabel={dayLabel}/>
  </>;

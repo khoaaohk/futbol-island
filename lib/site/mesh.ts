@@ -147,12 +147,15 @@ const SOLO:GapIn={path:'/learn/soccer-drills/solo-soccer-drills',en:['Solo socce
 const FUTSAL:GapIn={path:'/learn/soccer-rules/futsal-vs-soccer',en:['Futsal vs soccer: every difference','Ball, court, clock, kick-ins and fouls side by side'],es:['Futsal vs fútbol: todas las diferencias','Balón, pista, reloj, saques de banda y faltas, lado a lado']};
 const DRIB:GapIn={path:'/learn/soccer-terms/types-of-dribbling',en:['Types of dribbling in soccer','Close control, speed dribbling, shielding and moves'],es:['Tipos de regate en el fútbol','Conducción, regate en velocidad, protección y amagues']};
 const POSS:GapIn={path:'/learn/soccer-drills/teaching-kids-possession',en:['How to teach kids possession','Rondos and keep-away games by age, step by step'],es:['Cómo enseñar la posesión a los niños','Rondos y juegos de mantener el balón por edad, paso a paso']};
+const WARM:GapIn={path:'/learn/soccer-drills/soccer-warm-up-for-kids',en:['Soccer warm-up for kids','A 10-minute plan with a ball, by age'],es:['Calentamiento de fútbol para niños','Un plan de 10 minutos con balón, por edad']};
+const WHICH:GapIn={path:'/learn/soccer-positions/what-position-should-my-child-play',en:['What position should my child play?','Why kids try every spot, and how to rotate'],es:['¿Qué posición debe jugar mi hijo?','Por qué probar todos los puestos y cómo rotar']};
 export const GAP_INLINKS:Readonly<Record<string,readonly GapIn[]>>={
  '/learn/soccer-positions/center-back':[ABBR],'/learn/soccer-positions/striker':[ABBR],
  '/learn/soccer-drills/at-home':[SOLO],'/learn/soccer-drills/u8':[SOLO],'/learn/soccer-drills/u10':[SOLO],
  '/learn/soccer-formations/futsal-3-1':[FUTSAL],'/learn/soccer-formations/futsal-2-2':[FUTSAL],
  '/learn/soccer-terms/dribble':[DRIB],'/learn/soccer-drills/dribbling':[DRIB],'/learn/soccer-terms/step-over':[DRIB],
- '/learn/soccer-terms/possession':[POSS],'/learn/soccer-practice-plans/u12-possession-practice-plan':[POSS],'/learn/soccer-practice-plans/u10-passing-practice-plan':[POSS],
+ '/learn/soccer-terms/possession':[POSS],
+ /* Nov 27 2026 (ai-visibility) */'/learn/soccer-drills/u6':[WARM],'/learn/soccer-practice-plans/u8-first-practice':[WARM],'/learn/soccer-positions/goalkeeper':[WHICH],'/learn/soccer-positions/central-midfielder':[WHICH],'/tools/soccer-lineup-builder':[WHICH],'/learn/soccer-practice-plans/u12-possession-practice-plan':[POSS],'/learn/soccer-practice-plans/u10-passing-practice-plan':[POSS],
 };
 function gapInLinks(path:string,lang:'en'|'es',taken:ReadonlySet<string>):MeshLink[]{
  const en=path.startsWith('/es')?toEn(path)??path:path;

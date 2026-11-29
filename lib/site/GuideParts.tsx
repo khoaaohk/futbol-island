@@ -1,4 +1,5 @@
 import {pageModified} from '@/lib/site/lastmod';
+import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import PitchDiagram from './PitchDiagram';
 import {arrows,describe,place,type GuideFormat,type Line,type Mode} from './pitch';
 import {lessonPath,type SiteLesson} from './lessons';
@@ -64,7 +65,7 @@ export function Diagram({id,format,lines,what,mode='base',mark,markName,small,im
  const desc=describe({format,what,lines,mode,highlight:markName});
  return <figure className={styles.figure}>
   <div className={styles.art}><PitchDiagram id={id} format={format} spots={place(lines,mode)} arrows={arrows(lines,mode)} title={what[0].toUpperCase()+what.slice(1)} desc={desc} mark={mark} small={small}/></div>
-  {!small&&<figcaption className={styles.caption}>{desc}{image&&<> <a href={image}>Open this diagram as a picture</a>.</>}</figcaption>}
+  {!small&&<figcaption className={styles.caption}>{desc}{image&&<DiagramPicture image={image} alt={diagramAlt(what)} label="Open this diagram as a picture"/>}</figcaption>}
  </figure>;
 }
 /** A rule or glossary scene (lib/site/scenes.ts): the same pitch, with two teams, a ball, a line or a shaded zone. */
@@ -77,7 +78,7 @@ export function SceneDiagram({id,scene,small,image,animate}:{id:string;scene:Sce
   {motion
    ?<div className={`${styles.art} ${styles.anim}`} id={root} data-anim=""><style dangerouslySetInnerHTML={{__html:motion.css}}/>{art}<MotionToggle name={animate!}/></div>
    :<div className={styles.art}>{art}</div>}
-  <figcaption className={styles.caption}>{scene.caption}{image&&<> <a href={image}>Open this diagram as a picture</a>.</>}</figcaption>
+  <figcaption className={styles.caption}>{scene.caption}{image&&<DiagramPicture image={image} alt={diagramAlt(scene.title)} label="Open this diagram as a picture"/>}</figcaption>
  </figure>;
 }
 /** A data table with real header cells (size charts, rule pages): the first column is the row header. */

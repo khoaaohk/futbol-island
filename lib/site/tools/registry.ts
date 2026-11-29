@@ -155,7 +155,7 @@ export const TOOLS_HUB={path:TOOLS_PATH,crumb:'Coach tools',title:'Free Soccer C
   {q:'Which coaching tool should I use first?',a:'Before the first game, the lineup builder and the playing time calculator. For practice nights, the practice plan generator. On game day the free coach app keeps the lineup, the changes and the clock together on one phone.'}] as Faq[]};
 export const PRINTABLES_HUB={path:PRINTABLES_HUB_PATH,crumb:'Field diagrams',title:'Blank Soccer Field Diagrams: Free Printable Templates',h1:'Blank soccer field diagrams to print',
  description:'Free printable soccer field diagrams: blank 7v7, 9v9, 11v11 and futsal templates in portrait and landscape, formation cheat sheets and a positions chart.',
- lead:`Blank soccer field templates for 7v7, 9v9, 11v11 and futsal, formation cheat sheets and a positions chart: ${PRINT_FILES.length} sheets, each as a PNG and an SVG, free to print.`,
+ lead:`Blank soccer field templates for 7v7, 9v9, 11v11 and futsal, formation cheat sheets and a positions chart: ${PRINT_FILES.length} sheets, each as a PNG and an SVG, free to print. Draw on them with a pen to plan a lineup, show a set piece or explain each position to young players before a game.`,
  blurb:`${PRINT_FILES.length} printable sheets: blank fields, formation cheat sheets and a positions chart`,
  faq:[{q:'Are the soccer field templates free to use?',a:'Yes. They are free to print and share for teams, clubs and schools. Please keep the small futbolisland.app credit on the sheet.'},
   {q:'Should I download the PNG or the SVG?',a:'Take the PNG to print at home or to drop into a document or a slide. Take the SVG if you want to edit the diagram in a drawing program or print it very large: it stays sharp at any size.'},

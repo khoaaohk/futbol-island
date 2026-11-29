@@ -31,6 +31,7 @@ import type {FishingAdminMetrics} from './fishingAdminMetrics';
 import type {FishingFunnel} from './fishingFunnel';
 import type {SourcesSummary} from './live';
 import type {SearchReport} from './searchReport';
+import type {AiReport} from './aiReport';
 import type {SiteFunnelReport} from './siteFunnelReport';
 import type {GamePlayReport} from './gamePlayReport';
 import type {SponsorReport} from './sponsor';
@@ -605,6 +606,8 @@ export type Report={
  marketingVisits?:MarketingVisitReport|null;
  /** Nov 10 2026: the Marketing tab's "Search arrivals" (lib/analytics/searchReport.ts): by engine and landing page, exact. */
  search?:SearchReport|null;
+ /** Nov 27 2026: "AI answers" (lib/analytics/aiReport.ts): AI assistants as their own source, per day, with landing pages. */
+ ai?:AiReport|null;
  /** Nov 20 2026: "Site pages to Play" (lib/analytics/siteFunnelReport.ts): per site section views, Play taps, reached, played; exact. */
  siteFunnel?:SiteFunnelReport|null;
  /** Nov 22 2026: "Game pages to Play" (lib/analytics/gamePlayReport.ts): per arcade game, page views, Play taps, hub taps, launches; exact. */

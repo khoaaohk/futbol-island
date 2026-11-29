@@ -50,7 +50,8 @@ export const ES_QUIZ_PAGES:readonly string[]=[QZ,...Object.keys(ES_QUIZ_SLUGS).m
 /** Nov 20 2026: the Library (lib/site/library.ts), the hub of hubs. */
 export const ES_LIBRARY='/library';
 /** Nov 26 2026 (SEO lift + visual pass): the gap pages (lib/site/gapPages.ts), each with a Spanish slug for the Spanish search. */
-export const ES_GAP_SLUGS:Readonly<Record<string,string>>={'/learn/soccer-positions/abbreviations':'/learn/soccer-positions/abreviaturas',
+export const ES_GAP_SLUGS:Readonly<Record<string,string>>={
+ /* Nov 27 2026 (ai-visibility) */'/learn/soccer-drills/soccer-warm-up-for-kids':'/learn/soccer-drills/calentamiento-de-futbol-para-ninos','/learn/soccer-positions/what-position-should-my-child-play':'/learn/soccer-positions/que-posicion-debe-jugar-mi-hijo','/learn/soccer-positions/abbreviations':'/learn/soccer-positions/abreviaturas',
  '/learn/soccer-drills/solo-soccer-drills':'/learn/soccer-drills/ejercicios-de-futbol-solo','/learn/soccer-rules/futsal-vs-soccer':'/learn/soccer-rules/futsal-vs-futbol',
  '/learn/soccer-terms/types-of-dribbling':'/learn/soccer-terms/tipos-de-regate','/learn/soccer-drills/teaching-kids-possession':'/learn/soccer-drills/ensenar-la-posesion'};
 export const ES_PAGES:readonly string[]=['/',...Object.keys(ES_GAP_SLUGS),ES_LIBRARY,'/about','/about/how-we-check-facts',R,...ES_RULE_SLUGS.map(s=>`${R}/${s}`),T,...ES_TERM_SLUGS.map(s=>`${T}/${s}`),P,...ES_POSITION_SLUGS.map(s=>`${P}/${s}`),...ROUND2,...ES_LESSON_PAGES,...ES_HUB_PAGES,...ES_TOOL_PAGES,...ROUNDC,...ROUNDE,...ES_QUIZ_PAGES];

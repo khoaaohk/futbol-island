@@ -1,4 +1,5 @@
 import KeepReading from '@/components/site/KeepReading';
+import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import {AppLink} from '@/components/site/tools/ToolParts';
 import {withMesh} from '@/lib/site/mesh';
 import RailNav from '@/components/site/shell/RailNav';
@@ -35,7 +36,7 @@ import styles from '@/app/(site)/site.module.css';
 export function EsGridFigure({id,scene,small,image}:{id:string;scene:GridScene;small?:boolean;image?:string}){
  return <figure className={styles.figure}>
   <div className={styles.art}><GridDiagram id={id} scene={scene} small={small} desc={gridDescEs(scene)}/></div>
-  <figcaption className={styles.caption}>{scene.caption} {gridKeyEs(scene)}{image&&<> <a href={image}>{ES_UI.openPicture}</a>.</>}</figcaption>
+  <figcaption className={styles.caption}>{scene.caption} {gridKeyEs(scene)}{image&&<DiagramPicture image={image} alt={diagramAlt(scene.title,"es")} label={ES_UI.openPicture}/>}</figcaption>
  </figure>;
 }
 const Steps=({items}:{items:readonly string[]})=><ol>{items.map(t=><li key={t}>{t}</li>)}</ol>;
@@ -58,7 +59,7 @@ export function DrillsHubEsPage(){
   <Section id="by-age" title="Ejercicios de fútbol por edad">
    <p>Cada página por edad es una guía corta: qué pueden hacer los jugadores, cómo agruparlos, los mejores ejercicios y qué evitar.</p>
    <LinkList ids="age" links={ages.map(guideLink)}/>
-   <p>Y además: <a href={toEs('/learn/soccer-drills/solo-soccer-drills')}>ejercicios de fútbol para hacer solo</a> y <a href={toEs('/learn/soccer-drills/teaching-kids-possession')}>cómo enseñar la posesión a los niños</a>.</p>
+   <p>Y además: <a href={toEs('/learn/soccer-drills/solo-soccer-drills')}>ejercicios de fútbol para hacer solo</a>, <a href={toEs('/learn/soccer-drills/soccer-warm-up-for-kids')}>un calentamiento de 10 minutos para niños</a> y <a href={toEs('/learn/soccer-drills/teaching-kids-possession')}>cómo enseñar la posesión a los niños</a>.</p>
   </Section>
   <Section id="by-skill" title="Ejercicios de fútbol por habilidad">
    <p>Salta a una habilidad en esta página.</p>

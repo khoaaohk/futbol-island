@@ -1,4 +1,5 @@
 import {TestYourself} from '@/components/site/quiz/QuizPages';
+import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import type {GuideFormat as GuideFormatAll} from '@/lib/site/pitch';
 import JsonLd from '@/components/seo/JsonLd';
 import {GAME_PAGES} from '@/lib/site/games';
@@ -219,7 +220,7 @@ function EsDiagram({id,format,lines,what,mark,markName,image}:{id:string;format:
  const es=esLines(lines),desc=describeEs({format,what,lines:es,highlight:markName});
  return <figure className={styles.figure}>
   <div className={styles.art}><PitchDiagram id={id} format={format} spots={place(es,'base')} arrows={[]} title={what[0].toUpperCase()+what.slice(1)} desc={desc} mark={mark}/></div>
-  <figcaption className={styles.caption}>{desc}{image&&<> <a href={image}>Abre este diagrama como imagen</a>.</>}</figcaption>
+  <figcaption className={styles.caption}>{desc}{image&&<DiagramPicture image={image} alt={diagramAlt(what,"es")} label="Abre este diagrama como imagen"/>}</figcaption>
  </figure>;
 }
 export function PositionsHubEsPage(){
@@ -230,6 +231,7 @@ export function PositionsHubEsPage(){
   <JsonLd data={faqLd(H.faq)}/>
   <EsIntro top rail={<RailNav rail={hubRail('Posiciones en esta página',[{title:'Cada posición',items:all.map(p=>anchor('position',p.esPath,p.name))}],true)} current="#top"/>} crumbs={crumbs} h1={H.h1} lead={H.lead} cta/>
   <p>Las letras de cada posición (DFC, MCD, MCO, DC…), en un campo que puedes tocar: <a href={toEs('/learn/soccer-positions/abbreviations')}>abreviaturas de las posiciones</a>.</p>
+  <p>¿Y tu hijo? <a href={toEs('/learn/soccer-positions/what-position-should-my-child-play')}>Qué posición debe jugar mi hijo</a>: por qué probar todas hasta los 12 años.</p>
   <Section id="pitch" title="Las once posiciones en una cancha">
    <EsDiagram id="all" format="11v11" lines={full.lines} what="las once posiciones del fútbol en una formación 4-3-3" image={formationImage(full.slug)}/>
    <ul>{H.lines.map(l=><li key={l.name}><b>{l.name}.</b> {l.text}</li>)}</ul>

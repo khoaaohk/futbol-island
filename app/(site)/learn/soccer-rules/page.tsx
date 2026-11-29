@@ -47,6 +47,6 @@ export default function RulesHub(){
   <QA id="faq" title="Questions about soccer rules" faq={HUB.faq}/>
   <KeepReading groups={[{id:'lessons',label:'Lesson',icon:'steps',links:lessonLinks(HUB.lessons)},{id:'related',links:[...CHARTS.map(c=>({path:c.path,name:c.h1,line:c.blurb})),{path:TERMS_HUB.path,name:TERMS_HUB.h1,line:TERMS_HUB.blurb},
    {path:'/learn/football-rules-for-kids',name:'Football rules lessons for kids',line:'The lessons that teach the rules on a moving pitch'},{path:'/exhibits/laws-1863',name:'Museum: The first Laws',line:'How the game got its rules in 1863'}]}]}/>
-  <GuideEnd cta={false}/>
+  <GuideEnd cta={false} path="/learn/soccer-rules"/>
  </>;
 }

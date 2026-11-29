@@ -46,6 +46,7 @@ export default function PositionsHub(){
     <tbody>{NUMBERS.map(n=><tr key={n.n} data-number={n.n}><th scope="row">{n.n}</th><td><a href={positionPath(n.slug)}>{n.name}</a></td><td>{n.line}</td></tr>)}</tbody>
    </table></div>
    <p><a href={NUMBERS_PAGE.path}>Soccer positions by number</a>: the numbers 1 to 11 and the numbers center backs wear. <a href="/learn/soccer-positions/abbreviations">Soccer position abbreviations</a>: what CB, CDM, CAM and ST mean, on a pitch you can tap, with the Spanish letters.</p>
+   <p>For parents: <a href="/learn/soccer-positions/what-position-should-my-child-play">What position should my child play?</a> Why kids try every spot until about 12, and how coaches rotate fairly.</p>
   </Section>
   <Section id="formats" title="How positions change in 7v7, 9v9 and 11v11">
    <ul className={styles.stack}>{HUB.formats.map(x=>{const f=formationBySlug(x.slug)!,g=formatGuide(f.format);return <li key={x.format} className={styles.card}><h3 className={styles.h3}>{x.format}</h3><p>{x.text}</p>
@@ -54,6 +55,6 @@ export default function PositionsHub(){
   </Section>
   <QA id="faq" title="Questions about positions" faq={HUB.faq}/>
   <KeepReading groups={[{id:'lessons',label:'Lesson',icon:'steps',links:lessonLinks(HUB.lessons)},{id:'books',label:'Pop-up book',icon:'book',links:booksWithoutCard()},/* Nov 20 2026: the books whose player has no card page yet */{id:'compare',links:[...COMPARISONS.filter(c=>c.kind==='position').map(c=>({path:c.path,name:c.h1,line:c.answer.split('. ')[0]+'.'})),...CARD_COLLECTIONS.filter(h=>h.slug!=='coaches'&&h.slug!=='futsal'&&h.slug!=='women'&&h.slug!=='world-cup-winners').map(h=>({path:h.path,name:h.h1.replace(/: player cards$/,''),line:h.blurb}))]},   {id:'related',links:[{path:'/tools/soccer-field-diagrams/soccer-positions-and-numbers',name:'Soccer positions and numbers chart',line:'Every position and its shirt number on one printable page'},/* Nov 23 2026 (seo-unindexed): the chart had 3 inlinks */gameLink('snake'),gameLink('airhockey'),/* Air Futbol: the goalkeeper's rule (Nov 11 2026) *//* the arcade game that builds formations (lib/site/games.ts) */{path:FORMATIONS_HUB.path,name:FORMATIONS_HUB.h1,line:FORMATIONS_HUB.blurb},{path:'/learn/lessons',name:'All football lessons',line:'Every lesson in 7v7, 9v9, 11v11 and futsal'}]}]}/>
-  <GuideEnd cta={false}/>
+  <GuideEnd cta={false} path="/learn/soccer-positions"/>
  </>;
 }

@@ -1,5 +1,6 @@
 import {notFound} from 'next/navigation';
 import type {Metadata} from 'next';
+import {esPageRef} from '@/components/es/esRequest';
 import {esRoute} from '@/components/es/routes';
 import {enOfEs} from '@/lib/i18n/esPaths';
 /**
@@ -17,6 +18,7 @@ export function generateMetadata({params}:{params:{path?:string[]}}):Metadata{
  const r=esRoute(pathOf(params.path));return r?r.meta():{};
 }
 export default function EsPage({params}:{params:{path?:string[]}}){
- const r=esRoute(pathOf(params.path));if(!r)notFound();
+ const en=pathOf(params.path),r=esRoute(en);if(!r)notFound();
+ esPageRef().en=en;// "Última actualización" in EsGuideEnd (components/es/esRequest.ts)
  return r.render();
 }

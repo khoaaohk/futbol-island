@@ -98,7 +98,7 @@ const J=x=>JSON.parse(JSON.stringify(x));// values built inside the vm have anot
   assert(/export const dynamic='force-static';/.test(s)&&/export const dynamicParams=false;/.test(s)&&/generateStaticParams/.test(s),`${p}: built once, at build time`);}
  const seo=L('lib/site/seo.ts');
  assert.equal(seo.ogPath('/cards/45'),'/cards/45/og.png');
- assert.equal(seo.creativeWorkLd({name:'x',path:'/fish/a',description:'d',about:{},image:'/fish/a/og.png'}).image,'https://futbolisland.app/fish/a/og.png','JSON-LD image is absolute');
+ assert.equal(seo.creativeWorkLd({name:'x',path:'/fish/a',description:'d',about:{},image:'/fish/a/og.png'}).image.contentUrl,'https://futbolisland.app/fish/a/og.png','JSON-LD image is absolute');
  assert(!('image' in seo.creativeWorkLd({name:'x',path:'/fish/a',description:'d',about:{}})),'no image key without a picture');
  {const s=read('app/(site)/fish/[id]/page.tsx');
   assert(/<img src=\{fishArtPath\(f\.id\)\} width=\{FISH_ART_SIZE\.width\} height=\{FISH_ART_SIZE\.height\}[^>]*\n?\s*alt=\{`Drawing of a /.test(s),'the fish page shows one real picture with alt, width and height');
