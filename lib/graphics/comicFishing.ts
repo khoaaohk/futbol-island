@@ -50,7 +50,7 @@ float tear(vec2 p){float c=length(p-vec2(0.,-.28))-.5;float tri=max(abs(p.x)-(.8
 void main(){
  vec2 d=vUv*2.-1.;float r=length(d),t=floor(uTime*12.)/12.,a=0.,ang=atan(d.y,d.x),fx=0.;vec3 col=${WHITE};
  if(vKind<.5){a=(r<.5?.3:r<.84?.17:0.);col=vec3(.01,.06,.16);}
- else if(vKind<1.5){float w=fract(r*2.6-t*.35+vSeed);a=step(w,.07)*step(r,.86)*step(.28,fract(ang*.955+vSeed))*.55;col=vec3(.92,.98,1.);}
+ else if(vKind<1.5){float w=fract(r*2.6-t*.35+vSeed);a=step(w,.045)*step(r,.86)*step(.28,fract(ang*.955+vSeed))*.32;col=vec3(.92,.98,1.);}
  else if(vKind<2.5){vec2 g=vUv*9.;vec2 id=floor(g);float h=hash(id+floor(t*2.2+vSeed));float dt=step(length(fract(g)-.5),.17);
   a=dt*step(.78,h)*step(r,.8)*.85+step(r,.7)*.07;col=vec3(.9,.97,1.);}
  else if(vKind<3.5){a=step(abs(r-.72),.05)*step(.05,d.y)*.36;col=vec3(.45,.95,.85);}
@@ -60,8 +60,8 @@ void main(){
   a=step(wing,.1)*step(q.x,.95);col=mix(${INK},${WHITE},step(wing,.05)*step(.3,q.x));}
  else if(vKind<7.5){a=step(r,.82);col=mix(${CREAM},${INK},step(.56,r));}
  else if(vKind<8.5){float ring=step(abs(r-.78),.13),inner=step(abs(r-.78),.07),pip=step(r,.16);a=max(ring,pip)*.95;col=mix(${INK},${CREAM},max(inner,step(r,.1)));}
- else if(vKind<9.5){fx=1.;float k=vSeed,w=.05+.04*(1.-k),dash=step(k*.75,fract(ang*1.273+vSeed*7.));
-  float ring=step(abs(r-.9),w),ink=step(abs(r-.9),w*.45),inner=step(abs(r-.7),w*.45)*step(k,.5);a=max(ring,inner)*dash*step(k,.86);col=mix(${WHITE},mix(${WATER},${WHITE},.5),ink);}
+ else if(vKind<9.5){fx=1.;float k=vSeed,w=.022+.022*(1.-k),dash=step(k*.75,fract(ang*1.273+vSeed*7.));
+  float ring=step(abs(r-.9),w),ink=step(abs(r-.9),w*.45),inner=step(abs(r-.7),w*.45)*step(k,.5);a=max(ring,inner)*dash*step(k,.86)*.9;col=${WHITE};}
  else if(vKind<10.5){fx=1.;float s=tear(d*1.1);a=step(s,0.);col=mix(${INK},${WATER},step(s,-.12));col=mix(col,${WHITE},step(length(d-vec2(-.15,-.25)),.16));}
  else if(vKind<11.5){float rim=step(.66,r)*step(r,.9),hi=step(length(d-vec2(-.3,.3)),.2);
   a=(rim*.75+hi*.95)*step(r,.92);col=mix(vec3(.92,1.,1.),mix(uUwShallow,uUwDeep,clamp(vSeed/3.,0.,1.))*2.2,clamp(vSeed/3.5,0.,.6));}
@@ -76,8 +76,8 @@ void main(){
  else if(vKind>17.5){float w=sin(t*7.+vSeed*5.)*.12*(-d.y);vec2 q=vec2(d.x-w*step(d.y,.0),d.y);float body=length(vec2(q.x/.24,(q.y-.18)/.58));
   float tail=step(q.y,-.42)*step(-.95,q.y)*step(abs(q.x),(-.42-q.y)*.7);a=max(step(body,.85),tail*.8)*.4;col=mix(uUwDeep,vec3(.0,.05,.09),.6);}
  else if(vKind>16.5){fx=1.;vec2 g=vUv*5.+vSeed;float n=hash(floor(g))*.5+hash(floor(g*2.1))*.5;float R=.5+.16*sin(ang*5.+vSeed*9.);a=step(r,R)*step(.3,n+.25)*.92;col=${WHITE};}
- else if(vKind>15.5){fx=1.;float k=vSeed,rr=.32+.6*sqrt(k),ring=step(abs(r-rr),.06+.04*(1.-k)),rays=step(.86,abs(cos(ang*4.)))*step(rr*.5,r)*step(r,min(1.,rr+.3))*step(k,.6);
-  float core=step(r,.22*(1.-k));a=max(max(ring,rays),core)*step(k,.85);col=mix(${YELLOW},${WHITE},max(core,step(abs(r-rr),.03)));}
+ else if(vKind>15.5){fx=1.;float k=vSeed,rr=.3+.55*sqrt(k),ring=step(abs(r-rr),.025+.02*(1.-k)),f=abs(fract(ang*1.2732+.0625)-.5),
+  rays=step(f*r*5.,.5*(1.-r))*step(rr+.06,r)*step(k,.6);a=max(ring,rays)*step(k,.85);col=mix(${YELLOW},${WHITE},step(abs(r-rr),.012));}
  else if(vKind>14.5){fx=1.;float st=sqrt(abs(d.x))+sqrt(abs(d.y));a=step(st,.95);col=mix(vSeed<1.?${YELLOW}:vec3(.86,1.,.5),${WHITE},step(st,.6));}
  else{vec2 q=vec2(abs(d.x),.5-d.y*.5);float arm=abs(q.x-q.y*.62);float crest=step(arm,.05)*step(.12,q.y)*step(q.y,.85);float ripple=step(0.,sin(q.y*26.-t*9.));
   a=crest*(.55+.45*ripple)*.8*vSeed;col=vec3(.95,1.,.98);}
@@ -105,6 +105,8 @@ export const COMIC_KIOSK_PALETTES:Record<string,readonly (readonly string[])[]>=
  booth:[['#24365a','#fff7e6','#e04a3c','#ffd257','#ef5a2f'],['#2f8f8a','#fff7e6','#24365a','#ef5a2f','#ffd257'],['#5f6b80','#fff7e6','#e04a3c','#ffd257','#24365a']],
  market:[['#b98a5a','#ef5a2f','#fff7e6','#3f9fd0','#fff7e6'],['#a67d55','#4f9a72','#fff7e6','#ff8a3c','#fff3df']],
 };
+/** A stall variant with the look's kit paint (fishingWorld.ts builds the posts with it); the shipped variant without the look. */
+export const comicKioskPaint=<V extends {type:string;palette:number;paint?:readonly string[]}>(v:V):V=>{const p=comicFishing()?COMIC_KIOSK_PALETTES[v.type]?.[v.palette]:undefined;return p?{...v,paint:p}:v;};
 /** The Deep Sea Boats' paint under the look (deepSeaBoatData BOAT_LOOKS keys): the same boats in cleaner, bolder kit colours. */
 export const COMIC_BOAT_PAINT:Record<string,Partial<Record<'hull'|'boot'|'stripe'|'trim'|'deck'|'seam'|'cabin'|'cabinBand'|'roof'|'roofEdge'|'flag'|'flagMark'|'fender',string>>>={
  // Captain Marina's No. 11: cream hull, a red boot and a gold sheer stripe like a home kit's trim, teal rails, a red roof.

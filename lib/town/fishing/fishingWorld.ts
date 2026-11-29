@@ -14,6 +14,7 @@ let visualsModule:typeof import('./fishingVisuals')|null=null,visualsLoading:Pro
 const visualsRetry=retryGate();
 const loadFishingVisuals=()=>{markFishingNear();if(!visualsLoading&&!visualsRetry.ready())return Promise.resolve();visualsLoading??=import('./fishingVisuals').then(m=>{visualsModule=m;},()=>{visualsLoading=null;visualsRetry.fail();});return visualsLoading;};
 import {createFishingCamera} from './fishingCamera';
+import {comicKioskPaint} from '../../graphics/comicFishing';
 import {buildKioskGeometry,kioskAt,kioskVariant,stallColliders,stallType,stallYaw,STALL_TYPES} from './fishingKiosk';
 import {CAST_TIME,castPoint,planApproach,stepSession,type SessionEvent} from './fishingCore';
 import {fishById} from './fishCatalog';
@@ -205,7 +206,7 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
  // One merged, vertex-coloured mesh for every fishing post.
  const all:T.BufferGeometry[]=[];
  // Each post is one stall type from the kit (./fishingKiosk.ts, Nov 10 2026), still merged into this one mesh (one draw + one shadow draw).
- for(const s of FISH_SPOTS){if(s.boat)continue;const k=kioskAt(s),v=kioskVariant(s.id);all.push(buildKioskGeometry(v,k.x,k.z,v.yaw));}
+ for(const s of FISH_SPOTS){if(s.boat)continue;const k=kioskAt(s),v=comicKioskPaint(kioskVariant(s.id));/* comic look: the kit's paint (lib/graphics/comicFishing.ts) */all.push(buildKioskGeometry(v,k.x,k.z,v.yaw));}
  const merged=mergeGeometries(all)!;all.forEach(g=>g.dispose());geometries.push(merged);
  const kioskMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});materials.push(kioskMaterial);
  const kiosks=new T.Mesh(merged,kioskMaterial);kiosks.name='fishing-posts';kiosks.castShadow=true;kiosks.receiveShadow=true;kiosks.matrixAutoUpdate=false;kiosks.updateMatrix();root.add(kiosks);
