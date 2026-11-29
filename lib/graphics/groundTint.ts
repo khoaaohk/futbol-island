@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
-import {comicOn,COMIC_GROUND_MARK} from './comicLook';
+import {comicOn,comicDevFlag,COMIC_GROUND_MARK} from './comicLook';
 import {comicGroundTile,comicTileUv,comicGrassToneGlsl,comicFlatGlsl,COMIC_GRASS,COMIC_TRAIL,comicTileBias} from './comicGround';
 import {gfxFlag} from './gfxFlags';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
@@ -219,7 +219,7 @@ export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kin
    sh.fragmentShader=T.ShaderLib.lambert.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGroundA2;')
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+(beach?'\n#ifndef COMIC_LIT\n'+sunHighlightGlsl(`mix(uGroundA2,${f(B.a2)},gWet)`,`mix(.04,${f(B.f0)},gWet)`)+'#endif\n':GROUND_SUN_GLSL));}
   sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n#ifdef COMIC_LOOK\ngl_FragColor.a=uComicMark;\n#endif\n');
-  if(comicOn())sh.fragmentShader='#define COMIC_GROUND_BAND\n'+sh.fragmentShader;// comicLook.ts: the ground's soft terminator
+  if(comicOn()&&comicDevFlag('gband')!=='0')sh.fragmentShader='#define COMIC_GROUND_BAND\n'+sh.fragmentShader;// comicLook.ts: the ground's soft terminator (dev: &dev_gband=0 = the old crisp cut, for before / after)
   sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>\nvarying vec3 vGT;${beach?'attribute float aShore;':trail?'attribute vec3 aVerge;':edge?'attribute vec2 aEdge;':''}${extraVary}`)
    .replace('#include <project_vertex>',`#include <project_vertex>\nvGT=(modelMatrix*vec4(transformed,1.)).xyz;${beach?'vShore=aShore;':trail?'vVerge=aVerge;':edge?LAWN_EDGE_VERTEX:''}`);
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vGT;${extraVary}uniform float uGroundGrain,uGroundTime,uGroundDetail,uComicMark;uniform sampler2D uGroundTile;\n${GROUND_TINT_GLSL}`)

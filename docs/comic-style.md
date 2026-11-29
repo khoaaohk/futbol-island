@@ -785,8 +785,24 @@ lilac, teal), saturated and mid-light; `comicRock(c)` = cool blue-violet stone; 
 - Costs (same views, shipped kit -> comic kit): clear-water reef 14,636 -> 12,458 triangles at North Beach, 42,626 -> 34,451 at the cafe
   cove; fishing seabeds 91,315 -> 88,149 over the 20 shore spots (phone 50,699 -> 49,218); Ball Crate Reef dive 72,521 -> 70,024 on
   a desktop. No draw call, material or texture added anywhere.
-- Not done: the fishing spots' ambient fish (fishSchools.ts: several animals in one geometry), sharks, whale sharks, rays and the turtle
-  keep their shipped paint (already countershaded / spotted); the wreck, arch and goal are only smoothed.
+- Not done: the fishing spots' ambient fish (fishSchools.ts: several animals in one geometry, already painted per species in its own
+  fragment); the wreck, arch and goal are only smoothed.
+
+### Sea animals (`lib/graphics/comicSeaLife.ts`, Nov 28 night; motion built, not audited)
+The big animals draw with UNLIT basic materials, so the look's bands never reached them. Under the look each species' own pattern
+fragment (spliced before the shared `seaVeil.ts`) paints: the three band tones from the island sun's direction (`csBand`: shade .78,
+lit 1, highlight 1.07), ONE crisp waving countershading line (sea-blue back over a cream belly, `COMIC_SEA_PALETTE`), species marks in
+object space, and eyes with a highlight. Comic geometries paint the BODY pure white as a marker (`markBody`); fins keep a flat colour.
+- Whale shark: spots in staggered rows (smaller and denser on the head), pale bars on the mid body. Humpback: ragged mottled belly
+  edge, pale throat grooves under the head, small dark knobs, white flippers with a blue-grey trailing half. Sharks: steel-blue back,
+  five gill slits, eye, darker dorsal / tail tips, a tail beat travelling nose to tail (per-instance phase). Rays (both materials;
+  the lit surfacing one keeps its own light): deep blue top lightening to the wingtips, white shoulder chevrons, pale belly with a
+  dark trailing rim, the per-instance tint kept (eagle / sting rays). Turtle: cleaner, more saturated paint (`comicTurtlePaint`).
+  Explore zone fish: reef palette per fish, round shading, a tail wag; jellies: bell pulse, tentacle sway, a soft rim glow.
+- Surface: a manta breach leaves and re-enters with `ballEffects.splash`; a humpback's fluke lift too (pooled rings, comic only).
+  The whale sharks' seabed silhouette and fin wake were already there.
+- Cost: same geometry, triangles, draws and counts per tier as shipped (`tests/comic-sealife.cjs`); the motion is one sine per vertex
+  on each system's existing time uniform and heat control (still on the hot tiers / reduced motion).
 
 ### Places added in the coverage pass (Nov 28)
 - `SUMMIT_TRAIL` (park, .5): trailhead at the sandbar landing + the climb; rows placed with `offTrail(path, sample, side, out)` off
