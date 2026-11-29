@@ -15,6 +15,11 @@ import {BeanDepthMaterial,BD} from './beanSkin';
  * untouched. The world matrices are the ones the renderer just computed: shadows follow every pose, with no lag.
  * Cost when nothing is visible: a visibility check per unit per shadow pass; no allocations per frame (lists, bindings and
  * instanced meshes are created once and reused; row textures grow in powers of two).
+ * Uploads (Nov 29 2026, NPC-SHADOW-BATCH-NOV29.md): only what changed reaches the GPU. An instance matrix is written (and its span
+ * uploaded) only when it differs from what the buffer already holds, a bean row only when its texels differ, and a shadow render
+ * with no lights (three draws nothing then: the HUD / map renders of other scenes) skips the batch entirely. Re-uploading the
+ * unchanged instance buffer every pass is what measured as 3-5 ms of GPU per frame in the back-to-back timer (a write into a buffer
+ * the previous render still reads); a person who moves still uploads this frame's matrix, so no shadow lags its body.
  */
 type Kind='body'|'limbs'|'hat';
 type RowSource={array:Float32Array;width:number;staticWidth?:number};
@@ -23,6 +28,9 @@ type Group={key:string;kind:Kind|null;mesh:T.InstancedMesh|null;members:T.Mesh[]
 type Part={mesh:T.Mesh;group:Group|null;geometry:T.BufferGeometry;material:T.Material|T.Material[]};
 const CAPACITY=256;
 const relative=new T.Matrix4();
+/** Writes instance i's matrix only when it differs from the stored (Float32) one; returns whether it changed. */
+function writeMatrix(array:Float32Array,i:number,e:number[]){const o=i*16;let changed=false;
+ for(let k=0;k<16;k++){const v=Math.fround(e[k]);if(array[o+k]!==v){array[o+k]=v;changed=true;}}return changed;}
 const defaultShadowHook=T.Object3D.prototype.onBeforeShadow;
 
 function rowTex(width:number,rows:number,old?:RowTex):RowTex{
@@ -31,7 +39,7 @@ function rowTex(width:number,rows:number,old?:RowTex):RowTex{
  if(old){(texture.image.data as unknown as Float32Array).set(old.texture.image.data as unknown as Float32Array);old.texture.dispose();}
  return {width,texture,dirty:false};
 }
-const upload=(t:RowTex)=>{if(t.dirty){t.texture.needsUpdate=true;t.dirty=false;}};
+const upload=(t:RowTex)=>{if(t.dirty){t.texture.needsUpdate=true;t.dirty=false;return 1;}return 0;};
 function copyRow(t:RowTex,i:number,array:Float32Array,from:number){
  const data=t.texture.image.data as unknown as Float32Array,n=t.width*4,offset=i*n;
  for(let k=0;k<n;k++)if(data[offset+k]!==array[from+k]){data.set(array.subarray(from,from+n),offset);t.dirty=true;return;}
@@ -50,7 +58,7 @@ const beanKind=(mesh:T.Mesh):Kind|null=>{const d=mesh.customDepthMaterial as (T.
  *  this pass: its parts' `castShadow` is cleared for the pass and restored in `finally` (per mesh, like the batching itself). Shared
  *  geometry, materials and the bean hooks are never touched (the Nov 29 d94c09c0 regression). Infinity = off (the shipped look). */
 export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enabled=true,farCast=Infinity){
- const stats={groups:0,batched:0,draws:0,savedCalls:0,farMuted:0};const muted:T.Mesh[]=[];
+ const stats={groups:0,batched:0,draws:0,savedCalls:0,farMuted:0,/** this pass: instance matrices / row textures sent to the GPU */matrixUploads:0,rowUploads:0};const muted:T.Mesh[]=[];
  const roots:T.Object3D[]=[],units=new WeakMap<T.Object3D,Part[]>(),groups=new Map<string,Group>(),active:Group[]=[];
  const geometryKeys=new WeakMap<T.BufferGeometry,string>();let original=renderer.shadowMap.render;
  // Plain parts group by shape: same geometry type and parameters AND the same vertex data (a geometry translated or edited after
@@ -97,7 +105,10 @@ export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enab
   copyRow(b.fixed,i,source.array,0);copyRow(b.pose,i,source.array,b.fixed.width*4);
  }
  function wrapped(this:T.WebGLShadowMap,lights:T.Light[],world:T.Scene,camera:T.Camera){
-  stats.batched=stats.draws=stats.savedCalls=stats.farMuted=0;
+  // No lights: three's shadow pass returns at once (the HUD / map renders of other scenes), so there is nothing to batch or to
+  // upload; the stats keep the last real pass.
+  if(!lights.length)return original.call(this,lights,world,camera);
+  stats.batched=stats.draws=stats.savedCalls=stats.farMuted=stats.matrixUploads=stats.rowUploads=0;
   if(!enabled||!roots.length||!this.enabled||(!this.autoUpdate&&!this.needsUpdate))return original.call(this,lights,world,camera);
   active.length=0;
   const ce=camera.matrixWorld.elements,cx=ce[12],cy=ce[13],cz=ce[14],far2=farCast*farCast;// camera, not player: the play camera sits ~23 m up and back
@@ -119,12 +130,15 @@ export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enab
     // Precision: the proxy sits at its first caster's origin and the instances are relative to it, so the GPU multiplies small
     // offsets (as the per-mesh path's CPU-combined model-view does) instead of island-scale translations (feet contact shadows).
     const e0=members[0].matrixWorld.elements,ox=e0[12],oy=e0[13],oz=e0[14];instance.matrixWorld.makeTranslation(ox,oy,oz);
+    const matrices=instance.instanceMatrix.array as Float32Array;let lo=CAPACITY,hi=-1;
     for(let i=0;i<members.length;i++){const mesh=members[i];
      if(group.bean){mesh.onBeforeShadow(renderer,world,camera,camera,mesh.geometry,mesh.customDepthMaterial!,null as unknown as T.Group);writeBean(group,i,mesh.userData.beanData as RowSource);}
-     relative.copy(mesh.matrixWorld);const r=relative.elements;r[12]-=ox;r[13]-=oy;r[14]-=oz;instance.setMatrixAt(i,relative);mesh.castShadow=false;}
+     relative.copy(mesh.matrixWorld);const r=relative.elements;r[12]-=ox;r[13]-=oy;r[14]-=oz;
+     if(writeMatrix(matrices,i,r)){if(i<lo)lo=i;hi=i;}mesh.castShadow=false;}
     instance.count=members.length;instance.visible=true;
-    instance.instanceMatrix.clearUpdateRanges();instance.instanceMatrix.addUpdateRange(0,members.length*16);instance.instanceMatrix.needsUpdate=true;
-    if(group.bean){upload(group.bean.fixed);upload(group.bean.pose);}
+    // Only the changed span: the buffer already holds every other slot (each change is uploaded in the pass that makes it).
+    if(hi>=0){instance.instanceMatrix.clearUpdateRanges();instance.instanceMatrix.addUpdateRange(lo*16,(hi-lo+1)*16);instance.instanceMatrix.needsUpdate=true;stats.matrixUploads+=hi-lo+1;}
+    if(group.bean)stats.rowUploads+=upload(group.bean.fixed)+upload(group.bean.pose);
     stats.batched+=members.length;stats.draws++;stats.savedCalls+=members.length-1;
    }
    return original.call(this,lights,world,camera);

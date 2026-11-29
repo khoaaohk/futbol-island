@@ -85,8 +85,8 @@ const {createStaticShadowBatches}=load('lib/graphics/staticShadowBatches.ts'),{c
      for(let k=0;k<row.width;k++)for(let c=0;c<4;c++){const t=k<fixed.image.width?fixed:pose,x=k<fixed.image.width?k:k-fixed.image.width;assert(t.image.data[(i*t.image.width+x)*4+c]===Math.fround(row.array[k*4+c]),'bean row texel '+k);/* === : 0 and -0 are the same texel */}}}}
   if(fail)throw Error('render failure');};
  const renderer={shadowMap:{render:original,enabled:true,autoUpdate:true,needsUpdate:false},info:{render:{frame:1}},getContext(){return {};}};
- const batch=createNpcShadowBatch(renderer,scene);batch.addRoots([root]);
- renderer.shadowMap.render([],scene,new T.OrthographicCamera());
+ const batch=createNpcShadowBatch(renderer,scene);batch.addRoots([root]);const L=[new T.DirectionalLight()];
+ renderer.shadowMap.render(L,scene,new T.OrthographicCamera());
  const kinds=seen.proxies.map(p=>p.kind+':'+p.count).sort();
  same(kinds.filter(k=>k.startsWith('body')||k.startsWith('limbs')),['body:3','limbs:3'],'3 visible townsfolk → one body and one limbs depth draw');
  assert(kinds.includes('plain:2'),'the two identical decks share one draw');
@@ -96,14 +96,28 @@ const {createStaticShadowBatches}=load('lib/graphics/staticShadowBatches.ts'),{c
  same(seen.deck,[false,false]);
  assert([...bodies.slice(0,3),...limbs.slice(0,3),r1.deck,r2.deck].every(m=>m.castShadow),'casters restored');assert(proxies().every(p=>!p.visible),'proxies hidden outside the pass');
  assert(B.BeanDepthMaterial&&seen.proxies.filter(p=>p.kind!=='plain').every(p=>p.p.customDepthMaterial instanceof B.BeanDepthMaterial),'bean proxies use the bean depth deformation');
- fail=true;assert.throws(()=>renderer.shadowMap.render([],scene,new T.OrthographicCamera()));fail=false;
+ fail=true;assert.throws(()=>renderer.shadowMap.render(L,scene,new T.OrthographicCamera()));fail=false;
  assert([...bodies.slice(0,3),...limbs.slice(0,3),r1.deck,r2.deck].every(m=>m.castShadow),'restored after a render failure');assert(proxies().every(p=>!p.visible));
  // Shadow map not updating this frame (autoUpdate off): no work, nothing touched.
- renderer.shadowMap.autoUpdate=false;seen=null;renderer.shadowMap.render([],scene,new T.OrthographicCamera());assert.equal(seen.proxies.length,0);assert(seen.bodyCast[0]);renderer.shadowMap.autoUpdate=true;
+ renderer.shadowMap.autoUpdate=false;seen=null;renderer.shadowMap.render(L,scene,new T.OrthographicCamera());assert.equal(seen.proxies.length,0);assert(seen.bodyCast[0]);renderer.shadowMap.autoUpdate=true;
  // Disabled: the per-mesh path, exactly as before.
- batch.setEnabled(false);renderer.shadowMap.render([],scene,new T.OrthographicCamera());assert.equal(seen.proxies.length,0);assert(seen.bodyCast.every(Boolean));batch.setEnabled(true);
+ batch.setEnabled(false);renderer.shadowMap.render(L,scene,new T.OrthographicCamera());assert.equal(seen.proxies.length,0);assert(seen.bodyCast.every(Boolean));batch.setEnabled(true);
  // Steady state allocates nothing new: no new proxies on later passes.
- const before=proxies().length;for(let i=0;i<5;i++){renderer.info.render.frame++;renderer.shadowMap.render([],scene,new T.OrthographicCamera());}assert.equal(proxies().length,before);
+ const before=proxies().length;for(let i=0;i<5;i++){renderer.info.render.frame++;renderer.shadowMap.render(L,scene,new T.OrthographicCamera());}assert.equal(proxies().length,before);
+ // Uploads (NPC-SHADOW-BATCH-NOV29.md): a pass where nothing moved sends nothing to the GPU (no instance-matrix or row-texture
+ // version bump); a moved person uploads only its own slot, and the batch still reproduces every caster exactly (checked above).
+ const versions=()=>proxies().map(p=>{const d=p.customDepthMaterial?.beanUniforms;return [p.instanceMatrix.version,d?.beanData.value.version,d?.beanDyn.value.version].join();});
+ renderer.info.render.frame++;renderer.shadowMap.render(L,scene,new T.OrthographicCamera());const v0=versions();
+ renderer.info.render.frame++;renderer.shadowMap.render(L,scene,new T.OrthographicCamera());
+ same(versions(),v0,'nothing moved: no upload');assert.equal(batch.stats.matrixUploads,0);assert.equal(batch.stats.rowUploads,0);assert(batch.stats.batched>=6,'still batched');
+ rigs[1].root.position.x+=.5;rigs[1].root.rotation.y+=.3;rigs[1].update(301,-200,1/30,1.2,true);scene.updateMatrixWorld(true);renderer.info.render.frame++;
+ renderer.shadowMap.render(L,scene,new T.OrthographicCamera());
+ const moved=proxies().filter(p=>p.customDepthMaterial&&p.instanceMatrix.updateRanges.length);
+ assert(moved.length>=1&&moved.every(p=>p.instanceMatrix.updateRanges.length===1&&p.instanceMatrix.updateRanges[0].count===16),'one moved person: one matrix slot per bean shape uploaded');
+ assert(batch.stats.matrixUploads>=1&&batch.stats.matrixUploads<=moved.length,'uploads bounded by the changed slots');
+ // A render with no lights (other scenes' HUD / map renders: three draws no shadows) does no batch work and keeps the stats.
+ const keep=batch.stats.batched;seen=null;renderer.shadowMap.render([],scene,new T.OrthographicCamera());
+ assert.equal(seen.proxies.length,0);assert(seen.bodyCast.every(Boolean),'no lights: casters untouched');assert.equal(batch.stats.batched,keep);
  batch.dispose();assert.equal(renderer.shadowMap.render,original);assert.equal(proxies().length,0);
  const town=fs.readFileSync('components/Town.tsx','utf8');
  assert(town.indexOf('createNpcShadowBatch(renderer,scene)')<town.indexOf('createShadowVisibility(renderer,scene,sun)'),'created before shadowVisibility, so it runs inside its culling');

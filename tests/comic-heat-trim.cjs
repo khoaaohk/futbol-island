@@ -22,13 +22,17 @@ assert(/get boreDepth\(\)/.test(read('lib/town/trainWorld.ts')),'trainWorld.ts b
  const src=ts.transpileModule(read('lib/graphics/npcShadowBatch.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const m={exports:{}};vm.runInNewContext(src,{exports:m.exports,module:m,require:id=>id==='./beanSkin'?{BeanDepthMaterial:class{},BD:{lumbar:1}}:require(id)});
  const npc=read('lib/graphics/npcShadowBatch.ts');assert(!/farCast[^\n]*(setDrawRange|drawRange\.count|material\.visible\s*=)/.test(npc),'the far cut must not touch shared state');
+ // NPC-SHADOW-BATCH-NOV29: the upload skip only compares and writes the batch's OWN instance buffer / row textures; nothing in the
+ // batch may change a (shared) geometry's draw range or a source material's visibility.
+ assert(!/setDrawRange|drawRange\.(count|start)\s*=|\.material[^;\n]*\.visible\s*=/.test(npc),'npcShadowBatch must not touch draw ranges or material visibility');
+ assert(/function writeMatrix[^]*?if\(array\[o\+k\]!==v\)/.test(npc)&&/if\(hi>=0\)\{instance\.instanceMatrix\.clearUpdateRanges\(\)/.test(npc),'instance matrices are uploaded only when changed');
  for(const far of [35,Infinity]){
   const scene=new T.Scene(),root=new T.Group();scene.add(root);const geo=[1,2,3].map(s=>new T.BoxGeometry(s,s,s)),mat=new T.MeshStandardMaterial();
   const units=[[0,0,10],[0,0,60],[0,0,-34]].map(([x,y,z],i)=>{const u=new T.Group();u.position.set(x,y,z);const mesh=new T.Mesh(geo[i],mat);mesh.castShadow=true;u.add(mesh);root.add(u);return {u,mesh};});
   scene.updateMatrixWorld(true);const camera=new T.PerspectiveCamera();camera.updateMatrixWorld(true);let seen=null;
   const renderer={shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false,render(){seen=units.map(x=>x.mesh.castShadow);}}};
   const batch=m.exports.createNpcShadowBatch(renderer,scene,true,far);batch.addRoots([root]);
-  const ranges=geo.map(g=>g.drawRange.count);renderer.shadowMap.render.call(renderer.shadowMap,[],scene,camera);
+  const ranges=geo.map(g=>g.drawRange.count);renderer.shadowMap.render.call(renderer.shadowMap,[new T.DirectionalLight()],scene,camera);
   assert.deepEqual(seen,far===35?[true,false,true]:[true,true,true],'far '+far+': who casts inside the pass');
   assert.deepEqual(units.map(x=>x.mesh.castShadow),[true,true,true],'castShadow restored after the pass');
   assert.deepEqual(geo.map(g=>g.drawRange.count),ranges,'shared geometry draw ranges untouched');assert.equal(mat.visible,true);
