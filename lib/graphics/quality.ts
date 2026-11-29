@@ -1,4 +1,4 @@
-import { comicOn } from './comicLook';
+import { comicOn, urlSearch } from './comicLook';
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
  * MSAA stays ON: the approved "antialias off at DPR ≥ 2" was checked at 390×844 DPR 3 and iPad and left thin pitch lines broken into
@@ -23,8 +23,34 @@ export function graphicsQuality() {
   // `?look=comic` prototype (lib/graphics/comicLook.ts): the flat style + ink lines hold up at less resolution, so phones draw at 1.5
   // (was 1.75) with a 1024² shadow map (was 1536²; the banded shadow edge is crisp anyway). The canvas has no MSAA (it only receives the
   // ink pass's one full-screen triangle); the scene target keeps 4x MSAA.
-  if (comicOn()) return { ...q, antialias: false, pixelRatio: q.pixelRatio /* owner, Nov 29 2026 (first real-phone test: 'a little grainy', phone only slightly warm): phones are back at the shipped look's resolution (PHONE_PIXEL_RATIO, was capped at 1.5 under comic); the 1024 shadow map and the ink edge smoother stay */, shadowSize: q.phone ? 1024 : q.shadowSize };
+  // Nov 29 2026: phones start at COMIC_PHONE_SHARP (the ladder below; Town hands the tier steps to MotionResolution.useLadder), and
+  // the owner's &res= / &shadow= switches override both numbers.
+  if (comicOn()) {
+    const forced = forcedRenderRatio(), shadow = forcedShadowSize();
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? 1024 : q.shadowSize) };
+  }
   return q;
+}
+/** Comic look on phones / tablets: the resolution ladder (owner, Nov 29 2026, first real-iPhone test: 'it doesn't feel as sharp and
+ *  clear as desktop'; the phone was only slightly warm after 10+ minutes). An iPhone screen is 3x, so at 1.75 one render pixel covered
+ *  ~1.7 screen pixels and every stair in the ink showed. The heat governor's tier (heatTier.ts) picks the SHARP value:
+ *    tier 0 (cool) COMIC_PHONE_SHARP (2.0), tier 1 1.75, tier 2 1.5, tiers 3-4 1.25;
+ *  while the view moves, one notch (0.25) below the tier's sharp value, never below 1.25; at rest (incl. the 8 s idle rest) the tier's
+ *  sharp value (the picture is what people look at when they stop). Never above the screen's own ratio. The shipped look's numbers
+ *  and desktop are untouched. COMIC_PHONE_SHARP is the one constant to raise (2.25) once a real phone shows the heat allows it. */
+export const COMIC_PHONE_SHARP = 2.0, COMIC_PHONE_FLOOR = 1.25, COMIC_NOTCH = .25;
+export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 1.75, 1.5, 1.25, 1.25];
+export function comicPhoneLadder(tier: number, dpr: number) {
+  const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))]);
+  return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - COMIC_NOTCH)) };
+}
+/** Owner's tuning switches (comic look, LIVE builds too): `&res=<1..3>` a fixed render ratio (no moving / rest / tier steps);
+ *  `&shadow=<512|1024|1536|2048>` the sun's shadow-map size (no tier cap). Anything else is ignored. */
+export function forcedRenderRatio(): number | null {
+  try { const v = Number(new URLSearchParams(urlSearch()).get('res')); return v >= 1 && v <= 3 ? v : null; } catch { return null; }
+}
+export function forcedShadowSize(): number | null {
+  try { const v = Number(new URLSearchParams(urlSearch()).get('shadow')); return [512, 1024, 1536, 2048].includes(v) ? v : null; } catch { return null; }
 }
 /** Phones and tablets draw the island at a lower pixel ratio while the view moves and return to full sharpness once it
  * has been still for `settleMs` (heat audit pass 2, user-approved proposal A). Moving drops immediately; going sharp
@@ -37,9 +63,20 @@ export const MOVING_PIXEL_RATIO = 1.5, SHARP_SETTLE_MS = 500;
 export const REST_SOFT_MS = 8000, REST_PIXEL_RATIO = 1.5;
 export function dynamicResolutionEnabled(devicePixelRatio: number, coarsePointer: boolean) { return coarsePointer || devicePixelRatio > 2; }
 export class MotionResolution {
-  readonly sharp: number; readonly moving: number; readonly enabled: boolean;
+  sharp: number; moving: number; enabled: boolean;
   /** Phones/tablets (the `enabled` device flag) whose sharp ratio is above REST_PIXEL_RATIO: the rest step applies (even with the moving step off). */
-  readonly restEnabled: boolean;
+  restEnabled: boolean;
+  private ladder: ((tier: number) => { sharp: number; moving: number }) | null = null; private fixed = false;
+  /** Comic look on phones (comicPhoneLadder): the heat tier picks the sharp and moving ratios (setTier, from islandHeat) instead of
+   *  capping one number; the 8 s rest step is off (rest keeps the tier's sharp value). The settle logic below is unchanged. */
+  useLadder(fn: (tier: number) => { sharp: number; moving: number }, tier = 0) { if (this.fixed) return; this.ladder = fn; this.restEnabled = false; this.setTier(tier); }
+  get laddered() { return this.ladder !== null; }
+  setTier(tier: number) {
+    if (!this.ladder || this.fixed) return; const s = this.ladder(tier);
+    this.sharp = s.sharp; this.moving = Math.min(s.moving, s.sharp); this.enabled = this.moving < this.sharp; this.restEnabled = false;
+  }
+  /** `&res=`: one fixed ratio; no moving, rest, tier or scene caps. */
+  fix(ratio: number) { this.fixed = true; this.ladder = null; this.sharp = this.moving = ratio; this.enabled = this.restEnabled = false; this.limit = Infinity; }
   private current: number; private stillSince = -1; private restSince = -1; switches = 0;
   constructor(sharp: number, enabled: boolean, moving = MOVING_PIXEL_RATIO, private settleMs = SHARP_SETTLE_MS) {
     this.sharp = sharp; this.moving = Math.min(moving, sharp); this.enabled = enabled && this.moving < sharp; this.restEnabled = enabled && REST_PIXEL_RATIO < sharp; this.current = sharp;
@@ -47,7 +84,7 @@ export class MotionResolution {
   get ratio() { return this.current; }
   /** Heat pass 4: a hot-phone tier (lib/graphics/heatTier) caps the ratio, on every device; Infinity = no cap (default). */
   private limit = Infinity;
-  setLimit(max: number) { this.limit = max > 0 ? max : Infinity; }
+  setLimit(max: number) { if (!this.fixed) this.limit = max > 0 ? max : Infinity; }
   /** Call once per rendered frame before drawing. Returns the pixel ratio to switch to, or 0 when unchanged. `cap` (Explore life, Oct 2026):
    *  a scene's own ceiling (the reef room on a phone: lib/town/water/diveCurrent.ts divePixelCap). */
   update(now: number, moving: boolean, sharpNow = false, resting = false, cap = Infinity): number {
@@ -63,7 +100,7 @@ export class MotionResolution {
       if (resting && !sharpNow && !moving) { if (this.restSince < 0) this.restSince = now; if (now - this.restSince >= REST_SOFT_MS) next = Math.min(next, REST_PIXEL_RATIO); }
       else this.restSince = -1;
     }
-    next = Math.min(next, this.limit, cap);
+    if (!this.fixed) next = Math.min(next, this.limit, cap);
     if (next === this.current) return 0;
     this.current = next; this.switches++; return next;
   }

@@ -6,10 +6,11 @@ import {ThermalGovernor,setGovernorTier,effectiveTier,subscribeHeatTier,forceHea
 type ShadowRenderer={shadowMap:{autoUpdate:boolean;needsUpdate:boolean};getPixelRatio?:()=>number};
 type Sun={shadow:{mapSize:{x:number;set:(x:number,y:number)=>unknown};map:{dispose():void}|null;normalBias?:number}};
 type Car={pickup?:boolean;index:number;group:{visible:boolean;position:{x:number;z:number}}};
-export type IslandHeatTargets={renderer:ShadowRenderer;sun:Sun;resolution:{setLimit(max:number):void};npcs:{setDrawDistance(metres:number|null):void};traffic:{cars:readonly Car[];rider:{index:number}};
- /** Sample frames for the governor (phones/tablets; desktop keeps only Battery saver and forced tiers). */governed:boolean};
+export type IslandHeatTargets={renderer:ShadowRenderer;sun:Sun;resolution:{setLimit(max:number):void;setTier?:(tier:HeatTier)=>void;readonly laddered?:boolean};npcs:{setDrawDistance(metres:number|null):void};traffic:{cars:readonly Car[];rider:{index:number}};
+ /** Sample frames for the governor (phones/tablets; desktop keeps only Battery saver and forced tiers). */governed:boolean;
+ /** `&shadow=` (quality.ts forcedShadowSize): the owner's shadow-map size holds at every tier. */shadowFixed?:boolean};
 
-export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed}:IslandHeatTargets){
+export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,shadowFixed=false}:IslandHeatTargets){
  const governor=new ThermalGovernor();const hidden=new Set<Car>();
  let tier:HeatTier=effectiveTier(),settings:TierSettings=TIERS[tier],frame=0,spectating=false,limitApplied=-1,focused=false,held=false;const options=heatOptions();
  // Fishing focus mode (lib/graphics/focusMode.ts): the background is frozen, so only the angler's shadow moves: refresh at half rate.
@@ -21,13 +22,14 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed}
  const shadowEvery=()=>Math.max(settings.shadowEvery,focused||resting||skipping?2:1);
  // fewerAmbient (visible option, off): every 5th-and-3rd ordinary car (40%) is not drawn. Enabling it for real also needs them out of the traffic sim.
  const thinned=(car:Car)=>options.fewerAmbient&&governed&&!car.pickup&&(car.index%5===1||car.index%5===3);
- const applyLimit=()=>{const l=Math.min(settings.maxPixelRatio,spectating&&options.spectateDpr125&&governed?1.25:Infinity);if(l!==limitApplied){limitApplied=l;resolution.setLimit(l);}};
+ // comic look on phones (quality.ts comicPhoneLadder): the tier sets the ladder's step (setTier in apply), not a cap
+ const applyLimit=()=>{const l=Math.min(resolution.laddered?Infinity:settings.maxPixelRatio,spectating&&options.spectateDpr125&&governed?1.25:Infinity);if(l!==limitApplied){limitApplied=l;resolution.setLimit(l);}};
  // A tier's shadow size is a cap: phones start at 1024² (quality.ts), and tier 0 must never raise them back to 2048².
  const baseShadow=sun.shadow.mapSize.x;
  const restoreTraffic=()=>{for(const car of hidden)car.group.visible=true;hidden.clear();};
  const apply=(next:HeatTier)=>{
-  tier=next;settings=TIERS[next];applyLimit();npcs.setDrawDistance(settings.npcDrawDistance);
-  const size=Math.min(baseShadow,settings.shadowSize);if(sun.shadow.mapSize.x!==size){const prev=sun.shadow.mapSize.x;sun.shadow.mapSize.set(size,size);if(sun.shadow.normalBias!==undefined)sun.shadow.normalBias*=prev/size;/* the fit sets 2 texels; keep 2 texels at the new size */sun.shadow.map?.dispose();sun.shadow.map=null;}
+  tier=next;settings=TIERS[next];resolution.setTier?.(next);applyLimit();npcs.setDrawDistance(settings.npcDrawDistance);
+  const size=shadowFixed?baseShadow:Math.min(baseShadow,settings.shadowSize);if(sun.shadow.mapSize.x!==size){const prev=sun.shadow.mapSize.x;sun.shadow.mapSize.set(size,size);if(sun.shadow.normalBias!==undefined)sun.shadow.normalBias*=prev/size;/* the fit sets 2 texels; keep 2 texels at the new size */sun.shadow.map?.dispose();sun.shadow.map=null;}
   renderer.shadowMap.autoUpdate=shadowEvery()<=1;renderer.shadowMap.needsUpdate=true;frame=0;
   if(settings.trafficDrawDistance===null)restoreTraffic();
  };

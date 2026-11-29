@@ -36,7 +36,15 @@ const {createIslandShadowFit,fitShadowsToBox}=load('lib/graphics/islandShadows.t
 // 4. Phones start at 1.75 while cool (user decision Sep 26 2026) and never switch resolution by motion; the tiers take it down.
 {const Q=load('lib/graphics/quality.ts',{process:{env:{NODE_ENV:'production'}}});assert.equal(Q.PHONE_PIXEL_RATIO,1.75);assert.equal(Q.phoneGraphicsFor(3,true).pixelRatio,1.75);assert.equal(Q.phoneGraphicsFor(2,false).pixelRatio,2,'desktop unchanged');
  const H=load('lib/graphics/heatTier.ts',{localStorage:{getItem:()=>null,setItem(){},removeItem(){}}});assert.equal(H.TIERS[1].maxPixelRatio,1.5,'first sign of throttling: 1.5');
- assert.match(read('lib/graphics/islandHeat.ts'),/new URLSearchParams\(window\.location\.search\)\.get\('heat'\)==='1'/,'hidden ?heat=1 readout');}
+ assert.match(read('lib/graphics/islandHeat.ts'),/new URLSearchParams\(window\.location\.search\)\.get\('heat'\)==='1'/,'hidden ?heat=1 readout');
+ // Nov 29 2026 (deliberate, owner's iPhone test 'grainy'): the comic look's phone ladder. The shipped look's numbers above are unchanged.
+ assert.equal(Q.COMIC_PHONE_SHARP,2,'comic phones start at 2.0 (raise to 2.25 only after a real-phone heat check)');
+ const lad=[0,1,2,3,4].map(t=>Q.comicPhoneLadder(t,3));assert.deepEqual([...lad.map(l=>l.sharp)],[2,1.75,1.5,1.25,1.25],'tier ladder');assert.deepEqual([...lad.map(l=>l.moving)],[1.75,1.5,1.25,1.25,1.25],'moving = one notch below, never under 1.25');
+ {const l=Q.comicPhoneLadder(0,1.5);assert.equal(l.sharp,1.5,'never above the screen');assert.equal(l.moving,1.25);}
+ {const m=new Q.MotionResolution(2,true,2);m.useLadder(t=>Q.comicPhoneLadder(t,3),0);assert.equal(m.update(0,true),1.75,'moving notch');assert.equal(m.update(100,false),0,'settling');assert.equal(m.update(700,false),2,'sharp after the settle');
+  m.setLimit(1.5);assert.equal(m.update(800,false),1.5,'scene / spectate caps still apply');m.setLimit(Infinity);m.setTier(1);assert.equal(m.update(900,false),1.75,'tier 1 sharp');
+  for(let t=1000;t<20000;t+=500)assert.notEqual(m.update(t,false,false,true),1.5,'no rest step under the ladder');
+  const f=new Q.MotionResolution(1.5,true,1.5);f.fix(2.25);f.setLimit(1.25);f.useLadder(()=>({sharp:1,moving:1}));assert.equal(f.update(0,true,false,false,1),2.25,'&res= holds one ratio');}}
 // 5. Budget pass: hair/hat style ranges are contiguous for every style (so batches can draw only the rig's style), and phones start at
 // 1536² shadows while cool (tiers 1+ cap at 1024², tests/heat-tiers.cjs).
 {const {styleIndexRange}=load('lib/graphics/playerBatch.ts');const B=load('lib/graphics/beanSkin.ts',{document:undefined,window:undefined});
