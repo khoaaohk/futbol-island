@@ -66,5 +66,13 @@ let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){f
  ok('shipped look: the green outline exactly as before',()=>{const P=plain.L('lib/graphics/buildingGlow.ts'),T2=plain.T,root=new T2.Group();const glow=P.createBuildingGlow(root,14,12,6.2,'arcade');
   const names=[];root.traverse(o=>{if(o.isMesh)names.push(o.name);});assert.deepEqual(names.sort(),['building-edge-halo','building-edge-outline','building-rising-glow'],'built eagerly, three meshes');
   assert.equal(glow.built,undefined,'not the comic highlight');assert.equal(plain.L('lib/graphics/comicHighlight.ts').HI_SHAPES.size,0,'no comic silhouettes registered');glow.dispose();});
+ ok('small things (owner Nov 29): an edge-only outline that hugs them and a ring sized to them, never the inverted hull slab',()=>{
+  const box=H.boxPart({w:2.3,h:3.65,d:1.4,x:0,y:1.825,z:0}),big=H.buildHighlightGeometry([box]),small=H.buildHighlightGeometry([box],true);
+  assert(small.outline.getAttribute('aOther')&&!small.outline.getAttribute('aN'),'edge quads, not the hull shell');
+  assert.equal(small.outline.getIndex().count/6,12*2,'one quad per box edge and layer');
+  const ringR=g=>{const p=g.marks.getAttribute('position'),k=g.marks.getAttribute('aKind');let r=0;for(let i=0;i<p.count;i++)if(k.getX(i)===1)r=Math.max(r,Math.abs(p.getX(i))-1.15);return r;};
+  assert(ringR(small)<=.75&&ringR(big)>1,'ring hugs the stall ('+ringR(small).toFixed(2)+' m) where a building keeps its wide ring');
+  const B=comic.L('lib/graphics/buildingGlow.ts'),root=new T.Group();const g=B.createBuildingGlow(root,1.2,.7,2.9,'vending');g.update(true,1/30,false);let ok=false;root.traverse(o=>{if(o.name==='comic-highlight-outline'&&o.geometry.getAttribute('aOther'))ok=true;});assert(ok,'vending / cabinet kinds use it');g.dispose();
+  const r2=new T.Group(),g2=B.createBuildingGlow(r2,14,12,6.2,'arcade');g2.update(true,1/30,false);let shell=false;r2.traverse(o=>{if(o.name==='comic-highlight-outline'&&o.geometry.getAttribute('aN'))shell=true;});assert(shell,'buildings keep the designed shell');g2.dispose();});
  console.log(failed?failed+' failed':'all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

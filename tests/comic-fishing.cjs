@@ -70,5 +70,12 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   assert.equal((vis.match(/new T\.[A-Za-z]*Light\(/g)||[]).length,0);
   assert.match(read('components/Town.tsx'),/if\(debugMove\)\(window as unknown as \{__fi2:Record<string,unknown>\}\)\.__fi2\.openFishing=/,'openFishing is a dev hook');
   assert.ok(!/new T\.|\[\]|\{\}/.test(comic.split('export function comicOverlayMaterial')[0].replace(/new T\.Color\(h\)/,'')),'no allocation outside the builders');});
+ ok('owner Nov 29: no ink line at the water edge, no crab squares, light gulls',()=>{
+  assert.match(read('lib/graphics/islandShore.ts'),/if\(comicOn\(\)\)comicKeepTargetAlpha\(material\)/,'island shore sheet keeps the ground marker');
+  assert.match(read('lib/town/fishing/shoreWater.ts'),/if\(comicOn\(\)\)comicKeepTargetAlpha\(material\)/,'fishing shore sheet keeps the ground marker');
+  assert.equal((read('lib/town/coralCayWorld.ts').match(/comicOn\(\)\?'sand':undefined/g)||[]).length,2,'causeway wet slopes are ground');
+  assert.match(read('lib/graphics/comicLook.ts'),/step\(zf\*vUwRow,uUw\.x\)/,'ground over the seabed seen through water is not inked');
+  assert.match(read('lib/town/fishing/fishSchools.ts'),/comic\?'if\(cov<\.5\)discard;/,'shadow quads discard outside the drawn shadow');
+  assert.match(read('lib/graphics/comicFishing.ts'),/a gull[^\n]*\n[^\n]*\n[^\n]*q=vec2\(abs\(d\.x\),d\.y\)\*1\.3/,'slimmer gull');});
  console.log(rows.join(', '));console.log(`comic-fishing ok (${checks} checks)`);
 })().catch(e=>{console.error(e);process.exit(1);});

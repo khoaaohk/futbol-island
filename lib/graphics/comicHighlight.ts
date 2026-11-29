@@ -92,14 +92,18 @@ function hull2(points:[number,number][]):[number,number][]{
 
 export type HighlightGeometry={outline:T.BufferGeometry;marks:T.BufferGeometry;tris:number;top:T.Vector3;base:number;size:number};
 /** Build the outline shell (two layers: ink edge first, light band over it) and the marks (face tint, ground ring, ticks). */
-export function buildHighlightGeometry(parts:readonly HiPart[]):HighlightGeometry{
+export function buildHighlightGeometry(parts:readonly HiPart[],compact=false):HighlightGeometry{
  const H:Hull={pos:[],nrm:[],idx:[]};for(const p of parts)hullOf(p,H);
  const n=H.pos.length/3;
+ if(compact)return buildCompact(parts,H,n);
  // outline: layer 0 (ink edge, wider) then layer 1 (light band): drawn in this order inside one draw call
  const oPos=new Float32Array(n*6),oN=new Float32Array(n*6),oL=new Float32Array(n*2),oIdx:number[]=[];
  for(let L=0;L<2;L++){oPos.set(H.pos,L*n*3);oN.set(H.nrm,L*n*3);oL.fill(L,L*n,(L+1)*n);for(const i of H.idx)oIdx.push(i+L*n);}
  // the hull's faces wind counter-clockwise seen from outside: BackSide draws its far side (the inverted hull)
  const outline=new T.BufferGeometry();outline.setAttribute('position',new T.BufferAttribute(oPos,3));outline.setAttribute('aN',new T.BufferAttribute(oN,3));outline.setAttribute('aLayer',new T.BufferAttribute(oL,1));outline.setIndex(oIdx);
+ return withMarks(parts,H,n,outline,oIdx.length/3,compact);}
+/** The face tint, ground ring and ticks (shared by both outline kinds). */
+function withMarks(parts:readonly HiPart[],H:Hull,n:number,outline:T.BufferGeometry,oTris:number,compact:boolean):HighlightGeometry{
  // extent: base, top point (the ticks' anchor), footprint of the ground parts (the ring)
  let base=Infinity,topY=-Infinity;for(const p of parts){base=Math.min(base,p.y0);topY=Math.max(topY,p.top);}
  const tops:T.Vector3[]=[];for(let i=0;i<n;i++)if(H.pos[i*3+1]>topY-.05)tops.push(new T.Vector3(H.pos[i*3],H.pos[i*3+1],H.pos[i*3+2]));
@@ -112,7 +116,7 @@ export function buildHighlightGeometry(parts:readonly HiPart[]):HighlightGeometr
  // face tint: the hull pushed 6 cm out (front faces)
  {const b=kind.length;for(let i=0;i<n;i++)vert(H.pos[i*3]+H.nrm[i*3]*.06,H.pos[i*3+1]+H.nrm[i*3+1]*.06,H.pos[i*3+2]+H.nrm[i*3+2]*.06,0);for(const i of H.idx)idx.push(b+i);}
  // ground ring: a strip from r0 to r1 outside the footprint's hull, round at the corners; u across (0 inside .. 1 out), v along (m)
- {const r0=.22,r1=Math.min(2.2,1+size*.045),y=base+.05,m=ring.length;let along=0,prev:[number,number]|null=null;
+ {const r0=compact?.1:.22,r1=compact?.1+Math.min(.6,Math.max(.3,size*.12)):Math.min(2.2,1+size*.045),y=base+.05,m=ring.length;let along=0,prev:[number,number]|null=null;
   const strip:[number,number,number,number][]=[];// x, z, outward nx, nz
   for(let i=0;i<m;i++){const a=ring[(i+m-1)%m],p=ring[i],c=ring[(i+1)%m];
    const e0=Math.atan2(-(p[0]-a[0]),p[1]-a[1]),e1=Math.atan2(-(c[0]-p[0]),c[1]-p[1]);// outward edge normals (ccw seen from +y in x,z: right-hand of the edge)
@@ -131,7 +135,20 @@ export function buildHighlightGeometry(parts:readonly HiPart[]):HighlightGeometr
   idx.push(b,b+1,b+2,b,b+2,b+3);}}
  const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(pos,3));marks.setAttribute('aKind',new T.Float32BufferAttribute(kind,1));marks.setAttribute('aRing',new T.Float32BufferAttribute(uvr,2));marks.setAttribute('aOff',new T.Float32BufferAttribute(off,2));marks.setIndex(idx);
  outline.computeBoundingSphere();marks.computeBoundingSphere();
- return {outline,marks,tris:(oIdx.length+idx.length)/3,top,base,size};}
+ return {outline,marks,tris:oTris+idx.length/3,top,base,size};}
+/** Small things (owner Nov 29: a stall's hover was an opaque cream slab, the inverted hull showing wherever the stall did not fill its
+ *  box): the outline is ONLY the hull's silhouette edges, a screen-space band outside each edge whose two faces turn opposite ways
+ *  (computed per frame in the vertex shader), so nothing is drawn inside the shape but the light tint. One quad per edge and layer. */
+function buildCompact(parts:readonly HiPart[],H:Hull,n:number):HighlightGeometry{
+ const pos:number[]=[],oth:number[]=[],n1:number[]=[],n2:number[]=[],q:number[]=[],lay:number[]=[],idx:number[]=[];
+ for(const p of parts){const pts=partPoints(p),faces=hullFaces(pts),edges=new Map<string,{a:number;b:number;ns:T.Vector3[]}>();
+  for(const f of faces)for(let k=0;k<f.ring.length;k++){const a=f.ring[k],b=f.ring[(k+1)%f.ring.length],key=a<b?a+','+b:b+','+a;const e=edges.get(key)??{a,b,ns:[]};e.ns.push(f.n);edges.set(key,e);}
+  for(const e of edges.values()){if(e.ns.length!==2)continue;const m=e.ns[0].clone().add(e.ns[1]).normalize().multiplyScalar(.03),A=pts[e.a].clone().add(m),B=pts[e.b].clone().add(m);
+   for(let L=0;L<2;L++){const b0=lay.length;
+    for(const [P,O] of [[A,B],[B,A]] as const)for(const out of [0,1]){pos.push(P.x,P.y,P.z);oth.push(O.x,O.y,O.z);n1.push(e.ns[0].x,e.ns[0].y,e.ns[0].z);n2.push(e.ns[1].x,e.ns[1].y,e.ns[1].z);q.push(out);lay.push(L);}
+    idx.push(b0,b0+1,b0+3,b0,b0+3,b0+2);}}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('aOther',new T.Float32BufferAttribute(oth,3));g.setAttribute('aN1',new T.Float32BufferAttribute(n1,3));g.setAttribute('aN2',new T.Float32BufferAttribute(n2,3));g.setAttribute('aOut',new T.Float32BufferAttribute(q,1));g.setAttribute('aLayer',new T.Float32BufferAttribute(lay,1));g.setIndex(idx);
+ return withMarks(parts,H,n,g,idx.length/3,true);}
 
 const keepAlpha=<M extends T.Material>(m:M):M=>{m.blending=T.CustomBlending;m.blendEquation=T.AddEquation;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;m.transparent=true;m.depthWrite=false;return m;};
 const OUTLINE_VERT=/* glsl */`attribute vec3 aN;attribute float aLayer;uniform vec2 uRes;uniform float uPx,uEdge;varying float vLayer;
@@ -139,6 +156,15 @@ void main(){vec3 p=position+aN*.03;vec4 mv=modelViewMatrix*vec4(p,1.);vec4 c=pro
  vec3 nv=normalMatrix*aN;vec2 d=(projectionMatrix*vec4(nv,0.)).xy*uRes;float l=length(d);
  if(l>1e-5)c.xy+=d/l/uRes*2.*(aLayer>.5?uPx:uPx+uEdge)*c.w;
  vLayer=aLayer;gl_Position=c;}`;
+/** Compact outline: each edge quad is kept only while the edge is on the silhouette (its faces turn opposite ways), widened outward in
+ *  pixels (ink band wider, light band over it) and lengthened by its width at both ends so the corners close. */
+const EDGE_VERT=/* glsl */`attribute vec3 aOther,aN1,aN2;attribute float aOut,aLayer;uniform vec2 uRes;uniform float uPx,uEdge;varying float vLayer;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vec4 c=projectionMatrix*mv,co=projectionMatrix*modelViewMatrix*vec4(aOther,1.);
+ vec3 a=normalMatrix*aN1,b=normalMatrix*aN2;float f=dot(a,-mv.xyz)*dot(b,-mv.xyz);
+ vec2 s=c.xy/c.w*uRes*.5,so=co.xy/co.w*uRes*.5,e=so-s;float l=length(e);e=l>1e-4?e/l:vec2(1.,0.);vec2 nrm=vec2(-e.y,e.x);
+ vec2 out2=(projectionMatrix*vec4(normalize(a+b),0.)).xy;if(dot(nrm,out2)<0.)nrm=-nrm;
+ float w=aLayer>.5?uPx:uPx+uEdge;c.xy+=(nrm*w*aOut-e*w)/uRes*2.*c.w;
+ vLayer=aLayer;gl_Position=f>0.?vec4(2.,2.,2.,1.):c;}`;
 const OUTLINE_FRAG=/* glsl */`uniform vec3 uRim,uInk;uniform float uStrength,uLocked,uPx;varying float vLayer;
 void main(){float a=uStrength*(vLayer>.5?1.:.8);
  if(uLocked>.5&&vLayer>.5)a*=mix(.15,1.,step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)/(6.*max(uPx,1.)))));
@@ -167,15 +193,15 @@ export type ComicHighlight={update(hovered:boolean,dt:number,reduced:boolean,sta
  *  named `name` (or '*': all) in that state, whatever the pointer does; shots / review only. */
 export const HI_DEV:{force:{name:string;state:HiState}|null;/** review: a highlight on any facade-kit building by label (its massing), shown at once */demo?:(scene:T.Object3D,label:string,state:HiState)=>{top:T.Vector3|null;tris:number;dispose():void}|null;demoKind?:(scene:T.Object3D,kind:string,shapes:Box[],height:number,matrix:number[],state:HiState)=>{dispose():void};shapes?:typeof HI_SHAPES}={force:null};
 /** A comic highlight on root, its parts asked for on the first hover (root space). */
-export function createComicHighlight(root:T.Object3D,partsOf:()=>readonly HiPart[]):ComicHighlight{
+export function createComicHighlight(root:T.Object3D,partsOf:()=>readonly HiPart[],compact=false):ComicHighlight{
  let effect:T.Group|null=null,geo:HighlightGeometry|null=null,amount=0,time=0,pop=1,was=false,state:HiState='hover';
  const res=new T.Vector2(1,1),vp=new T.Vector4();
  const ou={uRes:{value:res},uPx:{value:HI_STYLE.px as number},uEdge:{value:HI_STYLE.edge as number},uRim:{value:new T.Color()},uInk:{value:new T.Color(HI_STYLE.ink)},uStrength:{value:0},uLocked:{value:0}};
  const mu={uRim:ou.uRim,uInk:ou.uInk,uStrength:ou.uStrength,uTint:{value:.1},uState:{value:0},uTime:{value:0},uTick:{value:1},uTickOn:{value:1}};
  let mats:T.ShaderMaterial[]=[];
  const build=()=>{
-  geo=buildHighlightGeometry(partsOf());
-  const om=keepAlpha(new T.ShaderMaterial({uniforms:ou,vertexShader:OUTLINE_VERT,fragmentShader:OUTLINE_FRAG,side:T.BackSide}));
+  geo=buildHighlightGeometry(partsOf(),compact);
+  const om=keepAlpha(new T.ShaderMaterial({uniforms:ou,vertexShader:compact?EDGE_VERT:OUTLINE_VERT,fragmentShader:OUTLINE_FRAG,side:compact?T.DoubleSide:T.BackSide}));
   const mm=keepAlpha(new T.ShaderMaterial({uniforms:mu,vertexShader:MARKS_VERT,fragmentShader:MARKS_FRAG,side:T.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   om.name='comic-highlight-outline';mm.name='comic-highlight-marks';mats=[om,mm];
   effect=new T.Group();effect.name='building-outline-glow';effect.visible=false;
@@ -195,7 +221,7 @@ export function createComicHighlight(root:T.Object3D,partsOf:()=>readonly HiPart
    if(!reduced)time+=step;
    const show=amount>.01;effect.visible=show;if(!show)return;
    const st=HI_STYLE[state];ou.uRim.value.set(st.rim);ou.uStrength.value=amount;ou.uLocked.value=state==='locked'?1:0;
-   mu.uTint.value=st.tint;mu.uState.value=state==='hover'?0:state==='enter'?1:2;mu.uTime.value=reduced?0:time;
+   mu.uTint.value=st.tint*(compact?.5:1);mu.uState.value=state==='hover'?0:state==='enter'?1:2;mu.uTime.value=reduced?0:time;
    // the "tap me" accent: the outline breathes (hover only) and the ticks pop in with a small overshoot
    breathe=reduced||state!=='hover'?0:.18*(.5+.5*Math.sin(time*Math.PI*2*.9));
    pop=reduced?1:Math.min(1,pop+step/.28);const k=pop<1?1-Math.pow(1-pop,3)+Math.sin(pop*Math.PI)*.25:1;

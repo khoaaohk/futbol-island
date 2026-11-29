@@ -62,7 +62,7 @@ export function createBuildingGlow(root:T.Group,width:number,depth:number,height
  ];
  // Comic look (Nov 28 2026): the comic highlight on the target's own silhouette (lib/graphics/comicHighlight.ts), built on first hover
  // (`&dev_hover=old`, dev builds only: the green outline for a before / after).
- if(comicOn()&&comicDevFlag('hover')!=='old')return createComicHighlight(root,()=>comicPartsFor(root,kind,shapes,height));
+ if(comicOn()&&comicDevFlag('hover')!=='old')return createComicHighlight(root,()=>comicPartsFor(root,kind,shapes,height),cabinet);/* small things (cabinet / vending kinds: stalls, machines, job boards): an edge-only outline that hugs them */
  const effect=new T.Group();effect.name='building-outline-glow';effect.visible=false;root.add(effect);
  const geometries:T.BufferGeometry[]=[];
  for(const [layer,radius] of (cabinet?[.022,.075]:[.045,.14]).entries()){
