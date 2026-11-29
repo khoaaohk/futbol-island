@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn,comicDevFlag,comicSeaMode} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag,comicSeaMode} from '../graphics/comicLook';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn,landmarkFrontOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -1061,13 +1061,15 @@ export function* buildTownSteps(scene: T.Scene) {
   {const x=46+sx,z=-5+sz,front=z+5;
    box(10,4.5,10,'#eee9d8',x,2.25,z);
    box(10.5,.22,10.6,'#d7ded7',x,4.61,z);
-   box(10.5,.12,1.7,'#fff1d3',x,3.45,front+.55);
+   const designed=landmarkFrontOn('KONBINI');// comic look: comicLandmarkFronts.ts draws the front's frames, awning and false front
+   if(!designed)box(10.5,.12,1.7,'#fff1d3',x,3.45,front+.55);
    lit(box(10.5,.95,1.15,'#fff1d3',x,4.02,front+.35),.18);
    // Continuous stripes read around both corners as on a neighbourhood konbini, in our own "しま KONBINI" colours (coral,
    // yellow, teal, matching the interior) rather than any real chain's stripe livery (Sep 29 2026).
    // Nov 13 2026 (owner: the Konbini looks dark at night): the stripe band, fascia, windows, shelves and doors glow with the night
    // factor (machineNightGlow.ts: `lit` marks a piece; the windows and doors a warm interior white, the rest their own colour).
-   for(const [y,h,c] of [[4.31,.13,'#e8745f'],[4.15,.10,'#f2c14e'],[3.96,.2,'#2f8f8a']] as const){
+   // comic look: the colour rule (one accent): the stripes in the shop's teal, its light step and white
+   for(const [y,h,c] of (designed?[[4.31,.13,'#2f6f70'],[4.15,.10,'#fdfaf0'],[3.96,.2,'#3f8f8a']]:[[4.31,.13,'#e8745f'],[4.15,.10,'#f2c14e'],[3.96,.2,'#2f8f8a']]) as readonly (readonly [number,number,string])[]){
     lit(box(10.54,h,.06,c,x,y,front+.96),.5);
     for(const side of [-1,1])lit(box(.06,h,10.6,c,x+side*5.26,y,z+.25),.4);
    }

@@ -210,12 +210,14 @@ export function createComicHighlight(root:T.Object3D,partsOf:()=>readonly HiPart
 export const HI_SHAPES=new Map<string,()=>HiPart[]>();
 type Box={w:number;h:number;d:number;x:number;y:number;z:number};
 /** buildingGlow kinds drawn by the facade kit under the comic look: their label there. */
-const FACADE_OF:Record<string,string>={arcade:'ARCADE',coaches:'PLAYER DEVELOPMENT'};
+const FACADE_OF:Record<string,string|readonly string[]>={arcade:'ARCADE',coaches:'PLAYER DEVELOPMENT',/** the two shops share a kind: the one registered nearest the target */konbini:['KONBINI','CORAL CAY KONBINI']};
 /** The comic parts for one buildingGlow target, in root space. The kit's massing where the target wears the kit; the station's hip
  *  roof and the café's gable as roofs; else the target's own part boxes (the separately coded landmarks, the ferry, a train car). */
 export function comicPartsFor(root:T.Object3D,kind:string,shapes:readonly Box[],height:number):HiPart[]{
- const kit=FACADE_OF[kind]?HI_SHAPES.get(FACADE_OF[kind]):undefined;
- if(kit){root.updateWorldMatrix(true,false);const o=new T.Vector3().setFromMatrixPosition(root.matrixWorld);
+ root.updateWorldMatrix(true,false);const o=new T.Vector3().setFromMatrixPosition(root.matrixWorld),of=FACADE_OF[kind];
+ const near=(l:string)=>{const f=HI_SHAPES.get(l);if(!f)return Infinity;const p=f()[0].poly;let x=0,z=0;for(const q of p){x+=q[0];z+=q[1];}return Math.hypot(x/p.length-o.x,z/p.length-o.z);};
+ const label=typeof of==='string'?of:of?[...of].sort((a,b)=>near(a)-near(b))[0]:undefined,kit=label&&(typeof of==='string'||near(label)<12)?HI_SHAPES.get(label):undefined;
+ if(kit){
   return kit().map(p=>({...p,poly:p.poly.map(([x,z])=>[x-o.x,z-o.z] as const),y0:p.y0-o.y,eave:p.eave-o.y,top:p.top-o.y}));}
  if(kind==='station'){// walls (8 m x 4.6 m), the tiled hip roof: eaves 9.6 m x depth + 2.5 m from 0.14 m over the walls, 1.9 m rise (trainWorld.ts)
   const w=shapes[0],e=height+.14;return [boxPart({...w,h:height,y:height/2}),{poly:rectPoly(0,0,9.6,4.6+2.5),y0:e-.12,eave:e,top:e+1.9,roof:'hip',ridge:'x'}];}

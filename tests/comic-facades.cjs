@@ -101,18 +101,36 @@ const base=path.resolve(__dirname,'..');
      ray.set(o,dir);ray.far=2*Math.max(a,b)+4;const hits=ray.intersectObject(mesh);if(!hits.length)continue;// above the roof line here
      const first=hits[0].distance,last=hits[hits.length-1].distance,span=last-first;if(hits.length<2||span<.05)open.push(`${def.label} ${m.roof.kind}: a single sheet at ${y.toFixed(2)} (no closed form)`);}}}}
   assert.deepEqual(open.slice(0,8),[],'pitched roofs are closed forms');console.log(`roofs: ${roofs} pitched extra storeys closed (eaves, verges, gable ends)`);}
+ // NO BLANK FACE (Nov 28, four-face audit; owner: "see here how they are just flat?"): every wall of every kit building and every
+ // wall a landmark's wall dress / designed front lists carries glass (at least two windows' worth of glazed triangles facing out),
+ // (one window on a wall under 6.5 m) unless it is flagged blank on purpose (FACE_BLANK: a wall against a neighbour, a builder's own front, a stair wall's upper flight).
+ {const FACE_BLANK={...Object.fromEntries(D.ALL_FACADES.filter(d=>d.blind).flatMap(d=>Object.keys(d.blind).map(k=>[d.label+':'+k,'stands against a lower neighbour (blind)']))),
+   'KEEPER\'S HUT:back':'a 3.2 m wall: its back door (with a glazed panel) fills it','BEACH KITCHEN:front':'a one-stripe box-awning cafe front: its counter hatch is open (no glass), the windows are its two sides (shopSides)'};
+  const glass=new Set([F.FACADE.glass,F.FACADE.glassSky,F.FACADE.glassD].map(h=>{const c=new T3.Color(h);return [c.r,c.g,c.b].map(v=>v.toFixed(3)).join(',');}));
+  const faces=(layers,w,d)=>{const n={front:0,back:0,left:0,right:0};for(const [k,glassOnly] of layers){if(!k)continue;const g=k.geometry,P=g.getAttribute('position'),I=g.index,cnt=I?I.count:P.count,t=k.tint;
+   for(let i=0;i<cnt;i+=3){const ids=[0,1,2].map(j=>I?I.getX(i+j):i+j);if(glassOnly&&!glass.has([t[ids[0]*3],t[ids[0]*3+1],t[ids[0]*3+2]].map(v=>v.toFixed(3)).join(',')))continue;
+    const v=ids.map(q=>new T3.Vector3().fromBufferAttribute(P,q)),nm=new T3.Vector3().subVectors(v[1],v[0]).cross(new T3.Vector3().subVectors(v[2],v[0])).normalize(),c=v[0].clone().add(v[1]).add(v[2]).divideScalar(3);
+    if(nm.z>.9&&c.z>d*.3)n.front++;else if(nm.z<-.9&&c.z<-d*.3)n.back++;else if(nm.x>.9&&c.x>w*.3)n.right++;else if(nm.x<-.9&&c.x<-w*.3)n.left++;}}return n;};
+  const bad=[];let checked=0;
+  for(const [slot,def] of D.ALL_FACADES.entries()){const [, ,w,d,h,radius]=SHELLS[def.label],B=F.comicFacade(def,{w,d,h,radius,seed:7,slot}),n=faces([[B.mid,true],[B.pane,false],[B.paneN,false]],w,d);
+   for(const [k,v] of Object.entries(n)){checked++;const run=k==='front'||k==='back'?w:d;if(v<(run<6.5?4:8)&&!FACE_BLANK[def.label+':'+k])bad.push(`${def.label} ${k}: ${v} glazed triangles`);}}
+  for(const dress of D.WALL_DRESS){const S=SHELLS[dress.label],[, ,w,d]=S,h=dress.label==='HALF-TIME CAFÉ'?18:S[4],B=D.comicWalls(dress,{w,d,h,seed:7}),n=faces([[B.mid,true],[B.pane,false],[B.paneN,false]],w,d);
+   for(const q of dress.faces){if(!q.rows.length)continue;checked++;if(n[q.side]<8)bad.push(`${dress.label} ${q.side} (wall dress): ${n[q.side]} glazed triangles`);}
+   if(dress.front){checked++;const own=dress.faces.some(q=>q.side==='front'&&q.rows.length);if(!own&&n.front<8&&!['konbini','cayKonbini'].includes(dress.front))bad.push(`${dress.label} front (designed): ${n.front}`);}}
+  assert.deepEqual(bad,[],'no blank faces');console.log(`no blank face: ${checked} faces carry windows (${Object.keys(FACE_BLANK).length} flagged blank on purpose)`);}
  // WALL DRESS (Nov 28: landmarks with their own fronts: the Konbini, the Kit Shop, the History Museum, the Half-Time Café, Rooftop
  // Knockout): every listed blank wall gets windows; the colour rule; no coplanar faces; nothing solid; inside a budget.
  {const {coplanar}=require('./lib/facade-coplanar.cjs');let far=0,near=0;const rows=[];
   for(const dress of D.WALL_DRESS){const S=SHELLS[dress.label];assert.ok(S,dress.label+': a building of the town');const [, ,w,d]=S,h=dress.label==='HALF-TIME CAFÉ'?18:S[4];
    const B=D.comicWalls(dress,{w,d,h,seed:7});assert.ok(B.mid&&B.fine&&(B.pane||B.paneN),dress.label+': frames, near detail and lit panes');for(const k of [B.mid,B.fine,B.pane,B.paneN])if(k)okKit(dress.label+' walls',k);
-   assert.ok(B.windows>=dress.faces.filter(q=>q.rows.length).length*2,dress.label+': windows on every dressed wall ('+B.windows+')');assert.ok(B.far<=2600&&B.near<=5200,`${dress.label}: wall dress ${B.far} far / ${B.near} near triangles over the budget`);
+   assert.ok(B.windows>=dress.faces.filter(q=>q.rows.length).length*2,dress.label+': windows on every dressed wall ('+B.windows+')');assert.ok(B.far<=(dress.front?7000:2600)&&B.near<=(dress.front?11000:5200),`${dress.label}: wall dress ${B.far} far / ${B.near} near triangles over the budget`);
    const P=F.facadePaint(dress.wall,dress.accent,'slate'),wh=hsv(P.wall),ah=hsv(P.accent),extra=[];
    for(const c of coloursOf({shell:[],mid:B.mid,fine:B.fine,lit:null,pane:B.pane,paneN:B.paneN,masses:[]})){if(NEUTRAL.has(c))continue;const q=hsv(c);if(q.ch<.1)continue;if(wh.ch>=.04&&hueGap(q.hue,wh.hue)<=10)continue;if(hueGap(q.hue,ah.hue)<=10)continue;extra.push(c);}
    assert.deepEqual(extra,[],dress.label+': wall dress colours outside its tone, its accent and the neutrals');
    const hits=coplanar({shell:[],mid:B.mid,fine:B.fine,lit:null,pane:B.pane,paneN:B.paneN,masses:[]});assert.equal(hits.length,0,dress.label+': coplanar faces in the wall dress '+(hits[0]?hits[0].why+' at '+hits[0].at:''));
    // every piece hugs a wall (nothing over the roof, nothing more than 1.4 m off the footprint)
-   for(const k of [B.mid,B.fine]){k.geometry.computeBoundingBox();const bb=k.geometry.boundingBox;assert.ok(bb.max.y<=h+.2&&bb.min.y>=-.01&&bb.max.x<=w/2+1.4&&bb.min.x>=-w/2-1.4&&bb.max.z<=d/2+1.4&&bb.min.z>=-d/2-1.4,dress.label+': the dress stays on its walls (an awning reaches 1.3 m)');}
+   for(const k of [B.mid,B.fine]){k.geometry.computeBoundingBox();const bb=k.geometry.boundingBox;assert.ok(bb.max.y<=h+(dress.front?1.9:.2)&&bb.min.y>=-.01&&bb.max.x<=w/2+1.4&&bb.min.x>=-w/2-1.4&&bb.max.z<=d/2+1.4&&bb.min.z>=-d/2-1.4,dress.label+': the dress stays on its walls (an awning reaches 1.3 m; a designed front\'s false front rises 1.9 m over the wall)');}
+   if(dress.front)for(const c of B.cloth){assert.ok(c.kit&&c.kit.triangles<200,dress.label+': a banner is one small cloth piece');}
    const b=world.buildings.find(q=>q.name===dress.label),p0=plain.world.buildings.find(q=>q.name===dress.label);assert.equal(JSON.stringify(b),JSON.stringify(p0),dress.label+': the building record is the shipped one');
    far+=B.far;near+=B.near;rows.push(`${dress.label}: wall dress ${B.windows} windows, far ${B.far}, near ${B.near}`);}
   console.log(rows.join('\n'));console.log(`WALL DRESS ${D.WALL_DRESS.length} landmarks: far ${far}, near ${near}`);}

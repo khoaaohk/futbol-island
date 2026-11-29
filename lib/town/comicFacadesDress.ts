@@ -15,6 +15,9 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {COMIC_PAINT,seedAt,type Kit} from './comicProps';
 import {comicFacade,facadePaint,Fac,windowPiece,awning,downpipe,vent,standOff,STANDOFF,PANE_SOURCE,PANE_NIGHT,type Side,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
+import {comicOn} from '../graphics/comicLook';
+import {CLOTH_HUNG} from '../graphics/clothWind';
+import {landmarkFront,type LandmarkFront} from './comicLandmarkFronts';
 import {KEEPER_HUT} from './eastPier';
 import {CAY_HOMES} from './coralCay';
 
@@ -244,14 +247,18 @@ export function placeComicSmall(t:FacadeTools,def:FacadeDef,slot:number,o:SmallB
 // lit share and window paint as the facades; no shell, no masses, no signs, no ground colliders. 0 draw calls (the chunk's paint batch).
 export type WallRow={y:number;h:number;w?:number;kind?:'sash'|'arch'|'shut';/** window centres along the wall (its own frame); else evenly, one per `gap` m */xs?:readonly number[]};
 export type WallFace={side:Side;rows:readonly WallRow[];/** a service door (x along the wall) with a small awning */door?:number;gap?:number;/** keep clear of the wall's ends */inset?:number;/** string courses */bands?:readonly number[];/** one clean striped awning sheet in place of the builder's puffed per-stripe boxes (world.ts building() skips them) */awning?:{x0:number;x1:number;y:number;stripes:number}};
-export type WallDress={label:string;wall:WallTone;accent:Accent;faces:readonly WallFace[]};
+export type WallDress={label:string;wall:WallTone;accent:Accent;faces:readonly WallFace[];/** a designed front for a landmark that keeps its own glazing (comicLandmarkFronts.ts) */front?:LandmarkFront};
+/** Comic look with this landmark's designed front on: its builder skips the old pieces the front replaces. */
+export function landmarkFrontOn(label:string){return comicOn()&&facadesOn()&&!!COMIC_WALLS.get(label)?.front;}
 export const WALL_DRESS:readonly WallDress[]=[
- {label:'KONBINI',wall:'white',accent:'teal',faces:[{side:'left',rows:[{y:1.25,h:1.45}],gap:3.2},{side:'back',rows:[{y:1.25,h:1.45}],door:0,gap:3.2},{side:'right',rows:[{y:1.25,h:1.45}],gap:3.2}]},
- {label:'CORAL CAY KONBINI',wall:'white',accent:'teal',faces:[{side:'back',rows:[{y:1.25,h:1.45}],door:0,gap:3.2},{side:'right',rows:[{y:1.25,h:1.45}],gap:3.2,inset:1.6}]},
- {label:'KIT SHOP',wall:'linen',accent:'navy',faces:[{side:'back',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],door:0,gap:3.4,bands:[3.75]},{side:'left',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]},{side:'right',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]}]},
- {label:'HISTORY MUSEUM',wall:'stone',accent:'slate',faces:[{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],door:9,gap:3.6},{side:'right',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
+ {label:'KONBINI',wall:'white',accent:'teal',front:'konbini',faces:[{side:'left',rows:[{y:1.25,h:1.45}],gap:3.2},{side:'back',rows:[{y:1.25,h:1.45}],door:0,gap:3.2},{side:'right',rows:[{y:1.25,h:1.45}],gap:3.2}]},
+ {label:'CORAL CAY KONBINI',wall:'white',accent:'teal',front:'cayKonbini',faces:[{side:'back',rows:[{y:1.25,h:1.45}],door:0,gap:3.2},{side:'right',rows:[{y:1.25,h:1.45}],gap:3.2,inset:1.6}]},
+ {label:'KIT SHOP',wall:'linen',accent:'navy',front:'kitShop',faces:[{side:'back',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],door:0,gap:3.4,bands:[3.75]},{side:'left',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]},{side:'right',rows:[{y:1.2,h:1.6,w:1.1},{y:4.7,h:1.7,w:1.1}],gap:3.4,bands:[3.75]}]},
+ {label:'HISTORY MUSEUM',wall:'stone',accent:'slate',front:'museum',faces:[{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],door:9,gap:3.6},{side:'right',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
  {label:'HISTORY MUSEUM WEST WING',wall:'stone',accent:'slate',faces:[{side:'left',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'back',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6},{side:'front',rows:[{y:1,h:2.3,w:1.1,kind:'arch'}],gap:3.6}]},
- {label:'ROOFTOP KNOCKOUT',wall:'sand',accent:'olive',faces:[{side:'left',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4.2,door:-12,bands:[3.6,6.6]},{side:'back',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4,door:0,bands:[3.6,6.6]},
+ {label:'ROOFTOP KNOCKOUT',wall:'sand',accent:'olive',front:'knockout',faces:[
+  // the south (stair) wall: windows only where the stair has dropped well below them (the flight rises west from x 6.8 to -8.8)
+  {side:'front',rows:[{y:1.3,h:1.6,w:1.1,xs:[9.6,12.6]},{y:4.4,h:1.6,w:1.1,xs:[3.6,6.6,9.6,12.6]},{y:7.3,h:1.5,w:1.1,xs:[-.8,2.2,5.2,9.6,12.6]}],bands:[]},{side:'left',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4.2,door:-12,bands:[3.6,6.6]},{side:'back',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1}],gap:4,door:0,bands:[3.6,6.6]},
   // the east wall: the kit's windows instead of building()'s flat panes (world.ts skips those when this face is listed)
   {side:'right',rows:[{y:1.3,h:1.6,w:1.1},{y:4.4,h:1.6,w:1.1},{y:7.3,h:1.5,w:1.1,xs:[-22.3,-18.3,-14.2,14.2,18.3,22.3]/* clear of the 22 m ROOFTOP KNOCKOUT sign */}],gap:4.2,bands:[3.6]}]},
  // the café: the low south block (d 40, h 9) and the tall north wing over its north half (to 18 m); x along the west wall runs south (+) to north (-)
@@ -275,9 +282,11 @@ export function comicWalls(dress:WallDress,o:{w:number;d:number;h:number;seed:nu
   if(F.awning)awning(f,F.awning.x0,F.awning.x1,F.awning.y,1.28,.52,F.awning.stripes,P.awn[0],P.awn[1],'slope',true);
   if(F.door!==undefined){const x=F.door;f.L('mid').pl(x-.55,x+.55,.02,2.2,.03,P.door).bx(x-.7,x+.7,0,.14,0,.5,P.trim);f.L('fine').pl(x-.4,x+.4,1.35,2,.036,'#3d5160').pl(x-.025,x+.025,1.35,2,.04,P.trim);awning(f,x-.95,x+.95,2.85,.8,.36,4,P.awn[0],P.awn[1],'slope',true);vent(f,x+1.5,2.5,P.trim);}
   if(F.rows.length)downpipe(f,R+ins-.35,.1,o.h-.3,P.rail);}
+ const banners=dress.front?landmarkFront(f,dress.front,P,o):[];
  standOff([],[{s:f.mid,tol:STANDOFF.far},{s:f.pane,tol:STANDOFF.far},{s:f.paneN,tol:STANDOFF.far},{s:f.fine,tol:STANDOFF.fine}]);
  const mid=f.mid.done(),fine=f.fine.done(),pane=f.pane.done(),paneN=f.paneN.done();
- return {mid,fine,pane,paneN,windows,far:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0),near:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0)+(fine?.triangles??0)};}
+ const cloth=banners.map(b=>({kit:b.f.mid.done(),top:b.top,drop:b.drop})),bt=cloth.reduce((n,c)=>n+(c.kit?.triangles??0),0);
+ return {mid,fine,pane,paneN,windows,cloth,far:bt+(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0),near:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0)+(fine?.triangles??0)+bt};}
 /** Dress a landmark's blank walls (world.ts, comic look only). x, z: the footprint's centre; h: its wall height. */
 export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:number;w:number;d:number;h:number}){
  const B=comicWalls(dress,{w:o.w,d:o.d,h:o.h,seed:seedAt(o.x,o.z)});
@@ -285,6 +294,10 @@ export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:numb
  const mid=place(B.mid),fine=place(B.fine);
  if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;}
  const paneN=place(B.paneN);if(paneN)t.lit(paneN,PANE_NIGHT,true);
+ // banners: cloth in the wind, hung from their arms (pinned at the hoist)
+ for(const c of B.cloth){const m=place(c.kit);if(m){const top=m.position.y+c.top;m.userData.clothAt=[CLOTH_HUNG,.09,(_x:number,y:number)=>[Math.max(0,Math.min(1,(top-y)/c.drop)),0]];}}
+ // the hover highlight's silhouette (comicHighlight.ts): the walls' box to the roof slab, the false front's top
+ if(mid&&dress.front){const a=mid;HI_SHAPES.set(dress.label,()=>facadeParts({x:a.position.x,y:a.position.y,z:a.position.z,w:o.w,d:o.d,h:o.h,radius:0},[]));}
  if(mid)deferred.push({anchor:mid,ox:o.x,oz:o.z,lift:mid.position.y,fine,near:[o.x,mid.position.y+o.h*.5,o.z],signs:[],spots:[],rec:null});
  return B;}
 /** After every house is built: ONE signs mesh for the town (one atlas, one material, 1 draw call). Returns what was placed (stats, tests). */
