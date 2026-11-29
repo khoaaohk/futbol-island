@@ -266,7 +266,9 @@ void main(){
  e*=1.-.93*step(z*vUwRow,uUw.x);
  // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
  vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);
- e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6)),step(px.a,.5)*(1.-uOld));
+ // hill ground (alpha 0.25: Summit Isle's slopes, summitIsleWorld.ts hillMat) adds 0.02 to its own slope here, so a fold in front of a
+ // fold (a jump of a few tenths) carries no ink: thin dark lines crossed the hill from the train. Objects (alpha 1) are not ground: unchanged.
+ e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6+px.a*.08)),step(px.a,.5)*(1.-uOld));
  float sky=step(.99999,d0),fw=far*(1.-sky);
  // tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0
  if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;

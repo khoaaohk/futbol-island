@@ -16,7 +16,7 @@ const TRAIN_CUT_DRAW=17;
 import {trunkCollider,bushCollider,type Obstacle} from './simulation';
 import {INTERIOR_GRASS_COLOR} from './shoreline';
 import {surfOn} from './surfaceEdges';
-import {applyGroundTint} from '../graphics/groundTint';import {comicOn} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();
+import {applyGroundTint} from '../graphics/groundTint';import {comicOn,comicDevFlag} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';import {summitHillMaterial,summitHillPaint,summitHillRibbons,summitDomeCrown,summitDomeLobe,summitShrubSoup,dressSummitHill} from './comicSummit';installComicTrees();
 import {stripePlan,stripedSlabGeometry} from '../graphics/pitchStripes';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {ORCHARD_OFF,planOrchard,orchardParts,orchardRig,roundTreeRig,palmRig,type TreeRig,type OrchardForm} from './summitOrchard';
@@ -113,6 +113,8 @@ export function buildSummitIsle(t:SummitTools){
  const {box,cylinder,sign,town,obstacles,assets,surfaceAreas}=t,prop=t.prop??untaggedProp;
  SUMMIT_TREE_SITES.length=0;SUMMIT_ROCK_SITES.length=0;
  const lampSites:SummitLampSite[]=[];
+ // Comic look: the hillside pass (comicSummit.ts). Dev: `&dev_hill=0` builds the comic Summit without it (before / after, heat A/B).
+ const HILL=comicOn()&&comicDevFlag('hill')!=='0';
  // ONE material for every ground piece (terrain, plateau, pitch, lines, paths, sandbar): vertex colours, no texture, no emissive,
  // so it compiles to the same program as the island's batched palette paint. Ground casts no shadows (it only receives them).
  const groundMat=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'mixed');groundMat.name='summit-isle-ground';
@@ -122,6 +124,11 @@ export function buildSummitIsle(t:SummitTools){
  // strength as every other beach (one world-space tile). Same roughness and vertex colours as the rest of the ground, so nothing
  // steps at the split. Cost: +1 draw (the beach ring; the sandbar's 3 pieces only change material), no shader change.
  const sandMat=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'sand');sandMat.name='summit-isle-sand';
+ // Comic look (comicSummit.ts, the hillside pass): the SLOPES are drawn with their own copy of the ground material that marks its pixels
+ // as hill ground (alpha 0.25 in the look's target; comicLook.ts): a fold in front of a fold is not inked (thin dark lines crossed the
+ // hill from the train). Same shader otherwise, same draws; the pitch, the lines and the sand keep the plain mark. Look off: groundMat.
+ let hillMat=groundMat;
+ if(HILL)hillMat=summitHillMaterial();
  const ground=(piece:Piece,name:string,mat:T.Material=groundMat)=>{if(!piece.idx.length)return;const m=new T.Mesh(piece.geometry(),mat);m.name=name;m.position.set(piece.ox,0,piece.oz);m.castShadow=false;m.receiveShadow=true;town.add(m);};
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
  const yAt=(x:number,z:number)=>summitGround(x,z)-DROP;
@@ -149,6 +156,8 @@ export function buildSummitIsle(t:SummitTools){
    // Only tiny grey accents on the very steepest high crests.
    const rock=smoothstep(1.05,1.4,slope)*smoothstep(42,52,h)*smoothstep(.6,.8,shade);
    if(rock>0)c.lerp(ROCK_LIGHT,Math.min(.6,rock));
+   // Comic look (comicSummit.ts): the hill-scale tone bands, contours, scree and worn verges, in these same vertex colours
+   if(HILL&&f>.02&&onTerrace<=0)summitHillPaint(c,x,z,h,slope,shade,cr.length);
    if(onTerrace>=1)c.copy(GRASS);
    // Surface craft (?surf=1): the dune line is not a ring. The grass thins onto the sand unevenly: its first ring takes the sand's
    // colour by a wandering amount (a smooth noise round the island plus a little per-bearing scatter), the second a trace of it.
@@ -312,7 +321,13 @@ export function buildSummitIsle(t:SummitTools){
    for(let k=0;k<=8;k++){const ang=k/8*Math.PI,ox=Math.cos(ang)*-tz+Math.sin(ang)*tx,oz=Math.cos(ang)*tx+Math.sin(ang)*tz,x=p.x+ox*half,z=p.z+oz*half;rim.push(piece.vertex(x,drape(x,z,tx,tz)+lift,z,PATH.clone().multiplyScalar(.9)));}
    for(let k=0;k<8;k++)piece.idx.push(c,rim[k+1],rim[k]);}
  });
- sectors.forEach((p,i)=>ground(p,'summit-isle-ground-'+i));ground(beach,'summit-isle-ground-beach',sandMat);
+ // Comic look (comicSummit.ts): the goat track up the west face, draped like the trails (3 vertices across, no carve, same pieces)
+ if(HILL)for(const rb of summitHillRibbons()){const line=rb.line,n=line.length;let prev:number[]|null=null,pp:Piece|null=null;
+  const sec=(piece:Piece,i:number)=>{const p=line[i],a=line[Math.max(0,i-1)],b=line[Math.min(n-1,i+1)],el=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/el,tz=(b.z-a.z)/el,w=rb.half*(.8+.45*jitter(i,3));
+   return [-1,0,1].map(f=>{const x=p.x-tz*w*f,z=p.z+tx*w*f;return piece.vertex(x,drape(x,z,tx,tz)+rb.lift,z,rb.tone(i,f));});};
+  for(let i=0;i<n;i++){const piece=sectorOf(line[i].x,line[i].z);if(prev&&pp!==piece)prev=sec(piece,i-1);const ids=sec(piece,i);
+   if(prev)for(let j=0;j<2;j++)piece.idx.push(prev[j+1],ids[j+1],prev[j],prev[j],ids[j+1],ids[j]);prev=ids;pp=piece;}}
+ sectors.forEach((p,i)=>ground(p,'summit-isle-ground-'+i,hillMat));ground(beach,'summit-isle-ground-beach',sandMat);
 
  // ---- Pitch and lines: one piece on the terrace (the terrace's flat itself is part of the terrain mesh). The pitch's long axis
  // runs east–west, so the striped slab (built along z) is turned a quarter turn.
@@ -407,7 +422,7 @@ export function buildSummitIsle(t:SummitTools){
  function tree(x:number,z:number,s:number,i:number){const y=yAt(x,z),piece=propsAt(x,z),tid=SUMMIT_TREE_SITES.length+1;piece.tid=tid;
   let drawn:Parameters<typeof roundTreeRig>[5];
   if(broadleafTreesOn()){// Leftovers B (Nov 26 2026 night): the main island's broadleaf kit (clumps, forked trunk, per-vertex occlusion)
-   const t=broadleafTree(x,z,s,{trunkFoot:.2,trunkTop:.13,sides:6,low:depthLowTier(),context:'summit'});drawn={leaves:t.leaves.clone(),crown:t.crown};bake(piece,t.bark,'#8a6a48',at(x,y,z));bakeShaded(piece,t.leaves,t.paint??(i%3?'#5b895e':'#4f7f55'),t.shade,at(x,y,z));}
+   const t=broadleafTree(x,z,s,{trunkFoot:.2,trunkTop:.13,sides:6,low:depthLowTier(),context:'summit'});if(HILL){const dc=summitDomeCrown(t.leaves,t.lobes,t.shade),bb=dc.leaves.boundingBox!;t.leaves.dispose();t.leaves=dc.leaves;t.shade=dc.shade;t.crown.min.copy(bb.min);t.crown.max.copy(bb.max);}/* comicSummit.ts: a closed round mass a cluster, before the rig's copy */drawn={leaves:t.leaves.clone(),crown:t.crown};bake(piece,t.bark,'#8a6a48',at(x,y,z));bakeShaded(piece,t.leaves,t.paint??(i%3?'#5b895e':'#4f7f55'),t.shade,at(x,y,z));}
   else{bake(piece,new T.CylinderGeometry(.2*s,.2*s,2.2*s,6),'#8a6a48',at(x,y+1.1*s,z));
   bake(piece,new T.IcosahedronGeometry(1.7*s,0),i%3?'#5b895e':'#4f7f55',at(x,y+2.9*s,z,0,i));
   bake(piece,new T.IcosahedronGeometry(1.15*s,0),i%2?'#6f9a62':'#5b895e',at(x+.6*s,y+3.9*s,z-.3*s,0,i*2));}
@@ -432,7 +447,9 @@ export function buildSummitIsle(t:SummitTools){
  // Bushes (small, low) along the gullies higher up, where trees thin out.
  for(let k=0;k<90;k++){const a=jitter(k,41)*Math.PI*2,h=16+jitter(k,42)*26,p=heightPoint(a,h),x=p.x,z=p.z;
   if(pathNear(x,z,3.5)||nearLine(x,z,3.5)||terraceWeight(x,z)>0||ridgeShade(x,z)>.48||summitSlope(x,z)>1.1)continue;const y=yAt(x,z),pc=propsAt(x,z),r=.7+jitter(k,43)*.5;
-  bake(pc,new T.IcosahedronGeometry(r,0),k%2?'#4c7550':'#5b895e',at(x,y+.35,z,0,k,0,1,.62,1));
+  if(HILL){const q=summitShrubSoup(x,y,z,r,k),g=new T.BufferGeometry(),K2=new T.Color();g.setAttribute('position',new T.Float32BufferAttribute(q.pos,3));g.computeVertexNormals();const nr=g.getAttribute('normal');/* comicSummit.ts: a rounded painted shrub (same spot, size and collider) */
+   for(let i=0;i<q.pos.length/3;i++)pc.idx.push(pc.vertex(q.pos[i*3],q.pos[i*3+1],q.pos[i*3+2],K2.setRGB(q.col[i*3],q.col[i*3+1],q.col[i*3+2]),[nr.getX(i),nr.getY(i),nr.getZ(i)]));g.dispose();}
+  else bake(pc,new T.IcosahedronGeometry(r,0),k%2?'#4c7550':'#5b895e',at(x,y+.35,z,0,k,0,1,.62,1));
   // Solid too (user: "don't allow going into trees and bushes"): a round collider at 70% of the bush, fair to brush past.
   obstacles.push(bushCollider(x,z,r));}
  // Rock: a few outcrops on the steepest crests near the top and on the terrace's cut banks; boulders on three headlands.
@@ -507,7 +524,7 @@ export function buildSummitIsle(t:SummitTools){
  {const isle=obstacles.filter(o=>o.x>C.x-260&&o.x<C.x+260&&o.z>C.z-260&&o.z<C.z+260);
   const blockedNear=(x:number,z:number,r:number)=>nearLine(x,z,r+3.5)||isle.some(o=>Math.abs(o.x-x)<o.w/2+r&&Math.abs(o.z-z)<o.d/2+r);// AAA audit: orchard trees keep off the line too (one stood at (690.3, 21.5), its crown over the rails)
   for(const o of ORCHARD_OFF?[]:planOrchard(blockedNear,SUMMIT_TREE_SITES.map(t=>({x:t.x,z:t.z})))){const piece=propsAt(o.x,o.z),tid=SUMMIT_TREE_SITES.length+1,rig=orchardRig(o);piece.tid=tid;
-   for(const part of orchardParts(o)){const g=part.geo(),sh=g.userData.leafShade as Float32Array|undefined;if(sh)bakeShaded(piece,g,part.color,sh,part.matrix);else bake(piece,g,part.color,part.matrix);}piece.tid=0;
+   for(const part of orchardParts(o)){let g=part.geo(),sh=g.userData.leafShade as Float32Array|undefined;if(sh&&HILL){const d=summitDomeLobe(g,sh);g.dispose();g=d;sh=d.userData.leafShade as Float32Array;}/* comicSummit.ts: a closed round lobe (the rig's ball is unchanged) */if(sh)bakeShaded(piece,g,part.color,sh,part.matrix);else bake(piece,g,part.color,part.matrix);}piece.tid=0;
    const plant=o.form==='banana'||o.form==='papaya',top=rig.sway.h;
    obstacles.push(trunkCollider(o.x,o.z,rig.baseR));assets.push({kind:plant?'palm':'tree',x:o.x,z:o.z,w:rig.baseR*2.5,d:rig.baseR*2.5,visualW:plant?4.5:3.6*o.s,visualD:plant?4.5:3.6*o.s,canopyHeight:o.y+top,baseY:o.y});
    SUMMIT_TREE_SITES.push({kind:'tree',x:o.x,z:o.z,y:o.y,size:o.s,seed:o.seed,top:{x:rig.crown.x,y:o.y+top,z:rig.crown.z},tid,rig,form:o.form,fruit:o.fruit});}}
@@ -572,12 +589,18 @@ export function buildSummitIsle(t:SummitTools){
    bakeBox(piece,2.3,1.25,.1,'#7a5a3a',B.x,y+1.65,B.z,0,B.yaw,0);puffBake(piece,2.6,.14,.62,'#b9955a',B.x,y+2.46,B.z,B.yaw);
    for(const [s2,dy,tilt] of [[-.68,.1,.06],[0,-.08,-.04],[.68,.12,.05]] as [number,number,number][])bakeBox(piece,.55,.7,.02,'#f6ecd2',B.x+ax.x*s2+n.x*.06,y+1.65+dy,B.z+ax.z*s2+n.z*.06,0,B.yaw,tilt);
    bake(piece,new T.IcosahedronGeometry(.13,0),'#f4f1e6',at(B.x+n.x*.12,y+2.1,B.z+n.z*.12));}}
+ // Comic look (comicSummit.ts): the hillside's life at hill scale and the cuttings outside the portals, in these same sector pieces
+ // (after the orchard, huts and caves: nothing shipped moves; the scenery trees carry no fruit rig and are not in SUMMIT_TREE_SITES)
+ if(HILL)try{const K=new T.Color();dressSummitHill({yAt,obstacles,assets,rockSite,pathNear,nearLine,
+  bake:(x,z,g,hex,m)=>bake(propsAt(x,z),g,hex,m),shaded:(x,z,g,hex,shade,m)=>bakeShaded(propsAt(x,z),g,hex,shade,m),
+  soup:(x,z,pos,colr)=>{const piece=propsAt(x,z),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();const nr=g.getAttribute('normal');
+   for(let i=0;i<pos.length/3;i++)piece.idx.push(piece.vertex(pos[i*3],pos[i*3+1],pos[i*3+2],K.setRGB(colr[i*3],colr[i*3+1],colr[i*3+2]),[nr.getX(i),nr.getY(i),nr.getZ(i)]));g.dispose();}});}catch(error){console.error('Summit hillside dressing failed',error);}
  sectorProps.forEach((p,i)=>props(p,'summit-isle-props-'+i));props(SP,'summit-isle-summit-props');
  // ---- A welcome board where the sandbar lands (the path starts here) and one at the Coral Cay end.
  {const s=SUMMIT_LANDMARKS.sandbarLanding,y=yAt(s.x+5,s.z+3);prop('sign',()=>{box(5.6,.7,.12,'#294f43',s.x+5,y+2.1,s.z+3);for(const dx of [-2.6,2.6])cylinder(.07,2.4,'#9d805b',s.x+5+dx,y+1.2,s.z+3);sign('SUMMIT ISLE',5.3,.55,s.x+5,y+2.1,s.z+2.92,'#294f43','#f4cc7c',Math.PI);});
   for(const dx of [-2.6,2.6])obstacles.push({x:s.x+5+dx,z:s.z+3,w:.2,d:.2});}
  {const p=SANDBAR_PATH[3];prop('sign',()=>{box(3.4,.6,.12,'#294f43',p.x+6.5,1.5,p.z);cylinder(.07,1.8,'#9d805b',p.x+6.5,.8,p.z+.1);sign('TO SUMMIT ISLE',3.2,.5,p.x+6.5,1.5,p.z-.07,'#294f43','#f4cc7c',Math.PI);});obstacles.push({x:p.x+6.5,z:p.z,w:.2,d:.2});}
- return {lampSites,materials:[groundMat,propMat]};
+ return {lampSites,materials:hillMat===groundMat?[groundMat,propMat]:[groundMat,hillMat,propMat]};
 }
 function smoothstep(a:number,b:number,x:number){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 export type {IslePoint};
