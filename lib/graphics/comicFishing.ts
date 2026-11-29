@@ -56,8 +56,10 @@ void main(){
  else if(vKind<3.5){a=step(abs(r-.72),.05)*step(.05,d.y)*.36;col=vec3(.45,.95,.85);}
  else if(vKind<4.5){float e=length(vec2(d.x/.42,d.y));a=step(e,.8)*.22;col=vec3(0.,.04,.08);}
  else if(vKind<5.5){float sw=step(.5,sin(ang*3.+r*8.-t*.4+vSeed)*.5+.5);a=step(r,.82)*(.24+.1*sw);col=mix(vec3(0.,.07,.11),vec3(.1,.3,.32),sw*.4);}
- else if(vKind<6.5){float flap=sin(t*7.+vSeed*3.)*.35;vec2 q=vec2(abs(d.x),d.y);float wing=abs(q.y-(q.x*(.55+flap)-.1));
-  a=step(wing,.1)*step(q.x,.95);col=mix(${INK},${WHITE},step(wing,.05)*step(.3,q.x));}
+ else if(vKind<6.5){// a gull (owner Nov 29: read as black slabs from the low fishing camera): a slimmer white V, a thin soft ink
+  // edge and dark wing tips, drawn smaller in its quad
+  float flap=sin(t*7.+vSeed*3.)*.35;vec2 q=vec2(abs(d.x),d.y)*1.3;float wing=abs(q.y-(q.x*(.55+flap)-.1));
+  float fill=step(wing,.035)*step(q.x,.9);a=step(wing,.065)*step(q.x,.95)*.9;col=mix(mix(${INK},${WHITE},.3),${WHITE},fill);col=mix(col,${INK},fill*step(.74,q.x)*.55);}
  else if(vKind<7.5){a=step(r,.82);col=mix(${CREAM},${INK},step(.56,r));}
  else if(vKind<8.5){float ring=step(abs(r-.78),.13),inner=step(abs(r-.78),.07),pip=step(r,.16);a=max(ring,pip)*.95;col=mix(${INK},${CREAM},max(inner,step(r,.1)));}
  else if(vKind<9.5){fx=1.;float k=vSeed,w=.014+.014*(1.-k),dash=step(k*.75,fract(ang*1.273+vSeed*7.));

@@ -181,6 +181,7 @@ export function createFishSchools(scene:T.Scene,phone=false){
      cov=max(smoothstep(1.06,.94,d),smoothstep(.03,.01,abs(p.x))*step(.25,p.y)*smoothstep(1.06,.9,p.y));}
     else{cov=max(smoothstep(1.08,.92,length(p/vec2(.3,.38))),smoothstep(1.1,.85,length((p-vec2(0.,-.46))/vec2(.09,.1))));
      vec2 q=vec2(abs(p.x),p.y);cov=max(cov,max(smoothstep(1.1,.85,length((q-vec2(.4,-.17))/vec2(.22,.065))),smoothstep(1.1,.85,length((q-vec2(.25,.34))/vec2(.11,.06)))));}
+    ${comic?'if(cov<.5)discard;/* comic (owner Nov 29): the quad never writes depth past the drawn shadow, so the ink pass does not outline the square */':''}
     diffuseColor=vec4(0.,0.,0.,cov*.4*vAlpha*uShadow);}
    else{vec3 base=vec3(1.);float pat=vColB.a;
     if(pat>-.5){float belly=${comic?'step(vLocal.y,-.035+.012*sin(vLocal.z*24.))':'smoothstep(.02,-.1,vLocal.y)'};vec3 b=vColB.rgb;
