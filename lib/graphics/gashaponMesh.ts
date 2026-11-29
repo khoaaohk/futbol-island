@@ -17,6 +17,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {patchGashaGlassNight} from './machineNightGlow';
+import {comicOn} from './comicLook';
 /** Night glow of the cream front panel (machineNightGlow.ts, Nov 13 2026: "the gashapon machines look dark at night"). */
 export const GASHA_PANEL_GLOW=.55;
 import {GASHA_SIZE,GASHA_STYLE_SIZE,gashaStyleOf,gashaTrimOf,type GashaponMachine,type GashaponMachineId,type GashaponStyle} from '../gashapon/machines';
@@ -54,6 +55,8 @@ function piece(base:T.BufferGeometry,color:string,x:number,y:number,z:number,sx=
 
 /** Shared unit primitives, made once per call of `gashaponPieces` batch (disposed by `disposeBases`). */
 function bases(){return {
+ // Comic look only (used when comicOn(); owner Nov 29 2026): the dome's clean highlight, two patches of a sphere on its upper left front.
+ dot:new T.SphereGeometry(1,5,3),shine:new T.SphereGeometry(1,5,4,Math.PI/2-.98,.5,.62,.62),shine2:new T.SphereGeometry(1,2,3,Math.PI/2-.36,.11,.7,.42),
  box:new T.BoxGeometry(1,1,1),cyl:new T.CylinderGeometry(1,1,1,14),ball:new T.SphereGeometry(1,10,7),
  capTop:new T.SphereGeometry(1,8,4,0,Math.PI*2,0,Math.PI/2),capBottom:new T.SphereGeometry(1,8,4,0,Math.PI*2,Math.PI/2,Math.PI/2),
  globe:new T.SphereGeometry(1,20,14),cone:new T.ConeGeometry(1,1,10),tri:new T.CylinderGeometry(1,1,1,3),torus:new T.TorusGeometry(1,.32,6,14),
@@ -155,7 +158,7 @@ export type GashaFace=ReturnType<typeof gashaFace>;
 /** One unit's pieces, machine-local as built. */
 function unitPieces(m:GashaponMachine,index:number,b:Bases,u:Unit):(GashaPiece&{part:GashaPart})[]{
  const {w,d}=GASHA_SIZE,H=BASE,F=FRONT,out:(GashaPiece&{part:GashaPart})[]=[],space:('cab'|'knob'|'up')[]=[];
- let part:GashaPart='body',sp:'cab'|'knob'|'up'='cab';const add=(x:GashaPiece)=>{out.push({...x,part:u.live?part:'body'});space.push(sp);};
+ const comic=comicOn();let part:GashaPart='body',sp:'cab'|'knob'|'up'='cab';const add=(x:GashaPiece)=>{out.push({...x,part:u.live?part:'body'});space.push(sp);};
  if(u.cabinet){// Cabinet: body, darker plinth; the collar in the accent colour.
   add(piece(b.box,m.color,0,H.cabinetH/2+.04,0,w,H.cabinetH-.08,d));
   add(piece(b.box,DARK,0,.03,0,w-.04,.06,d-.04));
@@ -175,16 +178,22 @@ function unitPieces(m:GashaponMachine,index:number,b:Bases,u:Unit):(GashaPiece&{
   part='crank';sp='knob';
   add(piece(b.cyl,METAL,F.knob.x,F.knob.y,d/2+.03,.11,.04,.11,Math.PI/2,0,0,{shadow:false}));
   add(piece(b.box,METAL,F.knob.x,F.knob.y,d/2+.06,.2,.045,.035,0,0,.5,{shadow:false}));
-  add(piece(b.ball,m.color,F.knob.x+Math.cos(.5)*.1,F.knob.y+Math.sin(.5)*.1,d/2+.08,.035,.035,.035,0,0,0,{shadow:false}));}
+  add(piece(b.ball,m.color,F.knob.x+Math.cos(.5)*.1,F.knob.y+Math.sin(.5)*.1,d/2+.08,.035,.035,.035,0,0,0,{shadow:false}));
+  // Comic look: a crank with character: a dark backing ring behind the rosette, a cream hub bolt and a counterweight ball.
+  if(comic){add(piece(b.cyl,'#231a2e',F.knob.x,F.knob.y,d/2+.022,.135,.03,.135,Math.PI/2,0,0,{shadow:false}));add(piece(b.dot,'#fff6e0',F.knob.x,F.knob.y,d/2+.082,.028,.028,.018,0,0,0,{shadow:false}));
+   add(piece(b.dot,m.accent,F.knob.x-Math.cos(.5)*.1,F.knob.y-Math.sin(.5)*.1,d/2+.078,.024,.024,.024,0,0,0,{shadow:false}));}}
  part='body';sp='up';
  // Globe seat, the capsules inside (two-tone halves: colour on top, white under), the glass and the cap (or the tower's dome).
  add(piece(b.cyl,m.accent,0,H.cabinetH+.07,0,H.globeR*.82,.06,H.globeR*.82));
  const r=.075,slots:[number,number,number][]=[[0,-.17,0],[-.13,-.15,.06],[.13,-.15,-.05],[.05,-.15,.14],[-.06,-.16,-.14],[.15,-.14,.1],
   [-.08,-.04,.08],[.08,-.04,-.08],[0,-.03,-.02],[-.15,-.03,-.06],[.12,-.02,.12],[-.02,.08,.06],[.06,.09,-.05]];
  slots.forEach(([x,y,z],i)=>{const col=CAPSULES[(i+index*2)%CAPSULES.length],ry=i*1.7,tilt=(i%3-1)*.6;part=i===0?'next':'pool';
-  add(piece(b.capTop,col,x,H.globeY+y,z,r,r,r,tilt,ry,0,{shadow:false}));add(piece(b.capBottom,'#fbfbf6',x,H.globeY+y,z,r,r,r,tilt,ry,0,{shadow:false}));});
+  add(piece(b.capTop,col,x,H.globeY+y,z,r,r,r,tilt,ry,0,{shadow:false}));add(piece(b.capBottom,'#fbfbf6',x,H.globeY+y,z,r,r,r,tilt,ry,0,{shadow:false}));
+  // Comic look: a hard little highlight on the capsules that face the front (coloured shapes with a highlight).
+  if(comic&&i>0&&z>0)add(piece(b.dot,'#ffffff',x-.022,H.globeY+y+.04,z+.055,.024,.016,.012,-.5,-.3,0,{shadow:false}));});
  part='body';
  add(piece(b.globe,'#e4f6ff',0,H.globeY,0,H.globeR,H.globeR,H.globeR,0,0,0,{glass:true,shadow:false}));
+ if(comic)for(const g of [b.shine,b.shine2])add(piece(g,'#ffffff',0,H.globeY,0,H.globeR*1.012,H.globeR*1.012,H.globeR*1.012,0,0,0,{shadow:false}));
  if(u.cap){add(piece(b.cyl,m.color,0,H.globeY+H.globeR+.01,0,.11,.05,.11,0,0,0,{shadow:false}));
   add(piece(b.ball,m.accent,0,H.globeY+H.globeR+.04,0,.05,.03,.05,0,0,0,{shadow:false}));
   for(const t of topper(b,TOPPER[m.id],m,H.capTop+.03))add(t);}

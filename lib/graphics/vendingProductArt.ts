@@ -2,6 +2,7 @@ import {vendingItem} from '../town/vendingCatalog';
 import {BALL_COLORS} from '../town/customization';
 import {mediaUrl} from '../media/mediaUrl';
 import ballAtlas from './vendingBallAtlas.json';
+import {vendingComic,comicBallOnCell,VC_INK,VENDING_COMIC_STATS} from './vendingComic';
 /** Balls with a baked picture: the real in-game ball (skin + patches) rendered by the shop snapshot renderer and trimmed
  * (scripts/capture-vending-products.cjs writes public/vending/products/ball-<style>.png; re-run it after changing a ball skin, then
  * scripts/pack-vending-atlas.py). Since Oct 7 2026 the pictures ship as ONE lossless WebP atlas (lib/graphics/vendingBallAtlas.json:
@@ -29,7 +30,9 @@ export function ballPictureUrl(id:string):Promise<string|null>{
  const sprite=vendingBallPicture(id);if(!sprite||typeof document==='undefined')return Promise.resolve(null);
  let job=cropping.get(id);
  if(!job){job=loadAtlas().then(img=>new Promise<string|null>(done=>{const c=document.createElement('canvas');c.width=sprite.w;c.height=sprite.h;
-   c.getContext('2d')!.drawImage(img,sprite.x,sprite.y,sprite.w,sprite.h,0,0,sprite.w,sprite.h);
+   const g=c.getContext('2d')!;g.drawImage(img,sprite.x,sprite.y,sprite.w,sprite.h,0,0,sprite.w,sprite.h);
+   // Comic look: the same baked picture (true colours) with a painted shade band, a hard highlight and an ink line.
+   if(vendingComic()){comicBallOnCell(g,sprite.w,sprite.h);VENDING_COMIC_STATS.balls++;}
    c.toBlob(blob=>{if(!blob){done(null);return;}const url=URL.createObjectURL(blob);cropped.set(id,url);done(url);},'image/png');}),()=>null);
   cropping.set(id,job);void job.then(url=>{if(!url)cropping.delete(id);});}
  return job;
@@ -49,6 +52,9 @@ export function drawVendingProduct(c:CanvasRenderingContext2D,id:string,kind:str
    c.strokeStyle='#fff4d5aa';c.lineWidth=Math.max(1,s*.025);c.strokeRect(L+s*.22,T+s*.1,R-L-s*.32,B-T-s*.2);
    const cx=(L+s*.16+R)/2;c.fillStyle='#fff4d5';c.textAlign='center';c.font=`900 ${s*.27}px sans-serif`;c.fillText(d.title.toUpperCase(),cx,-s*.42,R-L-s*.36);c.font=`700 ${s*.12}px sans-serif`;c.fillText('POP-UP STORY',cx,-s*.2,R-L-s*.4);
    c.fillStyle='#fff4d5';c.beginPath();c.arc(cx,s*.24,s*.2,0,Math.PI*2);c.fill();c.fillStyle=d.color;c.beginPath();for(let i=0;i<5;i++){const a=-Math.PI/2+i*Math.PI*2/5;c.lineTo(cx+Math.cos(a)*s*.08,s*.24+Math.sin(a)*s*.08);}c.closePath();c.fill();
+   // Comic look: a drawn book. A hard shade band down the right edge, one hard diagonal highlight, an ink line; the cover art is untouched.
+   if(vendingComic()){c.save();c.beginPath();c.rect(L,T,R-L,B-T);c.clip();c.fillStyle='rgba(74,58,128,.26)';c.fillRect(R-s*.14,T,s*.14,B-T);c.fillStyle='rgba(255,255,255,.2)';c.beginPath();c.moveTo(L+s*.3,T);c.lineTo(L+s*.5,T);c.lineTo(L+s*.14,T+s*.5);c.lineTo(L+s*.14,T+s*.22);c.fill();c.restore();
+    c.strokeStyle=VC_INK;c.lineWidth=Math.max(1.5,s*.045);c.lineJoin='round';c.strokeRect(L,T,R-L,B-T);c.beginPath();c.moveTo(L+s*.13,T);c.lineTo(L+s*.13,B);c.globalAlpha=.5;c.stroke();c.globalAlpha=1;VENDING_COMIC_STATS.art++;}
   }else if(d.shape==='frame'){
    c.fillStyle='#9a7844';c.fillRect(-s*.82,-s,s*1.64,s*1.8);c.fillStyle='#fff0cc';c.fillRect(-s*.72,-s*.9,s*1.44,s*1.6);c.fillStyle=d.color;c.fillRect(-s*.6,-s*.78,s*1.2,s*1.12);c.fillStyle='#fff2cb';c.font=`900 ${s*.65}px sans-serif`;c.textAlign='center';c.fillText('10',0,s*.02);c.fillStyle='#28434a';c.font=`800 ${s*.22}px sans-serif`;c.fillText(d.title,0,s*.59,s*1.25);
   }else if(d.shape==='lamp'){
@@ -69,6 +75,8 @@ export function drawVendingProduct(c:CanvasRenderingContext2D,id:string,kind:str
   c.fillStyle='#ffe7a5';c.fillRect(-s*.7,-s,s*1.4,s*.12);c.fillRect(-s*.7,s*.86,s*1.4,s*.14);
   c.strokeStyle='#fff4d477';c.lineWidth=s*.025;for(let i=0;i<8;i++){const px=-s*.62+i*s*.175;c.beginPath();c.moveTo(px,-s);c.lineTo(px,-s*.9);c.moveTo(px,s*.9);c.lineTo(px,s);c.stroke();}
   c.fillStyle='#fff1c9';c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=s*(i%2?.25:.49);c.lineTo(Math.cos(a)*r,Math.sin(a)*r-s*.13);}c.closePath();c.fill();
+  // Comic look: a drawn pack. The foil's soft sheen becomes two flat tones with one hard highlight band, and an ink line.
+  if(vendingComic()){c.fillStyle='rgba(74,58,128,.24)';c.fillRect(s*.42,-s*.88,s*.28,s*1.74);c.fillStyle='rgba(255,255,255,.22)';c.beginPath();c.moveTo(-s*.5,-s*.88);c.lineTo(-s*.28,-s*.88);c.lineTo(-s*.62,-s*.3);c.lineTo(-s*.7,-s*.3);c.lineTo(-s*.7,-s*.55);c.fill();c.strokeStyle=VC_INK;c.lineWidth=Math.max(1.5,s*.045);c.lineJoin='round';c.strokeRect(-s*.7,-s,s*1.4,s*2);VENDING_COMIC_STATS.art++;}
   c.fillStyle='#fff5d8';c.font=`900 ${Math.round(s*.3)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(five?'5 CARDS':'3 CARDS',0,s*.58);
  }
  c.restore();

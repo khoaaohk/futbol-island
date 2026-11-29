@@ -12,6 +12,7 @@ import CostumeCollection from './CostumeCollection';
 import VendingProductArt from './VendingProductArt';
 import {BallPicture,StorePreview,useStorePreviews} from './StorePreviews';
 import {useCostumePreviews} from './CostumePreviews';
+import {comicOn} from '@/lib/graphics/comicLook';
 import {VendingFace,type VendingFaceView,type VendingPhase,type VendingSlotState} from './VendingFace';
 import {recordExploreActivity} from '@/lib/town/exploreActivity';
 import {recordQuestEvent} from '@/lib/town/questProgress';
@@ -101,8 +102,8 @@ export default function VendingMachine({open,machineId,onOpenChange,value,onChan
  const exitButton=useRef<HTMLButtonElement>(null);
  const visit=useRef(0),busy=useRef(false),timers=useRef<ReturnType<typeof setTimeout>[]>([]),restore=useRef<HTMLElement|null>(null),faceEl=useRef<HTMLDivElement>(null);
  const later=(fn:()=>void,ms:number)=>{const t=setTimeout(()=>{timers.current=timers.current.filter(x=>x!==t);fn();},ms);timers.current.push(t);};
- const fresh=useStorePreviews(open&&!book&&!gearCache,undefined,true);if(!gearCache&&Object.keys(fresh).length)gearCache=fresh;const gear=gearCache??fresh;
- const costumes=useCostumePreviews(open&&!book,value);
+ const fresh=useStorePreviews(open&&!book&&!gearCache,undefined,true,comicOn());if(!gearCache&&Object.keys(fresh).length)gearCache=fresh;const gear=gearCache??fresh;
+ const costumes=useCostumePreviews(open&&!book,value,comicOn());
  const owned=useMemo(()=>new Set(vending.owned),[vending.owned]);
  const isOwned=(id:string)=>id==='costume:none'||['ball','scooter','bike','moped','jetpack'].some(k=>id===`${k}:classic`)||owned.has(id);
  const page=pages[Math.min(pageIndex,pages.length-1)]??[];

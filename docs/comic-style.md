@@ -859,3 +859,29 @@ the west portal and the overhead wire (`railComic.ts` / `trainWorld.ts`). Checks
 5. Check the island-wide systems in the new frame (sand, shadows, ink, palms, people) at Sunset and Day, then shoot the "after".
 6. Cost: `PRESENT=1 R=16 SPOTS=<place> node comic-look/scripts/gpusplit.cjs` (alternating A/B in one browser, canvas resolve counted;
    heat-ab.cjs left the current look's canvas MSAA resolve out of the timed span) at the place, with the load under ~4.
+
+### Vending machines and island gashapon machines (`lib/graphics/vendingComic.ts`, Nov 29 2026)
+Everything below runs only under the look (`tests/comic-vending.cjs` builds every machine with the look off and on and compares).
+- **Cabinet** (`comicCabinetExtras`): appended to the machine's ONE merged mesh after the shipped parts (same material, same draw; the
+  close-up's cut ranges, the pick box and the collider are the shipped ones: `pinShippedBox`). Canopy lip with a lit strip, kick
+  plate with rivets, feet, and on each side a panel frame, vents, rivets and a football decal (flat details are single quads).
+  Free-standing machines carry a lit header sign in one of three shapes (`vendingHeaderShape`: board / arch / crown, by data);
+  shop-front, stadium and drink machines keep a low top. Colourway = the machine's own `color` / `light` / `ink`.
+  420 -> 732-835 triangles a machine.
+- **Unlit parts** (sign, lit strips, the close-up's back panel and spots) sample a white swatch of the machine atlas (`VC_ATLAS.glow`):
+  the machine material already shows printed texels unlit and brightens them at night, so they need no light and no second material.
+- **Soft pool**: `vendingGlowSpots()` feeds `COMIC_GLOW_SPOTS` (the island's one instanced pool draw; Sunset / Night).
+- **Inside** (`comicBayExtras`, built only while a machine is open): back panel in two flat warm tones, a spot of light per bay, lit
+  strips under the header and each shelf, a stand under each product; the glass is two diagonal bands with a hard edge.
+- **Painted face**: the canvas painters in `vendingMachines.ts` branch on `vendingComic()` with the `VC` palette (price cards,
+  flip-sign header, retro display, coin plate, tray flap); the in-use HTML face mirrors it in `VendingFace.module.css` under
+  `.face[data-look=comic]` (every comic rule is scoped to it; no rect of a hit area changes). Text is DOM / canvas print drawn over
+  the picture, so the ink pass never touches it.
+- **Items**: gear and animal costumes are snapshotted through the look's own shader chunks, day light and tone curve
+  (`comicPreview`: the chunk swap around one render, no ink pass so the cut-out keeps its alpha), then inked by the face (a hard
+  `drop-shadow` outline). Balls keep their baked picture and get a painted shade band, a hard highlight and an ink line clipped to
+  the ball (`comicBallOnCell`: a wash, never a repaint). Books and packs get a band, a highlight and an ink line in
+  `drawVendingProduct`. Only the vending machine passes `comic` to the preview hooks: the backpack and wardrobe keep theirs.
+- **Gashapon** (`gashaponMesh.ts` `comic`): a two-patch highlight on the dome, a small hard highlight on the front capsules, a crank
+  with a dark backing ring, hub bolt and counterweight; a small pool at Sunset / Night (`gashaponWorld.ts`). All in the town's
+  paint batches (no new draw); the live copy and the arcade room's two machines build from the same pieces.

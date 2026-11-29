@@ -7,6 +7,7 @@ import {ISLAND_LIGHT_PRESETS,ISLAND_SUN_POSITION} from '@/lib/graphics/islandLig
 import {DEFAULT_CUSTOMIZATION} from '@/lib/town/customization';
 import {STORE_ITEMS,type StoreItem} from '@/lib/town/store';
 import {ballPictureUrl,ballPictureUrlNow,vendingBallPicture} from '@/lib/graphics/vendingProductArt';
+import {comicPreview,VENDING_COMIC_STATS} from '@/lib/graphics/vendingComic';
 /**
  * Ball framing (user, Sep 30 2026: "fix the perspective of the balls" / "the balls need to be the same as the real balls"):
  * a near-front camera 12° above the ball, looking from the island camera's side, the ball turned so one of the walking ball's six
@@ -26,7 +27,8 @@ export const BALL_VIEW_BY_STYLE:Partial<Record<string,{view:[number,number,numbe
  *  for by id (`onlyItem`) or by the bake script (`window.__fi2BakeBallPictures`), and the rest render over idle time, a few per
  *  slice (requestIdleCallback; Safari: a 400 ms timeout, then short timer slices). The map is still published once, complete,
  *  so callers that cache the first non-empty result (VendingMachine, Backpack) keep every picture. */
-export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=false){
+/** `comic` (the vending machine under `?look=comic` only): the gear is drawn through the look's shading path (vendingComic.comicPreview). */
+export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=false,comic=false){
  const [previews,setPreviews]=useState<Record<string,string>>({});
  useEffect(()=>{
   if(!open)return;
@@ -51,6 +53,7 @@ export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=fals
    const hemi=new T.HemisphereLight('#ffebc6','#71817a',2.5);scene.add(hemi);const sun=new T.DirectionalLight('#ffdcac',3);sun.position.set(-3,5,4);scene.add(sun);
    // Balls: the island's daytime lights and sun direction, a near-front camera 12° up from the island camera's side.
    const D=ISLAND_LIGHT_PRESETS.day,ballHemi=new T.HemisphereLight(D.upper,D.lower,D.hemi),ballSun=new T.DirectionalLight(D.sun,D.direct);ballSun.position.set(...ISLAND_SUN_POSITION).normalize().multiplyScalar(10);scene.add(ballHemi,ballSun);
+   const cp=comic?comicPreview(r,scene):null;
    const toCamera=new T.Vector3(16,0,33).normalize(),elevation=T.MathUtils.degToRad(12);toCamera.set(toCamera.x*Math.cos(elevation),Math.sin(elevation),toCamera.z*Math.cos(elevation));
    const ballCamera=new T.PerspectiveCamera(18,340/220,.1,40),ballCentre=new T.Vector3(0,.6,0);ballCamera.position.copy(ballCentre).addScaledVector(toCamera,9.2);ballCamera.lookAt(ballCentre.x,ballCentre.y+.1,ballCentre.z);
    const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;{const g=shadowCanvas.getContext('2d')!,rg=g.createRadialGradient(32,32,0,32,32,32);rg.addColorStop(0,'rgba(24,40,48,.42)');rg.addColorStop(.55,'rgba(24,40,48,.2)');rg.addColorStop(1,'rgba(24,40,48,0)');g.fillStyle=rg;g.fillRect(0,0,64,64);}
@@ -70,8 +73,8 @@ export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=fals
    snap=item=>{
     const value={...DEFAULT_CUSTOMIZATION,[item.category]:item.option.id};v.setCustomization(value);v.update(item.mode,0,0,-.3,0,0);ball.visible=item.category==='ball';
     if(ball.visible){ballAppearance.setStyle(value.ball);ball.quaternion.copy(orient(BALL_VIEW_BY_STYLE[value.ball]??BALL_VIEW));}
-    hemi.visible=sun.visible=!ball.visible;ballHemi.visible=ballSun.visible=shadow.visible=ball.visible;
-    const tall=['helicopter','ironman'].includes(item.option.id),wide=item.option.id==='mini-plane';camera.position.set(wide?4.6:3,tall?2.65:wide?3:2.2,tall?4.4:wide?5.2:3.5);camera.lookAt(0,tall?1.15:.72,0);r.render(scene,ball.visible?ballCamera:camera);
+    hemi.visible=sun.visible=!ball.visible&&!cp;if(cp)cp.hemi.visible=cp.sun.visible=!ball.visible;ballHemi.visible=ballSun.visible=shadow.visible=ball.visible;
+    const tall=['helicopter','ironman'].includes(item.option.id),wide=item.option.id==='mini-plane';camera.position.set(wide?4.6:3,tall?2.65:wide?3:2.2,tall?4.4:wide?5.2:3.5);camera.lookAt(0,tall?1.15:.72,0);if(cp&&!ball.visible){if(cp.render(camera))VENDING_COMIC_STATS.previews++;}else r.render(scene,ball.visible?ballCamera:camera);
     if(item.category!=='ball'&&source&&target&&read&&paint){
      read.clearRect(0,0,340,220);read.drawImage(r.domElement,0,0);
      const pixels=read.getImageData(0,0,340,220).data;let left=340,right=-1,top=220,bottom=-1;
@@ -97,7 +100,7 @@ export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=fals
   };
   schedule(true);
   return()=>{cancelled=true;if(idleId!==undefined)w.cancelIdleCallback?.(idleId);if(timer!==undefined)clearTimeout(timer);dispose();};
- },[open,onlyItem,shelfFraming]);
+ },[open,onlyItem,shelfFraming,comic]);
  return previews;
 }
 export function StorePreview({item,src}:{item:StoreItem;src?:string}){return src?<img src={src} width={340} height={220} alt={`${item.option.label} ${item.category==='jetpack'?'flight equipment':item.category}`} draggable={false}/>:<span role="img" aria-label={`${item.option.label} ${item.category}`} style={{color:item.option.color,fontSize:64}}>{item.category==='ball'?'⚽':item.category==='bike'?'🚲':item.category==='scooter'?'🛴':item.category==='moped'?'🛵':'✦'}</span>;}
