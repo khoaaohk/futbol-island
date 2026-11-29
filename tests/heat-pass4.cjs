@@ -20,7 +20,7 @@ function load(file,globals={}){const m={exports:{}};vm.runInNewContext(ts.transp
 assert.match(fs.readFileSync('lib/town/islandWarm.ts','utf8'),/const quality=graphicsQuality\(\);antialias=quality\.antialias;\s*try\{renderer=new T\.WebGLRenderer\(\{antialias,powerPreference:'default'\}\)/);
  assert.match(town,/sun\.shadow\.mapSize\.set\(quality\.shadowSize,quality\.sha/,'sun shadow size from quality');
  assert.match(town,/sun\.shadow\.normalBias=\.12\*2048\/quality\.shadowSize;/,'normal bias scales with the texel (no acne on 1024² roofs)');
- assert.match(town,/governed:quality\.phone\}\)/,'the governor keys on phone detection, not MotionResolution.enabled (off on phones now)');}
+ assert.match(town,/governed:quality\.phone[,}]/,'the governor keys on phone detection, not MotionResolution.enabled (off on phones now)');}
 // 2. The tier adapter never raises a phone's 1024² shadow map back to 2048² at tier 0.
 {const H=load('lib/graphics/heatTier.ts',{localStorage:{getItem:()=>null,setItem(){},removeItem(){}}});
  const {createIslandHeat}=load('lib/graphics/islandHeat.ts');
