@@ -104,10 +104,26 @@ blue with a pale rim `#8f9de0`. Ink `#231a2e`. Lamp light `#ffc470` core to neut
 ## Per-tier fallbacks
 | Tier | What changes |
 |---|---|
-| 0 to 1 (cool) | Full look. Phones: pixel ratio 1.5, 1024² shadows, 2x MSAA in the scene target, ink pass on. |
+| 0 to 1 (cool) | Full look. Phones (Nov 29 2026): pixel ratio 2.0 at tier 0 / 1.75 at tier 1 (see Sharp on phones), 1024² shadows with the 9-tap filter, no MSAA, ink pass + the smoother after it. |
 | 2+ / Battery saver | Ink pass and grain dropped (straight to the canvas; bands, wash, palette, sky and sea stay: same programs, no recompile). Cloud drift, sea sparkle and wind stop. |
 | 3 to 4 | As the shipped look's low tiers (no ground tile read, sea detail off: bands and foam only). |
 | Reduced motion | No drift, sparkle or wind; everything else unchanged. |
+
+## Sharp on phones (owner, Nov 29 2026: "it doesn't feel as sharp and clear as desktop")
+- **Ink smoother after the ink** (`&aa=post`, the phone default): the composite (ink, haze, grain) writes to one RGBA8 target and a
+  small pass (`COMIC_POST_FRAG`: 5 reads, 9 on edge pixels) smooths the finished picture on its way to the canvas, so the ink lines
+  are smoothed too. The old order (smoother inside the composite, before the ink) is `&aa=ink`; MSAA is `&aa=msaa` (it smooths the
+  colour edges only, the ink stays stair-stepped on top: not needed on phones). Desktop keeps MSAA.
+- **Shadow edge**: the comic shadow lookup is a 9-tap quadratic B-spline (`shadowKernel.ts`), so the half-coverage cut is a smooth
+  curve instead of texel notches at the same map size. `&shsoft=0` = the old 4-tap filter.
+- **Resolution ladder** (comic look, phones and tablets; `quality.ts` `COMIC_PHONE_SHARP`): the heat governor's tier picks the
+  sharp ratio: tier 0 **2.0**, tier 1 1.75, tier 2 1.5, tiers 3-4 1.25. While the view moves: one notch (0.25) below, never under
+  1.25; back to sharp after 0.5 s still. At rest (also the 8 s idle rest) it stays sharp. Never above the screen's own ratio.
+  Raising the top to 2.25 = change `COMIC_PHONE_SHARP` only, after a real-phone heat check.
+- **Owner's tuning switches** (work on the live site, add to the URL):
+  - `&res=1.5` / `&res=1.75` / `&res=2` / `&res=2.25` (any 1 to 3): one fixed render ratio, no moving / rest / heat steps.
+  - `&shadow=512|1024|1536|2048`: the sun's shadow-map size, held at every heat tier.
+  - `&aa=post|ink|msaa`, `&shsoft=0`: the A/B switches above. `&heat=1` shows the tier and the ratio on screen.
 
 ## The dressed-place recipe (the café is the bar: owner Nov 27, "that's the level of details we need to have everywhere")
 Reference build: `lib/town/seasideCafeComic.ts` (placement, lettering) on top of `lib/town/comicProps.ts` (the kit library). Comic look only:
