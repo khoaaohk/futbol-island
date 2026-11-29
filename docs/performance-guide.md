@@ -1,5 +1,12 @@
 # Performance reference for future Futbol Island updates
 
+## Comic look: static shadow reuse while moving + far townsfolk out of the shadow pass (Nov 29 2026, branch `comic-shadowcache`, local, not deployed, no phone test)
+
+Full write-up: `.claude/worktrees/_recovery-nov20/comic-look/audit/SHADOW-CACHE-NOV29.md`. Comic look only (`comicTrim`); the shipped look keeps the desktop at-rest `staticShadowCache.ts`.
+- **Saving 1** (`lib/graphics/scrollingShadowCache.ts`, `&dev_trim_cache=0` off): the static scenery's depth is drawn once into a cache map (the sun box + 25 % padding each side; 1024 map -> 1536², ~18 MB); each frame a full-map quad drawn as a caster inside the shadow pass copies the texels under the box (texelFetch + gl_FragDepth, LESS-EQUAL) and only dynamic casters draw. Texel-exact because the fit only translates by whole texels between resizes; absolute depth range with the bias rescaled to the same metres. Rebuilt in the same pass on box / sun / scenery set / depth range / padding / static list changes; skipped inside the Summit bore. Shadows still every frame, nothing distance-hidden, no lag. Shadow-pass triangles -32..-67 %; Mac GPU timer neutral (-0.4..+0.4 ms): a real-phone A/B decides. A framebuffer blit version cost +0.3-0.5 ms (as the Sep 14 rejection) and was replaced.
+- **Saving 2** (`npcShadowBatch.ts` `farCast`, `&dev_trim_farcast=0` off): townsfolk > 35 m from the camera clear their own parts' `castShadow` for the pass only (no shared geometry / material / bean hook state; `tests/comic-heat-trim.cjs`). Visible: far townsfolk shadows. Its big GPU drops (palm -3.2, cafe -5.3 ms back-to-back) are the instanced townsfolk shadow batch not running; the batch itself costs ~3-5 ms in back-to-back renders (= the whole shadow pass at those places), probably its per-pass row-texture re-uploads: the next lever to check on a phone.
+- Tests: `comic-heat-trim` (extended), comic-inert, shadow-visibility, static-shadow-batches, view-gate, shadow-fit, shadow-view-fit, shadow-coverage, comic-shadow-skip, heat-tiers, heat-render, boost-render-work; tsc.
+
 ## Tunnel ride + track + train bump, lamps, far plug, sign landings (Nov 27 2026, branch `tunnel-ride-track`, local, not deployed, no phone test)
 - Walk / ride step in the bore (`lib/town/tunnelWalk.ts`): the same stepPlayer call as before with no obstacles, a lateral clamp and an
   eased floor height (floorAt: a few compares). No allocation. Rides use rideSurfacePose with a floor sampler (two samples per wheel).
