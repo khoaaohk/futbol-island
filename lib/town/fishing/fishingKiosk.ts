@@ -69,6 +69,7 @@ export function stallColliders(s:SpotLike&{id:string}){
 }
 
 export type KioskVariant={id:string;type:StallType;yaw:number;palette:number;emblem:number;board:number;
+ /** A repaint of the palette's five slots (the comic look's kit colours, lib/graphics/comicFishing.ts comicKioskPaint); none = shipped. */paint?:readonly string[];
  /** Everything above as one string: two posts with the same signature would look the same. */
  signature:string};
 /** Triangle budget per post (the old identical post was ≈ 240 triangles; the Oct 26 variants ≈ 600). */
@@ -127,7 +128,7 @@ export function kioskPlan(v:KioskVariant):KioskPart[]{
  const box=(c:string,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0)=>add('box',c,mat(x,y,z,rx,ry,rz,w,h,d));
  /** A cylinder / cone of radius r and height h centred at (x, y, z). */
  const cyl=(k:Prim,c:string,x:number,y:number,z:number,r:number,h:number,rx=0,ry=0,rz=0)=>add(k,c,mat(x,y,z,rx,ry,rz,r,h,r));
- const P=PALETTES[v.type][v.palette],emblem=EMBLEM[v.emblem],board=BOARD[v.board];
+ const P=v.paint??PALETTES[v.type][v.palette],emblem=EMBLEM[v.emblem],board=BOARD[v.board];
  const fish=(x:number,y:number,z:number,ry:number,col:string,s=1)=>{add('ico',col,mat(x,y,z,0,ry,0,.11*s,.045*s,.04*s));add('cone3',col,mat(x+Math.cos(ry)*.13*s,y,z-Math.sin(ry)*.13*s,0,ry,-Math.PI/2,.05*s,.08*s,.02*s));};
  /** The shared cue: the cream fish sign (teal rim, fish emblem with tail and eye), facing +z, centred at (x, y, z). */
  const sign=(x:number,y:number,z:number,s=1)=>{tag='sign';

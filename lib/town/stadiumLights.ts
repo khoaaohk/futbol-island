@@ -12,6 +12,7 @@
 //  - The light the lamps throw on the stadium itself (pools on the seats under the roofs, the beam hits at the pitch edge, the
 //    scalloped uplight washes up the outer walls) is a term in the stadium paint's night patch (stadiumNight.ts): 0 draws.
 // Nothing per frame: the night factor and the roof fade are uniform writes made only when they change.
+import {comicOn} from '../graphics/comicLook';
 import {STADIUM_BASE as BASE,STADIUM_BASE,nearWestWall} from './westElevation';
 import {groundLift} from './elevation';
 import * as T from 'three';
@@ -72,6 +73,10 @@ export function stadiumLampPosts(c:Clearance){
  return kept;
 }
 
+/** Comic look (owner shot 285, Nov 28): the bollard and wall-fixture pools lay 3 cm over the apron (y -0.05 on paving at -0.08), inside the depth buffer's step from the play camera: they z-fought into flickering stripes. Lifted, and the glow sheet takes a polygon offset. */
+export const POOL_COMIC_LIFT=.06;
+/** Comic look: the bollard / fixture pools' size, strength and tint (see `pool` below). */
+export const POOL_COMIC={wide:2.3,gain:.8,tint:[1,.6,.27]} as const;
 const DARK='#384443',FIXTURE='#2b3634',LENS='#ffe8ae',APRON_Y=-.08;
 type Part=T.BufferGeometry;
 const tag=(g:T.BufferGeometry,colour:string,glow:number):Part=>{const n=g.getAttribute('position').count,c=new T.Color(colour),col=new Float32Array(n*3);
@@ -84,7 +89,7 @@ export const noGlow=(g:T.BufferGeometry)=>{g.setAttribute('aGlow',new T.BufferAt
 
 /** The beams' glow material: additive, unlit, night-scaled; uRoofFade (west, east roof opacity) fades the roof beams and haze. */
 function glowMaterial(){
- return new T.ShaderMaterial({name:'stadium-night-glow',transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,fog:true,
+ return new T.ShaderMaterial({name:'stadium-night-glow',polygonOffset:comicOn(),polygonOffsetFactor:-2,polygonOffsetUnits:-24,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,fog:true,
   uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{uNight:{value:0},uRoofFade:{value:new T.Vector2(1,1)}}]),
   vertexShader:`#include <common>
 #include <fog_pars_vertex>
@@ -128,14 +133,17 @@ export function buildStadiumLights(t:StadiumLightsTools){
  const P=puffLevel();
  const lampBox=(w:number,h:number,d:number,colour:string,x:number,y:number,z:number,lit=0)=>{const g=P>0&&h>.05?new SoftBoxGeometry(w,h,d,{puff:P,seg:0,openBottom:true}):new T.BoxGeometry(w,h,d);/* thin lenses stay flat */g.translate(x,y+groundLift(x,z),z);push(tag(g,colour,lit));};
  const lampCyl=(r:number,h:number,colour:string,x:number,y:number,z:number,lit=0)=>{const g=P>0&&h<.1?roundCyl(r,r,h,8,undefined,true):new T.CylinderGeometry(r,r,h,8);/* the bollard's cap rolls round */g.translate(x,y+groundLift(x,z),z);push(tag(g,colour,lit));};
- const W=STADIUM_NIGHT_LIGHTS.warm;
+ const WARM=STADIUM_NIGHT_LIGHTS.warm;
  /** A glow quad: corners (bl, br, tr, tl) with v=1 along the top edge (tl-tr) — the bright end of a gradient. */
- const quad=(c:readonly T.Vector3[],strength:number,soft:number,mode:0|1,roof:0|1|2)=>{const o=glow.pos.length/3;
+ const quad=(c:readonly T.Vector3[],strength:number,soft:number,mode:0|1,roof:0|1|2,W:readonly number[]=WARM)=>{const o=glow.pos.length/3;
   for(const v of c)glow.pos.push(v.x,v.y,v.z);glow.uv.push(0,0,1,0,1,1,0,1);
   for(let i=0;i<4;i++){glow.tint.push(W[0]*strength,W[1]*strength,W[2]*strength);glow.shape.push(soft,mode,roof);}
   glow.idx.push(o,o+1,o+2,o,o+2,o+3);};
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
- const pool=(x:number,z:number,r:number,y0:number,strength:number)=>{const y=y0+groundLift(x,z);quad([V(x-r,y,z+r),V(x+r,y,z+r),V(x+r,y,z-r),V(x-r,y,z-r)],strength,0,1,2);};
+ // Comic look (lighting 2, Nov 28 2026): the bollard / wall-fixture pools were small pale discs (1.3 to 1.5 m, near white on the paving);
+ // now the island's lamp language: POOL_COMIC.wide x wider, POOL_COMIC.gain of the strength, a deep amber that adds up to warm cream
+ // on the paving (the same reason as world.ts's comic pool). Same quads in the same sheet: no draw, no texture.
+ const pool=(x:number,z:number,r:number,y0:number,strength:number)=>{const comic=comicOn(),y=y0+groundLift(x,z)+(comic?POOL_COMIC_LIFT:0);if(comic){r*=POOL_COMIC.wide;strength*=POOL_COMIC.gain;}quad([V(x-r,y,z+r),V(x+r,y,z+r),V(x+r,y,z-r),V(x-r,y,z-r)],strength,0,1,2,comic?POOL_COMIC.tint:WARM);};
  const stats={posts:0,fixtures:0,bollards:0,beams:0,colliders:0};
  // Kick reactions (kick audit, Nov 13 2026; lib/graphics/propReactions.ts): each post / bollard / fixture's vertex run in the one
  // merged lamp mesh (mergeGeometries keeps the parts' order), so world.ts can make a PropSpec of it. Build-time only.

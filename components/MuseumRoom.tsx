@@ -18,6 +18,7 @@ import {useGraduations} from '@/lib/endgame/graduationStore';
 import {certificateIds,type CertificateId} from '@/lib/endgame/certificate';
 import {useMuseumCounts} from '@/lib/museum/useMuseumCounts';
 import {refreshMuseumDeparture,MUSEUM_RETURN_URL} from '@/lib/museum/museumDoors';
+import {withComicQuery} from '@/lib/graphics/comicRoomLook';
 import {museumSfx,museumClickTarget,unlockMuseumAudio,createMuseumAmbience,MUSEUM_UNLOCK_EVENTS,type MuseumAmbience} from '@/lib/museum/museumSound';
 import {konbiniAudioContext} from '@/lib/konbini/konbiniSound';
 import type {MuseumScene,MuseumZoomView} from '@/lib/museum/museumScene';
@@ -121,7 +122,7 @@ function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boole
 
  // Done exits straight away (door slide, then the island), no walk to the door first (user, Oct 10 2026).
  const leave=()=>{if(leavingRef.current)return;leavingRef.current=true;ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);setWalkingOut(true);setGuideOpen(false);setCert(null);room.current?.clearInput();refreshMuseumDeparture();setLeaving(true);
-  setTimeout(()=>window.location.assign(MUSEUM_RETURN_URL),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
+  setTimeout(()=>window.location.assign(withComicQuery(MUSEUM_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
  /** Look at a spot: zoom onto a case or wall; the guide opens their panel. */
  const look=(p:MuseumPoi|string)=>{const id=typeof p==='string'?p:p.id;if(id==='guide'){room.current?.greet();setGuideOpen(true);return;}if(id==='wc-balls'){setBalls('');return;}room.current?.zoomTo(id);};
  useEffect(()=>{if(!canvas.current)return;let canceled=false;const node=canvas.current;

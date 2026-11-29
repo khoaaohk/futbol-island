@@ -50,22 +50,31 @@ export const bandAt=(along:number,bandLength:number)=>((Math.floor(along/bandLen
  * touchline). The bands stop at the white lines: the run-off outside them is one plain light shade (user, Oct 9 2026). The
  * underside is left out (it rests on the island and is never seen).
  */
-export function stripedSlabGeometry(width:number,height:number,length:number,plan:StripePlan,pitchWidth=width,pitchLength=length){
+/** Comic look (`?look=comic`, Nov 28 2026): worn goalmouths, in the same vertex colours (nothing per pixel, no new draw): the top face
+ *  gets a few more cuts in front of each goal and the cells there take a dry, trodden tint in two flat steps (painted patches, not a
+ *  gradient), with a ragged outline from a per-cell hash. `depth` m out from the goal line, `tint` = full wear multiplier (linear). */
+export const GOAL_WEAR={depth:5.2,side:.8,tint:[1.34,1.1,.72],steps:[.38,1]} as const;
+const wearHash=(i:number,j:number)=>{const v=Math.sin(i*12.9898+j*78.233)*43758.5453;return v-Math.floor(v);};
+export function stripedSlabGeometry(width:number,height:number,length:number,plan:StripePlan,pitchWidth=width,pitchLength=length,wear?:{goalWidth:number}){
  const pos:number[]=[],nor:number[]=[],col:number[]=[],idx:number[]=[];
- const quad=(a:number[],b:number[],c:number[],d:number[],n:number[],k:number)=>{const i=pos.length/3;pos.push(...a,...b,...c,...d);for(let j=0;j<4;j++){nor.push(...n);col.push(k,k,k);}idx.push(i,i+1,i+2,i,i+2,i+3);};
+ const quad=(a:number[],b:number[],c:number[],d:number[],n:number[],k:number,t?:readonly number[])=>{const i=pos.length/3;pos.push(...a,...b,...c,...d);for(let j=0;j<4;j++){nor.push(...n);if(t)col.push(k*t[0],k*t[1],k*t[2]);else col.push(k,k,k);}idx.push(i,i+1,i+2,i,i+2,i+3);};
  const hx=width/2,hy=height/2,hz=length/2,b=plan.bandLength;
  // Band edges along z: every multiple of the band length from halfway, clipped to the slab.
  const px=pitchWidth/2,pz=pitchLength/2,uniq=(a:number[])=>[...new Set(a.map(v=>+v.toFixed(5)))].sort((m,n)=>m-n);
  const zs:number[]=[-hz,-pz,pz,hz];for(let k=Math.ceil(-pz/b+1e-6);k*b<pz-1e-6;k++)zs.push(k*b);
  const lane=plan.lanes?pitchWidth/plan.lanes:0,xs:number[]=[-hx,-px,px,hx];
  if(lane){for(let k=1;k<plan.lanes;k++)xs.push(-px+k*lane);}
+ const W=GOAL_WEAR,gw=wear?wear.goalWidth*W.side:0;
+ if(wear){for(const d of [.7,1.5,2.4,3.3,4.2,W.depth])if(d<pz-.5)zs.push(pz-d,d-pz);for(const u of [.22,.45,.68,.86,1])if(gw*u<px-.5)xs.push(gw*u,-gw*u);xs.push(0);}
  const Z=uniq(zs.filter(z=>z>=-hz-1e-6&&z<=hz+1e-6)),X=uniq(xs.filter(x=>x>=-hx-1e-6&&x<=hx+1e-6));
  for(let i=0;i<Z.length-1;i++){const z0=Z[i],z1=Z[i+1],zm=(z0+z1)/2;if(z1-z0<1e-6)continue;
   for(let j=0;j<X.length-1;j++){const x0=X[j],x1=X[j+1],xm=(x0+x1)/2;if(x1-x0<1e-6)continue;
    // Outside the white lines: the plain light shade. Inside: bands across, plus the fainter lengthwise pass where planned.
    const inside=Math.abs(zm)<pz&&Math.abs(xm)<px;
    const k=inside?(bandAt(zm,b)?STRIPE_LIGHT:STRIPE_DARK)*(lane?(bandAt(xm+px,lane)?CROSS_LIGHT:CROSS_DARK):1):STRIPE_LIGHT;
-   quad([x0,hy,z1],[x1,hy,z1],[x1,hy,z0],[x0,hy,z0],[0,1,0],k);}}
+   let tint:number[]|undefined;
+   if(wear&&inside){const ex=xm/gw,ez=(pz-Math.abs(zm))/W.depth,e=ex*ex+ez*ez+(wearHash(i,j)-.5)*.5;if(e<W.steps[1]){const a=e<W.steps[0]?1:.45;tint=W.tint.map(v=>1+(v-1)*a);}}
+   quad([x0,hy,z1],[x1,hy,z1],[x1,hy,z0],[x0,hy,z0],[0,1,0],k,tint);}}
  // Four plain sides (factor 1: the slab edge keeps the pitch's own colour).
  quad([-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz],[0,0,1],1);
  quad([hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz],[0,0,-1],1);

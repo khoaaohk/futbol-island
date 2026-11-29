@@ -627,7 +627,15 @@ const CLAY=/* glsl */`
  // Lift by the ambient's brightness in the part's own colour (kit colours stay true under warm or cool skies).
  vec3 ind=reflectedLight.indirectDiffuse;
  vec3 neutral=diffuseColor.rgb*(dot(ind,vec3(.3333))/max(dot(diffuseColor.rgb,vec3(.3333)),.03));
+ // Comic look (comicLook.ts defines COMIC_LIT in the light chunk; the shipped look never sees this branch): the people take the
+ // world's treatment. The light is already the world's three flat bands; here the soft fresnel fill (a gradient round every limb,
+ // which made the beans look pasted onto a flat-banded world: owner shots OURS-267 / 270) becomes one flat fill plus a crisp rim
+ // band on the lit side only. The ink outline is the look's own pass.
+ #ifdef COMIC_LIT
+ outgoingLight+=mix(ind,neutral,.75)*(.3+smoothstep(.4,.47,fres)*comicLit*.38+beanFaceMask*.35);
+ #else
  outgoingLight+=mix(ind,neutral,.75)*(.22+fres*.55+beanFaceMask*.35);
+ #endif
  // Keep half of each part's own hue under tinted light (a blue kit stays blue at sunset); shading is unchanged.
  float lo=dot(outgoingLight,vec3(.2126,.7152,.0722)),la=max(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)),.02);
  outgoingLight=mix(outgoingLight,diffuseColor.rgb*(lo/la),.5);

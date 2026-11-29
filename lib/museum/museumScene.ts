@@ -20,6 +20,10 @@ import {museumRoomHooks,type MuseumHookSource,type MuseumRoomLayer} from '../mul
 import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
+import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias} from '../graphics/comicRoomLook';
+import {dressMuseum,museumPrintSpec,museumDressCut,MUSEUM_COMIC_PAINT} from './museumComicDress';
+import {kitGeometry} from '../town/comicShopInterior';
+import {printGlowGeometry,roomDressMesh,paintGalleryPrint,GALLERY_PRINT,GALLERY_PRINT_W,GALLERY_PRINT_H} from '../town/comicGalleryInterior';
 import {museumWalls,MUSEUM_LIGHT,WALL_TONES,SKIRT_H,RIM_H,LIP,AO_WIDTH,faceAlbedo,toneFor,addCutaway,cutUniforms,updateCut,type WallSpec} from './museumWalls';
 
 /**
@@ -45,7 +49,7 @@ const MUSEUM_REMOTE_FPS=20;
 /** The party friend layer (lib/multiplayer/roomParty.ts createRoomParty via components/party/useRoomParty.ts; rooms Phase 2). The
  *  scene drives it through museumRoomHooks.frame(); with no layer (flag off, no party) none of the party code below runs. */
 export interface MuseumFriendLayer{update(dt:number,nowMs:number,camera:T.Camera,hideFriends?:boolean):boolean;readonly meRing:boolean;readonly shown?:number;debugFriends?():unknown[];pushOut(p:{x:number;z:number},r:number):boolean;nearestFriend(x:number,z:number,maxM:number):{x:number;z:number}|null;}
-const P={ground:'#f6f4ef',floor:'#dcd8cf',joint:'#cfcac0',wall:'#f7f5f0',reveal:'#cbc7be',plinth:'#fbfaf7',ink:'#1d1d1b',hair:'#d9d6cf',wood:'#e9e6df'};
+const P0={ground:'#f6f4ef',floor:'#dcd8cf',joint:'#cfcac0',wall:'#f7f5f0',reveal:'#cbc7be',plinth:'#fbfaf7',ink:'#1d1d1b',hair:'#d9d6cf',wood:'#e9e6df'};
 
 export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInput,callbacks:{
  onNear?:(poi:MuseumPoi|null)=>void;onPrompt?:(x:number,y:number,visible:boolean)=>void;onArrive?:(poi:MuseumPoi)=>void;onExit?:()=>void;
@@ -53,17 +57,22 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  /** The walk-through timeline: the case whose year tile you stand on (null when you step off). */
  onTimeline?:(id:string|null)=>void;}={}){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
+ const renderer=new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
  const pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
  renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
+ // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.
+ // The comic dressing (museumComicDress.ts): floors, dado, frames, cases, lamps, light by time of day. Null without the switch:
+ // the shipped gallery is then built exactly as before (every `comic` branch below is skipped).
+ const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicDress=comic?dressMuseum(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
+ const P=CL?{...P0,ground:CL.sky,floor:CP.tile,joint:CP.slab,plinth:CP.plinth,reveal:CP.plinthFoot,hair:'#d9c9a8'}:P0;if(CL)renderer.toneMappingExposure=CL.exposure;
  const scene=new T.Scene();scene.background=new T.Color(P.ground);
  const camera=new T.OrthographicCamera(-8,8,6,-6,.1,80);
  // Gallery light: an even, neutral white wash from above (no warm cast), one key from the front left for form.
- scene.add(new T.HemisphereLight(MUSEUM_LIGHT.sky,MUSEUM_LIGHT.ground,MUSEUM_LIGHT.hemi));const sun=new T.DirectionalLight(MUSEUM_LIGHT.sun,MUSEUM_LIGHT.sunIntensity);sun.position.set(...MUSEUM_LIGHT.sunPos);scene.add(sun);
+ scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight(MUSEUM_LIGHT.sky,MUSEUM_LIGHT.ground,MUSEUM_LIGHT.hemi));const sun=new T.DirectionalLight(CL?.sun??MUSEUM_LIGHT.sun,CL?.direct??MUSEUM_LIGHT.sunIntensity);sun.position.set(...MUSEUM_LIGHT.sunPos);scene.add(sun);
 
  // ---- Shared materials + atlas ---------------------------------------------------------------------------------------------
  const atlasCanvas=paintMuseumAtlas(document.createElement('canvas'),input.open);const atlas=new T.CanvasTexture(atlasCanvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
- const printMat=new T.MeshBasicMaterial({map:atlas,alphaTest:.4,side:T.DoubleSide});
+ const printMat=new T.MeshBasicMaterial({map:atlas,alphaTest:.4,side:T.DoubleSide});if(comic)printMat.toneMapped=false;// the exhibits' own labels and the timeline stay paper white and as readable as shipped (the look's curve greys an unlit white)
  const staticMat=new T.MeshLambertMaterial({vertexColors:true});
  const glassMat=new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.34,depthWrite:false});
  const boxes:T.BufferGeometry[]=[],glass:T.BufferGeometry[]=[],prints:T.BufferGeometry[]=[],shades:T.BufferGeometry[]=[],glows:T.BufferGeometry[]=[];
@@ -93,7 +102,8 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  // ---- Room shell: the main hall plus the west wing (four history galleries) through a wide opening (an L, like the building) --
  const W=ROOM.halfW,D=ROOM.halfD,H=ROOM.wallH,WX0=WING.x0,WX1=WING.x1,WZ1=WING.z1,WW=WX1-WX0,WCX=(WX0+WX1)/2,WCZ=(WZ1-D)/2,WD=WZ1+D;
  // Pale polished concrete, one plane each for hall and wing, with hairline joints on a 2 m grid.
- {const f=(w:number,d:number,x:number,z:number)=>{const g=new T.PlaneGeometry(w,d);g.rotateX(-Math.PI/2);add(g,x,.012,z,P.floor);};f(W*2,D*2,0,0);f(WW,WD,WCX,WCZ);
+ // (Comic look: the dressing lays its own floors, tiles in the hall and boards in the wing, so the concrete and its joints are skipped.)
+ if(!comic){const f=(w:number,d:number,x:number,z:number)=>{const g=new T.PlaneGeometry(w,d);g.rotateX(-Math.PI/2);add(g,x,.012,z,P.floor);};f(W*2,D*2,0,0);f(WW,WD,WCX,WCZ);
   const joint=(w:number,d:number,x:number,z:number)=>{const g=new T.PlaneGeometry(w,d);g.rotateX(-Math.PI/2);add(g,x,.014,z,P.joint);};
   for(let xx=-W+2;xx<W;xx+=2)joint(.018,D*2,xx,0);for(let zz=-D+2;zz<D;zz+=2)joint(W*2,.018,0,zz);
   for(let xx=WX0+1.5;xx<WX1;xx+=2)joint(.018,WD,xx,WCZ);for(let zz=-D+2;zz<WZ1;zz+=2)joint(WW,.018,WCX,zz);}
@@ -116,7 +126,15 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   for(let i=0;i<p.count;i++)uv.setXY(i,.5,(alongX?p.getZ(i):p.getX(i))*sign>0?1:.5);
   g.translate(alongX?mid:face+sign*AO_WIDTH/2,.015,alongX?face+sign*AO_WIDTH/2:mid);shades.push(g);}
  // (The wing's low partition, Oct 14 2026: Firsts behind it, Rules & tactics in front, is in museumWalls() with the rest.)
- for(const s of museumWalls()){const top=s.y0+s.h;
+ // Comic look: plain paints (the look's bands shade them: no baked tones), a dark cut top like the island's dollhouse walls, wood
+ // partitions, and the wing's west wall (the one nearest the camera) cut down to a sill so it no longer hides the wing.
+ const plain=(g:T.BufferGeometry,hex:string)=>{color.set(hex);const c=g.attributes.color as T.BufferAttribute;for(let i=0;i<c.count;i++)c.setXYZ(i,color.r,color.g,color.b);};
+ for(const s of museumWalls()){if(comic&&s.id==='wing-west')s.h=.5;const top=s.y0+s.h;
+  if(comic){const low=s.id.includes('partition'),sill=s.id.startsWith('sill')||s.id==='wing-west';
+   wallBox(s.w,s.h,s.d,s.x,s.y0+s.h/2,s.z,()=>'#ffffff');plain(boxes[boxes.length-1],low?CP.partition:sill?CP.sill:CP.wall);
+   wallBox(s.w+LIP*2,.05,s.d+LIP*2,s.x,top-.023,s.z,()=>'#ffffff');plain(boxes[boxes.length-1],low?CP.partitionCap:CP.cap);
+   if(s.skirt){wallBox(s.w+LIP*2,.12,s.d+LIP*2,s.x,s.y0+.06,s.z,()=>'#ffffff');plain(boxes[boxes.length-1],CP.skirt);}
+   for(const a of s.ao)aoBand(s,a);continue;}
   wallBox(s.w,s.h,s.d,s.x,s.y0+s.h/2,s.z,n=>WALL_TONES[toneFor(n)]);
   wallBox(s.w+LIP*2,RIM_H,s.d+LIP*2,s.x,top-RIM_H/2+.002,s.z,n=>n.y>.5?WALL_TONES.cap:WALL_TONES.rim);
   if(s.skirt)wallBox(s.w+LIP*2,SKIRT_H,s.d+LIP*2,s.x,s.y0+SKIRT_H/2,s.z,()=>WALL_TONES.skirt);
@@ -139,7 +157,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  print(TIMELINE_RECT,TIMELINE.x,TIMELINE.y,TIMELINE.z,TIMELINE.w,TIMELINE.w*TIMELINE_RECT.h/TIMELINE_RECT.w);
  KIT_WALL.xs.forEach((x,i)=>print(KIT_RECTS[i],x,KIT_WALL.y,KIT_WALL.z,.8,.8));
  onWall=0;
- box(DESK.w,DESK.h,DESK.d,DESK.x,DESK.h/2,DESK.z,P.plinth);box(DESK.w-.06,.04,DESK.d-.06,DESK.x,.02,DESK.z,P.reveal);print(DESK_RECT,DESK.x,.7,DESK.z+DESK.d/2+.004,1.5,.43);
+ box(DESK.w,DESK.h,DESK.d,DESK.x,DESK.h/2,DESK.z,comic?CP.desk:P.plinth);box(DESK.w-.06,.04,DESK.d-.06,DESK.x,.02,DESK.z,P.reveal);print(DESK_RECT,DESK.x,.7,DESK.z+DESK.d/2+.004,1.5,.43);
  shade(DESK.x,.016,DESK.z+.08,DESK.w*.72,DESK.d*.9);
  // Island stamp book (Nov 24 2026): Ada's ink pad and the museum's rubber stamp on the desk (the stamp's own brown ink).
  {const sx=DESK.x+.5,sz=DESK.z+.12;box(.17,.03,.12,sx+.2,DESK.h+.015,sz,P.ink);box(.135,.008,.09,sx+.2,DESK.h+.033,sz,'#7a5a2e');
@@ -184,6 +202,11 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  // The cutaway (museumWalls.ts): walls and what hangs on them, in front of the player within a small ellipse round them, are
  // dithered away, so a wall between the camera and the player never hides or slices them. Two uniforms, set per rendered frame.
  const cut=cutUniforms();
+ // Comic dressing, lit props: merged into the SAME static mesh (no draw of its own); what hangs on the wing's east wall is cut
+ // away with that wall. Its glass joins the vitrine mesh; its colliders join the room's before any path is asked for.
+ const dressCut=(g:T.BufferGeometry)=>{const p=g.attributes.position as T.BufferAttribute,a=new Float32Array(p.count);for(let i=0;i<p.count;i+=3){const k=museumDressCut((p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,0,(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3);a[i]=a[i+1]=a[i+2]=k;}g.setAttribute('aCut',new T.BufferAttribute(a,1));return g;};
+ if(comicDress?.dress.body){const g=dressCut(kitGeometry(comicDress.dress.body));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));boxes.push(g);}
+ if(comicDress?.dress.glass)glass.push(comicDress.dress.glass.geometry);
  for(const g of boxes)if(!g.attributes.aCut)g.setAttribute('aCut',new T.BufferAttribute(new Float32Array(g.attributes.position.count),1));
  const wallMat=staticMat.clone();addCutaway(wallMat,cut);addCutaway(printMat,cut);
  const staticMesh=new T.Mesh(mergeGeometries(boxes,false)!,wallMat);staticMesh.name='museum-static';scene.add(staticMesh);
@@ -194,6 +217,15 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  const shadeCanvas=document.createElement('canvas');shadeCanvas.width=shadeCanvas.height=64;{const g=shadeCanvas.getContext('2d');if(g){const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.26)');gr.addColorStop(.45,'rgba(0,0,0,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);}}
  const shadeTex=new T.CanvasTexture(shadeCanvas);
  const shadeMesh=new T.Mesh(shades.length?mergeGeometries(shades,false)!:new T.BufferGeometry(),new T.MeshBasicMaterial({map:shadeTex,color:'#2a2722',transparent:true,depthWrite:false}));shadeMesh.name='museum-shadows';shadeMesh.renderOrder=1;scene.add(shadeMesh);
+ // Comic dressing, the rest: prints + glow in ONE draw on one 512 px atlas (the glow samples its white swatch), light pools in one
+ // additive draw. Nothing here animates: the room sleeps as before.
+ let galleryPrint:T.CanvasTexture|null=null,dressStats:{triangles:number;kits:number}|null=null;
+ if(comicDress){const d=comicDress.dress,addMesh=(g:T.BufferGeometry,mat:T.Material,name:string,order=0)=>{scene.add(roomDressMesh(g,mat,name,order));};
+  const pg=printGlowGeometry(d.prints,d.glow,GALLERY_PRINT_W,GALLERY_PRINT_H,GALLERY_PRINT.white);
+  if(pg){galleryPrint=new T.CanvasTexture(paintGalleryPrint(document.createElement('canvas'),museumPrintSpec()));galleryPrint.colorSpace=T.SRGBColorSpace;galleryPrint.anisotropy=2;
+   const pm=new T.MeshBasicMaterial({map:galleryPrint,vertexColors:true,alphaTest:.45,side:T.DoubleSide});addCutaway(pm,cut);addMesh(dressCut(pg),pm,'museum-dress-print');}
+  if(d.pool)addMesh(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'museum-dress-pools',1);
+  dressStats={triangles:d.triangles,kits:d.kits};}
  for(const g of [...boxes,...glass,...prints,...shades,...glows])g.dispose();
  staticMesh.matrixAutoUpdate=glassMesh.matrixAutoUpdate=printMesh.matrixAutoUpdate=shadeMesh.matrixAutoUpdate=false;staticMesh.updateMatrix();glassMesh.updateMatrix();printMesh.updateMatrix();shadeMesh.updateMatrix();
 
@@ -208,7 +240,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  const guideMotion:PlayerMotion={travelMode:'walk',facing:GUIDE.yaw,lookY:1.4,ready:.1};
 
  // ---- State ------------------------------------------------------------------------------------------------------------------
- const obstacles=museumObstacles(),pois=museumPois(),camYaw=-.36;
+ const obstacles=museumObstacles(),pois=museumPois(),camYaw=-.36;if(comicDress)obstacles.push(...comicDress.obstacles);
  const blocked=(px:number,pz:number,r=.3)=>museumBlocked(px,pz,obstacles,r);
  let x:number=ROOM.doorX,z=D+.2,vx=0,vz=0,yaw=Math.PI,time=0,frame=0,last=0,slot=0,disposed=false,covered=false,leaving=false,settle=1,draws=0,frames=0,greet=reduced?0:1.8,stride=0,steps=0;
  let leaveStarted=0,firstFrameSent=false,remoteOnly=false;const stuck=createStuckWatch(.5);
@@ -400,9 +432,9 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   debugPlace(px:number,pz:number,a:number){if(leaving)return;x=px;z=pz;yaw=a;vx=vz=0;target=null;route=[];arrivePoi=null;wake();},
   get state(){return {exhibits:{sculptures:[...exhibits.built]},x,z,yaw,zoom:zoomView(),zooming:!!zoom,near:near?.id??null,leaving,doorOpen,sleeping:frame===0,draws,frames,steps,spin:{turns:spinTurns,v:spinV,angle:telstar?.rotation.y??0},rain,
    render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},pixelRatio:renderer.getPixelRatio(),frameMs:frameMs(),stops:stops.map(s=>s.id),
-   remoteOnly,remoteFrames,party:friends?{shown:friends.shown??0,meRing:friends.meRing,friends:friends.debugFriends?.()??[]}:null,emote:emote?.kind??-1};},
+   comic:comic?{time:comicRoomTime(),pass:roomLook!.pass,dress:dressStats,placed:comicDress!.placed}:null,materials:(()=>{const m=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>m.add(x));});return m.size;})(),remoteOnly,remoteFrames,party:friends?{shown:friends.shown??0,meRing:friends.meRing,friends:friends.debugFriends?.()??[]}:null,emote:emote?.kind??-1};},
   dispose(){disposed=true;museumRoomHooks.detach(hookLayer);museumRoomHooks.unregister(hookSource);cancelAnimationFrame(frame);frame=0;friends=null;bubbles?.dispose();bubbles=null;observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);
-   pack?.dispose();player.dispose();guide.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});
+   roomLook?.dispose();galleryPrint?.dispose();pack?.dispose();player.dispose();guide.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});
    geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());doorGeo.dispose();atlas.dispose();shadeTex.dispose();renderer.dispose();renderer.forceContextLoss();},
  };
 }

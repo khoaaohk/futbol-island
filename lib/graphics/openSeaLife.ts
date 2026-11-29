@@ -71,7 +71,7 @@ export function createOpenSeaLife(scene:T.Scene,options:{phone?:boolean}={}){
   /** True for a ride friend drawn here (Town.tsx: the open-sea whale ride counter). */
   owns(f:RideFriend|null){return !!f&&ownIds.has(f.id);},
   setClearBed(b:Parameters<typeof whales[number]['setClearBed']>[0]){for(const w of whales)w.setClearBed(b);},
-  setFx(f:Parameters<typeof whales[number]['setFx']>[0]){for(const w of whales)w.setFx(f);},
+  setFx(f:Parameters<typeof whales[number]['setFx']>[0]&Parameters<typeof rays.setFx>[0]){for(const w of whales)w.setFx(f);rays.setFx(f);},
   dispose(){offTier();for(const w of whales)w.dispose();shared.dispose();humpShared.dispose();rays.dispose();zoneLife.dispose();}};
 }
 export type OpenSeaLife=ReturnType<typeof createOpenSeaLife>;

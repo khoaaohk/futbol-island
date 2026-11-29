@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 
 // Flying friends' jet plumes (Oct 23 2026): the local jetpack's blue downwash (jetExhaust.ts) for up to REMOTE_JET_MAX friends at once.
 // Heat: ONE instanced mesh (one draw call) and one fixed particle pool shared by every friend, a lower emission rate than the local
@@ -23,14 +24,15 @@ export interface RemoteJets {
 }
 
 export function createRemoteJets(): RemoteJets {
-  const geometry = new T.IcosahedronGeometry(1, 0), material = new T.MeshBasicMaterial({ color: '#ffffff' });
+  // Comic look: the local pack's inked puffs (jetExhaust.ts), camera facing, in the same lightened colours; the same one draw.
+  const fx = comicFx(), geometry: T.BufferGeometry = fx ? fxQuad('puff', 1.1) : new T.IcosahedronGeometry(1, 0), material = fx ? fxMaterial({ color: '#ffffff', billboard: true, name: 'comic-fx-remote-jet' }) : new T.MeshBasicMaterial({ color: '#ffffff' });
   const root = new T.InstancedMesh(geometry, material, REMOTE_JET_POOL);
   root.name = 'remote-jet-plumes'; root.frustumCulled = false; root.castShadow = false; root.receiveShadow = false; root.count = 0; root.visible = false;
   root.raycast = () => {}; root.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const p = { x: new Float32Array(REMOTE_JET_POOL), y: new Float32Array(REMOTE_JET_POOL), z: new Float32Array(REMOTE_JET_POOL), vx: new Float32Array(REMOTE_JET_POOL),
     vz: new Float32Array(REMOTE_JET_POOL), age: new Float32Array(REMOTE_JET_POOL).fill(1), life: new Float32Array(REMOTE_JET_POOL), size: new Float32Array(REMOTE_JET_POOL),
     drop: new Float32Array(REMOTE_JET_POOL), floor: new Float32Array(REMOTE_JET_POOL) };
-  const colors = COLORS.map((c) => new T.Color(c)), dummy = new T.Object3D();
+  const colors = COLORS.map((c) => new T.Color(c)), dummy = new T.Object3D(); if (fx) for (const c of colors) c.lerp(new T.Color('#ffffff'), .38);
   const em = Array.from({ length: REMOTE_JET_MAX }, () => ({ on: false, x: 0, y: 0, z: 0, yaw: 0, floor: 0, boost: false }));
   const credit = new Float32Array(32);
   const slotOf = new Int32Array(REMOTE_JET_MAX);

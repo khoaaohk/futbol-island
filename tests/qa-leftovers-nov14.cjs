@@ -56,6 +56,6 @@ ok('public viewing on a phone: the camera frames the big screen in and near the 
  assert.match(read('components/Town.tsx'),/const want=camera\.aspect<\.85&&rideRef\.current==='walk'&&!flying&&!lessonRef\.current&&!water\.inWater\?screenFrameWeight\(/);});
 ok('map: place and field names are drawn again above the V / F / J / gashapon marks (full map); the pond diver gets a pin',()=>{const m=read('components/IslandOverview.tsx');
  const top=m.indexOf('className="map-labels-top"'),jobs=m.indexOf('className="map-job-markers"'),gasha=m.indexOf('className="map-gashapon-markers"');assert.ok(top>jobs&&top>gasha,'after the marks');
- assert.match(m,/\{!localMap&&<g className="map-labels-top" aria-hidden="true" pointerEvents="none">/);assert.match(m,/>BEACH SOCCER<\/text>\n   <text x=\{HOSTEL\.x\}/);
+ assert.match(m,/\{!localMap&&<g className="map-labels-top" aria-hidden="true" pointerEvents="none">/);assert.match(m,/L\?\.labels\.filter\(l=>!l\.hidden\)\.map\(/);// Nov 28 2026 map restyle: every name is drawn once, in this top layer, from lib/town/mapLayout.ts (tests/map-layout.cjs)
  assert.match(read('components/Town.tsx'),/pondPin\.name='pond-diver-pin'/);});
 console.log(`qa-leftovers-nov14: ${n} groups passed`);

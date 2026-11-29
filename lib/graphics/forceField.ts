@@ -3,6 +3,7 @@
 // a fresnel rim with a slow pulse in the shader (uTime frozen with reduced motion = a static dome); per-instance alpha, shake
 // and impact ripple live in two small instanced attributes. Nothing is allocated per frame.
 import * as T from 'three';
+import { comicFx, fxKeepAlpha } from './comicFx';
 import { FIELD_CENTER_Y, FIELD_RADIUS } from '../town/forceFieldBounce';
 
 export const FIELD_GREEN = '#5fe39a';
@@ -36,6 +37,21 @@ void main(){
   gl_FragColor = vec4(uColor * (.55 + .9 * fres + vRipple), a);
 }`;
 
+// Comic look: no additive glow. The dome is a flat rim band in the field's green with an ink line on the silhouette, a band of
+// moving dashes inside it and a very light tint on the body; an impact is a hard white ripple. Same instanced draw, same attributes.
+const FRAG_COMIC = /* glsl */`
+uniform float uTime; uniform vec3 uColor;
+varying vec3 vN; varying vec3 vView; varying float vAlpha; varying float vRipple; varying float vBand;
+void main(){
+  float fres = pow(1. - abs(dot(normalize(vN), normalize(vView))), 2.2);
+  float pulse = .5 + .5 * sin(uTime * 1.8);
+  float rim = step(.46 - .05 * pulse, fres), ink = step(.84, fres), band = step(.2, fres) * (1. - rim);
+  float dash = step(.55, fract(vBand * .32 - uTime * .22)) * band, rip = step(.3, vRipple);
+  float a = min(1., .07 + rim * .82 + dash * .4 + rip * .85) * step(.04, vAlpha) * min(1., vAlpha * 1.6);
+  vec3 c = ink > .5 ? vec3(.0168, .0103, .0273) : mix(uColor, vec3(1.), max(rip * .7, dash * .35));
+  gl_FragColor = vec4(c, a);
+}`;
+
 export interface ForceFields {
   readonly mesh: T.InstancedMesh;
   begin(): void;
@@ -52,10 +68,12 @@ export function createForceFields(capacity: number): ForceFields {
   const field = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4), hit = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
   field.setUsage(T.DynamicDrawUsage); hit.setUsage(T.DynamicDrawUsage);
   geo.setAttribute('aField', field); geo.setAttribute('aHit', hit);
+  const fx = comicFx();
   const mat = new T.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
+    vertexShader: VERT, fragmentShader: fx ? FRAG_COMIC : FRAG, transparent: true, depthWrite: false, side: fx ? T.FrontSide : T.DoubleSide, blending: fx ? T.NormalBlending : T.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uColor: { value: new T.Color(FIELD_GREEN) } }, toneMapped: false,
   });
+  if (fx) fxKeepAlpha(mat);
   const mesh = new T.InstancedMesh(geo, mat, capacity);
   mesh.name = 'remote-force-fields'; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = false; mesh.count = 0; mesh.renderOrder = 3;
   mesh.raycast = () => {};

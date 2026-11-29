@@ -5,18 +5,20 @@
  */
 import {onLand} from './landmass';
 import type {LandableDeck} from './landableDecks';
-import {TRACK,TRACK_DS,TrackKind,TRAIN_STATIONS,TRAIN_CROSSINGS,STATION_HALF,STATION_PLATFORM_Y,SOUTH_BRIDGE,trackProfile,trackNearest,trackAt,leftNormal,inTunnelS,onSummitTrackS,wrapS,type TrackProfile,type TrainStation} from './trainTrack';
+import {TRACK,TRACK_DS,TrackKind,TRAIN_STATIONS,TRAIN_CROSSINGS,STATION_HALF,STATION_PLATFORM_Y,SOUTH_BRIDGE,SANDBAR_HUMP,inSandbarHumpS,trackProfile,trackNearest,trackAt,leftNormal,inTunnelS,onSummitTrackS,wrapS,type TrackProfile,type TrainStation} from './trainTrack';
 
 /** Trestle piers: one every PIER_STEP m of sea; each stands on two columns PIER_COLUMN_OFFSET m either side of the centre line. */
 export const PIER_STEP=8,PIER_COLUMN_OFFSET=1.1,PIER_COLUMN_HALF=.24;
 /** The first pier of each trestle stands FIRST_PIER m past the first sea row, just beyond the bridge head (Nov 23 2026: was 4 m). */
 export const FIRST_PIER=2;
+/** The Starfish Sandbar hump: no bent closer than this (m along the line) to the boardwalk's centre (its rails at 2 m). */
+export const HUMP_PIER_CLEAR=4.5;
 /** A swimmer's reach round a column (its half width plus the body), and the sea wall's half width. */
 export const SWIM_PIER_REACH=.75,SEA_WALL_HALF=2.3;
 /** South Bridge (Nov 24 2026): the main span's two piers have thicker columns (half MAIN_COLUMN_HALF, swim reach MAIN_PIER_REACH)
  *  and nothing stands between them: the boat channel. */
 export const MAIN_COLUMN_HALF=.42,MAIN_PIER_REACH=.95;
-export type TrainPier={s:number;x:number;z:number;tx:number;tz:number;bed:number;main?:boolean};
+export type TrainPier={s:number;x:number;z:number;tx:number;tz:number;bed:number;main?:boolean;/** the s it stood at before the Starfish Sandbar hump moved it */was?:number};
 export type TrainLayout={profile:TrackProfile;piers:TrainPier[];columns:Float64Array};
 let layout:TrainLayout|null=null;
 export function trainLayout():TrainLayout{
@@ -29,6 +31,10 @@ export function trainLayout():TrainLayout{
   if(!main&&s>SOUTH_BRIDGE.spanA&&s<SOUTH_BRIDGE.spanB)continue;
   if(next<0)next=s+FIRST_PIER;if(!main&&(s<next||(s<SOUTH_BRIDGE.spanA&&SOUTH_BRIDGE.spanA-s<PIER_STEP*.6)))continue;next=s+PIER_STEP;
   piers.push({s,x:TRACK.x[i],z:TRACK.z[i],tx:TRACK.tx[i],tz:TRACK.tz[i],bed:profile.bed[i],...(main?{main:true}:{})});}
+ // The Starfish Sandbar hump (trainTrack.ts SANDBAR_HUMP): no bent within HUMP_PIER_CLEAR m (along the line) of the boardwalk's
+ // centre line; one that was moves out to the first row past it, away from the boardwalk. Every other pier is where it was.
+ {const H=SANDBAR_HUMP;for(const p of piers){const d=p.s-H.mid;if(Math.abs(d)>=HUMP_PIER_CLEAR)continue;
+  const i=Math.round((H.mid+Math.sign(d||1)*HUMP_PIER_CLEAR)/TRACK_DS+Math.sign(d||1)*.5)%TRACK.n;Object.assign(p,{was:p.s,s:i*TRACK_DS,x:TRACK.x[i],z:TRACK.z[i],tx:TRACK.tx[i],tz:TRACK.tz[i],bed:profile.bed[i]});}}
  const columns=new Float64Array(piers.length*4);
  piers.forEach((p,k)=>{for(const [j,side] of [[0,1],[1,-1]] as const){columns[k*4+j*2]=p.x+p.tz*PIER_COLUMN_OFFSET*side;columns[k*4+j*2+1]=p.z-p.tx*PIER_COLUMN_OFFSET*side;}});
  layout={profile,piers,columns};return layout;
@@ -88,7 +94,16 @@ const XING_TOP=.31;
  *  2.6: the long dark ramps lying on the grass read as a skewed slab at West Beach, owner 13.png). */
 export const XING_FOOT=2;
 export const DECK_HALF=1.3;
-export function trainWalkHeight(x:number,z:number):number{const h=headTop(x,z),l=lineWalkHeight(x,z);return h>l?h:l;}
+/** `from` (optional): the walker's / ball's current height. Under the Starfish Sandbar hump (trainTrack.ts SANDBAR_HUMP) the deck is
+ *  overhead to anyone more than HUMP_UNDER m below its walk top (the boardwalk and the sand under it): 0 there, so nobody is lifted
+ *  onto the track from below; on the deck (or with no `from`: the old answer) it is the floor as everywhere else. */
+export function trainWalkHeight(x:number,z:number,from?:number):number{const h=headTop(x,z),l=lineWalkHeight(x,z,from);return h>l?h:l;}
+export const HUMP_UNDER=1.5;
+/** Is (x, z, y) under the Starfish Sandbar hump's deck (within its run, near the line, more than HUMP_UNDER m below the walk top)? */
+export function underSandbarHump(x:number,z:number,y:number){
+ const hit=trackNearest(x,z,DECK_HALF+.6);if(!hit||!inSandbarHumpS(hit.s))return false;
+ const P=trainLayout().profile,i=Math.floor(hit.s/TRACK_DS)%TRACK.n,k=(i+1)%TRACK.n,t=hit.s/TRACK_DS-Math.floor(hit.s/TRACK_DS);
+ return y<P.bed[i]+(P.bed[k]-P.bed[i])*t+TRAIN_WALK_TOP-HUMP_UNDER;}
 // ---- Bridge heads (POLISH 4, Nov 24 2026, owner shots 71 / 72: "can't walk or ride on it"): trainWorld.ts bridgeHead's stone abutment
 // at each of the 6 land / trestle joints, in its own frame (u: metres from the land row into the sea, v: across). Its top is a floor
 // (the back wall at bed + 0.09 to the seat, the bearing seat 0.42 under the bed to the front face), so a walker or a ride that comes
@@ -110,12 +125,12 @@ function headFrame(x:number,z:number){for(const h of bridgeHeads()){const dx=x-h
 export function headTop(x:number,z:number){if(!headFrame(x,z)||HF.u<HEAD_BACK||HF.u>HEAD_FRONT||HF.v>HEAD_HW)return 0;return Math.max(.05,HF.u<=HEAD_SEAT?HF.bed+.09:HF.bed-.42);}/* a beach-level head (bed 0): its seat is at the waterline, still stone */
 /** The abutment's front face and the rip-rap round its foot in the water (a swimmer's wall), not its top. */
 function headRocks(x:number,z:number){return headFrame(x,z)&&HF.u>HEAD_BACK&&HF.u<HEAD_FRONT+HEAD_ROCKS&&HF.v<HEAD_ROCKS_HW&&!(HF.u<=HEAD_FRONT&&HF.v<=HEAD_HW);}
-function lineWalkHeight(x:number,z:number):number{
+function lineWalkHeight(x:number,z:number,from?:number):number{
  const hit=trackNearest(x,z,3.6);if(!hit)return 0;
  const P=trainLayout().profile,i=Math.floor(hit.s/TRACK_DS)%TRACK.n,k=(i+1)%TRACK.n;
  const t=hit.s/TRACK_DS-Math.floor(hit.s/TRACK_DS),bed=P.bed[i]+(P.bed[k]-P.bed[i])*t,ground=onSummitTrackS(hit.s)?bed:0,d=hit.d;
  const xing=TRAIN_CROSSINGS.some(c=>Math.abs(wrapS(hit.s-c.s+TRACK.length/2)-TRACK.length/2)<c.width/2+.6);
- if(!xing&&(P.kind[i]===TrackKind.Sea||P.kind[k]===TrackKind.Sea))return d<=DECK_HALF?bed+TRAIN_WALK_TOP:0;// the trestle / bridge deck
+ if(!xing&&(P.kind[i]===TrackKind.Sea||P.kind[k]===TrackKind.Sea))return d>DECK_HALF||from!==undefined&&Number.isFinite(from)&&from<bed+TRAIN_WALK_TOP-HUMP_UNDER&&inSandbarHumpS(hit.s)?0:bed+TRAIN_WALK_TOP;// the trestle / bridge deck (overhead under the hump)
  if(!xing&&(P.kind[i]!==TrackKind.Land||P.kind[k]!==TrackKind.Land))return 0;
  if(xing){const top=bed+XING_TOP;return d<=1?top:d>=XING_FOOT?0:top+(ground+.01-top)*(d-1)/(XING_FOOT-1);}
  const top=bed+TRAIN_WALK_TOP,foot=1.9+(bed-ground)*1.4;

@@ -24,6 +24,7 @@ import {readTimeOfDay} from './timeOfDay';
 // rare-shadow sparkles, life on the water and the Rare / Legendary close-up (fishingSpectacle.ts; marks in the overlay's one draw).
 import {createFishingSpectacle,spectacleGate,trophyGlow} from './fishingSpectacle';
 import {inOpenWater} from './fishingCore';
+import {comicFishing,COMIC_FISHING_PAINT,COMIC_FISH_FRAG,COMIC_FISH_FRAG_HEAD,COMIC_FISH_LIFT,COMIC_FISH_VERT,COMIC_FISH_VERT_HEAD} from '../../graphics/comicFishing';
 
 /**
  * FISHING VISUALS — original shoreline art behind a small interface (hand-off: docs/fishing-visuals-HANDOFF.md).
@@ -95,21 +96,24 @@ export const LEAP_S=.95,LEAP_HOLD=.16;
 /** Leap time (0..1) to path (0..1): even up to the apex, almost still for LEAP_HOLD, then even down into the hands. */
 export function leapPath(a:number){const h0=.5-LEAP_HOLD/2,h1=.5+LEAP_HOLD/2;return a<h0?a/h0*.49:a<h1?.49+(a-h0)/LEAP_HOLD*.02:.51+(a-h1)/(1-h1)*.49;}
 /** The catch material: flat-shaded vertex colours, with a vertex-shader wag (no CPU vertex work) and per-vertex glow. */
-type FishFx={material:T.MeshStandardMaterial;setAnim(a:SpeciesModel['anim']):void;drive(phase:number,amp:number):void};
+type FishFx={material:T.MeshStandardMaterial;setCs(on:boolean):void;setAnim(a:SpeciesModel['anim']):void;drive(phase:number,amp:number):void};
 function fishMaterial(underwater=false):FishFx{
- const u={uPhase:{value:0},uAmp:{value:0},uStart:{value:0},uSpan:{value:.5},uAxis:{value:new T.Vector3(1,0,0)},uDir:{value:new T.Vector3(0,0,1)},uK:{value:new T.Vector3(5,0,0)}};
- const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.55,metalness:0,side:T.DoubleSide,transparent:underwater});
+ const u={uPhase:{value:0},uAmp:{value:0},uStart:{value:0},uSpan:{value:.5},uAxis:{value:new T.Vector3(1,0,0)},uDir:{value:new T.Vector3(0,0,1)},uK:{value:new T.Vector3(5,0,0)},uCs:{value:1}};
+ // Comic look (lib/graphics/comicFishing.ts): smooth band tones (no facets), a countershading line, less self-lift; own cache key.
+ const comic=comicFishing();
+ const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:!comic,roughness:.55,metalness:0,side:T.DoubleSide,transparent:underwater});
  material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uPhase,uAmp,uStart,uSpan;uniform vec3 uAxis,uDir,uK;attribute float glow;varying float vGlow;')
-   .replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=glow;{float w=clamp((dot(position,uAxis)-uStart)/uSpan,0.,1.);transformed+=uDir*(uAmp*w*w*sin(uPhase-dot(position,uK)));}');
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uPhase,uAmp,uStart,uSpan;uniform vec3 uAxis,uDir,uK;attribute float glow;varying float vGlow;'+(comic?COMIC_FISH_VERT_HEAD:''))
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=glow;'+(comic?COMIC_FISH_VERT:'')+'{float w=clamp((dot(position,uAxis)-uStart)/uSpan,0.,1.);transformed+=uDir*(uAmp*w*w*sin(uPhase-dot(position,uK)));}');
   // A soft self-lift keeps the toon colours bright in the low camera; glow (photophores, lures) shines.
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*(.12+vGlow*1.4);');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vGlow;'+(comic?COMIC_FISH_FRAG_HEAD:'')).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*('+(comic?COMIC_FISH_LIFT:'.12')+'+vGlow*1.4);');
+  if(comic)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+COMIC_FISH_FRAG);
   // The catch swimming under the clear water: tinted by its depth like the coral and the ambient fish (underwater.ts).
   // Oct 14 2026 polish: a soft pale rim on the swimming catch, so the biter's outline reads clearly against the reef and sand.
   if(underwater){sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float rim=1.-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=vec3(.55,.85,.9)*pow(rim,3.)*.45;}');patchUnderwater(sh);}
  };
- material.customProgramCacheKey=()=>underwater?'fishing-catch-wag-under-v2':'fishing-catch-wag-v1';
- return {material,setAnim(a){u.uAxis.value.set(...a.axis);u.uDir.value.set(...a.dir).normalize();u.uK.value.set(...a.k);u.uStart.value=a.start;u.uSpan.value=a.span;},drive(phase,amp){u.uPhase.value=phase;u.uAmp.value=amp;}};
+ material.customProgramCacheKey=()=>(underwater?'fishing-catch-wag-under-v2':'fishing-catch-wag-v1')+(comic?'-comic':'');
+ return {material,setCs(on:boolean){u.uCs.value=on?1:0;},setAnim(a){u.uAxis.value.set(...a.axis);u.uDir.value.set(...a.dir).normalize();u.uK.value.set(...a.k);u.uStart.value=a.start;u.uSpan.value=a.span;},drive(phase,amp){u.uPhase.value=phase;u.uAmp.value=amp;}};
 }
 /** How far the held model's lowest point hangs below its origin, in model units (octopus arms, seahorse tails). */
 function liftWhenHeld(m:SpeciesModel){
@@ -136,7 +140,8 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
  const rodNormals=rod.geometry.getAttribute('normal') as T.BufferAttribute,rodNormalRest=new Float32Array(rodNormals.array);
  let bend=0,lastBend=-1,rodTilt=.62,rightArm=-1.05,leftArm=0,reelTurn=0,reelImpulse=0;
  const linePos=new Float32Array(LINE_N*3),lineGeo=keep(new T.BufferGeometry());lineGeo.setAttribute('position',new T.BufferAttribute(linePos,3));
- const lineMat=mat(new T.LineBasicMaterial({color:'#f5f1e4',transparent:true,opacity:.85})),LINE_WHITE=new T.Color('#f5f1e4'),LINE_RED=new T.Color('#e8473a');
+ const comicKit=comicFishing(),lineMat=mat(new T.LineBasicMaterial({color:comicKit?COMIC_FISHING_PAINT.line:'#f5f1e4',transparent:true,opacity:comicKit?1:.85})),LINE_WHITE=new T.Color(comicKit?COMIC_FISHING_PAINT.line:'#f5f1e4'),LINE_RED=new T.Color('#e8473a');
+ if(comicKit)for(const m of rod.material as T.MeshStandardMaterial[]){m.metalness=0;m.roughness=1;}/* comic: flat paint, no metal shine */
  const line=new T.Line(lineGeo,lineMat);line.name='fishing-line';line.frustumCulled=false;root.add(line);
  const bobber=new T.Mesh(keep(mergeGeometries([new T.SphereGeometry(.13,12,8,0,Math.PI*2,0,Math.PI/2).toNonIndexed(),new T.SphereGeometry(.13,12,8,0,Math.PI*2,Math.PI/2,Math.PI/2).toNonIndexed(),new T.CylinderGeometry(.016,.012,.2,6).translate(0,.19,0).toNonIndexed()],true)!),[mat(new T.MeshStandardMaterial({color:'#e0513f',roughness:.45})),mat(new T.MeshStandardMaterial({color:'#fff6e6',roughness:.45})),mat(new T.MeshStandardMaterial({color:'#ffe292',emissive:'#ffbd42',emissiveIntensity:.18}))]);root.add(bobber);
  // Swimming shadow: one mesh; its silhouette geometry (fish / shark / ray / octopus / crab) is built once per kind on first use.
@@ -163,7 +168,7 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
  // under the float, nose up with its mouth at the hook; `peck` is the quick dart on each nibble, `lunge` the strong pull on the bite.
  const catchSwim={x:0,y:0,z:0,heading:0,len:1,depth:1,mode:'swim' as 'swim'|'nibble'|'bite'|'flee',alpha:0};let biteBlend=0,peck=0,lunge=0,catchYaw=0,catchFresh=true;
  const catchPos=new T.Vector3(),BITE_PITCH=.8;
- const look=(m:T.Mesh,fx:FishFx,f:CatchLook)=>{const model=speciesModel(f.id,f.shape,f.color);if(m.geometry!==model.geometry)m.geometry=model.geometry;fx.setAnim(model.anim);return model;};
+ const look=(m:T.Mesh,fx:FishFx,f:CatchLook)=>{const model=speciesModel(f.id,f.shape,f.color);if(m.geometry!==model.geometry)m.geometry=model.geometry;fx.setAnim(model.anim);fx.setCs(model.shadow==='fish'||model.shadow==='shark');return model;};
  let swimPhase=0,pondOn=false;
 
  // Moving water (Oct 12 2026): the swash, wet sand, caustics and swells round the active spot (shoreWater.ts, one strip draw + the
@@ -222,7 +227,7 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
   setFight(f){fight=f;},
   setLook(l){const top=bobber.material[0] as T.MeshStandardMaterial,tipM=bobber.material[2] as T.MeshStandardMaterial,shaft=rod.material[0] as T.MeshStandardMaterial;
    top.color.set(l.floatColor??'#e0513f');tipM.emissiveIntensity=.18+Math.max(0,Math.min(1,l.floatGlow))*1.1;top.emissive.set(l.floatGlow>.5?l.floatColor??'#e0513f':'#000000');top.emissiveIntensity=l.floatGlow*.35;
-   shaft.color.set(l.goldenRod?'#d4a53a':'#213d49');shaft.metalness=l.goldenRod?.55:0;shaft.roughness=l.goldenRod?.35:.7;},
+   shaft.color.set(l.goldenRod?'#d4a53a':'#213d49');shaft.metalness=l.goldenRod&&!comicKit?.55:0;shaft.roughness=comicKit?1:l.goldenRod?.35:.7;},
   setCast(c,d){cast={...c};dir={...d};},
   setHotspots(list){hotList=list;overlay.setHotspots(list);const bait=list.find(h=>h.kind==='baitball');schools.setBait(bait?{x:bait.x,z:bait.z}:null);},
   setAim(to){aimTo=to;},

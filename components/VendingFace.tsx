@@ -2,6 +2,7 @@
 import {useRef,forwardRef,type CSSProperties,type ReactNode} from 'react';
 import {FACE_SIZE,VENDING_BAY,VENDING_FACE_LAYOUT as L,type FaceRect} from '@/lib/graphics/vendingFaceLayout';
 import styles from './VendingFace.module.css';
+import {comicOn} from '@/lib/graphics/comicLook';
 
 /**
  * Vending machine face: the VISUAL module (docs/vending-visuals-HANDOFF.md; Astra owns this file, its CSS, vendingFaceLayout.ts
@@ -64,7 +65,7 @@ export const VendingFace=forwardRef<HTMLDivElement,{view:VendingFaceView;events:
  // Bug audit B18: phone-width faces (the existing fontSize clamp bottoms out at 14 px below ~420 px wide) wrap a long shelf title
  // onto two lines and let a long LED message use two lines (its sub-line stays for screen readers), instead of cutting them off.
  const narrow=v.fontSize<=14,ledChars=Math.max(12,Math.floor((L.led.w*v.placement.w-24)/(Math.max(12,v.fontSize*.88)*.6)));
- return <div {...(inactive?{inert:''}:{}) as Record<string,string>} ref={ref} className={styles.face} style={style} data-vending-face={`${v.placement.w}x${v.placement.h}`} data-compact={v.compact||undefined} data-narrow={narrow||undefined} data-depth={v.placement.depth||undefined} data-phase={v.phase} data-entry={entrance||undefined}
+ return <div {...(inactive?{inert:''}:{}) as Record<string,string>} ref={ref} className={styles.face} style={style} data-look={comicOn()?'comic':undefined} data-vending-face={`${v.placement.w}x${v.placement.h}`} data-compact={v.compact||undefined} data-narrow={narrow||undefined} data-depth={v.placement.depth||undefined} data-phase={v.phase} data-entry={entrance||undefined}
   role="group" aria-label={`${v.machine.name} vending machine. Arrow keys or 1 to 6 pick, Enter buys, Escape leaves.`}>
   <div className={styles.glass} style={place(L.glass)} aria-hidden="true"><span className={styles.glare}/></div>
   {[0,1].map(row=>{const r=L.slots[row*L.cols];return <span key={row} className={styles.shelf} aria-hidden="true" style={{left:`${r.x*100}%`,width:`${(1-2*r.x)*100}%`,top:`calc(${(r.y+r.h*.53)*100}% + ${row===0?'var(--header-clearance) / 2':'0px'})`,height:`${r.h*46}%`}}/>;})}

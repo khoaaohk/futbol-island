@@ -2,6 +2,7 @@ import * as T from 'three';
 import {SHORE_FOAM_GLSL,SHORE_FOAM_UNIFORMS} from './shoreFoamFx';
 import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRough} from './waterSurface';
 import {onLand} from '../town/landmass';
+import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
 import {trainLayout} from '../town/trainLayout';
 
@@ -424,6 +425,7 @@ export function createIslandShore(group:T.Group){
     const a=vertex(c0),b=vertex(c1),c=vertex(c2),d=vertex(c3);tile.indices.push(a,c,b,b,c,d);
    }
    material=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+   if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
    const waterNoise=noise;
    material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,{uWaterNoise:{value:waterNoise}});

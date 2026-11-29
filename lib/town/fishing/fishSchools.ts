@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {patchUnderwater,reefTheme,uwDepthAt,UW_SURFACE,type ReefTheme} from './underwater';
 import {SUN_OFFSET_GLSL} from './fishSilhouette';
+import {comicFishing} from '../../graphics/comicFishing';
+import {smoothNormals} from '../comicReef';
 
 /**
  * Sea life in the fishing view (Oct 12 2026: "more fish", then "see the coral and the fish and not just shadows").
@@ -138,7 +140,9 @@ export function createFishSchools(scene:T.Scene,phone=false){
  const geometry=creatureGeometry(phone);
  const motion=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4);motion.setUsage(T.DynamicDrawUsage);geometry.setAttribute('iMotion',motion);
  const colA=new T.InstancedBufferAttribute(new Float32Array(COUNT*3),3),colB=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4);geometry.setAttribute('iColA',colA);geometry.setAttribute('iColB',colB);
- const material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,transparent:true});
+ // Comic look (lib/graphics/comicFishing.ts): smooth band tones (no facets) and a crisp waving belly line; same draw, own cache key.
+ const comic=comicFishing();if(comic&&!geometry.index)geometry.setAttribute('normal',new T.BufferAttribute(smoothNormals(geometry.getAttribute('position').array as Float32Array,.5),3));
+ const material=new T.MeshLambertMaterial({vertexColors:true,flatShading:!comic,transparent:true});
  const uShadow={value:1};
  material.onBeforeCompile=sh=>patchUnderwater(sh,{uniforms:{uShadow},
   vertexHead:'uniform vec3 uSunDir;attribute vec4 iMotion;attribute vec3 iColA;attribute vec4 iColB;attribute float aKind,aBend;varying vec3 vLocal,vColA;varying vec4 vColB;varying float vShadow,vAlpha,vSKind,vAsp;'+SUN_OFFSET_GLSL,
@@ -177,9 +181,10 @@ export function createFishSchools(scene:T.Scene,phone=false){
      cov=max(smoothstep(1.06,.94,d),smoothstep(.03,.01,abs(p.x))*step(.25,p.y)*smoothstep(1.06,.9,p.y));}
     else{cov=max(smoothstep(1.08,.92,length(p/vec2(.3,.38))),smoothstep(1.1,.85,length((p-vec2(0.,-.46))/vec2(.09,.1))));
      vec2 q=vec2(abs(p.x),p.y);cov=max(cov,max(smoothstep(1.1,.85,length((q-vec2(.4,-.17))/vec2(.22,.065))),smoothstep(1.1,.85,length((q-vec2(.25,.34))/vec2(.11,.06)))));}
+    ${comic?'if(cov<.5)discard;/* comic (owner Nov 29): the quad never writes depth past the drawn shadow, so the ink pass does not outline the square */':''}
     diffuseColor=vec4(0.,0.,0.,cov*.4*vAlpha*uShadow);}
    else{vec3 base=vec3(1.);float pat=vColB.a;
-    if(pat>-.5){float belly=smoothstep(.02,-.1,vLocal.y);vec3 b=vColB.rgb;
+    if(pat>-.5){float belly=${comic?'step(vLocal.y,-.035+.012*sin(vLocal.z*24.))':'smoothstep(.02,-.1,vLocal.y)'};vec3 b=vColB.rgb;
      if(pat<.5)base=mix(vColA,b,belly);
      else if(pat<1.5)base=mix(mix(vColA,vColA*1.1+.06,belly),b,step(.58,fract((vLocal.z+.5)*4.2))*(1.-belly*.7)*step(vLocal.z,.3));
      else if(pat<2.5)base=mix(vColA,b,smoothstep(.27,.31,vLocal.z));
@@ -195,7 +200,7 @@ export function createFishSchools(scene:T.Scene,phone=false){
   // school down between the coral is bluer and fainter than one near the surface.
   absorb:'uUwFish',
  });
- material.customProgramCacheKey=()=>'fishing-sea-life-v5'+(phone?'p':'');
+ material.customProgramCacheKey=()=>'fishing-sea-life-v5'+(phone?'p':'')+(comic?'c':'');
  const mesh=new T.InstancedMesh(geometry,material,COUNT);mesh.name='fishing-ambient-fish';mesh.renderOrder=.6;mesh.frustumCulled=false;mesh.visible=false;mesh.raycast=()=>{};scene.add(mesh);
  const fish:Fish[]=[],leaders:Leader[]=[],crabs:Crab[]=[],glider:Glider={kind:KIND.ray,on:false,wait:3,x:0,z:0,vx:0,vz:0,phase:0,len:1,y:0,t:0,life:1},dummy=new T.Object3D();
  // viewDepth (Oct 13 2026, farther casts): how far out schools and cruisers roam, in metres (default 11, the old fixed

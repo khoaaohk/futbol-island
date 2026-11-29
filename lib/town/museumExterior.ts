@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {MUSEUM_BUILDING,MUSEUM_DOOR,MUSEUM_WING} from '../museum/museumDoors';
 import type {Obstacle} from './simulation';
+import {landmarkFrontOn} from './comicFacadesDress';
 
 /**
  * The History Museum's exterior on the island (Oct 10 2026, user: "more modern to match the interior"; brief:
@@ -79,16 +80,18 @@ export function buildMuseumExterior(k:MuseumExteriorKit){
  k.rails.push({x:A.x,z:front+A.d/2,w:A.w,d:A.d,floor:0,top:A.h});
 
  // ---- Ribbon windows: one long low strip on the front, one on the east end (seen from the follow camera).
- k.box(9.6,1.5,.08,C.glass,170.9,1.75,front+.04);
+ // comic look: the civic front (comicLandmarkFronts.ts) has arched windows here and the wall dress the east wall's
+ const civic=landmarkFrontOn('HISTORY MUSEUM');
+ if(!civic){k.box(9.6,1.5,.08,C.glass,170.9,1.75,front+.04);
  k.box(9.8,.08,.2,C.frame,170.9,.98,front+.08);
- k.box(.08,1.3,6,C.glass,x+w/2+.04,2.6,z);
+ k.box(.08,1.3,6,C.glass,x+w/2+.04,2.6,z);}
 
  // ---- The west wing: the same shell, a tall glass slot on its south end and a ribbon on its east face over the plaza.
  const W=MUSEUM_WING;
  shell(W.x,W.z,W.w,W.d);
  k.obstacles.push({x:W.x,z:W.z,w:W.w,d:W.d});
  k.buildings.push({x:W.x,z:W.z,w:W.w,d:W.d,height:W.h+.23,name:'HISTORY MUSEUM WEST WING'});
- k.box(2.2,4.1,.08,C.glass,W.x+3.2,2.4,W.z+W.d/2+.04);
+ if(!civic)k.box(2.2,4.1,.08,C.glass,W.x+3.2,2.4,W.z+W.d/2+.04);// comic look: the wall dress's arched windows take this front
  k.box(.08,1.5,9,C.glass,W.x+W.w/2+.04,1.75,192.5);
  k.box(.2,.08,9.2,C.frame,W.x+W.w/2+.08,.98,192.5);
 

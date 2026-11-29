@@ -14,6 +14,9 @@ import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {broadleafTreesOn,broadleafBush} from './broadleafTrees';
 import {depthLowTier} from './townDepth';
 import {softOn,SoftBoxGeometry} from '../graphics/softBox';
+import {comicOn,comicDevFlag} from '../graphics/comicLook';
+import {comicCafeFurniture,comicRail,comicDeckBoards,dressCafeComic,comicBulb,drawCafeComicSigns,cafeComicSignQuads,CAFE_COMIC_ATLAS_H} from './seasideCafeComic';
+import {glowSpot,type Kit} from './comicProps';import {DUSK_LIT} from '../graphics/machineNightGlow';
 
 type Mesh=T.Mesh;
 export type CafeTools={
@@ -38,12 +41,15 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  const {box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings}=t,prop=t.prop??untaggedProp,C=CAFE,F=C.floor;
  const x0=C.x-C.w/2,x1=C.x+C.w/2,zb=C.z-C.d/2,zf=C.front,top=CAFE_BALCONY_Y;
  const skip=(m:Mesh)=>{m.userData.skipRoofObstacle=true;return m;};
+ // Comic look (?look=comic; seasideCafeComic.ts): crafted kits replace the plain slabs below (same spots, same colliders); OFF = the shipped café, unchanged.
+ const comic=comicOn(),place=(k:Kit,x:number,y:number,z:number,ry=0,rx=0)=>{const m=skip(put(k.geometry,'#ffffff',x,y,z));m.rotation.set(rx,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;if(k.noLand)m.userData.noLanding=k.noLand;return m;};
  // ---- Floors: the walk surfaces and their colliders (step access), the building's footprint and its walkable balcony top.
  for(const s of cafeWalkSurfaces()){walkSurfaces.push(s);obstacles.push({x:s.x,z:s.z,w:s.w,d:s.d,stepAccess:true});}
  obstacles.push({x:C.x,z:C.z,w:C.w,d:C.d});buildings.push({x:C.x,z:C.z,w:C.w,d:C.d,height:top+.08,name:CAFE_NAME.toUpperCase()});
  // ---- Stone base where it meets the shore, and the deck.
  skip(box(C.w+.3,1.05,C.d+.3,STONE,C.x,F-.52,C.z));
  for(const d of CAFE_DECKS){skip(box(d.w,.14,d.d,DECK,d.x,F-.07,d.z));
+  if(comic){comicDeckBoards(place,d);continue;}
   const along=d.w>d.d;for(let k=.55;k<(along?d.d:d.w)-.2;k+=.55)skip(along?box(d.w-.04,.012,.04,DECK_D,d.x,F+.004,d.z-d.d/2+k):box(.04,.012,d.d-.04,DECK_D,d.x-d.w/2+k,F+.004,d.z));}
  // Deck skirt on the sand (stone), a fascia board over the water, boulders along the waterline.
  skip(box(13.8,F+.1,.35,STONE_D,706.9,(F-.1)/2,-88.15));skip(box(.35,F+.1,7.5,STONE_D,713.63,(F-.1)/2,-91.75));
@@ -55,6 +61,7 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  // ---- Railings round the deck's outer edges (openings: the steps at the west end and the ladder on the east). Thin colliders keep a
  // walker on the deck (from below, the deck's own .7 m edge already stops one).
  const rail=(ax:number,az:number,bx:number,bz:number)=>{const len=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(len/1.3));
+  if(comic){comicRail(place,ax,az,bx,bz);const horiz=Math.abs(bz-az)<.01;obstacles.push({x:(ax+bx)/2,z:(az+bz)/2,w:horiz?len:.2,d:horiz?.2:len});return;}
   for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;skip(box(.08,.95,.08,WOOD_D,x,F+.475,z));}
   const mx=(ax+bx)/2,mz=(az+bz)/2,horiz=Math.abs(bz-az)<.01;
   skip(box(horiz?len:.09,.07,horiz?.09:len,WOOD,mx,F+.95,mz));skip(box(horiz?len:.05,.05,horiz?.05:len,WOOD,mx,F+.5,mz));
@@ -68,16 +75,16 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  for(const s of CAFE_STEPS){skip(box(s.w,s.height,s.d,'#c4bdb0',s.x,s.height/2,s.z));skip(box(s.w+.02,.03,s.d+.02,'#d6d0c3',s.x,s.height+.015,s.z));}
  const pot=(x:number,y:number,z:number,c:string,i:number)=>prop('bush',()=>{skip(cylinder(.2,.32,POT,x,y+.16,z));const b=skip(put(new T.IcosahedronGeometry(.27,0),LEAF,x,y+.43,z));b.scale.y=.75;
   for(let k=0;k<3;k++){const a=k*2.1+i;skip(put(new T.IcosahedronGeometry(.08,0),c,x+Math.cos(a)*.18,y+.55,z+Math.sin(a)*.18));}});
- [[698.4,0,-94.25],[698.4,0,-89.25],[699.3,.47,-94.1],[699.3,.47,-89.4],[700.5,F,-95],[700.5,F,-88.55],[713.3,F,-88.55],[718.5,F,-95.95]].forEach(([x,y,z],i)=>pot(x,y,z,i%2?PINK:RED,i));
+ if(!comic)[[698.4,0,-94.25],[698.4,0,-89.25],[699.3,.47,-94.1],[699.3,.47,-89.4],[700.5,F,-95],[700.5,F,-88.55],[713.3,F,-88.55],[718.5,F,-95.95]].forEach(([x,y,z],i)=>pot(x,y,z,i%2?PINK:RED,i));
  // ---- The ground floor: timber walls, big warm windows, the door, trims.
  box(C.w,C.wallH,C.d,WOOD,C.x,F+C.wallH/2,C.z);
  for(const x of [x0+.12,x1-.12])for(const z of [zf-.12,zb+.12])box(.26,C.wallH,.26,WOOD_D,x,F+C.wallH/2,z);
  const pane=(x:number,z:number,w:number,h:number,y:number,face:'z'|'x')=>{const g=face==='z'?box(w,h,.06,GLASS,x,y,z):box(.06,h,w,GLASS,x,y,z);lit(g,.95,true);
   if(face==='z'){box(w+.16,.1,.1,TRIM,x,y+h/2,z);box(w+.16,.12,.14,TRIM,x,y-h/2,z+.02);box(.07,h,.08,TRIM,x,y,z);}
   else{box(.1,.1,w+.16,TRIM,x,y+h/2,z);box(.14,.12,w+.16,TRIM,x+.02,y-h/2,z);box(.08,h,.07,TRIM,x,y,z);}};
- for(const x of [706.5,708.6,710.7])pane(x,zf+.02,1.85,1.95,F+1.45,'z');
+ if(!comic)for(const x of [706.5,708.6,710.7])pane(x,zf+.02,1.85,1.95,F+1.45,'z');
  for(const z of [-101.2,-97.8])pane(x1+.02,z,2,1.8,F+1.5,'x');
- box(1.3,2.25,.08,'#6e4429',C.door.x,F+1.125,zf+.03);lit(box(.9,.8,.09,GLASS,C.door.x,F+1.7,zf+.04),.95,true);box(.08,.08,.12,'#e8c45a',C.door.x+.45,F+1.1,zf+.08);
+ if(!comic){box(1.3,2.25,.08,'#6e4429',C.door.x,F+1.125,zf+.03);lit(box(.9,.8,.09,GLASS,C.door.x,F+1.7,zf+.04),.95,true);box(.08,.08,.12,'#e8c45a',C.door.x+.45,F+1.1,zf+.08);}
  box(C.w+.2,.16,.2,TRIM,C.x,F+.08,zf+.04);
  // Counter hatch on the east side (where Malia serves the deck tables): a lit opening and a ledge.
  lit(box(.05,.9,1.6,'#f2c983',x1+.03,F+1.3,-99.5),.8,true);box(.4,.08,1.8,TRIM,x1+.22,F+.86,-99.5);
@@ -108,6 +115,12 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  for(const x of [C.x-2.7,C.x+2.7]){lit(box(1.1,1.1,.06,GLASS,x,uy+1.45,ufront+.03),.85,true);box(1.26,.09,.1,TRIM,x,uy+2.04,ufront+.04);box(1.26,.09,.12,TRIM,x,uy+.86,ufront+.05);box(.06,1.1,.08,TRIM,x,uy+1.45,ufront+.05);}
  lit(box(1.4,2.05,.06,GLASS,C.x,uy+1.03,ufront+.03),.85,true);box(.08,2.05,.08,TRIM,C.x,uy+1.03,ufront+.05);box(1.56,.1,.1,TRIM,C.x,uy+2.1,ufront+.05);
  lit(box(.06,1,1.2,GLASS,C.x+C.upperW/2+.03,uy+1.45,uz),.85,true);
+ // Comic coverage (Nov 28, "no blank walls"): the upper floor's back and west wall and the ground floor's back wall get windows in the
+ // same glass / trim as the front (the back faces the farm path and the zipline; it read as a blank lavender box from the air).
+ if(comic){const ub=uz-C.upperD/2,gb=C.z-C.d/2;
+  for(const x of [C.x-2.7,C.x+2.7]){lit(box(1.1,1.1,.06,GLASS,x,uy+1.45,ub-.03),.85,true);box(1.26,.09,.1,TRIM,x,uy+2.04,ub-.04);box(1.26,.09,.12,TRIM,x,uy+.86,ub-.05);box(.06,1.1,.08,TRIM,x,uy+1.45,ub-.05);}
+  lit(box(.06,1,1.2,GLASS,C.x-C.upperW/2-.03,uy+1.45,uz),.85,true);box(.1,.09,1.36,TRIM,C.x-C.upperW/2-.05,uy+.9,uz);
+  for(const x of [C.x-C.w/4,C.x+C.w/4]){lit(box(1.2,1,.06,GLASS,x,1.55,gb-.03),.85,true);box(1.36,.09,.12,TRIM,x,1.02,gb-.05);box(1.36,.09,.1,TRIM,x,2.08,gb-.04);}}
  {const rise=C.roofRise,half=C.upperW/2+.55,len=Math.hypot(half,rise),ang=Math.atan2(rise,half),deep=C.upperD+1.1,ry=uy+C.upperH;
   for(const s of [-1,1]){const slab=box(len+.1,.2,deep,s<0?ROOF:ROOF_D,C.x+s*half/2,ry+rise/2+.06,uz);slab.rotation.z=-s*ang;}
   box(.2,.2,deep+.04,'#2c4a52',C.x,ry+rise+.1,uz);
@@ -121,11 +134,12 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
   for(const x of poles)skip(cylinder(.05,2.55,WOOD_D,x,F+1.27,z));
   for(let k=0;k<poles.length-1;k++){const a=poles[k],b=poles[k+1],n=10;let prev=V(a,hy,z);
    for(let i=1;i<=n;i++){const u=i/n,x=a+(b-a)*u,y=hy-Math.sin(u*Math.PI)*.45,p=V(x,y,z);skip(line(prev,p,.008,'#3b3530'));prev=p;
-    if(i<n){const bulb=skip(put(new T.IcosahedronGeometry(.065,0),BULB,x,y-.07,z));lit(bulb,1);}}}
+    if(i<n){if(comic){lit(place(comicBulb(i+k*10),x,y,z),1+DUSK_LIT);if(i%3===2)glowSpot(x,y-.08,z+.02,F+.03,4,.55);}else{const bulb=skip(put(new T.IcosahedronGeometry(.065,0),BULB,x,y-.07,z));lit(bulb,1);}}}}
   // and a short run from the awning's corner to the first pole
-  for(let i=1;i<6;i++){const u=i/6,bulb=skip(put(new T.IcosahedronGeometry(.06,0),BULB,x0+(700.3-x0)*u,F+2.7-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u));lit(bulb,1);}}
+  for(let i=1;i<6;i++){const u=i/6,bulb=comic?place(comicBulb(i+30),x0+(700.3-x0)*u,F+2.77-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u):skip(put(new T.IcosahedronGeometry(.06,0),BULB,x0+(700.3-x0)*u,F+2.7-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u));lit(bulb,comic?1+DUSK_LIT:1);if(comic&&i===3)glowSpot(x0+(700.3-x0)*u,F+2.6,zf+1.9+(-88.25-zf-1.9)*u,F+.03,4,.55);}}
  // ---- Tables and chairs on the deck (colliders: a table and its chairs).
- CAFE_TABLES.forEach((tb,i)=>{skip(cylinder(.46,.05,CREAM,tb.x,F+.74,tb.z));skip(cylinder(.05,.72,'#5a4636',tb.x,F+.37,tb.z));
+ if(comic){comicCafeFurniture({put,box,lit},place);if(comicDevFlag('cafedress')!=='0')dressCafeComic({put,box,lit,obstacles},place);}
+ CAFE_TABLES.forEach((tb,i)=>{if(comic){if(tb.chairs)obstacles.push({x:tb.x,z:tb.z,w:1.5,d:1.5});return;}skip(cylinder(.46,.05,CREAM,tb.x,F+.74,tb.z));skip(cylinder(.05,.72,'#5a4636',tb.x,F+.37,tb.z));
   for(let k=0;k<tb.chairs;k++){const a=k*Math.PI*2/tb.chairs+i*.6,cx=tb.x+Math.cos(a)*.72,cz=tb.z+Math.sin(a)*.72,c=k%2?TEAL:CORAL;
    skip(box(.42,.05,.42,c,cx,F+.45,cz));skip(box(.06,.45,.06,'#5a4636',cx,F+.22,cz));
    const back=skip(box(.42,.42,.05,c,cx+Math.cos(a)*.2,F+.68,cz+Math.sin(a)*.2));back.rotation.y=-a+Math.PI/2;}
@@ -161,7 +175,7 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  CAFE_GARDEN.forEach((bed,bi)=>{const {x,z,w,d}=bed;
   skip(box(w,.1,d,SOIL,x,.05,z));for(const [ex,ez,ew,ed] of [[x,z-d/2,w+.2,.16],[x,z+d/2,w+.2,.16],[x-w/2,z,.16,d],[x+w/2,z,.16,d]])skip(box(ew,.16,ed,'#c4bdb0',ex,.08,ez));
   if(bed.kind==='hibiscus'){for(let i=0;i<6;i++){const px=x-w/2+.6+jit(i,bi)*(w-1.2),pz=z-d/2+.6+jit(i,bi+3)*(d-1.2);
-    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(px,pz,.45,{soft:true,low:depthLowTier()});skip(put(b.leaves,i%2?LEAF:LEAF_D,px,.42,pz)).userData.leafShade=b.shade;}else{const s=skip(put(new T.IcosahedronGeometry(.42,0),i%2?LEAF:LEAF_D,px,.42,pz));s.scale.y=.85;}
+    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(px,pz,.45,{soft:true,low:depthLowTier()});skip(put(b.leaves,b.paint??i%2?LEAF:LEAF_D,px,.42,pz)).userData.leafShade=b.shade;}else{const s=skip(put(new T.IcosahedronGeometry(.42,0),i%2?LEAF:LEAF_D,px,.42,pz));s.scale.y=.85;}
      for(let k=0;k<4;k++){const a=k*1.6+i;const f=skip(put(new T.IcosahedronGeometry(.11,0),k%2?RED:'#f07aa0',px+Math.cos(a)*.34,.55+jit(k,i)*.2,pz+Math.sin(a)*.34));f.scale.y=.6;}});}}
   else if(bed.kind==='daisy'){const n=Math.round(w*d*2.4);for(let i=0;i<n;i++){const px=x-w/2+.2+jit(i,bi+5)*(w-.4),pz=z-d/2+.2+jit(i,bi+9)*(d-.4);
     skip(put(new T.ConeGeometry(.09,.22,4),LEAF,px,.2,pz));const f=skip(put(new T.IcosahedronGeometry(.07,0),i%5===0?YEL:i%7===0?'#b98ae0':WHITE,px,.33,pz));f.scale.y=.5;}}
@@ -170,7 +184,7 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
    for(let i=0;i<14;i++){const zz=z-d/2+.5+i*(d-1)/13,yy=.35+jit(i,11)*1.2;const g=skip(put(new T.IcosahedronGeometry(.26,0),i%2?LEAF:LEAF_D,x+(jit(i,12)-.5)*.3,yy,zz));g.scale.set(.7,1,.9);
     for(let k=0;k<2;k++)skip(put(new T.IcosahedronGeometry(.08,0),k?PINK:PINK2,x+(k?.2:-.2),yy+.15,zz+(k?.1:-.1)));}}});
  // ---- Signs atlas (one texture, one material, one draw): round café sign | chalkboard | garden sign.
- const W=1024,H=512,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d')!;
+ const W=1024,H=comic?CAFE_COMIC_ATLAS_H:512,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d')!;
  const R={sign:[0,0,512,512],board:[512,0,512,384],garden:[512,384,512,128]} as const;
  const fit=(text:string,max:number,size:number,font:(s:number)=>string)=>{let s=size;ctx.font=font(s);while(s>10&&ctx.measureText(text).width>max){s-=2;ctx.font=font(s);}return s;};
  const sans=(s:number)=>`800 ${s}px "Trebuchet MS", "Avenir Next", system-ui, sans-serif`,chalk=(s:number)=>`700 ${s}px "Chalkboard SE", "Marker Felt", "Trebuchet MS", sans-serif`;
@@ -196,13 +210,14 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
    ctx.textAlign='right';ctx.fillStyle=l.live?'#ff9b7a':'#f4cc4c';ctx.font=chalk(28);ctx.fillText(l.right,x+w-40,yy);});
   texture.needsUpdate=true;};
  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
- drawSign();drawGarden();
+ drawSign();drawGarden();if(comic)drawCafeComicSigns(ctx,sans,chalk);
  const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='half-time-cafe-signs';t.materials.push(material);t.nightSigns.push(material);
  const quad=(w:number,h:number,r:readonly number[],m:T.Matrix4)=>{const g=new T.PlaneGeometry(w,h),uv=g.getAttribute('uv') as T.BufferAttribute;
   for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/W,1-(r[1]+(1-uv.getY(i))*r[3])/H);return g.applyMatrix4(m);};
  const M=(x:number,y:number,z:number,yaw=0,tilt=0)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(tilt,yaw,0,'YXZ')),V(1,1,1));
  const K=CAFE_CHALKBOARD,S=CAFE_GARDEN_SIGN,ry=uy+C.upperH,fz=uz+C.upperD/2+.1,kc=Math.cos(K.yaw),ks=Math.sin(K.yaw);
  const parts=[quad(1.5,1.5,R.sign,M(C.x,ry+.78,fz)),quad(K.w,K.h,R.board,M(K.x+ks*.12,.45+K.h/2,K.z+kc*.12,K.yaw,-.08)),quad(S.w,S.h,R.garden,M(S.x+Math.sin(S.yaw)*.01,.95,S.z+Math.cos(S.yaw)*.01-.0,S.yaw))];
+ if(comic)for(const q of cafeComicSignQuads())parts.push(quad(q.w,q.h,q.r,M(q.x,q.y,q.z,q.yaw,q.tilt)));
  const geo=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());
  const signs=new T.Mesh(geo,material);signs.name='half-time-cafe-signs';signs.userData.skipRoofObstacle=true;signs.castShadow=false;town.add(signs);
  drawFixtures('TODAY’S FIXTURES',[]);

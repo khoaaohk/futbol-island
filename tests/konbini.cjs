@@ -462,7 +462,7 @@ const {BOOK_PRICE}=require('../lib/books/catalog.ts');
   // The island Enter: the click capture plays ui('click'); the Konbini (and Arcade) door effect no longer disposes the sound at once.
   assert(/data-konbini-enter aria-label="Enter the Konbini" hidden onClick=\{\(\)=>setKonbiniDoor\('main'\)\}/.test(town)&&/onClickCapture=\{e=>\{const button=soundButton\(e\.target\);[^\n]*soundRef\.current\?\.ui\(cue==='expand'\|\|cue==='collapse'\?cue:'click'\)/.test(town),'Enter clicks like every island button');
   const doorFx=town.slice(town.indexOf('useEffect(()=>{if(!konbiniDoor)return;'),town.indexOf('[konbiniDoor]);'));
-  assert(doorFx.length>50&&!/soundRef\.current\?\.dispose\(\)/.test(doorFx)&&/setTimeout\(\(\)=>\{disposeSound\(\);window\.location\.assign\(konbiniUrl\(konbiniDoor\)\);\}/.test(doorFx),'the Enter click is not cut: the sound is disposed as the page changes');
+  assert(doorFx.length>50&&!/soundRef\.current\?\.dispose\(\)/.test(doorFx)&&/setTimeout\(\(\)=>\{disposeSound\(\);window\.location\.assign\(withComicQuery\(konbiniUrl\(konbiniDoor\)\)\);\}/.test(doorFx),'the Enter click is not cut: the sound is disposed as the page changes');
   console.log('konbini sounds: click = island click, chime waits for the first tap, muted silent');}
  // 15. Eating (Oct 1 2026): "Eat now" bites the item away in the big view, a word per bite (Chomp!, Yum!, Ooh!…), then "ahh",
  //     then the usual result. Timers only; Done/Escape skips to the result once.

@@ -1,11 +1,12 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {KIT_SHOP_GLOW} from '../shop/shopDoors';
+import {comicOn,comicDevFlag} from './comicLook';
+import {createComicHighlight,comicPartsFor} from './comicHighlight';
 
 /** Architectural edges and a soft upward wash, updated by the island's existing loop. */
 export function createBuildingGlow(root:T.Group,width:number,depth:number,height:number,kind:'store'|'arcade'|'coaches'|'museum'|'museum-wing'|'arena'|'ferry'|'cabinet'|'vending'|'konbini'|'shop'|'station'|'train'|'cafe'){
  const arcade=kind==='arcade',coaches=kind==='coaches',vending=kind==='vending',cabinet=kind==='cabinet'||vending;
- const effect=new T.Group();effect.name='building-outline-glow';effect.visible=false;root.add(effect);
  const uniforms={strength:{value:0},rise:{value:-2},tint:{value:new T.Color('#35ed8b')},moving:{value:1}};
  const vertexShader='varying vec3 localPoint; void main(){localPoint=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
  const material=(halo:boolean)=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:`varying vec3 localPoint; uniform float strength; uniform float rise; uniform float moving; uniform vec3 tint; void main(){float band=exp(-pow((localPoint.y-rise)/1.1,2.0));float alpha=strength*${halo?'0.13':'0.7'}*(0.6+band*0.8);gl_FragColor=vec4(mix(tint,vec3(0.65,1.0,0.72),band*0.2),alpha);}`,transparent:true,depthWrite:false,blending:halo?T.AdditiveBlending:T.NormalBlending,toneMapped:false});
@@ -59,6 +60,10 @@ export function createBuildingGlow(root:T.Group,width:number,depth:number,height
   ...(!coaches?[{w:width*.35+.12,d:depth*.42+.12,h:1.57,x:-width*.16,y:height+.78,z:-depth*.12}]:[]),
   {w:coaches?14.32:arcade?12.52:13.32,d:arcade?.52:.42,h:coaches?2.52:arcade?2.72:2.52,x:0,y:coaches?9.7:arcade?8.8:9.1,z:depth/2+.2}
  ];
+ // Comic look (Nov 28 2026): the comic highlight on the target's own silhouette (lib/graphics/comicHighlight.ts), built on first hover
+ // (`&dev_hover=old`, dev builds only: the green outline for a before / after).
+ if(comicOn()&&comicDevFlag('hover')!=='old')return createComicHighlight(root,()=>comicPartsFor(root,kind,shapes,height),cabinet);/* small things (cabinet / vending kinds: stalls, machines, job boards): an edge-only outline that hugs them */
+ const effect=new T.Group();effect.name='building-outline-glow';effect.visible=false;root.add(effect);
  const geometries:T.BufferGeometry[]=[];
  for(const [layer,radius] of (cabinet?[.022,.075]:[.045,.14]).entries()){
   const parts:T.BufferGeometry[]=[];
@@ -74,7 +79,7 @@ export function createBuildingGlow(root:T.Group,width:number,depth:number,height
  const wallMaterial=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:'varying vec3 localPoint; uniform float strength; uniform float rise; uniform float moving; uniform vec3 tint; void main(){float band=exp(-pow((localPoint.y-rise)/0.8,2.0));float trail=exp(-pow((localPoint.y-rise+0.9)/1.5,2.0));float alpha=strength*moving*(band*0.17+trail*0.035);gl_FragColor=vec4(tint,alpha);}',transparent:true,depthWrite:false,side:T.FrontSide,blending:T.AdditiveBlending,toneMapped:false});
  const walls=new T.Mesh(wallGeometry,wallMaterial);walls.name='building-rising-glow';walls.raycast=()=>{};effect.add(walls);
  let amount=0,phase=0,wasHovered=false;
- return {update(hovered:boolean,dt:number,reduced:boolean){
+ return {update(hovered:boolean,dt:number,reduced:boolean,_state?:'hover'|'enter'|'locked'){
   const step=Math.min(Math.max(dt,0),.05);if(hovered&&!wasHovered)phase=0;wasHovered=hovered;
   amount=reduced?Number(hovered):T.MathUtils.damp(amount,Number(hovered),10,step);
   if(!reduced&&amount>.01)phase=(phase+step*.38)%1;

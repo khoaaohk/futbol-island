@@ -12,6 +12,7 @@
  * B bump, O open the capsule, M work the next part (↑ / ↓ move it), C swing a charm, P next pose, V star pose, Escape closes. Every kind also has visible buttons and a polite live status line (screen readers).
  * Haptics through navigator.vibrate where it exists. While it is open the island sleeps (lib/videoPlayback.ts holdIslandCover).
  */
+import {comicPreviewOn} from '@/lib/graphics/comicPreviewLook';
 import {useEffect,useRef,useState,useCallback,type PointerEvent as ReactPointerEvent} from 'react';
 import {NavigationButton} from './DoneButton';
 import {gashaponToy,type GashaponToy} from '@/lib/gashapon/toys';
@@ -146,7 +147,7 @@ export default function GashaponToyViewer({toyId,source,onClose,lab}:{toyId:stri
  if(info?.bonus==='bobble'||kind==='bobble')buttons.push({label:'Bump',on:()=>act('bump')});
  const hint=info?.hint??ki?.hint;
  const help=ki?`${hint}. ${ki.keys}. Drag to spin the table.`:'Drag to spin, hold to squeeze, tap to poke. Arrow keys spin, Space pokes, S squeezes.';
- return <section ref={root} className={styles.root} role="dialog" aria-modal="true" aria-labelledby="toy-viewer-name" data-toy-viewer={toy.id} data-rarity={toy.rarity} data-toy-kind={kind}
+ return <section ref={root} className={styles.root} data-look={comicPreviewOn()?'comic':undefined} role="dialog" aria-modal="true" aria-labelledby="toy-viewer-name" data-toy-viewer={toy.id} data-rarity={toy.rarity} data-toy-kind={kind}
   style={{'--body':toy.colors[0],'--trim':toy.colors[1]} as React.CSSProperties}>
   <header className={styles.header}><NavigationButton ref={closeRef} back label="Back" data-toy-viewer-close onNavigate={()=>closeNow.current()}/></header>
   <canvas ref={canvas} className={styles.canvas} tabIndex={0} aria-label={`${toy.name}. ${help}`}

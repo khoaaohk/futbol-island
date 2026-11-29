@@ -20,7 +20,7 @@ async function buildWorld(){
  const utils=await import(ROOT+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
  const cache=new Map(),gradient={addColorStop(){}};
  const ctx=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
- const context=vm.createContext({console,Math,Set,Map,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,window:{addEventListener(){},removeEventListener(){},matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null,setItem(){}},document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
+ const context=vm.createContext({process:{env:{NODE_ENV:"test"}},console,Math,Set,Map,URLSearchParams,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,window:{addEventListener(){},removeEventListener(){},matchMedia:()=>({matches:false}),location:{search:process.env.LOOK?'?look='+process.env.LOOK:''}},localStorage:{getItem:()=>null,setItem(){}},document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
  const resolve=(file,id)=>{const base=id.startsWith('@/')?path.join(ROOT,id.slice(2)):path.resolve(path.dirname(file),id);for(const e of ['.ts','.tsx','/index.ts',''])if(fs.existsSync(base+e)&&fs.statSync(base+e).isFile())return base+e;throw new Error('cannot resolve '+id);};
  function load(name){const file=path.resolve(ROOT,name);if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);
   const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
@@ -37,7 +37,7 @@ const V=load('lib/town/venues.ts'),{createRooftopTravel,CANOPY_STEP}=load('lib/t
 // The extra surface as Town passes it (Nov 24 2026): the Island Line's walk height (sleepers, crossing decks and, since the South Bridge,
 // the bed climbing to 2+ m over the south beach), so a landing on the raised line stands on it as in the game.
 const {trainWalkHeight}=load('lib/town/trainLayout.ts');
-assert(/createRooftopTravel\([^;]*trainWalkHeight\(x,z\)\)/.test(fs.readFileSync(path.join(__dirname,'../components/Town.tsx'),'utf8')),'Town gives rooftop travel the line\'s walk height');
+assert(/createRooftopTravel\([^;]*trainWalkHeight\(x,z(,from)?\)\)/.test(fs.readFileSync(path.join(__dirname,'../components/Town.tsx'),'utf8')),'Town gives rooftop travel the line\'s walk height');
 const travel=()=>createRooftopTravel([...world.buildings,...world.walkSurfaces],world.obstacles,{x:0,z:0},world.roofObstacles,(x,z)=>trainWalkHeight(x,z),world.landingExclusions,world.canopies);
 const rt=travel();
 // Foliage and sheets are not roofs (tree and palm crowns, signs' planes, cables): the documented exclusions; so is a cone taller

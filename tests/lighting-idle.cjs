@@ -1,5 +1,6 @@
 const fs=require('fs'),vm=require('vm'),ts=require('typescript'),T=require('three'),assert=require('node:assert/strict');
-const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/graphics/islandLighting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require});
+// Nov 28 2026: islandLighting.ts imports ./comicLook (the `?look=comic` presets, off here), so it loads through the TS module loader.
+const m={exports:require('./summit-harness.cjs').createLoader({'three':T})('lib/graphics/islandLighting.ts')};
 const scene=new T.Scene();scene.background=new T.Color();const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight(),renderer={toneMappingExposure:1};const lighting=m.exports.createIslandLighting(scene,hemi,sun,renderer);
 let writes=0;for(const color of [scene.background,hemi.color,hemi.groundColor,sun.color]){const lerp=color.lerp;color.lerp=function(...args){writes++;return lerp.apply(this,args);};}
 // Nov 21 2026 (zero-heat graphics batch 1, light ratio): day hemi 1.5 / sun 3.7 (was 1.6 / 3.4), sunset 1.3 / 3.45 (was 1.45 / 3.2), night hemi .9 with a

@@ -21,6 +21,7 @@ import {SCREEN_FRAME} from './stadiumFeed';
 import {DUGOUTS,GANTRY,GANTRY_CAMERAS as GANTRY_CAMERAS_W,GANTRY_FLOOR as GANTRY_FLOOR_W,PHOTO_SPOTS,TECH_AREAS,photoLens as photoLensW} from './stadiumNpcs';
 import {STADIUM_BASE} from './westElevation';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {stadiumComicOn,dressStadiumBowl,comicRoofTruss} from './stadiumComic';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {STANDS,ROWS,ROW_DEPTH,CONCOURSE_HEIGHT as CONCOURSE_W,SEAT_DEPTH,SEAT_TOP,TREAD,TREAD_RISE,RAIL_TOP,standGeometry,standBack,standLocal,standRect,standSpans,standWorld,standYaw,boardColliders,stadiumSponsorLayout,MASTS,SCREEN as SCREEN_W,ROOF as ROOF_W,FRONT_FRAME,GATE_ARCH_X,rowHeight as rowHeightW,seatCount,spanSeats,SEAT_PITCH,ROOF_OVERHANG,FRAME_PROUD,roofBox,type Rail,type Surface,type StandDef} from './stadiumSeats';
 
@@ -89,6 +90,10 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
  const skip=(m:T.Mesh)=>{m.userData.skipRoofObstacle=true;m.userData.stadiumPaint=true;boxes++;return m;};
  const box=(w:number,h:number,d:number,c:string,x:number,y:number,z:number)=>skip(t.box(w,h,d,c,x,y,z));
  const rectBox=(r:{x:number;z:number;w:number;d:number},y0:number,y1:number,c:string)=>box(r.w,y1-y0,r.d,c,r.x,(y0+y1)/2,r.z);
+ // Comic look (stadiumComic.ts; `&stadium=0` = as shipped): the seats and the bowl's dressing are two painted kits in the stadium's
+ // own paint batches (no draw of their own); small dressing, so out of the shadow pass. Nothing a walker or a sitter touches moves.
+ const comicBowl=stadiumComicOn()?dressStadiumBowl():null;
+ if(comicBowl)for(const [k,name] of [[comicBowl.seats,'seats'],[comicBowl.dress,'dress']] as const){const m=skip(put(k.geometry,'#ffffff',S.x,0,S.z));m.userData.vertexTint=k.tint;m.userData.comicDress=true;m.userData.comicBowl=name;m.castShadow=false;m.userData.paintNoShadow=true;}
 
  for(const s of STANDS){
   const g=standGeometry(s,0);
@@ -106,6 +111,7 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
 
  function seats(s:StandDef){
   const {seats:spans}=standSpans(s);
+  if(comicBowl){strips+=ROWS*spans.length*3;return;}
   for(let i=0;i<ROWS;i++){const d0=s.inner+i*ROW_DEPTH,h=rowHeight(i);
    spans.forEach(([a0,a1],k)=>{
     // Blocks: the team's two colours alternate by block, with the back rows of the middle blocks in the second colour (a stripe).
@@ -169,6 +175,7 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
    for(let v=0;v<nrm.count;v++){const ny=nrm.getY(v),f=ny<-.5?.62:ny>.7?1.03:.8;out[v*3]=col.r*f;out[v*3+1]=col.g*f;out[v*3+2]=col.b*f;}
    g.setAttribute('color',new T.BufferAttribute(out,3));g.deleteAttribute('uv');parts.push(noGlow(g));};
   piece(slab,ROOF.y-ROOF.thick/2,ROOF.y+ROOF.thick/2,STEEL);
+  if(comicBowl)for(const q of comicRoofTruss(s))piece(standRect(s,q.d0,q.d1,q.a0,q.a1),ROOF.y+q.y0,ROOF.y+q.y1,q.c);// trusses: part of the roof, so they fade with it
   // The frames stand FRAME_PROUD proud of the slab's faces and ends (Nov 13 2026 owner bug: they shared the slab's back / front and
   // end planes, so dark frame and tan slab z-fought in a flickering strip along the roof edge from afar).
   const P=FRAME_PROUD;

@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
 import '@/lib/graphics/shadowEdgeFade';// soft shadow-box edge, patched into three's chunk before the warm-up compile

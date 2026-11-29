@@ -1,3 +1,4 @@
+import { comicOn } from './comicLook';
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
  * MSAA stays ON: the approved "antialias off at DPR ≥ 2" was checked at 390×844 DPR 3 and iPad and left thin pitch lines broken into
@@ -18,7 +19,12 @@ export function graphicsQuality() {
   // Development-only A/B hook for before/after captures: the pre-Sep-26 phone defaults (DPR 2 when still, 2048², MSAA).
   if (process.env.NODE_ENV !== 'production' && (window as Window & { __fiLegacyQuality?: boolean }).__fiLegacyQuality)
     return { phone: dynamicResolutionEnabled(dpr, coarse), pixelRatio: Math.min(dpr, 2), shadowSize: 2048, antialias: true };
-  return phoneGraphicsFor(dpr, coarse);
+  const q = phoneGraphicsFor(dpr, coarse);
+  // `?look=comic` prototype (lib/graphics/comicLook.ts): the flat style + ink lines hold up at less resolution, so phones draw at 1.5
+  // (was 1.75) with a 1024² shadow map (was 1536²; the banded shadow edge is crisp anyway). The canvas has no MSAA (it only receives the
+  // ink pass's one full-screen triangle); the scene target keeps 4x MSAA.
+  if (comicOn()) return { ...q, antialias: false, pixelRatio: q.phone ? Math.min(q.pixelRatio, 1.5) : q.pixelRatio, shadowSize: q.phone ? 1024 : q.shadowSize };
+  return q;
 }
 /** Phones and tablets draw the island at a lower pixel ratio while the view moves and return to full sharpness once it
  * has been still for `settleMs` (heat audit pass 2, user-approved proposal A). Moving drops immediately; going sharp

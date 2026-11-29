@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {hotspotAt,type Hotspot} from './fishingAim';
+import {comicOverlayMaterial} from '../../graphics/comicFishing';
 
 /**
  * Reading the water + aiming (Oct 14 2026, user: "update the fishing to be able to cast in certain spots to try and catch bigger
@@ -105,7 +106,8 @@ export function createFishingOverlay(scene:T.Scene,uw?:{uUwShallow:{value:T.Vect
  const kindA=new T.InstancedBufferAttribute(new Float32Array(CAP),1),seedA=new T.InstancedBufferAttribute(new Float32Array(CAP),1),alphaA=new T.InstancedBufferAttribute(new Float32Array(CAP),1);
  alphaA.setUsage(T.DynamicDrawUsage);quad.setAttribute('iKind',kindA);quad.setAttribute('iSeed',seedA);quad.setAttribute('iAlpha',alphaA);
  const uniforms={uTime:{value:0},uUwShallow:uw?.uUwShallow??{value:new T.Vector3(0,.42,.62)},uUwDeep:uw?.uUwDeep??{value:new T.Vector3(0,.16,.32)}};
- const material=new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,side:T.DoubleSide});
+ // Comic look (lib/graphics/comicFishing.ts): the same marks drawn (hard edges, ink, cut not fade) in this same one draw.
+ const material=comicOverlayMaterial(uniforms,VERT)??new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,side:T.DoubleSide});
  const mesh=new T.InstancedMesh(quad,material,CAP);mesh.name='fishing-water-signs';mesh.renderOrder=1.4;mesh.frustumCulled=false;mesh.visible=false;mesh.raycast=()=>{};mesh.count=0;scene.add(mesh);
  const dummy=new T.Object3D();
  let hotspots:readonly Hotspot[]=[],aim:AimPreview=null,fade=0,target=0,clock=0;

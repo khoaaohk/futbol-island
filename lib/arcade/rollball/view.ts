@@ -12,6 +12,7 @@
  */
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {comicOn} from '../../graphics/comicLook';
 import {RB,topAt,type World,type Piece,type Surf,type RollState,type RollEvent,type Theme} from './core';
 
 const INK=0x231a2e;
@@ -357,7 +358,7 @@ export function createRollballView(canvas:HTMLCanvasElement,opts:{reduced:boolea
  const digitMat=digitTex.map(t=>own(new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false})));
  const iconTex=own(canvasTex(64,(g,s)=>{g.clearRect(0,0,s,s);g.fillStyle='#231a2e';g.fillRect(16,26,32,26);g.fillRect(26,14,12,14);},false)),iconMat=own(new T.MeshBasicMaterial({map:iconTex,transparent:true,depthWrite:false}));
  const quadGeo=own(new T.PlaneGeometry(1,1));
- const coneVC=own((()=>{const g=new T.ConeGeometry(.25,.62,12,4).toNonIndexed(),pa=g.getAttribute('position'),n=pa.count,ca=new Float32Array(n*3),o=new T.Color('#ff7a2a'),wt=new T.Color('#fff3d6');g.deleteAttribute('normal');
+ const coneVC=own((()=>{const g=(comicOn()?new T.CylinderGeometry(.0006,.25,.62,12,4):new T.ConeGeometry(.25,.62,12,4)).toNonIndexed()/* near-cone only under `?look=comic` (ink-pass tip hole); shipped: main's cone */,pa=g.getAttribute('position'),n=pa.count,ca=new Float32Array(n*3),o=new T.Color('#ff7a2a'),wt=new T.Color('#fff3d6');g.deleteAttribute('normal');
   for(let f=0;f<n;f+=3){const y=(pa.getY(f)+pa.getY(f+1)+pa.getY(f+2))/3,c=Math.abs(y-.02)<.07?wt:o;for(let k=0;k<3;k++){ca[(f+k)*3]=c.r;ca[(f+k)*3+1]=c.g;ca[(f+k)*3+2]=c.b;}}g.setAttribute('color',new T.BufferAttribute(ca,3));g.computeVertexNormals();return g;})());
 
  /* the ball */

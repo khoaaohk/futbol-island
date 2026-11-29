@@ -19,7 +19,6 @@
 .top>*{pointer-events:auto}
 .title{margin:0 auto 0 4px;display:flex;flex-direction:column;line-height:1.05;pointer-events:none;padding:6px 14px;border-radius:14px;background:rgba(250,248,243,.92);box-shadow:0 2px 0 rgba(34,39,43,.1),0 0 0 1px rgba(34,39,43,.06)}
 .title b{white-space:nowrap;font-size:20px;letter-spacing:.14em;color:var(--navy)}
-.title span{font-size:13px;color:#59606a;letter-spacing:.02em}
 .topRight{display:flex;align-items:center;gap:8px}
 /* Done on the right like every screen (Oct 14 2026, user: "done btns should be consistent and on the right"). */
 .doneRight{order:3}
@@ -53,7 +52,6 @@
 /* Phones and touch screens: the walk hint moves up out of the joystick's way; the subtitle hides. */
 @media(max-width:720px),(pointer:coarse){
  .hint{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 62px)}
- .title span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.station{transition:none}}
 @media(orientation:landscape){.root{--control-bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
@@ -68,11 +66,6 @@
 }
 
 /* Ball studio shortcut (Oct 26 2026): bottom right, clear of the joystick (bottom left) and the hint; 48 px tall tap target. */
-.ballEntry{position:absolute;z-index:5;right:max(16px,calc(12px + env(safe-area-inset-right,0px)));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 24px);display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:800 15px/1 inherit;letter-spacing:.03em;box-shadow:0 10px 24px -10px rgba(239,90,47,.7);cursor:pointer}
-.ballEntry svg{width:22px;height:22px}
-.ballEntry:hover{background:#d94b22}
-.ballEntry:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
-@media(min-width:721px) and (pointer:fine){.ballEntry{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px)}}
 
 /* Shared button hover (owner, Nov 23 2026; tokens in app/globals.css --btn-hover-*): mouse only, brighten + gold ring outline. Hover only. */
 @media(hover:hover) and (pointer:fine){

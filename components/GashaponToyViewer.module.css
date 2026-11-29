@@ -43,3 +43,9 @@
 @media(hover:hover) and (pointer:fine){
  .act.act:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+
+/* `?look=comic` (lib/graphics/comicPreviewLook.ts): the comic stage behind the transparent toy canvas: warm paper, a soft spot of light
+   and a halftone tone fading to clean paper behind the toy (the Kit Shop studios' stage family). Static; the toy's colours are not touched. */
+.root[data-look=comic]{background:radial-gradient(64% 46% at 50% 36%,#fffdf4 0,#fbf1dc 50%,#f1dcb4 100%)}
+.root[data-look=comic]::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.17;background:radial-gradient(circle,#ef5a2f 0 1.7px,#0000 2.3px) 0 0/13px 13px;
+ -webkit-mask-image:radial-gradient(74% 58% at 50% 38%,#0000 40%,#000 100%);mask-image:radial-gradient(74% 58% at 50% 38%,#0000 40%,#000 100%)}

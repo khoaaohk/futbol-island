@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {seaTurtleGeometry} from '../../graphics/seaTurtle';
+import {comicOn} from '../../graphics/comicLook';
+import {comicFish} from '../comicReef';
 
 /**
  * Ambient sea life for the clear water window (Oct 19 2026, "I would like to see fish and other sea creatures moving").
@@ -57,5 +59,8 @@ export function creatureGeometry(kind:CreatureKind):T.BufferGeometry{
   for(const s of [-1,1]){blob(p,[.07,.04,.06],[-.2,.09,s*.2],shell,under,4,2);
    for(let i=0;i<3;i++){const x=-.06+i*.09;tri2(p,[x-.015,.06,s*.1],[x+.015,.06,s*.1],[x+.03,0,s*.3],leg,[0,0,1]);}}
  }
- return build(p);
+ const g=build(p);
+ // Comic look: a readable two-tone fish with bars (bigger: it was a tiny grey shape from the play camera), smooth jelly and crab; same triangles.
+ if(comicOn()){comicFish(g,kind==='fish'?1:0,true);if(kind==='fish')g.scale(1.35,1.5,1.35);}
+ return g;
 }

@@ -1,0 +1,433 @@
+import * as T from 'three';
+import {effectiveTier,subscribeHeatTier} from './heatTier';
+import {installShadowKernel} from './shadowKernel';
+/**
+ * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
+ * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the
+ * switch nothing in this file runs: installComicLook() returns at once and every other module only reads comicOn() === false.
+ *
+ * Scope: the ISLAND renderer only (applied by applyGfxDevSwitches, which Town and the warm-up both call). Like the shadow filter
+ * (shadowKernel.ts), the shader edits are made to three's global chunk table only while THIS renderer is inside render / compile /
+ * compileAsync, so the shop, arcade and preview renderers never see them.
+ *
+ * 1. Banded light (lights_fragment_begin, every lit island program: ground, ocean, buildings, props, beans, trees): the sun's
+ *    lambert term times the shadow map is cut into three flat bands (shade / half / lit) with an fwidth-wide step (1-2 px); the
+ *    shadow map's soft edge goes crisp the same way. Specular follows the band (no extra term).
+ * 2. Coloured shade: the hemisphere fill is flattened toward its mean and pushed lavender / periwinkle (COMIC_SHADE), and lifted a
+ *    little so a shaded wall reads as a mid tone, not a dark one. The fill colour is still the time of day's (islandLighting.ts
+ *    comic presets), so dusk shade goes mauve and night stays a readable blue-violet.
+ * 3. Hatching: thin 45 degree lines in screen space, only in the shade band, very faint (a printed look; stable on screen).
+ * 4. Ink lines (one extra full-screen pass): the scene is drawn into one render target with a depth texture; the composite pass
+ *    reads 5 depths and inks where the Laplacian of 1/z (exactly 0 on any plane) jumps: silhouettes (strong) and creases (lighter),
+ *    a constant width on screen, thinned with distance. The same pass adds a faint paper grain. Ink #231a2e = the arcade house ink.
+ *    Dropped first: heat tier >= 2 and Battery saver draw straight to the canvas (no target, no pass); bands stay.
+ * 5. Palette: colour saturation +12 % (color_fragment), AgX tone curve; the sky / sea / light presets read comicOn().
+ */
+/** The page's query string, or '' with no window / no location (Node test sandboxes with a stub window, server render).
+ *  Every URL flag reader in the comic code goes through this, so a missing window, location or search reads as "off" and never throws. */
+export function urlSearch():string{try{if(typeof window==='undefined'||!window||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
+/** The comic look is the DEFAULT for everyone (owner, Nov 29 2026: "i want the comic for everyone") where the build says so:
+ *  NEXT_PUBLIC_LOOK_DEFAULT=comic (next.config sets it on Vercel builds; a local dev server / build passes it by hand). There,
+ *  `?look=classic` shows the shipped look (the way back, and the before / after). Without it (Node tests, local runs) the look
+ *  is on only with `?look=comic`, as before, so every pinned shipped-look test is untouched. */
+let COMIC_DEFAULT=false;try{COMIC_DEFAULT=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{/* a sandbox with no `process` (tests): off */}
+let cached:boolean|null=null;
+export function comicOn():boolean{
+ if(typeof window==='undefined')return false;
+ if(cached===null){try{const look=new URLSearchParams(urlSearch()).get('look');cached=look==='comic'||(COMIC_DEFAULT&&look!=='classic');}catch{cached=false;}}
+ return cached;
+}
+/**
+ * COLOUR RESPONSE (owner, Nov 27 2026 21:40): the look on the preview is the PROTOTYPE's (070790d3: AgX, the banded light / tinted fill /
+ * hatching below, its presets in islandLighting.ts), which he approved. The rollout's re-grade (Neutral tone map, soft-terminator bands,
+ * the flat shade wash, lit fill, the ground palette, its own presets) is a PROPOSAL only: `?look=comic&grade=2` (comicGrade2()), to be
+ * shown to him as before / after pairs. Nothing in the grade-2 block below runs without the flag.
+ */
+let grade2Flag:boolean|null=null;
+export function comicGrade2():boolean{if(typeof window==='undefined')return false;if(grade2Flag===null){try{grade2Flag=comicOn()&&new URLSearchParams(urlSearch()).get('grade')==='2';}catch{grade2Flag=false;}}return grade2Flag;}
+/** Shade tint (multiplies the hemisphere fill): lavender / periwinkle. Luminance kept near 1. */
+/** Sand-and-ground clean-up (owner Nov 27 22:45, shot OURS-271): the cast-shadow edge is cut once at half coverage (the two band cuts
+ *  on N.L x coverage drew a stepped double rim that followed the shadow-map texels), the 45 degree shade hatching is gone and the
+ *  paper grain is an even 1.2 % (both read as speckle on sand, platforms and train panels), and the ink pass no longer creases the
+ *  shallow folds between big ground triangles. No colour, band level or light level changes. `&paper=old` keeps the earlier
+ *  behaviour for a before / after. */
+let paperOld:boolean|null=null;
+/** Dev-only switch-off flags for the budget measurements (Nov 28 budget agent, comic-look/scripts/budget.cjs): `&dev_<name>=0`. Always
+ *  null in production builds, so nothing a player can reach changes. */
+export function comicDevFlag(name:string):string|null{try{if(process.env.NODE_ENV==='production')return null;}catch{}if(typeof window==='undefined')return null;try{return new URLSearchParams(urlSearch()).get('dev_'+name);}catch{return null;}}
+export function comicPaperOld():boolean{if(typeof window==='undefined')return false;if(paperOld===null){try{paperOld=new URLSearchParams(urlSearch()).get('paper')==='old';}catch{paperOld=false;}}return paperOld;}
+/** The ink pass's ground marker: ground programs (groundTint.ts) write this as alpha while the look draws into its own target (0
+ *  there, 1 everywhere else), so the ink pass can tell ground from everything else and leave small steps between ground layers
+ *  (the beach ribbon on the land base, path patches) uninked: the long straight seam lines across sand. */
+export const COMIC_GROUND_MARK={value:1};
+/** A see-through sheet over the ground (the shore water) keeps the target's alpha: the ground marker under it survives, so the ink
+ *  pass treats the sand / seabed below as ground (owner Nov 29, fishing: straight dark lines across the screen at the water's edge). */
+export function comicKeepTargetAlpha<M extends T.Material>(m:M):M{m.blending=T.CustomBlending;m.blendEquation=T.AddEquation;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;}
+export const COMIC_GRAIN={old:.035,clean:.012,grade2:.012} as const;
+export const COMIC_SHADE=[.74,.77,1.32] as const;
+const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
+
+const DIR_MARK='getDirectionalLightInfo( directionalLight, directLight );';
+const HEMI_LINE='irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
+/** three's lights_fragment_begin with the comic band and shade; null when the chunk no longer has the expected markers. */
+export function comicLightsChunk(chunk:string):string|null{
+ if(chunk.includes('#define COMIC_LIT'))return null;// already patched (a nested render / compile)
+ const a=chunk.indexOf(DIR_MARK);if(a<0||!chunk.includes(HEMI_LINE))return null;
+ const r=chunk.indexOf('RE_Direct(',a);if(r<0)return null;
+ const head=/* glsl */`
+#define COMIC_LIT
+float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
+`;
+ const band=/* glsl */`
+		#ifndef COMIC_SKIP
+		{float cNL=saturate(dot(geometryNormal,directLight.direction));
+		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
+		 #ifndef COMIC_PAPER_OLD
+		 cSh=smoothstep(.42,.58,cSh);// one clean cut at half coverage of the filtered shadow map
+		 #endif
+		 // Ground (groundTint.ts, COMIC_GROUND_BAND; Nov 28 night, the "hard band on a grass hill"): the ground mesh's interpolated normals
+		 // cross the band thresholds along its triangle rows, so an fwidth-wide cut drew a straight step across a slope. A fixed soft width
+		 // in N.L spreads the terminator over the slope instead (and drops the fwidth: cheaper).
+		 #ifdef COMIC_GROUND_BAND
+		 float cL=cNL*cSh,cW=.05;
+		 #else
+		 float cL=cNL*cSh,cW=fwidth(cL)*.9+.004;
+		 #endif
+		 float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);
+		 comicLit=min(comicLit,cB);
+		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
+		 float cUp=dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+		 comicBounce+=comicSun*vec3(1.,.72,.45)*(.075*(1.-cB)*saturate(1.-abs(cUp)*1.4));
+		 directLight.color=comicSun*cB/max(cNL,.25);}
+		#endif
+		`;
+ let out=chunk.slice(0,a+DIR_MARK.length)+'\n\t\tcomicSun=directLight.color;'+chunk.slice(a+DIR_MARK.length,r)+band+chunk.slice(r);
+ const [sr,sg,sb]=COMIC_SHADE;
+ out=out.replace(HEMI_LINE,/* glsl */`#ifdef COMIC_SKIP
+			${HEMI_LINE}
+			#else
+			{vec3 cH=getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cM=(hemisphereLights[ i ].skyColor+hemisphereLights[ i ].groundColor)*.5;
+			 irradiance+=mix(cH,cM,.45)*vec3(${f(sr)},${f(sg)},${f(sb)})*1.18+comicBounce;comicBounce=vec3(0.);}
+			#endif`);
+ return head+out;
+}
+/** Shade-band hatching just before the fragment is written (lit programs only). */
+const OPAQUE_PRE=/* glsl */`
+#if defined( COMIC_LIT ) && !defined( COMIC_SKIP ) && defined( COMIC_PAPER_OLD )
+{float cS=abs(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)-.5)*2.;
+ outgoingLight*=1.-.07*(1.-smoothstep(.12,.3,cS))*(1.-comicLit);}
+#endif
+`;
+const COLOR_POST=/* glsl */`
+diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.12),0.);
+`;
+/** Physical (MeshStandard) programs: Lambert direct light and no indirect specular (no environment map on the island): the GGX
+ *  lobe and its set-up are the most expensive part of three's light loop, and the banded look has no use for it. */
+const PHYSICAL_POST=/* glsl */`
+#ifndef COMIC_SKIP
+#undef RE_Direct
+#define RE_Direct RE_Direct_Comic
+void RE_Direct_Comic( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+}
+#ifndef USE_ENVMAP
+#undef RE_IndirectSpecular
+#endif
+#endif
+`;
+// ---- grade 2 (proposal, `&grade=2`) ----
+/** Band thresholds on N.L (the sun's lambert term): below SHADE the face is in shade, up to HALF it takes the half tone (HALF_TONE of
+ *  the sun), above it the full sun. Each step is SOFT wide (a soft terminator on smooth hills; flat faces are one tone either way).
+ *  The shadow map's edge is cut at half coverage over SHADOW_EDGE (a clean line that sits on the filtered edge, not on the texels). */
+export const COMIC_BANDS={shade:.05,half:.3,soft:.07,halfTone:.6,shadowEdge:.14,wash:.78,bounce:.06} as const;
+
+/** three's lights_fragment_begin with the comic band and shade; null when the chunk no longer has the expected markers. */
+export function comicLightsChunk2(chunk:string):string|null{
+ if(chunk.includes('#define COMIC_LIT'))return null;// already patched (a nested render / compile)
+ const a=chunk.indexOf(DIR_MARK);if(a<0||!chunk.includes(HEMI_LINE))return null;
+ const r=chunk.indexOf('RE_Direct(',a);if(r<0)return null;
+ const B=COMIC_BANDS;
+ const head=/* glsl */`
+#define COMIC_LIT
+float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.),comicFill=vec3(0.);
+`;
+ const band=/* glsl */`
+		#ifndef COMIC_SKIP
+		{float cNL=dot(geometryNormal,directLight.direction);
+		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
+		 cSh=smoothstep(${f(.5-B.shadowEdge)},${f(.5+B.shadowEdge)},cSh);
+		 float cB=(${f(B.halfTone)}*smoothstep(${f(B.shade-.03)},${f(B.shade+.03)},cNL)+${f(1-B.halfTone)}*smoothstep(${f(B.half-B.soft)},${f(B.half+B.soft)},cNL))*cSh;
+		 comicLit=min(comicLit,cB);
+		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
+		 float cUp=dot(geometryNormal,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));// world up in view space (no matrix multiply)
+		 comicBounce+=comicSun*vec3(1.,.7,.42)*(${f(B.bounce)}*(1.-cB)*saturate(1.-abs(cUp)*1.4));
+		 directLight.color=comicSun*cB/max(cNL,.05);}
+		#endif
+		`;
+ let out=chunk.slice(0,a+DIR_MARK.length)+'\n\t\tcomicSun=directLight.color;'+chunk.slice(a+DIR_MARK.length,r)+band+chunk.slice(r);
+ // Fill: in shade the hemisphere's sky colour, flat (no top / bottom gradient: big even shade fields); in the sun a neutral warm-white
+ // fill of the same strength, so lit colours stay clean (no lavender cast on sunlit cream).
+ out=out.replace(HEMI_LINE,/* glsl */`#ifdef COMIC_SKIP
+			${HEMI_LINE}
+			#else
+			{vec3 cS=hemisphereLights[ i ].skyColor,cH=mix(getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cS,.7);
+			 comicFill=cH;irradiance+=mix(cH,max(cH,vec3(dot(cS,vec3(.3333)))*vec3(1.05,1.,.9)),comicLit)+comicBounce;comicBounce=vec3(0.);}// lit fill >= the shade fill in every channel
+			#endif`);
+ return head+out;
+}
+/** Just before the fragment is written (lit programs only): the shade WASH (in shade a surface's own colour gives way, by `wash`, to
+ *  its brightness times the shade colour: cream, brick and grass all fall into one lavender family instead of going muddy; no
+ *  floor, so shade is never brighter than the lit surface: the Nov 27 night regression, guarded by tests/comic-look.cjs), then
+ *  faint 45 degree hatching in the shade band (screen space: stable). Emissive pixels (lit windows, lamps) are left alone. */
+const OPAQUE_PRE2=/* glsl */`
+#if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
+{float cK=(1.-comicLit)*(1.-saturate(dot(totalEmissiveRadiance,vec3(2.))));
+ float cl=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+ outgoingLight=mix(outgoingLight,comicFill*(cl*.3183),cK*${f(COMIC_BANDS.wash)});// brightness x shade colour, no floor: a dark surface stays dark, and shade is never brighter than the same surface in the light
+}// (per-material shade hatching removed Nov 27: the owner read it as dither noise; the paper texture is the composite's even grain)
+#endif
+`;
+const COLOR_POST2=/* glsl */`
+diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.14),0.);
+`;
+type Chunks=Record<string,string>;
+/** The look's chunk overrides for a chunk table (tests/comic-look.cjs; the island renderer swaps them in around render / compile). */
+export function comicChunks(table:Chunks):Partial<Chunks>|null{return patched(table);}
+function patched(table:Chunks):Partial<Chunks>|null{
+ const g2=comicGrade2(),lights=(g2?comicLightsChunk2:comicLightsChunk)(table.lights_fragment_begin);if(!lights)return null;
+ if(g2)return {common:'#define COMIC_LOOK\n#define COMIC_GRADE2\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE2+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST2,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+ return {common:'#define COMIC_LOOK\n'+(comicPaperOld()?'#define COMIC_PAPER_OLD\n':'')+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+}
+
+/** Depth softness (owner Nov 27 2026). Tier 1 (every device with the ink pass): from `from` to `to` metres the picture eases toward
+ *  the horizon colour (`mix` at most, `haze` of it the horizon, the rest its own grey) and the ink thins and fades. Tier 2
+ *  (`&dof=1` / `&dof=0`; default ON off phones): a far-only blur up to `blur` ink-widths, in the same pass. Nothing changes nearer
+ *  than `from`: the player, the ball and anything a few seconds away stay crisp. */
+export const COMIC_DEPTH={from:70,to:330,mix:.3,haze:.7,blur:1.6} as const;
+/** Under water (owner Nov 28 2026, on the reef: "have it kind of blurred since it's in the water", "also blur farther things away").
+ *  From above: pixels below the sea surface (`skin` m under it) lose the ink line (they are seen through the water; their own
+ *  shaders already tint, desaturate and wobble them). In the dive room (its own scene, fogged): thin (`line` of the island's width),
+ *  tinted lines (`tint` toward the water colour) near the camera only, fading out between `inkFrom` and `inkTo` metres; colour
+ *  eases toward the water colour from the room's `from` to `to` metres (`mix`); `blur` is the far-only blur radius in ink widths
+ *  (the same eight reads as the island's tier 2, no extra pass): `&uwblur=1` / `&uwblur=0`, default ON off phones. */
+export const COMIC_UNDERWATER={skin:.07,inkFrom:4,inkTo:13,line:.6,tint:.5,mix:.55,blur:3.2,from:7.5,toShare:.62} as const;
+const INK=[0x23/255,0x1a/255,0x2e/255] as const;
+let uwBlurFlag:boolean|null=null;
+export function comicUwBlurOn():boolean{if(uwBlurFlag===null){try{const v=new URLSearchParams(urlSearch()).get('uwblur');uwBlurFlag=v==='1'?true:v==='0'?false:!comicPhone();}catch{uwBlurFlag=false;}}return uwBlurFlag;}
+/** Town sets this each frame: 0 in lessons (players must read the far end of a pitch), 1 otherwise. */
+export const comicDepthSoft={value:1};
+let dofFlag:boolean|null=null;
+export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearchParams(urlSearch()).get('dof');dofFlag=v==='1'?true:v==='0'?false:!comicPhone();}catch{dofFlag=false;}}return dofFlag;}
+/** Heat PROPOSALS (Nov 28, MORNING SUMMARY 6; off by default, the default picture is unchanged): the scene target's antialiasing.
+ *  `&aa=move`  MSAA off while the view moves, back on after the view has been still SHARP_SETTLE_MS (quality.ts, 500 ms): two targets
+ *              kept allocated (no re-allocation on a switch), the still frame is the default frame.
+ *  `&aa=ink`   MSAA off always + a small edge smoother folded into the composite (COMIC_SMOOTH below; no extra pass).
+ *  `&aa=moveink` = move, with the smoother on the moving frames only.
+ *  Desktop is a proposal as well (the flags act on any device, so the owner can compare on a laptop). */
+export type ComicAa='msaa'|'move'|'ink'|'moveink';
+let aaFlag:ComicAa|null=null;
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. */let m:ComicAa=comicPhone()?'ink':'msaa';try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa')m=v;}catch{}aaFlag=m;}return aaFlag;}
+/** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
+ *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
+const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
+export const comicMotion:{still:boolean;stillSince:number;switches:number;force?:'moving'|'still';forceSmooth?:0|1}={still:true,stillSince:-1,switches:0};// force: dev scripts only
+export function comicMotionUpdate(now:number,moving:boolean,sharpNow:boolean){
+ const m=comicMotion;let still=m.still;
+ if(sharpNow){still=true;m.stillSince=-1;}else if(moving){still=false;m.stillSince=-1;}
+ else{if(m.stillSince<0)m.stillSince=now;if(now-m.stillSince>=AA_SETTLE_MS)still=true;}
+ if(still!==m.still){m.still=still;m.switches++;}
+}
+/** The edge smoother (aa=ink / moveink): FXAA-style, on the finished picture before the ink. Four bilinear reads at the pixel corners
+ *  (each = a 2x2 average: the 3x3 neighbourhood in four reads) give the local contrast and the edge direction; only where the
+ *  contrast is high, two more reads ALONG the edge replace the pixel. Sampling along the edge keeps thin bright lines (pitch
+ *  markings, wires, sign text) bright instead of blurring them into the background; a result outside the neighbourhood's range is
+ *  refused (keeps the original pixel). uSmooth 0 skips it (aa=moveink at rest). */
+const SMOOTH_GLSL=/* glsl */`
+ if(uSmooth>0.){vec3 L=vec3(.299,.587,.114);vec2 t=uTexel;
+  float nw=dot(texture2D(tColor,vUv+t*vec2(-.5,.5)).rgb,L),ne=dot(texture2D(tColor,vUv+t*vec2(.5,.5)).rgb,L),
+   sw=dot(texture2D(tColor,vUv+t*vec2(-.5,-.5)).rgb,L),se=dot(texture2D(tColor,vUv+t*vec2(.5,-.5)).rgb,L),m=dot(px.rgb,L);
+  float lo=min(m,min(min(nw,ne),min(sw,se))),hi=max(m,max(max(nw,ne),max(sw,se)));
+  if(hi-lo>max(.04,hi*.125)){
+   vec2 dir=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));
+   float rcp=1./(min(abs(dir.x),abs(dir.y))+max((nw+ne+sw+se)*.03125,.0078125));
+   dir=clamp(dir*rcp,-6.,6.)*t;
+   vec3 a=.5*(texture2D(tColor,vUv-dir*(1./6.)).rgb+texture2D(tColor,vUv+dir*(1./6.)).rgb);
+   float la=dot(a,L);if(la>=lo-.004&&la<=hi+.004)gl_FragColor.rgb=a;}}
+`;
+const PX_LINE='vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);';
+/** Ink + tone + paper composite (the only pass the look adds). */
+const COMPOSITE_FRAG=/* glsl */`
+uniform sampler2D tColor,tDepth;uniform vec2 uTexel,uLin;uniform float uW,uGrain,uSoft,uDof,uOld;uniform vec3 uInk,uHaze;uniform vec4 uRange,uUw;
+varying vec2 vUv;varying float vUwRow;
+float lin(float d){return uLin.x-d*uLin.y;}// 1 / view depth = (far - d (far - near)) / (near far), its two constants worked out on the CPU (15 ALU less over the five reads: pays for the under-water test)
+float iz(vec2 uv){return lin(texture2D(tDepth,uv).r);}
+void main(){
+ // Depth softness (owner Nov 27: "further away things should be a little blur for depth"), tier 1, in this same pass (no extra
+ // read): far rises from COMIC_DEPTH.from to .to metres; far ink is thinner and fades sooner, far colour eases toward the
+ // horizon colour and loses a little saturation. uSoft 0 (lessons) = the look as before.
+ float d0=texture2D(tDepth,vUv).r,c=lin(d0),far=smoothstep(uRange.x,uRange.y,1./c)*uSoft;
+ vec2 o=uTexel*uW*(1.-.4*far);
+ float l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
+ float lap=(abs(l+r-2.*c)+abs(u+d-2.*c))/c,z=1./c;
+ // Ground pixels (alpha 0: groundTint.ts COMIC_GROUND_MARK) are inked only where the jump is many pixels' worth of the ground's own
+ // depth slope: an object or a ridge in front, not the fold between two big triangles or the 3 cm step between two ground layers.
+ float grad=(min(abs(l-c),abs(r-c))+min(abs(u-c),abs(d-c)))/c;
+ // creases (a change of slope on one surface) light, silhouettes (a jump) full; thinner with distance, none on the sky
+ float e=max(smoothstep(.0025,.006,lap)*.55,smoothstep(.03,.09,lap));
+ e*=(1.-smoothstep(uRange.z,uRange.w,z)*uUw.z)*(1.-.6*far);
+ // under water (COMIC_UNDERWATER): from above, a pixel whose world height lies below the sea surface carries almost no ink (it is seen
+ // THROUGH the water): depth along the view ray x the ray's rise per metre (vUwRow, linear across the screen: worked out per vertex)
+ // against the sea level under the camera (uUw.x). In the dive room the ranges above come from the room (near, soft, tinted lines only).
+ e*=1.-.93*step(z*vUwRow,uUw.x);
+ // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
+ vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);
+ // hill ground (alpha 0.25: Summit Isle's slopes, summitIsleWorld.ts hillMat) adds 0.02 to its own slope here, so a fold in front of a
+ // fold (a jump of a few tenths) carries no ink: thin dark lines crossed the hill from the train. Objects (alpha 1) are not ground: unchanged.
+ e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6+px.a*.08)),step(px.a,.5)*(1.-uOld));
+ // ground whose far neighbour lies under the sea (the beach ribbon's / land base's rim over the seabed seen through the water; owner
+ // Nov 29, fishing: straight dark lines across the screen at the water's edge): no ink. Objects (alpha 1) and the sky keep theirs.
+ {float zf=1./max(min(min(l,r),min(u,d)),1e-6);e*=1.-step(px.a,.5)*(1.-uOld)*step(zf*vUwRow,uUw.x)*step(zf*(uLin.x-uLin.y),.95);}
+ float sky=step(.99999,d0),fw=far*(1.-sky);
+ // tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0
+ if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;
+  b+=(texture2D(tColor,vUv+r*vec2(1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(1.,-1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,-1.)).rgb)*1.5;
+  b+=texture2D(tColor,vUv+r*vec2(2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(-2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(0.,2.)).rgb+texture2D(tColor,vUv+r*vec2(0.,-2.)).rgb;
+  gl_FragColor.rgb=b/12.;}
+ {float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(lum),uHaze,${COMIC_DEPTH.haze.toFixed(2)}),fw*uUw.w);}
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,uInk,e*.88);
+ vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);// even white grain, one cell per ink width
+ gl_FragColor.rgb*=1.+(h-.5)*uGrain*(1.-sky);// paper grain on the world, never on the sky (a clean gradient)
+}`;
+export const COMIC_COMPOSITE_FRAG=COMPOSITE_FRAG;
+/** aa=ink / moveink only: the same composite with the smoother after the centre colour read (the default program is untouched). */
+export const COMIC_SMOOTH_FRAG=COMPOSITE_FRAG.replace('uniform vec3 uInk,uHaze;','uniform vec3 uInk,uHaze;uniform float uSmooth;').replace(PX_LINE,PX_LINE+SMOOTH_GLSL);
+const COMPOSITE_VERT=/* glsl */`uniform vec3 uUwRow;varying vec2 vUv;varying float vUwRow;void main(){vUv=position.xy*.5+.5;vUwRow=dot(uUwRow,vec3(vUv,1.));gl_Position=vec4(position.xy,0.,1.);}`;
+
+export type ComicStats={pass:boolean;width:number;height:number};
+const installed=new WeakSet<T.WebGLRenderer>();
+export const comicStats:ComicStats={pass:false,width:0,height:0};
+/** Install the look on the island renderer (no-op without `?look=comic`). Idempotent. */
+export function installComicLook(renderer:T.WebGLRenderer):boolean{
+ if(!comicOn())return false;
+ const table=T.ShaderChunk as unknown as Chunks;
+ if(!table.lights_fragment_begin.includes(DIR_MARK))return false;
+ renderer.toneMapping=comicGrade2()?T.NeutralToneMapping:T.AgXToneMapping;// every time (Town re-applies its own settings to the warm renderer, then calls this); Neutral only in the grade-2 proposal
+ if(installed.has(renderer))return true;
+ installed.add(renderer);
+ // cheaper shadows: the 4-tap bilinear filter (shadowKernel.ts) instead of 16 taps; the band step makes the edge crisp either way
+ installShadowKernel(renderer,4);
+ const withChunks=<A extends unknown[],R>(fn:(...a:A)=>R)=>(...a:A):R=>{
+  if(table.lights_fragment_begin.includes('#define COMIC_LIT'))return fn(...a);// nested call: the table is already patched
+  const p=patchedCached(table);if(!p)return fn(...a);
+  const keep:Partial<Chunks>={};for(const k of Object.keys(p)){keep[k]=table[k];table[k]=p[k]!;}
+  try{return fn(...a);}finally{for(const k of Object.keys(keep))table[k]=keep[k]!;}
+ };
+ // the patched table is built once per set of source chunks (it was rebuilt by string search / replace on every render call: ~1 % of
+ // the frame's CPU at 4x throttle); a changed source chunk (another patcher) builds it again
+ let cacheSrc:string[]|null=null,cacheOut:Partial<Chunks>|null=null;
+ function patchedCached(t:Chunks):Partial<Chunks>|null{
+  const src=[t.common,t.lights_fragment_begin,t.opaque_fragment,t.color_fragment,t.lights_physical_pars_fragment];
+  if(!cacheSrc||src.some((v,i)=>v!==cacheSrc![i])){cacheSrc=src;cacheOut=patched(t);}
+  return cacheOut;
+ }
+ // the ink pass: one target (colour half-float, depth float), one full-screen triangle
+ let passOn=effectiveTier()<2;subscribeHeatTier(()=>{passOn=effectiveTier()<2;});
+ let target:T.WebGLRenderTarget|null=null;
+ const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+ const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink';
+ const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:smooth?COMIC_SMOOTH_FRAG:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
+  uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uLin:{value:new T.Vector2(1,.998)},uW:{value:1},uGrain:{value:comicGrade2()?COMIC_GRAIN.grade2:comicPaperOld()?COMIC_GRAIN.old:COMIC_GRAIN.clean},uOld:{value:comicPaperOld()?1:0},uInk:{value:new T.Vector3(INK[0],INK[1],INK[2])},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},uRange:{value:new T.Vector4(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220)},uUw:{value:new T.Vector4(-1e9,0,.75,COMIC_DEPTH.mix)},uUwRow:{value:new T.Vector3()},...(smooth?{uSmooth:{value:1}}:{})}});
+ const hazeTmp=new T.Color(),inkDive=new T.Vector3();
+ const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
+ const vp=new T.Vector4(),samples=comicPhone()?2:4;
+ const baseRender=renderer.render.bind(renderer);
+ const render=(scene:T.Object3D,camera:T.Camera)=>{
+  const cam=camera as T.PerspectiveCamera;
+  if(!passOn||renderer.getRenderTarget()!==null||!cam.isPerspectiveCamera||!(scene as T.Scene).isScene||scene===quadScene){comicStats.pass=false;return baseRender(scene,camera);}
+  renderer.getCurrentViewport(vp);const w=Math.max(1,vp.z|0),h=Math.max(1,vp.w|0);
+  // aa=move / moveink: a second, MSAA-free target allocated with the first and resized with it; each frame picks one (no
+  // re-allocation, no dispose on a switch). aa=ink: only the MSAA-free one. Default: only the MSAA one (as before).
+  if(aa!=='msaa'){if(!targetNo){targetNo=makeTarget(w,h,0);}else if(targetNo.width!==w||targetNo.height!==h)targetNo.setSize(w,h);}
+  if(aa!=='ink'){if(!target){
+   // Flagged as an XR target so three writes the SAME finished picture into it as to the canvas (tone mapping + sRGB encode in
+   // every program, including the raw-output ShaderMaterials such as the sky dome), stored as plain RGBA8 (no hardware sRGB):
+   // the program keys match the canvas path, so dropping the pass (heat tier) never recompiles anything.
+   target=makeTarget(w,h,samples);}
+  else if(target.width!==w||target.height!==h)target.setSize(w,h);}
+  if(aa==='ink'||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h);else pass(target!,scene,camera,cam,w,h);
+ };
+ function makeTarget(w:number,h:number,n:number){
+  const t=new T.WebGLRenderTarget(w,h,{samples:n,depthBuffer:true,colorSpace:T.SRGBColorSpace});t.texture.internalFormat='RGBA8';
+  (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);return t;}
+ let targetNo:T.WebGLRenderTarget|null=null;
+ function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number){
+  if(smooth)mat.uniforms.uSmooth.value=comicMotion.forceSmooth??(aa==='ink'||!aaStill()?1:0);
+  renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
+  const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
+  renderer.setRenderTarget(null);
+  const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;u.uLin.value.set(1/cam.near,(cam.far-cam.near)/(cam.near*cam.far));
+  u.uW.value=Math.max(1,renderer.getPixelRatio()*.7);
+  const hazeSet=()=>{const fog=(scene as T.Scene).fog as T.Fog|null,bg=(scene as T.Scene).background as T.Color|null,c=fog?.color??(bg&&(bg as T.Color).isColor?bg:null);if(c){hazeTmp.copy(c).getRGB(hazeTmp as unknown as T.RGB,T.SRGBColorSpace);u.uHaze.value.set(hazeTmp.r,hazeTmp.g,hazeTmp.b);}};
+  u.uSoft.value=comicDepthSoft.value;u.uDof.value=comicDofOn()?COMIC_DEPTH.blur:0;hazeSet();
+  {// under water (COMIC_UNDERWATER above): the dive room (scene.userData.comicDive, set by diveRoom.ts) or the island's sea level (scene.userData.comicSea, world.ts)
+   const ud=(scene as T.Scene).userData as {comicDive?:{from:number;to:number}|null;comicSea?:number},dv=ud.comicDive,U=COMIC_UNDERWATER;
+   if(dv){u.uRange.value.set(dv.from,dv.to,U.inkFrom,U.inkTo);u.uUw.value.set(-1e9,0,1,U.mix);u.uInk.value.copy(inkDive.set(INK[0],INK[1],INK[2]).lerp(u.uHaze.value as T.Vector3,U.tint));u.uSoft.value=1;u.uDof.value=comicUwBlurOn()?U.blur:0;u.uW.value=Math.max(1,u.uW.value*U.line);}
+   else{u.uRange.value.set(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220);const e=cam.matrixWorld.elements,ty=Math.tan(cam.fov*Math.PI/360)/(cam.zoom||1),tx=ty*cam.aspect;
+    u.uUw.value.set(ud.comicSea===undefined?-1e9:ud.comicSea-U.skin-e[13],0,.75,COMIC_DEPTH.mix);u.uUwRow.value.set(2*e[1]*tx,2*e[5]*ty,-e[9]-e[1]*tx-e[5]*ty);u.uInk.value.set(INK[0],INK[1],INK[2]);}}
+  baseRender(quadScene,quadCam);
+  renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
+  comicStats.pass=true;comicStats.width=w;comicStats.height=h;lastTarget=target;
+ }
+ let lastTarget:T.WebGLRenderTarget|null=null;
+ const aaStill=()=>comicMotion.force?comicMotion.force==='still':comicMotion.still;
+ // dev-only measuring hook (heat A/B scripts: time the composite alone against the last frame's target)
+ if(process.env.NODE_ENV!=='production'){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>lastTarget??target;(dev as {motion?:typeof comicMotion}).motion=comicMotion;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
+ renderer.render=withChunks(render);
+ renderer.compile=withChunks(renderer.compile.bind(renderer));
+ // compileAsync calls this.compile (wrapped above) synchronously, so it is not wrapped again
+ return true;
+}
+
+/** Phone / tablet (the same test as quality.ts dynamicResolutionEnabled; not imported: quality.ts imports this file). */
+export function comicPhone():boolean{try{return window.matchMedia('(pointer: coarse)').matches||(window.devicePixelRatio||1)>2;}catch{return false;}}
+/** URL switches read once (comparison aids for the owner, any build): `?sun=low` (longer shadows), `?cam=low` (low chase camera). */
+let q:{sun:boolean;cam:boolean}|null=null,qSearch='';
+function qs(){if(q&&urlSearch()===qSearch)return q;/* re-read when the query changes: a client-side navigation used to keep `cam=low` (owner 255: a low camera without the flag) */qSearch=urlSearch();
+ try{const p=new URLSearchParams(urlSearch());q={sun:p.get('sun')==='low',cam:p.get('cam')==='low'};}catch{q={sun:false,cam:false};}return q;}
+/** The island sun's offset from its target: the live one (36 degrees up) or, with `?sun=low`, 23 degrees up (shadows ~1.75x longer).
+ *  Read at module load by islandLighting (ISLAND_SUN_POSITION) and islandShadows (SUN_OFFSET); Town uses SUN_OFFSET. */
+export function islandSunOffset():readonly [number,number,number]{
+ return typeof window!=='undefined'&&qs().sun?[-288,150,198]:[-288,252,198];
+}
+/** `?look=comic&time=day|sunset|night`: a time-of-day preset for review (the settings offer Day = the golden-hour preset, and Night). */
+export function comicTimeOverride():'day'|'sunset'|'night'|null{if(!comicOn())return null;try{const t=new URLSearchParams(urlSearch()).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
+/** `?look=comic&sea=comic`: the rejected flat-band sea draft (waterSurface.ts COMIC_OCEAN). Read once. */
+let seaFlag:boolean|null=null;
+/** Which sea the comic look draws: 'same' = the shipped water's look through the cheaper program (waterSurface.ts sameSeaOcean: the
+ *  same maths, work skipped only where it provably adds nothing; owner Nov 28 "keep the water the exact same colour"), 'live' = the
+ *  shipped program itself (`&sea=shipped` or `&sea=live`, for an A / B), 'draft' = the rejected flat bands (`&sea=comic`), 'comic2' =
+ *  the second redesign (waterSurface.ts COMIC_OCEAN2, `&sea=comic2`). Without the flag the comic look draws COMIC_SEA_DEFAULT. */
+export const COMIC_SEA_DEFAULT:'same'|'live'|'comic2'='same';
+export type ComicSeaMode='same'|'live'|'draft'|'comic2';
+let seaMode:ComicSeaMode|null=null;
+export function comicSeaMode():ComicSeaMode{if(seaMode===null){let m:ComicSeaMode=COMIC_SEA_DEFAULT;try{const v=new URLSearchParams(urlSearch()).get('sea');m=v==='comic'?'draft':v==='comic2'?'comic2':v==='live'||v==='shipped'?'live':v==='same'?'same':COMIC_SEA_DEFAULT;}catch{}seaMode=comicOn()?m:'live';}return seaMode;}
+export function comicSeaOn():boolean{if(seaFlag===null){try{seaFlag=new URLSearchParams(urlSearch()).get('sea')==='comic';}catch{seaFlag=false;}}return seaFlag;}
+export function lowCamOn():boolean{return typeof window!=='undefined'&&qs().cam;}
+/**
+ * `?cam=low`: a low, wide chase camera close behind the walker, for the DRAWN frame only (Town's own follow camera keeps its state:
+ * lowChaseBegin saves it, lowChaseEnd puts it back after the render, like the tunnel's per-frame light). Comparison aid, not a mode.
+ */
+const saved={p:new T.Vector3(),q:new T.Quaternion(),fov:40,on:false};let chaseYaw=NaN;const tmp=new T.Vector3();
+export function lowChaseBegin(camera:T.PerspectiveCamera,body:T.Object3D,dt:number){
+ if(!lowCamOn())return;
+ const yaw=body.rotation.y;if(chaseYaw!==chaseYaw)chaseYaw=yaw;
+ let d=yaw-chaseYaw;d=Math.atan2(Math.sin(d),Math.cos(d));chaseYaw+=d*(1-Math.exp(-Math.max(0,dt)*3));
+ saved.p.copy(camera.position);saved.q.copy(camera.quaternion);saved.fov=camera.fov;saved.on=true;
+ const b=body.getWorldPosition(tmp),fx=Math.sin(chaseYaw),fz=Math.cos(chaseYaw);
+ camera.position.set(b.x-fx*5.2,b.y+2.1,b.z-fz*5.2);camera.lookAt(b.x+fx*6,b.y+1.3,b.z+fz*6);
+ camera.fov=58;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}
+export function lowChaseEnd(camera:T.PerspectiveCamera){
+ if(!saved.on)return;saved.on=false;camera.position.copy(saved.p);camera.quaternion.copy(saved.q);camera.fov=saved.fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}

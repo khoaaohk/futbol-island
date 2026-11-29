@@ -52,8 +52,22 @@ export const LOBE_GROW=1.17;
 export const FOLIAGE_TYPE='BroadleafIcosahedronClumps';
 /** `lobes`: each clump's matrix in tree space (a unit icosahedron / dodecahedron, corners jittered +-9 %) and `crown` the leaves' box
  *  (polish Nov 27 2026: fruit rigs hang their fruit on the clumps the tree really has, whatever size variety / lean / tier made). */
-export type BroadleafTree={leaves:T.BufferGeometry;shade:Float32Array;bark:T.BufferGeometry;shape:string;triangles:number;top:number;reach:number;lobes:T.Matrix4[];crown:{min:T.Vector3;max:T.Vector3}};
+export type BroadleafTree={/** Comic look (comicTrees.ts): the leaves' paint; `shade` then carries the colours. */paint?:string;leaves:T.BufferGeometry;shade:Float32Array;bark:T.BufferGeometry;shape:string;triangles:number;top:number;reach:number;lobes:T.Matrix4[];crown:{min:T.Vector3;max:T.Vector3}};
 const up=new T.Vector3(0,1,0);
+/** Comic look (lib/town/comicTrees.ts installComicTrees): one kit builds every tree, bush, pine and hedge swell in place of the
+ *  builders below, returning the same data. null (the shipped look, always) = this file as it was. No import: tests load it alone. */
+export type TreeContext='street'|'park'|'summit'|'orchard';
+type TreeOptions={trunkTop?:number;trunkFoot?:number;sides?:number;low?:boolean;context?:TreeContext};
+type BushOptions={soft?:boolean;low?:boolean;lobes?:Lobe[];stretch?:readonly [number,number,number]};
+type BushData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;paint?:string};
+type PineData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;top:number;paint?:string};
+export type ComicTreeKit={tree:(x:number,z:number,s:number,o:TreeOptions)=>BroadleafTree;bush:(x:number,z:number,r:number,o:BushOptions)=>BushData;pine:(x:number,z:number,s:number,o:{low?:boolean;base?:number})=>PineData;hedgeClump:(seed:number)=>T.BufferGeometry;lobe:(r:number,seed:number,sides?:number)=>T.BufferGeometry};
+let comicKit:ComicTreeKit|null=null;
+/** What the builders in this file have made since load (either look): tests/comic-trees.cjs compares the island's tree triangles. */
+export const TREE_STATS={trees:0,treeTriangles:0,bushes:0,bushTriangles:0,pines:0,pineTriangles:0,hedgeClumps:0,hedgeTriangles:0,species:{} as Record<string,number>};
+const tally=<D extends {triangles:number}>(kind:'trees'|'bushes'|'pines',d:D,shape?:string):D=>{TREE_STATS[kind]++;TREE_STATS[kind==='trees'?'treeTriangles':kind==='bushes'?'bushTriangles':'pineTriangles']+=d.triangles;if(shape)TREE_STATS.species[shape]=(TREE_STATS.species[shape]??0)+1;return d;};
+export function setComicTreeKit(k:ComicTreeKit|null){comicKit=k;}
+export const comicTreeKit=()=>comicKit;
 /** A low-poly clump: icosahedron corners pushed in / out by up to `jag` (a hash of the corner's direction, so shared corners stay shut). */
 function clump(seed:number,jag:number,round=false){const g=round?new T.DodecahedronGeometry(1,0):new T.IcosahedronGeometry(1,0),p=g.getAttribute('position') as T.BufferAttribute;
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+jag*(spotHash(x*7.1+seed,z*5.3+y*3.7,seed)*2-1);p.setXYZ(i,x*k,y*k,z*k);}
@@ -70,7 +84,8 @@ export function treeSize(x:number,z:number,o:{hero?:number;range?:number}={}):{h
  let height=.75+.45*((a+b)/2)*range+(1-range)*.225;if(c>.875)height=1.25+(o.hero??.2)*(c-.875)/.125;
  return {height,crown:.88+.26*spotHash(x,z,94)};
 }
-export function broadleafTree(x:number,z:number,s:number,o:{trunkTop?:number;trunkFoot?:number;sides?:number;low?:boolean}={}):BroadleafTree{
+export function broadleafTree(x:number,z:number,s:number,o:TreeOptions={}):BroadleafTree{
+ if(comicKit){const t=comicKit.tree(x,z,s,o);return tally('trees',t,t.shape);}
  const h=(k:number)=>spotHash(x,z,k),shape=BROADLEAF_SHAPES[Math.floor(h(1)*BROADLEAF_SHAPES.length)%BROADLEAF_SHAPES.length];
  // The tree's own pose: a yaw, a squash (wider or taller), a lean of up to ~4 degrees, all applied to clumps, branches and trunk alike.
  const size=treeSize(x,z);s*=size.height;
@@ -112,7 +127,7 @@ export function broadleafTree(x:number,z:number,s:number,o:{trunkTop?:number;tru
    b.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,dir.normalize())));b.translate(forkAt.x,forkAt.y-.05*s,forkAt.z);bark.push(b);}}
  const barkGeo=mergeGeometries(bark)!;bark.forEach(g=>g.dispose());
  const tri=(g:T.BufferGeometry)=>(g.index?g.index.count:g.getAttribute('position').count)/3;
- return {leaves,shade,bark:barkGeo,shape:shape.name,triangles:tri(leaves)+tri(barkGeo),top:bb.max.y,reach:rad,lobes:lobeMats,crown:{min:bb.min.clone(),max:bb.max.clone()}};
+ return tally('trees',{leaves,shade,bark:barkGeo,shape:shape.name,triangles:tri(leaves)+tri(barkGeo),top:bb.max.y,reach:rad,lobes:lobeMats,crown:{min:bb.min.clone(),max:bb.max.clone()}},shape.name);
 }
 
 /** A round bush / planter shrub: 3 overlapping clumps in place of one ball (radius r, centre height y0 above its foot).
@@ -132,7 +147,8 @@ export const CAY_TRIO_LOBES:Lobe[]=[[-.9,0,0,.55,.75],[0,0,.5,.67,.75],[.9,0,0,.
 function planterClumps(x:number,z:number):Lobe[]{const h=(k:number)=>spotHash(x,z,70+k),n=2+Math.floor(h(0)*2.999),out:Lobe[]=[];
  for(let i=0;i<n;i++){const t=n===1?0:i/(n-1)-.5,r=(n>3?.42:n>2?.5:.6)*(.8+.4*h(1+i));out.push([t*(n>2?1.55:1.1)+(h(10+i)-.5)*.15,(h(20+i)-.5)*.18,(h(30+i)-.5)*.2,r,.78+.18*h(40+i)]);}
  return out;}
-export function broadleafBush(x:number,z:number,r:number,o:{soft?:boolean;low?:boolean;lobes?:Lobe[];stretch?:readonly [number,number,number]}={}):{leaves:T.BufferGeometry;shade:Float32Array;triangles:number}{
+export function broadleafBush(x:number,z:number,r:number,o:BushOptions={}):BushData{
+ if(comicKit)return tally('bushes',comicKit.bush(x,z,r,o.lobes===PLANTER_LOBES&&softOn()?{...o,lobes:planterClumps(x,z)}:o));
  const h=(k:number)=>spotHash(x,z,40+k),parts:T.BufferGeometry[]=[],yaw=o.lobes?0:h(0)*6.28,L=o.lobes===PLANTER_LOBES&&softOn()?planterClumps(x,z):o.lobes??BUSH_LOBES,soft=!!o.soft&&!o.low,st=o.stretch??[1,1,1],centres:{c:T.Vector3;r:number}[]=[];
  for(const [k,[lx,ly,lz,lr,sqy=.9,sqxz=1]] of L.entries()){const g=soft?softClump(k*7+Math.floor(h(1)*50)):clump(k*7+Math.floor(h(1)*50),.09,k===0);
   const c=new T.Vector3(lx*r*st[0],ly*r*st[1],lz*r*st[2]).applyAxisAngle(up,yaw),q=1+.12*(h(12+k)-.5);
@@ -144,7 +160,7 @@ export function broadleafBush(x:number,z:number,r:number,o:{soft?:boolean;low?:b
   if(soft){let near=9,second=9;for(const C of centres){const d=v.distanceTo(C.c)/C.r;if(d<near){second=near;near=d;}else if(d<second)second=d;}if(second<1.2)f*=.8+.2*Math.max(0,(second-.85)/.35);}
   shade[i*3]=f;shade[i*3+1]=f;shade[i*3+2]=f;}
  const triangles=(leaves.index?leaves.index.count:P.count)/3;
- return {leaves,shade,triangles};
+ return tally('bushes',{leaves,shade,triangles});
 }
 /** A soft clump: detail-1 icosahedron (80 faces), corners pushed in / out 4 % by direction (shared corners stay shut), smooth normals. */
 function softClump(seed:number){const ico=new T.IcosahedronGeometry(1,1);const g=mergeVertices(ico),p=g.getAttribute('position') as T.BufferAttribute;
@@ -154,7 +170,8 @@ function softClump(seed:number){const ico=new T.IcosahedronGeometry(1,1);const g
 /** Pine (Leftovers B, Nov 26 2026 night): the one cone becomes 3 stacked tiers (2 on the low tier), each a little offset and turned,
  *  narrower going up, with a dark underside and the lit tip (per-vertex shade). Tree space: trunk foot at 0; `s` = the old cone's
  *  scale (radius 1.6 s, 4.2 s tall from 1.9 s), so the silhouette's envelope, the asset and the collider stay where they were. */
-export function pineTiers(x:number,z:number,s:number,o:{low?:boolean;base?:number}={}):{leaves:T.BufferGeometry;shade:Float32Array;triangles:number;top:number}{
+export function pineTiers(x:number,z:number,s:number,o:{low?:boolean;base?:number}={}):PineData{
+ if(comicKit)return tally('pines',comicKit.pine(x,z,s,o));
  const h=(k:number)=>spotHash(x,z,60+k),size=treeSize(x,z),parts:T.BufferGeometry[]=[];s*=size.height;const base=(o.base??1.9)*s;
  // [bottom (above base), height, radius] in units of s: the tiers overlap by ~40 % so no trunk shows between them
  const tiers:[number,number,number][]=o.low?[[0,2.4,1.6],[1.6,2.6,1.05]]:[[0,1.9,1.62],[1.05,1.75,1.25],[2.05,2.15,.85]];
@@ -175,13 +192,13 @@ export function pineTiers(x:number,z:number,s:number,o:{low?:boolean;base?:numbe
  const P=leaves.getAttribute('position') as T.BufferAttribute,n=P.count,shade=new Float32Array(n*3),value=.95+.1*h(9),N=leaves.getAttribute('normal') as T.BufferAttribute;
  leaves.computeBoundingBox();const bb=leaves.boundingBox!,hy=Math.max(.01,bb.max.y-bb.min.y);
  for(let i=0;i<n;i++){const t=(P.getY(i)-bb.min.y)/hy,under=N.getY(i)<-.5;let f=(.74+.3*t)*value;if(under)f*=.62;shade[i*3]=f*1.02;shade[i*3+1]=f;shade[i*3+2]=f*.98;}
- return {leaves,shade,triangles:n/3,top:bb.max.y};
+ return tally('pines',{leaves,shade,triangles:n/3,top:bb.max.y});
 }
 
 /** A hedge-top swell (Leftovers B): an octahedron (8 faces: the west stadium's triangle budget), corners jittered 6 %, smooth normals
  *  (flattened and stretched along the hedge it reads as a soft swell, not a rock). Unit radius. */
 /** paths-junctions (owner shot 174, Nov 27 2026: hedge swells "end in sharp spike / wedge tips"): a six-sided pyramid (6 triangles; its
  *  lower half was sunk in the hedge anyway), not an octahedron (8): stretched along the run its ends are blunt 120 degree noses, not spikes. */
-export function hedgeClump(seed:number){const ico=new T.BufferGeometry(),pv=[0,1,0];for(let k=0;k<6;k++)pv.push(Math.cos(k*Math.PI/3),0,-Math.sin(k*Math.PI/3));ico.setAttribute('position',new T.Float32BufferAttribute(pv,3));ico.setIndex([1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,1,0]);ico.deleteAttribute('uv');ico.deleteAttribute('normal');const g=mergeVertices(ico),p=g.getAttribute('position') as T.BufferAttribute;
+export function hedgeClump(seed:number){TREE_STATS.hedgeClumps++;TREE_STATS.hedgeTriangles+=6;if(comicKit)return comicKit.hedgeClump(seed);const ico=new T.BufferGeometry(),pv=[0,1,0];for(let k=0;k<6;k++)pv.push(Math.cos(k*Math.PI/3),0,-Math.sin(k*Math.PI/3));ico.setAttribute('position',new T.Float32BufferAttribute(pv,3));ico.setIndex([1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,1,0]);ico.deleteAttribute('uv');ico.deleteAttribute('normal');const g=mergeVertices(ico),p=g.getAttribute('position') as T.BufferAttribute;
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.06*(spotHash(x*7.1+seed,z*5.3+y*3.7,seed)*2-1);p.setXYZ(i,x*k,y*k,z*k);}
  g.computeVertexNormals();const flat=g.toNonIndexed();g.dispose();(flat as unknown as {type:string}).type=FOLIAGE_TYPE;return flat;}

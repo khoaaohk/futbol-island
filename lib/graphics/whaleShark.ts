@@ -18,7 +18,8 @@ import {RIDE_BACK,RIDE_BANK,RIDE_RISE,type RideFriend} from '../town/water/anima
 import {WHALE_SHARK_LOOP} from '../town/summitSeaLife';
 import {silhouetteOf,sunShadowOffset} from '../town/fishing/fishSilhouette';
 import {patchSeaVeil} from './seaVeil';
-import {HUMP_DEPTH,HUMP_PATTERN,HUMP_SWIM,humpbackGeometry} from './humpback';
+import {HUMP_DEPTH,HUMP_LIFT,HUMP_PATTERN,HUMP_SWIM,humpbackGeometry} from './humpback';
+import {comicSea,COMIC_SEA_PALETTE,CS_FRAG_HEAD,COMIC_HUMPBACK,COMIC_WHALE_SHARK,markBody} from './comicSeaLife';
 
 const WATER=-.43,NEAR=140,DRAW=260,UW_SURFACE=-.42;
 /** Oct 19 2026 (user: "too flat ... floating on top of the water", then "glitchy ... doesn't feel beneath the water"): the body
@@ -52,6 +53,7 @@ export function whaleSharkGeometry(){
  // The blunt snout: a fan round a forward-bulged centre; the wide dark mouth across the lower front.
  for(let k=0;k<RING;k++){const k2=(k+1)%RING,mouth=k>=3&&k<=9,cl=mouth?new T.Color(MOUTH):colors[k];v([6.6,-.02,0],cl,[1,0,0]);v(R(0,k2),cl,N(0,k2));v(R(0,k),cl,N(0,k));}
  {const n=STATIONS.length-1;for(let k=0;k<RING;k++){const k2=(k+1)%RING;v([-5.05,0,0],colors[k],[-1,0,0]);v(R(n,k),colors[k],N(n,k));v(R(n,k2),colors[k2],N(n,k2));}}
+ const bodyEnd=pos.length/3;// comic look: the body's vertices (comicSeaLife.ts markBody)
  // Pectoral fins: long, swept back, angled down from the lower flank.
  for(const s of [1,-1]){const r0=[3.5,-.35,1.5*s],r1=[1.3,-.45,1.38*s],lead=[2,-1.15,3.1*s],tip=[.3,-1.75,4.3*s];two(r0,lead,tip,FIN_LOW);two(r0,tip,r1,FIN);}
  // First dorsal: tall and swept; second dorsal small.
@@ -62,7 +64,7 @@ export function whaleSharkGeometry(){
  for(let i=1;i<tail.length-1;i++)two([tail[0][0],tail[0][1],0],[tail[i][0],tail[i][1],0],[tail[i+1][0],tail[i+1][1],0],FIN);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
  // Bound with room for the tail sweep and the swell (culling never needs per-frame bounds work).
- g.boundingSphere=new T.Sphere(new T.Vector3(-.2,0,0),7.8);
+ g.boundingSphere=new T.Sphere(new T.Vector3(-.2,0,0),7.8);g.userData.bodyVerts=bodyEnd;
  return g;
 }
 
@@ -93,12 +95,13 @@ export const PATTERN_FRAGMENT=`
  diffuseColor.rgb=shade;
 }`;
 function addShaders(material:T.Material,uniform:{value:number},kind:WhaleKind='whale-shark'){
- const hump=kind==='humpback';
+ const hump=kind==='humpback',comic=comicSea();
  material.onBeforeCompile=shader=>{shader.uniforms.uWhaleTime=uniform;
   // The sweep + pattern are the whale's own; the depth trick, veil, light bands, rim fade and wobble are the shared seaVeil.ts.
   patchSeaVeil(shader,uniform,{fade:false/* Oct 20 2026: no rim alpha (it made the body and fins glassy) */,vertexHead:'uniform float uWhaleTime;varying vec3 vWhaleLocal;',vertexAnim:hump?HUMP_SWIM:TAIL_SWEEP,
-   fragmentHead:'varying vec3 vWhaleLocal;\nfloat wsHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',colorBody:hump?HUMP_PATTERN:PATTERN_FRAGMENT});};
- material.customProgramCacheKey=()=>hump?'humpback-3d':'whale-shark-3d';
+   fragmentHead:'varying vec3 vWhaleLocal;\nfloat wsHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+(comic?CS_FRAG_HEAD:''),
+   colorBody:comic?(hump?COMIC_HUMPBACK:COMIC_WHALE_SHARK):hump?HUMP_PATTERN:PATTERN_FRAGMENT});};
+ material.customProgramCacheKey=()=>(hump?'humpback-3d':'whale-shark-3d')+(comic?'-comic':'');
 }
 
 /** The one geometry, material (tail-sweep time uniform) and seabed-silhouette texture, shareable by several whale sharks
@@ -110,7 +113,8 @@ export function createWhaleSharkShared(kind:WhaleKind='whale-shark'){
  const depth:{mean:number;bob:number;backTop:number;finTop:number;finX:number;rate:number}=hump?HUMP_DEPTH:{...WHALE_DEPTH,finX:-1.25};
  // Oct 19 2026 (user: "too flat ... floating on top of the water"): a real rounded body swimming UNDER the surface (WHALE_DEPTH),
  // opaque and depth-writing (SEA_DEPTH makes the sea's depth test let it show through), tinted by depth in the fragment.
- const geometry=hump?humpbackGeometry():whaleSharkGeometry(),material=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,transparent:false,depthWrite:true});addShaders(material,time,kind);// Oct 19 2026: solid from every angle, slate back with the pale spots and stripes (pattern on), flanks pale not teal
+ const geometry=hump?humpbackGeometry():whaleSharkGeometry();if(comicSea())markBody(geometry,0,geometry.userData.bodyVerts as number,hump?COMIC_SEA_PALETTE.humpBack:COMIC_SEA_PALETTE.wsBack);/* comic look: the fragment paints the body (comicSeaLife.ts) */
+ const material=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,transparent:false,depthWrite:true});addShaders(material,time,kind);// Oct 19 2026: solid from every angle, slate back with the pale spots and stripes (pattern on), flanks pale not teal
  const sil=silhouetteOf(geometry,'top');
  return {kind,depth,time,geometry,material,sil,dispose(){geometry.dispose();material.dispose();sil.geometry.dispose();sil.texture.dispose();}};
 }
@@ -130,7 +134,8 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
  const sunOff={x:0,z:0};
  let clearBed:{strength:()=>number;depth:(x:number,z:number)=>number}|null=null;
  /** Trail ripples / bubbles and the fin's small V wake reuse the island's pooled ring FX (ballEffects.ripple), set from Town.tsx. */
- let fx:{ripple:(x:number,y:number,z:number,power:number,size?:number)=>void}|null=null;
+ let fx:{ripple:(x:number,y:number,z:number,power:number,size?:number)=>void;splash?:(x:number,y:number,z:number)=>void}|null=null;
+ const comicSplash=comicSea()&&res.kind==='humpback';let liftWas=-1;// comic look: the humpback's flukes leave and re-enter with a splash
  const wakeAt=new T.Vector3(),finAt=new T.Vector3();
  // A fixed box over the loop for the distance test; the on-screen test uses a sphere round the animal itself (one reused object).
  const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z),box={minX:Math.min(...xs)-8,maxX:Math.max(...xs)+8,minZ:Math.min(...zs)-8,maxZ:Math.max(...zs)+8};
@@ -174,6 +179,7 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
    if((state.bubbleT-=step)<=0){state.bubbleT=1.1;wakeAt.set(2.6,0,(Math.sin(state.clock*2.3))*.6).applyMatrix4(mesh.matrix);fx.ripple(wakeAt.x,WATER,wakeAt.z,.07,.5);}
    state.finUp=mesh.position.y+DEP.finTop>WATER-.04;
    if(state.finUp&&(state.finT-=step)<=0){state.finT=.45;finAt.set(DEP.finX,DEP.finTop,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.12,.8);}
+   if(comicSplash&&fx.splash){const c=time.value%HUMP_LIFT.cycle,up=c>1.6&&c<12.5?1:0;if(liftWas>=0&&up!==liftWas){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}liftWas=up;}
   }
  }
  /** Water P1b (lib/town/water/animalRides.ts): the whale shark as a ridable "island friend" (the same one mesh). */

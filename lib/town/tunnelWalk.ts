@@ -88,6 +88,32 @@ export function tunnelSpot(x:number,z:number,reach=TUNNEL_HALF_WIDTH+1):TunnelSp
  trackAt(hit.s,q);spot.s=hit.s;spot.d=hit.d;spot.side=hit.side||1;spot.u=Math.min(hit.s-W.s,E.s-hit.s);spot.tx=q.tx;spot.tz=q.tz;spot.cx=q.x;spot.cz=q.z;return spot;}
 
 export const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+// ---- Tunnel entry (Nov 28 2026, owner: "when entering the tunnel, there's a glitch right at the beginning ... the summit side.
+// walking, riding, and train"). Everything through a mouth is a function of DISTANCE along the line, with no step:
+/** The chase view's weight outside a mouth: 0 at APPROACH_FROM m out … 1 at APPROACH_FULL m out, along the portal's own axis (the
+ *  straight bore's line carried on outward), faded across the cutting's edge (APPROACH_V). It was read off the track table clamped to
+ *  4 m outside the portal, so it stepped 0 -> 0.09 where the walker came within reach of that table's END (a 3.3 m camera pop about
+ *  10 m out), and stepped again on walking in over the cutting's side. */
+export const APPROACH_FROM=-11,APPROACH_FULL=-1.5,APPROACH_V=[TUNNEL_HALF_WIDTH-.3,TUNNEL_HALF_WIDTH+.7] as const;
+const TW=trackAt(TUNNEL.west.s),TE=trackAt(TUNNEL.east.s);
+/** Metres in from the nearer mouth plane along the bore's axis (negative = outside), and the distance off the axis (out.v). Pure. */
+export function boreAxis(x:number,z:number,out:{u:number;v:number}={u:0,v:0}){const uw=(x-W.x)*TW.tx+(z-W.z)*TW.tz,ue=-((x-E.x)*TE.tx+(z-E.z)*TE.tz);
+ if(uw<=ue){out.u=uw;out.v=Math.abs((x-W.x)*TW.tz-(z-W.z)*TW.tx);}else{out.u=ue;out.v=Math.abs((x-E.x)*TE.tz-(z-E.z)*TE.tx);}return out;}
+const axis={u:0,v:0};
+export function approachK(x:number,z:number){boreAxis(x,z,axis);if(axis.u>=0||axis.u<=APPROACH_FROM||axis.v>=APPROACH_V[1])return 0;return smooth(APPROACH_FROM,APPROACH_FULL,axis.u)*(1-smooth(APPROACH_V[0],APPROACH_V[1],axis.v));}
+/** The camera hold's flare outside a mouth (clampCam): [sideways, upward] m added to the bore's envelope at u m in from the mouth. */
+export const CLAMP_FROM=-4,CLAMP_FULL=-1,CLAMP_FLARE=[60,40] as const;// wide enough at CLAMP_FROM that a half-blended island camera (high, off to a side) is not caught there
+/** The hold reports a move only past this (m): re-clamping the chase camera's own clamped spot differed by float dust, and Town's
+ *  re-aim at the walker then flickered on alternate frames (a 5 deg jitter while the camera leaned to a walkway by a mouth). */
+export const CLAMP_EPS=.002;
+const flare=[0,0];
+/** A gentle cone by the mouth (CLAMP_GATHER m per unit: about 1 m in per metre along) under the wide bell further out. */
+export const CLAMP_GATHER=3;
+export function clampFlare(u:number){const k=1-smooth(CLAMP_FROM,CLAMP_FULL,u),k2=k*k,k4=k2*k2*k2*k2;flare[0]=CLAMP_GATHER*k+CLAMP_FLARE[0]*k4;flare[1]=CLAMP_GATHER*k+CLAMP_FLARE[1]*k4;return flare;}
+/** A ride camera's "in the bore" weight by distance (trainRide.ts): 0 at `from` m before a mouth … 1 at `full` m before it, 1 inside. */
+/** The bore along the line: [west mouth s, east mouth s]. */
+export const BORE_S=[W.s,E.s] as const;
+export const boreNear=(u:number,from:number,full:number)=>smooth(from,full,u);
 /** Only walking and the ground rides in the tunnel (owner Nov 27): the jetpack (flying) is not. */
 export const tunnelMode=(mode:string)=>mode!=='jetpack';
 export const TUNNEL_MODE_NOTE=['Only walking and riding in the tunnel','Walk or ride out of the tunnel to fly again.'] as const;
@@ -113,9 +139,9 @@ export function createTunnelWalk(){
   // the floor under them, eased (the kerb is a 0.36 m step, a rail a 0.14 m hump): a quick ease, never a snap
   const dd=Math.min(before,max),want=TUNNEL_BED+(dd>=WALKWAY_KERB-FOOT_R?WALKWAY_TOP:floorAt(dd));// the highest floor under the feet: never standing in the kerb face
   state.height+=(want-state.height)*(reduced?1:1-Math.exp(-dt*(want>state.height?16:12)));
-  state.k=smooth(-7,-1.5,f.u);return 'in' as const;}
+  state.k=smooth(APPROACH_FROM,APPROACH_FULL,f.u);return 'in' as const;}
  /** Outside (not in the tunnel yet): the chase view eases in down the cutting toward a mouth. */
- function approach(x:number,z:number,ok:boolean){if(state.active)return state.k;const f=ok?tunnelSpot(x,z):null;state.k=f&&f.d<TUNNEL_HALF_WIDTH+.5&&f.u<0?smooth(-7,-1.5,f.u):0;return state.k;}
+ function approach(x:number,z:number,ok:boolean){if(state.active)return state.k;state.k=ok?approachK(x,z):0;return state.k;}
  /** The chase pose for the walker at (x, y, z) (the game's yaw: +z at 0): camera and look point, blended in by state.k.
   *  Tunnel controls (Nov 27 2026, owner: "make it very easy to turn back and not glitchy"; "zoom out more"): the camera looks along
   *  the bore toward one end (state.camDir, ±1 along +s), chosen when the chase view starts (the way the walker faces) and changed
@@ -170,11 +196,15 @@ export function createTunnelWalk(){
  function settle(){if(!state.active&&state.k===0&&state.ctlW===0){state.camDir=0;state.ctlDir=0;state.camA=0;state.revT=0;}}
  /** Holds a camera point inside the bore cylinder (lateral ≤ half width − CAM_PAD, between the floor and the arch less CAM_PAD) when it
   *  is inside the bore's length (or within 1 m of a mouth). True when it moved it. A few float ops. */
- function clampCam(c:{x:number;y:number;z:number}){const g=tunnelSpot(c.x,c.z,TUNNEL_HALF_WIDTH+12);if(!g||g.u< -1)return false;
-  const lim=TUNNEL_HALF_WIDTH-CAM_PAD;let moved=false;
-  if(g.d>lim){const n=leftNormal(g.tx,g.tz);c.x=g.cx+n.x*lim*g.side;c.z=g.cz+n.z*lim*g.side;g.d=lim;moved=true;}
-  const r=TUNNEL_HALF_WIDTH-CAM_PAD,top=TUNNEL_BED+SPRING+Math.sqrt(Math.max(0,r*r-g.d*g.d)),bot=TUNNEL_BED+.6;
-  if(c.y>top){c.y=top;moved=true;}else if(c.y<bot){c.y=bot;moved=true;}return moved;}
+ function clampCam(c:{x:number;y:number;z:number}){const g=tunnelSpot(c.x,c.z,TUNNEL_HALF_WIDTH+12);if(!g||g.u<CLAMP_FROM)return false;
+  // Tunnel entry (Nov 28 2026): the hold used to switch on whole at 1 m outside the mouth (a chase camera leaning to a walkway for a
+  // passing train snapped 0.9 m / 4 deg in one frame as it came through, after cutting the portal's stonework). The envelope now
+  // FLARES outward from the mouth (a trumpet: +CLAMP_FLARE m at CLAMP_FROM m out, none from CLAMP_FULL m out inward), so a
+  // camera coming in along the line is gathered in over distance, and the hold stays a plain clamp (the same point twice = no move).
+  const fl=clampFlare(g.u),lim=TUNNEL_HALF_WIDTH-CAM_PAD+fl[0];let moved=false;
+  if(g.d>lim){moved=g.d-lim>CLAMP_EPS;const n=leftNormal(g.tx,g.tz);c.x=g.cx+n.x*lim*g.side;c.z=g.cz+n.z*lim*g.side;g.d=lim;}
+  const r=TUNNEL_HALF_WIDTH-CAM_PAD,top=TUNNEL_BED+SPRING+Math.sqrt(Math.max(0,r*r-Math.min(r,g.d)**2))+fl[1],bot=TUNNEL_BED+.6;
+  if(c.y>top){moved=moved||c.y-top>CLAMP_EPS;c.y=top;}else if(c.y<bot){moved=moved||bot-c.y>CLAMP_EPS;c.y=bot;}return moved;}
  /** The nearest train coming toward (s) along the line (trains run +s): its index, the gap from its front (m) and the time (s). */
  function warn(trains:ArrayLike<TrainLike>,s:number){warnOut.train=-1;warnOut.gap=warnOut.eta=Infinity;
   for(let i=0;i<trains.length;i++){const t=trains[i],gap=wrapS(s-t.s);if(gap>80)continue;const eta=gap/Math.max(t.v,.5);if(eta<warnOut.eta){warnOut.train=i;warnOut.gap=gap;warnOut.eta=eta;}}return warnOut;}

@@ -8,6 +8,32 @@ const {summarise,classify}=require('../scripts/audit-island-connectivity.cjs');
 const t0=Date.now();
 runChecks().then(r=>{const s=summarise(r);
  assert.ok(r.a.reach[r.a.spawnCell],'the spawn stands on walkable ground');
+ // Nov 28 2026 (owner OURS-292, "gently hump so they can get across"): the Island Line's hump over the Starfish Sandbar boardwalk
+ // (trainTrack.ts SANDBAR_HUMP). Walked and ridden both ways along the boardwalk's centre, from the Coral Cay promenade to the sandbar,
+ // every 0.25 m: the game's floor (rooftopTravel surface with the line's walk top, trainLayout.trainWalkHeight from the walker's own
+ // height, as Town.tsx wires it) never lifts by more than a step (nobody is snapped up onto the track), nothing blocks at a walker's
+ // (0.32 m) or a ride's (0.8 m) radius, and the deck's underside stays RIDE_TOP + 0.5 m over the floor. On the deck above, a walker
+ // follows the hump end to end and never drops through. Run with LOOK=comic too (the comic look's island).
+ {const a=r.a,tt=a.L('lib/town/trainTrack.ts'),tl=a.L('lib/town/trainLayout.ts'),sp=a.L('lib/town/coralCay.ts').SANDBARS[0].spur,P=tl.trainLayout().profile,H=tt.SANDBAR_HUMP,STEP=.35,RIDE_TOP=2.3;
+  const X=sp.x-.5/* the boardwalk's west half: a ride's 0.8 m clears both its rail and the sun loungers on the sand beyond */,floorAt=(x,z,h)=>Math.max(a.rooftop.surface(x,z,h),tl.trainWalkHeight(x,z,h));
+  assert.ok(Math.abs(tt.trackAt(H.mid).x-sp.x)<.3,'the hump is centred on the Starfish Sandbar boardwalk');
+  const zs=[];for(let z=sp.roadZ-3;z>=sp.z0-1;z-=.25)zs.push(z);// to the sand past the boardwalk's end (the loungers beyond stand 0.5 m off its line)
+  for(const [mode,rad] of [['walk',.32],['ride',.8]])for(const way of [zs,[...zs].reverse()]){let h=floorAt(X,way[0],0),under=0;
+   for(const z of way){const f=floorAt(X,z,h);assert.ok(f-h<=STEP,`${mode} at (${X}, ${z}): the floor jumps from ${h.toFixed(2)} to ${f.toFixed(2)} (lifted onto the line?)`);h=f;
+    const why=a.blockedAt(X,z,h,rad);assert.ok(!why,`${mode} at (${X}, ${z}) blocked: ${why}`);
+    const hit=tt.trackNearest(X,z,2.6);if(hit){under++;const room=tt.bedAt(P,hit.s)-.4-h;assert.ok(room>=RIDE_TOP+.5,`${mode} at (${X}, ${z}): ${room.toFixed(2)} m under the deck`);}}
+   assert.ok(under>15&&h<.5,`${mode}: passed under the line and ended on the ground (${under} samples under it, floor ${h.toFixed(2)})`);}
+  for(const [x,z] of [[X,sp.roadZ-3],[X,sp.z0-1]])assert.ok(a.reach[a.idx(x,z)],`(${x}, ${z}) is reached on foot from the spawn`);
+  let h=tt.bedAt(P,H.from-6)+tl.TRAIN_WALK_TOP,top=0;for(let s=H.from-6;s<=H.to+6;s+=.25){const p=tt.trackAt(s),f=tl.trainWalkHeight(p.x,p.z,h);
+   assert.ok(f>0&&Math.abs(f-h)<=STEP,`on the deck at s ${s.toFixed(1)}: walk top ${f.toFixed(2)} after ${h.toFixed(2)}`);h=f;top=Math.max(top,h);}
+  assert.ok(top>tt.HUMP_TOP,'the deck walk went over the crest');}
+ // LOOK=comic (Nov 28 2026): the comic look's island. Gated: the spawn and the Starfish Sandbar crossing above; the rest of the
+ // audit is printed, not gated (its first comic run found a west-park path end at (-107, 85) the comic dressing reaches over).
+ if(process.env.LOOK){const list=[...s.problems.map(l=>`${l.group} ${l.name}: ${l.why}`),...s.deadEnds.map(d=>`dead end path(${d.path.x.toFixed(1)}, ${d.path.z.toFixed(1)}): ${d.end.cause}`),...s.pinches.map(p=>`pinch path(${p.x.toFixed(1)}, ${p.z.toFixed(1)}): ${p.pinch.cause}`)];
+  // Nov 28 2026 night (roads + loose ends): the west-park finding was the pergola's no-landing strips, whose bounding box (turned
+  // 100 degrees) read as a 4.3 m roof over the walk; comicParkDress cuts turned strips now, and the comic audit is gated (0 findings).
+  assert.deepEqual(list,[],'the comic island has no unreachable landmark, dead-end path or pinch');
+  console.log(`PASS island connectivity (LOOK=${process.env.LOOK}: spawn, Starfish Sandbar crossing and the audit gated; 0 findings)`);process.exit(0);}
  assert.ok(s.reachM2>225000,`most of the islands are walkable from the spawn (${s.reachM2.toFixed(0)} m²)`);
  assert.ok(s.landmarks>500,'the landmark list loaded ('+s.landmarks+')');
  assert.deepEqual(s.problems.map(l=>`${l.group} ${l.name} (${l.x.toFixed(1)}, ${l.z.toFixed(1)}): ${l.why}`),[],'every landmark is reachable on foot (or listed as reached another way)');

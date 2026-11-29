@@ -5,6 +5,7 @@
 // Heat: the burst pool (3 bursts x (1 bubble + 4 stars)) is made on the FIRST bump only; textures are cached canvases (one per word + one
 // star), nothing is allocated per frame; everything sleeps (invisible, no work) when no burst is alive.
 import * as T from 'three';
+import {comicPlates,drawBalloon,plateFont} from './comicPlates';
 import {BUMP_BODIES,FAM,KIND,bumpFamily,bumpPose,createBumpBody,createBumpDetector,createBumpPose,createBumpReact,detectBumps,resetBumps,stepBump,type BumpBody,type BumpPose,type BumpReact} from '../town/friendBump';
 import {Mode,Zone} from '../../multiplayer/protocol/types';
 
@@ -22,7 +23,8 @@ const wordTex=new Map<string,T.CanvasTexture>();let starTex:T.CanvasTexture|null
 function wordTexture(w:string){
  let t=wordTex.get(w);if(t)return t;
  const c=document.createElement('canvas');c.width=256;c.height=96;const g=c.getContext('2d');
- if(g){
+ if(g&&comicPlates()){g.font=plateFont(44,900);g.textAlign='center';g.textBaseline='middle';const tw=Math.min(214,g.measureText(w).width+36);drawBalloon(g,{x:128-tw/2,y:16,w:tw,h:50},'shout',w,12,2.6,3);g.fillStyle='#e8562e';g.fillText(w,128,42,200);}
+ else if(g){
   g.font='900 46px system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';const tw=Math.min(240,g.measureText(w).width+40);
   g.fillStyle='rgba(255,255,255,.96)';g.beginPath();g.roundRect?g.roundRect(128-tw/2,8,tw,66,30):g.rect(128-tw/2,8,tw,66);g.fill();
   g.beginPath();g.moveTo(116,72);g.lineTo(128,90);g.lineTo(140,72);g.fill();
@@ -38,7 +40,7 @@ function starTexture(){
  starTex=new T.CanvasTexture(c);starTex.colorSpace=T.SRGBColorSpace;return starTex;
 }
 type Burst={age:number;life:number;x:number;y:number;z:number;reduced:boolean;seed:number;bubble:T.Sprite;stars:T.Sprite[]};
-const sprite=(parent:T.Object3D,map:T.Texture|null,tint?:string)=>{const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,color:tint??'#ffffff'}));s.visible=false;s.raycast=()=>{};s.renderOrder=4;parent.add(s);return s;};
+const sprite=(parent:T.Object3D,map:T.Texture|null,tint?:string)=>{const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,color:tint??'#ffffff',toneMapped:!comicPlates()}));s.visible=false;s.raycast=()=>{};s.renderOrder=4;parent.add(s);return s;};
 
 // Local overlay save / restore (module scratch: no allocation).
 const saved={on:false,px:0,py:0,pz:0,ry:0,rz:0,sx:1,sy:1,sz:1,vx:0,vy:0,vz:0,vry:0,vrz:0,hasV:false};

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicOn,comicKeepTargetAlpha} from '../../graphics/comicLook';
 import {distanceToLandableDeck} from '../landableDecks';
 import {WATER_UNIFORMS,SHORE_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,setShore,shoreDrape,shoreRough} from '../../graphics/waterSurface';
 import {dropOverheadLines} from '../../graphics/islandShore';
@@ -141,6 +142,7 @@ export function createShoreStrip(field:ShoreField,noise:T.Texture){
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('lift',new T.Float32BufferAttribute(lifts,1));geometry.setAttribute('open',new T.Float32BufferAttribute(opens,1));geometry.setIndex(indices);
  geometry.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(positions.length).map((_,i)=>i%3===1?1:0),3));geometry.computeBoundingSphere();
  const material=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
  material.onBeforeCompile=shader=>{
   // The spot's water tint, clarity and sand (Oct 13 2026, per-spot reef themes) come in with the shared underwater uniforms.
   Object.assign(shader.uniforms,WATER_UNIFORMS,UW_UNIFORMS,{uWaterNoise:{value:noise}});

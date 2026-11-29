@@ -14,7 +14,7 @@ t('one tag canvas, made once outside the per-townsperson map', () => {
 t('one CanvasTexture and one SpriteMaterial for the tags', () => {
   assert.equal((src.match(/new T\.CanvasTexture\(/g) || []).length, 1);
   assert.match(src, /const canvas=tagCanvas,texture=tagTexture,material=tagMaterial;/);
-  assert.match(src, /const label=new T\.Sprite\(material\);label\.visible=false;/, 'each townsperson keeps its own hidden Sprite');
+  assert.match(src, /const label=(?:solidPlate\()?new T\.Sprite\(material\)\)?;label\.visible=false;/, 'each townsperson keeps its own hidden Sprite');
 });
 t('the tag is redrawn for the townsperson it moves to', () => {
   assert.match(src, /if\(shownTag&&shownTag!==labelOwner\)\{labelOwner=shownTag;shownTag\.labelStatus='';\}/);
