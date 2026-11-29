@@ -8,26 +8,47 @@ import {memo,useEffect,useRef} from 'react';
 import {TRACK,TRAIN_STATIONS,trackAt,type TrainStation} from '@/lib/town/trainTrack';
 import {TRAIN_COUNT,TRAIN_LENGTH,trainAt,newTrainState,trainClockSec} from '@/lib/town/trainSchedule';
 import {LIVERIES} from '@/lib/town/trainLiveries';
+import {onLand} from '@/lib/town/landmass';
+import {railRowInTunnel,type MapLayout} from '@/lib/town/mapLayout';
+import {ComicBadge,COMIC_MAP} from './IslandMapComic';
 
 const LINE_POINTS=(()=>{const out:string[]=[];for(let i=0;i<TRACK.n;i+=4)out.push(`${Math.round(TRACK.x[i]*10)/10},${Math.round(TRACK.z[i]*10)/10}`);out.push(out[0]);return out.join(' ');})();
 /** Each station pin sits on the platform side, 7 m off the line (the label hangs further out on the full map). */
 export const TRAIN_PINS=TRAIN_STATIONS.map(st=>{const c=trackAt(st.s),nx=c.tz*st.side,nz=-c.tx*st.side;return {st,x:c.x+nx*7,z:c.z+nz*7,lx:c.x+nx*22,lz:c.z+nz*22};});
 const PINS=TRAIN_PINS;
+// Comic look (map restyle, Nov 28 2026): the line as a little railway (ink edge, pale bed, sleepers), dotted through the Summit tunnel
+// and on trestle posts over the sea. Static strings, built once; the rows come from the same TRACK table.
+const pt=(i:number)=>`${Math.round(TRACK.x[i]*10)/10},${Math.round(TRACK.z[i]*10)/10}`;
+const RUNS=(()=>{const open:string[]=[],tunnel:string[]=[],water:string[]=[];let start=0;while(start<TRACK.n&&!railRowInTunnel(start))start++;while(start<TRACK.n&&railRowInTunnel(start))start++;// first open row after the tunnel
+ let cur:string[]=[],wet:string[]=[];
+ for(let q=0;q<=TRACK.n;q+=2){const i=(start+q)%TRACK.n,inT=railRowInTunnel(i)&&q<TRACK.n;
+  if(inT){if(cur.length){cur.push(pt(i));open.push(cur.join(' '));cur=[];tunnel.push(pt((i-2+TRACK.n)%TRACK.n));}tunnel.push(pt(i));}else cur.push(pt(i));
+  if(!inT&&!onLand(TRACK.x[i],TRACK.z[i]))wet.push(pt(i));else if(wet.length){if(wet.length>2)water.push(wet.join(' '));wet=[];}}
+ if(cur.length)open.push(cur.join(' '));if(wet.length>2)water.push(wet.join(' '));
+ return {open,tunnel:tunnel.join(' '),water};})();
 type Dest=(id:`station-${TrainStation['id']}`,label:string)=>Record<string,unknown>;
 
 /** The line and the five station pins (static; inside the memoized terrain). */
-export const TrainLineMarks=memo(function TrainLineMarks({localMap,destination}:{localMap:boolean;destination:Dest}){
+export const TrainLineMarks=memo(function TrainLineMarks({localMap,destination,layout,comic}:{localMap:boolean;destination:Dest;/** full map: where each station's chip sits (lib/town/mapLayout.ts); a station another place already names has none */layout?:MapLayout|null;comic?:boolean}){
+ const INK=comic?COMIC_MAP.ink:'#294f43';
  return <g aria-label="Island Line railway" data-train-line="">
+  {comic?<g data-comic-map="rail">
+   {RUNS.water.map((p,i)=><polyline key={'t'+i} data-rail-trestle="" points={p} fill="none" stroke={COMIC_MAP.woodD} strokeWidth={localMap?6:9} strokeDasharray="1.6 6.4"/>)}
+   <polyline data-rail-tunnel="" points={RUNS.tunnel} fill="none" stroke={COMIC_MAP.ink} strokeWidth={localMap?1:1.5} strokeDasharray="1.5 4.5" strokeLinecap="round" opacity=".5"/>
+   {RUNS.open.map((p,i)=><g key={'o'+i}><polyline points={p} fill="none" stroke={COMIC_MAP.ink} strokeWidth={localMap?3.8:6} strokeLinejoin="round"/><polyline points={p} fill="none" stroke="#f1e2c0" strokeWidth={localMap?2.4:4} strokeLinejoin="round"/>
+    <polyline points={p} fill="none" stroke="#7a5a44" strokeWidth={localMap?2.4:4} strokeDasharray={localMap?'1 2.6':'1.3 3.4'} strokeLinejoin="round"/></g>)}
+  </g>:<>
   <polyline points={LINE_POINTS} fill="none" stroke="#6d5a49" strokeWidth={localMap?2.6:4.2} strokeLinejoin="round" opacity=".9"/>
-  <polyline points={LINE_POINTS} fill="none" stroke="#f3ead6" strokeWidth={localMap?1:1.6} strokeDasharray={localMap?'3 4':'5 6'} strokeLinejoin="round"/>
-  {PINS.map(p=><g key={p.st.id} data-train-station={p.st.id} {...destination(`station-${p.st.id}`,`${p.st.name} station`)}>
-   {!localMap&&<path d={`M${p.x} ${p.z}L${p.lx} ${p.lz}`} stroke="#294f43" strokeWidth="1.2"/>}
+  <polyline points={LINE_POINTS} fill="none" stroke="#f3ead6" strokeWidth={localMap?1:1.6} strokeDasharray={localMap?'3 4':'5 6'} strokeLinejoin="round"/></>}
+  {PINS.map(p=>{const lab=layout?.byId['station-'+p.st.id],chip=!localMap&&lab&&!lab.hidden?lab:null,r=layout?.stationR??9.5;return <g key={p.st.id} data-train-station={p.st.id} {...destination(`station-${p.st.id}`,`${p.st.name} station`)}>
+   {chip&&<path d={`M${p.x} ${p.z}L${chip.x} ${chip.z}`} stroke={INK} strokeWidth="1.2"/>}
+   {comic?<ComicBadge icon="train" x={p.x} z={p.z} r={localMap?6:r}/>:<>
    <rect x={p.x-(localMap?4:6.5)} y={p.z-(localMap?4:6.5)} width={localMap?8:13} height={localMap?8:13} rx="2.5" fill="#fff8e5" stroke="#294f43" strokeWidth={localMap?1.2:1.8}/>
    <path d={`M${p.x-(localMap?2.2:3.6)} ${p.z+(localMap?1.4:2.2)}h${localMap?4.4:7.2}M${p.x-(localMap?1.6:2.6)} ${p.z-(localMap?1.6:2.6)}h${localMap?3.2:5.2}v${localMap?2.4:4}h-${localMap?3.2:5.2}z`} fill="none" stroke="#294f43" strokeWidth={localMap?.9:1.3}/>
-   {!localMap&&<circle cx={p.x} cy={p.z} r="12" fill="transparent"/>}
-   {!localMap&&<><rect className="map-place-label" x={p.lx-36} y={p.lz-9} width="72" height="18" rx="5" fill="#fff8e5" stroke="#73886b" strokeWidth="1"/>
-    <text x={p.lx} y={p.lz+3.5} textAnchor="middle" fill="#294f43" fontSize="10" fontWeight="700">{p.st.name.toUpperCase()}</text></>}
-  </g>)}
+</>}
+   {!localMap&&<circle cx={p.x} cy={p.z} r="14" fill="transparent"/>}
+   {chip&&<rect className="map-place-label" x={chip.x-chip.w/2} y={chip.z-chip.h/2} width={chip.w} height={chip.h} rx="5" fill={comic?COMIC_MAP.station:'#fff8e5'} stroke={comic?COMIC_MAP.ink:'#73886b'} strokeWidth={comic?1.5:1}/>}
+  </g>;})}
  </g>;
 });
 

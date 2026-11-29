@@ -1,0 +1,37 @@
+// Travel map layout (map restyle, Nov 28 2026; owner shot OURS-309): lib/town/mapLayout.ts is pure, so the whole label / mark pass
+// runs here at the label steps a phone (portrait and landscape), a tablet and a desktop use, in the classic look's names and the
+// comic look's: no two labels overlap, no mark sits on a label, no label on the rail line / a tap target / outside the map, no two
+// marks overlap, every place has exactly one label and no name is drawn twice.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f),'utf8');
+const loaded=new Map();function load(file){file=path.resolve(base,file);if(loaded.has(file))return loaded.get(file);const mod={exports:{}};loaded.set(file,mod.exports);
+ const stub=new Proxy(function(){},{get:()=>stub,apply:()=>stub,construct:()=>stub});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,{exports:mod.exports,module:mod,Math,JSON,Set,Map,Object,Array,console,require:id=>{
+  const t=id.startsWith('@/')?path.join(base,id.slice(2)):id.startsWith('.')?path.resolve(path.dirname(file),id):null;if(!t)return stub;
+  if(id.endsWith('.json')&&fs.existsSync(t))return require(t);
+  for(const c of [t+'.ts',t+'.tsx',path.join(t,'index.ts'),t])if(fs.existsSync(c)&&fs.statSync(c).isFile())return c.endsWith('.tsx')?stub:load(c);return stub;}});return loaded.set(file,mod.exports),mod.exports;}
+const M=load('lib/town/mapLayout.ts');
+const CLASSIC=M.CLASSIC_MAP_NAMES;
+// the comic look's names come from the place data files (comicBeachDress, comicParkDress, comicHarbourDress, comicFacadesDress): read the words here
+const word=(file,re)=>{const m=read(file).match(re);assert(m,file+': '+re);return m[1];};
+const COMIC={northBeach:word('lib/town/comicBeachDress.ts',/north:\{name:'([^']+)'/),northBeachEast:word('lib/town/comicBeachDress.ts',/long:\{name:'([^']+)'/),westBeach:word('lib/town/comicBeachDress.ts',/west:\{name:'([^']+)'/),cove:word('lib/town/comicBeachDress.ts',/cove:\{name:'([^']+)'/),
+ park:word('lib/town/comicParkDress.ts',/name:'(LILY POND PARK)'/),plaza:CLASSIC.plaza,jetty:word('lib/town/comicHarbourDress.ts',/jetty:'([^']+)'/),
+ streets:[{name:'Bakery Row',x:-30,z:20},{name:'Palm Street',x:60,z:20},{name:'Stadium Road',x:-60,z:-60},{name:'Old Town Lane',x:50,z:-130},{name:'Market Street',x:190,z:60}]};
+const VIEWS=[['phone',370,600,false],['phone landscape',800,270,true],['tablet',780,930,false],['desktop',1230,640,false]];
+let checked=0;
+for(const [look,names,comic] of [['classic',CLASSIC,false],['comic',COMIC,true]])for(const [view,w,h,fit] of VIEWS){
+ const k=M.mapLabelScale(M.mapFrameScale(w,h,fit)),L=M.layoutMap({k,names,comic}),issues=M.mapLayoutIssues(L);
+ assert.equal(issues.length,0,`${look} / ${view} (k ${k}): ${issues.join("; ")}`);if(process.env.MAP_DEBUG)console.log(look,view,"k",k,"hidden:",L.labels.filter(l=>l.hidden).map(l=>l.id).join(" ")||"none","moved pins:",L.pins.filter(p=>Math.hypot(p.x-p.ox,p.z-p.oz)>1).length+"/"+L.pins.length,"left out:",L.pins.filter(p=>p.hidden).length);
+ const shown=L.labels.filter(l=>!l.hidden);
+ for(const id of ['square','coaches','cay','museum','shop','stadium','venue-7v7','venue-9v9','venue-11v11','venue-futsal','summit-pitch'])assert(shown.some(l=>l.id===id),`${look} / ${view}: ${id} keeps its label`);
+ if(k<=1.2)for(const id of ['summit','market','cafe','north-beach','west-beach','park','jetty','beach-soccer'])assert(shown.some(l=>l.id===id),`${look} / ${view}: major place ${id} is labelled`);
+ for(const l of shown)assert(l.fs*M.mapFrameScale(w,h,fit)>=8.9,`${look} / ${view}: ${l.id} is ${(l.fs*M.mapFrameScale(w,h,fit)).toFixed(1)} px, too small to read`);
+ const gone=L.pins.filter(p=>p.hidden).length;if(k<=1.5)assert.equal(gone,0,`${look} / ${view}: every mark is drawn`);else assert(gone<=L.pins.length*.25,`${look} / ${view}: ${gone} of ${L.pins.length} marks left out, too many`);
+ for(const p of L.pins)assert(p.hidden||Math.hypot(p.x-p.ox,p.z-p.oz)<70,`${look} / ${view}: ${p.kind}:${p.id} stays near its place`);
+ checked++;}
+// the owner's duplicates: one CORAL CAY, one SUMMIT ISLE, one WEST BEACH; the stations that share a place's name keep their pins
+{const L=M.layoutMap({k:1}),texts=L.labels.filter(l=>!l.hidden).map(l=>l.text);
+ for(const t of ['CORAL CAY','SUMMIT ISLE','WEST BEACH'])assert.equal(texts.filter(x=>x===t).length,1,t+' once');
+ assert.equal(M.STATION_PINS.length,5,'five station pins');assert(texts.includes('NORTH')&&texts.includes('SOUTH'),'North and South stations keep their chips');
+ const o=read('components/IslandOverview.tsx');assert(/layoutMap\(/.test(o),'the map draws its labels from the layout');}
+console.log(`map-layout: ${checked} look x view layouts clean`);

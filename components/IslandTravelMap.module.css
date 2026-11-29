@@ -97,3 +97,17 @@
 @media(hover:hover) and (pointer:fine){
  .arrow.arrow:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+
+/* Comic look (`?look=comic`; map restyle, Nov 28 2026, owner: "fix the visual for the map to match more with the new comic style").
+   The page behind is one flat field of the comic sea's deep blue (no coast drawing), the frame a cream card with the ink line, and
+   the key's marks take the same ink. Colours only: the layout, sizes, motion and tap targets are the shipped ones. */
+.dialog[data-look=comic]{background:#27598c;color:#2c2433}
+.dialog[data-look=comic]::backdrop{background:#1d3f66}
+.dialog[data-look=comic] .panel.panel{background:#27598c!important}
+.dialog[data-look=comic] .panel>header{color:#fdfaf0}
+.dialog[data-look=comic] .legend{color:#fdfaf0}
+.dialog[data-look=comic] .legend svg [stroke="#294f43"]{stroke:#2c2433}
+.dialog[data-look=comic] .legend svg [fill="#294f43"]{fill:#2c2433}
+.dialog[data-look=comic] .frame{border-color:#fdfaf0;background:#3d97d6;outline:3px solid #2c2433;outline-offset:-1px;box-shadow:0 8px 0 #1b2f4d}
+.dialog[data-look=comic] .map :global(.map-destination:hover>rect),.dialog[data-look=comic] .map :global(.map-destination:focus-visible>rect),.dialog[data-look=comic] .map :global(.map-destination:hover>circle:not([fill=transparent])),.dialog[data-look=comic] .map :global(.map-destination:focus-visible>circle:not([fill=transparent])){stroke:#2c2433;stroke-width:3}
+.dialog[data-look=comic] .map :global(.map-destination:focus-visible>rect:not(.map-place-label)){stroke:#ffd451}
