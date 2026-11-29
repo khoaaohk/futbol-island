@@ -39,7 +39,7 @@ export type SummitTools={
  prop?:PropTagger;
 };
 /** Night light pools (world.ts lamp sites): offshore like the cay's, so they share its region tag. */
-export type SummitLampSite={x:number;z:number;ground:number;region:'coral-cay';poolWidth?:number;poolDepth?:number};
+export type SummitLampSite={x:number;z:number;ground:number;region:'coral-cay';poolWidth?:number;poolDepth?:number;flood?:boolean};
 
 /** Bearings round the island (1.875° apart) and terrain pieces (angular sectors, each its own 50 m batch and cull bound). */
 const BEARINGS=192,SECTORS=8,SAND_BANDS=4,SKIRT=2.8,FINE=2.5,FINE_ERR=.25;
@@ -482,7 +482,9 @@ export function buildSummitIsle(t:SummitTools){
    bakeRod(SP,V(x,mb,z),V(x,top,z),.13,'#384443',8);bakeBox(SP,2.2,.6,.5,'#384443',x,top+.1,z-sz*.15);
    const lens=box(1.9,.42,.06,'#ffe8ae',x,top+.05,z-sz*.42);lens.castShadow=false;lens.rotation.x=-sz*.35;
    obstacles.push({x,z,w:.4,d:.4});assets.push({kind:'field-light',x,z,w:.4,d:.4,baseY:mb});
-   lampSites.push({x:PI.x+sx*6,z:PI.z+sz*4,ground:y0+.2,region:'coral-cay',poolWidth:24,poolDepth:20});}
+   // Comic look (lighting 2, owner 293): the two overlapping amber pools read as yellow blobs; one warm-white wash over the whole pitch instead (world.ts `flood`).
+   if(!comicOn())lampSites.push({x:PI.x+sx*6,z:PI.z+sz*4,ground:y0+.2,region:'coral-cay',poolWidth:24,poolDepth:20});
+   else if(sx>0)lampSites.push({x:PI.x,z:PI.z,ground:y0+.2,region:'coral-cay',poolWidth:PI.length*1.7,poolDepth:PI.width*1.7/* world.ts FLOOD_MARGIN */,flood:true});}
   // Name board beside the south gate, a teaching board (small-sided football) and a bench facing the pitch (palette props: they keep
   // their kick reactions). All face south, toward the trail's arrival.
   // On the shoulder just below the summit's south edge, clear of the walkway.

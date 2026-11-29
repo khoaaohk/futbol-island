@@ -15,19 +15,22 @@ import type {TimeOfDay} from './islandLighting';
  *    the sun / moon. Designs: one towering cumulus, three hero cumulus (none wider than ~21 deg), medium clouds, small puffs, high
  *    cirrus strokes; far layer: two lumpy banks low on the horizon and four ranks of puffs, smaller and flatter toward the horizon.
  *    Two parallax layers: the top half of the atlas is the near layer (once round), the bottom half the far layer (twice round, hazed).
- *  - Sun: a clean disc, a flat pale halo ring, a faint wide glow. Night: the comic moon (COMIC_MOON: small, round in the picture
- *    plane, cream, maria, a graded glow), small stars with a faint milky band, cirrus as soft filled wisps, a faint rim on the clouds.
+ *  - Sun (lighting 2, Nov 28 2026; owner 297 "the sun doesn't look good": a big flat disc in a flat halo disc, squashed, high up):
+ *    drawn like the moon, in the picture plane (COMIC_SUN): small, a gold-white core that grades into a glow fading to nothing, BEHIND
+ *    the clouds; low over the horizon at Sunset (in the sky's low warm glow), high and small at Day. Night: the comic moon
+ *    (COMIC_MOON: cream, maria, a graded glow), small stars with a faint milky band, a faint rim on the clouds. Cirrus: soft filled
+ *    wisps at every time of day.
  * Cost per sky pixel (tests/comic-look.cjs, static count): 2 texture reads, 300 ALU or fewer (the slab clouds: 2 / 305; the live sky: 5 / 401). Drift: one time
  * uniform, frozen on the still path (reduced motion, heat tier >= 2, Battery saver), like the live dome.
  */
-type Look={mid:string;zenith:string;glow:string;top:string;lit:string;body:string;under:string;disc:string;discSize:number;stars:number;low:number};
+type Look={mid:string;zenith:string;glow:string;top:string;lit:string;body:string;under:string;disc:string;/** the sun's / moon's radius: tan of its half angle in the picture plane */discSize:number;/** its height over the horizon, deg, on the light's bearing */elev:number;stars:number;low:number};
 /** Cloud tones per time of day: `top` = the thin rim on the edge facing the sun / moon, `lit` = the lobes facing it, `body`, `under` =
  *  the shaded base. Sunset uses the SAME four cloud colours it had (gold, peach, lavender; the base is the lavender deepened toward
  *  the zenith violet), moved: gold was a bar under each cloud, now it is the rim. `low` = the soft glow low under the sun. */
 export const COMIC_SKY:Record<TimeOfDay,Look>={
- day:{mid:'#6cbcf5',zenith:'#1d6fdc',glow:'#fff6dc',top:'#ffffff',lit:'#ffffff',body:'#e2e5ff',under:'#a9b1ee',disc:'#fffdf2',discSize:1,stars:0,low:.05},
- sunset:{mid:'#f48fa8',zenith:'#6858c2',glow:'#ffe2a8',top:'#ffd391',lit:'#f5aa9c',body:'#b497da',under:'#927bcf',disc:'#fff3cf',discSize:1.15,stars:0,low:.2},
- night:{mid:'#171e58',zenith:'#090d36',glow:'#aab8f2',top:'#5a66ad',lit:'#343d78',body:'#252d66',under:'#171d4a',disc:'#fff1d2',discSize:1.5,stars:1,low:0},// Nov 28 (owner 288): the rim was #8f9de0 (bright line art): now a faint moon-side edge; the moon soft cream (was #f4f6ff)
+ day:{mid:'#6cbcf5',zenith:'#1d6fdc',glow:'#fff6dc',top:'#ffffff',lit:'#ffffff',body:'#e2e5ff',under:'#a9b1ee',disc:'#fffdf2',discSize:.021,elev:46,stars:0,low:.05},
+ sunset:{mid:'#f48fa8',zenith:'#6858c2',glow:'#ffe2a8',top:'#ffd391',lit:'#f5aa9c',body:'#b497da',under:'#927bcf',disc:'#fff3cf',discSize:.03,elev:7.5,stars:0,low:.2},
+ night:{mid:'#171e58',zenith:'#090d36',glow:'#aab8f2',top:'#5a66ad',lit:'#343d78',body:'#252d66',under:'#171d4a',disc:'#fff1d2',discSize:.04,elev:21,stars:1,low:0},// Nov 28 (owner 288): the rim was #8f9de0 (bright line art): now a faint moon-side edge; the moon soft cream (was #f4f6ff)
 };
 /** 2048 x 512 RGBA8, no mips: 4 MB (was 1024 x 512, 2 MB). The top half is the near layer (once round the horizon, elevation sin
  *  0 .. 0.62), the bottom half the far layer (twice round, 0 .. 0.3). */
@@ -132,6 +135,11 @@ export const COMIC_SKY_WISP_MARK=64;
  *  which a wide lens stretches toward the frame's edge). `radius` = tan of its half angle (0.04: ~4.6 deg across, a real moon drawn
  *  large); `elevation` deg above the horizon, on the moonlight's own bearing (the light's 36 deg put it out of most views). */
 export const COMIC_MOON={radius:.04,elevation:21} as const;
+/** The comic sun (lighting 2): the same picture-plane drawing as the moon (one body, one code path; its place and size slide between
+ *  the times of day). Radius = tan of the half angle: Day 0.021 (~2.4 deg across, mostly glow), Sunset 0.03 (~3.4 deg; the old disc
+ *  was ~5.8 deg in a 12.5 deg halo). Elevation deg, on the bearing the sunlight and the cloud rims already use: Sunset 7.5 (in the
+ *  sky's low warm glow; the light itself stays where it was: lighting and shadows are not part of this), Day 46. */
+export const COMIC_SUN={day:{radius:.021,elevation:46},sunset:{radius:.03,elevation:7.5}} as const;
 /** The towering cumulus (near layer; texel x of the atlas, rows above the layer's base, width / height in rows). */
 export const COMIC_SKY_TOWER={x:892,y0:10,width:60,height:128} as const;
 /** The hero cumulus: x, base row, width, height (rows), lean. The widest is ~21 deg x 11 deg: under a sixth of a view's sky. */
@@ -140,21 +148,29 @@ const VERT=/* glsl */`
 varying vec3 vSkyDir,vViewDir,vMoonV;uniform vec3 uMoonDir;
 void main(){vSkyDir=position;vViewDir=(viewMatrix*vec4(position,0.)).xyz;vMoonV=(viewMatrix*vec4(uMoonDir,0.)).xyz;/* for the moon: both in the camera's frame (linear in position: exact per pixel) */vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}`;
 const FRAG=/* glsl */`
-uniform vec3 uHorizon,uMidSky,uZenith,uGlow,uTop,uLit,uBody,uUnder,uDiscCol,uSunDir;uniform vec2 uSunXZ;uniform float uTime,uDisc,uDiscSize,uStars,uLow;uniform sampler2D uAtlas;
+uniform vec3 uHorizon,uMidSky,uZenith,uGlow,uTop,uLit,uBody,uUnder,uDiscCol;uniform vec2 uSunXZ;uniform float uTime,uDisc,uDiscSize,uStars,uLow;uniform sampler2D uAtlas;
 varying vec3 vSkyDir,vViewDir,vMoonV;
 // One layer of painted clouds: thresholded fields -> flat tones (body, lit lobes, shaded base, a thin rim toward the light), premultiplied.
 // w: half the width of one screen pixel in field units (from the elevation's derivative, so the tone edges INSIDE a cloud, where
 // the silhouette field is flat, are as clean as its outline).
 vec4 comicClouds(vec2 uv,float haze,float side,float w){
- vec4 t=texture2D(uAtlas,uv);float l=mix(t.r,t.b,side),wp=uStars*clamp(1.-abs(t.g-.25)*16.,0.,1.)*step(t.a-.02,l),ws=w+wp*.4,a=smoothstep(.5-ws,.5+ws,t.a)*(1.-.4*wp);// wp: a cirrus wisp at Night = soft, part see-through
+ vec4 t=texture2D(uAtlas,uv);float l=mix(t.r,t.b,side),wp=clamp(1.-abs(t.g-.25)*16.,0.,1.)*step(t.a-.02,l),ws=w+wp*.4,a=smoothstep(.5-ws,.5+ws,t.a)*(1.-.4*wp);// wp: a cirrus wisp = soft, part see-through (every time of day since lighting 2)
  vec3 c=mix(uBody,uLit,smoothstep(.5-w,.5+w,l));c=mix(c,uUnder,smoothstep(.5-w,.5+w,t.g));
  c=mix(c,uTop,clamp(l*16.-5.8,0.,1.)*clamp((.69-t.a)/w,0.,1.)*(1.-wp));// the rim: about one texel deep, only where the edge faces the light
  return vec4(mix(c,uHorizon,haze)*a,a);}
 void main(){
  vec3 d=normalize(vSkyDir);float e=d.y,eu=max(e,0.);
  vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu)),uZenith,smoothstep(.1,.8,eu));
- float mu=dot(d,uSunDir),mp=max(mu,0.);
- float sunK=uDisc*(1.-uStars);col+=uGlow*(mp*mp*mp*mp*mp*mp*mp*mp*.2*sunK);// a faint wide glow (the sun's; the moon has its own below)
+ // The sun / moon: ONE body drawn in the camera's picture plane (always round, the same size anywhere on screen). q = picture-plane
+ // offset in body radii. Sun (n = 0): a soft-edged gold-white core, a tight halo and a wide veil, each one smooth curve out to nothing
+ // (no ring, no halo disc), drawn BEHIND the clouds. Moon (n = 1): a crisp cream disc with maria, in front, exactly as before.
+ vec3 bG=vec3(0.);vec4 bD=vec4(0.);float n=uStars;
+ {vec3 vm=vMoonV,vd=vViewDir;
+  if(vm.z<-.05&&vd.z<-.05){vec2 q=(vm.xy/vm.z-vd.xy/vd.z)*uDiscSize,qa=(q-vec2(-.14,.34))*vec2(1.5,2.5),qb=q-vec2(.36,-.3);float d2=dot(q,q),dm=sqrt(d2);
+   bG=uGlow*(uDisc*(mix(.46,.26,n)/(1.+d2*mix(.3,.12,n))+(1.-n)*.13/(1.+d2*.022)));
+   float ma=clamp(max(1.-dot(qa,qa),1.-dot(qb,qb)*9.)*1.6,0.,1.);// the moon: a long sea across the upper left, a small one lower right
+   bD=vec4(mix(uDiscCol,mix(uDiscCol*(1.-ma*vec3(.1,.09,.04)),vec3(1.),clamp(dm*7.-5.9,0.,1.)*.55),n),mix(clamp((1.12-dm)*3.2,0.,1.),clamp((1.-dm)/fwidth(dm)+.5,0.,1.),n)*uDisc);}}
+ col+=bG*(1.-n);col=mix(col,bD.rgb,bD.a*(1.-n));
  if(uStars>.01){vec3 p=d*150.,c=floor(p),f=fract(p)-.5;float h=fract(sin(dot(c,vec3(12.99,78.23,37.72)))*43758.55);
   float band=exp(-abs(dot(d,vec3(.52,.3,.8)))*7.);// a faint milky band
   col+=vec3(.9,.93,1.)*step(.9955-.004*band,h)*(1.-smoothstep(.05,.2,length(f)))*smoothstep(.02,.16,e)*uStars+vec3(.1,.11,.2)*band*uStars*.5;}
@@ -164,36 +180,28 @@ void main(){
   // far layer, then the near layer over it
   {vec2 uv=vec2(az*${COMIC_SKY_LAYERS.farWrap.toFixed(1)}+uTime*.00035,e*${(.5/COMIC_SKY_LAYERS.farTop).toFixed(4)});if(uv.y<.497){vec4 p=comicClouds(uv,.5*exp(-e*7.),side,max(fw*136.,.012))*smoothstep(.002,.02,e);col=col*(1.-p.a)+p.rgb;}}
   {vec2 uv=vec2(az*${COMIC_SKY_LAYERS.nearWrap.toFixed(1)}+uTime*.0007,.5+e*${(.5/COMIC_SKY_LAYERS.nearTop).toFixed(4)});if(uv.y<.997&&uv.y>.503){vec4 p=comicClouds(uv,.2*exp(-e*5.),side,max(fw*55.,.012))*smoothstep(.01,.05,e);col=col*(1.-p.a)+p.rgb;}}}
- // sun / moon: a flat halo ring, then the disc (in front of the clouds: a graphic sun)
- float r0=1.-.0052*uDiscSize,r1=1.-.0011*uDiscSize;
- col=mix(col,mix(col,uDiscCol,.38),smoothstep(r0-.0003,r0,mu)*sunK);col=mix(col,uDiscCol,smoothstep(r1-.00012,r1,mu)*sunK);
- // the moon (Night): a round disc in the picture plane, soft cream, three faint maria, a thin brighter rim, a glow that fades out smoothly
- if(uStars>.01){vec3 vm=vMoonV,vd=vViewDir;
-  if(vm.z<-.05&&vd.z<-.05){vec2 q=(vm.xy/vm.z-vd.xy/vd.z)*${(1/COMIC_MOON.radius).toFixed(1)},qa=(q-vec2(-.14,.34))*vec2(1.5,2.5),qb=q-vec2(.36,-.3);float d2=dot(q,q),dm=sqrt(d2),k=uStars*uDisc;
-   col+=uGlow*(k*.26/(1.+d2*.12));// the glow: one smooth curve out to nothing (no ring, no disc)
-   float ma=clamp(max(1.-dot(qa,qa),1.-dot(qb,qb)*9.)*1.6,0.,1.);// a long sea across the upper left, a small one lower right
-   col=mix(col,mix(uDiscCol*(1.-ma*vec3(.1,.09,.04)),vec3(1.),clamp(dm*7.-5.9,0.,1.)*.55),clamp((1.-dm)/fwidth(dm)+.5,0.,1.)*k);}}
+ col+=bG*n;col=mix(col,bD.rgb,bD.a*n);// the moon and its glow: in front of the clouds
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 export const COMIC_SKY_FRAG=FRAG;
 export function createComicSky(background:T.Color,sun:T.Vector3){
- const V3=()=>new T.Vector3(),{w,h}=COMIC_SKY_ATLAS,me=COMIC_MOON.elevation*Math.PI/180,sh=Math.hypot(sun.x,sun.z)||1,moon=new T.Vector3(sun.x/sh*Math.cos(me),Math.sin(me),sun.z/sh*Math.cos(me));
+ const V3=()=>new T.Vector3(),{w,h}=COMIC_SKY_ATLAS,moon=new T.Vector3();
  const atlas=new T.DataTexture(comicSkyAtlas(),w,h,T.RGBAFormat);atlas.wrapS=T.RepeatWrapping;atlas.wrapT=T.ClampToEdgeWrapping;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;
- const u={uHorizon:{value:V3()},uMidSky:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uTop:{value:V3()},uLit:{value:V3()},uBody:{value:V3()},uUnder:{value:V3()},uDiscCol:{value:V3()},uSunDir:{value:sun},uMoonDir:{value:moon},uSunXZ:{value:new T.Vector2(sun.x,sun.z).normalize()},
+ const u={uHorizon:{value:V3()},uMidSky:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uTop:{value:V3()},uLit:{value:V3()},uBody:{value:V3()},uUnder:{value:V3()},uDiscCol:{value:V3()},uMoonDir:{value:moon},uSunXZ:{value:new T.Vector2(sun.x,sun.z).normalize()},
   uTime:{value:0},uDisc:{value:1},uDiscSize:{value:1},uStars:{value:0},uLow:{value:0},uAtlas:{value:atlas}};
  const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:FRAG,depthWrite:false,fog:false,side:T.BackSide});
  const mesh=new T.Mesh(new T.SphereGeometry(100,32,16),mat);mesh.name='sky-dome';mesh.frustumCulled=false;mesh.renderOrder=1e6;mesh.matrixAutoUpdate=false;
  mesh.layers.set(1);mesh.castShadow=mesh.receiveShadow=false;
  const keys=['mid','zenith','glow','top','lit','body','under','disc'] as const;
- const target=Object.fromEntries(Object.entries(COMIC_SKY).map(([k,l])=>[k,{c:keys.map(n=>new T.Color(l[n])),size:l.discSize,stars:l.stars,low:l.low}])) as Record<TimeOfDay,{c:T.Color[];size:number;stars:number;low:number}>;
- const cur={c:keys.map(()=>new T.Color()),size:1,stars:0,low:0},tmp=new T.Color(),out=[u.uMidSky,u.uZenith,u.uGlow,u.uTop,u.uLit,u.uBody,u.uUnder,u.uDiscCol];let first=true;
+ const target=Object.fromEntries(Object.entries(COMIC_SKY).map(([k,l])=>[k,{c:keys.map(n=>new T.Color(l[n])),size:l.discSize,elev:l.elev,stars:l.stars,low:l.low}])) as Record<TimeOfDay,{c:T.Color[];size:number;elev:number;stars:number;low:number}>;
+ const cur={c:keys.map(()=>new T.Color()),size:.03,elev:20,stars:0,low:0},tmp=new T.Color(),out=[u.uMidSky,u.uZenith,u.uGlow,u.uTop,u.uLit,u.uBody,u.uUnder,u.uDiscCol];let first=true;
  const glowOut=new T.Vector3();
  const srgb=(c:T.Color,v:T.Vector3)=>{c.getRGB(tmp as unknown as T.RGB,T.SRGBColorSpace);v.set(tmp.r,tmp.g,tmp.b);};
  return {mesh,glow:glowOut,
   update(camera:T.Camera,mode:TimeOfDay,dt:number,animate:boolean){void camera;
    const t=target[mode]??target.sunset,k=first?1:1-Math.exp(-Math.max(0,dt)*4);first=false;
    for(let i=0;i<keys.length;i++){cur.c[i].lerp(t.c[i],k);srgb(cur.c[i],out[i].value);}
-   cur.size+=(t.size-cur.size)*k;cur.stars+=(t.stars-cur.stars)*k;cur.low+=(t.low-cur.low)*k;
-   srgb(background,u.uHorizon.value);glowOut.copy(u.uGlow.value);u.uDiscSize.value=cur.size;u.uStars.value=cur.stars;u.uLow.value=cur.low;
+   cur.size+=(t.size-cur.size)*k;cur.elev+=(t.elev-cur.elev)*k;{const me=cur.elev*Math.PI/180,sh=Math.hypot(sun.x,sun.z)||1,c=Math.cos(me)/sh;moon.set(sun.x*c,Math.sin(me),sun.z*c);}/* the body: on the light's bearing, at the time of day's height */cur.stars+=(t.stars-cur.stars)*k;cur.low+=(t.low-cur.low)*k;
+   srgb(background,u.uHorizon.value);glowOut.copy(u.uGlow.value);u.uDiscSize.value=1/cur.size;u.uStars.value=cur.stars;u.uLow.value=cur.low;
    if(animate&&dt>0)u.uTime.value=(u.uTime.value+Math.min(dt,.1))%100000;},
   dispose(){mesh.geometry.dispose();mat.dispose();atlas.dispose();mesh.removeFromParent();},
  };

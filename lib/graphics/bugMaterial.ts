@@ -4,6 +4,7 @@
  * aMisc from bugModels.ts), and an additive glow sprite for the fireflies. Every bug mesh shares one compiled program.
  */
 import * as T from 'three';
+import {comicOn} from './comicLook';
 
 const SHADER_KEY='bug-swarm-shader-v1-rim';
 export type BugUniforms={uTime:{value:number};uFade:{value:number}};
@@ -39,8 +40,18 @@ vec3 bugP=position;
  m.customProgramCacheKey=()=>SHADER_KEY;
  return m;
 }
-/** Firefly glow: an additive camera-facing sprite per firefly, pulsing with the lantern. */
+/** Firefly glow: an additive camera-facing sprite per firefly, pulsing with the lantern.
+ *  Comic look (lighting 2, Nov 28 2026; owner 293: "the lights are harsh here along with the fireflies": bright hard discs with halos,
+ *  read as lamps): a small warm-green point (the core is ~0.4 m across and never saturates; it was 0.6 to 1.1 m and near white) in
+ *  a faint soft glow that ends inside the sprite, a slow gentle pulse (6 to 9 s, eased; was a sharp 3 to 5 s flash that also grew
+ *  the sprite by 85 %). Same sprite, same draw, about the same sprite area (steady, where the old one swelled on each flash). */
 export function glowMaterial(u:BugUniforms){
+ if(comicOn())return new T.ShaderMaterial({uniforms:{uTime:u.uTime,uFade:u.uFade},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`attribute vec4 iPose;uniform float uTime;uniform float uFade;varying vec2 vUv;varying float vA;
+void main(){vUv=uv-.5;float pulse=max(0.,sin(uTime*(.7+fract(iPose.y*.173)*.35)+iPose.y));pulse*=pulse;
+ vec4 mv=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float sc=length(instanceMatrix[0].xyz)*(.8+pulse*.14)*uFade;
+ mv.xy+=position.xy*sc;vA=(.5+pulse*.5)*uFade;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`varying vec2 vUv;varying float vA;void main(){float d=length(vUv)*2.,e=max(0.,1.-d*d);float a=(exp(-d*d*26.)*.9+e*e*.34)*vA;gl_FragColor=vec4(vec3(.88,1.,.44)*a,a);}`});
  return new T.ShaderMaterial({uniforms:{uTime:u.uTime,uFade:u.uFade},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
   vertexShader:`attribute vec4 iPose;uniform float uTime;uniform float uFade;varying vec2 vUv;varying float vA;
 void main(){vUv=uv-.5;float pulse=pow(max(0.,sin(uTime*(1.3+fract(iPose.y*.173)*.8)+iPose.y)),4.);

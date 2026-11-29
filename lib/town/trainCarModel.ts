@@ -641,6 +641,23 @@ export function buildCarBox(lv:Livery){
  const pos=g.p,c=g.c,n=g.n;for(let i=0;i<pos.length/3;i++){const k=n[i*3+1]>.5?rf:n[i*3+1]<-.5?new T.Color(K.under):pos[i*3+1]<2?lo:hi;c[i*3]=k.r;c[i*3+1]=k.g;c[i*3+2]=k.b;}
  return g.build();
 }
+/** The car's shadow caster (lighting 2, Nov 28 2026; owner shot 305: "what are these shadows on the left outside of the train?").
+ *  The car never cast into the sun's shadow map, but the figures INSIDE it did (Kenji in the cab, a riding player), so their shadows
+ *  lay on the ground beside the track with no car shadow round them. Now every car casts ONE closed convex shell: the body from just
+ *  over the rail to the roof (underframe and bogies inside it) plus the two roof units. The shadow pass draws a caster's faces that
+ *  look AWAY from the sun (three's default for a front-sided material), so a closed convex shell shadows the ground beyond it and
+ *  nothing inside it: riders are lit as before and their own shadows always fall inside the car's. The roof units have no bottom
+ *  face (it would lie over the riders' heads). Positions only; 48 triangles. Drawn only in the shadow pass (trainRunning shadowPass). */
+export function buildCarShadowShell(){
+ const p:number[]=[],quad=(a:number[],b:number[],c:number[],d:number[])=>{p.push(...a,...b,...c,...a,...c,...d);},L=6;
+ const P:[number,number][]=[[-1.22,RAIL_TOP+.1],[1.22,RAIL_TOP+.1],[HALF_W,BODY_Y0],[HALF_W,SIDE_TOP],[.95,ROOF_TOP-.03],[-.95,ROOF_TOP-.03],[-HALF_W,SIDE_TOP],[-HALF_W,BODY_Y0]];
+ for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];quad([a[0],a[1],L],[a[0],a[1],-L],[b[0],b[1],-L],[b[0],b[1],L]);}
+ for(let i=1;i<P.length-1;i++){p.push(P[0][0],P[0][1],L,P[i][0],P[i][1],L,P[i+1][0],P[i+1][1],L);p.push(P[0][0],P[0][1],-L,P[i+1][0],P[i+1][1],-L,P[i][0],P[i][1],-L);}
+ for(const zc of [-2.7,1.7]){const x0=-.5,x1=.5,y0=ROOF_TOP-.06,y1=ROOF_TOP+.29,z0=zc-.64,z1=zc+.64;
+  quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]);quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]);quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]);
+  quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]);quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));return g;
+}
 /** One door leaf (stainless, both faces, a real hole for its glass pane and rubber edges), facing +x, centred on its closed spot. */
 export function buildDoorLeaf(){COMIC=comicOn();K=COMIC?K_COMIC:K_BASE;const g=new VGeo(),h=(DOOR_Y1-DOOR_Y0)/2,w=DOOR_HALF/2,yc=(DOOR_Y0+DOOR_Y1)/2,p0=DOOR_PANE[0]-yc,p1=DOOR_PANE[1]-yc,e=DOOR_EDGE,t=.015,st=ramp(COL.door,-h,0,.86);
  for(const d of [1,-1]){const x=d*t;g.bend=d<0?INNER_BEND:0;const sd=COMIC&&d<0?ramp(DOOR_TEAL,-h,0,.86):st;g.panelX(x,-w,w,-h,p0,d,sd);g.panelX(x,-w,w,p1,h,d,sd);g.panelX(x,-w,-w+e,p0,p1,d,sd);g.panelX(x,w-e,w,p0,p1,d,sd);

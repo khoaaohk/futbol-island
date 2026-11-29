@@ -104,6 +104,10 @@ export const STREET_POOL_SIZE=12;
 /** Night pools (Nov 27 2026, owner 247 / 248): the shorter side of a pool is at least POOL_OVAL of the longer one (no streaks), every pool is
  *  POOL_SPREAD wider (the texture's long skirt), and the pool is drawn POOL_BIAS m nearer along the view ray (not cut by small steps). */
 export const POOL_OVAL=.8,POOL_SPREAD=2.5,POOL_BIAS=.9;
+/** Comic look, lighting 2 (Nov 28 2026; owner 293: the Summit 5s' floodlights were "harsh" yellow blobs): a floodlit pitch's ground
+ *  light is ONE wash over the whole pitch (a LampSite with `flood`), drawn by the pool program per pixel: warm white, this peak (a
+ *  lamp pool's is COMIC_POOL_PEAK), flat over the playing area and easing to nothing FLOOD_MARGIN x past the pitch's half sizes. */
+export const COMIC_FLOOD_PEAK=.105,FLOOD_MARGIN=1.7;
 /** Comic look: the pool texture's peak alpha (the shipped texture's is ~0.88). */
 export const COMIC_POOL_PEAK=.55;
 /** Comic look: two steady numbers 0 .. 1 from a lamp's position (its pool's size and strength). */
@@ -1900,7 +1904,7 @@ export function* buildTownSteps(scene: T.Scene) {
    const lens=box(.025,.39,.88,'#ffe8ae',-side*.125,0,0,fixture);lens.material=lampLens;lens.castShadow=false;
    for(const dz of [-.24,0,.24])box(.03,.39,.018,'#d7ded7',-side*.145,0,dz,fixture).castShadow=false;
   }});
-  type LampSite={x:number;z:number;ground:number;region?:'pier'|'north-beach'|'market'|'garden'|'coral-cay'|'east-pier';poolDepth?:number;poolWidth?:number;chunk?:string};
+  type LampSite={x:number;z:number;ground:number;region?:'pier'|'north-beach'|'market'|'garden'|'coral-cay'|'east-pier';poolDepth?:number;poolWidth?:number;chunk?:string;/** comic look: a floodlit pitch's wash (poolWidth x poolDepth is the whole quad) */flood?:boolean};
   const lampSites:LampSite[]=[];
   const lampCandidates:LampSite[]=[{x:79,z:-45,ground:.075},{x:108,z:-45,ground:.075},{x:62,z:-28,ground:.075},{x:113,z:-22,ground:.075}];
   const litVenues=new Set(['COACHES','HISTORY MUSEUM','HALF-TIME CAFÉ','PARK LIBRARY','COMMUNITY WORKSHOP','COAST CAFÉ','BEACH KITCHEN','ISLAND HIGH SCHOOL']);
@@ -2337,10 +2341,11 @@ export function* buildTownSteps(scene: T.Scene) {
   // as a cone computed per pixel (float: no steps): brightest at the nose, widening and fading along the quad, soft edges. Same
   // draw, same texture read; only the instance-colour variant of the program carries it.
   if(comicPool){poolMaterial.onBeforeCompile=sh=>{
-    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',poolBias).replace('#include <common>','#include <common>\nvarying float vBeam;').replace('#include <color_vertex>','#include <color_vertex>\nvBeam=0.;\n#ifdef USE_INSTANCING_COLOR\nvBeam=step(6.,instanceColor.r);vColor.r-=8.*vBeam;\n#endif');
+    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',poolBias).replace('#include <common>','#include <common>\nvarying float vBeam;').replace('#include <color_vertex>','#include <color_vertex>\nvBeam=0.;\n#ifdef USE_INSTANCING_COLOR\nvBeam=step(6.,instanceColor.r)+step(14.,instanceColor.r);vColor.r-=8.*vBeam;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBeam;').replace('#include <map_fragment>',`vec4 sampledDiffuseColor=texture2D(map,vMapUv);
-if(vBeam>.5){float bt=1.-vMapUv.y,bw=.34+.66*bt,bx=(vMapUv.x-.5)*2./bw,be=max(0.,1.-bx*bx),bf=1.-bt;sampledDiffuseColor=vec4(1.,.6,.26,be*be*smoothstep(0.,.07,bt)*bf*sqrt(sqrt(bf))*(.3+.1/bw));}
-diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'night-pool-comic-v4';}
+if(vBeam>1.5){vec2 fp=vMapUv*2.-1.;fp*=fp;float ff=clamp(1.-dot(fp,fp),0.,1.);sampledDiffuseColor=vec4(1.,.76,.44,ff*ff*(3.-2.*ff));}// a floodlit pitch (lighting 2): one even warm-white field, flat over the pitch, easing to nothing past the touchlines (a rounded rectangle; no core, no ring)
+else if(vBeam>.5){float bt=1.-vMapUv.y,bw=.34+.66*bt,bx=(vMapUv.x-.5)*2./bw,be=max(0.,1.-bx*bx),bf=1.-bt;sampledDiffuseColor=vec4(1.,.6,.26,be*be*smoothstep(0.,.07,bt)*bf*sqrt(sqrt(bf))*(.3+.1/bw));}
+diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'night-pool-comic-v5';}
   trainRun?.useNightPool(poolMaterial);// POLISH 3: the trains' night glow shares this material (trainNightGlow.ts)
   const poolGeometry=new T.PlaneGeometry(1,1);poolGeometry.rotateX(-Math.PI/2);
   const poolChunks=new Map<string,typeof lampSites>();
@@ -2351,7 +2356,8 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   for(const [key,sites] of poolChunks){
     const mesh=new T.InstancedMesh(poolGeometry,poolMaterial,sites.length);mesh.name='night-pool-chunk-'+key;
     for(let i=0;i<sites.length;i++){const site=sites[i];poolInstances.push({site,mesh,index:i});poolPosition.set(site.x,site.ground,site.z);{const pw=site.poolWidth??STREET_POOL_SIZE,pd=site.poolDepth??STREET_POOL_SIZE,big=Math.max(pw,pd);poolScale.set(Math.max(pw,big*POOL_OVAL)*POOL_SPREAD,1,Math.max(pd,big*POOL_OVAL)*POOL_SPREAD);}
-     if(comicPool){/* slight variety a lamp, picked by its position: size 0.9 .. 1.16, strength 0.78 .. 1 */const h=comicPoolVary(site.x,site.z);poolScale.x*=.9+.26*h[0];poolScale.z*=.9+.26*h[0];mesh.setColorAt(i,poolTint.setScalar(.78+.22*h[1]));}
+     if(comicPool&&site.flood){poolScale.set(site.poolWidth??40,1,site.poolDepth??30);mesh.setColorAt(i,poolTint.setRGB(COMIC_FLOOD_PEAK+16,COMIC_FLOOD_PEAK,COMIC_FLOOD_PEAK));}/* instance colour r + 16 marks the wash */
+     else if(comicPool){/* slight variety a lamp, picked by its position: size 0.9 .. 1.16, strength 0.78 .. 1 */const h=comicPoolVary(site.x,site.z);poolScale.x*=.9+.26*h[0];poolScale.z*=.9+.26*h[0];mesh.setColorAt(i,poolTint.setScalar(.78+.22*h[1]));}
      poolMatrix.compose(poolPosition,poolRotation,poolScale);mesh.setMatrixAt(i,poolMatrix);}
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;nightPools.add(mesh);
   }
