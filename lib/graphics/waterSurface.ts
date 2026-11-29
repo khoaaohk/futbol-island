@@ -544,10 +544,18 @@ function comicOcean(src:string,rings:boolean,two=false,sky=false){const a=src.in
  return a<0||b<0?src:src.slice(0,a)+(two?COMIC_OCEAN2(rings,sky):COMIC_OCEAN(rings))+src.slice(b+1);}
 /** Dev A / B (same-frame match test, audit/WATER-PERF.md): window.__fiSeaAB.shipped(true) recompiles the ocean as the shipped program
  *  without a reload, so both programs draw the very same frame. Not in production builds. */
-let sameSeaDevOff=false;
+let sameSeaDevOff=false,sameSeaDevTerm='';
+/** Dev only (audit/WATER-PERF.md cost table): one term of the water switched off, to see what it adds under the comic look. */
+const SEA_TERM_OFF:Record<string,[string,string]>={
+ ggx:['reflectedLight.directDiffuse+=directLight.color*(seaF0','reflectedLight.directDiffuse+=0.*directLight.color*(seaF0'],
+ net:['waterStreak=st*reachS','waterStreak=0.*st*reachS'],glitter:['if(uSunGlitter>0.)waterGlim=','if(false)waterGlim='],
+ swell:['diffuseColor.rgb=diffuseColor.rgb*(1.+.09*sw)','sw=0.;diffuseColor.rgb=diffuseColor.rgb*(1.+.09*sw)'],
+ crest:['diffuseColor.rgb+=reach*crest','reach=0.;diffuseColor.rgb+=reach*crest'],ripple:['diffuseColor.rgb*=mix(vec3(.95),ripple.rgb','diffuseColor.rgb*=mix(vec3(.95),vec3(.95)'],
+ wind:['*(1.+.075*wp*','*(1.+0.*wp*'],skyalbedo:['if(fr>0.){','if(false){'],skyfar:['if(dist>60.){','if(false){'],
+};
 export function patchOceanMaterial(material:T.MeshStandardMaterial){
  const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),seaMode=comicSeaMode(),same=seaMode==='same',comic=seaMode==='draft'||seaMode==='comic2';// owner Nov 27 (shot 260): the flat banded sea was rejected; the comic look draws the shipped water until the redesign (clear shallows, depth gradient, painted wave lines) is ready. `&sea=comic` shows the rejected draft.
- if(same){try{if(process.env.NODE_ENV!=='production'&&typeof window!=='undefined')(window as unknown as {__fiSeaAB?:unknown}).__fiSeaAB={shipped(v:boolean){sameSeaDevOff=v;material.needsUpdate=true;}};}catch{}}
+ if(same){try{if(process.env.NODE_ENV!=='production'&&typeof window!=='undefined')(window as unknown as {__fiSeaAB?:unknown}).__fiSeaAB={shipped(v:boolean){sameSeaDevOff=v;material.needsUpdate=true;},off(t:string){sameSeaDevTerm=t;material.needsUpdate=true;}};}catch{}}
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,CLEAR_WIN_UNIFORMS);if(sky)Object.assign(shader.uniforms,SKY_SEA_UNIFORMS);if(rings)Object.assign(shader.uniforms,BOAT_RING_UNIFORMS);
   // Nov 17 2026 (plan W1): the ocean program is three's LAMBERT source + the same GGX sun highlight (sunHighlight.ts) instead of the
@@ -690,7 +698,8 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
    .replace('#include <fog_fragment>','#include <fog_fragment>'+(sky?'\n#ifdef USE_FOG'+SKY_SEA_FAR+'\n#endif':''));
   if(comic)shader.fragmentShader=comicOcean(shader.fragmentShader,rings,seaMode==='comic2',sky);
   if(same&&!sameSeaDevOff)shader.fragmentShader=sameSeaOcean(shader.fragmentShader,sky);
+  if(same&&sameSeaDevTerm&&SEA_TERM_OFF[sameSeaDevTerm]){const [a,b]=SEA_TERM_OFF[sameSeaDevTerm];shader.fragmentShader=shader.fragmentShader.split(a).join(b);}
  };
- material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'')+(same&&!sameSeaDevOff?'-same1':'');
+ material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'')+(same&&!sameSeaDevOff?'-same1':'')+(same&&sameSeaDevTerm?'-off-'+sameSeaDevTerm:'');
  material.needsUpdate=true;
 }
