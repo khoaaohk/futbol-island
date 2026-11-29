@@ -54,7 +54,7 @@ import {LIGHTHOUSE} from './lighthouseGallery';
 import {createFarmDecor} from '../graphics/farmDecor';
 import {buildIslandDecals} from './groundDecalSites';
 import {buildFarmersMarket} from './farmersMarket';
-import {MUSEUM_WING} from '../museum/museumDoors';
+import {MUSEUM_WING,MUSEUM_BUILDING} from '../museum/museumDoors';
 import {buildMuseumExterior,MUSEUM_CANOPY,MUSEUM_ACCENT} from './museumExterior';
 import {buildKitShopExterior} from './kitShopExterior';
 import {createWaterRipples} from '../graphics/waterRipples';
@@ -1467,6 +1467,11 @@ export function* buildTownSteps(scene: T.Scene) {
   // The History Museum and its west wing ("L shape building", Oct 3 2026), restyled Oct 10 2026 as a modern art museum to match
   // the gallery inside: lib/town/museumExterior.ts (same footprints, roof height, door, names and obstacles; plaza included).
   buildMuseumExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials});comicWallsOf('HISTORY MUSEUM');comicWallsOf('HISTORY MUSEUM WEST WING');
+  // comic look: the civic front's two treads before the portal (comicLandmarkFronts.ts 'museum': 8 cm and 15 cm, face-local x -10.9..-4.7 /
+  // -10.5..-5.1, out .6..1.38 / .6..0.98 past the face's .012 offset) had no floor, so feet sank into them: two step-up surfaces, no obstacle
+  // (low enough to walk on from anywhere; the door and its enter hint stay clear: nothing is added at the portal itself).
+  if(landmarkFrontOn('HISTORY MUSEUM')){const M=MUSEUM_BUILDING,fz=M.z+M.d/2+.012;
+   for(const [x0,x1,z1,height] of [[-10.9,-4.7,1.38,.08],[-10.5,-5.1,.98,.15]] as const)walkSurfaces.push({x:M.x+(x0+x1)/2,z:fz+(.6+z1)/2,w:x1-x0,d:z1-.6,height});}
   // Connected promenades: museum front, cafe entrance, and the southern boardwalk.
   path(190.75,190,30.5,4);path(204,177,4,30);path(204,205.25,4,3.5);
   path(200,169,12,4);
