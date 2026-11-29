@@ -10,7 +10,7 @@ const {loadIslandWorld}=require('./island-world-load.cjs');
 const STEP=.35,RADIUS=.32;
 async function analyse({cell=.5,base=process.cwd()}={}){
  const t0=Date.now();
- const env=await loadIslandWorld(base),{world,sim,L,obstacles}=env;
+ const env=await loadIslandWorld(base,process.env.LOOK?{search:'?look='+process.env.LOOK}:{})/* LOOK=comic: the comic look's island */,{world,sim,L,obstacles}=env;
  const tLoad=Date.now()-t0;
  let ramps=[];try{const R=L('lib/town/rideRamps.ts');ramps=[...R.planRideRamps(world.roads,world.obstacles,world.surfaceAreas.filter(a=>a.kind==='path')),...R.planRoofRamps(world.buildings)];env.rampSurface=(x,z)=>R.rampSurface(ramps,x,z);}catch(e){console.error('ride ramps not loaded:',e.message);env.rampSurface=()=>0;}
  const roofs=[...world.buildings,...world.walkSurfaces];

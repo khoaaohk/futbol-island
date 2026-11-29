@@ -31,5 +31,17 @@ const {scanClearance}=require('../scripts/train-clearance.cjs');
   const npcs=[...L('lib/town/coralCayNpcs.ts').CORAL_CAY_NPCS,...L('lib/town/eastPierNpcs.ts').EAST_PIER_NPCS,...L('lib/town/townsfolkCast.ts').TOWNSFOLK_CAST];
   for(const n of npcs)assert(!onLine(n.x,n.y??0,n.z),`islander ${n.id||n.name} at ${n.x},${n.z} stands on the line`);
   assert(Q.length>50&&npcs.length>20,'the data loaded');}
+ // 4. Nov 28 2026 (owner OURS-292): headroom under the Starfish Sandbar hump (trainTrack.ts SANDBAR_HUMP). Over the boardwalk's whole
+ //    width and rails (+0.5 m), the deck's girders (bed - 0.4) stand >= 3 m over its top (y 0); no bent's column stands within 0.5 m
+ //    of the boardwalk's rails; the hump is a smooth 5 % at most (no kink: the grade changes by at most G x DS / SAG a row) and the
+ //    trestle is back at TRESTLE_BED either side; a train overhead ignores anyone on the boardwalk (trainRunning: people under bed - 1.2).
+ {const P=tl.trainLayout().profile,H=tt.SANDBAR_HUMP,sp=L('lib/town/coralCay.ts').SANDBARS[0].spur,zl=tt.trackAt(H.mid).z;let low=Infinity;
+  for(let x=sp.x-2.6;x<=sp.x+2.6;x+=.05){const h=tt.trackNearest(x,zl,3);low=Math.min(low,tt.bedAt(P,h.s)-.4);}
+  assert(low>=3,`the hump's underside is only ${low.toFixed(2)} m over the Starfish Sandbar boardwalk`);
+  const cols=tl.trainLayout().columns;for(let k=0;k<cols.length;k+=2)if(cols[k+1]>sp.z0-1&&cols[k+1]<sp.z1+1)assert(Math.abs(cols[k]-sp.x)>2.1+tl.PIER_COLUMN_HALF+.5,`a trestle column at ${cols[k].toFixed(1)},${cols[k+1].toFixed(1)} stands in the boardwalk`);
+  const i0=Math.floor(H.from/tt.TRACK_DS)-2,i1=Math.ceil(H.to/tt.TRACK_DS)+2,gr=i=>(P.bed[i+1]-P.bed[i])/tt.TRACK_DS;
+  for(let i=i0;i<i1;i++){assert(Math.abs(gr(i))<=tt.HUMP_GRADE+1e-4,`hump grade ${gr(i).toFixed(4)} at row ${i}`);assert(Math.abs(gr(i+1)-gr(i))<=tt.HUMP_GRADE*tt.TRACK_DS/Math.min(tt.HUMP_SAG,tt.HUMP_CREST/2)+1e-4,`a kink in the hump at row ${i}`);}
+  for(const i of [i0,i1])assert(Math.abs(P.bed[i]-tt.TRESTLE_BED)<1e-6,`the trestle is level either side of the hump (row ${i}: ${P.bed[i]})`);
+  assert(tt.bedAt(P,H.mid)-1.2>.5,'a train over the hump ignores people on the boardwalk');}
  console.log('train-clearance: ok');
 })().catch(e=>{console.error(e);process.exit(1);});

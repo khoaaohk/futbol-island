@@ -9,7 +9,7 @@
 //    not move these at all.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three'),ts=req('typescript');
-const EXPECT={walls:[743,'98113d724ae1'],obstacles:[3488,'f51051f2c295'],roofObstacles:[679,'d3d247d6ecb2'],buildings:[63,'03f257d3b733'],propSpecs:[908,'af131ceb2ca9'],meshes:[1109,'b0bb33b3b0ef'],tris:1273835};// main 74ab2901 gives the same
+const EXPECT={walls:[743,'98113d724ae1'],obstacles:[3488,'f51051f2c295'],roofObstacles:[679,'d3d247d6ecb2'],buildings:[63,'03f257d3b733'],propSpecs:[908,'af131ceb2ca9'],meshes:[1109,'07a93ffad505'],tris:1273883};// main 74ab2901 gave meshes b0bb33b3b0ef / 1273835 tris; Nov 28 2026 (track-hump, a deliberate SHIPPED change): the Island Line's hump over the Starfish Sandbar boardwalk moves the trestle's drawn vertices there (track, girders, piers, poles, wire) and its taller bents get X braces (+48 tris); walls, obstacles, roof obstacles, buildings and prop specs unchanged
 let failed=0;const ok=async(name,fn)=>{try{await fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 (async()=>{
 const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
