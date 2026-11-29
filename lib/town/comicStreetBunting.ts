@@ -18,6 +18,7 @@
  */
 import * as T from 'three';
 import {KitBuilder,CLOTH_PENNANT,pennantA,rnd,type Kit,type P3} from './comicProps';
+import {WALL_TONES as WT,ACCENTS as AC} from './comicFacades';
 
 export type BuntingShape='tri'|'small'|'swallow'|'square'|'long';
 export type BuntingLine={/** anchors, world metres (y above the street's ground) */a:P3;b:P3;sag:number;shapes:readonly BuntingShape[];/** a flag's drop, m */size:number;/** mean spacing, m */gap:number;paints:readonly string[];seed:number;cord?:string;
@@ -64,6 +65,8 @@ export function buntingClearance(l:BuntingLine):number{let low=Infinity;for(let 
 export const STADIUM_ROAD_PAINTS={linen:'#efe6d2',sand:'#e3c68e',clay:'#d99a7a',stone:'#c9c2b4',olive:'#8a9a5b',brick:'#b5553f',teal:'#3f8f8a',mustard:'#d9a83a'} as const;
 const R=STADIUM_ROAD_PAINTS,WX=-56.95,EX=-34.05;// the west row's east wall, the east row's west wall (world.ts house(-64, ...) w 14; old town x -29 w 10)
 const W=(z:number,y:number):P3=>[WX,y,z],E=(z:number,y:number):P3=>[EX,y,z];
+const GROCER=['THE GROCER',9.2] as const,WORKSHOP=['MARÉ WORKSHOP',7.2] as const,DUGOUT=['COAST APARTMENTS',8.7] as const,PALMH=['PALM HOUSE',11.2] as const,SOLE=['SURF & SOLE',9.7] as const,
+ INN=['COAST ROOMS',10.7] as const,NUTMEG=['PROMENADE CAFÉ',10.7] as const,MARE=['CAFÉ MARÉ',10.2] as const,BAKERY=['BAKERY',9.7] as const,HALFV=['PARK CAFÉ',7.2] as const,ARTS=['ARTS WING',11.2] as const,CLASS=['CLASSROOMS',13.2] as const;
 const BOOKS=['WEST END BOOKS',10] as const,SOL=['CASA DO SOL',11] as const,MAKERS=['MAKERS HOUSE',9] as const,RUA=['RUA 90',10] as const,ROSA=['CASA ROSA',12] as const,CORNER=['THE CORNER',9] as const,CAFE=['PARK CAFÉ',7] as const;
 /** Lines by street. Stadium Road (road centre x -45, z -123 to -37.5): nine lines up the street, north to south, beside the shipped
  *  one at z -73: straight across and on the skew, 5.9 to 9.2 m at the hooks, each with its own sag, shapes, size and tones. */
@@ -77,7 +80,35 @@ export const STREET_BUNTING:Readonly<Record<string,readonly BuntingLine[]>>={'st
  {a:W(-77.6,7.6),b:E(-76.4,7.0),sag:.6,shapes:['swallow'],size:.52,gap:.9,paints:[R.linen,R.brick,R.linen,R.olive],seed:71,from:MAKERS,to:CORNER},
  {a:W(-68.6,7.3),b:E(-69.4,7.8),sag:.95,shapes:['tri','square'],size:.6,gap:1.0,paints:[R.teal,R.mustard,R.linen,R.clay],seed:83,from:MAKERS,to:CORNER},
  {a:W(-67.1,7.0),b:E(-59.6,6.1),sag:.5,shapes:['small','tri'],size:.5,gap:.78,paints:[R.sand,R.brick,R.linen],seed:97,from:MAKERS,to:CAFE},
-]};
+],
+ // Motion audit 2 (Nov 28 2026: only Stadium Road had the new lines; the owner asked for more string flags along the streets): four
+ // more streets where fronts face each other, each line on two flat walls (2 m clear of a rounded corner), hooks between 5.8 m and
+ // the roof less BUNTING_PARAPET, every cord's lowest flag tip over BUNTING_CLEAR, colours from the two facing streets' families
+ // (comicFacadesDress.ts: walls and accents). Clear of the traffic signals (5 m off at the Bakery Row / Old Town corners), the
+ // Bakery Row roof-ramp run (it runs east over the Bakery's roofs, not over the lane) and the Island Line (over 25 m away).
+ // Palm Street fronts (x -30, west walls x -35.5; the Promenade Café's -37) face Stadium Road's south row (x -64, east walls -57).
+ 'palm-street':[
+ {a:W(-1.0,7.8),b:[-35.45,8.6,-4.5],sag:1.0,shapes:['tri','swallow'],size:.58,gap:.95,paints:[WT.linen,AC.mustard,WT.mist,AC.navy],seed:113,from:GROCER,to:PALMH},
+ {a:W(5.8,7.2),b:[-35.45,8.0,10.0],sag:.75,shapes:['square','small'],size:.56,gap:.9,paints:[AC.teal,WT.stone,AC.brick,WT.linen],seed:127,from:GROCER,to:SOLE},
+ {a:W(18.5,6.2),b:[-35.45,7.6,15.5],sag:.6,shapes:['small'],size:.5,gap:.72,paints:[WT.clay,AC.slate,WT.linen,AC.teal],seed:131,from:WORKSHOP,to:SOLE},
+ {a:W(25.8,6.1),b:[-35.45,7.9,31.0],sag:.85,shapes:['tri','long'],size:.56,gap:1.0,paints:[AC.navy,WT.mist,AC.mustard,WT.stone],seed:149,from:WORKSHOP,to:INN},
+ {a:W(39.0,7.5),b:[-35.45,8.8,37.2],sag:1.2,shapes:['swallow','tri','square'],size:.62,gap:1.05,paints:[AC.brick,WT.linen,AC.slate,WT.clay],seed:157,from:DUGOUT,to:INN},
+ {a:W(45.8,7.1),b:[-36.95,8.2,50.0],sag:.9,shapes:['tri','small'],size:.54,gap:.85,paints:[WT.white,AC.teal,WT.linen,AC.brick],seed:163,from:DUGOUT,to:NUTMEG}],
+ // Bakery Row lane (road x -16): the Café Maré / Palm House east walls (x -24.5) and the Bakery's west wall (x -9).
+ 'bakery-row':[
+ {a:[-24.45,8.0,-27.5],b:[-9.05,7.6,-25.5],sag:.7,shapes:['tri','square'],size:.55,gap:.9,paints:[WT.cream,AC.brick,WT.mist,AC.navy],seed:173,from:MARE,to:BAKERY},
+ {a:[-24.45,6.8,-22.9],b:[-9.05,7.0,-21.2],sag:.5,shapes:['small','tri'],size:.5,gap:.74,paints:[AC.teal,WT.sand,AC.brick,WT.white],seed:181,from:MARE,to:BAKERY},
+ {a:[-24.45,8.4,-12.0],b:[-9.05,8.2,-19.8],sag:1.05,shapes:['swallow','small'],size:.56,gap:1.0,paints:[WT.sand,AC.navy,WT.cream,AC.teal],seed:191,from:PALMH,to:BAKERY}],
+ // The Old Town corner (road z -37.5): the Park Café's south wall (z -48.5) to the Café Maré's north wall (z -31.5), north to south.
+ 'old-town-corner':[
+ {a:[-31.8,6.2,-48.45],b:[-32.6,7.4,-31.55],sag:.8,shapes:['tri','long','tri'],size:.56,gap:.95,paints:[WT.cream,AC.mustard,WT.white,AC.navy],seed:197,from:HALFV,to:MARE},
+ {a:[-26.6,6.0,-48.45],b:[-27.4,8.0,-31.55],sag:.95,shapes:['square','swallow'],size:.58,gap:1.0,paints:[AC.teal,WT.stone,AC.mustard,WT.cream],seed:211,from:HALFV,to:MARE}],
+ // Eleven Park school: the Arts Wing's south wall (z 55.5) to the Classrooms' north wall (z 71.5), across the school street (z 65).
+ 'eleven-park':[
+ {a:[65.5,7.6,55.55],b:[64.5,8.4,71.45],sag:1.1,shapes:['tri','square','tri'],size:.6,gap:1.0,paints:[WT.clay,AC.teal,WT.sand,AC.olive],seed:223,from:ARTS,to:CLASS},
+ {a:[71.8,8.2,55.55],b:[73.6,7.8,71.45],sag:.85,shapes:['small','swallow'],size:.54,gap:.85,paints:[AC.brick,WT.cream,AC.teal,WT.linen],seed:227,from:ARTS,to:CLASS},
+ {a:[77.6,7.0,55.55],b:[76.8,8.8,71.45],sag:1.25,shapes:['long','tri'],size:.58,gap:1.0,paints:[AC.olive,WT.sand,AC.mustard,WT.clay],seed:233,from:ARTS,to:CLASS}],
+};
 export type StreetBuntingTools={put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh};
 export type StreetBuntingStats={lines:number;flags:number;triangles:number};
 /** Hang every street's lines (world.ts, comic look only). */

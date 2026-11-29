@@ -29,11 +29,15 @@
 //    Reduced motion or static ambience (the heat governor's still flag): a third of the body rattle and NO camera shake.
 //  - Riders' camera (trainRide.ts, the views from inside the car only: seat, inside, driver): RATTLE.camT of the body's bounce at the
 //    eye (≤ ~6 mm) and RATTLE.camR of its roll (≤ ~0.1°). The outside / overview views never shake.
+//  - Motion audit 2 (Nov 28 2026: correct but faint, 3.1 px sideways at the phone play camera; the two cars rocked as mirror images,
+//    r -0.6, a hinge at the gangway): sway .0085 -> .012 (roof ~16 cm p2p) and each car's slow sway is offset by RATTLE.swayCar rad
+//    (car pitch 12.4 m is ~2.6 rad of the 30 m wave: the offset brings neighbours to ~1.3 rad apart, out of step but not mirrored).
+//    camR .12 -> .1 so the riders' camera roll keeps its old bound (~0.11°).
 // Cost: a few sin / exp per car per frame, a precomputed table (one float a track row); no meshes, materials or draw calls.
 import {TRACK,TRACK_DS,TrackKind,wrapS} from './trainTrack';
 import {CAR_LENGTH,CAR_GAP} from './trainSchedule';
 
-export const RATTLE={joint:10.7,axle:1.05,bogie:4.5,bounce:.018,roll:.0055,sway:.0085,swayLen:30,sway2:.0038,swayLen2:52,href:2.4,heave:.011,heaveLen:26,heave2:.006,heaveLen2:41,vFull:10,hz:4,damp:14,ease:CAR_LENGTH,quiet:1/3,camT:.35,camR:.12} as const;
+export const RATTLE={joint:10.7,axle:1.05,bogie:4.5,bounce:.018,roll:.0055,sway:.012,swayLen:30,swayCar:1.3,sway2:.0038,swayLen2:52,href:2.4,heave:.011,heaveLen:26,heave2:.006,heaveLen2:41,vFull:10,hz:4,damp:14,ease:CAR_LENGTH,quiet:1/3,camT:.35,camR:.1} as const;
 
 /** The body's rattle in the car's own frame: dy (m, at the car centre; + up), slope (dy per m along the car's +z: the pitch) and
  *  roll (rad about its long axis). */
@@ -59,7 +63,7 @@ export function jointHit(u:number,v:number){const tau=u/Math.max(.3,v);if(tau>.6
 
 const mod=(a:number,b:number)=>((a%b)+b)%b;
 /** The rattle of a car whose centre is at track s (moving toward +s at v m/s): `scale` 1 normal, RATTLE.quiet reduced / still. */
-export function carRattle(tab:Float32Array,sc:number,v:number,scale:number,out:Rattle):Rattle{
+export function carRattle(tab:Float32Array,sc:number,v:number,scale:number,out:Rattle,car=0):Rattle{
  out.dy=out.slope=out.roll=out.heave=0;if(!(v>.05)||!(scale>0))return out;
  const J=RATTLE.joint,fA=bridgeFactor(tab,sc+RATTLE.bogie),fB=bridgeFactor(tab,sc-RATTLE.bogie);if(fA<=0&&fB<=0)return out;
  let kv=Math.min(1,v/RATTLE.vFull);kv=kv*kv*(3-2*kv);const k=kv*scale;
@@ -70,7 +74,7 @@ export function carRattle(tab:Float32Array,sc:number,v:number,scale:number,out:R
  dA=Math.max(-1,dA);dB=Math.max(-1,dB);rA=Math.max(-1,Math.min(1,rA));rB=Math.max(-1,Math.min(1,rB));// two axles' knocks overlapping: never past one full dip
  const yA=RATTLE.bounce*dA*fA*k,yB=RATTLE.bounce*dB*fB*k,fc=.5*(fA+fB);
  out.dy=.5*(yA+yB);out.slope=(yA-yB)/(2*RATTLE.bogie);out.heave=k*fc*(RATTLE.heave*Math.sin(sc*Math.PI*2/RATTLE.heaveLen+.7)+RATTLE.heave2*Math.sin(sc*Math.PI*2/RATTLE.heaveLen2));
- out.roll=k*(RATTLE.roll*.5*(rA*fA+rB*fB)+fc*(RATTLE.sway*Math.sin(sc*Math.PI*2/RATTLE.swayLen)+RATTLE.sway2*Math.sin(sc*Math.PI*2/RATTLE.swayLen2+1.3)));return out;}
+ out.roll=k*(RATTLE.roll*.5*(rA*fA+rB*fB)+fc*(RATTLE.sway*Math.sin(sc*Math.PI*2/RATTLE.swayLen+car*RATTLE.swayCar)+RATTLE.sway2*Math.sin(sc*Math.PI*2/RATTLE.swayLen2+1.3)));return out;}
 
 /** Car c's centre s for a train whose front is at s (as carMatrix). */
 export const carCentreS=(s:number,c:number)=>s-c*(CAR_LENGTH+CAR_GAP)-CAR_LENGTH/2;
