@@ -600,7 +600,7 @@ export function* buildTownSteps(scene: T.Scene) {
     const y=(t:number)=>height-Math.sin(t*Math.PI)*.75;
     for(let i=0;i<24;i++){const a=i/24,b=(i+1)/24;line(new T.Vector3(from+(to-from)*a,y(a),z),new T.Vector3(from+(to-from)*b,y(b),z),.022,'#9d805b').userData.clothAt=[CLOTH_PENNANT,0,(px:number)=>[0,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}// comic look: the cord sways (clothWind.ts); unread in the shipped look
     for(const x of [from,to]){const hook=put(new T.SphereGeometry(.1,8,6),'#385a4e',x,height,z);hook.name='bunting-wall-anchor';}
-    for(let i=1;i<15;i++){const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_PENNANT,.24,(px:number,py:number)=>[(top-py)/.8,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}
+    for(let i=1;i<15;i++){const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_PENNANT,.288/* motion audit 2: .36 of its .8 m drop (the swing's radius; was .24) */,(px:number,py:number)=>[(top-py)/.8,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}
   }
 
   const clubStart=checkpoint();

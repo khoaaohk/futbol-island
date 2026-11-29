@@ -604,7 +604,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
       if(comic){/* the cone above */}else if(bore)nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);else nightGlow.beam(hx+htx*db,Math.min(hy,y+.6),hz+htz*db,htx,htz,w,2.4+4.2*t,BEAM_STEP*3);
       if(b%2===0&&sb>TUNNEL.west.s&&sb<TUNNEL.east.s){nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,TUNNEL_HALF_WIDTH-.06,w);nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,-(TUNNEL_HALF_WIDTH-.06),w);}}}
     for(let c=0;c<TRAIN_CARS;c++){const rev=c%2===1?-1:1;carMatrix(st.s,c,m4,st.v,i);
-     if(animate){carRattle(bridgeTab,carCentreS(st.s,c),st.v,rattleK,rt);if(rt.dy!==0||rt.roll!==0)applyRattle(m4,rt,rev);}// drawn only (trainRattle.ts)
+     if(animate){carRattle(bridgeTab,carCentreS(st.s,c),st.v,rattleK,rt,c);if(rt.dy!==0||rt.roll!==0)applyRattle(m4,rt,rev);}// drawn only (trainRattle.ts)
      tr.mesh.setMatrixAt(c,m4);glass.shadow(m4);
      if(glow){const sc=st.s-c*(CAR_LENGTH+CAR_GAP)-CAR_LENGTH/2,kind=L.profile.kind[Math.round(wrapS(sc)/TRACK_DS)%TRACK.n];let ps=0;
       for(const ts of TRAIN_STATIONS){const ds=Math.abs(((sc-ts.s)%TRACK.length+TRACK.length*1.5)%TRACK.length-TRACK.length/2);if(ds<STATION_HALF){ps=ts.side*rev;break;}}
