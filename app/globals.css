@@ -1097,7 +1097,10 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
 .tunnel-fade{position:absolute;inset:0;z-index:1;background:#14100c;opacity:0;pointer-events:none}
 /* Comic look minimap (`?look=comic`; map restyle, Nov 28 2026): the same comic map at radar size. Opaque (the comic colours are the
    point), a cream rim with the ink ring, and none of the radar's ghosting rules. The shipped look's minimap is untouched. */
-.town-app:not(.in-lesson) .town-minimap:not(.is-collapsed):has(.local-overview[data-look=comic]){background:#fdfaf0;padding:4px;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;overflow:visible}
-.local-overview[data-look=comic]{background:#5b8fa8!important}
-.local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:1}
+.town-app:not(.in-lesson) .town-minimap:not(.is-collapsed):has(.local-overview[data-look=comic]){background:transparent;border:4px solid #fdfaf0;padding:0;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;overflow:visible}
+/* Nov 29 2026 (owner: "make the map more see-through"): the cream rim is a border now, the sea and the drawn map let the game show
+   through (markers and the player dot stay solid). */
+.local-overview[data-look=comic]{background:rgba(91,143,168,.45)!important}
+.local-overview[data-look=comic] .minimap-terrain{opacity:.68}
+.local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:.55}
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}
