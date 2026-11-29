@@ -2,6 +2,7 @@
 // avatars and sends the local pose. With the flag off createPartyRuntime returns null (Town does nothing); outside a party the
 // per-frame cost is one boolean check; inside, update() allocates nothing (scratch objects below).
 import type * as THREE from 'three';
+import {comicPlates, drawChip, plateFont} from '../graphics/comicPlates';
 import { Activity, BallState, Cap, Mode, PoseFlag, RoomCode, S, Zone, presenceOf, reefArea, roomOf, shielded, type MemberId, type PoseBody } from '../../multiplayer/protocol';
 import { ballTouches, byteToDir, createKnockGate, dirToByte, fastBall, knockable } from '../town/ballKnock';
 import { arcadeDoorHintText } from '../town/arcadeDoorHint';
@@ -110,7 +111,8 @@ export function partyLocal(
 const HINT_W = 320, HINT_H = 64, HINT_SCREEN = .16, HINT_RANGE = 120;
 function hintTexture(text: string): T3.CanvasTexture {
   const canvas = document.createElement('canvas'); canvas.width = HINT_W; canvas.height = HINT_H; const g = canvas.getContext('2d');
-  if (g) {
+  if (g && comicPlates()) { g.font = plateFont(26, 700); const w = Math.min(HINT_W - 10, g.measureText(text).width + 32); drawChip(g, {x: HINT_W / 2 - w / 2, y: 8, w, h: HINT_H - 18}, text, 26); }
+  else if (g) {
     g.font = '700 26px system-ui, "Apple Color Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const w = Math.min(HINT_W - 8, g.measureText(text).width + 32), x0 = HINT_W / 2 - w / 2;
     g.fillStyle = 'rgba(20,34,46,.78)'; g.beginPath(); if (g.roundRect) g.roundRect(x0, 8, w, HINT_H - 16, 22); else g.rect(x0, 8, w, HINT_H - 16); g.fill();
@@ -200,7 +202,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
     for (let i = 0; i < ctx.doors.length; i++) {
       const d = ctx.doors[i];
       let h = hints[i];
-      if (!h) { const sp = new T3.Sprite(new T3.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false })); sp.renderOrder = 4; sp.scale.set(HINT_SCREEN, HINT_SCREEN * HINT_H / HINT_W, 1); sp.position.set(d.x, d.y, d.z); sp.visible = false; sp.raycast = () => {}; sp.name = 'party-door-hint'; avatars.root.add(sp); h = hints[i] = { d, sprite: sp, n: 0 }; }
+      if (!h) { const sp = new T3.Sprite(new T3.SpriteMaterial({ toneMapped: !comicPlates(), transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false })); sp.renderOrder = 4; sp.scale.set(HINT_SCREEN, HINT_SCREEN * HINT_H / HINT_W, 1); sp.position.set(d.x, d.y, d.z); sp.visible = false; sp.raycast = () => {}; sp.name = 'party-door-hint'; avatars.root.add(sp); h = hints[i] = { d, sprite: sp, n: 0 }; }
       let n = 0;
       if (live) for (const m of s.members) if (m.id !== s.you && atRoomDoor(m, d.room) && !hiddenNow(m.id)) n++;
       // A dive flag on the public island: strangers in a reef are not in my roster (the relay hides them), so take the relay's count

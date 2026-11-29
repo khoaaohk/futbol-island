@@ -15,6 +15,7 @@ import {advanceNpcRoutines,createNpcRoutine,safeNpcPath} from '../town/npcBehavi
 import {DEFAULT_CUSTOMIZATION} from '../town/customization';
 import {npcDress} from '../town/beanLooks';
 import {NPC_DIALOGUES,type NpcDefinition} from '../town/npcDialogues';
+import {comicPlates,drawTag,npcKind} from './comicPlates';
 import {pickTagFocus} from './npcTagFocus';
 import {npcSeatPose,loungeIdle} from './npcSeatPose';
 import {copyTrickPose,createTrickPose} from './trickPose';
@@ -85,7 +86,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
  const tagTexture=new T.CanvasTexture(tagCanvas);tagTexture.colorSpace=T.SRGBColorSpace;textures.push(tagTexture);
  // owner shot 82 (Nov 25 2026: Malia's tag ran through the café awning): the one shown tag draws over scenery (no depth test, late
  // render order), like the train's talk tag; it only ever shows over the NPC you're beside, so it never floats through a wall far off.
- const tagMaterial=new T.SpriteMaterial({map:tagTexture,depthTest:false,depthWrite:false});materials.push(tagMaterial);
+ const tagMaterial=new T.SpriteMaterial({map:tagTexture,depthTest:false,depthWrite:false,toneMapped:!comicPlates()});materials.push(tagMaterial);
  const canTravel=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>safeNpcPath(a,b,placement.isWalkable,placement.heightAt);
  const entries=NPC_DIALOGUES.map((definition,index)=>{
   const authoredRoute=CAFE_NPC_ROUTES[definition.id];
@@ -250,7 +251,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   if(shownTag){const m=shownTag.label.material,want=camera&&tagOverPlayer(shownTag,player,camera)?TAG_FADE:1;if(m.opacity!==want)m.opacity=reduced?want:Math.abs(want-m.opacity)<.02?want:m.opacity+(want-m.opacity)*Math.min(1,dt*10);}
   if(shownTag){const entry=shownTag,r=entry.routine;
    const status=entry.near?'LET’S TALK':r.mode==='social'?'CATCHING UP':r.mode==='approach'?'SAYING HELLO':entry.freestyle?.tag??entry.definition.pursuit??'TAKING A BREAK';
-   if(status!==entry.labelStatus){entry.labelStatus=status;const ctx=entry.labelCanvas.getContext('2d')!;ctx.clearRect(0,0,512,160);ctx.fillStyle='#294f43';ctx.beginPath();ctx.roundRect(3,3,506,154,44);ctx.fill();ctx.textAlign='center';ctx.fillStyle='#fff0cc';ctx.font='700 43px sans-serif';ctx.fillText(entry.definition.name,256,66);ctx.fillStyle='#e6cb8b';ctx.font='700 25px sans-serif';ctx.fillText(status,256,115,470);entry.labelTexture.needsUpdate=true;}}
+   if(status!==entry.labelStatus){entry.labelStatus=status;const ctx=entry.labelCanvas.getContext('2d')!;ctx.clearRect(0,0,512,160);if(comicPlates()){drawTag(ctx,{name:entry.definition.name,status,kind:npcKind(entry.definition.role),namePx:44,statusPx:26,fit:true,box:{x:10,y:10,w:492,h:132}});entry.labelTexture.needsUpdate=true;}else{ctx.fillStyle='#294f43';ctx.beginPath();ctx.roundRect(3,3,506,154,44);ctx.fill();ctx.textAlign='center';ctx.fillStyle='#fff0cc';ctx.font='700 43px sans-serif';ctx.fillText(entry.definition.name,256,66);ctx.fillStyle='#e6cb8b';ctx.font='700 25px sans-serif';ctx.fillText(status,256,115,470);entry.labelTexture.needsUpdate=true;}}}
  };
  const visibleInScene=(object:T.Object3D)=>{for(let current:T.Object3D|null=object;current;current=current.parent){if(!current.visible)return false;}return true;};
  const pick=(raycaster:T.Raycaster)=>{if(!root.visible)return null;const hit=raycaster.intersectObject(root,true).find(hit=>hit.distance<90&&visibleInScene(hit.object)&&hit.object.userData.npcId&&!reactions?.get('npc:'+hit.object.userData.npcId));return hit?NPC_DIALOGUES.find(npc=>npc.id===hit.object.userData.npcId)??null:null;};
