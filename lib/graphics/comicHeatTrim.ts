@@ -25,7 +25,7 @@ export function comicSmallCaster(mesh:T.Mesh):boolean{
 
 /** Trim 4, the bore: island chunks further than `mouth` m from both Summit tunnel mouths are not drawn while the camera is more than
  *  `depth` m inside the bore (world.ts updateSharks; trainWorld.ts boreDepth). */
-export const BORE_HIDE={depth:10,mouth:70} as const;
+export const BORE_HIDE={depth:10,mouth:45} as const;
 
 /** Trim 3, shadow cut-off: a chunk batch of comic dressing (world.ts key `:cd`) is left out of the shadow pass while every piece in it is
  *  further than this from the camera (m, to the batch's bounding sphere). The play camera sits ~23 m from the player. */
