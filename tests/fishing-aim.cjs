@@ -132,7 +132,7 @@ ok(aim.hotAt([],0,0,0)===0,'no hotspots, no boost');
 
 // ---- 9. Map and minimap: an F mark for every spot (both boats and the ledge included), inside the map, never stacked.
 {const map=fs.readFileSync(path.join(ROOT,'components/IslandOverview.tsx'),'utf8'),sim=load('lib/town/simulation.ts'),B=sim.FLIGHT_BOUNDS;
- ok(/FISH_SPOTS\.map\(spot=><g key=\{spot\.id\}/.test(map)&&/data-fishing-marker=\{spot\.id\}/.test(map),'the map draws an F for every fishing spot (both the travel map and the minimap use this terrain)');
+ ok(/FISH_SPOTS\.map\(spot=>(?:L\?\.pinAt\['f:'\+spot\.id\]\?\.hidden\?null:)?<g key=\{spot\.id\}/.test(map)/* map restyle 0490c1a4: lib/town/mapLayout.ts may hide a mark only on the smallest fitted maps (no room) */&&/data-fishing-marker=\{spot\.id\}/.test(map),'the map draws an F for every fishing spot (both the travel map and the minimap use this terrain)');
  for(const id of ['deep-sea-boat','deep-sea-boat-west','summit-ledge']){const s=cat.spotById(id);ok(s.x>B.minX+10&&s.x<B.maxX-10&&s.z>B.minZ+10&&s.z<B.maxZ-10,`${id}: its F mark is on the map`);}
  for(let i=0;i<FISH_SPOTS.length;i++)for(let j=i+1;j<FISH_SPOTS.length;j++){const a=FISH_SPOTS[i],b=FISH_SPOTS[j];ok(Math.hypot(a.x-b.x,a.z-b.z)>=2*9.5,`F marks ${a.id} / ${b.id} do not overlap`);}
  // The travel map projects world x/z 1:1 (viewBox in world metres): the Deep Sea Boat's mark is where the user circled.
