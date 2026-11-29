@@ -35,7 +35,10 @@ export const buntingPoint=(l:BuntingLine,u:number):P3=>[(l.b[0]-l.a[0])*u,(l.b[1
 export function buntingSlots(l:BuntingLine):{u:number;shape:BuntingShape;scale:number;paint:string}[]{
  const len=Math.hypot(l.b[0]-l.a[0],l.b[1]-l.a[1],l.b[2]-l.a[2]),out:{u:number;shape:BuntingShape;scale:number;paint:string}[]=[];let s=l.gap*(.5+rnd(l.seed,1)*.4),i=0,last='';
  while(s<len-l.gap*.45){i++;if(rnd(l.seed,i+200)>.07){let paint=l.paints[Math.floor(rnd(l.seed,i+60)*l.paints.length)%l.paints.length];if(paint===last)paint=l.paints[(l.paints.indexOf(paint)+1)%l.paints.length];last=paint;
-   out.push({u:s/len,shape:l.shapes[Math.floor(rnd(l.seed,i+20)*l.shapes.length)%l.shapes.length],scale:.86+rnd(l.seed,i+100)*.3,paint});}
+   const shape=l.shapes[Math.floor(rnd(l.seed,i+20)*l.shapes.length)%l.shapes.length],scale=.86+rnd(l.seed,i+100)*.3,S=SHAPES[shape];
+   // motion audit 2: a pennant swings at its full size now (its amp is its drop's .36, the radius of its turn), so one whose tip
+   // could reach a wall is left off the cord instead of being damped
+   if(Math.min(s,len-s)-S.w*l.size*scale>=S.h*l.size*scale*.45)out.push({u:s/len,shape,scale,paint});}
   s+=l.gap*(.78+rnd(l.seed,i+140)*.5);}
  return out;}
 function sheet(pts:readonly P3[]){const p:number[]=[],n:number[]=[],u=new T.Vector3(),v=new T.Vector3();
@@ -53,8 +56,9 @@ export function buntingKit(l:BuntingLine):Kit&{flags:number}{const b=new KitBuil
   const m=b.at(),top=(s:number)=>c[1]+slope*s-.012;b.addM(sheet(S.pts.map(([s,t])=>[c[0]+ux*s*w,top(s*w)-t*d,c[2]+uz*s*w] as const)),f.paint,new T.Matrix4());
   // readability pass Nov 28: a pennant (clothWind kind 3: it also rocks ALONG the cord, which a camera looking down the street sees);
   // the ones by a wall swing less, so a tip never reaches the wall (the rock is toward the hooks)
-  const wall=Math.min(f.u,1-f.u)*len-w,calm=Math.min(1,.4+.6*Math.max(0,Math.min(1,wall/d)));
-  b.cloth(m,CLOTH_PENNANT,Math.min(.3,d*.36)*calm,(px,py,pz)=>{const s=(px-c[0])*ux+(pz-c[2])*uz;return [(top(s)-py)/d,pennantA(str(px,pz),s/w)];});}
+  // motion audit 2: amp = .36 of the drop exactly and the side in half-drops, so the swing and the rock about the knot (clothWind.ts)
+  // turn the cloth about its real knot with its real radius (a damped amp or a capped one made it a wrong-radius turn: edges +-30 %)
+  b.cloth(m,CLOTH_PENNANT,d*.36,(px,py,pz)=>{const s=(px-c[0])*ux+(pz-c[2])*uz;return [(top(s)-py)/d,pennantA(str(px,pz),s/(d*.5))];});}
  return {...b.done(),flags:slots.length};}
 /** The lowest a line ever hangs above its ground (m): the cord's lowest point, less its longest flag and the wind's reach down. */
 export function buntingClearance(l:BuntingLine):number{let low=Infinity;for(let i=0;i<=40;i++){const u=i/40;low=Math.min(low,l.a[1]+buntingPoint(l,u)[1]);}

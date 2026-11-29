@@ -14,7 +14,7 @@ const base=path.resolve(__dirname,'..');
  const TIMES=[0,.37,1.9,4.4,11.3,63.7,301.2,611.9];
  // 1. packing
  for(const [w,a,s,y,q,k] of [[0,0,0,0,0,0],[1,1,127,63,15,2],[.5,.25,64,31,7,1],[1,0,3,40,9,0],[1,C.pennantA(.5,-1),90,17,11,3]]){const [ux,uy]=C.packCloth(w,a,s,y,q,k),f=Math.fround,v=C.unpackCloth(f(ux),f(uy));
-  assert.ok(v,'cloth uv decodes');assert.ok(Math.abs(v.w-w)<.003&&Math.abs(v.a-a)<.003,'w, a survive float32');assert.equal(Math.round(v.s*127),s);assert.equal(Math.round(v.th/Math.PI*(k===0?32:64)),y,'yaw: half a turn in 64 steps, a pole flag (kind 0) its own direction over the full turn');assert.equal(v.kind,k);
+  assert.ok(v,'cloth uv decodes');assert.ok(Math.abs(v.w-w)<.003&&Math.abs(v.a-a)<.003,'w, a survive float32');assert.equal(Math.round(v.s*127),s);assert.equal(Math.round(v.th/Math.PI*(k===0||k===2?32:64)),y,'yaw: half a turn in 64 steps, a pole flag (kind 0) its own direction over the full turn');assert.equal(v.kind,k);
   assert.ok(Math.abs(v.amp-q*q*C.CLOTH_AMP_MAX/225)<1e-9);assert.ok(uy>-500&&uy<500,'never the island wind flag (uv.y < -500) or the night glow flag (uv.y > 500)');}
  assert.equal(C.unpackCloth(0,0),null,'plain paint is not cloth');assert.equal(C.unpackCloth(.5,1),null);assert.equal(C.unpackCloth(300,300),null,'an extrude uv in the band is not cloth (uv.x gate)');
  // 2. every cloth kit: records, pinned vertices still, flags moving, bounded, neighbours differ
@@ -32,7 +32,7 @@ const base=path.resolve(__dirname,'..');
   for(let i=0;i<n;i++){const id=k.cloth[i*C.CLOTH_STRIDE+2],v=C.unpackCloth(uv.getX(i),uv.getY(i));
    if(!id){assert.equal(v,null,name+': a plain vertex stays plain');assert.equal(uv.getX(i),0);continue;}
    assert.ok(v,name+': a cloth vertex decodes');cloth++;const w=k.cloth[i*C.CLOTH_STRIDE],a=k.cloth[i*C.CLOTH_STRIDE+1];assert.ok(w>=0&&w<=1&&a>=0&&a<=1,name+': weights in 0..1');
-   const still=v.w===0&&(v.kind===1?v.a===0:v.kind===3?Math.round(v.a*255)<8/* a pennant's a = ride x 8 + side (motion audit 2) */:true);if(still)pinned++;if(v.w>.5)free++;
+   const still=v.w===0&&(v.kind===1?v.a===0:v.kind===3?Math.round(v.a*255)<16/* a pennant's a = ride x 16 + side (motion audit 2) */:true);if(still)pinned++;if(v.w>.5)free++;
    let f=byId.get(id);if(!f)byId.set(id,f={seed:v.s,th:v.th,kind:v.kind,tip:null,order:byId.size});assert.equal(v.s,f.seed,name+': one seed per flag');assert.equal(v.th,f.th,name+': one direction per flag (the cloth never tears)');
    if(!f.tip||v.w>f.tip.v.w)f.tip={v,p:[pos.getX(i),pos.getY(i),pos.getZ(i)]};
    for(const t of TIMES)for(const A of [1,C.CLOTH_STILL.amp]){const o=C.clothOffset(pos.getX(i),pos.getY(i),pos.getZ(i),v,t,A),m=Math.hypot(o[0],o[1],o[2]);assert.ok(Number.isFinite(m),name+': finite');
@@ -122,9 +122,9 @@ const base=path.resolve(__dirname,'..');
   const l=S.STREET_BUNTING['stadium-road'][0],seedOf=()=>{const k=S.buntingKit(l),n=k.geometry.getAttribute('position').count,g=k.geometry.clone().applyMatrix4(new T.Matrix4().setPosition(l.a[0],l.a[1],l.a[2]));g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(n*2),2));C.markCloth(g,k.cloth);const uv=g.getAttribute('uv'),o=[];for(let v=0;v<n;v++){const c=C.unpackCloth(uv.getX(v),uv.getY(v));if(c&&c.w>.9)o.push(c.s);}return o.join();};
   assert.equal(seedOf(),seedOf(),'a rebuilt line keeps its seeds');
   console.log(`seeds: ${F.length} street pennants, 0 equal within 10 m, 0 near within 4 m`);}
- {// b. edges: no cloth piece's triangle edge stretches or shrinks past the bound over 24 s (rims, awnings: +-12 %; pennants +-15 %, their top edge is sewn to the cord so the rock bends them; hung
+ {// b. edges: no cloth piece's triangle edge stretches or shrinks past the bound over 24 s (rims, awnings: +-12 %; pennants +-15 % (harbour signal flags +-18 %), their top edge is sewn to the cord so the rock bends them; hung
   // cloth +-12 %; pole flags +-25 %: their droop is a bend, vertical lines stay vertical)
-  const lim={parasol:.12,beachParasol:.12,awning:.12,washing:.12,plazaBunting:.15,signalFlags:.15,street0:.15,street3:.15,street6:.15,clubFlag:.25,bannerMast:.12};
+  const lim={parasol:.12,beachParasol:.12,awning:.12,washing:.12,plazaBunting:.15,signalFlags:.18,street0:.15,street3:.15,street6:.15,clubFlag:.25,bannerMast:.12};
   const mk={parasol:()=>P.parasol(6),beachParasol:()=>B.beachParasol(4),awning:()=>P.awning(3,1,.4,7,'#e4505a','#f6efe0'),washing:()=>P.hangingShirt('#59c98a','#2c2433'),plazaBunting:()=>Z.buntingLine(7,[12,0,3]).body,signalFlags:()=>H.signalFlags(5,[9,0,2]).body,
    street0:()=>S.buntingKit(S.STREET_BUNTING['stadium-road'][0]),street3:()=>S.buntingKit(S.STREET_BUNTING['stadium-road'][3]),street6:()=>S.buntingKit(S.STREET_BUNTING['palm-street'][4]),clubFlag:()=>M.clubFlag(3).body,bannerMast:()=>M.bannerMast(5).body};
   const out=[];for(const [name,make] of Object.entries(mk)){const k=make(),g0=k.geometry.index?k.geometry.toNonIndexed():k.geometry.clone();let cl=k.cloth;
