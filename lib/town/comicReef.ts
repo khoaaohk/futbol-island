@@ -270,3 +270,42 @@ export function comicTwoTone(g:T.BufferGeometry,back:T.Color,belly:T.Color,split
  for(let i=0;i<p.count;i++){const v=(p.getY(i)-bb.min.y)/hy,q=n?v*.6+(n.getY(i)*.5+.5)*.4:v;FA.copy(belly).lerp(back,sstep(split-.05,split+.05,q));c.setXYZ(i,FA.r,FA.g,FA.b);}
  c.needsUpdate=true;return g;
 }
+
+// ---- seabed props, dive props and zone friends (Nov 29 2026; owner, Nov 28: "keep the current water; restyle coral / reef / fish
+// to match the comic look") ------------------------------------------------------------------------------------------------------
+// The pieces that were still drawn the shipped way under the comic look: the fishing seabeds' pebbles, shells, barnacled piles and
+// signature props (lost football, anchor, giant clam, sunken goal), the island's dive buoys and the wreck / arch tops that stand out
+// of the sea, the hidden dive ball, and each dive zone's friend (crab, octopus, seahorse, ray, jelly, puffer). All IN PLACE: same
+// triangles, same attributes, same draws; only paint and normals change, and only where the callers ask (gated on comicOn()).
+/** A prop colour, comic: its own hue a little richer, never muddy-dark nor blown out; near-black paint (eyes, seams) is kept. */
+export function comicPropColor(c:T.Color,out=new T.Color()):T.Color{c.getHSL(hsl);if(hsl.l<.14)return out.copy(c);return out.setHSL(hsl.h,Math.min(.82,hsl.s*1.15),Math.min(.88,Math.max(.24,hsl.l)));}
+/** Three flat painted tones from a prop's base and tip colours by height share k (0 foot .. 1 top): a lavender shade at the foot
+ *  (where it meets the sand), the body, the lit tip. Soft 0.12-wide steps, so the bands read painted, not faceted. */
+export function propTones(base:T.Color,tip:T.Color):(out:T.Color,k:number)=>T.Color{
+ const b=comicPropColor(base),t=comicPropColor(tip),lo=b.clone().multiplyScalar(.7).lerp(COOL,.2),mid=b.clone().lerp(t,.3);
+ return (out,k)=>out.copy(lo).lerp(mid,sstep(.16,.28,k)).lerp(t,sstep(.66,.78,k));
+}
+/** Creased-smooth normals written into a non-indexed geometry's own `normal` attribute (box edges stay edges, drums and domes shade
+ *  round); returns g. Indexed geometries are left alone (their normals are already shared). */
+export function smoothInPlace(g:T.BufferGeometry,creaseCos=.26):T.BufferGeometry{
+ if(g.index)return g;const p=g.getAttribute('position').array as ArrayLike<number>,n=smoothNormals(p,creaseCos);const a=g.getAttribute('normal') as T.BufferAttribute|undefined;
+ if(a&&a.array.length===n.length){(a.array as Float32Array).set(n);a.needsUpdate=true;}else g.setAttribute('normal',new T.BufferAttribute(n,3));return g;
+}
+/** The waterline of a wreck / arch top seen from the island (graphics/diveWreckTop.ts), comic: a hard two-colour band of weed and
+ *  barnacle cells (no smear) near the surface, the prop's own colour richer above and below. `y` metres from the surface, `h` 0..1
+ *  cell noise, `band` the band's half height. */
+export function waterlineCell(y:number,h:number,band:number,weed:T.Color,barn:T.Color,base:T.Color,out:T.Color):T.Color{
+ const a=Math.abs(y)/band;if(a<.55)return out.copy(h>.55?barn:weed);comicPropColor(base,out);return y>0&&a>=1?out.lerp(WHITE,.08):out;
+}
+/** A zone friend's parts (graphics/diveRoom.ts friendParts, already flattened: non-indexed, `position` / `normal` / `color`),
+ *  painted with the ONE fish painter (`comicFish`) as one body: smooth normals across the parts, a pale belly, a clean colour and the
+ *  dark eyes kept. Same triangles; each part keeps its own attributes (the caller's per-part limb weights stay). */
+export function comicCritter(parts:T.BufferGeometry[],seed=0):void{
+ let n=0;for(const q of parts)n+=q.getAttribute('position').count;if(!n)return;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3);let o=0;
+ for(const q of parts){const c=q.getAttribute('position').count;pos.set(q.getAttribute('position').array as Float32Array,o*3);nor.set(q.getAttribute('normal').array as Float32Array,o*3);col.set(q.getAttribute('color').array as Float32Array,o*3);o+=c;}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setAttribute('color',new T.BufferAttribute(col,3));
+ comicFish(g,seed&~3/* pattern 0: a darker back, so a crab / puffer is one creature, not a striped fish */);o=0;
+ for(const q of parts){const c=q.getAttribute('position').count,qn=q.getAttribute('normal') as T.BufferAttribute,qc=q.getAttribute('color') as T.BufferAttribute;
+  (qn.array as Float32Array).set(nor.subarray(o*3,(o+c)*3));(qc.array as Float32Array).set(col.subarray(o*3,(o+c)*3));qn.needsUpdate=qc.needsUpdate=true;o+=c;}
+ g.dispose();
+}

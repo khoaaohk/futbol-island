@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {comicOn} from './comicLook';
+import * as CR from '../town/comicReef';
 import {WATER_UNIFORMS} from './waterSurface';
 import {WATER_LEVEL} from '../town/water/waterDepth';
 import type {DiveSpot} from '../town/water/diveSpots';
@@ -40,7 +42,7 @@ export function buoyGeometry(){
   tri(P(u0,v0),P(u1,v0),P(u1,v1),k,[u0,u1,u1]);tri(P(u0,v0),P(u1,v1),P(u0,v1),k,[u0,u1,u0]);
   tri(P(u0,v0),P(u1,v1),P(u1,v0),k,[u0,u1,u1]);tri(P(u0,v0),P(u0,v1),P(u1,v1),k,[u0,u0,u1]);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(cl,3));
- g.setAttribute('aFlag',new T.Float32BufferAttribute(flag,1));g.computeVertexNormals();g.computeBoundingSphere();return g;
+ g.setAttribute('aFlag',new T.Float32BufferAttribute(flag,1));g.computeVertexNormals();if(comicOn())CR.smoothInPlace(g);/* comic look: the drum and the mast shade round (soft painted bands, not ten facets); same triangles */g.computeBoundingSphere();return g;
 }
 
 export function createDiveBuoys(spots:readonly DiveSpot[]){

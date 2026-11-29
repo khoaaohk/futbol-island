@@ -647,6 +647,9 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
    const lid=new T.CylinderGeometry(.06,.07,.08,6);lid.rotateZ(Math.PI/2);lid.translate(.18,.08,0);parts.push({g:lid,part:1,c:[.55,.55,.58]});}
   const flat=parts.map(({g,part,c,limb})=>{const q=g.index?g.toNonIndexed():g;if(q!==g)g.dispose();const paint=!!q.userData.paint;if(!paint)q.computeVertexNormals();const n=q.getAttribute('position').count,qp=q.getAttribute('position');
    q.setAttribute('aPart',new T.BufferAttribute(new Float32Array(n).fill(part),1));q.setAttribute('aLimb',new T.BufferAttribute(new Float32Array(n).map((_,i)=>limb===-1?Math.min(1,Math.abs(qp.getX(i))/.65):limb??0),1));if(!paint)q.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3).map((_,i)=>c[i%3]),3));return q;});
+  // comic look (Nov 29 2026): the zone friend painted by the one fish painter as one body (comicReef.ts comicCritter: pale belly, clean
+  // colour, eyes kept, round shading); the star and the can shade round. Same triangles, same draw; Shelly (already painted) is left.
+  if(comic){const fr=flat.filter((_,i)=>parts[i].part===2);if(fr.length&&!fr.some(q=>q.userData.paint))CR.comicCritter(fr,friend?friend.kind.length*8+friend.kind.charCodeAt(0):0);flat.forEach((q,i)=>{if(parts[i].part!==2)CR.smoothInPlace(q);});}
   let n=0;for(const q of flat)n+=q.getAttribute('position').count;const g=new T.BufferGeometry();
   for(const [name,size] of [['position',3],['normal',3],['color',3],['aPart',1],['aLimb',1]] as const){const arr=new Float32Array(n*size);let o=0;for(const q of flat){arr.set(q.getAttribute(name).array as Float32Array,o);o+=q.getAttribute(name).count*size;}g.setAttribute(name,new T.BufferAttribute(arr,size));}
   flat.forEach(q=>q.dispose());g.setAttribute('aKind',new T.InstancedBufferAttribute(new Float32Array([...picks.map(p=>p.kind==='litter'?1:0),...(friend?[2]:[])]),1));
