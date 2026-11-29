@@ -5,6 +5,7 @@
 //   code ever reads a tumbled transform.
 // Heat: module scratch only, no allocation per frame; knockdownLift (~70 point transforms) runs only while someone is down.
 import * as T from 'three';
+import {comicPlates, drawBalloon, plateFont} from './comicPlates';
 import { knockdownLift } from './knockdown';
 import { createTumble, startTumble, stepTumble, tumblePose, type Tumble } from '../town/ballKnock';
 
@@ -56,7 +57,8 @@ export function createKnockWords(parent: T.Object3D): KnockWords {
   const texture = (w: string) => {
     let t = tex.get(w); if (t) return t;
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
-    if (g) {
+    if (g && comicPlates()) { g.font = plateFont(44, 900); g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = Math.min(214, g.measureText(w).width + 36); drawBalloon(g, {x: 128 - tw / 2, y: 16, w: tw, h: 50}, 'shout', w, 12, 2.6, 3); g.fillStyle = '#e8562e'; g.fillText(w, 128, 42, 200); }
+    else if (g) {
       g.font = '900 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = Math.min(240, g.measureText(w).width + 40);
       g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); if (g.roundRect) g.roundRect(128 - tw / 2, 8, tw, 66, 30); else g.rect(128 - tw / 2, 8, tw, 66); g.fill();
       g.beginPath(); g.moveTo(116, 72); g.lineTo(128, 90); g.lineTo(140, 72); g.fill();
@@ -68,7 +70,7 @@ export function createKnockWords(parent: T.Object3D): KnockWords {
   return {
     get alive() { return alive; },
     show(word, x, y, z, reduced) {
-      if (!pool) { pool = []; for (let i = 0; i < 2; i++) { const s = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false })); s.visible = false; s.raycast = () => {}; s.renderOrder = 4; s.name = 'ball-knock-word'; parent.add(s); pool.push({ s, age: 0, life: 0, y: 0 }); } }
+      if (!pool) { pool = []; for (let i = 0; i < 2; i++) { const s = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 4; s.name = 'ball-knock-word'; parent.add(s); pool.push({ s, age: 0, life: 0, y: 0 }); } }
       const b = pool[next]; next = (next + 1) % pool.length;
       if (b.life <= 0) alive++;
       const m = b.s.material as T.SpriteMaterial, t = texture(word); if (m.map !== t) { m.map = t; m.needsUpdate = true; }

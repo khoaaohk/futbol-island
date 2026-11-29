@@ -1582,7 +1582,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(rideRef.current!=='walk'&&rideRef.current!=='jetpack'){rideRef.current='walk';setRideMode('walk');}// the ride is stowed on a knock-away
       const line=trainBonk.start(kind,location.x,y0,location.z,spot.x,spot.y,spot.z,Math.atan2(-ux,-uz),reduced,spot.splash);
       document.dispatchEvent(new CustomEvent('fi2-job-cue',{detail:{cue:'train-bonk',gain:1}}));if(!reduced)navigator.vibrate?.([30,20,45]);
-      if(line){bonkBubble.show(0,line,BUBBLE_S);bonkShown=true;}knockWords.show('Bonk!',location.x,y0+2.7,location.z,reduced);
+      if(line){bonkBubble.show(0,line,BUBBLE_S,'shout');bonkShown=true;}knockWords.show('Bonk!',location.x,y0+2.7,location.z,reduced);
       velocity.x=velocity.z=0;walkBall.reset({x:spot.x,y:spot.y,z:spot.z,yaw:player.root.rotation.y});wakeLoop();return true;};
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.trainBonk=trainBonk;
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.tunnelWalk=tunnelWalk;/* headless checks: the tunnel walk / bump */
@@ -2399,7 +2399,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       {/* ambient NPC chatter: near (slow walk / scooter / bike / moped within 5 m), social-pair banter, rare idle; off in lessons, menus, chat, match */const rm=rideRef.current;chatIn.x=location.x;chatIn.y=player.root.position.y;chatIn.z=location.z;chatIn.speed=Math.hypot(velocity.x,velocity.z);
        chatIn.canTrigger=(rm==='walk'||rm==='scooter'||rm==='bike'||rm==='moped')&&!isFlying(rm,jetActions.state.phase)&&!water.inWater&&!water.swimming&&!dive.diving&&!animalRides.riding&&!zipline.active;
        chatIn.blocked=!active||!islandNpcs.root.visible||!!lessonRef.current||!!learningFormat.current||!!fieldSession.current||fieldMenu.current||moveUiOpen.current||liveKnockout.joined||liveJoin.joined||jobFrame!==NO_JOB_FRAME||trainRide.active;/* AAA audit: no thought bubbles over the ride camera (a platform islander's bubble filled the phone screen) */chatIn.quiet=emoteFx.kind>=0||emoteBubbles.textActive();chatIn.tier=heat.tier;chatIn.saver=heat.saver;chatView.stale=true;
-       npcChatter.step(dt,chatIn,islandNpcs.entries,chatOnScreen,chatterOut);for(let i=0;i<chatterOut.n;i++){const c=chatterOut.cmds[i];if(c.op==='show')chatterBubbles.show(c.slot,c.text,c.seconds);else chatterBubbles.hide(c.slot);}
+       npcChatter.step(dt,chatIn,islandNpcs.entries,chatOnScreen,chatterOut);for(let i=0;i<chatterOut.n;i++){const c=chatterOut.cmds[i];if(c.op==='show')chatterBubbles.show(c.slot,c.text,c.seconds,npcChatter.slots[c.slot]?.kind==='banter'?'speech':'thought');/* comic look: thoughts in a cloud, banter in a speech balloon */else chatterBubbles.hide(c.slot);}
        for(let i=0;i<npcChatter.slots.length;i++){const sl=npcChatter.slots[i],sp=sl.speaker as (typeof islandNpcs.entries)[number]|null;if(sl.on&&sp)chatterBubbles.follow(i,sp.position.x,sp.position.y+(sp.label.visible?2.5*sp.rig.profileScale+.62:2.75*sp.rig.profileScale),sp.position.z);}/* QA Nov 14 2026: with the name tag up (2.5 m, 1.09 m tall) the bubble sat over it (Tama on her lounger); it now starts just above the tag */
        chatterBubbles.update(active?dt:0,reduced);}
       emoteBubbles.update(active?dt:0,reduced);if(knockWords.alive)knockWords.update(active?dt:0);

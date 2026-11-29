@@ -3,20 +3,25 @@
 // raycast, so they never block taps or the joystick. Reduced motion: the text stays, the pop (small overshoot) is dropped.
 import * as T from 'three';
 import {CHATTER} from '@/lib/town/npcChatter';
+import {comicPlates, drawBalloon, plateFont, PLATE_INK, type BalloonTone} from './comicPlates';
 
 const W = 512, H = 128, POP = .22;
 const easeOutBack = (t: number) => { const c1 = 1.70158, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; };
-function draw(g: CanvasRenderingContext2D, str: string) {
+function draw(g: CanvasRenderingContext2D, str: string, tone: BalloonTone) {
+  const comic = comicPlates(), face = (px: number) => comic ? plateFont(px) : `bold ${px}px system-ui, sans-serif`;
   g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
-  let size = 40; g.font = `bold ${size}px system-ui, sans-serif`;
+  let size = 40; g.font = face(size);
   // one line when it fits, else two (split at the space nearest the middle), shrinking a little if still wide
   let a = str, b = '';
   if (g.measureText(str).width > W - 48) { const mid = str.length / 2; let cut = -1; for (let i = 0; i < str.length; i++) if (str[i] === ' ' && (cut < 0 || Math.abs(i - mid) < Math.abs(cut - mid))) cut = i; if (cut > 0) { a = str.slice(0, cut); b = str.slice(cut + 1); } }
-  while (size > 20 && Math.max(g.measureText(a).width, g.measureText(b).width) > W - 48) { size -= 2; g.font = `bold ${size}px system-ui, sans-serif`; }
+  while (size > 20 && Math.max(g.measureText(a).width, g.measureText(b).width) > W - 48) { size -= 2; g.font = face(size); }
   const w = Math.min(W - 8, Math.max(g.measureText(a).width, g.measureText(b).width) + 44), h = b ? 104 : 66, top = b ? 4 : 40;
+  if (comic) { drawBalloon(g, {x: W / 2 - w / 2, y: b ? top + 2 : top, w, h: b ? h - 4 : h}, tone, str, tone === 'thought' ? 18 : 16, 3, 3); g.fillStyle = PLATE_INK; } // comic balloon, tail to the speaker
+  else {
   g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); if (g.roundRect) g.roundRect(W / 2 - w / 2, top, w, h, 28); else g.rect(W / 2 - w / 2, top, w, h); g.fill();
   g.beginPath(); g.moveTo(W / 2 - 12, top + h - 1); g.lineTo(W / 2, top + h + 16); g.lineTo(W / 2 + 12, top + h - 1); g.fill(); // the little tail
   g.fillStyle = '#3a2a12';
+  }
   if (b) { g.fillText(a, W / 2, top + 30); g.fillText(b, W / 2, top + 74); } else g.fillText(a, W / 2, top + 34);
 }
 export function createChatterBubbles(scene: T.Scene) {
@@ -24,13 +29,13 @@ export function createChatterBubbles(scene: T.Scene) {
   const BASE = 3.6, items = Array.from({length: CHATTER.MAX}, () => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-    const s = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthWrite: false})); s.visible = false; s.raycast = () => {}; s.renderOrder = 4;
+    const s = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 4;
     s.center.set(.5, 0); root.add(s); // anchored at the bottom: grows upward from the head
     return {c, tex, s, age: 0, left: 0, total: 0};
   });
   return {
-    show(i: number, text: string, seconds: number) {
-      const it = items[i]; if (!it) return; const g = it.c.getContext('2d'); if (g) { draw(g, text); it.tex.needsUpdate = true; }
+    show(i: number, text: string, seconds: number, tone: BalloonTone = 'speech') {
+      const it = items[i]; if (!it) return; const g = it.c.getContext('2d'); if (g) { draw(g, text, tone); it.tex.needsUpdate = true; }
       it.age = 0; it.left = it.total = Math.max(.8, seconds); it.s.visible = true;
     },
     hide(i: number) { const it = items[i]; if (it) { it.left = 0; it.s.visible = false; } },
