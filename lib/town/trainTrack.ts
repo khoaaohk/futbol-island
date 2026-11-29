@@ -12,6 +12,8 @@
  *  - main island and Coral Cay land: 0 (the ground there is flat at 0);
  *  - over the sea: a trestle deck at TRESTLE_BED, reached on 5 % ramps from the nearest land (trackProfile); the south sea run is the
  *    South Bridge instead (southBridgeBed: up to a 6 m boat channel and down again on 4.5 % grades);
+ *  - the Starfish Sandbar boardwalk on Coral Cay: a gentle hump in the trestle (SANDBAR_HUMP, sandbarHumpRise) so walkers and rides
+ *    pass under the deck to the sandbar;
  *  - the south coast stretch in front of the boardwalk: a sea wall at 0 (Enoden-style, on the waterline);
  *  - Summit Isle: a ramp from the beach up to the station's flat, then on up to the straight tunnel at TUNNEL_BED; the ground is
  *    carved to the bed in a cutting (trainCut, called by summitGround) so the walked height, the drawn terrain and the track agree.
@@ -188,6 +190,27 @@ export const TRESTLE_BED=1.05,RAMP_GRADE=.05,SHORT_LAND=10,RAMP_LAND=6;
 export const TrackKind={Land:0,Sea:1,Wall:2,Tunnel:3} as const;
 /** The south coast sea wall: round the SW corner and along the museum boardwalk (Enoden-style, on the waterline). */
 const isWallPoint=(x:number,z:number)=>x>24&&x<238&&z>174&&z<232;
+// ---- The Starfish Sandbar hump (Nov 28 2026, owner OURS-292: "the railroad tracks runs into the little walkway to the small island.
+// we need to gradually raise the track so that space is walkable to the island", then "gently hump so they can get across, no need to
+// add more"). The trestle crossed the sandbar's boardwalk (coralCay.ts SANDBARS[0].spur: x 340..344, top at y 0) at deck level
+// (bed 1.05). Over that crossing the deck now rises on a vertical curve of SAG m (the grade grows 0 -> HUMP_GRADE), a straight
+// ramp at HUMP_GRADE (the line's steepest, RAMP_GRADE's 5 %), and a CREST m crest curve (HUMP_GRADE -> -HUMP_GRADE) centred on the
+// boardwalk, then the mirror back down: C1 everywhere (no kink at the foot, the crest or the end). HUMP_TOP: the girders' underside
+// (bed - 0.4) is >= 3.05 m over the boardwalk across its width (a walker ~1.75 m, a moped rider ~2.2 m, plus margin). Only sea rows
+// inside the run are raised (Math.max with the trestle bed): the rest of the line is unchanged. The bed is the one source, so the
+// deck, rails, sleepers, girders, piers (taller, braced), poles, wire, trains, riders and the walk top all follow it.
+export const HUMP_GRADE=.05,HUMP_SAG=16,HUMP_CREST=16,HUMP_TOP=3.5;
+/** The boardwalk's centre line where the line crosses it (coralCay.ts SANDBARS[0].spur.x; mid-spur z), and the hump's run. */
+export const SANDBAR_HUMP=(()=>{const mid=trackNearest(342,-207,12)?.s??0,rise=HUMP_TOP-TRESTLE_BED,
+ ramp=rise/HUMP_GRADE-HUMP_SAG/2-HUMP_CREST/4/* the straight ramp's length */,half=HUMP_SAG+ramp+HUMP_CREST/2;
+ return {mid,ramp,half,from:mid-half,to:mid+half};})();
+export const inSandbarHumpS=(s:number)=>{const d=wrapS(s-SANDBAR_HUMP.mid+TRACK.length/2)-TRACK.length/2;return d>-SANDBAR_HUMP.half&&d<SANDBAR_HUMP.half;};
+/** The hump's rise over TRESTLE_BED at s (0 outside it). */
+export function sandbarHumpRise(s:number){
+ const H=SANDBAR_HUMP,G=HUMP_GRADE,d=Math.abs(wrapS(s-H.mid+TRACK.length/2)-TRACK.length/2),u=H.half-d;if(u<=0)return 0;
+ if(u<=HUMP_SAG)return G*u*u/(2*HUMP_SAG);// sag: the grade grows linearly from 0
+ const w=u-HUMP_SAG-H.ramp,r0=G*HUMP_SAG/2;if(w<=0)return r0+G*(u-HUMP_SAG);// the straight ramp
+ return r0+G*H.ramp+G*(w-w*w/HUMP_CREST);}// crest: the grade falls linearly to 0 at the middle
 export type TrackProfile={kind:Uint8Array;bed:Float32Array};
 /** Per table row: what the track stands on and its bed height. `onLand` is landmass.onLand (the caller passes it: no imports here);
  *  `ground` the walked ground (Summit Isle's carved summitGround; 0 elsewhere). */
@@ -210,7 +233,8 @@ export function trackProfile(onLand:(x:number,z:number)=>boolean):TrackProfile{
  for(let i=0;i<n;i++){const s=i*TRACK_DS;
   bed[i]=isSea(i)?Math.max(Math.min(TRESTLE_BED,RAMP_GRADE*toSummit[i],RAMP_GRADE*(toMain[i]-TRACK_DS/2+RAMP_LAND)),summitBedAt(s))
    :onSummitTrackS(s)?summitBedAt(s):kind[i]===TrackKind.Land?Math.max(0,RAMP_GRADE*(RAMP_LAND-(toSea[i]-TRACK_DS/2))):0;
-  if(inSouthBridgeS(s)&&kind[i]!==TrackKind.Wall)bed[i]=southBridgeBed(s);}// Nov 24 2026: the South Bridge (land approach on an embankment, then the bridge)
+  if(inSouthBridgeS(s)&&kind[i]!==TrackKind.Wall)bed[i]=southBridgeBed(s);
+  if(kind[i]===TrackKind.Sea&&inSandbarHumpS(s))bed[i]=Math.max(bed[i],TRESTLE_BED+sandbarHumpRise(s));}// the Starfish Sandbar hump// Nov 24 2026: the South Bridge (land approach on an embankment, then the bridge)
  return {kind,bed};
 }
 /** Bed height at s from a profile (lerp between rows). */
