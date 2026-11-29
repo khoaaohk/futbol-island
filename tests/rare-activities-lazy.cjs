@@ -27,7 +27,7 @@ ok('fishSpots.ts (spots, market stand) carries no species data; fishCatalog re-e
  const spots=read('lib/town/fishing/fishSpots.ts');
  for(const m of ['fishCatalog','fishSpecials','shoreSignatures','legendary','fishStories','nightFish','deepSeaFish'])assert(!new RegExp(`from '\\./${m}'`).test(spots),`fishSpots does not import ${m}`);
  assert(read('lib/town/fishing/fishCatalog.ts').includes("export * from './fishSpots';"));
- assert.match(read('components/Town.tsx'),/import \{MARKET_STAND\} from '@\/lib\/town\/fishing\/fishSpots';/);
+ assert.match(read('components/Town.tsx'),/import \{MARKET_STAND(?:,FISH_SPOTS)?\} from '@\/lib\/town\/fishing\/fishSpots';/);
  assert.match(read('lib/multiplayer/presence.ts'),/from '\.\.\/town\/fishing\/fishSpots'/,'presence (remote players at the stand) uses the light spots');
 });
 ok('the dive room loads by distance and a dive never starts without it',()=>{

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),T=require('three');
-const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/graphics/landingMarker.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:m,exports:m.exports,require:()=>T,Math});
+const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/graphics/landingMarker.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:m,exports:m.exports,require:id=>id==='./comicFx'?{comicFx:()=>false}:T,Math});
 const marker=m.exports.createLandingMarker();
 let time=0;
 for(const floor of[0,6,10.23,17.23]){marker.update({x:1,z:2},floor+15,()=>floor,true,time+=.1);assert.equal(marker.root.position.y,floor+.16);assert(marker.root.visible);assert.equal(marker.root.children[1].material.color.getHexString(),'ff3b36');assert(marker.root.children[1].material.opacity<.33);assert(marker.root.children[1].material.map,'Soft alpha texture');assert(marker.root.scale.x*.7<.8);}

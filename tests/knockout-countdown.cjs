@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),T=require('three');
 const canvases=[];
 const document={createElement(){const calls=[],context={fillRect(){calls.push(['fill',this.fillStyle]);},fillText(text){calls.push(['text',text,this.fillStyle]);},createRadialGradient(){return{addColorStop(at,color){calls.push(['stop',at,color]);}};},beginPath(){},moveTo(){},lineTo(){},stroke(){},save(){},restore(){},translate(){},scale(){}};const canvas={calls,getContext:()=>context};canvases.push(canvas);return canvas;}};
-const mod={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/graphics/knockoutCountdown.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:mod,exports:mod.exports,require,document,Math});
+const mod={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/graphics/knockoutCountdown.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:mod,exports:mod.exports,require:id=>id==='./comicFx'?{comicFx:()=>false}:require(id),document,Math});
 const parent=new T.Group(),counter=mod.exports.createKnockoutCountdown(parent),badge=counter.root.getObjectByName('knockout-countdown-badge'),burst=counter.root.getObjectByName('knockout-countdown-burst');
 assert.equal(canvases.length,5,'four cached labels and one shared burst');
 assert.deepEqual(canvases.slice(0,4).map(c=>c.calls.find(x=>x[0]==='text')[1]),['3','2','1','GO!']);
