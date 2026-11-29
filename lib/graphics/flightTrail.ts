@@ -1,13 +1,16 @@
 import * as T from 'three';
+import {comicFx,fxCross,fxMaterial,fxQuad} from './comicFx';
 import type {CharacterCustomization} from '../town/customization';
 export const FLIGHT_TRAIL_COLORS:Record<CharacterCustomization['jetpack'],string>={classic:'#b8fff0','flying-car':'#92f78b',helicopter:'#c69bff',ironman:'#91efff',rocketboard:'#ffb768','mini-plane':'#b6ddff'};
 export const FLIGHT_ACTIONS:Record<CharacterCustomization['jetpack'],[string,string]>={classic:['Blast forward','Blast up and parachute'],'flying-car':['Blast forward','Blast up and parachute'],helicopter:['Blast forward','Blast up and parachute'],ironman:['Repulsor surge','Repulsor launch'],rocketboard:['Forward flip','Vertical corkscrew'],'mini-plane':['Barrel roll','Loop climb']};
 /** Fixed pools follow the island clock; no emitters survive teleports or ride changes. */
 export function createFlightTrail(){
  const root=new T.Group();root.name='flight-trails';
- const streakGeometry=new T.SphereGeometry(1,6,4),ringGeometry=new T.TorusGeometry(1,.045,4,24);
- const streakMaterial=new T.MeshBasicMaterial({color:'#92f78b',transparent:true,opacity:.85,depthWrite:false,toneMapped:false});
- const ringMaterial=new T.MeshBasicMaterial({color:'#c69bff',transparent:true,opacity:.4,depthWrite:false});
+ // Comic look: streaks are tapered inked strokes (two crossed quads, so they read from above and from the side), the helicopter
+ // wake drawn open rings that break into dashes as they sink (the instance's z scale is their life). Same two 64-instance pools.
+ const fx=comicFx(),streakGeometry:T.BufferGeometry=fx?fxCross('streak',6.5,.17):new T.SphereGeometry(1,6,4),ringGeometry:T.BufferGeometry=fx?fxQuad('ripple',1.06):new T.TorusGeometry(1,.045,4,24);
+ const streakMaterial=fx?fxMaterial({color:'#92f78b',name:'comic-fx-flight-streak'}):new T.MeshBasicMaterial({color:'#92f78b',transparent:true,opacity:.85,depthWrite:false,toneMapped:false});
+ const ringMaterial=fx?fxMaterial({color:'#c69bff',zfade:true,dash:.42,dashN:8,cut:.12,name:'comic-fx-heli-wake'}):new T.MeshBasicMaterial({color:'#c69bff',transparent:true,opacity:.4,depthWrite:false});
  const streaks=new T.InstancedMesh(streakGeometry,streakMaterial,64),rings=new T.InstancedMesh(ringGeometry,ringMaterial,64);
  streaks.name='flying-car-trail';rings.name='helicopter-wake';root.add(streaks,rings);
  for(const mesh of [streaks,rings]){mesh.count=0;mesh.visible=false;/* heat pass 6: no empty instanced draw before the first flight */mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);}

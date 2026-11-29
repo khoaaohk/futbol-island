@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFx} from './comicFx';
 import {RIDE_SPLASH_DROP,RIDE_SPLASH_FOAM} from './waterTokens';
 
 // Ride splash (owner, Oct 23 2026, from an iPhone screenshot of a bike in the swash along the beach: "add a proper water splash
@@ -83,7 +84,16 @@ export function createRideSplash(field:()=>ShoreField|null){
 void main(){vUv=uv-.5;vFx=aFx.xy;
  if(aFx.x<.5){vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);c.xy+=position.xy*aFx.z;gl_Position=projectionMatrix*c;}
  else gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-  fragmentShader:/* glsl */`uniform vec3 uDrop;uniform vec3 uFoam;uniform vec3 uSand;varying vec2 vUv;varying vec2 vFx;
+  // Comic look: hard-edged droplets with an ink rim and a white glint, the foam ring a drawn double line that breaks into dashes;
+  // no soft falloff, no fade (a particle is solid, then gone). Same quads, same single draw, still no texture.
+  toneMapped:!comicFx(),fragmentShader:comicFx()?/* glsl */`uniform vec3 uDrop;uniform vec3 uFoam;uniform vec3 uSand;varying vec2 vUv;varying vec2 vFx;
+void main(){float r=length(vUv)*2.,a;vec3 col,ink=vec3(.0168,.0103,.0273);
+ if(vFx.x<.5){a=step(r,.86);col=r>.6?ink:length(vUv+vec2(.07,-.08))<.1?vec3(1.):vFx.x>.12?uSand:uDrop;a*=step(.14,vFx.y);}
+ else{float band=step(.58,r)*step(r,.8),thin=step(.36,r)*step(r,.46);a=max(band,thin);col=(r>.62&&r<.76)||(r>.385&&r<.435)?uFoam:ink;
+  if(vFx.y<.5&&fract(atan(vUv.y,vUv.x)*9./6.2831853+.1)>.55)a=0.;a*=step(.16,vFx.y);}
+ if(a<.5)discard;gl_FragColor=vec4(col,1.);
+ #include <colorspace_fragment>
+}`:/* glsl */`uniform vec3 uDrop;uniform vec3 uFoam;uniform vec3 uSand;varying vec2 vUv;varying vec2 vFx;
 void main(){float r=length(vUv)*2.,a;vec3 col;
  if(vFx.x<.5){a=1.-smoothstep(.35,1.,r);col=vFx.x>.12?uSand:uDrop;}
  else{a=smoothstep(.55,.78,r)*(1.-smoothstep(.84,1.,r))+(1.-smoothstep(.2,.8,r))*.12;col=uFoam;}

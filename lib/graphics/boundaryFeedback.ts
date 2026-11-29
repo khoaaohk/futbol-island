@@ -1,10 +1,11 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 /** Three pooled ripples briefly reveal the invisible island limit at contact. */
 export function createBoundaryFeedback(){
  const root=new T.Group();root.name='island-boundary-feedback';
- const geometry=new T.RingGeometry(.82,1,32);
+ const fx=comicFx(),geometry:T.BufferGeometry=fx?fxQuad('ring',1.06):new T.RingGeometry(.82,1,32);// comic look: drawn double rings that break into dashes
  const rings=Array.from({length:3},()=>{
-  const material=new T.MeshBasicMaterial({color:'#c8f3ed',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});
+  const material=fx?fxMaterial({color:'#c8f3ed',opacity:0,dash:.36,dashN:10,cut:.1,name:'comic-fx-boundary'}):new T.MeshBasicMaterial({color:'#c8f3ed',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});
   const mesh=new T.Mesh(geometry,material);mesh.visible=false;root.add(mesh);return {mesh,material,age:1,life:.8,strength:1};
  });
  let index=0,cooldown=0;

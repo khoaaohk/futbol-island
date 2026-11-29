@@ -1,9 +1,11 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 import {gearState} from './beanGearFit';
 
 /** Twin downward plumes share a fixed pool and one draw call. */
 export function createJetExhaust(){
- const geometry=new T.IcosahedronGeometry(1,0),material=new T.MeshBasicMaterial({color:'#ffffff'}),root=new T.InstancedMesh(geometry,material,112);
+ // Comic look: inked puffs in the same three colours (camera facing), the same 112-instance draw.
+ const fx=comicFx(),geometry:T.BufferGeometry=fx?fxQuad('puff',1.1):new T.IcosahedronGeometry(1,0),material=fx?fxMaterial({color:'#ffffff',billboard:true,name:'comic-fx-jet'}):new T.MeshBasicMaterial({color:'#ffffff'}),root=new T.InstancedMesh(geometry,material,112);
  root.name='jetpack-downwash';root.frustumCulled=false;root.count=0;root.instanceMatrix.setUsage(T.DynamicDrawUsage);
  const particles=Array.from({length:112},()=>({x:0,y:0,z:0,vx:0,vz:0,age:1,life:0,size:0,drop:0,floor:0}));
  const dummy=new T.Object3D(),colors=[new T.Color('#48baff'),new T.Color('#46e6b2'),new T.Color('#83dcd2')];let index=0,credit=0,lastX=NaN,lastZ=NaN;
