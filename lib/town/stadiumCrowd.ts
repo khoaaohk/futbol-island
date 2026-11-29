@@ -20,6 +20,7 @@ import {effectiveTier} from '../graphics/heatTier';
 import {STADIUM} from './westParkLayout';
 import {BODY_COLOURS,SKIN_TONES} from './beanLooks';
 import {stadiumMood,type StadiumMood} from './stadiumMood';
+import {stadiumComicOn,BOWL_PAINT} from './stadiumComic';
 import {STANDS,ROWS,ROW_DEPTH,SEAT_DEPTH,SEAT_TOP,rowHeight,spanSeats,standSpans,standWorld,standYaw,standLocal,SEAT_PITCH} from './stadiumSeats';
 
 /** The highest fill key ever shown (desktop, tier 0: about 36 % of the seats); the instance buffer holds exactly these fans. */
@@ -57,11 +58,14 @@ export const FLAG_TRIS=STAND_FLAGS.segW*STAND_FLAGS.segH*2+6;
 export function crowdFill(phone:boolean,tier:number){
  if(tier>=4)return .07;if(tier>=2)return phone?.13:.22;if(tier>=1)return phone?.2:.35;return phone?.3:CROWD_MAX_FILL;
 }
-export type Fan={x:number;y:number;z:number;yaw:number;key:number;colour:string};
+export type Fan={x:number;y:number;z:number;yaw:number;key:number;colour:string;/** comic look: the fan's size (1 = the shipped bean) */size?:number};
+/** Comic look (stadiumComic.ts): shirts in families. Home fans wear the club's teal, gold and cream; the away end (the north stand's east block) wears coral; a few neutrals. */
+export const COMIC_HOME=[BOWL_PAINT.teal,BOWL_PAINT.teal,BOWL_PAINT.tealL,BOWL_PAINT.deep,BOWL_PAINT.gold,BOWL_PAINT.gold,BOWL_PAINT.cream,BOWL_PAINT.navy] as const,COMIC_AWAY=[BOWL_PAINT.away,BOWL_PAINT.away,BOWL_PAINT.awayL,BOWL_PAINT.cream] as const;
+export const comicAwayEnd=(stand:string,along:number)=>stand==='north'&&along>23;
 const hash=(a:number,b:number,c:number)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s);};
 const NEUTRAL=['#f4f1e6','#2b3a42','#e9b949','#7a4fa0'];
 /** The filled seats, fullest first (sorted by key: a fill f takes the fans with key < f). Middle blocks and lower rows fill first. */
-export function crowdSeats():Fan[]{
+export function crowdSeats(comic=false):Fan[]{
  const out:Fan[]=[];
  STANDS.forEach((s,si)=>{const yaw=standYaw(s),reach=Math.max(Math.abs(s.from),Math.abs(s.to));
   for(const [a0,a1] of standSpans(s).seats){const {n,start}=spanSeats(a0,a1);
@@ -69,6 +73,7 @@ export function crowdSeats():Fan[]{
     for(let i=0;i<ROWS;i++){
      const w=.45+.4*(1-Math.abs(sa)/reach)+.15*(1-i/ROWS),h=hash(si,i,sa),key=h/w;if(key>=CROWD_MAX_FILL)continue;
      const p=standWorld(s,s.inner+i*ROW_DEPTH+SEAT_DEPTH-.04,sa),c=hash(sa,i,si+7);
+     if(comic){const fam=comicAwayEnd(s.id,sa)?COMIC_AWAY:COMIC_HOME,v=hash(i+3,sa,si+11);out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,colour:fam[Math.floor(c*fam.length)%fam.length],size:v<.16?.74+v:.9+.24*(v-.16)/.84});continue;}
      out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,colour:c<.68?s.team[0]:c<.9?s.team[1]:NEUTRAL[Math.floor(c*97)%NEUTRAL.length]});
     }
    }
@@ -133,14 +138,14 @@ export function crowdLife(m:Readonly<StadiumMood>,reduced:boolean,tier:number):C
 }
 
 /** Flag spots: the free aisle-end seat (k = 0) of chosen spans in the upper rows; the cloth flies along the row. */
-export function standFlagSpots(count:number){
+export function standFlagSpots(count:number,comic=false){
  const out:{x:number;y:number;z:number;dx:number;dz:number;team:readonly [string,string]}[]=[];
  const per=STANDS.map((s):number=>s.axis==="x"?3:2);let total=per.reduce((a,b)=>a+b,0);
  const take=STANDS.map((_,i)=>per[i]);while(total>count){const i=take.indexOf(Math.max(...take));take[i]--;total--;}
  STANDS.forEach((s,si)=>{const spans=standSpans(s).seats;
   for(let j=0;j<take[si];j++){const sp=spans[Math.floor((j+.5)/take[si]*spans.length)],{start}=spanSeats(sp[0],sp[1]),row=ROWS-2-(j%2);
    const p=standWorld(s,s.inner+row*ROW_DEPTH+SEAT_DEPTH-.04,start),dir=s.axis==='x'?{dx:0,dz:1}:{dx:1,dz:0};
-   out.push({x:p.x,y:rowHeight(row)+SEAT_TOP-.1,z:p.z,...dir,team:s.team});}
+   out.push({x:p.x,y:rowHeight(row)+SEAT_TOP-.1,z:p.z,...dir,team:comic?([[BOWL_PAINT.deep,BOWL_PAINT.gold],[BOWL_PAINT.gold,BOWL_PAINT.deep],[BOWL_PAINT.cream,BOWL_PAINT.teal]] as const)[(si+j)%3]:s.team});}
  });
  return out;
 }
@@ -163,6 +168,16 @@ export function standFlagGeometry(spots:ReturnType<typeof standFlagSpots>){
 }
 
 const linear=(hex:string)=>new T.Color(hex);
+/** Comic look: variety in the one crowd draw, all in the fragment shader from the fan's own two hashes (vFanK): striped, hooped or
+ *  sashed shirts in the fan's family colour + a trim (cream or gold), a scarf round the neck, hair in four tones, bobble hats and caps. */
+const COMIC_FAN=`
+  {float fk=vFanK.x,fk2=vFanK.y;vec3 trim=fk2<.55?vec3(.86,.79,.62):vec3(.69,.51,.11);vec3 shirt=vColor;
+   if(fk<.2)shirt=mix(vColor,trim,step(.5,fract(vFanP.x*8.+.25)));else if(fk<.34)shirt=mix(vColor,trim,step(.6,fract(vFanP.y*9.)));else if(fk<.44)shirt=mix(vColor,trim,step(abs(vFanP.x*.8+vFanP.y-.26),.03));
+   vec3 hair=fk2<.3?vec3(.05,.04,.04):fk2<.55?vec3(.16,.08,.04):fk2<.8?vec3(.42,.26,.1):vec3(.55,.5,.44);
+   vec3 crown=vFanP.y>.565?hair:vFanBody;
+   if(fk>.62){crown=vFanP.y>.555?(fk>.82?(vFanP.y>.64?trim:(vFanP.y<.585?trim:vColor)):vColor):vFanBody;}
+   fanCol=vFanP.y<${BEAN.shirtTop.toFixed(4)}?shirt:crown;
+   if(fk2>.42&&vFanP.y>${(BEAN.shirtTop-.035).toFixed(4)}&&vFanP.y<${(BEAN.shirtTop+.03).toFixed(4)})fanCol=fract(vFanP.x*7.+.5)<.5?trim:vColor;}`;
 export function createStadiumCrowd(parent:T.Object3D,phone:boolean){
  let mesh:T.InstancedMesh|null=null,flags:T.Mesh|null=null,fans:Fan[]=[],cheer=0,shownFill=-1;
  const uniforms={uCheer:{value:0},uTime:{value:0},uClear:{value:new T.Vector3(0,0,-1)},uClearA:{value:new T.Vector3(0,0,-1)},uClearF:{value:Array.from({length:CLEAR_FRIENDS},()=>new T.Vector3(0,0,-1))},
@@ -171,7 +186,7 @@ export function createStadiumCrowd(parent:T.Object3D,phone:boolean){
  const flagUniforms={uClock:{value:0},uFlagSwing:{value:0},uClear:uniforms.uClear};
  let life:CrowdLife=crowdLife(stadiumMood(),false,0);
  function build(){
-  fans=crowdSeats();
+  const comic=stadiumComicOn();fans=crowdSeats(comic);
   const mat=new T.MeshLambertMaterial();
   const B=BEAN,g=(x:number)=>x.toFixed(4);
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,uniforms);
@@ -179,7 +194,7 @@ export function createStadiumCrowd(parent:T.Object3D,phone:boolean){
 uniform float uCheer;uniform float uTime;uniform vec3 uClear,uClearA;uniform vec3 uClearF[${CLEAR_FRIENDS}];
 uniform float uBeat;uniform float uSway;uniform float uPump;uniform float uExcite;uniform vec2 uWave;uniform float uScarf;uniform vec2 uCentre;
 uniform vec3 uBodyPal[8];uniform vec3 uSkinPal[6];
-varying vec3 vFanP;varying float vFanPart;varying vec3 vFanBody;varying vec3 vFanSkin;varying float vFanU;
+varying vec3 vFanP;varying float vFanPart;varying vec3 vFanBody;varying vec3 vFanSkin;varying float vFanU;${comic?'varying vec2 vFanK;':''}
 vec2 fanRot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*s+p.y*c);}
 `+sh.vertexShader
     .replace('#include <color_vertex>',`#include <color_vertex>
@@ -196,7 +211,7 @@ vec2 fanRot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*
  float armA=mix(.15,1.5+.9*max(0.,sin(fanBeat*2.+fanH*.6)),uPump*step(fanH2,.4));
  armA=mix(armA,2.72,fanScarf);armA=mix(armA,2.55+.15*sin(uTime*9.+fanH*6.),fanUp);
  vFanPart=aFan.x;vFanP=position;vFanU=aFan.y*.5+.5;
- int fanB=int(fanH2*7.99),fanS=int(fract(fanH*3.71)*5.99);vFanBody=uBodyPal[fanB];vFanSkin=uSkinPal[fanS];
+ int fanB=int(fanH2*7.99),fanS=int(fract(fanH*3.71)*5.99);vFanBody=uBodyPal[fanB];vFanSkin=uSkinPal[fanS];${comic?'vFanK=vec2(fanH,fract(fanH2*5.31+.11));':''}
  vec2 fanPivot=vec2(aFan.y*${g(B.shoulder.x)},${g(B.shoulder.y)});`)
     .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
  if(aFan.x>.5&&aFan.x<1.5)objectNormal.xy=fanRot(objectNormal.xy,aFan.y*armA);`)
@@ -210,20 +225,20 @@ vec2 fanRot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*
  transformed*=1.-step(distance(fanAt.xz,uClear.xy),uClear.z);
  transformed*=1.-step(distance(fanAt.xz,uClearA.xy),uClearA.z);
  for(int i=0;i<${CLEAR_FRIENDS};i++)transformed*=1.-step(distance(fanAt.xz,uClearF[i].xy),uClearF[i].z);`);
-   sh.fragmentShader=`varying vec3 vFanP;varying float vFanPart;varying vec3 vFanBody;varying vec3 vFanSkin;varying float vFanU;
+   sh.fragmentShader=`varying vec3 vFanP;varying float vFanPart;varying vec3 vFanBody;varying vec3 vFanSkin;varying float vFanU;${comic?'varying vec2 vFanK;':''}
 `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec3 fanCol=vFanBody;
  if(vFanPart<.5){
-  fanCol=vFanP.y<${g(B.shirtTop)}?vColor:vFanBody;
+  fanCol=vFanP.y<${g(B.shirtTop)}?vColor:vFanBody;${comic?COMIC_FAN:''}
   if(vFanP.z>0.){vec2 f=(vFanP.xy-vec2(0.,${g(B.face.y)}))/vec2(${g(B.face.rx)},${g(B.face.ry)});if(dot(f,f)<1.)fanCol=vFanSkin;
    vec2 e=vec2(abs(vFanP.x)-${g(B.eye.x)},vFanP.y-${g(B.eye.y)});if(dot(e,e)<${g(B.eye.r*B.eye.r)})fanCol=vec3(.02,.02,.03);}
  }else if(vFanPart>1.5)fanCol=fract(vFanU*4.)<.5?vColor:vec3(.92,.92,.9);
  diffuseColor.rgb=fanCol;`);
   };
-  mat.customProgramCacheKey=()=>'stadium-crowd-bean';
+  mat.customProgramCacheKey=()=>comic?'stadium-crowd-bean-comic':'stadium-crowd-bean';
   mesh=new T.InstancedMesh(fanGeometry(),mat,fans.length);mesh.name='stadium-crowd';mesh.castShadow=mesh.receiveShadow=false;
-  const m=new T.Matrix4(),q=new T.Quaternion(),one=new T.Vector3(1,1,1),up=new T.Vector3(0,1,0),c=new T.Color(),at=new T.Vector3();
-  fans.forEach((f,i)=>{m.compose(at.set(f.x,f.y-.045,f.z),q.setFromAxisAngle(up,f.yaw),one);mesh!.setMatrixAt(i,m);mesh!.setColorAt(i,c.set(f.colour));});
+  const m=new T.Matrix4(),q=new T.Quaternion(),one=new T.Vector3(1,1,1),size=new T.Vector3(),up=new T.Vector3(0,1,0),c=new T.Color(),at=new T.Vector3();
+  fans.forEach((f,i)=>{m.compose(at.set(f.x,f.y-.045,f.z),q.setFromAxisAngle(up,f.yaw),f.size?size.setScalar(f.size):one);mesh!.setMatrixAt(i,m);mesh!.setColorAt(i,c.set(f.colour));});
   mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   // Bounds over every fan (the culling sphere covers the bowl; three culls the one draw when it is off screen).
   mesh.computeBoundingSphere();mesh.computeBoundingBox();mesh.matrixAutoUpdate=false;mesh.updateMatrix();
@@ -251,7 +266,7 @@ varying vec3 vFlagC2;varying float vFlagV;
  diffuseColor.rgb=abs(vFlagV-.5)<.17?vFlagC2:vColor;`);
   };
   fm.customProgramCacheKey=()=>'stadium-stand-flags';
-  flags=new T.Mesh(standFlagGeometry(standFlagSpots(phone?F.phone:F.desktop)),fm);flags.name='stadium-stand-flags';flags.castShadow=flags.receiveShadow=false;
+  flags=new T.Mesh(standFlagGeometry(standFlagSpots(phone?F.phone:F.desktop,comic)),fm);flags.name='stadium-stand-flags';flags.castShadow=flags.receiveShadow=false;
   flags.matrixAutoUpdate=false;flags.updateMatrix();parent.add(flags);
  }
  return {
