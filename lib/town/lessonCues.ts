@@ -7,7 +7,7 @@ import {quizOutcomeStep,quizAnswerRevealed,lessonVisualFrame,lessonPositions,typ
 
 /** Reusable teaching geometry; no per-frame textures or extra render loop. */
 export function createLessonCues(scene:T.Scene){
- const root=new T.Group();root.name='lesson-cues';scene.add(root);const ground=createTeachingGround();root.add(ground.mesh);
+ const root=new T.Group();root.name='lesson-cues';/* rewritten every frame (stale bounds): the comic lesson isolation always keeps it (lib/graphics/lessonIsolation.ts) */root.userData.lessonKeep=true;scene.add(root);const ground=createTeachingGround();root.add(ground.mesh);
  const geometry=new T.BufferGeometry(),positions=new T.Float32BufferAttribute(new Float32Array(12288),3),colors=new T.Float32BufferAttribute(new Float32Array(12288),3);const sentPositions={data:new Float32Array(0),count:-1},sentColors={data:new Float32Array(0),count:-1};
  geometry.setAttribute('position',positions);geometry.setAttribute('color',colors);
  const material=new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.9,depthWrite:false});

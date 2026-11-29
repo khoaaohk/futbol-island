@@ -51,6 +51,8 @@ import {frameCapSlot,FRAME_DT_MAX} from '@/lib/town/frameCap';
 import {createIdleRide,IDLE_FOOT_AFTER_MS} from '@/lib/town/idleRide';
 import {createIslandHeat} from '@/lib/graphics/islandHeat';import {shadowSkipMode,shadowSkipWanted,SHADOW_SKIP_LIMITS} from '@/lib/graphics/shadowSkip';
 import {createFocusMode} from '@/lib/graphics/focusMode';
+import {createLessonIsolation} from '@/lib/graphics/lessonIsolation';
+import {comicOn} from '@/lib/graphics/comicLook';
 import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,setWaterDetail,setSunGlitter,sunGlitterLevel,setSkySeaGlow} from '@/lib/graphics/waterSurface';
 import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS} from '@/lib/town/npcThoughts';import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
 import {applyLambertScenery,sharpenSceneTextures} from '@/lib/graphics/lambertScenery';
@@ -1031,8 +1033,10 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     islandNpcs.setTagOcclusion(createTagOcclusion(tagOccluderSolids(world.buildings)));// name tags hide behind buildings and the stadium (owner shot 139)
     shadowVisibility.addDynamicRoots([islandNpcs.root,streetTraffic.root]);npcShadows.addRoots([islandNpcs.root]);
     // Heat audit Sep 30 2026 ("only what's in view"): for each render, hide static chunks and units whose sun-swept volume misses the view (pixel-identical).
+    // Comic look: the watch / quiz view draws only what stands on or beside the watched pitch (lib/graphics/lessonIsolation.ts).
+    const lessonIsolation=comicOn()?createLessonIsolation(scene,renderer):null;
     const viewGate=createViewGate(renderer,scene,sun);viewGate.addUnitRoots([islandNpcs.root,streetTraffic.root,coinHunt.root]);
-    disposers.add(()=>viewGate.dispose());
+    disposers.add(()=>viewGate.dispose());if(lessonIsolation)disposers.add(()=>lessonIsolation.dispose());
     // Emotes (user, Oct 22 2026): the Emote button is always on the island. A pick plays on you (pose + 1.5 s bubble), goes to friends
     // while a party is live, and wakes the nearest free townsperson within 5 m (lib/town/emoteReact.ts, islandNpcs.react).
     /* ambient NPC thoughts + banter (Nov 1 2026, lib/town/npcChatter.ts): local only, authored lines, seeded per day; 5 Hz scan, 2 pooled sprites */const npcChatter=createNpcChatter(withScoreFanBubbles(THOUGHTS),Math.floor(Date.now()/864e5)),chatterOut=createChatterOut(),chatterBubbles=createChatterBubbles(scene),chatFrustum=new T.Frustum(),chatMat=new T.Matrix4(),chatSphere=new T.Sphere(new T.Vector3(),1.2),chatIn={x:0,y:0,z:0,speed:0,canTrigger:false,blocked:true,quiet:false,tier:0,saver:false},chatView={stale:true},chatOnScreen=(a:ChatterActor)=>{if(chatView.stale){chatView.stale=false;chatMat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);chatFrustum.setFromProjectionMatrix(chatMat);}chatSphere.center.set(a.position.x,a.position.y+1.6,a.position.z);return chatFrustum.intersectsSphere(chatSphere);};
@@ -1345,6 +1349,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // (lib/dev/debugHooks.ts, Nov 8 2026); the game's own moves use the summitFun/cannon teleport ports above, not __fi2.
     const debugMove=debugMoveHooksAllowed(window.location.hostname);
     (window as unknown as {__fi2?:unknown}).__fi2={summitFun,practice,cannon,stampPrompt,get hudRenders(){return hudRenders.current;},get lessonPass(){return {phase:lessonRef.current,time:lessonTime,sleeping:loopSleeping,prediction:aimPrediction,record:lessonPass,defender:{...lessonDefender},threatVisible:threatRing.visible,aimVisible:aimLine.visible,camera,canvas:renderer.domElement};},positionStore,get hiddenTransforms(){return hiddenTransforms;},get renderStats(){return renderStats;},shadowCache,shadowVisibility,viewGate,shadowBatches,npcShadows,liveKnockout,player,characterArrival,coinHunt,treeDebris,rideRamps,rampMotion,streetTraffic,volleyballGame,music:music.getState,sound:sound.debug,scene,renderer,camera,games,world,openSea,coachPractice,islandNpcs,truckReactions,walkBall,rideTricks,jetActions,ballReactions,fieldSession,fieldTravel,...(debugMove?{location,velocity,rooftop}:{}),rideRef,vehicle,flight,flightPoses:flightMotion.poses,pendingRide,vending,vendingKick,pierTarget,bounds:ISLAND_BOUNDS,selectRide:(m:TravelMode)=>selectRide(m),get jobFrame(){return jobFrame;},jobMoves:()=>jobMoves,ball,emote:(e:number)=>emoteBus.fire(e),party,get emoteAsk(){return emoteAsk;},get duet(){return {...duet};},get emoteFx(){return {kind:emoteFx.kind,age:emoteFx.age,dur:emoteFx.dur};}};
+    (window as unknown as {__fi2:Record<string,unknown>}).__fi2.lessonIsolation=lessonIsolation;// comic lesson isolation (tests / probes: .skip, .stats)
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.trains=world.trainRun;// Island Line trains (tests / gfx probe: .drawn, .cluster)
     disposers.add(()=>{delete (window as unknown as {__fi2?:unknown}).__fi2;});
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.meTumble=meTumble;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.liveJoin=liveJoin;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.liveGames=games;/* headless checks: join a live game *//* headless checks: my ball knock-over tumble (lib/town/ballKnock.ts) */
@@ -2613,7 +2618,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // posts, their glows and live fishing art) hide too, and get their own visibility back afterwards.
       if(learning){if(!learningHidden){learningHidden=[];for(const name of LEARNING_HIDE){const o=scene.getObjectByName(name);if(o)learningHidden.push([o,o.visible]);}}for(const [o] of learningHidden)o.visible=false;}
       else if(learningHidden){for(const [o,v] of learningHidden)o.visible=v;learningHidden=null;}
-      fields.roots.forEach((root,id)=>root.visible=!learning||id===learning);wasLearning=Boolean(learning);
+      fields.roots.forEach((root,id)=>root.visible=!learning||id===learning);
+      if(lessonIsolation){if(learning){const v=venueById(learning);if(v)lessonIsolation.enter(learning,{x:v.x,z:v.z,width:v.width,length:v.length},new Set([...fields.roots.values(),...fields.ground]));}else lessonIsolation.exit();}
+      wasLearning=Boolean(learning);
       fields.updateLighting(timeRef.current,camera,learning,dt,reduced,liveKnockout.joined,player.root.position);
       onboardingNpcTarget.current=onboardingNpcFocus.update(camera,onboardingRef.current&&onboardingNpcStep.current,location,fullWidth,fullHeight,dt,reduced);
       // Quality pass: the watch view fits the shadow map to the watched pitch (the view-based fit spanned ~680 m there).
