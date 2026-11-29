@@ -1100,7 +1100,7 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
 .town-app:not(.in-lesson) .town-minimap:not(.is-collapsed):has(.local-overview[data-look=comic]){background:transparent;border:4px solid #fdfaf0;padding:0;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;overflow:visible}
 /* Nov 29 2026 (owner: "make the map more see-through"): the cream rim is a border now, the sea and the drawn map let the game show
    through (markers and the player dot stay solid). */
-.local-overview[data-look=comic]{background:rgba(91,143,168,.45)!important}
-.local-overview[data-look=comic] .minimap-terrain{opacity:.68}
-.local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:.55}
+.local-overview[data-look=comic]{background:rgba(91,143,168,.28)!important}
+.local-overview[data-look=comic] .minimap-terrain{opacity:.48}
+.local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:.4}
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}
