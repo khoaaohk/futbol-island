@@ -496,11 +496,58 @@ const COMIC_OCEAN2=(rings:boolean,sky=false)=>{const C=COMIC_SEA,B=COMIC_SEA2,v=
      if(uSunGlitter>0.&&uWaterDetail>.5){float lr=max(waterSunLobe(vWaterXZ)-.35,0.)*1.54;vec2 gg=vWaterXZ*vec2(.8,1.6),gf=abs(fract(gg)-.5);float gh=glimHash(floor(gg));
       waterGlim=vec3(1.,.97,.86)*(step(1.-.3*lr*lr,gh)*step(.2,sin(uWaterTime*2.4+gh*80.))*(1.-smoothstep(.1,.3,gf.x+gf.y*2.))*farK*smoothstep(3.,8.,dd));}
     }`;};
+/**
+ * The shipped water through a cheaper program (comic look default, comicLook.ts comicSeaMode 'same'; owner Nov 28 2026: "for the water,
+ * can we achieve the same looks with the comic style to reduce the heat?" + "keep the water the exact same colour"). Every edit below
+ * skips work only where that work provably adds nothing to the pixel, so the picture is the shipped one (audit/WATER-PERF.md: the A / B
+ * against `&sea=shipped`):
+ *  - the light net (waterRibbon): the same F1 / F2 cell search, visiting the nearest cells first and skipping a cell whose point cannot
+ *    come nearer than the second-nearest found so far (its jitter is at most .38 of a cell per axis): the two nearest distances, and so
+ *    every line, are the same numbers; about 4.5 of the 9 cells (hash + sine) on average instead of 9. Not called at all where the net
+ *    has faded to its flat sheen (k1 = 0: the shipped value there is exactly .04);
+ *  - the swell trains where their weight is exactly 0 (the clear shallows, nearK = 1, and a pixel footprint over 3.5 m);
+ *  - the shore crests (wave index, set size, crest, white lines) outside the band where their reach is exactly 0;
+ *  - the far sea's sparkle where the sun road is 0 or past the footprint where its mix weight is 0, and the far swell bands past 4 m.
+ * The marker strings are the shipped block's own lines: a change there throws, so the two can never drift apart silently.
+ */
+export const RIBBON_PRUNED_GLSL=/* glsl */`
+float waterRibbonP(vec2 q,float n,float t,float sc,float pxm){
+ float cs=sc*2.1;vec2 p=q/cs;p+=.18*vec2(sin(p.y*2.1+t*.6+n*3.),sin(p.x*1.9-t*.5-n*3.));
+ vec2 c=floor(p),f=.5-(p-c);float d1=8.,d2=8.,ta=.3*t,tb=ta+6.2832,sx=f.x>0.?-1.:1.,sy=f.y>0.?-1.:1.;
+ ${[['0.','0.'],['sx','0.'],['0.','sy'],['sx','sy'],['-sx','0.'],['0.','-sy'],['-sx','sy'],['sx','-sy'],['-sx','-sy']].map(([x,y])=>
+  `{vec2 o=vec2(${x},${y}),lb=max(abs(o+f)-.3801,0.);if(dot(lb,lb)<d2){vec2 h=glimHash2(c+o);vec2 r=o+f+.38*sin(ta+h*tb);float e=dot(r,r);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}}`).join('\n ')}
+ float w=.034+1.5*pxm/cs;
+ return (1.-smoothstep(0.,w,sqrt(d2)-sqrt(d1)))*min(1.,.045/w*1.6)*(.3+.7*smoothstep(-.4,.9,sin(t*.7+p.x*2.3-p.y*1.7+n*4.)));}
+`;
+const SAME_SEA_EDITS:[string,string][]=[
+ ['float k1=1.-smoothstep(.25,.6,pxS),st=k1*waterRibbon(mat2(.86,.51,-.51,.86)*vWaterXZ,nS,t,1.,pxS)+.04*(1.-k1);',
+  'float k1=1.-smoothstep(.25,.6,pxS),st=.04*(1.-k1);if(k1>0.)st=k1*waterRibbonP(mat2(.86,.51,-.51,.86)*vWaterXZ,nS,t,1.,pxS)+.04*(1.-k1);'],
+ ['float k2=1.-smoothstep(.4,.9,pxS);st=max(st,.6*k2*waterRibbon(','float k2=1.-smoothstep(.4,.9,pxS);if(k2>0.)st=max(st,.6*k2*waterRibbonP('],
+ ['float sw=(sin(vSeaA.x+seaN*4.)','if(nearK<1.&&pxS<3.5){float sw=(sin(vSeaA.x+seaN*4.)'],
+ ['+max(sw,0.)*vec3(.01,.024,.028);','+max(sw,0.)*vec3(.01,.024,.028);}'],
+ ['float cyc=d/(SWELL_L','if(smoothstep(10.+20.*s.a*vSeaA.w,6.,d)*smoothstep(.8,3.5,d)>0.){float cyc=d/(SWELL_L'],
+ ['smoothstep(.9,1.,ripple.r+.1*s.b)*vec3(.3);','smoothstep(.9,1.,ripple.r+.1*s.b)*vec3(.3);}'],
+ ['float sp=.55;if(uSunGlitter>0.&&uWaterDetail>.5){','float sp=.55;if(uSunGlitter>0.&&uWaterDetail>.5&&road>0.&&skyPx<1.){'],
+ ['float sb=sin(dot(q,vec2(.096,.128))','if(pxS<4.){float sb=sin(dot(q,vec2(.096,.128))'],
+ ['*(1.-smoothstep(1.2,4.,pxS));}}','*(1.-smoothstep(1.2,4.,pxS));}}}'],
+];
+/** Apply the same-look edits to a patched (live) ocean fragment source. `sky`: the far-sea blocks are compiled in. */
+export function sameSeaOcean(src:string,sky:boolean):string{
+ const at=src.indexOf('float waterRibbon(vec2 q');if(at<0)throw new Error('sameSeaOcean: no waterRibbon');
+ let out=src.slice(0,at)+RIBBON_PRUNED_GLSL+src.slice(at);// after glimHash2 (WATER_GLIMMER_GLSL), which it calls
+ for(const [a,b] of SAME_SEA_EDITS){if(!sky&&(a.startsWith('float sp=')||a.startsWith('float sb=')||a.startsWith('*(1.-smoothstep(1.2')))continue;
+  const i=out.indexOf(a);if(i<0||out.indexOf(a,i+1)>=0)throw new Error('sameSeaOcean: marker '+a.slice(0,40));out=out.slice(0,i)+b+out.slice(i+a.length);}
+ return out;
+}
 /** Cut the live surface block out of the patched ocean fragment source and put the comic one in (markers are the live block's own lines). */
 function comicOcean(src:string,rings:boolean,two=false,sky=false){const a=src.indexOf('float wp=sin(vWaterXZ.x*.024'),m=src.indexOf('// Dive shoals: no tint of their own'),b=m<0?-1:src.indexOf('}',m);
  return a<0||b<0?src:src.slice(0,a)+(two?COMIC_OCEAN2(rings,sky):COMIC_OCEAN(rings))+src.slice(b+1);}
+/** Dev A / B (same-frame match test, audit/WATER-PERF.md): window.__fiSeaAB.shipped(true) recompiles the ocean as the shipped program
+ *  without a reload, so both programs draw the very same frame. Not in production builds. */
+let sameSeaDevOff=false;
 export function patchOceanMaterial(material:T.MeshStandardMaterial){
- const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),seaMode=comicSeaMode(),comic=seaMode!=='live';// owner Nov 27 (shot 260): the flat banded sea was rejected; the comic look draws the shipped water until the redesign (clear shallows, depth gradient, painted wave lines) is ready. `&sea=comic` shows the rejected draft.
+ const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),seaMode=comicSeaMode(),same=seaMode==='same',comic=seaMode==='draft'||seaMode==='comic2';// owner Nov 27 (shot 260): the flat banded sea was rejected; the comic look draws the shipped water until the redesign (clear shallows, depth gradient, painted wave lines) is ready. `&sea=comic` shows the rejected draft.
+ if(same){try{if(process.env.NODE_ENV!=='production'&&typeof window!=='undefined')(window as unknown as {__fiSeaAB?:unknown}).__fiSeaAB={shipped(v:boolean){sameSeaDevOff=v;material.needsUpdate=true;}};}catch{}}
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,CLEAR_WIN_UNIFORMS);if(sky)Object.assign(shader.uniforms,SKY_SEA_UNIFORMS);if(rings)Object.assign(shader.uniforms,BOAT_RING_UNIFORMS);
   // Nov 17 2026 (plan W1): the ocean program is three's LAMBERT source + the same GGX sun highlight (sunHighlight.ts) instead of the
@@ -642,7 +689,8 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
     #include <opaque_fragment>`)
    .replace('#include <fog_fragment>','#include <fog_fragment>'+(sky?'\n#ifdef USE_FOG'+SKY_SEA_FAR+'\n#endif':''));
   if(comic)shader.fragmentShader=comicOcean(shader.fragmentShader,rings,seaMode==='comic2',sky);
+  if(same&&!sameSeaDevOff)shader.fragmentShader=sameSeaOcean(shader.fragmentShader,sky);
  };
- material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'');
+ material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'')+(same&&!sameSeaDevOff?'-same1':'');
  material.needsUpdate=true;
 }
