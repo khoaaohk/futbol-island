@@ -1,5 +1,16 @@
 # Performance reference for future Futbol Island updates
 
+## Townsfolk shadow batch: upload only what changed (Nov 29 2026, branch `comic-npcshadow`, both looks, local, not deployed, no phone test)
+
+Full write-up: `.claude/worktrees/_recovery-nov20/comic-look/audit/NPC-SHADOW-BATCH-NOV29.md`. `lib/graphics/npcShadowBatch.ts` (heat pass 6b) re-uploaded
+every proxy's whole instance-matrix buffer each shadow pass, also when nobody moved. Now a matrix is written, and only the changed span
+uploaded, when it differs from the buffer (Float32 compare, exact); bean rows were already change-checked; a `shadowMap.render` with no
+lights (2 of the 3 calls a frame: other scenes' HUD / map renders, where three draws nothing) skips the batch. Same pixels (0 px diff on
+moving frames vs forced full re-upload and vs the per-mesh path). Back-to-back GPU timer (PR 1.75, PRESENT, R=16): still frames 4.7-8.0 ->
+1.0-2.6 ms (= batch off); animating frames unchanged (+0.4-0.7 ms over off, the uploads they need). One render per rAF on the Mac: no
+measurable difference before or after (the cost shows when renders queue back to back, i.e. a GPU-bound frame); real-phone A/B open.
+Live game: sands / café people animate every other frame, so half the frames now upload nothing. Tests: heat-pass6, comic-heat-trim.
+
 ## Comic look: static shadow reuse while moving + far townsfolk out of the shadow pass (Nov 29 2026, branch `comic-shadowcache`, local, not deployed, no phone test)
 
 Full write-up: `.claude/worktrees/_recovery-nov20/comic-look/audit/SHADOW-CACHE-NOV29.md`. Comic look only (`comicTrim`); the shipped look keeps the desktop at-rest `staticShadowCache.ts`.
