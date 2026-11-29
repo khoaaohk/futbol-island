@@ -61,7 +61,7 @@ export const FLIP_RANGE=45,FLIP_S=.3,FLIP_HZ=20;
  *  car moving faster than KNOCK_V m/s (or any car hit by a ride faster than Town's FAST) knocks you clear instead of blocking. */
 export const WARN_S=4,WARN_AHEAD=52,WARN_COOLDOWN=8,KNOCK_V=.5;
 /** The car model and its dimensions live in trainCarModel.ts (Nov 24 2026 split). */
-import {RAIL_TOP,WHEEL_R,BOGIE_HALF,HALF_W,DOORS,DOOR_HALF,DOOR_Y0,DOOR_Y1,CAR_FLOOR_Y,BENCH_BACK,SEAT_SLOTS_Z,COL,VGeo,POSTERS,coveCorner,coveNormal,CHIME,INT,STRAP_X,CAB_Z,buildSunPatchGeometry,buildLampPoolGeometry,INTERIOR_GLOW_NIGHT,type V,buildCarGeometry,buildCarBox,buildDoorLeaf,createTrainGlass,CLOSE_RANGE,INTERIOR_GLOW} from './trainCarModel';
+import {RAIL_TOP,WHEEL_R,BOGIE_HALF,HALF_W,DOORS,DOOR_HALF,DOOR_Y0,DOOR_Y1,CAR_FLOOR_Y,BENCH_BACK,SEAT_SLOTS_Z,COL,VGeo,POSTERS,coveCorner,coveNormal,CHIME,INT,STRAP_X,CAB_Z,buildSunPatchGeometry,buildLampPoolGeometry,INTERIOR_GLOW_NIGHT,type V,buildCarGeometry,buildCarBox,buildCarShadowShell,buildDoorLeaf,createTrainGlass,CLOSE_RANGE,INTERIOR_GLOW} from './trainCarModel';
 const LEAN=.012,LEAN_MAX=.035;
 /** Looks 2 (Nov 24 2026): the departure / arrival feel, visual and sound only (the timetable is untouched; every client works it out
  *  from the shared lap time, so all see the same jolt). Pulling out: the couplers' slack takes up, car 0 nudged AMP0 m forward and
@@ -310,10 +310,12 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
  function applyRattle(m:T.Matrix4,r:Rattle,rev:number){const e=rm.identity().elements;e[4]=-r.roll*rev;e[5]=1+(r.dy+(r.heave||0))/RATTLE.href;e[6]=-r.slope*rev;m.multiply(rm);}
  // ---- trains: per train one InstancedMesh (2 cars) with the vehicle material; the far tier swaps in the box geometry
  const detail=LIVERIES.map(lv=>buildCarGeometry(lv)),boxes=LIVERIES.map(buildCarBox),leaf=buildDoorLeaf();
+ // Lighting 2 (Nov 28 2026): every car casts ONE closed shell into the sun's shadow map (trainCarModel buildCarShadowShell), all tiers.
+ const shadowShell=buildCarShadowShell(),shadowKeep:(T.BufferGeometry|null)[]=[];
  // The open (ridden) variant per livery, built the first time someone rides that livery (CPU only; same program, no compile).
  const openGeo:(T.BufferGeometry|null)[]=LIVERIES.map(()=>null),openOf=(lv:number)=>openGeo[lv]??(openGeo[lv]=buildCarGeometry(LIVERIES[lv],true).geometry);
  const trains=Array.from({length:TRAIN_COUNT},(_,i)=>{const look=createVehicleMaterial(),lv=i%LIVERIES.length,mesh=new T.InstancedMesh(detail[lv].geometry,look.material,TRAIN_CARS);
-  mesh.name='train-'+'abc'[i];mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.visible=false;
+  mesh.name='train-'+'abc'[i];mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=true/* the shadow pass draws shadowShell, never the car (shadowPass below) */;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.visible=false;
   look.lamp.set(1,.9,0,0);root.add(mesh);return {mesh,look,lv,far:false,spin:0,tun:0,tw:0,flick:-9,shade:1,dPrev:0,openAt:-9,shutAt:-9};});
  const doorLook=createVehicleMaterial(),DOOR_LEAVES=TRAIN_CARS*DOORS.length*4,doors=new T.InstancedMesh(leaf,doorLook.material,TRAIN_COUNT*DOOR_LEAVES);
  doors.name='train-doors';doors.instanceMatrix.setUsage(T.DynamicDrawUsage);doors.castShadow=false;doors.receiveShadow=false;doors.frustumCulled=false;doors.visible=false;doors.count=0;root.add(doors);
@@ -633,11 +635,14 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
   sched:{trainAt,crossingFor,trainPhase,clock:()=>trainClockSec(),stops:TRAIN_STOPS,crossings:TRAIN_CROSSINGS,trackAt:(s:number)=>trackAt(s,{x:0,z:0,tx:1,tz:0}),bed:(s:number)=>bedAt(L.profile,s),
    /** headless checks (check-train-aaa track / roof parts): the row kind at s (TrackKind), the walk top, deck tests */kind:(s:number)=>L.profile.kind[Math.round(wrapS(s)/TRACK_DS)%TRACK.n],tunnelS:[TUNNEL.west.s,TUNNEL.east.s],walkTop:trainWalkHeight,deckAt:trainDeckAt,swimDeckBlocked,swimBlocked:trainSwimBlocked,heads:bridgeHeads},
   /** For tests and the gfx probe: what is drawn right now. */
+  /** Round the sun's shadow pass (Town wraps renderer.shadowMap.render): on = every train mesh shows the shadow shell, off = its own
+   *  geometry again. The main pass's draw list already holds the car geometry by then, so the picture is unchanged; no extra draw. */
+  shadowPass(on:boolean){for(let i=0;i<TRAIN_COUNT;i++){const m=trains[i].mesh;if(on){shadowKeep[i]=m.geometry;m.geometry=shadowShell;}else if(shadowKeep[i]){m.geometry=shadowKeep[i]!;shadowKeep[i]=null;}}},
   /** Comic shadow skip (lib/graphics/shadowSkip.ts): a train drawn at the near tier and moving (its shadow must not lag a frame). */
   get movingNear(){for(let i=0;i<TRAIN_COUNT;i++)if(trains[i].mesh.visible&&!trains[i].far&&Math.abs(states[i].v)>.3)return true;return false;},
   get drawn(){let cars=0,far=0;for(const t of trains)if(t.mesh.visible){cars+=TRAIN_CARS;if(t.far)far+=TRAIN_CARS;}
    return {cars,far,plates:plates.visible,ridden:api.ridden.reduce((a,b)=>a+b,0),doors:doors.visible?doors.count:0,crossings:crossings.filter(x=>x.mesh.visible).length,boards:boards.meshes.filter(b=>b.mesh.visible).length,wraps:wraps.drawn,wrapArt:wraps.clubArt/* WRAPS */,now:lastNow};},
-  dispose(){sunPatch?.dispose();lampPool?.dispose();nightGlow.dispose();for(const d of detail)d.geometry.dispose();for(const g of openGeo)g?.dispose();plateGeo.dispose();for(const b of boxes)b.dispose();leaf.dispose();for(const t of trains){t.look.material.dispose();t.mesh.dispose();}
+  dispose(){sunPatch?.dispose();lampPool?.dispose();nightGlow.dispose();for(const d of detail)d.geometry.dispose();for(const g of openGeo)g?.dispose();plateGeo.dispose();for(const b of boxes)b.dispose();leaf.dispose();shadowShell.dispose();for(const t of trains){t.look.material.dispose();t.mesh.dispose();}
    doorLook.material.dispose();doors.dispose();glass.dispose();for(const x of crossings){x.mesh.geometry.dispose();x.look.material.dispose();}
    for(const b of boards.meshes)b.mesh.geometry.dispose();boards.mat.dispose();boards.tex.dispose();wraps.dispose()/* WRAPS */;root.removeFromParent();},
  };

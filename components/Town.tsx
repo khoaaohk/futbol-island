@@ -709,6 +709,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>shadowVisibility.dispose());
     const shadowCache=createStaticShadowCache(renderer,scene,sun,!window.matchMedia("(pointer: coarse)").matches);
     disposers.add(()=>shadowCache.dispose());
+    /* Lighting 2 (Nov 28 2026): the train casts one closed shell per car, swapped in only while the sun's shadow map is drawn (trainRunning shadowPass). */{const shadowRender=renderer.shadowMap.render;renderer.shadowMap.render=(lights,sc,cam)=>{const tr=world.trainRun;tr?.shadowPass(true);try{shadowRender.call(renderer.shadowMap,lights,sc,cam);}finally{tr?.shadowPass(false);}};}
     coinHunt.connectCollisions(world.obstacles,world.roofObstacles);
     const ballObstacleGrid=createObstacleGrid(world.obstacles),ballRoofGrid=createObstacleGrid(world.roofObstacles),ballWallGrid=createObstacleGrid(world.walls),playerOcclusion=createOcclusionProbe((x,z,r)=>ballWallGrid.query(x,z,r));
     const footprint=(o:{x:number;z:number;w:number;d:number})=>`${o.x}:${o.z}:${o.w}:${o.d}`;
