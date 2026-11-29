@@ -1,5 +1,6 @@
 'use client';
 import {comicPreview,VENDING_COMIC_STATS} from '@/lib/graphics/vendingComic';
+import {comicPreviewOn,comicCutoutInk} from '@/lib/graphics/comicPreviewLook';
 import {useEffect,useState} from 'react';
 import * as T from 'three';
 import {createPlayer} from '@/lib/graphics/player';
@@ -13,8 +14,10 @@ import {beanLookFor,playerOutfit,MAIN_PLAYER_NUMBER,type CharacterCustomization}
 const previewCostumes=[{id:COIN_REWARD_ID},...CLUB_COSTUMES];
 let cacheKey='',cache:Record<string,string>={};
 /** `comic` (the vending machine under `?look=comic` only): drawn through the look's shading path (vendingComic.comicPreview); cached apart. */
-export function useCostumePreviews(open:boolean,value:CharacterCustomization,comic=false){
- const key=[value.character,value.face,value.body,value.clothing,JSON.stringify(beanLookFor(value)),...(comic?['comic']:[])].join(':');
+/** Default under `?look=comic` (backpack, costume collection; lib/graphics/comicPreviewLook.ts): `'ink'` = that path plus the
+ *  silhouette inked in 2D on each snapshot (no render pass). */
+export function useCostumePreviews(open:boolean,value:CharacterCustomization,comic:boolean|'ink'=comicPreviewOn()?'ink':false){
+ const key=[value.character,value.face,value.body,value.clothing,JSON.stringify(beanLookFor(value)),...(comic?[comic==='ink'?'comic-ink':'comic']:[])].join(':');
  const [result,setResult]=useState<Record<string,string>>({});
  useEffect(()=>{
   if(!open)return;
@@ -47,7 +50,7 @@ export function useCostumePreviews(open:boolean,value:CharacterCustomization,com
      const distance=Math.max(size.y,size.x/camera.aspect)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)))*1.12+size.z*.5;
      camera.position.copy(center).addScaledVector(viewDirection,distance);camera.lookAt(center);
      if(cp){if(cp.render(camera))VENDING_COMIC_STATS.costumes++;}else renderer!.render(scene,camera);
-     snapshots[item.id]=renderer!.domElement.toDataURL('image/png');
+     if(comic==='ink'){const k=comicCutoutInk(renderer!.domElement,320,280,150);snapshots[item.id]=k.toDataURL('image/png');k.width=k.height=1;}else snapshots[item.id]=renderer!.domElement.toDataURL('image/png');
      if(index%3===0||index===previewCostumes.length)setResult({...snapshots});
      if(index<previewCostumes.length)frame=requestAnimationFrame(draw);
      else{cacheKey=key;cache=snapshots;clean();}

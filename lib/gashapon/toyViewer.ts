@@ -29,6 +29,7 @@ import {createToyVoice,type ToyVoice} from './toySound';
 import {kindPlan,KIND_LIVE,TOY_KINDS,type ToyKind,type ToyKindPlan} from './toyKinds';
 import {frameCapSlot} from '../town/frameCap';
 import {tierSettings} from '../graphics/heatTier';
+import {installComicPreviewLook} from '../graphics/comicPreviewLook';
 import type {ToyBehaviour,ToyRig} from './toyKit';
 
 export type ToyTouch={kind:'poke'|'tap';part:string;refs:readonly string[]};
@@ -116,6 +117,11 @@ export function createToyViewer(canvas:HTMLCanvasElement,opts:ToyViewerOpts={}):
  let env:T.WebGLRenderTarget|null=null,pmrem:T.PMREMGenerator|null=null;
  function ensureEnv(){if(env||!real)return;try{pmrem=new T.PMREMGenerator(renderer as T.WebGLRenderer);const room=new RoomEnvironment();env=pmrem.fromScene(room,.04);room.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){m.geometry.dispose();(m.material as T.Material).dispose();}});pmrem.dispose();pmrem=null;}catch{env=null;}}
  const turntable=new T.Group();scene.add(turntable);
+ // `?look=comic` (lib/graphics/comicPreviewLook.ts; null without the switch and for test renderers): the toy is shaded through the
+ // island's band shader and inked (this is the one hero canvas), lit by the look's studio set (the shadow key and the hemisphere are
+ // adopted, the fill and the old rim rest) and stands on a small display stand. The backdrop is CSS (GashaponToyViewer.module.css).
+ const look=real?installComicPreviewLook(renderer as T.WebGLRenderer,scene,{ink:'pass',lights:{hemi:sHemi,key:sKey},plinth:{radius:1,height:.045,y:-.002},height:()=>canvas.clientHeight}):null;
+ if(look){sFill.visible=sRim.visible=false;}
  // Contact shadow: the museum's soft ellipse (one tiny canvas texture).
  let shadowTex:T.Texture;
  try{const sc=document.createElement('canvas');sc.width=sc.height=128;const g=sc.getContext('2d');if(g){const grad=g.createRadialGradient(64,64,0,64,64,64);grad.addColorStop(0,'rgba(36,48,40,.42)');grad.addColorStop(.45,'rgba(36,48,40,.16)');grad.addColorStop(1,'rgba(36,48,40,0)');g.fillStyle=grad;g.fillRect(0,0,128,128);}shadowTex=new T.CanvasTexture(sc);}
@@ -161,11 +167,13 @@ export function createToyViewer(canvas:HTMLCanvasElement,opts:ToyViewerOpts={}):
   baseR=spinR;extentNow=spinR;dims.set(spinR,rig.hd?Math.max(size.y,.92):size.y,0);// HD: a short, wide toy (a bun) is framed like a 1-tall one, never zoomed past the cardcenter.set(0,size.y*.5,0);fitCamera();
   shadow.scale.set(Math.max(size.x,size.z)*1.5+.3,Math.max(size.x,size.z)*1.2+.3,1);
   // HD: the studio, the room reflection, the floor shadow fitted to the toy and its tray.
-  const hd=rig.hd;legacy.visible=!hd;studio.visible=hd;floor.visible=hd;
+  const hd=rig.hd,lit=hd||!!look;legacy.visible=!lit;studio.visible=lit;floor.visible=lit;
   if(renderer.toneMapping!==undefined||real){renderer.toneMapping=hd?T.NeutralToneMapping:T.NoToneMapping;renderer.toneMappingExposure=1;}
-  if(hd){ensureEnv();scene.environment=env?.texture??null;scene.environmentIntensity=.55;const R=Math.max(1.2,spinR+1);floor.scale.setScalar(R*1.6);
-   const cam=sKey.shadow.camera;cam.left=cam.bottom=-R;cam.right=cam.top=R;cam.near=.5;cam.far=10;cam.updateProjectionMatrix();sKey.target.position.set(0,size.y*.4,0);}
-  else scene.environment=null;}
+  if(hd){ensureEnv();scene.environment=env?.texture??null;scene.environmentIntensity=.55;}else scene.environment=null;
+  if(lit){const R=Math.max(1.2,spinR+1);floor.scale.setScalar(R*1.6);
+   // comic: the stand is sized to the toy; the cast shadow and the contact shade stay on its top
+   if(look?.plinth){const S=spinR*1.02+.03;look.plinth.scale.set(S,1,S);floor.scale.setScalar(S);shadow.scale.set(Math.min(shadow.scale.x,S*1.9),Math.min(shadow.scale.y,S*1.9),1);}
+   const cam=sKey.shadow.camera;cam.left=cam.bottom=-R;cam.right=cam.top=R;cam.near=.5;cam.far=10;cam.updateProjectionMatrix();sKey.target.position.set(0,size.y*.4,0);}}
  /** Frame the toy: about half the screen tall, at most ~62 % of the width (so a tall phone never crops it), the card below. */
  const dims=new T.Vector3(.5,1,0);let baseR=.5;
  let insetTop=-1,insetBottom=-1;
@@ -288,7 +296,7 @@ export function createToyViewer(canvas:HTMLCanvasElement,opts:ToyViewerOpts={}):
    canvas.removeEventListener?.('webglcontextlost',onLost);canvas.removeEventListener?.('webglcontextrestored',onRestored);
    voice.dispose();kinds?.dispose();kinds=null;rig?.dispose();rig=null;anim=null;parts.length=0;shadowTex.dispose();shadow.geometry.dispose();(shadow.material as T.Material).dispose();fxGeo.dispose();fxMat.dispose();fx.dispose();
    floor.geometry.dispose();floorMat.dispose();tray.geometry.dispose();trayMat.dispose();sKey.shadow.map?.dispose();sKey.dispose();env?.dispose();env=null;scene.environment=null;
-   scene.clear();renderer.dispose();try{renderer.forceContextLoss?.();}catch{/* already lost */}},
+   look?.dispose();scene.clear();renderer.dispose();try{renderer.forceContextLoss?.();}catch{/* already lost */}},
  };
  void toyId;
  return api;

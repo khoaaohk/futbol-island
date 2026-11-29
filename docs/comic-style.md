@@ -885,3 +885,43 @@ Everything below runs only under the look (`tests/comic-vending.cjs` builds ever
 - **Gashapon** (`gashaponMesh.ts` `comic`): a two-patch highlight on the dome, a small hard highlight on the front capsules, a crank
   with a dark backing ring, hub bolt and counterweight; a small pool at Sunset / Night (`gashaponWorld.ts`). All in the town's
   paint batches (no new draw); the live copy and the arcade room's two machines build from the same pieces.
+
+## Preview views (small 3D canvases): one helper (Nov 29 2026)
+
+The look is switched on per renderer, so every canvas outside the island and the rooms drew the shipped look. The small previews now
+go through ONE helper, `lib/graphics/comicPreviewLook.ts` (`tests/comic-previews.cjs`):
+
+| View | File | How |
+|---|---|---|
+| Character preview (title / creator / wardrobe / position guide) | `components/CharacterPreview.tsx` | `installComicPreviewLook(renderer,scene,{ink:'pass',lights:{hemi,key:sun},plinth})` + the CSS stage (`ComicPreviewStage.module.css`, tone sky / coral in place of the blue / pink fill) |
+| Gashapon toy viewer (in game and `/toy-lab`) | `lib/gashapon/toyViewer.ts`, `GashaponToyViewer.tsx` | the same call (adopts the shadow key + hemisphere, stand sized to the toy) + `.root[data-look=comic]` stage |
+| Shop / backpack pictures | `components/StorePreviews.tsx` | rendered once to an image: `vendingComic.comicPreview` shading + `comicCutoutInk` (2D), live balls get `comicBallOnCell` |
+| Costume pictures | `components/CostumePreviews.tsx` | the same |
+
+- **Switch**: `comicPreviewOn()` = `?look=comic` (all these views live on `/play` or a lab page that already carries the query; nothing
+  is stored). `&previews=0` shows them as before (review pairs). Without the look every preview is unchanged: the helper returns null.
+- **Shading**: the island's chunks (`comicChunks`) and AgX are swapped in around each draw of that renderer, so a bean / kit / ball /
+  toy is shaded by the same program as on the comic island. No grading afterwards. Studio lights: the Day preset, key at
+  `STUDIO.key` (0.9) of the island sun, a rim at 0.3.
+- **Cost**: thumbnails (pictures rendered once) get NO render pass and no target: their ink is drawn in 2D on the snapshot. Only the
+  one hero canvas on screen (`ink:'pass'`) pays for one render target + one full-screen triangle (the island composite with the
+  picture's alpha kept), on frames it draws anyway (both hero views sleep when idle); dropped at heat tier >= 2 / Battery saver.
+  No extra WebGL context anywhere. Ink width = `comicPreviewInkPx(canvas height)`: about 1 % of a 100 px thumbnail, 0.45 % of a 480 px hero.
+- **Review page**: `/preview-lab?view=onboarding|wardrobe|position|grid&look=comic` (dev only); pictures by
+  `scripts/capture-comic-previews.cjs`.
+
+### How to adopt it in the next views
+1. Call `installComicPreviewLook(renderer,scene,opts)` right after the renderer and its lights exist; keep the result; call
+   `look?.dispose()` before `renderer.dispose()`. It returns null with the look off: write no other branch for shading.
+2. `ink:'pass'` only if the view is ONE large perspective canvas. Several canvases at once, or pictures rendered to images: leave
+   the default and ink the snapshot with `comicCutoutInk(canvas,w,h,shownHeight)`.
+3. Pass `lights:{hemi,key}` to keep your own lights' positions and shadows (their colour / strength become the look's), or
+   `lights:false` to keep your lighting entirely (bands still apply to every directional light).
+4. For the stage: make the scene transparent (`scene.background=null`, an `alpha:true` renderer) and add
+   `ComicPreviewStage.module.css` `.stage` to the canvas's host (`data-comic-tone` sky / coral / cream), or `plinth` / `ground` in 3D.
+- **Pop-up book reader** (`PlayerBookScene.tsx`): one perspective canvas: `ink:'pass'`, `lights:false` (the book has its own page
+  light); check the paper pages against the ink's crease threshold first (page edges are close in depth).
+- **Museum ball viewer and 3D exhibits**: the room already runs `installComicRoomLook` on its own renderer; a viewer with its own
+  renderer takes `ink:'pass'` + `plinth`; ball colours stay exact (no grading), as in the Kit Shop.
+- **Fishing view**: perspective, one canvas: `ink:'pass'`, `lights:false`; water / transparent materials are not inked (no depth
+  write), as on the island. The composite is perspective-only: an orthographic view needs `comicRoomLook`'s depth read instead.

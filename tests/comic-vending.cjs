@@ -115,8 +115,8 @@ const a=build(OFF),b=build(ON);
   assert.equal(mat.color.getHexString(),'e63946','item colours are not repainted');
   const L=ON.load('lib/graphics/islandLighting.ts').COMIC_LIGHT_PRESETS.day;assert.equal(cp.hemi.intensity,L.hemi);assert.equal(cp.sun.intensity,L.direct);assert.equal('#'+cp.sun.color.getHexString(),L.sun);
   const sp=read('components/StorePreviews.tsx'),co=read('components/CostumePreviews.tsx'),vmx=read('components/VendingMachine.tsx');
-  assert.match(sp,/const cp=comic\?comicPreview\(r,scene\):null;/);assert.match(sp,/useStorePreviews\(open:boolean,onlyItem\?:string,shelfFraming=false,comic=false\)/,'other panels (backpack, wardrobe) keep the shipped pictures');
-  assert.match(co,/const cp=comic\?comicPreview\(renderer,scene\):null;/);assert.match(co,/useCostumePreviews\(open:boolean,value:CharacterCustomization,comic=false\)/);assert.match(co,/\.\.\.\(comic\?\['comic'\]:\[\]\)/,'comic costume pictures are cached apart');
+  assert.match(sp,/const cp=comic\?comicPreview\(r,scene\):null;/);assert.match(sp,/useStorePreviews\(open:boolean,onlyItem\?:string,shelfFraming=false,comic:boolean\|'ink'=comicPreviewOn\(\)\?'ink':false\)/,'other panels (backpack, wardrobe): the shipped pictures without the look, the preview look under it (Nov 29, tests/comic-previews.cjs)');
+  assert.match(co,/const cp=comic\?comicPreview\(renderer,scene\):null;/);assert.match(co,/useCostumePreviews\(open:boolean,value:CharacterCustomization,comic:boolean\|'ink'=comicPreviewOn\(\)\?'ink':false\)/);assert.match(co,/\.\.\.\(comic\?\[comic==='ink'\?'comic-ink':'comic'\]:\[\]\)/,'comic costume pictures are cached apart');
   assert.match(vmx,/useStorePreviews\(open&&!book&&!gearCache,undefined,true,comicOn\(\)\)/);assert.match(vmx,/useCostumePreviews\(open&&!book,value,comicOn\(\)\)/);}
 }
 // 5. The in-use face: comic CSS is scoped to data-look=comic (set only by comicOn()), and styles every plate / text part.
