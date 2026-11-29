@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicOn} from './comicLook';
 import {DIVE_BALL_CHEST_Y,DIVE_BALL_FIND,DIVE_BALL_R,diveBallFor,type DiveBallLook} from '../town/water/diveBalls';
 import {diveFloor,type DiveSpot} from '../town/water/diveSpots';
 
@@ -23,7 +24,7 @@ export function diveBallPaint(look:DiveBallLook,n:T.Vector3,out:T.Color){
  switch(look){
   case 'leather':{// an old brown leather ball: long panels, dark seams, a laced slot and two lighter patches
    const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z),s=Math.min(Math.abs(ax-ay),Math.abs(ay-az),Math.abs(ax-az));
-   out.copy(C('#8a5a32')).multiplyScalar(.85+.2*hash(Math.round(n.x*6),Math.round(n.y*6),Math.round(n.z*6)));
+   out.copy(C('#8a5a32')).multiplyScalar(comicOn()?.95/* comic look: one flat leather tone, no mottling */:.85+.2*hash(Math.round(n.x*6),Math.round(n.y*6),Math.round(n.z*6)));
    if(s<.05)out.set('#3e2614');if(n.y>.85&&Math.abs(n.x)<.08)out.set(Math.round(n.z*20)%2?'#e8d8b0':'#3e2614');
    if(n.distanceTo(new T.Vector3(.7,.1,.7).normalize())<.25||n.distanceTo(new T.Vector3(-.6,-.5,.62).normalize())<.2)out.set('#b07a48');return out;}
   case 'classic':// black-and-white panels with a faint green tint from the old pitch

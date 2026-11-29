@@ -3,6 +3,8 @@ import {Merge,addDiveArch,addDiveWreck} from './diveWreck';
 import {DIVE_SPOTS,DIVE_SURFACE_Y,diveWreckIslandScale,type DiveSpot} from '../town/water/diveSpots';
 import {diveLayout} from '../town/water/diveLayout';
 import {WATER_Y} from './waterTokens';
+import {comicOn} from './comicLook';
+import * as CR from '../town/comicReef';
 
 /**
  * The stranded wrecks seen from the island (Oct 20 2026; user: "the boat can stick out of the water because it got stranded"). The
@@ -25,7 +27,7 @@ import {WATER_Y} from './waterTokens';
  */
 export const WRECK_TOP={showM:260,keep:2,waterline:.35,band:.45,buoyGap:6} as const;
 
-const weed=new T.Color('#4f6b3a'),barn=new T.Color('#d9d2c4'),c=new T.Color();
+const weed=new T.Color('#4f6b3a'),barn=new T.Color('#d9d2c4'),c=new T.Color(),weedC=CR.comicGreen(weed);
 /** The above-water piece's geometry in island coordinates, or null for a zone without a wreck. */
 export function wreckTopGeometry(spot:DiveSpot){
  if(!spot.theme.wreck)return null;
@@ -38,16 +40,17 @@ export function diveTopGeometry(spot:DiveSpot){
  const S=new Merge();addDiveArch(S,spot,a,null);return cutTop(spot,S);
 }
 function cutTop(spot:DiveSpot,S:Merge){
- const sc=diveWreckIslandScale(spot),cut=DIVE_SURFACE_Y-WRECK_TOP.waterline,P=S.pos,N=S.nor,C=S.col,pos:number[]=[],nor:number[]=[],col:number[]=[];
+ const comic=comicOn(),sc=diveWreckIslandScale(spot),cut=DIVE_SURFACE_Y-WRECK_TOP.waterline,P=S.pos,N=S.nor,C=S.col,pos:number[]=[],nor:number[]=[],col:number[]=[];
  for(let i=0;i<P.length;i+=9){if(Math.max(P[i+1],P[i+4],P[i+7])<cut)continue;
   for(let k=0;k<3;k++){const j=i+k*3,y=P[j+1]-DIVE_SURFACE_Y;
    pos.push(spot.x+P[j]*sc,WATER_Y+y*sc,spot.z+P[j+2]*sc);nor.push(N[j],N[j+1],N[j+2]);
    c.setRGB(C[j],C[j+1],C[j+2]);
-   if(Math.abs(y)<WRECK_TOP.band){const h=Math.sin(P[j]*7.1+P[j+2]*5.3)*.5+.5;c.lerp(h>.55?barn:weed,.55*(1-Math.abs(y)/WRECK_TOP.band));}// the waterline band
+   if(comic)CR.waterlineCell(y,Math.sin(P[j]*7.1+P[j+2]*5.3)*.5+.5,WRECK_TOP.band,weedC,barn,c,c);// comic look: a hard weed / barnacle band, flat paint (comicReef.ts)
+   else if(Math.abs(y)<WRECK_TOP.band){const h=Math.sin(P[j]*7.1+P[j+2]*5.3)*.5+.5;c.lerp(h>.55?barn:weed,.55*(1-Math.abs(y)/WRECK_TOP.band));}// the waterline band
    else if(y>0)c.multiplyScalar(1.1).lerp(barn,.12);// sun-bleached dry wood
    col.push(c.r,c.g,c.b);}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
- g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeBoundingBox();g.computeBoundingSphere();return g;
+ g.setAttribute('color',new T.Float32BufferAttribute(col,3));if(comic)CR.smoothInPlace(g);/* round shading, box edges kept */g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
 
 export function createDiveWreckTops(scene:T.Object3D,spots:readonly DiveSpot[]=DIVE_SPOTS){

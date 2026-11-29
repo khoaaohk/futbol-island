@@ -449,9 +449,12 @@ function paint(g:T.BufferGeometry,base:T.Color,tip:T.Color,sway:number,twoSided=
   const d=new T.BufferGeometry();d.setAttribute('position',new T.BufferAttribute(out,3));geo.dispose();geo=d;}
  geo.computeBoundingBox();const bb=geo.boundingBox!,h=Math.max(.001,bb.max.y-bb.min.y),p=geo.getAttribute('position'),n=p.count;
  const col=new Float32Array(n*3),sw=new Float32Array(n),c=new T.Color();let f=1;
- for(let i=0;i<n;i++){if(i%3===0)f=jit?1+jit*(jr()*2-1):1;const k=T.MathUtils.clamp((p.getY(i)-bb.min.y)/h,0,1);c.copy(base).lerp(tip,k).multiplyScalar(f);col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;sw[i]=sway*k;}
+ // comic look (Nov 29 2026): the props still drawn here (pebbles, shells, piles, the signature props) take three flat painted tones and
+ // round shading (comicReef.ts propTones / smoothInPlace); the facet stream `jr` is still drawn, so every kit piece after keeps its shape
+ const tone=comicOn()&&!ship?CR.propTones(base,tip):null;
+ for(let i=0;i<n;i++){if(i%3===0)f=jit?1+jit*(jr()*2-1):1;const k=T.MathUtils.clamp((p.getY(i)-bb.min.y)/h,0,1);if(tone)tone(c,k);else c.copy(base).lerp(tip,k).multiplyScalar(f);col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;sw[i]=sway*k;}
  geo.setAttribute('color',new T.BufferAttribute(col,3));geo.setAttribute('aSway',new T.BufferAttribute(sw,1));
- if(!geo.getAttribute('normal'))geo.computeVertexNormals();return geo;
+ if(!geo.getAttribute('normal'))geo.computeVertexNormals();if(tone)CR.smoothInPlace(geo);return geo;
 }
 const M4=new T.Matrix4(),Q=new T.Quaternion(),E=new T.Euler(),V=new T.Vector3(),S=new T.Vector3(),AX=new T.Vector3(0,0,1),AY=new T.Vector3(0,1,0);
 const put=(g:T.BufferGeometry,x:number,y:number,z:number,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>g.applyMatrix4(M4.compose(V.set(x,y,z),Q.setFromEuler(E.set(rx,ry,rz)),S.set(sx,sy,sz)));
