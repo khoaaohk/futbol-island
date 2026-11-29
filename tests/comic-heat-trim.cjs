@@ -40,6 +40,6 @@ assert(/get boreDepth\(\)/.test(read('lib/town/trainWorld.ts')),'trainWorld.ts b
  assert(/comicTrim\('cache'\)\?createScrollingShadowCache\([^]*?:createStaticShadowCache\(/.test(town),'Town: scrolling cache only behind comicTrim(\'cache\')');
  assert(/comicTrim\('farcast'\)\?FAR_PEOPLE_SHADOW:Infinity/.test(town),'Town: far people cut only behind comicTrim(\'farcast\')');
  assert(!/setDrawRange|\.material\.visible\s*=/.test(cache),'the cache must not touch shared geometry / material state');
- assert(/finally\{renderer\.clear=clear;for\(const o of muted\)o\.castShadow=true;/.test(cache),'cache restores clear and castShadow in finally');
+ assert(/finally\{restoreMesh\.visible=false;for\(const o of muted\)o\.castShadow=true;/.test(cache),'cache hides its restore quad and restores castShadow in finally');
  assert(/viewGated=true/.test(read('lib/graphics/viewGate.ts')),'viewGate must tag the statics it hides (the cache draws them into a rebuild)');}
 console.log('comic-heat-trim: ok ('+hooks.length+' bean shadow hook(s) sync only; far-people cut and shadow cache wiring)');

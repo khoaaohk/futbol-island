@@ -5,7 +5,7 @@ import * as T from 'three';
  *
  * The sun never moves within a time of day and the scenery never moves, so the static casters' depth is drawn ONCE into a cache map
  * that is the sun's shadow box PLUS `PAD` texels on every side. Each frame the sun's real map starts as a texel-exact copy of the
- * cache's sub-rectangle under this frame's box (colour = packed depth AND the depth buffer, so the people, the player, balls,
+ * cache's sub-rectangle (one full-map draw, see restoreFrom) under this frame's box (colour = packed depth AND the depth buffer, so the people, the player, balls,
  * vehicles and the train are then depth-tested against the scenery exactly as in a full draw) and only the dynamic casters are drawn.
  *
  * Why the copy is exact: `islandShadows.ts` snaps the box centre to whole texels on a grid anchored at the light-space origin and
@@ -22,7 +22,7 @@ import * as T from 'three';
  * Statics hidden for this one render by the view gate (`userData.viewGated`) are drawn into a rebuild, so a camera turn needs none.
  */
 export const SHADOW_CACHE_PAD=.25;// of the map size, each side (1024 map: 256 texels, ~25-30 m of walking at the phone's box)
-const DEPTH_MARGIN=16,STATIC_LAYER=29;
+const DEPTH_MARGIN=40,STATIC_LAYER=29;
 export type ScrollingShadowCacheHooks={/** Around a rebuild: culling that follows the view must be off (the cache outlives the view). */build?(on:boolean):void};
 type Key={n:number;l:number;r:number;t:number;b:number;dx:number;dy:number;dz:number;sig:number};
 const defaultShadowHook=T.Object3D.prototype.onBeforeShadow;
@@ -32,7 +32,6 @@ export function staticShadowCaster(o:T.Object3D):o is T.Mesh{
   (m.onBeforeShadow===defaultShadowHook||m.userData.shadowCount!==undefined);
 }
 export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.DirectionalLight,hooks:ScrollingShadowCacheHooks={}){
- const gl=renderer.getContext() as WebGL2RenderingContext;
  const original=renderer.shadowMap.render;
  // The island is built in slices: the static list is re-read whenever the scene's top level changes (then the cache rebuilds).
  let statics:T.Mesh[]=[],proxies:T.Object3D[]=[],childCount=-1;
@@ -46,17 +45,23 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
  let cacheX=0,cacheY=0,depthNear=0,depthFar=0,pad=0,appBias:number|null=null,lastBias=NaN;
  const dir=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),basis=new T.Matrix4(),yUp=new T.Vector3(0,1,0);
  const invalidate=()=>{force=true;};renderer.domElement.addEventListener('webglcontextrestored',invalidate);
- const framebuffer=(target:T.WebGLRenderTarget)=>{renderer.initRenderTarget(target);return (renderer.properties.get(target) as {__webglFramebuffer:WebGLFramebuffer}).__webglFramebuffer;};
  const muted:T.Mesh[]=[],shown:T.Mesh[]=[];
  const reason=(r:string)=>{stats.reasons[r]=(stats.reasons[r]??0)+1;};
  /** The scenery's visible / casting set as one number (a region, lesson or bore hide changes it; the view gate does not). */
  function signature(){let h=0;for(let i=0;i<statics.length;i++){const o=statics[i];if(o.castShadow&&(o.visible||o.userData.viewGated===true)&&(o.material as T.Material).visible)h=(h*31+i+1)|0;}return h;}
- function restoreFrom(map:T.WebGLRenderTarget,x:number,y:number){
-  const n=map.width,source=framebuffer(cache!),destination=framebuffer(map);
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,source);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,destination);
-  gl.blitFramebuffer(x,y,x+n,y+n,0,0,n,n,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,destination);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,destination);// three's bound target
- }
+ // The restore is ONE full-map draw inside the shadow pass itself: a full-screen quad that three draws as a shadow caster (only
+ // during a cached pass; its depth material copies the cache texel under each map texel with texelFetch, no filtering, and writes
+ // the same depth through gl_FragDepth). Depth test LESS-EQUAL against the cleared map, so it is order-free: wherever a person or a
+ // ball is nearer the sun it stays, wherever the scenery is nearer the scenery wins: the min of both, exactly a full draw.
+ // A framebuffer blit (the first version) cost +0.3-0.5 ms a frame on ANGLE / Metal (an extra pass; the depth blit is a draw of its
+ // own; tile GPUs pay a load / store per pass): the Sep 14 2026 cache note measured the same (10.2 vs 7.5 ms).
+ const restoreMaterial=new T.ShaderMaterial({uniforms:{uCache:{value:null},uOffset:{value:new T.Vector2()}},depthTest:true,depthWrite:true,depthFunc:T.LessEqualDepth,blending:T.NoBlending,side:T.DoubleSide,
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'#include <packing>\nuniform highp sampler2D uCache;uniform vec2 uOffset;void main(){vec4 c=texelFetch(uCache,ivec2(gl_FragCoord.xy+uOffset),0);gl_FragColor=c;gl_FragDepth=unpackRGBAToDepth(c);}'});
+ const restoreGeometry=new T.PlaneGeometry(2,2),restoreMesh=new T.Mesh(restoreGeometry,new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false,depthWrite:false}));
+ restoreMesh.name='shadow-cache-restore';restoreMesh.customDepthMaterial=restoreMaterial;restoreMesh.frustumCulled=false;restoreMesh.castShadow=true;restoreMesh.receiveShadow=false;
+ restoreMesh.visible=false;restoreMesh.matrixAutoUpdate=false;scene.add(restoreMesh);
+ function restoreAt(x:number,y:number){restoreMaterial.uniforms.uCache.value=cache!.texture;(restoreMaterial.uniforms.uOffset.value as T.Vector2).set(x,y);restoreMesh.visible=true;}
  function build(sm:T.WebGLShadowMap,lights:T.Light[],world:T.Scene,camera:T.Camera,map:T.WebGLRenderTarget,lightDepth:number){
   const t0=performance.now(),shadow=sun.shadow,cam=shadow.camera,n=map.width;pad=Math.round(n*SHADOW_CACHE_PAD);const w=n+2*pad;
   if(!cache||cache.width!==w){cache?.dispose();cache=new T.WebGLRenderTarget(w,w,{minFilter:T.NearestFilter,magFilter:T.NearestFilter});cache.texture.name='sun.shadowCache';}
@@ -79,7 +84,7 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
   // A frame that reuses the map (islandHeat / shadowSkip every-2nd cadence, stadium feed, shore water): three returns at once.
   if(!sm.enabled||(!sm.autoUpdate&&!sm.needsUpdate)||!lights.includes(sun)||(!shadow.autoUpdate&&!shadow.needsUpdate))return original.call(this,lights,world,camera);// (no sun: the ink composite's quad scene)
   if(appBias!==null&&shadow.bias===lastBias){shadow.bias=appBias;}appBias=null;lastBias=NaN;// the app's bias for anything but a cached draw
-  if(!running||world!==scene||lights.length!==1||lights[0]!==sun||!map||map.width!==map.height||map.width!==shadow.mapSize.x||typeof gl.blitFramebuffer!=='function'||sm.type!==T.PCFSoftShadowMap){
+  if(!running||world!==scene||lights.length!==1||lights[0]!==sun||!map||map.width!==map.height||map.width!==shadow.mapSize.x||!renderer.capabilities.isWebGL2||sm.type!==T.PCFSoftShadowMap){
    stats.fallbacks++;stats.fallbackWhy=!running?'off':world!==scene?'scene':lights.length!==1||lights[0]!==sun?'lights:'+lights.length:!map?'nomap':'other';
    force=true;return original.call(this,lights,world,camera);}
   if(scene.children.length!==childCount)rescan();
@@ -102,19 +107,18 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
   return draw(this,lights,world,camera,map,lightDepth,pad+ix,pad+iy);
  };
  function draw(sm:T.WebGLShadowMap,lights:T.Light[],world:T.Scene,camera:T.Camera,map:T.WebGLRenderTarget,lightDepth:number,x:number,y:number){
-  const shadow=sun.shadow,cam=shadow.camera,near=cam.near,far=cam.far,clear=renderer.clear;stats.offset[0]=x-pad;stats.offset[1]=y-pad;
+  const shadow=sun.shadow,cam=shadow.camera,near=cam.near,far=cam.far;stats.offset[0]=x-pad;stats.offset[1]=y-pad;
   cam.near=depthNear-lightDepth;cam.far=depthFar-lightDepth;cam.updateProjectionMatrix();// the cache's absolute depth range (covers the fit's)
   // shadow.bias is in depth-range units: re-scaled so it stays the same in metres (the receivers read it after this pass; the next
   // frame starts from the app's own value again).
   if(appBias===null||shadow.bias!==lastBias)appBias=shadow.bias;lastBias=shadow.bias=appBias*(far-near)/(depthFar-depthNear);
   for(const o of statics)if(o.castShadow){o.castShadow=false;muted.push(o);}
-  renderer.clear=function(this:T.WebGLRenderer,color?:boolean,depth?:boolean,stencil?:boolean){
-   if(renderer.getRenderTarget()===map&&color!==false&&depth!==false){restoreFrom(map,x,y);return;}clear.call(renderer,color,depth,stencil);};
+  restoreAt(x,y);
   try{original.call(sm,lights,world,camera);stats.hits++;}
-  finally{renderer.clear=clear;for(const o of muted)o.castShadow=true;muted.length=0;cam.near=near;cam.far=far;cam.updateProjectionMatrix();}
+  finally{restoreMesh.visible=false;for(const o of muted)o.castShadow=true;muted.length=0;cam.near=near;cam.far=far;cam.updateProjectionMatrix();}
  }
  return {stats,invalidate,
   get statics(){return statics.length;},
   setEnabled(value:boolean){running=value;force=true;},
-  dispose(){renderer.shadowMap.render=original;if(appBias!==null&&sun.shadow.bias===lastBias)sun.shadow.bias=appBias;cache?.dispose();cache=null;for(const o of [...statics,...proxies])o.layers.disable(STATIC_LAYER);renderer.domElement.removeEventListener('webglcontextrestored',invalidate);}};
+  dispose(){renderer.shadowMap.render=original;restoreMesh.removeFromParent();restoreMaterial.dispose();restoreGeometry.dispose();(restoreMesh.material as T.Material).dispose();if(appBias!==null&&sun.shadow.bias===lastBias)sun.shadow.bias=appBias;cache?.dispose();cache=null;for(const o of [...statics,...proxies])o.layers.disable(STATIC_LAYER);renderer.domElement.removeEventListener('webglcontextrestored',invalidate);}};
 }
