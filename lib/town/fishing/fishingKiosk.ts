@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFishing,COMIC_KIOSK_PALETTES} from '../../graphics/comicFishing';
 
 /**
  * Fishing post stalls: a kit of seven stall types (Nov 10 2026, owner: "all of them are the same. give them variety in shape and
@@ -127,7 +128,7 @@ export function kioskPlan(v:KioskVariant):KioskPart[]{
  const box=(c:string,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0)=>add('box',c,mat(x,y,z,rx,ry,rz,w,h,d));
  /** A cylinder / cone of radius r and height h centred at (x, y, z). */
  const cyl=(k:Prim,c:string,x:number,y:number,z:number,r:number,h:number,rx=0,ry=0,rz=0)=>add(k,c,mat(x,y,z,rx,ry,rz,r,h,r));
- const P=PALETTES[v.type][v.palette],emblem=EMBLEM[v.emblem],board=BOARD[v.board];
+ const P=(comicFishing()?COMIC_KIOSK_PALETTES[v.type]?.[v.palette]:null)??PALETTES[v.type][v.palette],emblem=EMBLEM[v.emblem],board=BOARD[v.board];
  const fish=(x:number,y:number,z:number,ry:number,col:string,s=1)=>{add('ico',col,mat(x,y,z,0,ry,0,.11*s,.045*s,.04*s));add('cone3',col,mat(x+Math.cos(ry)*.13*s,y,z-Math.sin(ry)*.13*s,0,ry,-Math.PI/2,.05*s,.08*s,.02*s));};
  /** The shared cue: the cream fish sign (teal rim, fish emblem with tail and eye), facing +z, centred at (x, y, z). */
  const sign=(x:number,y:number,z:number,s=1)=>{tag='sign';
