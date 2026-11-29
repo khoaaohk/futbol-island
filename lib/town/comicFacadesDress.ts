@@ -10,6 +10,7 @@
 // before. On Bakery Row the roof ramp run (rideRamps.ts planRoofRamps: BAKERY -> RUA DO SOL -> FISH MARKET -> the cannon) crosses
 // the FRONT half of each roof: every mass and solid roof piece stays behind z = -0.4 (`lane`), tests/comic-facades.cjs.
 import * as T from 'three';
+import {HI_SHAPES,facadeParts} from '../graphics/comicHighlight';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {COMIC_PAINT,seedAt,type Kit} from './comicProps';
 import {comicFacade,facadePaint,Fac,windowPiece,awning,downpipe,vent,standOff,STANDOFF,PANE_SOURCE,PANE_NIGHT,type Side,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
@@ -208,7 +209,9 @@ export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:nu
  const paneN=place(B.paneN,o.x,0,o.z);if(paneN){paneN.userData.skipRoofObstacle=true;t.lit(paneN,PANE_NIGHT,true);}
  // extra storeys and solid roof furniture: NOT skipped, so world.ts's roof scan makes each a roof obstacle (landable on its level top)
  const masses=B.masses.map(m=>{place(m.kit,o.x+(m.x0+m.x1)/2,m.y0,o.z+(m.z0+m.z1)/2);return {x:o.x+(m.x0+m.x1)/2,z:o.z+(m.z0+m.z1)/2,w:m.x1-m.x0,d:m.z1-m.z0,floor:lift+m.y0,top:lift+m.top,kind:m.kind,...(m.roof?{roof:{...m.roof,eave:lift+m.roof.eave}}:{})};});
- const r={label:def.label,slot,tris:B.tris,masses,signs:B.signs.length,spots:B.spots.length};deferred.push({anchor,ox:o.x,oz:o.z,lift,fine,near:[o.x,lift+o.h*.5,o.z+o.d/2],signs:B.signs,spots:B.spots,rec:r});return r;}
+ const r={label:def.label,slot,tris:B.tris,masses,signs:B.signs.length,spots:B.spots.length};deferred.push({anchor,ox:o.x,oz:o.z,lift,fine,near:[o.x,lift+o.h*.5,o.z+o.d/2],signs:B.signs,spots:B.spots,rec:r});
+ // the hover highlight's silhouette (comicHighlight.ts, asked for on the first hover): read after finishComicFacades moved the district
+ HI_SHAPES.set(def.label,()=>facadeParts({x:anchor.position.x,y:anchor.position.y,z:anchor.position.z,w:o.w,d:o.d,h:o.h,radius:o.radius},r.masses));return r;}
 // ------------------------------------------------------------------------------------------------------- small buildings (coverage)
 // Separate-code small buildings that had a box body and loose roof slabs (the lighthouse keeper's hut, the six Coral Cay homes, the
 // Summit kiosk...): the full kit on their own footprint, turned to face their door (yaw in quarter turns), standing on their own floor

@@ -56,7 +56,7 @@ import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,setWaterDetail,setSu
 import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS} from '@/lib/town/npcThoughts';import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
 import {applyLambertScenery,sharpenSceneTextures} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {lowChaseBegin,lowChaseEnd,comicTimeOverride,comicDepthSoft,comicMotionUpdate} from '@/lib/graphics/comicLook';
+import {comicOn,lowChaseBegin,lowChaseEnd,comicTimeOverride,comicDepthSoft,comicMotionUpdate} from '@/lib/graphics/comicLook';
 import {emitIslandFrame} from '@/lib/town/islandFrames';
 import {findWallJuggleTarget} from '@/lib/town/wallJuggleTarget';
 import {assistedShotYaw} from '@/lib/town/shotAssist';
@@ -729,13 +729,13 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     setMapFootprints({roads:world.roads,buildings:world.buildings});
     const liveKnockout=createLiveKnockout(scene);
     disposers.add(()=>liveKnockout.dispose());
-    const player=createPlayer('you','home',true,true);player.setShirtNumber(DEFAULT_PLAYER_NUMBER);player.setBeanLook(beanLookFor(customizationRef.current),playerOutfit(customizationRef.current));player.setProfile(profileFor('you',0));player.setDribbleFeel?.(true);scene.add(player.root);player.root.scale.setScalar(1.12);player.root.name='main-character';player.root.rotation.y=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));const characterGlow=createCharacterGlow(player.root);
+    const player=createPlayer('you','home',true,true);player.setShirtNumber(DEFAULT_PLAYER_NUMBER);player.setBeanLook(beanLookFor(customizationRef.current),playerOutfit(customizationRef.current));player.setProfile(profileFor('you',0));player.setDribbleFeel?.(true);scene.add(player.root);player.root.scale.setScalar(1.12);player.root.name='main-character';player.root.rotation.y=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));const characterGlow=createCharacterGlow(player.root,{comic:comicOn()});
     disposers.add(()=>{characterGlow.dispose();player.dispose();});
     const characterRay=new T.Raycaster();let hoverPoint:T.Vector2|null=null,characterHovered=false;
     const ferryGlow=createBuildingGlow(world.ferry,8.3,17.3,4.8,'ferry');
     disposers.add(()=>ferryGlow.dispose());
     // Lane 2: the ferry's lock (and its sparkles) leave once all four paths graduate; one visibility write per change, no loop.
-    const showFerryLock=()=>{const locked=!ferryUnlocked(readGraduations());for(const name of ['matchday-ferry-locked','ferry-lock-particles']){const lock=world.ferry.getObjectByName(name);if(lock&&lock.visible!==locked){lock.visible=locked;wakeLoopRef.current?.();}}};
+    let ferryLocked=false;const showFerryLock=()=>{const locked=!ferryUnlocked(readGraduations());ferryLocked=locked;for(const name of ['matchday-ferry-locked','ferry-lock-particles']){const lock=world.ferry.getObjectByName(name);if(lock&&lock.visible!==locked){lock.visible=locked;wakeLoopRef.current?.();}}};
     showFerryLock();window.addEventListener(GRADUATIONS_CHANGED,showFerryLock);
     disposers.add(()=>window.removeEventListener(GRADUATIONS_CHANGED,showFerryLock));
     let ferryWasHovered=false;
@@ -2298,7 +2298,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const buildingTargets=[{index:0,kind:'arcade',x:103,z:-53,active:overArcade||nearArcade||flightNear(world.arcadeBounds)},{index:1,kind:'coaches',x:161,z:-37,active:overCoaches||nearCoaches||flightNear(world.coachesBounds)},{index:2,kind:'museum',x:168,z:186,active:overMuseum||nearMuseum||flightNear(world.museumBounds)},{index:3,kind:'konbini',x:KONBINI_BUILDINGS.main.x,z:KONBINI_BUILDINGS.main.z,active:overKonbiniMain||nearKonbiniMain||flightNear(konbiniBounds.main)},{index:4,kind:'caykonbini',x:KONBINI_BUILDINGS.cay.x,z:KONBINI_BUILDINGS.cay.z,active:overKonbiniCay||nearKonbiniCay||flightNear(konbiniBounds.cay)},{index:5,kind:'museum',x:168,z:186,active:overMuseum||nearMuseum||flightNear(world.museumBounds)||flightNear(world.museumWingBounds)},{index:6,kind:'shop',x:KIT_SHOP.x,z:KIT_SHOP.z,active:overShop||nearShop||flightNear(shopBounds)}];
       const singleBuilding=coarse||viewportW<=600;
       const highlightedBuilding=singleBuilding?buildingTargets.filter(b=>b.active).sort((a,b)=>Math.hypot(location.x-a.x,location.z-a.z)-Math.hypot(location.x-b.x,location.z-b.z))[0]?.kind:undefined;
-      for(const b of buildingTargets)buildingEffects[b.index].glow.update(b.active&&(!singleBuilding||b.kind===highlightedBuilding),dt,reduced||singleBuilding&&b.kind!==highlightedBuilding);
+      const overOf=[overArcade,overCoaches,overMuseum,overKonbiniMain,overKonbiniCay,overMuseum,overShop];// comic highlight state (the shipped glow ignores it): pointed at = hover, in reach / from the air = enter
+      for(const b of buildingTargets)buildingEffects[b.index].glow.update(b.active&&(!singleBuilding||b.kind===highlightedBuilding),dt,reduced||singleBuilding&&b.kind!==highlightedBuilding,overOf[b.index]?'hover':'enter');
 
       let hoveredNpc=hoverPoint&&canEnter&&!hovering?(islandNpcs.pick(characterRay)??coachPractice.pick(characterRay)??volleyballGame.pick(characterRay)):null;
       if(!hoveredNpc&&hoverPoint&&canEnter&&!hovering&&hoveredNpcId){const last=islandNpcs.entries.find(e=>e.id===hoveredNpcId)??coachPractice.entries.find(e=>e.id===hoveredNpcId)??volleyballGame.entries.find(e=>e.id===hoveredNpcId);if(last&&!ballReactions.get('npc:'+last.id)){const center=new T.Vector3(last.position.x,last.position.y+1,last.position.z);if(characterRay.ray.distanceToPoint(center)<1.1&&characterRay.ray.origin.distanceTo(center)<90)hoveredNpc=last.definition;}}
@@ -2636,7 +2637,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       sun.position.set(sun.target.position.x+SUN_OFFSET[0],sun.target.position.y+SUN_OFFSET[1],sun.target.position.z+SUN_OFFSET[2]);}
       // (else: the box follows the view in islandShadowFit.update just before the render, after every camera writer: see there)
       const inspectEnabled=active&&!fieldSession.current&&!lessonRef.current&&!quizView.blocksSelection()&&!liveJoin.joined;
-      let ferryHovered=false;if(inspectEnabled&&hoverPoint){characterRay.setFromCamera(hoverPoint,camera);ferryHovered=pointsAtFerry();}world.setFerryLockHovered(ferryHovered);ferryGlow.update(ferryHovered,dt,reduced);if(ferryHovered&&!ferryWasHovered)sound.sceneHover(rideRef.current==='jetpack');ferryWasHovered=ferryHovered;if(ferryHovered)renderer.domElement.style.cursor='pointer';
+      let ferryHovered=false;if(inspectEnabled&&hoverPoint){characterRay.setFromCamera(hoverPoint,camera);ferryHovered=pointsAtFerry();}world.setFerryLockHovered(ferryHovered);ferryGlow.update(ferryHovered,dt,reduced,ferryLocked?'locked':'hover');if(ferryHovered&&!ferryWasHovered)sound.sceneHover(rideRef.current==='jetpack');ferryWasHovered=ferryHovered;if(ferryHovered)renderer.domElement.style.cursor='pointer';
       livePlayerHover=inspectEnabled&&hoverPoint?games.pickPlayer(hoverPoint,camera,fullWidth,fullHeight,learning):null;
       games.setHoverPaused(positionSelectionRef.current?.format??livePlayerHover?.format??null);
       livePlayerGlow.update(livePlayerHover?{id:livePlayerHover.format+':'+livePlayerHover.id,x:livePlayerHover.x,y:livePlayerHover.y,z:livePlayerHover.z}:null,dt,reduced);
