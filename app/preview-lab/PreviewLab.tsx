@@ -5,15 +5,16 @@
  * `?view=` onboarding (title / creator: the welcome step) · wardrobe (Make it yours: Look, Backpack, the rides tab) · position
  * (the position guide) · grid (every shop picture and every costume picture at thumbnail size). `&sex=female` starts as the girl.
  */
+import {retryImport} from '@/lib/retryImport';
 import dynamic from 'next/dynamic';
 import {useEffect,useState} from 'react';
 import {DEFAULT_CUSTOMIZATION,type CharacterCustomization} from '@/lib/town/customization';
 import {STORE_ITEMS} from '@/lib/town/store';
 import {useStorePreviews,StorePreview} from '@/components/StorePreviews';
 import {useCostumePreviews} from '@/components/CostumePreviews';
-const Onboarding=dynamic(()=>import('@/components/IslandOnboarding'),{ssr:false});
-const Customizer=dynamic(()=>import('@/components/CharacterCustomizer'),{ssr:false});
-const Guide=dynamic(()=>import('@/components/PositionGuide'),{ssr:false});
+const Onboarding=dynamic(()=>retryImport(()=>import('@/components/IslandOnboarding')),{ssr:false});
+const Customizer=dynamic(()=>retryImport(()=>import('@/components/CharacterCustomizer')),{ssr:false});
+const Guide=dynamic(()=>retryImport(()=>import('@/components/PositionGuide')),{ssr:false});
 function Grid({value}:{value:CharacterCustomization}){
  const gear=useStorePreviews(true,undefined,true),costumes=useCostumePreviews(true,value);
  const cell={width:112,height:96,display:'grid',placeItems:'center',background:'#fff6e2',borderRadius:14} as const,img={maxWidth:'100%',maxHeight:'100%',objectFit:'contain'} as const;
