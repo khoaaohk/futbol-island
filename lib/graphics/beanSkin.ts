@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicTrim,PEOPLE_SHADOW_FAR} from './comicHeatTrim';
 import {LUMBAR_HEIGHT,CHEST_HEIGHT} from './spineSurface';
 import {shirtDigitAtlas,shirtInk,SHIRT_NUMBER_COVER_GLSL,BEAN_NUMBER_U,BEAN_DIGIT_HEIGHT,BEAN_NAME_U,BEAN_NAME_W,BEAN_NAME_H,BEAN_NAME_CAP} from './shirtNumbers';
 import {styleIndexRange} from './playerBatch';
@@ -1027,6 +1028,7 @@ const _inv=new T.Matrix4(),_m=new T.Matrix4(),_v=new T.Vector3(),_w=new T.Vector
  * Builds the bean skin on a rig's joints (hidden classic meshes stay in place for the classic fallback).
  * The skin's four meshes are added now, so playerBatch's cached part list includes them.
  */
+let peopleTrimOn:boolean|null=null;const peopleTrim=()=>peopleTrimOn??=comicTrim('people');
 export function createBeanSkin(j:BeanJoints,id:string,team:string,articulatedHands:boolean):BeanSkin{
  const geos=beanGeometries(),data=new Float32Array(BD.size*4),handle=beanRowHandle(data);
  const materials:(BeanMaterial|BeanDepthMaterial)[]=[];
@@ -1035,6 +1037,12 @@ export function createBeanSkin(j:BeanJoints,id:string,team:string,articulatedHan
   const mesh=new T.Mesh(geo,mat);mesh.name='bean-'+kind;mesh.customDepthMaterial=depth;mesh.castShadow=kind!=='hair';if(kind==='hair')mesh.userData.batchShadow=false;mesh.receiveShadow=true;
   mesh.userData.playerId=id;mesh.userData.beanData={array:data,width,staticWidth:BD.lumbar};mesh.userData.beanPart=kind;
   mesh.onBeforeRender=renderer=>syncFor(renderer);mesh.onBeforeShadow=renderer=>syncFor(renderer);
+  // Heat trim 2 (Nov 29, comicHeatTrim.ts, comic look only): a person further than PEOPLE_SHADOW_FAR m from the camera is left out of the
+  // shadow pass (their shadow is a few pixels there; people were 10-30 % of the comic frame). Near people are untouched.
+  if(peopleTrim()){let cut=false,s0=0,c0=Infinity;const e=mesh.matrixWorld.elements;
+   mesh.onBeforeShadow=(renderer,_o,camera)=>{syncFor(renderer);const c=camera.matrixWorld.elements,dx=c[12]-e[12],dy=c[13]-e[13],dz=c[14]-e[14];
+    if(dx*dx+dy*dy+dz*dz>PEOPLE_SHADOW_FAR*PEOPLE_SHADOW_FAR){s0=geo.drawRange.start;c0=geo.drawRange.count;geo.setDrawRange(0,0);cut=true;}};
+   mesh.onAfterShadow=()=>{if(cut){geo.setDrawRange(s0,c0);cut=false;}};}
   parent.add(mesh);mesh.updateMatrix();mesh.matrixAutoUpdate=false;return mesh;
  };
  const body=make('body',geos.body,j.torso,BEAN_STATIC_WIDTH),limbs=make('limbs',geos.limbs,j.root,BD.size);

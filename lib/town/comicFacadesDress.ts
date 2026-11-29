@@ -196,6 +196,7 @@ export type FacadePlaced={label:string;slot:number;tris:ReturnType<typeof comicF
 // spots, the near-detail anchor, the stats) is resolved in finishComicFacades from where the building's shell mesh ended up.
 type Deferred={anchor:T.Mesh;ox:number;oz:number;lift:number;fine:T.Mesh|null;near:[number,number,number];signs:FacadeSign[];spots:ReturnType<typeof comicFacade>['spots'];/** none: a wall dress (placeComicWalls), not a building of the kit */rec:FacadePlaced|null};
 const deferred:Deferred[]=[];
+// Heat trim 1 (Nov 29, comicHeatTrim.ts): lit windows and panes sit flush in the wall (userData.comicFlush): world.ts keeps them out of the shadow pass in the comic look (their shadow is under one shadow-map texel).
 /** Build one building's facade at its shell (world.ts house(), comic look). The caller records the footprint, collider and height. */
 export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:number;z:number;w:number;d:number;h:number;radius:number}):FacadePlaced{
  const B=comicFacade(def,{w:o.w,d:o.d,h:o.h,radius:o.radius,seed:seedAt(o.x,o.z),slot});let lift=0,anchor=null as unknown as T.Mesh;
@@ -204,12 +205,12 @@ export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:nu
  const mid=place(B.mid,o.x,0,o.z);if(mid)mid.userData.skipRoofObstacle=true;
  // near-only detail: world.ts's batch keeps `lampNear` pieces in a tail range drawn within LAMP_LOD.near m of this point
  const fine=place(B.fine,o.x,0,o.z);if(fine)fine.userData.skipRoofObstacle=true;
- const lit=place(B.lit,o.x,0,o.z);if(lit){lit.userData.skipRoofObstacle=true;t.lit(lit,1+DUSK_LIT,true);}
+ const lit=place(B.lit,o.x,0,o.z);if(lit){lit.userData.skipRoofObstacle=true;lit.userData.comicFlush=true;t.lit(lit,1+DUSK_LIT,true);}
  // window panes: the lit share goes into the shipped window paint (same glow as the old buildings by time of day); its tint cancels
  // the source colour back to the painted glass. The night-only share: plain paint with the warm night glow (no dusk flag).
  if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}
-  const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;}
- const paneN=place(B.paneN,o.x,0,o.z);if(paneN){paneN.userData.skipRoofObstacle=true;t.lit(paneN,PANE_NIGHT,true);}
+  const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;m.userData.comicFlush=true;}
+ const paneN=place(B.paneN,o.x,0,o.z);if(paneN){paneN.userData.skipRoofObstacle=true;paneN.userData.comicFlush=true;t.lit(paneN,PANE_NIGHT,true);}
  // extra storeys and solid roof furniture: NOT skipped, so world.ts's roof scan makes each a roof obstacle (landable on its level top)
  const masses=B.masses.map(m=>{place(m.kit,o.x+(m.x0+m.x1)/2,m.y0,o.z+(m.z0+m.z1)/2);return {x:o.x+(m.x0+m.x1)/2,z:o.z+(m.z0+m.z1)/2,w:m.x1-m.x0,d:m.z1-m.z0,floor:lift+m.y0,top:lift+m.top,kind:m.kind,...(m.roof?{roof:{...m.roof,eave:lift+m.roof.eave}}:{})};});
  const r={label:def.label,slot,tris:B.tris,masses,signs:B.signs.length,spots:B.spots.length};deferred.push({anchor,ox:o.x,oz:o.z,lift,fine,near:[o.x,lift+o.h*.5,o.z+o.d/2],signs:B.signs,spots:B.spots,rec:r});
@@ -229,9 +230,9 @@ export function placeComicSmall(t:FacadeTools,def:FacadeDef,slot:number,o:SmallB
  B.shell.forEach((p,i)=>{const m=put(p.g,p.c,0,0,0);m.userData.skipRoofObstacle=true;if(!i){lift=m.position.y;anchor=m;}});
  const place=(k:Kit|null,x=0,y=0,z=0)=>{if(!k)return null;const m=put(k.geometry,'#ffffff',x,y,z);m.userData.vertexTint=k.tint;return m;};
  const mid=place(B.mid);if(mid)mid.userData.skipRoofObstacle=true;const fine=place(B.fine);if(fine)fine.userData.skipRoofObstacle=true;
- const lit=place(B.lit);if(lit){lit.userData.skipRoofObstacle=true;t.lit(lit,1+DUSK_LIT,true);}
- if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=put(B.pane.geometry,PANE_SOURCE,0,0,0);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;}
- const paneN=place(B.paneN);if(paneN){paneN.userData.skipRoofObstacle=true;t.lit(paneN,PANE_NIGHT,true);}
+ const lit=place(B.lit);if(lit){lit.userData.skipRoofObstacle=true;lit.userData.comicFlush=true;t.lit(lit,1+DUSK_LIT,true);}
+ if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=put(B.pane.geometry,PANE_SOURCE,0,0,0);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;m.userData.comicFlush=true;}
+ const paneN=place(B.paneN);if(paneN){paneN.userData.skipRoofObstacle=true;paneN.userData.comicFlush=true;t.lit(paneN,PANE_NIGHT,true);}
  const masses=B.masses.map(m=>{const [cx,cz]=R((m.x0+m.x1)/2,(m.z0+m.z1)/2);place(m.kit,cx,m.y0,cz);const w=m.x1-m.x0,d=m.z1-m.z0;
   return {x:o.x+cx,z:o.z+cz,w:turn?d:w,d:turn?w:d,floor:lift+m.y0,top:lift+m.top,kind:m.kind,...(m.roof?{roof:{...m.roof,ridge:(turn?(m.roof.ridge==='x'?'z':'x'):m.roof.ridge) as 'x'|'z',eave:lift+m.roof.eave}}:{})};});
  // not a town building, so its roof is no roof obstacle (as the old box and slabs): a no-landing strip over the whole house, so a parachute
@@ -292,8 +293,8 @@ export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:numb
  const B=comicWalls(dress,{w:o.w,d:o.d,h:o.h,seed:seedAt(o.x,o.z)});
  const place=(k:Kit|null)=>{if(!k)return null;const m=t.put(k.geometry,'#ffffff',o.x,0,o.z);m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;return m;};
  const mid=place(B.mid),fine=place(B.fine);
- if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;}
- const paneN=place(B.paneN);if(paneN)t.lit(paneN,PANE_NIGHT,true);
+ if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;m.userData.comicFlush=true;}
+ const paneN=place(B.paneN);if(paneN){paneN.userData.comicFlush=true;t.lit(paneN,PANE_NIGHT,true);}
  // banners: cloth in the wind, hung from their arms (pinned at the hoist)
  for(const c of B.cloth){const m=place(c.kit);if(m){const top=m.position.y+c.top;m.userData.clothAt=[CLOTH_HUNG,.09,(_x:number,y:number)=>[Math.max(0,Math.min(1,(top-y)/c.drop)),0]];}}
  // the hover highlight's silhouette (comicHighlight.ts): the walls' box to the roof slab, the false front's top

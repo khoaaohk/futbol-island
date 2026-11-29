@@ -544,7 +544,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   solid(...portalColliders(p.x,p.z,o,a,half));
  }
  const W=TUNNEL.west,E=TUNNEL.east,cam=new T.Vector3(),tW=trackAt(W.s),tE=trackAt(E.s);
- const litTube=tunnelOn()||comic,CB=comic&&comicBoreOn(),tubeRoot=new T.Group();let boreStats:BoreStats|null=null;tubeRoot.name='train-tunnel';const tube=litTube?buildLitTube():buildTube();tubeRoot.add(tube);const plug=litTube?buildPlug():null;if(plug)tubeRoot.add(plug);const tubeIn=(tube.material as T.Material).userData.tubeIn as {value:number}|undefined,tubeNight=(tube.material as T.Material).userData.tubeNight as {value:number}|undefined;
+ const litTube=tunnelOn()||comic,CB=comic&&comicBoreOn(),tubeRoot=new T.Group();let boreStats:BoreStats|null=null,boreDepth=-1;tubeRoot.name='train-tunnel';const tube=litTube?buildLitTube():buildTube();tubeRoot.add(tube);const plug=litTube?buildPlug():null;if(plug)tubeRoot.add(plug);const tubeIn=(tube.material as T.Material).userData.tubeIn as {value:number}|undefined,tubeNight=(tube.material as T.Material).userData.tubeNight as {value:number}|undefined;
  // Comic: the messenger wire, support to support (a span over ~70 m is the tunnel or a gap in the poles: none there), sagging to
  // 8 cm over the contact wire at mid-span, with a dropper every ~8 m.
  if(!lite&&comic)for(let k=0;k<catPoles.length;k++){const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=i1-i0,span=rows*TRACK_DS;if(rows<2||span>70)continue;
@@ -558,11 +558,13 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   tubeRoot,
   /** Comic bore (lib/town/tunnelComic.ts): what it added to the tube's one mesh; null = the lit tube as before. */
   get boreStats(){return boreStats;},
+  /** Heat trim 4 (Nov 29, comicHeatTrim.ts): how far the camera is inside the bore past the nearer mouth (m), -1 outside. */
+  get boreDepth(){return boreDepth;},
   movedProps:()=>moved,addMoved:(k:number)=>{moved+=k;},
   /** POLISH 4 (owner shot 70, a dark wedge beside the west arch): the tube shows only while the camera is INSIDE it, past both mouth
    *  planes and under its crown. From outside, each portal's opaque arch-shaped mouth already fills the opening, so the tube added
    *  nothing there but its crown showing dark through the hill's 2.5 m grid right behind the headwall. A few multiplies a frame. */
-  update(camera:T.Camera){camera.getWorldPosition(cam);let inside=false;
+  update(camera:T.Camera){camera.getWorldPosition(cam);let inside=false;boreDepth=-1;
    if(Math.hypot(cam.x-W.x,cam.z-W.z)<TUBE_SHOW||Math.hypot(cam.x-E.x,cam.z-E.z)<TUBE_SHOW||insideTunnel(cam.x,cam.z)){
     const inW=(cam.x-W.x)*tW.tx+(cam.z-W.z)*tW.tz,inE=-((cam.x-E.x)*tE.tx+(cam.z-E.z)*tE.tz);
     // Tunnel entry (Nov 28 2026, owner: "when entering the tunnel, there's a glitch right at the beginning"): `inside` used to need
@@ -571,7 +573,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
     // discarded for 1-2 frames (a white / sky flash) as every camera came through a mouth, in or out, walking, riding or on a train.
     // The flag now turns on TUBE_IN_LEAD m BEFORE the shader's plane, for a camera inside the arch's own outline there.
     const lat=Math.abs((cam.x-W.x)*tW.tz-(cam.z-W.z)*tW.tx),end=inW<0||inE<0;
-    inside=inW>-TUBE_IN_LEAD&&inE>-TUBE_IN_LEAD&&lat<(end?TUNNEL_HALF_WIDTH:TUNNEL_HALF_WIDTH+2)&&cam.y<TUNNEL_BED+2.4+(end?Math.sqrt(Math.max(0,TUNNEL_HALF_WIDTH*TUNNEL_HALF_WIDTH-lat*lat)):TUNNEL_HALF_WIDTH+1.5);}
+    inside=inW>-TUBE_IN_LEAD&&inE>-TUBE_IN_LEAD&&lat<(end?TUNNEL_HALF_WIDTH:TUNNEL_HALF_WIDTH+2)&&cam.y<TUNNEL_BED+2.4+(end?Math.sqrt(Math.max(0,TUNNEL_HALF_WIDTH*TUNNEL_HALF_WIDTH-lat*lat)):TUNNEL_HALF_WIDTH+1.5);if(inside)boreDepth=Math.min(inW,inE);}
    // Nov 26 2026 (lit tunnel, owner: "make the tunnel see through to the other side"): the lit tube shows from outside too, within
    // TUBE_SHOW m of a portal; its shader keeps only what is seen THROUGH a mouth from outside (buildLitTube), so the crown never
    // shows through the hill's grid (the POLISH 4 wedge).
