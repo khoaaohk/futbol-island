@@ -4,6 +4,7 @@
 // sign canvases and the shared shallows material. No animation, no per-frame work. The causeway's look is reused on purpose:
 // the same stone skirt, pale foam line, riprap boulders and fading shallows (coralCayWorld.ts). Lamps reuse the street-lamp
 // pieces: the '#ffe8ae' lens is the shared emissive lamp lens and each lamp adds a site to the night light-pool batch.
+import {comicOn} from '../graphics/comicLook';import {facadesOn} from './comicFacadesDress';
 import {groundingOn} from './grounding';
 import {lampPost} from './lampPost';
 import * as T from 'three';
@@ -106,9 +107,10 @@ export function buildEastPier({box,cylinder,put,sign,obstacles,assets,prop=untag
   lampSites.push({x,z,ground:.01,region:'east-pier',poolWidth:10,poolDepth:10});
   sign('EAST JETTY LIGHTHOUSE',3,.42,x-r-.85,1.2,z,'#294f43','#f4cc7c',-Math.PI/2);
   // Keeper's hut: whitewashed walls, a red pitched roof, a green door facing the plaza.
-  const h=KEEPER_HUT;box(h.w,h.h,h.d,'#efe6d2',h.x,h.h/2,h.z);
+  // (comic look: the facade kit draws the hut instead: comicFacadesDress.ts OUTPOSTS / SMALL_BUILDINGS, placed by world.ts)
+  const h=KEEPER_HUT;if(!(comicOn()&&facadesOn())){box(h.w,h.h,h.d,'#efe6d2',h.x,h.h/2,h.z);
   for(const sd of [-1,1]){const roof=box(h.w+.5,.14,h.d/2+.55,'#bf6658',h.x,h.h+.45,h.z+sd*(h.d/4+.05));roof.rotation.x=sd*.52;}
-  box(.1,1.6,.9,'#477c6a',h.x+h.w/2+.03,.8,h.z);box(.1,.55,.7,'#2f4f4a',h.x-h.w/2-.03,1.45,h.z+.9);
+  box(.1,1.6,.9,'#477c6a',h.x+h.w/2+.03,.8,h.z);box(.1,.55,.7,'#2f4f4a',h.x-h.w/2-.03,1.45,h.z+.9);}
   obstacles.push({x:h.x,z:h.z,w:h.w+.2,d:h.d+.2});assets.push({kind:'keeper-hut',x:h.x,z:h.z,w:h.w,d:h.d});}
  // ---- Gate piers close the two cut ends of the seawall (eastCoast.ts gap), like the causeway's; short kerb footprints on the
  // island strip stop walkers stepping round the kerb ends (out over the water the walkway edge itself holds).

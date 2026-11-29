@@ -1,10 +1,11 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 type Tree={kind:string;x:number;z:number;w:number;d:number;canopyHeight?:number;visualW?:number;visualD?:number;baseY?:number};
 /** A fixed pool: palms shed narrow fronds; other trees shed small fluttering leaves. */
 export function createTreeDebris(scene:T.Scene,assets:Tree[],floor:(x:number,z:number)=>number){
  const trees=assets.filter(a=>a.kind==='tree'||a.kind==='palm'||a.kind==='small-tree'||a.kind==='planter'),cooldowns=new Map<Tree,number>();
  const root=new T.Group();root.name='tree-kick-debris';scene.add(root);
- const geometry=new T.PlaneGeometry(1,1),materials=[0x86a85c,0xb4ba66,0x987344,0x5e9559].map(color=>new T.MeshBasicMaterial({color,side:T.DoubleSide}));
+ const fx=comicFx(),geometry:T.BufferGeometry=fx?fxQuad('drop',.7):new T.PlaneGeometry(1,1),materials=[0x86a85c,0xb4ba66,0x987344,0x5e9559].map(color=>fx?fxMaterial({color,name:'comic-fx-leaf'}):new T.MeshBasicMaterial({color,side:T.DoubleSide}));// comic look: inked leaf shapes
  const particles=Array.from({length:48},()=>{const mesh=new T.Mesh(geometry,materials[0]);mesh.visible=false;root.add(mesh);return {mesh,age:9,life:0,vx:0,vz:0,vy:0,spin:0,phase:0,sx:0,sy:0,palm:false};});
  let clock=0,next=0;const stats={bursts:0,palmBursts:0,treeBursts:0,active:0};
  function hit(x:number,y:number,z:number,speed:number,reduced:boolean){

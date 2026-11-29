@@ -43,6 +43,10 @@ ok(!('weather' in O.NEUTRAL_CONTEXT)&&O.FAMILY_BOOST.weather===undefined,'the ca
  ok(!('records' in old)&&!('derby' in old)&&!('lures' in old)&&old.lure==='panenka'&&old.clues.join()==='west-cove'&&old.reqTotal===4&&old.milestones.join()==='25','an old save loads: the removed fields are dropped, the rest kept (the 75 % mark went with the lures)');}
 // The day clock moved to timeOfDay.ts.
 ok(TD.dayKey(Date.UTC(2026,9,15,12))==='2026-10-15'&&TD.hash01('a')!==TD.hash01('b')&&TD.hash01('x')>=0&&TD.hash01('x')<1&&['day','sunset','night'].includes(TD.readTimeOfDay()),'dayKey, hash01 and readTimeOfDay live in timeOfDay.ts');
+// Owner Nov 27 2026: three options again (Day = midday, Sunset = golden hour, Night); an old saved 'day' (which showed golden hour) becomes 'sunset' once.
+ok(JSON.stringify(TD.TIME_OPTIONS)==='["day","sunset","night"]'&&TD.TIME_LABELS.en.sunset==='Sunset'&&TD.TIME_LABELS.es.day==='Día'&&TD.TIME_LABELS.es.sunset==='Atardecer'&&TD.TIME_LABELS.es.night==='Noche','time of day: three options, EN + ES labels');
+ok(TD.migratedTime('day',false)==='sunset'&&TD.migratedTime('day',true)==='day'&&TD.migratedTime(null,false)==='sunset'&&TD.migratedTime('night',false)==='night'&&TD.migratedTime('sunset',true)==='sunset','time of day: an old saved day is the golden hour; new players start on sunset');
+{const src=require('fs').readFileSync(require('path').join(__dirname,'..','components/IslandSettings.tsx'),'utf8');ok(/TIME_OPTIONS\.map\(time=><button[^>]*data-time=\{time\}[^>]*aria-pressed=\{timeOfDay===time\}/.test(src)&&/TIME_LABELS\.en\[time\]/.test(src),'Settings offers the three times from TIME_OPTIONS');}
 // The night water mood stays (time of day only).
 {const m=MOOD.moodParams('night'),d=MOOD.moodParams('day');ok(m.shallow.every((v,i)=>v<d.shallow[i])&&m.clear<d.clear&&m.floatGlow>0,'night water is darker and murkier, the float glows');
  const v=(x,y,z)=>({x,y,z,set(a,b,c){this.x=a;this.y=b;this.z=c;}}),u={uUwShallow:{value:v(.1,.4,.6)},uUwDeep:{value:v(0,.2,.3)},uUwClear:{value:1}};

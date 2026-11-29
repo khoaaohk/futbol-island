@@ -26,6 +26,7 @@ import * as T from 'three';
 import type {Obstacle} from './simulation';
 import {summitGround} from './summitIsle';
 import {skyOn,tunnelOn} from '../graphics/skySwitch';
+import {comicBoreOn,buildComicBore,BORE_LIGHT,type BoreStats} from './tunnelComic';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {TRACK,TRACK_DS,TrackKind,onSummitTrackS,SOUTH_BRIDGE,bedAt,TRAIN_STATIONS,TRAIN_CROSSINGS,TUNNEL,TUNNEL_BED,TUNNEL_HALF_WIDTH,STATION_HALF,STATION_PLATFORM_Y,trackAt,leftNormal,wrapS,type TrainStation} from './trainTrack';
 import {trainLayout,STAMP_STAND_U,STAMP_STAND_BACK,stationHouseFront,PIER_COLUMN_OFFSET,PIER_COLUMN_HALF,MAIN_COLUMN_HALF,SEA_WALL_HALF,XING_FOOT} from './trainLayout';
@@ -36,6 +37,8 @@ import {TUNNEL_LAMPS,LAMP_CORE,LAMP_POOL} from './tunnelWalk';
 import {stampById} from './islandStamps';
 import {groundingOn} from './grounding';
 import {softOn,SoftBoxGeometry} from '../graphics/softBox';
+import {comicOn} from '../graphics/comicLook';
+import {buildRailComic} from './railComic';
 
 type Surface=Obstacle&{height:number};
 export type TrainTools={
@@ -62,6 +65,8 @@ export const STATION_SIGN_FEET:number[]=[];
  *  height): world.ts lights a soft halo round each and a warm pool on the platform under it at night (no real-time light). */
 export const STATION_LANTERNS:{x:number;y:number;z:number;floor:number;wx:number;wz:number}[]=[];/* (wx, wz): toward the house wall behind it */
 export const PORTAL_HALF=6.6,PORTAL_LEAN=.16,WING_LENGTH=0;// wing walls removed Nov 27 2026 (owner 155)
+/** The lit tube's "camera inside" flag leads the shader's mouth plane (0.12 m outside a portal) by this much (m outside the portal point). */
+export const TUBE_IN_LEAD=.3;
 export const TUBE_SHOW=110,CHUNK_LENGTH=100,POLE_STEP=30,RAIL_HALF_GAUGE=.68,BALLAST_TOP=.12,SLEEPER_TOP=.2,RAIL_TOP=.34,WIRE_Y=5.15;
 /** The contact wire's half section (m: a 3.6 cm diamond) and the catenary's near-camera fade: gone within CAT_FADE_NEAR m, dithered in by CAT_FADE_FAR m. */
 export const WIRE_R=.014,CAT_FADE_NEAR=4.5,CAT_FADE_FAR=8;// POLISH 3 (owner: the wire read thick from a roof camera 3-6 m off): thinner (2.8 cm), faded out to 4.5 m and dithered in by 8 m
@@ -195,7 +200,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  const pt=(i:number)=>({x:TRACK.x[i%n],z:TRACK.z[i%n],tx:TRACK.tx[i%n],tz:TRACK.tz[i%n],bed:BED[i%n],kind:K[i%n],s:(i%n)*TRACK_DS});
  const off=(p:{x:number;z:number;tx:number;tz:number},v:number,y:number)=>[p.x+p.tz*v,y,p.z-p.tx*v];
  let poleNext=POLE_STEP/2,moved=0;
- const pierRows=new Set(L.piers.map(p=>Math.round(p.s/TRACK_DS)%n));
+ const pierRows=new Set(L.piers.map(p=>Math.round(p.s/TRACK_DS)%n)),/* a bent the Starfish Sandbar hump moved keeps the poles' 30 m rhythm where it was (the next poles stand where they did) */pierWas=new Map(L.piers.filter(p=>p.was!==undefined).map(p=>[Math.round(p.s/TRACK_DS)%n,p.was as number]));
 
  // ------------------------------------------------------------------ bridge heads
  // Nov 24 2026 rebuild (owner shot 36: "not blending in nicely, there are gaps"): one continuous head at every land/trestle joint.
@@ -250,7 +255,17 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // within CAT_FADE_NEAR m of the camera (dithered out to CAT_FADE_FAR m): seen from a roof or a close ride view the wire no
  // longer fills the screen as a dark slab. One draw for the whole catenary (it was a paint per 50 m cell), no per-frame work.
  const catArm=new Geo(),catWire=new Geo();
- if(!lite){const r=WIRE_R,ring=(i:number)=>{const p=pt(i),y=p.bed+WIRE_Y,nx=p.tz,nz=-p.tx;return [[p.x+nx*r,y,p.z+nz*r],[p.x,y+r,p.z],[p.x-nx*r,y,p.z-nz*r],[p.x,y-r,p.z]];};
+ // Comic look (rail views, Nov 27 night; owner shots 263 to 269: "a single black wire leaves a pole and curls up into the sky, ending
+ // in a dotted trail; no wire runs pole to pole"): what he saw was this contact wire, sub-pixel (invisible) from 30 m on and dithered
+ // out overhead. With ?look=comic the catenary is drawn as a real one: the level contact wire plus a messenger wire that SAGS from
+ // support to support with droppers, both kept at least ~1.6 px wide at any distance (the vertex shader widens the section round
+ // its centre line `catC`), and thinned to nothing close to the camera instead of the dotted dither. Same single draw.
+ const comic=comicOn(),cw={p:[] as number[],n:[] as number[],c:[] as number[],r:[] as number[]},catPoles:number[]=[];
+ const wireRing=(i:number,lift:number,f=0)=>{const p=pt(i),q=pt(i+1),x=p.x+(q.x-p.x)*f,z=p.z+(q.z-p.z)*f,y=p.bed+(q.bed-p.bed)*f+WIRE_Y+lift,nx=p.tz,nz=-p.tx,r=WIRE_R;return {c:[x,y,z],o:[[nx*r,0,nz*r],[0,r,0],[-nx*r,0,-nz*r],[0,-r,0]]};};
+ type WR=ReturnType<typeof wireRing>;
+ const wireSeg=(A:WR,B:WR,row:number)=>{for(let k=0;k<4;k++){const m=(k+1)%4;for(const [R,j] of [[A,k],[B,k],[B,m],[A,k],[B,m],[A,m]] as [WR,number][]){const o=R.o[j],l=Math.hypot(o[0],o[1],o[2])||1;cw.r.push(row);cw.p.push(R.c[0]+o[0],R.c[1]+o[1],R.c[2]+o[2]);cw.n.push(o[0]/l,o[1]/l,o[2]/l);cw.c.push(R.c[0],R.c[1],R.c[2]);}}};
+ if(!lite&&comic){let A=wireRing(0,0);for(let i=0;i<n;i++){const B=wireRing(i+1,0);wireSeg(A,B,i);A=B;}}
+ else if(!lite){const r=WIRE_R,ring=(i:number)=>{const p=pt(i),y=p.bed+WIRE_Y,nx=p.tz,nz=-p.tx;return [[p.x+nx*r,y,p.z+nz*r],[p.x,y+r,p.z],[p.x-nx*r,y,p.z-nz*r],[p.x,y-r,p.z]];};
   let A=ring(0);for(let i=0;i<n;i++){const B=ring(i+1),c=[(A[0][0]+A[2][0])/2,A[0][1],(A[0][2]+A[2][2])/2];for(let k=0;k<4;k++)catWire.quad(A[k],B[k],B[(k+1)%4],A[(k+1)%4],c);A=B;}}
 
  // ------------------------------------------------------------------ track chunks
@@ -305,7 +320,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    // Catenary: a pole with its cantilever arm every ~POLE_STEP m (right side; platforms are all on the left), not at crossings.
    // (and never on a west-park trail: the pole slides along to the next row clear of it)
    // Nov 27 2026 (owner 155: a mast stood in the tunnel mouth): none within POLE_PORTAL_CLEAR m of a portal (or inside)
-   if(a.s>=poleNext&&!(a.s>TUNNEL.west.s-POLE_PORTAL_CLEAR&&a.s<TUNNEL.east.s+POLE_PORTAL_CLEAR)&&(a.kind!==TrackKind.Sea||pierRows.has(i%n))&&!crossingAt(a.s,2)&&!(a.x<-100&&onWalkPath(off(a,-2.7,0)[0],off(a,-2.7,0)[2],.4))&&!POLE_KEEP_CLEAR.some(([kx,kz])=>Math.hypot(off(a,-2.7,0)[0]-kx,off(a,-2.7,0)[2]-kz)<3)){poleNext=a.s+POLE_STEP;
+   if(a.s>=poleNext&&!(a.s>TUNNEL.west.s-POLE_PORTAL_CLEAR&&a.s<TUNNEL.east.s+POLE_PORTAL_CLEAR)&&(a.kind!==TrackKind.Sea||pierRows.has(i%n)&&(pierWas.get(i%n)??a.s)>=poleNext)&&!crossingAt(a.s,2)&&!(a.x<-100&&onWalkPath(off(a,-2.7,0)[0],off(a,-2.7,0)[2],.4))&&!POLE_KEEP_CLEAR.some(([kx,kz])=>Math.hypot(off(a,-2.7,0)[0]-kx,off(a,-2.7,0)[2]-kz)<3)){poleNext=(pierWas.get(i%n)??a.s)+POLE_STEP;catPoles.push(i);
     // (Nov 24 2026: over the sea a pole stands only on a pier, on a bracket off the cap beam's end: it floated beside the deck)
     // Grounding 2 (owner shot 141, Nov 26: the square post ended in a clean cut on top of the sand): on land the pole runs on 0.9 m
     // into the ground and stands in a stepped concrete footing (0.34 m, then a 0.27 m cap, ~20 tris, in the wall paint: 0 draws).
@@ -342,7 +357,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   // The main span over the channel: a steel pony truss each side (Pratt panels, inclined end posts) on cross girders under the deck,
   // merged into the rails' paint (same grey steel, no new paint or draw). Built once, in the chunk that holds the span's middle.
   {const mi=Math.round(SOUTH_BRIDGE.mid/TRACK_DS);if(mi>=c0&&mi<c1){const t=bridgeTruss(L.profile);rails.p.push(...t.p);rails.n.push(...t.n);}}
-  emit(rails,C.rail,ox,oz);emit(railTops,C.railTop,ox,oz);emit(sleepers,C.sleeper,ox,oz);emit(ballast,C.ballast,ox,oz);emit(girders,C.girder,ox,oz);emit(piers,C.pier,ox,oz);
+  emit(rails,C.rail,ox,oz);emit(railTops,C.railTop,ox,oz);{const m=emit(sleepers,C.sleeper,ox,oz);/* comic: sleeper variety (weathered, new, tarred: a tint per sleeper, no geometry) */if(m&&comic&&!lite){const N=sleepers.p.length,t=new Float32Array(N),V=[[1,1,1],[.8,.8,.82],[1.14,1.1,1.02],[.9,.94,.98],[.66,.66,.7],[1.06,1,.92],[1,1,1],[.86,.84,.8]];for(let k=0;k<N;k+=18){const h=Math.sin((sleepers.p[k]*12.9898+sleepers.p[k+2]*78.233))*43758.5453,v=V[Math.floor((h-Math.floor(h))*V.length)];for(let j=0;j<18;j+=3){t[k+j]=v[0];t[k+j+1]=v[1];t[k+j+2]=v[2];}}m.userData.vertexTint=t;}}emit(ballast,C.ballast,ox,oz);emit(girders,C.girder,ox,oz);emit(piers,comic?'#8a6b4e':C.pier,ox,oz);/* comic (owner 272: the pale pier 'reads as plastic'): a weathered timber tone */
   emit(wall,C.wall,ox,oz);emit(wallTop,C.wallTop,ox,oz);emit(poles,C.pole,ox,oz);emit(xdeck,C.crossDeck,ox,oz);emit(bedTop,C.sleeperBed,ox,oz);emit(rocks,C.wall,ox,oz);emit(footings,C.wall,ox,oz);/* the abutments' own stone paint: same batch, no new draw */
  }
 
@@ -515,40 +530,72 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    for(let u=depth-.1;u<=depth+WING_LENGTH+1e-6;u+=.75){const top=Math.max(.3,Math.min(lowAt(v1+sg*.3,u)-.05,1.5));/* low, on the bank behind it (no fins) */const cur=[P(v0,u,-.4),P(v0,u,top),P(v1,u,top),P(v1,u,-.4)];
     if(prev){g.quad(prev[0],cur[0],cur[1],prev[1],inside);g.quad(prev[1],cur[1],cur[2],prev[2],inside);g.quad(prev[2],cur[2],cur[3],prev[3],inside);}prev=cur;}
    if(prev)g.quad(prev[0],prev[1],prev[2],prev[3],P(sg*(R+1),0,-2));}
-  const ox=Math.round(p.x),oz=Math.round(p.z);emit(g,C.stoneDark,ox,oz);emit(gd,C.stoneDark,ox,oz);
-  if(!tunnelOn()){const mouth=new T.ShapeGeometry(portalArch(),10);mouth.applyMatrix4(basis);skip(put(mouth,C.mouth,p.x+o.x*.12,TUNNEL_BED,p.z+o.z*.12));}/* Nov 26 2026: with the lit tunnel the mouth is open (no black cap): the tube shows through it */// POLISH 4 (owner shot 70): 0.12 m out from the headwall's back, inside its arched hole, so it is in front of the drawn hill's cliff at the plane (the summit grid snaps it to ±0.03 m; on the curved west portal a cliff triangle at +0.03 stood in front of the old cap at +0.05 in and showed as a green band inside the arch)
+  // Comic coverage (Nov 28): a keystone proud of the ring's crown, impost blocks where the arch springs, and a dressed stone tablet on
+  // each side of the mouth (a framed panel with three cut lines). Paint batch only (0 draw calls); nothing above the hill, no colliders.
+  const gk=new Geo();if(comic){const face=(y:number,out:number)=>depth-y*lean+out,ky=2.4+R+.4;
+   gd.box(...P(0,face(ky,.1),ky-.1) as [number,number,number],a.x,a.z,.34,.12,.42,false);gd.box(...P(0,face(ky+.3,.14),ky+.36) as [number,number,number],a.x,a.z,.4,.14,.05,false);
+   for(const sg of [-1,1]){gd.box(...P(sg*(R+.35),face(2.3,.08),2.16) as [number,number,number],a.x,a.z,.42,.1,.14,false);
+    const v=sg*(R+1.05);gd.box(...P(v,face(1.2,.04),.95) as [number,number,number],a.x,a.z,.36,.07,.27,false);gk.box(...P(v,face(1.2,.11),.97) as [number,number,number],a.x,a.z,.29,.04,.2,false);
+    for(const dy of [-.08,.04,.16])gd.box(...P(v,face(1.2,.15),.97+dy) as [number,number,number],a.x,a.z,.2,.012,.012,false);}}
+  const ox=Math.round(p.x),oz=Math.round(p.z);emit(g,C.stoneDark,ox,oz);emit(gd,C.stoneDark,ox,oz);emit(gk,C.stone,ox,oz);
+  if(!(tunnelOn()||comic)){const mouth=new T.ShapeGeometry(portalArch(),10);mouth.applyMatrix4(basis);skip(put(mouth,C.mouth,p.x+o.x*.12,TUNNEL_BED,p.z+o.z*.12));}/* Nov 26 2026: with the lit tunnel the mouth is open (no black cap): the tube shows through it */// POLISH 4 (owner shot 70): 0.12 m out from the headwall's back, inside its arched hole, so it is in front of the drawn hill's cliff at the plane (the summit grid snaps it to ±0.03 m; on the curved west portal a cliff triangle at +0.03 stood in front of the old cap at +0.05 in and showed as a green band inside the arch)
   // POLISH 4: a dark floor through the headwall's arched hole (the summit terrain is cut out of the opening: summitIsleWorld)
-  {const fl=new Geo(),R2=TUNNEL_HALF_WIDTH;fl.quad(P(-R2,-.15,-.02),P(R2,-.15,-.02),P(R2,depth+.4,-.02),P(-R2,depth+.4,-.02),P(0,1,-2));emit(fl,tunnelOn()?'#4f4840':C.mouth,ox,oz);}/* Nov 27 2026 (owner 155: a pale grey slab at the mouth): the sunlit paint read pale; now the bore floor's dark ballast */
+  {const fl=new Geo(),R2=TUNNEL_HALF_WIDTH;fl.quad(P(-R2,-.15,-.02),P(R2,-.15,-.02),P(R2,depth+.4,-.02),P(-R2,depth+.4,-.02),P(0,1,-2));emit(fl,tunnelOn()||comic?'#4f4840':C.mouth,ox,oz);}/* Nov 27 2026 (owner 155: a pale grey slab at the mouth): the sunlit paint read pale; now the bore floor's dark ballast */
   solid(...portalColliders(p.x,p.z,o,a,half));
  }
  const W=TUNNEL.west,E=TUNNEL.east,cam=new T.Vector3(),tW=trackAt(W.s),tE=trackAt(E.s);
- const litTube=tunnelOn(),tubeRoot=new T.Group();tubeRoot.name='train-tunnel';const tube=litTube?buildLitTube():buildTube();tubeRoot.add(tube);const plug=litTube?buildPlug():null;if(plug)tubeRoot.add(plug);const tubeIn=(tube.material as T.Material).userData.tubeIn as {value:number}|undefined,tubeNight=(tube.material as T.Material).userData.tubeNight as {value:number}|undefined;
- const cat=catArm.empty&&catWire.empty?null:buildCatenary();if(cat)tubeRoot.add(cat);// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
+ const litTube=tunnelOn()||comic,CB=comic&&comicBoreOn(),tubeRoot=new T.Group();let boreStats:BoreStats|null=null,boreDepth=-1;tubeRoot.name='train-tunnel';const tube=litTube?buildLitTube():buildTube();tubeRoot.add(tube);const plug=litTube?buildPlug():null;if(plug)tubeRoot.add(plug);const tubeIn=(tube.material as T.Material).userData.tubeIn as {value:number}|undefined,tubeNight=(tube.material as T.Material).userData.tubeNight as {value:number}|undefined;
+ // Comic: the messenger wire, support to support (a span over ~70 m is the tunnel or a gap in the poles: none there), sagging to
+ // 8 cm over the contact wire at mid-span, with a dropper every ~8 m.
+ if(!lite&&comic)for(let k=0;k<catPoles.length;k++){const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=i1-i0,span=rows*TRACK_DS;if(rows<2||span>70)continue;
+  const sag=Math.min(.32,span*span/2600),lift=(j:number)=>{const u=j/rows;return .4-sag*4*u*(1-u);};
+  let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){const B=wireRing(i0+j,lift(j));wireSeg(A,B,i0+j-1);A=B;
+   if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}
+ if(comic&&!lite&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
+ const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();if(cat)tubeRoot.add(cat);// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
  return {
   /** Added to the scene after the batching pass (its own mesh, never merged). */
   tubeRoot,
+  /** Comic bore (lib/town/tunnelComic.ts): what it added to the tube's one mesh; null = the lit tube as before. */
+  get boreStats(){return boreStats;},
+  /** Heat trim 4 (Nov 29, comicHeatTrim.ts): how far the camera is inside the bore past the nearer mouth (m), -1 outside. */
+  get boreDepth(){return boreDepth;},
   movedProps:()=>moved,addMoved:(k:number)=>{moved+=k;},
   /** POLISH 4 (owner shot 70, a dark wedge beside the west arch): the tube shows only while the camera is INSIDE it, past both mouth
    *  planes and under its crown. From outside, each portal's opaque arch-shaped mouth already fills the opening, so the tube added
    *  nothing there but its crown showing dark through the hill's 2.5 m grid right behind the headwall. A few multiplies a frame. */
-  update(camera:T.Camera){camera.getWorldPosition(cam);let inside=false;
+  update(camera:T.Camera){camera.getWorldPosition(cam);let inside=false;boreDepth=-1;
    if(Math.hypot(cam.x-W.x,cam.z-W.z)<TUBE_SHOW||Math.hypot(cam.x-E.x,cam.z-E.z)<TUBE_SHOW||insideTunnel(cam.x,cam.z)){
     const inW=(cam.x-W.x)*tW.tx+(cam.z-W.z)*tW.tz,inE=-((cam.x-E.x)*tE.tx+(cam.z-E.z)*tE.tz);
-    inside=inW>-.3&&inE>-.3&&insideTunnel(cam.x,cam.z)&&cam.y<TUNNEL_BED+2.4+TUNNEL_HALF_WIDTH+1.5;}
+    // Tunnel entry (Nov 28 2026, owner: "when entering the tunnel, there's a glitch right at the beginning"): `inside` used to need
+    // insideTunnel() (past the portal POINT), while the shader's mouth plane stands 0.12 m outside it (mouthGl). A camera in that
+    // 12 cm slab was past the shader's plane (nothing "seen through the arch") with the inside flag still off: the WHOLE bore was
+    // discarded for 1-2 frames (a white / sky flash) as every camera came through a mouth, in or out, walking, riding or on a train.
+    // The flag now turns on TUBE_IN_LEAD m BEFORE the shader's plane, for a camera inside the arch's own outline there.
+    const lat=Math.abs((cam.x-W.x)*tW.tz-(cam.z-W.z)*tW.tx),end=inW<0||inE<0;
+    inside=inW>-TUBE_IN_LEAD&&inE>-TUBE_IN_LEAD&&lat<(end?TUNNEL_HALF_WIDTH:TUNNEL_HALF_WIDTH+2)&&cam.y<TUNNEL_BED+2.4+(end?Math.sqrt(Math.max(0,TUNNEL_HALF_WIDTH*TUNNEL_HALF_WIDTH-lat*lat)):TUNNEL_HALF_WIDTH+1.5);if(inside)boreDepth=Math.min(inW,inE);}
    // Nov 26 2026 (lit tunnel, owner: "make the tunnel see through to the other side"): the lit tube shows from outside too, within
    // TUBE_SHOW m of a portal; its shader keeps only what is seen THROUGH a mouth from outside (buildLitTube), so the crown never
    // shows through the hill's grid (the POLISH 4 wedge).
    const show=litTube?inside||Math.hypot(cam.x-W.x,cam.z-W.z)<TUBE_SHOW||Math.hypot(cam.x-E.x,cam.z-E.z)<TUBE_SHOW:inside;
    if(tubeIn){tubeIn.value=inside?1:0;// night: the baked interior dims (it is unlit), so the bore glows warm instead of glaring beige
-    const nk=Math.min(1,Math.max(0,((1-WATER_UNIFORMS.uWaterNight.value.y)/.45-.35)/.65));if(tubeNight)tubeNight.value=nk;(tube.material as T.MeshBasicMaterial).color.setScalar(1-.45*nk);}
+    const nk=Math.min(1,Math.max(0,((1-WATER_UNIFORMS.uWaterNight.value.y)/.45-.35)/.65));if(tubeNight)tubeNight.value=nk;if(!CB)(tube.material as T.MeshBasicMaterial).color.setScalar(1-.45*nk);/* the comic bore's shader has its own night */}
    if(show!==tube.visible)tube.visible=show;if(plug&&plug.visible===show)plug.visible=!show;},
   dispose(){if(plug){plug.geometry.dispose();(plug.material as T.Material).dispose();}tube.geometry.dispose();(tube.material as T.Material).dispose();if(cat){cat.geometry.dispose();(cat.material as T.Material).dispose();}tubeRoot.removeFromParent();},
  };
  /** The catenary mesh (wire + thin arms) in vertex colours, with the near-camera fade (see the catenary section above). */
  function buildCatenary(){
-  const pos:number[]=[],nor:number[]=[],col:number[]=[],wire:number[]=[],tmp=new T.Color(),up=skyOn();
+  const pos:number[]=[],nor:number[]=[],col:number[]=[],wire:number[]=[],tmp=new T.Color(),up=skyOn()&&!comic;
   for(const [g,c] of [[catWire,C.wire],[catArm,C.pole]] as const){tmp.set(c);pos.push(...g.p);nor.push(...g.n);for(let k=0;k<g.p.length;k+=3){col.push(tmp.r,tmp.g,tmp.b);wire.push(g===catWire?1:0);}}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  if(comic){tmp.set(C.wire);const join=(a:number[],b:number[])=>{const o=new Float32Array(a.length+b.length);o.set(a);o.set(b,a.length);return o;},wc=new Float32Array(cw.p.length);for(let k=0;k<wc.length;k+=3){wc[k]=tmp.r;wc[k+1]=tmp.g;wc[k+2]=tmp.b;}
+   const cc=new Float32Array(col.length+wc.length);cc.set(col);cc.set(wc,col.length);
+   geo.setAttribute('position',new T.BufferAttribute(join(pos,cw.p),3));geo.setAttribute('normal',new T.BufferAttribute(join(nor,cw.n),3));geo.setAttribute('color',new T.BufferAttribute(cc,3));geo.setAttribute('catC',new T.BufferAttribute(join(pos,cw.c),3));
+    // Listed fix A (Nov 28, owner shots 275 / 276: "a thin wire still rises / curls into the sky from a pole ahead"): each wire vertex
+    // carries its SPAN (the two supports' spots), so the shader hides a whole span, pole to pole, when the camera is under it.
+    const sp=new Float32Array((pos.length+cw.p.length)/3*4),base=pos.length/3;for(let v=0;v<cw.r.length;v++){const r=((cw.r[v]%n)+n)%n;let k=catPoles.length-1;for(let q=0;q<catPoles.length;q++)if(catPoles[q]<=r)k=q;else break;
+     const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=((i1-i0)%n+n)%n||n;if(!catPoles.length||rows*TRACK_DS>70)continue;const a=pt(i0),b=pt(i1);sp.set([a.x,a.z,b.x,b.z],(base+v)*4);}
+    geo.setAttribute('catSpan',new T.BufferAttribute(sp,4));}
   if(up)geo.setAttribute('catWire',new T.Float32BufferAttribute(wire,1));geo.computeBoundingSphere();
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});
   // Nov 26 2026 (owner shots 129 / 132 / 133: "a black line shoots up into the sky"): it was the contact wire itself, seen from the
@@ -558,8 +605,22 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   mat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCatW;'+(up?'attribute float catWire;varying float vCatWire;':'')).replace('#include <project_vertex>','#include <project_vertex>\nvCatW=(modelMatrix*vec4(transformed,1.0)).xyz;'+(up?'vCatWire=catWire;':''));
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCatW;'+(up?'varying float vCatWire;':'')).replace('#include <clipping_planes_fragment>',
     `#include <clipping_planes_fragment>\n{float cd=distance(vCatW,cameraPosition),ck=clamp((cd-${CAT_FADE_NEAR.toFixed(2)})/${(CAT_FADE_FAR-CAT_FADE_NEAR).toFixed(2)},0.,1.);${up?'if(vCatWire>.5)ck*=smoothstep(.19,.1,(vCatW.y-cameraPosition.y)/max(cd,.01));':''}if(ck<1.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)>=ck)discard;}`);};
-  mat.customProgramCacheKey=()=>'train-catenary-fade'+(up?'-sky':'');
-  const m=new T.Mesh(geo,mat);m.name='train-catenary';m.matrixAutoUpdate=false;m.castShadow=false;m.receiveShadow=false;m.userData.train=true;m.userData.ownDraw=true;return m;}
+  mat.customProgramCacheKey=()=>'train-catenary-fade'+(up?'-sky':'')+(comic?'-comic':'');
+  const catH={value:800};
+  if(comic)mat.onBeforeCompile=sh=>{sh.uniforms.uCatH=catH;
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 catC;attribute vec4 catSpan;uniform float uCatH;varying vec3 vCatW;varying float vCatArm;')
+    .replace('#include <project_vertex>',`{vec3 cc=(modelMatrix*vec4(catC,1.0)).xyz;vec3 co=transformed-catC;float cd=distance(cc,cameraPosition);vCatArm=dot(co,co)>1e-10?0.:1.;
+     vec2 sab=catSpan.zw-catSpan.xy;float sl=dot(sab,sab),dy=cc.y-cameraPosition.y,sk;
+      /* A wire with a span (pole to pole) is drawn whole or not at all: gone when the camera is under it and within 4.5 m of the span (a cab, a roof ride, a walker under the line), so no
+         line ever ends in mid-air or runs up the middle of the sky (it thinned per vertex by elevation and read as a stray wire curling up from the pole ahead). From above: the old near thinning. No span (over 70 m): the old rule. */
+      if(sl>1.&&dy>-.6){vec2 cp=cameraPosition.xz-catSpan.xy;float dh=length(cp-sab*clamp(dot(cp,sab)/sl,0.,1.));sk=smoothstep(4.5,5.5,length(vec2(dh,dy)));}
+      else sk=smoothstep(2.2,4.4,cd)*(sl>1.?1.:smoothstep(.215,.185,dy/max(cd,.01)));
+      float ck=clamp(cd*1.5/(projectionMatrix[1][1]*uCatH*${WIRE_R.toFixed(3)}),1.,80.)*smoothstep(420.,300.,cd)*sk;transformed=catC+co*ck;}
+    #include <project_vertex>
+    vCatW=(modelMatrix*vec4(transformed,1.0)).xyz;`);
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCatW;varying float vCatArm;').replace('#include <clipping_planes_fragment>',
+    `#include <clipping_planes_fragment>\nif(vCatArm>.5){float cd=distance(vCatW,cameraPosition),ck=clamp((cd-${CAT_FADE_NEAR.toFixed(2)})/${(CAT_FADE_FAR-CAT_FADE_NEAR).toFixed(2)},0.,1.);if(ck<1.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)>=ck)discard;}`);};
+  const m=new T.Mesh(geo,mat);if(comic){const sz=new T.Vector2();m.onBeforeRender=r=>{const t=r.getRenderTarget();catH.value=t?t.height:r.getDrawingBufferSize(sz).y;};}m.name='train-catenary';m.matrixAutoUpdate=false;m.castShadow=false;m.receiveShadow=false;m.userData.train=true;m.userData.ownDraw=true;return m;}
  /** Nov 27 2026 (owner 159: "from far away the tunnel is white"): past TUBE_SHOW the bore is not drawn and the open arch showed the
   *  sky through the hill's cut. A dark plug instead (one arch-shaped fan per portal, 2.6 m in, warm-dark centre to the lining's shade
   *  at the rim, ~40 tris, one draw only while the tube is NOT drawn: they swap at TUBE_SHOW, so the far view costs no more). */
@@ -611,20 +672,21 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   // Rail fixes (Nov 26 2026, owner 150: "this white doesn't look right for the tunnel"): from outside the bore read as one flat pale
   // sheet (the daylight end ran ~8 m in at 0.8-1.0 light). Now the light falls off from the mouth (DEEP: the mid-bore level, the
   // daylight end 5 m) so the bore reads as depth, the lamps' warm pools carry the middle and the far mouth is a small bright disc.
-  const STONE=new T.Color('#977650'),DAY=new T.Color('#bdb2a2')/* Leftovers A2 (owner 208): a neutral daylight fade from the mouth (was warm #c9b089) */,DEEP=.36,endK=(s:number)=>Math.max(Math.exp(-Math.max(0,s-W.s)/5),Math.exp(-Math.max(0,E.s-s)/5));
+  const STONE=new T.Color(CB?'#a39c8e':'#977650'),DAY=new T.Color('#bdb2a2')/* Leftovers A2 (owner 208): a neutral daylight fade from the mouth (was warm #c9b089) */,DEEP=.36,endK=(s:number)=>CB?1/* comic bore: full albedo, the light is the shader's */:Math.max(Math.exp(-Math.max(0,s-W.s)/5),Math.exp(-Math.max(0,E.s-s)/5));
   /** The wall's colour at (s, height y): even light, a touch darker at the crown and mid-bore, daylight at the ends. */
   const wallAt=(s:number,y:number,shade:number,out:T.Color)=>{const e=endK(s);return out.copy(STONE).multiplyScalar(shade*(DEEP+(1-DEEP)*e)*(1-.25*Math.min(1,Math.max(0,(y-2.6)/3.4)))).lerp(DAY,.3*e);};
   // Profile (lateral v, height y): walkway top, three wall courses, then the arch in 10 voussoir bands.
   const prof:[number,number][]=[[-HW,.3],[-HW,1],[-HW,1.7],[-HW,SPR]];for(let k=1;k<10;k++){const a=Math.PI-Math.PI*k/10;prof.push([Math.cos(a)*HW,SPR+Math.sin(a)*HW]);}
   prof.push([HW,SPR],[HW,1.7],[HW,1],[HW,.3]);
   const RING=3,JOINT=.16,ca=new T.Color(),cb=new T.Color(),cc=new T.Color(),cd=new T.Color();
-  for(let s0=W.s-.3;s0<E.s+.3;s0+=RING){const s1=Math.min(E.s+.3,s0+RING),sj=Math.max(s0,s1-JOINT),ri=Math.round(s0/RING);
+  if(CB)boreStats=buildComicBore({sW:W.s,sE:E.s,HW,SPR,at:A,quad});
+  if(!CB)for(let s0=W.s-.3;s0<E.s+.3;s0+=RING){const s1=Math.min(E.s+.3,s0+RING),sj=Math.max(s0,s1-JOINT),ri=Math.round(s0/RING);
    for(let k=0;k<prof.length-1;k++){const [v0,y0]=prof[k],[v1,y1]=prof[k+1],sh=(k%2?.95:1.04)*(.96+.08*hash(ri,k)),spring=k===2||k===prof.length-4?.9:1;
     quad(A(s0,v0,y0),A(sj,v0,y0),A(sj,v1,y1),A(s0,v1,y1),wallAt(s0,y0,sh*spring,ca),wallAt(sj,y0,sh*spring,cb),wallAt(sj,y1,sh,cc),wallAt(s0,y1,sh,cd));
     if(sj<s1)quad(A(sj,v0,y0),A(s1,v0,y0),A(s1,v1,y1),A(sj,v1,y1),wallAt(sj,y0,.62,ca),wallAt(s1,y0,.62,cb),wallAt(s1,y1,.62,cc),wallAt(s1,y1,.62,cd));}}
   // The track bed, in 3 m strips: ballast top and shoulders, gutters, kerbs and walkways (all lit like the wall foot).
   const BAL=new T.Color('#7d776d'),GUT=new T.Color('#4d4740'),WALK=new T.Color('#877e6e'),flat=(c:T.Color,s:number,shade:number,out:T.Color)=>{const e=endK(s);return out.copy(c).multiplyScalar(shade*(DEEP+(1-DEEP)*e)).lerp(DAY,.15*e);};
-  for(let s0=W.s-.3;s0<E.s+.3;s0+=3){const s1=Math.min(E.s+.3,s0+3),j=.9+.14*hash(s0,3);
+  if(!CB)for(let s0=W.s-.3;s0<E.s+.3;s0+=3){const s1=Math.min(E.s+.3,s0+3),j=.9+.14*hash(s0,3);
    quad(A(s0,-1.45,.12),A(s1,-1.45,.12),A(s1,1.45,.12),A(s0,1.45,.12),flat(BAL,s0,.85*j,ca),flat(BAL,s1,.85*j,cb),flat(BAL,s1,.85*j,cc),flat(BAL,s0,.85*j,cd));
    for(const sg of [-1,1]){
     quad(A(s0,sg*1.45,.12),A(s1,sg*1.45,.12),A(s1,sg*2.05,-.04),A(s0,sg*2.05,-.04),flat(BAL,s0,.7*j,ca),flat(BAL,s1,.7*j,cb),flat(BAL,s1,.62*j,cc),flat(BAL,s0,.62*j,cd));
@@ -655,15 +717,15 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    for(const v of [-RAIL_HALF_GAUGE,RAIL_HALF_GAUGE]){rl.quad(Q(s,v-.055,RAIL_TOP),Q(s+TRACK_DS,v-.055,RAIL_TOP),Q(s+TRACK_DS,v+.055,RAIL_TOP),Q(s,v+.055,RAIL_TOP),Q(s,v,-1));
     for(const w of [-.055,.055])rs.quad(Q(s,v+w,SLEEPER_TOP),Q(s+TRACK_DS,v+w,SLEEPER_TOP),Q(s+TRACK_DS,v+w,RAIL_TOP),Q(s,v+w,RAIL_TOP));}}
   // Cable conduit on the left wall (two faces) on a bracket every 3 m.
-  for(let s=W.s+1;s<E.s-1;s+=3){const e=Math.min(E.s-1,s+3),v=-(HW-.09);cable.quad(Q(s,v,1.62),Q(e,v,1.62),Q(e,v,1.54),Q(s,v,1.54),Q(s,0,1.58));cable.quad(Q(s,v,1.62),Q(e,v,1.62),Q(e,-HW+.01,1.62),Q(s,-HW+.01,1.62),Q(s,-HW,1));
+  if(!CB)for(let s=W.s+1;s<E.s-1;s+=3){const e=Math.min(E.s-1,s+3),v=-(HW-.09);cable.quad(Q(s,v,1.62),Q(e,v,1.62),Q(e,v,1.54),Q(s,v,1.54),Q(s,0,1.58));cable.quad(Q(s,v,1.62),Q(e,v,1.62),Q(e,-HW+.01,1.62),Q(s,-HW+.01,1.62),Q(s,-HW,1));
    const p=Q(s+.2,-(HW-.06),1.5),q=trackAt(s+.2);cable.box(p[0],p[1],p[2],q.tx,q.tz,.04,.06,.09,false,true);}
   // Distance plates every 25 m on the right wall (white plate, a dark bar).
-  for(let s=W.s+12.5;s<E.s-6;s+=25){const v=HW-.015;plate.quad(Q(s-.18,v,1.25),Q(s+.18,v,1.25),Q(s+.18,v,1.01),Q(s-.18,v,1.01),Q(s,0,1.1));plateMark.quad(Q(s-.12,v-.005,1.16),Q(s+.12,v-.005,1.16),Q(s+.12,v-.005,1.1),Q(s-.12,v-.005,1.1),Q(s,0,1.1));}
+  if(!CB)for(let s=W.s+12.5;s<E.s-6;s+=25){const v=HW-.015;plate.quad(Q(s-.18,v,1.25),Q(s+.18,v,1.25),Q(s+.18,v,1.01),Q(s-.18,v,1.01),Q(s,0,1.1));plateMark.quad(Q(s-.12,v-.005,1.16),Q(s+.12,v-.005,1.16),Q(s+.12,v-.005,1.1),Q(s-.12,v-.005,1.1),Q(s,0,1.1));}
   add(sl,C.sleeper,.62);add(rl,C.railTop,.95);add(rs,C.rail,.7);add(cable,'#3e3b37',1);add(plate,'#efe9dc',1);add(plateMark,'#2f3a46',1);
   // Wall lamps (Nov 27 2026, owner 157: "the lighting is not complete": a flat white square on a faceted glow patch). Now a fixture
   // per lamp (a bracket, a dark cage hood, a warm bulb: 3 small boxes, in this one mesh: no new draw) at TUNNEL_LAMPS (tunnelWalk.ts);
   // the light itself is the shader's (below): a soft round pool on the wall, the walkway, the track and the far wall, from the same list.
-  const bracket=new Geo(),hood=new Geo(),LSOFT=softOn();
+  const bracket=new Geo(),hood=new Geo(),cage=new Geo(),LSOFT=softOn();
   /** add() with a tone baked from each vertex normal (top-lit, darker underneath): the round fittings read round in the unlit tube. */
   const addLit=(g:Geo,color:string,shade:number,span=.45)=>{for(let k=0;k<g.p.length;k+=3){const ny=g.n[k+1];tmp.set(color).multiplyScalar(shade*(1-span*.5+span*.5*ny));put3([g.p[k],g.p[k+1],g.p[k+2]],tmp);}};
   for(const l of TUNNEL_LAMPS){const q=trackAt(l.s),sd=l.side,P2=(v:number,y:number)=>A(l.s,sd*v,y);
@@ -672,11 +734,15 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
     bracket.tube([P2(HW+.01,2.2),P2(HW-.1,2.2),P2(HW-.17,2.19),P2(HW-.2,2.17)],[.026],6);
     {const c=P2(HW-.2,0),Y=(pr:[number,number][])=>pr.map(([r,y])=>[r,B+y] as [number,number]);// (profile heights over the bore's bed)
      hood.lathe(c[0],c[2],Y([[.14,2.065],[.148,2.08],[.142,2.11],[.12,2.145],[.075,2.175],[0,2.185]]),10);
-     lamp.lathe(c[0],c[2],Y([[0,1.955],[.06,1.962],[.1,1.985],[.12,2.03],[.125,2.07]]),10);}}
+     lamp.lathe(c[0],c[2],Y([[0,1.955],[.06,1.962],[.1,1.985],[.12,2.03],[.125,2.07]]),10);}
+    // comic bore: a bulkhead cage (four bars round the lens)
+    if(CB){for(const [dv,ds] of [[.13,0],[-.13,0],[0,.13],[0,-.13]]){const c=A(l.s+ds,sd*(HW-.2+dv),2.015);cage.box(c[0],c[1],c[2],q.tx,q.tz,.008,.008,.065,false);}}}
    else{{const c=P2(HW-.1,2.2);bracket.box(c[0],c[1],c[2],q.tx,q.tz,.035,.1,.03);}
    {const c=P2(HW-.2,2.13);hood.box(c[0],c[1],c[2],q.tx,q.tz,.15,.11,.04,false);}
    {const c=P2(HW-.2,2.03);lamp.box(c[0],c[1],c[2],q.tx,q.tz,.11,.075,.06,false);}}}
-  if(LSOFT){addLit(bracket,'#2e2a26',1);addLit(hood,'#3a342d',1);addLit(lamp,'#fff0c8',1,.12);}
+  // comic bore: an enamel reflector plate on the wall behind each lamp (baked bright: the lamp reads as lit from any side)
+  if(CB){const hot=new T.Color('#ffe2a0').multiplyScalar(6),warm=new T.Color('#ffc978').multiplyScalar(2.2);for(const l of TUNNEL_LAMPS){const v=l.side*(HW-.014);quad(A(l.s-.2,v,1.86),A(l.s+.2,v,1.86),A(l.s+.2,v,2.3),A(l.s-.2,v,2.3),hot,hot,warm,warm);}}
+  if(LSOFT){addLit(bracket,'#2e2a26',1);addLit(hood,'#3a342d',1);addLit(lamp,'#fff0c8',CB?3.2:1,.12);if(CB)addLit(cage,'#262320',1);}
   else{add(bracket,'#2e2a26',1,true);add(hood,'#3a342d',1,true);add(lamp,'#fff0c8',1,true);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeBoundingSphere();
   const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),tubeIn={value:0},tubeNight={value:0};mat.userData.tubeIn=tubeIn;mat.userData.tubeNight=tubeNight;
@@ -702,7 +768,7 @@ float R2=${HW.toFixed(2)}+.6;return lat<R2&&X.y-P.y<${SPR.toFixed(2)}+sqrt(max(R
     .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>\nfloat tubeOut=0.;if(uTubeIn<.5&&!tubeThru(${mouthGl(W,1)})&&!tubeThru(${mouthGl(E,-1)})){if(tubeNear<.5)discard;tubeOut=1.;}`)
     // Rail fixes (owner 150): the hill is cut out of the first ~2.6 m behind each portal (summitIsleWorld), so from above that hole
     // showed the sky (the vault there was discarded: not seen through the arch). The vault's first 2.9 m now draws there, in shade.
-    .replace('#include <dithering_fragment>',`#include <dithering_fragment>
+    .replace(CB?'#include <comic_bore_has_its_own>':'#include <dithering_fragment>',`#include <dithering_fragment>
 {vec2 D=vec2(${((E.x-W.x)/chordL).toFixed(5)},${((E.z-W.z)/chordL).toFixed(5)});float a=dot(vTubeW.xz-vec2(${W.x.toFixed(3)},${W.z.toFixed(3)}),D);
  int k=int(floor((a-${lampA0.toFixed(2)})/${lampDA.toFixed(3)}+.5));float L=0.;
  for(int j=-2;j<=2;j++){vec3 d=vTubeW-uLamp[clamp(k+j,0,${NL-1})].xyz;float d2=dot(d,d);L+=${LAMP_CORE.k.toFixed(2)}*exp(-d2/${LAMP_CORE.r2.toFixed(2)})+${LAMP_POOL.k.toFixed(2)}*exp(-d2/${LAMP_POOL.r2.toFixed(1)});}
@@ -717,8 +783,25 @@ float R2=${HW.toFixed(2)}+.6;return lat<R2&&X.y-P.y<${SPR.toFixed(2)}+sqrt(max(R
  float lk;{float e=max(exp(-a/5.),exp(-(${chordL.toFixed(2)}-a)/5.)),dk=.36/(.36+.64*e);gl_FragColor.rgb*=mix(1.,dk,uTubeNight);m=max(m,uTubeNight);lk=mix(dk,1.,uTubeNight);}
  vec2 td=vTubeW.xz-uTrainLamp.xy;float tl=uTrainLamp.w*exp(-dot(td,td)/45.);
  gl_FragColor.rgb=gl_FragColor.rgb*(mix(1.,.62,m)+lk*L*1.45*vec3(1.,.8,.55))+vec3(1.,.93,.74)*tl*.55;}
+gl_FragColor.rgb*=1.-.45*tubeOut;`);
+   // Comic bore (Nov 28 2026, owner 306 / 307: "harsh round light blobs"): the lining is baked at full albedo and ALL the light is
+   // here: a low ambient (a tunnel is dark between its lamps), each bulkhead lamp a small bloom inside a wide pool with no edge
+   // (soft-kneed, warm), the mouths' daylight reaching BORE_LIGHT.mouthReach m in and growing as you near them (Night: a cool dim
+   // glow), and the train's headlight on the walls ahead of its nose. Same lamp list and loop as above: ~4 exp per tube pixel.
+   if(CB)sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
+{vec2 D=vec2(${((E.x-W.x)/chordL).toFixed(5)},${((E.z-W.z)/chordL).toFixed(5)});float a=dot(vTubeW.xz-vec2(${W.x.toFixed(3)},${W.z.toFixed(3)}),D);
+ int k=int(floor((a-${lampA0.toFixed(2)})/${lampDA.toFixed(3)}+.5));float L=0.;
+ for(int j=-2;j<=2;j++){vec3 d=vTubeW-uLamp[clamp(k+j,0,${NL-1})].xyz;float d2=dot(d,d);L+=${BORE_LIGHT.core[0].toFixed(2)}*exp(-d2/${BORE_LIGHT.core[1].toFixed(2)})+${BORE_LIGHT.pool[0].toFixed(2)}*exp(-d2/${BORE_LIGHT.pool[1].toFixed(1)});}
+ L=L/(1.+.5*L);
+ float e=max(exp(-max(a,0.)/${BORE_LIGHT.mouthReach.toFixed(1)}),exp(-max(${chordL.toFixed(2)}-a,0.)/${BORE_LIGHT.mouthReach.toFixed(1)}));
+ vec3 day=mix(vec3(1.,.95,.86),vec3(.15,.2,.3),uTubeNight);float amb=mix(${BORE_LIGHT.amb.toFixed(2)},${BORE_LIGHT.ambNight.toFixed(2)},uTubeNight);
+ vec2 td=vTubeW.xz-uTrainLamp.xy;float al=dot(td,D),hy=(vTubeW.y-${(B+1.9).toFixed(2)})/2.8;
+ float beam=uTrainLamp.w*smoothstep(-2.,3.,al)*exp(-max(al,0.)/${BORE_LIGHT.beamReach.toFixed(1)})*exp(-hy*hy);
+ // one soft knee over all the light (a lamp by a mouth at noon never clips the stone to white: the pools stay pools)
+ vec3 lt=vec3(amb)+day*e*${BORE_LIGHT.mouthGain.toFixed(2)}+L*${BORE_LIGHT.poolGain.toFixed(2)}*vec3(1.,.74,.42)+beam*${BORE_LIGHT.beamGain.toFixed(2)}*vec3(1.,.95,.8);lt=lt*${BORE_LIGHT.knee[1].toFixed(2)}/(1.+${BORE_LIGHT.knee[0].toFixed(2)}*lt);
+ gl_FragColor.rgb=gl_FragColor.rgb*lt+day*e*e*.03+vec3(1.,.93,.74)*beam*.04;}
 gl_FragColor.rgb*=1.-.45*tubeOut;`);};
-  mat.customProgramCacheKey=()=>'train-tunnel-lit';
+  mat.customProgramCacheKey=()=>'train-tunnel-lit'+(CB?'-comic':'');
   const m=new T.Mesh(g,mat);m.name='train-tunnel-tube';m.matrixAutoUpdate=false;m.userData.ownDraw=true;return m;
  }
  function portalColliders(x:number,z:number,o:{x:number;z:number},a:{x:number;z:number},half:number){const out:Obstacle[]=[];

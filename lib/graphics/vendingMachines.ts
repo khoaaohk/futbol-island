@@ -8,6 +8,7 @@ import {patchVendingNight} from './machineNightGlow';
 import {machineStock,VENDING_MACHINES,VENDING_SIZE,type VendingMachine,type VendingMachineId} from '../town/vendingCatalog';
 import {drawVendingProduct,vendingBallPicture} from './vendingProductArt';
 import {FACE_SIZE,VENDING_BAY,VENDING_FACE_LAYOUT} from './vendingFaceLayout';
+import {vendingComic,VC,VC_INK,VC_ATLAS,paintComicAtlas,comicCabinetExtras,comicBayExtras,paintComicGlassTile,comicBallOnCell} from './vendingComic';
 import {drawDrink,drawDrinkTile} from './drinkArt';
 import {DRINK_MACHINE_IDS,drinksAt,drinkStockOf,type Drink,type DrinkMachineId} from '../town/drinkMachines';
 
@@ -79,19 +80,39 @@ function createPictures(){
 type Pictures=ReturnType<typeof createPictures>;
 /** The 512×423 glass art is stretched onto the taller glass panel; widen round things by this ratio to keep them round. */
 const GLASS_ROUND=(FACE_SIZE.h*L.glass.h/423)/(FACE_SIZE.w*L.glass.w/512);
+/** Comic look (vendingComic.ts): a ball's baked picture drawn with its shade band, highlight and ink line (in a scratch canvas, so
+ *  the band is clipped to the ball); the shipped look draws the cell as before. */
+type BallCell={x:number;y:number;w:number;h:number};
+function drawBall(c:Ctx,img:HTMLImageElement,b:BallCell,dx:number,dy:number,dw:number,dh:number){
+ if(!vendingComic()||typeof document==='undefined'){c.drawImage(img,b.x,b.y,b.w,b.h,dx,dy,dw,dh);return;}
+ const s=document.createElement('canvas');s.width=b.w*2;s.height=b.h*2;const g=s.getContext('2d');if(!g){c.drawImage(img,b.x,b.y,b.w,b.h,dx,dy,dw,dh);return;}
+ g.drawImage(img,b.x,b.y,b.w,b.h,0,0,s.width,s.height);comicBallOnCell(g,s.width,s.height);c.drawImage(s,0,0,s.width,s.height,dx,dy,dw,dh);s.width=s.height=1;
+}
+/** Comic look: a price as a small printed shelf-edge card (cream card, ink edge, gold coin, ink numerals). `fs` = numeral px. */
+function comicPriceCard(c:Ctx,x:number,y:number,w:number,h:number,text:string,fs:number){
+ const lw=Math.max(1.5,h*.09);c.save();c.textAlign='center';c.textBaseline='middle';c.fillStyle=VC_INK;roundRect(c,x,y+h*.1,w,h,h*.2);c.fill();c.fillStyle=VC.card;roundRect(c,x,y,w,h,h*.2);c.fill();c.strokeStyle=VC_INK;c.lineWidth=lw;c.stroke();
+ const r=h*.3,cx=x+w/2;c.fillStyle=VC.coinRim;c.beginPath();c.arc(cx-fs*.62,y+h/2,r,0,Math.PI*2);c.fill();c.fillStyle=VC.coin;c.beginPath();c.arc(cx-fs*.62,y+h/2,r*.76,0,Math.PI*2);c.fill();
+ c.fillStyle=VC.price;c.font=`900 ${fs}px ui-monospace,Menlo,monospace`;c.fillText(text,cx+fs*.5,y+h/2+1);c.restore();
+}
+/** Comic look: the row label as a flip-sign (two cream leaves, a seam, two hinge pins; gold for the specials row). */
+function comicFlipSign(c:Ctx,x:number,y:number,w:number,h:number,special:boolean){
+ c.save();c.fillStyle=VC_INK;roundRect(c,x,y,w,h,h*.14);c.fill();const i=Math.max(2,h*.07);c.fillStyle=special?VC.gold:VC.flip;roundRect(c,x+i,y+i,w-2*i,h-2*i-i*.6,h*.1);c.fill();
+ c.fillStyle=special?VC.goldShade:VC.flipShade;c.fillRect(x+i,y+h/2,w-2*i,h/2-i*1.6);c.fillStyle=VC_INK;c.globalAlpha=.2;c.fillRect(x+i,y+h/2-Math.max(1,h*.02)/2,w-2*i,Math.max(1,h*.02));c.globalAlpha=1;
+ for(const px of [x+i*2.2,x+w-i*2.2]){c.beginPath();c.arc(px,y+h/2,Math.max(1.5,h*.05),0,Math.PI*2);c.fill();}c.restore();
+}
 /** One shop machine's glass (page one of its stock) in the 512×423 logical space; the caller scales it into place. */
 /** `ballWiden` widens the balls for a known angled view (the close-up), so they read round there. */
 function paintShopGlass(c:Ctx,machine:VendingMachine,pics:Pictures,changed:()=>void,ballWiden=1){
  const PAGE_ONE=machineStock(machine.id).flatMap(row=>row.items).slice(0,6).map(item=>({...item,kind:item.kind==='gear'?item.storeItem!.category:item.kind,special:item.row==='special'}));const [X,Y,W,H]=[0,0,512,423],G=L.glass,px=(r:{x:number;y:number;w:number;h:number})=>[X+(r.x-G.x)/G.w*W,Y+(r.y-G.y)/G.h*H,r.w/G.w*W,r.h/G.h*H];
  c.save();c.textAlign='center';c.textBaseline='middle';
- c.fillStyle='#23272e';c.fillRect(X,Y,W,H);const b=8,g=c.createLinearGradient(0,Y,0,Y+H);g.addColorStop(0,'#81a6a5');g.addColorStop(1,'#8aafab');c.fillStyle=g;c.fillRect(X+b,Y+b,W-2*b,H-2*b);
- for(const r of [L.prev,L.next]){const [x,y,w,h]=px(r);c.fillStyle='#23272e';roundRect(c,x,y,w,h,8);c.fill();c.fillStyle='#fff1d3';c.beginPath();const cx=x+w/2,cy=y+h/2,d=r===L.prev?-1:1;c.moveTo(cx+d*9,cy);c.lineTo(cx-d*7,cy-10);c.lineTo(cx-d*7,cy+10);c.fill();}
+ const k=vendingComic();c.fillStyle=k?VC.frame:'#23272e';c.fillRect(X,Y,W,H);const b=8,g=c.createLinearGradient(0,Y,0,Y+H);g.addColorStop(0,k?VC.glass0:'#81a6a5');if(k){g.addColorStop(.62,VC.glass0);g.addColorStop(.63,VC.glass1);}g.addColorStop(1,k?VC.glass1:'#8aafab');c.fillStyle=g;c.fillRect(X+b,Y+b,W-2*b,H-2*b);
+ for(const r of [L.prev,L.next]){const [x,y,w,h]=px(r);c.fillStyle=k?VC_INK:'#23272e';roundRect(c,x,y,w,h,8);c.fill();if(k){c.fillStyle=machine.color;roundRect(c,x+3,y+3,w-6,h-9,6);c.fill();}c.fillStyle='#fff1d3';c.beginPath();const cx=x+w/2,cy=y+h/2,d=r===L.prev?-1:1;c.moveTo(cx+d*9,cy);c.lineTo(cx-d*7,cy-10);c.lineTo(cx-d*7,cy+10);c.fill();}
  {const [x,y,w,h]=px(L.label),gg=c.createLinearGradient(x,0,x+w,0);gg.addColorStop(0,'#ffb800');gg.addColorStop(.5,'#ffe27a');gg.addColorStop(1,'#ffb800');c.fillStyle=gg;roundRect(c,x,y,w,h,8);c.fill();
-  const hd=pageOne(machine).header;if(!hd.special){c.fillStyle='#2e333b';roundRect(c,x,y,w,h,8);c.fill();}c.fillStyle=hd.special?'#5a2a00':'#fff1d3';c.font='900 21px system-ui,sans-serif';c.fillText(`${hd.label}  1/${hd.pages}`,x+w/2,y+h/2+1,w-12);}
+  const hd=pageOne(machine).header;if(!hd.special){c.fillStyle='#2e333b';roundRect(c,x,y,w,h,8);c.fill();}if(k)comicFlipSign(c,x,y,w,h,hd.special);c.fillStyle=k?(hd.special?VC.goldInk:VC_INK):hd.special?'#5a2a00':'#fff1d3';c.font='900 21px system-ui,sans-serif';c.fillText(`${hd.label}  1/${hd.pages}`,x+w/2,y+h/2+1,w-12);}
  for(let row=0;row<2;row++){
   const r=L.slots[row*L.cols],[x,y,w,h]=px({x:r.x,y:r.y+r.h*.53,w:.91,h:r.h*.46});
   // A flat printed rail (Sep 30 2026: no painted bevels or side returns; the real cabinet gives the machine its depth).
-  c.fillStyle='#466574';c.fillRect(x,y,w,h);c.fillStyle='#b8cbcc';c.fillRect(x,y,w,3);
+  c.fillStyle=k?VC.rail:'#466574';c.fillRect(x,y,w,h);c.fillStyle=k?VC.railTop:'#b8cbcc';c.fillRect(x,y,w,3);
  }
  L.slots.forEach((r,i)=>{const [x,y,w,h]=px(r),item=PAGE_ONE[i];if(!item)return;
   const pushY=y+h*L.slotPush.y,pushH=h*L.slotPush.h,nameY=y+h*.59,winH=h*.53-6,shelfY=y+h*.53;
@@ -101,12 +122,14 @@ function paintShopGlass(c:Ctx,machine:VendingMachine,pics:Pictures,changed:()=>v
   // Balls: the baked picture of that ball (ball-<style>.png: the real in-game ball, the same on every machine), resting ON the
   // shelf line (just above it: the shelf's metal lip stands proud of the glass and would hide the bottom). Its framing (scripts/capture-vending-products.cjs): width = diameter + 4, the contact shadow below.
   // A ball without one (none today) draws its miniature instead, so there is never a 404.
-  if(ballSrc){const d=size*1.56,base=shelfY-h*.025,b=ballSrc;pics.draw(c,b.src,img=>{const k=d/(b.w-4),dw=b.w*k*GLASS_ROUND*ballWiden,dh=b.h*k;c.drawImage(img,b.x,b.y,b.w,b.h,cx-dw/2,base-d-2*k,dw,dh);},changed);}
+  if(ballSrc){const d=size*1.56,base=shelfY-h*.025,b=ballSrc;pics.draw(c,b.src,img=>{const k=d/(b.w-4),dw=b.w*k*GLASS_ROUND*ballWiden,dh=b.h*k;drawBall(c,img,b,cx-dw/2,base-d-2*k,dw,dh);},changed);}
   else if(item.kind==='pack'){const ps=winH*.4;c.save();c.translate(cx,0);c.scale(GLASS_ROUND,1);drawVendingProduct(c,item.id,item.kind,0,shelfY-ps-2,ps,false);c.restore();}
   else drawVendingProduct(c,item.id,item.kind,cx,y+4+winH-size*.86,size,false);
-  c.fillStyle='#fff1d3';c.font='800 19px system-ui,sans-serif';const words=item.label.split(' '),lines:string[]=[''];for(const word of words){const i=lines.length-1,trial=lines[i]?lines[i]+' '+word:word;if((c.measureText(trial)?.width??trial.length*10)>w-8&&lines[i])lines.push(word);else lines[i]=trial;}lines.slice(0,2).forEach((label,j)=>c.fillText(label,cx,nameY+12+j*21,w-8));
+  c.fillStyle=k?VC.name:'#fff1d3';c.font='800 19px system-ui,sans-serif';const words=item.label.split(' '),lines:string[]=[''];for(const word of words){const i=lines.length-1,trial=lines[i]?lines[i]+' '+word:word;if((c.measureText(trial)?.width??trial.length*10)>w-8&&lines[i])lines.push(word);else lines[i]=trial;}lines.slice(0,2).forEach((label,j)=>c.fillText(label,cx,nameY+12+j*21,w-8));
+  if(k){comicPriceCard(c,x+w*.14,pushY-2,w*.72,pushH+4,String(item.price),19);return;}
   c.fillStyle='#1c1f25';roundRect(c,x+6,pushY,w-12,pushH,pushH/2);c.fill();c.fillStyle='#56606b';c.beginPath();c.arc(x+6+pushH*.7,pushY+pushH/2,pushH*.18,0,Math.PI*2);c.fill();
   c.fillStyle='#f2b62c';c.beginPath();c.arc(cx-12,pushY+pushH/2,pushH*.24,0,Math.PI*2);c.fill();c.fillStyle='#7cf29a';c.font='800 19px ui-monospace,Menlo,monospace';c.fillText(String(item.price),cx+10,pushY+pushH/2+1);});
+ if(k){for(const [a,bb,al] of [[.26,.36,.16],[.39,.42,.11]] as const){c.fillStyle=`rgba(255,255,255,${al})`;c.beginPath();c.moveTo(X+W*a,Y);c.lineTo(X+W*bb,Y);c.lineTo(X+W*(bb-.18),Y+H);c.lineTo(X+W*(a-.18),Y+H);c.fill();}c.restore();return;}
  c.fillStyle='rgba(255,255,255,.3)';c.beginPath();c.moveTo(X+W*.28,Y);c.lineTo(X+W*.4,Y);c.lineTo(X+W*.22,Y+H);c.lineTo(X+W*.1,Y+H);c.fill();c.restore();
 }
 /** Any machine's glass, in the 512×423 logical space. */
@@ -120,24 +143,26 @@ function paintGlass(c:Ctx,machine:VendingMachine,pics:Pictures,changed:()=>void,
  * lower lip, which overhangs the top of the LED/coin strip, so nothing is clipped.
  */
 function paintLed(c:Ctx,w:number,h:number,msg:string,sub:string){
- c.save();c.fillStyle='#0a0f0b';roundRect(c,0,0,w,h,h*.06);c.fill();c.fillStyle='#152018';c.fillRect(h*.05,h*.05,w-h*.1,h*.9);
+ const k=vendingComic();c.save();c.fillStyle=k?VC_INK:'#0a0f0b';roundRect(c,0,0,w,h,h*(k?.12:.06));c.fill();c.fillStyle=k?VC.led:'#152018';if(k){roundRect(c,h*.07,h*.07,w-h*.14,h*.86,h*.08);c.fill();const v=c.createRadialGradient(w/2,h/2,h*.1,w/2,h/2,w*.6);v.addColorStop(0,'#7cf29a1c');v.addColorStop(1,'#7cf29a00');c.fillStyle=v;c.fillRect(h*.07,h*.07,w-h*.14,h*.86);}else c.fillRect(h*.05,h*.05,w-h*.1,h*.9);
  c.fillStyle='#00000014';for(let y=h*.06;y<h*.94;y+=Math.max(2,h*.03))c.fillRect(h*.05,y,w-h*.1,Math.max(1,h*.01));
  c.textAlign='left';c.textBaseline='middle';c.shadowColor='#7cf29a88';c.shadowBlur=h*.06;c.fillStyle='#7cf29a';c.font=`800 ${h*.25}px ui-monospace,Menlo,monospace`;c.fillText(msg,h*.18,h*.45,w-h*.3);
  c.shadowBlur=0;c.fillStyle='#b6f5c6';c.font=`600 ${h*.17}px system-ui,sans-serif`;c.fillText(sub,h*.18,h*.74,w-h*.3);c.restore();
 }
 function paintCoin(c:Ctx,w:number,h:number,coins:number|null){
- c.save();c.textAlign='center';c.textBaseline='middle';const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#b9bfc8');g.addColorStop(.35,'#e1e4e9');g.addColorStop(1,'#c3c8d0');c.fillStyle=g;roundRect(c,0,0,w,h,h*.05);c.fill();
- c.strokeStyle='#6e828d';c.lineWidth=Math.max(1,h*.02);c.strokeRect(h*.01,h*.01,w-h*.02,h*.98);
+ const k=vendingComic();c.save();c.textAlign='center';c.textBaseline='middle';const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#b9bfc8');g.addColorStop(.35,'#e1e4e9');g.addColorStop(1,'#c3c8d0');c.fillStyle=k?VC.metal:g;roundRect(c,0,0,w,h,h*(k?.1:.05));c.fill();
+ if(k){c.fillStyle=VC.metalShade;c.fillRect(0,h*.62,w,h*.38);c.strokeStyle=VC_INK;c.lineWidth=Math.max(2,h*.05);roundRect(c,h*.025,h*.025,w-h*.05,h*.95,h*.1);c.stroke();}else{c.strokeStyle='#6e828d';c.lineWidth=Math.max(1,h*.02);c.strokeRect(h*.01,h*.01,w-h*.02,h*.98);}
  const text=coins===null?'- - -':String(Math.max(0,Math.round(coins))).padStart(3,'0');c.font=`900 ${h*.17}px ui-monospace,Menlo,monospace`;
  const tw=Math.min(w*.86,(c.measureText(text)?.width??text.length*h*.1)+h*.16),ty=h*.19,th=h*.24;c.fillStyle='#152018';roundRect(c,(w-tw)/2,ty,tw,th,h*.04);c.fill();c.fillStyle='#7cf29a';c.fillText(text,w/2,ty+th/2+h*.01,tw-h*.08);
- const mw=h*.14,my=h*.49,mh=h*.3;c.fillStyle='#50565f';roundRect(c,w/2-mw/2-h*.035,my-h*.035,mw+h*.07,mh+h*.07,mw);c.fill();c.fillStyle='#1b1d21';roundRect(c,w/2-mw/2,my,mw,mh,mw/2);c.fill();
- c.fillStyle='#2b3440';c.font=`900 ${h*.12}px system-ui,sans-serif`;c.fillText('COINS',w/2,h*.9);c.restore();
+ const mw=h*.14,my=h*.49,mh=h*.3;c.fillStyle=k?VC.brass:'#50565f';roundRect(c,w/2-mw/2-h*.035,my-h*.035,mw+h*.07,mh+h*.07,mw);c.fill();if(k){c.strokeStyle=VC_INK;c.lineWidth=Math.max(1,h*.02);c.stroke();}c.fillStyle=k?VC_INK:'#1b1d21';roundRect(c,w/2-mw/2,my,mw,mh,mw/2);c.fill();
+ c.fillStyle=k?VC_INK:'#2b3440';c.font=`900 ${h*.12}px system-ui,sans-serif`;c.fillText('COINS',w/2,h*.9);c.restore();
 }
 function paintTray(c:Ctx,w:number,h:number){
  c.save();const e=h*.055,g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#090e14');g.addColorStop(.58,'#090e14');g.addColorStop(.59,'#202b34');g.addColorStop(1,'#11191f');c.fillStyle=g;c.fillRect(0,0,w,h);
- c.strokeStyle='#2b2f36';c.lineWidth=e*2;c.strokeRect(0,0,w,h);c.fillStyle='#89959c';c.fillRect(e,h-e*2,w-e*2,e);
- const flap=c.createLinearGradient(0,e,0,e+h*.25);flap.addColorStop(0,'#56616c');flap.addColorStop(1,'#303b46');c.fillStyle='#0007';c.fillRect(e,e+h*.25,w-e*2,h*.04);c.fillStyle=flap;c.fillRect(e,e,w-e*2,h*.25);c.fillStyle='#85919b';c.fillRect(e,e+h*.25-h*.022,w-e*2,h*.022);
- c.textAlign='right';c.textBaseline='alphabetic';c.font=`900 ${h*.14}px ui-monospace,Menlo,monospace`;(c as Ctx&{letterSpacing?:string}).letterSpacing=`${h*.011}px`;c.fillStyle='#000';c.fillText('PUSH',w-h*.14,h*.74+1);c.fillStyle='#9aa3ad';c.fillText('PUSH',w-h*.14,h*.74);c.restore();
+ const k=vendingComic();if(k){c.fillStyle=VC.tray;c.fillRect(0,0,w,h);c.fillStyle='#2a2238';c.fillRect(0,h*.62,w,h*.38);}
+ c.strokeStyle=k?VC_INK:'#2b2f36';c.lineWidth=e*2;c.strokeRect(0,0,w,h);c.fillStyle=k?VC.metalShade:'#89959c';c.fillRect(e,h-e*2,w-e*2,e);
+ const flap=c.createLinearGradient(0,e,0,e+h*.25);flap.addColorStop(0,k?VC.flapLight:'#56616c');if(k){flap.addColorStop(.45,VC.flapLight);flap.addColorStop(.46,VC.flap);}flap.addColorStop(1,k?VC.flap:'#303b46');c.fillStyle='#0007';c.fillRect(e,e+h*.25,w-e*2,h*.04);c.fillStyle=flap;c.fillRect(e,e,w-e*2,h*.25);c.fillStyle=k?VC_INK:'#85919b';c.fillRect(e,e+h*.25-h*.022,w-e*2,h*.022);
+ if(k){c.fillStyle=VC_INK;for(const hx of [w*.08,w*.92]){c.beginPath();c.arc(hx,e+h*.05,h*.025,0,Math.PI*2);c.fill();}}
+ c.textAlign='right';c.textBaseline='alphabetic';c.font=`900 ${h*.14}px ui-monospace,Menlo,monospace`;(c as Ctx&{letterSpacing?:string}).letterSpacing=`${h*.011}px`;c.fillStyle='#000';c.fillText('PUSH',w-h*.14,h*.74+1);c.fillStyle=k?VC.flapLight:'#9aa3ad';c.fillText('PUSH',w-h*.14,h*.74);c.restore();
 }
 /** A panel's true proportions (width ÷ height) on the machine. */
 const aspect=(r:{w:number;h:number})=>r.w*FACE_SIZE.w/(r.h*FACE_SIZE.h);
@@ -148,6 +173,7 @@ const GREETING={shop:['いらっしゃいませ!','Pick an item'],drinks:['い�
 function drawAtlas(machines:VendingMachine[],coins:()=>number|null){
  const canvas=document.createElement('canvas');canvas.width=ATLAS_W;canvas.height=ATLAS_H;const c=canvas.getContext('2d')!;
  c.fillStyle='#1a1d24';c.fillRect(0,0,ATLAS_W,ATLAS_H);c.fillStyle='#ffffff';c.fillRect(0,0,10,10);
+ if(vendingComic())paintComicAtlas(c);
  c.textAlign='center';c.textBaseline='middle';
  const pics=createPictures();let map:T.CanvasTexture|null=null;const changed=()=>{if(map)map.needsUpdate=true;};
  // Glass: dark frame, light shelves, shelf header (prev · row label · next) and six product slots with lit push buttons.
@@ -195,22 +221,22 @@ type Rect={x:number;y:number;w:number;h:number};
 const shelfLine=(r:Rect)=>r.y+r.h*VENDING_BAY.shelf;
 /** Header strip: ◀ · row label · ▶ (drinks: one blue のみもの banner), flat. */
 function paintHeader(c:Ctx,at:(r:Rect)=>number[],machine:VendingMachine,header:{label:string;special:boolean;pages:number}){
- const [gx,gy,gw]=at(L.glass),[,ly,,lh]=at(L.label);c.save();c.fillStyle='#23272e';c.fillRect(gx,gy,gw,ly+lh-gy+2);c.textAlign='center';c.textBaseline='middle';
+ const [gx,gy,gw]=at(L.glass),[,ly,,lh]=at(L.label);const k=vendingComic();c.save();c.fillStyle=k?VC.frame:'#23272e';c.fillRect(gx,gy,gw,ly+lh-gy+2);c.textAlign='center';c.textBaseline='middle';
  if(machine.drinks){const [x,y]=at(L.prev),[x2,,w2]=at(L.next),bw=x2+w2-x,g=c.createLinearGradient(x,0,x+bw,0);g.addColorStop(0,'#1d5fb8');g.addColorStop(.5,'#3f8ee6');g.addColorStop(1,'#1d5fb8');c.fillStyle=g;roundRect(c,x,y,bw,lh,lh*.16);c.fill();
   c.fillStyle='#ffffff';c.font=`900 ${lh*.42}px system-ui,sans-serif`;c.fillText(header.label,x+bw/2,y+lh/2,bw*.9);c.restore();return;}
- for(const r of [L.prev,L.next]){const [x,y,w,h]=at(r);c.fillStyle='#2e333b';roundRect(c,x,y,w,h,h*.14);c.fill();c.fillStyle='#fff1d3';c.beginPath();const cx=x+w/2,cy=y+h/2,d=r===L.prev?-1:1,a=h*.2;c.moveTo(cx+d*a,cy);c.lineTo(cx-d*a*.8,cy-a);c.lineTo(cx-d*a*.8,cy+a);c.fill();}
- const [x,y,w,h]=at(L.label);if(header.special){const g=c.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'#ffb800');g.addColorStop(.5,'#ffe27a');g.addColorStop(1,'#ffb800');c.fillStyle=g;}else c.fillStyle='#2e333b';roundRect(c,x,y,w,h,h*.14);c.fill();
- c.fillStyle=header.special?'#5a2a00':'#fff1d3';c.font=`900 ${h*.34}px system-ui,sans-serif`;c.fillText(`${header.label}  1/${header.pages}`,x+w/2,y+h/2+1,w*.92);c.restore();
+ for(const r of [L.prev,L.next]){const [x,y,w,h]=at(r);c.fillStyle=k?VC_INK:'#2e333b';roundRect(c,x,y,w,h,h*.14);c.fill();if(k){const i=Math.max(2,h*.07);c.fillStyle=machine.color;roundRect(c,x+i,y+i,w-2*i,h-2*i-i*.8,h*.1);c.fill();}c.fillStyle='#fff1d3';c.beginPath();const cx=x+w/2,cy=y+h/2,d=r===L.prev?-1:1,a=h*.2;c.moveTo(cx+d*a,cy);c.lineTo(cx-d*a*.8,cy-a);c.lineTo(cx-d*a*.8,cy+a);c.fill();}
+ const [x,y,w,h]=at(L.label);if(header.special){const g=c.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'#ffb800');g.addColorStop(.5,'#ffe27a');g.addColorStop(1,'#ffb800');c.fillStyle=g;}else c.fillStyle='#2e333b';roundRect(c,x,y,w,h,h*.14);c.fill();if(k)comicFlipSign(c,x,y,w,h,header.special);
+ c.fillStyle=k?(header.special?VC.goldInk:VC_INK):header.special?'#5a2a00':'#fff1d3';c.font=`900 ${h*.34}px system-ui,sans-serif`;c.fillText(`${header.label}  1/${header.pages}`,x+w/2,y+h/2+1,w*.92);c.restore();
 }
 /** A price rail (the flat front of a shelf slab): name, COLD/HOT tag for drinks, and the lit-button pill with the price. */
 function paintRail(c:Ctx,at:(r:Rect)=>number[],row:number,items:ShelfItem[]){
  const r0=L.slots[row*L.cols],[,top]=at({...r0,y:shelfLine(r0)}),[,sy,,sh]=at(r0),bottom=sy+sh,[gx,,gw]=at(L.glass);
- c.save();c.fillStyle='#466574';c.fillRect(gx,top,gw,bottom-top);c.fillStyle='#b8cbcc';c.fillRect(gx,top,gw,Math.max(1,sh*.012));c.textAlign='center';c.textBaseline='middle';
+ const k=vendingComic();c.save();c.fillStyle=k?VC.rail:'#466574';c.fillRect(gx,top,gw,bottom-top);c.fillStyle=k?VC.railTop:'#b8cbcc';c.fillRect(gx,top,gw,Math.max(1,sh*.012));c.textAlign='center';c.textBaseline='middle';
  for(let col=0;col<L.cols;col++){const i=row*L.cols+col,item=items[i];if(!item)continue;const [x,y,w,h]=at(L.slots[i]),cx=x+w/2,fs=h*.075;
-  c.fillStyle='#fff1d3';c.font=`800 ${fs}px system-ui,sans-serif`;const words=item.label.split(' '),lines:string[]=[''];for(const word of words){const k=lines.length-1,trial=lines[k]?lines[k]+' '+word:word;if((c.measureText(trial)?.width??trial.length*fs*.55)>w*.92&&lines[k])lines.push(word);else lines[k]=trial;}
+  c.fillStyle=k?VC.name:'#fff1d3';c.font=`800 ${fs}px system-ui,sans-serif`;const words=item.label.split(' '),lines:string[]=[''];for(const word of words){const k=lines.length-1,trial=lines[k]?lines[k]+' '+word:word;if((c.measureText(trial)?.width??trial.length*fs*.55)>w*.92&&lines[k])lines.push(word);else lines[k]=trial;}
   const nameTop=y+h*(VENDING_BAY.shelf+.08)+(lines.length<2?fs*.56:0);lines.slice(0,2).forEach((t,j)=>c.fillText(t,cx,nameTop+j*fs*1.12,w*.92));
   if(item.drink){const hot=item.drink.temp==='hot',ty=y+h*.76,th=h*.075;c.fillStyle=hot?'#d8342c':'#2a74d1';roundRect(c,x+w*.14,ty-th/2,w*.72,th,th*.3);c.fill();c.fillStyle='#fff';c.font=`900 ${th*.62}px system-ui,sans-serif`;c.fillText(hot?'あったか～い HOT':'つめた～い COLD',cx,ty+1,w*.68);}
-  const py=y+h*L.slotPush.y,ph=h*L.slotPush.h;c.fillStyle='#1c1f25';roundRect(c,x+w*.06,py,w*.88,ph,ph/2);c.fill();c.fillStyle='#56606b';c.beginPath();c.arc(x+w*.06+ph*.7,py+ph/2,ph*.18,0,Math.PI*2);c.fill();
+  const py=y+h*L.slotPush.y,ph=h*L.slotPush.h;if(k){comicPriceCard(c,x+w*.16,py,w*.68,ph,String(item.price),ph*.62);continue;}c.fillStyle='#1c1f25';roundRect(c,x+w*.06,py,w*.88,ph,ph/2);c.fill();c.fillStyle='#56606b';c.beginPath();c.arc(x+w*.06+ph*.7,py+ph/2,ph*.18,0,Math.PI*2);c.fill();
   c.fillStyle='#f2b62c';c.beginPath();c.arc(cx-ph*.45,py+ph/2,ph*.24,0,Math.PI*2);c.fill();c.fillStyle='#7cf29a';c.font=`800 ${ph*.6}px ui-monospace,Menlo,monospace`;c.fillText(String(item.price),cx+ph*.35,py+ph/2+1);}
  c.restore();
 }
@@ -236,7 +262,7 @@ const fitOf=(kind:string)=>PRODUCT_FIT[kind]??{h:.72,w:.8};
 const BALL_PAD=14/103;
 function paintProduct(c:Ctx,cell:number[],item:ShelfItem,pics:Pictures,changed:()=>void,view?:ProductView){
  const [x,y,w,h]=cell,f=fitOf(item.kind),ph=h*f.h,pw=Math.min(w*.9,ph*f.w/f.h*(item.kind==='ball'?1:1)),cx=x+w/2,base=y+h;
- if(item.kind==='ball'){const b=vendingBallPicture(item.id);if(b){pics.draw(c,b.src,img=>{const k=Math.min(pw,ph)/(b.w-4),dw=b.w*k,dh=b.h*k;c.drawImage(img,b.x,b.y,b.w,b.h,cx-dw/2,base-dh+dh*BALL_PAD,dw,dh);},changed);return;}}
+ if(item.kind==='ball'){const b=vendingBallPicture(item.id);if(b){pics.draw(c,b.src,img=>{const k=Math.min(pw,ph)/(b.w-4),dw=b.w*k,dh=b.h*k;drawBall(c,img,b,cx-dw/2,base-dh+dh*BALL_PAD,dw,dh);},changed);return;}}
  // Drinks: seen from the close-up camera (their sprite turns to face it), so caps, shoulders and labels match the bay's perspective.
  if(item.drink){drawDrink(c,item.drink.art,cx,base-h*.02,ph,undefined,view??'front');return;}
  // Books and packs: the flat front art (drawVendingProduct centres them on s; a book is 1.7 s tall, a pack 2 s).
@@ -250,7 +276,7 @@ function faceQuad(r:Rect,z:number,uv:number[],W:number,H:number){
 function merge(parts:T.BufferGeometry[]){const m=mergeGeometries(parts)!;parts.forEach(g=>g.dispose());m.computeBoundingSphere();return m;}
 /** The recessed bay behind the glass, in the shared machine material (lit like the cabinet): a cabinet-coloured frame around the
  * hole (replacing the cut cabinet front), back wall, side walls, the header block and two shelf slabs, plus `extra` boxes. */
-function bayGeometry(m:VendingMachine,extra:T.BufferGeometry[]){
+function bayGeometry(m:VendingMachine,extra:T.BufferGeometry[],stands?:{x:number;y:number;z:number;w:number}[]){
  const F=VENDING_FACE,front=VENDING_SIZE.d/2,D=VENDING_BAY.depth,{w,h}=VENDING_SIZE,X=(u:number)=>F.x0+u*FACE_SIZE.w,Y=(v:number)=>F.y1-v*FACE_SIZE.h,G=L.glass;
  const x0=X(G.x),x1=X(G.x+G.w),yTop=Y(G.y),yBot=Y(G.y+G.h),cx=(x0+x1)/2,bw=x1-x0,cabBottom=.08,cabTop=h-.08,parts:T.BufferGeometry[]=[...extra];
  const lit=(g:T.BufferGeometry,color:string)=>{const u=atlasUV(g,R.white),n=u.toNonIndexed();u.dispose();parts.push(paint(n,color));};
@@ -258,20 +284,27 @@ function bayGeometry(m:VendingMachine,extra:T.BufferGeometry[]){
  lit(new T.PlaneGeometry(w/2-x1,cabTop-cabBottom).translate((x1+w/2)/2,(cabTop+cabBottom)/2,front),m.color);
  lit(new T.PlaneGeometry(bw,cabTop-yTop).translate(cx,(cabTop+yTop)/2,front),m.color);
  lit(new T.PlaneGeometry(bw,yBot-cabBottom).translate(cx,(yBot+cabBottom)/2,front),m.color);
- const drinks=Boolean(m.drinks),wall=drinks?'#cfe6f4':'#8aafab';
- lit(new T.PlaneGeometry(bw,yTop-yBot).translate(cx,(yTop+yBot)/2,front-D),wall);
- lit(new T.PlaneGeometry(D,yTop-yBot).rotateY(Math.PI/2).translate(x0,(yTop+yBot)/2,front-D/2),drinks?'#b7d3e6':'#6f9696');
- lit(new T.PlaneGeometry(D,yTop-yBot).rotateY(-Math.PI/2).translate(x1,(yTop+yBot)/2,front-D/2),drinks?'#e0eef7':'#a4c3bb');
+ const drinks=Boolean(m.drinks),wall=drinks?'#cfe6f4':'#8aafab',k=vendingComic();
+ // Comic look: the back panel is LIT from inside (unlit paint on the atlas's white swatch: it glows at night with the printed face).
+ const add=(g:T.BufferGeometry,color:string,unlit=false)=>{const u=atlasUV(g,unlit?[...VC_ATLAS.glow]:R.white),n=u.index?u.toNonIndexed():u;if(n!==u)u.dispose();parts.push(paint(n,color));};
+ if(k)add(new T.PlaneGeometry(bw,yTop-yBot).translate(cx,(yTop+yBot)/2,front-D),drinks?'#eaf6ff':VC.backTop,true);else lit(new T.PlaneGeometry(bw,yTop-yBot).translate(cx,(yTop+yBot)/2,front-D),wall);
+ lit(new T.PlaneGeometry(D,yTop-yBot).rotateY(Math.PI/2).translate(x0,(yTop+yBot)/2,front-D/2),k?(drinks?'#b9d2ea':VC.sideShade):drinks?'#b7d3e6':'#6f9696');
+ lit(new T.PlaneGeometry(D,yTop-yBot).rotateY(-Math.PI/2).translate(x1,(yTop+yBot)/2,front-D/2),k?(drinks?'#e6f1fb':VC.sideLight):drinks?'#e0eef7':'#a4c3bb');
  // Header block and shelf slabs reach forward to just behind the printed rails on the face plane (no gap under the rails).
  const zb=front-D+.002,zf=F.z-.004,block=(top:number,bottom:number,color:string)=>lit(new T.BoxGeometry(bw,top-bottom,zf-zb).translate(cx,(top+bottom)/2,(zb+zf)/2),color);
- block(yTop,Y(productCell(0).y),'#23272e');
- block(Y(shelfLine(L.slots[0])),Y(L.slots[L.cols].y),drinks?'#9fbfd3':'#a9c3c1');
- block(Y(shelfLine(L.slots[L.cols])),yBot,drinks?'#9fbfd3':'#a9c3c1');
+ block(yTop,Y(productCell(0).y),k?VC.frame:'#23272e');
+ block(Y(shelfLine(L.slots[0])),Y(L.slots[L.cols].y),k?VC.slab:drinks?'#9fbfd3':'#a9c3c1');
+ block(Y(shelfLine(L.slots[L.cols])),yBot,k?VC.slab:drinks?'#9fbfd3':'#a9c3c1');
+ if(k)comicBayExtras({add,x0,x1,zBack:front-D,zFront:zf,rows:[{top:Y(productCell(0).y),floor:Y(shelfLine(L.slots[0]))},{top:Y(L.slots[L.cols].y),floor:Y(shelfLine(L.slots[L.cols]))}],
+  cols:[0,1,2].map(i=>X(L.slots[i].x+L.slots[i].w/2)),stands,light:m.light,backLow:drinks?'#cfe6f7':VC.backLow,spot:drinks?'#ffffff':VC.spot});
  return merge(parts);
 }
 /** Remap a geometry's UVs into an atlas rectangle (or a single texel for plain painted parts). */
 function atlasUV(geometry:T.BufferGeometry,[x,y,w,h]:number[]){const uv=geometry.getAttribute('uv') as T.BufferAttribute;for(let i=0;i<uv.count;i++)uv.setXY(i,(x+uv.getX(i)*w)/ATLAS_W,1-(y+(1-uv.getY(i))*h)/ATLAS_H);uv.needsUpdate=true;return geometry;}
 function paint(geometry:T.BufferGeometry,color:string){const c=new T.Color(color),n=geometry.getAttribute('position').count,a=new Float32Array(n*3);for(let i=0;i<n;i++)c.toArray(a,i*3);geometry.setAttribute('color',new T.BufferAttribute(a,3));return geometry;}
+/** Comic look: the pick box (and anything else that reads the geometry's box) stays the SHIPPED cabinet's: the box of the shipped
+ *  vertices only, not of the comic extras appended after them (header sign, canopy lip). The culling sphere covers everything. */
+function pinShippedBox(g:T.BufferGeometry){const x=g.userData.comicExtras as [number,number]|undefined;if(!x)return;const p=g.getAttribute('position'),b=new T.Box3(),v=new T.Vector3();for(let i=0;i<x[0];i++)b.expandByPoint(v.fromBufferAttribute(p,i));g.boundingBox=b;}
 function buildMachineGeometry(m:VendingMachine,index:number){
  const {w,d,h}=VENDING_SIZE,front=d/2,parts:T.BufferGeometry[]=[],dark=new T.Color(m.color).multiplyScalar(.62).getStyle();
  // Soft sweep 2 (Nov 27 2026, owner: "less blocky"): the outer shell is rounded (the cabinet's edges a 2-step arc, the cap and plinth
@@ -314,8 +347,13 @@ function buildMachineGeometry(m:VendingMachine,index:number){
  const glassPart=parts.length;
  facePanel(L.glass,glassRect(m,index),front+.01);                         // glass: header + six product slots
  facePanel(L.led,R.led);facePanel(L.coin,R.coin);facePanel(L.tray,R.tray);
+ // Comic look: the cabinet's street details (vendingComic.ts), appended to this same merged mesh after every shipped part, so the
+ // close-up's cut ranges, the pick box and the collider are the shipped ones.
+ const baseParts=parts.length;
+ if(vendingComic())comicCabinetExtras(m,(g,color,unlit)=>parts.push(paint(atlasUV(g,unlit?[...VC_ATLAS.glow]:R.white),color)),(g,rect,color)=>parts.push(paint(atlasUV(g,[...rect]),color)));
  const flat=parts.map(g=>g.index?g.toNonIndexed():g),start=(i:number)=>flat.slice(0,i).reduce((n,g)=>n+g.getAttribute('position').count,0);
  const merged=mergeGeometries(flat)!;parts.forEach(g=>g.dispose());flat.forEach(g=>g.dispose());merged.computeBoundingSphere();merged.computeBoundingBox();
+ if(parts.length>baseParts){merged.userData.comicExtras=[start(baseParts),merged.getAttribute('position').count-start(baseParts)];pinShippedBox(merged);}
  // The close-up cuts these away (collapses them) to open the real bay: the cabinet box's front face (+z, vertices 24–29 of the
  // first part) and the printed glass panel.
  // Soft cabinet: its +z face group (BoxGeometry face order; the index start is the non-indexed vertex start).
@@ -353,7 +391,7 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
  const entries=VENDING_MACHINES.map((m,i)=>{
   const geometry=buildMachineGeometry(m,i),mesh=new T.Mesh(geometry,material);mesh.name=`vending-${m.id}`;mesh.castShadow=!m.station;mesh.receiveShadow=true;
   mesh.position.set(m.x,m.y,m.z);mesh.rotation.y=m.yaw;mesh.scale.setScalar(S);mesh.updateMatrix();mesh.matrixAutoUpdate=false;root.add(mesh);mesh.updateMatrixWorld(true);
-  if(m.onSlope)footToGround(mesh,groundLift);// on a grade the cabinet's base meets the ground all round (elevation.ts propSeat; pre-push Nov 26 2026)
+  if(m.onSlope)footToGround(mesh,groundLift);pinShippedBox(geometry);// on a grade the cabinet's base meets the ground all round (elevation.ts propSeat; pre-push Nov 26 2026)
   const box=new T.Box3().setFromObject(mesh);const fx=Math.sin(m.yaw),fz=Math.cos(m.yaw);
   return {machine:m,mesh,geometry,box,front:{x:m.x+fx*1.5,z:m.z+fz*1.5},dir:new T.Vector3(fx,0,fz)};
  });
@@ -426,7 +464,7 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.name='vending-closeup';
   const state={alive:true},refresh=()=>{if(state.alive)texture.needsUpdate=true;};got.face.listeners.add(refresh);
   const printed=new T.MeshBasicMaterial({map:texture,toneMapped:false,alphaTest:.5});printed.name='vending-closeup';
-  const glassCanvas=document.createElement('canvas');glassCanvas.width=glassCanvas.height=64;{const g=glassCanvas.getContext('2d');if(g){g.fillStyle='rgba(225,250,255,.05)';g.fillRect(0,0,64,64);g.fillStyle='rgba(255,255,255,.14)';g.beginPath();g.moveTo(18,0);g.lineTo(26,0);g.lineTo(12,64);g.lineTo(4,64);g.fill();g.fillStyle='rgba(255,255,255,.08)';g.beginPath();g.moveTo(29,0);g.lineTo(31,0);g.lineTo(17,64);g.lineTo(15,64);g.fill();}}
+  const glassCanvas=document.createElement('canvas');glassCanvas.width=glassCanvas.height=64;{const g=glassCanvas.getContext('2d');if(g&&vendingComic())paintComicGlassTile(g);else if(g){g.fillStyle='rgba(225,250,255,.05)';g.fillRect(0,0,64,64);g.fillStyle='rgba(255,255,255,.14)';g.beginPath();g.moveTo(18,0);g.lineTo(26,0);g.lineTo(12,64);g.lineTo(4,64);g.fill();g.fillStyle='rgba(255,255,255,.08)';g.beginPath();g.moveTo(29,0);g.lineTo(31,0);g.lineTo(17,64);g.lineTo(15,64);g.fill();}}
   const glassMap=new T.CanvasTexture(glassCanvas);glassMap.colorSpace=T.SRGBColorSpace;const glass=new T.MeshBasicMaterial({map:glassMap,transparent:true,depthWrite:false,toneMapped:false});glass.name='vending-closeup-glass';
   const front=VENDING_SIZE.d/2,P=VENDING_BAY.product;
   const parts:CloseUpPart[]=group.map((g,gi)=>{
@@ -435,7 +473,7 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
    const G=L.glass,headerRect={x:G.x,y:G.y,w:G.w,h:productCell(0).y-G.y},rail=(row:number):Rect=>{const r=L.slots[row*L.cols],top=shelfLine(r),bottom=row===0?L.slots[L.cols].y:G.y+G.h;return {x:G.x,y:top,w:G.w,h:bottom-top};};
    const fz=VENDING_FACE.z-.003,flat=[faceQuad(headerRect,fz,at(headerRect),W,H),faceQuad(rail(0),fz,at(rail(0)),W,H),faceQuad(rail(1),fz,at(rail(1)),W,H),...[L.led,L.coin,L.tray].map(r=>faceQuad(r,fz,at(r),W,H))];
    // Products: cut-out sprites standing on the slabs, P behind the glass; boxes behind books and packs.
-   const local=g.mesh.worldToLocal(camPos.clone()),boxes:T.BufferGeometry[]=[],sprites:T.BufferGeometry[]=[],targets:CloseUpPart['targets']=[];
+   const local=g.mesh.worldToLocal(camPos.clone()),boxes:T.BufferGeometry[]=[],sprites:T.BufferGeometry[]=[],targets:CloseUpPart['targets']=[],stands:{x:number;y:number;z:number;w:number}[]=[];
    items.forEach((item,i)=>{const r=productCell(i),F=VENDING_FACE,cw=r.w*FACE_SIZE.w,ch=r.h*FACE_SIZE.h,z=front-P,cy=F.y1-(r.y+r.h/2)*FACE_SIZE.h,[ux,uy,uw,uh]=at(r),
      // The close-up is a three-quarter view, so a product set P behind the glass would drift sideways off its price rail: stand it where
      // the camera's line through the slot centre (on the rail plane) meets the product plane, so it reads centred over its price.
@@ -444,11 +482,12 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
     if(item.kind==='ball'||item.kind==='drink')q.rotateY(Math.atan2(local.x-cx,local.z-z));q.translate(cx,cy,z);sprites.push(paint(q.toNonIndexed(),'#ffffff'));q.dispose();
     const fit=fitOf(item.kind);if(fit.box){const ph=ch*fit.h*.97,pw=ph*(item.kind==='display'?.694:.7)*.97,b=new T.BoxGeometry(pw,ph,fit.box.depth).translate(cx-(item.kind==='display'?ph/1.7*.03:0),cy-ch/2+ph/2+.002,z-fit.box.depth/2-.001);
      const u=atlasUV(b,R.white),n=u.toNonIndexed();u.dispose();boxes.push(paint(n,fit.box.color));}
+    stands.push({x:cx,y:cy-ch/2,z,w:cw*(item.kind==='ball'||item.kind==='drink'?.34:.56)});
     targets.push({index:i,id:item.id,u:r.x+r.w/2,v:shelfLine(L.slots[i]),depth:P});});
    // Products = the sprites (printed, cut-out) + the thin real boxes behind books and packs (lit), one mesh with two groups so
    // they hide together when the in-use face takes over.
    const productGeometry=sprites.length?(boxes.length?(()=>{const a=merge(sprites),b=merge(boxes),m=mergeGeometries([a,b],true)!;a.dispose();b.dispose();return m;})():merge(sprites)):new T.BufferGeometry();
-   const bay=bayGeometry(g.machine,[]),printedMesh=new T.Mesh(merge(flat),printed),productMesh=new T.Mesh(productGeometry,boxes.length?[printed,material]:printed),bayMesh=new T.Mesh(bay,material);
+   const bay=bayGeometry(g.machine,[],stands),printedMesh=new T.Mesh(merge(flat),printed),productMesh=new T.Mesh(productGeometry,boxes.length?[printed,material]:printed),bayMesh=new T.Mesh(bay,material);
    const pane=new T.Mesh(faceQuad(G,VENDING_FACE.z-.0015,[0,0,64,64],64,64),glass);pane.renderOrder=2;
    const meshes=[bayMesh,printedMesh,productMesh,pane];meshes.forEach(m=>{m.name='vending-closeup';g.mesh.add(m);m.updateMatrixWorld(true);m.matrixAutoUpdate=false;});
    bayMesh.receiveShadow=true;cutFront(g,true);

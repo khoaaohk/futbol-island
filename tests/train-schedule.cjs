@@ -74,7 +74,10 @@ if(process.env.TRAIN_PURE_ONLY){console.log("train-schedule: pure ok");process.e
 // 5. wiring and heat (source checks; the built world is checked in tests/train-track.cjs)
 {const run=read('lib/town/trainRunning.ts'),world=read('lib/town/world.ts'),town=read('components/Town.tsx'),snd=read('lib/audio/islandSound.ts');
  assert((run.match(/new T\.InstancedMesh\(/g)||[]).length===2,'an InstancedMesh per train + one for all door leaves (≤ 4 draws)');
- assert(/castShadow=false/.test(run)&&!/PointLight|SpotLight|castShadow=true/.test(run),'no lights, no shadow pass for the trains');
+ // Lighting 2 (Nov 28 2026, owner shot 305): the cars DO cast now, as one closed 48-triangle shell per car drawn only in the shadow pass
+ // (the car's own geometry never enters it); doors, glass, plates and crossings still do not cast, and there are still no lights.
+ assert(/castShadow=false/.test(run)&&!/PointLight|SpotLight/.test(run)&&(run.match(/castShadow=true/g)||[]).length===1&&/shadowPass\(on:boolean\)/.test(run)&&/m\.geometry=shadowShell/.test(run),'no lights; the only shadow caster is the car mesh, as the shadow shell');
+ {const car=read('lib/town/trainCarModel.ts'),m=car.match(/export function buildCarShadowShell\(\)\{[\s\S]*?\n\}/);assert(m&&!/color|normal|uv/.test(m[0].replace(/\/\/.*$/gm,'')),'the shadow shell is positions only');}
  assert(!/onBeforeCompile|ShaderMaterial|customProgramCacheKey/.test(run)&&/createVehicleMaterial/.test(run),'no new shader code: the road traffic vehicle material');
  assert(/LOD_FAR_IN=\.10,LOD_NEAR_OUT=\.125/.test(run)&&/buildCarBox/.test(run),'one box per car only when small on screen (with hysteresis)');assert(/XING_HZ=4\b/.test(run),'crossings on a 4 Hz / event clock');
  assert(/compileAsync\(tr\.root/.test(read('components/Town.tsx')),'train programs warmed at load');
@@ -92,7 +95,7 @@ if(process.env.TRAIN_PURE_ONLY){console.log("train-schedule: pure ok");process.e
  // Nov 26 2026 (island-sky, owner: "the train wheels are missing on one side"): +~96 tris per car (an inner face on all 8 wheels
  // + 4 axles); was <=2500, measured 2589. Same pin as train-looks2.
  assert(run.triangles<=2800,`one car is ${run.triangles} triangles (≤ 2.8k: Nov 24 visuals, real openings + the interior, Nov 26 wheel inner faces, Nov 27 a soft cushion per bench)`);
- let im=0;scene.traverse(o=>{if(o.isInstancedMesh&&/^train-/.test(o.name)){im++;assert(!o.castShadow,'no shadow');}});assert.equal(im,6,'3 trains + doors + one glass/shadow mesh (Nov 24 visuals) + the night glow (POLISH 3 trainNightGlow)');
+ let im=0;scene.traverse(o=>{if(o.isInstancedMesh&&/^train-/.test(o.name)){im++;assert.equal(o.castShadow,/^train-[abc]$/.test(o.name),'only the three car meshes cast (as the shadow shell, lighting 2): '+o.name);}});assert.equal(im,6,'3 trains + doors + one glass/shadow mesh (Nov 24 visuals) + the night glow (POLISH 3 trainNightGlow)');
  const cam=new T.PerspectiveCamera(50,1,1,500),player={x:0,y:0,z:0};const at=(x,y,z,lx,lz)=>{cam.position.set(x,y,z);cam.lookAt(lx,0,lz);cam.updateMatrixWorld(true);};
  // all three trains pinned at the North station (the gfx view): 6 cars in one draw
  const north=tt.TRAIN_STATIONS[0],p=tt.trackAt(north.s);run.cluster=north.s+20;at(p.x+40,25,p.z+60,p.x,p.z);player.x=p.x;player.z=p.z+30;

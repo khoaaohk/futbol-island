@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),T=require('three');
-const m={exports:{}};new Function('exports','module','require',ts.transpileModule(fs.readFileSync('lib/graphics/umbrellaReaction.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,require);
+const m={exports:{}};new Function('exports','module','require',ts.transpileModule(fs.readFileSync('lib/graphics/umbrellaReaction.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,id=>id==='./comicFx'?{comicFx:()=>false}:require(id));
 const r=m.exports.createUmbrellaReaction(),mesh=new T.Mesh(new T.ConeGeometry(2,.65,8));mesh.position.set(10,2.6,20);r.register(mesh,0);
 let writes=0;const update=mesh.updateMatrix.bind(mesh);mesh.updateMatrix=()=>{writes++;update()};
 for(let i=0;i<60;i++)r.update(1/60,false);assert.equal(writes,0,'idle has no transform writes');

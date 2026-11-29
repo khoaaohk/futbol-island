@@ -123,7 +123,7 @@ const {CUSTOMIZATION_OPTIONS,BALL_COLORS}=load(path.join(root,'lib/town/customiz
   for(const d of [STORE_DOOR,ARCADE_DOOR,COACHES_DOOR])assert(Math.hypot(m.x-d.x,m.z-d.z)>4,m.id+' does not block a door');
   // Default: faces the island camera. Wall/corner machines (pier, market, clubgrounds) face their walk-up side, but the glass
   // front must still read from the default view (camera sits toward +16,+33).
-  if(!['plaza','pier','market','clubgrounds',...CAY_MACHINES].includes(m.id))assert(Math.abs(m.yaw-Math.atan2(16,33))<1e-9,m.id+' faces the island camera');
+  if(!['plaza','pier','market','clubgrounds','northbeach',...CAY_MACHINES].includes(m.id))assert(Math.abs(m.yaw-Math.atan2(16,33))<1e-9,m.id+' faces the island camera');
   assert((Math.sin(m.yaw)*16+Math.cos(m.yaw)*33)/Math.hypot(16,33)>.3,m.id+' glass front reads from the island camera');
  }
  // The Coral Cay Konbini's machine belongs under its store canopy (like Island Square's): it keeps 20 m from the café machine.
@@ -411,7 +411,7 @@ function sourceChecks(){
  assert(!/kind:'store'/.test(town)&&!/\['store',nearStore/.test(town),'the Store building is no longer highlighted or enterable');
  assert.match(town,/data-vending-go[\s\S]{0,300}?>Go<\/button>/,'Go prompt');
  assert.match(town,/const machine=vending\.pick\(characterRay\);if\(machine\)/,'tap on a machine opens it (touch works like buildings)');
- assert.match(town,/camera\.lookAt\(lookAt\);[^\n]*\n(?:(?![^\n]*applyCamera)[^\n]*\n){0,6}?\s*if\(!learningFormat\.current\)\{?vending\.applyCamera\(camera,dt,reduced\)/,'zoom blends after the follow camera (and after the tunnel chase camera)');
+ assert.match(town,/camera\.lookAt\(lookAt\);[^\n]*\n(?:(?![^\n]*applyCamera)[^\n]*\n){0,16}?\s*if\(!learningFormat\.current\)\{?vending\.applyCamera\(camera,dt,reduced\)/,'zoom blends after the follow camera (and after the tunnel chase camera)');// {0,16}: the tunnel entry fix (Nov 28) put a 5-line comment + the follow-camera keep-aside in the chase block
  assert.match(town,/const openStore=\(itemId\?:string\)=>openVending\(undefined,itemId\)/,'old Store links open the nearest machine');
  assert.match(town,/const store=url\.searchParams\.get\('store'\);if\(store===null\)return;[\s\S]{0,180}openStore\(/,'?store= URLs redirect to the nearest machine');
  assert.match(town,/enforceVendingOwnership\(enforceRideUnlocks\(/,'only owned gear can be worn');

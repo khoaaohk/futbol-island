@@ -6,6 +6,7 @@
  */
 import {newWorkCam,stepWorkCam} from './workCamera';
 import * as T from 'three';
+import {comicPlates,drawJobCard} from '../../graphics/comicPlates';
 import {puffGeo} from '../../graphics/softBox';
 import {JOBS,REBOUND_WALL,BOARD_RANGE,jobById,jobOpenAt,jobVariant,bugJobFor,type JobDef} from './jobCatalog';
 import {bugRoster,activeSet,LANTERN_GOAL,type BugSetId,type BugSpot} from './bugScout';
@@ -109,7 +110,8 @@ const ATLAS_ROWS=Math.ceil(JOBS.length/2);
 function labelAtlas(){
  if(typeof document==='undefined')return null;
  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=ATLAS_ROWS*128;const g=canvas.getContext('2d');if(!g)return null;
- JOBS.forEach((job,i)=>{const x=(i%2)*512,y=Math.floor(i/2)*128,light=job.id==='line-painter'||job.id==='offside-flag';
+ if(comicPlates())JOBS.forEach((job,i)=>drawJobCard(g,(i%2)*512,Math.floor(i/2)*128,512,128,job.title.toUpperCase(),`Island job · ${job.role}`,job.color,job.id));
+ else JOBS.forEach((job,i)=>{const x=(i%2)*512,y=Math.floor(i/2)*128,light=job.id==='line-painter'||job.id==='offside-flag';
   g.fillStyle=job.color;g.fillRect(x,y,512,128);g.fillStyle=light?'#244d40':'#fff3d1';g.fillRect(x+6,y+6,500,4);g.fillRect(x+6,y+118,500,4);
   g.textAlign='center';g.textBaseline='middle';g.font='700 24px Arial, sans-serif';g.fillText(`ISLAND JOB · ${job.role.toUpperCase()}`,x+256,y+34,480);
   g.font='900 50px Arial, sans-serif';g.fillText(job.title.toUpperCase(),x+256,y+82,480);});
@@ -133,6 +135,7 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
   const g=softSizes.get(k);return g?{geometry:g,matrix:m4(x,y,z,yaw),color}:{geometry:box,matrix:m4(x,y,z,yaw,w,h,d),color};};
  // ---- Static signs, bins, rebound-wall paint: one merged mesh. ----
  const parts:{geometry:T.BufferGeometry;matrix:T.Matrix4;color:string}[]=[];
+ const comicBoards=comicPlates();
  // The Bug squad's night drop-off (one job since Oct 20 2026: the fireflies set is let go here): white posts and bar, a warm lamp on
  // each post, a chalk goal line. Part of the static mesh (no draw of its own).
  function lanternGoal(d:{x:number;z:number}){const dy=floor(d.x,d.z);for(const sx of [-1,1]){parts.push({geometry:box,matrix:m4(d.x+sx*.9,dy+.6,d.z,0,.09,1.2,.09),color:'#f5f1e4'},{geometry:box,matrix:m4(d.x+sx*.9,dy+1.3,d.z,0,.2,.2,.2),color:'#ffe48a'});}
@@ -142,7 +145,12 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
   // Signs audit (Nov 25 2026): the posts flank the board just past its ends (were 1.25 m out, through the label quads' ends).
   for(const side of [-1,1])parts.push({geometry:box,matrix:m4(x+c*side*1.41,y+1.1,z-s*side*1.41,yaw,.12,2.2,.12),color:'#6e5540'});
   parts.push({geometry:box,matrix:m4(x,y+1.72,z,yaw,2.7,.72,.1),color:'#6e5540'});
-  parts.push({geometry:box,matrix:m4(x,y+2.14,z,yaw,2.9,.1,.3),color:job.color});
+  if(!comicBoards)parts.push({geometry:box,matrix:m4(x,y+2.14,z,yaw,2.9,.1,.3),color:job.color});
+  else{// Comic look: a notice board (prop kit language: timber frame, a small gable roof in the job's colour); same posts, same board,
+   // same footprint (the roof overhangs .2 m front and back, above head height): the merged mesh, no draw of its own.
+   for(const fy of [1.72+.385,1.72-.385])parts.push({geometry:box,matrix:m4(x,y+fy,z,yaw,2.78,.07,.16),color:'#4f3a2a'});
+   for(const side of [-1,1])parts.push({geometry:box,matrix:m4(x+s*side*.2,y+2.25,z+c*side*.2,yaw,3.0,.07,.46,side*.52),color:job.color});
+   parts.push({geometry:box,matrix:m4(x,y+2.36,z,yaw,3.04,.08,.08),color:'#4f3a2a'});}
   }
   if(job.deliver){const d=job.deliver,dy=floor(d.x,d.z),bin=job.id==='court-cleanup'?'#3d7f56':job.id==='leaf-rake'?'#7a5a3a':job.id==='farm-harvest'?'#a67d55':'#2f5c8a';
    if(job.kind==='garden'){// The garden crate (Garden shift drop-off): slatted timber, a darker rim, produce peeking over the top.
@@ -177,7 +185,8 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
     for(const [k,j] of [[-1,-1],[1,-1],[1,1],[-1,1]])pos.push(x+nx+rx*k,y+j*.33,z+nz+rz*k);
     uv.push(u0,v0,u0+.5,v0,u0+.5,v1,u0,v1);idx.push(base,base+1,base+2,base,base+2,base+3);}});
   const g=keep(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeBoundingSphere();
-  const labels=new T.Mesh(g,keep(new T.MeshBasicMaterial({map:atlas,side:T.FrontSide})));labels.name='job-sign-labels';labels.matrixAutoUpdate=false;root.add(labels);}
+  if(comicBoards)g.computeVertexNormals();// comic look: the cards take the lit path (bands, night), a little of their own light back
+  const labels=new T.Mesh(g,keep(comicBoards?new T.MeshStandardMaterial({map:atlas,emissiveMap:atlas,emissive:'#ffffff',emissiveIntensity:.14,roughness:1,side:T.FrontSide}):new T.MeshBasicMaterial({map:atlas,side:T.FrontSide})));labels.name='job-sign-labels';labels.matrixAutoUpdate=false;root.add(labels);}
  // "JOB" badges over every sign and the Community Garden (jobBadges.ts): one instanced draw, idle when none is in range.
  // Sep 30 2026: the Community Garden's own floating badge is gone; its Garden shift sign has a normal job badge (§13).
  const badges=createJobBadges(root,JOBS.map(j=>({id:j.id,x:j.board.x,y:floor(j.board.x,j.board.z)+3.25,z:j.board.z})));

@@ -21,6 +21,7 @@
  * body / hair / hat / props = the baked torso frame (root × torso of that pose). No allocation per frame.
  */
 import * as T from 'three';
+import {comicOn} from './comicLook';
 import {createPlayer} from './player';
 import {BD,BEAN_SHAPES,BeanMaterial,beanGeometries,beanPoint,beanRadius,beanSkinOf} from './beanSkin';
 import {characterStyle,setCharacterStyle} from './characterStyle';
@@ -47,6 +48,9 @@ export const paxExtra=(x:number,kid:boolean)=>PAX_EXTRA0+(kid?PAX_EXTRAS:0)+x;
 export const paxWalk=(f:number,kid:boolean,ball:boolean)=>PAX_WALK0+((kid?2:0)+(ball?1:0))*PAX_WALK_FRAMES+((f%PAX_WALK_FRAMES)+PAX_WALK_FRAMES)%PAX_WALK_FRAMES;
 export const paxSeated=(bake:number)=>bake<PAX_EXTRA0?bake%PAX_POSES<4:bake<PAX_WALK0;
 /** Prop bits (PaxLook.props). */
+/** Comic look (owner 270: a rider's bag stood alone in the aisle and read as a stray object): a seated rider's bag is tucked back
+ *  under the knees, against the seat base, instead of standing in front of the feet. */
+const BAG_TUCK=-.19;
 export const PAX_PROP={ball:0,bento:1,paper:2,phone:3,notebook:4,camera:5,scarf:6,bag:7} as const;
 export type PaxProp=keyof typeof PAX_PROP;
 export const propMask=(list:readonly PaxProp[])=>list.reduce((m,p)=>m|1<<PAX_PROP[p],0);
@@ -212,7 +216,7 @@ function handProps(out:T.BufferGeometry[],b:Bake,bi:number){
  if(pose===P.hold||pose===P.standHold){
   const f=football(.1);place(f.g,mid.x,mid.y+(pose===P.hold?.035:.0),mid.z+.02);add(f.g,f.colour,PAX_PROP.ball);
  }
- if(kind!=='base'){if(pose<4&&pose>=0&&kind==='extra'){const f=b.feet[0].clone().add(b.feet[1]).multiplyScalar(.5);add(place(box(.28,.3,.13),f.x,.15,f.z+.13,-.08),C.A,PAX_PROP.bag);add(place(box(.25,.1,.02),f.x,.24,f.z+.2,-.08),C.B,PAX_PROP.bag);}return;}
+ if(kind!=='base'){if(pose<4&&pose>=0&&kind==='extra'){const f=b.feet[0].clone().add(b.feet[1]).multiplyScalar(.5);{const bz=comicOn()?BAG_TUCK:.13;add(place(box(.28,.3,.13),f.x,.15,f.z+bz,-.08),C.A,PAX_PROP.bag);add(place(box(.25,.1,.02),f.x,.24,f.z+bz+.07,-.08),C.B,PAX_PROP.bag);}}return;}
  if(pose===P.hold){
   add(place(box(.2,.075,.14),mid.x,mid.y+.0,mid.z+.01),C.wood,PAX_PROP.bento);
   add(place(box(.212,.022,.152),mid.x,mid.y+.048,mid.z+.01),C.A,PAX_PROP.bento);
@@ -234,7 +238,7 @@ function handProps(out:T.BufferGeometry[],b:Bake,bi:number){
   add(place(box(.066,.13,.002).translate(0,0,-.008),phoneHand.x,phoneHand.y+.055,phoneHand.z+.035,-.55),C.screen,PAX_PROP.phone);}
  // seated with a bag: it stands on the floor against the shins
  if(pose<4){const f=b.feet[0].clone().add(b.feet[1]).multiplyScalar(.5);
-  add(place(box(.28,.3,.13),f.x,.15,f.z+.13,-.08),C.A,PAX_PROP.bag);add(place(box(.25,.1,.02),f.x,.24,f.z+.2,-.08),C.B,PAX_PROP.bag);}
+  {const bz=comicOn()?BAG_TUCK:.13;add(place(box(.28,.3,.13),f.x,.15,f.z+bz,-.08),C.A,PAX_PROP.bag);add(place(box(.25,.1,.02),f.x,.24,f.z+bz+.07,-.08),C.B,PAX_PROP.bag);}}
 }
 function propGeometry(bakes:readonly Bake[]){
  const parts:T.BufferGeometry[]=[];wornProps(parts);bakes.forEach((b,i)=>handProps(parts,b,i));

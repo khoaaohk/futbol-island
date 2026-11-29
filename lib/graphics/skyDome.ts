@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {ISLAND_SUN_POSITION,type TimeOfDay} from './islandLighting';
+import {comicOn} from './comicLook';
+import {createComicSky} from './comicSky';
 /**
  * Sky dome, layered clouds and the far horizon (Nov 26 2026, owner shot 129: "add clouds in the background and improve the skyline
  * distance ... make sure the clouds have depth and look nice"). Switch: `?sky=0` (lib/graphics/skySwitch.ts) never builds it.
@@ -28,6 +30,17 @@ const LOOK:Record<TimeOfDay,{zenith:string;glow:string;lit:string;shade:string;r
  sunset:{zenith:'#7f8db8',glow:'#ffd29a',lit:'#ffe6c8',shade:'#b88f93',rim:'#ffc493',disc:.85,stars:0},
  night:{zenith:'#0b1230',glow:'#c7d2f0',lit:'#7d86ab',shade:'#2a2f4e',rim:'#b9c4e6',disc:.7,stars:1},
 };
+/** `?look=comic` prototype (lib/graphics/comicLook.ts): deeper, more saturated zenith; periwinkle cloud shade. */
+const LOOK_COMIC:typeof LOOK={
+ day:{zenith:'#2a82d6',glow:'#fff4dc',lit:'#ffffff',shade:'#b4bdee',rim:'#ffffff',disc:1,stars:0},
+ sunset:{zenith:'#6672c6',glow:'#ffd6a0',lit:'#fff0dc',shade:'#c895bd',rim:'#ffd0a0',disc:.85,stars:0},
+ night:{zenith:'#0c1442',glow:'#c7d2f0',lit:'#8a92c4',shade:'#363c78',rim:'#c4cdf0',disc:.7,stars:1},
+};
+/** Comic clouds: a painted edge (alpha steps over 0.03 of density instead of the whole lo..hi range) and two tones (lit / shade). */
+const comicFrag=(f:string)=>f.replace('float n=texture2D(uCloud,uv).r,a=smoothstep(lo,hi,n);','float n=texture2D(uCloud,uv).r,a=smoothstep(lo,lo+.03,n);')
+ .replace('lit=clamp(.55+(n-ns)*5.,0.,1.);','lit=smoothstep(.4,.5,.55+(n-ns)*5.);')
+ // a bigger painted sun: a flat white disc inside a flat pale halo disc (two crisp rings), over the soft glow
+ .replace('col=mix(col,uGlow*1.06,smoothstep(.99965,.99985,mu)*uDisc);','col=mix(col,mix(col,vec3(1.),.45),smoothstep(.9958,.9961,mu)*uDisc);col=mix(col,vec3(1.,.99,.96),smoothstep(.99895,.9991,mu)*uDisc);');
 export const SKY_CLOUD_HEIGHTS=[900,1500,3200] as const;
 /** The cloud noise: 128² RGBA, tileable value-noise fbm (R: puffs, 4 octaves; G: streaks, 3 low octaves). Built once (~0.1 MB). */
 function cloudNoise(){
@@ -75,14 +88,17 @@ void main(){
  float an=atan(d.z,d.x),il=max(islet(an,e,2.55,.07,.011),max(islet(an,e,-2.2,.05,.008),islet(an,e,2.95,.035,.014)));
  col=mix(col,mix(uHorizon,uZenith,.22)*.93,il*.55);
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
+/** The shipped sky's fragment source (tests/comic-look.cjs compares its cost with the comic sky's). */
+export const SKY_FRAG=FRAG;
 export function createSkyDome(background:T.Color){
+ const comic=comicOn();if(comic)return createComicSky(background,new T.Vector3(...ISLAND_SUN_POSITION).normalize());
  const sun=new T.Vector3(...ISLAND_SUN_POSITION).normalize(),V3=()=>new T.Vector3();
  const u={uHorizon:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uLit:{value:V3()},uShade:{value:V3()},uRim:{value:V3()},uSunDir:{value:sun},
   uTime:{value:0},uDisc:{value:1},uStars:{value:0},uCamY:{value:0},uCam:{value:new T.Vector2()},uCloud:{value:cloudNoise()}};
- const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:FRAG,depthWrite:false,fog:false,side:T.BackSide});
+ const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:comic?comicFrag(FRAG):FRAG,depthWrite:false,fog:false,side:T.BackSide});
  const mesh=new T.Mesh(new T.SphereGeometry(100,32,16),mat);mesh.name='sky-dome';mesh.frustumCulled=false;mesh.renderOrder=1e6;mesh.matrixAutoUpdate=false;
  mesh.layers.set(1);mesh.castShadow=mesh.receiveShadow=false;
- const target=Object.fromEntries(Object.entries(LOOK).map(([k,l])=>[k,{zenith:new T.Color(l.zenith),glow:new T.Color(l.glow),lit:new T.Color(l.lit),shade:new T.Color(l.shade),rim:new T.Color(l.rim),disc:l.disc,stars:l.stars}])) as Record<TimeOfDay,{zenith:T.Color;glow:T.Color;lit:T.Color;shade:T.Color;rim:T.Color;disc:number;stars:number}>;
+ const target=Object.fromEntries(Object.entries(comic?LOOK_COMIC:LOOK).map(([k,l])=>[k,{zenith:new T.Color(l.zenith),glow:new T.Color(l.glow),lit:new T.Color(l.lit),shade:new T.Color(l.shade),rim:new T.Color(l.rim),disc:l.disc,stars:l.stars}])) as Record<TimeOfDay,{zenith:T.Color;glow:T.Color;lit:T.Color;shade:T.Color;rim:T.Color;disc:number;stars:number}>;
  const cur={zenith:new T.Color(),glow:new T.Color(),lit:new T.Color(),shade:new T.Color(),rim:new T.Color(),disc:1,stars:0},tmp=new T.Color();let first=true;
  /** The sea's glitter road colour (sRGB, written for the ocean shader: waterSurface SKY_SEA_UNIFORMS). */
  const glowOut=new T.Vector3();

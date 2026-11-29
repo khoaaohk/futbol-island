@@ -73,6 +73,6 @@ for(const [label,path] of [['square walk',[[60,-40],[130,-20]]],['summit climb',
  const read=p=>fs.readFileSync(p,'utf8');
  assert.match(read('lib/town/islandWarm.ts'),/import '@\/lib\/graphics\/shadowEdgeFade';/,'the warm-up compile sees the patched chunk');
  assert.match(read('lib/graphics/islandShadows.ts'),/from '\.\/shadowEdgeFade'/);
- const town=read('components/Town.tsx');assert.match(town,/const islandShadowFit=createIslandShadowFit\(sun\);/);assert.match(town,/else islandShadowFit\.update\(camera\);/);
+ const town=read('components/Town.tsx');assert.match(town,/const islandShadowFit=createIslandShadowFit\(sun\);/);assert.match(town,/if\(!\(learning&&venueById\(learning\)\)\)islandShadowFit\.update\(camera\);/);/* fitted right before the render (shadow-view-fit.cjs) */
  assert.doesNotMatch(town,/fitIslandShadows/,'the flat-ground fit is gone');}
 console.log('Shadow fit: view coverage incl. terrain heights (main island, Coral Cay, Summit slopes/top, jetpack), texel snapping, soft edge fade passed.');

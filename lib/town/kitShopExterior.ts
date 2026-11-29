@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {KIT_SHOP,KIT_SHOP_FRONT,SHOP_CANOPY,SHOP_DOOR,SHOP_FIN,SHOP_ROOF_SIGN} from '../shop/shopDoors';
 import type {Obstacle} from './simulation';
+import {landmarkFrontOn} from './comicFacadesDress';
 
 /**
  * The Kit Shop's exterior on the island (Oct 12 2026; users: "turn the community hall building into a futbol shop … make that more
@@ -116,7 +117,8 @@ export function buildKitShopExterior(k:KitShopExteriorKit){
  k.obstacles.push({x:SHOP_FIN.x,z:F+SHOP_FIN.d/2,w:SHOP_FIN.w,d:SHOP_FIN.d});
  k.rails.push({x:SHOP_FIN.x,z:F+SHOP_FIN.d/2,w:SHOP_FIN.w,d:SHOP_FIN.d,floor:0,top:SHOP_FIN.h});
  // East face: one tall glass slot over the grass (seen from the follow camera), the old hall's side windows' place.
- k.box(.08,3.6,7,C.glass,east+.04,2.6,z-1.5);k.box(.12,.1,7.2,C.frame,east+.06,.78,z-1.5);
+ // (comic look: the wall dress's windows take this wall; the slot ran across them)
+ if(!landmarkFrontOn(KIT_SHOP.name)){k.box(.08,3.6,7,C.glass,east+.04,2.6,z-1.5);k.box(.12,.1,7.2,C.frame,east+.06,.78,z-1.5);}
 
  // ---- Rooftop sign: a slim navy board on four steel legs at the front of the roof (lettering below), with its own roof rail.
  const S=SHOP_ROOF_SIGN,roofTop=h+.23;

@@ -22,7 +22,7 @@ export function createShadowVisibility(renderer:T.WebGLRenderer,scene:T.Scene,su
   unit={object,radius};units.set(object,unit);return unit;
  }
  renderer.shadowMap.render=function(lights,world,camera){
-  stats.culled=0;stats.dynamicCulled=0;if(!enabled||!lights.includes(sun))return original.call(this,lights,world,camera);
+  stats.culled=0;stats.dynamicCulled=0;if(!enabled||this.enabled===false||(this.autoUpdate===false&&this.needsUpdate===false)||!lights.includes(sun))return original.call(this,lights,world,camera);// a frame that reuses the map (islandHeat every-2nd cadence): no cull work
   matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);
   direction.subVectors(sun.target.position,sun.position).normalize();
   if(direction.y>=-.01)return original.call(this,lights,world,camera);

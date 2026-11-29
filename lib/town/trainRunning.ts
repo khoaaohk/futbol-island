@@ -26,6 +26,8 @@
  *  - No allocation per frame; every mesh is built at load and warm() lets Town compile the programs before a train is seen.
  */
 import * as T from 'three';
+import {comicOn,comicTimeOverride} from '../graphics/comicLook';
+import {readTimeOfDay} from './fishing/timeOfDay';
 import type {Obstacle} from './simulation';
 import {inSouthBridgeS,TRACK,TRACK_DS,TRAIN_STATIONS,TRAIN_CROSSINGS,STATION_HALF,STATION_PLATFORM_Y,TrackKind,TUNNEL,TUNNEL_HALF_WIDTH,trackAt,leftNormal,wrapS,bedAt} from './trainTrack';
 import {trainLayout,trainWalkHeight,trainDeckAt,swimDeckBlocked,trainSwimBlocked,bridgeHeads} from './trainLayout';
@@ -43,6 +45,8 @@ const tunnelLamps=(s:number)=>{const a=wrapS(s-TUNNEL.west.s+20);return a<TUNNEL
 /** Phase 4: wheel clack within CLACK_RANGE m (one per CLACK_STEP m run), door chime within DOOR_SOUND m, arrival melody within ARRIVE_SOUND m. */
 /** The headlamp beam (Nov 27 2026): pools from BEAM_FROM m ahead of the train's s, BEAM_STEP apart (trainNightGlow GLOW_PER_TRAIN). */
 export const BEAM_N=8,BEAM_FROM=7,BEAM_STEP=4;
+/** Comic look: the one-quad headlamp cone: starts `from` m ahead of the train's s (its nose), `len` m long, `width` m wide at its far end, strength w. */
+export const COMIC_BEAM={from:.5,len:38,width:9,w:1.15,drop:.18} as const;
 export const CLACK_RANGE=45,CLACK_STEP=CAR_LENGTH+CAR_GAP,DOOR_SOUND=35,ARRIVE_SOUND=70;
 /** Platform announcements (Nov 24 polish): within ON_PLATFORM m of the platform's middle, ANNOUNCE_S s before the train pulls in. */
 export const ON_PLATFORM=22,ANNOUNCE_S=10;
@@ -57,7 +61,7 @@ export const FLIP_RANGE=45,FLIP_S=.3,FLIP_HZ=20;
  *  car moving faster than KNOCK_V m/s (or any car hit by a ride faster than Town's FAST) knocks you clear instead of blocking. */
 export const WARN_S=4,WARN_AHEAD=52,WARN_COOLDOWN=8,KNOCK_V=.5;
 /** The car model and its dimensions live in trainCarModel.ts (Nov 24 2026 split). */
-import {RAIL_TOP,WHEEL_R,BOGIE_HALF,HALF_W,DOORS,DOOR_HALF,DOOR_Y0,DOOR_Y1,CAR_FLOOR_Y,BENCH_BACK,SEAT_SLOTS_Z,COL,VGeo,POSTERS,coveCorner,coveNormal,CHIME,type V,buildCarGeometry,buildCarBox,buildDoorLeaf,createTrainGlass,CLOSE_RANGE,INTERIOR_GLOW} from './trainCarModel';
+import {RAIL_TOP,WHEEL_R,BOGIE_HALF,HALF_W,DOORS,DOOR_HALF,DOOR_Y0,DOOR_Y1,CAR_FLOOR_Y,BENCH_BACK,SEAT_SLOTS_Z,COL,VGeo,POSTERS,coveCorner,coveNormal,CHIME,INT,STRAP_X,CAB_Z,buildSunPatchGeometry,buildLampPoolGeometry,INTERIOR_GLOW_NIGHT,type V,buildCarGeometry,buildCarBox,buildCarShadowShell,buildDoorLeaf,createTrainGlass,CLOSE_RANGE,INTERIOR_GLOW} from './trainCarModel';
 const LEAN=.012,LEAN_MAX=.035;
 /** Looks 2 (Nov 24 2026): the departure / arrival feel, visual and sound only (the timetable is untouched; every client works it out
  *  from the shared lap time, so all see the same jolt). Pulling out: the couplers' slack takes up, car 0 nudged AMP0 m forward and
@@ -99,19 +103,29 @@ export type SeatPose={x:number;y:number;z:number;yaw:number;/** SeatSpot.lean (r
 
 import {LIVERIES} from './trainLiveries';
 import {softOn} from '../graphics/softBox';
+import {createLightPatches,SUN_H,MIRROR_X} from './trainLightPatches';// comic: the low sun's window patches, the lamps' night pools
 import {ROOF_HALF,ROOF_END_PAD,roofY,roofLift} from './trainRoof';
 import {KENJI,kenjiWarn,KENJI_SEAT} from './trainConductor';
+import {RATTLE,bridgeTable,bridgeFactor,carRattle,carCentreS,type Rattle} from './trainRattle';// the trestle rattle (Nov 28 2026, owner 290): drawn matrix only
 import {createTrainNightGlow} from './trainNightGlow';
 import {createTrainWraps} from './trainWraps';// WRAPS (train-wraps, Nov 24 2026): the kindness wraps, one mesh
 /** Gameplay 2: the player's radius against a car's box (block and slide); a car's box: ±HALF_W across, ±CAR_LENGTH/2 along. */
 export const PLAYER_R=.35;
 export {LIVERIES};
 export {buildCarGeometry,buildCarBox};
+/** Comic look (train exterior, Nov 27 night): at Sunset the carriage lights are already on, so the window band, the window washes
+ *  and the spill beside the train come up to this share of their night strength (headlamp beam, halos and tail lamps stay night-only).
+ *  The time setting is read about once a second (localStorage), never per frame. */
+export const DUSK_LIT=.62;
+let duskAt=-9,duskOn=false;
+const litFactor=(night:number,clock:number)=>{if(!comicOn())return night;if(Math.abs(clock-duskAt)>1){duskAt=clock;duskOn=(comicTimeOverride()??readTimeOfDay())==='sunset';}return duskOn?Math.max(night,DUSK_LIT):night;};
+/** Comic look: the longest crossing arm (m). */
+export const XING_COMIC_ARM=3.4;
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)
 function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn();
  const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g=new VGeo();
  // local frame: +z along the line (the arms lie along it, across the path), +x left of travel, y up from the bed
- const uBase=-(c.width/2+.5),len=c.width+.6;
+ const uBase=-(c.width/2+.5),len=comicOn()?Math.min(c.width+.6,XING_COMIC_ARM):c.width+.6;// comic (owner 275: "very tall plain crossing poles"): a raised arm on a wide footpath crossing (9.6 m: a 10 m pole) is capped: a half barrier at a believable height
  // Phase 4: a footpath crossing's machine is smaller (5 post bands, lamps at 1.5 m, the arm at 0.85 m: hip height for walkers).
  const bands=c.ped?5:7,lampY=c.ped?1.5:2.05,barY=c.ped?1.74:2.32,armY=c.ped?.85:1;
  // A skewed footpath (c.skew: metres along the line per metre across it) shifts each side's post and arm with the path, so the
@@ -140,6 +154,10 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
   g.box(pv[0],pv[1],pv[2],.12,.18,.14,COL.post);// the arm's motor box (still)
   for(let s=0;s<seg;s++){const z=u0+(s+.5)/seg*len;g.box(pv[0],pv[1],z,.04,.05,len/seg/2,s%2?COL.post:COL.yellow,PART.rearWheel,pv);}
   g.box(pv[0],pv[1],u0-.35,.07,.09,.25,COL.metal,PART.rearWheel,pv);}// counterweight
+  if(comicOn()){// comic: a crossbuck over the lamps (two crossed boards with red tips, read from both sides of the line) and a bell on the post's head
+   const yc=barY+.5,r=.46,w=.06,q=Math.SQRT1_2;for(const sx of [-1,1])for(const dy of [-1,1]){const x=v+sx*.09,P=(t:number,o:number):V=>[x,yc+q*t*dy-q*o*dy,u0+q*t+q*o],ins:V=[v,yc,u0];
+    g.quad(P(-r,-w),P(-r,w),P(r,w),P(r,-w),'#f6f1e4',ins);for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',[v-sx*.5,yc,u0]);}
+   g.box(v,barY+.98,u0,.07,.05,.07,COL.metal);g.box(v,barY+1.06,u0,.045,.035,.045,COL.yellow);}
   if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*u0,z:a.z-a.tx*v+a.tz*u0,w:.3,d:.3,train:true} as Obstacle);}
  const look=createVehicleMaterial(),mesh=new T.Mesh(g.build(),look.material);mesh.name='train-crossing-'+c.id;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
  const z=new T.Vector3(a.tx,0,a.tz),y=new T.Vector3(0,1,0),x=new T.Vector3().crossVectors(y,z);mesh.matrix.makeBasis(x,y,z).setPosition(a.x,bed,a.z);mesh.matrixWorldNeedsUpdate=true;
@@ -157,24 +175,59 @@ const PLATE_ROW=40,PLATE_TOP=BOARD_ROW*TRAIN_STATIONS.length+16;
 /** Gameplay 3 (interior finishing): the four posters' readable titles, the route map's body (the line and its 5 stops, in lap
  *  order, North at its North Beach spot) and one lit door-chime cell, as more rows of the same canvas (the plates' mesh draws them:
  *  no new texture, material, program or draw call). */
-const POSTER_TOP=PLATE_TOP+PLATE_ROW*TRAIN_STATIONS.length,POSTER_ROW=48,ROUTE_TOP=POSTER_TOP+POSTER_ROW*4,ROUTE_ROW=160,CHIME_TOP=ROUTE_TOP+ROUTE_ROW,CHIME_ROW=24,BOARD_H=CHIME_TOP+CHIME_ROW;
+const POSTER_TOP=PLATE_TOP+PLATE_ROW*TRAIN_STATIONS.length,POSTER_ROW=48,ROUTE_TOP=POSTER_TOP+POSTER_ROW*4,ROUTE_ROW=160,CHIME_TOP=ROUTE_TOP+ROUTE_ROW,CHIME_ROW=24,BOARD_H0=CHIME_TOP+CHIME_ROW;
+/** Comic look, train interior (Nov 28): the carriage's own print as one more band of the same canvas, only with ?look=comic (the
+ *  shipped look's canvas keeps its size): the next-stop sign's label and one LED cell per stop, four hanging cards and four notices in
+ *  our own wording (football laws, AGENTS.md: everything teaches), four small stickers. BOARD_H is set when the canvas is built. */
+const PRINT_H=400,PRINT={label:[0,0,512,32],next:(k:number)=>[(k%2)*256,32+(Math.floor(k/2)%3)*48,256,48],hang:(k:number)=>[(k%4)*128,176,128,96],note:(k:number)=>[(k%4)*128,272,128,96],stick:(k:number)=>[(k%4)*128,368,128,32]} as const;
+let BOARD_H=BOARD_H0;
+const printUv=(r:readonly number[])=>{const [x,y,w,h]=r,u0=(x+1.5)/BOARD_W,u1=(x+w-1.5)/BOARD_W,vb=1-(BOARD_H0+y+h-1.5)/BOARD_H,vt=1-(BOARD_H0+y+1.5)/BOARD_H;return [u0,vb,u1,vb,u1,vt,u0,vt];};
+export const PRINT_CARDS=[['OFFSIDE?','Level with the','second-last opponent','is ONSIDE.'],['THE WHOLE BALL','must cross the','WHOLE line','to be a goal.'],['THROW-IN','Both feet down,','both hands, from','behind your head.'],['A MATCH','Two halves','of 45 minutes.','Half-time: 15 max.']] as const;
+export const PRINT_NOTES=[['FARES','Every ride is free.','Football is','for everyone.'],['PRIORITY SEATS','Give your seat like','a good pass: to the','one who needs it.'],['NO BALL GAMES','on the train.','Save your first','touch for the pitch.'],['LOST A BOOT?','Ask Conductor Kenji.','He keeps every','left boot safe.']] as const;
+export const PRINT_STICKERS=['PRESS TO OPEN','EMERGENCY · PULL','MIND THE GAP','LET THEM OFF FIRST'] as const;
+function drawComicPrint(g:CanvasRenderingContext2D){const sans='system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',W=BOARD_W;g.save();g.translate(0,BOARD_H0);g.textAlign='center';g.textBaseline='middle';
+ g.fillStyle='#1f5c9c';g.fillRect(0,0,W,32);g.fillStyle='#ffffff';g.font=`800 21px ${sans}`;g.fillText('ISLAND LINE   ·   NEXT STOP',W/2,17,W-24);
+ for(let k=0;k<6;k++){const [x,y]=PRINT.next(k),st=TRAIN_STOPS[k];g.fillStyle='#15181c';g.fillRect(x,y,256,48);g.fillStyle='#59c98a';g.beginPath();g.moveTo(x+14,y+13);g.lineTo(x+32,y+24);g.lineTo(x+14,y+35);g.closePath();g.fill();
+  g.fillStyle='#ffb43a';g.font=`800 29px ${sans}`;g.fillText(st?st.station.name.replace(/ station$/i,'').toUpperCase():'ISLAND LINE',x+142,y+25,196);}
+ const card=(r:readonly number[],t:readonly string[],bg:string,band:string,head:string,body:string)=>{const [x,y,w,h]=r;g.fillStyle=bg;g.fillRect(x,y,w,h);g.fillStyle=band;g.fillRect(x,y,w,27);g.fillStyle=head;g.font=`900 15px ${sans}`;g.fillText(t[0],x+w/2,y+14,w-10);
+  g.fillStyle=body;g.font=`700 13px ${sans}`;for(let k=1;k<t.length;k++)g.fillText(t[k],x+w/2,y+27+k*19-3,w-10);g.strokeStyle=band;g.lineWidth=3;g.strokeRect(x+1.5,y+1.5,w-3,h-3);};
+ const HL=[['#f8f5ee','#1f5c9c','#ffffff','#1d2a3a'],['#f8f5ee','#2f7d4f','#ffffff','#1d2a3a'],['#fff3df','#d2644f','#ffffff','#3a2c20'],['#f6e9b8','#7a4b2f','#f6e9b8','#3a2c20']] as const;
+ PRINT_CARDS.forEach((t,k)=>card(PRINT.hang(k),t,HL[k][0],HL[k][1],HL[k][2],HL[k][3]));
+ const NL=[['#fffaf0','#f2c230','#2c2933','#2c2933'],['#d2644f','#fff6e2','#b3472f','#fff6e2'],['#fffaf0','#d8433c','#ffffff','#2c2933'],['#eaf3f1','#3f8f8a','#ffffff','#1d2a3a']] as const;
+ PRINT_NOTES.forEach((t,k)=>card(PRINT.note(k),t,NL[k][0],NL[k][1],NL[k][2],NL[k][3]));
+ const SL=[['#2f7d4f','#ffffff'],['#d8433c','#ffffff'],['#f2c230','#2c2933'],['#f2c230','#2c2933']] as const;
+ PRINT_STICKERS.forEach((t,k)=>{const [x,y,w,h]=PRINT.stick(k);g.fillStyle=SL[k][0];g.fillRect(x,y,w,h);g.fillStyle=SL[k][1];g.font=`900 14px ${sans}`;g.fillText(t,x+w/2,y+h/2+1,w-10);});
+ g.restore();}
 export const POSTER_TITLES=['ISLAND LEAGUE · FIXTURES','HISTORY MUSEUM · VISIT','KIT SHOP · NEW BOOTS','ISLAND LINE · ROUTE MAP'] as const;
 const POSTER_LOOK=[['#f6e9b8','#1f4d33'],['#7a4b2f','#f6e9b8'],['#fff3df','#c2441f'],['#1f5c9c','#ffffff']] as const;
 /** Gameplay 3: the interior quads of one car (car-local corners in reading order: bottom-left, bottom-right, top-right, top-left as
  *  seen from the aisle; the normal; the canvas UVs): each poster's title over its header band, the route map posters' body (the
  *  line and the 5 stops), and a lit chime lamp over every doorway (side: car-local x sign; drawn only while that side's doors open). */
 function insideQuads(){
- const out:{p:number[];n:number[];uv:number[];chime:boolean;side:number}[]=[];const H=BOARD_H,row=(top:number,h:number)=>[1-(top+h-2)/H,1-(top+2)/H];
+ const out:{p:number[];n:number[];uv:number[];chime:boolean;side:number;uv2?:number[];next?:boolean}[]=[];const H=BOARD_H,row=(top:number,h:number)=>[1-(top+h-2)/H,1-(top+2)/H];
  const add=(s:number,u0:number,u1:number,z0:number,z1:number,off:number,top:number,h:number)=>{const [vb,vt]=row(top,h),zl=s>0?z0:z1,zr=s>0?z1:z0;
   out.push({p:[...coveCorner(s,u0,zl,off),...coveCorner(s,u0,zr,off),...coveCorner(s,u1,zr,off),...coveCorner(s,u1,zl,off)],n:[...coveNormal(s)],uv:[0,vb,1,vb,1,vt,0,vt],chime:false,side:s});};
  for(const ps of POSTERS){const L=ps.z1-ps.z0,a=ps.z0+L*.05,b=ps.z1-L*.05;add(ps.s,.66,.84,a,b,.02,POSTER_TOP+ps.kind*POSTER_ROW,POSTER_ROW);
   if(ps.kind===3)add(ps.s,.17,.6,ps.z0+L*.04,ps.z1-L*.04,.02,ROUTE_TOP,ROUTE_ROW);}
+ if(comicOn())for(const s of [1,-1])for(const zc of DOORS)add(s,.16,.84,zc-.56,zc+.56,.012,ROUTE_TOP,ROUTE_ROW);// comic: a clear line map over every door (its card: trainCarModel.ts comicInterior)
  for(const s of [1,-1])for(const zc of DOORS){const x=s*CHIME.x,zl=s>0?zc-CHIME.hz:zc+CHIME.hz,zr=s>0?zc+CHIME.hz:zc-CHIME.hz,[vb,vt]=row(CHIME_TOP,CHIME_ROW);
   out.push({p:[x,CHIME.y-CHIME.hy,zl,x,CHIME.y-CHIME.hy,zr,x,CHIME.y+CHIME.hy,zr,x,CHIME.y+CHIME.hy,zl],n:[-s,0,0],uv:[.3,vb,.7,vb,.7,vt,.3,vt],chime:true,side:s});}
+ if(comicOn()){// the carriage print (corners in reading order: bottom-left, bottom-right, top-right, top-left; uv2: the other car's wording)
+  const F=INT.F,raw=(p:number[],n:number[],r:readonly number[],r2?:readonly number[],next=false)=>out.push({p,n,uv:printUv(r),chime:false,side:0,uv2:r2?printUv(r2):undefined,next});
+  const cardZ=(z:number,d:number,xc:number,hw:number,y0:number,y1:number,r:readonly number[],r2?:readonly number[],next=false)=>raw([xc-d*hw,y0,z,xc+d*hw,y0,z,xc+d*hw,y1,z,xc-d*hw,y1,z],[0,0,d],r,r2,next);
+  const cardX=(s:number,z0:number,z1:number,y0:number,y1:number,r:readonly number[])=>{const x=s*(INT.IW-.012),zl=s>0?z0:z1,zr=s>0?z1:z0;raw([x,y0,zl,x,y0,zr,x,y1,zr,x,y1,zl],[-s,0,0],r);};
+  // the next-stop signs at both car ends: the line's label over the live stop cell (its UVs follow the train's next stop: setPlateUv)
+  for(const [z,d] of [[INT.ZI0+INT.signOff,1],[CAB_Z-INT.signOff,-1]] as const){cardZ(z,d,0,INT.signHalf,INT.signY[2],INT.signY[3],PRINT.label);cardZ(z,d,0,INT.signHalf,INT.signY[0],INT.signY[1],PRINT.next(0),undefined,true);}
+  // cards hanging from the strap rail in the door bays (two faces), notices on the gangway end wall, the priority sticker
+  DOORS.forEach((zc,di)=>{for(const s of [1,-1])for(const d of [1,-1]){const k=di+(s>0?0:2)+(d>0?0:1);cardZ(zc+d*.004,d,s*STRAP_X,.13,INT.cardY[0],INT.cardY[1],PRINT.hang(k),PRINT.hang(k+2));}});
+  cardZ(INT.ZI0+.01,1,.74,.175,F+1.515,F+1.775,PRINT.note(0));cardZ(INT.ZI0+.01,1,.74,.175,F+1.185,F+1.445,PRINT.note(2),PRINT.note(3));cardZ(INT.ZI0+.01,1,-.74,.175,F+1.375,F+1.635,PRINT.hang(3),PRINT.hang(1));
+  for(const s of [1,-1]){cardX(s,-4.585,-4.375,2.3,2.4575,PRINT.note(1));
+   for(const zc of DOORS){const zb=zc+DOOR_HALF+.17,ze=zc-DOOR_HALF-.17;cardX(s,zb-.09,zb+.09,F+1.115,F+1.16,PRINT.stick(0));cardX(s,ze-.09,ze+.09,F+1.635,F+1.68,PRINT.stick(1));
+    const xa=s*(INT.IW-.6),xb=s*(INT.IW-.47),zl=zc-s*.26,zr=zc+s*.26,y=F+.007;raw([xa,y,zl,xa,y,zr,xb,y,zr,xb,y,zl],[0,1,0],PRINT.stick(2),PRINT.stick(3));}}}
  return out;
 }
 function buildBoards(obstacles:Obstacle[]|null){
- const L=trainLayout(),cv=document.createElement('canvas');cv.width=BOARD_W;cv.height=BOARD_H;
+ const L=trainLayout(),cv=document.createElement('canvas');BOARD_H=BOARD_H0+(comicOn()?PRINT_H:0);cv.width=BOARD_W;cv.height=BOARD_H;
  const g=cv.getContext('2d');if(g){g.fillStyle='#16191c';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#3a2c20';g.fillRect(0,PLATE_TOP-16,cv.width,16);
   // destination plates (amber on black, the plate's lit look), one row per stop in TRAIN_STOPS order
   g.textAlign='center';g.textBaseline='middle';for(let r=0;r<TRAIN_STOPS.length;r++){const y=PLATE_TOP+r*PLATE_ROW;g.fillStyle='#1b1712';g.fillRect(0,y,BOARD_W,PLATE_ROW);
@@ -187,7 +240,8 @@ function buildBoards(obstacles:Obstacle[]|null){
    for(let k=0;k<n;k++){const st=TRAIN_STOPS[k].station,x=x0+(x1-x0)*k/(n-1);g.fillStyle='#ffffff';g.beginPath();g.arc(x,ly,15,0,Math.PI*2);g.fill();g.fillStyle=cols[k%cols.length];g.beginPath();g.arc(x,ly,11,0,Math.PI*2);g.fill();
     g.fillStyle='#1d2a3a';g.fillText(st.name.replace(/ station$/i,''),x,ly+32+(k%2)*24,96);}
    g.font='700 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';g.fillStyle='#5a6470';g.fillText('Round the island in 6 minutes · a train every 2 minutes',BOARD_W/2,y+18,BOARD_W-20);}
-  {const y=CHIME_TOP,gr=g.createRadialGradient(BOARD_W/2,y+CHIME_ROW/2,1,BOARD_W/2,y+CHIME_ROW/2,BOARD_W/2);gr.addColorStop(0,'#fff6c8');gr.addColorStop(.5,'#ffc54a');gr.addColorStop(1,'#f39a1f');g.fillStyle=gr;g.fillRect(0,y,BOARD_W,CHIME_ROW);}}
+  {const y=CHIME_TOP,gr=g.createRadialGradient(BOARD_W/2,y+CHIME_ROW/2,1,BOARD_W/2,y+CHIME_ROW/2,BOARD_W/2);gr.addColorStop(0,'#fff6c8');gr.addColorStop(.5,'#ffc54a');gr.addColorStop(1,'#f39a1f');g.fillStyle=gr;g.fillRect(0,y,BOARD_W,CHIME_ROW);}
+  if(comicOn())drawComicPrint(g);}
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
  // The same settings as the station name boards (world.ts boardMaterial): the same shader program, night glow by emissiveIntensity.
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});
@@ -195,7 +249,7 @@ function buildBoards(obstacles:Obstacle[]|null){
   const c=trackAt(st.s),bed=L.profile.bed[Math.round(wrapS(st.s)/TRACK_DS)%TRACK.n],top=bed+STATION_PLATFORM_Y,sg=st.side,nrm=leftNormal(c.tx,c.tz);
   // On its own post at the platform's back half, between the bench and the house (independent of the station house's shape).
   const U=-6.2,Vv=4.6,P=(u:number,v:number,y:number)=>new T.Vector3(c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v);
-  const w=1.6,h=.5,yc=top+2.25,pos:number[]=[],uv:number[]=[],nor:number[]=[];
+  const big=comicOn(),w=big?2.3:1.6,h=big?.72:.5,yc=top+(big?2.42:2.25),pos:number[]=[],uv:number[]=[],nor:number[]=[];// comic (owner 267: "departure board text tiny / unreadable"): a 44 % larger board, larger type, no "Next train:" prefix
   const vt=1-(r*BOARD_ROW)/cv.height,vb=1-((r+1)*BOARD_ROW)/cv.height,dark=1-(PLATE_TOP-6)/cv.height;
   // A face in the plane at v, seen from the track side (toward) or from behind: anticlockwise for its viewer, reading left to right.
   const face=(u0:number,u1:number,v:number,y0:number,y1:number,uu0:number,uu1:number,t0:number,t1:number,toward:boolean)=>{
@@ -218,7 +272,8 @@ function buildBoards(obstacles:Obstacle[]|null){
   g.fillStyle='#000';g.fillRect(10,cy-1,BOARD_W-20,2);};
  const draw=(r:number,l1:string,l2:string,o1=l1,o2=l2,p=1)=>{if(!g)return;const y=r*BOARD_ROW;
   g.fillStyle='#16191c';g.fillRect(0,y,BOARD_W,BOARD_ROW);g.fillStyle='#2f7d5b';g.fillRect(0,y,BOARD_W,8);g.fillStyle='#000';g.fillRect(0,y+BOARD_ROW-6,BOARD_W,6);
-  g.textAlign='left';g.textBaseline='middle';line(l1,o1,y+58,`800 38px ${sans}`,'#ffb43a',p);line(l2,o2,y+116,`700 30px ${sans}`,'#e9eef0',p);};
+  g.textAlign='left';g.textBaseline='middle';if(comicOn()){const cut=(t:string)=>t.replace('Next train: ','').replace(' · to ',' → ');line(cut(l1),cut(o1),y+56,`800 52px ${sans}`,'#ffb43a',p);line(l2,o2,y+120,`700 38px ${sans}`,'#e9eef0',p);return;}
+  line(l1,o1,y+58,`800 38px ${sans}`,'#ffb43a',p);line(l2,o2,y+116,`700 30px ${sans}`,'#e9eef0',p);};
  return {meshes,mat,tex,draw};
 }
 
@@ -232,6 +287,7 @@ export type TrainFrame={dt:number;camera:T.Camera;player:{x:number;y:number;z:nu
  /** The shared clock (s) for this frame (AAA 2: Town passes trainFrameClock at the rAF timestamp; tests pass their own); else trainClockSec(). */nowSec?:number;
  /** Phase 3: the train the local player rides (-1: none): they are not a person on the track and are never pushed out of it. */riding?:number;
  /** prefers-reduced-motion: the boards change without the flip. */reduced?:boolean;
+ /** Nov 28 2026: static ambience (the heat governor's still flag): the trestle rattle drops to a third, no ride camera shake. */still?:boolean;
  /** Nov 24 2026: the local player stands on a train's roof (trainRoof.ts): not a person on the track, never pushed. */onRoof?:boolean;/** AAA 2: the local player is in the air (jetpack, a fall, a jump, easing down to land): not blocked or knocked by the cars. */air?:boolean;
  /** Nov 24 2026: the local player is on a ride faster than Town's bonk speed: a stopped car bonks instead of blocking. */fast?:boolean;
  /** AAA 4: Town's effective heat tier (0 best … 4 lowest): the spark and the glass sheen are off on the lowest. */tier?:number;
@@ -247,18 +303,26 @@ export type TrainFrameResult={/** gentle slide for the local player (m this fram
 type Person={x:number;y:number;z:number};
 export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null){
  const L=trainLayout(),root=new T.Group();root.name='island-line-trains';scene.add(root);
+ // the trestle rattle (trainRattle.ts): the line's bridge table once; per drawn car a local matrix on top of the logical one
+ const bridgeTab=bridgeTable(L.profile.kind),rt:Rattle={dy:0,slope:0,roll:0},rm=new T.Matrix4();let rattleK=1;
+ // Readability pass (Nov 28 2026): a shear / scale about the rail plane (the car's y = 0), so the wheel treads stay on the rail head
+ // while the body and roof rock (trainRattle.ts): x -= roll y, z -= pitch y, y (1 + (dy + heave) / href).
+ function applyRattle(m:T.Matrix4,r:Rattle,rev:number){const e=rm.identity().elements;e[4]=-r.roll*rev;e[5]=1+(r.dy+(r.heave||0))/RATTLE.href;e[6]=-r.slope*rev;m.multiply(rm);}
  // ---- trains: per train one InstancedMesh (2 cars) with the vehicle material; the far tier swaps in the box geometry
  const detail=LIVERIES.map(lv=>buildCarGeometry(lv)),boxes=LIVERIES.map(buildCarBox),leaf=buildDoorLeaf();
+ // Lighting 2 (Nov 28 2026): every car casts ONE closed shell into the sun's shadow map (trainCarModel buildCarShadowShell), all tiers.
+ const shadowShell=buildCarShadowShell(),shadowKeep:(T.BufferGeometry|null)[]=[];
  // The open (ridden) variant per livery, built the first time someone rides that livery (CPU only; same program, no compile).
  const openGeo:(T.BufferGeometry|null)[]=LIVERIES.map(()=>null),openOf=(lv:number)=>openGeo[lv]??(openGeo[lv]=buildCarGeometry(LIVERIES[lv],true).geometry);
  const trains=Array.from({length:TRAIN_COUNT},(_,i)=>{const look=createVehicleMaterial(),lv=i%LIVERIES.length,mesh=new T.InstancedMesh(detail[lv].geometry,look.material,TRAIN_CARS);
-  mesh.name='train-'+'abc'[i];mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.visible=false;
+  mesh.name='train-'+'abc'[i];mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=true/* the shadow pass draws shadowShell, never the car (shadowPass below) */;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.visible=false;
   look.lamp.set(1,.9,0,0);root.add(mesh);return {mesh,look,lv,far:false,spin:0,tun:0,tw:0,flick:-9,shade:1,dPrev:0,openAt:-9,shutAt:-9};});
  const doorLook=createVehicleMaterial(),DOOR_LEAVES=TRAIN_CARS*DOORS.length*4,doors=new T.InstancedMesh(leaf,doorLook.material,TRAIN_COUNT*DOOR_LEAVES);
  doors.name='train-doors';doors.instanceMatrix.setUsage(T.DynamicDrawUsage);doors.castShadow=false;doors.receiveShadow=false;doors.frustumCulled=false;doors.visible=false;doors.count=0;root.add(doors);
  const glass=createTrainGlass(TRAIN_COUNT*TRAIN_CARS,TRAIN_COUNT*DOOR_LEAVES);root.add(glass.mesh);// train visuals (Nov 24): every pane + the soft shadows, one draw
  const nightGlow=createTrainNightGlow(TRAIN_COUNT,TRAIN_CROSSINGS.length*6);root.add(nightGlow.mesh);// POLISH 3: the night lights, one additive draw (trainNightGlow.ts)
- const gp={x:0,z:0,tx:1,tz:0};
+ const sunPatch=comicOn()?createLightPatches(buildSunPatchGeometry(),TRAIN_COUNT*TRAIN_CARS,'train-sun-patches',.42):null,lampPool=comicOn()?createLightPatches(buildLampPoolGeometry(),TRAIN_COUNT*TRAIN_CARS,'train-lamp-pools',.4):null;if(sunPatch&&lampPool)root.add(sunPatch.mesh,lampPool.mesh);// comic: the low sun's window patches (Sunset only)
+ const gp={x:0,z:0,tx:1,tz:0},sunM=new T.Matrix4();
  const crossings=TRAIN_CROSSINGS.map((_,ci)=>buildCrossing(ci,obstacles));for(const x of crossings)root.add(x.mesh);
  const boards=buildBoards(obstacles);for(const b of boards.meshes)root.add(b.mesh);
  const wraps=createTrainWraps();root.add(wraps.mesh);// WRAPS: every train's kindness wrap, one draw (trainWraps.ts)
@@ -269,13 +333,15 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
  const CABS=TRAIN_COUNT*TRAIN_CARS,IQ=insideQuads(),INSIDE_QUADS=IQ.length,QUADS=CABS+CABS*INSIDE_QUADS;
  const platePos=new Float32Array(QUADS*4*3),plateUv=new Float32Array(QUADS*4*2),plateNor=new Float32Array(QUADS*4*3),plateIdx:number[]=[];
  for(let q=0;q<QUADS;q++){const o=q*4;plateIdx.push(o,o+1,o+2,o,o+2,o+3);}
- for(let q=0;q<CABS;q++)for(let k=0;k<INSIDE_QUADS;k++)plateUv.set(IQ[k].uv,(CABS+q*INSIDE_QUADS+k)*8);
+ for(let q=0;q<CABS;q++)for(let k=0;k<INSIDE_QUADS;k++)plateUv.set(q%2&&IQ[k].uv2?IQ[k].uv2!:IQ[k].uv,(CABS+q*INSIDE_QUADS+k)*8);
+ const nextQuads=IQ.map((q,k)=>q.next?k:-1).filter(k=>k>=0);
  const plateGeo=new T.BufferGeometry();plateGeo.setAttribute('position',new T.BufferAttribute(platePos,3).setUsage(T.DynamicDrawUsage));plateGeo.setAttribute('normal',new T.BufferAttribute(plateNor,3).setUsage(T.DynamicDrawUsage));
  plateGeo.setAttribute('uv',new T.BufferAttribute(plateUv,2).setUsage(T.DynamicDrawUsage));plateGeo.setIndex(plateIdx);
  const plates=new T.Mesh(plateGeo,boards.mat);plates.name='train-plates';plates.frustumCulled=false;plates.matrixAutoUpdate=false;plates.visible=false;plates.castShadow=false;plates.receiveShadow=false;root.add(plates);
  const plateStop=new Int8Array(TRAIN_COUNT).fill(-1),PLATE_HW=.56,PLATE_HH=.1,PLATE_Y=3.43,PLATE_Z=6.012,pv3=new T.Vector3();
  const setPlateUv=(i:number,stop:number)=>{const h=BOARD_H,t=1-(PLATE_TOP+stop*PLATE_ROW+3)/h,b=1-(PLATE_TOP+(stop+1)*PLATE_ROW-3)/h;
-  for(let c=0;c<TRAIN_CARS;c++){const o=(i*TRAIN_CARS+c)*8;plateUv.set([0,b,1,b,1,t,0,t],o);}};
+  for(let c=0;c<TRAIN_CARS;c++){const o=(i*TRAIN_CARS+c)*8;plateUv.set([0,b,1,b,1,t,0,t],o);
+   if(nextQuads.length){const uv=printUv(PRINT.next(stop));for(const k of nextQuads)plateUv.set(uv,(CABS+(i*TRAIN_CARS+c)*INSIDE_QUADS+k)*8);}}};
  const plateCorner=(m:T.Matrix4,o:number,x:number,y:number)=>{pv3.set(x,y,PLATE_Z).applyMatrix4(m);platePos[o]=pv3.x;platePos[o+1]=pv3.y;platePos[o+2]=pv3.z;};
  /** Write cab c of train i's plate from its car matrix (allocation-free; the plate faces the car's +z). */
  /** Gameplay 3: car c of train i's interior quads in world space (close: the posters' titles; doorsOpen: the chime lamps lit on
@@ -384,6 +450,10 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    return false;},
   /** Gameplay 2: car c of train k's matrix this frame (the hover outline, the car colliders). Allocation-free. */
   carMatrixOf(k:number,c:number,out:T.Matrix4){return carMatrix(states[k].s,c,out,states[k].v,k,JOLT.ride);},
+  /** Nov 28 2026: car c of train k's trestle rattle as drawn this frame (trainRattle.ts; its own frame) for the riders' camera; true:
+   *  reduced motion / static ambience (no camera shake). The logical matrix above never has it. */
+  rattleOf(k:number,c:number,out:Rattle){carRattle(bridgeTab,carCentreS(states[k].s,c),states[k].v,rattleK,out);return rattleK<1;},
+  /** headless checks (train-bridge-rattle): the bridge factor at track s */bridgeAt:(s:number)=>bridgeFactor(bridgeTab,s),
   /** Gameplay 2: the open door of train k (standing at a stop) nearest x, z: a spot on the platform just outside it, facing in
    *  (out.yaw), and which car / door it is. Null while the train runs. Allocation-free. */
   /** AAA 4: the platform top (world y) of the stop train k stands at (the passengers' step down), NaN while it runs. */
@@ -396,6 +466,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    return out;},
   /** Debug / gfx views only (window.__fi2.trains.cluster = s): all three trains pinned close together at track s; NaN = the timetable. */
   cluster:NaN,
+  /** Debug / gfx views only: the pinned trains' speed (m/s; the trestle rattle shots step `cluster` by speed × frame time). */clusterV:0,
   /** When the priming frame was drawn (performance.now(); NaN until then). */
   primedAt:NaN,
   /** Town's warm-up: show everything for one compileAsync (programs ready before a train is first seen), then hide again. */
@@ -410,14 +481,14 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    result.nudgeX=result.nudgeZ=0;result.walkInTrain=-1;result.note=null;result.say=null;result.sayTrain=-1;result.knock=null;result.knockTrain=-1;if(warming)return result;
    if(primeLeft>0){primeLeft--;api.primedAt=typeof performance!=='undefined'?performance.now():0;m4.makeTranslation(0,-600,0);
     for(const t of trains){t.mesh.visible=true;t.mesh.count=TRAIN_CARS;for(let c=0;c<TRAIN_CARS;c++)t.mesh.setMatrixAt(c,m4);t.mesh.instanceMatrix.needsUpdate=true;}
-    doors.visible=true;doors.count=1;doors.setMatrixAt(0,m4);doors.instanceMatrix.needsUpdate=true;glass.prime(m4);wraps.prime(m4)/* WRAPS */;return result;}const dt=Math.max(0,Math.min(f.dt,.25));clock+=dt;
+    doors.visible=true;doors.count=1;doors.setMatrixAt(0,m4);doors.instanceMatrix.needsUpdate=true;glass.prime(m4);wraps.prime(m4)/* WRAPS */;return result;}const dt=Math.max(0,Math.min(f.dt,.25));clock+=dt;rattleK=f.reduced||f.still?RATTLE.quiet:1;
    const now=f.nowSec??trainClockSec();lastNow=now;if(f.camPos)cam.copy(f.camPos);else f.camera.getWorldPosition(cam);
    if(f.viewProj)pv.copy(f.viewProj);else pv.multiplyMatrices(f.camera.projectionMatrix,f.camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pv);
    const riding=f.riding??-1;nPeople=0;bestGap=Infinity;{const p=people[nPeople++];p.x=f.player.x;p.y=riding>=0||f.onRoof?-999:f.player.y;p.z=f.player.z;}f.eachRemote?.(addRemote);// riding: never on the track
    const cluster=Number.isFinite(api.cluster),night=MACHINE_NIGHT.value as number;
    // ---- trains near the camera are simulated (people, catch-up); the rest are exactly where the timetable says
    for(let i=0;i<TRAIN_COUNT;i++){const st=states[i];
-    if(cluster){trainAt(0,now,st);st.s=wrapS(api.cluster+i*(TRAIN_LENGTH+14));st.v=0;st.at=-1;st.doors=0;runner.t[i]=trainPhase(i,now);continue;}
+    if(cluster){trainAt(0,now,st);st.s=wrapS(api.cluster+i*(TRAIN_LENGTH+14));st.v=api.clusterV;st.at=-1;st.doors=0;runner.t[i]=trainPhase(i,now);continue;}
     scheduleAt(trainPhase(i,now)-runner.behind(i),st);trackAt(st.s-TRAIN_LENGTH/2,pc);const d=Math.hypot(pc.x-cam.x,pc.z-cam.z);// where it is on THIS screen
     if(d>SIM_RANGE&&!(runner.behind(i)>0&&d<HIDE_RANGE)){runner.reset(i);runner.t[i]=trainPhase(i,now);noted[i]=0;wasBlocked[i]=0;warned[i]=0;continue;}
     // Never held for people (owner, Nov 24 2026): the runner only keeps the local door hold for a boarder (paid back by its catch-up).
@@ -489,7 +560,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
     if(!cluster&&dep<.5&&depWas[i]>=.5){trackAt(st.s-TRAIN_LENGTH/2,pc);const dp=riding===i?0:Math.hypot(pc.x-f.player.x,pc.z-f.player.z);if(dp<JOLT.sound)cue('train-depart',riding===i?.75:Math.max(.25,1-dp/JOLT.sound));}
     depWas[i]=dep;}
    // ---- draw: on screen and within HIDE_RANGE m; the box tier past LOD_RANGE m; wheels and doors move within ANIMATE_RANGE m
-   let nd=0,np=0;glass.begin();wraps.begin();/* WRAPS */const glow=nightGlow.begin(night,cam)&&!api.glowOff;
+   let nd=0,np=0;const comic=!!sunPatch;sunPatch?.begin();lampPool?.begin();glass.begin();wraps.begin();/* WRAPS */const lit=litFactor(night,clock),glow=nightGlow.begin(night,cam,lit)&&!api.glowOff;
    // Nov 27 2026 (owner 204: "these lights need a glow"): the lit lamp of each flashing crossing's pair, on both posts (left: lamp.z > 0)
    if(!api.glowOff)for(const x of crossings){if(!x.lamps||!x.mesh.visible||x.look.lamp.z===0)continue;const o=x.look.lamp.z>0?0:1;for(const k of [o,o+2]){const l=x.lampAt[k];nightGlow.signal(l[0],l[1],l[2],x.bed);}}
    for(let i=0;i<TRAIN_COUNT;i++){const st=states[i],tr=trains[i];trackAt(st.s-TRAIN_LENGTH/2,pc);const d=Math.hypot(pc.x-cam.x,pc.z-cam.z);
@@ -508,9 +579,9 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
     // interior / window channel comes up), a soft pulse of shade under the South Bridge's truss members; the material's colour only
     const sm=st.s-TRAIN_LENGTH/2,inTun=sm>TUNNEL.west.s&&sm<TUNNEL.east.s,truss=inSouthBridgeS(sm)&&!f.reduced?.5+.5*Math.sin(sm*Math.PI*2/3.6):0;
     const shadeTo=inTun?SHADE.tunnel:1-SHADE.truss*truss*truss;tr.shade+=(shadeTo-tr.shade)*(1-Math.exp(-(inTun?3:9)*dt));tr.look.material.color.setScalar(tr.shade);
-    tr.look.lamp.z=night*INTERIOR_GLOW+(1-tr.shade)*SHADE.lamp;// the window band: the indicator channel, lit by the shared night factor
+    tr.look.lamp.z=(comic?Math.max(lit*INTERIOR_GLOW,night*INTERIOR_GLOW_NIGHT):lit*INTERIOR_GLOW)+(1-tr.shade)*SHADE.lamp;// the window band: the indicator channel, lit by the shared night factor
     // AAA 4: the pantograph arm folds a little with the car's bounce on the rail joints (vehicle shader PART.panto), at speed only
-    tr.look.sway.y=f.reduced||!animate?0:Math.min(1,st.v/8)*(.028*Math.sin(st.s*1.7+i)+.014*Math.sin(st.s*4.3));
+    tr.look.sway.y=f.reduced||!animate?0:Math.min(1,st.v/8)*(.028*Math.sin(st.s*1.7+i)+.014*Math.sin(st.s*4.3))*(1+.8*bridgeFactor(bridgeTab,carCentreS(st.s,0)));// a little more on the trestle
     // Polish (Nov 24 2026): headlamps up at night and full in the tunnel (from 20 m before the west mouth until the rear is out of
     // the east one), eased over ~0.3 s: the head / tail lamp channels of the same uniform, no light, no new shader.
     {const want=tunnelLamps(st.s)?1:0;tr.tun+=(want-tr.tun)*(1-Math.exp(-3*dt));if(want!==tr.tw){tr.tw=want;tr.flick=clock;}
@@ -520,15 +591,31 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
      // Nov 27 2026 (owner 201: "the lights in front of the train should be more gradual and one, not three separate lights"): ONE beam,
      // BEAM_N long soft pools overlapping 3x along the track (each on the curve's own tangent), narrow + bright at the nose, wider and
      // fading to nothing by ~35 m: they sum into one continuous cone with no gaps. The wall wash on every other pool in the bore.
-     for(let b=0;b<BEAM_N;b++){const t=b/(BEAM_N-1),sb=st.s+BEAM_FROM+b*BEAM_STEP;trackAt(sb,gp);const y=bedAt(L.profile,sb)+RAIL_TOP,w=.4*(1-t)**1.25*(1+.4*tr.tun)+.02;nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);
+     // Nov 27 2026 (owner 246: "the light should be facing the direction the train is facing, not follow the curve of the track"): a
+     // STRAIGHT cone along the lead car's own heading (the tangent at the nose), so on a curve it shines off the rails onto the sand /
+     // grass ahead like a real headlamp. Each pool lies at the nose's rail height (the pool material's view-ray bias carries it over
+     // small steps). In the bore the pools keep to the track's centre line (a straight beam would go through the lining on the bend).
+     trackAt(st.s,gp);const hx=gp.x,hz=gp.z,htx=gp.tx,htz=gp.tz,hy=bedAt(L.profile,st.s)+RAIL_TOP;
+     // Comic look (owner 287, Nov 28 2026: "a row of separate circles"): ONE quad drawn as a cone (trainNightGlow cone), from just
+     // under the nose, straight along the lead car's heading, pitched to the rail height at its far end (a gradient). The wall
+     // washes in the bore are unchanged.
+     if(comic){const y0=hy-COMIC_BEAM.drop;/* just over the sleepers, not at the rail top: seen from beside the track a sheet at rail height slid off the sleepers onto the far sand; the pool material's view-ray bias still lights the rails standing over it */nightGlow.cone(hx+htx*COMIC_BEAM.from,y0,hz+htz*COMIC_BEAM.from,htx,htz,Math.max(y0-1.2,Math.min(y0+1.2,bedAt(L.profile,st.s+COMIC_BEAM.from+COMIC_BEAM.len)+RAIL_TOP-COMIC_BEAM.drop)),COMIC_BEAM.w*(1+.4*tr.tun),COMIC_BEAM.width,COMIC_BEAM.len);}
+     for(let b=0;b<BEAM_N;b++){const t=b/(BEAM_N-1),db=BEAM_FROM+b*BEAM_STEP,sb=st.s+db,bore=sb>TUNNEL.west.s&&sb<TUNNEL.east.s;trackAt(sb,gp);const y=bedAt(L.profile,sb)+RAIL_TOP,w=.4*(1-t)**1.25*(1+.4*tr.tun)+.02;
+      if(comic){/* the cone above */}else if(bore)nightGlow.beam(gp.x,y,gp.z,gp.tx,gp.tz,w,2.4+3.4*t,BEAM_STEP*3);else nightGlow.beam(hx+htx*db,Math.min(hy,y+.6),hz+htz*db,htx,htz,w,2.4+4.2*t,BEAM_STEP*3);
       if(b%2===0&&sb>TUNNEL.west.s&&sb<TUNNEL.east.s){nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,TUNNEL_HALF_WIDTH-.06,w);nightGlow.wall(gp.x,y,gp.z,gp.tx,gp.tz,-(TUNNEL_HALF_WIDTH-.06),w);}}}
-    for(let c=0;c<TRAIN_CARS;c++){const rev=c%2===1?-1:1;carMatrix(st.s,c,m4,st.v,i);tr.mesh.setMatrixAt(c,m4);glass.shadow(m4);
+    for(let c=0;c<TRAIN_CARS;c++){const rev=c%2===1?-1:1;carMatrix(st.s,c,m4,st.v,i);
+     if(animate){carRattle(bridgeTab,carCentreS(st.s,c),st.v,rattleK,rt,c);if(rt.dy!==0||rt.roll!==0)applyRattle(m4,rt,rev);}// drawn only (trainRattle.ts)
+     tr.mesh.setMatrixAt(c,m4);glass.shadow(m4);
      if(glow){const sc=st.s-c*(CAR_LENGTH+CAR_GAP)-CAR_LENGTH/2,kind=L.profile.kind[Math.round(wrapS(sc)/TRACK_DS)%TRACK.n];let ps=0;
       for(const ts of TRAIN_STATIONS){const ds=Math.abs(((sc-ts.s)%TRACK.length+TRACK.length*1.5)%TRACK.length-TRACK.length/2);if(ds<STATION_HALF){ps=ts.side*rev;break;}}
       nightGlow.car(m4,-RAIL_TOP,ps,STATION_PLATFORM_Y-RAIL_TOP,c===0,c===TRAIN_CARS-1,kind!==TrackKind.Sea);
       // AAA 4: now and then (one 0.4 s bucket in ~23, a train at speed) a tiny blue-white spark where the pan meets the wire; not on the lowest tier
       if(c===sparkCar(i,clock)&&st.v>4&&(f.tier??0)<4&&!f.reduced)nightGlow.spark(m4,0,4.8,-.7,.55+.35*Math.abs(Math.sin(clock*57)),1);}
      if(far){writeInside(i,c,m4,false,0);continue;}glass.car(m4);writePlate(i,c,m4);np++;wraps.car(i,c,m4,size);// WRAPS: faded by on-screen size
+     if(sunPatch&&lampPool&&(api.ridden[i]||d3<CLOSE_RANGE)){// comic: the low sun's patches at Sunset (the side away from the sun), the lamps' warm pools at Night and in the tunnel
+      const e=m4.elements,a=e[0]*SUN_H[0]+e[2]*SUN_H[1],open=Math.max(0,(tr.shade-SHADE.tunnel)/(1-SHADE.tunnel));
+      if(duskOn)sunPatch.put(a>0?m4:sunM.multiplyMatrices(m4,MIRROR_X),Math.min(1,Math.max(0,(Math.abs(a)-.12)/.3))*(1-night)*open);
+      lampPool.put(m4,Math.max(night,1-open));}
      writeInside(i,c,m4,!!api.ridden[i]||d3<CLOSE_RANGE,open>0?side*rev:0);// Gameplay 3: poster titles + chime lamps (lit while the doors open)// doors: drawn only in the near tier; open on the platform side while standing
      for(let s=-1;s<=1;s+=2){const o=open>0&&s===side*rev?open:0;
       for(let dI=0;dI<DOORS.length;dI++)for(let dir=-1;dir<=1;dir+=2){dm.makeTranslation(s*(HALF_W+.02),(DOOR_Y0+DOOR_Y1)/2,DOORS[dI]+dir*(DOOR_HALF/2+o*DOOR_HALF*.95));if(s<0)dm.multiply(flip);dm.premultiply(m4);doors.setMatrixAt(nd++,dm);glass.door(dm);}}}
@@ -538,7 +625,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
    if(pvis){for(let i=0;i<TRAIN_COUNT;i++)if(!trains[i].mesh.visible||trains[i].far){platePos.fill(0,i*TRAIN_CARS*12,(i+1)*TRAIN_CARS*12);const b=(CABS+i*TRAIN_CARS*INSIDE_QUADS)*12;platePos.fill(0,b,b+TRAIN_CARS*INSIDE_QUADS*12);}
     (plateGeo.attributes.position as T.BufferAttribute).needsUpdate=true;(plateGeo.attributes.normal as T.BufferAttribute).needsUpdate=true;}
    if(doors.count!==nd)doors.count=nd;const dv=nd>0;if(doors.visible!==dv)doors.visible=dv;if(dv)doors.instanceMatrix.needsUpdate=true;
-   doorLook.lamp.z=night*2.6;doorLook.material.color.setScalar(riding>=0&&riding<TRAIN_COUNT?trains[riding].shade:1);glass.sheen.w=(f.tier??0)>=4?0:1-night*.75;glass.end();nightGlow.end();wraps.end(night);// WRAPS
+   doorLook.lamp.z=lit*2.6;doorLook.material.color.setScalar(riding>=0&&riding<TRAIN_COUNT?trains[riding].shade:1);glass.sheen.w=(f.tier??0)>=4?0:1-night*.75;glass.end();sunPatch?.end();lampPool?.end();nightGlow.end();wraps.end(night);// WRAPS
    return result;
   },
   /** Phase 3: crossing ci's lamps are flashing or its arms are not up (road traffic stops at it: the causeway's cayTraffic). */
@@ -548,9 +635,14 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
   sched:{trainAt,crossingFor,trainPhase,clock:()=>trainClockSec(),stops:TRAIN_STOPS,crossings:TRAIN_CROSSINGS,trackAt:(s:number)=>trackAt(s,{x:0,z:0,tx:1,tz:0}),bed:(s:number)=>bedAt(L.profile,s),
    /** headless checks (check-train-aaa track / roof parts): the row kind at s (TrackKind), the walk top, deck tests */kind:(s:number)=>L.profile.kind[Math.round(wrapS(s)/TRACK_DS)%TRACK.n],tunnelS:[TUNNEL.west.s,TUNNEL.east.s],walkTop:trainWalkHeight,deckAt:trainDeckAt,swimDeckBlocked,swimBlocked:trainSwimBlocked,heads:bridgeHeads},
   /** For tests and the gfx probe: what is drawn right now. */
+  /** Round the sun's shadow pass (Town wraps renderer.shadowMap.render): on = every train mesh shows the shadow shell, off = its own
+   *  geometry again. The main pass's draw list already holds the car geometry by then, so the picture is unchanged; no extra draw. */
+  shadowPass(on:boolean){for(let i=0;i<TRAIN_COUNT;i++){const m=trains[i].mesh;if(on){shadowKeep[i]=m.geometry;m.geometry=shadowShell;}else if(shadowKeep[i]){m.geometry=shadowKeep[i]!;shadowKeep[i]=null;}}},
+  /** Comic shadow skip (lib/graphics/shadowSkip.ts): a train drawn at the near tier and moving (its shadow must not lag a frame). */
+  get movingNear(){for(let i=0;i<TRAIN_COUNT;i++)if(trains[i].mesh.visible&&!trains[i].far&&Math.abs(states[i].v)>.3)return true;return false;},
   get drawn(){let cars=0,far=0;for(const t of trains)if(t.mesh.visible){cars+=TRAIN_CARS;if(t.far)far+=TRAIN_CARS;}
    return {cars,far,plates:plates.visible,ridden:api.ridden.reduce((a,b)=>a+b,0),doors:doors.visible?doors.count:0,crossings:crossings.filter(x=>x.mesh.visible).length,boards:boards.meshes.filter(b=>b.mesh.visible).length,wraps:wraps.drawn,wrapArt:wraps.clubArt/* WRAPS */,now:lastNow};},
-  dispose(){nightGlow.dispose();for(const d of detail)d.geometry.dispose();for(const g of openGeo)g?.dispose();plateGeo.dispose();for(const b of boxes)b.dispose();leaf.dispose();for(const t of trains){t.look.material.dispose();t.mesh.dispose();}
+  dispose(){sunPatch?.dispose();lampPool?.dispose();nightGlow.dispose();for(const d of detail)d.geometry.dispose();for(const g of openGeo)g?.dispose();plateGeo.dispose();for(const b of boxes)b.dispose();leaf.dispose();shadowShell.dispose();for(const t of trains){t.look.material.dispose();t.mesh.dispose();}
    doorLook.material.dispose();doors.dispose();glass.dispose();for(const x of crossings){x.mesh.geometry.dispose();x.look.material.dispose();}
    for(const b of boards.meshes)b.mesh.geometry.dispose();boards.mat.dispose();boards.tex.dispose();wraps.dispose()/* WRAPS */;root.removeFromParent();},
  };

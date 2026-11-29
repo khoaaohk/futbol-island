@@ -6,6 +6,8 @@ import {EAST_PIER} from './eastPier';
 import {trackNearest,inTunnelS} from './trainTrack';
 import type {Obstacle} from './simulation';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
+import {comicOn} from '../graphics/comicLook';
+import {KitBuilder,railPost,COMIC_PAINT} from './comicProps';
 type Tools={box:(w:number,h:number,d:number,c:string,x:number,y:number,z:number)=>T.Mesh;put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;obstacles:Obstacle[];prop?:PropTagger};
 /** Half width (m) of the cut in the seawall where the Island Line crosses it (the line's centre to each gate pier's face). */
 export const TRAIN_GAP=3.4;
@@ -44,6 +46,7 @@ export function buildEastCoast({box,put,obstacles,prop=untaggedProp}:Tools){
  }
  // Short joined segments trace the rounded coast, rather than a straight barrier.
  const runs2:RunPt[][]=[];
+ const railSegs:[number,number,number,number][]=[];
  for(let i=0;i<ISLAND_SHORE.length;i++){
   const shoreA=ISLAND_SHORE[i],shoreB=ISLAND_SHORE[(i+1)%ISLAND_SHORE.length];
   if(Math.min(shoreA.x,shoreB.x)<220)continue;
@@ -72,6 +75,7 @@ export function buildEastCoast({box,put,obstacles,prop=untaggedProp}:Tools){
   const a={x:shoreA.x+(shoreB.x-shoreA.x)*t0,z:shoreA.z+(shoreB.z-shoreA.z)*t0},b={x:shoreA.x+(shoreB.x-shoreA.x)*t1,z:shoreA.z+(shoreB.z-shoreA.z)*t1};
   const x=(a.x+b.x)/2-2.6,z=(a.z+b.z)/2;
   const length=Math.hypot(b.x-a.x,b.z-a.z)+.08,yaw=Math.atan2(b.x-a.x,b.z-a.z);
+  railSegs.push([a.x-2.6,a.z,b.x-2.6,b.z]);
   if(puffLevel()>0){// inflate pass 2 (owner shots 175 / 178: "make it seamless"): the run joins the previous one into ONE swept pillowy wall
    const A={x:a.x-2.6,z:a.z,top:1.16,foot:-.3},B={x:b.x-2.6,z:b.z,top:1.16,foot:-.3},last=runs2[runs2.length-1];
    if(Math.hypot(B.x-A.x,B.z-A.z)<.02){/* a sliver: nothing to draw */}else if(last&&Math.hypot(last[last.length-1].x-A.x,last[last.length-1].z-A.z)<.05)last.push(B);else runs2.push([A,B]);}
@@ -84,5 +88,12 @@ export function buildEastCoast({box,put,obstacles,prop=untaggedProp}:Tools){
   }
   }
  }
+ // Comic look (Nov 28 2026 night, loose end: "the sea wall railing reads as a plain bar"): the kit railing on the wall's cap: posts
+ // (comicProps railPost) every ~2.4 m, a top rail and a mid rail, cream with teal collars. Visual only (the wall below is the collider);
+ // one piece per wall run, in the paint batches (0 draws).
+ if(comicOn())for(const [ax,az,bx,bz] of railSegs){const L=Math.hypot(bx-ax,bz-az);if(L<.6)continue;const b=new KitBuilder(),n=Math.max(1,Math.round(L/2.4)),ux=(bx-ax)/L,uz=(bz-az)/L,top=1.18,ry=Math.atan2(ux,uz);
+  for(let i=0;i<=n;i++)b.kit(railPost(Math.round(ax*7+az*3)+i,.86),ux*L*i/n,top,uz*L*i/n,ry);
+  for(const y of [top+.8,top+.42])b.beam([-ux*.04,y,-uz*.04],[ux*(L+.04),y,uz*(L+.04)],y>top+.6?.07:.045,y>top+.6?.05:.035,y>top+.6?COMIC_PAINT.cream:COMIC_PAINT.teal);
+  const k=b.done(),m=put(k.geometry,'#ffffff',ax,0,az);m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;}
  for(const run of runs2)for(const p of puffRun(run,{half:.33,lip:.12,capH:.22,dome:.05,belly:.03,capTint:tintFromTo('#bca987','#eddfbb')}))put(p.geo,'#bca987',p.cx,0,p.cz).userData.vertexTint=p.tint;
 }

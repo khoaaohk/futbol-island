@@ -43,7 +43,7 @@ let hinted=false;// once per visit (page load)
 
 function attr(n:number){const a=new T.InstancedBufferAttribute(new Float32Array(n*4),4);a.setUsage(T.DynamicDrawUsage);return a;}
 
-type Slot={score?:number;bug:FlightBug;sp:BugSpecies|null;call:FireflyCall|null;size:number;color:T.Color;near:boolean;counted:number;
+type Slot={score?:number;/** the comic firefly glow's own seed (0..1, stable) */gs?:number;bug:FlightBug;sp:BugSpecies|null;call:FireflyCall|null;size:number;color:T.Color;near:boolean;counted:number;
  /** Its species' full-detail mesh (index into kinds; -1 none), garden company (decoration only), this frame's distance and
   *  whether it is out this frame (simulated, not hidden). */
  kind:number;decor:boolean;d:number;vis:boolean;
@@ -75,7 +75,7 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
  const root=new T.Group();root.name='bug-swarm';
  let material:T.MeshStandardMaterial|null=null,glowMat:T.ShaderMaterial|null=null;
  let slots:Slot[]=[],decor:Slot[]=[],kinds:Kind[]=[],far:T.InstancedMesh|null=null,farFlap:T.InstancedBufferAttribute|null=null,farPose:T.InstancedBufferAttribute|null=null;
- let glow:T.InstancedMesh|null=null,lantern=new T.Vector3(),fx:BugSpotFx|null=null,cam:T.Camera|null=null,spots=0,jobOn=false;
+ let glow:T.InstancedMesh|null=null,glowSeed:T.InstancedBufferAttribute|null=null,lantern=new T.Vector3(),fx:BugSpotFx|null=null,cam:T.Camera|null=null,spots=0,jobOn=false;
  let built:SwarmSet|null=null,want:SwarmSet='bugs',cap=0,fading=false,lastNight:boolean|null=null,time:'day'|'sunset'='day';
  let recalls=0,seedOverride:number|null=null,pinned:{sl:Slot;at:{x:number;y:number;z:number};t:number}|null=null;
  let clock=0,farAcc=0,farSteps=0,px=0,pz=0,pspeed=0,havePlayer=false,builds=0,updates=0,tris=0;
@@ -86,7 +86,7 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
 
  function drop(){
   pinned=null;if(!built)return;root.removeFromParent();for(const c of [...root.children]){root.remove(c);(c as T.InstancedMesh).dispose?.();}for(const o of owned)o.dispose();owned.length=0;
-  slots=[];decor=[];kinds=[];far=null;farFlap=farPose=null;glow=null;fx=null;material=null;glowMat=null;built=null;cap=0;
+  slots=[];decor=[];kinds=[];far=null;farFlap=farPose=null;glow=null;glowSeed=null;fx=null;material=null;glowMat=null;built=null;cap=0;
  }
  function own<X extends {dispose():void}>(x:X){owned.push(x);return x;}
  function build(set:SwarmSet,n:number,tier:number,company=0){
@@ -128,6 +128,10 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
    far=new T.InstancedMesh(g,material,n);far.name='firefly-bodies';far.instanceMatrix.setUsage(T.DynamicDrawUsage);far.count=0;
    far.boundingSphere=new T.Sphere(new T.Vector3(SUMMIT_CENTER.x,30,SUMMIT_CENTER.z),220);root.add(far);
    glowMat=own(glowMaterial(U));const gg=own(new T.PlaneGeometry(1,1));gg.setAttribute('iPose',farPose);
+   // Motion audit 2 (Nov 28): a STABLE seed per firefly for the comic glow's pulse rate and phase (iPose.y is the leg clock, 0 for
+   // fireflies, so every glow pulsed in step). The seed belongs to the slot (golden-ratio spread over 0..1, set here once); the frame
+   // loop only copies it into the slot's compacted instance index, like the matrix.
+   slots.forEach((sl,i)=>{sl.gs=(i*.6180339887+.137)%1;});glowSeed=new T.InstancedBufferAttribute(new Float32Array(n),1);glowSeed.setUsage(T.DynamicDrawUsage);gg.setAttribute('iSeed',glowSeed);
    glow=new T.InstancedMesh(gg,glowMat,n);glow.name='firefly-glow';glow.instanceMatrix.setUsage(T.DynamicDrawUsage);glow.count=0;glow.boundingSphere=far.boundingSphere;glow.renderOrder=2;root.add(glow);
   }
   scene.add(root);
@@ -192,14 +196,14 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
    if(isBugs&&sl.near&&sl.kind>=0&&kinds[sl.kind].on){const k=kinds[sl.kind];if(k.n<k.mesh.instanceMatrix.count){k.mesh.setMatrixAt(k.n,matrixOf(sl));writeAttrs(k.flap,k.pose,k.n,b);k.n++;continue;}}
    live.setMatrixAt(fi,matrixOf(sl,isBugs?1+.45*Math.min(1,Math.max(0,(d-fullIn)/26)):1));if(isBugs)live.setColorAt(fi,sl.color);writeAttrs(farFlap!,farPose!,fi,b);
    // Glows read brighter (bigger) near the player: × 1.35 at the player easing to × 1 by 24 m.
-   if(glow){p.copy(lantern).applyMatrix4(m4);glow.setMatrixAt(fi,m4.compose(p,q.identity(),s.setScalar(2.6*b.fade*(1+.35*Math.max(0,1-d/24)))));}
+   if(glow){p.copy(lantern).applyMatrix4(m4);glow.setMatrixAt(fi,m4.compose(p,q.identity(),s.setScalar(2.6*b.fade*(1+.35*Math.max(0,1-d/24)))));glowSeed!.setX(fi,sl.gs??0);}
    fi++;}
   for(let k=0;k<kinds.length;k++){const kd=kinds[k],mm=kd.mesh;mm.count=kd.n;mm.visible=kd.n>0;if(!kd.n)continue;
    // The culling sphere follows the near copies (local density and recalls move bugs far from home: a stale sphere culled the body).
    mm.getMatrixAt(0,m4);mm.boundingSphere!.center.setFromMatrixPosition(m4);mm.boundingSphere!.radius=fullOut*2+2;
    mm.instanceMatrix.needsUpdate=true;kd.flap.needsUpdate=true;kd.pose.needsUpdate=true;}
   live.count=fi;live.visible=fi>0;live.instanceMatrix.needsUpdate=true;if(live.instanceColor)live.instanceColor.needsUpdate=true;farFlap!.needsUpdate=true;farPose!.needsUpdate=true;
-  if(glow){glow.count=fi;glow.visible=fi>0;glow.instanceMatrix.needsUpdate=true;}
+  if(glow){glow.count=fi;glow.visible=fi>0;glow.instanceMatrix.needsUpdate=true;glowSeed!.needsUpdate=true;}
   if(spot){if(haloSl){const b=haloSl.bug;spot.haloAt(b.x,b.y+haloSl.size*.25,b.z,haloSize(haloSl.size),Math.min(1,b.fade));}spot.end();}
  }
  function flutter(sl:Slot){

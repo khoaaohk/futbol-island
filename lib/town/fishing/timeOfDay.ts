@@ -11,8 +11,19 @@ export const TIME_KEY='fi2-time-of-day';
 /** Nov 6 2026: other places (the Fishbook's night fish toggle) can switch the island's time: Town.tsx listens for this event and
  *  runs its own changeTime (the same setting IslandSettings writes). Saved here too, so it holds even before the island listens. */
 export const SET_TIME_EVENT='fi2-set-time-of-day';
-export function requestTimeOfDay(mode:TimeOfDay){try{localStorage.setItem(TIME_KEY,mode);}catch{/* no storage */}try{window.dispatchEvent(new CustomEvent(SET_TIME_EVENT,{detail:mode}));}catch{/* no window */}}
-export function readTimeOfDay():TimeOfDay{try{const t=localStorage.getItem(TIME_KEY);if(t==='day'||t==='sunset'||t==='night')return t;}catch{/* no storage */}return 'sunset';}
+export function requestTimeOfDay(mode:TimeOfDay){migrate();try{localStorage.setItem(TIME_KEY,mode);}catch{/* no storage */}try{window.dispatchEvent(new CustomEvent(SET_TIME_EVENT,{detail:mode}));}catch{/* no window */}}
+/** Owner Nov 27 2026: three times of day again. Day = true midday (the blue `day` preset), Sunset = the golden-hour preset (what
+ *  Settings called "Day" from Nov 25 to Nov 27), Night. A 'day' saved BEFORE this ruling was showing golden hour, so it becomes
+ *  'sunset' once (nobody's island changes look by surprise); TIME_MIGRATED_KEY marks a device as done, after which 'day' means midday.
+ *  New players start on 'sunset' (the island's signature golden-hour look). */
+export const TIME_MIGRATED_KEY='fi2-time-of-day-v2';
+export const TIME_OPTIONS:readonly TimeOfDay[]=['day','sunset','night'];
+/** Labels (the island's UI is English today; the Spanish row is ready for when /play is translated). */
+export const TIME_LABELS:Readonly<Record<'en'|'es',Record<TimeOfDay,string>>>={en:{day:'Day',sunset:'Sunset',night:'Night'},es:{day:'Día',sunset:'Atardecer',night:'Noche'}};
+/** What a saved value means (pure): before the migration mark a saved 'day' is the golden hour. */
+export const migratedTime=(saved:string|null,migrated:boolean):TimeOfDay=>saved==='night'?'night':saved==='day'&&migrated?'day':'sunset';
+function migrate(){try{if(localStorage.getItem(TIME_MIGRATED_KEY)==='1')return;if(localStorage.getItem(TIME_KEY)==='day')localStorage.setItem(TIME_KEY,'sunset');localStorage.setItem(TIME_MIGRATED_KEY,'1');}catch{/* no storage */}}
+export function readTimeOfDay():TimeOfDay{migrate();try{const t=localStorage.getItem(TIME_KEY);if(t==='day'||t==='sunset'||t==='night')return t;}catch{/* no storage */}return 'sunset';}
 /** Local day key (YYYY-MM-DD) for a timestamp. */
 export const dayKey=(now:number)=>{const d=new Date(now);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 /** A small stable hash of a string (FNV-1a plus a final mix), 0..1. */

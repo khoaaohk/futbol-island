@@ -14,6 +14,8 @@ import {subscribeHeatTier,effectiveTier} from './heatTier';
 import {dynamicResolutionEnabled} from './quality';
 import type {SharkCircle,SharkSchools} from '../town/water/sharks';
 import {patchSeaVeil} from './seaVeil';
+import {comicSea,COMIC_SEA_PALETTE,COMIC_SHARK,COMIC_SHARK_SWIM,CS_FRAG_HEAD,markBody} from './comicSeaLife';
+import {smoothNormals} from '../town/comicReef';
 const WATER=-.43;
 /**
  * Oct 19 2026 ("floating on top of the water"), Oct 20 2026 ("doesn't look right": a pale paper cut-out with dark fins floating
@@ -53,11 +55,12 @@ export function bodyGeometry(){
   vert(tip(1.38,-.02,0));vert(ring(0,j2));vert(ring(0,j));// the snout
   for(let k=0;k<STATIONS.length-1;k++){const a=ring(k,j),b=ring(k,j2),d=ring(k+1,j),e=ring(k+1,j2);vert(a);vert(b);vert(d);vert(b);vert(e);vert(d);}
   const n=STATIONS.length-1;vert(tip(-1.78,.02,0));vert(ring(n,j));vert(ring(n,j2));}// the tail stock
+ const bodyEnd=pos.length/3;// comic look: the body's vertices (comicSeaLife.ts markBody)
  const fin=new T.Color(SHARK_COLORS.fin);
  const tri2=(a:number[],b:number[],d:number[])=>{for(const p of [a,b,d,a,d,b]){pos.push(p[0],p[1],p[2]);col.push(fin.r,fin.g,fin.b);}};
  for(const z of [-1,1]){tri2([.5,-.13,.25*z],[.12,-.15,.27*z],[-.12,-.3,.86*z]);tri2([.5,-.13,.25*z],[-.12,-.3,.86*z],[.3,-.2,.5*z]);}// pectorals, swept back and a little down
  tri2([-1.6,-.01,0],[-1.84,-.02,0],[-1.97,-.36,0]);// the tail's lower lobe
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals();g.userData.bodyVerts=bodyEnd;return g;
 }
 function mergeAll(parts:T.BufferGeometry[]){
  let count=0;for(const p of parts)count+=p.getAttribute('position').count;
@@ -76,10 +79,15 @@ export function createCaySharks(scene:T.Scene,options:{loops?:SharkLoop[];phone?
  const all=options.loops??[...SHARK_LOOPS,...SUMMIT_SHARK_LOOPS];
  const phone=options.phone??(typeof window!=='undefined'&&typeof window.matchMedia==='function'&&dynamicResolutionEnabled(window.devicePixelRatio||1,window.matchMedia('(pointer: coarse)').matches));
  const root=new T.Group();root.name='coral-cay-sharks';scene.add(root);
- const finGeo=finGeometry(),bodyGeo=bodyGeometry();
+ const finGeo=finGeometry(),bodyGeo=bodyGeometry(),comic=comicSea();
+ // Comic look (comicSeaLife.ts): the body is painted in the fragment (marker white), round shading (creased smooth normals), fins one blue.
+ if(comic){markBody(bodyGeo,0,bodyGeo.userData.bodyVerts as number,COMIC_SEA_PALETTE.sharkFin);markBody(finGeo,0,0,COMIC_SEA_PALETTE.sharkFin);
+  (bodyGeo.getAttribute('normal').array as Float32Array).set(smoothNormals(bodyGeo.getAttribute('position').array as ArrayLike<number>,.3));}
  // ONE material for every part (Oct 20 2026): the fins and the body share the sea veil, so they read as one animal at one depth.
  const bodyMat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:false,depthWrite:true})/* solid from every angle: double sided, depth-writing, slate countershaded vertex colours */;
- const time={value:0};bodyMat.onBeforeCompile=sh=>patchSeaVeil(sh,time);bodyMat.customProgramCacheKey=()=>'shark-body-sea';
+ const time={value:0},still={value:1};
+ bodyMat.onBeforeCompile=sh=>{if(comic)sh.uniforms.uCsTime=time,sh.uniforms.uCsK=still;patchSeaVeil(sh,time,comic?{vertexHead:'uniform float uCsTime,uCsK;varying vec3 vCsLocal;',vertexAnim:COMIC_SHARK_SWIM,fragmentHead:'varying vec3 vCsLocal;'+CS_FRAG_HEAD,colorBody:COMIC_SHARK}:{});};
+ bodyMat.customProgramCacheKey=()=>comic?'shark-body-sea-comic':'shark-body-sea';
  const regions=[...new Set(all.map(l=>l.region))].map((region:Region)=>{
   const loops=all.filter(l=>l.region===region),tracks=loops.map((l,i)=>track(l,(i*.37)%1));
   const fins=new T.InstancedMesh(finGeo,bodyMat,tracks.length),bodies=new T.InstancedMesh(bodyGeo,bodyMat,tracks.length);

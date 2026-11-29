@@ -8,6 +8,8 @@ import {creatureGeometry,type CreatureKind} from './clearCreatures';
 import {SEA_TURTLE_GLSL} from '../../graphics/seaTurtle';
 import {distanceToLandableDeck} from '../landableDecks';
 import {FISH_SPOTS} from '../fishing/fishSpots';
+import {comicOn} from '../../graphics/comicLook';
+import {FISH_PALETTE,REEF_PALETTE,comicCoral,comicGreen} from '../comicReef';
 
 /**
  * The clear water window (Oct 19 2026, user: the turquoise bay water near the beaches should be see-through with a sea floor and
@@ -78,13 +80,16 @@ export const CLEAR_REEF={cap:200,grassCap:260,cell:4.5,far:.3,depth:[.8,6] as co
 const KINDS:ClearReefKind[]=['mound','branch','fan'],ALL:ClearReefKind[]=[...KINDS,'grass'];
 /** Teal and turquoise with plenty of pink / purple / orange / yellow / coral accents (Oct 19 2026: "more colourful coral") (linear-ish, multiplied by the kit's neutral paint). */
 // Shared with the fishing spots' own reefs (underwater.ts CLEAR_CORAL), so walking water and every fishing spot show one coral palette.
-const REEF_COLOURS=CLEAR_CORAL.teal.map(c=>new T.Color(c));
-const ACCENTS=CLEAR_CORAL.accents.map(c=>new T.Color(c));
+// Comic look (Nov 28 2026, lib/town/comicReef.ts): the reef kit's palette (pink, coral-orange, yellow, violet, a teal accent) in place of the
+// half-teal mix, every accent and family colour drawn to it, brighter fish; the shipped colours are untouched without `?look=comic`.
+const COMIC=comicOn(),cc=(c:string)=>COMIC?comicCoral(new T.Color(c)):new T.Color(c);
+const REEF_COLOURS=(COMIC?REEF_PALETTE.coral:CLEAR_CORAL.teal).map(c=>new T.Color(c));
+const ACCENTS=CLEAR_CORAL.accents.map(cc);
 const JELLY_COLOURS=['#e8b4d8','#bfaee6','#eed6ea','#aee0dc'].map(c=>new T.Color(c));
 const CRAB_COLOURS=['#d98a6a','#cf9a68','#c97a66','#d8b277'].map(c=>new T.Color(c));
 const KIND_SALT={fish:0,turtle:100,jelly:200,crab:300};
-const FISH_COLOURS=['#d9c46a','#6f9fd8','#d89a62','#dbe8ee','#8fcfc2'].map(c=>new T.Color(c));
-const GRASS_COLOURS=CLEAR_CORAL.grass.map(c=>new T.Color(c));
+const FISH_COLOURS=(COMIC?FISH_PALETTE:['#d9c46a','#6f9fd8','#d89a62','#dbe8ee','#8fcfc2']).map(c=>new T.Color(c));
+const GRASS_COLOURS=CLEAR_CORAL.grass.map(c=>COMIC?comicGreen(new T.Color(c)).multiplyScalar(1.15):new T.Color(c));
 
 /**
  * Reef boost round every shore fishing spot (Oct 20 2026, user: "at each of the fishing spots, we need to have more concentration
@@ -96,7 +101,7 @@ const GRASS_COLOURS=CLEAR_CORAL.grass.map(c=>new T.Color(c));
  * Same four InstancedMeshes, same caps: no extra draw.
  */
 export const REEF_BOOST={core:11,R:21,clear:6,pool:.62,lane:2.5,extra:3,odds:.55,hero:.3,fam:.6} as const;
-const BOOST_SPOTS=FISH_SPOTS.filter(s=>!s.deep).map(s=>({x:s.buoy.x,z:s.buoy.z,sx:s.x,sz:s.z,fam:coralFamily(s.reef).map(c=>new T.Color(c))}));
+const BOOST_SPOTS=FISH_SPOTS.filter(s=>!s.deep).map(s=>({x:s.buoy.x,z:s.buoy.z,sx:s.x,sz:s.z,fam:coralFamily(s.reef).map(cc)}));
 /** Scratch result of reefBoostAt (no allocation per cell). */
 const RB={b:0,clear:false,lane:false,fam:ACCENTS as T.Color[]};
 /** The reef boost at (x, z): its strength 0..1, whether the point is in a float's clear disc or an angler's lane, the hue family. */
@@ -226,9 +231,9 @@ float cwWh=min(max(0.,${UW_SURFACE.toFixed(3)}-vCwPos.y),2.5);if(cwWh>0.&&uWater
      diffuseColor.rgb=mix(${SEA_GLSL.shallow}*${CLEAR_BED_TINT.toFixed(2)},diffuseColor.rgb,seaSandW(cwD));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.08,.36,.42),smoothstep(12.,${SEA_SHALLOWS.reach.toFixed(1)},cwD));
      diffuseColor.rgb*=1.-.2*smoothstep(.7,1.,distance(vCwPos.xz,uClearWin.xy)/max(uClearWin.w,1.));}`
     :'#include <color_fragment>')
-   .replace('#include <opaque_fragment>',(kind==='bed'||kind==='shoal'?CLEAR_UNDER(.7,1.5,'1.,.7',.25,1):kind==='reef'?CLEAR_UNDER(.3,.8,'1.15,.85',.4,.35)/* Oct 19 2026 audit: less absorb / desat / surface-over so the coral keeps its colour */:CLEAR_UNDER(.4,.6,'1.,.7',.35,.4))+'\n#include <opaque_fragment>');
+   .replace('#include <opaque_fragment>',(kind==='bed'||kind==='shoal'?CLEAR_UNDER(.7,1.5,'1.,.7',.25,1):kind==='reef'?(COMIC?CLEAR_UNDER(.3,.8,'1.2,.9',.66,.35)/* comic look: round forms whose silhouette melts into the water (soft .66), a little more colour */:CLEAR_UNDER(.3,.8,'1.15,.85',.4,.35))/* Oct 19 2026 audit: less absorb / desat / surface-over so the coral keeps its colour */:CLEAR_UNDER(.4,.6,'1.,.7',.35,.4))+'\n#include <opaque_fragment>');
  };
- m.customProgramCacheKey=()=>'clear-window-'+kind+'-v4';
+ m.customProgramCacheKey=()=>'clear-window-'+kind+'-v4'+(COMIC&&kind==='reef'?'-comic':'');
  return m;
 }
 

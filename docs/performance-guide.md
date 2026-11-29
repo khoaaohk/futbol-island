@@ -175,6 +175,30 @@ Reading it: ALU is lower on every path of every program. The ONE added texture r
 - Verified: `tsc` clean, `npm run lint` 0 errors (Town's 5 dependency warnings kept on purpose), the ~150 tests that read Town after each step, the full suite once, and a headless Chrome check (390x844 touch: frames advance while walking, leaving to the Arcade clears `__fi2` and the canvas, coming back renders again, no console or page errors). **Nothing measured on a phone**; the ~790 ms setup task when Town mounts was not touched.
 - Next: the larger frame blocks (camera follow, movement, HUD tick) need per-frame values (`dt`, `active`) and a few loop `let`s in the context object; then `buildTownScene(ctx)` for the world build (warm and cold paths).
 
+## Comic look: shadow map every 2nd frame in water-heavy places (Nov 28 2026, branch `comic-rail`, local, not deployed, no phone test)
+
+Owner: "go with the beach savings" (ROLLOUT-1.md MORNING SUMMARY 7, option C). Comic look only (`?look=comic`); the shipped look never calls it.
+- **What** (`lib/graphics/shadowSkip.ts`, `islandHeat.setSkip`, Town right before `heat.beforeRender`): inside `SHADOW_SKIP_PLACES`
+  (Nutmeg Cove r 30 m, Kick-About Sands r 52 m, East Jetty r 26 m, Summit north-west r 24 m) on phones / tablets (`quality.phone`, the
+  heat-governed devices) the sun shadow map is drawn every 2nd frame, on the same cadence as focus mode and the quiet rest.
+  Desktop: off by default (no heat budget; its static shadow cache already helps at rest). Switch: `&shadowskip=0` off, `&shadowskip=1`
+  on everywhere (testing, desktop too).
+- **Never skipped** (drawn every frame): player faster than 2.2 m/s (full walking pace 3.7 m/s, running and every ride refresh every
+  frame; only standing, idle sway and slow steps skip), camera turning > 0.006 rad a frame, the player's ball off the feet faster
+  than 3 m/s, a near-tier train moving (`trainRunning.movingNear`), a lesson / watch view, a joined live match or knockout.
+  A switch on / off draws that frame (`needsUpdate`), so starting to run never shows an old shadow.
+- **Why it cannot swim**: on a reused frame three's `WebGLShadowMap.render` returns at once, so `light.shadow.matrix` (written only by
+  `updateMatrices` inside that pass) still belongs to the map that was drawn; the fit's box move (texel-snapped) waits for the next draw.
+  Proof: same JS task, drawn vs reused render at the cove and the sands: 0 pixels differ (`imgdiff.py`, max 0).
+- **Wrappers**: `shadowVisibility` and `staticShadowBatches` now return straight to three when the pass will not draw (no cull loop, no
+  proxy toggling on a reused frame; same image). `npcShadowBatch` already did.
+- **Measured (honest)**: the shadow pass is x0.59..0.96 of the comic frame at these spots (noshadow, budget.cjs). But on this Mac's
+  GPU timer the every-2nd-frame pattern does NOT show a saving in back-to-back renders (budget.cjs `EXPS=skip`: comic / current before
+  0.77..1.01, after 0.90..1.08, inside the noise): a draw that follows a reused frame costs more than one that follows a draw, about
+  as much as the skipped pass saved (cove: 8 draws then 8 reuses is exactly linear, (full+none)/2; strict alternation is +0.3..0.8 ms a
+  frame over that). Cause not found (it shows in both looks, only at the cove and the jetty). A real-phone check decides whether to keep
+  it on; at worst it costs nothing visible. Tests: `tests/comic-shadow-skip.cjs`.
+
 ## Heat audit follow-ups: clear window gate, shadow levers, warm room return, Town cleanup (Nov 10 2026, local, not deployed)
 
 Owner-approved items from the Nov 10 audit. The "Ocean, land and buildings look" entry below is unchanged (no shader, draw or program change here).
@@ -431,6 +455,24 @@ rendered frames, CDP TaskDuration and a heap *sampling* profile that counts coll
 - One builder, `lib/graphics/seaTurtle.ts`, for every turtle: the Explore room school (diveRoom.ts), Shelly the friend (in the pickups draw), the surfacing turtles by Turtle Pool (zoneLife.ts), the shore clear-window turtles (clearCreatures.ts → clearWindow.ts) and the Turtle Pool tell (divePreview.ts, low band). Domed lofted carapace with vertex-colour scutes and ridges, plastron, head with beak/eyes/smile, curved front flippers with claw, hind flippers, tail. No textures.
 - LOD without extra draws: ONE non-indexed geometry holds three bands (442 / 160 / 31 triangles, aTw.w); the vertex shader keeps the band each instance wants by camera distance (< 14 m, < 40 m, beyond) and collapses the others to a point. Heat tier 2+ forces the low band; tier 3-4, Battery saver and reduced motion hold the still pose. Rasterised turtle triangles: 442 near (was 188 room / 104 shore), 160 mid, 31 far; vertex work is all three bands (633) per instance, a few turtles per scene.
 - Animation is vertex-shader only (stPose: 4 s figure-8 front stroke with blade bend and feathering, glide, hind trim, body pitch/roll/heave, head bob, neck stretch; per-instance phase). No new CPU matrix writes; draws unchanged (room 14 desktop, one turtle draw per scene). Friend: 324 triangles ('mid' band, ≤ 340). Tests: `tests/realistic-turtle.cjs`.
+
+## Comic look: reef kit and the under-water feel (Nov 28 2026, branch `comic-water`, local, not deployed; only with `?look=comic`)
+- What: `lib/town/comicReef.ts` draws the reef pieces (round, smooth-shaded, banded) for the fishing seabeds, the clear-water window, the
+  dive shoal preview and the dive room; the comic composite (`comicLook.ts` `COMIC_UNDERWATER`) drops the ink on what lies under the sea
+  surface, and in the dive room keeps thin tinted lines near the camera only, fades far colour toward the water and (off phones, `&uwblur`)
+  blurs the far range with the existing eight tier-2 reads. The shipped look is untouched (`tests/comic-inert.cjs`).
+- Runtime cost added: none per frame on the CPU (static geometry, the existing vertex sway; the fish repaint and the smooth normals run
+  once at build). No draw call, material, texture or pass added. Triangles at or under the shipped ones: clear-water reef 14,636 -> 12,458
+  (North Beach) and 42,626 -> 34,451 (cafe cove), fishing seabeds 91,315 -> 88,149 over the 20 shore spots (phone 50,699 -> 49,218), the
+  Ball Crate Reef room 72,521 -> 70,024 on a desktop (phone: 4-sided arms, fewer still). Build time: a comic fishing seabed builds each
+  piece twice (the shipped one keeps the seeded random in step and is disposed), once per fishing session.
+- Composite: 124 ALU / 6 reads at tier 1 (was 134; the depth linearisation's constants moved to the CPU, the under-water test costs 5).
+- Measured (this Mac, phone profile 390x844 DPR 3, `PRESENT=1 R=16`, two runs, load 2.5 to 4.4), comic / current at the same resolution:
+  Nutmeg Cove 0.86 and 0.79 (0.84 to 0.92 before this pass), North Beach 0.72 and 0.77, cafe 0.83 and 0.87. Dive view (new script
+  `comic-look/scripts/divesplit.cjs`: three pages in one browser, alternating rounds, render + 1-pixel read): comic without the far blur
+  0.90 and 0.69 of current (GPU timer), with it 0.91 and 0.82; on a desktop 1440x810 the comic dive is 1.6 x current (the look's
+  4x MSAA target), the blur within noise. Reduced work, not a measured iPhone result: no real device was used.
+- Tradeoff: the 0.82 target is not shown for the dive on a phone in every run (0.69 to 0.91), so the far blur stays off there by default.
 
 ## Underwater visual pass: the reef room (Nov 18 2026, local, not deployed)
 
@@ -875,6 +917,40 @@ User-approved. Full write-up, personas and sources: `docs/npc-cast.md`.
 | Spawn | 15.3 → 14.8 | 18.5 → 17.8 |
 | Konbini | 13.0 → 14.2 | 17.3 → 18.0 |
 | Pier cafés | 13.2 → 14.2 | 22.3 → 21.6 |
+
+**Konbini under `?look=comic` (Nov 28 2026; proposal, off without the switch).** `installComicRoomLook` (lib/graphics/comicRoomLook.ts)
+puts the island look on the room's renderer: banded light and tinted shade through the island installer's scoped shader chunks, and one
+extra full-screen ink triangle reading a render target with a depth texture (no MSAA on phones; dropped at heat tier >= 2 and in
+Battery saver, like the island). The dressing (lib/konbini/konbiniComicDress.ts) is four merged meshes and one 512 px canvas atlas:
+whole room 18 -> 22 draw calls, 41.1k -> 54.9k triangles, 5 -> 8 textures. Still one directional and one hemisphere light, no shadow
+maps, and the loop still sleeps when nothing moves (the target is only drawn on frames the room draws anyway). Reduced work is NOT
+claimed: the comic room draws more than the shipped one. No phone-profile or iPhone measurement yet; do one before enabling it.
+
+**History Museum under `?look=comic` (Nov 28 2026; proposal, off without the switch).** The same `installComicRoomLook`; the dressing
+(lib/museum/museumComicDress.ts on the gallery kit, lib/town/comicGalleryInterior.ts) is 27.0k triangles by day (28.1k at night: the
+lamp pools) and adds TWO draws: its lit props merge into the museum's own static mesh and its case glass into the vitrine mesh, prints
++ glow share one mesh on one 512 px canvas atlas, light pools are the other. Whole hall, desktop: 17 -> 20 draw calls (with the ink
+triangle), 69.5k -> 95.8k triangles, 7 -> 10 textures; phone 390 x 844: 10 -> 15 calls, 39.8k -> 66.4k triangles, 6 -> 9 textures.
+Still one directional + one hemisphere light, no shadow maps, nothing animated; the loop sleeps at rest exactly as before
+(tests/comic-museum.cjs pins it). Measured on this Mac with `comic-look/scripts/roomsplit.cjs` (one browser, two pages of the same
+room, alternating rounds, render + a 1-pixel read-back so the canvas resolve is inside the timed span, wall time and the GPU timer
+query): comic / current is about 1.9 (wall) to 2.1 (GPU) for the Museum and 1.8 to 2.1 for the Konbini on a 2560 x 1600 canvas, and
+about 1.5 (wall) to 1.7 (GPU) for both at the phone canvas (585 x 1266, noisier: single rounds from 0.7 to 2.9). With Battery saver
+on both pages (no ink pass) it is about 1.25 for both rooms. So indoors the comic look costs MORE than the shipped rooms, far from the
+island's 0.82 budget, and most of it is the look's room pass (target + full-screen ink), not the dressing. Not an iPhone measurement;
+no thermal claim. The rooms draw only while something moves, which bounds the cost, but it must be decided before players get it.
+
+**Comic rooms: canvas MSAA off under the look (Nov 28 2026, room heat; branch `comic-rail`, local).** Half of the room pass's extra
+was the room canvas's own MSAA: under the look the canvas only receives the one full-screen composite triangle, so its 4x buffer and
+resolve smoothed nothing. Both rooms now build their renderer with `antialias:comicRoomCanvasAntialias()` (false under `?look=comic`;
+true without it, with `&roomaa=canvas`, and when the room opens at heat tier 2 / Battery saver, whose picture goes straight to the
+canvas). Same-view pixel diffs before / after (phone and desktop, Konbini wide + counter, Museum hall + boots close-up): zero outside
+the moving beans. Measured comic / current GPU (roomsplit.cjs, 12 rounds, load 4.5-6): phone canvas 585 x 1266 Museum 1.67 -> about
+1.1-1.26, Konbini 1.82 -> about 1.0-1.2; desktop 2560 x 1600 Museum 2.14 -> about 1.57, Konbini 2.11 -> about 1.6-1.7. Tried and
+dropped: 24-bit depth texture (no change), a plain-copy composite (within noise: the composite's ALU is not the cost). Left for the
+owner: desktop 4x MSAA target (about 0.3-0.4 of the ratio; 2x gives about 1.2-1.4, the phone edge smoother `&aa=ink` about 0.75-0.9).
+The phone floor is the dressing + bands (about 1.25 with equal antialiasing). Rooms still draw zero frames at rest (checked).
+Pinned by `tests/comic-room-cost.cjs`. Not an iPhone measurement; no thermal claim.
 
 - At 4×, every view stays under 16.7 ms. At 6×, the baselines were already over the line on a heavily shared host, and the added cost is within the run-to-run spread.
 - At most +9 drawn and about +5 on screen in any view (the guidance allows +50 at 4× and +20–25 at 6×).
@@ -7365,3 +7441,64 @@ sign, fence, post, crate, stall, bollard, signal, net, goal, pole) round automat
 - Cars: 14-sided wheels + rounded pickup bed: 11 cars 3,474 -> 4,446 tris (test cap 4,500). Train: close-up car only (the one ridden /
   stood beside) gets the rounded interior: 4,575 -> 7,039 tris; far cars unchanged (2,589). Pines: 3 lathe tiers, 72 tris (was 48).
 - Traffic signal lamps: 14-triangle round discs (were 4-triangle hexagons), still one instanced draw.
+
+## Measuring a post pass against the canvas path (Nov 28 2026, comic look heat pass)
+- A MSAA canvas (`antialias:true`) is resolved once per PRESENT. Timing N renders back to back (or one render per timer query) leaves
+  that resolve out, and it is 1 to 3 ms a frame on an Apple GPU at 390x844 DPR 3 x 1.75: a render-to-texture look that resolves its own
+  target inside render() is then compared unfairly. Copy one pixel from the canvas after every render (`copyTexSubImage2D`, no CPU
+  sync) to put the resolve inside the span: `.claude/worktrees/_recovery-nov20/comic-look/scripts/gpusplit.cjs PRESENT=1`.
+- One EXT_disjoint_timer_query around a single render swings ~2x with the GPU clock; one query around 16 renders is stable to ~15 %.
+- WebGL MSAA render targets (renderbuffer + blitFramebuffer) cost far more on tile GPUs than canvas MSAA: the comic look's 2x target
+  costs 0.5 to 1.5 ms; invalidating it after the blit made it worse. Desktop numbers, not a thermal claim.
+
+- Compare looks at the SAME pixel ratio: a phone page drops to 1.5 after 8 s at rest (REST_SOFT_MS), so two pages loaded at different
+  times can sit at 1.75 and 1.5 (check `drawingBufferWidth`: 682 vs 585 at 390 px). Set the ratio before every timed sample
+  (`scripts/aasplit.cjs`, Nov 28). Measured that way, the comic look with its 2x MSAA target is 1.07 to 1.52x the current look at 1.75
+  (not 0.64 to 0.93 as first reported); the `?aa=` proposals (comicLook.ts, off by default) bring it to 0.42 to 0.95.
+
+## Comic look: building facade kit (Nov 28 2026, `?look=comic` only; local, not deployed)
+- Implementation: `lib/town/comicFacades.ts` + `comicFacadesDress.ts` draw a building with a `FacadeDef` (Bakery Row: BAKERY, RUA DO SOL,
+  FISH MARKET) instead of the shared soft house. All geometry joins the chunk's casting paint batch (0 draw calls); one signs mesh and
+  one 1024 x 512 atlas a street (+1 call, +1 texture) replace the soft houses' own name boards (-1 call, -1 texture each).
+- Far level of detail: the `fine` layer (bars, sills, railings, goods, plants) is tagged `lampNear`, so it rides the existing lamp LOD
+  range of its chunk batch (drawn within `LAMP_LOD.near` 60 m, 32 m at heat tier 2 and up) and is out of the shadow pass. Triangles a
+  building, soft house -> far / near: 2,238 -> 1,682 / 5,041; 1,878 -> 2,482 / 6,225; 2,680 -> 1,872 / 4,582. A chunk that holds a
+  dressed building keeps its lamps on the near model within that range of the building's front as well (same switch).
+- Measured (desktop headless, phone viewport, `plazasplit.cjs` PRESENT=1 R=16, Sunset, two runs, load 3.5 to 4.9): comic frame 1.64 /
+  1.52 ms -> 1.66 / 1.75 ms from the futsal roof, 1.82 / 1.69 -> 1.74 / 1.74 ms in the lane: no change outside the spread. Against
+  the current look at the same resolution: roof view 0.77 / 0.75 -> 0.89 / 0.76, lane 0.99 / 0.89 -> 0.97 / 0.88 (the lane was over the
+  0.82 ruling before the kit and still is). Reduced or unchanged work on a desktop GPU only: no iPhone measurement, no thermal claim.
+- Tradeoff: near buildings carry 2 to 3 times the soft house's triangles inside the LOD range; lit windows and lamps add glow spots
+  to the one instanced glow draw (2 to 4 a building). `&facades=0` restores the soft houses for an A/B.
+
+## Comic look: night lighting (Nov 28 2026, `?look=comic` only; local, not deployed)
+- Implementation: lamp pools, comic glow spots, lantern pools and the trains' glows read one 128 px half-float pool texture (`world.ts`,
+  `COMIC_POOL_PEAK`): a smooth profile with no core and no 8-bit alpha steps (the visible rings). The headlamp beam is one quad drawn
+  as a cone by the pool program (`trainNightGlow.ts` `cone`, instance colour r + 8; `trainRunning.ts` `COMIC_BEAM`): 7 fewer instances
+  a train, same draw. The moon is drawn in the camera's picture plane (`comicSky.ts` `COMIC_MOON`); cirrus are soft wisps at Night.
+- Cost: no new draw, pass, light or texture read. Pool texture 128 KB. Sky static count 300 ALU / 2 reads -> 394 / 2 (the moon is on
+  the night-only uniform branch). The shipped look is untouched (`tests/comic-inert.cjs`).
+- Validation: stills only (desktop headless + phone viewport); no phone heat run, no real-device evidence.
+
+## Cloth in the wind (comic look, Nov 28 2026; built, not audited, not measured)
+- `lib/graphics/clothWind.ts`: flags, bunting, washing, valances move in the vertex shader of the chunks' shared paint material
+  (chained after the island wind; comic look only, `tests/comic-inert.cjs`). Per-vertex data rides in the paint's unused uv slot
+  (uv.x >= 2^20, uv.y in 256..384: outside the island wind's and the night glow's flags). No draw, material, texture or light.
+- Cost: CPU two uniforms a rendered frame; GPU one compare per paint vertex, ~14 sines per cloth vertex. Street bunting
+  (`comicStreetBunting.ts`) +1,778 triangles on Stadium Road. Shadow pass unchanged (cloth is drawn at rest there).
+- Tradeoffs: far-fade pieces stay still (their uv slot is the fade pivot); reduced motion / static ambience keep a x0.3, x0.35 sway.
+- Validation: Node maths test (`tests/comic-cloth-wind.cjs`) and desktop headless stills only; no frame-time or phone heat run.
+
+November 28 map restyle (local, branch `comic-map`, not deployed): the travel map's labels and V / F / J / E / gashapon marks are laid out by one pure pass (`lib/town/mapLayout.ts`: one label per place, marks that would touch fanned into a ring, a collision pass in priority order) computed once per label size step and cached, so opening the map does no layout work after the first time; nothing loops and nothing was added per frame. With `?look=comic` the ground is drawn by `components/IslandMapComic.tsx` from the same world data, with shapes that share a colour merged into one path (all coasts, sand bands, roads, buildings per tone): measured in dev at 1280x800 the travel map's SVG went from 1073 nodes (508 paths / polygons / polylines) to about 700 (173) in the comic look and 1055 in the shipped look, and the comic minimap from 949 to about 520. No filters, gradients or animations; one small SVG pattern (sea ticks) on the travel map only. Desktop-emulation counts only: no iPhone heat claim. Validation: `tests/map-layout.cjs` (phone, phone landscape, tablet, desktop, both looks).
+
+## Comic effects kit (comic look only, Nov 29 2026; built, desktop headless only, not measured on a phone)
+- `lib/graphics/comicFx.ts`, on with `?look=comic` and off with `&fx=0`; with the look off nothing in it runs (`tests/comic-fx.cjs`:
+  no atlas, no kit material, same drawables).
+- Cost: ONE extra 512 px RGBA canvas texture (the shape atlas, with mipmaps, built on the first effect that needs it). Every
+  converted effect keeps its meshes, its instanced pools and their capacity (asserted per factory in `tests/comic-fx.cjs`), so no
+  draw call is added; flight streaks and helicopter rings draw fewer instances than shipped. Quads replace spheres / icosahedra /
+  tori, so triangles go down. No per-frame allocation was added; the kit's fragment work is one texture read and a discard.
+- Idle island draw calls in a headless desktop run were 226 with `&fx=0` and 226 with the effects on (one frame each; live matches make
+  single effects differ frame to frame). No frame-time or phone heat run: do not read this as a thermal result.
+- Alpha-tested quads (discard) replace additive blends; overdraw of a big drawn shape (goal burst, splash crown) is opaque-ish
+  instead of additive, the same area as before or smaller.

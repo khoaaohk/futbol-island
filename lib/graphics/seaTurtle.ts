@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicSea,comicTurtlePaint} from './comicSeaLife';
 
 /**
  * Realistic low-poly green sea turtle (Oct 21 2026, user: "turtles need to be more realistic"). ONE builder for every turtle on the
@@ -186,9 +187,9 @@ function toGeometry(o:Out,withAW=true){
 }
 const out=():Out=>({pos:[],nor:[],col:[],tw:[]});
 /** The instanced turtle: three LOD bands in one geometry (aTw.w 0 / 1 / 2), non-indexed, vertex-coloured. */
-export function seaTurtleGeometry():T.BufferGeometry{const o=out();build(o,'full',0);build(o,'low',1);build(o,'far',2);return toGeometry(o);}
+export function seaTurtleGeometry():T.BufferGeometry{const o=out();build(o,'full',0);build(o,'low',1);build(o,'far',2);const g=toGeometry(o);return comicSea()?comicTurtlePaint(g):g;}
 /** One band on its own (tests, the friend): aTw.w is `lod`. */
-export function seaTurtleBand(detail:TurtleDetail):T.BufferGeometry{const o=out();build(o,detail,detail==='full'||detail==='mid'?0:detail==='low'?1:2);return toGeometry(o,false);}
+export function seaTurtleBand(detail:TurtleDetail):T.BufferGeometry{const o=out();build(o,detail,detail==='full'||detail==='mid'?0:detail==='low'?1:2);const g=toGeometry(o,false);return comicSea()?comicTurtlePaint(g):g;}
 /** Measured proportions of a band (units): shell length / width, head (skull) length, front and hind flipper lengths. */
 export function seaTurtleProportions(){return {shell:SEA_TURTLE.shell,shellWidth:2*Math.max(...Array.from({length:50},(_,i)=>shellW((i+.5)/50)))*1.05,head:-.335-HEAD_TIP[0],front:SEA_TURTLE.front,hind:SEA_TURTLE.hind};}
 

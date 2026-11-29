@@ -32,6 +32,7 @@ import {CardOfferDot,pendingPicksLabel,usePendingPicks} from './CardOfferBadges'
 import {OPEN_CARDS_EVENT} from '@/lib/town/cardRewardStore';
 import {prefetchPart} from '@/lib/ui/idlePrefetch';
 import {loadBottleLogo,loadCoinQuest,loadPathsPanel} from './islandParts';
+import {TIME_OPTIONS,TIME_LABELS} from '@/lib/town/fishing/timeOfDay';
 const IslandHome=dynamicImport(()=>retryImport(()=>import('./IslandHome')),{ssr:false});
 // Lazy-load pass (Oct 7 2026, docs/performance-guide.md): the Paths panel (IslandQuests: the learning path, stories, warm-ups),
 // the daily bottle and the ball hunt are not in the boot bundle. The HUD buttons below stay; touching or hovering them (and the
@@ -157,8 +158,8 @@ export default function IslandSettings({voiceEnabled,onVoiceChange,coachVoice,on
           {onRestartOnboarding&&<div className={styles.walkthrough}><button type="button" className={`${styles.mapButton} ${styles.secondaryButton}`} onClick={()=>{welcomeAfterClose.current=true;onOpenChange(false);}}>See walkthrough <span aria-hidden="true"><Icon name="arrow"/></span></button></div>}
           <div className={styles.desktopShortcuts}><button type="button" className={`${styles.mapButton} ${styles.secondaryButton}`} onClick={()=>{setBackward(false);setTab('shortcuts');}}>Keyboard shortcuts <Icon name="arrow"/></button></div>
           </div><section className={styles.preferenceCard} aria-labelledby="save-code-title" data-save-section><h3 id="save-code-title">My save code</h3>{open&&<SaveCodeCard/>}</section><section className={styles.preferenceCard}><h3>Time of day</h3><p className={styles.copy}>Choose the light for your next lap.</p>
-          <div className={styles.times} role="group" aria-label="Time of day">{/* Owner Nov 25 2026: two times of day only. The warm sunset look is the island's "Day"; the old bright day option is gone
-              (a saved 'day' loads as this one: Town). */(['sunset','night'] as const).map(time=><button type="button" key={time} data-time={time} aria-pressed={timeOfDay===time||(time==='sunset'&&timeOfDay==='day')} onClick={()=>onTimeOfDayChange(time)}><span aria-hidden="true"><Icon name={time==='sunset'?'sun':'moon'} size={24}/></span>{time==='sunset'?'Day':'Night'}</button>)}</div>
+          <div className={styles.times} role="group" aria-label="Time of day">{/* Owner Nov 27 2026: three again. Day = true midday, Sunset = the golden hour (called Day from Nov 25 to 27), Night
+              (lib/town/fishing/timeOfDay.ts: options, labels, and the one-time move of an old saved day to sunset). */TIME_OPTIONS.map(time=><button type="button" key={time} data-time={time} aria-pressed={timeOfDay===time} onClick={()=>onTimeOfDayChange(time)}><span aria-hidden="true"><Icon name={time==='day'?'sun':time==='sunset'?'sunset':'moon'} size={24}/></span>{TIME_LABELS.en[time]}</button>)}</div>
           </section><section className={styles.preferenceCard}><h3>Island sounds</h3>
           <button type="button" className={styles.toggle} aria-label="Background music" aria-pressed={musicEnabled} onClick={()=>onMusicChange(!musicEnabled)}><span><strong>Background music</strong><small>A soundtrack for your travels.</small></span><span className={styles.switch} aria-hidden="true">{musicEnabled?'On':'Off'}</span></button>
           <label className={styles.volume}><span>Music volume <output>{Math.round(musicVolume*100)}%</output></span><input type="range" min="0" max="100" value={Math.round(musicVolume*100)} onChange={e=>onMusicVolumeChange(Number(e.target.value)/100)} aria-label="Music volume"/></label>

@@ -1,0 +1,12 @@
+/* The comic stage behind a transparent preview canvas (lib/graphics/comicPreviewLook.ts; `?look=comic` only: the class is added by
+   the preview hosts only when the look is on). Static CSS: a paper field with a soft spot of light and a halftone tone that fades
+   to clean paper behind the subject, in the island palette. Tones: sky (default), coral, cream. Same family as the Kit Shop
+   studios' stage (components/shop/StudioComicStage.module.css): house ink #231a2e, navy #1f2a44, orange #ef5a2f. */
+.stage.stage{--paper:#cfe8f6;--paper2:#9fd0ec;--dot:#2a5bd7;position:relative;isolation:isolate;
+ background:radial-gradient(62% 58% at 50% 40%,#fffdf4 0,var(--paper) 52%,var(--paper2) 100%)}
+.stage.stage[data-comic-tone=coral]{--paper:#fbd9cd;--paper2:#f3b3a2;--dot:#ef5a2f}
+.stage.stage[data-comic-tone=cream]{--paper:#fbf1dc;--paper2:#f1dcb4;--dot:#ef5a2f}
+.stage::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.2;
+ background:radial-gradient(circle,var(--dot) 0 1.7px,#0000 2.3px) 0 0/13px 13px;
+ -webkit-mask-image:radial-gradient(70% 78% at 50% 44%,#0000 38%,#000 100%);mask-image:radial-gradient(70% 78% at 50% 44%,#0000 38%,#000 100%)}
+.stage>canvas{position:relative;z-index:1}

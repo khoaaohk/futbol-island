@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {SUMMIT_BOX,summitGridGround} from '../town/summitIsle';
 import {SHADOW_EDGE_FADE} from './shadowEdgeFade';
+import {islandSunOffset} from './comicLook';
 
 /** The island sun's fixed offset from its target (Town: sun.position = target + SUN_OFFSET). */
-export const SUN_OFFSET=[-288,252,198] as const;
+export const SUN_OFFSET=islandSunOffset();// [-288,252,198]; `?sun=low` comparison: lib/graphics/comicLook.ts
 const SUN_DISTANCE=Math.hypot(...SUN_OFFSET);
 /** Receivers stand up to this high above the ground under them (roofs, the lighthouse gallery, tree tops). */
 export const RECEIVER_HEADROOM=24;
@@ -136,7 +137,9 @@ export function createIslandShadowFit(light:T.DirectionalLight,groundAt:(x:numbe
   /** Held (the zipline ride, ~15 s: a fast camera dropping 40 m and a look-around): the box only grows, with more headroom, and
    *  never shrinks until released, so the shadow texels don't change size (every shadow edge re-quantising) a dozen times. */
   hold(on:boolean){hold=on;},
-  get half(){return {x:halfX,y:halfY};}};
+  get half(){return {x:halfX,y:halfY};},
+  /** Debug (flicker audits): the camera pose of the last refit and the receiver box relative to it. */
+  get debug(){return {last:last.toArray(),rel,hold};}};
 }
 
 /** Quality pass: the isolated watch view looks at one pitch from a high, angled camera, so the view-based fit spanned ~680 × 190 m of

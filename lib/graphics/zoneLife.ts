@@ -10,6 +10,8 @@ import * as T from 'three';
 import {creatureGeometry} from '../town/water/clearCreatures';
 import {patchSeaTurtle,seaTurtleControls} from './seaTurtle';
 import {patchSeaVeil,SEA_LEVEL} from './seaVeil';
+import {FISH_PALETTE} from '../town/comicReef';
+import {comicSea,COMIC_ZONE_FRAG,COMIC_ZONE_VERTEX,zoneWag} from './comicSeaLife';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {ZONE_LIFE_LOOPS,ZONE_LIFE_DRAW,FAR_UPDATE,FAR_HZ,zoneLifeCounts,type ZoneCreature,type ZoneLifeLoop} from '../town/seaLifeAreas';
 import {loopPoint} from '../town/water/animalRides';
@@ -39,7 +41,11 @@ export function createZoneLife(scene:T.Scene,options:{phone?:boolean}={}){
  // Smooth shading: the turtle (seaTurtle.ts) carries its own normals; the fish / jelly shapes have per-face normals (flat as before).
  const turtleCtl={value:new T.Vector2(1,0)};
  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.FrontSide});
- material.onBeforeCompile=shader=>{patchSeaVeil(shader,time,{});patchSeaTurtle(shader,time,turtleCtl);};material.customProgramCacheKey=()=>'zone-life-sea-turtle';
+ const comic=comicSea();
+ material.onBeforeCompile=shader=>{patchSeaVeil(shader,time,comic?{vertexHead:'attribute float aCsWag;varying float vCsWag;',fragmentHead:'varying float vCsWag;',colorBody:COMIC_ZONE_FRAG}:{});patchSeaTurtle(shader,time,turtleCtl);
+  // Comic look (comicSeaLife.ts): the fish wag their tails, the jellies pulse, each out of phase; after the turtle's pose.
+  if(comic)shader.vertexShader=shader.vertexShader.replace('transformed=stP;','transformed=stP;\n'+COMIC_ZONE_VERTEX);};
+ material.customProgramCacheKey=()=>comic?'zone-life-sea-turtle-comic':'zone-life-sea-turtle';
  const tracks=ZONE_LIFE_LOOPS.map((loop,i)=>{const n=loop.points.length,lengths=new Float64Array(n+1);
   for(let k=1;k<=n;k++){const a=loop.points[k-1],b=loop.points[k%n];lengths[k]=lengths[k-1]+Math.hypot(b.x-a.x,b.z-a.z);}
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;for(const p of loop.points){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
@@ -47,10 +53,10 @@ export function createZoneLife(scene:T.Scene,options:{phone?:boolean}={}){
  const color=new T.Color();
  const meshes={} as Record<ZoneCreature,T.InstancedMesh>;
  for(const kind of KINDS){const max=ZONE_LIFE_LOOPS.filter(l=>l.kind===kind).reduce((s,l)=>s+l.count,0);if(!max)continue;
-  const mesh=new T.InstancedMesh(creatureGeometry(kind),material,max);mesh.name='zone-life-'+kind;mesh.count=0;mesh.visible=false;
+  const geo=creatureGeometry(kind);if(comic&&kind!=='turtle')zoneWag(geo,kind);const mesh=new T.InstancedMesh(geo,material,max);mesh.name='zone-life-'+kind;mesh.count=0;mesh.visible=false;
   mesh.frustumCulled=false;/* instances span several far-apart zones; only zones within ZONE_LIFE_DRAW m are written at all */
   mesh.castShadow=mesh.receiveShadow=false;mesh.renderOrder=1;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  for(let i=0;i<max;i++)mesh.setColorAt(i,color.set(LOOK[kind].tint).offsetHSL(0,0,(hash(i*3.1)-.5)*.12));
+  for(let i=0;i<max;i++)mesh.setColorAt(i,color.set(comic&&kind==='fish'?FISH_PALETTE[Math.floor(hash(i*5.7)*6)%6]/* comic: a reef palette per fish (comicReef.ts) */:LOOK[kind].tint).offsetHSL(0,0,(hash(i*3.1)-.5)*.12));
   meshes[kind]=mesh;root.add(mesh);}
  let tier=effectiveTier(),caps=zoneLifeCounts(tier,phone);
  const offTier=subscribeHeatTier(()=>{tier=effectiveTier();caps=zoneLifeCounts(tier,phone);});

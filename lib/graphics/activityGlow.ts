@@ -7,6 +7,7 @@
 // pitches), no animation loop of its own: frame() runs inside Town's existing frame, tests the view at most 4 times a second, and
 // only touches opacity while a fade is in progress. All hidden outside a world.
 import * as T from 'three';
+import { comicFx, fxMaterial, fxQuad } from './comicFx';
 import { LIVE_VENUES, type LiveFormat } from '../town/venues';
 
 const BEAM_H = 20, BEAM_R = 1.3, RING_R = 4.2;
@@ -43,7 +44,7 @@ export function createActivityGlows(scene: T.Scene): ActivityGlows {
     if (built) return built;
     const tex = fadeTexture();
     const beamGeo = new T.CylinderGeometry(BEAM_R, BEAM_R * 1.25, BEAM_H, 16, 1, true); beamGeo.translate(0, BEAM_H / 2, 0);
-    const ringGeo = new T.RingGeometry(RING_R * 0.8, RING_R, 40); ringGeo.rotateX(-Math.PI / 2);
+    const ringGeo: T.BufferGeometry = comicFx() ? fxQuad('ring', RING_R * 1.06) : new T.RingGeometry(RING_R * 0.8, RING_R, 40); ringGeo.rotateX(-Math.PI / 2); // comic look: a drawn double ring
     built = { tex, beamGeo, ringGeo };
     return built;
   };
@@ -56,7 +57,7 @@ export function createActivityGlows(scene: T.Scene): ActivityGlows {
     const b = build();
     // normal blending (an additive gold vanished over the sand and the pale pitches); the beam fades out upward through its alpha map
     const common = { color: COLOUR, transparent: true, depthWrite: false, side: T.DoubleSide, fog: true } as const;
-    const beamMat = new T.MeshBasicMaterial({ ...common, alphaMap: b.tex, opacity: 0 }), ringMat = new T.MeshBasicMaterial({ ...common, opacity: 0 });
+    const beamMat = new T.MeshBasicMaterial({ ...common, alphaMap: b.tex, opacity: 0 }), ringMat = comicFx() ? fxMaterial({ color: COLOUR, opacity: 0, cut: .03, name: 'comic-fx-activity-ring' }) : new T.MeshBasicMaterial({ ...common, opacity: 0 });
     const group = new T.Group(); group.name = 'activity-glow-' + f;
     const beam = new T.Mesh(b.beamGeo, beamMat), ring = new T.Mesh(b.ringGeo, ringMat);
     beam.renderOrder = ring.renderOrder = 3; beam.frustumCulled = ring.frustumCulled = true;

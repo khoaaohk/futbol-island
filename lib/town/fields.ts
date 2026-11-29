@@ -12,7 +12,9 @@ import type {PropSpec} from '../graphics/propReactions';
 import {westLawnPatch,mergeLawnPatch} from './westTerrain';
 import {depthLawn,depthLowTier,depthStats} from './townDepth';
 import {surfOn,mainLawnEdges} from './surfaceEdges';
+import {comicOn} from '../graphics/comicLook';
 import {stripePlan,stripedSlabGeometry,type StripePlan} from '../graphics/pitchStripes';
+import {buildLessonSurround,lessonShadowMaterial} from './lessonSurround';
 /** Mowing pattern per ground: about 5 m bands goal to goal, sized so the penalty-area edge sits as close to a band edge as it can
  * (exactly on Eleven Park, whose 5.5 m and 16.5 m box edges both land on band edges). Eleven Park also gets a fainter cross-mown pass (the stadium chequerboard). Futsal (hard court) has none. */
 export function pitchStripePlan(v:Pick<Venue,'id'|'length'|'width'>):StripePlan|null{
@@ -69,7 +71,7 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
  // Grass grounds carry mowing stripes in vertex colours (pitchStripes.ts): same one draw, and the vertex-colour program the
  // batched island paint already compiled. The rooftop futsal court is hard court: no stripes, unchanged material.
  const plan=pitchStripePlan(v);
- const material=new T.MeshStandardMaterial({color:v.surface,roughness:.94,vertexColors:Boolean(plan)});const geom=plan?stripedSlabGeometry(v.width+6,.14,v.length+6,plan,v.width,v.length):new T.BoxGeometry(v.width+6,.14,v.length+6);owned.push(material,geom);surfaces.set(v.id,material);const surface=new T.Mesh(geom,material);surface.name='pitch-surface';surface.position.y=FIELD_SURFACE_Y-.07;surface.receiveShadow=true;root.add(surface);
+ const material=new T.MeshStandardMaterial({color:v.surface,roughness:.94,vertexColors:Boolean(plan)});const geom=plan?stripedSlabGeometry(v.width+6,.14,v.length+6,plan,v.width,v.length,comicOn()?{goalWidth:v.goalWidth}:undefined):new T.BoxGeometry(v.width+6,.14,v.length+6);owned.push(material,geom);surfaces.set(v.id,material);const surface=new T.Mesh(geom,material);surface.name='pitch-surface';surface.position.y=FIELD_SURFACE_Y-.07;surface.receiveShadow=true;root.add(surface);
  const pts:number[]=[];const seg=(a:number,b:number,c:number,d:number)=>pts.push(a,.115,b,c,.115,d);const w=v.width/2,l=v.length/2;
  const rect=(x:number,z:number,width:number,length:number)=>{seg(x-width/2,z-length/2,x+width/2,z-length/2);seg(x+width/2,z-length/2,x+width/2,z+length/2);seg(x+width/2,z+length/2,x-width/2,z+length/2);seg(x-width/2,z+length/2,x-width/2,z-length/2);};
  const arc=(x:number,z:number,r:number,start=0,end=Math.PI*2)=>{for(let i=0;i<48;i++){const a=start+(end-start)*i/48,b=start+(end-start)*(i+1)/48;seg(x+Math.cos(a)*r,z+Math.sin(a)*r,x+Math.cos(b)*r,z+Math.sin(b)*r);}};
@@ -132,5 +134,9 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
  });
  const sandGeo=new T.BufferGeometry();sandGeo.setAttribute('position',new T.Float32BufferAttribute(sandPositions,3));sandGeo.setAttribute('aShore',new T.Float32BufferAttribute(sandShore,1));sandGeo.setIndex(sandIndices);sandGeo.computeVertexNormals();const sandMat=applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1,side:T.DoubleSide}),'beach');owned.push(sandGeo,sandMat);const sand=new T.Mesh(withSandDrifts(sandGeo),sandMat);sand.name='continuous-sandy-shore';sand.receiveShadow=true;scene.add(sand);
  const floodlights=createFieldLighting(scene,roots,surfaces,frameMaterial,cream);
- return {roots,propSpecs:[...goalSpecs,...floodlights.propSpecs],updateLighting:floodlights.update,setIsolated(isolated:boolean){land.receiveShadow=!isolated;sand.receiveShadow=!isolated;lawn.receiveShadow=!isolated;},dispose(){floodlights.dispose();for(const root of roots.values())root.removeFromParent();land.removeFromParent();sand.removeFromParent();lawn.removeFromParent();for(const item of owned)item.dispose();}};
+ // Lesson surround (lessonSurround.ts): each lesson pitch's own rounded lawn tile, drawn only in its lesson (lessonIsolation.ts shows
+ // it per render); it shares the lawn's and the foundation's materials, so no new program.
+ const surrounds=new Map<string,T.Group>(),shadowMat=lessonShadowMaterial();owned.push(shadowMat);
+ for(const v of VENUES){const g=buildLessonSurround(v,lawnMat,landMat,shadowMat);for(const c of g.children)owned.push((c as T.Mesh).geometry);scene.add(g);surrounds.set(v.id,g);}
+ return {roots,surrounds,/** The island ground (land, lawn, sand): NOT drawn in a lesson (lib/graphics/lessonIsolation.ts; the pitch stands on its surround). */ground:[land,lawn,sand] as T.Object3D[],propSpecs:[...goalSpecs,...floodlights.propSpecs],updateLighting:floodlights.update,setIsolated(isolated:boolean){land.receiveShadow=!isolated;sand.receiveShadow=!isolated;lawn.receiveShadow=!isolated;},dispose(){floodlights.dispose();for(const root of roots.values())root.removeFromParent();land.removeFromParent();sand.removeFromParent();lawn.removeFromParent();for(const g of surrounds.values())g.removeFromParent();for(const item of owned)item.dispose();}};
 }

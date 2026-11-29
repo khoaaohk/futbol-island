@@ -10,10 +10,12 @@
  * pay less (jobEconomy.ts), so a child is steered to a fresh, full-pay job.
  */
 import * as T from 'three';
+import {comicPlates,drawJobPin} from '../../graphics/comicPlates';
 export type BadgeSpot={id:string;x:number;y:number;z:number};
 const RANGE=75,BASE_W=1.75,BASE_H=.875;
 function badgeTexture(){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');if(!g)return null;
+ if(comicPlates()){drawJobPin(g);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
  // Quieter look (user, Sep 30 2026: "less noticeable … no icon … a little see-through, like the pink score"): a translucent
  // pink pill with cream JOB lettering, no coin, no glow halo.
  const pill=(x:number,y:number,w:number,h:number,r:number)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);};
@@ -25,11 +27,15 @@ function badgeTexture(){
  g.fillStyle='#0d3b23';g.font='900 36px Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('JOB',128,65);
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
+/** Comic look: the pin sign takes the lit path (the look's bands and night light) with a little of its own light back, so it still
+ *  reads at night like the island's lamp-lit signs; alpha-tested edges (no sorting halo), depth tested as before. */
+function comicBadgeMaterial(tex:T.Texture|null){return new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffffff',emissiveIntensity:.6,roughness:1,metalness:0,transparent:true,alphaTest:.04,depthWrite:false,color:'#ffffff'});}
 export function createJobBadges(root:T.Object3D,spots:BadgeSpot[]){
- const tex=badgeTexture(),geo=new T.PlaneGeometry(BASE_W,BASE_H),mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false,color:'#ffffff'});
+ const tex=badgeTexture(),geo=new T.PlaneGeometry(BASE_W,BASE_H),mat:T.MeshBasicMaterial|T.MeshStandardMaterial=comicPlates()?comicBadgeMaterial(tex):new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false,color:'#ffffff'});
  const mesh=new T.InstancedMesh(geo,mat,Math.max(1,spots.length));mesh.name='job-badges';mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=3;root.add(mesh);
  const hidden=new T.Matrix4().makeScale(0,0,0),m=new T.Matrix4(),v=new T.Vector3(),s=new T.Vector3(),c=new T.Color(),frustum=new T.Frustum(),pv=new T.Matrix4();
  for(let i=0;i<spots.length;i++){mesh.setMatrixAt(i,hidden);mesh.setColorAt(i,c.set('#ffffff'));}
+ const comic=comicPlates(),sq=new T.Quaternion(),roll=new T.Quaternion(),zAxis=new T.Vector3(0,0,1);
  let time=0,active:string|null=null,done=new Set<string>(),colorsKey='';
  /** `active`: the running job (its badge hides); `doneToday`: jobs already worked today (dimmed). */
  function setState(activeId:string|null,doneToday:string[]){active=activeId;const key=doneToday.slice().sort().join(',');if(key===colorsKey)return;colorsKey=key;done=new Set(doneToday);
@@ -61,7 +67,7 @@ export function createJobBadges(root:T.Object3D,spots:BadgeSpot[]){
    const bob=reduced?0:Math.sin(time*1.6+i*1.3)*.06;// no pulse: the badge stays quiet
    // At least ~5 % of the view height on screen, so a far sign still reads; never smaller than its base size.
    const k=Math.max(1,d*fov*2*.045/BASE_H);
-   v.y+=bob+(k-1)*BASE_H*.5;m.compose(v,q,s.set(k,k,k));if(put(i,m))changed=true;shown++;}
+   v.y+=bob+(k-1)*BASE_H*.5;m.compose(v,comic&&!reduced?sq.copy(q).multiply(roll.setFromAxisAngle(zAxis,Math.sin(time*1.3+i*1.7)*.045)):q,s.set(k,k,k));if(put(i,m))changed=true;shown++;}
   mesh.visible=shown>0;
   // Upload only what changed: with none shown the hidden matrices go up once (the frame the last badge leaves), then never again.
   if(changed)mesh.instanceMatrix.needsUpdate=true;return shown;

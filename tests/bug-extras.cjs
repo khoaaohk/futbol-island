@@ -84,6 +84,20 @@ const BB=load('lib/town/jobs/bugBook.ts'),B=load('lib/town/jobs/bugScout.ts'),SN
  for(const id of ['su:bugbook_open','su:bugbook_complete','su:wild_flutter']){assert(CID.isCountId(id),'allowlisted '+id);assert(ev.includes(`'${id}'`),'call site '+id);assert(admin.includes(`'${id}'`),'in /admin '+id);}
  assert.match(read('components/BugBook.tsx'),/countBugBookOpen\(\)/);assert.match(read('lib/graphics/bugSwarm.ts'),/countWildFlutter\(\)/);
  const jobsUi=read('components/IslandJobs.tsx');assert.match(jobsUi,/data-job-bugbook/);assert.match(jobsUi,/addEventListener\(OPEN_BUG_BOOK/);assert.match(jobsUi,/addEventListener\(WILD_BUG_HINT/);}
+// ---- motion audit 2 (Nov 28 2026): the comic firefly glows pulsed in perfect sync (their rate and phase keyed on iPose.y, the leg
+// clock, 0 for every firefly). Each glow now has a STABLE seed (iSeed), set once per slot at build and only copied per frame.
+{const mat=read('lib/graphics/bugMaterial.ts'),sw=read('lib/graphics/bugSwarm.ts');
+ const comic=mat.slice(mat.indexOf('if(comicOn())return new T.ShaderMaterial'),mat.indexOf('return new T.ShaderMaterial',mat.indexOf('if(comicOn())return new T.ShaderMaterial')+30));
+ assert(/attribute float iSeed;/.test(comic)&&!/iPose/.test(comic),'the comic glow keys its pulse on iSeed, never on the time-varying iPose');
+ const m=comic.match(/sin\(uTime\*\(\.7\+fract\(iSeed\*7\.31\)\*\.35\)\+iSeed\*6\.2831853\)/);assert(m,'pulse = sin(uTime*(.7+fract(seed*7.31)*.35)+seed*2pi)');
+ const set=sw.match(/slots\.forEach\(\(sl,i\)=>\{sl\.gs=\(i\*\.6180339887\+\.137\)%1;\}\)/);assert(set,'the seed is set once per slot at build');
+ assert.equal((sw.match(/sl\.gs=/g)||[]).length,1,'nowhere else writes the seed (not per frame)');assert(/glowSeed!\.setX\(fi,sl\.gs\?\?0\)/.test(sw),'the frame loop copies the slot seed to its instance');
+ // the spread over a night's fireflies (27 seen by the audit; up to 64): periods 6 to 9 s, phases spread round the circle
+ for(const n of [27,64]){const per=[],ph=[];for(let i=0;i<n;i++){const s=(i*.6180339887+.137)%1,f=s*7.31-Math.floor(s*7.31);per.push(2*Math.PI/(.7+f*.35));ph.push(s*2*Math.PI);}
+  const lo=Math.min(...per),hi=Math.max(...per);assert(lo>=5.9&&hi<=9.01&&hi-lo>2.4,`periods ${lo.toFixed(1)} to ${hi.toFixed(1)} s`);
+  const R=Math.hypot(ph.reduce((a,p)=>a+Math.cos(p),0),ph.reduce((a,p)=>a+Math.sin(p),0))/n;assert(R<.1,`phases spread round the circle (resultant ${R.toFixed(2)}; all in step = 1)`);
+  // and at any moment the glows differ: the spread of pulse values over the swarm is wide at several times
+  for(const t of [0,3.3,17.9,61]){const v=per.map((P,i)=>Math.max(0,Math.sin(t*2*Math.PI/P+ph[i]))**2);const mean=v.reduce((a,b)=>a+b)/n,sd=Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/n);assert(sd>.2,`t ${t}: glows out of step (sd ${sd.toFixed(2)})`);}}}
 console.log('PASS bug extras: the Bug book (28 pages by species id, v1 migrated, saved and synced, ~1 KB, once-ever bonuses), wild bugs (the island bug swarm, 12/10/8/0 by heat tier, near Summit Isle only), and the net / jar / firefly chime / squad sounds');
 function same(a,b,m){assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)),m);}
 })().catch(e=>{console.error(e);process.exit(1);});

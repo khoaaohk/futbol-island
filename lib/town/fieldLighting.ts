@@ -11,6 +11,7 @@ import {STADIUM_NIGHT,setStadiumNight} from './stadiumNight';
 import {KNOCKOUT_ROOF} from '../games/rooftopKnockout';
 import {createPitchVisibility} from './pitchVisibility';
 import {SoftBoxGeometry,puffLevel,softLow} from '../graphics/softBox';
+import {comicOn} from '../graphics/comicLook';
 /** Inflate pass 2 (owner shot 180: "make all the lights more rounded too instead of sharp corners"): floodlight banks, arms, bases
  *  and lens panels are puffed soft boxes (same sizes / positions / glow; same merged meshes: 0 draws). `?soft=0` = the old boxes. */
 const lightBox=(w:number,h:number,d:number,maxR?:[number,number,number])=>{const p=puffLevel();return p>0?new SoftBoxGeometry(w,h,d,{puff:p,seg:Math.min(w,h,d)<.15||softLow()?0:1,maxR,dome:maxR?-1:undefined/* flat faces where lenses lie */}):new T.BoxGeometry(w,h,d);};
@@ -83,7 +84,7 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
  const stadiumLensGeometry=mergeGeometries(stadiumLenses)!;stadiumLenses.forEach(g=>g.dispose());stadiumLensGeometry.computeBoundingSphere();owned.push(stadiumLensGeometry);
  const stadiumLensMesh=new T.Mesh(stadiumLensGeometry,lenses);stadiumLensMesh.name='stadium-floodlight-panels';stadiumLensMesh.castShadow=stadiumLensMesh.receiveShadow=false;stadiumLensMesh.matrixAutoUpdate=false;stadiumRoot.add(stadiumLensMesh);fixtures.push(stadiumLensMesh);
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
- {const c=glowCanvas.getContext('2d');if(c){const grad=c.createRadialGradient(32,32,0,32,32,32);grad.addColorStop(0,'rgba(255,246,222,1)');grad.addColorStop(.25,'rgba(255,236,200,.55)');grad.addColorStop(1,'rgba(255,230,190,0)');c.fillStyle=grad;c.fillRect(0,0,64,64);}}
+ {const c=glowCanvas.getContext('2d');if(c){const grad=c.createRadialGradient(32,32,0,32,32,32);if(comicOn()){/* lighting 2 (Nov 28 2026): the mast heads glow softly: no hot core, a longer fade */grad.addColorStop(0,'rgba(255,240,208,.62)');grad.addColorStop(.3,'rgba(255,234,196,.3)');grad.addColorStop(.65,'rgba(255,230,190,.08)');grad.addColorStop(1,'rgba(255,230,190,0)');}else{grad.addColorStop(0,'rgba(255,246,222,1)');grad.addColorStop(.25,'rgba(255,236,200,.55)');grad.addColorStop(1,'rgba(255,230,190,0)');}c.fillStyle=grad;c.fillRect(0,0,64,64);}}
  const glowMap=new T.CanvasTexture(glowCanvas),glowGeometry=new T.BufferGeometry();glowGeometry.setAttribute('position',new T.Float32BufferAttribute(glowPoints,3));glowGeometry.computeBoundingSphere();owned.push(glowGeometry);
  const glowMaterial=new T.PointsMaterial({map:glowMap,size:18,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
  const stadiumGlow=new T.Points(glowGeometry,glowMaterial);stadiumGlow.name='stadium-floodlight-glow';stadiumGlow.matrixAutoUpdate=false;stadiumGlow.visible=false;stadiumRoot.add(stadiumGlow);

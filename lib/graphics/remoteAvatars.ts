@@ -21,6 +21,7 @@
 //    status line over the name ("Taking a lesson", "Away"; one cached texture per line, shared); emotes to / from them are ignored;
 //    a friend who goes indoors fades out at the door (no fade with reduced motion); the field pops when they come back.
 import * as T from 'three';
+import {comicPlates,drawTag,drawChip,drawSticker,plateFont,solidPlate} from './comicPlates';
 import {createPlayer,forgetRigGeometry,type PlayerMotion,type PlayerRig} from './player';
 import {playerBatch} from './playerBatch';
 import {effectiveTier,batterySaverOn,type HeatTier} from './heatTier';
@@ -220,6 +221,8 @@ function makeLabelTexture(text:string,style:MemberStyle|null){
  const g=canvas.getContext('2d');
  if(g){
   const label=text;
+  if(comicPlates()){g.clearRect(0,0,W,H);g.font=plateFont(LABEL_FONT_PX);const w=Math.min(W-16,g.measureText(label).width+96);drawTag(g,{name:label,kind:'friend',tab:style?.hex,namePx:LABEL_FONT_PX,box:{x:cx-w/2,y:10,w,h:H-24}});}
+  else{
   g.clearRect(0,0,W,H);g.font=`800 ${LABEL_FONT_PX}px system-ui, sans-serif`;g.textAlign='center';g.textBaseline='middle';
   const dot=style?54:0;
   let w=Math.min(W-12,g.measureText(label).width+52+dot);
@@ -231,6 +234,7 @@ function makeLabelTexture(text:string,style:MemberStyle|null){
   }
   g.lineWidth=7;g.lineJoin='round';g.strokeStyle='rgba(10,20,28,.55)';g.strokeText(label,cx+dot/2,cy+2,W-60-dot);
   g.fillStyle='#ffffff';g.fillText(label,cx+dot/2,cy+2,W-60-dot);
+  }
  }
  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=2;return texture;
 }
@@ -239,7 +243,8 @@ function iconTexture(e:number){
  let t=iconTextures.get(e);
  if(!t){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=96;const g=canvas.getContext('2d');
-  if(g){g.font='58px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';g.textAlign='center';g.textBaseline='middle';g.shadowColor='rgba(40,30,10,.4)';g.shadowBlur=7;g.shadowOffsetY=2;g.fillText(EMOTE_ICON[e]??'',48,52);/* the emoji alone, no disc (user, Oct 22 2026) */}
+  if(g&&comicPlates())drawSticker(g,96,EMOTE_ICON[e]??'',58);
+  else if(g){g.font='58px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';g.textAlign='center';g.textBaseline='middle';g.shadowColor='rgba(40,30,10,.4)';g.shadowBlur=7;g.shadowOffsetY=2;g.fillText(EMOTE_ICON[e]??'',48,52);/* the emoji alone, no disc (user, Oct 22 2026) */}
   t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;iconTextures.set(e,t);
  }
  return t;
@@ -253,7 +258,8 @@ function statusTexture(line:string){
  let t=statusTextures.get(line);
  if(!t){
   const canvas=document.createElement('canvas');canvas.width=STATUS_W;canvas.height=STATUS_H;const g=canvas.getContext('2d');
-  if(g){
+  if(g&&comicPlates()){g.font=plateFont(26,700);const w=Math.min(STATUS_W-10,g.measureText(line).width+34);drawChip(g,{x:STATUS_W/2-w/2,y:8,w,h:STATUS_H-18},line,26);}
+  else if(g){
    g.font='700 26px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';g.textAlign='center';g.textBaseline='middle';
    const w=Math.min(STATUS_W-8,g.measureText(line).width+34),x0=STATUS_W/2-w/2;
    g.fillStyle='rgba(236,255,244,.94)';g.beginPath();g.roundRect?g.roundRect(x0,8,w,STATUS_H-16,22):g.rect(x0,8,w,STATUS_H-16);g.fill();
@@ -471,10 +477,10 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
  }
  function ensureLabel(e:Entry){
   if(e.label||disposed)return;
-  const mat=new T.SpriteMaterial({map:e.labelTexture,transparent:true,depthWrite:false});
-  const label=new T.Sprite(mat);label.scale.set(LABEL_WORLD_W,LABEL_WORLD_W*labelH(e.style)/LABEL_W,1);label.visible=false;label.raycast=()=>{};label.renderOrder=3;/* after the transparent sea (renderOrder .5): the name must never sit behind the waves */label.name='remote-name';labels.add(label);e.label=label;
-  const bubble=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false}));bubble.scale.set(.6,.6,1);bubble.visible=false;bubble.raycast=()=>{};bubble.renderOrder=3;bubble.name='remote-emote';labels.add(bubble);e.bubble=bubble;
-  const status=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,depthTest:false,sizeAttenuation:false}));status.scale.set(STATUS_SCREEN,STATUS_SCREEN*STATUS_H/STATUS_W,1);status.renderOrder=4;status.visible=false;status.raycast=()=>{};status.name='remote-status';labels.add(status);e.status=status;
+  const mat=new T.SpriteMaterial({map:e.labelTexture,transparent:true,depthWrite:false,toneMapped:!comicPlates()});
+  const label=solidPlate(new T.Sprite(mat));label.scale.set(LABEL_WORLD_W,LABEL_WORLD_W*labelH(e.style)/LABEL_W,1);label.visible=false;label.raycast=()=>{};label.renderOrder=3;/* after the transparent sea (renderOrder .5): the name must never sit behind the waves */label.name='remote-name';labels.add(label);e.label=label;
+  const bubble=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:!comicPlates()}));solidPlate(bubble);bubble.scale.set(.6,.6,1);bubble.visible=false;bubble.raycast=()=>{};bubble.renderOrder=3;bubble.name='remote-emote';labels.add(bubble);e.bubble=bubble;
+  const status=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,depthTest:false,sizeAttenuation:false,toneMapped:!comicPlates()}));status.scale.set(STATUS_SCREEN,STATUS_SCREEN*STATUS_H/STATUS_W,1);status.renderOrder=4;status.visible=false;status.raycast=()=>{};status.name='remote-status';labels.add(status);e.status=status;
  }
  const capNow=()=>batterySaverOn()?0:opts.maxFor(effectiveTier(),opts.phone);
  const admittedCount=()=>{let n=0;for(let i=0;i<list.length;i++)if(list[i].admitted)n++;return n;};

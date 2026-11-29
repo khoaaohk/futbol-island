@@ -143,7 +143,7 @@ ok(!/count\(/.test(read('lib/welcome/tally.ts')+read('lib/welcome/hooks.ts')+rea
  ok(/\{!\(suggest&&title\)&&<span data-welcome-status>\{welcomeBackLine\(/.test(wb)&&/data-welcome-suggest-line>\{suggest\.line\}<span aria-hidden="true" data-welcome-suggest-more> ›<\/span>/.test(wb),'a suggestion replaces the "Next up" line (never twice) and ends in a tappable "›"');
  {const css=read('components/WelcomeBack.module.css');ok(/\.card \[data-welcome-suggest-line\]\{font-weight:800/.test(css),'the suggestion line is a touch bolder');}
  ok(/ENDGAME_OPEN/.test(act)&&/FORMAT_PATH_LAUNCH/.test(act)&&/requestGoFishing/.test(act)&&/WELCOME_GO/.test(act),'tap acts through existing events');
- ok(/window\.location\.assign\('\/arcade'\+arcadeQueryRef\.current\)/.test(town)&&/addEventListener\(WELCOME_GO/.test(town),'Town: the same Enter doors');
+ ok(/window\.location\.assign\((?:withComicQuery\()?'\/arcade'\+arcadeQueryRef\.current\)/ /* comic look (Nov 28): withComicQuery() returns the url unchanged without ?look=comic */.test(town)&&/addEventListener\(WELCOME_GO/.test(town),'Town: the same Enter doors');
  ok(/q\.get\('today'\)==='1'[^\n]*requestTodayLaunch/.test(room),'the arcade opens today’s challenge from ?today=1');
  // (act.ts is not required here: './formatPaths' would resolve to the .json beside it under this simple loader)
  ok(/arcadeQuery=\(game:string,today:boolean,mode\?:string\)=>`\?game=\$\{encodeURIComponent\(game\)\}\$\{today\?'&today=1':''\}\$\{mode\?`&mode=\$\{encodeURIComponent\(mode\)\}`:''\}`/.test(act),'arcade query (Nov 15 2026: + an elite tier)');

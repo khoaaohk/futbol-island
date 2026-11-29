@@ -26,6 +26,7 @@ import {subscribeHeatTier,effectiveTier} from './heatTier';
 import {summitSeaLifeCounts} from '../town/summitSeaLife';
 import {RIDE_BACK,RIDE_BANK,RIDE_RISE,type RideFriend} from '../town/water/animalRides';
 import {patchSeaVeil} from './seaVeil';
+import {comicSea,comicRay,COMIC_RAY_VERTEX,CS_FRAG_HEAD} from './comicSeaLife';
 const WATER=-.43,SCALE=1.2,NEAR=140,DRAW=220;
 /** Oct 19 2026: how deep the swimming mantas' backs ride (m under the water line): mean ± bob (0.9 to 1.5). */
 export const MANTA_DEPTH={mean:1.2,bob:.3,top:.26} as const;
@@ -72,8 +73,10 @@ transformed.y+=mWing*mWing*.62*mWave;
 transformed.z*=1.-.1*mWing*(.5+.5*mWave);`;
 function addWingWave(material:T.Material,uniform:{value:number}){
  // The wing wave is the manta's own; the seen-through-water look (depth trick, veil, light bands, wobble) is the shared seaVeil.ts.
- material.onBeforeCompile=shader=>{shader.uniforms.uMantaTime=uniform;patchSeaVeil(shader,uniform,{vertexHead:'attribute float aPhase;uniform float uMantaTime;',vertexAnim:WING_WAVE});};
- material.customProgramCacheKey=()=>'manta-wing-wave-sea';
+ // Comic look (comicSeaLife.ts comicRay): the ray is painted in the fragment from its object-space position; a lit material keeps its own bands.
+ const comic=comicSea(),lit=(material as T.MeshLambertMaterial).isMeshLambertMaterial===true,vary='varying vec3 vCsLocal;varying float vCsNy;varying vec3 vCsTint;';
+ material.onBeforeCompile=shader=>{shader.uniforms.uMantaTime=uniform;patchSeaVeil(shader,uniform,comic?{vertexHead:'attribute float aPhase;uniform float uMantaTime;'+vary,vertexAnim:COMIC_RAY_VERTEX+WING_WAVE,fragmentHead:vary+CS_FRAG_HEAD,colorBody:comicRay(lit)}:{vertexHead:'attribute float aPhase;uniform float uMantaTime;',vertexAnim:WING_WAVE});};
+ material.customProgramCacheKey=()=>'manta-wing-wave-sea'+(comic?lit?'-comic-lit':'-comic':'');
 }
 type Track={loop:RayLoop;/** The drawn size (SCALE × the loop's own scale: open-sea eagle / sting rays are smaller). */scaleV:T.Vector3;lengths:number[];total:number;u:number;k:number;phase:number;/** Held by a rider (water P1b, lib/town/water/animalRides.ts): the ride owns `u`. */ridden:boolean;/** Free (steered ride / swim back, animalRides.ts): the ride owns the pose (fx, fz, fyaw) instead of the loop. */free:boolean;fx:number;fz:number;fyaw:number;/** The drawn (tick-interpolated) pose while free, the ride's bank, and how far it has risen to the rider's seat (0..1, animalRides.ts RIDE_RISE). */dx:number;dz:number;dyaw:number;bank:number;rise:number;/** The dart after a ride (animalRides.ts DART_*): speed multiplier, sideways offset (m, + = right), extra heading. */boost:number;bend:number;bendYaw:number;box:{minX:number;maxX:number;minZ:number;maxZ:number};sphere:T.Sphere};
 function track(loop:RayLoop,start:number,phase:number):Track{
@@ -113,7 +116,7 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
   const sphere=box.getBoundingSphere(new T.Sphere());under.boundingSphere=sphere.clone();surface.boundingSphere=sphere.clone();
   const group=new T.Group();group.name=`mantas-${island}`;group.add(under,surface);root.add(group);
   const flat={minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z};
-  return {island,tracks,under,surface,group,box:flat,sphere,time:0,placed:false,placedReduced:false,ridden:false,
+  return {island,tracks,under,surface,group,box:flat,sphere,time:0,placed:false,placedReduced:false,ridden:false,airWas:false,
    event:{active:false,manta:0,kind:'wingtip' as 'wingtip'|'breach',t:0,duration:0,side:1},next:MANTA_EVENT.minGap*.5+hash(ii+3)*MANTA_EVENT.spread,events:0,active:tracks.length};
  });
  type Island=typeof islands[number];
@@ -129,6 +132,8 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
   r.events++;stats.events++;r.surface.visible=true;
  }
  function endEvent(r:Island){r.event.active=false;r.surface.visible=false;r.next=MANTA_EVENT.minGap+hash(r.events*5.7+r.tracks[0].phase)*MANTA_EVENT.spread;}
+ /** The breach splash's ring FX (comic look only, setFx). */
+ let fx:{splash:(x:number,y:number,z:number)=>void}|null=null;
  function place(r:Island,dt:number,reduced:boolean){
   r.time+=dt;
   if(reduced){if(r.event.active)endEvent(r);}
@@ -155,6 +160,8 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
     if(ev.kind==='breach'){const h=-.9+3.3*arc;airborne=h>.1;pos.y=WATER+h;pitch=Math.atan2(3.3*Math.PI/ev.duration*Math.cos(Math.PI*s),t.loop.speed*2)*.75;roll=.25*arc*ev.side;}
     else{pos.y=WATER-.32;roll=.38*arc*ev.side;}
     e.set(roll,yaw,pitch,'YZX');q.setFromEuler(e);m.compose(pos,q,t.scaleV);r.surface.setMatrixAt(0,m);r.surface.instanceMatrix.needsUpdate=true;
+    // Comic look: a breach leaves and re-enters the sea with a splash (the island's pooled rings, ballEffects.splash; set by Town.tsx).
+    if(fx&&dt>0&&ev.kind==='breach'&&airborne!==r.airWas){r.airWas=airborne;fx.splash(pos.x,WATER,pos.z);}
     pos.y=deep;
    }
    // The ride's bank: a roll about the long axis through the BACK (MANTA_DEPTH.top above the centre), so the rider's seat stays put.
@@ -189,5 +196,8 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
   set ridden(v:boolean){if(v===t.ridden)return;t.ridden=v;r.ridden=r.tracks.some(x=>x.ridden||x.free);if(r.event.active)endEvent(r);
    r.placed=false;}}));
  applyTier();const offTier=subscribeHeatTier(applyTier);
- return {root,stats,update,islands,time,applyTier,friends,dispose(){offTier();root.removeFromParent();for(const r of islands){r.under.geometry.dispose();r.surface.geometry.dispose();r.under.dispose();r.surface.dispose();}geometry.dispose();underMat.dispose();surfaceMat.dispose();}};
+ return {root,stats,update,islands,time,applyTier,friends,
+  /** Town.tsx, comic look only: the island's pooled ring FX for the breach splashes. */
+  setFx(f:typeof fx){fx=comicSea()?f:null;},
+  dispose(){offTier();root.removeFromParent();for(const r of islands){r.under.geometry.dispose();r.surface.geometry.dispose();r.under.dispose();r.surface.dispose();}geometry.dispose();underMat.dispose();surfaceMat.dispose();}};
 }

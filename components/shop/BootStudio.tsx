@@ -19,6 +19,7 @@ import type {StageInsets} from '@/lib/shop/studioSheet';
 import {countDesignSave} from '@/lib/analytics/shopEvents';
 import {countBootStyle} from '@/lib/analytics/sponsorEvents';
 import styles from './BootStudio.module.css';
+import StudioComicStage from './StudioComicStage';
 
 /**
  * Boot studio (Oct 12 2026): design your own football boots. Full-screen overlay with its own small three.js scene
@@ -406,6 +407,7 @@ export default function BootStudio({onClose,onBuy,owned}:Props){
 
   <div ref={stageRef} className={styles.stage}>
    <div className={styles.sweep} aria-hidden="true"><span className={styles.plinth}/></div>
+   <StudioComicStage floor={57} plinthAt={70} plinthW="min(86%,560px)" fit/>
    <canvas ref={canvasRef} className={styles.canvas} aria-label="Your boot. Drag to spin, pinch to zoom, double-tap to reset." role="img"/>
    {!ready&&!failed&&<div className={styles.loading}><BootGlyph d={design} size={140}/><span>Lacing up…</span></div>}
    {failed&&<div className={styles.loading}><BootGlyph d={design} size={140}/><span>3D is off on this device, but you can still design.</span></div>}

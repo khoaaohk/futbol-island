@@ -20,6 +20,7 @@ const urlArg = arg('url', '').replace(/\/$/, '');
 if (!urlArg && (!port || ['8092', '9160', '8800'].includes(port))) { console.error('give --port=<n> (not 8092 / 9160 / 8800) or --url=<origin>'); process.exit(2); }
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const url = urlArg || `http://localhost:${port}`;
+const gameQs = arg('qs', '');// --qs=look=comic: extra query for the game room (/play), e.g. the comic look (Nov 29 2026)
 const allow = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-align-allowlist.json'), 'utf8')); } catch { return []; } })();
 const VIEWPORTS = [{ name: 'phone', vp: { width: 390, height: 844 }, mobile: true }, { name: 'desktop', vp: { width: 1280, height: 800 }, mobile: false }, { name: 'tablet', vp: { width: 820, height: 1180 }, mobile: true, opt: true }]
   .filter((v) => vpOnly ? v.name === vpOnly : !v.opt);// --vp=tablet (820x1180) only on request
@@ -126,7 +127,7 @@ async function game(b, v) {
   const { ctx, p } = await newPage(b, v); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
   const tryState = async (name, fn) => { try { const ok = await fn(); if (ok === false) { missed.push(`${name}/${v.name}: not reached`); return; } await measure(p, name, v.name); } catch (e) { missed.push(`${name}/${v.name}: ${e.message.slice(0, 70)}`); } };
   const esc = async () => { for (let i = 0; i < 3; i++) { if (!(await p.locator('dialog[open]').count())) break; await p.keyboard.press('Escape'); await p.waitForTimeout(500); } };
-  await p.goto(url + '/play?from=arcade', { timeout: 300000 }); await p.waitForTimeout(3000);
+  await p.goto(url + '/play?from=arcade' + (gameQs ? '&' + gameQs : ''), { timeout: 300000 }); await p.waitForTimeout(3000);
   for (let i = 0; i < 90 && !(await p.evaluate(() => !!window.__fi2)); i++) {
     for (const t of ['I saved it', 'Get my code', 'Play']) await p.click(`button:visible:has-text("${t}")`, { timeout: 300 }).catch(() => {});
     if (i === 0) await p.click('[data-title-start]', { timeout: 4000 }).catch(() => {});

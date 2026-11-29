@@ -5,6 +5,7 @@ import {BOAT_DECK_Y,BOAT_HULL,DEEP_SEA_BOATS,SEA_Y,type BoatLook,type DeepSeaBoa
 import {WATER_UNIFORMS} from '../../graphics/waterSurface';
 import {boatSettled,createBoatRide,stepBoatMotion,type BoatMotion} from './boatMotion';
 import {vehiclesOn} from '../../graphics/vehicleSwitch';
+import {comicFishing,COMIC_BOAT_PAINT} from '../../graphics/comicFishing';
 import {SWELL_AMP,setBoatRing,swellPose,type SwellPose} from '../../graphics/boatSwell';
 
 /**
@@ -214,6 +215,8 @@ export function boatParts(look:BoatLook):Part[]{
 /** One boat's merged, vertex-coloured geometry: the base parts merged, then scaled to its size (length x, beam z, freeboard
  *  about the sea surface so the waterline and the foam collar stay put). */
 export function boatGeometry(look:BoatLook){
+ // Comic look (lib/graphics/comicFishing.ts): the same parts in the look's kit paint; same triangles, one draw.
+ if(comicFishing()&&COMIC_BOAT_PAINT[look.key])look={...look,...COMIC_BOAT_PAINT[look.key]};
  const parts=boatParts(look).map(paint),geometry=mergeGeometries(parts)!;parts.forEach(g=>g.dispose());
  const {length,beam,freeboard}=look.scale;
  geometry.applyMatrix4(new T.Matrix4().makeTranslation(0,SEA_Y,0).multiply(new T.Matrix4().makeScale(length,freeboard,beam)).multiply(new T.Matrix4().makeTranslation(0,-SEA_Y,0)));

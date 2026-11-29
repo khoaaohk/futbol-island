@@ -80,7 +80,7 @@ require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f
  c.distance=20;assert.equal(pickTagFocus(c,[a,b,c],ok,R),a,'a held focus that walked out of range hands the tag on');
  // Wiring in islandNpcs: labels start hidden, flip only on change, one shown at a time, hidden off screen / flying / vending.
  const src=read('lib/graphics/islandNpcs.ts');
- assert.match(src,/const label=new T\.Sprite\(material\);label\.visible=false;/,'labels start hidden');
+ assert.match(src,/const label=(?:solidPlate\()?new T\.Sprite\(material\)\)?;label\.visible=false;/,'labels start hidden');
  assert.equal((src.match(/label\.visible=/g)||[]).length,3,'label visibility is written only at creation and on change');
  assert.match(src,/if\(show!==shownTag\)\{if\(shownTag\)\{shownTag\.label\.visible=false;shownTag\.label\.material\.opacity=1;\}shownTag=show;if\(show\)show\.label\.visible=true;\}/);
  assert.match(src,/tagFocus=pickTagFocus\(tagFocus,entries,tagEligible,desktop\?14:12\);/,'the existing show range');

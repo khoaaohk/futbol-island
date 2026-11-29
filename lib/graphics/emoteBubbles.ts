@@ -5,6 +5,7 @@
 // nothing is allocated per frame and update() does almost nothing while nothing is showing.
 import * as T from 'three';
 import {EMOTE_EMOJI} from '../town/emoteReact';
+import {comicPlates, drawBalloon, drawSticker, plateFont, popScale, PLATE_INK,solidPlate} from './comicPlates';
 import {BUBBLE_COPIES, BUBBLE_LIFE, bubbleFrame, copyStart, type BubbleFrame} from '../town/emoteBubbleMotion';
 
 const textures = new Map<number, T.CanvasTexture>();
@@ -12,7 +13,8 @@ function iconTexture(e: number) {
   let t = textures.get(e);
   if (!t) {
     const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
-    if (g) {
+    if (g && comicPlates()) drawSticker(g, 96, EMOTE_EMOJI[e] ?? '', 58); // comic: a die-cut sticker rim, still no disc
+    else if (g) {
       g.font = '58px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.shadowColor = 'rgba(40,30,10,.4)'; g.shadowBlur = 7; g.shadowOffsetY = 2; // legibility on bright ground, no disc
       g.fillText(EMOTE_EMOJI[e] ?? '', 48, 52);
@@ -36,15 +38,16 @@ export interface EmoteBubbles {
 }
 const SIZE = .72;
 export function createEmoteBubbles(scene: T.Scene): EmoteBubbles {
+  const comic = comicPlates();
   const root = new T.Group(); root.name = 'emote-bubbles'; scene.add(root);
-  const makeSprite = () => { const s = new T.Sprite(new T.SpriteMaterial({transparent: true, depthWrite: false})); s.visible = false; s.raycast = () => {}; s.renderOrder = 3; root.add(s); return s; };
+  const makeSprite = () => { const s = new T.Sprite(new T.SpriteMaterial({transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 3; solidPlate(s); root.add(s); return s; };
   const slots = [0, 1].map(() => ({copies: Array.from({length: BUBBLE_COPIES}, makeSprite), age: 0, seconds: 0, on: false, x: 0, y: 0, z: 0, seed: 0}));
   const fr: BubbleFrame = {visible: false, dx: 0, dy: 0, scale: 1, opacity: 0};
   const hide = (i: 0 | 1) => { const sl = slots[i]; sl.on = false; for (const s of sl.copies) s.visible = false; };
   // the text line: one sprite over a canvas, redrawn only when a line is shown
   const tc = document.createElement('canvas'); tc.width = 512; tc.height = 96;
   const tTex = new T.CanvasTexture(tc); tTex.colorSpace = T.SRGBColorSpace;
-  const tSprite = new T.Sprite(new T.SpriteMaterial({map: tTex, transparent: true, depthWrite: false})); tSprite.visible = false; tSprite.raycast = () => {}; tSprite.renderOrder = 4; root.add(tSprite);
+  const tSprite = new T.Sprite(new T.SpriteMaterial({map: tTex, transparent: true, depthWrite: false,toneMapped:!comicPlates()})); tSprite.visible = false; tSprite.raycast = () => {}; tSprite.renderOrder = 4; solidPlate(tSprite); root.add(tSprite);
   const text = {left: 0, total: 0};
   const ringMat = new T.MeshBasicMaterial({color: 0xffe08a, transparent: true, depthWrite: false, side: T.DoubleSide});
   const ring = new T.Mesh(new T.RingGeometry(.8, 1, 24), ringMat); ring.visible = false; ring.rotation.x = -Math.PI / 2; ring.raycast = () => {}; root.add(ring);
@@ -62,9 +65,12 @@ export function createEmoteBubbles(scene: T.Scene): EmoteBubbles {
       if (g) {
         g.clearRect(0, 0, 512, 96); g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         const w = Math.min(500, g.measureText(str).width + 44);
+        if (comicPlates()) { g.font = plateFont(34); drawBalloon(g, {x: 256 - w / 2, y: 10, w, h: 62}, 'speech', str, 16, 2.6, 3); g.fillStyle = PLATE_INK; g.fillText(str, 256, 42, 470); tTex.needsUpdate = true; }
+        else {
         g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); if (g.roundRect) g.roundRect(256 - w / 2, 10, w, 64, 28); else g.rect(256 - w / 2, 10, w, 64); g.fill();
         g.beginPath(); g.moveTo(244, 73); g.lineTo(256, 90); g.lineTo(268, 73); g.fill(); // the little tail
         g.fillStyle = '#3a2a12'; g.fillText(str, 256, 43); tTex.needsUpdate = true;
+        }
       }
       tSprite.scale.set(2.1, 2.1 * 96 / 512, 1); tSprite.position.set(x, y, z); tSprite.visible = true; text.left = text.total = Math.max(.8, seconds);
     },
@@ -87,6 +93,7 @@ export function createEmoteBubbles(scene: T.Scene): EmoteBubbles {
       }
       if (text.left > 0) {
         text.left -= dt; const k = Math.min(1, text.left / .3, (text.total - text.left) / .12);
+        if (comic) { const p = popScale(text.total - text.left, reduced); tSprite.scale.set(2.1 * p, 2.1 * 96 / 512 * p, 1); }
         (tSprite.material as T.SpriteMaterial).opacity = Math.max(0, k);
         if (text.left <= 0) tSprite.visible = false;
       }

@@ -17,7 +17,7 @@
 // The first feed waits for renderer.compileAsync (the render-target variants of the stadium's programs compile in parallel, no
 // hitch); until then the card shows.
 import {STADIUM_BASE} from './westElevation';
-import * as T from 'three';
+import * as T from 'three';import '../graphics/safeCompileAsync';
 import {STADIUM} from './westParkLayout';
 import {SCREEN} from './stadiumSeats';
 import {LOWEST_TIER} from '../graphics/heatTier';

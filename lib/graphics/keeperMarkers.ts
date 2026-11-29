@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFx,fxKeepAlpha} from './comicFx';
 /**
  * "You're the keeper" markers (owner Nov 5 2026, docs/join-live-game-design.md "Goalkeeper feel + body moves"): only while a
  * human is in goal, so a kid always knows he is the keeper and where his job is.
@@ -46,11 +47,16 @@ export function createKeeperMarkers(scene:T.Scene){
   const ring=new T.Mesh(geometry(rp,rc,ri),ringMat);
   // arc: a dim fill fan + a bright rim, unit radius, the front half (+z), scaled to the reach
   const ap:number[]=[],ac:number[]=[],ai:number[]=[];band(ap,ac,ai,.2,1-M.arcW,-Math.PI/2,Math.PI,28,0,.07);band(ap,ac,ai,1-M.arcW,1,-Math.PI/2,Math.PI,28,.55,.55);
-  const arcMat=new T.MeshBasicMaterial({color:M.tint,vertexColors:true,transparent:true,opacity:0,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending,side:T.DoubleSide});
+  // Comic look: the reach fan and the goal-mouth zone are flat tint pools in hard steps (the geometry's brightness picks the step:
+  // the fan's rim solid, its fill light; the zone two bands from the goal line), not additive glows or gradients; the ring and the
+  // glove are already flat. Same four draws.
+  const fx=comicFx(),pool=()=>{const m=fxKeepAlpha(new T.MeshBasicMaterial({color:M.tint,vertexColors:true,transparent:true,opacity:0,toneMapped:false,side:T.DoubleSide}));m.name='comic-fx-keeper-pool';m.userData.comicFx=true;
+   m.customProgramCacheKey=()=>'comic-fx-keeper-pool';m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','float fxK=vColor.r;diffuseColor.a*=fxK>.4?1.:fxK>.16?.6:fxK>.03?.35:0.;');};return m;};
+  const arcMat=fx?pool():new T.MeshBasicMaterial({color:M.tint,vertexColors:true,transparent:true,opacity:0,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending,side:T.DoubleSide});
   const arc=new T.Mesh(geometry(ap,ac,ai),arcMat);
   // zone: the goal mouth glow, bright on the goal line and fading out into the pitch (unit width / depth, scaled)
   const zp=[-.5,0,0,.5,0,0,-.5,0,1,.5,0,1],zc=[.32,.32,.32,.32,.32,.32,0,0,0,0,0,0],zi=[0,2,1,1,2,3];
-  const zoneMat=new T.MeshBasicMaterial({color:M.tint,vertexColors:true,transparent:true,opacity:.5,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending,side:T.DoubleSide});
+  const zoneMat=fx?pool():new T.MeshBasicMaterial({color:M.tint,vertexColors:true,transparent:true,opacity:.5,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending,side:T.DoubleSide});
   const zone=new T.Mesh(geometry(zp,zc,zi),zoneMat);
   const tex=gloveTexture(),gloveMat=new T.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
   const glove=new T.Sprite(gloveMat);glove.scale.set(M.glove,M.glove,1);glove.renderOrder=6;
@@ -66,9 +72,9 @@ export function createKeeperMarkers(scene:T.Scene){
       if(!reduced){const s=1+.04*Math.sin(time*3.2);ring.scale.set(s,1,s);}else ring.scale.set(1,1,1);
       glove.position.set(x,y+M.gloveY+(reduced?0:.05*Math.sin(time*2.4)),z);
       arcW+=(threat-arcW)*Math.min(1,dt*(threat>arcW?8:4));
-      arc.visible=arcW>.02;if(arc.visible){arc.position.set(x,y+M.y-.005,z);arc.rotation.y=outYaw;arc.scale.set(reach,1,reach);arcMat.opacity=Math.min(1,arcW)*.85;}
+      arc.visible=arcW>.02;if(arc.visible){arc.position.set(x,y+M.y-.005,z);arc.rotation.y=outYaw;arc.scale.set(reach,1,reach);arcMat.opacity=Math.min(1,arcW)*(fx?.8:.85);}
       zone.position.set(goal.x,y+M.y-.01,goal.z);zone.rotation.y=goal.yaw;zone.scale.set(goal.width+.8,1,M.zoneDepth);
-      zoneMat.opacity=.35+.4*arcW+(reduced?0:.1*arcW*Math.sin(time*6));
+      zoneMat.opacity=(.35+.4*arcW+(reduced?0:.1*arcW*Math.sin(time*6)))*(fx?.75:1);
     },
     hide(){if(!shown)return;shown=false;arcW=0;for(const m of all)m.visible=false;},
     get visible(){return shown;},

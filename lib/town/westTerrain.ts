@@ -12,6 +12,7 @@ import {softOn,puffLevel,SoftBoxGeometry,puffRun,tintFromTo,type RunPt,type RunO
 /** Inflate pass (Nov 27 2026): wall copings, piers and caps as pillowed chamfer pieces (`?puff=0` = the boxes). */
 const pbox=(w:number,h:number,d:number):T.BufferGeometry=>{const p=puffLevel();return p>0?new SoftBoxGeometry(w,h,d,{seg:0,puff:p,openBottom:true}):new T.BoxGeometry(w,h,d);};
 import {elevationOn} from './elevation';
+import {comicOn} from '../graphics/comicLook';
 import {broadleafTreesOn,hedgeClump} from './broadleafTrees';
 import {WEST,WEST_BOX,WEST_TERRACE,WEST_STAIRS,westNatural,westGround,onWestTerrace,terraceOutline,stairLocal,type Stair} from './westElevation';
 import {STADIUM_PLAZA} from './westParkLayout';
@@ -107,7 +108,7 @@ const hash=(a:number,b:number)=>{const v=Math.sin(a*127.1+b*311.7+74.7)*43758.54
 /** The wall's face as coursed stone: level courses WALL.course tall counted down from the top, blocks WALL.block long with the
  *  joints of alternate courses half a block apart (and a joint at every corner), one quad per block. Each block's linear tint goes
  *  to `userData.vertexTint`. `out`: metres proud of the line; `below`: how far under the ground the face carries on. */
-function blockFace(t:Tools,pts:readonly WallPt[],color:string,out=0,below=.5,seed=0){
+function blockFace(t:Tools,pts:readonly WallPt[],color:string,out=0,below=.5,seed=0,CO:number=WALL.course,BL:number=WALL.block,bed=.8){
  const S=[0];for(let i=1;i<pts.length;i++)S.push(S[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));
  const dir=(i:number)=>Math.atan2(pts[i+1].z-pts[i].z,pts[i+1].x-pts[i].x),corner=(i:number)=>{if(i<=0||i>=pts.length-1)return true;let d=Math.abs(dir(i)-dir(i-1));if(d>Math.PI)d=2*Math.PI-d;return d>.14;};
  const at=(s:number,i:number)=>{const l=S[i+1]-S[i]||1,u=(s-S[i])/l,a=pts[i],b=pts[i+1],nx=(b.z-a.z)/l,nz=-(b.x-a.x)/l;return {x:a.x+(b.x-a.x)*u+nx*out,z:a.z+(b.z-a.z)*u+nz*out,foot:a.foot+(b.foot-a.foot)*u};};
@@ -116,16 +117,16 @@ function blockFace(t:Tools,pts:readonly WallPt[],color:string,out=0,below=.5,see
  for(let c0=0;c0<pts.length-1;){let c1=c0+1;while(!corner(c1))c1++;
   for(let s=c0;s<c1;){let e=s;while(e<c1&&S[e]-S[s]<WALL.piece)e++;
    const cx=(pts[s].x+pts[e].x)/2,cz=(pts[s].z+pts[e].z)/2,pos:number[]=[],tint:number[]=[],top=pts[s].top;let low=Infinity;for(let i=s;i<=e;i++)low=Math.min(low,pts[i].foot);
-   for(let k=0;top-k*WALL.course>low-below+.01;k++){const y1=top-k*WALL.course,y0=y1-WALL.course,off=k%2?WALL.block/2:0;
+   for(let k=0;top-k*CO>low-below+.01;k++){const y1=top-k*CO,y0=y1-CO,off=k%2?BL/2:0;
     // joints: the piece's ends, every block length (staggered), and the polyline's own vertices only where a block would span them on a curve
-    const joints=[S[s]];for(let j=Math.ceil((S[s]-off)/WALL.block+.25);j*WALL.block+off<S[e]-WALL.block*.25;j++)joints.push(j*WALL.block+off);joints.push(S[e]);
+    const joints=[S[s]];for(let j=Math.ceil((S[s]-off)/BL+.25);j*BL+off<S[e]-BL*.25;j++)joints.push(j*BL+off);joints.push(S[e]);
     let seg=s;for(let j=0;j<joints.length-1;j++){const sa=joints[j],sb=joints[j+1];while(seg<e-1&&S[seg+1]<=sa+1e-6)seg++;let sg=seg;while(sg<e-1&&S[sg+1]<sb-1e-6)sg++;
      const A=at(sa,seg),B=at(sb,sg),foot=Math.min(A.foot,B.foot),yb=Math.max(y0,foot-below);if(y1-yb<.02)continue;
      if(puffLevel()>0&&y1<foot-.04)continue;// inflate pass budget trade: a block wholly under the ground at both ends is never seen
      pos.push(A.x-cx,yb,A.z-cz,A.x-cx,y1,A.z-cz,B.x-cx,yb,B.z-cz,A.x-cx,y1,A.z-cz,B.x-cx,y1,B.z-cz,B.x-cx,yb,B.z-cz);
      // The block's own tint: value ± 8% (one in nine a darker stone), a little warmer or cooler; damp and green toward the foot.
      const id=Math.round(sa*8)+seed*977,h1=hash(id,k),h2=hash(id+.5,k+7),v=(hash(id+.25,k+3)<.11?.84:.93+.15*h1),w=(h2-.5)*.07,hh=(y0+y1)/2-Math.max(A.foot,B.foot),damp=hh<.55?1:hh<1.5?1-(hh-.55)/.95:0;
-     const r=v*(1+w)*(1-.2*damp),g=v*(1-.13*damp),b=v*(1-w)*(1-.24*damp),hi=k===0?.68:1,lo=k===0?.98:.8;// k 0: the coping's shadow; below: each course shades its own bed
+     const r=v*(1+w)*(1-.2*damp),g=v*(1-.13*damp),b=v*(1-w)*(1-.24*damp),hi=k===0?.68:1,lo=k===0?.98:bed;// k 0: the coping's shadow; below: each course shades its own bed
      for(const f of [lo,hi,lo,hi,hi,lo])tint.push(r*f,g*f,b*f);tris+=2;}}
    if(pos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();t.put(g,color,cx,0,cz).userData.vertexTint=new Float32Array(tint);}
    s=e;}
@@ -142,6 +143,26 @@ export function decimateRun<P extends WallPt>(pts:readonly P[],tol=.06,span=4.5)
    if(!ok)break;b=c;}
   out.push(pts[b]);a=b;}
  return out;}
+/** Comic look (Nov 28 2026, owner shot 275: "the stadium walls doesn't look right"): the pillowed wall's bellied face under the look's
+ *  banded light read as a smeared band of horizontal streaks (the belly turns the normal a little every row, so each course row lands
+ *  in its own light band, on top of the painted course rows). With ?look=comic the wall is BUILT instead: a FLAT face of big ashlar
+ *  blocks (one normal: one clean light / shade band, each stone its own tint), a darker battered plinth, a string course under an
+ *  overhanging coping, and battered buttresses (base block, sloped shaft, weathered cap) at chosen spots on the west face
+ *  (COMIC_WEST_BUTTRESS_Z: the dressing in comicMatchdayDress.ts WEST_WALL is laid out between them). Same paint batch, no draw. */
+export const COMIC_WALL={plinth:'#5f6770',band:'#dfe3e3',shaft:'#868f99',course:.6,block:1.5,west:-289} as const;
+export const COMIC_WEST_BUTTRESS_Z:readonly number[]=[-81,-72,-63,-54,-45,-36,-27,-10.5,7.5,16.5];
+/** A polygon in (out, y), counter-clockwise, extruded `w` along the wall: flat faces. */
+function prism(profile:readonly (readonly [number,number])[],w:number){const pos:number[]=[],n=profile.length,h=w/2;
+ for(let i=0;i<n;i++){const [x0,y0]=profile[i],[x1,y1]=profile[(i+1)%n];pos.push(x0,y0,h,x0,y0,-h,x1,y1,-h,x0,y0,h,x1,y1,-h,x1,y1,h);}
+ for(let i=1;i<n-1;i++){const a=profile[0],b=profile[i],c=profile[i+1];pos.push(a[0],a[1],h,b[0],b[1],h,c[0],c[1],h,a[0],a[1],-h,c[0],c[1],-h,b[0],b[1],-h);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;}
+function comicButtress(t:Tools,x:number,z:number,foot:number,top:number,nx:number,nz:number){const H=top-foot,ry=Math.atan2(-nz,nx),at=(g:T.BufferGeometry,c:string)=>{t.put(g,c,x,foot,z).rotation.y=ry;return g.getAttribute('position').count/3;};
+ return at(prism([[0,-.5],[.84,-.5],[.84,.5],[.68,.68],[0,.68]],1.34),COMIC_WALL.plinth)+at(prism([[0,.68],[.62,.68],[.34,H-.52],[0,H-.52]],1.02),COMIC_WALL.shaft)+at(prism([[0,H-.52],[.44,H-.52],[.44,H-.4],[0,H-.04]],1.18),WALL.coping);}
+function comicWall(t:Tools,pts:readonly WallPt[],seed:number){
+ return blockFace(t,pts,WALL.stone,0,.5,seed,COMIC_WALL.course,COMIC_WALL.block,.87)
+  +sweep(t,pts,COMIC_WALL.plinth,[[.15,'foot',-.5],[.15,'foot',.46],[.03,'foot',.6]])
+  +sweep(t,pts,COMIC_WALL.band,[[.01,'top',-.66],[.075,'top',-.63],[.075,'top',-.5],[.01,'top',-.47]])
+  +sweep(t,pts,WALL.coping,[[.17,'top',-.05],[.17,'top',.13],[.1,'top',WALL.copingH],[-.75,'top',WALL.copingH],[-.75,'top',-.05]],true);}
 /** One wall along `pts` (its face on the right of the direction of travel): coursed face, plinth, coping, buttresses, hedge. */
 function wall(t:Tools,pts:readonly WallPt[],o:{hedge:boolean;buttress:boolean},seed=0){
  let tris=0;
@@ -149,7 +170,8 @@ function wall(t:Tools,pts:readonly WallPt[],o:{hedge:boolean;buttress:boolean},s
  // coping's shadow; the face now really reaches 0.5 m into the lawn (puffRun winding fix). The wall body steps every <= 4.5 m on
  // straight, evenly sloped stretches (decimated: the foot stays within 6 cm of the 1.5 m ring) to pay for the course rows inside
  // the west stadium's triangle cap; corners keep every point.
- if(puffLevel()>0)tris+=runWall(t,decimateRun(pts).map(p=>({x:p.x,z:p.z,top:p.top+WALL.copingH,foot:p.foot-.5})),{half:.42,shift:-.42,lip:.13,capH:.3,dome:.04,belly:.05,back:.4,ends:[true,true],courses:5});
+ if(comicOn())tris+=comicWall(t,pts,seed);
+ else if(puffLevel()>0)tris+=runWall(t,decimateRun(pts).map(p=>({x:p.x,z:p.z,top:p.top+WALL.copingH,foot:p.foot-.5})),{half:.42,shift:-.42,lip:.13,capH:.3,dome:.04,belly:.05,back:.4,ends:[true,true],courses:5});
  else{tris+=blockFace(t,pts,WALL.stone,0,.5,seed);
  // The plinth: two heavier courses standing 9 cm proud, with a weathered (sloped) top.
  tris+=sweep(t,pts,WALL.plinth,[[.09,'foot',-.5],[.09,'foot',.46],[0,'foot',.56]]);
@@ -164,7 +186,10 @@ function wall(t:Tools,pts:readonly WallPt[],o:{hedge:boolean;buttress:boolean},s
    {const e=pts[pts.length-1],f=pts[0];if(Math.hypot(b.x-e.x,b.z-e.z)<1.2||Math.hypot(b.x-f.x,b.z-f.z)<1.2)continue;}/* no swell overhanging the run's end (a stair's mouth, a wall's end) */tris+=6;const c=t.put(hedgeClump(b.x*3.1+b.z),WALL.hedge,b.x+nx*off,b.top+H-.03+hedgeWobble(b.x,b.z)*.05,b.z+nz*off);if(softOn()){/* soft sweep (owner Nov 27 2026: hedge swells less regular from above): length, width, height and a turn vary by position */const q=hash(b.z*1.7+seed,b.x*.9),w=hash(b.x*2.3,b.z*1.1+seed);c.scale.set(r*(1.3+.7*q),r*(.36+.16*w),r*(.8+.4*w));/* stretch capped (was 1.5..2.8): long thin swells read as spikes */c.rotation.y=Math.atan2(-(b.z-a.z),b.x-a.x)+(q-.5)*.7;}else{c.scale.set(r*2.1,r*.42,r*.95);c.rotation.y=Math.atan2(-(b.z-a.z),b.x-a.x);}}}
  else if(o.hedge)tris+=sweep(t,pts,WALL.hedge,[[-.1,'top',WALL.copingH],[-.1,'top',WALL.copingH+WALL.hedgeH],[-.1-WALL.hedgeW,'top',WALL.copingH+WALL.hedgeH],[-.1-WALL.hedgeW,'top',WALL.copingH]],true);
  // Buttresses (where the wall stands 1.4 m or more): a pilaster on its own darker base, a capstone over the coping.
- if(o.buttress){let run=WALL.buttress/2;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b.x-a.x,b.z-a.z);run+=l;if(run<WALL.buttress||b.top-b.foot<1.4)continue;run=0;
+ if(o.buttress&&comicOn()){let run=WALL.buttress/2;const W=COMIC_WALL.west;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b.x-a.x,b.z-a.z);if(l<1e-6)continue;const nx=(b.z-a.z)/l,nz=-(b.x-a.x)/l;
+   if(Math.abs(a.x-W)<.02&&Math.abs(b.x-W)<.02){run=0;for(const zb of COMIC_WEST_BUTTRESS_Z){const u=(zb-a.z)/(b.z-a.z);if(!(u>0&&u<=1))continue;const foot=a.foot+(b.foot-a.foot)*u;if(b.top-foot>=1.4)tris+=comicButtress(t,W,zb,foot,b.top,nx,nz);}continue;}
+   run+=l;if(run<WALL.buttress||b.top-b.foot<1.4)continue;run=0;tris+=comicButtress(t,b.x,b.z,b.foot,b.top,nx,nz);}}
+ else if(o.buttress){let run=WALL.buttress/2;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b.x-a.x,b.z-a.z);run+=l;if(run<WALL.buttress||b.top-b.foot<1.4)continue;run=0;
    const h=b.top-b.foot+.5+WALL.copingH+.06,nx=(b.z-a.z)/l,nz=-(b.x-a.x)/l,ry=Math.atan2(-nz,nx),m=t.put(puffLevel()>0?new SoftBoxGeometry(.34,h,1,{seg:0,puff:puffLevel(),openBottom:true}):new T.BoxGeometry(.34,h,1),WALL.pilaster,b.x+nx*.15,b.foot-.5+h/2,b.z+nz*.15);m.rotation.y=ry;
    const base=t.put(pbox(.5,1.2,1.16),WALL.plinth,b.x+nx*.17,b.foot+.1,b.z+nz*.17);base.rotation.y=ry;
    const cap=t.put(pbox(.52,.16,1.18),WALL.coping,b.x+nx*.15,b.foot-.5+h+.08,b.z+nz*.15);cap.rotation.y=ry;tris+=36;}}

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {comicFx,fxMaterial,fxQuad} from './comicFx';
 import {BALL_COLORS,type CharacterCustomization} from '../town/customization';
 export const BALL_STUN_DURATION=3.6;
 /** Ground keeper for knocked-flat rigs (lane F registers knockdown.ts's `knockdownLift`; no import here). */
@@ -10,8 +11,9 @@ type Movement={canMove:(x:number,z:number)=>boolean;move:(x:number,z:number)=>vo
 export function createBallReactions(scene:T.Scene){
  const root=new T.Group();root.name='ball-hit-stars';scene.add(root);
  const shape=new T.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?.07:.16;i?shape.lineTo(Math.cos(a)*r,Math.sin(a)*r):shape.moveTo(Math.cos(a)*r,Math.sin(a)*r);}shape.closePath();
- const geometry=new T.ShapeGeometry(shape),material=new T.MeshBasicMaterial({color:'#ffe17b',side:T.DoubleSide,depthWrite:false});
- const ringGeometry=new T.RingGeometry(.8,1,32),sparkGeometry=new T.IcosahedronGeometry(.12,0);
+ // Comic look: dizzy stars are inked two-tone stars, the hit pulse a drawn double ring that breaks into dashes, sparks twinkles.
+ const fx=comicFx(),geometry:T.BufferGeometry=fx?fxQuad('star',.2):new T.ShapeGeometry(shape),material=fx?fxMaterial({color:'#ffe17b',name:'comic-fx-hit-star'}):new T.MeshBasicMaterial({color:'#ffe17b',side:T.DoubleSide,depthWrite:false});
+ const ringGeometry:T.BufferGeometry=fx?fxQuad('ring',1.06):new T.RingGeometry(.8,1,32),sparkGeometry:T.BufferGeometry=fx?fxQuad('twinkle',.26):new T.IcosahedronGeometry(.12,0);
  const states=new Map<string,BallHitTarget&{age:number;cause?:'truck';yaw:number;stars:T.Group;rig?:T.Object3D;ball:CharacterCustomization['ball'];originX:number;originZ:number;distance:number;travel:number;movement?:Movement;pulse:T.Group;pulseMaterial:T.MeshBasicMaterial}>();
  let reducedMotion=false;
  const popHeight=(ball:CharacterCustomization['ball'],age:number,reduced:boolean)=>!reduced&&(ball==='sunset'||ball==='solar')?Math.sin(Math.min(1,age/.8)*Math.PI)*(ball==='solar'?1:.8):0;
@@ -20,7 +22,7 @@ export function createBallReactions(scene:T.Scene){
   if(states.has(target.id)||Math.hypot(vx,vz)<1)return false;
   const stars=new T.Group();for(let i=0;i<3;i++)stars.add(new T.Mesh(geometry,material));root.add(stars);
   const pulse=new T.Group();pulse.name='ball-impact-'+ball;pulse.position.set(target.x,target.y+.12,target.z);root.add(pulse);
-  const pulseMaterial=new T.MeshBasicMaterial({color:BALL_COLORS[ball],transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false,toneMapped:false});
+  const pulseMaterial=fx?fxMaterial({color:BALL_COLORS[ball],opacity:.8,dash:.42,dashN:9,cut:.12,name:'comic-fx-hit-pulse'}):new T.MeshBasicMaterial({color:BALL_COLORS[ball],transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false,toneMapped:false});
   const ring=new T.Mesh(ringGeometry,pulseMaterial);ring.rotation.x=-Math.PI/2;pulse.add(ring);
   for(let i=0;i<(ball==='sunset'||ball==='solar'?12:ball==='frost'?8:6);i++)pulse.add(new T.Mesh(ball==='cosmic'?geometry:sparkGeometry,pulseMaterial));
   states.set(target.id,{...target,age:0,cause,yaw:Math.atan2(vx,vz),stars,ball,originX:target.x,originZ:target.z,distance:cause==='truck'?3.3:ball==='neon'?4.5:ball==='sunset'?1.5:ball==='frost'?2:ball==='solar'?1.1:ball==='cosmic'?1.8:.65,travel:0,movement,pulse,pulseMaterial});return true;
@@ -37,7 +39,7 @@ export function createBallReactions(scene:T.Scene){
    const t=Math.min(1,state.age/.7);state.pulse.visible=t<1;if(t===1)continue;
    const radius=reduced?.7:.3+t*(state.ball==='neon'?3.8:state.ball==='sunset'?2.3:state.ball==='solar'?2:state.ball==='cosmic'?1.7:state.ball==='frost'?1.5:1.1);state.pulse.visible=t<1;state.pulseMaterial.opacity=(1-t)*.85;
    state.pulse.children[0].scale.setScalar(radius);
-   for(let j=1;j<state.pulse.children.length;j++){const spark=state.pulse.children[j],i=j-1;spark.visible=!reduced;const angle=i/(state.pulse.children.length-1)*Math.PI*2+(state.ball==='cosmic'?t*3:0);spark.position.set(Math.cos(angle)*radius,Math.sin(t*Math.PI)*(state.ball==='sunset'?1.5:state.ball==='frost'?.7:state.ball==='cosmic'?1:.3),Math.sin(angle)*radius);spark.scale.setScalar((1-t)*(state.ball==='sunset'||state.ball==='cosmic'?1.4:1));if(state.ball==='frost')spark.scale.y*=2.2;if(state.ball==='cosmic')spark.quaternion.copy(camera.quaternion);}
+   for(let j=1;j<state.pulse.children.length;j++){const spark=state.pulse.children[j],i=j-1;spark.visible=!reduced;const angle=i/(state.pulse.children.length-1)*Math.PI*2+(state.ball==='cosmic'?t*3:0);spark.position.set(Math.cos(angle)*radius,Math.sin(t*Math.PI)*(state.ball==='sunset'?1.5:state.ball==='frost'?.7:state.ball==='cosmic'?1:.3),Math.sin(angle)*radius);spark.scale.setScalar((1-t)*(state.ball==='sunset'||state.ball==='cosmic'?1.4:1));if(state.ball==='frost')spark.scale.y*=2.2;if(fx||state.ball==='cosmic')spark.quaternion.copy(camera.quaternion);}
   }
  }
  function apply(id:string,rig:T.Object3D,reduced:boolean){const state=states.get(id);if(!state)return;state.rig=rig;reduced=reduced||reducedMotion;const down=fall(state.age),pop=popHeight(state.ball,state.age,reduced);rig.position.set(state.x,state.y+down*.12+pop,state.z);rig.rotation.order='YXZ';rig.rotation.y=state.yaw;// A truck sends the round bean into one forward roll while it slides, then a squash as it lands flat (lane F).

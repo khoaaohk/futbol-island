@@ -286,3 +286,67 @@
  transform:translateX(-50%) scaleX(var(--ball-widen,1)) translateY(13.592%);transform-origin:50% 100%}
 .face[data-depth] .window::before{bottom:-5%;height:10%}
 .face[data-depth] .window[data-below]::before,.face[data-depth] .window[data-kind=ball]::before{display:none}
+/* ───────── Comic look (`?look=comic`, data-look=comic on the face; owner Nov 29 2026: "convert over to comic style") ─────────
+   Visual only: every rect, hit area, message and state is the shipped one. Flat fields in two tones, plum ink (#231a2e) edges with a
+   hard drop, cream print. Mirrors the comic branches of the canvas painters (lib/graphics/vendingMachines.ts, VC in vendingComic.ts).
+   Static paint: no new animation, no blur. Without data-look nothing below applies. */
+.face[data-look=comic]{color:#231a2e}
+/* Page header: the arrows as chunky buttons in the machine's colour, the row label as a flip-sign (two leaves, a seam, hinge pins). */
+.face[data-look=comic] .flip{background:var(--vm,#ee7d22);color:#fff6e0;border:2px solid #231a2e;border-radius:10px;box-shadow:0 4px 0 #231a2e,inset 0 2px 0 #ffffff59,inset 0 -5px 0 #00000030;font-size:calc(var(--fs) + 5px);text-shadow:0 2px 0 #231a2e}
+.face[data-look=comic] .label{background:linear-gradient(#fff6e0 0 49.2%,#231a2e30 49.2% 50.8%,#eadfc8 50.8%);color:#231a2e;border:2px solid #231a2e;border-radius:8px;box-shadow:0 4px 0 #231a2e;padding:0 16px}
+.face[data-look=comic] .labelSpecial{background:linear-gradient(#ffd75e 0 49.2%,#5a2a0038 49.2% 50.8%,#f0b530 50.8%);color:#5a2a00}
+.face[data-look=comic] .label::before,.face[data-look=comic] .label::after{content:'';position:absolute;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#231a2e}
+.face[data-look=comic] .label::before{left:5px}.face[data-look=comic] .label::after{right:5px}
+.face[data-look=comic] .label span{text-shadow:none;position:relative}
+.face[data-look=comic] .label small{position:relative;color:#7cf29a;background:#231a2e;padding:3px 5px;border-radius:5px}
+.face[data-look=comic] .flip:active,.face[data-look=comic] .label:active{box-shadow:0 1px 0 #231a2e}
+.face[data-look=comic][data-narrow] .label{padding:0 12px}
+/* Shelves: a plum price rail with a lit strip along its top edge; names in cream print. */
+.face[data-look=comic] .shelf{background:#3b3357;box-shadow:inset 0 3px 0 #fff3d6,inset 0 5px 0 #231a2e66}
+.face[data-look=comic] .slot .name{color:#fff6e0;text-shadow:0 1px 0 #231a2e}
+/* Price plates: small printed shelf-edge cards (cream card, ink edge with a hard drop, gold coin, ink numerals). */
+.face[data-look=comic] .slot .push{left:13%;right:13%;background:#fffaf0;color:#231a2e;border:2px solid #231a2e;border-radius:6px;box-shadow:0 3px 0 #231a2e;font-weight:900;font-size:max(12px,calc(var(--fs) * .92))}
+.face[data-look=comic] .lamp{display:none}
+.face[data-look=comic] .coin{box-shadow:inset 0 0 0 1.5px #b8791a,0 0 0 1.5px #231a2e}
+.face[data-look=comic] .push[data-lit]{background:#ffe27a;color:#231a2e;box-shadow:0 3px 0 #231a2e,0 0 0 2px #fff6e0}
+.face[data-look=comic] .slot[data-state=owned] .push:not([data-lit]){color:#8a5a00}
+.face[data-look=comic] .slot[data-state=short] .push:not([data-lit]){color:#231a2eb3}
+/* Equipped: a lit green plate with a tick. Locked / sold out: a greyed card with a padlock, and a padlock tag on the bay. */
+.face[data-look=comic] .slot[data-state=equipped] .push:not([data-lit]){background:#3fd07f;color:#0d3a22;box-shadow:0 3px 0 #231a2e,0 0 10px #3fd07fcc,inset 0 2px 0 #b9ffd6}
+.face[data-look=comic] .slot[data-state=equipped] .push::before{content:'✓';font:900 1.1em/1 system-ui,sans-serif}
+.face[data-look=comic] .slot[data-state=locked] .push:not([data-lit]),.face[data-look=comic] .slot[data-state=soldout] .push:not([data-lit]){background:#e3ddd0;color:#5b5368}
+.face[data-look=comic] .slot[data-state=locked] .push::before{content:'';flex:none;width:.85em;height:.85em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 7V5a3 3 0 0 1 6 0v2' fill='none' stroke='%235b5368' stroke-width='2'/%3E%3Crect x='3' y='7' width='10' height='7' rx='1.5' fill='%235b5368'/%3E%3C/svg%3E") center/contain no-repeat}
+.face[data-look=comic] .slot[data-state=locked]::after{content:'';position:absolute;z-index:3;top:5%;right:9%;width:1.55em;height:1.55em;pointer-events:none;border:2px solid #231a2e;border-radius:6px;box-shadow:0 2px 0 #231a2e;rotate:8deg;
+ background:#fffaf0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 7V5a3 3 0 0 1 6 0v2' fill='none' stroke='%23231a2e' stroke-width='2'/%3E%3Crect x='3' y='7' width='10' height='7' rx='1.5' fill='%23231a2e'/%3E%3C/svg%3E") center/68% no-repeat}
+/* Items read as drawn objects: a soft ink line round rendered pictures (balls carry theirs in the picture: vendingComic.comicBallOverlay;
+   books and packs in the art). Locked items are only slightly desaturated, and stay readable. */
+.face[data-look=comic] .window>img:not([data-ball-picture]),.face[data-look=comic] .drop>img:not([data-ball-picture]){filter:drop-shadow(1px 0 0 #231a2ed9) drop-shadow(-1px 0 0 #231a2ed9) drop-shadow(0 1px 0 #231a2ed9) drop-shadow(0 -1px 0 #231a2ed9)}
+.face[data-look=comic] .slot[data-state=locked] .window img,.face[data-look=comic] .slot[data-state=soldout] .window img{filter:grayscale(.45);opacity:.86}
+.face[data-look=comic] .slot[data-state=locked] .window>img:not([data-ball-picture]),.face[data-look=comic] .slot[data-state=soldout] .window>img:not([data-ball-picture]){filter:grayscale(.45) drop-shadow(1px 0 0 #231a2ed9) drop-shadow(-1px 0 0 #231a2ed9) drop-shadow(0 1px 0 #231a2ed9) drop-shadow(0 -1px 0 #231a2ed9)}
+.face[data-look=comic] .slot[data-state=locked] .window canvas,.face[data-look=comic] .slot[data-state=soldout] .window canvas{filter:grayscale(.45);opacity:.86}
+.face[data-look=comic] .window::before{background:#231a2e2e;border-radius:50%}
+.face[data-look=comic] .only{background:#ffd75e;color:#5a2a00;border:1.5px solid #231a2e;box-shadow:0 2px 0 #231a2e}
+/* Glass: a clean hand-drawn highlight, two diagonal bands with one hard edge each (subtle), instead of the single streak. */
+.face[data-look=comic] .reflection{background:linear-gradient(112deg,transparent 0 30%,#ffffff2b 30%,#ffffff12 38%,transparent 38.4% 41.5%,#ffffff20 41.5%,#ffffff0d 44%,transparent 44.4%)}
+.face[data-look=comic] .glassSurface{border:0;background:none;box-shadow:inset 0 2px 0 #ffffff59,inset 2px 0 0 #ffffff26}
+.face[data-look=comic] .glassEdge{border:0;box-shadow:none}
+.face[data-look=comic]:not([data-depth]) .glass{background:linear-gradient(#fff1cf 0 62%,#f3d6a4 62%);border-color:#231a2e}
+.face[data-look=comic]:not([data-depth]) .glass::before{background:#d9b78d}.face[data-look=comic]:not([data-depth]) .glass::after{background:#f6dfb6}
+/* Display: a retro screen (dark green field, soft glow, scanlines) in an ink bezel; the messages and their colours are unchanged. */
+.face[data-look=comic] .led{background:radial-gradient(ellipse at 50% 50%,#17301f,#0f1f17 78%);border:3px solid #231a2e;border-radius:10px;box-shadow:inset 0 0 14px #7cf29a38,0 3px 0 #231a2e,0 0 12px #7cf29a47}
+.face[data-look=comic] .led::after{inset:0;border-radius:7px;background:repeating-linear-gradient(0deg,#00000024 0 1px,transparent 1px 3px)}
+.face[data-look=comic] .ledMsg{text-shadow:0 0 8px #7cf29aaa}
+.face[data-look=comic] .led[data-tone=warn]{box-shadow:inset 0 0 14px #ffcf5a38,0 3px 0 #231a2e,0 0 12px #ffcf5a47}.face[data-look=comic] .led[data-tone=warn] .ledMsg{text-shadow:0 0 8px #ffcf5aaa}
+/* Coin panel: a two-tone lavender metal plate, the counter as a little screen, a brass-ringed slot, a return cup. */
+.face[data-look=comic] .coinSlot{background:linear-gradient(#d9d6ea 0 62%,#aaa5cc 62%);border:3px solid #231a2e;border-radius:10px;box-shadow:0 3px 0 #231a2e}
+.face[data-look=comic] .coinCount{background:#0f1f17;color:#7cf29a;border:2px solid #231a2e;border-radius:5px;text-shadow:0 0 6px #7cf29a88}
+.face[data-look=comic] .mouth{background:#231a2e;box-shadow:0 0 0 3px #f6b72c,0 0 0 5px #231a2e}
+.face[data-look=comic] .coinSlot small{color:#231a2e}
+.face[data-look=comic]:not([data-narrow]):not([data-compact]) .coinSlot::after{content:'';position:absolute;right:7%;bottom:9%;width:20%;height:15%;border-radius:2px 2px 8px 8px;background:#231a2e;box-shadow:inset 0 3px 0 #6a6390}
+/* Tray: a dark bay in an ink frame; the flap reads as a flap (two-tone plate, ink edge, hinge pins, its own drop). */
+.face[data-look=comic] .tray{background:linear-gradient(#17121f 0 60%,#2a2238 60%);border:3px solid #231a2e;border-radius:10px;box-shadow:inset 0 0 0 3px #4a4266,0 3px 0 #231a2e}
+.face[data-look=comic] .tray:not(:disabled){box-shadow:inset 0 0 0 3px #4a4266,0 3px 0 #231a2e,0 0 0 3px #ffe27a,0 0 14px #ffe27acc}
+.face[data-look=comic] .trayFlap{left:6px;right:6px;top:4px;height:30%;background:linear-gradient(#b9b3d8 0 45%,#8d86b3 45%);border:2px solid #231a2e;border-radius:2px 2px 7px 7px;box-shadow:0 4px 0 #0009}
+.face[data-look=comic] .trayFlap::before,.face[data-look=comic] .trayFlap::after{content:'';position:absolute;top:3px;width:5px;height:5px;border-radius:50%;background:#231a2e}
+.face[data-look=comic] .trayFlap::before{left:6px}.face[data-look=comic] .trayFlap::after{right:6px}
+.face[data-look=comic] .trayHint{color:#b9b3d8}.face[data-look=comic] .tray:not(:disabled) .trayHint{color:#ffe27a}

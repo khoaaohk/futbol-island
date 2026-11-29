@@ -9,6 +9,10 @@ import {AGE_PROFILES} from '../town/townsfolkCast';
 import {createStuckWatch} from '../konbini/konbiniPath';
 import {frameCapSlot} from '../town/frameCap';
 import {tierSettings} from '../graphics/heatTier';
+import {installComicLook} from '../graphics/comicLook';
+import {comicRoomTime,comicRoomCanvasAntialias} from '../graphics/comicRoomLook';
+import {kitGeometry,printGeometry,paintShopPrint,SHOP_PRINT_W,SHOP_PRINT_H} from '../town/comicShopInterior';
+import {dressKitShop,shopPrintSpec,SHOP_COMIC_PAINT,SHOP_COMIC_RING_Y} from './shopComicDress';
 import {ROOM,DOOR,COUNTER,CLERK,CLERK_ZONE,PODIUMS,BENCH,PLANTS,SHOP_STATIONS,shopObstacles,shopBlocked,shopCollide,findShopPath,stationPois,clerkPoi,segPoint,
  NEAR_STATION,NEAR_NPC,WALL_SIGNS,type ShopPoi,type ShopStation} from './shopLayout';
 import type {NpcDefinition} from '../town/npcDialogues';
@@ -53,7 +57,7 @@ export {SHOP_STATIONS} from './shopLayout';
  * a studio or chat closing, a tap anywhere on the room's UI through poke()) wakes it and they resume.
  * setCovered (a studio, My kit or a chat) stops everything; dispose() frees every geometry, material, texture and the context.
  */
-export type ShopSceneState={sleeping:boolean;resting:boolean;frames:number;draws:number;covered:boolean;leaving:boolean;x:number;z:number;yaw:number;near:string|null;doorOpen:number;
+export type ShopSceneState={/** The comic look's dressing (null without `?look=comic`). */comic:{time:string;triangles:number;kits:number;placed:Record<string,number>}|null;sleeping:boolean;resting:boolean;frames:number;draws:number;covered:boolean;leaving:boolean;x:number;z:number;yaw:number;near:string|null;doorOpen:number;
  npcs:{id:string;name:string;x:number;z:number;mode:'hold'|'walk';clerk:boolean}[];poses:number;
  render:{calls:number;triangles:number;geometries:number;textures:number};pixelRatio:number;frameMs:number;
  /** Party (rooms Phase 4): remote-only frames, your emote, shoppers stepped out for friends, the friend layer (null: no party). */
@@ -89,12 +93,18 @@ const POSE_HZ=15,NEAR_POSE=4;
 
 export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks={}){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
+ const renderer=new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
  const pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
  renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
- const scene=new T.Scene();scene.background=new T.Color('#f4f2ed');
+ // The comic look (`?look=comic`, Nov 29 2026): this room has a PERSPECTIVE camera, so the island's own installer does all of it
+ // (banded light, tinted shade, tone curve, the ink pass); the dressing is lib/shop/shopComicDress.ts. Without the switch
+ // installComicLook returns false and nothing below changes: comic=false, Q is the shipped palette.
+ const comic=installComicLook(renderer),comicTime=comic?comicRoomTime():null,comicDress=comicTime?dressKitShop(comicTime):null,CL=comicDress?.light,CP=SHOP_COMIC_PAINT;
+ const Q=CL?{...P,floor:CP.seam,floorDark:CP.seam,joint:CP.seam,wall:CP.wall,wallLow:CP.wallLow,white:CP.fixture,wood:CP.wood,woodDark:CP.woodDark,glow:CP.glow,glowCool:CP.glowCool,graphite:CP.graphite}:P;
+ if(CL)renderer.toneMappingExposure=CL.exposure;
+ const scene=new T.Scene();scene.background=new T.Color(CL?CL.sky:'#f4f2ed');
  const camera=new T.PerspectiveCamera(40,1,.1,80);
- scene.add(new T.HemisphereLight('#ffffff','#ddd7cc',2.1));const sun=new T.DirectionalLight('#fff4e4',1.05);sun.position.set(-4,9,8);scene.add(sun);
+ scene.add(new T.HemisphereLight(CL?CL.upper:'#ffffff',CL?CL.lower:'#ddd7cc',CL?CL.hemi:2.1));const sun=new T.DirectionalLight(CL?CL.sun:'#fff4e4',CL?CL.direct:1.05);sun.position.set(-4,9,8);scene.add(sun);
 
  // ---- Builders -----------------------------------------------------------------------------------------------------------------
  const solid:T.BufferGeometry[]=[],glow:T.BufferGeometry[]=[],kit:T.BufferGeometry[]=[],print:T.BufferGeometry[]=[];
@@ -115,86 +125,86 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  const shine=(geo:T.BufferGeometry,hex:string,p:Place)=>{const g=paint(place(geo,p),hex);g.deleteAttribute('uv');g.deleteAttribute('normal');glow.push(g);return g;};
 
  // ---- Room shell: concrete floor (darker toward the walls), white walls (lighter toward the top), graphite base and caps.
- box(ROOM.halfW*2,.2,ROOM.front-ROOM.back,P.floor,{y:-.1,z:(ROOM.front+ROOM.back)/2});
- for(let x=-ROOM.halfW+2;x<ROOM.halfW;x+=2)box(.025,.012,ROOM.front-ROOM.back,P.joint,{x,y:.006,z:(ROOM.front+ROOM.back)/2});
- for(let z=ROOM.back+2;z<ROOM.front;z+=2)box(ROOM.halfW*2,.012,.025,P.joint,{y:.006,z});
+ box(ROOM.halfW*2,.2,ROOM.front-ROOM.back,Q.floor,{y:-.1,z:(ROOM.front+ROOM.back)/2});
+ for(let x=-ROOM.halfW+2;x<ROOM.halfW;x+=2)box(.025,.012,ROOM.front-ROOM.back,Q.joint,{x,y:.006,z:(ROOM.front+ROOM.back)/2});
+ for(let z=ROOM.back+2;z<ROOM.front;z+=2)box(ROOM.halfW*2,.012,.025,Q.joint,{y:.006,z});
  // Baked contact light: the floor darkens into the walls (soft gradients, no shadow maps).
- box(ROOM.halfW*2,.008,1.1,P.floor,{y:.004,z:ROOM.back+.55},P.floorDark,'z',[ROOM.back,ROOM.back+1.1]);
- box(1,.008,ROOM.front-ROOM.back-1.1,P.floor,{x:-ROOM.halfW+.5,y:.005,z:(ROOM.front+ROOM.back+1.1)/2},P.floorDark,'x',[-ROOM.halfW,-ROOM.halfW+1]);
- box(1,.008,ROOM.front-ROOM.back-1.1,P.floorDark,{x:ROOM.halfW-.5,y:.005,z:(ROOM.front+ROOM.back+1.1)/2},P.floor,'x',[ROOM.halfW-1,ROOM.halfW]);
- box(ROOM.halfW*2+.6,ROOM.h,.3,P.wall,{y:ROOM.h/2,z:ROOM.back-.15},P.wallLow);
- for(const sx of [-1,1]){box(.3,ROOM.h,ROOM.front-ROOM.back,P.wall,{x:sx*(ROOM.halfW+.15),y:ROOM.h/2,z:(ROOM.front+ROOM.back)/2},P.wallLow);
-  box(.34,.1,ROOM.front-ROOM.back+.3,P.graphite,{x:sx*(ROOM.halfW+.15),y:ROOM.h+.05,z:(ROOM.front+ROOM.back)/2});
-  box(.04,.14,ROOM.front-ROOM.back,P.graphite,{x:sx*(ROOM.halfW-.02),y:.07,z:(ROOM.front+ROOM.back)/2});}
- box(ROOM.halfW*2+.6,.1,.34,P.graphite,{y:ROOM.h+.05,z:ROOM.back-.15});
- box(ROOM.halfW*2,.14,.04,P.graphite,{y:.07,z:ROOM.back+.02});
+ box(ROOM.halfW*2,.008,1.1,Q.floor,{y:.004,z:ROOM.back+.55},Q.floorDark,'z',[ROOM.back,ROOM.back+1.1]);
+ box(1,.008,ROOM.front-ROOM.back-1.1,Q.floor,{x:-ROOM.halfW+.5,y:.005,z:(ROOM.front+ROOM.back+1.1)/2},Q.floorDark,'x',[-ROOM.halfW,-ROOM.halfW+1]);
+ box(1,.008,ROOM.front-ROOM.back-1.1,Q.floorDark,{x:ROOM.halfW-.5,y:.005,z:(ROOM.front+ROOM.back+1.1)/2},Q.floor,'x',[ROOM.halfW-1,ROOM.halfW]);
+ box(ROOM.halfW*2+.6,ROOM.h,.3,comic?CP.feature:Q.wall,{y:ROOM.h/2,z:ROOM.back-.15},comic?CP.featureLow:Q.wallLow);
+ for(const sx of [-1,1]){box(.3,ROOM.h,ROOM.front-ROOM.back,Q.wall,{x:sx*(ROOM.halfW+.15),y:ROOM.h/2,z:(ROOM.front+ROOM.back)/2},Q.wallLow);
+  box(.34,.1,ROOM.front-ROOM.back+.3,Q.graphite,{x:sx*(ROOM.halfW+.15),y:ROOM.h+.05,z:(ROOM.front+ROOM.back)/2});
+  box(.04,.14,ROOM.front-ROOM.back,Q.graphite,{x:sx*(ROOM.halfW-.02),y:.07,z:(ROOM.front+ROOM.back)/2});}
+ box(ROOM.halfW*2+.6,.1,.34,Q.graphite,{y:ROOM.h+.05,z:ROOM.back-.15});
+ box(ROOM.halfW*2,.14,.04,Q.graphite,{y:.07,z:ROOM.back+.02});
  // Back-wall divider between the jersey and boot walls: an orange LED blade, floor to top.
- shine(new T.BoxGeometry(.16,ROOM.h-.3,.05),P.accent,{x:0,y:(ROOM.h-.3)/2+.15,z:ROOM.back+.03});
+ shine(new T.BoxGeometry(.16,ROOM.h-.3,.05),Q.accent,{x:0,y:(ROOM.h-.3)/2+.15,z:ROOM.back+.03});
  // Shopfront (the room grew 1.5 m toward the street for it): a low white sill either side of the glass doors, graphite posts
  // and an entrance mat. The camera looks in over the sill, like the Museum's and the Konbini's fronts.
  const doorL=DOOR.x-DOOR.half-.05,doorR=DOOR.x+DOOR.half+.05;
- box(doorL+ROOM.halfW+.3,.5,.18,P.wall,{x:(doorL-ROOM.halfW-.3)/2,y:.25,z:ROOM.front+.05},P.wallLow);box(ROOM.halfW+.3-doorR,.5,.18,P.wall,{x:(doorR+ROOM.halfW+.3)/2,y:.25,z:ROOM.front+.05},P.wallLow);
- for(const px of [-ROOM.halfW-.15,doorL,doorR,ROOM.halfW+.15])box(.14,1.1,.16,P.graphite,{x:px,y:.55,z:ROOM.front+.05});
- shine(new T.BoxGeometry(doorL+ROOM.halfW,.03,.04),P.accent,{x:(doorL-ROOM.halfW)/2,y:.47,z:ROOM.front+.15});shine(new T.BoxGeometry(ROOM.halfW-doorR,.03,.04),P.accent,{x:(doorR+ROOM.halfW)/2,y:.47,z:ROOM.front+.15});
- box(3.2,.02,1.2,'#8a8f94',{x:0,y:.01,z:ROOM.front-.8});box(2.6,.012,.36,P.joint,{x:0,y:.016,z:ROOM.front+.05});
+ box(doorL+ROOM.halfW+.3,.5,.18,Q.wall,{x:(doorL-ROOM.halfW-.3)/2,y:.25,z:ROOM.front+.05},Q.wallLow);box(ROOM.halfW+.3-doorR,.5,.18,Q.wall,{x:(doorR+ROOM.halfW+.3)/2,y:.25,z:ROOM.front+.05},Q.wallLow);
+ for(const px of [-ROOM.halfW-.15,doorL,doorR,ROOM.halfW+.15])box(.14,1.1,.16,Q.graphite,{x:px,y:.55,z:ROOM.front+.05});
+ shine(new T.BoxGeometry(doorL+ROOM.halfW,.03,.04),Q.accent,{x:(doorL-ROOM.halfW)/2,y:.47,z:ROOM.front+.15});shine(new T.BoxGeometry(ROOM.halfW-doorR,.03,.04),Q.accent,{x:(doorR+ROOM.halfW)/2,y:.47,z:ROOM.front+.15});
+ if(!comic)box(3.2,.02,1.2,'#8a8f94',{x:0,y:.01,z:ROOM.front-.8});box(2.6,.012,.36,Q.joint,{x:0,y:.016,z:ROOM.front+.05});
 
  // ---- Jersey studio: six backlit niches (3 × 2) on the back wall's west half, each with a hanging jersey.
  const nicheW=2,nicheH=1.5,cols=[-6.3,-4,-1.7],rows=[1.45,3.15];
  let k=0;
  for(const y of rows)for(const x of cols){
-  shine(new T.PlaneGeometry(nicheW-.12,nicheH-.12),P.glow,{x,y,z:ROOM.back+.02});
-  for(const [w,h,dx,dy] of [[nicheW,.1,0,nicheH/2],[nicheW,.1,0,-nicheH/2],[.1,nicheH,-nicheW/2,0],[.1,nicheH,nicheW/2,0]] as const)box(w,h,.3,P.white,{x:x+dx,y:y+dy,z:ROOM.back+.15});
-  shine(new T.BoxGeometry(nicheW-.2,.03,.04),P.accent,{x,y:y-nicheH/2+.07,z:ROOM.back+.29});
+  shine(new T.PlaneGeometry(nicheW-.12,nicheH-.12),Q.glow,{x,y,z:ROOM.back+.02});
+  for(const [w,h,dx,dy] of [[nicheW,.1,0,nicheH/2],[nicheW,.1,0,-nicheH/2],[.1,nicheH,-nicheW/2,0],[.1,nicheH,nicheW/2,0]] as const)box(w,h,.3,Q.white,{x:x+dx,y:y+dy,z:ROOM.back+.15});
+  shine(new T.BoxGeometry(nicheW-.2,.03,.04),Q.accent,{x,y:y-nicheH/2+.07,z:ROOM.back+.29});
   jersey(x,y+.02,ROOM.back+.16,.76,k++);
   box(.03,.2,.03,'#b9bcbe',{x,y:y+.73,z:ROOM.back+.16});
  }
  // ---- Boot studio: a lightbox wall on the east half with four floating shelves of boots.
- shine(new T.PlaneGeometry(7,3.3),P.glowCool,{x:3.95,y:2.12,z:ROOM.back+.02});
- for(const [w,h,dx,dy] of [[7.2,.1,0,1.7],[7.2,.1,0,-1.7],[.1,3.5,-3.55,0],[.1,3.5,3.55,0]] as const)box(w,h,.25,P.white,{x:3.95+dx,y:2.12+dy,z:ROOM.back+.12});
+ shine(new T.PlaneGeometry(7,3.3),Q.glowCool,{x:3.95,y:2.12,z:ROOM.back+.02});
+ for(const [w,h,dx,dy] of [[7.2,.1,0,1.7],[7.2,.1,0,-1.7],[.1,3.5,-3.55,0],[.1,3.5,3.55,0]] as const)box(w,h,.25,Q.white,{x:3.95+dx,y:2.12+dy,z:ROOM.back+.12});
  [.82,1.57,2.32,3.07].forEach((y,shelf)=>{
-  box(6.5,.06,.5,P.white,{x:3.95,y,z:ROOM.back+.3});
-  shine(new T.BoxGeometry(6.3,.02,.04),P.accent,{x:3.95,y:y-.04,z:ROOM.back+.53});
+  box(6.5,.06,.5,Q.white,{x:3.95,y,z:ROOM.back+.3});
+  shine(new T.BoxGeometry(6.3,.02,.04),Q.accent,{x:3.95,y:y-.04,z:ROOM.back+.53});
   for(let i=0;i<4;i++)boot(1.5+i*1.62,y+.03,ROOM.back+.3,.78,.35,BOOTS[shelf*4+i]);
  });
  // ---- Ball studio: fifteen cubbies (5 × 3) on the east wall, each backlit with one ball.
  const cubbyZ=[-5.6,-4.3,-3,-1.7,-.4],cubbyY=[1.05,2.05,3.05];let b=0;
  for(const y of cubbyY)for(const z of cubbyZ){
-  shine(new T.PlaneGeometry(1.08,.82),P.glow,{x:ROOM.halfW-.02,y,z,ry:-Math.PI/2});
-  box(.5,.06,1.2,P.white,{x:ROOM.halfW-.25,y:y-.44,z});
-  for(const dz of [-.6,.6])box(.5,.94,.06,P.white,{x:ROOM.halfW-.25,y,z:z+dz});
+  shine(new T.PlaneGeometry(1.08,.82),Q.glow,{x:ROOM.halfW-.02,y,z,ry:-Math.PI/2});
+  box(.5,.06,1.2,Q.white,{x:ROOM.halfW-.25,y:y-.44,z});
+  for(const dz of [-.6,.6])box(.5,.94,.06,Q.white,{x:ROOM.halfW-.25,y,z:z+dz});
   ball(ROOM.halfW-.42,y-.11,z,.29,BALLS[b++]);
  }
- box(.5,.06,6.6,P.white,{x:ROOM.halfW-.25,y:cubbyY[2]+.47,z:-3});
- shine(new T.BoxGeometry(.04,.02,6.4),P.accent,{x:ROOM.halfW-.5,y:cubbyY[0]-.49,z:-3});
+ box(.5,.06,6.6,Q.white,{x:ROOM.halfW-.25,y:cubbyY[2]+.47,z:-3});
+ shine(new T.BoxGeometry(.04,.02,6.4),Q.accent,{x:ROOM.halfW-.5,y:cubbyY[0]-.49,z:-3});
  // ---- West wall: folded-shirt shelves (colour stacks) under the big KIT SHOP wordmark.
- [.85,1.55,2.25].forEach((y,row)=>{box(.42,.05,5.4,P.white,{x:-ROOM.halfW+.21,y,z:-3.4});
-  shine(new T.BoxGeometry(.03,.02,5.2),P.accent,{x:-ROOM.halfW+.42,y:y-.035,z:-3.4});
+ [.85,1.55,2.25].forEach((y,row)=>{box(.42,.05,5.4,Q.white,{x:-ROOM.halfW+.21,y,z:-3.4});
+  shine(new T.BoxGeometry(.03,.02,5.2),Q.accent,{x:-ROOM.halfW+.42,y:y-.035,z:-3.4});
   for(let i=0;i<6;i++){const kitc=KITS[(i+row*3)%KITS.length];for(let s=0;s<3;s++)box(.36,.07,.62,s===1?kitc[1]:kitc[0],{x:-ROOM.halfW+.22,y:y+.06+s*.075,z:-5.6+i*.88});}
  });
  // ---- Central island counter: white body, pale wood top, LED under the lip, folded stacks, a ball stand and the till. The clerk
  // stands behind it in a closed corner: two low side panels and a back cabinet with boot boxes (one collision box, shopLayout.ts).
  const cz=COUNTER.z;
- box(COUNTER.w,.9,COUNTER.d,P.white,{x:COUNTER.x,y:.45,z:cz},P.wallLow);
- box(COUNTER.w+.2,.08,COUNTER.d+.2,P.wood,{x:COUNTER.x,y:.94,z:cz});
- shine(new T.BoxGeometry(COUNTER.w-.1,.03,.04),P.accent,{x:COUNTER.x,y:.86,z:cz+COUNTER.d/2+.09});
+ box(COUNTER.w,.9,COUNTER.d,Q.white,{x:COUNTER.x,y:.45,z:cz},Q.wallLow);
+ box(COUNTER.w+.2,.08,COUNTER.d+.2,Q.wood,{x:COUNTER.x,y:.94,z:cz});
+ shine(new T.BoxGeometry(COUNTER.w-.1,.03,.04),Q.accent,{x:COUNTER.x,y:.86,z:cz+COUNTER.d/2+.09});
  for(const [i,dx] of [[0,-1.3],[1,-.65],[4,.95]] as const)for(let s=0;s<4;s++)box(.5,.06,.4,s%2?KITS[i][1]:KITS[i][0],{x:dx,y:1.01+s*.065,z:cz-.05});
- lit(new T.CylinderGeometry(.12,.16,.16,16),P.graphite,{x:.15,y:1.06,z:cz-.05});ball(.15,1.36,cz-.05,.21,BALLS[0]);
- box(.5,.34,.04,P.screen,{x:1.6,y:1.16,z:cz-.35,rx:-.25});
- for(const sx of [-1,1])box(.1,1,cz-COUNTER.d/2-CLERK_ZONE.minZ,P.white,{x:sx*(CLERK_ZONE.maxX-.05),y:.5,z:(CLERK_ZONE.minZ+cz-COUNTER.d/2)/2},P.wallLow);
- box(CLERK_ZONE.maxX-CLERK_ZONE.minX,1.15,.32,P.white,{x:0,y:.575,z:CLERK_ZONE.minZ+.16},P.wallLow);box(CLERK_ZONE.maxX-CLERK_ZONE.minX+.06,.05,.38,P.wood,{x:0,y:1.175,z:CLERK_ZONE.minZ+.16});
- for(let i=0;i<6;i++){const bx=-1.6+i*.64,hgt=.2;box(.5,hgt,.3,i%2?P.graphite:P.accent,{x:bx,y:1.2+hgt/2,z:CLERK_ZONE.minZ+.16});box(.52,.03,.32,P.white,{x:bx,y:1.2+hgt+.015,z:CLERK_ZONE.minZ+.16});
-  if(i%3===1){box(.5,hgt,.3,P.navy,{x:bx,y:1.4+hgt/2+.03,z:CLERK_ZONE.minZ+.16});}}
+ lit(new T.CylinderGeometry(.12,.16,.16,16),Q.graphite,{x:.15,y:1.06,z:cz-.05});ball(.15,1.36,cz-.05,.21,BALLS[0]);
+ box(.5,.34,.04,Q.screen,{x:1.6,y:1.16,z:cz-.35,rx:-.25});
+ for(const sx of [-1,1])box(.1,1,cz-COUNTER.d/2-CLERK_ZONE.minZ,Q.white,{x:sx*(CLERK_ZONE.maxX-.05),y:.5,z:(CLERK_ZONE.minZ+cz-COUNTER.d/2)/2},Q.wallLow);
+ box(CLERK_ZONE.maxX-CLERK_ZONE.minX,1.15,.32,Q.white,{x:0,y:.575,z:CLERK_ZONE.minZ+.16},Q.wallLow);box(CLERK_ZONE.maxX-CLERK_ZONE.minX+.06,.05,.38,Q.wood,{x:0,y:1.175,z:CLERK_ZONE.minZ+.16});
+ for(let i=0;i<6;i++){const bx=-1.6+i*.64,hgt=.2;box(.5,hgt,.3,i%2?Q.graphite:Q.accent,{x:bx,y:1.2+hgt/2,z:CLERK_ZONE.minZ+.16});box(.52,.03,.32,Q.white,{x:bx,y:1.2+hgt+.015,z:CLERK_ZONE.minZ+.16});
+  if(i%3===1){box(.5,hgt,.3,Q.navy,{x:bx,y:1.4+hgt/2+.03,z:CLERK_ZONE.minZ+.16});}}
  // ---- A low try-on bench and two tall plants by the entrance.
- box(BENCH.w-.1,.42,BENCH.d-.08,P.white,{x:BENCH.x,y:.21,z:BENCH.z},P.wallLow);box(BENCH.w,.06,BENCH.d,P.wood,{x:BENCH.x,y:.45,z:BENCH.z});
- for(const [px,pz] of PLANTS){lit(new T.CylinderGeometry(.34,.28,.7,16),P.graphite,{x:px,y:.35,z:pz});
+ if(!comic){box(BENCH.w-.1,.42,BENCH.d-.08,Q.white,{x:BENCH.x,y:.21,z:BENCH.z},Q.wallLow);box(BENCH.w,.06,BENCH.d,Q.wood,{x:BENCH.x,y:.45,z:BENCH.z});}
+ if(!comic)for(const [px,pz] of PLANTS){lit(new T.CylinderGeometry(.34,.28,.7,16),Q.graphite,{x:px,y:.35,z:pz});
   for(const [dx,dy,dz,r] of [[0,1.15,0,.48],[.18,1.55,.1,.36],[-.16,1.45,-.12,.34]] as const)lit(new T.IcosahedronGeometry(r,1),'#5f8d5a',{x:px+dx,y:dy,z:pz+dz});}
  // ---- Station podiums: white plinths with a tilted screen and an orange floor ring.
  /** Each podium turns to face the shop's front (where you come in). */
  const podiumFrame=(s:ShopStation)=>{const p=PODIUMS[s];return new T.Matrix4().compose(new T.Vector3(p.x,0,p.z),new T.Quaternion().setFromEuler(new T.Euler(0,Math.atan2(-p.x,11-p.z),0)),new T.Vector3(1,1,1));};
  for(const s of SHOP_STATIONS){const p=PODIUMS[s],parent=podiumFrame(s);
-  box(.9,1,.7,P.white,{y:.5,parent},P.wallLow);
-  box(.84,.05,.56,P.graphite,{y:1.03,rx:.35,parent});
-  shine(new T.RingGeometry(.95,1.05,48),P.accent,{x:p.x,y:.012,z:p.z,rx:-Math.PI/2});
+  box(.9,1,.7,Q.white,{y:.5,parent},Q.wallLow);
+  box(.84,.05,.56,Q.graphite,{y:1.03,rx:.35,parent});
+  if(!comic)shine(new T.RingGeometry(.95,1.05,48),Q.accent,{x:p.x,y:.012,z:p.z,rx:-Math.PI/2});
  }
 
  // ---- Jersey + boot + ball parts (called above).
@@ -211,7 +221,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   lit(new T.BoxGeometry(1.04,.07,.36),sole,{y:.035,parent});
   for(const sx of [-.38,-.22,.14,.3])for(const sz of [-.11,.11])lit(new T.BoxGeometry(.06,.06,.06),sole,{x:sx,y:-.02,z:sz,parent});
   lit(new T.BoxGeometry(.5,.06,.38),accent,{x:.02,y:.2,rz:.32,parent});
-  for(const lx of [-.06,.06,.18])lit(new T.BoxGeometry(.04,.025,.2),P.white,{x:lx,y:.36-lx*.55,parent});
+  for(const lx of [-.06,.06,.18])lit(new T.BoxGeometry(.04,.025,.2),Q.white,{x:lx,y:.36-lx*.55,parent});
  }
  function ball(x:number,y:number,z:number,r:number,[base,patch]:[string,string]){
   lit(new T.IcosahedronGeometry(r,2),base,{x,y,z});
@@ -239,12 +249,14 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  for(const s of SHOP_STATIONS)sign(SIGN[`${s}Screen` as const],.74,{y:1.03+.03*.94,z:.03*.34,rx:-Math.PI/2+.35,parent:podiumFrame(s)});
  sign(SIGN.till,.44,{x:1.6,y:1.165,z:COUNTER.z-.325,rx:-.25});
  // Island stamp book (Nov 24 2026): Femi's ink pad and the Kit Shop's rubber stamp by the till (the stamp's own blue ink).
- {const sz=cz+.3;box(.17,.03,.12,P.graphite,{x:1.25,y:.995,z:sz});box(.135,.008,.09,'#2d6fa8',{x:1.25,y:1.013,z:sz});
-  box(.09,.016,.09,'#2d6fa8',{x:1.02,y:.988,z:sz});box(.1,.05,.1,P.graphite,{x:1.02,y:1.021,z:sz});box(.035,.075,.035,P.wood,{x:1.02,y:1.08,z:sz});box(.065,.04,.065,P.accent,{x:1.02,y:1.135,z:sz});}
+ {const sz=cz+.3;box(.17,.03,.12,Q.graphite,{x:1.25,y:.995,z:sz});box(.135,.008,.09,'#2d6fa8',{x:1.25,y:1.013,z:sz});
+  box(.09,.016,.09,'#2d6fa8',{x:1.02,y:.988,z:sz});box(.1,.05,.1,Q.graphite,{x:1.02,y:1.021,z:sz});box(.035,.075,.035,Q.wood,{x:1.02,y:1.08,z:sz});box(.065,.04,.065,Q.accent,{x:1.02,y:1.135,z:sz});}
 
  // ---- The boot a shopper holds up: one small boot from the same builder, its own (hidden until held) mesh.
  const propFrom=solid.length;boot(0,0,0,.42,0,BOOTS[3]);const propParts=solid.splice(propFrom);
 
+ // Comic dressing: its lit props join the solid mesh and its lamps the glow mesh (no new draw for either).
+ if(comicDress){const d=comicDress.dress;if(d.body)solid.push(kitGeometry(d.body));if(d.glow){const gg=kitGeometry(d.glow);gg.deleteAttribute('normal');glow.push(gg);}}
  // ---- Merge into the four room draws.
  const solidMat=new T.MeshLambertMaterial({vertexColors:true});
  const kitMat=new T.MeshLambertMaterial({map:kitTex});
@@ -255,11 +267,17 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   const g=mergeGeometries(list as T.BufferGeometry[]);list.forEach(x=>x.dispose());if(!g)continue;g.computeBoundingSphere();
   const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;scene.add(mesh);merged.push(mesh);
  }
+ // Comic dressing, the rest: its prints (one 512 px atlas) and its additive light pools: two draws, nothing animates.
+ const dressOwned:{geo:T.BufferGeometry[];mat:T.Material[];tex:T.Texture[]}={geo:[],mat:[],tex:[]};
+ if(comicDress){const d=comicDress.dress,add=(g:T.BufferGeometry,mat:T.Material,name:string,order=0)=>{const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;mesh.renderOrder=order;scene.add(mesh);dressOwned.geo.push(g);dressOwned.mat.push(mat);};
+  const pg=printGeometry(d.prints,SHOP_PRINT_W,SHOP_PRINT_H);
+  if(pg){const tex=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),shopPrintSpec(SHOP_CLERK.def.name)));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;dressOwned.tex.push(tex);add(pg,new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}),'shop-dress-print');}
+  if(d.pool)add(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'shop-dress-pools',1);}
  const propGeo=mergeGeometries(propParts)!;propParts.forEach(g=>g.dispose());propGeo.center();
  const heldBoot=new T.Mesh(propGeo,solidMat);heldBoot.name='shop-held-boot';heldBoot.visible=false;scene.add(heldBoot);
  // Station ring: one small extra mesh under the podium you are standing at.
  const ringMat=new T.MeshBasicMaterial({color:'#ffffff',toneMapped:false});
- const stationRing=new T.Mesh(new T.RingGeometry(1.08,1.2,48),ringMat);stationRing.rotation.x=-Math.PI/2;stationRing.position.y=.015;stationRing.visible=false;stationRing.name='shop-station-ring';scene.add(stationRing);
+ const stationRing=new T.Mesh(new T.RingGeometry(1.08,1.2,48),ringMat);stationRing.rotation.x=-Math.PI/2;stationRing.position.y=comic?SHOP_COMIC_RING_Y+.004:.015;stationRing.visible=false;stationRing.name='shop-station-ring';scene.add(stationRing);
  // Glass doors: one 2-instance mesh that slides open as you come and go (the Museum's doors).
  const glassMat=new T.MeshBasicMaterial({color:'#dff1f5',transparent:true,opacity:.3,depthWrite:false});
  const doorGeo=new T.BoxGeometry(DOOR.half-.04,2.2,.05),doors=new T.InstancedMesh(doorGeo,glassMat,2);doors.frustumCulled=false;doors.renderOrder=2;doors.name='shop-doors';scene.add(doors);
@@ -284,7 +302,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  const clock=()=>performance.now()/1000,born=clock();
  function makeActor(def:NpcDefinition,top:string,top2:string,age:'kid'|'teen'|'adult'|'elder',spots:ShopSpot[],clerk:boolean,i:number):Actor{
   const rig=createPlayer(def.id,'neutral',true,true);rig.setProfile(age==='adult'?profileFor('npc',37+i):AGE_PROFILES[age]);
-  const d=npcDress(def);if(clerk){d.look.headwear='cap';d.look.headwearColor=P.accent;d.look.headwearColor2=P.navy;}rig.setBeanLook(d.look,{...d.outfit,shirt:top,shirt2:top2});
+  const d=npcDress(def);if(clerk){d.look.headwear='cap';d.look.headwearColor=Q.accent;d.look.headwearColor2=Q.navy;}rig.setBeanLook(d.look,{...d.outfit,shirt:top,shirt2:top2});
   rig.root.name=`shop-npc-${def.id}`;scene.add(rig.root);
   const s=spots[0],a:Actor={id:def.id,name:def.name,rig,clerk,spots,spot:0,x:s.x,z:s.z,facing:s.yaw,mode:'hold',holdUntil:clerk?Infinity:born+5+i*4+rand()*2,speed:age==='kid'?.95:age==='elder'?.7:.85,
    motion:{travelMode:'walk',facing:s.yaw,lookX:s.look.x,lookY:s.look.y,lookZ:s.look.z,ready:clerk?.15:0},settle:0,wave:0,nearYou:false,elapsed:0,bucket:-1,slot:(i*.618034)%1/POSE_HZ,leader:null,follower:null,
@@ -306,7 +324,8 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  const pois=():ShopPoi[]=>[...stations,clerkPoiValue,...shoppers.filter(a=>!a.away).map(a=>a.poi!)];
 
  // ---- State ------------------------------------------------------------------------------------------------------------------
- const obstacles=shopObstacles(),blocked=(px:number,pz:number)=>shopBlocked(px,pz,obstacles);
+ const obstacles=shopObstacles();if(comicDress)for(const o of comicDress.obstacles)obstacles.push(o);
+ const blocked=(px:number,pz:number)=>shopBlocked(px,pz,obstacles);
  let x:number=DOOR.x,z=ROOM.front+.4,vx=0,vz=0,yaw=Math.PI,time=0,frame=0,last=0,slot=0,disposed=false,covered=false,leaving=false,settle=1,draws=0,frames=0,poses=0;
  let firstFrameSent=false,npcOnly=false,npcTimer:ReturnType<typeof setTimeout>|undefined;const stuck=createStuckWatch(.5);
  // Party: remote-only frames (counted for the heat checks), the local emote (lazy bubble), the shoppers stepped out for friends.
@@ -490,7 +509,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   emote:(kind:number)=>{void playEmote(kind,null);},
   threeScene:scene,
   debugPlace(px:number,pz:number,a=yaw){if(leaving)return;poke();x=px;z=pz;yaw=a;vx=vz=0;target=null;route=[];arrivePoi=null;settle=.5;wake();},
-  get state():ShopSceneState{return {sleeping:frame===0,resting:resting(),frames,draws,covered,leaving,x,z,yaw,near:near?.id??null,doorOpen,poses,
+  get state():ShopSceneState{return {comic:comicDress?{time:comicTime!,triangles:comicDress.dress.triangles,kits:comicDress.dress.kits,placed:comicDress.placed}:null,sleeping:frame===0,resting:resting(),frames,draws,covered,leaving,x,z,yaw,near:near?.id??null,doorOpen,poses,
    npcs:actors.filter(a=>!a.away).map(a=>({id:a.id,name:a.name,x:a.x,z:a.z,mode:a.mode,clerk:a.clerk})),
    remoteOnly,remoteFrames,emote:emote?.kind??-1,shoppersOut:friendSlots,
    party:shopRoomHooks.attached?{shown:shopRoomHooks.shown,meRing:shopRoomHooks.meRing,friends:shopRoomHooks.debugFriends()}:null,
@@ -498,7 +517,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   dispose(){disposed=true;cancelAnimationFrame(frame);frame=0;clearTimeout(npcTimer);observer.disconnect();shopRoomHooks.unregister(hookSource);bubbles?.dispose();bubbles=null;
    window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);
    pack?.dispose();player.dispose();for(const a of actors)a.rig.dispose();
-   for(const mesh of merged)mesh.geometry.dispose();stationRing.geometry.dispose();propGeo.dispose();doorGeo.dispose();shadowGeo.dispose();
+   for(const mesh of merged)mesh.geometry.dispose();for(const g of dressOwned.geo)g.dispose();for(const mt of dressOwned.mat)mt.dispose();for(const t of dressOwned.tex)t.dispose();stationRing.geometry.dispose();propGeo.dispose();doorGeo.dispose();shadowGeo.dispose();
    for(const mat of [solidMat,kitMat,glowMat,printMat,ringMat,glassMat,shadowMat])mat.dispose();kitTex.dispose();signTex.dispose();
    renderer.dispose();renderer.forceContextLoss();},
  };
