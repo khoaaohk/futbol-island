@@ -12,7 +12,7 @@
  *    rail), EXIT portals at the back stairs, toe boards + mid rails + fan banners on the concourse rail, the NORTH BANK board, the
  *    stand-end name panels, ad-board caps and stays (the faces are the sponsors': untouched), dugout seats and HOME / AWAY fascias,
  *    the players' tunnel, floodlight mast plinths / ladder hoops / platforms / lamp grids, and the big screen's FRAME (cheeks, cap,
- *    the ISLAND VISION header, speaker stacks, a catwalk and bracing; nothing over either face).
+ *    speaker stacks, a catwalk with the ISLAND VISION name plate and bracing; nothing over either face).
  *  - roof trusses: boxes the roof mesh takes itself (stadiumWorld.ts), so they fade with the roof.
  * Heat: everything joins the stadium's own two paint batches (0 draws, 0 materials, 0 textures); the lettering is painted quads from
  * a 5 x 5 block font, not an atlas. Small dressing does not cast. Nothing animates.
@@ -33,7 +33,7 @@ export function stadiumComicOn():boolean{if(!comicOn())return false;if(flag===nu
 
 /** One main colour + one accent; neutral concrete and steel. */
 export const BOWL_PAINT={teal:'#2f6b63',tealL:'#3b7a70',tealD:'#27594f',deep:'#244d49',gold:'#d9bd5c',goldD:'#b59a55',cream:'#efe6cf',steel:'#cfc9b8',steelD:'#9aa29c',iron:'#3f4650',ink:'#2c2433',concrete:'#cdbf9f',
- away:'#c9705c',awayL:'#e3a48c',navy:'#34506b'} as const;
+ seat:'#4f9186',seatL:'#5fa093',seatD:'#43857b',away:'#c9705c',awayL:'#e3a48c',navy:'#34506b'} as const;
 const C=BOWL_PAINT,B=STADIUM_BASE,CONC=CONCOURSE_W-B,PY=STADIUM_PITCH_Y;
 /** Our own names for the four stands, the blocks (one letter per stair aisle, round the bowl) and the fans' banners. */
 export const STAND_NAMES:Record<StandId,string>={west:'TIDE STAND',east:'GATE STAND',north:'NORTH BANK',south:'SCREEN END'};
@@ -70,7 +70,7 @@ export function seatColour(s:StandDef,row:number,a:number,k:number):string{
   const c=Math.floor((u-w.at)/w.px+cols.length/2);if(c>=0&&c<cols.length&&cols[c]>>g&1)return C.cream;}
  if(s.id==='south'){if(row===ROWS-1)return C.cream;if(((Math.floor(a/1.8)+row)%6+6)%6===0)return C.gold;}
  if(s.id==='north'&&row===ROWS-1)return C.gold;
- return [C.teal,C.tealL,C.tealD][(k+(s.axis==='x'?0:1))%3];
+ return [C.seat,C.seatL,C.seatD][(k+(s.axis==='x'?0:1))%3];
 }
 /** Runs of equally painted seats along a span of a row: [first seat, last seat, paint]. */
 export function seatRuns(s:StandDef,row:number,a0:number,a1:number,k:number){const {n,start}=spanSeats(a0,a1),runs:[number,number,string][]=[];
@@ -93,14 +93,17 @@ const both=(P:PaintSoup,a:V3,b:V3,c:V3,d:V3,col:string)=>{P.quad(a,b,c,d,col);P.
 export function comicSeatKit():Kit{const P=new PaintSoup();
  for(const s of STANDS){const spans=standSpans(s).seats,[tx,tz]=alongDir(s);
   // A box section along the stand between depths d0..d1 and alongs a0..a1: top, pitch face and back face (ends: `caps`).
-  const section=(d0:number,d1:number,a0:number,a1:number,y0:number,y1:number,col:string,caps:number)=>{const p=(d:number,a:number,y:number):V3=>{const [x,z]=at(s,d,a);return [x,y,z];},[cx,cz]=at(s,(d0+d1)/2,(a0+a1)/2),c=[cx,(y0+y1)/2,cz];
-   P.quad(p(d0,a0,y1),p(d0,a1,y1),p(d1,a1,y1),p(d1,a0,y1),col,[cx,y1-50,cz]);P.quad(p(d0,a0,y0),p(d0,a1,y0),p(d0,a1,y1),p(d0,a0,y1),col,c);P.quad(p(d1,a0,y0),p(d1,a1,y0),p(d1,a1,y1),p(d1,a0,y1),col,c);
+  const section=(d0:number,d1:number,a0:number,a1:number,y0:number,y1:number,col:string,caps:number,faces=7)=>{const p=(d:number,a:number,y:number):V3=>{const [x,z]=at(s,d,a);return [x,y,z];},[cx,cz]=at(s,(d0+d1)/2,(a0+a1)/2),c=[cx,(y0+y1)/2,cz];
+   if(faces&1)P.quad(p(d0,a0,y1),p(d0,a1,y1),p(d1,a1,y1),p(d1,a0,y1),col,[cx,y1-50,cz]);if(faces&2)P.quad(p(d0,a0,y0),p(d0,a1,y0),p(d0,a1,y1),p(d0,a0,y1),col,c);if(faces&4)P.quad(p(d1,a0,y0),p(d1,a1,y0),p(d1,a1,y1),p(d1,a0,y1),col,c);
    for(const [bit,a] of [[1,a0],[2,a1]] as const)if(caps&bit)P.quad(p(d0,a,y0),p(d1,a,y0),p(d1,a,y1),p(d0,a,y1),col,c);};
   void tx;void tz;
   for(let i=0;i<ROWS;i++){const d0=s.inner+i*ROW_DEPTH,h=RISE*(i+1);
    spans.forEach(([a0,a1],k)=>{const {n,start,runs}=seatRuns(s,i,a0,a1,k);
     for(const [f,l,c] of runs){const r0=f===0?a0+.05:start+(f-.5)*SEAT_PITCH,r1=l===n-1?a1-.05:start+(l+.5)*SEAT_PITCH,caps=(f===0?1:0)|(l===n-1?2:0),dark=shade(c,.78);
-     section(d0+SEAT_DEPTH-.25,d0+SEAT_DEPTH+.25,r0,r1,h,h+SEAT_TOP,c,caps);section(d0+SEAT_DEPTH+.2,d0+SEAT_DEPTH+.3,r0,r1,h+SEAT_TOP,h+.92,dark,caps);}
+     // Per run: what the pitch sees (the pad's top and front, the back strip's front). The strip's top and back are one piece per block
+     // (below), and the pad's back is left out (the next row's riser stands 10 cm behind it).
+     section(d0+SEAT_DEPTH-.25,d0+SEAT_DEPTH+.25,r0,r1,h,h+SEAT_TOP,c,caps,3);section(d0+SEAT_DEPTH+.2,d0+SEAT_DEPTH+.3,r0,r1,h+SEAT_TOP,h+.92,dark,caps,2);}
+    section(d0+SEAT_DEPTH+.2,d0+SEAT_DEPTH+.3,a0+.05,a1-.05,h+SEAT_TOP,h+.92,shade([C.seat,C.seatL,C.seatD][(k+(s.axis==='x'?0:1))%3],.78),0,5);
     // One back top per seat (pitch-facing), a tone per seat.
     const d=d0+SEAT_DEPTH+.196,hw=(SEAT_PITCH-.12)/2,[ix,iz]=at(s,d+1,0),[ox,oz]=at(s,d,0);
     for(let q=0;q<n;q++){const sa=start+q*SEAT_PITCH,c=shade(seatColour(s,i,sa,k),.74+.1*hash(i,sa,k)),[lx,lz]=at(s,d,sa-hw),[rx,rz]=at(s,d,sa+hw);
@@ -129,8 +132,8 @@ export function dressStadiumBowl():BowlDress{const P=new PaintSoup(),placed:Reco
     const [x,z]=at(s,d0+ROW_DEPTH*.76,c+rd*-.62);floorText(P,String(i+1),x,h+.013,z,ox,oz,.062,C.deep);count('rowNumber');}
    {const [x,z]=at(s,rowsEnd+1.25,c);floorText(P,letter,x,CONC+.013,z,ox,oz,.2,C.goldD);const p=(dd:number,a:number):V3=>{const [qx,qz]=at(s,dd,a);return [qx,CONC+.012,qz];};
     P.up(p(rowsEnd+.5,c-.7),p(rowsEnd+.5,c+.7),p(rowsEnd+.58,c+.7),p(rowsEnd+.58,c-.7),C.goldD);count('blockFloor');}
-   // The block's sign on a post at the back rail, facing the pitch.
-   {const d=back-.1;post(d,c,.05,CONC,CONC+2.05,C.iron);bar(d,c-.5,c+.5,.05,CONC+2.05,CONC+2.85,C.deep,C.gold);const [x,z]=at(s,d-.056,c);wallText(P,letter,x,CONC+2.45,z,-ox,-oz,.1,C.cream);count('blockSign');}
+   // The block's sign on a post at the back rail, facing the pitch (not under the big screen: nothing stands in front of it).
+   if(!(s.id==='south'&&Math.abs(c)<SCREEN_FRAME.w/2)){const d=back-.1;post(d,c,.05,CONC,CONC+2.05,C.iron);bar(d,c-.5,c+.5,.05,CONC+2.05,CONC+2.85,C.deep,C.gold);const [x,z]=at(s,d-.056,c);wallText(P,letter,x,CONC+2.45,z,-ox,-oz,.1,C.cream);count('blockSign');}
   }
   // EXIT portals over the back stairs' openings.
   for(const c of s.stairs){const d=back-.09,hw=STAIR_WIDTH/2+.1;for(const e of [-1,1])post(d,c+e*hw,.07,CONC,CONC+2.6,C.iron);
@@ -138,7 +141,7 @@ export function dressStadiumBowl():BowlDress{const P=new PaintSoup(),placed:Reco
   // The concourse's back rail: a toe board and a mid rail on every run, the fans' banners hung on the long ones.
   for(const [p0,p1] of pieces){let from=p0;const cuts=[...s.stairs.filter(c=>c>p0&&c<p1).map(c=>[c-STAIR_WIDTH/2,c+STAIR_WIDTH/2]),[p1,p1]];
    for(const [a,b] of cuts){if(a-from>.5){bar(back-.08,from,a,.04,CONC,CONC+.14,C.concrete);bar(back-.08,from,a,.022,CONC+.52,CONC+.57,C.tealD);count('railRun');
-     const len=a-from,n=Math.floor((len-2)/9);for(let i=0;i<n;i++){const mid=from+(i+.5)*len/n,str=FAN_BANNERS[banner%FAN_BANNERS.length],paint=([[C.deep,C.cream],[C.cream,C.deep],[C.gold,C.deep],[C.tealL,C.cream]] as const)[banner++%4];
+     const len=a-from,n=Math.floor((len-2)/14);for(let i=0;i<n;i++){const mid=from+(i+.5)*len/n,str=FAN_BANNERS[banner%FAN_BANNERS.length],paint=([[C.deep,C.cream],[C.cream,C.deep],[C.gold,C.deep],[C.tealL,C.cream]] as const)[banner++%4];
       if(Math.abs(mid)<5.5&&s.id==='west')continue;// the broadcast gantry's desk
       const w=3.6,d=back-.2,p=(aa:number,y:number):V3=>{const [x,z]=at(s,d,aa);return [x,y,z];},q=(aa:number,y:number):V3=>{const [x,z]=at(s,d-.004,aa);return [x,y,z];},[ix,iz]=at(s,d+1,mid);
       P.quad(p(mid-w/2,CONC+.22),p(mid+w/2,CONC+.22),p(mid+w/2,CONC+1.06),p(mid-w/2,CONC+1.06),paint[0],[ix,CONC+.6,iz]);
@@ -174,17 +177,16 @@ export function dressStadiumBowl():BowlDress{const P=new PaintSoup(),placed:Reco
   P.cyl(x,z,.5,1.5,26.9,27.1,8,C.steelD,C.steel);P.cyl(x,z,1.5,1.5,28.05,28.11,8,C.deep);for(let k=0;k<8;k++){const a=(k+.5)/8*Math.PI*2;P.beam([x+Math.cos(a)*1.46,27.1,z+Math.sin(a)*1.46],[x+Math.cos(a)*1.46,28.05,z+Math.sin(a)*1.46],.03,C.deep);}
   const yaw=Math.atan2(-m.sx,-m.sz),fx=Math.sin(yaw),fz=Math.cos(yaw),ax=Math.cos(yaw),az=-Math.sin(yaw),hx=m.x-STADIUM.x+fx*.275,hz=m.z-STADIUM.z+fz*.275;
   for(let i=1;i<6;i++){const o=-3+i;P.box(hx+ax*o,hz+az*o,ax,az,.035,.03,28.85,32.15,C.iron);}for(const y of [29.63,30.47,31.3])P.box(hx,hz,ax,az,2.96,.03,y,y+.07,C.iron);count('mastDress');}
- // The big screen's FRAME: teal cheeks, a gold cap and sill, the ISLAND VISION header, speaker stacks, a catwalk and bracing between
+ // The big screen's FRAME: teal cheeks, a gold cap and sill, speaker stacks, a catwalk with the ISLAND VISION plate and bracing between
  // the posts (above head height). Nothing crosses either face.
  {const z=SCREEN_W.z,cy=SCREEN_W.y-B,hw=SCREEN_FRAME.w/2,hh=SCREEN_FRAME.h/2,top=cy+hh,bot=cy-hh;
   for(const e of [-1,1]){P.box(e*(hw+.17),z,1,0,.17,.33,bot-.1,top+.1,C.deep);P.box(e*(hw+.36),z,1,0,.03,.36,bot+.6,top-.6,C.gold);
    P.box(e*(hw+1.05),z,1,0,.45,.3,cy-2.9,cy-.4,C.iron,C.steelD);for(let k=0;k<4;k++)for(const f of [-1,1])P.box(e*(hw+1.05),z+f*.305,1,0,.34,.004,cy-2.7+k*.58,cy-2.36+k*.58,C.ink);
    P.beam([e*(hw+.3),cy-1.2,z],[e*(hw+1.05),cy-.4,z],.05,C.steelD);P.beam([e*(hw+.3),cy-3.3,z],[e*(hw+1.05),cy-2.9,z],.05,C.steelD);count('speaker');}
   P.box(0,z,1,0,hw+.4,.36,top+.1,top+.24,C.gold);P.box(0,z,1,0,hw+.34,.33,bot-.24,bot-.1,C.gold);
-  P.box(0,z,1,0,4.9,.17,top+.24,top+1.44,C.deep,C.gold);for(const f of [-1,1])wallText(P,'ISLAND VISION',0,top+.84,z+f*.176,0,f,.115,C.cream);
-  for(const xx of [-4.9,4.9])P.beam([xx*1.25,top+.24,z],[xx,top+1.3,z],.05,C.steelD);
-  for(let k=0;k<5;k++){const xx=(k-2)*3.6;P.beam([xx,top+.24,z-.3],[xx,top+.75,z-.62],.03,C.iron);P.box(xx,z-.66,1,0,.16,.09,top+.68,top+.8,C.iron,C.steel);}
-  const px=SCREEN_W.w/2-1.5,cw=bot-.42;P.box(0,z,1,0,px+.5,.55,cw-.1,cw,C.steelD,C.steel);for(const f of [-1,1]){P.box(0,z+f*.53,1,0,px+.5,.02,cw+.95,cw+1,C.deep);for(let k=0;k<=6;k++)P.beam([-px-.5+k*(px*2+1)/6,cw,z+f*.53],[-px-.5+k*(px*2+1)/6,cw+.95,z+f*.53],.022,C.deep);}
+  const px=SCREEN_W.w/2-1.5,cw=bot-1.25;P.box(0,z,1,0,px+.5,.55,cw-.1,cw,C.steelD,C.steel);for(const f of [-1,1]){P.box(0,z+f*.53,1,0,px+.5,.02,cw+.95,cw+1,C.deep);for(let k=0;k<=6;k++)P.beam([-px-.5+k*(px*2+1)/6,cw,z+f*.53],[-px-.5+k*(px*2+1)/6,cw+.95,z+f*.53],.022,C.deep);}
+  // The screen's name on a plate along the catwalk rail, both ways (the shipped board above the frame stays as it is).
+  for(const f of [-1,1]){P.box(0,z+f*.56,1,0,4.6,.02,cw+.12,cw+.88,C.deep,C.gold);wallText(P,'ISLAND VISION',0,cw+.5,z+f*.586,0,f,.092,C.cream);}
   P.beam([-px,cw-2.6,z],[0,cw-.1,z],.07,C.steelD);P.beam([px,cw-2.6,z],[0,cw-.1,z],.07,C.steelD);P.beam([-px,cw-2.6,z],[px,cw-2.6,z],.06,C.steelD);count('screenFrame');}
  const dress=P.done();
  return {seats:comicSeatKit(),dress,placed};}
