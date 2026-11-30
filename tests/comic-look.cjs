@@ -90,7 +90,10 @@ ok('comic ground paint: one small tile per surface bound in place of the detail 
   const a=P.programCost(F,{}),b=P.programCost(S2,{});console.log(`     composite ${a.alu}/${a.tex} -> with smoother ${b.alu}/${b.tex}`);assert(b.tex-a.tex<=6,'smoother reads '+(b.tex-a.tex));
   // aa=post (Nov 29): the composite stays the lean program; the post pass is 5 reads on flat pixels, 9 on edges
   const pp=P.programCost(C2.COMIC_POST_FRAG,{});console.log(`     post pass ${pp.alu}/${pp.tex}`);assert(pp.tex<=9,'post reads '+pp.tex);assert(!/tDepth/.test(C2.COMIC_POST_FRAG),'no depth in the post pass');
-  // aa=auto (Nov 30 2026, PIXELS-NOV30.md): native = a ratio within COMIC_NATIVE_SLACK (.25) of the screen's: no smoother pass, no target
+  // aa=auto (Nov 30 2026, PIXELS-NOV30.md): native = a ratio within COMIC_NATIVE_SLACK (.25) of the screen's: the lite smoother there
+  // (3 reads on flat pixels, the same edge code); COMIC_NATIVE_POST = 0 would drop the pass and its target instead
+  const pl=P.programCost(C2.COMIC_POST_LITE_FRAG,{});console.log(`     post pass lite ${pl.alu}/${pl.tex}`);assert(pl.tex<=9,'lite reads '+pl.tex);assert.equal(C2.COMIC_NATIVE_POST,2,'native ratio: the lite smoother (deliberate, Nov 30 2026)');
+  {const flat=f=>(f.split('if(hi-lo>')[0].match(/texture2D/g)||[]).length;assert.equal(flat(C2.COMIC_POST_FRAG),5,'post: 5 reads on flat pixels');assert.equal(flat(C2.COMIC_POST_LITE_FRAG),3,'lite: 3 reads on flat pixels');}
   assert(C2.comicNativeRatio(3,3)&&C2.comicNativeRatio(2.75,3)&&!C2.comicNativeRatio(2.5,3)&&C2.comicNativeRatio(2,2)&&!C2.comicNativeRatio(1.5,2),'native = ratio >= dpr - .25');
   assert.equal(C2.comicShadowTaps(),9,'comic shadows: 9-tap B-spline (Nov 29)');});}
 ok('comic sky atlas: authored clouds with open sky between them (not a noise field)',()=>{

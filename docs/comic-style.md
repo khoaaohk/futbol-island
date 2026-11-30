@@ -116,14 +116,24 @@ blue with a pale rim `#8f9de0`. Ink `#231a2e`. Lamp light `#ffc470` core to neut
   colour edges only, the ink stays stair-stepped on top: not needed on phones). Desktop keeps MSAA.
 - **Shadow edge**: the comic shadow lookup is a 9-tap quadratic B-spline (`shadowKernel.ts`), so the half-coverage cut is a smooth
   curve instead of texel notches at the same map size. `&shsoft=0` = the old 4-tap filter.
-- **Resolution ladder** (comic look, phones and tablets; `quality.ts` `COMIC_PHONE_SHARP`): the heat governor's tier picks the
-  sharp ratio: tier 0 **2.0**, tier 1 1.75, tier 2 1.5, tiers 3-4 1.25. While the view moves: one notch (0.25) below, never under
-  1.25; back to sharp after 0.5 s still. At rest (also the 8 s idle rest) it stays sharp. Never above the screen's own ratio.
-  Raising the top to 2.25 = change `COMIC_PHONE_SHARP` only, after a real-phone heat check.
+- **Resolution ladder** (comic look, phones and tablets; `quality.ts` `COMIC_TIER_SHARP`, Nov 30 2026): the heat governor's tier
+  picks the sharp ratio: tier 0 **3.0** (the screen's own ratio on an iPhone), tier 1 2.5, tier 2 2.0, tier 3 1.5, tier 4 1.25.
+  While the view moves: `COMIC_TIER_STEP` below it (0.5 on tiers 0-1: 3.0 still / 2.5 moving, 2.5 / 2.0; one 0.25 notch on tiers
+  2-4), never under 1.25; back to sharp after 0.5 s still. At rest (also the 8 s idle rest) it stays sharp. Never above the screen's
+  own ratio. One constant per tier to revert (PIXELS-NOV30.md).
+- **Smoother at the screen's own ratio** (`&aa=auto`, the phone default since Nov 30 2026): below the screen's ratio the full
+  smoother above; at it (ratio >= screen - 0.25) the lite smoother (`COMIC_POST_LITE_FRAG`: the same edge code, 3 reads on flat
+  pixels instead of 5). Both share one target: a switch allocates and compiles nothing. `COMIC_NATIVE_POST = 0` would drop the pass
+  and its target at native instead (11.5 MB on an iPhone at 3.0): not the default, the thin ink and wires break into dots without it.
 - **Owner's tuning switches** (work on the live site, add to the URL):
   - `&res=1.5` / `&res=1.75` / `&res=2` / `&res=2.25` (any 1 to 3): one fixed render ratio, no moving / rest / heat steps.
   - `&shadow=512|1024|1536|2048`: the sun's shadow-map size, held at every heat tier.
   - `&aa=post|ink|msaa`, `&shsoft=0`: the A/B switches above. `&heat=1` shows the tier and the ratio on screen.
+  - `&aa=lite` the lite smoother at every ratio; `&aa=none` no smoother at all (no smoother target); `&aa=post` the full smoother
+    at every ratio (the Nov 29 default).
+  - `&step=0|.25|.5|.75`: the moving step on every tier (0 = no moving step; `.25` = the Nov 29 default).
+  - `&seacut=0`: the water without the Nov 30 exact cuts (the pixel is the same either way; A / B for the cost only).
+  - `&idle=10|12|15`: the resting frame rate (default 20 fps, 15 after 30 s quiet); not adopted, for a look on the phone.
 
 ## The dressed-place recipe (the café is the bar: owner Nov 27, "that's the level of details we need to have everywhere")
 Reference build: `lib/town/seasideCafeComic.ts` (placement, lettering) on top of `lib/town/comicProps.ts` (the kit library). Comic look only:
