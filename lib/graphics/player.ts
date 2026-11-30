@@ -1,4 +1,5 @@
 import {acquireSpineSurfaces,applySpineSurface,LUMBAR_HEIGHT,CHEST_HEIGHT} from './spineSurface';
+import {keepCpu} from './geometryCopies';
 import {batchRigidMeshes} from './batchMeshes';
 import type {JuggleTouch} from '../town/walkBall';
 import * as T from 'three';
@@ -396,7 +397,7 @@ export const ZIP_GRIP_POINT=[0,-ZIP_FORE,0] as const;
 const rigGeometryLists=new WeakMap<T.Object3D,T.BufferGeometry[]>();
 export function forgetRigGeometry(root:T.Object3D,geometry:T.BufferGeometry){const list=rigGeometryLists.get(root);if(!list)return;const i=list.indexOf(geometry);if(i>=0)list.splice(i,1);}
 export function createPlayer(id: string, team: string, mergeRigidParts=true, articulatedHands=true): PlayerRig {
-  const root = new T.Group(), pelvis = new T.Group(), torso = new T.Group();pelvis.name='player-pelvis';
+  const root = keepCpu(new T.Group()), pelvis = new T.Group(), torso = new T.Group();pelvis.name='player-pelvis';// keepCpu: tap-to-talk / hover raycast a rig's triangles, and its looks are re-shaped later (lib/graphics/geometryCopies.ts)
   torso.name='armor-torso'; root.add(pelvis); pelvis.position.y = .88; pelvis.add(torso);
   const lumbar=new T.Group(),chest=new T.Group();lumbar.name='player-lumbar';chest.name='player-chest';
   lumbar.position.y=LUMBAR_HEIGHT;chest.position.y=CHEST_HEIGHT-LUMBAR_HEIGHT;torso.add(lumbar);lumbar.add(chest);

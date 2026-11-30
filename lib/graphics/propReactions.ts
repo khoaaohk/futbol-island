@@ -1,4 +1,5 @@
 import type * as T from 'three';
+import {keepCpu} from './geometryCopies';
 
 /**
  * Kick reactions for world props (user request, Oct 3 2026): a lamp post sways and its light pool flickers, a bench jolts,
@@ -127,6 +128,9 @@ export const MAX_PROP_VERTICES=8000;
 const MAX_PARTS=16,PAD=.35,CELL=8;
 
 export function createPropReactions(specs:readonly PropSpec[]){
+ // Geometry freeing (lib/graphics/geometryCopies.ts): a reaction copies its vertex runs aside and rewrites them in the merged chunk
+ // buffers (and the gashapon hide / show, which shares these runs, folds them), so those position buffers keep their CPU copy.
+ for(const s of specs)for(const p of s.parts)keepCpu(p.attribute as T.BufferAttribute);
  const props=specs.map(s=>{
   const verts=s.parts.reduce((n,p)=>n+p.count,0),off=s.offset??{x:0,y:0,z:0};
   const pivot=s.pivot??{x:(s.min.x+s.max.x)/2-off.x,y:s.min.y-off.y,z:(s.min.z+s.max.z)/2-off.z};

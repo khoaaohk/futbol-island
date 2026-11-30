@@ -87,6 +87,9 @@ export function createFocusMode(scene:T.Scene,renderer?:{render:(scene:T.Scene,c
   enter(x:number,z:number,useBackdrop=true){
    if(on)return;on=true;cx=x;cz=z;backdropWanted=useBackdrop&&!!renderer;selected=false;skip.length=0;
   },
+  /** Build the backdrop now, about `budgetMs` per call (true once ready). Geometry freeing (lib/graphics/geometryCopies.ts) calls this
+   *  until it is ready before its first pass: the backdrop is copied from the chunks' arrays, which are gone after the free. */
+  prepareBackdrop(budgetMs=6){if(!renderer)return true;backdrop??=createFishingBackdrop(scene);backdrop.step(budgetMs);stats.backdropReady=backdrop.ready;return backdrop.ready;},
   /** Is any part of this group (measured once) within `radius` of the focus point? */
   near(root:T.Object3D,radius:number){const e=measure(root);if(!e)return false;return Math.hypot(e.x-cx,e.z-cz)-e.r<radius;},
   exit(){if(!on)return;on=false;selected=false;skip.length=0;stats.chunksHidden=stats.unitsHidden=stats.nearCells=0;},
