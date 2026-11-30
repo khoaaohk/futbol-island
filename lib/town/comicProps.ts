@@ -56,7 +56,7 @@ const K=COMIC_PAINT;
  *  copy path's result depends on that mutation. A described source must not change before done() (checked by version in dev). */
 type KitPart={g:T.BufferGeometry;m:T.Matrix4;flip:boolean;n:number;baked?:boolean;keep?:boolean;ver?:number};// keep: a placed kit's geometry (the caller's: not disposed here)
 const _kv=new T.Vector3(),_kn=new T.Matrix3();
-const verOf=(g:T.BufferGeometry)=>g.attributes.position.version*7919+g.attributes.normal.version*31+(g.index?.version??0);
+const verOf=(g:T.BufferGeometry)=>(g.attributes.position as T.BufferAttribute).version*7919+(g.attributes.normal as T.BufferAttribute).version*31+(g.index?.version??0);
 const plainPart=(g:T.BufferGeometry)=>{if(Object.keys(g.morphAttributes).length)return false;const idx=g.index as (T.BufferAttribute&{isInterleavedBufferAttribute?:boolean})|null;if(idx?.isInterleavedBufferAttribute)return false;
  for(const k in g.attributes){if(k!=='position'&&k!=='normal'&&k!=='uv')return false;const a=g.attributes[k] as T.BufferAttribute&{isInterleavedBufferAttribute?:boolean};if(a.isInterleavedBufferAttribute||!a.isBufferAttribute||a.normalized||a.itemSize!==(k==='uv'?2:3)||!(a.array instanceof Float32Array))return false;}
  return !!g.attributes.position&&!!g.attributes.normal;};

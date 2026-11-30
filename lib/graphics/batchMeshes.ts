@@ -10,7 +10,7 @@ export function batchRigidMeshes(parent:T.Group,removed?:T.BufferGeometry[]){
  for(const [material,parts] of buckets){if(parts.length<2)continue;
   // mem_kit (Nov 30 2026, memory lane C part 2): plain Float32 parts are written straight into arrays sized up front (no toNonIndexed /
   // clone copy, no JS number arrays): the same Float32 values as the copy path (transform in doubles, stored once as Float32).
-  const plain=direct&&parts.every(p=>{const g=p.geometry,a=g.getAttribute('position') as T.BufferAttribute,n=g.getAttribute('normal') as T.BufferAttribute|undefined;return a?.isBufferAttribute&&n?.isBufferAttribute&&a.array instanceof Float32Array&&n.array instanceof Float32Array&&!a.normalized&&!n.normalized&&!(g.index as T.BufferAttribute|null)?.isInterleavedBufferAttribute;});
+  const plain=direct&&parts.every(p=>{const g=p.geometry,a=g.getAttribute('position') as T.BufferAttribute,n=g.getAttribute('normal') as T.BufferAttribute|undefined;return a?.isBufferAttribute&&n?.isBufferAttribute&&a.array instanceof Float32Array&&n.array instanceof Float32Array&&!a.normalized&&!n.normalized&&!(g.index as (T.BufferAttribute&{isInterleavedBufferAttribute?:boolean})|null)?.isInterleavedBufferAttribute;});
   let g:T.BufferGeometry;
   if(plain){let V=0;for(const part of parts){const pg=part.geometry;V+=pg.index?pg.index.count:pg.getAttribute('position').count;}
    const P=new Float32Array(V*3),N=new Float32Array(V*3),U=new Float32Array(V*2);let o=0;
