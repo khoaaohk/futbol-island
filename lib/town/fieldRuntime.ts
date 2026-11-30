@@ -12,6 +12,8 @@ import {createMatchEffects,type MatchEvent} from './matchEffects';
 import {createPuppetTouches} from './match/puppetTouches';
 import {createLessonCues} from './lessonCues';
 import {playerBatch} from '../graphics/playerBatch';
+import {beanFarGeometry} from '../graphics/beanSkin';
+import {liveMatchTrim,forcedMatchLod,focalPx,pickFar,shadowFootprint,PLAYER_BODY,MATCH_FAR_PX} from './liveMatchCost';
 import {teachingMotion} from './teachingMotion';
 import {dressJoinedRig,undressJoinedRig} from './joinedRig';
 import {createPlayer,profileFor,PLAYER_KICK_CONTACT,type PlayerRig,type PlayerMotion} from '../graphics/player';
@@ -67,7 +69,7 @@ export type LiveMatchView={events:MatchEvent[];players:{id:string;x:number;y:num
 /** The local human's id (liveJoinRuntime ME). */
 const OWN='me';
 export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
- const batch=playerBatch(scene),cues=createLessonCues(scene),paused=new Set<LiveFormat>(),hoverPaused=new Set<LiveFormat>(),collisionPaused=new Set<LiveFormat>();
+ const batch=playerBatch(scene,1024,{far:beanFarGeometry,userData:{feedKeep:true}}),cues=createLessonCues(scene),paused=new Set<LiveFormat>(),hoverPaused=new Set<LiveFormat>(),collisionPaused=new Set<LiveFormat>();
  const isPaused=(format:LiveFormat)=>paused.has(format)||hoverPaused.has(format)||collisionPaused.has(format);
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const ballMap=createMatchBallTexture(),ballGeo=new T.SphereGeometry(.19,16,12),ballMat=new T.MeshStandardMaterial({color:'#ffffff',map:ballMap,roughness:.85});
@@ -78,6 +80,55 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  let ballSoundPlay:LiveBallSoundPlay|null=null;
  const stats={ticks:0,visiblePlayers:0,culledPlayers:0,skippedPoses:0,rigs:0,matchTime:0,dormant:0};let playerCulling=true;
  const playerView=new T.Sphere(new T.Vector3(),7);
+ // Live-match cost (LIVE-MATCH-COST-NOV30.md, liveMatchCost.ts): who draws far, who casts, who the feed alone needs. Draws are
+ // collected while posing and issued at the end in the batch's section order [casters | main only | feed only].
+ type Pending={root:T.Object3D;far:boolean;cast:boolean;main:boolean;feed:boolean};
+ const pending:Pending[]=[],pendingPool:Pending[]=[];
+ const lod={on:false,cast:false,forced:null as 'near'|'far'|null,focal:0,camX:0,camY:0,camZ:0,fx:0,fy:0,fz:-1,sun:null as T.DirectionalLight|null,shadowOk:false,margin:4};const lastCam={x:NaN,y:NaN,z:NaN};
+ const toSun=new T.Vector3(),body=new T.Sphere(new T.Vector3(),PLAYER_BODY.r),footprint=new T.Box3(),shadowFrustum=new T.Frustum(),shadowMatrix=new T.Matrix4(),camForward=new T.Vector3();
+ lodStats();
+ const feedDraw=(on:boolean)=>batch.feed(on);
+ function lodStats(){Object.assign(stats,{far:0,near:0,casters:0,shadowSkipped:0,feedOnly:0});}
+ /** Queue one rig's draw (see Pending): far / cast picked here. */
+ function queue(root:T.Object3D,cast:boolean,main:boolean,feed:boolean,near:boolean){
+  let far=false;
+  if(lod.on&&!near){const ud=root.userData,p=root.position,depth=(p.x-lod.camX)*lod.fx+(p.y+1-lod.camY)*lod.fy+(p.z-lod.camZ)*lod.fz;
+   far=lod.forced?lod.forced==='far':depth>0?pickFar(!!ud.matchFar,lod.focal*MATCH_FAR_PX.height/depth):!!ud.matchFar;ud.matchFar=far;}
+  const q=pendingPool.pop()??{root,far,cast,main,feed};q.root=root;q.far=far;q.cast=cast;q.main=main;q.feed=feed;pending.push(q);
+ }
+ /** Issue the queued draws: casters, then main-only, then (far body) the feed-only ones and the feed's copies of near players. */
+ function flush(){
+  const s=stats as typeof stats&{far:number;near:number;casters:number;shadowSkipped:number;feedOnly:number};
+  for(const q of pending)if(q.main&&q.cast){batch.draw(q.root,{far:q.far});s.casters++;if(q.far)s.far++;else s.near++;}
+  batch.mark('cast');
+  for(const q of pending)if(q.main&&!q.cast){batch.draw(q.root,{far:q.far});s.shadowSkipped++;if(q.far)s.far++;else s.near++;}
+  batch.mark('main');
+  if(lod.on)for(const q of pending)if(q.feed&&!(q.main&&q.far)){batch.draw(q.root,{far:true,again:q.main});s.feedOnly++;}
+  for(const q of pending)pendingPool.push(q);pending.length=0;
+ }
+ /** Per frame, before posing: the camera (LOD depth), the sun and its shadow box (casting test). */
+ function lodBegin(camera:T.Camera,viewportHeight:number){
+  lod.on=liveMatchTrim('matchfar');lod.cast=liveMatchTrim('matchcast');lod.forced=forcedMatchLod();lodStats();
+  const cam=camera as T.PerspectiveCamera;lod.focal=cam.isPerspectiveCamera?focalPx(cam.fov/(cam.zoom||1),viewportHeight):0;if(!(lod.focal>0))lod.on=false;broadcastView.draw=lod.on?feedDraw:null;
+  camera.getWorldDirection(camForward);lod.fx=camForward.x;lod.fy=camForward.y;lod.fz=camForward.z;lod.camX=camera.matrixWorld.elements[12];lod.camY=camera.matrixWorld.elements[13];lod.camZ=camera.matrixWorld.elements[14];
+  if(!lod.cast)return;
+  if(!lod.sun||lod.sun.parent!==scene)lod.sun=(scene.children.find(o=>(o as T.DirectionalLight).isDirectionalLight&&o.castShadow) as T.DirectionalLight|undefined)??null;
+  const sun=lod.sun;if(!sun){lod.cast=false;return;}
+  toSun.subVectors(sun.position,sun.target.position);if(toSun.lengthSq()<1e-9){lod.cast=false;return;}toSun.normalize();
+  // The sun's shadow box as of its last pass (islandShadows fits it each frame; a few metres of margin cover this frame's refit).
+  // A camera jump (teleport, a cut) widens the margin by the jump, so a box fitted to the old view never drops a new-view shadow.
+  const sc=sun.shadow.camera,jump=Math.hypot(lod.camX-lastCam.x,lod.camY-lastCam.y,lod.camZ-lastCam.z);lastCam.x=lod.camX;lastCam.y=lod.camY;lastCam.z=lod.camZ;
+  lod.margin=4+(Number.isFinite(jump)?jump:1e6);lod.shadowOk=sun.shadow.map!==null;
+  if(lod.shadowOk)shadowFrustum.setFromProjectionMatrix(shadowMatrix.multiplyMatrices(sc.projectionMatrix,sc.matrixWorldInverse));
+ }
+ /** The exact rule (matchcast): does this player's shadow land in the view (or, while it renders, the feed's) and in the shadow box? */
+ function castsVisible(px:number,ground:number,pz:number,feedOn:boolean):boolean|null{
+  body.center.set(px,ground+PLAYER_BODY.y,pz);
+  const box=shadowFootprint(body.center,PLAYER_BODY.r,ground,toSun,footprint);if(!box)return null;
+  if(!(frustum.intersectsBox(box)||feedOn&&!!broadcastView.frustum?.intersectsBox(box)))return false;
+  if(!lod.shadowOk)return true;
+  box.expandByScalar(lod.margin);return shadowFrustum.intersectsBox(box);
+ }
  const frustum=new T.Frustum(),matrix=new T.Matrix4(),sphere=new T.Sphere(),emptyIds=new Set<string>(),skillBallPoint=new T.Vector3(),liveContact=new T.Vector3(),receivingContact=new T.Vector3(),keeperLeft=new T.Vector3(),keeperRight=new T.Vector3();
  const label=(entry:Entry,id:string,text:string,home:boolean)=>{let sprite=entry.label.get(id);if(!sprite){sprite=new T.Sprite(new T.SpriteMaterial({depthTest:false,depthWrite:false,toneMapped:false}));sprite.renderOrder=5;entry.root.add(sprite);entry.label.set(id,sprite);}const key=(home?'our:':'their:')+text;if(sprite.userData.text!==key){const canvas=document.createElement('canvas');const c=canvas.getContext('2d')!;c.font='bold 44px sans-serif';canvas.width=Math.ceil(c.measureText(text).width+24);canvas.height=64;c.fillStyle='#203e35';c.fillRect(0,0,canvas.width,64);c.font='bold 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=home?'#efbb54':'#609de3';c.fillText(text,canvas.width/2,34,canvas.width-16);sprite.material.map?.dispose();sprite.material.map=new T.CanvasTexture(canvas);sprite.material.map.colorSpace=T.SRGBColorSpace;sprite.material.needsUpdate=true;sprite.userData.text=key;}sprite.scale.set(3,.75,1);return sprite;};
  /** Commit one foot, contact offset and action for a whole strike (wind-up through follow-through). */
@@ -100,7 +151,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const visualSession=session&&outcomeStep!==undefined&&outcomeStep!==null?{...session,step:outcomeStep,progress:session.outcomeProgress??0}:session;
 
  batch.begin();stats.visiblePlayers=0;stats.culledPlayers=0;stats.skippedPoses=0;stats.dormant=0;stats.ticks++;stats.matchTime=time;
- camera.updateMatrixWorld();frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ camera.updateMatrixWorld();frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));lodBegin(camera,viewportHeight);
  for(const e of entries){const v=e.venue,teaching=session?.format===v.id?session:null;
  // Goal replay (lib/town/goalReplay.ts): while one plays this field draws the replay at its rate (the rigs' dt too: real slow motion);
  // solo, the sim holds (no clock); shared, the match runs on underneath at real time.
@@ -277,7 +328,16 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  if(protesting){if(collisionHit)motion.facing=Math.atan2(collisionHit.x-px,collisionHit.z-pz);motion.backpedal=motion.brake=motion.plant=0;motion.stance=undefined;motion.kick=undefined;motion.receive=undefined;motion.dribbling=false;}
  // Gate posing with the same generous shadow bounds used for drawing.
  playerView.center.set(px+1.5,(v.elevation??0)+1.5,pz-1);playerView.radius=7+Math.max(0,v.elevation??0)*2;
- const inView=!playerCulling||!!teaching||e.slotDress.has(token.id)||frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView);
+ // Live-match cost part 2 (matchcast): the exact test replaces the generous sphere: drawn when the body or its shadow can be in
+ // the view; casts only when the shadow can (castsVisible); the feed's own players are posed for the feed (lod.on: far body only).
+ let mainIn=true,casts=true,feedIn=false;
+ const exact=lod.cast&&playerCulling&&!teaching&&!e.slotDress.has(token.id);
+ if(exact){const ground=v.elevation??0;body.center.set(px,ground+PLAYER_BODY.y,pz);body.radius=PLAYER_BODY.r;const bodyIn=frustum.intersectsSphere(body);
+  feedIn=!!broadcastView.frustum?.intersectsSphere(body);const c=castsVisible(px,ground,pz,!!broadcastView.frustum);
+  casts=c===null?frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView):c;
+  mainIn=bodyIn||casts||!lod.on&&feedIn;}
+ else if(lod.on&&playerCulling&&!teaching&&!e.slotDress.has(token.id)){mainIn=frustum.intersectsSphere(playerView);feedIn=!!broadcastView.frustum?.intersectsSphere(playerView);}
+ const inView=!playerCulling||!!teaching||e.slotDress.has(token.id)||(exact||lod.on?mainIn||feedIn:frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView));
  if(!inView&&!stunned&&!protesting&&!reception&&!motion.kick&&!motion.dribbling){
    rig.root.position.set(px,(v.elevation??0)+.105,pz);rig.root.userData.poseSkipped=true;stats.skippedPoses++;stats.culledPlayers++;continue;
  }
@@ -301,7 +361,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  // A joined human's rig draws like the walking avatar (own meshes in the scene, the avatar itself is hidden: net zero draw calls), so a
  // costume onesie's own material and hood show; the batch would group it under the plain body material (Nov 4 2026, zebra bug).
  if(e.slotDress.has(token.id)){if(rig.root.parent!==scene)scene.add(rig.root);rig.root.visible=inView;if(inView)stats.visiblePlayers++;else stats.culledPlayers++;}
- else if(inView){batch.draw(rig.root);stats.visiblePlayers++;}else stats.culledPlayers++;
+ else if(inView){queue(rig.root,casts,mainIn||!lod.on,feedIn,!!teaching);stats.visiblePlayers++;}else stats.culledPlayers++;// drawn in flush() (section order)
  if(teaching){const s=label(e,token.id,token.label,token.home);s.position.set(px,2.65,pz);s.visible=teaching.quiz&&teaching.answer===null&&Boolean(question&&new RegExp('\\b'+token.label+'\\b').test(question.q));
  if(s.visible&&camera instanceof T.PerspectiveCamera){const center=s.getWorldPosition(new T.Vector3()),up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion),a=center.clone().project(camera),b=center.add(up).project(camera),unit=Math.abs(b.y-a.y)*viewportHeight/2;if(unit>.001){s.scale.set(Math.min(96,Math.max(32,token.label.length*6+14))/unit,18/unit,1);s.position.addScaledVector(up,14/unit);}}
  }}
@@ -372,7 +432,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  if(replaying)rp!.restore(e.sim);
  }
  cues.update(visualSession,session?VENUES.find(v=>v.id===session.format):undefined,camera,viewportHeight);
- batch.end();
+ flush();batch.end();
  lineGeometry.setDrawRange(0,0);line.visible=false;
  }
  // ---- Join a live game (slice 1, docs/join-live-game-design.md): humans take an outfield slot; the NPC sits out ----
@@ -388,7 +448,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
    else{w.age+=step;m.facing=liveWorldYaw(v,135-w.x,0);m.runIntensity=0;}
    rig.update(liveWorldX(v,w.x,w.y),liveWorldZ(v,w.x,w.y),step,time,reduced,m);rig.root.position.y=(v.elevation??0)+.105;
    if(w.phase==='cheer'){const age=cheerAge(w.age);if(age>=0&&!reduced)applyBodyEmote(rig.root,BODY_EMOTE.Cheer,age,CHEER_SECONDS);}
-   rig.root.visible=true;batch.draw(rig.root);i++;
+   rig.root.visible=true;queue(rig.root,true,true,!!broadcastView.frustum,false);i++;
   }
   return i;
  }
@@ -527,5 +587,5 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
   /** A friend's controls (sim space, decoded by matchLink) into the owner's sim. */
   friendInput(format:LiveFormat,humanId:string,frame:HumanFrame){const e=entryOf(format),hs=e?.humans.get(humanId);if(e&&hs)e.sim.humanInput(hs.slot,frame);},
   /** My controls folded since the last send (a friend's match only). */
-  netInput:()=>netIn,joinedFormat(humanId:string){for(const e of entries)if(e.humans.has(humanId))return e.venue.id;return null;},setPlayerCulling(value:boolean){playerCulling=value;},setBallSound(play:LiveBallSoundPlay|null){ballSoundPlay=play;},pickPlayer,setHoverPaused(format:LiveFormat|null){hoverPaused.clear();if(format)hoverPaused.add(format);},isPaused,setPaused(format:LiveFormat,value:boolean){if(value)paused.add(format);else paused.delete(format);},getView(format:LiveFormat):LiveMatchView|null{const e=entries.find(e=>e.venue.id===format);return e?{events:[...e.effects.events],players:Object.values(e.sim.players).map(p=>({id:p.id,x:p.x,y:p.y,home:p.team==='gold'})),ball:{x:e.sim.ball.x,y:e.sim.ball.y},score:{...e.sim.score},period:e.sim.isBeach?e.sim.period:undefined}:null;},pickQuiz:cues.pick,dispose(){cues.dispose();batch.dispose();for(const e of entries){e.effects.dispose();e.rigs.forEach(r=>r.dispose());e.benchPool.forEach(r=>r.dispose());e.humans.forEach(h=>h.benchRig.dispose());for(const s of e.label.values()){s.material.map?.dispose();s.material.dispose();}e.root.removeFromParent();}line.removeFromParent();[ballMap,ballGeo,ballMat,lineGeometry,lineMaterial].forEach(r=>r.dispose());}};
+  netInput:()=>netIn,joinedFormat(humanId:string){for(const e of entries)if(e.humans.has(humanId))return e.venue.id;return null;},setPlayerCulling(value:boolean){playerCulling=value;},setBallSound(play:LiveBallSoundPlay|null){ballSoundPlay=play;},pickPlayer,setHoverPaused(format:LiveFormat|null){hoverPaused.clear();if(format)hoverPaused.add(format);},isPaused,setPaused(format:LiveFormat,value:boolean){if(value)paused.add(format);else paused.delete(format);},getView(format:LiveFormat):LiveMatchView|null{const e=entries.find(e=>e.venue.id===format);return e?{events:[...e.effects.events],players:Object.values(e.sim.players).map(p=>({id:p.id,x:p.x,y:p.y,home:p.team==='gold'})),ball:{x:e.sim.ball.x,y:e.sim.ball.y},score:{...e.sim.score},period:e.sim.isBeach?e.sim.period:undefined}:null;},pickQuiz:cues.pick,dispose(){if(broadcastView.draw===feedDraw)broadcastView.draw=null;cues.dispose();batch.dispose();for(const e of entries){e.effects.dispose();e.rigs.forEach(r=>r.dispose());e.benchPool.forEach(r=>r.dispose());e.humans.forEach(h=>h.benchRig.dispose());for(const s of e.label.values()){s.material.map?.dispose();s.material.dispose();}e.root.removeFromParent();}line.removeFromParent();[ballMap,ballGeo,ballMat,lineGeometry,lineMaterial].forEach(r=>r.dispose());}};
 }
