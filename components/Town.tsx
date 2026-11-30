@@ -68,6 +68,7 @@ import {rememberInGame} from '@/lib/rootView';
 import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind} from '@/lib/playSession';
 import {countStability} from '@/lib/analytics/stabilityEvents';
 import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
+import {isChunk} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';
 import {takeWarmIsland} from '@/lib/town/islandWarm';
@@ -2067,15 +2068,25 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // re-upload would draw nothing), a calm card offers "Back to the island" (a fresh page at the same spot) instead of a dead view.
     let glGone=false,glCardTimer=0;const GL_RESTORE_WAIT_MS=3000;
     const glCard=()=>{if(!glGone||disposed)return;countStability('ctxcard');noteLostPage();setGlLost(true);};
-    const onGlLost=(e:Event)=>{e.preventDefault();if(glGone)return;glGone=true;countStability('ctxlost');clearTimeout(glCardTimer);glCardTimer=window.setTimeout(glCard,freedAny()?0:GL_RESTORE_WAIT_MS);};
+    // Freed geometry copies cannot be re-uploaded after a restore: straight to the resume path (same spot, fresh page), at most once in
+    // two minutes per tab (a GPU that keeps dropping the context gets the card and the player's own tap instead of a reload loop).
+    const autoResume=()=>{try{const k='fi2-geofree-ctx-resume',t=+(sessionStorage.getItem(k)??0);if(Date.now()-t<120_000)return false;sessionStorage.setItem(k,String(Date.now()));return true;}catch{return false;}};
+    const onGlLost=(e:Event)=>{e.preventDefault();if(glGone)return;glGone=true;countStability('ctxlost');clearTimeout(glCardTimer);if(freedAny()){glCard();if(autoResume())backToIslandRef.current?.();return;}glCardTimer=window.setTimeout(glCard,GL_RESTORE_WAIT_MS);};
     const onGlRestored=()=>{if(!glGone||freedAny())return;glGone=false;clearTimeout(glCardTimer);countStability('ctxback');setGlLost(false);renderer.shadowMap.needsUpdate=true;last=performance.now();accumulator=0;if(loopSleeping)wakeLoop();};
     renderer.domElement.addEventListener('webglcontextlost',onGlLost);renderer.domElement.addEventListener('webglcontextrestored',onGlRestored);
     disposers.add(()=>{clearTimeout(glCardTimer);renderer.domElement.removeEventListener('webglcontextlost',onGlLost);renderer.domElement.removeEventListener('webglcontextrestored',onGlRestored);});
     backToIslandRef.current=()=>{saveArcadeDeparture.current();window.location.replace(resumeUrl());};
-    // Free the CPU copies of uploaded static geometry (lib/graphics/geometryCopies.ts; opt-in `&geofree=1` until its readers are fixed): a few passes after
-    // the island is built, then one a minute for parts built later. The player is skipped (the hover raycast reads its triangles).
-    if(geometryFreeEnabled()){installUploadMarks();let passes=0;const geoTimer=window.setInterval(()=>{if(disposed||glGone||document.hidden)return;freeGeometryCopies(scene,[player.root]);if(++passes===4){clearInterval(geoTimer);const slow=window.setInterval(()=>{if(!disposed&&!glGone&&!document.hidden)freeGeometryCopies(scene,[player.root]);},60_000);disposers.add(()=>clearInterval(slow));}},15_000);disposers.add(()=>clearInterval(geoTimer));
-     (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{geoFree:geometryFreeStats,freeGeometry:()=>freeGeometryCopies(scene,[player.root],Infinity)});}
+    // Free the CPU copies of uploaded static geometry (lib/graphics/geometryCopies.ts; handoff GEOFREE-NOV30.md): on by default for
+    // phones and tablets under the comic look (`&geofree=0` off, `&geofree=1` anywhere). The fishing backdrop is copied from the chunks
+    // first (a few ms a slice); then a few passes after the island is built, and one a minute for parts built later. Characters
+    // (createPlayer rigs), the vending cabinets and anything marked keepCpu are kept; the player is skipped too.
+    if(geometryFreeEnabled(window.location.search,{comic:comicOn(),coarse:window.matchMedia('(pointer: coarse)').matches})){installUploadMarks();let passes=0,ready=false;
+     // Until the backdrop is built, the chunks it copies from (and the umbrella canopies it copies whole) are held back; the rest goes now.
+     const held=()=>{const out:T.Object3D[]=[player.root];if(ready)return out;for(const o of scene.children)if(isChunk(o))out.push(o);scene.traverse(o=>{if(o.userData.umbrellaAnimated)out.push(o);});return out;};
+     const pass=()=>{if(!disposed&&!glGone&&!document.hidden)freeGeometryCopies(scene,held());};
+     const prep=()=>{if(disposed)return;if(focus.prepareBackdrop(8)){if(!ready){ready=true;pass();}}else window.setTimeout(prep,16);};window.setTimeout(prep,8000);
+     const geoTimer=window.setInterval(()=>{pass();if(++passes===4){clearInterval(geoTimer);const slow=window.setInterval(pass,60_000);disposers.add(()=>clearInterval(slow));}},15_000);disposers.add(()=>clearInterval(geoTimer));
+     (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{geoFree:geometryFreeStats,freeGeometry:()=>{focus.prepareBackdrop(Infinity);ready=true;return freeGeometryCopies(scene,[player.root],Infinity);}});}
     function wakeLoop(){if(!loopSleeping||disposed||isVideoPlaying())return;loopSleeping=false;cancelAnimationFrame(frame);last=performance.now();accumulator=0;frame=requestAnimationFrame(animate);}
     wakeLoopRef.current=wakeLoop;
     // Idle ride / flight (lib/town/idleRide.ts, Oct 1 2026): no input and no travel for 4 s on a ride or the jetpack → 20 fps.

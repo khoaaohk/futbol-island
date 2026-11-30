@@ -10,6 +10,7 @@ import {drawVendingProduct,vendingBallPicture} from './vendingProductArt';
 import {FACE_SIZE,VENDING_BAY,VENDING_FACE_LAYOUT} from './vendingFaceLayout';
 import {vendingComic,VC,VC_INK,VC_ATLAS,paintComicAtlas,comicCabinetExtras,comicBayExtras,paintComicGlassTile,comicBallOnCell} from './vendingComic';
 import {drawDrink,drawDrinkTile} from './drinkArt';
+import {isFreed,keepCpu,onBeforeFree} from './geometryCopies';
 import {DRINK_MACHINE_IDS,drinksAt,drinkStockOf,type Drink,type DrinkMachineId} from '../town/drinkMachines';
 
 /**
@@ -386,7 +387,7 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
  // Night (Nov 13 2026, owner: "the vending machines look dark at night"): the printed front glows brighter and the cabinet gets a
  // soft self-light, with the shared night factor (machineNightGlow.ts). Same material, same draw, nothing per frame.
  patchVendingNight(material,PRINTED_FACE);
- const root=new T.Group();root.name='vending-machines';scene.add(root);
+ const root=keepCpu(new T.Group());root.name='vending-machines';scene.add(root);// keepCpu: the close-up cuts each cabinet's front out of its own geometry (cutFront)
  const S=VENDING_SCALE,w=VENDING_SIZE.w*S,d=VENDING_SIZE.d*S,h=VENDING_SIZE.h*S;
  const entries=VENDING_MACHINES.map((m,i)=>{
   const geometry=buildMachineGeometry(m,i),mesh=new T.Mesh(geometry,material);mesh.name=`vending-${m.id}`;mesh.castShadow=!m.station;mesh.receiveShadow=true;
@@ -546,14 +547,34 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
  const gatherCandidates=(ignore:(o:T.Object3D)=>boolean)=>{candidates.length=0;ignoreNow=ignore;const kids=scene.children;for(let i=0;i<kids.length;i++)walkCandidates(kids[i]);};
  /** The candidates' triangles inside the wedge box, into the shared scratch (see `wedge`). */
  const extractWedge=()=>{wedge.count=0;wedge.length=0;
-  for(const m of candidates){const g=m.geometry,pos=g.getAttribute('position') as T.BufferAttribute,idx=g.index,n=(idx?idx.count:pos.count)/3|0,s=wedge.length,box=wedge.boxes[wedge.count]??=new T.Box3();box.makeEmpty();
-   for(let t=0;t<n;t++){const a=idx?idx.getX(t*3):t*3,b=idx?idx.getX(t*3+1):t*3+1,c=idx?idx.getX(t*3+2):t*3+2;
-    triA.fromBufferAttribute(pos,a).applyMatrix4(m.matrixWorld);triB.fromBufferAttribute(pos,b).applyMatrix4(m.matrixWorld);triC.fromBufferAttribute(pos,c).applyMatrix4(m.matrixWorld);
+  for(const m of candidates){const g=m.geometry,pos=g.getAttribute('position') as T.BufferAttribute,idx=g.index,s=wedge.length,box=wedge.boxes[wedge.count]??=new T.Box3();box.makeEmpty();
+   // A geometry whose arrays were freed (lib/graphics/geometryCopies.ts) answers from the triangles kept near the machines before the free.
+   const kept=isFreed(pos)||isFreed(idx)?keptTris.get(g):undefined;if(!kept&&(isFreed(pos)||isFreed(idx)))continue;
+   const n=kept?kept.length/9:(idx?idx.count:pos.count)/3|0;
+   for(let t=0;t<n;t++){
+    if(kept){triA.fromArray(kept,t*9).applyMatrix4(m.matrixWorld);triB.fromArray(kept,t*9+3).applyMatrix4(m.matrixWorld);triC.fromArray(kept,t*9+6).applyMatrix4(m.matrixWorld);}
+    else{const a=idx?idx.getX(t*3):t*3,b=idx?idx.getX(t*3+1):t*3+1,c=idx?idx.getX(t*3+2):t*3+2;
+    triA.fromBufferAttribute(pos,a).applyMatrix4(m.matrixWorld);triB.fromBufferAttribute(pos,b).applyMatrix4(m.matrixWorld);triC.fromBufferAttribute(pos,c).applyMatrix4(m.matrixWorld);}
     if(!triBox.makeEmpty().expandByPoint(triA).expandByPoint(triB).expandByPoint(triC).intersectsBox(occluderBox))continue;
     if(wedge.length+9>wedge.tris.length){const grown=new Float64Array(wedge.tris.length*2);grown.set(wedge.tris);wedge.tris=grown;}
     const k=wedge.length;triA.toArray(wedge.tris,k);triB.toArray(wedge.tris,k+3);triC.toArray(wedge.tris,k+6);wedge.length+=9;box.union(triBox);}
    if(wedge.length>s){const w=wedge.count++;wedge.meshes[w]=m;wedge.start[w]=s;wedge.end[w]=wedge.length;box.expandByScalar(1e-4);}}
   wedge.meshes.length=wedge.count;};// drop stale references to meshes from an earlier, larger pass
+ /** Geometry freeing (lib/graphics/geometryCopies.ts, Nov 30 2026): the occluder pass reads the triangles of whatever stands near a
+  *  machine's close-up camera. Before a geometry's arrays are freed, its triangles inside any machine's close-up zone (every wedge the
+  *  pass can fit: portrait to landscape, short or tall viewport, lifted up to 1.2 m, fov 34 or wider) are kept, in local space. */
+ const keptTris=new WeakMap<T.BufferGeometry,Float32Array>(),zones:T.Box3[]=[],zoneCam=new T.PerspectiveCamera(34,1),NO_TRIS=new Float32Array(0);
+ const zonesNow=()=>{if(zones.length)return zones;for(const e of entries){const z=new T.Box3();for(const aspect of [.35,2.4])for(const vh of [400,900]){zoneCam.aspect=aspect;fitWedge(e,zoneCam,vh,1.2);z.union(occluderBox);}zones.push(z.expandByScalar(.75));}return zones;};
+ const unhookFree=onBeforeFree((g,objects)=>{const pos=g.getAttribute('position') as T.BufferAttribute|undefined,idx=g.index;
+  if(!pos||keptTris.has(g)||(pos as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute||!g.boundingSphere)return;
+  const zs=zonesNow(),n=(idx?idx.count:pos.count)/3|0,out:number[]=[],taken=new Uint8Array(n);
+  for(const o of objects){const m=o as T.Mesh;if(!m.isMesh||(m as unknown as T.InstancedMesh).isInstancedMesh)continue;m.updateWorldMatrix(true,false);
+   occluderSphere.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);const near=zs.filter(z=>z.intersectsSphere(occluderSphere));if(!near.length)continue;
+   for(let t=0;t<n;t++){if(taken[t])continue;const a=idx?idx.getX(t*3):t*3,b=idx?idx.getX(t*3+1):t*3+1,c=idx?idx.getX(t*3+2):t*3+2;
+    triA.fromBufferAttribute(pos,a).applyMatrix4(m.matrixWorld);triB.fromBufferAttribute(pos,b).applyMatrix4(m.matrixWorld);triC.fromBufferAttribute(pos,c).applyMatrix4(m.matrixWorld);
+    triBox.makeEmpty().expandByPoint(triA).expandByPoint(triB).expandByPoint(triC);if(!near.some(z=>z.intersectsBox(triBox)))continue;
+    taken[t]=1;for(const v of [a,b,c])out.push(pos.getX(v),pos.getY(v),pos.getZ(v));}}
+  keptTris.set(g,out.length?new Float32Array(out):NO_TRIS);});
  const wedgeTriangles=(e:Entry,camera:T.PerspectiveCamera,viewportHeight?:number,maxLift=0,ignore:(o:T.Object3D)=>boolean=passable)=>{fitWedge(e,camera,viewportHeight,maxLift);gatherCandidates(ignore);extractWedge();};
  /** The meshes (from the last wedgeTriangles) hit by rays from the close-up camera (lifted by `lift`) to a 5×6 grid: the face (corners and edges included) and the plinth below it, short of the machine. */
  const found=new Set<T.Mesh>();
@@ -711,7 +732,7 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
   },
   /** Called with the face corners on every awake frame while zoomed in; returns an unsubscribe. */
   watchFace(fn:(corners:{x:number;y:number}[])=>void){faceListener=fn;return()=>{if(faceListener===fn)faceListener=null;};},
-  dispose(){dropCloseUp();faces.splice(0).forEach(dropFace);closeUpStats.cachedMachines=0;occluderCache.length=0;candidates.length=0;wedge.meshes.length=wedge.count=0;glow.dispose();glowRoot.removeFromParent();root.removeFromParent();entries.forEach(e=>e.geometry.dispose());material.dispose();atlas.dispose();},
+  dispose(){dropCloseUp();faces.splice(0).forEach(dropFace);closeUpStats.cachedMachines=0;occluderCache.length=0;candidates.length=0;wedge.meshes.length=wedge.count=0;glow.dispose();glowRoot.removeFromParent();root.removeFromParent();entries.forEach(e=>e.geometry.dispose());unhookFree();material.dispose();atlas.dispose();},
  };
 }
 export type VendingMachines=ReturnType<typeof createVendingMachines>;
