@@ -22,7 +22,7 @@
  * the South platform over the water is a landable deck. Swimmers meet the piers and the sea wall (trainLayout.trainSwimBlocked).
  * Nothing here animates and nothing runs per frame except the tube's visibility test.
  */
-import * as T from 'three';
+import * as T from 'three';import {memOn} from '../memSwitches';
 import type {Obstacle} from './simulation';
 import {summitGround} from './summitIsle';
 import {skyOn,tunnelOn} from '../graphics/skySwitch';
@@ -563,6 +563,9 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}
  if(comic&&!lite&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
  const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();
+ // Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the comic wire's number[] lists (~6.6 MB) are copied into the
+ // catenary's typed arrays above and never read again; the returned closures kept them alive.
+ if(memOn('scratch')){cw.p=[];cw.n=[];cw.c=[];cw.r=[];}
  // Heat trim 2 (Nov 30 2026, comicHeatTrim.ts comicTiles; comic look): the wire was ONE mesh round the whole loop (~33k triangles drawn at
  // every spot). As tiles (same attributes, same material) frustum culling drops the stretches off screen; the bounds take the comic
  // shader's widening (up to 80 x WIRE_R). Deep in the Summit bore (boreDepth > BORE_HIDE.depth, the island chunks' rule, world.ts) the

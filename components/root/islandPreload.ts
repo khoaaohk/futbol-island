@@ -1,7 +1,7 @@
 'use client';
 import {loadGameModule,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';
-import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';
+import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -96,6 +96,10 @@ export function warmIsland(intent:WarmIntent){
  if((intent==='create'||intent==='returning')&&!prefetchAllowed())return;
  // Nov 30 2026 (lib/playSession.ts crashMarked): a device whose last game load died builds nothing behind the title until a tap.
  if(intent==='returning'&&crashMarked())return;
+ // Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_warm=0` = before): phones and tablets build nothing behind the title before a tap.
+ // The returning player's idle build held ~1 GB at the title (78.9k geometries made, 22.8k kept: the rest garbage V8 had not
+ // collected when Play was tapped), right under the load peak. They build at Play ('play', eager, behind the water fill) instead.
+ if((intent==='create'||intent==='returning')&&memOn('warm')&&memPhone()){bootMark(`warm:phone-skip-${intent}`);return;}
  bootMark(`warm:intent-${intent}`);
  const mode=intent==='play'?'eager':'idle';
  armUnused();
