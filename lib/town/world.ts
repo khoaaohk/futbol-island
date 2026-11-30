@@ -172,7 +172,11 @@ export function* buildTownSteps(scene: T.Scene) {
   const lit=(m:T.Mesh,w:number,warm:boolean|'lantern'=false)=>{m.userData.machineGlow=[w,warm];return m;};
   /** Rail audit (soft sweep, owner shot 162: a rail ended in mid-air): every rail line and post built inside a 'fence' prop (tests/soft-sweep.cjs). */
   const railAudit:{rails:[number,number,number,number,number][];posts:[number,number,number][]}={rails:[],posts:[]};
-  const cylinder=(r:number,h:number,c:string,x:number,y:number,z:number,p=town)=>{if(propTag?.kind==='fence'&&p===town&&h>=.5)railAudit.posts.push([x,z,y+h/2]);return put(new T.CylinderGeometry(r,r,h,10),c,x,y,z,p);};
+  // mem_kit (Nov 30 2026, memory lane C part 2): one CylinderGeometry per (r, h): the pieces are only read by the chunk merge (never
+  // mutated; the batch pass disposes them, a repeated dispose is harmless), so ~20 MB of identical arrays per load are not made again.
+  const cylShared=memOn('kit')?new Map<string,T.CylinderGeometry>():null;
+  const cylinder=(r:number,h:number,c:string,x:number,y:number,z:number,p=town)=>{if(propTag?.kind==='fence'&&p===town&&h>=.5)railAudit.posts.push([x,z,y+h/2]);
+    let g:T.CylinderGeometry|undefined;if(cylShared){const k=r+':'+h;g=cylShared.get(k);if(!g)cylShared.set(k,g=new T.CylinderGeometry(r,r,h,10));}return put(g??new T.CylinderGeometry(r,r,h,10),c,x,y,z,p);};
   const line=(a:T.Vector3,b:T.Vector3,r:number,c:string,p=town)=>{if(propTag?.kind==='fence'&&p===town&&Math.abs(a.y-b.y)<.05)railAudit.rails.push([a.x,a.z,b.x,b.z,a.y]);const m=cylinder(r,a.distanceTo(b),c,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,p);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());return m;};
   const sign=(text:string,w:number,h:number,x:number,y:number,z:number,bg='#244d49',ink='#fff0cf',rotation=0)=>{
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;

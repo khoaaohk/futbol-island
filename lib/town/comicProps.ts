@@ -11,6 +11,7 @@
  */
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {memOn} from '../graphics/vertexPack';
 import {ClothTrack,newClothId,CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';
 export {CLOTH_FLAG,CLOTH_HUNG,CLOTH_RIM,CLOTH_PENNANT,pennantA};
 
@@ -46,24 +47,51 @@ const K=COMIC_PAINT;
 
 /** Collects painted parts and merges them into one Kit. Colours are per triangle (flat fields), from a hex or a function of the
  *  triangle's centre in the part's own space (stripes, bands). */
+/** mem_kit (Nov 30 2026, memory lane C part 2): a part is only DESCRIBED when added (its source geometry, a matrix, flip) and written
+ *  once, transformed, into the kit's final arrays at done(): no toNonIndexed copy, no in-place transform, no mergeGeometries copy.
+ *  Same Float32 values as the copy path (`&mem_kit=0`): local values read as stored, transform in doubles, stored once as Float32.
+ *  A part that is not plain Float32 position / normal (+ uv, dropped) is baked the old way; if such a part brings any other attribute,
+ *  done() bakes every part and merges as before. Only INDEXED parts are described: a non-indexed one is transformed in place as before
+ *  (no copy there either), because callers re-add it or its clone after the add (comicPark: `b.add(g,...).add(g.clone(),...)`) and the
+ *  copy path's result depends on that mutation. A described source must not change before done() (checked by version in dev). */
+type KitPart={g:T.BufferGeometry;m:T.Matrix4;flip:boolean;n:number;baked?:boolean;keep?:boolean;ver?:number};// keep: a placed kit's geometry (the caller's: not disposed here)
+const _kv=new T.Vector3(),_kn=new T.Matrix3();
+const verOf=(g:T.BufferGeometry)=>g.attributes.position.version*7919+g.attributes.normal.version*31+(g.index?.version??0);
+const plainPart=(g:T.BufferGeometry)=>{if(Object.keys(g.morphAttributes).length)return false;const idx=g.index as (T.BufferAttribute&{isInterleavedBufferAttribute?:boolean})|null;if(idx?.isInterleavedBufferAttribute)return false;
+ for(const k in g.attributes){if(k!=='position'&&k!=='normal'&&k!=='uv')return false;const a=g.attributes[k] as T.BufferAttribute&{isInterleavedBufferAttribute?:boolean};if(a.isInterleavedBufferAttribute||!a.isBufferAttribute||a.normalized||a.itemSize!==(k==='uv'?2:3)||!(a.array instanceof Float32Array))return false;}
+ return !!g.attributes.position&&!!g.attributes.normal;};
 export class KitBuilder{
  private parts:T.BufferGeometry[]=[];private tints:number[]=[];private nv=0;private cl=new ClothTrack();
+ private direct=memOn('kit');private desc:KitPart[]=[];
  /** A mark for `cloth`: everything added after it. */
- at(){return this.parts.length;}
+ at(){return this.direct?this.desc.length:this.parts.length;}
  /** Mark every part added since `from` (see `at`) as ONE piece of cloth moving in the wind (clothWind.ts): kind (CLOTH_FLAG /
   *  CLOTH_HUNG / CLOTH_RIM), amp in metres at the free edge, `wa` -> [pin weight, along]. Call once per flag / pennant. */
- cloth(from:number,kind:number,amp:number,wa:ClothWA){let v0=0;for(let i=0;i<from;i++)v0+=this.parts[i].getAttribute('position').count;const id=newClothId();
+ cloth(from:number,kind:number,amp:number,wa:ClothWA){let v0=0;const id=newClothId();
+  if(this.direct){for(let i=0;i<from;i++)v0+=this.desc[i].n;
+   for(let i=from;i<this.desc.length;i++){const d=this.desc[i];this.cl.mark(v0,d.n,k=>this.posAt(d,k),kind,amp,wa,id);v0+=d.n;}return this;}
+  for(let i=0;i<from;i++)v0+=this.parts[i].getAttribute('position').count;
   for(let i=from;i<this.parts.length;i++){const P=this.parts[i].getAttribute('position');this.cl.mark(v0,P.count,k=>[P.getX(k),P.getY(k),P.getZ(k)],kind,amp,wa,id);v0+=P.count;}
   return this;}
+ /** Source vertex of output vertex k of a described part (index, flip). */
+ private src(d:KitPart,k:number){const t=k%3,j=d.flip&&t?k+(t===1?1:-1):k;return d.g.index?d.g.index.getX(j):j;}
+ /** Output vertex k of a described part, transformed and rounded to Float32 (what the copy path stored). */
+ private posAt(d:KitPart,k:number):[number,number,number]{if(d.baked){const P=d.g.attributes.position;return [P.getX(k),P.getY(k),P.getZ(k)];}
+  _kv.fromBufferAttribute(d.g.attributes.position as T.BufferAttribute,this.src(d,k)).applyMatrix4(d.m);return [Math.fround(_kv.x),Math.fround(_kv.y),Math.fround(_kv.z)];}
  /** Add a part with a full matrix. flip: reverse the winding (the inside of an open shell). */
  addM(g:T.BufferGeometry,c:Col,m:T.Matrix4,flip=false){
+  if(this.direct&&g.index&&plainPart(g)){const P=g.getAttribute('position'),idx=g.index,n=idx?idx.count:P.count;
+   const X=(k:number,a:'getX'|'getY'|'getZ')=>P[a](idx?idx.getX(k):k);
+   for(let i=0;i<n;i+=3){const col=rgb(typeof c==='string'?c:c((X(i,'getX')+X(i+1,'getX')+X(i+2,'getX'))/3,(X(i,'getY')+X(i+1,'getY')+X(i+2,'getY'))/3,(X(i,'getZ')+X(i+1,'getZ')+X(i+2,'getZ'))/3));
+    for(let k=0;k<3;k++)this.tints.push(col[0],col[1],col[2]);}
+   this.desc.push({g,m:m.clone(),flip,n,ver:verOf(g)});this.nv+=n;return this;}
   const n=g.index?g.toNonIndexed():g;if(n!==g)g.dispose();n.deleteAttribute('uv');
   const P=n.getAttribute('position') as T.BufferAttribute,N=n.getAttribute('normal') as T.BufferAttribute;
   for(let i=0;i<P.count;i+=3){const col=rgb(typeof c==='string'?c:c((P.getX(i)+P.getX(i+1)+P.getX(i+2))/3,(P.getY(i)+P.getY(i+1)+P.getY(i+2))/3,(P.getZ(i)+P.getZ(i+1)+P.getZ(i+2))/3));
    for(let k=0;k<3;k++)this.tints.push(col[0],col[1],col[2]);
    if(flip){const a=i+1,b=i+2;for(const A of [P,N]){const x=A.getX(a),y=A.getY(a),z=A.getZ(a);A.setXYZ(a,A.getX(b),A.getY(b),A.getZ(b));A.setXYZ(b,x,y,z);}
     for(let k=0;k<3;k++)N.setXYZ(i+k,-N.getX(i+k),-N.getY(i+k),-N.getZ(i+k));}}
-  n.applyMatrix4(m);this.parts.push(n);this.nv+=P.count;return this;}
+  n.applyMatrix4(m);if(this.direct)this.desc.push({g:n,m,flip:false,n:P.count,baked:true});else this.parts.push(n);this.nv+=P.count;return this;}
  /** Add a part at a position with yaw / pitch / roll (applied roll, pitch, then yaw). */
  add(g:T.BufferGeometry,c:Col,x=0,y=0,z=0,rx=0,ry=0,rz=0,flip=false){return this.addM(g,c,_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,rz,'YXZ')),_one),flip);}
  box(w:number,h:number,d:number,c:Col,x=0,y=0,z=0,rx=0,ry=0,rz=0){return this.add(new T.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz);}
@@ -77,8 +105,28 @@ export class KitBuilder{
  /** A flat leaf / petal: a thin diamond from the origin along +z, lifted by `pitch` and turned by `yaw`. */
  leaf(len:number,wid:number,c:Col,x:number,y:number,z:number,pitch:number,yaw:number,thick=.012){return this.add(new T.OctahedronGeometry(1,0).scale(wid/2,thick,len/2).translate(0,0,len/2),c,x,y,z,-pitch,yaw,0);}
  /** Another kit, placed. */
- kit(k:Kit,x=0,y=0,z=0,ry=0,s=1,rx=0){const g=k.geometry.clone();g.applyMatrix4(_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,0,'YXZ')),new T.Vector3(s,s,s)));this.parts.push(g);for(let i=0;i<k.tint.length;i++)this.tints.push(k.tint[i]);const c=g.getAttribute('position').count;this.cl.append(k.cloth,this.nv,c,s);this.nv+=c;return this;}
- done():Kit{const geometry=mergeGeometries(this.parts)!;this.parts.forEach(p=>p.dispose());this.parts=[];const cloth=this.cl.done(this.nv);return {geometry,tint:new Float32Array(this.tints),triangles:geometry.getAttribute('position').count/3,...(cloth?{cloth}:{})};}
+ kit(k:Kit,x=0,y=0,z=0,ry=0,s=1,rx=0){const m=_m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,0,'YXZ')),new T.Vector3(s,s,s));let c:number;
+  if(this.direct&&plainPart(k.geometry)&&!k.geometry.index){c=k.geometry.getAttribute('position').count;this.desc.push({g:k.geometry,m:m.clone(),flip:false,n:c,keep:true,ver:verOf(k.geometry)});}
+  else{const g=k.geometry.clone();g.applyMatrix4(m);if(this.direct)this.desc.push({g,m,flip:false,n:g.getAttribute('position').count,baked:true});else this.parts.push(g);c=g.getAttribute('position').count;}
+  for(let i=0;i<k.tint.length;i++)this.tints.push(k.tint[i]);this.cl.append(k.cloth,this.nv,c,s);this.nv+=c;return this;}
+ done():Kit{const geometry=this.direct?this.write():mergeGeometries(this.parts)!;this.parts.forEach(p=>p.dispose());this.parts=[];const cloth=this.cl.done(this.nv);return {geometry,tint:new Float32Array(this.tints),triangles:geometry.getAttribute('position').count/3,...(cloth?{cloth}:{})};}
+ /** done() for described parts: one Float32 position + normal array each, every part transformed straight in. */
+ private write():T.BufferGeometry{const D=this.desc;this.desc=[];
+  const odd=D.some(d=>d.baked&&(Object.keys(d.g.attributes).some(k=>k!=='position'&&k!=='normal')||!(d.g.attributes.position.array instanceof Float32Array)||!(d.g.attributes.normal?.array instanceof Float32Array)||(d.g.attributes.position as T.BufferAttribute).normalized||(d.g.attributes.normal as T.BufferAttribute).normalized));
+  if(odd||!D.length)return mergeGeometries(D.map(d=>d.baked?d.g:this.bake(d)))!;// a baked part with other attributes: the old merge decides
+  if(typeof process==='undefined'||process.env.NODE_ENV!=='production')for(const d of D)if(d.ver!==undefined&&verOf(d.g)!==d.ver)console.error('KitBuilder (mem_kit): a part changed after it was added; set &mem_kit=0 and fix the caller');
+  let V=0;for(const d of D)V+=d.n;const P=new Float32Array(V*3),N=new Float32Array(V*3);let o=0;
+  for(const d of D){const G=d.g,sp=G.attributes.position as T.BufferAttribute,sn=G.attributes.normal as T.BufferAttribute;
+   if(d.baked){P.set((sp.array as Float32Array).subarray(0,d.n*3),o*3);N.set((sn.array as Float32Array).subarray(0,d.n*3),o*3);o+=d.n;G.dispose();continue;}
+   _kn.getNormalMatrix(d.m);const s=d.flip?-1:1;
+   for(let k=0;k<d.n;k++,o++){const j=this.src(d,k);_kv.fromBufferAttribute(sp,j).applyMatrix4(d.m);P[o*3]=_kv.x;P[o*3+1]=_kv.y;P[o*3+2]=_kv.z;
+    _kv.set(Math.fround(sn.getX(j)*s),Math.fround(sn.getY(j)*s),Math.fround(sn.getZ(j)*s)).applyNormalMatrix(_kn);N[o*3]=_kv.x;N[o*3+1]=_kv.y;N[o*3+2]=_kv.z;}
+   if(!d.keep)G.dispose();}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3));return g;}
+ /** The copy path for one described part (only when the kit must be merged the old way). */
+ private bake(d:KitPart):T.BufferGeometry{const P=new Float32Array(d.n*3),N=new Float32Array(d.n*3),sp=d.g.attributes.position as T.BufferAttribute,sn=d.g.attributes.normal as T.BufferAttribute,s=d.flip?-1:1;
+  for(let k=0;k<d.n;k++){const j=this.src(d,k);P[k*3]=sp.getX(j);P[k*3+1]=sp.getY(j);P[k*3+2]=sp.getZ(j);N[k*3]=sn.getX(j)*s;N[k*3+1]=sn.getY(j)*s;N[k*3+2]=sn.getZ(j)*s;}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3));return g.applyMatrix4(d.m);}
 }
 const kb=()=>new KitBuilder();
 

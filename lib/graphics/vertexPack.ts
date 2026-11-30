@@ -14,10 +14,10 @@ import * as T from 'three';
  * Positions and the index stay as mergeGeometries makes them. Switches (memOn): `mem_pack` normals + colours (default OFF, see
  * DEFAULT_ON), `mem_uv` the uv half float / drop (default on), `mem_direct` the direct merge in world.ts (default on).
  */
-export type MemSwitch='pack'|'uv'|'free2'|'direct';
+export type MemSwitch='pack'|'uv'|'free2'|'direct'|'kit';
 /** Default per switch: `pack` (normals + colours) is OFF until the fishing backdrop reads normalized chunk attributes (lane B,
  *  fishingBackdrop.ts drops normalized colours / normals today); `&mem_pack=1` turns it on. The others are on unless `=0`. */
-const DEFAULT_ON:Record<MemSwitch,boolean>={pack:false,uv:true,free2:true,direct:true};
+const DEFAULT_ON:Record<MemSwitch,boolean>={pack:false,uv:true,free2:true,direct:true,kit:true};// kit: shared primitives + direct rigid merge (Nov 30 lane C part 2)
 const firstRead=new Map<MemSwitch,boolean>();
 function searchNow():string{try{return typeof window==='undefined'||!window.location?'':String(window.location.search??'');}catch{return '';}}
 /** `mem_<name>=0` off, `=1` on, else its default (the page's first read is kept). */
