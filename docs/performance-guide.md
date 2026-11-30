@@ -7520,3 +7520,14 @@ November 28 map restyle (local, branch `comic-map`, not deployed): the travel ma
   single effects differ frame to frame). No frame-time or phone heat run: do not read this as a thermal result.
 - Alpha-tested quads (discard) replace additive blends; overdraw of a big drawn shape (goal burst, splash crown) is opaque-ish
   instead of additive, the same area as before or smaller.
+
+## West Coast stadium: crowd blocks + pitch flicker (Nov 29 2026, both looks; local branch comic-stadiumheat, not deployed)
+
+- The stadium crowd draws in `CROWD_BLOCKS` = 8 instanced blocks (each stand half; stadiumCrowd.ts) instead of one, sharing one
+  geometry and material, so three culls the halves the portrait play camera cannot see. Crowd main-pass triangles: 74k at every
+  spot within 150 m before; after: plaza gate 17.5k, south street 40k, in a stand 34.5k, pitch level 37k, West station 0. Up to
+  7 extra draws when the whole bowl is in view. Nothing changes on screen.
+- Pitch flicker from a high camera: the bowl's apron paving lay 5 mm under the turf across the whole pitch; it now has a hole the
+  size of the pitch ring (PITCH_RING, westParkLayout.ts) and the pitch layers keep >= 14 mm apart (stadiumWorld.ts).
+- Measured on the Mac (headless, phone profile, res 3, shadow 2048) only; no phone measurement, no cooling claim. Details,
+  attribution table and the ranked list of further savings (live-match bean LOD first): comic-look/audit/STADIUM-HEAT-NOV29.md.

@@ -17,6 +17,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {effectiveTier} from '../graphics/heatTier';
+import {comicDevFlag} from '../graphics/comicLook';
 import {STADIUM} from './westParkLayout';
 import {BODY_COLOURS,SKIN_TONES} from './beanLooks';
 import {stadiumMood,type StadiumMood} from './stadiumMood';
@@ -27,6 +28,11 @@ import {STANDS,ROWS,ROW_DEPTH,SEAT_DEPTH,SEAT_TOP,rowHeight,spanSeats,standSpans
 export const CROWD_MAX_FILL=.5;
 /** The crowd shows within this distance of the stadium centre (m): the bowl's far stand is ~85 m from the centre. */
 export const CROWD_RADIUS=150;
+/** Stadium heat (Nov 29 2026, STADIUM-HEAT-NOV29.md, both looks): the crowd draws in CROWD_BLOCKS instanced blocks (each stand's two
+ *  halves) instead of one, so three culls each half on its own: the play camera's narrow portrait view sees one or two stands, and
+ *  the fans it cannot see no longer run the vertex shader (before: all ~1,000 fans, 74k triangles, whenever any part was on screen).
+ *  Same shader, same seats, same order: nothing changes on screen. */
+export const CROWD_BLOCKS=8;
 /** Triangles per mini bean: body 56 (8 sides, 3 bands and a domed top; no bottom, it sits on the seat), two arms 6 each, the
  *  scarf 4 (a front and a back quad, collapsed to nothing unless it is held up). */
 export const FAN_TRIS=72;
@@ -58,7 +64,7 @@ export const FLAG_TRIS=STAND_FLAGS.segW*STAND_FLAGS.segH*2+6;
 export function crowdFill(phone:boolean,tier:number){
  if(tier>=4)return .07;if(tier>=2)return phone?.13:.22;if(tier>=1)return phone?.2:.35;return phone?.3:CROWD_MAX_FILL;
 }
-export type Fan={x:number;y:number;z:number;yaw:number;key:number;colour:string;/** comic look: the fan's size (1 = the shipped bean) */size?:number};
+export type Fan={x:number;y:number;z:number;yaw:number;key:number;colour:string;/** comic look: the fan's size (1 = the shipped bean) */size?:number;/** the crowd block it draws in (CROWD_BLOCKS) */block?:number};
 /** Comic look (stadiumComic.ts): shirts in families. Home fans wear the club's teal, gold and cream; the away end (the north stand's east block) wears coral; a few neutrals. */
 export const COMIC_HOME=[BOWL_PAINT.teal,BOWL_PAINT.teal,BOWL_PAINT.tealL,BOWL_PAINT.deep,BOWL_PAINT.gold,BOWL_PAINT.gold,BOWL_PAINT.cream,BOWL_PAINT.navy] as const,COMIC_AWAY=[BOWL_PAINT.away,BOWL_PAINT.away,BOWL_PAINT.awayL,BOWL_PAINT.cream] as const;
 export const comicAwayEnd=(stand:string,along:number)=>stand==='north'&&along>23;
@@ -73,8 +79,8 @@ export function crowdSeats(comic=false):Fan[]{
     for(let i=0;i<ROWS;i++){
      const w=.45+.4*(1-Math.abs(sa)/reach)+.15*(1-i/ROWS),h=hash(si,i,sa),key=h/w;if(key>=CROWD_MAX_FILL)continue;
      const p=standWorld(s,s.inner+i*ROW_DEPTH+SEAT_DEPTH-.04,sa),c=hash(sa,i,si+7);
-     if(comic){const fam=comicAwayEnd(s.id,sa)?COMIC_AWAY:COMIC_HOME,v=hash(i+3,sa,si+11);out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,colour:fam[Math.floor(c*fam.length)%fam.length],size:v<.16?.74+v:.9+.24*(v-.16)/.84});continue;}
-     out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,colour:c<.68?s.team[0]:c<.9?s.team[1]:NEUTRAL[Math.floor(c*97)%NEUTRAL.length]});
+     if(comic){const fam=comicAwayEnd(s.id,sa)?COMIC_AWAY:COMIC_HOME,v=hash(i+3,sa,si+11);out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,block:si*2+(sa<0?0:1),colour:fam[Math.floor(c*fam.length)%fam.length],size:v<.16?.74+v:.9+.24*(v-.16)/.84});continue;}
+     out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,block:si*2+(sa<0?0:1),colour:c<.68?s.team[0]:c<.9?s.team[1]:NEUTRAL[Math.floor(c*97)%NEUTRAL.length]});
     }
    }
   }
@@ -179,14 +185,16 @@ const COMIC_FAN=`
    fanCol=vFanP.y<${BEAN.shirtTop.toFixed(4)}?shirt:crown;
    if(fk2>.42&&vFanP.y>${(BEAN.shirtTop-.035).toFixed(4)}&&vFanP.y<${(BEAN.shirtTop+.03).toFixed(4)})fanCol=fract(vFanP.x*7.+.5)<.5?trim:vColor;}`;
 export function createStadiumCrowd(parent:T.Object3D,phone:boolean){
- let mesh:T.InstancedMesh|null=null,flags:T.Mesh|null=null,fans:Fan[]=[],cheer=0,shownFill=-1;
+ let mesh:T.InstancedMesh|null=null,flags:T.Mesh|null=null,fans:Fan[]=[],cheer=0,shownFill=-1;const blocks:{mesh:T.InstancedMesh;fans:Fan[]}[]=[];
  const uniforms={uCheer:{value:0},uTime:{value:0},uClear:{value:new T.Vector3(0,0,-1)},uClearA:{value:new T.Vector3(0,0,-1)},uClearF:{value:Array.from({length:CLEAR_FRIENDS},()=>new T.Vector3(0,0,-1))},
   uBeat:{value:0},uSway:{value:0},uPump:{value:0},uExcite:{value:0},uWave:{value:new T.Vector2(0,0)},uScarf:{value:0},uCentre:{value:new T.Vector2(STADIUM.x,STADIUM.z)},
   uBodyPal:{value:BODY_COLOURS.slice(0,8).map(linear)},uSkinPal:{value:SKIN_TONES.slice(1,7).map(linear)}};
  const flagUniforms={uClock:{value:0},uFlagSwing:{value:0},uClear:uniforms.uClear};
  let life:CrowdLife=crowdLife(stadiumMood(),false,0);
  function build(){
-  const comic=stadiumComicOn();fans=crowdSeats(comic);
+  const comicSeats=stadiumComicOn();fans=crowdSeats(comicSeats);
+  // Dev A/B (STADIUM-HEAT-NOV29.md): &dev_fanshader=0 draws the comic crowd with the shipped fan shader (cost of COMIC_FAN).
+  const comic=comicSeats&&comicDevFlag('fanshader')!=='0';
   const mat=new T.MeshLambertMaterial();
   const B=BEAN,g=(x:number)=>x.toFixed(4);
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,uniforms);
@@ -236,13 +244,16 @@ vec2 fanRot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*
  diffuseColor.rgb=fanCol;`);
   };
   mat.customProgramCacheKey=()=>comic?'stadium-crowd-bean-comic':'stadium-crowd-bean';
-  mesh=new T.InstancedMesh(fanGeometry(),mat,fans.length);mesh.name='stadium-crowd';mesh.castShadow=mesh.receiveShadow=false;
-  const m=new T.Matrix4(),q=new T.Quaternion(),one=new T.Vector3(1,1,1),size=new T.Vector3(),up=new T.Vector3(0,1,0),c=new T.Color(),at=new T.Vector3();
-  fans.forEach((f,i)=>{m.compose(at.set(f.x,f.y-.045,f.z),q.setFromAxisAngle(up,f.yaw),f.size?size.setScalar(f.size):one);mesh!.setMatrixAt(i,m);mesh!.setColorAt(i,c.set(f.colour));});
-  mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-  // Bounds over every fan (the culling sphere covers the bowl; three culls the one draw when it is off screen).
-  mesh.computeBoundingSphere();mesh.computeBoundingBox();mesh.matrixAutoUpdate=false;mesh.updateMatrix();
-  parent.add(mesh);
+  const geo=fanGeometry(),m=new T.Matrix4(),q=new T.Quaternion(),one=new T.Vector3(1,1,1),size=new T.Vector3(),up=new T.Vector3(0,1,0),c=new T.Color(),at=new T.Vector3();
+  // One instanced block per stand half (CROWD_BLOCKS), each with its own culling sphere; fans keep the fill order inside a block.
+  for(let b=0;b<CROWD_BLOCKS;b++){const list=fans.filter(f=>(f.block??0)===b);if(!list.length)continue;
+   const im=new T.InstancedMesh(geo,mat,list.length);im.name='stadium-crowd';im.castShadow=im.receiveShadow=false;
+   list.forEach((f,i)=>{m.compose(at.set(f.x,f.y-.045,f.z),q.setFromAxisAngle(up,f.yaw),f.size?size.setScalar(f.size):one);im.setMatrixAt(i,m);im.setColorAt(i,c.set(f.colour));});
+   im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
+   // Bounds over the block's fans (the geometry's box covers every pose; +1 m for the cheer's lift and stretch).
+   im.computeBoundingSphere();im.computeBoundingBox();im.boundingSphere!.radius+=1;im.matrixAutoUpdate=false;im.updateMatrix();
+   parent.add(im);blocks.push({mesh:im,fans:list});}
+  mesh=blocks[0].mesh;
   // The stand flags: one merged mesh, one draw, waving in the vertex shader.
   const fm=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),F=STAND_FLAGS;
   fm.onBeforeCompile=sh=>{Object.assign(sh.uniforms,flagUniforms);
@@ -266,7 +277,7 @@ varying vec3 vFlagC2;varying float vFlagV;
  diffuseColor.rgb=abs(vFlagV-.5)<.17?vFlagC2:vColor;`);
   };
   fm.customProgramCacheKey=()=>'stadium-stand-flags';
-  flags=new T.Mesh(standFlagGeometry(standFlagSpots(phone?F.phone:F.desktop,comic)),fm);flags.name='stadium-stand-flags';flags.castShadow=flags.receiveShadow=false;
+  flags=new T.Mesh(standFlagGeometry(standFlagSpots(phone?F.phone:F.desktop,comicSeats)),fm);flags.name='stadium-stand-flags';flags.castShadow=flags.receiveShadow=false;
   flags.matrixAutoUpdate=false;flags.updateMatrix();parent.add(flags);
  }
  return {
@@ -275,10 +286,10 @@ varying vec3 vFlagC2;varying float vFlagV;
    *  shared mood (stadiumMood.ts, stepped by stadiumSit just before). */
   update(dc:number,x:number,z:number,onStand:boolean,dt:number,reduced:boolean,friends:readonly {x:number;z:number}[]=[]){
    const near=dc<CROWD_RADIUS;
-   if(!near){if(mesh?.visible)mesh.visible=false;if(flags?.visible)flags.visible=false;return;}
-   if(!mesh)build();const me=mesh!,tier=effectiveTier();if(!me.visible)me.visible=true;
+   if(!near){if(mesh?.visible)for(const b of blocks)b.mesh.visible=false;if(flags?.visible)flags.visible=false;return;}
+   if(!mesh)build();const me=mesh!,tier=effectiveTier();if(!me.visible)for(const b of blocks)b.mesh.visible=true;
    const showFlags=!(tier>=3||(phone&&tier>=2));if(flags&&flags.visible!==showFlags)flags.visible=showFlags;
-   const fill=crowdFill(phone,tier);if(fill!==shownFill){shownFill=fill;me.count=crowdCount(fans,fill);}
+   const fill=crowdFill(phone,tier);if(fill!==shownFill){shownFill=fill;for(const b of blocks)b.mesh.count=crowdCount(b.fans,fill);}
    const cl=uniforms.uClear.value,ca=uniforms.uClearA.value;if(onStand){cl.set(x,z,CLEAR_RADIUS);aheadClear(x,z,ca);}else{if(cl.z>0)cl.z=-1;if(ca.z>0)ca.z=-1;}
    const cf=uniforms.uClearF.value;for(let i=0;i<CLEAR_FRIENDS;i++){const f=friends[i],v=cf[i];if(f)v.set(f.x,f.z,SEAT_PITCH*.75);else if(v.z>0)v.z=-1;}
    if(cheer>0){cheer=Math.max(0,cheer-dt);uniforms.uTime.value+=dt;uniforms.uCheer.value=reduced?0:Math.min(1,cheer/.6)*Math.min(1,(CHEER_TIME-cheer)/.15);}
@@ -292,10 +303,10 @@ varying vec3 vFlagC2;varying float vFlagV;
   /** A goal: the stands bounce for CHEER_TIME (the frames run anyway: the match is on). */
   cheer(){cheer=CHEER_TIME;},
   get cheering(){return cheer>0;},
-  get mesh(){return mesh;},get flags(){return flags;},get count(){return mesh?mesh.count:0;},
+  get mesh(){return mesh;},get meshes(){return blocks.map(b=>b.mesh);},get flags(){return flags;},get count(){return blocks.reduce((n,b)=>n+b.mesh.count,0);},
   /** The uniforms the shader reads (tests and the debug hooks). */
   get uniforms(){return uniforms;},get life(){return life;},
-  dispose(){if(!mesh)return;mesh.removeFromParent();mesh.geometry.dispose();(mesh.material as T.Material).dispose();mesh.dispose();mesh=null;
+  dispose(){if(!mesh)return;mesh.geometry.dispose();(mesh.material as T.Material).dispose();for(const b of blocks){b.mesh.removeFromParent();b.mesh.dispose();}blocks.length=0;mesh=null;
    if(flags){flags.removeFromParent();flags.geometry.dispose();(flags.material as T.Material).dispose();flags=null;}},
  };
 }

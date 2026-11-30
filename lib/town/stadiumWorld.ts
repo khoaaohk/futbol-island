@@ -14,7 +14,7 @@ import {roofLampAlongs,roofLampPart,noGlow} from './stadiumLights';
 import {goalGeometry} from './fields';
 import {GOAL_DEPTH} from './goalCollisions';
 import {STADIUM_VENUE,STADIUM_PITCH_Y} from './venues';
-import {STADIUM,STADIUM_GATE} from './westParkLayout';
+import {STADIUM,STADIUM_GATE,PITCH_RING} from './westParkLayout';
 import {STADIUM_NAME,DRIP_FC_ART,PITCH_DROP,drawGateSign} from '../stadium/dripfc';
 import {segmentHitsBox} from './walkControl';
 import {SCREEN_FRAME} from './stadiumFeed';
@@ -205,18 +205,23 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
  // --- Pitch: apron, runoff, mown stripes, white markings (0.12 m lines), goals ----------------------------------------------------
  const W=S.pitchW,L=S.pitchL;
  surfaceAreas.push({kind:'pitch',x:S.x,z:S.z,w:W+8,d:L+8});
- tintGroundMesh(box(80,.02,115,'#c9b892',S.x,-.065,S.z),'path').castShadow=false;// the pitch-level ring round the boards
+ // Pitch flicker from a high camera (Nov 29 2026, STADIUM-HEAT-NOV29.md, both looks): the pitch's flat layers stood 5-9 mm apart and
+ // the bowl's apron paving (westPark.ts, 4.15 m) ran under the whole pitch 5 mm below the turf's top, so from a parachute or jetpack
+ // (150 m+) the depth test could not order them and the apron's big triangles flashed through as blocky rectangles. The apron now
+ // has a hole the size of this ring (PITCH_RING), and the layers keep >= 14 mm apart: ring top -0.085, turf top -0.06, stripes top
+ // -0.036 (where they were), lines top -0.022, circles / spots on the line tops. Feet stay on STADIUM_PITCH_Y (-0.045).
+ tintGroundMesh(box(PITCH_RING.w,.02,PITCH_RING.d,'#c9b892',S.x,-.095,S.z),'path').castShadow=false;// the pitch-level ring round the boards
  tintGroundMesh(box(20,.02,STADIUM_GATE.halfWidth*2,'#c9b892',S.x+50,-.065,S.z),'path').castShadow=false;// the gate's walk in
  // The turf keeps the island grass tint (its mottle) on a material of its own with the night fill (stadiumNight.ts): one batch.
- {const turf=box(W+8,.05,L+8,'#7ba476',S.x,-.07,S.z);turf.material=patchStadiumNight(applyGroundTint(new T.MeshStandardMaterial({color:'#7ba476',roughness:.85}),'grass'),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}
+ {const turf=box(W+8,.05,L+8,'#7ba476',S.x,-.085,S.z);turf.material=patchStadiumNight(applyGroundTint(new T.MeshStandardMaterial({color:'#7ba476',roughness:.85}),'grass'),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}
  for(let i=0;i<10;i+=2)box(W,.008,L/10,'#83b07e',S.x,-.04,S.z-L/2+(i+.5)*L/10).castShadow=false;
- const white='#f4f1e6',ln=.12,ly=-.034,netPts:number[]=[],netRuns:{start:number;count:number;x:number;z:number}[]=[];
+ const white='#f4f1e6',ln=.12,ly=-.026,netPts:number[]=[],netRuns:{start:number;count:number;x:number;z:number}[]=[];
  const lineBox=(w:number,d:number,x:number,z:number)=>{box(w,.008,d,white,x,ly,z).castShadow=false;};
  for(const sx of [-1,1])lineBox(ln,L,S.x+sx*W/2,S.z);
  for(const sz of [-1,1])lineBox(W,ln,S.x,S.z+sz*L/2);
  lineBox(W,ln,S.x,S.z);
- {const g=new T.RingGeometry(8.6,8.72,48);g.rotateX(-Math.PI/2);skip(put(g,white,S.x,ly+.004,S.z)).castShadow=false;}
- if(t.add)t.add(pitchLogo(ly+.006,t.materials));// Drip FC's drop painted in the centre circle (own mesh, 1 draw)
+ {const g=new T.RingGeometry(8.6,8.72,48);g.rotateX(-Math.PI/2);skip(put(g,white,S.x,ly+.004,S.z)).castShadow=false;}// ly+.004 = the line boxes' top
+ if(t.add)t.add(pitchLogo(ly+.007,t.materials));// Drip FC's drop painted in the centre circle (own mesh, 1 draw)
  for(const sz of [-1,1]){
   const goalZ=S.z+sz*L/2,box16=15.4,width16=38;
   lineBox(width16,ln,S.x,goalZ-sz*box16);for(const sx of [-1,1])lineBox(ln,box16,S.x+sx*width16/2,goalZ-sz*box16/2);

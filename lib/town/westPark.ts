@@ -24,7 +24,7 @@ import {softOn,softLow,SoftBoxGeometry,puffLevel,puffBall} from '../graphics/sof
 import {stadiumOrchardTrees,orchardPlanOf,ORCHARD_LEGACY,type StadiumOrchardTree} from './stadiumOrchard';
 import {createPondWaterMaterial,createPondPadMaterial,createPondBedMaterial,createTrailMaterial,pondSeaDistance} from '../graphics/pondWater';
 
-import {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PLAZA_FLAG_X,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_TRAILS,PARK_GROVES,BOWL_RING,BOWL_APRON,POND_RIM,POND_Y,POND_SIGN,POND_BENCHES,POND_BENCH_BEARINGS,POND_DEPTH,POND_JETTY,POND_JETTY_AT,POND_STALL_BEARING,POND_SAND,POND_LOBE_MAX,POND_REED_BEARINGS,POND_WALK_BEARING,PLAZA_LABEL,PARK_SIGNS,TRAIL_WIDTH,
+import {STADIUM,STADIUM_GATE,PITCH_RING,STADIUM_PLAZA,PLAZA_FLAG_X,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_TRAILS,PARK_GROVES,BOWL_RING,BOWL_APRON,POND_RIM,POND_Y,POND_SIGN,POND_BENCHES,POND_BENCH_BEARINGS,POND_DEPTH,POND_JETTY,POND_JETTY_AT,POND_STALL_BEARING,POND_SAND,POND_LOBE_MAX,POND_REED_BEARINGS,POND_WALK_BEARING,PLAZA_LABEL,PARK_SIGNS,TRAIL_WIDTH,
  inStadiumFootprint,parkPathLines,trailPoints,ringPoints,segDistance,trailBeachRun,onApron,inPond,onGrass,grassEdgeDistance,pondEdge,pondShape,pondInset,pondDepthForInset,onPondJetty,type P} from './westParkLayout';
 export {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_GROVES,BOWL_RING,inStadiumFootprint,parkPathLines};
 type Tools={
@@ -156,6 +156,9 @@ export function buildWestPark(t:Tools):WestParkStats{
  {const {w,d,r}=BOWL_APRON,a=w/2-r,b=d/2-r,shape=new T.Shape();
   shape.moveTo(-a,-d/2);shape.lineTo(a,-d/2);shape.absarc(a,-b,r,-Math.PI/2,0,false);shape.lineTo(w/2,b);shape.absarc(a,b,r,0,Math.PI/2,false);
   shape.lineTo(-a,d/2);shape.absarc(-a,b,r,Math.PI/2,Math.PI,false);shape.lineTo(-w/2,-b);shape.absarc(-a,-b,r,Math.PI,Math.PI*1.5,false);
+  // Pitch flicker fix (Nov 29 2026, STADIUM-HEAT-NOV29.md): no paving under the pitch ring (stadiumWorld.ts PITCH_RING): it lay 5 mm
+  // under the turf and flashed through it from a high camera. The ring and the turf cover the hole exactly.
+  {const hw=PITCH_RING.w/2,hd=PITCH_RING.d/2,hole=new T.Path();hole.moveTo(-hw,-hd);hole.lineTo(-hw,hd);hole.lineTo(hw,hd);hole.lineTo(hw,-hd);hole.lineTo(-hw,-hd);shape.holes.push(hole);}
   const g=new T.ShapeGeometry(shape,16);g.rotateX(-Math.PI/2);// faces up (the shape is symmetric, so its y → -z mirror is harmless)
   g.translate(BOWL_APRON.x,0,BOWL_APRON.z);const m=flat(paint(g,pathC),trailMat,-.08,'stadium-apron');m.receiveShadow=true;
   surfaceAreas.push({kind:'path',x:BOWL_APRON.x,z:BOWL_APRON.z,w,d});}
