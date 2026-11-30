@@ -39,9 +39,9 @@ export function graphicsQuality() {
  *  sharp value (the picture is what people look at when they stop). Never above the screen's own ratio. The shipped look's numbers
  *  and desktop are untouched. COMIC_PHONE_SHARP is the one constant to raise (2.25) once a real phone shows the heat allows it. */
 /* Nov 30 2026 (owner, after trying `?res=3&shadow=2048` on his iPhone: "that's the sharpness i'm looking for", phone "not hot"): a cool
-   phone now draws at the screen's own ratio (up to 3.0) with the 2048 shadow map; the governor still steps down as the phone warms:
+   phone now draws at the screen's own ratio (up to 3.0) with the 1536 shadow map; the governor still steps down as the phone warms:
    tier 0 3.0, tier 1 2.5, tier 2 2.0, tier 3 1.5, tier 4 1.25 (shadow map back to 1024 from tier 1: heatTier TIERS). */
-export const COMIC_PHONE_SHARP = 3.0, COMIC_PHONE_FLOOR = 1.25, COMIC_NOTCH = .25, COMIC_PHONE_SHADOW = 2048;
+export const COMIC_PHONE_SHARP = 3.0, COMIC_PHONE_FLOOR = 1.25, COMIC_NOTCH = .25, COMIC_PHONE_SHADOW = 1536/* owner, Nov 30: 'let's go with 1536' (everything sharp, shadows one step lower: less memory than 2048; the shipped look's phone size) */;
 export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 2.5, 2.0, 1.5, 1.25];
 export function comicPhoneLadder(tier: number, dpr: number) {
   const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))]);
