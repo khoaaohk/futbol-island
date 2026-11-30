@@ -64,7 +64,7 @@ function loadPreload(env,game){
  return cjs('components/root/islandPreload.ts',{
   './gameLoader':{loadGameModule:()=>{env.log.imports.push('game');return Promise.resolve(game??null);}},
   './gamePrefetch':{FIRST_FRAME_IMAGES:['/vending/products/balls-x.webp']},
-  '@/lib/boot/perfMarks':{bootMark:()=>{}}},
+  '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/playSession':{crashMarked:()=>false,markLoadStart:()=>{},clearLoading:()=>{}}},
   {window:env.win,document:env.doc,navigator:env.navigator,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});
 }
 (async()=>{

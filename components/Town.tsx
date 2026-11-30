@@ -65,7 +65,7 @@ import {sweepGoalFrame,type FrameHit} from '@/lib/town/goalCollisions';
 import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
-import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind} from '@/lib/playSession';
+import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,crashMarked,STABLE_MS,CRASH_CLEAR_MS} from '@/lib/playSession';
 import {countStability} from '@/lib/analytics/stabilityEvents';
 import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
@@ -234,7 +234,7 @@ import {createMatchLink} from '@/lib/multiplayer/matchLink';import {setMatchFrie
 import {LiveJoinStack,LiveJoinActions,KnockoutLeave} from '@/components/LiveJoinHud';
 import {KNOCKOUT_EXIT} from '@/lib/games/rooftopKnockout';
 import { DEFAULT_PLAYER_NUMBER } from '@/lib/graphics/shirtNumbers';
-import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize } from '@/lib/graphics/quality';
+import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, PHONE_GENTLE_START, STEP_UP_AFTER_MS, stepUpSharp } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
 import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
 import {ballGround,OUT_OF_PLAY_NOTE} from '@/lib/town/ballSea';
@@ -654,6 +654,8 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     // MSAA per lib/graphics/quality phoneGraphicsFor (kept on for phones after the Sep 26 2026 visual check; the lever is PHONE_ANTIALIAS_OFF_AT_DPR2).
     // Preload pass (Oct 9 2026): the title screen may have built the static island already (lib/town/islandWarm.ts: renderer with
     // its shaders compiled, scene, world, vending machines). Take it; without one (a reload, /island-return) build as before.
+    // Crash-loop guard (Nov 30 2026, lib/playSession.ts): the heavy load starts now; a page that dies before STABLE_MS is not resumed.
+    markLoading();
     const warm=takeWarmIsland();
     try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}
     let savedMuted=false;try{savedMuted=localStorage.getItem('fi2-sound-muted')==='true';}catch{}
@@ -2058,7 +2060,14 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Nov 30 2026 (iPhone kick-outs; lib/playSession.ts, KICKOUT-MEMORY-NOV29.md): this tab is playing. The heartbeat keeps the
     // player's spot in the island-return slot, so a page iOS reloads (memory) comes straight back in at that spot, not at the title.
     const beat=()=>{if(disposed)return;markPlaying();saveArcadeDeparture.current();};
-    const onPageHide=()=>{saveArcadeDeparture.current();markLeft();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
+    // Crash-loop guard (lib/playSession.ts): STABLE_MS of play lets a reload come straight back in; CRASH_CLEAR_MS clears the device's
+    // crash mark; a hidden tab or a deliberate leave is not a load crash. Gentle start (quality.ts PHONE_GENTLE_START, off by default):
+    // after STEP_UP_AFTER_MS of visible, cool play with no crash mark the ladder lifts to the screen's ratio.
+    const stableTimer=window.setTimeout(()=>{if(!disposed)markStable();},STABLE_MS),clearTimer=window.setTimeout(()=>{if(!disposed)clearCrashMark();},CRASH_CLEAR_MS);
+    const onHiddenLoad=()=>{if(document.hidden)clearLoading();};document.addEventListener('visibilitychange',onHiddenLoad);
+    let visiblePlayMs=0;const stepTimer=PHONE_GENTLE_START&&!crashMarked()?window.setInterval(()=>{if(disposed||document.hidden||glGone)return;visiblePlayMs=effectiveTier()===0?visiblePlayMs+5000:0;if(visiblePlayMs>=STEP_UP_AFTER_MS){clearInterval(stepTimer);stepUpSharp();motionResolution.setTier(effectiveTier());}},5000):0;
+    disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
+    const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
     window.addEventListener('pagehide',onPageHide);window.addEventListener('pageshow',onPageShow);document.addEventListener('visibilitychange',beat);
     disposers.add(()=>{clearInterval(beatTimer);window.removeEventListener('pagehide',onPageHide);window.removeEventListener('pageshow',onPageShow);document.removeEventListener('visibilitychange',beat);});
