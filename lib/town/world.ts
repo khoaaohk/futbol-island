@@ -65,7 +65,7 @@ import {createShapePicker} from './buildingShapes';
 import {buildSoftHouse,roofDeckColour,roofSlab} from './softHouses';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {memOn,mergePacked,packValues,samplesUv} from '../graphics/vertexPack';
+import {memOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
 import { propBox, puffGeo, puffLevel, softLow, softOn, softPatchGeometry, sillGeometry, SoftBoxGeometry, pebbleGeometry, puffBall, type SoftOpts } from '../graphics/softBox';
 import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
@@ -2148,7 +2148,7 @@ export function* buildTownSteps(scene: T.Scene) {
   });
   const canopies=canopyCollector.finish();canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
-  type Piece={object:T.Mesh;matrix:T.Matrix4;paint?:T.MeshStandardMaterial;fade?:T.Material;material:T.Material;stadiumPiece:boolean;px:number;pz:number;wind?:[number,number,number]};
+  type Piece={object:T.Mesh;matrix:T.Matrix4;paint?:T.MeshStandardMaterial;fade?:T.Material;material:T.Material;stadiumPiece:boolean;px:number;pz:number;wind?:[number,number,number];/** finished at collection (cloth) */geom?:T.BufferGeometry};
   type Batch={material:T.Material;castShadow:boolean;geometries:T.BufferGeometry[];pieces:Piece[];mesh?:T.Mesh;starts?:number[];kinds:string[];depthPiece?:number;/** lampPost.ts far / near lamp pieces: 1 far, 2 near, 0 neither */lod?:number[];lamps?:number[]};
   // Where each tagged prop's pieces go: batch + index in that batch (→ vertex start once merged) + world bounds.
   const gashaponPieces=new Map<string,{batch:Batch;index:number}[]>();
@@ -2270,6 +2270,9 @@ export function* buildTownSteps(scene: T.Scene) {
     if(scrU.length<V*2)scrU=new Float32Array(Math.ceil(V*2*1.25));if(scrI.length<I)scrI=new Uint32Array(Math.ceil(I*1.25));
     let v0=0,i0=0,maxIndex=0;
     for(const d of pieces){const g=d.object.geometry,sp=g.attributes.position as T.BufferAttribute,n=sp.count,m=d.matrix;
+      if(d.geom){const G=d.geom,A=(k:string)=>G.attributes[k].array as Float32Array;P.set(A('position'),v0*3);if(hasN)scrN.set(A('normal'),v0*3);scrU.set(A('uv'),v0*2);if(cw)scrC.set(A('color'),v0*cw);
+        if(d.wind){const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));view.setAttribute('uv',new T.BufferAttribute(scrU.subarray(v0*2,(v0+n)*2),2));markSway(view,d.wind[0],d.wind[1],d.wind[2]);}
+        const gi=G.index!;for(let j=0,c=gi.count;j<c;j++){const x=gi.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=gi.count;v0+=n;continue;}
       for(let i=0;i<n;i++){vA.fromBufferAttribute(sp,i).applyMatrix4(m);const o=(v0+i)*3;P[o]=vA.x;P[o+1]=vA.y;P[o+2]=vA.z;}
       const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));
       if(hasN){const sn=g.attributes.normal as T.BufferAttribute;nM.getNormalMatrix(m);for(let i=0;i<n;i++){vA.fromBufferAttribute(sn,i).applyNormalMatrix(nM);const o=(v0+i)*3;scrN[o]=vA.x;scrN[o+1]=vA.y;scrN[o+2]=vA.z;}
@@ -2307,8 +2310,9 @@ export function* buildTownSteps(scene: T.Scene) {
     // Direct merge (vertexPack.ts, Nov 30 2026 memory lane C; `&mem_direct=0` = the clone-per-piece path): the piece is only described
     // here; the merge writes its transformed vertices straight into the chunk's final arrays (no clone, no filler, no merge copy).
     const d:Piece={object,matrix:directMerge?object.matrixWorld.clone():object.matrixWorld,paint,fade,material,stadiumPiece,px:position.x,pz:position.z};
-    const geom=directMerge?null:object.geometry.clone().applyMatrix4(object.matrixWorld);
-    if(geom)finishPiece(geom,d,false);
+    // Cloth pieces are finished here, in traverse order, even in the direct merge: clothWind's ids and seeds are handed out island-wide in call order.
+    const eager=directMerge&&!!(object.userData.cloth||object.userData.clothAt),built=directMerge&&!eager?null:object.geometry.clone().applyMatrix4(object.matrixWorld);
+    if(built)finishPiece(built,d,false);if(eager)d.geom=built!;const geom=eager?null:built;
     let batch=batches.get(key);if(!batch){batch={material,castShadow:object.castShadow,geometries:[],pieces:[],kinds:[]};batches.set(key,batch);}if(geom)batch.geometries.push(geom);else batch.pieces.push(d);batch.kinds.push((object.userData.propTag as PropTag|undefined)?.kind??'');original.push(object);if(object.userData.depthColors)batch.depthPiece=size(batch)-1;
     {const far=object.userData.lampFar as number[]|undefined,near=object.userData.lampNear as number[]|undefined,lod=far?1:near?2:0;if(lod||batch.lod){batch.lod??=new Array(size(batch)-1).fill(0);batch.lod.push(lod);}
      if(near){batch.lamps??=[];const L=batch.lamps;let seen=false;for(let i=0;i<L.length;i+=3)if(L[i]===near[0]&&L[i+2]===near[2]){seen=true;break;}if(!seen)L.push(near[0],near[1],near[2]);}}
@@ -2336,7 +2340,8 @@ export function* buildTownSteps(scene: T.Scene) {
   for(const [key,batch] of batches){const {material,castShadow}=batch;
     // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
     // straight into its final arrays; any other batch is cloned and merged as before (same content either way).
-    if(batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.object.geometry.clone().applyMatrix4(d.matrix);finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return g;});batch.pieces=[];}
+    if(batch.pieces.length){if(directFits(batch.pieces))packStats.direct++;else packStats.fallback++;}
+    if(batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.geom??d.object.geometry.clone().applyMatrix4(d.matrix);if(!d.geom)finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return g;});batch.pieces=[];}
     const geometries=batch.geometries,direct=batch.pieces.length>0;
     const counts=direct?batch.pieces.map(d=>d.object.geometry.getAttribute('position').count):geometries.map(g=>g.getAttribute('position').count),icounts=direct?batch.pieces.map((d,i)=>d.object.geometry.index?d.object.geometry.index.count:counts[i]):geometries.map(g=>g.index!.count);
     let vertex=0;batch.starts=counts.map(c=>{const start=vertex;vertex+=c;return start;});

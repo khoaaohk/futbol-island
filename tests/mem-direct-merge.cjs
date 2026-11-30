@@ -27,7 +27,8 @@ function world(search){
  const stats=load('lib/graphics/vertexPack.ts').packStats;
  return {chunks:scene.children.filter(o=>o.isMesh&&o.name.startsWith('island-chunk-')),ms:Date.now()-t0,stats};
 }
-const A=world('?mem_direct=0&mem_pack=0&mem_uv=0'),B=world('?mem_pack=0&mem_uv=0'),C=world('?mem_pack=1');
+for(const look of (process.env.LOOKS??'classic,comic').split(',')){const L=look==='comic'?'look=comic&':'';
+const A=world('?'+L+'mem_direct=0&mem_pack=0&mem_uv=0'),B=world('?'+L+'mem_pack=0&mem_uv=0'),C=world('?'+L+'mem_pack=1');console.log('== '+look+': direct batches '+B.stats.direct+', fallback '+B.stats.fallback);
 console.log(`chunks ${A.chunks.length}; build ms: old ${A.ms}, direct ${B.ms}, direct+pack ${C.ms}`);
 assert.equal(B.chunks.length,A.chunks.length);assert.equal(C.chunks.length,A.chunks.length);
 const bytes=ch=>{let b=0;for(const c of ch){const g=c.geometry;for(const k in g.attributes)b+=g.attributes[k].array.byteLength;if(g.index)b+=g.index.array.byteLength;}return b;};
@@ -53,5 +54,6 @@ assert.ok(worstN<=1/65534+1e-9,'normal '+worstN);assert.ok(worstC<=1/131070+1e-9
 const MB=b=>(b/1048576).toFixed(1);
 console.log(`bit-identical (direct, Float32): ${exact}/${A.chunks.length} chunks; packed: normal err ${worstN.toExponential(2)}, colour err ${worstC.toExponential(2)}, uv dropped ${dropped}, uv half ${half}`);
 console.log(`chunk bytes: old ${MB(bytes(A.chunks))} MB, direct ${MB(bytes(B.chunks))} MB, packed ${MB(bytes(C.chunks))} MB; pack stats ${JSON.stringify(C.stats)}`);
+}
 console.log('mem-direct-merge: ok');
 })().catch(e=>{console.error(e);process.exit(1);});

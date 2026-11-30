@@ -27,7 +27,7 @@ export function memOn(name:MemSwitch,q?:string):boolean{
 }
 function readSwitch(name:MemSwitch,q:string):boolean{try{const v=new URLSearchParams(q).get('mem_'+name);return v==='0'?false:v==='1'?true:DEFAULT_ON[name];}catch{return DEFAULT_ON[name];}}
 
-export const packStats={batches:0,bytesFloat:0,bytesPacked:0,normal:{i16:0,f32:0},color:{u16:0,f32:0},uv:{f16:0,f32:0,dropped:0}};
+export const packStats={direct:0,fallback:0,batches:0,bytesFloat:0,bytesPacked:0,normal:{i16:0,f32:0},color:{u16:0,f32:0},uv:{f16:0,f32:0,dropped:0}};
 const MAP_KEYS=['map','alphaMap','aoMap','lightMap','emissiveMap','bumpMap','normalMap','roughnessMap','metalnessMap','displacementMap','specularMap','clearcoatMap','sheenColorMap','transmissionMap','iridescenceMap','anisotropyMap','thicknessMap','specularIntensityMap','specularColorMap','envMap','matcap'] as const;
 /** Does this material read a texture through uv (any map but envMap / matcap / gradientMap, which do not use uv)? */
 export function samplesUv(material:T.Material):boolean{
