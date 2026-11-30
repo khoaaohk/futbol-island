@@ -1,5 +1,5 @@
 import { comicOn, urlSearch } from './comicLook';
-import { resumedThisSession } from '../playSession';
+import { crashLevel, resumedThisSession } from '../playSession';
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
  * MSAA stays ON: the approved "antialias off at DPR ≥ 2" was checked at 390×844 DPR 3 and iPad and left thin pitch lines broken into
@@ -28,7 +28,7 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (resumedThisSession() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
   }
   return q;
 }
@@ -48,7 +48,26 @@ export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 2.5, 2.0,
  *  grows too large; a WebGL context that could not come back) holds 2.0 at most and a 1024 shadow map: the render targets at 3.0 on an
  *  iPhone are ~2.25x the 2.0 ones (KICKOUT-MEMORY-NOV29.md). The owner's &res= / &shadow= switches are not capped. */
 export const LOST_PAGE_RATIO = 2.0, LOST_PAGE_SHADOW = 1024;
-export const lostPageCap = () => resumedThisSession() ? LOST_PAGE_RATIO : Infinity;
+/** Crash mark (Nov 30 2026, lib/playSession.ts crashMarked: a game load died on this device before it was stable): 1.5 and a 1024 shadow
+ *  map until one session survives 2 minutes. */
+export const CRASH_MARK_RATIO = 1.5;
+/** A second load in a row died (at the conservative settings): the lowest rung, a 512 shadow map, and no post smoother (comicLook.ts). */
+export const CRASH_TWICE_RATIO = 1.25, CRASH_TWICE_SHADOW = 512;
+/** Gentle start (Nov 30 2026, Safari crash report; OFF by default, owner: 3.0 from the first frame works on his phone): when
+ *  PHONE_GENTLE_START is true a phone starts at PHONE_START_RATIO and Town calls stepUpSharp() after STEP_UP_AFTER_MS of cool,
+ *  visible play with no crash mark; the ladder then reaches the screen's ratio (COMIC_PHONE_SHARP). */
+export const PHONE_GENTLE_START = false, PHONE_START_RATIO = 2.0, STEP_UP_AFTER_MS = 20_000;
+let steppedUp = false;
+/** Town: the session ran smoothly for STEP_UP_AFTER_MS; lift the gentle-start cap (call motionResolution.setTier after). */
+export function stepUpSharp() { steppedUp = true; }
+export function phoneRatioCap(o: { crash?: number; resumed?: boolean; gentle?: boolean; stepped?: boolean } = {}) {
+  const crash = o.crash ?? crashLevel(), resumed = o.resumed ?? resumedThisSession(), gentle = o.gentle ?? PHONE_GENTLE_START, stepped = o.stepped ?? steppedUp;
+  if (crash >= 2) return CRASH_TWICE_RATIO;
+  if (crash) return CRASH_MARK_RATIO;
+  if (resumed) return LOST_PAGE_RATIO;
+  return gentle && !stepped ? PHONE_START_RATIO : Infinity;
+}
+export const lostPageCap = () => phoneRatioCap();
 export function comicPhoneLadder(tier: number, dpr: number) {
   const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))], lostPageCap());
   return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - COMIC_NOTCH)) };

@@ -34,6 +34,15 @@ const {createIslandShadowFit,fitShadowsToBox}=load('lib/graphics/islandShadows.t
  const cap=new T.Texture();cap.minFilter=T.LinearMipmapLinearFilter;const s2=new T.Scene();s2.add(new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({map:cap})));sharpenSceneTextures(s2,2);assert.equal(cap.anisotropy,2,'capped by the device');
  assert.match(read('components/Town.tsx'),/sharpenSceneTextures\(scene,renderer\.capabilities\.getMaxAnisotropy\(\)\);/);}
 // 4. Phones start at 1.75 while cool (user decision Sep 26 2026) and never switch resolution by motion; the tiers take it down.
+// Nov 30 2026 crash guard (lib/playSession.ts): a crash-marked device starts at 1.5, a second death in a row at 1.25; the gentle start
+// (PHONE_GENTLE_START, off by default) caps a fresh phone at 2.0 until stepUpSharp(); a resumed tab holds 2.0; otherwise the screen's ratio.
+{const Q=load('lib/graphics/quality.ts',{process:{env:{NODE_ENV:'production'}}});
+ assert.equal(Q.PHONE_GENTLE_START,false,'gentle start is OFF by default (owner: 3.0 from the first frame)');
+ assert.equal(Q.phoneRatioCap({crash:0,resumed:false}),Infinity,'no mark: the full ladder');
+ assert.equal(Q.phoneRatioCap({crash:1,resumed:false}),1.5);assert.equal(Q.phoneRatioCap({crash:2,resumed:true}),1.25);assert.equal(Q.phoneRatioCap({crash:0,resumed:true}),2);
+ assert.equal(Q.phoneRatioCap({crash:0,resumed:false,gentle:true,stepped:false}),2,'gentle start');assert.equal(Q.phoneRatioCap({crash:0,resumed:false,gentle:true,stepped:true}),Infinity,'stepped up: screen ratio');
+ assert.equal(Q.phoneRatioCap({crash:1,resumed:false,gentle:true,stepped:true}),1.5,'a crash mark never steps up');
+ assert.equal(Q.comicPhoneLadder(0,3).sharp,3,'no storage, no mark: 3.0 at tier 0 (owner)');}
 {const Q=load('lib/graphics/quality.ts',{process:{env:{NODE_ENV:'production'}}});assert.equal(Q.PHONE_PIXEL_RATIO,1.75);assert.equal(Q.phoneGraphicsFor(3,true).pixelRatio,1.75);assert.equal(Q.phoneGraphicsFor(2,false).pixelRatio,2,'desktop unchanged');
  const H=load('lib/graphics/heatTier.ts',{localStorage:{getItem:()=>null,setItem(){},removeItem(){}}});assert.equal(H.TIERS[1].maxPixelRatio,1.5,'first sign of throttling: 1.5');
  assert.match(read('lib/graphics/islandHeat.ts'),/new URLSearchParams\(window\.location\.search\)\.get\('heat'\)==='1'/,'hidden ?heat=1 readout');
