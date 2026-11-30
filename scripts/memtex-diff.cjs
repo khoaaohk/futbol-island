@@ -24,12 +24,14 @@ async function run(browser,q,tag){
  for(let i=0;i<40;i++){await page.waitForTimeout(500);const b=await vis('button:has-text("Get my code")')||await vis('button:has-text("I saved it")');if(b){await b.tap().catch(()=>{});continue;}if(await vis('[data-title-card] [data-landing-play]'))break;}
  const T0=Date.now();const play=await vis('[data-title-card] [data-landing-play]');if(play)await play.tap().catch(()=>{});
  while(Date.now()-T0<240000){if(await page.locator('[data-job-wallet]').count())break;const p2=await vis('[data-title-card] [data-landing-play]');if(p2&&Date.now()-T0>3000)await p2.tap().catch(()=>{});await page.waitForTimeout(250);}
+ for(let i=0;i<12;i++){const k=await vis('button:has-text("Skip")');if(k){await k.tap().catch(()=>{});await page.waitForTimeout(800);}else if(i>3)break;else await page.waitForTimeout(800);}
  await page.waitForFunction(()=>window.__fi2&&window.__fi2.teleport&&window.__fi2.scene,null,{timeout:60000});await page.waitForTimeout(8000);
  const shots={};
  for(const [name,x,z,yaw] of PLACES){
   await page.evaluate(([n,x,z,yaw])=>{let X=x,Z=z;if(n==='bakery'){let o=null;window.__fi2.scene.traverse(c=>{if(!o&&/bakery/i.test(c.name||''))o=c;});if(o){const v=o.getWorldPosition(o.position.clone());X=v.x;Z=v.z+8;}}
    window.__hold=false;window.__fi2.teleport(X,Z,yaw);},[name,x,z,yaw]);
   await page.waitForTimeout(7000);await page.evaluate(()=>{window.__hold=true;});await page.waitForTimeout(400);
+  const pos=await page.evaluate(()=>{const p=window.__fi2.player&&window.__fi2.player.root&&window.__fi2.player.root.position;return p?[Math.round(p.x),Math.round(p.z)]:null;});console.error(tag,name,'at',JSON.stringify(pos));
   const a=await page.screenshot();
   // the static picture only: hide everything that moves (instanced crowds, skinned / animated things, anything not under the static town)
   await page.evaluate(()=>{const F=window.__fi2;let town=null;F.scene.traverse(o=>{if(!town&&/^island-chunk-/.test(o.name||'')){let p=o;while(p.parent&&p.parent!==F.scene)p=p.parent;town=p;}});if(!town)throw new Error('no town group');const hid=[];
