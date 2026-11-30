@@ -132,7 +132,7 @@ import {nearFerryDeck,ferryUnstick} from '@/lib/town/ferryBoarding';
 import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
 import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
-import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
+import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {createLinkGate,type LinkGate} from '@/lib/graphics/linkGate';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons,installRtWatch} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
 import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
 import {comicTrim,FAR_PEOPLE_SHADOW} from '@/lib/graphics/comicHeatTrim';
 import {createCharacterArrival} from '@/lib/graphics/characterArrival';
@@ -673,7 +673,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     markLoading();
     {const q0=graphicsQuality();writeRecord({v:1,s:0,ph:'loading',pl:'',ac:'',rd:'',lk:comicOn()?'comic':'classic',r:q0.pixelRatio,sh:q0.shadowSize,t:effectiveTier(),q:'start',ft:0,mp:0,np:0,g:0,tx:0,pr:0,mb:0,cl:0,b:[],bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height)),fm:devFam.family,os:devFam.os});}beacon('town:take-warm');
     const warm=takeWarmIsland();
-    try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}beacon('town:renderer');
+    try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}beacon('town:renderer');disposers.add(installRtWatch(renderer));/* rt:<size> beacons for each render target allocation (lib/graphics/loadDiag.ts) */
     const baseRender=renderer.render;// three's own render, before the comic look / view gate wrap it (the budgeted upload draws with it: lib/graphics/uploadBudget.ts)
     let savedMuted=false;try{savedMuted=localStorage.getItem('fi2-sound-muted')==='true';}catch{}
     const savedVolume=(key:string,fallback:number)=>{try{const raw=localStorage.getItem(key),n=raw===null?fallback:Number(raw);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):fallback;}catch{return fallback;}};
@@ -2141,7 +2141,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // phones and tablets under the comic look (`&geofree=0` off, `&geofree=1` anywhere). The fishing backdrop is copied from the chunks
     // first (a few ms a slice); then a few passes after the island is built, and one a minute for parts built later. Characters
     // (createPlayer rigs), the vending cabinets and anything marked keepCpu are kept; the player is skipped too.
-    let calmFrame:((first:boolean)=>void)|null=null;// mem_calm geometry passes after frame 0 (below)
+    let calmFrame:((first:boolean)=>void)|null=null;let linkGate:LinkGate|null=null,linkTried=false;disposers.add(()=>linkGate?.dispose());// mem_calm geometry passes after frame 0 (below)
     if(geometryFreeEnabled(window.location.search,{comic:comicOn(),coarse:window.matchMedia('(pointer: coarse)').matches})){installUploadMarks();let passes=0,ready=false;
      // Until the backdrop is built, the chunks it copies from (and the umbrella canopies it copies whole) are held back; the rest goes now.
      const held=()=>{const out:T.Object3D[]=[player.root];if(ready)return out;for(const o of scene.children)if(isChunk(o))out.push(o);scene.traverse(o=>{if(o.userData.umbrellaAnimated)out.push(o);});return out;};
@@ -2181,6 +2181,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(firstFrame&&groundGate&&!disposed){frame=requestAnimationFrame(animate);last=now;accumulator=0;if(document.hidden||glGone)return;if(groundGate.pending()){groundGate.step();return;}/* mem_slices: the ground's budgeted slices, then the bake, then Town's own gate */bootMark('ground:done');groundGate.dispose();groundGate=null;bakeShore();makeTownGate();return;}
       if(firstFrame&&uploadGate?.pending()&&!disposed){frame=requestAnimationFrame(animate);if(!document.hidden&&!glGone)uploadGate.step();last=now;accumulator=0;return;}/* mem_upload: one upload slice per frame behind the loading fill before the first frame (lib/graphics/uploadBudget.ts) */
       if(firstFrame&&uploadGate){bootMark('town:upload-done');uploadDone(uploadGate.stats);uploadGate.dispose();uploadGate=null;}
+      if(firstFrame&&!linkTried){linkTried=true;if(memPhoneOn('links')){try{linkGate=createLinkGate(renderer,scene,camera,sceneSpawn,{beacon,gap:fn=>whenIdle(fn,GAP_MS)});beacon(`links:start ${linkGate.stats.items}`);}catch{linkGate=null;}}}
+      if(firstFrame&&linkGate?.pending()&&!disposed){frame=requestAnimationFrame(animate);if(!document.hidden&&!glGone)linkGate.step();last=now;accumulator=0;return;}/* mem_links: the first frames' programs linked one at a time behind the fill (lib/graphics/linkGate.ts) */
+      if(firstFrame&&linkGate){beacon(`links:end ${linkGate.stats.links} ${linkGate.stats.ms}ms`);linkGate.dispose();linkGate=null;}
       loopSleeping=false;if(firstFrame){bootMark('town:frame0-start');loadDiag()?.armObjects(DIAG_OBJECT_CAP);}
       if(disposed||isVideoPlaying()){last=now;accumulator=0;return;}frame=requestAnimationFrame(animate);
       if(document.hidden||glGone){last=now;return;}

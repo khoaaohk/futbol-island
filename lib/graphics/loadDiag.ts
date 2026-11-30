@@ -52,6 +52,39 @@ export function playLabel(frame:number,upBytes:number,links:number,textures:numb
  * copies alive in the scene>`. Counts buffer uploads by wrapping gl.bufferData / bufferSubData / texStorage2D / texImage2D (bytes only,
  * no beacon per call). `isFreed` skips freed copies (reading them would trip geometryCopies' trap). Stops itself; never throws.
  */
+/**
+ * Render-target watch (Nov 30 2026, the iPhone XS dies 1-3 s after frame 0): from the renderer's creation for RT_WATCH_MS, every
+ * texture / renderbuffer attached to a framebuffer writes `rt:<w>x<h> <format hex> <c|d|s>` to the load beacon (a new
+ * WebGLRenderTarget or a setSize re-allocation), and the alive count / bytes are kept for the per-frame lines (deletes subtract).
+ */
+export const RT_WATCH_MS=45_000,RT_BEACON_CAP=40;
+const rtStats={n:0,bytes:0,beacons:0};
+export function renderTargetStats(){return {n:rtStats.n,bytes:rtStats.bytes};}
+/** Pure: bytes per texel for a sized internal format (unknown: 4). */
+export function texelBytes(f:number):number{return ({0x8058:4,0x8C43:4,0x881A:8,0x8814:16,0x822E:4,0x8D48:1,0x81A5:2,0x81A6:4,0x8CAC:4,0x88F0:4,0x8CAD:8,0x8229:1,0x822B:2,0x822D:2,0x8230:8,0x8051:3,0x8D62:2,0x8C3A:4} as Record<number,number>)[f]??4;}
+export function installRtWatch(renderer:T.WebGLRenderer):()=>void{
+ const restore:(()=>void)[]=[];
+ try{
+  const gl=renderer.getContext() as Gl,size=new WeakMap<object,{w:number;h:number;f:number;b:number}>(),attached=new WeakSet<object>();
+  const wrap=(fn:string,after:(a:unknown[],r:unknown)=>void)=>{const orig=gl[fn] as ((...a:unknown[])=>unknown)|undefined;if(typeof orig!=='function')return;
+   gl[fn]=function(...a:unknown[]){const r=orig.apply(gl,a);try{after(a,r);}catch{}return r;};restore.push(()=>{gl[fn]=orig;});};
+  const bound=(t:number)=>gl.getParameter(t===0x8D41?0x8CA7:t===0x8513?0x8514:0x8069) as object|null;// RENDERBUFFER_BINDING / cube / 2D
+  wrap('texStorage2D',a=>{const t=bound(Number(a[0]));if(t){const w=Number(a[3]),h=Number(a[4]),f=Number(a[2]);size.set(t,{w,h,f,b:w*h*texelBytes(f)*(Number(a[1])>1?1.33:1)});}});
+  wrap('texImage2D',a=>{if(a.length<9||a[1]!==0)return;const t=bound(Number(a[0]));if(t){const w=Number(a[3]),h=Number(a[4]),f=Number(a[2]);size.set(t,{w,h,f,b:w*h*texelBytes(f)});}});
+  const rb=(a:unknown[],ms:boolean)=>{const t=bound(0x8D41);if(!t)return;const o=ms?1:0,samples=ms?Math.max(1,Number(a[1])):1,f=Number(a[1+o]),w=Number(a[2+o]),h=Number(a[3+o]);size.set(t,{w,h,f,b:w*h*texelBytes(f)*samples});};
+  wrap('renderbufferStorage',a=>rb(a,false));wrap('renderbufferStorageMultisample',a=>rb(a,true));
+  const attach=(obj:unknown,att:number)=>{if(!obj||attached.has(obj as object))return;attached.add(obj as object);const s=size.get(obj as object);rtStats.n++;rtStats.bytes+=s?.b??0;
+   if(rtStats.beacons++<RT_BEACON_CAP)beacon(`rt:${s?s.w+'x'+s.h:'?'} ${s?s.f.toString(16):'?'} ${att===0x8D00?'d':att===0x8D20?'s':att===0x821A?'ds':'c'}`);};
+  wrap('framebufferTexture2D',a=>attach(a[3],Number(a[1])));wrap('framebufferRenderbuffer',a=>attach(a[3],Number(a[1])));
+  const del=(a:unknown[])=>{const o=a[0] as object|null;if(o&&attached.has(o)){attached.delete(o);rtStats.n--;rtStats.bytes-=size.get(o)?.b??0;}};
+  wrap('deleteTexture',del);wrap('deleteRenderbuffer',del);
+ }catch{/* best effort */}
+ const end=()=>{for(const f of restore.reverse())try{f();}catch{}restore.length=0;};
+ if(typeof setTimeout!=='undefined')setTimeout(end,RT_WATCH_MS);
+ return end;
+}
+/** Every frame for this many frames after frame 0 gets its own line; renderer.render calls are named in the first PASS_FRAMES. */
+export const PLAY_EVERY_FRAMES=90,PASS_FRAMES=2;
 export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFreed:(a:unknown)=>boolean):()=>void{
  let stop=false,frame=0,up=0,lastBeacon=0,raf=0,lastSent=0,lastKey='';const restore:(()=>void)[]=[];
  try{
@@ -69,10 +102,16 @@ export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFre
     const arr=x.data?x.data.array:x.array;if(arr&&!seen.has(arr)){seen.add(arr);b+=arr.byteLength;}};
    for(const k in g.attributes)take(g.attributes[k]);take(g.index);});
   return b;};
- const tick=()=>{if(stop)return;frame++;const now=performance.now();
-  if(frame<=180?frame%10===0:now-lastBeacon>=500){lastBeacon=now;try{const c=cpu(),key=`${Math.round(up/1048576)} ${renderer.info.programs?.length??0} ${renderer.info.memory.textures} ${Math.round(c/1048576)}`;
+ let prevT=performance.now(),cpuLast=0;// cpu: every frame for 10, then every 5th (a scene traversal)
+ const tick=()=>{if(stop)return;frame++;const now=performance.now(),ms=now-prevT;prevT=now;
+  if(frame<=PLAY_EVERY_FRAMES){try{const rt=renderTargetStats();beacon(`f${frame} ${Math.round(ms)} up${(up/1048576).toFixed(1)} l${renderer.info.programs?.length??0} t${renderer.info.memory.textures} rt${rt.n}/${Math.round(rt.bytes/1048576)} cpu${Math.round((cpuLast=frame<=10||frame%5===0?cpu():cpuLast)/1048576)}`);}catch{}lastBeacon=now;}
+  else if(frame<=180?frame%10===0:now-lastBeacon>=500){lastBeacon=now;try{const c=cpu(),key=`${Math.round(up/1048576)} ${renderer.info.programs?.length??0} ${renderer.info.memory.textures} ${Math.round(c/1048576)}`;
    if(key!==lastKey||now-lastSent>=3000){lastKey=key;lastSent=now;beacon(playLabel(frame,up,renderer.info.programs?.length??0,renderer.info.memory.textures,c));}}catch{}}// unchanged readings: one per 3 s (keeps the record's cap for named steps)
   if(now-t0>31_000){end();return;}raf=requestAnimationFrame(tick);};
+ // Pass markers in the frames after frame 0: each renderer.render call writes `p:<target WxH|screen> <scene name|type>`.
+ try{const r=renderer as T.WebGLRenderer&{render:(s:T.Object3D,c:T.Camera)=>void};const orig=r.render;
+  r.render=function(this:unknown,sc:T.Object3D,cam:T.Camera){if(frame>=1&&frame<=PASS_FRAMES){try{const t=renderer.getRenderTarget();beacon(`p:${frame} ${t?t.width+'x'+t.height:'screen'} ${(sc.name||sc.type).slice(0,14)}`);}catch{}}return orig.call(this,sc,cam);};
+  restore.push(()=>{if(r.render!==orig)r.render=orig;});}catch{}
  const t0=performance.now();
  const end=()=>{stop=true;cancelAnimationFrame(raf);for(const f of restore.reverse())try{f();}catch{}restore.length=0;};
  try{raf=requestAnimationFrame(tick);}catch{}
