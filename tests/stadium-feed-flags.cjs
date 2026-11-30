@@ -90,17 +90,28 @@ const S=L.STADIUM;
  feed.debug.forceCard=true;const nf=renders.length;up(behind,1600);assert(renders.length===nf&&feed.showing==='card','debug: forced card');feed.debug.forceCard=false;
  up(behind,2000,60,ball,H.LOWEST_TIER);assert.equal(feed.showing,'card','lowest tier: back to the card');
  const n=renders.length;up(behind,3000,60,null);assert.equal(renders.length,n);assert.equal(feed.showing,'card','match over: the card');
- const phone=F.createStadiumFeed(parent,{phone:true}),pr=renders.length;for(let t=0;t<1000;t+=10)phone.update(renderer,scene,behind,t,60,ball,0,[]);
+ const phone=F.createStadiumFeed(parent,{phone:true});for(let t=-1000;t<0;t+=10)phone.update(renderer,scene,behind,t,60,ball,0,[]);/* standing still for a second: watching */const pr=renders.length;for(let t=0;t<1000;t+=10)phone.update(renderer,scene,behind,t,60,ball,0,[]);
  assert.equal(renders.length-pr,12,'phones: 12 renders a second');assert(phone.target.width===384&&phone.target.height===216,'phone target 384 x 216');
  const ph=renders.length;for(let t=2000;t<3000;t+=10)phone.update(renderer,scene,behind,t,60,ball,2,[]);assert.equal(renders.length-ph,6,'hot phone: 6 renders a second');
+ // Nov 30 (LIVE-MATCH-COST-NOV30.md): the TV picture only: unculled meshes and bounded ones outside the bowl hide, the bowl and
+ // anything tagged feedKeep (the live-match batch) stay; passing by (screen small, moving) renders nothing and holds the picture.
+ {const box=new T.BoxGeometry(1,1,1),m=(x,z,culled=true)=>{const o=new T.Mesh(box,new T.MeshBasicMaterial());o.position.set(x,2,z);o.frustumCulled=culled;o.updateMatrixWorld();return o;};
+  assert.equal(F.feedLiteHides(m(S.x,S.z)),false,'the pitch / bowl stays');assert.equal(F.feedLiteHides(m(S.x+200,S.z)),true,'outside the bowl hides');
+  assert.equal(F.feedLiteHides(m(S.x,S.z,false)),true,'unculled (island-wide batch) hides');const k=m(S.x+200,S.z,false);k.userData.feedKeep=true;assert.equal(F.feedLiteHides(k),false,'feedKeep stays');
+  const pass=F.createStadiumFeed(parent,{phone:true}),far=new T.PerspectiveCamera(60,393/852,.5,500);
+  for(let t=-1000;t<0;t+=10)pass.update(renderer,scene,behind,t,60,ball,0,[]);const n0=renders.length;assert(n0>0,'standing still: renders');
+  let z=F.BACK_FACE.z+150;for(let t=0;t<1000;t+=10){z+=.05;far.position.set(S.x,8,z);far.lookAt(S.x,F.BACK_FACE.y,F.BACK_FACE.z);far.updateMatrixWorld();pass.update(renderer,scene,far,t,60,ball,0,[]);}
+  assert.equal(renders.length,n0,'walking by, the screen small in view: no render');assert.equal(pass.showing,'feed','the last picture holds');
+  for(let t=1000;t<4500;t+=10){z+=.05;far.position.set(S.x,8,z);far.updateMatrixWorld();pass.update(renderer,scene,far,t,60,ball,0,[]);}assert.equal(pass.showing,'card','then the card');
+  pass.dispose();}
  const tgt=feed.target;tgt.addEventListener('dispose',()=>disposed.push('rt'));feed.dispose();phone.dispose();
  assert.deepEqual(disposed,['rt'],'teardown disposes the render target');assert(!parent.children.some(o=>o.name==='stadium-screen-back'),'meshes removed');
  const sit=src('lib/town/stadiumSit.ts'),town=src('components/Town.tsx');
- assert(/feed\.update\(renderer,scene,camera,nowMs,dc,live\?ball:null,tier,ports\.phone\?\[screen\.mesh,crowd\.mesh,crowd\.flags\]:\[screen\.mesh\],live\?score:null\)/.test(sit),'stadiumSit feeds dc, the live ball, the hide list (phones: the crowd and flags too) and the score');
+ assert(/feed\.update\(renderer,scene,camera,nowMs,dc,live\?ball:null,tier,ports\.phone\?\[screen\.mesh,crowd\.mesh,crowd\.flags\]:\[screen\.mesh\],live\?score:null,held\(\),busy\)/.test(sit),'stadiumSit feeds dc, the live ball, the hide list (phones: the crowd and flags too) and the score');
  assert(/frustum\.intersectsSphere\(sphere\)\|\|!!broadcastView\.frustum\?\.intersectsSphere\(sphere\)/.test(src('lib/town/fieldRuntime.ts'))&&/\|\|!!broadcastView\.frustum\?\.intersectsSphere\(playerView\)/.test(src('lib/town/fieldRuntime.ts')),'the matches draw for the feed camera too (no empty pitch)');
  // Nov 27 2026 (release-nov27): the tunnel's draw-frame block (bore camera clamp, lamp light, bump pose; all restored after the
  // render, no render of its own) now sits between the feed and the main render, so up to 14 lines may follow, none of them a render.
- assert(/stadiumSit\.feed\(renderer,scene,camera,now,heat\.tier\);[^\n]*\n((?![^\n]*\.render\()[^\n]*\n){0,14}?[^\n]*?if\(meTumble/.test(town),'Town calls it right before the main render');
+ assert(/stadiumSit\.feed\(renderer,scene,camera,now,heat\.tier,heat\.shadowDue\);[^\n]*\n((?![^\n]*\.render\()[^\n]*\n){0,14}?[^\n]*?if\(meTumble/.test(town),'Town calls it right before the main render');
  assert(/disposers\.add\(\(\)=>stadiumSit\.dispose\(\)\)/.test(town),'and disposes it');}
 
 // 4. Plaza flags: the twelve nations, alternating, never two alike side by side or across the walk.
