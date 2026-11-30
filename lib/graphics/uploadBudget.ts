@@ -13,6 +13,9 @@ import * as T from 'three';
  * upload), plus `renderer.initTexture` for the textures those meshes' materials use. The remaining shader programs are compiled with
  * `compileAsync` (KHR_parallel_shader_compile where available) alongside the slices. Nothing is hidden and nothing on screen changes:
  * the first visible frame draws exactly what it drew before, the data is just already there (no pop-in by construction).
+ * Two places run it: the warm build's last slices (lib/town/islandWarm.ts: the static island, BEFORE Town mounts and bakes the island
+ * shore field, whose top-down render of every ground chunk was the real 165 MB one-task burst, measured Nov 30), and Town before its
+ * first frame (whatever Town added, plus anything the warm slices did not reach). What one gate uploaded the next one skips.
  * Uploaded: every visible plain Mesh (not skinned, instanced, morphed or batched) in the scene and the static shadow proxies
  * (`static-shadow-batch`, drawn only into the sun's map). Same end state as the first frames before: three never uploads twice.
  */
@@ -43,7 +46,8 @@ function collect(scene:T.Scene,from:{x:number;z:number}):Entry[]{
  const add=(o:T.Object3D)=>{const m=o as Drawable;if(!m.isMesh||m.isSkinnedMesh||m.isInstancedMesh||m.isBatchedMesh)return;const g=m.geometry;
   if(!g?.isBufferGeometry||!g.attributes.position||Object.keys(g.morphAttributes).length)return;
   if(!g.boundingSphere)g.computeBoundingSphere();c.copy(g.boundingSphere?.center??c.set(0,0,0)).applyMatrix4(m.matrixWorld);
-  const fresh=!seenGeo.has(g);seenGeo.add(g);const textures=texturesOf(m.material,seenTex);
+  const fresh=!seenGeo.has(g)&&!doneGeo.has(g);seenGeo.add(g);const textures=texturesOf(m.material,seenTex).filter(t=>!doneTex.has(t));
+  if(!fresh&&!textures.length)return;
   const bytes=(fresh?attrBytes(g):0)+textures.reduce((s,t)=>s+texBytes(t),0);
   out.push({id:id++,dist:Math.hypot(c.x-from.x,c.z-from.z),bytes,mesh:m,textures});};
  scene.updateMatrixWorld();
@@ -52,9 +56,12 @@ function collect(scene:T.Scene,from:{x:number;z:number}):Entry[]{
  return out;
 }
 const noop=()=>{};
+/** Uploaded by a gate on this page (a later gate skips them; three would not upload them twice anyway). */
+const doneGeo=new WeakSet<T.BufferGeometry>(),doneTex=new WeakSet<T.Texture>();
 export type UploadGate={pending():boolean;step():void;stats:{slices:number;done:number;bytes:number;meshes:number;textures:number;compileMs:number;ms:number};dispose():void};
-/** `baseRender`: the renderer's own render, captured before any wrapper (the comic look, the view gate) replaced it. */
-export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Object3D,camera:T.Camera)=>void,scene:T.Scene,camera:T.Camera,from:{x:number;z:number},budget=UPLOAD_BUDGET_BYTES):UploadGate{
+/** `baseRender`: the renderer's own render, captured before any wrapper (the comic look, the view gate) replaced it. `camera`: the
+ *  shader programs are compiled for it alongside the slices (null: no compile; the warm build compiled already). */
+export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Object3D,camera:T.Camera)=>void,scene:T.Scene,camera:T.Camera|null,from:{x:number;z:number},budget=UPLOAD_BUDGET_BYTES):UploadGate{
  const entries=collect(scene,from),slices=planUploadSlices(entries,budget);
  const stats={slices:slices.length,done:0,bytes:entries.reduce((s,e)=>s+e.bytes,0),meshes:entries.length,textures:entries.reduce((s,e)=>s+e.textures.length,0),compileMs:0,ms:0};
  const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});
@@ -62,6 +69,7 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
  let compile:'idle'|'running'|'done'='idle',compileStart=0,lastSliceAt=0,disposed=false;
  function startCompile(){compile='running';compileStart=performance.now();
   const end=()=>{compile='done';stats.compileMs=Math.round(performance.now()-compileStart);};
+  if(!camera){end();return;}
   try{renderer.compileAsync(scene,camera).then(end,end);}catch{end();}}
  function upload(slice:Entry[]){
   const meshes=slice.map(e=>e.mesh),saved=meshes.map(m=>({v:m.visible,f:m.frustumCulled,b:m.onBeforeRender,a:m.onAfterRender}));
@@ -71,7 +79,7 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
   try{renderer.shadowMap.enabled=false;renderer.autoClear=false;renderer.setRenderTarget(target);baseRender.call(renderer,holder,cam);}
   finally{(holder as unknown as {children:T.Object3D[]}).children=[];renderer.setRenderTarget(prevTarget);renderer.shadowMap.enabled=shadows;renderer.autoClear=autoClear;
    meshes.forEach((m,i)=>{const s=saved[i];m.visible=s.v;m.frustumCulled=s.f;m.onBeforeRender=s.b;m.onAfterRender=s.a;});}
-  for(const e of slice)for(const t of e.textures){try{renderer.initTexture(t);}catch{/* a texture the first frame would also skip */}}
+  for(const e of slice){doneGeo.add(e.mesh.geometry);for(const t of e.textures){doneTex.add(t);try{renderer.initTexture(t);}catch{/* a texture the first frame would also skip */}}}
   try{renderer.getContext().flush();}catch{}
  }
  return {stats,

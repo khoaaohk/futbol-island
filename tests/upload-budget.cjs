@@ -51,6 +51,18 @@ ok('gate: a compile that never ends holds the first frame at most UPLOAD_COMPILE
  const w=world(),log={drawn:[],tex:[],flush:0},r=fakeRenderer(log);const g=U.createUploadGate(r,()=>{},w.scene,new T.PerspectiveCamera(),{x:0,z:0});
  while(g.stats.done<g.stats.slices)g.step();assert.equal(g.pending(),true);
  const now=performance.now;try{const t=now.call(performance);performance.now=()=>t+U.UPLOAD_COMPILE_WAIT_MS+1;assert.equal(g.pending(),false);}finally{performance.now=now;}});
+ok('a second gate skips what the first uploaded (the warm build, then Town)',()=>{
+ const w=world(),r=fakeRenderer({drawn:[],tex:[],flush:0});const g1=U.createUploadGate(r,()=>{},w.scene,null,{x:0,z:0});while(g1.pending())g1.step();
+ assert.equal(g1.pending(),false,'no camera: no compile wait');
+ const extra=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());w.scene.add(extra);const drawn=[];
+ const g2=U.createUploadGate(r,(h)=>drawn.push(...h.children),w.scene,null,{x:0,z:0});while(g2.pending())g2.step();
+ assert.deepEqual(drawn,[extra]);});
+ok('wiring: the warm build uploads in its own slices after its compile, behind memOn(upload), and stops when Town takes it',()=>{
+ const s=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8');
+ assert.match(s,/if\(memOn\('upload'\)\)\{const gate=createUploadGate\(renderer,renderer\.render,scene!,null,\{x:103,z:-20\}\);/);
+ assert.match(s,/while\(gate\.pending\(\)\)\{gate\.step\(\);slices\+\+;yield;if\(\(phase as Phase\)!=='compiling'\)\{gate\.dispose\(\);return false;\}\}/);
+ assert.ok(s.indexOf('dropStandIns();\n  // mem_upload')>s.indexOf('compiling=job;yield job;'),'after the compile');
+ assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/const INITIAL_SPAWN=\{x:103,z:-20\};/,'same spawn as Town');});
 ok('wiring: Town captures the base render first, builds the gate behind memOn(upload), one slice per frame before the first frame',()=>{
  const s=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');
  const made=s.indexOf("renderer=warm?.renderer??new T.WebGLRenderer("),cap=s.indexOf('const baseRender=renderer.render;');assert.ok(made>0&&cap>made,'captured right after creation');
