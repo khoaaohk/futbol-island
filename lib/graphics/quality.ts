@@ -49,9 +49,16 @@ export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 2.5, 2.0,
  *  iPhone are ~2.25x the 2.0 ones (KICKOUT-MEMORY-NOV29.md). The owner's &res= / &shadow= switches are not capped. */
 export const LOST_PAGE_RATIO = 2.0, LOST_PAGE_SHADOW = 1024;
 export const lostPageCap = () => resumedThisSession() ? LOST_PAGE_RATIO : Infinity;
+/** The moving step per tier (Nov 30 2026, PIXELS-NOV30.md): how far under the tier's sharp value the view draws while it moves.
+ *  Was one COMIC_NOTCH on every tier; tiers 0-1 now step 0.5 (3.0 still / 2.5 moving, 2.5 / 2.0). Set an entry back to COMIC_NOTCH to
+ *  revert one tier. `&step=<0|.25|.5|.75>` overrides every tier (owner's A / B; 0 = no moving step). */
+export const COMIC_TIER_STEP: readonly number[] = [.5, .5, COMIC_NOTCH, COMIC_NOTCH, COMIC_NOTCH];
+export function forcedMoveStep(): number | null {
+  try { const raw = new URLSearchParams(urlSearch()).get('step'); if (raw === null || raw === '') return null; const v = Number(raw); return [0, .25, .5, .75].includes(v) ? v : null; } catch { return null; }
+}
 export function comicPhoneLadder(tier: number, dpr: number) {
-  const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))], lostPageCap());
-  return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - COMIC_NOTCH)) };
+  const t = Math.max(0, Math.min(4, tier | 0)), sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[t], lostPageCap()), step = forcedMoveStep() ?? COMIC_TIER_STEP[t];
+  return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - step)) };
 }
 /** Owner's tuning switches (comic look, LIVE builds too): `&res=<1..3>` a fixed render ratio (no moving / rest / tier steps);
  *  `&shadow=<512|1024|1536|2048>` the sun's shadow-map size (no tier cap). Anything else is ignored. */

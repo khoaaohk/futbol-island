@@ -19,6 +19,11 @@ export const IDLE_FOOT_AFTER_MS = 3000;
  *  FRAME_DT_MAX (1/15 s) still covers one deep frame, so nothing runs slower. */
 export const IDLE_DEEP_AFTER_MS = 30000;
 export const IDLE_DEEP_FRAME_MS = 1000 / 15;
+/** Owner's A / B switch (Nov 30 2026, PIXELS-NOV30.md part 4): `&idle=<10|12|15>` rests at that rate instead of 20 fps (the deep
+ *  rest stays at the lower of the two). Default unchanged: a lower rest rate was not adopted without a real-phone look at the water. */
+export function idleRestFrameMs(search?: string): number {
+  try { const q = search ?? (typeof window !== 'undefined' ? window.location.search : ''); const v = Number(new URLSearchParams(q).get('idle')); return [10, 12, 15].includes(v) ? 1000 / v : IDLE_RIDE_FRAME_MS; } catch { return IDLE_RIDE_FRAME_MS; }
+}
 export const IDLE_TRAVEL_MPS = 0.35;
 export const IDLE_CLIMB_MPS = 1.5;
 
@@ -35,6 +40,7 @@ export type IdleRide = {
 
 export function createIdleRide(): IdleRide {
   let stirAt = -Infinity, at = NaN, px = 0, py = 0, pz = 0, cx = 0, cy = 0, cz = 0;
+  const restMs = idleRestFrameMs(), deepMs = Math.max(IDLE_DEEP_FRAME_MS, restMs);
   return {
     stir(now) { stirAt = now; },
     sample(now, p, c) {
@@ -50,7 +56,7 @@ export function createIdleRide(): IdleRide {
       // Walking, or the first frame ever: the 4 s wait starts now.
       if (!riding || stirAt === -Infinity) { stirAt = Math.max(stirAt, now); return 0; }
       const still = now - stirAt;
-      return still >= afterMs ? (quiet && still >= IDLE_DEEP_AFTER_MS ? IDLE_DEEP_FRAME_MS : IDLE_RIDE_FRAME_MS) : 0;
+      return still >= afterMs ? (quiet && still >= IDLE_DEEP_AFTER_MS ? deepMs : restMs) : 0;
     },
   };
 }
