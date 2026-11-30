@@ -66,8 +66,8 @@ import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
 import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,crashLevel,stepUpPinned} from '@/lib/playSession';
-import {countStability,countStabilityOnce} from '@/lib/analytics/stabilityEvents';
-import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';
+import {countStability,countStabilityOnce,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
+import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';import {currentDeviceFamily} from '@/lib/analytics/deviceFamily';
 import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';
@@ -555,7 +555,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // The loading screen starts sliding away 1.55 s after loadingComplete (IslandLoading .exiting delay): start the arrival as it departs.
   useEffect(()=>{if(!loadingComplete||returningFromArcade)return;const timer=window.setTimeout(()=>arrivalRestartRef.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?80:tanHandoff()?0:1500);return()=>window.clearTimeout(timer);},[loadingComplete,returningFromArcade]);
   // This tab is in the game now: a reload or a later visit to `/` in this tab skips the title screen (lib/rootView.ts).
-  useEffect(()=>{rememberInGame();const k=takeResumeKind();if(k)countStability(k);const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');sendPendingCrash(d);/* a flight record left behind: the last page died on screen (lib/crashRecord.ts) */},[]);
+  useEffect(()=>{rememberInGame();const k=takeResumeKind();if(k)countStability(k);const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');countDeviceFamilyOnce(firstThisSession);sendPendingCrash(d);/* a flight record left behind: the last page died on screen (lib/crashRecord.ts) */},[]);
   // The title screen's water-loader hand-off (<html data-island-handoff="tan">, components/landing/waterLaunch.ts): the loader is a plain tan
   // sheet with no artwork to show, so the 3 s minimum (there for the loader art) is skipped; the island appears once it is ready.
   useEffect(()=>{if(returningFromArcade)return;const timer=window.setTimeout(()=>setMinimumLoadElapsed(true),tanHandoff()?0:3000);return()=>window.clearTimeout(timer);},[returningFromArcade]);
@@ -656,8 +656,9 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     // Preload pass (Oct 9 2026): the title screen may have built the static island already (lib/town/islandWarm.ts: renderer with
     // its shaders compiled, scene, world, vending machines). Take it; without one (a reload, /island-return) build as before.
     // Crash-loop guard (Nov 30 2026, lib/playSession.ts): the heavy load starts now; a page that dies before STABLE_MS is not resumed.
+    const devFam=currentDeviceFamily();
     markLoading();
-    {const q0=graphicsQuality();writeRecord({v:1,s:0,ph:'loading',pl:'',ac:'',rd:'',lk:comicOn()?'comic':'classic',r:q0.pixelRatio,sh:q0.shadowSize,t:effectiveTier(),q:'start',ft:0,mp:0,np:0,g:0,tx:0,pr:0,mb:0,cl:0,b:[],bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height))});}
+    {const q0=graphicsQuality();writeRecord({v:1,s:0,ph:'loading',pl:'',ac:'',rd:'',lk:comicOn()?'comic':'classic',r:q0.pixelRatio,sh:q0.shadowSize,t:effectiveTier(),q:'start',ft:0,mp:0,np:0,g:0,tx:0,pr:0,mb:0,cl:0,b:[],bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height)),fm:devFam.family,os:devFam.os});}
     const warm=takeWarmIsland();
     try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}
     let savedMuted=false;try{savedMuted=localStorage.getItem('fi2-sound-muted')==='true';}catch{}
@@ -2074,7 +2075,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const record=(ph:CrashRecord['ph']):CrashRecord=>{const c=renderer.domElement,sh=sun.shadow.mapSize.x,party=partyStore.get();
      return {v:1,s:Math.round((performance.now()-recT0)/1000),ph,pl:recLastPlace,ac:recLastAct,rd:rideRef.current,lk:comicOn()?'comic':'classic',r:renderer.getPixelRatio(),sh,t:effectiveTier(),q:qState(),ft:frameBucket(recFt),
       mp:party.status!=='idle'?1:0,np:peopleBucket(Math.max(0,party.members.length-1)),g:renderer.info.memory.geometries,tx:renderer.info.memory.textures,pr:renderer.info.programs?.length??0,
-      mb:Math.round((c.width*c.height*(comicOn()?16:8)+sh*sh*4)/1e6),cl:ctxLostCount,b:crumbs.slice(),bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height))};};
+      mb:Math.round((c.width*c.height*(comicOn()?16:8)+sh*sh*4)/1e6),cl:ctxLostCount,b:crumbs.slice(),bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height)),fm:devFam.family,os:devFam.os};};
     const recWrite=()=>{if(disposed||document.hidden)return;try{writeRecord(record(stepping?'stepup':'playing'));}catch{}};
     const recTimer=window.setInterval(()=>{if(disposed||document.hidden)return;const t=performance.now();recFt=recFrames>0?(t-recTick)/recFrames:999;recFrames=0;recTick=t;
      const pl=placeAt(location.x,location.z);if(pl!==recLastPlace){recLastPlace=pl;crumb('enter:'+pl);}if(recAct!==recLastAct){recLastAct=recAct;crumb('act:'+recAct);}

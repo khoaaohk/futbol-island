@@ -8,6 +8,7 @@
  * agent or free text: sanitizeRecord() keeps only the fields below and only values from the lists (the server runs it again).
  */
 import {ACTIVITY_IDS,PLACE_IDS} from './analytics/islandIds';
+import {FAMILY_RE,OS_RE} from './analytics/deviceFamily';
 
 export const REC_KEY='fi2-crash-rec-v1',REC_MAX_BYTES=900;
 export const PHASES=['loading','title','playing','stepup'] as const;
@@ -19,7 +20,7 @@ export const SCREENS=['phone_s','phone','phone_l','tablet','desktop'] as const;
 export const CRUMBS=['enter','act','ride','tier','stepup','ctxlost','ctxback','hidden','shown'] as const;
 export type CrashKind=typeof CRASH_KINDS[number];
 export type CrashRecord={v:1;s:number;ph:typeof PHASES[number];pl:string;ac:string;rd:string;lk:'comic'|'classic';r:number;sh:number;t:number;q:typeof QSTATES[number];
- ft:0|1|2|3;mp:0|1;np:0|1|2;g:number;tx:number;pr:number;mb:number;cl:number;b:[string,number][];bd:string;sc:typeof SCREENS[number]};
+ ft:0|1|2|3;mp:0|1;np:0|1|2;g:number;tx:number;pr:number;mb:number;cl:number;b:[string,number][];bd:string;sc:typeof SCREENS[number];fm:string;os:string};
 
 const inList=<T extends string>(list:readonly T[],v:unknown):v is T=>typeof v==='string'&&(list as readonly string[]).includes(v);
 const num=(v:unknown,max:number,step=1)=>{const n=Number(v);return Number.isFinite(n)&&n>=0?Math.min(max,Math.round(n/step)*step):0;};
@@ -39,7 +40,7 @@ export function sanitizeRecord(o:unknown):CrashRecord|null{
  return {v:1,s:num(x.s,86_400),ph:x.ph,pl:inList(PLACE_IDS,x.pl)?x.pl:'',ac:inList(ACTIVITY_IDS,x.ac)?x.ac:'',rd:inList(RIDES,x.rd)?x.rd:'',lk:x.lk==='classic'?'classic':'comic',
   r:num(x.r,4,.05),sh:[0,512,1024,1536,2048,4096].includes(Number(x.sh))?Number(x.sh):0,t:num(x.t,4),q:inList(QSTATES,x.q)?x.q:'start',
   ft:([0,1,2,3] as const).includes(x.ft as 0)?x.ft as 0|1|2|3:0,mp:x.mp===1?1:0,np:x.np===2?2:x.np===1?1:0,g:num(x.g,99_999),tx:num(x.tx,99_999),pr:num(x.pr,9_999),mb:num(x.mb,9_999),cl:num(x.cl,99),
-  b:crumbs,bd:typeof x.bd==='string'&&/^[A-Za-z0-9._-]{0,40}$/.test(x.bd)?x.bd:'',sc:inList(SCREENS,x.sc)?x.sc:'phone'};
+  b:crumbs,bd:typeof x.bd==='string'&&/^[A-Za-z0-9._-]{0,40}$/.test(x.bd)?x.bd:'',sc:inList(SCREENS,x.sc)?x.sc:'phone',fm:typeof x.fm==='string'&&FAMILY_RE.test(x.fm)?x.fm:'desktop',os:typeof x.os==='string'&&OS_RE.test(x.os)?x.os:'other'};
 }
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
@@ -66,7 +67,7 @@ export function sendCrash(r:CrashRecord|null,k:CrashKind){
 export function sendPendingCrash(died:'load'|'step'|null,l:Store|null=local()){const r=takeRecord(l);if(r)sendCrash(r,died??'play');}
 /** Server: the stored daily-count key and label (fixed vocabulary only; no ids). */
 export function crashKeyLabel(r:CrashRecord,k:CrashKind):{key:string;label:string}{
- const key=`crash|${k}|${r.ph}|${r.pl||'-'}|${r.q}|${r.r}|${r.sc}`.slice(0,200);
- const label=`crash ${k} ${r.ph} ${r.s}s @${r.pl||'-'} ${r.ac||'-'}/${r.rd||'-'} ${r.lk} r${r.r} sh${r.sh} t${r.t} ${r.q} ft${r.ft} mp${r.mp}/${r.np} g${r.g} tx${r.tx} pr${r.pr} ${r.mb}MB cl${r.cl} ${r.sc} ${r.bd} | ${r.b.map(([c,s])=>`${c}@${s}`).join(' ')}`.slice(0,240);
+ const key=`crash|${k}|${r.ph}|${r.pl||'-'}|${r.q}|${r.r}|${r.fm}|${r.os}`.slice(0,200);
+ const label=`crash ${k} ${r.fm} ${r.os} ${r.ph} ${r.s}s @${r.pl||'-'} ${r.ac||'-'}/${r.rd||'-'} ${r.lk} r${r.r} sh${r.sh} t${r.t} ${r.q} ft${r.ft} mp${r.mp}/${r.np} g${r.g} tx${r.tx} pr${r.pr} ${r.mb}MB cl${r.cl} ${r.sc} ${r.bd} | ${r.b.map(([c,s])=>`${c}@${s}`).join(' ')}`.slice(0,240);
  return {key,label};
 }

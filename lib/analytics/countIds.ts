@@ -66,6 +66,7 @@
 import {LESSON_TABLE} from './learningIds.generated';
 import {WELCOME_KINDS} from '../welcome/kinds';
 import {START_COUNT_IDS} from './startIds';
+import {DEVICE_FAMILY_ROWS} from './deviceFamily';
 import {MARKETING_COUNT_IDS} from './marketingIds';
 import {MARKETING_VISIT_COUNT_IDS} from './marketingVisit';
 import {SITE_FUNNEL_COUNT_IDS} from './siteFunnelIds';
@@ -142,6 +143,7 @@ export const TUTORIAL_COUNT_EVENTS=[['open','Island Tutorial opened'],['finish',
  * in; `back` = an edge swipe back from a room came back in; `ctxlost` = the island's WebGL context was lost; `ctxback` = it came
  * back by itself; `ctxcard` = it did not, and the "Back to the island" card was shown.
  */
+export {DEVICE_FAMILY_ROWS};
 export const STABILITY_DEVICES=['iphone','ipad','phone','tablet','desktop'] as const;
 export const STABILITY_EVENTS=[['reload','Page reloaded mid-game (back in)'],['update','Update reload mid-game (back in)'],['back','Swiped back to the game'],
  ['ctxlost','3D view lost (WebGL context)'],['ctxback','3D view came back by itself'],['ctxcard','3D view lost: "Back to the island" card shown'],
@@ -427,7 +429,7 @@ export const FIXED_COUNT_IDS:readonly string[]=[
  ...SHOP_COUNT_EVENTS.map(([e])=>'sh:'+e),...SANDBAR_COUNT_EVENTS.map(([e])=>'sb:'+e),
  ...SUMMIT_COUNT_EVENTS.map(([e])=>'su:'+e),...FRUIT_SHAKE_IDS.map(id=>'su:'+id),
  ...BEACH_COUNT_EVENTS.map(([e])=>'bc:pickup_'+e),...TUTORIAL_COUNT_EVENTS.map(([e])=>'tu:'+e),
- ...STABILITY_COUNT_ROWS.map(([e])=>'ks:'+e),
+ ...STABILITY_COUNT_ROWS.map(([e])=>'ks:'+e),...DEVICE_FAMILY_ROWS.map(([e])=>'dv:'+e),
  ...FISHING_COUNT_EVENTS.map(([e])=>'fi:'+e),
  ...WATER_COUNT_EVENTS.map(([e])=>'wa:'+e),
  ...ENGAGE_FIXED_IDS,
