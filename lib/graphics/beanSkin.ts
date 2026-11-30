@@ -775,8 +775,8 @@ export class BeanDepthMaterial extends T.MeshDepthMaterial{
 
 // ---------------------------------------------------------------- shared geometry
 const REST_SHAPE=BEAN_SHAPES.regular;
-function bodyGeometry(){
- const NU=30,SEG=32,pos:number[]=[],nrm:number[]=[],ua:number[]=[],idx:number[]=[],p=new T.Vector3(),q=new T.Vector3(),r=new T.Vector3(),n=new T.Vector3();
+function bodyGeometry(NU=30,SEG=32){
+ const pos:number[]=[],nrm:number[]=[],ua:number[]=[],idx:number[]=[],p=new T.Vector3(),q=new T.Vector3(),r=new T.Vector3(),n=new T.Vector3();
  for(let i=0;i<=NU;i++){const u=i/NU;for(let j=0;j<=SEG;j++){const a=j/SEG*Math.PI*2;
   beanPoint(REST_SHAPE,u,a,p);pos.push(p.x,p.y,p.z);ua.push(u,a);
   beanPoint(REST_SHAPE,Math.min(u+.012,1),a,q).sub(beanPoint(REST_SHAPE,Math.max(u-.012,0),a,r));
@@ -787,7 +787,7 @@ function bodyGeometry(){
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nrm,3));
  geo.setAttribute('beanUA',new T.Float32BufferAttribute(ua,2));geo.setIndex(idx);
  geo.boundingSphere=new T.Sphere(new T.Vector3(0,.4,0),.85);geo.boundingBox=new T.Box3(new T.Vector3(-.45,-.2,-.45),new T.Vector3(.45,1.15,.45));
- geo.name='bean-body';return geo;
+ geo.name=NU===30&&SEG===32?'bean-body':'bean-body-far';return geo;
 }
 /** Standing rest pose (root space) used for bounds, picking and the geometry's own `position`. */
 const REST_LIMBS=[
@@ -799,7 +799,15 @@ const REST_LIMBS=[
 function ellipsoidPart(cx:number,cy:number,cz:number,sx:number,sy:number,sz:number,ws:number,hs:number,rot?:T.Euler){
  const g=new T.SphereGeometry(1,ws,hs);const m=new T.Matrix4().compose(new T.Vector3(cx,cy,cz),new T.Quaternion().setFromEuler(rot??new T.Euler()),new T.Vector3(sx,sy,sz));g.applyMatrix4(m);return g;
 }
-function limbGeometry(){
+/** The far body's limb rings (live-match far LOD): the shoulder / hip cap, each straight segment's ends, 4 rings round the bend
+ *  (elbow / knee) instead of 10, the hand / foot cap. Same (section, t) parameters as LIMB_RINGS, so the same vertex shader puts
+ *  them on the same curve: a subset of the near limb's rings. */
+export const LIMB_RINGS_FAR:[number,number][]=[[0,0],[0,.6],[1,0],[1,.5],[2,0],[2,.25],[2,.5],[2,.75],[3,0],[3,.5],[3,1],[4,.4],[4,1]];
+type LimbDetail={rings:[number,number][];radial:number;hand:[number,number];boot:[number,number];thumb:boolean;name:string};
+const LIMB_NEAR:LimbDetail={rings:LIMB_RINGS,radial:LIMB_RADIAL,hand:[12,9],boot:[16,10],thumb:true,name:'bean-limbs'};
+const LIMB_FAR:LimbDetail={rings:LIMB_RINGS_FAR,radial:6,hand:[6,4],boot:[8,5],thumb:false,name:'bean-limbs-far'};
+function limbGeometry(D:LimbDetail=LIMB_NEAR){
+ const LIMB_RINGS=D.rings,LIMB_RADIAL=D.radial;
  const pos:number[]=[],nrm:number[]=[],limb:number[]=[],local:number[]=[],localN:number[]=[],paint:number[]=[],detail:number[]=[],idx:number[]=[];
  const c=new T.Vector3(),tn=new T.Vector3(),N=new T.Vector3(),B=new T.Vector3(),off=new T.Vector3();
  const v=(a:T.Vector3Tuple)=>new T.Vector3(...a);
@@ -825,10 +833,10 @@ function limbGeometry(){
  };
  for(let side=0;side<2;side++){
   const s=side?1:-1,handRest=v(REST_LIMBS[side].P2 as T.Vector3Tuple),footRest=v(REST_LIMBS[2+side].P2 as T.Vector3Tuple);
-  rigid(4+side,ellipsoidPart(0,-.02,0,.052,.062,.046,12,9),BD.hands,false,handRest);
-  const thumb=new T.CapsuleGeometry(.019,.03,3,6);thumb.applyMatrix4(new T.Matrix4().compose(new T.Vector3(s*-.012,-.005,.036),new T.Quaternion().setFromEuler(new T.Euler(.9,0,s*.2)),new T.Vector3(1,1,1)));
-  rigid(4+side,thumb,BD.hands,true,handRest);
-  rigid(6+side,ellipsoidPart(0,-.03,.052,.072,.058,.132,16,10),BD.boots,false,footRest);
+  rigid(4+side,ellipsoidPart(0,-.02,0,.052,.062,.046,D.hand[0],D.hand[1]),BD.hands,false,handRest);
+  if(D.thumb){const thumb=new T.CapsuleGeometry(.019,.03,3,6);thumb.applyMatrix4(new T.Matrix4().compose(new T.Vector3(s*-.012,-.005,.036),new T.Quaternion().setFromEuler(new T.Euler(.9,0,s*.2)),new T.Vector3(1,1,1)));
+  rigid(4+side,thumb,BD.hands,true,handRest);}// the thumb: a detail part the shader drops under ~34 px anyway (LOD_LIMB)
+  rigid(6+side,ellipsoidPart(0,-.03,.052,.072,.058,.132,D.boot[0],D.boot[1]),BD.boots,false,footRest);
  }
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nrm,3));
@@ -836,7 +844,7 @@ function limbGeometry(){
  geo.setAttribute('beanPaint',new T.Float32BufferAttribute(paint,1));geo.setAttribute('beanDetail',new T.Float32BufferAttribute(detail,1));geo.setIndex(idx);
  // Generous bounds: arms can rise overhead and legs reach out while the rest pose stands.
  geo.boundingSphere=new T.Sphere(new T.Vector3(0,.95,0),1.45);geo.boundingBox=new T.Box3(new T.Vector3(-.4,0,-.2),new T.Vector3(.4,1.35,.2));
- geo.name='bean-limbs';return geo;
+ geo.name=D.name;return geo;
 }
 
 // ---------------------------------------------------------------- hair and headwear
@@ -974,6 +982,23 @@ function finishHead(b:HeadBuilder,name:string){
 let shared:{body:T.BufferGeometry;limbs:T.BufferGeometry;hair:T.BufferGeometry;hat:T.BufferGeometry}|undefined;
 /** Shared, never-disposed bean geometry (one set for every rig). */
 export function beanGeometries(){return shared??={body:bodyGeometry(),limbs:limbGeometry(),hair:hairGeometry(),hat:hatGeometry()};}
+/**
+ * Live-match far level of detail (Nov 30 2026, LIVE-MATCH-COST-NOV30.md): a lighter body and limbs for match players that are
+ * small on screen (fieldRuntime / liveMatchCost.ts pick who). The SAME attributes and the SAME vertex shader: the body is the same
+ * (u, angle) surface sampled 16 × 16 instead of 30 × 32, the limbs the same curve on a subset of the rings (LIMB_RINGS_FAR) with 6
+ * sides instead of 10, smaller hand / boot spheres and no thumb. Every vertex is placed from the same data row (pose, shape, kit),
+ * so the far body has the near body's silhouette, kit colours, number and pose on the same frame: only the facet count differs
+ * (under half a device pixel at the switch size). Hair and headwear keep their geometry (a few hundred triangles per style).
+ * Near ~6.9k triangles (body 1920, limbs ~3.9k) → far ~1.4k (body 512, limbs ~600) + the hair / hat style.
+ * Null for any other geometry (hair, hat, classic parts): the batch then keeps it.
+ */
+let sharedFar:{body:T.BufferGeometry;limbs:T.BufferGeometry}|undefined;
+export function beanFarGeometry(base:T.BufferGeometry):T.BufferGeometry|null{
+ const near=beanGeometries();
+ if(base!==near.body&&base!==near.limbs)return null;
+ sharedFar??={body:bodyGeometry(16,16),limbs:limbGeometry(LIMB_FAR)};
+ return base===near.body?sharedFar.body:sharedFar.limbs;
+}
 /**
  * NPC style views (Sep 27 2026): a view of the shared hair or hat geometry that draws only one style's index range. It shares
  * the base's attribute and index objects (the same GPU buffers, no copy or upload) and bounds, and has its own draw range, so an
