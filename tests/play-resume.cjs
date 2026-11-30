@@ -64,11 +64,18 @@ function crashBoot(l,now=NOW){vm.runInNewContext(P.CRASH_BOOT,{localStorage:l,Da
  P.markLoading(NOW-30_000,null,l);crashBoot(l);P.clearCrashMark(l);P.markLoading(NOW-10_000,null,l);crashBoot(l);assert.equal(P.crashMarked(l),true,'second kill while loading');
  const broken={getItem(){throw new Error('denied');},setItem(){throw new Error('denied');},removeItem(){throw new Error('denied');}};
  crashBoot(broken);assert.equal(P.crashMarked(broken),false,'storage that throws never breaks the page');}
+// step-up guard: a page that dies while stepping up pins the device to 2.0 (7 days / a new build) and is NOT a load death
+{const l=memStore();P.markLoading(NOW-25_000,null,l);P.markSteppingUp(NOW-5000,l,'b1');assert.equal(l.getItem(P.LOAD_KEY),null,'stepping up ends the load window');
+ crashBoot(l);assert.equal(P.crashLevel(l),0,'no crash mark');assert.equal(P.stepUpPinned(NOW,l,'b1'),true,'pinned');assert.equal(l.getItem(P.STEPUP_KEY),null);
+ assert.equal(P.stepUpPinned(NOW+P.PIN_MAX_AGE_MS+1,l,'b1'),false,'a pin expires after 7 days');
+ P.markSteppingUp(NOW,l,'b1');crashBoot(l);assert.equal(P.stepUpPinned(NOW,l,'b2'),false,'a new build lifts the pin');
+ P.markSteppingUp(NOW,l,'b1');P.clearSteppingUp(l);crashBoot(l);assert.equal(P.stepUpPinned(NOW,l,'b1'),false,'survived 30 s at 3.0: no pin');
+ P.markLoading(NOW-10_000,null,l);crashBoot(l);assert.equal(P.crashLevel(l),1);P.markLoading(NOW-5000,null,l);crashBoot(l);assert.equal(P.crashLevel(l),2,'second death in a row: level 2');}
 // wiring
 const root=read('lib/rootView.ts'),cfg=read('next.config.mjs'),town=read('components/Town.tsx'),upd=read('lib/buildUpdate.ts');
 assert.match(root,/ROOT_VIEW_BOOT=CRASH_BOOT\+RESUME_BOOT\+/,'ROOT_VIEW_BOOT runs the crash mark, then the resume check');assert.match(root,/'resume'/,'GAME_FROM has resume');
 assert.match(cfg,/arcade\|konbini\|museum\|shop\|resume/,'next.config rewrites from=resume to /island-return');
-for(const re of [/markLoading\(\);\n\s*const warm=takeWarmIsland\(\)/,/markStable\(\)/,/clearCrashMark\(\)/,/markLeft\(\);clearLoading\(\)/,/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
+for(const re of [/markLoading\(\);\n\s*const warm=takeWarmIsland\(\)/,/markStable\(\)/,/clearCrashMark\(\)/,/markLeft\(\);clearLoading\(\);clearSteppingUp\(\)/,/markSteppingUp\(\);stepUpSharp\(\);motionResolution\.setTier/,/motionResolution\.settled\(t\)/,/blockStepUp\(\)/,/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
 assert.match(upd,/markUpdateReload\(\)/,'the update reload comes straight back in');
 const cid=read('lib/analytics/countIds.ts');
 assert.match(cid,/\.\.\.STABILITY_COUNT_ROWS\.map\(\(\[e\]\)=>'ks:'\+e\)/,'ks: ids are in FIXED_COUNT_IDS');

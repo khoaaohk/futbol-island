@@ -52,8 +52,20 @@ export function clearCrashMark(l:Store|null=local()){try{l?.removeItem(CRASH_KEY
 export function crashMarked(l:Store|null=local()):boolean{return crashLevel(l)>0;}
 /** How many game loads in a row died on this device (0 = none): 1 -> the conservative start, 2+ -> the lowest settings (quality.ts). */
 export function crashLevel(l:Store|null=local()):number{try{const v=Number(l?.getItem(CRASH_KEY)??0);return v>0&&v<1e6?Math.floor(v):0;}catch{return 0;}}
-/** Pre-paint (ES5): a LOAD_KEY left over means the last game load died before it was stable: mark the device. Runs on every page. */
-export const CRASH_BOOT=`try{var LS=localStorage,ld=LS.getItem(${JSON.stringify(LOAD_KEY)});if(ld){LS.removeItem(${JSON.stringify(LOAD_KEY)});`
+/* Step-up guard (option B, Nov 30 2026; quality.ts COMIC_PHONE_CAP): STEPUP_KEY = {at,build} is written just BEFORE the 3.0 targets are
+   allocated and cleared after STEPUP_SAFE_MS alive at 3.0. Left over at the next boot -> PIN_KEY (same value): the device stays at 2.0
+   until PIN_MAX_AGE_MS pass or a new build ships. It is not a load death (no crash mark). */
+export const STEPUP_KEY='fi2-stepup-v1',PIN_KEY='fi2-pin2x-v1',STEPUP_SAFE_MS=30_000,PIN_MAX_AGE_MS=7*24*3600_000;
+const BUILD=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
+export function markSteppingUp(now=Date.now(),l:Store|null=local(),build=BUILD){try{l?.setItem(STEPUP_KEY,JSON.stringify({at:now,build}));l?.removeItem(LOAD_KEY);}catch{}}
+export function clearSteppingUp(l:Store|null=local()){try{l?.removeItem(STEPUP_KEY);}catch{}}
+export function stepUpPinned(now=Date.now(),l:Store|null=local(),build=BUILD):boolean{
+ try{const p=JSON.parse(l?.getItem(PIN_KEY)??'null');if(!p||typeof p.at!=='number')return false;
+  if(now-p.at>PIN_MAX_AGE_MS||(p.build||'')!==build){l?.removeItem(PIN_KEY);return false;}return true;}catch{return false;}
+}
+/** Pre-paint (ES5): a STEPUP_KEY left over pins the device to 2.0 (not a crash); a LOAD_KEY left over means the last game load died before it was stable: mark the device. Runs on every page. */
+export const CRASH_BOOT=`try{var LS=localStorage,su=LS.getItem(${JSON.stringify(STEPUP_KEY)});if(su){LS.removeItem(${JSON.stringify(STEPUP_KEY)});LS.removeItem(${JSON.stringify(LOAD_KEY)});LS.setItem(${JSON.stringify(PIN_KEY)},su)}`
+ +`var ld=LS.getItem(${JSON.stringify(LOAD_KEY)});if(ld){LS.removeItem(${JSON.stringify(LOAD_KEY)});`
  +`if(Date.now()-Number(ld)<${MARK_MAX_AGE_MS}){var c=Number(LS.getItem(${JSON.stringify(CRASH_KEY)}))||0;if(c>1e5)c=0;LS.setItem(${JSON.stringify(CRASH_KEY)},String(c+1))}}}catch(e){}`;
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const store=():Store|null=>{try{return typeof window==='undefined'?null:window.sessionStorage;}catch{return null;}};

@@ -65,7 +65,7 @@ import {sweepGoalFrame,type FrameHit} from '@/lib/town/goalCollisions';
 import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
-import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,crashMarked,STABLE_MS,CRASH_CLEAR_MS} from '@/lib/playSession';
+import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS} from '@/lib/playSession';
 import {countStability} from '@/lib/analytics/stabilityEvents';
 import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
@@ -234,7 +234,7 @@ import {createMatchLink} from '@/lib/multiplayer/matchLink';import {setMatchFrie
 import {LiveJoinStack,LiveJoinActions,KnockoutLeave} from '@/components/LiveJoinHud';
 import {KNOCKOUT_EXIT} from '@/lib/games/rooftopKnockout';
 import { DEFAULT_PLAYER_NUMBER } from '@/lib/graphics/shirtNumbers';
-import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, PHONE_GENTLE_START, STEP_UP_AFTER_MS, stepUpSharp } from '@/lib/graphics/quality';
+import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, blockStepUp } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
 import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
 import {ballGround,OUT_OF_PLAY_NOTE} from '@/lib/town/ballSea';
@@ -2064,10 +2064,16 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // crash mark; a hidden tab or a deliberate leave is not a load crash. Gentle start (quality.ts PHONE_GENTLE_START, off by default):
     // after STEP_UP_AFTER_MS of visible, cool play with no crash mark the ladder lifts to the screen's ratio.
     const stableTimer=window.setTimeout(()=>{if(!disposed)markStable();},STABLE_MS),clearTimer=window.setTimeout(()=>{if(!disposed)clearCrashMark();},CRASH_CLEAR_MS);
-    const onHiddenLoad=()=>{if(document.hidden)clearLoading();};document.addEventListener('visibilitychange',onHiddenLoad);
-    let visiblePlayMs=0;const stepTimer=PHONE_GENTLE_START&&!crashMarked()?window.setInterval(()=>{if(disposed||document.hidden||glGone)return;visiblePlayMs=effectiveTier()===0?visiblePlayMs+5000:0;if(visiblePlayMs>=STEP_UP_AFTER_MS){clearInterval(stepTimer);stepUpSharp();motionResolution.setTier(effectiveTier());}},5000):0;
-    disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
-    const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
+    const onHiddenLoad=()=>{if(document.hidden){clearLoading();clearSteppingUp();}};document.addEventListener('visibilitychange',onHiddenLoad);
+    // Step-up (option B, quality.ts COMIC_PHONE_CAP): after STEP_UP_AFTER_MS of visible tier-0 play, at a still, settled moment (no
+    // hitch while moving), write the stepping-up mark, THEN lift the cap (the 3.0 targets are allocated on the next frame); clear the
+    // mark after STEPUP_SAFE_MS alive. A heat step-down first blocks the step-up for the session. `&res=` (motionResolution.fix) skips it.
+    let visiblePlayMs=0,lastStepCheck=performance.now(),safeTimer=0;
+    const stepTimer=quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed()?window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
+     if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}visiblePlayMs+=Math.min(dt,2000);
+     if(visiblePlayMs>=STEP_UP_AFTER_MS&&motionResolution.settled(t)&&stepUpAllowed()){clearInterval(stepTimer);markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(!disposed)clearSteppingUp();},STEPUP_SAFE_MS);}},1000):0;
+    disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
+    const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();clearSteppingUp();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
     window.addEventListener('pagehide',onPageHide);window.addEventListener('pageshow',onPageShow);document.addEventListener('visibilitychange',beat);
     disposers.add(()=>{clearInterval(beatTimer);window.removeEventListener('pagehide',onPageHide);window.removeEventListener('pageshow',onPageShow);document.removeEventListener('visibilitychange',beat);});
