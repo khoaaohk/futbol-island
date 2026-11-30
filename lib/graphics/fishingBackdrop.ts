@@ -267,3 +267,9 @@ void main(){
  };
 }
 export type FishingBackdrop=ReturnType<typeof createFishingBackdrop>;
+/** One backdrop per scene (Nov 30 2026, mem_freeup): built before the island chunks' CPU copies are freed at their upload
+ *  (lib/graphics/freeAtUpload.ts: the warm build or Town builds it first), then the same one is used by focus mode. */
+const shared=new WeakMap<T.Scene,FishingBackdrop>();
+export function sharedBackdrop(scene:T.Scene):FishingBackdrop{let b=shared.get(scene);if(!b){b=createFishingBackdrop(scene);shared.set(scene,b);}return b;}
+export function sharedBackdropReady(scene:T.Scene):boolean{return !!shared.get(scene)?.ready;}
+export function dropSharedBackdrop(scene:T.Scene){shared.delete(scene);}

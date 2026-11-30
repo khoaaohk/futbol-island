@@ -8,8 +8,12 @@
  *   mem_gap=0       the Play build's slices run back to back (next task) instead of waiting for an idle period (<= 60 ms) between them
  *   mem_backdrop=0  the fishing backdrop's per-region draw index is made at its build (~8 s after load) again, not at the first fishing session
  *   mem_upload=0    the first frame uploads every buffer / texture it draws at once again, instead of budgeted slices behind the loading fill (lib/graphics/uploadBudget.ts)
+ *   mem_freeup=0    an island chunk's CPU copy waits for the 15 s free passes again, instead of going right after its own upload slice
+ *                   (lib/graphics/freeAtUpload.ts; only where geometry freeing is on: phones / tablets under comic)
+ *   mem_slices=0    the shore bake draws (and so uploads) every ground chunk not yet on the GPU in ONE task again, instead of Town
+ *                   uploading them in budgeted slices first (phones / tablets only unless `=1`; memPhoneOn)
  */
-export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'freeup'|'slices';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);return p.get('mem_'+name)!=='0'&&p.get('mem')!=='0';}catch{return true;}}
 const first=new Map<MemSwitch,boolean>();
@@ -23,4 +27,10 @@ export function memOn(name:MemSwitch,q?:string):boolean{
  *  the title screen does not import the graphics module. False without a window. */
 export function memPhone():boolean{
  try{if(typeof window==='undefined')return false;const coarse=typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;return coarse||(window.devicePixelRatio||1)>2;}catch{return false;}
+}
+/** A phone-default switch: `mem_<name>=1` on, `=0` / `mem=0` off, else on for phones and tablets only. */
+export function memPhoneOn(name:MemSwitch,q?:string):boolean{
+ if(!memOn(name,q))return false;
+ try{const v=new URLSearchParams(q??search()).get('mem_'+name);if(v==='1')return true;}catch{}
+ return memPhone();
 }

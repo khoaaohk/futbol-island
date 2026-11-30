@@ -7,7 +7,7 @@ const load=(f,g={})=>{const m={exports:{}};const code=ts.transpileModule(fs.read
  const saved={};for(const k of Object.keys(g)){saved[k]=globalThis[k];globalThis[k]=g[k];}
  try{new Function('exports','module','require',code)(m.exports,m,req);}finally{for(const k of Object.keys(g))globalThis[k]=saved[k];}return m.exports;};
 const S=load('lib/memSwitches.ts');let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
-const names=['warm','scratch','backdrop','gap','upload'],r=f=>fs.readFileSync(path.join(base,f),'utf8');
+const names=['warm','scratch','backdrop','gap','upload','freeup','slices'],r=f=>fs.readFileSync(path.join(base,f),'utf8');
 ok('defaults: all on (no window, empty, unrelated keys, other values)',()=>{for(const k of names){assert.equal(S.memOn(k),true);
  for(const q of ['','?look=classic',`?mem_${k}=1`,`?mem_${k}=00`,`?mem_${k}=`,'?mem=1','?warm=0'])assert.equal(S.memOn(k,q),true,k+' '+q);}});
 ok('each switch is its own',()=>{for(const k of names)for(const j of names)assert.equal(S.memOn(j,`?look=classic&mem_${k}=0`),j!==k);});

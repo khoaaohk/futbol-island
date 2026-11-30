@@ -30,7 +30,7 @@ const kept=new WeakSet<object>();
 let installed=false;
 type Reader={attr:string;where:string;stack:string;n:number};
 /** keptBytes: what the keep marks hold back (attributes that would otherwise go), measured by the last pass. */
-export const geometryFreeStats={freedBytes:0,freedAttributes:0,reads:0,passes:0,keptBytes:0,readers:[] as Reader[]};
+export const geometryFreeStats={freedAtUpload:0,freedBytes:0,freedAttributes:0,reads:0,passes:0,keptBytes:0,readers:[] as Reader[]};
 const freed=new WeakSet<object>();
 export const freedAny=()=>geometryFreeStats.freedAttributes>0;
 export const isFreed=(a:unknown)=>!!a&&freed.has(a as object);
@@ -124,4 +124,29 @@ export function freeGeometryCopies(scene:T.Object3D,exclude:readonly T.Object3D[
  for(const [g,u] of users)for(const fn of hooks){try{fn(g,u.objects);}catch{/* a reader's snapshot failed: it falls back to its own path */}}
  for(const [g,u] of users){const label=(u.objects[0]?.name||'(unnamed)')+':';for(const a of u.list)free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>g.attributes[k]===a)??'?'));}
  return geometryFreeStats.freedBytes-before;
+}
+/** Uploaded so far (marked by installUploadMarks): an attribute three has sent to the GPU. */
+export const isUploaded=(a:unknown)=>!!a&&uploadedAt.has(a as object);
+/**
+ * mem_freeup (Nov 30 2026, lib/graphics/freeAtUpload.ts): free these meshes' CPU copies NOW, right after their upload, without the
+ * SETTLE_MS wait. The same eligibility as a pass otherwise (uploaded, plain static BufferAttribute, version 0, >= MIN_BYTES, no own
+ * onUploadCallback, not keepCpu, not skinned / morphed, not in a keepCpu subtree: the caller passes only top-level static chunks).
+ * `keepShape`: positions and the index stay (the static shadow proxies copy them at Town's mount). Bounds first, the onBeforeFree
+ * readers next, then the free. An attribute not yet uploaded is never touched. Returns bytes freed.
+ */
+export function freeUploadedNow(meshes:readonly T.Object3D[],keepShape=false):number{
+ const before=geometryFreeStats.freedBytes,none=new Set<object>();
+ for(const o of meshes){
+  const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;
+  if(!g?.isBufferGeometry||o.userData.keepCpu===true||g.userData.keepCpu===true||(o as T.SkinnedMesh).isSkinnedMesh||Object.keys(g.morphAttributes).length)continue;
+  const list:Attr[]=[];
+  for(const k in g.attributes){if(keepShape&&k==='position')continue;const a=g.attributes[k] as Attr;if(eligible(a,Infinity,none))list.push(a);}
+  if(!keepShape&&eligible(g.index as Attr,Infinity,none))list.push(g.index as Attr);
+  if(!list.length)continue;
+  if(g.attributes.position&&!freed.has(g.attributes.position)){if(!g.boundingBox)g.computeBoundingBox();if(!g.boundingSphere)g.computeBoundingSphere();}
+  for(const fn of hooks){try{fn(g,[o]);}catch{/* reader falls back */}}
+  const label=(o.name||'(unnamed)')+':';
+  for(const a of list)free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>g.attributes[k]===a)??'?'));
+ }
+ const n=geometryFreeStats.freedBytes-before;geometryFreeStats.freedAtUpload+=n;return n;
 }

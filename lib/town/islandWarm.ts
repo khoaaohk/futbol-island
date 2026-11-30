@@ -12,6 +12,7 @@ import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';
 import {createUploadGate} from '@/lib/graphics/uploadBudget';
 import {memOn} from '@/lib/memSwitches';
+import {comicOn} from '@/lib/graphics/comicLook';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
 /**
  * The warm island (preload pass, Oct 9 2026; user: "the tan screen takes a while … can we load while they are on the main page?").
@@ -77,7 +78,11 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   // mem_upload (Nov 30 2026, lib/graphics/uploadBudget.ts): the static island goes to the GPU in budgeted slices now, one per gate
   // (idle gap), nearest Town's first spawn (Town.tsx INITIAL_SPAWN) first, instead of in ONE task at Town's mount (the shore bake's
   // top-down render of every ground chunk: 165 MB) and the first frame. Taken mid-way: Town's own gate uploads the rest.
-  if(memOn('upload')){const gate=createUploadGate(renderer,renderer.render,scene!,null,{x:103,z:-20},{textures:false,view:null});bootMark('warm:upload-start');
+  // mem_freeup (lib/graphics/freeAtUpload.ts): the fishing backdrop copies the chunks first (sliced), then each warm slice frees its
+  // chunks' normals / colours / uvs right after their upload (positions + index wait for Town's static shadow proxies).
+  const freeup=memOn('upload')&&freeupEnabled(comicOn());
+  if(freeup){bootMark('warm:backdrop');while(!prepareBackdropForFree(scene!,8)){slices++;yield;if((phase as Phase)!=='compiling')return false;}bootMark('warm:backdrop-ok');}
+  if(memOn('upload')){const sc=scene!;const gate=createUploadGate(renderer,renderer.render,sc,null,{x:103,z:-20},{textures:false,view:null},undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');
    while(gate.pending()){gate.step();slices++;yield;if((phase as Phase)!=='compiling'){gate.dispose();return false;}}
    gate.dispose();bootMark('warm:upload-end');}
  }

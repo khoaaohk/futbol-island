@@ -56,7 +56,7 @@ const HOOK=()=>{
  const vis=async sel=>{const l=page.locator(sel).first();return (await l.count())&&await l.isVisible().catch(()=>false)?l:null;};
  try{
   await page.goto(`${BASE}/play${Q?'?'+Q:''}`,{timeout:300000,waitUntil:'load'});
-  await page.waitForTimeout(8000);
+  await page.waitForTimeout(+(E.TAPWAIT||8000));
   if(WHO==='fresh'){const s=await vis('[data-title-start]');if(s)await s.tap();
    for(let i=0;i<40;i++){await page.waitForTimeout(500);const b=await vis('button:has-text("Get my code")')||await vis('button:has-text("I saved it")');if(b){await b.tap().catch(()=>{});continue;}
     if(await vis('[data-title-card] [data-landing-play]'))break;}}
@@ -70,12 +70,13 @@ const HOOK=()=>{
   const r=await page.evaluate(()=>{const W=window.__mu,t=W.tap,f=W.buckets.filter(b=>b.t>=t);const m=performance.getEntriesByType('mark').find(x=>x.name==='fi:town:frame0-end'&&x.startTime>=t);
    const fr=f.filter(b=>b.k==='f'),i0=m?fr.findIndex(b=>b.t>=m.startTime-400):0;// the first frame's bucket starts before its end mark
    const all=f.map(b=>({k:b.k,t:Math.round(b.t-t),buf:b.buf,tex:b.tex,links:b.links,by:b.by}));
-   return {frame0:m?Math.round(m.startTime-t):null,all,i0,long:W.long.filter(([s])=>s>=t).map(([s,d])=>[Math.round(s-t),d])};}).catch(e=>({err:String(e)}));
+   let bk=null;try{bk=JSON.parse(localStorage.getItem('fi2-load-beacon-v1'));}catch{}
+   return {beacon:bk&&bk.steps.map(([n,ms])=>(ms/1000).toFixed(2)+' '+n),frame0:m?Math.round(m.startTime-t):null,all,i0,long:W.long.filter(([s])=>s>=t).map(([s,d])=>[Math.round(s-t),d])};}).catch(e=>({err:String(e)}));
   if(r.err)throw new Error(r.err);
   const tot=b=>b.buf+b.tex,top=[...r.all].sort((a,b)=>tot(b)-tot(a));
   const frames=r.all.filter(b=>b.k==='f');const first=frames.slice(Math.max(0,frames.findIndex(b=>r.frame0!==null&&b.t>=r.frame0-400)),undefined).slice(0,120);
   const og=os.filter(o=>o.t>=0),pk=k=>Math.max(...og.map(o=>o[k])),title=os.filter(o=>o.t<0).slice(-5);
-  const sum={label:LABEL,Q,WHO,crashed,frame0:r.frame0,interactive:tI,
+  const sum={beacon:(r.beacon||[]).filter(s=>/gate:begin|ground|shore|free:|warm:backdrop|warm:upload|town:upload|frame0|game:inter|alive|f\d+ up|geofree|backdrop/.test(s)).slice(-60),label:LABEL,Q,WHO,crashed,frame0:r.frame0,interactive:tI,
    maxBucketMB:MB(tot(top[0]||{buf:0,tex:0})),maxBucketAt:top[0]&&top[0].t,maxBucketKind:top[0]&&top[0].k,
    top5:top.slice(0,5).map(b=>`${b.k}@${b.t} buf ${MB(b.buf)} tex ${MB(b.tex)} links ${b.links} | `+Object.entries(b.by).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([k,v])=>`${k} ${MB(v)}`).join(', ')),
    totalAfterTapMB:MB(r.all.reduce((a,b)=>a+tot(b),0)),framesOver16MB:frames.filter(b=>tot(b)>16*1048576).length,
