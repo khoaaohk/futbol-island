@@ -135,6 +135,17 @@ export const BEACH_COUNT_EVENTS=[['main','Beach finds picked up (Futbol Island)'
  * the last scene. Totals only, like the welcome walkthrough's ob: ids; never which scene was skipped to or how long it played.
  */
 export const TUTORIAL_COUNT_EVENTS=[['open','Island Tutorial opened'],['finish','Island Tutorial watched to the end']] as const;
+/**
+ * Game stability (Nov 30 2026, the iPhone "kicked back to the title" report; lib/playSession.ts, components/Town.tsx): how often a
+ * playing tab lost its page or its WebGL context, per device class (lib/analytics/stabilityEvents.ts). Totals only: no identifiers,
+ * no position, no timing. `reload` = the page died mid-game and came straight back in; `update` = our new-release reload came back
+ * in; `back` = an edge swipe back from a room came back in; `ctxlost` = the island's WebGL context was lost; `ctxback` = it came
+ * back by itself; `ctxcard` = it did not, and the "Back to the island" card was shown.
+ */
+export const STABILITY_DEVICES=['iphone','ipad','phone','tablet','desktop'] as const;
+export const STABILITY_EVENTS=[['reload','Page reloaded mid-game (back in)'],['update','Update reload mid-game (back in)'],['back','Swiped back to the game'],
+ ['ctxlost','3D view lost (WebGL context)'],['ctxback','3D view came back by itself'],['ctxcard','3D view lost: "Back to the island" card shown']] as const;
+export const STABILITY_COUNT_ROWS:readonly (readonly [string,string])[]=STABILITY_EVENTS.flatMap(([e,l])=>STABILITY_DEVICES.map(d=>[`${e}_${d}`,`${l}, ${d}`] as const));
 
 /** The four lures (lib/town/fishing/lures.ts LureId; tests/admin-analytics-fishing.cjs checks they agree). Repeated here so the
  *  every-page tracker bundle never imports the fishing content. */
@@ -411,6 +422,7 @@ export const FIXED_COUNT_IDS:readonly string[]=[
  ...SHOP_COUNT_EVENTS.map(([e])=>'sh:'+e),...SANDBAR_COUNT_EVENTS.map(([e])=>'sb:'+e),
  ...SUMMIT_COUNT_EVENTS.map(([e])=>'su:'+e),...FRUIT_SHAKE_IDS.map(id=>'su:'+id),
  ...BEACH_COUNT_EVENTS.map(([e])=>'bc:pickup_'+e),...TUTORIAL_COUNT_EVENTS.map(([e])=>'tu:'+e),
+ ...STABILITY_COUNT_ROWS.map(([e])=>'ks:'+e),
  ...FISHING_COUNT_EVENTS.map(([e])=>'fi:'+e),
  ...WATER_COUNT_EVENTS.map(([e])=>'wa:'+e),
  ...ENGAGE_FIXED_IDS,
