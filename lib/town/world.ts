@@ -65,6 +65,7 @@ import {createShapePicker} from './buildingShapes';
 import {buildSoftHouse,roofDeckColour,roofSlab} from './softHouses';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {memOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
 import { propBox, puffGeo, puffLevel, softLow, softOn, softPatchGeometry, sillGeometry, SoftBoxGeometry, pebbleGeometry, puffBall, type SoftOpts } from '../graphics/softBox';
 import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
@@ -2147,7 +2148,8 @@ export function* buildTownSteps(scene: T.Scene) {
   });
   const canopies=canopyCollector.finish();canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
-  type Batch={material:T.Material;castShadow:boolean;geometries:T.BufferGeometry[];mesh?:T.Mesh;starts?:number[];kinds:string[];depthPiece?:number;/** lampPost.ts far / near lamp pieces: 1 far, 2 near, 0 neither */lod?:number[];lamps?:number[]};
+  type Piece={object:T.Mesh;matrix:T.Matrix4;paint?:T.MeshStandardMaterial;fade?:T.Material;material:T.Material;stadiumPiece:boolean;px:number;pz:number;wind?:[number,number,number];/** finished at collection (cloth) */geom?:T.BufferGeometry};
+  type Batch={material:T.Material;castShadow:boolean;geometries:T.BufferGeometry[];pieces:Piece[];mesh?:T.Mesh;starts?:number[];kinds:string[];depthPiece?:number;/** lampPost.ts far / near lamp pieces: 1 far, 2 near, 0 neither */lod?:number[];lamps?:number[]};
   // Where each tagged prop's pieces go: batch + index in that batch (→ vertex start once merged) + world bounds.
   const gashaponPieces=new Map<string,{batch:Batch;index:number}[]>();
   const propRecords=new Map<PropTag,{pieces:{batch:Batch;index:number}[];bounds:T.Box3}>();
@@ -2191,25 +2193,9 @@ export function* buildTownSteps(scene: T.Scene) {
   // DRESS_SHADOW_NEAR m from the camera (a far parasol's shadow is a few pixels; the near ones are untouched).
   const bindShadowCut=(mesh:T.Mesh)=>{const g=mesh.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const sp=g.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld),cx=sp.center.x,cy=sp.center.y,cz=sp.center.z,r=sp.radius;
     mesh.onBeforeShadow=(_r,_o,camera)=>{const e=camera.matrixWorld.elements,d=Math.hypot(e[12]-cx,e[13]-cy,e[14]-cz)-r;if(d>DRESS_SHADOW_NEAR)g.setDrawRange(0,0);};mesh.onAfterShadow=()=>{g.setDrawRange(0,Infinity);};};
-  const batchObject=(object:T.Object3D)=>{
-    if(!(object instanceof T.Mesh)||object.userData.umbrellaAnimated||object.userData.ownDraw||object.parent===ferry||Array.isArray(object.material))return;
-    // Heat trim 1 (comicHeatTrim.ts, comic look only): small comic dressing is painted and receives shadows but does not cast.
-    if(trimShadow&&object.castShadow&&(object.userData.comicFlush===true||object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear&&comicSmallCaster(object))){object.castShadow=false;object.userData.paintNoShadow=true;}
-    object.getWorldPosition(position);
-    // West Stadium pieces (userData.stadiumPaint, stadiumWorld.ts) take a night-fill twin of their paint (stadiumNight.ts), shadowed
-    // or not (the line markings), all keyed to the stadium's centre cell: two bowl-wide batches instead of a paint split per chunk.
-    const stadiumPiece=object.userData.stadiumPaint===true;
-    const paint=stadiumPiece?stadiumPaintFor(object.material):object.castShadow||object.userData.paintNoShadow===true?paintMaterials.get(object.material):undefined;// paintNoShadow (comic beach marks): painted, out of the shadow pass
-    // Far fade (lib/graphics/farFade.ts, Nov 28 2026 budget pass): small comic dressing pieces go to their paint's far-fade twin (own batch
-    // per chunk), shrinking to nothing 62 to 86 m from the camera; the uv slot carries the piece's foot (no wind, no glow on them).
-    const fade=paint&&object.userData.farFade===true&&!stadiumPiece&&!object.userData.machineGlow&&!object.userData.swayRock?farFadeOf(paint):undefined;
-    const material=fade??paint??object.material;
-    // userData.batchCell (Nov 26 2026): a small piece that sits just over a cell border joins its neighbour's batch (no batch of its own)
-    const key=`${stadiumPiece&&paint?STADIUM_CELL:(object.userData.batchCell as string|undefined)??`${Math.floor(position.x/50)}:${Math.floor(position.z/50)}`}:${material.uuid}:${object.castShadow}${trimShadow&&object.castShadow&&object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear?':cd':''}`;// :cd = comic dressing that casts (heat trim 3: shadow cut-off by distance)
-    const geom=object.geometry.clone().applyMatrix4(object.matrixWorld);
-    if(paint){
+  /** The baked light of one painted piece (world-space positions / normals in geom) into colors (one rgb per vertex). */
+  const bakePiece=(geom:T.BufferGeometry,colors:Float32Array,object:T.Mesh,paint:T.Material,stadiumPiece:boolean,px:number,pz:number)=>{
       const color=(object.material as T.MeshStandardMaterial).color;
-      const colors=new Float32Array(geom.getAttribute('position').count*3);
       // Baked light (Nov 10 2026, load time only): walls darken toward their foot over the lowest 4 m (to 0.68 linear, ~0.84 on
       // screen), undersides 0.62, tops 1.03, measured from the piece's own base (roofs and Summit Isle are not at y=0). Flat trim (< 0.15 m) stays flat.
       // Nov 20 2026: sun-side warm / far-side cool tint on walls, a per-building jitter, tree and bush canopies on one smooth
@@ -2221,7 +2207,7 @@ export function* buildTownSteps(scene: T.Scene) {
       // Nov 21 2026 (verifier): doors and tall glass (1.7 m and up, e.g. the Arcade's double door) keep their solid colour; the sky
       // gradient read as pale blue-grey metal on them. Windows and shopfronts (up to 1.65 m) keep the gradient.
       const pane=paint===windowPaint&&gh<1.7,canopy=!pane&&object.geometry instanceof T.IcosahedronGeometry&&color.g>color.r&&color.g>color.b;
-      const home=pane||canopy||stadiumPiece?-1:buildingAt(position.x,position.z),jv=home<0?1:1+BAKE.jitterValue*bakeHash(home),jw=home<0?1:1+BAKE.jitterWarmth*bakeHash(home+.5);
+      const home=pane||canopy||stadiumPiece?-1:buildingAt(px,pz),jv=home<0?1:1+BAKE.jitterValue*bakeHash(home),jw=home<0?1:1+BAKE.jitterWarmth*bakeHash(home+.5);
       const P=bakeArray(pos),N=nrm&&bakeArray(nrm),cr=color.r,cg=color.g,cb=color.b,len=colors.length;
       const own=object.userData.depthColors as Float32Array|undefined;// kerb depth pieces carry their own baked colours (townDepth.ts)
       const leafShade=object.userData.leafShade as Float32Array|undefined;// broadleafTrees.ts: clumped canopies carry their own occlusion
@@ -2248,49 +2234,128 @@ export function* buildTownSteps(scene: T.Scene) {
           colors[i+1]=g*f;}}
       // A piece's own per-vertex tint (linear rgb, one triple per vertex: the west terrace's coursed stone, westTerrain.ts blockFace), on top of the baked light.
       {const tint=object.userData.vertexTint as Float32Array|undefined;if(tint&&tint.length===len)for(let i=0;i<len;i++)colors[i]*=tint[i];}
-      geom.setAttribute('color',new T.BufferAttribute(colors,3));
-    }
-    if(fade){const n=geom.getAttribute('position').count,u=new Float32Array(n*2);for(let i=0;i<n;i++){u[i*2]=position.x;u[i*2+1]=position.z;}geom.setAttribute('uv',new T.BufferAttribute(u,2));}
+  };
+  /** A piece's paint, far-fade foot, uv slot and marks (view: a direct-merge view whose uv / colour slots already exist). */
+  const finishPiece=(geom:T.BufferGeometry,d:Piece,view:boolean,colorsOut?:Float32Array)=>{const {object,paint,fade,material,px,pz}=d;
+    if(paint){const colors=colorsOut??new Float32Array(geom.getAttribute('position').count*3);bakePiece(geom,colors,object,paint,d.stadiumPiece,px,pz);if(!view)geom.setAttribute('color',new T.BufferAttribute(colors,3));}
+    if(fade){const n=geom.getAttribute('position').count,u=view?geom.getAttribute('uv').array as Float32Array:new Float32Array(n*2);for(let i=0;i<n;i++){u[i*2]=px;u[i*2+1]=pz;}if(!view)geom.setAttribute('uv',new T.BufferAttribute(u,2));}
     if(!geom.getAttribute('uv'))geom.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(geom.getAttribute('position').count*2),2));
-    // Night glow (Nov 13 2026, machineNightGlow.ts): the Konbini fronts and the gashapon panels carry their weight in the plain paint's uv slot.
-    {const glow=object.userData.machineGlow as [number,boolean|'lantern']|undefined;if(glow&&paint)markMachineGlow(geom,glow[0],glow[1]);}
+    {const glow=object.userData.machineGlow as [number,boolean|'lantern']|undefined;if(glow&&paint)markMachineGlow(geom,glow[0],glow[1]);}// night glow (machineNightGlow.ts)
     {const at=object.userData.clothAt as [number,number,(x:number,y:number,z:number)=>readonly [number,number]]|undefined,cloth=(object.userData.cloth as Float32Array|undefined)??(at&&clothFromWorld(geom,at[0],at[1],at[2]));if(cloth&&paint&&!fade&&material.userData.clothWind)markCloth(geom,cloth);}// cloth in the wind (clothWind.ts): flags, bunting, washing; far-fade pieces keep their pivot in the slot and stay still
     {const rock=object.userData.swayRock as [number,number,number]|undefined;if(rock&&paint)markSway(geom,rock[0],rock[1],rock[2]);}// soft sweep: the café rowboat rocks with the island wind (0 draws)
-    if(!geom.index)geom.setIndex(Array.from({length:geom.getAttribute('position').count},(_,i)=>i));
-    let batch=batches.get(key);if(!batch){batch={material,castShadow:object.castShadow,geometries:[],kinds:[]};batches.set(key,batch);}batch.geometries.push(geom);batch.kinds.push((object.userData.propTag as PropTag|undefined)?.kind??'');original.push(object);if(object.userData.depthColors)batch.depthPiece=batch.geometries.length-1;
-    {const far=object.userData.lampFar as number[]|undefined,near=object.userData.lampNear as number[]|undefined,lod=far?1:near?2:0;if(lod||batch.lod){batch.lod??=new Array(batch.geometries.length-1).fill(0);batch.lod.push(lod);}
+    if(!view&&!geom.index)geom.setIndex(Array.from({length:geom.getAttribute('position').count},(_,i)=>i));
+  };
+  const directMerge=memOn('direct');
+  const size=(b:Batch)=>b.geometries.length+b.pieces.length;
+  /** World bounds of a piece's vertices (the same numbers as computeBoundingBox on its transformed clone). */
+  const DIRECT_ATTRS=new Set(['position','normal','uv','color']);
+  /** Every piece: only plain Float32 position / normal / uv / colour (no morphs), and the same final attribute set and colour width. */
+  const directFits=(pieces:readonly Piece[])=>{let sig='';
+    for(const d of pieces){const g=d.object.geometry;if(Object.keys(g.morphAttributes).length||g.morphTargetsRelative)return false;const names:string[]=[];
+      for(const k in g.attributes){const a=g.attributes[k] as T.BufferAttribute&{isInstancedBufferAttribute?:boolean};if(!DIRECT_ATTRS.has(k)||!(a instanceof T.BufferAttribute)||a.isInstancedBufferAttribute||a.normalized||!(a.array instanceof Float32Array))return false;
+        if(a.itemSize!==(k==='uv'?2:k==='color'?a.itemSize:3)||k==='color'&&a.itemSize!==3&&a.itemSize!==4)return false;names.push(k);}
+      if(!g.attributes.position)return false;
+      const color=d.paint?3:(g.attributes.color?.itemSize??0),s2=['normal'].filter(k=>names.includes(k)).join()+'|'+color;if(!sig)sig=s2;else if(sig!==s2)return false;}
+    return true;};
+  // Scratch for the attributes that are packed or copied at the end of each chunk (grown, reused: nothing per piece, nothing per chunk).
+  let scrN=new Float32Array(0),scrC=new Float32Array(0),scrU=new Float32Array(0),scrI=new Uint32Array(0);
+  const vA=new T.Vector3(),nM=new T.Matrix3();
+  /** One chunk's merged geometry, written directly: positions into their final Float32 array, normals / colours / uv into scratch then
+   *  packed (vertexPack.packValues), the index into scratch then Uint16 / Uint32 by the same rule as mergeGeometries. */
+  const mergeDirect=(pieces:readonly Piece[],material:T.Material,pack:boolean,uvPack:boolean,dropUv:boolean):T.BufferGeometry=>{
+    const g0=pieces[0].object.geometry,hasN=!!g0.attributes.normal,cw=pieces[0].paint?3:(g0.attributes.color?.itemSize??0);
+    let V=0,I=0;for(const d of pieces){const g=d.object.geometry,n=g.attributes.position.count;V+=n;I+=g.index?g.index.count:n;}
+    const P=new Float32Array(V*3);
+    if(hasN&&scrN.length<V*3)scrN=new Float32Array(Math.ceil(V*3*1.25));if(cw&&scrC.length<V*cw)scrC=new Float32Array(Math.ceil(V*cw*1.25));
+    if(scrU.length<V*2)scrU=new Float32Array(Math.ceil(V*2*1.25));if(scrI.length<I)scrI=new Uint32Array(Math.ceil(I*1.25));
+    let v0=0,i0=0,maxIndex=0;
+    for(const d of pieces){const g=d.object.geometry,sp=g.attributes.position as T.BufferAttribute,n=sp.count,m=d.matrix;
+      if(d.geom){const G=d.geom,A=(k:string)=>G.attributes[k].array as Float32Array;P.set(A('position'),v0*3);if(hasN)scrN.set(A('normal'),v0*3);scrU.set(A('uv'),v0*2);if(cw)scrC.set(A('color'),v0*cw);
+        if(d.wind){const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));view.setAttribute('uv',new T.BufferAttribute(scrU.subarray(v0*2,(v0+n)*2),2));markSway(view,d.wind[0],d.wind[1],d.wind[2]);}
+        const gi=G.index!;for(let j=0,c=gi.count;j<c;j++){const x=gi.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=gi.count;v0+=n;continue;}
+      for(let i=0;i<n;i++){vA.fromBufferAttribute(sp,i).applyMatrix4(m);const o=(v0+i)*3;P[o]=vA.x;P[o+1]=vA.y;P[o+2]=vA.z;}
+      const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));
+      if(hasN){const sn=g.attributes.normal as T.BufferAttribute;nM.getNormalMatrix(m);for(let i=0;i<n;i++){vA.fromBufferAttribute(sn,i).applyNormalMatrix(nM);const o=(v0+i)*3;scrN[o]=vA.x;scrN[o+1]=vA.y;scrN[o+2]=vA.z;}
+        view.setAttribute('normal',new T.BufferAttribute(scrN.subarray(v0*3,(v0+n)*3),3));}
+      const su=g.attributes.uv as T.BufferAttribute|undefined,uvs=scrU.subarray(v0*2,(v0+n)*2);if(su)uvs.set((su.array as Float32Array).subarray(0,n*2));else uvs.fill(0);
+      view.setAttribute('uv',new T.BufferAttribute(uvs,2));
+      let colors:Float32Array|undefined;
+      if(cw){colors=scrC.subarray(v0*cw,(v0+n)*cw);if(d.paint)colors.fill(0);else colors.set((g.attributes.color.array as Float32Array).subarray(0,n*cw));view.setAttribute('color',new T.BufferAttribute(colors,cw));}
+      finishPiece(view,d,true,d.paint?colors:undefined);
+      if(d.wind)markSway(view,d.wind[0],d.wind[1],d.wind[2]);
+      const idx=g.index;if(idx){for(let j=0,c=idx.count;j<c;j++){const x=idx.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=idx.count;}else{for(let j=0;j<n;j++)scrI[i0+j]=v0+j;i0+=n;if(v0+n-1>maxIndex)maxIndex=v0+n-1;}
+      v0+=n;}
+    const merged=new T.BufferGeometry();merged.setAttribute('position',new T.BufferAttribute(P,3));
+    if(hasN)merged.setAttribute('normal',packValues('normal',scrN.subarray(0,V*3),3,{pack,dropZeroUv:false})!);
+    {const u=packValues('uv',scrU.subarray(0,V*2),2,{pack:uvPack,dropZeroUv:uvPack&&dropUv,material});if(u)merged.setAttribute('uv',u);}
+    if(cw)merged.setAttribute('color',packValues('color',scrC.subarray(0,V*cw),cw,{pack,dropZeroUv:false})!);
+    merged.setIndex(new T.BufferAttribute(maxIndex>=65535?scrI.slice(0,I):Uint16Array.from(scrI.subarray(0,I)),1));
+    return merged;};
+  const worldBox=(o:T.Mesh)=>{const p=o.geometry.getAttribute('position'),b=new T.Box3(),v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);b.expandByPoint(v.set(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z)));}return b;};// fround: the clone stored Float32
+  const batchObject=(object:T.Object3D)=>{
+    if(!(object instanceof T.Mesh)||object.userData.umbrellaAnimated||object.userData.ownDraw||object.parent===ferry||Array.isArray(object.material))return;
+    // Heat trim 1 (comicHeatTrim.ts, comic look only): small comic dressing is painted and receives shadows but does not cast.
+    if(trimShadow&&object.castShadow&&(object.userData.comicFlush===true||object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear&&comicSmallCaster(object))){object.castShadow=false;object.userData.paintNoShadow=true;}
+    object.getWorldPosition(position);
+    // West Stadium pieces (userData.stadiumPaint, stadiumWorld.ts) take a night-fill twin of their paint (stadiumNight.ts), shadowed
+    // or not (the line markings), all keyed to the stadium's centre cell: two bowl-wide batches instead of a paint split per chunk.
+    const stadiumPiece=object.userData.stadiumPaint===true;
+    const paint=stadiumPiece?stadiumPaintFor(object.material):object.castShadow||object.userData.paintNoShadow===true?paintMaterials.get(object.material):undefined;// paintNoShadow (comic beach marks): painted, out of the shadow pass
+    // Far fade (lib/graphics/farFade.ts, Nov 28 2026 budget pass): small comic dressing pieces go to their paint's far-fade twin (own batch
+    // per chunk), shrinking to nothing 62 to 86 m from the camera; the uv slot carries the piece's foot (no wind, no glow on them).
+    const fade=paint&&object.userData.farFade===true&&!stadiumPiece&&!object.userData.machineGlow&&!object.userData.swayRock?farFadeOf(paint):undefined;
+    const material=fade??paint??object.material;
+    // userData.batchCell (Nov 26 2026): a small piece that sits just over a cell border joins its neighbour's batch (no batch of its own)
+    const key=`${stadiumPiece&&paint?STADIUM_CELL:(object.userData.batchCell as string|undefined)??`${Math.floor(position.x/50)}:${Math.floor(position.z/50)}`}:${material.uuid}:${object.castShadow}${trimShadow&&object.castShadow&&object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear?':cd':''}`;// :cd = comic dressing that casts (heat trim 3: shadow cut-off by distance)
+    // Direct merge (vertexPack.ts, Nov 30 2026 memory lane C; `&mem_direct=0` = the clone-per-piece path): the piece is only described
+    // here; the merge writes its transformed vertices straight into the chunk's final arrays (no clone, no filler, no merge copy).
+    const d:Piece={object,matrix:directMerge?object.matrixWorld.clone():object.matrixWorld,paint,fade,material,stadiumPiece,px:position.x,pz:position.z};
+    // Cloth pieces are finished here, in traverse order, even in the direct merge: clothWind's ids and seeds are handed out island-wide in call order.
+    const eager=directMerge&&!!(object.userData.cloth||object.userData.clothAt),built=directMerge&&!eager?null:object.geometry.clone().applyMatrix4(object.matrixWorld);
+    if(built)finishPiece(built,d,false);if(eager)d.geom=built!;const geom=eager?null:built;
+    let batch=batches.get(key);if(!batch){batch={material,castShadow:object.castShadow,geometries:[],pieces:[],kinds:[]};batches.set(key,batch);}if(geom)batch.geometries.push(geom);else batch.pieces.push(d);batch.kinds.push((object.userData.propTag as PropTag|undefined)?.kind??'');original.push(object);if(object.userData.depthColors)batch.depthPiece=size(batch)-1;
+    {const far=object.userData.lampFar as number[]|undefined,near=object.userData.lampNear as number[]|undefined,lod=far?1:near?2:0;if(lod||batch.lod){batch.lod??=new Array(size(batch)-1).fill(0);batch.lod.push(lod);}
      if(near){batch.lamps??=[];const L=batch.lamps;let seen=false;for(let i=0;i<L.length;i+=3)if(L[i]===near[0]&&L[i+2]===near[2]){seen=true;break;}if(!seen)L.push(near[0],near[1],near[2]);}}
     const tag=object.userData.propTag as PropTag|undefined;
-    const gid=object.userData.gashaponId as string|undefined;if(gid){let list=gashaponPieces.get(gid);if(!list)gashaponPieces.set(gid,list=[]);list.push({batch,index:batch.geometries.length-1});}// gashapon live swap (gashaponStatic)
-    if(tag){let record=propRecords.get(tag);if(!record){record={pieces:[],bounds:new T.Box3()};propRecords.set(tag,record);}geom.computeBoundingBox();record.bounds.union(geom.boundingBox!);record.pieces.push({batch,index:batch.geometries.length-1});}
+    const gid=object.userData.gashaponId as string|undefined;if(gid){let list=gashaponPieces.get(gid);if(!list)gashaponPieces.set(gid,list=[]);list.push({batch,index:size(batch)-1});}// gashapon live swap (gashaponStatic)
+    if(tag){let record=propRecords.get(tag);if(!record){record={pieces:[],bounds:new T.Box3()};propRecords.set(tag,record);}record.bounds.union(geom?(geom.computeBoundingBox(),geom.boundingBox!):worldBox(object));record.pieces.push({batch,index:size(batch)-1});}
   };
   {const all:T.Object3D[]=[];town.traverse(o=>{all.push(o);});for(let i=0;i<all.length;i++){batchObject(all[i]);if(i%500===499)yield;}}
   // Far lamps (Leftovers A, Nov 26 night; lampPost.ts LAMP_LOD): a batch holding lamps is ordered [far twins | the rest | kerb piece |
   // near lamps], so each frame draws ONE contiguous range: the near lamps (from the end of the twins) or the twins (up to the near
   // lamps). Every reference to a piece's index (prop records, gashapon pieces, kinds, the kerb piece) moves with it.
   {const moved=new Map<Batch,number[]>();
-   for(const batch of batches.values()){const lod=batch.lod;if(!lod||!lod.some(v=>v))continue;const n=batch.geometries.length,order:number[]=[];
+   for(const batch of batches.values()){const lod=batch.lod;if(!lod||!lod.some(v=>v))continue;const n=size(batch),order:number[]=[];
     for(let i=0;i<n;i++)if(lod[i]===1)order.push(i);for(let i=0;i<n;i++)if(!lod[i]&&i!==batch.depthPiece)order.push(i);if(batch.depthPiece!==undefined&&!lod[batch.depthPiece])order.push(batch.depthPiece);for(let i=0;i<n;i++)if(lod[i]===2)order.push(i);
-    const at=new Array(n);order.forEach((old,i)=>{at[old]=i;});batch.geometries=order.map(i=>batch.geometries[i]);batch.kinds=order.map(i=>batch.kinds[i]);batch.lod=order.map(i=>lod[i]);
+    const at=new Array(n);order.forEach((old,i)=>{at[old]=i;});if(batch.geometries.length)batch.geometries=order.map(i=>batch.geometries[i]);if(batch.pieces.length)batch.pieces=order.map(i=>batch.pieces[i]);batch.kinds=order.map(i=>batch.kinds[i]);batch.lod=order.map(i=>lod[i]);
     if(batch.depthPiece!==undefined)batch.depthPiece=at[batch.depthPiece];moved.set(batch,at);}
    if(moved.size){const fix=(list:{batch:Batch;index:number}[])=>{for(const p of list){const at=moved.get(p.batch);if(at)p.index=at[p.index];}};
     for(const r of propRecords.values())fix(r.pieces);for(const l of gashaponPieces.values())fix(l);}}
   // Island wind (Nov 8 2026, lib/graphics/islandWind.ts): trees, palms and bushes in the plain-paint chunks get per-vertex sway
   // weights (UV slot, unused there) from their own height; no new material, mesh or draw call.
   {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){const amp=WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
-    const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces)if(shared.has(piece.batch.material))markSway(piece.batch.geometries[piece.index],y0,h,amp);}}
+    const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces)if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g)markSway(g,y0,h,amp);else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}
   yield;
-  let merges=0;
-  for(const [key,batch] of batches){const {material,castShadow,geometries}=batch;
-    let vertex=0;batch.starts=geometries.map(g=>{const start=vertex;vertex+=g.getAttribute('position').count;return start;});
-    const merged=mergeGeometries(geometries);
+  let merges=0;const packChunks=memOn('pack'),packUv=memOn('uv');
+  for(const [key,batch] of batches){const {material,castShadow}=batch;
+    // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
+    // straight into its final arrays; any other batch is cloned and merged as before (same content either way).
+    if(batch.pieces.length){if(directFits(batch.pieces))packStats.direct++;else packStats.fallback++;}
+    if(batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.geom??d.object.geometry.clone().applyMatrix4(d.matrix);if(!d.geom)finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return g;});batch.pieces=[];}
+    const geometries=batch.geometries,direct=batch.pieces.length>0;
+    const counts=direct?batch.pieces.map(d=>d.object.geometry.getAttribute('position').count):geometries.map(g=>g.getAttribute('position').count),icounts=direct?batch.pieces.map((d,i)=>d.object.geometry.index?d.object.geometry.index.count:counts[i]):geometries.map(g=>g.index!.count);
+    let vertex=0;batch.starts=counts.map(c=>{const start=vertex;vertex+=c;return start;});
+    // Compact vertex formats (vertexPack.ts, Nov 30 2026 memory lane C): uv as exact half float or dropped when all zero (`&mem_uv=0` off);
+    // normals Int16n + colours Uint16n only with `&mem_pack=1` (off by default until the fishing backdrop reads normalized attributes).
+    const neon=material===arcadeNeonGlass/* its colours are rewritten as floats (applyArcadeNeon) */,dropUv=!fadeMaterials.has(material as T.Material)&&!samplesUv(material as T.Material);
+    const merged=direct?mergeDirect(batch.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv):(packChunks||packUv)&&!neon?mergePacked(geometries,mergeGeometries,{material,dropZeroUv:dropUv,nc:packChunks,uv:packUv}):mergeGeometries(geometries);
     // Fishing backdrop (lib/graphics/fishingBackdrop.ts): where each source piece starts in the merged buffer and its prop kind, so the
     // low-detail skyline can drop whole small props (every lamp, bench, sign) instead of half of one. Two small arrays per chunk.
     // Kerb depth (townDepth.ts): the chunk's kerb / contact-shade piece is the LAST piece of its paint batch and is left out of the
     // shadow pass (a 15 cm kerb or a pebble is below the shadow map's resolution; its shade is baked): drawRange for the depth
     // draw only (three's onBeforeShadow / onAfterShadow), and the phone's merged shadow proxies read userData.shadowCount.
-    const lod=batch.lod,icount=(i:number)=>geometries[i].index!.count,farIdx=lod?lod.reduce((a,v,i)=>v===1?a+icount(i):a,0):0,nearIdx=lod?lod.reduce((a,v,i)=>v===2?a+icount(i):a,0):0;
-    const depthIndices=batch.depthPiece!==undefined&&batch.depthPiece===geometries.length-1-(lod?lod.filter(v=>v===2).length:0)&&merged?.index?icount(batch.depthPiece):0;
+    const lod=batch.lod,icount=(i:number)=>icounts[i],farIdx=lod?lod.reduce((a,v,i)=>v===1?a+icount(i):a,0):0,nearIdx=lod?lod.reduce((a,v,i)=>v===2?a+icount(i):a,0):0;
+    const depthIndices=batch.depthPiece!==undefined&&batch.depthPiece===counts.length-1-(lod?lod.filter(v=>v===2).length:0)&&merged?.index?icount(batch.depthPiece):0;
     if(merged){merged.computeBoundingSphere();const mesh=new T.Mesh(merged,material);batch.mesh=mesh;if(depthIndices||nearIdx){const count=merged.index!.count-depthIndices-nearIdx;mesh.userData.shadowCount=count;mesh.onBeforeShadow=()=>{merged.setDrawRange(0,count);};mesh.onAfterShadow=()=>{merged.setDrawRange(0,Infinity);};}
     // far lamps (lampPost.ts): near range [far twins' end, all] while a lamp of this chunk is within LAMP_LOD m, else [0, near lamps' start]
     if(nearIdx&&batch.lamps){const L=new Float32Array(batch.lamps),total=merged.index!.count,farEnd=total-nearIdx;mesh.userData.lampLod={farIdx,nearIdx,lamps:L.length/3};
@@ -2482,7 +2547,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // Memory (QA Nov 14 2026, heap snapshot): every batched piece's world-space clone (batch.geometries, ~22k, ~48 MB) and the original
   // meshes it replaced (~21 MB) stayed reachable through this scope after the merge. Past this point only the merged meshes, batch.starts
   // / kinds (mesh.userData.pieces) and the vertex runs above are read, so the source lists go.
-  for(const batch of batches.values())batch.geometries.length=0;batches.clear();original.length=0;propRecords.clear();gashaponPieces.clear();
+  for(const batch of batches.values()){batch.geometries.length=0;batch.pieces.length=0;}batches.clear();original.length=0;propRecords.clear();gashaponPieces.clear();
   nightRoot.userData.lampSites=lampSites;nightRoot.userData.lampCount=lampSites.length;nightRoot.userData.poolChunkCount=poolChunks.size;
   const sceneryRoots=scene.children.filter(root=>!existingRoots.has(root));
   // Coral Cay region gate (heat audit Sep 29 2026): the ~200 static batches east of x 250 (causeway, sandbars, cay) are

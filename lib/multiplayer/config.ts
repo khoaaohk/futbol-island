@@ -1,6 +1,8 @@
 // Multiplayer client config (design docs/multiplayer-design.md 4.3, 5.1). NEXT_PUBLIC_* must be read literally so Next inlines it.
+import { loadSwitchOff } from '../loadSwitches';
 export function multiplayerEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_MULTIPLAYER === '1';
+  // ?mp=0 / ?bare=1 (lib/loadSwitches.ts, load-crash test links): no multiplayer on this page.
+  return process.env.NEXT_PUBLIC_MULTIPLAYER === '1' && !loadSwitchOff('mp');
 }
 
 /** Relay base URL without a trailing slash, or null when the flag is off or no URL is configured. */

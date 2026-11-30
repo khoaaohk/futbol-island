@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {loadSwitchOff} from '../loadSwitches';
 /**
  * Free the CPU copies of the island's geometry once the GPU has them (Nov 30 2026, the iPhone kick-out / memory job; handoffs
  * .claude/worktrees/_recovery-nov20/comic-look/audit/KICKOUT-MEMORY-NOV29.md and GEOFREE-NOV30.md). The island is built in code, so
@@ -46,7 +47,7 @@ export function onBeforeFree(fn:Hook):()=>void{hooks.add(fn);return ()=>{hooks.d
 /** Mark every attribute's first upload (instances that set their own onUploadCallback keep it and are never freed), and keep the
  *  bounds of a freed geometry when someone asks to recompute them. */
 export function installUploadMarks(){
- if(installed)return;installed=true;
+ if(installed||loadSwitchOff('marks'))return;installed=true;// ?marks=0 / ?bare=1: not installed (lib/loadSwitches.ts)
  const proto=T.BufferAttribute.prototype as unknown as {onUploadCallback:()=>void};
  proto.onUploadCallback=function(this:object){if(!uploadedAt.has(this))uploadedAt.set(this,performance.now());};
  const G=T.BufferGeometry.prototype,box=G.computeBoundingBox,sphere=G.computeBoundingSphere;

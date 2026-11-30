@@ -49,7 +49,7 @@ t('the island bridges call forgetRigGeometry where they release hidden classic p
 });
 t('world.ts: the static batching source lists are cleared after the last reader',()=>{
  const s=fs.readFileSync(path.join(ROOT,'lib/town/world.ts'),'utf8');
- const clear=s.indexOf('for(const batch of batches.values())batch.geometries.length=0;batches.clear();original.length=0;propRecords.clear();gashaponPieces.clear();');
+ const clear=s.indexOf('for(const batch of batches.values()){batch.geometries.length=0;batch.pieces.length=0;}batches.clear();original.length=0;propRecords.clear();gashaponPieces.clear();');
  assert.ok(clear>0,'cleared');
  const last=Math.max(s.lastIndexOf('of gashaponPieces'),s.lastIndexOf('of propRecords'),s.lastIndexOf('batch.geometries['),s.lastIndexOf('of original'));
  assert.ok(last<clear,'no reader after the clear');

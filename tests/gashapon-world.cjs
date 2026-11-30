@@ -79,7 +79,7 @@ await ok('night glow: every island machine\'s front panel is marked in its paint
  {const sh=compile([...gm][0]);assert.equal(sh.uniforms.uMachineNight,SN.STADIUM_NIGHT);assert(/totalEmissiveRadiance\+=vec3\([^)]*\)\*0\.500\*uMachineNight/.test(sh.fragmentShader),'the globes glow with the night factor');}
  assert.equal(SN.STADIUM_NIGHT.value,0,'off by day: the night factor starts at 0 (fieldLighting.ts raises it only in night mode)');
  assert(/const target=night\?1:0/.test(read('lib/town/fieldLighting.ts'))&&/setStadiumNight\(blend\)/.test(read('lib/town/fieldLighting.ts')),'fieldLighting eases it to 1 at night and back to 0 by day');
- const unmarked=chunks.filter(c=>c.material===[...mats][0]).flatMap(c=>{const uv=c.geometry.getAttribute('uv');let n=0;for(let i=0;i<uv.count;i++)if(uv.getY(i)===0&&uv.getX(i)===0)n++;return [n];}).reduce((a,b)=>a+b,0);
+ const unmarked=chunks.filter(c=>c.material===[...mats][0]).flatMap(c=>{const uv=c.geometry.getAttribute('uv');if(!uv)return [c.geometry.getAttribute('position').count];/* uv dropped (vertexPack.ts): all (0, 0) */let n=0;for(let i=0;i<uv.count;i++)if(uv.getY(i)===0&&uv.getX(i)===0)n++;return [n];}).reduce((a,b)=>a+b,0);
  assert(unmarked>1000,'unmarked paint (uv 0, 0) adds nothing');
 });
 await ok('walk-up spots are clear: 0.9 m in front of each glass, no collider; the Konbini doors stay open',()=>{
