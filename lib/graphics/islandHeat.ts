@@ -2,6 +2,7 @@
  * Applies the heat tier (lib/graphics/heatTier) to the island and feeds the thermal governor from Town's rendered frames.
  * Tier 0 changes nothing: no resolution limit, shadows every frame, full NPC/traffic draw distance, animated water.
  */
+import {phoneRatioState,blockStepUp} from './quality';
 import {ThermalGovernor,setGovernorTier,effectiveTier,subscribeHeatTier,forceHeatTier,batterySaverOn,heatOptions,TIERS,type HeatTier,type TierSettings} from './heatTier';
 import {resumedThisSession} from '../playSession';
 import {isProductionHost} from '../dev/debugHooks';
@@ -101,8 +102,8 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
    // which would otherwise read as "slow" (stepping down) and never as "calm" (never stepping back up).
    if(governed&&held){governor.sample(now,0,0,drawCalls,view);governor.calPause();}// held: the window restarts, nothing is judged
    else if(governed){const k=(1000/30)/Math.max(frameMsNow(),idleCap);const next=governor.sample(now,interval*k,work*k,drawCalls,view);if(next!==-1)setGovernorTier(next);
-    if(calibrate&&governor.calibrated!==null&&governor.calibrated!==calStored){calStored=governor.calibrated;writeCalibrated(calStored);}}
-   if(readout){frames++;if(now-readoutAt>=500){const g=governor.last,fps=frames*1000/Math.max(1,now-readoutAt);readout.textContent=`heat tier ${tier}${batterySaverOn()?' (saver)':''} · res ${renderer.getPixelRatio?.().toFixed(2)??'?'}\n${fps.toFixed(0)} fps · median ${g.median.toFixed(0)} ms · base ${g.baseline.toFixed(0)} · ${g.state}${calibrate?`\nstart tier ${governor.calibrated??'?'} · cal ${governor.calPhase}${governor.calMedian?` ${governor.calMedian.toFixed(0)} ms`:''} · floor ${governor.floor}`:''}`;readoutAt=now;frames=0;}}},
+    if(calibrate&&governor.calibrated!==null&&governor.calibrated!==calStored){calStored=governor.calibrated;writeCalibrated(calStored);if(calStored>0)blockStepUp();/* the start-up guard stepped this phone down: no step-up to the screen ratio this session */}}
+   if(readout){frames++;if(now-readoutAt>=500){const g=governor.last,fps=frames*1000/Math.max(1,now-readoutAt);readout.textContent=`heat tier ${tier}${batterySaverOn()?' (saver)':''} · res ${renderer.getPixelRatio?.().toFixed(2)??'?'}\n${fps.toFixed(0)} fps · median ${g.median.toFixed(0)} ms · base ${g.baseline.toFixed(0)} · ${g.state}${calibrate?`\nstart tier ${governor.calibrated??'?'} · cal ${governor.calPhase}${governor.calMedian?` ${governor.calMedian.toFixed(0)} ms`:''} · floor ${governor.floor}`:''}\nphone ${phoneRatioState()}`;readoutAt=now;frames=0;}}},
   dispose(){readout?.remove();unsubscribe();restoreTraffic();resolution.setLimit(Infinity);npcs.setDrawDistance(null);renderer.shadowMap.autoUpdate=true;}
  };
 }

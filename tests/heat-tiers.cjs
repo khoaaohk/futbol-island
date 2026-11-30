@@ -5,7 +5,7 @@ const sstore=new Map(),sessionStorage={getItem:k=>sstore.has(k)?sstore.get(k):nu
 const store=new Map(),localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const cache={};
 const load=path=>{if(cache[path])return cache[path];const m={exports:{}};cache[path]=m.exports;
- vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,localStorage,sessionStorage,Math,require:n=>n==='./heatTier'?load('lib/graphics/heatTier.ts'):{}});
+ vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,localStorage,sessionStorage,Math,require:n=>n==='./heatTier'?load('lib/graphics/heatTier.ts'):n==='./quality'?{blockStepUp(){},phoneRatioState:()=>'test'}:{}});
  return cache[path]=m.exports;};
 const H=load('lib/graphics/heatTier.ts');
 const {ThermalGovernor,TIERS,DEFAULT_GOVERNOR}=H;

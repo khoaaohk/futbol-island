@@ -13,6 +13,8 @@ import styles from './Title.module.css';
 import {startTitleState,trackStart} from '@/lib/analytics/startEvents';
 import {prefetchIslandWhenSettled,warmIsland,whenIdle} from '../root/islandPreload';
 import {watchReturningCard} from '@/lib/analytics/returningCard';
+import {crashMarked,takeDeath,firstThisSession} from '@/lib/playSession';
+import {countStability,countStabilityOnce} from '@/lib/analytics/stabilityEvents';
 
 type Saves=typeof import('./saveCodeAdapter');
 /** What the title screen offers. A save code is REQUIRED to play (user decision, Oct 9 2026):
@@ -131,6 +133,9 @@ export default function TitleActions(){
  // The create sheet never shows a header Back: its moments before the code (checking, making) are brief, and a Back there
  // flashed in the corner before the code's footer Back took over (user, Oct 9 2026).
  const footerBack=sheet?.mode==='create'||sheet?.mode==='join'||restoreFooter;
+ // Nov 30 2026 (iPhone Safari crash report, lib/playSession.ts): a device whose last game load died gets a quiet way to the lighter
+ // look. Read after mount (localStorage), so the static HTML never differs.
+ const [lighter,setLighter]=useState(false);useEffect(()=>{const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');const on=crashMarked();setLighter(on);if(on)countStabilityOnce('lite_link',firstThisSession);},[]);
  return <div className={styles.actions} data-title-state={state} aria-live="polite">
   {/* Nov 14 2026 (retention, admin: Start appeared only after the save module had loaded, then waited 1 s for its entrance): 'boot'
       renders BOTH the new-player and the returning buttons into the static HTML, and the pre-paint flag <html data-title-code>
@@ -169,6 +174,7 @@ export default function TitleActions(){
       settles (it used to appear at ~3.6 s on a slow phone and push Start up 56 px, "I have a save code" landing under the thumb). */}
   {multiplayerEnabled()&&(state==='new'||state==='returning'||state==='boot')&&<JoinFriends onOpen={openJoin} ready={state!=='boot'&&!!saves}/>}
 
+  {lighter&&!sheet&&<a className={styles.quiet} href="/play?look=classic" data-title-lighter onClick={()=>countStability('lite_tap')}>Having trouble? Try the lighter look</a>}
   {sheet&&saves&&<div className={styles.sheetWrap} data-save-sheet={sheet.mode} data-code-footer={footerBack||undefined}>
    <div ref={backdrop} className={styles.backdrop} onClick={()=>void leave(null)} aria-hidden="true"/>
    <div className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="save-sheet-title">

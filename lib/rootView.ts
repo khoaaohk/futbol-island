@@ -13,7 +13,7 @@
  *    globals.css uses to show one of the two prerendered screens), so neither screen ever flashes. The page stays static.
  *  - On the client, components/root/RootSwitch.tsx reads the same rule (isInGame) and switches in place on enterGame().
  */
-import {RESUME_BOOT} from './playSession';
+import {CRASH_BOOT,RESUME_BOOT} from './playSession';
 export const IN_GAME_KEY='fi2-in-game';
 /** Query keys only the game's own links carry. */
 export const GAME_QUERY_KEYS=['from','panel'] as const;
@@ -24,7 +24,7 @@ const gameQuery=(q:URLSearchParams)=>q.has('panel')||(GAME_FROM as readonly stri
 export type RootView='landing'|'game';
 
 /** Inline, pre-paint: <html data-root-view="game|landing">. Mirrors isInGame(). */
-export const ROOT_VIEW_BOOT=RESUME_BOOT+`try{var g=!!document.documentElement.dataset.islandHandoff;try{g=g||!!sessionStorage.getItem('fi2-island-handoff')}catch(e){}if(!g){var q=new URLSearchParams(location.search);g=q.has('panel')||${JSON.stringify(GAME_FROM)}.indexOf(q.get('from')||'')>=0}document.documentElement.dataset.rootView=g?'game':'landing'}catch(e){}`;
+export const ROOT_VIEW_BOOT=CRASH_BOOT+RESUME_BOOT+`try{var g=!!document.documentElement.dataset.islandHandoff;try{g=g||!!sessionStorage.getItem('fi2-island-handoff')}catch(e){}if(!g){var q=new URLSearchParams(location.search);g=q.has('panel')||${JSON.stringify(GAME_FROM)}.indexOf(q.get('from')||'')>=0}document.documentElement.dataset.rootView=g?'game':'landing'}catch(e){}`;
 
 /** Set when sessionStorage is unavailable (private modes that throw), so the switch still holds for this page's life. */
 let entered=false;

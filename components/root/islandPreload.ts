@@ -1,6 +1,7 @@
 'use client';
 import {loadGameModule,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';
+import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -92,11 +93,14 @@ export function warmIsland(intent:WarmIntent){
  // Nov 15 2026: 'returning' (the Welcome back card is up): the prefetch now, then the same idle build as 'create'.
  if(intent==='returning')prefetchIslandNow();
  if((intent==='create'||intent==='returning')&&!prefetchAllowed())return;
+ // Nov 30 2026 (lib/playSession.ts crashMarked): a device whose last game load died builds nothing behind the title until a tap.
+ if(intent==='returning'&&crashMarked())return;
  bootMark(`warm:intent-${intent}`);
  const mode=intent==='play'?'eager':'idle';
  armUnused();
  if(warm){if(mode==='eager'&&warm.mode!=='eager'){warm.mode='eager';warm.wake?.();}return;}
  const w:Warm={mode,done:Promise.resolve(),cancelled:false,wake:null};warm=w;
+ markLoadStart();// the warm build allocates like the game: a page killed now marks the device (lib/playSession.ts)
  w.done=run(w);
 }
 /** Resolves when the warm-up has finished, failed or was never started (the water fill waits for it). */
@@ -129,7 +133,7 @@ function armUnused(){
 /** Dispose a warm island that was never taken (no-op once Town has it) and allow a later intent to warm again. */
 export function releaseIslandWarm(){
  clearTimeout(unusedTimer);
- if(warm){warm.cancelled=true;warm.wake?.();warm=null;}
+ if(warm){warm.cancelled=true;warm.wake?.();warm=null;clearLoading();}
  game?.disposeWarmIsland();
 }
 /** Measurements (scratchpad/preload) and checks: where the warm-up is and what it holds. */

@@ -27,7 +27,54 @@ export const HEARTBEAT_MS=10_000;
 export const MARK_MAX_AGE_MS=45*60_000;
 export const RESUME_MAX=3,RESUME_WINDOW_MS=10*60_000;
 export type ResumeKind='reload'|'update'|'back';
-export type PlayMark={v:1;at:number;left?:number;update?:1};
+export type PlayMark={v:1;at:number;left?:number;update?:1;ok?:1};
+/* Crash-loop guard (Nov 30 2026, a player on iPhone Safari: "A problem repeatedly occurred on /play"). A reload straight back into the
+   heavy game is only safe if the last load had LIVED: `ok` is set once Town has run STABLE_MS. A page that died sooner (iOS killing a
+   tab that grows too large while the island builds) comes back to the light title instead, and the device is marked (localStorage,
+   so it survives a lost tab / sessionStorage): LOAD_KEY = "the game started loading at <time>" (Town mount; cleared once the game is
+   stable, on pagehide and when the tab is hidden), CRASH_KEY = "N loads in a row died here" (set by the pre-paint boot when it finds a LOAD_KEY
+   left over; cleared once a session survives CRASH_CLEAR_MS). While CRASH_KEY is set: phones draw at 1.5 with 1024 shadows
+   (quality.ts), the title does not warm the island before a tap (islandPreload.ts 'returning'), and no step-up. */
+export const STABLE_MS=60_000,CRASH_CLEAR_MS=120_000;
+/** sessionStorage: what the pre-paint boot found ('load' | 'step'), for one ks:die_* count (takeDeath). */
+export const DIED_KEY='fi2-died',ONCE_KEY='fi2-ks-once';
+export const LOAD_KEY='fi2-loading-v1',CRASH_KEY='fi2-crash-v1';
+const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
+/** Town, before the renderer / island are built: this page load is starting the heavy game. A fresh `ok`-less mark for this tab. */
+export function markLoading(now=Date.now(),s:Store|null=store(),l:Store|null=local()){writeMark({v:1,at:now},s);try{l?.setItem(LOAD_KEY,String(now));}catch{}}
+/** Town after STABLE_MS of play: an unplanned reload may now come straight back in; the load did not die. */
+export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);try{l?.removeItem(LOAD_KEY);}catch{}}
+/** The title's island warm-up started (components/root/islandPreload.ts): the device half of markLoading only. */
+export function markLoadStart(now=Date.now(),l:Store|null=local()){try{l?.setItem(LOAD_KEY,String(now));}catch{}}
+/** A deliberate leave or a hidden tab: a later kill is not a load crash. */
+export function clearLoading(l:Store|null=local()){try{l?.removeItem(LOAD_KEY);}catch{}}
+/** A session survived CRASH_CLEAR_MS: the device is trusted with the full settings again. */
+export function clearCrashMark(l:Store|null=local()){try{l?.removeItem(CRASH_KEY);}catch{}}
+/** This device lost a page while the game was loading (and no session has survived CRASH_CLEAR_MS since). */
+export function crashMarked(l:Store|null=local()):boolean{return crashLevel(l)>0;}
+/** How many game loads in a row died on this device (0 = none): 1 -> the conservative start, 2+ -> the lowest settings (quality.ts). */
+export function crashLevel(l:Store|null=local()):number{try{const v=Number(l?.getItem(CRASH_KEY)??0);return v>0&&v<1e6?Math.floor(v):0;}catch{return 0;}}
+/* Step-up guard (option B, Nov 30 2026; quality.ts COMIC_PHONE_CAP): STEPUP_KEY = {at,build} is written just BEFORE the 3.0 targets are
+   allocated and cleared after STEPUP_SAFE_MS alive at 3.0. Left over at the next boot -> PIN_KEY (same value): the device stays at 2.0
+   until PIN_MAX_AGE_MS pass or a new build ships. It is not a load death (no crash mark). */
+export const STEPUP_KEY='fi2-stepup-v1',PIN_KEY='fi2-pin2x-v1',STEPUP_SAFE_MS=30_000,PIN_MAX_AGE_MS=7*24*3600_000;
+const BUILD=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
+export function markSteppingUp(now=Date.now(),l:Store|null=local(),build=BUILD){try{l?.setItem(STEPUP_KEY,JSON.stringify({at:now,build}));l?.removeItem(LOAD_KEY);}catch{}}
+export function clearSteppingUp(l:Store|null=local()){try{l?.removeItem(STEPUP_KEY);}catch{}}
+export function stepUpPinned(now=Date.now(),l:Store|null=local(),build=BUILD):boolean{
+ try{const p=JSON.parse(l?.getItem(PIN_KEY)??'null');if(!p||typeof p.at!=='number')return false;
+  if(now-p.at>PIN_MAX_AGE_MS||(p.build||'')!==build){l?.removeItem(PIN_KEY);return false;}return true;}catch{return false;}
+}
+/** The death the boot found on this load (counted once: ks:die_load / ks:die_step), then forgotten. */
+export function takeDeath(s:Store|null=store()):'load'|'step'|null{try{const v=s?.getItem(DIED_KEY);if(!v)return null;s!.removeItem(DIED_KEY);return v==='load'||v==='step'?v:null;}catch{return null;}}
+/** True the first time `id` is asked in this tab session (each ks:q_* state counts at most once per session). */
+export function firstThisSession(id:string,s:Store|null=store()):boolean{
+ try{const l:string[]=JSON.parse(s?.getItem(ONCE_KEY)??'[]');if(!Array.isArray(l)||l.includes(id))return false;l.push(id);s?.setItem(ONCE_KEY,JSON.stringify(l.slice(-20)));return true;}catch{return false;}
+}
+/** Pre-paint (ES5): a STEPUP_KEY left over pins the device to 2.0 (not a crash); a LOAD_KEY left over means the last game load died before it was stable: mark the device. Runs on every page. */
+export const CRASH_BOOT=`try{var LS=localStorage,su=LS.getItem(${JSON.stringify(STEPUP_KEY)});if(su){LS.removeItem(${JSON.stringify(STEPUP_KEY)});LS.removeItem(${JSON.stringify(LOAD_KEY)});LS.setItem(${JSON.stringify(PIN_KEY)},su);try{sessionStorage.setItem(${JSON.stringify(DIED_KEY)},'step')}catch(e){}}`
+ +`var ld=LS.getItem(${JSON.stringify(LOAD_KEY)});if(ld){LS.removeItem(${JSON.stringify(LOAD_KEY)});`
+ +`if(Date.now()-Number(ld)<${MARK_MAX_AGE_MS}){var c=Number(LS.getItem(${JSON.stringify(CRASH_KEY)}))||0;if(c>1e5)c=0;LS.setItem(${JSON.stringify(CRASH_KEY)},String(c+1));try{if(!su)sessionStorage.setItem(${JSON.stringify(DIED_KEY)},'load')}catch(e){}}}}catch(e){}`;
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const store=():Store|null=>{try{return typeof window==='undefined'?null:window.sessionStorage;}catch{return null;}};
 
@@ -36,7 +83,7 @@ export function readMark(s:Store|null=store()):PlayMark|null{
 }
 const writeMark=(m:PlayMark,s:Store|null=store())=>{try{s?.setItem(PLAY_MARK_KEY,JSON.stringify(m));}catch{/* no marker: reloads show the title as before */}};
 /** Town: this tab is in the game now (mount, heartbeat, tab shown again, a page restored from the back-forward cache). */
-export function markPlaying(now=Date.now(),s:Store|null=store()){writeMark({v:1,at:now},s);}
+export function markPlaying(now=Date.now(),s:Store|null=store()){const m=readMark(s);writeMark(m?.ok&&!m.left?{v:1,at:now,ok:1}:{v:1,at:now},s);}
 /** pagehide: the page is going away on purpose (or into the back-forward cache). */
 export function markLeft(now=Date.now(),s:Store|null=store()){const m=readMark(s);if(m&&!m.update)writeMark({...m,left:now},s);}
 /** lib/buildUpdate.ts, just before its own reload: come straight back in. */
@@ -48,7 +95,7 @@ export function resumeKind(m:PlayMark|null,navType:string,now:number,log:readonl
  if(!m||now-m.at>MARK_MAX_AGE_MS||now<m.at-60_000)return null;
  if(log.filter(t=>now-t<RESUME_WINDOW_MS).length>=RESUME_MAX)return null;
  if(m.update)return 'update';
- if(!m.left)return 'reload';
+ if(!m.left)return m.ok?'reload':null;// died before it was stable: the light title, never a loop
  return navType==='back_forward'?'back':null;
 }
 /** This tab already came back from an unplanned reload (a lost page or GPU): Town then holds a lower top render ratio. */
@@ -73,7 +120,7 @@ export const RESUME_BOOT=`try{var S=sessionStorage,m=JSON.parse(S.getItem(${JSON
  +`var L=[];try{L=JSON.parse(S.getItem(${JSON.stringify(RESUME_LOG_KEY)})||'[]')}catch(e){}if(!L||typeof L.push!=='function')L=[];`
  +`var c=0;for(var i=0;i<L.length;i++)if(typeof L[i]==='number'&&n-L[i]<${RESUME_WINDOW_MS})c++;`
  +`if(c<${RESUME_MAX}){var nt='';try{nt=performance.getEntriesByType('navigation')[0].type}catch(e){}`
- +`k=m.update?'update':!m.left?'reload':nt==='back_forward'?'back':null}`
+ +`k=m.update?'update':!m.left?(m.ok?'reload':null):nt==='back_forward'?'back':null}`
  +`if(k){L.push(n);S.setItem(${JSON.stringify(RESUME_LOG_KEY)},JSON.stringify(L.slice(-8)));S.setItem(${JSON.stringify(RESUME_KIND_KEY)},k);`
  +`if(k==='reload')S.setItem(${JSON.stringify(RESUME_LOG_KEY+'-lost')},'1');S.removeItem(${JSON.stringify(PLAY_MARK_KEY)});`
  +`var q=location.search.replace(/^\\?/,'');location.replace('/play?from=resume'+(q?'&'+q:'')+location.hash)}}window.__fiResume=k}catch(e){}`;

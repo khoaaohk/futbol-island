@@ -2,6 +2,7 @@ import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {installShadowKernel} from './shadowKernel';
 import {isProductionHost} from '../dev/debugHooks';
+import {crashLevel} from '../playSession';
 /**
  * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
  * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the
@@ -242,7 +243,7 @@ export const comicNativeRatio=(ratio:number,dpr:number)=>ratio>=(dpr||1)-COMIC_N
 /** Dev hooks on any non-production host (localhost `next start` too: the measuring scripts run on production builds). */
 const devHooks=()=>{if(process.env.NODE_ENV!=='production')return true;try{return !isProductionHost(window.location.hostname);}catch{return false;}};
 let aaFlag:ComicAa|null=null;
-export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. Nov 29 2026 (owner's first real-iPhone test: the ink was stair-stepped): phones default to 'post', the same smoother moved AFTER the ink (its own small pass; `&aa=ink` = the Nov 28 default). */let m:ComicAa=comicPhone()?'auto':'msaa';/* Nov 30 2026: 'auto' (post below the screen's ratio, no smoother at it) */try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa'||v==='post'||v==='auto'||v==='none'||v==='lite')m=v;}catch{}aaFlag=m;}return aaFlag;}
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. Nov 29 2026 (owner's first real-iPhone test: the ink was stair-stepped): phones default to 'post', the same smoother moved AFTER the ink (its own small pass; `&aa=ink` = the Nov 28 default). */let m:ComicAa=comicPhone()?(crashLevel()>=2?'ink'/* Nov 30 2026: two game loads in a row died here (lib/playSession.ts): no extra post target */:'auto'):'msaa';/* Nov 30 2026: 'auto' (post below the screen's ratio, no smoother at it) */try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa'||v==='post'||v==='auto'||v==='none'||v==='lite')m=v;}catch{}aaFlag=m;}return aaFlag;}
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)

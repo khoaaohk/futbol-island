@@ -1,5 +1,5 @@
 import { comicOn, urlSearch } from './comicLook';
-import { resumedThisSession } from '../playSession';
+import { crashLevel, resumedThisSession, stepUpPinned } from '../playSession';
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
  * MSAA stays ON: the approved "antialias off at DPR ≥ 2" was checked at 390×844 DPR 3 and iPad and left thin pitch lines broken into
@@ -28,7 +28,7 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (resumedThisSession() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
   }
   return q;
 }
@@ -48,7 +48,46 @@ export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 2.5, 2.0,
  *  grows too large; a WebGL context that could not come back) holds 2.0 at most and a 1024 shadow map: the render targets at 3.0 on an
  *  iPhone are ~2.25x the 2.0 ones (KICKOUT-MEMORY-NOV29.md). The owner's &res= / &shadow= switches are not capped. */
 export const LOST_PAGE_RATIO = 2.0, LOST_PAGE_SHADOW = 1024;
-export const lostPageCap = () => resumedThisSession() ? LOST_PAGE_RATIO : Infinity;
+/** Crash mark (Nov 30 2026, lib/playSession.ts crashLevel: a game load died on this device before it was stable): 1.5 and a 1024 shadow
+ *  map until one session survives 2 minutes. */
+export const CRASH_MARK_RATIO = 1.5;
+/** A second load in a row died (at the conservative settings): the lowest rung, a 512 shadow map, and no post smoother (comicLook.ts). */
+export const CRASH_TWICE_RATIO = 1.25, CRASH_TWICE_SHADOW = 512;
+/** Start cap + step-up (owner, Nov 30 2026, option B; one player's iPhone died on every game load at 3.0): every phone LOADS at
+ *  COMIC_PHONE_CAP (2.0, the live fallback 7bdedf48) and Town lifts the cap to the screen's ratio (the 3.0 ladder) only after
+ *  STEP_UP_AFTER_MS of smooth (tier 0), visible, still play with no crash mark and no pin (stepUpSharp). Levers:
+ *    PHONE_STEP_UP = false        -> "always 2.0" (the fallback as live now);
+ *    PHONE_FULL_FROM_START = true -> "3.0 from the first frame" (the Nov 30 morning default).
+ *  A page that dies while stepping up pins the device to 2.0 (playSession.ts stepUpPinned; 7 days or a new build). */
+export const COMIC_PHONE_CAP = 2.0, PHONE_STEP_UP = true, PHONE_FULL_FROM_START = false, STEP_UP_AFTER_MS = 20_000;
+let steppedUp = false, stepBlocked = false;
+/** Town: the session ran smoothly; lift the start cap (call motionResolution.setTier after; playSession.markSteppingUp first). */
+export function stepUpSharp() { if (!stepBlocked) steppedUp = true; }
+/** The heat governor / start-up guard stepped this session down: no step-up to the screen ratio for the rest of it. */
+export function blockStepUp() { stepBlocked = true; steppedUp = false; }
+export const stepUpAllowed = () => PHONE_STEP_UP && !PHONE_FULL_FROM_START && !steppedUp && !stepBlocked && !crashLevel() && !stepUpPinned() && !resumedThisSession();
+type CapState = { crash?: number; resumed?: boolean; pinned?: boolean; stepped?: boolean; blocked?: boolean; stepUp?: boolean; full?: boolean };
+export function phoneRatioCap(o: CapState = {}) {
+  const crash = o.crash ?? crashLevel(), resumed = o.resumed ?? resumedThisSession(), full = o.full ?? PHONE_FULL_FROM_START;
+  if (crash >= 2) return CRASH_TWICE_RATIO;
+  if (crash) return CRASH_MARK_RATIO;
+  if (resumed) return LOST_PAGE_RATIO;
+  if (full) return Infinity;
+  const pinned = o.pinned ?? stepUpPinned(), stepped = o.stepped ?? steppedUp, blocked = o.blocked ?? stepBlocked, stepUp = o.stepUp ?? PHONE_STEP_UP;
+  return stepUp && stepped && !pinned && !blocked ? Infinity : COMIC_PHONE_CAP;
+}
+/** `&heat=1` readout: why the phone draws at its current top ratio. */
+export function phoneRatioState(o: CapState = {}): string {
+  const crash = o.crash ?? crashLevel();
+  if (crash) return `crash mark ${crash} (${crash >= 2 ? CRASH_TWICE_RATIO : CRASH_MARK_RATIO})`;
+  if (o.resumed ?? resumedThisSession()) return 'resumed (2.0)';
+  if (o.full ?? PHONE_FULL_FROM_START) return 'full from start';
+  if (o.pinned ?? stepUpPinned()) return 'pinned 2.0';
+  if (!(o.stepUp ?? PHONE_STEP_UP)) return 'always 2.0';
+  if (o.blocked ?? stepBlocked) return 'start cap (stepped down)';
+  return (o.stepped ?? steppedUp) ? 'stepped up' : 'start cap 2.0';
+}
+export const lostPageCap = () => phoneRatioCap();
 /** The moving step per tier (Nov 30 2026, PIXELS-NOV30.md): how far under the tier's sharp value the view draws while it moves.
  *  Was one COMIC_NOTCH on every tier; tiers 0-1 now step 0.5 (3.0 still / 2.5 moving, 2.5 / 2.0). Set an entry back to COMIC_NOTCH to
  *  revert one tier. `&step=<0|.25|.5|.75>` overrides every tier (owner's A / B; 0 = no moving step). */
@@ -57,7 +96,7 @@ export function forcedMoveStep(): number | null {
   try { const raw = new URLSearchParams(urlSearch()).get('step'); if (raw === null || raw === '') return null; const v = Number(raw); return [0, .25, .5, .75].includes(v) ? v : null; } catch { return null; }
 }
 export function comicPhoneLadder(tier: number, dpr: number) {
-  const t = Math.max(0, Math.min(4, tier | 0)), sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[t], lostPageCap()), step = forcedMoveStep() ?? COMIC_TIER_STEP[t];
+  const t = Math.max(0, Math.min(4, tier | 0)), sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[t], lostPageCap()), step = forcedMoveStep() ?? (sharp > 2.25 ? COMIC_TIER_STEP[t] : COMIC_NOTCH)/* the 0.5 moving step was tuned for 3.0 / 2.5; at the 2.0 start cap and below, one notch (no grain while walking) */;
   return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - step)) };
 }
 /** Owner's tuning switches (comic look, LIVE builds too): `&res=<1..3>` a fixed render ratio (no moving / rest / tier steps);
@@ -103,6 +142,8 @@ export class MotionResolution {
   setLimit(max: number) { if (!this.fixed) this.limit = max > 0 ? max : Infinity; }
   /** Call once per rendered frame before drawing. Returns the pixel ratio to switch to, or 0 when unchanged. `cap` (Explore life, Oct 2026):
    *  a scene's own ceiling (the reef room on a phone: lib/town/water/diveCurrent.ts divePixelCap). */
+  /** Still and settled at the sharp ratio (a moment where a ratio change does not show as a hitch: Town's step-up). */
+  settled(now: number) { return this.stillSince >= 0 && now - this.stillSince >= this.settleMs && this.current === this.sharp; }
   update(now: number, moving: boolean, sharpNow = false, resting = false, cap = Infinity): number {
     if (!this.enabled && !this.restEnabled && this.limit === Infinity && cap === Infinity && this.current === this.sharp) return 0;
     let next = this.sharp;
