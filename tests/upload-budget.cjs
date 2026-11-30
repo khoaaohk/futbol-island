@@ -27,12 +27,13 @@ function world(){
  const grp=new T.Group();grp.visible=false;const under=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());grp.add(under);scene.add(grp);
  return {scene,meshes,hidden,proxy,skinned,inst,under,tex};
 }
-function fakeRenderer(log){let rt=null;let compiled=null;
+function fakeRenderer(log){let rt=null;const compiled=[];
  const r={shadowMap:{enabled:true},autoClear:true,getRenderTarget:()=>rt,setRenderTarget:t=>{rt=t;},initTexture:t=>log.tex.push(t),getContext:()=>({flush:()=>log.flush++}),
-  compileAsync:()=>new Promise(res=>{compiled=res;}),finishCompile:()=>compiled&&compiled(),render:()=>{throw new Error('wrapped render must not be used');}};
+  compileAsync:(sc,cam,target)=>{(log.compiled=log.compiled||[]).push([...sc.children]);log.target=target;return new Promise(res=>{compiled.push(res);});},finishCompile:()=>compiled.forEach(f=>f()),render:()=>{throw new Error('wrapped render must not be used');}};
  return r;}
 ok('gate: draws each visible plain mesh + the shadow proxy once, nearest first, through the base render; restores everything',()=>{
  const w=world(),log={drawn:[],tex:[],flush:0,states:[]},r=fakeRenderer(log);
+ w.proxy.position.x=300;w.proxy.updateMatrixWorld();// near the spawn (within PROXY_RADIUS)
  for(const m of w.meshes)m.onBeforeRender=function mine(){};
  const before=w.meshes.map(m=>[m.visible,m.frustumCulled,m.onBeforeRender]);
  const baseRender=function(holder,cam){assert.equal(this,r);assert.ok(holder.isScene&&holder.overrideMaterial);assert.equal(r.shadowMap.enabled,false,'no shadow pass');assert.ok(r.getRenderTarget(),'into the 1x1 target');
@@ -46,11 +47,16 @@ ok('gate: draws each visible plain mesh + the shadow proxy once, nearest first, 
  w.meshes.forEach((m,i)=>{assert.equal(m.visible,before[i][0]);assert.equal(m.frustumCulled,before[i][1]);assert.equal(m.onBeforeRender,before[i][2]);});
  assert.equal(w.proxy.visible,false,'proxy hidden again');assert.equal(r.shadowMap.enabled,true);assert.equal(r.autoClear,true);assert.equal(r.getRenderTarget(),null);
  assert.equal(log.tex.filter(t=>t===w.tex).length,1,'the shared texture once');assert.equal(log.flush,g.stats.slices,'one flush per slice');
+ assert.equal(log.compiled.length,g.stats.slices,'one compile per slice');assert.equal(log.target,w.scene,'against the real lights');
+ assert.ok(!log.compiled.flat().includes(w.proxy),'the depth-only proxy is not compiled');assert.equal(log.compiled.flat().length,w.meshes.length);
  assert.equal(g.pending(),true,'waits for the shader compile');r.finishCompile();return new Promise(res=>setTimeout(res,0)).then(()=>{assert.equal(g.pending(),false);g.dispose();assert.equal(g.pending(),false);});});
 ok('gate: a compile that never ends holds the first frame at most UPLOAD_COMPILE_WAIT_MS after the last slice',()=>{
  const w=world(),log={drawn:[],tex:[],flush:0},r=fakeRenderer(log);const g=U.createUploadGate(r,()=>{},w.scene,new T.PerspectiveCamera(),{x:0,z:0});
  while(g.stats.done<g.stats.slices)g.step();assert.equal(g.pending(),true);
  const now=performance.now;try{const t=now.call(performance);performance.now=()=>t+U.UPLOAD_COMPILE_WAIT_MS+1;assert.equal(g.pending(),false);}finally{performance.now=now;}});
+ok('a static shadow proxy beyond PROXY_RADIUS of the spawn is left for the sun box to reach',()=>{
+ const w=world();w.proxy.position.set(U.PROXY_RADIUS+50,0,0);w.proxy.updateMatrixWorld();const drawn=[];
+ const g=U.createUploadGate(fakeRenderer({}),h=>drawn.push(...h.children),w.scene,null,{x:0,z:0});while(g.pending())g.step();assert.ok(!drawn.includes(w.proxy));});
 ok('a second gate skips what the first uploaded (the warm build, then Town)',()=>{
  const w=world(),r=fakeRenderer({drawn:[],tex:[],flush:0});const g1=U.createUploadGate(r,()=>{},w.scene,null,{x:0,z:0});while(g1.pending())g1.step();
  assert.equal(g1.pending(),false,'no camera: no compile wait');
