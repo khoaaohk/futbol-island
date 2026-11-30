@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {MUSEUM_BUILDING,MUSEUM_DOOR,MUSEUM_WING} from '../museum/museumDoors';
 import type {Obstacle} from './simulation';
 import {landmarkFrontOn} from './comicFacadesDress';
@@ -103,7 +104,7 @@ export function buildMuseumExterior(k:MuseumExteriorKit){
  spaced(4);ctx.font=`700 92px ${sans}`;ctx.fillText('HISTORY MUSEUM',8,98);
  spaced(6);ctx.font=`500 34px ${sans}`;ctx.fillStyle='#4b4a46';ctx.fillText('THE STORY OF FOOTBALL',12,146);
  spaced(5);ctx.fillStyle='#1d1d1b';ctx.font=`700 62px ${sans}`;ctx.fillText('YOUR COLLECTION',8,236);
- const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;k.textures.push(texture);
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;k.textures.push(texture);releaseAfterUpload(texture);
  const ink=new T.MeshStandardMaterial({map:texture,alphaTest:.5,roughness:.9});k.materials.push(ink);
  const letters=(v0:number,v1:number,pw:number,px:number,py:number,pz:number,rotation=0)=>{
   const ph=pw*(v1-v0)*canvas.height/canvas.width,g=new T.PlaneGeometry(pw,ph),uv=g.getAttribute('uv');

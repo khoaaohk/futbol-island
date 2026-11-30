@@ -68,7 +68,10 @@ import {rememberInGame} from '@/lib/rootView';
 import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,crashLevel,stepUpPinned} from '@/lib/playSession';
 import {countStability,countStabilityOnce,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
 import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';import {currentDeviceFamily} from '@/lib/analytics/deviceFamily';
-import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
+import {freeGeometryCopies,freedAny as geometryFreedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
+import {texturesReleasedAny} from '@/lib/graphics/releaseAfterUpload';
+/** A lost context cannot be restored once geometry copies are freed OR a texture source is released (releaseAfterUpload.ts): resume path. */
+const freedAny=()=>geometryFreedAny()||texturesReleasedAny();
 import {isChunk} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';

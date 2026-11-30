@@ -6,6 +6,7 @@
  */
 import {newWorkCam,stepWorkCam} from './workCamera';
 import * as T from 'three';
+import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
 import {comicPlates,drawJobCard} from '../../graphics/comicPlates';
 import {puffGeo} from '../../graphics/softBox';
 import {JOBS,REBOUND_WALL,BOARD_RANGE,jobById,jobOpenAt,jobVariant,bugJobFor,type JobDef} from './jobCatalog';
@@ -115,7 +116,7 @@ function labelAtlas(){
   g.fillStyle=job.color;g.fillRect(x,y,512,128);g.fillStyle=light?'#244d40':'#fff3d1';g.fillRect(x+6,y+6,500,4);g.fillRect(x+6,y+118,500,4);
   g.textAlign='center';g.textBaseline='middle';g.font='700 24px Arial, sans-serif';g.fillText(`ISLAND JOB · ${job.role.toUpperCase()}`,x+256,y+34,480);
   g.font='900 50px Arial, sans-serif';g.fillText(job.title.toUpperCase(),x+256,y+82,480);});
- const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;return texture;
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;return releaseAfterUpload(texture);
 }
 
 export {JOB_AREA_MARGIN} from './jobRules';
