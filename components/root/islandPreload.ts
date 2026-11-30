@@ -85,6 +85,8 @@ export function prefetchIslandNow(){
 export type WarmIntent='create'|'restore'|'play'|'returning';
 /** A warm island not taken by Town within this long is disposed (the player wandered off without pressing Play). */
 export const UNUSED_MS=180_000;
+/** mem_gap: the longest an eager (Play) slice waits for idle time. */
+export const GAP_MS=60;
 type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null};
 let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof setTimeout>|undefined,pagehideBound=false;
 
@@ -116,7 +118,9 @@ function gate(w:Warm):Promise<void>{
  return new Promise(resolve=>{
   let cancel=()=>{};const go=()=>{cancel();w.wake=null;resolve();};
   w.wake=go;
-  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})():whenIdle(go,2000);});
+  // mem_gap (Nov 30 2026, audit/MEMLOAD-NOV30.md): eager slices wait for an idle period (at most GAP_MS) instead of the next task, so
+  // the engine can run its idle-time garbage collection between the build's big slices (`&mem_gap=0` = the next task, as before).
+  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,2000);});
  });
 }
 async function run(w:Warm):Promise<void>{

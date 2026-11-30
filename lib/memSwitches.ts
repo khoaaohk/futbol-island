@@ -5,9 +5,10 @@
  * history.replaceState that drops the query does not flip a switch mid-session); never throws (no window reads as "on").
  *   mem_warm=0      phones / tablets build the island behind the title again (Start / the Welcome back card), before any tap
  *   mem_scratch=0   builder scratch data (Summit Isle's vertex lists, the rail wire lists) is kept after its build
- *   mem_backdrop=0  the fishing backdrop is built ~8 s after load on every phone again, instead of on the first fishing approach
+ *   mem_gap=0       the Play build's slices run back to back (next task) instead of waiting for an idle period (<= 60 ms) between them
+ *   mem_backdrop=0  the fishing backdrop's per-region draw index is made at its build (~8 s after load) again, not at the first fishing session
  */
-export type MemSwitch='warm'|'scratch'|'backdrop';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);return p.get('mem_'+name)!=='0'&&p.get('mem')!=='0';}catch{return true;}}
 const first=new Map<MemSwitch,boolean>();
