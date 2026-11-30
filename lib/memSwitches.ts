@@ -7,8 +7,9 @@
  *   mem_scratch=0   builder scratch data (Summit Isle's vertex lists, the rail wire lists) is kept after its build
  *   mem_gap=0       the Play build's slices run back to back (next task) instead of waiting for an idle period (<= 60 ms) between them
  *   mem_backdrop=0  the fishing backdrop's per-region draw index is made at its build (~8 s after load) again, not at the first fishing session
+ *   mem_upload=0    the first frame uploads every buffer / texture it draws at once again, instead of budgeted slices behind the loading fill (lib/graphics/uploadBudget.ts)
  */
-export type MemSwitch='warm'|'scratch'|'backdrop'|'gap';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);return p.get('mem_'+name)!=='0'&&p.get('mem')!=='0';}catch{return true;}}
 const first=new Map<MemSwitch,boolean>();
