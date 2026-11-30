@@ -81,6 +81,9 @@ export type P=readonly [number,number];
 export type Curve=readonly [P,P,P,P];
 const bezier=([a,b,c,d]:Curve,t:number):P=>{const u=1-t;return [u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c[0]+t*t*t*d[0],u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c[1]+t*t*t*d[1]];};
 /** The ring path round the bowl (a rounded rectangle, 8 m out from the stands). */
+/** The stadium's pitch-level ring round the boards (m, centred on STADIUM; stadiumWorld.ts): the bowl's apron (westPark.ts) leaves a
+ *  hole this size under the pitch (pitch flicker fix, Nov 29 2026). */
+export const PITCH_RING={w:80,d:115} as const;
 export const BOWL_RING={x:STADIUM.x,z:STADIUM.z,w:STADIUM.bowlW+16,d:STADIUM.bowlL+16,r:40,width:5} as const;
 /** The bowl's apron (Nov 13 2026, owner: "a strip of grass separates the plaza from the gate"): one paved rounded rectangle from
  *  the stands out to the ring path's outer edge, under the bowl, so the gate, every back stair and the four open corners land on

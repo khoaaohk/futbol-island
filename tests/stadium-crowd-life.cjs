@@ -56,7 +56,7 @@ const mid={x:S.x,z:S.z},step=(n,dt,o)=>{for(let i=0;i<n;i++)M.stepStadiumMood(dt
 // 4. The crowd: one instanced draw + one flags draw, tri budget, uniforms written from the mood, the instance buffers untouched.
 {H.forceHeatTier(0);M.resetStadiumMood();const parent=new T.Group(),crowd=C.createStadiumCrowd(parent,true);
  crowd.update(60,S.x+30,S.z,false,1/60,false);const mesh=crowd.mesh,flags=crowd.flags;
- assert(mesh.isInstancedMesh&&parent.children.filter(o=>o.isInstancedMesh).length===1,'ONE instanced mesh');
+ assert(mesh.isInstancedMesh&&parent.children.filter(o=>o.isInstancedMesh).length===C.CROWD_BLOCKS,'one instanced block per stand half (STADIUM-HEAT-NOV29)');
  assert(flags&&flags.geometry.index.count/3===C.FLAG_TRIS*C.STAND_FLAGS.phone,'phone: the stand flags in one merged mesh ('+C.STAND_FLAGS.phone+')');
  assert(C.STAND_FLAGS.phone<=C.STAND_FLAGS.desktop&&C.standFlagSpots(8).length===8);
  const spots=C.standFlagSpots(8),fans=C.crowdSeats();for(const p of spots)assert(!fans.some(f=>Math.hypot(f.x-p.x,f.z-p.z)<.3),'a flag stands on a free aisle seat, not on a fan');
