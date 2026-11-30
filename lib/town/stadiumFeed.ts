@@ -24,6 +24,7 @@ import {LOWEST_TIER} from '../graphics/heatTier';
 import {DRIP_FC_ART,WORDMARK_ASPECT,drawGateSign} from '../stadium/dripfc';
 import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
+import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';
 
 /** The still card's canvas (drawn once). */
 export const FEED_SIZE={w:256,h:144} as const;
@@ -108,6 +109,33 @@ export function drawOverlay(c:Ctx2D,w:number,h:number,s:ScreenScore,colours:{hom
  else{c.textAlign='right';c.font=`italic 900 ${Math.round(20*k)}px system-ui,sans-serif`;c.fillStyle='rgba(255,255,255,.9)';c.fillText('DRIP FC',w-pad,y+bh/2);}
 }
 
+// Nov 30 2026 (LIVE-MATCH-COST-NOV30.md, owner: "it seems to slow down with the screen to show the live play and replay"):
+//  - watching only (feedwatch): a picture renders only while the screen covers FEED_WATCH_COVER of the view or the player stands
+//    still / sits in the bowl; passing by, the last picture holds FEED_HOLD_S, then the still card; nothing renders and the matches
+//    pose nothing for the feed camera. Phones: 12 fps watching still, 8 moving, 6 at heat tier 2+ (desktop keeps its rates).
+//    A due picture waits one frame when this frame refreshes the shadow map (`busy`, islandHeat.shadowDue: every-2nd cadence).
+//  - the TV picture only (feedlite): the render hides every unculled mesh (island-wide batches have no bounds, so they were all
+//    drawn into the feed) and every bounded mesh outside the bowl, except what is tagged `userData.feedKeep` (the live-match batch).
+//    The pitch, ball, players (far body: broadcastView.draw), goals and stands stay. The list is rescanned every LITE_SCAN_MS.
+//  - the comic look's passes: the feed renders into its own target, so comicLook's render hook takes the plain path (no composite,
+//    ink or smoother pass, no resize of the comic targets); tests/stadium-feed-cost.cjs keeps it that way.
+// The goal replay is drawn by the field itself (goalReplay.ts through fieldRuntime), so the replay on the screen gets all of this too.
+const BOWL=new T.Box3(new T.Vector3(STADIUM.x-STADIUM.bowlW/2-4,STADIUM_BASE-6,STADIUM.z-STADIUM.bowlL/2-4),new T.Vector3(STADIUM.x+STADIUM.bowlW/2+4,STADIUM_BASE+48,STADIUM.z+STADIUM.bowlL/2+4));
+const LITE_SCAN_MS=4000;
+/** Should the feed hide this renderable (feedlite)? Unculled = no bounds (island-wide batches, effects): hidden unless kept; bounded:
+ *  hidden when its world bounds miss the bowl. */
+const liteSphere=new T.Sphere();
+export function feedLiteHides(o:T.Object3D):boolean{
+ const r=o as T.Mesh;if(!(r.isMesh||(o as T.Line).isLine||(o as T.Points).isPoints||(o as T.Sprite).isSprite))return false;
+ for(let p:T.Object3D|null=o;p;p=p.parent)if(p.userData.feedKeep)return false;
+ if(!o.frustumCulled)return true;
+ // instanced / skinned / batched meshes carry their own bounds (three culls with them; null until first culled: keep it)
+ const own=(o as T.Object3D&{boundingSphere?:T.Sphere|null}).boundingSphere;
+ let local:T.Sphere|null=null;
+ if(own!==undefined)local=own;else{const g=r.geometry as T.BufferGeometry|undefined;if(!g)return false;if(!g.boundingSphere)g.computeBoundingSphere();local=g.boundingSphere;}
+ if(!local||!Number.isFinite(local.radius))return false;
+ liteSphere.copy(local).applyMatrix4(o.matrixWorld);return !liteSphere.intersectsBox(BOWL);
+}
 export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{home:string;away:string}}){
  const colours=o.colours??{home:'#d6453d',away:'#2f6fb5'};
  let mesh:T.Mesh|null=null,cardMat:T.MeshBasicMaterial|null=null,feedMat:T.MeshBasicMaterial|null=null,cardTex:T.CanvasTexture|null=null;
@@ -117,7 +145,15 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
  const shot={x:0,y:0,z:0},aim={x:0,y:0,z:0},hidden:T.Object3D[]=[];
  // The damped camera state (per axis: value + velocity).
  const P={x:{x:0,v:0},y:{x:0,v:0},z:{x:0,v:0}},A={x:{x:0,v:0},y:{x:0,v:0},z:{x:0,v:0}},Fv={x:20,v:0};
- const stats={renders:0,skippedHidden:0,overlayDraws:0,snaps:0};
+ const stats={renders:0,skippedHidden:0,overlayDraws:0,snaps:0,held:0,waited:0,lite:0,cover:0,watch:'none' as FeedWatch};
+ // Watching state: the camera's speed (m/s) and how long it has been still; the lite hide list and when it was scanned.
+ const lastCam=new T.Vector3(NaN,NaN,NaN),corners=[0,1,2,3].map(()=>new T.Vector3());let stillFor=0,lastMs2=NaN,liteAt=-Infinity,liteKids=-1;const lite:T.Object3D[]=[];
+ corners[0].set(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z);corners[1].set(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z);
+ corners[2].set(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y+BACK_FACE.h/2,BACK_FACE.z);corners[3].set(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y+BACK_FACE.h/2,BACK_FACE.z);
+ function scanLite(scene:T.Scene,nowMs:number){
+  if(nowMs-liteAt<LITE_SCAN_MS&&scene.children.length===liteKids)return;liteAt=nowMs;liteKids=scene.children.length;lite.length=0;
+  scene.traverseVisible(o=>{if(feedLiteHides(o))lite.push(o);});
+ }
  /** Debug / measuring: force the still card even while the feed could run (window.__fi2.stadiumSit.broadcast.forceCard). */
  const debug={forceCard:false};
  function build(){
@@ -184,7 +220,11 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
   /** Each frame from stadiumSit, right before the main render. dc = the player's distance from the stadium centre; ball = the
    *  live match's ball (null = no match); hide = what must not appear in the feed (the crowd, the flags, the front score screen);
    *  score = the front screen's score (stadiumScreen.ts) for the overlay. */
-  update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null=null){
+  update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null=null,seated=false,busy?:()=>boolean){
+   // the camera's speed (watching = standing still or seated), measured every frame the feed is near
+   camera.updateMatrixWorld();const cx=camera.matrixWorld.elements[12],cy=camera.matrixWorld.elements[13],cz=camera.matrixWorld.elements[14];
+   const dts=Number.isFinite(lastMs2)?Math.min(.5,Math.max(0,(nowMs-lastMs2)/1000)):0;lastMs2=nowMs;
+   if(dts>0){const sp=Math.hypot(cx-lastCam.x,cy-lastCam.y,cz-lastCam.z)/dts;stillFor=Number.isFinite(sp)&&sp<FEED_STILL.speed?stillFor+dts:0;}lastCam.set(cx,cy,cz);
    mode=debug.forceCard&&ball?(dc<CARD_RADIUS?'card':'off'):feedMode({dc,live:!!ball,tier});
    broadcastView.frustum=null;// set again below only while the feed renders (fieldRuntime then draws what the feed camera sees)
    if(mode==='off'){show('none');return false;}
@@ -193,19 +233,28 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    // Feed mode: the back face must face the camera (the camera south of it) and be inside the frustum.
    camera.updateMatrixWorld();
    const inView=camera.position.z>BACK_FACE.z&&(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),frustum.setFromProjectionMatrix(pv).intersectsBox(box));
-   if(!inView){stats.skippedHidden++;return false;}
+   if(!inView){stats.skippedHidden++;stats.watch='none';return false;}
+   // Watching (feedwatch): the screen's share of the view, standing still, or seated; otherwise hold the last picture, then the card.
+   const watching=liveMatchTrim('feedwatch');
+   stats.cover=Math.round(screenCover(corners,pv)*1000)/1000;
+   stats.watch=watching?feedWatch({cover:stats.cover,still:stillFor>=FEED_STILL.seconds,seated}):'still';
+   if(stats.watch==='none'){stats.held++;show(last>-Infinity&&nowMs-last<FEED_HOLD_S*1000?'feed':'card');return false;}
    ensureTarget(renderer,scene);
    if(warm!=='ready'){show('card');return false;}
    if(rendered>-Infinity)broadcastView.frustum=feedFrustum;// next frame's matches pose and draw for the feed camera too
-   const every=feedInterval(o.phone,tier);
+   const every=o.phone&&watching?1000/feedPhoneFps(stats.watch,tier):feedInterval(o.phone,tier);
    if(!feedDue(mode,inView,nowMs,last,every)){show(last>-Infinity?'feed':'card');return false;}
+   // never on a shadow-map frame when the map refreshes every 2nd frame (a one-frame wait, unless already half an interval late)
+   if(watching&&busy?.()&&nowMs-last<every*1.5){stats.waited++;show(last>-Infinity?'feed':'card');return false;}
    last=nowMs-last<every*1.5?last+every:nowMs;/* keep the cadence (no drift from the early-frame slack) */aimCamera(ball!.x,ball!.z,nowMs);drawOverlayIfChanged(score);
    hidden.length=0;for(const h of hide)if(h&&h.visible){h.visible=false;hidden.push(h);}
+   if(liveMatchTrim('feedlite')){scanLite(scene,nowMs);for(const h of lite)if(h.visible){h.visible=false;hidden.push(h);}stats.lite=hidden.length;}
    if(mesh!.visible){mesh!.visible=false;hidden.push(mesh!);}// never inside its own picture
    const prev=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate,needs=renderer.shadowMap.needsUpdate;
    try{renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;// this frame's shadow map, no shadow pass
+    broadcastView.draw?.(true);// the live match: far bodies only, incl. the players only this camera sees
     renderer.setRenderTarget(target);renderer.render(scene,cam!);stats.renders++;}
-   finally{renderer.setRenderTarget(prev);renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=needs;for(const h of hidden)h.visible=true;hidden.length=0;}
+   finally{broadcastView.draw?.(false);renderer.setRenderTarget(prev);renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=needs;for(const h of hidden)h.visible=true;hidden.length=0;}
    showing='none';show('feed');
    return true;
   },
@@ -213,7 +262,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    broadcastView.frustum=null;
    if(mesh){mesh.removeFromParent();mesh.geometry.dispose();}
    cardMat?.dispose();feedMat?.dispose();cardTex?.dispose();overlayTex?.dispose();target?.dispose();
-   mesh=null;cardMat=feedMat=null;cardTex=overlayTex=null;overlay=null;target=null;cam=null;warm='cold';showing='none';last=-Infinity;rendered=-Infinity;overlayShown='';
+   lite.length=0;liteAt=-Infinity;mesh=null;cardMat=feedMat=null;cardTex=overlayTex=null;overlay=null;target=null;cam=null;warm='cold';showing='none';last=-Infinity;rendered=-Infinity;overlayShown='';
   },
  };
 }

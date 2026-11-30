@@ -59,6 +59,9 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
    *  draws the map on that frame (needsUpdate), so turning it off (the player starts running) never shows a stale shadow. */
   setSkip(on:boolean){if(on===skipping)return;skipping=on;renderer.shadowMap.autoUpdate=shadowEvery()<=1;renderer.shadowMap.needsUpdate=true;frame=0;},
   get skipping(){return skipping;},
+  /** Will this frame's render draw the shadow map (asked before beforeRender, e.g. by the stadium feed, which then waits a frame
+   *  so its extra render never lands on a shadow frame when the map is refreshed every 2nd frame)? */
+  shadowDue(){return renderer.shadowMap.autoUpdate||renderer.shadowMap.needsUpdate||shadowEvery()>1&&frame%shadowEvery()===0;},
   /** Right before renderer.render: shadow refresh cadence and far-traffic thinning (render only; every car keeps driving). */
   beforeRender(player:{x:number;z:number},isSpectating=false){
    if(isSpectating!==spectating){spectating=isSpectating;applyLimit();}

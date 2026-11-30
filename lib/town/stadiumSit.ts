@@ -121,7 +121,7 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
   /** Right before the main render (Town): the big screen's back face, the broadcast feed while a match is live and the back face is
    *  in view near the stadium, the static card otherwise (stadiumFeed.ts). tier = the heat tier. Desktop keeps the crowd and the
    *  flags in the broadcast picture (the tighter framing shows the far stand); phones hide them (heat). */
-  feed(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,tier:number){return feed.update(renderer,scene,camera,nowMs,dc,live?ball:null,tier,ports.phone?[screen.mesh,crowd.mesh,crowd.flags]:[screen.mesh],live?score:null);},
+  feed(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,tier:number,busy?:()=>boolean){return feed.update(renderer,scene,camera,nowMs,dc,live?ball:null,tier,ports.phone?[screen.mesh,crowd.mesh,crowd.flags]:[screen.mesh],live?score:null,held(),busy);},
   get broadcast(){return feed;},
   /** Teardown: the crowd, both screen faces and the feed's render target. */
   dispose(){crowd.dispose();screen.dispose();feed.dispose();},
