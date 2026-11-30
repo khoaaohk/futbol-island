@@ -50,7 +50,7 @@ export function comicTrim2(name:'tiles'|'bore'):boolean{
 }
 
 /** Tile sizes (m) for comicTiles: big enough that the play view meets a handful, small enough that most of the island is culled. */
-export const TILE_CELL={lawn:120,grounding:120,wire:90} as const;
+export const TILE_CELL={lawn:200,grounding:200,wire:150} as const;
 /**
  * Splits one island-wide mesh's geometry into tiles of `cell` m (each triangle goes to the tile holding its centroid, in the geometry's
  * own x / z). The tiles SHARE the source's attributes (no copy, one GPU buffer each): each has only its own index and a bounding sphere

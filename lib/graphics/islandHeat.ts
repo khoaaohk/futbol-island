@@ -11,6 +11,8 @@ const readCalibrated=():HeatTier|null=>{try{const v=sessionStorage.getItem(CALIB
 const writeCalibrated=(t:HeatTier)=>{try{sessionStorage.setItem(CALIBRATED_TIER_KEY,String(t));}catch{}};
 /** Not real play yet: the loading card, the title screen or a modal dialog covers the island (the calibration waits). */
 const CAL_BLOCKERS='[data-island-return-loading],[data-title-start],[role="dialog"][aria-modal="true"]';
+/** Only a SHOWN blocker counts (the party / live-join dialog stays in the page, hidden, the whole session). */
+const calBlocked=()=>{for(const el of Array.from(document.querySelectorAll(CAL_BLOCKERS))){const e=el as HTMLElement&{checkVisibility?:()=>boolean};if(e.checkVisibility?e.checkVisibility():e.getClientRects().length>0)return true;}return false;};
 type ShadowRenderer={shadowMap:{autoUpdate:boolean;needsUpdate:boolean};getPixelRatio?:()=>number};
 type Sun={shadow:{mapSize:{x:number;set:(x:number,y:number)=>unknown};map:{dispose():void}|null;normalBias?:number}};
 type Car={pickup?:boolean;index:number;group:{visible:boolean;position:{x:number;z:number}}};
@@ -91,7 +93,7 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
   /** Right after renderer.render: interval since the previous rendered frame, the frame's work, draw calls and the view (isolated field id or ''). */
   afterRender(now:number,interval:number,work:number,drawCalls:number,view:string){
    if(slowHook){const slow=(window as unknown as {__fiHeatSlow?:number[]}).__fiHeatSlow;const want=slow?.[tier]??0;if(want>0){const t0=performance.now()-work;while(performance.now()-t0<want){/* spin */}}}
-   if(governed&&governor.calibrating&&now-calCheckAt>=500){calCheckAt=now;if(typeof document!=='undefined'&&document.querySelector(CAL_BLOCKERS))governor.calPause();}
+   if(governed&&governor.calibrating&&now-calCheckAt>=500){calCheckAt=now;if(typeof document!=='undefined'&&calBlocked())governor.calPause();}
    // Normalise to the 30 fps budget the governor judges against: at a 24 fps slot (tier 4, spectate24) every healthy frame is 41.7 ms,
    // which would otherwise read as "slow" (stepping down) and never as "calm" (never stepping back up).
    if(governed&&held){governor.sample(now,0,0,drawCalls,view);governor.calPause();}// held: the window restarts, nothing is judged
