@@ -80,7 +80,7 @@ ok('wiring: Town captures the base render first, builds the gate behind memOn(up
  const s=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');
  const made=s.indexOf("renderer=warm?.renderer??new T.WebGLRenderer("),cap=s.indexOf('const baseRender=renderer.render;');assert.ok(made>0&&cap>made,'captured right after creation');
  for(const w of ['createComicLook','createViewGate(renderer'])if(s.indexOf(w)>0)assert.ok(s.indexOf(w)>cap,w+' wraps after the capture');
- assert.match(s,/if\(memOn\('upload'\)\)\{try\{uploadGate=createUploadGate\(renderer,baseRender,scene,camera,sceneSpawn,\{textures:true,view:camera\}\);/);
+ assert.match(s,/if\(memOn\('upload'\)\)\{try\{uploadGate=createUploadGate\(renderer,baseRender,scene,null,sceneSpawn,\{textures:true,view:camera\}\);/);
  assert.match(s,/function animate\(now:number\)\{\n      if\(firstFrame&&uploadGate\?\.pending\(\)&&!disposed\)\{frame=requestAnimationFrame\(animate\);if\(!document\.hidden&&!glGone\)uploadGate\.step\(\);last=now;accumulator=0;return;\}/);
  const M=load('lib/memSwitches.ts');assert.equal(M.memOn('upload','?x=1'),true);assert.equal(M.memOn('upload','?mem_upload=0'),false);assert.equal(M.memOn('upload','?mem=0'),false);assert.equal(M.memOn('gap','?mem_upload=0'),true);});
 setTimeout(()=>console.log(`\n${n} upload-budget checks passed`),20);
