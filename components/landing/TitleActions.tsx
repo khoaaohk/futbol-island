@@ -144,7 +144,7 @@ export default function TitleActions(){
  if(fixing&&!sheet)return <div className={styles.actions} data-title-state="fixing" aria-live="polite">
   <div className={`${styles.card} ${styles.breakCard}`} data-title-card="fixing" role="status">
    <h2 className={styles.cardTitle}>We’re fixing this</h2>
-   <p className={styles.cardBody}>The island isn’t loading on some iPhones right now. We’re working on it and it will be back very soon.</p>
+   <p className={styles.cardBody}>The island isn’t loading on some phones right now. We’re working on it and it will be back very soon.</p>
    <button type="button" className={styles.start} data-title-fixing-arcade onClick={()=>{window.location.assign('/arcade');}}><span>Arcade</span><small>Play the mini games</small></button>
    <button type="button" className={styles.quiet} data-title-fixing-try onClick={()=>setFixing(false)}>Try the island anyway</button>
   </div>
