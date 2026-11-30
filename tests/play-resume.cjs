@@ -53,6 +53,10 @@ assert.match(root,/RESUME_BOOT/,'ROOT_VIEW_BOOT runs the resume check');assert.m
 assert.match(cfg,/arcade\|konbini\|museum\|shop\|resume/,'next.config rewrites from=resume to /island-return');
 for(const re of [/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
 assert.match(upd,/markUpdateReload\(\)/,'the update reload comes straight back in');
-const ids=load('lib/analytics/countIds.ts');
-for(const e of ['reload','update','back','ctxlost','ctxback','ctxcard'])for(const d of ['iphone','phone','desktop'])assert.ok(ids.FIXED_COUNT_IDS.includes(`ks:${e}_${d}`),`ks:${e}_${d}`);
+const cid=read('lib/analytics/countIds.ts');
+assert.match(cid,/\.\.\.STABILITY_COUNT_ROWS\.map\(\(\[e\]\)=>'ks:'\+e\)/,'ks: ids are in FIXED_COUNT_IDS');
+for(const e of ['reload','update','back','ctxlost','ctxback','ctxcard'])assert.match(cid,new RegExp(`\\['${e}',`),`event ${e}`);
+assert.match(cid,/STABILITY_DEVICES=\['iphone','ipad','phone','tablet','desktop'\]/);
+assert.match(read('lib/analytics/daily.ts'),/addLabels\('ks:',STABILITY_COUNT_ROWS\)/,'labels');
+assert.doesNotMatch(read('lib/analytics/stabilityEvents.ts'),/userAgent\)?\s*\)?\s*\+|sessionStorage|localStorage/,'no identifiers in the counter');
 console.log('play-resume: ok');

@@ -42,7 +42,7 @@ export function markLeft(now=Date.now(),s:Store|null=store()){const m=readMark(s
 /** lib/buildUpdate.ts, just before its own reload: come straight back in. */
 export function markUpdateReload(now=Date.now(),s:Store|null=store()){const m=readMark(s);if(m)writeMark({...m,at:now,update:1},s);}
 
-function resumeLog(s:Store|null):number[]{try{const v=JSON.parse(s?.getItem(RESUME_LOG_KEY)??'[]');return Array.isArray(v)?v.filter(n=>typeof n==='number'):[];}catch{return [];}}
+export function resumeLog(s:Store|null=store()):number[]{try{const v=JSON.parse(s?.getItem(RESUME_LOG_KEY)??'[]');return Array.isArray(v)?v.filter(n=>typeof n==='number'):[];}catch{return [];}}
 /** The rule (RESUME_BOOT below is the same rule in ES5; tests/play-resume.cjs checks they agree). */
 export function resumeKind(m:PlayMark|null,navType:string,now:number,log:readonly number[]=[]):ResumeKind|null{
  if(!m||now-m.at>MARK_MAX_AGE_MS||now<m.at-60_000)return null;
@@ -61,12 +61,16 @@ export function takeResumeKind(s:Store|null=store()):ResumeKind|null{
 }
 /** A WebGL context loss this tab could not ride out: later loads in this tab hold the lower ratio too. */
 export function noteLostPage(s:Store|null=store()){try{s?.setItem(RESUME_LOG_KEY+'-lost','1');}catch{}}
-export {resumeLog};
+/** The island at the saved spot (next.config.mjs rewrites it to /island-return), keeping the page's other query keys. */
+export function resumeUrl(search=typeof location==='undefined'?'':location.search):string{
+ let q='';try{const p=new URLSearchParams(search);p.delete('from');q=p.toString();}catch{}
+ return '/play?from=resume'+(q?'&'+q:'');
+}
 
 /** Pre-paint (ES5, inline): when resumeKind() says so, log it and go straight back into the game. Runs on /play only. */
 export const RESUME_BOOT=`try{var S=sessionStorage,m=JSON.parse(S.getItem(${JSON.stringify(PLAY_MARK_KEY)})||'null'),n=Date.now(),k=null;`
  +`if(m&&m.v===1&&typeof m.at==='number'&&n-m.at<=${MARK_MAX_AGE_MS}&&n>=m.at-60000&&!/[?&]from=/.test(location.search)){`
- +`var L=[];try{L=JSON.parse(S.getItem(${JSON.stringify(RESUME_LOG_KEY)})||'[]')}catch(e){}if(!(L instanceof Array))L=[];`
+ +`var L=[];try{L=JSON.parse(S.getItem(${JSON.stringify(RESUME_LOG_KEY)})||'[]')}catch(e){}if(!L||typeof L.push!=='function')L=[];`
  +`var c=0;for(var i=0;i<L.length;i++)if(typeof L[i]==='number'&&n-L[i]<${RESUME_WINDOW_MS})c++;`
  +`if(c<${RESUME_MAX}){var nt='';try{nt=performance.getEntriesByType('navigation')[0].type}catch(e){}`
  +`k=m.update?'update':!m.left?'reload':nt==='back_forward'?'back':null}`

@@ -13,17 +13,18 @@
  *    globals.css uses to show one of the two prerendered screens), so neither screen ever flashes. The page stays static.
  *  - On the client, components/root/RootSwitch.tsx reads the same rule (isInGame) and switches in place on enterGame().
  */
+import {RESUME_BOOT} from './playSession';
 export const IN_GAME_KEY='fi2-in-game';
 /** Query keys only the game's own links carry. */
 export const GAME_QUERY_KEYS=['from','panel'] as const;
 /** Oct 15 2026: only the game's own return trips open the game with `?from=`; any other value (a printed link's tag, e.g. the QR
  *  card's ?from=flyer, read once by the visit counter) shows the title screen like a bare `/`. Same list as next.config.mjs (GAME_FROM: old `/?from=` links redirect to /play). */
-export const GAME_FROM=['arcade','konbini','museum','shop','e2e'] as const;// 'e2e' = the Playwright suite's straight-into-the-game link (tests/e2e/helpers.ts), Oct 16 2026
+export const GAME_FROM=['arcade','konbini','museum','shop','e2e','resume'] as const;// 'resume' = straight back in after an unplanned reload (lib/playSession.ts, Nov 30 2026)// 'e2e' = the Playwright suite's straight-into-the-game link (tests/e2e/helpers.ts), Oct 16 2026
 const gameQuery=(q:URLSearchParams)=>q.has('panel')||(GAME_FROM as readonly string[]).includes(q.get('from')||'');
 export type RootView='landing'|'game';
 
 /** Inline, pre-paint: <html data-root-view="game|landing">. Mirrors isInGame(). */
-export const ROOT_VIEW_BOOT=`try{var g=!!document.documentElement.dataset.islandHandoff;try{g=g||!!sessionStorage.getItem('fi2-island-handoff')}catch(e){}if(!g){var q=new URLSearchParams(location.search);g=q.has('panel')||${JSON.stringify(GAME_FROM)}.indexOf(q.get('from')||'')>=0}document.documentElement.dataset.rootView=g?'game':'landing'}catch(e){}`;
+export const ROOT_VIEW_BOOT=RESUME_BOOT+`try{var g=!!document.documentElement.dataset.islandHandoff;try{g=g||!!sessionStorage.getItem('fi2-island-handoff')}catch(e){}if(!g){var q=new URLSearchParams(location.search);g=q.has('panel')||${JSON.stringify(GAME_FROM)}.indexOf(q.get('from')||'')>=0}document.documentElement.dataset.rootView=g?'game':'landing'}catch(e){}`;
 
 /** Set when sessionStorage is unavailable (private modes that throw), so the switch still holds for this page's life. */
 let entered=false;

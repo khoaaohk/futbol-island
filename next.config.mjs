@@ -119,8 +119,8 @@ const cacheStatic = [
 // static (CDN-cached). The only query it used to read on the server, ?from=arcade|konbini|museum|shop (spawn outside that door,
 // walking, return loading screen), is a rewrite to the equally static /island-return, so neither page renders per request. The
 // URL in the address bar stays /play?from=…; ?store=, ?panel=, ?party=, ?coffee= … are read on the client (they always were).
-const GAME_FROM = 'arcade|konbini|museum|shop|e2e';// lib/rootView.ts GAME_FROM
-const rewrites = { beforeFiles: [{ source: '/play', has: [{ type: 'query', key: 'from', value: '^(arcade|konbini|museum|shop)$' }], destination: '/island-return' }] };
+const GAME_FROM = 'arcade|konbini|museum|shop|e2e|resume';// lib/rootView.ts GAME_FROM
+const rewrites = { beforeFiles: [{ source: '/play', has: [{ type: 'query', key: 'from', value: '^(arcade|konbini|museum|shop|resume)$' }], destination: '/island-return' }] };
 // Links the game made before Nov 3 2026 pointed at `/` with a query only the game reads: a saved arcade/shop return, a Stripe
 // success/cancel URL (?coffee=, ?panel=about), a shared party invite (?party=), the Konbini store (?store=), a lesson link
 // (?lesson=), and the dev/test switches (?preview=, ?unlock=, ?testCoins=). Each redirects to /play with the SAME query (Next

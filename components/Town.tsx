@@ -65,6 +65,10 @@ import {sweepGoalFrame,type FrameHit} from '@/lib/town/goalCollisions';
 import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
+import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind} from '@/lib/playSession';
+import {countStability} from '@/lib/analytics/stabilityEvents';
+import {freeGeometryCopies,freedAny,geometryFreeEnabled,installUploadMarks} from '@/lib/graphics/geometryCopies';
+installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';
 import {takeWarmIsland} from '@/lib/town/islandWarm';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
@@ -353,6 +357,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const leaveIslandSound=()=>{const s=soundRef.current;s?.truck(0,false);s?.move('walk',0,false);return ()=>s?.dispose();};
   useEffect(()=>{if(!konbiniDoor)return;saveKonbiniDeparture(konbiniDoor,rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(konbiniUrl(konbiniDoor)));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[konbiniDoor]);
   const saveArcadeDeparture=useRef<()=>void>(()=>{});
+  const backToIslandRef=useRef<()=>void>(()=>{window.location.replace(resumeUrl());});
   // A document boundary aborts island loading and releases its complete runtime.
   useEffect(()=>{if(!arcadeOpen)return;saveArcadeDeparture.current();musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery('/arcade'+arcadeQueryRef.current));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[arcadeOpen]);
   // The Store became eight vending machines (docs/vending-machines.md); storeOpen = a vending machine's dialog is open.
@@ -530,7 +535,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     return()=>{canvasHost.removeEventListener('wheel',pinch);canvasHost.removeEventListener('gesturestart',gesture);canvasHost.removeEventListener('gesturechange',gesture);};
   },[]);
   const travel=useRef<District|'square'|'coaches'|'store'|'cay'|'museum'|'shop'|'summit'|'stadium'|`station-${string}`|null>(null),mapRef=useRef(false),goFish=useRef(false),goFishSpots=useRef<readonly string[]|null>(null);// goFish (Nov 14 2026): travel to the nearest fishing spot next frame (lib/town/fishing/fishingReach.ts)
-  const [district,setDistrict]=useState<District>('coast'),[sceneReady,setSceneReady]=useState(false),[failed,setFailed]=useState(false);
+  const [district,setDistrict]=useState<District>('coast'),[sceneReady,setSceneReady]=useState(false),[failed,setFailed]=useState(false),[glLost,setGlLost]=useState(false);
   const [minimumLoadElapsed,setMinimumLoadElapsed]=useState(returningFromArcade);
   const loadingComplete=sceneReady&&minimumLoadElapsed;
   const [ready,setReady]=useState(false);
@@ -549,7 +554,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // The loading screen starts sliding away 1.55 s after loadingComplete (IslandLoading .exiting delay): start the arrival as it departs.
   useEffect(()=>{if(!loadingComplete||returningFromArcade)return;const timer=window.setTimeout(()=>arrivalRestartRef.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?80:tanHandoff()?0:1500);return()=>window.clearTimeout(timer);},[loadingComplete,returningFromArcade]);
   // This tab is in the game now: a reload or a later visit to `/` in this tab skips the title screen (lib/rootView.ts).
-  useEffect(()=>{rememberInGame();},[]);
+  useEffect(()=>{rememberInGame();const k=takeResumeKind();if(k)countStability(k);},[]);
   // The title screen's water-loader hand-off (<html data-island-handoff="tan">, components/landing/waterLaunch.ts): the loader is a plain tan
   // sheet with no artwork to show, so the 3 s minimum (there for the loader art) is skipped; the island appears once it is ready.
   useEffect(()=>{if(returningFromArcade)return;const timer=window.setTimeout(()=>setMinimumLoadElapsed(true),tanHandoff()?0:3000);return()=>window.clearTimeout(timer);},[returningFromArcade]);
@@ -2050,6 +2055,27 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     /** A paused island (menus) stops requesting frames once its frozen frame is drawn: an idle rAF chain would still force a
      * main-thread frame 60 times a second, restyling every running CSS animation over it (even composited ones). Any Town
      * render (menu open/close, appearance, time of day) and any resize wakes it. */
+    // Nov 30 2026 (iPhone kick-outs; lib/playSession.ts, KICKOUT-MEMORY-NOV29.md): this tab is playing. The heartbeat keeps the
+    // player's spot in the island-return slot, so a page iOS reloads (memory) comes straight back in at that spot, not at the title.
+    const beat=()=>{if(disposed)return;markPlaying();saveArcadeDeparture.current();};
+    const onPageHide=()=>{saveArcadeDeparture.current();markLeft();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
+    const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
+    window.addEventListener('pagehide',onPageHide);window.addEventListener('pageshow',onPageShow);document.addEventListener('visibilitychange',beat);
+    disposers.add(()=>{clearInterval(beatTimer);window.removeEventListener('pagehide',onPageHide);window.removeEventListener('pageshow',onPageShow);document.removeEventListener('visibilitychange',beat);});
+    // A lost WebGL context (the GPU process restarted, or memory pressure): pause drawing; three rebuilds its state on a restore and
+    // everything uploads again. If no restore comes within GL_RESTORE_WAIT_MS (or the CPU copies of the geometry were freed, so a
+    // re-upload would draw nothing), a calm card offers "Back to the island" (a fresh page at the same spot) instead of a dead view.
+    let glGone=false,glCardTimer=0;const GL_RESTORE_WAIT_MS=3000;
+    const glCard=()=>{if(!glGone||disposed)return;countStability('ctxcard');noteLostPage();setGlLost(true);};
+    const onGlLost=(e:Event)=>{e.preventDefault();if(glGone)return;glGone=true;countStability('ctxlost');clearTimeout(glCardTimer);glCardTimer=window.setTimeout(glCard,freedAny()?0:GL_RESTORE_WAIT_MS);};
+    const onGlRestored=()=>{if(!glGone||freedAny())return;glGone=false;clearTimeout(glCardTimer);countStability('ctxback');setGlLost(false);renderer.shadowMap.needsUpdate=true;last=performance.now();accumulator=0;if(loopSleeping)wakeLoop();};
+    renderer.domElement.addEventListener('webglcontextlost',onGlLost);renderer.domElement.addEventListener('webglcontextrestored',onGlRestored);
+    disposers.add(()=>{clearTimeout(glCardTimer);renderer.domElement.removeEventListener('webglcontextlost',onGlLost);renderer.domElement.removeEventListener('webglcontextrestored',onGlRestored);});
+    backToIslandRef.current=()=>{saveArcadeDeparture.current();window.location.replace(resumeUrl());};
+    // Free the CPU copies of uploaded static geometry (lib/graphics/geometryCopies.ts; `&geofree=0` keeps them): a few passes after
+    // the island is built, then one a minute for parts built later. The player is skipped (the hover raycast reads its triangles).
+    if(geometryFreeEnabled()){installUploadMarks();let passes=0;const geoTimer=window.setInterval(()=>{if(disposed||glGone||document.hidden)return;freeGeometryCopies(scene,[player.root]);if(++passes===4){clearInterval(geoTimer);const slow=window.setInterval(()=>{if(!disposed&&!glGone&&!document.hidden)freeGeometryCopies(scene,[player.root]);},60_000);disposers.add(()=>clearInterval(slow));}},15_000);disposers.add(()=>clearInterval(geoTimer));
+     (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{freeGeometry:()=>freeGeometryCopies(scene,[player.root],Infinity)});}
     function wakeLoop(){if(!loopSleeping||disposed||isVideoPlaying())return;loopSleeping=false;cancelAnimationFrame(frame);last=performance.now();accumulator=0;frame=requestAnimationFrame(animate);}
     wakeLoopRef.current=wakeLoop;
     // Idle ride / flight (lib/town/idleRide.ts, Oct 1 2026): no input and no travel for 4 s on a ride or the jetpack → 20 fps.
@@ -2072,7 +2098,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     function animate(now:number){
       loopSleeping=false;if(firstFrame)bootMark('town:frame0-start');
       if(disposed||isVideoPlaying()){last=now;accumulator=0;return;}frame=requestAnimationFrame(animate);
-      if(document.hidden){last=now;return;}
+      if(document.hidden||glGone){last=now;return;}
       const paused=(mapRef.current||settingsRef.current)&&!(onboardingRef.current&&onboardingNpcStep.current),quiz=fieldSession.current,quizWaiting=!paused&&Boolean(quiz?.quiz&&(quiz.answer===null||!teachingPoseAdvances(quiz,quizOutcomeStep(quiz))));
       // A frozen draw-the-pass aim sleeps like a waiting quiz; each stroke change (aimRevision) wakes one short burst.
       const aimWaiting=!paused&&!quizWaiting&&lessonRef.current==='aim'&&strokePointer<0;
@@ -2995,6 +3021,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     {fieldCatalog&&<FieldLearning pathRequest={formatPathRequest??undefined} learningId={learningRequest?.id} onResetQuizView={()=>resetQuizView.current()} onResizeSound={()=>soundRef.current?.ui('hover')} onWake={()=>wakeLoopRef.current()} onLivePause={paused=>gamesRef.current?.setPaused(fieldCatalog,paused)} onPickerChange={setPlaysPickerOpen} readMatch={()=>gamesRef.current?.getView(fieldCatalog)??null} cameraAngle={learningAngle} key={formatPathRequest?.nonce??learningRequest?.nonce??fieldCatalog} format={fieldCatalog} session={fieldSession} voiceEnabled={voiceEnabled} coachVoice={coachVoice} narrationPaused={arcadeOpen||settingsOpen||map||conversationOpen||videoPlaying||cardOfferOpen} onClose={closeFieldLesson}/>}
     {lesson&&<CoachLesson phase={lesson} open={laneOpen} feedback={coachFeedback} onWatch={()=>requestLesson('watch')} onPractice={()=>requestLesson('practice')} onPass={()=>{input.current.kick=true;}} onExit={()=>requestLesson('exit')} format={passFormat} onFormat={choosePassFormat} attempts={passAttempts} aimStatus={aimStatus} onStraight={()=>lessonAim.current?.straight()} onPlay={()=>lessonAim.current?.play()} onCancel={()=>lessonAim.current?.cancel()} onReplay={()=>lessonAim.current?.replay()}/>}
     {!ready&&!failed&&(returningFromArcade?<IslandReturnLoading exiting={loadingComplete}/>:<IslandLoading exiting={loadingComplete}/>)}
+    {glLost&&!failed&&<div className="town-loading" data-gl-lost="" role="alert"><h2>The island took a little break.</h2><p>Tap to jump back in where you were.</p><button className="pixel-button" onClick={()=>backToIslandRef.current()}>Back to the island</button></div>}
     {failed&&<div className="town-loading"><h2>The island needs WebGL.</h2><p>Enable hardware acceleration in your browser, then reload.</p><button className="pixel-button" onClick={()=>window.location.reload()}>TRY AGAIN</button></div>}
     {guideMounted.current&&<PositionGuide selection={positionSelection} onClose={()=>{setPositionSelection(null);gamesRef.current?.setHoverPaused(null);}}/>}
     <div data-position-tip className="live-position-tip" role="status" hidden/>
