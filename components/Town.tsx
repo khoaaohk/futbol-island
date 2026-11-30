@@ -2075,7 +2075,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let visiblePlayMs=0,lastStepCheck=performance.now(),safeTimer=0;
     const stepTimer=quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed()?window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
      if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}visiblePlayMs+=Math.min(dt,2000);
-     if(visiblePlayMs>=STEP_UP_AFTER_MS&&motionResolution.settled(t)&&stepUpAllowed()){clearInterval(stepTimer);markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000):0;
+     if(visiblePlayMs>=STEP_UP_AFTER_MS&&(motionResolution.settled(t)||visiblePlayMs>=2*STEP_UP_AFTER_MS/* never still (hovering, a bobbing camera): step up anyway after twice the wait */)&&stepUpAllowed()){clearInterval(stepTimer);markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000):0;
     disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
     const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();clearSteppingUp();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
