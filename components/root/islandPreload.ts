@@ -1,7 +1,7 @@
 'use client';
 import {loadGameModule,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';
-import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';
+import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -85,6 +85,8 @@ export function prefetchIslandNow(){
 export type WarmIntent='create'|'restore'|'play'|'returning';
 /** A warm island not taken by Town within this long is disposed (the player wandered off without pressing Play). */
 export const UNUSED_MS=180_000;
+/** mem_gap: the longest an eager (Play) slice waits for idle time. */
+export const GAP_MS=60;
 type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null};
 let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof setTimeout>|undefined,pagehideBound=false;
 
@@ -96,6 +98,10 @@ export function warmIsland(intent:WarmIntent){
  if((intent==='create'||intent==='returning')&&!prefetchAllowed())return;
  // Nov 30 2026 (lib/playSession.ts crashMarked): a device whose last game load died builds nothing behind the title until a tap.
  if(intent==='returning'&&crashMarked())return;
+ // Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_warm=0` = before): phones and tablets build nothing behind the title before a tap.
+ // The returning player's idle build held ~1 GB at the title (78.9k geometries made, 22.8k kept: the rest garbage V8 had not
+ // collected when Play was tapped), right under the load peak. They build at Play ('play', eager, behind the water fill) instead.
+ if((intent==='create'||intent==='returning')&&memOn('warm')&&memPhone()){bootMark(`warm:phone-skip-${intent}`);return;}
  bootMark(`warm:intent-${intent}`);
  const mode=intent==='play'?'eager':'idle';
  armUnused();
@@ -112,7 +118,9 @@ function gate(w:Warm):Promise<void>{
  return new Promise(resolve=>{
   let cancel=()=>{};const go=()=>{cancel();w.wake=null;resolve();};
   w.wake=go;
-  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})():whenIdle(go,2000);});
+  // mem_gap (Nov 30 2026, audit/MEMLOAD-NOV30.md): eager slices wait for an idle period (at most GAP_MS) instead of the next task, so
+  // the engine can run its idle-time garbage collection between the build's big slices (`&mem_gap=0` = the next task, as before).
+  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,2000);});
  });
 }
 async function run(w:Warm):Promise<void>{

@@ -63,7 +63,7 @@ import {createIslandShore} from '../graphics/islandShore';
 import {createSchemePicker,awningColour,type BuildingScheme} from './buildingStyles';
 import {createShapePicker} from './buildingShapes';
 import {buildSoftHouse,roofDeckColour,roofSlab} from './softHouses';
-import * as T from 'three';
+import * as T from 'three';import {memOn} from '../memSwitches';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {memOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
@@ -128,6 +128,7 @@ export function runSteps<R>(steps:Generator<unknown,R,unknown>):R{for(;;){const 
  */
 export function* buildTownSteps(scene: T.Scene) {
   const existingRoots=new Set(scene.children);
+  const memSlices=memOn('scratch');
   const umbrellaReaction=createUmbrellaReaction();
   const town = new T.Group(); scene.add(town);
   // Kick reactions (lib/graphics/propReactions.ts): meshes built inside prop(kind,…) carry a tag through the batching
@@ -1726,6 +1727,7 @@ export function* buildTownSteps(scene: T.Scene) {
   let summitIsle:ReturnType<typeof buildSummitIsle>={lampSites:[],materials:[]};
   try{summitIsle=buildSummitIsle({box,cylinder,sign,town,obstacles,assets,surfaceAreas,prop});}catch(error){console.error('Summit Isle scenery failed to build',error);}
   materials.push(...summitIsle.materials);
+  if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   // Summit Isle activities (summitActivitiesWorld.ts): the Summit Kick post (and the Ball Cannon), static and batched.
   try{/* arena inflatables (Nov 27 2026): the kick crate, cannon seat, crate and launchers come out puffed (visual only) */softly(softOn()?{r:.3}:null,()=>buildSummitActivityProps({box,cylinder,put,sign,obstacles}));}catch(error){console.error('Summit Isle activity props failed to build',error);}
   // The zipline (ziplineWorld.ts): the launch platform, the cable, the hostel roof deck and its outside stair (static, batched).
@@ -1736,6 +1738,7 @@ export function* buildTownSteps(scene: T.Scene) {
   const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();
   if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(canvas)=>{const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);
     const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}});}catch(error){console.error('Island Line failed to build',error);}
+  if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   // Summit Isle painting easel (lib/town/paintEaselWorld.ts, Oct 14 2026): easel, stool and paint table, static and batched.
   try{buildPaintEasel({box,cylinder,put,obstacles});}catch(error){console.error('Summit Isle painting easel failed to build',error);}
   // Gashapon capsule machines (lib/town/gashaponWorld.ts, Nov 8 2026): 12 island machines, solid pieces in the paint batches,
@@ -2034,6 +2037,7 @@ export function* buildTownSteps(scene: T.Scene) {
    const stand=(o:T.Object3D)=>{const g=regionLift(o.position.x,o.position.z);if(g)o.position.y+=g;};
    for(const o of town.children)if(o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train){if(o.position.x===0&&o.position.y===0&&o.position.z===0)o.children.forEach(stand);else stand(o);}}
   elevBuild.active=false;elevBuild.anchor=null;elevBuild.pieces.length=0;
+  if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   // Town kerb depth (?depth=1): (1) whatever stands ON the sunk carriageway goes down with it (dashes, zebra stripes, a manhole, a
   // cone): one height per prop / group, only things that touch the ground; (2) the kerbs, contact shade and small ground objects
   // join each 50 m chunk's plain-paint batch as one vertex-coloured piece (userData.depthColors, read by the batching pass below).

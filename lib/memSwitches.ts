@@ -1,0 +1,26 @@
+/**
+ * Load-peak memory switches (Nov 30 2026, audit/MEMLOAD-NOV30.md: an iPhone XS / iOS 18 loses the /play page at the LOAD PEAK; the
+ * settled game fits). Each one lowers what the page holds while the island loads, with the same end state and picture. All default ON;
+ * `&mem_<name>=0` restores today's behaviour for that one, `&mem=0` for all of them. The page's first read is kept (a later
+ * history.replaceState that drops the query does not flip a switch mid-session); never throws (no window reads as "on").
+ *   mem_warm=0      phones / tablets build the island behind the title again (Start / the Welcome back card), before any tap
+ *   mem_scratch=0   builder scratch data (Summit Isle's vertex lists, the rail wire lists) is kept after its build
+ *   mem_gap=0       the Play build's slices run back to back (next task) instead of waiting for an idle period (<= 60 ms) between them
+ *   mem_backdrop=0  the fishing backdrop's per-region draw index is made at its build (~8 s after load) again, not at the first fishing session
+ *   mem_upload=0    the first frame uploads every buffer / texture it draws at once again, instead of budgeted slices behind the loading fill (lib/graphics/uploadBudget.ts)
+ */
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload';
+function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
+function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);return p.get('mem_'+name)!=='0'&&p.get('mem')!=='0';}catch{return true;}}
+const first=new Map<MemSwitch,boolean>();
+/** True (the default) when the `name` memory saving is on. `q`: test a given query string instead of the page's. */
+export function memOn(name:MemSwitch,q?:string):boolean{
+ if(q!==undefined)return read(name,q);
+ const c=first.get(name);if(c!==undefined)return c;
+ const v=read(name,search());if(typeof window!=='undefined')first.set(name,v);return v;
+}
+/** Phones and tablets: the same test as lib/graphics/quality.ts dynamicResolutionEnabled (coarse pointer or DPR over 2), kept here so
+ *  the title screen does not import the graphics module. False without a window. */
+export function memPhone():boolean{
+ try{if(typeof window==='undefined')return false;const coarse=typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;return coarse||(window.devicePixelRatio||1)>2;}catch{return false;}
+}

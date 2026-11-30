@@ -5,7 +5,7 @@
 // shadows cast), and trees, rocks, the fence, goals and nets are baked into a few more vertex-coloured meshes (see "Baked props").
 // No animation, no per-frame work; world.ts hides the island's chunks with one frustum-box test when it is out of view.
 // Shapes: summitIsle.ts.
-import * as T from 'three';
+import * as T from 'three';import {memOn} from '../memSwitches';
 import {hutWall,thatchRoof,hutDoor,onDrum} from './thatchHut';
 import {PALM_CROWNS} from './palmCrown';
 import {softOn,softLow,puffGeo,type SoftOpts} from '../graphics/softBox';
@@ -69,7 +69,11 @@ class Piece{
  tree:number[]=[];tid=0;
  /** Comic look (comicSummit.ts, the trail edge): per vertex [across m (+ = downhill side), half width m] on the trail ribbons, 0 elsewhere. */
  trail:number[]=[];
- constructor(public ox:number,public oz:number){}
+ constructor(public ox:number,public oz:number){Piece.made?.push(this);}
+ /** mem_scratch (lib/memSwitches.ts): the pieces of the build in progress, emptied when it returns. */
+ static made:Piece[]|null=null;
+ /** Drop the vertex lists once the build is over (their geometry has its own typed arrays). */
+ release(){this.pos=[];this.nor=[];this.colr=[];this.idx=[];this.tree=[];this.trail=[];}
  vertex(x:number,y:number,z:number,c:T.Color,n:[number,number,number]=[0,1,0],tr?:readonly [number,number]){this.pos.push(x-this.ox,y,z-this.oz);this.nor.push(...n);this.colr.push(c.r,c.g,c.b);this.tree.push(this.tid);this.trail.push(tr?tr[0]:0,tr?tr[1]:0);return this.pos.length/3-1;}
  tri(a:number,b:number,c:number){this.idx.push(a,b,c);}
  /** A quad strip (a, b) × (c, d) facing up. */
@@ -111,7 +115,14 @@ if(uSwayAngle!=0.0&&abs(aTree-uSwayTree)<.5){vec3 off=modelMatrix[3].xyz,p=trans
  float a=uSwayAngle*pow(clamp(p.y/max(.1,uSwayHeight),0.,1.),uSwayBend),c=cos(a),s=sin(a);
  p=p*c+cross(uSwayAxis,p)*s+uSwayAxis*dot(uSwayAxis,p)*(1.-c);transformed=p+uSwayPivot-off;}`);};
 }
+/** Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the builder's per-piece number[] lists (~18 MB of heap, still
+ *  reachable through the build's closures after it returned) are emptied once the island is built. Same geometry, same result. */
 export function buildSummitIsle(t:SummitTools){
+ if(!memOn('scratch'))return buildSummitIsleNow(t);
+ const made:Piece[]=[],was=Piece.made;Piece.made=made;
+ try{return buildSummitIsleNow(t);}finally{Piece.made=was;for(const p of made)p.release();made.length=0;}
+}
+function buildSummitIsleNow(t:SummitTools){
  const {box,cylinder,sign,town,obstacles,assets,surfaceAreas}=t,prop=t.prop??untaggedProp;
  SUMMIT_TREE_SITES.length=0;SUMMIT_ROCK_SITES.length=0;
  const lampSites:SummitLampSite[]=[];
