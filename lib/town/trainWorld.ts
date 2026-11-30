@@ -37,7 +37,7 @@ import {TUNNEL_LAMPS,LAMP_CORE,LAMP_POOL} from './tunnelWalk';
 import {stampById} from './islandStamps';
 import {groundingOn} from './grounding';
 import {softOn,SoftBoxGeometry} from '../graphics/softBox';
-import {comicOn} from '../graphics/comicLook';
+import {comicOn} from '../graphics/comicLook';import {comicTrim2,comicTiles,TILE_CELL,BORE_HIDE} from '../graphics/comicHeatTrim';
 import {buildRailComic} from './railComic';
 
 type Surface=Obstacle&{height:number};
@@ -552,7 +552,15 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){const B=wireRing(i0+j,lift(j));wireSeg(A,B,i0+j-1);A=B;
    if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}
  if(comic&&!lite&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
- const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();if(cat)tubeRoot.add(cat);// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
+ const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();
+ // Heat trim 2 (Nov 30 2026, comicHeatTrim.ts comicTiles; comic look): the wire was ONE mesh round the whole loop (~33k triangles drawn at
+ // every spot). As tiles (same attributes, same material) frustum culling drops the stretches off screen; the bounds take the comic
+ // shader's widening (up to 80 x WIRE_R). Deep in the Summit bore (boreDepth > BORE_HIDE.depth, the island chunks' rule, world.ts) the
+ // tiles further than BORE_HIDE.mouth m from both mouths are not drawn either: the bore's walls hide them.
+ const catTiles:T.Mesh[]=[],catFar:T.Mesh[]=[];let catDeep=false;const catBore=comicTrim2('bore');
+ if(cat&&comicTrim2('tiles')){for(const geo of comicTiles(cat.geometry,TILE_CELL.wire,WIRE_R*80+.2)){const m=cat.clone();m.geometry=geo;m.onBeforeRender=cat.onBeforeRender;catTiles.push(m);tubeRoot.add(m);
+   const b=geo.boundingSphere!;if(Math.hypot(b.center.x-W.x,b.center.z-W.z)-b.radius>BORE_HIDE.mouth&&Math.hypot(b.center.x-E.x,b.center.z-E.z)-b.radius>BORE_HIDE.mouth)catFar.push(m);}}
+ else if(cat)tubeRoot.add(cat);// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
  return {
   /** Added to the scene after the batching pass (its own mesh, never merged). */
   tubeRoot,
@@ -580,8 +588,9 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    const show=litTube?inside||Math.hypot(cam.x-W.x,cam.z-W.z)<TUBE_SHOW||Math.hypot(cam.x-E.x,cam.z-E.z)<TUBE_SHOW:inside;
    if(tubeIn){tubeIn.value=inside?1:0;// night: the baked interior dims (it is unlit), so the bore glows warm instead of glaring beige
     const nk=Math.min(1,Math.max(0,((1-WATER_UNIFORMS.uWaterNight.value.y)/.45-.35)/.65));if(tubeNight)tubeNight.value=nk;if(!CB)(tube.material as T.MeshBasicMaterial).color.setScalar(1-.45*nk);/* the comic bore's shader has its own night */}
-   if(show!==tube.visible)tube.visible=show;if(plug&&plug.visible===show)plug.visible=!show;},
-  dispose(){if(plug){plug.geometry.dispose();(plug.material as T.Material).dispose();}tube.geometry.dispose();(tube.material as T.Material).dispose();if(cat){cat.geometry.dispose();(cat.material as T.Material).dispose();}tubeRoot.removeFromParent();},
+   if(show!==tube.visible)tube.visible=show;if(plug&&plug.visible===show)plug.visible=!show;
+   if(catBore&&catFar.length){const deep=boreDepth>BORE_HIDE.depth;if(deep!==catDeep){catDeep=deep;for(const m of catFar)m.visible=!deep;}}},
+  dispose(){if(plug){plug.geometry.dispose();(plug.material as T.Material).dispose();}tube.geometry.dispose();(tube.material as T.Material).dispose();if(cat){for(const m of catTiles)m.geometry.dispose();cat.geometry.dispose();(cat.material as T.Material).dispose();}tubeRoot.removeFromParent();},
  };
  /** The catenary mesh (wire + thin arms) in vertex colours, with the near-camera fade (see the catenary section above). */
  function buildCatenary(){
