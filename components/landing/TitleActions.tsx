@@ -15,7 +15,7 @@ import {prefetchIslandWhenSettled,warmIsland,whenIdle} from '../root/islandPrelo
 import {watchReturningCard} from '@/lib/analytics/returningCard';
 import {takeDeath,firstThisSession,crashMarked,crashBuildReset} from '@/lib/playSession';
 import {countStability,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
-import {sendPendingCrash} from '@/lib/crashRecord';
+import {sendPendingCrash} from '@/lib/crashRecord';import LoadBeaconPanel from './LoadBeaconPanel';
 
 type Saves=typeof import('./saveCodeAdapter');
 /** What the title screen offers. A save code is REQUIRED to play (user decision, Oct 9 2026):
@@ -148,6 +148,7 @@ export default function TitleActions(){
    <button type="button" className={styles.start} data-title-fixing-arcade onClick={()=>{window.location.assign('/arcade');}}><span>Arcade</span><small>Play the mini games</small></button>
    <button type="button" className={styles.quiet} data-title-fixing-try onClick={()=>setFixing(false)}>Try the island anyway</button>
   </div>
+  <LoadBeaconPanel force/>
  </div>;
  return <div className={styles.actions} data-title-state={state} aria-live="polite">
   {/* Nov 14 2026 (retention, admin: Start appeared only after the save module had loaded, then waited 1 s for its entrance): 'boot'
@@ -221,5 +222,6 @@ export default function TitleActions(){
     </div>
    </div>
   </div>}
+ <LoadBeaconPanel/>
  </div>;
 }

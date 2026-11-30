@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
-import {installShadowKernel} from './shadowKernel';
+import {installShadowKernel} from './shadowKernel';import {beacon} from '../loadBeacon';
 import {isProductionHost} from '../dev/debugHooks';
 import {crashLevel} from '../playSession';
 /**
@@ -420,7 +420,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   else if(target.width!==w||target.height!==h)target.setSize(w,h);}
   if(aa==='ink'||post||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h,usePost);else pass(target!,scene,camera,cam,w,h,0);
  };
- function makeTarget(w:number,h:number,n:number){
+ function makeTarget(w:number,h:number,n:number){beacon('comic:targets');
   const t=new T.WebGLRenderTarget(w,h,{samples:n,depthBuffer:true,colorSpace:T.SRGBColorSpace});t.texture.internalFormat='RGBA8';
   (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);return t;}
  let targetNo:T.WebGLRenderTarget|null=null,postUsed=-1e9,postCompiled=aa==='none';

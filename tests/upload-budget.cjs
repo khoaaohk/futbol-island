@@ -5,7 +5,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three');
 const load=f=>{const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- new Function('exports','module','require',code)(m.exports,m,req);return m.exports;};
+ new Function('exports','module','require',code)(m.exports,m,s=>s==='../loadBeacon'?{beacon(){}}:req(s));return m.exports;};
 const U=load('lib/graphics/uploadBudget.ts');let n=0;const ok=(name,fn)=>{const r=fn();n++;console.log('ok   '+name);return r;};
 const MB=1048576;
 ok('plan: every item once, nearest first, slices within the budget (a bigger item alone)',()=>{

@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import {beacon} from '../loadBeacon';
 /**
  * Budgeted GPU upload before the island's first frame (Nov 30 2026, lane B item 4, audit/MEMLOAD-NOV30.md "mem_upload").
  *
@@ -86,7 +86,7 @@ export type UploadGate={pending():boolean;step():void;stats:{slices:number;done:
 /** `baseRender`: the renderer's own render, captured before any wrapper (the comic look, the view gate) replaced it. `camera`: the
  *  shader programs are compiled for it alongside the slices (null: no compile; the warm build compiled already). */
 export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Object3D,camera:T.Camera)=>void,scene:T.Scene,camera:T.Camera|null,from:{x:number;z:number},scope:UploadScope={textures:true,view:null},budget=UPLOAD_BUDGET_BYTES):UploadGate{
- const entries=collect(scene,from,scope),slices=planUploadSlices(entries,budget);
+ const entries=collect(scene,from,scope),slices=planUploadSlices(entries,budget);let upMB=0;
  const stats={slices:slices.length,done:0,bytes:entries.reduce((s,e)=>s+e.bytes,0),meshes:entries.length,textures:entries.reduce((s,e)=>s+e.textures.length,0),compileMs:0,ms:0};
  const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam=new T.OrthographicCamera();
@@ -112,7 +112,7 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
  return {stats,
   pending(){return !disposed&&(stats.done<slices.length||compiling>0&&performance.now()-lastSliceAt<UPLOAD_COMPILE_WAIT_MS);},
   step(){if(disposed)return;const t0=performance.now();
-   if(stats.done<slices.length){const slice=slices[stats.done++];upload(slice);compileSlice(slice.map(e=>e.mesh).filter(m=>m.name!=='static-shadow-batch'));lastSliceAt=performance.now();}
+   if(stats.done<slices.length){const slice=slices[stats.done++];upMB+=slice.reduce((s,e)=>s+e.bytes,0)/1048576;beacon(`up:${stats.done} ${upMB.toFixed(1)}MB`);upload(slice);compileSlice(slice.map(e=>e.mesh).filter(m=>m.name!=='static-shadow-batch'));lastSliceAt=performance.now();}
    stats.ms+=performance.now()-t0;},
   dispose(){disposed=true;target.dispose();(holder.overrideMaterial as T.Material).dispose();}};
 }

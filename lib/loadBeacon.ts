@@ -1,0 +1,40 @@
+/**
+ * Load-progress beacon (Nov 30 2026, diagnostic). iOS kills the page on a 4 GB iPhone while the island loads and we have no device
+ * logs, so every stage of the load writes ONE small JSON to localStorage (synchronous: it survives the kill). The last entry names
+ * the stage that was running when the page died; the title shows it (components/landing/LoadBeaconPanel.tsx).
+ *
+ * Record: {b: build id, t0: ms timestamp of the load start, steps: [[name, ms since t0], ...]} in call order. A record starts at the
+ * first START step of a page (the Play tap, the warm build, Town's mount, the return warm); steps before that in a page are ignored,
+ * so the title can still read the previous page's record. Recording stops after the 30 s alive mark. Never throws.
+ */
+export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=120,BEACON_HEAD=40,BEACON_NAME_MAX=24;
+export const BEACON_STARTS:readonly string[]=['play','warm:start','town:effect','return-warm:start'];
+export type BeaconRecord={b:string;t0:number;n:number;steps:[string,number][]};
+type Store={getItem(k:string):string|null;setItem(k:string,v:string):void};
+const BUILD=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
+let rec:BeaconRecord|null=null,done=false,aliveSet=false;
+function local():Store|null{try{return typeof localStorage!=='undefined'?localStorage:null;}catch{return null;}}
+/** Test hook: forget this page's record. */
+export function beaconResetForTest(){rec=null;done=false;aliveSet=false;}
+/** Records `step` (≤ 24 chars) at the start of a load stage. */
+export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUILD){
+ try{
+  if(done)return;const name=String(step).slice(0,BEACON_NAME_MAX);
+  if(!rec){if(!BEACON_STARTS.includes(name))return;rec={b:build,t0:now,n:0,steps:[]};}rec.n++;
+  rec.steps.push([name,Math.max(0,Math.round(now-rec.t0))]);
+  if(rec.steps.length>BEACON_CAP)rec.steps.splice(BEACON_HEAD,rec.steps.length-BEACON_CAP);// keep the start and the latest tail
+  if(name==='alive:30s')done=true;
+  s?.setItem(BEACON_KEY,JSON.stringify(rec));
+  if(name==='town:frame0-end'&&!aliveSet&&typeof setTimeout!=='undefined'){aliveSet=true;for(const n of [5,15,30])setTimeout(()=>beacon(`alive:${n}s`),n*1000);}
+ }catch{/* storage full / blocked: the beacon is best effort */}
+}
+/** The stored record (the previous page's when nothing has started in this one), or null. */
+export function readBeacon(s:Store|null=local()):BeaconRecord|null{
+ try{const v=s?.getItem(BEACON_KEY);if(!v)return null;const r=JSON.parse(v) as BeaconRecord;return r&&Array.isArray(r.steps)?r:null;}catch{return null;}
+}
+/** Plain text for the title panel / console: build, count, the last 12 steps with seconds. */
+export function beaconText(r:BeaconRecord|null):string{
+ if(!r)return 'load beacon: none';
+ const last=r.steps.slice(-12).map(([n,ms])=>`${(ms/1000).toFixed(2).padStart(7)}s ${n}`);
+ return [`load beacon ${r.b||'(no build id)'} · ${new Date(r.t0).toISOString().slice(5,19)} · ${r.n??r.steps.length} steps`,...last].join('\n');
+}

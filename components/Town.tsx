@@ -74,7 +74,7 @@ import {texturesReleasedAny} from '@/lib/graphics/releaseAfterUpload';
 const freedAny=()=>geometryFreedAny()||texturesReleasedAny();
 import {isChunk} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
-import {bootMark} from '@/lib/boot/perfMarks';
+import {bootMark} from '@/lib/boot/perfMarks';import {beacon} from '@/lib/loadBeacon';
 import {takeWarmIsland} from '@/lib/town/islandWarm';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';
@@ -543,6 +543,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const [district,setDistrict]=useState<District>('coast'),[sceneReady,setSceneReady]=useState(false),[failed,setFailed]=useState(false),[glLost,setGlLost]=useState(false);
   const [minimumLoadElapsed,setMinimumLoadElapsed]=useState(returningFromArcade);
   const loadingComplete=sceneReady&&minimumLoadElapsed;
+  useEffect(()=>{if(loadingComplete)beacon('game:interactive');},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
   const [ready,setReady]=useState(false);
   // Found-ball lessons survive a reload (Oct 26 2026, owner): the card on screen is saved (ball id + step, lib/town/coinQuest.ts
   // pendingLesson) and reopened at that step once the island is ready; Got it clears it.
@@ -663,8 +664,8 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     const devFam=currentDeviceFamily();
     markLoading();
     {const q0=graphicsQuality();writeRecord({v:1,s:0,ph:'loading',pl:'',ac:'',rd:'',lk:comicOn()?'comic':'classic',r:q0.pixelRatio,sh:q0.shadowSize,t:effectiveTier(),q:'start',ft:0,mp:0,np:0,g:0,tx:0,pr:0,mb:0,cl:0,b:[],bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height)),fm:devFam.family,os:devFam.os});}
-    const warm=takeWarmIsland();
-    try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}
+    beacon('town:take-warm');    const warm=takeWarmIsland();
+    try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}beacon('town:renderer');
     const baseRender=renderer.render;// three's own render, before the comic look / view gate wrap it (the budgeted upload draws with it: lib/graphics/uploadBudget.ts)
     let savedMuted=false;try{savedMuted=localStorage.getItem('fi2-sound-muted')==='true';}catch{}
     const savedVolume=(key:string,fallback:number)=>{try{const raw=localStorage.getItem(key),n=raw===null?fallback:Number(raw);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):fallback;}catch{return fallback;}};
@@ -790,7 +791,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       {name:'shop',bounds:shopBounds,z:KIT_SHOP.z,w:KIT_SHOP.w,d:KIT_SHOP.d,h:KIT_SHOP.h}
     ] as const).map(({name,bounds,z,w,d,h})=>{const center=bounds.getCenter(new T.Vector3()),root=new T.Group();root.name=name+'-selection';root.position.set(center.x,0,z);scene.add(root);const glow=createBuildingGlow(root,w,d,h,name);return{glow,dispose(){glow.dispose();root.removeFromParent();}};});
     disposers.add(()=>{buildingEffects.forEach(effect=>effect.dispose());});
-    world.islandShore.bake(renderer,scene);// island-wide shore field, once per world (lib/graphics/islandShore.ts)
+    beacon('shore:bake');world.islandShore.bake(renderer,scene);beacon('shore:baked');// island-wide shore field, once per world (lib/graphics/islandShore.ts)
     const fishing=createFishingWorld(scene,player.root,fishingSession,renderer);// fishing posts + market stand prompts (docs/fishing.md)
     disposers.add(()=>fishing.dispose());
     // Rosa's stall kick: the fishing world's "we buy" sign and fish crate (world-space meshes on the stall) wobble with it.
