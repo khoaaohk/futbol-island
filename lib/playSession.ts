@@ -36,6 +36,8 @@ export type PlayMark={v:1;at:number;left?:number;update?:1;ok?:1};
    left over; cleared once a session survives CRASH_CLEAR_MS). While CRASH_KEY is set: phones draw at 1.5 with 1024 shadows
    (quality.ts), the title does not warm the island before a tap (islandPreload.ts 'returning'), and no step-up. */
 export const STABLE_MS=60_000,CRASH_CLEAR_MS=120_000;
+/** sessionStorage: what the pre-paint boot found ('load' | 'step'), for one ks:die_* count (takeDeath). */
+export const DIED_KEY='fi2-died',ONCE_KEY='fi2-ks-once';
 export const LOAD_KEY='fi2-loading-v1',CRASH_KEY='fi2-crash-v1';
 const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
 /** Town, before the renderer / island are built: this page load is starting the heavy game. A fresh `ok`-less mark for this tab. */
@@ -63,10 +65,16 @@ export function stepUpPinned(now=Date.now(),l:Store|null=local(),build=BUILD):bo
  try{const p=JSON.parse(l?.getItem(PIN_KEY)??'null');if(!p||typeof p.at!=='number')return false;
   if(now-p.at>PIN_MAX_AGE_MS||(p.build||'')!==build){l?.removeItem(PIN_KEY);return false;}return true;}catch{return false;}
 }
+/** The death the boot found on this load (counted once: ks:die_load / ks:die_step), then forgotten. */
+export function takeDeath(s:Store|null=store()):'load'|'step'|null{try{const v=s?.getItem(DIED_KEY);if(!v)return null;s!.removeItem(DIED_KEY);return v==='load'||v==='step'?v:null;}catch{return null;}}
+/** True the first time `id` is asked in this tab session (each ks:q_* state counts at most once per session). */
+export function firstThisSession(id:string,s:Store|null=store()):boolean{
+ try{const l:string[]=JSON.parse(s?.getItem(ONCE_KEY)??'[]');if(!Array.isArray(l)||l.includes(id))return false;l.push(id);s?.setItem(ONCE_KEY,JSON.stringify(l.slice(-20)));return true;}catch{return false;}
+}
 /** Pre-paint (ES5): a STEPUP_KEY left over pins the device to 2.0 (not a crash); a LOAD_KEY left over means the last game load died before it was stable: mark the device. Runs on every page. */
-export const CRASH_BOOT=`try{var LS=localStorage,su=LS.getItem(${JSON.stringify(STEPUP_KEY)});if(su){LS.removeItem(${JSON.stringify(STEPUP_KEY)});LS.removeItem(${JSON.stringify(LOAD_KEY)});LS.setItem(${JSON.stringify(PIN_KEY)},su)}`
+export const CRASH_BOOT=`try{var LS=localStorage,su=LS.getItem(${JSON.stringify(STEPUP_KEY)});if(su){LS.removeItem(${JSON.stringify(STEPUP_KEY)});LS.removeItem(${JSON.stringify(LOAD_KEY)});LS.setItem(${JSON.stringify(PIN_KEY)},su);try{sessionStorage.setItem(${JSON.stringify(DIED_KEY)},'step')}catch(e){}}`
  +`var ld=LS.getItem(${JSON.stringify(LOAD_KEY)});if(ld){LS.removeItem(${JSON.stringify(LOAD_KEY)});`
- +`if(Date.now()-Number(ld)<${MARK_MAX_AGE_MS}){var c=Number(LS.getItem(${JSON.stringify(CRASH_KEY)}))||0;if(c>1e5)c=0;LS.setItem(${JSON.stringify(CRASH_KEY)},String(c+1))}}}catch(e){}`;
+ +`if(Date.now()-Number(ld)<${MARK_MAX_AGE_MS}){var c=Number(LS.getItem(${JSON.stringify(CRASH_KEY)}))||0;if(c>1e5)c=0;LS.setItem(${JSON.stringify(CRASH_KEY)},String(c+1));try{if(!su)sessionStorage.setItem(${JSON.stringify(DIED_KEY)},'load')}catch(e){}}}}catch(e){}`;
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const store=():Store|null=>{try{return typeof window==='undefined'?null:window.sessionStorage;}catch{return null;}};
 

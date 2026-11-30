@@ -65,8 +65,8 @@ import {sweepGoalFrame,type FrameHit} from '@/lib/town/goalCollisions';
 import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
-import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS} from '@/lib/playSession';
-import {countStability} from '@/lib/analytics/stabilityEvents';
+import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,crashLevel,stepUpPinned} from '@/lib/playSession';
+import {countStability,countStabilityOnce} from '@/lib/analytics/stabilityEvents';
 import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';
@@ -234,7 +234,7 @@ import {createMatchLink} from '@/lib/multiplayer/matchLink';import {setMatchFrie
 import {LiveJoinStack,LiveJoinActions,KnockoutLeave} from '@/components/LiveJoinHud';
 import {KNOCKOUT_EXIT} from '@/lib/games/rooftopKnockout';
 import { DEFAULT_PLAYER_NUMBER } from '@/lib/graphics/shirtNumbers';
-import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, blockStepUp } from '@/lib/graphics/quality';
+import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, blockStepUp, phoneRatioState } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
 import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
 import {ballGround,OUT_OF_PLAY_NOTE} from '@/lib/town/ballSea';
@@ -554,7 +554,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // The loading screen starts sliding away 1.55 s after loadingComplete (IslandLoading .exiting delay): start the arrival as it departs.
   useEffect(()=>{if(!loadingComplete||returningFromArcade)return;const timer=window.setTimeout(()=>arrivalRestartRef.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?80:tanHandoff()?0:1500);return()=>window.clearTimeout(timer);},[loadingComplete,returningFromArcade]);
   // This tab is in the game now: a reload or a later visit to `/` in this tab skips the title screen (lib/rootView.ts).
-  useEffect(()=>{rememberInGame();const k=takeResumeKind();if(k)countStability(k);},[]);
+  useEffect(()=>{rememberInGame();const k=takeResumeKind();if(k)countStability(k);const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');},[]);
   // The title screen's water-loader hand-off (<html data-island-handoff="tan">, components/landing/waterLaunch.ts): the loader is a plain tan
   // sheet with no artwork to show, so the 3 s minimum (there for the loader art) is skipped; the island appears once it is ready.
   useEffect(()=>{if(returningFromArcade)return;const timer=window.setTimeout(()=>setMinimumLoadElapsed(true),tanHandoff()?0:3000);return()=>window.clearTimeout(timer);},[returningFromArcade]);
@@ -2063,7 +2063,10 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Crash-loop guard (lib/playSession.ts): STABLE_MS of play lets a reload come straight back in; CRASH_CLEAR_MS clears the device's
     // crash mark; a hidden tab or a deliberate leave is not a load crash. Gentle start (quality.ts PHONE_GENTLE_START, off by default):
     // after STEP_UP_AFTER_MS of visible, cool play with no crash mark the ladder lifts to the screen's ratio.
-    const stableTimer=window.setTimeout(()=>{if(!disposed)markStable();},STABLE_MS),clearTimer=window.setTimeout(()=>{if(!disposed)clearCrashMark();},CRASH_CLEAR_MS);
+    // Safeguard counters (ks:q_*, once per session, phones in the comic look without `&res=`): the state the session settled in.
+    const countsQ=quality.phone&&comicOn()&&!forcedRenderRatio();
+    if(countsQ){const c=crashLevel();if(c>=2)countStabilityOnce('q_min',firstThisSession);else if(c)countStabilityOnce('q_low',firstThisSession);else if(stepUpPinned())countStabilityOnce('q_pin2',firstThisSession);}
+    const stableTimer=window.setTimeout(()=>{if(disposed)return;markStable();if(countsQ&&phoneRatioState().startsWith('start cap'))countStabilityOnce('q_2x',firstThisSession);},STABLE_MS),clearTimer=window.setTimeout(()=>{if(!disposed)clearCrashMark();},CRASH_CLEAR_MS);
     const onHiddenLoad=()=>{if(document.hidden){clearLoading();clearSteppingUp();}};document.addEventListener('visibilitychange',onHiddenLoad);
     // Step-up (option B, quality.ts COMIC_PHONE_CAP): after STEP_UP_AFTER_MS of visible tier-0 play, at a still, settled moment (no
     // hitch while moving), write the stepping-up mark, THEN lift the cap (the 3.0 targets are allocated on the next frame); clear the
@@ -2071,7 +2074,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let visiblePlayMs=0,lastStepCheck=performance.now(),safeTimer=0;
     const stepTimer=quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed()?window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
      if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}visiblePlayMs+=Math.min(dt,2000);
-     if(visiblePlayMs>=STEP_UP_AFTER_MS&&motionResolution.settled(t)&&stepUpAllowed()){clearInterval(stepTimer);markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(!disposed)clearSteppingUp();},STEPUP_SAFE_MS);}},1000):0;
+     if(visiblePlayMs>=STEP_UP_AFTER_MS&&motionResolution.settled(t)&&stepUpAllowed()){clearInterval(stepTimer);markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000):0;
     disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
     const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();clearSteppingUp();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);

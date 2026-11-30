@@ -17,3 +17,5 @@ export function stabilityDevice():StabilityDevice{
  }catch{return 'desktop';}
 }
 export const countStability=(e:StabilityEvent)=>count(`ks:${e}_${stabilityDevice()}`);
+/** At most once per tab session (the once-list lives in lib/playSession.ts firstThisSession). */
+export const countStabilityOnce=(e:StabilityEvent,first:(id:string)=>boolean)=>{if(first(e))countStability(e);};

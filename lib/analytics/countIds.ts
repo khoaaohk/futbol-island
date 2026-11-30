@@ -144,7 +144,12 @@ export const TUTORIAL_COUNT_EVENTS=[['open','Island Tutorial opened'],['finish',
  */
 export const STABILITY_DEVICES=['iphone','ipad','phone','tablet','desktop'] as const;
 export const STABILITY_EVENTS=[['reload','Page reloaded mid-game (back in)'],['update','Update reload mid-game (back in)'],['back','Swiped back to the game'],
- ['ctxlost','3D view lost (WebGL context)'],['ctxback','3D view came back by itself'],['ctxcard','3D view lost: "Back to the island" card shown']] as const;
+ ['ctxlost','3D view lost (WebGL context)'],['ctxback','3D view came back by itself'],['ctxcard','3D view lost: "Back to the island" card shown'],
+ // Nov 30 2026 (iPhone Safari crash safeguards, lib/playSession.ts / quality.ts): the state a phone session settled in, and deaths.
+ ['q_3x','Phone stepped up to the screen ratio and held 30 s'],['q_2x','Phone stayed at the 2.0 start cap'],['q_pin2','Phone pinned to 2.0 (died while stepping up)'],
+ ['q_low','Phone started at 1.5 (a load died before)'],['q_min','Phone started at the lowest step (two loads died)'],
+ ['die_load','Previous game load died before it was stable'],['die_step','Previous page died while stepping up to 3.0'],
+ ['lite_link','"Try the lighter look" link shown'],['lite_tap','"Try the lighter look" link used']] as const;
 export const STABILITY_COUNT_ROWS:readonly (readonly [string,string])[]=STABILITY_EVENTS.flatMap(([e,l])=>STABILITY_DEVICES.map(d=>[`${e}_${d}`,`${l}, ${d}`] as const));
 
 /** The four lures (lib/town/fishing/lures.ts LureId; tests/admin-analytics-fishing.cjs checks they agree). Repeated here so the
