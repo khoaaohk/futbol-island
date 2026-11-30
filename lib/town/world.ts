@@ -66,7 +66,7 @@ import {buildSoftHouse,roofDeckColour,roofSlab} from './softHouses';
 import * as T from 'three';import {memOn} from '../memSwitches';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {memOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
+import {memOn as geoMemOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
 import { propBox, puffGeo, puffLevel, softLow, softOn, softPatchGeometry, sillGeometry, SoftBoxGeometry, pebbleGeometry, puffBall, type SoftOpts } from '../graphics/softBox';
 import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
@@ -2250,7 +2250,7 @@ export function* buildTownSteps(scene: T.Scene) {
     {const rock=object.userData.swayRock as [number,number,number]|undefined;if(rock&&paint)markSway(geom,rock[0],rock[1],rock[2]);}// soft sweep: the café rowboat rocks with the island wind (0 draws)
     if(!view&&!geom.index)geom.setIndex(Array.from({length:geom.getAttribute('position').count},(_,i)=>i));
   };
-  const directMerge=memOn('direct');
+  const directMerge=geoMemOn('direct');
   const size=(b:Batch)=>b.geometries.length+b.pieces.length;
   /** World bounds of a piece's vertices (the same numbers as computeBoundingBox on its transformed clone). */
   const DIRECT_ATTRS=new Set(['position','normal','uv','color']);
@@ -2341,7 +2341,7 @@ export function* buildTownSteps(scene: T.Scene) {
   {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){const amp=WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
     const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces)if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g)markSway(g,y0,h,amp);else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}
   yield;
-  let merges=0;const packChunks=memOn('pack'),packUv=memOn('uv');
+  let merges=0;const packChunks=geoMemOn('pack'),packUv=geoMemOn('uv');
   for(const [key,batch] of batches){const {material,castShadow}=batch;
     // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
     // straight into its final arrays; any other batch is cloned and merged as before (same content either way).

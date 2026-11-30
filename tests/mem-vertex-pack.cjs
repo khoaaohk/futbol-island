@@ -48,6 +48,9 @@ assert.equal(P.attributeScale(a),1/32767);assert.equal(P.attributeScale(ca),1/65
 assert.equal(P.memOn('pack',''),false,'pack off by default');assert.equal(P.memOn('pack','?mem_pack=0'),false);assert.equal(P.memOn('pack','?x=1&mem_pack=1'),true);assert.equal(P.memOn('uv',''),true);assert.equal(P.memOn('uv','?mem_uv=0'),false);assert.equal(P.memOn('direct',''),true);assert.equal(P.memOn('direct','?mem_direct=0'),false);assert.equal(P.memOn('free2','?mem_free2=0'),false);
 // 7. world.ts wiring
 const w=fs.readFileSync(path.join(ROOT,'lib/town/world.ts'),'utf8');
-assert.match(w,/packChunks=memOn\('pack'\),packUv=memOn\('uv'\)/);assert.match(w,/const merged=direct\?mergeDirect\(batch\.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv\)/);assert.match(w,/dropUv=!fadeMaterials\.has\(material as T\.Material\)&&!samplesUv\(material as T\.Material\)/);
+// Combined branch (Nov 30): world.ts also imports memOn from lib/memSwitches.ts (lane B, every switch default ON). A second `memOn` import
+// made the merged file read `pack` through the lane B reader (ON), so vertexPack's reader is imported as geoMemOn and must stay the one used.
+assert.match(w,/import \{memOn as geoMemOn,[^}]*\} from '\.\.\/graphics\/vertexPack'/,'vertexPack memOn imported under its own name');assert.equal((w.match(/import \{memOn[,}]/g)||[]).length,1,'only one plain memOn import in world.ts');
+assert.match(w,/packChunks=geoMemOn\('pack'\),packUv=geoMemOn\('uv'\)/);assert.match(w,/const directMerge=geoMemOn\('direct'\)/);assert.match(w,/const merged=direct\?mergeDirect\(batch\.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv\)/);assert.match(w,/dropUv=!fadeMaterials\.has\(material as T\.Material\)&&!samplesUv\(material as T\.Material\)/);
 console.log('mem-vertex-pack: ok (normal err '+worstN.toExponential(2)+', colour err '+worstC.toExponential(2)+')');
 })().catch(e=>{console.error(e);process.exit(1);});
