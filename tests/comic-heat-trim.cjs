@@ -68,4 +68,12 @@ assert(/get boreDepth\(\)/.test(read('lib/town/trainWorld.ts')),'trainWorld.ts b
  assert(/if\(cat&&comicTrim2\('tiles'\)\)/.test(train)&&/const catBore=comicTrim2\('bore'\)/.test(train),'wire tiles / bore hide behind comicTrim2');
  assert(/m\.onBeforeRender=cat\.onBeforeRender/.test(train),'wire tiles keep the comic width hook');
  for(const f of [fields,world2,train])assert(!/comicTiles[^\n]*(setDrawRange|\.material\.visible\s*=)/.test(f),'tiling never touches draw ranges or material visibility');}
-console.log('comic-heat-trim: ok (tiles; '+hooks.length+' bean shadow hook(s) sync only; far-people cut and shadow cache wiring)');
+// 7. Bore ride (trim 2): deep in the bore the ridden train's cars are frustum-tested one by one, behind comicTrim2('bore') and the
+//    boreDepth port only; it skips riders (a `continue` before any write), never a shared geometry / material change. The cab-view wire
+//    keeps its pencil width only for an eye BELOW the line (dy > -0.6): the play camera's floor stays 1.
+{const pax=read('lib/town/trainPassengers.ts'),train=read('lib/town/trainWorld.ts');
+ assert(/const boreCull=trimBore&&ridingK>=0&&\(ports\.boreDepth\?\.\(\)\?\?-1\)>BORE_HIDE\.depth;/.test(pax)&&/trimBore=comicTrim2\('bore'\)/.test(pax),'passenger bore cull gated');
+ assert(/if\(boreCull&&k===ridingK\)\{carSph\.center\.set\([^}]*\);if\(!fr\.intersectsSphere\(carSph\)\)continue;\}/.test(pax),'per-car frustum skip only');
+ assert(!/boreCull[^\n]*(setDrawRange|\.visible\s*=)/.test(pax));
+ assert(/clamp\(cd\*1\.5\/\(projectionMatrix\[1\]\[1\]\*uCatH\*\$\{WIRE_R\.toFixed\(3\)\}\),dy>-\.6\?0\.:1\.,80\.\)/.test(train),'wire floor 1 from above, pencil width from below');}
+console.log('comic-heat-trim: ok (tiles, bore ride; '+hooks.length+' bean shadow hook(s) sync only; far-people cut and shadow cache wiring)');

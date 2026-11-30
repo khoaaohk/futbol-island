@@ -1563,7 +1563,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // the stop announcements ("Next stop … Did you know?").
     const stationLife=createStationLife(islandNpcs);// Island Line Phase 4: station islanders turn to an arriving train; boarders ride off and back
     // Gameplay 3: NPC passengers on the trains (lib/town/trainPassengers.ts: seeded by the timetable lap, one instanced draw, talkable while riding)
-    const trainPassengers=createTrainPassengers(scene,{away:id=>islandNpcs.isAway(id)});disposers.add(()=>trainPassengers.dispose());
+    const trainPassengers=createTrainPassengers(scene,{away:id=>islandNpcs.isAway(id),boreDepth:()=>world.train?.boreDepth??-1});disposers.add(()=>trainPassengers.dispose());
     /* train-talk (lib/town/trainPassengerTalk.ts): no labels; Talk when close / aimed, a tap on a passenger near your seat */const trainTalk=createTrainPassengerTalk(scene,trainPassengers,{hoverSound:()=>sound.sceneHover(false),states:()=>world.trainRun?.states,carMatrix:(k,c,out)=>world.trainRun?world.trainRun.carMatrixOf(k,c,out):out.identity(),open:npc=>openConversation(npc),blocked:()=>moveUiOpen.current||keepUpBusy.current||!trainTalkView(trainRide.view),viewOk:()=>trainTalkView(trainRide.view)/* shot 144: + the eye inside a car */});trainTalk.attach(renderer.domElement);disposers.add(()=>trainTalk.dispose());
     const kenjiFig=createKenjiFigure(scene);disposers.add(()=>kenjiFig.dispose());{const dbg=(window as unknown as {__fi2?:Record<string,unknown>}).__fi2;if(dbg)dbg.kenji=kenjiFig;}/* checks: Kenji's drawn rig (only where the debug hooks are on) *//* Conductor Kenji in the leading cab (lib/graphics/trainKenji.ts) */
     const trainRide=createTrainRide({run:()=>world.trainRun,

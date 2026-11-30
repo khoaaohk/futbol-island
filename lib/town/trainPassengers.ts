@@ -24,7 +24,8 @@
  * are re-uploaded only when a rider, pose or gaze changes. No allocation per frame.
  */
 import * as T from 'three';
-import {TRAIN_COUNT,TRAIN_CARS,TRAIN_STOPS,HEADWAY,LAP,DOOR_DELAY,DOOR_MOVE,type TrainState} from './trainSchedule';
+import {comicTrim2,BORE_HIDE} from '../graphics/comicHeatTrim';
+import {CAR_LENGTH,TRAIN_COUNT,TRAIN_CARS,TRAIN_STOPS,HEADWAY,LAP,DOOR_DELAY,DOOR_MOVE,type TrainState} from './trainSchedule';
 import {SEAT_TABLE,NPC_SEATS,SEATS_PER_CAR,RIDER_ROOT_X,CAR_FLOOR_Y} from './trainRunning';
 /** Near-camera fade (m): a passenger whose body column is this close to the camera is not drawn (hysteresis). AAA 2 (RIDE 3's
  *  open note: a strap hanger 0.8-1 m in front of the first-person eye filled the screen): wider than lib/town/trainRide.ts FADE_NEAR /
@@ -176,7 +177,7 @@ export type TalkSpot={cast:number;x:number;y:number;z:number;k:number;standing:b
 const PASSES=[2,1] as const;// near trains first, then the far ones
 
 type Run={states:readonly TrainState[];carMatrixOf(k:number,c:number,out:T.Matrix4):T.Matrix4;/** AAA 4: the platform top (world y) of the stop train k stands at, NaN running */platformTop?(k:number):number};
-type Ports={away:(id:string)=>boolean};
+type Ports={away:(id:string)=>boolean;/** Heat trim 2 (comic): how deep the camera is in the Summit bore (trainWorld boreDepth; -1 outside). */boreDepth?:()=>number};
 const MAX=TRAIN_COUNT*TRAIN_CARS*SLOTS_PER_CAR+TRAIN_COUNT*4;// everyone + a few walking off
 /** AAA 4 (Nov 25 2026, owner: "the way the characters move and interact in the train"): the walk on and off is a planted-foot walk
  *  (trainPassengerMesh walk cycle, its phase from the distance covered) at WALK_V m/s, eased in over WALK_ACC s, turning on the way
@@ -198,6 +199,7 @@ function pathSet(P:Path,...xz:number[]){P.n=xz.length/2;P.len=0;for(let i=0;i<xz
 function pathAt(P:Path,d:number,out:{x:number;z:number}){let r=Math.max(0,Math.min(P.len,d));for(let i=1;i<P.n;i++){const ax=P.p[i*2-2],az=P.p[i*2-1],bx=P.p[i*2],bz=P.p[i*2+1],l=Math.hypot(bx-ax,bz-az);
  if(r<=l||i===P.n-1){const u=l>1e-5?Math.min(1,r/l):1;out.x=ax+(bx-ax)*u;out.z=az+(bz-az)*u;return out;}r-=l;}out.x=P.p[0];out.z=P.p[1];return out;}
 export function createTrainPassengers(scene:T.Scene,ports:Ports){
+ const trimBore=comicTrim2('bore'),carSph=new T.Sphere(new T.Vector3(),CAR_LENGTH/2+2.6);// half a car + the door step-out
  let parts:PassengerMesh|null=null;
  const rosters:(Roster|null)[]=Array.from({length:TRAIN_COUNT},()=>null),segs=new Float64Array(TRAIN_COUNT).fill(NaN);
  const m=new T.Matrix4(),m2=new T.Matrix4(),mi=new T.Matrix4(),cm=new T.Matrix4(),q=new T.Quaternion(),qt=new T.Quaternion(),e3=new T.Euler(),p3=new T.Vector3(),s3=new T.Vector3(1,1,1),fr=new T.Frustum(),pm=new T.Matrix4(),sph=new T.Sphere();
@@ -243,6 +245,10 @@ export function createTrainPassengers(scene:T.Scene,ports:Ports){
    const cx=camera.matrixWorld.elements[12],cy=camera.matrixWorld.elements[13],cz=camera.matrixWorld.elements[14],cap=TIER_CAP[Math.max(0,Math.min(4,tier))];let n=0;
    // heat gate: the ridden train always; others only on screen and within DETAIL_RANGE (else nobody shows); full detail only for the
    // ridden train and trains within NEAR_RANGE (drawn first: the limbs / props draw the first nNear instances)
+   // Heat trim 2 (Nov 30 2026, comic look): deep in the Summit bore (BORE_HIDE.depth) the ridden train's cars are frustum-tested one by
+   // one (the train-wide test keeps every rider of the ridden train): a car wholly off screen draws no riders (~half the ride's ~136k
+   // passenger triangles from the seat view). Off screen only, so nothing visible changes; outside the bore talk spots are untouched.
+   const boreCull=trimBore&&ridingK>=0&&(ports.boreDepth?.()??-1)>BORE_HIDE.depth;
    for(let k=0;k<TRAIN_COUNT&&k<run.states.length;k++){
     run.carMatrixOf(k,0,cm);const e=cm.elements;run.carMatrixOf(k,1,m);const f=m.elements;sph.center.set((e[12]+f[12])/2,(e[13]+f[13])/2,(e[14]+f[14])/2);sph.radius=14;
     const d=sph.center.distanceTo(p3.set(cx,cy,cz));dist[k]=d;near[k]=k===ridingK||(d<=Math.min(SHOW_RANGE,DETAIL_RANGE)&&fr.intersectsSphere(sph))?(k===ridingK||d<NEAR_RANGE?2:1):0;
@@ -260,7 +266,7 @@ export function createTrainPassengers(scene:T.Scene,ports:Ports){
     let stadium=false;if(anim){p3.set(0,0,0).applyMatrix4(cm);stadium=Math.hypot(p3.x-STADIUM.x,p3.z-STADIUM.z)<CHEER_RANGE+STADIUM.bowlL/2;}
     // the platform drop at the doors (car floor → platform top), at a stop
     let drop=0;if(atStop&&run.platformTop){run.carMatrixOf(k,0,cm);const top=run.platformTop(k);if(Number.isFinite(top)){p3.set(HALF_W,CAR_FLOOR_Y,0).applyMatrix4(cm);drop=Math.max(-1.2,Math.min(0,top-p3.y));}}
-    for(let c=0;c<TRAIN_CARS;c++){run.carMatrixOf(k,c,cm);const ce=cm.elements,lat=reduced?0:Math.max(-.08,Math.min(.08,-ce[1]*1.2)),rev=c%2?-1:1,psx=pside*rev,lon=lonK*rev;let inCar=0;
+    for(let c=0;c<TRAIN_CARS;c++){run.carMatrixOf(k,c,cm);if(boreCull&&k===ridingK){carSph.center.set(cm.elements[12],cm.elements[13],cm.elements[14]);if(!fr.intersectsSphere(carSph))continue;}const ce=cm.elements,lat=reduced?0:Math.max(-.08,Math.min(.08,-ce[1]*1.2)),rev=c%2?-1:1,psx=pside*rev,lon=lonK*rev;let inCar=0;
      for(let p=0;p<SLOTS_PER_CAR;p++){const i=c*SLOTS_PER_CAR+p,gi=k*SLOT_COUNT+i,now_=r.slots[i],was=r.prev[i];
       // who shows in this slot: at a stop the old rider (walking off) and / or the new one (waiting, walking on, sitting down);
       // running, the rider (standing up before their stop if they get off there). mode: 0 resting, 1 leaving, 2 boarding
