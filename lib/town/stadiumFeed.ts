@@ -117,8 +117,8 @@ export function drawOverlay(c:Ctx2D,w:number,h:number,s:ScreenScore,colours:{hom
 //  - the TV picture only (feedlite): the render hides every unculled mesh (island-wide batches have no bounds, so they were all
 //    drawn into the feed) and every bounded mesh outside the bowl, except what is tagged `userData.feedKeep` (the live-match batch).
 //    The pitch, ball, players (far body: broadcastView.draw), goals and stands stay. The list is rescanned every LITE_SCAN_MS.
-//  - the comic look's passes: the feed renders into its own target, so comicLook's render hook takes the plain path (no composite,
-//    ink or smoother pass, no resize of the comic targets); tests/stadium-feed-cost.cjs keeps it that way.
+//  - the island look's post passes: the feed renders into its own target, so the look's render hook takes the plain path (no
+//    composite, ink or smoother pass, no resize of the look's screen-sized targets); tests/live-match-cost.cjs keeps it that way.
 // The goal replay is drawn by the field itself (goalReplay.ts through fieldRuntime), so the replay on the screen gets all of this too.
 const BOWL=new T.Box3(new T.Vector3(STADIUM.x-STADIUM.bowlW/2-4,STADIUM_BASE-6,STADIUM.z-STADIUM.bowlL/2-4),new T.Vector3(STADIUM.x+STADIUM.bowlW/2+4,STADIUM_BASE+48,STADIUM.z+STADIUM.bowlL/2+4));
 const LITE_SCAN_MS=4000;
