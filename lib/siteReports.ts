@@ -12,6 +12,7 @@
  * Pure helpers + a small store (Supabase RPC, or per-instance memory before the migration / without a database). Server only.
  */
 import {createHash} from 'crypto';
+import {CRASH_KINDS,crashKeyLabel,sanitizeRecord,type CrashKind} from './crashRecord';
 
 export type ReportKind='csp'|'err';
 export const MAX_REPORT_BYTES=16_384;
@@ -88,6 +89,10 @@ export function parseErrorReport(body:string,siteHost?:string):{key:string;label
  if(typeof body!=='string'||!body||body.length>2048)return null;
  let o:ErrInput;try{o=JSON.parse(body);}catch{return null;}
  if(!o||typeof o!=='object'||Array.isArray(o))return null;
+ // Nov 30 2026 crash flight recorder (lib/crashRecord.ts): {c:record,k:kind}, re-sanitized here; stored as an 'err' row whose key
+ // starts with "crash|" (same table, same admin list).
+ if('c' in o||'k' in o){const x=o as {c?:unknown;k?:unknown};if(Object.keys(o).some(k=>k!=='c'&&k!=='k')||!(CRASH_KINDS as readonly unknown[]).includes(x.k))return null;
+  const r=sanitizeRecord(x.c);return r?crashKeyLabel(r,x.k as CrashKind):null;}
  for(const k of Object.keys(o))if(!['m','f','l','r'].includes(k))return null;
  if(typeof o.m==='string'&&BENIGN_ERROR.test(o.m))return null;/* browser noise, not a bug (components/ErrorBeacon.tsx skips it too) */
  return errKey(scrubMessage(o.m),cleanFrame(o.f,o.l,siteHost),typeof o.r==='string'?o.r:'/');

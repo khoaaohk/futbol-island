@@ -1,6 +1,7 @@
 'use client';
 import {markUpdateReload} from '@/lib/playSession';// a new release's missing chunk: a player in the game comes straight back in (Nov 30 2026)
 import {useEffect,useState} from 'react';
+import {sendCrash,takeRecord} from '@/lib/crashRecord';
 import styles from './error.module.css';
 
 /**
@@ -18,7 +19,7 @@ const isChunkError=(e:unknown)=>!!e&&CHUNK.test(`${(e as Error).name??''} ${(e a
 
 export default function GameError({error,reset}:{error:Error&{digest?:string};reset:()=>void}){
  const [offline,setOffline]=useState(false);
- useEffect(()=>{console.error('island error screen',error);},[error]);
+ useEffect(()=>{console.error('island error screen',error);sendCrash(takeRecord(),'boundary');/* the game's last flight record (lib/crashRecord.ts), once */},[error]);
  useEffect(()=>{
   const sync=()=>setOffline(typeof navigator!=='undefined'&&navigator.onLine===false);sync();
   window.addEventListener('online',sync);window.addEventListener('offline',sync);
