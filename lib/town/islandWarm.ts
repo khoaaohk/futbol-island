@@ -77,7 +77,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   // mem_upload (Nov 30 2026, lib/graphics/uploadBudget.ts): the static island goes to the GPU in budgeted slices now, one per gate
   // (idle gap), nearest Town's first spawn (Town.tsx INITIAL_SPAWN) first, instead of in ONE task at Town's mount (the shore bake's
   // top-down render of every ground chunk: 165 MB) and the first frame. Taken mid-way: Town's own gate uploads the rest.
-  if(memOn('upload')){const gate=createUploadGate(renderer,renderer.render,scene!,null,{x:103,z:-20});bootMark('warm:upload-start');
+  if(memOn('upload')){const gate=createUploadGate(renderer,renderer.render,scene!,null,{x:103,z:-20},{textures:false,view:null});bootMark('warm:upload-start');
    while(gate.pending()){gate.step();slices++;yield;if((phase as Phase)!=='compiling'){gate.dispose();return false;}}
    gate.dispose();bootMark('warm:upload-end');}
  }

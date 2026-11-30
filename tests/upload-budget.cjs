@@ -38,7 +38,7 @@ ok('gate: draws each visible plain mesh + the shadow proxy once, nearest first, 
  const before=w.meshes.map(m=>[m.visible,m.frustumCulled,m.onBeforeRender]);
  const baseRender=function(holder,cam){assert.equal(this,r);assert.ok(holder.isScene&&holder.overrideMaterial);assert.equal(r.shadowMap.enabled,false,'no shadow pass');assert.ok(r.getRenderTarget(),'into the 1x1 target');
   for(const o of holder.children){assert.equal(o.visible,true);assert.equal(o.frustumCulled,false);assert.notEqual(o.parent,holder,'never re-parented');log.drawn.push(o);}};
- const g=U.createUploadGate(r,baseRender,w.scene,new T.PerspectiveCamera(),{x:300,z:0},80000);
+ const g=U.createUploadGate(r,baseRender,w.scene,new T.PerspectiveCamera(),{x:300,z:0},{textures:true,view:null},80000);
  assert.ok(g.stats.slices>1,'several slices');assert.equal(g.pending(),true);
  let guard=0;while(g.stats.done<g.stats.slices&&guard++<500)g.step();
  const want=new Set([...w.meshes,w.proxy]);assert.equal(log.drawn.length,want.size);for(const o of log.drawn)assert.ok(want.has(o),'only visible plain meshes + proxy');
@@ -57,6 +57,13 @@ ok('gate: a compile that never ends holds the first frame at most UPLOAD_COMPILE
 ok('a static shadow proxy beyond PROXY_RADIUS of the spawn is left for the sun box to reach',()=>{
  const w=world();w.proxy.position.set(U.PROXY_RADIUS+50,0,0);w.proxy.updateMatrixWorld();const drawn=[];
  const g=U.createUploadGate(fakeRenderer({}),h=>drawn.push(...h.children),w.scene,null,{x:0,z:0});while(g.pending())g.step();assert.ok(!drawn.includes(w.proxy));});
+ok('view scope: near the spawn or in the widened spawn view only; the warm scope uploads no textures',()=>{
+ const cam=new T.PerspectiveCamera(40,1,1,500);cam.position.set(0,20,30);cam.lookAt(0,0,0);cam.updateMatrixWorld();const f=U.spawnFrustum(cam);
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,U.VIEW_NEAR-1),0),true,'near, behind');
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,-300),5),true,'ahead, far');
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,300),5),false,'behind, far');
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,-700),5),false,'beyond the far plane');
+ const w=world(),log={tex:[]},r=fakeRenderer(log);const g=U.createUploadGate(r,()=>{},w.scene,null,{x:0,z:0},{textures:false,view:null});while(g.pending())g.step();assert.equal(log.tex.length,0);});
 ok('a second gate skips what the first uploaded (the warm build, then Town)',()=>{
  const w=world(),r=fakeRenderer({drawn:[],tex:[],flush:0});const g1=U.createUploadGate(r,()=>{},w.scene,null,{x:0,z:0});while(g1.pending())g1.step();
  assert.equal(g1.pending(),false,'no camera: no compile wait');
