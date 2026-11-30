@@ -66,7 +66,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  assert.match(src,/if\(!comicOn\(\)\)return false;/);assert.match(src,/get\('stadium'\)!=='0'/);
  assert.match(world,/const comicBowl=stadiumComicOn\(\)\?dressStadiumBowl\(\):null;/);assert.match(world,/if\(comicBowl\)\{strips\+=ROWS\*spans\.length\*3;return;\}/);assert.match(world,/if\(comicBowl\)for\(const q of comicRoofTruss\(s\)\)piece\(/,'trusses are part of the roof mesh (they fade with it)');
  assert.equal((world.match(/comicBowl/g)||[]).length,7,'three switch points in the build');
- assert.equal((crowd.match(/new T\.InstancedMesh\(/g)||[]).length,1,'one crowd draw');assert.match(crowd,/const comic=stadiumComicOn\(\);fans=crowdSeats\(comic\);/);assert.match(crowd,/mesh\.castShadow=mesh\.receiveShadow=false/);
+ assert.equal((crowd.match(/new T\.InstancedMesh\(/g)||[]).length,1,'one crowd draw');assert.match(crowd,/const comicSeats=stadiumComicOn\(\);fans=crowdSeats\(comicSeats\);/);assert.match(crowd,/im\.castShadow=im\.receiveShadow=false/);
  for(const f of ['lib/town/stadiumScreen.ts','lib/graphics/stadiumMedia.ts','lib/town/stadiumFeed.ts','lib/town/stadiumSeats.ts'])assert.ok(!/comic/i.test(read(f)),f+': not touched by the look');
  console.log(`seats ${d.seats.triangles} triangles, dressing ${d.dress.triangles} triangles; placed ${Object.entries(d.placed).map(([k,v])=>k+' '+v).join(', ')}`);
  console.log(`island: ${on.meshes} meshes both ways, triangles ${off.tris} -> ${on.tris} (${bowl.delta>=0?'+':''}${bowl.delta})`);console.log('comic-stadium ok');
