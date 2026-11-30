@@ -29,7 +29,7 @@ function load(name){
 const marks=[];
 const lb=load('lib/loadBeacon.ts'),orig=lb.beacon;lb.beacon=(step,...rest)=>{if(memTable){global.gc&&global.gc();const m=process.memoryUsage();marks.push([step,Date.now()-t0,m.heapUsed,m.arrayBuffers]);}return orig(step,...rest);};
 // typed-array allocation count (three's BufferAttribute is constructed from typed arrays made in this realm or three's)
-const scene=new T.Scene();const world=load('lib/town/world.ts');const tb=Date.now();world.buildTown(scene);const buildMs=Date.now()-tb;
+let W;const scene=new T.Scene();const world=load('lib/town/world.ts');const tb=Date.now();W=world.buildTown(scene);const buildMs=Date.now()-tb;
 const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});
 chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
 const missing=[];const seen=new Set(chunks.map(c=>c.userData.mergeIndex));const maxI=Math.max(...seen);for(let i=0;i<=maxI;i++)if(!seen.has(i))missing.push(i);
@@ -61,7 +61,9 @@ const binData=binBufs.map(b=>Buffer.concat(b));
 const hash=crypto.createHash('sha1');for(const b of binData)hash.update(b);const bakeId=look+'-'+hash.digest('hex').slice(0,10);
 const dir=path.join(base,'public/island',bakeId);fs.rmSync(dir,{recursive:true,force:true});fs.renameSync(bakeDirTmp,dir);
 binData.forEach((b,k)=>fs.writeFileSync(path.join(dir,`g${k}.bin`),b));
-const manifest={v:1,bakeId,look,spawn:SPAWN,made:new Date().toISOString(),chunks:outChunks,bins:binData.map((b,k)=>({file:`g${k}.bin`,bytes:b.length,chunks:bins[k].length})),missing};
+const plain=(v,at)=>{if(v===null||typeof v!=='object')return;const p=Object.getPrototypeOf(v);const cn=p&&p.constructor&&p.constructor.name;if(p!==null&&cn!=='Object'&&cn!=='Array')throw new Error('not plain data at '+at+': '+(p.constructor&&p.constructor.name));for(const k in v)plain(v[k],at+'.'+k);};
+const data={roofObstacles:W.roofObstacles,canopies:W.canopies};for(const k in data)plain(data[k],k);
+const manifest={data,v:1,bakeId,look,spawn:SPAWN,made:new Date().toISOString(),chunks:outChunks,bins:binData.map((b,k)=>({file:`g${k}.bin`,bytes:b.length,chunks:bins[k].length})),missing};
 fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
 fs.writeFileSync(path.join(base,'public/island/current.json'),JSON.stringify({[look]:bakeId}));
 let gz=0,br=0;for(const b of binData){gz+=zlib.gzipSync(b,{level:6}).length;br+=zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9}}).length;}

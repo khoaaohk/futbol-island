@@ -37,7 +37,7 @@ import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
 import {STADIUM} from './westParkLayout';
-import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,startPrebuiltFetch,prebuiltWaiting,prebuiltGeometry,prebuiltDone} from './prebuiltIsland';
+import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,startPrebuiltFetch,prebuiltWaiting,prebuiltGeometry,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltData} from './prebuiltIsland';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
 import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
@@ -135,6 +135,20 @@ export function* buildTownSteps(scene: T.Scene) {
   beacon('w:begin');
   const umbrellaReaction=createUmbrellaReaction();
   const town = new T.Group(); scene.add(town);
+  // Prebuilt WORLD IMAGE MODE (Nov 30 2026 spike, ?prebuilt=1, PREBUILT-ISLAND-PLAN.md section 5): once the bake's manifest is here, the
+  // geometry of every piece the batching pass will merge is freed at each step boundary (bounds kept, Object3D shell kept); the chunk
+  // merge then takes the baked chunks (prebuiltIsland.ts). Only in a sliced build (the warm build): a one-go build never frees.
+  if(prebuiltOn()&&!oneGo){startPrebuiltManifest();while(prebuiltManifestWaiting())yield;}
+  const image=prebuiltOn()&&!oneGo&&prebuiltManifestReady();let imgTotal=0;
+  const imgSize=new T.Vector3(),IMG_KEEP=new Set(['coral-cay-foundation','coral-cay-sand','coral-cay-lawn']);
+  const imgFree=(step:string,late=false)=>{if(!image)return;const verdict=new Map<T.BufferGeometry,boolean>();
+    const kit=new Set<T.BufferGeometry>(cylShared?cylShared.values():[]),drape=new Set<T.Object3D>();// elev-drape reads (and re-cuts) these: freed after it (seatProps: anchored groups; drapePieces: flat or thin pieces)
+    for(const p of elevBuild.pieces as {mesh:T.Mesh;anchored:boolean;group?:number}[]){if(p.anchored){if(p.group)drape.add(p.mesh);continue;}const g=p.mesh.geometry;if(!g.boundingBox)g.computeBoundingBox();g.boundingBox!.getSize(imgSize);if(imgSize.y<=.3&&Math.max(imgSize.x,imgSize.z)>=2.5||imgSize.y<=.05)drape.add(p.mesh);}
+    town.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh||!m.geometry)return;const g=m.geometry,u=m.userData;
+      const ok=!(m as unknown as T.InstancedMesh).isInstancedMesh&&!u.umbrellaAnimated&&!u.ownDraw&&m.parent?.name!=='southeast-ferry'&&!Array.isArray(m.material)&&!u.cloth&&!u.clothAt&&!u.propTag&&!u.depthColors&&!IMG_KEEP.has(m.name)&&!kit.has(g)&&!drape.has(m)&&(late||!u.pathSlab);
+      verdict.set(g,(verdict.get(g)??true)&&ok);});
+    let bytes=0;for(const [g,ok] of verdict){if(!ok||g.userData.imgFreed)continue;bytes+=freeGeometryArrays(g);}
+    imgTotal+=bytes;beacon(`img:free ${step} ${(bytes/1048576).toFixed(0)}`);};
   // Kick reactions (lib/graphics/propReactions.ts): meshes built inside prop(kind,…) carry a tag through the batching
   // pass below, which records where each prop's vertices land in the merged chunk buffers. Build-time only.
   type PropTag={kind:PropReactionKind};let propTag:PropTag|null=null;
@@ -629,7 +643,7 @@ export function* buildTownSteps(scene: T.Scene) {
   street(264,-235,98);street(336,-235,98);street(300,-284,72,false);street(300,-186,72,false);
   path(300,-193.5,3,13);
   yield;
-  beacon('w:cafe-school');
+  imgFree('cafe-school');beacon('w:cafe-school');
   for(const x of [272,328])for(const z of [-270,-250,-229,-207])tree(x,z);
   for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){planter(x,z);bench(x+3,z);}
   districtSign('CLUB GROUNDS',316,-192);
@@ -1205,7 +1219,7 @@ export function* buildTownSteps(scene: T.Scene) {
   tintGroundMesh(box(48,.12,6,'#eddfbb',88,0,-49),'path');
   box(48,.15,.22,'#d2bc94',88,.025,-46);
   yield;
-  beacon('w:streets-coast');
+  imgFree('streets-coast');beacon('w:streets-coast');
   for(let x=64;x<=112;x+=2)box(.025,.008,5.7,'#d2bc94',x,.065,-49);
   for(const z of [-50,-48])box(48,.008,.025,'#d2bc94',88,.065,z);
   for(const x of [67,75,94,111]){
@@ -1597,7 +1611,7 @@ export function* buildTownSteps(scene: T.Scene) {
   box(27.5,.08,17.5,'#bfae87',gh.x,.04,gh.z);
   box(3.8,.012,18,'#eddfbb',gh.x,.086,gh.z);
   yield;
-  beacon('w:greenhouse');
+  imgFree('greenhouse');beacon('w:greenhouse');
   const greenhouseGlass=new T.MeshStandardMaterial({color:'#a6d0bd',roughness:.28,metalness:.04,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide});
   greenhouseGlass.forceSinglePass=true;materials.push(greenhouseGlass);
   function greenhousePane(points:[number,number,number][]){
@@ -1680,7 +1694,7 @@ export function* buildTownSteps(scene: T.Scene) {
   path(202,19,3.8,24);destinations.push({name:'Community Greenhouse',x:202,z:29.3});
 
   yield;
-  beacon('w:market');
+  imgFree('market');beacon('w:market');
   // Soft sweep 2: every market stall (not only Rosa's tagged one) takes the stall's rounding (counters, crates, fascia, posts).
   destinations.push(softly(softOn()?SOFT_KINDS.stall??null:null,()=>buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildings,roads,prop})));
 
@@ -1690,7 +1704,7 @@ export function* buildTownSteps(scene: T.Scene) {
   // Coral Cay, its causeway and the two sandbar stops (lib/town/coralCayWorld.ts). Built before the batching pass below,
   // so it shares the same 50 m spatial paint batches; its lamps join the night pools after the lamp placement pass.
   yield;
-  beacon('w:coral-cay');
+  imgFree('coral-cay');beacon('w:coral-cay');
   CAY_ARCH_LANTERNS.length=0;STATION_LANTERNS.length=0;// filled by the builds below (polish Nov 27: lantern night glows)
   const coralCay=buildCoralCay({box,cylinder,put,line,sign,palm,house,table,planter,path,districtSign,obstacles,buildings,assets,surfaceAreas,prop});comicWallsOf('CORAL CAY KONBINI');for(const n of [1,2,3,5])comicSmallOf('CAY HOME '+n);
   // Café by the Sea + butterfly garden on the cay's east point (seasideCafeWorld.ts, Nov 24 2026): batched; one signs-atlas draw.
@@ -1703,7 +1717,7 @@ export function* buildTownSteps(scene: T.Scene) {
   const cput:typeof put=(...a)=>{const m=put(...a);m.userData.comicDress=true;return m;};
   if(comicOn()&&comicDevFlag('beach')!=='0')try{town.userData.comicBeaches=dressBeachesComic({put:cput,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic beach dressing failed to build',error);}
   // Comic look: the town square dressed by data (comicPlazaDress.ts: fountain, kiosk, lamps, bunting, kick wall...). Its own benches, tables and planters stay.
-  beacon('w:comic-facades');if(comicOn())try{town.userData.comicFacades=finishComicFacades({put:cput,lit,town,textures,materials,nightSigns});}catch(error){console.error('Comic facade signs failed to build',error);}
+  imgFree('comic-facades');beacon('w:comic-facades');if(comicOn())try{town.userData.comicFacades=finishComicFacades({put:cput,lit,town,textures,materials,nightSigns});}catch(error){console.error('Comic facade signs failed to build',error);}
   // Street bunting by data (comicStreetBunting.ts, comic look only): more lines up Stadium Road, every flag in the cloth wind.
   if(comicOn()&&comicDevFlag('bunting')!=='0')try{town.userData.comicStreetBunting=dressStreetBunting({put:cput});}catch(error){console.error('Comic street bunting failed to build',error);}
   if(comicOn())try{town.userData.comicPlazas=dressPlazasComic({put:cput,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic plaza dressing failed to build',error);}
@@ -1738,10 +1752,10 @@ export function* buildTownSteps(scene: T.Scene) {
   // Summit Isle (lib/town/summitIsleWorld.ts, Oct 12 2026): its terrain, sandbar and Summit 5s join the same batches.
   // Guarded: a failure here must never stop the island loading (the island's land and flight rules still apply without it).
   let summitIsle:ReturnType<typeof buildSummitIsle>={lampSites:[],materials:[]};
-  beacon('w:summit-isle');try{summitIsle=buildSummitIsle({box,cylinder,sign,town,obstacles,assets,surfaceAreas,prop});}catch(error){console.error('Summit Isle scenery failed to build',error);}
+  imgFree('summit-isle');beacon('w:summit-isle');try{summitIsle=buildSummitIsle({box,cylinder,sign,town,obstacles,assets,surfaceAreas,prop});}catch(error){console.error('Summit Isle scenery failed to build',error);}
   materials.push(...summitIsle.materials);
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
-  beacon('w:summit-acts');
+  imgFree('summit-acts');beacon('w:summit-acts');
   // Summit Isle activities (summitActivitiesWorld.ts): the Summit Kick post (and the Ball Cannon), static and batched.
   try{/* arena inflatables (Nov 27 2026): the kick crate, cannon seat, crate and launchers come out puffed (visual only) */softly(softOn()?{r:.3}:null,()=>buildSummitActivityProps({box,cylinder,put,sign,obstacles}));}catch(error){console.error('Summit Isle activity props failed to build',error);}
   // The zipline (ziplineWorld.ts): the launch platform, the cable, the hostel roof deck and its outside stair (static, batched).
@@ -1750,10 +1764,10 @@ export function* buildTownSteps(scene: T.Scene) {
   let train:ReturnType<typeof buildTrainWorld>|null=null;
   // A/B switch for heat measurements (localStorage 'fi-no-train' = '1': the island without the line; never set by the game).
   const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();
-  beacon('w:train-rail');if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(canvas)=>{const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);
+  imgFree('train-rail');beacon('w:train-rail');if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(canvas)=>{const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);
     const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}});}catch(error){console.error('Island Line failed to build',error);}
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
-  beacon('w:easel-etc');
+  imgFree('easel-etc');beacon('w:easel-etc');
   // Summit Isle painting easel (lib/town/paintEaselWorld.ts, Oct 14 2026): easel, stool and paint table, static and batched.
   try{buildPaintEasel({box,cylinder,put,obstacles});}catch(error){console.error('Summit Isle painting easel failed to build',error);}
   // Gashapon capsule machines (lib/town/gashaponWorld.ts, Nov 8 2026): 12 island machines, solid pieces in the paint batches,
@@ -1763,7 +1777,7 @@ export function* buildTownSteps(scene: T.Scene) {
   // Canonical centre lines remove offsets and duplicated dash phases. Touching
   // collinear sections become one street before any road surface is generated.
   yield;
-  beacon('w:roads');
+  imgFree('roads');beacon('w:roads');
   const aligned=new Map<string,typeof roads>();
   for(const r of roads){const key=(r.vertical?'x:':'z:')+(r.vertical?r.x:r.z);const group=aligned.get(key)||[];group.push(r);aligned.set(key,group);}
   const canonical:typeof roads=[];
@@ -2047,14 +2061,14 @@ export function* buildTownSteps(scene: T.Scene) {
   // Elevation: placement ends here. Drape the flat layers over each region's terrain; roofs stand on the raised ground (rooftop landing).
   // Props built as their own Group (a palm: pieces `put` into the group) stand at the group's spot: lifted here, once. A Group left at
   // the origin holds pieces at world coordinates: each is lifted at its own spot. `userData.ownHeight` opts a Group out.
-  beacon('w:elev-drape');// Rigid props on a grade stand level with their foot carried down to the ground (elevationDrape.ts seatProps; pre-push Nov 26 2026).
+  imgFree('elev-drape');beacon('w:elev-drape');// Rigid props on a grade stand level with their foot carried down to the ground (elevationDrape.ts seatProps; pre-push Nov 26 2026).
   if(elevBuild.active)elevBuild.seated=seatProps();
   if(elevBuild.active){elevBuild.stats={...drapePieces(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn']),westWall:westWalls.triangles,westLawn:westLawnTriangles};for(const b of buildings)b.height+=regionLift(b.x,b.z);
    const stand=(o:T.Object3D)=>{const g=regionLift(o.position.x,o.position.z);if(g)o.position.y+=g;};
    for(const o of town.children)if(o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train){if(o.position.x===0&&o.position.y===0&&o.position.z===0)o.children.forEach(stand);else stand(o);}}
   elevBuild.active=false;elevBuild.anchor=null;elevBuild.pieces.length=0;
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
-  beacon('w:town-depth');
+  imgFree('town-depth');beacon('w:town-depth');
   // Town kerb depth (?depth=1): (1) whatever stands ON the sunk carriageway goes down with it (dashes, zebra stripes, a manhole, a
   // cone): one height per prop / group, only things that touch the ground; (2) the kerbs, contact shade and small ground objects
   // join each 50 m chunk's plain-paint batch as one vertex-coloured piece (userData.depthColors, read by the batching pass below).
@@ -2154,8 +2168,10 @@ export function* buildTownSteps(scene: T.Scene) {
   // Landable canopies over open ground (canopySurfaces.ts, Oct 14 2026): measured in this same pass, made after it.
   const canopyCollector=createCanopyCollector(buildings);
   yield;
-  beacon('w:canopies');
-  town.traverse(object=>{
+  imgFree('canopies',true);beacon('w:canopies');
+  // Image mode: the roof obstacles and landable canopies come from the bake (this traverse reads every mesh's freed geometry).
+  const bakedData=image?prebuiltData():null;if(bakedData){roofObstacles.length=0;roofObstacles.push(...(bakedData.roofObstacles as typeof roofObstacles));}
+  if(!bakedData)town.traverse(object=>{
     // userData.noLanding = strips [dx, dz, w, d, floor, top] (comic dressing whose top is not a floor: a tree crown, an arch's truss): a no-landing strip, so a parachute or jetpack landing is moved beside it instead of falling through what it shows. Narrow (< 0.9 m one way): never a landing surface itself.
     if(object instanceof T.Mesh&&object.userData.noLanding)for(const n of object.userData.noLanding as number[][])roofObstacles.push({x:object.position.x+n[0],z:object.position.z+n[1],w:n[2],d:n[3],floor:object.position.y+n[4],top:object.position.y+n[5],noLanding:true});
     if(!(object instanceof T.Mesh)||object.userData.skipRoofObstacle)return;
@@ -2168,9 +2184,9 @@ export function* buildTownSteps(scene: T.Scene) {
     const roof=buildings.find(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2&&roofBounds.min.y>=b.height-.3&&roofBounds.max.y>b.height+.4);
     if(roof)roofObstacles.push({x,z,w,d,floor:roof.height,top:roofBounds.max.y,noLanding:x>=191&&x<=209&&z>=127&&z<=166});
   });
-  const canopies=canopyCollector.finish();canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
+  const canopies=bakedData?bakedData.canopies as ReturnType<typeof canopyCollector.finish>:canopyCollector.finish();if(!bakedData)canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
-  beacon('w:batch-prep');startPrebuiltFetch();
+  imgFree('batch-prep',true);beacon('w:batch-prep');startPrebuiltFetch();
   type Piece={object:T.Mesh;matrix:T.Matrix4;paint?:T.MeshStandardMaterial;fade?:T.Material;material:T.Material;stadiumPiece:boolean;px:number;pz:number;wind?:[number,number,number];/** finished at collection (cloth) */geom?:T.BufferGeometry};
   type Batch={material:T.Material;castShadow:boolean;geometries:T.BufferGeometry[];pieces:Piece[];mesh?:T.Mesh;starts?:number[];kinds:string[];depthPiece?:number;/** lampPost.ts far / near lamp pieces: 1 far, 2 near, 0 neither */lod?:number[];lamps?:number[]};
   // Where each tagged prop's pieces go: batch + index in that batch (→ vertex start once merged) + world bounds.
