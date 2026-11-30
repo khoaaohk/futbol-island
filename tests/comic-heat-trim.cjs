@@ -46,4 +46,34 @@ assert(/get boreDepth\(\)/.test(read('lib/town/trainWorld.ts')),'trainWorld.ts b
  assert(!/setDrawRange|\.material\.visible\s*=/.test(cache),'the cache must not touch shared geometry / material state');
  assert(/finally\{restoreMesh\.visible=false;for\(const o of muted\)o\.castShadow=true;/.test(cache),'cache hides its restore quad and restores castShadow in finally');
  assert(/viewGated=true/.test(read('lib/graphics/viewGate.ts')),'viewGate must tag the statics it hides (the cache draws them into a rebuild)');}
-console.log('comic-heat-trim: ok ('+hooks.length+' bean shadow hook(s) sync only; far-people cut and shadow cache wiring)');
+// 6. Heat trim 2 (HEAT-TRIM-2-NOV30.md): island-wide meshes as tiles. The tiles SHARE the source's attributes (never copied, never
+//    written), each triangle lands in exactly one tile, the source geometry (index, draw range, attributes) is untouched, and each
+//    tile's bounds hold its vertices (plus the pad for a shader that widens them). Wiring: comic only, behind comicTrim2.
+{const vm=require('vm'),ts=require('typescript'),T=require('three');
+ const src=ts.transpileModule(read('lib/graphics/comicHeatTrim.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const m={exports:{}};vm.runInNewContext(src,{exports:m.exports,module:m,URLSearchParams,require:id=>id==='three'?T:id==='./comicLook'?{comicOn:()=>false,comicDevFlag:()=>null,urlSearch:()=>''}:require(id)});
+ assert.equal(m.exports.comicTrim2('tiles'),false,'trim 2 is off without the look');
+ for(const indexed of [true,false]){const g0=new T.PlaneGeometry(400,300,40,30);g0.rotateX(-Math.PI/2);const g=indexed?g0:g0.toNonIndexed();
+  const before={pos:g.getAttribute('position'),arr:g.getAttribute('position').array.slice(),index:g.getIndex()?g.getIndex().array.slice():null,range:{...g.drawRange}};
+  const tiles=m.exports.comicTiles(g,120,1.5),tris=new Map();
+  assert(tiles.length>=6,'tiles: '+tiles.length);
+  for(const t of tiles){assert.equal(t.getAttribute('position'),before.pos,'attributes shared, not copied');const ix=t.getIndex().array,p=before.pos,v=new T.Vector3();
+   for(let i=0;i<ix.length;i+=3){const k=[ix[i],ix[i+1],ix[i+2]].join(',');tris.set(k,(tris.get(k)||0)+1);}
+   for(const i of ix){v.fromBufferAttribute(p,i);assert(t.boundingSphere.distanceToPoint(v)<=-1.5+1e-6,'bounds hold the vertices with the pad');}}
+  const total=(indexed?before.index.length:before.pos.count)/3;assert.equal([...tris.values()].reduce((a,b)=>a+b,0),total,'every triangle in exactly one tile');assert(![...tris.values()].some(c=>c!==1));
+  assert.deepEqual(g.getAttribute('position').array,before.arr,'source positions untouched');assert.deepEqual(g.getIndex()?g.getIndex().array:null,before.index);assert.deepEqual({...g.drawRange},before.range);}
+ const fields=read('lib/town/fields.ts'),world2=read('lib/town/world.ts'),train=read('lib/town/trainWorld.ts');
+ assert(/if\(comicTrim2\('tiles'\)\)\{lawn=new T\.Group\(\)/.test(fields),'lawn tiles behind comicTrim2');
+ assert(/if\(comicTrim2\('tiles'\)\)\{for\(const geo of comicTiles\(g\.decal\.geometry/.test(world2),'grounding tiles behind comicTrim2');
+ assert(/if\(cat&&comicTrim2\('tiles'\)\)/.test(train)&&/const catBore=comicTrim2\('bore'\)/.test(train),'wire tiles / bore hide behind comicTrim2');
+ assert(/m\.onBeforeRender=cat\.onBeforeRender/.test(train),'wire tiles keep the comic width hook');
+ for(const f of [fields,world2,train])assert(!/comicTiles[^\n]*(setDrawRange|\.material\.visible\s*=)/.test(f),'tiling never touches draw ranges or material visibility');}
+// 7. Bore ride (trim 2): deep in the bore the ridden train's cars are frustum-tested one by one, behind comicTrim2('bore') and the
+//    boreDepth port only; it skips riders (a `continue` before any write), never a shared geometry / material change. The cab-view wire
+//    keeps its pencil width only for an eye BELOW the line (dy > -0.6): the play camera's floor stays 1.
+{const pax=read('lib/town/trainPassengers.ts'),train=read('lib/town/trainWorld.ts');
+ assert(/const boreCull=trimBore&&ridingK>=0&&\(ports\.boreDepth\?\.\(\)\?\?-1\)>BORE_HIDE\.depth;/.test(pax)&&/trimBore=comicTrim2\('bore'\)/.test(pax),'passenger bore cull gated');
+ assert(/if\(boreCull&&k===ridingK\)\{carSph\.center\.set\([^}]*\);if\(!fr\.intersectsSphere\(carSph\)\)continue;\}/.test(pax),'per-car frustum skip only');
+ assert(!/boreCull[^\n]*(setDrawRange|\.visible\s*=)/.test(pax));
+ assert(/clamp\(cd\*1\.5\/\(projectionMatrix\[1\]\[1\]\*uCatH\*\$\{WIRE_R\.toFixed\(3\)\}\),dy>-\.6\?0\.:1\.,80\.\)/.test(train),'wire floor 1 from above, pencil width from below');}
+console.log('comic-heat-trim: ok (tiles, bore ride; '+hooks.length+' bean shadow hook(s) sync only; far-people cut and shadow cache wiring)');

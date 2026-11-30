@@ -40,3 +40,34 @@ export const DRESS_SHADOW_NEAR=45;
 
 /** Saving 2 (SHADOW-CACHE-NOV29.md): townsfolk further than this from the camera (m, to the unit's origin) do not cast. */
 export const FAR_PEOPLE_SHADOW=35;
+
+/** Heat trim 2 (Nov 30 2026, HEAT-TRIM-2-NOV30.md), comic look only. `&trim2=0` turns them all off and `&trim2_<name>=0` one, on ANY
+ *  build (like `&shcache=1`: the before / after A/B runs on a production build). Names: tiles (the island-wide lawn, contact shade and
+ *  train wire split into tiles that frustum culling can drop), bore (deep in the Summit bore, the wire outside it is not drawn). */
+export function comicTrim2(name:'tiles'|'bore'):boolean{
+ if(!comicOn())return false;
+ try{const q=new URLSearchParams(urlSearch());return q.get('trim2')!=='0'&&q.get('trim2_'+name)!=='0';}catch{return true;}
+}
+
+/** Tile sizes (m) for comicTiles: big enough that the play view meets a handful, small enough that most of the island is culled. */
+export const TILE_CELL={lawn:200,grounding:200,wire:150} as const;
+/**
+ * Splits one island-wide mesh's geometry into tiles of `cell` m (each triangle goes to the tile holding its centroid, in the geometry's
+ * own x / z). The tiles SHARE the source's attributes (no copy, one GPU buffer each): each has only its own index and a bounding sphere
+ * over its own vertices, padded by `pad` m for a shader that moves vertices (the comic wire widens up to ~1.5 m). Frustum culling then
+ * skips the tiles off screen. Opaque tiles never overlap, and the grounding's multiply blend is order free, so the picture is the same.
+ * The source geometry is left as it is (callers stop drawing it).
+ */
+export function comicTiles(source:T.BufferGeometry,cell:number,pad=0):T.BufferGeometry[]{
+ const pos=source.getAttribute('position'),index=source.getIndex(),count=index?index.count:pos.count;
+ const at=(i:number)=>index?index.getX(i):i,buckets=new Map<string,number[]>();
+ for(let t=0;t+2<count;t+=3){const a=at(t),b=at(t+1),c=at(t+2),x=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3,z=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
+  const k=Math.floor(x/cell)+':'+Math.floor(z/cell);let list=buckets.get(k);if(!list){list=[];buckets.set(k,list);}list.push(a,b,c);}
+ const out:T.BufferGeometry[]=[],v=new T.Vector3(),bb=new T.Box3();
+ for(const list of buckets.values()){const g=new T.BufferGeometry();for(const name of Object.keys(source.attributes))g.setAttribute(name,source.getAttribute(name));
+  let max=0;for(const i of list)if(i>max)max=i;g.setIndex(new T.BufferAttribute(max>65535?new Uint32Array(list):new Uint16Array(list),1));
+  bb.makeEmpty();for(const i of list)bb.expandByPoint(v.fromBufferAttribute(pos,i));const sphere=new T.Sphere();bb.getCenter(sphere.center);
+  let r2=0;for(const i of list)r2=Math.max(r2,sphere.center.distanceToSquared(v.fromBufferAttribute(pos,i)));sphere.radius=Math.sqrt(r2)+pad;
+  g.boundingSphere=sphere;g.boundingBox=bb.clone().expandByScalar(pad);g.userData={...source.userData,tileOf:source.uuid};out.push(g);}
+ return out;
+}

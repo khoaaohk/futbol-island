@@ -1,10 +1,11 @@
 // Heat pass 4 (docs/performance-guide.md): thermal fallback tiers, hysteresis, Battery saver and their island wiring.
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(p,'utf8');
+const sstore=new Map(),sessionStorage={getItem:k=>sstore.has(k)?sstore.get(k):null,setItem:(k,v)=>sstore.set(k,String(v)),removeItem:k=>sstore.delete(k)};
 const store=new Map(),localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const cache={};
 const load=path=>{if(cache[path])return cache[path];const m={exports:{}};cache[path]=m.exports;
- vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,localStorage,Math,require:n=>n==='./heatTier'?load('lib/graphics/heatTier.ts'):{}});
+ vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,localStorage,sessionStorage,Math,require:n=>n==='./heatTier'?load('lib/graphics/heatTier.ts'):{}});
  return cache[path]=m.exports;};
 const H=load('lib/graphics/heatTier.ts');
 const {ThermalGovernor,TIERS,DEFAULT_GOVERNOR}=H;
@@ -88,6 +89,46 @@ assert.equal(TIERS[4].frameMs,1000/24);assert.equal(TIERS[3].frameMs,1000/30);as
  let t=0;while(heat.tier<4&&t<600e3){const iv=150;t+=iv;heat.afterRender(t,iv,30,120,'');}assert.equal(heat.tier,4,'severe frames reach the lowest tier');assert.equal(heat.frameMs,1000/24);
  for(let i=0;i<24*120;i++){t+=1000/24;heat.afterRender(t,1000/24,8,120,'');}
  assert(heat.tier<4,`a healthy 24 fps phone steps back up (tier ${heat.tier})`);heat.dispose();H.setGovernorTier(0);}
+// 14. Start-up guard (Nov 30 2026, HEAT-TRIM-2-NOV30.md): a phone too slow for the starting tier from the first frame steps down during
+// the first seconds of real play (6 s settle, 3 s medians > 40 ms), one tier at a time, never past tier 2; a fast phone never steps.
+{let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ // start-up noise: shader-compile gaps (> 250 ms: ignored, restart the settle) and hitches in the first seconds
+ const startup=(t,f)=>t<2500&&Math.floor(t/400)%3===0?{interval:400,work:5}:t<9000&&rnd()<.06?{interval:120,work:9}:f;
+ const cal=(perTier,ms=120e3)=>{const g=new ThermalGovernor();g.beginCalibration();const r=run(g,ms,(tier,t)=>startup(t,{interval:perTier[tier]*(0.97+rnd()*.06),work:9}));return {g,r};};
+ // a) fast (the owner's iPhone holds 3.0: 30 fps with jitter and hitches): no step, tier 0 recorded
+ {const {g,r}=cal([1000/30,1000/30,1000/30,1000/30,1000/30]);assert.equal(r.changes.length,0,'fast phone: no step');assert.equal(g.calibrated,0);assert.equal(g.calPhase,'done');}
+ // a2) fast but missing every 3rd slot at times (median still 33): no step
+ {const g=new ThermalGovernor();g.beginCalibration();let i=0;const r=run(g,120e3,()=>({interval:++i%3===0?50:1000/30,work:9}));assert.equal(r.changes.length,0,'a 2-in-3 30 fps phone never steps');}
+ // b) moderately slow: 20 fps at 3.0, fits at 2.5: one step, inside ~15 s
+ {const {g,r}=cal([50,1000/30,1000/30,1000/30,1000/30]);assert.deepEqual(r.changes.map(c=>c.tier),[1]);assert(r.changes[0].t<16000,`first step at ${r.changes[0].t}`);assert.equal(g.calibrated,1);assert(/start-up/.test(g.log[0].reason));}
+ // b2) slower: 15 fps at 3.0, 20 fps at 2.5, fits at 2.0: two steps
+ {const {g,r}=cal([66,50,1000/30,1000/30,1000/30]);assert.deepEqual(r.changes.map(c=>c.tier),[1,2]);assert.equal(g.calibrated,2);}
+ // c) very slow (80 ms everywhere): down to tier 2 and no further by calibration; then only the running rules
+ {const {g,r}=cal([80,80,80,80,80],60e3);assert.deepEqual(r.changes.map(c=>c.tier),[1,2]);assert.equal(g.calibrated,2);assert.equal(g.floor,2);}
+ // c2) very slow AND severe (p90 >= 100 ms): calibration to 2, then the existing severe rule takes it further
+ {const {g,r}=cal([125,125,125,125,125],240e3);assert.deepEqual(r.changes.map(c=>c.tier).slice(0,2),[1,2]);assert(g.tier>=3,`severe rule after calibration: tier ${g.tier}`);assert(/severe/.test(g.log[2].reason));}
+ // d) not real play: a lesson view or long gaps keep it measuring nothing; past the deadline it gives up without a step or a record
+ {const g=new ThermalGovernor();g.beginCalibration();const r=run(g,200e3,()=>({interval:60,work:9,view:'11v11'}));assert.equal(r.changes.length,0);assert.equal(g.calibrated,null);}
+ // e) no seesaw: slow above the calibrated tier for good. It probes the tier above only after 10 min of calm, leaves it at once,
+ //    and waits twice as long each time: in an hour at most 3 probes, < 2 % of the time above the floor, never two tiers up.
+ {const {g,r}=cal([60,50,1000/30,1000/30,1000/30],3600e3);const probes=g.log.filter(l=>/probing/.test(l.reason)).length;
+  assert.equal(g.floor,2);assert(probes>=1&&probes<=3,`probes in an hour: ${probes}`);assert(g.log.filter(l=>/probe failed/.test(l.reason)).length===probes,'each probe fails and returns');
+  let above=0,prev={t:0,tier:2};for(const c of r.changes.slice(2)){if(prev.tier<2)above+=c.t-prev.t;prev=c;}assert(above<.02*3600e3,`time above the floor ${above}`);assert(r.changes.every(c=>c.tier>=1));
+  const ups=g.log.filter(l=>/probing/.test(l.reason)).map(l=>l.at);for(let i=1;i<ups.length;i++)assert(ups[i]-ups[i-1]>=2*DEFAULT_GOVERNOR.floorCalmMs*.9,'the wait doubles');}
+ // f) a probe that fits raises the floor (a phone slow only while the world was still settling)
+ {const g=new ThermalGovernor();g.beginCalibration();const r=run(g,1500e3,(tier,t)=>({interval:t<40e3&&tier===0?50:1000/30,work:9}));assert.equal(g.tier,0,'back to tier 0 after the long calm');assert.equal(g.calibrated,0);assert.equal(r.changes.length,2);}
+}
+// 15. Adapter: comic-look phones on the ladder calibrate and store the result for the session; a reload starts there; Battery saver
+// and the lost-page cap (playSession: 2.0 / 1024) take precedence (no calibration); the shipped look (no ladder) never calibrates.
+{const {createIslandHeat,CALIBRATED_TIER_KEY}=load('lib/graphics/islandHeat.ts');H.forceHeatTier(null);H.setGovernorTier(0);sstore.clear();
+ const mk=(laddered=true)=>createIslandHeat({renderer:{shadowMap:{autoUpdate:true,needsUpdate:false}},sun:{shadow:{mapSize:{x:1536,set(){}},map:null}},resolution:{setLimit(){},setTier(){},laddered},npcs:{setDrawDistance(){}},traffic:{cars:[],rider:{index:-1}},governed:true});
+ let h=mk();assert.equal(h.governor.calPhase,'settle');let t=0;for(let i=0;i<900;i++){const iv=h.tier===0?50:1000/30;t+=iv;h.afterRender(t,iv,9,120,'');}
+ assert.equal(h.tier,1);assert.equal(sstore.get(CALIBRATED_TIER_KEY),'1','stored for the session');h.dispose();H.setGovernorTier(0);
+ h=mk();assert.equal(h.tier,1,'a reload starts at the calibrated tier');assert.equal(h.governor.calPhase,'done');assert.equal(h.governor.floor,1);h.dispose();H.setGovernorTier(0);
+ sstore.clear();h=mk(false);assert.equal(h.governor.calPhase,'off','no ladder (shipped look / &res=): no calibration');h.dispose();
+ H.setBatterySaver(true);h=mk();assert.equal(h.governor.calPhase,'off','Battery saver: no calibration');assert.equal(h.tier,4);h.dispose();H.setBatterySaver(false);H.setGovernorTier(0);
+ const town=read('components/Town.tsx');assert(!/beginCalibration/.test(town),'Town stays untouched: islandHeat owns the guard');
+ assert(/!\(typeof resumedThisSession==='function'&&resumedThisSession\(\)\)/.test(read('lib/graphics/islandHeat.ts')),'the lost-page cap skips the calibration');}
 // Phone landscape (batch 2, Oct 23 2026): no extra cost at any tier. The landscape fix is the camera dolly + a shadow AREA cap (same map
 // size: the tiers' 1536² / 1024² hold in either orientation); the cap is wired on resize for phones only and never grows the map.
 {const town=read('components/Town.tsx'),sh=read('lib/graphics/islandShadows.ts');

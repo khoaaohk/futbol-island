@@ -71,7 +71,7 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn,comicDevFlag,comicSeaMode} from '../graphics/comicLook';import {comicTrim,comicSmallCaster,BORE_HIDE,DRESS_SHADOW_NEAR} from '../graphics/comicHeatTrim';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn,landmarkFrontOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag,comicSeaMode} from '../graphics/comicLook';import {comicTrim,comicSmallCaster,BORE_HIDE,DRESS_SHADOW_NEAR,comicTrim2,comicTiles,TILE_CELL} from '../graphics/comicHeatTrim';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn,landmarkFrontOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
@@ -2117,7 +2117,7 @@ export function* buildTownSteps(scene: T.Scene) {
     keepClear:(x,z)=>inRects(x,z)||townGround(x,z)?.sort==='asphalt'||!!trackNearest(x,z,2.4),
     covered:(kind,x,z)=>kind!=='house'&&kind!=='platform'&&kind!=='bush'&&kind!=='upright'&&!!townGround(x,z),
     sun:[ISLAND_SUN_POSITION[0]/sunL,ISLAND_SUN_POSITION[2]/sunL],lift:groundLift,low:depthLowTier(),put});
-   if(g.decal)town.add(g.decal);town.updateMatrixWorld(true);
+   if(g.decal){if(comicTrim2('tiles')){for(const geo of comicTiles(g.decal.geometry,TILE_CELL.grounding)){const m=g.decal.clone();m.geometry=geo;town.add(m);}}else town.add(g.decal);}/* heat trim 2 (comicHeatTrim.ts): the contact shade (~33k triangles) as tiles frustum culling can drop; multiply blend: order free */town.updateMatrixWorld(true);
   }catch(error){console.error('Grounding failed to build',error);}
   const roofObstacles:(Obstacle&{floor:number;top:number;noLanding?:boolean})[]=[...museumRails,...arenaRails,...ziplineRails,...stadiumRails];
   // Same layout as the visible lights; roof poles must not block the street below.

@@ -12,7 +12,7 @@ import type {PropSpec} from '../graphics/propReactions';
 import {westLawnPatch,mergeLawnPatch} from './westTerrain';
 import {depthLawn,depthLowTier,depthStats} from './townDepth';
 import {surfOn,mainLawnEdges} from './surfaceEdges';
-import {comicOn} from '../graphics/comicLook';
+import {comicOn} from '../graphics/comicLook';import {comicTrim2,comicTiles,TILE_CELL} from '../graphics/comicHeatTrim';
 import {stripePlan,stripedSlabGeometry,type StripePlan} from '../graphics/pitchStripes';
 import {buildLessonSurround,lessonShadowMaterial} from './lessonSurround';
 /** Mowing pattern per ground: about 5 m bands goal to goal, sized so the penalty-area edge sits as close to a band edge as it can
@@ -119,7 +119,11 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
   if(e.triangles){const count=e.position.length/3,up=new Array(count*3).fill(0);for(let i=1;i<up.length;i+=3)up[i]=1;g=mergeLawnPatch(lawnGeo,{position:e.position,normal:up,uv:new Array(count*2).fill(0),index:e.index,triangles:e.triangles} as Parameters<typeof mergeLawnPatch>[1]);lawnGeo.dispose();lawnGeo=g;}
   const a=new Float32Array(g.getAttribute('position').count*2);a.set(e.edge,base*2);for(const i of softRim){a[i*2]=1;a[i*2+1]=1;}/* the fade runs on into the lawn (paving beyond: the soft blend) */for(const i of softMid){a[i*2]=.24;a[i*2+1]=1;}for(const i of softIn)a[i*2+1]=1;g.setAttribute('aEdge',new T.Float32BufferAttribute(a,2));}}
  const lawnMat=applyGroundTint(new T.MeshStandardMaterial({color:INTERIOR_GRASS_COLOR,roughness:.94}),'grass');owned.push(lawnGeo,lawnMat);
- const lawn=new T.Mesh(lawnGeo,lawnMat);lawn.name='interior-island-grass';lawn.position.y=-.112;lawn.receiveShadow=true;scene.add(lawn);
+ let lawn:T.Object3D;
+ // Heat trim 2 (comicHeatTrim.ts comicTiles, comic look): the lawn (~45k triangles, drawn at every spot) as tiles that frustum culling can drop.
+ if(comicTrim2('tiles')){lawn=new T.Group();lawn.name='interior-island-grass-tiles';for(const g of comicTiles(lawnGeo,TILE_CELL.lawn)){owned.push(g);const m=new T.Mesh(g,lawnMat);m.name='interior-island-grass';m.receiveShadow=true;lawn.add(m);}}
+ else{const m=new T.Mesh(lawnGeo,lawnMat);m.name='interior-island-grass';m.receiveShadow=true;lawn=m;}
+ lawn.position.y=-.112;scene.add(lawn);
 
  // A continuous sand ribbon follows the coast, including the sheltered inlet. Its outer edge rounds over and slopes into the
  // sea (Oct 12 2026, "some of the edges are not looking great. there's gaps"): one continuous surface from the beach down past

@@ -3,6 +3,16 @@
  * Tier 0 changes nothing: no resolution limit, shadows every frame, full NPC/traffic draw distance, animated water.
  */
 import {ThermalGovernor,setGovernorTier,effectiveTier,subscribeHeatTier,forceHeatTier,batterySaverOn,heatOptions,TIERS,type HeatTier,type TierSettings} from './heatTier';
+import {resumedThisSession} from '../playSession';
+import {isProductionHost} from '../dev/debugHooks';
+/** Start-up guard (heatTier.ts beginCalibration, Nov 30 2026): the session's calibrated start tier, so a reload starts there. */
+export const CALIBRATED_TIER_KEY='fi2-heat-start-tier';
+const readCalibrated=():HeatTier|null=>{try{const v=sessionStorage.getItem(CALIBRATED_TIER_KEY);const n=v===null?NaN:Number(v);return n>=0&&n<=4&&Number.isInteger(n)?n as HeatTier:null;}catch{return null;}};
+const writeCalibrated=(t:HeatTier)=>{try{sessionStorage.setItem(CALIBRATED_TIER_KEY,String(t));}catch{}};
+/** Not real play yet: the loading card, the title screen or a modal dialog covers the island (the calibration waits). */
+const CAL_BLOCKERS='[data-island-return-loading],[data-title-start],[role="dialog"][aria-modal="true"]';
+/** Only a SHOWN blocker counts (the party / live-join dialog stays in the page, hidden, the whole session). */
+const calBlocked=()=>{for(const el of Array.from(document.querySelectorAll(CAL_BLOCKERS))){const e=el as HTMLElement&{checkVisibility?:()=>boolean};if(e.checkVisibility?e.checkVisibility():e.getClientRects().length>0)return true;}return false;};
 type ShadowRenderer={shadowMap:{autoUpdate:boolean;needsUpdate:boolean};getPixelRatio?:()=>number};
 type Sun={shadow:{mapSize:{x:number;set:(x:number,y:number)=>unknown};map:{dispose():void}|null;normalBias?:number}};
 type Car={pickup?:boolean;index:number;group:{visible:boolean;position:{x:number;z:number}}};
@@ -12,7 +22,15 @@ export type IslandHeatTargets={renderer:ShadowRenderer;sun:Sun;resolution:{setLi
 
 export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,shadowFixed=false}:IslandHeatTargets){
  const governor=new ThermalGovernor();const hidden=new Set<Car>();
- let tier:HeatTier=effectiveTier(),settings:TierSettings=TIERS[tier],frame=0,spectating=false,limitApplied=-1,focused=false,held=false;const options=heatOptions();
+ // Start-up guard: comic-look phones on the tier ladder only (resolution.laddered: not the owner's &res=), never under Battery saver or
+ // the lost-page cap (playSession.ts: that tab already holds 2.0 / 1024, the calibration's floor); both keep precedence.
+ const calibrate=governed&&!!resolution.laddered&&!batterySaverOn()&&!(typeof resumedThisSession==='function'&&resumedThisSession());
+ let calStored:HeatTier|null=null;
+ if(calibrate){const stored=readCalibrated();if(stored!==null){calStored=stored;governor.startCalibrated(stored);setGovernorTier(stored);}else governor.beginCalibration();}
+ let calCheckAt=0;
+ // Dev / local only (never on the live host): window.__fiHeatSlow = [ms per tier 0..4] busy-waits each rendered frame to that long, to
+ // test the start-up guard on a fast machine (scripts: HEAT-TRIM-2-NOV30.md).
+ const slowHook=typeof window!=='undefined'&&!isProductionHost(window.location?.hostname??''); let tier:HeatTier=effectiveTier(),settings:TierSettings=TIERS[tier],frame=0,spectating=false,limitApplied=-1,focused=false,held=false;const options=heatOptions();
  // Fishing focus mode (lib/graphics/focusMode.ts): the background is frozen, so only the angler's shadow moves: refresh at half rate.
  // Heat offsets Oct 19 2026: a quiet 20 fps rest (Town: idle cap on and nothing moving near: no townsfolk, players or cars) refreshes the
  // shadow map every 2nd rendered frame too (10 Hz): only the player's idle sway moves in it.
@@ -77,11 +95,14 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
   get held(){return held;},
   /** Right after renderer.render: interval since the previous rendered frame, the frame's work, draw calls and the view (isolated field id or ''). */
   afterRender(now:number,interval:number,work:number,drawCalls:number,view:string){
+   if(slowHook){const slow=(window as unknown as {__fiHeatSlow?:number[]}).__fiHeatSlow;const want=slow?.[tier]??0;if(want>0){const t0=performance.now()-work;while(performance.now()-t0<want){/* spin */}}}
+   if(governed&&governor.calibrating&&now-calCheckAt>=500){calCheckAt=now;if(typeof document!=='undefined'&&calBlocked())governor.calPause();}
    // Normalise to the 30 fps budget the governor judges against: at a 24 fps slot (tier 4, spectate24) every healthy frame is 41.7 ms,
    // which would otherwise read as "slow" (stepping down) and never as "calm" (never stepping back up).
-   if(governed&&held)governor.sample(now,0,0,drawCalls,view);// held: the window restarts, nothing is judged
-   else if(governed){const k=(1000/30)/Math.max(frameMsNow(),idleCap);const next=governor.sample(now,interval*k,work*k,drawCalls,view);if(next!==-1)setGovernorTier(next);}
-   if(readout){frames++;if(now-readoutAt>=500){const g=governor.last,fps=frames*1000/Math.max(1,now-readoutAt);readout.textContent=`heat tier ${tier}${batterySaverOn()?' (saver)':''} · res ${renderer.getPixelRatio?.().toFixed(2)??'?'}\n${fps.toFixed(0)} fps · median ${g.median.toFixed(0)} ms · base ${g.baseline.toFixed(0)} · ${g.state}`;readoutAt=now;frames=0;}}},
+   if(governed&&held){governor.sample(now,0,0,drawCalls,view);governor.calPause();}// held: the window restarts, nothing is judged
+   else if(governed){const k=(1000/30)/Math.max(frameMsNow(),idleCap);const next=governor.sample(now,interval*k,work*k,drawCalls,view);if(next!==-1)setGovernorTier(next);
+    if(calibrate&&governor.calibrated!==null&&governor.calibrated!==calStored){calStored=governor.calibrated;writeCalibrated(calStored);}}
+   if(readout){frames++;if(now-readoutAt>=500){const g=governor.last,fps=frames*1000/Math.max(1,now-readoutAt);readout.textContent=`heat tier ${tier}${batterySaverOn()?' (saver)':''} · res ${renderer.getPixelRatio?.().toFixed(2)??'?'}\n${fps.toFixed(0)} fps · median ${g.median.toFixed(0)} ms · base ${g.baseline.toFixed(0)} · ${g.state}${calibrate?`\nstart tier ${governor.calibrated??'?'} · cal ${governor.calPhase}${governor.calMedian?` ${governor.calMedian.toFixed(0)} ms`:''} · floor ${governor.floor}`:''}`;readoutAt=now;frames=0;}}},
   dispose(){readout?.remove();unsubscribe();restoreTraffic();resolution.setLimit(Infinity);npcs.setDrawDistance(null);renderer.shadowMap.autoUpdate=true;}
  };
 }
