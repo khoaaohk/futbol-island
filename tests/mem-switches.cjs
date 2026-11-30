@@ -32,4 +32,7 @@ ok('wiring: mem_scratch (Summit pieces released after the build; rail wire lists
  const after=t.slice(rel+60),fn=after.indexOf('function buildCatenary(');assert.ok(fn>0);assert.doesNotMatch(after.slice(0,fn),/cw\.[pncr]\b/);});
 ok('wiring: mem_scratch task boundaries after Summit Isle, the Island Line and the drape (only with the switch on)',()=>{
  const w=r('lib/town/world.ts');assert.match(w,/const memSlices=memOn\('scratch'\);/);assert.equal((w.match(/if\(memSlices\)yield;/g)||[]).length,3);});
+ok('wiring: mem_backdrop (the regions\' draw index is made on the first select, full size; off: at build)',()=>{
+ const b=r('lib/graphics/fishingBackdrop.ts');assert.match(b,/const lazy=memOn\('backdrop'\);/);assert.match(b,/new Uint32Array\(lazy\?0:count\)/);
+ const sel=b.slice(b.indexOf('  select('));assert.match(sel,/if\(g\.index!\.array\.length<\(g\.userData\.indexCount as number\)\)\{const ix=new T\.BufferAttribute\(new Uint32Array\(g\.userData\.indexCount as number\),1\);ix\.setUsage\(T\.DynamicDrawUsage\);g\.setIndex\(ix\);\}/);});
 console.log(n+' passed');

@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import {memOn} from '../memSwitches';
 
 /**
  * Fishing backdrop (Oct 15 2026, user: "the background while fishing is not rendering fully. we need it to render but, not detailed"
@@ -215,7 +215,10 @@ void main(){
   for(const region of BACKDROP_REGIONS){
    let count=0;for(const cell of cells.values())if(cell.region===region)count+=cell.count;if(!count)continue;
    const geometry=new T.BufferGeometry();geometry.setAttribute('position',position);geometry.setAttribute('normal',normal);geometry.setAttribute('color',color);
-   const index=new T.BufferAttribute(new Uint32Array(count),1);index.setUsage(T.DynamicDrawUsage);geometry.setIndex(index);geometry.setDrawRange(0,0);
+   // mem_backdrop (Nov 30 2026, audit/MEMLOAD-NOV30.md; `&mem_backdrop=0` = before): the region's draw index (as big as its share of
+   // the full index) is made on the first select, i.e. the first fishing session, not on every phone ~8 s after load.
+   const lazy=memOn('backdrop');
+   const index=new T.BufferAttribute(new Uint32Array(lazy?0:count),1);index.setUsage(T.DynamicDrawUsage);geometry.setIndex(index);geometry.setDrawRange(0,0);geometry.userData.indexCount=count;
    geometry.boundingSphere=new T.Sphere();geometry.boundingBox=new T.Box3();
    const mesh=new T.Mesh(geometry,material);mesh.name='fishing-backdrop-'+region;mesh.castShadow=false;mesh.receiveShadow=false;
    mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.visible=false;mesh.userData.backdrop=true;mesh.raycast=()=>{};
@@ -247,7 +250,8 @@ void main(){
     if(on!==cell.on||coarse!==cell.coarse){cell.on=on;cell.coarse=coarse;changed=true;}}
    if(!changed&&selectedOnce)return false;selectedOnce=true;stats.drawnTriangles=0;
    for(const [region,mesh] of meshes){
-    const g=mesh.geometry,index=g.index!,out=index.array as Uint32Array;let n=0;const box=g.boundingBox!.makeEmpty();
+    const g=mesh.geometry;if(g.index!.array.length<(g.userData.indexCount as number)){const ix=new T.BufferAttribute(new Uint32Array(g.userData.indexCount as number),1);ix.setUsage(T.DynamicDrawUsage);g.setIndex(ix);}// mem_backdrop: made on the first session
+    const index=g.index!,out=index.array as Uint32Array;let n=0;const box=g.boundingBox!.makeEmpty();
     for(const cell of cells.values()){if(cell.region!==region||!cell.on)continue;
      if(cell.coarse){out.set(coarseIndex.subarray(cell.cstart,cell.cstart+cell.ccount),n);n+=cell.ccount;}else{out.set(fullIndex.subarray(cell.start,cell.start+cell.count),n);n+=cell.count;}
      box.union(cell.box);}
