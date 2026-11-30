@@ -37,6 +37,15 @@ const base=path.resolve(__dirname,'..');
  const hueGap=(a,b)=>{const g=Math.abs(a-b)%360;return Math.min(g,360-g);},NEUTRAL=new Set(F.NEUTRALS.map(c=>c.toLowerCase())),col=new T3.Color();
  const coloursOf=B=>{const set=new Set(B.shell.map(p=>p.c.toLowerCase()));for(const k of [B.mid,B.fine,B.lit,B.pane,B.paneN,...B.masses.map(m=>m.kit)]){if(!k)continue;for(let i=0;i<k.tint.length;i+=9)set.add('#'+col.setRGB(k.tint[i],k.tint[i+1],k.tint[i+2]).getHexString());}return [...set];};
  for(const tone of Object.values(F.WALL_TONES))assert.ok(hsv(tone).ch<.3,'wall tone '+tone+' is a calm, pale tone');
+ // Nov 30 (owner: "too many colours"; neighbours in one related family): a street uses at most three accents, and Bakery Row's three
+ // shops share one warm family (warm whites, muted earth accents: no blue wall, no bright sea accent)
+ for(const street of D.FACADE_STREETS)assert.ok(new Set(street.defs.map(d=>d.accent)).size<=3,street.id+': a family of at most three accents ('+[...new Set(street.defs.map(d=>d.accent))].join(', ')+')');
+ for(const d of D.BAKERY_ROW){assert.ok(['cream','sand','stone','linen'].includes(d.wall),d.label+': Bakery Row walls are warm whites');assert.ok(['brick','olive','slate'].includes(d.accent),d.label+': Bakery Row accents are muted earth');}
+ // every town building record wears the kit, a wall dress, or is listed here with the reason it does not
+ {const NOT_KIT={'PALM STREET FUTSAL':'open timber frame over a court (no walls)','CLUB GROUNDS':'merged into the Kit Shop flagship','COMMUNITY HALL':'merged into the Kit Shop flagship','CAFÉ BY THE SEA':'its own comic dressing (seasideCafeComic.ts: the Half-Time Hatch, the detail reference)'};
+  const dressed=new Set([...D.ALL_FACADES.map(d=>d.label),...D.WALL_DRESS.map(d=>d.label)]),left=[];
+  for(const b of plain.world.buildings)if(!dressed.has(b.name)&&!NOT_KIT[b.name])left.push(b.name);
+  assert.deepEqual(left,[],'every town building wears the facade kit or a wall dress (or is listed in NOT_KIT with a reason)');}
  for(const street of D.FACADE_STREETS){assert.ok(new Set(street.defs.map(d=>d.wall)).size<=4,street.id+': a family of at most four wall tones');
   street.defs.forEach((d,i)=>{if(i)assert.ok(d.shape.kind!==street.defs[i-1].shape.kind||d.parapet!==street.defs[i-1].parapet,street.id+': '+d.label+' and its neighbour differ in shape');});
   assert.ok(street.defs.filter(d=>d.side&&(d.side.left||d.side.right)).length<=1&&street.defs.filter(d=>d.span).length<=1,street.id+': a mural / a strung line is an occasional accent (one a street)');}

@@ -30,15 +30,15 @@ const B=(label:string,name:string,sub:string,wall:WallTone,accent:Accent,roofTon
  return {label,name,sub,wall,accent,roofTone,win,shop:{kind,awn:awn??'slope',stripes:stripes??8,hang:hang??HANG[kind],hangAt:hangAt??1,riser:riser??'panel',arcade},shape:typeof shape==='string'?{kind:shape}:shape,parapet:'plain',...rest};};
 
 /** Bakery Row: the three shops facing Palm Street Futsal, one block west of the Town Square (the roof-run street).
- *  Family: cream, sand, soft grey-blue; accents brick, teal, navy. Shapes: arcade + gabled attic / U round a roof terrace / corner tower. */
+ *  Family (Nov 30 recolour, owner: "too many colours"): warm whites cream, sand, stone; muted earth accents brick, olive, slate. Shapes: arcade + gabled attic / U round a roof terrace / corner tower. */
 export const BAKERY_ROW:readonly FacadeDef[]=[
  B('BAKERY','THE HOT CROSS BAKERY','EVERY BUN A PINPOINT CROSS','cream','brick','tile','bakery','arch','gable',{arcade:true,awn:'none',lane:LANE,quoins:true,shopSides:['left'],
   rows:[{h:3.9,win:[]},{h:3,win:['arch','arch+balc','arch'],ww:1.2,wh:1.5},{h:2.2,win:['port','shut','shut','port'],ww:.8,wh:1}],
   roof:[['flue',4.1,-4.2,.7,3.9]],ivy:[['front',3.1,4.5,3.95,9.3]],words:{board:['TODAY','Hot cross buns','Half-time pies','Keeper\'s loaf']}}),
- B('RUA DO SOL','STUDS & LACES','BOOT MENDERS · OPEN TILL THE FINAL WHISTLE','sand','teal','slate','boots','bay','U',{awn:'box',stripes:6,hangAt:-1,riser:'plank',parapet:'rail',lane:LANE,
+ B('RUA DO SOL','STUDS & LACES','BOOT MENDERS · OPEN TILL THE FINAL WHISTLE','sand','olive','slate','boots','bay','U',{awn:'box',stripes:6,hangAt:-1,riser:'plank',parapet:'rail',lane:LANE,
   rows:[{h:3.5,win:[]},{h:2.5,win:['bay','sash+balc','bay']},{h:2.5,win:['shut','french+balc','shut'],ww:.9},{h:2.1,win:['sash','sash','sash','sash'],ww:.85,wh:1.05}],
   span:{kind:'laundry',len:6,y:6.6},words:{board:['BOOT CLINIC','New studs fitted','Fresh laces','Clean boots play better']}}),
- B('FISH MARKET','THE OFFSIDE TRAP','FRESH FISH · CAUGHT ALL DAY','mist','navy','slate','fish','shut',{kind:'tower',side:1},{stripes:10,riser:'tile',parapet:'stepped',lane:LANE,shopSides:['right'],side:{right:'mural'},
+ B('FISH MARKET','THE OFFSIDE TRAP','FRESH FISH · CAUGHT ALL DAY','stone','slate','slate','fish','shut',{kind:'tower',side:1},{stripes:10,riser:'tile',parapet:'stepped',lane:LANE,shopSides:['right'],side:{right:'mural'},
   rows:[{h:3.6,win:[]},{h:2.9,win:['shut','sash+balc','shut','sash'],ww:.9},{h:2.9,win:['arch','arch','arch','arch'],ww:1,wh:1.35}],
   words:{mural:['STAY ONSIDE!','level with the last defender'],board:['CATCH OF THE DAY','Sardines','Sea bream','Never caught offside']}}),
 ];
@@ -50,21 +50,21 @@ export const PALM_STREET:readonly FacadeDef[]=[
  B('COAST ROOMS','THE EXTRA TIME INN','ROOMS · LATE CHECK-OUT','linen','navy','slate','none','shut','twin',{shopSides:['right','left']}),
  B('PROMENADE CAFÉ','THE NUTMEG','ICES · THROUGH THE GAP IN SECONDS','white','teal','tile','cafe','bay',{kind:'tower',side:-1},{awn:'box',stripes:1,parapet:'arched',shopSides:['right','left'],words:{board:['THE NUTMEG','Two scoops','Lemon ice','Through the legs!']}}),
 ];
-/** Stadium Road: the west road to the stadium (a road on the east side). Family: sand, pale terracotta, linen, stone; accents olive, brick, teal, mustard. */
+/** Stadium Road: the west road to the stadium (a road on the east side). Family: sand, pale terracotta, linen, stone; accents (Nov 30: three, one earth family) olive, brick, mustard. */
 export const STADIUM_ROAD:readonly FacadeDef[]=[
  B('WEST END BOOKS','THE FAR POST','BOOKS · PROGRAMMES · MAPS','linen','olive','slate','books','sash',{kind:'step',roof:'hip'},{shopSides:['right'],words:{board:['THE FAR POST','Match programmes','Old maps','Read the game']}}),
  B('CASA DO SOL','NUMBER TEN','FLATS 1 TO 10 · THE PLAYMAKER\'S HOUSE','clay','brick','tile','none','french','court',{shopSides:['right']}),
- B('MAKERS HOUSE','NEEDLE & NUMBER','SHIRT PRINTERS · NAMES AND NUMBERS','sand','teal','tile','kit','shut','lean',{awn:'box',stripes:1,parapet:'pediment',shopSides:['right'],words:{board:['NAMES & NUMBERS','1 keeper','9 striker','10 playmaker']}}),
+ B('MAKERS HOUSE','NEEDLE & NUMBER','SHIRT PRINTERS · NAMES AND NUMBERS','sand','olive','tile','kit','shut','lean',{awn:'box',stripes:1,parapet:'pediment',shopSides:['right'],words:{board:['NAMES & NUMBERS','1 keeper','9 striker','10 playmaker']}}),
  B('THE GROCER','THE ORANGE SLICE','HALF-TIME FRUIT · FRESH VEG','stone','mustard','tile','grocer','shut',{kind:'gable',axis:'z'},{awn:'scallop',riser:'plank',shopSides:['right'],words:{board:['HALF-TIME','Orange slices','Bananas','Water, lots']}}),
- B('MARÉ WORKSHOP','THE BALL PUMP','REPAIRS · PUMPS · PATCHES','clay','slate','zinc','boots','sash','flat',{awn:'none',riser:'plank',hang:'ball',parapet:'stepped',shopSides:['right'],words:{board:['THE BALL PUMP','Pumped while you wait','Patches','Right pressure, true bounce']}}),
- B('COAST APARTMENTS','THE DUGOUT','APARTMENTS · SUBS WELCOME','linen','brick','tile','none','bay','U',{parapet:'rail',shopSides:['right']}),
+ B('MARÉ WORKSHOP','THE BALL PUMP','REPAIRS · PUMPS · PATCHES','clay','brick','zinc','boots','sash','flat',{awn:'none',riser:'plank',hang:'ball',parapet:'stepped',shopSides:['right'],words:{board:['THE BALL PUMP','Pumped while you wait','Patches','Right pressure, true bounce']}}),
+ B('COAST APARTMENTS','THE DUGOUT','APARTMENTS · SUBS WELCOME','linen','olive','tile','none','bay','U',{parapet:'rail',shopSides:['right']}),
 ];
-/** Old Town Lane: the tall stucco row north of the futsal block (a road on both sides). Family: pale terracotta, blush, sand, cream; accents plum, rose, olive, mustard. */
+/** Old Town Lane: the tall stucco row north of the futsal block (a road on both sides). Family: pale terracotta, blush, sand, cream; accents (Nov 30: three) plum, rose, mustard (the corner flag's yellow). */
 export const OLD_TOWN_LANE:readonly FacadeDef[]=[
  B('RUA 90','THE NINETIETH MINUTE','CLOCKS & WATCHES · PLAY TO THE WHISTLE','clay','plum','slate','none','arch',{kind:'tower',side:1},{shopSides:['right','left']}),
  B('CASA ROSA','CASA ROSA','FLATS · QUIET AFTER FULL TIME','blush','rose','tile','none','french',{kind:'attic',roof:'hip'},{parapet:'rail',shopSides:['right','left']}),
- B('THE CORNER','THE CORNER FLAG','CAFÉ · SWUNG IN FRESH DAILY','sand','olive','tile','cafe','shut',{kind:'terrace',side:-1},{awn:'scallop',shopSides:['right','left'],words:{board:['CORNER FLAG','Near-post toastie','Far-post cake','Short one: espresso']}}),
- B('PARK CAFÉ','THE HALF VOLLEY','PARK CAFÉ · SERVED BEFORE IT DROPS','cream','mustard','tile','cafe','arch','gable',{arcade:true,awn:'none',shopSides:['right','left'],words:{board:['HALF VOLLEY','Soup of the day','Toast','Hit it early']}}),
+ B('THE CORNER','THE CORNER FLAG','CAFÉ · SWUNG IN FRESH DAILY','sand','mustard','tile','cafe','shut',{kind:'terrace',side:-1},{awn:'scallop',shopSides:['right','left'],words:{board:['CORNER FLAG','Near-post toastie','Far-post cake','Short one: espresso']}}),
+ B('PARK CAFÉ','THE HALF VOLLEY','PARK CAFÉ · SERVED BEFORE IT DROPS','cream','rose','tile','cafe','arch','gable',{arcade:true,awn:'none',shopSides:['right','left'],words:{board:['HALF VOLLEY','Soup of the day','Toast','Hit it early']}}),
 ];
 /** Market Street: the three big fronts on the park road. Family: stone, sand, cream; accents teal, brick, navy. */
 export const MARKET_STREET:readonly FacadeDef[]=[
@@ -99,13 +99,13 @@ export const CLUB_GROUNDS:readonly FacadeDef[]=[
 ];
 /** Eleven Park (owner Nov 28: "are these buildings not part of the buildings check?" "see here how they are just flat?"): the six
  *  school blocks round the pitch, built by world.ts building() until now (plain boxes, windows on one face). One campus family:
- *  clay, sand, cream, linen; accents teal, olive, brick, slate. The west column's right wall and the east column's left wall face the pitch. */
+ *  clay, sand, cream, linen; accents (Nov 30: three) olive, brick, slate. The west column's right wall and the east column's left wall face the pitch. */
 export const ELEVEN_PARK:readonly FacadeDef[]=[
- B('ARTS WING','THE ARTS WING','PAINT · MUSIC · MATCHDAY BANNERS','clay','teal','tile','none','arch',{kind:'gable',axis:'z'},{parapet:'stepped',shopSides:['right'],quoins:true}),
+ B('ARTS WING','THE ARTS WING','PAINT · MUSIC · MATCHDAY BANNERS','clay','brick','tile','none','arch',{kind:'gable',axis:'z'},{parapet:'stepped',shopSides:['right'],quoins:true}),
  B('CLASSROOMS','CLASSROOMS','LEARN THE GAME · ROOMS 1 TO 12','sand','olive','slate','none','sash',{kind:'tower',side:1},{shopSides:['right'],parapet:'plain'}),
  B('DINING HALL','THE DINING HALL','FUEL UP · FRUIT, PASTA, WATER','cream','brick','tile','cafe','french',{kind:'attic',roof:'mansard'},{awn:'slope',stripes:10,shopSides:['right'],parapet:'rail',words:{board:['TODAY','Pasta and greens','Fruit','Water before kick-off']}}),
  B('SCHOOL OFFICES','SCHOOL OFFICES','VISITORS REPORT HERE','linen','slate','slate','none','sash',{kind:'step',roof:'mansard'},{parapet:'pediment',shopSides:['left'],quoins:true}),
- B('LIBRARY','SCHOOL LIBRARY','LAWS OF THE GAME · QUIET STUDY','sand','teal','zinc','books','arch','U',{awn:'box',stripes:6,parapet:'arched',shopSides:['left'],words:{board:['NEW IN','Laws of the Game','Great goalkeepers','Shh: reading']}}),
+ B('LIBRARY','SCHOOL LIBRARY','LAWS OF THE GAME · QUIET STUDY','sand','slate','zinc','books','arch','U',{awn:'box',stripes:6,parapet:'arched',shopSides:['left'],words:{board:['NEW IN','Laws of the Game','Great goalkeepers','Shh: reading']}}),
  B('STUDENT CENTRE','STUDENT CENTRE','CLUBS · TEAMS · NOTICEBOARD','clay','olive','tile','none','bay','twin',{parapet:'rail',shopSides:['left']}),
 ];
 /** Island High School: one school in five touching volumes (world.ts keeps its portal, signs, roof parapets, rails, gardens and
@@ -127,11 +127,11 @@ export const TOWN_LANDMARKS:readonly FacadeDef[]=[
   rows:[{h:4.1,win:[]},{h:3.06,win:['sash','sash+balc','sash','sash','sash','sash+balc','sash'],wh:1.7}]}),
 ];
 /** Coral Cay village and the hostel (house() from coralCayWorld.ts; the hostel keeps its verandah, hammocks and roof sign).
- *  Family: seaside white, cream, soft blue, blush; accents navy, teal, mustard, rose. */
+ *  Family: seaside white, cream, soft blue, blush; accents (Nov 30: three) navy, teal, mustard. */
 export const CORAL_CAY:readonly FacadeDef[]=[
  B('COCONUT CAFÉ','THE COCONUT CAFÉ','COLD COCONUTS · THE MATCH ON THE RADIO','cream','mustard','tile','cafe','shut',{kind:'gable',axis:'z'},{awn:'scallop',riser:'plank',shopSides:['left'],words:{board:['COLD TODAY','Coconut water','Mango ice','Share the shade']}}),
  B('SURF SHOP','THE SURF SHOP','BOARDS · WAX · BEACH BALLS','mist','teal','zinc','kit','sash','lean',{awn:'box',stripes:6,riser:'plank',parapet:'stepped',words:{board:['BEACH RULES','Barefoot only','No slide tackles','Three periods']}}),
- B('CAY GUESTHOUSE','CAY GUESTHOUSE','ROOMS WITH A SEA VIEW','blush','rose','tile','none','french',{kind:'attic',roof:'hip'},{parapet:'rail',shopSides:['right']}),
+ B('CAY GUESTHOUSE','CAY GUESTHOUSE','ROOMS WITH A SEA VIEW','blush','navy','tile','none','french',{kind:'attic',roof:'hip'},{parapet:'rail',shopSides:['right']}),
  B('CORAL CAY HOSTEL','CORAL CAY HOSTEL','VISITING TEAMS WELCOME','white','navy','zinc','none','french','flat',{parapet:'none',shopSides:['left'],entry:{x:-4.68,w:1.5,plate:false},clutter:false,
   // the roof's east half is the zipline's landing deck and the east wall carries its stair (zipline.ts): the gabled dormitory stands west of them
   masses:[{x0:-8.4,x1:2.4,z0:-4.9,z1:3.6,h:3.9,roof:'gable',axis:'x'}],
@@ -144,7 +144,7 @@ const HOME=(label:string,name:string,sub:string,wall:WallTone,accent:Accent,roof
  B(label,name,sub,wall,accent,roof,'none','shut','flat',{parapet,clutter:false,masses:[{x0:-w/2+.15,x1:w/2-.15,z0:-d/2+.15,z1:d/2-.15,h:axis==='x'?1.6:1.75,roof:'gable',axis}]});
 export const CAY_HOMES_DEFS:readonly FacadeDef[]=[
  HOME('CAY HOME 1','THE SWEEPER\'S HOUSE','SWEEPER · TIDIES UP BEHIND THE BACK LINE','sage','teal','tile','x','none',5.4,4.6),
- HOME('CAY HOME 2','THE WING-BACK\'S HOUSE','WING-BACK · UP AND DOWN THE TOUCHLINE','clay','olive','moss','z','plain',4.8,4.2),
+ HOME('CAY HOME 2','THE WING-BACK\'S HOUSE','WING-BACK · UP AND DOWN THE TOUCHLINE','clay','teal','moss','z','plain',4.8,4.2),
  HOME('CAY HOME 3','THE TARGET MAN\'S HOUSE','CENTRE FORWARD · HOLD IT UP, BRING OTHERS IN','butter','slate','tile','x','none',5.4,4.6),
  HOME('CAY HOME 5','THE ANCHOR\'S HOUSE','HOLDING MIDFIELDER · SCREEN THE BACK FOUR','blush','rose','zinc','z','plain',5.4,4.6),
 ];

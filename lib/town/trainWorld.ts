@@ -423,6 +423,16 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   // Dark timber: corner and door posts, a sill band and the eave beam.
   for(const [u,v] of [[-4,hv0],[4,hv0],[-4,hv1],[4,hv1],[-2.4,hv0],[2.4,hv0]]){const a=P(u,v,0);timber.box(a[0],y0+H/2+.05,a[2],c.tx,c.tz,.11,.11,H/2+.05);}
   {const a=P(0,hv0,0);timber.box(a[0],y0+2.3,a[2],c.tx,c.tz,2.4,.12,.07);timber.box(a[0],y0+.45,a[2],c.tx,c.tz,4,.1,.05);const b=P(0,hm,0);timber.box(b[0],y0+H+.07,b[2],c.tx,c.tz,4.15,hd/2+.12,.07);}
+  // Comic look (Nov 30 facade audit): the facade kit's window rule on the station house: a dark timber frame ring (never white) standing
+  // proud of a recessed pane, a deeper sill; the blank back wall (it faces the town, the South one the boardwalk) gets two windows.
+  // 26 boxes a station (~310 triangles) in the existing timber / pane batches: no draw call, no material. Not on the lowest tier.
+  if(comicOn()&&!lite){const t=.055,o=.055;
+   const ring=(u:number,v:number,y:number,hl:number,hh:number,alongU:boolean,sgn:number)=>{const bar=(du:number,dv:number,dy:number,a:number,b:number,h:number)=>{const q=P(u+du,v+dv,0);timber.box(q[0],y+dy,q[2],c.tx,c.tz,a,b,h);};
+    if(alongU){bar(0,o*sgn,hh+t,hl+2*t,.05,t);bar(0,o*sgn*1.4,-hh-t,hl+2*t+.06,.08,t);for(const s of [-1,1])bar(s*(hl+t),o*sgn,0,t,.05,hh);}
+    else{bar(o*sgn,0,hh+t,.05,hl+2*t,t);bar(o*sgn*1.4,0,-hh-t,.08,hl+2*t+.06,t);for(const s of [-1,1])bar(o*sgn,s*(hl+t),0,.05,t,hh);}};
+   for(const u of [-3.2,3.2])ring(u,hv0,y0+1.55,.5,.42,true,-1);
+   for(const u of [-4,4])ring(u,hm,y0+1.55,.8,.42,false,Math.sign(u));
+   for(const u of [-2,2]){const a=P(u,hv1,0);pane.box(a[0],y0+1.6,a[2],c.tx,c.tz,.55,.03,.45);ring(u,hv1,y0+1.6,.55,.45,true,1);}}
   // Tiled hip roof (kawara grey-blue), its eaves well out over the platform, a dark ridge and two ridge ends.
   {const ew=4.8,ed=hd/2+1.25,rh=1.9,ry=y0+H+.14,ridgeL=ew-ed*.75,R=(u:number,v:number,y:number)=>P(u,hm+v,y),inside=R(0,0,ry);
    const e1=R(-ew,-ed,ry),e2=R(ew,-ed,ry),e3=R(ew,ed,ry),e4=R(-ew,ed,ry),r1=R(-ridgeL,0,ry+rh),r2=R(ridgeL,0,ry+rh);

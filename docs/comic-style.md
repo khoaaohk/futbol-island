@@ -472,6 +472,12 @@ door spot, building record and walkable roof height are the shell's (`tests/comi
     glass (a dark blue-grey, no longer green), lamp light, timber, plants, white and cream cloth.
   - A street is a family: at most four wall tones, accents that sit together; a mural / painted advert / strung line at most once a
     street. The test reads every colour a building is built with and fails on a hue that is not its wall's, its accent's or a neutral.
+  - Nov 30 (facade audit, `FACADES-NOV30.md`): at most THREE accents a street (tested). Bakery Row is one warm family: cream + brick,
+    sand + olive, stone + slate (was cream / sand / mist with brick / teal / navy; tested: warm whites, earth accents). Stadium Road,
+    Old Town Lane, Eleven Park, Coral Cay village and the Cay homes went down to three accents each. Every town building record wears
+    the kit or a wall dress or is listed in the test's `NOT_KIT` with its reason (Palm Street Futsal, Café by the Sea, the two merged
+    into the Kit Shop). Station houses (trainWorld.ts, comic only): the kit's window rule (dark timber frame ring, recessed pane, sill)
+    and two windows on the blank back wall, ~310 triangles a station.
 - **Shapes** (owner: "buildings can have different shapes too"). `def.shape.kind` puts masses ON the shell's roof (the shell never
   changes): `flat`, `attic` (set-back storey: mansard / hip / flat), `gable` (ridge along or across the street), `lean` (lean-to
   roof over the back), `L`, `U` (round a roof terrace), `court` (a ring round a courtyard, with a gate), `step` (two set-back
