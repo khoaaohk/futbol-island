@@ -12,8 +12,11 @@
  *                   (lib/graphics/freeAtUpload.ts; only where geometry freeing is on: phones / tablets under comic)
  *   mem_slices=0    the shore bake draws (and so uploads) every ground chunk not yet on the GPU in ONE task again, instead of Town
  *                   uploading them in budgeted slices first (phones / tablets only unless `=1`; memPhoneOn)
+ *   mem_calm=0      the first seconds of play start every deferred system on its own timer again (lib/calmQueue.ts), and geometry CPU
+ *                   copies wait for the 15 s passes again instead of a pass right after frame 0 and after each uploading frame
+ *                   (phones / tablets only unless `=1`; memPhoneOn)
  */
-export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'freeup'|'slices';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'freeup'|'slices'|'calm';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);return p.get('mem_'+name)!=='0'&&p.get('mem')!=='0';}catch{return true;}}
 const first=new Map<MemSwitch,boolean>();

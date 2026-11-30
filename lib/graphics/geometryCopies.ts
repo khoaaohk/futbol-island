@@ -30,7 +30,7 @@ const kept=new WeakSet<object>();
 let installed=false;
 type Reader={attr:string;where:string;stack:string;n:number};
 /** keptBytes: what the keep marks hold back (attributes that would otherwise go), measured by the last pass. */
-export const geometryFreeStats={freedAtUpload:0,freedBytes:0,freedAttributes:0,reads:0,passes:0,keptBytes:0,readers:[] as Reader[]};
+export const geometryFreeStats={uploads:0,freedAtUpload:0,freedBytes:0,freedAttributes:0,reads:0,passes:0,keptBytes:0,readers:[] as Reader[]};
 const freed=new WeakSet<object>();
 export const freedAny=()=>geometryFreeStats.freedAttributes>0;
 export const isFreed=(a:unknown)=>!!a&&freed.has(a as object);
@@ -49,7 +49,7 @@ export function onBeforeFree(fn:Hook):()=>void{hooks.add(fn);return ()=>{hooks.d
 export function installUploadMarks(){
  if(installed||loadSwitchOff('marks'))return;installed=true;// ?marks=0 / ?bare=1: not installed (lib/loadSwitches.ts)
  const proto=T.BufferAttribute.prototype as unknown as {onUploadCallback:()=>void};
- proto.onUploadCallback=function(this:object){if(!uploadedAt.has(this))uploadedAt.set(this,performance.now());};
+ proto.onUploadCallback=function(this:object){if(!uploadedAt.has(this)){uploadedAt.set(this,performance.now());geometryFreeStats.uploads++;}};
  const G=T.BufferGeometry.prototype,box=G.computeBoundingBox,sphere=G.computeBoundingSphere;
  G.computeBoundingBox=function(this:T.BufferGeometry){if(this.boundingBox&&freed.has(this.attributes.position))return;box.call(this);};
  G.computeBoundingSphere=function(this:T.BufferGeometry){if(this.boundingSphere&&freed.has(this.attributes.position))return;sphere.call(this);};

@@ -72,7 +72,7 @@ import {freeGeometryCopies,freedAny as geometryFreedAny,geometryFreeEnabled,geom
 import {texturesReleasedAny} from '@/lib/graphics/releaseAfterUpload';
 /** A lost context cannot be restored once geometry copies are freed OR a texture source is released (releaseAfterUpload.ts): resume path. */
 const freedAny=()=>geometryFreedAny()||texturesReleasedAny();
-import {isChunk} from '@/lib/graphics/fishingBackdrop';
+import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';import {beacon} from '@/lib/loadBeacon';
 import {takeWarmIsland} from '@/lib/town/islandWarm';
@@ -132,7 +132,7 @@ import {nearFerryDeck,ferryUnstick} from '@/lib/town/ferryBoarding';
 import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
 import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
-import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memPhoneOn} from '@/lib/memSwitches';import {memOn} from '@/lib/memSwitches';
+import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
 import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
 import {comicTrim,FAR_PEOPLE_SHADOW} from '@/lib/graphics/comicHeatTrim';
 import {createCharacterArrival} from '@/lib/graphics/characterArrival';
@@ -543,7 +543,12 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const [district,setDistrict]=useState<District>('coast'),[sceneReady,setSceneReady]=useState(false),[failed,setFailed]=useState(false),[glLost,setGlLost]=useState(false);
   const [minimumLoadElapsed,setMinimumLoadElapsed]=useState(returningFromArcade);
   const loadingComplete=sceneReady&&minimumLoadElapsed;
-  useEffect(()=>{if(loadingComplete)beacon('game:interactive');},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
+  useEffect(()=>{if(loadingComplete){beacon('game:interactive');calmQ().open();}},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
+  // mem_calm (lib/calmQueue.ts): optional systems started after mount are admitted one at a time after a quiet window from
+  // game:interactive (phones / tablets); `&mem_calm=0` = their own timers. calmBefore: the geometry-freeing pass before each job.
+  const calmRef=useRef<CalmQueue|null>(null),calmBefore=useRef<((name:string)=>void)|null>(null);
+  const calmQ=()=>calmRef.current??=createCalmQueue({calm:memPhoneOn('calm'),beacon,gap:fn=>whenIdle(fn,GAP_MS),before:name=>calmBefore.current?.(name)});
+  useEffect(()=>()=>{calmRef.current?.dispose();calmRef.current=null;},[]);
   const [ready,setReady]=useState(false);
   // Found-ball lessons survive a reload (Oct 26 2026, owner): the card on screen is saved (ball id + step, lib/town/coinQuest.ts
   // pendingLesson) and reopened at that step once the island is ready; Got it clears it.
@@ -578,7 +583,10 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     const pub=createPublicWorld({conn:partyConnection(),look:partyLook});publicWorld.current=pub;const offLife=attachIslandLife(partyConnection(),()=>partyStore.get().you??-1);const offMap=attachMapDots(partyConnection());const offReef=attachReefCounts(partyConnection());// reef counts (Cap.Reef): players in each reef for the dive flags, live public world only// map dots (Cap.Map): the other players' rough cells, live public world only
     const input=()=>pub.noteInput();window.addEventListener('pointerdown',input,{capture:true,passive:true});window.addEventListener('keydown',input,{capture:true,passive:true});// discrete inputs only (canvas, joystick, HUD taps, keys), never per frame
     return()=>{window.removeEventListener('pointerdown',input,true);window.removeEventListener('keydown',input,true);offEvents();offLife();pub.dispose();offMap();offReef();publicWorld.current=null;};},[]);
-  useEffect(()=>{publicWorld.current?.islandReady(ready&&!failed);publicWorld.current?.tutorialDone(ready&&!failed&&!onboardingOpen&&!shouldShowIslandOnboarding());},[ready,failed,onboardingOpen]);
+  // mem_calm: the public world joins (islandReady true) when the queue admits it, not in the quiet window; later changes apply at once.
+  const pubAdmitted=useRef(false);
+  useEffect(()=>{const on=ready&&!failed,apply=()=>{publicWorld.current?.islandReady(on);publicWorld.current?.tutorialDone(on&&!onboardingOpen&&!shouldShowIslandOnboarding());};
+   if(!on||pubAdmitted.current||!publicWorld.current){apply();return;}return calmQ().admit('public-world',0,()=>{pubAdmitted.current=true;apply();});},[ready,failed,onboardingOpen]);
   // Coaches Board share links (#play=…, Oct 9 2026): open the Coaches Centre on the board once the island is ready.
   useEffect(()=>{if(ready&&!failed&&/^#play=/.test(window.location.hash))setCoachesOpen(true);},[ready,failed]);
   useEffect(()=>{if(!ready||failed)return;const url=new URL(window.location.href);const store=url.searchParams.get('store');if(store===null)return;if(store==='books'&&isVendingPreview())openVending('plaza','display:plaza:book');else openStore(store==='packs'||openArcadePacks?'packs:legend':undefined);url.searchParams.delete('store');window.history.replaceState(null,'',url.pathname+url.search);},[ready,failed]);
@@ -856,8 +864,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Then the trains are drawn for one frame in the real pass, out of sight (below the island): the first draw of a new vertex layout
     // costs some drivers (and SwiftShader) a one-off pipeline setup, measured as a ~200 ms hitch the first time a train came into view.
     {const tr=world.trainRun;if(tr){let alive=true;disposers.add(()=>{alive=false;});
-     const warm=window.setTimeout(()=>{tr.warm(true);let job:Promise<unknown>=Promise.resolve();try{job=renderer.compileAsync(tr.root,camera,scene);}catch{}tr.warm(false);const prime=()=>{if(alive)tr.prime();};job.then(prime,prime);},5000);disposers.add(()=>window.clearTimeout(warm));}}
-    {const warm=window.setTimeout(()=>{const m=rideSplash.mesh;if(m.visible)return;m.visible=true;try{void renderer.compileAsync(m,camera,scene).catch(()=>{});}catch{}m.visible=false;},6000);disposers.add(()=>window.clearTimeout(warm));}
+     disposers.add(calmQ().admit('train-warm',5000,()=>{if(!alive)return;tr.warm(true);let job:Promise<unknown>=Promise.resolve();try{job=renderer.compileAsync(tr.root,camera,scene);}catch{}tr.warm(false);const prime=()=>{if(alive)tr.prime();};return job.then(prime,prime);}));}}
+    disposers.add(calmQ().admit('splash-warm',6000,()=>{const m=rideSplash.mesh;if(m.visible)return;m.visible=true;let job:Promise<unknown>|undefined;try{job=renderer.compileAsync(m,camera,scene).catch(()=>{});}catch{}m.visible=false;return job;}));
     disposers.add(()=>rideSplash.dispose());
     // Riding on sand (Nov 25 2026, lib/town/rideSand.ts): a ride on dry sand is ~15 % slower with a softer pull-away, eased over 0.3 s
     // at the sand's edge, and kicks up sand grains (the splash pool's sand(): no new draw or program). Roads, paths, built surfaces
@@ -2108,9 +2116,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // hitch while moving), write the stepping-up mark, THEN lift the cap (the 3.0 targets are allocated on the next frame); clear the
     // mark after STEPUP_SAFE_MS alive. A heat step-down first blocks the step-up for the session. `&res=` (motionResolution.fix) skips it.
     let visiblePlayMs=0,lastStepCheck=performance.now(),safeTimer=0;
-    const stepTimer=quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed()?window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
+    let stepTimer=0;const startStep=()=>{lastStepCheck=performance.now();stepTimer=window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
      if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}visiblePlayMs+=Math.min(dt,2000);
-     if(visiblePlayMs>=STEP_UP_AFTER_MS&&(motionResolution.settled(t)||visiblePlayMs>=2*STEP_UP_AFTER_MS/* never still (hovering, a bobbing camera): step up anyway after twice the wait */)&&stepUpAllowed()){clearInterval(stepTimer);stepping=true;crumb('stepup');recWrite();markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;stepping=false;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000):0;
+     if(visiblePlayMs>=STEP_UP_AFTER_MS&&(motionResolution.settled(t)||visiblePlayMs>=2*STEP_UP_AFTER_MS/* never still (hovering, a bobbing camera): step up anyway after twice the wait */)&&stepUpAllowed()){clearInterval(stepTimer);stepping=true;crumb('stepup');beacon('s:stepup-3x');recWrite();markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;beacon('e:stepup-3x');stepping=false;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000);};/* mem_calm: the step-up clock starts when the queue admits it (after the quiet window and a freeing pass) */if(quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed())disposers.add(calmQ().admit('stepup',0,startStep,9));
     disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
     const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();clearSteppingUp();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
@@ -2133,11 +2141,21 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // phones and tablets under the comic look (`&geofree=0` off, `&geofree=1` anywhere). The fishing backdrop is copied from the chunks
     // first (a few ms a slice); then a few passes after the island is built, and one a minute for parts built later. Characters
     // (createPlayer rigs), the vending cabinets and anything marked keepCpu are kept; the player is skipped too.
+    let calmFrame:((first:boolean)=>void)|null=null;// mem_calm geometry passes after frame 0 (below)
     if(geometryFreeEnabled(window.location.search,{comic:comicOn(),coarse:window.matchMedia('(pointer: coarse)').matches})){installUploadMarks();let passes=0,ready=false;
      // Until the backdrop is built, the chunks it copies from (and the umbrella canopies it copies whole) are held back; the rest goes now.
      const held=()=>{const out:T.Object3D[]=[player.root];if(ready)return out;for(const o of scene.children)if(isChunk(o))out.push(o);scene.traverse(o=>{if(o.userData.umbrellaAnimated)out.push(o);});return out;};
      const pass=()=>{if(!disposed&&!glGone&&!document.hidden){const f=freeGeometryCopies(scene,held());beacon(`geofree:${geometryFreeStats.passes} ${(f/1048576).toFixed(1)}MB`);}};
-     let prepBeacon=false;const prep=()=>{if(disposed)return;if(!prepBeacon){prepBeacon=true;beacon('backdrop:build');}if(focus.prepareBackdrop(8)){beacon('backdrop:ready');if(!ready){ready=true;pass();}}else window.setTimeout(prep,16);};window.setTimeout(prep,8000);
+     let prepBeacon=false;const prep=()=>{if(disposed)return;if(!prepBeacon){prepBeacon=true;beacon('backdrop:build');}if(focus.prepareBackdrop(8)){beacon('backdrop:ready');if(!ready){ready=true;pass();}}else window.setTimeout(prep,16);};
+     // mem_calm (lib/calmQueue.ts): a pass over ALL uploaded, eligible geometry (same rules, no SETTLE_MS wait) right after frame 0, then after
+     // each frame that uploaded something new (at most CALM_FREE_MAX, CALM_FREE_GAP_MS apart, for CALM_FREE_MS), and before each admitted
+     // job when something was uploaded since the last pass. The backdrop (already built at mount under mem_freeup) is a queue job otherwise.
+     if(calmQ().calm){let seen=-1,lastAt=0,extra=0,t0=0;
+      const freeAll=(why:string)=>{if(disposed||glGone||document.hidden)return;if(!ready&&sharedBackdropReady(scene))ready=true;seen=geometryFreeStats.uploads;lastAt=performance.now();const f=freeGeometryCopies(scene,held(),Infinity);beacon(`free:all ${(f/1048576).toFixed(1)}MB ${why}`);};
+      calmFrame=first=>{const now=performance.now();if(first){t0=now;freeAll('f0');return;}if(now-t0>CALM_FREE_MS){calmFrame=null;return;}if(geometryFreeStats.uploads!==seen&&now-lastAt>=CALM_FREE_GAP_MS&&extra<CALM_FREE_MAX){extra++;freeAll('up'+extra);}};
+      calmBefore.current=name=>{if(geometryFreeStats.uploads!==seen||name==='stepup')freeAll(name);};
+      if(sharedBackdropReady(scene))ready=true;else disposers.add(calmQ().admit('backdrop',8000,()=>new Promise<void>(res=>{const step=()=>{if(disposed){res();return;}if(focus.prepareBackdrop(8)){beacon('backdrop:ready');ready=true;freeAll('backdrop');res();}else window.setTimeout(step,16);};step();})));
+     }else window.setTimeout(prep,8000);
      const geoTimer=window.setInterval(()=>{pass();if(++passes===4){clearInterval(geoTimer);const slow=window.setInterval(pass,60_000);disposers.add(()=>clearInterval(slow));}},15_000);disposers.add(()=>clearInterval(geoTimer));
      (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{geoFree:geometryFreeStats,freeGeometry:()=>{focus.prepareBackdrop(Infinity);ready=true;return freeGeometryCopies(scene,[player.root],Infinity);}});}
     function wakeLoop(){if(!loopSleeping||disposed||isVideoPlaying())return;loopSleeping=false;cancelAnimationFrame(frame);last=performance.now();accumulator=0;frame=requestAnimationFrame(animate);}
@@ -2951,7 +2969,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         r.scale.y*=(1-.8*tp.flat)*(1+tp.wobble);r.scale.x*=(1+.6*tp.flat)*(1-.5*tp.wobble);r.scale.z*=(1+.6*tp.flat)*(1-.5*tp.wobble);r.rotation.z+=tp.roll;r.position.y+=tp.hop;}}
       {const p=player.root.position,sk=shadowSkipState;const speed=sk.ok&&dt>0?Math.hypot(p.x-sk.x,p.y-sk.y,p.z-sk.z)/dt:0,turn=sk.ok?camera.quaternion.angleTo(sk.q):0;sk.x=p.x;sk.y=p.y;sk.z=p.z;sk.q.copy(camera.quaternion);sk.ok=true;const wb=walkBall.state; heat.setSkip(shadowSkipWanted(shadowSkipMode(),{phone:quality.phone,x:location.x,z:location.z,blocked:Boolean(learning)||liveJoin.joined||liveKnockout.joined,speed,turn,ball:wb.mode==='attached'?0:Math.hypot(wb.vx,wb.vy,wb.vz),trainNear:world.trainRun?.movingNear??false}));}/* comic look, water-heavy places: shadow map every 2nd frame while nothing near moves fast (lib/graphics/shadowSkip.ts) */if(meTumble.age>=0)applyLocalTumble(meTumble,player.root,player.root.position.y);/* knocked over by a friend's ball: cosmetic, restored right after the render */const lb=party?.localBump?.on?party.localBump:stadiumFlight.pose.on?stadiumFlight.pose:null;if(lb)applyLocalBump(lb,player.root,vehicle.root);/* a friend bump: cosmetic, on the drawn frame only (restored right after the render; no gameplay code sees it) */if(!(learning&&venueById(learning)))islandShadowFit.update(camera);/* shadow flicker fix (Nov 28 2026, owner shot 296): the sun's shadow box is fitted to the camera that is DRAWN, so after every camera writer (the train ride's views, the zipline, ...). It ran before trainRide.applyCamera, so on the train the box was fitted to the follow camera the ride then replaced: part of the view fell outside the box (no shadows) and each refit as that hidden camera drifted moved and resized the box (whole shadows blinking, edges re-cut), even at rest. lib/graphics/islandShadows.ts */heat.beforeRender(location,Boolean(learning&&!quiz?.quiz)||(!learning&&!viewMoved&&Math.hypot(velocity.x,velocity.z)<.05&&games.stats.visiblePlayers>0));comicDepthSoft.value=learning||liveJoin.joined||liveKnockout.joined?0:1;/* players must read the far end of a pitch: lessons and joined live matches *//* comic depth softness: off in lessons (comicLook.ts COMIC_DEPTH) */lowChaseBegin(camera,player.root,dt);/* `?cam=low` comparison only (comicLook.ts); a no-op without it */renderer.render(scene,camera);lowChaseEnd(camera);renderStats.rendered++;trainView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);camera.getWorldPosition(trainCamPos);trainFrame.viewProj=trainView;trainFrame.camPos=trainCamPos;/* the trains cull with the camera as drawn (the ride views move it after the trains update) */heat.afterRender(now,ms,performance.now()-now,renderer.info.render.calls,learning??'');positionStore.frame(location.x,location.z);emitIslandFrame(now);islandFrameAt.current=performance.now();if(stickPaint.current){paintJoystick(joystick.current,stickPaint.current.x,stickPaint.current.y,stickTravelPx.current);stickPaint.current=null;}if(lb&&lb.on)restoreLocalBump(player.root,vehicle.root);restoreLocalTumble(player.root);if(tunSaved.on){tunSaved.on=false;camera.position.x=tunSaved.cx;camera.position.y=tunSaved.cy;hemi.intensity=tunSaved.hi;sun.intensity=tunSaved.si;hemi.color.setRGB(tunSaved.hr,tunSaved.hg,tunSaved.hb);if(tunSaved.pose){tunSaved.pose=false;const r=player.root;r.scale.set(tunSaved.sx,tunSaved.sy,tunSaved.sz);r.rotation.z=tunSaved.rz;r.position.y=tunSaved.py;}}if(bonkSaved.on){bonkSaved.on=false;const r=player.root;r.rotation.order=bonkSaved.order;r.rotation.x=bonkSaved.rx;r.rotation.y=bonkSaved.ry;r.scale.y=bonkSaved.sy;camera.position.x=bonkSaved.cx;camera.position.y=bonkSaved.cy;}// minimap and thumb move on this frame (heat pass 3)
       cameraMoving=camera.position.distanceToSquared(lastCameraPosition)>1e-8||1-Math.abs(camera.quaternion.dot(lastCameraQuaternion))>1e-10||camera.zoom!==lastCameraZoom;lastCameraPosition.copy(camera.position);lastCameraQuaternion.copy(camera.quaternion);lastCameraZoom=camera.zoom;
-      if(firstFrame){firstFrame=false;loadDiag()?.uninstall();bootMark('town:frame0-end');if(freeup)beacon(`free:frame0 ${fmb(freeChunksAfterUpload(scene))}MB`);{const stopPlay=startPlayBeacons(renderer,scene,isFreed);disposers.add(stopPlay);}setSceneReady(true);}
+      if(firstFrame){firstFrame=false;loadDiag()?.uninstall();bootMark('town:frame0-end');if(freeup)beacon(`free:frame0 ${fmb(freeChunksAfterUpload(scene))}MB`);calmFrame?.(true);{const stopPlay=startPlayBeacons(renderer,scene,isFreed);disposers.add(stopPlay);}setSceneReady(true);}else calmFrame?.(false);
     }
     if(new URLSearchParams(window.location.search).get('lesson')==='space'){rideRef.current='walk';setRideMode('walk');previousRide='walk';lessonCommand.current='intro';}
     const hiddenTransforms=createHiddenTransformGate(scene);
@@ -2971,12 +2989,12 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
   // The card code (PlayerCard, PlayerArt, photo manifests, film registry) is no longer in the island bundle: warm it while
   // the island is idle, and the binder's own chunk when the Paths menu opens, so a first card or binder opens without a parse stall.
   useEffect(()=>{if(!ready)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number;cancelIdleCallback?:(id:number)=>void};
-   const timer=setTimeout(()=>{const load=()=>{void import('./PositionGuide').then(()=>setGuideWarm(true),()=>{});};if(w.requestIdleCallback)w.requestIdleCallback(load,{timeout:4000});else load();},6000);return ()=>clearTimeout(timer);},[ready]);
+   return calmQ().admit('guide',6000,()=>new Promise<void>(res=>{const load=()=>{import('./PositionGuide').then(()=>{setGuideWarm(true);res();},()=>res());};if(w.requestIdleCallback)w.requestIdleCallback(load,{timeout:4000});else load();}));},[ready]);
   useEffect(()=>{if(settingsOpen){void import('./CardCollection');prefetchPart(loadFieldLearning);}},[settingsOpen]);
   // Lazy-load pass (Oct 7 2026): the island's dialogs load on first use. One idle warm-up, 8 s after the island is interactive and
   // only while the tab is visible, fetches the parts one tap away from anywhere (Paths, your character, a lesson, a chat); the HUD
   // focus warms what the player is standing next to; a new player's welcome starts loading with the island.
-  useEffect(()=>{if(!ready||failed)return;ensureStarterKit();return prefetchOnIdle([loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson],8000);},[ready,failed]);
+  useEffect(()=>{if(!ready||failed)return;ensureStarterKit();let stop=()=>{};const cancel=calmQ().admit('prefetch',8000,()=>{stop=prefetchOnIdle([loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson],0);});return ()=>{cancel();stop();};},[ready,failed]);
   useEffect(()=>{if(!ready)return;if(hudFocus==='talk')prefetchWhenIdle(loadCoachLesson);const part=hudFocus==='talk'?loadConversation:hudFocus==='vending'?loadVending:hudFocus==='learn'?loadFieldLearning:hudFocus==='enter'?loadCoaches:null;if(part)prefetchWhenIdle(part);},[hudFocus,ready]);
   useEffect(()=>{if(!returningFromArcade&&shouldShowIslandOnboarding())prefetchPart(loadOnboarding);},[]);
   /* Travel = ring radius − knob radius from the live bounds, so a bigger (or floating) ring keeps the same dead zone and full-tilt ratios. */
