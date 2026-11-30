@@ -28,7 +28,7 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (resumedThisSession() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, COMIC_PHONE_CAP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (resumedThisSession() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
   }
   return q;
 }
@@ -49,8 +49,12 @@ export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 2.5, 2.0,
  *  iPhone are ~2.25x the 2.0 ones (KICKOUT-MEMORY-NOV29.md). The owner's &res= / &shadow= switches are not capped. */
 export const LOST_PAGE_RATIO = 2.0, LOST_PAGE_SHADOW = 1024;
 export const lostPageCap = () => resumedThisSession() ? LOST_PAGE_RATIO : Infinity;
+/** FALLBACK (Nov 30 2026): one player's iPhone died on every game load after 3.0 became the default; phones are capped at 2.0
+ *  again (yesterday's proven setting) until the per-device safeguard ships. `&res=3` still gives the full screen ratio. Set to
+ *  Infinity to restore the 3.0 default. */
+export const COMIC_PHONE_CAP = 2.0;
 export function comicPhoneLadder(tier: number, dpr: number) {
-  const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))], lostPageCap());
+  const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))], COMIC_PHONE_CAP, lostPageCap());
   return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - COMIC_NOTCH)) };
 }
 /** Owner's tuning switches (comic look, LIVE builds too): `&res=<1..3>` a fixed render ratio (no moving / rest / tier steps);
