@@ -70,7 +70,7 @@ export function releaseSource(texture:T.Texture):boolean{
 /** Release `texture`'s source right after its first upload (see the top of this file). Returns its argument. */
 export function releaseAfterUpload<X extends T.Texture>(texture:X):X{
  if(!texture||!textureReleaseEnabled())return texture;
- const prev=texture.onUpdate;
- texture.onUpdate=function(this:unknown,tex:T.Texture){if(prev)prev.call(this,tex);releaseSource(texture);}as T.Texture['onUpdate'];
+ const prev=texture.onUpdate as unknown as ((t:T.Texture)=>void)|null;
+ texture.onUpdate=(function(this:unknown,tex:T.Texture){if(prev)prev.call(this,tex);releaseSource(texture);}) as unknown as T.Texture['onUpdate'];
  return texture;
 }
