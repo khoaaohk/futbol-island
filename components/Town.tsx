@@ -2954,7 +2954,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     });
     disposers.add(()=>stopVideoSubscription());
     bootMark('town:built');
-    camera.position.set(sceneSpawn.x+(initialFlying?16:18),23+initialHeight,sceneSpawn.z+(initialFlying?33:30));if(departure?.camera)camera.position.set(departure.camera.x,departure.camera.y,departure.camera.z);camera.lookAt(camera.position.x-16,initialHeight,camera.position.z-33);if(memOn('upload')){try{uploadGate=createUploadGate(renderer,baseRender,scene,camera,sceneSpawn,{textures:true,view:camera});bootMark('town:upload-start');}catch{uploadGate=null;}}cancelAnimationFrame(frame);if(!isVideoPlaying())frame=requestAnimationFrame(animate);
+    camera.position.set(sceneSpawn.x+(initialFlying?16:18),23+initialHeight,sceneSpawn.z+(initialFlying?33:30));if(departure?.camera)camera.position.set(departure.camera.x,departure.camera.y,departure.camera.z);camera.lookAt(camera.position.x-16,initialHeight,camera.position.z-33);if(memOn('upload')){try{uploadGate=createUploadGate(renderer,baseRender,scene,null,sceneSpawn,{textures:true,view:camera});/* no ahead compile: per-slice compileAsync built ~47 programs the first frames never draw (163 vs 116 linked, +50 MB GPU), so programs still link at first draw */bootMark('town:upload-start');}catch{uploadGate=null;}}cancelAnimationFrame(frame);if(!isVideoPlaying())frame=requestAnimationFrame(animate);
     return()=>{disposers.runAll();disposeTownSceneResources(scene);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();};
   },[]);
   useEffect(()=>{musicRef.current?.setDucked(Boolean(fieldCatalog||lesson));},[fieldCatalog,lesson]);
