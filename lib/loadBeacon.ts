@@ -7,7 +7,7 @@
  * first START step of a page (the Play tap, the warm build, Town's mount, the return warm); steps before that in a page are ignored,
  * so the title can still read the previous page's record. Recording stops after the 30 s alive mark. Never throws.
  */
-export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=120,BEACON_HEAD=40,BEACON_NAME_MAX=24;
+export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=200,BEACON_HEAD=40,BEACON_NAME_MAX=32,BEACON_SHOW=24;
 export const BEACON_STARTS:readonly string[]=['play','warm:start','town:effect','return-warm:start'];
 export type BeaconRecord={b:string;t0:number;n:number;steps:[string,number][]};
 type Store={getItem(k:string):string|null;setItem(k:string,v:string):void};
@@ -16,7 +16,7 @@ let rec:BeaconRecord|null=null,done=false,aliveSet=false;
 function local():Store|null{try{return typeof localStorage!=='undefined'?localStorage:null;}catch{return null;}}
 /** Test hook: forget this page's record. */
 export function beaconResetForTest(){rec=null;done=false;aliveSet=false;}
-/** Records `step` (≤ 24 chars) at the start of a load stage. */
+/** Records `step` (≤ 32 chars) at the start of a load stage. */
 export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUILD){
  try{
   if(done)return;const name=String(step).slice(0,BEACON_NAME_MAX);
@@ -32,9 +32,12 @@ export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUI
 export function readBeacon(s:Store|null=local()):BeaconRecord|null{
  try{const v=s?.getItem(BEACON_KEY);if(!v)return null;const r=JSON.parse(v) as BeaconRecord;return r&&Array.isArray(r.steps)?r:null;}catch{return null;}
 }
-/** Plain text for the title panel / console: build, count, the last 12 steps with seconds. */
+/** Plain text for the title panel / console: build, count, then the last BEACON_SHOW steps with seconds in two columns (older left,
+ *  newer right; the last line of the right column is the last step). */
 export function beaconText(r:BeaconRecord|null):string{
  if(!r)return 'load beacon: none';
- const last=r.steps.slice(-12).map(([n,ms])=>`${(ms/1000).toFixed(2).padStart(7)}s ${n}`);
- return [`load beacon ${r.b||'(no build id)'} · ${new Date(r.t0).toISOString().slice(5,19)} · ${r.n??r.steps.length} steps`,...last].join('\n');
+ const last=r.steps.slice(-BEACON_SHOW).map(([n,ms])=>`${(ms/1000).toFixed(2).padStart(6)}s ${n}`);
+ const half=Math.ceil(last.length/2),left=last.slice(0,last.length-half),right=last.slice(last.length-half),wl=Math.max(0,...left.map(l=>l.length));
+ const rows=right.map((rt,i)=>left[i-(right.length-left.length)]!==undefined?`${left[i-(right.length-left.length)].padEnd(wl)} | ${rt}`:`${''.padEnd(wl)} | ${rt}`);
+ return [`load beacon ${r.b||'(no build id)'} · ${new Date(r.t0).toISOString().slice(5,19)} · ${r.n??r.steps.length} steps`,...rows].join('\n');
 }

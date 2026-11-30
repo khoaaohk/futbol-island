@@ -431,9 +431,12 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   const f=comicMotion.forcePost;if(f!==undefined)return f;if(aa==='post')return 1;if(aa==='none')return 0;if(aa==='lite')return 2;
   let dpr=1;try{dpr=window.devicePixelRatio||1;}catch{}return comicNativeRatio(renderer.getPixelRatio(),dpr)?COMIC_NATIVE_POST:1;
  }
+ let diagPassed=false;// load beacons for the first comic frame (lib/graphics/loadDiag.ts)
  function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number,usePost:0|1|2){
   if(smooth)mat.uniforms.uSmooth.value=comicMotion.forceSmooth??(aa==='ink'||!aaStill()?1:0);
+  if(!diagPassed)beacon('frame0:comic-scene');
   renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
+  if(!diagPassed){diagPassed=true;beacon('frame0:ink');}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
   renderer.setRenderTarget(null);
   const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;u.uLin.value.set(1/cam.near,(cam.far-cam.near)/(cam.near*cam.far));

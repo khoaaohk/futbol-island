@@ -1,4 +1,4 @@
-import * as T from 'three';import {beacon} from '../loadBeacon';
+import * as T from 'three';import {beacon} from '../loadBeacon';import {loadDiag,DIAG_OBJECT_CAP} from './loadDiag';
 /**
  * Budgeted GPU upload before the island's first frame (Nov 30 2026, lane B item 4, audit/MEMLOAD-NOV30.md "mem_upload").
  *
@@ -48,7 +48,9 @@ function texturesOf(m:T.Material|T.Material[],seen:Set<T.Texture>):T.Texture[]{
 export type UploadScope={/** Upload textures too (Town). The warm build uploads geometry only: its materials' textures are not all sampled at
  *  load, and pre-uploading every one cost +41 MB of GPU memory (measured). */textures:boolean;/** Only what the first frame can draw:
  *  bounds within VIEW_NEAR of the spawn (the sun's box and the near view) or inside a widened spawn view (`camera`); the rest uploads
- *  when it first comes into view, as before (the same lazy end state, no extra resident memory). */view:T.Camera|null};
+ *  when it first comes into view, as before (the same lazy end state, no extra resident memory). */view:T.Camera|null;
+ /** Diagnostic (`&gate=notex`): draw the slices with their REAL materials (their programs link in the gate) while every texture they
+  *  sample is held back (version 0 during the draw: three binds nothing and uploads it at the first real frame). */realMaterials?:boolean};
 /** Near radius always uploaded by the view scope (m): the phone's sun box with its scrolling-cache padding sits well inside it. */
 export const VIEW_NEAR=120;
 /** True when a sphere (world centre, radius) can be drawn by the first frame: near the spawn, or inside the spawn camera's view widened
@@ -88,7 +90,8 @@ export type UploadGate={pending():boolean;step():void;stats:{slices:number;done:
 export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Object3D,camera:T.Camera)=>void,scene:T.Scene,camera:T.Camera|null,from:{x:number;z:number},scope:UploadScope={textures:true,view:null},budget=UPLOAD_BUDGET_BYTES):UploadGate{
  const entries=collect(scene,from,scope),slices=planUploadSlices(entries,budget);let upMB=0;
  const stats={slices:slices.length,done:0,bytes:entries.reduce((s,e)=>s+e.bytes,0),meshes:entries.length,textures:entries.reduce((s,e)=>s+e.textures.length,0),compileMs:0,ms:0};
- const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});
+ beacon(`gate:begin ${stats.meshes}it ${(stats.bytes/1048576).toFixed(0)}MB ${slices.length}sl`);
+ const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;const override=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});holder.overrideMaterial=override;
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam=new T.OrthographicCamera();
  const compileScene=new T.Scene();compileScene.matrixWorldAutoUpdate=false;
  let compiling=0,compileStart=0,lastSliceAt=0,disposed=false;
@@ -103,8 +106,11 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
   const prevTarget=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled,autoClear=renderer.autoClear;
   for(const m of meshes){m.visible=true;m.frustumCulled=false;m.onBeforeRender=noop;m.onAfterRender=noop;}
   (holder as unknown as {children:T.Object3D[]}).children=meshes;// drawn where they are (matrixWorld kept), never re-parented
+  const held:[T.Texture,number][]=[];const real=!!scope.realMaterials;
+  if(real){holder.overrideMaterial=null;const seen=new Set<T.Texture>();for(const m of meshes)for(const t of texturesOf(m.material,seen)){held.push([t,t.version]);t.version=0;}}
+  const diag=stats.done===1?loadDiag():null;diag?.armObjects(DIAG_OBJECT_CAP);
   try{renderer.shadowMap.enabled=false;renderer.autoClear=false;renderer.setRenderTarget(target);baseRender.call(renderer,holder,cam);}
-  finally{(holder as unknown as {children:T.Object3D[]}).children=[];renderer.setRenderTarget(prevTarget);renderer.shadowMap.enabled=shadows;renderer.autoClear=autoClear;
+  finally{diag?.armObjects(0);for(const [t,v] of held)t.version=v;if(real)holder.overrideMaterial=override;(holder as unknown as {children:T.Object3D[]}).children=[];renderer.setRenderTarget(prevTarget);renderer.shadowMap.enabled=shadows;renderer.autoClear=autoClear;
    meshes.forEach((m,i)=>{const s=saved[i];m.visible=s.v;m.frustumCulled=s.f;m.onBeforeRender=s.b;m.onAfterRender=s.a;});}
   for(const e of slice){doneGeo.add(e.mesh.geometry);for(const t of e.textures){doneTex.add(t);try{renderer.initTexture(t);}catch{/* a texture the first frame would also skip */}}}
   try{renderer.getContext().flush();}catch{}
@@ -112,7 +118,7 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
  return {stats,
   pending(){return !disposed&&(stats.done<slices.length||compiling>0&&performance.now()-lastSliceAt<UPLOAD_COMPILE_WAIT_MS);},
   step(){if(disposed)return;const t0=performance.now();
-   if(stats.done<slices.length){const slice=slices[stats.done++];upMB+=slice.reduce((s,e)=>s+e.bytes,0)/1048576;beacon(`up:${stats.done} ${upMB.toFixed(1)}MB`);upload(slice);compileSlice(slice.map(e=>e.mesh).filter(m=>m.name!=='static-shadow-batch'));lastSliceAt=performance.now();}
+   if(stats.done<slices.length){const slice=slices[stats.done++];upMB+=slice.reduce((s,e)=>s+e.bytes,0)/1048576;beacon(`up:${stats.done} ${upMB.toFixed(1)}MB`);upload(slice);beacon(`gate:${stats.done} end`);compileSlice(slice.map(e=>e.mesh).filter(m=>m.name!=='static-shadow-batch'));lastSliceAt=performance.now();}
    stats.ms+=performance.now()-t0;},
   dispose(){disposed=true;target.dispose();(holder.overrideMaterial as T.Material).dispose();}};
 }
