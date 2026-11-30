@@ -162,7 +162,8 @@ assert.equal(Q.quizFeedbackText('Look again: the defender has moved toward the b
  const sel=learning.match(/const select=\(lesson:FieldLesson\)=>\{[^\n]*/)[0];
  assert(!/setIntro|data-lesson-opener/.test(learning),'the lesson opener card is gone');
  assert(/setPlaying\(true\)/.test(sel)&&/playing:true/.test(sel)&&!/playing:false/.test(sel),'a lesson picked from the list plays straight away');
- assert(/setPlaying\(!isQuiz\);\s*session\.current=\{[^}]*playing:!isQuiz,/.test(learning),'the Paths launch plays straight away (a resumed quiz stays on its question)');
+ // Nov 30 2026: a pitch Learn with the player's own quiz unfinished offers it instead (tests/pitch-learn-entry.cjs); Paths unchanged.
+ assert(/const play=!isQuiz&&!offer;[\s\S]{0,200}?setPlaying\(play\);\s*session\.current=\{[^}]*playing:play,/.test(learning),'the Paths launch plays straight away (a resumed quiz stays on its question)');
  // A 5-question quiz: two right first time, a reload, three more right first time → the card answers survive.
  const store=memoryStorage(),N=5;
  let run=R.loadQuizRun('futsal','learnf_roles31',store);assert.equal(run.tried.size,0);
