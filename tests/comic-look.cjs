@@ -85,11 +85,13 @@ ok('comic ground paint: one small tile per surface bound in place of the detail 
   assert(t1.tex<=6&&t1.alu<=143,`composite tier 1 over budget: ${t1.alu}/${t1.tex} (budget 143 ALU / 6 reads)`)/* was 126 until Nov 29 2026: +17 for the shore rule (no ink on ground next to under-sea pixels: the full-width line at the water's edge). TO WIN BACK in heat trim 2. */;assert(C2.COMIC_DEPTH.from>=60,'nothing softens within reach of the player');});
  // heat PROPOSALS ?aa= (MORNING SUMMARY 6, Nov 28): off by default (default program untouched); the smoother adds six reads at most, no pass
  ok('aa proposals: off by default, smoother variant = the default composite + six reads',()=>{
-  assert.equal(C2.comicAaMode(),'post','no ?aa flag on a phone (this test\'s window is a phone): the smoother AFTER the ink (Nov 29 2026, deliberate: was ink)');assert(/comicPhone\(\)\?'post':'msaa'/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/comicLook.ts'),'utf8')),'owner Nov 28: phones default to aa=ink, desktop keeps MSAA');const F=C2.COMIC_COMPOSITE_FRAG,S2=C2.COMIC_SMOOTH_FRAG;
+  assert.equal(C2.comicAaMode(),'auto','no ?aa flag on a phone (this test\'s window is a phone): the smoother AFTER the ink below the screen\'s ratio, none at it (Nov 30 2026, deliberate: was post, PIXELS-NOV30.md)');assert(/comicPhone\(\)\?'auto':'msaa'/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/comicLook.ts'),'utf8')),'owner Nov 28: phones default to aa=ink, desktop keeps MSAA');const F=C2.COMIC_COMPOSITE_FRAG,S2=C2.COMIC_SMOOTH_FRAG;
   assert(!/uSmooth/.test(F)&&/uSmooth/.test(S2),'the smoother lives only in the proposal program');
   const a=P.programCost(F,{}),b=P.programCost(S2,{});console.log(`     composite ${a.alu}/${a.tex} -> with smoother ${b.alu}/${b.tex}`);assert(b.tex-a.tex<=6,'smoother reads '+(b.tex-a.tex));
   // aa=post (Nov 29): the composite stays the lean program; the post pass is 5 reads on flat pixels, 9 on edges
   const pp=P.programCost(C2.COMIC_POST_FRAG,{});console.log(`     post pass ${pp.alu}/${pp.tex}`);assert(pp.tex<=9,'post reads '+pp.tex);assert(!/tDepth/.test(C2.COMIC_POST_FRAG),'no depth in the post pass');
+  // aa=auto (Nov 30 2026, PIXELS-NOV30.md): native = a ratio within COMIC_NATIVE_SLACK (.25) of the screen's: no smoother pass, no target
+  assert(C2.comicNativeRatio(3,3)&&C2.comicNativeRatio(2.75,3)&&!C2.comicNativeRatio(2.5,3)&&C2.comicNativeRatio(2,2)&&!C2.comicNativeRatio(1.5,2),'native = ratio >= dpr - .25');
   assert.equal(C2.comicShadowTaps(),9,'comic shadows: 9-tap B-spline (Nov 29)');});}
 ok('comic sky atlas: authored clouds with open sky between them (not a noise field)',()=>{
  const d=S.comicSkyAtlas(),{w,h}=S.COMIC_SKY_ATLAS;let solid=0;for(let i=3;i<d.length;i+=4)if(d[i]>127)solid++;const cover=solid/(w*h);
@@ -120,16 +122,19 @@ ok('budget pass (Nov 28): far fade is vertex-only and only for marked comic dres
 {const fsrc=(search)=>{global.window={location:{search},matchMedia:()=>({matches:true}),devicePixelRatio:3};const L3=createLoader();L3('lib/graphics/shadowEdgeFade.ts');const C3=L3('lib/graphics/comicLook.ts'),W3=L3('lib/graphics/waterSurface.ts');C3.comicOn();
   const m=new T.MeshStandardMaterial({...W3.SEA_WATER_LOOK});m.map=new T.Texture();W3.patchOceanMaterial(m);const sh={uniforms:{},vertexShader:T.ShaderLib.physical.vertexShader,fragmentShader:T.ShaderLib.physical.fragmentShader};m.onBeforeCompile(sh,null);
   const p=P.patched(T,m,'physical','ACESFilmicToneMapping',{...stock,...C3.comicChunks(stock)});return {C3,W3,m,frag:sh.fragmentShader,vert:sh.vertexShader,cost:P.programCost(p.source,p.defines,[desk,fx])};};
- const same=fsrc('?look=comic&time=sunset'),ship=fsrc('?look=comic&time=sunset&sea=shipped'),off=fsrc('');
+ const same=fsrc('?look=comic&time=sunset'),ship=fsrc('?look=comic&time=sunset&sea=shipped'),off=fsrc(''),nocut=fsrc('?look=comic&time=sunset&seacut=0');
  ok('same-look sea: the comic default; &sea=shipped is the shipped program byte for byte; the same-look edits are all applied; static budget pinned',()=>{
   assert.equal(same.C3.comicSeaMode(),'same');assert.equal(ship.C3.comicSeaMode(),'live');assert.equal(off.C3.comicSeaMode(),'live');
   assert.equal(ship.frag,off.frag,'&sea=shipped: the shipped fragment source');assert.equal(ship.vert,same.vert,'the vertex stage is untouched');
-  assert.equal(ship.m.customProgramCacheKey(),off.m.customProgramCacheKey());assert(/-same1$/.test(same.m.customProgramCacheKey()));
+  assert.equal(ship.m.customProgramCacheKey(),off.m.customProgramCacheKey());assert(/-same1c$/.test(same.m.customProgramCacheKey()),'Nov 30 cuts in the key');assert(/-same1$/.test(nocut.m.customProgramCacheKey()),'&seacut=0: the Nov 28 key');
   assert.equal((same.frag.match(/waterRibbonP\(/g)||[]).length,3,'definition + both layers');assert(!/\bwaterRibbon\(mat2/.test(same.frag),'no full search left in the block');
   for(const g of ['if(k1>0.)st=k1*waterRibbonP','if(k2>0.)st=max(st','if(nearK<1.&&pxS<3.5){float sw=','if(smoothstep(10.+20.*s.a*vSeaA.w,6.,d)*smoothstep(.8,3.5,d)>0.){float cyc=','&&road>0.&&skyPx<1.){','if(pxS<4.){float sb='])assert(same.frag.includes(g),'missing edit '+g);
   // the shipped colour constants are all still there, unchanged (owner: "keep the water the exact same colour")
   const nums=s=>(s.match(/vec3\([^()]*\)/g)||[]).sort().join('|');assert.equal(nums(same.frag.replace(W3x(same).RIBBON_PRUNED_GLSL,'')),nums(ship.frag),'same vec3 constants');
   console.log(`     ocean same-look (worst-case static, both sides of every new skip) ${same.cost.alu}/${same.cost.tex} vs shipped ${ship.cost.alu}/${ship.cost.tex}`);
+  // Nov 30 2026 (PIXELS-NOV30.md part 3): the two exact cuts (shoal grazing fade only where diveClr > 0; skyPx = pxS)
+  for(const g of ['if(diveClr>0.){vec3 ev=','skyPx=pxS;'])assert(same.frag.includes(g)&&!nocut.frag.includes(g),'Nov 30 cut '+g);
+  console.log(`     ocean Nov 30 cuts: ${same.cost.alu}/${same.cost.tex} vs &seacut=0 ${nocut.cost.alu}/${nocut.cost.tex}`);assert(same.cost.alu<nocut.cost.alu&&same.cost.tex<=nocut.cost.tex,'the cuts cost less');
   assert(same.cost.tex<=ship.cost.tex,'no added texture read');assert(same.cost.alu<=ship.cost.alu+105,'same-look worst-case ALU '+same.cost.alu+' over its pin (shipped + 105: the skip tests and the 9 bound tests)');});
  ok('same-look sea: the pruned F1 / F2 search returns the very same two distances as the full 3x3 search (200k random cells, worst-case jitter)',()=>{
   let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};

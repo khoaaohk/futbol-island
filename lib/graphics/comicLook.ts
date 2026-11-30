@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {installShadowKernel} from './shadowKernel';
+import {isProductionHost} from '../dev/debugHooks';
 /**
  * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
  * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the
@@ -225,14 +226,23 @@ export function comicDofOn():boolean{if(dofFlag===null){try{const v=new URLSearc
  *  `&aa=moveink` = move, with the smoother on the moving frames only.
  *  `&aa=post`  MSAA off always + the same smoother as its own small pass AFTER the ink (COMIC_POST_FRAG below): the ink lines are
  *              smoothed too (the smoother inside the composite runs before the ink, so the ink stayed stair-stepped; Nov 29 2026).
+ *  `&aa=auto`  (phones' default since Nov 30 2026, PIXELS-NOV30.md) = post, but NO smoother pass and no smoother target while the
+ *              still picture is drawn at the screen's own ratio (COMIC_NATIVE_SLACK): one render pixel is one screen pixel there.
+ *  `&aa=none`  MSAA off, no smoother at all (the composite draws straight to the canvas; A / B aid).
  *  Desktop is a proposal as well (the flags act on any device, so the owner can compare on a laptop). */
-export type ComicAa='msaa'|'move'|'ink'|'moveink'|'post';
+export type ComicAa='msaa'|'move'|'ink'|'moveink'|'post'|'auto'|'none';
+/** aa=auto: the still picture counts as native (no smoother) at a render ratio >= the screen's ratio minus this. The moving frames
+ *  follow the still picture's decision (the ladder's moving step sits just under it), so the target never comes and goes on a walk. */
+export const COMIC_NATIVE_SLACK=.25,COMIC_POST_RELEASE_MS=4000;
+export const comicNativeRatio=(ratio:number,dpr:number)=>ratio>=(dpr||1)-COMIC_NATIVE_SLACK;
+/** Dev hooks on any non-production host (localhost `next start` too: the measuring scripts run on production builds). */
+const devHooks=()=>{if(process.env.NODE_ENV!=='production')return true;try{return !isProductionHost(window.location.hostname);}catch{return false;}};
 let aaFlag:ComicAa|null=null;
-export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. Nov 29 2026 (owner's first real-iPhone test: the ink was stair-stepped): phones default to 'post', the same smoother moved AFTER the ink (its own small pass; `&aa=ink` = the Nov 28 default). */let m:ComicAa=comicPhone()?'post':'msaa';try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa'||v==='post')m=v;}catch{}aaFlag=m;}return aaFlag;}
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. Nov 29 2026 (owner's first real-iPhone test: the ink was stair-stepped): phones default to 'post', the same smoother moved AFTER the ink (its own small pass; `&aa=ink` = the Nov 28 default). */let m:ComicAa=comicPhone()?'auto':'msaa';/* Nov 30 2026: 'auto' (post below the screen's ratio, no smoother at it) */try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa'||v==='post'||v==='auto'||v==='none')m=v;}catch{}aaFlag=m;}return aaFlag;}
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
-export const comicMotion:{still:boolean;stillSince:number;switches:number;force?:'moving'|'still';forceSmooth?:0|1}={still:true,stillSince:-1,switches:0};// force: dev scripts only
+export const comicMotion:{still:boolean;stillSince:number;switches:number;force?:'moving'|'still';forceSmooth?:0|1;forcePost?:0|1}={still:true,stillSince:-1,switches:0};// force: dev scripts only
 export function comicMotionUpdate(now:number,moving:boolean,sharpNow:boolean){
  const m=comicMotion;let still=m.still;
  if(sharpNow){still=true;m.stillSince=-1;}else if(moving){still=false;m.stillSince=-1;}
@@ -326,7 +336,7 @@ void main(){vec3 L=vec3(.299,.587,.114);vec2 t=uTexel;vec3 px=texture2D(tColor,v
 const POST_VERT=/* glsl */`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 const COMPOSITE_VERT=/* glsl */`uniform vec3 uUwRow;varying vec2 vUv;varying float vUwRow;void main(){vUv=position.xy*.5+.5;vUwRow=dot(uUwRow,vec3(vUv,1.));gl_Position=vec4(position.xy,0.,1.);}`;
 
-export type ComicStats={pass:boolean;width:number;height:number};
+export type ComicStats={pass:boolean;width:number;height:number;post?:boolean};
 const installed=new WeakSet<T.WebGLRenderer>();
 export const comicStats:ComicStats={pass:false,width:0,height:0};
 /** Install the look on the island renderer (no-op without `?look=comic`). Idempotent. */
@@ -359,7 +369,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  let target:T.WebGLRenderTarget|null=null;
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
- const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink',post=aa==='post';
+ const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink',post=aa==='post'||aa==='auto'||aa==='none';
  // aa=post: the composite goes to postTarget (no depth, no MSAA), then the smoother pass draws it to the canvas
  let postTarget:T.WebGLRenderTarget|null=null;const postScene=new T.Scene(),postMat=post?new T.ShaderMaterial({toneMapped:false,vertexShader:POST_VERT,fragmentShader:COMIC_POST_FRAG,depthTest:false,depthWrite:false,uniforms:{tColor:{value:null},uTexel:{value:new T.Vector2()}}}):null;
  const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:smooth?COMIC_SMOOTH_FRAG:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
@@ -376,20 +386,30 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   // aa=move / moveink: a second, MSAA-free target allocated with the first and resized with it; each frame picks one (no
   // re-allocation, no dispose on a switch). aa=ink: only the MSAA-free one. Default: only the MSAA one (as before).
   if(aa!=='msaa'){if(!targetNo){targetNo=makeTarget(w,h,0);}else if(targetNo.width!==w||targetNo.height!==h)targetNo.setSize(w,h);}
-  if(post){if(!postTarget)postTarget=new T.WebGLRenderTarget(w,h,{samples:0,depthBuffer:false});else if(postTarget.width!==w||postTarget.height!==h)postTarget.setSize(w,h);}
+  // aa=auto: the smoother pass (and its target) only below the screen's own ratio; released COMIC_POST_RELEASE_MS after its last use
+  const usePost=post&&postWanted();
+  if(post&&!postCompiled&&postMat){postCompiled=true;try{renderer.compile(postScene,quadCam);}catch{}}// the smoother program is ready before a heat step first needs it (no compile hitch then)
+  if(usePost){postUsed=performance.now();if(!postTarget)postTarget=new T.WebGLRenderTarget(w,h,{samples:0,depthBuffer:false});else if(postTarget.width!==w||postTarget.height!==h)postTarget.setSize(w,h);}
+  else if(postTarget&&performance.now()-postUsed>COMIC_POST_RELEASE_MS){postTarget.dispose();postTarget=null;}
+  comicStats.post=usePost;
   if(aa!=='ink'&&!post){if(!target){
    // Flagged as an XR target so three writes the SAME finished picture into it as to the canvas (tone mapping + sRGB encode in
    // every program, including the raw-output ShaderMaterials such as the sky dome), stored as plain RGBA8 (no hardware sRGB):
    // the program keys match the canvas path, so dropping the pass (heat tier) never recompiles anything.
    target=makeTarget(w,h,samples);}
   else if(target.width!==w||target.height!==h)target.setSize(w,h);}
-  if(aa==='ink'||post||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h);else pass(target!,scene,camera,cam,w,h);
+  if(aa==='ink'||post||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h,usePost);else pass(target!,scene,camera,cam,w,h,false);
  };
  function makeTarget(w:number,h:number,n:number){
   const t=new T.WebGLRenderTarget(w,h,{samples:n,depthBuffer:true,colorSpace:T.SRGBColorSpace});t.texture.internalFormat='RGBA8';
   (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);return t;}
- let targetNo:T.WebGLRenderTarget|null=null;
- function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number){
+ let targetNo:T.WebGLRenderTarget|null=null,postUsed=-1e9,stillPr=-1,postCompiled=aa==='none';
+ function postWanted():boolean{
+  const f=comicMotion.forcePost;if(f!==undefined)return f===1;if(aa==='post')return true;if(aa==='none')return false;
+  const pr=renderer.getPixelRatio();if(aaStill()||stillPr<0)stillPr=pr;// moving frames follow the still picture's ratio
+  let dpr=1;try{dpr=window.devicePixelRatio||1;}catch{}return !comicNativeRatio(stillPr,dpr);
+ }
+ function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number,usePost:boolean){
   if(smooth)mat.uniforms.uSmooth.value=comicMotion.forceSmooth??(aa==='ink'||!aaStill()?1:0);
   renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
@@ -403,7 +423,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
    if(dv){u.uRange.value.set(dv.from,dv.to,U.inkFrom,U.inkTo);u.uUw.value.set(-1e9,0,1,U.mix);u.uInk.value.copy(inkDive.set(INK[0],INK[1],INK[2]).lerp(u.uHaze.value as T.Vector3,U.tint));u.uSoft.value=1;u.uDof.value=comicUwBlurOn()?U.blur:0;u.uW.value=Math.max(1,u.uW.value*U.line);}
    else{u.uRange.value.set(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220);const e=cam.matrixWorld.elements,ty=Math.tan(cam.fov*Math.PI/360)/(cam.zoom||1),tx=ty*cam.aspect;
     u.uUw.value.set(ud.comicSea===undefined?-1e9:ud.comicSea-U.skin-e[13],0,.75,COMIC_DEPTH.mix);u.uUwRow.value.set(2*e[1]*tx,2*e[5]*ty,-e[9]-e[1]*tx-e[5]*ty);u.uInk.value.set(INK[0],INK[1],INK[2]);}}
-  if(postTarget&&postMat){renderer.setRenderTarget(postTarget);baseRender(quadScene,quadCam);renderer.setRenderTarget(null);postMat.uniforms.tColor.value=postTarget.texture;postMat.uniforms.uTexel.value.set(1/w,1/h);baseRender(postScene,quadCam);}
+  if(usePost&&postTarget&&postMat){renderer.setRenderTarget(postTarget);baseRender(quadScene,quadCam);renderer.setRenderTarget(null);postMat.uniforms.tColor.value=postTarget.texture;postMat.uniforms.uTexel.value.set(1/w,1/h);baseRender(postScene,quadCam);}
   else baseRender(quadScene,quadCam);
   renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
   comicStats.pass=true;comicStats.width=w;comicStats.height=h;lastTarget=target;
@@ -411,7 +431,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  let lastTarget:T.WebGLRenderTarget|null=null;
  const aaStill=()=>comicMotion.force?comicMotion.force==='still':comicMotion.still;
  // dev-only measuring hook (heat A/B scripts: time the composite alone against the last frame's target)
- if(process.env.NODE_ENV!=='production'){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>lastTarget??target;(dev as {motion?:typeof comicMotion}).motion=comicMotion;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
+ if(devHooks()){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>lastTarget??target;(dev as {motion?:typeof comicMotion}).motion=comicMotion;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
  renderer.render=withChunks(render);
  renderer.compile=withChunks(renderer.compile.bind(renderer));
  // compileAsync calls this.compile (wrapped above) synchronously, so it is not wrapped again
