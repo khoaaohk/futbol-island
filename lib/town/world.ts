@@ -2250,13 +2250,17 @@ export function* buildTownSteps(scene: T.Scene) {
   /** World bounds of a piece's vertices (the same numbers as computeBoundingBox on its transformed clone). */
   const DIRECT_ATTRS=new Set(['position','normal','uv','color']);
   /** Every piece: only plain Float32 position / normal / uv / colour (no morphs), and the same final attribute set and colour width. */
-  const directFits=(pieces:readonly Piece[])=>{let sig='';
-    for(const d of pieces){const g=d.object.geometry;if(Object.keys(g.morphAttributes).length||g.morphTargetsRelative)return false;const names:string[]=[];
-      for(const k in g.attributes){const a=g.attributes[k] as T.BufferAttribute&{isInstancedBufferAttribute?:boolean};if(!DIRECT_ATTRS.has(k)||!(a instanceof T.BufferAttribute)||a.isInstancedBufferAttribute||a.normalized||!(a.array instanceof Float32Array))return false;
-        if(a.itemSize!==(k==='uv'?2:k==='color'?a.itemSize:3)||k==='color'&&a.itemSize!==3&&a.itemSize!==4)return false;names.push(k);}
-      if(!g.attributes.position)return false;
-      const color=d.paint?3:(g.attributes.color?.itemSize??0),s2=['normal'].filter(k=>names.includes(k)).join()+'|'+color;if(!sig)sig=s2;else if(sig!==s2)return false;}
-    return true;};
+  const directWhy=(pieces:readonly Piece[]):string=>{let sig='';
+    for(const d of pieces){const g=d.object.geometry;if(Object.keys(g.morphAttributes).length||g.morphTargetsRelative)return 'morph';const names:string[]=[];
+      for(const k in g.attributes){const a=g.attributes[k] as T.BufferAttribute&{isInstancedBufferAttribute?:boolean;isInterleavedBufferAttribute?:boolean;isBufferAttribute?:boolean};
+        if(a.isInterleavedBufferAttribute)return 'interleaved:'+k;if(!a.isBufferAttribute)return 'notattr:'+k;
+        // extra shader attributes (aVerge, aTree, aTrail...): copied as they are, like mergeGeometries does; same type / width in every piece
+        if(!DIRECT_ATTRS.has(k)){if(a.isInstancedBufferAttribute)return 'instanced';names.push(k+'/'+a.array.constructor.name+'/'+a.itemSize+'/'+a.normalized+'/'+(a as T.BufferAttribute&{gpuType?:number}).gpuType);continue;}/* not instanceof: BufferGeometryUtils' attributes come from another three instance in Node tests */if(a.isInstancedBufferAttribute)return 'instanced';if(a.normalized)return 'normalized:'+k;if(!(a.array instanceof Float32Array))return 'type:'+k+':'+a.array.constructor.name;
+        if(a.itemSize!==(k==='uv'?2:k==='color'?a.itemSize:3)||k==='color'&&a.itemSize!==3&&a.itemSize!==4)return 'itemSize:'+k+a.itemSize;names.push(k);}
+      if(!g.attributes.position)return 'noposition';
+      const color=d.paint?3:(g.attributes.color?.itemSize??0),s2=names.filter(k=>k==='normal'||k.includes('/')).sort().join()+'|'+color;if(!sig)sig=s2;else if(sig!==s2)return 'mixed:'+sig+'/'+s2;}
+    return '';};
+  const directFits=(pieces:readonly Piece[])=>!directWhy(pieces);
   // Scratch for the attributes that are packed or copied at the end of each chunk (grown, reused: nothing per piece, nothing per chunk).
   let scrN=new Float32Array(0),scrC=new Float32Array(0),scrU=new Float32Array(0),scrI=new Uint32Array(0);
   const vA=new T.Vector3(),nM=new T.Matrix3();
@@ -2266,13 +2270,17 @@ export function* buildTownSteps(scene: T.Scene) {
     const g0=pieces[0].object.geometry,hasN=!!g0.attributes.normal,cw=pieces[0].paint?3:(g0.attributes.color?.itemSize??0);
     let V=0,I=0;for(const d of pieces){const g=d.object.geometry,n=g.attributes.position.count;V+=n;I+=g.index?g.index.count:n;}
     const P=new Float32Array(V*3);
+    const extras:{k:string;out:T.TypedArray;item:number;src:T.BufferAttribute}[]=[];
+    for(const k in g0.attributes)if(!DIRECT_ATTRS.has(k)){const a=g0.attributes[k] as T.BufferAttribute,C=a.array.constructor as new(n:number)=>T.TypedArray;extras.push({k,out:new C(V*a.itemSize),item:a.itemSize,src:a});}
+    const copyExtras=(G:T.BufferGeometry,v:number,n:number)=>{for(const e of extras)e.out.set((G.attributes[e.k].array as T.TypedArray).subarray(0,n*e.item),v*e.item);};
     if(hasN&&scrN.length<V*3)scrN=new Float32Array(Math.ceil(V*3*1.25));if(cw&&scrC.length<V*cw)scrC=new Float32Array(Math.ceil(V*cw*1.25));
     if(scrU.length<V*2)scrU=new Float32Array(Math.ceil(V*2*1.25));if(scrI.length<I)scrI=new Uint32Array(Math.ceil(I*1.25));
     let v0=0,i0=0,maxIndex=0;
     for(const d of pieces){const g=d.object.geometry,sp=g.attributes.position as T.BufferAttribute,n=sp.count,m=d.matrix;
-      if(d.geom){const G=d.geom,A=(k:string)=>G.attributes[k].array as Float32Array;P.set(A('position'),v0*3);if(hasN)scrN.set(A('normal'),v0*3);scrU.set(A('uv'),v0*2);if(cw)scrC.set(A('color'),v0*cw);
+      if(d.geom){const G=d.geom,A=(k:string)=>G.attributes[k].array as Float32Array;P.set(A('position'),v0*3);if(hasN)scrN.set(A('normal'),v0*3);scrU.set(A('uv'),v0*2);if(cw)scrC.set(A('color'),v0*cw);copyExtras(G,v0,n);
         if(d.wind){const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));view.setAttribute('uv',new T.BufferAttribute(scrU.subarray(v0*2,(v0+n)*2),2));markSway(view,d.wind[0],d.wind[1],d.wind[2]);}
         const gi=G.index!;for(let j=0,c=gi.count;j<c;j++){const x=gi.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=gi.count;v0+=n;continue;}
+      copyExtras(g,v0,n);
       for(let i=0;i<n;i++){vA.fromBufferAttribute(sp,i).applyMatrix4(m);const o=(v0+i)*3;P[o]=vA.x;P[o+1]=vA.y;P[o+2]=vA.z;}
       const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));
       if(hasN){const sn=g.attributes.normal as T.BufferAttribute;nM.getNormalMatrix(m);for(let i=0;i<n;i++){vA.fromBufferAttribute(sn,i).applyNormalMatrix(nM);const o=(v0+i)*3;scrN[o]=vA.x;scrN[o+1]=vA.y;scrN[o+2]=vA.z;}
@@ -2289,6 +2297,7 @@ export function* buildTownSteps(scene: T.Scene) {
     if(hasN)merged.setAttribute('normal',packValues('normal',scrN.subarray(0,V*3),3,{pack,dropZeroUv:false})!);
     {const u=packValues('uv',scrU.subarray(0,V*2),2,{pack:uvPack,dropZeroUv:uvPack&&dropUv,material});if(u)merged.setAttribute('uv',u);}
     if(cw)merged.setAttribute('color',packValues('color',scrC.subarray(0,V*cw),cw,{pack,dropZeroUv:false})!);
+    for(const e of extras){const a=new T.BufferAttribute(e.out,e.item,e.src.normalized),gt=(e.src as T.BufferAttribute&{gpuType?:number}).gpuType;if(gt!==undefined)(a as T.BufferAttribute&{gpuType?:number}).gpuType=gt;merged.setAttribute(e.k,a);}
     merged.setIndex(new T.BufferAttribute(maxIndex>=65535?scrI.slice(0,I):Uint16Array.from(scrI.subarray(0,I)),1));
     return merged;};
   const worldBox=(o:T.Mesh)=>{const p=o.geometry.getAttribute('position'),b=new T.Box3(),v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);b.expandByPoint(v.set(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z)));}return b;};// fround: the clone stored Float32
@@ -2340,7 +2349,7 @@ export function* buildTownSteps(scene: T.Scene) {
   for(const [key,batch] of batches){const {material,castShadow}=batch;
     // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
     // straight into its final arrays; any other batch is cloned and merged as before (same content either way).
-    if(batch.pieces.length){if(directFits(batch.pieces))packStats.direct++;else packStats.fallback++;}
+    if(batch.pieces.length){const why=directWhy(batch.pieces);if(!why)packStats.direct++;else{packStats.fallback++;const r=packStats.why as Record<string,number>;r[why]=(r[why]??0)+1;}}
     if(batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.geom??d.object.geometry.clone().applyMatrix4(d.matrix);if(!d.geom)finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return g;});batch.pieces=[];}
     const geometries=batch.geometries,direct=batch.pieces.length>0;
     const counts=direct?batch.pieces.map(d=>d.object.geometry.getAttribute('position').count):geometries.map(g=>g.getAttribute('position').count),icounts=direct?batch.pieces.map((d,i)=>d.object.geometry.index?d.object.geometry.index.count:counts[i]):geometries.map(g=>g.index!.count);
