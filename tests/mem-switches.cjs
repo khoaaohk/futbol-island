@@ -30,4 +30,6 @@ ok('wiring: mem_scratch (Summit pieces released after the build; rail wire lists
  assert.ok(cat>0&&rel>cat,'released only after the catenary copied them');
  // nothing reads the wire lists after the release except buildCatenary (defined below, called once above)
  const after=t.slice(rel+60),fn=after.indexOf('function buildCatenary(');assert.ok(fn>0);assert.doesNotMatch(after.slice(0,fn),/cw\.[pncr]\b/);});
+ok('wiring: mem_scratch task boundaries after Summit Isle, the Island Line and the drape (only with the switch on)',()=>{
+ const w=r('lib/town/world.ts');assert.match(w,/const memSlices=memOn\('scratch'\);/);assert.equal((w.match(/if\(memSlices\)yield;/g)||[]).length,3);});
 console.log(n+' passed');
