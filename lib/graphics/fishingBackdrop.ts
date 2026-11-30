@@ -1,4 +1,4 @@
-import * as T from 'three';import {memOn} from '../memSwitches';
+import * as T from 'three';import {memOn} from '../memSwitches';import {attributeScale} from './vertexPack';
 
 /**
  * Fishing backdrop (Oct 15 2026, user: "the background while fishing is not rendering fully. we need it to render but, not detailed"
@@ -137,13 +137,15 @@ void main(){
   type Kept={piece:Piece;color:T.Color;colors:ArrayLike<number>|null;twoSided:boolean;box:number[]|null;coarse:boolean};
   const keep=new Map<string,Kept[]>();
   for(const mesh of src.chunks){
-   const color=baseColor(mesh.material as T.Material);if(!color)continue;
+   let color=baseColor(mesh.material as T.Material);if(!color)continue;
    const g=mesh.geometry,pos=g.getAttribute('position') as T.BufferAttribute|undefined,index=g.index;if(!pos||!index||pos.itemSize!==3||(pos as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute)continue;
    const info=mesh.userData.pieces as {starts:number[];kinds:string[]}|undefined;
    const starts=info?.starts??[0],kinds=info?.kinds??[''];
    const key=chunkCellKey(mesh),list=keep.get(key)??[];keep.set(key,list);const cellBox=cellOf(key).box;
    const ca=g.getAttribute('color') as T.BufferAttribute|undefined;
-   const colors=(mesh.material as T.MeshStandardMaterial).vertexColors&&ca&&ca.itemSize===3&&!ca.normalized?ca.array:null;
+   const colors=(mesh.material as T.MeshStandardMaterial).vertexColors&&ca&&ca.itemSize===3?ca.array:null;
+   // Packed chunk colours (vertexPack.ts `mem_pack`, Uint16 normalized): the raw values times attributeScale, folded into the base colour.
+   if(colors&&ca){const s=attributeScale(ca);if(s!==1)color=color.clone().multiplyScalar(s);}
    // Double-sided sources (leaves, flags, thin panels) get their triangles twice, reversed, so the single-sided backdrop keeps them.
    const twoSided=(mesh.material as T.Material).side===T.DoubleSide;
    const pa=pos.array,idx=index.array;let tri=0;
@@ -167,7 +169,7 @@ void main(){
    if(tick()){yield;sliceStart=performance.now();}
   }
   for(const mesh of src.extras){
-   const color=baseColor(mesh.material as T.Material);if(!color)continue;
+   let color=baseColor(mesh.material as T.Material);if(!color)continue;
    const g=mesh.geometry,pos=g.getAttribute('position');if(!pos)continue;
    const key=extraCell(mesh),list=keep.get(key)??[];keep.set(key,list);
    const b=new T.Box3().setFromBufferAttribute(pos as T.BufferAttribute).applyMatrix4(mesh.matrixWorld);cellOf(key).box.union(b);
@@ -191,7 +193,7 @@ void main(){
      vo+=8;continue;
     }
     const pa=(g.getAttribute('position') as T.BufferAttribute).array,index=g.index,ia=index?index.array:null;
-    const na0=g.getAttribute('normal') as T.BufferAttribute|undefined,na=!twoSided&&na0&&na0.itemSize===3&&!na0.normalized&&!(na0 as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&mesh.name.startsWith(CHUNK)?na0.array:null;
+    const na0=g.getAttribute('normal') as T.BufferAttribute|undefined,na=!twoSided&&na0&&na0.itemSize===3&&!(na0 as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&mesh.name.startsWith(CHUNK)?na0.array:null;const nk=na0?127*attributeScale(na0):127;
     const extra=!mesh.name.startsWith(CHUNK);if(extra)mesh.updateWorldMatrix(true,false);
     for(let i=v0;i<v1;i++){
      const o=(vo+i-v0)*3;
@@ -199,7 +201,7 @@ void main(){
      else{positions[o]=pa[i*3];positions[o+1]=pa[i*3+1];positions[o+2]=pa[i*3+2];}
      if(vc){colors[o]=byte(vc[i*3]*color.r);colors[o+1]=byte(vc[i*3+1]*color.g);colors[o+2]=byte(vc[i*3+2]*color.b);}
      else{colors[o]=byte(color.r);colors[o+1]=byte(color.g);colors[o+2]=byte(color.b);}
-     if(na){normals[o]=Math.round(na[i*3]*127);normals[o+1]=Math.round(na[i*3+1]*127);normals[o+2]=Math.round(na[i*3+2]*127);}
+     if(na){normals[o]=Math.round(na[i*3]*nk);normals[o+1]=Math.round(na[i*3+1]*nk);normals[o+2]=Math.round(na[i*3+2]*nk);}
     }
     const shift=vo-v0;
     if(ia)for(let i=i0;i<i1;i++)all[io++]=ia[i]+shift;else for(let i=i0;i<i1;i++)all[io++]=i+shift;
