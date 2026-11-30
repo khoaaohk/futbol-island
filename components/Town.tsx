@@ -65,7 +65,7 @@ import {sweepGoalFrame,type FrameHit} from '@/lib/town/goalCollisions';
 import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
-import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind} from '@/lib/playSession';
+import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind} from '@/lib/playSession';
 import {countStability} from '@/lib/analytics/stabilityEvents';
 import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
 import {isChunk} from '@/lib/graphics/fishingBackdrop';
@@ -495,7 +495,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const waterView=useSyncExternalStore(waterStore.subscribe,waterStore.get,waterStore.server),waterCluster=waterButtonsFor(waterView);
   const actionCluster:readonly JobButton[]|null=zipRiding?ZIP_BUTTONS:trainCluster??waterCluster??jobButtons;
   const pressCluster=(b:JobButton,phase:'tap'|'down'|'up')=>{if(zipRiding)zipActions.press(b.id as ZipActionId,phase);else if(trainRiding)trainRideActions.press(b.id as TrainActionId,phase);else if(waterCluster)waterActions.press(b.id as WaterActionId,phase);else pressJob(b,phase);};
-  const selectRide=(mode:TravelMode)=>{if(waterStore.get().inWater)return;if(!tunnelMode(mode)&&inTunnelRef.current){fuelStore.say(TUNNEL_MODE_NOTE[0],TUNNEL_MODE_NOTE[1]);return;}/* Nov 27 2026 (owner): only walking and riding in the tunnel (lib/town/tunnelWalk.ts) *//* rides stop at the waterline (decision 11): walk out first */const jobId=getJobRuntime()?.run?.def.id??null;if(!rideAllowed(mode,jobActiveRef.current,jobId)){jobNoteRef.current(jobId==='bug-scout'?BUG_FLY_NOTE:RIDE_WAIT_NOTE);return;}if(!fuelAllowsRide(mode))return;if(mode==='jetpack'){pendingRide.current=null;cancelLanding.current=true;}if(rideRef.current==='jetpack'&&mode!=='jetpack'){pendingRide.current=mode;return;}rideRef.current=mode;setRideMode(mode);};
+  const selectRide=(mode:TravelMode)=>{if(!Object.hasOwn(TRAVEL_MODES,mode))return;/* Nov 30 2026: an unknown id (a debug hook's 'skateboard') crashed the HUD label read into the island error screen */if(waterStore.get().inWater)return;if(!tunnelMode(mode)&&inTunnelRef.current){fuelStore.say(TUNNEL_MODE_NOTE[0],TUNNEL_MODE_NOTE[1]);return;}/* Nov 27 2026 (owner): only walking and riding in the tunnel (lib/town/tunnelWalk.ts) *//* rides stop at the waterline (decision 11): walk out first */const jobId=getJobRuntime()?.run?.def.id??null;if(!rideAllowed(mode,jobActiveRef.current,jobId)){jobNoteRef.current(jobId==='bug-scout'?BUG_FLY_NOTE:RIDE_WAIT_NOTE);return;}if(!fuelAllowsRide(mode))return;if(mode==='jetpack'){pendingRide.current=null;cancelLanding.current=true;}if(rideRef.current==='jetpack'&&mode!=='jetpack'){pendingRide.current=mode;return;}rideRef.current=mode;setRideMode(mode);};
   const cycleRide=()=>{const order:TravelMode[]=['walk','scooter','bike','moped','jetpack'].filter(m=>!inTunnelRef.current||tunnelMode(m)) as TravelMode[];selectRide(order[(order.indexOf(rideRef.current)+1)%order.length]);};/* Nov 27 2026: in the tunnel the cycle skips the jetpack (moped -> walk; it used to stop on the refusal and stay on the moped) */
   const [fieldCatalog,setFieldCatalog]=useState<Format|null>(null),learningFormat=useRef<Format|null>(null);learningFormat.current=fieldCatalog;
   const gamesRef=useRef<ReturnType<typeof createFieldRuntime>|null>(null);
@@ -2061,8 +2061,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const beat=()=>{if(disposed)return;markPlaying();saveArcadeDeparture.current();};
     const onPageHide=()=>{saveArcadeDeparture.current();markLeft();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
-    window.addEventListener('pagehide',onPageHide);window.addEventListener('pageshow',onPageShow);document.addEventListener('visibilitychange',beat);
-    disposers.add(()=>{clearInterval(beatTimer);window.removeEventListener('pagehide',onPageHide);window.removeEventListener('pageshow',onPageShow);document.removeEventListener('visibilitychange',beat);});
+    /* Nov 30 2026: a hidden visibilitychange follows pagehide on a leave; only a shown page re-marks (lib/playSession.ts markVisible) */const onVis=()=>{if(disposed)return;saveArcadeDeparture.current();markVisible(document.hidden);};window.addEventListener('pagehide',onPageHide);window.addEventListener('pageshow',onPageShow);document.addEventListener('visibilitychange',onVis);
+    disposers.add(()=>{clearInterval(beatTimer);window.removeEventListener('pagehide',onPageHide);window.removeEventListener('pageshow',onPageShow);document.removeEventListener('visibilitychange',onVis);});
     // A lost WebGL context (the GPU process restarted, or memory pressure): pause drawing; three rebuilds its state on a restore and
     // everything uploads again. If no restore comes within GL_RESTORE_WAIT_MS (or the CPU copies of the geometry were freed, so a
     // re-upload would draw nothing), a calm card offers "Back to the island" (a fresh page at the same spot) instead of a dead view.

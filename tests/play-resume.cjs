@@ -47,12 +47,25 @@ assert.deepEqual(boot(memStore({[P.PLAY_MARK_KEY]:mark({})}),{search:'?from=konb
 {const s=memStore();P.markPlaying(NOW,s);assert.equal(P.resumeKind(P.readMark(s),'reload',NOW+1),'reload');P.markLeft(NOW+1,s);
  assert.equal(P.resumeKind(P.readMark(s),'reload',NOW+2),null);assert.equal(P.resumeKind(P.readMark(s),'back_forward',NOW+2),'back');
  P.markUpdateReload(NOW+3,s);P.markLeft(NOW+4,s);assert.equal(P.resumeKind(P.readMark(s),'reload',NOW+5),'update','pagehide after the update mark keeps it');}
+// Nov 30 2026 (audit/RIDE-RELOAD-NOV30.md): a leave fires pagehide, THEN a hidden visibilitychange (measured in Chrome). The hidden
+// event must not re-mark the page as playing, or every deliberate leave reads as a died page ('reload' on the next plain /play).
+{const s=memStore();P.markPlaying(NOW,s);P.markLeft(NOW+1,s);P.markVisible(true,NOW+2,s);
+ assert.equal(P.readMark(s).left,NOW+1,'the hidden event after pagehide keeps left');
+ assert.equal(P.resumeKind(P.readMark(s),'navigate',NOW+3),null,'a link / typed /play after a room trip is not a resume');
+ assert.equal(P.resumeKind(P.readMark(s),'reload',NOW+3),null,'the player\'s own reload is not counted as a died page');
+ P.markVisible(false,NOW+4,s);assert.equal(P.readMark(s).left,undefined,'shown again (back-forward cache): playing again');}
 // wiring
 const root=read('lib/rootView.ts'),cfg=read('next.config.mjs'),town=read('components/Town.tsx'),upd=read('lib/buildUpdate.ts');
 assert.match(root,/RESUME_BOOT/,'ROOT_VIEW_BOOT runs the resume check');assert.match(root,/'resume'/,'GAME_FROM has resume');
 assert.match(cfg,/arcade\|konbini\|museum\|shop\|resume/,'next.config rewrites from=resume to /island-return');
 for(const re of [/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
 assert.match(upd,/markUpdateReload\(\)/,'the update reload comes straight back in');
+assert.match(town,/addEventListener\('visibilitychange',onVis\)/,'Town re-marks on visibility through markVisible');
+assert.match(town,/const onVis=\(\)=>\{[^}]*markVisible\(document\.hidden\)/,'onVis passes the hidden state');
+assert.doesNotMatch(town,/addEventListener\('visibilitychange',beat\)/,'no unconditional re-mark on a hidden event');
+assert.match(town,/const selectRide=\(mode:TravelMode\)=>\{if\(!Object\.hasOwn\(TRAVEL_MODES,mode\)\)return;/,'an unknown ride id is ignored, not a crash');
+assert.match(cfg,/process\.env\.FI_LOCAL_BUILD_ID = `local-/,'one local build id for the client bundle and /api/build-id');
+assert.doesNotMatch(cfg,/\|\| `local-\$\{Date\.now\(\)/,'no per-worker Date.now() build id');
 const cid=read('lib/analytics/countIds.ts');
 assert.match(cid,/\.\.\.STABILITY_COUNT_ROWS\.map\(\(\[e\]\)=>'ks:'\+e\)/,'ks: ids are in FIXED_COUNT_IDS');
 for(const e of ['reload','update','back','ctxlost','ctxback','ctxcard'])assert.match(cid,new RegExp(`\\['${e}',`),`event ${e}`);

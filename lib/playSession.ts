@@ -37,6 +37,13 @@ export function readMark(s:Store|null=store()):PlayMark|null{
 const writeMark=(m:PlayMark,s:Store|null=store())=>{try{s?.setItem(PLAY_MARK_KEY,JSON.stringify(m));}catch{/* no marker: reloads show the title as before */}};
 /** Town: this tab is in the game now (mount, heartbeat, tab shown again, a page restored from the back-forward cache). */
 export function markPlaying(now=Date.now(),s:Store|null=store()){writeMark({v:1,at:now},s);}
+/**
+ * visibilitychange (Nov 30 2026, audit/RIDE-RELOAD-NOV30.md): only a page that becomes VISIBLE is "playing" again. A leave fires
+ * pagehide and THEN a hidden visibilitychange (Chrome, Safari); re-marking on that hidden event wiped `left`, so every deliberate
+ * leave (a room, a link, the player's own reload) looked like a died page: the next plain /play load resumed as 'reload', counted
+ * ks:reload_* and set the lower-ratio flag. A tab hidden without leaving keeps the last heartbeat (at most HEARTBEAT_MS old).
+ */
+export function markVisible(hidden:boolean,now=Date.now(),s:Store|null=store()){if(!hidden)markPlaying(now,s);}
 /** pagehide: the page is going away on purpose (or into the back-forward cache). */
 export function markLeft(now=Date.now(),s:Store|null=store()){const m=readMark(s);if(m&&!m.update)writeMark({...m,left:now},s);}
 /** lib/buildUpdate.ts, just before its own reload: come straight back in. */
