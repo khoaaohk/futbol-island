@@ -64,6 +64,10 @@ binData.forEach((b,k)=>fs.writeFileSync(path.join(dir,`g${k}.bin`),b));
 const manifest={v:1,bakeId,look,spawn:SPAWN,made:new Date().toISOString(),chunks:outChunks,bins:binData.map((b,k)=>({file:`g${k}.bin`,bytes:b.length,chunks:bins[k].length})),missing};
 fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
 fs.writeFileSync(path.join(base,'public/island/current.json'),JSON.stringify({[look]:bakeId}));
+// ---- streaming packs (lane "loader", scripts/bake-island-packs.cjs): <bakeId>/packs/manifest.json + p<k>-<sha>.bin, pre-gzipped
+{const P=require('./bake-island-packs.cjs'),pm=P.writePacks(P.chunksFromSpikeBake(dir).chunks,{outDir:path.join(dir,'packs'),bakeId,look});
+ console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, gzip ${(pm.bytes/1048576).toFixed(1)} MB (${pm.filter})`);}
+// ---- end packs
 let gz=0,br=0;for(const b of binData){gz+=zlib.gzipSync(b,{level:6}).length;br+=zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9}}).length;}
 const MB=b=>(b/1048576).toFixed(1);
 console.log(`bake ${bakeId}: ${chunks.length} chunks (missing merge indices ${missing.length}), ${binData.length} bins; build ${(buildMs/1000).toFixed(1)} s, total ${((Date.now()-t0)/1000).toFixed(1)} s`);

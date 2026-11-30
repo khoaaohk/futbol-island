@@ -15,6 +15,12 @@ const cacheAssets = [
   { source: `/:dir(${ASSET_DIRS})/:path*.json`, headers: [{ key: 'Cache-Control', value: 'public, max-age=300, stale-while-revalidate=86400' }] },
   { source: '/stories/eleven/:film/:file([a-z0-9]+-[0-9a-f]{12}\\.m4a)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   { source: '/stories/paths/chapters/:file(ink-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+  //  4. Pre-built island (Nov 30 2026, scripts/bake-island-packs.cjs, lib/town/islandPacks.ts). Packs are named by the sha256 of
+  //     their bytes: one year, immutable. They are PRE-GZIPPED and decoded on the device with DecompressionStream, so they go out
+  //     as opaque application/octet-stream (not on Vercel's compression list: sent as-is) with NO Content-Encoding. The manifest
+  //     and current.json (the pointer to the current bake) revalidate every time (cheap 304s).
+  { source: '/island/:path*', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
+  { source: '/island/:bake/packs/:file(p[0-9]+-[0-9a-f]{12}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
 ];
 // Security headers on every response (Nov 8 2026). The rule is FIRST so the specific rules below still win; Next sends the
 // headers of every matching rule, and none of these keys (no Cache-Control, no X-Robots-Tag) collides with a later rule.
