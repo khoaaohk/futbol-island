@@ -107,7 +107,7 @@ const S=L.STADIUM;
  const tgt=feed.target;tgt.addEventListener('dispose',()=>disposed.push('rt'));feed.dispose();phone.dispose();
  assert.deepEqual(disposed,['rt'],'teardown disposes the render target');assert(!parent.children.some(o=>o.name==='stadium-screen-back'),'meshes removed');
  const sit=src('lib/town/stadiumSit.ts'),town=src('components/Town.tsx');
- assert(/feed\.update\(renderer,scene,camera,nowMs,dc,live\?ball:null,tier,ports\.phone\?\[screen\.mesh,crowd\.mesh,crowd\.flags\]:\[screen\.mesh\],live\?score:null,held\(\),busy\)/.test(sit),'stadiumSit feeds dc, the live ball, the hide list (phones: the crowd and flags too) and the score');
+ assert(/feed\.update\(renderer,scene,camera,nowMs,dc,live\?ball:null,tier,ports\.phone\?\[screen\.mesh,\.\.\.crowd\.meshes,crowd\.flags\]:\[screen\.mesh\],live\?score:null,held\(\),busy\)/.test(sit),'stadiumSit feeds dc, the live ball, the hide list (phones: the crowd and flags too) and the score');
  assert(/frustum\.intersectsSphere\(sphere\)\|\|!!broadcastView\.frustum\?\.intersectsSphere\(sphere\)/.test(src('lib/town/fieldRuntime.ts'))&&/\|\|!!broadcastView\.frustum\?\.intersectsSphere\(playerView\)/.test(src('lib/town/fieldRuntime.ts')),'the matches draw for the feed camera too (no empty pitch)');
  // Nov 27 2026 (release-nov27): the tunnel's draw-frame block (bore camera clamp, lamp light, bump pose; all restored after the
  // render, no render of its own) now sits between the feed and the main render, so up to 14 lines may follow, none of them a render.
