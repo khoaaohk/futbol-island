@@ -64,7 +64,7 @@ function loadPreload(env,game){
  return cjs('components/root/islandPreload.ts',{
   './gameLoader':{loadGameModule:()=>{env.log.imports.push('game');return Promise.resolve(game??null);}},
   './gamePrefetch':{FIRST_FRAME_IMAGES:['/vending/products/balls-x.webp']},
-  '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/playSession':{crashMarked:()=>false,markLoadStart:()=>{},clearLoading:()=>{}},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm!==false,memPhone:()=>!!env.phone}},
+  '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{},clearLoading:()=>{}},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
   {window:env.win,document:env.doc,navigator:env.navigator,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});
 }
 (async()=>{
@@ -121,15 +121,19 @@ function loadPreload(env,game){
  {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));
   P.warmIsland('create');await new Promise(r=>setImmediate(r));P.warmIsland('play');await env.flush();assert.equal(env.log.steps,6);}
 
- // mem_warm (Nov 30 2026, audit/MEMLOAD-NOV30.md): a phone / tablet builds nothing behind the title before a tap (Start, Welcome
- // back); its Play still warms (eager, behind the water fill). `&mem_warm=0` restores the title build; desktop is unchanged.
+ // mem_warm (Nov 30 2026, audit/MEMLOAD-NOV30.md), OPT-IN since release-mem1: by default a phone / tablet builds the island behind
+ // the title (Start, Welcome back) as on the live site; `&mem_warm=1` makes it build nothing before a tap (its Play still warms,
+ // eager, behind the water fill). A crash-marked device still skips the returning build. Desktop is unchanged.
  for(const intent of ['create','returning']){
   {const env=fakeBrowser();env.phone=true;const P=loadPreload(env,fakeGame(env));P.warmIsland(intent);await env.flush();
-   assert.equal(env.log.steps,0,`phone: ${intent} builds nothing before a tap`);assert.equal(env.log.imports.filter(x=>x==='game').length,0,'… not even the game module');
-   P.warmIsland('play');await env.flush();assert.equal(env.log.steps,6,'phone: Play builds the island');}
-  {const env=fakeBrowser();env.phone=true;env.memWarm=false;const P=loadPreload(env,fakeGame(env));P.warmIsland(intent);await env.flush();
-   assert.equal(env.log.steps,6,`mem_warm=0: phone ${intent} builds behind the title again`);}
+   assert.equal(env.log.steps,6,`phone default: ${intent} builds behind the title (live behaviour)`);}
+  {const env=fakeBrowser();env.phone=true;env.memWarm=true;const P=loadPreload(env,fakeGame(env));P.warmIsland(intent);await env.flush();
+   assert.equal(env.log.steps,0,`mem_warm=1: phone ${intent} builds nothing before a tap`);assert.equal(env.log.imports.filter(x=>x==='game').length,0,'… not even the game module');
+   P.warmIsland('play');await env.flush();assert.equal(env.log.steps,6,'mem_warm=1: phone Play builds the island');}
   {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland(intent);await env.flush();assert.equal(env.log.steps,6,`desktop: ${intent} unchanged`);}}
+ {const env=fakeBrowser();env.phone=true;env.crash=true;const P=loadPreload(env,fakeGame(env));P.warmIsland('returning');await env.flush();
+  assert.equal(env.log.steps,0,'crash-marked phone: returning builds nothing behind the title');
+  P.warmIsland('play');await env.flush();assert.equal(env.log.steps,6,'crash-marked phone: Play builds the island');}
 
  // 5. The warm module: no frame loop, one compile, a released context when unused; Town takes it on mount.
  {const warm=fs.readFileSync('lib/town/islandWarm.ts','utf8'),code=warm.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,'');
