@@ -10,7 +10,7 @@ const src=fs.readFileSync(file,'utf8');
 assert.match(src,/^'use client';/,'error boundaries are client components');
 assert.match(src,/export default function GameError\(\{error,reset\}/,'default export takes error + reset');
 assert.equal((src.match(/^export /gm)||[]).length,1,'only the default export (Next special file)');
-assert.match(src,/isChunkError\(error\)\)window\.location\.reload\(\);else reset\(\);/,'chunk failures reload, other errors reset');
+assert.match(src,/isChunkError\(error\)\)\{markUpdateReload\(\);window\.location\.reload\(\);\}else reset\(\);/,'chunk failures reload, other errors reset');
 assert.match(src,/disabled=\{offline\}/,'Try again waits for the connection');
 assert.match(src,/Your island is saved\./,'reassures the kid the save is kept');
 assert(!/setInterval|setTimeout|requestAnimationFrame/.test(src),'no timers or polling (heat rule)');

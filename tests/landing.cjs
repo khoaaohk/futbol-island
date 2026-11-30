@@ -35,7 +35,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
    const css=read('components/landing/Title.module.css');
    assert(css.includes('.actions[data-title-state=boot] [data-boot-card=returning],:global(html[data-title-code]) .actions[data-title-state=boot] [data-boot-card=new]{display:none}'),'the returning card (Play) is hidden at boot unless a save code is known');
    assert(css.includes(':global(html[data-title-code]) .actions[data-title-state=boot] [data-boot-card=returning]{display:grid}'),'Play shows only with the pre-paint save-code flag');}}
- assert.match(read('next.config.mjs'),/source: '\/play', has: \[\{ type: 'query', key: 'from', value: '\^\(arcade\|konbini\|museum\|shop\)\$' \}\], destination: '\/island-return'/,'the /play?from= rewrite to the static island-return page');}
+ assert.match(read('next.config.mjs'),/source: '\/play', has: \[\{ type: 'query', key: 'from', value: '\^\(arcade\|konbini\|museum\|shop\|resume\)\$' \}\], destination: '\/island-return'/,'the /play?from= rewrite to the static island-return page');}
 
 // 1b. Nov 3 2026 (owner): the feature tour is the home page `/`, the game is /play. /learn → `/` (308); the game's old `/?…`
 //     links (door returns, Stripe returns, party invites, store, dev switches) → /play with the same query; the title screen's
@@ -43,7 +43,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
 {const cfg=read('next.config.mjs');
  assert.match(cfg,/\{ source: '\/learn', missing: \[\{ type: 'query', key: 'q' \}\], destination: '\/library', permanent: true \}/,'/learn is a permanent redirect to /library (except /learn?q=, the search)');
  assert.match(cfg,/source: '\/learn\/:slug\(\(\?!lessons\$\)/,'old lesson URLs still redirect to /learn/lessons/<id>');
- assert.match(cfg,/const GAME_FROM = 'arcade\|konbini\|museum\|shop\|e2e';/);
+ assert.match(cfg,/const GAME_FROM = 'arcade\|konbini\|museum\|shop\|e2e\|resume';/);
  for(const k of ['panel','party','store','coffee'])assert(cfg.includes(`'${k}'`),`/?${k}= redirects to /play`);
  assert.match(cfg,/\.map\(has => \(\{ source: '\/', has: \[has\], destination: '\/play', permanent: true \}\)\)/,'each old game query on / redirects to /play (query kept)');
  assert(!fs.existsSync(path.join(ROOT,'app/page.tsx')),'no app/page.tsx: `/` is app/(site)/page.tsx');
