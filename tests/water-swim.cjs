@@ -92,7 +92,7 @@ ok('the wake and the strokes while swimming; Fly up: the jetpack takes off out o
  assert.doesNotMatch(town.match(/const flyUp=[^\n]*/)[0],/fuelAllowsRide/,'the swim switcher uses the silent fuel check, so SWIM_RIDE_NOTE is the one note');
  assert.match(town,/rooftop\.reset\(x,z,water\.state\.rootY\);/,'the climb starts from the water line');
  assert.match(town,/if\(id==='swimride'\)\{if\(phase!=='tap'\)return;if\(flyUp\(\)\)\{tapHaptic\(\);sound\.ui\('click'\);\}else fuelStore\.say\('No fuel',SWIM_RIDE_NOTE\);return;\}/,'the switcher: fly up, or the hint');
- assert.match(town,/const selectRide=\(mode:TravelMode\)=>\{if\(waterStore\.get\(\)\.inWater\)return;/,'no land ride can be picked in the water');
+ assert.match(town,/const selectRide=\(mode:TravelMode\)=>\{(?:if\(!Object\.hasOwn\(TRAVEL_MODES,mode\)\)return;(?:\/\*[^*]*\*\/)?)?if\(waterStore\.get\(\)\.inWater\)return;/,'no land ride can be picked in the water');
  assert.match(town,/if\(id==='swimfast'\)\{if\(down&&!e\.repeat\)waterActions\.press\(id,'down'\);else if\(!down\)waterActions\.press\(id,'up'\);\}else if\(down&&!e\.repeat\)waterActions\.press\(id,'tap'\);/,'Space is a hold, Q (Dive) a tap');
  // A scooter / bike / moped that splashes down swims (walk), and the ride comes back on the first dry step (cheaper than parking it).
  assert.match(town,/if\(rideRef\.current!=='walk'\)\{if\(rideRef\.current!=='jetpack'\)rideBeforeWater=rideRef\.current;rideRef\.current='walk';setRideMode\('walk'\);\}/,'a mid-ride drop swims');
@@ -164,7 +164,7 @@ ok('Town wiring: the cluster swap, the parked ball, no kicks in the sea, the spl
  assert.match(town,/const ballPlayer=water\.inWater&&BALL_STAYS_ON_SAND&&water\.state\.park\?water\.state\.park:/,'decision 3: the ball follows the parked spot');
  assert.match(town,/&&!jobFrame\.ball&&!water\.inWater\)\{/,'no dribble sync while in the sea');
  assert.match(town,/if\(jobButtonsRef\.current\|\|water\.inWater(\|\|practice\.bare)?\)\{input\.current\.kick=input\.current\.juggle=false;/,'kick and juggle off in the water');
- assert.match(town,/const selectRide=\(mode:TravelMode\)=>\{if\(waterStore\.get\(\)\.inWater\)return;/,'no ride change from the water');
+ assert.match(town,/const selectRide=\(mode:TravelMode\)=>\{(?:if\(!Object\.hasOwn\(TRAVEL_MODES,mode\)\)return;(?:\/\*[^*]*\*\/)?)?if\(waterStore\.get\(\)\.inWater\)return;/,'no ride change from the water');
  assert.match(town,/if\(result\.landed&&result\.splash\)\{/,'the jetpack fall / cut canopy lands in the sea');
  assert.match(town,/splashSource='dropin';jetActions\.crash\(flight\.height\)/,'the jetpack "Drop in"');
  assert.match(town,/splash:canSplashDown\}\);flight\.height=result\.height;/,'the fall asks the 60 m rule');
