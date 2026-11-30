@@ -15,6 +15,7 @@
  * each prop's own `solid` list (things a player would bump into); flat ground pieces, bunting and pigeons are walk-through.
  */
 import * as T from 'three';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {seedAt,glowSpot,planter,streetBench,streetBin,type Kit,type PotKind,COMIC_PAINT as K} from './comicProps';
 import * as Z from './comicPlaza';
@@ -157,6 +158,6 @@ export function dressPlazasComic(t:BeachTools){let sign:{material:T.Material}|nu
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('plaza');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
  if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=Z.PLAZA_ATLAS.w;canvas.height=Z.PLAZA_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawPlazaSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
+  if(ctx){drawPlazaSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-plaza-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
  return COMIC_PLAZAS.map(d=>dressPlaza(t,d,sign,density??d.density));}

@@ -18,6 +18,7 @@
  * To dress another quay: add a HarbourDef (rows of `[kit, x, z, yaw, a, b]`, hung lines) and it is built.
  */
 import * as T from 'three';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {seedAt,glowSpot,planter,streetBin,streetBench,type Kit,type PotKind,type BenchKind} from './comicProps';
 import * as Z from './comicPlaza';
@@ -185,6 +186,6 @@ export function dressHarbourComic(t:BeachTools){let sign:{material:T.Material}|n
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('harbour');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
  if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=H.HARBOUR_ATLAS.w;canvas.height=H.HARBOUR_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawHarbourSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
+  if(ctx){drawHarbourSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-harbour-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
  return COMIC_HARBOUR.map(d=>dressHarbour(t,d,sign,density??d.density));}

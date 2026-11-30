@@ -7,6 +7,7 @@
 // emissive strip batch), nothing animated, no shadow casters. See-in only: the deck above is the walkable court (venues.ts
 // parkingSurfaceHeight returns the roof height over the whole footprint), so the barrier is down and the walls keep their colliders.
 import * as T from 'three';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildVehicleGeometry,type VehicleStyle} from '../graphics/trafficVehicles';
 
@@ -136,11 +137,11 @@ export function buildParkingGarage(o:{doc:Document;textures:T.Texture[];material
  const bodyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});o.materials.push(bodyMat);
  const mesh=new T.Mesh(body,bodyMat);mesh.name='parking-garage-body';mesh.receiveShadow=true;root.add(mesh);
  // Floor
- const ft=new T.CanvasTexture(floorTexture(o.doc));ft.colorSpace=T.SRGBColorSpace;ft.anisotropy=4;o.textures.push(ft);
+ const ft=new T.CanvasTexture(floorTexture(o.doc));ft.colorSpace=T.SRGBColorSpace;ft.anisotropy=4;o.textures.push(ft);releaseAfterUpload(ft);
  const floorMat=new T.MeshStandardMaterial({map:ft,roughness:.95});o.materials.push(floorMat);
  const fg=new T.PlaneGeometry(wid,len);fg.rotateX(-Math.PI/2);const floor=new T.Mesh(fg,floorMat);floor.name='parking-garage-floor';floor.position.set(11,G.floorY,(G.minZ+G.maxZ)/2);floor.receiveShadow=true;root.add(floor);
  // Signs: one atlas, emissive at night like every island sign
- const at=new T.CanvasTexture(signAtlas(o.doc));at.colorSpace=T.SRGBColorSpace;o.textures.push(at);
+ const at=new T.CanvasTexture(signAtlas(o.doc));at.colorSpace=T.SRGBColorSpace;o.textures.push(at);releaseAfterUpload(at);
  const signMat=new T.MeshStandardMaterial({map:at,emissiveMap:at,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});o.materials.push(signMat);o.nightSigns.push(signMat);
  const sg=mergeGeometries([
   atlasPlane(4.6,1.15,0,.5,1,1,GARAGE_ENTRANCE.x,4.35,46.42,0),// PARKING over the door, street side

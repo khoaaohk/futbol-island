@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {releaseAfterUpload} from './releaseAfterUpload';
 import {SHORE_FOAM_GLSL,SHORE_FOAM_UNIFORMS} from './shoreFoamFx';
 import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRough} from './waterSurface';
 import {onLand} from '../town/landmass';
@@ -249,7 +250,7 @@ function buildIslandField(renderer:T.WebGLRenderer,scene:T.Scene){
  // Noise: ~14 m sets of waves along the shore (G) and ~5 m detail (B); A: exposure (0 sheltered .. 1 open sea).
  const big=valueNoise(TX,7,7),small=valueNoise(TX,2.5,11),data=new Uint16Array(TX*TZ*4),h16=T.DataUtils.toHalfFloat;
  for(let i=0;i<TX*TZ;i++){data[i*4]=h16(coarse[i]);data[i*4+1]=h16(big[i]);data[i*4+2]=h16(small[i]);data[i*4+3]=h16(expo[i]);}
- const texture=new T.DataTexture(data,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;texture.name='island-shore-field';
+ const texture=new T.DataTexture(data,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
  // The shader's copy of the true distance (the strip's fade into the ocean and its depth pull) is smoothed the same way.
  const sdfSmooth=sdf.slice();smooth121(sdfSmooth,NX,NZ,2);
  // The CPU copy of what the shaders read (Oct 19 2026, clear water window, lib/town/water/clearWindow.ts): the 2 m drawn-waterline

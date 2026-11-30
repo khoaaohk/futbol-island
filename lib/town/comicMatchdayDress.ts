@@ -18,6 +18,7 @@
  * Elevation: `put` lifts each kit to the ground at its own spot; the signs, glow spots and hung lines take the same lift here.
  */
 import * as T from 'three';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {seedAt,glowSpot,planter,streetBin,bollardBell,fingerpost,type Kit,type PotKind} from './comicProps';
 import * as Z from './comicPlaza';
@@ -248,6 +249,6 @@ export function dressMatchdayComic(t:BeachTools,late=false){let sign:{material:T
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('matchday');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
  if(!late&&typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=M.MATCH_ATLAS.w;canvas.height=M.MATCH_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawMatchdaySigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
+  if(ctx){drawMatchdaySigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-matchday-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};SIGN_OF.set(t.town,sign);}}
  return COMIC_MATCHDAY.filter(d=>!!d.late===late).map(d=>dressMatchday(t,d,sign,density??d.density));}

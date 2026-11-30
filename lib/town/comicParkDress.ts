@@ -16,6 +16,7 @@
  * To dress another park: add a ParkDef (rows of `[kit, x, z, yaw, a, b]`) and it is built.
  */
 import * as T from 'three';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {seedAt,glowSpot,streetBench,fingerpost,type Kit,type BenchKind} from './comicProps';
 import * as K from './comicPark';
@@ -256,6 +257,6 @@ export function dressParksComic(t:BeachTools,places:readonly ParkDef[]=COMIC_PAR
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('park');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
  if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=K.PARK_ATLAS.w;canvas.height=K.PARK_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawParkSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
+  if(ctx){drawParkSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-park-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
  return places.map(d=>dressPark(t,d,sign,density??d.density));}

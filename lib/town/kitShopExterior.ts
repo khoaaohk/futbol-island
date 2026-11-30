@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {KIT_SHOP,KIT_SHOP_FRONT,SHOP_CANOPY,SHOP_DOOR,SHOP_FIN,SHOP_ROOF_SIGN} from '../shop/shopDoors';
 import type {Obstacle} from './simulation';
 import {landmarkFrontOn} from './comicFacadesDress';
@@ -145,7 +146,7 @@ export function buildKitShopExterior(k:KitShopExteriorKit){
  ctx.fillStyle=C.accent;ctx.fillRect(180,boardRows*.76,300,6);
  spaced(5);ctx.font=`700 ${Math.round(boardRows*.17)}px ${sans}`;ctx.fillStyle='#ffd7c9';ctx.textAlign='right';ctx.fillText('JERSEYS · BOOTS · BALLS',1000,boardRows*.9);
  ctx.textAlign='center';ctx.fillStyle=C.navy;spaced(6);ctx.font=`800 52px ${sans}`;ctx.fillText('DESIGN YOUR OWN KIT',512,boardRows+66);
- const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;k.textures.push(texture);
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;k.textures.push(texture);releaseAfterUpload(texture);
  const ink=new T.MeshStandardMaterial({map:texture,alphaTest:.5,emissiveMap:texture,emissive:'#ffffff',emissiveIntensity:0,roughness:.9});k.materials.push(ink);k.nightSigns.push(ink);
  const letters=(v0:number,v1:number,pw:number,px:number,py:number,pz:number)=>{
   const ph=pw*(v1-v0)*canvas.height/canvas.width,g=new T.PlaneGeometry(pw,ph),uv=g.getAttribute('uv');
