@@ -45,12 +45,32 @@ function texturesOf(m:T.Material|T.Material[],seen:Set<T.Texture>):T.Texture[]{
  return out;
 }
 /** Collect what the first frames would upload, nearest `from` first. */
-function collect(scene:T.Scene,from:{x:number;z:number}):Entry[]{
+export type UploadScope={/** Upload textures too (Town). The warm build uploads geometry only: its materials' textures are not all sampled at
+ *  load, and pre-uploading every one cost +41 MB of GPU memory (measured). */textures:boolean;/** Only what the first frame can draw:
+ *  bounds within VIEW_NEAR of the spawn (the sun's box and the near view) or inside a widened spawn view (`camera`); the rest uploads
+ *  when it first comes into view, as before (the same lazy end state, no extra resident memory). */view:T.Camera|null};
+/** Near radius always uploaded by the view scope (m): the phone's sun box with its scrolling-cache padding sits well inside it. */
+export const VIEW_NEAR=120;
+/** True when a sphere (world centre, radius) can be drawn by the first frame: near the spawn, or inside the spawn camera's view widened
+ *  to a 75° vertical field and a 2.2 aspect (covers portrait and landscape and the first frame's follow adjustment). */
+export function spawnFrustum(view:T.Camera):T.Frustum|null{
+ const src=view as T.PerspectiveCamera;if(!src.isPerspectiveCamera)return null;
+ const cam=src.clone();cam.fov=Math.max(src.fov,75);cam.aspect=2.2;cam.far=src.far+50;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
+ return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+}
+const sphere=new T.Sphere();
+export function inSpawnView(frustum:T.Frustum|null,from:{x:number;z:number},centre:T.Vector3,radius:number):boolean{
+ if(!frustum||Math.hypot(centre.x-from.x,centre.z-from.z)-radius<=VIEW_NEAR)return true;
+ sphere.center.copy(centre);sphere.radius=radius;return frustum.intersectsSphere(sphere);
+}
+function collect(scene:T.Scene,from:{x:number;z:number},scope:UploadScope):Entry[]{
+ const frustum=scope.view?spawnFrustum(scope.view):null;
  const out:Entry[]=[],seenTex=new Set<T.Texture>(),seenGeo=new Set<T.BufferGeometry>(),c=new T.Vector3();let id=0;
  const add=(o:T.Object3D)=>{const m=o as Drawable;if(!m.isMesh||m.isSkinnedMesh||m.isInstancedMesh||m.isBatchedMesh)return;const g=m.geometry;
   if(!g?.isBufferGeometry||!g.attributes.position||Object.keys(g.morphAttributes).length)return;
   if(!g.boundingSphere)g.computeBoundingSphere();c.copy(g.boundingSphere?.center??c.set(0,0,0)).applyMatrix4(m.matrixWorld);
-  const fresh=!seenGeo.has(g)&&!doneGeo.has(g);seenGeo.add(g);const textures=texturesOf(m.material,seenTex).filter(t=>!doneTex.has(t));
+  if(scope.view&&!inSpawnView(frustum,from,c,(g.boundingSphere?.radius??0)*m.matrixWorld.getMaxScaleOnAxis()))return;
+  const fresh=!seenGeo.has(g)&&!doneGeo.has(g);seenGeo.add(g);const textures=scope.textures?texturesOf(m.material,seenTex).filter(t=>!doneTex.has(t)):[];
   if(!fresh&&!textures.length)return;
   const bytes=(fresh?attrBytes(g):0)+textures.reduce((s,t)=>s+texBytes(t),0);
   out.push({id:id++,dist:Math.hypot(c.x-from.x,c.z-from.z),bytes,mesh:m,textures});};
@@ -65,8 +85,8 @@ const doneGeo=new WeakSet<T.BufferGeometry>(),doneTex=new WeakSet<T.Texture>();
 export type UploadGate={pending():boolean;step():void;stats:{slices:number;done:number;bytes:number;meshes:number;textures:number;compileMs:number;ms:number};dispose():void};
 /** `baseRender`: the renderer's own render, captured before any wrapper (the comic look, the view gate) replaced it. `camera`: the
  *  shader programs are compiled for it alongside the slices (null: no compile; the warm build compiled already). */
-export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Object3D,camera:T.Camera)=>void,scene:T.Scene,camera:T.Camera|null,from:{x:number;z:number},budget=UPLOAD_BUDGET_BYTES):UploadGate{
- const entries=collect(scene,from),slices=planUploadSlices(entries,budget);
+export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Object3D,camera:T.Camera)=>void,scene:T.Scene,camera:T.Camera|null,from:{x:number;z:number},scope:UploadScope={textures:true,view:null},budget=UPLOAD_BUDGET_BYTES):UploadGate{
+ const entries=collect(scene,from,scope),slices=planUploadSlices(entries,budget);
  const stats={slices:slices.length,done:0,bytes:entries.reduce((s,e)=>s+e.bytes,0),meshes:entries.length,textures:entries.reduce((s,e)=>s+e.textures.length,0),compileMs:0,ms:0};
  const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam=new T.OrthographicCamera();

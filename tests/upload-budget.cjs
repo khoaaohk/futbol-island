@@ -38,7 +38,7 @@ ok('gate: draws each visible plain mesh + the shadow proxy once, nearest first, 
  const before=w.meshes.map(m=>[m.visible,m.frustumCulled,m.onBeforeRender]);
  const baseRender=function(holder,cam){assert.equal(this,r);assert.ok(holder.isScene&&holder.overrideMaterial);assert.equal(r.shadowMap.enabled,false,'no shadow pass');assert.ok(r.getRenderTarget(),'into the 1x1 target');
   for(const o of holder.children){assert.equal(o.visible,true);assert.equal(o.frustumCulled,false);assert.notEqual(o.parent,holder,'never re-parented');log.drawn.push(o);}};
- const g=U.createUploadGate(r,baseRender,w.scene,new T.PerspectiveCamera(),{x:300,z:0},80000);
+ const g=U.createUploadGate(r,baseRender,w.scene,new T.PerspectiveCamera(),{x:300,z:0},{textures:true,view:null},80000);
  assert.ok(g.stats.slices>1,'several slices');assert.equal(g.pending(),true);
  let guard=0;while(g.stats.done<g.stats.slices&&guard++<500)g.step();
  const want=new Set([...w.meshes,w.proxy]);assert.equal(log.drawn.length,want.size);for(const o of log.drawn)assert.ok(want.has(o),'only visible plain meshes + proxy');
@@ -57,6 +57,13 @@ ok('gate: a compile that never ends holds the first frame at most UPLOAD_COMPILE
 ok('a static shadow proxy beyond PROXY_RADIUS of the spawn is left for the sun box to reach',()=>{
  const w=world();w.proxy.position.set(U.PROXY_RADIUS+50,0,0);w.proxy.updateMatrixWorld();const drawn=[];
  const g=U.createUploadGate(fakeRenderer({}),h=>drawn.push(...h.children),w.scene,null,{x:0,z:0});while(g.pending())g.step();assert.ok(!drawn.includes(w.proxy));});
+ok('view scope: near the spawn or in the widened spawn view only; the warm scope uploads no textures',()=>{
+ const cam=new T.PerspectiveCamera(40,1,1,500);cam.position.set(0,20,30);cam.lookAt(0,0,0);cam.updateMatrixWorld();const f=U.spawnFrustum(cam);
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,U.VIEW_NEAR-1),0),true,'near, behind');
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,-300),5),true,'ahead, far');
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,300),5),false,'behind, far');
+ assert.equal(U.inSpawnView(f,{x:0,z:0},new T.Vector3(0,0,-700),5),false,'beyond the far plane');
+ const w=world(),log={tex:[]},r=fakeRenderer(log);const g=U.createUploadGate(r,()=>{},w.scene,null,{x:0,z:0},{textures:false,view:null});while(g.pending())g.step();assert.equal(log.tex.length,0);});
 ok('a second gate skips what the first uploaded (the warm build, then Town)',()=>{
  const w=world(),r=fakeRenderer({drawn:[],tex:[],flush:0});const g1=U.createUploadGate(r,()=>{},w.scene,null,{x:0,z:0});while(g1.pending())g1.step();
  assert.equal(g1.pending(),false,'no camera: no compile wait');
@@ -65,7 +72,7 @@ ok('a second gate skips what the first uploaded (the warm build, then Town)',()=
  assert.deepEqual(drawn,[extra]);});
 ok('wiring: the warm build uploads in its own slices after its compile, behind memOn(upload), and stops when Town takes it',()=>{
  const s=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8');
- assert.match(s,/if\(memOn\('upload'\)\)\{const gate=createUploadGate\(renderer,renderer\.render,scene!,null,\{x:103,z:-20\}\);/);
+ assert.match(s,/if\(memOn\('upload'\)\)\{const gate=createUploadGate\(renderer,renderer\.render,scene!,null,\{x:103,z:-20\},\{textures:false,view:null\}\);/);
  assert.match(s,/while\(gate\.pending\(\)\)\{gate\.step\(\);slices\+\+;yield;if\(\(phase as Phase\)!=='compiling'\)\{gate\.dispose\(\);return false;\}\}/);
  assert.ok(s.indexOf('dropStandIns();\n  // mem_upload')>s.indexOf('compiling=job;yield job;'),'after the compile');
  assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/const INITIAL_SPAWN=\{x:103,z:-20\};/,'same spawn as Town');});
@@ -73,7 +80,7 @@ ok('wiring: Town captures the base render first, builds the gate behind memOn(up
  const s=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');
  const made=s.indexOf("renderer=warm?.renderer??new T.WebGLRenderer("),cap=s.indexOf('const baseRender=renderer.render;');assert.ok(made>0&&cap>made,'captured right after creation');
  for(const w of ['createComicLook','createViewGate(renderer'])if(s.indexOf(w)>0)assert.ok(s.indexOf(w)>cap,w+' wraps after the capture');
- assert.match(s,/if\(memOn\('upload'\)\)\{try\{uploadGate=createUploadGate\(renderer,baseRender,scene,camera,sceneSpawn\);/);
+ assert.match(s,/if\(memOn\('upload'\)\)\{try\{uploadGate=createUploadGate\(renderer,baseRender,scene,camera,sceneSpawn,\{textures:true,view:camera\}\);/);
  assert.match(s,/function animate\(now:number\)\{\n      if\(firstFrame&&uploadGate\?\.pending\(\)&&!disposed\)\{frame=requestAnimationFrame\(animate\);if\(!document\.hidden&&!glGone\)uploadGate\.step\(\);last=now;accumulator=0;return;\}/);
  const M=load('lib/memSwitches.ts');assert.equal(M.memOn('upload','?x=1'),true);assert.equal(M.memOn('upload','?mem_upload=0'),false);assert.equal(M.memOn('upload','?mem=0'),false);assert.equal(M.memOn('gap','?mem_upload=0'),true);});
 setTimeout(()=>console.log(`\n${n} upload-budget checks passed`),20);
