@@ -39,8 +39,17 @@ export type GovernorOptions={
  /** Slow when the window median reaches creep × baseline; calm at or below calmRatio × baseline. */creep:number;calmRatio:number;
  /** Severe: p90 interval at or above this is slow regardless of the trend (ms). */severeMs:number;
  /** A baseline older than this is re-learned (ms). */baselineMemoryMs:number;
+ /** Start-up calibration (beginCalibration): clean play (no gap over 250 ms, no hold, no lesson view) before the first measurement,
+  *  and after each step (the resolution switch reallocates targets) (ms). */calSettleMs:number;calResettleMs:number;
+ /** Each measurement: this long of frames; slow when their MEDIAN is over calSlowMs (a 30 fps phone shows 33.3 ms; over 40 ms means
+  *  more than half the frames miss the slot, not a hitch). */calMeasureMs:number;calSlowMs:number;
+ /** Lowest tier the calibration may pick (2 = ratio 2.0); below it only the running rules (severe p90) act. */calFloor:HeatTier;
+ /** Give up (no step, nothing recorded) if the calibration cannot finish this long after its first sample (ms). */calDeadlineMs:number;
+ /** Calm needed at the calibrated tier before trying the tier above it (ms); doubles after each failed try (no seesaw). */floorCalmMs:number;
 };
-export const DEFAULT_GOVERNOR:GovernorOptions={budgetMs:1000/30,slowMs:12000,calmMs:75000,maxCalmMs:1200000,flapMs:120000,windowMs:2000,dwellMs:10000,learnMs:14000,creep:1.3,calmRatio:1.12,severeMs:100,baselineMemoryMs:300000};
+export const DEFAULT_GOVERNOR:GovernorOptions={budgetMs:1000/30,slowMs:12000,calmMs:75000,maxCalmMs:1200000,flapMs:120000,windowMs:2000,dwellMs:10000,learnMs:14000,creep:1.3,calmRatio:1.12,severeMs:100,baselineMemoryMs:300000,
+ calSettleMs:6000,calResettleMs:3000,calMeasureMs:3000,calSlowMs:40,calFloor:2,calDeadlineMs:180000,floorCalmMs:600000};
+type CalPhase='off'|'settle'|'measure'|'probe-settle'|'probe'|'done';
 
 /**
  * Feed one sample per rendered island frame: `interval` = ms since the previous rendered frame, `load` = a scene-load figure (draw
@@ -54,12 +63,50 @@ export class ThermalGovernor{
  private slowFor=0;private calmFor=0;private lastChange=-Infinity;private lastUp=-Infinity;private calmNeeded:number;
  private base=new Map<string,{median:number;at:number;learned:number}>();
  /** Last evaluated window (debug readout). */last={median:0,p90:0,baseline:0,state:'learning' as 'learning'|'calm'|'slow'|'steady'};
- constructor(options:Partial<GovernorOptions>={}){this.o={...DEFAULT_GOVERNOR,...options};this.calmNeeded=this.o.calmMs;}
+ constructor(options:Partial<GovernorOptions>={}){this.o={...DEFAULT_GOVERNOR,...options};this.calmNeeded=this.o.calmMs;this.floorCalmNeeded=this.o.floorCalmMs;}
  get calmRequiredMs(){return this.calmNeeded;}
+ /* Start-up guard (Nov 30 2026, HEAT-TRIM-2-NOV30.md). The running rules react to a RISING trend, so a phone that is simply too slow for
+    the comic look's 3.0 from the first frame learns a slow baseline and can sit at 12-20 fps (only p90 >= 100 ms catches it). The
+    calibration measures the first seconds of real play against the 30 fps target and steps down one tier at a time (to calFloor at most)
+    until the median fits; the result is the session's FLOOR: the governor may still step down below it (heat) and back up to it after
+    the usual calm, but goes above it only after floorCalmMs of calm, and then as a PROBE: the tier above is measured the same way and
+    left again at once if it does not fit (the next try waits twice as long). A fast phone (median 33 ms) never steps. */
+ floor:HeatTier=0;
+ /** The calibrated start tier for the session (null until a calibration or a passing probe finished; islandHeat stores it). */calibrated:HeatTier|null=null;
+ private cal={phase:'off' as CalPhase,clean:0,need:0,samples:[] as number[],span:0,first:-1,probeFrom:0 as HeatTier,median:0};
+ private floorCalm=0;private floorCalmNeeded:number;
+ get calPhase(){return this.cal.phase;}
+ get calMedian(){return this.cal.median;}
+ get calibrating(){const p=this.cal.phase;return p!=='off'&&p!=='done';}
+ /** Measure this session's start tier (islandHeat: comic-look phones without a stored result). */
+ beginCalibration(){const c=this.cal;c.phase='settle';c.clean=0;c.need=this.o.calSettleMs;c.samples.length=0;c.span=0;c.first=-1;}
+ /** A stored result (same session, sessionStorage): start there, no re-learning. */
+ startCalibrated(tier:HeatTier){this.tier=tier;this.floor=tier;this.calibrated=tier;this.cal.phase='done';}
+ /** Not real play (loading, title, a dialog, a hold, a lesson, a gap): the clean-play clock and any measurement start over. */
+ calPause(){const c=this.cal;if(c.phase==='measure')c.phase='settle';else if(c.phase==='probe')c.phase='probe-settle';c.clean=0;c.samples.length=0;c.span=0;}
+ private calSample(now:number,interval:number,view:string):HeatTier|-1|null{
+  const c=this.cal;if(c.phase==='off'||c.phase==='done')return null;
+  if(c.first<0)c.first=now;
+  const probing=c.phase==='probe'||c.phase==='probe-settle';
+  if(!probing&&now-c.first>this.o.calDeadlineMs){this.calFinish(false);return -1;}
+  if(view!==''){this.calPause();return -1;}
+  if(c.phase==='settle'||c.phase==='probe-settle'){c.clean+=interval;if(c.clean>=c.need){c.phase=probing?'probe':'measure';c.samples.length=0;c.span=0;}return -1;}
+  c.samples.push(interval);c.span+=interval;if(c.span<this.o.calMeasureMs)return -1;
+  const sorted=[...c.samples].sort((x,y)=>x-y),mid=sorted[sorted.length>>1];c.samples.length=0;c.span=0;c.median=mid;
+  const slow=mid>this.o.calSlowMs,from=this.tier;
+  if(probing){
+   if(slow){this.floorCalmNeeded=Math.min(this.o.maxCalmMs*4,this.floorCalmNeeded*2);c.phase='done';this.restart();return this.set(now,c.probeFrom,`probe failed: median ${mid.toFixed(0)} ms at tier ${from}`);}
+   this.floor=this.tier;this.calibrated=this.tier;c.phase='done';this.restart();return -1;
+  }
+  if(slow&&this.tier<this.o.calFloor){c.phase='settle';c.clean=0;c.need=this.o.calResettleMs;return this.set(now,(this.tier+1) as HeatTier,`start-up: median ${mid.toFixed(0)} ms at tier ${from}`);}
+  this.calFinish(true);return -1;
+ }
+ private calFinish(record:boolean){this.cal.phase='done';this.floor=this.tier;if(record)this.calibrated=this.tier;this.restart();this.slowFor=this.calmFor=0;}
  /** Returns the new tier when it changed, else -1. `work` is accepted for API compatibility and not judged (the GPU wait is not in it). */
  sample(now:number,interval:number,work:number,load:number,view=''):HeatTier|-1{
   void work;
-  if(!(interval>0)||interval>250){this.restart();return -1;}
+  if(!(interval>0)||interval>250){this.restart();if(this.calibrating)this.calPause();return -1;}
+  const cal=this.calSample(now,interval,view);if(cal!==null)return cal;
   const bucket=view+'|'+Math.round(Math.log2(Math.max(0,load)+1)*3);
   if(bucket!==this.bucket){this.bucket=bucket;this.slowFor=this.calmFor=0;this.restart();}
   if(this.windowStart<0)this.windowStart=now;
@@ -76,9 +123,15 @@ export class ThermalGovernor{
   this.last={median:mid,p90,baseline:entry.median,state:slow?'slow':!established?'learning':calm?'calm':'steady'};
   if(now-this.lastChange<this.o.dwellMs)return -1;
   this.slowFor=slow?this.slowFor+span:0;this.calmFor=calm?this.calmFor+span:0;
+  if(this.floor>0&&this.tier===this.floor)this.floorCalm=slow?0:this.floorCalm+(calm?span:0);
   if(this.slowFor>=this.o.slowMs&&this.tier<LOWEST_TIER){
    if(now-this.lastUp<this.o.flapMs)this.calmNeeded=Math.min(this.o.maxCalmMs,this.calmNeeded*2);
    return this.set(now,(this.tier+1) as HeatTier,severe?`severe: p90 ${p90.toFixed(0)} ms`:`throttling: median ${mid.toFixed(0)} ms vs baseline ${entry.median.toFixed(0)} ms`);
+  }
+  if(this.calmFor>=this.calmNeeded&&this.tier>0&&this.tier<=this.floor){// above the calibrated tier: only after a long calm, as a probe
+   if(this.floorCalm<this.floorCalmNeeded)return -1;
+   const c=this.cal;this.floorCalm=0;c.phase='probe-settle';c.clean=0;c.need=this.o.calResettleMs;c.samples.length=0;c.span=0;c.probeFrom=this.tier;this.lastUp=now;
+   return this.set(now,(this.tier-1) as HeatTier,`calm for ${Math.round(this.calmFor/1000)} s at the calibrated tier: probing the tier above`);
   }
   if(this.calmFor>=this.calmNeeded&&this.tier>0){this.lastUp=now;return this.set(now,(this.tier-1) as HeatTier,`calm for ${Math.round(this.calmFor/1000)} s`);}
   return -1;
