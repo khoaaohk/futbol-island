@@ -27,19 +27,22 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? 1024 : q.shadowSize) };
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? COMIC_PHONE_SHADOW : q.shadowSize) };
   }
   return q;
 }
 /** Comic look on phones / tablets: the resolution ladder (owner, Nov 29 2026, first real-iPhone test: 'it doesn't feel as sharp and
  *  clear as desktop'; the phone was only slightly warm after 10+ minutes). An iPhone screen is 3x, so at 1.75 one render pixel covered
  *  ~1.7 screen pixels and every stair in the ink showed. The heat governor's tier (heatTier.ts) picks the SHARP value:
- *    tier 0 (cool) COMIC_PHONE_SHARP (2.0), tier 1 1.75, tier 2 1.5, tiers 3-4 1.25;
+ *    tier 0 (cool) COMIC_PHONE_SHARP, then COMIC_TIER_SHARP per tier (see the constants below for the current numbers);
  *  while the view moves, one notch (0.25) below the tier's sharp value, never below 1.25; at rest (incl. the 8 s idle rest) the tier's
  *  sharp value (the picture is what people look at when they stop). Never above the screen's own ratio. The shipped look's numbers
  *  and desktop are untouched. COMIC_PHONE_SHARP is the one constant to raise (2.25) once a real phone shows the heat allows it. */
-export const COMIC_PHONE_SHARP = 2.0, COMIC_PHONE_FLOOR = 1.25, COMIC_NOTCH = .25;
-export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 1.75, 1.5, 1.25, 1.25];
+/* Nov 30 2026 (owner, after trying `?res=3&shadow=2048` on his iPhone: "that's the sharpness i'm looking for", phone "not hot"): a cool
+   phone now draws at the screen's own ratio (up to 3.0) with the 1536 shadow map; the governor still steps down as the phone warms:
+   tier 0 3.0, tier 1 2.5, tier 2 2.0, tier 3 1.5, tier 4 1.25 (shadow map back to 1024 from tier 1: heatTier TIERS). */
+export const COMIC_PHONE_SHARP = 3.0, COMIC_PHONE_FLOOR = 1.25, COMIC_NOTCH = .25, COMIC_PHONE_SHADOW = 1536/* owner, Nov 30: 'let's go with 1536' (everything sharp, shadows one step lower: less memory than 2048; the shipped look's phone size) */;
+export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 2.5, 2.0, 1.5, 1.25];
 export function comicPhoneLadder(tier: number, dpr: number) {
   const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))]);
   return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - COMIC_NOTCH)) };
