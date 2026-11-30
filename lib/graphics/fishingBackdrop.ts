@@ -77,7 +77,111 @@ function baseColor(material:T.Material):T.Color|null{
  return c;
 }
 
-export function createFishingBackdrop(scene:T.Scene,sources?:{chunks:T.Mesh[];extras:T.Mesh[]}){
+
+/* Per-source feed (Nov 30 2026, PREBUILT-ISLAND-PLAN.md section 4): a streamed island hands each chunk over once and frees its CPU arrays
+ * right after. `backdropSourceInfo` is the per-chunk metadata (computable at bake time in Node), `planFishingBackdrop` lays out every
+ * source's slot from that metadata alone, `beginFishingBackdrop` allocates the five arrays once at their final size, `.addChunk` writes
+ * one source into its slot (any order; bit-identical to the all-at-once build) and `.finish` returns the same object
+ * `createFishingBackdrop` returns (already built). `createFishingBackdrop` is now a sliced wrapper over the same steps. */
+/** What one selected source contributes (null = not selected: material hidden / see-through, or no usable position + index). */
+export type BackdropSourceInfo={
+ /** `userData.mergeIndex` for a chunk (the bake's chunk number); extras (umbrella canopies) 'extra:<n>' in scene order. */
+ id:number|string;
+ /** 50 m cell key 'cx:cz' (a chunk: from its name; an extra: from its world position). */
+ cell:string;
+ vertexCount:number;indexCount:number;coarseCount:number;
+ /** Union of the bounds of every piece that passed the size test, [x0,y0,z0,x1,y1,z1]; null when none did. */
+ box:number[]|null;
+ /** Stats contributions: pieces seen, kept, kept as a box, dropped per kind ('small' = untagged under SMALL_PIECE), in first-seen order. */
+ pieces:number;kept:number;boxed:number;dropped:Record<string,number>;
+};
+type Slot={vertex:number;index:number;coarse:number;info:BackdropSourceInfo};
+type PlanCell={key:string;start:number;count:number;cstart:number;ccount:number;box:number[]|null};
+export type FishingBackdropPlan={sources:number;vertices:number;indices:number;coarse:number;slots:Map<number|string,Slot>;
+ /** Cells in first-seen source order (the order `select` writes each region's index in). */
+ cells:PlanCell[];
+ stats:{pieces:number;kept:number;boxed:number;dropped:number;droppedKinds:Record<string,number>}};
+type Kept={v0:number;v1:number;i0:number;i1:number;twoSided:boolean;box:number[]|null;coarse:boolean};
+type Analysis={info:BackdropSourceInfo;kept:Kept[]};
+
+const selectedMaterial=(material:T.Material)=>{const m=material as T.MeshStandardMaterial;return !(!m.visible||m.transparent&&m.opacity<.6);};/* = baseColor() !== null */
+export const backdropChunkId=(o:T.Object3D):number|string=>typeof o.userData.mergeIndex==='number'?o.userData.mergeIndex as number:o.name;
+const extraCell=(m:T.Object3D)=>{const p=new T.Vector3().setFromMatrixPosition(m.matrixWorld);return Math.floor(p.x/50)+':'+Math.floor(p.z/50);};
+/** Extras: loose static meshes outside the chunks (beach umbrella canopies), copied whole into their cell. */
+export function backdropSources(scene:T.Scene){
+ const chunks:T.Mesh[]=[],extras:T.Mesh[]=[];
+ for(const o of scene.children)if(isChunk(o))chunks.push(o);
+ for(const o of scene.children)if(o.type==='Group'&&!o.name)o.traverse(c=>{if(c instanceof T.Mesh&&c.userData.umbrellaAnimated&&!Array.isArray(c.material))extras.push(c);});
+ return {chunks,extras};
+}
+
+/** Pass 1 for one source: which pieces stay (and which become a box). Reads positions + index (never colours / normals). */
+function analyse(mesh:T.Mesh,id:number|string):Analysis|null{
+ if(!selectedMaterial(mesh.material as T.Material))return null;
+ const g=mesh.geometry;
+ if(!mesh.name.startsWith(CHUNK)){
+  const pos=g.getAttribute('position');if(!pos)return null;
+  const b=new T.Box3().setFromBufferAttribute(pos as T.BufferAttribute).applyMatrix4(mesh.matrixWorld);
+  const twoSided=(mesh.material as T.Material).side===T.DoubleSide,i1=g.index?g.index.count:pos.count,n=i1*(twoSided?2:1);
+  return {info:{id,cell:extraCell(mesh),vertexCount:pos.count,indexCount:n,coarseCount:n,box:[b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z],pieces:1,kept:1,boxed:0,dropped:{}},
+   kept:[{v0:0,v1:pos.count,i0:0,i1,twoSided,box:null,coarse:true}]};
+ }
+ const pos=g.getAttribute('position') as T.BufferAttribute|undefined,index=g.index;if(!pos||!index||pos.itemSize!==3||(pos as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute)return null;
+ const pieces=mesh.userData.pieces as {starts:number[];kinds:string[]}|undefined;
+ const starts=pieces?.starts??[0],kinds=pieces?.kinds??[''];
+ // Double-sided sources (leaves, flags, thin panels) get their triangles twice, reversed, so the single-sided backdrop keeps them.
+ const twoSided=(mesh.material as T.Material).side===T.DoubleSide;
+ const info:BackdropSourceInfo={id,cell:chunkCellKey(mesh),vertexCount:0,indexCount:0,coarseCount:0,box:null,pieces:0,kept:0,boxed:0,dropped:{}};
+ const kept:Kept[]=[];let bx0=Infinity,by0=Infinity,bz0=Infinity,bx1=-Infinity,by1=-Infinity,bz1=-Infinity;
+ const pa=pos.array,idx=index.array;let tri=0;
+ // Index runs per piece: the merged index is the pieces' indices concatenated in order.
+ for(let p=0;p<starts.length;p++){
+  const v0=starts[p],v1=p+1<starts.length?starts[p+1]:pos.count,i0=tri;
+  while(tri<idx.length&&idx[tri]<v1&&idx[tri]>=v0)tri+=3;
+  info.pieces++;
+  const kind=kinds[p]??'';
+  if(DROPPED_KINDS.has(kind)){info.dropped[kind]=(info.dropped[kind]??0)+1;continue;}
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+  for(let i=v0*3,e=v1*3;i<e;i+=3){const x=pa[i],y=pa[i+1],z=pa[i+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
+  const size=Math.max(x1-x0,y1-y0,z1-z0);
+  if(!kind&&size<SMALL_PIECE){info.dropped.small=(info.dropped.small??0)+1;continue;}
+  if(tri===i0)continue;
+  if(x0<bx0)bx0=x0;if(y0<by0)by0=y0;if(z0<bz0)bz0=z0;if(x1>bx1)bx1=x1;if(y1>by1)by1=y1;if(z1>bz1)bz1=z1;
+  // A small rounded piece (palm trunk ring, canopy blob, rock) is its bounding box: 12 triangles instead of 40–200.
+  const asBox=size<BOX_PIECE&&(tri-i0)/3>12;if(asBox)info.boxed++;
+  const k:Kept={v0,v1,i0,i1:tri,twoSided,box:asBox?[x0,y0,z0,x1,y1,z1]:null,coarse:size>=COARSE_PIECE||COARSE_KINDS.has(kind)};kept.push(k);info.kept++;
+  const n=asBox?36:(tri-i0)*(twoSided?2:1);info.vertexCount+=asBox?8:v1-v0;info.indexCount+=n;if(k.coarse)info.coarseCount+=n;
+ }
+ if(bx0<=bx1)info.box=[bx0,by0,bz0,bx1,by1,bz1];
+ return {info,kept};
+}
+/** The plan metadata of one source (chunk or extra), computed from its live geometry: run it at bake time for each chunk. */
+export function backdropSourceInfo(mesh:T.Mesh,id:number|string=backdropChunkId(mesh)):BackdropSourceInfo|null{return analyse(mesh,id)?.info??null;}
+
+/** Slots and cell ranges from metadata alone. `infos` in the source order of today's build: every island chunk in scene order
+ *  (= mergeIndex order), then the extras; null for an unselected source (it still counts in `stats.sources`). */
+export function planFishingBackdrop(infos:readonly (BackdropSourceInfo|null|undefined)[]):FishingBackdropPlan{
+ const byCell=new Map<string,BackdropSourceInfo[]>();
+ const stats={pieces:0,kept:0,boxed:0,dropped:0,droppedKinds:{} as Record<string,number>};
+ for(const info of infos){if(!info)continue;const list=byCell.get(info.cell)??[];list.push(info);byCell.set(info.cell,list);
+  stats.pieces+=info.pieces;stats.kept+=info.kept;stats.boxed+=info.boxed;
+  for(const kind in info.dropped){stats.dropped+=info.dropped[kind];stats.droppedKinds[kind]=(stats.droppedKinds[kind]??0)+info.dropped[kind];}}
+ const cells=new Map<string,PlanCell>();for(const key of byCell.keys())cells.set(key,{key,start:0,count:0,cstart:0,ccount:0,box:null});
+ const slots=new Map<number|string,Slot>();let vo=0,io=0,co=0;
+ for(const key of [...byCell.keys()].sort()){
+  const cell=cells.get(key)!;cell.start=io;cell.cstart=co;
+  for(const info of byCell.get(key)!){
+   if(slots.has(info.id))throw new Error('fishing backdrop: source id '+info.id+' twice in the plan');
+   slots.set(info.id,{vertex:vo,index:io,coarse:co,info});vo+=info.vertexCount;io+=info.indexCount;co+=info.coarseCount;
+   if(info.box){const b=cell.box??=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let k=0;k<3;k++){b[k]=Math.min(b[k],info.box[k]);b[k+3]=Math.max(b[k+3],info.box[k+3]);}}
+  }
+  cell.count=io-cell.start;cell.ccount=co-cell.cstart;
+ }
+ return {sources:infos.length,vertices:vo,indices:io,coarse:co,slots,cells:[...cells.values()],stats};
+}
+
+/** The backdrop object (material, lights, region meshes, select): empty until a builder installs its arrays. */
+function backdropShell(scene:T.Scene){
  const stats:BackdropStats={built:false,sources:0,pieces:0,kept:0,boxed:0,coarseTriangles:0,drawnTriangles:0,workMs:0,dropped:0,droppedKinds:{},vertices:0,triangles:0,buildMs:0};
  // One cheap shader instead of the island's lit materials: the sun (no shadows) and the sky / ground / ambient fill, exactly the
  // Lambert terms three uses (so the backdrop meets the real near cells without a colour step), but none of the four pitch spot
@@ -117,102 +221,14 @@ void main(){
  }
  const meshes=new Map<BackdropRegion,T.Mesh>();const cells=new Map<string,Cell>();
  let fullIndex:Uint32Array|null=null,coarseIndex:Uint32Array|null=null,selectedOnce=false;
- /** Extras: loose static meshes outside the chunks (beach umbrella canopies), copied whole into their cell. */
- const collect=()=>{
-  const chunks:T.Mesh[]=[],extras:T.Mesh[]=[];
-  for(const o of scene.children)if(isChunk(o))chunks.push(o);
-  for(const o of scene.children)if(o.type==='Group'&&!o.name)o.traverse(c=>{if(c instanceof T.Mesh&&c.userData.umbrellaAnimated&&!Array.isArray(c.material))extras.push(c);});
-  return {chunks,extras};
- };
- const cellOf=(key:string)=>{let c=cells.get(key);if(!c){const [cx,cz]=key.split(':').map(Number);c={key,region:regionOfCell(cx,cz),box:new T.Box3(),start:0,count:0,cstart:0,ccount:0,on:false,coarse:false};cells.set(key,c);}return c;};
- const extraCell=(m:T.Mesh)=>{const p=new T.Vector3().setFromMatrixPosition(m.matrixWorld);return Math.floor(p.x/50)+':'+Math.floor(p.z/50);};
-
- /** Builds the backdrop a slice at a time: each `next()` does roughly `budgetMs` of work. Raw typed arrays throughout (the merged
-  *  chunk buffers are plain, non-interleaved Float32 positions / colours), so the whole island is ~100 ms on a desktop. */
- function* build(budgetMs:number):Generator<void,void,void>{
-  const t0=performance.now();let sliceStart=t0;
-  const tick=()=>{const now=performance.now();if(now-sliceStart<=budgetMs)return false;stats.workMs+=now-sliceStart;return true;};
-  const src=sources??collect();stats.sources=src.chunks.length+src.extras.length;
-  // Pass 1: which pieces stay (and which become a box), per cell.
-  type Kept={piece:Piece;color:T.Color;colors:ArrayLike<number>|null;twoSided:boolean;box:number[]|null;coarse:boolean};
-  const keep=new Map<string,Kept[]>();
-  for(const mesh of src.chunks){
-   let color=baseColor(mesh.material as T.Material);if(!color)continue;
-   const g=mesh.geometry,pos=g.getAttribute('position') as T.BufferAttribute|undefined,index=g.index;if(!pos||!index||pos.itemSize!==3||(pos as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute)continue;
-   const info=mesh.userData.pieces as {starts:number[];kinds:string[]}|undefined;
-   const starts=info?.starts??[0],kinds=info?.kinds??[''];
-   const key=chunkCellKey(mesh),list=keep.get(key)??[];keep.set(key,list);const cellBox=cellOf(key).box;
-   const ca=g.getAttribute('color') as T.BufferAttribute|undefined;
-   const colors=(mesh.material as T.MeshStandardMaterial).vertexColors&&ca&&ca.itemSize===3?ca.array:null;
-   // Packed chunk colours (vertexPack.ts `mem_pack`, Uint16 normalized): the raw values times attributeScale, folded into the base colour.
-   if(colors&&ca){const s=attributeScale(ca);if(s!==1)color=color.clone().multiplyScalar(s);}
-   // Double-sided sources (leaves, flags, thin panels) get their triangles twice, reversed, so the single-sided backdrop keeps them.
-   const twoSided=(mesh.material as T.Material).side===T.DoubleSide;
-   const pa=pos.array,idx=index.array;let tri=0;
-   // Index runs per piece: the merged index is the pieces' indices concatenated in order.
-   for(let p=0;p<starts.length;p++){
-    const v0=starts[p],v1=p+1<starts.length?starts[p+1]:pos.count,i0=tri;
-    while(tri<idx.length&&idx[tri]<v1&&idx[tri]>=v0)tri+=3;
-    stats.pieces++;
-    const kind=kinds[p]??'';
-    if(DROPPED_KINDS.has(kind)){stats.dropped++;stats.droppedKinds[kind]=(stats.droppedKinds[kind]??0)+1;continue;}
-    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
-    for(let i=v0*3,e=v1*3;i<e;i+=3){const x=pa[i],y=pa[i+1],z=pa[i+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
-    const size=Math.max(x1-x0,y1-y0,z1-z0);
-    if(!kind&&size<SMALL_PIECE){stats.dropped++;stats.droppedKinds.small=(stats.droppedKinds.small??0)+1;continue;}
-    if(tri===i0)continue;
-    cellBox.expandByPoint(new T.Vector3(x0,y0,z0)).expandByPoint(new T.Vector3(x1,y1,z1));
-    // A small rounded piece (palm trunk ring, canopy blob, rock) is its bounding box: 12 triangles instead of 40–200.
-    const asBox=size<BOX_PIECE&&(tri-i0)/3>12;if(asBox)stats.boxed++;
-    list.push({piece:{mesh,v0,v1,i0,i1:tri},color,colors,twoSided,box:asBox?[x0,y0,z0,x1,y1,z1]:null,coarse:size>=COARSE_PIECE||COARSE_KINDS.has(kind)});stats.kept++;
-   }
-   if(tick()){yield;sliceStart=performance.now();}
-  }
-  for(const mesh of src.extras){
-   let color=baseColor(mesh.material as T.Material);if(!color)continue;
-   const g=mesh.geometry,pos=g.getAttribute('position');if(!pos)continue;
-   const key=extraCell(mesh),list=keep.get(key)??[];keep.set(key,list);
-   const b=new T.Box3().setFromBufferAttribute(pos as T.BufferAttribute).applyMatrix4(mesh.matrixWorld);cellOf(key).box.union(b);
-   list.push({piece:{mesh,v0:0,v1:pos.count,i0:0,i1:g.index?g.index.count:pos.count},color,colors:null,twoSided:(mesh.material as T.Material).side===T.DoubleSide,box:null,coarse:true});stats.pieces++;stats.kept++;
-  }
-  // Pass 2: copy positions + one colour per vertex, indices grouped by cell (so a session's index is a few range copies).
-  let vertices=0,indices=0,coarseCount=0;for(const list of keep.values())for(const {piece,twoSided,box,coarse} of list){const n=box?36:(piece.i1-piece.i0)*(twoSided?2:1);vertices+=box?8:piece.v1-piece.v0;indices+=n;if(coarse)coarseCount+=n;}
-  const positions=new Float32Array(vertices*3),colors=new Uint8Array(vertices*3),normals=new Int8Array(vertices*3),all=new Uint32Array(indices),coarseAll=new Uint32Array(coarseCount);let co=0;
-  let vo=0,io=0;const w=new T.Vector3();
-  const byte=(v:number)=>v<=0?0:v>=1?255:Math.round(v*255);
-  const order=[...keep.keys()].sort();
-  for(const key of order){
-   const cell=cellOf(key);cell.start=io;cell.cstart=co;
-   for(const {piece,color,colors:vc,twoSided,box,coarse} of keep.get(key)!){
-    const {mesh,v0,v1,i0,i1}=piece,g=mesh.geometry,from=io;
-    if(box){
-     const r=vc?vc[v0*3]*color.r:color.r,gg=vc?vc[v0*3+1]*color.g:color.g,b=vc?vc[v0*3+2]*color.b:color.b;
-     for(let k=0;k<8;k++){const o=(vo+k)*3;positions[o]=box[k&1?3:0];positions[o+1]=box[k&2?4:1];positions[o+2]=box[k&4?5:2];colors[o]=byte(r);colors[o+1]=byte(gg);colors[o+2]=byte(b);}
-     for(const k of BOX_INDEX)all[io++]=vo+k;
-     if(coarse){coarseAll.set(all.subarray(from,io),co);co+=io-from;}
-     vo+=8;continue;
-    }
-    const pa=(g.getAttribute('position') as T.BufferAttribute).array,index=g.index,ia=index?index.array:null;
-    const na0=g.getAttribute('normal') as T.BufferAttribute|undefined,na=!twoSided&&na0&&na0.itemSize===3&&!(na0 as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&mesh.name.startsWith(CHUNK)?na0.array:null;const nk=na0?127*attributeScale(na0):127;
-    const extra=!mesh.name.startsWith(CHUNK);if(extra)mesh.updateWorldMatrix(true,false);
-    for(let i=v0;i<v1;i++){
-     const o=(vo+i-v0)*3;
-     if(extra){w.set(pa[i*3],pa[i*3+1],pa[i*3+2]).applyMatrix4(mesh.matrixWorld);positions[o]=w.x;positions[o+1]=w.y;positions[o+2]=w.z;}
-     else{positions[o]=pa[i*3];positions[o+1]=pa[i*3+1];positions[o+2]=pa[i*3+2];}
-     if(vc){colors[o]=byte(vc[i*3]*color.r);colors[o+1]=byte(vc[i*3+1]*color.g);colors[o+2]=byte(vc[i*3+2]*color.b);}
-     else{colors[o]=byte(color.r);colors[o+1]=byte(color.g);colors[o+2]=byte(color.b);}
-     if(na){normals[o]=Math.round(na[i*3]*nk);normals[o+1]=Math.round(na[i*3+1]*nk);normals[o+2]=Math.round(na[i*3+2]*nk);}
-    }
-    const shift=vo-v0;
-    if(ia)for(let i=i0;i<i1;i++)all[io++]=ia[i]+shift;else for(let i=i0;i<i1;i++)all[io++]=i+shift;
-    if(twoSided)for(let i=i0;i+2<i1;i+=3){const a=ia?ia[i]:i,b=ia?ia[i+1]:i+1,c=ia?ia[i+2]:i+2;all[io++]=a+shift;all[io++]=c+shift;all[io++]=b+shift;}
-    if(coarse){coarseAll.set(all.subarray(from,io),co);co+=io-from;}
-    vo+=v1-v0;
-   }
-   cell.count=io-cell.start;cell.ccount=co-cell.cstart;
-   if(tick()){yield;sliceStart=performance.now();}
-  }
-  fullIndex=all;coarseIndex=coarseAll;stats.coarseTriangles=coarseCount/3;
+ let builder:Generator<void,void,void>|null=null,makeBuilder:((budgetMs:number)=>Generator<void,void,void>)|null=null;
+ /** Every cell the backdrop covers (each holds the low-detail copy of that 50 m chunk). */
+ const covered=()=>[...cells.values()];
+ /** Installs a finished build: cells, the shared vertex buffer, one mesh per region (its draw index made on the first select). */
+ function install(plan:FishingBackdropPlan,positions:Float32Array,colors:Uint8Array,normals:Int8Array,all:Uint32Array,coarseAll:Uint32Array){
+  for(const c of plan.cells){const box=new T.Box3();if(c.box){box.min.set(c.box[0],c.box[1],c.box[2]);box.max.set(c.box[3],c.box[4],c.box[5]);}
+   const [cx,cz]=c.key.split(':').map(Number);cells.set(c.key,{key:c.key,region:regionOfCell(cx,cz),box,start:c.start,count:c.count,cstart:c.cstart,ccount:c.ccount,on:false,coarse:false});}
+  fullIndex=all;coarseIndex=coarseAll;stats.coarseTriangles=plan.coarse/3;
   const position=new T.BufferAttribute(positions,3),color=new T.BufferAttribute(colors,3,true),normal=new T.BufferAttribute(normals,3,true);
   for(const region of BACKDROP_REGIONS){
    let count=0;for(const cell of cells.values())if(cell.region===region)count+=cell.count;if(!count)continue;
@@ -227,19 +243,14 @@ void main(){
    scene.add(mesh);mesh.updateMatrixWorld(true);meshes.set(region,mesh);
   }
   for(const cell of cells.values())cell.box.expandByScalar(1);
-  stats.workMs=Math.round(stats.workMs+performance.now()-sliceStart);
-  stats.vertices=vertices;stats.triangles=indices/3;stats.built=true;stats.buildMs=Math.round(performance.now()-t0);
+  stats.sources=plan.sources;stats.pieces=plan.stats.pieces;stats.kept=plan.stats.kept;stats.boxed=plan.stats.boxed;stats.dropped=plan.stats.dropped;stats.droppedKinds={...plan.stats.droppedKinds};
+  stats.vertices=plan.vertices;stats.triangles=plan.indices/3;stats.built=true;
  }
-
- let builder:Generator<void,void,void>|null=null;
- /** Every cell the backdrop covers (each holds the low-detail copy of that 50 m chunk). */
- const covered=()=>[...cells.values()];
- return {stats,material,meshes,updateLights,
+ const backdrop={stats,material,meshes,updateLights,
   get ready(){return stats.built;},
   /** Advance the build by about `budgetMs` (call once per frame until `ready`); `budgetMs` Infinity builds at once. */
-  step(budgetMs=4){if(stats.built)return true;builder??=build(budgetMs);if(budgetMs===Infinity){while(!builder.next().done){/* all at once */}}else builder.next();return stats.built;},
+  step(budgetMs=4){if(stats.built)return true;if(!makeBuilder)return false;builder??=makeBuilder(budgetMs);if(budgetMs===Infinity){while(!builder.next().done){/* all at once */}}else builder.next();return stats.built;},
   cells:covered,
-  /** Show every cell except `near` (whose real chunks stay drawn): rewrites each region's index (one upload per session). */
   /** Show every cell except `near` (whose real chunks stay drawn), and, with a frustum, only cells that can be in that view (the
    *  fishing camera holds still, so a session usually uploads its index once; a cell entering or leaving the view re-selects).
    *  Returns true when the drawn set changed. */
@@ -265,11 +276,106 @@ void main(){
   },
   dispose(){for(const mesh of meshes.values()){mesh.removeFromParent();mesh.geometry.dispose();}meshes.clear();material.dispose();cells.clear();fullIndex=null;builder=null;},
  };
+ return {backdrop,install,setBuilder(f:(budgetMs:number)=>Generator<void,void,void>){makeBuilder=f;}};
 }
-export type FishingBackdrop=ReturnType<typeof createFishingBackdrop>;
+type Shell=ReturnType<typeof backdropShell>;
+
+/** Pass 2 writer: allocates once at the plan's sizes; `add` writes one source at its slot. */
+function backdropWriter(shell:Shell,plan:FishingBackdropPlan){
+ let positions:Float32Array|null=new Float32Array(plan.vertices*3),colors:Uint8Array|null=new Uint8Array(plan.vertices*3),normals:Int8Array|null=new Int8Array(plan.vertices*3),all:Uint32Array|null=new Uint32Array(plan.indices),coarseAll:Uint32Array|null=new Uint32Array(plan.coarse);
+ const done=new Set<number|string>();const w=new T.Vector3();
+ const byte=(v:number)=>v<=0?0:v>=1?255:Math.round(v*255);
+ return {
+  get pending(){return plan.slots.size-done.size;},
+  add(mesh:T.Mesh,id:number|string,analysis?:Analysis|null):boolean{
+   const slot=plan.slots.get(id);if(!slot)return false;
+   if(!positions||!colors||!normals||!all||!coarseAll)throw new Error('fishing backdrop: already finished');
+   if(done.has(id))throw new Error('fishing backdrop: source '+id+' added twice');
+   const a=analysis===undefined?analyse(mesh,id):analysis;
+   let color=baseColor(mesh.material as T.Material);
+   if(!a||!color||a.info.cell!==slot.info.cell||a.info.vertexCount!==slot.info.vertexCount||a.info.indexCount!==slot.info.indexCount||a.info.coarseCount!==slot.info.coarseCount)throw new Error('fishing backdrop: source '+id+' does not match the plan');
+   const g=mesh.geometry,extra=!mesh.name.startsWith(CHUNK);
+   const ca=extra?undefined:g.getAttribute('color') as T.BufferAttribute|undefined;
+   const vcAll=!extra&&(mesh.material as T.MeshStandardMaterial).vertexColors&&ca&&ca.itemSize===3?ca.array:null;
+   // Packed chunk colours (vertexPack.ts `mem_pack`, Uint16 normalized): the raw values times attributeScale, folded into the base colour.
+   if(vcAll&&ca){const s=attributeScale(ca);if(s!==1)color=color.clone().multiplyScalar(s);}
+   let vo=slot.vertex,io=slot.index,co=slot.coarse;
+   for(const {v0,v1,i0,i1,twoSided,box,coarse} of a.kept){
+    const vc=vcAll,from=io;
+    if(box){
+     const r=vc?vc[v0*3]*color.r:color.r,gg=vc?vc[v0*3+1]*color.g:color.g,b=vc?vc[v0*3+2]*color.b:color.b;
+     for(let k=0;k<8;k++){const o=(vo+k)*3;positions[o]=box[k&1?3:0];positions[o+1]=box[k&2?4:1];positions[o+2]=box[k&4?5:2];colors[o]=byte(r);colors[o+1]=byte(gg);colors[o+2]=byte(b);}
+     for(const k of BOX_INDEX)all[io++]=vo+k;
+     if(coarse){coarseAll.set(all.subarray(from,io),co);co+=io-from;}
+     vo+=8;continue;
+    }
+    const pa=(g.getAttribute('position') as T.BufferAttribute).array,index=g.index,ia=index?index.array:null;
+    const na0=g.getAttribute('normal') as T.BufferAttribute|undefined,na=!twoSided&&na0&&na0.itemSize===3&&!(na0 as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&!extra?na0.array:null;const nk=na0?127*attributeScale(na0):127;
+    if(extra)mesh.updateWorldMatrix(true,false);
+    for(let i=v0;i<v1;i++){
+     const o=(vo+i-v0)*3;
+     if(extra){w.set(pa[i*3],pa[i*3+1],pa[i*3+2]).applyMatrix4(mesh.matrixWorld);positions[o]=w.x;positions[o+1]=w.y;positions[o+2]=w.z;}
+     else{positions[o]=pa[i*3];positions[o+1]=pa[i*3+1];positions[o+2]=pa[i*3+2];}
+     if(vc){colors[o]=byte(vc[i*3]*color.r);colors[o+1]=byte(vc[i*3+1]*color.g);colors[o+2]=byte(vc[i*3+2]*color.b);}
+     else{colors[o]=byte(color.r);colors[o+1]=byte(color.g);colors[o+2]=byte(color.b);}
+     if(na){normals[o]=Math.round(na[i*3]*nk);normals[o+1]=Math.round(na[i*3+1]*nk);normals[o+2]=Math.round(na[i*3+2]*nk);}
+    }
+    const shift=vo-v0;
+    if(ia)for(let i=i0;i<i1;i++)all[io++]=ia[i]+shift;else for(let i=i0;i<i1;i++)all[io++]=i+shift;
+    if(twoSided)for(let i=i0;i+2<i1;i+=3){const a=ia?ia[i]:i,b=ia?ia[i+1]:i+1,c=ia?ia[i+2]:i+2;all[io++]=a+shift;all[io++]=c+shift;all[io++]=b+shift;}
+    if(coarse){coarseAll.set(all.subarray(from,io),co);co+=io-from;}
+    vo+=v1-v0;
+   }
+   if(vo-slot.vertex!==slot.info.vertexCount||io-slot.index!==slot.info.indexCount||co-slot.coarse!==slot.info.coarseCount)throw new Error('fishing backdrop: source '+id+' wrote a different size than planned');
+   done.add(id);return true;
+  },
+  finish(){
+   if(done.size!==plan.slots.size)throw new Error('fishing backdrop: '+(plan.slots.size-done.size)+' planned sources never added');
+   if(!positions||!colors||!normals||!all||!coarseAll)throw new Error('fishing backdrop: already finished');
+   shell.install(plan,positions,colors,normals,all,coarseAll);positions=colors=normals=all=coarseAll=null;
+  },
+ };
+}
+
+/** Incremental build from a plan: `addChunk` each planned source once (chunks and extras, any order; the caller may free a chunk's CPU
+ *  arrays as soon as it returns), then `finish()` returns the built backdrop (the same object `createFishingBackdrop` returns, `ready`). */
+export function beginFishingBackdrop(scene:T.Scene,plan:FishingBackdropPlan){
+ const shell=backdropShell(scene),writer=backdropWriter(shell,plan),t0=performance.now();
+ return {
+  get pending(){return writer.pending;},
+  /** Writes one source (an island chunk, or an extra with its plan id) into its slot; false when the plan does not draw it. */
+  addChunk(mesh:T.Mesh,id:number|string=backdropChunkId(mesh)):boolean{const t=performance.now();const r=writer.add(mesh,id);shell.backdrop.stats.workMs+=performance.now()-t;return r;},
+  finish():FishingBackdrop{writer.finish();const s=shell.backdrop.stats;s.workMs=Math.round(s.workMs);s.buildMs=Math.round(performance.now()-t0);return shell.backdrop;},
+ };
+}
+
+/** The device-built path: builds from the chunks in memory a slice at a time (`step`), through the same plan + writer. */
+export function createFishingBackdrop(scene:T.Scene,sources?:{chunks:T.Mesh[];extras:T.Mesh[]}){
+ const shell=backdropShell(scene),stats=shell.backdrop.stats;
+ /** Builds the backdrop a slice at a time: each `next()` does roughly `budgetMs` of work. Raw typed arrays throughout (the merged
+  *  chunk buffers are plain, non-interleaved Float32 positions / colours), so the whole island is ~100 ms on a desktop. */
+ shell.setBuilder(function* build(budgetMs:number):Generator<void,void,void>{
+  const t0=performance.now();let sliceStart=t0;
+  const tick=()=>{const now=performance.now();if(now-sliceStart<=budgetMs)return false;stats.workMs+=now-sliceStart;return true;};
+  const src=sources??backdropSources(scene);
+  // Pass 1: which pieces stay (and which become a box), per source; then the plan (slots, cells) from that metadata.
+  const list:{mesh:T.Mesh;id:number|string;a:Analysis|null}[]=[];
+  for(const mesh of src.chunks){list.push({mesh,id:backdropChunkId(mesh),a:analyse(mesh,backdropChunkId(mesh))});if(tick()){yield;sliceStart=performance.now();}}
+  src.extras.forEach((mesh,k)=>list.push({mesh,id:'extra:'+k,a:analyse(mesh,'extra:'+k)}));
+  const plan=planFishingBackdrop(list.map(s=>s.a?.info??null)),writer=backdropWriter(shell,plan);
+  // Pass 2: copy positions + one colour per vertex into each source's slot (indices grouped by cell, so a session's index is a few range copies).
+  for(const {mesh,id,a} of list){if(a)writer.add(mesh,id,a);if(tick()){yield;sliceStart=performance.now();}}
+  writer.finish();
+  stats.workMs=Math.round(stats.workMs+performance.now()-sliceStart);stats.buildMs=Math.round(performance.now()-t0);
+ });
+ return shell.backdrop;
+}
+export type FishingBackdrop=ReturnType<typeof backdropShell>['backdrop'];
 /** One backdrop per scene (Nov 30 2026, mem_freeup): built before the island chunks' CPU copies are freed at their upload
  *  (lib/graphics/freeAtUpload.ts: the warm build or Town builds it first), then the same one is used by focus mode. */
 const shared=new WeakMap<T.Scene,FishingBackdrop>();
 export function sharedBackdrop(scene:T.Scene):FishingBackdrop{let b=shared.get(scene);if(!b){b=createFishingBackdrop(scene);shared.set(scene,b);}return b;}
 export function sharedBackdropReady(scene:T.Scene):boolean{return !!shared.get(scene)?.ready;}
 export function dropSharedBackdrop(scene:T.Scene){shared.delete(scene);}
+/** A streamed island registers the backdrop it built per chunk (`beginFishingBackdrop(...).finish()`) as the scene's shared one. */
+export function setSharedBackdrop(scene:T.Scene,backdrop:FishingBackdrop){shared.set(scene,backdrop);}
