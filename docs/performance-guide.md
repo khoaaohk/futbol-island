@@ -7531,3 +7531,18 @@ November 28 map restyle (local, branch `comic-map`, not deployed): the travel ma
   size of the pitch ring (PITCH_RING, westParkLayout.ts) and the pitch layers keep >= 14 mm apart (stadiumWorld.ts).
 - Measured on the Mac (headless, phone profile, res 3, shadow 2048) only; no phone measurement, no cooling claim. Details,
   attribution table and the ranked list of further savings (live-match bean LOD first): comic-look/audit/STADIUM-HEAT-NOV29.md.
+
+## Live match cost: far players, exact shadows, the stadium screen feed (Nov 30 2026, both looks; branch comic-livematch, not deployed; built, NOT animation-audited)
+Owner: the game slows near / passing the West Coast stadium and "with the screen to show the live play and replay".
+Full note: `_recovery-nov20/comic-look/audit/LIVE-MATCH-COST-NOV30.md`. Rules in `lib/town/liveMatchCost.ts`.
+- Far players (`beanFarGeometry`, playerBatch far groups): under 40 css px tall (~50 m on a phone; back near above 46 px) a live
+  match player draws a ~1.3k-triangle body+limbs (near ~5k) through the same shader and data row: same pose on the same frame.
+- Exact shadows: a match player casts only when its bounds' shadow footprint (swept along the sun onto the pitch) can land in the
+  view and in the sun's box; far players cast with the far body. Players only the stadium feed sees are no longer drawn (and cast)
+  in the main pass (that was ~110k main + ~105k shadow triangles from the south street).
+- Stadium feed: renders only while watched (screen ≥ 2.5 % of the view, standing still or seated), phones 12 / 8 (moving) / 6 (heat
+  tier 2+) fps, never on an every-2nd shadow frame; draws the TV picture only (unculled / island-wide / outside-bowl meshes hidden,
+  every crowd block hidden on phones). It already bypassed the comic passes (own render target).
+- Mac headless, phone @3, res 3: walking past the south street main 460k → 348k, shadow 195k → 91k, feed 411k at 11/s → none;
+  feed render (still) 390k → 162k; pitch level main 351k → 300k, shadow 115k → 67k. No phone measurement.
+- Dev A/B: `&dev_trim_matchfar=0`, `&dev_trim_matchcast=0`, `&dev_trim_feedwatch=0`, `&dev_trim_feedlite=0`, `&dev_matchlod=near|far`.
