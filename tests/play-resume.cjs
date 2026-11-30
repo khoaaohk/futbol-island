@@ -82,7 +82,7 @@ function crashBoot(l,now=NOW){vm.runInNewContext(P.CRASH_BOOT,{localStorage:l,Da
 const root=read('lib/rootView.ts'),cfg=read('next.config.mjs'),town=read('components/Town.tsx'),upd=read('lib/buildUpdate.ts');
 assert.match(root,/ROOT_VIEW_BOOT=CRASH_BOOT\+RESUME_BOOT\+/,'ROOT_VIEW_BOOT runs the crash mark, then the resume check');assert.match(root,/'resume'/,'GAME_FROM has resume');
 assert.match(cfg,/arcade\|konbini\|museum\|shop\|resume/,'next.config rewrites from=resume to /island-return');
-for(const re of [/markLoading\(\);\n\s*const warm=takeWarmIsland\(\)/,/markStable\(\)/,/clearCrashMark\(\)/,/markLeft\(\);clearLoading\(\);clearSteppingUp\(\)/,/markSteppingUp\(\);stepUpSharp\(\);motionResolution\.setTier/,/motionResolution\.settled\(t\)/,/blockStepUp\(\)/,/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
+for(const re of [/markLoading\(\);\n[^\n]*\n\s*const warm=takeWarmIsland\(\)/,/markStable\(\)/,/clearCrashMark\(\)/,/markLeft\(\);clearLoading\(\);clearSteppingUp\(\)/,/markSteppingUp\(\);stepUpSharp\(\);motionResolution\.setTier/,/motionResolution\.settled\(t\)/,/blockStepUp\(\)/,/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
 assert.match(upd,/markUpdateReload\(\)/,'the update reload comes straight back in');
 assert.match(town,/addEventListener\('visibilitychange',onVis\)/,'Town re-marks on visibility through markVisible');
 assert.match(town,/const onVis=\(\)=>\{[^}]*markVisible\(document\.hidden\)/,'onVis passes the hidden state');

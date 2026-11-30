@@ -49,7 +49,7 @@ import {SPONSOR_BOARDS_LINE} from '@/lib/site/safety';
  * The operator's postal address and the privacy contact are still missing (owner must supply them before launch).
  * Keep this file in step with the code: if a feature starts collecting something new, it must be listed here first.
  */
-export const POLICY_UPDATED='November 13, 2026';
+export const POLICY_UPDATED='November 30, 2026';
 /** Operator's legal name and postal address for the notice (COPPA §312.4(d)(1)). Set before launch. */
 export const OPERATOR:{name:string;address:string|null}={name:'Futbol Island',address:null};
 /** The address for privacy questions and requests. Set before launch (docs/save-codes.md). */
@@ -149,7 +149,7 @@ export default function PrivacyPolicy(){
    <p><b>For each visit we record:</b></p><ul>
     <li>a visitor code: a scrambled value made from the network address, browser type and a random key that is replaced every day, so the same visitor can’t be recognised on another day. The network address itself is not stored;</li>
     <li>the country and, at most, the state or province, worked out by our host from the network address (never the city or a precise location);</li>
-    <li>the kind of device (phone, tablet or computer), worked out from the browser type, which is then discarded;</li>
+    <li>the kind of device (phone, tablet or computer), worked out from the browser type, which is then discarded; in the game, also a rough screen-size class and the system’s main version number (for example “iOS 18”), as a daily count;</li>
     <li>how the visitor arrived: the name of the website that linked to us (not the full address), or a campaign tag in our own links;</li>
     {/* [LAWYER] Nov 13 2026: the page group per time report is new (lib/analytics/pageKeys.ts, ingest-made pg:<key>). */}
     <li>which part of the game was opened first and, with each time report, which page the visitor is on, both from a fixed list of pages and page groups (such as the island, the arcade or one Learn guide; never a full web address);</li>
@@ -169,6 +169,8 @@ export default function PrivacyPolicy(){
     <li>when a visit starts from a search engine or an AI assistant: one anonymous daily count for the page it landed on and the name of that search engine or assistant (for example “Google” or “ChatGPT”). Never the search words.</li>
     {/* [LAWYER] Nov 10 2026: new (app/api/error-report, app/api/csp-report; lib/siteReports.ts). */}
     <li>when the game hits an error or a page is stopped from loading something: a daily count of the kind of problem, the part of our code it came from and the page it happened on. Never a full web address, the browser type, a save code or anything about the player.</li>
+    {/* [LAWYER] Nov 30 2026: new (lib/crashRecord.ts, lib/analytics/deviceFamily.ts; sent through app/api/error-report). Owner approved the wording. */}
+    <li>if the game stops unexpectedly: a short technical note with which part of the island and what kind of activity, the graphics settings, a rough screen-size class, the system’s main version number and how many friends were connected (as a range). Never a name, a code or a position.</li>
    </ul>
    {/* [LAWYER] Nov 10 2026: reworded to match the code (see the file header). */}
    <p>We never record typed text, names or first names, save codes, party codes or network addresses. Our own reports can see the order of the screens in one visit (for example the island, then the arcade), linked to the random player number below and never to who the child is. Anything shown to a sponsor is a combined total of everyone together, never anything about one child.</p>

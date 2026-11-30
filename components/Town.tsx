@@ -66,7 +66,8 @@ import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
 import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,crashLevel,stepUpPinned} from '@/lib/playSession';
-import {countStability,countStabilityOnce} from '@/lib/analytics/stabilityEvents';
+import {countStability,countStabilityOnce,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
+import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';import {currentDeviceFamily} from '@/lib/analytics/deviceFamily';
 import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
 import {isChunk} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
@@ -555,7 +556,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // The loading screen starts sliding away 1.55 s after loadingComplete (IslandLoading .exiting delay): start the arrival as it departs.
   useEffect(()=>{if(!loadingComplete||returningFromArcade)return;const timer=window.setTimeout(()=>arrivalRestartRef.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?80:tanHandoff()?0:1500);return()=>window.clearTimeout(timer);},[loadingComplete,returningFromArcade]);
   // This tab is in the game now: a reload or a later visit to `/` in this tab skips the title screen (lib/rootView.ts).
-  useEffect(()=>{rememberInGame();const k=takeResumeKind();if(k)countStability(k);const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');},[]);
+  useEffect(()=>{rememberInGame();const k=takeResumeKind();if(k)countStability(k);const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');countDeviceFamilyOnce(firstThisSession);sendPendingCrash(d);/* a flight record left behind: the last page died on screen (lib/crashRecord.ts) */},[]);
   // The title screen's water-loader hand-off (<html data-island-handoff="tan">, components/landing/waterLaunch.ts): the loader is a plain tan
   // sheet with no artwork to show, so the 3 s minimum (there for the loader art) is skipped; the island appears once it is ready.
   useEffect(()=>{if(returningFromArcade)return;const timer=window.setTimeout(()=>setMinimumLoadElapsed(true),tanHandoff()?0:3000);return()=>window.clearTimeout(timer);},[returningFromArcade]);
@@ -656,7 +657,9 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     // Preload pass (Oct 9 2026): the title screen may have built the static island already (lib/town/islandWarm.ts: renderer with
     // its shaders compiled, scene, world, vending machines). Take it; without one (a reload, /island-return) build as before.
     // Crash-loop guard (Nov 30 2026, lib/playSession.ts): the heavy load starts now; a page that dies before STABLE_MS is not resumed.
+    const devFam=currentDeviceFamily();
     markLoading();
+    {const q0=graphicsQuality();writeRecord({v:1,s:0,ph:'loading',pl:'',ac:'',rd:'',lk:comicOn()?'comic':'classic',r:q0.pixelRatio,sh:q0.shadowSize,t:effectiveTier(),q:'start',ft:0,mp:0,np:0,g:0,tx:0,pr:0,mb:0,cl:0,b:[],bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height)),fm:devFam.family,os:devFam.os});}
     const warm=takeWarmIsland();
     try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}
     let savedMuted=false;try{savedMuted=localStorage.getItem('fi2-sound-muted')==='true';}catch{}
@@ -2064,6 +2067,24 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Crash-loop guard (lib/playSession.ts): STABLE_MS of play lets a reload come straight back in; CRASH_CLEAR_MS clears the device's
     // crash mark; a hidden tab or a deliberate leave is not a load crash. Gentle start (quality.ts PHONE_GENTLE_START, off by default):
     // after STEP_UP_AFTER_MS of visible, cool play with no crash mark the ladder lifts to the screen's ratio.
+    // Crash flight recorder (lib/crashRecord.ts): one small record every 5 s while visible and on notable events; removed on a
+    // deliberate leave or when hidden, so one left behind at the next load means the page died on screen. Fixed vocabularies only.
+    const recT0=performance.now(),crumbs:[string,number][]=[];let recFrames=0,recAct='walk',recLastPlace='',recLastRide='',recLastAct='',recLastTier=-1,recTick=performance.now(),recFt=0,ctxLostCount=0,stepping=false;
+    const crumb=(c:string)=>{crumbs.push([c,Math.round((performance.now()-recT0)/1000)]);if(crumbs.length>8)crumbs.shift();};
+    const qState=():CrashRecord['q']=>{if(!quality.phone)return 'desktop';if(forcedRenderRatio())return 'fixed';const st=phoneRatioState();
+     return st.startsWith('crash mark')?(crashLevel()>=2?'min':'low'):st.startsWith('resumed')?'resumed':st==='stepped up'?'stepped':st==='pinned 2.0'?'pinned':st==='full from start'?'full':st==='always 2.0'?'always2':'start';};
+    const record=(ph:CrashRecord['ph']):CrashRecord=>{const c=renderer.domElement,sh=sun.shadow.mapSize.x,party=partyStore.get();
+     return {v:1,s:Math.round((performance.now()-recT0)/1000),ph,pl:recLastPlace,ac:recLastAct,rd:rideRef.current,lk:comicOn()?'comic':'classic',r:renderer.getPixelRatio(),sh,t:effectiveTier(),q:qState(),ft:frameBucket(recFt),
+      mp:party.status!=='idle'?1:0,np:peopleBucket(Math.max(0,party.members.length-1)),g:renderer.info.memory.geometries,tx:renderer.info.memory.textures,pr:renderer.info.programs?.length??0,
+      mb:Math.round((c.width*c.height*(comicOn()?16:8)+sh*sh*4)/1e6),cl:ctxLostCount,b:crumbs.slice(),bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height)),fm:devFam.family,os:devFam.os};};
+    const recWrite=()=>{if(disposed||document.hidden)return;try{writeRecord(record(stepping?'stepup':'playing'));}catch{}};
+    const recTimer=window.setInterval(()=>{if(disposed||document.hidden)return;const t=performance.now();recFt=recFrames>0?(t-recTick)/recFrames:999;recFrames=0;recTick=t;
+     const pl=placeAt(location.x,location.z);if(pl!==recLastPlace){recLastPlace=pl;crumb('enter:'+pl);}if(recAct!==recLastAct){recLastAct=recAct;crumb('act:'+recAct);}
+     if(rideRef.current!==recLastRide){recLastRide=rideRef.current;crumb('ride:'+recLastRide);}const tier=effectiveTier();if(tier!==recLastTier){if(recLastTier>=0)crumb('tier:'+tier);recLastTier=tier;}recWrite();},5000);
+    const recVis=()=>{if(document.hidden){crumb('hidden');clearRecord();}else{crumb('shown');recWrite();}};document.addEventListener('visibilitychange',recVis);
+    const recLeave=()=>clearRecord();window.addEventListener('pagehide',recLeave);
+    recWrite();
+    disposers.add(()=>{clearInterval(recTimer);document.removeEventListener('visibilitychange',recVis);window.removeEventListener('pagehide',recLeave);clearRecord();});
     // Safeguard counters (ks:q_*, once per session, phones in the comic look without `&res=`): the state the session settled in.
     const countsQ=quality.phone&&comicOn()&&!forcedRenderRatio();
     if(countsQ){const c=crashLevel();if(c>=2)countStabilityOnce('q_min',firstThisSession);else if(c)countStabilityOnce('q_low',firstThisSession);else if(stepUpPinned())countStabilityOnce('q_pin2',firstThisSession);}
@@ -2075,7 +2096,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let visiblePlayMs=0,lastStepCheck=performance.now(),safeTimer=0;
     const stepTimer=quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed()?window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
      if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}visiblePlayMs+=Math.min(dt,2000);
-     if(visiblePlayMs>=STEP_UP_AFTER_MS&&(motionResolution.settled(t)||visiblePlayMs>=2*STEP_UP_AFTER_MS/* never still (hovering, a bobbing camera): step up anyway after twice the wait */)&&stepUpAllowed()){clearInterval(stepTimer);markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000):0;
+     if(visiblePlayMs>=STEP_UP_AFTER_MS&&(motionResolution.settled(t)||visiblePlayMs>=2*STEP_UP_AFTER_MS/* never still (hovering, a bobbing camera): step up anyway after twice the wait */)&&stepUpAllowed()){clearInterval(stepTimer);stepping=true;crumb('stepup');recWrite();markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;stepping=false;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000):0;
     disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
     const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();clearSteppingUp();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
@@ -2085,12 +2106,12 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // everything uploads again. If no restore comes within GL_RESTORE_WAIT_MS (or the CPU copies of the geometry were freed, so a
     // re-upload would draw nothing), a calm card offers "Back to the island" (a fresh page at the same spot) instead of a dead view.
     let glGone=false,glCardTimer=0;const GL_RESTORE_WAIT_MS=3000;
-    const glCard=()=>{if(!glGone||disposed)return;countStability('ctxcard');noteLostPage();setGlLost(true);};
+    const glCard=()=>{if(!glGone||disposed)return;countStability('ctxcard');try{sendCrash(record('playing'),'ctx');}catch{}noteLostPage();setGlLost(true);};
     // Freed geometry copies cannot be re-uploaded after a restore: straight to the resume path (same spot, fresh page), at most once in
     // two minutes per tab (a GPU that keeps dropping the context gets the card and the player's own tap instead of a reload loop).
     const autoResume=()=>{try{const k='fi2-geofree-ctx-resume',t=+(sessionStorage.getItem(k)??0);if(Date.now()-t<120_000)return false;sessionStorage.setItem(k,String(Date.now()));return true;}catch{return false;}};
-    const onGlLost=(e:Event)=>{e.preventDefault();if(glGone)return;glGone=true;countStability('ctxlost');clearTimeout(glCardTimer);if(freedAny()){glCard();if(autoResume())backToIslandRef.current?.();return;}glCardTimer=window.setTimeout(glCard,GL_RESTORE_WAIT_MS);};
-    const onGlRestored=()=>{if(!glGone||freedAny())return;glGone=false;clearTimeout(glCardTimer);countStability('ctxback');setGlLost(false);renderer.shadowMap.needsUpdate=true;last=performance.now();accumulator=0;if(loopSleeping)wakeLoop();};
+    const onGlLost=(e:Event)=>{e.preventDefault();if(glGone)return;glGone=true;ctxLostCount++;crumb('ctxlost');countStability('ctxlost');clearTimeout(glCardTimer);if(freedAny()){glCard();if(autoResume())backToIslandRef.current?.();return;}glCardTimer=window.setTimeout(glCard,GL_RESTORE_WAIT_MS);};
+    const onGlRestored=()=>{if(!glGone||freedAny())return;glGone=false;crumb('ctxback');clearTimeout(glCardTimer);countStability('ctxback');setGlLost(false);renderer.shadowMap.needsUpdate=true;last=performance.now();accumulator=0;if(loopSleeping)wakeLoop();};
     renderer.domElement.addEventListener('webglcontextlost',onGlLost);renderer.domElement.addEventListener('webglcontextrestored',onGlRestored);
     disposers.add(()=>{clearTimeout(glCardTimer);renderer.domElement.removeEventListener('webglcontextlost',onGlLost);renderer.domElement.removeEventListener('webglcontextrestored',onGlRestored);});
     backToIslandRef.current=()=>{saveArcadeDeparture.current();window.location.replace(resumeUrl());};
@@ -2196,7 +2217,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       dailyPlay.step(dt,dailyPlayCounts({active,menuOpen:!!fieldMenu.current,inLesson:!!lessonRef.current,onTruck:streetTraffic.rider.index>=0,steering:Math.hypot(driveX,driveZ)>.1,moved:dailyMoved}),!document.hidden);// any steered ride counts (G-11)
       if(active&&!exploreZones.finished)exploreZones.step(dt,location.x,location.z,rideRef.current==='jetpack');
       // Admin analytics: base activity + a place/heat-map sample every ~5 s (lib/analytics/tracker.ts; a no-op when not counting).
-      islandFrame(location.x,location.z,fieldSession.current?(fieldSession.current.quiz?'quiz':'lesson'):lessonRef.current?'lesson':fieldMenu.current?'watch':rideRef.current==='jetpack'||jetActions.state.phase==='parachute'?'fly':rideRef.current!=='walk'||streetTraffic.rider.index>=0?'ride':water.inWater?'swim':'walk',placeAt);
+      recFrames++;islandFrame(location.x,location.z,recAct=fieldSession.current?(fieldSession.current.quiz?'quiz':'lesson'):lessonRef.current?'lesson':fieldMenu.current?'watch':rideRef.current==='jetpack'||jetActions.state.phase==='parachute'?'fly':rideRef.current!=='walk'||streetTraffic.rider.index>=0?'ride':water.inWater?'swim':'walk',placeAt);
       if(publicWorld.current){const t=performance.now();lifeFrame(t,Date.now(),publicCount());activityGlows?.frame(camera,t);{const pl=liveJoin.joined?liveJoin.format:null;if(pl!==glowPlaying){glowPlaying=pl;refreshGlows();}}/* phase 3: the Match o'clock clock (1 Hz) and no glow over my own pitch */publicFrame(t,othersNear());holdoutFrame(t);publicTick(t,location.x,location.z,liveJoin.joined||liveKnockout.joined||!!lessonRef.current||!!fieldSession.current);}// public island: minutes with others near; the first-time card's 25 m check (2 Hz) and its busy flag
       partyFrame(performance.now());// minutes in a live party: a comparison per frame, a sample every ~5 s (lib/analytics/partyEvents.ts)
       summitTravel.sample(location.x,location.z,rideRef.current==='jetpack'||jetActions.state.phase==='parachute',dt);

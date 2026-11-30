@@ -5,6 +5,7 @@
  */
 import {count} from './tracker';
 import {deviceOf} from './marketingIds';
+import {currentDeviceFamily,familyCountId} from './deviceFamily';
 import type {STABILITY_DEVICES,STABILITY_EVENTS} from './countIds';
 
 export type StabilityEvent=typeof STABILITY_EVENTS[number][0];
@@ -19,3 +20,5 @@ export function stabilityDevice():StabilityDevice{
 export const countStability=(e:StabilityEvent)=>count(`ks:${e}_${stabilityDevice()}`);
 /** At most once per tab session (the once-list lives in lib/playSession.ts firstThisSession). */
 export const countStabilityOnce=(e:StabilityEvent,first:(id:string)=>boolean)=>{if(first(e))countStability(e);};
+/** dv:<family>_<os>, once per tab session (lib/analytics/deviceFamily.ts: two fixed words, nothing raw). */
+export const countDeviceFamilyOnce=(first:(id:string)=>boolean)=>{if(first('dv'))count(familyCountId(currentDeviceFamily()));};

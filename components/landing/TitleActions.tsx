@@ -13,8 +13,9 @@ import styles from './Title.module.css';
 import {startTitleState,trackStart} from '@/lib/analytics/startEvents';
 import {prefetchIslandWhenSettled,warmIsland,whenIdle} from '../root/islandPreload';
 import {watchReturningCard} from '@/lib/analytics/returningCard';
-import {takeDeath} from '@/lib/playSession';
-import {countStability} from '@/lib/analytics/stabilityEvents';
+import {takeDeath,firstThisSession} from '@/lib/playSession';
+import {countStability,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
+import {sendPendingCrash} from '@/lib/crashRecord';
 
 type Saves=typeof import('./saveCodeAdapter');
 /** What the title screen offers. A save code is REQUIRED to play (user decision, Oct 9 2026):
@@ -135,7 +136,7 @@ export default function TitleActions(){
  const footerBack=sheet?.mode==='create'||sheet?.mode==='join'||restoreFooter;
  // Nov 30 2026 (iPhone Safari crash report, lib/playSession.ts): a device whose last game load died gets a quiet way to the lighter
  // look. Read after mount (localStorage), so the static HTML never differs.
- /* owner, Nov 30 2026: no link to the classic look (the comic look is the game; make it lighter instead) */useEffect(()=>{const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');},[]);
+ /* owner, Nov 30 2026: no link to the classic look (the comic look is the game; make it lighter instead) */useEffect(()=>{const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');sendPendingCrash(d);countDeviceFamilyOnce(firstThisSession);},[]);
  return <div className={styles.actions} data-title-state={state} aria-live="polite">
   {/* Nov 14 2026 (retention, admin: Start appeared only after the save module had loaded, then waited 1 s for its entrance): 'boot'
       renders BOTH the new-player and the returning buttons into the static HTML, and the pre-paint flag <html data-title-code>
