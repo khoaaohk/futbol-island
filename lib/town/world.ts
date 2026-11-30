@@ -37,7 +37,7 @@ import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
 import {STADIUM} from './westParkLayout';
-import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';
+import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,startPrebuiltFetch,prebuiltWaiting,prebuiltGeometry,prebuiltDone} from './prebuiltIsland';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
 import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
@@ -121,7 +121,9 @@ export const FERRY_LOCK_FADE=[55,90] as const;
 export function buildTown(scene: T.Scene) {return runSteps(buildTownSteps(scene));}
 export type TownWorld=ReturnType<typeof buildTown>;
 /** Runs a sliced build to the end in one go. */
-export function runSteps<R>(steps:Generator<unknown,R,unknown>):R{for(;;){const r=steps.next();if(r.done)return r.value;}}
+export function runSteps<R>(steps:Generator<unknown,R,unknown>):R{oneGo++;try{for(;;){const r=steps.next();if(r.done)return r.value;}}finally{oneGo--;}}
+/** >0 while runSteps drives a build in one go (the prebuilt spike then never waits for its downloads). */
+let oneGo=0;
 /**
  * buildTown in slices (preload pass, Oct 9 2026): the same build, paused at about a dozen points (each slice ≲ 130 ms on a 4×-throttled
  * phone, ~30 ms on a laptop) so the title screen can build the island in idle time while a new player reads their save code
@@ -2168,7 +2170,7 @@ export function* buildTownSteps(scene: T.Scene) {
   });
   const canopies=canopyCollector.finish();canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
-  beacon('w:batch-prep');
+  beacon('w:batch-prep');startPrebuiltFetch();
   type Piece={object:T.Mesh;matrix:T.Matrix4;paint?:T.MeshStandardMaterial;fade?:T.Material;material:T.Material;stadiumPiece:boolean;px:number;pz:number;wind?:[number,number,number];/** finished at collection (cloth) */geom?:T.BufferGeometry};
   type Batch={material:T.Material;castShadow:boolean;geometries:T.BufferGeometry[];pieces:Piece[];mesh?:T.Mesh;starts?:number[];kinds:string[];depthPiece?:number;/** lampPost.ts far / near lamp pieces: 1 far, 2 near, 0 neither */lod?:number[];lamps?:number[]};
   // Where each tagged prop's pieces go: batch + index in that batch (→ vertex start once merged) + world bounds.
@@ -2368,18 +2370,23 @@ export function* buildTownSteps(scene: T.Scene) {
   yield;
   beacon('w:chunk-merge');
   let merges=0;const packChunks=geoMemOn('pack'),packUv=geoMemOn('uv');
+  // Prebuilt spike (?prebuilt=1, lib/town/prebuiltIsland.ts): the sliced build waits for the baked chunks; a one-go build never waits.
+  if(prebuiltOn()&&!oneGo)while(prebuiltWaiting())yield;
   for(const [key,batch] of batches){const {material,castShadow}=batch;
+    let baked:T.BufferGeometry|null=null;
+    if(prebuiltOn()){let total=0;for(const d of batch.pieces)total+=d.object.geometry.getAttribute('position').count;for(const g of batch.geometries)total+=g.getAttribute('position').count;
+     baked=prebuiltGeometry(merges,key.replace(material.uuid+':',''),total,material);}
     // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
     // straight into its final arrays; any other batch is cloned and merged as before (same content either way).
     if(batch.pieces.length){const why=directWhy(batch.pieces);if(!why)packStats.direct++;else{packStats.fallback++;const r=packStats.why as Record<string,number>;r[why]=(r[why]??0)+1;}}
-    if(batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.geom??d.object.geometry.clone().applyMatrix4(d.matrix);if(!d.geom)finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return g;});batch.pieces=[];}
+    if(!baked&&batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.geom??d.object.geometry.clone().applyMatrix4(d.matrix);if(!d.geom)finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return g;});batch.pieces=[];}
     const geometries=batch.geometries,direct=batch.pieces.length>0;
     const counts=direct?batch.pieces.map(d=>d.object.geometry.getAttribute('position').count):geometries.map(g=>g.getAttribute('position').count),icounts=direct?batch.pieces.map((d,i)=>d.object.geometry.index?d.object.geometry.index.count:counts[i]):geometries.map(g=>g.index!.count);
     let vertex=0;batch.starts=counts.map(c=>{const start=vertex;vertex+=c;return start;});
     // Compact vertex formats (vertexPack.ts, Nov 30 2026 memory lane C): uv as exact half float or dropped when all zero (`&mem_uv=0` off);
     // normals Int16n + colours Uint16n only with `&mem_pack=1` (off by default until the fishing backdrop reads normalized attributes).
     const neon=material===arcadeNeonGlass/* its colours are rewritten as floats (applyArcadeNeon) */,dropUv=!fadeMaterials.has(material as T.Material)&&!samplesUv(material as T.Material);
-    const merged=direct?mergeDirect(batch.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv):(packChunks||packUv)&&!neon?mergePacked(geometries,mergeGeometries,{material,dropZeroUv:dropUv,nc:packChunks,uv:packUv}):mergeGeometries(geometries);
+    const merged=baked??(direct?mergeDirect(batch.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv):(packChunks||packUv)&&!neon?mergePacked(geometries,mergeGeometries,{material,dropZeroUv:dropUv,nc:packChunks,uv:packUv}):mergeGeometries(geometries));
     // Fishing backdrop (lib/graphics/fishingBackdrop.ts): where each source piece starts in the merged buffer and its prop kind, so the
     // low-detail skyline can drop whole small props (every lamp, bench, sign) instead of half of one. Two small arrays per chunk.
     // Kerb depth (townDepth.ts): the chunk's kerb / contact-shade piece is the LAST piece of its paint batch and is left out of the
@@ -2391,7 +2398,7 @@ export function* buildTownSteps(scene: T.Scene) {
     // far lamps (lampPost.ts): near range [far twins' end, all] while a lamp of this chunk is within LAMP_LOD m, else [0, near lamps' start]
     if(nearIdx&&batch.lamps){const L=new Float32Array(batch.lamps),total=merged.index!.count,farEnd=total-nearIdx;mesh.userData.lampLod={farIdx,nearIdx,lamps:L.length/3};
      mesh.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,r2=lampNear2();let near=false;for(let i=0;i<L.length;i+=3){const dx=L[i]-e[12],dy=L[i+1]-e[13],dz=L[i+2]-e[14];if(dx*dx+dy*dy+dz*dz<r2){near=true;break;}}
-      if(near)merged.setDrawRange(farIdx,total-farIdx);else merged.setDrawRange(0,farEnd);};}if(material===arcadeNeonGlass){arcadeNeonTubes=mesh;arcadeNeonSphere.center.copy(merged.boundingSphere!.center);}mesh.name='island-chunk-'+key;mesh.userData.pieces={starts:batch.starts,kinds:batch.kinds};mesh.castShadow=castShadow;if(fadeMaterials.has(material as T.Material))bindFarFade(mesh);if(key.endsWith(':cd')&&castShadow&&mesh.userData.shadowCount===undefined)bindShadowCut(mesh);mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh);mergedMeshes.push(mesh);}
+      if(near)merged.setDrawRange(farIdx,total-farIdx);else merged.setDrawRange(0,farEnd);};}if(material===arcadeNeonGlass){arcadeNeonTubes=mesh;arcadeNeonSphere.center.copy(merged.boundingSphere!.center);}mesh.name='island-chunk-'+key;mesh.userData.mergeIndex=merges;mesh.userData.pieces={starts:batch.starts,kinds:batch.kinds};mesh.castShadow=castShadow;if(fadeMaterials.has(material as T.Material))bindFarFade(mesh);if(key.endsWith(':cd')&&castShadow&&mesh.userData.shadowCount===undefined)bindShadowCut(mesh);mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh);mergedMeshes.push(mesh);}
     geometries.forEach(g=>g.dispose());
     if(++merges%12===0)yield;if(merges%100===0)beacon(`w:merged-${merges}`);
   }
@@ -2402,7 +2409,7 @@ export function* buildTownSteps(scene: T.Scene) {
     for(const c of gone){c.parent=null;c.dispatchEvent({type:'removed'});p.dispatchEvent({type:'childremoved',child:c});}}
    for(const m of original)m.geometry.dispose();}
   yield;
-  beacon('w:cleanup');
+  beacon('w:cleanup');prebuiltDone();
   // Heat audit Sep 30 2026: the batching pass leaves ~170 unnamed Groups with nothing left inside. They drew nothing, but the renderer
   // still refreshed their matrices and walked them in both passes every frame. Only groups whose whole subtree is empty groups go.
   {const empty=(o:T.Object3D):boolean=>o.children.every(c=>c.type==='Group'&&empty(c));let pruned=0;
