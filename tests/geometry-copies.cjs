@@ -7,7 +7,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
 const ROOT=path.resolve(__dirname,'..');const T=require('three');
 const src=ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/graphics/geometryCopies.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 let now=0;const m={exports:{}};
-vm.runInNewContext(src,{module:m,exports:m.exports,require:id=>id==='three'?T:{},performance:{now:()=>now},process:{env:{NODE_ENV:'production'}},console,Object,Error,URLSearchParams,WeakMap,WeakSet,Set,Map,Infinity,String,Date});
+vm.runInNewContext(src,{module:m,exports:m.exports,require:id=>id==='three'?T:id==='../loadSwitches'?{loadSwitchOff:()=>false}:{},performance:{now:()=>now},process:{env:{NODE_ENV:'production'}},console,Object,Error,URLSearchParams,WeakMap,WeakSet,Set,Map,Infinity,String,Date});
 const G=m.exports;G.installUploadMarks();
 const big=n=>new Float32Array(n*3).map((_,i)=>i%7);
 const mesh=(geo)=>new T.Mesh(geo,new T.MeshBasicMaterial());

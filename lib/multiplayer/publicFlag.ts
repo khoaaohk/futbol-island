@@ -1,3 +1,4 @@
+import { loadSwitchOff } from '../loadSwitches';
 /**
  * The public island's build flag (phase 1, docs/multiplayer-public-island-plan-2026-11-11.md). ONE helper for every agent:
  * client (lib/multiplayer/connection.ts), UI (components/party/*), drawing, copy (lib/site/safety.ts, components/privacy/*,
@@ -11,7 +12,7 @@
  * still describes the feature, which stays true ("when it is open"). Owner steps: docs/multiplayer/PUBLIC-OWNER-STEPS.md.
  */
 export function publicWorldEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_MULTIPLAYER === '1' && process.env.NEXT_PUBLIC_PUBLIC_WORLD === '1';
+  return process.env.NEXT_PUBLIC_MULTIPLAYER === '1' && process.env.NEXT_PUBLIC_PUBLIC_WORLD === '1' && !loadSwitchOff('mp');
 }
 
 /**

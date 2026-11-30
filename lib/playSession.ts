@@ -1,3 +1,4 @@
+import {RESUME_OFF_ES5} from './loadSwitches';
 /**
  * Back into the game after an unplanned reload (Nov 30 2026, owner: "sometimes after playing for a bit kicks me out of the game back
  * to the main play screen" on a real iPhone). Every reload of /play shows the title screen (lib/rootView.ts), so anything that reloads
@@ -123,7 +124,7 @@ export function resumeUrl(search=typeof location==='undefined'?'':location.searc
 
 /** Pre-paint (ES5, inline): when resumeKind() says so, log it and go straight back into the game. Runs on /play only. */
 export const RESUME_BOOT=`try{var S=sessionStorage,m=JSON.parse(S.getItem(${JSON.stringify(PLAY_MARK_KEY)})||'null'),n=Date.now(),k=null;`
- +`if(m&&m.v===1&&typeof m.at==='number'&&n-m.at<=${MARK_MAX_AGE_MS}&&n>=m.at-60000&&!/[?&]from=/.test(location.search)){`
+ +`if(m&&m.v===1&&typeof m.at==='number'&&n-m.at<=${MARK_MAX_AGE_MS}&&n>=m.at-60000&&!/[?&]from=/.test(location.search)&&!${RESUME_OFF_ES5}){`
  +`var L=[];try{L=JSON.parse(S.getItem(${JSON.stringify(RESUME_LOG_KEY)})||'[]')}catch(e){}if(!L||typeof L.push!=='function')L=[];`
  +`var c=0;for(var i=0;i<L.length;i++)if(typeof L[i]==='number'&&n-L[i]<${RESUME_WINDOW_MS})c++;`
  +`if(c<${RESUME_MAX}){var nt='';try{nt=performance.getEntriesByType('navigation')[0].type}catch(e){}`

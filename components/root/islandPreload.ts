@@ -1,7 +1,7 @@
 'use client';
 import {loadGameModule,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';
-import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';
+import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -90,6 +90,7 @@ let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof 
 
 export function warmIsland(intent:WarmIntent){
  if(intent==='restore'){prefetchIslandNow();return;}
+ if(loadSwitchOff('warm'))return;// ?warm=0 / ?bare=1 (lib/loadSwitches.ts): nothing is built behind the title
  // Nov 15 2026: 'returning' (the Welcome back card is up): the prefetch now, then the same idle build as 'create'.
  if(intent==='returning')prefetchIslandNow();
  if((intent==='create'||intent==='returning')&&!prefetchAllowed())return;
