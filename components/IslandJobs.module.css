@@ -84,7 +84,7 @@
 
 .wallet[data-job-wallet]{pointer-events:auto;cursor:pointer;font-family:inherit;transition:box-shadow .16s,background-color .16s;-webkit-tap-highlight-color:transparent}.wallet[data-job-wallet]:hover{background-color:#fff6df}.wallet[data-job-wallet]:active{box-shadow:0 1px 0 #a8863d}.wallet[data-job-wallet]:focus-visible{outline:var(--btn-focus);outline-offset:var(--btn-focus-offset)}
 /* Sep 28 (pm): desktop pocket pill breathes a little more between coins, fish and fruit. */
-@media(min-width:661px) and (pointer:fine){.wallet[data-job-wallet]{gap:8px;padding:4px 14px 4px 10px}.wallet[data-job-wallet] small{margin-right:4px}.wallet[data-job-wallet] .basketCount{gap:5px;padding:3px 8px;margin-left:2px}}
+@media(min-width:661px) and (pointer:fine),(min-width:661px) and (min-height:481px){.wallet[data-job-wallet]{gap:8px;padding:4px 14px 4px 10px}.wallet[data-job-wallet] small{margin-right:4px}.wallet[data-job-wallet] .basketCount{gap:5px;padding:3px 8px;margin-left:2px}}
 
 /* Oct 23 2026 (owner: "only show coins and energy" on phones; docs/ui/HUD_STACK.md "Top row on phones"): on phones, portrait
    (<= 430px wide) and landscape (<= 430px tall), the bar shows only coins and the fuel bolt. Fish and fruit stay in the button's

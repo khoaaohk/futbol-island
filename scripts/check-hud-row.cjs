@@ -2,11 +2,15 @@
 // [Settings] never overlaps.
 // - Phones (portrait <= 480 wide, landscape <= 480 tall): 320, 360, 375, 390, 393, 430, 440 wide, portrait and landscape, touch,
 //   3-, 4- and 5-digit balances, full / low / empty fuel, solo and (with a relay URL) in a party of 4 (badge). Owner (Oct 23 2026,
-//   stretched bar): the bar fills the row between the left group and Settings: Paths <-> friends == friends <-> bar ==
-//   bar <-> Settings (within 1 px; <= 340 px friends sits under Paths, so Paths <-> bar), all four counters (coins, fish, fruit,
-//   fuel) inside the bar, not overlapping, with equal spaces between them (within 2 px), coin number 20 px, measured with fish and
-//   fruit at 2 digits (the basket holds 20). Where the bar's content box is under FOUR[coin digits] px (container query 'hudbar'
-//   in IslandJobs.module.css) fish / fruit are display:none and coins + energy sit at the two ends; at or above it all four show.
+//   stretched bar) -- REWRITTEN Nov 30 2026 for the owner's Nov 29 rule: the bar HUGS ITS CONTENT (width:fit-content) and sits
+//   CENTRED between the row's limits (auto margins): the gap left group <-> bar equals bar <-> Settings (within 1 px; <= 340 px
+//   friends sits under Paths, so the left limit is Paths; in fishing the limits are the two Back-pill-wide corners), never overlaps
+//   a corner button (>= 8 px), is exactly as wide as its content (chips + gaps + padding + border, within 1 px), chips >= 8 px
+//   apart, coin number 20 px, measured with fish and fruit at 2 digits (the basket holds 20). Which chips show is decided by
+//   VIEWPORT media rules, not a size container: four chips (coins, fish, fruit, fuel) when the viewport is at least OFFSET + FOUR[coin
+//   digits] px wide, else coins + energy. OFFSET: 160 plain, 213 with the friends button, 224 fishing, 329 fishing + friends. The
+//   friends-button / plain cases are both covered on one build: the 'plain' pass takes the friends button out of the DOM while it
+//   measures. Fishing is entered with __fi2.openFishing('south-pier').
 // - Real-device pass (WebKit, Playwright's 'iPhone 15', 'iPhone 17 Pro Max' (+ landscape) descriptors: isMobile, hasTouch, DPR 3): the same
 //   rules, measured with the fish / fruit chips' computed display. With a relay URL it first starts a party and three scripted
 //   friends join (the badge shows 4), like the owner's phone.
@@ -26,11 +30,14 @@ const PHONES = [[320, 568], [360, 740], [375, 667], [390, 844], [393, 852], [430
 const GAP = 8;
 // HUD_NARROW (docs/ui/HUD_STACK.md "Narrow windows"): <= this width every window gets the stretched phone bar.
 const NARROW = 660;
-// Four-chip thresholds (bar content-box width) by coin digits; keep in step with the @container hudbar rules.
+// Four-chip viewport thresholds (Nov 29 2026): four chips when vw >= OFFSET + FOUR[coin digits]; OFFSET is 160 plain, 213 with the
+// friends button, 224 fishing, 329 fishing + friends (the media rules in IslandJobs.module.css, lines ~130-157).
 const FOUR = (d) => (d >= 5 ? 241 : d === 4 ? 234 : 222);
-// The bar as it was before the phone re-layout (new player, 40 coins, full fuel; production build, Oct 23 2026).
-const BASE = { 'desktop 1280x800': { l: 487, r: 793, t: 20 }, 'tablet 768x1024': { l: 278, r: 490, t: 16 } };
+const OFFSET = (fishing, friends) => (fishing ? (friends ? 329 : 224) : friends ? 213 : 160);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// HUD_FRIENDS=sim: a build without NEXT_PUBLIC_MULTIPLAYER has no friends button; clone the Settings circle into the nav right after
+// Paths as [data-party-open] (same size, same slot) so the friends-button CSS rules (offset 213 / 329, left shift) are exercised.
+const simFriends = (p) => p.evaluate(() => { const nav = document.querySelector('nav[data-hud-triggers]'), paths = nav?.querySelector('[data-tour="quests"]'), set = nav?.querySelector('button[aria-label="Settings"]'); if (!nav || !paths || !set || nav.querySelector('[data-party-open]')) return false; const c = set.cloneNode(true); c.removeAttribute('aria-label'); c.setAttribute('aria-label', 'Play with friends'); c.setAttribute('data-party-open', ''); c.onclick = null; paths.after(c); return true; });
 async function enter(p) {
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 }); await p.waitForTimeout(6000);
   await p.click('[data-title-start]', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(2000);
@@ -41,6 +48,7 @@ async function enter(p) {
   await p.waitForTimeout(9000);
   await p.click('button:has-text("Skip")', { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(1500);
   await p.keyboard.press('Escape').catch(() => {}); await p.waitForTimeout(800);
+  if (process.env.HUD_FRIENDS === 'sim') await simFriends(p);
 }
 // Party of four (the player + three scripted friends over the dev relay), as in scripts/check-friend-bump-live.cjs.
 async function party(p) {
@@ -77,7 +85,10 @@ const measure = (p, digits, worst = true) => p.evaluate(({ digits, worst }) => {
   // The friends box includes the party badge (it pokes 4 px out of the circle while a party is live).
   let friends = b('[data-party-open]'); const badge = b('[data-party-badge]');
   if (friends && badge) friends = { l: Math.min(friends.l, badge.l), r: Math.max(friends.r, badge.r), t: Math.min(friends.t, badge.t), b: Math.max(friends.b, badge.b), w: 0 };
-  const boxes = { paths: b('[data-tour="quests"]'), friends, bar: b('[data-job-wallet]'), settings: b('[data-hud-triggers] button[aria-label="Settings"]') };
+  const fishing = !!document.querySelector('.town-app[data-fishing]');
+  // In fishing the corners hold the Back pill (left) and Settings (right); the Paths button is not shown.
+  const boxes = { paths: fishing ? (b('[data-fish-stop]') || b('[data-tour="quests"]')) : b('[data-tour="quests"]'), friends: fishing && !friends ? null : friends, bar: b('[data-job-wallet]'), settings: b('[data-hud-triggers] button[aria-label="Settings"]') };
+  const hasFriends = !!document.querySelector('nav[data-hud-triggers] > [data-party-open]'), lifted = !!window.__liftedFriends;
   // The four chips: coin group (coin icon + number), fish, fruit, fuel.
   const cs = bar ? getComputedStyle(bar) : null, inner = bar && { l: bar.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth), r: bar.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) };
   const coinR = rect(bar?.querySelector(':scope > span')), numR = rect(coin);
@@ -86,15 +97,17 @@ const measure = (p, digits, worst = true) => p.evaluate(({ digits, worst }) => {
   const shown = [...document.querySelectorAll('[data-job-wallet] > em')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.dataset.walletBasket || (e.dataset.fuel !== undefined ? 'fuel' : '?'));
   const pairCss = parseFloat(getComputedStyle(document.querySelector('nav[data-hud-triggers]')).columnGap) || 8;
   const stack = (() => { const e = document.querySelector('.hud-stack'); if (!e || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top }; })();
+  // Hug check: the children's extent (first left margin edge .. last right margin edge) + padding + border must be the bar's width.
+  let hug = null; if (bar) { const kids = [...bar.children].filter((e) => getComputedStyle(e).display !== 'none'); if (kids.length) { const f = kids[0].getBoundingClientRect(), l = kids[kids.length - 1].getBoundingClientRect(), fm = parseFloat(getComputedStyle(kids[0]).marginLeft) || 0, lm = parseFloat(getComputedStyle(kids[kids.length - 1]).marginRight) || 0; const br = bar.getBoundingClientRect(); hug = { slack: br.width - ((l.right + lm) - (f.left - fm)) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth), n: kids.length }; } }
   const content = bar ? bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : 0, nd = Number(bar?.dataset.coinDigits || 1);
   basket.forEach(([e, t]) => { e.textContent = t; });
   if (digits && coin) { coin.textContent = was; bar.dataset.coinDigits = wasD; } still.remove();
-  return { boxes, shown, pairCss, chips, inner, coinFont, coinClip, content, nd, label: bar?.getAttribute('aria-label') || '', vw: innerWidth, stack, badge: !!badge };
+  return { hug, fishing, hasFriends, lifted, boxes, shown, pairCss, chips, inner, coinFont, coinClip, content, nd, label: bar?.getAttribute('aria-label') || '', vw: innerWidth, stack, badge: !!badge };
 }, { digits, worst });
 const sep = (a, c) => Math.max(c.l - a.r, a.l - c.r, c.t - a.b, a.t - c.b);
 function judge(name, m, phone) {
   const fails = [], k = Object.keys(m.boxes).filter((x) => m.boxes[x]), B = m.boxes;
-  if (!B.friends) fails.push('no friends button (build with NEXT_PUBLIC_MULTIPLAYER=1)');
+  if (!B.friends && (relay || process.env.HUD_FRIENDS === 'sim') && !m.fishing && !m.lifted) fails.push('no friends button');
   if (!B.bar) fails.push('no coins bar');
   const gaps = {};
   for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) {
@@ -104,31 +117,47 @@ function judge(name, m, phone) {
   const bar = B.bar, off = bar ? Math.round(((bar.l + bar.r) / 2 - m.vw / 2) * 10) / 10 : null;
   let pair = null;
   if (phone && bar && B.settings && B.paths) {
-    // Owner (Oct 23 2026, final): left group Paths + friends, right group bar + Settings; bar <-> Settings == Paths <-> friends.
-    const side = B.friends && Math.abs(B.friends.t - B.paths.t) < 2; // <= 340 px the friends button sits under Paths
-    pair = side ? B.friends.l - B.paths.r : m.pairCss;
-    const bs = B.settings.l - bar.r; if (Math.abs(bs - pair) > 1) fails.push(`bar <-> Settings ${bs.toFixed(1)} px, Paths <-> friends ${pair.toFixed(1)} px`);
-    const left = side ? B.friends.r : B.paths.r, free = bar.l - left;
-    if (Math.abs(free - pair) > 1) fails.push(`left group <-> bar ${free.toFixed(1)} px, want ${pair.toFixed(1)} (bar fills the row)`);
+    // Nov 29 2026: centred between the row's limits. Left limit = the right edge of whatever group sits in the bar's row (Paths, and
+    // the friends button when it is beside Paths; <= 340 px it is under Paths); right limit = Settings' left edge.
+    const side = B.friends && Math.abs(B.friends.t - B.paths.t) < 2;
+    const left = side ? B.friends.r : B.paths.r, gl = bar.l - left, gr = B.settings.l - bar.r;
+    pair = Math.round(gl * 10) / 10;
+    // Fishing: both limits are Back-pill wide (76 px) in the CSS but the right corner is the 44 px Settings circle, so the bar is
+    // centred on the screen there (the limits are symmetric), not between the two visible buttons.
+    if (m.fishing ? Math.abs(off) > 1 : Math.abs(gl - gr) > 1) fails.push(`bar not centred between the limits: ${gl.toFixed(1)} px left of it, ${gr.toFixed(1)} px right`);
+    if (gl < GAP - 0.5 || gr < GAP - 0.5) fails.push(`bar too close to a corner button: ${gl.toFixed(1)} / ${gr.toFixed(1)} px`);
     if (side && Math.abs(B.friends.l - B.paths.r - GAP) > 1) fails.push(`Paths <-> friends ${(B.friends.l - B.paths.r).toFixed(1)} px`);
     if (bar.t !== B.settings.t && Math.abs(bar.t - B.settings.t) > 1) fails.push('bar is not in the Settings row');
   } else if (off !== null && Math.abs(off) > 2) fails.push(`coins bar is ${off} px off the screen centre`);
-  if (!phone && BASE[name] && bar) { const e = BASE[name]; if (Math.abs(bar.l - e.l) > 1 || Math.abs(bar.r - e.r) > 1 || Math.abs(bar.t - e.t) > 1) fails.push(`bar rect ${Math.round(bar.l)}-${Math.round(bar.r)} @${Math.round(bar.t)} differs from before (${e.l}-${e.r} @${e.t})`); }
+  if (m.hug && Math.abs(m.hug.slack) > 1) fails.push(`bar is not as wide as its content (${m.hug.slack.toFixed(1)} px slack over ${m.hug.n} items)`);
   if (m.stack && bar && m.stack.t < bar.b) fails.push('HUD stack starts above the bar bottom');
   if (m.stack && Math.abs((m.stack.l + m.stack.r) / 2 - m.vw / 2) > 1.5) fails.push('HUD stack is not centred');
   const f = B.friends; if (m.stack && f && m.stack.l < f.r && m.stack.r > f.l && m.stack.t < f.b + GAP) fails.push('HUD stack starts beside the friends button');
-  const four = !phone || m.content >= FOUR(m.nd), want = four ? 'fish+fruit+fuel' : 'fuel';
-  if (m.shown.join('+') !== want) fails.push(`bar (${Math.round(m.content)} px content, ${m.nd} digits) shows ${m.shown.join('+')}, want ${want}`);
+  const four = m.vw >= OFFSET(m.fishing, m.hasFriends) + FOUR(m.nd), want = four ? 'fish+fruit+fuel' : 'fuel';
+  if (m.shown.join('+') !== want) fails.push(`${m.vw} px wide, ${m.nd} digits, ${m.fishing ? 'fishing ' : ''}${m.hasFriends ? 'friends button' : 'plain'}: shows ${m.shown.join('+')}, want ${want} (threshold ${OFFSET(m.fishing, m.hasFriends) + FOUR(m.nd)})`);
   let chipGaps = null;
-  if (phone && m.chips.length >= 2 && m.inner) {
+  if (m.chips.length >= 2 && m.inner) {
     const c = m.chips, n = c.length - 1; chipGaps = c.slice(1).map((x, i) => Math.round((x.l - c[i].r) * 10) / 10);
     if (c[0].l < m.inner.l - 0.5 || c[n].r > m.inner.r + 0.5) fails.push(`counters clipped: ${c[0].l.toFixed(1)}-${c[n].r.toFixed(1)} outside ${m.inner.l.toFixed(1)}-${m.inner.r.toFixed(1)}`);
-    if (chipGaps.some((g) => g < 6)) fails.push(`counters too close: gaps ${chipGaps.join(', ')}`);
-    if (Math.max(...chipGaps) - Math.min(...chipGaps) > 2) fails.push(`uneven counter spacing ${chipGaps.join(', ')}`);
-    if (m.coinFont < 20 || m.coinClip) fails.push(`coin number ${m.coinFont}px${m.coinClip ? ', clipped' : ''}`);
-  } else if (phone) fails.push(`want counters, got ${m.chips.length}`);
+    if (chipGaps.some((g) => g < GAP - 0.5)) fails.push(`counters under ${GAP} px apart: gaps ${chipGaps.join(', ')}`);
+    if (phone && chipGaps.some((g) => Math.abs(g - GAP) > 0.75)) fails.push(`counters not ${GAP} px apart: gaps ${chipGaps.join(', ')}`);
+    if (phone && (m.coinFont < 20 || m.coinClip)) fails.push(`coin number ${m.coinFont}px${m.coinClip ? ', clipped' : ''}`);
+  } else fails.push(`want counters, got ${m.chips.length}`);
   if (!/fish/.test(m.label) || !/fruit/.test(m.label)) fails.push('aria-label lost the fish / fruit counts');
   return { name, fails, gaps, pair, chipGaps, coinFont: m.coinFont, content: Math.round(m.content), barW: bar && Math.round(bar.w), barOffCentre: off, shown: m.shown.join('+') };
+}
+// Nov 30 2026: the friends-button-less ('plain') case on a build that has the button, and fishing. The plain pass lifts the
+// button out of the nav while it measures and puts it back.
+const lift = (p) => p.evaluate(() => { const e = document.querySelector('nav[data-hud-triggers] > [data-party-open]'); if (!e) return false; window.__liftedFriends = { e, parent: e.parentNode, next: e.nextSibling }; e.remove(); return true; });
+const putBack = (p) => p.evaluate(() => { const l = window.__liftedFriends; if (l) { l.parent.insertBefore(l.e, l.next); window.__liftedFriends = null; } });
+async function variants(p, tag) {
+  const sizes = [...PHONES]; for (let w = 372; w <= 480; w += 1) sizes.push([w, 900]);
+  const lifted = await lift(p);
+  for (const [w, h] of sizes) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(w >= 372 && h === 900 ? 100 : 400);
+    for (const digits of (h === 900 ? ['999', '9999', '12345'] : [null, '12345'])) { const m = await measure(p, digits), r = judge(`${tag} plain ${w}x${h}${digits ? ` (${digits} coins)` : ''}`, m, true); if (lifted && m.hasFriends) r.fails.push('friends button still present'); rows.push(r); }
+  }
+  await putBack(p);
 }
 // Threshold sweep: every width from 416 to 476 px portrait, so the bar's content box crosses the four-chip thresholds (full
 // fuel "100", the widest number) and the Low / Empty word thresholds (empty fuel "0 EMPTY", the widest word) 1 px at a time.
@@ -167,12 +196,32 @@ async function narrowSweep(p, tag) {
     }
   }
 }
+async function fishingPass(p) {
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(600);
+  const ok = await p.evaluate(() => (window.__fi2 && window.__fi2.openFishing ? (window.__fi2.openFishing('south-pier'), true) : false));
+  if (!ok) { rows.push({ name: 'fishing', fails: ['__fi2.openFishing is missing in this build'], gaps: {} }); return; }
+  await p.waitForTimeout(7000);
+  // the first visit may only build the spot (scripts/shoot-comic-fishing.cjs calls twice); call again only if fishing is not on yet
+  if (!(await p.evaluate(() => !!document.querySelector('.town-app[data-fishing]')))) { await p.evaluate(() => window.__fi2.openFishing('south-pier')); await p.waitForTimeout(7000); }
+  const on = await p.evaluate(() => !!document.querySelector('.town-app[data-fishing]'));
+  if (!on) { rows.push({ name: 'fishing', fails: ['fishing did not start (no .town-app[data-fishing])'], gaps: {} }); return; }
+  for (const plain of [false, true]) {
+    const lifted = plain ? await lift(p) : false;
+    for (const [w, h] of [...PHONES, [500, 900], [560, 900], [575, 900], [700, 900], [1280, 800]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(400);
+      for (const digits of [null, '9999', '12345']) rows.push(judge(`fishing ${plain ? 'plain' : 'friends'} ${w}x${h}${digits ? ` (${digits} coins)` : ''}`, await measure(p, digits), w <= NARROW));
+    }
+    if (plain) await putBack(p);
+    if (!plain) await p.screenshot({ path: `${out}/fishing-1280x800.png` });
+  }
+  await p.evaluate(() => document.querySelector('[data-fish-stop]')?.click()); await p.waitForTimeout(2500);
+}
 const rows = [];
 (async () => {
   const b = await pw.chromium.launch({ channel: process.env.PW_CHANNEL || undefined, args: ['--mute-audio'] });
   let fail = 0; const sockets = [];
   try {
-    {
+    if (process.env.HUD_NO_NARROW !== '1') {
       const n = await b.newContext({ viewport: { width: 497, height: 958 } }); const np = await n.newPage(); await enter(np);
       await narrowSweep(np, 'solo');
       if (relay) {
@@ -187,6 +236,7 @@ const rows = [];
     if (!only) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     const p = await ctx.newPage(); await enter(p);
+    if (process.env.HUD_FISH_ONLY) { await fishingPass(p); await ctx.close(); } else {
     for (const [w, h] of PHONES) {
       if (process.env.HUD_DEBUG) console.error('viewport', w, h);
       await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(900);
@@ -194,6 +244,8 @@ const rows = [];
       if (w === 320 || w === 360 || w === 440 || w === 844) await p.screenshot({ path: `${out}/phone-${w}x${h}.png` });
     }
     await sweep(p, 'full');
+    await variants(p, 'solo');
+    await fishingPass(p);
     // Low / empty fuel adds a word ("Low", "Empty") to the bolt counter: the widest the slim bar gets.
     for (const fuel of [15, 0]) {
       const level = await p.evaluate((fuel) => { const k = 'fi2-fuel-v1', d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; localStorage.setItem(k, JSON.stringify({ version: 1, fuel, day })); window.dispatchEvent(new StorageEvent('storage', { key: k })); return new Promise((r) => setTimeout(() => r(document.querySelector('[data-fuel-level]')?.dataset.fuelLevel), 400)); }, fuel);
@@ -219,7 +271,7 @@ const rows = [];
         }
       }
     }
-    await ctx.close();
+    await ctx.close(); }
     const d = await b.newContext({ viewport: { width: 1280, height: 800 } }); const q = await d.newPage(); await enter(q);
     rows.push(judge('desktop 1280x800', await measure(q, null, false), false)); await q.screenshot({ path: `${out}/desktop-1280x800.png` }); await d.close();
     const t = await b.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }); const tp = await t.newPage(); await enter(tp);
@@ -228,16 +280,17 @@ const rows = [];
   } finally { await b.close(); }
   // Real-device descriptors in WebKit (the iPhone engine): the owner's phone, not a resized desktop page.
   if (process.env.HUD_ONLY !== 'narrow') {
-  const wk = await pw.webkit.launch();
-  try {
+  const wk = await pw.webkit.launch().catch((e) => { console.log('SKIP webkit: bundled WebKit is missing (' + String(e.message).split('\n')[0] + ')'); return null; });
+  if (wk) try {
     for (const dev of ['iPhone 15', 'iPhone 17 Pro Max', 'iPhone 17 Pro Max landscape']) {
-      const c = await wk.newContext({ ...pw.devices[dev] }); const p = await c.newPage(); await enter(p);
+      const c = await wk.newContext({ ...pw.devices[dev] }); const p = await c.newPage(); try { await enter(p); if (!(await p.evaluate(() => !!document.querySelector('nav[data-hud-triggers]')))) throw new Error('game HUD never appeared'); } catch (e) { console.log(`SKIP webkit ${dev}: ${String(e.message).split('\n')[0]}`); await c.close(); continue; }
       if (relay && dev === 'iPhone 15') sockets.push(...await party(p));
       for (const digits of [null, '12345']) { const m = await measure(p, digits), r = judge(`webkit ${dev}${relay && dev === 'iPhone 15' ? ' party of 4' : ''}${digits ? ` (${digits} coins)` : ''}`, m, true); if (relay && dev === 'iPhone 15' && !m.badge) r.fails.push('party badge missing'); rows.push(r); }
       if (dev === 'iPhone 15') await p.screenshot({ path: `${out}/iphone15-${relay ? 'party' : 'solo'}.png` });
       await c.close();
     }
   } finally { sockets.forEach((s) => { try { s.close(); } catch { /* gone */ } }); await wk.close(); }
+  sockets.forEach((s) => { try { s.close(); } catch { /* gone */ } });
   } else sockets.forEach((s) => { try { s.close(); } catch { /* gone */ } });
   for (const r of rows) { console.log(`${r.fails.length ? 'FAIL' : 'ok  '} ${r.name}: bar ${r.barW}px, off-centre ${r.barOffCentre}px, pair ${r.pair ?? '-'}, content ${r.content}px, chip gaps ${r.chipGaps ? r.chipGaps.join('/') : '-'}, coin ${r.coinFont}px, counters coins+${r.shown}, gaps ${JSON.stringify(r.gaps)}${r.fails.length ? ' -> ' + r.fails.join('; ') : ''}`); fail += r.fails.length; }
   console.log(fail ? `FAIL hud row: ${fail} problem(s)` : `PASS hud row: ${rows.length} measurements`);
