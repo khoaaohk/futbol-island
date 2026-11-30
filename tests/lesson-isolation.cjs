@@ -67,12 +67,17 @@ await ok('surround pins: 3 m run-off + 8 m lawn, rounded tile, skirt, soft shado
 }
 
 const fields=L('lib/town/fields.ts').buildFormatFields(scene),venues=L('lib/town/venues.ts').VENUES;
-const [land,lawn,sand]=['curved-island-foundation','interior-island-grass','continuous-sandy-shore'].map(n=>fields.ground.find(o=>o.name===n));
+// The lawn is one mesh in the shipped look and a Group of tile meshes ('interior-island-grass-tiles', comicTrim2('tiles')) in the comic look.
+const [land,lawn,sand]=['curved-island-foundation','interior-island-grass','continuous-sandy-shore'].map(n=>fields.ground.find(o=>o.name===n||(n==='interior-island-grass'&&o.name==='interior-island-grass-tiles')));
+const groundMeshes=g=>{const a=[];g.traverse(o=>{if(o.isMesh)a.push(o);});return a;};
+const lawnMat=(lawn.isMesh?lawn:lawn.children[0]).material;
+if(look==='comic')assert.ok(lawn.isGroup&&lawn.children.length>1&&lawn.children.every(c=>c.name==='interior-island-grass'&&c.material===lawnMat),'comic lawn = tiles sharing one material');
+else assert.ok(lawn.isMesh,'shipped lawn = one mesh');
 await ok('surround tiles: one per lesson pitch, invisible outside a lesson, on the lawn / foundation materials (no new program)',()=>{
  scene.updateMatrixWorld(true);assert.deepEqual([...fields.surrounds.keys()].sort(),['11v11','7v7','9v9','futsal']);
  for(const [id,g] of fields.surrounds){const v=venues.find(x=>x.id===id),lawnTile=g.getObjectByName('lesson-surround-lawn'),skirt=g.getObjectByName('lesson-surround-skirt'),shadow=g.getObjectByName('lesson-surround-shadow');
   assert.equal(g.visible,false,id+' tile hidden on the island');assert.equal(g.parent,scene);
-  assert.equal(lawnTile.material,lawn.material,'shares the lawn material');assert.equal(skirt.material,land.material,'shares the foundation material');
+  assert.equal(lawnTile.material,lawnMat,'shares the lawn material');assert.equal(skirt.material,land.material,'shares the foundation material');
   assert.ok(shadow.material.transparent&&!shadow.material.depthWrite);
   const b=new T.Box3().setFromObject(lawnTile),h=LS.surroundHalf(v);assert.ok(Math.abs(b.max.x-b.min.x-2*h.hx)<1e-3&&Math.abs(b.max.z-b.min.z-2*h.hz)<1e-3,id+' tile size');
   assert.ok(Math.abs(b.min.y-((v.elevation??0)+LS.LESSON_SURROUND.top))<1e-6&&b.min.y<(v.elevation??0)+.035,id+' tile top under the slab');}
@@ -93,7 +98,7 @@ for(const v of venues)await ok(`${look} world, ${v.id} lesson: only the pitch an
    const ix=Math.min(box.max.x,b.maxX)-Math.max(box.min.x,b.minX),iz=Math.min(box.max.z,b.maxZ)-Math.max(box.min.z,b.minZ),ax=box.max.x-box.min.x,az=box.max.z-box.min.z;
    if(!o.isInstancedMesh&&ax>1e-3&&az>1e-3&&ix*iz/(ax*az)<LI.LEAF_INSIDE)leaks.push((o.name||o.type)+' (mostly outside)');}}
  assert.deepEqual([...leaks],[],'drawn outside the surround region');
- for(const g of [land,lawn,sand])assert.ok(!during.includes(g),g.name+': the island ground contributes no pixels in a lesson');
+ for(const g of [land,lawn,sand])for(const m of groundMeshes(g))assert.ok(!during.includes(m),g.name+': the island ground contributes no pixels in a lesson');
  assert.ok(during.includes(tile.getObjectByName('lesson-surround-lawn'))&&during.includes(tile.getObjectByName('lesson-surround-skirt')),'the tile is drawn');
  for(const [id,g] of fields.surrounds)if(id!==v.id)assert.ok(!during.includes(g.children[0]),'other tiles stay hidden');
  assert.ok(visibleMeshes(fields.roots.get(v.id)).every(m=>during.includes(m)),'the whole pitch stays drawn');

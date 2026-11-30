@@ -31,7 +31,8 @@ export type ShoreField={box:T.Vector4;n:number;size:number;sdf:Float32Array;lift
 
 /** Only the static ground: opaque island chunks and the three island base meshes. */
 const GROUND=new Set(['curved-island-foundation','interior-island-grass','continuous-sandy-shore']);
-const isGround=(o:T.Object3D)=>(o instanceof T.Mesh)&&(GROUND.has(o.name)||o.name.startsWith('island-chunk-')&&!(Array.isArray(o.material)?o.material.some(m=>m.transparent):o.material.transparent));
+// 'interior-island-grass-tiles' = the lawn as a Group of tile meshes under the comic look (lib/town/fields.ts, comicTrim2('tiles')).
+const isGround=(o:T.Object3D)=>o.name==='interior-island-grass-tiles'||(o instanceof T.Mesh)&&(GROUND.has(o.name)||o.name.startsWith('island-chunk-')&&!(Array.isArray(o.material)?o.material.some(m=>m.transparent):o.material.transparent));
 
 /** Same threshold as the island bake (lib/graphics/islandShore.ts OVERHEAD): a thin line this high over the water is not land. */
 const OVERHEAD=3;

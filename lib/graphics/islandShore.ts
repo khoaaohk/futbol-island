@@ -10,7 +10,8 @@ import {trainLayout} from '../town/trainLayout';
 const WATER_Y=-.42,STRIP_Y=-.403;
 /** Only the static ground: opaque island chunks and the island base meshes. */
 const GROUND=new Set(['curved-island-foundation','interior-island-grass','continuous-sandy-shore']);
-const isGround=(o:T.Object3D)=>(o instanceof T.Mesh)&&(GROUND.has(o.name)||o.name.startsWith('island-chunk-')&&!(Array.isArray(o.material)?o.material.some(m=>m.transparent):o.material.transparent));
+// 'interior-island-grass-tiles' = the lawn as a Group of tile meshes under the comic look (lib/town/fields.ts, comicTrim2('tiles')).
+const isGround=(o:T.Object3D)=>o.name==='interior-island-grass-tiles'||(o instanceof T.Mesh)&&(GROUND.has(o.name)||o.name.startsWith('island-chunk-')&&!(Array.isArray(o.material)?o.material.some(m=>m.transparent):o.material.transparent));
 /** Ground this far over the water (m) or higher is "overhead" for the bake (see OVERHEAD in sampleIslandHeights). */
 const OVERHEAD=3;
 /** R/G: height over the water (−0.5 … 1.5 m, 16 bits); B: 1 where the surface is OVERHEAD or higher; A: 1 = something drawn. */

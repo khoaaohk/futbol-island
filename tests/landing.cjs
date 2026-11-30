@@ -306,8 +306,12 @@ assert.match(read('components/VisitTracker.tsx'),/if\(pathname!=='\/play'\|\|vie
 // 10. /play (was `/` until Nov 3 2026) = the title screen first, then the game in place (lib/rootView.ts, components/root/*); /start is gone.
 {const rv=read('lib/rootView.ts'),page=read('app/play/page.tsx'),sw=read('components/root/RootSwitch.tsx'),css=read('app/globals.css');
  // The pre-paint rule, run as the browser runs it: fresh → title screen; a tab in the game, ?from=, ?panel= → the game.
- const BOOT=JSON.parse('"'+(rv.match(/ROOT_VIEW_BOOT=`([^`]*)`/)[1]).replace(/\$\{IN_GAME_KEY\}/g,'fi2-in-game').replace(/\$\{JSON\.stringify\(GAME_QUERY_KEYS\)\}/g,"['from','panel']").replace(/\$\{JSON\.stringify\(GAME_FROM\)\}/g,"['arcade','konbini','museum','shop']").replace(/"/g,'\\"')+'"');
- const boot=(search,stored={},nav='navigate')=>{const html={dataset:{}};vm.runInNewContext(BOOT,{document:{documentElement:html},location:{search},URLSearchParams,
+ // rootView.ts composes CRASH_BOOT + RESUME_BOOT (lib/playSession.ts) into ROOT_VIEW_BOOT: transpile both and take the real string.
+ const TSO={compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}};
+ let PS;const loadRV=(ctx)=>{const ps={exports:{}};vm.runInNewContext(ts.transpileModule(read('lib/playSession.ts'),TSO).outputText,{module:ps,exports:ps.exports,URLSearchParams,...ctx});const R={exports:{}};vm.runInNewContext(ts.transpileModule(rv,TSO).outputText,{module:R,exports:R.exports,require:()=>ps.exports,URLSearchParams,...ctx});PS=ps.exports;return R.exports;};
+ const BOOT=loadRV({}).ROOT_VIEW_BOOT;
+ assert(/"resume"/.test(JSON.stringify(loadRV({}).GAME_FROM)),'GAME_FROM includes resume');
+ const boot=(search,stored={},nav='navigate')=>{const html={dataset:{}};vm.runInNewContext(BOOT,{document:{documentElement:html},location:{search,hash:'',replace(){}},localStorage:{getItem:()=>null,setItem(){},removeItem(){}},Date,URLSearchParams,
   performance:{getEntriesByType:()=>[{type:nav}]},sessionStorage:{getItem:k=>stored[k]??null}});return html.dataset.rootView;};
  assert.equal(boot(''),'landing','a fresh session sees the title screen');
  assert.equal(boot('?coffee=thanks'),'landing','the title screen\'s own donation return stays on it');
@@ -318,10 +322,10 @@ assert.match(read('components/VisitTracker.tsx'),/if\(pathname!=='\/play'\|\|vie
  assert.equal(boot('?from=flyer'),'landing','a printed link\'s tag (the QR card\'s ?from=flyer) shows the title screen (Oct 15 2026)');
  assert.equal(boot('?panel=about&coffee=thanks'),'game','the game\'s About return opens the game');
  assert.equal(boot('',null),'landing');
- {const html={dataset:{}};vm.runInNewContext(BOOT,{document:{documentElement:html},location:{search:''},URLSearchParams,sessionStorage:{getItem:()=>{throw new Error('blocked');}}});assert.equal(html.dataset.rootView,'landing','storage blocked: the title screen');}
+ {const html={dataset:{}};vm.runInNewContext(BOOT,{document:{documentElement:html},location:{search:'',hash:'',replace(){}},localStorage:{getItem:()=>null,setItem(){},removeItem(){}},Date,URLSearchParams,sessionStorage:{getItem:()=>{throw new Error('blocked');}}});assert.equal(html.dataset.rootView,'landing','storage blocked: the title screen');}
  // The client rule is the same one.
  const out=ts.transpileModule(rv,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- const store={};const R={exports:{}};vm.runInNewContext(out,{module:R,exports:R.exports,URLSearchParams,location:{search:''},sessionStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}}});
+ const store={};const R={exports:{}};vm.runInNewContext(out,{module:R,exports:R.exports,require:()=>PS,URLSearchParams,location:{search:''},sessionStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}}});
  const V=R.exports;assert.equal(V.isInGame(''),false);assert.equal(V.isInGame('?from=museum'),true);assert.equal(V.isInGame('?coffee=thanks'),false);assert.equal(V.isInGame('?from=flyer'),false);
  let heard=0;const off=V.subscribeRootView(()=>heard++);V.rememberInGame();assert.equal(heard,0,'remembering (before a restore reload) does not switch the page');
  assert.equal(store['fi2-in-game'],'1');V.enterGame();assert.equal(heard,1,'Play switches it');assert.equal(V.rootViewSnapshot(),'game');off();
@@ -338,7 +342,7 @@ assert.match(read('components/VisitTracker.tsx'),/if\(pathname!=='\/play'\|\|vie
  assert.match(sw,/\{\(view!=='game'\|\|cover\)&&<div data-root-landing=""[^>]*>\{landing\}<\/div>\}/,'the title screen, or (Nov 4 2026) Play\'s cover over the game');assert.match(sw,/\{view!=='landing'&&<div data-root-game="">/);
  assert.match(read('components/IslandLoading.tsx'),/const from=takeLoaderContinuation\(\);\s*if\(from!==null&&screen\.current\)for\(const a of screen\.current\.getAnimations\(\{subtree:true\}\)\)a\.startTime=from;/);
  // Every way into Town marks the tab: /play, /play?from= (island-return) and a restored save's reload.
- assert.match(read('components/Town.tsx'),/useEffect\(\(\)=>\{rememberInGame\(\);\},\[\]\);/);
+ assert.match(read('components/Town.tsx'),/useEffect\(\(\)=>\{rememberInGame\(\);[^\n]*takeResumeKind\(\)[^\n]*\},\[\]\);/);
  assert.match(read('components/root/Game.tsx'),/<Town\/><DevUnlock\/><SaveSync\/>/,'DevUnlock and SaveSync come with the game, as before');
  // /start is gone: no route, no redirect, nothing links to it.
  assert(!fs.existsSync(path.join(ROOT,'app/start')),'no app/start route');
