@@ -14,7 +14,8 @@ import * as T from 'three';
  * after that is counted (stats.reads, a dev warning) so a session can prove nothing reads it. A changed attribute then uploads
  * nothing (a no-op, not a crash). After a lost WebGL context three cannot re-upload these: Town shows its "Back to the island" card
  * at once instead of waiting for a restore (freedAny()).
- * Off with `&geofree=0` (A/B for the memory measurement).
+ * OFF by default, `&geofree=1` turns it on (Nov 30 2026 read probe, scripts/geofree-reads.cjs: the fishing backdrop, vending close-ups
+ * and a clone while walking still read freed arrays; see KICKOUT-MEMORY-NOV29.md before turning it on).
  */
 export const MIN_BYTES=4096,SETTLE_MS=12_000;
 const uploadedAt=new WeakMap<object,number>();
@@ -29,7 +30,7 @@ export const geometryFreeStats={freedBytes:0,freedAttributes:0,reads:0,passes:0}
 const freed=new WeakSet<object>();
 export const freedAny=()=>geometryFreeStats.freedAttributes>0;
 export function geometryFreeEnabled(search=typeof location==='undefined'?'':location.search):boolean{
- try{return new URLSearchParams(search).get('geofree')!=='0';}catch{return true;}
+ try{return new URLSearchParams(search).get('geofree')==='1';}catch{return false;}
 }
 type Attr=T.BufferAttribute&{isInstancedBufferAttribute?:boolean;isInterleavedBufferAttribute?:boolean};
 function eligible(a:Attr|null|undefined,now:number):a is Attr{

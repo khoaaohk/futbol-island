@@ -1,4 +1,5 @@
 'use client';
+import {markUpdateReload} from '@/lib/playSession';// a new release's missing chunk: a player in the game comes straight back in (Nov 30 2026)
 import {useEffect,useState} from 'react';
 import styles from './error.module.css';
 
@@ -28,6 +29,6 @@ export default function GameError({error,reset}:{error:Error&{digest?:string};re
  return <html lang="en" suppressHydrationWarning><body><div className={styles.screen}><div className={styles.card} role="alert" data-game-error="">
   <h2 className={styles.title}>{offline?'No internet right now':'Oops! The island tripped over the ball.'}</h2>
   <p className={styles.text}>{offline?'Connect to Wi-Fi or data, then tap Try again. Your island is saved.':'Tap Try again to jump back in. Your island is saved.'}</p>
-  <button type="button" className={styles.button} disabled={offline} onClick={()=>{if(isChunkError(error))window.location.reload();else reset();}}>Try again</button>
+  <button type="button" className={styles.button} disabled={offline} onClick={()=>{if(isChunkError(error)){markUpdateReload();window.location.reload();}else reset();}}>Try again</button>
  </div></div></body></html>;
 }

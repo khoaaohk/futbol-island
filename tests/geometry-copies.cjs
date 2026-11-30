@@ -30,7 +30,7 @@ assert.ok(a.boundingSphere&&a.boundingSphere.radius>0,'bounds computed before th
 for(const [g,n] of [[dyn,'dynamic'],[changed,'changed'],[notUp,'never uploaded'],[tiny,'tiny'],[own,'own callback'],[pg,'excluded player']])assert.ok(g.attributes.position.array.length>0,n);
 assert.ok(inst.attributes.off.array.length>0,'instanced attribute kept');assert.equal(inst.attributes.position.array.length,0);
 assert.equal(G.geometryFreeStats.reads,4,'the reads above are counted');
-assert.equal(G.freedAny(),true);assert.equal(G.geometryFreeEnabled('?geofree=0'),false);assert.equal(G.geometryFreeEnabled('?look=comic'),true);
+assert.equal(G.freedAny(),true);assert.equal(G.geometryFreeEnabled('?geofree=1'),true);assert.equal(G.geometryFreeEnabled('?look=comic'),false,'off by default: fishing backdrop, vending close-ups and clones read the arrays');
 // a second pass frees nothing new; a replaced array is kept
 assert.equal(G.freeGeometryCopies(scene,[player],now+1e6),0);
 const fresh=big(5);a.attributes.position.array=fresh;assert.equal(a.attributes.position.array,fresh);

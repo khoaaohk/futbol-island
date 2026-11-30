@@ -21,20 +21,20 @@ async function sample(page,cdp,browserPid,tag,t0){
  const heap=await cdp.send('Runtime.getHeapUsage').catch(()=>({usedSize:0}));
  const g=await page.evaluate(()=>{const f=window.__fi2,r=f&&f.renderer;const out={room:location.pathname,contexts:0,live:0,detached:0,canvases:document.querySelectorAll('canvas').length};
   for(const ref of window.__kmCanvases||[]){const c=ref.deref();if(!c)continue;out.contexts++;const gl=c.getContext('webgl2')||c.getContext('webgl');if(gl&&!gl.isContextLost()){out.live++;if(!c.isConnected)out.detached++;}}
-  out.lost=window.__kmLost||0;if(!r)return out;
-  out.mem={...r.info.memory};out.programs=(r.info.programs||[]).length;const db={x:0,y:0,set(a,b){this.x=a;this.y=b;return this;}};r.getDrawingBufferSize(db);out.canvasPx=[db.x,db.y];out.ratio=r.getPixelRatio();
+  out.lost=window.__kmLost||0;if(!r)return out;const gf=f.geoFree,r0=gf?gf.reads:0;/* this probe reads every array: put the read counter back after */
+  out.mem={...r.info.memory};out.programs=(r.info.programs||[]).length;const db={x:r.domElement.width,y:r.domElement.height};out.canvasPx=[db.x,db.y];out.ratio=r.getPixelRatio();
   const geos=new Set(),texs=new Set(),shadows=[];f.scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)for(const k in m){const v=m[k];if(v&&v.isTexture)texs.add(v);}
    if(o.isLight&&o.castShadow&&o.shadow)shadows.push([o.shadow.mapSize.x,o.shadow.mapSize.y,!!o.shadow.map]);});
   let cpu=0;const seen=new Set();for(const ge of geos){for(const k in ge.attributes){const a=ge.attributes[k],arr=(a.data&&a.data.array)||a.array;if(arr&&!seen.has(arr.buffer)){seen.add(arr.buffer);cpu+=arr.byteLength;}}if(ge.index&&!seen.has(ge.index.array.buffer)){seen.add(ge.index.array.buffer);cpu+=ge.index.array.byteLength;}
    if(ge.morphAttributes)for(const k in ge.morphAttributes)for(const a of ge.morphAttributes[k])cpu+=a.array.byteLength;}
   let tex=0;for(const t of texs){const im=t.image;const w=(im&&(im.width||im.videoWidth))||0,h=(im&&(im.height||im.videoHeight))||0;tex+=w*h*4*(t.generateMipmaps&&!t.isDataTexture?1.33:1);}
   out.sceneGeoCpu=cpu;out.sceneGeos=geos.size;out.texEst=tex;out.shadows=shadows;
-  const cs=f.comic&&f.comic.stats;out.comicPx=cs?[cs.width,cs.height]:null;return out;}).catch(e=>({err:String(e).slice(0,120)}));
+  if(gf)gf.reads=r0;out.freed=gf?{...gf}:null;const cs=f.comic&&f.comic.stats;out.comicPx=cs?[cs.width,cs.height]:null;return out;}).catch(e=>({err:String(e).slice(0,120)}));
  const p=rss(browserPid);
  const px=g.canvasPx?g.canvasPx[0]*g.canvasPx[1]:0,shadowB=(g.shadows||[]).filter(s=>s[2]).reduce((a,s)=>a+s[0]*s[1]*8,0);
  const row={tag,s:Math.round((Date.now()-t0)/1000),heap:MB(heap.usedSize),geoCpu:MB(g.sceneGeoCpu||0),tex:MB(g.texEst||0),geos:g.mem&&g.mem.geometries,texs:g.mem&&g.mem.textures,progs:g.programs,
   canvas:g.canvasPx?g.canvasPx.join('x'):'-',ratio:g.ratio,rtCanvasMB:MB(px*12),rtComicMB:MB(px*12)/* targetNo RGBA8+F32 depth (8 B) + post RGBA8 (4 B) at aa=post */,shadowMB:MB(shadowB),
-  ctx:g.contexts,live:g.live,detached:g.detached,canvases:g.canvases,lost:g.lost,rendRSS:MB(p.renderer),gpuRSS:MB(p.gpu),room:g.room,err:g.err};
+  ctx:g.contexts,live:g.live,detached:g.detached,canvases:g.canvases,lost:g.lost,freedMB:g.freed?MB(g.freed.freedBytes):0,reads:g.freed?g.freed.reads:0,rendRSS:MB(p.renderer),gpuRSS:MB(p.gpu),room:g.room,err:g.err};
  console.log(JSON.stringify(row));return row;}
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-precise-memory-info','--js-flags=--expose-gc','--km-tag='+process.pid]});

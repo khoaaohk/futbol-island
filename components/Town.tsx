@@ -67,7 +67,7 @@ import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
 import {HEARTBEAT_MS,markLeft,markPlaying,noteLostPage,resumeUrl,takeResumeKind} from '@/lib/playSession';
 import {countStability} from '@/lib/analytics/stabilityEvents';
-import {freeGeometryCopies,freedAny,geometryFreeEnabled,installUploadMarks} from '@/lib/graphics/geometryCopies';
+import {freeGeometryCopies,freedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks} from '@/lib/graphics/geometryCopies';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';
 import {takeWarmIsland} from '@/lib/town/islandWarm';
@@ -2072,10 +2072,10 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     renderer.domElement.addEventListener('webglcontextlost',onGlLost);renderer.domElement.addEventListener('webglcontextrestored',onGlRestored);
     disposers.add(()=>{clearTimeout(glCardTimer);renderer.domElement.removeEventListener('webglcontextlost',onGlLost);renderer.domElement.removeEventListener('webglcontextrestored',onGlRestored);});
     backToIslandRef.current=()=>{saveArcadeDeparture.current();window.location.replace(resumeUrl());};
-    // Free the CPU copies of uploaded static geometry (lib/graphics/geometryCopies.ts; `&geofree=0` keeps them): a few passes after
+    // Free the CPU copies of uploaded static geometry (lib/graphics/geometryCopies.ts; opt-in `&geofree=1` until its readers are fixed): a few passes after
     // the island is built, then one a minute for parts built later. The player is skipped (the hover raycast reads its triangles).
     if(geometryFreeEnabled()){installUploadMarks();let passes=0;const geoTimer=window.setInterval(()=>{if(disposed||glGone||document.hidden)return;freeGeometryCopies(scene,[player.root]);if(++passes===4){clearInterval(geoTimer);const slow=window.setInterval(()=>{if(!disposed&&!glGone&&!document.hidden)freeGeometryCopies(scene,[player.root]);},60_000);disposers.add(()=>clearInterval(slow));}},15_000);disposers.add(()=>clearInterval(geoTimer));
-     (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{freeGeometry:()=>freeGeometryCopies(scene,[player.root],Infinity)});}
+     (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{geoFree:geometryFreeStats,freeGeometry:()=>freeGeometryCopies(scene,[player.root],Infinity)});}
     function wakeLoop(){if(!loopSleeping||disposed||isVideoPlaying())return;loopSleeping=false;cancelAnimationFrame(frame);last=performance.now();accumulator=0;frame=requestAnimationFrame(animate);}
     wakeLoopRef.current=wakeLoop;
     // Idle ride / flight (lib/town/idleRide.ts, Oct 1 2026): no input and no travel for 4 s on a ride or the jetpack → 20 fps.
