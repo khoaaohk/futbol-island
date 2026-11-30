@@ -13,7 +13,7 @@ import styles from './Title.module.css';
 import {startTitleState,trackStart} from '@/lib/analytics/startEvents';
 import {prefetchIslandWhenSettled,warmIsland,whenIdle} from '../root/islandPreload';
 import {watchReturningCard} from '@/lib/analytics/returningCard';
-import {takeDeath,firstThisSession} from '@/lib/playSession';
+import {takeDeath,firstThisSession,crashMarked,crashBuildReset} from '@/lib/playSession';
 import {countStability,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
 import {sendPendingCrash} from '@/lib/crashRecord';
 
@@ -137,6 +137,18 @@ export default function TitleActions(){
  // Nov 30 2026 (iPhone Safari crash report, lib/playSession.ts): a device whose last game load died gets a quiet way to the lighter
  // look. Read after mount (localStorage), so the static HTML never differs.
  /* owner, Nov 30 2026: no link to the classic look (the comic look is the game; make it lighter instead) */useEffect(()=>{const d=takeDeath();if(d)countStability(d==='step'?'die_step':'die_load');sendPendingCrash(d);countDeviceFamilyOnce(firstThisSession);},[]);
+ // Nov 30 2026 (owner): the island does not load on 4 GB iPhones since the comic merge (real iPhone XS). Until the fix ships, a device
+ // whose game load just died gets an honest note instead of walking into a second death (Safari's "A problem repeatedly occurred").
+ // Read after mount (localStorage), so the static HTML never differs. A new build clears the mark first (crashBuildReset).
+ const [fixing,setFixing]=useState(false);useEffect(()=>{crashBuildReset();setFixing(crashMarked());},[]);
+ if(fixing&&!sheet)return <div className={styles.actions} data-title-state="fixing" aria-live="polite">
+  <div className={`${styles.card} ${styles.breakCard}`} data-title-card="fixing" role="status">
+   <h2 className={styles.cardTitle}>We’re fixing this</h2>
+   <p className={styles.cardBody}>The island isn’t loading on some iPhones right now. We’re working on it and it will be back very soon.</p>
+   <button type="button" className={styles.start} data-title-fixing-arcade onClick={()=>{window.location.assign('/arcade');}}><span>Arcade</span><small>Play the mini games</small></button>
+   <button type="button" className={styles.quiet} data-title-fixing-try onClick={()=>setFixing(false)}>Try the island anyway</button>
+  </div>
+ </div>;
  return <div className={styles.actions} data-title-state={state} aria-live="polite">
   {/* Nov 14 2026 (retention, admin: Start appeared only after the save module had loaded, then waited 1 s for its entrance): 'boot'
       renders BOTH the new-player and the returning buttons into the static HTML, and the pre-paint flag <html data-title-code>

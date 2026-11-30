@@ -51,6 +51,10 @@ export function clearLoading(l:Store|null=local()){try{l?.removeItem(LOAD_KEY);}
 /** A session survived CRASH_CLEAR_MS: the device is trusted with the full settings again. */
 export function clearCrashMark(l:Store|null=local()){try{l?.removeItem(CRASH_KEY);}catch{}}
 /** This device lost a page while the game was loading (and no session has survived CRASH_CLEAR_MS since). */
+/* A new build gets one fresh try (Nov 30 2026): the crash mark belongs to the build it happened on, so a device that could not load
+   the island is not held back (title notice, lower settings) once a fix ships. Call before reading the mark. */
+export const CRASH_BUILD_KEY='fi2-crash-build-v1';
+export function crashBuildReset(l:Store|null=local(),build=BUILD){try{if(!l||!build)return;if(l.getItem(CRASH_BUILD_KEY)!==build){l.setItem(CRASH_BUILD_KEY,build);l.removeItem(CRASH_KEY);}}catch{}}
 export function crashMarked(l:Store|null=local()):boolean{return crashLevel(l)>0;}
 /** How many game loads in a row died on this device (0 = none): 1 -> the conservative start, 2+ -> the lowest settings (quality.ts). */
 export function crashLevel(l:Store|null=local()):number{try{const v=Number(l?.getItem(CRASH_KEY)??0);return v>0&&v<1e6?Math.floor(v):0;}catch{return 0;}}

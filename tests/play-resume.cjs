@@ -71,6 +71,11 @@ function crashBoot(l,now=NOW){vm.runInNewContext(P.CRASH_BOOT,{localStorage:l,Da
  P.markSteppingUp(NOW,l,'b1');crashBoot(l);assert.equal(P.stepUpPinned(NOW,l,'b2'),false,'a new build lifts the pin');
  P.markSteppingUp(NOW,l,'b1');P.clearSteppingUp(l);crashBoot(l);assert.equal(P.stepUpPinned(NOW,l,'b1'),false,'survived 30 s at 3.0: no pin');
  P.markLoading(NOW-10_000,null,l);crashBoot(l);assert.equal(P.crashLevel(l),1);P.markLoading(NOW-5000,null,l);crashBoot(l);assert.equal(P.crashLevel(l),2,'second death in a row: level 2');}
+// a new build clears the crash mark once (a device that could not load gets a fresh try when a fix ships)
+{const l=memStore();P.markLoading(NOW-10_000,null,l);crashBoot(l);assert.equal(P.crashMarked(l),true);
+ P.crashBuildReset(l,'b1');assert.equal(P.crashMarked(l),false,'first sight of build b1: fresh try');
+ P.markLoading(NOW-10_000,null,l);crashBoot(l);P.crashBuildReset(l,'b1');assert.equal(P.crashMarked(l),true,'same build: the mark stays');
+ P.crashBuildReset(l,'b2');assert.equal(P.crashMarked(l),false,'next build: fresh try again');P.crashBuildReset(l,'');assert.equal(l.getItem(P.CRASH_BUILD_KEY),'b2','no build id: nothing changes');}
 // Nov 30 2026 (audit/RIDE-RELOAD-NOV30.md): a leave fires pagehide, THEN a hidden visibilitychange (measured in Chrome). The hidden
 // event must not re-mark the page as playing, or every deliberate leave reads as a died page ('reload' on the next plain /play).
 {const s=memStore();P.markPlaying(NOW,s);P.markLeft(NOW+1,s);P.markVisible(true,NOW+2,s);
