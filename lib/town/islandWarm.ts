@@ -1,5 +1,6 @@
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
 import {buildTownSteps,runSteps,type TownWorld} from './world';
+import {installUploadMarks} from '@/lib/graphics/geometryCopies';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
 import '@/lib/graphics/shadowEdgeFade';// soft shadow-box edge, patched into three's chunk before the warm-up compile
 import {createVendingMachines,type VendingMachines} from '@/lib/graphics/vendingMachines';
@@ -52,7 +53,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  if(phase!=='idle'&&phase!=='disposed')return phase!=='taken';
  phase='building';slices=0;startedAt=performance.now();bootMark('warm:start');
  const quality=graphicsQuality();antialias=quality.antialias;
- try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);}catch{renderer=null;}
+ installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);}catch{renderer=null;}
  slices++;yield;
  scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);// compiled with the haze Town uses (no recompile)
  build=buildTownSteps(scene);

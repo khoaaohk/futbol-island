@@ -16,6 +16,7 @@
  *   never reloads by itself (the prompt still works).
  * Saves live in local storage / the save server, so a reload keeps the island.
  */
+import {markUpdateReload} from './playSession';
 export const BUILD_ID:string=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
 export const CHECK_MIN_MS=5*60_000;
 export const FORCED_MIN_MS=20_000;
@@ -87,7 +88,8 @@ export function updateWatch():UpdateWatch|null{
   hidden:()=>document.visibilityState==='hidden',
   started:()=>touched,
   session:()=>{try{return window.sessionStorage;}catch{return null;}},
-  reload:()=>window.location.reload(),
+  // Nov 30 2026: a player who was in the game comes straight back in (lib/playSession.ts), not to the title screen.
+  reload:()=>{markUpdateReload();window.location.reload();},
  });
  return watch;
 }

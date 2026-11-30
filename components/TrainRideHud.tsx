@@ -30,7 +30,8 @@ function RideToasts({view,viewNo,note,notes}:{view:TrainView;viewNo:number;note:
   {/* AAA 2 (owner, session image 55: "remove these, the camera angles should be enough"): no visible view-name pill; the name is
       still announced to screen readers (a visually hidden live region, outside the HUD stack: it takes no space) */}
   <p className={styles.srOnly} role="status" aria-live="polite" data-train-cam-say>{shownView?shownView.label:''}</p>
-  {shownNote&&<HudSlot><p key={shownNote.n} className={styles.note} data-hud-slot="ride" data-ride-order="2" data-train-note role="status" aria-live="polite">{shownNote.text}</p></HudSlot>}
+  {/* Nov 30 2026 (owner): a ride note goes away when tapped */}
+  {shownNote&&<HudSlot><p key={shownNote.n} className={styles.note} data-hud-slot="ride" data-ride-order="2" data-train-note role="status" aria-live="polite" onClick={()=>setShownNote(null)}>{shownNote.text}</p></HudSlot>}
  </>;
 }
 
@@ -38,11 +39,13 @@ export default function TrainRideHud(){
  const v=useSyncExternalStore(trainRideStore.subscribe,trainRideStore.get,trainRideStore.server);
  return <>
   <button type="button" className={`store-enter-prompt ${styles.board}`} data-train-board aria-label="Board the train" hidden onClick={()=>trainRideActions.board()}>Board</button>
-  {/* Easy exit (owner, Nov 24 2026): the big primary "Get off at <Station>" pill, bottom centre, from braking in until the doors
+  {/* Nov 30 2026 (owner: "the get off btn is covering the screen"): the pill now sits TOP RIGHT, level with and as tall as the camera /
+      friends buttons on the left, and reads just "Get off" (the station stays in its aria-label), phone and desktop.
+      Easy exit (owner, Nov 24 2026): the big primary "Get off at <Station>" pill, bottom centre, from braking in until the doors
       close (every camera view, seated or standing); a press before the doors open waits for them ("Doors opening…"). */}
   {v.riding&&v.exitTo&&<button type="button" className={`store-enter-prompt ${styles.exit}`} data-train-exit data-closing={v.closing?'':undefined} aria-label={v.exitQueued?`Getting off at ${v.exitTo} as the doors open`:`Get off at ${v.exitTo}`} onClick={()=>trainRideActions.press('getoff','tap')}>
    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 3h9v18H4z M13 12h7 M17 9l3 3-3 3 M8 11v.01"/></svg>
-   <span>{v.exitQueued?'Doors opening…':`Get off at ${v.exitTo}`}</span></button>}
+   <span>{v.exitQueued?'Doors opening…':'Get off'}</span></button>}
   {v.riding&&<TrainCamera view={v.camView}/>}
   {v.riding&&<RideToasts view={v.camView} viewNo={v.viewNo} note={v.note} notes={v.notes}/>}
  </>;

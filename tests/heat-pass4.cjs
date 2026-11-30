@@ -17,7 +17,7 @@ function load(file,globals={}){const m={exports:{}};vm.runInNewContext(ts.transp
  const town=read('components/Town.tsx');assert.match(town,/new MotionResolution\(quality\.pixelRatio,[^\n]*quality\.phone\?quality\.pixelRatio:undefined\)/,'phones never switch resolution by motion');
  assert.match(town,/renderer=(?:warm\?\.renderer\?\?)?new T\.WebGLRenderer\(\{antialias:graphicsQuality\(\)\.antialias,/,'MSAA decided at renderer creation');
 // Preload pass: the title screen's warm renderer makes the same MSAA decision (lib/town/islandWarm.ts), else Town makes its own.
-assert.match(fs.readFileSync('lib/town/islandWarm.ts','utf8'),/const quality=graphicsQuality\(\);antialias=quality\.antialias;\s*try\{renderer=new T\.WebGLRenderer\(\{antialias,powerPreference:'default'\}\)/);
+assert.match(fs.readFileSync('lib/town/islandWarm.ts','utf8'),/const quality=graphicsQuality\(\);antialias=quality\.antialias;\s*(?:installUploadMarks\(\);)?try\{renderer=new T\.WebGLRenderer\(\{antialias,powerPreference:'default'\}\)/);
  assert.match(town,/sun\.shadow\.mapSize\.set\(quality\.shadowSize,quality\.sha/,'sun shadow size from quality');
  assert.match(town,/sun\.shadow\.normalBias=\.12\*2048\/quality\.shadowSize;/,'normal bias scales with the texel (no acne on 1024² roofs)');
  assert.match(town,/governed:quality\.phone[,}]/,'the governor keys on phone detection, not MotionResolution.enabled (off on phones now)');}

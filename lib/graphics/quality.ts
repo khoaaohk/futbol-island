@@ -1,4 +1,5 @@
 import { comicOn, urlSearch } from './comicLook';
+import { resumedThisSession } from '../playSession';
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
  * MSAA stays ON: the approved "antialias off at DPR ≥ 2" was checked at 390×844 DPR 3 and iPad and left thin pitch lines broken into
@@ -27,7 +28,7 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? COMIC_PHONE_SHADOW : q.shadowSize) };
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (resumedThisSession() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
   }
   return q;
 }
@@ -43,8 +44,13 @@ export function graphicsQuality() {
    tier 0 3.0, tier 1 2.5, tier 2 2.0, tier 3 1.5, tier 4 1.25 (shadow map back to 1024 from tier 1: heatTier TIERS). */
 export const COMIC_PHONE_SHARP = 3.0, COMIC_PHONE_FLOOR = 1.25, COMIC_NOTCH = .25, COMIC_PHONE_SHADOW = 1536/* owner, Nov 30: 'let's go with 1536' (everything sharp, shadows one step lower: less memory than 2048; the shipped look's phone size) */;
 export const COMIC_TIER_SHARP: readonly number[] = [COMIC_PHONE_SHARP, 2.5, 2.0, 1.5, 1.25];
+/** Memory-aware cap (Nov 30 2026, lib/playSession.ts): a tab that already lost its page once this session (iOS reloads a tab that
+ *  grows too large; a WebGL context that could not come back) holds 2.0 at most and a 1024 shadow map: the render targets at 3.0 on an
+ *  iPhone are ~2.25x the 2.0 ones (KICKOUT-MEMORY-NOV29.md). The owner's &res= / &shadow= switches are not capped. */
+export const LOST_PAGE_RATIO = 2.0, LOST_PAGE_SHADOW = 1024;
+export const lostPageCap = () => resumedThisSession() ? LOST_PAGE_RATIO : Infinity;
 export function comicPhoneLadder(tier: number, dpr: number) {
-  const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))]);
+  const sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[Math.max(0, Math.min(4, tier | 0))], lostPageCap());
   return { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - COMIC_NOTCH)) };
 }
 /** Owner's tuning switches (comic look, LIVE builds too): `&res=<1..3>` a fixed render ratio (no moving / rest / tier steps);
