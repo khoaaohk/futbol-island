@@ -49,8 +49,9 @@ export function shadowFootprint(c:T.Vector3,r:number,ground:number,toSun:T.Vecto
 /** The screen counts as watched when its picture covers at least this share of the view (≈ 120 × 68 css px on a 393 × 852 phone:
  *  the picture reads as a TV, not a far billboard). */
 export const FEED_WATCH_COVER=.025;
-/** Standing still: the camera moved less than this (m/s) for FEED_STILL_S seconds. */
-export const FEED_STILL={speed:.35,seconds:.6} as const;
+/** Standing still: the camera moved less than this (m/s) for FEED_STILL.seconds (the follow camera's idle drift stays under it;
+ *  walking is 4+ m/s). */
+export const FEED_STILL={speed:.9,seconds:.6} as const;
 /** While nobody watches, the last picture holds this long (s), then the still card shows (a frozen match would read as broken). */
 export const FEED_HOLD_S=3;
 /** Phone feed rates: watching still / seated, watching while moving (the screen big in view), heat tier 2+. */

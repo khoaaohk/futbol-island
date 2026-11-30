@@ -121,7 +121,7 @@ export function drawOverlay(c:Ctx2D,w:number,h:number,s:ScreenScore,colours:{hom
 //    composite, ink or smoother pass, no resize of the look's screen-sized targets); tests/live-match-cost.cjs keeps it that way.
 // The goal replay is drawn by the field itself (goalReplay.ts through fieldRuntime), so the replay on the screen gets all of this too.
 const BOWL=new T.Box3(new T.Vector3(STADIUM.x-STADIUM.bowlW/2-4,STADIUM_BASE-6,STADIUM.z-STADIUM.bowlL/2-4),new T.Vector3(STADIUM.x+STADIUM.bowlW/2+4,STADIUM_BASE+48,STADIUM.z+STADIUM.bowlL/2+4));
-const LITE_SCAN_MS=4000;
+const LITE_SCAN_MS=4000,LITE_ISLAND_R=220;
 /** Should the feed hide this renderable (feedlite)? Unculled = no bounds (island-wide batches, effects): hidden unless kept; bounded:
  *  hidden when its world bounds miss the bowl. */
 const liteSphere=new T.Sphere();
@@ -134,7 +134,10 @@ export function feedLiteHides(o:T.Object3D):boolean{
  let local:T.Sphere|null=null;
  if(own!==undefined)local=own;else{const g=r.geometry as T.BufferGeometry|undefined;if(!g)return false;if(!g.boundingSphere)g.computeBoundingSphere();local=g.boundingSphere;}
  if(!local||!Number.isFinite(local.radius))return false;
- liteSphere.copy(local).applyMatrix4(o.matrixWorld);return !liteSphere.intersectsBox(BOWL);
+ liteSphere.copy(local).applyMatrix4(o.matrixWorld);
+ // island-wide meshes (ground skirts, interior grass, catenary: bounds far bigger than the bowl) are not part of a TV picture
+ if(liteSphere.radius>LITE_ISLAND_R)return true;
+ return !liteSphere.intersectsBox(BOWL);
 }
 export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{home:string;away:string}}){
  const colours=o.colours??{home:'#d6453d',away:'#2f6fb5'};
