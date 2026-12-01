@@ -18,10 +18,11 @@ const staticImports=src=>[...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s*'([^
  assert(town.includes("mountWhen('vending',storeOpen&&!isDrinkMachine(vendingId))&&<VendingMachine"),'the vending machine mounts on first open');
  assert.match(town,/\{fieldCatalog&&<FieldLearning /,'lessons mount only while a pitch menu is open (as before)');
  // The customizer used to grant the starter kit when it mounted at boot: Town still does, at the same moment.
- assert.match(town,/if\(!ready\|\|failed\)return;ensureStarterKit\(\);let stop=\(\)=>\{\};const cancel=calmQ\(\)\.admit\('prefetch',8000,\(\)=>\{stop=prefetchOnIdle\(\[/,'starter kit still granted when the island is ready (release-2: the idle prefetch is admitted by the calm queue; calm off = its own 8 s timer, as before)');
+ assert.match(town,/if\(!ready\|\|failed\)return;ensureStarterKit\(\);let stop=\(\)=>\{\};const cancel=calmQ\(\)\.admit\('prefetch',20000[^,]*,\(\)=>\{stop=prefetchOnIdle\(\[/,'starter kit still granted when the island is ready (release-2: the idle prefetch is admitted by the calm queue; calm off = its own 8 s timer, as before)');
  // Prefetch triggers: one idle warm-up, the HUD focus, Paths opening, a new player's welcome.
- assert.match(town,/admit\('prefetch',8000,\(\)=>\{stop=prefetchOnIdle\(\[loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson\],0\)/);
+ assert.match(town,/admit\('prefetch',20000[^,]*,\(\)=>\{stop=prefetchOnIdle\(\[loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson\],0\)/);
  assert.match(town,/useEffect\(\(\)=>\{if\(!ready\)return;return lateRun\(\(\)=>\{[^\n]*hudFocus==='vending'\?loadVending[^\n]*if\(part\)prefetchWhenIdle\(part\);\}\);\},\[hudFocus,ready\]\);/,'HUD-focus warming starts once the island is interactive, in an idle moment (lateRun: at once unless ?late=1)');assert.match(town,/hudFocus==='enter'\?loadCoaches/);
+ assert.match(town,/calmQ\(\)\.admit\('thoughts',3000,\(\)=>\{stop=prefetchOnIdle\(\[loadNpcThoughts\],0\)/,'first-visit diet: the NPC thought book warms 3 s after the island is interactive');
  assert.match(town,/if\(settingsOpen\)\{void import\('\.\/CardCollection'\);prefetchPart\(loadFieldLearning\);\}/);
  assert.match(town,/if\(!returningFromArcade&&shouldShowIslandOnboarding\(\)\)return lateRun\(\(\)=>prefetchPart\(loadOnboarding\)\)/,'a new player\'s welcome loads with the island');}
 

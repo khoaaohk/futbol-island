@@ -1,7 +1,22 @@
 // Local copies of the original island's Towball's Crossing Deluxe soundtrack.
 // Oct 7 2026: re-encoded from the 2.55 MB 160 kbps mp3 (with cover art) to 80 kbps AAC-LC, 1.05 MB. It is fetched only once
 // the first user gesture unlocks audio (preload none; the src is set inside unlock/play), never on the cold page load.
-const TRACK_URL='/music/01-welcome.m4a';
+// Dec 1 2026 (owner: "go back to the original but less quality", "lowest quality as possible"): the SAME full-length track, played exactly
+// as before through an <audio> element (streamed, loops at the end of the file like live, no decodeAudioData: memory matters on 4 GB
+// iPhones), only encoded smaller. The source is chosen once by canPlayType (smallest first) and only ONE file is downloaded; if the
+// element reports an error, the next source is tried. -17.9 LUFS (the original is -17.8), no clipping:
+//   1. Ogg Opus 16 kbps mono (214 KB)  2. WebM Opus 16 kbps mono (237 KB)  3. HE-AAC v2 24 kbps m4a (314 KB)  4. the original AAC-LC (1.02 MB).
+const TRACKS:ReadonlyArray<{url:string;type:string}>=[
+  {url:'/music/01-welcome.o16m-2fc3f194.ogg',type:'audio/ogg; codecs=opus'},
+  {url:'/music/01-welcome.o16m-d2ca18f0.webm',type:'audio/webm; codecs=opus'},
+  {url:'/music/01-welcome.hev2-8db903f8.m4a',type:'audio/mp4; codecs="mp4a.40.29"'},
+];
+const TRACK_ORIGINAL='/music/01-welcome.m4a';
+/** The urls this browser may try, in order; the original is always the last resort. */
+export function pickTracks(canPlay:((type:string)=>string)|undefined):string[]{
+  const list=TRACKS.filter(track=>{try{return !canPlay||canPlay(track.type)!=='';}catch{return true;}}).map(track=>track.url);
+  list.push(TRACK_ORIGINAL);return list;
+}
 /** Heat pass 4 (user decision Sep 26 2026): the music fades out (~1 s) after 30 s with no player input and fades back in on the next
  * input; `onAudible` tells the shared sound context when music stops, so it can suspend while nothing is audible. */
 export const MUSIC_IDLE_MS=30000;
@@ -16,6 +31,9 @@ const clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
 const timers=typeof setTimeout==='function'&&typeof window!=='undefined'&&typeof window.addEventListener==='function';
 export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedContext?:()=>AudioContext|null,onAudible?:(audible:boolean)=>void,idleHooks:IslandIdleHooks={}){
   const audio=new Audio();audio.preload='none';audio.loop=true;
+  const sources=pickTracks(typeof audio.canPlayType==='function'?(type:string)=>audio.canPlayType(type):undefined);let sourceIndex=0;
+  // A source the element cannot play: the next one (never two downloads at once).
+  if(typeof audio.addEventListener==='function')audio.addEventListener('error',()=>{if(sourceIndex>=sources.length-1)return;sourceIndex++;audio.src=sources[sourceIndex];audio.load();play();});
   let context:AudioContext|null=null,gain:GainNode|null=null,source:MediaElementAudioSourceNode|null=null;
   let volume=Math.max(0,Math.min(1,initialVolume));
   let mediaPaused=false,bottleOpen=false,sceneActive=true,pageActive=true;
@@ -57,7 +75,7 @@ export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedCo
     const start=(allowSuspended=false)=>{
       if(!allowed()){if(!disposed)pause(true);return;}
       if(current.state!=='running'&&!allowSuspended)return;
-      if(!audio.getAttribute('src'))audio.src=TRACK_URL;
+      if(!audio.getAttribute('src'))audio.src=sources[sourceIndex];
       // Pointer events may unlock repeatedly while steering. Only real state
       // changes fade the music, and a loading play request is never duplicated.
       fade(level(),stadiumFade>0?STADIUM_MUSIC_TC:.3);audible(true);
@@ -93,7 +111,7 @@ export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedCo
       if(allowed()){play(true);return;}
       // Not allowed right now: prime the element inside this gesture (iOS only lets media start from a tap) at zero gain; the
       // 'play' listener pauses it again at once, and a later play() without a gesture is then permitted.
-      if(first&&audio.paused){if(!audio.getAttribute('src'))audio.src=TRACK_URL;try{void audio.play().then(()=>{if(!allowed())audio.pause();}).catch(()=>{});}catch{}}
+      if(first&&audio.paused){if(!audio.getAttribute('src'))audio.src=sources[sourceIndex];try{void audio.play().then(()=>{if(!allowed())audio.pause();}).catch(()=>{});}catch{}}
     }catch{/* Keep exploration working when audio is unavailable. */}
   }
   // Idle pause: one timer, re-armed only when it fires (inputs just stamp the time). Any pointer/key/wheel input resumes in the gesture.

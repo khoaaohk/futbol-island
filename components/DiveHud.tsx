@@ -3,7 +3,14 @@ import {useEffect,useSyncExternalStore} from 'react';
 import {diveStore,diveLift,DIVE_CARD_HOLD} from '@/lib/town/water/diveRuntime';
 import {toastLane,useToastLaneBusy} from '@/lib/ui/toastLane';
 import {holdCardOffers} from '@/lib/town/cardOfferHold';
-import BallHuntLesson from './BallHuntLesson';
+import dynamic from 'next/dynamic';
+import {retryImport} from '@/lib/retryImport';
+import {prefetchPart} from '@/lib/ui/idlePrefetch';
+
+/** First-visit diet (Dec 1 2026): the animated lesson card (BallHuntLesson + its lesson scenes, ~150 KB of source) is not in the
+ *  island's boot chunk. It loads when the player first goes under (a find needs a dive first), so the card is ready before it shows. */
+const loadBallHuntLesson=()=>import('./BallHuntLesson');
+const BallHuntLesson=dynamic(()=>retryImport(loadBallHuntLesson),{ssr:false});
 
 /** The find card's holder id (cardOfferHold.ts): a card choice earned by an explore ball waits until its lesson card closes. The
  *  runtime takes the hold as the card shows (no render race with CardOfferHost); this releases it when the card closes. */
@@ -22,6 +29,7 @@ let lastWave=0;
 const closeCard=()=>diveStore.set({card:null});
 export default function DiveHud(){
  const v=useSyncExternalStore(diveStore.subscribe,diveStore.get,diveStore.server);
+ useEffect(()=>{if(v.diving||v.card)void prefetchPart(loadBallHuntLesson);},[v.diving,v.card]);
  // Calm HUD (Oct 21 2026, user: "only show one at a time"): the note takes the one toast lane too (a lesson card or the edge chip
  // showing first makes it wait; one that waited 6 s is dropped), and fades by itself after 4 s on screen. The find card holds the
  // lane while it shows (a blocking card: no note, chip or lesson starts over it).

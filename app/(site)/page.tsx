@@ -47,7 +47,7 @@ const FAQ=LEARN_FAQ_TOP.map(q=>LEARN_FAQ.find(x=>x.q===q)!);
    scrolls to the Learn chapter; Explore, Friends, Safety and About left the bar (their chapters stay on the page, and About and
    Safety are in the footer). Games and Library are page links, not chapters: they never get the current chip. */
 const NAV:[string,string][]=[];
-const NAV_PAGES:[string,string][]=[['/','Island'],['/games','Games'],[LIBRARY_PATH,'Library']];
+const NAV_PAGES:[string,string][]=[['/','Island'],['/games','Games'],[LIBRARY_PATH,'Education']];
 
 /** Wide (about square or wider) shots get the wide card; upright phone screens the tall one. */
 const isWide=(k:string)=>{const im=learnAsset(k).image;return !!im&&im.width>im.height*.8;};
@@ -144,7 +144,7 @@ export default function Home(){
   {/* Nov 20 2026 (owner, on the SEO plan item "Add home-page body links to /library and /games inside the existing chapters":
       "decision for you, go with your recommendations"): one body link to each hub, the Library here and the games hub in
       "Even more to explore" (LearnSlides). Hubs only: the body still links no guide, tool, drill or /games/<slug> page. */}
-  <Chapter h={hl('learn')} dark more={<><a className={s.bold} href={LIBRARY_PATH} data-hub-link="">Read the rules, positions and drills in the Library</a>.</>}/>
+  <Chapter h={hl('learn')} dark more={<><a className={s.bold} href={LIBRARY_PATH} data-hub-link="">Read the rules, positions and drills in our Education section</a>.</>}/>
   <Chapter h={hl('explore')}/>
 
   {/* ---- 3b. Fuel up: Konbini food refills the fuel bar, each item a sourced football-nutrition tip (docs/learn-konbini-facts.md) ---- */}
