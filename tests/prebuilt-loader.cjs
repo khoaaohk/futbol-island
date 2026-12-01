@@ -88,7 +88,11 @@ assert.ok(mS.packs.length>=4,'several packs');
  const srv2=server(dirS,{mangle:(u,b)=>u.endsWith(bad)?b.subarray(0,b.length-10):b});
  assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv2.fetch,caches:null})),'integrity');
  const srv3=server(dirS,{mangle:(u,b)=>{if(!u.endsWith(bad))return b;const c=Buffer.from(b);c[c.length>>1]^=0xff;return c;}});
- assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv3.fetch,caches:null})),'integrity');}
+ assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv3.fetch,caches:null})),'integrity');
+ // Dec 1 (pb4 verify): same-length corruption served ONCE with Cache Storage on: the bad body must not stay cached (pb_skiphash skips
+ // the hash, so only gunzip catches it): the next attempt refetches and succeeds
+ const cs4=cacheStub(),srv4=server(dirS,{mangle:(u,b,n)=>{if(!u.endsWith(bad)||n!==1)return b;const c=Buffer.from(b);c[c.length>>1]^=0xff;return c;}});
+ assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv4.fetch,caches:cs4})),'integrity');const again=await drain(m,{fetchImpl:srv4.fetch,caches:cs4});verify(syn,again.got);}
 // Cache Storage read-through: 2nd load works with the network down; a corrupted cached pack is refetched; old caches pruned
 {const cs=cacheStub();await cs.open('fi-island-old-bake');const srv=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});
  await drain(m,{fetchImpl:srv.fetch,caches:cs});assert.equal(cs.stores.get('fi-island-syn-1').size,m.packs.length);await new Promise(r=>setTimeout(r,5));assert.ok(!cs.stores.has('fi-island-old-bake'),'pruned');

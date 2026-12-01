@@ -264,7 +264,10 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
     try{const cache=await (cachePromise??=openCache(m.bakeId,o.caches));
      const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});const buf=await gunzipExact(gz,p.raw,p.id);const chunks=await decodePackSliced(buf,p.id);
      loaded+=p.bytes;try{o.onProgress?.(loaded,total);}catch{}results.set(k,{id:p.id,bytes:p.bytes,raw:p.raw,chunks});}
-    catch(e){failed??=e;}finally{inflight--;ready();pump();}
+    catch(e){// a body that passed the length check but failed gunzip / decode (pb_skiphash: no hash) must not stay in Cache Storage,
+     // or every restart (and every later visit) reads the same bad bytes and falls back
+     if(e instanceof PrebuiltUnavailable&&e.reason==='integrity'){try{const c=await cachePromise;await c?.delete(joinUrl(m.base,p.file));}catch{/* cache broken */}}
+     failed??=e;}finally{inflight--;ready();pump();}
    })();}
  };
  const it=async function*():AsyncGenerator<Pack>{
