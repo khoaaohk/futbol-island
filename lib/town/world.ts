@@ -147,6 +147,9 @@ export const CR_SKIP_DEFAULT:readonly string[]=['*'];/* Dec 1 2026: ALL steps. A
  the scatter that amplifies last bits only builds chunk geometry, which comes from the bake. Module-level constants still load with
  crMath (gameLoader.ts). Saves ~1.5-2.6 s of crMath on JavaScriptCore (summit-isle). */
 function crMathSkipSteps():Set<string>{try{const v=new URLSearchParams(urlSearch()).get('pb_crskip');if(v==='0')return new Set();if(v!==null)return new Set(v.split(',').filter(Boolean));}catch{/* default */}return new Set(CR_SKIP_DEFAULT);}
+/** prebuilt-4: image mode's batch-objects slices end by time (ms), not every 500 objects. */
+const IMG_SLICE_MS=60;
+function imgSliceOn():boolean{try{return new URLSearchParams(urlSearch()).get('pb_slice')!=='0';}catch{return true;}}
 export function* buildTownSteps(scene:T.Scene):Generator<unknown,BuiltTown,unknown>{
   const inner=buildTownStepsInner(scene);let send:unknown;
   const cr=(()=>{try{return new URLSearchParams(urlSearch()).get('pbmath')!=='0';}catch{return true;}})();
@@ -2400,7 +2403,12 @@ function* buildTownStepsInner(scene: T.Scene) {
     if(tag){let record=propRecords.get(tag);if(!record){record={pieces:[],bounds:new T.Box3()};propRecords.set(tag,record);}record.bounds.union(geom?(geom.computeBoundingBox(),geom.boundingBox!):worldBox(object));record.pieces.push({batch,index:size(batch)-1});}
   };
   const imgOrder=image?traversalMaterialOrder(town):null;// stable material keys (prebuiltMeta.ts): the shells still carry their materials here
-  {wBeacon('w:batch-objects');const all:T.Object3D[]=[];town.traverse(o=>{all.push(o);});for(let i=0;i<all.length;i++){batchObject(all[i]);if(i%500===499)yield;}}
+  {wBeacon('w:batch-objects');const all:T.Object3D[]=[];town.traverse(o=>{all.push(o);});
+   // prebuilt-4 (Dec 1 2026, `&pb_slice=0` off): in image mode the pieces' arrays are already freed, so a 500-object slice is a few ms;
+   // its 43 yields each waited for an idle period, which Safari (no requestIdleCallback) makes a 60 ms timer: 2.8 s in WebKit. Image
+   // mode yields by time instead (a slice of at most IMG_SLICE_MS). The device build keeps its 500-object slices.
+   const timed=image&&imgSliceOn();let t0=performance.now();
+   for(let i=0;i<all.length;i++){batchObject(all[i]);if(timed?(i&63)===63&&performance.now()-t0>IMG_SLICE_MS:i%500===499){yield;t0=performance.now();}}}
   // Far lamps (Leftovers A, Nov 26 night; lampPost.ts LAMP_LOD): a batch holding lamps is ordered [far twins | the rest | kerb piece |
   // near lamps], so each frame draws ONE contiguous range: the near lamps (from the end of the twins) or the twins (up to the near
   // lamps). Every reference to a piece's index (prop records, gashapon pieces, kinds, the kerb piece) moves with it.

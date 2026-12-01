@@ -14,10 +14,10 @@ ok('steps before a start step are ignored; order and times kept',()=>{B.beaconRe
  assert.deepEqual(r.steps,[['play',0],['warm:start',10],['w:begin',250],['w:roads',500]]);});
 ok('names are cut to 32 chars',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('x'.repeat(40),5,s);
  assert.equal(B.readBeacon(s).steps[1][0].length,32);});
-ok('cap: at most 400 entries, the first 150 and the latest tail kept, total counted',()=>{B.beaconResetForTest();const s=mem();
- B.beacon('play',0,s);for(let i=1;i<600;i++)B.beacon('s'+i,i,s);const r=B.readBeacon(s);
- assert.equal(r.steps.length,B.BEACON_CAP);assert.equal(r.n,600);assert.equal(r.steps[0][0],'play');assert.equal(r.steps[149][0],'s149');
- assert.equal(r.steps.at(-1)[0],'s599');assert.equal(r.steps.at(-2)[0],'s598');
+ok('cap: at most BEACON_CAP entries (1200 since prebuilt-4: a pre-built load writes ~400), the first BEACON_HEAD and the latest tail kept, total counted',()=>{B.beaconResetForTest();const s=mem();const N=B.BEACON_CAP+200;
+ B.beacon('play',0,s);for(let i=1;i<N;i++)B.beacon('s'+i,i,s);const r=B.readBeacon(s);
+ assert.equal(r.steps.length,B.BEACON_CAP);assert.equal(r.n,N);assert.equal(r.steps[0][0],'play');assert.equal(r.steps[B.BEACON_HEAD-1][0],'s'+(B.BEACON_HEAD-1));
+ assert.equal(r.steps.at(-1)[0],'s'+(N-1));assert.equal(r.steps.at(-2)[0],'s'+(N-2));
  for(let i=1;i<r.steps.length;i++)assert.ok(r.steps[i][1]>r.steps[i-1][1]);});
 ok('recording stops after alive:30s',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('alive:30s',30000,s);B.beacon('late',40000,s);
  assert.equal(B.readBeacon(s).steps.at(-1)[0],'alive:30s');});

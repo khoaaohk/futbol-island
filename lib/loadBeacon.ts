@@ -7,7 +7,7 @@
  * first START step of a page (the Play tap, the warm build, Town's mount, the return warm); steps before that in a page are ignored,
  * so the title can still read the previous page's record. Recording stops after the 30 s alive mark. Never throws.
  */
-export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=400,BEACON_HEAD=150,BEACON_NAME_MAX=32,BEACON_SHOW=24;
+export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=1200,BEACON_HEAD=300,BEACON_NAME_MAX=32,BEACON_SHOW=24;
 /** Lines kept in the title's readout whatever the tail shows. */
 export const PINNED:readonly string[]=['pb:','settle:','gcnudge:','lean:','sharp:'];
 export const BEACON_STARTS:readonly string[]=['play','warm:start','town:effect','return-warm:start'];
