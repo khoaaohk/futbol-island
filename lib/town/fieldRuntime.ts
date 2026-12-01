@@ -35,6 +35,9 @@ import {MatchSim,ROLE_MOVEMENT} from './match/matchSim';
 import {maxTurnRate,createControlState,stepControl,settlePace,MOTION} from './match/matchMotion';
 import {VENUES,LIVE_VENUES,BEACH_TOUCHLINE_FLAGS_Y,liveWorldX,liveWorldZ,liveWorldYaw,liveFieldPoint,type Venue,type LiveVenue,type LiveFormat} from './venues';
 import {quizOutcomeStep,quizAnswerRevealed,lessonPositions,lessonVisualFrame,lessonStepSeconds,loftPeak,type FieldSession} from './formatLessons';
+import {lagOn} from '../lagSwitches';
+/** lag_players: new match rigs per frame (all fields), and pre-built rigs per frame for an awake field not yet on screen. */
+export const LAG_RIGS_PER_FRAME=2,LAG_PREBUILD_PER_FRAME=1;
 import {elevenMode} from './match/matchModeSetting';// 11v11 kid / adult (Island settings), applied at the first join
 // Movement and ball share a per-format clock; the compact futsal court needs a brisker pace.
 export const LIVE_GAME_SPEED=.32;
@@ -143,6 +146,27 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  }
  /** Keeper feel + body moves per field (lib/town/liveBodyFx.ts), made on first use (a field with humans). */
  const bodyFx=new Map<string,ReturnType<typeof createBodyFx>>(),bodyFxOf=(e:Entry)=>{let f=bodyFx.get(e.venue.id);if(!f){f=createBodyFx();bodyFx.set(e.venue.id,f);}return f;};
+
+ // lag_players (lib/lagSwitches.ts, HITCHES-DEC1 item 4): a field used to build every player rig (22 for 11v11) in the frame it first
+ // came into view: 47-151 ms on a phone-class CPU. Now at most LAG_RIGS_PER_FRAME new rigs per frame over all fields, nearest the camera
+ // first, and an awake field that is not on screen yet (inside sleep radius + 40-60 m of the player, so about to be seen) pre-builds one
+ // rig per frame. A lesson or a field with a human on it builds everything at once, as before.
+ const lagPlayers=lagOn('players');let rigsBuiltThisFrame=0;const missingScratch:{id:string;d:number}[]=[],allowScratch=new Set<string>();
+ function buildRig(e:Entry,token:Entry['liveFrame']['tokens'][number]):PlayerRig{
+  const v=e.venue,rig=createPlayer(token.id,token.home?'home':'away',false);const shirtNumber=classicShirtNumber(v.id,token.id);rig.setShirtNumber(shirtNumber);const dress=e.slotDress.get(token.id)??fieldTokenDress(v.id,token,shirtNumber,!!e.sim.players[token.id]?.isGK,liveMatchKits(v.id,!!v.sand,joinableFormat(v.id)));if(e.slotDress.has(token.id))dressJoinedRig(rig,dress);else rig.setBeanLook(dress.look,dress.outfit);e.rigs.set(token.id,rig);stats.rigs++;rigsBuiltThisFrame++;return rig;
+ }
+ function buildAllowance(e:Entry,tokens:readonly {id:string}[],poses:ReadonlyMap<string,{x:number;y:number}>,camera:T.Camera):Set<string>|null{
+  let missing=0;for(const t of tokens)if(!e.rigs.has(t.id))missing++;if(!missing)return null;
+  allowScratch.clear();const room=LAG_RIGS_PER_FRAME-rigsBuiltThisFrame;if(room<=0)return allowScratch;
+  missingScratch.length=0;const v=e.venue,c=camera.position;
+  for(const t of tokens)if(!e.rigs.has(t.id)){const p=poses.get(t.id);const d=p?Math.hypot(liveWorldX(v,p.x,p.y)-c.x,liveWorldZ(v,p.x,p.y)-c.z):Infinity;missingScratch.push({id:t.id,d});}
+  missingScratch.sort((a,b)=>a.d-b.d);for(let i=0;i<missingScratch.length&&i<room;i++)allowScratch.add(missingScratch[i].id);
+  return allowScratch;
+ }
+ function prebuildRig(e:Entry){
+  if(rigsBuiltThisFrame>=LAG_PREBUILD_PER_FRAME)return;
+  for(const t of e.liveFrame.tokens)if(!e.rigs.has(t.id)){const r=buildRig(e,t);r.root.visible=false;return;}
+ }
  function update(dtIn:number,time:number,camera:T.Camera,session:FieldSession|null,active:boolean,viewingFormat:LiveFormat|null=null,viewportHeight=window.innerHeight,focus?:{x:number;z:number}){
  const dt=dtIn;
  const question=session?.quiz?session.lesson.questions[session.question]:undefined;
@@ -150,7 +174,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  if(session){if(outcomeStep!==undefined&&outcomeStep!==null)session.outcomeProgress=Math.min(1,(session.outcomeProgress??0)+(active&&!session.outcomePaused?dt:0)/lessonStepSeconds(session.lesson.steps[outcomeStep]));else session.outcomeProgress=0;}
  const visualSession=session&&outcomeStep!==undefined&&outcomeStep!==null?{...session,step:outcomeStep,progress:session.outcomeProgress??0}:session;
 
- batch.begin();stats.visiblePlayers=0;stats.culledPlayers=0;stats.skippedPoses=0;stats.dormant=0;stats.ticks++;stats.matchTime=time;
+ rigsBuiltThisFrame=0;batch.begin();stats.visiblePlayers=0;stats.culledPlayers=0;stats.skippedPoses=0;stats.dormant=0;stats.ticks++;stats.matchTime=time;
  camera.updateMatrixWorld();frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));lodBegin(camera,viewportHeight);
  for(const e of entries){const v=e.venue,teaching=session?.format===v.id?session:null;
  // Goal replay (lib/town/goalReplay.ts): while one plays this field draws the replay at its rate (the rigs' dt too: real slow motion);
@@ -202,7 +226,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
    if(h&&h.shotSerial!==(hs.shotSeen??0)){hs.shotSeen=h.shotSerial;if(h.shotPw>=POWER_SHOT.full){if(hear){ballSoundPlay?.('kick',1);ballSoundPlay?.('bounce',.5);}if(!reduced)e.effects.impact(e.ball.position.x,e.ball.position.y,e.ball.position.z);}}
    if(h&&h.slipSerial!==(hs.slipSeen??0)){hs.slipSeen=h.slipSerial;if(!reduced)e.comboView.trick(hs.slot,'croqueta',h.moveX>=0?1:-1,.42);if(hear)ballSoundPlay?.('receive',.35);}
    if(h)bodyFxOf(e).step(e,hs.slot,h,reduced,hear,ballSoundPlay,dt);/* keeper dive + save, shield, shoulder, the cut */}
- e.root.visible=visible;e.effects.update(e.sim,active&&!isPaused(v.id)?dt:0,visible&&!teaching,reduced,visible&&!teaching&&active&&(viewingFormat===v.id||camDistance<sphere.radius+35));if(rp)e.effects.quiet();/* a goal replay: no live GOAL! card over it */if(!visible)continue; // [spot it] watching = on screen + near (lib/learning/spotIt.ts)
+ e.root.visible=visible;e.effects.update(e.sim,active&&!isPaused(v.id)?dt:0,visible&&!teaching,reduced,visible&&!teaching&&active&&(viewingFormat===v.id||camDistance<sphere.radius+35));if(rp)e.effects.quiet();/* a goal replay: no live GOAL! card over it */if(!visible&&lagPlayers&&!teaching)prebuildRig(e);/* lag_players: one hidden, unposed rig per frame */if(!visible)continue; // [spot it] watching = on screen + near (lib/learning/spotIt.ts)
  // A replay frame goes into the sim for the draw below only (restored at the end of this field's draw).
  const replaying=!!rp&&rp.apply(e.sim);if(replaying)ballHeight=rp!.ballH;
  let teachingPose:ReturnType<typeof teachingMotion>|undefined;
@@ -225,7 +249,8 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const approachDistance=approachPlayer?Math.hypot(e.sim.ball.x-approachPlayer.x,e.sim.ball.y-approachPlayer.y):Infinity;
  const highApproach=e.sim.ball.height>=.65,approachT=approachPlan&&e.sim.ball.height<2.2?Math.max(0,Math.min(1,(e.sim.receptionRadius*2.5-approachDistance)/(e.sim.receptionRadius*1.5))):0,approachWeight=approachT*approachT*(3-2*approachT);
  const used=teaching?new Set(tokens.map(t=>t.id)):e.liveFrame.used;for(const [id,rig] of e.rigs)rig.root.visible=used.has(id);for(const sprite of e.label.values())sprite.visible=false;
- for(const token of tokens){let rig=e.rigs.get(token.id);if(!rig){rig=createPlayer(token.id,token.home?'home':'away',false);const shirtNumber=classicShirtNumber(v.id,token.id);rig.setShirtNumber(shirtNumber);const dress=e.slotDress.get(token.id)??fieldTokenDress(v.id,token,shirtNumber,!!e.sim.players[token.id]?.isGK,liveMatchKits(v.id,!!v.sand,joinableFormat(v.id)));if(e.slotDress.has(token.id))dressJoinedRig(rig,dress);else rig.setBeanLook(dress.look,dress.outfit);e.rigs.set(token.id,rig);stats.rigs++;}rig.root.visible=true;const position=poses.get(token.id)!,px=liveWorldX(v,position.x,position.y),pz=liveWorldZ(v,position.x,position.y);const live=e.sim.players[token.id];assignRigProfile(rig,v.id,token.id,teaching?'mid':live?.role??'mid');const hitId=e.liveFrame.rows.get(token.id)?.hitId??'field:'+v.id+':'+token.id,stunned=!teaching?reactions?.get(hitId):undefined;const reception=e.sim.recv.id===token.id&&e.sim.recv.t>0?e.sim.recv:null;
+ const allowBuild=lagPlayers&&!teaching&&!e.humans.size?buildAllowance(e,tokens,poses,camera):null;// lag_players: <= LAG_RIGS_PER_FRAME new rigs this frame
+ for(const token of tokens){let rig=e.rigs.get(token.id);if(!rig){if(allowBuild&&!allowBuild.has(token.id))continue;/* lag_players: built in a later frame (nearest first) */rig=buildRig(e,token);}rig.root.visible=true;const position=poses.get(token.id)!,px=liveWorldX(v,position.x,position.y),pz=liveWorldZ(v,position.x,position.y);const live=e.sim.players[token.id];assignRigProfile(rig,v.id,token.id,teaching?'mid':live?.role??'mid');const hitId=e.liveFrame.rows.get(token.id)?.hitId??'field:'+v.id+':'+token.id,stunned=!teaching?reactions?.get(hitId):undefined;const reception=e.sim.recv.id===token.id&&e.sim.recv.t>0?e.sim.recv:null;
  const motion:PlayerMotion=teachingPose?.motions.get(token.id)??(teaching?{}:e.liveFrame.rows.get(token.id)!.motion);
  rig.setDribbleFeel?.(!teaching);// live play only: the sole stop / drag-back / touch rhythm (lib/town/dribbleStop.ts); lessons keep their authored lane
  if(!teachingPose?.motions.has(token.id)){motion.stunAge=stunned?.age;motion.rooftopPose=stunned&&stunned.age>1.85?'dizzy':undefined;motion.dribbling=e.sim.ball.owner===token.id;motion.kick=live?.kick>0&&liveKickPhase(live.kick,liveGameSpeed(e.venue.id))<1?liveKickPhase(live.kick,liveGameSpeed(e.venue.id)):undefined;motion.facing=undefined;motion.receive=undefined;motion.receiveProgress=0;motion.shotPower=undefined;motion.kickSide=undefined;motion.samplePose=undefined;motion.scanYaw=undefined;motion.actionKind=undefined;motion.strikeX=motion.strikeZ=motion.intentHeading=motion.stopDistance=undefined;motion.jockey=0;motion.runIntensity=undefined;motion.keeper=0;motion.keeperReach=0;}
