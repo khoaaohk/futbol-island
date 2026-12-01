@@ -5,7 +5,6 @@ import {DoneButton} from './DoneButton';
 import shell from './ModalShell.module.css';
 import {Icon} from './Icon';
 import AboutGrownUps from './about/AboutGrownUps';
-import PrivacyPolicy from './privacy/PrivacyPolicy';
 import GrownUpsHost from './GrownUpsHost';
 
 import {useEffect,useRef,useState,useSyncExternalStore,type KeyboardEvent} from 'react';
@@ -30,9 +29,12 @@ import dynamicImport from 'next/dynamic';
 import {retryImport} from '@/lib/retryImport';
 import {CardOfferDot,pendingPicksLabel,usePendingPicks} from './CardOfferBadges';
 import {OPEN_CARDS_EVENT} from '@/lib/town/cardRewardStore';
-import {prefetchPart} from '@/lib/ui/idlePrefetch';
+import {prefetchPart,prefetchWhenIdle} from '@/lib/ui/idlePrefetch';
 import {loadBottleLogo,loadCoinQuest,loadPathsPanel} from './islandParts';
 import {TIME_OPTIONS,TIME_LABELS} from '@/lib/town/fishing/timeOfDay';
+// First-visit diet (Dec 1 2026): the privacy text (~45 KB of source) loads when this dialog first opens, not with the island.
+const loadPrivacyPolicy=()=>import('./privacy/PrivacyPolicy');
+const PrivacyPolicy=dynamicImport(()=>retryImport(loadPrivacyPolicy),{ssr:false});
 const IslandHome=dynamicImport(()=>retryImport(()=>import('./IslandHome')),{ssr:false});
 // Lazy-load pass (Oct 7 2026, docs/performance-guide.md): the Paths panel (IslandQuests: the learning path, stories, warm-ups),
 // the daily bottle and the ball hunt are not in the boot bundle. The HUD buttons below stay; touching or hovering them (and the
@@ -91,6 +93,7 @@ export default function IslandSettings({voiceEnabled,onVoiceChange,coachVoice,on
   const party=usePartyState(),partyLive=friendsOn&&(party.status==='live'||party.status==='reconnecting');
   const [friendsGate,setFriendsGate]=useState(false);
   useEffect(()=>{if(!multiplayerEnabled())stripPartyParam();},[]);// flag off: a shared ?party= link never lingers in the address bar
+  useEffect(()=>{if(open)prefetchWhenIdle(loadPrivacyPolicy);},[open]);
   const replays=useSyncExternalStore(subscribeReplays,replaysEnabled,()=>true);// goal replays in live matches (default on)
   const easyBite=useFishingPrefs().easyBite;// fishing: Easy bite (a longer bite window; device key fi2-fish-easy-bite-v1)
   const adult11=useSyncExternalStore(subscribeElevenMode,()=>elevenMode()==='adult',()=>false);// live matches: 11v11 kid (default) / grown-up balance
