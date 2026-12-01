@@ -32,7 +32,7 @@ export const PREBUILT_DEFAULT_ON=false;
 /** RESCUE (release-2, Dec 1): while the default is still off, true = pre-built wanted ONLY for a device that just failed on the device
  *  build (a crash mark, lib/playSession.ts crashLevel, or this tab's died-while-loading mark); not past ?prebuilt=0, the kill switch
  *  env or a pre-built failure record. Build env NEXT_PUBLIC_PREBUILT_RESCUE=1|0 overrides it. */
-export const PREBUILT_RESCUE_ON=false;
+export const PREBUILT_RESCUE_ON=true;
 export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean};
 export type PbDecision={on:boolean;why:PbWhy};
 
