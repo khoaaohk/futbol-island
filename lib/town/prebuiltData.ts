@@ -82,7 +82,7 @@ export function objectPath(root:T.Object3D,o:T.Object3D):string[]{const path:str
  return path.reverse();}
 export function findByPath(root:T.Object3D,path:readonly string[]):T.Object3D|null{let c:T.Object3D|null=root;
  for(const step of path){const i=step.lastIndexOf('#'),name=step.slice(0,i),rank=+step.slice(i+1);let n=0,next:T.Object3D|null=null;
-  for(const s of c!.children)if(s.name===name){if(n===rank){next=s;break;}n++;}if(!next)return null;c=next;}
+  {const kids:T.Object3D[]=(c as T.Object3D).children;for(const s of kids)if(s.name===name){if(n===rank){next=s;break;}n++;}}if(!next)return null;c=next;}
  return c;}
 function refIndex(scene:T.Object3D){const byAttr=new Map<unknown,T.Object3D>();scene.traverse(o=>{const g=(o as T.Mesh).geometry;const p=g&&g.getAttribute?.('position');if(p&&!byAttr.has(p))byAttr.set(p,o);});return byAttr;}
 function refOf(o:T.Object3D,ctx:SerializeCtx):RefV1{return o.name.startsWith(CHUNK_PREFIX)?{c:ctx.chunkKey(o as T.Mesh)}:{o:objectPath(ctx.scene,o)};}
