@@ -108,7 +108,23 @@ ok('a connection that already says device: no island request at all (connSaysDev
  const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
  const f=c=>new Function('navigator',fnTxt+';return connSaysDevice();')({connection:c});
  assert.equal(f(undefined),null);assert.equal(f({downlink:1.45}),'downlink 1.45');assert.equal(f({downlink:7.7}),null);assert.equal(f({saveData:true,downlink:10}),'savedata');assert.equal(f({effectiveType:'3g',downlink:10}),'ect-3g');
- assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
+ assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(!!memoryWhyNow\(\)\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(!!memoryWhyNow\(\)\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
+});
+ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early skip and both choosers take it',()=>{
+ const S=load('lib/town/prebuiltSignals.ts'),W=o=>S.memoryWhy({family:'desktop',crash:0,died:false,search:'',...o});
+ assert.equal(W({}),null);assert.equal(W({family:'iphone_61'}),'ios');assert.equal(W({family:'ipad_large'}),'ios');assert.equal(W({family:'android_phone',deviceMemory:4}),'mem4');
+ assert.equal(W({family:'android_phone',deviceMemory:8}),null);assert.equal(W({crash:1}),'crash');assert.equal(W({died:true}),'died');
+ assert.equal(W({family:'iphone_61',search:'?prebuilt=1&pb_choose=speed'}),null,'&pb_choose=speed = the old speed-only rule');
+ const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
+ const f=(c,mem)=>new Function('navigator',fnTxt+';return connSaysDevice('+mem+');')({connection:c});
+ assert.equal(f({effectiveType:'3g',downlink:1},true),null,'memory: 3g asks the manifest');assert.equal(f({downlink:1.45},true),null);assert.equal(f({effectiveType:'2g'},true),'ect-2g');assert.equal(f({saveData:true},true),'savedata');
+ assert.equal(f({effectiveType:'3g'},false),'ect-3g','others unchanged');
+ const pi=src('lib/town/prebuiltIsland.ts'),pre=src('components/root/islandPreload.ts');
+ assert.match(pi,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\)\}\)/);
+ assert.match(pi,/beacon\(\('pb:choose device '\+\(c\.reason\.startsWith\('very-slow'\)\?'':'slow '\)\+c\.reason\)/);assert.match(pi,/notePackProgress\(progress\)/);
+ assert.match(pre,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\)\}\)/);
+ // the fill: bytes keep the water moving on the pre-built path only (null = the live fill)
+ assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
 ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{sha1\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
 console.log(`prebuilt-path: ${n} passed`);

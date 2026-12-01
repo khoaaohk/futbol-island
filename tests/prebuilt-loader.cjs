@@ -115,6 +115,17 @@ assert.ok(mS.packs.length>=4,'several packs');
  assert.equal(C({total:T,cached:0,meter:{bytes:1e5,ms:1000}}).reason,'nodata','too small a sample');
  // sure = taken at once (a warm build behind the title keeps its head start); measured / no data = wait for Play or the prefetch
  assert.equal(C({total:T,cached:0,conn:{effectiveType:'4g',downlink:9}}).sure,true);assert.equal(C({total:T,cached:0,meter:{bytes:1e6,ms:1600}}).sure,false);assert.equal(C({total:T,cached:0}).sure,false);assert.equal(C({total:T,cached:0}).reason,'nodata');
+ // release-2 MEMORY rule (a real iPhone XS on home Wi-Fi: 'eta 8.5s measured 8.0' chose the device build and was killed): a
+ // memory-constrained device takes the packs unless Save-Data / 2g / slow-2g or an ETA over PB_MEMORY_MAX_MS
+ {const M=o=>C({total:T,cached:0,memory:'ios',...o});assert.equal(L.PB_MEMORY_MAX_MS,45000);
+  const xs=M({meter:{bytes:1e6,ms:1000}});assert.equal(xs.packs,true,'the XS readout: 8 Mbps measured = packs');assert.equal(xs.sure,true);assert.match(xs.reason,/^memory ios eta 10\.2s measured 8\.0$/);
+  assert.equal(C({total:T,cached:0,meter:{bytes:1e6,ms:1000}}).packs,false,'everyone else: the speed rule (device)');
+  assert.equal(M({conn:{effectiveType:'3g',downlink:2.5}}).packs,true,'3g (33 s): packs (memory)');assert.equal(M({conn:{effectiveType:'4g',downlink:4.5}}).packs,true,'slow downlink: packs (memory)');
+  assert.equal(M({conn:{saveData:true}}).reason,'savedata');assert.equal(M({conn:{effectiveType:'2g'}}).packs,false);assert.equal(M({conn:{effectiveType:'slow-2g'}}).reason,'ect-slow-2g');
+  const vs=M({meter:{bytes:1e6,ms:6000}});assert.equal(vs.packs,false,'measured 1.3 Mbps: ~61 s > 45 s = device');assert.match(vs.reason,/^very-slow eta /);assert.equal(vs.sure,false,'a measured very-slow keeps sampling');
+  assert.equal(M({conn:{downlink:1.5}}).packs,false,'downlink 1.5: 54 s = very slow');assert.match(M({conn:{downlink:1.5}}).reason,/^very-slow /);
+  assert.deepEqual(M({}),{packs:true,reason:'memory ios',sure:true},'no data: packs at once');assert.equal(M({cached:0.85*T}).reason,'cached');
+  assert.equal(C({total:T,cached:0,memory:null,conn:{effectiveType:'4g',downlink:9}}).packs,false,'memory null = speed rule');}
  const cs=cacheStub(),srv=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});assert.equal(await L.cachedPackBytes(m,cs),0);
  await drain(m,{fetchImpl:srv.fetch,caches:cs});assert.equal(await L.cachedPackBytes(m,cs),m.bytes);
  // a device build chosen for a slow network holds the prefetch (no shared bandwidth); released, it finishes

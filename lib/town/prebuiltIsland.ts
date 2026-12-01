@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice} from './prebuiltSignals';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
@@ -61,7 +61,7 @@ function openPackStream(m:IslandManifest,order?:string[]):PackStream{
  streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
  const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
  const ahead=packsAhead();
- return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;for(const f of progressFns)try{f(progress);}catch{}}});
+ return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;notePackProgress(progress);for(const f of progressFns)try{f(progress);}catch{}}});
 }
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
@@ -92,7 +92,7 @@ function connInfo():ConnInfo|null{try{const c=(navigator as unknown as {connecti
 /** Step 1 (w:begin). */
 export function startPrebuiltManifest(){
  if(!prebuiltOn()||phase!=='idle')return;
- {const early=chooseOn()?connSaysDevice():null;if(early){beacon(('pb:choose device early '+early).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}holdPrefetch();abortPrefetch();return;}}
+ {const early=chooseOn()?connSaysDevice(!!memoryWhyNow()):null;if(early){beacon(('pb:choose device early '+early).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}holdPrefetch();abortPrefetch();return;}}
  phase='loading';
  {const sup=islandSupport();beacon('pb:support '+(sup.ok?'ok':sup.reason)+(typeof caches==='undefined'?' nocache':'')+(typeof isSecureContext!=='undefined'&&!isSecureContext?' insecure':''));}
  void (async()=>{
@@ -104,11 +104,11 @@ export function startPrebuiltManifest(){
    // build behind the title (its head start matters: measured Fast 4G, waiting for Play cost the device build 3.6 s). An answer that
    // rests on the title prefetch's measured throughput (Safari: no API) or on no data waits, idle, while that prefetch runs and Play
    // is not tapped (at most CHOOSE_WAIT_MS). No title (a resume): at once.
-   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await cachedPackBytes(m);return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter()});};
+   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await cachedPackBytes(m);return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter(),memory:memoryWhyNow()});};
     let c=await decide();
     while(!c.sure&&(phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS){await new Promise(r=>setTimeout(r,500));c=await decide();}
     if((phase as Phase)!=='loading')return;
-    if(!c.packs){beacon(('pb:choose device slow '+c.reason).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}
+    if(!c.packs){beacon(('pb:choose device '+(c.reason.startsWith('very-slow')?'':'slow ')+c.reason).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}
      // the prefetch (running or not) waits until the device build is done (prebuiltDone + BG_PREFETCH_DELAY_MS): no shared bandwidth
      holdPrefetch();abortPrefetch();/* release-2: the request in flight too, at once (FIRST-VISIT-BYTES-DEC1 finding A) */
      bgBase=bgPrefetchAllowed(conn)?base:null;if(!bgBase)beacon('pb:bg-prefetch off');return;}
