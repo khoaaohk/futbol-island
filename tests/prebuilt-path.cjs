@@ -97,7 +97,7 @@ ok('first visit (FIRST-VISIT-BYTES-DEC1 finding A): no pack byte before the game
  assert.match(gl,/export function onGameModuleLoaded\(fn:\(\)=>void\)\{if\(loaded\)fn\(\);else loadedFns\.push\(fn\);\}/);assert.doesNotMatch(gl.slice(gl.indexOf('function onGameModuleLoaded'),gl.indexOf('function onGameModuleLoaded')+120),/import\(/);
  assert.match(pi,/holdPrefetch\(\);abortPrefetch\(\);/);assert.match(pi,/whenInteractive\(\(\)=>setTimeout\(/);
  assert.match(ip,/o=\{\.\.\.o,signal:own\.signal,stallMs:o\.stallMs\?\?15000\};/);assert.match(ip,/export function abortPrefetch\(\)\{pfAbort\?\.abort\(\);\}/);
- assert.match(src('components/Town.tsx'),/beacon\('game:interactive'\);noteInteractive\(\);/);
+ assert.match(src('components/Town.tsx'),/calmQ\(\)\.open\(\);noteInteractive\(\);/);
  // the rule itself (pure part of prebuiltIsland is heavy to load: re-evaluate the function text)
  const fn=pi.slice(pi.indexOf('export function bgPrefetchAllowed'),pi.indexOf('return dl>=BG_MIN_MBPS;}')+'return dl>=BG_MIN_MBPS;}'.length).replace('export ','').replace(/:ConnInfo\|null/,'').replace(/:\{bytes:number;ms:number\}=prefetchMeter\(\)/,'').replace('):boolean{','){');
  const f=new Function('BG_MIN_MBPS',fn+';return bgPrefetchAllowed;')(6),M0={bytes:0,ms:0};

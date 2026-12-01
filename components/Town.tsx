@@ -547,7 +547,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const [district,setDistrict]=useState<District>('coast'),[sceneReady,setSceneReady]=useState(false),[failed,setFailed]=useState(false),[glLost,setGlLost]=useState(false);
   const [minimumLoadElapsed,setMinimumLoadElapsed]=useState(returningFromArcade);
   const loadingComplete=sceneReady&&minimumLoadElapsed;
-  useEffect(()=>{if(loadingComplete){beacon('game:interactive');noteInteractive();markInteractive();startAlivePlus();calmQ().open();}},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
+  useEffect(()=>{if(loadingComplete){beacon('game:interactive');markInteractive();startAlivePlus();calmQ().open();noteInteractive();}},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
   // mem_calm (lib/calmQueue.ts): optional systems started after mount are admitted one at a time after a quiet window from
   // game:interactive (phones / tablets); `&mem_calm=0` = their own timers. calmBefore: the geometry-freeing pass before each job.
   const calmRef=useRef<CalmQueue|null>(null),calmBefore=useRef<((name:string)=>void)|null>(null);
