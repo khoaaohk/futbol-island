@@ -168,7 +168,7 @@ function gate(w:Warm):Promise<void>{
   // fl_fast (lib/fastload.ts): a desktop with the memory: no idle waits; run() yields only every FAST_SLICE_MS (a 0 ms timer here)
   if(flFast()&&!(w.title&&w.mode==='idle'&&titleBusy())){cancel=whenVisible(()=>{const t=setTimeout(go,0);cancel=()=>clearTimeout(t);});return;}
   if(w.title&&w.mode==='idle'&&titleBusy()){const t=setTimeout(()=>{cancel();w.wake=null;resolve(gate(w));},TITLE_BUSY_WAIT_MS);cancel=()=>clearTimeout(t);return;}
-  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,w.title&&!('requestIdleCallback' in window)?TITLE_GAP_MS:2000);});
+  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,!('requestIdleCallback' in window)?TITLE_GAP_MS:2000)/* fastload-2: every idle warm is paced now (Start / Welcome back too), so Safari's gap is the short one for all */;});
  });
 }
 async function run(w:Warm):Promise<void>{
@@ -215,7 +215,7 @@ if(typeof window!=='undefined')(window as Window&{__fiWarmInfo?:()=>unknown}).__
 // Same release rules as every warm: UNUSED_MS, pagehide; a page restored from the back-forward cache re-warms. `&fl_title=0` = off.
 export const TITLE_INPUT_MS=200,TITLE_BUSY_WAIT_MS=120;
 /** Safari has no requestIdleCallback: a title-warm slice waits this long (a timer) instead of whenIdle's 250 ms fallback. */
-export const TITLE_GAP_MS=60;
+export const TITLE_GAP_MS=16;/* fastload-2: was 60 ms; the slices are now ~PACE_MS (30 ms) long instead of up to 460 ms, so a 60 ms gap would triple the warm's wall time; 16 ms still leaves every input / frame a turn between slices */
 let titleWanted=false,titleReleased=false,lastInput=-1e9,inputBound=false;
 function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS;}catch{return false;}}
 function armTitleWarm(){

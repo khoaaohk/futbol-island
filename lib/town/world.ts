@@ -686,7 +686,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){planter(x,z);bench(x+3,z);}
   districtSign('CLUB GROUNDS',316,-192);
 
-  shift(clubStart,-140,125);if(paceDue())yield;
+  shift(clubStart,-140,125);
   buildKitShopExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials,nightSigns});comicWallsOf('KIT SHOP');
   // Garden Café's east patio: a clear central aisle connects four outdoor tables.
   box(20,.035,14,'#d2bc94',217,-.035,-45);
