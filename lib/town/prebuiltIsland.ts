@@ -1,13 +1,13 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {beacon} from '../loadBeacon';
-import {resolveIslandBase,loadManifest,streamPacks,gunzipExact,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {islandSupport,resolveIslandBase,loadManifest,streamPacks,gunzipExact,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
 import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop} from '../graphics/fishingBackdrop';
-import {freeUploadedNow} from '../graphics/geometryCopies';
+import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr} from '../graphics/geometryCopies';
 
 /**
  * Pre-built island, STREAMED (Nov 30 2026, integration lane 2; `?prebuilt=1`, comic only, default off; PREBUILT-ISLAND-PLAN.md §4, §5).
@@ -43,7 +43,7 @@ export function setPrebuiltRenderer(r:T.WebGLRenderer|null){renderer=r;}
 export function onPrebuiltProgress(fn:(f:number)=>void):()=>void{progressFns.add(fn);fn(progress);return()=>progressFns.delete(fn);}
 export const prebuiltProgress=()=>progress;
 
-function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;beacon('pb:fallback '+reason);try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
+function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;let msg='';try{msg=e instanceof Error?(e.message||e.name):e?String(e):'';}catch{}beacon(('pb:fallback '+reason+(msg?' '+msg:'')).slice(0,72));try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
  try{void iter?.return?.(undefined);}catch{}iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
 /** Turns prebuilt off (a fallback decided elsewhere, e.g. Town took the warm island before the packs were in). */
 export function prebuiltFail(reason:string){fail(reason);}
@@ -55,6 +55,7 @@ async function gzJson<V>(base:string,entry:{file:string;raw:number}):Promise<V>{
 /** Step 1 (w:begin). */
 export function startPrebuiltManifest(){
  if(!prebuiltOn()||phase!=='idle')return;phase='loading';
+ {const sup=islandSupport();beacon('pb:support '+(sup.ok?'ok':sup.reason)+(typeof caches==='undefined'?' nocache':'')+(typeof isSecureContext!=='undefined'&&!isSecureContext?' insecure':''));}
  void (async()=>{
   try{
    const base=await resolveIslandBase('comic');const m=await loadManifest(base);beacon('pb:manifest');
@@ -65,7 +66,7 @@ export function startPrebuiltManifest(){
    const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
-   stream=streamPacks(m,{maxAlive:3,onProgress:(l,t)=>{progress=t?l/t:1;for(const f of progressFns)try{f(progress);}catch{}}});
+   stream=streamPacks(m,{maxAlive:3,timeoutMs:180000,retries:4,backoffMs:1500,/* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l,t)=>{progress=t?l/t:1;for(const f of progressFns)try{f(progress);}catch{}}});
    iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
    phase='ready';
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}
@@ -144,9 +145,15 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
      if(c.count!==(s.meta as unknown as {count?:number}).count&&(s.meta as unknown as {count?:number}).count!==undefined)throw new PrebuiltFallback('count '+c.key);
      const g=chunkToGeometry(c),old=s.mesh.geometry;s.mesh.geometry=g;applyChunkMeta(s.mesh,s.meta);old.dispose();
      if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
-     if(s.keepCpu||s.neon)g.userData.keepCpu=true;// prop reactions / gashapon swap / the arcade neon rewrite read these arrays
+     // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
+     // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
+     if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos)keepCpuAttr(pos as T.BufferAttribute);}
      s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp.addChunk(s.mesh);s.filled=true;meshes.push(s.mesh);n++;}
     if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
+    // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
+    // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
+    if(!keepCpu)for(const m of meshes){const g=m.geometry;for(const a of [...Object.values(g.attributes),g.index] as (T.BufferAttribute|null)[]){if(!a||isFreed(a))continue;const arr=a.array as T.TypedArray|undefined;
+     if(a&&arr&&arr.length&&arr.buffer.byteLength>arr.byteLength)(a as {array:T.TypedArray}).array=arr.slice();}}
     stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
     await tick();r=await iter.next();}
    if(n!==slots.length)throw new PrebuiltFallback(`chunks ${n}/${slots.length}`);

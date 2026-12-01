@@ -25,7 +25,7 @@ ok('never throws when storage throws or is missing',()=>{B.beaconResetForTest();
  assert.doesNotThrow(()=>{B.beacon('play',0,bad);B.beacon('w:begin',1,bad);B.beacon('play',2,null);});
  assert.equal(B.readBeacon(bad),null);assert.equal(B.readBeacon(null),null);assert.equal(B.readBeacon({getItem:()=>'{bad json',setItem(){}}),null);});
 ok('text: build, count and the last 24 steps in two columns (newest at the bottom right)',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s,'bX');for(let i=1;i<40;i++)B.beacon('s'+i,i*100,s,'bX');
- const t=B.beaconText(B.readBeacon(s)).split('\n');assert.match(t[0],/bX .* 40 steps/);assert.equal(t.length,13);assert.match(t.at(-1),/2\.70s s27 +\| +3\.90s s39$/);assert.match(t[1],/1\.60s s16 +\| +2\.80s s28$/);
+ const t=B.beaconText(B.readBeacon(s)).split('\n');assert.match(t[0],/bX .* 40 steps/);assert.equal(t.length,20);/* + the first 6 steps pinned + a gap line (pb: lines are pinned too) */assert.match(t[1],/0\.00s play$/);assert.equal(t[7].trim(),'⋯');assert.match(t.at(-1),/2\.70s s27 +\| +3\.90s s39$/);assert.match(t[8],/1\.60s s16 +\| +2\.80s s28$/);
  B.beaconResetForTest();const s2=mem();B.beacon('play',0,s2,'bY');for(let i=1;i<5;i++)B.beacon('q'+i,i*100,s2,'bY');const t2=B.beaconText(B.readBeacon(s2)).split('\n');assert.equal(t2.length,4);assert.match(t2.at(-1),/0\.40s q4$/);
  assert.equal(B.beaconText(null),'load beacon: none');});
 ok('load diag labels (lib/graphics/loadDiag.ts)',()=>{const m={exports:{}};new Function('exports','module','require',ts.transpileModule(fs.readFileSync(path.join(base,'lib/graphics/loadDiag.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,x=>x==='../loadBeacon'?B:req(x));const D=m.exports;

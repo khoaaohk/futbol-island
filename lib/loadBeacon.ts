@@ -19,7 +19,7 @@ export function beaconResetForTest(){rec=null;done=false;aliveSet=false;}
 /** Records `step` (≤ 32 chars) at the start of a load stage. */
 export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUILD){
  try{
-  if(done)return;const name=String(step).slice(0,BEACON_NAME_MAX);
+  if(done)return;const name=String(step).slice(0,String(step).startsWith('pb:')?72:BEACON_NAME_MAX);// pb: lines carry a reason + a trimmed error
   if(!rec){if(!BEACON_STARTS.includes(name))return;rec={b:build,t0:now,n:0,steps:[]};}rec.n++;
   rec.steps.push([name,Math.max(0,Math.round(now-rec.t0))]);
   if(rec.steps.length>BEACON_CAP)rec.steps.splice(BEACON_HEAD,rec.steps.length-BEACON_CAP);// keep the start and the latest tail
@@ -36,8 +36,11 @@ export function readBeacon(s:Store|null=local()):BeaconRecord|null{
  *  newer right; the last line of the right column is the last step). */
 export function beaconText(r:BeaconRecord|null):string{
  if(!r)return 'load beacon: none';
- const last=r.steps.slice(-BEACON_SHOW).map(([n,ms])=>`${(ms/1000).toFixed(2).padStart(6)}s ${n}`);
+ const fmt=([n,ms]:[string,number])=>`${(ms/1000).toFixed(2).padStart(6)}s ${n}`;
+ // pinned (Nov 30, prebuilt phone tests): the record's first 6 lines and EVERY pb: line, so one photo shows why a phone fell back
+ const tail=r.steps.slice(-BEACON_SHOW),inTail=new Set(tail),pinned=r.steps.filter((s,i)=>!inTail.has(s)&&(i<6||s[0].startsWith('pb:')));
+ const last=tail.map(fmt);
  const half=Math.ceil(last.length/2),left=last.slice(0,last.length-half),right=last.slice(last.length-half),wl=Math.max(0,...left.map(l=>l.length));
  const rows=right.map((rt,i)=>left[i-(right.length-left.length)]!==undefined?`${left[i-(right.length-left.length)].padEnd(wl)} | ${rt}`:`${''.padEnd(wl)} | ${rt}`);
- return [`load beacon ${r.b||'(no build id)'} · ${new Date(r.t0).toISOString().slice(5,19)} · ${r.n??r.steps.length} steps`,...rows].join('\n');
+ return [`load beacon ${r.b||'(no build id)'} · ${new Date(r.t0).toISOString().slice(5,19)} · ${r.n??r.steps.length} steps`,...pinned.map(fmt),...(pinned.length?['  ⋯']:[]),...rows].join('\n');
 }

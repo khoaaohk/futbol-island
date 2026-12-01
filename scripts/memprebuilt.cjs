@@ -51,7 +51,7 @@ const HOOK=()=>{
   userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'});
  await ctx.addInitScript(HOOK);
  if(WHO==='returning')await ctx.addInitScript(()=>{try{localStorage.setItem('fi2-save-code-v1','happy-blue-tiger-427');localStorage.setItem('fi2-welcome-v1','completed');localStorage.setItem('fi2-last-visit-day-v1','2026-11-29');}catch{}});
- const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message.slice(0,140)));let crashed=false;page.on('crash',()=>{crashed=true;});
+ const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message.slice(0,140)));const cons={nan:0,gl:0,pbWarn:[],other:0};page.on('console',m=>{const t=m.text();if(/NaN position/.test(t))cons.nan++;else if(/GL_INVALID|WebGL: INVALID|glDraw/.test(t))cons.gl++;else if(/\[prebuilt\]/.test(t)){if(cons.pbWarn.length<4)cons.pbWarn.push(t.slice(0,160));}else if(m.type()==='error')cons.other++;});let crashed=false;page.on('crash',()=>{crashed=true;});
  const pids=async()=>{const r=await bcdp.send('SystemInfo.getProcessInfo').catch(()=>({processInfo:[]}));const out={renderer:[],gpu:[]};for(const p of r.processInfo){if(p.type==='renderer')out.renderer.push(p.id);else if(/gpu/i.test(p.type))out.gpu.push(p.id);}return out;};
  const fpA=pid=>new Promise(res=>exec(`footprint -p ${pid} 2>/dev/null | grep -E "phys_footprint:"`,(e,s)=>{const m=/phys_footprint:\s+([\d.]+)\s+(KB|MB|GB|B)/.exec(String(s||''));res(m?+m[1]*({B:1,KB:1024,MB:1048576,GB:1073741824}[m[2]]):0);}));
  const os=[];let T0=0,osOn=true,P={renderer:[],gpu:[]};
@@ -71,6 +71,7 @@ const HOOK=()=>{
   while(performance.now()-t1<240000&&!crashed){if(!tI){if(await page.locator('[data-job-wallet]').count())tI=Math.round(performance.now()-T0);else{const p2=await vis('[data-title-card] [data-landing-play]');if(p2&&(performance.now()-T0)>3000)await p2.tap().catch(()=>{});}}
    if(tI&&performance.now()-T0>tI+AFTER)break;await page.waitForTimeout(250);}
   const heap=await page.evaluate(()=>({used:Math.round(performance.memory.usedJSHeapSize/1048576),ta:Math.round(window.__mu.ta.bytes/1048576),taN:window.__mu.ta.n})).catch(()=>null);
+  const pbStatus=await page.evaluate(()=>{const s=window.__fi2&&window.__fi2.prebuilt;return s?{...s}:null;}).catch(()=>null);
   osOn=false;await osLoop;
   // mem_calm (Nov 30): SHOT=<prefix> saves the spawn view at the end and a town view 4 s after a teleport; geofree trap stats.
   const geo=await page.evaluate(()=>{const g=window.__fi2&&window.__fi2.geoFree;return g?{reads:g.reads,readers:(g.readers||[]).slice(0,6).map(r=>r.where.slice(0,160)),freedMB:Math.round(g.freedBytes/1048576),uploads:g.uploads}:null;}).catch(()=>null);
@@ -79,7 +80,7 @@ const HOOK=()=>{
    const out={},seen=new Set(),add=(k,b)=>{out[k]=(out[k]||0)+b;};const hid=o=>{for(let x=o;x;x=x.parent)if(!x.visible)return true;return false;};
    const keepAnc=o=>{for(let x=o;x;x=x.parent)if(x.userData&&x.userData.keepCpu)return true;return false;};
    root.traverse(o=>{const g=o.geometry;if(!g||!g.isBufferGeometry)return;const items=[...Object.entries(g.attributes),['index',g.index]];
-    for(const [k,a] of items){if(!a||seen.has(a))continue;seen.add(a);const arr=a.isInterleavedBufferAttribute?a.data.array:a.array;if(!arr||!arr.byteLength||seen.has(arr))continue;seen.add(arr);const b=arr.byteLength;
+    for(const [k,a] of items){if(!a||seen.has(a))continue;seen.add(a);const arr=a.isInterleavedBufferAttribute?a.data.array:a.array;if(!arr||!arr.byteLength||seen.has(arr))continue;seen.add(arr);const b=arr.byteLength;if(arr.buffer.byteLength>b*1.5&&!seen.has(arr.buffer)){seen.add(arr.buffer);add('_viewBuffers',arr.buffer.byteLength);add('_viewBuffersN',1048576/10);}if(o.name&&o.name.startsWith('island-chunk-'))add('_chunks',b);
      const why=o.isSkinnedMesh?'skinned':keepAnc(o)||g.userData.keepCpu?'keepCpu':a.isInstancedBufferAttribute?'instanced':a.isInterleavedBufferAttribute?'interleaved':a.usage!==35044?'dynamic':a.version!==0?'changed':b<4096?'small':Object.keys(g.morphAttributes).length?'morph':hid(o)?'hidden(not uploaded?)':Object.prototype.hasOwnProperty.call(a,'onUploadCallback')?'ownUploadCb':'eligible-visible';
      add(why,b);if(why.startsWith('hidden')||why==='eligible-visible'){let top=o;for(let x=o;x&&x.parent;x=x.parent){if(!x.visible)top=x;}const nm=(why[0]==='h'?'H ':'V ')+(top.name||top.type).slice(0,40);out['@'+nm]=(out['@'+nm]||0)+b;}}});
    for(const k in out)out[k]=Math.round(out[k]/1048576*10)/10;for(const k in out)if(k[0]==='@'&&out[k]<1.5)delete out[k];return out;}).catch(e=>String(e)):null;
@@ -101,7 +102,7 @@ const HOOK=()=>{
    first120:first.map(b=>`${b.t}:${MB(tot(b))}${b.links?'/p'+b.links:''}`).join(' '),
    linksMaxBucket:Math.max(0,...r.all.map(b=>b.links)),linksTotal:r.all.reduce((a,b)=>a+b.links,0),
    longest:r.long.sort((a,b)=>b[1]-a[1]).slice(0,4).map(([s,d])=>`${d}ms@${s}`).join(' '),
-   peak:{rend:pk('rend'),gpu:pk('gpu'),sum:Math.round(Math.max(...og.map(o=>o.rend+o.gpu)))},peakAll:{rend:Math.max(...os.map(o=>o.rend)),gpu:Math.max(...os.map(o=>o.gpu)),sum:Math.round(Math.max(...os.map(o=>o.rend+o.gpu)))},heapAtInteractiveMB:heap&&heap.used,typedArraysAllocatedMB:heap&&heap.ta,typedArraysN:heap&&heap.taN,geo,title:{rend:title.length?title[title.length-1].rend:0,gpu:title.length?title[title.length-1].gpu:0},errors:errors.slice(0,3)};
+   peak:{rend:pk('rend'),gpu:pk('gpu'),sum:Math.round(Math.max(...og.map(o=>o.rend+o.gpu)))},peakAll:{rend:Math.max(...os.map(o=>o.rend)),gpu:Math.max(...os.map(o=>o.gpu)),sum:Math.round(Math.max(...os.map(o=>o.rend+o.gpu)))},heapAtInteractiveMB:heap&&heap.used,typedArraysAllocatedMB:heap&&heap.ta,typedArraysN:heap&&heap.taN,geo,title:{rend:title.length?title[title.length-1].rend:0,gpu:title.length?title[title.length-1].gpu:0},errors:errors.slice(0,3),console:cons,prebuilt:pbStatus,packs:(()=>{const ps=(r.beacon||[]).filter(b=>/ pb:pack /.test(b));let gz=0,alive=0;for(const b of ps){const g=/gz([\d.]+)/.exec(b),a=/alive(\d+)/.exec(b);if(g)gz+=+g[1];if(a)alive=Math.max(alive,+a[1]);}return {n:ps.length,gzMB:Math.round(gz*10)/10,maxAliveAtRelease:alive,ready:(r.beacon||[]).filter(b=>/pb:(ready|fallback|keys)/.test(b))};})()};
   require('fs').writeFileSync(`/tmp/memprebuilt-${LABEL}.json`,JSON.stringify({sum,all:r.all,os},null,0));
   console.log(JSON.stringify(sum,null,1));
  }finally{osOn=false;await Promise.race([browser.close(),new Promise(r=>setTimeout(r,8000))]);}
