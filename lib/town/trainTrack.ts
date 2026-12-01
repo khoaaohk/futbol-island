@@ -57,9 +57,40 @@ export const leftNormal=(tx:number,tz:number)=>({x:tz,z:-tx});
 const CELL=16;const grid=new Map<number,number[]>();
 const key=(cx:number,cz:number)=>cx*100003+cz;
 for(let i=0;i<TRACK.n;i++){const cx=Math.floor(TRACK.x[i]/CELL),cz=Math.floor(TRACK.z[i]/CELL),k=key(cx,cz);const l=grid.get(k);if(l)l.push(i);else grid.set(k,[i]);}
+// prebuilt-5: each row's segment (to the next row) and the longest one (a cell's rows reach that far past its box)
+const SEG_DX=new Float64Array(TRACK.n),SEG_DZ=new Float64Array(TRACK.n),SEG_L2=new Float64Array(TRACK.n);let NEAR_PAD=0;
+for(let i=0;i<TRACK.n;i++){const k=(i+1)%TRACK.n,dx=TRACK.x[k]-TRACK.x[i],dz=TRACK.z[k]-TRACK.z[i];SEG_DX[i]=dx;SEG_DZ[i]=dz;SEG_L2[i]=dx*dx+dz*dz||1e-9;NEAR_PAD=Math.max(NEAR_PAD,Math.hypot(dx,dz));}
+NEAR_PAD+=1e-3;
+const NEAR_FAST=(()=>{try{return !(typeof window!=='undefined'&&window.location&&typeof window.location.search==='string'&&new URLSearchParams(window.location.search).get('pb_nearfast')==='0');}catch{return true;}})();
 export type TrackHit={s:number;d:number;side:number;i:number};
 /** Nearest point on the track within ~`reach` m (≤ 32): s, distance and side (+1 left of travel, -1 right); null when farther. */
 export function trackNearest(x:number,z:number,reach=16,from=0,to=TRACK.length):TrackHit|null{
+ if(!NEAR_FAST)return trackNearestRef(x,z,reach,from,to);
+ // the last two queries (a terrain vertex asks the same point several times: cut, cut distance, drawn ground); hits are read-only
+ if(x===M0[0]&&z===M0[1]&&reach===M0[2]&&from===M0[3]&&to===M0[4])return R0;
+ if(x===M1[0]&&z===M1[1]&&reach===M1[2]&&from===M1[3]&&to===M1[4])return R1;
+ const hit=nearestPruned(x,z,reach,from,to);M1[0]=M0[0];M1[1]=M0[1];M1[2]=M0[2];M1[3]=M0[3];M1[4]=M0[4];R1=R0;
+ M0[0]=x;M0[1]=z;M0[2]=reach;M0[3]=from;M0[4]=to;R0=hit;return hit;
+}
+const M0=new Float64Array(5).fill(NaN),M1=new Float64Array(5).fill(NaN);let R0:TrackHit|null=null,R1:TrackHit|null=null;
+function nearestPruned(x:number,z:number,reach:number,from:number,to:number):TrackHit|null{
+ // prebuilt-5 (Dec 1 2026): the same search in the same order (cells, then rows: ties keep the first hit), with each row's segment
+ // precomputed and every cell skipped whose padded box is farther than the best hit so far (or the reach): bit-identical
+ // (tests/track-nearest.cjs), ~5x faster. `&pb_nearfast=0` = the reference loop below.
+ const r=Math.ceil(Math.min(reach,32)/CELL),cx=Math.floor(x/CELL),cz=Math.floor(z/CELL),lo=from-TRACK_DS;let bd=Infinity,bi=-1,bt=0,bc=0;
+ for(let a=-r;a<=r;a++){const gx=cx+a,ex=Math.max(0,gx*CELL-NEAR_PAD-x,x-(gx+1)*CELL-NEAR_PAD);
+  for(let b=-r;b<=r;b++){const gz=cz+b,ez=Math.max(0,gz*CELL-NEAR_PAD-z,z-(gz+1)*CELL-NEAR_PAD);
+   if(Math.sqrt(ex*ex+ez*ez)-1e-6>(bi<0?reach:bd))continue;
+   const l=grid.get(key(gx,gz));if(!l)continue;
+   for(let q=0;q<l.length;q++){const i=l[q],s0=i*TRACK_DS;if(s0<lo||s0>to)continue;const ax=TRACK.x[i],az=TRACK.z[i],dx=SEG_DX[i],dz=SEG_DZ[i],l2=SEG_L2[i];
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l2)),px=ax+dx*t,pz=az+dz*t,ux=x-px,uz=z-pz;
+    // Math.hypot is slow: a plain square root first, and hypot (the value compared and returned) only where it can win
+    if(Math.sqrt(ux*ux+uz*uz)>(bi<0?reach:bd)*(1+1e-9)+1e-12)continue;const d=Math.hypot(ux,uz);
+    if(d<=reach&&(bi<0||d<bd)){bd=d;bi=i;bt=t;bc=dx*(z-az)-dz*(x-ax);}}}}
+ return bi<0?null:{s:bi*TRACK_DS+bt*TRACK_DS,d:bd,side:bc<0?1:-1,i:bi};
+}
+/** The reference search (before prebuilt-5); tests/track-nearest.cjs compares the two. */
+export function trackNearestRef(x:number,z:number,reach=16,from=0,to=TRACK.length):TrackHit|null{
  const r=Math.ceil(Math.min(reach,32)/CELL),cx=Math.floor(x/CELL),cz=Math.floor(z/CELL);let best:TrackHit|null=null;
  for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const l=grid.get(key(cx+a,cz+b));if(!l)continue;
   for(const i of l){const s0=i*TRACK_DS;if(s0<from-TRACK_DS||s0>to)continue;const k=(i+1)%TRACK.n,ax=TRACK.x[i],az=TRACK.z[i],dx=TRACK.x[k]-ax,dz=TRACK.z[k]-az,l2=dx*dx+dz*dz||1e-9;
