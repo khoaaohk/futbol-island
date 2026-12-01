@@ -27,7 +27,8 @@
  padding:0 calc(var(--phone-gutter) + env(safe-area-inset-right,0px)) 0 calc(var(--phone-gutter) + env(safe-area-inset-left,0px));background:var(--sea)}
 /* The riso grain over the whole print, under the type and buttons (as on the loading screen). */
 .screen::after{content:'';position:absolute;inset:0;z-index:1;background:url('/stories/films/assets/entry-grain.png');opacity:.38;pointer-events:none}
-@media(min-width:900px){.screen{--isle-h:min(40svh,calc(60vw / 1.415));--isle-top:calc(max(19svh,160px) - var(--art-lift));--cast-w:calc(var(--isle-w) * 1.05);--cast-top:calc(var(--isle-top) + var(--isle-h) * .72)}}
+/* Dec 1 2026 (owner: remove the kids): the island is a little larger and 2svh lower on wide screens, so the space the two kids stood in is not an empty pink field (spacing only; the buttons do not move). */
+@media(min-width:900px){.screen{--isle-h:min(50svh,calc(70vw / 1.415));--isle-top:calc(max(19svh,160px) - var(--art-lift) + 2svh);--cast-w:calc(var(--isle-w) * 1.05);--cast-top:calc(var(--isle-top) + var(--isle-h) * .72)}}
 /* Shorter phones (≤ 760px tall, e.g. an iPhone with the browser bars showing): a slightly smaller island and the cast lifted, so
    the characters' feet and shadows sit clear above Start (user, Oct 9 2026). */
 @media(max-width:899px) and (max-height:760px){.screen{--isle-top:calc(max(22svh,calc(env(safe-area-inset-top,0px) + 150px)) - var(--art-lift));--isle-h:min(33svh,calc(106vw / 1.415));--cast-top:calc(var(--isle-top) + var(--isle-h) * .62)}}
@@ -56,46 +57,6 @@
 .isleBox{left:50%;top:var(--isle-top);width:var(--isle-w);height:var(--isle-h);margin-left:calc(var(--isle-w) / -2)}
 .isleIn{position:absolute;inset:0;transform-origin:50% 80%}
 .glints svg{overflow:visible}
-.castBox{left:50%;top:var(--cast-top);width:var(--cast-w);aspect-ratio:1200/640;margin-left:calc(var(--cast-w) / -2)}
-.castMember{position:absolute;bottom:0;transform-origin:50% 100%}
-.castMember img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
-.castLife{display:block;transform-origin:50% 100%}
-/* The trick cast on the shared px-per-metre scale (trick-boy ≈24 %, trick-girl ≈25.5 % of the box), feet on one ground line. */
-.boy{left:14%;bottom:4%}
-.girl{right:13%;bottom:4%}
-/* Oct 24 2026 (user: "for wider screens the loading button is covering the characters ... move the two characters to the side of
-   the buttons, left and right"). Wide-and-short screens (a foldable held open, a small landscape tablet, a short laptop window) have
-   no room for the cast between the island and the button stack, so the cast steps out to either side of the stack: the boy left of
-   it, the girl right of it, feet on one ground line level with the bottom of the stack (just above the grown-up links). Sized from
-   the height (boy ≈ 30svh tall) and capped by the free width beside the 380px card column. Positions only depend on the viewport,
-   never on the buttons, so Loading → Play (same pill) never moves them. The rule fires only when the centred layout cannot fit
-   (worked out from the --isle/--cast maths above: ≥ 900px wide the feet reach the 3-button stack below ~764px tall, 700–899px wide
-   below ~818px), so portrait phones and normal desktops (1280×800, 1440×900) keep the centred layout exactly. ≤ 560px tall the
-   cast is hidden anyway (sideways-phone card). */
-@media(min-width:700px) and (max-width:899px) and (min-aspect-ratio:1/1) and (max-height:820px),(min-width:900px) and (min-aspect-ratio:1/1) and (max-height:780px){
- .screen{--side-gap:clamp(12px,2vw,32px);--cast-w:min(71svh,calc((50vw - 208px - var(--side-gap)) / .263))}
- .castBox{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 56px)}
- .boy{left:auto;right:calc(50% + 190px + var(--side-gap));bottom:0}
- .girl{right:auto;left:calc(50% + 190px + var(--side-gap));bottom:0}
-}
-/* Trick loops as CSS sprites (when cast.json has a strip): a grid sheet (--cols × --rows cells) behind an overflow-hidden box the size
-   of one cell. Two steps() transforms: the picture moves down one row per --dur/--rows, the img moves across one column per
-   --dur/(--rows × --cols), so every frame shows exactly one whole cell (a one-row strip is --rows 1). The still sits under it until
-   the sheet has decoded and stays for reduced motion. Compositor-only; paused when calm / hidden. */
-.castStill{visibility:visible}
-.spriteBox{position:absolute;left:0;right:0;bottom:0;overflow:hidden;display:block}
-.sprite{position:absolute;left:0;top:0;display:block}
-.sprite img{display:block;width:100%;height:100%}
-@media(prefers-reduced-motion:no-preference){
- .castMember:has(.spriteBox[data-ready]) .castStill{visibility:hidden}
- .spriteBox:not([data-ready]){visibility:hidden}
- .spriteBox[data-ready] .sprite{animation:spriteRows var(--dur) steps(var(--rows)) infinite}
- .spriteBox[data-ready] .sprite img{animation:spriteRun calc(var(--dur) / var(--rows)) steps(var(--cols)) infinite}
-}
-@media(prefers-reduced-motion:reduce){.spriteBox{display:none}}
-.spriteBox{flex:none}
-@keyframes spriteRun{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-@keyframes spriteRows{from{transform:translateY(0)}to{transform:translateY(-100%)}}
 .props{left:50%;top:var(--cast-top);width:var(--cast-w);aspect-ratio:1200/640;margin-left:calc(var(--cast-w) / -2)}
 .propsIn{position:absolute;inset:0}
 .ballA{position:absolute;left:31%;bottom:4%;width:8%;height:auto}
@@ -228,7 +189,6 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
  .screen [data-enter=hills]{animation:rise .8s .12s cubic-bezier(.2,.9,.3,1) both}
  .screen [data-enter=near]{animation:rise .8s .28s cubic-bezier(.2,.9,.3,1) both}
  .screen [data-enter=island]{animation:islandRise 1s .22s cubic-bezier(.2,1.28,.32,1) both}
- .screen [data-enter=cast]{animation:pop .6s calc(.68s + var(--i) * .12s) cubic-bezier(.2,1.5,.35,1) both}
  .screen [data-enter=props]{animation:pop .55s 1s cubic-bezier(.2,1.5,.35,1) both}
  .screen [data-enter=eyebrow]{animation:fadeUp .5s .05s ease-out both}
  .letter{animation:drop .62s calc(.12s + var(--i) * .045s) cubic-bezier(.2,1.45,.35,1) both}
@@ -249,7 +209,7 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
  .glint{animation:glint 2.6s 1.4s ease-in-out infinite alternate}
  .ballB{animation:float 2s 2s ease-in-out infinite alternate}
  .sun{animation:breathe 4s 1.6s ease-in-out infinite alternate}
- .screen:is([data-calm],[data-hidden]) :is(.palm,.palmB,.flag,.glint,.castLife,.ballA,.ballB,.sun,.sprite,.sprite img){animation-play-state:paused}
+ .screen:is([data-calm],[data-hidden]) :is(.palm,.palmB,.flag,.glint,.ballA,.ballB,.sun){animation-play-state:paused}
 }
 @keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 @keyframes flap{from{transform:skewY(-6deg) scaleX(.94)}to{transform:skewY(5deg) scaleX(1.04)}}
@@ -262,7 +222,7 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
 @media(prefers-reduced-motion:reduce){.page *,.page *::before,.page *::after{animation:none!important;transition:none!important}}
 
 /* Short screens (landscape phones): smaller title and island, no cast. */
-@media(max-height:560px){.screen{--isle-h:min(34svh,calc(60vw / 1.415));--isle-top:max(30svh,120px)}.title{font-size:28px;margin:8px 0 10px}.eyebrow{font-size:9px}.castBox,.props{display:none}}
+@media(max-height:560px){.screen{--isle-h:min(34svh,calc(60vw / 1.415));--isle-top:max(30svh,120px)}.title{font-size:28px;margin:8px 0 10px}.eyebrow{font-size:9px}.props{display:none}}
 
 /* ---- Footer (below the screen): the grown-ups line ---- */
 .footer{padding:26px calc(var(--phone-gutter) + env(safe-area-inset-right,0px)) calc(26px + env(safe-area-inset-bottom,0px)) calc(var(--phone-gutter) + env(safe-area-inset-left,0px));background:var(--btn-green);color:var(--btn-ink-on-dark);text-align:center;font-size:14px;line-height:1.6}
@@ -342,7 +302,7 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
 .screen[data-exit] .grownRow{animation:exitDown .22s cubic-bezier(.5,0,.75,0) both}
 .screen[data-exit] .actions{animation:exitDown .3s .07s cubic-bezier(.5,0,.75,0) both}
 .screen[data-exit] .tilt{animation:exitFade .2s both}
-.screen[data-exit] :is(.palm,.flag,.glint,.castLife,.ballA,.ballB,.sun){animation-play-state:paused}
+.screen[data-exit] :is(.palm,.flag,.glint,.ballA,.ballB,.sun){animation-play-state:paused}
 @keyframes exitDown{from{opacity:1;transform:none}to{opacity:0;transform:translateY(32px)}}
 @keyframes exitFade{from{opacity:1}to{opacity:0}}
 @keyframes trackIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
