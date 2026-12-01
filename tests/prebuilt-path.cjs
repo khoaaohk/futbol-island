@@ -62,8 +62,8 @@ ok('page: a death while loading pre-built = the device build ONCE (and one failu
  store.set('fi2-pb-loading-v1','B0');p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'a mark from another build: fresh try');p.done();
 });
 ok('page (dark build): no env, no param = device path from the start, no mark, no record; ?prebuilt=1 = wanted',()=>{
- const store=new Map();let p=page('',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'dark');assert.equal(p.M.prebuiltPath(),'device');assert.equal(store.size,0);p.done();
- p=page('?prebuilt=1',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});assert.equal(p.M.prebuiltWanted(),true);assert.equal(p.M.prebuiltPath(),'undecided');p.done();
+ const store=new Map();let p=page('',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'}});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'dark');assert.equal(p.M.prebuiltPath(),'device');assert.equal(store.size,0);p.done();
+ p=page('?prebuilt=1',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'}});assert.equal(p.M.prebuiltWanted(),true);assert.equal(p.M.prebuiltPath(),'undecided');p.done();
 });
 ok('page: classic look, ?prebuilt=0 and the kill switch = device path from the start',()=>{
  for(const [q,env,look] of [['?look=classic',{},'comic'],['',{},''],['?prebuilt=0',{},'comic'],['',{NEXT_PUBLIC_PREBUILT_DEFAULT:'0'},'comic']]){
@@ -110,10 +110,14 @@ ok('a connection that already says device: no island request at all (connSaysDev
  assert.equal(f(undefined),null);assert.equal(f({downlink:1.45}),'downlink 1.45');assert.equal(f({downlink:7.7}),null);assert.equal(f({saveData:true,downlink:10}),'savedata');assert.equal(f({effectiveType:'3g',downlink:10}),'ect-3g');
  assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(!!memoryWhyNow\(\)\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(!!memoryWhyNow\(\)\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
 });
-ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped false): pre-built only for a device that just failed on the device build',()=>{
- assert.equal(P.PREBUILT_RESCUE_ON,false,'shipped off');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_RESCUE_ON=false;$/m);
+ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped true): pre-built only for a device that just failed on the device build',()=>{
+ assert.equal(P.PREBUILT_RESCUE_ON,true,'rescue ON since Dec 1 (push 2)');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_RESCUE_ON=true;$/m);
  const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),F2={b:'B1',n:2,r:'died'};
- assert.deepEqual(D({crashed:true}),{on:false,why:'dark'},'rescue off: dark = today, even with a crash mark');
+ assert.deepEqual(D({rescueOn:false,crashed:true}),{on:false,why:'dark'},'rescue off: dark = today, even with a crash mark');
+ assert.deepEqual(D({}),{on:false,why:'dark'},'shipped (constant true): unmarked device = dark');
+ assert.deepEqual(D({crashed:true}),{on:true,why:'rescue'},'shipped: crash-marked device = rescue');
+ assert.deepEqual(D({crashed:true,fail:F2}),{on:false,why:'failed'},'shipped: mark + 2 failures = device');
+ assert.deepEqual(D({crashed:true,search:'?prebuilt=0'}),{on:false,why:'param'},'shipped: ?prebuilt=0');
  assert.deepEqual(D({rescueOn:true}),{on:false,why:'dark'},'rescue on, no mark: dark');
  assert.deepEqual(D({rescueOn:true,crashed:true}),{on:true,why:'rescue'},'rescue on + mark: packs wanted');
  assert.deepEqual(D({rescueOn:true,crashed:true,fail:F2}),{on:false,why:'failed'},'+ fail record: device');
@@ -130,7 +134,14 @@ ok('page (dark build, NEXT_PUBLIC_PREBUILT_RESCUE=1): a crash mark of THIS build
  const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'1'};
  let store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);let p=page('',{store,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'rescue'});p.done();
  store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B0']]);p=page('',{store,env:E});assert.equal(p.M.prebuiltDecision().why,'dark','old build mark: cleared, dark');assert.equal(store.has('fi2-crash-v1'),false);p.done();
- store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);p=page('',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});assert.equal(p.M.prebuiltDecision().why,'dark','rescue off: dark');p.done();
+ store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);p=page('',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'}});assert.equal(p.M.prebuiltDecision().why,'dark','env rescue=0: dark even with a mark');p.done();
+});
+ok('page (SHIPPED state: constant true, no rescue env): unmarked = dark/device; mark of this build = rescue; older mark cleared; ?prebuilt=0 and failure record win',()=>{
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:''};
+ let store=new Map();let p=page('',{store,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'dark'});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltPath(),'device');console.log('unmarked /play store keys:',JSON.stringify([...store.keys()]));p.done();
+ store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);p=page('',{store,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'rescue'});p.done();
+ store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B0']]);p=page('',{store,env:E});assert.equal(p.M.prebuiltWanted(),false,'older build mark: not wanted');assert.equal(store.has('fi2-crash-v1'),false);p.done();
+ store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);p=page('?prebuilt=0',{store,env:E});assert.equal(p.M.prebuiltDecision().why,'param');p.done();
 });
 ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early skip and both choosers take it',()=>{
  const S=load('lib/town/prebuiltSignals.ts'),W=o=>S.memoryWhy({family:'desktop',crash:0,died:false,search:'',...o});
