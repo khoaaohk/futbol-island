@@ -239,7 +239,7 @@ import {createMatchLink} from '@/lib/multiplayer/matchLink';import {setMatchFrie
 import {LiveJoinStack,LiveJoinActions,KnockoutLeave} from '@/components/LiveJoinHud';
 import {KNOCKOUT_EXIT} from '@/lib/games/rooftopKnockout';
 import { DEFAULT_PLAYER_NUMBER } from '@/lib/graphics/shirtNumbers';
-import {sharpReport} from '@/lib/graphics/comicParts';import {beacon} from '@/lib/loadBeacon';
+import {sharpReport,cxFreeAll} from '@/lib/graphics/comicParts';import {beacon} from '@/lib/loadBeacon';
 import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, blockStepUp, phoneRatioState } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
 import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
@@ -2154,7 +2154,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     function animate(now:number){
       if(firstFrame&&uploadGate?.pending()&&!disposed){frame=requestAnimationFrame(animate);if(!document.hidden&&!glGone)uploadGate.step();last=now;accumulator=0;return;}/* mem_upload: one upload slice per frame behind the loading fill before the first frame (lib/graphics/uploadBudget.ts) */
       if(firstFrame&&uploadGate){bootMark('town:upload-done');uploadDone(uploadGate.stats);uploadGate.dispose();uploadGate=null;}
-      loopSleeping=false;if(firstFrame)bootMark('town:frame0-start');
+      loopSleeping=false;if(firstFrame){bootMark('town:frame0-start');cxFreeAll(renderer,scene);}
       if(disposed||isVideoPlaying()){last=now;accumulator=0;return;}frame=requestAnimationFrame(animate);
       if(document.hidden||glGone){last=now;return;}
       const paused=(mapRef.current||settingsRef.current)&&!(onboardingRef.current&&onboardingNpcStep.current),quiz=fieldSession.current,quizWaiting=!paused&&Boolean(quiz?.quiz&&(quiz.answer===null||!teachingPoseAdvances(quiz,quizOutcomeStep(quiz))));

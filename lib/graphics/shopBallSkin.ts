@@ -10,7 +10,7 @@ function bakeBase(d:BallDesign,key:string){
  if(d.pattern.kind!=='none'){const m=scratch();drawPatternMask(m,d.pattern.kind,d.pattern.seed);mask=m.getContext('2d')!.getImageData(0,0,BALL_SKIN_W,BALL_SKIN_H).data;m.width=m.height=1;}
  const canvas=scratch(),g=canvas.getContext('2d')!;
  g.putImageData(new ImageData(bakeBallPixels(d,mask),BALL_SKIN_W,BALL_SKIN_H),0,0);
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.name='shop-ball-'+key;
+ const map=new T.CanvasTexture(canvas);map.userData.cxKeep=true;map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.name='shop-ball-'+key;
  return {map,g};
 }
 /**
