@@ -37,7 +37,11 @@ import {VENUES,LIVE_VENUES,BEACH_TOUCHLINE_FLAGS_Y,liveWorldX,liveWorldZ,liveWor
 import {quizOutcomeStep,quizAnswerRevealed,lessonPositions,lessonVisualFrame,lessonStepSeconds,loftPeak,type FieldSession} from './formatLessons';
 import {lagOn} from '../lagSwitches';
 /** lag_players: new match rigs per frame (all fields), and pre-built rigs per frame for an awake field not yet on screen. */
-export const LAG_RIGS_PER_FRAME=2,LAG_PREBUILD_PER_FRAME=1;
+/** lag-3 (R2): a field on screen whose near edge is within LAG_CLEAR_VIEW_M of the camera (players legible: the same radius + 45 m as the
+ *  sim's `immediate` zone) builds all its missing rigs at once, as before (never a half team in clear view); a dormant field within
+ *  radius + LAG_PREBUILD_M of the player pre-builds hidden rigs too (1 per frame: 22 rigs in ~0.7 s, ~22 m at train speed), so a field
+ *  approached off screen is complete before it wakes. */
+export const LAG_RIGS_PER_FRAME=2,LAG_PREBUILD_PER_FRAME=1,LAG_CLEAR_VIEW_M=45,LAG_PREBUILD_M=120;
 import {elevenMode} from './match/matchModeSetting';// 11v11 kid / adult (Island settings), applied at the first join
 // Movement and ball share a per-format clock; the compact futsal court needs a brisker pace.
 export const LIVE_GAME_SPEED=.32;
@@ -196,7 +200,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const near=focus?Math.hypot(focus.x-v.x,focus.z-v.z):camDistance,sleepAt=focus?45:60,wakeAt=focus?40:50;
  const dormant=!visible&&viewingFormat!==v.id&&!teaching&&(v.id==='beach'||(e.dormant?near>sphere.radius+wakeAt:near>sphere.radius+sleepAt));
  if(dormant!==e.dormant){e.dormant=dormant;if(dormant){e.root.visible=false;e.effects.update(e.sim,0,false,reduced);}}
- if(dormant){stats.dormant++;continue;}// a joined field is never dormant: the joiner stands on it (`focus`) and the camera shows it
+ if(dormant&&lagPlayers&&near<sphere.radius+LAG_PREBUILD_M)prebuildRig(e);/* lag-3: rigs ready before it wakes */if(dormant){stats.dormant++;continue;}// a joined field is never dormant: the joiner stands on it (`focus`) and the camera shows it
  const immediate=visible||viewingFormat===v.id||camDistance<sphere.radius+45||e.humans.size>0;
  const collisionToken=reactions?.states.size?e.liveFrame.tokens.find(token=>reactions.get(e.liveFrame.rows.get(token.id)!.hitId)?.cause==='truck'):undefined;
  const collisionHit=collisionToken?reactions?.get(e.liveFrame.rows.get(collisionToken.id)!.hitId):undefined;
@@ -249,7 +253,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const approachDistance=approachPlayer?Math.hypot(e.sim.ball.x-approachPlayer.x,e.sim.ball.y-approachPlayer.y):Infinity;
  const highApproach=e.sim.ball.height>=.65,approachT=approachPlan&&e.sim.ball.height<2.2?Math.max(0,Math.min(1,(e.sim.receptionRadius*2.5-approachDistance)/(e.sim.receptionRadius*1.5))):0,approachWeight=approachT*approachT*(3-2*approachT);
  const used=teaching?new Set(tokens.map(t=>t.id)):e.liveFrame.used;for(const [id,rig] of e.rigs)rig.root.visible=used.has(id);for(const sprite of e.label.values())sprite.visible=false;
- const allowBuild=lagPlayers&&!teaching&&!e.humans.size?buildAllowance(e,tokens,poses,camera):null;// lag_players: <= LAG_RIGS_PER_FRAME new rigs this frame
+ const allowBuild=lagPlayers&&!teaching&&!e.humans.size&&!(visible&&camDistance-sphere.radius<LAG_CLEAR_VIEW_M)/* lag-3: clear view builds the whole team now */?buildAllowance(e,tokens,poses,camera):null;// lag_players: <= LAG_RIGS_PER_FRAME new rigs this frame
  for(const token of tokens){let rig=e.rigs.get(token.id);if(!rig){if(allowBuild&&!allowBuild.has(token.id))continue;/* lag_players: built in a later frame (nearest first) */rig=buildRig(e,token);}rig.root.visible=true;const position=poses.get(token.id)!,px=liveWorldX(v,position.x,position.y),pz=liveWorldZ(v,position.x,position.y);const live=e.sim.players[token.id];assignRigProfile(rig,v.id,token.id,teaching?'mid':live?.role??'mid');const hitId=e.liveFrame.rows.get(token.id)?.hitId??'field:'+v.id+':'+token.id,stunned=!teaching?reactions?.get(hitId):undefined;const reception=e.sim.recv.id===token.id&&e.sim.recv.t>0?e.sim.recv:null;
  const motion:PlayerMotion=teachingPose?.motions.get(token.id)??(teaching?{}:e.liveFrame.rows.get(token.id)!.motion);
  rig.setDribbleFeel?.(!teaching);// live play only: the sole stop / drag-back / touch rhythm (lib/town/dribbleStop.ts); lessons keep their authored lane

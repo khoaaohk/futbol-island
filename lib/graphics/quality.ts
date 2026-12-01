@@ -124,7 +124,7 @@ export function forcedShadowSize(): number | null {
  * or read-carefully frame) returns to full sharpness at once. Desktop (fine pointer, DPR ≤ 2) is never enabled. */
 export const MOVING_PIXEL_RATIO = 1.5, SHARP_SETTLE_MS = 500;
 /** lag_res hysteresis (MotionResolution.useHysteresis). */
-export const LAG_DROP_MS = 1500, LAG_SETTLE_MS = 1500, LAG_GAP_MS = 3000;
+export const LAG_DROP_MS = 0, LAG_SETTLE_MS = 1500, LAG_GAP_MS = 3000;
 /** Heat offsets Oct 19 2026: once a rest (Town's 20 fps idle cap: no input, nothing travelling) has held this long, a phone draws at the
  *  REST_PIXEL_RATIO (1.75 -> 1.5, 27 % fewer pixels) until the next input or movement. Works on phones whose moving step is off. Tier 1+ already caps at 1.5, so this only bites a
  *  cool phone at tier 0; desktop (never enabled) is untouched. */
@@ -158,24 +158,25 @@ export class MotionResolution {
   /** Still and settled at the sharp ratio (a moment where a ratio change does not show as a hitch: Town's step-up). */
   settled(now: number) { return this.stillSince >= 0 && now - this.stillSince >= this.settleMs && this.current === this.sharp; }
   /** lag_res (lib/lagSwitches.ts, HITCHES-DEC1 item 1): every ratio switch resizes the canvas and every render target (50-83 ms on a
-   *  phone-class CPU). Hysteresis: drop to the moving ratio only after LAG_DROP_MS of continuous movement, return sharp only after
-   *  LAG_SETTLE_MS still, and never switch between moving and sharp twice within LAG_GAP_MS. Menus / quizzes (sharpNow), heat caps and
-   *  scene caps still apply at once. Off: the old rule (drop at once, sharp after settleMs). */
-  private hysteresis = false; private movingSince = -1; private lastMoveSwitch = -Infinity;
+   *  phone-class CPU). Hysteresis on the way UP only (lag-3, Dec 1: the first version also delayed the drop by 1.5 s of continuous
+   *  movement, so teleport hops between short walks never reached the moving ratio and drew a new, expensive scene at the sharp one:
+   *  11-14 extra 67 ms frames, hotter than live). Now: any movement (walk, camera move, a teleport / camera cut, which moves the view)
+   *  drops at once as on live; the return to sharp needs LAG_SETTLE_MS still AND LAG_GAP_MS since the last drop, so start / stop walking
+   *  costs at most one down / up pair per 3 s. Never sharper than live at any moment (heat <= live). Menus / quizzes (sharpNow), heat caps
+   *  and scene caps still apply at once. Off: the old rule (drop at once, sharp after settleMs). LAG_DROP_MS is kept for reference (0). */
+  private hysteresis = false; private lastMoveSwitch = -Infinity;
   useHysteresis(on: boolean) { this.hysteresis = on; if (on) this.settleMs = Math.max(this.settleMs, LAG_SETTLE_MS); }
   update(now: number, moving: boolean, sharpNow = false, resting = false, cap = Infinity): number {
     if (!this.enabled && !this.restEnabled && this.limit === Infinity && cap === Infinity && this.current === this.sharp) return 0;
     let next = this.sharp;
     if (this.enabled) {
       next = this.current;
-      if (sharpNow) { next = this.sharp; this.stillSince = -1; this.movingSince = -1; }
+      if (sharpNow) { next = this.sharp; this.stillSince = -1; }
       else if (moving) {
-        this.stillSince = -1;
-        if (!this.hysteresis) next = this.moving;
-        else { if (this.movingSince < 0) this.movingSince = now; if (now - this.movingSince >= LAG_DROP_MS && now - this.lastMoveSwitch >= LAG_GAP_MS) next = this.moving; }
+        this.stillSince = -1; next = this.moving;
       }
-      else { this.movingSince = -1; if (this.stillSince < 0) this.stillSince = now; if (now - this.stillSince >= this.settleMs && (!this.hysteresis || now - this.lastMoveSwitch >= LAG_GAP_MS)) next = this.sharp; }
-      if (next !== this.current && !sharpNow && (next === this.moving || next === this.sharp)) this.lastMoveSwitch = now;
+      else { if (this.stillSince < 0) this.stillSince = now; if (now - this.stillSince >= this.settleMs && (!this.hysteresis || now - this.lastMoveSwitch >= LAG_GAP_MS)) next = this.sharp; }
+      if (next !== this.current && !sharpNow && next === this.moving) this.lastMoveSwitch = now;
     }
     if (this.restEnabled) {
       if (resting && !sharpNow && !moving) { if (this.restSince < 0) this.restSince = now; if (now - this.restSince >= REST_SOFT_MS) next = Math.min(next, REST_PIXEL_RATIO); }

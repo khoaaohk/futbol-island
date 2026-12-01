@@ -4,8 +4,8 @@
  * `&lag=0` turns all off. The page's first read is kept (a later history.replaceState that drops the query does not flip a switch
  * mid-session); never throws (no window reads as "on").
  *   lag_res=0       the moving step changes renderer.setPixelRatio again at every start / stop of movement (canvas + render-target
- *                   reallocation, 50-83 ms each); on = hysteresis: drop only after 1.5 s of continuous movement, rise only after 1.5 s at
- *                   rest, never more than one switch per 3 s
+ *                   reallocation, 50-83 ms each); on = hysteresis on the way up only: any movement or teleport drops at once (as
+ *                   before), the return to sharp needs 1.5 s at rest and 3 s since the last drop (never sharper than off: heat <= off)
  *   lag_compile=0   no compile of the pooled materials (comic fx, bean rigs, glints, shirt numbers) right after frame 0 with the
  *                   loading card held (cap 1.5 s, card fallback 2.5 s; lib/graphics/playCompile.ts)
  *   lag_free=0      the geometry-copy free pass runs in one task 8 s into play and every 15 s again; on = the first pass (backdrop

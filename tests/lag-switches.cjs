@@ -12,25 +12,28 @@ ok('lagOn: default on, lag_<name>=0 off, lag=0 all off',()=>{
  for(const n of ['res','compile','free','players','gc','npc']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
 });
 
-ok('lag_res: hysteresis 1.5 s drop / 1.5 s settle / 3 s gap; off = old behaviour; menus and caps immediate',()=>{
+ok('lag_res: immediate drop / 1.5 s settle / 3 s from drop to rise; off = old behaviour; menus and caps immediate',()=>{
  const Q=load('lib/graphics/quality.ts',{'./comicLook':{comicOn:()=>false,urlSearch:()=>''},'../playSession':{crashLevel:()=>0,resumedThisSession:()=>false,stepUpPinned:()=>false}});
- assert.equal(Q.LAG_DROP_MS,1500);assert.equal(Q.LAG_SETTLE_MS,1500);assert.equal(Q.LAG_GAP_MS,3000);
+ assert.equal(Q.LAG_DROP_MS,0);assert.equal(Q.LAG_SETTLE_MS,1500);assert.equal(Q.LAG_GAP_MS,3000);
  const old=new Q.MotionResolution(2,true,1.75);
  assert.equal(old.update(0,true),1.75,'old: drops at once');assert.equal(old.update(600,false),0);assert.equal(old.update(1200,false),2,'old: sharp after 500 ms still');
+ // lag-3: the drop is immediate (a teleport hop / camera cut / first step), as off
  const r=new Q.MotionResolution(2,true,1.75);r.useHysteresis(true);
- // short walks (start / stop) never switch
- let t=0,switches=0;for(let k=0;k<10;k++){for(let i=0;i<30;i++,t+=33)if(r.update(t,true))switches++;for(let i=0;i<30;i++,t+=33)if(r.update(t,false))switches++;}
- assert.equal(switches,0,'1 s walks with 1 s pauses: no switch');
- // continuous movement drops after 1.5 s
- let first=-1;for(let i=0;i<100;i++,t+=33){if(r.update(t,true)===1.75&&first<0)first=i*33;}
- assert(first>=1500&&first<1600,'drops after 1.5 s of movement: '+first);
+ assert.equal(r.update(0,true),1.75,'drops at once on the first moving frame');
+ // short walks (1 s) with 1 s pauses: stays at the moving ratio (no up / down per walk)
+ let t=33,switches=0;for(let k=0;k<10;k++){for(let i=0;i<30;i++,t+=33)if(r.update(t,true))switches++;for(let i=0;i<30;i++,t+=33)if(r.update(t,false))switches++;}
+ assert.equal(switches,0,'1 s walks with 1 s pauses: no switch');assert.equal(r.ratio,1.75);
  // stop: sharp only after 1.5 s still and >= 3 s after the drop
- let up=-1;const stop=t;for(let i=0;i<200;i++,t+=33){if(r.update(t,false)===2&&up<0)up=t-stop;}
- assert(up>=1500,'sharp after >= 1.5 s still: '+up);
- // never two switches within 3 s
- const r2=new Q.MotionResolution(2,true,1.75);r2.useHysteresis(true);const at=[];t=0;
- for(let i=0;i<2000;i++,t+=33){const moving=Math.floor(t/1700)%2===0;if(r2.update(t,moving))at.push(t);}
- for(let i=1;i<at.length;i++)assert(at[i]-at[i-1]>=3000,'gap '+(at[i]-at[i-1]));
+ r.update(t,true);t+=33;let up=-1;const stop=t;for(let i=0;i<200;i++,t+=33){if(r.update(t,false)===2&&up<0)up=t-stop;}
+ assert(up>=1500&&up<1600,'sharp after 1.5 s still: '+up);
+ // teleport hops between short walks (the konbini-approach leg): every hop is a moving frame -> moving ratio within one frame, never sharp
+ const h=new Q.MotionResolution(3,true,2.5);h.useHysteresis(true);t=0;let sharpFrames=0;
+ for(let k=0;k<8;k++){h.update(t,true);t+=33;for(let i=0;i<20;i++,t+=33){h.update(t,true);if(h.ratio===3)sharpFrames++;}for(let i=0;i<25;i++,t+=33){h.update(t,false);if(h.ratio===3)sharpFrames++;}}
+ assert.equal(sharpFrames,0,'teleport hops: never at the sharp ratio');
+ // heat: never sharper than the old rule on any frame of a random walk; each rise >= 3 s after the drop before it
+ const o2=new Q.MotionResolution(2,true,1.75),r2=new Q.MotionResolution(2,true,1.75);r2.useHysteresis(true);const at=[];t=0;let seed=7;
+ for(let i=0;i<4000;i++,t+=33){seed=(seed*16807)%2147483647;const moving=Math.floor(t/((seed%3+1)*600))%2===0;o2.update(t,moving);const v=r2.update(t,moving);if(v)at.push([t,v]);assert(r2.ratio<=o2.ratio,'sharper than off at '+t);}
+ for(let i=1;i<at.length;i++)if(at[i][1]===2)assert(at[i][0]-at[i-1][0]>=3000,'rise gap '+(at[i][0]-at[i-1][0]));
  // a menu (sharpNow) is sharp at once; a heat cap applies at once
  const r3=new Q.MotionResolution(2,true,1.75);r3.useHysteresis(true);t=0;for(let i=0;i<60;i++,t+=33)r3.update(t,true);
  assert.equal(r3.ratio,1.75);assert.equal(r3.update(t,false,true),2,'sharpNow');r3.setLimit(1.5);assert.equal(r3.update(t+33,false,true),1.5,'cap');
