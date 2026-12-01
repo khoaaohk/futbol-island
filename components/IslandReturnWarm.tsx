@@ -1,5 +1,5 @@
 'use client';
-import {prebuiltWanted} from '@/lib/prebuiltPath';
+import {prebuiltWanted,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';
 import {useEffect,useState} from 'react';
 import Town from './Town';
 import IslandReturnLoading from './IslandReturnLoading';
@@ -33,7 +33,7 @@ export default function IslandReturnWarm(){
   bootMark('return-warm:start');
   // prebuilt-3: ?prebuilt=1 (a context-loss resume, an arcade return) waits for the streamed packs as the Play fill does
   // (components/landing/waterLaunch.ts waitForGame): Town taking the warm island early throws 'taken-early' and the device builds it all.
-  let maxMs=RETURN_WARM_MAX_MS;try{if(prebuiltWanted())maxMs=240000;}catch{}/* release-2: the resolver (lib/prebuiltPath.ts) */
+  let maxMs=RETURN_WARM_MAX_MS;try{if(prebuiltWanted())maxMs=PB_WAIT_CAP_MS;}catch{}/* release-2: the resolver (lib/prebuiltPath.ts) */
   const timer=setTimeout(done,maxMs);
   void (async()=>{
    const steps=warmIslandSteps();

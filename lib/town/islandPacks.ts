@@ -200,6 +200,10 @@ async function fetchBytes(url:string,o:LoadOptions,init:RequestInit={}):Promise<
  throw new PrebuiltUnavailable('fetch-failed',url+': '+String((last as Error)?.message??last));
 }
 
+/** flipfix (Dec 1, verify B2): one small bake file (world-index / chunks-meta / gameplay) with the same bounded tries as the manifest:
+ *  every try has a timeout that covers the body and a stall guard. Throws PrebuiltUnavailable('fetch-failed' | 'aborted'). */
+export function fetchIslandFile(url:string,o:LoadOptions={}):Promise<Uint8Array>{return fetchBytes(url,{retries:1,timeoutMs:8000,stallMs:5000,backoffMs:300,...o});}
+
 /**
  * `/island/current.json` -> the folder of the current bake's packs for a look, e.g. `/island/comic-cfd82a5e55/packs/`.
  * current.json is the one mutable file (fetched no-cache); everything under the bake folder is immutable.
@@ -234,6 +238,10 @@ const prefetching=new Map<string,Shared>(),fetchedPacks=new Set<string>();
  *  plus Cache Storage hits). resilientPacks's no-progress guard watches it. */
 let packBytesSeen=0;
 export const packBytesArrived=()=>packBytesSeen;
+/** flipfix (Dec 1): pack request errors this page (each failed try, network or HTTP; not our own aborts). resilientPacks tells a network
+ *  that ERRORS FAST (every request refused: give up in ~2 s) from one that silently hangs (the no-progress / stall watchdogs). */
+let packErrs=0;
+export const packErrors=()=>packErrs;
 /** pb5 (Dec 1, pb4 verify finding 2): wait for a pack request someone else started (the title prefetch) with OUR stall guard: no bytes
  *  on it for `o.stallMs` = it is aborted (its owner re-joins or refetches) and null is returned (the caller fetches it itself). Its
  *  retries are reported to our onRetry too. Null also when it fails or our signal fires. */
@@ -253,14 +261,14 @@ async function packBytes(m:IslandManifest,p:PackEntry,cache:CacheLike|null,o:Loa
  const ac=new AbortController(),fwd=()=>ac.abort();o.signal?.addEventListener('abort',fwd,{once:true});
  const rec:Shared={p:null as unknown as Promise<Uint8Array>,last:clock(),killed:false,abort:()=>ac.abort(),retry:new Set()};
  const o2:LoadOptions={...o,signal:ac.signal,onBytes:n=>{rec.last=clock();packBytesSeen+=n;o.onBytes?.(n);},
-  onRetry:(k,e)=>{rec.last=clock();o.onRetry?.(k,e);for(const f of rec.retry)try{f(k,e);}catch{/* a joiner's beacon */}}};
+  onRetry:(k,e)=>{rec.last=clock();if(!/abort/i.test(e))packErrs++;o.onRetry?.(k,e);for(const f of rec.retry)try{f(k,e);}catch{/* a joiner's beacon */}}};
  rec.p=(async()=>{let b=await fetchBytes(url,o2,init);
   if(!ok(b)){b=await fetchBytes(url,o2,{...init,cache:'reload'});if(!ok(b))throw new PrebuiltUnavailable('integrity',`${p.file}: ${b.length} bytes`);}return b;})();
  prefetching.set(url,rec);
  let b:Uint8Array;
  try{b=await rec.p;}
  catch(e){// a joiner's stall guard killed our request (not our own signal): join its new request, or fetch again
-  if(rec.killed&&!o.signal?.aborted)return packBytes(m,p,cache,o,init,onHit);throw e;}
+  if(rec.killed&&!o.signal?.aborted)return packBytes(m,p,cache,o,init,onHit);if(!o.signal?.aborted)packErrs++;throw e;}
  finally{o.signal?.removeEventListener('abort',fwd);if(prefetching.get(url)===rec)prefetching.delete(url);}
  fetchedPacks.add(url);
  if(cache){try{await cache.put(url,new Response(b as BodyInit,{headers:{'content-type':'application/octet-stream'}}));}catch{/* quota / private mode */}}
@@ -276,7 +284,7 @@ export type StreamOptions=LoadOptions&{
  caches?:CachesLike|null};
 export type PackStream=AsyncIterable<Pack>&{
  /** the consumer is done with a pack (all its chunks uploaded and freed): lets the next pack be fetched. */ release(packId:string):void;
- /** packs alive now and the most ever alive at once. */ stats():{alive:number;peakAlive:number;loaded:number;total:number;fromCache:number};
+ /** packs alive now and the most ever alive at once; `inflight` = pack requests running now (0 = the stream waits for its consumer). */ stats():{alive:number;peakAlive:number;loaded:number;total:number;fromCache:number;inflight?:number};
  /** pb5: fail the stream now with `e` (the iterator throws it; no more packs are fetched). */ kill?(e:PrebuiltUnavailable):void};
 
 /**
@@ -319,7 +327,7 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
    void pruneIslandCaches(m.bakeId,o.caches);
   }finally{o.signal?.removeEventListener('abort',onAbort);results.clear();if(!failed&&next<list.length)failed=new PrebuiltUnavailable('aborted','iterator closed');}
  };
- return {[Symbol.asyncIterator]:it,release(id:string){if(alive.delete(id))pump();},stats:()=>({alive:alive.size,peakAlive:peak,loaded,total,fromCache}),
+ return {[Symbol.asyncIterator]:it,release(id:string){if(alive.delete(id))pump();},stats:()=>({alive:alive.size,peakAlive:peak,loaded,total,fromCache,inflight}),
   kill(e:PrebuiltUnavailable){failed??=e;ready();}};
 }
 
@@ -332,15 +340,31 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
 export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStream,o:{attempts?:number;delayMs?:number;signal?:AbortSignal;onRestart?:(attempt:number,reason:string,delivered:number)=>void;
  /** pb5 (Dec 1, pb4 verify finding 3): give up at once (no restarts) when NO pack byte (network or cache) has arrived this long after the
   *  stream opened. Progress decides, not attempts: a dead network used to take 3 attempts x 5 tries (~80 s) to fall back. */noProgressMs?:number;
- /** pb5: true = the device says it is offline (navigator.onLine false): give up at once if nothing has arrived. */offline?:()=>boolean}={}):PackStream{
+ /** pb5: true = the device says it is offline (navigator.onLine false): give up at once if nothing has arrived. */offline?:()=>boolean;
+ /** flipfix (Dec 1, verify F1 / F2): give up (no restarts) when no new pack byte and no new pack has arrived for this long AFTER some
+  *  progress (a pack that stalls mid-stream, a connection that keeps resetting). Only time with a pack request running counts (a stream
+  *  waiting for its consumer, maxAlive reached, is not stalled) and a blocked main thread (a gap of over 2 s) is not counted. */stallMs?:number;
+ /** flipfix: no byte yet and this many request errors (refused / reset at once, not hung) = give up now (an "errors fast" network). */fastErrors?:number;
+ /** flipfix: the whole stream's budget (network time, as stallMs counts it): past `maxMs` = give up; past `minMs`, give up when the
+  *  measured rate cannot bring the remaining bytes in before `maxMs`. */budget?:{minMs:number;maxMs:number}}={}):PackStream{
  const attempts=Math.max(1,o.attempts??3),done=new Set<string>();let cur:PackStream|null=null,tries=0,dead:PrebuiltUnavailable|null=null;
  const wake=new AbortController();
  const it=async function*():AsyncGenerator<Pack>{
-  const n0=packBytesSeen;let from=clock(),tick=from;
-  const check=()=>{if(dead||packBytesSeen!==n0||done.size)return;const t=clock();if(t-tick>2000)from+=t-tick;/* blocked thread */tick=t;
-   const off=!!o.offline?.(),stuck=!!o.noProgressMs&&t-from>o.noProgressMs;
-   if(off||stuck){dead=new PrebuiltUnavailable('fetch-failed',off?'offline':`no-progress ${Math.round((t-from)/1000)}s`);cur?.kill?.(dead);wake.abort();}};
-  const wd=(o.noProgressMs||o.offline)&&typeof setInterval==='function'?setInterval(check,500):null;
+  const n0=packBytesSeen,e0=packErrs;let from=clock(),tick=from,last=from,net=0,seenB=n0,seenD=0;
+  const check=()=>{if(dead)return;const t=clock(),gap=t-tick;tick=t;
+   if(gap>2000){from+=gap;last+=gap;}/* blocked thread */
+   const busy=!cur||(cur.stats().inflight??1)>0||done.size===0;if(busy&&gap<=2000)net+=gap;else if(!busy)last=t;// waiting for the consumer: not a stall
+   if(packBytesSeen!==seenB||done.size!==seenD){seenB=packBytesSeen;seenD=done.size;last=t;}
+   const any=packBytesSeen!==n0||done.size>0;let why='';
+   if(!any){const errs=packErrs-e0;
+    if(o.offline?.())why='offline';
+    else if(o.noProgressMs&&t-from>o.noProgressMs)why=`no-progress ${Math.round((t-from)/1000)}s`;
+    else if(o.fastErrors&&errs>=o.fastErrors&&t-from>=1500)why=`no-progress errors ${errs}`;}
+   else if(o.stallMs&&t-last>o.stallMs)why=`stalled ${Math.round((t-last)/1000)}s ${done.size}/${m.packs.length}`;
+   if(!why&&o.budget&&any&&net>o.budget.minMs){const got=packBytesSeen-n0,rem=Math.max(0,m.bytes-got),eta=got>0?rem/(got/net):Infinity;
+    if(net>o.budget.maxMs||net+eta>o.budget.maxMs)why=`budget ${Math.round(net/1000)}s eta ${Number.isFinite(eta)?Math.round(eta/1000):'-'}s ${done.size}/${m.packs.length}`;}
+   if(why){dead=new PrebuiltUnavailable('fetch-failed',why);cur?.kill?.(dead);wake.abort();}};
+  const wd=(o.noProgressMs||o.offline||o.stallMs||o.budget||o.fastErrors)&&typeof setInterval==='function'?setInterval(check,250):null;
   const onAbort=()=>wake.abort();o.signal?.addEventListener('abort',onAbort,{once:true});
   try{
    for(;;){
@@ -375,7 +399,8 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
  try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(m.bakeId,o.caches);
   // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
   // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
-  for(const p of m.packs){aborted(o.signal);if(pfGate)await pfGate;aborted(o.signal);
+  for(const p of m.packs){aborted(o.signal);/* flipfix (wait audit): the hold ends on release OR on our abort (a device build with no background prefetch never releases it) */
+   if(pfGate){const sig=o.signal,g=pfGate;await new Promise<void>(r=>{void g.then(()=>r());sig?.addEventListener('abort',()=>r(),{once:true});});}aborted(o.signal);
    if(cache||!fetchedPacks.has(joinUrl(m.base,p.file))){const t=clock();let hit=false;await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});
     if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}
    cached+=p.bytes;}

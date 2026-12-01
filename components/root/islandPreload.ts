@@ -114,7 +114,8 @@ function prefetchPrebuiltPacks(){
    try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow()});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}}catch{/* the prefetch reports its own failure */}
    const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);},()=>{})
-   .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;});});
+   .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;})
+   .catch(()=>{bootMark(ac.signal.aborted?'pb:prefetch-cancel':'pb:prefetch-fail no-manifest');});/* flipfix (verify S1): a missing current.json / manifest or an abort rejected here unhandled */});
 }
 function connNow():{effectiveType?:string;downlink?:number;saveData?:boolean}|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData}:null;}catch{return null;}}
 /** The title went away without a Play / Start intent (the player left): stop the pack prefetch. */

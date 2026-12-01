@@ -37,7 +37,7 @@ import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
 import {STADIUM} from './westParkLayout';
-import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback} from './prebuiltIsland';import {applyWorldData} from './prebuiltData';import {installBakeMath} from '../crMathProbe';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
+import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback,prebuiltState,prebuiltFail} from './prebuiltIsland';import {applyWorldData} from './prebuiltData';import {installBakeMath} from '../crMathProbe';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
 import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
@@ -151,16 +151,20 @@ function crMathSkipSteps():Set<string>{try{const v=new URLSearchParams(urlSearch
 const IMG_SLICE_MS=60;
 function imgSliceOn():boolean{try{return new URLSearchParams(urlSearch()).get('pb_slice')!=='0';}catch{return true;}}
 export function* buildTownSteps(scene:T.Scene):Generator<unknown,BuiltTown,unknown>{
-  const inner=buildTownStepsInner(scene);let send:unknown;
+  const ctx={image:false};const inner=buildTownStepsInner(scene,ctx);let send:unknown;
   const cr=(()=>{try{return new URLSearchParams(urlSearch()).get('pbmath')!=='0';}catch{return true;}})();
   const crSkip=crMathSkipSteps();
-  let un:(()=>void)|null=null;const sync=()=>{const want=cr&&prebuiltOn()&&!crSkip.has('*')&&!crSkip.has(wStep);if(want&&!un)un=installBakeMath(Math,urlSearch());else if(!want&&un){un();un=null;}};
+  let un:(()=>void)|null=null;const sync=()=>{const want=cr&&ctx.image&&prebuiltOn()&&!crSkip.has('*')&&!crSkip.has(wStep);if(want&&!un)un=installBakeMath(Math,urlSearch());else if(!want&&un){un();un=null;}};
   for(;;){crSync=sync;sync();let r:IteratorResult<unknown,BuiltTown>;
     try{r=inner.next(send as never) as IteratorResult<unknown,BuiltTown>;}finally{crSync=null;(un as (()=>void)|null)?.();un=null;}
-    if(r.done)return r.value;send=yield r.value;}
+    if(r.done)return r.value;
+    // flipfix (Dec 1, verify all-blocked): the pack stream failed while the image-mode builders still run: stop now (islandWarm builds
+    // the island on the device at once) instead of finishing every builder slice first and failing at chunk-merge
+    if(ctx.image&&!prebuiltOn()){try{inner.return(undefined as never);}catch{/* finally blocks only */}throw new PrebuiltFallback('stream');}
+    send=yield r.value;}
 }
 type BuiltTown=ReturnType<typeof buildTownStepsInner> extends Generator<unknown,infer R,unknown>?R:never;
-function* buildTownStepsInner(scene: T.Scene) {
+function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) {
   const existingRoots=new Set(scene.children);
   const memSlices=memOn('scratch');
   wBeacon('w:begin');
@@ -169,8 +173,11 @@ function* buildTownStepsInner(scene: T.Scene) {
   // Prebuilt WORLD IMAGE MODE (Nov 30 2026 spike, ?prebuilt=1, PREBUILT-ISLAND-PLAN.md section 5): once the bake's manifest is here, the
   // geometry of every piece the batching pass will merge is freed at each step boundary (bounds kept, Object3D shell kept); the chunk
   // merge then takes the baked chunks (prebuiltIsland.ts). Only in a sliced build (the warm build): a one-go build never frees.
-  if(prebuiltOn()&&!oneGo){startPrebuiltManifest();while(prebuiltManifestWaiting())yield;}
-  const image=prebuiltOn()&&!oneGo&&prebuiltManifestReady();let imgTotal=0;
+  // flipfix (verify B2 / F1): a one-go build never waits for the manifest (runSteps cannot yield: the wait spun forever) and never leaves
+  // a pre-built load in flight behind it (a warm build disposed / taken while its stream ran kept phase 'ready' on a device-built page)
+  if(prebuiltOn()&&oneGo&&(prebuiltState()==='loading'||prebuiltState()==='ready'))prebuiltFail('taken-early');
+  if(prebuiltOn()&&!oneGo){startPrebuiltManifest();while(prebuiltManifestWaiting()){if(oneGo){prebuiltFail('taken-early');break;}yield;}}
+  const image=prebuiltOn()&&!oneGo&&prebuiltManifestReady();let imgTotal=0;ctx.image=image;
     const imgFree=(step:string,late=false)=>{if(!image)return;const verdict=new Map<T.BufferGeometry,boolean>();
     const kit=new Set<T.BufferGeometry>(cylShared?cylShared.values():[]),drape=new Set<T.Object3D>(),imgSize=new T.Vector3();void late;// elev-drape reads (and re-cuts) these: freed after it (seatProps: anchored groups; drapePieces: flat or thin pieces)
     // elev-drape reads (and re-cuts) these: kept until it has run (seatProps: anchored groups; drapePieces: flat or thin pieces)

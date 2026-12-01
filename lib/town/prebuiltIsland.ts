@@ -2,7 +2,7 @@ import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -25,7 +25,8 @@ import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr} from '../graphics/geomet
  *  and builds the island on the device as before (`pb:fallback <reason>`); prebuilt stays off for the rest of the page.
  */
 export class PrebuiltFallback extends Error{readonly reason:string;constructor(reason:string){super('prebuilt fallback: '+reason);this.name='PrebuiltFallback';this.reason=reason;}}
-type Phase='off'|'idle'|'loading'|'ready'|'failed';
+/** 'done' (flipfix, verify B1): this page's pre-built island is built (prebuiltDone); a later build on the page is a device build. */
+type Phase='off'|'idle'|'loading'|'ready'|'done'|'failed';
 let phase:Phase|null=null,why='';
 let manifest:IslandManifest|null=null,meta:ChunkMetaV1[]=[],data:WorldDataV1|null=null,stream:PackStream|null=null,iter:AsyncIterator<Pack>|null=null,first:Promise<IteratorResult<Pack>>|null=null;
 let renderer:T.WebGLRenderer|null=null;
@@ -47,13 +48,21 @@ export function onPrebuiltProgress(fn:(f:number)=>void):()=>void{progressFns.add
 export const prebuiltProgress=()=>progress;
 
 function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;setPrebuiltPath('device');recordPrebuiltFailure(reason);try{countStability('pb_fallback');}catch{}let msg='';try{msg=e instanceof Error?(e.message||e.name):e?String(e):'';}catch{}beacon(('pb:fallback '+reason+(msg?' '+msg:'')).slice(0,72));try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
- try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
+ try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;manifestAbort?.abort();manifestAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
 /** Turns prebuilt off (a fallback decided elsewhere, e.g. Town took the warm island before the packs were in). */
 export function prebuiltFail(reason:string){fail(reason);}
 
-async function gzJson<V>(base:string,entry:{file:string;raw:number}):Promise<V>{
- const r=await fetch(base+entry.file);if(!r.ok)throw new PrebuiltUnavailable('fetch-failed',entry.file);
- const buf=await gunzipExact(new Uint8Array(await r.arrayBuffer()),entry.raw,entry.file);return JSON.parse(new TextDecoder().decode(buf)) as V;}
+async function gzJson<V>(base:string,entry:{file:string;raw:number},o:LoadOptions={}):Promise<V>{
+ if(!entry||typeof entry.file!=='string')throw new PrebuiltUnavailable('version-mismatch','world-index entry');
+ const buf=await gunzipExact(await fetchIslandFile(base+entry.file,o),entry.raw,entry.file);return JSON.parse(new TextDecoder().decode(buf)) as V;}
+/** flipfix (Dec 1, verify B2 / all-blocked): the manifest step's NETWORK budget (current.json + manifest + world-index + chunks-meta +
+ *  gameplay; the slow-network choice's wait for the Play tap is not counted). Past it the island is built on the device. Each file
+ *  also has its own bounded tries (MANIFEST_IO: an error answers at once, a hang is cut by the timeout / stall guard). */
+export const PB_MANIFEST_MS=12000;
+const MANIFEST_IO:LoadOptions={retries:1,timeoutMs:6000,stallMs:4000,backoffMs:300};
+let manifestAbort:AbortController|null=null;
+/** `p`, or `fallback` after `ms` (a Cache Storage call that never answers). */
+function within<V>(p:Promise<V>,ms:number,fallback:V):Promise<V>{return new Promise<V>(res=>{const t=setTimeout(()=>res(fallback),ms);p.then(v=>{clearTimeout(t);res(v);},()=>{clearTimeout(t);res(fallback);});});}
 
 /** The pack stream (nearest first). `order`: only these packs (a restart after a failed attempt: the packs not yet in). */
 let streamAbort:AbortController|null=null;
@@ -61,7 +70,7 @@ function openPackStream(m:IslandManifest,order?:string[]):PackStream{
  streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
  const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
  const ahead=packsAhead();
- return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;for(const f of progressFns)try{f(progress);}catch{}}});
+ return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:2,backoffMs:500,stallMs:10000,/* flipfix: 2 quick retries per pack (0.5 s, 1 s), a stalled body retried after 10 s; the stream's own watchdogs bound the rest */onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;for(const f of progressFns)try{f(progress);}catch{}}});
 }
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
@@ -73,6 +82,13 @@ export const STREAM_ATTEMPTS=3;
 /** pb5 (Dec 1): no pack byte at all this long after the stream opened (nothing cached either) = the device build at once, no restarts
  *  (a dead network took ~80 s: 3 attempts x 5 tries). Partial progress keeps the 3 attempts. Worst case Play -> fallback ~13-15 s. */
 export const PB_NO_PROGRESS_MS=12000;
+/** flipfix (Dec 1, verify F1 / F2): after some progress, no new pack byte for this long (network time) = the device build, no restarts
+ *  (a pack that stalls mid-stream held the loading screen ~250 s). */
+export const PB_STALL_MS=15000;
+/** flipfix: no byte yet and this many refused / reset requests = the device build now (all packs blocked: 25 s -> ~2 s + the build). */
+export const PB_FAST_ERRORS=4;
+/** flipfix: the whole stream's network budget: past PB_BUDGET.minMs, give up when the measured rate cannot finish before maxMs. */
+export const PB_BUDGET={minMs:30000,maxMs:75000} as const;
 /** pb5: longest a warm build behind the title waits for the Play tap / the title prefetch before choosing. */
 const CHOOSE_WAIT_MS=60000;
 /** pb5: after a device build chosen for a slow network, the prefetch resumes this long after the island is built (frame 0 first). */
@@ -97,14 +113,18 @@ export function startPrebuiltManifest(){
  {const sup=islandSupport();beacon('pb:support '+(sup.ok?'ok':sup.reason)+(typeof caches==='undefined'?' nocache':'')+(typeof isSecureContext!=='undefined'&&!isSecureContext?' insecure':''));}
  void (async()=>{
   try{
-   const base=await resolveIslandBase('comic');const m=await loadManifest(base);beacon('pb:manifest');
+   const ac=new AbortController();manifestAbort=ac;let spent=0;const io0={...MANIFEST_IO,signal:ac.signal};
+   const io=async<V>(f:()=>Promise<V>):Promise<V>=>{const t0=Date.now();let timer:ReturnType<typeof setTimeout>|undefined;
+    try{return await Promise.race([f(),new Promise<never>((_,rej)=>{timer=setTimeout(()=>{ac.abort();rej(new PrebuiltUnavailable('fetch-failed',`manifest step over ${PB_MANIFEST_MS/1000}s`));},Math.max(0,PB_MANIFEST_MS-spent));})]);}
+    finally{clearTimeout(timer);spent+=Date.now()-t0;}};
+   const base=await io(()=>resolveIslandBase('comic',io0));const m=await io(()=>loadManifest(base,io0));beacon('pb:manifest');
    // pb5 (Dec 1): a slow first visit builds on the device THIS time (the download would cost more than the packs save); the title
    // prefetch goes on in the background (low priority, download only: nothing is decoded) so the next visit reads the cache.
    // A clear answer (mostly cached, or the Network Information API: Save-Data / 2g / 3g / downlink) is taken at once, also by a warm
    // build behind the title (its head start matters: measured Fast 4G, waiting for Play cost the device build 3.6 s). An answer that
    // rests on the title prefetch's measured throughput (Safari: no API) or on no data waits, idle, while that prefetch runs and Play
    // is not tapped (at most CHOOSE_WAIT_MS). No title (a resume): at once.
-   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await cachedPackBytes(m);return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter()});};
+   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await within(cachedPackBytes(m),3000,0);return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter()});};
     let c=await decide();
     while(!c.sure&&(phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS){await new Promise(r=>setTimeout(r,500));c=await decide();}
     if((phase as Phase)!=='loading')return;
@@ -113,14 +133,16 @@ export function startPrebuiltManifest(){
      holdPrefetch();abortPrefetch();/* release-2: the request in flight too, at once (FIRST-VISIT-BYTES-DEC1 finding A) */
      bgBase=bgPrefetchAllowed(conn)?base:null;if(!bgBase)beacon('pb:bg-prefetch off');return;}
     beacon(('pb:choose packs '+c.reason+' c'+Math.round(100*cached/Math.max(1,m.bytes))).slice(0,72));}
-   const ir=await fetch(m.base+'world-index.json');if(!ir.ok)throw new PrebuiltUnavailable('no-manifest','world-index');
-   const idx=await ir.json() as {files:Record<string,{file:string;raw:number}>};
-   const [cm,gd]=await Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta']),gzJson<WorldDataV1>(m.base,idx.files.gameplay)]);
+   const idx=await io(async()=>{let b:Uint8Array;try{b=await fetchIslandFile(m.base+'world-index.json',io0);}catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest','world-index');}
+    return JSON.parse(new TextDecoder().decode(b)) as {files:Record<string,{file:string;raw:number}>};});
+   if(!idx||!idx.files)throw new PrebuiltUnavailable('version-mismatch','world-index');
+   const [cm,gd]=await io(()=>Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta'],io0),gzJson<WorldDataV1>(m.base,idx.files.gameplay,io0)]));
+   if(manifestAbort===ac)manifestAbort=null;
    if(!Array.isArray(cm.chunks)||cm.chunks.some((c,i)=>c.i!==i))throw new PrebuiltUnavailable('version-mismatch','chunks-meta order');
    const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
-   stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
+   stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,stallMs:PB_STALL_MS,fastErrors:PB_FAST_ERRORS,budget:PB_BUDGET,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
    iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
    phase='ready';setPrebuiltPath('packs');// release-2: decided before any builder runs (world.ts waits at w:begin)
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}
@@ -158,7 +180,8 @@ function slotMeta(mesh:T.Mesh,m:ChunkMetaV1){mesh.name=CHUNK_PREFIX+m.key;mesh.u
  * Throws PrebuiltFallback when a chunk's key has no material on this device (the bake does not fit this build).
  */
 export function prebuiltSlots(scene:T.Scene,materialByKey:ReadonlyMap<string,T.Material>,materialByMatKey:ReadonlyMap<string,T.Material>):{mesh:T.Mesh;neon:boolean}[]{
- if(phase!=='ready'||!meta.length)throw new PrebuiltFallback('not-ready');
+ // flipfix (verify B1): never throw without failing first: a throw that leaves the phase 'ready' made islandWarm rebuild into the same throw
+ if(phase!=='ready'||!meta.length){fail('not-ready');throw new PrebuiltFallback('not-ready');}
  // A chunk whose batch did not form on the device (its pieces come only from a step image mode skips) takes its material by key.
  const have=new Set(meta.map(m=>m.key)),extra=[...materialByKey.keys()].filter(k=>!have.has(k)),mat=(m:ChunkMetaV1)=>materialByKey.get(m.key)??materialByMatKey.get(m.mat);
  const missing=meta.filter(m=>!mat(m));
@@ -195,7 +218,7 @@ function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],inf
  return createLazyBackdrop(scene,()=>{extras=backdropSources(scene).extras;return planFishingBackdrop([...infos,...extras.map((e,k)=>backdropSourceInfo(e,'extra:'+k))]);},
   async(add,signal)=>{
    extras.forEach((e,k)=>add(e,'extra:'+k));
-   const st=resilientPacks(m,o=>streamPacks(m,{order:o?o.filter(id=>inOrder.has(id)):order,signal,maxAlive:2,concurrency:1,retries:2,stallMs:15000,timeoutMs:60000}),{attempts:2,signal});
+   const st=resilientPacks(m,o=>streamPacks(m,{order:o?o.filter(id=>inOrder.has(id)):order,signal,maxAlive:2,concurrency:1,retries:2,stallMs:15000,timeoutMs:60000}),{attempts:2,signal,noProgressMs:PB_NO_PROGRESS_MS,stallMs:PB_STALL_MS,fastErrors:PB_FAST_ERRORS});/* flipfix: the same watchdogs as the island stream */
    for await(const pack of st){
     for(const c of pack.chunks){if(!need.has(c.key))continue;const i=Number(c.key),src=meshes[i];
      const tmp=new T.Mesh(chunkToGeometry(c),src.material as T.Material);tmp.name=src.name;tmp.userData=src.userData;add(tmp,i);}
@@ -257,4 +280,6 @@ export function prebuiltDone(){
  // release-2: after the first frame (game:interactive) + BG_PREFETCH_DELAY_MS + an idle moment, never before (finding A)
  if(bgBase){const base=bgBase;bgBase=null;whenInteractive(()=>setTimeout(()=>{const go=()=>{releasePrefetch();if(!prefetchMeter().running)void prefetchIsland(base).then(r=>beacon(`pb:bg-prefetch ${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`));};
   const ric=(globalThis as {requestIdleCallback?:(f:()=>void,o?:{timeout:number})=>number}).requestIdleCallback;if(ric)ric(go,{timeout:10000});else go();},BG_PREFETCH_DELAY_MS));}
-slots=[];meta=[];data=null;streamDone=null;}
+slots=[];meta=[];data=null;streamDone=null;
+ // flipfix (verify B1): the pre-built island is built; a later build on this page (a second Town, a return warm) builds on the device
+ if(phase==='ready')phase='done';}
