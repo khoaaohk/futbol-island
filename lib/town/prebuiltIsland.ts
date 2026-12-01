@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {beacon} from '../loadBeacon';
-import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,prefetchMeter,prefetchIsland,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -67,6 +67,13 @@ function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch())
 /** prebuilt-2 (Nov 30): a failed or stalled stream is opened again for the packs not yet in, up to STREAM_ATTEMPTS in all; only then
  *  does the island fall back to the device build (never both: the old iterator is closed before the new one opens). */
 export const STREAM_ATTEMPTS=3;
+/** pb5 (Dec 1): no pack byte at all this long after the stream opened (nothing cached either) = the device build at once, no restarts
+ *  (a dead network took ~80 s: 3 attempts x 5 tries). Partial progress keeps the 3 attempts. Worst case Play -> fallback ~13-15 s. */
+export const PB_NO_PROGRESS_MS=12000;
+const offlineNow=()=>{try{return typeof navigator!=='undefined'&&navigator.onLine===false;}catch{return false;}};
+/** pb5: `&pb_choose=0` = always the packs (no slow-network choice at Play). */
+function chooseOn():boolean{try{return new URLSearchParams(urlSearch()).get('pb_choose')!=='0';}catch{return true;}}
+function connInfo():ConnInfo|null{try{const c=(navigator as unknown as {connection?:ConnInfo}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData}:null;}catch{return null;}}
 /** Step 1 (w:begin). */
 export function startPrebuiltManifest(){
  if(!prebuiltOn()||phase!=='idle')return;phase='loading';
@@ -74,6 +81,13 @@ export function startPrebuiltManifest(){
  void (async()=>{
   try{
    const base=await resolveIslandBase('comic');const m=await loadManifest(base);beacon('pb:manifest');
+   // pb5 (Dec 1): a slow first visit builds on the device THIS time (the download would cost more than the packs save); the title
+   // prefetch goes on in the background (low priority, download only: nothing is decoded) so the next visit reads the cache.
+   if(chooseOn()){const cached=await cachedPackBytes(m),conn=connInfo(),mt=prefetchMeter(),c=choosePackPath({total:m.bytes,cached,conn,meter:mt});
+    if((phase as Phase)!=='loading')return;
+    if(!c.packs){beacon(('pb:choose device slow '+c.reason).slice(0,72));phase='off';why='slow';
+     if(!mt.running)void prefetchIsland(base).then(r=>beacon(`pb:bg-prefetch ${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`));return;}
+    beacon(('pb:choose packs '+c.reason+' c'+Math.round(100*cached/Math.max(1,m.bytes))).slice(0,72));}
    const ir=await fetch(m.base+'world-index.json');if(!ir.ok)throw new PrebuiltUnavailable('no-manifest','world-index');
    const idx=await ir.json() as {files:Record<string,{file:string;raw:number}>};
    const [cm,gd]=await Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta']),gzJson<WorldDataV1>(m.base,idx.files.gameplay)]);
@@ -81,7 +95,7 @@ export function startPrebuiltManifest(){
    const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
-   stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
+   stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
    iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
    phase='ready';
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}

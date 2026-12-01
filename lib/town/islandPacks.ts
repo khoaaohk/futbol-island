@@ -168,20 +168,30 @@ export async function pruneIslandCaches(bakeId:string,cs?:CachesLike|null):Promi
 
 export type LoadOptions={fetchImpl?:FetchLike;signal?:AbortSignal;retries?:number;timeoutMs?:number;backoffMs?:number;
  /** abort a try (then retry) when no bytes arrive for this long while the main thread runs (a blocked thread's time is not counted) */stallMs?:number;
- /** called before each retry with the try number and the error */onRetry?:(k:number,err:string)=>void};
+ /** called before each retry with the try number and the error */onRetry?:(k:number,err:string)=>void;
+ /** pb5 (Dec 1): called for every body chunk read (0 when the headers arrive) */onBytes?:(n:number)=>void};
+
+const clock=()=>{try{return performance.now();}catch{return Date.now();}};
+/** pb5 (Dec 1): calls `onStall` once when `last()` (the time bytes last arrived) is more than `ms` old while the main thread runs
+ *  (a gap of over 2 s between ticks is a blocked thread, not a stall, and is not counted). Returns a stop. */
+function watchStall(ms:number|undefined,last:()=>number,onStall:()=>void):()=>void{
+ if(!ms||typeof setInterval!=='function')return()=>{};
+ let seen=last(),from=seen,tick=clock();
+ const wd=setInterval(()=>{const t=clock(),l=last();if(l!==seen){seen=l;from=l;}if(t-tick>2000)from+=t-tick;tick=t;if(t-from>ms){clearInterval(wd);onStall();}},Math.min(1000,Math.max(50,ms/4)));
+ return()=>clearInterval(wd);
+}
 
 /** One try, the BODY included in the timeout (Nov 30: a phone's pack body stalled mid-read and the stream hung until the 180 s abort;
  *  the timer used to stop once the headers arrived, so a stalled body was never retried). */
 async function fetchOnce(url:string,o:LoadOptions,init:RequestInit={}):Promise<Uint8Array>{
  const f=o.fetchImpl??((u:string,i?:RequestInit)=>fetch(u,i));const ac=new AbortController();const onAbort=()=>ac.abort();o.signal?.addEventListener('abort',onAbort,{once:true});
  const timer=setTimeout(()=>ac.abort(),o.timeoutMs??30000);
- const clock=()=>{try{return performance.now();}catch{return Date.now();}};let lastProg=clock(),lastTick=lastProg;
- const wd=o.stallMs&&typeof setInterval==='function'?setInterval(()=>{const t=clock();if(t-lastTick>2000)lastProg+=t-lastTick;/* the thread was blocked: not a stall */lastTick=t;if(t-lastProg>o.stallMs!)ac.abort();},1000):null;
- try{const r=await f(url,{...init,signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);lastProg=clock();
-  const body=(r as {body?:ReadableStream<Uint8Array>|null}).body;if(!o.stallMs||!body||typeof body.getReader!=='function')return new Uint8Array(await r.arrayBuffer());
-  const rd=body.getReader(),parts:Uint8Array[]=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;if(value){parts.push(value);n+=value.byteLength;lastProg=clock();}}
+ let lastProg=clock();const stop=watchStall(o.stallMs,()=>lastProg,()=>ac.abort());
+ try{const r=await f(url,{...init,signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);lastProg=clock();o.onBytes?.(0);
+  const body=(r as {body?:ReadableStream<Uint8Array>|null}).body;if(!o.stallMs||!body||typeof body.getReader!=='function'){const b=new Uint8Array(await r.arrayBuffer());o.onBytes?.(b.byteLength);return b;}
+  const rd=body.getReader(),parts:Uint8Array[]=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;if(value){parts.push(value);n+=value.byteLength;lastProg=clock();o.onBytes?.(value.byteLength);}}
   if(parts.length===1)return parts[0];const out=new Uint8Array(n);let o2=0;for(const p of parts){out.set(p,o2);o2+=p.byteLength;}return out;}
- finally{if(wd)clearInterval(wd);clearTimeout(timer);o.signal?.removeEventListener('abort',onAbort);}
+ finally{stop();clearTimeout(timer);o.signal?.removeEventListener('abort',onAbort);}
 }
 async function fetchBytes(url:string,o:LoadOptions,init:RequestInit={}):Promise<Uint8Array>{
  const tries=1+(o.retries??2);let last:unknown;
@@ -218,17 +228,40 @@ function packHashCheck():boolean{try{return new URLSearchParams((globalThis as u
 /** One pack's compressed bytes, Cache Storage first (read-through), with the integrity check; a bad file is refetched once. */
 /** Pack downloads in flight by URL (a title prefetch and the stream join each other's instead of fetching a pack twice), and the
  *  packs already fetched this page (the prefetch skips them). */
-const prefetching=new Map<string,Promise<Uint8Array>>(),fetchedPacks=new Set<string>();
+type Shared={p:Promise<Uint8Array>;last:number;killed:boolean;abort:()=>void;retry:Set<(k:number,err:string)=>void>};
+const prefetching=new Map<string,Shared>(),fetchedPacks=new Set<string>();
+/** pb5 (Dec 1): compressed pack bytes that have arrived this page (network body chunks of ANY pack request, title prefetch included,
+ *  plus Cache Storage hits). resilientPacks's no-progress guard watches it. */
+let packBytesSeen=0;
+export const packBytesArrived=()=>packBytesSeen;
+/** pb5 (Dec 1, pb4 verify finding 2): wait for a pack request someone else started (the title prefetch) with OUR stall guard: no bytes
+ *  on it for `o.stallMs` = it is aborted (its owner re-joins or refetches) and null is returned (the caller fetches it itself). Its
+ *  retries are reported to our onRetry too. Null also when it fails or our signal fires. */
+function joinShared(sh:Shared,o:LoadOptions):Promise<Uint8Array|null>{
+ return new Promise(res=>{let done=false;const rf=o.onRetry?(k:number,e:string)=>o.onRetry!(k,e):null;if(rf)sh.retry.add(rf);
+  const fin=(b:Uint8Array|null)=>{if(done)return;done=true;stop();if(rf)sh.retry.delete(rf);o.signal?.removeEventListener('abort',onAb);res(b);};
+  const onAb=()=>fin(null);o.signal?.addEventListener('abort',onAb,{once:true});
+  const stop=watchStall(o.stallMs,()=>sh.last,()=>{sh.killed=true;try{o.onRetry?.(1,'stall (shared request)');}catch{}sh.abort();fin(null);});
+  sh.p.then(fin,()=>fin(null));});
+}
 async function packBytes(m:IslandManifest,p:PackEntry,cache:CacheLike|null,o:LoadOptions,init:RequestInit={},onHit?:()=>void):Promise<Uint8Array>{
  const url=joinUrl(m.base,p.file),ok=(b:Uint8Array)=>b.length===p.bytes&&(!packHashCheck()||fnv1a(b)===p.hash);
  // A title prefetch of this very pack still downloading: share its bytes instead of a second download (prebuilt-2, Nov 30).
- const pending=prefetching.get(url);if(pending&&!init.cache){try{const b=await pending;if(ok(b)){onHit?.();return b;}}catch{/* aborted / failed: own fetch */}}
- if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(ok(b)){onHit?.();return b;}await cache.delete(url);}}catch{/* cache broken: network */}}
+ const pending=prefetching.get(url);if(pending&&!init.cache){const b=await joinShared(pending,o);if(b&&ok(b)){onHit?.();return b;}}
+ if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(ok(b)){packBytesSeen+=b.length;onHit?.();return b;}await cache.delete(url);}}catch{/* cache broken: network */}}
  aborted(o.signal);
- const net=(async()=>{let b=await fetchBytes(url,o,init);
-  if(!ok(b)){b=await fetchBytes(url,o,{...init,cache:'reload'});if(!ok(b))throw new PrebuiltUnavailable('integrity',`${p.file}: ${b.length} bytes`);}return b;})();
- if(!prefetching.has(url))prefetching.set(url,net);
- let b:Uint8Array;try{b=await net;}finally{if(prefetching.get(url)===net)prefetching.delete(url);}
+ const ac=new AbortController(),fwd=()=>ac.abort();o.signal?.addEventListener('abort',fwd,{once:true});
+ const rec:Shared={p:null as unknown as Promise<Uint8Array>,last:clock(),killed:false,abort:()=>ac.abort(),retry:new Set()};
+ const o2:LoadOptions={...o,signal:ac.signal,onBytes:n=>{rec.last=clock();packBytesSeen+=n;o.onBytes?.(n);},
+  onRetry:(k,e)=>{rec.last=clock();o.onRetry?.(k,e);for(const f of rec.retry)try{f(k,e);}catch{/* a joiner's beacon */}}};
+ rec.p=(async()=>{let b=await fetchBytes(url,o2,init);
+  if(!ok(b)){b=await fetchBytes(url,o2,{...init,cache:'reload'});if(!ok(b))throw new PrebuiltUnavailable('integrity',`${p.file}: ${b.length} bytes`);}return b;})();
+ prefetching.set(url,rec);
+ let b:Uint8Array;
+ try{b=await rec.p;}
+ catch(e){// a joiner's stall guard killed our request (not our own signal): join its new request, or fetch again
+  if(rec.killed&&!o.signal?.aborted)return packBytes(m,p,cache,o,init,onHit);throw e;}
+ finally{o.signal?.removeEventListener('abort',fwd);if(prefetching.get(url)===rec)prefetching.delete(url);}
  fetchedPacks.add(url);
  if(cache){try{await cache.put(url,new Response(b as BodyInit,{headers:{'content-type':'application/octet-stream'}}));}catch{/* quota / private mode */}}
  return b;
@@ -243,7 +276,8 @@ export type StreamOptions=LoadOptions&{
  caches?:CachesLike|null};
 export type PackStream=AsyncIterable<Pack>&{
  /** the consumer is done with a pack (all its chunks uploaded and freed): lets the next pack be fetched. */ release(packId:string):void;
- /** packs alive now and the most ever alive at once. */ stats():{alive:number;peakAlive:number;loaded:number;total:number;fromCache:number}};
+ /** packs alive now and the most ever alive at once. */ stats():{alive:number;peakAlive:number;loaded:number;total:number;fromCache:number};
+ /** pb5: fail the stream now with `e` (the iterator throws it; no more packs are fetched). */ kill?(e:PrebuiltUnavailable):void};
 
 /**
  * Streams the packs nearest-first. Iterate with `for await (const pack of s)`; release each pack when its chunks are on the GPU.
@@ -285,7 +319,8 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
    void pruneIslandCaches(m.bakeId,o.caches);
   }finally{o.signal?.removeEventListener('abort',onAbort);results.clear();if(!failed&&next<list.length)failed=new PrebuiltUnavailable('aborted','iterator closed');}
  };
- return {[Symbol.asyncIterator]:it,release(id:string){if(alive.delete(id))pump();},stats:()=>({alive:alive.size,peakAlive:peak,loaded,total,fromCache})};
+ return {[Symbol.asyncIterator]:it,release(id:string){if(alive.delete(id))pump();},stats:()=>({alive:alive.size,peakAlive:peak,loaded,total,fromCache}),
+  kill(e:PrebuiltUnavailable){failed??=e;ready();}};
 }
 
 /**
@@ -294,17 +329,30 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
  * opens for the remaining packs after `delayMs * attempt`, up to `attempts` in all; then the last error is thrown (the caller falls
  * back). 'aborted' and 'decode-unsupported' are never retried. Only one attempt is open at a time (open() aborts the previous one).
  */
-export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStream,o:{attempts?:number;delayMs?:number;signal?:AbortSignal;onRestart?:(attempt:number,reason:string,delivered:number)=>void}={}):PackStream{
- const attempts=Math.max(1,o.attempts??3),done=new Set<string>();let cur:PackStream|null=null,tries=0;
+export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStream,o:{attempts?:number;delayMs?:number;signal?:AbortSignal;onRestart?:(attempt:number,reason:string,delivered:number)=>void;
+ /** pb5 (Dec 1, pb4 verify finding 3): give up at once (no restarts) when NO pack byte (network or cache) has arrived this long after the
+  *  stream opened. Progress decides, not attempts: a dead network used to take 3 attempts x 5 tries (~80 s) to fall back. */noProgressMs?:number;
+ /** pb5: true = the device says it is offline (navigator.onLine false): give up at once if nothing has arrived. */offline?:()=>boolean}={}):PackStream{
+ const attempts=Math.max(1,o.attempts??3),done=new Set<string>();let cur:PackStream|null=null,tries=0,dead:PrebuiltUnavailable|null=null;
+ const wake=new AbortController();
  const it=async function*():AsyncGenerator<Pack>{
-  for(;;){
-   tries++;cur=open(tries===1?undefined:m.packs.filter(p=>!done.has(p.id)).map(p=>p.id));
-   try{for await(const pack of cur){done.add(pack.id);yield pack;}return;}
-   catch(e){const reason=e instanceof PrebuiltUnavailable?e.reason:'';
-    if(!reason||reason==='aborted'||reason==='decode-unsupported'||tries>=attempts||o.signal?.aborted)throw e;
-    try{o.onRestart?.(tries+1,reason,done.size);}catch{}
-    await sleep((o.delayMs??1000)*tries,o.signal);}
-  }
+  const n0=packBytesSeen;let from=clock(),tick=from;
+  const check=()=>{if(dead||packBytesSeen!==n0||done.size)return;const t=clock();if(t-tick>2000)from+=t-tick;/* blocked thread */tick=t;
+   const off=!!o.offline?.(),stuck=!!o.noProgressMs&&t-from>o.noProgressMs;
+   if(off||stuck){dead=new PrebuiltUnavailable('fetch-failed',off?'offline':`no-progress ${Math.round((t-from)/1000)}s`);cur?.kill?.(dead);wake.abort();}};
+  const wd=(o.noProgressMs||o.offline)&&typeof setInterval==='function'?setInterval(check,500):null;
+  const onAbort=()=>wake.abort();o.signal?.addEventListener('abort',onAbort,{once:true});
+  try{
+   for(;;){
+    if(dead)throw dead;
+    tries++;cur=open(tries===1?undefined:m.packs.filter(p=>!done.has(p.id)).map(p=>p.id));
+    try{for await(const pack of cur){done.add(pack.id);yield pack;}return;}
+    catch(e){if(dead)throw dead;const reason=e instanceof PrebuiltUnavailable?e.reason:'';
+     if(!reason||reason==='aborted'||reason==='decode-unsupported'||tries>=attempts||o.signal?.aborted)throw e;
+     try{o.onRestart?.(tries+1,reason,done.size);}catch{}
+     try{await sleep((o.delayMs??1000)*tries,wake.signal);}catch(e2){throw dead??e2;}}
+   }
+  }finally{if(wd)clearInterval(wd);o.signal?.removeEventListener('abort',onAbort);}
  };
  return {[Symbol.asyncIterator]:it,release(id:string){cur?.release(id);},
   stats:()=>{const s=cur?cur.stats():{alive:0,peakAlive:0,loaded:0,total:m.bytes,fromCache:0};return {...s,attempts:tries} as ReturnType<PackStream['stats']>;}};
@@ -318,10 +366,58 @@ export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStre
  */
 export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:CachesLike|null}={}):Promise<{cached:number;total:number;ok:boolean}>{
  let cached=0,total=0;
+ // pb5: the same 15 s no-bytes guard as the stream (a stalled pack used to hold the prefetch, and a stream joining it, for 30 s)
+ o={...o,stallMs:o.stallMs??15000};
+ if(pfMeter.running)return {cached,total,ok:false};pfMeter.running=true;
  try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(m.bakeId,o.caches);
   // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
   // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
-  for(const p of m.packs){aborted(o.signal);if(cache||!fetchedPacks.has(joinUrl(m.base,p.file)))await packBytes(m,p,cache,o,{priority:'low'} as RequestInit);cached+=p.bytes;}
+  for(const p of m.packs){aborted(o.signal);
+   if(cache||!fetchedPacks.has(joinUrl(m.base,p.file))){const t=clock();let hit=false;await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});
+    if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}
+   cached+=p.bytes;}
   void pruneIslandCaches(m.bakeId,o.caches);return {cached,total,ok:true};
  }catch{return {cached,total,ok:false};}
+ finally{pfMeter.running=false;}
+}
+/** pb5: what the title prefetch has downloaded over the network this page (bytes, ms spent on those requests) and whether it runs. */
+const pfMeter={bytes:0,ms:0,running:false};
+export const prefetchMeter=()=>({...pfMeter});
+
+/** pb5 (Dec 1): compressed bytes of this bake's packs already in Cache Storage (or fetched this page when there is none). Never throws. */
+export async function cachedPackBytes(m:IslandManifest,cs?:CachesLike|null):Promise<number>{
+ let n=0;try{const c=await openCache(m.bakeId,cs);
+  for(const p of m.packs){const u=joinUrl(m.base,p.file);let have=!c&&fetchedPacks.has(u);if(c){try{have=!!(await c.match(u));}catch{/* broken cache */}}if(have)n+=p.bytes;}}catch{/* none */}
+ return n;
+}
+
+/**
+ * pb5 (Dec 1, pb4 verify NOTE "slow first visit"): at Play, packs or the device build? On a slow first visit the 9.7 MB download costs
+ * more than the pre-built path saves (Fast 4G, empty cache: 26.8 s vs 21.7 s). The pre-built path can afford PB_AFFORD_MS of download:
+ * the device build's time minus the pre-built time with a warm cache (Chrome iPhone 13 4x CPU, measured Dec 1: see PB_AFFORD_MS).
+ */
+// Break-even, Chrome iPhone 13 4x CPU on localhost (pb4 verify Dec 1, 3 runs each, title prefetch done = warm): device build 21.3 /
+// 21.5 / 21.5 s, pre-built 17.6 / 17.6 / 18.8 s -> 21.4 - 18.0 = 3.4 s. (WebKit: 16.9 - 10.6 = 6.3 s: Safari could afford more; the
+// 4x Chrome figure is the conservative one.) Fast 4G check: empty cache 26.8 s vs warm 16.6 s = 10.2 s for 9.7 MB at 9 Mbps (8.6 s of
+// pure download): the download barely overlaps the builders, so ETA = remaining bytes / throughput is compared with this straight.
+export const PB_AFFORD_MS=3400;
+/** at least this fraction of the bytes cached = packs, whatever the network. */
+export const PB_MOSTLY_CACHED=0.8;
+/** Network Information `downlink` under this (Mbps) = slow. Chrome caps `downlink` at 10: at the cap it says nothing, the measured
+ *  prefetch throughput is used instead. */
+export const PB_SLOW_DOWNLINK_MBPS=6,PB_DOWNLINK_CAP_MBPS=10;
+/** the title prefetch's throughput is trusted from this many bytes on. */
+export const PB_MIN_SAMPLE_BYTES=256*1024;
+export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean};
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number}):{packs:boolean;reason:string}{
+ const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??PB_AFFORD_MS,c=i.conn??null;
+ if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached'};
+ if(c?.saveData)return {packs:false,reason:'savedata'};
+ if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType};
+ const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
+ const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
+ if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS)return {packs:false,reason:`downlink ${dl}`};const e=eta(dl);return e>afford?{packs:false,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`}:{packs:true,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`};}
+ const mt=i.meter;
+ if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);const r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;return e>afford?{packs:false,reason:r}:{packs:true,reason:r};}
+ return {packs:true,reason:'nodata'};
 }

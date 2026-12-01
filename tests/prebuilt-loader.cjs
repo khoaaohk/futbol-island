@@ -79,6 +79,43 @@ assert.ok(mS.packs.length>=4,'several packs');
  const s2=L.resilientPacks(m,order=>L.streamPacks(m,{order,fetchImpl:async(u,i)=>{if(u.endsWith(bad))throw new TypeError('down');return base.fetch(u,i);},caches:null,backoffMs:1}),{attempts:3,delayMs:1,onRestart:()=>{}});
  assert.equal(await reasonOf(async()=>{for await(const p of s2)s2.release(p.id);}),'fetch-failed');assert.equal(s2.stats().attempts,3);
  console.log(`resilient stream: restarts ${JSON.stringify(restarts)}, then gives up after 3 attempts`);}
+// pb5 fix 1 (pb4 verify finding 2): a pack request started by the title prefetch that stalls is covered by the STREAM's stall guard:
+// the stream aborts the shared request, reports a retry and fetches the pack itself (the prefetch re-joins and finishes)
+{const hang=mS.packs[0].file,base=server(dirS);let hung=0;const retries=[];
+ const fetchH=async(url,init={})=>{if(url.endsWith(hang)&&hung++===0)return new Promise((_,rej)=>init.signal?.addEventListener('abort',()=>rej(new DOMException('aborted','AbortError'))));return base.fetch(url,init);};
+ const m=await L.loadManifest(BASE,{fetchImpl:base.fetch});const pfP=L.prefetchIsland(BASE,{fetchImpl:fetchH,caches:cacheStub(),stallMs:60000})/* a cache: without one the prefetch skips packs this page already fetched */;await new Promise(r=>setTimeout(r,20));
+ const t=Date.now();const {got}=await drain(m,{fetchImpl:fetchH,caches:null,stallMs:400,backoffMs:1,onRetry:(k,e)=>retries.push(e)});const dt=Date.now()-t;
+ verify(syn,got);assert.ok(retries.some(e=>/stall \(shared/.test(e)),JSON.stringify(retries));assert.ok(dt<3000,'shared stall caught in '+dt);
+ const pf=await pfP;assert.equal(pf.ok,true);assert.equal(L.prefetchMeter().running,false);
+ console.log(`pb5 stalled shared (prefetch) request: stream retried after ${dt} ms, prefetch finished`);}
+// pb5 fix 2 (finding 3): a dead network falls back on PROGRESS, not attempts: no pack byte for noProgressMs = give up at once (no restarts);
+// navigator offline = at once; partial progress still restarts
+{const base=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:base.fetch});const acs=[];
+ const dead=async()=>{throw new TypeError('Failed to fetch');};
+ const openD=(f)=>order=>{const ac=new AbortController();acs.push(ac);return L.streamPacks(m,{order,fetchImpl:f,caches:null,retries:4,backoffMs:1500,signal:ac.signal});};
+ const restarts=[];let t=Date.now();const s=L.resilientPacks(m,openD(dead),{attempts:3,delayMs:1000,noProgressMs:600,onRestart:(k)=>restarts.push(k)});
+ let err=null;try{for await(const p of s)s.release(p.id);}catch(e){err=e;}const dt=Date.now()-t;acs.forEach(a=>a.abort());
+ assert.ok(err instanceof L.PrebuiltUnavailable&&err.reason==='fetch-failed'&&/no-progress/.test(err.message),String(err));assert.deepEqual(restarts,[]);assert.ok(dt<2000,'dead net gave up in '+dt);
+ t=Date.now();const s2=L.resilientPacks(m,openD(dead),{attempts:3,noProgressMs:60000,offline:()=>true});
+ let e2=null;try{for await(const p of s2)s2.release(p.id);}catch(e){e2=e;}const dt2=Date.now()-t;acs.forEach(a=>a.abort());
+ assert.ok(e2&&/offline/.test(e2.message),String(e2));assert.ok(dt2<1500,'offline gave up in '+dt2);
+ // partial progress (one pack down for its first 6 tries): the restarts still happen and the stream completes
+ const bad=mS.packs[2].file;let downFor=6;const r3=[];const s3=L.resilientPacks(m,order=>L.streamPacks(m,{order,fetchImpl:async(u,i)=>{if(u.endsWith(bad)&&downFor-->0)throw new TypeError('down');return base.fetch(u,i);},caches:null,backoffMs:1}),{attempts:3,delayMs:1,noProgressMs:600,onRestart:k=>r3.push(k)});
+ const got=[];for await(const p of s3){got.push(p);s3.release(p.id);}verify(syn,got);assert.deepEqual(r3,[2,3]);
+ console.log(`pb5 dead network: fallback after ${dt} ms (no restarts), offline after ${dt2} ms; partial progress restarts ${JSON.stringify(r3)}`);}
+// pb5 fix 3: packs or device build at Play
+{const C=L.choosePackPath,T=9.7*1048576;
+ assert.equal(C({total:T,cached:0.85*T}).packs,true);assert.equal(C({total:T,cached:0.85*T,conn:{effectiveType:'2g'}}).packs,true,'mostly cached wins');
+ assert.equal(C({total:T,cached:0,conn:{saveData:true}}).reason,'savedata');assert.equal(C({total:T,cached:0,conn:{effectiveType:'3g',downlink:10}}).reason,'ect-3g');
+ assert.equal(C({total:T,cached:0,conn:{effectiveType:'4g',downlink:4.5}}).packs,false);
+ assert.equal(C({total:T,cached:0,conn:{effectiveType:'4g',downlink:9}}).packs,false,'Fast 4G, empty cache: device');
+ assert.equal(C({total:T,cached:0.7*T,conn:{effectiveType:'4g',downlink:9}}).packs,true,'Fast 4G, 70% cached: packs');
+ assert.equal(C({total:T,cached:0,conn:{effectiveType:'4g',downlink:10},meter:{bytes:2e6,ms:100}}).packs,true,'at the cap: measured fast');
+ assert.equal(C({total:T,cached:0,meter:{bytes:1e6,ms:1600}}).packs,false,'Safari: measured 5 Mbps');
+ assert.equal(C({total:T,cached:0,meter:{bytes:1e5,ms:1000}}).reason,'nodata','too small a sample');assert.equal(C({total:T,cached:0}).reason,'nodata');
+ const cs=cacheStub(),srv=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});assert.equal(await L.cachedPackBytes(m,cs),0);
+ await drain(m,{fetchImpl:srv.fetch,caches:cs});assert.equal(await L.cachedPackBytes(m,cs),m.bytes);
+ console.log(`pb5 choice: rules ok (afford ${L.PB_AFFORD_MS} ms), cachedPackBytes ok`);}
 // fetch-failed: one pack always fails (3 tries)
 {const bad=mS.packs[2].file;const srv=server(dirS,{fail:u=>u.endsWith(bad)});const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});
  assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv.fetch,caches:null,backoffMs:1})),'fetch-failed');assert.equal(srv.calls.filter(u=>u.endsWith(bad)).length,3);}
