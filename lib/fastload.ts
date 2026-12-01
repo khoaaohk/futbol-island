@@ -19,6 +19,8 @@ export function flOn(name:FlLever):boolean{
 }
 /** Townsfolk / far systems within this distance of the spawn are ready for frame 0; the rest arrive right after it. */
 export const FL_NEAR_M=60;
+/** Per frame after frame 0: the time the deferred townsfolk may take (a few rigs a frame). */
+export const NPC_FILL_MS=8;
 /** Everything deferred has arrived: `fl:all` is written once all registered pieces called done(). */
 let pending=0,armed=false,fired=false;const t0=typeof performance!=='undefined'?performance.now():0;
 export function flDefer():()=>void{pending++;let once=false;return()=>{if(once)return;once=true;pending--;flCheck();};}

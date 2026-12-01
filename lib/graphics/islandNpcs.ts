@@ -77,7 +77,11 @@ function npcEmoteMotion(fx:{kind:number;age:number;v:number},reduced:boolean):{c
 }
 /** A swimmer's rig pose from its loop state (npcSwim.ts); a wave hello while someone is close. No allocation. */
 function npcSwimPose(p:SwimRigPose,s:NpcSwimState,hello:boolean){p.kind=s.kind;p.phase=s.phase;p.effort=s.effort;p.wave=hello?1:s.wave;p.bob=s.bob;return p;}
-export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:BallReactions){
+/** fastload-1 (fl_npcs): townsfolk whose home is farther than `nearM` from `from` are placed / rigged after frame 0 (fillFar). Only
+ *  plain walkers are deferred: boat decks (floor), swimmers, freestylers and the assistant referees are always made at once, so the
+ *  lists derived from them below stay whole. Without `defer` the townsfolk are made exactly as before (same order, same indices). */
+export type NpcDefer={from:{x:number;z:number};nearM:number};
+export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:BallReactions,defer?:NpcDefer){
  const root=new T.Group();root.name='island-townsfolk';scene.add(root);
  const textures:T.Texture[]=[],materials:T.Material[]=[],geometriesOwned:T.BufferGeometry[]=[];
  // Name tags (QA Nov 14 2026, overnight multiplayer round 3 memory pass): only ONE tag is ever visible (shownTag below), yet every
@@ -91,7 +95,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
  // render order), like the train's talk tag; it only ever shows over the NPC you're beside, so it never floats through a wall far off.
  const tagMaterial=new T.SpriteMaterial({map:tagTexture,depthTest:false,depthWrite:false,toneMapped:!comicPlates()});materials.push(tagMaterial);
  const canTravel=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>safeNpcPath(a,b,placement.isWalkable,placement.heightAt);
- const entries=NPC_DIALOGUES.map((definition,index)=>{
+ const makeEntry=(definition:NpcDefinition,index:number)=>{
   const authoredRoute=CAFE_NPC_ROUTES[definition.id];
   // DRIP FC Stadium walkers (lib/town/stadiumNpcs.ts): authored waypoints on the paving, height from the ground; no snap, no jitter loop.
   const stadiumRoute=STADIUM_NPC_ROUTES[definition.id];
@@ -126,8 +130,13 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   if(authoredRoute){route.splice(0,route.length,...authoredRoute.map(p=>({...p})));routine.speed=.9;routine.socialCooldown=Infinity;
    if(definition.id==='cafe-oren'){routine.waypoint=authoredRoute.findIndex(p=>p.pause===7);Object.assign(position,route[routine.waypoint]);routine.target={...position};rig.root.position.set(position.x,position.y,position.z);}
   }
-  return {routeTravel:authoredRoute?(a:Position,b:Position)=>onCafeRoute(a,b,authoredRoute,routine.waypoint):undefined,id:definition.id,definition,rig,position,home:{x,z},label,activity,freestyle,ride,lastPosition:{x,z},workTime:index*1.7,worker:Boolean(activity||freestyle||seat||swim),seat,seatHeld:0,swim,swimPose:(swim?{w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'feet',shake:0,wave:0,bob:0}:null) as SwimRigPose|null,loungeBase:seat&&definition.pose==='lie'?copyTrickPose(createTrickPose(),seat):null,loungeOn:false,loungeSeed:index*3.7,route,routine,near:false,stunned:false,ix:null as {s:NpcScript;age:number}|null,ixOut:{slow:1,arm:-1,armW:0,spin:0,bow:0,nod:0,hop:0,lean:0,yaw:0} as NpcIx,mx:null as {a:MoveAnswer;age:number}|null,mxOut:{slow:1,arm:-1,armW:0,nod:0,look:0} as MoveAnswerOut,head:rig.root.getObjectByName('player-head')??null,baseSpeed:routine.speed,sm:seat&&!definition.floor&&(definition.pose==='bench'||definition.pose==='sit')?createSeatSM(x,z,definition.workYaw??0):null,seatTorso:seat?seat.torsoPitch:0,fx:{kind:-1,age:0,v:-1},fxDur:0,pass:null as ActorPose|null,passBall:{x:0,y:0,z:0},duetBall:null as null|{x:number;y:number;z:number},emoteStep:null as null|{x:number;y:number;z:number},labelStatus:'',labelCanvas:canvas,labelTexture:texture,rigElapsed:0,poseSlot:(index*.618034)%1/POSE_HZ,poseBucket:-1,distance:Infinity,leftShoulder:rig.root.getObjectByName('left-shoulder'),rightShoulder:rig.root.getObjectByName('right-shoulder'),rightElbow:rig.root.getObjectByName('right-elbow')};
- });
+  return {nIndex:index,routeTravel:authoredRoute?(a:Position,b:Position)=>onCafeRoute(a,b,authoredRoute,routine.waypoint):undefined,id:definition.id,definition,rig,position,home:{x,z},label,activity,freestyle,ride,lastPosition:{x,z},workTime:index*1.7,worker:Boolean(activity||freestyle||seat||swim),seat,seatHeld:0,swim,swimPose:(swim?{w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'feet',shake:0,wave:0,bob:0}:null) as SwimRigPose|null,loungeBase:seat&&definition.pose==='lie'?copyTrickPose(createTrickPose(),seat):null,loungeOn:false,loungeSeed:index*3.7,route,routine,near:false,stunned:false,ix:null as {s:NpcScript;age:number}|null,ixOut:{slow:1,arm:-1,armW:0,spin:0,bow:0,nod:0,hop:0,lean:0,yaw:0} as NpcIx,mx:null as {a:MoveAnswer;age:number}|null,mxOut:{slow:1,arm:-1,armW:0,nod:0,look:0} as MoveAnswerOut,head:rig.root.getObjectByName('player-head')??null,baseSpeed:routine.speed,sm:seat&&!definition.floor&&(definition.pose==='bench'||definition.pose==='sit')?createSeatSM(x,z,definition.workYaw??0):null,seatTorso:seat?seat.torsoPitch:0,fx:{kind:-1,age:0,v:-1},fxDur:0,pass:null as ActorPose|null,passBall:{x:0,y:0,z:0},duetBall:null as null|{x:number;y:number;z:number},emoteStep:null as null|{x:number;y:number;z:number},labelStatus:'',labelCanvas:canvas,labelTexture:texture,rigElapsed:0,poseSlot:(index*.618034)%1/POSE_HZ,poseBucket:-1,distance:Infinity,leftShoulder:rig.root.getObjectByName('left-shoulder'),rightShoulder:rig.root.getObjectByName('right-shoulder'),rightElbow:rig.root.getObjectByName('right-elbow')};
+ };
+ const plainFar=(d:NpcDefinition)=>!!defer&&!d.floor&&!d.swim&&d.freestyle===undefined&&!AR_TRACKS[d.id]&&Math.hypot(d.x-defer.from.x,d.z-defer.from.z)>defer.nearM;
+ const farQueue:number[]=[];NPC_DIALOGUES.forEach((d,i)=>{if(plainFar(d))farQueue.push(i);});
+ if(defer)farQueue.sort((a,b)=>Math.hypot(NPC_DIALOGUES[a].x-defer.from.x,NPC_DIALOGUES[a].z-defer.from.z)-Math.hypot(NPC_DIALOGUES[b].x-defer.from.x,NPC_DIALOGUES[b].z-defer.from.z));
+ const deferred=new Set(farQueue);
+ const entries=NPC_DIALOGUES.flatMap((definition,index)=>deferred.has(index)?[]:[makeEntry(definition,index)]);
  const neighborhood:typeof entries=[],frozen=new Set<string>(),entryById=new Map(entries.map(entry=>[entry.id,entry]));
  // Freestyle pairs on the court (freestyleRoutine.ts): one shared timeline, so the ball they pass meets both. `freestyleClock` is
  // the routines' shared clock; it stops while the island is paused (a conversation), like their tricks.
@@ -143,7 +152,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   tagC.project(camera);tagE.project(camera);if(tagC.z>1||tagC.z<-1)return false;const hw=Math.abs(tagE.x-tagC.x),hh=Math.abs(tagE.y-tagC.y);
   meA.set(player.x,player.y+.05,player.z).addScaledVector(camRight,-.35);meB.set(player.x,player.y+1.75,player.z).addScaledVector(camRight,.35);meA.project(camera);meB.project(camera);
   return Math.min(meA.x,meB.x)<tagC.x+hw&&Math.max(meA.x,meB.x)>tagC.x-hw&&Math.min(meA.y,meB.y)<tagC.y+hh&&Math.max(meA.y,meB.y)>tagC.y-hh;};
- const stats={posed:0,offscreenSkipped:0,slowRoutine:0,moving:0};/* Heat audit Oct 17 2026: townsfolk near, drawn and on screen that are visibly animating (see MOVING_RANGE) */const seenXZ=new Float32Array(entries.length*2).fill(1e9);
+ const stats={posed:0,offscreenSkipped:0,slowRoutine:0,moving:0};/* Heat audit Oct 17 2026: townsfolk near, drawn and on screen that are visibly animating (see MOVING_RANGE) */const seenXZ=new Float32Array(NPC_DIALOGUES.length*2).fill(1e9);
  const truckWitnesses=new Map<string,{remaining:number;x:number;z:number}>();
  const reactToTruck=(id:string,x:number,z:number)=>{truckWitnesses.set(id,{remaining:4.8,x,z});};
  // One name tag at a time (user, Oct 1 2026; lib/graphics/npcTagFocus.ts): the closest townsperson, held with the HUD arbiter's
@@ -165,7 +174,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
  // step (about 9 cm) as about one CSS pixel; their poses already run at 10 Hz beyond FAR_POSE.
  const lagNpc=lagOn('npc'),farRoutine:typeof entries=[];let farRoutineDt=0,farParity=false;
  // fewerAmbient (visible heat option, OFF by default; lib/graphics/heatTier HEAT_OPTIONS): 40% of townsfolk are not drawn, routined or talkable on phones.
- const thinAmbient=heatOptions().fewerAmbient&&typeof window!=='undefined'&&window.matchMedia('(pointer: coarse)').matches;let thinnedSet:Set<object>|null=null;const thinnedAmbient=(entry:object)=>thinAmbient&&(thinnedSet??=new Set(entries.filter((e,i)=>(i%5===1||i%5===3)&&!e.definition.floor))).has(entry);
+ const thinAmbient=heatOptions().fewerAmbient&&typeof window!=='undefined'&&window.matchMedia('(pointer: coarse)').matches;let thinnedSet:Set<object>|null=null;const thinnedAmbient=(entry:object)=>thinAmbient&&(thinnedSet??=new Set(entries.filter(e=>(e.nIndex%5===1||e.nIndex%5===3)&&!e.definition.floor))).has(entry);
  // DRIP FC Stadium islanders (lib/town/stadiumNpcs.ts): only the first stadiumNpcBudget(phone, tier) by heatRank show, plus the first
  // viewingCrowd(phone, tier) of the public-viewing crowd; the rest are thinned (not drawn, routined or talkable). Read once per update.
  let stadiumCap=Infinity,viewCap=Infinity,saverLow=false;const away=new Set<string>();// Island Line Phase 4: a station islander riding a train (Town setAway) is not drawn, routined or talkable
@@ -296,5 +305,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
 
  /** The swimmers (npcSwim.ts) for Town's swim ripples: their loop state, distance to the player and visibility. */
  const swimmers=entries.filter(e=>e.swim);
- return {swimmers,react,interact,duet,passBy,standUp,setSparkHook(fn:((x:number,y:number,z:number)=>void)|null){sparkHook=fn;},reactToTruck,setAway(id:string,on:boolean){if(on)away.add(id);else away.delete(id);},isAway:(id:string)=>away.has(id),stats,root,entries,update,nearest,pick,get taggedId(){return shownTag?.id??null;},setDrawDistance(metres:number|null){drawLimit=metres;},/** Name tags hide behind these solids (lib/town/tagOcclusion.ts createTagOcclusion); null: never. */setTagOcclusion(o:typeof tagOcclusion){tagOcclusion=o;},setFocus(f:{x:number;z:number;r:number;still?:boolean}|null){focusAt=f;stillPasses=0;},dispose:()=>{entries.forEach(entry=>{entry.activity?.dispose();entry.freestyle?.dispose();entry.ride?.dispose();entry.rig.dispose();});textures.forEach(texture=>texture.dispose());geometriesOwned.forEach(g=>g.dispose());materials.forEach(material=>material.dispose());root.removeFromParent();}};
+ /** fastload-1: make deferred townsfolk, nearest first, for up to `budgetMs`; true when none are left. */
+ const fillFar=(budgetMs:number):boolean=>{const t0=performance.now();while(farQueue.length&&performance.now()-t0<budgetMs){const i=farQueue.shift()!;const e=makeEntry(NPC_DIALOGUES[i],i);entries.push(e);entryById.set(e.id,e);thinnedSet=null;}return farQueue.length===0;};
+ return {fillFar,farLeft:()=>farQueue.length,swimmers,react,interact,duet,passBy,standUp,setSparkHook(fn:((x:number,y:number,z:number)=>void)|null){sparkHook=fn;},reactToTruck,setAway(id:string,on:boolean){if(on)away.add(id);else away.delete(id);},isAway:(id:string)=>away.has(id),stats,root,entries,update,nearest,pick,get taggedId(){return shownTag?.id??null;},setDrawDistance(metres:number|null){drawLimit=metres;},/** Name tags hide behind these solids (lib/town/tagOcclusion.ts createTagOcclusion); null: never. */setTagOcclusion(o:typeof tagOcclusion){tagOcclusion=o;},setFocus(f:{x:number;z:number;r:number;still?:boolean}|null){focusAt=f;stillPasses=0;},dispose:()=>{entries.forEach(entry=>{entry.activity?.dispose();entry.freestyle?.dispose();entry.ride?.dispose();entry.rig.dispose();});textures.forEach(texture=>texture.dispose());geometriesOwned.forEach(g=>g.dispose());materials.forEach(material=>material.dispose());root.removeFromParent();}};
 }
