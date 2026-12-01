@@ -121,7 +121,7 @@ ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped true): pre-built only for a devic
  assert.deepEqual(D({rescueOn:true}),{on:false,why:'dark'},'rescue on, no mark: dark');
  assert.deepEqual(D({rescueOn:true,crashed:true}),{on:true,why:'rescue'},'rescue on + mark: packs wanted');
  assert.deepEqual(D({rescueOn:true,crashed:true,fail:F2}),{on:false,why:'failed'},'+ fail record: device');
- assert.deepEqual(D({rescueOn:true,crashed:true,died:true}),{on:false,why:'died'},'died in pre-built: device once');
+ assert.deepEqual(D({rescueOn:true,crashed:true,died:true}),{on:true,why:'rescue'},'flip-2: died in pre-built (counted in fail): stays pre-built');assert.deepEqual(D({rescueOn:true,rescued:true,died:true}),{on:true,why:'rescued'});assert.deepEqual(D({rescueOn:true,rescued:true,died:true,fail:F2}),{on:false,why:'failed'},'at the limit: device');
  assert.deepEqual(D({rescueOn:true,crashed:true,search:'?prebuilt=0'}),{on:false,why:'param'});
  assert.deepEqual(D({rescueOn:true,crashed:true,env:'0'}),{on:false,why:'env'},'kill switch wins');
  assert.deepEqual(D({rescueEnv:'1',crashed:true}),{on:true,why:'rescue'},'NEXT_PUBLIC_PREBUILT_RESCUE=1');assert.deepEqual(D({rescueOn:true,rescueEnv:'0',crashed:true}),{on:false,why:'dark'},'=0');
@@ -182,7 +182,7 @@ ok('iOS DEFAULT (flip-2, owner Dec 1 "all iphones"): PREBUILT_IOS_ON=true, PREBU
  const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),F2={b:'B1',n:2,r:'stall'};
  assert.deepEqual(D({ios:true}),{on:true,why:'ios'});assert.deepEqual(D({ios:false}),{on:false,why:'dark'},'Android / desktop');
  assert.deepEqual(D({ios:true,search:'?prebuilt=0'}),{on:false,why:'param'});assert.deepEqual(D({ios:true,env:'0'}),{on:false,why:'env'},'kill switch');
- assert.deepEqual(D({ios:true,classic:true}),{on:false,why:'classic'});assert.deepEqual(D({ios:true,fail:F2}),{on:false,why:'failed'});assert.deepEqual(D({ios:true,died:true}),{on:false,why:'died'});
+ assert.deepEqual(D({ios:true,classic:true}),{on:false,why:'classic'});assert.deepEqual(D({ios:true,fail:F2}),{on:false,why:'failed'});assert.deepEqual(D({ios:true,died:true}),{on:true,why:'ios'},'flip-2: a death stays pre-built (counted)');assert.deepEqual(D({ios:true,died:true,fail:F2}),{on:false,why:'failed'});
  assert.deepEqual(D({ios:true,fail:{...F2,b:'B0'}}),{on:true,why:'ios'},'an older build\'s record = a fresh try');
  assert.deepEqual(D({ios:true,iosEnv:'0'}),{on:false,why:'dark'},'NEXT_PUBLIC_PREBUILT_IOS=0');assert.deepEqual(D({ios:false,search:'?prebuilt=1'}),{on:true,why:'forced'},'?prebuilt=1 still forces');
  assert.deepEqual(D({ios:true,iosOn:false}),{on:false,why:'dark'});assert.deepEqual(D({ios:true,iosOn:false,iosEnv:'1'}),{on:true,why:'ios'},'NEXT_PUBLIC_PREBUILT_IOS=1');
@@ -201,7 +201,8 @@ ok('iOS DEFAULT (flip-2, owner Dec 1 "all iphones"): PREBUILT_IOS_ON=true, PREBU
   assert.equal(p.M.prebuiltPath(),want?'undecided':'device',k+' path');if(!want)assert.deepEqual([...store.keys()].filter(x=>/pb/.test(x)),[],k+': dark writes no pre-built keys');p.done();
   if(want){for(const [q,env,why] of [['?prebuilt=0',E,'param'],['',{NEXT_PUBLIC_PREBUILT_DEFAULT:'0'},'env'],['?look=classic',E,'classic'],['',{...E,NEXT_PUBLIC_PREBUILT_IOS:'0'},'dark']]){p=page(q,{env});assert.equal(p.M.prebuiltDecision().why,why,k+' '+why);assert.equal(p.M.prebuiltWanted(),false);p.done();}
    p=page('',{store:new Map([['fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'})]]),env:E});assert.equal(p.M.prebuiltDecision().why,'failed',k+' failed');p.done();
-   p=page('',{store:new Map([['fi2-pb-loading-v1','B1']]),env:E});assert.equal(p.M.prebuiltDecision().why,'died',k+' died');p.done();}});
+   {const st=new Map([['fi2-pb-loading-v1','B1']]);p=page('',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'ios'},k+' died #1: still pre-built');assert.equal(JSON.parse(st.get('fi2-pb-fail-v1')).n,1);p.done();
+    st.set('fi2-pb-loading-v1','B1');p=page('',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' died #2: device');assert.equal(JSON.parse(st.get('fi2-pb-fail-v1')).n,2);p.done();}}});
 });
 ok('W1 (flip-2): the 120 s wait cap is a COUNTED failure (wait-cap), not the ignored taken-early',()=>{
  assert.ok(!P.PB_FAIL_IGNORED.includes('wait-cap'));const store=new Map();let p=page('?prebuilt=1',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});
@@ -212,4 +213,59 @@ ok('W1 (flip-2): the 120 s wait cap is a COUNTED failure (wait-cap), not the ign
  assert.match(src('components/IslandReturnWarm.tsx'),/setTimeout\(\(\)=>\{if\(pb\)prebuiltWaitCap\(\);/);assert.match(src('lib/town/prebuiltIsland.ts'),/onPrebuiltWaitCap\(r=>\{if\(phase==='loading'\|\|phase==='ready'\)fail\(r\);\}\);/);
  assert.match(src('lib/town/prebuiltIsland.ts'),/wallMs:PB_WALL_MS/);
 });
-console.log(`prebuilt-path: ${n} passed`);
+// flip-2 fix (verify S3): iOS / rescue deaths stay pre-built until PB_FAIL_LIMIT; a duplicated tab's false death is given back (Web Lock).
+const IPH='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+function withDev(ua,touch,locks,fn){const keep={};for(const k of ['navigator','matchMedia','screen'])keep[k]=Object.getOwnPropertyDescriptor(globalThis,k);
+ Object.defineProperty(globalThis,'navigator',{value:{userAgent:ua,maxTouchPoints:touch,platform:'',locks},configurable:true,writable:true});
+ Object.defineProperty(globalThis,'matchMedia',{value:()=>({matches:touch>0}),configurable:true,writable:true});Object.defineProperty(globalThis,'screen',{value:{width:390,height:844},configurable:true,writable:true});
+ const restore=()=>{for(const k of Object.keys(keep))if(keep[k])Object.defineProperty(globalThis,k,keep[k]);else delete globalThis[k];};return Promise.resolve().then(fn).finally(restore);}
+const ss=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+// a page of tab `tab` (sessionStorage copied by a duplicate), with window events for the title re-read
+function tabPage(store,sess,env){const p=page('',{store,env});const ev=[];Object.assign(globalThis.window,{sessionStorage:sess,dispatchEvent:e=>ev.push(e.type)});p.ev=ev;return p;}
+const flush=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:''};
+ await withDev(IPH,5,undefined,()=>{// iOS default, real flow: packs -> die (same tab) -> wanted, n=1 -> packs -> die -> device ('failed')
+  const store=new Map(),sess=ss();let p=tabPage(store,sess,E);assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'ios'});p.M.setPrebuiltPath('packs');
+  assert.equal(store.get('fi2-pb-loading-v1').split('|').length,4,'mark = build|tab|at|page');p.done();
+  p=tabPage(store,sess,E);assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'ios'},'iOS death #1: the next load stays pre-built');assert.equal(JSON.parse(store.get('fi2-pb-fail-v1')).n,1);
+  store.set('fi2-crash-v1','1');store.set('fi2-crash-build-v1','B1');assert.equal(p.M.prebuiltLighterPath(),false,'the crash-level settings apply once pre-built has died');p.M.setPrebuiltPath('packs');p.done();
+  p=tabPage(store,sess,E);assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},'death #2: device build');assert.equal(JSON.parse(store.get('fi2-pb-fail-v1')).n,2);assert.equal(p.M.prebuiltPath(),'device');p.done();
+  console.log('ok   flip-2: iOS pre-built death #1 -> pre-built (n=1, crash-level graphics); #2 -> device (failed)');n++;
+ });
+ await withDev(IPH,5,undefined,()=>{const store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);let p=tabPage(store,ss(),E);
+  assert.equal(p.M.prebuiltLighterPath(),true,'crash mark, no pre-built failure: normal graphics on the pre-built try');p.done();});
+ {// rescue / rescued (Android): the same rule
+  const UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36',RE={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'1'};
+  await withDev(UA,5,undefined,()=>{for(const [k0,why] of [['fi2-crash-v1','rescue'],['fi2-pb-rescued-v1','rescued']]){
+   const store=new Map(k0==='fi2-crash-v1'?[['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]:[['fi2-pb-rescued-v1','B1']]),sess=ss();
+   let p=tabPage(store,sess,RE);assert.equal(p.M.prebuiltDecision().why,why);p.M.setPrebuiltPath('packs');p.done();
+   p=tabPage(store,sess,RE);assert.deepEqual(p.M.prebuiltDecision(),{on:true,why},why+' death #1: stays pre-built');p.M.setPrebuiltPath('packs');p.done();
+   p=tabPage(store,sess,RE);assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:why==='rescue'?'failed':'dark'},why+' death #2: device (the rescued flag goes at the limit)');p.done();}});
+  console.log('ok   flip-2: rescue / rescued deaths stay pre-built until the limit');n++;
+ }
+ {// non-iOS default-on path unchanged: died -> device ONCE
+  const store=new Map(),sess=ss();let p=tabPage(store,sess,{});assert.equal(p.M.prebuiltDecision().why,'default');p.M.setPrebuiltPath('packs');p.done();
+  p=tabPage(store,sess,{});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'died'},'default-on: device once');p.done();
+  p=tabPage(store,sess,{});assert.equal(p.M.prebuiltDecision().why,'default');p.done();
+  console.log('ok   flip-2: default-on path unchanged (died -> device once)');n++;
+ }
+ {// duplicate x2 while the original loads (its Web Lock held): given back, n stays 0, still pre-built, the title is told
+  const held=new Set(),locks={query:()=>Promise.resolve({held:[...held].map(name=>({name}))})};
+  await withDev(IPH,5,locks,async()=>{
+   const store=new Map(),sess=ss();let o=tabPage(store,sess,E);o.M.prebuiltDecision();o.M.setPrebuiltPath('packs');const mark=store.get('fi2-pb-loading-v1');held.add('fi2-load:'+mark.split('|')[3]);o.done();
+   for(let i=0;i<2;i++){const d=tabPage(store,sess,E);assert.deepEqual(d.M.prebuiltDecision(),{on:true,why:'ios'});await flush();await flush();
+    assert.equal(store.has('fi2-pb-fail-v1'),false,'dup '+i+': not counted');assert.equal(store.get('fi2-pb-loading-v1'),mark,'the opener keeps its mark');assert.ok(d.ev.includes('fi2-crash-undo'));
+    assert.equal(d.M.prebuiltLighterPath(),true);d.done();}
+   const p=tabPage(store,sess,E);assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'ios'},'still pre-built');await flush();p.done();
+   held.clear();const q=tabPage(store,sess,E);q.M.prebuiltDecision();await flush();await flush();assert.equal(JSON.parse(store.get('fi2-pb-fail-v1')).n,1,'lock not held: a real death is counted');q.done();
+  });
+  await withDev(IPH,5,{query:()=>Promise.resolve({held:[{name:'fi2-load:zzzz'}]})},async()=>{// a fail record that already had n=1 is put back as it was
+   const store=new Map([['fi2-pb-fail-v1',JSON.stringify({b:'B1',n:1,r:'stall'})],['fi2-pb-loading-v1','B1|t1|'+Date.now()+'|zzzz']]),sess=ss();sess.setItem('fi2-tab-v1','t1');
+   const d=tabPage(store,sess,E);assert.deepEqual(d.M.prebuiltDecision(),{on:false,why:'failed'},'provisional: at the limit');await flush();await flush();
+   assert.deepEqual(JSON.parse(store.get('fi2-pb-fail-v1')),{b:'B1',n:1,r:'stall'});assert.deepEqual(d.M.prebuiltDecision(),{on:true,why:'ios'},'re-made: pre-built again');assert.equal(d.M.prebuiltPath(),'undecided');d.done();});
+  console.log('ok   flip-2: a duplicated tab (opener still holds fi2-load:<page>) is not a pre-built death; n stays 0');n++;
+ }
+ assert.match(src('lib/playSession.ts'),/^let PAGE_ID='';$/m,'PAGE is lazy (no Math.random at import: tests/flight-turning.cjs)');assert.doesNotMatch(src('lib/playSession.ts'),/const PAGE=rid\(\)/);
+ console.log(`prebuilt-path: ${n} passed`);
+})().catch(e=>{console.error(e);process.exit(1);});

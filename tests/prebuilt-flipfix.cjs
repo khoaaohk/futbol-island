@@ -118,7 +118,7 @@ await ok('S2: another tab\'s fresh mark is not a death (and is left for it); a s
  const storage=new Map(),sA=new Map(),sB=new Map();
  const A=await sandbox('',{fetch:null,storage,session:sA});const PA=A.load('lib/prebuiltPath.ts');
  assert.equal(PA.prebuiltWanted(),false,'dark build');// defaultOn false: exercise the mark helpers directly
- PA.setPrebuiltPath('packs');const v=storage.get('fi2-pb-loading-v1');assert.match(v,/^B1\|\w+\|\d+$/);
+ PA.setPrebuiltPath('packs');const v=storage.get('fi2-pb-loading-v1');assert.match(v,/^B1\|\w+\|\d+\|\w+$/);
  const tabA=sA.get('fi2-tab-v1');assert.ok(tabA);
  assert.equal(PA.markIsDeath(v,'B1','other',Date.now()),false,'other tab, fresh');
  assert.equal(PA.markIsDeath(v,'B1','other',Date.now()+PA.PB_MARK_STALE_MS+1),true,'other tab, stale');

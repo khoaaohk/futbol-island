@@ -11,6 +11,8 @@
  *     the default on without the code flip),
  *   - this browser recorded PB_FAIL_LIMIT pre-built failures in THIS build (`fi2-pb-fail-v1`; a new build id gets a fresh try),
  *   - the last pre-built load on this browser died before it was stable (`fi2-pb-loading-v1` left over): the device build ONCE.
+ *     flip-2 fix (verify S3 blocker): ONLY on that default-on path. Where the pre-built island is the SAFER path (the iOS default, rescue,
+ *     rescued) a pre-built death is counted and the next load stays pre-built; the device build comes only at PB_FAIL_LIMIT.
  * `?prebuilt=1` forces it on (comic only), past the kill switch and the failure record. A missing manifest / current.json is the
  * loader's own fallback (`pb:fallback no-manifest`, not counted as a failure).
  *
@@ -20,7 +22,7 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
+import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
@@ -63,13 +65,11 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
   const ie=(i.iosEnv??'').trim();
   if(i.ios&&(ie==='1'||(ie!=='0'&&(i.iosOn??PREBUILT_IOS_ON)))){
    if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
-   if(i.died)return {on:false,why:'died'};
-   return {on:true,why:'ios'};}
+   return {on:true,why:'ios'};}// a death is already in `fail` (prebuiltDecision counts it): stay pre-built below the limit
   const re=(i.rescueEnv??'').trim(),rescue=re==='1'||(re!=='0'&&(i.rescueOn??PREBUILT_RESCUE_ON));
   if(!rescue||!(i.crashed||i.rescued))return {on:false,why:'dark'};
   if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
-  if(i.died)return {on:false,why:'died'};
-  return {on:true,why:i.crashed?'rescue':'rescued'};
+  return {on:true,why:i.crashed?'rescue':'rescued'};// as iOS: a death is counted, not a switch to the heavier device build
  }
  if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
  if(i.died)return {on:false,why:'died'};
@@ -99,7 +99,8 @@ const TAB_KEY='fi2-tab-v1';
 function tabId():string|null{const s=session();if(!s)return null;try{let t=s.getItem(TAB_KEY);if(!t){t=Math.random().toString(36).slice(2,10);s.setItem(TAB_KEY,t);}return t;}catch{return null;}}
 /** A mark from ANOTHER tab counts as a death only when it is this old (that tab died with it set; a live load clears it in ~1-2 min). */
 export const PB_MARK_STALE_MS=300_000;
-/** The mark: `<build>` or `<build>|<tab>|<at>`. Did the page that wrote it die loading pre-built in THIS build, as seen from this tab? */
+/** The mark: `<build>`, `<build>|<tab>|<at>` or (flip-2) `<build>|<tab>|<at>|<page>` (lib/playSession.ts pageId: its Web Lock
+ *  `fi2-load:<page>` is held while that page loads, so a duplicated tab, which copies sessionStorage and so the tab id, can check it). Did the page that wrote it die loading pre-built in THIS build, as seen from this tab? */
 export function markIsDeath(v:string,build:string,tab:string|null,now:number):boolean{
  const [b,t,at]=String(v).split('|');if(b!==build)return false;if(!t||!tab||t===tab)return true;
  const n=Number(at);return !Number.isFinite(n)||now-n>PB_MARK_STALE_MS;}
@@ -107,29 +108,46 @@ const search=():string=>{try{if(typeof window==='undefined'||!window.location)re
 /** Same rule as lib/graphics/comicLook.ts comicOn (kept here so this module does not import three). */
 function classicLook(q:string):boolean{try{const look=new URLSearchParams(q).get('look');return !(look==='comic'||(LOOK_COMIC&&look!=='classic'));}catch{return true;}}
 
-let decided:PbDecision|null=null;
+let decided:PbDecision|null=null,lastInputs:PbInputs|null=null,pathByLoader=false,pbDiedBuild=false;
+/** flip-2 (verify S3 #2): a death read from a mark whose page still holds its Web Lock is not a death (a `window.open` duplicate while
+ *  the opener loads). locks.query() is async and the decision is read at boot, so the death is counted first and given back here (as
+ *  lib/playSession.ts CRASH_BOOT does): the mark is restored, the record un-counted, the decision re-made, 'fi2-crash-undo' fired so the
+ *  title re-reads it. No Web Locks: counted as before. */
+function confirmDeath(mark:string,page:string,before:string|null,after:string){
+ try{const L=(typeof navigator!=='undefined'?(navigator as Navigator&{locks?:LockManager}).locks:undefined);if(!L||typeof L.query!=='function')return;
+  L.query().then(q=>{const held=(q&&q.held)||[];if(!held.some(h=>h&&h.name===LOAD_LOCK+page))return;const l=local();
+   try{if(l?.getItem(PB_LOADING_KEY)==null)l?.setItem(PB_LOADING_KEY,mark);if(l?.getItem(PB_FAIL_KEY)===after){if(before===null)l?.removeItem(PB_FAIL_KEY);else l?.setItem(PB_FAIL_KEY,before);}}catch{/* storage gone */}
+   if(lastInputs){const fail=parseFailRecord(before);lastInputs={...lastInputs,died:false,fail};pbDiedBuild=!!(fail&&fail.b===BUILD&&fail.n>0);const d=resolvePrebuilt(lastInputs);
+    if(d.on!==decided?.on||d.why!==decided?.why){decided=d;if(!d.on)path='device';else if(path==='device'&&!pathByLoader)path='undecided';}}
+   try{window.dispatchEvent(new Event('fi2-crash-undo'));}catch{/* none */}},()=>{/* no answer: counted */});}catch{/* counted */}
+}
 /** "Pre-built wanted?" for this page: read once (the first call consumes a died-in-pre-built mark), then fixed for the page. */
 export function prebuiltDecision():PbDecision{
  if(decided)return decided;
  if(typeof window==='undefined')return {on:false,why:'classic'};
- const l=local(),q=search();let fail:PbFailRecord|null=null,died=false;
+ const l=local(),q=search();let fail:PbFailRecord|null=null,died=false,deadMark='';
  try{fail=parseFailRecord(l?.getItem(PB_FAIL_KEY));}catch{fail=null;}
  try{const d=l?.getItem(PB_LOADING_KEY);if(d!==null&&d!==undefined){died=markIsDeath(d,BUILD,tabId(),Date.now());
   // another tab's fresh mark is left for that tab (it is still loading); ours, a stale one or another build's is consumed
-  if(died||d.split('|')[0]!==BUILD||!d.includes('|'))l?.removeItem(PB_LOADING_KEY);}}catch{died=false;}
+  if(died||d.split('|')[0]!==BUILD||!d.includes('|'))l?.removeItem(PB_LOADING_KEY);if(died)deadMark=d;}}catch{died=false;}
  // a death in pre-built mode also counts as a failure of this build (two = the device build until the next release)
- if(died){fail=bumpFailRecord(fail,BUILD,'died');try{l?.setItem(PB_FAIL_KEY,JSON.stringify(fail));}catch{}}
+ if(died){let before:string|null=null;try{before=l?.getItem(PB_FAIL_KEY)??null;}catch{before=null;}fail=bumpFailRecord(fail,BUILD,'died');const after=JSON.stringify(fail);try{l?.setItem(PB_FAIL_KEY,after);}catch{}
+  const pg=deadMark.split('|')[3];if(pg)confirmDeath(deadMark,pg,before,after);}
  // rescue input: a crash mark of THIS build (a new build clears older marks first, as the title does) or this tab's load death
  let crashed=false;const re=RESCUE_ENV.trim();if(re==='1'||(re!=='0'&&PREBUILT_RESCUE_ON))try{crashBuildReset(l);crashed=crashLevel(l)>0||window.sessionStorage.getItem(DIED_KEY)==='load';}catch{crashed=false;}/* rescue off: no storage touched (live) */
  let rescued=false;try{const r=l?.getItem(PB_RESCUED_KEY);if(r!==null&&r!==undefined){const keep=r===BUILD&&!(fail&&fail.b===BUILD&&fail.n>=PB_FAIL_LIMIT)&&!/[?&]prebuilt=0(&|$)/.test(q);if(keep)rescued=true;else l?.removeItem(PB_RESCUED_KEY);}}catch{rescued=false;}
  let ios=false;try{ios=isIosFamily(currentDeviceFamily().family);}catch{ios=false;}
- decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV});
+ lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV};
+ pbDiedBuild=!!(fail&&fail.b===BUILD&&fail.n>0);decided=resolvePrebuilt(lastInputs);
  if(!decided.on)path='device';
  return decided;
 }
 export const prebuiltWanted=():boolean=>prebuiltDecision().on;
-/* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel) */
-if(typeof window!=='undefined')registerLighterPath(prebuiltWanted);
+/* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel),
+   until the pre-built path has failed in this build (flip-2: an iOS / rescue death stays pre-built; the crash-level settings then give
+   the retry more room) */
+export const prebuiltLighterPath=():boolean=>{const on=prebuiltDecision().on;return on&&!pbDiedBuild;};
+if(typeof window!=='undefined')registerLighterPath(prebuiltLighterPath);
 /** The load is stable (lib/playSession.ts markStable) on the pre-built island taken because of rescue: remember it for this build. */
 export function notePrebuiltStable(l:Store|null=local()){try{if(path==='packs'&&decided&&(decided.why==='rescue'||decided.why==='rescued')&&BUILD)l?.setItem(PB_RESCUED_KEY,BUILD);}catch{}}
 if(typeof window!=='undefined')registerStableHook(()=>notePrebuiltStable());
@@ -142,8 +160,8 @@ export const prebuiltPathPacks=():boolean=>path==='packs';
 /** prebuiltIsland.ts at its decision points. 'packs' marks this browser "loading pre-built" until the game is stable or the page is
  *  left (lib/playSession.ts clears it with the load flag); 'device' clears that mark (a death now is a device-build death). */
 export function setPrebuiltPath(p:'packs'|'device'){
- path=p;const l=local();
- try{if(p==='packs'){const t=tabId();l?.setItem(PB_LOADING_KEY,t?`${BUILD}|${t}|${Date.now()}`:BUILD);watchHidden();}else clearOwnMark(l);}catch{/* private mode: no mark */}
+ path=p;pathByLoader=true;const l=local();
+ try{if(p==='packs'){const t=tabId();l?.setItem(PB_LOADING_KEY,t?`${BUILD}|${t}|${Date.now()}|${pageId()}`:BUILD);watchHidden();}else clearOwnMark(l);}catch{/* private mode: no mark */}
 }
 /** Removes the mark only when this tab wrote it (another tab's load keeps its own). */
 function clearOwnMark(l:Store|null){try{const v=l?.getItem(PB_LOADING_KEY);if(v===null||v===undefined)return;const t=tabId(),mt=v.split('|')[1];if(!t||!mt||mt===t)l?.removeItem(PB_LOADING_KEY);}catch{/* none */}}
@@ -168,4 +186,4 @@ export function recordPrebuiltFailure(reason:string):PbFailRecord|null{
 /** Clear the "loading pre-built" mark (the game is stable, or the page is left on purpose / hidden). */
 export function clearPrebuiltLoading(l:Store|null=local()){try{l?.removeItem(PB_LOADING_KEY);}catch{}}
 /** Tests only. */
-export function _resetPrebuiltPath(){decided=null;path='undecided';}
+export function _resetPrebuiltPath(){decided=null;lastInputs=null;pathByLoader=false;pbDiedBuild=false;path='undecided';}
