@@ -29,6 +29,14 @@ console.log(`math: ${fx.math.length} Chrome probes; crMath equals Chrome except 
  for(const [fn,a,b] of fx.math){const x=fn==='atan2'||fn==='pow'?[a,b]:[a];assert.ok(Object.is(f2[fn](...x),f[fn](...x)),'lib/crMath.ts differs: '+fn+' '+a);n++;}
  const g=Math.random,r=[];for(let i=0;i<20000;i++){const x=(g()-.5)*2e4;for(const fn of ['sin','cos','exp','atan']){const v=fn==='exp'?x/50:x;assert.ok(Object.is(f2[fn](v),f[fn](v)),'lib/crMath.ts differs: '+fn+' '+v);}r.push(x);}
  console.log(`lib/crMath.ts: ${n} Chrome probes + 80000 random calls identical to scripts/crMath.cjs`);}
+// 1c. prebuilt-4: lib/crMathProbe.ts (image mode skips crMath on an engine that returns Chrome's value for every probe) = fixture rows
+{const ts=require(require('node:module').createRequire(base+'/package.json').resolve('typescript'));const code=ts.transpileModule(fs.readFileSync(path.join(base,'lib/crMathProbe.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,id=>id==='./crMath'?{install:()=>()=>{}}:require(id));const P=mod.exports.MATH_PROBES;
+ const key=r=>JSON.stringify(r);const fxRows=new Set(fx.math.map(([fn,a,b,w])=>key(fn==='atan2'||fn==='pow'?[fn,a,b,w]:[fn,a,w])));
+ for(const r of P)assert.ok(fxRows.has(key(r)),'crMathProbe row not in the Chrome fixture: '+key(r));
+ const fns=new Set(P.map(r=>r[0]));assert.ok(fns.size>=11&&P.length>=200,'probe table too small');
+ assert.equal(mod.exports.engineMatchesBake(),false,"Node's fdlibm must fail the probe (it differs from Chrome)");
+ console.log(`crMathProbe: ${P.length} Chrome rows over ${fns.size} functions; Node fails the probe (crMath stays on for non-Chrome engines)`);}
 if(process.env.SKIP_BAKE)process.exit(0);
 // 2. the bake against Chrome's chunks
 const out=path.join(os.tmpdir(),`prebuilt-exact-${process.pid}.json`);

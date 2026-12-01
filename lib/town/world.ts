@@ -37,7 +37,7 @@ import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
 import {STADIUM} from './westParkLayout';
-import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback} from './prebuiltIsland';import {applyWorldData} from './prebuiltData';import {install as installCrMath} from '../crMath';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
+import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback} from './prebuiltIsland';import {applyWorldData} from './prebuiltData';import {installBakeMath} from '../crMathProbe';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
 import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
@@ -138,7 +138,7 @@ let oneGo=0;
 export function* buildTownSteps(scene:T.Scene):Generator<unknown,BuiltTown,unknown>{
   const inner=buildTownStepsInner(scene);let send:unknown;
   const cr=(()=>{try{return new URLSearchParams(urlSearch()).get('pbmath')!=='0';}catch{return true;}})();
-  for(;;){const un=cr&&prebuiltOn()?installCrMath(Math):null;let r:IteratorResult<unknown,BuiltTown>;
+  for(;;){const un=cr&&prebuiltOn()?installBakeMath(Math,urlSearch()):null;/* prebuilt-4: null when the engine's own Math already is the bake's (Chrome: lib/crMathProbe.ts) */let r:IteratorResult<unknown,BuiltTown>;
     try{r=inner.next(send as never) as IteratorResult<unknown,BuiltTown>;}finally{un?.();}
     if(r.done)return r.value;send=yield r.value;}
 }

@@ -1,7 +1,7 @@
 'use client';
 import type {ComponentType} from 'react';
 import {bootMark} from '@/lib/boot/perfMarks';
-import {install as installCrMath} from '@/lib/crMath';
+import {installBakeMath} from '@/lib/crMathProbe';
 
 /**
  * The game's code (Game.tsx → Town and its whole module graph), loaded once per page and shared by:
@@ -19,7 +19,7 @@ let promise:Promise<GameModule|null>|null=null,loaded:GameModule|null=null;
 function prebuiltMathWanted():boolean{try{const q=new URLSearchParams(location.search);return q.get('prebuilt')==='1'&&q.get('pbmath')!=='0'&&q.get('look')!=='classic';}catch{return false;}}
 export function loadGameModule():Promise<GameModule|null>{
  if(!promise)bootMark('game-chunk:start');
- if(!promise){const un=prebuiltMathWanted()?installCrMath(Math):null;const done=()=>{un?.();};
+ if(!promise){const un=prebuiltMathWanted()?installBakeMath(Math):null;/* prebuilt-4: null on engines whose Math is the bake's (Chrome) */const done=()=>{un?.();};
   promise=import('./Game').then(m=>{done();bootMark('game-chunk:done');return loaded=m;},()=>{done();promise=null;return null;});}
  return promise;
 }
