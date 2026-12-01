@@ -16,7 +16,7 @@
  * Heat: nothing runs before Play; while loading, one rAF loop moves the water (it ends when full) and one CSS wave loop runs
  * (removed with the button); the exit is one-shot WAAPI (transform/opacity); nothing is left running after the hand-off.
  */
-import {prebuiltWanted,prebuiltPath,prebuiltWaitCap,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';import {packProgress} from '@/lib/town/prebuiltSignals';import {startLoadProgress,loadLevel,loadProgressState} from '@/lib/loadProgress';import {flOn} from '@/lib/fastload';
+import {prebuiltWanted,prebuiltPath,prebuiltWaitCap,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';import {packProgress} from '@/lib/town/prebuiltSignals';import {startLoadProgress,loadLevel,loadProgressState,noteBytes} from '@/lib/loadProgress';import {flOn} from '@/lib/fastload';
 import {loadGame} from '../root/gameLoader';
 import {islandWarmSettled} from '../root/islandPreload';
 export const TAN='#dfc587';
@@ -81,7 +81,7 @@ export function runProgressFill(fill:HTMLElement,{onLevel,onHandoff}:{reduced?:b
  return new Promise(resolve=>{let shown=-1,lastPaint=-1;
   const paint=(level:number)=>{if(Math.abs(level-lastPaint)>=.001||level>=1){lastPaint=level;fill.style.transform=`translateY(${((1-level)*100).toFixed(2)}%)`;}
    const pct=Math.min(100,Math.floor(level*100));if(pct!==shown){shown=pct;onLevel?.(pct);}};
-  const frame=()=>{if(!fill.isConnected){resolve();return;}const level=loadLevel();paint(level);fill.dataset.level=level.toFixed(4);
+  const frame=()=>{if(!fill.isConnected){resolve();return;}noteBytes(prebuiltPath()==='device'?null:packProgress());/* fastload-2: pack bytes drive the packs path's warm stage */const level=loadLevel();paint(level);fill.dataset.level=level.toFixed(4);
    if(level>=1&&loadProgressState()?.done){resolve();return;}requestAnimationFrame(frame);};
   requestAnimationFrame(frame);});
 }

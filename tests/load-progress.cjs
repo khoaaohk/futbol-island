@@ -58,3 +58,33 @@ assert.ok(fs.readFileSync(path.join(base,'lib/saves/snapshot.ts'),'utf8').includ
  const M=tsLoad('lib/memSwitches.ts',{'./prebuiltPath':{prebuiltPathPacks:()=>true},'./fastload':{flFast:()=>false}});
  assert.equal(M.memOn('upload','?fl_fast=1'),false,'fast: upload pacing off');assert.equal(M.memOn('upload','?fl_fast=1&mem_upload=1'),true,'explicit wins');assert.equal(M.memOn('upload',''),true,'paced default');}
 console.log('load-progress: ok');
+
+// 9. fastload-2: pack bytes drive the packs warm stage (slow bytes hold the level near the bytes, never run to the stage cap); a stall ->
+//    device fallback and a wait-cap fallback mid-warm (from a title pre-start) never go back; 'pb:choose device' after the tap re-plans too
+{const mem={};globalThis.localStorage={getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v;}};
+ for(const why of ['pb:fallback stall','pb:fallback wait-cap','warm:pb-fallback','pb:choose device slow']){
+  P._resetLoadProgress();P.noteMilestone('game-chunk:done');const s=P.startLoadProgress('pb',0);assert.equal(s.stage,1,'title did the chunk');
+  let prev=0,t=0;for(;t<=8000;t+=100){P.noteBytes(Math.min(1,t/40000));const l=P.loadLevel(t);assert.ok(l>=prev-1e-12,'monotonic '+why);prev=l;}
+  const atStall=prev;assert.ok(atStall<.35,'slow bytes (20 % in 8 s) keep the level low: '+atStall.toFixed(3)+' '+why);
+  P.noteMilestone(why);assert.equal(s.path,'dev',why+' re-plans to the device build');
+  for(;t<=40000;t+=100){const l=P.loadLevel(t);assert.ok(l>=prev-1e-12,'no backward jump after '+why);assert.ok(l<P.CAP+1e-9);prev=l;}
+  assert.ok(prev>atStall+.1,'keeps rising on the device plan after '+why);}
+ // bytes ahead of the plan: the level moves ahead of the time-only model
+ P._resetLoadProgress();P.startLoadProgress('pb',0);P.noteMilestone('game-chunk:done');const a=P.loadProgressState();
+ const b=P.newState('pb',P.DEFAULT_PLAN.pb,0);P.milestone(b,'game-chunk:done',0);
+ let la=0,lb=0;for(let t=0;t<=1500;t+=50){P.noteBytes(Math.min(1,t/1500));la=P.loadLevel(t);lb=P.step(b,t);}assert.ok(la>lb,'fast bytes: ahead of the timed model '+la.toFixed(3)+' > '+lb.toFixed(3));
+ // dev path ignores bytes
+ P._resetLoadProgress();const d=P.startLoadProgress('dev',0);P.noteBytes(.9);assert.equal(d.sub,0,'device path: bytes ignored');}
+
+// 10. fastload-2 pacing (lib/fastload.ts): off unless a paced slice is running; due after PACE_MS; summary line format
+{globalThis.location={search:'?prebuilt=1'};const F=tsLoad('lib/fastload.ts',{'./prebuiltPath':{prebuiltWanted:()=>true,prebuiltPathPacks:()=>true}});
+ assert.equal(F.paceDue(),false,'no pacing by default');F.paceSlice(true);assert.equal(F.paceDue(),false,'not yet due');
+ const t0=performance.now();while(performance.now()-t0<F.PACE_MS+2){}assert.equal(F.paceDue(),true,'due after PACE_MS');F.paceSlice(false);assert.equal(F.paceDue(),false,'off again');
+ F.flNoteTitle('s');F.flNoteTitle('a');assert.match(F.flSummary(),/^fl:fast [01] p ts LNSPF$/,'summary: '+F.flSummary());F.flNoteTitle('r');assert.match(F.flSummary(),/ tr /);
+ const w=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok((w.match(/if\(paceDue\(\)\)yield;/g)||[]).length>=200,'the build is cut at its statement boundaries');
+ const pre=fs.readFileSync(path.join(base,'components/root/islandPreload.ts'),'utf8');
+ assert.match(pre,/paceSlice\(w\.mode==='idle'&&!fast\);/,'only idle (title) slices are paced');assert.ok(!/data-moving/.test(pre.replace(/\/\/[^\n]*/g,'')),'no parallax wait');
+ assert.match(pre,/w0\.hold=afterPaint\(\);void w0\.hold\.then\(\(\)=>w0\.wake\?\.\(\)\)/,'Play: the press feedback paints before the next slice');
+ const lb=fs.readFileSync(path.join(base,'lib/loadBeacon.ts'),'utf8');assert.match(lb,/'fl:'\]/,'fl: lines pinned in the readout');
+ assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/bootMark\('town:frame0-end'\);beacon\(flSummary\(\)\);/,'fl:fast at frame 0');}
+console.log('load-progress: fastload-2 ok');

@@ -10,7 +10,7 @@
 import {noteMilestone} from './loadProgress';
 export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=1200,BEACON_HEAD=300,BEACON_NAME_MAX=32,BEACON_SHOW=24;
 /** Lines kept in the title's readout whatever the tail shows. */
-export const PINNED:readonly string[]=['pb:','settle:','gcnudge:','lean:','sharp:'];
+export const PINNED:readonly string[]=['pb:','settle:','gcnudge:','lean:','sharp:','fl:'];/* fastload-2: fl:fast / fl:all / fl:title-arm always shown */
 export const BEACON_STARTS:readonly string[]=['play','warm:start','town:effect','return-warm:start'];
 export type BeaconRecord={b:string;t0:number;n:number;steps:[string,number][]};
 type Store={getItem(k:string):string|null;setItem(k:string,v:string):void};
@@ -28,7 +28,7 @@ export function startAlivePlus(){
 export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUILD){
  try{
   noteMilestone(String(step));// fl_fill: the Play water's progress follows these steps (lib/loadProgress.ts)
-  if(done)return;const name=String(step).slice(0,String(step).startsWith('pb:')||String(step).startsWith('sharp:')?72:BEACON_NAME_MAX);// pb: lines carry a reason + a trimmed error
+  if(done)return;const name=String(step).slice(0,/^(pb|sharp|fl):/.test(String(step))?72:BEACON_NAME_MAX);// pb: lines carry a reason + a trimmed error
   if(!rec){if(!BEACON_STARTS.includes(name))return;rec={b:build,t0:now,n:0,steps:[]};}rec.n++;
   rec.steps.push([name,Math.max(0,Math.round(now-rec.t0))]);
   if(rec.steps.length>BEACON_CAP)rec.steps.splice(BEACON_HEAD,rec.steps.length-BEACON_CAP);// keep the start and the latest tail

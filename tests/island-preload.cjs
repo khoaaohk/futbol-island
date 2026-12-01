@@ -66,7 +66,7 @@ function loadPreload(env,game){
   // release-2: the pre-built path DARK (the default for every visitor): no pack prefetch, so the title behaves as on live
   '@/lib/prebuiltPath':{prebuiltWanted:()=>false},'@/lib/town/prebuiltSignals':{notePlayTap:()=>{},notePackPrefetch:()=>{},connSaysDevice:()=>null},
   './gamePrefetch':{FIRST_FRAME_IMAGES:['/vending/products/balls-x.webp']},
-  '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/fastload':{flOn:()=>false,flFast:()=>false,FAST_SLICE_MS:12},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{},clearLoading:()=>{}},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
+  '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/fastload':{flOn:()=>false,flFast:()=>false,FAST_SLICE_MS:12,paceSlice:()=>{},flNoteTitle:()=>{}},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{},parkLoading:()=>{},clearLoading:()=>{}},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
   {window:env.win,document:env.doc,navigator:env.navigator,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});
 }
 (async()=>{

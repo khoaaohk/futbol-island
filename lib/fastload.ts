@@ -67,3 +67,28 @@ export function flFast():boolean{
 }
 /** Tests only. */
 export function _flFastReset(){fastCached=null;}
+
+// ── fastload-2 (Dec 1 2026): title responsiveness ─────────────────────────────────────────────────────────────────────────────────────
+// The island build (lib/town/world.ts buildTownStepsInner) carries `if(paceDue())yield;` after its top-level statements. While a warm
+// builds behind the title in idle slices (components/root/islandPreload.ts sets pacing at each slice start), paceDue() is true once the
+// slice has run PACE_MS, so a single builder step (300-460 ms on WebKit) is cut at its statement boundaries into ~PACE_MS tasks and a tap
+// is handled within about one of them. After Play (eager) or in Town's own build, pacing is off: paceDue() is false, no extra yields.
+export const PACE_MS=30;
+let paceOn=false,paceAt=0;const pnow=()=>typeof performance!=='undefined'?performance.now():Date.now();
+/** A warm slice starts (on = an idle title slice that should cut itself every PACE_MS). */
+export function paceSlice(on:boolean){paceOn=on;paceAt=pnow();}
+/** In the build: true when this slice has run PACE_MS and should yield now. */
+export function paceDue():boolean{if(!paceOn)return false;return pnow()-paceAt>=PACE_MS;}
+
+// ── fl:fast beacon: which fast-path parts ran on this load (lib/loadBeacon.ts readout, `?beacon=1`) ─────────────────────────────────
+// title: '-' off / 'a' armed / 's' warm started on the title / 'r' warm ready before the tap
+let titleNote:'-'|'a'|'s'|'r'='-';
+export function flNoteTitle(n:'a'|'s'|'r'){const o={'-':0,a:1,s:2,r:3};if(o[n]>o[titleNote])titleNote=n;}
+/** e.g. `fl:fast 1 p tr L N S P F` = fast path on, packs path, title warm ready at the tap, links / npcs / shore / prelink / fill levers on. */
+export function flSummary():string{
+ try{const path=prebuiltPathPacks()?'p':prebuiltWanted()?'w':'d';
+  const lv=(['links','npcs','shore','prelink','fill'] as FlLever[]).map(n=>flOn(n)?n[0].toUpperCase():'').join('');
+  return `fl:fast ${flFast()?1:0} ${path} t${titleNote} ${lv||'-'}`;}catch{return 'fl:fast ?';}
+}
+/** Tests only. */
+export function _flPaceReset(){paceOn=false;paceAt=0;titleNote='-';}

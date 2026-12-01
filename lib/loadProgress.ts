@@ -26,13 +26,17 @@ export const DEFAULT_PLAN:Record<LoadPath,Plan>={
  dev:{chunk:500,warm:12000,compile:900,upload:900,town:2500,tupload:300,links:0,frame0:1500}};/* device path: no link gate (mem_links is pre-built only) */
 export const PLAN_KEY='fi2-load-plan-v1';
 export const SLOW_FROM=.95,CAP=.99,MIN_RATE=.005,FLOOR_MS=200,FLOOR_FRAC=.2,FINISH_MS=220;
-export type State={path:LoadPath;plan:Plan;anchorT:number;anchorL:number;stage:number;stageT:number;level:number;lastT:number;done:boolean;doneT:number;doneFrom:number;sub:number};
+export type State={path:LoadPath;plan:Plan;anchorT:number;anchorL:number;stage:number;stageT:number;level:number;lastT:number;done:boolean;doneT:number;doneFrom:number;sub:number;rate?:boolean};
 
 /** Expected time still to go at `t` (ms). */
 export function remainingMs(s:State,t:number):number{
  if(s.stage>=STAGES.length)return 0;
  const d=s.plan[STAGES[s.stage].id],e=t-s.stageT,floor=Math.max(FLOOR_MS,d*FLOOR_FRAC);
- let cur=Math.max(d-e,floor);if(s.sub>0)cur=Math.max(Math.min(cur,d*(1-s.sub)),Math.min(floor,d*(1-s.sub)),40);
+ let cur=Math.max(d-e,floor);
+ // fastload-2: a measured fraction (the packs' bytes) extrapolates its own rate: rest = elapsed · (1-f)/f, so a slow download keeps the level
+ // where the bytes are (holding, creeping) instead of running to the stage cap; a fast one shortens it as before
+ if(s.rate&&s.sub>=.05&&e>0)cur=Math.max(40,Math.min(e*(1-s.sub)/s.sub,120_000));
+ else if(s.sub>0)cur=Math.max(Math.min(cur,d*(1-s.sub)),Math.min(floor,d*(1-s.sub)),40);
  let rest=0;for(let i=s.stage+1;i<STAGES.length;i++)rest+=s.plan[STAGES[i].id];
  return cur+rest;
 }
@@ -56,14 +60,14 @@ export function newState(path:LoadPath,plan:Plan,t:number,stage=0):State{
 /** A milestone: every stage up to the one it ends is complete. Returns true when it moved a stage. */
 export function milestone(s:State,name:string,t:number):boolean{
  if(s.done)return false;
- for(let i=s.stage;i<STAGES.length;i++)if(name.startsWith(STAGES[i].end)){s.stage=i+1;s.stageT=t;s.sub=0;if(s.stage>=STAGES.length)finish(s,t);return true;}
+ for(let i=s.stage;i<STAGES.length;i++)if(name.startsWith(STAGES[i].end)){s.stage=i+1;s.stageT=t;s.sub=0;s.rate=false;if(s.stage>=STAGES.length)finish(s,t);return true;}
  return false;
 }
 /** Sub-progress inside the current stage (0..1, e.g. upload slices done / total). Only ever shortens the expected rest. */
-export function subProgress(s:State,f:number){if(f>s.sub)s.sub=Math.min(.98,f);}
+export function subProgress(s:State,f:number,rate=false){if(rate)s.rate=true;if(f>s.sub)s.sub=Math.min(.98,f);}
 /** The packs fell back to the device build: the rest is re-planned with the device durations; the level carries on from where it is. */
 export function replan(s:State,path:LoadPath,plan:Plan,t:number){
- if(s.done||s.path===path)return;s.path=path;s.plan=plan;s.anchorT=t;s.anchorL=s.level;
+ if(s.done||s.path===path)return;s.path=path;s.plan=plan;s.anchorT=t;s.anchorL=s.level;s.stageT=t;s.sub=0;s.rate=false;/* fastload-2: the device build's stage starts now (its elapsed time is not the packs') */
 }
 export function finish(s:State,t:number){if(s.done)return;s.done=true;s.doneT=t;s.doneFrom=s.level;}
 /** Advance the displayed level to `t`: monotonic, at least MIN_RATE per second below the stage cap, below CAP until done. */
@@ -109,7 +113,8 @@ export function noteMilestone(name:string){
  try{
   if(!st){for(let i=pre;i<STAGES.length;i++)if(name.startsWith(STAGES[i].end)){pre=i+1;break;}if(name==='warm:disposed'||name==='warm:pb-fallback')pre=0;return;}
   const t=now();
-  if((name.startsWith('warm:pb-fallback')||name.startsWith('pb:fallback'))&&st.path==='pb'){replan(st,'dev',readPlan('dev'),t);return;}
+  // the packs gave up (stall, wait-cap, a failure) or the loader chose the device build after the tap: the rest is re-planned, the level holds
+  if((name.startsWith('warm:pb-fallback')||name.startsWith('pb:fallback')||name.startsWith('pb:choose device'))&&st.path==='pb'){replan(st,'dev',readPlan('dev'),t);return;}
   if(milestone(st,name,t)){marks.push({stage:st.stage,t});gateN=0;if(st.done)save();return;}
   // sub-progress: upload gates (gate:begin <items> <MB> <n>sl / gate:<i> end), links (links:start <items> v<view> / link:<k> done)
   let m=/^gate:begin .* (\d+)sl/.exec(name);if(m){gateN=+m[1];return;}
@@ -124,6 +129,12 @@ export function startLoadProgress(path:LoadPath,t=now()):State{
  pathNow=()=>path;st=newState(path,readPlan(path),t,pre);startMark={stage:pre,t};marks=[];return st;
 }
 export function loadProgressState():State|null{return st;}
+/** fastload-2: the pre-built packs' bytes in (0..1, lib/town/prebuiltSignals.ts packProgress), polled by the Play water each frame: while
+ *  the packs path is in its 'warm' stage (download + decode + builders) BYTE_SHARE of that stage follows the bytes at their own rate. */
+export const BYTE_SHARE=.85;
+export function noteBytes(f:number|null|undefined){
+ try{if(!st||st.done||st.path!=='pb'||typeof f!=='number'||!(f>0))return;if(STAGES[st.stage]?.id!=='warm')return;subProgress(st,Math.min(1,f)*BYTE_SHARE,true);}catch{/* never throws */}
+}
 /** The displayed level now (0 before the tap). */
 export function loadLevel(t=now()):number{return st?step(st,t):0;}
 /** Tests only. */

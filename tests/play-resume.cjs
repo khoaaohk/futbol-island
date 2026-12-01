@@ -90,6 +90,15 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
   pg.M.clearLoading(l);await tick();P.markLoading(NOW-3000,s,l);const c=crashBoot(l,NOW,s,{held:()=>[...locks]});await c.wait();await tick();assert.equal(lvl(l),1,'no lock held (the page died): the death stands');P.clearCrashMark(l);}
  // (k) the title warm: a mark while it builds; released (unused / pagehide) = clearLoading; sitting on the title, another tab never trips it
  {const l=lsStore(),s=memStore();P.markLoadStart(NOW-25_000,l,s);crashBoot(l,NOW,memStore());assert.equal(lvl(l),0,'(k) a fresh warm in another tab is alive');P.clearLoading(l);assert.equal(marks(l).length,0);crashBoot(l,NOW,s);assert.equal(lvl(l),0,'(k) warm released: nothing left');}
+ // (m) fastload-2 fl_title: a warm started on the TITLE (markLoadStart) and BUILT, waiting for Play, is parked: no page mark, no lock, no
+ //     pre-built mark, nothing a second tab reads as a death, not re-armed when the tab is hidden and shown; Play re-arms it (pre-built mark back)
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);l.setItem(P.PB_LOADING_KEY,'B1');pg.M.markLoadStart(NOW-60_000,l,s);await tick();
+  assert.equal(marks(l).length,1,'(m) building on the title: marked');assert.equal(locks.size,1);
+  pg.M.parkLoading();await tick();assert.equal(marks(l).length,0,'(m) built and waiting: no mark');assert.equal(locks.size,0,'(m) no lock');assert.equal(l.getItem(P.PB_LOADING_KEY),null,'(m) no pre-built mark');
+  crashBoot(l,NOW+600_000,memStore());assert.equal(lvl(l),0,'(m) another tab 10 min later: no death');crashBoot(l,NOW+600_000,s);assert.equal(lvl(l),0,'(m) same tab reload while parked (iOS kill on the title): no death');
+  pg.hide();pg.show();assert.equal(marks(l).length,0,'(m) hidden + shown on the title: still no mark');
+  pg.M.markLoadStart(NOW+700_000,l,s);await tick();assert.equal(marks(l).length,1,'(m) Play: marked again');assert.equal(l.getItem(P.PB_LOADING_KEY),'B1','(m) pre-built mark back');
+  pg.M.clearLoading(l);await tick();assert.equal(locks.size,0);}
  // (iv) level 2 only for two deaths within CRASH_PAIR_MS; a stable load drops one level; CRASH_CLEAR_MS clears it
  {const l=lsStore(),s=memStore();P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);P.markLoading(NOW+60_000,s,l);crashBoot(l,NOW+70_000,s);assert.equal(lvl(l),2,'two deaths 70 s apart: level 2');
   P.markStable(NOW+80_000,s,l);assert.equal(lvl(l),1,'a stable load (STABLE_MS) drops one level');P.markStable(NOW+90_000,s,l);assert.equal(lvl(l),0,'and the next one clears it');assert.equal(l.getItem(P.CRASH_AT_KEY),null);
@@ -140,4 +149,5 @@ assert.match(read('lib/analytics/daily.ts'),/addLabels\('ks:',STABILITY_COUNT_RO
 assert.doesNotMatch(read('lib/analytics/stabilityEvents.ts'),/userAgent\)?\s*\)?\s*\+|sessionStorage|localStorage/,'no identifiers in the counter');
 const pre=read('components/root/islandPreload.ts');
 assert.match(pre,/if\(\(intent==='returning'\|\|intent==='title'\)&&crashMarked\(\)\)return;/,'no warm behind the title on a crash-marked device');assert.match(pre,/markLoadStart\(\)/,'the warm marks the load');assert.match(pre,/warm=null;clearLoading\(\)/);
+assert.match(pre,/w\.parked=true;parkLoading\(\)/,'fl_title: a built title warm parks its load mark');assert.match(pre,/if\(mode==='eager'&&warm\.parked\)\{warm\.parked=false;markLoadStart\(\);\}/,'Play re-marks a parked warm');
 console.log('play-resume: ok');

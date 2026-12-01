@@ -2,7 +2,7 @@
 import {prebuiltWanted} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow} from '@/lib/town/prebuiltSignals';
-import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
+import {clearLoading,crashMarked,markLoadStart,parkLoading} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -92,7 +92,11 @@ export type WarmIntent='create'|'restore'|'play'|'returning'|'title';
 export const UNUSED_MS=180_000;
 /** mem_gap: the longest an eager (Play) slice waits for idle time. */
 export const GAP_MS=60;
-type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null;title?:boolean};
+type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null;title?:boolean;hold?:Promise<void>|null;parked?:boolean};
+/** fastload-2: Play's press feedback (the pill's loading state, rendered in the tap's own task) is painted before the next warm slice
+ *  blocks the thread: the slices wait PAINT_MS, past the next frame at 60 Hz (a timer, never rAF: the warm uses no rAF). */
+export const PAINT_MS=24;
+const afterPaint=():Promise<void>=>new Promise(r=>{setTimeout(r,PAINT_MS);});
 let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof setTimeout>|undefined,pagehideBound=false;
 
 /** ?prebuilt=1: the baked island's packs into Cache Storage while the player is still on the title (Start / restore / Welcome
@@ -142,8 +146,12 @@ export function warmIsland(intent:WarmIntent){
  bootMark(`warm:intent-${intent}`);
  const mode=intent==='play'?'eager':'idle';
  armUnused();
- if(warm){if(mode==='eager'&&warm.mode!=='eager'){warm.mode='eager';warm.wake?.();}return;}
- const w:Warm={mode,done:Promise.resolve(),cancelled:false,wake:null,title:intent==='title'};warm=w;
+ // fastload-2: Play joins the warm: the press feedback paints first (hold), then the slices run eager; a warm that was built and
+ // parked on the title (no load mark while it waited) marks the load again now.
+ if(warm){if(mode==='eager'&&warm.mode!=='eager'){const w0=warm;w0.mode='eager';w0.hold=afterPaint();void w0.hold.then(()=>w0.wake?.());}
+  if(mode==='eager'&&warm.parked){warm.parked=false;markLoadStart();}return;}
+ const w:Warm={mode,done:Promise.resolve(),cancelled:false,wake:null,title:intent==='title',hold:mode==='eager'?afterPaint():null};warm=w;
+ if(w.title)flNoteTitle('s');
  markLoadStart();// the warm build allocates like the game: a page killed now marks the device (lib/playSession.ts)
  w.done=run(w);
 }
@@ -169,10 +177,18 @@ async function run(w:Warm):Promise<void>{
  const steps=game.warmIslandSteps();
  const fast=flFast();let sliceAt=-1e9;
  for(;;){
-  if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);sliceAt=performance.now();}if(w.cancelled)return;
+  if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return;
   let r:IteratorResult<void|Promise<unknown>,boolean>;
-  try{r=steps.next();}catch{return;}
-  if(r.done)return;
+  // fastload-2: an idle (title) slice cuts itself every PACE_MS at the build's statement boundaries (lib/fastload.ts paceDue)
+  paceSlice(w.mode==='idle'&&!fast);
+  try{r=steps.next();}catch{paceSlice(false);return;}
+  paceSlice(false);
+  if(r.done){
+   // fastload-2: built behind the title and still waiting for Play: no load is running, so the page holds no load mark (a second tab,
+   // an iOS kill while the player reads the title are not load deaths: the owner's phone showed false crash marks this way, Dec 1).
+   // Play re-marks it (warmIsland above), Town marks its own load (markLoading).
+   if(w.mode==='idle'&&warm===w&&!w.cancelled){w.parked=true;parkLoading();if(w.title)flNoteTitle('r');bootMark('warm:parked');}
+   return;}
   if(r.value)await r.value;
  }
 }
@@ -193,17 +209,18 @@ if(typeof window!=='undefined')(window as Window&{__fiWarmInfo?:()=>unknown}).__
 // For every visitor in pre-built mode whose pack path is "packs" (the title's pack prefetch ran: never on Save-Data / 2G / a connection
 // that says "device" (connSaysDevice + choosePackPath on the manifest + cache, as before), never after a crash mark or a pre-built
 // failure record (prebuiltWanted is off then)), the title's idle prefetch also loads the game module, and once the packs are in the
-// cache the warm island builds in idle slices ('title' intent: the same build as 'create', which then joins it). A slice waits while
-// the title's own parallax spring runs (`[data-moving]`) or within TITLE_INPUT_MS of a tap / key, so the title keeps its frame rate.
+// cache the warm island builds in idle slices ('title' intent: the same build as 'create', which then joins it). A slice waits within
+// TITLE_INPUT_MS of a tap / key (fastload-2: the title has no parallax any more, owner decision, so there is no motion signal to wait for),
+// and each idle slice cuts itself every PACE_MS (lib/fastload.ts paceDue), so a tap is handled within ~one short task.
 // Same release rules as every warm: UNUSED_MS, pagehide; a page restored from the back-forward cache re-warms. `&fl_title=0` = off.
 export const TITLE_INPUT_MS=200,TITLE_BUSY_WAIT_MS=120;
 /** Safari has no requestIdleCallback: a title-warm slice waits this long (a timer) instead of whenIdle's 250 ms fallback. */
 export const TITLE_GAP_MS=60;
 let titleWanted=false,titleReleased=false,lastInput=-1e9,inputBound=false;
-function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS||!!document.querySelector('[data-moving]');}catch{return false;}}
+function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS;}catch{return false;}}
 function armTitleWarm(){
  if(titleWanted||!flOn('title')||loadSwitchOff('warm')||!prefetchAllowed()||connSaysDevice(!!memoryWhyNow()))return;
- titleWanted=true;bootMark('fl:title-arm');
+ titleWanted=true;bootMark('fl:title-arm');flNoteTitle('a');
  if(!inputBound){inputBound=true;const mark=()=>{lastInput=performance.now();};for(const ev of ['pointerdown','keydown','input'])window.addEventListener(ev,mark,{capture:true,passive:true});
   window.addEventListener('pageshow',e=>{if((e as PageTransitionEvent).persisted&&titleWanted&&!warm)titlePacksReady();});
   // released after UNUSED_MS while the tab was away: coming back to the title re-warms (never a rebuild loop on an open title)
