@@ -12,7 +12,7 @@ import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';
 import {createUploadGate} from '@/lib/graphics/uploadBudget';
 import {memOn} from '@/lib/memSwitches';
-import {comicOn} from '@/lib/graphics/comicLook';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
+import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
 /**
  * The warm island (preload pass, Oct 9 2026; user: "the tan screen takes a while … can we load while they are on the main page?").
@@ -37,7 +37,7 @@ type Phase='idle'|'building'|'compiling'|'ready'|'taken'|'disposed';
 
 let phase:Phase='idle',slices=0,startedAt=0,builtMs=0;
 let renderer:T.WebGLRenderer|null=null,antialias=false,scene:T.Scene|null=null,world:TownWorld|null=null,vending:VendingMachines|null=null;
-let build:Generator<void,TownWorld,unknown>|null=null;
+let build:Generator<unknown,TownWorld,unknown>|null=null;
 /** The in-flight shader compile and its stand-in lights (removed the moment Town takes the scene). */
 let compiling:Promise<unknown>|null=null,standIns:T.Object3D[]=[];
 const dropStandIns=()=>{for(const o of standIns){o.removeFromParent();(o as T.Light).dispose?.();}standIns=[];};
@@ -59,8 +59,13 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);}catch{renderer=null;}
  slices++;yield;
  scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);// compiled with the haze Town uses (no recompile)
- build=buildTownSteps(scene);
- for(;;){if(currentPhase()!=='building')return false;const r=build.next();slices++;if(r.done){world=r.value;break;}yield;}
+ setPrebuiltRenderer(renderer);build=buildTownSteps(scene);
+ // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
+ // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.
+ for(;;){if(currentPhase()!=='building')return false;let r:IteratorResult<unknown,TownWorld>;
+  try{r=build.next() as IteratorResult<unknown,TownWorld>;}catch(e){if(!(e instanceof PrebuiltFallback))throw e;bootMark('warm:pb-fallback');disposeSceneOnly(scene!);scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);build=buildTownSteps(scene);slices++;yield;continue;}
+  slices++;if(r.done){world=r.value;break;}yield r.value instanceof Promise?r.value:undefined;}
+ setPrebuiltRenderer(null);
  build=null;
  vending=createVendingMachines(scene,{coins:()=>readArcadeWallet().balance});slices++;
  if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);
@@ -94,7 +99,7 @@ const currentPhase=()=>phase;
 export function takeWarmIsland():WarmIsland|null{
  if(phase==='idle'||phase==='taken'||phase==='disposed'||!scene)return null;
  if(phase==='building'){
-  if(!world&&build)world=runSteps(build);
+  if(!world&&build){try{world=runSteps(build);}catch(e){if(!(e instanceof PrebuiltFallback))throw e;prebuiltFail('taken-early');setPrebuiltRenderer(null);disposeWarmIsland();return null;}}
   build=null;
   if(!vending&&world)vending=createVendingMachines(scene,{coins:()=>readArcadeWallet().balance});
   const quality=graphicsQuality();if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);
@@ -114,6 +119,10 @@ export function takeWarmIsland():WarmIsland|null{
 }
 
 /** Drop a warm island nobody took: free the WebGL context and every geometry, material and texture made for it. */
+/** A failed prebuilt warm build: its scene's geometries / materials / textures (the renderer stays for the device build). */
+function disposeSceneOnly(sc:T.Scene){const textures=new Set<T.Texture>();
+ sc.traverse(o=>{const m=o as T.Mesh;m.geometry?.dispose?.();for(const mat of m.material?(Array.isArray(m.material)?m.material:[m.material]):[]){for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v);mat.dispose();}});
+ textures.forEach(t=>t.dispose());sc.clear();}
 export function disposeWarmIsland(){
  if(phase==='taken'||phase==='idle'&&!scene)return;
  phase='disposed';build=null;

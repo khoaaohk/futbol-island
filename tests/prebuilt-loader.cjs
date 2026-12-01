@@ -106,15 +106,12 @@ assert.ok(mS.packs.length>=4,'several packs');
 // ---- the real bake
 const curFile=path.join(base,'public/island/current.json');
 if(!fs.existsSync(curFile)){console.log('real bake: SKIPPED (run node --expose-gc scripts/bake-island.cjs)');}
-else{const id=JSON.parse(fs.readFileSync(curFile,'utf8')).comic,dir=path.join(base,'public/island',id);const {chunks}=W.chunksFromSpikeBake(dir);
- const dirR=path.join(tmp,'real');const t0=Date.now();const m0=W.writePacks(chunks,{outDir:dirR,bakeId:id,look:'comic'});const tw=Date.now()-t0;
- const srv=server(dirR);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});let peakBuf=0;
- const t1=Date.now();const s=L.streamPacks(m,{fetchImpl:srv.fetch,caches:null,maxAlive:3});const got=[];
- for await(const p of s){got.push({id:p.id,chunks:p.chunks});s.release(p.id);peakBuf=Math.max(peakBuf,s.stats().alive);}const td=Date.now()-t1;
- verify(chunks,got);assert.equal(m0.packs.length,m.packs.length);
- const first=got[0].chunks.map(c=>Math.round(Math.hypot(c.sphere[0]-103,c.sphere[2]+20)));
- console.log(`real ${id}: ${chunks.length} chunks byte-identical; ${m.packs.length} packs, raw ${MB(m.raw)} MB, gzip ${MB(m.bytes)} MB (manifest ${MB(fs.statSync(path.join(dirR,'manifest.json')).size)} MB); largest pack ${MB(Math.max(...m.packs.map(p=>p.raw)))} MB raw / ${MB(Math.max(...m.packs.map(p=>p.bytes)))} MB gz`);
- console.log(`  write ${(tw/1000).toFixed(1)} s; fetch+gunzip+decode all packs in Node ${(td/1000).toFixed(2)} s (peak alive ${s.stats().peakAlive}); first pack chunk distances ${first.slice(0,3).join(',')}..${first.at(-1)} m`);}
+else{// the bake writes packs only (no raw bins): stream the real packs from public/island through the fake server
+ const id=JSON.parse(fs.readFileSync(curFile,'utf8')).comic,dirR=path.join(base,'public/island',id,'packs');
+ const srv=server(dirR);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});const t1=Date.now();const s=L.streamPacks(m,{fetchImpl:srv.fetch,caches:null,maxAlive:3});let n=0;const keys=new Set();
+ for await(const p of s){for(const c of p.chunks){keys.add(c.key);const g=A.chunkToGeometry(c);assert.equal(g.getAttribute('position').count,c.count);n++;}s.release(p.id);}const td=Date.now()-t1;
+ assert.equal(keys.size,n);assert.ok(s.stats().peakAlive<=3);assert.equal(n,m.packs.reduce((a,p)=>a+p.chunks.length,0));
+ console.log(`real ${id}: ${n} chunks in ${m.packs.length} packs, raw ${MB(m.raw)} MB, gzip ${MB(m.bytes)} MB; fetch+gunzip+decode in Node ${(td/1000).toFixed(2)} s (peak alive ${s.stats().peakAlive})`);}
 console.log('prebuilt-loader: ok');
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});

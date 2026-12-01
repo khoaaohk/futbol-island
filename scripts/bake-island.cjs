@@ -2,7 +2,8 @@
 // Prebuilt island SPIKE (Nov 30 2026): bakes the island's FINAL merged chunk geometries (lib/town/world.ts chunk-merge, comic look,
 // default switches) in Node with the same vm loader the tests use (tests/mem-direct-merge.cjs), so a phone can fetch them instead
 // of merging them itself (?prebuilt=1, lib/town/prebuiltIsland.ts).
-// Output: public/island/<bakeId>/manifest.json + g<k>.bin (raw typed-array bytes, 4-byte aligned, ~8 MB per bin, spawn-distance order).
+// Output: public/island/<bakeId>/packs/ = manifest.json + p<k>-<sha>.bin (gzipped streaming packs, bake-island-packs.cjs) + gameplay /
+// chunks-meta (.json.gz) + world-index.json (bake-island-data.cjs); public/island/current.json last. No raw bins. In `npm run build`: bake-island-build.cjs.
 // usage: node --expose-gc scripts/bake-island.cjs [--look=comic] [--mem]   (--mem: retained-memory table per load beacon)
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),crypto=require('node:crypto'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
@@ -43,42 +44,29 @@ const items=chunks.map(m=>{const g=m.geometry,c=g.boundingSphere.center,key=m.na
  if(g.morphAttributes&&Object.keys(g.morphAttributes).length)throw new Error(m.name+' has morph attributes');
  for(const k in g.attributes){if(g.attributes[k].isInterleavedBufferAttribute)throw new Error(m.name+' interleaved '+k);}
  return {m,g,dist:Math.hypot(c.x-SPAWN.x,c.z-SPAWN.z),tag:key};});
-const order=[...items].sort((a,b)=>a.dist-b.dist);
-const bins=[[]];let binBytes=0;const attrBytes={};let raw=0;
-const outChunks=new Array(items.length);
-const bakeDirTmp=path.join(base,'public/island/_tmp');fs.rmSync(bakeDirTmp,{recursive:true,force:true});fs.mkdirSync(bakeDirTmp,{recursive:true});
-const binBufs=[[]];
-for(const it of order){const {m,g}=it;const parts=[];
- const put=(name,a)=>{const bytes=Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength);if(binBytes>0&&binBytes+bytes.length>BIN_TARGET&&parts.length===0){bins.push([]);binBufs.push([]);binBytes=0;}
-  const off=binBytes;binBufs[binBufs.length-1].push(bytes);binBytes+=bytes.length;const pad=(4-binBytes%4)%4;if(pad){binBufs[binBufs.length-1].push(Buffer.alloc(pad));binBytes+=pad;}
-  attrBytes[name]=(attrBytes[name]||0)+bytes.length;raw+=bytes.length;parts.push(name);
-  return {bin:bins.length-1,off,len:a.array.length};};
- const attrs={};for(const k in g.attributes){const a=g.attributes[k];attrs[k]={t:kindOf(a),s:a.itemSize,n:a.normalized||undefined,...put(k,a)};}
- const index=g.index?{t:kindOf(g.index),...put('index',g.index)}:null;
+// ---- write: streaming packs (scripts/bake-island-packs.cjs) straight from the chunk meshes (no raw bins), then the gameplay data +
+// chunk metadata (scripts/bake-island-data.cjs, a second deterministic build in its own sandbox; checked chunk by chunk against this one)
+const P=require('./bake-island-packs.cjs'),attrBytes={};let raw=0;const hash=crypto.createHash('sha1');
+const sec=(a,name)=>{const bytes=new Uint8Array(a.array.buffer,a.array.byteOffset,a.array.byteLength);hash.update(bytes);attrBytes[name]=(attrBytes[name]||0)+bytes.length;raw+=bytes.length;return {t:kindOf(a),bytes,length:a.array.length};};
+const chunksIn=items.map(({m,g,tag})=>{const attributes={};for(const k in g.attributes){const a=g.attributes[k];attributes[k]={...sec(a,k),itemSize:a.itemSize,normalized:!!a.normalized};}
  const bb=new T.Box3().setFromBufferAttribute(g.attributes.position);
- outChunks[items.indexOf(it)]={i:m.userData.mergeIndex,tag:it.tag,mat:m.material.name||m.material.type,cast:m.castShadow,count:g.attributes.position.count,
-  attrs,index,draw:g.drawRange.start||g.drawRange.count!==Infinity?[g.drawRange.start,g.drawRange.count]:undefined,groups:g.groups.length?g.groups:undefined,
-  sphere:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius],box:[...bb.min.toArray(),...bb.max.toArray()],dist:Math.round(it.dist)};
- bins[bins.length-1].push(m.userData.mergeIndex);}
-// write
-const binData=binBufs.map(b=>Buffer.concat(b));
-const hash=crypto.createHash('sha1');for(const b of binData)hash.update(b);const bakeId=look+'-'+hash.digest('hex').slice(0,10);
-const dir=path.join(base,'public/island',bakeId);fs.rmSync(dir,{recursive:true,force:true});fs.renameSync(bakeDirTmp,dir);
-binData.forEach((b,k)=>fs.writeFileSync(path.join(dir,`g${k}.bin`),b));
-const plain=(v,at)=>{if(v===null||typeof v!=='object')return;const p=Object.getPrototypeOf(v);const cn=p&&p.constructor&&p.constructor.name;if(p!==null&&cn!=='Object'&&cn!=='Array')throw new Error('not plain data at '+at+': '+(p.constructor&&p.constructor.name));for(const k in v)plain(v[k],at+'.'+k);};
-const data={roofObstacles:W.roofObstacles,canopies:W.canopies};for(const k in data)plain(data[k],k);
-const manifest={data,v:1,bakeId,look,spawn:SPAWN,made:new Date().toISOString(),chunks:outChunks,bins:binData.map((b,k)=>({file:`g${k}.bin`,bytes:b.length,chunks:bins[k].length})),missing};
-fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
-fs.writeFileSync(path.join(base,'public/island/current.json'),JSON.stringify({[look]:bakeId}));
-// ---- streaming packs (lane "loader", scripts/bake-island-packs.cjs): <bakeId>/packs/manifest.json + p<k>-<sha>.bin, pre-gzipped
-{const P=require('./bake-island-packs.cjs'),pm=P.writePacks(P.chunksFromSpikeBake(dir).chunks,{outDir:path.join(dir,'packs'),bakeId,look});
- console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, gzip ${(pm.bytes/1048576).toFixed(1)} MB (${pm.filter})`);}
-// ---- end packs
-let gz=0,br=0;for(const b of binData){gz+=zlib.gzipSync(b,{level:6}).length;br+=zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9}}).length;}
+ return {key:String(m.userData.mergeIndex),count:g.attributes.position.count,attributes,index:g.index?sec(g.index,'index'):null,
+  draw:g.drawRange.start||g.drawRange.count!==Infinity?[g.drawRange.start,g.drawRange.count]:undefined,groups:g.groups.length?g.groups:undefined,
+  sphere:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius],box:[...bb.min.toArray(),...bb.max.toArray()],meta:{i:m.userData.mergeIndex,tag,mat:m.material.name||m.material.type,cast:m.castShadow}};});
+const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
+fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});
+const pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
+console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, gzip ${(pm.bytes/1048576).toFixed(1)} MB (${pm.filter})`);
+const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look);
+if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
+r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
+D.writeWorldFiles(r,out,look);
+// publish: current.json last; older bakes of this look go
+for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});
+let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,'current.json'),'utf8'));}catch{}cur[look]=bakeId;fs.writeFileSync(path.join(root,'current.json'),JSON.stringify(cur));
 const MB=b=>(b/1048576).toFixed(1);
-console.log(`bake ${bakeId}: ${chunks.length} chunks (missing merge indices ${missing.length}), ${binData.length} bins; build ${(buildMs/1000).toFixed(1)} s, total ${((Date.now()-t0)/1000).toFixed(1)} s`);
-console.log(`raw ${MB(raw)} MB, gzip ${MB(gz)} MB, brotli ${MB(br)} MB; manifest ${MB(fs.statSync(path.join(dir,'manifest.json')).size)} MB`);
+console.log(`bake ${bakeId}: ${counts.length} chunks (missing merge indices ${missing.length}); build ${(buildMs/1000).toFixed(1)} s, total ${((Date.now()-t0)/1000).toFixed(1)} s; raw ${MB(raw)} MB`);
 console.log('by attribute: '+Object.entries(attrBytes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${MB(v)}`).join(', '));
-const kinds={};for(const c of outChunks){for(const k in c.attrs){const t=k+':'+c.attrs[k].t;kinds[t]=(kinds[t]||0)+1;}if(c.index){kinds['index:'+c.index.t]=(kinds['index:'+c.index.t]||0)+1;}}console.log('types: '+JSON.stringify(kinds));
+if(missing.length)throw new Error('missing merge indices '+missing.join(','));
 if(memTable){console.log('beacon               s     heapMB  arrayBufMB');for(const [n,ms,h,a] of marks)console.log(`${n.padEnd(20)} ${(ms/1000).toFixed(1).padStart(5)} ${MB(h).padStart(8)} ${MB(a).padStart(9)}`);}
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -59,17 +59,22 @@ async function bakeWorld(search='?look=comic',opts={}){
     const moved=!near(a.p,b.p)||!near(a.q,b.q)||!near(a.s,b.s),geo=a.g!==b.g||a.a!==b.a||a.v!==b.v;
     if(moved||geo)leftovers.push({step:label,what:(moved?'moved':'')+(geo?' geometry':''),path:PD.objectPath(scene,o).join('/'),type:o.type,dy:+(b.p[1]-a.p[1]).toFixed(4),dxz:+Math.hypot(b.p[0]-a.p[0],b.p[2]-a.p[2]).toFixed(4),final:b.p});}}}
  return {world,scene,chunks,load,data,meta,keyCtx,traversalOrder,buildMs,obstaclesBeforeCleanup,leftovers,PM,PD};}
-module.exports={bakeWorld,sandbox};
-if(require.main===module)(async()=>{
- const args=process.argv.slice(2),look=(args.find(a=>a.startsWith('--look='))||'--look=comic').slice(7);
- const r=await bakeWorld('?look='+look,{leftovers:args.includes('--leftovers')});
- let out=(args.find(a=>a.startsWith('--out='))||'').slice(6);
- if(!out){const cur=path.join(base,'public/island/current.json');const id=fs.existsSync(cur)?JSON.parse(fs.readFileSync(cur,'utf8'))[look]:null;out=id?path.join(base,'public/island',id,'packs'):path.join(base,'public/island/_data-'+look);}
+/** Writes gameplay.json(.gz), chunks-meta.json(.gz) and world-index.json into `out` (the pack folder). */
+function writeWorldFiles(r,out,look){
  fs.mkdirSync(out,{recursive:true});
  const files={gameplay:JSON.stringify(r.data),'chunks-meta':JSON.stringify({v:1,look,keys:{order:'merge'},chunks:r.meta})};const index={v:1,look,made:new Date().toISOString(),files:{}};
  for(const [name,txt] of Object.entries(files)){const raw=Buffer.from(txt),gz=zlib.gzipSync(raw,{level:9});fs.writeFileSync(path.join(out,name+'.json'),raw);fs.writeFileSync(path.join(out,name+'.json.gz'),gz);
   index.files[name]={file:name+'.json.gz',raw:raw.length,gzip:gz.length,sha1:crypto.createHash('sha1').update(raw).digest('hex').slice(0,12)};
   console.log(`${name}: raw ${(raw.length/1024).toFixed(0)} KB, gzip ${(gz.length/1024).toFixed(0)} KB`);}
+ fs.writeFileSync(path.join(out,'world-index.json'),JSON.stringify(index,null,1));
+ return index;}
+module.exports={bakeWorld,sandbox,writeWorldFiles};
+if(require.main===module)(async()=>{
+ const args=process.argv.slice(2),look=(args.find(a=>a.startsWith('--look='))||'--look=comic').slice(7);
+ const r=await bakeWorld('?look='+look,{leftovers:args.includes('--leftovers')});
+ let out=(args.find(a=>a.startsWith('--out='))||'').slice(6);
+ if(!out){const cur=path.join(base,'public/island/current.json');const id=fs.existsSync(cur)?JSON.parse(fs.readFileSync(cur,'utf8'))[look]:null;out=id?path.join(base,'public/island',id,'packs'):path.join(base,'public/island/_data-'+look);}
+ const index=writeWorldFiles(r,out,look);
  const parts={};for(const k of Object.keys(r.data.fields))parts[k]=JSON.stringify(r.data.fields[k]).length;parts.propSpecs=JSON.stringify(r.data.propSpecs).length;parts.gashapon=JSON.stringify(r.data.gashapon).length;parts.cloth=JSON.stringify(r.data.cloth).length;
  console.log('gameplay parts (KB): '+Object.entries(parts).map(([k,v])=>k+' '+(v/1024).toFixed(0)).join(', '));
  fs.writeFileSync(path.join(out,'world-index.json'),JSON.stringify(index,null,1));

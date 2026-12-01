@@ -75,7 +75,7 @@ const freedAny=()=>geometryFreedAny()||texturesReleasedAny();
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';import {beacon} from '@/lib/loadBeacon';
-import {takeWarmIsland} from '@/lib/town/islandWarm';
+import {takeWarmIsland} from '@/lib/town/islandWarm';import {takePrebuiltShadows} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';
 import {stepFocusMode,type FocusFrame} from '@/lib/town/frame/focusFrame';
@@ -728,7 +728,10 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const fields=buildFormatFields(scene),ballReactions=createBallReactions(scene),games=createFieldRuntime(scene,ballReactions);gamesRef.current=games;const liveJoin=createLiveJoin(scene,games,()=>parent.parentElement);liveJoinRef.current=liveJoin;liveJoin.onMatch=e=>liveMatch.on(e);/* join / leave transitions only */if(publicWorldEnabled()){const lm=liveJoin.onMatch;liveJoin.onMatch=e=>{lm?.(e);if(e.type==='goal'&&e.mine)noteTeamGoal();};}/* phase 3: my team's goal counts toward the island goal (sent only in a public world) */const activityGlows=publicWorldEnabled()?createActivityGlows(scene):null;let glowPlaying:LiveFormat|null=null;const refreshGlows=()=>activityGlows?.set(glowFields(),glowPlaying);const offGlows=activityGlows?islandLife.subscribe(refreshGlows):null;disposers.add(()=>{offGlows?.();activityGlows?.dispose();});/* phase 3: activity glows, set only when the list changes */liveJoin.ground=()=>{if(animalRides.riding)animalRides.letGo('off');if(rideRef.current!=='walk'&&pendingRide.current!=='walk')selectRide('walk');};/* Play / Learn on the pitch bar while riding or flying: the existing dismount / jetpack landing */const joinPoint={x:0,z:0};let liveJoinWas=false,packOn:T.Object3D|null=null;/* join/leave replays the first-load arrival (characterArrival) as the uniform change *//* join a live game (lib/town/liveJoinRuntime.ts) */const fieldBump=createFieldCollision();
     disposers.add(()=>{liveJoin.dispose();liveJoinRef.current=null;ballReactions.dispose();games.dispose();fields.dispose();});
     games.setBallSound((kind,gain)=>kind==='kick'||kind==='bounce'||kind==='receive'?sound.ball(kind,gain,':match'):sound.match(kind,gain));/* + the layered kick / tackle / goal one-shots (Nov 5 2026) */// live-match ball: the walking ball's kick/bounce/receive sounds, own throttle (lib/town/liveBallSound.ts)
-    const shadowBatches=createStaticShadowBatches(renderer,scene,window.matchMedia("(pointer: coarse)").matches);
+    // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the proxies were fed chunk by chunk while the packs streamed in (their arrays are gone).
+    const shadowBatches=(()=>{const coarse=window.matchMedia("(pointer: coarse)").matches,pre=takePrebuiltShadows();
+      if(pre)try{return pre.finish(renderer,scene,coarse);}catch(e){beacon('pb:shadow-fail');console.warn('[prebuilt] shadow proxies',e);return createStaticShadowBatches(renderer,scene,false);}
+      return createStaticShadowBatches(renderer,scene,coarse);})();
     disposers.add(()=>shadowBatches.dispose());
     const npcShadows=createNpcShadowBatch(renderer,scene,true,comicTrim('farcast')?FAR_PEOPLE_SHADOW:Infinity);/* comic saving 2: far townsfolk do not cast (SHADOW-CACHE-NOV29.md) *//* heat pass 6b: wrapped inside shadowVisibility, so it batches only casters that survive its culling */
     disposers.add(()=>npcShadows.dispose());

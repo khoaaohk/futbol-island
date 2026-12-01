@@ -41,7 +41,7 @@ function plain(v:unknown,depth:number):unknown{
  if(ArrayBuffer.isView(v))return 'ta:'+(v as unknown as {length:number}).length;
  if(depth<=0)return '…';
  if(Array.isArray(v))return v.map(x=>plain(x,depth-1));
- const out:Record<string,unknown>={};for(const k of Object.keys(o).sort()){if(k==='uuid'||k==='id'||k==='version'||k.startsWith('_'))continue;const p=plain(o[k],depth-1);if(p!==undefined)out[k]=p;}return out;}
+ const out:Record<string,unknown>={};for(const k of Object.keys(o).sort()){if(k==='uuid'||k==='id'||k==='version'||k==='defaultAttributeValues'||k.startsWith('_'))continue;/* defaultAttributeValues: set by the merge (dropped uv), after the device computes its keys */const p=plain(o[k],depth-1);if(p!==undefined)out[k]=p;}return out;}
 /** What a material IS, as a stable string: every own setting (no uuid / id / version), textures by size + settings, the shaders of a
  *  ShaderMaterial (hashed), and `customProgramCacheKey()` (the far-fade / stadium-night / wind patches). */
 export function materialSignature(m:T.Material):string{

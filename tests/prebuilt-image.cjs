@@ -21,26 +21,32 @@ function load(name){
  const r=id=>id==='react'?{useSyncExternalStore:(_s,get)=>get(),useEffect(){},useState(){},useRef(){},createContext(){}}:id==='three'?T:id.includes('BufferGeometryUtils')?utils:id.startsWith('@/')?load(id.slice(2)):
   id.endsWith('.json')?JSON.parse(fs.readFileSync(path.resolve(path.dirname(file),id),'utf8')):id.startsWith('.')?load(path.resolve(path.dirname(file),id)):req(id);
  vm.runInContext('(function(exports,module,require){'+code+'\n})',context,{filename:file})(mod.exports,mod,r);cache.set(file,mod.exports);return mod.exports;}
+ Object.assign(context,{DecompressionStream,Blob,TextDecoder,TextEncoder,AbortController,setTimeout,clearTimeout,setImmediate});if(search.includes('prebuilt'))context.__pbKeepCpu=true;
  if(poison)context.__imgPoison=(arr,name)=>new Proxy(arr,{get(t,k){if(typeof k==='string'&&/^\d+$/.test(k))throw new Error('freed geometry read: '+name);const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v;}});
  if(process.env.PROBE&&search.includes('prebuilt'))context.__pbProbe=+process.env.PROBE;
- const fetchCalls=[];context.fetch=async url=>{fetchCalls.push(url);const file=path.join(base,'public',url.split('?')[0]);const b=fs.readFileSync(file);
-  return {ok:true,json:async()=>JSON.parse(b.toString()),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
+ const fetchCalls=[];context.fetch=async url=>{fetchCalls.push(url);const file=path.join(base,'public',url.split('?')[0]);if(!fs.existsSync(file))return {ok:false,status:404};const b=fs.readFileSync(file);
+  return {ok:true,status:200,json:async()=>JSON.parse(b.toString()),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
  const mem=[];const lb=load('lib/loadBeacon.ts'),steps=[],orig=lb.beacon;lb.beacon=(s,...r)=>{steps.push(s);if(process.env.MEM&&global.gc&&/^w:|pb:done/.test(s)){global.gc();const m=process.memoryUsage();mem.push(s.padEnd(16)+' heap '+(m.heapUsed/1048576).toFixed(0)+' ab '+(m.arrayBuffers/1048576).toFixed(0));}return orig(s,...r);};
  const scene=new T.Scene(),t0=Date.now(),gen=load('lib/town/world.ts').buildTownSteps(scene);let waits=0;
- let W;for(;;){const r=gen.next();if(r.done){W=r.value;break;}await new Promise(res=>setImmediate(res));waits++;}
+ let W;for(;;){const r=gen.next();if(r.done){W=r.value;break;}if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setImmediate(res));waits++;}
  const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
- const data={};for(const k of DATA)data[k]=JSON.stringify(W[k]);if(mem.length)console.log(search+'\n'+mem.join('\n'));return {chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
+ const data={};for(const k of DATA)data[k]=JSON.stringify(W[k]);
+ // final scene: every object that is not an island chunk (path, type, name, transform, geometry counts) + the prop specs by value
+ const rnd=v=>Math.round(v*1e4)/1e4,objs=[];scene.traverse(o=>{if(o.name.startsWith('island-chunk-')||o.name.startsWith('fishing-backdrop-'))return;/* the backdrop: made during the stream in image mode, at Town's idle time otherwise */const g=o.geometry,p=g&&g.getAttribute&&g.getAttribute('position');
+  objs.push([o.type,o.name,o.visible,...o.matrixWorld.elements.map(rnd),p?p.count:-1,g&&g.index?g.index.count:-1,o.material&&!Array.isArray(o.material)?o.material.type:''].join(','));});
+ data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
+ data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
 }
 const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
 const A=await world('?look=comic'),B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');
 const freed=B.steps.filter(s=>s.startsWith('img:'));console.log('image mode: '+freed.join(' | '));assert.ok(freed.length>0,'image mode never freed');
-for(const k of DATA)if(A.data[k]!==B.data[k])console.log('DATA DIFFERS: '+k);
+for(const k of [...DATA,'propSpecs','sceneObjects','scene'])if(A.data[k]!==B.data[k])console.log('DIFFERS: '+k,String(A.data[k]).length,String(B.data[k]).length);
 console.log(`normal ${A.chunks.length} chunks ${A.ms} ms; prebuilt ${B.chunks.length} chunks ${B.ms} ms, state ${B.state}, fetches ${B.fetchCalls.length}; pb beacons: ${B.steps.filter(s=>s.startsWith('pb:')).slice(-3).join(' | ')}`);
-assert.equal(B.state,'ready');assert.equal(A.fetchCalls.length,0);assert.equal(B.chunks.length,A.chunks.length);
+assert.ok(!B.steps.some(s=>s.startsWith('pb:fallback')),'fallback: '+B.steps.filter(s=>s.startsWith('pb:')).join(' '));assert.equal(A.fetchCalls.length,0);assert.equal(B.chunks.length,A.chunks.length);
 const kind=a=>a.array.constructor.name+(a.normalized?'n':'')+(a.isFloat16BufferAttribute?'h':'');const buf=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength);
 let views=0;
 for(let i=0;i<A.chunks.length;i++){const a=A.chunks[i],b=B.chunks[i],ga=a.geometry,gb=b.geometry,tag=a.name.replace(a.material.uuid+':','');
- assert.equal(b.name.replace(b.material.uuid+':',''),tag);assert.equal(b.material.type,a.material.type);assert.equal(b.castShadow,a.castShadow);
+ assert.equal(b.userData.mergeIndex,a.userData.mergeIndex);assert.equal(b.material.type,a.material.type);assert.equal(b.castShadow,a.castShadow);
  assert.deepEqual(Object.keys(gb.attributes).sort(),Object.keys(ga.attributes).sort(),tag);
  for(const k in ga.attributes){assert.equal(kind(gb.attributes[k]),kind(ga.attributes[k]),tag+' '+k);assert.equal(gb.attributes[k].itemSize,ga.attributes[k].itemSize);assert.ok(buf(gb.attributes[k]).equals(buf(ga.attributes[k])),tag+' '+k);}
  assert.equal(kind(gb.index),kind(ga.index));assert.ok(buf(gb.index).equals(buf(ga.index)),tag+' index');
@@ -49,6 +55,8 @@ for(let i=0;i<A.chunks.length;i++){const a=A.chunks[i],b=B.chunks[i],ga=a.geomet
  assert.equal(!!b.onBeforeRender.toString().includes('setDrawRange'),!!a.onBeforeRender.toString().includes('setDrawRange'));
  assert.deepEqual(gb.boundingSphere.center.toArray(),ga.boundingSphere.center.toArray());}
 console.log(`bit-identical: ${A.chunks.length}/${A.chunks.length} chunks; ${views} are views into a shared bin`);
-for(const k of DATA)assert.equal(B.data[k],A.data[k],'world data '+k);
+if(A.data.scene!==B.data.scene){const a=new Set(A.data.objList),b=new Set(B.data.objList);console.log('only normal:',A.data.objList.filter(x=>!b.has(x)).slice(0,8).map(x=>x.slice(0,140)));console.log('only prebuilt:',B.data.objList.filter(x=>!a.has(x)).slice(0,8).map(x=>x.slice(0,140)));}
+for(const k of [...DATA,'propSpecs','sceneObjects','scene'])assert.equal(B.data[k],A.data[k],'final '+k);
+console.log(`final scene: ${A.data.sceneObjects} non-chunk objects, hash ${A.data.scene} equal; ${JSON.parse(A.data.propSpecs).length} prop specs equal`);
 console.log('prebuilt-image: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
