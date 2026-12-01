@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice} from './prebuiltSignals';
-import {beacon} from '../loadBeacon';
+import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {yieldTask,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
@@ -61,12 +61,12 @@ function openPackStream(m:IslandManifest,order?:string[]):PackStream{
  streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
  const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
  const ahead=packsAhead();
- return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;for(const f of progressFns)try{f(progress);}catch{}}});
+ return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:ahead,concurrency:ahead>=FAST_PACKS_AHEAD?6:ahead>3?3:2,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;for(const f of progressFns)try{f(progress);}catch{}}});
 }
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
  *  (the extra decodes run during the builders on the same thread) and held ~12 MB more. */
-function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return 3;}
+function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:3;}
 /** prebuilt-2 (Nov 30): a failed or stalled stream is opened again for the packs not yet in, up to STREAM_ATTEMPTS in all; only then
  *  does the island fall back to the device build (never both: the old iterator is closed before the new one opens). */
 export const STREAM_ATTEMPTS=3;

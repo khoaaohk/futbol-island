@@ -2,7 +2,7 @@
 import {prebuiltWanted} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice} from '@/lib/town/prebuiltSignals';
-import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {flOn} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
+import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -51,6 +51,8 @@ function whenVisible(run:()=>void):()=>void{
 // ── a. Idle prefetch ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** The title's entrance (TitleScene starts its calm countdown CALM_MS + 1500 ms after mount): prefetching waits until it has played. */
 export const SETTLE_MS=1500;
+/** fl_fast: the title pre-start begins this soon after load (its entrance animation is compositor-driven; slices still wait while it moves). */
+export const FAST_SETTLE_MS=300;
 let prefetchState:'none'|'scheduled'|'done'='none';
 
 /** Stage a. Schedules the prefetch for when the title screen has settled; returns a cancel (TitleActions unmounting). */
@@ -59,7 +61,7 @@ export function prefetchIslandWhenSettled():()=>void{
  if(!prefetchAllowed()){bootMark('prefetch:skipped');return()=>{};}
  prefetchState='scheduled';
  let cancel=()=>{};
- const afterLoad=()=>{const t=setTimeout(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,4000);});},SETTLE_MS);cancel=()=>clearTimeout(t);};
+ const fast=flFast(),afterLoad=()=>{const t=setTimeout(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,fast?200:4000);});},fast?FAST_SETTLE_MS:SETTLE_MS);cancel=()=>clearTimeout(t);};
  if(document.readyState==='complete')afterLoad();
  else{const on=()=>afterLoad();window.addEventListener('load',on,{once:true});cancel=()=>window.removeEventListener('load',on);}
  return()=>{cancel();cancelPackPrefetch();if(prefetchState==='scheduled')prefetchState='none';};
@@ -154,6 +156,8 @@ function gate(w:Warm):Promise<void>{
   w.wake=go;
   // mem_gap (Nov 30 2026, audit/MEMLOAD-NOV30.md): eager slices wait for an idle period (at most GAP_MS) instead of the next task, so
   // the engine can run its idle-time garbage collection between the build's big slices (`&mem_gap=0` = the next task, as before).
+  // fl_fast (lib/fastload.ts): a desktop with the memory: no idle waits; run() yields only every FAST_SLICE_MS (a 0 ms timer here)
+  if(flFast()&&!(w.title&&w.mode==='idle'&&titleBusy())){cancel=whenVisible(()=>{const t=setTimeout(go,0);cancel=()=>clearTimeout(t);});return;}
   if(w.title&&w.mode==='idle'&&titleBusy()){const t=setTimeout(()=>{cancel();w.wake=null;resolve(gate(w));},TITLE_BUSY_WAIT_MS);cancel=()=>clearTimeout(t);return;}
   cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,w.title&&!('requestIdleCallback' in window)?TITLE_GAP_MS:2000);});
  });
@@ -162,8 +166,9 @@ async function run(w:Warm):Promise<void>{
  game=await loadGameModule();
  if(!game||w.cancelled)return;
  const steps=game.warmIslandSteps();
+ const fast=flFast();let sliceAt=-1e9;
  for(;;){
-  await gate(w);if(w.cancelled)return;
+  if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);sliceAt=performance.now();}if(w.cancelled)return;
   let r:IteratorResult<void|Promise<unknown>,boolean>;
   try{r=steps.next();}catch{return;}
   if(r.done)return;
@@ -203,9 +208,9 @@ function armTitleWarm(){
   // released after UNUSED_MS while the tab was away: coming back to the title re-warms (never a rebuild loop on an open title)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&titleReleased&&titleWanted&&!warm&&document.querySelector('[data-title-start]')){titleReleased=false;titlePacksReady();}});}
  // the pack prefetch waits for the game module (release-2): load it now, in an idle callback (download is already prefetched)
- whenIdle(()=>{void loadGameModule();},3000);
+ whenIdle(()=>{void loadGameModule();},flFast()?100:3000);
 }
 function titlePacksReady(){
  if(!titleWanted||warm||document.hidden)return;
- whenIdle(()=>{if(!warm&&!document.hidden)warmIsland('title');},3000);
+ whenIdle(()=>{if(!warm&&!document.hidden)warmIsland('title');},flFast()?100:3000);
 }

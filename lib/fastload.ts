@@ -11,11 +11,11 @@
  * Light module: no three, no React. Never throws.
  */
 import {prebuiltWanted,prebuiltPathPacks} from './prebuiltPath';
-export type FlLever='title'|'links'|'npcs'|'shore'|'order'|'seg';
+export type FlLever='title'|'links'|'npcs'|'shore'|'order'|'seg'|'prelink'|'fill'|'slice'|'fast';
 function param(name:string):string|null{try{return typeof location==='undefined'?null:new URLSearchParams(location.search).get('fl_'+name);}catch{return null;}}
 /** The lever is on: pre-built wanted (title) or on the packs path (the rest), and not `&fl_<name>=0`. */
 export function flOn(name:FlLever):boolean{
- try{if(name==='seg')return param('seg')==='1';if(param(name)==='0')return false;return name==='title'?prebuiltWanted():prebuiltPathPacks();}catch{return false;}
+ try{if(name==='seg')return param('seg')==='1';if(name==='fast')return flFast();if(name==='fill')return param('fill')!=='0';/* both paths */if(param(name)==='0')return false;return name==='title'?prebuiltWanted():prebuiltPathPacks();}catch{return false;}
 }
 /** Townsfolk / far systems within this distance of the spawn are ready for frame 0; the rest arrive right after it. */
 export const FL_NEAR_M=60;
@@ -34,3 +34,34 @@ export function flArm(b:(s:string)=>void){beaconFn=b;armed=true;flCheck();}
 function flCheck(){if(armed&&!fired&&pending<=0){fired=true;try{beaconFn?.(`fl:all ${Math.round(performance.now()-t0)}`);}catch{}}}
 /** Tests only. */
 export function _flReset(){pending=0;armed=false;fired=false;beaconFn=null;}
+
+// ── fl_fast (Dec 1 2026; owner: "add the fast path for desktop. desktop should be instantaneous.") ────────────────────────────────────
+// The loading path is PACED for 4 GB phones (idle waits between builder slices, one upload slice a frame, the canvas gate, deferred
+// queues, a pack hold-ahead of 3). A desktop / laptop has the memory: on the fast path builder slices run back to back (a yield per
+// FAST_SLICE_MS), the pacing memory switches are off (lib/memSwitches.ts: the live device path's behaviour), packs stream 8 ahead, the
+// title pre-start does not wait for idle. WHO (fastDeviceRule): not a phone / tablet (coarse pointer or DPR > 2: the game's own test),
+// AND navigator.deviceMemory >= 8 where reported, else (Safari / Firefox) a fine pointer + >= 8 cores, AND no crash mark and no
+// pre-built failure record on this device: a load that dies on the fast path leaves the crash mark (lib/playSession.ts), so the next
+// load is paced, until the crash mark's build resets it. `&fl_fast=0` off, `&fl_fast=1` forced (tests).
+export const FAST_SLICE_MS=12,FAST_PACKS_AHEAD=8;
+export type FastInputs={coarse:boolean;dpr:number;deviceMemory?:number|null;cores?:number|null;finePointer:boolean;crash:boolean;pbFail:boolean};
+export function fastDeviceRule(i:FastInputs):boolean{
+ if(i.crash||i.pbFail)return false;
+ if(i.coarse||i.dpr>2)return false;
+ if(typeof i.deviceMemory==='number'&&i.deviceMemory>0)return i.deviceMemory>=8;
+ return i.finePointer&&(i.cores??0)>=8;
+}
+let fastCached:boolean|null=null;
+export function flFast():boolean{
+ if(fastCached!==null)return fastCached;
+ try{
+  const v=param('fast');if(v==='0')return fastCached=false;if(v==='1')return fastCached=true;
+  if(typeof window==='undefined')return false;
+  const mm=(q:string)=>typeof window.matchMedia==='function'&&window.matchMedia(q).matches;
+  let crash=false,pbFail=false;try{const n=Number(localStorage.getItem('fi2-crash-v1')??0);crash=n>0;pbFail=!!localStorage.getItem('fi2-pb-fail-v1');}catch{/* no storage: paced */crash=true;}
+  const nav=navigator as Navigator&{deviceMemory?:number};
+  return fastCached=fastDeviceRule({coarse:mm('(pointer: coarse)'),dpr:window.devicePixelRatio||1,deviceMemory:nav.deviceMemory??null,cores:nav.hardwareConcurrency??null,finePointer:mm('(pointer: fine)'),crash,pbFail});
+ }catch{return false;}
+}
+/** Tests only. */
+export function _flFastReset(){fastCached=null;}

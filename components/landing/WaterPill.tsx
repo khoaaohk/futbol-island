@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {markPillReload,markTanHandoff,runPillExit,runWaterFill} from './waterLaunch';
+import {markPillReload,markTanHandoff,runPillExit,runWaterFill,runProgressFill} from './waterLaunch';import {flOn} from '@/lib/fastload';
 import {trackStart} from '@/lib/analytics/startEvents';
 import {enterGame,rememberInGame} from '@/lib/rootView';
 import {bootMark} from '@/lib/boot/perfMarks';
@@ -27,6 +27,9 @@ export default function WaterPill({label='Play',sub,card,autoStart=false,apply}:
   const screen=document.querySelector<HTMLElement>('[data-title-scene]');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   screen?.setAttribute('data-launch','');
+  // fastload-1 fl_fill (both paths; `&fl_fill=0` = the timed fill below): the water follows the real load up to the island's first frame
+  // and the game mounts behind the cover as soon as it can (waterLaunch.ts runProgressFill). A restore still reloads (below).
+  if(!apply&&flOn('fill')){void runProgressFill(fill.current,{reduced,onLevel:setLevel,onHandoff:()=>{bootMark('tan-full');markTanHandoff();markIslandCover();enterGame();}});return;}
   void runWaterFill(fill.current,{reduced,onLevel:setLevel})
    // A restore reloads the page (Nov 5 2026: no tan sheet): the title fades to its sea with only the full "Loading…" pill left,
    // and the reload's loader paints exactly that (data-island-handoff="pill") before it fades into the island. Play does not reload

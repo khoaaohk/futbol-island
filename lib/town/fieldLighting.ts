@@ -115,7 +115,12 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
   for(let i=0;i<4;i++){const hand=i%2?1:-1,end=i<2?-1:1;spots[i].position.set(v.x+hand*entry.reach.x,y,v.z+end*entry.reach.z);spots[i].target.position.set(v.x-hand*v.width*.12,(v.elevation??0)+FIELD_SURFACE_Y,v.z-end*v.length*.12);spots[i].distance=Math.hypot(v.width,v.length)+entry.height+15;}
   strength=Math.pow(Math.hypot(entry.reach.x,entry.reach.z,entry.height),2)*.85*(v.id==='futsal'?.82:.5);lightRoot.userData.format=v.id;
  }
- return {propSpecs,update(mode:string,camera:T.Camera,isolated:Format|null,dt:number,reduced=false,roofActive=false,player?:{x:number;y:number;z:number}){
+ return {propSpecs,
+  /** fastload-1 fl_prelink (Dec 1 2026): the spot pool's visibility for this time of day BEFORE the first update (Town's link gate runs
+   *  before frame 0: with the pool visible by default it linked every lit program with 4 spot lights that a day / sunset frame never
+   *  draws, and none of the warm island's programs matched). Same rule as update(): visible at night (blend is 0 before the first frame). */
+  prime(mode:string){lightRoot.visible=mode==='night'||blend>0;},
+  update(mode:string,camera:T.Camera,isolated:Format|null,dt:number,reduced=false,roofActive=false,player?:{x:number;y:number;z:number}){
   const nextTeaching=isolated!==null;
   if(teaching!==nextTeaching){
    teaching=nextTeaching;for(const fixture of fixtures)fixture.visible=!teaching;setStadiumNight(STADIUM_NIGHT.value,teaching);// the stadium's night dressing hides in lessons too

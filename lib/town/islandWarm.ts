@@ -9,7 +9,7 @@ import {graphicsQuality} from '@/lib/graphics/quality';
 import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {bootMark} from '@/lib/boot/perfMarks';
+import {bootMark} from '@/lib/boot/perfMarks';import {flOn} from '@/lib/fastload';import {readTimeOfDay} from './fishing/timeOfDay';
 import {createUploadGate} from '@/lib/graphics/uploadBudget';
 import {memOn} from '@/lib/memSwitches';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
@@ -76,7 +76,10 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  if(renderer){
   phase='compiling';bootMark('warm:compile-start');
   const camera=new T.PerspectiveCamera(40,1,1,500),hemi=new T.HemisphereLight('#ffe0aa','#9b785c',1.6),sun=new T.DirectionalLight('#ffc477',3.4);// intensities mirror the day preset (Nov 10 2026); they do not change the program
-  sun.castShadow=true;sun.shadow.mapSize.set(quality.shadowSize,quality.shadowSize);standIns=[hemi,sun,sun.target];scene.add(...standIns);
+  sun.castShadow=true;sun.shadow.mapSize.set(quality.shadowSize,quality.shadowSize);standIns=[hemi,sun,sun.target];
+  // fl_prelink: at night Town's first frame also has the stadium spot pool (lib/town/fieldLighting.ts: 4 spots, no shadows) in every lit program
+  if(flOn('prelink')&&readTimeOfDay()==='night')for(let i=0;i<4;i++){const sp=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);sp.castShadow=false;standIns.push(sp,sp.target);}
+  scene.add(...standIns);
   const job=renderer.compileAsync(scene,camera).catch(()=>undefined).finally(()=>{if(compiling===job)compiling=null;bootMark('warm:compile-end');});
   compiling=job;yield job;
   if((phase as Phase)!=='compiling')return false;

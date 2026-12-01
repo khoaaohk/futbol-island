@@ -47,6 +47,12 @@ export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.C
  const stats={items:items.length,done:0,links:0,ms:0,skipped:0,view:viewN},t0=performance.now(),holder=new T.Scene();holder.matrixWorldAutoUpdate=false;
  const skipOn=linkSkipOn();let busy=false,disposed=false,cancelGap:(()=>void)|null=null;
  const programs=()=>(renderer.info as unknown as {programs?:unknown[]}).programs?.length??0;
+ // &fl_seg=1: what makes a new program's key differ from the nearest program that existed when the gate began (warm island's)
+ const progList=()=>((renderer.info as unknown as {programs?:{cacheKey:string}[]}).programs??[]);
+ const startKeys=deps.names?progList().map(p=>p.cacheKey.split(',')):[];
+ const keyDiff=(from:number)=>{try{const k=progList()[from]?.cacheKey.split(',');if(!k)return '';let best:string[]|null=null,bd=1e9;
+  for(const o of startKeys){if(o.length!==k.length||o[0]!==k[0])continue;let d=0;for(let i=0;i<k.length;i++)if(o[i]!==k[i])d++;if(d<bd){bd=d;best=o;}}
+  if(!best)return ' new';const out:string[]=[];for(let i=0;i<k.length&&out.length<4;i++)if(best[i]!==k[i])out.push(i+':'+best[i].slice(0,8)+'>'+k[i].slice(0,8));return ' d'+bd+' '+out.join(' ');}catch{return '';}};
  return {stats,
   pending(){return !disposed&&(busy||stats.done<items.length)&&performance.now()-t0<MAX_MS;},
   pendingView(){return !disposed&&(busy||stats.done<viewN)&&performance.now()-t0<MAX_MS;},
@@ -66,7 +72,7 @@ export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.C
     if(pre<0){stats.ms=Math.round(performance.now()-t0);return;}}/* all passed, or the budget is spent: the next frame goes on */
    const it=items[stats.done++],before=pre>=0?pre:programs(),ts=performance.now();busy=true;
    let finished=false;const fin=()=>{if(finished)return;finished=true;clearTimeout(timer);
-    const n=programs()-before;if(n>0){stats.links+=n;deps.beacon(`link:${stats.links} done ${Math.round(performance.now()-ts)}${deps.names?' '+(it.o.name||it.o.type).slice(0,14)+(it.v?'':' n'):''}`);}
+    const n=programs()-before;if(n>0){stats.links+=n;deps.beacon(`link:${stats.links} done ${Math.round(performance.now()-ts)}${deps.names?' '+(it.o.name||it.o.type).slice(0,14)+(it.v?'':' n')+keyDiff(before):''}`);}
     stats.ms=Math.round(performance.now()-t0);if(disposed)return;cancelGap=deps.gap(()=>{cancelGap=null;busy=false;});};
    const timer=setTimeout(fin,ITEM_WAIT_MS);
    (holder as unknown as {children:T.Object3D[]}).children=[it.o];
