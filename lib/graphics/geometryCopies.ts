@@ -147,18 +147,23 @@ export function* freeGeometryCopiesJob(scene:T.Object3D,exclude:readonly T.Objec
 }
 /** Drive a sliceable job in slices of at most `sliceMs`: requestIdleCallback where it exists (timeout `idleTimeoutMs`), otherwise a
  *  task just after an animation frame, skipped while that frame is already late (more than `lateMs` after the frame's start). Returns a
- *  cancel function; `done` gets the job's return value. */
-export function runIdleSlices<R>(job:Generator<void,R,void>,done:(r:R)=>void=()=>{},sliceMs=4,idleTimeoutMs=500,lateMs=12):()=>void{
+ *  cancel function; `done` gets the job's return value.
+ *  lag-2 (Dec 1): Safari / iOS has no requestIdleCallback, so the frame path is the phone path; a phone frame is often "late", and the job
+ *  could starve while the copies it frees stay in the JS heap. A late frame is now skipped at most `maxSkips` times in a row. `eager`:
+ *  one slice after every frame (never idle-gated, never skipped), for the first pass, which frees the big copies and must not finish
+ *  later than the old one-task pass did. */
+export function runIdleSlices<R>(job:Generator<void,R,void>,done:(r:R)=>void=()=>{},sliceMs=4,idleTimeoutMs=500,lateMs=12,eager=false,maxSkips=8):()=>void{
  let cancelled=false,handle=0,kind:'idle'|'raf'|'timeout'='timeout';
  const ric=(globalThis as {requestIdleCallback?:(cb:(d:{timeRemaining:()=>number;didTimeout:boolean})=>void,o?:{timeout:number})=>number}).requestIdleCallback;
  const cic=(globalThis as {cancelIdleCallback?:(h:number)=>void}).cancelIdleCallback;
  const slice=(budget:number):boolean=>{const end=performance.now()+Math.max(1,Math.min(sliceMs,budget));let r=job.next();while(!r.done&&performance.now()<end)r=job.next();if(r.done){done(r.value);return true;}return false;};
+ let skips=0;
  const next=()=>{
   if(cancelled)return;
-  if(ric){kind='idle';handle=ric(d=>{if(cancelled)return;if(!slice(d.didTimeout?sliceMs:d.timeRemaining()))next();},{timeout:idleTimeoutMs});return;}
+  if(ric&&!eager){kind='idle';handle=ric(d=>{if(cancelled)return;if(!slice(d.didTimeout?sliceMs:d.timeRemaining()))next();},{timeout:idleTimeoutMs});return;}
   kind='raf';handle=requestAnimationFrame(t0=>{if(cancelled)return;kind='timeout';handle=window.setTimeout(()=>{if(cancelled)return;
-   if(performance.now()-t0>lateMs){next();return;}// the frame is late: leave it alone, try after the next one
-   if(!slice(sliceMs))next();},0);});
+   if(!eager&&performance.now()-t0>lateMs&&skips<maxSkips){skips++;next();return;}// the frame is late: leave it alone, try after the next one
+   skips=0;if(!slice(sliceMs))next();},0);});
  };
  next();
  return ()=>{cancelled=true;if(kind==='idle')cic?.(handle);else if(kind==='raf')cancelAnimationFrame(handle);else clearTimeout(handle);};
