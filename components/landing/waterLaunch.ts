@@ -16,7 +16,7 @@
  * Heat: nothing runs before Play; while loading, one rAF loop moves the water (it ends when full) and one CSS wave loop runs
  * (removed with the button); the exit is one-shot WAAPI (transform/opacity); nothing is left running after the hand-off.
  */
-import {prebuiltWanted,prebuiltPath} from '@/lib/prebuiltPath';import {packProgress} from '@/lib/town/prebuiltSignals';
+import {prebuiltWanted,prebuiltPath,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';import {packProgress} from '@/lib/town/prebuiltSignals';
 import {loadGame} from '../root/gameLoader';
 import {islandWarmSettled} from '../root/islandPreload';
 export const TAN='#dfc587';
@@ -43,7 +43,7 @@ export const PACK_TIME_CAP=.6;
 export function waitForGame(timeoutMs=20000):Promise<void>{
  // ?prebuilt=1: the warm build waits for the streamed packs; if the fill gave up, Town would take the island unfinished ('taken-early')
  // and the device would build the whole island AGAIN (a real iPhone 13 died that way, Nov 30). Keep the fill up until it is done.
- try{if(prebuiltWanted())timeoutMs=Math.max(timeoutMs,240000);}catch{}/* release-2: the resolver (lib/prebuiltPath.ts) */
+ try{if(prebuiltWanted())timeoutMs=Math.max(timeoutMs,PB_WAIT_CAP_MS);}catch{}/* release-2: the resolver (lib/prebuiltPath.ts) */
  return Promise.race([loadGame().then(()=>islandWarmSettled()),new Promise<void>(r=>setTimeout(r,timeoutMs))]);
 }
 

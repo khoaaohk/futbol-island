@@ -23,12 +23,18 @@
 import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY} from './playSession';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
-/** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment. */
-export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow'];
+/** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
+ *  (verify S4): a bake this build cannot read (version-mismatch: the deployment's fault) and Town taking the island before the packs
+ *  were in (taken-early: the load path's timing, not the device). */
+export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early'];
 export type PbFailRecord={b:string;n:number;r:string};
 export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue';
 /** THE ROLLOUT SWITCH: false = dark (only ?prebuilt=1 / NEXT_PUBLIC_PREBUILT_DEFAULT=1); true = the pre-built island for everyone. */
 export const PREBUILT_DEFAULT_ON=false;
+/** flipfix (Dec 1): the longest the Play fill / a return warm waits for a pre-built warm island before Town takes it (then 'taken-early':
+ *  the device builds it). The loader bounds itself well inside this (manifest step 12 s, stall 15 s, stream budget 75 s of network
+ *  time, then the device build); this is only the backstop (was 240 s). */
+export const PB_WAIT_CAP_MS=120_000;
 /** RESCUE (release-2, Dec 1): while the default is still off, true = pre-built wanted ONLY for a device that just failed on the device
  *  build (a crash mark, lib/playSession.ts crashLevel, or this tab's died-while-loading mark); not past ?prebuilt=0, the kill switch
  *  env or a pre-built failure record. Build env NEXT_PUBLIC_PREBUILT_RESCUE=1|0 overrides it. */
@@ -71,6 +77,17 @@ let RESCUE_ENV='';try{RESCUE_ENV=process.env.NEXT_PUBLIC_PREBUILT_RESCUE??'';}ca
 let LOOK_COMIC=false;try{LOOK_COMIC=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{LOOK_COMIC=false;}
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
+const session=():Store|null=>{try{return typeof window==='undefined'?null:window.sessionStorage??null;}catch{return null;}};
+/** flipfix (Dec 1, verify S2): this tab's id (sessionStorage: survives a reload / an iOS discard-and-reload of THIS tab, not shared with
+ *  another tab), written into the "loading pre-built" mark so a second tab's load is not read as this tab's death. Null: no storage. */
+const TAB_KEY='fi2-tab-v1';
+function tabId():string|null{const s=session();if(!s)return null;try{let t=s.getItem(TAB_KEY);if(!t){t=Math.random().toString(36).slice(2,10);s.setItem(TAB_KEY,t);}return t;}catch{return null;}}
+/** A mark from ANOTHER tab counts as a death only when it is this old (that tab died with it set; a live load clears it in ~1-2 min). */
+export const PB_MARK_STALE_MS=300_000;
+/** The mark: `<build>` or `<build>|<tab>|<at>`. Did the page that wrote it die loading pre-built in THIS build, as seen from this tab? */
+export function markIsDeath(v:string,build:string,tab:string|null,now:number):boolean{
+ const [b,t,at]=String(v).split('|');if(b!==build)return false;if(!t||!tab||t===tab)return true;
+ const n=Number(at);return !Number.isFinite(n)||now-n>PB_MARK_STALE_MS;}
 const search=():string=>{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}};
 /** Same rule as lib/graphics/comicLook.ts comicOn (kept here so this module does not import three). */
 function classicLook(q:string):boolean{try{const look=new URLSearchParams(q).get('look');return !(look==='comic'||(LOOK_COMIC&&look!=='classic'));}catch{return true;}}
@@ -82,7 +99,9 @@ export function prebuiltDecision():PbDecision{
  if(typeof window==='undefined')return {on:false,why:'classic'};
  const l=local(),q=search();let fail:PbFailRecord|null=null,died=false;
  try{fail=parseFailRecord(l?.getItem(PB_FAIL_KEY));}catch{fail=null;}
- try{const d=l?.getItem(PB_LOADING_KEY);if(d!==null&&d!==undefined){l?.removeItem(PB_LOADING_KEY);died=d===BUILD;}}catch{died=false;}
+ try{const d=l?.getItem(PB_LOADING_KEY);if(d!==null&&d!==undefined){died=markIsDeath(d,BUILD,tabId(),Date.now());
+  // another tab's fresh mark is left for that tab (it is still loading); ours, a stale one or another build's is consumed
+  if(died||d.split('|')[0]!==BUILD||!d.includes('|'))l?.removeItem(PB_LOADING_KEY);}}catch{died=false;}
  // a death in pre-built mode also counts as a failure of this build (two = the device build until the next release)
  if(died){fail=bumpFailRecord(fail,BUILD,'died');try{l?.setItem(PB_FAIL_KEY,JSON.stringify(fail));}catch{}}
  // rescue input: a crash mark of THIS build (a new build clears older marks first, as the title does) or this tab's load death
@@ -102,7 +121,16 @@ export const prebuiltPathPacks=():boolean=>path==='packs';
  *  left (lib/playSession.ts clears it with the load flag); 'device' clears that mark (a death now is a device-build death). */
 export function setPrebuiltPath(p:'packs'|'device'){
  path=p;const l=local();
- try{if(p==='packs')l?.setItem(PB_LOADING_KEY,BUILD);else l?.removeItem(PB_LOADING_KEY);}catch{/* private mode: no mark */}
+ try{if(p==='packs'){const t=tabId();l?.setItem(PB_LOADING_KEY,t?`${BUILD}|${t}|${Date.now()}`:BUILD);watchHidden();}else clearOwnMark(l);}catch{/* private mode: no mark */}
+}
+/** Removes the mark only when this tab wrote it (another tab's load keeps its own). */
+function clearOwnMark(l:Store|null){try{const v=l?.getItem(PB_LOADING_KEY);if(v===null||v===undefined)return;const t=tabId(),mt=v.split('|')[1];if(!t||!mt||mt===t)l?.removeItem(PB_LOADING_KEY);}catch{/* none */}}
+/** flipfix (verify S2): the tab going hidden (iOS may discard a background tab; a tab switch) is not a load death: the mark goes. */
+let hiddenBound=false;
+function watchHidden(){
+ if(hiddenBound||typeof document==='undefined'||typeof document.addEventListener!=='function')return;hiddenBound=true;
+ const off=()=>{if(document.visibilityState==='hidden')clearOwnMark(local());};
+ document.addEventListener('visibilitychange',off);try{window.addEventListener('pagehide',()=>clearOwnMark(local()));}catch{/* none */}
 }
 /** A pre-built failure on this page (`pb:fallback <reason>`): counted per build id unless the reason is in PB_FAIL_IGNORED. */
 export function recordPrebuiltFailure(reason:string):PbFailRecord|null{
