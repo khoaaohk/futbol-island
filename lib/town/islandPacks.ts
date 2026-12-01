@@ -71,8 +71,9 @@ const streams=(u8:Uint8Array,off:number,ncomp:number,n:number,x:number,id:string
 function readStream(st:Streams,signed:boolean,out:Float64Array|Int32Array,id:string){
  const {u8,o,n}=st;let e=st.e,p=0;
  for(let i=0;i<n;i++){let z=u8[o+i]|(u8[o+n+i]<<8);
-  if(z===0xffff){if(e+4>st.end)throw new PrebuiltUnavailable('integrity',id+' q1 escapes');z=(u8[e]|(u8[e+1]<<8)|(u8[e+2]<<16))+u8[e+3]*16777216;e+=4;}
-  if(signed){p+=(z%2)?-(z+1)/2:z/2;out[i]=p;}else out[i]=z;}
+  if(z===0xffff){if(e+4>st.end)throw new PrebuiltUnavailable('integrity',id+' q1 escapes');z=(u8[e]|(u8[e+1]<<8)|(u8[e+2]<<16))+u8[e+3]*16777216;e+=4;
+   if(signed){p+=(z%2)?-(z+1)/2:z/2;out[i]=p;}else out[i]=z;continue;}
+  if(signed){p+=(z>>>1)^-(z&1);out[i]=p;}else out[i]=z;}
  st.e=e;st.o=o+2*n;
 }
 /** Pure: one 'q1' attribute section -> a new Float32Array (`l` floats). Throws PrebuiltUnavailable('integrity') on bad sections. */
@@ -84,7 +85,7 @@ export function decodeQ1Attr(u8:Uint8Array,start:number,a:{s:number;o:number;l:n
   const m=(1<<(q.bits-1))-1;
   for(let i=0;i<n;i++){let x=tmp[i]/m,y=t2[i]/m;const z=1-Math.abs(x)-Math.abs(y);
    if(z<0){const tx=(1-Math.abs(y))*(x>=0?1:-1),ty=(1-Math.abs(x))*(y>=0?1:-1);x=tx;y=ty;}
-   const l=Math.hypot(x,y,z)||1;out[i*3]=x/l;out[i*3+1]=y/l;out[i*3+2]=z/l;}}
+   const l=Math.sqrt(x*x+y*y+z*z)||1;out[i*3]=x/l;out[i*3+1]=y/l;out[i*3+2]=z/l;}}
  else if(q.k==='p'){const st=streams(u8,start+a.o,1,n,q.x,id);if(q.pl.o%4||q.pl.o<0||start+q.pl.o+q.pl.l*4>u8.length)throw new PrebuiltUnavailable('integrity',id+' palette');
   const pal=new Float32Array(u8.buffer,u8.byteOffset+start+q.pl.o,q.pl.l),np=q.pl.l/s;readStream(st,true,tmp,id);
   for(let i=0;i<n;i++){const v=tmp[i];if(!(v>=0&&v<np))throw new PrebuiltUnavailable('integrity',id+' palette index');for(let k=0;k<s;k++)out[i*s+k]=pal[v*s+k];}}

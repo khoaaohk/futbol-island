@@ -21,7 +21,7 @@
 //   section is untouched (it still indexes the original vertex order).
 const MAX_ABS=2**31,ESC=0xffff;
 const zz=d=>d>=0?d*2:-d*2-1, unzz=u=>(u%2)?-(u+1)/2:u/2;
-const DEFAULT_OPTS={posE:11,uvE:14,colorE:16,otherE:16,octBits:12,palMax:65536,dedupe:true};
+const DEFAULT_OPTS={posE:9,uvE:14,colorE:12,otherE:16,octBits:10,palMax:65536,dedupe:true,palQ:true};// chosen from scripts/pack-size-report.cjs (Nov 30): pos err <= 0.98 mm, colour <= 1.2e-4 linear
 
 /** `comps` = integer streams of length n. signed: zig-zag delta-coded; else stored as is (must be >= 0). -> {bytes, x}. */
 function packStreams(comps,n,signed=true){
@@ -48,15 +48,17 @@ function octEncode(x,y,z,bits){
 function octDecode(qu,qv,bits,out,o){
  const m=(1<<(bits-1))-1;let u=qu/m,v=qv/m;const z=1-Math.abs(u)-Math.abs(v);
  if(z<0){const tu=(1-Math.abs(v))*(u>=0?1:-1),tv=(1-Math.abs(u))*(v>=0?1:-1);u=tu;v=tv;}
- const l=Math.hypot(u,v,z)||1;out[o]=u/l;out[o+1]=v/l;out[o+2]=z/l;
+ const l=Math.sqrt(u*u+v*v+z*z)||1;out[o]=u/l;out[o+1]=v/l;out[o+2]=z/l;
 }
 const gridE=(name,O)=>name==='position'?O.posE:/^uv\d*$/.test(name)?O.uvE:name==='color'?O.colorE:O.otherE;
 /** One f32 attribute (`f`, itemSize `s`) -> {q, main:Buffer, pal?:Buffer} or null = keep raw. */
-function encodeAttr(name,f,s,opts={}){
+function encodeAttr(name,f0,s,opts={}){
+ let f=f0;
  const O={...DEFAULT_OPTS,...opts},n=f.length/s,P=module.exports;
  for(let i=0;i<f.length;i++)if(!Number.isFinite(f[i]))return null;
  if(n<8)return null;
- if(name!=='position'&&name!=='normal'){// exact palette when it is clearly smaller than the grid
+ if(name!=='position'&&name!=='normal'){// palette when it is clearly smaller than the grid (exact, or of grid-snapped values: palQ)
+  if(O.palQ&&name==='color'){const sc=2**gridE(name,O),g=new Float32Array(f.length);for(let i=0;i<f.length;i++)g[i]=Math.round(f[i]*sc)/sc;f=g;}
   const map=new Map(),idx=new Int32Array(n),items=[];let ok=true;
   for(let i=0;i<n;i++){let k=String(f[i*s]);for(let c=1;c<s;c++)k+=','+f[i*s+c];let v=map.get(k);
    if(v===undefined){v=map.size;if(v>=O.palMax||v>=n/3){ok=false;break;}map.set(k,v);for(let c=0;c<s;c++)items.push(f[i*s+c]);}idx[i]=v;}

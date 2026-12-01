@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Island pack v2 codec (scripts/island-pack-codec.cjs + bake-island-packs.cjs filter 'q1'; device decoder lib/town/islandPacks.ts),
 // Nov 30 2026, lane pb-size. Checks: synthetic round trip (every kind, escapes, dedupe, raw fallbacks), the device (TS) decoder
-// gives bit-identical arrays to the Node reference, error bounds (position <= 2^-12 m, normal angle, palette exact, index exact),
+// gives bit-identical arrays to the Node reference, error bounds (position <= 2^-10 m, normal angle, palette exact, index exact),
 // unknown pack / manifest versions are refused cleanly (version-mismatch), corrupt sections are 'integrity'. With a real bake
 // (--dir=<packs dir of a v1 or v2 bake>, default public/island/current.json) it also re-encodes N packs and reports the max errors.
 // usage: node tests/pack-codec.cjs [--dir=...] [--packs=6]
@@ -46,7 +46,7 @@ const head=JSON.parse(buf.subarray(8,8+buf.readUInt32LE(4)));
 const kinds=new Set();for(const c of head.chunks)for(const n in c.a)kinds.add(c.a[n].q?c.a[n].q.k+(c.a[n].q.x?'x':''):'raw');
 assert.ok(head.chunks.some(c=>c.r),'dedupe used');for(const k of ['gx','o','p','raw'])assert.ok(kinds.has(k),'kind '+k+' covered: '+[...kinds]);
 const e1=compare(syn,dec);
-assert.ok(e1.pos<=2**-12+1e-9,'position error '+e1.pos);assert.ok(e1.nrmDeg<0.08,'normal error '+e1.nrmDeg);assert.ok(e1.color<=2**-17+1e-12,'colour error '+e1.color);assert.equal(e1.other,0);assert.ok(e1.uv<=2**-15+1e-9,'uv error '+e1.uv);
+assert.ok(e1.pos<=2**-10+1e-9,'position error '+e1.pos);assert.ok(e1.nrmDeg<0.3,'normal error '+e1.nrmDeg);assert.ok(e1.color<=2**-13+1e-9,'colour error '+e1.color);assert.equal(e1.other,0);assert.ok(e1.uv<=2**-15+1e-9,'uv error '+e1.uv);
 // Node reference decoder = TS decoder, bit for bit
 {const u8=new Uint8Array(ab(buf)),start=8+buf.readUInt32LE(4);head.chunks.forEach((c,k)=>{for(const n in c.a)if(c.a[n].q){let r=C.decodeAttr(u8,start,c.a[n]);if(c.r)r=C.expand(r,c.a[n].s,u8,start+c.r.o,c.count);
  assert.deepEqual(Buffer.from(r.buffer),Buffer.from(dec[k].attributes[n].array.buffer,dec[k].attributes[n].array.byteOffset,dec[k].attributes[n].array.byteLength),'ref = device '+c.key+' '+n);}});}
@@ -76,7 +76,7 @@ manifestChecks.then(()=>{
   const b1=P.encodePack(p.chunks,{filter:'index-delta'}),b2=P.encodePack(p.chunks,{filter:'q1'});v1+=zlib.gzipSync(b1,{level:9}).length;v2+=zlib.gzipSync(b2,{level:9}).length;
   let t=process.hrtime.bigint();L.decodePack(ab(b1),'1');t1+=Number(process.hrtime.bigint()-t)/1e6;t=process.hrtime.bigint();const d2=L.decodePack(ab(b2),'2');t2+=Number(process.hrtime.bigint()-t)/1e6;
   compare(p.chunks,d2,err);}
- if(manifest.v===1){assert.ok(err.pos<=2**-12+1e-6,'real position error '+err.pos);assert.ok(err.nrmDeg<0.1,'real normal error '+err.nrmDeg);}
+ if(manifest.v===1){assert.ok(err.pos<=2**-10+1e-6,'real position error '+err.pos);assert.ok(err.nrmDeg<0.3,'real normal error '+err.nrmDeg);}
  console.log(`real bake (${manifest.bakeId} v${manifest.v}, ${N} packs vs their source): gzip v1 ${v1} -> q1 ${v2} B (${(100*v2/v1).toFixed(0)} %); decode ${t1.toFixed(0)} -> ${t2.toFixed(0)} ms (node)`);
  console.log(`  max error: position ${(err.pos*1000).toFixed(3)} mm, normal ${err.nrmDeg.toFixed(4)} deg, uv ${err.uv.toExponential(2)}, colour ${err.color.toExponential(2)}, other ${err.other.toExponential(2)}`);
  console.log('pack-codec: OK');

@@ -59,16 +59,24 @@ console.log(`normal ${A.chunks.length} chunks ${A.ms} ms; prebuilt ${B.chunks.le
 assert.ok(!B.steps.some(s=>s.startsWith('pb:fallback')),'fallback: '+B.steps.filter(s=>s.startsWith('pb:')).join(' '));assert.equal(A.fetchCalls.length,0);assert.equal(B.chunks.length,A.chunks.length);
 const kind=a=>a.array.constructor.name+(a.normalized?'n':'')+(a.isFloat16BufferAttribute?'h':'');const buf=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength);
 let views=0;
+// pack v2 'q1' (pb-size, Nov 30 2026): render attributes are quantised, so B equals A within the codec's bounds (scripts/island-pack-codec.cjs
+// DEFAULT_OPTS: position <= 2^-10 m, normal <= 0.3 deg, colour <= 2^-13, uv <= 2^-15, other <= 2^-17); index, userData, gameplay data stay exact.
+const packV=(()=>{try{const cur=JSON.parse(fs.readFileSync(path.join(base,'public/island/current.json'),'utf8'));return JSON.parse(fs.readFileSync(path.join(base,'public/island',cur.comic,'packs/manifest.json'),'utf8')).v;}catch{return 1;}})();
+const qErr={position:0,normal:0,color:0,uv:0,other:0};
+function within(a,b,k,tag){const x=a.array,y=b.array;assert.equal(x.length,y.length,tag+' '+k);const g=k==='position'||k==='normal'||k==='color'||k==='uv'?k:'other';
+ const lim={position:2**-10+1e-6,color:2**-13+1e-9,uv:2**-15+1e-9,other:2**-17+1e-9}[g];
+ if(g==='normal'){for(let i=0;i<x.length;i+=3){const l=Math.hypot(x[i],x[i+1],x[i+2]);if(l<1e-6)continue;const d=Math.acos(Math.min(1,(x[i]*y[i]+x[i+1]*y[i+1]+x[i+2]*y[i+2])/l))*180/Math.PI;if(d>qErr.normal)qErr.normal=d;}assert.ok(qErr.normal<0.3,tag+' normal '+qErr.normal);}
+ else{for(let i=0;i<x.length;i++){const d=Math.abs(x[i]-y[i]);if(d>qErr[g])qErr[g]=d;}assert.ok(qErr[g]<=lim,tag+' '+k+' '+qErr[g]);}}
 for(let i=0;i<A.chunks.length;i++){const a=A.chunks[i],b=B.chunks[i],ga=a.geometry,gb=b.geometry,tag=a.name.replace(a.material.uuid+':','');
  assert.equal(b.userData.mergeIndex,a.userData.mergeIndex);assert.equal(b.material.type,a.material.type);assert.equal(b.castShadow,a.castShadow);
  assert.deepEqual(Object.keys(gb.attributes).sort(),Object.keys(ga.attributes).sort(),tag);
- for(const k in ga.attributes){assert.equal(kind(gb.attributes[k]),kind(ga.attributes[k]),tag+' '+k);assert.equal(gb.attributes[k].itemSize,ga.attributes[k].itemSize);assert.ok(buf(gb.attributes[k]).equals(buf(ga.attributes[k])),tag+' '+k);}
+ for(const k in ga.attributes){assert.equal(kind(gb.attributes[k]),kind(ga.attributes[k]),tag+' '+k);assert.equal(gb.attributes[k].itemSize,ga.attributes[k].itemSize);if(!buf(gb.attributes[k]).equals(buf(ga.attributes[k]))){assert.ok(packV>=2,tag+' '+k);within(ga.attributes[k],gb.attributes[k],k,tag);}}
  assert.equal(kind(gb.index),kind(ga.index));assert.ok(buf(gb.index).equals(buf(ga.index)),tag+' index');
  if(gb.attributes.position.array.buffer.byteLength>gb.attributes.position.array.byteLength)views++;
  assert.equal(JSON.stringify(b.userData.pieces),JSON.stringify(a.userData.pieces));assert.equal(b.userData.shadowCount,a.userData.shadowCount);assert.equal(JSON.stringify(b.userData.lampLod),JSON.stringify(a.userData.lampLod));
  assert.equal(!!b.onBeforeRender.toString().includes('setDrawRange'),!!a.onBeforeRender.toString().includes('setDrawRange'));
  assert.deepEqual(gb.boundingSphere.center.toArray(),ga.boundingSphere.center.toArray());}
-console.log(`bit-identical: ${A.chunks.length}/${A.chunks.length} chunks; ${views} are views into a shared bin`);
+console.log(packV>=2?`pack v${packV}: ${A.chunks.length}/${A.chunks.length} chunks within codec bounds (max error: position ${(qErr.position*1000).toFixed(3)} mm, normal ${qErr.normal.toFixed(3)} deg, colour ${qErr.color.toExponential(2)}, uv ${qErr.uv.toExponential(2)}, other ${qErr.other.toExponential(2)}); index + userData exact`:`bit-identical: ${A.chunks.length}/${A.chunks.length} chunks; ${views} are views into a shared bin`);
 if(A.data.scene!==B.data.scene){const a=new Set(A.data.objList),b=new Set(B.data.objList);console.log('only normal:',A.data.objList.filter(x=>!b.has(x)).slice(0,8).map(x=>x.slice(0,140)));console.log('only prebuilt:',B.data.objList.filter(x=>!a.has(x)).slice(0,8).map(x=>x.slice(0,140)));}
 for(const k of [...DATA,'propSpecs','sceneObjects','scene'])assert.equal(B.data[k],A.data[k],'final '+k);
 console.log(`final scene: ${A.data.sceneObjects} non-chunk objects, hash ${A.data.scene} equal; ${JSON.parse(A.data.propSpecs).length} prop specs equal`);

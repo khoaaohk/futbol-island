@@ -59,6 +59,9 @@ if(require.main===module){
   ['q1 + normals oct 10 bit',{filter:'q1',codec:{octBits:10}}],
   ['q1 + positions 2^-9 m',{filter:'q1',codec:{posE:9}}],
   ['q1 + pos 2^-9, colour 2^-12, oct 10',{filter:'q1',codec:{posE:9,colorE:12,octBits:10}}],
+  ['  + colour palette of snapped values',{filter:'q1',codec:{posE:9,colorE:12,octBits:10,palQ:true}}],
+  ['pos 2^-10, colour 2^-12 snapped pal, oct 11',{filter:'q1',codec:{posE:10,colorE:12,octBits:11,palQ:true}}],
+  ['pos 2^-10, colour 2^-11 snapped pal, oct 10',{filter:'q1',codec:{posE:10,colorE:11,octBits:10,palQ:true}}],
  ];
  console.log(`\nlever (${step>1?'every '+step+'th pack, scaled':'all packs'})              raw MB   gzip MB  brotli MB`);
  for(const [label,o] of variants){let r=0,g=0,b=0;const t=Date.now();
