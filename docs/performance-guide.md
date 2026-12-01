@@ -1176,12 +1176,9 @@ User: "the start screen must be at https://futbolisland.app/ (the root), not /st
 
 **Motion and heat.**
 - **Entrance:** one ~1.5 s CSS choreography. The letters drop with a springy stagger, the island rises, the cast pops in, and the buttons settle last.
-- **Parallax:**
-  - a spring (k 90, c 13.5) driven by the pointer on desktop, by device tilt on phones (only after a gesture: Android on the first touch, iOS through a Tilt button for the permission), by a horizontal touch drag, or by scroll;
-  - the rAF loop runs only while the spring moves and stops when it settles;
-  - `will-change` is set only while it moves (`data-moving`).
+- **Parallax: removed (Dec 1 2026, owner: "remove parallax for all. we will redo this screen").** No pointer, drag, scroll or tilt movement, no orientation listener or motion permission, no rAF loop and no `will-change` on the title; the layers sit at their resting place (the old parallax's rest).
 - **Ambient loops** (palms, flag, sea glints, cast, balls, sun) are transform/opacity CSS:
-  - they pause after 8 s without input (`data-calm`, which also drops the tilt listener) and while the tab is hidden;
+  - they pause after 8 s without input (`data-calm`) and while the tab is hidden;
   - input wakes them.
 - **Save flow:**
   - the sheet grows out of the button that opened it, and folds into the Play or break card (WAAPI FLIP, transform only);

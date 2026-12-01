@@ -4,7 +4,7 @@
    - one choreographed entrance (~1.5 s: letters drop, island rises, cast pops; the buttons are there from the first frame, Nov 25 2026), CSS one-shots;
    - ambient life (palms, flag, glints, cast, balls) as CSS loops that PAUSE when TitleScene sets data-calm (8 s idle) or
      data-hidden (tab hidden);
-   - parallax transforms written by TitleScene only while its spring moves (will-change only then, via data-moving).
+   - no parallax (removed Dec 1 2026, owner: "remove parallax for all. we will redo this screen"); no will-change.
    prefers-reduced-motion: no animation at all; the end state is the resting layout. */
 @font-face{font-family:IslandBrush;src:url('/stories/films/assets/IslandBrush-Regular.ttf') format('truetype');font-display:swap}
 
@@ -37,7 +37,6 @@
 
 .scene{position:absolute;inset:0;z-index:0;pointer-events:none}
 .layer{position:absolute}
-.screen[data-moving] .layer{will-change:transform}
 .layer svg{display:block}
 .bandIn>svg,.isleBox svg{width:100%;height:100%}
 /* Palms and flag: their own small SVG boxes over the island (compositor-friendly ambient transforms; TitleArt). */
@@ -146,10 +145,6 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
 .grownRow a:hover,.grownRow a:focus-visible{text-decoration:underline}
 
 /* Tilt (iPhone/iPad: motion permission needs a tap). */
-.tilt{position:absolute;z-index:4;top:calc(env(safe-area-inset-top,0px) + 12px);right:calc(var(--phone-gutter) + env(safe-area-inset-right,0px));display:grid;place-items:center;width:44px;height:44px;padding:0;
- border:var(--btn-rim-width) solid var(--btn-rim);border-radius:50%;background:var(--btn-gold) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink);box-shadow:var(--btn-shadow-gold);transition:translate .16s,box-shadow .16s}
-.tilt:active{translate:0 var(--btn-press);box-shadow:var(--btn-shadow-gold-pressed)}
-.tilt[aria-pressed=true]{background-color:var(--btn-pink)}
 
 /* ---- Save sheet: grows out of the button that opened it (FLIP in TitleActions), on a see-through dark backdrop ---- */
 .sheetWrap{position:fixed;inset:0;z-index:50;display:grid;align-items:end;justify-items:center;
@@ -298,13 +293,11 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
 .copy .track>span{background:#f9d55d}
 @media(max-height:560px){.copy .track{margin-top:12px}}
 .screen[data-exit] .track{display:block;animation:trackIn .24s .2s ease-out both}
-.screen[data-exit] :is(.grownRow,.actions,.tilt){opacity:0;pointer-events:none}
+.screen[data-exit] :is(.grownRow,.actions){opacity:0;pointer-events:none}
 .screen[data-exit] .grownRow{animation:exitDown .22s cubic-bezier(.5,0,.75,0) both}
 .screen[data-exit] .actions{animation:exitDown .3s .07s cubic-bezier(.5,0,.75,0) both}
-.screen[data-exit] .tilt{animation:exitFade .2s both}
 .screen[data-exit] :is(.palm,.flag,.glint,.ballA,.ballB,.sun){animation-play-state:paused}
 @keyframes exitDown{from{opacity:1;transform:none}to{opacity:0;transform:translateY(32px)}}
-@keyframes exitFade{from{opacity:1}to{opacity:0}}
 @keyframes trackIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
 /* ---- Play = the water loader (WaterPill + waterLaunch.ts, Oct 9 2026) ----
@@ -324,10 +317,9 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
 .waterCrestBack{height:15px;fill:#b4ecee;opacity:.85}
 @media(prefers-reduced-motion:no-preference){.waterPill[data-loading] .waterCrest{animation:crestRoll 1.3s linear infinite}.waterPill[data-loading] .waterCrestBack{animation:crestRoll 2.1s linear infinite reverse}}
 @keyframes crestRoll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.screen[data-launch] :is(.grownRow,.tilt,.haveCode,.quiet,.breakChip,.cardTitle,.cardBody,[data-title-join-stack]){opacity:0;pointer-events:none}
+.screen[data-launch] :is(.grownRow,.haveCode,.quiet,.breakChip,.cardTitle,.cardBody,[data-title-join-stack]){opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
  .screen[data-launch] .grownRow{animation:launchOut .26s cubic-bezier(.5,0,.75,0) both}
- .screen[data-launch] .tilt{animation:launchOut .22s both}
  .screen[data-launch] :is(.haveCode,.quiet,.breakChip,.cardTitle,.cardBody,[data-title-join-stack]){animation:launchOut .3s .08s cubic-bezier(.5,0,.75,0) both}
  .screen[data-launch] .breakCard::before{animation:launchFade .4s .12s both}
 }

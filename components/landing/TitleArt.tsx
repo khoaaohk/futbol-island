@@ -1,30 +1,29 @@
 import styles from './Title.module.css';
 
 /**
- * The title screen's island, split into depth layers for parallax (Oct 9 2026). Vectors and colours are the loading screen's
+ * The title screen's island, split into layers (Oct 9 2026; the parallax was removed Dec 1 2026, owner: "remove parallax for all"). Vectors and colours are the loading screen's
  * (components/LoadingIslandArt.tsx: same shore, land, paths, pitch, palms and hills), the characters are the splash cast stills
- * (public/splash). Static markup: TitleScene moves each [data-depth] layer; the inner [data-enter] / ambient classes are CSS.
- * Each layer has an outer element (parallax transform, JS) and an inner one (entrance and ambient keyframes, CSS), so the two
- * transforms never fight.
+ * (public/splash). Static markup: nothing moves the outer layer boxes (they only place the layers); the inner [data-enter] /
+ * ambient classes are CSS keyframes.
  */
 
 export default function TitleArt(){
  return <>
   {/* Sky: sun and star (deepest). */}
-  <div className={`${styles.layer} ${styles.sky}`} data-depth="6">
+  <div className={`${styles.layer} ${styles.sky}`}>
    <div className={styles.skyIn} data-enter="sky">
     <svg className={styles.sun} data-x="sun" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><circle cx="100" cy="100" r="91" fill="#F9D55D"/></svg>
     <svg className={styles.star} data-x="star" viewBox="40 115 130 125" aria-hidden="true" focusable="false"><path d="M105 117L124 159L168 164L135 194L143 238L105 217L67 238L75 194L42 164L86 159Z" fill="#EF8FD0"/></svg>
    </div>
   </div>
   {/* Far hills: the dark coast band behind the island. */}
-  <div className={`${styles.layer} ${styles.farHills}`} data-depth="12">
+  <div className={`${styles.layer} ${styles.farHills}`}>
    <div className={styles.bandIn} data-enter="hills" data-x="far">
     <svg viewBox="-260 180 1420 523" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M-260 420C-120 330 -40 300 16 359C178 186 234 413 407 305S690 160 916 278C1000 250 1080 260 1160 300V703H-260Z" fill="#153F43"/></svg>
    </div>
   </div>
   {/* Sea glints round the island: cream dashes that shimmer. */}
-  <div className={`${styles.layer} ${styles.isleBox} ${styles.glints}`} data-depth="16" data-x="glints">
+  <div className={`${styles.layer} ${styles.isleBox} ${styles.glints}`} data-x="glints">
    <svg className={styles.glint} viewBox="90 60 750 530" aria-hidden="true" focusable="false" overflow="visible">
     <g stroke="#FFF2D3" strokeWidth="9" strokeLinecap="round" fill="none">
      <path d="M60 430l30-17M75 456l34-19"/>
@@ -35,7 +34,7 @@ export default function TitleArt(){
    </svg>
   </div>
   {/* The island: shore, land, paths, pitch, flag and palms. */}
-  <div className={`${styles.layer} ${styles.isleBox}`} data-depth="22">
+  <div className={`${styles.layer} ${styles.isleBox}`}>
    <div className={styles.isleIn} data-enter="island" data-x="island">
     <svg viewBox="90 60 750 530" aria-hidden="true" focusable="false" overflow="visible">
      <path d="M159 265C190 165 305 162 367 116C426 74 495 137 532 173C596 218 720 207 759 290C826 429 679 487 569 502C486 514 471 579 365 558C260 537 247 459 177 424C98 384 113 315 159 265Z" fill="#78d7df"/>
@@ -54,7 +53,7 @@ export default function TitleArt(){
    </div>
   </div>
   {/* Near hills: the pink coast and its cream ribbon, continuing down under the buttons. */}
-  <div className={`${styles.layer} ${styles.nearHills}`} data-depth="34">
+  <div className={`${styles.layer} ${styles.nearHills}`}>
    <div className={styles.bandIn} data-enter="near" data-x="near">
     {/* Wider than the screen (x −600…1500) with headroom above the crest (viewBox top 420, crest ≥ 470), so the hill curves off
         both sides and its top is never clipped flat, at any width or parallax offset. Same pink and cream ribbon as the loading art. */}
@@ -67,7 +66,7 @@ export default function TitleArt(){
   </div>
   {/* Nov 30 2026 (owner: "remove the kids"): the two trick kids are gone from the title; no characters here. */}
   {/* Foreground props: a wave mark (nearest). The floating ball was removed (user, Oct 9 2026). */}
-  <div className={`${styles.layer} ${styles.props}`} data-depth="60">
+  <div className={`${styles.layer} ${styles.props}`}>
    <div className={styles.propsIn} data-enter="props" data-x="props">
     {/* Oct 22 2026 (user: remove the yellow wave mark): removed */}
    </div>

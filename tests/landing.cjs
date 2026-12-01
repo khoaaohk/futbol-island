@@ -1,7 +1,7 @@
 // The title screen at /play (at `/` from Oct 9 2026, moved to /play on Nov 3 2026 when the feature tour became the home page; docs/performance-guide.md "Title screen at /"; /start was removed): the route is static; a save code is REQUIRED to
 // play (no Play until a code is made or restored, except the "saving is taking a break" outage state, and the returning-code fast
 // path); the real save components are used through one adapter; motion stays heat-safe (spring rAF stops at rest, ambient loops
-// calm after 8 s and pause when hidden, tilt only after a gesture, reduced motion is static); no WebGL; accessibility basics.
+// calm after 8 s and pause when hidden, no parallax or tilt since Dec 1 2026, reduced motion is static); no WebGL; accessibility basics.
 // usage: node tests/landing.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const ROOT=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
@@ -112,25 +112,15 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
 // 4. Motion is heat-safe.
 {const M=load(`${DIR}/motion.ts`);
  assert.equal(M.CALM_MS,8000,'ambient calms after 8 s');
- let a={x:0,v:0},n=0;while(!M.settled(a,1)&&n<600){a=M.springStep(a,1,1/60);n++;}
- assert(n<180,`the spring settles in under 3 s (${n} frames)`);assert(Math.abs(a.x-1)<.01);
- let over=0;a={x:0,v:0};for(let i=0;i<120;i++){a=M.springStep(a,1,1/60);over=Math.max(over,a.x);}assert(over>1&&over<1.15,'a spring, not linear: one small overshoot');
- assert.equal(M.springStep({x:0,v:0},1,5).x,M.springStep({x:0,v:0},1,1/30).x,'a slow frame is clamped');
- const prev={x:.5,y:.5};assert.equal(M.tiltTarget(9.1,9.1,0,0,prev),prev,'tilt noise under the deadband is ignored');
  const i=M.invert({left:10,top:20,width:100,height:50},{left:0,top:0,width:200,height:100});assert.deepEqual([i.x,i.y,i.sx,i.sy],[10,20,.5,.5],'FLIP inverse');
- // The frame loop only runs while the spring moves, and stops at rest / when hidden.
- assert.match(scene,/if\(settled\(ax,tx\)&&settled\(ay,ty\)\)\{[^}]*raf=0;/,'rAF ends when settled');
- assert.match(scene,/const kick=\(\)=>\{if\(raf\|\|document\.hidden\|\|'exit' in el\.dataset\|\|'launch' in el\.dataset\)return;/);
- assert.match(scene,/if\(document\.hidden\)\{el\.dataset\.hidden='';cancelAnimationFrame\(raf\)/,'hidden tab: no frames');
+ // Dec 1 2026 (owner: "remove parallax for all. we will redo this screen"): nothing moves the layers, no frame loop, no tilt.
  assert.match(scene,/if\(matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)\{el\.dataset\.calm='';return;\}/,'reduced motion attaches nothing');
- assert.equal((scene.match(/requestAnimationFrame\(/g)||[]).length,2,'rAF is requested only by kick and the running frame');
+ assert(!/requestAnimationFrame|deviceorientation|DeviceOrientation|requestPermission|data-depth|dataset\.moving|\.style\.transform/.test(scene),'TitleScene: no parallax, no rAF, no tilt, no motion permission');
+ assert(!/data-depth/.test(read(`${DIR}/TitleArt.tsx`)),'TitleArt: no parallax depth layers');
+ assert(!/springStep|tiltTarget|pointerTarget/.test(Object.keys(M).join()),'motion.ts: no parallax maths');
+ assert.match(scene,/if\(document\.hidden\)el\.dataset\.hidden=''/,'hidden tab: ambient loops pause');
  assert(!/setInterval/.test(scene+actions),'no polling');
- // Tilt only after a gesture.
- assert.equal((scene.match(/addEventListener\('deviceorientation'/g)||[]).length,1);
- assert.match(scene,/const startTilt=\(\)=>\{if\(tilting\)return;tilting=true;g0=b0=NaN;window\.addEventListener\('deviceorientation'/);
- assert.match(scene,/const onDown=\(e:PointerEvent\)=>\{[^\n]*armTilt\(\);\};/,'Android: after the first touch');
  assert.doesNotMatch(scene,/className=\{styles\.tilt\}/,'no Tilt button on the title screen (user)');
- assert.match(scene,/const calm=\(\)=>\{el\.dataset\.calm='';stopTilt\(\);\};/,'calm drops the tilt listener');
  // Nov 30 2026 (owner: "remove the kids"): the title shows no characters; no trick cast, no sprite sheets, nothing preloaded for them.
  const art=read(`${DIR}/TitleArt.tsx`);
  assert(!/trick-(boy|girl)|cast\.json|\/splash\//.test(art),'TitleArt: no trick kids, no splash images');
@@ -144,7 +134,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  // Ambient loops pause when calm or hidden; reduced motion is static; will-change only while moving.
  assert.match(css,/\.screen:is\(\[data-calm\],\[data-hidden\]\) :is\(\.palm,\.palmB,\.flag,\.glint,\.ballA,\.ballB,\.sun\)\{animation-play-state:paused\}/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.page \*,\.page \*::before,\.page \*::after\{animation:none!important;transition:none!important\}\}/);
- assert.match(css,/\.screen\[data-moving\] \.layer\{will-change:transform\}/);assert(!/will-change/.test(strip(css).replace('.screen[data-moving] .layer{will-change:transform}','')),'no permanent will-change');
+ assert(!/will-change|data-moving|\.tilt\b/.test(strip(css)),'no will-change, no parallax or tilt rules');
  for(const m of css.matchAll(/@keyframes \w+\{([\s\S]*?)\}\}/g))assert(!/(?:^|[{;])\s*(width|height|top|left|right|bottom|margin|padding)\s*:/.test(m[1]),`keyframes animate transform/opacity only: ${m[0].slice(0,40)}`);
  assert(!/::view-transition/.test(css),'no global view-transition rules in a CSS module');}
 
@@ -195,7 +185,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  assert(!/requestAnimationFrame|setInterval/.test(strip(motion)+strip(hand)),'no frame loop or polling');
  assert(!/iterations:\s*Infinity/.test(motion),'nothing left running');
  assert.match(motion,/if\(reduced\)\{await loaderWrap\.animate\(\[\{opacity:0\},\{opacity:1\}\],\{duration:160/,'reduced motion: a quick cross-fade');
- assert.match(scene,/const kick=\(\)=>\{if\(raf\|\|document\.hidden\|\|'exit' in el\.dataset\|\|'launch' in el\.dataset\)return;/,'parallax stops for the hand-off');
+
  // IslandLoading: the flag only removes the entrance replay and syncs the track; cold start (no flag) is unchanged.
  assert.match(loaderCss,/:global\(html\[data-island-handoff\]\) \.screen:not\(\.exiting\) \.art,:global\(html\[data-island-handoff\]\) \.screen:not\(\.exiting\) \.castMember\{animation:none\}/);
  assert.match(loaderCss,/\.art\{transform-origin:50% 100%;animation:coastArrive 3s/,'the cold-start entrance is still there');
@@ -256,7 +246,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  assert.doesNotMatch(water,/translate\(\$\{dx\}px/,'…without drifting to the screen centre');
  for(const k of strip(water).matchAll(/\.animate\(\[([\s\S]*?)\],\s*\{/g))assert(!/(width|height|top|left|background|filter)\s*:/.test(k[1]),`exit keyframes: transform/opacity only: ${k[1].slice(0,50)}`);
  assert.match(css,/@media\(prefers-reduced-motion:no-preference\)\{\.waterPill\[data-loading\] \.waterCrest\{animation:crestRoll/,'the crest rolls only while loading');
- assert.match(css,/\.screen\[data-launch\] :is\(\.grownRow,\.tilt,\.haveCode,\.quiet,\.breakChip,\.cardTitle,\.cardBody(?:,\[data-title-join-stack\])?\)\{opacity:0;pointer-events:none\}/,'links and other buttons go first (Join friends included since Oct 22 2026)');
+ assert.match(css,/\.screen\[data-launch\] :is\(\.grownRow,\.haveCode,\.quiet,\.breakChip,\.cardTitle,\.cardBody(?:,\[data-title-join-stack\])?\)\{opacity:0;pointer-events:none\}/,'links and other buttons go first (Join friends included since Oct 22 2026)');
  assert.match(water,/if\(reduced\|\|!land\)\{/,'reduced motion: a plain fill, then a cross-fade to tan');
  // No intermediate loader: the game's IslandLoading starts as the same plain tan sheet; cold start (no flag) unchanged.
  const lcss=read('components/IslandLoading.module.css'),ltsx=read('components/IslandLoading.tsx');
