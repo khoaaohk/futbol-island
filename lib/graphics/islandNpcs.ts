@@ -305,7 +305,12 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
 
  /** The swimmers (npcSwim.ts) for Town's swim ripples: their loop state, distance to the player and visibility. */
  const swimmers=entries.filter(e=>e.swim);
- /** fastload-1: make deferred townsfolk, nearest first, for up to `budgetMs`; true when none are left. */
- const fillFar=(budgetMs:number):boolean=>{const t0=performance.now();while(farQueue.length&&performance.now()-t0<budgetMs){const i=farQueue.shift()!;const e=makeEntry(NPC_DIALOGUES[i],i);entries.push(e);entryById.set(e.id,e);thinnedSet=null;}return farQueue.length===0;};
+ /** fastload-1: make deferred townsfolk, nearest first, for up to `budgetMs`; true when none are left. `canAdd(x, z)` false (the spot is
+  *  on screen) moves one to the back of the queue: a townsperson never appears in view (no pop); `force` adds them anyway. */
+ const fillFar=(budgetMs:number,canAdd?:(x:number,z:number)=>boolean,force=false):boolean=>{const t0=performance.now();let skipped=0;
+  while(farQueue.length&&skipped<farQueue.length&&performance.now()-t0<budgetMs){const i=farQueue.shift()!,d=NPC_DIALOGUES[i];
+   if(!force&&canAdd&&!canAdd(d.x,d.z)){farQueue.push(i);skipped++;continue;}
+   skipped=0;const e=makeEntry(d,i);entries.push(e);entryById.set(e.id,e);thinnedSet=null;}
+  return farQueue.length===0;};
  return {fillFar,farLeft:()=>farQueue.length,swimmers,react,interact,duet,passBy,standUp,setSparkHook(fn:((x:number,y:number,z:number)=>void)|null){sparkHook=fn;},reactToTruck,setAway(id:string,on:boolean){if(on)away.add(id);else away.delete(id);},isAway:(id:string)=>away.has(id),stats,root,entries,update,nearest,pick,get taggedId(){return shownTag?.id??null;},setDrawDistance(metres:number|null){drawLimit=metres;},/** Name tags hide behind these solids (lib/town/tagOcclusion.ts createTagOcclusion); null: never. */setTagOcclusion(o:typeof tagOcclusion){tagOcclusion=o;},setFocus(f:{x:number;z:number;r:number;still?:boolean}|null){focusAt=f;stillPasses=0;},dispose:()=>{entries.forEach(entry=>{entry.activity?.dispose();entry.freestyle?.dispose();entry.ride?.dispose();entry.rig.dispose();});textures.forEach(texture=>texture.dispose());geometriesOwned.forEach(g=>g.dispose());materials.forEach(material=>material.dispose());root.removeFromParent();}};
 }

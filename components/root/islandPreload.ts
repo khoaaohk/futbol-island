@@ -155,7 +155,7 @@ function gate(w:Warm):Promise<void>{
   // mem_gap (Nov 30 2026, audit/MEMLOAD-NOV30.md): eager slices wait for an idle period (at most GAP_MS) instead of the next task, so
   // the engine can run its idle-time garbage collection between the build's big slices (`&mem_gap=0` = the next task, as before).
   if(w.title&&w.mode==='idle'&&titleBusy()){const t=setTimeout(()=>{cancel();w.wake=null;resolve(gate(w));},TITLE_BUSY_WAIT_MS);cancel=()=>clearTimeout(t);return;}
-  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,2000);});
+  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,w.title&&!('requestIdleCallback' in window)?TITLE_GAP_MS:2000);});
  });
 }
 async function run(w:Warm):Promise<void>{
@@ -191,6 +191,8 @@ if(typeof window!=='undefined')(window as Window&{__fiWarmInfo?:()=>unknown}).__
 // the title's own parallax spring runs (`[data-moving]`) or within TITLE_INPUT_MS of a tap / key, so the title keeps its frame rate.
 // Same release rules as every warm: UNUSED_MS, pagehide; a page restored from the back-forward cache re-warms. `&fl_title=0` = off.
 export const TITLE_INPUT_MS=200,TITLE_BUSY_WAIT_MS=120;
+/** Safari has no requestIdleCallback: a title-warm slice waits this long (a timer) instead of whenIdle's 250 ms fallback. */
+export const TITLE_GAP_MS=60;
 let titleWanted=false,titleReleased=false,lastInput=-1e9,inputBound=false;
 function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS||!!document.querySelector('[data-moving]');}catch{return false;}}
 function armTitleWarm(){

@@ -21,6 +21,10 @@ export function flOn(name:FlLever):boolean{
 export const FL_NEAR_M=60;
 /** Per frame after frame 0: the time the deferred townsfolk may take (a few rigs a frame). */
 export const NPC_FILL_MS=8;
+/** A deferred townsperson whose home is on screen and nearer than this waits until it is off screen (no pop) ... */
+export const FL_HIDE_M=140;
+/** ... for at most this long after frame 0. */
+export const FL_FORCE_MS=12_000;
 /** Everything deferred has arrived: `fl:all` is written once all registered pieces called done(). */
 let pending=0,armed=false,fired=false;const t0=typeof performance!=='undefined'?performance.now():0;
 export function flDefer():()=>void{pending++;let once=false;return()=>{if(once)return;once=true;pending--;flCheck();};}
