@@ -1,0 +1,26 @@
+/**
+ * Play-lag switches (Dec 1 2026, comic-look audit/HITCHES-DEC1.md: measured causes of laggy play on a phone-class CPU). Each one removes a
+ * hitch or per-frame cost with the same picture and the same play. All default ON; `&lag_<name>=0` restores the old behaviour for that one,
+ * `&lag=0` turns all off. The page's first read is kept (a later history.replaceState that drops the query does not flip a switch
+ * mid-session); never throws (no window reads as "on").
+ *   lag_res=0       the moving step changes renderer.setPixelRatio again at every start / stop of movement (canvas + render-target
+ *                   reallocation, 50-83 ms each); on = hysteresis: drop only after 1.5 s of continuous movement, rise only after 1.5 s at
+ *                   rest, never more than one switch per 3 s
+ *   lag_compile=0   no compile of Town's real scene (hidden pools made briefly compilable) before the first frame
+ *   lag_free=0      the geometry-copy free pass runs in one task 8 s into play and every 15 s again; on = first pass behind the loading
+ *                   card, later passes in <= 4 ms idle slices
+ *   lag_players=0   a match field builds every player rig in the frame it wakes; on = at most 2 rigs per frame, nearest first
+ *   lag_gc=0        the per-frame ball-target lists are rebuilt as new arrays / objects every frame; on = reused scratch arrays
+ *   lag_npc=0       every townsperson updates every frame and rooftop.update runs at each call site; on = far townsfolk (> 60 m) every
+ *                   2nd frame with doubled dt, rooftop.update once per rendered frame
+ */
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc';
+function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
+function read(name:LagSwitch,q:string):boolean{try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;return p.get('lag_'+name)!=='0';}catch{return true;}}
+const first=new Map<LagSwitch,boolean>();
+/** True when the `name` lag fix is on (the default). `q`: test a given query string instead of the page's. */
+export function lagOn(name:LagSwitch,q?:string):boolean{
+ if(q!==undefined)return read(name,q);
+ const c=first.get(name);if(c!==undefined)return c;
+ const v=read(name,search());if(typeof window!=='undefined')first.set(name,v);return v;
+}

@@ -123,6 +123,8 @@ export function forcedShadowSize(): number | null {
  * needs continuous stillness, so jittery input cannot thrash the drawing buffer. `sharpNow` (menus, quizzes: a frozen
  * or read-carefully frame) returns to full sharpness at once. Desktop (fine pointer, DPR ≤ 2) is never enabled. */
 export const MOVING_PIXEL_RATIO = 1.5, SHARP_SETTLE_MS = 500;
+/** lag_res hysteresis (MotionResolution.useHysteresis). */
+export const LAG_DROP_MS = 1500, LAG_SETTLE_MS = 1500, LAG_GAP_MS = 3000;
 /** Heat offsets Oct 19 2026: once a rest (Town's 20 fps idle cap: no input, nothing travelling) has held this long, a phone draws at the
  *  REST_PIXEL_RATIO (1.75 -> 1.5, 27 % fewer pixels) until the next input or movement. Works on phones whose moving step is off. Tier 1+ already caps at 1.5, so this only bites a
  *  cool phone at tier 0; desktop (never enabled) is untouched. */
@@ -155,14 +157,25 @@ export class MotionResolution {
    *  a scene's own ceiling (the reef room on a phone: lib/town/water/diveCurrent.ts divePixelCap). */
   /** Still and settled at the sharp ratio (a moment where a ratio change does not show as a hitch: Town's step-up). */
   settled(now: number) { return this.stillSince >= 0 && now - this.stillSince >= this.settleMs && this.current === this.sharp; }
+  /** lag_res (lib/lagSwitches.ts, HITCHES-DEC1 item 1): every ratio switch resizes the canvas and every render target (50-83 ms on a
+   *  phone-class CPU). Hysteresis: drop to the moving ratio only after LAG_DROP_MS of continuous movement, return sharp only after
+   *  LAG_SETTLE_MS still, and never switch between moving and sharp twice within LAG_GAP_MS. Menus / quizzes (sharpNow), heat caps and
+   *  scene caps still apply at once. Off: the old rule (drop at once, sharp after settleMs). */
+  private hysteresis = false; private movingSince = -1; private lastMoveSwitch = -Infinity;
+  useHysteresis(on: boolean) { this.hysteresis = on; if (on) this.settleMs = Math.max(this.settleMs, LAG_SETTLE_MS); }
   update(now: number, moving: boolean, sharpNow = false, resting = false, cap = Infinity): number {
     if (!this.enabled && !this.restEnabled && this.limit === Infinity && cap === Infinity && this.current === this.sharp) return 0;
     let next = this.sharp;
     if (this.enabled) {
       next = this.current;
-      if (sharpNow) { next = this.sharp; this.stillSince = -1; }
-      else if (moving) { next = this.moving; this.stillSince = -1; }
-      else { if (this.stillSince < 0) this.stillSince = now; if (now - this.stillSince >= this.settleMs) next = this.sharp; }
+      if (sharpNow) { next = this.sharp; this.stillSince = -1; this.movingSince = -1; }
+      else if (moving) {
+        this.stillSince = -1;
+        if (!this.hysteresis) next = this.moving;
+        else { if (this.movingSince < 0) this.movingSince = now; if (now - this.movingSince >= LAG_DROP_MS && now - this.lastMoveSwitch >= LAG_GAP_MS) next = this.moving; }
+      }
+      else { this.movingSince = -1; if (this.stillSince < 0) this.stillSince = now; if (now - this.stillSince >= this.settleMs && (!this.hysteresis || now - this.lastMoveSwitch >= LAG_GAP_MS)) next = this.sharp; }
+      if (next !== this.current && !sharpNow && (next === this.moving || next === this.sharp)) this.lastMoveSwitch = now;
     }
     if (this.restEnabled) {
       if (resting && !sharpNow && !moving) { if (this.restSince < 0) this.restSince = now; if (now - this.restSince >= REST_SOFT_MS) next = Math.min(next, REST_PIXEL_RATIO); }

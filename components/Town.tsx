@@ -133,6 +133,7 @@ import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
 import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
 import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {memOn} from '@/lib/memSwitches';
+import {lagOn} from '@/lib/lagSwitches';// play-lag fixes (HITCHES-DEC1): each behind &lag_<name>=0
 import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
 import {comicTrim,FAR_PEOPLE_SHADOW} from '@/lib/graphics/comicHeatTrim';
 import {createCharacterArrival} from '@/lib/graphics/characterArrival';
@@ -681,7 +682,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     const quality=graphicsQuality(),budget=new FrameBudget();renderer.setPixelRatio(quality.pixelRatio);
     // Phones/tablets: 1.5x pixel ratio while the view moves, full sharpness after 0.5 s still (heat audit pass 2, proposal A).
     // Phones hold one resolution (the governor's tier sets it); the moving/still switch stays a desktop-free no-op on them.
-    const motionResolution=new MotionResolution(quality.pixelRatio,dynamicResolutionEnabled(window.devicePixelRatio||1,window.matchMedia('(pointer: coarse)').matches),quality.phone?quality.pixelRatio:undefined);
+    const motionResolution=new MotionResolution(quality.pixelRatio,dynamicResolutionEnabled(window.devicePixelRatio||1,window.matchMedia('(pointer: coarse)').matches),quality.phone?quality.pixelRatio:undefined);motionResolution.useHysteresis(lagOn('res'));// lag_res: no ratio switch on every start / stop of movement
     // comic look (quality.ts, Nov 29 2026): the owner's &res= holds one ratio; otherwise phones follow the heat-governed ladder
     {const forced=comicOn()?forcedRenderRatio():null;if(forced)motionResolution.fix(forced);else if(comicOn()&&quality.phone)motionResolution.useLadder(t=>comicPhoneLadder(t,window.devicePixelRatio||1),effectiveTier());}
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;applyGfxDevSwitches(renderer);/* dev-only ?gfx= A/B switches; no-op without a flag and in production */parent.appendChild(renderer.domElement);
