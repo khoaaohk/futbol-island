@@ -78,7 +78,7 @@ function writePacks(chunks,{outDir,bakeId,look,spawn=SPAWN,targetBytes=3*1048576
   const id='p'+String(k).padStart(3,'0'),file=`${id}-${crypto.createHash('sha256').update(gz).digest('hex').slice(0,12)}.bin`;fs.writeFileSync(path.join(outDir,file),gz);
   let mnX=Infinity,mnZ=Infinity,mxX=-Infinity,mxZ=-Infinity;for(const c of p.chunks){mnX=Math.min(mnX,c.box[0]);mnZ=Math.min(mnZ,c.box[2]);mxX=Math.max(mxX,c.box[3]);mxZ=Math.max(mxZ,c.box[5]);}
   raw+=rawBuf.length;bytes+=gz.length;
-  packs.push({id,file,bytes:gz.length,raw:rawBuf.length,hash:fnv1a(gz),chunks:p.chunks.map(c=>c.key),bounds:[mnX,mnZ,mxX,mxZ].map(v=>Math.round(v*100)/100),dist:Math.round(p.dist)});});
+  packs.push({id,file,bytes:gz.length,raw:rawBuf.length,hash:fnv1a(gz),rsha:crypto.createHash('sha1').update(rawBuf).digest('hex').slice(0,12)/* release-2: the decoded bytes' identity (gzip bytes may differ by zlib build) */,chunks:p.chunks.map(c=>c.key),bounds:[mnX,mnZ,mxX,mxZ].map(v=>Math.round(v*100)/100),dist:Math.round(p.dist)});});
  const manifest={format:FORMAT,v:filter==='q1'?2:1,bakeId,look,spawn,filter,encoding:'gzip',raw,bytes,made:new Date().toISOString(),packs};
  fs.writeFileSync(path.join(outDir,'manifest.json'),JSON.stringify(manifest));
  return manifest;

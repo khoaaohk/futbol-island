@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
-import {prebuiltWanted,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
+import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -35,7 +35,7 @@ const progressFns=new Set<(f:number)=>void>();let progress=0;
  *  NEXT_PUBLIC_PREBUILT_DEFAULT=0 kill switch, this browser's failure record / a death in pre-built mode). Read once per page; a
  *  fallback turns it off for good. */
 export function prebuiltOn():boolean{
- if(phase===null){let on=false;try{on=prebuiltWanted()&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';if(!on)setPrebuiltPath('device');}
+ if(phase===null){let on=false;try{on=prebuiltWanted()&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';if(!on){setPrebuiltPath('device');if(prebuiltDecision().why==='env')void pruneIslandCaches('');/* kill switch: no old bake left in Cache Storage */}}
  return phase!=='off'&&phase!=='failed';
 }
 export const prebuiltState=()=>phase;

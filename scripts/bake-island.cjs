@@ -70,10 +70,18 @@ console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, g
 const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look);
 if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
 r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
-D.writeWorldFiles(r,out,look);
+const wi=D.writeWorldFiles(r,out,look);
 // publish: current.json last; older bakes of this look go
 for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});
-let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,'current.json'),'utf8'));}catch{}cur[look]=bakeId;fs.writeFileSync(path.join(root,'current.json'),JSON.stringify(cur));
+let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,'current.json'),'utf8'));}catch{}cur[look]=bakeId;
+// release-2: what this bake IS, independent of the gzip bytes (zlib may differ between this Mac and Vercel's Linux; the device decodes
+// either the same): the chunk bytes (= the bake id), the pack layout (ids, raw sizes, chunk keys), the chunk metadata (material keys,
+// order) and the gameplay data. scripts/check-live-island.cjs <baseUrl> compares a deployment's with a local bake of the same commit.
+{const layout=crypto.createHash('sha1').update(JSON.stringify(pm.packs.map(p=>[p.id,p.raw,p.rsha,p.chunks]))).digest('hex').slice(0,12);
+ const info=(cur.info&&typeof cur.info==='object')?cur.info:{};
+ info[look]={id:bakeId,chunks:counts.length,packs:pm.packs.length,raw:pm.raw,gzip:pm.bytes,layout,meta:wi.files['chunks-meta'].sha1,data:wi.files.gameplay.sha1,node:process.version,platform:process.platform+'-'+process.arch,ms:Date.now()-t0};
+ cur.info=info;}
+fs.writeFileSync(path.join(root,'current.json'),JSON.stringify(cur));
 const MB=b=>(b/1048576).toFixed(1);
 console.log(`bake ${bakeId}: ${counts.length} chunks (missing merge indices ${missing.length}); build ${(buildMs/1000).toFixed(1)} s, total ${((Date.now()-t0)/1000).toFixed(1)} s; raw ${MB(raw)} MB`);
 console.log('by attribute: '+Object.entries(attrBytes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${MB(v)}`).join(', '));
