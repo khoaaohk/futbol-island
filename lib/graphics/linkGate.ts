@@ -19,7 +19,10 @@ export function linkKey(o:{isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isPoi
  const morph=o.geometry?.morphAttributes&&Object.keys(o.geometry.morphAttributes).length?'+m':'';
  return kind+morph+':'+materials.map(m=>m.uuid).join(',');
 }
-export type LinkGate={pending():boolean;step():void;dispose():void;stats:{items:number;done:number;links:number;ms:number}};
+export type LinkGate={pending():boolean;step():void;dispose():void;stats:{items:number;done:number;links:number;ms:number;skipped:number}};
+/** prebuilt-4: items that link nothing are passed within one step, up to SKIP_MS (`&pb_linkskip=0` = one item per step, prebuilt-3). */
+export const SKIP_MS=40;/* behind the loading fill: the frames are not seen */
+function linkSkipOn(){try{return new URLSearchParams(typeof location!=='undefined'?location.search:'').get('pb_linkskip')!=='0';}catch{return true;}}
 export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,from:{x:number;z:number},deps:{beacon:(s:string)=>void;gap:(fn:()=>void)=>()=>void}):LinkGate{
  camera.updateMatrixWorld();
  const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -33,14 +36,25 @@ export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.C
   for(const c of o.children)visit(c);};
  try{scene.updateMatrixWorld();visit(scene);}catch{/* nothing gated */}
  items.sort((a,b)=>a.d-b.d);items.length=Math.min(items.length,MAX_ITEMS);
- const stats={items:items.length,done:0,links:0,ms:0},t0=performance.now(),holder=new T.Scene();holder.matrixWorldAutoUpdate=false;
- let busy=false,disposed=false,cancelGap:(()=>void)|null=null;
+ const stats={items:items.length,done:0,links:0,ms:0,skipped:0},t0=performance.now(),holder=new T.Scene();holder.matrixWorldAutoUpdate=false;
+ const skipOn=linkSkipOn();let busy=false,disposed=false,cancelGap:(()=>void)|null=null;
  const programs=()=>(renderer.info as unknown as {programs?:unknown[]}).programs?.length??0;
  return {stats,
   pending(){return !disposed&&(busy||stats.done<items.length)&&performance.now()-t0<MAX_MS;},
   step(){
    if(disposed||busy||stats.done>=items.length)return;
-   const it=items[stats.done++],before=programs(),ts=performance.now();busy=true;
+   // prebuilt-4 (Dec 1 2026): items whose programs already exist link nothing; they used to cost a frame + a 10 ms poll + an idle gap
+   // each (158 items for 41 links: 4.5 s in Chrome 4x, 11 s in WebKit, where the gap is a timer). The synchronous half of compileAsync
+   // (renderer.compile: makes or reuses the programs) runs for such items back to back within SKIP_MS; the first item that makes a NEW
+   // program is awaited (KHR poll) and followed by the idle gap as before, so programs still link one at a time.
+   let pre=-1;
+   if(skipOn){const t1=performance.now();
+    while(stats.done<items.length&&performance.now()-t1<SKIP_MS){const it=items[stats.done],b0=programs();
+     (holder as unknown as {children:T.Object3D[]}).children=[it.o];
+     try{renderer.compile(holder,camera,scene);}catch{/* compileAsync below reports it */}finally{(holder as unknown as {children:T.Object3D[]}).children=[];}
+     if(programs()!==b0){pre=b0;break;}stats.done++;stats.skipped++;}
+    if(pre<0){stats.ms=Math.round(performance.now()-t0);return;}}/* all passed, or the budget is spent: the next frame goes on */
+   const it=items[stats.done++],before=pre>=0?pre:programs(),ts=performance.now();busy=true;
    let finished=false;const fin=()=>{if(finished)return;finished=true;clearTimeout(timer);
     const n=programs()-before;if(n>0){stats.links+=n;deps.beacon(`link:${stats.links} done ${Math.round(performance.now()-ts)}`);}
     stats.ms=Math.round(performance.now()-t0);if(disposed)return;cancelGap=deps.gap(()=>{cancelGap=null;busy=false;});};

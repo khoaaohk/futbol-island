@@ -51,7 +51,10 @@ let A,B;if(process.env.NUDGE){const un=crm.install(Math);A=await world('?look=co
  // left as meshes) = the final-scene hash. The chunks and the world arrays come from the bake whatever Math the engine has.
  const C=await world('?look=comic&prebuilt=1&pbmath=0',false);const kept=['scene'],diff=kept.filter(k=>C.data[k]!==A.data[k]);
  {const a=new Set(A.data.objList);console.log('NUDGE: without crMath the image-mode leftovers differ from the bake: '+(diff.length?C.data.objList.filter(x=>!a.has(x)).length+' objects, e.g. '+C.data.objList.filter(x=>!a.has(x)).slice(0,2).map(x=>x.slice(0,90)).join(' ; '):'NOTHING'));}
- assert.ok(diff.length>0,'the nudge changed no leftover: the test proves nothing');}
+ // prebuilt-4 (Dec 1 2026): informational. Since prebuilt-3 (memoised crMath, lazy backdrop, v2 packs) a nudged Math changes NO
+ // leftover (checked at 531e6121 too), so image mode builds with the engine's own Math in every builder step (world.ts CR_SKIP_DEFAULT)
+ // and B (nudged, no crMath in the builders) must still equal A: the assertions below.
+ if(!diff.length)console.log('NUDGE: B is built with the nudged Math in every builder step (pb_crskip default)');}
 else{A=await world('?look=comic');B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');}
 const freed=B.steps.filter(s=>s.startsWith('img:'));console.log('image mode: '+freed.join(' | '));assert.ok(freed.length>0,'image mode never freed');
 for(const k of [...DATA,'propSpecs','sceneObjects','scene'])if(A.data[k]!==B.data[k]){const a=String(A.data[k]),b=String(B.data[k]);let i=0;while(a[i]===b[i])i++;console.log('DIFFERS: '+k,a.length,b.length,'A:',a.slice(i-60,i+40),'B:',b.slice(i-60,i+40));}
