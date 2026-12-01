@@ -2,7 +2,7 @@ import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {yieldTask,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -178,7 +178,7 @@ function upload(meshes:T.Mesh[]):boolean{
  try{r.shadowMap.enabled=false;r.autoClear=false;r.setRenderTarget(up.target);r.render(up.holder,up.cam);}
  finally{(up.holder as unknown as {children:T.Object3D[]}).children=[];r.setRenderTarget(prev);r.shadowMap.enabled=sh;r.autoClear=ac;meshes.forEach((m,i)=>{m.visible=saved[i].v;m.frustumCulled=saved[i].f;m.onBeforeRender=saved[i].b;});}
  return true;}
-const tick=()=>new Promise<void>(res=>setTimeout(res,0));
+const tick=yieldTask;// prebuilt-5: a MessageChannel task (islandPacks.ts yieldTask), not a clamped setTimeout(0)
 /** `&pblazy=0`: the backdrop built during the stream as before (A/B). */
 const lazyBackdropOn=()=>{try{return new URLSearchParams(urlSearch()).get('pblazy')!=='0';}catch{return true;}};
 /**

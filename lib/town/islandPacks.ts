@@ -114,9 +114,17 @@ export function decodePack(buffer:ArrayBuffer,id='?'):PackChunk[]{
  const out:PackChunk[]=[];for(const step of decodePackSteps(buffer,id))out.push(step);return out;
 }
 /** decodePack, yielding to the event loop every ~6 ms of decode work (pb-size: v2 decode runs on the main thread inside the stream). */
+/** prebuilt-5 (Dec 1 2026): yield to the event loop with a MessageChannel task (setTimeout(0) is clamped to >= 4 ms once nested, on
+ *  every pack slice and chunk of the stream); setTimeout where there is none (Node vm tests) or with `&pb_mc=0`. Scheduling only. */
+export function yieldTask():Promise<void>{
+ if(MC_ON===null){try{MC_ON=typeof MessageChannel==='function'&&!(typeof location!=='undefined'&&new URLSearchParams(location.search).get('pb_mc')==='0');}catch{MC_ON=false;}}
+ if(!MC_ON)return new Promise<void>(r=>setTimeout(r,0));
+ return new Promise<void>(r=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{ch.port1.close();r();};ch.port2.postMessage(0);});
+}
+let MC_ON:boolean|null=null;
 export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6):Promise<PackChunk[]>{
  const out:PackChunk[]=[],now=()=>(typeof performance!=='undefined'?performance.now():Date.now());let t=now();
- for(const step of decodePackSteps(buffer,id)){out.push(step);if(now()-t>budgetMs){await new Promise<void>(r=>setTimeout(r,0));t=now();}}
+ for(const step of decodePackSteps(buffer,id)){out.push(step);if(now()-t>budgetMs){await yieldTask();t=now();}}
  return out;
 }
 function* decodePackSteps(buffer:ArrayBuffer,id:string):Generator<PackChunk>{

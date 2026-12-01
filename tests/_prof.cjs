@@ -30,7 +30,11 @@ const [url,out]=process.argv.slice(2);
  const tot={};const dt=profile.timeDeltas;
  for(let i=0;i<profile.samples.length;i++){const n=byId.get(profile.samples[i]);const w=win(ep(ts[i]));const ms=(dt[i+1]||0)/1000;const k=key(n);
   (agg[w]??={})[k]=(agg[w][k]||0)+ms;tot[w]=(tot[w]||0)+ms;}
- const lines=[];for(const [w] of [['pre'],...marks]){if(!agg[w])continue;lines.push(`== ${w} ${(tot[w]/1000).toFixed(2)}s`);delete tot[w+'#'];
+ // inclusive per window (INCL=1): every distinct frame on the sample's stack
+ const parent=new Map();for(const n of profile.nodes)for(const c of n.children||[])parent.set(c,n.id);const inc={};
+ if(process.env.INCL)for(let i=0;i<profile.samples.length;i++){const w=win(ep(ts[i]));const ms=(dt[i+1]||0)/1000;const seen=new Set();let id=profile.samples[i];while(id){const k=key(byId.get(id));if(!seen.has(k)){seen.add(k);((inc[w]??={})[k]=(inc[w][k]||0)+ms);}id=parent.get(id);}}
+ const lines=[];
+ for(const w of Object.keys(inc)){lines.push(`## INCL ${w}`);for(const [k,v] of Object.entries(inc[w]).sort((a,b)=>b[1]-a[1]).slice(0,40))lines.push(`  ${v.toFixed(0).padStart(6)} ${k.slice(0,190)}`);}for(const [w] of [['pre'],...marks]){if(!agg[w])continue;lines.push(`== ${w} ${(tot[w]/1000).toFixed(2)}s`);delete tot[w+'#'];
   for(const [k,v] of Object.entries(agg[w]).sort((a,b)=>b[1]-a[1]).slice(0,12))lines.push(`  ${v.toFixed(0).padStart(6)} ${k}`);agg[w]=null;}
  const rel=e=>((e-tap)/1000).toFixed(1);lines.unshift(marks.map(m=>m[0]+'@'+rel(m[1])).join(' '));
  fs.writeFileSync(out+'.txt',lines.join('\n'));console.log('frame0 at',rel(marks.find(m=>/frame0/.test(m[0]))?.[1]||0));

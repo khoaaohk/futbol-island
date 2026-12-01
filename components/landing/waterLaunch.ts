@@ -29,7 +29,8 @@ export const waitingLevel=(ms:number,cap=.9)=>cap*(1-Math.exp(-ms/900));
 /** Next water level: eases toward the target; once ready it fills to the top (never faster than `minMs` in total). */
 export function nextLevel(level:number,ms:number,dt:number,ready:boolean,minMs=1100){
  const target=ready&&ms>=minMs?1:Math.min(ready?1:.9,waitingLevel(ms));
- return Math.min(1,level+(target-level)*Math.min(1,dt*5));
+ // prebuilt-5 (Dec 1 2026): once the island is ready the last ~10 % fills in ~0.25 s (it eased in ~0.9 s: a wait in front of the game)
+ return Math.min(1,level+(target-level)*Math.min(1,dt*(target===1?18:5)));
 }
 
 /** Load the game's code (shared with RootSwitch, which renders it) and let the island warm-up finish (components/root/
