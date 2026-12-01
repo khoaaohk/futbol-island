@@ -47,7 +47,7 @@ await ok('mem_calm: a phone-default switch (=0 off, =1 on, mem=0 off); default q
  assert.equal(S.memPhoneOn('calm',''),false,'no window: not a phone');assert.equal(Q.QUIET_MS,10000);});
 await ok('Town wiring: queue opened at game:interactive; jobs admitted; free:all passes behind calm',()=>{
  const t=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');
- assert.match(t,/beacon\('game:interactive'\);calmQ\(\)\.open\(\);/);assert.match(t,/createCalmQueue\(\{calm:memPhoneOn\('calm'\)/);
+ assert.match(t,/beacon\('game:interactive'\);markInteractive\(\);startAlivePlus\(\);calmQ\(\)\.open\(\);/);assert.match(t,/createCalmQueue\(\{calm:memPhoneOn\('calm'\)/);
  for(const j of ['train-warm','splash-warm','backdrop','stepup','guide','prefetch','public-world'])assert.match(t,new RegExp(`calmQ\\(\\)\\.admit\\('${j}'`),j);
  assert.match(t,/admit\('stepup',0,startStep,9\)/,'step-up last');assert.match(t,/free:all \$\{/);assert.match(t,/calmFrame\?\.\(true\)/);assert.match(t,/else calmFrame\?\.\(false\)/);
  assert.match(t,/\}else window\.setTimeout\(prep,8000\);/,'switch off: the 8 s backdrop timer as before');});

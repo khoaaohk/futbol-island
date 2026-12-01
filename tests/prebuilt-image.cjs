@@ -87,12 +87,17 @@ if(!process.env.NUDGE){const isBd=o=>o.name.startsWith('fishing-backdrop-');let 
  const ref=A.fb.createFishingBackdrop(A.scene);ref.step(Infinity);
  const build=async()=>{const t=Date.now();const f0=B.fetchCalls.length;lz.step();while(!lz.ready&&!lz.failed&&Date.now()-t<120000){await new Promise(r=>setTimeout(r,5));lz.step();}assert.ok(lz.ready,'lazy backdrop never ready: '+B.steps.filter(x=>x.startsWith('pb:backdrop')).join(' | '));return {ms:Date.now()-t,fetches:B.fetchCalls.length-f0};};
  const r1=await build();
- for(const k of ['vertices','triangles','coarseTriangles','pieces','kept','boxed','dropped'])assert.equal(lz.stats[k],ref.stats[k],'backdrop '+k);
- assert.deepEqual([...lz.meshes.keys()],[...ref.meshes.keys()]);
- for(const [region,m] of ref.meshes){const g=lz.meshes.get(region).geometry,h=m.geometry;for(const a of ['position','color','normal'])assert.ok(buf(g.attributes[a]).equals(buf(h.attributes[a])),'backdrop '+region+' '+a);}
- const near=new Set(),from={x:103,z:-20};lz.select(near,undefined,from);ref.select(near,undefined,from);for(const [region,m] of ref.meshes){const g=lz.meshes.get(region).geometry,h=m.geometry;assert.equal(g.drawRange.count,h.drawRange.count);assert.ok(buf(g.index).subarray(0,g.drawRange.count*4).equals(buf(h.index).subarray(0,h.drawRange.count*4)),'backdrop index '+region);}
+ // prebuilt-3 (pack v2 'q1' x lazy backdrop): the backdrop's size test runs on the DECODED (quantised, <= 1 mm) positions, as the bake's
+ // plan does (pb-size), so a few pieces near the size limit flip against the device build's exact positions: counts within 0.1 %, same
+ // regions, and a rebuild is identical to the first build. v1 packs: identical to the device build, as before.
+ const snapBd=()=>({stats:{...lz.stats},bufs:[...lz.meshes].map(([r,m])=>[r,...['position','color','normal'].map(a=>Buffer.from(buf(m.geometry.attributes[a])))])});
+ if(packV>=2){for(const k of ['vertices','triangles','coarseTriangles'])assert.ok(Math.abs(lz.stats[k]-ref.stats[k])<=ref.stats[k]*1e-3,'backdrop '+k+' '+lz.stats[k]+' vs '+ref.stats[k]);assert.equal(lz.stats.pieces,ref.stats.pieces,'backdrop pieces');}
+ else for(const k of ['vertices','triangles','coarseTriangles','pieces','kept','boxed','dropped'])assert.equal(lz.stats[k],ref.stats[k],'backdrop '+k);
+ assert.deepEqual([...lz.meshes.keys()],[...ref.meshes.keys()]);const first=snapBd();
+ if(packV<2)for(const [region,m] of ref.meshes){const g=lz.meshes.get(region).geometry,h=m.geometry;for(const a of ['position','color','normal'])assert.ok(buf(g.attributes[a]).equals(buf(h.attributes[a])),'backdrop '+region+' '+a);}
+ const near=new Set(),from={x:103,z:-20};if(packV<2){lz.select(near,undefined,from);ref.select(near,undefined,from);for(const [region,m] of ref.meshes){const g=lz.meshes.get(region).geometry,h=m.geometry;assert.equal(g.drawRange.count,h.drawRange.count);assert.ok(buf(g.index).subarray(0,g.drawRange.count*4).equals(buf(h.index).subarray(0,h.drawRange.count*4)),'backdrop index '+region);}}
  lz.release();let after=0;B.scene.traverse(o=>{if(isBd(o))after++;});assert.equal(after,0,'released');assert.equal(lz.ready,false);
- const r2=await build();assert.equal(lz.builds,2);lz.release();
- console.log(`lazy backdrop: none at load; built on demand in ${r1.ms} ms (${r1.fetches} pack reads), identical to the device build (${ref.stats.vertices} vertices); released; rebuilt in ${r2.ms} ms`);}
+ const r2=await build();assert.equal(lz.builds,2);{const again=snapBd();assert.deepEqual(again.stats.vertices,first.stats.vertices);for(let i=0;i<first.bufs.length;i++)for(let k=1;k<4;k++)assert.ok(first.bufs[i][k].equals(again.bufs[i][k]),'rebuild identical '+first.bufs[i][0]);}lz.release();
+ console.log(`lazy backdrop: none at load; built on demand in ${r1.ms} ms (${r1.fetches} pack reads), ${packV>=2?`within 0.1 % of the device build (${first.stats.vertices} vs ${ref.stats.vertices} vertices), rebuild identical`:`identical to the device build (${ref.stats.vertices} vertices)`}; released; rebuilt in ${r2.ms} ms`);}
 console.log('prebuilt-image: ok');
 })().catch(e=>{console.error(e);process.exit(1);});

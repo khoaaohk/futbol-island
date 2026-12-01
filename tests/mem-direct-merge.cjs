@@ -5,6 +5,7 @@
 // values, draw-range data, piece starts), (c) `mem_pack=1` = direct + packed: positions / index identical, normals within 1/65534, colours
 // within 1/131070, uv exact (half float) or dropped only where all zero and the material samples no texture.
 // Nov 30 part 2: every batch takes the direct path (extra shader attributes aVerge / aTree / aTrail... copied as merge does; no fallback);
+// prebuilt-3: mem_kit (and the direct merge of extra attributes) defaults on only with ?prebuilt=1, so (b) / (c) set mem_kit=1.
 // (a) also has `mem_kit=0` (no shared primitives) so (b) checks the kit changes too.
 // usage: node tests/mem-direct-merge.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
@@ -30,7 +31,7 @@ function world(search){
  return {chunks:scene.children.filter(o=>o.isMesh&&o.name.startsWith('island-chunk-')),ms:Date.now()-t0,stats};
 }
 for(const look of (process.env.LOOKS??'classic,comic').split(',')){const L=look==='comic'?'look=comic&':'';
-const A=world('?'+L+'mem_direct=0&mem_kit=0&mem_pack=0&mem_uv=0'),B=world('?'+L+'mem_pack=0&mem_uv=0'),C=world('?'+L+'mem_pack=1');console.log('== '+look+': direct batches '+B.stats.direct+', fallback '+B.stats.fallback+' '+JSON.stringify(B.stats.why));assert.equal(B.stats.fallback,0,'every batch direct');
+const A=world('?'+L+'mem_direct=0&mem_kit=0&mem_pack=0&mem_uv=0'),B=world('?'+L+'mem_kit=1&mem_pack=0&mem_uv=0'),C=world('?'+L+'mem_kit=1&mem_pack=1');console.log('== '+look+': direct batches '+B.stats.direct+', fallback '+B.stats.fallback+' '+JSON.stringify(B.stats.why));assert.equal(B.stats.fallback,0,'every batch direct');
 console.log(`chunks ${A.chunks.length}; build ms: old ${A.ms}, direct ${B.ms}, direct+pack ${C.ms}`);
 assert.equal(B.chunks.length,A.chunks.length);assert.equal(C.chunks.length,A.chunks.length);
 const bytes=ch=>{let b=0;for(const c of ch){const g=c.geometry;for(const k in g.attributes)b+=g.attributes[k].array.byteLength;if(g.index)b+=g.index.array.byteLength;}return b;};
