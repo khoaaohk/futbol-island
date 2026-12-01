@@ -9,7 +9,7 @@ import {graphicsQuality} from '@/lib/graphics/quality';
 import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {bootMark} from '@/lib/boot/perfMarks';import {flOn} from '@/lib/fastload';import {readTimeOfDay} from './fishing/timeOfDay';
+import {bootMark} from '@/lib/boot/perfMarks';import {flOn} from '@/lib/fastload';import {createPlayer} from '@/lib/graphics/player';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
 import {createUploadGate} from '@/lib/graphics/uploadBudget';
 import {memOn} from '@/lib/memSwitches';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
@@ -40,7 +40,9 @@ let renderer:T.WebGLRenderer|null=null,antialias=false,scene:T.Scene|null=null,w
 let build:Generator<unknown,TownWorld,unknown>|null=null;
 /** The in-flight shader compile and its stand-in lights (removed the moment Town takes the scene). */
 let compiling:Promise<unknown>|null=null,standIns:T.Object3D[]=[];
-const dropStandIns=()=>{for(const o of standIns){o.removeFromParent();(o as T.Light).dispose?.();}standIns=[];};
+const dropStandIns=()=>{for(const o of standIns){o.removeFromParent();if((o as T.Light).isLight)(o as T.Light).dispose?.();}standIns=[];};
+/** fl_prelink stand-ins kept alive (their programs stay in the renderer's cache for Town). */
+const prelinkKeep:unknown[]=[];
 
 /** Town's renderer settings (components/Town.tsx), applied before the compile so the program keys match. */
 export function configureIslandRenderer(r:T.WebGLRenderer){
@@ -80,6 +82,11 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   // fl_prelink: at night Town's first frame also has the stadium spot pool (lib/town/fieldLighting.ts: 4 spots, no shadows) in every lit program
   if(flOn('prelink')&&readTimeOfDay()==='night')for(let i=0;i<4;i++){const sp=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);sp.castShadow=false;standIns.push(sp,sp.target);}
   scene.add(...standIns);
+  // fl_prelink: programs Town's first frame draws that the static world does not hold: the bean rig's four kinds (BeanMaterial,
+  // customProgramCacheKey bean-<kind>-v3) and the sky dome. One hidden-from-play stand-in each, compiled with the world, removed
+  // before the hand-over and NEVER disposed (a dispose would release the program Town is about to reuse; they are small).
+  if(flOn('prelink'))try{const rig=createPlayer('warm-prelink','home',true,true);rig.root.name='warm-prelink-rig';standIns.push(rig.root);prelinkKeep.push(rig);
+   const sky=createSkyDome(scene.background as T.Color);standIns.push(sky.mesh);prelinkKeep.push(sky);scene.add(rig.root,sky.mesh);bootMark('warm:prelink');}catch{/* the gate links them as before */}
   const job=renderer.compileAsync(scene,camera).catch(()=>undefined).finally(()=>{if(compiling===job)compiling=null;bootMark('warm:compile-end');});
   compiling=job;yield job;
   if((phase as Phase)!=='compiling')return false;

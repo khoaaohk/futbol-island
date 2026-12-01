@@ -20,7 +20,7 @@ const plan=P.DEFAULT_PLAN.pb,total=Object.values(plan).reduce((a,b)=>a+b,0);
 
 // 2. an overrunning stage creeps, never stalls, and never passes that stage's end
 {const s=P.newState('pb',plan,0);let prev=0;for(let t=0;t<=30000;t+=250){const l=P.step(s,t);const cap=P.stageCap(s,t);
-  assert.ok(l<=cap+1e-9,'not past the stage end');if(t>0&&l<cap-1e-3)assert.ok(l-prev>=P.MIN_RATE*.25-1e-9,'creeps at '+t);prev=l;}
+  assert.ok(l<=Math.max(cap,prev+P.MIN_RATE*.25)+1e-9,'past the stage end only by the minimum creep');if(t>0&&l<P.SLOW_FROM)assert.ok(l-prev>=P.MIN_RATE*.25-1e-9,'creeps at '+t);prev=l;}
  assert.ok(prev<P.CAP,'still below cap after 30 s in stage 1');}
 
 // 3. title pre-start: stages done before the tap are the starting level
@@ -34,6 +34,7 @@ const plan=P.DEFAULT_PLAN.pb,total=Object.values(plan).reduce((a,b)=>a+b,0);
 // 5. sub-progress only shortens; learned plan round-trips through storage; junk rejected
 {const s=P.newState('pb',plan,0);const r0=P.remainingMs(s,100);P.subProgress(s,.5);assert.ok(P.remainingMs(s,100)<=r0);
  const lp=P.learned([{stage:1,t:300},{stage:2,t:2300}],{stage:0,t:0},plan);assert.equal(lp.chunk,300);assert.equal(lp.warm,2000);assert.equal(lp.links,plan.links);
+ const sk=P.learned([{stage:1,t:300},{stage:8,t:5300}],{stage:0,t:0},plan);assert.equal(sk.links,0,'skipped stage learned as 0');assert.equal(sk.frame0,5000);
  const mem={};const st={getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v;}};P.writePlan('dev',lp,st);assert.deepEqual(P.readPlan('dev',st),lp);
  assert.deepEqual(P.readPlan('pb',st),P.DEFAULT_PLAN.pb,'other path: defaults');mem[P.PLAN_KEY]='{"pb":{"chunk":"x"}}';assert.deepEqual(P.readPlan('pb',st),P.DEFAULT_PLAN.pb,'junk');}
 

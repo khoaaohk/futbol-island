@@ -22,10 +22,10 @@ export const STAGES:readonly {id:StageId;end:string}[]=[
 export type Plan=Record<StageId,number>;
 /** First-visit stage durations (ms), from the fastload-1 measurements (WebKit iPhone 13 profile; Chrome 4x is ~1.6x these). */
 export const DEFAULT_PLAN:Record<LoadPath,Plan>={
- pb:{chunk:500,warm:4500,compile:400,upload:900,town:1400,tupload:400,links:1200,frame0:500},
- dev:{chunk:500,warm:9000,compile:900,upload:900,town:1600,tupload:400,links:2500,frame0:600}};
+ pb:{chunk:500,warm:6000,compile:400,upload:900,town:1400,tupload:400,links:1200,frame0:600},
+ dev:{chunk:500,warm:12000,compile:900,upload:900,town:2500,tupload:300,links:0,frame0:1500}};/* device path: no link gate (mem_links is pre-built only) */
 export const PLAN_KEY='fi2-load-plan-v1';
-export const CAP=.99,MIN_RATE=.005,FLOOR_MS=200,FLOOR_FRAC=.2,FINISH_MS=220;
+export const SLOW_FROM=.95,CAP=.99,MIN_RATE=.005,FLOOR_MS=200,FLOOR_FRAC=.2,FINISH_MS=220;
 export type State={path:LoadPath;plan:Plan;anchorT:number;anchorL:number;stage:number;stageT:number;level:number;lastT:number;done:boolean;doneT:number;doneFrom:number;sub:number};
 
 /** Expected time still to go at `t` (ms). */
@@ -71,13 +71,18 @@ export function step(s:State,t:number):number{
  const dt=Math.max(0,(t-s.lastT)/1000);s.lastT=t;
  if(s.done){const k=Math.min(1,(t-s.doneT)/FINISH_MS);s.level=Math.max(s.level,s.doneFrom+(1-s.doneFrom)*k);return s.level;}
  const cap=Math.min(CAP,stageCap(s,t)-1e-4),target=Math.min(cap,progressAt(s,t));
- s.level=Math.max(s.level,Math.min(cap,Math.max(target,s.level+MIN_RATE*dt)));
+ // never frozen: at least MIN_RATE a second, also past the stage cap (an overrunning stage), slowing only in the last points below CAP
+ const rate=s.level<SLOW_FROM?MIN_RATE:MIN_RATE*Math.max(0,(CAP-s.level)/(CAP-SLOW_FROM));
+ s.level=Math.max(s.level,Math.min(CAP,Math.max(target,s.level+rate*dt)));
  return s.level;
 }
 /** The durations a finished load took per stage (ms; stages done before `fromStage` (the title) are left as planned). */
 export function learned(marks:readonly {stage:number;t:number}[],start:{stage:number;t:number},base:Plan):Plan{
  const out={...base};let prevT=start.t;
- for(const m of marks){if(m.stage<=start.stage)continue;const id=STAGES[m.stage-1].id;out[id]=Math.max(30,Math.min(60_000,Math.round(m.t-prevT)));prevT=m.t;}
+ let prevStage=start.stage;
+ for(const m of marks){if(m.stage<=prevStage)continue;
+  for(let i=prevStage;i<m.stage-1;i++)out[STAGES[i].id]=0;/* stages this path skipped (no link gate, no Town upload gate): none next time */
+  out[STAGES[m.stage-1].id]=Math.max(30,Math.min(60_000,Math.round(m.t-prevT)));prevT=m.t;prevStage=m.stage;}
  return out;
 }
 /** Stage time ratio check for stored plans (rejects junk). */

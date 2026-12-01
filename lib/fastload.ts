@@ -19,6 +19,8 @@ export function flOn(name:FlLever):boolean{
 }
 /** Townsfolk / far systems within this distance of the spawn are ready for frame 0; the rest arrive right after it. */
 export const FL_NEAR_M=60;
+/** fastload-2: deferred post-frame-0 work (late links, far townsfolk, shore bake) starts this long after frame 0. */
+export const FL_LATE_MS=1000;
 /** Per frame after frame 0: the time the deferred townsfolk may take (a few rigs a frame). */
 export const NPC_FILL_MS=8;
 /** A deferred townsperson whose home is on screen and nearer than this waits until it is off screen (no pop) ... */
