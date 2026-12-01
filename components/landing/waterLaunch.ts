@@ -16,7 +16,7 @@
  * Heat: nothing runs before Play; while loading, one rAF loop moves the water (it ends when full) and one CSS wave loop runs
  * (removed with the button); the exit is one-shot WAAPI (transform/opacity); nothing is left running after the hand-off.
  */
-import {prebuiltWanted} from '@/lib/prebuiltPath';
+import {prebuiltWanted} from '@/lib/prebuiltPath';import {flOn} from '@/lib/fastload';
 import {loadGame} from '../root/gameLoader';
 import {islandWarmSettled} from '../root/islandPreload';
 export const TAN='#dfc587';
@@ -43,14 +43,17 @@ export function waitForGame(timeoutMs=20000):Promise<void>{
  return Promise.race([loadGame().then(()=>islandWarmSettled()),new Promise<void>(r=>setTimeout(r,timeoutMs))]);
 }
 
+/** fastload-1 (fl_title): the island was already built behind the title (ready within QUICK_READY_MS of the tap): the water still rises
+ *  and fills, in QUICK_MIN_MS instead of 1100 ms (nothing is left to wait for). `&fl_title=0` = 1100 ms as before. */
+export const QUICK_READY_MS=200,QUICK_MIN_MS=550;
 /** Rise the water in `fill` (translateY from 100 % to 0) until the game is ready. Resolves when full. */
 export function runWaterFill(fill:HTMLElement,{reduced=false,onLevel}:{reduced?:boolean;onLevel?:(l:number)=>void}={}):Promise<void>{
- let ready=false;void waitForGame().then(()=>{ready=true;});
+ let ready=false,quick=false;const t0=performance.now();void waitForGame().then(()=>{ready=true;quick=performance.now()-t0<QUICK_READY_MS&&flOn('title');});
  return new Promise(resolve=>{
   let level=0,start=0,last=0,shown=-1;
   const paint=()=>{fill.style.transform=`translateY(${((1-level)*100).toFixed(2)}%)`;const pct=Math.round(level*10)*10;if(pct!==shown){shown=pct;onLevel?.(pct);}};
   const frame=(t:number)=>{if(!start)start=last=t;const dt=Math.min(.05,(t-last)/1000);last=t;
-   level=reduced&&ready?1:nextLevel(level,t-start,dt,ready);paint();
+   level=reduced&&ready?1:nextLevel(level,t-start,dt,ready,quick?QUICK_MIN_MS:1100);paint();
    if(level>=.999){level=1;paint();resolve();return;}
    requestAnimationFrame(frame);};
   requestAnimationFrame(frame);

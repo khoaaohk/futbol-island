@@ -2,7 +2,7 @@
 import {prebuiltWanted} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice} from '@/lib/town/prebuiltSignals';
-import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
+import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {flOn} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -75,6 +75,7 @@ export function prefetchIslandNow(){
  if(prefetchState==='done'||!prefetchAllowed())return;
  prefetchState='done';bootMark('prefetch:start');
  prefetchPrebuiltPacks();
+ armTitleWarm();
  const native=supportsPrefetch();
  void import('./gamePrefetch').then(({FIRST_FRAME_IMAGES})=>{
   for(const src of FIRST_FRAME_IMAGES){const img=new Image() as HTMLImageElement&{fetchPriority?:string};img.decoding='async';img.fetchPriority='low';img.src=src;}
@@ -84,12 +85,12 @@ export function prefetchIslandNow(){
 }
 
 // ── b. Warm on intent ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-export type WarmIntent='create'|'restore'|'play'|'returning';
+export type WarmIntent='create'|'restore'|'play'|'returning'|'title';
 /** A warm island not taken by Town within this long is disposed (the player wandered off without pressing Play). */
 export const UNUSED_MS=180_000;
 /** mem_gap: the longest an eager (Play) slice waits for idle time. */
 export const GAP_MS=60;
-type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null};
+type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null;title?:boolean};
 let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof setTimeout>|undefined,pagehideBound=false;
 
 /** ?prebuilt=1: the baked island's packs into Cache Storage while the player is still on the title (Start / restore / Welcome
@@ -113,7 +114,8 @@ function prefetchPrebuiltPacks(){
   void import('@/lib/town/islandPacks').then(async P=>{const base=await P.resolveIslandBase('comic',{signal:ac.signal});
    try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow()});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}}catch{/* the prefetch reports its own failure */}
-   const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);},()=>{})
+   const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);
+   if(r.ok&&!ac.signal.aborted)titlePacksReady();},()=>{})
    .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;});});
 }
 function connNow():{effectiveType?:string;downlink?:number;saveData?:boolean}|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData}:null;}catch{return null;}}
@@ -126,19 +128,19 @@ export function warmIsland(intent:WarmIntent){
  if(loadSwitchOff('warm'))return;// ?warm=0 / ?bare=1 (lib/loadSwitches.ts): nothing is built behind the title
  // Nov 15 2026: 'returning' (the Welcome back card is up): the prefetch now, then the same idle build as 'create'.
  if(intent==='returning')prefetchIslandNow();
- if((intent==='create'||intent==='returning')&&!prefetchAllowed())return;
+ if((intent==='create'||intent==='returning'||intent==='title')&&!prefetchAllowed())return;
  // Nov 30 2026 (lib/playSession.ts crashMarked): a device whose last game load died builds nothing behind the title until a tap.
- if(intent==='returning'&&crashMarked())return;
+ if((intent==='returning'||intent==='title')&&crashMarked())return;
  // Nov 30 2026 (audit/MEMLOAD-NOV30.md), OPT-IN via `&mem_warm=1` (off by default: phones build behind the title as on the live
  // site; the phone test showed skipping did not help and cost returning players ~5 s after Play): phones and tablets build nothing behind the title before a tap.
  // The returning player's idle build held ~1 GB at the title (78.9k geometries made, 22.8k kept: the rest garbage V8 had not
  // collected when Play was tapped), right under the load peak. They build at Play ('play', eager, behind the water fill) instead.
- if((intent==='create'||intent==='returning')&&memOn('warm')&&memPhone()){bootMark(`warm:phone-skip-${intent}`);return;}
+ if((intent==='create'||intent==='returning'||intent==='title')&&memOn('warm')&&memPhone()){bootMark(`warm:phone-skip-${intent}`);return;}
  bootMark(`warm:intent-${intent}`);
  const mode=intent==='play'?'eager':'idle';
  armUnused();
  if(warm){if(mode==='eager'&&warm.mode!=='eager'){warm.mode='eager';warm.wake?.();}return;}
- const w:Warm={mode,done:Promise.resolve(),cancelled:false,wake:null};warm=w;
+ const w:Warm={mode,done:Promise.resolve(),cancelled:false,wake:null,title:intent==='title'};warm=w;
  markLoadStart();// the warm build allocates like the game: a page killed now marks the device (lib/playSession.ts)
  w.done=run(w);
 }
@@ -152,6 +154,7 @@ function gate(w:Warm):Promise<void>{
   w.wake=go;
   // mem_gap (Nov 30 2026, audit/MEMLOAD-NOV30.md): eager slices wait for an idle period (at most GAP_MS) instead of the next task, so
   // the engine can run its idle-time garbage collection between the build's big slices (`&mem_gap=0` = the next task, as before).
+  if(w.title&&w.mode==='idle'&&titleBusy()){const t=setTimeout(()=>{cancel();w.wake=null;resolve(gate(w));},TITLE_BUSY_WAIT_MS);cancel=()=>clearTimeout(t);return;}
   cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,2000);});
  });
 }
@@ -174,8 +177,33 @@ function armUnused(){
 /** Dispose a warm island that was never taken (no-op once Town has it) and allow a later intent to warm again. */
 export function releaseIslandWarm(){
  clearTimeout(unusedTimer);
- if(warm){warm.cancelled=true;warm.wake?.();warm=null;clearLoading();}
+ if(warm){warm.cancelled=true;warm.wake?.();warm=null;clearLoading();titleReleased=true;}
  game?.disposeWarmIsland();
 }
 /** Measurements (scratchpad/preload) and checks: where the warm-up is and what it holds. */
 if(typeof window!=='undefined')(window as Window&{__fiWarmInfo?:()=>unknown}).__fiWarmInfo=()=>game?.warmIslandInfo()??null;
+
+// ── c. fastload-1 lever 1 (Dec 1 2026): the warm island starts at TITLE IDLE ──────────────────────────────────────────────────────────
+// For every visitor in pre-built mode whose pack path is "packs" (the title's pack prefetch ran: never on Save-Data / 2G / a connection
+// that says "device" (connSaysDevice + choosePackPath on the manifest + cache, as before), never after a crash mark or a pre-built
+// failure record (prebuiltWanted is off then)), the title's idle prefetch also loads the game module, and once the packs are in the
+// cache the warm island builds in idle slices ('title' intent: the same build as 'create', which then joins it). A slice waits while
+// the title's own parallax spring runs (`[data-moving]`) or within TITLE_INPUT_MS of a tap / key, so the title keeps its frame rate.
+// Same release rules as every warm: UNUSED_MS, pagehide; a page restored from the back-forward cache re-warms. `&fl_title=0` = off.
+export const TITLE_INPUT_MS=200,TITLE_BUSY_WAIT_MS=120;
+let titleWanted=false,titleReleased=false,lastInput=-1e9,inputBound=false;
+function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS||!!document.querySelector('[data-moving]');}catch{return false;}}
+function armTitleWarm(){
+ if(titleWanted||!flOn('title')||loadSwitchOff('warm')||!prefetchAllowed()||connSaysDevice())return;
+ titleWanted=true;bootMark('fl:title-arm');
+ if(!inputBound){inputBound=true;const mark=()=>{lastInput=performance.now();};for(const ev of ['pointerdown','keydown','input'])window.addEventListener(ev,mark,{capture:true,passive:true});
+  window.addEventListener('pageshow',e=>{if((e as PageTransitionEvent).persisted&&titleWanted&&!warm)titlePacksReady();});
+  // released after UNUSED_MS while the tab was away: coming back to the title re-warms (never a rebuild loop on an open title)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&titleReleased&&titleWanted&&!warm&&document.querySelector('[data-title-start]')){titleReleased=false;titlePacksReady();}});}
+ // the pack prefetch waits for the game module (release-2): load it now, in an idle callback (download is already prefetched)
+ whenIdle(()=>{void loadGameModule();},3000);
+}
+function titlePacksReady(){
+ if(!titleWanted||warm||document.hidden)return;
+ whenIdle(()=>{if(!warm&&!document.hidden)warmIsland('title');},3000);
+}
