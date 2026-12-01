@@ -62,6 +62,12 @@ assert.ok(mS.packs.length>=4,'several packs');
 // retry: every pack fails on its first try
 {const srv=server(dirS,{fail:(u,n)=>u.endsWith('.bin')&&n===1});const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});
  const {got}=await drain(m,{fetchImpl:srv.fetch,caches:null,backoffMs:1});verify(syn,got);assert.equal(srv.calls.filter(u=>u.endsWith('.bin')).length,2*m.packs.length);}
+// stall (Nov 30, a phone's pack body hung mid-read): one pack's body stops half way on its first try; no bytes for stallMs = abort + retry
+{const bad=mS.packs[1].file,base=server(dirS),retries=[];let tries=0;
+ const fetchS=async(url,init={})=>{const r=await base.fetch(url,init);if(!url.endsWith(bad)||++tries>1)return r;const b=new Uint8Array(await r.arrayBuffer());
+  return new Response(new ReadableStream({start(c){c.enqueue(b.subarray(0,b.length>>1));init.signal?.addEventListener('abort',()=>c.error(new DOMException('aborted','AbortError')));}}));};
+ const m=await L.loadManifest(BASE,{fetchImpl:base.fetch});const t=Date.now();const {got}=await drain(m,{fetchImpl:fetchS,caches:null,backoffMs:1,stallMs:1200,onRetry:(k,e)=>retries.push(k)});
+ verify(syn,got);assert.equal(tries,2);assert.deepEqual(retries,[1]);assert.ok(Date.now()-t<6000);console.log(`stall: a hung body retried after ${Date.now()-t} ms`);}
 // fetch-failed: one pack always fails (3 tries)
 {const bad=mS.packs[2].file;const srv=server(dirS,{fail:u=>u.endsWith(bad)});const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});
  assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv.fetch,caches:null,backoffMs:1})),'fetch-failed');assert.equal(srv.calls.filter(u=>u.endsWith(bad)).length,3);}

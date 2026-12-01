@@ -66,7 +66,7 @@ export function startPrebuiltManifest(){
    const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
-   stream=streamPacks(m,{maxAlive:3,timeoutMs:180000,retries:4,backoffMs:1500,/* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l,t)=>{progress=t?l/t:1;for(const f of progressFns)try{f(progress);}catch{}}});
+   stream=streamPacks(m,{maxAlive:3,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l,t)=>{progress=t?l/t:1;for(const f of progressFns)try{f(progress);}catch{}}});
    iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
    phase='ready';
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}

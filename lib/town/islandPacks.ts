@@ -101,18 +101,27 @@ export async function pruneIslandCaches(bakeId:string,cs?:CachesLike|null):Promi
   for(const k of await c.keys())if(k.startsWith('fi-island-')&&k!=='fi-island-'+bakeId)await c.delete(k);}catch{/* private mode etc. */}
 }
 
-export type LoadOptions={fetchImpl?:FetchLike;signal?:AbortSignal;retries?:number;timeoutMs?:number;backoffMs?:number};
+export type LoadOptions={fetchImpl?:FetchLike;signal?:AbortSignal;retries?:number;timeoutMs?:number;backoffMs?:number;
+ /** abort a try (then retry) when no bytes arrive for this long while the main thread runs (a blocked thread's time is not counted) */stallMs?:number;
+ /** called before each retry with the try number and the error */onRetry?:(k:number,err:string)=>void};
 
-async function fetchOnce(url:string,o:LoadOptions,init:RequestInit={}):Promise<Response>{
+/** One try, the BODY included in the timeout (Nov 30: a phone's pack body stalled mid-read and the stream hung until the 180 s abort;
+ *  the timer used to stop once the headers arrived, so a stalled body was never retried). */
+async function fetchOnce(url:string,o:LoadOptions,init:RequestInit={}):Promise<Uint8Array>{
  const f=o.fetchImpl??((u:string,i?:RequestInit)=>fetch(u,i));const ac=new AbortController();const onAbort=()=>ac.abort();o.signal?.addEventListener('abort',onAbort,{once:true});
  const timer=setTimeout(()=>ac.abort(),o.timeoutMs??30000);
- try{const r=await f(url,{...init,signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);return r;}
- finally{clearTimeout(timer);o.signal?.removeEventListener('abort',onAbort);}
+ const clock=()=>{try{return performance.now();}catch{return Date.now();}};let lastProg=clock(),lastTick=lastProg;
+ const wd=o.stallMs&&typeof setInterval==='function'?setInterval(()=>{const t=clock();if(t-lastTick>2000)lastProg+=t-lastTick;/* the thread was blocked: not a stall */lastTick=t;if(t-lastProg>o.stallMs!)ac.abort();},1000):null;
+ try{const r=await f(url,{...init,signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);lastProg=clock();
+  const body=(r as {body?:ReadableStream<Uint8Array>|null}).body;if(!o.stallMs||!body||typeof body.getReader!=='function')return new Uint8Array(await r.arrayBuffer());
+  const rd=body.getReader(),parts:Uint8Array[]=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;if(value){parts.push(value);n+=value.byteLength;lastProg=clock();}}
+  if(parts.length===1)return parts[0];const out=new Uint8Array(n);let o2=0;for(const p of parts){out.set(p,o2);o2+=p.byteLength;}return out;}
+ finally{if(wd)clearInterval(wd);clearTimeout(timer);o.signal?.removeEventListener('abort',onAbort);}
 }
 async function fetchBytes(url:string,o:LoadOptions,init:RequestInit={}):Promise<Uint8Array>{
  const tries=1+(o.retries??2);let last:unknown;
  for(let k=0;k<tries;k++){aborted(o.signal);
-  try{const r=await fetchOnce(url,o,init);return new Uint8Array(await r.arrayBuffer());}catch(e){last=e;aborted(o.signal);if(k<tries-1)await sleep((o.backoffMs??400)*2**k,o.signal);}}
+  try{return await fetchOnce(url,o,init);}catch(e){last=e;aborted(o.signal);if(k<tries-1){try{o.onRetry?.(k+1,String((e as Error)?.message??e));}catch{}}if(k<tries-1)await sleep((o.backoffMs??400)*2**k,o.signal);}}
  throw new PrebuiltUnavailable('fetch-failed',url+': '+String((last as Error)?.message??last));
 }
 
