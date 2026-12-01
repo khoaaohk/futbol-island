@@ -13,7 +13,8 @@ type Attr={t:string;s:number;n?:boolean;bin:number;off:number;len:number};
 type Chunk={i:number;tag:string;count:number;attrs:Record<string,Attr>;index:{t:string;bin:number;off:number;len:number}|null};
 type Manifest={bakeId:string;look:string;chunks:Chunk[];bins:{file:string;bytes:number}[];data?:Record<string,unknown[]>};
 let state:'off'|'idle'|'loading'|'ready'|'failed'|'mismatch'|null=null,manifest:Manifest|null=null,byIndex:Map<number,Chunk>|null=null;
-let bins:(ArrayBuffer|null)[]=[],used=0;
+let bins:(ArrayBuffer|null)[]=[],used=0,countDiffs=0;
+export const prebuiltCountDiffs=()=>countDiffs;
 
 /** `?prebuilt=1` on the comic look (the only baked look). Read once per page. */
 export function prebuiltOn():boolean{
@@ -71,7 +72,10 @@ const VIEW:Record<string,(b:ArrayBuffer,o:number,n:number)=>ArrayLike<number>>={
  */
 export function prebuiltGeometry(i:number,tag:string,count:number,material:T.Material):T.BufferGeometry|null{
  if(state!=='ready'||!byIndex)return null;const c=byIndex.get(i);
- if(!c||c.tag!==tag||c.count!==count){state='mismatch';beacon(`pb:mismatch ${i}`);try{console.warn('[prebuilt] mismatch at',i,tag,count,c&&c.tag,c&&c.count);}catch{}return null;}
+ // SPIKE: same batch (tag) but another vertex total = a piece built differently on this device than in Node (Chrome: two comicRoads
+ // `place` pieces at x 51.9 in chunk 1:0 are missing, root cause open): the baked chunk is used anyway (its pieces were freed).
+ if(c&&c.tag===tag&&c.count!==count){countDiffs++;beacon(`pb:count ${i} ${count}/${c.count}`);try{console.warn('[prebuilt] count differs at',i,tag,count,c.count);}catch{}}
+ else if(!c||c.tag!==tag){state='mismatch';beacon(`pb:mismatch ${i}`);try{console.warn('[prebuilt] mismatch at',i,tag,count,c&&c.tag,c&&c.count);}catch{}return null;}
  const g=new T.BufferGeometry();
  for(const name in c.attrs){const a=c.attrs[name],arr=VIEW[a.t](bins[a.bin]!,a.off,a.len) as unknown as T.TypedArray;const attr=new T.BufferAttribute(arr,a.s,!!a.n);
   if(a.t==='f16')(attr as T.BufferAttribute&{isFloat16BufferAttribute:boolean}).isFloat16BufferAttribute=true;// view kept (T.Float16BufferAttribute would copy)

@@ -37,7 +37,7 @@ import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
 import {STADIUM} from './westParkLayout';
-import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,startPrebuiltFetch,prebuiltWaiting,prebuiltGeometry,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltData} from './prebuiltIsland';
+import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,startPrebuiltFetch,prebuiltWaiting,prebuiltGeometry,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltData,prebuiltState as prebuiltWhy} from './prebuiltIsland';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
 import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
@@ -2391,7 +2391,8 @@ export function* buildTownSteps(scene: T.Scene) {
   for(const [key,batch] of batches){const {material,castShadow}=batch;
     let baked:T.BufferGeometry|null=null;
     if(prebuiltOn()){let total=0;for(const d of batch.pieces)total+=d.object.geometry.getAttribute('position').count;for(const g of batch.geometries)total+=g.getAttribute('position').count;
-     baked=prebuiltGeometry(merges,key.replace(material.uuid+':',''),total,material);}
+     baked=prebuiltGeometry(merges,key.replace(material.uuid+':',''),total,material);
+     if(!baked&&prebuiltWhy()==='mismatch'||(globalThis as unknown as {__pbProbe?:number}).__pbProbe===merges){const L:string[]=[];batch.pieces.forEach((d,i)=>L.push(`${d.object.name||d.object.parent?.name||'?'+d.object.geometry.type+JSON.stringify((d.object.geometry as unknown as {parameters?:unknown}).parameters??{})+'@'+d.matrix.elements.slice(12,15).map(v=>v.toFixed(1))+'#'+Object.keys(d.object.userData).join('+')}/${batch.kinds[i]}/${d.object.geometry.getAttribute('position').count}`));batch.geometries.forEach(g=>L.push('g/'+g.getAttribute('position').count));try{console.warn('[prebuilt] pieces '+merges+' '+L.join(' '));}catch{}}}
     // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
     // straight into its final arrays; any other batch is cloned and merged as before (same content either way).
     if(batch.pieces.length){const why=directWhy(batch.pieces);if(!why)packStats.direct++;else{packStats.fallback++;const r=packStats.why as Record<string,number>;r[why]=(r[why]??0)+1;}}

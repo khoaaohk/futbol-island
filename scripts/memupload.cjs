@@ -89,7 +89,7 @@ const HOOK=()=>{
   const tot=b=>b.buf+b.tex,top=[...r.all].sort((a,b)=>tot(b)-tot(a));
   const frames=r.all.filter(b=>b.k==='f');const first=frames.slice(Math.max(0,frames.findIndex(b=>r.frame0!==null&&b.t>=r.frame0-400)),undefined).slice(0,120);
   const og=os.filter(o=>o.t>=0),pk=k=>Math.max(...og.map(o=>o[k])),title=os.filter(o=>o.t<0).slice(-5);
-  const sum={beacon:(r.beacon||[]).filter(s=>/gate:begin|ground|shore|free:|warm:backdrop|warm:upload|town:upload|frame0|game:inter|alive|f\d+ up|geofree|backdrop|^\S+ [se]:|calm:/.test(s)).slice(-150),label:LABEL,Q,WHO,crashed,frame0:r.frame0,interactive:tI,
+  const sum={beacon:(r.beacon||[]).filter(s=>/gate:begin|ground|shore|free:|warm:backdrop|warm:upload|town:upload|frame0|game:inter|alive|f\d+ up|geofree|backdrop|^\S+ [se]:|calm:|pb:|img:|w:canopies|w:chunk-merge|warm:built/.test(s)).slice(-150),label:LABEL,Q,WHO,crashed,frame0:r.frame0,interactive:tI,
    maxBucketMB:MB(tot(top[0]||{buf:0,tex:0})),maxBucketAt:top[0]&&top[0].t,maxBucketKind:top[0]&&top[0].k,
    top5:top.slice(0,5).map(b=>`${b.k}@${b.t} buf ${MB(b.buf)} tex ${MB(b.tex)} links ${b.links} | `+Object.entries(b.by).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([k,v])=>`${k} ${MB(v)}`).join(', ')),
    totalAfterTapMB:MB(r.all.reduce((a,b)=>a+tot(b),0)),framesOver16MB:frames.filter(b=>tot(b)>16*1048576).length,

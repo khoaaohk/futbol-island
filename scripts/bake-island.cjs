@@ -18,6 +18,9 @@ const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k
 const search='?look='+look;
 const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
   window:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
+// --phone: what a phone's build sees (coarse pointer, DPR 3, 393x852): the bake must match the device that loads it.
+if(args.includes('--phone')){Object.assign(context.window,{matchMedia:q=>({matches:/coarse/.test(q)&&!/fine/.test(q),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),devicePixelRatio:3,innerWidth:393,innerHeight:852});context.navigator.userAgent='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';context.navigator.maxTouchPoints=5;}
+if(process.env.BAKE_PROBE)process.on('exit',()=>{});
 function load(name){
  let file=path.isAbsolute(name)?name:path.resolve(base,name);if(!fs.existsSync(file)||fs.statSync(file).isDirectory())for(const ext of ['.ts','.tsx','.js'])if(fs.existsSync(file+ext)){file+=ext;break;}
  if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);
@@ -30,6 +33,7 @@ const marks=[];
 const lb=load('lib/loadBeacon.ts'),orig=lb.beacon;lb.beacon=(step,...rest)=>{if(memTable){global.gc&&global.gc();const m=process.memoryUsage();marks.push([step,Date.now()-t0,m.heapUsed,m.arrayBuffers]);}return orig(step,...rest);};
 // typed-array allocation count (three's BufferAttribute is constructed from typed arrays made in this realm or three's)
 let W;const scene=new T.Scene();const world=load('lib/town/world.ts');const tb=Date.now();W=world.buildTown(scene);const buildMs=Date.now()-tb;
+if(process.env.BAKE_PROBE){const c=[];scene.traverse(o=>{if(o.isMesh&&o.userData.mergeIndex===+process.env.BAKE_PROBE)c.push(o);});console.log('probe',c.map(o=>o.name+' '+o.geometry.attributes.position.count));process.exit(0);}
 const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});
 chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
 const missing=[];const seen=new Set(chunks.map(c=>c.userData.mergeIndex));const maxI=Math.max(...seen);for(let i=0;i<=maxI;i++)if(!seen.has(i))missing.push(i);
