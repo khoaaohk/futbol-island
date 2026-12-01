@@ -211,12 +211,16 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
  m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return m;
 }
 
+/** prebuilt-4 (Dec 1 2026): the FNV hash of every compressed pack (~21 MB, ~0.4 s throttled) is skipped by default: the file names are
+ *  content-hashed inside a bakeId folder, the length is still checked and gunzip's CRC-32 catches a corrupt body (-> 'integrity', the
+ *  stream retries). `&pb_skiphash=0` checks the hash again (prebuilt-3). */
+function packHashCheck():boolean{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get('pb_skiphash')==='0';}catch{return false;}}
 /** One pack's compressed bytes, Cache Storage first (read-through), with the integrity check; a bad file is refetched once. */
 /** Pack downloads in flight by URL (a title prefetch and the stream join each other's instead of fetching a pack twice), and the
  *  packs already fetched this page (the prefetch skips them). */
 const prefetching=new Map<string,Promise<Uint8Array>>(),fetchedPacks=new Set<string>();
 async function packBytes(m:IslandManifest,p:PackEntry,cache:CacheLike|null,o:LoadOptions,init:RequestInit={},onHit?:()=>void):Promise<Uint8Array>{
- const url=joinUrl(m.base,p.file),ok=(b:Uint8Array)=>b.length===p.bytes&&fnv1a(b)===p.hash;
+ const url=joinUrl(m.base,p.file),ok=(b:Uint8Array)=>b.length===p.bytes&&(!packHashCheck()||fnv1a(b)===p.hash);
  // A title prefetch of this very pack still downloading: share its bytes instead of a second download (prebuilt-2, Nov 30).
  const pending=prefetching.get(url);if(pending&&!init.cache){try{const b=await pending;if(ok(b)){onHit?.();return b;}}catch{/* aborted / failed: own fetch */}}
  if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(ok(b)){onHit?.();return b;}await cache.delete(url);}}catch{/* cache broken: network */}}
