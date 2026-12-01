@@ -74,8 +74,8 @@ import {texturesReleasedAny} from '@/lib/graphics/releaseAfterUpload';
 const freedAny=()=>geometryFreedAny()||texturesReleasedAny();
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
-import {bootMark} from '@/lib/boot/perfMarks';import {beacon} from '@/lib/loadBeacon';
-import {takeWarmIsland} from '@/lib/town/islandWarm';import {takePrebuiltShadows,prebuiltState,prebuiltWhy} from '@/lib/town/prebuiltIsland';
+import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,lateRun,LATE_MS} from '@/lib/graphics/settle';
+import {takeWarmIsland} from '@/lib/town/islandWarm';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';
 import {stepFocusMode,type FocusFrame} from '@/lib/town/frame/focusFrame';
@@ -543,11 +543,11 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const [district,setDistrict]=useState<District>('coast'),[sceneReady,setSceneReady]=useState(false),[failed,setFailed]=useState(false),[glLost,setGlLost]=useState(false);
   const [minimumLoadElapsed,setMinimumLoadElapsed]=useState(returningFromArcade);
   const loadingComplete=sceneReady&&minimumLoadElapsed;
-  useEffect(()=>{if(loadingComplete){beacon('game:interactive');calmQ().open();}},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
+  useEffect(()=>{if(loadingComplete){beacon('game:interactive');markInteractive();startAlivePlus();calmQ().open();}},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
   // mem_calm (lib/calmQueue.ts): optional systems started after mount are admitted one at a time after a quiet window from
   // game:interactive (phones / tablets); `&mem_calm=0` = their own timers. calmBefore: the geometry-freeing pass before each job.
   const calmRef=useRef<CalmQueue|null>(null),calmBefore=useRef<((name:string)=>void)|null>(null);
-  const calmQ=()=>calmRef.current??=createCalmQueue({calm:memPhoneOn('calm'),beacon,gap:fn=>whenIdle(fn,GAP_MS),before:name=>calmBefore.current?.(name)});
+  const calmQ=()=>calmRef.current??=createCalmQueue({calm:memPhoneOn('calm'),beacon,...(settleFlags().late?{quietMs:LATE_MS}:{}),gap:fn=>whenIdle(fn,GAP_MS),before:name=>calmBefore.current?.(name)});
   useEffect(()=>()=>{calmRef.current?.dispose();calmRef.current=null;},[]);
   const [ready,setReady]=useState(false);
   // Found-ball lessons survive a reload (Oct 26 2026, owner): the card on screen is saved (ball id + step, lib/town/coinQuest.ts
@@ -2147,7 +2147,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // phones and tablets under the comic look (`&geofree=0` off, `&geofree=1` anywhere). The fishing backdrop is copied from the chunks
     // first (a few ms a slice); then a few passes after the island is built, and one a minute for parts built later. Characters
     // (createPlayer rigs), the vending cabinets and anything marked keepCpu are kept; the player is skipped too.
-    let calmFrame:((first:boolean)=>void)|null=null;let linkGate:LinkGate|null=null,linkTried=false;disposers.add(()=>linkGate?.dispose());// mem_calm geometry passes after frame 0 (below)
+    let calmFrame:((first:boolean)=>void)|null=null;let leanFree:(()=>number)|null=null;let linkGate:LinkGate|null=null,linkTried=false;disposers.add(()=>linkGate?.dispose());// mem_calm geometry passes after frame 0 (below)
     if(geometryFreeEnabled(window.location.search,{comic:comicOn(),coarse:window.matchMedia('(pointer: coarse)').matches})){installUploadMarks();let passes=0,ready=false;
      // Until the backdrop is built, the chunks it copies from (and the umbrella canopies it copies whole) are held back; the rest goes now.
      const held=()=>{const out:T.Object3D[]=[player.root];if(ready)return out;for(const o of scene.children)if(isChunk(o))out.push(o);scene.traverse(o=>{if(o.userData.umbrellaAnimated)out.push(o);});return out;};
@@ -2163,6 +2163,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(sharedBackdropReady(scene))ready=true;else disposers.add(calmQ().admit('backdrop',8000,()=>new Promise<void>(res=>{const step=()=>{if(disposed){res();return;}if(focus.prepareBackdrop(8)){beacon('backdrop:ready');ready=true;freeAll('backdrop');res();}else window.setTimeout(step,16);};step();})));
      }else window.setTimeout(prep,8000);
      const geoTimer=window.setInterval(()=>{pass();if(++passes===4){clearInterval(geoTimer);const slow=window.setInterval(pass,60_000);disposers.add(()=>clearInterval(slow));}},15_000);disposers.add(()=>clearInterval(geoTimer));
+     leanFree=()=>freeGeometryCopies(scene,held(),Infinity);/* ?lean=1 (settleLean below) */
      (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{geoFree:geometryFreeStats,freeGeometry:()=>{focus.prepareBackdrop(Infinity);ready=true;return freeGeometryCopies(scene,[player.root],Infinity);}});}
     function wakeLoop(){if(!loopSleeping||disposed||isVideoPlaying())return;loopSleeping=false;cancelAnimationFrame(frame);last=performance.now();accumulator=0;frame=requestAnimationFrame(animate);}
     wakeLoopRef.current=wakeLoop;
@@ -2183,6 +2184,12 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const jetTwistFrame:JetTwistFrame={reduced,jetActions,customizationRef,player,vehicle};
     const knockoutLabelsFrame:KnockoutLabelsFrame={uiElement,liveKnockout};
     const focusFrame:FocusFrame={focusAllowed,focusNearLive,focusParam,FOCUS_LIVE_M,fishing,easel,learningFormat,lessonRef,fieldMenu,focus,islandNpcs,heat,focusLive,games,streetTraffic,volleyballGame,coachPractice};
+    /** ?lean=1 (lib/graphics/settle.ts): at the settle point (after the uploads, before frame 0) drop what the page can: the prebuilt
+     *  module's slots / chunk meta / baked gameplay JSON (prebuiltDone, idempotent), three's file cache, the render lists, the CPU copies
+     *  of every chunk already on the GPU (freeChunksAfterUpload, once the backdrop has copied them) and of every other uploaded, eligible
+     *  geometry (the calm f0 pass, run now instead of after frame 0). */
+    const settleLean=()=>{let b=0;try{prebuiltDone();}catch{}try{T.Cache.clear();}catch{}try{renderer.renderLists.dispose();}catch{}
+     try{b+=freeChunksAfterUpload(scene);}catch{}try{b+=leanFree?.()??0;}catch{}beacon(`lean:${(b/1048576).toFixed(1)}MB`);};
     function animate(now:number){
       if(firstFrame&&groundGate&&!disposed){frame=requestAnimationFrame(animate);last=now;accumulator=0;if(document.hidden||glGone)return;if(groundGate.pending()){groundGate.step();return;}/* mem_slices: the ground's budgeted slices, then the bake, then Town's own gate */bootMark('ground:done');groundGate.dispose();groundGate=null;bakeShore();makeTownGate();return;}
       if(firstFrame&&uploadGate?.pending()&&!disposed){frame=requestAnimationFrame(animate);if(!document.hidden&&!glGone)uploadGate.step();last=now;accumulator=0;return;}/* mem_upload: one upload slice per frame behind the loading fill before the first frame (lib/graphics/uploadBudget.ts) */
@@ -2190,6 +2197,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(firstFrame&&!linkTried){linkTried=true;if(memPhoneOn('links')){try{linkGate=createLinkGate(renderer,scene,camera,sceneSpawn,{beacon,gap:fn=>whenIdle(fn,GAP_MS)});beacon(`links:start ${linkGate.stats.items}`);}catch{linkGate=null;}}}
       if(firstFrame&&linkGate?.pending()&&!disposed){frame=requestAnimationFrame(animate);if(!document.hidden&&!glGone)linkGate.step();last=now;accumulator=0;return;}/* mem_links: the first frames' programs linked one at a time behind the fill (lib/graphics/linkGate.ts) */
       if(firstFrame&&linkGate){beacon(`links:end ${linkGate.stats.links} ${linkGate.stats.ms}ms`);linkGate.dispose();linkGate=null;}
+      if(firstFrame&&!disposed&&frameSettle(()=>{if(disposed)return;cancelAnimationFrame(frame);last=performance.now();accumulator=0;frame=requestAnimationFrame(animate);},settleFlags().lean?settleLean:undefined)){last=now;accumulator=0;return;}/* ?settle=<s> / gcnudge / lean (lib/graphics/settle.ts): the loop stops behind the fill */
       loopSleeping=false;if(firstFrame){bootMark('town:frame0-start');loadDiag()?.armObjects(DIAG_OBJECT_CAP);}
       if(disposed||isVideoPlaying()){last=now;accumulator=0;return;}frame=requestAnimationFrame(animate);
       if(document.hidden||glGone){last=now;return;}
@@ -3004,8 +3012,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
   // only while the tab is visible, fetches the parts one tap away from anywhere (Paths, your character, a lesson, a chat); the HUD
   // focus warms what the player is standing next to; a new player's welcome starts loading with the island.
   useEffect(()=>{if(!ready||failed)return;ensureStarterKit();let stop=()=>{};const cancel=calmQ().admit('prefetch',8000,()=>{stop=prefetchOnIdle([loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson],0);});return ()=>{cancel();stop();};},[ready,failed]);
-  useEffect(()=>{if(!ready)return;if(hudFocus==='talk')prefetchWhenIdle(loadCoachLesson);const part=hudFocus==='talk'?loadConversation:hudFocus==='vending'?loadVending:hudFocus==='learn'?loadFieldLearning:hudFocus==='enter'?loadCoaches:null;if(part)prefetchWhenIdle(part);},[hudFocus,ready]);
-  useEffect(()=>{if(!returningFromArcade&&shouldShowIslandOnboarding())prefetchPart(loadOnboarding);},[]);
+  useEffect(()=>{if(!ready)return;return lateRun(()=>{if(hudFocus==='talk')prefetchWhenIdle(loadCoachLesson);const part=hudFocus==='talk'?loadConversation:hudFocus==='vending'?loadVending:hudFocus==='learn'?loadFieldLearning:hudFocus==='enter'?loadCoaches:null;if(part)prefetchWhenIdle(part);});},[hudFocus,ready]);/* ?late=1 (lib/graphics/settle.ts) */
+  useEffect(()=>{if(!returningFromArcade&&shouldShowIslandOnboarding())return lateRun(()=>prefetchPart(loadOnboarding));},[]);
   /* Travel = ring radius − knob radius from the live bounds, so a bigger (or floating) ring keeps the same dead zone and full-tilt ratios. */
   const updateStick=(e:{clientX:number;clientY:number;pointerType:string})=>{const rect=joystickBounds.current??(joystickBounds.current=joystick.current!.getBoundingClientRect()),T=stickTravelPx.current=stickTravel(rect.width),v=stickInput(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2,T);setStick({x:v.px,y:v.py});stickRaw.current=Math.hypot(v.x,v.y);shapeStick(v.x,v.y,input.current);/* A7: dead zone + walk floor (lib/town/walkControl.ts) */if(spinGesture.current.update(v.x,v.y,performance.now(),e.pointerType==='touch'&&window.matchMedia('(pointer:coarse)').matches))spinRequested.current=true;};
   updateStickRef.current=updateStick;

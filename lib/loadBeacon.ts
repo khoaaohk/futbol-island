@@ -8,14 +8,21 @@
  * so the title can still read the previous page's record. Recording stops after the 30 s alive mark. Never throws.
  */
 export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=400,BEACON_HEAD=150,BEACON_NAME_MAX=32,BEACON_SHOW=24;
+/** Lines kept in the title's readout whatever the tail shows. */
+export const PINNED:readonly string[]=['pb:','settle:','gcnudge:','lean:'];
 export const BEACON_STARTS:readonly string[]=['play','warm:start','town:effect','return-warm:start'];
 export type BeaconRecord={b:string;t0:number;n:number;steps:[string,number][]};
 type Store={getItem(k:string):string|null;setItem(k:string,v:string):void};
 const BUILD=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
-let rec:BeaconRecord|null=null,done=false,aliveSet=false;
+let rec:BeaconRecord|null=null,done=false,aliveSet=false,aliveThirty=false,plusStarted=false,plusDone=false;
 function local():Store|null{try{return typeof localStorage!=='undefined'?localStorage:null;}catch{return null;}}
 /** Test hook: forget this page's record. */
-export function beaconResetForTest(){rec=null;done=false;aliveSet=false;}
+export function beaconResetForTest(){rec=null;done=false;aliveSet=false;aliveThirty=false;plusStarted=false;plusDone=false;}
+/** `alive+<s>` every 2 s for 30 s after `game:interactive` (pb-settle phone test: one cheap line, nothing per frame). Once per page. */
+export function startAlivePlus(){
+ if(plusStarted||typeof setTimeout==='undefined')return;plusStarted=true;
+ for(let s=2;s<=30;s+=2)setTimeout(()=>beacon(`alive+${s}`),s*1000);
+}
 /** Records `step` (≤ 32 chars) at the start of a load stage. */
 export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUILD){
  try{
@@ -23,7 +30,7 @@ export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUI
   if(!rec){if(!BEACON_STARTS.includes(name))return;rec={b:build,t0:now,n:0,steps:[]};}rec.n++;
   rec.steps.push([name,Math.max(0,Math.round(now-rec.t0))]);
   if(rec.steps.length>BEACON_CAP)rec.steps.splice(BEACON_HEAD,rec.steps.length-BEACON_CAP);// keep the start and the latest tail
-  if(name==='alive:30s')done=true;
+  if(name==='alive:30s')aliveThirty=true;if(name==='alive+30')plusDone=true;if(aliveThirty&&(plusDone||!plusStarted))done=true;// both 30 s marks (alive+<s>: after game:interactive)
   s?.setItem(BEACON_KEY,JSON.stringify(rec));
   if(name==='town:frame0-end'&&!aliveSet&&typeof setTimeout!=='undefined'){aliveSet=true;for(const n of [5,15,30])setTimeout(()=>beacon(`alive:${n}s`),n*1000);}
  }catch{/* storage full / blocked: the beacon is best effort */}
@@ -38,7 +45,7 @@ export function beaconText(r:BeaconRecord|null):string{
  if(!r)return 'load beacon: none';
  const fmt=([n,ms]:[string,number])=>`${(ms/1000).toFixed(2).padStart(6)}s ${n}`;
  // pinned (Nov 30, prebuilt phone tests): the record's first 6 lines and EVERY pb: line, so one photo shows why a phone fell back
- const tail=r.steps.slice(-BEACON_SHOW),inTail=new Set(tail),pinned=r.steps.filter((s,i)=>!inTail.has(s)&&(i<6||s[0].startsWith('pb:')));
+ const tail=r.steps.slice(-BEACON_SHOW),inTail=new Set(tail),pinned=r.steps.filter((s,i)=>!inTail.has(s)&&(i<6||PINNED.some(p=>s[0].startsWith(p))));
  const last=tail.map(fmt);
  const half=Math.ceil(last.length/2),left=last.slice(0,last.length-half),right=last.slice(last.length-half),wl=Math.max(0,...left.map(l=>l.length));
  const rows=right.map((rt,i)=>left[i-(right.length-left.length)]!==undefined?`${left[i-(right.length-left.length)].padEnd(wl)} | ${rt}`:`${''.padEnd(wl)} | ${rt}`);
