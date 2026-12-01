@@ -16,7 +16,7 @@ const gz=b=>zlib.gzipSync(b,{level:9}).length,br=b=>args.includes('--no-br')?0:z
 /** Decoded packs -> writer chunk input (exact v1 / v2 round trip). */
 function readPacks(dir){
  const m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));const packs=[];
- for(const p of m.packs){const b=zlib.gunzipSync(fs.readFileSync(path.join(dir,p.file)));const hl=b.readUInt32LE(4),start=8+hl,h=JSON.parse(b.subarray(8,start));
+ for(const p of m.packs){const b=zlib.gunzipSync(fs.readFileSync(p.file.startsWith('/island/')?path.resolve(dir,'../..',p.file.slice(8)):path.join(dir,p.file))/* flip-2: v3 files live in <island root>/p/ */);const hl=b.readUInt32LE(4),start=8+hl,h=JSON.parse(b.subarray(8,start));
   const u8=new Uint8Array(b.buffer,b.byteOffset,b.length),chunks=[];
   for(const c of h.chunks){const attributes={};
    for(const name in c.a){const a=c.a[name];let bytes;
