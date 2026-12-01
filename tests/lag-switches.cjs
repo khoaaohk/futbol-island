@@ -56,7 +56,7 @@ ok('wiring: each fix sits behind its switch',()=>{
  const town=read('components/Town.tsx'),field=read('lib/town/fieldRuntime.ts'),npc=read('lib/graphics/islandNpcs.ts');
  assert.match=(s,re)=>assert(re.test(s),'missing '+re);
  assert.match(town,/motionResolution\.useHysteresis\(lagOn\('res'\)\)/);
- assert.match(town,/lagOn\('compile'\)\)\{if\(!playCompile\)\{playCompile=createPlayCompile\(/);
+ assert.match(town,/if\(lagOn\('compile'\)\)\{compileHold=true;/);assert.match(town,/if\(compileHold&&!disposed\)\{if\(!playCompile\)\{playCompile=createPlayCompile\(renderer,scene,camera,beacon,isPoolMaterialObject\)/);assert.match(town,/compileHold=false;setSceneReady\(true\);/);
  assert.match(town,/if\(!lagOn\('free'\)\)\{freeGeometryCopies\(scene,held\(\)\);return;\}/);
  assert.match(town,/lagGc=lagOn\('gc'\)/);assert.match(town,/lagGc\?ballTargetList\.build\(ballTargetSources\):buildBallTargetsFresh\(ballTargetSources\)/);
  assert.match(field,/const lagPlayers=lagOn\('players'\)/);assert.match(npc,/const lagNpc=lagOn\('npc'\)/);
