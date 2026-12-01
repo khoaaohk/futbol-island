@@ -48,7 +48,7 @@ export function llmsText():string{
   `- [Futbol Island home](https://futbolisland.app/): the feature tour for parents and coaches: what kids learn (lessons, quizzes, exploring, playing with friends), how it stays safe, and a FAQ for grown-ups.`,
   /* Nov 20 2026 (new layout SEO, owner: "boost traffic to these three main pages, Island, games, and library", "Also play"): the four
      main pages first: home, the Library, the games hub, the game */
-  `- [The Futbol Island Library](https://futbolisland.app${LIBRARY_PATH}): learn soccer for kids on one page: lessons, rules, soccer terms, drills, positions, formations, practice plans, coach tools, age groups, games, videos, player cards, story books, the Fishbook and the museum, each with a link into its section. In Spanish at https://futbolisland.app/es${LIBRARY_PATH}.`,
+  `- [Futbol Island Education](https://futbolisland.app${LIBRARY_PATH}): learn soccer for kids on one page: lessons, rules, soccer terms, drills, positions, formations, practice plans, coach tools, age groups, games, videos, player cards, story books, the Fishbook and the museum, each with a link into its section. In Spanish at https://futbolisland.app/es${LIBRARY_PATH}.`,
   `- [Free soccer games for kids](https://futbolisland.app/games): the arcade games, each with its own page, plus the island game itself.`,
   `- [Play the game](https://futbolisland.app/play): the title screen (start a new island, continue with a save code, or join friends) and the island itself, in the web browser on phones, tablets and computers.`,
   `- [About Futbol Island](https://futbolisland.app/about): who it is for, what it teaches, how it works, the partners and a short FAQ.`,

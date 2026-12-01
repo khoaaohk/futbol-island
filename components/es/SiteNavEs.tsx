@@ -9,7 +9,7 @@ import {NAV_SLIDE,navChip,navLinks} from '@/components/site/SiteNav';
 /* Nov 20 2026 evening (owner): the same three links as the English bar. Aprender is the Spanish lessons (the old bar's first link),
    Juegos is /es/games (round E, Nov 22 2026), Biblioteca the Spanish Library. Rules, terms, positions, drills, plans,
    tools and About are all on the Biblioteca and in the footer. Selected copies as in components/site/SiteNav.tsx. */
-const NAV:readonly (readonly [string,string,('games'|'library'|'island')?])[]=[['/es','Isla','island'],[toEs('/games'),'Juegos','games'],[toEs(ES_LIBRARY),'Biblioteca','library']];
+const NAV:readonly (readonly [string,string,('games'|'library'|'island')?])[]=[['/es','Isla','island'],[toEs('/games'),'Juegos','games'],[toEs(ES_LIBRARY),'Educación','library']];
 const NAME='Futbol Island';
 const links=()=>navLinks(NAV);
 export default function SiteNavEs(){

@@ -80,7 +80,7 @@ export default function HomeEs(){
 
   {HL.map(h=><section key={h.id} className={styles.section} id={h.id} aria-labelledby={`${h.id}-h`}>
    <h2 className={styles.h2} id={`${h.id}-h`}>{h.title}</h2>
-   <p>{h.line}{h.id==='learn'&&<> <a href={toEs(LIBRARY_PATH)} data-hub-link="">Lee las reglas, las posiciones y los ejercicios en la Biblioteca</a>.</>}{h.id==='explore'&&<> Y fuera de la isla: <a href="/games" data-hub-link="">juega los once juegos de fútbol gratis (en inglés)</a>.</>}</p>
+   <p>{h.line}{h.id==='learn'&&<> <a href={toEs(LIBRARY_PATH)} data-hub-link="">Lee las reglas, las posiciones y los ejercicios en la sección de Educación</a>.</>}{h.id==='explore'&&<> Y fuera de la isla: <a href="/games" data-hub-link="">juega los once juegos de fútbol gratis (en inglés)</a>.</>}</p>
    {/* Nov 20 2026 (owner: "go with your recommendations", SEO plan): one body link to each hub, as on the English home */}
    {h.img&&<figure className={styles.figure}><div className={styles.art}><img src={h.img.src} width={h.img.width} height={h.img.height} alt={h.img.alt} loading="lazy" decoding="async"/></div></figure>}
    <p className={styles.caption}>{h.chips.join(' · ')}</p>

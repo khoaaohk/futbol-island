@@ -1,5 +1,22 @@
 # Performance reference for future Futbol Island updates
 
+## First-visit diet (Dec 1 2026, branch `diet-1`, local, not deployed, no phone test)
+Measured with `_recovery-nov20/first-visit-bytes/measure.cjs` (iPhone 13 profile, empty cache) against the same base (305ad513).
+- The /play title no longer blocks on the game's CSS: Next 14.2's `CssChunkingPlugin` merged small CSS modules across chunk groups,
+  so room / HUD / dialog CSS sat in the title's stylesheets. `next.config.mjs` drops that plugin for client builds; each lazy chunk's
+  CSS now loads with its JS (webpack's CSS loader; the import resolves after both). Title CSS 8 files 98 KB -> 6 files 63 KB.
+- Out of the island's boot chunk, loaded at first use with a warm-up: the dive's animated lesson card (`DiveHud` -> `BallHuntLesson`,
+  warmed when the player first goes under), the privacy text (`IslandSettings` -> `PrivacyPolicy`, warmed when the dialog opens),
+  the NPC thought book (`lib/town/npcThoughtsLazy.ts`, filled in place 3 s after the island is interactive; npcChatter re-indexes
+  its banter and stadiumScoreBubbles re-applies when it fills) and the returning player's `WelcomeBack` card.
+- The idle warm-ups (Paths, customizer, lessons, NPC conversation 297 KB, coach lesson; the position guide) start 20 s after the island
+  is interactive (were 8 s / 6 s), so the first 15 s of play carry no extra JS. A first tap before then loads the part on demand
+  as before (the HUD focus still warms what the player stands next to).
+- Cache: the vending ball atlas (`balls-<sha256>.webp`) is immutable; Drip FC images get 1 day + SWR (were max-age=0).
+- Guard: `tests/bundle-budget.cjs <distDir>` fails if the JS before the first frame or the title CSS grows > 5 % over the diet-1 build.
+- Not changed (visible or audible, owner decides): title kid strips and welcome music; smaller options are in
+  `~/Desktop/Futbol diet options/`.
+
 ## Townsfolk shadow batch: upload only what changed (Nov 29 2026, branch `comic-npcshadow`, both looks, local, not deployed, no phone test)
 
 Full write-up: `.claude/worktrees/_recovery-nov20/comic-look/audit/NPC-SHADOW-BATCH-NOV29.md`. `lib/graphics/npcShadowBatch.ts` (heat pass 6b) re-uploaded
@@ -1159,12 +1176,9 @@ User: "the start screen must be at https://futbolisland.app/ (the root), not /st
 
 **Motion and heat.**
 - **Entrance:** one ~1.5 s CSS choreography. The letters drop with a springy stagger, the island rises, the cast pops in, and the buttons settle last.
-- **Parallax:**
-  - a spring (k 90, c 13.5) driven by the pointer on desktop, by device tilt on phones (only after a gesture: Android on the first touch, iOS through a Tilt button for the permission), by a horizontal touch drag, or by scroll;
-  - the rAF loop runs only while the spring moves and stops when it settles;
-  - `will-change` is set only while it moves (`data-moving`).
+- **Parallax: removed (Dec 1 2026, owner: "remove parallax for all. we will redo this screen").** No pointer, drag, scroll or tilt movement, no orientation listener or motion permission, no rAF loop and no `will-change` on the title; the layers sit at their resting place (the old parallax's rest).
 - **Ambient loops** (palms, flag, sea glints, cast, balls, sun) are transform/opacity CSS:
-  - they pause after 8 s without input (`data-calm`, which also drops the tilt listener) and while the tab is hidden;
+  - they pause after 8 s without input (`data-calm`) and while the tab is hidden;
   - input wakes them.
 - **Save flow:**
   - the sheet grows out of the button that opened it, and folds into the Play or break card (WAAPI FLIP, transform only);

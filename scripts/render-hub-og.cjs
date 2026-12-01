@@ -3,6 +3,8 @@
 // inter, SIL OFL) for the words, IslandBrush for the wordmark, and real captures from public/ (the Library hero pictures; the
 // lead clip poster of /games). No network. Text sits inside a 64px safe margin.
 //   node scripts/render-hub-og.cjs            writes public/og/learn-soccer-library-og.jpg and public/og/free-3d-soccer-game-og.jpg
+//   node scripts/render-hub-og.cjs learn      only the files whose name contains `learn` (Dec 1 2026: the section label is Education;
+//                                             the file name / URL keeps `library`)
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const ROOT=path.join(__dirname,'..');
@@ -26,7 +28,7 @@ p{font-weight:600;font-size:32px;line-height:1.25;color:#4f6259;margin-top:20px;
 .inset{position:absolute;left:28px;bottom:28px;width:190px;height:238px;object-fit:cover;border-radius:24px;border:6px solid #fff8e7;box-shadow:0 10px 30px rgba(36,77,64,.25)}
 </style>
 <div class="txt"><div class="mark">Futbol Island</div>
-<div><div class="eyebrow">The Library</div><h1>Learn soccer</h1><p>Lessons, rules and drills for kids 7 to 12</p></div>
+<div><div class="eyebrow">Education</div><h1>Learn soccer</h1><p>Lessons, rules and drills for kids 7 to 12</p></div>
 <div class="foot">futbolisland.app/library</div></div>
 <div class="art"><img class="main" src="${img('public/learn/montage.webp')}"><img class="inset" src="${img('public/learn/lesson_field_45.webp')}"></div>`;
 
@@ -47,7 +49,7 @@ p{font-weight:600;font-size:26px;line-height:1.3;margin-top:18px;color:#e6f1ec;w
 
 (async()=>{let b;try{b=await chromium.launch({args:['--mute-audio']});}catch{b=await chromium.launch({channel:'chrome',args:['--mute-audio']});}
  const out=path.join(ROOT,'public/og');fs.mkdirSync(out,{recursive:true});
- for(const [name,html] of [['learn-soccer-library-og.jpg',library],['free-3d-soccer-game-og.jpg',play]]){
+ for(const [name,html] of [['learn-soccer-library-og.jpg',library],['free-3d-soccer-game-og.jpg',play]].filter(([n])=>!process.argv[2]||n.includes(process.argv[2]))){
   const p=await b.newPage({viewport:{width:1200,height:630},deviceScaleFactor:1});
   await p.setContent(html,{waitUntil:'load'});
   await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));});

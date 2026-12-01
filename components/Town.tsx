@@ -53,7 +53,7 @@ import {createIslandHeat} from '@/lib/graphics/islandHeat';import {shadowSkipMod
 import {createFocusMode} from '@/lib/graphics/focusMode';
 import {createLessonIsolation} from '@/lib/graphics/lessonIsolation';
 import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,setWaterDetail,setSunGlitter,sunGlitterLevel,setSkySeaGlow} from '@/lib/graphics/waterSurface';
-import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS} from '@/lib/town/npcThoughts';import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
+import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS,loadNpcThoughts} from '@/lib/town/npcThoughtsLazy';/* first-visit diet (Dec 1 2026): the thought book loads 3 s after the island is interactive */import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
 import {applyLambertScenery,sharpenSceneTextures} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {comicOn,lowChaseBegin,lowChaseEnd,comicTimeOverride,comicDepthSoft,comicMotionUpdate} from '@/lib/graphics/comicLook';
@@ -102,7 +102,7 @@ import {stableMemo} from '@/lib/ui/stableMemo';
 import {prefetchOnIdle,prefetchPart,prefetchWhenIdle} from '@/lib/ui/idlePrefetch';
 import {loadBottleLogo,loadCoaches,loadCoachLesson,loadConversation,loadCustomizer,loadFieldLearning,loadOnboarding,loadPathsPanel,loadVending} from './islandParts';
 import {ensureStarterKit} from '@/lib/town/backpackStore';
-import WelcomeBack from './WelcomeBack';
+/* First-visit diet (Dec 1 2026): the returning player's welcome card waits ARRIVE_QUIET_MS after arrival anyway, so it loads as the island becomes interactive. */const WelcomeBack=dynamic(()=>retryImport(()=>import('./WelcomeBack')),{ssr:false});
 import {WELCOME_GO,actWelcome,type WelcomeGo} from '@/lib/welcome/act';
 import {GO_PARAM,parseGo} from '@/lib/play/deepLink';
 import {shouldShowIslandOnboarding} from '@/lib/town/onboarding';
@@ -3020,12 +3020,13 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
   // The card code (PlayerCard, PlayerArt, photo manifests, film registry) is no longer in the island bundle: warm it while
   // the island is idle, and the binder's own chunk when the Paths menu opens, so a first card or binder opens without a parse stall.
   useEffect(()=>{if(!ready)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number;cancelIdleCallback?:(id:number)=>void};
-   return calmQ().admit('guide',6000,()=>new Promise<void>(res=>{const load=()=>{import('./PositionGuide').then(()=>{setGuideWarm(true);res();},()=>res());};if(w.requestIdleCallback)w.requestIdleCallback(load,{timeout:4000});else load();}));},[ready]);
+   return calmQ().admit('guide',20000/* first-visit diet (Dec 1 2026): was 6 s; after the first 15 s of play */,()=>new Promise<void>(res=>{const load=()=>{import('./PositionGuide').then(()=>{setGuideWarm(true);res();},()=>res());};if(w.requestIdleCallback)w.requestIdleCallback(load,{timeout:4000});else load();}));},[ready]);
   useEffect(()=>{if(settingsOpen){void import('./CardCollection');prefetchPart(loadFieldLearning);}},[settingsOpen]);
-  // Lazy-load pass (Oct 7 2026): the island's dialogs load on first use. One idle warm-up, 8 s after the island is interactive and
+  // Lazy-load pass (Oct 7 2026): the island's dialogs load on first use. One idle warm-up, 20 s (first-visit diet, Dec 1 2026: was 8 s) after the island is interactive and
   // only while the tab is visible, fetches the parts one tap away from anywhere (Paths, your character, a lesson, a chat); the HUD
   // focus warms what the player is standing next to; a new player's welcome starts loading with the island.
-  useEffect(()=>{if(!ready||failed)return;ensureStarterKit();let stop=()=>{};const cancel=calmQ().admit('prefetch',8000,()=>{stop=prefetchOnIdle([loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson],0);});return ()=>{cancel();stop();};},[ready,failed]);
+  useEffect(()=>{if(!ready||failed)return;ensureStarterKit();let stop=()=>{};const cancel=calmQ().admit('prefetch',20000/* first-visit diet: was 8 s */,()=>{stop=prefetchOnIdle([loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson],0);});return ()=>{cancel();stop();};},[ready,failed]);
+  useEffect(()=>{if(!ready||failed)return;let stop=()=>{};const cancel=calmQ().admit('thoughts',3000,()=>{stop=prefetchOnIdle([loadNpcThoughts],0);});return ()=>{cancel();stop();};},[ready,failed]);// first-visit diet: the NPC thought book, 3 s after the island is interactive (chatter waits for the player to stand near someone); mem_calm admits it like the other warm-ups
   useEffect(()=>{if(!ready)return;return lateRun(()=>{if(hudFocus==='talk')prefetchWhenIdle(loadCoachLesson);const part=hudFocus==='talk'?loadConversation:hudFocus==='vending'?loadVending:hudFocus==='learn'?loadFieldLearning:hudFocus==='enter'?loadCoaches:null;if(part)prefetchWhenIdle(part);});},[hudFocus,ready]);/* ?late=1 (lib/graphics/settle.ts) */
   useEffect(()=>{if(!returningFromArcade&&shouldShowIslandOnboarding())return lateRun(()=>prefetchPart(loadOnboarding));},[]);
   /* Travel = ring radius − knob radius from the live bounds, so a bigger (or floating) ring keeps the same dead zone and full-tilt ratios. */

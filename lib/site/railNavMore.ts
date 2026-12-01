@@ -14,7 +14,7 @@ import {ES_DRILL_HUBS} from '@/lib/i18n/es/drillsRegistry';
  * pages, itself marked at the top (owner, Nov 20 2026: "soccer rules left nav is confusing. it still has the options from the main
  * library"); a big set's hub lists its groups.
  */
-const LIB_EN:RailItem={href:LIBRARY_PATH,name:'Library'},LIB_ES:RailItem={href:toEs(LIBRARY_PATH),name:'Biblioteca'};
+const LIB_EN:RailItem={href:LIBRARY_PATH,name:'Education'},LIB_ES:RailItem={href:toEs(LIBRARY_PATH),name:'Educación'};
 const lib=(es=false)=>es?LIB_ES:LIB_EN;
 const rail=(label:string,hub:RailItem,groups:RailGroup[],es=false):Rail=>({label,up:[hub,lib(es)],groups:groups.filter(g=>g.items.length)});
 
