@@ -20,20 +20,24 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath} from './playSession';
+import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook} from './playSession';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment. */
 export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow'];
 export type PbFailRecord={b:string;n:number;r:string};
-export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue';
+export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue'|'rescued';
+/** crashmark-fix (owner's iPhone XS, Dec 1 11:39: die -> rescue OK -> 120 s cleared the crash mark -> device build again -> died): a device
+ *  that got in on the pre-built island BECAUSE of rescue stays on it for the rest of the build (value = build id). Cleared only by a new
+ *  build id, the failure record (PB_FAIL_LIMIT) or ?prebuilt=0. */
+export const PB_RESCUED_KEY='fi2-pb-rescued-v1';
 /** THE ROLLOUT SWITCH: false = dark (only ?prebuilt=1 / NEXT_PUBLIC_PREBUILT_DEFAULT=1); true = the pre-built island for everyone. */
 export const PREBUILT_DEFAULT_ON=false;
 /** RESCUE (release-2, Dec 1): while the default is still off, true = pre-built wanted ONLY for a device that just failed on the device
  *  build (a crash mark, lib/playSession.ts crashLevel, or this tab's died-while-loading mark); not past ?prebuilt=0, the kill switch
  *  env or a pre-built failure record. Build env NEXT_PUBLIC_PREBUILT_RESCUE=1|0 overrides it. */
 export const PREBUILT_RESCUE_ON=true;
-export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean};
+export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean;rescued?:boolean};
 export type PbDecision={on:boolean;why:PbWhy};
 
 /** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
@@ -46,10 +50,10 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
  if(env==='0')return {on:false,why:'env'};
  if(env!=='1'&&!(i.defaultOn??PREBUILT_DEFAULT_ON)){// dark: off unless forced, or the rescue for a device that just failed
   const re=(i.rescueEnv??'').trim(),rescue=re==='1'||(re!=='0'&&(i.rescueOn??PREBUILT_RESCUE_ON));
-  if(!rescue||!i.crashed)return {on:false,why:'dark'};
+  if(!rescue||!(i.crashed||i.rescued))return {on:false,why:'dark'};
   if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
   if(i.died)return {on:false,why:'died'};
-  return {on:true,why:'rescue'};
+  return {on:true,why:i.crashed?'rescue':'rescued'};
  }
  if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
  if(i.died)return {on:false,why:'died'};
@@ -87,13 +91,17 @@ export function prebuiltDecision():PbDecision{
  if(died){fail=bumpFailRecord(fail,BUILD,'died');try{l?.setItem(PB_FAIL_KEY,JSON.stringify(fail));}catch{}}
  // rescue input: a crash mark of THIS build (a new build clears older marks first, as the title does) or this tab's load death
  let crashed=false;const re=RESCUE_ENV.trim();if(re==='1'||(re!=='0'&&PREBUILT_RESCUE_ON))try{crashBuildReset(l);crashed=crashLevel(l)>0||window.sessionStorage.getItem(DIED_KEY)==='load';}catch{crashed=false;}/* rescue off: no storage touched (live) */
- decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed});
+ let rescued=false;try{const r=l?.getItem(PB_RESCUED_KEY);if(r!==null&&r!==undefined){const keep=r===BUILD&&!(fail&&fail.b===BUILD&&fail.n>=PB_FAIL_LIMIT)&&!/[?&]prebuilt=0(&|$)/.test(q);if(keep)rescued=true;else l?.removeItem(PB_RESCUED_KEY);}}catch{rescued=false;}
+ decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed,rescued});
  if(!decided.on)path='device';
  return decided;
 }
 export const prebuiltWanted=():boolean=>prebuiltDecision().on;
 /* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel) */
 if(typeof window!=='undefined')registerLighterPath(prebuiltWanted);
+/** The load is stable (lib/playSession.ts markStable) on the pre-built island taken because of rescue: remember it for this build. */
+export function notePrebuiltStable(l:Store|null=local()){try{if(path==='packs'&&decided&&(decided.why==='rescue'||decided.why==='rescued')&&BUILD)l?.setItem(PB_RESCUED_KEY,BUILD);}catch{}}
+if(typeof window!=='undefined')registerStableHook(()=>notePrebuiltStable());
 
 export type PbPath='undecided'|'packs'|'device';
 let path:PbPath='undecided';

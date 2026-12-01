@@ -79,7 +79,7 @@ function bindLoad(){if(bound||typeof window==='undefined'||!window.addEventListe
 /** Town, before the renderer / island are built: this page load is starting the heavy game. A fresh `ok`-less mark for this tab. */
 export function markLoading(now=Date.now(),s:Store|null=store(),l:Store|null=local()){writeMark({v:1,at:now},s);markLoadStart(now,l,s);}
 /** Town after STABLE_MS of play: an unplanned reload may now come straight back in; the load did not die (and the crash level drops one). */
-export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);clearLoading(l);decayCrashMark(l);}
+export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);clearLoading(l);decayCrashMark(l);try{stableHook?.();}catch{}}
 /** The title's island warm-up started (components/root/islandPreload.ts), or Town's load (markLoading): this page is loading. The mark
  *  is written now if the page is visible, else when it is shown. */
 export function markLoadStart(now=Date.now(),l:Store|null=local(),s:Store|null=store()){lStore=l;sStore=s;armed=true;armedAt=now;bindLoad();if(!pageHidden())showLoad(now);}
@@ -100,7 +100,9 @@ export function crashLevel(l:Store|null=local()):number{try{const v=Number(l?.ge
 /** crashmark-fix (v): the level the GRAPHICS use. With rescue on, a crash-marked device takes the pre-built island (lib/prebuiltPath.ts
  *  registers its decision here), which ran at normal sharpness on a 4 GB iPhone XS: no ratio / shadow penalty until that path dies too
  *  (then prebuiltWanted() is false and the raw level applies). Without the pre-built path (rescue off, ?prebuilt=0, classic): the raw level. */
-let lighterPath:(()=>boolean)|null=null;
+let lighterPath:(()=>boolean)|null=null,stableHook:(()=>void)|null=null;
+/** lib/prebuiltPath.ts: told when a load is stable (a rescue that worked keeps the device on the pre-built island for the build). */
+export function registerStableHook(f:(()=>void)|null){stableHook=f;}
 export function registerLighterPath(f:(()=>boolean)|null){lighterPath=f;}
 export function graphicsCrashLevel(l:Store|null=local()):number{const c=crashLevel(l);if(!c)return 0;try{if(lighterPath?.())return 0;}catch{}return c;}
 /* Step-up guard (option B, Nov 30 2026; quality.ts COMIC_PHONE_CAP): STEPUP_KEY = {at,build} is written just BEFORE the 3.0 targets are
