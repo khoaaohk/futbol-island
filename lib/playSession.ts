@@ -45,30 +45,70 @@ export const LOAD_KEY='fi2-loading-v1',CRASH_KEY='fi2-crash-v1';
 export const PB_LOADING_KEY='fi2-pb-loading-v1';
 const clearPbLoading=(l:Store|null)=>{try{l?.removeItem(PB_LOADING_KEY);}catch{}};
 const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
+/* crashmark-fix (Dec 1 2026; owner's iPhone 17 Pro Max sat at crash level 2 = 1.25 after a morning of QR-scanned test links, never
+   killed). The old LOAD_KEY was ONE device-wide flag, judged by the next boot of ANY page: a second tab opened while the first was loading
+   (or sitting on the title with its warm island) counted as a death, and the title warm never cleared it when hidden. Now:
+   - one mark per PAGE (localStorage LOAD_PREFIX+page id: {v:2,tab,p,at,hb}); written only while the page is visible; removed on hidden
+     and pagehide and re-armed when shown again (an iOS kill of a HIDDEN page is no longer counted: accepted; a visible one still is);
+   - judged by the SAME tab's next load (TAB_KEY, sessionStorage: iOS reloads a killed tab in the same tab) or, from another tab, only once
+     its heartbeat (every LOAD_BEAT_MS while visible) is older than LOAD_STALE_MS; while loading the page holds a Web Lock named after it,
+     and the boot gives the death back if that lock is still held (the page is alive: a duplicated tab copies sessionStorage);
+   - level 2 only when the two deaths are within CRASH_PAIR_MS; a load that reaches STABLE_MS drops the level by one (markStable). */
+export const LOAD_PREFIX='fi2-ld2:',TAB_KEY='fi2-tab-v1',CRASH_AT_KEY='fi2-crash-at-v1',LOAD_LOCK='fi2-load:';
+export const LOAD_BEAT_MS=5_000,LOAD_STALE_MS=30_000,CRASH_PAIR_MS=30*60_000;
+const rid=()=>Math.random().toString(36).slice(2,10);
+/** This tab's id (sessionStorage: survives a reload and an iOS tab restore; a new tab gets a new one). */
+export function tabId(s:Store|null=store()):string{try{let t=s?.getItem(TAB_KEY);if(!t){t=rid();s?.setItem(TAB_KEY,t);}return t;}catch{return '';}}
+const PAGE=rid();
+const pageHidden=()=>{try{return typeof document!=='undefined'&&!!document.hidden;}catch{return false;}};
+let armed=false,armedAt=0,beatT:ReturnType<typeof setInterval>|0=0,pbStash:string|null=null,bound=false,lStore:Store|null=null,sStore:Store|null=null;
+let lockWant=false,lockBusy=false,lockEnd:(()=>void)|null=null;
+function takeLock(){lockWant=true;if(lockBusy)return;
+ try{const L=(typeof navigator!=='undefined'?(navigator as Navigator&{locks?:LockManager}).locks:undefined);if(!L?.request)return;lockBusy=true;
+  L.request(LOAD_LOCK+PAGE,()=>{if(!lockWant){lockBusy=false;return undefined;}return new Promise<void>(r=>{lockEnd=()=>{lockEnd=null;lockBusy=false;r();};});}).catch(()=>{lockBusy=false;});}catch{lockBusy=false;}}
+function dropLock(){lockWant=false;lockEnd?.();}
+function writeLoad(now:number){try{lStore?.setItem(LOAD_PREFIX+PAGE,JSON.stringify({v:2,tab:tabId(sStore),p:PAGE,at:armedAt,hb:now}));}catch{}}
+function stopBeat(){if(beatT){clearInterval(beatT);beatT=0;}}
+function showLoad(now=Date.now()){if(!armed)return;writeLoad(now);if(pbStash!==null){try{lStore?.setItem(PB_LOADING_KEY,pbStash);}catch{}pbStash=null;}takeLock();
+ if(!beatT&&typeof setInterval!=='undefined'&&typeof window!=='undefined')beatT=setInterval(()=>{if(armed&&!pageHidden())writeLoad(Date.now());},LOAD_BEAT_MS);}
+function hideLoad(){try{lStore?.removeItem(LOAD_PREFIX+PAGE);const pb=lStore?.getItem(PB_LOADING_KEY);if(pb!==null&&pb!==undefined){pbStash=pb;lStore?.removeItem(PB_LOADING_KEY);}}catch{}stopBeat();dropLock();}
+function bindLoad(){if(bound||typeof window==='undefined'||!window.addEventListener||typeof document==='undefined')return;bound=true;
+ document.addEventListener('visibilitychange',()=>{if(!armed)return;if(document.hidden)hideLoad();else showLoad();});
+ window.addEventListener('pagehide',()=>{if(armed)hideLoad();});
+ window.addEventListener('pageshow',e=>{if((e as PageTransitionEvent).persisted&&armed&&!pageHidden())showLoad();});}
 /** Town, before the renderer / island are built: this page load is starting the heavy game. A fresh `ok`-less mark for this tab. */
-export function markLoading(now=Date.now(),s:Store|null=store(),l:Store|null=local()){writeMark({v:1,at:now},s);try{l?.setItem(LOAD_KEY,String(now));}catch{}}
-/** Town after STABLE_MS of play: an unplanned reload may now come straight back in; the load did not die. */
-export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);try{l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}
-/** The title's island warm-up started (components/root/islandPreload.ts): the device half of markLoading only. */
-export function markLoadStart(now=Date.now(),l:Store|null=local()){try{l?.setItem(LOAD_KEY,String(now));}catch{}}
-/** A deliberate leave or a hidden tab: a later kill is not a load crash. */
-export function clearLoading(l:Store|null=local()){try{l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}/* release-2: the pre-built "loading" mark (lib/prebuiltPath.ts) lives exactly as long as the load flag */
+export function markLoading(now=Date.now(),s:Store|null=store(),l:Store|null=local()){writeMark({v:1,at:now},s);markLoadStart(now,l,s);}
+/** Town after STABLE_MS of play: an unplanned reload may now come straight back in; the load did not die (and the crash level drops one). */
+export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);clearLoading(l);decayCrashMark(l);}
+/** The title's island warm-up started (components/root/islandPreload.ts), or Town's load (markLoading): this page is loading. The mark
+ *  is written now if the page is visible, else when it is shown. */
+export function markLoadStart(now=Date.now(),l:Store|null=local(),s:Store|null=store()){lStore=l;sStore=s;armed=true;armedAt=now;bindLoad();if(!pageHidden())showLoad(now);}
+/** The load is over (stable, stepping up, the warm released, Town gone): no mark, no re-arm. */
+export function clearLoading(l:Store|null=local()){armed=false;pbStash=null;stopBeat();dropLock();try{l?.removeItem(LOAD_PREFIX+PAGE);l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}/* release-2: the pre-built "loading" mark (lib/prebuiltPath.ts) lives exactly as long as the load flag */
+/** A load that lived STABLE_MS: one level less (a level does not outlive its cause). */
+export function decayCrashMark(l:Store|null=local()){try{const c=crashLevel(l);if(c>1)l?.setItem(CRASH_KEY,String(c-1));else if(c===1){l?.removeItem(CRASH_KEY);l?.removeItem(CRASH_AT_KEY);}}catch{}}
 /** A session survived CRASH_CLEAR_MS: the device is trusted with the full settings again. */
-export function clearCrashMark(l:Store|null=local()){try{l?.removeItem(CRASH_KEY);}catch{}}
+export function clearCrashMark(l:Store|null=local()){try{l?.removeItem(CRASH_KEY);l?.removeItem(CRASH_AT_KEY);}catch{}}
 /** This device lost a page while the game was loading (and no session has survived CRASH_CLEAR_MS since). */
 /* A new build gets one fresh try (Nov 30 2026): the crash mark belongs to the build it happened on, so a device that could not load
    the island is not held back (title notice, lower settings) once a fix ships. Call before reading the mark. */
 export const CRASH_BUILD_KEY='fi2-crash-build-v1';
-export function crashBuildReset(l:Store|null=local(),build=BUILD){try{if(!l||!build)return;if(l.getItem(CRASH_BUILD_KEY)!==build){l.setItem(CRASH_BUILD_KEY,build);l.removeItem(CRASH_KEY);}}catch{}}
+export function crashBuildReset(l:Store|null=local(),build=BUILD){try{if(!l||!build)return;if(l.getItem(CRASH_BUILD_KEY)!==build){l.setItem(CRASH_BUILD_KEY,build);l.removeItem(CRASH_KEY);l.removeItem(CRASH_AT_KEY);}}catch{}}
 export function crashMarked(l:Store|null=local()):boolean{return crashLevel(l)>0;}
 /** How many game loads in a row died on this device (0 = none): 1 -> the conservative start, 2+ -> the lowest settings (quality.ts). */
 export function crashLevel(l:Store|null=local()):number{try{const v=Number(l?.getItem(CRASH_KEY)??0);return v>0&&v<1e6?Math.floor(v):0;}catch{return 0;}}
+/** crashmark-fix (v): the level the GRAPHICS use. With rescue on, a crash-marked device takes the pre-built island (lib/prebuiltPath.ts
+ *  registers its decision here), which ran at normal sharpness on a 4 GB iPhone XS: no ratio / shadow penalty until that path dies too
+ *  (then prebuiltWanted() is false and the raw level applies). Without the pre-built path (rescue off, ?prebuilt=0, classic): the raw level. */
+let lighterPath:(()=>boolean)|null=null;
+export function registerLighterPath(f:(()=>boolean)|null){lighterPath=f;}
+export function graphicsCrashLevel(l:Store|null=local()):number{const c=crashLevel(l);if(!c)return 0;try{if(lighterPath?.())return 0;}catch{}return c;}
 /* Step-up guard (option B, Nov 30 2026; quality.ts COMIC_PHONE_CAP): STEPUP_KEY = {at,build} is written just BEFORE the 3.0 targets are
    allocated and cleared after STEPUP_SAFE_MS alive at 3.0. Left over at the next boot -> PIN_KEY (same value): the device stays at 2.0
    until PIN_MAX_AGE_MS pass or a new build ships. It is not a load death (no crash mark). */
 export const STEPUP_KEY='fi2-stepup-v1',PIN_KEY='fi2-pin2x-v1',STEPUP_SAFE_MS=30_000,PIN_MAX_AGE_MS=7*24*3600_000;
 const BUILD=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
-export function markSteppingUp(now=Date.now(),l:Store|null=local(),build=BUILD){try{l?.setItem(STEPUP_KEY,JSON.stringify({at:now,build}));l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}
+export function markSteppingUp(now=Date.now(),l:Store|null=local(),build=BUILD){try{l?.setItem(STEPUP_KEY,JSON.stringify({at:now,build}));}catch{}clearLoading(l);}
 export function clearSteppingUp(l:Store|null=local()){try{l?.removeItem(STEPUP_KEY);}catch{}}
 export function stepUpPinned(now=Date.now(),l:Store|null=local(),build=BUILD):boolean{
  try{const p=JSON.parse(l?.getItem(PIN_KEY)??'null');if(!p||typeof p.at!=='number')return false;
@@ -80,10 +120,23 @@ export function takeDeath(s:Store|null=store()):'load'|'step'|null{try{const v=s
 export function firstThisSession(id:string,s:Store|null=store()):boolean{
  try{const l:string[]=JSON.parse(s?.getItem(ONCE_KEY)??'[]');if(!Array.isArray(l)||l.includes(id))return false;l.push(id);s?.setItem(ONCE_KEY,JSON.stringify(l.slice(-20)));return true;}catch{return false;}
 }
-/** Pre-paint (ES5): a STEPUP_KEY left over pins the device to 2.0 (not a crash); a LOAD_KEY left over means the last game load died before it was stable: mark the device. Runs on every page. */
-export const CRASH_BOOT=`try{var LS=localStorage,su=LS.getItem(${JSON.stringify(STEPUP_KEY)});if(su){LS.removeItem(${JSON.stringify(STEPUP_KEY)});LS.removeItem(${JSON.stringify(LOAD_KEY)});LS.setItem(${JSON.stringify(PIN_KEY)},su);try{sessionStorage.setItem(${JSON.stringify(DIED_KEY)},'step')}catch(e){}}`
- +`var ld=LS.getItem(${JSON.stringify(LOAD_KEY)});if(ld){LS.removeItem(${JSON.stringify(LOAD_KEY)});`
- +`if(Date.now()-Number(ld)<${MARK_MAX_AGE_MS}){var c=Number(LS.getItem(${JSON.stringify(CRASH_KEY)}))||0;if(c>1e5)c=0;LS.setItem(${JSON.stringify(CRASH_KEY)},String(c+1));try{if(!su)sessionStorage.setItem(${JSON.stringify(DIED_KEY)},'load')}catch(e){}}}}catch(e){}`;
+/** Pre-paint (ES5): a STEPUP_KEY left over pins the device to 2.0 (not a crash); a load mark left over by THIS tab's last page, or one
+ *  from another tab that stopped beating LOAD_STALE_MS ago, means a game load died before it was stable: mark the device (crashmark-fix:
+ *  given back if the page's Web Lock is still held; level 2 only within CRASH_PAIR_MS). A new build clears the mark first. Runs on /play. */
+export const CRASH_BOOT=`try{var LS=localStorage,SS=null;try{SS=sessionStorage}catch(e){}var n=Date.now(),B=${JSON.stringify(BUILD)};`
+ +`if(B&&LS.getItem(${JSON.stringify(CRASH_BUILD_KEY)})!==B){LS.setItem(${JSON.stringify(CRASH_BUILD_KEY)},B);LS.removeItem(${JSON.stringify(CRASH_KEY)});LS.removeItem(${JSON.stringify(CRASH_AT_KEY)})}`
+ +`var su=LS.getItem(${JSON.stringify(STEPUP_KEY)});if(su){LS.removeItem(${JSON.stringify(STEPUP_KEY)});LS.setItem(${JSON.stringify(PIN_KEY)},su);try{SS.setItem(${JSON.stringify(DIED_KEY)},'step')}catch(e){}}`
+ +`LS.removeItem(${JSON.stringify(LOAD_KEY)});var T=null;try{T=SS.getItem(${JSON.stringify(TAB_KEY)});if(!T){T=Math.random().toString(36).slice(2,10);SS.setItem(${JSON.stringify(TAB_KEY)},T)}}catch(e){T=null}`
+ +`var D=[];for(var i=LS.length-1;i>=0;i--){var k=LS.key(i);if(!k||k.indexOf(${JSON.stringify(LOAD_PREFIX)})!==0)continue;var r=LS.getItem(k),m=null;try{m=JSON.parse(r)}catch(e){}`
+ +`if(!m||typeof m.hb!=='number'||n-m.hb>${MARK_MAX_AGE_MS}||n<m.hb-60000){LS.removeItem(k);continue}`
+ +`if((T&&m.tab===T)||n-m.hb>${LOAD_STALE_MS}){D.push([k,r,m.p]);LS.removeItem(k)}}`
+ +`if(D.length){var c=Number(LS.getItem(${JSON.stringify(CRASH_KEY)}))||0;if(c>1e5||c<0)c=0;var la=Number(LS.getItem(${JSON.stringify(CRASH_AT_KEY)}))||0,nc=c>0&&n-la<=${CRASH_PAIR_MS}?c+1:1;`
+ +`LS.setItem(${JSON.stringify(CRASH_KEY)},String(nc));LS.setItem(${JSON.stringify(CRASH_AT_KEY)},String(n));if(!su)try{SS.setItem(${JSON.stringify(DIED_KEY)},'load')}catch(e){}`
+ +`try{var NL=navigator.locks;if(NL&&NL.query)NL.query().then(function(q){var h={},a=0,j,H=(q&&q.held)||[];for(j=0;j<H.length;j++)h[H[j].name]=1;`
+ +`for(j=0;j<D.length;j++)if(D[j][2]&&h[${JSON.stringify(LOAD_LOCK)}+D[j][2]]){a++;LS.setItem(D[j][0],D[j][1])}`
+ +`if(a===D.length&&LS.getItem(${JSON.stringify(CRASH_KEY)})===String(nc)){if(c>0)LS.setItem(${JSON.stringify(CRASH_KEY)},String(c));else LS.removeItem(${JSON.stringify(CRASH_KEY)});`
+ +`if(la)LS.setItem(${JSON.stringify(CRASH_AT_KEY)},String(la));else LS.removeItem(${JSON.stringify(CRASH_AT_KEY)});try{if(SS.getItem(${JSON.stringify(DIED_KEY)})==='load')SS.removeItem(${JSON.stringify(DIED_KEY)})}catch(e){}`
+ +`try{window.dispatchEvent(new Event('fi2-crash-undo'))}catch(e){}}},function(){})}catch(e){}}}catch(e){}`;
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const store=():Store|null=>{try{return typeof window==='undefined'?null:window.sessionStorage;}catch{return null;}};
 

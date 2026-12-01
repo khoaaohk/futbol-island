@@ -2,7 +2,7 @@ import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {installShadowKernel} from './shadowKernel';import {beacon} from '../loadBeacon';
 import {isProductionHost} from '../dev/debugHooks';
-import {crashLevel} from '../playSession';
+import {graphicsCrashLevel as crashLevel} from '../playSession';
 /**
  * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
  * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the

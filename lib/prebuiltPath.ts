@@ -20,7 +20,7 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY} from './playSession';
+import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath} from './playSession';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment. */
@@ -92,6 +92,8 @@ export function prebuiltDecision():PbDecision{
  return decided;
 }
 export const prebuiltWanted=():boolean=>prebuiltDecision().on;
+/* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel) */
+if(typeof window!=='undefined')registerLighterPath(prebuiltWanted);
 
 export type PbPath='undecided'|'packs'|'device';
 let path:PbPath='undecided';

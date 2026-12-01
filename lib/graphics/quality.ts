@@ -1,5 +1,5 @@
 import { comicOn, urlSearch } from './comicLook';
-import { crashLevel, resumedThisSession, stepUpPinned } from '../playSession';
+import { graphicsCrashLevel as crashLevel, resumedThisSession, stepUpPinned } from '../playSession';/* crashmark-fix (v): no penalty while the pre-built island is the next try */
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
  * MSAA stays ON: the approved "antialias off at DPR ≥ 2" was checked at 390×844 DPR 3 and iPad and left thin pitch lines broken into
