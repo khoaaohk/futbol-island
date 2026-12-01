@@ -12,6 +12,7 @@
 // usage: node tests/prebuilt-consumers.cjs   (LOOK=classic for the classic island)
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),cp=require('node:child_process'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
+require(base+'/scripts/crMath.cjs').install(Math);// Chrome's Math, as the bake uses (scripts/crMath.cjs)
 (async()=>{
 const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
 const look=process.env.LOOK??'comic',search='?'+(look==='comic'?'look=comic':'');

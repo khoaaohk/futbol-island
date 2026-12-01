@@ -23,6 +23,12 @@ for(const fn of Object.keys(bad)){
  if(fn==='pow')continue;// probes are mostly rows where Node differs from Chrome, so no rate here
  assert.fail(`crMath.${fn} differs from Chrome in ${bad[fn].length}/${tot[fn]} probes, e.g. ${JSON.stringify(bad[fn][0])}`);}
 console.log(`math: ${fx.math.length} Chrome probes; crMath equals Chrome except atan ${bad.atan?bad.atan.length:0}/${tot.atan} (|x|>1), pow ${bad.pow?bad.pow.length:0}/${tot.pow} (known, see above)`);
+// 1b. the client port lib/crMath.ts (image mode installs it around the builder slices on every engine) = the bake's crMath, probe for probe
+{const ts=require(require('node:module').createRequire(base+'/package.json').resolve('typescript'));const code=ts.transpileModule(fs.readFileSync(path.join(base,'lib/crMath.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,require);const f2=mod.exports.makeFns(native);let n=0;
+ for(const [fn,a,b] of fx.math){const x=fn==='atan2'||fn==='pow'?[a,b]:[a];assert.ok(Object.is(f2[fn](...x),f[fn](...x)),'lib/crMath.ts differs: '+fn+' '+a);n++;}
+ const g=Math.random,r=[];for(let i=0;i<20000;i++){const x=(g()-.5)*2e4;for(const fn of ['sin','cos','exp','atan']){const v=fn==='exp'?x/50:x;assert.ok(Object.is(f2[fn](v),f[fn](v)),'lib/crMath.ts differs: '+fn+' '+v);}r.push(x);}
+ console.log(`lib/crMath.ts: ${n} Chrome probes + 80000 random calls identical to scripts/crMath.cjs`);}
 if(process.env.SKIP_BAKE)process.exit(0);
 // 2. the bake against Chrome's chunks
 const out=path.join(os.tmpdir(),`prebuilt-exact-${process.pid}.json`);

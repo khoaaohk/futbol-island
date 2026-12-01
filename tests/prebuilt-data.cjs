@@ -69,7 +69,7 @@ for(const k of OBJECTS)assert.deepEqual(plain(wB[k]),before[k],k);
 if(!process.env.SKIP_INERT){const src=fs.readFileSync(path.join(__dirname,'comic-inert.cjs'),'utf8'),EXPECT=eval('('+src.match(/const EXPECT=(\{[^;]*\});/)[1]+')');
  const h=x=>crypto.createHash('md5').update(JSON.stringify(x,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)).digest('hex').slice(0,12);
  const strip=a=>(a||[]).map(o=>{const r={};for(const [k,v] of Object.entries(o))if(typeof v!=='function'&&(typeof v!=='object'||v===null||k==='min'||k==='max'))r[k]=v;return r;});
- const C=await bakeWorld(null),D=await bakeWorld(null);const dd=JSON.parse(JSON.stringify(C.data));scramble(D.world);
+ const C=await bakeWorld(null,{nativeMath:true}),D=await bakeWorld(null,{nativeMath:true});/* comic-inert's hashes are Node-native-Math values */const dd=JSON.parse(JSON.stringify(C.data));scramble(D.world);
  D.PD.applyWorldData(D.world,dd,'final',{scene:D.scene,chunks:new Map(D.chunks.map(c=>[D.PM.chunkKeyOf(c,D.keyCtx),c]))});
  for(const k of ['walls','obstacles','roofObstacles','buildings','propSpecs'])assert.deepEqual([D.world[k].length,h(strip(D.world[k]))],EXPECT[k],k+' comic-inert hash');
  console.log('ok 4 look off: comic-inert walls / obstacles / roofObstacles / buildings / propSpecs hashes match after the round trip');}

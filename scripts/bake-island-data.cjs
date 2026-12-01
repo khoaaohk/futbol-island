@@ -29,6 +29,8 @@ async function sandbox(search){
  return load;}
 /** search: '?look=comic' etc.; null = a window without location (tests/comic-inert.cjs's shipped island). */
 async function bakeWorld(search='?look=comic',opts={}){
+ // installed BEFORE any module loads: module-level constants (track layout, tables) are computed with it too
+ const unMath=opts.nativeMath?()=>{}:require('./crMath.cjs').install(Math);
  const load=await sandbox(search),t0=Date.now();
  const PM=load('lib/town/prebuiltMeta.ts'),PD=load('lib/town/prebuiltData.ts'),LP=load('lib/town/lampPost.ts');
  const lb=load('lib/loadBeacon.ts'),orig=lb.beacon;let scene=null;const lampCandidates=[];let traversalOrder=null;const snaps={};
@@ -40,7 +42,8 @@ async function bakeWorld(search='?look=comic',opts={}){
   return orig(step,...rest);};
  const TR=load('lib/town/trainRunning.ts'),origTR=TR.createTrainRunning;let obstaclesBeforeCleanup;
  TR.createTrainRunning=(sc,obstacles,...rest)=>{if(obstacles)obstaclesBeforeCleanup=obstacles.length;return origTR(sc,obstacles,...rest);};
- scene=new T.Scene();const world=load('lib/town/world.ts').buildTown(scene);const buildMs=Date.now()-t0;
+ // Chrome's correctly rounded Math while the island builds (scripts/crMath.cjs, lane "exact"): the data must come from the island the packs hold
+ scene=new T.Scene();let world;try{world=load('lib/town/world.ts').buildTown(scene);}finally{unMath();}const buildMs=Date.now()-t0;
  TR.createTrainRunning=origTR;lb.beacon=orig;
  const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith(PM.CHUNK_PREFIX))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
  const keyCtx={order:PM.chunkMaterialOrder(chunks)};

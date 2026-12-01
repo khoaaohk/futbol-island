@@ -5,7 +5,12 @@
 // usage: node tests/prebuilt-island.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
-require(base+'/scripts/crMath.cjs').install(Math);// Chrome's Math, as the bake uses (scripts/crMath.cjs; tests/prebuilt-exact.cjs)
+const crm=require(base+'/scripts/crMath.cjs');if(!process.env.NUDGE)crm.install(Math);// Chrome's Math, as the bake uses (scripts/crMath.cjs; tests/prebuilt-exact.cjs)
+// NUDGE=1: simulate ANOTHER engine (JavaScriptCore): sin / cos / atan2 / exp nudged by one ulp in ~2 % of calls. The reference A is a
+// crMath build (= the bake); B (image mode) must still equal it (world.ts installs lib/crMath.ts around each builder slice); C (image
+// mode with &pbmath=0, the engine's own Math) must differ.
+function nudgeMath(){const f=new Float64Array(1),u=new Uint32Array(f.buffer),up=x=>{f[0]=x;if(x>=0){u[0]++;if(u[0]===0)u[1]++;}else{if(u[0]===0)u[1]--;u[0]--;}return f[0];};
+ const bits=x=>{f[0]=x;return (u[0]^u[1]*31)>>>0;};for(const k of ['sin','cos','exp','atan2']){const o=Math[k];Math[k]=(a,b)=>{const r=o(a,b);return bits(a)%50===7?up(r):r;};}}
 (async()=>{
 const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
 async function world(search,poison){
@@ -39,9 +44,12 @@ function load(name){
  data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
 }
 const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
-const A=await world('?look=comic'),B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');
+let A,B;if(process.env.NUDGE){const un=crm.install(Math);A=await world('?look=comic');un();nudgeMath();B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');
+ const C=await world('?look=comic&prebuilt=1&pbmath=0',false);const diff=[...DATA,'propSpecs','scene'].filter(k=>C.data[k]!==A.data[k]);
+ console.log('NUDGE: without crMath the image-mode build differs from the bake in: '+(diff.join(', ')||'NOTHING'));assert.ok(diff.length>0,'the nudge changed nothing: the test proves nothing');}
+else{A=await world('?look=comic');B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');}
 const freed=B.steps.filter(s=>s.startsWith('img:'));console.log('image mode: '+freed.join(' | '));assert.ok(freed.length>0,'image mode never freed');
-for(const k of [...DATA,'propSpecs','sceneObjects','scene'])if(A.data[k]!==B.data[k])console.log('DIFFERS: '+k,String(A.data[k]).length,String(B.data[k]).length);
+for(const k of [...DATA,'propSpecs','sceneObjects','scene'])if(A.data[k]!==B.data[k]){const a=String(A.data[k]),b=String(B.data[k]);let i=0;while(a[i]===b[i])i++;console.log('DIFFERS: '+k,a.length,b.length,'A:',a.slice(i-60,i+40),'B:',b.slice(i-60,i+40));}
 console.log(`normal ${A.chunks.length} chunks ${A.ms} ms; prebuilt ${B.chunks.length} chunks ${B.ms} ms, state ${B.state}, fetches ${B.fetchCalls.length}; pb beacons: ${B.steps.filter(s=>s.startsWith('pb:')).slice(-3).join(' | ')}`);
 assert.ok(!B.steps.some(s=>s.startsWith('pb:fallback')),'fallback: '+B.steps.filter(s=>s.startsWith('pb:')).join(' '));assert.equal(A.fetchCalls.length,0);assert.equal(B.chunks.length,A.chunks.length);
 const kind=a=>a.array.constructor.name+(a.normalized?'n':'')+(a.isFloat16BufferAttribute?'h':'');const buf=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength);
