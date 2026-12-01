@@ -52,7 +52,7 @@ async function get(u){const r=await fetch(u,{cache:'no-store',headers:{'user-age
   ok(!r.headers.get('content-encoding'),`${p.id} no content-encoding (${r.headers.get('content-encoding')||'none'})`);
   let raw=null;try{raw=zlib.gunzipSync(b);}catch(e){ok(false,`${p.id} gunzip: ${e.message}`);}
   if(raw&&v3)ok(p.file.includes(sha('sha256',raw).slice(0,16)),`${p.id} name = sha256 of the decoded body`);
-  if(raw){ok(raw.length===p.raw,`${p.id} raw ${raw.length} = manifest ${p.raw}`);if(p.rsha)ok(sha('sha1',raw).slice(0,12)===p.rsha,`${p.id} decoded sha1 = manifest rsha ${p.rsha}`);
+  if(raw){ok(raw.length===p.raw,`${p.id} raw ${raw.length} = manifest ${p.raw}`);if(p.rsha)ok(sha(v3?'sha256':'sha1',raw).slice(0,12)===p.rsha,`${p.id} decoded ${v3?'sha256':'sha1'} = manifest rsha ${p.rsha}`);
    const lp=lm?.packs?.find(x=>x.id===p.id);if(lp?.rsha)ok(lp.rsha===p.rsha,`${p.id} decoded bytes = the local bake's`);}
  }
  const {r:wr,b:wb}=await get(pb+'world-index.json');
