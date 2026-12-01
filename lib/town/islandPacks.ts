@@ -444,12 +444,23 @@ export const PB_SLOW_DOWNLINK_MBPS=6,PB_DOWNLINK_CAP_MBPS=10;
 /** the title prefetch's throughput is trusted from this many bytes on. */
 export const PB_MIN_SAMPLE_BYTES=256*1024;
 export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean};
-export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number}):{packs:boolean;reason:string;sure:boolean}{
+/** release-2: a memory-constrained device (prebuiltSignals.ts memoryWhy) takes the packs unless the download would take longer than this. */
+export const PB_MEMORY_MAX_MS=45000;
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null}):{packs:boolean;reason:string;sure:boolean}{
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??PB_AFFORD_MS,c=i.conn??null;
  if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
  if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
- if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
  const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
+ // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow
+ if(i.memory){const why='memory '+i.memory;
+  if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
+  const mt=i.meter;
+  if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps),r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;
+   return e>PB_MEMORY_MAX_MS?{packs:false,reason:'very-slow '+r,sure:false}:{packs:true,reason:why+' '+r,sure:true};}
+  const dl=c&&typeof c.downlink==='number'&&c.downlink>0?c.downlink:0;
+  if(dl){const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return e>PB_MEMORY_MAX_MS?{packs:false,reason:'very-slow '+r,sure:true}:{packs:true,reason:why+' '+r,sure:true};}
+  return {packs:true,reason:why,sure:true};}
+ if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
  const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
  if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
  const mt=i.meter;

@@ -108,7 +108,45 @@ ok('a connection that already says device: no island request at all (connSaysDev
  const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
  const f=c=>new Function('navigator',fnTxt+';return connSaysDevice();')({connection:c});
  assert.equal(f(undefined),null);assert.equal(f({downlink:1.45}),'downlink 1.45');assert.equal(f({downlink:7.7}),null);assert.equal(f({saveData:true,downlink:10}),'savedata');assert.equal(f({effectiveType:'3g',downlink:10}),'ect-3g');
- assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
+ assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(!!memoryWhyNow\(\)\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(!!memoryWhyNow\(\)\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
+});
+ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped false): pre-built only for a device that just failed on the device build',()=>{
+ assert.equal(P.PREBUILT_RESCUE_ON,false,'shipped off');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_RESCUE_ON=false;$/m);
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),F2={b:'B1',n:2,r:'died'};
+ assert.deepEqual(D({crashed:true}),{on:false,why:'dark'},'rescue off: dark = today, even with a crash mark');
+ assert.deepEqual(D({rescueOn:true}),{on:false,why:'dark'},'rescue on, no mark: dark');
+ assert.deepEqual(D({rescueOn:true,crashed:true}),{on:true,why:'rescue'},'rescue on + mark: packs wanted');
+ assert.deepEqual(D({rescueOn:true,crashed:true,fail:F2}),{on:false,why:'failed'},'+ fail record: device');
+ assert.deepEqual(D({rescueOn:true,crashed:true,died:true}),{on:false,why:'died'},'died in pre-built: device once');
+ assert.deepEqual(D({rescueOn:true,crashed:true,search:'?prebuilt=0'}),{on:false,why:'param'});
+ assert.deepEqual(D({rescueOn:true,crashed:true,env:'0'}),{on:false,why:'env'},'kill switch wins');
+ assert.deepEqual(D({rescueEnv:'1',crashed:true}),{on:true,why:'rescue'},'NEXT_PUBLIC_PREBUILT_RESCUE=1');assert.deepEqual(D({rescueOn:true,rescueEnv:'0',crashed:true}),{on:false,why:'dark'},'=0');
+ assert.deepEqual(D({rescueOn:true,crashed:true,classic:true}),{on:false,why:'classic'});
+ // the page reads a crash mark of THIS build only (crashBuildReset first) or this tab's load death
+ assert.match(src('lib/prebuiltPath.ts'),/if\(re==='1'\|\|\(re!=='0'&&PREBUILT_RESCUE_ON\)\)try\{crashBuildReset\(l\);crashed=crashLevel\(l\)>0\|\|window\.sessionStorage\.getItem\(DIED_KEY\)==='load';/);
+ assert.match(src('lib/prebuiltPath.ts'),/RESCUE_ENV=process\.env\.NEXT_PUBLIC_PREBUILT_RESCUE\?\?'';/);
+});
+ok('page (dark build, NEXT_PUBLIC_PREBUILT_RESCUE=1): a crash mark of THIS build = wanted (rescue); an older build\'s mark is cleared first',()=>{
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'1'};
+ let store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);let p=page('',{store,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'rescue'});p.done();
+ store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B0']]);p=page('',{store,env:E});assert.equal(p.M.prebuiltDecision().why,'dark','old build mark: cleared, dark');assert.equal(store.has('fi2-crash-v1'),false);p.done();
+ store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);p=page('',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});assert.equal(p.M.prebuiltDecision().why,'dark','rescue off: dark');p.done();
+});
+ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early skip and both choosers take it',()=>{
+ const S=load('lib/town/prebuiltSignals.ts'),W=o=>S.memoryWhy({family:'desktop',crash:0,died:false,search:'',...o});
+ assert.equal(W({}),null);assert.equal(W({family:'iphone_61'}),'ios');assert.equal(W({family:'ipad_large'}),'ios');assert.equal(W({family:'android_phone',deviceMemory:4}),'mem4');
+ assert.equal(W({family:'android_phone',deviceMemory:8}),null);assert.equal(W({crash:1}),'crash');assert.equal(W({died:true}),'died');
+ assert.equal(W({family:'iphone_61',search:'?prebuilt=1&pb_choose=speed'}),null,'&pb_choose=speed = the old speed-only rule');
+ const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
+ const f=(c,mem)=>new Function('navigator',fnTxt+';return connSaysDevice('+mem+');')({connection:c});
+ assert.equal(f({effectiveType:'3g',downlink:1},true),null,'memory: 3g asks the manifest');assert.equal(f({downlink:1.45},true),null);assert.equal(f({effectiveType:'2g'},true),'ect-2g');assert.equal(f({saveData:true},true),'savedata');
+ assert.equal(f({effectiveType:'3g'},false),'ect-3g','others unchanged');
+ const pi=src('lib/town/prebuiltIsland.ts'),pre=src('components/root/islandPreload.ts');
+ assert.match(pi,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\)\}\)/);
+ assert.match(pi,/beacon\(\('pb:choose device '\+\(c\.reason\.startsWith\('very-slow'\)\?'':'slow '\)\+c\.reason\)/);assert.match(pi,/notePackProgress\(progress\)/);
+ assert.match(pre,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\)\}\)/);
+ // the fill: bytes keep the water moving on the pre-built path only (null = the live fill)
+ assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
 ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{sha1\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
 console.log(`prebuilt-path: ${n} passed`);

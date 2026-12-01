@@ -232,6 +232,10 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  const src=ts.transpileModule(water.replace(/^'use client';/,'').replace(/export function waitForGame[\s\S]*?\n\}\n/,'').replace(/export function runWaterFill[\s\S]*$/,''),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const m={exports:{}};vm.runInNewContext(src,{module:m,exports:m.exports,Math,document:{},sessionStorage:{},require:id=>{if(id==='../root/islandPreload')return {islandWarmSettled:()=>Promise.resolve()};assert.equal(id,'../root/gameLoader');return {loadGame:()=>Promise.resolve(null)};}});const L=m.exports;
  assert(L.waitingLevel(200)<L.waitingLevel(1500)&&L.waitingLevel(60000)<=.9,'waiting: rises and stays below 90 %');
+ // release-2: on the pre-built path the pack bytes move the water past PACK_TIME_CAP (a 30 s download never sits still); never down
+ {let a=0;for(let t=0;t<20000;t+=16)a=L.nextLevel(a,t,.016,false,1100,0);assert(Math.abs(a-L.PACK_TIME_CAP)<.01,'no bytes: time alone stops at the cap');
+  let b=a;for(let t=20000;t<25000;t+=16)b=L.nextLevel(b,t,.016,false,1100,.5);assert(b>a+.1&&b<.9,'half the bytes: higher');
+  const c=L.nextLevel(.85,30000,.016,false,1100,0);assert(c>=.85,'never goes down');}
  let lv=0;for(let t=0;t<30000;t+=16)lv=L.nextLevel(lv,t,.016,false);assert(lv<.91,'not ready: never full');
  lv=0;for(let t=0;t<600;t+=16)lv=L.nextLevel(lv,t,.016,true);assert(lv<.9,'ready early: still eases, no jump');
  for(let t=600;t<3000;t+=16)lv=L.nextLevel(lv,t,.016,true);assert(lv>.995,'ready: fills to the top');

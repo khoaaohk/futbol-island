@@ -16,7 +16,7 @@
  * Heat: nothing runs before Play; while loading, one rAF loop moves the water (it ends when full) and one CSS wave loop runs
  * (removed with the button); the exit is one-shot WAAPI (transform/opacity); nothing is left running after the hand-off.
  */
-import {prebuiltWanted,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';
+import {prebuiltWanted,prebuiltPath,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';import {packProgress} from '@/lib/town/prebuiltSignals';
 import {loadGame} from '../root/gameLoader';
 import {islandWarmSettled} from '../root/islandPreload';
 export const TAN='#dfc587';
@@ -27,10 +27,15 @@ export const markTanReload=()=>{try{sessionStorage.setItem(HANDOFF_KEY,'tan');}c
 /** The water level over time before the game is ready: rises fast, then slows, and stays below `cap`. */
 export const waitingLevel=(ms:number,cap=.9)=>cap*(1-Math.exp(-ms/900));
 /** Next water level: eases toward the target; once ready it fills to the top (never faster than `minMs` in total). */
-export function nextLevel(level:number,ms:number,dt:number,ready:boolean,minMs=1100){
- const target=ready&&ms>=minMs?1:Math.min(ready?1:.9,waitingLevel(ms));
- return Math.min(1,level+(target-level)*Math.min(1,dt*5));
+export function nextLevel(level:number,ms:number,dt:number,ready:boolean,minMs=1100,pack:number|null=null){
+ // release-2: `pack` (0..1, the pre-built packs' bytes in, only while the pre-built path is wanted and not given up): time fills to
+ // PACK_TIME_CAP, the bytes the rest up to .9, so a 30 s pack download keeps the water moving; never goes down.
+ const wait=pack===null?waitingLevel(ms):Math.max(waitingLevel(ms,PACK_TIME_CAP),PACK_TIME_CAP+(.9-PACK_TIME_CAP)*pack);
+ const target=ready&&ms>=minMs?1:Math.min(ready?1:.9,wait);
+ const next=Math.min(1,level+(target-level)*Math.min(1,dt*5));
+ return pack===null?next:Math.max(level,next);
 }
+export const PACK_TIME_CAP=.6;
 
 /** Load the game's code (shared with RootSwitch, which renders it) and let the island warm-up finish (components/root/
  *  islandPreload.ts: Play starts it if Start had not already). Resolves when both are done, or after `timeoutMs` (RootSwitch then
@@ -45,11 +50,13 @@ export function waitForGame(timeoutMs=20000):Promise<void>{
 /** Rise the water in `fill` (translateY from 100 % to 0) until the game is ready. Resolves when full. */
 export function runWaterFill(fill:HTMLElement,{reduced=false,onLevel}:{reduced?:boolean;onLevel?:(l:number)=>void}={}):Promise<void>{
  let ready=false;void waitForGame().then(()=>{ready=true;});
+ let pbFill=false;try{pbFill=prebuiltWanted();}catch{pbFill=false;}
  return new Promise(resolve=>{
   let level=0,start=0,last=0,shown=-1;
   const paint=()=>{fill.style.transform=`translateY(${((1-level)*100).toFixed(2)}%)`;const pct=Math.round(level*10)*10;if(pct!==shown){shown=pct;onLevel?.(pct);}};
   const frame=(t:number)=>{if(!start)start=last=t;const dt=Math.min(.05,(t-last)/1000);last=t;
-   level=reduced&&ready?1:nextLevel(level,t-start,dt,ready);paint();
+   const pk=pbFill&&prebuiltPath()!=='device'?packProgress()??0:null;// release-2: null on the default (dark) path = the live fill
+   level=reduced&&ready?1:nextLevel(level,t-start,dt,ready,1100,pk);paint();
    if(level>=.999){level=1;paint();resolve();return;}
    requestAnimationFrame(frame);};
   requestAnimationFrame(frame);
