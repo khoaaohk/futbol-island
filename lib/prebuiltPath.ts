@@ -1,11 +1,14 @@
 /**
  * Pre-built island: is it WANTED on this page, and which PATH did the island actually take? (release-2, Dec 1 2026)
  *
- * The pre-built island (lib/town/prebuiltIsland.ts) is the DEFAULT. One resolver decides "wanted" for every caller (loader, Town,
- * world image mode, title prefetch, memory-switch defaults, gl diagnostics, the return-warm wait). Wanted unless:
+ * One resolver decides "wanted" for every caller (loader, Town, world image mode, title prefetch, memory-switch defaults, gl diagnostics,
+ * the return-warm wait). ROLLOUT (coordinator, Dec 1): the first push ships it DARK: PREBUILT_DEFAULT_ON=false, so only `?prebuilt=1`
+ * (or a build with NEXT_PUBLIC_PREBUILT_DEFAULT=1) takes it and every other page is the live path. The flip is the one constant below
+ * (`PREBUILT_DEFAULT_ON=true`; tests/prebuilt-path.cjs checks both states). With the default ON, it is wanted unless:
  *   - the look is classic (only the comic look is baked),
  *   - `?prebuilt=0`,
- *   - the build was made with NEXT_PUBLIC_PREBUILT_DEFAULT=0 (kill switch: a Vercel env change + redeploy, no code change),
+ *   - the build was made with NEXT_PUBLIC_PREBUILT_DEFAULT=0 (kill switch: a Vercel env change + redeploy, no code change; `=1` turns
+ *     the default on without the code flip),
  *   - this browser recorded PB_FAIL_LIMIT pre-built failures in THIS build (`fi2-pb-fail-v1`; a new build id gets a fresh try),
  *   - the last pre-built load on this browser died before it was stable (`fi2-pb-loading-v1` left over): the device build ONCE.
  * `?prebuilt=1` forces it on (comic only), past the kill switch and the failure record. A missing manifest / current.json is the
@@ -23,8 +26,10 @@ export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment. */
 export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow'];
 export type PbFailRecord={b:string;n:number;r:string};
-export type PbWhy='forced'|'param'|'env'|'classic'|'failed'|'died'|'default';
-export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean};
+export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default';
+/** THE ROLLOUT SWITCH: false = dark (only ?prebuilt=1 / NEXT_PUBLIC_PREBUILT_DEFAULT=1); true = the pre-built island for everyone. */
+export const PREBUILT_DEFAULT_ON=false;
+export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean};
 export type PbDecision={on:boolean;why:PbWhy};
 
 /** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
@@ -33,7 +38,9 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
  let v:string|null=null;try{v=new URLSearchParams(i.search).get('prebuilt');}catch{v=null;}
  if(v==='1')return {on:true,why:'forced'};
  if(v==='0')return {on:false,why:'param'};
- if((i.env??'').trim()==='0')return {on:false,why:'env'};
+ const env=(i.env??'').trim();
+ if(env==='0')return {on:false,why:'env'};
+ if(env!=='1'&&!(i.defaultOn??PREBUILT_DEFAULT_ON))return {on:false,why:'dark'};// dark: off unless forced
  if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
  if(i.died)return {on:false,why:'died'};
  return {on:true,why:'default'};

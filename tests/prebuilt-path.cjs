@@ -8,9 +8,16 @@ function load(f,env={}){const m={exports:{}};const code=ts.transpileModule(src(f
  const saved={...process.env};Object.assign(process.env,env);try{new Function('exports','module','require','process',code)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts',env):req(id),process);}finally{for(const k of Object.keys(env))if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}return m.exports;}
 let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
 const P=load('lib/prebuiltPath.ts');
-const R=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',fail:null,died:false,...o});
+const R=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',fail:null,died:false,defaultOn:true,...o});
 
-ok('resolver: default ON; ?prebuilt=0 / env 0 / classic / 2 failures this build / died = off; ?prebuilt=1 forces (not classic)',()=>{
+ok('ROLLOUT: shipped DARK (PREBUILT_DEFAULT_ON=false): off unless ?prebuilt=1 or NEXT_PUBLIC_PREBUILT_DEFAULT=1; the flip is that one constant',()=>{
+ assert.equal(P.PREBUILT_DEFAULT_ON,false,'first push: dark');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_DEFAULT_ON=false;$/m);
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o});
+ assert.deepEqual(D({}),{on:false,why:'dark'});assert.deepEqual(D({search:'?prebuilt=1'}),{on:true,why:'forced'});assert.deepEqual(D({env:'1'}),{on:true,why:'default'});
+ assert.deepEqual(D({search:'?prebuilt=0',env:'1'}),{on:false,why:'param'});assert.deepEqual(D({classic:true,search:'?prebuilt=1'}),{on:false,why:'classic'});
+ assert.deepEqual(D({defaultOn:true}),{on:true,why:'default'},'after the flip');
+});
+ok('resolver (default ON state): default ON; ?prebuilt=0 / env 0 / classic / 2 failures this build / died = off; ?prebuilt=1 forces (not classic)',()=>{
  assert.deepEqual(R({}),{on:true,why:'default'});
  assert.deepEqual(R({search:'?look=comic&x=1'}),{on:true,why:'default'});
  assert.deepEqual(R({search:'?prebuilt=0'}),{on:false,why:'param'});
@@ -34,7 +41,7 @@ ok('failure record: per build, capped, reasons; ignored reasons are not counted'
 function page(search,{env={},store=new Map(),look='comic'}={}){
  const ls={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
  const g=globalThis.window;globalThis.window={location:{search,hostname:'localhost'},localStorage:ls};
- const M=load('lib/prebuiltPath.ts',{NEXT_PUBLIC_BUILD_ID:'B1',NEXT_PUBLIC_LOOK_DEFAULT:look,...env});
+ const M=load('lib/prebuiltPath.ts',{NEXT_PUBLIC_BUILD_ID:'B1',NEXT_PUBLIC_LOOK_DEFAULT:look,NEXT_PUBLIC_PREBUILT_DEFAULT:'1',...env});
  return {M,store,done:()=>{globalThis.window=g;}};}
 ok('page: two recorded failures in this build = device build until the build id changes; ignored reasons do not count',()=>{
  const store=new Map();
@@ -53,6 +60,10 @@ ok('page: a death while loading pre-built = the device build ONCE (and one failu
  p=page('',{store});assert.equal(p.M.prebuiltWanted(),true);p.M.setPrebuiltPath('packs');p.M.setPrebuiltPath('device');assert.equal(store.has('fi2-pb-loading-v1'),false,'fallback clears the mark');p.done();
  p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'device death: no change');p.done();
  store.set('fi2-pb-loading-v1','B0');p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'a mark from another build: fresh try');p.done();
+});
+ok('page (dark build): no env, no param = device path from the start, no mark, no record; ?prebuilt=1 = wanted',()=>{
+ const store=new Map();let p=page('',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'dark');assert.equal(p.M.prebuiltPath(),'device');assert.equal(store.size,0);p.done();
+ p=page('?prebuilt=1',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});assert.equal(p.M.prebuiltWanted(),true);assert.equal(p.M.prebuiltPath(),'undecided');p.done();
 });
 ok('page: classic look, ?prebuilt=0 and the kill switch = device path from the start',()=>{
  for(const [q,env,look] of [['?look=classic',{},'comic'],['',{},''],['?prebuilt=0',{},'comic'],['',{NEXT_PUBLIC_PREBUILT_DEFAULT:'0'},'comic']]){
