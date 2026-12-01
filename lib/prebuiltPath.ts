@@ -20,16 +20,20 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY} from './playSession';
+import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY} from './playSession';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment. */
 export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow'];
 export type PbFailRecord={b:string;n:number;r:string};
-export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default';
+export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue';
 /** THE ROLLOUT SWITCH: false = dark (only ?prebuilt=1 / NEXT_PUBLIC_PREBUILT_DEFAULT=1); true = the pre-built island for everyone. */
 export const PREBUILT_DEFAULT_ON=false;
-export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean};
+/** RESCUE (release-2, Dec 1): while the default is still off, true = pre-built wanted ONLY for a device that just failed on the device
+ *  build (a crash mark, lib/playSession.ts crashLevel, or this tab's died-while-loading mark); not past ?prebuilt=0, the kill switch
+ *  env or a pre-built failure record. Build env NEXT_PUBLIC_PREBUILT_RESCUE=1|0 overrides it. */
+export const PREBUILT_RESCUE_ON=false;
+export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean};
 export type PbDecision={on:boolean;why:PbWhy};
 
 /** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
@@ -40,7 +44,13 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
  if(v==='0')return {on:false,why:'param'};
  const env=(i.env??'').trim();
  if(env==='0')return {on:false,why:'env'};
- if(env!=='1'&&!(i.defaultOn??PREBUILT_DEFAULT_ON))return {on:false,why:'dark'};// dark: off unless forced
+ if(env!=='1'&&!(i.defaultOn??PREBUILT_DEFAULT_ON)){// dark: off unless forced, or the rescue for a device that just failed
+  const re=(i.rescueEnv??'').trim(),rescue=re==='1'||(re!=='0'&&(i.rescueOn??PREBUILT_RESCUE_ON));
+  if(!rescue||!i.crashed)return {on:false,why:'dark'};
+  if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
+  if(i.died)return {on:false,why:'died'};
+  return {on:true,why:'rescue'};
+ }
  if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
  if(i.died)return {on:false,why:'died'};
  return {on:true,why:'default'};
@@ -57,6 +67,7 @@ export function parseFailRecord(raw:string|null|undefined):PbFailRecord|null{
 // NEXT_PUBLIC_* are inlined at build time (literal process.env.X reads only).
 let ENV='';try{ENV=process.env.NEXT_PUBLIC_PREBUILT_DEFAULT??'';}catch{ENV='';}
 let BUILD='';try{BUILD=process.env.NEXT_PUBLIC_BUILD_ID??'';}catch{BUILD='';}
+let RESCUE_ENV='';try{RESCUE_ENV=process.env.NEXT_PUBLIC_PREBUILT_RESCUE??'';}catch{RESCUE_ENV='';}
 let LOOK_COMIC=false;try{LOOK_COMIC=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{LOOK_COMIC=false;}
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
@@ -74,7 +85,9 @@ export function prebuiltDecision():PbDecision{
  try{const d=l?.getItem(PB_LOADING_KEY);if(d!==null&&d!==undefined){l?.removeItem(PB_LOADING_KEY);died=d===BUILD;}}catch{died=false;}
  // a death in pre-built mode also counts as a failure of this build (two = the device build until the next release)
  if(died){fail=bumpFailRecord(fail,BUILD,'died');try{l?.setItem(PB_FAIL_KEY,JSON.stringify(fail));}catch{}}
- decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died});
+ // rescue input: a crash mark of THIS build (a new build clears older marks first, as the title does) or this tab's load death
+ let crashed=false;const re=RESCUE_ENV.trim();if(re==='1'||(re!=='0'&&PREBUILT_RESCUE_ON))try{crashBuildReset(l);crashed=crashLevel(l)>0||window.sessionStorage.getItem(DIED_KEY)==='load';}catch{crashed=false;}/* rescue off: no storage touched (live) */
+ decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed});
  if(!decided.on)path='device';
  return decided;
 }
