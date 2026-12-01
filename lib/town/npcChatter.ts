@@ -37,8 +37,9 @@ export function poolFor(book:NpcThoughtBook,actor:ChatterActor,kind:'near'|'idle
 export function createNpcChatter(book:NpcThoughtBook,seed=1){
  const rng=seededRng(seed),slots:ChatterSlot[]=Array.from({length:CHATTER.MAX},()=>({on:false,kind:'near' as ChatterKind,speaker:null,a:null,b:null,lines:null,line:0,left:0,buf:['','']}));
  const cool=new Map<string,number>(),last=new WeakMap<readonly string[],number>();
- // banter index a -> b -> list (built once; lookups never allocate)
- const banterIx=new Map<string,Map<string,NpcBanter[]>>();for(const bt of book.banter){if(bt.lines.length<2)continue;let m=banterIx.get(bt.a);if(!m)banterIx.set(bt.a,m=new Map());let l=m.get(bt.b);if(!l)m.set(bt.b,l=[]);l.push(bt);}
+ // banter index a -> b -> list (built once, and again if the book's banter grows: the island's book fills after the first frame,
+ // lib/town/npcThoughtsLazy.ts; lookups never allocate)
+ const banterIx=new Map<string,Map<string,NpcBanter[]>>();let banterSeen=0;const indexBanter=()=>{banterSeen=book.banter.length;banterIx.clear();for(const bt of book.banter){if(bt.lines.length<2)continue;let m=banterIx.get(bt.a);if(!m)banterIx.set(bt.a,m=new Map());let l=m.get(bt.b);if(!l)m.set(bt.b,l=[]);l.push(bt);}};indexBanter();
  let clock=0,scanT=0,slowT=0,globalAt=-1e9,out:ChatterOut;
  const emit=(op:'show'|'hide',slot:number,speaker:ChatterActor|null,text:string,seconds:number)=>{if(out.n>=out.cmds.length)return;const c=out.cmds[out.n++];c.op=op;c.slot=slot;c.speaker=speaker;c.text=text;c.seconds=seconds;};
  const pick=(pool:readonly string[])=>{let i=Math.floor(rng()*pool.length);const prev=last.get(pool);if(pool.length>1&&i===prev)i=(i+1)%pool.length;last.set(pool,i);return pool[i];};
@@ -74,7 +75,7 @@ export function createNpcChatter(book:NpcThoughtBook,seed=1){
   // 2) banter: a social pair (both in range, on screen, ready)
   for(const a of actors){const r=a.routine;if(r.mode!=='social'||!r.partner||r.partner<a.id||dist2(a,p)>R2||!ready(a))continue;
    const b=findById(actors,r.partner);if(!b||b.routine.mode!=='social'||b.routine.partner!==a.id||dist2(b,p)>R2||!ready(b)||!onScreen(a)||!onScreen(b))continue;
-   const ab=banterIx.get(a.id)?.get(b.id),ba=banterIx.get(b.id)?.get(a.id),n=(ab?.length??0)+(ba?.length??0);
+   if(book.banter.length!==banterSeen)indexBanter();const ab=banterIx.get(a.id)?.get(b.id),ba=banterIx.get(b.id)?.get(a.id),n=(ab?.length??0)+(ba?.length??0);
    const s=slots[slot];let first:ChatterActor,second:ChatterActor,lines:readonly string[];
    if(n){const k=Math.floor(rng()*n),bt=ab&&k<ab.length?ab[k]:ba![k-(ab?.length??0)];const fwd=bt.a===a.id;first=fwd?a:b;second=fwd?b:a;lines=bt.lines;}
    else{const pa=poolFor(book,a,'idle'),pb=poolFor(book,b,'idle');if(!pa||!pb)continue;s.buf[0]=pick(pa);s.buf[1]=pick(pb);first=a;second=b;lines=s.buf;}/* no authored pair: each says an idle line (slot-owned buffer, never reallocated) */

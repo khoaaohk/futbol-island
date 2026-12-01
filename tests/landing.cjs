@@ -131,39 +131,18 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  assert.match(scene,/const onDown=\(e:PointerEvent\)=>\{[^\n]*armTilt\(\);\};/,'Android: after the first touch');
  assert.doesNotMatch(scene,/className=\{styles\.tilt\}/,'no Tilt button on the title screen (user)');
  assert.match(scene,/const calm=\(\)=>\{el\.dataset\.calm='';stopTilt\(\);\};/,'calm drops the tilt listener');
- // Trick cast: stills until the sprite strips land; no timed src swapping (it was not smooth).
- const art=read(`${DIR}/TitleArt.tsx`);assert.match(art,/import CAST_SIZES from '@\/public\/splash\/cast\.json';/,'sizes from cast.json, not hardcoded');
- assert.match(art,/const SLOTS=\[\{id:'trick-boy',cls:'boy'\},\{id:'trick-girl',cls:'girl'\}\] as const;/);
- assert.match(art,/pct:SIZES\[c\.id\]\.width\/513\*24/,'one px-per-metre scale');
- // Oct 24 2026: wide-and-short screens move the cast beside the button stack (boy left, girl right, one ground line); desktops keep the centred cast.
- {const side=css.match(/@media\(min-width:700px\) and \(max-width:899px\) and \(min-aspect-ratio:1\/1\) and \(max-height:820px\),\(min-width:900px\) and \(min-aspect-ratio:1\/1\) and \(max-height:780px\)\{([^@]*?)\n\}/);
-  assert(side,'side-cast rule: wide (≥ 1:1) AND too short for the cast above the stack only');
-  assert.match(side[1],/\.castBox\{top:auto;bottom:calc\(env\(safe-area-inset-bottom,0px\) \+ 56px\)\}/,'side cast: feet on the stack\'s bottom line, from the viewport (no jump Loading → Play)');
-  assert.match(side[1],/\.boy\{left:auto;right:calc\(50% \+ 190px \+ var\(--side-gap\)\);bottom:0\}/,'boy left of the 380px card column');
-  assert.match(side[1],/\.girl\{right:auto;left:calc\(50% \+ 190px \+ var\(--side-gap\)\);bottom:0\}/,'girl right of it');
-  assert(!/max-height:8[3-9]\d|max-height:9\d\d/.test(side[0]),'1280×800 / 1440×900 desktops stay centred');}
- // Sprite strips: CSS steps() only, paused when calm / hidden, the still under reduced motion.
- // Grid sheets (Oct 9 2026, trick medleys): the picture steps down the rows over the whole loop, the img steps across the columns once per
- // row, so each frame is one whole cell; a one-row strip is rows 1. Every sheet stays ≤ 16384 px and its cells tile it exactly.
- assert.match(css,/\.spriteBox\[data-ready\] \.sprite\{animation:spriteRows var\(--dur\) steps\(var\(--rows\)\) infinite\}/,'the sheet plays once decoded');
- assert.match(css,/\.spriteBox\[data-ready\] \.sprite img\{animation:spriteRun calc\(var\(--dur\) \/ var\(--rows\)\) steps\(var\(--cols\)\) infinite\}/);
- assert.match(css,/@keyframes spriteRows\{from\{transform:translateY\(0\)\}to\{transform:translateY\(-100%\)\}\}/);assert.match(css,/@keyframes spriteRun\{from\{transform:translateX\(0\)\}to\{transform:translateX\(-100%\)\}\}/);
- assert.match(art,/width:`\$\{c\.strip\.cols\*100\}%`,height:`\$\{c\.strip\.rows\*100\}%`/,'the picture is cols × rows cells');
- assert.match(art,/cols:s\.cols\?\?s\.frames,rows:s\.rows\?\?1/,'a strip without cols/rows is one row');
- {const casts=JSON.parse(read('public/splash/cast.json'));
-  for(const id of ['trick-boy','trick-girl']){const st=casts[id].strip;if(!st)continue;const cols=st.cols??st.frames,rows=st.rows??1;
-   assert.equal(cols*rows,st.frames,`${id}: cols × rows = frames`);assert(st.fps>=11&&st.fps<=16,`${id}: real-time fps`);
-   assert(Math.abs(st.cell[0]/st.cell[1]-casts[id].width/casts[id].height)<.01&&Math.abs(st.smCell[0]/st.smCell[1]-casts[id].width/casts[id].height)<.01,`${id}: cells keep the still's aspect`);
-   for(const [f,[cw,ch]] of [[`${id}-strip.avif`,st.cell],[`${id}-strip-sm.avif`,st.smCell]]){const b=fs.readFileSync(path.join(ROOT,'public/splash',f)),i=b.indexOf('ispe');
-    assert.deepEqual([b.readUInt32BE(i+8),b.readUInt32BE(i+12)],[cw*cols,ch*rows],`${f}: the grid is exactly cols × rows cells`);assert(Math.max(cw*cols,ch*rows)<=16384,`${f} ≤ 16384 px`);}}}
- assert.match(scene,/img\.decode\(\)\.then\(\(\)=>\{box\.dataset\.ready='';\}/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.spriteBox\{display:none\}\}/);
- assert.match(css,/:is\(\.palm,\.palmB,\.flag,\.glint,\.castLife,\.ballA,\.ballB,\.sun,\.sprite,\.sprite img\)\{animation-play-state:paused\}/);
+ // Nov 30 2026 (owner: "remove the kids"): the title shows no characters; no trick cast, no sprite sheets, nothing preloaded for them.
+ const art=read(`${DIR}/TitleArt.tsx`);
+ assert(!/trick-(boy|girl)|cast\.json|\/splash\//.test(art),'TitleArt: no trick kids, no splash images');
+ assert(!/trick-|spriteBox|castMember|\.boy\{|\.girl\{/.test(css),'Title CSS: no cast rules');
+ assert(!/data-sprite|img\.decode/.test(scene),'TitleScene: no sprite-strip decoding');
+ assert(!JSON.parse(read('public/splash/cast.json'))['trick-boy'],'trick sprites are not shipped');
  // Ambient transforms run on <svg>/HTML boxes (compositor), not on elements inside an SVG (main-thread repaint every frame).
  assert(!/<(g|path)[^>]*className=\{[^}]*(palm|flag|glint)/.test(art),'no ambient class on SVG children');
  assert(!/srcset=|setTimeout\(\(\)=>frameStep/.test(scene),'no timed frame swaps');
- assert(!/hero-kick|'keeper'|hero-cheer/.test(art),'the title screen shows the trick cast only');
+ assert(!/hero-kick|'keeper'|hero-cheer/.test(art),'the title screen shows no splash cast');
  // Ambient loops pause when calm or hidden; reduced motion is static; will-change only while moving.
- assert.match(css,/\.screen:is\(\[data-calm\],\[data-hidden\]\) :is\(\.palm,\.palmB,\.flag,\.glint,\.castLife,\.ballA,\.ballB,\.sun,\.sprite,\.sprite img\)\{animation-play-state:paused\}/);
+ assert.match(css,/\.screen:is\(\[data-calm\],\[data-hidden\]\) :is\(\.palm,\.palmB,\.flag,\.glint,\.ballA,\.ballB,\.sun\)\{animation-play-state:paused\}/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.page \*,\.page \*::before,\.page \*::after\{animation:none!important;transition:none!important\}\}/);
  assert.match(css,/\.screen\[data-moving\] \.layer\{will-change:transform\}/);assert(!/will-change/.test(strip(css).replace('.screen[data-moving] .layer{will-change:transform}','')),'no permanent will-change');
  for(const m of css.matchAll(/@keyframes \w+\{([\s\S]*?)\}\}/g))assert(!/(?:^|[{;])\s*(width|height|top|left|right|bottom|margin|padding)\s*:/.test(m[1]),`keyframes animate transform/opacity only: ${m[0].slice(0,40)}`);

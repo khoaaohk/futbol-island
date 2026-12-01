@@ -1,0 +1,38 @@
+// First-visit bundle budget (Dec 1 2026, first-visit diet; _recovery-nov20/FIRST-VISIT-BYTES-DEC1.md). Reads a PRODUCTION build's
+// manifests and fails if what a first visit to /play needs grows more than 5 % above the numbers measured after the diet:
+//  - JS before the first frame: the root main files, the /layout + /play/layout + /play/page client chunks and the Game chunk set
+//    (components/root/gameLoader.ts -> ./Game), gzip as `next start` sends it (raw bytes too);
+//  - title-blocking CSS: the stylesheets of /layout, /play/layout and /play/page (the game's own CSS loads with the Game chunk).
+// usage: node tests/bundle-budget.cjs [distDir]   (or BUNDLE_DIST=.next-x). With no production build present it says so and passes
+// (the pooled unit runner has no build); BUNDLE_BUDGET_REQUIRED=1 makes a missing build a failure (release checks).
+const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict');
+const ROOT=path.join(__dirname,'..');
+// Budgets: the diet-1 build (Dec 1 2026) + 5 %. Raise them only on purpose, with a note in docs/performance-guide.md.
+const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 build .next-diet (before the diet, 305ad513: 2565 KB gzip / 7384 KB raw JS, 85 KB title CSS)
+const BUDGET={jsGzip:Math.round(MEASURED.jsGzip*1.05),jsRaw:Math.round(MEASURED.jsRaw*1.05),cssGzip:Math.round(MEASURED.cssGzip*1.05)};
+const GAME_KEY='components/root/gameLoader.ts -> ./Game';
+
+const pick=()=>{const want=process.argv[2]||process.env.BUNDLE_DIST;if(want)return path.resolve(ROOT,want);
+ const c=['.next',...fs.readdirSync(ROOT).filter(d=>d.startsWith('.next-')&&d!=='.next-dev')].map(d=>path.join(ROOT,d)).filter(d=>fs.existsSync(path.join(d,'app-build-manifest.json'))&&fs.existsSync(path.join(d,'BUILD_ID')));
+ c.sort((a,b)=>fs.statSync(path.join(b,'BUILD_ID')).mtimeMs-fs.statSync(path.join(a,'BUILD_ID')).mtimeMs);return c[0];};
+const dist=pick();
+if(!dist||!fs.existsSync(path.join(dist,'app-build-manifest.json'))){
+ if(process.env.BUNDLE_BUDGET_REQUIRED==='1')assert.fail('bundle-budget: no production build found (run next build first)');
+ console.log('bundle-budget: no production build here, skipped');process.exit(0);
+}
+const read=f=>JSON.parse(fs.readFileSync(path.join(dist,f),'utf8'));
+const app=read('app-build-manifest.json').pages,build=read('build-manifest.json'),loadable=read('react-loadable-manifest.json');
+assert(app['/play/page'],'the build has /play');assert(loadable[GAME_KEY],'the build has the Game chunk ('+GAME_KEY+')');
+const js=new Set(),css=new Set();
+for(const f of build.rootMainFiles||[])js.add(f);
+for(const k of ['/layout','/play/layout','/play/page'])for(const f of app[k]||[])(f.endsWith('.css')?css:js).add(f);
+for(const f of loadable[GAME_KEY].files)if(f.endsWith('.js'))js.add(f);
+const size=set=>{let raw=0,gz=0;for(const f of set){const b=fs.readFileSync(path.join(dist,f));raw+=b.length;gz+=zlib.gzipSync(b).length;}return {raw,gz};};
+const J=size([...js].filter(f=>f.endsWith('.js'))),C=size(css);
+const kb=n=>(n/1024).toFixed(0)+' KB';
+console.log(`bundle-budget (${path.basename(dist)}): JS before first frame ${js.size} files ${kb(J.gz)} gzip / ${kb(J.raw)} raw; title CSS ${css.size} files ${kb(C.gz)} gzip`);
+if(process.env.BUNDLE_BUDGET_PRINT==='1')process.exit(0);
+assert(J.gz<=BUDGET.jsGzip,`JS before the first frame grew: ${kb(J.gz)} gzip > budget ${kb(BUDGET.jsGzip)} (diet-1 ${kb(MEASURED.jsGzip)} + 5 %)`);
+assert(J.raw<=BUDGET.jsRaw,`JS before the first frame grew: ${kb(J.raw)} raw > budget ${kb(BUDGET.jsRaw)}`);
+assert(C.gz<=BUDGET.cssGzip,`title-blocking CSS grew: ${kb(C.gz)} gzip > budget ${kb(BUDGET.cssGzip)}`);
+console.log('bundle-budget ok');

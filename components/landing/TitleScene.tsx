@@ -20,9 +20,6 @@ export default function TitleScene({children,className}:{children:ReactNode;clas
  useEffect(()=>{
   const el=root.current;if(!el)return;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.dataset.calm='';return;}
-  // Trick-cast sprite strips: each starts once its strip image has decoded (the still shows until then).
-  for(const box of el.querySelectorAll<HTMLElement>('[data-sprite]')){const img=box.querySelector('img');
-   if(img)img.decode().then(()=>{box.dataset.ready='';},()=>{});}
   const layers=[...el.querySelectorAll<HTMLElement>('[data-depth]')].map(node=>({node,d:Number(node.dataset.depth)||0}));
   const ax:Axis={x:0,v:0},ay:Axis={x:0,v:0};
   const target={x:0,y:0},base={x:0,y:0};let scrollY=0;
