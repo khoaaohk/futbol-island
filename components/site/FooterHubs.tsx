@@ -18,7 +18,7 @@ export default function FooterHubs({es=false}:{es?:boolean}){
       from any English page and its pages two. Only sections with a Spanish version (hasEs). */}
   {!es&&<div className={`${styles.footGroup} ${styles.footEs}`} lang="es">
    <p className={styles.footHead}>En español</p>
-   <ul><li><a href="/es/library" hrefLang="es">Biblioteca</a></li>{FOOTER_GROUPS.flatMap(g=>g.links).filter(([href])=>hasEs(href)).map(([href])=>
+   <ul><li><a href="/es/library" hrefLang="es">Educación</a></li>{FOOTER_GROUPS.flatMap(g=>g.links).filter(([href])=>hasEs(href)).map(([href])=>
     <li key={href}><a href={toEs(href)} hrefLang="es">{FOOTER_ES[href]}</a></li>)}</ul>
   </div>}
  </nav>;
