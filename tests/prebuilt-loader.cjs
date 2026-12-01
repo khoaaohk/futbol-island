@@ -16,7 +16,7 @@ function server(dir,{fail=()=>false,mangle=null}={}){const s={calls:[],inflight:
  s.fetch=async(url,init={})=>{s.calls.push(url);s.inflight++;s.peakInflight=Math.max(s.peakInflight,s.inflight);
   try{await new Promise(r=>setTimeout(r,2));if(init.signal&&init.signal.aborted)throw new DOMException('aborted','AbortError');
    const n=s.calls.filter(u=>u===url).length;if(fail(url,n))throw new TypeError('network down');
-   const file=path.join(dir,path.basename(url));if(!fs.existsSync(file))return new Response('nope',{status:404});
+   const file=url.startsWith('/island/p/')?path.join(base,'public/island/p',path.basename(url))/* packs-stable v3: shared content-addressed files */:path.join(dir,path.basename(url));if(!fs.existsSync(file))return new Response('nope',{status:404});
    let b=fs.readFileSync(file);if(mangle)b=mangle(url,b,n);return new Response(b);}finally{s.inflight--;}};
  return s;}
 function cacheStub(){const stores=new Map();return {stores,open:async n=>{if(!stores.has(n))stores.set(n,new Map());const m=stores.get(n);

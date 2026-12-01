@@ -61,10 +61,11 @@ const L=loadA('lib/town/islandPacks.ts');
 const os=require('node:os'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'flipfix-'));
 try{
  // the real bake's packs (65, ~9.7 MB), served through a fake fetch
- assert.ok(haveBake,'run node scripts/bake-island-build.cjs first');const BASE='/island/x/packs/';
+ assert.ok(haveBake,'run node scripts/bake-island-build.cjs first');
+ const fileOf=(dir,u)=>u.startsWith('/island/p/')?path.join(base,'public/island/p',path.basename(u))/* flip-2: v3 packs live in the shared /island/p/ */:path.join(dir,path.basename(u));const BASE='/island/x/packs/';
  const cur=JSON.parse(fs.readFileSync(path.join(base,'public/island/current.json'),'utf8')),pdir0=path.join(base,'public/island',cur.comic,'packs');
- const m=await L.loadManifest(BASE,{fetchImpl:async u=>new Response(fs.readFileSync(path.join(pdir0,path.basename(u))))});
- const pdir=pdir0,real=async(u,i)=>{await new Promise(r=>setTimeout(r,2));if(i&&i.signal&&i.signal.aborted)throw new DOMException('aborted','AbortError');return new Response(fs.readFileSync(path.join(pdir,path.basename(u))));};
+ const m=await L.loadManifest(BASE,{fetchImpl:async u=>new Response(fs.readFileSync(fileOf(pdir0,u)))});
+ const pdir=pdir0,real=async(u,i)=>{await new Promise(r=>setTimeout(r,2));if(i&&i.signal&&i.signal.aborted)throw new DOMException('aborted','AbortError');return new Response(fs.readFileSync(fileOf(pdir,u)));};
  const hang=(u,i)=>new Promise((_,rej)=>i.signal.addEventListener('abort',()=>rej(new DOMException('aborted','AbortError')),{once:true}));
  const acs=[];const open=f=>order=>{const ac=new AbortController();acs.push(ac);return L.streamPacks(m,{order,fetchImpl:f,caches:null,retries:2,backoffMs:50,stallMs:400,maxAlive:3,concurrency:2,signal:ac.signal});};
  const W8={attempts:3,delayMs:50,noProgressMs:1500,stallMs:900,fastErrors:4};
@@ -155,7 +156,7 @@ await ok('B2: warm build waiting for a hung manifest, then runSteps (one go) -> 
  assert.equal(r.status,0,'child: '+(r.error?r.error.message:'')+(r.stderr||'').slice(-600));process.stdout.write('   '+r.stdout.trim().split('\n').pop()+'\n');
 });
 await ok('early bail: image-mode build whose packs are all refused throws PrebuiltFallback at the next slice (not at chunk-merge)',async()=>{
- const {load}=await sandbox('?look=comic&prebuilt=1&pb_choose=0',{fetch:diskFetch(u=>/\/packs\/p\d+-/.test(u)?'error':null)});
+ const {load}=await sandbox('?look=comic&prebuilt=1&pb_choose=0',{fetch:diskFetch(u=>/\/packs\/p\d+-|\/island\/p\/[0-9a-f]{16}\.bin/.test(u)?'error':null)/* flip-2: v2 and v3 pack paths */});
  const lb=load('lib/loadBeacon.ts'),seen=[],ob=lb.beacon;lb.beacon=(x,...r)=>{seen.push(x);return ob(x,...r);};
  const w=load('lib/town/world.ts'),pb=load('lib/town/prebuiltIsland.ts');const scene=new T.Scene(),gen=w.buildTownSteps(scene);let steps=0,err=null;const t=Date.now();
  try{for(;;){const r=gen.next();steps++;if(r.done)break;if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setTimeout(res,700));/* the watchdogs do not count a blocked main thread (a gap over 2 s): Node slices are long, so the idle gaps carry the time */}}catch(e){err=e;}
