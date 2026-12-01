@@ -101,6 +101,12 @@ ok('wiring: Town binds before baseRender, runs the gate before frame 0, counts i
  for(const f of ['lib/graphics/vendingMachines.ts','lib/town/trainRunning.ts','lib/graphics/shopBallSkin.ts','lib/graphics/backNameTexture.ts','lib/graphics/shirtNumbers.ts','lib/graphics/comicFx.ts','lib/graphics/remoteAvatars.ts','lib/graphics/emoteBubbles.ts','lib/graphics/friendBump.ts','lib/graphics/beanCostumes.ts'])
   assert.match(fs.readFileSync(path.join(ROOT,f),'utf8'),/userData\.keepCanvas ?= ?true/,f+' opts out');
  assert.match(fs.readFileSync(path.join(ROOT,'lib/graphics/fishingBackdrop.ts'),'utf8'),/canvasThumbnail\(texture\)\?\?texture\.image/);});
+ok('partial-redraw opt-outs (Dec 1 scan, audit/CANVAS-REDRAW-SCAN-DEC1.md): the cafe sign atlas, the vending close-up face, the train boards',()=>{
+ const line=(f,re)=>{const l=fs.readFileSync(path.join(ROOT,f),'utf8').split('\n').find(x=>re.test(x));assert.ok(l,f+': creation line found');return l;};
+ for(const [f,re] of [['lib/town/seasideCafeWorld.ts',/new T\.CanvasTexture\(canvas\)/],['lib/graphics/vendingMachines.ts',/texture\.name='vending-closeup'/],['lib/graphics/vendingMachines.ts',/map\.name='vending-atlas'|map=new T\.CanvasTexture\(canvas\)/],['lib/town/trainRunning.ts',/new T\.CanvasTexture\(cv\)/]]){
+  const l=line(f,re);assert.match(l.slice(l.search(/new T\.CanvasTexture\(/)),/^new T\.CanvasTexture\(\w+\);(\w+\.[\w.]+=[^;]+;){0,3}\w+\.userData\.keepCanvas=true;/,f+': keepCanvas right on the creation');}
+ // and keepCanvas really keeps: a café-like atlas redrawn in part after the upload keeps its first picture
+ const a=tex(512,512);a.t.userData.keepCanvas=true;island.initTexture(a.t);assert.equal(a.c._w,512,'not released');assert.ok(!C.isCanvasReleased(a.c));});
 ok('hidden-only textures: never uploaded; a blank one is released losslessly and comes back blank when three asks for it',()=>{
  // getImageData stand-in: a canvas reads blank until something is drawn on it
  Ctx.prototype.getImageData=function(x,y,w,h){this.ops.push(['getImageData']);const d=new Uint8ClampedArray(w*h*4);if(this.ops.some(o=>o[0]==='fillRect'||o[0]==='fillText'))d[3]=255;return {data:d};};
