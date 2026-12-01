@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
+import {prebuiltWanted,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
@@ -30,9 +31,11 @@ let manifest:IslandManifest|null=null,meta:ChunkMetaV1[]=[],data:WorldDataV1|nul
 let renderer:T.WebGLRenderer|null=null;
 const progressFns=new Set<(f:number)=>void>();let progress=0;
 
-/** `?prebuilt=1` on the comic look (the only baked look). Read once per page; a fallback turns it off for good. */
+/** release-2: the DEFAULT on the comic look (the only baked look) unless lib/prebuiltPath.ts says otherwise (`?prebuilt=0`, the
+ *  NEXT_PUBLIC_PREBUILT_DEFAULT=0 kill switch, this browser's failure record / a death in pre-built mode). Read once per page; a
+ *  fallback turns it off for good. */
 export function prebuiltOn():boolean{
- if(phase===null){let on=false;try{on=new URLSearchParams(urlSearch()).get('prebuilt')==='1'&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';}
+ if(phase===null){let on=false;try{on=prebuiltWanted()&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';if(!on)setPrebuiltPath('device');}
  return phase!=='off'&&phase!=='failed';
 }
 export const prebuiltState=()=>phase;
@@ -43,7 +46,7 @@ export function setPrebuiltRenderer(r:T.WebGLRenderer|null){renderer=r;}
 export function onPrebuiltProgress(fn:(f:number)=>void):()=>void{progressFns.add(fn);fn(progress);return()=>progressFns.delete(fn);}
 export const prebuiltProgress=()=>progress;
 
-function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;let msg='';try{msg=e instanceof Error?(e.message||e.name):e?String(e):'';}catch{}beacon(('pb:fallback '+reason+(msg?' '+msg:'')).slice(0,72));try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
+function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;setPrebuiltPath('device');recordPrebuiltFailure(reason);try{countStability('pb_fallback');}catch{}let msg='';try{msg=e instanceof Error?(e.message||e.name):e?String(e):'';}catch{}beacon(('pb:fallback '+reason+(msg?' '+msg:'')).slice(0,72));try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
  try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
 /** Turns prebuilt off (a fallback decided elsewhere, e.g. Town took the warm island before the packs were in). */
 export function prebuiltFail(reason:string){fail(reason);}
@@ -96,7 +99,7 @@ export function startPrebuiltManifest(){
     let c=await decide();
     while(!c.sure&&(phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS){await new Promise(r=>setTimeout(r,500));c=await decide();}
     if((phase as Phase)!=='loading')return;
-    if(!c.packs){beacon(('pb:choose device slow '+c.reason).slice(0,72));phase='off';why='slow';
+    if(!c.packs){beacon(('pb:choose device slow '+c.reason).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}
      // the prefetch (running or not) waits until the device build is done (prebuiltDone + BG_PREFETCH_DELAY_MS): no shared bandwidth
      holdPrefetch();bgBase=base;return;}
     beacon(('pb:choose packs '+c.reason+' c'+Math.round(100*cached/Math.max(1,m.bytes))).slice(0,72));}
@@ -109,7 +112,7 @@ export function startPrebuiltManifest(){
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
    stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
    iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
-   phase='ready';
+   phase='ready';setPrebuiltPath('packs');// release-2: decided before any builder runs (world.ts waits at w:begin)
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}
  })();
 }
@@ -226,7 +229,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
     await tick();r=await iter.next();}
    if(n!==slots.length)throw new PrebuiltFallback(`chunks ${n}/${slots.length}`);
    setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,m0,slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null)) as unknown as FishingBackdrop);shadowB=sp;
-   beacon(`pb:chunks ${n}`);beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
+   beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
   finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
  })();

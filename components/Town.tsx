@@ -663,8 +663,8 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   useEffect(()=>{
     const parent=host.current;if(!parent)return;
     bootMark('town:effect');
-    /** prebuilt-3: `?prebuilt=1` pages (also after a fallback) get the pre-built line's gl diagnostics (rt watch, first-draw diag, play beacons); the device-built default path does not. */
-    const pbLine=prebuiltOn()||prebuiltState()==='failed';
+    /** prebuilt-3: pre-built pages (also after a fallback; release-2: not on production hosts) get the pre-built line's gl diagnostics (rt watch, first-draw diag, play beacons); the device-built default path does not. */
+    const pbLine=(prebuiltOn()||prebuiltState()==='failed')&&(!isProductionHost(window.location.hostname)||new URLSearchParams(window.location.search).get('pbdiag')==='1');/* release-2: the pre-built island is the default; its gl diagnostics stay off on production hosts (as on live) unless &pbdiag=1 */
     const disposers=createTownDisposers();// lib/town/townCleanup.ts: each resource registers its cleanup where it is made; unmount runs them newest first
     const departure=returningFromArcade?readIslandReturnPosition():null;
     const sceneSpawn=departure?{x:departure.x,z:departure.z}:{...initialSpawn};

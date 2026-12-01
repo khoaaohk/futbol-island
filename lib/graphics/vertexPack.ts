@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {prebuiltPathPacks} from '../prebuiltPath';
 /**
  * Compact vertex formats for the merged island chunks (Nov 30 2026, lane C of the memory job, audit/MEMLEDGER-NOV30.md item 1).
  * The chunks were stored all-Float32 (normal 41.7 / colour 40 / uv 27.8 MB on the GPU, the same again as CPU copies). Here the merge
@@ -18,15 +19,18 @@ export type MemSwitch='pack'|'uv'|'free2'|'direct'|'kit';
 /** Default per switch: `pack` (normals + colours) is OFF until the fishing backdrop reads normalized chunk attributes (lane B,
  *  fishingBackdrop.ts drops normalized colours / normals today); `&mem_pack=1` turns it on. The others are on unless `=0`. */
 const DEFAULT_ON:Record<MemSwitch,boolean>={pack:false,uv:true,free2:true,direct:true,kit:true};// kit: shared primitives + direct rigid merge (Nov 30 lane C part 2)
-const firstRead=new Map<MemSwitch,boolean>();
+const firstRead=new Map<MemSwitch,boolean|null>();
 function searchNow():string{try{return typeof window==='undefined'||!window.location?'':String(window.location.search??'');}catch{return '';}}
 /** `mem_<name>=0` off, `=1` on, else its default (the page's first read is kept). */
 export function memOn(name:MemSwitch,q?:string):boolean{
- if(q===undefined){const c=firstRead.get(name);if(c!==undefined)return c;const v=readSwitch(name,searchNow());if(typeof window!=='undefined')firstRead.set(name,v);return v;}
- return readSwitch(name,q);
+ const v=q===undefined?(firstRead.has(name)?firstRead.get(name)!:readSwitch(name,searchNow())):readSwitch(name,q);
+ if(q===undefined&&typeof window!=='undefined')firstRead.set(name,v);
+ return v===null?prebuiltPathPacks():v;
 }
-/** prebuilt-3 merge (Nov 30): `kit` (pre-built line, not on the live line) defaults on only with `?prebuilt=1`; else `&mem_kit=1`. */
-function readSwitch(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q),v=p.get('mem_'+name);return v==='0'?false:v==='1'?true:name==='kit'?p.get('prebuilt')==='1':DEFAULT_ON[name];}catch{return name==='kit'?false:DEFAULT_ON[name];}}
+/** prebuilt-3 merge (Nov 30): `kit` (pre-built line, not on the live line) defaults on only on the pre-built PATH (release-2:
+ *  lib/prebuiltPath.ts prebuiltPathPacks, read live: decided at w:begin before any builder runs); else `&mem_kit=1`.
+ *  null = "the path decides". */
+function readSwitch(name:MemSwitch,q:string):boolean|null{try{const p=new URLSearchParams(q),v=p.get('mem_'+name);return v==='0'?false:v==='1'?true:name==='kit'?(p.get('prebuilt')==='0'?false:null):DEFAULT_ON[name];}catch{return name==='kit'?false:DEFAULT_ON[name];}}
 
 export const packStats={direct:0,fallback:0,why:{} as Record<string,number>,batches:0,bytesFloat:0,bytesPacked:0,normal:{i16:0,f32:0},color:{u16:0,f32:0},uv:{f16:0,f32:0,dropped:0}};
 const MAP_KEYS=['map','alphaMap','aoMap','lightMap','emissiveMap','bumpMap','normalMap','roughnessMap','metalnessMap','displacementMap','specularMap','clearcoatMap','sheenColorMap','transmissionMap','iridescenceMap','anisotropyMap','thicknessMap','specularIntensityMap','specularColorMap','envMap','matcap'] as const;

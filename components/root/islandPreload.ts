@@ -1,4 +1,5 @@
 'use client';
+import {prebuiltWanted} from '@/lib/prebuiltPath';
 import {loadGameModule,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
@@ -99,7 +100,7 @@ let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof 
 //  (islandPacks.ts), so nothing downloads twice. Cancelled when the player leaves (pagehide, or the title unmounts with no Play).
 let packPrefetch=false,packAbort:AbortController|null=null;
 function prefetchPrebuiltPacks(){
- if(packPrefetch||!prefetchAllowed())return;try{const q=new URLSearchParams(location.search);if(q.get('prebuilt')!=='1'||q.get('look')==='classic'||q.get('pf')==='0')return;}catch{return;}
+ if(packPrefetch||!prefetchAllowed())return;try{const q=new URLSearchParams(location.search);if(!prebuiltWanted()||q.get('pf')==='0')return;}catch{return;}/* release-2: the resolver (lib/prebuiltPath.ts) */
  packPrefetch=true;notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
  const ac=new AbortController();packAbort=ac;
  const leave=()=>ac.abort();window.addEventListener('pagehide',leave,{once:true});

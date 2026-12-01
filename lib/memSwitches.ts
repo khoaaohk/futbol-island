@@ -21,22 +21,28 @@
  *                   (phones / tablets only unless `=1`; memPhoneOn)
  *   mem_links=0     the first frame links its programs all at once again, instead of one at a time behind the loading fill
  *                   (lib/graphics/linkGate.ts; phones / tablets only unless `=1`; memPhoneOn)
- *   The four pre-built-line switches above (freeup / slices / calm / links, prebuilt-3 merge Nov 30) are ON by default ONLY with
- *   `?prebuilt=1` (the line they were phone-tested on); without it they are off unless `&mem_<name>=1`, so the device-built default
- *   path is the release-canvas one.
+ *   The four pre-built-line switches above (freeup / slices / calm / links, prebuilt-3 merge Nov 30) are ON by default ONLY while the
+ *   island actually took the pre-built PATH (lib/prebuiltPath.ts prebuiltPathPacks, release-2: decided before any builder runs; a
+ *   fallback turns it off before the device rebuilds); a device-built page (chosen, fallen back, `?prebuilt=0`, kill switch) has them
+ *   off unless `&mem_<name>=1`, so it is the live release-canvas path. The URL part is read once; the path part is read live.
  */
 export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas'|'freeup'|'slices'|'calm'|'links';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
+import {prebuiltPathPacks} from './prebuiltPath';
 const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm']);
-/** On by default only with `?prebuilt=1` (see above). */
+/** On by default only on the pre-built path (see above). */
 const PB_DEFAULT:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['freeup','slices','calm','links']);
-function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);if(p.get('mem')==='0')return false;if(OPT_IN.has(name)||(PB_DEFAULT.has(name)&&p.get('prebuilt')!=='1'))return p.get('mem_'+name)==='1';return p.get('mem_'+name)!=='0';}catch{return !OPT_IN.has(name)&&!PB_DEFAULT.has(name);}}
-const first=new Map<MemSwitch,boolean>();
+/** true / false, or null = "the path decides" (PB_DEFAULT with no explicit `mem_<name>`; `?prebuilt=0` = off as before). */
+function read(name:MemSwitch,q:string):boolean|null{try{const p=new URLSearchParams(q);if(p.get('mem')==='0')return false;const v=p.get('mem_'+name);if(OPT_IN.has(name))return v==='1';if(PB_DEFAULT.has(name)){if(v==='1')return true;if(v==='0'||p.get('prebuilt')==='0')return false;return null;}return v!=='0';}catch{return !OPT_IN.has(name)&&!PB_DEFAULT.has(name);}}
+const pathDefault=(v:boolean|null)=>v===null?prebuiltPathPacks():v;
+/** Tests: a query string and a path (default: the page's). */
+export function memOnAt(name:MemSwitch,q:string,packs:boolean):boolean{const v=read(name,q);return v===null?packs:v;}
+const first=new Map<MemSwitch,boolean|null>();
 /** True when the `name` memory saving is on (the default, except opt-in mem_warm). `q`: test a given query string instead of the page's. */
 export function memOn(name:MemSwitch,q?:string):boolean{
- if(q!==undefined)return read(name,q);
- const c=first.get(name);if(c!==undefined)return c;
- const v=read(name,search());if(typeof window!=='undefined')first.set(name,v);return v;
+ if(q!==undefined)return pathDefault(read(name,q));
+ const c=first.get(name);if(c!==undefined)return pathDefault(c);
+ const v=read(name,search());if(typeof window!=='undefined')first.set(name,v);return pathDefault(v);
 }
 /** Phones and tablets: the same test as lib/graphics/quality.ts dynamicResolutionEnabled (coarse pointer or DPR over 2), kept here so
  *  the title screen does not import the graphics module. False without a window. */

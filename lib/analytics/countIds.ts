@@ -151,7 +151,10 @@ export const STABILITY_EVENTS=[['reload','Page reloaded mid-game (back in)'],['u
  ['q_3x','Phone stepped up to the screen ratio and held 30 s'],['q_2x','Phone stayed at the 2.0 start cap'],['q_pin2','Phone pinned to 2.0 (died while stepping up)'],
  ['q_low','Phone started at 1.5 (a load died before)'],['q_min','Phone started at the lowest step (two loads died)'],
  ['die_load','Previous game load died before it was stable'],['die_step','Previous page died while stepping up to 3.0'],
- ['lite_link','"Try the lighter look" link shown'],['lite_tap','"Try the lighter look" link used']] as const;
+ ['lite_link','"Try the lighter look" link shown'],['lite_tap','"Try the lighter look" link used'],
+ // Dec 1 2026 (release-2, lib/town/prebuiltIsland.ts): the pre-built island, now the default: streamed and ready, fell back to the
+ // device build (any reason but a slow network), or a slow first visit chose the device build on purpose. Counts only.
+ ['pb_ok','Pre-built island loaded'],['pb_fallback','Pre-built island failed: built on the device'],['pb_choose_device','Slow network: island built on the device']] as const;
 export const STABILITY_COUNT_ROWS:readonly (readonly [string,string])[]=STABILITY_EVENTS.flatMap(([e,l])=>STABILITY_DEVICES.map(d=>[`${e}_${d}`,`${l}, ${d}`] as const));
 
 /** The four lures (lib/town/fishing/lures.ts LureId; tests/admin-analytics-fishing.cjs checks they agree). Repeated here so the

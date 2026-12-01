@@ -1,4 +1,5 @@
 'use client';
+import {prebuiltWanted} from '@/lib/prebuiltPath';
 import type {ComponentType} from 'react';
 import {bootMark} from '@/lib/boot/perfMarks';
 import {installBakeMath} from '@/lib/crMathProbe';
@@ -16,7 +17,7 @@ let promise:Promise<GameModule|null>|null=null,loaded:GameModule|null=null;
 /** ?prebuilt=1 (comic): the town modules' MODULE-LEVEL constants (track layout, tables, scatter seeds) must be computed with the
  *  correctly rounded Math the bake used (lib/crMath.ts; JavaScriptCore's sin / cos / atan2 differ in the last bit), so it is installed
  *  before the game chunk is evaluated and restored once it has loaded (builder slices install it again: world.ts buildTownSteps). */
-function prebuiltMathWanted():boolean{try{const q=new URLSearchParams(location.search);return q.get('prebuilt')==='1'&&q.get('pbmath')!=='0'&&q.get('look')!=='classic';}catch{return false;}}
+function prebuiltMathWanted():boolean{try{const q=new URLSearchParams(location.search);return prebuiltWanted()&&q.get('pbmath')!=='0';}catch{return false;}}/* release-2: the resolver (lib/prebuiltPath.ts; classic, ?prebuilt=0, kill switch, failure record = not wanted) */
 export function loadGameModule():Promise<GameModule|null>{
  if(!promise)bootMark('game-chunk:start');
  if(!promise){const un=prebuiltMathWanted()?installBakeMath(Math):null;/* prebuilt-4: null on engines whose Math is the bake's (Chrome) */const done=()=>{un?.();};

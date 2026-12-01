@@ -1,0 +1,95 @@
+/**
+ * Pre-built island: is it WANTED on this page, and which PATH did the island actually take? (release-2, Dec 1 2026)
+ *
+ * The pre-built island (lib/town/prebuiltIsland.ts) is the DEFAULT. One resolver decides "wanted" for every caller (loader, Town,
+ * world image mode, title prefetch, memory-switch defaults, gl diagnostics, the return-warm wait). Wanted unless:
+ *   - the look is classic (only the comic look is baked),
+ *   - `?prebuilt=0`,
+ *   - the build was made with NEXT_PUBLIC_PREBUILT_DEFAULT=0 (kill switch: a Vercel env change + redeploy, no code change),
+ *   - this browser recorded PB_FAIL_LIMIT pre-built failures in THIS build (`fi2-pb-fail-v1`; a new build id gets a fresh try),
+ *   - the last pre-built load on this browser died before it was stable (`fi2-pb-loading-v1` left over): the device build ONCE.
+ * `?prebuilt=1` forces it on (comic only), past the kill switch and the failure record. A missing manifest / current.json is the
+ * loader's own fallback (`pb:fallback no-manifest`, not counted as a failure).
+ *
+ * PATH: 'undecided' until lib/town/prebuiltIsland.ts decides (the manifest + the slow-network choice, BEFORE any builder runs),
+ * then 'packs' or 'device'; a later pre-built failure moves it to 'device' (that build is thrown away and the device builds it
+ * again). The memory switches that were verified only with packs (mem_kit / freeup / slices / calm / links) default ON only while
+ * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
+ * Light module: no three, no React (the title screen imports it). Never throws.
+ */
+import {PB_LOADING_KEY} from './playSession';
+export {PB_LOADING_KEY};
+export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
+/** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment. */
+export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow'];
+export type PbFailRecord={b:string;n:number;r:string};
+export type PbWhy='forced'|'param'|'env'|'classic'|'failed'|'died'|'default';
+export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean};
+export type PbDecision={on:boolean;why:PbWhy};
+
+/** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
+export function resolvePrebuilt(i:PbInputs):PbDecision{
+ if(i.classic)return {on:false,why:'classic'};
+ let v:string|null=null;try{v=new URLSearchParams(i.search).get('prebuilt');}catch{v=null;}
+ if(v==='1')return {on:true,why:'forced'};
+ if(v==='0')return {on:false,why:'param'};
+ if((i.env??'').trim()==='0')return {on:false,why:'env'};
+ if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
+ if(i.died)return {on:false,why:'died'};
+ return {on:true,why:'default'};
+}
+
+/** A failure record for `build` after one more failure (a record of another build starts again at 0). */
+export function bumpFailRecord(rec:PbFailRecord|null|undefined,build:string,reason:string):PbFailRecord{
+ const n=rec&&rec.b===build&&Number.isFinite(rec.n)?rec.n:0;return {b:build,n:Math.min(99,n+1),r:String(reason).slice(0,24)};
+}
+export function parseFailRecord(raw:string|null|undefined):PbFailRecord|null{
+ try{const r=JSON.parse(raw??'null');return r&&typeof r.b==='string'&&typeof r.n==='number'?{b:r.b,n:r.n,r:typeof r.r==='string'?r.r:''}:null;}catch{return null;}
+}
+
+// NEXT_PUBLIC_* are inlined at build time (literal process.env.X reads only).
+let ENV='';try{ENV=process.env.NEXT_PUBLIC_PREBUILT_DEFAULT??'';}catch{ENV='';}
+let BUILD='';try{BUILD=process.env.NEXT_PUBLIC_BUILD_ID??'';}catch{BUILD='';}
+let LOOK_COMIC=false;try{LOOK_COMIC=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{LOOK_COMIC=false;}
+type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
+const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
+const search=():string=>{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}};
+/** Same rule as lib/graphics/comicLook.ts comicOn (kept here so this module does not import three). */
+function classicLook(q:string):boolean{try{const look=new URLSearchParams(q).get('look');return !(look==='comic'||(LOOK_COMIC&&look!=='classic'));}catch{return true;}}
+
+let decided:PbDecision|null=null;
+/** "Pre-built wanted?" for this page: read once (the first call consumes a died-in-pre-built mark), then fixed for the page. */
+export function prebuiltDecision():PbDecision{
+ if(decided)return decided;
+ if(typeof window==='undefined')return {on:false,why:'classic'};
+ const l=local(),q=search();let fail:PbFailRecord|null=null,died=false;
+ try{fail=parseFailRecord(l?.getItem(PB_FAIL_KEY));}catch{fail=null;}
+ try{const d=l?.getItem(PB_LOADING_KEY);if(d!==null&&d!==undefined){l?.removeItem(PB_LOADING_KEY);died=d===BUILD;}}catch{died=false;}
+ // a death in pre-built mode also counts as a failure of this build (two = the device build until the next release)
+ if(died){fail=bumpFailRecord(fail,BUILD,'died');try{l?.setItem(PB_FAIL_KEY,JSON.stringify(fail));}catch{}}
+ decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died});
+ if(!decided.on)path='device';
+ return decided;
+}
+export const prebuiltWanted=():boolean=>prebuiltDecision().on;
+
+export type PbPath='undecided'|'packs'|'device';
+let path:PbPath='undecided';
+export const prebuiltPath=():PbPath=>path;
+/** True only once lib/town/prebuiltIsland.ts has chosen the packs for this page (and while they have not failed). */
+export const prebuiltPathPacks=():boolean=>path==='packs';
+/** prebuiltIsland.ts at its decision points. 'packs' marks this browser "loading pre-built" until the game is stable or the page is
+ *  left (lib/playSession.ts clears it with the load flag); 'device' clears that mark (a death now is a device-build death). */
+export function setPrebuiltPath(p:'packs'|'device'){
+ path=p;const l=local();
+ try{if(p==='packs')l?.setItem(PB_LOADING_KEY,BUILD);else l?.removeItem(PB_LOADING_KEY);}catch{/* private mode: no mark */}
+}
+/** A pre-built failure on this page (`pb:fallback <reason>`): counted per build id unless the reason is in PB_FAIL_IGNORED. */
+export function recordPrebuiltFailure(reason:string):PbFailRecord|null{
+ if(PB_FAIL_IGNORED.includes(reason))return null;const l=local();
+ try{const rec=bumpFailRecord(parseFailRecord(l?.getItem(PB_FAIL_KEY)),BUILD,reason);l?.setItem(PB_FAIL_KEY,JSON.stringify(rec));return rec;}catch{return null;}
+}
+/** Clear the "loading pre-built" mark (the game is stable, or the page is left on purpose / hidden). */
+export function clearPrebuiltLoading(l:Store|null=local()){try{l?.removeItem(PB_LOADING_KEY);}catch{}}
+/** Tests only. */
+export function _resetPrebuiltPath(){decided=null;path='undecided';}

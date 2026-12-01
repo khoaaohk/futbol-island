@@ -1,0 +1,83 @@
+// release-2 (Dec 1 2026): the pre-built island is the DEFAULT. lib/prebuiltPath.ts: the one "wanted?" resolver, the failure record
+// (fi2-pb-fail-v1, per build id, 2 = device build), the died-in-pre-built mark (fi2-pb-loading-v1, device build once), the path that the
+// memory switches follow, and every call site uses the resolver (no raw `get('prebuilt')==='1'` left). Run: node tests/prebuilt-path.cjs
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript');
+const src=f=>fs.readFileSync(path.join(base,f),'utf8');
+function load(f,env={}){const m={exports:{}};const code=ts.transpileModule(src(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const saved={...process.env};Object.assign(process.env,env);try{new Function('exports','module','require','process',code)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts',env):req(id),process);}finally{for(const k of Object.keys(env))if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}return m.exports;}
+let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
+const P=load('lib/prebuiltPath.ts');
+const R=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',fail:null,died:false,...o});
+
+ok('resolver: default ON; ?prebuilt=0 / env 0 / classic / 2 failures this build / died = off; ?prebuilt=1 forces (not classic)',()=>{
+ assert.deepEqual(R({}),{on:true,why:'default'});
+ assert.deepEqual(R({search:'?look=comic&x=1'}),{on:true,why:'default'});
+ assert.deepEqual(R({search:'?prebuilt=0'}),{on:false,why:'param'});
+ assert.deepEqual(R({env:'0'}),{on:false,why:'env'});assert.deepEqual(R({env:' 0 '}),{on:false,why:'env'});assert.equal(R({env:'1'}).on,true);assert.equal(R({env:'false'}).on,true);
+ assert.deepEqual(R({classic:true}),{on:false,why:'classic'});assert.deepEqual(R({classic:true,search:'?prebuilt=1'}),{on:false,why:'classic'});
+ assert.deepEqual(R({fail:{b:'B1',n:2,r:'integrity'}}),{on:false,why:'failed'});
+ assert.equal(R({fail:{b:'B1',n:1,r:'integrity'}}).on,true,'one failure: still tried');
+ assert.equal(R({fail:{b:'B0',n:9,r:'integrity'}}).on,true,'another build: fresh try');
+ assert.deepEqual(R({died:true}),{on:false,why:'died'});
+ for(const o of [{env:'0'},{fail:{b:'B1',n:5,r:'x'}},{died:true}])assert.deepEqual(R({...o,search:'?prebuilt=1'}),{on:true,why:'forced'});
+ assert.equal(R({search:'?prebuilt=0',env:'1'}).on,false);assert.equal(R({search:'?prebuilt=2'}).on,true,'other values = default');
+});
+ok('failure record: per build, capped, reasons; ignored reasons are not counted',()=>{
+ let r=P.bumpFailRecord(null,'B1','integrity');assert.deepEqual(r,{b:'B1',n:1,r:'integrity'});
+ r=P.bumpFailRecord(r,'B1','stream');assert.deepEqual(r,{b:'B1',n:2,r:'stream'});
+ assert.deepEqual(P.bumpFailRecord(r,'B2','keys'),{b:'B2',n:1,r:'keys'},'a new build starts again');
+ assert.equal(P.parseFailRecord('{bad'),null);assert.equal(P.parseFailRecord(null),null);assert.deepEqual(P.parseFailRecord(JSON.stringify(r)),r);
+ for(const k of ['aborted','no-manifest','slow'])assert.ok(P.PB_FAIL_IGNORED.includes(k));
+ assert.equal(P.PB_FAIL_KEY,'fi2-pb-fail-v1');assert.equal(P.PB_FAIL_LIMIT,2);
+});
+function page(search,{env={},store=new Map(),look='comic'}={}){
+ const ls={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
+ const g=globalThis.window;globalThis.window={location:{search,hostname:'localhost'},localStorage:ls};
+ const M=load('lib/prebuiltPath.ts',{NEXT_PUBLIC_BUILD_ID:'B1',NEXT_PUBLIC_LOOK_DEFAULT:look,...env});
+ return {M,store,done:()=>{globalThis.window=g;}};}
+ok('page: two recorded failures in this build = device build until the build id changes; ignored reasons do not count',()=>{
+ const store=new Map();
+ for(let i=0;i<2;i++){const p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'try '+i);p.M.recordPrebuiltFailure('aborted');p.M.recordPrebuiltFailure('no-manifest');p.M.recordPrebuiltFailure('integrity');p.done();}
+ assert.deepEqual(JSON.parse(store.get('fi2-pb-fail-v1')),{b:'B1',n:2,r:'integrity'});
+ let p=page('',{store});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'failed');assert.equal(p.M.prebuiltPath(),'device');p.done();
+ p=page('?prebuilt=1',{store});assert.equal(p.M.prebuiltWanted(),true,'forced');p.done();
+ p=page('',{store,env:{NEXT_PUBLIC_BUILD_ID:'B2'}});assert.equal(p.M.prebuiltWanted(),true,'new build');p.done();
+});
+ok('page: a death while loading pre-built = the device build ONCE (and one failure); a device-path death changes nothing',()=>{
+ const store=new Map();
+ let p=page('',{store});assert.equal(p.M.prebuiltWanted(),true);p.M.setPrebuiltPath('packs');assert.equal(store.get('fi2-pb-loading-v1'),'B1');p.done();// the page dies here
+ p=page('',{store});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'died');assert.equal(store.has('fi2-pb-loading-v1'),false);
+ assert.deepEqual(JSON.parse(store.get('fi2-pb-fail-v1')),{b:'B1',n:1,r:'died'});p.done();
+ p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'once only');p.M.setPrebuiltPath('packs');p.M.clearPrebuiltLoading();p.done();// stable: no mark
+ p=page('',{store});assert.equal(p.M.prebuiltWanted(),true);p.M.setPrebuiltPath('packs');p.M.setPrebuiltPath('device');assert.equal(store.has('fi2-pb-loading-v1'),false,'fallback clears the mark');p.done();
+ p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'device death: no change');p.done();
+ store.set('fi2-pb-loading-v1','B0');p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'a mark from another build: fresh try');p.done();
+});
+ok('page: classic look, ?prebuilt=0 and the kill switch = device path from the start',()=>{
+ for(const [q,env,look] of [['?look=classic',{},'comic'],['',{},''],['?prebuilt=0',{},'comic'],['',{NEXT_PUBLIC_PREBUILT_DEFAULT:'0'},'comic']]){
+  const p=page(q,{env,look});assert.equal(p.M.prebuiltWanted(),false,q+JSON.stringify(env)+look);assert.equal(p.M.prebuiltPath(),'device');assert.equal(p.M.prebuiltPathPacks(),false);p.done();}
+ const p=page('',{env:{NEXT_PUBLIC_PREBUILT_DEFAULT:'0'}});assert.equal(p.M.prebuiltDecision().why,'env');p.done();
+});
+ok('memory switches follow the path: freeup / slices / calm / links + mem_kit on only on the packs path',()=>{
+ const store=new Map(),p=page('',{store});const S=load('lib/memSwitches.ts'),V=load('lib/graphics/vertexPack.ts');
+ // the loaded copies share no state with p.M: use their own prebuiltPath module through memOnAt / the URL parts
+ for(const k of ['freeup','slices','calm','links']){assert.equal(S.memOnAt(k,'',true),true,k);assert.equal(S.memOnAt(k,'',false),false,k);assert.equal(S.memOnAt(k,'?prebuilt=0',true),false,k);}
+ assert.equal(V.memOn('kit',''),false,'kit: path undecided = off');assert.equal(V.memOn('kit','?mem_kit=1'),true);assert.equal(V.memOn('kit','?prebuilt=1'),false,'the param alone no longer turns kit on');
+ p.done();
+});
+ok('wiring: every former ?prebuilt=1 check uses the resolver / the path; the outcomes are recorded',()=>{
+ for(const f of ['components/root/gameLoader.ts','components/root/islandPreload.ts','components/landing/waterLaunch.ts','components/IslandReturnWarm.tsx','lib/memSwitches.ts','lib/graphics/vertexPack.ts','lib/town/prebuiltIsland.ts','components/Town.tsx']){
+  const s=src(f);assert.doesNotMatch(s,/get\('prebuilt'\)===?'1'/,f);}
+ for(const f of ['components/root/gameLoader.ts','components/root/islandPreload.ts','components/landing/waterLaunch.ts','components/IslandReturnWarm.tsx'])assert.match(src(f),/prebuiltWanted\(\)/,f);
+ const pi=src('lib/town/prebuiltIsland.ts');
+ assert.match(pi,/on=prebuiltWanted\(\)&&comicOn\(\)&&typeof fetch==='function';\}catch\{on=false;\}phase=on\?'idle':'off';if\(!on\)setPrebuiltPath\('device'\);/);
+ assert.match(pi,/phase='failed';why=reason;setPrebuiltPath\('device'\);recordPrebuiltFailure\(reason\);try\{countStability\('pb_fallback'\);\}catch\{\}/);
+ assert.match(pi,/why='slow';setPrebuiltPath\('device'\);try\{countStability\('pb_choose_device'\);\}catch\{\}/);
+ assert.match(pi,/phase='ready';setPrebuiltPath\('packs'\);/);assert.match(pi,/countStability\('pb_ok'\)/);
+ const ids=src('lib/analytics/countIds.ts');for(const e of ['pb_ok','pb_fallback','pb_choose_device'])assert.match(ids,new RegExp(`\\['${e}',`));
+ const ps=src('lib/playSession.ts');assert.equal((ps.match(/clearPbLoading\(l\)/g)||[]).length,3,'cleared with the load flag (stable, leave / hidden, step-up)');
+ const snap=src('lib/saves/snapshot.ts');assert.match(snap,/'fi2-pb-fail-v1','fi2-pb-loading-v1'/);
+ assert.match(src('components/Town.tsx'),/const pbLine=\(prebuiltOn\(\)\|\|prebuiltState\(\)==='failed'\)&&\(!isProductionHost\(window\.location\.hostname\)\|\|/);
+});
+console.log(`prebuilt-path: ${n} passed`);

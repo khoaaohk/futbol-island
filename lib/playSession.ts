@@ -40,15 +40,19 @@ export const STABLE_MS=60_000,CRASH_CLEAR_MS=120_000;
 /** sessionStorage: what the pre-paint boot found ('load' | 'step'), for one ks:die_* count (takeDeath). */
 export const DIED_KEY='fi2-died',ONCE_KEY='fi2-ks-once';
 export const LOAD_KEY='fi2-loading-v1',CRASH_KEY='fi2-crash-v1';
+/** release-2 (lib/prebuiltPath.ts): "this browser is loading the PRE-BUILT island" (build id); cleared with LOAD_KEY, so one left over at
+ *  the next load = a death in pre-built mode (that load then uses the device build once). */
+export const PB_LOADING_KEY='fi2-pb-loading-v1';
+const clearPbLoading=(l:Store|null)=>{try{l?.removeItem(PB_LOADING_KEY);}catch{}};
 const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
 /** Town, before the renderer / island are built: this page load is starting the heavy game. A fresh `ok`-less mark for this tab. */
 export function markLoading(now=Date.now(),s:Store|null=store(),l:Store|null=local()){writeMark({v:1,at:now},s);try{l?.setItem(LOAD_KEY,String(now));}catch{}}
 /** Town after STABLE_MS of play: an unplanned reload may now come straight back in; the load did not die. */
-export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);try{l?.removeItem(LOAD_KEY);}catch{}}
+export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);try{l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}
 /** The title's island warm-up started (components/root/islandPreload.ts): the device half of markLoading only. */
 export function markLoadStart(now=Date.now(),l:Store|null=local()){try{l?.setItem(LOAD_KEY,String(now));}catch{}}
 /** A deliberate leave or a hidden tab: a later kill is not a load crash. */
-export function clearLoading(l:Store|null=local()){try{l?.removeItem(LOAD_KEY);}catch{}}
+export function clearLoading(l:Store|null=local()){try{l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}/* release-2: the pre-built "loading" mark (lib/prebuiltPath.ts) lives exactly as long as the load flag */
 /** A session survived CRASH_CLEAR_MS: the device is trusted with the full settings again. */
 export function clearCrashMark(l:Store|null=local()){try{l?.removeItem(CRASH_KEY);}catch{}}
 /** This device lost a page while the game was loading (and no session has survived CRASH_CLEAR_MS since). */
@@ -64,7 +68,7 @@ export function crashLevel(l:Store|null=local()):number{try{const v=Number(l?.ge
    until PIN_MAX_AGE_MS pass or a new build ships. It is not a load death (no crash mark). */
 export const STEPUP_KEY='fi2-stepup-v1',PIN_KEY='fi2-pin2x-v1',STEPUP_SAFE_MS=30_000,PIN_MAX_AGE_MS=7*24*3600_000;
 const BUILD=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
-export function markSteppingUp(now=Date.now(),l:Store|null=local(),build=BUILD){try{l?.setItem(STEPUP_KEY,JSON.stringify({at:now,build}));l?.removeItem(LOAD_KEY);}catch{}}
+export function markSteppingUp(now=Date.now(),l:Store|null=local(),build=BUILD){try{l?.setItem(STEPUP_KEY,JSON.stringify({at:now,build}));l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}
 export function clearSteppingUp(l:Store|null=local()){try{l?.removeItem(STEPUP_KEY);}catch{}}
 export function stepUpPinned(now=Date.now(),l:Store|null=local(),build=BUILD):boolean{
  try{const p=JSON.parse(l?.getItem(PIN_KEY)??'null');if(!p||typeof p.at!=='number')return false;

@@ -3,7 +3,7 @@
 // queue, everything admitted runs, cancels and dispose, the switch (off = each job on its own timer), and the Town wiring.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript');
-const load=f=>{const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('exports','module','require',code)(m.exports,m,req);return m.exports;};
+const load=f=>{const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('exports','module','require',code)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts'):req(id));return m.exports;};
 const Q=load('lib/calmQueue.ts'),S=load('lib/memSwitches.ts');let n=0;const ok=async(name,fn)=>{await fn();n++;console.log('ok   '+name);};
 // A manual clock: timers and idle gaps run only when advanced.
 function clock(){let now=0;const timers=[];const gaps=[];
