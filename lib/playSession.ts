@@ -59,19 +59,22 @@ export const LOAD_BEAT_MS=5_000,LOAD_STALE_MS=30_000,CRASH_PAIR_MS=30*60_000;
 const rid=()=>Math.random().toString(36).slice(2,10);
 /** This tab's id (sessionStorage: survives a reload and an iOS tab restore; a new tab gets a new one). */
 export function tabId(s:Store|null=store()):string{try{let t=s?.getItem(TAB_KEY);if(!t){t=rid();s?.setItem(TAB_KEY,t);}return t;}catch{return '';}}
-const PAGE=rid();
+/** This page's id (the Web Lock / load-mark name). Made on first use, not at module load (flip-2 verify S7: a Math.random() call at import
+ *  shifted the seeded sequence tests/flight-turning.cjs shares with every module it loads). */
+let PAGE_ID='';
+export function pageId():string{if(!PAGE_ID){try{const c=(globalThis as {crypto?:Crypto}).crypto;if(c&&typeof c.getRandomValues==='function'){const a=new Uint32Array(2);c.getRandomValues(a);PAGE_ID=(a[0].toString(36)+a[1].toString(36)).slice(0,8);}}catch{PAGE_ID='';}if(!PAGE_ID)PAGE_ID=rid();}return PAGE_ID;}
 const pageHidden=()=>{try{return typeof document!=='undefined'&&!!document.hidden;}catch{return false;}};
 let armed=false,armedAt=0,beatT:ReturnType<typeof setInterval>|0=0,pbStash:string|null=null,bound=false,lStore:Store|null=null,sStore:Store|null=null;
 let lockWant=false,lockBusy=false,lockEnd:(()=>void)|null=null;
 function takeLock(){lockWant=true;if(lockBusy)return;
  try{const L=(typeof navigator!=='undefined'?(navigator as Navigator&{locks?:LockManager}).locks:undefined);if(!L?.request)return;lockBusy=true;
-  L.request(LOAD_LOCK+PAGE,()=>{if(!lockWant){lockBusy=false;return undefined;}return new Promise<void>(r=>{lockEnd=()=>{lockEnd=null;lockBusy=false;r();};});}).catch(()=>{lockBusy=false;});}catch{lockBusy=false;}}
+  L.request(LOAD_LOCK+pageId(),()=>{if(!lockWant){lockBusy=false;return undefined;}return new Promise<void>(r=>{lockEnd=()=>{lockEnd=null;lockBusy=false;r();};});}).catch(()=>{lockBusy=false;});}catch{lockBusy=false;}}
 function dropLock(){lockWant=false;lockEnd?.();}
-function writeLoad(now:number){try{lStore?.setItem(LOAD_PREFIX+PAGE,JSON.stringify({v:2,tab:tabId(sStore),p:PAGE,at:armedAt,hb:now}));}catch{}}
+function writeLoad(now:number){try{lStore?.setItem(LOAD_PREFIX+pageId(),JSON.stringify({v:2,tab:tabId(sStore),p:pageId(),at:armedAt,hb:now}));}catch{}}
 function stopBeat(){if(beatT){clearInterval(beatT);beatT=0;}}
 function showLoad(now=Date.now()){if(!armed)return;writeLoad(now);if(pbStash!==null){try{lStore?.setItem(PB_LOADING_KEY,pbStash);}catch{}pbStash=null;}takeLock();
  if(!beatT&&typeof setInterval!=='undefined'&&typeof window!=='undefined')beatT=setInterval(()=>{if(armed&&!pageHidden())writeLoad(Date.now());},LOAD_BEAT_MS);}
-function hideLoad(){try{lStore?.removeItem(LOAD_PREFIX+PAGE);const pb=lStore?.getItem(PB_LOADING_KEY);if(pb!==null&&pb!==undefined){pbStash=pb;lStore?.removeItem(PB_LOADING_KEY);}}catch{}stopBeat();dropLock();}
+function hideLoad(){try{lStore?.removeItem(LOAD_PREFIX+pageId());const pb=lStore?.getItem(PB_LOADING_KEY);if(pb!==null&&pb!==undefined){pbStash=pb;lStore?.removeItem(PB_LOADING_KEY);}}catch{}stopBeat();dropLock();}
 function bindLoad(){if(bound||typeof window==='undefined'||!window.addEventListener||typeof document==='undefined')return;bound=true;
  document.addEventListener('visibilitychange',()=>{if(!armed)return;if(document.hidden)hideLoad();else showLoad();});
  window.addEventListener('pagehide',()=>{if(armed)hideLoad();});
@@ -87,7 +90,7 @@ export function markLoadStart(now=Date.now(),l:Store|null=local(),s:Store|null=s
  *  no lock, no re-arm when shown; the pre-built mark is kept aside (as when hidden) and comes back with the next markLoadStart (Play). */
 export function parkLoading(){if(!armed)return;hideLoad();armed=false;}
 /** The load is over (stable, stepping up, the warm released, Town gone): no mark, no re-arm. */
-export function clearLoading(l:Store|null=local()){armed=false;pbStash=null;stopBeat();dropLock();try{l?.removeItem(LOAD_PREFIX+PAGE);l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}/* release-2: the pre-built "loading" mark (lib/prebuiltPath.ts) lives exactly as long as the load flag */
+export function clearLoading(l:Store|null=local()){armed=false;pbStash=null;stopBeat();dropLock();try{l?.removeItem(LOAD_PREFIX+pageId());l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}/* release-2: the pre-built "loading" mark (lib/prebuiltPath.ts) lives exactly as long as the load flag */
 /** A load that lived STABLE_MS: one level less (a level does not outlive its cause). */
 export function decayCrashMark(l:Store|null=local()){try{const c=crashLevel(l);if(c>1)l?.setItem(CRASH_KEY,String(c-1));else if(c===1){l?.removeItem(CRASH_KEY);l?.removeItem(CRASH_AT_KEY);}}catch{}}
 /** A session survived CRASH_CLEAR_MS: the device is trusted with the full settings again. */
