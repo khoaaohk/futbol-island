@@ -160,4 +160,39 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
  assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
 ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{sha1\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
+ok('iOS DEFAULT (flip-2, owner Dec 1 "all iphones"): PREBUILT_IOS_ON=true, PREBUILT_DEFAULT_ON stays false; iPhone / iPad = wanted (why ios), Android / desktop = dark; every override wins',()=>{
+ assert.equal(P.PREBUILT_DEFAULT_ON,false);assert.equal(P.PREBUILT_IOS_ON,true);assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_IOS_ON=true;$/m);
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),F2={b:'B1',n:2,r:'stall'};
+ assert.deepEqual(D({ios:true}),{on:true,why:'ios'});assert.deepEqual(D({ios:false}),{on:false,why:'dark'},'Android / desktop');
+ assert.deepEqual(D({ios:true,search:'?prebuilt=0'}),{on:false,why:'param'});assert.deepEqual(D({ios:true,env:'0'}),{on:false,why:'env'},'kill switch');
+ assert.deepEqual(D({ios:true,classic:true}),{on:false,why:'classic'});assert.deepEqual(D({ios:true,fail:F2}),{on:false,why:'failed'});assert.deepEqual(D({ios:true,died:true}),{on:false,why:'died'});
+ assert.deepEqual(D({ios:true,fail:{...F2,b:'B0'}}),{on:true,why:'ios'},'an older build\'s record = a fresh try');
+ assert.deepEqual(D({ios:true,iosEnv:'0'}),{on:false,why:'dark'},'NEXT_PUBLIC_PREBUILT_IOS=0');assert.deepEqual(D({ios:false,search:'?prebuilt=1'}),{on:true,why:'forced'},'?prebuilt=1 still forces');
+ assert.deepEqual(D({ios:true,iosOn:false}),{on:false,why:'dark'});assert.deepEqual(D({ios:true,iosOn:false,iosEnv:'1'}),{on:true,why:'ios'},'NEXT_PUBLIC_PREBUILT_IOS=1');
+ // the page: the device family from the real navigator (lib/analytics/deviceFamily.ts, the memory rule's test)
+ const UA={iphone:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+  ipados:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+  android:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  desktop:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'};
+ const dev=(ua,touch,w,h,fn)=>{const keep={};for(const k of ['navigator','matchMedia','screen'])keep[k]=Object.getOwnPropertyDescriptor(globalThis,k);
+  Object.defineProperty(globalThis,'navigator',{value:{userAgent:ua,maxTouchPoints:touch,platform:''},configurable:true,writable:true});
+  Object.defineProperty(globalThis,'matchMedia',{value:()=>({matches:touch>0}),configurable:true,writable:true});Object.defineProperty(globalThis,'screen',{value:{width:w,height:h},configurable:true,writable:true});
+  try{fn();}finally{for(const k of Object.keys(keep))if(keep[k])Object.defineProperty(globalThis,k,keep[k]);else delete globalThis[k];}};
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:''};
+ for(const [k,touch,w,h,want] of [['iphone',5,390,844,true],['ipados',5,820,1180,true],['android',5,412,915,false],['desktop',0,1440,900,false]])dev(UA[k],touch,w,h,()=>{
+  const store=new Map();let p=page('',{store,env:E});const d=p.M.prebuiltDecision();assert.deepEqual(d,want?{on:true,why:'ios'}:{on:false,why:'dark'},k);
+  assert.equal(p.M.prebuiltPath(),want?'undecided':'device',k+' path');if(!want)assert.deepEqual([...store.keys()].filter(x=>/pb/.test(x)),[],k+': dark writes no pre-built keys');p.done();
+  if(want){for(const [q,env,why] of [['?prebuilt=0',E,'param'],['',{NEXT_PUBLIC_PREBUILT_DEFAULT:'0'},'env'],['?look=classic',E,'classic'],['',{...E,NEXT_PUBLIC_PREBUILT_IOS:'0'},'dark']]){p=page(q,{env});assert.equal(p.M.prebuiltDecision().why,why,k+' '+why);assert.equal(p.M.prebuiltWanted(),false);p.done();}
+   p=page('',{store:new Map([['fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'})]]),env:E});assert.equal(p.M.prebuiltDecision().why,'failed',k+' failed');p.done();
+   p=page('',{store:new Map([['fi2-pb-loading-v1','B1']]),env:E});assert.equal(p.M.prebuiltDecision().why,'died',k+' died');p.done();}});
+});
+ok('W1 (flip-2): the 120 s wait cap is a COUNTED failure (wait-cap), not the ignored taken-early',()=>{
+ assert.ok(!P.PB_FAIL_IGNORED.includes('wait-cap'));const store=new Map();let p=page('?prebuilt=1',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});
+ assert.equal(p.M.prebuiltPath(),'undecided');p.M.prebuiltWaitCap();assert.deepEqual(JSON.parse(store.get('fi2-pb-fail-v1')),{b:'B1',n:1,r:'wait-cap'});assert.equal(p.M.prebuiltPath(),'device');
+ p.M.prebuiltWaitCap();assert.equal(JSON.parse(store.get('fi2-pb-fail-v1')).n,1,'once (path is device)');p.done();
+ let seen=null;p=page('?prebuilt=1',{store:new Map(),env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});p.M.onPrebuiltWaitCap(r=>{seen=r;});p.M.prebuiltWaitCap();assert.equal(seen,'wait-cap','the loader fails itself (beacon + record)');p.done();
+ assert.match(src('components/landing/waterLaunch.ts'),/setTimeout\(\(\)=>\{capped=true;r\(\);\},timeoutMs\)\)\]\)\.then\(\(\)=>\{if\(capped&&pb\)prebuiltWaitCap\(\);\}\)/);
+ assert.match(src('components/IslandReturnWarm.tsx'),/setTimeout\(\(\)=>\{if\(pb\)prebuiltWaitCap\(\);/);assert.match(src('lib/town/prebuiltIsland.ts'),/onPrebuiltWaitCap\(r=>\{if\(phase==='loading'\|\|phase==='ready'\)fail\(r\);\}\);/);
+ assert.match(src('lib/town/prebuiltIsland.ts'),/wallMs:PB_WALL_MS/);
+});
 console.log(`prebuilt-path: ${n} passed`);

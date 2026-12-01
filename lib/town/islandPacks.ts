@@ -365,25 +365,31 @@ export function resilientPacks(m:IslandManifest,open:(order?:string[],mm?:Island
   *  waiting for its consumer, maxAlive reached, is not stalled) and a blocked main thread (a gap of over 2 s) is not counted. */stallMs?:number;
  /** flipfix: no byte yet and this many request errors (refused / reset at once, not hung) = give up now (an "errors fast" network). */fastErrors?:number;
  /** flipfix: the whole stream's budget (network time, as stallMs counts it): past `maxMs` = give up; past `minMs`, give up when the
-  *  measured rate cannot bring the remaining bytes in before `maxMs`. */budget?:{minMs:number;maxMs:number}}={}):PackStream{
+  *  measured rate cannot bring the remaining bytes in before `maxMs`. */budget?:{minMs:number;maxMs:number};
+ /** flip-2 (verify W1): WALL-CLOCK ceiling: no pack progress for this long while the page is visible = give up, however the timer gaps
+  *  were counted (a main thread blocked 2.2 s every 2.6 s kept every gap uncounted and held the fill to the 120 s cap). */wallMs?:number}={}):PackStream{
  const attempts=Math.max(1,o.attempts??3),done=new Set<string>(),got=new Set<string>();let cur:PackStream|null=null,tries=0,dead:PrebuiltUnavailable|null=null,mm=m,refreshed=false;
  const wake=new AbortController();
  const it=async function*():AsyncGenerator<Pack>{
-  const n0=packBytesSeen,e0=packErrs;let from=clock(),tick=from,last=from,net=0,seenB=n0,seenD=0,refreshing=false;
+  const n0=packBytesSeen,e0=packErrs;let from=clock(),tick=from,last=from,wall=from,net=0,seenB=n0,seenD=0,refreshing=false;
   const check=()=>{if(dead)return;const t=clock(),gap=t-tick;tick=t;
-   if(gap>2000){from+=gap;last+=gap;}/* blocked thread */
-   const busy=refreshing/* flip-2: a manifest refetch after a 404 is network time (stall + budget apply) */||!cur||(cur.stats().inflight??1)>0||done.size===0;if(busy&&gap<=2000)net+=gap;else if(!busy)last=t;// waiting for the consumer: not a stall
-   if(packBytesSeen!==seenB||done.size!==seenD){seenB=packBytesSeen;seenD=done.size;last=t;}
+   // flip-2 (verify W1): a gap is excluded only while the page is HIDDEN (timers paused / throttled: not the network's time); a long gap
+   // while visible (builder slices blocking the main thread) counts HALF (it used to count nothing: repeated 2.2 s blocks hid a stall)
+   let hidden=false;try{hidden=typeof document!=='undefined'&&!!document.hidden;}catch{hidden=false;}
+   const skip=hidden?gap:gap>2000?gap/2:0;if(skip){from+=skip;last+=skip;}if(hidden)wall+=gap;
+   const busy=refreshing/* flip-2: a manifest refetch after a 404 is network time (stall + budget apply) */||!cur||(cur.stats().inflight??1)>0||done.size===0;if(busy)net+=gap-skip;else{last=t;wall=t;}// waiting for the consumer: not a stall
+   if(packBytesSeen!==seenB||done.size!==seenD){seenB=packBytesSeen;seenD=done.size;last=t;wall=t;}
    const any=packBytesSeen!==n0||done.size>0;let why='';
    if(!any){const errs=packErrs-e0;
     if(o.offline?.())why='offline';
     else if(o.noProgressMs&&t-from>o.noProgressMs)why=`no-progress ${Math.round((t-from)/1000)}s`;
     else if(o.fastErrors&&errs>=o.fastErrors&&t-from>=1500)why=`no-progress errors ${errs}`;}
    else if(o.stallMs&&t-last>o.stallMs)why=`stalled ${Math.round((t-last)/1000)}s ${done.size}/${mm.packs.length}`;
+   if(!why&&o.wallMs&&!hidden&&t-wall>o.wallMs)why=`no-progress wall ${Math.round((t-wall)/1000)}s ${done.size}/${mm.packs.length}`;
    if(!why&&o.budget&&any&&net>o.budget.minMs){const got=packBytesSeen-n0,rem=Math.max(0,mm.bytes-got),eta=got>0?rem/(got/net):Infinity;
     if(net>o.budget.maxMs||net+eta>o.budget.maxMs)why=`budget ${Math.round(net/1000)}s eta ${Number.isFinite(eta)?Math.round(eta/1000):'-'}s ${done.size}/${mm.packs.length}`;}
    if(why){dead=new PrebuiltUnavailable('fetch-failed',why);cur?.kill?.(dead);wake.abort();}};
-  const wd=(o.noProgressMs||o.offline||o.stallMs||o.budget||o.fastErrors)&&typeof setInterval==='function'?setInterval(check,250):null;
+  const wd=(o.noProgressMs||o.offline||o.stallMs||o.budget||o.fastErrors||o.wallMs)&&typeof setInterval==='function'?setInterval(check,250):null;
   const onAbort=()=>wake.abort();o.signal?.addEventListener('abort',onAbort,{once:true});
   try{
    for(;;){

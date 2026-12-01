@@ -1,6 +1,6 @@
 /** pb5 (Dec 1 2026): tiny title -> loader signals for the packs-or-device choice (prebuiltIsland.ts). Kept apart from islandPacks.ts so
  *  the title bundle (components/root/islandPreload.ts) does not import the pack decoder. */
-import {currentDeviceFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY} from '../prebuiltPath';
+import {currentDeviceFamily,isIosFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY} from '../prebuiltPath';
 let playAt=0,pf:'none'|'requested'|'done'='none';
 /** the Play pill was tapped (warmIsland 'play'). */
 export const notePlayTap=()=>{if(!playAt)playAt=Date.now();};
@@ -25,7 +25,7 @@ export function connSaysDevice(memory=false):string|null{try{const c=(navigator 
 export type MemoryInputs={family:string;deviceMemory?:number;crash:number;died:boolean;search:string};
 export function memoryWhy(i:MemoryInputs):string|null{
  try{if(new URLSearchParams(i.search).get('pb_choose')==='speed')return null;}catch{/* default */}
- if(/^(iphone|ipad)/.test(i.family))return 'ios';
+ if(isIosFamily(i.family))return 'ios';
  if(typeof i.deviceMemory==='number'&&i.deviceMemory>0&&i.deviceMemory<=4)return 'mem'+i.deviceMemory;
  if(i.crash>0)return 'crash';if(i.died)return 'died';return null;
 }

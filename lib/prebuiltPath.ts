@@ -20,7 +20,7 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY} from './playSession';
+import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
@@ -28,7 +28,7 @@ export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
  *  were in (taken-early: the load path's timing, not the device); packs-stable: a release mid-load (stale-bake). */
 export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early','stale-bake'];
 export type PbFailRecord={b:string;n:number;r:string};
-export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue';
+export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue'|'ios';
 /** THE ROLLOUT SWITCH: false = dark (only ?prebuilt=1 / NEXT_PUBLIC_PREBUILT_DEFAULT=1); true = the pre-built island for everyone. */
 export const PREBUILT_DEFAULT_ON=false;
 /** flipfix (Dec 1): the longest the Play fill / a return warm waits for a pre-built warm island before Town takes it (then 'taken-early':
@@ -39,7 +39,12 @@ export const PB_WAIT_CAP_MS=120_000;
  *  build (a crash mark, lib/playSession.ts crashLevel, or this tab's died-while-loading mark); not past ?prebuilt=0, the kill switch
  *  env or a pre-built failure record. Build env NEXT_PUBLIC_PREBUILT_RESCUE=1|0 overrides it. */
 export const PREBUILT_RESCUE_ON=true;
-export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean};
+/** flip-2 (owner, Dec 1: "all iphones"): while the default is off, true = the pre-built island by default on iPhone / iPad ONLY
+ *  (lib/analytics/deviceFamily.ts isIosFamily, the memory rule's test; iPadOS as a Mac with touch included); Android and desktop stay
+ *  on the device build. Every override still wins in the same order: classic, ?prebuilt=0 / =1, the kill switch
+ *  NEXT_PUBLIC_PREBUILT_DEFAULT=0, 2 failures this build, a died-while-loading mark. Build env NEXT_PUBLIC_PREBUILT_IOS=1|0 overrides it. */
+export const PREBUILT_IOS_ON=true;
+export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean;ios?:boolean;iosOn?:boolean;iosEnv?:string};
 export type PbDecision={on:boolean;why:PbWhy};
 
 /** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
@@ -50,7 +55,12 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
  if(v==='0')return {on:false,why:'param'};
  const env=(i.env??'').trim();
  if(env==='0')return {on:false,why:'env'};
- if(env!=='1'&&!(i.defaultOn??PREBUILT_DEFAULT_ON)){// dark: off unless forced, or the rescue for a device that just failed
+ if(env!=='1'&&!(i.defaultOn??PREBUILT_DEFAULT_ON)){// dark: off unless forced, the iOS default, or the rescue for a device that just failed
+  const ie=(i.iosEnv??'').trim();
+  if(i.ios&&(ie==='1'||(ie!=='0'&&(i.iosOn??PREBUILT_IOS_ON)))){
+   if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
+   if(i.died)return {on:false,why:'died'};
+   return {on:true,why:'ios'};}
   const re=(i.rescueEnv??'').trim(),rescue=re==='1'||(re!=='0'&&(i.rescueOn??PREBUILT_RESCUE_ON));
   if(!rescue||!i.crashed)return {on:false,why:'dark'};
   if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
@@ -74,6 +84,7 @@ export function parseFailRecord(raw:string|null|undefined):PbFailRecord|null{
 let ENV='';try{ENV=process.env.NEXT_PUBLIC_PREBUILT_DEFAULT??'';}catch{ENV='';}
 let BUILD='';try{BUILD=process.env.NEXT_PUBLIC_BUILD_ID??'';}catch{BUILD='';}
 let RESCUE_ENV='';try{RESCUE_ENV=process.env.NEXT_PUBLIC_PREBUILT_RESCUE??'';}catch{RESCUE_ENV='';}
+let IOS_ENV='';try{IOS_ENV=process.env.NEXT_PUBLIC_PREBUILT_IOS??'';}catch{IOS_ENV='';}
 let LOOK_COMIC=false;try{LOOK_COMIC=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{LOOK_COMIC=false;}
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const local=():Store|null=>{try{return typeof window==='undefined'?null:window.localStorage;}catch{return null;}};
@@ -106,7 +117,8 @@ export function prebuiltDecision():PbDecision{
  if(died){fail=bumpFailRecord(fail,BUILD,'died');try{l?.setItem(PB_FAIL_KEY,JSON.stringify(fail));}catch{}}
  // rescue input: a crash mark of THIS build (a new build clears older marks first, as the title does) or this tab's load death
  let crashed=false;const re=RESCUE_ENV.trim();if(re==='1'||(re!=='0'&&PREBUILT_RESCUE_ON))try{crashBuildReset(l);crashed=crashLevel(l)>0||window.sessionStorage.getItem(DIED_KEY)==='load';}catch{crashed=false;}/* rescue off: no storage touched (live) */
- decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed});
+ let ios=false;try{ios=isIosFamily(currentDeviceFamily().family);}catch{ios=false;}
+ decided=resolvePrebuilt({search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed,ios,iosEnv:IOS_ENV});
  if(!decided.on)path='device';
  return decided;
 }
@@ -132,6 +144,12 @@ function watchHidden(){
  const off=()=>{if(document.visibilityState==='hidden')clearOwnMark(local());};
  document.addEventListener('visibilitychange',off);try{window.addEventListener('pagehide',()=>clearOwnMark(local()));}catch{/* none */}
 }
+/** flip-2 (verify W1): the Play fill / a return warm reached PB_WAIT_CAP_MS while the pre-built island was still loading: a COUNTED
+ *  failure ('wait-cap'; it used to end as the ignored 'taken-early', so every visit waited 120 s again). lib/town/prebuiltIsland.ts
+ *  registers the loader's fail(); before the game JS has arrived the record is written here. */
+let capHook:((reason:string)=>void)|null=null;
+export function onPrebuiltWaitCap(f:(reason:string)=>void){capHook=f;}
+export function prebuiltWaitCap(){if(path==='device')return;if(capHook){try{capHook('wait-cap');}catch{/* the loader's own */}return;}recordPrebuiltFailure('wait-cap');setPrebuiltPath('device');}
 /** A pre-built failure on this page (`pb:fallback <reason>`): counted per build id unless the reason is in PB_FAIL_IGNORED. */
 export function recordPrebuiltFailure(reason:string):PbFailRecord|null{
  if(PB_FAIL_IGNORED.includes(reason))return null;const l=local();

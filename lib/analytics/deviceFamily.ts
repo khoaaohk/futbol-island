@@ -34,6 +34,9 @@ export const DEVICE_FAMILY_ROWS:readonly (readonly [string,string])[]=[
  ...FAMILIES.filter(f=>f!=='desktop').flatMap(f=>{const ios=!f.startsWith('android');const words=[...(ios?IOS_MAJORS:ANDROID_MAJORS).map(n=>(ios?'ios':'android')+n),(ios?'ios':'android')+'_old','other'];
   return words.map(w=>[`${f}_${w}`,`Device: ${f.replace('_',' ')}, ${w}`] as const);}),['desktop','Device: desktop'] as const];
 /** In the browser (no value kept beyond the two words). */
+/** iPhone / iPad (incl. iPadOS reporting as a Mac with touch): the pre-built island's memory rule (lib/town/prebuiltSignals.ts) and its
+ *  iOS default (lib/prebuiltPath.ts PREBUILT_IOS_ON) use this one test. */
+export const isIosFamily=(family:string):boolean=>/^(iphone|ipad)/.test(family);
 export function currentDeviceFamily():{family:Family;os:string}{
  try{return deviceFamily({ua:navigator.userAgent,coarse:matchMedia('(pointer: coarse)').matches,w:screen.width,h:screen.height,maxTouch:navigator.maxTouchPoints,platform:navigator.platform});}
  catch{return {family:'desktop',os:'other'};}

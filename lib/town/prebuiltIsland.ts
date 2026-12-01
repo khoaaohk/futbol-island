@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
-import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
+import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
@@ -51,6 +51,8 @@ function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed
  try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;manifestAbort?.abort();manifestAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
 /** Turns prebuilt off (a fallback decided elsewhere, e.g. Town took the warm island before the packs were in). */
 export function prebuiltFail(reason:string){fail(reason);}
+// flip-2 (verify W1): the 120 s wait cap while the packs still load = a counted 'wait-cap' failure (Town then builds on the device)
+onPrebuiltWaitCap(r=>{if(phase==='loading'||phase==='ready')fail(r);});
 
 async function gzJson<V>(base:string,entry:{file:string;raw:number},o:LoadOptions={}):Promise<V>{
  if(!entry||typeof entry.file!=='string')throw new PrebuiltUnavailable('version-mismatch','world-index entry');
@@ -89,6 +91,9 @@ export const PB_NO_PROGRESS_MS=12000;
 export const PB_STALL_MS=15000;
 /** flipfix: no byte yet and this many refused / reset requests = the device build now (all packs blocked: 25 s -> ~2 s + the build). */
 export const PB_FAST_ERRORS=4;
+/** flip-2 (verify W1): no pack progress for this long by the wall clock while the page is visible = the device build (the backstop when
+ *  main-thread blocks hide a stall from the network-time watchdogs). */
+export const PB_WALL_MS=45000;
 /** flipfix: the whole stream's network budget: past PB_BUDGET.minMs, give up when the measured rate cannot finish before maxMs. */
 export const PB_BUDGET={minMs:30000,maxMs:75000} as const;
 /** pb5: longest a warm build behind the title waits for the Play tap / the title prefetch before choosing. */
@@ -148,7 +153,7 @@ export function startPrebuiltManifest(){
    swapped=null;
    // flip-2: after a swap the stream (and its end-of-stream Cache Storage clean-up) works on the NEW bake: pruning by the old manifest
    // deleted the packs just fetched from the new one; the lazy backdrop reads the new bake's packs too (the old ones are gone)
-   stream=resilientPacks(m,(order,mm)=>openPackStream(mm??m,order,mm??m),{refresh:refreshManifest,onSwap:(id,n)=>{swapped=n;beacon('pb:swap '+id);},attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,stallMs:PB_STALL_MS,fastErrors:PB_FAST_ERRORS,budget:PB_BUDGET,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
+   stream=resilientPacks(m,(order,mm)=>openPackStream(mm??m,order,mm??m),{refresh:refreshManifest,onSwap:(id,n)=>{swapped=n;beacon('pb:swap '+id);},attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,stallMs:PB_STALL_MS,wallMs:PB_WALL_MS,fastErrors:PB_FAST_ERRORS,budget:PB_BUDGET,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
    iter=stream[Symbol.asyncIterator]();const f0=first=iter.next();
    // flipfix: the first pack failing while the builders still run (all packs refused / hung) is the device build NOW (world.ts bails at
    // the next slice), not at chunk-merge, where the stream's consumer would first have seen it
@@ -246,7 +251,7 @@ function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],inf
  return createLazyBackdrop(scene,()=>{extras=backdropSources(scene).extras;return planFishingBackdrop([...infos,...extras.map((e,k)=>backdropSourceInfo(e,'extra:'+k))]);},
   async(add,signal)=>{
    extras.forEach((e,k)=>add(e,'extra:'+k));
-   const st=resilientPacks(m,o=>streamPacks(m,{order:o?o.filter(id=>inOrder.has(id)):order,signal,maxAlive:2,concurrency:1,retries:2,stallMs:15000,timeoutMs:60000}),{attempts:2,signal,noProgressMs:PB_NO_PROGRESS_MS,stallMs:PB_STALL_MS,fastErrors:PB_FAST_ERRORS});/* flipfix: the same watchdogs as the island stream */
+   const st=resilientPacks(m,o=>streamPacks(m,{order:o?o.filter(id=>inOrder.has(id)):order,signal,maxAlive:2,concurrency:1,retries:2,stallMs:15000,timeoutMs:60000}),{attempts:2,signal,noProgressMs:PB_NO_PROGRESS_MS,stallMs:PB_STALL_MS,wallMs:PB_WALL_MS,fastErrors:PB_FAST_ERRORS});/* flipfix: the same watchdogs as the island stream */
    for await(const pack of st){
     for(const c of pack.chunks){if(!need.has(c.key))continue;const i=keyIdx.get(c.key)??Number(c.key),src=meshes[i];
      const tmp=new T.Mesh(chunkToGeometry(c),src.material as T.Material);tmp.name=src.name;tmp.userData=src.userData;add(tmp,i);}

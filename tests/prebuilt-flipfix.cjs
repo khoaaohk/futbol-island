@@ -93,6 +93,21 @@ try{
   const slow=async(u,i)=>{await new Promise(res=>setTimeout(res,300));return real(u,i);};
   const r=await run(slow,{...W8,budget:{minMs:600,maxMs:1500}});assert.ok(r.err&&/budget/.test(r.err.message),String(r.err));assert.ok(r.ms<2600,'gave up in '+r.ms);
   const r2=await run(real,{...W8,budget:{minMs:600,maxMs:30000}});assert.equal(r2.err,null,String(r2.err));assert.equal(r2.n,P);});
+ // flip-2 (verify W1): main-thread blocks of 2.2 s every 2.6 s used to hide a stall (every gap over 2 s was dropped)
+ const blocking=async f=>{const blk=setInterval(()=>{const t=Date.now();while(Date.now()-t<2200);},2600);try{return await f();}finally{clearInterval(blk);}};
+ await ok('W1: stall + 2.2 s blocks every 2.6 s -> still gives up on the stall guard (a visible gap counts half)',async()=>{let k=0;
+  const r=await blocking(()=>run((u,i)=>++k>3?hang(u,i):real(u,i),{...W8,stallMs:3000}));
+  assert.ok(r.err&&/stalled/.test(r.err.message),String(r.err));assert.ok(r.ms<12000,'gave up in '+r.ms+' ms (dropping every gap: ~20 s)');});
+ await ok('W1: wall-clock ceiling: no progress for wallMs while visible = give up, whatever the gaps',async()=>{let k=0;
+  const r=await blocking(()=>run((u,i)=>++k>3?hang(u,i):real(u,i),{...W8,stallMs:600000,wallMs:4000}));
+  assert.ok(r.err&&/wall/.test(r.err.message),String(r.err));assert.ok(r.ms<9000,'gave up in '+r.ms);});
+ await ok('W1: while the page is HIDDEN the gaps are not counted (no give-up); shown again -> the guards run',async()=>{let k=0;
+  const doc={hidden:true,visibilityState:'hidden',addEventListener(){},createElement:()=>({width:0,height:0,getContext:()=>null})};
+  const L2=(await sandbox('',{fetch:async()=>{throw new Error('unused');},doc})).load('lib/town/islandPacks.ts');
+  const f=(u,i)=>++k>3?hang(u,i):real(u,i),ac=new AbortController();setTimeout(()=>{doc.hidden=false;doc.visibilityState='visible';},3000);
+  const s2=L2.resilientPacks(m,order=>L2.streamPacks(m,{order,fetchImpl:f,caches:null,retries:2,backoffMs:50,stallMs:400,maxAlive:3,concurrency:2,signal:ac.signal}),{...W8,stallMs:900,wallMs:900});
+  const t=Date.now();let err=null;try{for await(const p of s2)s2.release(p.id);}catch(e){err=e;}const ms=Date.now()-t;ac.abort();
+  assert.ok(err&&/stalled|wall/.test(err.message),String(err));assert.ok(ms>=3000&&ms<6000,'gave up '+ms+' ms (after shown)');});
  await ok('a transient failure (one pack down for its first 4 tries) still restarts and completes',async()=>{const bad=m.packs[2].file;let down=4;
   const r=await run((u,i)=>{if(u.endsWith(bad)&&down-->0)throw new TypeError('down');return real(u,i);},{...W8,fastErrors:0});
   assert.equal(r.err,null,String(r.err));assert.equal(r.n,P);assert.ok(r.restarts.length>=1);});
