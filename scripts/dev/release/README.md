@@ -1,0 +1,101 @@
+# Release toolkit (scripts/dev/release)
+
+Reusable checks for a Futbol Island release, consolidated from the one-off scripts written on Dec 1 2026
+(`verify-flip2`, `verify-flipfix`, `_flip2-scratch`, `crashmark`, `verify-fastload2`). They are **not deployed** (`.vercelignore` drops
+`scripts/*` except the bake scripts) and **nothing in the app imports them** (`vercel-fileset-sim.cjs` checks both).
+
+Rules baked into `lib.cjs` (from `.claude/worktrees/_recovery-nov20/AGENT-MACHINE-RULES.md`): headless Chrome via `channel:'chrome'` with
+`--mute-audio`, one browser at a time, browsers / proxies / child processes closed on exit and on SIGINT/SIGTERM, a swap check and the
+heavy lock before the bake. Every tool: `--help`, quiet by default (one summary line on stdout), `--table` prints the table, `--json=file`
+writes the rows (default: `$TMPDIR/fi-release/<tool>-<time>.json`, never inside the repo), exit 1 on FAIL, 2 on bad arguments.
+
+Node: the default `node` (v20) is fine for all of them. `<base>` = a served build, e.g. `http://localhost:9672` (production build via
+`next start`: the dev hooks `window.__fi2.*` and `fi-staff` must work there, as they do on today's build).
+
+**Known limits, all tools:** headless WebKit on a Mac is not a real iPhone (no 4 GB jetsam limit, different GPU, no real thermal / memory
+pressure). Simulated deaths are not real iOS kills. Network faults are Playwright route faults, not a radio. The owner's phones on the live
+site are the last step of the checklist and nothing replaces them.
+
+## gate.cjs + gate-tests.txt: the iteration gate
+- Purpose: the load-path unit / contract tests (pre-built path, packs, title -> Play, beacons, crash marks, switches, budgets) in sequence.
+- `node scripts/dev/release/gate.cjs` (`--list`, `--only=a,b`, `--stop`). Runtime about 10-15 min, no browsers for most tests.
+- Output: `PASS|FAIL|MISSING name seconds` per test, then `gate PASS n/m tests passed in S s`. Failure tails are printed under the test.
+- Limits: iteration gate only; **not** a replacement for the full suite (`npm run test:quiet`) before a push. Names missing on the branch are
+  skipped (`load-progress`, `fastload` do not exist on flip-2). Add names to `gate-tests.txt` (one `tests/<name>.cjs` per line).
+
+## vercel-fileset-sim.cjs
+- Purpose: prove the deploy's file set can build: `git ls-files` minus `.vercelignore` (media left out) is copied to a temp dir and the
+  `prebuild` step (island bake) runs there; also asserts no `scripts/dev/*` file would be deployed and none is imported by the app.
+- `node scripts/dev/release/vercel-fileset-sim.cjs [worktree] [--keep] [--no-bake]`. About 2 min with the bake (4 GB, takes the heavy lock),
+  3 s with `--no-bake`.
+- Output: `fileset-sim PASS bake <id> (N chunks, M pack files) ...`. The bake id must match the local build's (`public/island/current.json`).
+- Limits: only the files git tracks; a local untracked file the build needs would pass locally and fail on Vercel (that is the point).
+  macOS bake output can differ from Vercel's Linux bake (see `scripts/check-live-island.cjs` for the live comparison).
+
+## routing.cjs
+- Purpose: who gets which path. iPhone + iPad WebKit plain `/play` -> pre-built (`pb:choose packs`, island chunk count, pack requests);
+  Chrome desktop + Pixel -> 0 `/island/` requests; iPhone `?prebuilt=0` -> device build.
+- `node scripts/dev/release/routing.cjs <base> [--only=iphone,ipad,desktop,pixel,iphone-pb0] --table`. About 20-40 s per row.
+- Output: one row per device (ok, playToReady, beacon choice, chunks, pack / island requests). FAIL names the row.
+- Limits: the chooser reads connection / memory hints; headless emulation reports Mac values, so a phone on a slow network may route differently.
+
+## failures.cjs
+- Purpose: the failure table of the pre-built path: stall, reset, blockall, hangall, manifesthang, manifest500, corrupt, 404one, offline,
+  bw20k, bw150k, hidden, block (main thread blocked), cpu6slow4g.
+- `node scripts/dev/release/failures.cjs <base> [case ...] --table`. 20-120 s per case; all cases 10-20 min (run it in the background).
+- Output: per case seconds Play -> playable, end state (`pb active/phase` + chunk count, or `device`), `counted` = the stored
+  failure record (`fi2-pb-fail-v1`, `no` = nothing counted), pack requests, page errors. FAIL = a case never became playable.
+  Read `counted` against the design: faults that are the network's fault (offline, hidden, slow) should not count; a corrupt pack or a dead
+  manifest may.
+- Limits: WebKit iPhone for everything except `cpu6slow4g` (Chrome Pixel, `?prebuilt=1`, CDP throttling is Chrome-only).
+
+## crashmarks.cjs
+- Purpose: crash-mark behaviour on a persistent profile: `qr` (second tab opened mid-load, x2), `hidden60`, `death-same` (same-tab death
+  + "fixing" card), `dup2` (duplicate tab x2), `death` (killed mid-load, next visit x2).
+- `node scripts/dev/release/crashmarks.cjs <base> [case ...] --table [--eng=chrome]`. 40-90 s per case (hidden60 adds 60 s); all about 8-12 min.
+- Output: rows per step: `crash` (fi2-crash-v1 level), `pbFail`, `marks` (loading marks left), `pr` (renderer pixel ratio = sharpness), `sharp:` beacons,
+  `card` (fixing card shown), `pb`, `ready`. PASS = every case ends playable with no uncaught page errors; the levels are for you to compare with the design.
+- Limits: a death is modelled by leaving storage as a killed page leaves it (events suppressed, page closed without beforeunload); not a real iOS kill.
+
+## webkit-mem.cjs
+- Purpose: WebKit WebContent `phys_footprint` (MB, via `footprint`): default = before frame 0 / peak / +20 s after controllable; `--title` =
+  sitting on the title at 10 / 30 / 120 s.
+- `node scripts/dev/release/webkit-mem.cjs <base> [query] [--runs=N] [--max=MB]` ; `--title [--at=10,30,120]`. About 60-90 s per run; title mode 125 s.
+- Output: one line `before-f0 / peak / +20s` per run (MB) or the title samples + max. `--max` turns it into a pass / fail budget.
+- Limits: macOS footprint of headless WebKit; use it for before / after comparisons between builds, not as an absolute iPhone number.
+
+## views-diff.cjs
+- Purpose: did the pictures change? 12 fixed views (spawn, main street x2, plaza, stadium outside + inside, harbour, beach, summit, coral cay,
+  train station, night main street) via `__fi2.teleport`, `?time=day|night`, seeded `Math.random`, WebKit iPhone + Chrome desktop; pixel diff of two builds.
+- `node scripts/dev/release/views-diff.cjs <baseA> <baseB> [--profiles=iphone,desktop] [--views=id,id] [--mean=3] [--shots[=dir]] --table`.
+  About 2.5 min per profile per build (serve both builds first).
+- Output: per view max + mean absolute channel difference (0-255); `DIFF` when mean > threshold. Only numbers by default; `--shots` writes
+  A / B / diff PNGs (default `~/Desktop/views-diff`).
+- Limits: animated water, NPCs and the train add noise: run the SAME base against itself once to see the floor (the train station has its own
+  higher threshold). Far views wait until two shots agree. Edit the `VIEWS` table at the top of the file for new points.
+
+## timings.cjs
+- Purpose: Play -> frame 0 / controllable per title dwell (0 / 1 / 3 / 6 / 20 s), cold (fresh context) and warm (second visit), on WebKit
+  iPhone, Chrome Pixel 4x CPU and Chrome desktop; longest title block; tap -> pressed pill; seconds the fill sits at 100%.
+- `node scripts/dev/release/timings.cjs <base> [--profiles=iphone,pixel,desktop] [--dwell=0,1,3,6,20] [--runs=N] [--no-warm] --table`. Full run 25-40 min
+  (background); cheapest `--profiles=iphone --dwell=0 --no-warm` about 20 s.
+- Output: per row `tapPill ms` (tap -> `data-loading` on the pill), `f0 s` (tap -> `fi:town:frame0-end`), `ctrl s` (tap -> wallet + `__fi2.world`),
+  `fullSits s` (fill read 100% until controllable), `titleBlock ms` (longest requestAnimationFrame gap on the title). `--max-ctrl=s` makes it a budget.
+- Limits: the title block is a rAF-gap proxy (WebKit has no long-task API); Chrome Pixel takes the device build on plain `/play`.
+
+## lib.cjs
+Shared helpers: `cli`, `run` (summary line + cleanup + exit code), `launch` / `newContext` / `persistentContext` (profiles iphone, ipad, pixel,
+desktop), `watch`, `play`, beacon parsing, `cdp` throttles, `throttleProxy`, WebKit `footprintSampler`, `heavyLock`, `table`, `saveJson`.
+
+## Release checklist (in order)
+1. `gate.cjs` (10-15 min): load-path tests green.
+2. Build (take the heavy lock: `NEXT_PUBLIC_LOOK_DEFAULT=comic NEXT_DIST_DIR=.next-<name> npx next build`), serve with `next start -p <port>`.
+3. Full suite: `npm run test:quiet` (not replaced by the gate).
+4. `vercel-fileset-sim.cjs`: the deploy's file set bakes; same bake id as the local build.
+5. `routing.cjs <base>`
+6. `failures.cjs <base> --table` (background)
+7. `crashmarks.cjs <base> --table`
+8. `webkit-mem.cjs <base>` and `--title`
+9. `views-diff.cjs <live-or-previous-base> <candidate-base> --shots` (calibrate the noise floor first on a single base)
+10. `timings.cjs <base> --table`
+11. After the push: `node scripts/check-live-island.cjs https://futbolisland.app`, then the owner's phones on the live site (the only real iPhone check).

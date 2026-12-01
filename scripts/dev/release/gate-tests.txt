@@ -1,0 +1,42 @@
+# The load-path iteration gate (scripts/dev/release/gate.cjs): unit / contract tests for the pre-built island path, packs, the title ->
+# Play handoff, load beacons and crash marks, memory / lag switches, and the bundle / upload budgets. One tests/<name>.cjs per line, run in
+# this order by scripts/run-tests.cjs (so manifest flags, env and the TS cache apply). NOT a replacement for the full suite before a push.
+# A name that does not exist on the branch is reported as MISSING and skipped (it is not a failure).
+# Origin (Dec 1 2026): the coordinator's starting list, plus every tests/*.cjs that names lib/town/islandPacks.ts, lib/prebuiltPath.ts,
+# lib/playSession.ts, lib/fastload.ts or components/landing/* (grep) and is part of the load path.
+
+# pre-built path + packs
+prebuilt-path
+prebuilt-loader
+prebuilt-flipfix
+prebuilt-exact
+prebuilt-image
+prebuilt-island
+prebuilt-data
+packs-stable
+pack-codec
+island-preload
+return-warm
+
+# title / landing / Play handoff / progress
+landing
+landing-marker
+load-beacon
+load-progress
+fastload
+play-resume
+
+# crash marks, memory and lag switches, canvas
+crash-record
+load-switches
+mem-switches
+lag-switches
+canvas-release
+comic-inert
+lazy-parts
+
+# budgets and saves
+bundle-budget
+link-skip
+upload-budget
+game-saves
