@@ -30,7 +30,7 @@ function linkSkipOn(){try{return new URLSearchParams(typeof location!=='undefine
 // fastload-1 (Dec 1 2026, `split`, Town passes it when fl_links is on): items the spawn camera's frustum holds come first (nearest first),
 // then the ones only within NEAR_M (behind / beside the camera: frame 0 does not draw them); pendingView() lets frame 0 go once the
 // first group is done, and Town keeps calling step(true) after frame 0, at most one new link per frame with the same idle gap.
-export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,from:{x:number;z:number},deps:{beacon:(s:string)=>void;gap:(fn:()=>void)=>()=>void;split?:boolean}):LinkGate{
+export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,from:{x:number;z:number},deps:{beacon:(s:string)=>void;gap:(fn:()=>void)=>()=>void;split?:boolean;names?:boolean}):LinkGate{
  camera.updateMatrixWorld();
  const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const seen=new Set<string>(),items:{o:Obj;d:number;v:boolean}[]=[],sphere=new T.Sphere(),p=new T.Vector3();
@@ -66,7 +66,7 @@ export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.C
     if(pre<0){stats.ms=Math.round(performance.now()-t0);return;}}/* all passed, or the budget is spent: the next frame goes on */
    const it=items[stats.done++],before=pre>=0?pre:programs(),ts=performance.now();busy=true;
    let finished=false;const fin=()=>{if(finished)return;finished=true;clearTimeout(timer);
-    const n=programs()-before;if(n>0){stats.links+=n;deps.beacon(`link:${stats.links} done ${Math.round(performance.now()-ts)}`);}
+    const n=programs()-before;if(n>0){stats.links+=n;deps.beacon(`link:${stats.links} done ${Math.round(performance.now()-ts)}${deps.names?' '+(it.o.name||it.o.type).slice(0,14)+(it.v?'':' n'):''}`);}
     stats.ms=Math.round(performance.now()-t0);if(disposed)return;cancelGap=deps.gap(()=>{cancelGap=null;busy=false;});};
    const timer=setTimeout(fin,ITEM_WAIT_MS);
    (holder as unknown as {children:T.Object3D[]}).children=[it.o];
