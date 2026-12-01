@@ -2415,7 +2415,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    // its 43 yields each waited for an idle period, which Safari (no requestIdleCallback) makes a 60 ms timer: 2.8 s in WebKit. Image
    // mode yields by time instead (a slice of at most IMG_SLICE_MS). The device build keeps its 500-object slices.
    const timed=image&&imgSliceOn();let t0=performance.now();
-   for(let i=0;i<all.length;i++){batchObject(all[i]);if(timed?(i&63)===63&&performance.now()-t0>IMG_SLICE_MS:i%500===499){yield;t0=performance.now();}}}if(paceDue())yield;
+   for(let i=0;i<all.length;i++){batchObject(all[i]);if(timed?(i&63)===63&&(performance.now()-t0>IMG_SLICE_MS||paceDue()):i%500===499){yield;t0=performance.now();}}}if(paceDue())yield;
   // Far lamps (Leftovers A, Nov 26 night; lampPost.ts LAMP_LOD): a batch holding lamps is ordered [far twins | the rest | kerb piece |
   // near lamps], so each frame draws ONE contiguous range: the near lamps (from the end of the twins) or the twins (up to the near
   // lamps). Every reference to a piece's index (prop records, gashapon pieces, kinds, the kerb piece) moves with it.

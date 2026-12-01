@@ -77,7 +77,10 @@ export function runWaterFill(fill:HTMLElement,{reduced=false,onLevel}:{reduced?:
 export function runProgressFill(fill:HTMLElement,{onLevel,onHandoff}:{reduced?:boolean;onLevel?:(l:number)=>void;onHandoff:()=>void}):Promise<void>{
  const path=prebuiltPath()==='packs'?'pb':prebuiltPath()==='device'?'dev':prebuiltWanted()?'pb':'dev';
  startLoadProgress(path);
- void waitForGame().then(onHandoff);
+ // fastload-2: the game mounts (a synchronous Town scene build, 0.5-1 s) only after the pressed pill has been painted once: with the island
+ // already built at the tap (title warm ready, desktop fast path) the mount ran before the first frame and the tap showed nothing for ~650 ms
+ const painted=new Promise<void>(r=>{requestAnimationFrame(()=>setTimeout(r,0));});
+ void Promise.all([waitForGame(),painted]).then(onHandoff);
  return new Promise(resolve=>{let shown=-1,lastPaint=-1;
   const paint=(level:number)=>{if(Math.abs(level-lastPaint)>=.001||level>=1){lastPaint=level;fill.style.transform=`translateY(${((1-level)*100).toFixed(2)}%)`;}
    const pct=Math.min(100,Math.floor(level*100));if(pct!==shown){shown=pct;onLevel?.(pct);}};

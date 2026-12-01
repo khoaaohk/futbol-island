@@ -9,15 +9,15 @@ const pw=require('/Users/khoado/Desktop/Warp Claude Projects/futbol-island/.clau
 const fs=require('fs');
 const [mode,url,dwellS='0',out='/tmp/fl2b/out.json']=process.argv.slice(2);
 const prof=process.env.FL_PROFILE||'iphone',desk=prof==='desk',warm=process.env.FL_WARM==='1',cpu=+(process.env.FL_CPU||(desk?1:4));
-const PROBE=`(()=>{if(window.__p2)return;const P=window.__p2={lag:0,lagAt:0,taps:[],long:0,full:0,cover:0,press:0,playMark:0};let last=performance.now();
- const tick=()=>{const n=performance.now(),g=n-last-10;if(!P.playMark&&g>P.lag){P.lag=g;P.lagAt=n;}last=n;setTimeout(tick,10);};setTimeout(tick,10);
+const PROBE=`(()=>{if(window.__p2)return;const P=window.__p2={lag:0,lagAt:0,gaps:[],taps:[],long:0,full:0,cover:0,press:0,playMark:0,maxLevel:0,levelAtCover:null};let last=performance.now();
+ const tick=()=>{const n=performance.now(),g=n-last-10;if(!P.playMark&&g>P.lag){P.lag=g;P.lagAt=n;}if(!P.playMark&&g>100)P.gaps.push([Math.round(performance.timeOrigin+n-g),Math.round(g)]);last=n;setTimeout(tick,10);};setTimeout(tick,10);
  try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(!P.playMark&&e.duration>P.long)P.long=e.duration;}).observe({type:'longtask',buffered:true});}catch(e){}
  document.addEventListener('pointerdown',e=>{const ts=e.timeStamp;requestAnimationFrame(()=>{if(!P.playMark)P.taps.push(Math.round(performance.now()-ts));});},{capture:true,passive:true});
  const pm=()=>{const m=performance.getEntriesByName('fi:play');return m.length?m[0].startTime:0;};
- const mo=new MutationObserver(()=>{const b=document.querySelector('[data-landing-play][data-loading]');if(b&&!P.press){P.press=-1;requestAnimationFrame(()=>{P.playMark=pm()||P.playMark;P.press=Math.round(performance.now()-(P.playMark||performance.now()));});}});
- const arm=()=>mo.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-loading']});if(document.documentElement)arm();
- const f=()=>{if(!P.playMark){const m=pm();if(m)P.playMark=m;}const e=document.querySelector('[data-level]');if(e&&!P.full&&+e.dataset.level>=.999)P.full=performance.now();if(!P.cover)requestAnimationFrame(f);};requestAnimationFrame(f);
- window.addEventListener('fi2-island-cover-done',()=>{P.cover=performance.now();});})()`;
+ const mo=new MutationObserver(()=>{const b=document.querySelector('[data-title-scene][data-launch]');if(b&&!P.press){P.press=-1;P.mut=performance.now();requestAnimationFrame(()=>{P.pressFromMut=Math.round(performance.now()-P.mut);P.playMark=pm()||P.playMark;P.press=Math.round(performance.now()-(P.playMark||performance.now()));});}});
+ const arm=()=>mo.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-launch']});if(document.documentElement)arm();
+ const f=()=>{if(!P.playMark){const m=pm();if(m){P.playMark=m;P.press=Math.round(performance.now()-m);}}const e=document.querySelector('[data-level]');if(e){const v=+e.dataset.level;if(v>P.maxLevel)P.maxLevel=v;if(!P.full&&v>=.999)P.full=performance.now();}if(!P.cover)requestAnimationFrame(f);};requestAnimationFrame(f);
+ window.addEventListener('fi2-island-cover-done',()=>{P.cover=performance.now();P.levelAtCover=P.maxLevel;});})()`;
 (async()=>{
  const b=mode==='webkit'?await pw.webkit.launch():await pw.chromium.launch({channel:'chrome',args:['--mute-audio']});
  const dev=desk?{viewport:{width:1440,height:900}}:{...pw.devices[prof==='pixel'?'Pixel 7':'iPhone 13']};
@@ -43,7 +43,7 @@ const PROBE=`(()=>{if(window.__p2)return;const P=window.__p2={lag:0,lagAt:0,taps
   if(!(await p.locator('[data-job-wallet]').count())){const c=p.getByRole('button',{name:/^Play$/i}).first();if(await c.count())await c.click({timeout:2000}).catch(()=>{});}}
  await p.waitForTimeout(1500);
  const bc=await p.evaluate(()=>localStorage.getItem('fi2-load-beacon-v1')).catch(()=>null);
- const P=await p.evaluate(()=>window.__p2).catch(()=>null);
+ const P=await p.evaluate(()=>({...window.__p2,marks:performance.getEntriesByType('mark').filter(m=>/play|launch/.test(m.name)).map(m=>m.name+'@'+Math.round(m.startTime))})).catch(()=>null);
  await b.close();
  const r=bc?JSON.parse(bc):{t0:0,steps:[]};
  const pi=r.steps.findIndex(x=>x[0]==='play'),pl=r.steps[pi];const after=pi>=0?r.steps.slice(pi):[];
@@ -52,7 +52,8 @@ const PROBE=`(()=>{if(window.__p2)return;const P=window.__p2={lag:0,lagAt:0,taps
  const res={mode,prof,warm,cpu,url,dwell:+dwellS,frame0:rel(/^town:frame0-end/),ctl:rel(/^game:interactive/),
   titleWarm:pre(/^warm:ready/)?'ready':pre(/^warm:start/)?'started':'none',parked:pre(/^warm:parked/),
   titleLagMax:P?Math.round(P.lag):null,titleLongTask:P?Math.round(P.long)||null:null,tapsMax:P&&P.taps.length?Math.max(...P.taps):null,taps:P?P.taps:null,
-  press:P?P.press:null,fullBeforeIsland:P&&P.full&&P.cover?+(Math.max(0,P.cover-P.full)/1000).toFixed(2):null,
+  press:P?P.press:null,pressFromMut:P?P.pressFromMut:null,marks:P?P.marks:null,fullBeforeIsland:P&&P.cover?(P.full?+(Math.max(0,P.cover-P.full)/1000).toFixed(2):0):null,levelAtCover:P?P.levelAtCover:null,
+  bigGaps:P?P.gaps.map(([at,g])=>[+((at-r.t0)/1000).toFixed(2),g,(r.steps.filter(x=>x[1]<=at-r.t0).pop()||['?'])[0]]).sort((a,b)=>b[1]-a[1]).slice(0,6):null,
   fl:(r.steps.find(x=>/^fl:fast/.test(x[0]))||[null])[0],fb:(after.find(x=>/^pb:fallback|^pb:choose device/.test(x[0]))||[null])[0],errors:errors.slice(0,3)};
  fs.writeFileSync(out,JSON.stringify({...res,steps:r.steps}));
  console.log(JSON.stringify(res));
