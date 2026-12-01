@@ -134,7 +134,7 @@ import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
 import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {memOn} from '@/lib/memSwitches';
 import {lagOn} from '@/lib/lagSwitches';// play-lag fixes (HITCHES-DEC1): each behind &lag_<name>=0
-import {createPlayCompile,watchNewPrograms,type PlayCompile} from '@/lib/graphics/playCompile';import {freeGeometryCopiesJob,runIdleSlices} from '@/lib/graphics/geometryCopies';import {isProductionHost} from '@/lib/dev/debugHooks';
+import {createPlayCompile,watchNewPrograms,type PlayCompile} from '@/lib/graphics/playCompile';import {freeGeometryCopiesJob,runIdleSlices} from '@/lib/graphics/geometryCopies';import {createBallTargetList,buildBallTargetsFresh} from '@/lib/town/ballTargetList';import {isProductionHost} from '@/lib/dev/debugHooks';
 import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
 import {comicTrim,FAR_PEOPLE_SHADOW} from '@/lib/graphics/comicHeatTrim';
 import {createCharacterArrival} from '@/lib/graphics/characterArrival';
@@ -1481,6 +1481,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // mutation that can restyle the page's :has() rules). Write only on change, like setUIHidden.
     const setCardInactive=(button:HTMLButtonElement)=>{if(!button.disabled)button.disabled=true;if(button.tabIndex!==-1)button.tabIndex=-1;};
     let uploadGate:UploadGate|null=null;let canvasGate:CanvasUploadGate|null|undefined;const uploadDone=(st:UploadGate['stats'])=>{(window as Window&{__fiUpload?:unknown}).__fiUpload=st;};
+    const lagGc=lagOn('gc'),ballTargetList=createBallTargetList(),ballTargetSources={npcs:islandNpcs.entries,volley:volleyballGame.entries,volleyVisible:false,coach:coachPractice.entries,fields:games.entries};// lag_gc
     let playCompile:PlayCompile|null=null;// lag_compile: Town's real scene compiled behind the loading card (lib/graphics/playCompile.ts)
     let firstFrame=true,lastRendered=0,shadowElevation=0,boostLean=0,flightHeading=player.root.rotation.y;
     // Summit Isle hops (lib/town/slopeHop.ts): the landing squash (strength 0…1, age s), the in-air pitch, and the camera's eased height.
@@ -2029,7 +2030,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(input.current.juggle&&!rooftop.state.falling)walkBall.keepUp(ballPlayer,wallTarget??undefined);
       if(!keys.has('j')&&!keepUpHeld.current)walkBall.keepUpRelease();
       walkBall.updateWallTarget(ballPlayer,wallTarget??undefined);
-      const targets:BallHitTarget[]=[...islandNpcs.entries.map(e=>({id:'npc:'+e.id,...e.position})),...volleyballGame.entries.filter(()=>volleyballGame.root.visible).map(e=>({id:'npc:'+e.id,...e.position})),...coachPractice.entries.map(e=>({id:'npc:'+e.id,...e.position})),...games.entries.flatMap(e=>Array.from(e.rigs.entries()).filter(([,rig])=>e.root.visible&&rig.root.visible).map(([id,rig])=>({id:'field:'+e.venue.id+':'+id,x:rig.root.position.x,y:rig.root.position.y,z:rig.root.position.z})))];
+      ballTargetSources.volleyVisible=volleyballGame.root.visible;const targets:BallHitTarget[]=lagGc?ballTargetList.build(ballTargetSources):buildBallTargetsFresh(ballTargetSources);// lag_gc: one pooled list (lib/town/ballTargetList.ts)
       const ballAway=walkBall.state.mode==='shot'||walkBall.state.mode==='return';
       if(!liveKnockout.joined&&input.current.charging&&!rooftop.state.falling&&!water.inWater&&walkBall.state.mode!=='charging'&&(!ballAway||shotHold.current&&performance.now()-shotHold.current.start>180)){if(ballAway)walkBall.reset(ballPlayer);walkBall.beginCharge(ballPlayer,ballPlayer.yaw);}
       if(walkBall.state.mode==='charging'&&!input.current.charging&&!input.current.kick)walkBall.reset(ballPlayer);

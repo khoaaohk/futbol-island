@@ -14,7 +14,7 @@ function load(file,globals={}){const m={exports:{}};vm.runInNewContext(ts.transp
 // 2. Off-screen townsfolk step their routines at 10 Hz; on-screen, near, stunned, frozen and conversing ones every frame.
 {const npcs=read('lib/graphics/islandNpcs.ts');
  assert.match(npcs,/if\(!camera\|\|entry\.near\|\|entry\.stunned\|\|entry\.routine\.partner!==null\|\|frozen\.has\(entry\.id\)\)\{fastRoutine\.push\(entry\);continue;\}/);
- assert.match(npcs,/\(viewFrustum\.intersectsSphere\(viewSphere\)\?fastRoutine:slowRoutine\)\.push\(entry\);/);
+ assert.match(npcs,/\(viewFrustum\.intersectsSphere\(viewSphere\)\?\(lagNpc&&entry\.distance>LAG_NPC_FAR_M&&!entry\.definition\.travel\?farRoutine:fastRoutine\):slowRoutine\)\.push\(entry\);/);// lag_npc (Dec 1 2026): far on-screen ones step every 2nd frame
  assert.match(npcs,/slowRoutineDt>=\.1/);
  assert.match(npcs,/rig\.setBeanLook\(dress\.look,dress\.outfit\);releaseHiddenClassic\(rig\.root\);root\.add\(rig\.root\);/,'townsfolk release the classic body geometry the bean skin hides');
  // the release only touches skin-hidden meshes
