@@ -14,7 +14,8 @@ const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeom
 const t0=Date.now();
 const cache=new Map(),storage=new Map(),gradient={addColorStop(){}};let seed=12345;
 const M=Object.create(Math);M.random=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
-const ctx=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
+const measured=new Map();// BAKE_TRACE_MEASURE=1: who calls measureText during the build
+const ctx=new Proxy({measureText(t){if(process.env.BAKE_TRACE_MEASURE){const st=(new Error().stack||'').split('\n').slice(2,4).map(l=>l.trim()).join(' < ');measured.set(st,(measured.get(st)||0)+1);}return {width:t.length*20};},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
 const search='?look='+look;
 const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
@@ -33,8 +34,16 @@ function load(name){
 const marks=[];
 const lb=load('lib/loadBeacon.ts'),orig=lb.beacon;lb.beacon=(step,...rest)=>{if(memTable){global.gc&&global.gc();const m=process.memoryUsage();marks.push([step,Date.now()-t0,m.heapUsed,m.arrayBuffers]);}return orig(step,...rest);};
 // typed-array allocation count (three's BufferAttribute is constructed from typed arrays made in this realm or three's)
-let W;const scene=new T.Scene();const world=load('lib/town/world.ts');const tb=Date.now();W=world.buildTown(scene);const buildMs=Date.now()-tb;
+if(process.env.BAKE_COUNT_MATH){const fns=['sin','cos','tan','exp','log','pow','atan2','atan','asin','acos','cbrt','log2','log10','expm1','log1p','sinh','cosh','tanh','hypot','asinh','acosh','atanh'];const cnt={};for(const f of fns){const o=Math[f];cnt[f]=0;Math[f]=function(){cnt[f]++;return o.apply(null,arguments);};M[f]=Math[f];}process.on('exit',()=>console.log('math calls',JSON.stringify(cnt)));}
+// Chrome's Math (correctly rounded sin / cos / tan / exp / log / atan / atan2 / asin / acos / cbrt / pow): the builders and three.js use this
+// realm's Math (the sandbox's Math inherits from it), so Node builds the bytes Chrome builds (scripts/crMath.cjs; --native-math = Node's own).
+const crMath=require('./crMath.cjs');const uninstallMath=args.includes('--native-math')?()=>{}:crMath.install(Math);
+if(process.env.BAKE_COUNT_MATH){const ex={};const op=Math.pow;Math.pow=(a,b)=>{const k=Number.isInteger(b)?'int'+b:'frac '+(new Error().stack||'').split('\n')[2].trim().replace(/\(.*\//,'(');ex[k]=(ex[k]||0)+1;return op(a,b);};process.on('exit',()=>console.log('pow exponents',JSON.stringify(ex)));}
+let W;const scene=new T.Scene();const world=load('lib/town/world.ts');const tb=Date.now();W=world.buildTown(scene);const buildMs=Date.now()-tb;uninstallMath();if(crMath.stats.ambiguous||crMath.stats.big)console.warn(`crMath: ${crMath.stats.ambiguous} ambiguous, ${crMath.stats.big} huge-argument calls fell back to Node's Math`);
 if(process.env.BAKE_PROBE){const c=[];scene.traverse(o=>{if(o.isMesh&&o.userData.mergeIndex===+process.env.BAKE_PROBE)c.push(o);});console.log('probe',c.map(o=>o.name+' '+o.geometry.attributes.position.count));process.exit(0);}
+// --digest=<file>: per-chunk digest only (scripts/pbexact-digest.cjs; compared with Chrome's by scripts/pbexact-dump.cjs / tests/prebuilt-exact.cjs), no bins.
+for(const [k,v] of measured)console.log('measureText',v,k);
+const digestArg=args.find(a=>a.startsWith('--digest='));if(digestArg){const d=require('./pbexact-digest.cjs').digestScene(scene);fs.writeFileSync(digestArg.slice(9),JSON.stringify(d));const raw=args.find(a=>a.startsWith('--raw='));if(raw)fs.writeFileSync(digestArg.slice(9)+'.raw.json',JSON.stringify(require('./pbexact-digest.cjs').rawSlices(scene,raw.slice(6).split(','))));const det=args.find(a=>a.startsWith('--detail='));if(det)fs.writeFileSync(digestArg.slice(9)+'.detail.json',JSON.stringify(require('./pbexact-digest.cjs').pieceDetail(scene,det.slice(9).split(',').map(Number))));console.log(`digest ${d.length} chunks -> ${digestArg.slice(9)} (build ${(buildMs/1000).toFixed(1)} s)`);process.exit(0);}
 const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});
 chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
 const missing=[];const seen=new Set(chunks.map(c=>c.userData.mergeIndex));const maxI=Math.max(...seen);for(let i=0;i<=maxI;i++)if(!seen.has(i))missing.push(i);
