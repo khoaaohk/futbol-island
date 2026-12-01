@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {sharedBackdrop,dropSharedBackdrop,chunkCellKey,isChunk,type FishingBackdrop} from './fishingBackdrop';
+import {sharedBackdrop,dropSharedBackdrop,chunkCellKey,isChunk,isLazyBackdrop,type FishingBackdrop} from './fishingBackdrop';
 
 /**
  * Focus mode: "while fishing, pause everything in the background" (Oct 12 2026; docs/performance-guide.md "Fishing focus mode").
@@ -92,7 +92,9 @@ export function createFocusMode(scene:T.Scene,renderer?:{render:(scene:T.Scene,c
   prepareBackdrop(budgetMs=6){if(!renderer)return true;backdrop??=sharedBackdrop(scene);backdrop.step(budgetMs);stats.backdropReady=backdrop.ready;return backdrop.ready;},
   /** Is any part of this group (measured once) within `radius` of the focus point? */
   near(root:T.Object3D,radius:number){const e=measure(root);if(!e)return false;return Math.hypot(e.x-cx,e.z-cz)-e.r<radius;},
-  exit(){if(!on)return;on=false;selected=false;skip.length=0;stats.chunksHidden=stats.unitsHidden=stats.nearCells=0;},
+  exit(){if(!on)return;on=false;selected=false;skip.length=0;stats.chunksHidden=stats.unitsHidden=stats.nearCells=0;
+   // prebuilt-2: a streamed island's backdrop is LAZY (fishingBackdrop.ts createLazyBackdrop): built for the session, released after.
+   if(isLazyBackdrop(backdrop)){backdrop.release();stats.backdropReady=false;}},
   dispose(){this.exit();if(renderer&&original)renderer.render=original;backdrop?.dispose();backdrop=null;dropSharedBackdrop(scene);groups.clear();},
  };
 }

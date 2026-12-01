@@ -43,7 +43,7 @@ function load(name){
  const rnd=v=>Math.round(v*1e4)/1e4,objs=[];scene.traverse(o=>{if(o.name.startsWith('island-chunk-')||o.name.startsWith('fishing-backdrop-'))return;/* the backdrop: made during the stream in image mode, at Town's idle time otherwise */const g=o.geometry,p=g&&g.getAttribute&&g.getAttribute('position');
   objs.push([o.type,o.name,o.visible,...o.matrixWorld.elements.map(rnd),p?p.count:-1,g&&g.index?g.index.count:-1,o.material&&!Array.isArray(o.material)?o.material.type:''].join(','));});
  data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
- data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
+ data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
 }
 const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
 let A,B;if(process.env.NUDGE){const un=crm.install(Math);A=await world('?look=comic');un();nudgeMath();B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');
@@ -72,5 +72,19 @@ console.log(`bit-identical: ${A.chunks.length}/${A.chunks.length} chunks; ${view
 if(A.data.scene!==B.data.scene){const a=new Set(A.data.objList),b=new Set(B.data.objList);console.log('only normal:',A.data.objList.filter(x=>!b.has(x)).slice(0,8).map(x=>x.slice(0,140)));console.log('only prebuilt:',B.data.objList.filter(x=>!a.has(x)).slice(0,8).map(x=>x.slice(0,140)));}
 for(const k of [...DATA,'propSpecs','sceneObjects','scene'])assert.equal(B.data[k],A.data[k],'final '+k);
 console.log(`final scene: ${A.data.sceneObjects} non-chunk objects, hash ${A.data.scene} equal; ${JSON.parse(A.data.propSpecs).length} prop specs equal`);
+// prebuilt-2: the streamed island's fishing backdrop is LAZY: nothing at load; built from the packs on the first step (a fishing
+// session), identical to the device build's backdrop of the same chunks; released at the session's end; built again next time.
+if(!process.env.NUDGE){const isBd=o=>o.name.startsWith('fishing-backdrop-');let at0=0;B.scene.traverse(o=>{if(isBd(o))at0++;});assert.equal(at0,0,'backdrop meshes at load');
+ const lz=B.fb.sharedBackdrop(B.scene);assert.equal(lz.lazy,true,'shared backdrop is lazy');assert.equal(B.fb.sharedBackdropReady(B.scene),true);
+ const ref=A.fb.createFishingBackdrop(A.scene);ref.step(Infinity);
+ const build=async()=>{const t=Date.now();const f0=B.fetchCalls.length;lz.step();while(!lz.ready&&!lz.failed&&Date.now()-t<120000){await new Promise(r=>setTimeout(r,5));lz.step();}assert.ok(lz.ready,'lazy backdrop never ready: '+B.steps.filter(x=>x.startsWith('pb:backdrop')).join(' | '));return {ms:Date.now()-t,fetches:B.fetchCalls.length-f0};};
+ const r1=await build();
+ for(const k of ['vertices','triangles','coarseTriangles','pieces','kept','boxed','dropped'])assert.equal(lz.stats[k],ref.stats[k],'backdrop '+k);
+ assert.deepEqual([...lz.meshes.keys()],[...ref.meshes.keys()]);
+ for(const [region,m] of ref.meshes){const g=lz.meshes.get(region).geometry,h=m.geometry;for(const a of ['position','color','normal'])assert.ok(buf(g.attributes[a]).equals(buf(h.attributes[a])),'backdrop '+region+' '+a);}
+ const near=new Set(),from={x:103,z:-20};lz.select(near,undefined,from);ref.select(near,undefined,from);for(const [region,m] of ref.meshes){const g=lz.meshes.get(region).geometry,h=m.geometry;assert.equal(g.drawRange.count,h.drawRange.count);assert.ok(buf(g.index).subarray(0,g.drawRange.count*4).equals(buf(h.index).subarray(0,h.drawRange.count*4)),'backdrop index '+region);}
+ lz.release();let after=0;B.scene.traverse(o=>{if(isBd(o))after++;});assert.equal(after,0,'released');assert.equal(lz.ready,false);
+ const r2=await build();assert.equal(lz.builds,2);lz.release();
+ console.log(`lazy backdrop: none at load; built on demand in ${r1.ms} ms (${r1.fetches} pack reads), identical to the device build (${ref.stats.vertices} vertices); released; rebuilt in ${r2.ms} ms`);}
 console.log('prebuilt-image: ok');
 })().catch(e=>{console.error(e);process.exit(1);});

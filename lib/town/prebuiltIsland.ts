@@ -6,7 +6,7 @@ import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
-import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop} from '../graphics/fishingBackdrop';
+import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop,createLazyBackdrop,primeBackdropColors,type BackdropSourceInfo,type FishingBackdrop} from '../graphics/fishingBackdrop';
 import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr} from '../graphics/geometryCopies';
 
 /**
@@ -135,6 +135,30 @@ function upload(meshes:T.Mesh[]):boolean{
  finally{(up.holder as unknown as {children:T.Object3D[]}).children=[];r.setRenderTarget(prev);r.shadowMap.enabled=sh;r.autoClear=ac;meshes.forEach((m,i)=>{m.visible=saved[i].v;m.frustumCulled=saved[i].f;m.onBeforeRender=saved[i].b;});}
  return true;}
 const tick=()=>new Promise<void>(res=>setTimeout(res,0));
+/** `&pblazy=0`: the backdrop built during the stream as before (A/B). */
+const lazyBackdropOn=()=>{try{return new URLSearchParams(urlSearch()).get('pblazy')!=='0';}catch{return true;}};
+/**
+ * The streamed island's fishing backdrop, LAZY (fishingBackdrop.ts createLazyBackdrop): nothing at load; at a fishing session's first
+ * focused frame the packs that hold a backdrop source are read again (HTTP cache / Cache Storage: no download on a warm cache), one
+ * at a time, each chunk handed to the writer as a throwaway mesh (the slot's material, name and userData; views on the pack), then the
+ * pack is dropped. The texture averages are taken NOW (the textures' pixels may be released later).
+ */
+function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],infos:(BackdropSourceInfo|null)[]){
+ primeBackdropColors(new Set(meshes.map(x=>x.material as T.Material)));
+ const need=new Set<string>();infos.forEach((b,i)=>{if(b)need.add(String(i));});
+ const order=m.packs.filter(p=>p.chunks.some(c=>need.has(c))).map(p=>p.id),inOrder=new Set(order);
+ let extras:T.Mesh[]=[];
+ return createLazyBackdrop(scene,()=>{extras=backdropSources(scene).extras;return planFishingBackdrop([...infos,...extras.map((e,k)=>backdropSourceInfo(e,'extra:'+k))]);},
+  async(add,signal)=>{
+   extras.forEach((e,k)=>add(e,'extra:'+k));
+   const st=resilientPacks(m,o=>streamPacks(m,{order:o?o.filter(id=>inOrder.has(id)):order,signal,maxAlive:2,concurrency:1,retries:2,stallMs:15000,timeoutMs:60000}),{attempts:2,signal});
+   for await(const pack of st){
+    for(const c of pack.chunks){if(!need.has(c.key))continue;const i=Number(c.key),src=meshes[i];
+     const tmp=new T.Mesh(chunkToGeometry(c),src.material as T.Material);tmp.name=src.name;tmp.userData=src.userData;add(tmp,i);}
+    st.release(pack.id);await tick();if(signal.aborted)return;}
+  },
+  {onBuilt:(ms,b)=>beacon(`pb:backdrop ${ms}ms v${(b.vertices/1e6).toFixed(2)}M`),onFail:e=>{beacon(('pb:backdrop-fail '+String((e as Error)?.message??e)).slice(0,72));try{console.warn('[prebuilt] backdrop:',e);}catch{}}});
+}
 /**
  * Fills the slots pack by pack (nearest the spawn first). `coarse`: phone → static shadow proxies are fed (today's `enabled` test).
  * `keepCpu` (tests): never free. Resolves when every chunk is in; rejects with PrebuiltFallback.
@@ -146,9 +170,12 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
   try{
    if(!iter||!first||!stream)throw new PrebuiltFallback('no-stream');
    const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>(c as unknown as {shadow:never}).shadow))):null;
-   const {extras}=backdropSources(scene);
-   const fp=beginFishingBackdrop(scene,planFishingBackdrop([...meta.map(c=>(c as unknown as {backdrop:never}).backdrop),...extras.map((m,k)=>backdropSourceInfo(m,'extra:'+k))]));
-   extras.forEach((m,k)=>fp.addChunk(m,'extra:'+k));
+   // prebuilt-2: the fishing backdrop is LAZY (built from the packs at the first fishing session, released after): `&pblazy=0` = the
+   // Nov 30 build during the stream (held all session, ~180 MB of CPU arrays).
+   const lazyBd=lazyBackdropOn(),m0=manifest!;
+   const {extras}=lazyBd?{extras:[] as T.Mesh[]}:backdropSources(scene);
+   const fp=lazyBd?null:beginFishingBackdrop(scene,planFishingBackdrop([...meta.map(c=>(c as unknown as {backdrop:never}).backdrop),...extras.map((m,k)=>backdropSourceInfo(m,'extra:'+k))]));
+   extras.forEach((m,k)=>fp!.addChunk(m,'extra:'+k));
    let r=await first;first=null;let n=0,k=0,freed=0;
    while(!r.done){const pack=r.value,meshes:T.Mesh[]=[];
     for(const c of pack.chunks){const s=slots[Number(c.key)];if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
@@ -158,7 +185,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
      // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
      // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
      if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos)keepCpuAttr(pos as T.BufferAttribute);}
-     s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp.addChunk(s.mesh);s.filled=true;meshes.push(s.mesh);n++;}
+     s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp?.addChunk(s.mesh);s.filled=true;meshes.push(s.mesh);n++;}
     if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
     // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
     // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
@@ -167,7 +194,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
     stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
     await tick();r=await iter.next();}
    if(n!==slots.length)throw new PrebuiltFallback(`chunks ${n}/${slots.length}`);
-   setSharedBackdrop(scene,fp.finish());shadowB=sp;
+   setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,m0,slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null)) as unknown as FishingBackdrop);shadowB=sp;
    beacon(`pb:chunks ${n}`);beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
   finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}

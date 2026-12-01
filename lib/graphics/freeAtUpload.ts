@@ -24,7 +24,7 @@ export function freeupEnabled(comic:boolean):boolean{
  return on;
 }
 /** Build the scene's fishing backdrop now, `budgetMs` at a time (generator: one step per call); true when ready. */
-export function prepareBackdropForFree(scene:T.Scene,budgetMs=8):boolean{return sharedBackdrop(scene).step(budgetMs);}
+export function prepareBackdropForFree(scene:T.Scene,budgetMs=8):boolean{return sharedBackdropReady(scene)||sharedBackdrop(scene).step(budgetMs);}// a lazy (streamed) backdrop: nothing to build now
 /** Free the CPU copies of these (or all the scene's) chunks that are on the GPU, once the backdrop has copied them. Bytes freed. */
 export function freeChunksAfterUpload(scene:T.Scene,objects?:readonly T.Object3D[],keepShape=false):number{
  if(!sharedBackdropReady(scene))return 0;

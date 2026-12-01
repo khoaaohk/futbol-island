@@ -375,7 +375,59 @@ export type FishingBackdrop=ReturnType<typeof backdropShell>['backdrop'];
  *  (lib/graphics/freeAtUpload.ts: the warm build or Town builds it first), then the same one is used by focus mode. */
 const shared=new WeakMap<T.Scene,FishingBackdrop>();
 export function sharedBackdrop(scene:T.Scene):FishingBackdrop{let b=shared.get(scene);if(!b){b=createFishingBackdrop(scene);shared.set(scene,b);}return b;}
-export function sharedBackdropReady(scene:T.Scene):boolean{return !!shared.get(scene)?.ready;}
+/** True when nothing needs the chunks' CPU arrays for the backdrop any more: it is built, or it is a LAZY one (a streamed island:
+ *  built from the packs at the first fishing session, lib/town/prebuiltIsland.ts), so the chunks may be freed. */
+export function sharedBackdropReady(scene:T.Scene):boolean{const b=shared.get(scene);return !!b&&(b.ready||(b as {lazy?:boolean}).lazy===true);}
 export function dropSharedBackdrop(scene:T.Scene){shared.delete(scene);}
 /** A streamed island registers the backdrop it built per chunk (`beginFishingBackdrop(...).finish()`) as the scene's shared one. */
 export function setSharedBackdrop(scene:T.Scene,backdrop:FishingBackdrop){shared.set(scene,backdrop);}
+
+/** Texture averages computed now (while the textures' pixels are surely there), so a backdrop built later colours its pieces the same. */
+export function primeBackdropColors(materials:Iterable<T.Material>){for(const m of materials){const map=(m as T.MeshStandardMaterial).map;if(map)textureAverage(map);}}
+
+/**
+ * LAZY backdrop (prebuilt-2, Nov 30 2026; FRAME0-SPIKE-NOV30.md: the four backdrop meshes held ~180 MB of CPU arrays all session on a
+ * streamed island, WebContent 1541 -> 2294 MB at warm:backdrop on the Mac). Nothing is built or held at load: the first `step()` (a
+ * fishing session's first focused frame, focusMode.ts) starts `feed`, which hands every planned source to `add` (the streamed island
+ * re-reads its packs, from the HTTP cache / Cache Storage, a pack at a time); until it is done the focused frame draws the real island
+ * as before. `release()` (the session ends) disposes the built meshes and arrays; the next session builds again. A failed feed
+ * leaves the real island drawn (as `?fishfocus=hold`) for the rest of the page.
+ * Same members as a built backdrop (focusMode reads ready / step / cells / select / updateLights / meshes / stats / dispose).
+ */
+export type BackdropFeed=(add:(mesh:T.Mesh,id:number|string)=>void,signal:AbortSignal)=>Promise<void>;
+export function createLazyBackdrop(scene:T.Scene,makePlan:()=>FishingBackdropPlan,feed:BackdropFeed,hooks:{onBuilt?:(ms:number,stats:BackdropStats)=>void;onFail?:(e:unknown)=>void}={}){
+ let inner:FishingBackdrop|null=null,ac:AbortController|null=null,failed=false,builds=0;
+ const idle:BackdropStats={built:false,sources:0,pieces:0,kept:0,boxed:0,coarseTriangles:0,drawnTriangles:0,workMs:0,dropped:0,droppedKinds:{},vertices:0,triangles:0,buildMs:0};
+ const none=new Map<BackdropRegion,T.Mesh>();
+ function start(){
+  const me=new AbortController();ac=me;builds++;const t0=performance.now();
+  let fp:ReturnType<typeof beginFishingBackdrop>|null=null;
+  void (async()=>{
+   try{fp=beginFishingBackdrop(scene,makePlan());const f=fp;await feed((mesh,id)=>{f.addChunk(mesh,id);},me.signal);
+    if(me.signal.aborted)return;const b=f.finish();fp=null;
+    if(ac!==me){b.dispose();return;}
+    inner=b;try{hooks.onBuilt?.(Math.round(performance.now()-t0),b.stats);}catch{}}
+   catch(e){if(me.signal.aborted)return;failed=true;try{hooks.onFail?.(e);}catch{}}
+   finally{if(ac===me&&!inner)ac=null;if(fp)fp=null;}
+  })();
+ }
+ const lazy={lazy:true as const,
+  get stats(){return inner?.stats??idle;},
+  get material(){return inner?.material??null;},
+  get meshes(){return inner?.meshes??none;},
+  get ready(){return !!inner;},
+  /** Starts the build (once per session); true when built. `budgetMs` is ignored: the feed slices itself (a pack per task). */
+  step(_budgetMs?:number){if(inner)return true;if(!ac&&!failed)start();return false;},
+  cells(){return inner?inner.cells():[];},
+  select(near:ReadonlySet<string>,frustum?:T.Frustum,from?:{x:number;z:number}){return inner?inner.select(near,frustum,from):false;},
+  updateLights(){inner?.updateLights();},
+  /** The session ended: stop a build in progress, dispose a built one (meshes, GPU buffers, CPU arrays). */
+  release(){ac?.abort();ac=null;if(inner){inner.dispose();inner=null;}},
+  get builds(){return builds;},
+  get failed(){return failed;},
+  dispose(){lazy.release();},
+ };
+ return lazy;
+}
+/** Is this backdrop a lazy one (`createLazyBackdrop`)? */
+export const isLazyBackdrop=(b:unknown):b is ReturnType<typeof createLazyBackdrop>=>!!b&&(b as {lazy?:boolean}).lazy===true;
