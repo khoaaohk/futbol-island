@@ -31,7 +31,7 @@ const W:Omit<LibraryWords,'groups'>&{groups:Record<'game'|'train'|'more',{title:
  /* Nov 20 2026 (new layout SEO): like the English page, the title leads with the search ("aprende fútbol para niños"). */
  title:'Aprende fútbol para niños: lecciones, reglas y ejercicios',
  description:'Aprende fútbol gratis, para niños de 7 a 12 años: lecciones con pruebas, las reglas, las posiciones, formaciones, ejercicios y planes de práctica.',
- h1:'Aprende fútbol: la biblioteca de Futbol Island',crumb:'Biblioteca',
+ h1:'Aprende fútbol: Educación de Futbol Island',crumb:'Educación',
  lead:'Futbol Island enseña a niños de 7 a 12 años cómo funciona el fútbol: las reglas, las posiciones, cómo se ordena un equipo y cómo pasar, defender y marcar. Los padres y entrenadores tienen ejercicios, planes de práctica y herramientas para imprimir. Todo aquí es gratis.',
  play:'Juega gratis',heroAlt:'Futbol Island desde arriba: una plaza, una cancha pequeña con reja y jugadores caminando',insetAlt:'La pantalla Island paths del juego: un camino de lecciones con pestañas para 7v7, 9v9, 11v11 y Futsal',
  playTitle:'Juégalo en la isla',playLine:'Cada lección también se juega en una cancha del juego, con jugadores que se mueven y un quiz corto. Es gratis y funciona en el navegador. El juego está en inglés por ahora.',
@@ -91,7 +91,7 @@ export function LibraryEsPage(){
   <JsonLd data={breadcrumbLd(CRUMBS)}/>
   <JsonLd data={esLd(collectionLd({name:W.h1,path:PATH,description:W.description,published:LIBRARY_PUBLISHED,modified:SITE_UPDATED.library,items:sections.map(c=>({name:c.name,path:c.href}))}))}/>
   <LibraryPage crumbs={<EsBreadcrumbs crumbs={CRUMBS}/>} h1={W.h1} lead={W.lead} play={W.play} playTitle={W.playTitle} playLine={W.playLine}
-   hero={{...LIBRARY_HERO,mainAlt:W.heroAlt,insetAlt:W.insetAlt}} sections={sections} menuLabel="Secciones de la biblioteca" topLabel="Resumen" coachApp="/coach?lang=es" coachLabel="Abrir la app del entrenador" kicker="Para entrenadores y familias" exLabel="algunas para empezar" whats={{title:"Qué hay en la biblioteca",label:"Todas las secciones de la biblioteca",head:["Sección","Qué encuentras"]}}/>
+   hero={{...LIBRARY_HERO,mainAlt:W.heroAlt,insetAlt:W.insetAlt}} sections={sections} menuLabel="Secciones de Educación" topLabel="Resumen" coachApp="/coach?lang=es" coachLabel="Abrir la app del entrenador" kicker="Para entrenadores y familias" exLabel="algunas para empezar" whats={{title:"Qué hay dentro",label:"Todas las secciones de Educación",head:["Sección","Qué encuentras"]}}/>
  </>;
 }
 export const libraryEsRoute=(enPath:string):EsRoute|null=>enPath===LIBRARY_PATH?{meta:()=>esMeta(W.title,W.description,enPath,{url:LIBRARY_OG.url,alt:LIBRARY_OG.altEs}),render:()=><LibraryEsPage/>}:null;

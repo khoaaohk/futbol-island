@@ -42,7 +42,7 @@ function Section({s,tone,exLabel,coachApp,coachLabel,kicker}:{s:LibrarySection;t
   </div>
  </section>;
 }
-export default function LibraryPage({crumbs,h1,lead,play,playTitle,playLine,hero,sections,menuLabel='Library sections',topLabel='Overview',exLabel='a few to start with',coachApp='/coach',coachLabel='Open the Coach app',kicker='For coaches and parents',whats={title:'What’s in the library',label:'Every section of the library',head:['Section','What you find']}}:{whats?:{title:string;label:string;head:readonly [string,string]};coachApp?:string;coachLabel?:string;kicker?:string;crumbs:ReactNode;h1:string;lead:string;play:string;playTitle:string;playLine:string;
+export default function LibraryPage({crumbs,h1,lead,play,playTitle,playLine,hero,sections,menuLabel='Education sections',topLabel='Overview',exLabel='a few to start with',coachApp='/coach',coachLabel='Open the Coach app',kicker='For coaches and parents',whats={title:'What’s inside',label:'Every section of Education',head:['Section','What you find']}}:{whats?:{title:string;label:string;head:readonly [string,string]};coachApp?:string;coachLabel?:string;kicker?:string;crumbs:ReactNode;h1:string;lead:string;play:string;playTitle:string;playLine:string;
  menuLabel?:string;topLabel?:string;exLabel?:string;hero:{main:LibraryPic;inset:LibraryPic;mainAlt:string;insetAlt:string};sections:readonly LibrarySection[]}){
  const list=railOrder([...sections]);
  return <div className={l.page}>

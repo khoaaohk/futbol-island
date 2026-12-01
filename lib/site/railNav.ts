@@ -21,7 +21,7 @@ export type RailGroup={title?:string;items:RailItem[]};
 export type Rail={label:string;up:RailItem[];groups:RailGroup[]};
 export type RailFamily='rules'|'terms'|'drills'|'positions'|'formations';
 const byName=(a:RailItem,b:RailItem)=>a.name.localeCompare(b.name);
-const LIB_EN={href:LIBRARY_PATH,name:'Library'},LIB_ES={href:toEs(LIBRARY_PATH),name:'Biblioteca'};
+const LIB_EN={href:LIBRARY_PATH,name:'Education'},LIB_ES={href:toEs(LIBRARY_PATH),name:'Educación'};
 const FORMAT_ORDER=['7v7','8v8','9v9','11v11','futsal'] as const;
 
 export function sectionRail(family:RailFamily):Rail{
@@ -59,8 +59,8 @@ export function railOrder<T extends {href:string}>(items:T[]):T[]{
 }
 /** A section hub's rail: the Library's groups and sections, so a reader can hop between sections. */
 export function libraryRail(groups:{title:string;cards:{href:string;name:string}[]}[]=libraryGroups(),es=false):Rail{
- return {label:es?'Biblioteca':'Library',up:[es?LIB_ES:LIB_EN],groups:[{items:railOrder(groups.flatMap(g=>g.cards.map(c=>({href:c.href,name:c.name}))))}]};// one flat list, no group names (owner, Nov 20 2026: "ungroup the side nav")
+ return {label:es?'Educación':'Education',up:[es?LIB_ES:LIB_EN],groups:[{items:railOrder(groups.flatMap(g=>g.cards.map(c=>({href:c.href,name:c.name}))))}]};// one flat list, no group names (owner, Nov 20 2026: "ungroup the side nav")
 }
 /** The onward row under a guide page's H1 (lib/site/GuideParts.tsx OnwardRow): the page's own lesson in the game, and the Library. */
 export const onwardFor=(lesson?:{id:string}|null,es=false)=>({play:{href:lesson?playLessonHref(lesson.id):PLAY_PATH,label:es?'Pruébalo en el juego':'Try it in the game'},
- library:es?{href:toEs(LIBRARY_PATH),name:'Todo en la Biblioteca'}:{href:LIBRARY_PATH,name:'Everything in the Library'}});
+ library:es?{href:toEs(LIBRARY_PATH),name:'Todo en Educación'}:{href:LIBRARY_PATH,name:'Everything in Education'}});

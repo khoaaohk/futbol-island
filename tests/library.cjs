@@ -32,10 +32,10 @@ const {root,L,read,render,React}=require('./lib/tsLoad.cjs');process.chdir(root)
  assert(PATHS.has('/library')&&ep.hasEs('/library'),'in the sitemap, in both languages');assert(!PATHS.has('/learn'),'/learn is not a page');
  const page=read('app/(site)/library/page.tsx');assert.match(page,/breadcrumbLd\(CRUMBS\)/);assert.match(page,/collectionLd\(\{name:W\.h1,path:LIBRARY_PATH/);assert.match(page,/export const dynamic='force-static'/);
  const html=render(React.createElement(L('app/(site)/library/page.tsx').default));
- assert.equal((html.match(/<h1/g)||[]).length,1);/* Nov 20 2026 (new layout SEO, owner: "boost traffic to ... library"): the H1 leads with "Learn soccer" */assert.match(html,/<h1[^>]*>Learn soccer: the Futbol Island library<\/h1>/);
+ assert.equal((html.match(/<h1/g)||[]).length,1);/* Nov 20 2026 (new layout SEO, owner: "boost traffic to ... library"): the H1 leads with "Learn soccer" */assert.match(html,/<h1[^>]*>Learn soccer: Futbol Island Education<\/h1>/);
  for(const c of cards)assert(html.includes(`href="${c.href}"`),`${c.href} is linked`);
  assert.equal((html.match(/href="\/play"/g)||[]).length,2,'the Play button, at the top and at the close (none in the group menu: owner, Nov 20 2026)');
- {const menu=html.match(/<nav[^>]*id="library-menu"[^>]*>([\s\S]*?)<\/nav>/);assert(menu&&/aria-label="Library sections"/.test(menu[0]),'the menu is a labelled nav');
+ {const menu=html.match(/<nav[^>]*id="library-menu"[^>]*>([\s\S]*?)<\/nav>/);assert(menu&&/aria-label="Education sections"/.test(menu[0]),'the menu is a labelled nav');
   // Nov 20 2026 night, sections (owner: "we need to fix the library page. each of the side nav should smooth scroll the user down to that section.
   // each section is a little information about that section then cta to drill into internal page"): the menu is Overview (#top, lit
   // from the server) and the sixteen sections (Quizzes added Nov 23 2026) as in-page anchors in RAIL_ORDER; the page is one <section id> per item in that order,
@@ -88,7 +88,7 @@ const {root,L,read,render,React}=require('./lib/tsLoad.cjs');process.chdir(root)
  // Spanish
  const es=L('components/es/routes.tsx').esRoute('/library'),em=es.meta(),eh=render(es.render()),E=L('components/es/pages/LibraryEs.tsx');
  assert(em.title.absolute.length<=60&&em.description.length>=120&&em.description.length<=155,`Spanish title ${em.title.absolute.length}, description ${em.description.length}`);
- assert.equal(em.alternates.canonical,'/es/library');assert.match(eh,/<h1[^>]*>Aprende fútbol: la biblioteca de Futbol Island<\/h1>/);
+ assert.equal(em.alternates.canonical,'/es/library');assert.match(eh,/<h1[^>]*>Aprende fútbol: Educación de Futbol Island<\/h1>/);
  {const es=E.librarySectionsEs();assert.equal(es.length,16);/* Nov 23 2026: + Quizzes */for(const x of es){assert(eh.includes(`<section id="${x.id}"`)&&eh.includes(`href="#${x.id}"`),`es ${x.id}`);assert(eh.includes(`href="${x.href}">${x.cta}</a>`));
    assert(x.examples.length>=3,`es ${x.id}: examples`);for(const e of x.examples)assert(x.href.startsWith('/es/')?e.href.startsWith('/es/')&&ep.hasEs(ep.toEn(e.href.split('#')[0])):!e.href.startsWith('/es/'),`es ${x.id}: ${e.href}`);
    if(!x.href.startsWith('/es/'))assert(/\(en inglés\)$/.test(x.cta),`${x.href}: the button says English`);}
@@ -99,12 +99,12 @@ const {root,L,read,render,React}=require('./lib/tsLoad.cjs');process.chdir(root)
  // 4
  const nav=read('components/site/SiteNav.tsx'),navEs=read('components/es/SiteNavEs.tsx'),home=read('app/(site)/page.tsx');
  // the header (owner, Nov 20 2026 evening: "Learn, Game, and Library"): three links and Play, in both languages
- assert.match(nav,/\[\['\/','Island'\],\['\/games','Games','games'\],\[LIBRARY_PATH,'Library','library'\]\]/,'header: Learn, Games, Library');
- assert.match(navEs,/\[\['\/es','Isla','island'\],\[toEs\('\/games'\),'Juegos','games'\],\[toEs\(ES_LIBRARY\),'Biblioteca','library'\]\]/,'Spanish header: Isla (selected on \/es, owner Nov 20 2026), Juegos (\/es\/games since Nov 22 2026), Biblioteca');
+ assert.match(nav,/\[\['\/','Island'\],\['\/games','Games','games'\],\[LIBRARY_PATH,'Education','library'\]\]/,'header: Learn, Games, Library');
+ assert.match(navEs,/\[\['\/es','Isla','island'\],\[toEs\('\/games'\),'Juegos','games'\],\[toEs\(ES_LIBRARY\),'Educación','library'\]\]/,'Spanish header: Isla (selected on \/es, owner Nov 20 2026), Juegos (\/es\/games since Nov 22 2026), Biblioteca');
  for(const l of ['Explore','Friends','Safety','About'])assert(!nav.includes(`'${l}'`),`header has no ${l}`);
  {const lay=read('app/(site)/layout.tsx'),layEs=read('app/es/layout.tsx');assert(/<a href="\/about">About<\/a>/.test(lay)&&/<a href=\{SAFE_GUIDE\.path\}>Safety<\/a>/.test(lay),'About and Safety are in the footer');
   assert(/<a href=\{toEs\('\/about'\)\}>Acerca de<\/a>/.test(layEs)&&/safe-football-game-for-kids'\)\}>Seguridad<\/a>/.test(layEs),'and in the Spanish footer');}
- assert.match(home,/const NAV_PAGES:\[string,string\]\[\]=\[\['\/','Island'\],\['\/games','Games'\],\[LIBRARY_PATH,'Library'\]\];/,'home bar: Island, Games, Library');assert.match(home,/aria-current=\{href==='\/'\?'page':undefined\}/,'Island is selected on the home page from first paint (owner, Nov 20 2026)');assert.match(home,/<MobileMenu links=\{NAV\} pages=\{NAV_PAGES\}\/>/,'the home bar and its phone menu have Library too');
+ assert.match(home,/const NAV_PAGES:\[string,string\]\[\]=\[\['\/','Island'\],\['\/games','Games'\],\[LIBRARY_PATH,'Education'\]\];/,'home bar: Island, Games, Library');assert.match(home,/aria-current=\{href==='\/'\?'page':undefined\}/,'Island is selected on the home page from first paint (owner, Nov 20 2026)');assert.match(home,/<MobileMenu links=\{NAV\} pages=\{NAV_PAGES\}\/>/,'the home bar and its phone menu have Library too');
  // the selected state. Nov 20 2026 (owner: "library will go to all the other items"; layout batch 3): Library is selected on every
  // page of a section the Library houses and Games on /games/*, read from the page's breadcrumb (lib/site/navSection.ts ->
  // data-nav-section); the Library ([data-library-hero]) and the games pages ([data-games-page]) keep their markers. Island only on home.

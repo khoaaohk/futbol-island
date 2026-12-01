@@ -76,8 +76,8 @@ export const GUIDE_PICS:Readonly<Record<string,LibraryPic>>={
 /** The hero's two pictures: the island from above and a lesson on the pitch. */
 /** The Library's 1200x630 share picture (Nov 20 2026, SEO plan, owner: "go with your recommendations"): the hero pictures with the
  *  wordmark and "Learn soccer", drawn by scripts/render-hub-og.cjs. Used by /library and /es/library. */
-export const LIBRARY_OG={url:'/og/learn-soccer-library-og.jpg',alt:'Futbol Island Library: learn soccer with lessons, rules and drills for kids 7 to 12',
- altEs:'Biblioteca de Futbol Island: aprende fútbol con lecciones, reglas y ejercicios para niños de 7 a 12 años'} as const;
+export const LIBRARY_OG={url:'/og/learn-soccer-library-og.jpg',alt:'Futbol Island Education: learn soccer with lessons, rules and drills for kids 7 to 12',
+ altEs:'Educación de Futbol Island: aprende fútbol con lecciones, reglas y ejercicios para niños de 7 a 12 años'} as const;
 export const LIBRARY_HERO={main:still('/learn/montage_m.webp',1280,720),inset:still('/learn/lesson_field_45_m.webp',720,900)};
 /** The first card of each group is its large one. */
 export const LIBRARY_FEATURED:Readonly<Record<LibraryGroupId,string>>={game:'/learn/lessons',train:'/learn/soccer-drills',play:'/games',collect:'/books'};
@@ -90,7 +90,7 @@ export const LIBRARY_EN:LibraryWords={
     brand; the description names what is inside in search words. docs/seo/NEW-LAYOUT-SEO-PLAN-2026-11-20.md */
  title:'Learn Soccer for Kids: Free Lessons, Rules and Drills',
  description:'Learn soccer for free, for kids 7 to 12: football lessons with quizzes, the rules, positions, formations, drills, practice plans, games and story books.',
- h1:'Learn soccer: the Futbol Island library',/* Nov 20 2026 (new layout SEO): the H1 carries the page's main search, then the name */crumb:'Library',
+ h1:'Learn soccer: Futbol Island Education',/* Nov 20 2026 (new layout SEO): the H1 carries the page's main search, then the name */crumb:'Education',
  lead:'Futbol Island teaches kids aged 7 to 12 how football (soccer) works: the rules, the positions, how a team keeps its shape and how to pass, defend and score. Parents and coaches get drills, practice plans and tools to print. Everything here is free to read and use.',
  play:'Play the game',heroAlt:'Futbol Island from above: a town square, a small caged pitch and players walking around',insetAlt:'The Island paths screen in the game: a path of lessons with tabs for 7v7, 9v9, 11v11 and Futsal',playTitle:'Play it on the island',playLine:'Every lesson here also plays out on a pitch in the game, with moving players and a short quiz. It is free and runs in the web browser.',
  groups:{
