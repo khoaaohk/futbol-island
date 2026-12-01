@@ -131,6 +131,15 @@ await ok('B1: prebuiltSlots fails before throwing; prebuiltDone -> phase done (a
  assert.throws(()=>pb.prebuiltSlots(new T.Scene(),new Map(),new Map()),e=>e.reason==='not-ready');assert.equal(pb.prebuiltState(),'failed','failed before the throw');
  assert.equal(pb.prebuiltOn(),false);
 });
+await ok('V1: streamed chunks near a vending machine keep their triangles for the close-up occluder pass (freed before its reader exists)',async()=>{
+ const {load}=await sandbox('?look=comic&prebuilt=1',{fetch:diskFetch()});const pb=load('lib/town/prebuiltIsland.ts'),gc=load('lib/graphics/geometryCopies.ts');
+ const quad=(x,z,y=0.1)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([x,y,z, x+1,y,z, x,y,z+1, x+40,y,z+40, x+41,y,z+40, x+40,y,z+41],3));const m=new T.Mesh(g);m.updateMatrixWorld(true);return m;};
+ const near=quad(71,-50),far=quad(-200,-200);pb.keepMachineTris([near,far]);
+ const kept=gc.earlyKeptTris.get(near.geometry);assert.ok(kept&&kept.length===9,'one triangle near the plaza machine kept, the far one dropped: '+(kept&&kept.length));
+ assert.equal(gc.earlyKeptTris.has(far.geometry),false);
+ assert.match(fs.readFileSync(path.join(base,'lib/graphics/vendingMachines.ts'),'utf8'),/keptTris\.get\(g\)\?\?earlyKeptTris\.get\(g\)/,'the occluder pass reads them');
+ assert.match(fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),/if\(!keepCpu\)keepMachineTris\(meshes\);\n\s*if\(!keepCpu&&upload\(meshes\)\)freed\+=freeUploadedNow/,'kept before the free');
+});
 await ok('B2: a hung current.json -> the manifest step gives up by itself (PB_MANIFEST_MS)',async()=>{
  const {load}=await sandbox('?look=comic&prebuilt=1&pb_choose=0',{fetch:diskFetch(u=>/current\.json/.test(u)?'hang':null)});const pb=load('lib/town/prebuiltIsland.ts');
  pb.startPrebuiltManifest();const t=Date.now();while(pb.prebuiltManifestWaiting()&&Date.now()-t<30000)await new Promise(r=>setTimeout(r,50));

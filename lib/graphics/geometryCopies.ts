@@ -42,6 +42,10 @@ export function keepCpu<X extends T.Object3D|T.BufferGeometry|T.BufferAttribute|
 }
 type Hook=(geometry:T.BufferGeometry,meshes:readonly T.Object3D[])=>void;
 const hooks=new Set<Hook>();
+/** flipfix (Dec 1 2026, verify V1): local-space triangles of geometries freed BEFORE their reader existed. The pre-built island frees each
+ *  streamed chunk's arrays right after its upload, during the build, while the vending close-up's onBeforeFree reader (created after the
+ *  build) does not exist yet: lib/town/prebuiltIsland.ts keeps the triangles near every machine here and the reader falls back to them. */
+export const earlyKeptTris=new WeakMap<T.BufferGeometry,Float32Array>();
 /** Called with each geometry (and the scene objects drawing it) just before its position / index arrays are freed: take what you need. */
 export function onBeforeFree(fn:Hook):()=>void{hooks.add(fn);return ()=>{hooks.delete(fn);};}
 /** Mark every attribute's first upload (instances that set their own onUploadCallback keep it and are never freed), and keep the

@@ -10,7 +10,7 @@ import {drawVendingProduct,vendingBallPicture} from './vendingProductArt';
 import {FACE_SIZE,VENDING_BAY,VENDING_FACE_LAYOUT} from './vendingFaceLayout';
 import {vendingComic,VC,VC_INK,VC_ATLAS,paintComicAtlas,comicCabinetExtras,comicBayExtras,paintComicGlassTile,comicBallOnCell} from './vendingComic';
 import {drawDrink,drawDrinkTile} from './drinkArt';
-import {isFreed,keepCpu,onBeforeFree} from './geometryCopies';
+import {isFreed,keepCpu,onBeforeFree,earlyKeptTris} from './geometryCopies';
 import {DRINK_MACHINE_IDS,drinksAt,drinkStockOf,type Drink,type DrinkMachineId} from '../town/drinkMachines';
 
 /**
@@ -549,7 +549,7 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
  const extractWedge=()=>{wedge.count=0;wedge.length=0;
   for(const m of candidates){const g=m.geometry,pos=g.getAttribute('position') as T.BufferAttribute,idx=g.index,s=wedge.length,box=wedge.boxes[wedge.count]??=new T.Box3();box.makeEmpty();
    // A geometry whose arrays were freed (lib/graphics/geometryCopies.ts) answers from the triangles kept near the machines before the free.
-   const kept=isFreed(pos)||isFreed(idx)?keptTris.get(g):undefined;if(!kept&&(isFreed(pos)||isFreed(idx)))continue;
+   const kept=isFreed(pos)||isFreed(idx)?keptTris.get(g)??earlyKeptTris.get(g):undefined;/* flipfix (V1): freed before this reader existed (pre-built stream) */if(!kept&&(isFreed(pos)||isFreed(idx)))continue;
    const n=kept?kept.length/9:(idx?idx.count:pos.count)/3|0;
    for(let t=0;t<n;t++){
     if(kept){triA.fromArray(kept,t*9).applyMatrix4(m.matrixWorld);triB.fromArray(kept,t*9+3).applyMatrix4(m.matrixWorld);triC.fromArray(kept,t*9+6).applyMatrix4(m.matrixWorld);}

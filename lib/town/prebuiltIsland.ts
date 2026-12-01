@@ -8,7 +8,7 @@ import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
 import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop,createLazyBackdrop,primeBackdropColors,type BackdropSourceInfo,type FishingBackdrop} from '../graphics/fishingBackdrop';
-import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr} from '../graphics/geometryCopies';
+import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr,earlyKeptTris} from '../graphics/geometryCopies';import {VENDING_MACHINES} from './vendingCatalog';
 
 /**
  * Pre-built island, STREAMED (Nov 30 2026, integration lane 2; `?prebuilt=1`, comic only, default off; PREBUILT-ISLAND-PLAN.md §4, §5).
@@ -202,6 +202,25 @@ function upload(meshes:T.Mesh[]):boolean{
  finally{(up.holder as unknown as {children:T.Object3D[]}).children=[];r.setRenderTarget(prev);r.shadowMap.enabled=sh;r.autoClear=ac;meshes.forEach((m,i)=>{m.visible=saved[i].v;m.frustumCulled=saved[i].f;m.onBeforeRender=saved[i].b;});}
  return true;}
 const tick=()=>new Promise<void>(res=>setTimeout(res,0));
+/** flipfix (Dec 1 2026, verify V1: the plaza machine's close-up lost its red base trim in pre-built mode). The vending close-up's occluder
+ *  pass (lib/graphics/vendingMachines.ts clearView) reads the triangles of the chunks near a machine to lift its camera over a merged
+ *  bench / kerb; on the device build its onBeforeFree reader keeps those triangles before the chunk arrays are freed, but the streamed
+ *  chunks are freed DURING the build, before the machines (and that reader) exist, so it saw no blocker (lift 0 instead of 0.1 m).
+ *  Keep, before the free, each chunk's local-space triangles within MACHINE_KEEP_M of any machine (geometryCopies earlyKeptTris; the
+ *  reader's own zones are the close-up wedges, all inside this box). */
+const MACHINE_KEEP_M=14,machineBoxes:T.Box3[]=[];
+export function keepMachineTris(meshes:T.Mesh[]){
+ if(!machineBoxes.length)for(const m of VENDING_MACHINES)machineBoxes.push(new T.Box3(new T.Vector3(m.x-MACHINE_KEEP_M,m.y-2,m.z-MACHINE_KEEP_M),new T.Vector3(m.x+MACHINE_KEEP_M,m.y+9,m.z+MACHINE_KEEP_M)));
+ const bb=new T.Box3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),tb=new T.Box3();
+ for(const mesh of meshes){const g=mesh.geometry,pos=g.getAttribute('position') as T.BufferAttribute|undefined,idx=g.index;if(!pos||earlyKeptTris.has(g)||isFreed(pos))continue;
+  if(!g.boundingBox)g.computeBoundingBox();bb.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld);const near=machineBoxes.filter(z=>z.intersectsBox(bb));if(!near.length)continue;
+  const n=(idx?idx.count:pos.count)/3|0,out:number[]=[];
+  for(let t=0;t<n;t++){const i0=idx?idx.getX(t*3):t*3,i1=idx?idx.getX(t*3+1):t*3+1,i2=idx?idx.getX(t*3+2):t*3+2;
+   a.fromBufferAttribute(pos,i0);b.fromBufferAttribute(pos,i1);c.fromBufferAttribute(pos,i2);
+   tb.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c).applyMatrix4(mesh.matrixWorld);if(!near.some(z=>z.intersectsBox(tb)))continue;
+   out.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);}
+  if(out.length)earlyKeptTris.set(g,new Float32Array(out));}
+}
 /** `&pblazy=0`: the backdrop built during the stream as before (A/B). */
 const lazyBackdropOn=()=>{try{return new URLSearchParams(urlSearch()).get('pblazy')!=='0';}catch{return true;}};
 /**
@@ -253,6 +272,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
      // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
      if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos)keepCpuAttr(pos as T.BufferAttribute);}
      s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp?.addChunk(s.mesh);s.filled=true;meshes.push(s.mesh);n++;}
+    if(!keepCpu)keepMachineTris(meshes);
     if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
     // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
     // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
