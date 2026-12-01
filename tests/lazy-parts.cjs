@@ -20,7 +20,7 @@ const staticImports=src=>[...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s*'([^
  // The customizer used to grant the starter kit when it mounted at boot: Town still does, at the same moment.
  assert.match(town,/if\(!ready\|\|failed\)return;ensureStarterKit\(\);return prefetchOnIdle\(\[/,'starter kit still granted when the island is ready');
  // Prefetch triggers: one idle warm-up, the HUD focus, Paths opening, a new player's welcome.
- assert.match(town,/prefetchOnIdle\(\[loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson\],8000\)/);
+ assert.match(town,/prefetchOnIdle\(\[loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson\],20000\)/);
  assert.match(town,/useEffect\(\(\)=>\{if\(!ready\)return;[^\n]*hudFocus==='vending'\?loadVending[^\n]*if\(part\)prefetchWhenIdle\(part\);\},\[hudFocus,ready\]\);/,'HUD-focus warming starts once the island is interactive, in an idle moment');assert.match(town,/hudFocus==='enter'\?loadCoaches/);
  assert.match(town,/if\(settingsOpen\)\{void import\('\.\/CardCollection'\);prefetchPart\(loadFieldLearning\);\}/);
  assert.match(town,/if\(!returningFromArcade&&shouldShowIslandOnboarding\(\)\)prefetchPart\(loadOnboarding\)/,'a new player\'s welcome loads with the island');}
