@@ -729,6 +729,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const quizView=createQuizViewControls(renderer.domElement,camera,()=>Boolean(learningFormat.current));resetQuizView.current=quizView.reset;
     disposers.add(()=>{quizView.dispose();resetQuizView.current=()=>{};});
     const LEARNING_HIDE=['vending-machines','fishing-spots','fishing-spot-selection','market-stand-selection','fishing-live','fishing-shore-water','fishing-ambient-fish'];let learningHidden:[T.Object3D,boolean][]|null=null;
+    const seg=flOn('seg')?(n:string)=>beacon('seg:'+n):(_n:string)=>{};/* fastload-1 &fl_seg=1: Town scene-build windows (measurement only) */
     bootMark('town:scene-start');
     const world=warm?.world??buildTown(scene),vending=warm?.vending??createVendingMachines(scene,{coins:()=>readArcadeWallet().balance});world.obstacles.push(...vending.obstacles,...fishingKioskObstacles());vendingRef.current=vending;
     disposers.add(()=>{vending.dispose();vendingRef.current=null;world.dispose();});
@@ -767,7 +768,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     setMapFootprints({roads:world.roads,buildings:world.buildings});
     const liveKnockout=createLiveKnockout(scene);
     disposers.add(()=>liveKnockout.dispose());
-    const player=createPlayer('you','home',true,true);player.setShirtNumber(DEFAULT_PLAYER_NUMBER);player.setBeanLook(beanLookFor(customizationRef.current),playerOutfit(customizationRef.current));player.setProfile(profileFor('you',0));player.setDribbleFeel?.(true);scene.add(player.root);player.root.scale.setScalar(1.12);player.root.name='main-character';player.root.rotation.y=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));const characterGlow=createCharacterGlow(player.root,{comic:comicOn()});
+    seg('player');const player=createPlayer('you','home',true,true);player.setShirtNumber(DEFAULT_PLAYER_NUMBER);player.setBeanLook(beanLookFor(customizationRef.current),playerOutfit(customizationRef.current));player.setProfile(profileFor('you',0));player.setDribbleFeel?.(true);scene.add(player.root);player.root.scale.setScalar(1.12);player.root.name='main-character';player.root.rotation.y=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));const characterGlow=createCharacterGlow(player.root,{comic:comicOn()});
     disposers.add(()=>{characterGlow.dispose();player.dispose();});
     const characterRay=new T.Raycaster();let hoverPoint:T.Vector2|null=null,characterHovered=false;
     const ferryGlow=createBuildingGlow(world.ferry,8.3,17.3,4.8,'ferry');
@@ -822,7 +823,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const flShore=flOn('shore');let shoreLate:(()=>void)|null=null;
     const bakeOrLate=()=>{if(!flShore){bakeShore();return;}if(!shoreLate){shoreLate=flDefer();beacon('shore:late');}};
     if(shoreWait>0)beacon(`shore:defer ${fmb(shoreWait)}MB`);else bakeOrLate();// island-wide shore field, once per world (lib/graphics/islandShore.ts)
-    const fishing=createFishingWorld(scene,player.root,fishingSession,renderer);// fishing posts + market stand prompts (docs/fishing.md)
+    seg('fishing');const fishing=createFishingWorld(scene,player.root,fishingSession,renderer);// fishing posts + market stand prompts (docs/fishing.md)
     disposers.add(()=>fishing.dispose());
     // Rosa's stall kick: the fishing world's "we buy" sign and fish crate (world-space meshes on the stall) wobble with it.
     {const parts=['market-stand-sign','market-stand-frame'].flatMap(name=>{const m=scene.getObjectByName(name);const a=m instanceof T.Mesh?m.geometry.getAttribute('position'):null;return a instanceof T.BufferAttribute?[{attribute:a,start:0,count:a.count}]:[];});
@@ -848,7 +849,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const r=renderer.domElement.getBoundingClientRect();if(jobs.tapSwing((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1,camera))wakeLoop();};
     renderer.domElement.addEventListener('pointerdown',bugTapDown);renderer.domElement.addEventListener('pointerup',bugTapUp);
     bugTapOff=()=>{renderer.domElement.removeEventListener('pointerdown',bugTapDown);renderer.domElement.removeEventListener('pointerup',bugTapUp);};
-    const flightMotion=createFlightMotion(),idleWave=createIdleWave((Math.random()*4294967296)>>>0)/* jetpack idle gestures (owner, Nov 8 2026) */,boundaryFeedback=createBoundaryFeedback();scene.add(boundaryFeedback.root);
+    seg('flight');const flightMotion=createFlightMotion(),idleWave=createIdleWave((Math.random()*4294967296)>>>0)/* jetpack idle gestures (owner, Nov 8 2026) */,boundaryFeedback=createBoundaryFeedback();scene.add(boundaryFeedback.root);
     // DRIP FC Stadium flight bumps (Nov 13 2026): flying into a mast, roof, screen, stand wall, the gate or a plaza flag knocks the
     // flyer back with the friend-bump flyer spin (lib/town/stadiumFlight.ts); flight only, one rectangle test a frame away from it.
     const stadiumFlight=createStadiumFlight();
@@ -892,7 +893,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const stairRidePose={height:0,pitch:0},slopeRidePose={height:0,pitch:0,roll:0},slopeGrad={gx:0,gz:0};
     // The Bug squad's catch stage (Oct 21 2026, lib/graphics/catchStage.ts): it borrows the rig and draws with the island's renderer.
     jobs.setStagePorts({player,renderer,scene,host:()=>host.current});
-    const vehicle=createVehicle();scene.add(vehicle.root);/* Oct 20 2026: the always-worn backpack (backpack.ts) morphs into the classic jet */const backpack=createBackpack();backpack.attach(player.root);jobs.setBackpack({socket:backpack.sockets.sideRight,morph:()=>backpack.morph});wildBugs.setCamera(camera);/* bug-polish: the net rests on the pack's side socket while riding; the swarm spawns bugs out of the camera's view */backpack.setKit(playerOutfit(customizationRef.current));vehicle.setBackpackJet(true);const knockFace=createKnockdownFace(e=>player.setExpression(e));vehicle.root.scale.setScalar(1.12);let appliedCustomization:CharacterCustomization|null=null,appliedGear:IslandGear|null=null;let appliedTeamLook=false;let previousRide:TravelMode=rideRef.current;let arrivalFacing:number|undefined=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));
+    seg('vehicle');const vehicle=createVehicle();scene.add(vehicle.root);/* Oct 20 2026: the always-worn backpack (backpack.ts) morphs into the classic jet */const backpack=createBackpack();backpack.attach(player.root);jobs.setBackpack({socket:backpack.sockets.sideRight,morph:()=>backpack.morph});wildBugs.setCamera(camera);/* bug-polish: the net rests on the pack's side socket while riding; the swarm spawns bugs out of the camera's view */backpack.setKit(playerOutfit(customizationRef.current));vehicle.setBackpackJet(true);const knockFace=createKnockdownFace(e=>player.setExpression(e));vehicle.root.scale.setScalar(1.12);let appliedCustomization:CharacterCustomization|null=null,appliedGear:IslandGear|null=null;let appliedTeamLook=false;let previousRide:TravelMode=rideRef.current;let arrivalFacing:number|undefined=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));
     disposers.add(()=>{vehicle.dispose();backpack.dispose();});
     const npcs=Array.from({length:2},(_,i)=>{const rig=createPlayer('local'+i,i%2?'away':'home');rig.setShirtNumber(i?4:8);const dress=sideGameDress('local'+i,i%2?'away':'home',i?4:8);rig.setBeanLook(dress.look,dress.outfit);scene.add(rig.root);return rig;});
     disposers.add(()=>{npcs.forEach(r=>r.dispose());});
@@ -959,19 +960,19 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>{lessonAim.current=null;});
     if(publicWorldEnabled()){const spot=publicArrivalSpot(sceneSpawn.x,sceneSpawn.z,world.obstacles);sceneSpawn.x=spot.x;sceneSpawn.z=spot.z;positionStore.publish(sceneSpawn);}/* public island: kids arrive on a 1.5-4 m ring, not inside each other (QA Nov 12 2026); since QA round 4 also out of a room door (two kids leaving the Museum together came out on exactly 160.2,188.1) */
     const location={...sceneSpawn},velocity={x:0,z:0},orb={x:sceneSpawn.x+.7,z:sceneSpawn.z,vx:0,vz:0};
-    const volleyballGame=createVolleyballGame(scene,ballReactions);
+    seg('volley');const volleyballGame=createVolleyballGame(scene,ballReactions);
     disposers.add(()=>volleyballGame.dispose());
     const truckReactions=createTruckReactions(scene);
     disposers.add(()=>truckReactions.dispose());
     const rideRamps=[...planRideRamps(world.roads,world.obstacles,world.surfaceAreas.filter(area=>area.kind==='path')),...planRoofRamps(world.buildings)],rampVisuals=createRideRampVisuals(rideRamps),rampMotion=createRampMotion(rideRamps,world.obstacles,world.buildings,world.walls);scene.add(rampVisuals.root);
     disposers.add(()=>rampVisuals.dispose());
-    const streetTraffic=createStreetTraffic(scene,world.obstacles,world.roads,rideRamps,world.signalHeads);
+    seg('traffic');const streetTraffic=createStreetTraffic(scene,world.obstacles,world.roads,rideRamps,world.signalHeads);
     // The Island Line's causeway crossing (train Phase 3): cars and trucks stop at the barrier while it is down.
     const causewayXing=TRAIN_CROSSINGS.findIndex(c=>c.id==='causeway'),causewayBarrier=causewayXing>=0?(()=>{const p=trackAt(TRAIN_CROSSINGS[causewayXing].s);const b={x:p.x,z:p.z,closed:false};streetTraffic.barriers.push(b);return b;})():null;
     disposers.add(()=>streetTraffic.dispose());
     // A kicked signal sways (propReactions): its lamps, drawn by the traffic's one instanced mesh, follow the head.
     {const lamps=streetTraffic.signals.lamps;if(lamps)world.signalHeads.forEach((h,i)=>propReactions.follow('signal',h.x,h.z,move=>lamps.sway(i,move)));}
-    const rooftop=createRooftopTravel([...world.buildings,...world.walkSurfaces],world.obstacles,location,world.roofObstacles,(x,z,from)=>Math.max(rampSurface(rideRamps,x,z),trainWalkHeight(x,z,from))/* Island Line: feet on the sleepers and crossing decks (trainLayout.ts) */,world.landingExclusions,world.canopies);
+    seg('rooftop');const rooftop=createRooftopTravel([...world.buildings,...world.walkSurfaces],world.obstacles,location,world.roofObstacles,(x,z,from)=>Math.max(rampSurface(rideRamps,x,z),trainWalkHeight(x,z,from))/* Island Line: feet on the sleepers and crossing decks (trainLayout.ts) */,world.landingExclusions,world.canopies);
     let tunnelFadeO=0;const tunMove={x:0,z:0};const tunnelWalk=createTunnelWalk(),tunnelCam={x:0,y:0,z:0},tunnelLook={x:0,y:0,z:0},tunFollow={on:false,x:0,y:0,z:0};const tunnelFloorSample=(x:number,z:number)=>{const f=tunnelSpot(x,z);return TUNNEL_BED_Y+(f?floorAt(f.d):0);};let tunnelDizzy=0;/* the bump's dizzy-stars beat (s left) */const tunSaved={on:false,pose:false,cx:0,cy:0,hi:0,si:0,hr:0,hg:0,hb:0,sx:1,sy:1,sz:1,rz:0,py:0},tunWarm=new T.Color('#ffc27a');// Rail fixes: the Summit tunnel's walkways (lib/town/tunnelWalk.ts)
     // Landing from the sky (jetpack, parachute): canopies over open ground count (canopySurfaces.ts); the ground's view leaves them out.
     // Roof riding (lib/town/trainRoof.ts, Nov 24 2026): a moving train's roof is a floor from the sky (falls, parachute, the landing ring).
@@ -985,7 +986,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // The sea (Oct 15 2026): one 10 Hz depth probe (lib/town/water/waterDepth.ts), the wade/swim/splash state machine
     // (waterState.ts), the water test the walker's step reads (the shallows and the swim zone are walkable), and where the
     // ball waits on the sand (decision 3). Ride launches may end over splashable water (rooftopJump.ts canSplash).
-    const clearWin=createClearWindow(scene,()=>world.islandShore.field);// the clear water window over the shallows (lib/town/water/clearWindow.ts)
+    seg('clearwin');const clearWin=createClearWindow(scene,()=>world.islandShore.field);// the clear water window over the shallows (lib/town/water/clearWindow.ts)
     const swimClear=createSwimClear(scene);// the swimmer's clear disc + seabed shadow + underwater body tint (lib/graphics/swimClear.ts)
     disposers.add(()=>{swimClear.dispose();clearWin.dispose();});
     /* QA Nov 14 2026: the park pond is painted on the island's ground (its bed is a flat disc just under the surface), so a diver
@@ -1051,7 +1052,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Water P1b (lib/town/water/animalRides.ts): hang on to a manta or the whale shark (the "island friends", never hooked by fishing).
     // The "Hang on!" proximity test runs at the probe's 10 Hz while swimming; a ride is a few scalars a frame and ends after one lap.
     // Open-sea whale sharks and rays (openSeaLife.ts, lib/town/seaLifeAreas.ts, Oct 20 2026): ridable friends like the island ones.
-    const openSea=createOpenSeaLife(scene);
+    seg('opensea');const openSea=createOpenSeaLife(scene);
     disposers.add(()=>openSea.dispose());
     // The ray lesson (seaLifeAreas.ts RAY_LESSONS): once per ray kind per visit, the first time a swimmer spots that kind.
     const raysTaught=new Set<string>();let rayLessons=0;const reefHints=createReefHints();
@@ -1078,14 +1079,14 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     /* Café by the Sea view seat (cafeSeat.ts, Nov 25 2026): Sit on the bench facing Summit Isle; the camera eases to the sea view */const cafeSeat=createCafeSeat({wake:()=>wakeLoopRef.current(),note:text=>showSeatNote(text)});
     cafeSeatActions.current=()=>{const seat=cafeSeat.press(window.matchMedia('(prefers-reduced-motion: reduce)').matches);if(seat){location.x=seat.x;location.z=seat.z;rooftop.reset(seat.x,seat.z,seat.y);velocity.x=velocity.z=0;player.root.rotation.y=seat.yaw;}tapHaptic();sound.ui('click');};
     stadiumSitActions.current=()=>{const seat=stadiumSit.press(window.matchMedia('(prefers-reduced-motion: reduce)').matches);if(seat){location.x=seat.x;location.z=seat.z;rooftop.reset(seat.x,seat.z,seat.y);velocity.x=velocity.z=0;player.root.rotation.y=seat.yaw;}tapHaptic();sound.ui('click');};
-    const islandNpcs=createIslandNpcs(scene,{isWalkable:(x,z)=>rooftop.canLand(x,z)&&Math.abs(rooftop.surface(x,z)-fieldSurfaceHeight(x,z))<.2&&!world.roads.some(road=>Math.abs(x-road.x)<road.w/2+.4&&Math.abs(z-road.z)<road.d/2+.4),heightAt:fieldSurfaceHeight},ballReactions,flOn('npcs')?{from:sceneSpawn,nearM:FL_NEAR_M}:undefined);let npcFillDone=islandNpcs.farLeft()>0?flDefer():null;/* fastload-1 fl_npcs: far plain townsfolk arrive after frame 0 (below, in the loop) */
+    seg('npcs');const islandNpcs=createIslandNpcs(scene,{isWalkable:(x,z)=>rooftop.canLand(x,z)&&Math.abs(rooftop.surface(x,z)-fieldSurfaceHeight(x,z))<.2&&!world.roads.some(road=>Math.abs(x-road.x)<road.w/2+.4&&Math.abs(z-road.z)<road.d/2+.4),heightAt:fieldSurfaceHeight},ballReactions,flOn('npcs')?{from:sceneSpawn,nearM:FL_NEAR_M}:undefined);let npcFillDone=islandNpcs.farLeft()>0?flDefer():null;/* fastload-1 fl_npcs: far plain townsfolk arrive after frame 0 (below, in the loop) */
     disposers.add(()=>islandNpcs.dispose());
     islandNpcs.setTagOcclusion(createTagOcclusion(tagOccluderSolids(world.buildings)));// name tags hide behind buildings and the stadium (owner shot 139)
     shadowVisibility.addDynamicRoots([islandNpcs.root,streetTraffic.root]);npcShadows.addRoots([islandNpcs.root]);
     // Heat audit Sep 30 2026 ("only what's in view"): for each render, hide static chunks and units whose sun-swept volume misses the view (pixel-identical).
     // Both looks (owner Nov 28 2026: "only the field and not island"): the watch / quiz view draws only the watched pitch on its own
     // lawn tile (lib/graphics/lessonIsolation.ts, lib/town/lessonSurround.ts).
-    const lessonIsolation=createLessonIsolation(scene,renderer);
+    seg('lesson');const lessonIsolation=createLessonIsolation(scene,renderer);
     const viewGate=createViewGate(renderer,scene,sun);viewGate.addUnitRoots([islandNpcs.root,streetTraffic.root,coinHunt.root]);
     disposers.add(()=>viewGate.dispose());disposers.add(()=>lessonIsolation.dispose());
     // Emotes (user, Oct 22 2026): the Emote button is always on the island. A pick plays on you (pose + 1.5 s bubble), goes to friends
@@ -1249,7 +1250,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     onEmoteVariant((family,v,root)=>{if(family==='react'||root===player.root)countEmoteVariant(family,v);});
     disposers.add(()=>{emoteBus.set(null);onEmoteVariant(null);});
     // High five + emote camera (user, Oct 22 2026): the local half of the sequence (lib/town/highFive.ts), the spark at each hit, the camera zoom.
-    const emoteCam=createEmoteCamera(),ecs:EmoteCamState={reduced:false,riding:false,swimming:false,flying:false,inJob:false,cutscene:false,lesson:false,menuOpen:false,moving:false,cameraDist:99,onRide:false,rideSpeed:0,steer:0,rideChanged:false};
+    seg('emotecam');const emoteCam=createEmoteCamera(),ecs:EmoteCamState={reduced:false,riding:false,swimming:false,flying:false,inJob:false,cutscene:false,lesson:false,menuOpen:false,moving:false,cameraDist:99,onRide:false,rideSpeed:0,steer:0,rideChanged:false};
     const emoteMoving=()=>Math.hypot(velocity.x,velocity.z)>.3||Math.hypot(input.current.x,input.current.z)>.05||keys.has('w')||keys.has('a')||keys.has('s')||keys.has('d')||keys.has('arrowup')||keys.has('arrowdown')||keys.has('arrowleft')||keys.has('arrowright');
     const ecsRide=()=>rideRef.current==='scooter'||rideRef.current==='bike'||rideRef.current==='moped';
     const emoteCamSync=()=>{ecs.reduced=reduced;ecs.ctx=ctxOn()?ctxFx.script!.ctx:'';ecs.riding=(rideRef.current==='jetpack'&&ecs.ctx!=='fly')||streetTraffic.rider.index>=0||zipline.active;ecs.onRide=!ecs.riding&&(rideRef.current==='scooter'||rideRef.current==='bike'||rideRef.current==='moped');ecs.rideSpeed=Math.hypot(velocity.x,velocity.z);ecs.steer=rideScript.s?0:emoteSteer;/* a scripted ride turns by design */ecs.rideChanged=rideRef.current!==emoteRide;ecs.swimming=water.inWater;ecs.flying=ecs.ctx==='fly'?isFlying(rideRef.current,jetActions.state.phase):jetActions.state.phase!=='idle';ecs.inJob=jobFrame!==NO_JOB_FRAME;ecs.cutscene=rooftop.state.air||rooftop.state.falling;ecs.lesson=!!lessonRef.current||!!fieldMenu.current||!!learningFormat.current;ecs.menuOpen=!!(mapRef.current||settingsRef.current||vending.zooming);ecs.moving=emoteMoving();ecs.cameraDist=camera.position.distanceTo(player.root.position);return ecs;};
@@ -1303,7 +1304,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
        const want=sp>.3?Math.atan2(dx,du):riderAt.yaw,dy=((want-yw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;yw+=dy*(1-Math.exp(-10*dt));}
       riderSm[o]=u;riderSm[o+1]=x;riderSm[o+2]=yw;riderSm[o+3]=now;riderSm[o+4]=k;run.standAt(k,x,u,yw,p,trainNowSec===trainNowSec?trainNowSec:trainClockSec(),onRoof?roofY(x):undefined);p.speed=sp;return onRoof?3:2;};
     const trainSeatTaken=(k:number,j:number)=>performance.now()-trainSeatSeen[k*TRAIN_SEATS+j]<600||(()=>{const r=trainPassengers.roster(k);return !!r&&seatTaken(r,j);})();/* a friend, or an NPC passenger, sits there */
-    const party=createPartyRuntime({scene,viewGate,onKnock,trainSeat,gaitPhase:()=>player.gaitPhase,local:()=>{partyFlags.lesson=!!lessonRef.current||!!learningFormat.current;partyFlags.quiz=!!fieldSession.current?.quiz;partyFlags.map=mapRef.current;partyFlags.reef=waterStore.get().reef;partyFlags.zoom=vending.focused!==null;return partyLocal(location,player.root,velocity,rideRef.current,water.swimming,dive.diving,document.hidden,townActivity(partyFlags),partyPitch,stadiumSit.seated?stadiumSit.seat:null,trainRide.wire()??roofWire());},groundAt:fieldSurfaceHeight,landAt:onLand,phone:quality.phone,onFriendEmote:id=>{glance.id=id;glance.t=EMOTE_SECONDS;},reducedMotion:()=>reduced,onEmoteSeen:countEmoteSeen,doors:ROOM_DOOR_HINTS});const friendAt=(id:number)=>party?party.friendPose(id):null;/* a party friend's drawn pose (duets, glances) */
+    seg('party');const party=createPartyRuntime({scene,viewGate,onKnock,trainSeat,gaitPhase:()=>player.gaitPhase,local:()=>{partyFlags.lesson=!!lessonRef.current||!!learningFormat.current;partyFlags.quiz=!!fieldSession.current?.quiz;partyFlags.map=mapRef.current;partyFlags.reef=waterStore.get().reef;partyFlags.zoom=vending.focused!==null;return partyLocal(location,player.root,velocity,rideRef.current,water.swimming,dive.diving,document.hidden,townActivity(partyFlags),partyPitch,stadiumSit.seated?stadiumSit.seat:null,trainRide.wire()??roofWire());},groundAt:fieldSurfaceHeight,landAt:onLand,phone:quality.phone,onFriendEmote:id=>{glance.id=id;glance.t=EMOTE_SECONDS;},reducedMotion:()=>reduced,onEmoteSeen:countEmoteSeen,doors:ROOM_DOOR_HINTS});const friendAt=(id:number)=>party?party.friendPose(id):null;/* a party friend's drawn pose (duets, glances) */
     disposers.add(()=>party?.dispose());
     // The Island Line (Phase 2, lib/town/trainRunning.ts): drawn friends are people on the track too (no allocation per frame).
     let trainPersonCb:((x:number,y:number,z:number)=>void)|null=null;const trainEachDrawn=(_id:number,p:{x:number;y:number;z:number;train?:number})=>{if((p.train??-1)<0)trainPersonCb?.(p.x,p.y,p.z);};// riders (train Phase 3) are in their seat, never on the track
@@ -1332,7 +1333,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const ballAtFeet=()=>{const m=walkBall.state.mode;return m!=='shot'&&m!=='return'&&m!=='drop'&&m!=='sky';};
     const pondNetAt={x:0,y:0,z:0};// the dragonfly the Net it prompt floats over (pondBugs.ts)
     pondNetActions.current=()=>{const k=pondLife.nearFly(location.x,location.z,POND_NET.range);if(k<0||!pondLife.netFly(k))return;netPondDragonfly();tapHaptic();sound.ui('click');};
-    const pondLife=createPondLife(scene,{phone:quality.phone,sink:{splash:(x,z,size)=>ballEffects.splashDown(x,POND_Y,z,size,reduced),ring:(x,z,r)=>rideSplash.ring(x,POND_Y,z,r,1.1,.42),wake:(x,z,r,stretch,angle)=>rideSplash.ring(x,POND_Y,z,r,1.2,.36,stretch,angle+Math.PI/2)/* Nov 17 2026: the pond's rings ride the ride-splash pool (the swim-ripple meshes are gone) */}});disposers.add(()=>pondLife.dispose());const remotePond=createRemotePond(pondLife);/* other players' pond splashes (their interpolated poses) */
+    seg('pond');const pondLife=createPondLife(scene,{phone:quality.phone,sink:{splash:(x,z,size)=>ballEffects.splashDown(x,POND_Y,z,size,reduced),ring:(x,z,r)=>rideSplash.ring(x,POND_Y,z,r,1.1,.42),wake:(x,z,r,stretch,angle)=>rideSplash.ring(x,POND_Y,z,r,1.2,.36,stretch,angle+Math.PI/2)/* Nov 17 2026: the pond's rings ride the ride-splash pool (the swim-ripple meshes are gone) */}});disposers.add(()=>pondLife.dispose());const remotePond=createRemotePond(pondLife);/* other players' pond splashes (their interpolated poses) */
     // The ball on the park pond (lib/town/pondSkip.ts): a fast low shot skips, a slow one floats to the bank; each touch a splash ring.
     const ballPond:BallPond={level:POND_Y,x:PARK_POND.x,z:PARK_POND.z,rx:PARK_POND.rx,rz:PARK_POND.rz,q:(x,z)=>!nearPond(x,z,1)?2:onPondJetty(x,z)?1.5:pondQ(x,z)/* a box reject off the pond (the ball asks every step), the jetty's planks are dry */};
     disposers.add(()=>{craterEffect.dispose();landingDust.dispose();parachuteTrail.dispose();sonicBurst.dispose();parachute.dispose();ballEffects.dispose();});
@@ -1387,14 +1388,14 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         else{const shopBall=shopBallSkin.setDesign(gearRef.current.ball);ballAppearance.invalidate();if(!shopBall)ballAppearance.setStyle(customizationRef.current.ball);shopBallOn=shopBall;for(const patch of ballPatches)patch.visible=!shopBall;}},
       impact:(x,y,z)=>ballEffects.impact(x,y,z),goal:()=>{setGoals(n=>n+1);setScored(true);goalTimer=2.5;},wake:()=>wakeLoopRef.current?.()});
     disposers.add(()=>practice.dispose());
-    const cannon=createBallCannon(scene,{teleport:(x,z,yaw)=>{location.x=x;location.z=z;velocity.x=velocity.z=0;rooftop.reset(x,z);player.root.rotation.y=yaw;arrivalFacing=yaw;},kick:()=>sound.ball('kick'),impact:(x,y,z)=>ballEffects.impact(x,y,z),splash:(x,y,z)=>ballEffects.splash(x,y,z)});// Summit Isle Ball Cannon (idle: flag checks)
+    seg('cannon');const cannon=createBallCannon(scene,{teleport:(x,z,yaw)=>{location.x=x;location.z=z;velocity.x=velocity.z=0;rooftop.reset(x,z);player.root.rotation.y=yaw;arrivalFacing=yaw;},kick:()=>sound.ball('kick'),impact:(x,y,z)=>ballEffects.impact(x,y,z),splash:(x,y,z)=>ballEffects.splash(x,y,z)});// Summit Isle Ball Cannon (idle: flag checks)
     disposers.add(()=>cannon.dispose());
     const gashaStatic=world.gashaponStatic,gashaPrompt=createGashaponPrompt(scene,{...gashaStatic,hide:id=>{propReactions.settle();gashaStatic.hide(id);},show:id=>{propReactions.settle();gashaStatic.show(id);}});/* kick audit: a kick shake ends before the open machine's swap rewrites its runs */let gashaHovered=false;const gashaCanHover=(()=>{try{return matchMedia('(hover: hover)').matches;}catch{return true;}})();/* QA Nov 9 2026: a phone's tap leaves the Gashapon button :hover (sticky), which held the LAST machine hovered from anywhere, so the next machine's button opened the previous one */// gashapon machines: 12 distance checks per frame, the prompt only when near; desktop hover glow (12 ray/box tests while the pointer is on the canvas)
     disposers.add(()=>gashaPrompt.dispose());
     const stampPrompt=createStationStampPrompt(scene);disposers.add(()=>stampPrompt.dispose());const cafePrompt=createCafePrompt(scene);disposers.add(()=>cafePrompt.dispose());let cafeHovered=false,cafeBoardAt=-1e9;const cafeButterflies=createCafeButterflies(scene,quality.phone);disposers.add(()=>cafeButterflies.dispose());const cafeNetAt={x:0,y:0,z:0};cafeNetActions.current=()=>{if(!CAFE_NET_OPEN)return;const k=cafeButterflies.nearFly(location.x,location.z,CAFE_BUTTERFLIES.net);if(k<0||!cafeButterflies.netFly(k))return;netCafeButterfly();tapHaptic();sound.ui('click');};/* Café by the Sea (Nov 24 2026, seasideCafe.ts): hover outline + Visit café, the garden's monarchs */let stampHovered=false;const openStamp=(id:string)=>window.dispatchEvent(new CustomEvent(OPEN_STAMP_BOOK,{detail:{stamp:id}}));// Island stamp book (Nov 23 2026): station houses' hover outline + Collect stamp
     gashaponOpener.set(id=>gashaPrompt.focus(id,()=>gashaponPanel.open(id)));// Nov 9 2026 (owner): opening zooms onto the machine's glass first, like the vending machines
     disposers.add(()=>gashaponOpener.set(null));
-    const easel=createPaintEasel(scene,renderer,{wake:()=>wakeLoopRef.current(),player:()=>player.root});let easelSlot=0;// Summit Isle painting easel: idle = one compare per frame
+    seg('easel');const easel=createPaintEasel(scene,renderer,{wake:()=>wakeLoopRef.current(),player:()=>player.root});let easelSlot=0;// Summit Isle painting easel: idle = one compare per frame
     disposers.add(()=>easel.dispose());
     // Play-test hooks. The ones that MOVE the player (teleport, location, velocity, rooftop) are left off on the live site
     // (lib/dev/debugHooks.ts, Nov 8 2026); the game's own moves use the summitFun/cannon teleport ports above, not __fi2.
@@ -1424,7 +1425,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // and the ball hunt sleeps; ?matchfocus=0 turns it off (A/B runs).
     const matchFocus=createMatchFocus(new URLSearchParams(window.location.search).get('matchfocus')!=='0');(window as unknown as {__fi2:Record<string,unknown>}).__fi2.matchFocus=matchFocus;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.waterClock=()=>WATER_UNIFORMS.uWaterTime.value;
     const MATCH_HOLD={x:0,z:0,r:-1,still:true};
-    const heat=createIslandHeat({renderer,sun,resolution:motionResolution,npcs:islandNpcs,traffic:streetTraffic,governed:quality.phone,shadowFixed:comicOn()&&forcedShadowSize()!==null});(window as unknown as {__fi2:Record<string,unknown>}).__fi2.heat=heat;const shadowSkipState={x:0,y:0,z:0,q:new T.Quaternion(),ok:false};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.shadowSkip={get on(){return heat.skipping;},mode:shadowSkipMode(),limits:SHADOW_SKIP_LIMITS};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propReactions=propReactions;/* probe: kick reactions (leftovers B fence strip) */(window as unknown as {__fi2:Record<string,unknown>}).__fi2.chatter={slots:npcChatter.slots,where:(id:string)=>islandNpcs.entries.find(e=>e.id===id)?.position};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.focus=focus;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.islandWater=world.islandShore;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.clearWin=clearWin;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propReactions=propReactions;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propSpecs=propSpecs;if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);// visible option, off by default
+    seg('heat');const heat=createIslandHeat({renderer,sun,resolution:motionResolution,npcs:islandNpcs,traffic:streetTraffic,governed:quality.phone,shadowFixed:comicOn()&&forcedShadowSize()!==null});(window as unknown as {__fi2:Record<string,unknown>}).__fi2.heat=heat;const shadowSkipState={x:0,y:0,z:0,q:new T.Quaternion(),ok:false};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.shadowSkip={get on(){return heat.skipping;},mode:shadowSkipMode(),limits:SHADOW_SKIP_LIMITS};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propReactions=propReactions;/* probe: kick reactions (leftovers B fence strip) */(window as unknown as {__fi2:Record<string,unknown>}).__fi2.chatter={slots:npcChatter.slots,where:(id:string)=>islandNpcs.entries.find(e=>e.id===id)?.position};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.focus=focus;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.islandWater=world.islandShore;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.clearWin=clearWin;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propReactions=propReactions;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propSpecs=propSpecs;if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);// visible option, off by default
     disposers.add(()=>heat.dispose());
     sharpenSceneTextures(scene,renderer.capabilities.getMaxAnisotropy());// quality pass: crisp textures at grazing angles
     // Water P2 (lib/town/water/diveSpots.ts, diveSession.ts, diveRuntime.ts; lib/graphics/diveRoom.ts, diveBuoys.ts): the diving
@@ -1442,7 +1443,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Shared reefs (docs/multiplayer-rooms-design.md Phase 5): divers in the same reef see each other; the layer lives only while under.
     let reefParty:ReefParty|null=null;const reefLocal={x:0,y:0,z:0,facing:0,speed:0,busy:false,hidden:false},reefInvite={n:-1,world:false,v:{text:'',aria:''}};
     const endReefParty=()=>{if(party)party.setRoomLayer(null);reefParty?.dispose();reefParty=null;};disposers.add(endReefParty);
-    const dive=createDiveRuntime({scene,renderer,camera,player,phone:quality.phone,reduced:()=>reduced,lite:()=>heat.tier>=2,ui:sel=>uiElement(sel),place:(el,l,t)=>placeEntryPrompt(el,l,t),hide:(el,h)=>setUIHidden(el,h),
+    seg('dive');const dive=createDiveRuntime({scene,renderer,camera,player,phone:quality.phone,reduced:()=>reduced,lite:()=>heat.tier>=2,ui:sel=>uiElement(sel),place:(el,l,t)=>placeEntryPrompt(el,l,t),hide:(el,h)=>setUIHidden(el,h),
       /* Shared reefs: "Dive in: 2 friends exploring" while others are under at this spot (the door hint's cached count; one object per count) */
       entrySeed:()=>{const y=party?partyStore.get().you:undefined;return typeof y==='number'&&y>=0?y:null;},/* shared reefs: divers start a step apart */
       invite:spot=>{const n=party?party.roomCount(reefRoom(spot.area)):0;if(n<=0)return null;const w=partyStore.get().kind==='world';if(n!==reefInvite.n||w!==reefInvite.world){reefInvite.n=n;reefInvite.world=w;reefInvite.v={text:reefPromptText(n,w),aria:reefPromptAria(n,w)};}return reefInvite.v;},
@@ -1492,7 +1493,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let truckHitAge=0,lastHitTruck=-1;const lastTruckHitPosition={x:0,z:0},lightRidePosition=new T.Vector3();
     const previousLocation={...location},visualLocation={...location};let previousFlightHeight=NaN;// the flight height drawn between ticks (lib/town/flightRender.ts)
     const keys=new Set<string>(),camTarget=new T.Vector3(),lookAt=new T.Vector3(),walkOffset={x:18,z:30},walkLead={x:0,z:0},landscapeDolly=createDollyEase();
-    const jetpackBreakup=createJetpackBreakup();scene.add(jetpackBreakup.root);
+    seg('jetpack');const jetpackBreakup=createJetpackBreakup();scene.add(jetpackBreakup.root);
     disposers.add(()=>jetpackBreakup.dispose());
     let spinCrashAge=Infinity;
     const renderStats={rendered:0,skipped:0,sleeps:0,idleRide:0};let loopSleeping=false,resizeRevision=0,idleSince=0,idleRevision=-1,idleAppearance:CharacterCustomization|null=null,idleTimeOfDay='',idleGrace=0;
@@ -1542,7 +1543,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>{observer.disconnect();window.removeEventListener('resize',resize);window.visualViewport?.removeEventListener('resize',resize);});
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // ---- Island job character moves (docs/island-jobs.md §10, lib/town/jobs/jobMoves.ts): poses, Kick the tree, the ball set aside.
-    const jobMoves=createJobMoves(),NO_JOB_FRAME:JobFrame={pose:null,stand:null,ball:null,still:false,caught:false};let jobFrame=NO_JOB_FRAME,jobWas=false,jobStroke=9,jobKickLast=0;
+    seg('jobs');const jobMoves=createJobMoves(),NO_JOB_FRAME:JobFrame={pose:null,stand:null,ball:null,still:false,caught:false};let jobFrame=NO_JOB_FRAME,jobWas=false,jobStroke=9,jobKickLast=0;
     const jobHandL=new T.Vector3(),jobHandR=new T.Vector3();const jobSpotV=new T.Vector3();
     /** Fuel (bug A6): false until the player first moves after the arrival; the opening hover is never charged. */
     let fuelArmed=false;
@@ -1576,7 +1577,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(b.hold){jobs.act(phase==='up'?b.id+':up':b.id);return;}
       if(phase!=='up')jobs.act(b.id);};
     // Summit Isle fruit trees (lib/graphics/fruitTrees.ts): shake one to forage; the character's push is a job pose (jobMoves).
-    const forage=createSummitForage(scene,{obstacles:world.obstacles,busy:()=>jobMoves.busy||jobMoves.kicking||!!jobs.run||summitFun.kickPhase==='playing',gather:id=>islandMarket.gather(id),cue:propCue,haptic:tapHaptic,shook:(x,z)=>coinHunt.treeHit(x,z)/* Summit Isle tree balls (Oct 15 2026) */,
+    seg('forage');const forage=createSummitForage(scene,{obstacles:world.obstacles,busy:()=>jobMoves.busy||jobMoves.kicking||!!jobs.run||summitFun.kickPhase==='playing',gather:id=>islandMarket.gather(id),cue:propCue,haptic:tapHaptic,shook:(x,z)=>coinHunt.treeHit(x,z)/* Summit Isle tree balls (Oct 15 2026) */,
       pose:(trunk,how)=>{jobMoves.start(how.kind??'treeshake',jobPlayer(),trunk,jobFloor,reduced,jobBallNow(),false,how);wakeLoop();},
       // The tree kick (Oct 15 2026, lib/town/summitTreeKick.ts): a Kick press with a trunk in reach ahead becomes a kick at it (the shot hold is cancelled).
       kick:{pressed:()=>shotHold.current,take:cancelShotHold,hasBall:()=>ballAtFeet()},yaw:()=>player.root.rotation.y,
@@ -1600,7 +1601,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       pose:(at,how)=>{jobMoves.start('treekick',jobPlayer(),at,jobFloor,reduced,jobBallNow(),false,how);wakeLoop();},
       strike:(t,vx,vz)=>{propCue(propReactions.hit(t.x,t.y,t.z,vx,vz,reduced));tapHaptic();wakeLoop();}});
     // The zipline (lib/graphics/zipline.ts): the tower's prompt, the ride on the tick (input locked), the rider, camera and effects.
-    const zipline=createZipline(scene,{place:(x,z,y)=>{location.x=x;location.z=z;velocity.x=velocity.z=0;rooftop.reset(x,z,y);},
+    seg('zipline');const zipline=createZipline(scene,{place:(x,z,y)=>{location.x=x;location.z=z;velocity.x=velocity.z=0;rooftop.reset(x,z,y);},
       land:(x,z,yaw)=>{location.x=x;location.z=z;velocity.x=velocity.z=0;rooftop.reset(x,z);player.root.rotation.set(0,yaw,0);arrivalFacing=yaw;walkBall.reset({x,y:rooftop.state.height,z,yaw});orb.x=x;orb.z=z;orb.vx=orb.vz=0;},
       dismount:()=>{if(rideRef.current==='walk'||rideRef.current==='jetpack')return false;selectRide('walk');wakeLoop();return (rideRef.current as TravelMode)==='walk';},
       where:()=>({x:location.x,z:location.z,y:rooftop.state.height}),touchdown:(x,y,z)=>{landingDust.trigger(x,y,z,.8,false,reduced);sound.land(.8);},whoosh:()=>sound.boost('forward'),swish:()=>sound.boost('up'),haptic:tapHaptic,
@@ -1608,12 +1609,12 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>zipline.dispose());
     // The Island Line ride (lib/town/trainRide.ts, train Phase 3): Board on a platform, the seat, the ride camera, Get off, the horn,
     // the stop announcements ("Next stop … Did you know?").
-    const stationLife=createStationLife(islandNpcs);// Island Line Phase 4: station islanders turn to an arriving train; boarders ride off and back
+    seg('station');const stationLife=createStationLife(islandNpcs);// Island Line Phase 4: station islanders turn to an arriving train; boarders ride off and back
     // Gameplay 3: NPC passengers on the trains (lib/town/trainPassengers.ts: seeded by the timetable lap, one instanced draw, talkable while riding)
     const trainPassengers=createTrainPassengers(scene,{away:id=>islandNpcs.isAway(id),boreDepth:()=>world.train?.boreDepth??-1});disposers.add(()=>trainPassengers.dispose());
     /* train-talk (lib/town/trainPassengerTalk.ts): no labels; Talk when close / aimed, a tap on a passenger near your seat */const trainTalk=createTrainPassengerTalk(scene,trainPassengers,{hoverSound:()=>sound.sceneHover(false),states:()=>world.trainRun?.states,carMatrix:(k,c,out)=>world.trainRun?world.trainRun.carMatrixOf(k,c,out):out.identity(),open:npc=>openConversation(npc),blocked:()=>moveUiOpen.current||keepUpBusy.current||!trainTalkView(trainRide.view),viewOk:()=>trainTalkView(trainRide.view)/* shot 144: + the eye inside a car */});trainTalk.attach(renderer.domElement);disposers.add(()=>trainTalk.dispose());
     const kenjiFig=createKenjiFigure(scene);disposers.add(()=>kenjiFig.dispose());{const dbg=(window as unknown as {__fi2?:Record<string,unknown>}).__fi2;if(dbg)dbg.kenji=kenjiFig;}/* checks: Kenji's drawn rig (only where the debug hooks are on) *//* Conductor Kenji in the leading cab (lib/graphics/trainKenji.ts) */
-    const trainRide=createTrainRide({run:()=>world.trainRun,
+    seg('trainride');const trainRide=createTrainRide({run:()=>world.trainRun,
       place:(x,z,y,yaw)=>{location.x=x;location.z=z;velocity.x=velocity.z=0;rooftop.reset(x,z,y);player.root.rotation.set(0,yaw,0);arrivalFacing=yaw;walkBall.reset({x,y,z,yaw});orb.x=x;orb.z=z;orb.vx=orb.vz=0;},
       seat:p=>{location.x=p.x;location.z=p.z;visualLocation.x=p.x;visualLocation.z=p.z;velocity.x=velocity.z=0;rooftop.state.height=p.y;player.root.position.set(p.x,p.y,p.z);player.root.rotation.y=p.yaw;},
       taken:trainSeatTaken,dismount:()=>{if(rideRef.current!=='walk')selectRide('walk');},cue:(name,gain)=>{document.dispatchEvent(new CustomEvent('fi2-job-cue',{detail:{cue:name,gain}}));if(name==='train-horn')trainPassengers.horn(trainRide.train,trainClockSec());},haptic:tapHaptic,
@@ -1699,7 +1700,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const summitFlight=createSummitFlightLift(),summitCamera=createSummitCameraPull(),rideSuspension=createRideSuspension();
     // Rides rest on Summit Isle's DRAWN grass (lib/town/drawnGround.ts), which stands above the walked height where its coarse mesh
     // strays; the triangle index is built on the first ride there. Elsewhere: the walked height, unchanged.
-    const summitDrawn=createDrawnGround(()=>{const out:T.Mesh[]=[];scene.traverse(o=>{if((o as T.Mesh).isMesh&&/^(summit-isle-ground-|summit-isle-pitch$|summit-sandbar-)/.test(o.name))out.push(o as T.Mesh);});return out;});
+    seg('drawn');const summitDrawn=createDrawnGround(()=>{const out:T.Mesh[]=[];scene.traverse(o=>{if((o as T.Mesh).isMesh&&/^(summit-isle-ground-|summit-isle-pitch$|summit-sandbar-)/.test(o.name))out.push(o as T.Mesh);});return out;});
     const rideGround=(x:number,z:number)=>{const h=fieldSurfaceHeight(x,z);if(!nearSummit(x,z))return h;const d=summitDrawn.height(x,z)+SUMMIT_VISUAL_DROP;return d>h?d:h;};let rideRoll=0;// Summit Isle: smoothed flight height and camera pull-in
     function liftJetpack(dt:number){// take off to the height cruise holds over this spot (Summit Isle: over the mountain), the same curve everywhere
       const top=flight.takeoffTime<1.05?summitCruiseHeight(location.x,location.z,flight.cruiseHeight):flight.cruiseHeight;
