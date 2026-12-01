@@ -35,13 +35,13 @@ console.log('island preload: ride ramps ok');
 {
  const world=fs.readFileSync('lib/town/world.ts','utf8');
  assert.match(world,/export function buildTown\(scene: T\.Scene\) \{return runSteps\(buildTownSteps\(scene\)\);\}/,'buildTown = all slices at once');
- assert.match(world,/export function\* buildTownSteps\(scene: T\.Scene\) \{/);
+ assert.match(world,/export function\* buildTownSteps\(scene:T\.Scene\):Generator<unknown,BuiltTown,unknown>\{\n  const inner=buildTownStepsInner\(scene\);/);assert.match(world,/function\* buildTownStepsInner\(scene: T\.Scene\) \{/);
  assert.ok((world.match(/\n\s*yield;/g)||[]).length>=8,'about a dozen slice points');
- assert.match(world,/town\.traverse\(o=>\{all\.push\(o\);\}\);for\(let i=0;i<all\.length;i\+\+\)\{batchObject\(all\[i\]\);if\(i%500===499\)yield;\}/,'batching: same order, sliced');
+ assert.match(world,/town\.traverse\(o=>\{all\.push\(o\);\}\);/);assert.match(world,/const timed=image&&imgSliceOn\(\);[^\n]*\n   for\(let i=0;i<all\.length;i\+\+\)\{batchObject\(all\[i\]\);if\(timed\?[^:]*:i%500===499\)\{yield;/,'batching: same order, sliced (500 objects off the pre-built image mode)');
  assert.match(world,/const byParent=new Map<T\.Object3D,Set<T\.Object3D>>\(\)/,'originals leave their parents in one pass each');
  assert.doesNotMatch(world,/original\.forEach\(m=>\{m\.removeFromParent\(\)/,'no splice per mesh');
  const runSrc=world.match(/export function runSteps<R>\(steps:Generator<unknown,R,unknown>\):R\{[^\n]*\}/)[0];
- const runSteps=vm.runInNewContext('('+ts.transpileModule(runSrc.replace(/^export /,''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText.trim().replace(/;$/,'')+')');
+ const runSteps=vm.runInNewContext('('+ts.transpileModule(runSrc.replace(/^export /,''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText.trim().replace(/;$/,'')+')',{oneGo:0});/* release-2: runSteps counts one-go builds (oneGo, read only on the pre-built path) */
  let n=0;assert.equal(runSteps((function*(){for(;n<4;n++)yield;return 'built';})()),'built');assert.equal(n,4,'runSteps runs every slice');
 }
 
@@ -62,7 +62,9 @@ function fakeBrowser({connection,hidden=false,readyState='complete',rIC=true}={}
 function loadPreload(env,game){
  const src=fs.readFileSync('components/root/islandPreload.ts','utf8');
  return cjs('components/root/islandPreload.ts',{
-  './gameLoader':{loadGameModule:()=>{env.log.imports.push('game');return Promise.resolve(game??null);}},
+  './gameLoader':{loadGameModule:()=>{env.log.imports.push('game');return Promise.resolve(game??null);},onGameModuleLoaded:()=>{}},
+  // release-2: the pre-built path DARK (the default for every visitor): no pack prefetch, so the title behaves as on live
+  '@/lib/prebuiltPath':{prebuiltWanted:()=>false},'@/lib/town/prebuiltSignals':{notePlayTap:()=>{},notePackPrefetch:()=>{},connSaysDevice:()=>null},
   './gamePrefetch':{FIRST_FRAME_IMAGES:['/vending/products/balls-x.webp']},
   '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{},clearLoading:()=>{}},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
   {window:env.win,document:env.doc,navigator:env.navigator,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});

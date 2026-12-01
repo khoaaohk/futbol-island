@@ -51,6 +51,6 @@ const w=fs.readFileSync(path.join(ROOT,'lib/town/world.ts'),'utf8');
 // Combined branch (Nov 30): world.ts also imports memOn from lib/memSwitches.ts (lane B, every switch default ON). A second `memOn` import
 // made the merged file read `pack` through the lane B reader (ON), so vertexPack's reader is imported as geoMemOn and must stay the one used.
 assert.match(w,/import \{memOn as geoMemOn,[^}]*\} from '\.\.\/graphics\/vertexPack'/,'vertexPack memOn imported under its own name');assert.equal((w.match(/import \{memOn[,}]/g)||[]).length,1,'only one plain memOn import in world.ts');
-assert.match(w,/packChunks=geoMemOn\('pack'\),packUv=geoMemOn\('uv'\)/);assert.match(w,/const directMerge=geoMemOn\('direct'\)/);assert.match(w,/const merged=direct\?mergeDirect\(batch\.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv\)/);assert.match(w,/dropUv=!fadeMaterials\.has\(material as T\.Material\)&&!samplesUv\(material as T\.Material\)/);
+assert.match(w,/packChunks=geoMemOn\('pack'\),packUv=geoMemOn\('uv'\)/);assert.match(w,/const directMerge=geoMemOn\('direct'\)/);assert.match(w,/const baked:T\.BufferGeometry\|null=null;/);assert.match(w,/const merged=baked\?\?\(direct\?mergeDirect\(batch\.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv\)/);assert.match(w,/dropUv=!fadeMaterials\.has\(material as T\.Material\)&&!samplesUv\(material as T\.Material\)/);
 console.log('mem-vertex-pack: ok (normal err '+worstN.toExponential(2)+', colour err '+worstC.toExponential(2)+')');
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -236,7 +236,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  lv=0;for(let t=0;t<600;t+=16)lv=L.nextLevel(lv,t,.016,true);assert(lv<.9,'ready early: still eases, no jump');
  for(let t=600;t<3000;t+=16)lv=L.nextLevel(lv,t,.016,true);assert(lv>.995,'ready: fills to the top');
  // Real progress: the game's own code (Town and its module graph) is what the water waits for.
- assert.match(water,/return Promise\.race\(\[loadGame\(\)\.then\(\(\)=>islandWarmSettled\(\)\)/,'… and the island warm-up (components/root/islandPreload.ts)');assert.match(read('components/root/gameLoader.ts'),/promise\?\?=import\('\.\/Game'\)/);
+ assert.match(water,/return Promise\.race\(\[loadGame\(\)\.then\(\(\)=>islandWarmSettled\(\)\)/,'… and the island warm-up (components/root/islandPreload.ts)');{const gl=read('components/root/gameLoader.ts');assert.match(gl,/if\(!promise\)\{const un=prebuiltMathWanted\(\)\?installBakeMath\(Math\):null;[^\n]*\n  promise=import\('\.\/Game'\)/,'one shared import of the game chunk (release-2: crMath only when the pre-built path is wanted)');assert.match(gl,/function prebuiltMathWanted\(\):boolean\{try\{const q=new URLSearchParams\(location\.search\);return prebuiltWanted\(\)&&/,'dark pre-built path = no crMath on the default load');}
  assert.match(read('components/root/Game.tsx'),/import Town from '@\/components\/Town';/,'the game chunk is Town and its module graph');
  assert.match(water,/requestAnimationFrame\(frame\);\s*\}\);\s*\}/,'the fill loop ends when full');assert(!/setInterval/.test(water+pill),'no polling');
  // Order: fade links/buttons ([data-launch]) → fill → pill out, pink down, items away → sand covers the screen → tan flag → route.

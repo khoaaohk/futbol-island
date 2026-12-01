@@ -80,8 +80,8 @@ t('Town: the three signals, discrete inputs, counters on presence events, the fr
  const i=town.indexOf('publicPresence.onEvent('),j=town.indexOf('createPublicWorld({conn:partyConnection(),look:partyLook})');
  assert(i>0&&j>i,'subscribed before the driver starts (it raises arm)');
  assert(/if\(!multiplayerEnabled\(\)\|\|!publicWorldEnabled\(\)\)return;/.test(town),'inert with the flag off');
- assert(/publicWorld\.current\?\.islandReady\(ready&&!failed\)/.test(town),'island ready = PartyHost\'s islandReady');
- assert(/publicWorld\.current\?\.tutorialDone\(ready&&!failed&&!onboardingOpen&&!shouldShowIslandOnboarding\(\)\)/.test(town),'tutorial done = really finished');
+ assert(/const on=ready&&!failed,apply=\(\)=>\{publicWorld\.current\?\.islandReady\(on\);/.test(town)&&/if\(!on\|\|pubAdmitted\.current\|\|!publicWorld\.current\|\|!calmQ\(\)\.calm\)\{apply\(\);return;\}/.test(town),'island ready = PartyHost\'s islandReady (release-2: at once unless the calm queue is on)');
+ assert(/publicWorld\.current\?\.tutorialDone\(on&&!onboardingOpen&&!shouldShowIslandOnboarding\(\)\)/.test(town),'tutorial done = really finished');
  assert(/addEventListener\('pointerdown',input,\{capture:true,passive:true\}\)/.test(town)&&/addEventListener\('keydown',input/.test(town)&&/pub\.noteInput\(\)/.test(town),'first input (never per frame)');
  for(const c of ["case 'arm':countPublicArm(e.arm,e.back)","case 'connect':countPublicConnect()","case 'seen':countPublicSeen()","case 'switch':countPublicSwitch(e.to)","case 'hide':countPublicHide()","case 'report':countPublicReport(e.reason)","case 'fallback':countPublicFallback(e.why)","case 'match_join':countPublicMatchJoin()"])assert(town.includes(c),c);
  assert(/publicFrame\(t,othersNear\(\)\)/.test(town)&&/onPublicCard=\{countPublicHint\}/.test(town),'minutes + the card count');
