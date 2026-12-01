@@ -1,3 +1,4 @@
+import {cxTex} from "../graphics/comicParts";
 /**
  * Matchday dressing for the comic look (Nov 28 2026): the DRIP FC Stadium approach, dressed BY DATA with the matchday kit
  * (comicMatchday.ts) and the shared plaza kit (trees in grates, twin lamps, bike racks, bunting). Only built with `?look=comic`
@@ -249,6 +250,6 @@ export function dressMatchdayComic(t:BeachTools,late=false){let sign:{material:T
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('matchday');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
  if(!late&&typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=M.MATCH_ATLAS.w;canvas.height=M.MATCH_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawMatchdaySigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
+  if(ctx){drawMatchdaySigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;cxTex(texture,"comic-matchday-signs");t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-matchday-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};SIGN_OF.set(t.town,sign);}}
  return COMIC_MATCHDAY.filter(d=>!!d.late===late).map(d=>dressMatchday(t,d,sign,density??d.density));}

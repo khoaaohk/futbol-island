@@ -1,3 +1,4 @@
+import {cxTex} from './comicParts';
 import * as T from 'three';
 import {comicOn,comicPhone} from './comicLook';
 
@@ -108,5 +109,5 @@ const tiles=new Map<ComicTileKind,{value:T.Texture}>();
 /** The uniform holding a kind's painted tile under the comic look, else null (the caller binds the shared detail tile). One texture
  *  per tile kind for the whole island, created on first use, mipmapped; lives as long as the page. */
 export function comicGroundTile(kind:string):{value:T.Texture}|null{const k=comicTileOf(kind);if(!k||!comicOn())return null;let u=tiles.get(k);
- if(!u){const t=new T.DataTexture(comicTileData(k),COMIC_TILE.size,COMIC_TILE.size,T.RGBAFormat);t.name='comic-ground-'+k;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=comicTileAniso();t.needsUpdate=true;u={value:t};tiles.set(k,u);}
+ if(!u){const t=new T.DataTexture(comicTileData(k),COMIC_TILE.size,COMIC_TILE.size,T.RGBAFormat);t.name='comic-ground-'+k;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=comicTileAniso();t.needsUpdate=true;cxTex(t,"comic-ground-"+k);u={value:t};tiles.set(k,u);}
  return u;}

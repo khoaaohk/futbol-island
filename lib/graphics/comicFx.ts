@@ -1,3 +1,4 @@
+import {cxTex} from './comicParts';
 /**
  * Comic look effects kit (Nov 29 2026, coverage audit batch D: "effects still in the old style inside the comic world").
  * Only with `?look=comic` (and not `&fx=0`, the before / after switch); with the look off nothing here runs and every effect is
@@ -89,7 +90,7 @@ export function fxAtlas():T.Texture{
  if(atlas)return atlas;fxStats.atlasBuilds++;
  const {size,cell}=FX_ATLAS,canvas=document.createElement('canvas');canvas.width=canvas.height=size;const g=canvas.getContext('2d') as G|null;
  if(g)FX_CELLS.forEach((name,i)=>{const cx=(i%4)*cell+cell/2,cy=Math.floor(i/4)*cell+cell/2;g.save();g.beginPath();g.rect(cx-cell/2+1,cy-cell/2+1,cell-2,cell-2);g.clip();g.translate(cx,cy);g.scale(.92,.92);DRAW[name](g);g.restore();});
- const t=new T.CanvasTexture(canvas);t.colorSpace=T.NoColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=2;t.name='comic-fx-atlas';atlas=t;return t;
+ const t=new T.CanvasTexture(canvas);t.colorSpace=T.NoColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=2;t.name='comic-fx-atlas';cxTex(t,"comic-fx-atlas");atlas=t;return t;
 }
 /** A quad (XY plane, like RingGeometry / PlaneGeometry) of half-size `half` showing `cell`; `hx` stretches x (streaks). */
 export function fxQuad(cell:FxCell,half=1,hx=1):T.BufferGeometry{

@@ -1,3 +1,4 @@
+import {cxTex} from "../graphics/comicParts";
 /**
  * Park dressing for the comic look (Nov 28 2026): Stadium Park's LILY POND and the lawns round it, dressed BY DATA with the park kit
  * (comicPark.ts) plus shared kits (benches). Only built with `?look=comic` (world.ts calls dressParksComic); the shipped look's park
@@ -257,6 +258,6 @@ export function dressParksComic(t:BeachTools,places:readonly ParkDef[]=COMIC_PAR
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('park');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
  if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=K.PARK_ATLAS.w;canvas.height=K.PARK_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawParkSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
+  if(ctx){drawParkSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;cxTex(texture,"comic-park-signs");t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-park-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
  return places.map(d=>dressPark(t,d,sign,density??d.density));}

@@ -1,3 +1,4 @@
+import {cxTex} from "../graphics/comicParts";
 import * as T from 'three';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -271,7 +272,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  const dressOwned:{geo:T.BufferGeometry[];mat:T.Material[];tex:T.Texture[]}={geo:[],mat:[],tex:[]};
  if(comicDress){const d=comicDress.dress,add=(g:T.BufferGeometry,mat:T.Material,name:string,order=0)=>{const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;mesh.renderOrder=order;scene.add(mesh);dressOwned.geo.push(g);dressOwned.mat.push(mat);};
   const pg=printGeometry(d.prints,SHOP_PRINT_W,SHOP_PRINT_H);
-  if(pg){const tex=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),shopPrintSpec(SHOP_CLERK.def.name)));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;dressOwned.tex.push(tex);add(pg,new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}),'shop-dress-print');}
+  if(pg){const tex=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),shopPrintSpec(SHOP_CLERK.def.name)));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;cxTex(tex,"comic-shop-print");dressOwned.tex.push(tex);add(pg,new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}),'shop-dress-print');}
   if(d.pool)add(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'shop-dress-pools',1);}
  const propGeo=mergeGeometries(propParts)!;propParts.forEach(g=>g.dispose());propGeo.center();
  const heldBoot=new T.Mesh(propGeo,solidMat);heldBoot.name='shop-held-boot';heldBoot.visible=false;scene.add(heldBoot);

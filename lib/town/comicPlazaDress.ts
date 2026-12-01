@@ -1,3 +1,4 @@
+import {cxTex} from "../graphics/comicParts";
 /**
  * Plaza dressing for the comic look (Nov 28 2026 night): the town square by the Arcade and the Konbini, dressed BY DATA with the
  * plaza / street-furniture kit (comicPlaza.ts). Only built with `?look=comic` (world.ts calls dressPlazasComic); the shipped look's
@@ -158,6 +159,6 @@ export function dressPlazasComic(t:BeachTools){let sign:{material:T.Material}|nu
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('plaza');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
  if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=Z.PLAZA_ATLAS.w;canvas.height=Z.PLAZA_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawPlazaSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
+  if(ctx){drawPlazaSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;cxTex(texture,"comic-plaza-signs");t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-plaza-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
  return COMIC_PLAZAS.map(d=>dressPlaza(t,d,sign,density??d.density));}

@@ -28,7 +28,7 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (sharpForced() ? COMIC_PHONE_SHADOW : crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
   }
   return q;
 }
@@ -65,9 +65,19 @@ let steppedUp = false, stepBlocked = false;
 export function stepUpSharp() { if (!stepBlocked) steppedUp = true; }
 /** The heat governor / start-up guard stepped this session down: no step-up to the screen ratio for the rest of it. */
 export function blockStepUp() { stepBlocked = true; steppedUp = false; }
-export const stepUpAllowed = () => PHONE_STEP_UP && !PHONE_FULL_FROM_START && !steppedUp && !stepBlocked && !crashLevel() && !stepUpPinned() && !resumedThisSession();
+export const stepUpAllowed = () => !sharpForced() && PHONE_STEP_UP && !PHONE_FULL_FROM_START && !steppedUp && !stepBlocked && !crashLevel() && !stepUpPinned() && !resumedThisSession();
 type CapState = { crash?: number; resumed?: boolean; pinned?: boolean; stepped?: boolean; blocked?: boolean; stepUp?: boolean; full?: boolean };
+/** Real-iPhone test switch (Nov 30 2026, non-production hosts only: anything but futbolisland.app): `&sharp=3` = a phone draws at its
+ *  full 3.0 cap from the first frame, `&sharp=2` pins 2.0; both ignore the crash mark / resume / pin lowering (ratio and shadow). */
+export function sharpForced(): 2 | 3 | null {
+  try {
+    if (typeof window === 'undefined' || !window.location) return null;
+    if (/(^|\.)futbolisland\.app$/.test(window.location.hostname)) return null;
+    const v = new URLSearchParams(urlSearch()).get('sharp'); return v === '3' ? 3 : v === '2' ? 2 : null;
+  } catch { return null; }
+}
 export function phoneRatioCap(o: CapState = {}) {
+  const sharp = sharpForced(); if (sharp === 3) return Infinity; if (sharp === 2) return 2.0;
   const crash = o.crash ?? crashLevel(), resumed = o.resumed ?? resumedThisSession(), full = o.full ?? PHONE_FULL_FROM_START;
   if (crash >= 2) return CRASH_TWICE_RATIO;
   if (crash) return CRASH_MARK_RATIO;
@@ -78,6 +88,7 @@ export function phoneRatioCap(o: CapState = {}) {
 }
 /** `&heat=1` readout: why the phone draws at its current top ratio. */
 export function phoneRatioState(o: CapState = {}): string {
+  { const sharp = sharpForced(); if (sharp) return `sharp test ${sharp}`; }
   const crash = o.crash ?? crashLevel();
   if (crash) return `crash mark ${crash} (${crash >= 2 ? CRASH_TWICE_RATIO : CRASH_MARK_RATIO})`;
   if (o.resumed ?? resumedThisSession()) return 'resumed (2.0)';
