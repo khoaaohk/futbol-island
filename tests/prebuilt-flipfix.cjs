@@ -158,7 +158,7 @@ await ok('early bail: image-mode build whose packs are all refused throws Prebui
  const {load}=await sandbox('?look=comic&prebuilt=1&pb_choose=0',{fetch:diskFetch(u=>/\/packs\/p\d+-/.test(u)?'error':null)});
  const lb=load('lib/loadBeacon.ts'),seen=[],ob=lb.beacon;lb.beacon=(x,...r)=>{seen.push(x);return ob(x,...r);};
  const w=load('lib/town/world.ts'),pb=load('lib/town/prebuiltIsland.ts');const scene=new T.Scene(),gen=w.buildTownSteps(scene);let steps=0,err=null;const t=Date.now();
- try{for(;;){const r=gen.next();steps++;if(r.done)break;if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setTimeout(res,150));}}catch(e){err=e;}
+ try{for(;;){const r=gen.next();steps++;if(r.done)break;if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setTimeout(res,700));/* the watchdogs do not count a blocked main thread (a gap over 2 s): Node slices are long, so the idle gaps carry the time */}}catch(e){err=e;}
  assert.ok(err&&err.name==='PrebuiltFallback',String(err&&err.stack||err));assert.equal(pb.prebuiltState(),'failed');
  assert.ok(!seen.includes('w:chunk-merge'),'bailed before chunk-merge');const ws=seen.filter(x=>/^w:/.test(x));
  console.log(`   fell back after ${steps} slices, ${Date.now()-t} ms (${pb.prebuiltWhy()}), last step ${ws[ws.length-1]}`);

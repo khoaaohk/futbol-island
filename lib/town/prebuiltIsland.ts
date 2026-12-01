@@ -143,7 +143,10 @@ export function startPrebuiltManifest(){
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
    stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,stallMs:PB_STALL_MS,fastErrors:PB_FAST_ERRORS,budget:PB_BUDGET,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
-   iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
+   iter=stream[Symbol.asyncIterator]();const f0=first=iter.next();
+   // flipfix: the first pack failing while the builders still run (all packs refused / hung) is the device build NOW (world.ts bails at
+   // the next slice), not at chunk-merge, where the stream's consumer would first have seen it
+   f0.catch(e=>{if(!streaming&&first===f0&&(phase as Phase)==='ready')fail(e instanceof PrebuiltUnavailable?e.reason:'stream',e);});// opens the pump: the nearest packs download during the builders
    phase='ready';setPrebuiltPath('packs');// release-2: decided before any builder runs (world.ts waits at w:begin)
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}
  })();
