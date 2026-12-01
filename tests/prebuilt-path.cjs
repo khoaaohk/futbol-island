@@ -104,5 +104,11 @@ ok('first visit (FIRST-VISIT-BYTES-DEC1 finding A): no pack byte before the game
  assert.equal(f({downlink:10},M0),true);assert.equal(f({downlink:5},M0),false);assert.equal(f({downlink:50,saveData:true},M0),false);assert.equal(f({downlink:50,effectiveType:'3g'},M0),false);
  assert.equal(f(null,M0),false,'no data = no');assert.equal(f(null,{bytes:1e6,ms:1000}),true,'8 Mbps measured');assert.equal(f(null,{bytes:1e6,ms:2000}),false,'4 Mbps measured');
 });
+ok('a connection that already says device: no island request at all (connSaysDevice, before current.json)',()=>{
+ const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
+ const f=c=>new Function('navigator',fnTxt+';return connSaysDevice();')({connection:c});
+ assert.equal(f(undefined),null);assert.equal(f({downlink:1.45}),'downlink 1.45');assert.equal(f({downlink:7.7}),null);assert.equal(f({saveData:true,downlink:10}),'savedata');assert.equal(f({effectiveType:'3g',downlink:10}),'ect-3g');
+ assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
+});
 ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{sha1\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
 console.log(`prebuilt-path: ${n} passed`);

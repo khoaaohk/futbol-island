@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive} from './prebuiltSignals';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
@@ -91,7 +91,9 @@ function chooseOn():boolean{try{return new URLSearchParams(urlSearch()).get('pb_
 function connInfo():ConnInfo|null{try{const c=(navigator as unknown as {connection?:ConnInfo}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData}:null;}catch{return null;}}
 /** Step 1 (w:begin). */
 export function startPrebuiltManifest(){
- if(!prebuiltOn()||phase!=='idle')return;phase='loading';
+ if(!prebuiltOn()||phase!=='idle')return;
+ {const early=chooseOn()?connSaysDevice():null;if(early){beacon(('pb:choose device early '+early).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}holdPrefetch();abortPrefetch();return;}}
+ phase='loading';
  {const sup=islandSupport();beacon('pb:support '+(sup.ok?'ok':sup.reason)+(typeof caches==='undefined'?' nocache':'')+(typeof isSecureContext!=='undefined'&&!isSecureContext?' insecure':''));}
  void (async()=>{
   try{
