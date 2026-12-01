@@ -10,8 +10,8 @@ function wcPid(){let wc=null;for(const l of execSync('ps -axo pid,comm').toStrin
 const fp=pid=>new Promise(r=>execFile('footprint',['-p',String(pid)],{maxBuffer:1e7},(e,so)=>{const m=(so||'').match(/Footprint:\s*([\d.]+)\s*(KB|MB|GB)/);r(m?+m[1]*({KB:1/1024,MB:1,GB:1024}[m[2]]):null);}));
 (async()=>{
  const b=mode==='webkit'?await pw.webkit.launch():await pw.chromium.launch({channel:'chrome',args:['--mute-audio']});
- const ctx=await b.newContext({...pw.devices['iPhone 13']});const p=await ctx.newPage();
- if(mode==='chrome'){const c=await ctx.newCDPSession(p);await c.send('Emulation.setCPUThrottlingRate',{rate:4});}
+ const desk=process.env.FL_DESK==='1';const ctx=await b.newContext(desk?{viewport:{width:1440,height:900}}:{...pw.devices['iPhone 13']});const p=await ctx.newPage();
+ if(mode==='chrome'&&!desk){const c=await ctx.newCDPSession(p);await c.send('Emulation.setCPUThrottlingRate',{rate:4});await c.send('Network.enable');await c.send('Network.emulateNetworkConditions',{offline:false,latency:60,downloadThroughput:9e6/8,uploadThroughput:1.5e6/8});}
  const errors=[];p.on('pageerror',e=>errors.push(String(e).slice(0,200)));p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200));});
  const samples=[];let stop=false,pid=null;
  const sampler=(async()=>{while(!stop){if(mode==='webkit'){pid??=wcPid();if(pid){const v=await fp(pid);if(v)samples.push([Date.now(),Math.round(v)]);}}await new Promise(r=>setTimeout(r,300));}})();
@@ -36,7 +36,7 @@ const fp=pid=>new Promise(r=>execFile('footprint',['-p',String(pid)],{maxBuffer:
  const frames=await p.evaluate(()=>{const n=performance.now();return (window.__flF||[]).map(([t,d])=>[Math.round(n-t),Math.round(d)]);}).catch(()=>[]);
  stop=true;await sampler;await b.close();
  const r=bc?JSON.parse(bc):{t0:0,steps:[]};
- const rel=t=>+((t-tap)/1000).toFixed(2);const pick=re=>{const s=r.steps.find(x=>re.test(x[0]));return s?rel(r.t0+s[1]):null;};
+ const playStep=r.steps.find(x=>x[0]==='play');const tapAt=playStep?r.t0+playStep[1]:tap;/* fastload-2: the Play beacon is the tap (autoStart) */const rel=t=>+((t-tapAt)/1000).toFixed(2);const pick=re=>{const s=r.steps.find(x=>re.test(x[0]));return s?rel(r.t0+s[1]):null;};
  const ex=x=>x.length?Math.max(...x.map(s=>s[1])):null;
  const nowWall=Date.now();
  // frames within 30 s after interactive
