@@ -19,14 +19,15 @@ import {isReleaseManaged} from './releaseAfterUpload';
  *    redraw left it; the redraw then flags the texture and three uploads the new picture. A canvas restored twice is kept from then on
  *    (no release / restore churn for something redrawn every frame).
  *  - Town uploads every canvas texture of the visible island scene behind the loading fill before frame 0, in slices (createCanvasUploadGate),
- *    so textures of things out of view are released too.
+ *    so textures of things out of view are released too. Textures used only by HIDDEN objects are not uploaded; a hidden one whose canvas is
+ *    blank (a pool not drawn yet) is released losslessly (an upload asked for it before a redraw restores it blank and lets three go on).
  * Opt-outs: texture.userData.keepCanvas = true (keepCanvas(t)) for atlases redrawn in PART (vending, train boards, shop ball skin) and for
  * module-level caches that outlive one island renderer (Town remounts with a new WebGLRenderer after a room; a released cache would be
  * uploaded from an empty canvas there). Data textures, video / render-target / compressed textures and mem_tex's stubs are never touched.
  * After a lost context Town takes the resume path (canvasReleasedAny() joins geometryFreedAny / texturesReleasedAny), which rebuilds the
  * island from its creators; three's own re-upload from a released canvas is blocked by `complete`.
  */
-export const canvasReleaseStats={released:0,bytes:0,restored:0,kept:0,missed:0,missedNames:[] as string[],preuploaded:0,gate:{slices:0,textures:0,bytes:0,ms:0,maxSliceMs:0,maxSliceBytes:0}};
+export const canvasReleaseStats={released:0,bytes:0,restored:0,kept:0,missed:0,missedNames:[] as string[],preuploaded:0,gate:{slices:0,textures:0,bytes:0,ms:0,maxSliceMs:0,maxSliceBytes:0,blank:0}};
 /** On unless `&mem_canvas=0` / `&mem=0` (lib/memSwitches.ts). `&cx=texfree` (the phone test's name) is a no-op alias: on is the default. */
 export const canvasReleaseEnabled=(q?:string)=>memOn('canvas',q);
 export const canvasReleasedAny=()=>canvasReleaseStats.released>0;
@@ -34,7 +35,7 @@ export const canvasReleasedAny=()=>canvasReleaseStats.released>0;
 export function keepCanvas<X extends T.Texture>(t:X):X{t.userData.keepCanvas=true;return t;}
 /** Restores after which a canvas is kept for good. */
 export const KEEP_AFTER_RESTORES=2;
-type Rel={w:number;h:number;name:string;g:CanvasRenderingContext2D|null};
+type Rel={w:number;h:number;name:string;g:CanvasRenderingContext2D|null;blank:boolean};
 const REL=new WeakMap<HTMLCanvasElement,Rel>(),RESTORES=new WeakMap<HTMLCanvasElement,number>(),THUMB=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>();
 const isCanvas=(x:unknown):x is HTMLCanvasElement=>typeof HTMLCanvasElement!=='undefined'&&x instanceof HTMLCanvasElement&&!Object.prototype.hasOwnProperty.call(x,'released');// mem_tex's 8x8 stub is not a source
 const CTX_PROPS=['fillStyle','strokeStyle','font','textAlign','textBaseline','lineWidth','lineCap','lineJoin','miterLimit','lineDashOffset','globalAlpha','globalCompositeOperation','shadowBlur','shadowColor','shadowOffsetX','shadowOffsetY','imageSmoothingEnabled','imageSmoothingQuality','direction','filter','letterSpacing','wordSpacing','fontKerning'] as const;
@@ -64,7 +65,7 @@ function miss(c:HTMLCanvasElement){
   try{console.warn(`mem_canvas: "${name}" was asked for again after its canvas was released; the GPU copy stays (opt it out with keepCanvas if it is reused).`);}catch{}}
 }
 /** Release `t`'s canvas now (it must be on the GPU already). Returns true when released. Exported for tests. */
-export function releaseCanvas(t:T.Texture):boolean{
+export function releaseCanvas(t:T.Texture,blank=false):boolean{
  const tt=t as T.Texture&{isRenderTargetTexture?:boolean;isVideoTexture?:boolean;isCompressedTexture?:boolean};
  if(!t||t.userData?.keepCanvas||tt.isRenderTargetTexture||tt.isVideoTexture||tt.isCompressedTexture)return false;
  const c=t.source?.data as unknown;if(!isCanvas(c)||REL.has(c))return false;
@@ -77,10 +78,10 @@ export function releaseCanvas(t:T.Texture):boolean{
  let g:CanvasRenderingContext2D|null=null;try{g=c.getContext('2d');}catch{g=null;}
  const s=g?snap(g):null;
  setRealSize(c,1,1);if(g&&s)apply(g,s);
- const r:Rel={w,h,name:t.name||'',g};REL.set(c,r);
+ const r:Rel={w,h,name:t.name||'',g,blank};REL.set(c,r);
  Object.defineProperty(c,'width',{configurable:true,get:()=>r.w,set:(v:number)=>{restore(c,true);setRealSize(c,v,r.h);}});
  Object.defineProperty(c,'height',{configurable:true,get:()=>r.h,set:(v:number)=>{restore(c,true);setRealSize(c,r.w,v);}});
- Object.defineProperty(c,'complete',{configurable:true,get:()=>{miss(c);return false;}});
+ Object.defineProperty(c,'complete',{configurable:true,get:()=>{if(r.blank){restore(c);return undefined;}miss(c);return false;}});// a blank release is lossless: put it back and let three upload it
  if(g){const P=Object.getPrototypeOf(g) as Record<string,unknown>,G=g as unknown as Record<string,unknown>;
   for(const k of DRAW_CALLS){const f=P[k];if(typeof f!=='function')continue;
    Object.defineProperty(G,k,{configurable:true,writable:true,value:function(this:CanvasRenderingContext2D,...a:unknown[]){restore(c);return (f as (...x:unknown[])=>unknown).apply(this,a);}});}}
@@ -103,7 +104,7 @@ function install(){
  // so three keeps the GPU copy instead of warning every frame about an incomplete image
  const nu=Object.getOwnPropertyDescriptor(P,'needsUpdate');
  if(nu?.set){const set=nu.set;Object.defineProperty(P,'needsUpdate',{configurable:true,get:nu.get,set(this:T.Texture,v:boolean){
-  if(v===true){const c=this.source?.data;if(isCanvas(c)&&REL.has(c)){miss(c);return;}}set.call(this,v);}});}
+  if(v===true){const c=this.source?.data;if(isCanvas(c)&&REL.has(c)){if(REL.get(c)!.blank)restore(c);else{miss(c);return;}}}set.call(this,v);}});}
  try{(window as unknown as {__canvasRelease?:typeof canvasReleaseStats}).__canvasRelease=canvasReleaseStats;}catch{}
 }
 const BOUND=new WeakSet<object>();
@@ -116,6 +117,18 @@ export function bindCanvasRelease(renderer:T.WebGLRenderer){
   R[k]=function(this:unknown,...a:unknown[]){islandDepth++;try{return (f as (...x:unknown[])=>unknown).apply(this,a);}finally{islandDepth--;}};}
 }
 /** Canvas textures of the visible scene (meshes, sprites, points, lines; material slots and shader uniforms), each once. */
+/** True when the canvas holds no pixel at all (never drawn, or cleared): releasing it loses nothing. Reads it back once. */
+export function canvasBlank(c:HTMLCanvasElement):boolean{
+ try{const g=c.getContext('2d');if(!g)return false;const d=g.getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]!==0)return false;return true;}catch{return false;}
+}
+/** Canvas textures used ONLY by hidden objects of the scene (pools shown on an event: speech bubbles, goal bursts), each once. */
+export function hiddenCanvasTextures(scene:T.Object3D,visible:readonly T.Texture[]):T.Texture[]{
+ const shown=new Set(visible),out:T.Texture[]=[],seen=new Set<T.Texture>();
+ const take=(v:unknown)=>{const t=v as T.Texture;if(!t||!t.isTexture||seen.has(t)||shown.has(t))return;seen.add(t);if(isCanvas(t.source?.data))out.push(t);};
+ scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|T.Material[]|undefined;if(!m)return;
+  for(const mat of Array.isArray(m)?m:[m]){if(!mat)continue;for(const k of Object.keys(mat))take((mat as unknown as Record<string,unknown>)[k]);}});
+ return out;
+}
 export function sceneCanvasTextures(scene:T.Object3D):T.Texture[]{
  const out:T.Texture[]=[],seen=new Set<T.Texture>(),perCanvas=new Map<HTMLCanvasElement,number>();
  const take=(v:unknown)=>{const t=v as T.Texture;if(!t||!t.isTexture||seen.has(t))return;seen.add(t);const c=t.source?.data;if(!isCanvas(c))return;perCanvas.set(c,(perCanvas.get(c)??0)+1);out.push(t);};
@@ -134,15 +147,19 @@ export type CanvasUploadGate={pending():boolean;step():void;stats:typeof canvasR
  *  geometry gate's slices. Null when mem_canvas is off. */
 export function createCanvasUploadGate(renderer:T.WebGLRenderer,scene:T.Object3D,now:()=>number=()=>performance.now()):CanvasUploadGate|null{
  if(!canvasReleaseEnabled()||!BOUND.has(renderer))return null;
- let list:T.Texture[]|null=null,i=0;const stats=canvasReleaseStats.gate;
+ let list:T.Texture[]|null=null,hidden:T.Texture[]=[],i=0,h=0;const stats=canvasReleaseStats.gate;
  return {stats,
-  pending(){return list===null||i<list.length;},
+  pending(){return list===null||i<list.length||h<hidden.length;},
   step(){
-   if(list===null)list=sceneCanvasTextures(scene).filter(t=>!UPLOADED.has(t)&&!isCanvasReleased(t.source.data)&&!t.userData.keepCanvas);
-   if(i>=list.length)return;const t0=now();let bytes=0,n=0;
+   if(list===null){const vis=sceneCanvasTextures(scene),free=(t:T.Texture)=>!UPLOADED.has(t)&&!isCanvasReleased(t.source.data)&&!t.userData.keepCanvas;
+    list=vis.filter(free);hidden=hiddenCanvasTextures(scene,vis).filter(free);}
+   if(i>=list.length&&h>=hidden.length)return;const t0=now();let bytes=0,n=0,hc=0;
    while(i<list.length){const t=list[i],b=texBytes(t);if(n&&(bytes+b>CANVAS_SLICE_BYTES||now()-t0>CANVAS_SLICE_MS))break;
     i++;n++;bytes+=b;try{renderer.initTexture(t);canvasReleaseStats.preuploaded++;}catch{/* the first frame uploads it, as before */}}
-   const ms=now()-t0;stats.slices++;stats.textures+=n;stats.bytes+=bytes;stats.ms+=ms;stats.maxSliceMs=Math.max(stats.maxSliceMs,ms);stats.maxSliceBytes=Math.max(stats.maxSliceBytes,bytes);
+   // then the hidden-only ones: never uploaded here (they may never be shown); a blank one (a pool not drawn yet) is released losslessly
+   while(i>=list.length&&h<hidden.length&&(n===0||now()-t0<=CANVAS_SLICE_MS)){const t=hidden[h++];n++;hc++;const c=t.source.data as HTMLCanvasElement;
+    if(c.width*c.height>64&&canvasBlank(c)&&releaseCanvas(t,true))stats.blank++;}
+   const ms=now()-t0;stats.slices++;stats.textures+=n-hc;stats.bytes+=bytes;stats.ms+=ms;stats.maxSliceMs=Math.max(stats.maxSliceMs,ms);stats.maxSliceBytes=Math.max(stats.maxSliceBytes,bytes);
    try{renderer.getContext().flush();}catch{}
   }};
 }

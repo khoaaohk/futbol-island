@@ -101,4 +101,14 @@ ok('wiring: Town binds before baseRender, runs the gate before frame 0, counts i
  for(const f of ['lib/graphics/vendingMachines.ts','lib/town/trainRunning.ts','lib/graphics/shopBallSkin.ts','lib/graphics/backNameTexture.ts','lib/graphics/shirtNumbers.ts','lib/graphics/comicFx.ts','lib/graphics/remoteAvatars.ts','lib/graphics/emoteBubbles.ts','lib/graphics/friendBump.ts','lib/graphics/beanCostumes.ts'])
   assert.match(fs.readFileSync(path.join(ROOT,f),'utf8'),/userData\.keepCanvas ?= ?true/,f+' opts out');
  assert.match(fs.readFileSync(path.join(ROOT,'lib/graphics/fishingBackdrop.ts'),'utf8'),/canvasThumbnail\(texture\)\?\?texture\.image/);});
+ok('hidden-only textures: never uploaded; a blank one is released losslessly and comes back blank when three asks for it',()=>{
+ // getImageData stand-in: a canvas reads blank until something is drawn on it
+ Ctx.prototype.getImageData=function(x,y,w,h){this.ops.push(['getImageData']);const d=new Uint8ClampedArray(w*h*4);if(this.ops.some(o=>o[0]==='fillRect'||o[0]==='fillText'))d[3]=255;return {data:d};};
+ const scene=new T.Scene();const blankC=canvas(768,192),bt=new T.CanvasTexture(blankC);bt.name='bubble';const drawn=tex(640,320,'burst');
+ for(const t of [bt,drawn.t]){const s=new T.Sprite(new T.SpriteMaterial({map:t}));s.visible=false;scene.add(s);}
+ const u0=island.uploads,g=C.createCanvasUploadGate(island,scene,()=>0);let k=0;while(g.pending()&&k<10){g.step();k++;}
+ assert.equal(island.uploads,u0,'nothing hidden uploaded');assert.ok(C.isCanvasReleased(blankC),'blank pool released');assert.equal(drawn.c._w,640,'drawn hidden canvas kept');
+ assert.equal(blankC.width,768);const m0=C.canvasReleaseStats.missed;island.initTexture(bt);
+ assert.equal(C.canvasReleaseStats.missed,m0,'not a miss');assert.equal(island.uploads,u0+1,'three uploaded the restored blank canvas');assert.equal(blankC._w,1,'and it is released again after that upload');
+ const b2=canvas(256,256),t3=new T.CanvasTexture(b2);C.releaseCanvas(t3,true);t3.needsUpdate=true;assert.ok(!C.isCanvasReleased(b2),'needsUpdate on a blank release restores it');assert.equal(b2._w,256);});
 console.log(`\n${n} canvas-release checks passed`);
