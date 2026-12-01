@@ -209,7 +209,7 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
   else lines.forEach((l,i)=>{const yy=y+140+i*58;ctx.textAlign='left';ctx.fillStyle='#f6f1df';fit(l.left,w-170,32,chalk);ctx.fillText(l.left,x+44,yy);
    ctx.textAlign='right';ctx.fillStyle=l.live?'#ff9b7a':'#f4cc4c';ctx.font=chalk(28);ctx.fillText(l.right,x+w-40,yy);});
   texture.needsUpdate=true;};
- const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;texture.userData.keepCanvas=true;/* mem_canvas opt-out: redrawn in part (drawFixtures repaints only the chalkboard region of this shared sign atlas) */t.textures.push(texture);
  drawSign();drawGarden();if(comic)drawCafeComicSigns(ctx,sans,chalk);
  const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='half-time-cafe-signs';t.materials.push(material);t.nightSigns.push(material);
  const quad=(w:number,h:number,r:readonly number[],m:T.Matrix4)=>{const g=new T.PlaneGeometry(w,h),uv=g.getAttribute('uv') as T.BufferAttribute;
