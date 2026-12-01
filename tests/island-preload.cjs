@@ -35,7 +35,7 @@ console.log('island preload: ride ramps ok');
 {
  const world=fs.readFileSync('lib/town/world.ts','utf8');
  assert.match(world,/export function buildTown\(scene: T\.Scene\) \{return runSteps\(buildTownSteps\(scene\)\);\}/,'buildTown = all slices at once');
- assert.match(world,/export function\* buildTownSteps\(scene:T\.Scene\):Generator<unknown,BuiltTown,unknown>\{\n  const inner=buildTownStepsInner\(scene\);/);assert.match(world,/function\* buildTownStepsInner\(scene: T\.Scene\) \{/);
+ assert.match(world,/export function\* buildTownSteps\(scene:T\.Scene\):Generator<unknown,BuiltTown,unknown>\{\n  const ctx=\{image:false\};const inner=buildTownStepsInner\(scene,ctx\);/);assert.match(world,/function\* buildTownStepsInner\(scene: T\.Scene,ctx:\{image:boolean\}=\{image:false\}\) \{/);/* flipfix: the image-mode context */
  assert.ok((world.match(/\n\s*yield;/g)||[]).length>=8,'about a dozen slice points');
  assert.match(world,/town\.traverse\(o=>\{all\.push\(o\);\}\);/);assert.match(world,/const timed=image&&imgSliceOn\(\);[^\n]*\n   for\(let i=0;i<all\.length;i\+\+\)\{batchObject\(all\[i\]\);if\(timed\?[^:]*:i%500===499\)\{yield;/,'batching: same order, sliced (500 objects off the pre-built image mode)');
  assert.match(world,/const byParent=new Map<T\.Object3D,Set<T\.Object3D>>\(\)/,'originals leave their parents in one pass each');

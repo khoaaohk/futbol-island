@@ -2,7 +2,7 @@
 import {prebuiltWanted} from '@/lib/prebuiltPath';
 import type {ComponentType} from 'react';
 import {bootMark} from '@/lib/boot/perfMarks';
-import {installBakeMath} from '@/lib/crMathProbe';
+// flip-2: lib/crMathProbe (+ lib/crMath, ~11 kB of /play First Load JS) is imported ONLY when the pre-built path is wanted (below)
 
 /**
  * The game's code (Game.tsx → Town and its whole module graph), loaded once per page and shared by:
@@ -23,8 +23,10 @@ const loadedFns:(()=>void)[]=[];
 export function onGameModuleLoaded(fn:()=>void){if(loaded)fn();else loadedFns.push(fn);}
 export function loadGameModule():Promise<GameModule|null>{
  if(!promise)bootMark('game-chunk:start');
- if(!promise){const un=prebuiltMathWanted()?installBakeMath(Math):null;/* prebuilt-4: null on engines whose Math is the bake's (Chrome) */const done=()=>{un?.();};
-  promise=import('./Game').then(m=>{done();bootMark('game-chunk:done');loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
+ if(!promise){let un:(()=>void)|null=null;/* prebuilt-4: null on engines whose Math is the bake's (Chrome) */const done=()=>{un?.();un=null;};
+  // flip-2: the probe's chunk is fetched and installed BEFORE the game chunk is evaluated (module-level constants); dark = no probe chunk
+  const math=prebuiltMathWanted()?import('@/lib/crMathProbe').then(P=>{un=P.installBakeMath(Math);},()=>{}):Promise.resolve();
+  promise=math.then(()=>import('./Game')).then(m=>{done();bootMark('game-chunk:done');loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;
 }
 export function loadGame():Promise<Game|null>{return loadGameModule().then(m=>m?.default??null);}

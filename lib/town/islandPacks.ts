@@ -14,6 +14,8 @@ export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=2;
 /** Pack versions this loader decodes: 1 = plain attributes, 2 = filter 'q1' quantised attributes (pb-size, Nov 30 2026). Any other
  *  version is 'version-mismatch' -> the device builds the island as before. */
 export const ISLAND_VERSIONS:readonly number[]=[1,2,3];// packs-stable: 3 = MANIFEST v3 (stable keys, content-addressed /island/p/ files; scripts/bake-island-stable.cjs); pack headers stay v2
+/** flip-2: the PACK header versions this decoder reads (a manifest v3 still ships v2 packs; a v3 pack header is unknown = refused). */
+export const PACK_VERSIONS:readonly number[]=[1,2];
 const MAGIC=0x31504946;// 'FIP1'
 
 export type UnavailableReason='no-manifest'|'version-mismatch'|'fetch-failed'|'decode-unsupported'|'integrity'|'aborted'|'stale-bake';
@@ -127,7 +129,7 @@ function* decodePackSteps(buffer:ArrayBuffer,id:string):Generator<PackChunk>{
  const hl=dv.getUint32(4,true),start=8+hl;if(start>buffer.byteLength||start%4)throw new PrebuiltUnavailable('integrity',id+' header');
  let head:{v:number;chunks:HeadChunk[]};
  try{head=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,hl)));}catch{throw new PrebuiltUnavailable('integrity',id+' header json');}
- if(!ISLAND_VERSIONS.includes(head.v))throw new PrebuiltUnavailable('version-mismatch',id+' v'+head.v);
+ if(!PACK_VERSIONS.includes(head.v))throw new PrebuiltUnavailable('version-mismatch',id+' v'+head.v);
  const u8=new Uint8Array(buffer);
  const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>buffer.byteLength)throw new PrebuiltUnavailable('integrity',id+' section');};
  for(const c of head.chunks){const attributes:Record<string,ChunkAttribute>={};
