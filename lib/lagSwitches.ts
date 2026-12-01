@@ -6,9 +6,10 @@
  *   lag_res=0       the moving step changes renderer.setPixelRatio again at every start / stop of movement (canvas + render-target
  *                   reallocation, 50-83 ms each); on = hysteresis: drop only after 1.5 s of continuous movement, rise only after 1.5 s at
  *                   rest, never more than one switch per 3 s
- *   lag_compile=0   no compile of Town's real scene (hidden pools made briefly compilable) before the first frame
- *   lag_free=0      the geometry-copy free pass runs in one task 8 s into play and every 15 s again; on = first pass behind the loading
- *                   card, later passes in <= 4 ms idle slices
+ *   lag_compile=0   no compile of the pooled materials (comic fx, bean rigs, glints, shirt numbers) right after frame 0 with the
+ *                   loading card held (cap 1.5 s, card fallback 2.5 s; lib/graphics/playCompile.ts)
+ *   lag_free=0      the geometry-copy free pass runs in one task 8 s into play and every 15 s again; on = the first pass (backdrop
+ *                   ready, the big copies) in a 6 ms slice after every frame, later passes in <= 4 ms idle / frame slices (lag-2)
  *   lag_players=0   a match field builds every player rig in the frame it wakes; on = at most 2 rigs per frame, nearest first
  *   lag_gc=0        the per-frame ball-target lists are rebuilt as new arrays / objects every frame; on = reused scratch arrays
  *   lag_npc=0       every townsperson updates every frame and rooftop.update runs at each call site; on = far townsfolk (> 60 m) every
