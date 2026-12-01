@@ -7,19 +7,22 @@
 //   header = {v, filter, chunks:[{key, count, a:{name:{t,s,n?,o,l}}, x:{t,o,l,f?}|null, draw?, groups?, sphere, box, m?}]}
 //   t = 'f32'|'f16'|'u16'|'u32'|'i16'|'u8'|'i8'|'i32', s = itemSize, n = normalized, o = byte offset from the binary start,
 //   l = element count. Offsets are 4-aligned and the binary start is 4-aligned, so a typed-array VIEW sits directly on the pack.
-//   filter 'index-delta' (default) = every INDEX section (x.f='d') is stored delta-coded (value minus the previous one, mod 2^bits)
+//   filter 'q1' (DEFAULT since Nov 30 2026, pack v2, lane pb-size): index sections as below, plus vertex dedupe and quantised float
+//   attributes (scripts/island-pack-codec.cjs; 20.97 -> 9.30 MB gzip on the comic bake; scripts/pack-size-report.cjs). Loader accepts v1 + v2.
+//   filter 'index-delta' (v1) = every INDEX section (x.f='d') is stored delta-coded (value minus the previous one, mod 2^bits)
 //   and then byte-planar (byte 0 of every element, then byte 1, ...): measured on the comic bake, index 5.62 MB gzip -> 0.11 MB.
 //   Shuffling float streams made them WORSE (position 9.6 -> 13.5 MB gzip), so attributes stay plain. The device decodes an index
 //   section in place (one section-sized temp copy), so attribute views stay views on the pack buffer.
 // Manifest (manifest.json, small): {format:'fi-island-packs', v, bakeId, look, spawn, filter, encoding:'gzip', raw, bytes,
 //   packs:[{id, file, bytes, raw, hash (fnv1a32 of the file bytes, hex), chunks:[key...], bounds:[minX,minZ,maxX,maxZ], dist}]}
 //
-// usage: node scripts/bake-island-packs.cjs [--filter=index-delta|none] [--target=3] [--measure]
+// usage: node scripts/bake-island-packs.cjs [--filter=q1|index-delta|none] [--target=3] [--measure]
 //   reads the spike bake (public/island/current.json -> <bakeId>/manifest.json + g<k>.bin) and writes public/island/<bakeId>/packs/.
 //   --measure prints gzip-9 / brotli-9 totals for the filters instead of choosing one.
 // From another script: const {writePacks}=require('./bake-island-packs.cjs'); writePacks(chunks,{outDir,bakeId,look}).
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
-const FORMAT='fi-island-packs',VERSION=1,SPAWN={x:103,z:-20},MAGIC=0x31504946;// 'FIP1' little-endian
+const FORMAT='fi-island-packs',VERSION=2,SPAWN={x:103,z:-20},MAGIC=0x31504946;// 'FIP1' little-endian
+const C=require('./island-pack-codec.cjs');
 const ELEM={f32:4,u32:4,i32:4,f16:2,u16:2,i16:2,u8:1,i8:1};
 const align4=n=>(n+3)&~3;
 
@@ -44,21 +47,31 @@ function planPacks(chunks,{spawn=SPAWN,targetBytes=3*1048576}={}){
  for(const s of sized){if(!cur||(cur.bytes>0&&cur.bytes+s.b>targetBytes)){cur={chunks:[],bytes:0,dist:s.dist};packs.push(cur);}cur.chunks.push(s.c);cur.bytes+=s.b;}
  return packs;
 }
-/** Encodes one pack (uncompressed bytes). */
-function encodePack(chunks,{filter='index-delta'}={}){
- const sections=[];let off=0;const head=[];
- const put=(sec,isIndex)=>{const o=off;const data=isIndex&&filter==='index-delta'?shuffle(delta(sec.bytes,sec.t),ELEM[sec.t]):asBuf(sec.bytes);sections.push(data);off+=data.length;const pad=align4(off)-off;if(pad){sections.push(Buffer.alloc(pad));off+=pad;}return o;};
- for(const c of chunks){const a={};
-  for(const name of Object.keys(c.attributes)){const at=c.attributes[name];if(at.bytes.length!==at.length*ELEM[at.t])throw new Error(`${c.key} ${name}: byte length`);
-   a[name]={t:at.t,s:at.itemSize,...(at.normalized?{n:1}:{}),o:put(at),l:at.length};}
-  const x=c.index?{t:c.index.t,o:put(c.index,true),l:c.index.length,...(filter==='index-delta'?{f:'d'}:{})}:null;
-  head.push({key:c.key,count:c.count,a,x,...(c.draw?{draw:c.draw}:{}),...(c.groups?{groups:c.groups}:{}),sphere:c.sphere,box:c.box,...(c.meta?{m:c.meta}:{})});}
- let json=Buffer.from(JSON.stringify({v:VERSION,filter,chunks:head}),'utf8');const padded=align4(json.length);if(padded>json.length)json=Buffer.concat([json,Buffer.alloc(padded-json.length,0x20)]);
+/** Encodes one pack (uncompressed bytes).
+ *  filter 'q1' (pack v2, Nov 30 2026 lane pb-size): index sections as 'index-delta'; vertex dedupe (chunk `r`) and f32 attributes
+ *  through scripts/island-pack-codec.cjs (header a.q; a.l = elements of the STORED vertices = r.u * itemSize when deduped).
+ *  `codec` = codec options (report / tests). */
+function encodePack(chunks,{filter='q1',codec={}}={}){
+ const sections=[];let off=0;const head=[];const idxDelta=filter==='index-delta'||filter==='q1',q1=filter==='q1',O={...C.DEFAULT_OPTS,...codec};
+ const raw=b=>{const o=off;sections.push(b);off+=b.length;const pad=align4(off)-off;if(pad){sections.push(Buffer.alloc(pad));off+=pad;}return o;};
+ const put=(sec,isIndex)=>raw(isIndex&&idxDelta?shuffle(delta(sec.bytes,sec.t),ELEM[sec.t]):asBuf(sec.bytes));
+ for(const c of chunks){const a={},names=Object.keys(c.attributes);
+  for(const name of names){const at=c.attributes[name];if(at.bytes.length!==at.length*ELEM[at.t])throw new Error(`${c.key} ${name}: byte length`);}
+  const n=c.count,d=q1&&O.dedupe&&names.length&&names.every(k=>c.attributes[k].length===n*c.attributes[k].itemSize)?C.dedupe(names.map(k=>c.attributes[k]),n):null;
+  const r=d?{o:raw(d.remap.bytes),x:d.remap.x,u:d.u}:null;
+  for(const name of names){const at=c.attributes[name],s=at.itemSize,k=ELEM[at.t];let bytes=asBuf(at.bytes),len=at.length;
+   if(d){const src=bytes,nb=Buffer.alloc(d.u*s*k);for(let j=0;j<d.u;j++)src.copy(nb,j*s*k,d.first[j]*s*k,(d.first[j]+1)*s*k);bytes=nb;len=d.u*s;}
+   let enc=null;if(q1&&at.t==='f32')enc=C.encodeAttr(name,new Float32Array(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)),s,codec);
+   const e={t:at.t,s,...(at.normalized?{n:1}:{})};
+   if(enc){const q=enc.q;if(enc.pal)q.pl.o=raw(enc.pal);a[name]={...e,o:raw(enc.main),l:len,q};}else a[name]={...e,o:raw(bytes),l:len};}
+  const x=c.index?{t:c.index.t,o:put(c.index,true),l:c.index.length,...(idxDelta?{f:'d'}:{})}:null;
+  head.push({key:c.key,count:c.count,a,...(r?{r}:{}),x,...(c.draw?{draw:c.draw}:{}),...(c.groups?{groups:c.groups}:{}),sphere:c.sphere,box:c.box,...(c.meta?{m:c.meta}:{})});}
+ let json=Buffer.from(JSON.stringify({v:q1?2:1,filter,chunks:head}),'utf8');const padded=align4(json.length);if(padded>json.length)json=Buffer.concat([json,Buffer.alloc(padded-json.length,0x20)]);
  const pre=Buffer.alloc(8);pre.writeUInt32LE(MAGIC,0);pre.writeUInt32LE(json.length,4);
  return Buffer.concat([pre,json,...sections]);
 }
 /** Writes packs + manifest.json into outDir (replaced). Returns the manifest. */
-function writePacks(chunks,{outDir,bakeId,look,spawn=SPAWN,targetBytes=3*1048576,filter='index-delta',level=9}){
+function writePacks(chunks,{outDir,bakeId,look,spawn=SPAWN,targetBytes=3*1048576,filter='q1',level=9}){
  fs.rmSync(outDir,{recursive:true,force:true});fs.mkdirSync(outDir,{recursive:true});
  const plan=planPacks(chunks,{spawn,targetBytes});let raw=0,bytes=0;const packs=[];
  plan.forEach((p,k)=>{const rawBuf=encodePack(p.chunks,{filter}),gz=zlib.gzipSync(rawBuf,{level});
@@ -66,7 +79,7 @@ function writePacks(chunks,{outDir,bakeId,look,spawn=SPAWN,targetBytes=3*1048576
   let mnX=Infinity,mnZ=Infinity,mxX=-Infinity,mxZ=-Infinity;for(const c of p.chunks){mnX=Math.min(mnX,c.box[0]);mnZ=Math.min(mnZ,c.box[2]);mxX=Math.max(mxX,c.box[3]);mxZ=Math.max(mxZ,c.box[5]);}
   raw+=rawBuf.length;bytes+=gz.length;
   packs.push({id,file,bytes:gz.length,raw:rawBuf.length,hash:fnv1a(gz),chunks:p.chunks.map(c=>c.key),bounds:[mnX,mnZ,mxX,mxZ].map(v=>Math.round(v*100)/100),dist:Math.round(p.dist)});});
- const manifest={format:FORMAT,v:VERSION,bakeId,look,spawn,filter,encoding:'gzip',raw,bytes,made:new Date().toISOString(),packs};
+ const manifest={format:FORMAT,v:filter==='q1'?2:1,bakeId,look,spawn,filter,encoding:'gzip',raw,bytes,made:new Date().toISOString(),packs};
  fs.writeFileSync(path.join(outDir,'manifest.json'),JSON.stringify(manifest));
  return manifest;
 }
@@ -87,12 +100,12 @@ if(require.main===module){
  const targetBytes=Number(arg('target','3'))*1048576;
  if(args.includes('--measure')){
   const plan=planPacks(chunks,{targetBytes});console.log(`${chunks.length} chunks -> ${plan.length} packs (target ${MB(targetBytes)} MB)`);
-  for(const filter of ['none','index-delta']){let raw=0,gz=0,gz6=0,br=0,t=Date.now(),tg=0;
+  for(const filter of ['none','index-delta','q1']){let raw=0,gz=0,gz6=0,br=0,t=Date.now(),tg=0;
    for(const p of plan){const b=encodePack(p.chunks,{filter});raw+=b.length;gz+=zlib.gzipSync(b,{level:9}).length;gz6+=zlib.gzipSync(b,{level:6}).length;
     br+=zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9}}).length;}
    console.log(`filter ${filter.padEnd(8)} raw ${MB(raw)}  gzip-9 ${MB(gz)}  gzip-6 ${MB(gz6)}  brotli-9 ${MB(br)} MB  (${((Date.now()-t)/1000).toFixed(1)} s)`);}
  }else{
-  const t=Date.now(),m=writePacks(chunks,{outDir:path.join(dir,'packs'),bakeId,look,targetBytes,filter:arg('filter','index-delta')});
+  const t=Date.now(),m=writePacks(chunks,{outDir:path.join(dir,'packs'),bakeId,look,targetBytes,filter:arg('filter','q1')});
   console.log(`packs ${bakeId}: ${m.packs.length} packs, raw ${MB(m.raw)} MB, gzip ${MB(m.bytes)} MB, filter ${m.filter}, largest ${MB(Math.max(...m.packs.map(p=>p.raw)))} MB raw (${((Date.now()-t)/1000).toFixed(1)} s)`);
  }
 }

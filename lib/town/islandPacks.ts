@@ -10,7 +10,10 @@
  * Every failure the game should fall back on (build on the device) is ONE error type: `PrebuiltUnavailable` with a `reason`.
  */
 
-export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=1;
+export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=2;
+/** Pack versions this loader decodes: 1 = plain attributes, 2 = filter 'q1' quantised attributes (pb-size, Nov 30 2026). Any other
+ *  version is 'version-mismatch' -> the device builds the island as before. */
+export const ISLAND_VERSIONS:readonly number[]=[1,2];
 const MAGIC=0x31504946;// 'FIP1'
 
 export type UnavailableReason='no-manifest'|'version-mismatch'|'fetch-failed'|'decode-unsupported'|'integrity'|'aborted';
@@ -56,24 +59,86 @@ function unfilterIndex(u8:Uint8Array,off:number,n:number,k:number,out:Uint16Arra
  if(k===2){for(let i=0;i<n;i++){p=(p+(tmp[i]|(tmp[n+i]<<8)))&0xffff;out[i]=p;}}
  else{for(let i=0;i<n;i++){p=(p+((tmp[i]|(tmp[n+i]<<8)|(tmp[2*n+i]<<16))+tmp[3*n+i]*16777216))>>>0;out[i]=p;}}
 }
-type HeadChunk={key:string;count:number;a:Record<string,{t:ElemType;s:number;n?:number;o:number;l:number}>;x:{t:'u16'|'u32';o:number;l:number;f?:'d'}|null;
+// ---- v2 'q1' codec (pb-size, Nov 30 2026): mirror of scripts/island-pack-codec.cjs decodeAttr / expand (tests/pack-codec.cjs checks
+// both, bit for bit). A section holds `ncomp` streams of u16 codes, byte-planar, 0xFFFF = escape to the next u32 of the exception
+// list after the streams; signed streams are zig-zag deltas. Decodes to the same Float32 attributes as v1 (see the codec file).
+type AttrCodec={k:'g';e:number;b:number[];x:number}|{k:'o';bits:number;x:number}|{k:'p';x:number;pl:{o:number;l:number}};
+type Streams={u8:Uint8Array;o:number;e:number;end:number;n:number};
+const streams=(u8:Uint8Array,off:number,ncomp:number,n:number,x:number,id:string):Streams=>{
+ const end=off+ncomp*n*2+x*4;if(!Number.isInteger(n)||n<0||off<0||end>u8.length)throw new PrebuiltUnavailable('integrity',id+' q1 section');
+ return {u8,o:off,e:off+ncomp*n*2,end,n};};
+/** Next component stream -> out (n values). */
+function readStream(st:Streams,signed:boolean,out:Float64Array|Int32Array,id:string){
+ const {u8,o,n}=st;let e=st.e,p=0;
+ for(let i=0;i<n;i++){let z=u8[o+i]|(u8[o+n+i]<<8);
+  if(z===0xffff){if(e+4>st.end)throw new PrebuiltUnavailable('integrity',id+' q1 escapes');z=(u8[e]|(u8[e+1]<<8)|(u8[e+2]<<16))+u8[e+3]*16777216;e+=4;
+   if(signed){p+=(z%2)?-(z+1)/2:z/2;out[i]=p;}else out[i]=z;continue;}
+  if(signed){p+=(z>>>1)^-(z&1);out[i]=p;}else out[i]=z;}
+ st.e=e;st.o=o+2*n;
+}
+/** Pure: one 'q1' attribute section -> a new Float32Array (`l` floats). Throws PrebuiltUnavailable('integrity') on bad sections. */
+export function decodeQ1Attr(u8:Uint8Array,start:number,a:{s:number;o:number;l:number;q:AttrCodec},id='?'):Float32Array{
+ const q=a.q,s=a.s,n=a.l/s,out=new Float32Array(a.l),tmp=new Float64Array(n);
+ if(q.k==='g'){const st=streams(u8,start+a.o,s,n,q.x,id),sc=2**-q.e;
+  for(let c=0;c<s;c++){readStream(st,true,tmp,id);const b=q.b[c];for(let i=0;i<n;i++)out[i*s+c]=(b+tmp[i])*sc;}}
+ else if(q.k==='o'){if(s!==3)throw new PrebuiltUnavailable('integrity',id+' oct');const st=streams(u8,start+a.o,2,n,q.x,id),t2=new Float64Array(n);readStream(st,true,tmp,id);readStream(st,true,t2,id);
+  const m=(1<<(q.bits-1))-1;
+  for(let i=0;i<n;i++){let x=tmp[i]/m,y=t2[i]/m;const z=1-Math.abs(x)-Math.abs(y);
+   if(z<0){const tx=(1-Math.abs(y))*(x>=0?1:-1),ty=(1-Math.abs(x))*(y>=0?1:-1);x=tx;y=ty;}
+   const l=Math.sqrt(x*x+y*y+z*z)||1;out[i*3]=x/l;out[i*3+1]=y/l;out[i*3+2]=z/l;}}
+ else if(q.k==='p'){const st=streams(u8,start+a.o,1,n,q.x,id);if(q.pl.o%4||q.pl.o<0||start+q.pl.o+q.pl.l*4>u8.length)throw new PrebuiltUnavailable('integrity',id+' palette');
+  const pal=new Float32Array(u8.buffer,u8.byteOffset+start+q.pl.o,q.pl.l),np=q.pl.l/s;readStream(st,true,tmp,id);
+  for(let i=0;i<n;i++){const v=tmp[i];if(!(v>=0&&v<np))throw new PrebuiltUnavailable('integrity',id+' palette index');for(let k=0;k<s;k++)out[i*s+k]=pal[v*s+k];}}
+ else throw new PrebuiltUnavailable('version-mismatch',id+' codec '+(q as {k:string}).k);
+ return out;
+}
+/** Vertex dedupe (chunk `r`): rebuilds `count` vertices of itemSize s from `u` stored ones, in the original order. */
+function expandRemap(src:ViewArray,s:number,map:Int32Array,u:number,id:string):ViewArray{
+ const n=map.length,out=new (src.constructor as {new(n:number):ViewArray})(n*s);if(src.length!==u*s)throw new PrebuiltUnavailable('integrity',id+' remap size');
+ if(s===3){for(let i=0;i<n;i++){const f=map[i]*3,o=i*3;out[o]=src[f];out[o+1]=src[f+1];out[o+2]=src[f+2];}}
+ else for(let i=0;i<n;i++){const f=map[i]*s;for(let j=0;j<s;j++)out[i*s+j]=src[f+j];}
+ return out;
+}
+function readRemap(u8:Uint8Array,start:number,r:{o:number;x:number;u:number},n:number,id:string):Int32Array{
+ const st=streams(u8,start+r.o,1,n,r.x,id),code=new Int32Array(n);readStream(st,false,code,id);let next=0;
+ for(let i=0;i<n;i++){const k=code[i],f=k===0?next++:next-k;if(f<0||f>=r.u)throw new PrebuiltUnavailable('integrity',id+' remap');code[i]=f;}
+ if(next!==r.u)throw new PrebuiltUnavailable('integrity',id+' remap count');
+ return code;
+}
+type HeadChunk={key:string;count:number;a:Record<string,{t:ElemType;s:number;n?:number;o:number;l:number;q?:AttrCodec}>;r?:{o:number;x:number;u:number};x:{t:'u16'|'u32';o:number;l:number;f?:'d'}|null;
  draw?:[number,number];groups?:PackChunk['groups'];sphere:PackChunk['sphere'];box:PackChunk['box'];m?:Record<string,unknown>};
-/** Pure: a decoded (gunzipped) pack -> chunks whose arrays are views on `buffer`. Throws PrebuiltUnavailable('integrity'). */
+/** Pure: a decoded (gunzipped) pack -> chunks whose arrays are views on `buffer` (v1) or new Float32Arrays decoded from it (v2 'q1'
+ *  attributes, and every attribute of a deduped chunk; the index stays a view). Throws PrebuiltUnavailable('integrity' /
+ *  'version-mismatch'). */
 export function decodePack(buffer:ArrayBuffer,id='?'):PackChunk[]{
+ const out:PackChunk[]=[];for(const step of decodePackSteps(buffer,id))out.push(step);return out;
+}
+/** decodePack, yielding to the event loop every ~6 ms of decode work (pb-size: v2 decode runs on the main thread inside the stream). */
+export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6):Promise<PackChunk[]>{
+ const out:PackChunk[]=[],now=()=>(typeof performance!=='undefined'?performance.now():Date.now());let t=now();
+ for(const step of decodePackSteps(buffer,id)){out.push(step);if(now()-t>budgetMs){await new Promise<void>(r=>setTimeout(r,0));t=now();}}
+ return out;
+}
+function* decodePackSteps(buffer:ArrayBuffer,id:string):Generator<PackChunk>{
  if(buffer.byteLength<8)throw new PrebuiltUnavailable('integrity',id+' short');
  const dv=new DataView(buffer);if(dv.getUint32(0,true)!==MAGIC)throw new PrebuiltUnavailable('integrity',id+' magic');
  const hl=dv.getUint32(4,true),start=8+hl;if(start>buffer.byteLength||start%4)throw new PrebuiltUnavailable('integrity',id+' header');
  let head:{v:number;chunks:HeadChunk[]};
  try{head=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,hl)));}catch{throw new PrebuiltUnavailable('integrity',id+' header json');}
- if(head.v!==ISLAND_VERSION)throw new PrebuiltUnavailable('version-mismatch',id+' v'+head.v);
- const u8=new Uint8Array(buffer),chunks:PackChunk[]=[];
+ if(!ISLAND_VERSIONS.includes(head.v))throw new PrebuiltUnavailable('version-mismatch',id+' v'+head.v);
+ const u8=new Uint8Array(buffer);
  const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>buffer.byteLength)throw new PrebuiltUnavailable('integrity',id+' section');};
  for(const c of head.chunks){const attributes:Record<string,ChunkAttribute>={};
-  for(const name in c.a){const a=c.a[name];check(a.o,a.l,a.t);attributes[name]={array:view(buffer,a.t,start+a.o,a.l),type:a.t,itemSize:a.s,normalized:!!a.n};}
+  if((c.r||Object.values(c.a).some(a=>a.q))&&head.v<2)throw new PrebuiltUnavailable('integrity',id+' q1 in v'+head.v);
+  const map=c.r?readRemap(u8,start,c.r,c.count,id):null;
+  for(const name in c.a){const a=c.a[name];let arr:ViewArray;
+   if(a.q){if(a.t!=='f32')throw new PrebuiltUnavailable('integrity',id+' q1 type');arr=decodeQ1Attr(u8,start,a as Parameters<typeof decodeQ1Attr>[2],id);}
+   else{check(a.o,a.l,a.t);arr=view(buffer,a.t,start+a.o,a.l);}
+   if(map)arr=expandRemap(arr,a.s,map,c.r!.u,id);
+   attributes[name]={array:arr,type:a.t,itemSize:a.s,normalized:!!a.n};}
   let index:PackChunk['index']=null;
   if(c.x){const x=c.x;check(x.o,x.l,x.t);const arr=view(buffer,x.t,start+x.o,x.l) as Uint16Array|Uint32Array;if(x.f==='d')unfilterIndex(u8,start+x.o,x.l,ELEM[x.t],arr);index={array:arr,type:x.t};}
-  chunks.push({key:c.key,packId:id,count:c.count,attributes,index,drawRange:c.draw?{start:c.draw[0],count:c.draw[1]}:null,groups:c.groups??null,sphere:c.sphere,box:c.box,meta:c.m??null});}
- return chunks;
+  yield {key:c.key,packId:id,count:c.count,attributes,index,drawRange:c.draw?{start:c.draw[0],count:c.draw[1]}:null,groups:c.groups??null,sphere:c.sphere,box:c.box,meta:c.m??null};}
 }
 
 const sleep=(ms:number,signal?:AbortSignal)=>new Promise<void>((res,rej)=>{const t=setTimeout(res,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);rej(new PrebuiltUnavailable('aborted'));},{once:true});});
@@ -142,7 +207,7 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
  let m:IslandManifest;
  try{m=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(baseUrl,'manifest.json'),o)));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest',String((e as Error)?.message??e));}
- if(!m||m.format!==ISLAND_FORMAT||m.v!==ISLAND_VERSION||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
+ if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
  m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return m;
 }
 
@@ -193,7 +258,7 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
    const k=next++,p=list[k];alive.add(p.id);peak=Math.max(peak,alive.size);inflight++;
    void (async()=>{
     try{const cache=await (cachePromise??=openCache(m.bakeId,o.caches));
-     const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});const buf=await gunzipExact(gz,p.raw,p.id);const chunks=decodePack(buf,p.id);
+     const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});const buf=await gunzipExact(gz,p.raw,p.id);const chunks=await decodePackSliced(buf,p.id);
      loaded+=p.bytes;try{o.onProgress?.(loaded,total);}catch{}results.set(k,{id:p.id,bytes:p.bytes,raw:p.raw,chunks});}
     catch(e){failed??=e;}finally{inflight--;ready();pump();}
    })();}

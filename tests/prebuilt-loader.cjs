@@ -46,7 +46,7 @@ const syn=[];for(let k=0;k<60;k++){const v=50+Math.floor(rnd()*4000),x=rnd()*800
   aTag:{...sec(Uint8Array,'u8',vv,()=>k&255),itemSize:1}},
   index:vv>65535?sec(Uint32Array,'u32',vv*3,i=>Math.floor(i/3)+(i%3)):(k%7===3?null:sec(Uint16Array,'u16',v*3,i=>Math.min(v-1,Math.floor(i/2)+(i%3)))),
   draw:k===2?[0,30]:undefined,groups:k===4?[{start:0,count:30,materialIndex:1}]:undefined,sphere:[x,0,z,30],box:[x-30,-1,z-30,x+30,1,z+30],meta:{i:k,tag:'t'+k}});}
-const dirS=path.join(tmp,'syn');const mS=W.writePacks(syn,{outDir:dirS,bakeId:'syn-1',look:'comic',targetBytes:256*1024});
+const dirS=path.join(tmp,'syn');const mS=W.writePacks(syn,{outDir:dirS,bakeId:'syn-1',look:'comic',targetBytes:256*1024,filter:'index-delta'});// v1: byte-identical checks below; v2 'q1' round trip + bounds: tests/pack-codec.cjs
 assert.ok(mS.packs.length>=4,'several packs');
 {const srv=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});const prog=[];
  const {got,stats}=await drain(m,{fetchImpl:srv.fetch,caches:null,onProgress:(a,b)=>prog.push([a,b])});

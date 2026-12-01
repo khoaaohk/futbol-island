@@ -62,6 +62,7 @@ const chunksIn=items.map(({m,g,tag})=>{const attributes={};for(const k in g.attr
  return {key:String(m.userData.mergeIndex),count:g.attributes.position.count,attributes,index:g.index?sec(g.index,'index'):null,
   draw:g.drawRange.start||g.drawRange.count!==Infinity?[g.drawRange.start,g.drawRange.count]:undefined,groups:g.groups.length?g.groups:undefined,
   sphere:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius],box:[...bb.min.toArray(),...bb.max.toArray()],meta:{i:m.userData.mergeIndex,tag,mat:m.material.name||m.material.type,cast:m.castShadow}};});
+hash.update('pack-v2-q1');// pb-size: the pack codec is part of the bake identity
 const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
 fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});
 const pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
