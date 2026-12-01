@@ -18,10 +18,13 @@ let promise:Promise<GameModule|null>|null=null,loaded:GameModule|null=null;
  *  correctly rounded Math the bake used (lib/crMath.ts; JavaScriptCore's sin / cos / atan2 differ in the last bit), so it is installed
  *  before the game chunk is evaluated and restored once it has loaded (builder slices install it again: world.ts buildTownSteps). */
 function prebuiltMathWanted():boolean{try{const q=new URLSearchParams(location.search);return prebuiltWanted()&&q.get('pbmath')!=='0';}catch{return false;}}/* release-2: the resolver (lib/prebuiltPath.ts; classic, ?prebuilt=0, kill switch, failure record = not wanted) */
+const loadedFns:(()=>void)[]=[];
+/** release-2: run `fn` once the game JS has arrived (never starts the download itself; FIRST-VISIT-BYTES-DEC1 finding A). */
+export function onGameModuleLoaded(fn:()=>void){if(loaded)fn();else loadedFns.push(fn);}
 export function loadGameModule():Promise<GameModule|null>{
  if(!promise)bootMark('game-chunk:start');
  if(!promise){const un=prebuiltMathWanted()?installBakeMath(Math):null;/* prebuilt-4: null on engines whose Math is the bake's (Chrome) */const done=()=>{un?.();};
-  promise=import('./Game').then(m=>{done();bootMark('game-chunk:done');return loaded=m;},()=>{done();promise=null;return null;});}
+  promise=import('./Game').then(m=>{done();bootMark('game-chunk:done');loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;
 }
 export function loadGame():Promise<Game|null>{return loadGameModule().then(m=>m?.default??null);}

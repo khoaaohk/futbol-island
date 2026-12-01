@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState} from './prebuiltSignals';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -78,6 +78,13 @@ const CHOOSE_WAIT_MS=60000;
 /** pb5: after a device build chosen for a slow network, the prefetch resumes this long after the island is built (frame 0 first). */
 const BG_PREFETCH_DELAY_MS=15000;
 let bgBase:string|null=null;
+/** release-2: the background prefetch after a device build (for the NEXT visit) only on a connection that can afford it: never on
+ *  Save-Data / 2g / 3g, and only at >= BG_MIN_MBPS (the Network Information downlink, or what the title prefetch measured); no data = no. */
+export const BG_MIN_MBPS=6;
+export function bgPrefetchAllowed(conn:ConnInfo|null,meter:{bytes:number;ms:number}=prefetchMeter()):boolean{
+ if(conn?.saveData)return false;if(conn?.effectiveType&&/^(slow-2g|2g|3g)$/.test(conn.effectiveType))return false;
+ const dl=conn&&typeof conn.downlink==='number'&&conn.downlink>0?conn.downlink:meter.bytes>=262144&&meter.ms>0?meter.bytes*8/(meter.ms*1000):0;
+ return dl>=BG_MIN_MBPS;}
 const offlineNow=()=>{try{return typeof navigator!=='undefined'&&navigator.onLine===false;}catch{return false;}};
 /** pb5: `&pb_choose=0` = always the packs (no slow-network choice at Play). */
 function chooseOn():boolean{try{return new URLSearchParams(urlSearch()).get('pb_choose')!=='0';}catch{return true;}}
@@ -101,7 +108,8 @@ export function startPrebuiltManifest(){
     if((phase as Phase)!=='loading')return;
     if(!c.packs){beacon(('pb:choose device slow '+c.reason).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}
      // the prefetch (running or not) waits until the device build is done (prebuiltDone + BG_PREFETCH_DELAY_MS): no shared bandwidth
-     holdPrefetch();bgBase=base;return;}
+     holdPrefetch();abortPrefetch();/* release-2: the request in flight too, at once (FIRST-VISIT-BYTES-DEC1 finding A) */
+     bgBase=bgPrefetchAllowed(conn)?base:null;if(!bgBase)beacon('pb:bg-prefetch off');return;}
     beacon(('pb:choose packs '+c.reason+' c'+Math.round(100*cached/Math.max(1,m.bytes))).slice(0,72));}
    const ir=await fetch(m.base+'world-index.json');if(!ir.ok)throw new PrebuiltUnavailable('no-manifest','world-index');
    const idx=await ir.json() as {files:Record<string,{file:string;raw:number}>};
@@ -244,5 +252,7 @@ export function prebuiltChunkMap():Map<string,T.Mesh>{return new Map(slots.map(s
 export function takePrebuiltShadows(){const s=shadowB;shadowB=null;return s;}
 /** End of the build: drop this module's references (the meshes stay in the scene). */
 export function prebuiltDone(){
- if(bgBase){const base=bgBase;bgBase=null;setTimeout(()=>{releasePrefetch();if(!prefetchMeter().running)void prefetchIsland(base).then(r=>beacon(`pb:bg-prefetch ${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`));},BG_PREFETCH_DELAY_MS);}
+ // release-2: after the first frame (game:interactive) + BG_PREFETCH_DELAY_MS + an idle moment, never before (finding A)
+ if(bgBase){const base=bgBase;bgBase=null;whenInteractive(()=>setTimeout(()=>{const go=()=>{releasePrefetch();if(!prefetchMeter().running)void prefetchIsland(base).then(r=>beacon(`pb:bg-prefetch ${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`));};
+  const ric=(globalThis as {requestIdleCallback?:(f:()=>void,o?:{timeout:number})=>number}).requestIdleCallback;if(ric)ric(go,{timeout:10000});else go();},BG_PREFETCH_DELAY_MS));}
 slots=[];meta=[];data=null;streamDone=null;}

@@ -366,9 +366,12 @@ export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStre
  */
 export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:CachesLike|null}={}):Promise<{cached:number;total:number;ok:boolean}>{
  let cached=0,total=0;
+ if(pfMeter.running)return {cached,total,ok:false};
+ // release-2 (FIRST-VISIT-BYTES-DEC1 finding A): abortPrefetch() stops the request in flight at once (a device build was chosen)
+ const own=new AbortController(),outer=o.signal,fwd=()=>own.abort();if(outer?.aborted)own.abort();else outer?.addEventListener('abort',fwd,{once:true});pfAbort=own;
  // pb5: the same 15 s no-bytes guard as the stream (a stalled pack used to hold the prefetch, and a stream joining it, for 30 s)
- o={...o,stallMs:o.stallMs??15000};
- if(pfMeter.running)return {cached,total,ok:false};pfMeter.running=true;
+ o={...o,signal:own.signal,stallMs:o.stallMs??15000};
+ pfMeter.running=true;
  try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(m.bakeId,o.caches);
   // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
   // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
@@ -378,8 +381,11 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
    cached+=p.bytes;}
   void pruneIslandCaches(m.bakeId,o.caches);return {cached,total,ok:true};
  }catch{return {cached,total,ok:false};}
- finally{pfMeter.running=false;}
+ finally{pfMeter.running=false;outer?.removeEventListener('abort',fwd);if(pfAbort===own)pfAbort=null;}
 }
+let pfAbort:AbortController|null=null;
+/** release-2: stop the title / background prefetch now, mid-request (the device build was chosen: no shared bandwidth). */
+export function abortPrefetch(){pfAbort?.abort();}
 /** pb5: what the title prefetch has downloaded over the network this page (bytes, ms spent on those requests) and whether it runs. */
 const pfMeter={bytes:0,ms:0,running:false};
 let pfGate:Promise<void>|null=null,pfOpen:(()=>void)|null=null;

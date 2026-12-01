@@ -71,7 +71,7 @@ ok('wiring: every former ?prebuilt=1 check uses the resolver / the path; the out
   const s=src(f);assert.doesNotMatch(s,/get\('prebuilt'\)===?'1'/,f);}
  for(const f of ['components/root/gameLoader.ts','components/root/islandPreload.ts','components/landing/waterLaunch.ts','components/IslandReturnWarm.tsx'])assert.match(src(f),/prebuiltWanted\(\)/,f);
  const pi=src('lib/town/prebuiltIsland.ts');
- assert.match(pi,/on=prebuiltWanted\(\)&&comicOn\(\)&&typeof fetch==='function';\}catch\{on=false;\}phase=on\?'idle':'off';if\(!on\)setPrebuiltPath\('device'\);/);
+ assert.match(pi,/on=prebuiltWanted\(\)&&comicOn\(\)&&typeof fetch==='function';\}catch\{on=false;\}phase=on\?'idle':'off';if\(!on\)\{setPrebuiltPath\('device'\);if\(prebuiltDecision\(\)\.why==='env'\)void pruneIslandCaches\(''\);/);
  assert.match(pi,/phase='failed';why=reason;setPrebuiltPath\('device'\);recordPrebuiltFailure\(reason\);try\{countStability\('pb_fallback'\);\}catch\{\}/);
  assert.match(pi,/why='slow';setPrebuiltPath\('device'\);try\{countStability\('pb_choose_device'\);\}catch\{\}/);
  assert.match(pi,/phase='ready';setPrebuiltPath\('packs'\);/);assert.match(pi,/countStability\('pb_ok'\)/);
@@ -80,4 +80,18 @@ ok('wiring: every former ?prebuilt=1 check uses the resolver / the path; the out
  const snap=src('lib/saves/snapshot.ts');assert.match(snap,/'fi2-pb-fail-v1','fi2-pb-loading-v1'/);
  assert.match(src('components/Town.tsx'),/const pbLine=\(prebuiltOn\(\)\|\|prebuiltState\(\)==='failed'\)&&\(!isProductionHost\(window\.location\.hostname\)\|\|/);
 });
+ok('first visit (FIRST-VISIT-BYTES-DEC1 finding A): no pack byte before the game JS, a device choice aborts the prefetch mid-request, background prefetch only after interactive on a fast line',()=>{
+ const pre=src('components/root/islandPreload.ts'),pi=src('lib/town/prebuiltIsland.ts'),ip=src('lib/town/islandPacks.ts'),gl=src('components/root/gameLoader.ts');
+ assert.match(pre,/onGameModuleLoaded\(\(\)=>\{if\(ac\.signal\.aborted\)/);assert.match(pre,/if\(c\.sure&&!c\.packs\)\{bootMark\(\('pb:prefetch-skip '/);
+ assert.match(gl,/export function onGameModuleLoaded\(fn:\(\)=>void\)\{if\(loaded\)fn\(\);else loadedFns\.push\(fn\);\}/);assert.doesNotMatch(gl.slice(gl.indexOf('function onGameModuleLoaded'),gl.indexOf('function onGameModuleLoaded')+120),/import\(/);
+ assert.match(pi,/holdPrefetch\(\);abortPrefetch\(\);/);assert.match(pi,/whenInteractive\(\(\)=>setTimeout\(/);
+ assert.match(ip,/o=\{\.\.\.o,signal:own\.signal,stallMs:o\.stallMs\?\?15000\};/);assert.match(ip,/export function abortPrefetch\(\)\{pfAbort\?\.abort\(\);\}/);
+ assert.match(src('components/Town.tsx'),/beacon\('game:interactive'\);noteInteractive\(\);/);
+ // the rule itself (pure part of prebuiltIsland is heavy to load: re-evaluate the function text)
+ const fn=pi.slice(pi.indexOf('export function bgPrefetchAllowed'),pi.indexOf('return dl>=BG_MIN_MBPS;}')+'return dl>=BG_MIN_MBPS;}'.length).replace('export ','').replace(/:ConnInfo\|null/,'').replace(/:\{bytes:number;ms:number\}=prefetchMeter\(\)/,'').replace('):boolean{','){');
+ const f=new Function('BG_MIN_MBPS',fn+';return bgPrefetchAllowed;')(6),M0={bytes:0,ms:0};
+ assert.equal(f({downlink:10},M0),true);assert.equal(f({downlink:5},M0),false);assert.equal(f({downlink:50,saveData:true},M0),false);assert.equal(f({downlink:50,effectiveType:'3g'},M0),false);
+ assert.equal(f(null,M0),false,'no data = no');assert.equal(f(null,{bytes:1e6,ms:1000}),true,'8 Mbps measured');assert.equal(f(null,{bytes:1e6,ms:2000}),false,'4 Mbps measured');
+});
+ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{sha1\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
 console.log(`prebuilt-path: ${n} passed`);

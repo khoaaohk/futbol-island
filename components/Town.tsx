@@ -133,6 +133,7 @@ import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
 import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
 import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {createLinkGate,type LinkGate} from '@/lib/graphics/linkGate';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons,installRtWatch} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
+import {noteInteractive} from '@/lib/town/prebuiltSignals';
 import {lagOn} from '@/lib/lagSwitches';// play-lag fixes (HITCHES-DEC1): each behind &lag_<name>=0
 import {createPlayCompile,watchNewPrograms,isPoolMaterialObject,type PlayCompile} from '@/lib/graphics/playCompile';import {freeGeometryCopiesJob,runIdleSlices} from '@/lib/graphics/geometryCopies';import {createBallTargetList,buildBallTargetsFresh} from '@/lib/town/ballTargetList';import {isProductionHost} from '@/lib/dev/debugHooks';
 import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
@@ -546,7 +547,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const [district,setDistrict]=useState<District>('coast'),[sceneReady,setSceneReady]=useState(false),[failed,setFailed]=useState(false),[glLost,setGlLost]=useState(false);
   const [minimumLoadElapsed,setMinimumLoadElapsed]=useState(returningFromArcade);
   const loadingComplete=sceneReady&&minimumLoadElapsed;
-  useEffect(()=>{if(loadingComplete){beacon('game:interactive');markInteractive();startAlivePlus();calmQ().open();}},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
+  useEffect(()=>{if(loadingComplete){beacon('game:interactive');noteInteractive();markInteractive();startAlivePlus();calmQ().open();}},[loadingComplete]);// load beacon (lib/loadBeacon.ts)
   // mem_calm (lib/calmQueue.ts): optional systems started after mount are admitted one at a time after a quiet window from
   // game:interactive (phones / tablets); `&mem_calm=0` = their own timers. calmBefore: the geometry-freeing pass before each job.
   const calmRef=useRef<CalmQueue|null>(null),calmBefore=useRef<((name:string)=>void)|null>(null);

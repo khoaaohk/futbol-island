@@ -70,8 +70,9 @@ async function bakeWorld(search='?look=comic',opts={}){
 function writeWorldFiles(r,out,look){
  fs.mkdirSync(out,{recursive:true});
  const files={gameplay:JSON.stringify(r.data),'chunks-meta':JSON.stringify({v:1,look,keys:{order:'merge'},chunks:r.meta})};const index={v:1,look,made:new Date().toISOString(),files:{}};
- for(const [name,txt] of Object.entries(files)){const raw=Buffer.from(txt),gz=zlib.gzipSync(raw,{level:9});fs.writeFileSync(path.join(out,name+'.json'),raw);fs.writeFileSync(path.join(out,name+'.json.gz'),gz);
-  index.files[name]={file:name+'.json.gz',raw:raw.length,gzip:gz.length,sha1:crypto.createHash('sha1').update(raw).digest('hex').slice(0,12)};
+ for(const [name,txt] of Object.entries(files)){const raw=Buffer.from(txt),gz=zlib.gzipSync(raw,{level:9});fs.writeFileSync(path.join(out,name+'.json'),raw);const sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`${name}-${sha1}.json.gz`;/* release-2: content-hashed name, cached immutable (next.config.mjs) */
+  fs.writeFileSync(path.join(out,file),gz);
+  index.files[name]={file,raw:raw.length,gzip:gz.length,sha1};
   console.log(`${name}: raw ${(raw.length/1024).toFixed(0)} KB, gzip ${(gz.length/1024).toFixed(0)} KB`);}
  fs.writeFileSync(path.join(out,'world-index.json'),JSON.stringify(index,null,1));
  return index;}
