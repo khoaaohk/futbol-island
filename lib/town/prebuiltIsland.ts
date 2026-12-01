@@ -147,7 +147,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
      if(s.keepCpu||s.neon)g.userData.keepCpu=true;// prop reactions / gashapon swap / the arcade neon rewrite read these arrays
      s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp.addChunk(s.mesh);s.filled=true;meshes.push(s.mesh);n++;}
     if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
-    stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} ${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
+    stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
     await tick();r=await iter.next();}
    if(n!==slots.length)throw new PrebuiltFallback(`chunks ${n}/${slots.length}`);
    setSharedBackdrop(scene,fp.finish());shadowB=sp;

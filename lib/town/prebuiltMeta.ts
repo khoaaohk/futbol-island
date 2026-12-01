@@ -24,8 +24,12 @@ export function hash64(s:string):string{let h1=0x811c9dc5,h2=0xcbf29ce4;
  for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,0x01000193)>>>0;h2=Math.imul(h2^(c+i*31&0xffff),0x01000193)>>>0;}
  return h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0');}
 const num=(v:number)=>Number.isFinite(v)?Math.round(v*1e6)/1e6:String(v);
-function textureSig(t:T.Texture):unknown{const img=t.image as {width?:number;height?:number}|undefined;
- return {tex:t.constructor.name,w:img?.width??0,h:img?.height??0,name:t.name,mapping:t.mapping,wrap:[t.wrapS,t.wrapT],mag:t.magFilter,min:t.minFilter,aniso:t.anisotropy,
+/** A texture by its engine-independent settings only (lane "keys", Nov 30 2026: Chrome gave 417 of 977 chunks other keys than the
+ *  bake). NOT its class name (minified in the browser bundle: "hl" vs "CanvasTexture"), NOT its image / canvas size (a canvas sized
+ *  from font metrics differs between engines; the Node stubs fake it), NOT `anisotropy` (set from the renderer's capabilities). */
+function textureSig(t:T.Texture):unknown{const f=t as T.Texture&{isCanvasTexture?:boolean;isDataTexture?:boolean;isVideoTexture?:boolean;isCompressedTexture?:boolean;isCubeTexture?:boolean};
+ const kind=f.isCanvasTexture?'canvas':f.isDataTexture?'data':f.isVideoTexture?'video':f.isCompressedTexture?'compressed':f.isCubeTexture?'cube':'tex';
+ return {tex:kind,name:t.name,mapping:t.mapping,wrap:[t.wrapS,t.wrapT],mag:t.magFilter,min:t.minFilter,
   fmt:t.format,type:t.type,cs:t.colorSpace,flipY:t.flipY,mips:t.generateMipmaps,pma:t.premultiplyAlpha,
   rep:[num(t.repeat.x),num(t.repeat.y)],off:[num(t.offset.x),num(t.offset.y)],ctr:[num(t.center.x),num(t.center.y)],rot:num(t.rotation),ud:plain(t.userData,2)};}
 /** A JSON-able picture of a value: numbers rounded to 1e-6, colours as hex, vectors as arrays, textures by size + settings, no functions. */
@@ -47,8 +51,14 @@ function plain(v:unknown,depth:number):unknown{
 export function materialSignature(m:T.Material):string{
  const s=plain(m,3) as Record<string,unknown>;
  const sh=m as T.ShaderMaterial;if(sh.isShaderMaterial){s.vertexShader=hash64(sh.vertexShader||'');s.fragmentShader=hash64(sh.fragmentShader||'');}
- let key='';try{key=m.customProgramCacheKey();}catch{key='!';}
- return m.type+'|'+key+'|'+JSON.stringify(s);}
+ return m.type+'|'+programKey(m)+'|'+JSON.stringify(s);}
+/** `customProgramCacheKey()` without function SOURCE in it: three's default (and every custom key that calls it) returns
+ *  `onBeforeCompile.toString()`, which is minified in the browser and not in the Node bake (the main cause of the 417 mismatches).
+ *  The patch is reduced to "patched or not"; custom keys' own tags (far fade, wind, stadium night, ...) stay. */
+function programKey(m:T.Material):string{const own=Object.prototype.hasOwnProperty.call(m,'onBeforeCompile'),obc=m.onBeforeCompile;
+ const stub=function(){} as unknown as T.Material['onBeforeCompile'];stub.toString=()=>own?'obc':'-';
+ let key='';try{m.onBeforeCompile=stub;key=m.customProgramCacheKey();}catch{key='!';}finally{if(own)m.onBeforeCompile=obc;else delete (m as {onBeforeCompile?:unknown}).onBeforeCompile;}
+ return key;}
 /** The fingerprint the device checks: type + a hash of the signature. */
 export const materialFingerprint=(m:T.Material)=>m.type+':'+hash64(materialSignature(m));
 

@@ -37,7 +37,7 @@ import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
 import {STADIUM} from './westParkLayout';
-import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback} from './prebuiltIsland';import {applyWorldData} from './prebuiltData';import {install as installCrMath} from '../crMath';import {stableMaterialKey,chunkKey,traversalMaterialOrder} from './prebuiltMeta';
+import {buildSummitIsle} from './summitIsleWorld';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback} from './prebuiltIsland';import {applyWorldData} from './prebuiltData';import {install as installCrMath} from '../crMath';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
 import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
@@ -2409,6 +2409,7 @@ function* buildTownStepsInner(scene: T.Scene) {
   if(image){
     const order=[...imgOrder!,...[...batches.values()].map(b=>b.material as T.Material)],keyCtx={order},byKey=new Map<string,T.Material>(),byMat=new Map<string,T.Material>();
     for(const [key,batch] of batches){const mat=batch.material as T.Material,rest=key.replace(mat.uuid+':',''),parts=rest.split(':');const mk=stableMaterialKey(mat,keyCtx);byMat.set(mk,mat);byKey.set(chunkKey(parts[0]+':'+parts[1],mk,parts[2]==='true',rest.endsWith(':cd')),mat);}
+    {const g=globalThis as unknown as {__pbKeyProbe?:boolean;__pbKeyRowsImage?:unknown};if(g.__pbKeyProbe)g.__pbKeyRowsImage=[...byKey].map(([key,mat])=>({key,sig:materialSignature(mat)}));}// key probe (scripts/pbexact-dump.cjs --compare-keys)
     for(const {mesh,neon} of prebuiltSlots(scene,byKey,byMat)){mergedMeshes.push(mesh);if(neon){arcadeNeonTubes=mesh;arcadeNeonSphere.center.copy(mesh.geometry.boundingSphere!.center);}}
     merges=mergedMeshes.length;const coarse=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;
     void startPrebuiltStream(scene,{coarse,keepCpu:!!(globalThis as unknown as {__pbKeepCpu?:boolean}).__pbKeepCpu});
@@ -2449,6 +2450,10 @@ function* buildTownStepsInner(scene: T.Scene) {
    for(const [p,gone] of byParent){const kids=p.children;let w=0;for(let r=0;r<kids.length;r++){const c=kids[r];if(!gone.has(c))kids[w++]=c;}kids.length=w;
     for(const c of gone){c.parent=null;c.dispatchEvent({type:'removed'});p.dispatchEvent({type:'childremoved',child:c});}}
    for(const m of original)m.geometry.dispose();}
+  // key probe (scripts/pbexact-dump.cjs --compare-keys): the device build's stable chunk keys AT BUILD TIME (later, the day / night
+  // and fade code animates emissiveIntensity, opacity and colours, which are part of the fingerprint)
+  if(!image){const g=globalThis as unknown as {__pbKeyProbe?:boolean;__pbKeyRows?:unknown};if(g.__pbKeyProbe){const ctx={order:chunkMaterialOrder(mergedMeshes)};
+   g.__pbKeyRows=[...mergedMeshes].sort((a,b)=>(a.userData.mergeIndex as number)-(b.userData.mergeIndex as number)).map(m=>({i:m.userData.mergeIndex as number,key:chunkKeyOf(m,ctx),sig:materialSignature(m.material as T.Material)}));}}
   yield;
   beacon('w:cleanup');
   // Heat audit Sep 30 2026: the batching pass leaves ~170 unnamed Groups with nothing left inside. They drew nothing, but the renderer

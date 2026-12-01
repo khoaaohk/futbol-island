@@ -33,7 +33,9 @@ function load(name){
  const fetchCalls=[];context.fetch=async url=>{fetchCalls.push(url);const file=path.join(base,'public',url.split('?')[0]);if(!fs.existsSync(file))return {ok:false,status:404};const b=fs.readFileSync(file);
   return {ok:true,status:200,json:async()=>JSON.parse(b.toString()),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
  const mem=[];const lb=load('lib/loadBeacon.ts'),steps=[],orig=lb.beacon;lb.beacon=(s,...r)=>{steps.push(s);if(process.env.MEM&&global.gc&&/^w:|pb:done/.test(s)){global.gc();const m=process.memoryUsage();mem.push(s.padEnd(16)+' heap '+(m.heapUsed/1048576).toFixed(0)+' ab '+(m.arrayBuffers/1048576).toFixed(0));}return orig(s,...r);};
- const scene=new T.Scene(),t0=Date.now(),gen=load('lib/town/world.ts').buildTownSteps(scene);let waits=0;
+ // image mode: correctly rounded Math while the town MODULES load (module-level constants), as components/root/gameLoader.ts does
+ const crLoad=search.includes('prebuilt=1')&&!search.includes('pbmath=0')?crm.install(Math):null;let worldMod;try{worldMod=load('lib/town/world.ts');}finally{crLoad&&crLoad();}
+ const scene=new T.Scene(),t0=Date.now(),gen=worldMod.buildTownSteps(scene);let waits=0;
  let W;for(;;){const r=gen.next();if(r.done){W=r.value;break;}if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setImmediate(res));waits++;}
  const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
  const data={};for(const k of DATA)data[k]=JSON.stringify(W[k]);
@@ -45,8 +47,11 @@ function load(name){
 }
 const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
 let A,B;if(process.env.NUDGE){const un=crm.install(Math);A=await world('?look=comic');un();nudgeMath();B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');
- const C=await world('?look=comic&prebuilt=1&pbmath=0',false);const diff=[...DATA,'propSpecs','scene'].filter(k=>C.data[k]!==A.data[k]);
- console.log('NUDGE: without crMath the image-mode build differs from the bake in: '+(diff.join(', ')||'NOTHING'));assert.ok(diff.length>0,'the nudge changed nothing: the test proves nothing');}
+ // What the bake does NOT overwrite in image mode: the leftovers (every non-chunk object: roots, handles' stored transforms, props
+ // left as meshes) = the final-scene hash. The chunks and the world arrays come from the bake whatever Math the engine has.
+ const C=await world('?look=comic&prebuilt=1&pbmath=0',false);const kept=['scene'],diff=kept.filter(k=>C.data[k]!==A.data[k]);
+ {const a=new Set(A.data.objList);console.log('NUDGE: without crMath the image-mode leftovers differ from the bake: '+(diff.length?C.data.objList.filter(x=>!a.has(x)).length+' objects, e.g. '+C.data.objList.filter(x=>!a.has(x)).slice(0,2).map(x=>x.slice(0,90)).join(' ; '):'NOTHING'));}
+ assert.ok(diff.length>0,'the nudge changed no leftover: the test proves nothing');}
 else{A=await world('?look=comic');B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');}
 const freed=B.steps.filter(s=>s.startsWith('img:'));console.log('image mode: '+freed.join(' | '));assert.ok(freed.length>0,'image mode never freed');
 for(const k of [...DATA,'propSpecs','sceneObjects','scene'])if(A.data[k]!==B.data[k]){const a=String(A.data[k]),b=String(B.data[k]);let i=0;while(a[i]===b[i])i++;console.log('DIFFERS: '+k,a.length,b.length,'A:',a.slice(i-60,i+40),'B:',b.slice(i-60,i+40));}

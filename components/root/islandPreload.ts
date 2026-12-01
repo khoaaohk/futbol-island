@@ -90,7 +90,17 @@ export const GAP_MS=60;
 type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null};
 let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof setTimeout>|undefined,pagehideBound=false;
 
+/** ?prebuilt=1: the baked island's packs into Cache Storage while the player is still on the title (Start / restore / Welcome
+ *  back), so the stream at Play reads them locally. Not at 'play' itself: the stream starts then and would fetch them twice.
+ *  Needs Cache Storage (a secure context: not on a plain-http LAN address). */
+let packPrefetch=false;
+function prefetchPrebuiltPacks(){
+ if(packPrefetch||!prefetchAllowed())return;try{const q=new URLSearchParams(location.search);if(q.get('prebuilt')!=='1'||q.get('look')==='classic'||typeof caches==='undefined')return;}catch{return;}
+ packPrefetch=true;bootMark('pb:prefetch');
+ void import('@/lib/town/islandPacks').then(async P=>{const r=await P.prefetchIsland(await P.resolveIslandBase('comic'));bootMark(`pb:prefetch-${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);},()=>{});
+}
 export function warmIsland(intent:WarmIntent){
+ if(intent!=='play')prefetchPrebuiltPacks();
  if(intent==='restore'){prefetchIslandNow();return;}
  if(loadSwitchOff('warm'))return;// ?warm=0 / ?bare=1 (lib/loadSwitches.ts): nothing is built behind the title
  // Nov 15 2026: 'returning' (the Welcome back card is up): the prefetch now, then the same idle build as 'create'.

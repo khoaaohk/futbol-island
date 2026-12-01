@@ -1,6 +1,7 @@
 'use client';
 import type {ComponentType} from 'react';
 import {bootMark} from '@/lib/boot/perfMarks';
+import {install as installCrMath} from '@/lib/crMath';
 
 /**
  * The game's code (Game.tsx → Town and its whole module graph), loaded once per page and shared by:
@@ -12,9 +13,14 @@ import {bootMark} from '@/lib/boot/perfMarks';
 type Game=ComponentType;
 export type GameModule=typeof import('./Game');
 let promise:Promise<GameModule|null>|null=null,loaded:GameModule|null=null;
+/** ?prebuilt=1 (comic): the town modules' MODULE-LEVEL constants (track layout, tables, scatter seeds) must be computed with the
+ *  correctly rounded Math the bake used (lib/crMath.ts; JavaScriptCore's sin / cos / atan2 differ in the last bit), so it is installed
+ *  before the game chunk is evaluated and restored once it has loaded (builder slices install it again: world.ts buildTownSteps). */
+function prebuiltMathWanted():boolean{try{const q=new URLSearchParams(location.search);return q.get('prebuilt')==='1'&&q.get('pbmath')!=='0'&&q.get('look')!=='classic';}catch{return false;}}
 export function loadGameModule():Promise<GameModule|null>{
  if(!promise)bootMark('game-chunk:start');
- promise??=import('./Game').then(m=>{bootMark('game-chunk:done');return loaded=m;},()=>{promise=null;return null;});
+ if(!promise){const un=prebuiltMathWanted()?installCrMath(Math):null;const done=()=>{un?.();};
+  promise=import('./Game').then(m=>{done();bootMark('game-chunk:done');return loaded=m;},()=>{done();promise=null;return null;});}
  return promise;
 }
 export function loadGame():Promise<Game|null>{return loadGameModule().then(m=>m?.default??null);}
