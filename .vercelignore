@@ -5,7 +5,16 @@ node_modules
 *.tsbuildinfo
 :memory:.ses
 tests
-scripts
+# `scripts` is not deployed, EXCEPT the island bake that `npm run build` runs from `prebuild` (Dec 1 2026: the first push of the
+# pre-built island failed on Vercel with "Cannot find module scripts/bake-island-build.cjs" because the whole folder was ignored).
+scripts/*
+!scripts/bake-island-build.cjs
+!scripts/bake-island.cjs
+!scripts/bake-island-data.cjs
+!scripts/bake-island-packs.cjs
+!scripts/island-pack-codec.cjs
+!scripts/crMath.cjs
+!scripts/pbexact-digest.cjs
 PROJECT.md
 
 # Offline film authoring dependencies and source references are not server runtime.
