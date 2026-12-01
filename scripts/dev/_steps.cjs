@@ -2,9 +2,9 @@
 // Prebuilt WORLD IMAGE MODE (Nov 30 2026, PREBUILT-ISLAND-PLAN.md section 5): builds the island SLICED (as the warm build does) with `?look=comic&prebuilt=1` and a fetch that
 // reads public/island/, with the freed piece arrays POISONED (any element read throws, POISON=0 turns it off), and checks every chunk the build makes is BIT-IDENTICAL (attributes, types, index) and has the same userData
 // (pieces, shadowCount, lampLod) as a normal build (`?look=comic`). Run scripts/bake-island.cjs first.
-// usage: node tests/prebuilt-island.cjs
+// usage: node scripts/dev/_steps.cjs (measurement helper, not a test)
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
-const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
+const base=path.resolve(__dirname,'../..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
 const crm=require(base+'/scripts/crMath.cjs');if(!process.env.NUDGE&&!process.env.NOCR)crm.install(Math);// Chrome's Math, as the bake uses (scripts/crMath.cjs; tests/prebuilt-exact.cjs)
 // NUDGE=1: simulate ANOTHER engine (JavaScriptCore): sin / cos / atan2 / exp nudged by one ulp in ~2 % of calls. The reference A is a
 // crMath build (= the bake); B (image mode) must still equal it (world.ts installs lib/crMath.ts around each builder slice); C (image

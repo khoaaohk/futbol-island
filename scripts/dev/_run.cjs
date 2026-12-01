@@ -1,5 +1,5 @@
-// usage: node run.cjs <chrome|webkit> <url> <outfile.json> [waitAfterWalletS=20]
-const pw=require('/Users/khoado/Desktop/Warp Claude Projects/futbol-island/.claude/worktrees/comicrail-wt/node_modules/playwright');
+// usage: node scripts/dev/_run.cjs <chrome|webkit> <url> <outfile.json> [waitAfterWalletS=20]
+const pw=require(require('path').resolve(__dirname,'../../node_modules/playwright'));
 const {execFile,execSync}=require('child_process');const fs=require('fs');
 const [mode,url,out,waitS='20']=process.argv.slice(2);
 function wcPid(){let wc=null;for(const l of execSync('ps -axo pid,comm').toString().split('\n')){if(l.includes('ms-playwright')&&l.includes('WebKit.WebContent'))wc=Math.max(wc||0,+l.trim().split(/\s+/)[0]);}return wc;}

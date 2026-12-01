@@ -1,5 +1,5 @@
-// usage: node tests/_prof.cjs <url> <out-prefix>  (Chrome, iPhone 13, 4x CPU, CPU profile from Play tap to frame 0; untracked helper)
-const pw=require('/Users/khoado/Desktop/Warp Claude Projects/futbol-island/.claude/worktrees/comicrail-wt/node_modules/playwright');
+// usage: node scripts/dev/_prof.cjs <url> <out-prefix>  (Chrome, iPhone 13, 4x CPU, CPU profile from Play tap to frame 0; untracked helper)
+const pw=require(require('path').resolve(__dirname,'../../node_modules/playwright'));
 const fs=require('fs'),http=require('http'),https=require('https');
 const [url,out]=process.argv.slice(2);
 (async()=>{

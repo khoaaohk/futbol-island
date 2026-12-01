@@ -1,8 +1,8 @@
 // release-2 drive (Dec 1 2026): one page, the real first-run flow, then a feature pass; writes a JSON summary.
-// node tests/_rel2-drive.cjs <chrome|webkit> <baseUrl> <query> <out.json> [desktop] [fast4g]
+// node scripts/dev/_rel2-drive.cjs <chrome|webkit> <baseUrl> <query> <out.json> [desktop] [fast4g]
 // Compare a default (pre-built) run with a `prebuilt=0` run: scene census (named objects outside the chunks), world arrays,
 // ground heights, feature hooks.
-const fs=require('fs'),path=require('path');const pw=require(path.resolve(__dirname,'../node_modules/playwright'));
+const fs=require('fs'),path=require('path');const pw=require(path.resolve(__dirname,'../../node_modules/playwright'));
 const [eng,base,query,out,mode='phone',net='']=process.argv.slice(2);
 const PLACES=[['plaza',0,0,0],['bakery-row',-2,-12,3.14],['palm-street',-16,13,-1.57],['beach',-60,97,3.14],['harbour',224,202,0],['pond-park',-150,118,0],['stadium',-205,-30,1.57],
  ['coralcay-cafe',612,-160,1.57],['summit',640,130,0],['station-west',-260,-30,-1.57],['station-north',15,-196,3.14],['spawn',103,-20,0]];

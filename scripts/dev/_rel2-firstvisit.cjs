@@ -1,7 +1,7 @@
 // release-2 first-visit timing (FIRST-VISIT-BYTES-DEC1 finding A): Chrome iPhone 13, 4x CPU, empty cache, throttled network, Play
 // tapped as soon as the title allows (worst case). Prints Play -> first frame and the pack bytes fetched before the first frame.
-// node tests/_rel2-firstvisit.cjs <baseUrl> <query> <fast4g|slow4g> [runs]
-const path=require('path');const pw=require(path.resolve(__dirname,'../node_modules/playwright'));
+// node scripts/dev/_rel2-firstvisit.cjs <baseUrl> <query> <fast4g|slow4g> [runs]
+const path=require('path');const pw=require(path.resolve(__dirname,'../../node_modules/playwright'));
 const [base,query,net,runs='1']=process.argv.slice(2);
 const NET={fast4g:{latency:60,downloadThroughput:9e6/8,uploadThroughput:1.5e6/8},slow4g:{latency:150,downloadThroughput:1.6e6/8,uploadThroughput:7.5e5/8}}[net];
 (async()=>{const b=await pw.chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--use-angle=metal','--ignore-gpu-blocklist']});
