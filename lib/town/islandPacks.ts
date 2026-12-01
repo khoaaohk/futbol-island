@@ -147,12 +147,20 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
 }
 
 /** One pack's compressed bytes, Cache Storage first (read-through), with the integrity check; a bad file is refetched once. */
+/** Pack downloads in flight by URL (a title prefetch and the stream join each other's instead of fetching a pack twice), and the
+ *  packs already fetched this page (the prefetch skips them). */
+const prefetching=new Map<string,Promise<Uint8Array>>(),fetchedPacks=new Set<string>();
 async function packBytes(m:IslandManifest,p:PackEntry,cache:CacheLike|null,o:LoadOptions,init:RequestInit={},onHit?:()=>void):Promise<Uint8Array>{
  const url=joinUrl(m.base,p.file),ok=(b:Uint8Array)=>b.length===p.bytes&&fnv1a(b)===p.hash;
+ // A title prefetch of this very pack still downloading: share its bytes instead of a second download (prebuilt-2, Nov 30).
+ const pending=prefetching.get(url);if(pending&&!init.cache){try{const b=await pending;if(ok(b)){onHit?.();return b;}}catch{/* aborted / failed: own fetch */}}
  if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(ok(b)){onHit?.();return b;}await cache.delete(url);}}catch{/* cache broken: network */}}
  aborted(o.signal);
- let b=await fetchBytes(url,o,init);
- if(!ok(b)){b=await fetchBytes(url,o,{...init,cache:'reload'});if(!ok(b))throw new PrebuiltUnavailable('integrity',`${p.file}: ${b.length} bytes`);}
+ const net=(async()=>{let b=await fetchBytes(url,o,init);
+  if(!ok(b)){b=await fetchBytes(url,o,{...init,cache:'reload'});if(!ok(b))throw new PrebuiltUnavailable('integrity',`${p.file}: ${b.length} bytes`);}return b;})();
+ if(!prefetching.has(url))prefetching.set(url,net);
+ let b:Uint8Array;try{b=await net;}finally{if(prefetching.get(url)===net)prefetching.delete(url);}
+ fetchedPacks.add(url);
  if(cache){try{await cache.put(url,new Response(b as BodyInit,{headers:{'content-type':'application/octet-stream'}}));}catch{/* quota / private mode */}}
  return b;
 }
@@ -209,13 +217,39 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
 }
 
 /**
+ * prebuilt-2 (Nov 30): a stream that survives a failed attempt. `open(order)` opens one attempt (order = the packs not yet delivered;
+ * undefined the first time); when an attempt fails (fetch-failed after its per-pack retries, a stalled body, integrity), the next one
+ * opens for the remaining packs after `delayMs * attempt`, up to `attempts` in all; then the last error is thrown (the caller falls
+ * back). 'aborted' and 'decode-unsupported' are never retried. Only one attempt is open at a time (open() aborts the previous one).
+ */
+export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStream,o:{attempts?:number;delayMs?:number;signal?:AbortSignal;onRestart?:(attempt:number,reason:string,delivered:number)=>void}={}):PackStream{
+ const attempts=Math.max(1,o.attempts??3),done=new Set<string>();let cur:PackStream|null=null,tries=0;
+ const it=async function*():AsyncGenerator<Pack>{
+  for(;;){
+   tries++;cur=open(tries===1?undefined:m.packs.filter(p=>!done.has(p.id)).map(p=>p.id));
+   try{for await(const pack of cur){done.add(pack.id);yield pack;}return;}
+   catch(e){const reason=e instanceof PrebuiltUnavailable?e.reason:'';
+    if(!reason||reason==='aborted'||reason==='decode-unsupported'||tries>=attempts||o.signal?.aborted)throw e;
+    try{o.onRestart?.(tries+1,reason,done.size);}catch{}
+    await sleep((o.delayMs??1000)*tries,o.signal);}
+  }
+ };
+ return {[Symbol.asyncIterator]:it,release(id:string){cur?.release(id);},
+  stats:()=>{const s=cur?cur.stats():{alive:0,peakAlive:0,loaded:0,total:m.bytes,fromCache:0};return {...s,attempts:tries} as ReturnType<PackStream['stats']>;}};
+}
+
+/**
  * Title-screen prefetch (Play intent): fills Cache Storage with the packs, nearest first, one at a time, at low fetch priority.
  * No decode, nothing kept in memory. Resolves with the bytes now cached; never throws (failures just leave the cache partial).
+ * Without Cache Storage it fills the HTTP cache (immutable pack headers); `ok` is then true too. A stream started meanwhile joins the
+ * pack being downloaded (no double fetch).
  */
 export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:CachesLike|null}={}):Promise<{cached:number;total:number;ok:boolean}>{
  let cached=0,total=0;
- try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(m.bakeId,o.caches);if(!cache)return {cached,total,ok:false};
-  for(const p of m.packs){aborted(o.signal);await packBytes(m,p,cache,o,{priority:'low'} as RequestInit);cached+=p.bytes;}
+ try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(m.bakeId,o.caches);
+  // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
+  // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
+  for(const p of m.packs){aborted(o.signal);if(cache||!fetchedPacks.has(joinUrl(m.base,p.file)))await packBytes(m,p,cache,o,{priority:'low'} as RequestInit);cached+=p.bytes;}
   void pruneIslandCaches(m.bakeId,o.caches);return {cached,total,ok:true};
  }catch{return {cached,total,ok:false};}
 }

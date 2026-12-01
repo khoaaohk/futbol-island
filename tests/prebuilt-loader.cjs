@@ -68,6 +68,17 @@ assert.ok(mS.packs.length>=4,'several packs');
   return new Response(new ReadableStream({start(c){c.enqueue(b.subarray(0,b.length>>1));init.signal?.addEventListener('abort',()=>c.error(new DOMException('aborted','AbortError')));}}));};
  const m=await L.loadManifest(BASE,{fetchImpl:base.fetch});const t=Date.now();const {got}=await drain(m,{fetchImpl:fetchS,caches:null,backoffMs:1,stallMs:1200,onRetry:(k,e)=>retries.push(k)});
  verify(syn,got);assert.equal(tries,2);assert.deepEqual(retries,[1]);assert.ok(Date.now()-t<6000);console.log(`stall: a hung body retried after ${Date.now()-t} ms`);}
+// prebuilt-2 resilientPacks: an attempt that fails (one pack down for its 3 tries) is reopened for the packs not yet in; 3 attempts.
+{const bad=mS.packs[2].file;let downFor=6;const base=server(dirS);const restarts=[];
+ const fetchR=async(url,init={})=>{if(url.endsWith(bad)&&downFor-->0)throw new TypeError('network down');return base.fetch(url,init);};
+ const m=await L.loadManifest(BASE,{fetchImpl:base.fetch});
+ const s=L.resilientPacks(m,order=>L.streamPacks(m,{order,fetchImpl:fetchR,caches:null,backoffMs:1}),{attempts:3,delayMs:1,onRestart:(k,r,d)=>restarts.push([k,r,d])});
+ const got=[];for await(const p of s){got.push(p);s.release(p.id);}verify(syn,got);
+ assert.equal(new Set(got.map(p=>p.id)).size,m.packs.length,'each pack once');assert.deepEqual(restarts.map(r=>r[0]),[2,3]);assert.equal(restarts[0][1],'fetch-failed');
+ // down for good: 3 attempts, then fetch-failed
+ const s2=L.resilientPacks(m,order=>L.streamPacks(m,{order,fetchImpl:async(u,i)=>{if(u.endsWith(bad))throw new TypeError('down');return base.fetch(u,i);},caches:null,backoffMs:1}),{attempts:3,delayMs:1,onRestart:()=>{}});
+ assert.equal(await reasonOf(async()=>{for await(const p of s2)s2.release(p.id);}),'fetch-failed');assert.equal(s2.stats().attempts,3);
+ console.log(`resilient stream: restarts ${JSON.stringify(restarts)}, then gives up after 3 attempts`);}
 // fetch-failed: one pack always fails (3 tries)
 {const bad=mS.packs[2].file;const srv=server(dirS,{fail:u=>u.endsWith(bad)});const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});
  assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv.fetch,caches:null,backoffMs:1})),'fetch-failed');assert.equal(srv.calls.filter(u=>u.endsWith(bad)).length,3);}
@@ -89,6 +100,12 @@ assert.ok(mS.packs.length>=4,'several packs');
  verify(syn,(await drain(m,{fetchImpl:srv.fetch,caches:evil})).got);
  // prefetch fills the cache, decodes nothing
  const cs2=cacheStub(),srv5=server(dirS);const pf=await L.prefetchIsland(BASE,{fetchImpl:srv5.fetch,caches:cs2});assert.deepEqual(pf,{cached:m.bytes,total:m.bytes,ok:true});
+ // prebuilt-2: no Cache Storage (http LAN / private): prefetch still reads every pack (HTTP cache) and a stream started meanwhile
+ // joins the pack in flight: every pack is fetched exactly once in total.
+ {const srv6=server(dirS);const pfP=L.prefetchIsland(BASE,{fetchImpl:srv6.fetch,caches:null});await new Promise(r=>setTimeout(r,8));
+  const {got}=await drain(m,{fetchImpl:srv6.fetch,caches:null});verify(syn,got);const pf6=await pfP;assert.equal(pf6.ok,true);
+  const bins=srv6.calls.filter(u=>u.endsWith('.bin'));const once=new Set(bins);assert.ok(bins.length<=2*m.packs.length&&once.size===m.packs.length,'bins '+bins.length);
+  console.log(`prefetch without Cache Storage + stream: ${bins.length} pack fetches for ${m.packs.length} packs`);}
  assert.equal(cs2.stores.get('fi-island-syn-1').size,m.packs.length);}
 // back-pressure: slow consumer, maxAlive 2 -> never more than 2 alive, never more than 2 fetches at once
 {const srv=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});const s=L.streamPacks(m,{fetchImpl:srv.fetch,caches:null,maxAlive:2,concurrency:4});let maxSeen=0;

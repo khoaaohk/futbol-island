@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {beacon} from '../loadBeacon';
-import {islandSupport,resolveIslandBase,loadManifest,streamPacks,gunzipExact,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -44,7 +44,7 @@ export function onPrebuiltProgress(fn:(f:number)=>void):()=>void{progressFns.add
 export const prebuiltProgress=()=>progress;
 
 function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;let msg='';try{msg=e instanceof Error?(e.message||e.name):e?String(e):'';}catch{}beacon(('pb:fallback '+reason+(msg?' '+msg:'')).slice(0,72));try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
- try{void iter?.return?.(undefined);}catch{}iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
+ try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
 /** Turns prebuilt off (a fallback decided elsewhere, e.g. Town took the warm island before the packs were in). */
 export function prebuiltFail(reason:string){fail(reason);}
 
@@ -52,6 +52,16 @@ async function gzJson<V>(base:string,entry:{file:string;raw:number}):Promise<V>{
  const r=await fetch(base+entry.file);if(!r.ok)throw new PrebuiltUnavailable('fetch-failed',entry.file);
  const buf=await gunzipExact(new Uint8Array(await r.arrayBuffer()),entry.raw,entry.file);return JSON.parse(new TextDecoder().decode(buf)) as V;}
 
+/** The pack stream (nearest first). `order`: only these packs (a restart after a failed attempt: the packs not yet in). */
+let streamAbort:AbortController|null=null;
+function openPackStream(m:IslandManifest,order?:string[]):PackStream{
+ streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
+ const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
+ return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:3,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;for(const f of progressFns)try{f(progress);}catch{}}});
+}
+/** prebuilt-2 (Nov 30): a failed or stalled stream is opened again for the packs not yet in, up to STREAM_ATTEMPTS in all; only then
+ *  does the island fall back to the device build (never both: the old iterator is closed before the new one opens). */
+export const STREAM_ATTEMPTS=3;
 /** Step 1 (w:begin). */
 export function startPrebuiltManifest(){
  if(!prebuiltOn()||phase!=='idle')return;phase='loading';
@@ -66,7 +76,7 @@ export function startPrebuiltManifest(){
    const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
-   stream=streamPacks(m,{maxAlive:3,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l,t)=>{progress=t?l/t:1;for(const f of progressFns)try{f(progress);}catch{}}});
+   stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
    iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
    phase='ready';
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}

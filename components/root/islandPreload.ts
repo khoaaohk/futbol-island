@@ -61,7 +61,7 @@ export function prefetchIslandWhenSettled():()=>void{
  const afterLoad=()=>{const t=setTimeout(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,4000);});},SETTLE_MS);cancel=()=>clearTimeout(t);};
  if(document.readyState==='complete')afterLoad();
  else{const on=()=>afterLoad();window.addEventListener('load',on,{once:true});cancel=()=>window.removeEventListener('load',on);}
- return()=>{cancel();if(prefetchState==='scheduled')prefetchState='none';};
+ return()=>{cancel();cancelPackPrefetch();if(prefetchState==='scheduled')prefetchState='none';};
 }
 const supportsPrefetch=()=>{try{return document.createElement('link').relList.supports('prefetch');}catch{return false;}};
 /** Download-only, idle priority (Safari has no rel=prefetch). The body is read so the whole file lands in the HTTP cache. */
@@ -73,6 +73,7 @@ function lowFetch(url:string){
 export function prefetchIslandNow(){
  if(prefetchState==='done'||!prefetchAllowed())return;
  prefetchState='done';bootMark('prefetch:start');
+ prefetchPrebuiltPacks();
  const native=supportsPrefetch();
  void import('./gamePrefetch').then(({FIRST_FRAME_IMAGES})=>{
   for(const src of FIRST_FRAME_IMAGES){const img=new Image() as HTMLImageElement&{fetchPriority?:string};img.decoding='async';img.fetchPriority='low';img.src=src;}
@@ -93,12 +94,20 @@ let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof 
 /** ?prebuilt=1: the baked island's packs into Cache Storage while the player is still on the title (Start / restore / Welcome
  *  back), so the stream at Play reads them locally. Not at 'play' itself: the stream starts then and would fetch them twice.
  *  Needs Cache Storage (a secure context: not on a plain-http LAN address). */
-let packPrefetch=false;
+//  prebuilt-2 (Nov 30): also as soon as the title is idle (prefetchIslandNow), `&pf=0` turns it off; never on Save-Data / 2G; without
+//  Cache Storage the packs go to the HTTP cache (immutable headers) instead; a stream started at Play joins the pack in flight
+//  (islandPacks.ts), so nothing downloads twice. Cancelled when the player leaves (pagehide, or the title unmounts with no Play).
+let packPrefetch=false,packAbort:AbortController|null=null;
 function prefetchPrebuiltPacks(){
- if(packPrefetch||!prefetchAllowed())return;try{const q=new URLSearchParams(location.search);if(q.get('prebuilt')!=='1'||q.get('look')==='classic'||typeof caches==='undefined')return;}catch{return;}
- packPrefetch=true;bootMark('pb:prefetch');
- void import('@/lib/town/islandPacks').then(async P=>{const r=await P.prefetchIsland(await P.resolveIslandBase('comic'));bootMark(`pb:prefetch-${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);},()=>{});
+ if(packPrefetch||!prefetchAllowed())return;try{const q=new URLSearchParams(location.search);if(q.get('prebuilt')!=='1'||q.get('look')==='classic'||q.get('pf')==='0')return;}catch{return;}
+ packPrefetch=true;bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
+ const ac=new AbortController();packAbort=ac;
+ const leave=()=>ac.abort();window.addEventListener('pagehide',leave,{once:true});
+ void import('@/lib/town/islandPacks').then(async P=>{const r=await P.prefetchIsland(await P.resolveIslandBase('comic',{signal:ac.signal}),{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);},()=>{})
+  .finally(()=>{window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;});
 }
+/** The title went away without a Play / Start intent (the player left): stop the pack prefetch. */
+export function cancelPackPrefetch(){if(!warm)packAbort?.abort();}
 export function warmIsland(intent:WarmIntent){
  if(intent!=='play')prefetchPrebuiltPacks();
  if(intent==='restore'){prefetchIslandNow();return;}
