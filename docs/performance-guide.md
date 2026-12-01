@@ -7546,3 +7546,22 @@ Full note: `_recovery-nov20/comic-look/audit/LIVE-MATCH-COST-NOV30.md`. Rules in
 - Mac headless, phone @3, res 3: walking past the south street main 460k → 348k, shadow 195k → 91k, feed 411k at 11/s → none;
   feed render (still) 390k → 162k; pitch level main 351k → 300k, shadow 115k → 67k. No phone measurement.
 - Dev A/B: `&dev_trim_matchfar=0`, `&dev_trim_matchcast=0`, `&dev_trim_feedwatch=0`, `&dev_trim_feedlite=0`, `&dev_matchlod=near|far`.
+
+## Play-lag fixes (Dec 1 2026, branch `lag-1`, both looks; built, NOT deployed, not measured on a phone)
+Measured causes: `_recovery-nov20/comic-look/audit/HITCHES-DEC1.md` (Mac, phone profile, 4x CPU). Switches in `lib/lagSwitches.ts`:
+all default ON, `&lag_<name>=0` restores the old behaviour, `&lag=0` all off. Tests: `tests/lag-switches.cjs`.
+- `lag_res` (`MotionResolution.useHysteresis`, quality.ts): the moving step drops only after 1.5 s of continuous movement, returns
+  sharp after 1.5 s still, never two moving/sharp switches within 3 s (menus, heat and scene caps still at once). Dynamic resolution
+  by viewport was not done: the comic pass, the smoother and the final quad would all need sub-rectangle sampling. Cost: the first
+  1.5 s of each walk and 1.5 s after it draw at the sharp ratio (2.0 instead of 1.75 at the start cap).
+- `lag_compile` (`lib/graphics/playCompile.ts`): right after frame 0, with the loading card held (cap 1.5 s, 2.5 s fallback), the
+  pooled materials (comic fx, bean rigs, pickup glints, shirt numbers) are compiled with frame 0's lights; beacon `compile:<n> <ms>`;
+  non-production hosts log programs still first made in play. Costs about +60 programs. A pre-frame-0 compile matched nothing (the
+  night floodlights' 4 spot lights are visible until the first update); a whole-scene compile added +115 programs (not used).
+- `lag_free` (`freeGeometryCopiesJob` + `runIdleSlices`, geometryCopies.ts): the geometry-copy free pass runs in <= 4 ms idle slices
+  (requestIdleCallback, else a task after a frame that is not late). Not moved behind the card: nothing is eligible there (SETTLE_MS).
+- `lag_players` (fieldRuntime.ts): at most 2 new match rigs per frame, nearest the camera first; an awake offscreen field pre-builds one
+  hidden rig per frame. Lessons and joined fields build at once.
+- `lag_gc` (`lib/town/ballTargetList.ts`): the per-frame ball-target list refills one pooled array.
+- `lag_npc` (islandNpcs.ts): on-screen townsfolk beyond 60 m step their routines every 2nd frame with the two frames' dt.
+  `rooftop.update` was NOT changed: it is the 60 Hz fixed-step player physics (2 ticks per 30 fps frame); once per frame would change play.
