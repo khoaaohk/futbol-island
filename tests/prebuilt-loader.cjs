@@ -115,7 +115,10 @@ assert.ok(mS.packs.length>=4,'several packs');
  assert.equal(C({total:T,cached:0,meter:{bytes:1e5,ms:1000}}).reason,'nodata','too small a sample');assert.equal(C({total:T,cached:0}).reason,'nodata');
  const cs=cacheStub(),srv=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});assert.equal(await L.cachedPackBytes(m,cs),0);
  await drain(m,{fetchImpl:srv.fetch,caches:cs});assert.equal(await L.cachedPackBytes(m,cs),m.bytes);
- console.log(`pb5 choice: rules ok (afford ${L.PB_AFFORD_MS} ms), cachedPackBytes ok`);}
+ // a device build chosen for a slow network holds the prefetch (no shared bandwidth); released, it finishes
+ {const srvH=server(dirS);L.holdPrefetch();const pfP=L.prefetchIsland(BASE,{fetchImpl:srvH.fetch,caches:cacheStub()});await new Promise(r=>setTimeout(r,60));
+  assert.equal(srvH.calls.filter(u=>u.endsWith('.bin')).length,0,'held: no pack fetched');L.releasePrefetch();const r=await pfP;assert.equal(r.ok,true);assert.equal(srvH.calls.filter(u=>u.endsWith('.bin')).length,m.packs.length);}
+ console.log(`pb5 choice: rules ok (afford ${L.PB_AFFORD_MS} ms), cachedPackBytes ok, prefetch hold / release ok`);}
 // fetch-failed: one pack always fails (3 tries)
 {const bad=mS.packs[2].file;const srv=server(dirS,{fail:u=>u.endsWith(bad)});const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});
  assert.equal(await reasonOf(()=>drain(m,{fetchImpl:srv.fetch,caches:null,backoffMs:1})),'fetch-failed');assert.equal(srv.calls.filter(u=>u.endsWith(bad)).length,3);}

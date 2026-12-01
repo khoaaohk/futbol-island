@@ -1,6 +1,6 @@
 'use client';
 import {loadGameModule,type GameModule} from './gameLoader';
-import {bootMark} from '@/lib/boot/perfMarks';
+import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart} from '@/lib/playSession';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
@@ -100,15 +100,16 @@ let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof 
 let packPrefetch=false,packAbort:AbortController|null=null;
 function prefetchPrebuiltPacks(){
  if(packPrefetch||!prefetchAllowed())return;try{const q=new URLSearchParams(location.search);if(q.get('prebuilt')!=='1'||q.get('look')==='classic'||q.get('pf')==='0')return;}catch{return;}
- packPrefetch=true;bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
+ packPrefetch=true;notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
  const ac=new AbortController();packAbort=ac;
  const leave=()=>ac.abort();window.addEventListener('pagehide',leave,{once:true});
  void import('@/lib/town/islandPacks').then(async P=>{const r=await P.prefetchIsland(await P.resolveIslandBase('comic',{signal:ac.signal}),{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);},()=>{})
-  .finally(()=>{window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;});
+  .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;});
 }
 /** The title went away without a Play / Start intent (the player left): stop the pack prefetch. */
 export function cancelPackPrefetch(){if(!warm)packAbort?.abort();}
 export function warmIsland(intent:WarmIntent){
+ if(intent==='play')notePlayTap();
  if(intent!=='play')prefetchPrebuiltPacks();
  if(intent==='restore'){prefetchIslandNow();return;}
  if(loadSwitchOff('warm'))return;// ?warm=0 / ?bare=1 (lib/loadSwitches.ts): nothing is built behind the title

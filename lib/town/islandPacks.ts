@@ -372,7 +372,7 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
  try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(m.bakeId,o.caches);
   // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
   // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
-  for(const p of m.packs){aborted(o.signal);
+  for(const p of m.packs){aborted(o.signal);if(pfGate)await pfGate;aborted(o.signal);
    if(cache||!fetchedPacks.has(joinUrl(m.base,p.file))){const t=clock();let hit=false;await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});
     if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}
    cached+=p.bytes;}
@@ -382,6 +382,10 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
 }
 /** pb5: what the title prefetch has downloaded over the network this page (bytes, ms spent on those requests) and whether it runs. */
 const pfMeter={bytes:0,ms:0,running:false};
+let pfGate:Promise<void>|null=null,pfOpen:(()=>void)|null=null;
+/** pb5: pause the prefetch between packs (a device build chosen for a slow network must not share the bandwidth) / let it go on. */
+export function holdPrefetch(){if(!pfGate)pfGate=new Promise<void>(r=>{pfOpen=r;});}
+export function releasePrefetch(){const f=pfOpen;pfGate=null;pfOpen=null;f?.();}
 export const prefetchMeter=()=>({...pfMeter});
 
 /** pb5 (Dec 1): compressed bytes of this bake's packs already in Cache Storage (or fetched this page when there is none). Never throws. */

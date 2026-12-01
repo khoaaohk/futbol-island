@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';
-import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,prefetchMeter,prefetchIsland,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -70,6 +70,11 @@ export const STREAM_ATTEMPTS=3;
 /** pb5 (Dec 1): no pack byte at all this long after the stream opened (nothing cached either) = the device build at once, no restarts
  *  (a dead network took ~80 s: 3 attempts x 5 tries). Partial progress keeps the 3 attempts. Worst case Play -> fallback ~13-15 s. */
 export const PB_NO_PROGRESS_MS=12000;
+/** pb5: longest a warm build behind the title waits for the Play tap / the title prefetch before choosing. */
+const CHOOSE_WAIT_MS=60000;
+/** pb5: after a device build chosen for a slow network, the prefetch resumes this long after the island is built (frame 0 first). */
+const BG_PREFETCH_DELAY_MS=15000;
+let bgBase:string|null=null;
 const offlineNow=()=>{try{return typeof navigator!=='undefined'&&navigator.onLine===false;}catch{return false;}};
 /** pb5: `&pb_choose=0` = always the packs (no slow-network choice at Play). */
 function chooseOn():boolean{try{return new URLSearchParams(urlSearch()).get('pb_choose')!=='0';}catch{return true;}}
@@ -83,10 +88,15 @@ export function startPrebuiltManifest(){
    const base=await resolveIslandBase('comic');const m=await loadManifest(base);beacon('pb:manifest');
    // pb5 (Dec 1): a slow first visit builds on the device THIS time (the download would cost more than the packs save); the title
    // prefetch goes on in the background (low priority, download only: nothing is decoded) so the next visit reads the cache.
-   if(chooseOn()){const cached=await cachedPackBytes(m),conn=connInfo(),mt=prefetchMeter(),c=choosePackPath({total:m.bytes,cached,conn,meter:mt});
+   // The choice is made at the Play tap: a warm build started by Start / Welcome back (behind the title) waits here, idle, while the
+   // title prefetch runs (at most CHOOSE_WAIT_MS), so the cache and the measured throughput are known. No title (a resume): at once.
+   if(chooseOn()){const t0=Date.now();
+    while((phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS)await new Promise(r=>setTimeout(r,250));
+    const cached=await cachedPackBytes(m),conn=connInfo(),mt=prefetchMeter(),c=choosePackPath({total:m.bytes,cached,conn,meter:mt});
     if((phase as Phase)!=='loading')return;
     if(!c.packs){beacon(('pb:choose device slow '+c.reason).slice(0,72));phase='off';why='slow';
-     if(!mt.running)void prefetchIsland(base).then(r=>beacon(`pb:bg-prefetch ${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`));return;}
+     // the prefetch (running or not) waits until the device build is done (prebuiltDone + BG_PREFETCH_DELAY_MS): no shared bandwidth
+     holdPrefetch();bgBase=base;return;}
     beacon(('pb:choose packs '+c.reason+' c'+Math.round(100*cached/Math.max(1,m.bytes))).slice(0,72));}
    const ir=await fetch(m.base+'world-index.json');if(!ir.ok)throw new PrebuiltUnavailable('no-manifest','world-index');
    const idx=await ir.json() as {files:Record<string,{file:string;raw:number}>};
@@ -228,4 +238,6 @@ export function prebuiltChunkMap():Map<string,T.Mesh>{return new Map(slots.map(s
 /** Town (Town.tsx static shadow proxies): the incremental proxies fed during the stream, once. */
 export function takePrebuiltShadows(){const s=shadowB;shadowB=null;return s;}
 /** End of the build: drop this module's references (the meshes stay in the scene). */
-export function prebuiltDone(){slots=[];meta=[];data=null;streamDone=null;}
+export function prebuiltDone(){
+ if(bgBase){const base=bgBase;bgBase=null;setTimeout(()=>{releasePrefetch();if(!prefetchMeter().running)void prefetchIsland(base).then(r=>beacon(`pb:bg-prefetch ${r.ok?'done':'fail'} ${(r.cached/1048576).toFixed(1)}MB`));},BG_PREFETCH_DELAY_MS);}
+slots=[];meta=[];data=null;streamDone=null;}
