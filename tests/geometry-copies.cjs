@@ -70,4 +70,25 @@ assert.match(fs.readFileSync(path.join(ROOT,'lib/town/islandWarm.ts'),'utf8'),/i
 assert.match(fs.readFileSync(path.join(ROOT,'lib/graphics/player.ts'),'utf8'),/const root = keepCpu\(new T\.Group\(\)\)/,'character rigs');
 const vend=fs.readFileSync(path.join(ROOT,'lib/graphics/vendingMachines.ts'),'utf8');
 assert.match(vend,/const root=keepCpu\(new T\.Group\(\)\);root\.name='vending-machines'/,'cabinets (cutFront)');assert.match(vend,/onBeforeFree\(/,'occluder triangles');assert.match(vend,/unhookFree\(\)/);
+// lag_free (Dec 1 2026): the sliceable job frees exactly what the one-task pass frees, yielding between chunks
+{const mk=()=>{const sc=new T.Scene();const keepG=G.keepCpu(new T.Group());sc.add(keepG);const gs=[];for(let i=0;i<120;i++){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(big(2000),3));upload(g);gs.push(g);(i%10===0?keepG:sc).add(mesh(g));}return {sc,gs};};
+ now+=1e6;const A=mk(),B=mk();now+=G.SETTLE_MS+1;
+ const syncBytes=G.freeGeometryCopies(A.sc,[]);
+ const job=G.freeGeometryCopiesJob(B.sc,[]);let yields=0,r=job.next();while(!r.done){yields++;r=job.next();}
+ assert.equal(r.value,syncBytes,'same bytes');assert.ok(yields>=4,'yields between chunks: '+yields);
+ assert.deepEqual(B.gs.map(g=>g.attributes.position.array.length===0),A.gs.map(g=>g.attributes.position.array.length===0),'same attributes freed');
+ assert.equal(A.gs.filter(g=>g.attributes.position.array.length>0).length,12,'kept subtree untouched');}
+// lag-2 (Dec 1 2026): no requestIdleCallback (Safari / iOS) and every frame "late": the frame path must not starve (at most maxSkips
+// skipped frames in a row), and an eager driver slices after every frame.
+{const run=(eager)=>{let clock=0,frames=0;const raf=[],tmo=[];
+  const ctx={module:{exports:{}},require:id=>id==='three'?T:id==='../loadSwitches'?{loadSwitchOff:()=>false}:{},performance:{now:()=>clock},process:{env:{NODE_ENV:'production'}},console,Object,Error,URLSearchParams,WeakMap,WeakSet,Set,Map,Infinity,Math,Array,JSON,Number,String,Promise,
+   requestAnimationFrame:cb=>{raf.push(cb);return raf.length;},cancelAnimationFrame:()=>{},window:{setTimeout:cb=>{tmo.push(cb);return tmo.length;}},clearTimeout:()=>{}};
+  ctx.exports=ctx.module.exports;vm.runInNewContext(src,ctx);const R=ctx.module.exports;
+  let steps=0,done=false;function* job(){for(let i=0;i<10;i++){clock+=1;steps++;yield;}return 7;}
+  R.runIdleSlices(job(),v=>{done=v===7;},4,500,12,eager,8);
+  while(!done&&frames<200){frames++;const f=raf.splice(0);clock+=1;const t0=clock;for(const cb of f)cb(t0);clock+=20;/* the frame's own work: always late */const q=tmo.splice(0);for(const cb of q)cb();}
+  return {done,frames};};
+ const lazy=run(false),eager=run(true);
+ assert.ok(lazy.done&&lazy.frames<=40,'late frames do not starve the job: '+JSON.stringify(lazy));
+ assert.ok(eager.done&&eager.frames<=4,'eager: a slice after every frame: '+JSON.stringify(eager));}
 console.log('geometry-copies: ok');

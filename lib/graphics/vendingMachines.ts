@@ -462,7 +462,7 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
   // The close-up camera first: round products (balls, bottles) turn to face it, and drinks are painted from its viewpoint.
   const cam=new T.PerspectiveCamera(40,view.width/view.height,1,500),camPos=new T.Vector3(),camLook=new T.Vector3();faceView(e,cam,camPos,camLook,view.height);
   const got=faceFor(group,fw,fh,group.map(g=>slotViews(g.mesh.worldToLocal(camPos.clone()))));if(!got)return;const canvas=got.face.canvas;
-  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.name='vending-closeup';
+  const texture=new T.CanvasTexture(canvas);texture.userData.keepCanvas=true;/* mem_canvas opt-out: the cached face canvas is reused by the next close-up and late product pictures repaint one slot */texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.name='vending-closeup';
   const state={alive:true},refresh=()=>{if(state.alive)texture.needsUpdate=true;};got.face.listeners.add(refresh);
   const printed=new T.MeshBasicMaterial({map:texture,toneMapped:false,alphaTest:.5});printed.name='vending-closeup';
   const glassCanvas=document.createElement('canvas');glassCanvas.width=glassCanvas.height=64;{const g=glassCanvas.getContext('2d');if(g&&vendingComic())paintComicGlassTile(g);else if(g){g.fillStyle='rgba(225,250,255,.05)';g.fillRect(0,0,64,64);g.fillStyle='rgba(255,255,255,.14)';g.beginPath();g.moveTo(18,0);g.lineTo(26,0);g.lineTo(12,64);g.lineTo(4,64);g.fill();g.fillStyle='rgba(255,255,255,.08)';g.beginPath();g.moveTo(29,0);g.lineTo(31,0);g.lineTo(17,64);g.lineTo(15,64);g.fill();}}

@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// Play-lag fixes (Dec 1 2026, comic-look audit HITCHES-DEC1): lib/lagSwitches.ts parsing, lag_res hysteresis (MotionResolution),
+// lag_gc's pooled ball-target list (same list as the old build), and that each fix is wired behind its switch. Run: node tests/lag-switches.cjs
+'use strict';
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm'),ts=require('typescript');
+const ROOT=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
+const load=(p,req={})=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,URLSearchParams,Math,WeakMap,Map,Set,require:n=>req[n]??{}});return m.exports;};
+let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+
+ok('lagOn: res/free/players/gc default on (lag_<name>=0 off); compile/npc default OFF (lag_<name>=1 on); lag=0 all off',()=>{
+ const L=load('lib/lagSwitches.ts');
+ for(const n of ['res','free','players','gc']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
+ for(const n of ['compile','npc']){assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
+ assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npc']);
+});
+
+ok('lag_res: immediate drop / 1.5 s settle / 3 s from drop to rise; off = old behaviour; menus and caps immediate',()=>{
+ const Q=load('lib/graphics/quality.ts',{'./comicLook':{comicOn:()=>false,urlSearch:()=>''},'../playSession':{crashLevel:()=>0,resumedThisSession:()=>false,stepUpPinned:()=>false}});
+ assert.equal(Q.LAG_DROP_MS,0);assert.equal(Q.LAG_SETTLE_MS,1500);assert.equal(Q.LAG_GAP_MS,3000);
+ const old=new Q.MotionResolution(2,true,1.75);
+ assert.equal(old.update(0,true),1.75,'old: drops at once');assert.equal(old.update(600,false),0);assert.equal(old.update(1200,false),2,'old: sharp after 500 ms still');
+ // lag-3: the drop is immediate (a teleport hop / camera cut / first step), as off
+ const r=new Q.MotionResolution(2,true,1.75);r.useHysteresis(true);
+ assert.equal(r.update(0,true),1.75,'drops at once on the first moving frame');
+ // short walks (1 s) with 1 s pauses: stays at the moving ratio (no up / down per walk)
+ let t=33,switches=0;for(let k=0;k<10;k++){for(let i=0;i<30;i++,t+=33)if(r.update(t,true))switches++;for(let i=0;i<30;i++,t+=33)if(r.update(t,false))switches++;}
+ assert.equal(switches,0,'1 s walks with 1 s pauses: no switch');assert.equal(r.ratio,1.75);
+ // stop: sharp only after 1.5 s still and >= 3 s after the drop
+ r.update(t,true);t+=33;let up=-1;const stop=t;for(let i=0;i<200;i++,t+=33){if(r.update(t,false)===2&&up<0)up=t-stop;}
+ assert(up>=1500&&up<1600,'sharp after 1.5 s still: '+up);
+ // teleport hops between short walks (the konbini-approach leg): every hop is a moving frame -> moving ratio within one frame, never sharp
+ const h=new Q.MotionResolution(3,true,2.5);h.useHysteresis(true);t=0;let sharpFrames=0;
+ for(let k=0;k<8;k++){h.update(t,true);t+=33;for(let i=0;i<20;i++,t+=33){h.update(t,true);if(h.ratio===3)sharpFrames++;}for(let i=0;i<25;i++,t+=33){h.update(t,false);if(h.ratio===3)sharpFrames++;}}
+ assert.equal(sharpFrames,0,'teleport hops: never at the sharp ratio');
+ // heat: never sharper than the old rule on any frame of a random walk; each rise >= 3 s after the drop before it
+ const o2=new Q.MotionResolution(2,true,1.75),r2=new Q.MotionResolution(2,true,1.75);r2.useHysteresis(true);const at=[];t=0;let seed=7;
+ for(let i=0;i<4000;i++,t+=33){seed=(seed*16807)%2147483647;const moving=Math.floor(t/((seed%3+1)*600))%2===0;o2.update(t,moving);const v=r2.update(t,moving);if(v)at.push([t,v]);assert(r2.ratio<=o2.ratio,'sharper than off at '+t);}
+ for(let i=1;i<at.length;i++)if(at[i][1]===2)assert(at[i][0]-at[i-1][0]>=3000,'rise gap '+(at[i][0]-at[i-1][0]));
+ // a menu (sharpNow) is sharp at once; a heat cap applies at once
+ const r3=new Q.MotionResolution(2,true,1.75);r3.useHysteresis(true);t=0;for(let i=0;i<60;i++,t+=33)r3.update(t,true);
+ assert.equal(r3.ratio,1.75);assert.equal(r3.update(t,false,true),2,'sharpNow');r3.setLimit(1.5);assert.equal(r3.update(t+33,false,true),1.5,'cap');
+});
+
+ok('lag_gc: the pooled ball-target list equals the old per-frame build, reuses its array and objects',()=>{
+ const B=load('lib/town/ballTargetList.ts');
+ const v=(x,y,z)=>({x,y,z});
+ const npcs=[{id:'a',position:v(1,0,2)},{id:'b',position:v(3,1,4)}],volley=[{id:'v',position:v(9,0,9)}],coach=[{id:'c',position:v(5,0,5)}];
+ const rig=(vis,p)=>({root:{visible:vis,position:p}});
+ const fields=[{venue:{id:'f1'},root:{visible:true},rigs:new Map([['p1',rig(true,v(7,0,7))],['p2',rig(false,v(8,0,8))],['p3',rig(true,v(6,0,6))]])},{venue:{id:'f2'},root:{visible:false},rigs:new Map([['q',rig(true,v(1,1,1))]])}];
+ const src={npcs,volley,volleyVisible:false,coach,fields};
+ const list=B.createBallTargetList();
+ const norm=a=>JSON.parse(JSON.stringify(a));
+ const a1=list.build(src);assert.deepEqual(norm(a1),norm(B.buildBallTargetsFresh(src)));
+ src.volleyVisible=true;npcs[0].position.x=11;fields[0].rigs.get('p2').root.visible=true;
+ const a2=list.build(src);assert.equal(a2,a1,'same array');assert.deepEqual(norm(a2),norm(B.buildBallTargetsFresh(src)));
+ src.volleyVisible=false;fields[0].root.visible=false;const o=a2[0];
+ const a3=list.build(src);assert.equal(a3[0],o,'same objects');assert.deepEqual(norm(a3),norm(B.buildBallTargetsFresh(src)));assert.equal(a3.length,3);
+});
+
+ok('wiring: each fix sits behind its switch',()=>{
+ const town=read('components/Town.tsx'),field=read('lib/town/fieldRuntime.ts'),npc=read('lib/graphics/islandNpcs.ts');
+ assert.match=(s,re)=>assert(re.test(s),'missing '+re);
+ assert.match(town,/motionResolution\.useHysteresis\(lagOn\('res'\)\)/);
+ assert.match(town,/if\(lagOn\('compile'\)\)\{compileHold=true;/);assert.match(town,/if\(compileHold&&!disposed\)\{if\(!playCompile\)\{playCompile=createPlayCompile\(renderer,scene,camera,beacon,isPoolMaterialObject\)/);assert.match(town,/compileHold=false;setSceneReady\(true\);/);
+ assert.match(town,/if\(!lagOn\('free'\)\)\{geoBeacon\(freeGeometryCopies\(scene,held\(\)\)\);return;\}/);
+ assert.match(town,/lagGc=lagOn\('gc'\)/);assert.match(town,/lagGc\?ballTargetList\.build\(ballTargetSources\):buildBallTargetsFresh\(ballTargetSources\)/);
+ assert.match(field,/const lagPlayers=lagOn\('players'\)/);assert.match(npc,/const lagNpc=lagOn\('npc'\)/);
+});
+if(failed){console.log(failed+' failed');process.exit(1);}console.log('lag-switches: ok');

@@ -27,6 +27,7 @@ import {applyHighFive} from './highFivePose';
 import {HIGH_FIVES,highFiveSkill} from '../town/highFive';
 import type {SkillMotion} from './skillMoves';
 import {EMOTE,NPC_STEP_SPEED,emoteSeconds,npcStepDistance} from '../town/emoteReact';import {applyEmoteArms,applyEmoteMove,emoteBody} from './emotePose';
+import {lagOn} from '../lagSwitches';
 import {applyApplause,applyCelebrationArms,applyRideEmote} from './celebrations';import {npcIxAt,type NpcIx,type NpcScript} from '../town/npcEmoteSets';import {actorMotion,type ActorPose,type BallRigMotion} from '../town/emotePass';import {SEAT_TIMES,createSeatSM,openFront,seatFacing,standUp as seatStandUp,stepSeat} from '../town/npcStandUp';import {moveAnswerAt,moveAnswerFor,type MoveAnswer,type MoveAnswerOut} from '../town/moveEmotes';
 type Position={x:number;y:number;z:number};
 type Placement={isWalkable:(x:number,z:number)=>boolean;heightAt:(x:number,z:number)=>number};
@@ -57,6 +58,8 @@ function detachClassic(root:T.Object3D){const off:T.Object3D[]=[];const visit=(o
  * solve, so gait phase is unchanged). Riders and runners (travel), stunned townsfolk, truck witnesses and anyone within FAR_POSE
  * pose every frame; court freestylers keep the older 32 m rule (their ball follows the solved feet). */
 const FAR_POSE=20,POSE_HZ=10,MOVING_RANGE=35;
+/** lag_npc: on-screen townsfolk farther than this from the player step their routines every 2nd frame. */
+export const LAG_NPC_FAR_M=60;
 /** Emote answer (user, Oct 22 2026): a raised arm for Wave / High five, a hop for Cheer / Well played; nothing while idle or with reduced motion (the bubble stays). */
 const HF_SKILL={type:'highFive' as const,progress:0,side:-1 as -1|1},HF_MOTION={skill:HF_SKILL as SkillMotion};
 /** The townsperson's half of Pass it / Juggle with me (lib/town/emotePass.ts): the rig's own strike (wind-up, planted foot, swing through, ball released on the contact frame), the trap and the keep-up touches. Reused object: no allocation per frame. */
@@ -157,6 +160,10 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
  /** Fishing focus mode (lib/graphics/focusMode.ts): townsfolk farther than r from (x, z) hold still (no routine, no posing; still drawn). */
  let focusAt:{x:number;z:number;r:number;still?:boolean}|null=null,stillPasses=0;const heldByFocus=(e:{position:{x:number;z:number}})=>focusAt!==null&&Math.hypot(e.position.x-focusAt.x,e.position.z-focusAt.z)>focusAt.r;
  const fastRoutine:typeof entries=[],slowRoutine:typeof entries=[];let slowRoutineDt=0;
+ // lag_npc (lib/lagSwitches.ts, HITCHES-DEC1 item 8): on-screen townsfolk beyond LAG_NPC_FAR_M of the player (not near, stunned, talking,
+ // frozen or riding) step their routines every 2nd frame with the two frames' dt: at 60 m+ a phone shows a 1.4 m/s walker's 2-frame
+ // step (about 9 cm) as about one CSS pixel; their poses already run at 10 Hz beyond FAR_POSE.
+ const lagNpc=lagOn('npc'),farRoutine:typeof entries=[];let farRoutineDt=0,farParity=false;
  // fewerAmbient (visible heat option, OFF by default; lib/graphics/heatTier HEAT_OPTIONS): 40% of townsfolk are not drawn, routined or talkable on phones.
  const thinAmbient=heatOptions().fewerAmbient&&typeof window!=='undefined'&&window.matchMedia('(pointer: coarse)').matches;let thinnedSet:Set<object>|null=null;const thinnedAmbient=(entry:object)=>thinAmbient&&(thinnedSet??=new Set(entries.filter((e,i)=>(i%5===1||i%5===3)&&!e.definition.floor))).has(entry);
  // DRIP FC Stadium islanders (lib/town/stadiumNpcs.ts): only the first stadiumNpcBudget(phone, tier) by heatRank show, plus the first
@@ -188,11 +195,12 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   for(const [id,witness] of truckWitnesses){witness.remaining-=paused?0:dt;if(witness.remaining<=0)truckWitnesses.delete(id);else frozen.add(id);}
   // Heat pass 5: townsfolk off screen (frustum + margin) step their routines at 10 Hz (the stepper's own 0.1 s clamp); anyone near,
   // stunned, frozen or in a conversation, and everyone on screen, steps every frame. Posing is already skipped off screen.
-  fastRoutine.length=0;slowRoutine.length=0;
+  fastRoutine.length=0;slowRoutine.length=0;farRoutine.length=0;
   for(const entry of neighborhood){if(!camera||entry.near||entry.stunned||entry.routine.partner!==null||frozen.has(entry.id)){fastRoutine.push(entry);continue;}
    viewSphere.center.set(entry.position.x,entry.position.y+1.5,entry.position.z);viewSphere.radius=8+Math.max(0,entry.position.y)*1.4;
-   (viewFrustum.intersectsSphere(viewSphere)?fastRoutine:slowRoutine).push(entry);}
+   (viewFrustum.intersectsSphere(viewSphere)?(lagNpc&&entry.distance>LAG_NPC_FAR_M&&!entry.definition.travel?farRoutine:fastRoutine):slowRoutine).push(entry);}
   advanceNpcRoutines(fastRoutine,paused?0:dt,canTravel,frozen);
+  farRoutineDt+=paused?0:dt;farParity=!farParity;if(!farParity||!farRoutine.length){if(farRoutine.length)advanceNpcRoutines(farRoutine,farRoutineDt,canTravel,frozen);farRoutineDt=0;}// lag_npc
   freestyleClock+=paused?0:dt;poseClock+=paused?0:dt;slowRoutineDt+=paused?0:dt;if(slowRoutineDt>=.1||!slowRoutine.length){if(slowRoutine.length)advanceNpcRoutines(slowRoutine,slowRoutineDt,canTravel,frozen);stats.slowRoutine=slowRoutine.length;slowRoutineDt=0;}
   for(const id of truckWitnesses.keys())if(id!==hoveredId)frozen.delete(id);
   // Raised ground (?elev=1, lib/town/elevation.ts): a routine walks a straight line between two heights, and a meeting point or a

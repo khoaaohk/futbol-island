@@ -66,8 +66,11 @@ const load=(path,extra={})=>{const m={exports:{}};vm.runInNewContext(ts.transpil
   const skip=runtime.indexOf('e.root.visible=visible;'),skipLine=runtime.slice(skip,runtime.indexOf('\n',skip));
   // QA11: strip a trailing // comment first, so a skip that got commented out does not count.
   const skipCode=skipLine.replace(/\/\/.*$/,'');
+  // lag_players (Dec 1 2026): an awake offscreen field may pre-build ONE hidden rig per frame (never posed): allowed, nothing else
+  assert(!/prebuildRig/.test(skipCode)||/if\(!visible&&lagPlayers&&!teaching\)prebuildRig\(e\);/.test(skipCode),'only the lag_players pre-build runs before the skip');
+  assert(/r\.root\.visible=false;return;/.test(runtime),'pre-built rigs start hidden');
   assert(/if\(!visible\)continue;/.test(skipCode),'offscreen fields leave the loop before any rig is created or posed (the skip must be live code, not inside a // comment)');
-  assert(skip<runtime.indexOf('createPlayer(token.id')&&skip<runtime.indexOf('rig.update(px,pz'),'rig creation/posing comes after the visibility skip');
+  assert(skip<runtime.indexOf('rig=buildRig(e,token)')&&runtime.indexOf('createPlayer(token.id')<runtime.indexOf('function update(')/* lag_players: the build moved to buildRig */&&skip<runtime.indexOf('rig.update(px,pz'),'rig creation/posing comes after the visibility skip');
   assert.match(runtime,/const matchDt=e\.clock\.take\(dt(?:In)?,immediate,/,'distant hidden matches step on the throttled match clock');
   for(const menu of ['customizerOpen','storeOpen','settingsOpen','cardOfferOpen','conversationOpen'])assert(new RegExp(`settingsRef\\.current=[^;]*\\b${menu}\\b`).test(town),`${menu} pauses the island`);
   assert.match(town,/if\(now-idleSince>idleGrace\)\{[^}]*cancelAnimationFrame\(frame\);loopSleeping=true;return;\}/,'a paused island stops requesting frames');
