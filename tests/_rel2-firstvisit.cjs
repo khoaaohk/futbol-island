@@ -10,9 +10,12 @@ const NET={fast4g:{latency:60,downloadThroughput:9e6/8,uploadThroughput:1.5e6/8}
   const errs=[];p.on('pageerror',e=>errs.push(String(e.message).slice(0,120)));
   await p.goto(`${base}/play${query?'?'+query:''}`,{waitUntil:'domcontentloaded',timeout:300000});
   await p.waitForSelector('[data-title-start]',{timeout:300000});
-  await p.evaluate(()=>{window.__playT=performance.now();});await p.click('[data-title-start]');
-  for(const label of ['Get my code','I saved it']){try{await p.getByRole('button',{name:label}).first().click({timeout:8000});}catch{}}
-  for(let i=0;i<60&&!(await p.evaluate(()=>performance.getEntriesByName('fi:town:frame0-end').length));i++){try{const pb=p.getByRole('button',{name:/^Play/}).first();if(await pb.count())await pb.click({timeout:2000});}catch{}await p.waitForTimeout(2500);}
+  // hydration-safe flow: keep tapping whatever step is showing; Play time = the first Play tap (the water fill starts)
+  const tap=async(loc)=>{try{if(await loc.count()&&await loc.first().isVisible()){await loc.first().click({timeout:1500});return true;}}catch{}return false;};
+  for(let i=0;i<200;i++){if(await p.evaluate(()=>performance.getEntriesByName('fi:town:frame0-end').length))break;
+   await tap(p.locator('[data-title-start]'));await tap(p.getByRole('button',{name:'Get my code'}));await tap(p.getByRole('button',{name:'I saved it'}));
+   const pl=p.getByRole('button',{name:/^Play/});if(await pl.count()&&await pl.first().isVisible().catch(()=>false)){await p.evaluate(()=>{if(!window.__playT)window.__playT=performance.now();});await tap(pl);}
+   await p.waitForTimeout(1000);}
   await p.waitForTimeout(3000);
   const r=await p.evaluate(()=>{const f0=performance.getEntriesByName('fi:town:frame0-end')[0]?.startTime??NaN,t=window.__playT;
    const packs=performance.getEntriesByType('resource').filter(e=>/\/island\/.*\/packs\/p\d+-/.test(e.name));
