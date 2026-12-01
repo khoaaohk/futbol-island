@@ -28,12 +28,14 @@
  */
 export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas'|'freeup'|'slices'|'calm'|'links';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
-import {prebuiltPathPacks} from './prebuiltPath';
+import {prebuiltPathPacks} from './prebuiltPath';import {flFast} from './fastload';
+/** fastload-1 fl_fast (lib/fastload.ts): a desktop / laptop with the memory loads unpaced: these switches are off unless `mem_<name>=1`. */
+const FAST_OFF:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['gap','upload','canvas','freeup','slices','calm','links']);
 const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm']);
 /** On by default only on the pre-built path (see above). */
 const PB_DEFAULT:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['freeup','slices','calm','links']);
 /** true / false, or null = "the path decides" (PB_DEFAULT with no explicit `mem_<name>`; `?prebuilt=0` = off as before). */
-function read(name:MemSwitch,q:string):boolean|null{try{const p=new URLSearchParams(q);if(p.get('mem')==='0')return false;const v=p.get('mem_'+name);if(OPT_IN.has(name))return v==='1';if(PB_DEFAULT.has(name)){if(v==='1')return true;if(v==='0'||p.get('prebuilt')==='0')return false;return null;}return v!=='0';}catch{return !OPT_IN.has(name)&&!PB_DEFAULT.has(name);}}
+function read(name:MemSwitch,q:string):boolean|null{try{const p=new URLSearchParams(q);if(p.get('mem')==='0')return false;const v=p.get('mem_'+name);if(OPT_IN.has(name))return v==='1';if(FAST_OFF.has(name)&&v!=='1'&&(p.get('fl_fast')==='1'||p.get('fl_fast')!=='0'&&flFast()))return false;if(PB_DEFAULT.has(name)){if(v==='1')return true;if(v==='0'||p.get('prebuilt')==='0')return false;return null;}return v!=='0';}catch{return !OPT_IN.has(name)&&!PB_DEFAULT.has(name);}}
 const pathDefault=(v:boolean|null)=>v===null?prebuiltPathPacks():v;
 /** Tests: a query string and a path (default: the page's). */
 export function memOnAt(name:MemSwitch,q:string,packs:boolean):boolean{const v=read(name,q);return v===null?packs:v;}

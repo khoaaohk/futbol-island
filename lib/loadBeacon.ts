@@ -7,6 +7,7 @@
  * first START step of a page (the Play tap, the warm build, Town's mount, the return warm); steps before that in a page are ignored,
  * so the title can still read the previous page's record. Recording stops after the 30 s alive mark. Never throws.
  */
+import {noteMilestone} from './loadProgress';
 export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=1200,BEACON_HEAD=300,BEACON_NAME_MAX=32,BEACON_SHOW=24;
 /** Lines kept in the title's readout whatever the tail shows. */
 export const PINNED:readonly string[]=['pb:','settle:','gcnudge:','lean:','sharp:'];
@@ -26,6 +27,7 @@ export function startAlivePlus(){
 /** Records `step` (≤ 32 chars) at the start of a load stage. */
 export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUILD){
  try{
+  noteMilestone(String(step));// fl_fill: the Play water's progress follows these steps (lib/loadProgress.ts)
   if(done)return;const name=String(step).slice(0,String(step).startsWith('pb:')||String(step).startsWith('sharp:')?72:BEACON_NAME_MAX);// pb: lines carry a reason + a trimmed error
   if(!rec){if(!BEACON_STARTS.includes(name))return;rec={b:build,t0:now,n:0,steps:[]};}rec.n++;
   rec.steps.push([name,Math.max(0,Math.round(now-rec.t0))]);

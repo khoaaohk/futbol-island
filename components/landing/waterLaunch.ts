@@ -16,7 +16,7 @@
  * Heat: nothing runs before Play; while loading, one rAF loop moves the water (it ends when full) and one CSS wave loop runs
  * (removed with the button); the exit is one-shot WAAPI (transform/opacity); nothing is left running after the hand-off.
  */
-import {prebuiltWanted,prebuiltPath,prebuiltWaitCap,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';import {packProgress} from '@/lib/town/prebuiltSignals';
+import {prebuiltWanted,prebuiltPath,prebuiltWaitCap,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';import {packProgress} from '@/lib/town/prebuiltSignals';import {startLoadProgress,loadLevel,loadProgressState} from '@/lib/loadProgress';import {flOn} from '@/lib/fastload';
 import {loadGame} from '../root/gameLoader';
 import {islandWarmSettled} from '../root/islandPreload';
 export const TAN='#dfc587';
@@ -32,7 +32,8 @@ export function nextLevel(level:number,ms:number,dt:number,ready:boolean,minMs=1
  // PACK_TIME_CAP, the bytes the rest up to .9, so a 30 s pack download keeps the water moving; never goes down.
  const wait=pack===null?waitingLevel(ms):Math.max(waitingLevel(ms,PACK_TIME_CAP),PACK_TIME_CAP+(.9-PACK_TIME_CAP)*pack);
  const target=ready&&ms>=minMs?1:Math.min(ready?1:.9,wait);
- const next=Math.min(1,level+(target-level)*Math.min(1,dt*5));
+ // prebuilt-5 (Dec 1 2026): once the island is ready the last ~10 % fills in ~0.25 s (it eased in ~0.9 s: a wait in front of the game)
+ const next=Math.min(1,level+(target-level)*Math.min(1,dt*(target===1?18:5)));
  return pack===null?next:Math.max(level,next);
 }
 export const PACK_TIME_CAP=.6;
@@ -49,20 +50,40 @@ export function waitForGame(timeoutMs=20000):Promise<void>{
  return Promise.race([loadGame().then(()=>islandWarmSettled()),new Promise<void>(r=>setTimeout(()=>{capped=true;r();},timeoutMs))]).then(()=>{if(capped&&pb)prebuiltWaitCap();});
 }
 
+/** fastload-1 (fl_title): the island was already built behind the title (ready within QUICK_READY_MS of the tap): the water still rises
+ *  and fills, in QUICK_MIN_MS instead of 1100 ms (nothing is left to wait for). `&fl_title=0` = 1100 ms as before. */
+export const QUICK_READY_MS=200,QUICK_MIN_MS=550;
 /** Rise the water in `fill` (translateY from 100 % to 0) until the game is ready. Resolves when full. */
 export function runWaterFill(fill:HTMLElement,{reduced=false,onLevel}:{reduced?:boolean;onLevel?:(l:number)=>void}={}):Promise<void>{
- let ready=false;void waitForGame().then(()=>{ready=true;});
+ let ready=false,quick=false;const t0=performance.now();void waitForGame().then(()=>{ready=true;quick=performance.now()-t0<QUICK_READY_MS&&flOn('title');});
  let pbFill=false;try{pbFill=prebuiltWanted();}catch{pbFill=false;}
  return new Promise(resolve=>{
   let level=0,start=0,last=0,shown=-1;
   const paint=()=>{fill.style.transform=`translateY(${((1-level)*100).toFixed(2)}%)`;const pct=Math.round(level*10)*10;if(pct!==shown){shown=pct;onLevel?.(pct);}};
   const frame=(t:number)=>{if(!start)start=last=t;const dt=Math.min(.05,(t-last)/1000);last=t;
    const pk=pbFill&&prebuiltPath()!=='device'?packProgress()??0:null;// release-2: null on the default (dark) path = the live fill
-   level=reduced&&ready?1:nextLevel(level,t-start,dt,ready,1100,pk);paint();
+   level=reduced&&ready?1:nextLevel(level,t-start,dt,ready,quick?QUICK_MIN_MS:1100,pk);paint();
    if(level>=.999){level=1;paint();resolve();return;}
    requestAnimationFrame(frame);};
   requestAnimationFrame(frame);
  });
+}
+
+/** fastload-1 fl_fill (Dec 1 2026, owner: the water should follow the real load, not fill up and then wait): the level is the load's
+ *  progress (lib/loadProgress.ts: real milestones weighted by this device's stage times) from the tap to the island's first frame.
+ *  The game mounts behind the title cover as soon as its code is in and the warm island has settled (`onHandoff`, the same moment the
+ *  old fill reached the top), and the water keeps rising behind nothing until frame 0, when it tops up in ~0.2 s while the cover
+ *  fades into the island. Resolves when full (or when the pill goes away). Reduced motion: the same level, no easing. */
+export function runProgressFill(fill:HTMLElement,{onLevel,onHandoff}:{reduced?:boolean;onLevel?:(l:number)=>void;onHandoff:()=>void}):Promise<void>{
+ const path=prebuiltPath()==='packs'?'pb':prebuiltPath()==='device'?'dev':prebuiltWanted()?'pb':'dev';
+ startLoadProgress(path);
+ void waitForGame().then(onHandoff);
+ return new Promise(resolve=>{let shown=-1,lastPaint=-1;
+  const paint=(level:number)=>{if(Math.abs(level-lastPaint)>=.001||level>=1){lastPaint=level;fill.style.transform=`translateY(${((1-level)*100).toFixed(2)}%)`;}
+   const pct=Math.min(100,Math.floor(level*100));if(pct!==shown){shown=pct;onLevel?.(pct);}};
+  const frame=()=>{if(!fill.isConnected){resolve();return;}const level=loadLevel();paint(level);fill.dataset.level=level.toFixed(4);
+   if(level>=1&&loadProgressState()?.done){resolve();return;}requestAnimationFrame(frame);};
+  requestAnimationFrame(frame);});
 }
 
 /** The loader's castAway: a hop, then a quick shrink; fully opaque until the last moment, so nothing ghosts over the background. */

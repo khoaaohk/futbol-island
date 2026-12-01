@@ -139,5 +139,5 @@ assert.match(cid,/STABILITY_DEVICES=\['iphone','ipad','phone','tablet','desktop'
 assert.match(read('lib/analytics/daily.ts'),/addLabels\('ks:',STABILITY_COUNT_ROWS\)/,'labels');
 assert.doesNotMatch(read('lib/analytics/stabilityEvents.ts'),/userAgent\)?\s*\)?\s*\+|sessionStorage|localStorage/,'no identifiers in the counter');
 const pre=read('components/root/islandPreload.ts');
-assert.match(pre,/if\(intent==='returning'&&crashMarked\(\)\)return;/,'no warm behind the title on a crash-marked device');assert.match(pre,/markLoadStart\(\)/,'the warm marks the load');assert.match(pre,/warm=null;clearLoading\(\)/);
+assert.match(pre,/if\(\(intent==='returning'\|\|intent==='title'\)&&crashMarked\(\)\)return;/,'no warm behind the title on a crash-marked device');assert.match(pre,/markLoadStart\(\)/,'the warm marks the load');assert.match(pre,/warm=null;clearLoading\(\)/);
 console.log('play-resume: ok');

@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress} from './prebuiltSignals';
-import {beacon} from '../loadBeacon';
+import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -74,12 +74,12 @@ function openPackStream(m:IslandManifest,order?:string[],whole?:IslandManifest):
  streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
  const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
  const ahead=packsAhead();
- return streamPacks(m,{...(order?{order}:{}),pruneWith:whole??m,signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:2,backoffMs:500,stallMs:10000,/* flipfix: 2 quick retries per pack (0.5 s, 1 s), a stalled body retried after 10 s; the stream's own watchdogs bound the rest */onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;notePackProgress(progress);for(const f of progressFns)try{f(progress);}catch{}}});
+ return streamPacks(m,{...(order?{order}:{}),pruneWith:whole??m,signal:ac.signal,maxAlive:ahead,concurrency:ahead>=FAST_PACKS_AHEAD?6:ahead>3?3:2,timeoutMs:180000,retries:2,backoffMs:500,stallMs:10000,/* flipfix: 2 quick retries per pack (0.5 s, 1 s), a stalled body retried after 10 s; the stream's own watchdogs bound the rest */onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;notePackProgress(progress);for(const f of progressFns)try{f(progress);}catch{}}});
 }
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
  *  (the extra decodes run during the builders on the same thread) and held ~12 MB more. */
-function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return 3;}
+function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:3;}
 /** prebuilt-2 (Nov 30): a failed or stalled stream is opened again for the packs not yet in, up to STREAM_ATTEMPTS in all; only then
  *  does the island fall back to the device build (never both: the old iterator is closed before the new one opens). */
 export const STREAM_ATTEMPTS=3;
@@ -215,7 +215,7 @@ function upload(meshes:T.Mesh[]):boolean{
  try{r.shadowMap.enabled=false;r.autoClear=false;r.setRenderTarget(up.target);r.render(up.holder,up.cam);}
  finally{(up.holder as unknown as {children:T.Object3D[]}).children=[];r.setRenderTarget(prev);r.shadowMap.enabled=sh;r.autoClear=ac;meshes.forEach((m,i)=>{m.visible=saved[i].v;m.frustumCulled=saved[i].f;m.onBeforeRender=saved[i].b;});}
  return true;}
-const tick=()=>new Promise<void>(res=>setTimeout(res,0));
+const tick=yieldTask;// prebuilt-5: a MessageChannel task (islandPacks.ts yieldTask), not a clamped setTimeout(0)
 /** flipfix (Dec 1 2026, verify V1: the plaza machine's close-up lost its red base trim in pre-built mode). The vending close-up's occluder
  *  pass (lib/graphics/vendingMachines.ts clearView) reads the triangles of the chunks near a machine to lift its camera over a merged
  *  bench / kerb; on the device build its onBeforeFree reader keeps those triangles before the chunk arrays are freed, but the streamed

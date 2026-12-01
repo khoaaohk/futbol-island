@@ -31,7 +31,7 @@ ok('memPhone: coarse pointer or DPR over 2 (quality.ts dynamicResolutionEnabled)
  finally{globalThis.window=g;}
  assert.match(r('lib/graphics/quality.ts'),/export function dynamicResolutionEnabled\(devicePixelRatio: number, coarsePointer: boolean\) \{ return coarsePointer \|\| devicePixelRatio > 2; \}/,'same rule as quality.ts');});
 ok('wiring: mem_warm (title build skipped on phones only for create / returning)',()=>{
- assert.match(r('components/root/islandPreload.ts'),/if\(\(intent==='create'\|\|intent==='returning'\)&&memOn\('warm'\)&&memPhone\(\)\)\{bootMark\(`warm:phone-skip-\$\{intent\}`\);return;\}/);});
+ assert.match(r('components/root/islandPreload.ts'),/if\(\(intent==='create'\|\|intent==='returning'\|\|intent==='title'\)&&memOn\('warm'\)&&memPhone\(\)\)\{bootMark\(`warm:phone-skip-\$\{intent\}`\);return;\}/);});
 ok('wiring: mem_scratch (Summit pieces released after the build; rail wire lists after the catenary)',()=>{
  const s=r('lib/town/summitIsleWorld.ts');
  assert.match(s,/if\(!memOn\('scratch'\)\)return buildSummitIsleNow\(t\);/);

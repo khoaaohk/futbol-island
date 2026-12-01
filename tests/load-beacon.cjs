@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript');
 const load=f=>{const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- new Function('exports','module','require',code)(m.exports,m,req);return m.exports;};
+ new Function('exports','module','require',code)(m.exports,m,x=>x==='./loadProgress'?load('lib/loadProgress.ts'):req(x));return m.exports;};/* fl_fill: loadBeacon feeds lib/loadProgress.ts */
 const B=load('lib/loadBeacon.ts');let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
 const mem=()=>{const d=new Map();return {d,getItem:k=>d.has(k)?d.get(k):null,setItem:(k,v)=>d.set(k,String(v))};};
 

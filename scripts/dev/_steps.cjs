@@ -32,12 +32,12 @@ function load(name){
  if(process.env.PROBE&&search.includes('prebuilt'))context.__pbProbe=+process.env.PROBE;
  const fetchCalls=[];context.fetch=async url=>{fetchCalls.push(url);const file=path.join(base,'public',url.split('?')[0]);if(!fs.existsSync(file))return {ok:false,status:404};const b=fs.readFileSync(file);
   return {ok:true,status:200,json:async()=>JSON.parse(b.toString()),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
- const mem=[];const lb=load('lib/loadBeacon.ts'),steps=[],orig=lb.beacon;lb.beacon=(s,...r)=>{steps.push(s);(steps.t||(steps.t=[])).push(performance.now());(steps.h||(steps.h=[])).push(Number(process.hrtime.bigint()/1000n));if(process.env.MEM&&global.gc&&/^w:|pb:done/.test(s)){global.gc();const m=process.memoryUsage();mem.push(s.padEnd(16)+' heap '+(m.heapUsed/1048576).toFixed(0)+' ab '+(m.arrayBuffers/1048576).toFixed(0));}return orig(s,...r);};
+ const mem=[];if(global.__beforeWorld)global.__beforeWorld(load,context);const lb=load('lib/loadBeacon.ts'),steps=[],orig=lb.beacon;lb.beacon=(s,...r)=>{steps.push(s);(steps.t||(steps.t=[])).push(performance.now());(steps.h||(steps.h=[])).push(Number(process.hrtime.bigint()/1000n));if(process.env.MEM&&global.gc&&/^w:|pb:done/.test(s)){global.gc();const m=process.memoryUsage();mem.push(s.padEnd(16)+' heap '+(m.heapUsed/1048576).toFixed(0)+' ab '+(m.arrayBuffers/1048576).toFixed(0));}return orig(s,...r);};
  // image mode: correctly rounded Math while the town MODULES load (module-level constants), as components/root/gameLoader.ts does
  const crLoad=search.includes('prebuilt=1')&&!search.includes('pbmath=0')?crm.install(Math):null;let worldMod;try{worldMod=load('lib/town/world.ts');}finally{crLoad&&crLoad();}
  const scene=new T.Scene(),t0=Date.now(),gen=worldMod.buildTownSteps(scene);let waits=0;
  let W;for(;;){const r=gen.next();if(r.done){W=r.value;break;}if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setImmediate(res));waits++;if(process.env.YIELDS){const st=[...steps].reverse().find(x=>x.startsWith('w:'))||'?';(globalThis.__y??={})[search]??={};globalThis.__y[search][st]=(globalThis.__y[search][st]||0)+1;}}
- if(process.env.YIELDS)console.log(search,JSON.stringify(globalThis.__y[search]));
+ if(process.env.YIELDS)console.log(search,JSON.stringify(globalThis.__y[search]));if(global.__afterWorld)global.__afterWorld(W,scene,search);
  const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
  const data={};for(const k of DATA)data[k]=JSON.stringify(W[k]);
  // final scene: every object that is not an island chunk (path, type, name, transform, geometry counts) + the prop specs by value

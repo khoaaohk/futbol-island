@@ -128,9 +128,11 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
       } else quad(vs[0], vs[1], vs[2], vs[3]);
       groups.push([start, idx.length - start]);
     }
+    // prebuilt-5 (Dec 1 2026): the corner keys parsed once (they were split and parsed ~1700 times a box); same order, same answer
+    const parsed = [...corner].map(([k, v]) => [...k.split(':').map(Number), v]);
     const key = (axis: number, sa: number, o1: number, s1: number, o2: number, s2: number) => {
       // find the vertex on face (axis, sa) whose other two axes have signs s1 (axis o1), s2 (axis o2)
-      for (const [k, v] of corner) { const [A, S, U, SU, V, SV] = k.split(':').map(Number); if (A !== axis || S !== sa) continue;
+      for (let i = 0; i < parsed.length; i++) { const [A, S, U, SU, V, SV, v] = parsed[i]; if (A !== axis || S !== sa) continue;
         const su = U === o1 ? s1 : s2, sv = V === o2 ? s2 : s1; if (SU === su && SV === sv) return v; }
       throw new Error('softBox corner');
     };
