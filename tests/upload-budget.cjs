@@ -5,7 +5,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three');
 const load=f=>{const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- new Function('exports','module','require',code)(m.exports,m,req);return m.exports;};
+ new Function('exports','module','require',code)(m.exports,m,s=>s==='../loadBeacon'?{beacon(){}}:s==='./loadDiag'?{loadDiag:()=>null,DIAG_OBJECT_CAP:40}:req(s));return m.exports;};
 const U=load('lib/graphics/uploadBudget.ts');let n=0;const ok=(name,fn)=>{const r=fn();n++;console.log('ok   '+name);return r;};
 const MB=1048576;
 ok('plan: every item once, nearest first, slices within the budget (a bigger item alone)',()=>{
@@ -72,7 +72,7 @@ ok('a second gate skips what the first uploaded (the warm build, then Town)',()=
  assert.deepEqual(drawn,[extra]);});
 ok('wiring: the warm build uploads in its own slices after its compile, behind memOn(upload), and stops when Town takes it',()=>{
  const s=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8');
- assert.match(s,/if\(memOn\('upload'\)\)\{const gate=createUploadGate\(renderer,renderer\.render,scene!,null,\{x:103,z:-20\},\{textures:false,view:null\}\);/);
+ assert.match(s,/if\(memOn\('upload'\)\)\{const sc=scene!;const gate=createUploadGate\(renderer,renderer\.render,sc,null,\{x:103,z:-20\},\{textures:false,view:null\},undefined,freeup\?m=>freeChunksAfterUpload\(sc,m,true\):undefined\);/);
  assert.match(s,/while\(gate\.pending\(\)\)\{gate\.step\(\);slices\+\+;yield;if\(\(phase as Phase\)!=='compiling'\)\{gate\.dispose\(\);return false;\}\}/);
  assert.ok(s.indexOf('dropStandIns();\n  // mem_upload')>s.indexOf('compiling=job;yield job;'),'after the compile');
  assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/const INITIAL_SPAWN=\{x:103,z:-20\};/,'same spawn as Town');});
@@ -80,7 +80,7 @@ ok('wiring: Town captures the base render first, builds the gate behind memOn(up
  const s=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');
  const made=s.indexOf("renderer=warm?.renderer??new T.WebGLRenderer("),cap=s.indexOf('const baseRender=renderer.render;');assert.ok(made>0&&cap>made,'captured right after creation');
  for(const w of ['createComicLook','createViewGate(renderer'])if(s.indexOf(w)>0)assert.ok(s.indexOf(w)>cap,w+' wraps after the capture');
- assert.match(s,/if\(memOn\('upload'\)\)\{try\{uploadGate=createUploadGate\(renderer,baseRender,scene,null,sceneSpawn,\{textures:true,view:camera\}\);/);
- assert.match(s,/function animate\(now:number\)\{\n      if\(firstFrame&&uploadGate\?\.pending\(\)&&!disposed\)\{frame=requestAnimationFrame\(animate\);if\(!document\.hidden&&!glGone\)uploadGate\.step\(\);last=now;accumulator=0;return;\}/);
+ assert.match(s,/if\(memOn\('upload'\)\)\{try\{[^\n]*?uploadGate=createUploadGate\(renderer,baseRender,scene,null,sceneSpawn,\{textures:gateMode!=='geo'&&gateMode!=='notex',view:camera,realMaterials:gateMode==='notex'\},undefined,freeup\?m=>freeChunksAfterUpload\(scene,m\):undefined\);/);
+ assert.match(s,/function animate\(now:number\)\{\n(?:      if\(firstFrame&&groundGate&&!disposed\)[^\n]*\n)?      if\(firstFrame&&uploadGate\?\.pending\(\)&&!disposed\)\{frame=requestAnimationFrame\(animate\);if\(!document\.hidden&&!glGone\)uploadGate\.step\(\);last=now;accumulator=0;return;\}/);
  const M=load('lib/memSwitches.ts');assert.equal(M.memOn('upload','?x=1'),true);assert.equal(M.memOn('upload','?mem_upload=0'),false);assert.equal(M.memOn('upload','?mem=0'),false);assert.equal(M.memOn('gap','?mem_upload=0'),true);});
 setTimeout(()=>console.log(`\n${n} upload-budget checks passed`),20);

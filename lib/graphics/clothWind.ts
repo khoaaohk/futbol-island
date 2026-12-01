@@ -240,3 +240,7 @@ export function patchClothWind<M extends T.Material>(m:M):M{
    .replace(HOOK,`if(uv.x>=1048576.&&uv.y>=256.&&uv.y<384.)mvPosition.xyz+=clothWind((modelMatrix*mvPosition).xyz,uv);\n${HOOK}`);};
  m.customProgramCacheKey=()=>previousKey()+'|cloth-wind-v6';return m;
 }
+/** Prebuilt island (lib/town/prebuiltData.ts, Nov 30 2026): the flag-id counter and the seed registry as data, so a device that takes
+ *  the baked chunks (and skips the batch pass that hands out ids / seeds in call order) ends in the same state as the full build. */
+export function clothWindState():{nextId:number;seeds:[string,number[]][]}{return {nextId,seeds:[...seedCells].map(([k,l])=>[k,l.flatMap(e=>[e.x,e.z,e.s])])};}
+export function setClothWindState(s:{nextId:number;seeds:[string,number[]][]}){nextId=s.nextId;seedCells.clear();for(const [k,f] of s.seeds){const l:{x:number;z:number;s:number}[]=[];for(let i=0;i<f.length;i+=3)l.push({x:f[i],z:f[i+1],s:f[i+2]});seedCells.set(k,l);}}

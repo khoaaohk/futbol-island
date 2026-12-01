@@ -56,7 +56,7 @@ const HOOK=()=>{
  const vis=async sel=>{const l=page.locator(sel).first();return (await l.count())&&await l.isVisible().catch(()=>false)?l:null;};
  try{
   await page.goto(`${BASE}/play${Q?'?'+Q:''}`,{timeout:300000,waitUntil:'load'});
-  await page.waitForTimeout(8000);
+  await page.waitForTimeout(+(E.TAPWAIT||8000));
   if(WHO==='fresh'){const s=await vis('[data-title-start]');if(s)await s.tap();
    for(let i=0;i<40;i++){await page.waitForTimeout(500);const b=await vis('button:has-text("Get my code")')||await vis('button:has-text("I saved it")');if(b){await b.tap().catch(()=>{});continue;}
     if(await vis('[data-title-card] [data-landing-play]'))break;}}
@@ -67,22 +67,36 @@ const HOOK=()=>{
   while(performance.now()-t1<240000&&!crashed){if(!tI){if(await page.locator('[data-job-wallet]').count())tI=Math.round(performance.now()-T0);else{const p2=await vis('[data-title-card] [data-landing-play]');if(p2&&(performance.now()-T0)>3000)await p2.tap().catch(()=>{});}}
    if(tI&&performance.now()-T0>tI+AFTER)break;await page.waitForTimeout(250);}
   osOn=false;await osLoop;
+  // mem_calm (Nov 30): SHOT=<prefix> saves the spawn view at the end and a town view 4 s after a teleport; geofree trap stats.
+  const geo=await page.evaluate(()=>{const g=window.__fi2&&window.__fi2.geoFree;return g?{reads:g.reads,readers:(g.readers||[]).slice(0,6).map(r=>r.where.slice(0,160)),freedMB:Math.round(g.freedBytes/1048576),uploads:g.uploads}:null;}).catch(()=>null);
+  // BREAK=1: what the geometry CPU copies still alive are (MB by reason), from the scene above the player.
+  const brk=E.BREAK?await page.evaluate(()=>{const f=window.__fi2;if(!f||!f.player)return null;let root=f.player.root;while(root.parent)root=root.parent;
+   const out={},seen=new Set(),add=(k,b)=>{out[k]=(out[k]||0)+b;};const hid=o=>{for(let x=o;x;x=x.parent)if(!x.visible)return true;return false;};
+   const keepAnc=o=>{for(let x=o;x;x=x.parent)if(x.userData&&x.userData.keepCpu)return true;return false;};
+   root.traverse(o=>{const g=o.geometry;if(!g||!g.isBufferGeometry)return;const items=[...Object.entries(g.attributes),['index',g.index]];
+    for(const [k,a] of items){if(!a||seen.has(a))continue;seen.add(a);const arr=a.isInterleavedBufferAttribute?a.data.array:a.array;if(!arr||!arr.byteLength||seen.has(arr))continue;seen.add(arr);const b=arr.byteLength;
+     const why=o.isSkinnedMesh?'skinned':keepAnc(o)||g.userData.keepCpu?'keepCpu':a.isInstancedBufferAttribute?'instanced':a.isInterleavedBufferAttribute?'interleaved':a.usage!==35044?'dynamic':a.version!==0?'changed':b<4096?'small':Object.keys(g.morphAttributes).length?'morph':hid(o)?'hidden(not uploaded?)':Object.prototype.hasOwnProperty.call(a,'onUploadCallback')?'ownUploadCb':'eligible-visible';
+     add(why,b);if(why.startsWith('hidden')||why==='eligible-visible'){let top=o;for(let x=o;x&&x.parent;x=x.parent){if(!x.visible)top=x;}const nm=(why[0]==='h'?'H ':'V ')+(top.name||top.type).slice(0,40);out['@'+nm]=(out['@'+nm]||0)+b;}}});
+   for(const k in out)out[k]=Math.round(out[k]/1048576*10)/10;for(const k in out)if(k[0]==='@'&&out[k]<1.5)delete out[k];return out;}).catch(e=>String(e)):null;
+  if(brk)console.error('BREAK '+JSON.stringify(brk));
+  if(E.SHOT){await page.screenshot({path:E.SHOT+'-spawn.png'});await page.evaluate(()=>window.__fi2&&window.__fi2.teleport&&window.__fi2.teleport(150,205,0)).catch(()=>{});await page.waitForTimeout(4000);await page.screenshot({path:E.SHOT+'-town.png'});}
   const r=await page.evaluate(()=>{const W=window.__mu,t=W.tap,f=W.buckets.filter(b=>b.t>=t);const m=performance.getEntriesByType('mark').find(x=>x.name==='fi:town:frame0-end'&&x.startTime>=t);
    const fr=f.filter(b=>b.k==='f'),i0=m?fr.findIndex(b=>b.t>=m.startTime-400):0;// the first frame's bucket starts before its end mark
    const all=f.map(b=>({k:b.k,t:Math.round(b.t-t),buf:b.buf,tex:b.tex,links:b.links,by:b.by}));
-   return {frame0:m?Math.round(m.startTime-t):null,all,i0,long:W.long.filter(([s])=>s>=t).map(([s,d])=>[Math.round(s-t),d])};}).catch(e=>({err:String(e)}));
+   let bk=null;try{bk=JSON.parse(localStorage.getItem('fi2-load-beacon-v1'));}catch{}
+   return {beacon:bk&&bk.steps.map(([n,ms])=>(ms/1000).toFixed(2)+' '+n),frame0:m?Math.round(m.startTime-t):null,all,i0,long:W.long.filter(([s])=>s>=t).map(([s,d])=>[Math.round(s-t),d])};}).catch(e=>({err:String(e)}));
   if(r.err)throw new Error(r.err);
   const tot=b=>b.buf+b.tex,top=[...r.all].sort((a,b)=>tot(b)-tot(a));
   const frames=r.all.filter(b=>b.k==='f');const first=frames.slice(Math.max(0,frames.findIndex(b=>r.frame0!==null&&b.t>=r.frame0-400)),undefined).slice(0,120);
   const og=os.filter(o=>o.t>=0),pk=k=>Math.max(...og.map(o=>o[k])),title=os.filter(o=>o.t<0).slice(-5);
-  const sum={label:LABEL,Q,WHO,crashed,frame0:r.frame0,interactive:tI,
+  const sum={beacon:(r.beacon||[]).filter(s=>/gate:begin|ground|shore|free:|warm:backdrop|warm:upload|town:upload|frame0|game:inter|alive|f\d+ up|geofree|backdrop|^\S+ [se]:|calm:|pb:|img:|w:canopies|w:chunk-merge|warm:built/.test(s)).slice(-150),label:LABEL,Q,WHO,crashed,frame0:r.frame0,interactive:tI,
    maxBucketMB:MB(tot(top[0]||{buf:0,tex:0})),maxBucketAt:top[0]&&top[0].t,maxBucketKind:top[0]&&top[0].k,
    top5:top.slice(0,5).map(b=>`${b.k}@${b.t} buf ${MB(b.buf)} tex ${MB(b.tex)} links ${b.links} | `+Object.entries(b.by).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([k,v])=>`${k} ${MB(v)}`).join(', ')),
    totalAfterTapMB:MB(r.all.reduce((a,b)=>a+tot(b),0)),framesOver16MB:frames.filter(b=>tot(b)>16*1048576).length,
    first120:first.map(b=>`${b.t}:${MB(tot(b))}${b.links?'/p'+b.links:''}`).join(' '),
    linksMaxBucket:Math.max(0,...r.all.map(b=>b.links)),linksTotal:r.all.reduce((a,b)=>a+b.links,0),
    longest:r.long.sort((a,b)=>b[1]-a[1]).slice(0,4).map(([s,d])=>`${d}ms@${s}`).join(' '),
-   peak:{rend:pk('rend'),gpu:pk('gpu'),sum:Math.round(Math.max(...og.map(o=>o.rend+o.gpu)))},title:{rend:title.length?title[title.length-1].rend:0,gpu:title.length?title[title.length-1].gpu:0},errors:errors.slice(0,3)};
+   peak:{rend:pk('rend'),gpu:pk('gpu'),sum:Math.round(Math.max(...og.map(o=>o.rend+o.gpu)))},geo,title:{rend:title.length?title[title.length-1].rend:0,gpu:title.length?title[title.length-1].gpu:0},errors:errors.slice(0,3)};
   require('fs').writeFileSync(`/tmp/memupload-${LABEL}.json`,JSON.stringify({sum,all:r.all,os},null,0));
   console.log(JSON.stringify(sum,null,1));
  }finally{osOn=false;await Promise.race([browser.close(),new Promise(r=>setTimeout(r,8000))]);}

@@ -1,0 +1,212 @@
+import * as T from 'three';
+import {comicOn,urlSearch} from '../graphics/comicLook';
+import {beacon} from '../loadBeacon';
+import {islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {chunkToGeometry} from './islandPacksThree';
+import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
+import type {WorldDataV1} from './prebuiltData';
+import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
+import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop,createLazyBackdrop,primeBackdropColors,type BackdropSourceInfo,type FishingBackdrop} from '../graphics/fishingBackdrop';
+import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr} from '../graphics/geometryCopies';
+
+/**
+ * Pre-built island, STREAMED (Nov 30 2026, integration lane 2; `?prebuilt=1`, comic only, default off; PREBUILT-ISLAND-PLAN.md §4, §5).
+ *
+ *  1. w:begin  `startPrebuiltManifest()`: current.json → packs/manifest.json + world-index.json → chunks-meta + gameplay (gzip, small),
+ *     then `streamPacks(m, {maxAlive: 3})` is opened: at most 3 decoded packs (~3 MB each) wait while the builders run.
+ *  2. world.ts runs the builders in IMAGE MODE (merged pieces' arrays freed at each step boundary; the geometry-only steps skipped).
+ *  3. chunk-merge: `prebuiltSlots(scene, materialByKey)` makes every chunk mesh from its metadata (material by stable key, bounds,
+ *     flags, hooks) with an empty geometry, so world.ts's region sets / bore trim / neon see them; `startPrebuiltStream()` then fills
+ *     them pack by pack: chunkToGeometry (views on the pack) → applyChunkMeta → static shadow proxies + fishing backdrop take the chunk
+ *     → GPU upload (the warm renderer, `setPrebuiltRenderer`) → CPU arrays freed → `release(pack)`. The build waits for the last pack
+ *     ("island ready"), so Town only ever takes a complete island.
+ *  Any failure (PrebuiltUnavailable, a key / count / consumer error) throws `PrebuiltFallback`: islandWarm.ts disposes the warm scene
+ *  and builds the island on the device as before (`pb:fallback <reason>`); prebuilt stays off for the rest of the page.
+ */
+export class PrebuiltFallback extends Error{readonly reason:string;constructor(reason:string){super('prebuilt fallback: '+reason);this.name='PrebuiltFallback';this.reason=reason;}}
+type Phase='off'|'idle'|'loading'|'ready'|'failed';
+let phase:Phase|null=null,why='';
+let manifest:IslandManifest|null=null,meta:ChunkMetaV1[]=[],data:WorldDataV1|null=null,stream:PackStream|null=null,iter:AsyncIterator<Pack>|null=null,first:Promise<IteratorResult<Pack>>|null=null;
+let renderer:T.WebGLRenderer|null=null;
+const progressFns=new Set<(f:number)=>void>();let progress=0;
+
+/** `?prebuilt=1` on the comic look (the only baked look). Read once per page; a fallback turns it off for good. */
+export function prebuiltOn():boolean{
+ if(phase===null){let on=false;try{on=new URLSearchParams(urlSearch()).get('prebuilt')==='1'&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';}
+ return phase!=='off'&&phase!=='failed';
+}
+export const prebuiltState=()=>phase;
+export const prebuiltWhy=()=>why;
+/** The island warm-up's renderer: each streamed chunk is uploaded on it, then its CPU arrays go. Null (Node, no WebGL): kept. */
+export function setPrebuiltRenderer(r:T.WebGLRenderer|null){renderer=r;}
+/** Loading fill: fraction of the packs' bytes fetched (0..1). */
+export function onPrebuiltProgress(fn:(f:number)=>void):()=>void{progressFns.add(fn);fn(progress);return()=>progressFns.delete(fn);}
+export const prebuiltProgress=()=>progress;
+
+function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;let msg='';try{msg=e instanceof Error?(e.message||e.name):e?String(e):'';}catch{}beacon(('pb:fallback '+reason+(msg?' '+msg:'')).slice(0,72));try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
+ try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
+/** Turns prebuilt off (a fallback decided elsewhere, e.g. Town took the warm island before the packs were in). */
+export function prebuiltFail(reason:string){fail(reason);}
+
+async function gzJson<V>(base:string,entry:{file:string;raw:number}):Promise<V>{
+ const r=await fetch(base+entry.file);if(!r.ok)throw new PrebuiltUnavailable('fetch-failed',entry.file);
+ const buf=await gunzipExact(new Uint8Array(await r.arrayBuffer()),entry.raw,entry.file);return JSON.parse(new TextDecoder().decode(buf)) as V;}
+
+/** The pack stream (nearest first). `order`: only these packs (a restart after a failed attempt: the packs not yet in). */
+let streamAbort:AbortController|null=null;
+function openPackStream(m:IslandManifest,order?:string[]):PackStream{
+ streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
+ const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
+ return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:3,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;for(const f of progressFns)try{f(progress);}catch{}}});
+}
+/** prebuilt-2 (Nov 30): a failed or stalled stream is opened again for the packs not yet in, up to STREAM_ATTEMPTS in all; only then
+ *  does the island fall back to the device build (never both: the old iterator is closed before the new one opens). */
+export const STREAM_ATTEMPTS=3;
+/** Step 1 (w:begin). */
+export function startPrebuiltManifest(){
+ if(!prebuiltOn()||phase!=='idle')return;phase='loading';
+ {const sup=islandSupport();beacon('pb:support '+(sup.ok?'ok':sup.reason)+(typeof caches==='undefined'?' nocache':'')+(typeof isSecureContext!=='undefined'&&!isSecureContext?' insecure':''));}
+ void (async()=>{
+  try{
+   const base=await resolveIslandBase('comic');const m=await loadManifest(base);beacon('pb:manifest');
+   const ir=await fetch(m.base+'world-index.json');if(!ir.ok)throw new PrebuiltUnavailable('no-manifest','world-index');
+   const idx=await ir.json() as {files:Record<string,{file:string;raw:number}>};
+   const [cm,gd]=await Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta']),gzJson<WorldDataV1>(m.base,idx.files.gameplay)]);
+   if(!Array.isArray(cm.chunks)||cm.chunks.some((c,i)=>c.i!==i))throw new PrebuiltUnavailable('version-mismatch','chunks-meta order');
+   const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
+   if((phase as Phase)!=='loading')return;
+   manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
+   stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
+   iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
+   phase='ready';
+  }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}
+ })();
+}
+export const prebuiltManifestWaiting=()=>phase==='loading';
+export const prebuiltManifestReady=()=>phase==='ready';
+/** The baked gameplay data (applyWorldData), once the manifest step is done. */
+export const prebuiltWorldData=()=>data;
+
+/**
+ * Image mode: frees a geometry's arrays (bounding box / sphere computed first; counts, types and item sizes kept, so the batching
+ * pass still keys and counts the piece). Returns the bytes freed. Node poison test (tests/prebuilt-image.cjs): `globalThis.
+ * __imgPoison` makes the freed arrays throw on any element read, so a builder or handle that still reads them is caught.
+ */
+export function freeGeometryArrays(g:T.BufferGeometry):number{
+ if(!g.boundingBox)g.computeBoundingBox();if(!g.boundingSphere)g.computeBoundingSphere();
+ let bytes=0;const poison=(globalThis as unknown as {__imgPoison?:(a:ArrayLike<number>,name:string)=>ArrayLike<number>}).__imgPoison;
+ const free=(a:T.BufferAttribute|null|undefined,name:string)=>{if(!a||!(a as T.BufferAttribute).isBufferAttribute||!a.array||!a.array.length)return;bytes+=a.array.byteLength;
+  const empty=new (a.array.constructor as new(n:number)=>T.TypedArray)(0);(a as {array:T.TypedArray}).array=(poison?poison(empty,name+' '+(g.name||g.type)):empty) as T.TypedArray;};
+ for(const k in g.attributes)free(g.attributes[k] as T.BufferAttribute,k);free(g.index,'index');
+ g.userData.imgFreed=true;return bytes;
+}
+
+// ---- slots + stream ---------------------------------------------------------------------------------------------------------------
+type Slot={mesh:T.Mesh;meta:ChunkMetaV1;neon:boolean;keepCpu:boolean;filled:boolean};
+let slots:Slot[]=[],streamDone:Promise<void>|null=null,streaming=false,shadowB:ReturnType<typeof beginStaticShadowBatches>|null=null;
+const placeholder=(m:ChunkMetaV1)=>{const g=new T.BufferGeometry();g.name='island-pack-slot';
+ g.boundingSphere=new T.Sphere(new T.Vector3(m.sphere[0],m.sphere[1],m.sphere[2]),m.sphere[3]);g.boundingBox=new T.Box3(new T.Vector3(m.box[0],m.box[1],m.box[2]),new T.Vector3(m.box[3],m.box[4],m.box[5]));return g;};
+/** The empty slot: name, userData and flags as applyChunkMeta sets them (the hooks are bound when the geometry arrives). */
+function slotMeta(mesh:T.Mesh,m:ChunkMetaV1){mesh.name=CHUNK_PREFIX+m.key;mesh.userData.mergeIndex=m.i;mesh.userData.pieces={starts:m.pieces.starts,kinds:m.pieces.kinds};if(m.shadowCount!==undefined)mesh.userData.shadowCount=m.shadowCount;
+ mesh.castShadow=m.cast;mesh.receiveShadow=m.recv;mesh.matrixAutoUpdate=m.flags.mAuto;mesh.matrixWorldAutoUpdate=m.flags.mwAuto;mesh.visible=m.flags.vis;mesh.frustumCulled=m.flags.fc;mesh.renderOrder=m.flags.ro;}
+/**
+ * chunk-merge in image mode: one mesh per baked chunk (mergeIndex order), material found by stable chunk key, added to `scene`.
+ * Throws PrebuiltFallback when a chunk's key has no material on this device (the bake does not fit this build).
+ */
+export function prebuiltSlots(scene:T.Scene,materialByKey:ReadonlyMap<string,T.Material>,materialByMatKey:ReadonlyMap<string,T.Material>):{mesh:T.Mesh;neon:boolean}[]{
+ if(phase!=='ready'||!meta.length)throw new PrebuiltFallback('not-ready');
+ // A chunk whose batch did not form on the device (its pieces come only from a step image mode skips) takes its material by key.
+ const have=new Set(meta.map(m=>m.key)),extra=[...materialByKey.keys()].filter(k=>!have.has(k)),mat=(m:ChunkMetaV1)=>materialByKey.get(m.key)??materialByMatKey.get(m.mat);
+ const missing=meta.filter(m=>!mat(m));
+ if(missing.length||extra.length){try{console.warn('[prebuilt] keys: missing',missing.map(m=>m.key).slice(0,3),'extra',extra.slice(0,3));}catch{}beacon(`pb:keys missing${missing.length} extra${extra.length}`);fail('keys');throw new PrebuiltFallback('keys');}
+ if(materialByKey.size!==meta.length)beacon(`pb:keys by-material ${meta.length-materialByKey.size}`);
+ slots=meta.map(m=>{const mesh=new T.Mesh(placeholder(m),mat(m)!);slotMeta(mesh,m);scene.add(mesh);return {mesh,meta:m,neon:!!m.neon,keepCpu:!!m.keepCpu,filled:false};});
+ return slots.map(s=>({mesh:s.mesh,neon:s.neon}));
+}
+/** Upload one pack's meshes on the warm renderer (geometry buffers only: a colour-less override draw into a 1 px target). */
+let up:{holder:T.Scene;target:T.WebGLRenderTarget;cam:T.OrthographicCamera}|null=null;
+function upload(meshes:T.Mesh[]):boolean{
+ const r=renderer;if(!r)return false;
+ if(!up){const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});up={holder,target:new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam:new T.OrthographicCamera()};}
+ const saved=meshes.map(m=>({v:m.visible,f:m.frustumCulled,b:m.onBeforeRender}));const prev=r.getRenderTarget(),sh=r.shadowMap.enabled,ac=r.autoClear;
+ for(const m of meshes){m.visible=true;m.frustumCulled=false;m.onBeforeRender=()=>{};}
+ (up.holder as unknown as {children:T.Object3D[]}).children=meshes;
+ try{r.shadowMap.enabled=false;r.autoClear=false;r.setRenderTarget(up.target);r.render(up.holder,up.cam);}
+ finally{(up.holder as unknown as {children:T.Object3D[]}).children=[];r.setRenderTarget(prev);r.shadowMap.enabled=sh;r.autoClear=ac;meshes.forEach((m,i)=>{m.visible=saved[i].v;m.frustumCulled=saved[i].f;m.onBeforeRender=saved[i].b;});}
+ return true;}
+const tick=()=>new Promise<void>(res=>setTimeout(res,0));
+/** `&pblazy=0`: the backdrop built during the stream as before (A/B). */
+const lazyBackdropOn=()=>{try{return new URLSearchParams(urlSearch()).get('pblazy')!=='0';}catch{return true;}};
+/**
+ * The streamed island's fishing backdrop, LAZY (fishingBackdrop.ts createLazyBackdrop): nothing at load; at a fishing session's first
+ * focused frame the packs that hold a backdrop source are read again (HTTP cache / Cache Storage: no download on a warm cache), one
+ * at a time, each chunk handed to the writer as a throwaway mesh (the slot's material, name and userData; views on the pack), then the
+ * pack is dropped. The texture averages are taken NOW (the textures' pixels may be released later).
+ */
+function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],infos:(BackdropSourceInfo|null)[]){
+ primeBackdropColors(new Set(meshes.map(x=>x.material as T.Material)));
+ const need=new Set<string>();infos.forEach((b,i)=>{if(b)need.add(String(i));});
+ const order=m.packs.filter(p=>p.chunks.some(c=>need.has(c))).map(p=>p.id),inOrder=new Set(order);
+ let extras:T.Mesh[]=[];
+ return createLazyBackdrop(scene,()=>{extras=backdropSources(scene).extras;return planFishingBackdrop([...infos,...extras.map((e,k)=>backdropSourceInfo(e,'extra:'+k))]);},
+  async(add,signal)=>{
+   extras.forEach((e,k)=>add(e,'extra:'+k));
+   const st=resilientPacks(m,o=>streamPacks(m,{order:o?o.filter(id=>inOrder.has(id)):order,signal,maxAlive:2,concurrency:1,retries:2,stallMs:15000,timeoutMs:60000}),{attempts:2,signal});
+   for await(const pack of st){
+    for(const c of pack.chunks){if(!need.has(c.key))continue;const i=Number(c.key),src=meshes[i];
+     const tmp=new T.Mesh(chunkToGeometry(c),src.material as T.Material);tmp.name=src.name;tmp.userData=src.userData;add(tmp,i);}
+    st.release(pack.id);await tick();if(signal.aborted)return;}
+  },
+  {onBuilt:(ms,b)=>beacon(`pb:backdrop ${ms}ms v${(b.vertices/1e6).toFixed(2)}M`),onFail:e=>{beacon(('pb:backdrop-fail '+String((e as Error)?.message??e)).slice(0,72));try{console.warn('[prebuilt] backdrop:',e);}catch{}}});
+}
+/**
+ * Fills the slots pack by pack (nearest the spawn first). `coarse`: phone → static shadow proxies are fed (today's `enabled` test).
+ * `keepCpu` (tests): never free. Resolves when every chunk is in; rejects with PrebuiltFallback.
+ */
+export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{coarse?:boolean;keepCpu?:boolean}={}):Promise<void>{
+ if(streamDone)return streamDone;
+ streaming=true;const t0=performance.now();
+ streamDone=(async()=>{
+  try{
+   if(!iter||!first||!stream)throw new PrebuiltFallback('no-stream');
+   const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>(c as unknown as {shadow:never}).shadow))):null;
+   // prebuilt-2: the fishing backdrop is LAZY (built from the packs at the first fishing session, released after): `&pblazy=0` = the
+   // Nov 30 build during the stream (held all session, ~180 MB of CPU arrays).
+   const lazyBd=lazyBackdropOn(),m0=manifest!;
+   const {extras}=lazyBd?{extras:[] as T.Mesh[]}:backdropSources(scene);
+   const fp=lazyBd?null:beginFishingBackdrop(scene,planFishingBackdrop([...meta.map(c=>(c as unknown as {backdrop:never}).backdrop),...extras.map((m,k)=>backdropSourceInfo(m,'extra:'+k))]));
+   extras.forEach((m,k)=>fp!.addChunk(m,'extra:'+k));
+   let r=await first;first=null;let n=0,k=0,freed=0;
+   while(!r.done){const pack=r.value,meshes:T.Mesh[]=[];
+    for(const c of pack.chunks){const s=slots[Number(c.key)];if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
+     if(c.count!==(s.meta as unknown as {count?:number}).count&&(s.meta as unknown as {count?:number}).count!==undefined)throw new PrebuiltFallback('count '+c.key);
+     const g=chunkToGeometry(c),old=s.mesh.geometry;s.mesh.geometry=g;applyChunkMeta(s.mesh,s.meta);old.dispose();
+     if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
+     // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
+     // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
+     if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos)keepCpuAttr(pos as T.BufferAttribute);}
+     s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp?.addChunk(s.mesh);s.filled=true;meshes.push(s.mesh);n++;}
+    if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
+    // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
+    // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
+    if(!keepCpu)for(const m of meshes){const g=m.geometry;for(const a of [...Object.values(g.attributes),g.index] as (T.BufferAttribute|null)[]){if(!a||isFreed(a))continue;const arr=a.array as T.TypedArray|undefined;
+     if(a&&arr&&arr.length&&arr.buffer.byteLength>arr.byteLength)(a as {array:T.TypedArray}).array=arr.slice();}}
+    stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
+    await tick();r=await iter.next();}
+   if(n!==slots.length)throw new PrebuiltFallback(`chunks ${n}/${slots.length}`);
+   setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,m0,slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null)) as unknown as FishingBackdrop);shadowB=sp;
+   beacon(`pb:chunks ${n}`);beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
+  }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
+  finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
+ })();
+ streamDone.catch(()=>{});
+ return streamDone;
+}
+export const prebuiltStreaming=()=>streaming;
+export const prebuiltStreamPromise=()=>streamDone;
+/** The stable-key → chunk mesh map (applyWorldData 'final'). */
+export function prebuiltChunkMap():Map<string,T.Mesh>{return new Map(slots.map(s=>[s.meta.key,s.mesh]));}
+/** Town (Town.tsx static shadow proxies): the incremental proxies fed during the stream, once. */
+export function takePrebuiltShadows(){const s=shadowB;shadowB=null;return s;}
+/** End of the build: drop this module's references (the meshes stay in the scene). */
+export function prebuiltDone(){slots=[];meta=[];data=null;streamDone=null;}

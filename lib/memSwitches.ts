@@ -12,11 +12,25 @@
  *   mem_upload=0    the first frame uploads every buffer / texture it draws at once again, instead of budgeted slices behind the loading fill (lib/graphics/uploadBudget.ts)
  *   mem_canvas=0    canvas textures keep their 2D canvas after the island renderer uploads them, and out-of-view ones upload when first seen
  *                   (lib/graphics/canvasRelease.ts; on = released to 1x1 after upload, restored on a redraw; `&cx=texfree` is a no-op alias)
+ *   mem_freeup=0    an island chunk's CPU copy waits for the 15 s free passes again, instead of going right after its own upload slice
+ *                   (lib/graphics/freeAtUpload.ts; only where geometry freeing is on: phones / tablets under comic)
+ *   mem_slices=0    the shore bake draws (and so uploads) every ground chunk not yet on the GPU in ONE task again, instead of Town
+ *                   uploading them in budgeted slices first (phones / tablets only unless `=1`; memPhoneOn)
+ *   mem_calm=0      the first seconds of play start every deferred system on its own timer again (lib/calmQueue.ts), and geometry CPU
+ *                   copies wait for the 15 s passes again instead of a pass right after frame 0 and after each uploading frame
+ *                   (phones / tablets only unless `=1`; memPhoneOn)
+ *   mem_links=0     the first frame links its programs all at once again, instead of one at a time behind the loading fill
+ *                   (lib/graphics/linkGate.ts; phones / tablets only unless `=1`; memPhoneOn)
+ *   The four pre-built-line switches above (freeup / slices / calm / links, prebuilt-3 merge Nov 30) are ON by default ONLY with
+ *   `?prebuilt=1` (the line they were phone-tested on); without it they are off unless `&mem_<name>=1`, so the device-built default
+ *   path is the release-canvas one.
  */
-export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas'|'freeup'|'slices'|'calm'|'links';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm']);
-function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);if(p.get('mem')==='0')return false;return OPT_IN.has(name)?p.get('mem_'+name)==='1':p.get('mem_'+name)!=='0';}catch{return !OPT_IN.has(name);}}
+/** On by default only with `?prebuilt=1` (see above). */
+const PB_DEFAULT:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['freeup','slices','calm','links']);
+function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);if(p.get('mem')==='0')return false;if(OPT_IN.has(name)||(PB_DEFAULT.has(name)&&p.get('prebuilt')!=='1'))return p.get('mem_'+name)==='1';return p.get('mem_'+name)!=='0';}catch{return !OPT_IN.has(name)&&!PB_DEFAULT.has(name);}}
 const first=new Map<MemSwitch,boolean>();
 /** True when the `name` memory saving is on (the default, except opt-in mem_warm). `q`: test a given query string instead of the page's. */
 export function memOn(name:MemSwitch,q?:string):boolean{
@@ -28,4 +42,10 @@ export function memOn(name:MemSwitch,q?:string):boolean{
  *  the title screen does not import the graphics module. False without a window. */
 export function memPhone():boolean{
  try{if(typeof window==='undefined')return false;const coarse=typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;return coarse||(window.devicePixelRatio||1)>2;}catch{return false;}
+}
+/** A phone-default switch: `mem_<name>=1` on, `=0` / `mem=0` off, else on for phones and tablets only. */
+export function memPhoneOn(name:MemSwitch,q?:string):boolean{
+ if(!memOn(name,q))return false;
+ try{const v=new URLSearchParams(q??search()).get('mem_'+name);if(v==='1')return true;}catch{}
+ return memPhone();
 }

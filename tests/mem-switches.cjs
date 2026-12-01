@@ -7,7 +7,7 @@ const load=(f,g={})=>{const m={exports:{}};const code=ts.transpileModule(fs.read
  const saved={};for(const k of Object.keys(g)){saved[k]=globalThis[k];globalThis[k]=g[k];}
  try{new Function('exports','module','require',code)(m.exports,m,req);}finally{for(const k of Object.keys(g))globalThis[k]=saved[k];}return m.exports;};
 const S=load('lib/memSwitches.ts');let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
-const names=['warm','scratch','backdrop','gap','upload','canvas'],r=f=>fs.readFileSync(path.join(base,f),'utf8');
+const names=['warm','scratch','backdrop','gap','upload','canvas'],pbNames=['freeup','slices','calm','links'],r=f=>fs.readFileSync(path.join(base,f),'utf8');
 ok('defaults: all on except opt-in warm (no window, empty, unrelated keys, other values)',()=>{for(const k of names){const def=k!=='warm';assert.equal(S.memOn(k),def,k);
  for(const q of ['','?look=classic',`?mem_${k}=00`,`?mem_${k}=`,'?mem=1','?warm=0'])assert.equal(S.memOn(k,q),def,k+' '+q);
  assert.equal(S.memOn(k,`?mem_${k}=1`),true,k+' =1');}});
@@ -16,6 +16,10 @@ ok('mem_warm is opt-in (Nov 30 release-mem1): off unless mem_warm=1; mem=0 wins'
  assert.equal(S.memOn('warm','?mem_warm=1&mem=0'),false);assert.equal(S.memOn('warm','?mem=1'),false);});
 ok('each switch is its own',()=>{for(const k of names)for(const j of names)assert.equal(S.memOn(j,`?look=classic&mem_${k}=0`),j!=='warm'&&j!==k);
  for(const j of names)assert.equal(S.memOn(j,'?mem_warm=1'),true,j);});
+ok('prebuilt-3: freeup / slices / calm / links are on by default only with ?prebuilt=1; =1 forces on, =0 / mem=0 off',()=>{for(const k of pbNames){
+ assert.equal(S.memOn(k),false,k+' no window');assert.equal(S.memOn(k,''),false,k);assert.equal(S.memOn(k,'?look=classic'),false,k);assert.equal(S.memOn(k,`?mem_${k}=1`),true,k+' =1');
+ assert.equal(S.memOn(k,'?prebuilt=1'),true,k+' prebuilt');assert.equal(S.memOn(k,`?prebuilt=1&mem_${k}=0`),false,k);assert.equal(S.memOn(k,'?prebuilt=1&mem=0'),false,k);
+ assert.equal(S.memPhoneOn(k,''),false,k+' phone off without prebuilt');assert.equal(S.memPhoneOn(k,`?mem_${k}=1`),true,k+' phone =1');}});
 ok('mem=0 turns all off',()=>{for(const k of names)assert.equal(S.memOn(k,'?mem=0&look=classic'),false);});
 ok('first read is kept for the page',()=>{
  const win={location:{search:'?mem_warm=1&mem_scratch=0'}},M=load('lib/memSwitches.ts',{window:win});

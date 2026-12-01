@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createFishingBackdrop,chunkCellKey,isChunk,type FishingBackdrop} from './fishingBackdrop';
+import {sharedBackdrop,dropSharedBackdrop,chunkCellKey,isChunk,isLazyBackdrop,type FishingBackdrop} from './fishingBackdrop';
 
 /**
  * Focus mode: "while fishing, pause everything in the background" (Oct 12 2026; docs/performance-guide.md "Fishing focus mode").
@@ -67,7 +67,7 @@ export function createFocusMode(scene:T.Scene,renderer?:{render:(scene:T.Scene,c
  const original=renderer?.render;
  if(renderer&&original)renderer.render=function(this:unknown,target:T.Scene,cam:T.Camera){
   if(!on||!backdropWanted||target!==scene||camera&&cam!==camera)return original.call(this,target,cam);
-  if(!backdrop?.ready){backdrop??=createFishingBackdrop(scene);backdrop.step(6);stats.backdropReady=backdrop.ready;if(!backdrop.ready)return original.call(this,target,cam);}
+  if(!backdrop?.ready){backdrop??=sharedBackdrop(scene);backdrop.step(6);stats.backdropReady=backdrop.ready;if(!backdrop.ready)return original.call(this,target,cam);}
   if(!selected)plan();
   // Only the cells this camera can see (the camera that is actually rendering: the fishing shot, boat motion included).
   cam.updateMatrixWorld();viewMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frustum.setFromProjectionMatrix(viewMatrix);
@@ -89,10 +89,12 @@ export function createFocusMode(scene:T.Scene,renderer?:{render:(scene:T.Scene,c
   },
   /** Build the backdrop now, about `budgetMs` per call (true once ready). Geometry freeing (lib/graphics/geometryCopies.ts) calls this
    *  until it is ready before its first pass: the backdrop is copied from the chunks' arrays, which are gone after the free. */
-  prepareBackdrop(budgetMs=6){if(!renderer)return true;backdrop??=createFishingBackdrop(scene);backdrop.step(budgetMs);stats.backdropReady=backdrop.ready;return backdrop.ready;},
+  prepareBackdrop(budgetMs=6){if(!renderer)return true;backdrop??=sharedBackdrop(scene);backdrop.step(budgetMs);stats.backdropReady=backdrop.ready;return backdrop.ready;},
   /** Is any part of this group (measured once) within `radius` of the focus point? */
   near(root:T.Object3D,radius:number){const e=measure(root);if(!e)return false;return Math.hypot(e.x-cx,e.z-cz)-e.r<radius;},
-  exit(){if(!on)return;on=false;selected=false;skip.length=0;stats.chunksHidden=stats.unitsHidden=stats.nearCells=0;},
-  dispose(){this.exit();if(renderer&&original)renderer.render=original;backdrop?.dispose();backdrop=null;groups.clear();},
+  exit(){if(!on)return;on=false;selected=false;skip.length=0;stats.chunksHidden=stats.unitsHidden=stats.nearCells=0;
+   // prebuilt-2: a streamed island's backdrop is LAZY (fishingBackdrop.ts createLazyBackdrop): built for the session, released after.
+   if(isLazyBackdrop(backdrop)){backdrop.release();stats.backdropReady=false;}},
+  dispose(){this.exit();if(renderer&&original)renderer.render=original;backdrop?.dispose();backdrop=null;dropSharedBackdrop(scene);groups.clear();},
  };
 }

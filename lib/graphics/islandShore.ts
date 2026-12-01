@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import {isUploaded} from './geometryCopies';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import {SHORE_FOAM_GLSL,SHORE_FOAM_UNIFORMS} from './shoreFoamFx';
 import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRough} from './waterSurface';
@@ -450,4 +450,13 @@ export function createIslandShore(group:T.Group){
   set enabled(on:boolean){group.visible=on;setIsleField(on?texture:null,null);},
   dispose(){setIsleField(null,null);for(const g of geometries)g.dispose();geometries.length=0;material?.dispose();texture?.dispose();noise?.dispose();group.clear();},
  };
+}
+/** What the bake draws (mem_slices, Town): the top-level ground objects (sampleIslandHeights shows exactly these). */
+export function shoreGround(scene:T.Scene):T.Object3D[]{return scene.children.filter(isGround);}
+/** Bytes of ground geometry the bake would upload now (not yet on the GPU: no upload mark on its position). */
+export function shorePendingBytes(scene:T.Scene):number{
+ let bytes=0;const seen=new Set<T.BufferGeometry>();
+ for(const o of shoreGround(scene))o.traverse(c=>{const g=(c as T.Mesh).geometry as T.BufferGeometry|undefined;if(!(c as T.Mesh).isMesh||!g?.isBufferGeometry||seen.has(g)||!g.attributes.position||isUploaded(g.attributes.position))return;seen.add(g);
+  bytes+=g.index?.array.byteLength??0;for(const k in g.attributes)bytes+=(g.attributes[k] as T.BufferAttribute).array?.byteLength??0;});
+ return bytes;
 }

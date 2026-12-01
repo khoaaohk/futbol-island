@@ -35,6 +35,9 @@ export function nextLevel(level:number,ms:number,dt:number,ready:boolean,minMs=1
  *  islandPreload.ts: Play starts it if Start had not already). Resolves when both are done, or after `timeoutMs` (RootSwitch then
  *  shows the island loader until the code arrives, and Town finishes any unbuilt slices itself). */
 export function waitForGame(timeoutMs=20000):Promise<void>{
+ // ?prebuilt=1: the warm build waits for the streamed packs; if the fill gave up, Town would take the island unfinished ('taken-early')
+ // and the device would build the whole island AGAIN (a real iPhone 13 died that way, Nov 30). Keep the fill up until it is done.
+ try{if(new URLSearchParams(location.search).get('prebuilt')==='1')timeoutMs=Math.max(timeoutMs,240000);}catch{}
  return Promise.race([loadGame().then(()=>islandWarmSettled()),new Promise<void>(r=>setTimeout(r,timeoutMs))]);
 }
 
