@@ -1,4 +1,3 @@
-import {cxTex} from './comicParts';
 import * as T from 'three';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import type {TimeOfDay} from './islandLighting';
@@ -187,7 +186,7 @@ void main(){
 export const COMIC_SKY_FRAG=FRAG;
 export function createComicSky(background:T.Color,sun:T.Vector3){
  const V3=()=>new T.Vector3(),{w,h}=COMIC_SKY_ATLAS,moon=new T.Vector3();
- const atlas=new T.DataTexture(comicSkyAtlas(),w,h,T.RGBAFormat);atlas.wrapS=T.RepeatWrapping;atlas.wrapT=T.ClampToEdgeWrapping;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;cxTex(atlas,"comic-sky-atlas");releaseAfterUpload(atlas);
+ const atlas=new T.DataTexture(comicSkyAtlas(),w,h,T.RGBAFormat);atlas.wrapS=T.RepeatWrapping;atlas.wrapT=T.ClampToEdgeWrapping;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;releaseAfterUpload(atlas);
  const u={uHorizon:{value:V3()},uMidSky:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uTop:{value:V3()},uLit:{value:V3()},uBody:{value:V3()},uUnder:{value:V3()},uDiscCol:{value:V3()},uMoonDir:{value:moon},uSunXZ:{value:new T.Vector2(sun.x,sun.z).normalize()},
   uTime:{value:0},uDisc:{value:1},uDiscSize:{value:1},uStars:{value:0},uLow:{value:0},uAtlas:{value:atlas}};
  const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:FRAG,depthWrite:false,fog:false,side:T.BackSide});

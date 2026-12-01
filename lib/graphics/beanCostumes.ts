@@ -98,7 +98,7 @@ export function beanCostumePattern(id:string):T.Texture{
  // a collar, because a collar is part of a dog's look; it takes the club kit colour (or the accent if that matches the fur).
  const dist=(x:number,y:number)=>{const p=new T.Color(x),q=new T.Color(y);return Math.hypot(p.r-q.r,p.g-q.g,p.b-q.b);};
  if(s.animal==='dog')band(.55,.59,dist(s.k,s.c)>.2?s.k:dist(s.a,s.c)>.2?s.a:DARK);
- const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.wrapS=T.RepeatWrapping;t.anisotropy=4;t.name='bean-costume-'+id;
+ const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.wrapS=T.RepeatWrapping;t.anisotropy=4;t.name='bean-costume-'+id;t.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */
  patterns.set(id,t);return t;
 }
 

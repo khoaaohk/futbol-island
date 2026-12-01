@@ -116,7 +116,7 @@ export function shirtDigitAtlas():T.Texture{
   ctx.globalCompositeOperation='lighter';ctx.fillStyle='#ff0000';ctx.fill(path,'nonzero');
   ctx.restore();
  });
- const texture=new T.CanvasTexture(canvas);
+ const texture=new T.CanvasTexture(canvas);texture.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */
  texture.flipY=false;texture.colorSpace=T.NoColorSpace;texture.anisotropy=4;
  texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=true;
  texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.name='shirt-digit-atlas';

@@ -245,7 +245,7 @@ function iconTexture(e:number){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=96;const g=canvas.getContext('2d');
   if(g&&comicPlates())drawSticker(g,96,EMOTE_ICON[e]??'',58);
   else if(g){g.font='58px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';g.textAlign='center';g.textBaseline='middle';g.shadowColor='rgba(40,30,10,.4)';g.shadowBlur=7;g.shadowOffsetY=2;g.fillText(EMOTE_ICON[e]??'',48,52);/* the emoji alone, no disc (user, Oct 22 2026) */}
-  t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;iconTextures.set(e,t);
+  t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */iconTextures.set(e,t);
  }
  return t;
 }
@@ -266,7 +266,7 @@ function statusTexture(line:string){
    g.lineWidth=3;g.strokeStyle='#38c87a';g.stroke();
    g.fillStyle='#14412a';g.fillText(line,STATUS_W/2,33,STATUS_W-24);
   }
-  t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;statusTextures.set(line,t);
+  t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */statusTextures.set(line,t);
  }
  return t;
 }

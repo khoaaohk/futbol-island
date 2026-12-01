@@ -1,4 +1,3 @@
-import {cxTex} from '../../graphics/comicParts';
 /**
  * "JOB" badges over every job sign (Sep 30 2026, user: "the job signs are hard to find … an indicator above them saying Job
  * that glows"). docs/island-jobs.md §12.
@@ -16,7 +15,7 @@ export type BadgeSpot={id:string;x:number;y:number;z:number};
 const RANGE=75,BASE_W=1.75,BASE_H=.875;
 function badgeTexture(){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');if(!g)return null;
- if(comicPlates()){drawJobPin(g);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;cxTex(t,"comic-job-pin");return t;}
+ if(comicPlates()){drawJobPin(g);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
  // Quieter look (user, Sep 30 2026: "less noticeable … no icon … a little see-through, like the pink score"): a translucent
  // pink pill with cream JOB lettering, no coin, no glow halo.
  const pill=(x:number,y:number,w:number,h:number,r:number)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);};

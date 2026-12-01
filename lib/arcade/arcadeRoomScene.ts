@@ -1,4 +1,3 @@
-import {cxTex} from "../graphics/comicParts";
 import * as T from 'three';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {separateArcadeBody,arcadeFreeSpot,arcadeDetour} from './arcadeBodyCollision';
@@ -112,7 +111,7 @@ export function createArcadeRoomScene(canvas:HTMLCanvasElement,onNear:(id:Arcade
   if(d.glow)add(kitGeometry(d.glow),new T.MeshBasicMaterial({vertexColors:true}),'arcade-glow');
   if(d.pool)add(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'arcade-pools',1);
   const pg=printGeometry(d.prints,ARCADE_PRINT_W,ARCADE_PRINT_H);
-  if(pg){const print=new T.CanvasTexture(paintArcadePrint(document.createElement('canvas'),arcadePrintSpec(cabinets,ARCADE_GAME_WORD)));print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;cxTex(print,"comic-arcade-print");textures.push(print);add(pg,new T.MeshBasicMaterial({map:print,alphaTest:.45,side:T.DoubleSide}),'arcade-print');}}
+  if(pg){const print=new T.CanvasTexture(paintArcadePrint(document.createElement('canvas'),arcadePrintSpec(cabinets,ARCADE_GAME_WORD)));print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;textures.push(print);add(pg,new T.MeshBasicMaterial({map:print,alphaTest:.45,side:T.DoubleSide}),'arcade-print');}}
  const cabinetBounds=cabinets.map(c=>c.id===ARCADE_TABLE_ID?new T.Box3(new T.Vector3(c.x-ARCADE_TABLE_HALF.x,0,c.z-ARCADE_TABLE_HALF.z),new T.Vector3(c.x+ARCADE_TABLE_HALF.x,1.75,c.z+ARCADE_TABLE_HALF.z)):new T.Box3(new T.Vector3(c.x-1.25,0,c.z-1.25),new T.Vector3(c.x+1.25,3.2,c.z+1.25)));
  const player=createPlayer('you','home',true,true),progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),playerOutfit(custom));const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='arcade-room-player';scene.add(player.root);const playerShadow=shadow(0,0,.43,.28);
  /* QA Nov 14 2026: the camera looks from +z, so a kid who walks behind a back-wall or side cabinet vanished. A small teal pin over the

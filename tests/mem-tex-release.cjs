@@ -61,5 +61,5 @@ assert.match(read('lib/town/world.ts'),/boardMaterial:\(canvas\)=>\{[^}]*release
 for(const f of ['lib/town/trainRunning.ts','lib/town/trainWraps.ts','lib/graphics/vendingMachines.ts','lib/town/seasideCafeWorld.ts','lib/graphics/beanSkin.ts','lib/graphics/shirtNumbers.ts'])
  assert.doesNotMatch(read(f),/releaseAfterUpload/,f+' is redrawn or drawn in two WebGL contexts: keeps its source');
 // 9. Town: a released texture counts as freed for the lost-context decision
-const town=read('components/Town.tsx');assert.match(town,/const freedAny=\(\)=>geometryFreedAny\(\)\|\|texturesReleasedAny\(\);/);
+const town=read('components/Town.tsx');assert.match(town,/const freedAny=\(\)=>geometryFreedAny\(\)\|\|texturesReleasedAny\(\)(\|\|canvasReleasedAny\(\))?;/);
 console.log('mem-tex-release: ok');

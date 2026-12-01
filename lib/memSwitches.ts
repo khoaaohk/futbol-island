@@ -10,8 +10,10 @@
  *   mem_gap=0       the Play build's slices run back to back (next task) instead of waiting for an idle period (<= 60 ms) between them
  *   mem_backdrop=0  the fishing backdrop's per-region draw index is made at its build (~8 s after load) again, not at the first fishing session
  *   mem_upload=0    the first frame uploads every buffer / texture it draws at once again, instead of budgeted slices behind the loading fill (lib/graphics/uploadBudget.ts)
+ *   mem_canvas=0    canvas textures keep their 2D canvas after the island renderer uploads them, and out-of-view ones upload when first seen
+ *                   (lib/graphics/canvasRelease.ts; on = released to 1x1 after upload, restored on a redraw; `&cx=texfree` is a no-op alias)
  */
-export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm']);
 function read(name:MemSwitch,q:string):boolean{try{const p=new URLSearchParams(q);if(p.get('mem')==='0')return false;return OPT_IN.has(name)?p.get('mem_'+name)==='1':p.get('mem_'+name)!=='0';}catch{return !OPT_IN.has(name);}}

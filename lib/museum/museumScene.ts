@@ -1,4 +1,3 @@
-import {cxTex} from "../graphics/comicParts";
 import * as T from 'three';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -223,7 +222,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  let galleryPrint:T.CanvasTexture|null=null,dressStats:{triangles:number;kits:number}|null=null;
  if(comicDress){const d=comicDress.dress,addMesh=(g:T.BufferGeometry,mat:T.Material,name:string,order=0)=>{scene.add(roomDressMesh(g,mat,name,order));};
   const pg=printGlowGeometry(d.prints,d.glow,GALLERY_PRINT_W,GALLERY_PRINT_H,GALLERY_PRINT.white);
-  if(pg){galleryPrint=new T.CanvasTexture(paintGalleryPrint(document.createElement('canvas'),museumPrintSpec()));galleryPrint.colorSpace=T.SRGBColorSpace;galleryPrint.anisotropy=2;cxTex(galleryPrint,"comic-gallery-print");
+  if(pg){galleryPrint=new T.CanvasTexture(paintGalleryPrint(document.createElement('canvas'),museumPrintSpec()));galleryPrint.colorSpace=T.SRGBColorSpace;galleryPrint.anisotropy=2;
    const pm=new T.MeshBasicMaterial({map:galleryPrint,vertexColors:true,alphaTest:.45,side:T.DoubleSide});addCutaway(pm,cut);addMesh(dressCut(pg),pm,'museum-dress-print');}
   if(d.pool)addMesh(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'museum-dress-pools',1);
   dressStats={triangles:d.triangles,kits:d.kits};}

@@ -19,7 +19,7 @@ function iconTexture(e: number) {
       g.shadowColor = 'rgba(40,30,10,.4)'; g.shadowBlur = 7; g.shadowOffsetY = 2; // legibility on bright ground, no disc
       g.fillText(EMOTE_EMOJI[e] ?? '', 48, 52);
     }
-    t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; textures.set(e, t);
+    t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.userData.keepCanvas = true; /* mem_canvas opt-out: module cache, outlives one island renderer */ textures.set(e, t);
   }
   return t;
 }

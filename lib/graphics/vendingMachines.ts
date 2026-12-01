@@ -185,7 +185,7 @@ function drawAtlas(machines:VendingMachine[],coins:()=>number|null){
  intoRect(c,R.tray,aspect(L.tray),(w,h)=>paintTray(c,w,h));
  // Sticker.
  {const [x,y,w,h]=R.sticker;c.fillStyle='#fffdf6';roundRect(c,x+2,y+2,w-4,h-4,8);c.fill();c.fillStyle='#3a3f47';c.font='800 15px system-ui,sans-serif';c.fillText('Island Shop',x+w/2,y+h*.36);c.fillText('No real money',x+w/2,y+h*.66);}
- map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.userData.cxKeep=true;map.anisotropy=4;map.name='vending-atlas';
+ map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.userData.keepCanvas=true;/* mem_canvas opt-out: redrawn in part */map.anisotropy=4;map.name='vending-atlas';
  return {map,pics,
   /** Repaint the shared coin display when the balance changed (one atlas re-upload; called on zoom in/out only). */
   refreshCoins(){const next=coins();if(next===shown)return;shown=next;intoRect(c,R.coin,aspect(L.coin),(w,h)=>paintCoin(c,w,h,shown));changed();},

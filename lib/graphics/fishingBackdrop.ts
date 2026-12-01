@@ -1,4 +1,4 @@
-import * as T from 'three';import {memOn} from '../memSwitches';import {attributeScale} from './vertexPack';
+import * as T from 'three';import {canvasThumbnail} from './canvasRelease';/* mem_canvas: a released canvas's 8x8 copy */import {memOn} from '../memSwitches';import {attributeScale} from './vertexPack';
 
 /**
  * Fishing backdrop (Oct 15 2026, user: "the background while fishing is not rendering fully. we need it to render but, not detailed"
@@ -55,7 +55,7 @@ function textureAverage(texture:T.Texture):T.Color|null{
  if(averageCache.has(texture))return averageCache.get(texture)!;
  let out:T.Color|null=null;
  try{
-  const image=texture.image as (CanvasImageSource&{width?:number;height?:number;data?:ArrayLike<number>})|undefined;
+  const image=(canvasThumbnail(texture)??texture.image) as (CanvasImageSource&{width?:number;height?:number;data?:ArrayLike<number>})|undefined;
   let r=0,g=0,b=0,n=0;
   if(image&&image.data&&typeof image.width==='number'&&typeof image.height==='number'&&image.data.length>=image.width*image.height*4){
    const d=image.data,step=Math.max(4,Math.floor(d.length/4/256)*4);for(let i=0;i+3<d.length;i+=step){if(d[i+3]<16)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++;}

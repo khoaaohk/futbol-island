@@ -19,6 +19,6 @@ export function backNameTexture(name:string|null|undefined,font:FontId='classic'
  paintBackNameCoverage(ctx,text,font,BEAN_NAME_TEX_W,BEAN_NAME_TEX_H,BEAN_NAME_CAP/BEAN_NAME_H*BEAN_NAME_TEX_H);
  const texture=new T.CanvasTexture(canvas);
  texture.flipY=false;texture.colorSpace=T.NoColorSpace;texture.anisotropy=4;texture.generateMipmaps=true;
- texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.name='bean-back-name';
+ texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.name='bean-back-name';texture.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */
  cached?.texture.dispose();cached={key,texture};return texture;
 }

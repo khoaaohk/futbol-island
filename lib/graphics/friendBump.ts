@@ -31,13 +31,13 @@ function wordTexture(w:string){
   g.lineWidth=4;g.strokeStyle='#ffc93c';g.beginPath();g.roundRect?g.roundRect(128-tw/2,8,tw,66,30):g.rect(128-tw/2,8,tw,66);g.stroke();
   g.fillStyle='#e8562e';g.fillText(w,128,43);
  }
- t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;wordTex.set(w,t);return t;
+ t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */wordTex.set(w,t);return t;
 }
 function starTexture(){
  if(starTex)return starTex;
  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
  if(g){g.fillStyle='#ffffff';g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/2,r=i%2?9:30;g.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r);}g.closePath();g.fill();}
- starTex=new T.CanvasTexture(c);starTex.colorSpace=T.SRGBColorSpace;return starTex;
+ starTex=new T.CanvasTexture(c);starTex.colorSpace=T.SRGBColorSpace;starTex.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */return starTex;
 }
 type Burst={age:number;life:number;x:number;y:number;z:number;reduced:boolean;seed:number;bubble:T.Sprite;stars:T.Sprite[]};
 const sprite=(parent:T.Object3D,map:T.Texture|null,tint?:string)=>{const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,color:tint??'#ffffff',toneMapped:!comicPlates()}));s.visible=false;s.raycast=()=>{};s.renderOrder=4;parent.add(s);return s;};

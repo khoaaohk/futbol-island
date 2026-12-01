@@ -23,7 +23,9 @@ import type * as T from 'three';
  * Switch: `&mem_tex=0` keeps every source (today's behaviour). Default ON on every device. The page's first read is kept.
  */
 export const textureReleaseStats={released:0,bytes:0,blockedUpdates:0,warned:0};
-const released=new WeakSet<object>();
+const released=new WeakSet<object>(),managed=new WeakSet<object>();
+/** True for a texture handed to releaseAfterUpload while mem_tex is on (lib/graphics/canvasRelease.ts leaves it to this file). */
+export const isReleaseManaged=(t:unknown)=>!!t&&managed.has(t as object);
 const THUMB=8;
 let first:boolean|undefined;
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
@@ -70,6 +72,7 @@ export function releaseSource(texture:T.Texture):boolean{
 /** Release `texture`'s source right after its first upload (see the top of this file). Returns its argument. */
 export function releaseAfterUpload<X extends T.Texture>(texture:X):X{
  if(!texture||!textureReleaseEnabled())return texture;
+ managed.add(texture);
  const prev=texture.onUpdate as unknown as ((t:T.Texture)=>void)|null;
  texture.onUpdate=(function(this:unknown,tex:T.Texture){if(prev)prev.call(this,tex);releaseSource(texture);}) as unknown as T.Texture['onUpdate'];
  return texture;

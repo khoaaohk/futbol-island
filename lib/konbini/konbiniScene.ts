@@ -1,4 +1,3 @@
-import {cxTex} from "../graphics/comicParts";
 import * as T from 'three';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -288,7 +287,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
   if(d.glow)add(kitGeometry(d.glow),new T.MeshBasicMaterial({vertexColors:true}),'konbini-glow');
   if(d.pool)add(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'konbini-pools',1);
   const pg=printGeometry(d.prints,SHOP_PRINT_W,SHOP_PRINT_H);
-  if(pg){shopPrint=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),konbiniPrintSpec(shop,CASHIERS[shop].name)));shopPrint.colorSpace=T.SRGBColorSpace;shopPrint.anisotropy=2;cxTex(shopPrint,"comic-konbini-print");add(pg,new T.MeshBasicMaterial({map:shopPrint,alphaTest:.45,side:T.DoubleSide}),'konbini-shop-print');}
+  if(pg){shopPrint=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),konbiniPrintSpec(shop,CASHIERS[shop].name)));shopPrint.colorSpace=T.SRGBColorSpace;shopPrint.anisotropy=2;add(pg,new T.MeshBasicMaterial({map:shopPrint,alphaTest:.45,side:T.DoubleSide}),'konbini-shop-print');}
   dressStats={triangles:d.triangles,kits:d.kits};}
 
  // ---- Characters --------------------------------------------------------------------------------------------------------

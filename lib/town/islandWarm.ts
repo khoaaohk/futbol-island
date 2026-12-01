@@ -1,6 +1,6 @@
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
 import {buildTownSteps,runSteps,type TownWorld} from './world';
-import {installUploadMarks} from '@/lib/graphics/geometryCopies';
+import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
 import '@/lib/graphics/shadowEdgeFade';// soft shadow-box edge, patched into three's chunk before the warm-up compile
 import {createVendingMachines,type VendingMachines} from '@/lib/graphics/vendingMachines';
@@ -43,6 +43,7 @@ const dropStandIns=()=>{for(const o of standIns){o.removeFromParent();(o as T.Li
 
 /** Town's renderer settings (components/Town.tsx), applied before the compile so the program keys match. */
 export function configureIslandRenderer(r:T.WebGLRenderer){
+ bindCanvasRelease(r);// mem_canvas: this renderer's uploads release their canvases (before anything captures r.render)
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;
  applyGfxDevSwitches(r);// dev-only ?gfx= A/B switches (tone curve, shadow filter); a no-op without a flag and in production
 }

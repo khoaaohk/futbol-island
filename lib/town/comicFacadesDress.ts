@@ -1,4 +1,3 @@
-import {cxTex} from "../graphics/comicParts";
 // Comic look: which building wears what (the facade kit is lib/town/comicFacades.ts). One FacadeDef per building, keyed by the
 // label world.ts house() is called with; a building without an entry keeps the shared soft-house recipe.
 // THE COLOUR RULE (owner, Nov 28: "too colorful, keep it simpler and not too many colors for the same buildings"): a def names ONE
@@ -317,7 +316,7 @@ export function finishComicFacades(t:FacadeTools):FacadePlaced[]{
   for(let k=0;k<uv.count;k++)uv.setXY(k,(r[0]+uv.getX(k)*r[2])/FACADE_ATLAS.w,1-(r[1]+(1-uv.getY(k))*r[3])/FACADE_ATLAS.h);
   return g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(q.x,q.y,q.z),new T.Quaternion().setFromEuler(new T.Euler(0,q.yaw,0)),new T.Vector3(1,1,1)));});
  const canvas=quads.length&&typeof document!=='undefined'?document.createElement('canvas'):null,ctx=canvas?(canvas.width=FACADE_ATLAS.w,canvas.height=FACADE_ATLAS.h,canvas.getContext('2d')):null;
- if(ctx&&canvas){drawFacadeSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;cxTex(texture,"comic-facade-signs");t.textures.push(texture);releaseAfterUpload(texture);
+ if(ctx&&canvas){drawFacadeSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});material.name='comic-facade-signs';t.materials.push(material);t.nightSigns.push(material);
   const geo=mergeGeometries(quads)!;const mesh=new T.Mesh(geo,material);mesh.name='comic-facade-signs-town';mesh.userData.skipRoofObstacle=true;mesh.castShadow=false;mesh.receiveShadow=true;t.town.add(mesh);}
  quads.forEach(q=>q.dispose());return placed;}

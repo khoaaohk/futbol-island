@@ -1,4 +1,3 @@
-import {cxTex} from "../graphics/comicParts";
 /**
  * The Island Line's running trains (train Phase 2, Nov 23 2026; plan: .claude/worktrees/_recovery-nov20/train/PLAN.md §4, §5, §7).
  * Added to the scene after the batching pass (world.ts), like the tunnel tube. Positions come from the shared timetable
@@ -243,7 +242,7 @@ function buildBoards(obstacles:Obstacle[]|null){
    g.font='700 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';g.fillStyle='#5a6470';g.fillText('Round the island in 6 minutes · a train every 2 minutes',BOARD_W/2,y+18,BOARD_W-20);}
   {const y=CHIME_TOP,gr=g.createRadialGradient(BOARD_W/2,y+CHIME_ROW/2,1,BOARD_W/2,y+CHIME_ROW/2,BOARD_W/2);gr.addColorStop(0,'#fff6c8');gr.addColorStop(.5,'#ffc54a');gr.addColorStop(1,'#f39a1f');g.fillStyle=gr;g.fillRect(0,y,BOARD_W,CHIME_ROW);}
   if(comicOn())drawComicPrint(g);}
- const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.userData.cxKeep=true;if(comicOn())cxTex(tex,"comic-train-board");
+ const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.userData.keepCanvas=true;/* mem_canvas opt-out: redrawn in part */
  // The same settings as the station name boards (world.ts boardMaterial): the same shader program, night glow by emissiveIntensity.
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});
  const meshes=TRAIN_STATIONS.map((st,r)=>{
