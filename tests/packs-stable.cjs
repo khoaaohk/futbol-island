@@ -65,7 +65,16 @@ const meta=JSON.parse(fs.readFileSync(path.join(A.dir,'chunks-meta.json'),'utf8'
  const ok=await run({...mC,bakeId:'comic-new'});assert.equal(ok.swapped,'comic-new');assert.equal(ok.keys.length,meta.length);assert.equal(new Set(ok.keys).size,meta.length,'each chunk once');
  const k0=Object.keys(mC.ch)[Object.keys(mC.ch).length-1],stale={...mC,bakeId:'comic-new2',ch:{...mC.ch,[k0]:'changed'}};
  let reason='';try{await run(stale);}catch(e){reason=e.reason;}assert.equal(reason,'stale-bake');
- console.log(`4. release mid-load: old packs 404 after 3 -> manifest refreshed, ${ok.keys.length} chunks each once; a changed chunk -> stale-bake: ok`);}
+ console.log(`4. release mid-load: old packs 404 after 3 -> manifest refreshed, ${ok.keys.length} chunks each once; a changed chunk -> stale-bake: ok`);
+ // flip-2 (flipfix watchdogs on the new scheme): a 404 is not retried (one request per gone file even with retries) and is not an
+ // erroring network (fastErrors); a manifest refetch that HANGS is cut by the stall watchdog (network time), never a hang
+ {let gets404=0,fetched=0;const srv=serve(both,A.dir,{gone:u=>oldOnly.has(u)&&fetched>=3});const f0=srv.fetch;srv.fetch=async u=>{const r=await f0(u);if(r.status===404)gets404++;else if(u.startsWith('/island/p/'))fetched++;return r;};
+  const m=await L.loadManifest('/island/comic-x/packs/',{fetchImpl:srv.fetch});
+  const st=L.resilientPacks(m,(order,mm)=>L.streamPacks(mm??m,{...(order?{order}:{}),fetchImpl:srv.fetch,caches:null,retries:2,backoffMs:50,concurrency:1,maxAlive:1}),{attempts:2,delayMs:1,stallMs:400,fastErrors:1,noProgressMs:5000,refresh:()=>new Promise(()=>{})});
+  const t=Date.now();let err=null;try{for await(const p of st)st.release(p.id);}catch(e){err=e;}const ms=Date.now()-t;
+  assert.ok(err&&err.reason==='fetch-failed'&&/stalled/.test(err.detail),'hung refresh -> stalled: '+(err&&err.message));assert.ok(ms<3000,'bounded: '+ms+' ms');
+  assert.equal(gets404,1,'one request for the gone pack (no retries of a 404)');
+  console.log(`4b. 404 not retried (${gets404} request), not counted as an erroring network; a hung manifest refetch -> stalled after ${ms} ms: ok`);}}
 // ---- 5. clean-up by reachability
 {const store=new Map();const mk=name=>{if(!store.has(name))store.set(name,new Map());const m=store.get(name);return {match:async u=>m.get(u),put:async(u,r)=>{m.set(u,r);},delete:async u=>m.delete(typeof u==='string'?u:u.url),keys:async()=>[...m.keys()].map(url=>({url}))};};
  const cs={open:async n=>mk(n),keys:async()=>[...store.keys()],delete:async n=>store.delete(n)};
