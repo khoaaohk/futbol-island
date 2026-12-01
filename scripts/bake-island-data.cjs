@@ -52,7 +52,11 @@ async function bakeWorld(search='?look=comic',opts={}){
  try{for(const c of chunks)if(c.userData.lampLod&&!c.userData.lampSpots)spots.set(c,PM.probeLampSpots(c,lampCandidates,setR2));}finally{LP.lampNear2=origR2;}
  const keepCpu=PD.propBuffers(world);
  const SB=load('lib/graphics/staticShadowBatches.ts'),FB=load('lib/graphics/fishingBackdrop.ts');
- const meta=chunks.map(c=>({...PM.serializeChunkMeta(c,{...keyCtx,lampSpots:m=>spots.get(m),keepCpu}),shadow:SB.shadowChunkInfo(c),backdrop:FB.backdropSourceInfo(c)}));
+ // pb-size (pack v2 'q1'): the device gets QUANTISED positions, and the backdrop plan classifies pieces by size: plan it from the
+ // positions the device will decode (scripts/island-pack-codec.cjs roundTrip), or its live check refuses chunks near a size threshold.
+ const QC=require('./island-pack-codec.cjs'),asDecoded=(c,fn)=>{const a=c.geometry?.attributes?.position;if(!a||!(a.array instanceof Float32Array))return fn();
+  const orig=a.array;a.array=QC.roundTrip('position',orig,a.itemSize);try{return fn();}finally{a.array=orig;}};
+ const meta=chunks.map(c=>({...PM.serializeChunkMeta(c,{...keyCtx,lampSpots:m=>spots.get(m),keepCpu}),shadow:SB.shadowChunkInfo(c),backdrop:asDecoded(c,()=>FB.backdropSourceInfo(c))}));
  const data=PD.serializeWorldData(world,{scene,chunkKey:m=>PM.chunkKeyOf(m,keyCtx),obstaclesBeforeCleanup});
  let leftovers=null;
  if(opts.leftovers){const alive=new Set();scene.traverse(o=>alive.add(o));leftovers=[];const near=(a,b)=>a.every((x,i)=>Math.abs(x-b[i])<1e-9);

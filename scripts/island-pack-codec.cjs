@@ -99,4 +99,9 @@ function expand(src,s,u8,off,n){
  unpackStreams(u8,off,1,n,false,(_c,i,k)=>{const from=k===0?next++:next-k;for(let j=0;j<s;j++)out[i*s+j]=src[from*s+j];});
  return out;
 }
-module.exports={DEFAULT_OPTS,ESC,encodeAttr,decodeAttr,dedupe,expand,packStreams,unpackStreams,octEncode,octDecode,zz,unzz};
+/** What the device decodes for one f32 attribute (encode + decode; the source array itself when it stays raw). */
+function roundTrip(name,f,s,opts={}){
+ const e=encodeAttr(name,f,s,opts);if(!e)return f;const pal=e.pal||Buffer.alloc(0),u8=new Uint8Array(Buffer.concat([pal,e.main]));
+ if(e.q.pl)e.q.pl.o=0;return decodeAttr(u8,0,{s,o:pal.length,l:f.length,q:e.q});
+}
+module.exports={DEFAULT_OPTS,ESC,roundTrip,encodeAttr,decodeAttr,dedupe,expand,packStreams,unpackStreams,octEncode,octDecode,zz,unzz};

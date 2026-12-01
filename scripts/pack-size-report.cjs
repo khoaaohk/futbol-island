@@ -47,13 +47,14 @@ if(require.main===module){
  console.log('\nby attribute (v1 bytes)        raw MB   gzip MB');for(const g of ['position','normal','color','uv','other','index'])if(byA[g])console.log(`  ${g.padEnd(26)}${MB(byA[g].raw)}  ${MB(byA[g].gz)}`);
  console.log('by chunk kind            chunks  vertices   raw MB');for(const [k,v] of Object.entries(byK).sort((a,b)=>b[1].raw-a[1].raw))console.log(`  ${k.padEnd(22)}${String(v.n).padStart(6)}${String(v.v).padStart(10)}  ${MB(v.raw)}`);
  // 2. levers: re-encode the same chunk lists
- const step=args.includes('--quick')?4:1,sel=packs.filter((_,i)=>i%step===0),scale=packs.reduce((s,p)=>s+p.entry.bytes,0)/sel.reduce((s,p)=>s+p.entry.bytes,0);// scaled by served bytes
+ const step=args.includes('--quick')?4:1,sel=packs.filter((_,i)=>i%step===0),scale=packs.reduce((s,p)=>s+p.entry.bytes,0)/sel.reduce((s,p)=>s+p.entry.bytes,0),rawScale=packs.reduce((s,p)=>s+p.entry.raw,0)/sel.reduce((s,p)=>s+p.entry.raw,0);
  const variants=[
-  ['before: v1 index-delta (gzip)',{filter:'index-delta'}],
+  ['before: v1 index-delta (gzip)',{filter:'index-delta'},1],
   ['a   quantise only (no delta, no dedupe)',{filter:'q1',codec:{delta:false,dedupe:false}}],
   ['b   dedupe only (lossless, raw floats)',{filter:'q1',codec:{dedupe:true,noQuant:true}}],
   ['a+b quantise + delta/zigzag',{filter:'q1',codec:{dedupe:false}}],
-  ['a+b+dedupe = q1 (shipped)',{filter:'q1'}],
+  ['a+b+dedupe = q1 (old 0.24 mm / 12-bit defaults)',{filter:'q1',codec:{posE:11,colorE:16,octBits:12,palQ:false}}],
+  ['SHIPPED q1 defaults',{filter:'q1'},1],
   ['q1 + colour 2^-12',{filter:'q1',codec:{colorE:12}}],
   ['q1 + positions 2^-10 m',{filter:'q1',codec:{posE:10}}],
   ['q1 + normals oct 10 bit',{filter:'q1',codec:{octBits:10}}],
@@ -63,10 +64,10 @@ if(require.main===module){
   ['pos 2^-10, colour 2^-12 snapped pal, oct 11',{filter:'q1',codec:{posE:10,colorE:12,octBits:11,palQ:true}}],
   ['pos 2^-10, colour 2^-11 snapped pal, oct 10',{filter:'q1',codec:{posE:10,colorE:11,octBits:10,palQ:true}}],
  ];
- console.log(`\nlever (${step>1?'every '+step+'th pack, scaled':'all packs'})              raw MB   gzip MB  brotli MB`);
- for(const [label,o] of variants){let r=0,g=0,b=0;const t=Date.now();
-  for(const p of sel){const buf=encodeVariant(p.chunks,o);r+=buf.length;g+=gz(buf);b+=br(buf);}
-  console.log(`  ${label.padEnd(36)}${MB(r*scale)}  ${MB(g*scale)}  ${MB(b*scale)}   (${((Date.now()-t)/1000).toFixed(0)} s)`);}
+ console.log(`\nlever (${step>1?'every '+step+'th pack, scaled':'all packs'}; brotli q${arg('brq','9')} on 2 rows)      raw MB   gzip MB  brotli MB`);
+ for(const [label,o,withBr] of variants){let r=0,g=0,b=0;const t=Date.now();
+  for(const p of sel){const buf=encodeVariant(p.chunks,o);r+=buf.length;g+=gz(buf);if(withBr)b+=br(buf);}
+  console.log(`  ${label.padEnd(44)}${MB(r*rawScale)}  ${MB(g*scale)}  ${MB(b*scale)}   (${((Date.now()-t)/1000).toFixed(0)} s)`);}
  if(args.includes('--meshopt'))meshoptRef(sel,scale);
  if(args.includes('--dups'))dupEstimate(packs);
  console.log(`\n(${((Date.now()-t0)/1000).toFixed(0)} s)`);
