@@ -116,9 +116,10 @@ export function startPrebuiltManifest(){
  void (async()=>{
   try{
    const ac=new AbortController();manifestAbort=ac;let spent=0;const io0={...MANIFEST_IO,signal:ac.signal};
-   const io=async<V>(f:()=>Promise<V>):Promise<V>=>{const t0=Date.now();let timer:ReturnType<typeof setTimeout>|undefined;
+   /* flip-2: a function declaration (a generic arrow broke the tests' TS loaders: cafe-seat, comic-* ...) */
+   async function io<V>(f:()=>Promise<V>):Promise<V>{const t0=Date.now();let timer:ReturnType<typeof setTimeout>|undefined;
     try{return await Promise.race([f(),new Promise<never>((_,rej)=>{timer=setTimeout(()=>{ac.abort();rej(new PrebuiltUnavailable('fetch-failed',`manifest step over ${PB_MANIFEST_MS/1000}s`));},Math.max(0,PB_MANIFEST_MS-spent));})]);}
-    finally{clearTimeout(timer);spent+=Date.now()-t0;}};
+    finally{clearTimeout(timer);spent+=Date.now()-t0;}}
    const base=await io(()=>resolveIslandBase('comic',io0));const m=await io(()=>loadManifest(base,io0));beacon('pb:manifest');
    // pb5 (Dec 1): a slow first visit builds on the device THIS time (the download would cost more than the packs save); the title
    // prefetch goes on in the background (low priority, download only: nothing is decoded) so the next visit reads the cache.
