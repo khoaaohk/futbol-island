@@ -7,14 +7,16 @@
 //   header = {v, filter, chunks:[{key, count, a:{name:{t,s,n?,o,l}}, x:{t,o,l,f?}|null, draw?, groups?, sphere, box, m?}]}
 //   t = 'f32'|'f16'|'u16'|'u32'|'i16'|'u8'|'i8'|'i32', s = itemSize, n = normalized, o = byte offset from the binary start,
 //   l = element count. Offsets are 4-aligned and the binary start is 4-aligned, so a typed-array VIEW sits directly on the pack.
-//   filter 'index-delta' (default) = every INDEX section (x.f='d') is stored delta-coded (value minus the previous one, mod 2^bits)
+//   filter 'q1' (DEFAULT since Nov 30 2026, pack v2, lane pb-size): index sections as below, plus vertex dedupe and quantised float
+//   attributes (scripts/island-pack-codec.cjs; 20.97 -> 9.30 MB gzip on the comic bake; scripts/pack-size-report.cjs). Loader accepts v1 + v2.
+//   filter 'index-delta' (v1) = every INDEX section (x.f='d') is stored delta-coded (value minus the previous one, mod 2^bits)
 //   and then byte-planar (byte 0 of every element, then byte 1, ...): measured on the comic bake, index 5.62 MB gzip -> 0.11 MB.
 //   Shuffling float streams made them WORSE (position 9.6 -> 13.5 MB gzip), so attributes stay plain. The device decodes an index
 //   section in place (one section-sized temp copy), so attribute views stay views on the pack buffer.
 // Manifest (manifest.json, small): {format:'fi-island-packs', v, bakeId, look, spawn, filter, encoding:'gzip', raw, bytes,
 //   packs:[{id, file, bytes, raw, hash (fnv1a32 of the file bytes, hex), chunks:[key...], bounds:[minX,minZ,maxX,maxZ], dist}]}
 //
-// usage: node scripts/bake-island-packs.cjs [--filter=index-delta|none] [--target=3] [--measure]
+// usage: node scripts/bake-island-packs.cjs [--filter=q1|index-delta|none] [--target=3] [--measure]
 //   reads the spike bake (public/island/current.json -> <bakeId>/manifest.json + g<k>.bin) and writes public/island/<bakeId>/packs/.
 //   --measure prints gzip-9 / brotli-9 totals for the filters instead of choosing one.
 // From another script: const {writePacks}=require('./bake-island-packs.cjs'); writePacks(chunks,{outDir,bakeId,look}).
@@ -98,7 +100,7 @@ if(require.main===module){
  const targetBytes=Number(arg('target','3'))*1048576;
  if(args.includes('--measure')){
   const plan=planPacks(chunks,{targetBytes});console.log(`${chunks.length} chunks -> ${plan.length} packs (target ${MB(targetBytes)} MB)`);
-  for(const filter of ['none','index-delta']){let raw=0,gz=0,gz6=0,br=0,t=Date.now(),tg=0;
+  for(const filter of ['none','index-delta','q1']){let raw=0,gz=0,gz6=0,br=0,t=Date.now(),tg=0;
    for(const p of plan){const b=encodePack(p.chunks,{filter});raw+=b.length;gz+=zlib.gzipSync(b,{level:9}).length;gz6+=zlib.gzipSync(b,{level:6}).length;
     br+=zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9}}).length;}
    console.log(`filter ${filter.padEnd(8)} raw ${MB(raw)}  gzip-9 ${MB(gz)}  gzip-6 ${MB(gz6)}  brotli-9 ${MB(br)} MB  (${((Date.now()-t)/1000).toFixed(1)} s)`);}
