@@ -53,7 +53,7 @@ import {createIslandHeat} from '@/lib/graphics/islandHeat';import {shadowSkipMod
 import {createFocusMode} from '@/lib/graphics/focusMode';
 import {createLessonIsolation} from '@/lib/graphics/lessonIsolation';
 import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,setWaterDetail,setSunGlitter,sunGlitterLevel,setSkySeaGlow} from '@/lib/graphics/waterSurface';
-import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS,loadNpcThoughts} from '@/lib/town/npcThoughtsLazy';/* first-visit diet (Dec 1 2026): the thought book loads as the island becomes interactive */import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
+import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS,loadNpcThoughts} from '@/lib/town/npcThoughtsLazy';/* first-visit diet (Dec 1 2026): the thought book loads 3 s after the island is interactive */import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
 import {applyLambertScenery,sharpenSceneTextures} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {comicOn,lowChaseBegin,lowChaseEnd,comicTimeOverride,comicDepthSoft,comicMotionUpdate} from '@/lib/graphics/comicLook';
@@ -2972,7 +2972,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
   // only while the tab is visible, fetches the parts one tap away from anywhere (Paths, your character, a lesson, a chat); the HUD
   // focus warms what the player is standing next to; a new player's welcome starts loading with the island.
   useEffect(()=>{if(!ready||failed)return;ensureStarterKit();return prefetchOnIdle([loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson],20000);},[ready,failed]);
-  useEffect(()=>{if(ready&&!failed)void loadNpcThoughts();},[ready,failed]);
+  useEffect(()=>{if(!ready||failed)return;return prefetchOnIdle([loadNpcThoughts],3000);},[ready,failed]);// first-visit diet: the NPC thought book, 3 s after the island is interactive (chatter waits for the player to stand near someone)
   useEffect(()=>{if(!ready)return;if(hudFocus==='talk')prefetchWhenIdle(loadCoachLesson);const part=hudFocus==='talk'?loadConversation:hudFocus==='vending'?loadVending:hudFocus==='learn'?loadFieldLearning:hudFocus==='enter'?loadCoaches:null;if(part)prefetchWhenIdle(part);},[hudFocus,ready]);
   useEffect(()=>{if(!returningFromArcade&&shouldShowIslandOnboarding())prefetchPart(loadOnboarding);},[]);
   /* Travel = ring radius − knob radius from the live bounds, so a bigger (or floating) ring keeps the same dead zone and full-tilt ratios. */
