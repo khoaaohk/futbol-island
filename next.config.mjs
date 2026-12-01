@@ -23,6 +23,9 @@ const cacheAssets = [
   // release-2: the gameplay data + chunk metadata are named by the sha1 of their decoded JSON (world-index.json, no-cache, points at them)
   { source: '/island/:bake/packs/:file((?:gameplay|chunks-meta)-[0-9a-f]{12}\\.json\\.gz)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
   { source: '/island/:bake/packs/:file(p[0-9]+-[0-9a-f]{12}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  // packs-stable (Dec 1 2026): content-addressed packs + data files shared by every bake (scripts/bake-island-stable.cjs)
+  { source: '/island/p/:file([0-9a-f]{16}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  { source: '/island/p/:file((?:gameplay|chunks-meta)-[0-9a-f]{12}\\.json\\.gz)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
 ];
 // Security headers on every response (Nov 8 2026). The rule is FIRST so the specific rules below still win; Next sends the
 // headers of every matching rule, and none of these keys (no Cache-Control, no X-Robots-Tag) collides with a later rule.

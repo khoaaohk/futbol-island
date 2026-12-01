@@ -52,16 +52,16 @@ function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed
 export function prebuiltFail(reason:string){fail(reason);}
 
 async function gzJson<V>(base:string,entry:{file:string;raw:number}):Promise<V>{
- const r=await fetch(base+entry.file);if(!r.ok)throw new PrebuiltUnavailable('fetch-failed',entry.file);
+ const r=await fetch(entry.file.startsWith('/')?entry.file:base+entry.file)/* packs-stable: /island/p/ */;if(!r.ok)throw new PrebuiltUnavailable('fetch-failed',entry.file);
  const buf=await gunzipExact(new Uint8Array(await r.arrayBuffer()),entry.raw,entry.file);return JSON.parse(new TextDecoder().decode(buf)) as V;}
 
 /** The pack stream (nearest first). `order`: only these packs (a restart after a failed attempt: the packs not yet in). */
 let streamAbort:AbortController|null=null;
-function openPackStream(m:IslandManifest,order?:string[]):PackStream{
+function openPackStream(m:IslandManifest,order?:string[],whole?:IslandManifest):PackStream{
  streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
  const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
  const ahead=packsAhead();
- return streamPacks(m,{...(order?{order}:{}),signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;notePackProgress(progress);for(const f of progressFns)try{f(progress);}catch{}}});
+ return streamPacks(m,{...(order?{order}:{}),pruneWith:whole??m,signal:ac.signal,maxAlive:ahead,concurrency:ahead>3?3:2,timeoutMs:180000,retries:4,backoffMs:1500,stallMs:15000,onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;notePackProgress(progress);for(const f of progressFns)try{f(progress);}catch{}}});
 }
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
@@ -117,10 +117,10 @@ export function startPrebuiltManifest(){
    const idx=await ir.json() as {files:Record<string,{file:string;raw:number}>};
    const [cm,gd]=await Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta']),gzJson<WorldDataV1>(m.base,idx.files.gameplay)]);
    if(!Array.isArray(cm.chunks)||cm.chunks.some((c,i)=>c.i!==i))throw new PrebuiltUnavailable('version-mismatch','chunks-meta order');
-   const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
+   const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))&&!keys.has(c.key)/* packs-stable: v3 packs key chunks by their stable key */))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
-   stream=resilientPacks(m,order=>openPackStream(m,order),{attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
+   stream=resilientPacks(m,(order,mm)=>openPackStream(mm??m,order,m),{refresh:refreshManifest,onSwap:id=>beacon('pb:swap '+id),attempts:STREAM_ATTEMPTS,noProgressMs:PB_NO_PROGRESS_MS,offline:offlineNow,onRestart:(k,reason,done)=>beacon(`pb:restart ${k}/${STREAM_ATTEMPTS} ${reason} ${done}/${m.packs.length}`)});
    iter=stream[Symbol.asyncIterator]();first=iter.next();first.catch(()=>{});// opens the pump: the nearest packs download during the builders
    phase='ready';setPrebuiltPath('packs');// release-2: decided before any builder runs (world.ts waits at w:begin)
   }catch(e){fail(e instanceof PrebuiltUnavailable?e.reason:'manifest',e);}
@@ -187,9 +187,9 @@ const lazyBackdropOn=()=>{try{return new URLSearchParams(urlSearch()).get('pblaz
  * at a time, each chunk handed to the writer as a throwaway mesh (the slot's material, name and userData; views on the pack), then the
  * pack is dropped. The texture averages are taken NOW (the textures' pixels may be released later).
  */
-function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],infos:(BackdropSourceInfo|null)[]){
+function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],infos:(BackdropSourceInfo|null)[],keys?:string[]){
  primeBackdropColors(new Set(meshes.map(x=>x.material as T.Material)));
- const need=new Set<string>();infos.forEach((b,i)=>{if(b)need.add(String(i));});
+ const need=new Set<string>();infos.forEach((b,i)=>{if(b){need.add(String(i));const k=keys?.[i];if(k)need.add(k);}});const keyIdx=new Map((keys??[]).map((k,i)=>[k,i] as [string,number]));
  const order=m.packs.filter(p=>p.chunks.some(c=>need.has(c))).map(p=>p.id),inOrder=new Set(order);
  let extras:T.Mesh[]=[];
  return createLazyBackdrop(scene,()=>{extras=backdropSources(scene).extras;return planFishingBackdrop([...infos,...extras.map((e,k)=>backdropSourceInfo(e,'extra:'+k))]);},
@@ -197,7 +197,7 @@ function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],inf
    extras.forEach((e,k)=>add(e,'extra:'+k));
    const st=resilientPacks(m,o=>streamPacks(m,{order:o?o.filter(id=>inOrder.has(id)):order,signal,maxAlive:2,concurrency:1,retries:2,stallMs:15000,timeoutMs:60000}),{attempts:2,signal});
    for await(const pack of st){
-    for(const c of pack.chunks){if(!need.has(c.key))continue;const i=Number(c.key),src=meshes[i];
+    for(const c of pack.chunks){if(!need.has(c.key))continue;const i=keyIdx.get(c.key)??Number(c.key),src=meshes[i];
      const tmp=new T.Mesh(chunkToGeometry(c),src.material as T.Material);tmp.name=src.name;tmp.userData=src.userData;add(tmp,i);}
     st.release(pack.id);await tick();if(signal.aborted)return;}
   },
@@ -222,7 +222,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    extras.forEach((m,k)=>fp!.addChunk(m,'extra:'+k));
    let r=await first;first=null;let n=0,k=0,freed=0;
    while(!r.done){const pack=r.value,meshes:T.Mesh[]=[];
-    for(const c of pack.chunks){const s=slots[Number(c.key)];if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
+    for(const c of pack.chunks){const s=slotOf(c.key);if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
      if(c.count!==(s.meta as unknown as {count?:number}).count&&(s.meta as unknown as {count?:number}).count!==undefined)throw new PrebuiltFallback('count '+c.key);
      const g=chunkToGeometry(c),old=s.mesh.geometry;s.mesh.geometry=g;applyChunkMeta(s.mesh,s.meta);old.dispose();
      if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
@@ -238,7 +238,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
     stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
     await tick();r=await iter.next();}
    if(n!==slots.length)throw new PrebuiltFallback(`chunks ${n}/${slots.length}`);
-   setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,m0,slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null)) as unknown as FishingBackdrop);shadowB=sp;
+   setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,m0,slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
    beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
   finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
@@ -247,6 +247,11 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
  return streamDone;
 }
 export const prebuiltStreaming=()=>streaming;
+/** packs-stable: a pack chunk's slot: by stable key (v3 packs), else by merge index (v1 / v2). */
+let slotByKey:Map<string,Slot>|null=null;
+function slotOf(key:string):Slot|undefined{if(!slotByKey||slotByKey.size!==slots.length)slotByKey=new Map(slots.map(s=>[s.meta.key,s]));return slotByKey.get(key)??slots[Number(key)];}
+/** packs-stable: the current manifest again (a pack 404'd mid-load: a new release went out). */
+async function refreshManifest():Promise<IslandManifest|null>{try{return await loadManifest(await resolveIslandBase('comic'));}catch{return null;}}
 export const prebuiltStreamPromise=()=>streamDone;
 /** The stable-key → chunk mesh map (applyWorldData 'final'). */
 export function prebuiltChunkMap():Map<string,T.Mesh>{return new Map(slots.map(s=>[s.meta.key,s.mesh]));}
