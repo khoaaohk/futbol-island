@@ -18,9 +18,9 @@ const cacheAssets = [
   // First-visit diet (Dec 1 2026): the vending ball atlas is named by sha256(bytes)[:12] (scripts/pack-vending-atlas.py), never rewritten.
   { source: '/vending/products/:file(balls-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // Fetched on every first visit and revalidated on every return (max-age=0): plain names, so the same day + SWR as the asset folders
-  // (a replaced file still refreshes within a day), not immutable.
+  // (a replaced file still refreshes within a day), not immutable. (app/favicon.ico is left alone: Next's metadata route sends its own
+  // max-age=0 too, and two Cache-Control headers would conflict.)
   { source: '/stadium/dripfc/:file([a-z0-9-]+\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
-  { source: '/favicon.ico', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
 ];
 // Security headers on every response (Nov 8 2026). The rule is FIRST so the specific rules below still win; Next sends the
 // headers of every matching rule, and none of these keys (no Cache-Control, no X-Robots-Tag) collides with a later rule.
