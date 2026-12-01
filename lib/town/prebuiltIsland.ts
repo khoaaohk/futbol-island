@@ -88,11 +88,13 @@ export function startPrebuiltManifest(){
    const base=await resolveIslandBase('comic');const m=await loadManifest(base);beacon('pb:manifest');
    // pb5 (Dec 1): a slow first visit builds on the device THIS time (the download would cost more than the packs save); the title
    // prefetch goes on in the background (low priority, download only: nothing is decoded) so the next visit reads the cache.
-   // The choice is made at the Play tap: a warm build started by Start / Welcome back (behind the title) waits here, idle, while the
-   // title prefetch runs (at most CHOOSE_WAIT_MS), so the cache and the measured throughput are known. No title (a resume): at once.
-   if(chooseOn()){const t0=Date.now();
-    while((phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS)await new Promise(r=>setTimeout(r,250));
-    const cached=await cachedPackBytes(m),conn=connInfo(),mt=prefetchMeter(),c=choosePackPath({total:m.bytes,cached,conn,meter:mt});
+   // A clear answer (mostly cached, or the Network Information API: Save-Data / 2g / 3g / downlink) is taken at once, also by a warm
+   // build behind the title (its head start matters: measured Fast 4G, waiting for Play cost the device build 3.6 s). An answer that
+   // rests on the title prefetch's measured throughput (Safari: no API) or on no data waits, idle, while that prefetch runs and Play
+   // is not tapped (at most CHOOSE_WAIT_MS). No title (a resume): at once.
+   if(chooseOn()){const t0=Date.now(),conn=connInfo();const decide=async()=>choosePackPath({total:m.bytes,cached:await cachedPackBytes(m),conn,meter:prefetchMeter()});
+    let c=await decide();
+    while(!c.sure&&(phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS){await new Promise(r=>setTimeout(r,500));c=await decide();}
     if((phase as Phase)!=='loading')return;
     if(!c.packs){beacon(('pb:choose device slow '+c.reason).slice(0,72));phase='off';why='slow';
      // the prefetch (running or not) waits until the device build is done (prebuiltDone + BG_PREFETCH_DELAY_MS): no shared bandwidth

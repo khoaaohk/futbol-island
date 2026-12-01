@@ -112,7 +112,9 @@ assert.ok(mS.packs.length>=4,'several packs');
  assert.equal(C({total:T,cached:0.7*T,conn:{effectiveType:'4g',downlink:9}}).packs,true,'Fast 4G, 70% cached: packs');
  assert.equal(C({total:T,cached:0,conn:{effectiveType:'4g',downlink:10},meter:{bytes:2e6,ms:100}}).packs,true,'at the cap: measured fast');
  assert.equal(C({total:T,cached:0,meter:{bytes:1e6,ms:1600}}).packs,false,'Safari: measured 5 Mbps');
- assert.equal(C({total:T,cached:0,meter:{bytes:1e5,ms:1000}}).reason,'nodata','too small a sample');assert.equal(C({total:T,cached:0}).reason,'nodata');
+ assert.equal(C({total:T,cached:0,meter:{bytes:1e5,ms:1000}}).reason,'nodata','too small a sample');
+ // sure = taken at once (a warm build behind the title keeps its head start); measured / no data = wait for Play or the prefetch
+ assert.equal(C({total:T,cached:0,conn:{effectiveType:'4g',downlink:9}}).sure,true);assert.equal(C({total:T,cached:0,meter:{bytes:1e6,ms:1600}}).sure,false);assert.equal(C({total:T,cached:0}).sure,false);assert.equal(C({total:T,cached:0}).reason,'nodata');
  const cs=cacheStub(),srv=server(dirS);const m=await L.loadManifest(BASE,{fetchImpl:srv.fetch});assert.equal(await L.cachedPackBytes(m,cs),0);
  await drain(m,{fetchImpl:srv.fetch,caches:cs});assert.equal(await L.cachedPackBytes(m,cs),m.bytes);
  // a device build chosen for a slow network holds the prefetch (no shared bandwidth); released, it finishes

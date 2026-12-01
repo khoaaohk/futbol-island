@@ -413,15 +413,15 @@ export const PB_SLOW_DOWNLINK_MBPS=6,PB_DOWNLINK_CAP_MBPS=10;
 /** the title prefetch's throughput is trusted from this many bytes on. */
 export const PB_MIN_SAMPLE_BYTES=256*1024;
 export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean};
-export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number}):{packs:boolean;reason:string}{
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number}):{packs:boolean;reason:string;sure:boolean}{
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??PB_AFFORD_MS,c=i.conn??null;
- if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached'};
- if(c?.saveData)return {packs:false,reason:'savedata'};
- if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType};
+ if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
+ if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
+ if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
  const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
  const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
- if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS)return {packs:false,reason:`downlink ${dl}`};const e=eta(dl);return e>afford?{packs:false,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`}:{packs:true,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`};}
+ if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
  const mt=i.meter;
- if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);const r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;return e>afford?{packs:false,reason:r}:{packs:true,reason:r};}
- return {packs:true,reason:'nodata'};
+ if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);const r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;return {packs:e<=afford,reason:r,sure:false};}
+ return {packs:true,reason:'nodata',sure:false};
 }
