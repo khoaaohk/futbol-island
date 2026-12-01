@@ -88,40 +88,78 @@ function free(a:Attr,label:string){
  // A later needsUpdate on the empty array is dropped (three would throw on the size change) and recorded; a new array uploads as usual.
  Object.defineProperty(a,'needsUpdate',{configurable:true,set(v:boolean){if(v===true){if(current===empty){touched=false;touch('needsUpdate');return;}a.version++;}}});
 }
-/** One pass over the scene (cheap: a traversal and a few comparisons per attribute). Returns the bytes freed by this pass. */
+/** One pass over the scene (a traversal and a few comparisons per attribute, plus the bounds of geometries that lack them). Returns the
+ *  bytes freed by this pass. Runs the sliceable job below to its end in one task. */
 export function freeGeometryCopies(scene:T.Object3D,exclude:readonly T.Object3D[]=[],now=performance.now()):number{
+ const job=freeGeometryCopiesJob(scene,exclude,now);let r=job.next();while(!r.done)r=job.next();return r.value;
+}
+/** lag_free (lib/lagSwitches.ts, HITCHES-DEC1 item 3): the same pass as a generator that yields every JOB_CHUNK nodes / geometries, so a
+ *  driver (runIdleSlices) can spread it over idle slices of a few ms instead of one 350-480 ms task. The scene may change between slices:
+ *  objects added after the walk are simply not looked at this pass (as with objects added after a one-task pass); an object removed
+ *  after the walk can still have its static copies freed (it was drawn and settled; three keeps its GPU buffers until disposal). */
+export const JOB_CHUNK=48;
+export function* freeGeometryCopiesJob(scene:T.Object3D,exclude:readonly T.Object3D[]=[],now=performance.now()):Generator<void,number,void>{
  const before=geometryFreeStats.freedBytes;geometryFreeStats.passes++;
  const skip=new Set<T.Object3D>(exclude),keep=new Set<object>();
  const skipped=(o:T.Object3D)=>skip.has(o)||o.userData.keepCpu===true;
  const geoOf=(o:T.Object3D)=>{const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;return g&&g.isBufferGeometry?g:null;};
  const keepAll=(g:T.BufferGeometry)=>{for(const k in g.attributes)keep.add(g.attributes[k]);if(g.index)keep.add(g.index);for(const k in g.morphAttributes)for(const a of g.morphAttributes[k])keep.add(a);};
- // 1. Kept subtrees and kept / skinned / morphed geometries: their attributes stay everywhere (one attribute can be shared).
- const collect=(o:T.Object3D,inKept:boolean)=>{const k=inKept||skipped(o),g=geoOf(o);
+ let n=0;
+ // 1. Kept subtrees and kept / skinned / morphed geometries: their attributes stay everywhere (one attribute can be shared). The walk
+ //    also lists every object outside a skipped subtree (step 2), depth first as before.
+ const stack:[T.Object3D,boolean][]=[[scene,false]],walk:T.Object3D[]=[],all:T.Object3D[]=[];
+ while(stack.length){
+  const [o,inKept]=stack.pop()!;const k=inKept||skipped(o),g=geoOf(o);
   if(g&&(k||g.userData.keepCpu===true||(o as T.SkinnedMesh).isSkinnedMesh||Object.keys(g.morphAttributes).length))keepAll(g);
-  for(const c of o.children)collect(c,k);};
- collect(scene,false);
+  all.push(o);if(!k)walk.push(o);// k: this node or an ancestor is skipped (the old visit() returned there)
+  for(let i=o.children.length-1;i>=0;i--)stack.push([o.children[i],k]);
+  if(++n%JOB_CHUNK===0)yield;
+ }
  // 2. Bounds first, for every geometry (two geometries can share one attribute: neither may compute its bounds from a freed array).
  const users=new Map<T.BufferGeometry,{objects:T.Object3D[];list:Attr[]}>();
- const visit=(o:T.Object3D)=>{
-  if(skipped(o))return;
+ for(const o of walk){
   const g=geoOf(o);
   if(g&&g.attributes.position&&!freed.has(g.attributes.position)){if(!g.boundingBox)g.computeBoundingBox();if(!g.boundingSphere)g.computeBoundingSphere();}
   if(g){let u=users.get(g);if(!u){u={objects:[],list:[]};users.set(g,u);}u.objects.push(o);}
-  for(const c of o.children)visit(c);
- };
- visit(scene);
+  if(++n%JOB_CHUNK===0)yield;
+ }
  // What the keep marks hold back (each attribute once).
  const held=new Set<object>();for(const a of keep)if(eligible(a as Attr,now,null))held.add(a);
- const heldMarked=(o:T.Object3D)=>{const g=geoOf(o);if(g){for(const k in g.attributes){const a=g.attributes[k];if(kept.has(a)&&eligible(a as Attr,now,null))held.add(a);}}for(const c of o.children)heldMarked(c);};heldMarked(scene);
+ for(const o of all){const g=geoOf(o);if(g){for(const k in g.attributes){const a=g.attributes[k];if(kept.has(a)&&eligible(a as Attr,now,null))held.add(a);}}}
  let heldBytes=0;for(const a of held)heldBytes+=(a as Attr).array.byteLength;geometryFreeStats.keptBytes=heldBytes;
+ yield;
  // 3. Which attributes go (all users of a geometry are known before anything is freed), the readers' hooks, then the free.
  for(const [g,u] of users){
   for(const k in g.attributes){const a=g.attributes[k] as Attr;if(eligible(a,now,keep))u.list.push(a);}
   if(eligible(g.index as Attr,now,keep))u.list.push(g.index as Attr);
   if(!u.list.length){users.delete(g);continue;}
   if(!g.boundingBox)g.computeBoundingBox();if(!g.boundingSphere)g.computeBoundingSphere();
+  if(++n%JOB_CHUNK===0)yield;
  }
- for(const [g,u] of users)for(const fn of hooks){try{fn(g,u.objects);}catch{/* a reader's snapshot failed: it falls back to its own path */}}
- for(const [g,u] of users){const label=(u.objects[0]?.name||'(unnamed)')+':';for(const a of u.list)free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>g.attributes[k]===a)??'?'));}
+ for(const [g,u] of users){for(const fn of hooks){try{fn(g,u.objects);}catch{/* a reader's snapshot failed: it falls back to its own path */}}if(++n%8===0)yield;}
+ for(const [g,u] of users){
+  const label=(u.objects[0]?.name||'(unnamed)')+':';
+  // a later slice re-checks: an attribute changed (version bump) or newly kept since the walk is left alone
+  for(const a of u.list)if(!freed.has(a)&&a.version===0&&!kept.has(a))free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>g.attributes[k]===a)??'?'));
+  if(++n%JOB_CHUNK===0)yield;
+ }
  return geometryFreeStats.freedBytes-before;
+}
+/** Drive a sliceable job in slices of at most `sliceMs`: requestIdleCallback where it exists (timeout `idleTimeoutMs`), otherwise a
+ *  task just after an animation frame, skipped while that frame is already late (more than `lateMs` after the frame's start). Returns a
+ *  cancel function; `done` gets the job's return value. */
+export function runIdleSlices<R>(job:Generator<void,R,void>,done:(r:R)=>void=()=>{},sliceMs=4,idleTimeoutMs=500,lateMs=12):()=>void{
+ let cancelled=false,handle=0,kind:'idle'|'raf'|'timeout'='timeout';
+ const ric=(globalThis as {requestIdleCallback?:(cb:(d:{timeRemaining:()=>number;didTimeout:boolean})=>void,o?:{timeout:number})=>number}).requestIdleCallback;
+ const cic=(globalThis as {cancelIdleCallback?:(h:number)=>void}).cancelIdleCallback;
+ const slice=(budget:number):boolean=>{const end=performance.now()+Math.max(1,Math.min(sliceMs,budget));let r=job.next();while(!r.done&&performance.now()<end)r=job.next();if(r.done){done(r.value);return true;}return false;};
+ const next=()=>{
+  if(cancelled)return;
+  if(ric){kind='idle';handle=ric(d=>{if(cancelled)return;if(!slice(d.didTimeout?sliceMs:d.timeRemaining()))next();},{timeout:idleTimeoutMs});return;}
+  kind='raf';handle=requestAnimationFrame(t0=>{if(cancelled)return;kind='timeout';handle=window.setTimeout(()=>{if(cancelled)return;
+   if(performance.now()-t0>lateMs){next();return;}// the frame is late: leave it alone, try after the next one
+   if(!slice(sliceMs))next();},0);});
+ };
+ next();
+ return ()=>{cancelled=true;if(kind==='idle')cic?.(handle);else if(kind==='raf')cancelAnimationFrame(handle);else clearTimeout(handle);};
 }

@@ -134,6 +134,7 @@ import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
 import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {memOn} from '@/lib/memSwitches';
 import {lagOn} from '@/lib/lagSwitches';// play-lag fixes (HITCHES-DEC1): each behind &lag_<name>=0
+import {createPlayCompile,watchNewPrograms,type PlayCompile} from '@/lib/graphics/playCompile';import {freeGeometryCopiesJob,runIdleSlices} from '@/lib/graphics/geometryCopies';import {isProductionHost} from '@/lib/dev/debugHooks';
 import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
 import {comicTrim,FAR_PEOPLE_SHADOW} from '@/lib/graphics/comicHeatTrim';
 import {createCharacterArrival} from '@/lib/graphics/characterArrival';
@@ -1480,6 +1481,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // mutation that can restyle the page's :has() rules). Write only on change, like setUIHidden.
     const setCardInactive=(button:HTMLButtonElement)=>{if(!button.disabled)button.disabled=true;if(button.tabIndex!==-1)button.tabIndex=-1;};
     let uploadGate:UploadGate|null=null;let canvasGate:CanvasUploadGate|null|undefined;const uploadDone=(st:UploadGate['stats'])=>{(window as Window&{__fiUpload?:unknown}).__fiUpload=st;};
+    let playCompile:PlayCompile|null=null;// lag_compile: Town's real scene compiled behind the loading card (lib/graphics/playCompile.ts)
     let firstFrame=true,lastRendered=0,shadowElevation=0,boostLean=0,flightHeading=player.root.rotation.y;
     // Summit Isle hops (lib/town/slopeHop.ts): the landing squash (strength 0…1, age s), the in-air pitch, and the camera's eased height.
     let hopSquash=0,hopAge=9,hopPitch=0,camGroundY=NaN;
@@ -2130,7 +2132,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     if(geometryFreeEnabled(window.location.search,{comic:comicOn(),coarse:window.matchMedia('(pointer: coarse)').matches})){installUploadMarks();let passes=0,ready=false;
      // Until the backdrop is built, the chunks it copies from (and the umbrella canopies it copies whole) are held back; the rest goes now.
      const held=()=>{const out:T.Object3D[]=[player.root];if(ready)return out;for(const o of scene.children)if(isChunk(o))out.push(o);scene.traverse(o=>{if(o.userData.umbrellaAnimated)out.push(o);});return out;};
-     const pass=()=>{if(!disposed&&!glGone&&!document.hidden)freeGeometryCopies(scene,held());};
+     let slicing:(()=>void)|null=null;disposers.add(()=>slicing?.());
+     const pass=()=>{if(disposed||glGone||document.hidden)return;if(!lagOn('free')){freeGeometryCopies(scene,held());return;}if(!slicing)slicing=runIdleSlices(freeGeometryCopiesJob(scene,held()),()=>{slicing=null;});};// lag_free: <= 4 ms idle slices, never in a late frame
      const prep=()=>{if(disposed)return;if(focus.prepareBackdrop(8)){if(!ready){ready=true;pass();}}else window.setTimeout(prep,16);};window.setTimeout(prep,8000);
      const geoTimer=window.setInterval(()=>{pass();if(++passes===4){clearInterval(geoTimer);const slow=window.setInterval(pass,60_000);disposers.add(()=>clearInterval(slow));}},15_000);disposers.add(()=>clearInterval(geoTimer));
      (window as unknown as {__fi2?:Record<string,unknown>}).__fi2&&Object.assign((window as unknown as {__fi2:Record<string,unknown>}).__fi2,{geoFree:geometryFreeStats,freeGeometry:()=>{focus.prepareBackdrop(Infinity);ready=true;return freeGeometryCopies(scene,[player.root],Infinity);}});}
@@ -2159,6 +2162,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(firstFrame&&canvasGate?.pending()&&!disposed){frame=requestAnimationFrame(animate);if(!document.hidden&&!glGone)canvasGate.step();last=now;accumulator=0;return;}/* mem_canvas: the rest of the visible scene's canvas textures, in slices behind the loading fill, so each is released before frame 0 */
       if(firstFrame&&canvasGate){bootMark('town:canvas-upload-done');canvasGate=null;}/* mem_upload: one upload slice per frame behind the loading fill before the first frame (lib/graphics/uploadBudget.ts) */
       if(firstFrame&&uploadGate){bootMark('town:upload-done');uploadDone(uploadGate.stats);uploadGate.dispose();uploadGate=null;}
+      if(firstFrame&&!disposed&&lagOn('compile')){if(!playCompile){playCompile=createPlayCompile(renderer,scene,camera,beacon);disposers.add(()=>playCompile?.dispose());}if(playCompile.pending()){frame=requestAnimationFrame(animate);last=now;accumulator=0;return;}if(!isProductionHost(location.hostname)){const stop=watchNewPrograms(renderer,n=>console.info('[lag_compile] programs first made in play:',n.join(', ')));disposers.add(stop);}}/* lag_compile */
       loopSleeping=false;if(firstFrame)bootMark('town:frame0-start');
       if(disposed||isVideoPlaying()){last=now;accumulator=0;return;}frame=requestAnimationFrame(animate);
       if(document.hidden||glGone){last=now;return;}

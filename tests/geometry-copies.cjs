@@ -70,4 +70,12 @@ assert.match(fs.readFileSync(path.join(ROOT,'lib/town/islandWarm.ts'),'utf8'),/i
 assert.match(fs.readFileSync(path.join(ROOT,'lib/graphics/player.ts'),'utf8'),/const root = keepCpu\(new T\.Group\(\)\)/,'character rigs');
 const vend=fs.readFileSync(path.join(ROOT,'lib/graphics/vendingMachines.ts'),'utf8');
 assert.match(vend,/const root=keepCpu\(new T\.Group\(\)\);root\.name='vending-machines'/,'cabinets (cutFront)');assert.match(vend,/onBeforeFree\(/,'occluder triangles');assert.match(vend,/unhookFree\(\)/);
+// lag_free (Dec 1 2026): the sliceable job frees exactly what the one-task pass frees, yielding between chunks
+{const mk=()=>{const sc=new T.Scene();const keepG=G.keepCpu(new T.Group());sc.add(keepG);const gs=[];for(let i=0;i<120;i++){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(big(2000),3));upload(g);gs.push(g);(i%10===0?keepG:sc).add(mesh(g));}return {sc,gs};};
+ now+=1e6;const A=mk(),B=mk();now+=G.SETTLE_MS+1;
+ const syncBytes=G.freeGeometryCopies(A.sc,[]);
+ const job=G.freeGeometryCopiesJob(B.sc,[]);let yields=0,r=job.next();while(!r.done){yields++;r=job.next();}
+ assert.equal(r.value,syncBytes,'same bytes');assert.ok(yields>=4,'yields between chunks: '+yields);
+ assert.deepEqual(B.gs.map(g=>g.attributes.position.array.length===0),A.gs.map(g=>g.attributes.position.array.length===0),'same attributes freed');
+ assert.equal(A.gs.filter(g=>g.attributes.position.array.length>0).length,12,'kept subtree untouched');}
 console.log('geometry-copies: ok');
