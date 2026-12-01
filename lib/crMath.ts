@@ -47,9 +47,19 @@ function round(r,fallback){const H=r[0],L=r[1];if(!isFinite(H)||H===0)return H;c
  if(L>0){if((up-H)/2-L<tol){stats.ambiguous++;return fallback();}}else if(L<0){if((H-dn)/2+L<tol){stats.ambiguous++;return fallback();}}else{/* exact */}
  return H;}
 // ---- kernels on |r| <= ~0.8 (dd) ----
-function sinK(r){const r2=mul(r,r);let s=INVF[29];for(let n=27;n>=1;n-=2){s=mul(s,r2);s=n%4===1?add(INVF[n],s):add(neg(INVF[n]),s);}return mul(s,r);}
+// prebuilt-2 (Nov 30): sinK / cosK with the double-double steps written out on scalars (the SAME operations in the same order as
+// mul / add above, so bit-identical results) instead of a fresh [hi, lo] array per step: the series is 15 mul + 15 add per call and the
+// arrays were most of the image-mode build's crMath cost (sin: 2.8 M calls per island).
+let SH=0,SL=0;
+function mulS(a0,a1,b0,b1){const p=a0*b0;let t=SPLIT*a0;const ah=t-(t-a0),al=a0-ah;t=SPLIT*b0;const bh=t-(t-b0),bl=b0-bh;let e=((ah*bh-p)+ah*bl+al*bh)+al*bl;e+=a0*b1+a1*b0;const s=p+e;SH=s;SL=e-(s-p);}
+function addS(a0,a1,b0,b1){let s=a0+b0;const bb=s-a0;let e=(a0-(s-bb))+(b0-bb);const t=a1+b1,bt=t-a1,f=(a1-(t-bt))+(b1-bt);e+=t;let s2=s+e;e=e-(s2-s);s=s2;e+=f;s2=s+e;SH=s2;SL=e-(s2-s);}
+function sinK(r){mulS(r[0],r[1],r[0],r[1]);const q0=SH,q1=SL;let h=INVF[29][0],l=INVF[29][1];
+ for(let n=27;n>=1;n-=2){mulS(h,l,q0,q1);const c=INVF[n];if(n%4===1)addS(c[0],c[1],SH,SL);else addS(-c[0],-c[1],SH,SL);h=SH;l=SL;}
+ mulS(h,l,r[0],r[1]);return [SH,SL];}
 // careful: series sin = r - r^3/3! + r^5/5! ...; Horner coefficient sign by n: n=1 +, 3 -, 5 +, ... (n%4===1 -> +)
-function cosK(r){const r2=mul(r,r);let s=neg(INVF[30]);for(let n=28;n>=0;n-=2){s=mul(s,r2);s=n%4===0?add(INVF[n],s):add(neg(INVF[n]),s);}return s;}
+function cosK(r){mulS(r[0],r[1],r[0],r[1]);const q0=SH,q1=SL;let h=-INVF[30][0],l=-INVF[30][1];
+ for(let n=28;n>=0;n-=2){mulS(h,l,q0,q1);const c=INVF[n];if(n%4===0)addS(c[0],c[1],SH,SL);else addS(-c[0],-c[1],SH,SL);h=SH;l=SL;}
+ return [h,l];}
 function expK(r){/* |r| <= 0.35: Taylor */let s=INVF[27];for(let n=26;n>=0;n--){s=mul(s,r);s=add(INVF[n],s);}return s;}
 // ---- argument reduction for sin/cos: x = k pi/2 + r ----
 // |x| >= 2^22: exact reduction with BigInt (x = M * 2^E, pi/2 to 360 bits; good to |x| < 2^200)
@@ -97,8 +107,15 @@ function powCR(x,y,native){stats.calls++;if(!(x>0)||!isFinite(x)||!isFinite(y)||
  const l=logdd(x),t=mul1(l,y);if(Math.abs(t[0])>708)return native(x,y);const {e,k}=expdd(t);return round(scale(e,k),()=>native(x,y));}
 // install / uninstall on a Math object (the bake's realm Math and the vm sandbox's Math both)
 const NAMES=['sin','cos','tan','exp','log','atan','atan2','asin','acos','cbrt','pow'];
-function makeFns(N){return {sin:x=>trig(+x,0,N.sin),cos:x=>trig(+x,1,N.cos),tan:x=>trig(+x,2,N.tan),exp:x=>exp(+x,N.exp),log:x=>log(+x,N.log),atan:x=>atan(+x,N.atan),
- atan2:(y,x)=>atan2(+y,+x,N.atan2),asin:x=>asin(+x,N.asin),acos:x=>acos(+x,N.acos),cbrt:x=>cbrt(+x,N.cbrt),pow:(x,y)=>powCR(+x,+y,N.pow)};}
+// prebuilt-2 (Nov 30): MEMOISED. The builders call these with the same arguments again and again (ring segments sin(2 pi i / n), the
+// sRGB conversions' pow(x, 2.4), repeated props), and a double-double evaluation costs microseconds; a Map hit is ~50 ns. The functions
+// are pure, so the results are bit-for-bit the same. Each table is cleared when it reaches MEMO_MAX entries (bounded memory).
+const MEMO_MAX=1<<16;
+function memo1(f){let m=new Map();return x=>{x=+x;if(x===0)return f(x);/* Map keys: -0 is 0 */let r=m.get(x);if(r===undefined){r=f(x);if(m.size>=MEMO_MAX)m=new Map();m.set(x,r);}return r;};}
+function memo2(f){let m=new Map(),n=0;return (a,b)=>{a=+a;b=+b;if(a===0||b===0)return f(a,b);let row=m.get(a);if(row===undefined){if(n>=MEMO_MAX){m=new Map();n=0;}row=new Map();m.set(a,row);}let r=row.get(b);if(r===undefined){r=f(a,b);row.set(b,r);n++;}return r;};}
+function makeFns(N){return {sin:memo1(x=>trig(x,0,N.sin)),cos:memo1(x=>trig(x,1,N.cos)),tan:memo1(x=>trig(x,2,N.tan)),exp:memo1(x=>exp(x,N.exp)),log:memo1(x=>log(x,N.log)),atan:memo1(x=>atan(x,N.atan)),
+ atan2:memo2((y,x)=>atan2(y,x,N.atan2)),asin:memo1(x=>asin(x,N.asin)),acos:memo1(x=>acos(x,N.acos)),cbrt:memo1(x=>cbrt(x,N.cbrt)),pow:memo2((x,y)=>powCR(x,y,N.pow))};}
 const ORIG={};for(const k of NAMES)ORIG[k]=Math[k];// the engine's own functions, captured at load (fallbacks)
-function install(M){const saved={};for(const k of NAMES)saved[k]=M[k];const f=makeFns(ORIG);for(const k of NAMES)M[k]=f[k];return ()=>{for(const k of NAMES)M[k]=saved[k];};}
+let shared=null;// one set of memo tables for the page (install runs around every builder slice)
+function install(M){const saved={};for(const k of NAMES)saved[k]=M[k];const f=shared??=makeFns(ORIG);for(const k of NAMES)M[k]=f[k];return ()=>{for(const k of NAMES)M[k]=saved[k];};}
 export {powCR as _powCR,install,makeFns,stats,NAMES};
