@@ -4,7 +4,9 @@
 // e.g. node scripts/check-live-island.cjs https://futbolisland.app
 // Fetches <baseUrl>/island/current.json, the bake's manifest + world-index, the first and the last pack, and checks:
 //   - the deployment HAS a bake (else every device builds the island itself: the site works, slower);
-//   - each fetched pack: 200, Content-Length = manifest bytes, name = sha256 of the body, Cache-Control immutable, octet-stream,
+//   - manifest v1 / v2 (files in the bake folder) or v3 (packs-stable: absolute /island/p/<sha256 of the DECODED bytes>.bin files
+//     shared by every bake, per-chunk content hashes `ch`);
+//   - each fetched pack: 200, Content-Length = manifest bytes, name = sha256 of the body (v3: of the gunzipped body), Cache-Control immutable, octet-stream,
 //     gunzip size = manifest raw, sha1 of the gunzipped body = manifest rsha;
 //   - chunks-meta / gameplay: gunzip sha1 = world-index sha1;
 //   - against a LOCAL bake of the same commit (`npm run build` or `node --expose-gc scripts/bake-island.cjs`): the same bake id (chunk
@@ -19,6 +21,8 @@ const look=opt('look','comic'),localRoot=path.resolve(__dirname,'..',opt('local'
 if(!baseUrl){console.error('usage: node scripts/check-live-island.cjs <baseUrl> [--local=public/island] [--look=comic]');process.exit(2);}
 let bad=0;const ok=(c,msg)=>{console.log((c?'ok   ':'FAIL ')+msg);if(!c)bad++;return c;};
 const sha=(alg,b)=>crypto.createHash(alg).update(b).digest('hex');
+/** packs-stable: an absolute file (/island/p/…) is served from the site root, else from the bake's packs folder. */
+const fileUrl=(pb,f)=>f.startsWith('/')?baseUrl+f:pb+f;
 async function get(u){const r=await fetch(u,{cache:'no-store',headers:{'user-agent':'fi-check-live-island'}});const b=Buffer.from(await r.arrayBuffer());return {r,b};}
 (async()=>{
  const {r:cr,b:cb}=await get(baseUrl+'/island/current.json');
@@ -36,21 +40,26 @@ async function get(u){const r=await fetch(u,{cache:'no-store',headers:{'user-age
  const m=JSON.parse(mb.toString('utf8'));
  ok(m.bakeId===id&&Array.isArray(m.packs)&&m.packs.length>0,`manifest: ${m.packs.length} packs, ${(m.bytes/1048576).toFixed(1)} MB gzip, ${(m.raw/1048576).toFixed(1)} MB raw`);
  if(info)ok(m.packs.length===info.packs&&m.raw===info.raw,'manifest agrees with current.json info');
+ const v3=m.v===3;console.log(`note manifest v${m.v}${v3?` (${m.layout}, ${m.content})`:''}`);
+ if(v3){const keys=m.packs.flatMap(p=>p.chunks);ok(m.content==='sha256-raw'&&m.packs.every(p=>/^\/island\/p\/[0-9a-f]{16}\.bin$/.test(p.file)),'v3: every pack is content-addressed under /island/p/');
+  ok(!!m.ch&&keys.every(k=>typeof m.ch[k]==='string')&&new Set(keys).size===keys.length,`v3: ${keys.length} chunks, each with a content hash, no duplicates`);}
  let lm=null;try{lm=JSON.parse(fs.readFileSync(path.join(localRoot,id,'packs','manifest.json'),'utf8'));}catch{}
  for(const p of [m.packs[0],m.packs[m.packs.length-1]]){
-  const {r,b}=await get(pb+p.file);const cc=r.headers.get('cache-control')||'',ct=r.headers.get('content-type')||'',cl=Number(r.headers.get('content-length')||b.length);
+  const {r,b}=await get(fileUrl(pb,p.file));const cc=r.headers.get('cache-control')||'',ct=r.headers.get('content-type')||'',cl=Number(r.headers.get('content-length')||b.length);
   ok(r.ok,`${p.file} ${r.status}`);ok(b.length===p.bytes&&cl===p.bytes,`${p.id} size ${b.length} = manifest ${p.bytes}`);
-  ok(p.file.includes(sha('sha256',b).slice(0,12)),`${p.id} name = sha256 of the body`);
+  if(!v3)ok(p.file.includes(sha('sha256',b).slice(0,12)),`${p.id} name = sha256 of the body`);
   ok(/immutable/.test(cc)&&/max-age=31536000/.test(cc),`${p.id} cache-control: ${cc}`);ok(/application\/octet-stream/.test(ct),`${p.id} content-type: ${ct}`);
   ok(!r.headers.get('content-encoding'),`${p.id} no content-encoding (${r.headers.get('content-encoding')||'none'})`);
   let raw=null;try{raw=zlib.gunzipSync(b);}catch(e){ok(false,`${p.id} gunzip: ${e.message}`);}
+  if(raw&&v3)ok(p.file.includes(sha('sha256',raw).slice(0,16)),`${p.id} name = sha256 of the decoded body`);
   if(raw){ok(raw.length===p.raw,`${p.id} raw ${raw.length} = manifest ${p.raw}`);if(p.rsha)ok(sha('sha1',raw).slice(0,12)===p.rsha,`${p.id} decoded sha1 = manifest rsha ${p.rsha}`);
    const lp=lm?.packs?.find(x=>x.id===p.id);if(lp?.rsha)ok(lp.rsha===p.rsha,`${p.id} decoded bytes = the local bake's`);}
  }
  const {r:wr,b:wb}=await get(pb+'world-index.json');
  if(ok(wr.ok,`world-index.json ${wr.status}`)){const wi=JSON.parse(wb.toString('utf8'));
   for(const name of ['chunks-meta','gameplay']){const f=wi.files?.[name];if(!ok(!!f,`world-index lists ${name}`))continue;
-   const {r,b}=await get(pb+f.file);if(!ok(r.ok,`${f.file} ${r.status}`))continue;
+   const {r,b}=await get(fileUrl(pb,f.file));if(!ok(r.ok,`${f.file} ${r.status}`))continue;
+   ok(/immutable/.test(r.headers.get('cache-control')||''),`${name} cache-control: ${r.headers.get('cache-control')}`);
    let raw=null;try{raw=zlib.gunzipSync(b);}catch(e){ok(false,`${name} gunzip: ${e.message}`);continue;}
    ok(raw.length===f.raw&&sha('sha1',raw).slice(0,12)===f.sha1,`${name}: raw ${raw.length}, sha1 ${f.sha1}`);
    if(info)ok(f.sha1===(name==='gameplay'?info.data:info.meta),`${name} = current.json info`);}}

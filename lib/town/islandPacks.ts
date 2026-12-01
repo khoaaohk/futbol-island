@@ -13,10 +13,10 @@
 export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=2;
 /** Pack versions this loader decodes: 1 = plain attributes, 2 = filter 'q1' quantised attributes (pb-size, Nov 30 2026). Any other
  *  version is 'version-mismatch' -> the device builds the island as before. */
-export const ISLAND_VERSIONS:readonly number[]=[1,2];
+export const ISLAND_VERSIONS:readonly number[]=[1,2,3];// packs-stable: 3 = MANIFEST v3 (stable keys, content-addressed /island/p/ files; scripts/bake-island-stable.cjs); pack headers stay v2
 const MAGIC=0x31504946;// 'FIP1'
 
-export type UnavailableReason='no-manifest'|'version-mismatch'|'fetch-failed'|'decode-unsupported'|'integrity'|'aborted';
+export type UnavailableReason='no-manifest'|'version-mismatch'|'fetch-failed'|'decode-unsupported'|'integrity'|'aborted'|'stale-bake';
 export class PrebuiltUnavailable extends Error{
  readonly reason:UnavailableReason;readonly detail:string;
  constructor(reason:UnavailableReason,detail=''){super(`prebuilt island unavailable: ${reason}${detail?' ('+detail+')':''}`);this.name='PrebuiltUnavailable';this.reason=reason;this.detail=detail;}
@@ -24,7 +24,9 @@ export class PrebuiltUnavailable extends Error{
 
 export type PackEntry={id:string;file:string;bytes:number;raw:number;hash:string;chunks:string[];bounds:[number,number,number,number];dist:number};
 export type IslandManifest={format:string;v:number;bakeId:string;look:string;spawn:{x:number;z:number};filter:string;encoding:'gzip';raw:number;bytes:number;packs:PackEntry[];
- /** set by loadManifest: the folder the manifest came from (ends with '/'). */ base:string};
+ /** set by loadManifest: the folder the manifest came from (ends with '/'). */ base:string;
+ /** packs-stable (v3): 'rings' | 'areas'; 'sha256-raw' = pack files named by content under /island/p/ (absolute `file`), shared by
+  *  every bake; `ch` = each chunk's content hash (stable key -> hash). */ layout?:string;content?:string;ch?:Record<string,string>};
 export type ElemType='f32'|'f16'|'u16'|'u32'|'i16'|'u8'|'i8'|'i32';
 export type ViewArray=Float32Array|Uint16Array|Uint32Array|Int16Array|Uint8Array|Int8Array|Int32Array;
 export type ChunkAttribute={array:ViewArray;type:ElemType;itemSize:number;normalized:boolean};
@@ -34,7 +36,7 @@ export type PackChunk={key:string;packId:string;count:number;attributes:Record<s
  /** bake metadata passed through (today {i: merge index, tag, mat, cast}). */ meta:Record<string,unknown>|null};
 export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[]};
 export type FetchLike=(url:string,init?:RequestInit)=>Promise<Response>;
-type CacheLike={match(url:string):Promise<Response|undefined>;put(url:string,r:Response):Promise<void>;delete(url:string):Promise<boolean>};
+type CacheLike={match(url:string):Promise<Response|undefined>;put(url:string,r:Response):Promise<void>;delete(url:string|Request):Promise<boolean>;keys?():Promise<readonly (Request|{url:string})[]>};
 export type CachesLike={open(name:string):Promise<CacheLike>;keys():Promise<string[]>;delete(name:string):Promise<boolean>};
 
 /** What the device can do. Without `DecompressionStream` (Safari < 16.4) the answer is decode-unsupported: build on the device. */
@@ -143,7 +145,8 @@ function* decodePackSteps(buffer:ArrayBuffer,id:string):Generator<PackChunk>{
 
 const sleep=(ms:number,signal?:AbortSignal)=>new Promise<void>((res,rej)=>{const t=setTimeout(res,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);rej(new PrebuiltUnavailable('aborted'));},{once:true});});
 const aborted=(s?:AbortSignal)=>{if(s?.aborted)throw new PrebuiltUnavailable('aborted');};
-const joinUrl=(base:string,file:string)=>base.endsWith('/')?base+file:base+'/'+file;
+/** packs-stable: an absolute `file` (/island/p/<hash>.bin) is used as is. */
+export const joinUrl=(base:string,file:string)=>file.startsWith('/')?file:base.endsWith('/')?base+file:base+'/'+file;
 
 /** gunzips `gz` into a buffer of exactly `raw` bytes (no growth copies). */
 export async function gunzipExact(gz:Uint8Array,raw:number,id='?'):Promise<ArrayBuffer>{
@@ -157,13 +160,23 @@ export async function gunzipExact(gz:Uint8Array,raw:number,id='?'):Promise<Array
  return out.buffer;
 }
 
+/** packs-stable: content-addressed packs share ONE cache across bakes ('fi-island-p'); older layouts one cache per bake id. */
+export const SHARED_CACHE='fi-island-p';
+const cacheKey=(m:IslandManifest)=>m.content?'p':m.bakeId;
 async function openCache(bakeId:string,cs?:CachesLike|null):Promise<CacheLike|null>{
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return null;return await c.open('fi-island-'+bakeId);}catch{return null;}
 }
 /** Drops every `fi-island-*` cache except the current bake's. Never throws. */
-export async function pruneIslandCaches(bakeId:string,cs?:CachesLike|null):Promise<void>{
+export async function pruneIslandCaches(which:string|IslandManifest,cs?:CachesLike|null):Promise<void>{
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return;
-  for(const k of await c.keys())if(k.startsWith('fi-island-')&&k!=='fi-island-'+bakeId)await c.delete(k);}catch{/* private mode etc. */}
+  const keep='fi-island-'+(typeof which==='string'?which:cacheKey(which));
+  for(const k of await c.keys())if(k.startsWith('fi-island-')&&k!==keep)await c.delete(k);
+  // packs-stable: clean-up by REACHABILITY: in the shared cache, every entry the current manifest no longer references goes (a pack
+  // that changed in this release); unchanged packs stay (same URL). Bounded: one pass over the cache's entries (~65-130).
+  if(typeof which!=='string'&&which.content){const cache=await c.open(SHARED_CACHE);if(!cache.keys)return;
+   const live=new Set(which.packs.map(p=>joinUrl(which.base,p.file)));
+   for(const r of await cache.keys()){let u=r.url;try{u=new URL(r.url,'http://x').pathname;}catch{/* relative */}if(!live.has(u))await cache.delete(r as Request);}}
+ }catch{/* private mode etc. */}
 }
 
 export type LoadOptions={fetchImpl?:FetchLike;signal?:AbortSignal;retries?:number;timeoutMs?:number;backoffMs?:number;
@@ -193,10 +206,11 @@ async function fetchOnce(url:string,o:LoadOptions,init:RequestInit={}):Promise<U
   if(parts.length===1)return parts[0];const out=new Uint8Array(n);let o2=0;for(const p of parts){out.set(p,o2);o2+=p.byteLength;}return out;}
  finally{stop();clearTimeout(timer);o.signal?.removeEventListener('abort',onAbort);}
 }
+const is404=(e:unknown)=>/HTTP 404/.test(String((e as Error)?.message??e)??'');
 async function fetchBytes(url:string,o:LoadOptions,init:RequestInit={}):Promise<Uint8Array>{
  const tries=1+(o.retries??2);let last:unknown;
  for(let k=0;k<tries;k++){aborted(o.signal);
-  try{return await fetchOnce(url,o,init);}catch(e){last=e;aborted(o.signal);if(k<tries-1){try{o.onRetry?.(k+1,String((e as Error)?.message??e));}catch{}}if(k<tries-1)await sleep((o.backoffMs??400)*2**k,o.signal);}}
+  try{return await fetchOnce(url,o,init);}catch(e){last=e;aborted(o.signal);if(is404(e))break;/* flip-2: an immutable file that is gone stays gone (a release went out): no retries, the caller refetches the manifest */if(k<tries-1){try{o.onRetry?.(k+1,String((e as Error)?.message??e));}catch{}}if(k<tries-1)await sleep((o.backoffMs??400)*2**k,o.signal);}}
  throw new PrebuiltUnavailable('fetch-failed',url+': '+String((last as Error)?.message??last));
 }
 
@@ -268,7 +282,7 @@ async function packBytes(m:IslandManifest,p:PackEntry,cache:CacheLike|null,o:Loa
  let b:Uint8Array;
  try{b=await rec.p;}
  catch(e){// a joiner's stall guard killed our request (not our own signal): join its new request, or fetch again
-  if(rec.killed&&!o.signal?.aborted)return packBytes(m,p,cache,o,init,onHit);if(!o.signal?.aborted)packErrs++;throw e;}
+  if(rec.killed&&!o.signal?.aborted)return packBytes(m,p,cache,o,init,onHit);if(!o.signal?.aborted&&!(e instanceof PrebuiltUnavailable&&/HTTP 404/.test(e.detail)))packErrs++;/* flip-2: a 404 is a release, not an erroring network */throw e;}
  finally{o.signal?.removeEventListener('abort',fwd);if(prefetching.get(url)===rec)prefetching.delete(url);}
  fetchedPacks.add(url);
  if(cache){try{await cache.put(url,new Response(b as BodyInit,{headers:{'content-type':'application/octet-stream'}}));}catch{/* quota / private mode */}}
@@ -281,7 +295,8 @@ export type StreamOptions=LoadOptions&{
  /** compressed bytes done / total (for the loading fill). */ onProgress?:(loaded:number,total:number)=>void;
  /** parallel fetches (default 2). */ concurrency?:number;
  /** packs alive at once: fetching + decoded + handed out and not released (default 3; Infinity = hold everything). */ maxAlive?:number;
- caches?:CachesLike|null};
+ caches?:CachesLike|null;
+ /** packs-stable: the manifest the end-of-stream clean-up keeps (a stream of a SUBSET of the packs must pass the whole one). */pruneWith?:IslandManifest};
 export type PackStream=AsyncIterable<Pack>&{
  /** the consumer is done with a pack (all its chunks uploaded and freed): lets the next pack be fetched. */ release(packId:string):void;
  /** packs alive now and the most ever alive at once; `inflight` = pack requests running now (0 = the stream waits for its consumer). */ stats():{alive:number;peakAlive:number;loaded:number;total:number;fromCache:number;inflight?:number};
@@ -303,7 +318,7 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
   while(!failed&&next<list.length&&inflight<conc&&alive.size<maxAlive){
    const k=next++,p=list[k];alive.add(p.id);peak=Math.max(peak,alive.size);inflight++;
    void (async()=>{
-    try{const cache=await (cachePromise??=openCache(m.bakeId,o.caches));
+    try{const cache=await (cachePromise??=openCache(cacheKey(m),o.caches));
      const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});const buf=await gunzipExact(gz,p.raw,p.id);const chunks=await decodePackSliced(buf,p.id);
      loaded+=p.bytes;try{o.onProgress?.(loaded,total);}catch{}results.set(k,{id:p.id,bytes:p.bytes,raw:p.raw,chunks});}
     catch(e){// a body that passed the length check but failed gunzip / decode (pb_skiphash: no hash) must not stay in Cache Storage,
@@ -324,7 +339,7 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
     if(o.onChunk)for(const c of pack.chunks)o.onChunk(c);
     yield pack;
    }
-   void pruneIslandCaches(m.bakeId,o.caches);
+   void pruneIslandCaches(o.pruneWith??m,o.caches);
   }finally{o.signal?.removeEventListener('abort',onAbort);results.clear();if(!failed&&next<list.length)failed=new PrebuiltUnavailable('aborted','iterator closed');}
  };
  return {[Symbol.asyncIterator]:it,release(id:string){if(alive.delete(id))pump();},stats:()=>({alive:alive.size,peakAlive:peak,loaded,total,fromCache,inflight}),
@@ -337,7 +352,9 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
  * opens for the remaining packs after `delayMs * attempt`, up to `attempts` in all; then the last error is thrown (the caller falls
  * back). 'aborted' and 'decode-unsupported' are never retried. Only one attempt is open at a time (open() aborts the previous one).
  */
-export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStream,o:{attempts?:number;delayMs?:number;signal?:AbortSignal;onRestart?:(attempt:number,reason:string,delivered:number)=>void;
+export function resilientPacks(m:IslandManifest,open:(order?:string[],mm?:IslandManifest)=>PackStream,o:{attempts?:number;
+ /** packs-stable: a pack 404s (a new release deleted it mid-load): fetch the current manifest once; continue with it if every chunk
+  *  still needed is byte-identical there (`ch`), else 'stale-bake' (the caller falls back; not counted as a device failure). */refresh?:()=>Promise<IslandManifest|null>;onSwap?:(bakeId:string,m:IslandManifest)=>void;delayMs?:number;signal?:AbortSignal;onRestart?:(attempt:number,reason:string,delivered:number)=>void;
  /** pb5 (Dec 1, pb4 verify finding 3): give up at once (no restarts) when NO pack byte (network or cache) has arrived this long after the
   *  stream opened. Progress decides, not attempts: a dead network used to take 3 attempts x 5 tries (~80 s) to fall back. */noProgressMs?:number;
  /** pb5: true = the device says it is offline (navigator.onLine false): give up at once if nothing has arrived. */offline?:()=>boolean;
@@ -347,31 +364,39 @@ export function resilientPacks(m:IslandManifest,open:(order?:string[])=>PackStre
  /** flipfix: no byte yet and this many request errors (refused / reset at once, not hung) = give up now (an "errors fast" network). */fastErrors?:number;
  /** flipfix: the whole stream's budget (network time, as stallMs counts it): past `maxMs` = give up; past `minMs`, give up when the
   *  measured rate cannot bring the remaining bytes in before `maxMs`. */budget?:{minMs:number;maxMs:number}}={}):PackStream{
- const attempts=Math.max(1,o.attempts??3),done=new Set<string>();let cur:PackStream|null=null,tries=0,dead:PrebuiltUnavailable|null=null;
+ const attempts=Math.max(1,o.attempts??3),done=new Set<string>(),got=new Set<string>();let cur:PackStream|null=null,tries=0,dead:PrebuiltUnavailable|null=null,mm=m,refreshed=false;
  const wake=new AbortController();
  const it=async function*():AsyncGenerator<Pack>{
-  const n0=packBytesSeen,e0=packErrs;let from=clock(),tick=from,last=from,net=0,seenB=n0,seenD=0;
+  const n0=packBytesSeen,e0=packErrs;let from=clock(),tick=from,last=from,net=0,seenB=n0,seenD=0,refreshing=false;
   const check=()=>{if(dead)return;const t=clock(),gap=t-tick;tick=t;
    if(gap>2000){from+=gap;last+=gap;}/* blocked thread */
-   const busy=!cur||(cur.stats().inflight??1)>0||done.size===0;if(busy&&gap<=2000)net+=gap;else if(!busy)last=t;// waiting for the consumer: not a stall
+   const busy=refreshing/* flip-2: a manifest refetch after a 404 is network time (stall + budget apply) */||!cur||(cur.stats().inflight??1)>0||done.size===0;if(busy&&gap<=2000)net+=gap;else if(!busy)last=t;// waiting for the consumer: not a stall
    if(packBytesSeen!==seenB||done.size!==seenD){seenB=packBytesSeen;seenD=done.size;last=t;}
    const any=packBytesSeen!==n0||done.size>0;let why='';
    if(!any){const errs=packErrs-e0;
     if(o.offline?.())why='offline';
     else if(o.noProgressMs&&t-from>o.noProgressMs)why=`no-progress ${Math.round((t-from)/1000)}s`;
     else if(o.fastErrors&&errs>=o.fastErrors&&t-from>=1500)why=`no-progress errors ${errs}`;}
-   else if(o.stallMs&&t-last>o.stallMs)why=`stalled ${Math.round((t-last)/1000)}s ${done.size}/${m.packs.length}`;
-   if(!why&&o.budget&&any&&net>o.budget.minMs){const got=packBytesSeen-n0,rem=Math.max(0,m.bytes-got),eta=got>0?rem/(got/net):Infinity;
-    if(net>o.budget.maxMs||net+eta>o.budget.maxMs)why=`budget ${Math.round(net/1000)}s eta ${Number.isFinite(eta)?Math.round(eta/1000):'-'}s ${done.size}/${m.packs.length}`;}
+   else if(o.stallMs&&t-last>o.stallMs)why=`stalled ${Math.round((t-last)/1000)}s ${done.size}/${mm.packs.length}`;
+   if(!why&&o.budget&&any&&net>o.budget.minMs){const got=packBytesSeen-n0,rem=Math.max(0,mm.bytes-got),eta=got>0?rem/(got/net):Infinity;
+    if(net>o.budget.maxMs||net+eta>o.budget.maxMs)why=`budget ${Math.round(net/1000)}s eta ${Number.isFinite(eta)?Math.round(eta/1000):'-'}s ${done.size}/${mm.packs.length}`;}
    if(why){dead=new PrebuiltUnavailable('fetch-failed',why);cur?.kill?.(dead);wake.abort();}};
   const wd=(o.noProgressMs||o.offline||o.stallMs||o.budget||o.fastErrors)&&typeof setInterval==='function'?setInterval(check,250):null;
   const onAbort=()=>wake.abort();o.signal?.addEventListener('abort',onAbort,{once:true});
   try{
    for(;;){
     if(dead)throw dead;
-    tries++;cur=open(tries===1?undefined:m.packs.filter(p=>!done.has(p.id)).map(p=>p.id));
-    try{for await(const pack of cur){done.add(pack.id);yield pack;}return;}
+    tries++;cur=open(tries===1?undefined:mm.packs.filter(p=>!done.has(p.id)&&p.chunks.some(k=>!got.has(k))).map(p=>p.id),mm===m?undefined:mm);
+    try{for await(const pack of cur){done.add(pack.id);if(mm!==m)pack.chunks=pack.chunks.filter(c=>!got.has(c.key));for(const c of pack.chunks)got.add(c.key);yield pack;}return;}
     catch(e){if(dead)throw dead;const reason=e instanceof PrebuiltUnavailable?e.reason:'';
+     if(!refreshed&&o.refresh&&reason==='fetch-failed'&&/HTTP 404/.test((e as PrebuiltUnavailable).detail)&&!o.signal?.aborted){refreshed=true;
+      // flip-2: the refetch is bounded by the stream's own watchdogs (a death wakes it) as well as the refresh's own timeout
+      refreshing=true;let n:IslandManifest|null=null;
+      try{n=await Promise.race([o.refresh().catch(()=>null),new Promise<null>(r=>{if(wake.signal.aborted)r(null);else wake.signal.addEventListener('abort',()=>r(null),{once:true});})]);}finally{refreshing=false;}
+      if(dead)throw dead;
+      if(n&&n.bakeId!==mm.bakeId){const need=m.packs.flatMap(p=>p.chunks).filter(k=>!got.has(k));
+       if(!need.every(k=>!!m.ch?.[k]&&n.ch?.[k]===m.ch[k]))throw new PrebuiltUnavailable('stale-bake',`${mm.bakeId} -> ${n.bakeId}`);
+       mm=n;try{o.onSwap?.(n.bakeId,n);}catch{}tries--;continue;}}
      if(!reason||reason==='aborted'||reason==='decode-unsupported'||tries>=attempts||o.signal?.aborted)throw e;
      try{o.onRestart?.(tries+1,reason,done.size);}catch{}
      try{await sleep((o.delayMs??1000)*tries,wake.signal);}catch(e2){throw dead??e2;}}
@@ -396,7 +421,7 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
  // pb5: the same 15 s no-bytes guard as the stream (a stalled pack used to hold the prefetch, and a stream joining it, for 30 s)
  o={...o,signal:own.signal,stallMs:o.stallMs??15000};
  pfMeter.running=true;
- try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(m.bakeId,o.caches);
+ try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(cacheKey(m),o.caches);
   // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
   // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
   for(const p of m.packs){aborted(o.signal);/* flipfix (wait audit): the hold ends on release OR on our abort (a device build with no background prefetch never releases it) */
@@ -404,7 +429,7 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
    if(cache||!fetchedPacks.has(joinUrl(m.base,p.file))){const t=clock();let hit=false;await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});
     if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}
    cached+=p.bytes;}
-  void pruneIslandCaches(m.bakeId,o.caches);return {cached,total,ok:true};
+  void pruneIslandCaches(m,o.caches);return {cached,total,ok:true};
  }catch{return {cached,total,ok:false};}
  finally{pfMeter.running=false;outer?.removeEventListener('abort',fwd);if(pfAbort===own)pfAbort=null;}
 }
@@ -421,7 +446,7 @@ export const prefetchMeter=()=>({...pfMeter});
 
 /** pb5 (Dec 1): compressed bytes of this bake's packs already in Cache Storage (or fetched this page when there is none). Never throws. */
 export async function cachedPackBytes(m:IslandManifest,cs?:CachesLike|null):Promise<number>{
- let n=0;try{const c=await openCache(m.bakeId,cs);
+ let n=0;try{const c=await openCache(cacheKey(m),cs);
   for(const p of m.packs){const u=joinUrl(m.base,p.file);let have=!c&&fetchedPacks.has(u);if(c){try{have=!!(await c.match(u));}catch{/* broken cache */}}if(have)n+=p.bytes;}}catch{/* none */}
  return n;
 }

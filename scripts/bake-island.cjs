@@ -63,16 +63,20 @@ const chunksIn=items.map(({m,g,tag})=>{const attributes={};for(const k in g.attr
   draw:g.drawRange.start||g.drawRange.count!==Infinity?[g.drawRange.start,g.drawRange.count]:undefined,groups:g.groups.length?g.groups:undefined,
   sphere:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius],box:[...bb.min.toArray(),...bb.max.toArray()],meta:{i:m.userData.mergeIndex,tag,mat:m.material.name||m.material.type,cast:m.castShadow}};});
 hash.update('pack-v2-q1');// pb-size: the pack codec is part of the bake identity
+// packs-stable (Dec 1 2026): stable keys + content-defined grouping + content-addressed files (scripts/bake-island-stable.cjs); FI_PACK_STABLE=0 = old
+const stableOn=process.env.FI_PACK_STABLE!=='0';if(stableOn)hash.update('stable-v3');
 const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
 fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});
-const pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
+let pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
 console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, gzip ${(pm.bytes/1048576).toFixed(1)} MB (${pm.filter})`);
 const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look);
 if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
 r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
 const wi=D.writeWorldFiles(r,out,look);
+const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,prune:false});// packs-stable: stable keys, content-addressed /island/p/
 // publish: current.json last; older bakes of this look go
 for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});
+if(stableOn)S.pruneShared(root);// files no bake references any more
 let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,'current.json'),'utf8'));}catch{}cur[look]=bakeId;
 // release-2: what this bake IS, independent of the gzip bytes (zlib may differ between this Mac and Vercel's Linux; the device decodes
 // either the same): the chunk bytes (= the bake id), the pack layout (ids, raw sizes, chunk keys), the chunk metadata (material keys,

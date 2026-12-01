@@ -12,6 +12,7 @@ scripts/*
 !scripts/bake-island.cjs
 !scripts/bake-island-data.cjs
 !scripts/bake-island-packs.cjs
+!scripts/bake-island-stable.cjs
 !scripts/island-pack-codec.cjs
 !scripts/crMath.cjs
 !scripts/pbexact-digest.cjs

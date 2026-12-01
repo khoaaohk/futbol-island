@@ -25,8 +25,8 @@ export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
  *  (verify S4): a bake this build cannot read (version-mismatch: the deployment's fault) and Town taking the island before the packs
- *  were in (taken-early: the load path's timing, not the device). */
-export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early'];
+ *  were in (taken-early: the load path's timing, not the device); packs-stable: a release mid-load (stale-bake). */
+export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early','stale-bake'];
 export type PbFailRecord={b:string;n:number;r:string};
 export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue';
 /** THE ROLLOUT SWITCH: false = dark (only ?prebuilt=1 / NEXT_PUBLIC_PREBUILT_DEFAULT=1); true = the pre-built island for everyone. */
