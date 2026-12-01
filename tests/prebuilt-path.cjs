@@ -87,7 +87,7 @@ ok('wiring: every former ?prebuilt=1 check uses the resolver / the path; the out
  assert.match(pi,/why='slow';setPrebuiltPath\('device'\);try\{countStability\('pb_choose_device'\);\}catch\{\}/);
  assert.match(pi,/phase='ready';setPrebuiltPath\('packs'\);/);assert.match(pi,/countStability\('pb_ok'\)/);
  const ids=src('lib/analytics/countIds.ts');for(const e of ['pb_ok','pb_fallback','pb_choose_device'])assert.match(ids,new RegExp(`\\['${e}',`));
- const ps=src('lib/playSession.ts');assert.equal((ps.match(/clearPbLoading\(l\)/g)||[]).length,3,'cleared with the load flag (stable, leave / hidden, step-up)');
+ const ps=src('lib/playSession.ts');assert.match(ps,/export function clearLoading\(.*clearPbLoading\(l\)/,'cleared with the load flag');assert.match(ps,/export function markStable[^\n]*clearLoading\(l\)/,'stable');assert.match(ps,/export function markSteppingUp[^\n]*clearLoading\(l\)/,'step-up');assert.match(ps,/function hideLoad\(\)\{[^\n]*PB_LOADING_KEY/,'hidden / pagehide: taken down (and back when shown: crashmark-fix)');
  const snap=src('lib/saves/snapshot.ts');assert.match(snap,/'fi2-pb-fail-v1','fi2-pb-loading-v1'/);
  assert.match(src('components/Town.tsx'),/const pbLine=\(prebuiltOn\(\)\|\|prebuiltState\(\)==='failed'\)&&\(!isProductionHost\(window\.location\.hostname\)\|\|/);
 });
@@ -129,6 +129,23 @@ ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped true): pre-built only for a devic
  // the page reads a crash mark of THIS build only (crashBuildReset first) or this tab's load death
  assert.match(src('lib/prebuiltPath.ts'),/if\(re==='1'\|\|\(re!=='0'&&PREBUILT_RESCUE_ON\)\)try\{crashBuildReset\(l\);crashed=crashLevel\(l\)>0\|\|window\.sessionStorage\.getItem\(DIED_KEY\)==='load';/);
  assert.match(src('lib/prebuiltPath.ts'),/RESCUE_ENV=process\.env\.NEXT_PUBLIC_PREBUILT_RESCUE\?\?'';/);
+});
+ok('crashmark-fix: a device that needed rescue STAYS on the pre-built island for the build (iPhone XS Dec 1: die -> rescue -> 120 s cleared the mark -> device build -> died)',()=>{
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'1'};
+ for(const ua of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1','Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36']){
+  const store=new Map([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']]);const P2=(q='',env=E)=>{const pg=page(q,{store,env});globalThis.window.navigator={userAgent:ua};return pg;};
+  let p=P2();assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'rescue'},'death -> rescue');p.M.setPrebuiltPath('packs');p.M.notePrebuiltStable(globalThis.window.localStorage);p.M.clearPrebuiltLoading(globalThis.window.localStorage);p.done();
+  assert.equal(store.get('fi2-pb-rescued-v1'),'B1','a stable rescue load is remembered (build id)');
+  store.delete('fi2-crash-v1');// 120 s of play: clearCrashMark (sharpness / card back to normal)
+  p=P2();assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'rescued'},'next visit: still the pre-built island ('+ua.slice(13,20)+')');p.M.setPrebuiltPath('packs');p.M.notePrebuiltStable(globalThis.window.localStorage);p.M.clearPrebuiltLoading(globalThis.window.localStorage);p.done();
+  p=P2();p.M.setPrebuiltPath('device');p.M.notePrebuiltStable(globalThis.window.localStorage);p.M.clearPrebuiltLoading(globalThis.window.localStorage);p.done();assert.equal(store.get('fi2-pb-rescued-v1'),'B1','kept');
+  p=P2('?prebuilt=0');assert.equal(p.M.prebuiltWanted(),false);p.done();assert.equal(store.has('fi2-pb-rescued-v1'),false,'?prebuilt=0 clears it');
+  store.set('fi2-pb-rescued-v1','B1');p=P2('',{...E,NEXT_PUBLIC_BUILD_ID:'B2'});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'dark'},'new build: the flag is gone');p.done();assert.equal(store.has('fi2-pb-rescued-v1'),false);
+  store.set('fi2-pb-rescued-v1','B1');store.set('fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'died'}));p=P2();assert.equal(p.M.prebuiltWanted(),false,'two pre-built failures: device');p.done();assert.equal(store.has('fi2-pb-rescued-v1'),false,'and the flag is cleared');
+  store.clear();p=P2();assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'dark'},'never rescued, no mark: dark');p.M.setPrebuiltPath('device');p.M.notePrebuiltStable(globalThis.window.localStorage);p.M.clearPrebuiltLoading(globalThis.window.localStorage);p.done();assert.equal(store.has('fi2-pb-rescued-v1'),false,'a device-build success writes nothing');}
+ assert.match(src('lib/playSession.ts'),/clearLoading\(l\);decayCrashMark\(l\);try\{stableHook\?\.\(\);\}catch\{\}\}/,'markStable tells prebuiltPath');
+ assert.match(src('lib/prebuiltPath.ts'),/registerStableHook\(\(\)=>notePrebuiltStable\(\)\)/);
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o});assert.deepEqual(D({rescueOn:true,rescued:true}),{on:true,why:'rescued'});assert.deepEqual(D({rescueOn:false,rescued:true}),{on:false,why:'dark'},'rescue off: nothing');
 });
 ok('page (dark build, NEXT_PUBLIC_PREBUILT_RESCUE=1): a crash mark of THIS build = wanted (rescue); an older build\'s mark is cleared first',()=>{
  const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'1'};

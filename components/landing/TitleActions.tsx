@@ -13,7 +13,7 @@ import styles from './Title.module.css';
 import {startTitleState,trackStart} from '@/lib/analytics/startEvents';
 import {prefetchIslandWhenSettled,warmIsland,whenIdle} from '../root/islandPreload';
 import {watchReturningCard} from '@/lib/analytics/returningCard';
-import {takeDeath,firstThisSession,crashMarked,crashBuildReset} from '@/lib/playSession';
+import {takeDeath,firstThisSession,crashMarked,crashBuildReset} from '@/lib/playSession';import {prebuiltWanted} from '@/lib/prebuiltPath';
 import {countStability,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
 import {sendPendingCrash} from '@/lib/crashRecord';import LoadBeaconPanel from './LoadBeaconPanel';
 
@@ -140,7 +140,10 @@ export default function TitleActions(){
  // Nov 30 2026 (owner): the island does not load on 4 GB iPhones since the comic merge (real iPhone XS). Until the fix ships, a device
  // whose game load just died gets an honest note instead of walking into a second death (Safari's "A problem repeatedly occurred").
  // Read after mount (localStorage), so the static HTML never differs. A new build clears the mark first (crashBuildReset).
- const [fixing,setFixing]=useState(false);useEffect(()=>{crashBuildReset();setFixing(crashMarked());},[]);
+ // crashmark-fix (vi): the card only when the next load cannot be expected to work. With rescue on, a first real death goes straight back
+ // in on the lighter pre-built island (prebuiltWanted); the card comes once that path has died too (or when it is not available: rescue
+ // off, ?prebuilt=0, the kill switch). Re-read if the pre-paint boot gives a death back (its page was still alive: 'fi2-crash-undo').
+ const [fixing,setFixing]=useState(false);useEffect(()=>{const f=()=>{crashBuildReset();let pb=false;try{pb=prebuiltWanted();}catch{pb=false;}setFixing(crashMarked()&&!pb);};f();window.addEventListener('fi2-crash-undo',f);return()=>window.removeEventListener('fi2-crash-undo',f);},[]);
  if(fixing&&!sheet)return <div className={styles.actions} data-title-state="fixing" aria-live="polite">
   <div className={`${styles.card} ${styles.breakCard}`} data-title-card="fixing" role="status">
    <h2 className={styles.cardTitle}>We’re fixing this</h2>

@@ -53,29 +53,66 @@ assert.deepEqual(boot(memStore({[P.PLAY_MARK_KEY]:mark({ok:1})}),{search:'?from=
  assert.equal(P.resumeKind(P.readMark(s),'reload',NOW+1),'reload');P.markLeft(NOW+1,s);
  assert.equal(P.resumeKind(P.readMark(s),'reload',NOW+2),null);assert.equal(P.resumeKind(P.readMark(s),'back_forward',NOW+2),'back');
  P.markUpdateReload(NOW+3,s);P.markLeft(NOW+4,s);assert.equal(P.resumeKind(P.readMark(s),'reload',NOW+5),'update','pagehide after the update mark keeps it');}
-// device crash mark (localStorage; survives a lost tab): a load flag left over -> CRASH_KEY; a fresh load flag is set before the heavy load
-function crashBoot(l,now=NOW){vm.runInNewContext(P.CRASH_BOOT,{localStorage:l,Date:{now:()=>now},Number,String});}
-{const l=memStore();crashBoot(l);assert.equal(P.crashMarked(l),false,'nothing left over: no mark');
- P.markLoading(NOW-20_000,memStore(),l);crashBoot(l);assert.equal(P.crashMarked(l),true,'a load that never became stable marks the device');assert.equal(l.getItem(P.LOAD_KEY),null);
- P.clearCrashMark(l);assert.equal(P.crashMarked(l),false);
- P.markLoadStart(NOW-5000,l);P.clearLoading(l);crashBoot(l);assert.equal(P.crashMarked(l),false,'a deliberate leave / hidden tab is not a crash');
- P.markLoadStart(NOW-P.MARK_MAX_AGE_MS-1,l);crashBoot(l);assert.equal(P.crashMarked(l),false,'an old flag is not a crash');
- // twice in a row with sessionStorage lost: still marked (pure localStorage)
- P.markLoading(NOW-30_000,null,l);crashBoot(l);P.clearCrashMark(l);P.markLoading(NOW-10_000,null,l);crashBoot(l);assert.equal(P.crashMarked(l),true,'second kill while loading');
- const broken={getItem(){throw new Error('denied');},setItem(){throw new Error('denied');},removeItem(){throw new Error('denied');}};
- crashBoot(broken);assert.equal(P.crashMarked(broken),false,'storage that throws never breaks the page');}
-// step-up guard: a page that dies while stepping up pins the device to 2.0 (7 days / a new build) and is NOT a load death
-{const l=memStore();P.markLoading(NOW-25_000,null,l);P.markSteppingUp(NOW-5000,l,'b1');assert.equal(l.getItem(P.LOAD_KEY),null,'stepping up ends the load window');
- crashBoot(l);assert.equal(P.crashLevel(l),0,'no crash mark');assert.equal(P.stepUpPinned(NOW,l,'b1'),true,'pinned');assert.equal(l.getItem(P.STEPUP_KEY),null);
- assert.equal(P.stepUpPinned(NOW+P.PIN_MAX_AGE_MS+1,l,'b1'),false,'a pin expires after 7 days');
- P.markSteppingUp(NOW,l,'b1');crashBoot(l);assert.equal(P.stepUpPinned(NOW,l,'b2'),false,'a new build lifts the pin');
- P.markSteppingUp(NOW,l,'b1');P.clearSteppingUp(l);crashBoot(l);assert.equal(P.stepUpPinned(NOW,l,'b1'),false,'survived 30 s at 3.0: no pin');
- P.markLoading(NOW-10_000,null,l);crashBoot(l);assert.equal(P.crashLevel(l),1);P.markLoading(NOW-5000,null,l);crashBoot(l);assert.equal(P.crashLevel(l),2,'second death in a row: level 2');}
-// a new build clears the crash mark once (a device that could not load gets a fresh try when a fix ships)
-{const l=memStore();P.markLoading(NOW-10_000,null,l);crashBoot(l);assert.equal(P.crashMarked(l),true);
- P.crashBuildReset(l,'b1');assert.equal(P.crashMarked(l),false,'first sight of build b1: fresh try');
- P.markLoading(NOW-10_000,null,l);crashBoot(l);P.crashBuildReset(l,'b1');assert.equal(P.crashMarked(l),true,'same build: the mark stays');
- P.crashBuildReset(l,'b2');assert.equal(P.crashMarked(l),false,'next build: fresh try again');P.crashBuildReset(l,'');assert.equal(l.getItem(P.CRASH_BUILD_KEY),'b2','no build id: nothing changes');}
+// device crash mark (crashmark-fix, Dec 1 2026): one load mark per PAGE, written only while visible; judged by the same tab's next load
+// or, from another tab, once its heartbeat is LOAD_STALE_MS old; a still-held Web Lock gives the death back. One case per row of the
+// action table (_recovery-nov20/crashmark/table.cjs runs the same rows in WebKit + Chrome against a build).
+function lsStore(init={}){const s=memStore(init);Object.defineProperty(s,'length',{get:()=>s.d.size});s.key=i=>[...s.d.keys()][i]??null;return s;}
+function crashBoot(l,now=NOW,s=memStore(),{held=null,events=[]}={}){const ctx={localStorage:l,sessionStorage:s,Date:{now:()=>now},Number,String,Math,JSON,Event:function(t){this.type=t;},window:{dispatchEvent:e=>events.push(e.type)}};
+ let p=null;if(held)ctx.navigator={locks:{query:()=>(p=Promise.resolve({held:held().map(name=>({name}))}))}};vm.runInNewContext(P.CRASH_BOOT,ctx);return {wait:()=>p||Promise.resolve(),events};}
+const lvl=l=>P.crashLevel(l),marks=l=>[...l.d.keys()].filter(k=>k.startsWith(P.LOAD_PREFIX));
+/* A page module with its own document / window (visibility + pagehide / pageshow) and a fake Web Lock manager. */
+function pageModule(locks){const ev={doc:{},win:{}};const doc={hidden:false,addEventListener:(t,f)=>(ev.doc[t]=f)},win={addEventListener:(t,f)=>(ev.win[t]=f)};
+ const out=ts.transpileModule(read('lib/playSession.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m={exports:{}};
+ vm.runInNewContext(out,{module:m,exports:m.exports,require:()=>({}),JSON,Date,Math,Array,Promise,window:win,document:doc,setInterval:()=>1,clearInterval:()=>{},
+  navigator:{locks:{request:(name,cb)=>{locks.add(name);return Promise.resolve(cb()).then(()=>locks.delete(name));}}}});
+ const M=m.exports;return {M,doc,hide:()=>{doc.hidden=true;ev.doc.visibilitychange?.();},show:()=>{doc.hidden=false;ev.doc.visibilitychange?.();},pagehide:()=>ev.win.pagehide?.(),pageshow:p=>ev.win.pageshow?.({persisted:p})};}
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+ // (l) real deaths are still counted: the same tab's next load (iOS reloads a killed tab in place), or another tab once the mark is stale
+ {const l=lsStore(),s=memStore();crashBoot(l,NOW,s);assert.equal(P.crashMarked(l),false,'nothing left over: no mark');
+  P.markLoading(NOW-20_000,s,l);assert.equal(marks(l).length,1,'a visible load writes its mark');crashBoot(l,NOW,s);assert.equal(lvl(l),1,'(l) the same tab died while loading: level 1');assert.equal(s.getItem(P.DIED_KEY),'load','ks:die_load counted once');assert.equal(marks(l).length,0);
+  P.clearCrashMark(l);P.markLoading(NOW-20_000,memStore(),l);crashBoot(l,NOW,memStore());assert.equal(lvl(l),0,'(e) another tab, mark 20 s fresh: alive, not judged');assert.equal(marks(l).length,1,'left for its own tab / staleness');
+  crashBoot(l,NOW+P.LOAD_STALE_MS,memStore());assert.equal(lvl(l),1,'(d/l) another tab, heartbeat stale: that page died');P.clearLoading(l);}
+ // (a/b/c/d/j) a page left on purpose (navigation, reload, closing, a room) takes its mark down on pagehide; (h) a bfcache restore puts it back
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markLoading(NOW-5000,s,l);assert.equal(marks(l).length,1);await tick();assert.equal(locks.size,1,'the loading page holds its Web Lock');
+  pg.pagehide();assert.equal(marks(l).length,0,'pagehide: no mark');await tick();assert.equal(locks.size,0,'lock released');crashBoot(l,NOW,s);assert.equal(lvl(l),0,'(a/b/c/j) reload / navigation / room: not a death');crashBoot(l,NOW,memStore());assert.equal(lvl(l),0,'(d) closed tab, new tab: not a death');
+  pg.pageshow(true);assert.equal(marks(l).length,1,'(h) bfcache restore: still loading, mark back');pg.M.clearLoading(l);assert.equal(marks(l).length,0);pg.pageshow(true);assert.equal(marks(l).length,0,'a finished load is not re-armed');}
+ // (f/g/i) hidden (an app switch to the Camera, a tab switch, the update reload while hidden): no mark while hidden; back when shown
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);l.setItem(P.PB_LOADING_KEY,'B1');pg.M.markLoading(NOW-5000,s,l);
+  pg.hide();assert.equal(marks(l).length,0,'(f) hidden: mark down');assert.equal(l.getItem(P.PB_LOADING_KEY),null,'pre-built mark down too');crashBoot(l,NOW,memStore());assert.equal(lvl(l),0,'(f) a QR tab opened while hidden: not a death');
+  pg.show();assert.equal(marks(l).length,1,'(f) shown again while loading: re-armed');assert.equal(l.getItem(P.PB_LOADING_KEY),'B1','pre-built mark back');
+  pg.hide();crashBoot(l,NOW+60_000,s);assert.equal(lvl(l),0,'(g/i) killed while hidden (no pagehide), the same tab reloads: not counted (accepted)');
+  pg.M.clearLoading(l);pg.show();assert.equal(marks(l).length,0,'a finished load stays down');}
+ // (e-dup) a duplicated tab copies sessionStorage (same tab id): judged, then given back because the first page still holds its lock
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markLoading(NOW-3000,s,l);await tick();const s2=memStore(Object.fromEntries(s.d));
+  const b=crashBoot(l,NOW,s2,{held:()=>[...locks]});assert.equal(lvl(l),1,'judged at once (sync boot)');await b.wait();await tick();
+  assert.equal(lvl(l),0,'(e-dup) lock still held: the death is given back');assert.equal(marks(l).length,1,'the live page keeps its mark');assert.equal(s2.getItem(P.DIED_KEY),null,'no ks:die_load');assert.deepEqual(b.events,['fi2-crash-undo'],'the title re-reads');
+  pg.M.clearLoading(l);await tick();P.markLoading(NOW-3000,s,l);const c=crashBoot(l,NOW,s,{held:()=>[...locks]});await c.wait();await tick();assert.equal(lvl(l),1,'no lock held (the page died): the death stands');P.clearCrashMark(l);}
+ // (k) the title warm: a mark while it builds; released (unused / pagehide) = clearLoading; sitting on the title, another tab never trips it
+ {const l=lsStore(),s=memStore();P.markLoadStart(NOW-25_000,l,s);crashBoot(l,NOW,memStore());assert.equal(lvl(l),0,'(k) a fresh warm in another tab is alive');P.clearLoading(l);assert.equal(marks(l).length,0);crashBoot(l,NOW,s);assert.equal(lvl(l),0,'(k) warm released: nothing left');}
+ // (iv) level 2 only for two deaths within CRASH_PAIR_MS; a stable load drops one level; CRASH_CLEAR_MS clears it
+ {const l=lsStore(),s=memStore();P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);P.markLoading(NOW+60_000,s,l);crashBoot(l,NOW+70_000,s);assert.equal(lvl(l),2,'two deaths 70 s apart: level 2');
+  P.markStable(NOW+80_000,s,l);assert.equal(lvl(l),1,'a stable load (STABLE_MS) drops one level');P.markStable(NOW+90_000,s,l);assert.equal(lvl(l),0,'and the next one clears it');assert.equal(l.getItem(P.CRASH_AT_KEY),null);
+  P.markLoading(NOW,s,l);crashBoot(l,NOW+5000,s);P.markLoading(NOW+P.CRASH_PAIR_MS+60_000,s,l);crashBoot(l,NOW+P.CRASH_PAIR_MS+65_000,s);assert.equal(lvl(l),1,'two deaths an hour apart: still level 1');P.clearCrashMark(l);}
+ // old flags, broken storage, the legacy single flag
+ {const l=lsStore(),s=memStore();P.markLoadStart(NOW-P.MARK_MAX_AGE_MS-1,l,s);crashBoot(l,NOW,s);assert.equal(P.crashMarked(l),false,'an old mark is not a crash');assert.equal(marks(l).length,0,'and is dropped');
+  l.setItem(P.LOAD_KEY,String(NOW-5000));crashBoot(l,NOW,s);assert.equal(lvl(l),0,'the legacy device-wide flag is never judged');assert.equal(l.getItem(P.LOAD_KEY),null);
+  const broken={getItem(){throw new Error('denied');},setItem(){throw new Error('denied');},removeItem(){throw new Error('denied');},get length(){throw new Error('denied');}};crashBoot(broken);assert.equal(P.crashMarked(broken),false,'storage that throws never breaks the page');}
+ // step-up guard (option B): a stepping-up mark left over pins 2.0 and is not a load death
+ {const l=lsStore(),s=memStore();P.markLoading(NOW-25_000,s,l);P.markSteppingUp(NOW-5000,l,'b1');assert.equal(marks(l).length,0,'stepping up ends the load window');
+  crashBoot(l,NOW,s);assert.equal(lvl(l),0,'no crash mark');assert.equal(P.stepUpPinned(NOW,l,'b1'),true,'pinned');assert.equal(l.getItem(P.STEPUP_KEY),null);
+  P.markSteppingUp(NOW,l,'b1');crashBoot(l,NOW,s);assert.equal(P.stepUpPinned(NOW,l,'b2'),false,'a new build lifts the pin');
+  P.markSteppingUp(NOW,l,'b1');P.clearSteppingUp(l);crashBoot(l,NOW,s);assert.equal(P.stepUpPinned(NOW,l,'b1'),false,'survived 30 s at 3.0: no pin');}
+ // a new build clears the crash mark once (crashBuildReset, and the pre-paint boot itself when it knows the build id)
+ {const l=lsStore(),s=memStore();P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);assert.equal(P.crashMarked(l),true);
+  P.crashBuildReset(l,'b1');assert.equal(P.crashMarked(l),false,'first sight of build b1: fresh try');
+  P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);P.crashBuildReset(l,'b1');assert.equal(P.crashMarked(l),true,'same build: the mark stays');
+  P.crashBuildReset(l,'b2');assert.equal(P.crashMarked(l),false,'next build: fresh try again');P.crashBuildReset(l,'');assert.equal(l.getItem(P.CRASH_BUILD_KEY),'b2','no build id: nothing changes');}
+ // (v) graphics: no penalty while the pre-built island is the next try; the raw level once it is not
+ {const l=lsStore(),s=memStore();P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);assert.equal(P.graphicsCrashLevel(l),1,'no lighter path registered: raw level');
+  let pb=true;P.registerLighterPath(()=>pb);assert.equal(P.graphicsCrashLevel(l),0,'(v) pre-built next: normal graphics');pb=false;assert.equal(P.graphicsCrashLevel(l),1,'(v) pre-built died / unavailable: the crash settings');P.registerLighterPath(null);P.clearCrashMark(l);}
+ console.log("play-resume: crash-mark rows ok");
+})().catch(e=>{console.error(e);process.exit(1);});
 // Nov 30 2026 (audit/RIDE-RELOAD-NOV30.md): a leave fires pagehide, THEN a hidden visibilitychange (measured in Chrome). The hidden
 // event must not re-mark the page as playing, or every deliberate leave reads as a died page ('reload' on the next plain /play).
 {const s=memStore();P.markPlaying(NOW,s);P.markLeft(NOW+1,s);P.markVisible(true,NOW+2,s);
@@ -87,7 +124,7 @@ function crashBoot(l,now=NOW){vm.runInNewContext(P.CRASH_BOOT,{localStorage:l,Da
 const root=read('lib/rootView.ts'),cfg=read('next.config.mjs'),town=read('components/Town.tsx'),upd=read('lib/buildUpdate.ts');
 assert.match(root,/ROOT_VIEW_BOOT=CRASH_BOOT\+RESUME_BOOT\+/,'ROOT_VIEW_BOOT runs the crash mark, then the resume check');assert.match(root,/'resume'/,'GAME_FROM has resume');
 assert.match(cfg,/arcade\|konbini\|museum\|shop\|resume/,'next.config rewrites from=resume to /island-return');
-for(const re of [/markLoading\(\);\n[^\n]*\n\s*const warm=takeWarmIsland\(\)/,/markStable\(\)/,/clearCrashMark\(\)/,/markLeft\(\);clearLoading\(\);clearSteppingUp\(\)/,/markSteppingUp\(\);stepUpSharp\(\);motionResolution\.setTier/,/motionResolution\.settled\(t\)/,/blockStepUp\(\)/,/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
+for(const re of [/markLoading\(\);\n[^\n]*\n\s*const warm=takeWarmIsland\(\)/,/markStable\(\)/,/clearCrashMark\(\)/,/markLeft\(\);clearSteppingUp\(\)/,/removeEventListener\('visibilitychange',onHiddenLoad\);clearLoading\(\)/,/markSteppingUp\(\);stepUpSharp\(\);motionResolution\.setTier/,/motionResolution\.settled\(t\)/,/blockStepUp\(\)/,/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
 assert.match(upd,/markUpdateReload\(\)/,'the update reload comes straight back in');
 assert.match(town,/addEventListener\('visibilitychange',onVis\)/,'Town re-marks on visibility through markVisible');
 assert.match(town,/const onVis=\(\)=>\{[^}]*markVisible\(document\.hidden\)/,'onVis passes the hidden state');

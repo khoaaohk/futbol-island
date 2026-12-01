@@ -65,7 +65,7 @@ import {sweepGoalFrame,type FrameHit} from '@/lib/town/goalCollisions';
 import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
-import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,crashLevel,stepUpPinned} from '@/lib/playSession';
+import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,graphicsCrashLevel as crashLevel,stepUpPinned} from '@/lib/playSession';
 import {countStability,countStabilityOnce,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
 import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';import {currentDeviceFamily} from '@/lib/analytics/deviceFamily';
 import {freeGeometryCopies,freedAny as geometryFreedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks,isFreed} from '@/lib/graphics/geometryCopies';
@@ -2126,7 +2126,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const countsQ=quality.phone&&comicOn()&&!forcedRenderRatio();
     if(countsQ){const c=crashLevel();if(c>=2)countStabilityOnce('q_min',firstThisSession);else if(c)countStabilityOnce('q_low',firstThisSession);else if(stepUpPinned())countStabilityOnce('q_pin2',firstThisSession);}
     const stableTimer=window.setTimeout(()=>{if(disposed)return;markStable();if(countsQ&&phoneRatioState().startsWith('start cap'))countStabilityOnce('q_2x',firstThisSession);},STABLE_MS),clearTimer=window.setTimeout(()=>{if(!disposed)clearCrashMark();},CRASH_CLEAR_MS);
-    const onHiddenLoad=()=>{if(document.hidden){clearLoading();clearSteppingUp();}};document.addEventListener('visibilitychange',onHiddenLoad);
+    const onHiddenLoad=()=>{if(document.hidden){clearSteppingUp();/* crashmark-fix: the load mark itself is taken down on hidden and put back when shown (lib/playSession.ts) */}};document.addEventListener('visibilitychange',onHiddenLoad);
     // Step-up (option B, quality.ts COMIC_PHONE_CAP): after STEP_UP_AFTER_MS of visible tier-0 play, at a still, settled moment (no
     // hitch while moving), write the stepping-up mark, THEN lift the cap (the 3.0 targets are allocated on the next frame); clear the
     // mark after STEPUP_SAFE_MS alive. A heat step-down first blocks the step-up for the session. `&res=` (motionResolution.fix) skips it.
@@ -2134,8 +2134,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let stepTimer=0;const startStep=()=>{lastStepCheck=performance.now();stepTimer=window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
      if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}visiblePlayMs+=Math.min(dt,2000);
      if(visiblePlayMs>=STEP_UP_AFTER_MS&&(motionResolution.settled(t)||visiblePlayMs>=2*STEP_UP_AFTER_MS/* never still (hovering, a bobbing camera): step up anyway after twice the wait */)&&stepUpAllowed()){clearInterval(stepTimer);stepping=true;crumb('stepup');beacon('s:stepup-3x');recWrite();markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;beacon('e:stepup-3x');stepping=false;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000);};/* mem_calm: the step-up clock starts when the queue admits it (after the quiet window and a freeing pass) */if(quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed()){if(calmQ().calm)disposers.add(calmQ().admit('stepup',0,startStep,9));else startStep();/* prebuilt-3: calm off = the live line's immediate step-up clock */}
-    disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);});
-    const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearLoading();clearSteppingUp();},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
+    disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);clearLoading();/* Town gone (a room, the title): this page is not loading the island any more */});
+    const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearSteppingUp();/* the load mark: lib/playSession.ts takes it down on pagehide, back on a bfcache restore */},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
     const beatTimer=window.setInterval(()=>{if(!document.hidden)beat();},HEARTBEAT_MS);
     /* Nov 30 2026: a hidden visibilitychange follows pagehide on a leave; only a shown page re-marks (lib/playSession.ts markVisible) */const onVis=()=>{if(disposed)return;saveArcadeDeparture.current();markVisible(document.hidden);};window.addEventListener('pagehide',onPageHide);window.addEventListener('pageshow',onPageShow);document.addEventListener('visibilitychange',onVis);
     disposers.add(()=>{clearInterval(beatTimer);window.removeEventListener('pagehide',onPageHide);window.removeEventListener('pageshow',onPageShow);document.removeEventListener('visibilitychange',onVis);});
