@@ -30,7 +30,10 @@ export default function IslandReturnWarm(){
    document.documentElement.dataset.returnWarm='1';setMount(true);};
   try{if(new URLSearchParams(window.location.search).get('returnWarm')==='0'){done();return;}}catch{}
   bootMark('return-warm:start');
-  const timer=setTimeout(done,RETURN_WARM_MAX_MS);
+  // prebuilt-3: ?prebuilt=1 (a context-loss resume, an arcade return) waits for the streamed packs as the Play fill does
+  // (components/landing/waterLaunch.ts waitForGame): Town taking the warm island early throws 'taken-early' and the device builds it all.
+  let maxMs=RETURN_WARM_MAX_MS;try{if(new URLSearchParams(window.location.search).get('prebuilt')==='1')maxMs=240000;}catch{}
+  const timer=setTimeout(done,maxMs);
   void (async()=>{
    const steps=warmIslandSteps();
    for(;;){
