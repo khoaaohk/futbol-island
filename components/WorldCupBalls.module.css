@@ -4,6 +4,7 @@
 .root{--ink:#1d2433;--soft:#8a909c;--tick:#b9bdc5;position:fixed;inset:0;z-index:20;overflow:hidden;color:var(--ink);font-family:var(--font-body,Arial,sans-serif);
  background:radial-gradient(120% 70% at 50% 34%,#ffffff 0%,#f7f7f7 46%,#ececec 78%,#e2e2e2 100%);touch-action:none;-webkit-user-select:none;user-select:none;animation:in .3s ease-out both}
 @keyframes in{from{opacity:0}to{opacity:1}}
+.root[data-hosted]{background:transparent}/* rooms R4: in-page the ball is drawn into the island canvas underneath, on its own paper */
 .canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;outline:none}
 .canvas:active{cursor:grabbing}
 .header{position:absolute;z-index:2;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(20px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-right,0px)) 12px calc(24px + env(safe-area-inset-left,0px));pointer-events:none}

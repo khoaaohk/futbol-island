@@ -21,7 +21,10 @@ import {refreshMuseumDeparture,MUSEUM_RETURN_URL} from '@/lib/museum/museumDoors
 import {withComicQuery} from '@/lib/graphics/comicRoomLook';
 import {museumSfx,museumClickTarget,unlockMuseumAudio,createMuseumAmbience,MUSEUM_UNLOCK_EVENTS,type MuseumAmbience} from '@/lib/museum/museumSound';
 import {konbiniAudioContext} from '@/lib/konbini/konbiniSound';
-import type {MuseumScene,MuseumZoomView} from '@/lib/museum/museumScene';
+import type {MuseumScene,MuseumZoomView,MuseumSceneCallbacks} from '@/lib/museum/museumScene';
+import {virtualPageview} from '@/lib/analytics/tracker';
+import {HostRendererContext,type RoomUiProps} from './rooms/roomPlugins';
+import type {MuseumRoomInstance} from '@/lib/rooms/museumRoomModule';
 import {accentOf} from '@/lib/museum/museumAtlas';
 import {CASE_PLACES,type MuseumPoi} from '@/lib/museum/museumLayout';
 const WorldCupBalls=dynamic(()=>retryImport(()=>import('./WorldCupBalls')),{ssr:false});
@@ -66,7 +69,20 @@ function GuidePanel({onClose,children}:{onClose:()=>void;children:React.ReactNod
  return <section ref={ref} tabIndex={-1} className={styles.panel} role="dialog" aria-modal="true" aria-label="Museum guide" data-museum-guide-panel>{children}</section>;
 }
 
-function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boolean>;earned:CertificateId[]}){
+/** Rooms R4 (`room_inpage`, lib/rooms): the SAME hall UI inside the island page. The scene is the host's prepared one (cases frozen
+ *  at prepare), drawn on the island's renderer into the island canvas (this component's <canvas> stays as the transparent input layer,
+ *  no context); RoomLayer mounts it hidden while prepared (`active` false: no visit counted, no sound, the scene untouched) and shows it
+ *  at the swap; Back hands the view back to the island (onLeave) instead of loading /play. */
+export function MuseumHosted(p:RoomUiProps){
+ const inst=p.instance as MuseumRoomInstance,counts=useMuseumCounts();if(!inst.scene)return null;
+ return <MuseumHall counts={counts} open={inst.open as Record<string,boolean>} earned={inst.earned as CertificateId[]} hosted={{...p,scene:inst.scene}}/>;
+}
+type HostedHall=RoomUiProps&{scene:MuseumScene};
+function MuseumHall({counts,open,earned,hosted}:{counts:Counts;open:Record<string,boolean>;earned:CertificateId[];hosted?:HostedHall}){
+ const active=!hosted||hosted.active;
+ // In-page visit: the explore checklist and the page views a trip through the /museum page counts ('/museum', then '/play').
+ useEffect(()=>{if(!hosted||!active)return;recordExploreActivity('museum');virtualPageview('/museum');return()=>virtualPageview('/play');// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[active]);
  const canvas=useRef<HTMLCanvasElement>(null),room=useRef<MuseumScene|null>(null),joy=useRef<HTMLDivElement>(null),pointer=useRef<number|null>(null),promptRef=useRef<HTMLButtonElement>(null);
  const tap=useRef<{x:number;y:number}|null>(null),drag=useRef<{x:number;t:number;v:number;moved:number}|null>(null);
  const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[firstFrame,setFirstFrame]=useState(false),[near,setNear]=useState<MuseumPoi|null>(null);
@@ -92,7 +108,7 @@ function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boole
   const note=o.note!==undefined?o.note:id==='timeline'?`${p.seen} of ${p.total} exhibits visited`:fresh?`New stamp! ${p.seen} of ${p.total} visited`:`Visited before · ${p.seen} of ${p.total}`;
   setStage({covered:!!o.covered,from:o.from??null,tlAt:o.tlAt??null,note});setExperience(id);},[]);
  useEffect(()=>experience?enterActivity(`exhibit_${experience}` as ActivityId):undefined,[experience]);// admin analytics: time per exhibit (module variable, no render)
- useEffect(()=>{const q=new URLSearchParams(window.location.search);if(q.has('balls'))setBalls(q.get('balls')||'');
+ useEffect(()=>{if(hosted)return;const q=new URLSearchParams(window.location.search);if(q.has('balls'))setBalls(q.get('balls')||'');
   const x=q.get('exp');if(x&&EXPERIENCES[x]&&process.env.NODE_ENV!=='production')openExperience(x);},[openExperience]);
  const leavingRef=useRef(false),record=useGraduations();
  const covered=guideOpen||!!cert||balls!==false||!!experience;
@@ -112,7 +128,7 @@ function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boole
  const joyRect=useJoystickBounds(joy,ready&&!zoom&&!covered);
  // Party friends in the museum (docs/multiplayer-rooms-design.md Phase 2): resumes the stored party, mounts the friend layer once the
  // scene is up (declared before the scene effect, so it is disposed first). Busy = any cover or a zoomed case. Flag off / no party: null.
- const party=useRoomParty(room,RoomCode.Museum,ready,covered||!!zoom);
+ const party=useRoomParty(room,RoomCode.Museum,ready&&active,covered||!!zoom,hosted?.islandParty);
  // Arrival: on the first live party in the museum, walk in to the first free spawn slot round the door (friends already standing
  // there keep theirs). Once per visit; the scene only re-aims while its arrival walk is still the target.
  useEffect(()=>{if(!party)return;let done=false,timer=0;const spot={x:0,z:0,yaw:0};
@@ -121,19 +137,22 @@ function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boole
   check();const off=partyStore.subscribe(check);return()=>{off();clearTimeout(timer);};},[party]);
 
  // Done exits straight away (door slide, then the island), no walk to the door first (user, Oct 10 2026).
- const leave=()=>{if(leavingRef.current)return;leavingRef.current=true;ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);setWalkingOut(true);setGuideOpen(false);setCert(null);room.current?.clearInput();refreshMuseumDeparture();setLeaving(true);
+ const leave=()=>{if(leavingRef.current)return;leavingRef.current=true;ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);setWalkingOut(true);setGuideOpen(false);setCert(null);room.current?.clearInput();if(hosted){setLeaving(true);setTimeout(()=>hosted.onLeave(),matchMedia('(prefers-reduced-motion:reduce)').matches?60:240);return;}refreshMuseumDeparture();setLeaving(true);
   setTimeout(()=>window.location.assign(withComicQuery(MUSEUM_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
  /** Look at a spot: zoom onto a case or wall; the guide opens their panel. */
  const look=(p:MuseumPoi|string)=>{const id=typeof p==='string'?p:p.id;if(id==='guide'){room.current?.greet();setGuideOpen(true);return;}if(id==='wc-balls'){setBalls('');return;}room.current?.zoomTo(id);};
  useEffect(()=>{if(!canvas.current)return;let canceled=false;const node=canvas.current;
+  const callbacks:MuseumSceneCallbacks={onNear:setNear,onArrive:p=>look(p),onExit:()=>leave(),onZoom:setZoom,onTimeline:setTimelineId,onFirstFrame:()=>setFirstFrame(true),onZoomArrive:()=>museumSfx.look(),
+    onPrompt:(x,y,visible)=>{const b=promptRef.current;if(b){const half=(b.offsetWidth||160)/2,vw=window.innerWidth,l=`${Math.round(Math.max(half+8,Math.min(vw-half-8,x))*2)/2}px`,t=`${Math.round(y*2)/2}px`,v=visible?'visible':'hidden';if(b.style.left!==l)b.style.left=l;if(b.style.top!==t)b.style.top=t;if(b.style.visibility!==v)b.style.visibility=v;}}};
+  if(hosted){const scene=hosted.scene;scene.setCallbacks(callbacks);room.current=scene;(window as unknown as {__museum?:unknown}).__museum=scene;setReady(true);
+   return()=>{canceled=true;scene.setCallbacks({});room.current=null;delete (window as unknown as {__museum?:unknown}).__museum;};}// the host keeps the scene (prepared for the next visit)
   import('@/lib/museum/museumScene').then(({createMuseumScene})=>{if(canceled)return;try{
-   const scene=createMuseumScene(node,{open},{onNear:setNear,onArrive:p=>look(p),onExit:()=>leave(),onZoom:setZoom,onTimeline:setTimelineId,onFirstFrame:()=>setFirstFrame(true),onZoomArrive:()=>museumSfx.look(),
-    onPrompt:(x,y,visible)=>{const b=promptRef.current;if(b){const half=(b.offsetWidth||160)/2,vw=window.innerWidth,l=`${Math.round(Math.max(half+8,Math.min(vw-half-8,x))*2)/2}px`,t=`${Math.round(y*2)/2}px`,v=visible?'visible':'hidden';if(b.style.left!==l)b.style.left=l;if(b.style.top!==t)b.style.top=t;if(b.style.visibility!==v)b.style.visibility=v;}}});
+   const scene=createMuseumScene(node,{open},callbacks);
    room.current=scene;(window as unknown as {__museum?:unknown}).__museum=scene;setReady(true);}catch(err){console.error("museum scene failed",err);setFailed(true);}}).catch(()=>!canceled&&setFailed(true));
   return()=>{canceled=true;room.current?.dispose();room.current=null;delete (window as unknown as {__museum?:unknown}).__museum;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- useEffect(()=>{room.current?.setCovered(covered);if(covered)stop();},[covered,ready]);
+ useEffect(()=>{if(!active)return;/* a pre-mounted in-page hall never wakes the scene before the swap */room.current?.setCovered(covered);if(covered)stop();},[covered,ready,active]);
  // The room party layer's busy line (lib/multiplayer/rooms/museumHooks.ts; a module write, no render, no-op without a layer).
  useEffect(()=>{museumRoomHooks.setBusy(guideOpen,!!cert,balls!==false,experience,zoom?.id??null);},[guideOpen,cert,balls,experience,zoom]);
  // Audio: every trusted input unlocks the page's one AudioContext (iOS counts touchend / click). The arrival bell and the gallery
@@ -141,14 +160,14 @@ function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boole
  const arrival=useRef(0);
  // The gallery ambience (lib/museum/museumSound.ts): starts on entry once audio may play (or on the first tap), idles, stops on leave.
  const ambience=useRef<MuseumAmbience|null>(null);
- useEffect(()=>{const a=createMuseumAmbience();ambience.current=a;(window as unknown as {__museumAmbience?:unknown}).__museumAmbience=a;a.input();const vis=()=>a.visibility();document.addEventListener('visibilitychange',vis);
-  return()=>{document.removeEventListener('visibilitychange',vis);a.dispose();ambience.current=null;};},[]);
+ useEffect(()=>{if(!active)return;const a=createMuseumAmbience();ambience.current=a;(window as unknown as {__museumAmbience?:unknown}).__museumAmbience=a;a.input();const vis=()=>a.visibility();document.addEventListener('visibilitychange',vis);
+  return()=>{document.removeEventListener('visibilitychange',vis);a.dispose();ambience.current=null;};},[active]);
  // Step inside / out of an exhibit: cross-fade the hall theme to its activity variant (the penalty-1891 cabinet gets the chiptune one).
  useEffect(()=>{ambience.current?.setExhibit(!!experience,experience==='penalty-1891');},[experience]);
  // Ada's guide panel reads like a voice-over: duck the music under it, same as the arrival bell/hush below.
  useEffect(()=>{ambience.current?.duck(guideOpen);},[guideOpen]);
- useEffect(()=>{const input=(e:Event)=>{if(!e.isTrusted)return;unlockMuseumAudio();if(!leavingRef.current)ambience.current?.input();if(arrival.current&&performance.now()-arrival.current<8000){const c=konbiniAudioContext();if(c?.state==='running'){arrival.current=0;museumSfx.bell();setTimeout(museumSfx.hush,500);}}};
-  for(const t of MUSEUM_UNLOCK_EVENTS)window.addEventListener(t,input,{capture:true,passive:true});return()=>{for(const t of MUSEUM_UNLOCK_EVENTS)window.removeEventListener(t,input,{capture:true});};},[]);
+ useEffect(()=>{if(!active)return;const input=(e:Event)=>{if(!e.isTrusted)return;unlockMuseumAudio();if(!leavingRef.current)ambience.current?.input();if(arrival.current&&performance.now()-arrival.current<8000){const c=konbiniAudioContext();if(c?.state==='running'){arrival.current=0;museumSfx.bell();setTimeout(museumSfx.hush,500);}}};
+  for(const t of MUSEUM_UNLOCK_EVENTS)window.addEventListener(t,input,{capture:true,passive:true});return()=>{for(const t of MUSEUM_UNLOCK_EVENTS)window.removeEventListener(t,input,{capture:true});};},[active]);
  useEffect(()=>{if(!firstFrame)return;const c=konbiniAudioContext();if(c?.state==='running'){museumSfx.bell();setTimeout(museumSfx.hush,500);}else arrival.current=performance.now();
   room.current?.greet();setGreeting(true);ambience.current?.duck(true);const t=setTimeout(()=>{setGreeting(false);ambience.current?.duck(false);},3600);return()=>{clearTimeout(t);ambience.current?.duck(false);};},[firstFrame]);
  // Keyboard: Enter/E looks at the prompted spot (arrows / Escape while zoomed live in the scene).
@@ -198,7 +217,7 @@ function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boole
  }
 
  const label=zoom?`${zoom.label} · ${zoom.index+1}/${zoom.count}`:'';
- return <main ref={rootRef} onClickCapture={e=>{if(museumClickTarget(e.target))museumSfx.click();}} aria-label="History Museum" className={styles.root} data-museum-room data-ready={ready} data-zoomed={!!zoom}>
+ return <HostRendererContext.Provider value={hosted?.renderer??null}><main ref={rootRef} onClickCapture={e=>{if(museumClickTarget(e.target))museumSfx.click();}} aria-label="History Museum" className={styles.root} data-museum-room data-hosted={hosted?'':undefined} data-ready={ready} data-zoomed={!!zoom}>
   <header className={styles.header}>{party&&!zoom&&<span className={styles.partySlot}><RoomPartyChip party={party} hidden={covered} align="right"/></span>}<RoomPlayerCard party={party} blocked={covered||!!zoom}/>{zoom?<NavigationButton back label="Back" data-museum-back onNavigate={()=>room.current?.zoomOut()}/>:<NavigationButton className={styles.doneRight} label="Done" data-museum-done key={exitTry} onNavigate={leave}/>}
    {zoom&&<span className={styles.section} data-museum-section={zoom.id} aria-live="polite">{label}</span>}
   </header>
@@ -259,6 +278,6 @@ function MuseumHall({counts,open,earned}:{counts:Counts;open:Record<string,boole
    onPointerDown={e=>{if(pointer.current!==null||!ready)return;e.preventDefault();pointer.current=e.pointerId;joyRect.current=null;e.currentTarget.setPointerCapture(e.pointerId);move(e);}} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}><i className="joystick-contact" aria-hidden="true"><i className="joystick-contact-arc"/></i><span aria-hidden="true"/></div></div>}
   {walkingOut&&!leaving&&<span className={styles.srOnly} role="status">Walking out to the island…</span>}
   <MuseumDoorSlide mode={leaving?'leave':'arrive'} key={leaving?'leave':'arrive'} ready={firstFrame||failed}/>
- </main>;
+ </main></HostRendererContext.Provider>;
 }
 

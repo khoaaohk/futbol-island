@@ -5,6 +5,8 @@
  * museum's dark green, and each gallery's own colour (--g) as the card's band. Pure CSS, no blur, no animation loops; every
  * one-shot animation is off with reduced motion. Buttons are ≥ 44 px. */
 .root{--m-paper:#fbfaf7;--m-ink:#1d1d1b;--m-green:#1d1d1b;--m-soft:#6b6a66;--m-hair:#d9d6cf;--m-ground:#f6f4ef;--control-bottom:calc(28px + env(safe-area-inset-bottom,0px));position:fixed;inset:0;background:var(--m-ground);color:var(--m-ink);font-family:"Helvetica Neue",Helvetica,Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden}
+/* Rooms R4: in-page, the hall is drawn into the island canvas underneath (this root and its canvas stay transparent). */
+.root[data-hosted]{background:transparent}
 .canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .header{position:absolute;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(20px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-right,0px)) 12px calc(24px + env(safe-area-inset-left,0px));pointer-events:none}
 .header>*{pointer-events:auto}

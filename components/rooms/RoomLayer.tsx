@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useRef,useState,type ComponentType,type MutableRefObject,type RefObject} from 'react';
 import {Vector3,type Camera,type WebGLRenderer} from 'three';
-import {createRoomHost,type RoomDef,type RoomHost} from '@/lib/rooms/roomHost';
+import {createRoomHost,type RoomDef,type RoomHost,type RoomPhase} from '@/lib/rooms/roomHost';
+import type {RoomPlugin,RoomUiProps} from './roomPlugins';
 import {konbiniRoomDef,proximityPick} from '@/lib/rooms/rooms';
 import type {KonbiniRoomCtx,KonbiniRoomInstance} from '@/lib/rooms/konbiniRoomModule';
 import {holdIslandCover} from '@/lib/videoPlayback';
@@ -24,24 +25,38 @@ import styles from './RoomLayer.module.css';
  * turns the proximity part off (cold-entry measurements).
  */
 export type RoomBridge={renderer:WebGLRenderer;camera:Camera;party:IslandPartyBridge|null;blocked():boolean};
-type View={kind:'idle'}|{kind:'ring';x:number;y:number}|{kind:'slow'}|{kind:'opening';door:KonbiniDoor}|{kind:'inside';door:KonbiniDoor}|{kind:'back'};
+type View={kind:'idle'}|{kind:'ring';x:number;y:number;label?:string}|{kind:'slow';label?:string}|{kind:'opening';door:KonbiniDoor}|{kind:'inside';door:KonbiniDoor}|{kind:'back'}
+ // R4 plugin rooms (roomPlugins.ts): the door slide during the swap, then inside (the pre-mounted UI shown)
+ |{kind:'p-opening';room:string}|{kind:'p-inside';room:string};
 const RING_CAP_MS=2000,SWAP_MS=150,BACK_MS=320,HIDDEN_RELEASE_MS=60_000,NEAR_EVERY_MS=500;
 const prepOn=()=>{try{return new URLSearchParams(window.location.search).get('room_prep')!=='0';}catch{return true;}};
 const reducedMotion=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches;}catch{return false;}};
 
-export default function RoomLayer({bridge,door,onFallback,onDone,nearRef}:{bridge:RefObject<RoomBridge|null>;door:KonbiniDoor|null;
- onFallback:(door:KonbiniDoor)=>void;onDone:()=>void;nearRef:MutableRefObject<((x:number,z:number)=>void)|null>}){
+export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini=true,plugins,request=null,onRequestFallback,onRequestDone}:{bridge:RefObject<RoomBridge|null>;door:KonbiniDoor|null;
+ onFallback:(door:KonbiniDoor)=>void;onDone:()=>void;nearRef:MutableRefObject<((x:number,z:number)=>void)|null>;
+ /** R4: false = the Konbini keeps its page (room_inpage names other rooms only): no Konbini proximity preparation. */konbini?:boolean;
+ /** R4: further in-page rooms (roomPlugins.ts); `request` = a door tap on one of them (Town's museumOpen, ...). */plugins?:readonly RoomPlugin[];
+ request?:{room:string;door?:string}|null;onRequestFallback?:(room:string)=>void;onRequestDone?:()=>void}){
  const [view,setView]=useState<View>({kind:'idle'});const [progress,setProgress]=useState(0);
  const hostRef=useRef<RoomHost|null>(null),ui=useRef<ComponentType<KonbiniHostedProps>|null>(null),cover=useRef<(()=>void)|null>(null),
   rootRef=useRef<HTMLDivElement>(null),heldDoor=useRef<KonbiniDoor|null>(null);
+ // R4: the host phase as state (the plugin UI is pre-mounted while prepared), the loaded plugin UIs, a visit counter (fresh hidden UI
+ // after each Back) and who Back reports to.
+ const [hostPhase,setHostPhase]=useState<{p:RoomPhase;key:string|null}>({p:'idle',key:null}),[visit,setVisit]=useState(0);
+ const plugUi=useRef(new Map<string,ComponentType<RoomUiProps>>()),backTo=useRef<()=>void>(onDone);
  const host=()=>hostRef.current??(hostRef.current=createRoomHost({
   now:()=>performance.now(),blocked:()=>{try{return document.hidden||!!bridge.current?.blocked();}catch{return true;}},beacon,
   yieldTask:urgent=>new Promise<void>(res=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(!urgent&&w.requestIdleCallback)w.requestIdleCallback(()=>res(),{timeout:400});else setTimeout(res,urgent?0:40);}),
-  onProgress:setProgress,
+  onProgress:setProgress,onPhase:(p,key)=>setHostPhase({p,key}),
  }));
  /** The Konbini def + its UI chunk (both on demand; nothing at island load). */
  const def=(d:KonbiniDoor,renderer:WebGLRenderer):RoomDef<KonbiniRoomCtx>=>{const base=konbiniRoomDef(d,renderer);
   return {...base,load:()=>Promise.all([base.load(),ui.current?null:retryImport(()=>import('../KonbiniRoom')).then(m=>{ui.current=m.KonbiniHosted;})]).then(([mod])=>mod)};};
+ /** R4: a plugin room's def + its UI chunk; any held room by its host key (proximity). */
+ const pdef=(pl:RoomPlugin,d:string,renderer:WebGLRenderer):RoomDef<unknown>=>{const base=pl.def(d,renderer);
+  return {...base,load:()=>Promise.all([base.load(),plugUi.current.has(pl.id)?null:pl.loadUi().then(u=>{plugUi.current.set(pl.id,u);})]).then(([mod])=>mod)};};
+ const defByKey=(key:string,renderer:WebGLRenderer):RoomDef<unknown>|null=>{const [id,d]=key.split(':');if(id==='konbini')return def(d as KonbiniDoor,renderer) as RoomDef<unknown>;
+  const pl=plugins?.find(x=>x.id===id);return pl?pdef(pl,d,renderer):null;};
  const town=()=>rootRef.current?.closest('.town-app');
  const pause=()=>{cover.current?.();cover.current=holdIslandCover();town()?.classList.add('room-inpage-inside');};
  const resume=()=>{town()?.classList.remove('room-inpage-inside');const c=cover.current;cover.current=null;c?.();};
@@ -49,7 +64,8 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef}:{bridg
  // The door tap (Town's konbiniDoor while the switch is on).
  useEffect(()=>{
   if(!door)return;const b=bridge.current;if(!b){onFallback(door);return;}
-  let dead=false;const h=host(),d=def(door,b.renderer),ready=h.key===d.key&&h.phase==='prepared';
+  let dead=false;const h=host(),d=def(door,b.renderer);if(h.key===d.key&&h.phase==='prepared'&&h.instance?.stale?.())h.release('stale');// R4: dressed for an old outfit / time
+  const ready=h.key===d.key&&h.phase==='prepared';backTo.current=onDone;
   let slow:ReturnType<typeof setTimeout>|undefined;
   if(!ready){const p=new Vector3(KONBINI_DOORS[door].x,1.3,KONBINI_DOORS[door].front).project(b.camera),w=window.innerWidth,hh=window.innerHeight;
    setProgress(0);setView({kind:'ring',x:Math.max(40,Math.min(w-40,(p.x*.5+.5)*w)),y:Math.max(60,Math.min(hh-60,(-p.y*.5+.5)*hh))});
@@ -68,19 +84,51 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef}:{bridg
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[door]);
 
+ // R4: a door tap on a plugin room (the same flow: prepared -> its door slide + swap; else the ring, the loader; failure -> its page).
+ const reqKey=request?`${request.room}:${request.door??''}`:'';
+ useEffect(()=>{
+  if(!request)return;const pl=plugins?.find(x=>x.id===request.room),b=bridge.current;if(!pl||!b){onRequestFallback?.(request.room);return;}
+  const pd=request.door??Object.keys(pl.doors)[0],at=pl.doors[pd];let dead=false;const h=host(),d=pdef(pl,pd,b.renderer);
+  if(h.key===d.key&&h.phase==='prepared'&&h.instance?.stale?.())h.release('stale');
+  const ready=h.key===d.key&&h.phase==='prepared',label=`Opening ${pl.label}`;backTo.current=onRequestDone??onDone;
+  let slow:ReturnType<typeof setTimeout>|undefined;
+  if(!ready){const p=new Vector3(at.x,1.3,at.front).project(b.camera),w=window.innerWidth,hh=window.innerHeight;
+   setProgress(0);setView({kind:'ring',label,x:Math.max(40,Math.min(w-40,(p.x*.5+.5)*w)),y:Math.max(60,Math.min(hh-60,(-p.y*.5+.5)*hh))});
+   slow=setTimeout(()=>{if(!dead)setView(v=>v.kind==='ring'?{kind:'slow',label}:v);},RING_CAP_MS);beacon(`room:cold ${pl.id} ${h.phase}`.slice(0,72));}
+  (async()=>{
+   const ok=await h.prepare(d,true);clearTimeout(slow);if(dead)return;
+   if(!ok){if(h.phase==='failed'){h.release('fallback');setView({kind:'idle'});onRequestFallback?.(pl.id);}else{setView({kind:'idle'});backTo.current();}return;}
+   setView({kind:'p-opening',room:pl.id});
+   await new Promise(r=>setTimeout(r,reducedMotion()?40:SWAP_MS));if(dead)return;
+   const r=await h.enter(d,pause);if(dead)return;
+   if(r==='entered')setView({kind:'p-inside',room:pl.id});
+   else if(r==='fallback'){resume();setView({kind:'idle'});onRequestFallback?.(pl.id);}
+   else{setView({kind:'idle'});backTo.current();}
+  })();
+  return()=>{dead=true;clearTimeout(slow);};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[reqKey]);
+
  // The island is controllable at the swap (onDone clears Town's konbiniDoor = island keys back); the fade over it is visual only.
  // The room UI unmount + Town's re-render wait two frames, so the island's first frame after the pause is not queued behind them.
- const back=()=>{const h=hostRef.current;if(!h)return;h.leave(resume);requestAnimationFrame(()=>requestAnimationFrame(()=>{onDone();setView({kind:'back'});setTimeout(()=>setView(v=>v.kind==='back'?{kind:'idle'}:v),reducedMotion()?40:BACK_MS);}));};
+ const back=()=>{const h=hostRef.current;if(!h)return;h.leave(resume);requestAnimationFrame(()=>requestAnimationFrame(()=>{backTo.current();setView({kind:'back'});setTimeout(()=>setView(v=>v.kind==='back'?{kind:'idle'}:v),reducedMotion()?40:BACK_MS);
+  // R4: a fresh hidden plugin UI for the next visit, mounted when the island is idle again (not during the return)
+  setTimeout(()=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(w.requestIdleCallback)w.requestIdleCallback(()=>setVisit(n=>n+1),{timeout:2000});else setVisit(n=>n+1);},1000);}));};
 
  // R3 groundwork: proximity preparation + release (one room held).
  useEffect(()=>{
   if(!prepOn())return;let next=0,hiddenAt=0;
   nearRef.current=(x,z)=>{const t=performance.now();if(t<next)return;next=t+NEAR_EVERY_MS;
    const b=bridge.current,h=host();if(!b||h.phase==='inside'||h.entering||document.hidden)return;
-   const held=h.key?.startsWith('konbini:')?(h.key.slice(8) as KonbiniDoor):null;
-   const pick=proximityPick(x,z,held,KONBINI_DOORS);
+   // every in-page door by host key (R4: the Konbini's two + each plugin's), one room held
+   const doors:Record<string,{x:number;front:number}>={};if(konbini)for(const d of Object.keys(KONBINI_DOORS) as KonbiniDoor[])doors[`konbini:${d}`]=KONBINI_DOORS[d];
+   for(const pl of plugins??[])for(const d of Object.keys(pl.doors))doors[`${pl.id}:${d}`]=pl.doors[d];
+   const held=h.key&&doors[h.key]?h.key:null;
+   // R4: the held room was dressed for another outfit / time of day (or the museum's cases changed): build it again in the background
+   if(held&&h.phase==='prepared'&&h.instance?.stale?.()){h.release('stale');return;}
+   const pick=proximityPick(x,z,held,doors);
    if(pick.release&&!pick.want){h.release('far');heldDoor.current=null;return;}
-   if(pick.want&&(pick.want!==held||h.phase==='idle')&&!b.blocked())void h.prepare(def(pick.want,b.renderer));};
+   if(pick.want&&(pick.want!==held||h.phase==='idle')&&!b.blocked()){const d=defByKey(pick.want,b.renderer);if(d)void h.prepare(d);}};
   const vis=()=>{if(document.hidden){hiddenAt=performance.now();return;}const h=hostRef.current;if(h&&hiddenAt&&performance.now()-hiddenAt>HIDDEN_RELEASE_MS&&h.phase!=='inside')h.release('hidden');hiddenAt=0;};
   document.addEventListener('visibilitychange',vis);
   return()=>{nearRef.current=null;document.removeEventListener('visibilitychange',vis);};
@@ -90,7 +138,9 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef}:{bridg
  useEffect(()=>()=>{const h=hostRef.current;if(h?.phase==='inside')h.leave(resume);h?.release('unmount');hostRef.current=null;},[]);// eslint-disable-line react-hooks/exhaustive-deps
  // Test / measurement hook (scripts + rooms-trip probes): the host's phase and the held key.
  useEffect(()=>{(window as unknown as {__rooms?:unknown}).__rooms={get phase(){return hostRef.current?.phase??'idle';},get key(){return hostRef.current?.key??null;},get readyMs(){return hostRef.current?.readyMs??0;},get view(){return viewRef.current;},
-  get bytes(){return hostRef.current?.instance?.bytes?.()??0;},get buildMs(){return (hostRef.current?.instance as KonbiniRoomInstance|null)?.buildMs??0;},prepare:(d:KonbiniDoor)=>{const b=bridge.current;return b?host().prepare(def(d,b.renderer)):Promise.resolve(false);},release:()=>hostRef.current?.release('test')};
+  get bytes(){return hostRef.current?.instance?.bytes?.()??0;},get buildMs(){return (hostRef.current?.instance as KonbiniRoomInstance|null)?.buildMs??0;},prepare:(d:KonbiniDoor)=>{const b=bridge.current;return b?host().prepare(def(d,b.renderer)):Promise.resolve(false);},release:()=>hostRef.current?.release('test'),
+  // R4: prepare any room by host key ('museum:main'), the held instance (slices / stale readouts), its stale check
+  prepareKey:(key:string)=>{const b=bridge.current,d=b?defByKey(key,b.renderer):null;return d?host().prepare(d):Promise.resolve(false);},get instance(){return hostRef.current?.instance??null;},stale:()=>!!hostRef.current?.instance?.stale?.()};
   return()=>{delete (window as unknown as {__rooms?:unknown}).__rooms;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
@@ -98,10 +148,15 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef}:{bridg
 
  const inst=view.kind==='inside'?hostRef.current?.instance as KonbiniRoomInstance|null:null,Hosted=ui.current;
  return <div ref={rootRef} className={styles.layer} data-room-layer={view.kind}>
-  {view.kind==='ring'&&<div className={styles.ring} style={{left:view.x,top:view.y,['--p' as string]:String(progress)}} role="status" aria-label="Opening the Konbini" data-room-ring=""><i/></div>}
-  {view.kind==='slow'&&<div className={styles.loader} role="status" data-room-loader=""><i className={styles.ring} style={{['--p' as string]:String(progress)}}><i/></i><span>Opening the Konbini…</span></div>}
+  {view.kind==='ring'&&<div className={styles.ring} style={{left:view.x,top:view.y,['--p' as string]:String(progress)}} role="status" aria-label={view.label??'Opening the Konbini'} data-room-ring=""><i/></div>}
+  {view.kind==='slow'&&<div className={styles.loader} role="status" data-room-loader=""><i className={styles.ring} style={{['--p' as string]:String(progress)}}><i/></i><span>{view.label??'Opening the Konbini'}…</span></div>}
   {view.kind==='opening'&&<KonbiniDoorSlide mode="enter"/>}
   {view.kind==='inside'&&inst?.scene&&Hosted&&<Hosted door={view.door} scene={inst.scene} onLeave={back} islandParty={bridge.current?.party??null}/>}
   {view.kind==='back'&&<div className={styles.back} aria-hidden="true"/>}
+  {view.kind==='p-opening'&&(()=>{const O=plugins?.find(x=>x.id===view.room)?.Opening;return O?<O/>:null;})()}
+  {(()=>{// R4: the plugin room's UI, pre-mounted HIDDEN while prepared (no visit effects), shown + active at the swap
+   const k=hostPhase.key,pl=k?plugins?.find(x=>k.startsWith(`${x.id}:`)):null,Ui=pl?plugUi.current.get(pl.id):null,inst=hostRef.current?.instance,b=bridge.current;
+   if(!pl||!Ui||!inst||!b||(hostPhase.p!=='prepared'&&hostPhase.p!=='inside'))return null;const inside=view.kind==='p-inside'&&view.room===pl.id;
+   return <div key={`${k}#${visit}`} hidden={!inside} className={styles.premount} data-room-premount={inside?'inside':'standby'}><Ui instance={inst} active={inside} onLeave={back} islandParty={b.party??null} renderer={b.renderer}/></div>;})()}
  </div>;
 }

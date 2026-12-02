@@ -119,7 +119,7 @@ t('scene + page wiring (unchanged behaviour without a layer)',()=>{
  assert.match(sc,/museumRoomHooks\.register\(hookSource\)/);assert.match(sc,/dispose\(\)\{disposed=true;museumRoomHooks\.detach\(hookLayer\);museumRoomHooks\.unregister\(hookSource\);/);
  const f=sc.indexOf('museumRoomHooks.frame(dt,now,camera)'),r=sc.indexOf('renderer.render(scene,camera);draws++');assert.ok(f>0&&f<r,'friends update before the render');
  assert.match(sc,/if\(settle>0\|\|leaving\|\|remote\)frame=requestAnimationFrame\(tick\)/,'remote keeps frames only while the layer says so');
- assert.match(sc,/const arrival=\{x:ROOM\.doorX,z:D-1\.6\},slotPoint=\{x:0,z:0\};target=arrival;/,'arrival walk unchanged');assert.match(sc,/arrive\(px,pz\)\{if\(target===arrival&&!leaving\)\{slotPoint\.x=px;slotPoint\.z=pz;route=\[slotPoint\];wake\(\);\}\}/);
+ assert.match(sc,/const arrival=\{x:ROOM\.doorX,z:D-1\.6\},slotPoint=\{x:0,z:0\};[^]*?doorOpen=doorTarget=1;placeDoors\(\);target=arrival;\}/,'arrival walk unchanged (rooms R4: inside arrive(), run once on the page)');assert.match(sc,/arrive\(px,pz\)\{if\(target===arrival&&!leaving\)\{slotPoint\.x=px;slotPoint\.z=pz;route=\[slotPoint\];wake\(\);\}\}/);
  assert.match(read('components/MuseumRoom.tsx'),/import \{museumRoomHooks\} from '@\/lib\/multiplayer\/rooms\/museumHooks';/);
 });
 
@@ -129,7 +129,7 @@ t('Phase 2 wiring: Phase 1 names, hook before the scene, chip Leave only, wake r
  assert.equal(D.code,RP.RoomCode.Museum);
  const sc=read('lib/museum/museumScene.ts'),mr=read('components/MuseumRoom.tsx'),hook=read('components/party/useRoomParty.ts');
  // page: the hook resumes the party and is declared before the scene effect (disposed first); the chip sits in the header, right
- const h=mr.indexOf('useRoomParty(room,RoomCode.Museum,ready,covered||!!zoom)');assert.ok(h>0&&h<mr.indexOf("import('@/lib/museum/museumScene')"),'hook before the scene effect, busy = covered or zoomed');
+ const h=mr.indexOf('useRoomParty(room,RoomCode.Museum,ready&&active,covered||!!zoom,hosted?.islandParty)');assert.ok(h>0&&h<mr.indexOf("import('@/lib/museum/museumScene')"),'hook before the scene effect, busy = covered or zoomed');
  assert.match(mr,/\{party&&!zoom&&<span className=\{styles\.partySlot\}><RoomPartyChip party=\{party\} hidden=\{covered\} align="right"\/><\/span>\}/,'chip in the header, hidden while covered / zoomed');
  assert.match(mr,/pickMuseumSpawn\(spot,here,s\.you\?\?0\);spreadMuseumSpawn\(spot,Math\.random,here\);museumRoomHooks\.arrive\(spot\.x,spot\.z\)/,'arrival: first free slot, then arrive()');
  assert.match(hook,/station: host\.stationCode \?/,'useRoomParty takes a room\'s own station codes');
