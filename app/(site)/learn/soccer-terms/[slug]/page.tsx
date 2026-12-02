@@ -1,3 +1,4 @@
+import CloseWin from '@/components/site/CloseWin';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import KeepReading,{lessonLinks} from '@/components/site/KeepReading';
 import {withMesh} from '@/lib/site/mesh';
@@ -61,6 +62,7 @@ export default function TermPage({params}:{params:{slug:string}}){
   <JsonLd data={faqLd(t.faq)}/>
   <GuideIntro top rail={<RailNav rail={guideRail('terms',[...(t.kinds?['types']:[]),...(t.sides?['other-side']:[]),...(t.alsoMeans?['also-means']:[])])} current="#top"/>} onward={onwardFor(t.cta)} game={<GameCard card={termGameCard(t.slug,'en',t.cta)}/>} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
   <TermVisualTop slug={t.slug}/>{/* Nov 26 2026 (SEO lift + visual pass): the cards / goals picture and its table, lib/site/visualExtras.ts */}
+  <CloseWin path={t.path}/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <Section id="diagram" title={`${t.name}: diagram`}><SceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>
   <Section id="how" title={t.howTitle}><ol>{t.how.map(h=><li key={h}>{h}</li>)}</ol></Section>
   {t.extra&&<RuleExtraSection x={t.extra}/>/* Nov 24 2026 (SEO quick wins) */}

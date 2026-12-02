@@ -1,3 +1,4 @@
+import CloseWin from '@/components/site/CloseWin';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import KeepReading,{lessonLinks} from '@/components/site/KeepReading';
 import {withMesh} from '@/lib/site/mesh';
@@ -52,6 +53,7 @@ export default function PositionPage({params}:{params:{slug:string}}){
   <JsonLd data={{...articleLd({headline:p.title,path:p.path,description:p.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${p.name} (soccer position)`,teaches:p.job,image:positionImage(p.slug)}),hasPart:guideQuizPart({path:p.path,name:`${p.name} quiz`,questions:quiz})}}/>
   <JsonLd data={faqLd(p.faq)}/>
   <GuideIntro top rail={<RailNav rail={guideRail('positions')} current="#top"/>} onward={onwardFor(p.lessons[0])} crumbs={crumbs} h1={p.h1} lead={p.answer} more={p.suits} facts={facts}/>
+  <CloseWin path={p.path}/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <Section id="where" title={`Where the ${lower} stands`}>
    <Diagram id="where-d" format={f.format} lines={f.lines} what={`the ${lower} position in a ${f.shape} formation`} mark={p.slug} markName={lower} image={positionImage(p.slug)}/>
    <p>{p.where}</p>

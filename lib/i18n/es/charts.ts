@@ -75,7 +75,7 @@ export const CHARTS_ES:Readonly<Record<string,ChartEs>>={
  'soccer-age-groups':{crumb:'Categorías de edad',blurb:'De U6 a U19: las fechas de nacimiento de cada categoría y el partido que juega',
   title:'Categorías del fútbol por año de nacimiento: U6 a U19',h1:'Categorías de edad del fútbol: de U6 a U19',
   description:`Qué significa U8, U10 o U12 en el fútbol juvenil: tabla de categorías ${S} de U6 a U19 con fechas de nacimiento, formato, balón y duración.`,
-  lead:'En el fútbol juvenil, la “U” significa “menores de”, así que un equipo U10 es para niños de 10 años o menos. Cada categoría tiene su propio partido: 4v4 hasta U8, 7v7 en U9 y U10, 9v9 en U11 y U12, y 11v11 desde U13.',
+  lead:'En el fútbol juvenil, la “U” significa “menores de”: U12 es sub-12, así que un equipo U12 es para niños de 12 años o menos (nacidos del 1 de agosto de 2014 al 31 de julio de 2015 en la temporada 2026-27, en las ligas con corte el 1 de agosto), y U19 es sub-19. Cada categoría tiene su propio partido: 4v4 hasta U8, 7v7 en U9 y U10, 9v9 en U11 y U12, y 11v11 desde U13.',
   more:`La categoría de un niño depende de su fecha de nacimiento y de la fecha de corte que usa su liga. Para la temporada ${S}, las organizaciones juveniles más grandes de EE. UU. cambiaron la fecha de corte del 1 de enero al 1 de agosto.`,
   tables:[
    {title:`Tabla de categorías de edad del fútbol para la temporada ${S}`,intro:'Las fechas de nacimiento son para las ligas que usan el corte del 1 de agosto: US Youth Soccer, US Club Soccer y AYSO.',head:['Categoría','Significa','Nacidos','Partido','Balón','Duración','Fuente'],rows:AGE_ROWS,

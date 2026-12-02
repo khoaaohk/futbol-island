@@ -23,6 +23,7 @@ import {abs,articleLd,breadcrumbLd,collectionLd,faqLd,firstSentence} from '@/lib
 import {SITE_UPDATED} from '@/lib/site/updated';
 import {hasEs,toEs} from '@/lib/i18n/esPaths';
 import GameCard from '@/components/site/GameCard';
+import CloseWin from '@/components/site/CloseWin';
 import {termGameCard} from '@/lib/site/termGames';
 import {longDateEs} from '@/lib/i18n/es/ui';
 import {esDrillLinksFor} from '@/lib/i18n/es/drillsRegistry';
@@ -116,6 +117,7 @@ export function RuleEsPage({r}:{r:EsRule}){
   <JsonLd data={esLd({...articleLd({headline:r.title,path:r.esPath,description:r.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${r.name} (regla de fútbol)`,teaches:r.answer,image:diagramUrl(r.picture)}),hasPart:guideQuizPart({path:r.esPath,name:`Prueba: ${r.name}`,questions:quiz})})}/>
   <JsonLd data={faqLd(r.faq)}/>
   <EsIntro top rail={<RailNav rail={guideRail('rules',[...(cards?['cards']:[]),...(futsal?['futsal-vs-soccer']:[])],true,play)} current="#top"/>} onward={onwardFor(r.cta,true)} crumbs={crumbs} h1={r.h1} lead={r.answer} more={cards?<CardRulesPages c={CARD_RULES_ES}/>:undefined} facts={facts}/>
+  <CloseWin path={r.path} lang="es"/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <EsPrintSheet path={r.esPath} what={cards?'hoja de las tarjetas':'hoja de la regla'} has={cards?'las 14 faltas de tarjeta y la tabla de amarilla o roja':undefined}/>
   {r.slug==='penalty-kick'&&<Section id="measured" title="Diagrama del penal: medidas y quién se coloca dónde"><PenaltyAreaDiagram lang="es"/></Section>}
   {cards&&<RefereeCards lang="es"/>}
@@ -201,6 +203,7 @@ export function TermEsPage({t}:{t:EsTerm}){
   <JsonLd data={{'@context':'https://schema.org','@type':'DefinedTerm',name:t.name,description:t.short,url:abs(t.esPath),inLanguage:'es',inDefinedTermSet:abs(H.path)+'#terms',...(t.also?{alternateName:t.also.split(', ')}:{})}}/>
   <JsonLd data={faqLd(t.faq)}/>
   <EsIntro top rail={<RailNav rail={guideRail('terms',[],true)} current="#top"/>} onward={onwardFor(t.cta,true)} game={<GameCard lang="es" card={termGameCard(t.slug,'es',t.cta)}/>} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
+  <CloseWin path={t.path} lang="es"/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <TermVisualTop slug={t.slug} lang="es"/>
   <Section id="diagram" title={`${t.name}: diagrama`}><EsSceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>
   <Section id="how" title={t.howTitle}><ol>{t.how.map(h=><li key={h}>{h}</li>)}</ol></Section>
@@ -273,6 +276,7 @@ export function PositionEsPage({p}:{p:EsPosition}){
   <JsonLd data={esLd({...articleLd({headline:p.title,path:p.esPath,description:p.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${p.name} (posición de fútbol)`,teaches:p.job,image:positionImage(p.slug)}),hasPart:guideQuizPart({path:p.esPath,name:`Prueba: ${p.name}`,questions:quiz})})}/>
   <JsonLd data={faqLd(p.faq)}/>
   <EsIntro top rail={<RailNav rail={guideRail('positions',[],true)} current="#top"/>} onward={onwardFor(p.lessons[0],true)} crumbs={crumbs} h1={p.h1} lead={p.answer} more={p.suits} facts={facts}/>
+  <CloseWin path={p.path} lang="es"/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <Section id="where" title={`Dónde se coloca: ${lower}`}>
    <EsDiagram id="where-d" format={f.format} lines={f.lines} what={`la posición de ${lower} en una formación ${f.shape}`} mark={p.slug} markName={lower} image={positionImage(p.slug)}/>
    <p>{p.where}</p>

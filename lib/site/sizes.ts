@@ -130,7 +130,7 @@ export const CHARTS:readonly ChartPage[]=[
  {slug:'soccer-age-groups',path:AGES.path,crumb:'Age groups',blurb:'U6 to U19 explained: birth dates for each group and which game it plays',
   title:`Soccer Age Groups: What U8, U12 and U19 Mean (${SIZES_SEASON})`,h1:'Soccer age groups explained: U6 to U19',
   description:`What does U12 or U19 mean in soccer? U means under: a ${SIZES_SEASON} age group chart from U6 to U19 with birth years, game format, ball size and length.`,
-  lead:'In youth soccer, “U” means “under”, so a U10 team is for players aged 10 and under. Each age group has its own game: 4v4 up to U8, 7v7 at U9 and U10, 9v9 at U11 and U12, and 11v11 from U13.',
+  lead:`In youth soccer, “U” means “under”: U12 means under 12, so a U12 team is for players aged 12 and under (born August 1, 2014 to July 31, 2015 for the ${SIZES_SEASON} season, in leagues with an August 1 cut-off), and U19 means under 19. Each age group has its own game: 4v4 up to U8, 7v7 at U9 and U10, 9v9 at U11 and U12, and 11v11 from U13.`,
   more:`Which group a child joins depends on their date of birth and on the cut-off date their league uses. For the ${SIZES_SEASON} season the biggest US youth organizations moved the cut-off from January 1 to August 1.`,
   tables:[
    {id:'chart',title:`Soccer age group chart for the ${SIZES_SEASON} season`,intro:'Birth dates are for leagues that use the August 1 cut-off: US Youth Soccer, US Club Soccer and AYSO.',head:['Age group','Means','Born','Game','Ball','Game length','Source'],rows:AGE_ROWS,
