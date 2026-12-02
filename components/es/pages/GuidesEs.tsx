@@ -22,6 +22,8 @@ import {guideQuizPart} from '@/lib/site/learningLd';
 import {abs,articleLd,breadcrumbLd,collectionLd,faqLd,firstSentence} from '@/lib/site/seo';
 import {SITE_UPDATED} from '@/lib/site/updated';
 import {hasEs,toEs} from '@/lib/i18n/esPaths';
+import GameCard from '@/components/site/GameCard';
+import {termGameCard} from '@/lib/site/termGames';
 import {longDateEs} from '@/lib/i18n/es/ui';
 import {esDrillLinksFor} from '@/lib/i18n/es/drillsRegistry';
 import {esRuleCrossLinks,esTermCrossLinks} from '@/lib/i18n/es/crossLinks';
@@ -198,7 +200,7 @@ export function TermEsPage({t}:{t:EsTerm}){
   <JsonLd data={esLd({...articleLd({headline:t.title,path:t.esPath,description:t.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${t.name} (término de fútbol)`,teaches:t.answer,image:diagramUrl(t.picture)}),hasPart:guideQuizPart({path:t.esPath,name:`Prueba: ${t.name}`,questions:quiz})})}/>
   <JsonLd data={{'@context':'https://schema.org','@type':'DefinedTerm',name:t.name,description:t.short,url:abs(t.esPath),inLanguage:'es',inDefinedTermSet:abs(H.path)+'#terms',...(t.also?{alternateName:t.also.split(', ')}:{})}}/>
   <JsonLd data={faqLd(t.faq)}/>
-  <EsIntro top rail={<RailNav rail={guideRail('terms',[],true)} current="#top"/>} onward={onwardFor(t.cta,true)} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
+  <EsIntro top rail={<RailNav rail={guideRail('terms',[],true)} current="#top"/>} onward={onwardFor(t.cta,true)} game={<GameCard lang="es" card={termGameCard(t.slug,'es',t.cta)}/>} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
   <TermVisualTop slug={t.slug} lang="es"/>
   <Section id="diagram" title={`${t.name}: diagrama`}><EsSceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>
   <Section id="how" title={t.howTitle}><ol>{t.how.map(h=><li key={h}>{h}</li>)}</ol></Section>

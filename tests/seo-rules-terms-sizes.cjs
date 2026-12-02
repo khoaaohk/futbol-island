@@ -78,7 +78,7 @@ const sp=paths.sitePaths(),LM=JSON.parse(require('node:fs').readFileSync(require
 const text=h=>h.replace(/<script[\s\S]*?<\/script>/g,' ').replace(/<(title|desc)[\s\S]*?<\/\1>/g,' ').replace(/<[^>]+>/g,' ').replace(/&#x27;|&#39;/g,'’').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
 const SERVED=new Set(['/play','/privacy',...[...guides.DIAGRAM_FILES,...guides.REFERENCE_FILES].map(f=>`${guides.DIAGRAM_DIR}/${f}`)]);
 /* Nov 15 2026 (seo-design): the game's "Play this in the game" deep links; tests/seo-design.cjs checks each id is real. */
-const PLAY_GO=/^\/play\?go=(lesson|fish)(:[A-Za-z0-9_-]+)?$/;
+const PLAY_GO=/^\/(play\?go=(lesson|fish)(:[A-Za-z0-9_-]+)?|arcade\?game=[a-z]+)$/;/* Dec 1 2026: the term pages' game card opens the arcade game (lib/site/termGames.ts) */
 /* Nov 20 2026: the heading page's by-country table links one official page per row (lib/site/rules.ts bodies) */
 const BODY_SOURCES=new Set(rules.RULES.flatMap(r=>(r.bodies?r.bodies.rows:[]).map(b=>b.url)));assert(BODY_SOURCES.size>=4&&[...BODY_SOURCES].every(u=>/^https:\/\/www\.(ussoccer\.com|usyouthsoccer\.org|englandfootball\.com)\//.test(u)),'by-country sources are official pages');
 const SOURCES=/^https:\/\/(www\.theifab\.com\/laws\/latest\/[a-z-]+\/|the-aiff\.com\/media\/uploads\/2025\/09\/Futsal-Laws-of-the-Game-2025-2026_EN\.pdf|www\.euronews\.com\/2023\/01\/25\/referee-shows-a-white-card-for-the-first-time-in-football-history-but-why)$/;/* euronews: Portugal's white card on the cards page (lib/site/cardRules.ts SOURCES) */
