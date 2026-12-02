@@ -53,8 +53,9 @@ export const FEED_WARM_AHEAD=60,FEED_WARM_MS=4;
 /** Render-target sizes: full (today's phone size) and small, for a screen that covers few pixels of the display. */
 export const FEED_TARGETS={full:{w:384,h:216},small:{w:256,h:144}} as const;
 export type FeedTargetSize=keyof typeof FEED_TARGETS;
-/** Small below SMALL_BELOW device pixels of picture height, full again from FULL_FROM (hysteresis). */
-export const FEED_TARGET_PX={smallBelow:150,fullFrom:190} as const;
+/** Small below smallBelow device pixels of picture height (the small target's own 144 rows: it is never stretched), full again from
+ *  fullFrom (hysteresis). A close screen on a 2.0 phone (~187 px) keeps today's full picture. */
+export const FEED_TARGET_PX={smallBelow:144,fullFrom:176} as const;
 /** The picture's height on the display (device px) from its view share (16:9 picture, buffer w × h). */
 export const feedPixelHeight=(cover:number,bufferW:number,bufferH:number)=>Math.sqrt(Math.max(0,cover)*bufferW*bufferH*9/16);
 export function feedTargetSize(current:FeedTargetSize,pxHeight:number):FeedTargetSize{

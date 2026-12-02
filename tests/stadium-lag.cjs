@@ -59,8 +59,8 @@ ok('lag_feed: never starts in flight / on a ride / running past; the first pictu
 });
 
 ok('lag_feed: target size by the picture height on the display, with hysteresis',()=>{
- assert.equal(L.feedTargetSize('full',149),'small');assert.equal(L.feedTargetSize('full',150),'full');
- assert.equal(L.feedTargetSize('small',189),'small');assert.equal(L.feedTargetSize('small',190),'full');
+ assert.equal(L.feedTargetSize('full',143),'small');assert.equal(L.feedTargetSize('full',144),'full');assert.equal(L.feedTargetSize('full',187),'full');
+ assert.equal(L.feedTargetSize('small',175),'small');assert.equal(L.feedTargetSize('small',176),'full');
  const h=L.feedPixelHeight(.04,1170,1992);assert.ok(Math.abs(h-Math.sqrt(.04*1170*1992*9/16))<1e-9);
  assert.deepEqual({...L.FEED_TARGETS.full},{w:384,h:216});assert.equal(L.FEED_TARGETS.small.w/L.FEED_TARGETS.small.h,16/9);
 });
