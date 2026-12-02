@@ -34,6 +34,7 @@ async function shootAll(base, profile, query = '') {/* A and B may be the same s
       for (const [id, x, z, yaw] of mine) {
         if (x === 'spawn' && SPAWN_TP) await p.evaluate(() => { const f = window.__fi2; if (f.flight && f.rideRef && f.rideRef.current !== 'jetpack') f.flight.height = 0; f.teleport(103, -20, 0); });
         if (x !== 'spawn') await p.evaluate(([x, z, yaw]) => { const f = window.__fi2; if (x === 'station') { const s = f.trainRide.stationSpot(2, 0); x = s.x; z = s.z; yaw = s.yaw; } if (f.flight && f.rideRef && f.rideRef.current !== 'jetpack') f.flight.height = 0; f.teleport(x, z, yaw || 0); }, [x, z, yaw]);
+        await p.waitForTimeout(1200); { const t = Date.now(); while (Date.now() - t < 90000) { const a = await p.evaluate(() => window.__fiArea ? window.__fiArea() : null).catch(() => null); if (!a || a.phase === 'off' || (a.phase === 'resident' && !a.pending && !a.queue)) break; await p.waitForTimeout(500); } } // area-load-2: wait for residency
         await p.waitForTimeout(2500);
         // far views stream chunks in: re-shoot until two shots 1 s apart agree (mean < 0.3), at most 6 tries
         let prev = await p.screenshot({ type: 'png' }), cur = prev;

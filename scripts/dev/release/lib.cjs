@@ -107,7 +107,7 @@ async function play(p, { timeout = 200000 } = {}) {
   while (Date.now() - t < timeout) {
     if (await p.evaluate(READY).catch(() => false)) break;
     await tap(p.locator('[data-title-start]')); await tap(p.getByRole('button', { name: 'Get my code' })); await tap(p.getByRole('button', { name: 'I saved it' }));
-    const pl = p.getByRole('button', { name: /^Play/ });
+    const pl = p.getByRole('button', { name: /^Play(?!\s*with)/ }); // area-load-2: never the 'Play with friends' panel
     if (await pl.count().catch(() => 0) && await pl.first().isVisible().catch(() => false)) { if (!tPlay) tPlay = Date.now(); await tap(pl); }
     await p.waitForTimeout(500);
   }

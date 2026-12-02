@@ -42,7 +42,7 @@ async function runCase(name) {
       if (proxy && pk) return r.continue({ url: u.replace(/:\/\/[^/]+/, '://127.0.0.1:' + proxy.port) });
       return r.continue();
     });
-    await L.openTitle(p, base, chromeCase ? 'prebuilt=1' : name === 'snap404' ? 'pb_snap=1' : '');
+    await L.openTitle(p, base, (chromeCase ? 'prebuilt=1' : name === 'snap404' ? 'pb_snap=1' : '') + (process.env.Q ? '&' + process.env.Q : '')); // area-load-2: Q appended
     if (chromeCase) await L.cdp(p, { cpu: 6, net: 'slow4g' });
     if (name === 'offline') { await p.waitForTimeout(2000); await ctx.setOffline(true); }
     const timers = [];
