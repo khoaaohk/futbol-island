@@ -63,7 +63,7 @@ ok('lag_feed: target size by the picture height on the display, with hysteresis'
  assert.equal(L.feedTargetSize('full',143),'small');assert.equal(L.feedTargetSize('full',144),'full');assert.equal(L.feedTargetSize('full',187),'full');
  assert.equal(L.feedTargetSize('small',175),'small');assert.equal(L.feedTargetSize('small',176),'full');
  const h=L.feedPixelHeight(.04,1170,1992);assert.ok(Math.abs(h-Math.sqrt(.04*1170*1992*9/16))<1e-9);
- assert.deepEqual({...L.FEED_TARGETS.full},{w:384,h:216});assert.equal(L.FEED_TARGETS.small.w/L.FEED_TARGETS.small.h,16/9);
+ assert.deepEqual({...L.FEED_TARGETS.full},{w:384,h:216});assert.deepEqual({...L.feedTargets(false).full},{w:640,h:360});assert.equal(L.feedTargetSize('full',200,false),'small');assert.equal(L.feedTargetSize('full',216,false),'full');assert.equal(L.feedTargetSize('small',263,false),'small');assert.equal(L.feedTargetSize('small',264,false),'full');assert.equal(L.FEED_TARGETS.small.w/L.FEED_TARGETS.small.h,16/9);
 });
 
 ok('lag_lights: ONE spot gives the four spots\' mean pitch brightness, covers the pitch, stays even',()=>{

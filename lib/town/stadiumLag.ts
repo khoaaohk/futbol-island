@@ -50,17 +50,21 @@ export const feedMayRun=(grounded:boolean,speed:number,seated:boolean)=>seated||
 export const feedMayStart=(o:{grounded:boolean;still:boolean;seated:boolean;warmed:boolean})=>o.warmed&&(o.seated||o.grounded&&o.still);
 /** The prewarm starts this far (m) outside FEED_RADIUS while a match is live there, and spends at most FEED_WARM_MS a frame. */
 export const FEED_WARM_AHEAD=60,FEED_WARM_MS=4;
-/** Render-target sizes: full (today's phone size) and small, for a screen that covers few pixels of the display. */
-export const FEED_TARGETS={full:{w:384,h:216},small:{w:256,h:144}} as const;
-export type FeedTargetSize=keyof typeof FEED_TARGETS;
-/** Small below smallBelow device pixels of picture height (the small target's own 144 rows: it is never stretched), full again from
- *  fullFrom (hysteresis). A close screen on a 2.0 phone (~187 px) keeps today's full picture. */
+/** Render-target sizes per device (all devices, owner Dec 2: "apply to all devices"): full = today's size, small = one step down
+ *  for a screen that covers few pixels of the display. */
+export const FEED_TARGET_SETS={phone:{full:{w:384,h:216},small:{w:256,h:144}},desktop:{full:{w:640,h:360},small:{w:384,h:216}}} as const;
+export const FEED_TARGETS=FEED_TARGET_SETS.phone;
+export type FeedTargetSize='full'|'small';
+export const feedTargets=(phone:boolean)=>phone?FEED_TARGET_SETS.phone:FEED_TARGET_SETS.desktop;
+/** Small below the small target's own height in device pixels (it is never stretched), full again 22 % above it (hysteresis). A close
+ *  screen on a 2.0 phone (~187 px) keeps today's full picture. */
 export const FEED_TARGET_PX={smallBelow:144,fullFrom:176} as const;
 /** The picture's height on the display (device px) from its view share (16:9 picture, buffer w × h). */
 export const feedPixelHeight=(cover:number,bufferW:number,bufferH:number)=>Math.sqrt(Math.max(0,cover)*bufferW*bufferH*9/16);
-export function feedTargetSize(current:FeedTargetSize,pxHeight:number):FeedTargetSize{
- if(current==='full')return pxHeight<FEED_TARGET_PX.smallBelow?'small':'full';
- return pxHeight>=FEED_TARGET_PX.fullFrom?'full':'small';
+export function feedTargetSize(current:FeedTargetSize,pxHeight:number,phone=true):FeedTargetSize{
+ const below=feedTargets(phone).small.h,from=Math.round(below*1.22);
+ if(current==='full')return pxHeight<below?'small':'full';
+ return pxHeight>=from?'full':'small';
 }
 
 // ---- the night floodlights (lag_lights) ----

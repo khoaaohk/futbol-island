@@ -26,7 +26,7 @@ import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
 import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';
 import {lagOn} from '../lagSwitches';
-import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,FEED_TARGETS,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
+import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,feedTargets,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
 
 // lag_feed (Dec 2 2026, STADIUM-LAG-DEC2.md "fixes"; default ON, &lag_feed=0 = the Nov 30 feed): (a) the target is flagged like the comic pass's own target (an "XR"
 // target, sRGB, plain RGBA8), so three builds the SAME program keys as the main pass (tone mapping + sRGB output): the feed reuses the
@@ -225,7 +225,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
  }
  function ensureTarget(renderer:T.WebGLRenderer,scene:T.Scene){
   if(target)return;
-  const spec=feedSpec(o.phone,0),dim:{w:number;h:number}=lag&&o.phone?FEED_TARGETS[size]:spec;
+  const spec=feedSpec(o.phone,0),dim:{w:number;h:number}=lag?feedTargets(o.phone)[size]:spec;
   target=new T.WebGLRenderTarget(dim.w,dim.h,{depthBuffer:true,stencilBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,samples:spec.samples,...(lag?{colorSpace:T.SRGBColorSpace}:{})});
   if(lag){target.texture.internalFormat='RGBA8';(target as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;}// lag_feed (a): the main pass's program keys
   overlay=document.createElement('canvas');overlay.width=spec.w;overlay.height=spec.h;
@@ -261,7 +261,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
   cam!.updateMatrixWorld();feedFrustum.setFromProjectionMatrix(pv.multiplyMatrices(cam!.projectionMatrix,cam!.matrixWorldInverse));
  }
  /** lag_feed (d): the target's size for this picture, changed right before a render (no blank frame). */
- function fit(want:FeedTargetSize){if(want===size||!target)return;size=want;stats.size=size;stats.resized++;const t=FEED_TARGETS[size];target.setSize(t.w,t.h);}
+ function fit(want:FeedTargetSize){if(want===size||!target)return;size=want;stats.size=size;stats.resized++;const t=feedTargets(o.phone)[size];target.setSize(t.w,t.h);}
  /** lag_feed (e): the player left the card radius: free the target (and with it the picture), the feed material and the overlay. */
  function release(){
   if(mesh&&mesh.material===feedMat&&cardMat)mesh.material=cardMat;
@@ -302,7 +302,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    if(warm!=='ready'){show('card');return false;}
    if(rendered>-Infinity)broadcastView.frustum=feedFrustum;// next frame's matches pose and draw for the feed camera too
    const every=o.phone&&watching?1000/(lagFps?feedLagFps:feedPhoneFps)(stats.watch,tier):feedInterval(o.phone,tier);
-   let want=size;if(lag&&o.phone){renderer.getDrawingBufferSize(buf);stats.px=Math.round(feedPixelHeight(stats.cover,buf.x,buf.y));want=seated?'full':feedTargetSize(size,stats.px);}
+   let want=size;if(lag){renderer.getDrawingBufferSize(buf);stats.px=Math.round(feedPixelHeight(stats.cover,buf.x,buf.y));want=seated?'full':feedTargetSize(size,stats.px,o.phone);}
    if(!feedDue(mode,inView,nowMs,last,every)){show(last>-Infinity?'feed':'card');return false;}
    // never on a shadow-map frame when the map refreshes every 2nd frame (a one-frame wait, unless already half an interval late)
    if(watching&&busy?.()&&nowMs-last<every*1.5){stats.waited++;show(last>-Infinity?'feed':'card');return false;}

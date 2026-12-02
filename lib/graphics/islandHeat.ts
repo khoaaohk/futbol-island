@@ -45,7 +45,9 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
  const thinned=(car:Car)=>options.fewerAmbient&&governed&&!car.pickup&&(car.index%5===1||car.index%5===3);
  // comic look on phones (quality.ts comicPhoneLadder): the tier sets the ladder's step (setTier in apply), not a cap
  // lag_stadres / lag_stadheat (Dec 2 2026, default OFF): Town reports the stadium area + a live match each frame (stadium()).
- const stadRes=lagOn('stadres'),stadHeat=lagOn('stadheat');let stadInside=false,stadLive=false;
+ const stadRes=lagOn('stadres'),stadHeat=lagOn('stadheat');
+ // stadheat on every governed device (phones / tablets, comic ladder or not; owner Dec 2 "all devices"); desktop has no governor.
+ const zoneCheck=governed&&!batterySaverOn()&&!(typeof resumedThisSession==='function'&&resumedThisSession());let stadInside=false,stadLive=false;
  const applyLimit=()=>{const l=Math.min(resolution.laddered?Infinity:settings.maxPixelRatio,spectating&&options.spectateDpr125&&governed?1.25:Infinity,governed?stadiumResLimit(stadRes,stadInside,stadLive):Infinity);if(l!==limitApplied){limitApplied=l;resolution.setLimit(l);}};
  // A tier's shadow size is a cap: phones start at 1024² (quality.ts), and tier 0 must never raise them back to 2048².
  const baseShadow=sun.shadow.mapSize.x;
@@ -101,7 +103,7 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
    *  stadheat: the governor's start-up check runs again on entering and on leaving (comic-ladder phones, as the start-up guard);
    *  stadres: phones above 2.0 draw at 2.0 there while the match is live (the resolution limit; no effect at 2.0 or below). */
   stadium(inside:boolean,live:boolean,now:number){
-   if(stadHeat&&calibrate&&!held){const next=governor.zoneChange(inside,now);if(next!==-1)setGovernorTier(next);}
+   if(stadHeat&&zoneCheck&&!held){const next=governor.zoneChange(inside,now);if(next!==-1)setGovernorTier(next);}
    if(inside!==stadInside||live!==stadLive){stadInside=inside;stadLive=live;if(stadRes)applyLimit();}
   },
   get held(){return held;},
