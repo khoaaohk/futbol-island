@@ -4,6 +4,7 @@ import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../f
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
 import {chunkToGeometry} from './islandPacksThree';
+import {snapWanted,startSnapLoad} from './snapLoad';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
@@ -144,6 +145,9 @@ export function startPrebuiltManifest(){
    const idx=await io(async()=>{let b:Uint8Array;try{b=await fetchIslandFile(m.base+'world-index.json',io0);}catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest','world-index');}
     return JSON.parse(new TextDecoder().decode(b)) as {files:Record<string,{file:string;raw:number}>};});
    if(!idx||!idx.files)throw new PrebuiltUnavailable('version-mismatch','world-index');
+   // snap-load (P2b, `&pb_snap=1`, default off): the snapshot files start beside chunks-meta / gameplay (snapLoad.ts; world.ts waits
+   // for them at the static region, bounded by their watchdog; any failure there = today's image mode, counted as 'snap')
+   if(snapWanted())startSnapLoad(m.base,idx.files,io0);
    const [cm,gd]=await io(()=>Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta'],io0),gzJson<WorldDataV1>(m.base,idx.files.gameplay,io0)]));
    if(manifestAbort===ac)manifestAbort=null;
    if(!Array.isArray(cm.chunks)||cm.chunks.some((c,i)=>c.i!==i))throw new PrebuiltUnavailable('version-mismatch','chunks-meta order');

@@ -29,8 +29,11 @@ export type RecipeParams={type:string;props:Record<string,PlainVal>;ops:RecipeOp
 /** role: a mutated singleton the runtime finds by name (windowPaint, lampLens, gardenBedPaint, arcadeNeonGlass, arcadeNeonGlow);
  *  nightSign: one of world.ts `nightSigns` (signStates = {material, intensity: base}, `i` = its place in that list). */
 export type MaterialRecipe={mat:string;recipe:string;params:RecipeParams;tex?:Record<string,string>;role?:string;nightSign?:{base:number;i:number};use?:'chunk'|'leftover'|'both'};
-export type TextureInfo={live?:true;users:number;w?:number;h?:number;cls:string;settings:Record<string,PlainVal>;site:string[]};
-export type MaterialTable={v:1;look:string;recipes:MaterialRecipe[];textures:Record<string,TextureInfo>};
+export type TextureInfo={live?:true;users:number;
+ /** snap-load: the picture loader's id (tex:<family>:<instance>) */atlas?:string;
+ /** snap-load: a plain world.ts sign() plate: what it painted (the standalone drawer) */draw?:{k:'sign';text:string;bg:string;ink:string;font:string};
+ /** snap-load: made by this LIVE constructor on the device in snapshot mode */from?:string;w?:number;h?:number;cls:string;settings:Record<string,PlainVal>;site:string[]};
+export type MaterialTable={v:1;look:string;recipes:MaterialRecipe[];textures:Record<string,TextureInfo>;/** snap-load: world.ts nightSigns length at the build's end */nightSignsN?:number};
 
 type Fn=(...a:never[])=>T.Material|void;
 /** The client functions a recipe may call. kind 'factory' returns a new material; 'patch' changes the material passed first. */

@@ -14,14 +14,16 @@ export type LeftoverRecord={path:string;type:string;name:string;parent:string;po
  /** pack chunk key of its geometry ('lo:<n>'); absent for groups and LIVE objects */chunk?:string;
  /** set: made by a LIVE constructor at run time (handles.live[].id), never from the pack */live?:string;
  /** 'group': an Object3D the skipped builders made that holds leftovers; 'moved': an object made before the region, moved inside it */
- kind?:'mesh'|'group'|'moved'};
+ kind?:'mesh'|'group'|'moved';
+ /** snap-load: the object's plain userData values (ownDraw, depthOwn, skipRoofObstacle ...) */udv?:Record<string,boolean|number|string>};
 export type LiveObject={id:string;why:string;ctor:string;objects:string[]};
 export type SnapHandlesV1={v:1;look:string;
  lampSites:{x:number;z:number;ground:number;poolWidth?:number;poolDepth?:number;chunk?:string}[];
  farmDecor:unknown[];
  /** world.westPark as built (orchard: the 30 orchard trees Town.tsx:1587 hands to createStadiumOrchard) */westPark:{orchard:unknown[]}&Record<string,unknown>;
  /** world.stadium (buildStadium stats) */stadium:Record<string,unknown>;summitTreeSites:unknown[];stationLanterns:unknown[];cayArchLanterns:unknown[];
- depthCrossings:{x:number;z:number;vertical:boolean}[];trainMoved:number;leftovers:LeftoverRecord[];live:LiveObject[]};
+ depthCrossings:{x:number;z:number;vertical:boolean}[];trainMoved:number;leftovers:LeftoverRecord[];live:LiveObject[];
+ /** snap-load: umbrella registrations of the skipped builders, in order (leftover canopy path, floor, target boxes [min xyz, max xyz]) */umbrellas?:{path:string;floor:number|null;boxes:number[][];radius:number}[]};
 
 const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function b64bytes(s:string):Uint8Array{const n=s.replace(/=+$/,'').length,out=new Uint8Array(Math.floor(n*3/4));let o=0,acc=0,bits=0;
@@ -47,5 +49,25 @@ export function placeLeftovers(scene:T.Object3D,h:SnapHandlesV1,chunks:ReadonlyM
   o.name=r.name;o.position.fromArray(r.pos);o.quaternion.fromArray(r.quat);o.scale.fromArray(r.scale);o.visible=r.vis;o.renderOrder=r.ro;o.frustumCulled=r.fc;
   const parent=parentOf(r.parent);if(!parent)throw new Error('snap: leftover parent missing '+r.parent);parent.add(o);made.set(r.path,o);}
  // moved: objects the kept steps made, at the place the skipped steps moved them to
+ for(const r of h.leftovers){if(r.kind!=='moved')continue;const o=findByPath(scene,r.path.split('/'));if(!o)throw new Error('snap: moved object missing '+r.path);o.position.fromArray(r.pos);o.quaternion.fromArray(r.quat);o.scale.fromArray(r.scale);}
+ return made;}
+/**
+ * snap-load (P2b): the device's placement, in RECORD order under the same parents (so every objectPath name rank is the final scene's):
+ * baked groups and meshes from the pack (materials by table key, plain userData values restored), LIVE records from `live(record)`
+ * (an object a LIVE constructor made: moved under its parent with the record's transform; 'skip' = placed by world.ts itself, e.g.
+ * the ferry block / the train tube root). Throws on anything missing (the caller fails the pre-built load: never a half-built island).
+ */
+export function placeSnapLeftovers(scene:T.Object3D,h:SnapHandlesV1,chunks:ReadonlyMap<string,PackChunk>,materialByKey:(key:string)=>T.Material,live:(r:LeftoverRecord)=>T.Object3D|'skip'|null):Map<string,T.Object3D>{
+ const made=new Map<string,T.Object3D>(),parentOf=(p:string)=>p===''?scene:made.get(p)??findByPath(scene,p.split('/'));
+ for(const r of h.leftovers){if(r.kind==='moved')continue;let o:T.Object3D;
+  if(r.live){const got=live(r);if(got==='skip')continue;if(!got)throw new Error('snap: LIVE object missing '+r.path);o=got;o.removeFromParent();}
+  else if(r.kind==='group')o=new T.Group();
+  else{const c=chunks.get(r.chunk!);if(!c)throw new Error('snap: leftover chunk missing '+r.chunk);const g=chunkToGeometry(c);
+   const m=Array.isArray(r.mat)?r.mat.map(materialByKey):materialByKey(r.mat!);
+   o=r.type==='LineSegments'?new T.LineSegments(g,m as T.Material):r.type==='Line'?new T.Line(g,m as T.Material):r.type==='Points'?new T.Points(g,m as T.Material):new T.Mesh(g,m);
+   o.castShadow=!!r.cast;o.receiveShadow=!!r.recv;if(r.udv)Object.assign(o.userData,r.udv);}
+  o.name=r.name;o.position.fromArray(r.pos);o.quaternion.fromArray(r.quat);o.scale.fromArray(r.scale);o.visible=r.vis;o.renderOrder=r.ro;o.frustumCulled=r.fc;
+  if(!o.matrixAutoUpdate)o.updateMatrix();
+  const parent=parentOf(r.parent);if(!parent)throw new Error('snap: leftover parent missing '+r.parent);parent.add(o);o.updateMatrixWorld(true);made.set(r.path,o);}
  for(const r of h.leftovers){if(r.kind!=='moved')continue;const o=findByPath(scene,r.path.split('/'));if(!o)throw new Error('snap: moved object missing '+r.path);o.position.fromArray(r.pos);o.quaternion.fromArray(r.quat);o.scale.fromArray(r.scale);}
  return made;}

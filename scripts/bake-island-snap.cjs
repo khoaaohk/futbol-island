@@ -18,11 +18,11 @@ const rel=f=>path.relative(base,f).replace(/\\/g,'/');
 const WATCH={'lib/graphics/groundTint':['applyGroundTint','tintGroundMesh'],'lib/graphics/islandWind':['patchIslandWind'],'lib/graphics/machineNightGlow':['patchMachineGlowPaint','patchGashaGlassNight'],
  'lib/graphics/clothWind':['patchClothWind'],'lib/graphics/farFade':['farFadeMaterial'],'lib/town/stadiumNight':['patchStadiumNight'],'lib/graphics/gashaponMesh':['gashaponGlassMaterial'],
  'lib/town/comicSummit':['summitHillMaterial'],'lib/graphics/pondWater':['createTrailMaterial','createPondBedMaterial','createPondWaterMaterial','createPondPadMaterial'],'lib/town/summitIsleWorld':['swayShader'],
- 'lib/town/grounding':['groundingMaterial'],'lib/graphics/farmDecor':['createFarmDecor'],'lib/town/townDepth':['setDepthStreets'],'lib/town/parkingGarage':['buildParkingGarage']};
-const HANDLE_FNS=new Set(['createFarmDecor','setDepthStreets','buildParkingGarage']);
+ 'lib/town/grounding':['groundingMaterial'],'lib/graphics/farmDecor':['createFarmDecor'],'lib/town/townDepth':['setDepthStreets'],'lib/town/parkingGarage':['buildParkingGarage'],'lib/graphics/umbrellaReaction':['createUmbrellaReaction']};
+const HANDLE_FNS=new Set(['createFarmDecor','setDepthStreets','buildParkingGarage','createUmbrellaReaction']);
 /** Capture hooks for bakeWorld(search, {snap}). Read-only: the build must give the same bytes with them (tests/snap-bake.cjs (e)). */
 function createCapture(){
- const st={phase:'load',on:false,depth:0,info:new Map(),log:new Map(),texArgs:[],nightSigns:null,farmDecor:null,depthIn:null,depthCalls:0,sets:{},load:null,recFns:{}};
+ const st={phase:'load',on:false,depth:0,info:new Map(),log:new Map(),texArgs:[],nightSigns:null,farmDecor:null,umbrellas:[],depthIn:null,depthCalls:0,sets:{},load:null,recFns:{}};
  const frames=()=>{const out=[];for(const l of new Error().stack.split('\n').slice(3)){const m=l.match(/at (?:(.*?) \()?(\/[^():]+\.tsx?):\d+:\d+\)?$/);if(!m||!m[2].startsWith(base+'/lib/'))continue;out.push((m[1]||'?').replace(/^Object\./,'')+'@'+rel(m[2]).replace(/^lib\//,''));if(out.length>=6)break;}return out;};
  const hook=proto=>Object.defineProperty(proto,'name',{configurable:true,get(){return '';},set(v){Object.defineProperty(this,'name',{value:v,writable:true,enumerable:true,configurable:true});if(st.on&&!st.info.has(this))st.info.set(this,{phase:st.phase,frames:frames()});}});
  const plain=v=>v===undefined?null:JSON.parse(JSON.stringify(v));
@@ -31,6 +31,10 @@ function createCapture(){
   if(name==='createFarmDecor'){st.farmDecor=a[1];return;}
   if(name==='setDepthStreets'){st.depthCalls++;st.depthIn=a[0]||null;st.depthInJson=a[0]?JSON.stringify(a[0]):null;return;}
   if(name==='buildParkingGarage'){st.nightSigns=a[0]&&a[0].nightSigns||null;return;}
+  // snap-load: umbrella registrations made by the skipped builders (world.ts ~2173): the device registers the leftover canopy with the
+  // same floor and the target boxes as register() computed them (the targets are chunk pieces in snapshot mode)
+  if(name==='createUmbrellaReaction'&&r&&typeof r.register==='function'){const reg=r.register;r.register=function(mesh,floor,linked=[]){const out=reg.call(this,mesh,floor,linked);
+   if(IN_REGION.has(st.phase))st.umbrellas.push({mesh,floor,boxes:linked.map(t=>{t.updateWorldMatrix(true,false);const b=new T.Box3().setFromObject(t).expandByScalar(.3);return [...b.min.toArray(),...b.max.toArray()];})});return out;};return;}
   if(name==='tintGroundMesh'){const m=a[0]&&a[0].material;if(m&&!st.log.has(m))st.log.set(m,[['applyGroundTint',plain(a[1])]]);return;}
   if(a[0]&&a[0].isMaterial&&(r===a[0]||r===undefined)&&name!=='farFadeMaterial'){const l=st.log.get(a[0])||[];l.push([name,...a.slice(1).map(arg)]);st.log.set(a[0],l);return;}
   if(r&&r.isMaterial&&!st.log.has(r))st.log.set(r,[[name,...a.map(arg)]]);}
@@ -123,6 +127,27 @@ function assemble(r,cap,look){
   e.use=chunkSet.has(m)&&leftSet.has(m)?'both':chunkSet.has(m)?'chunk':'leftover';recipes.push(e);}
  for(const [k,n] of Object.entries(ROLE_COUNT))if((roles[k]||0)!==n)throw new Error(`snap: role ${k} found ${roles[k]||0}, want ${n}`);
  const signsElsewhere=(st.nightSigns||[]).filter(m=>!keys.has(m)).length;
+ // snap-load (P2b): ONE texture id scheme reaches the device. Each table texture also carries `atlas` = the picture loader's id
+ // (tex-bake / tex-load: tex:<family>:<instance>; sign plates tex:sign:<slug of the text drawn>, ~n for repeats in build order,
+ // counted over EVERY sign plate the build makes) and, for a plain sign plate, `draw` = what world.ts sign() painted (the device's
+ // standalone drawer when the picture loader is off). The table key (material key + slot) stays the key materials refer to.
+ {const slug=x=>String(x).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'x';
+  const signTex=[];for(const [o,i] of st.info)if(o&&o.isTexture&&o.image&&o.image.__seq!==undefined&&(i.frames[0]||'').startsWith('sign@town/world.ts'))signTex.push(o);
+  signTex.sort((a,b)=>a.image.__seq-b.image.__seq);const count=new Map(),signId=new Map();
+  for(const t of signTex){const texts=t.image.__ops.filter(o=>o[0]==='text').map(o=>o[1]),base='tex:sign:'+(texts.length?slug(texts.join(' ')):'blank'),n=(count.get(base)||0)+1;count.set(base,n);signId.set(t,n>1?base+'~'+n:base);}
+  const ATLAS={buildKitShopExterior:'tex:kitshop:lettering',buildArcadeNeon:'tex:arcade-neon:halo',buildMuseumExterior:'tex:museum:lettering',buildSeasideCafe:'tex:cafe:signs',dressBeachesComic:'tex:comic-beach:atlas',
+   finishComicFacades:'tex:comic-facades:atlas',dressPlazasComic:'tex:comic-plaza:atlas',dressMatchdayComic:'tex:comic-matchday:atlas',dressHarbourComic:'tex:comic-harbour:atlas',dressParksComic:'tex:comic-park:atlas',createWaterRipples:'tex:ripple:sea',
+   buildParkingGarage:t=>t.image.height===1024?'tex:parking:floor':'tex:parking:signs',boardMaterial:t=>t.image.height===1280?'tex:rail-comic:atlas':'tex:station-board:atlas'};
+  // the stadium redraws its gate plate with a measured layout: the Node canvas stub measures differently, so its text list differs from
+  // the browser's (tex-bake captured 'Stadium' twice): the browser's id, checked against the tex-bake manifest by tests/snap-load.cjs
+  const ATLAS_FIX={'tex:sign:drip-fc-stadium-drip-fc-stadium':'tex:sign:drip-fc-stadium-drip-fc-stadium-stadium'};
+  const seen=new Map();
+  for(const [t,id] of texId){const e=textures[id],fn=(e.site[0]||'').split('@')[0];let a=signId.get(t);
+   if(!a){const r=ATLAS[fn];a=typeof r==='function'?r(t):r;}
+   if(a&&ATLAS_FIX[a])a=ATLAS_FIX[a];
+   if(!a)throw new Error('snap: texture without an atlas id '+id+' '+e.site[0]);if(seen.has(a))throw new Error('snap: atlas id twice '+a);seen.set(a,id);e.atlas=a;
+   const ops=t.image&&t.image.__ops;if(signId.has(t)&&ops&&ops.length===2&&ops[0][0]==='rect'&&ops[1][0]==='text')e.draw={k:'sign',text:ops[1][1],bg:ops[0][1],ink:ops[1][2],font:ops[1][3]};
+   if(!e.draw)for(const [f,b] of [['buildStadium@','stadium'],['buildSeasideCafe@','cafe'],['buildTrainWorld@','train'],['buildArcadeNeon@','neon']])if(e.site.some(x=>x.startsWith(f))){e.from=b;break;}}}
  // 5. handles
  let lampSites=null;scene.traverse(o=>{if(o.userData&&Array.isArray(o.userData.lampSites))lampSites=o.userData.lampSites;});
  if(!lampSites)throw new Error('snap: no lampSites');const tail=lampSites.slice(-4),want=[];for(const x of [81.5,90.5])for(const z of [-61.4,-56.6])want.push({x,z,ground:.085,poolWidth:13,poolDepth:10});
@@ -153,6 +178,7 @@ function assemble(r,cap,look){
  for(const o of left){const p=pathOf(o),live=liveOf(o),g=o.geometry,mats=[].concat(o.material).map(m=>keys.get(m));
   const rec={kind:'mesh',path:p,type:o.type,name:o.name,parent:o.parent===scene?'':pathOf(o.parent),...tf(o),
    cast:o.castShadow,recv:o.receiveShadow,vis:o.visible,ro:o.renderOrder,fc:o.frustumCulled,ud:Object.keys(o.userData||{}),made:gphase(g)};
+  {const v={};for(const [k,x] of Object.entries(o.userData||{}))if(['boolean','number','string'].includes(typeof x))v[k]=x;if(Object.keys(v).length)rec.udv=v;}/* snap-load: plain userData values (ownDraw, depthOwn ...) */
   if(live){rec.live=live.id;if(!liveSeen.has(live.id))liveSeen.set(live.id,{id:live.id,why:live.why,ctor:live.ctor,objects:[]});liveSeen.get(live.id).objects.push(p);handles.leftovers.push(rec);continue;}
   rec.mat=Array.isArray(o.material)?mats:mats[0];
   const bad=!g||!g.attributes||!g.attributes.position||o.isInstancedMesh||Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute)||(g.morphAttributes&&Object.keys(g.morphAttributes).length);
@@ -163,8 +189,9 @@ function assemble(r,cap,look){
    sphere:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius],box:[...bb.min.toArray(),...bb.max.toArray()]});
   handles.leftovers.push(rec);}
  for(const x of LIVE_EXTRA)if(!liveSeen.has(x.id))liveSeen.set(x.id,{...x,objects:[]});
+ handles.umbrellas=st.umbrellas.map(u=>{if(!u.mesh.parent)throw new Error('snap: umbrella canopy not in the scene');const fl=u.floor;return {path:pathOf(u.mesh),floor:typeof fl==='number'?fl:null,boxes:u.boxes,radius:u.mesh.geometry&&u.mesh.geometry.type==='ConeGeometry'?u.mesh.geometry.parameters.radius:2};});
  handles.live=[...liveSeen.values()];
- const table={v:1,look,recipes,textures};
+ const table={v:1,look,recipes,textures,nightSignsN:(st.nightSigns||[]).length};
  return {table,handles,packChunks,left,order,keys,unresolved,signsElsewhere,depthInput:st.depthIn,depthInJson:st.depthInJson,depthCalls:st.depthCalls,texById:new Map([...texId].map(([t,id])=>[id,t])),farmDecorLive:st.farmDecor,nightSigns:st.nightSigns,lampSitesLive:lampSites};
 }
 /** Writes materials / handles (json + content-hashed .json.gz) and the leftovers pack into `out`; returns world-index entries. */

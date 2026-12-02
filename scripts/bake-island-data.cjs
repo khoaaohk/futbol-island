@@ -12,6 +12,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three'),ts=req('typescript');
 let utilsP=null;
+let canvasSeq=0;
 async function sandbox(search,hooks={}){
  const utils=await(utilsP??=import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js'));
  const cache=new Map(),storage=new Map(),gradient={addColorStop(){}};let seed=12345;
@@ -20,7 +21,7 @@ async function sandbox(search,hooks={}){
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
  const win=search===null?{addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})}:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})};
  const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
-  window:win,CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
+  window:win,CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>{const c={width:0,height:0,getContext:()=>ctx};if(hooks.decoders){/* snap-load: the snapshot bake records each canvas's creation order and its fills (rect / text, with the fill style and font at the call) for the device's standalone sign drawer; reads go to the same shared stub, so nothing a builder measures changes */c.__seq=canvasSeq++;c.__ops=[];const rec=new Proxy(ctx,{get:(o,k)=>k==='fillText'?(t,...a)=>{c.__ops.push(['text',String(t),o.fillStyle,o.font,...a]);}:k==='fillRect'?(...a)=>{c.__ops.push(['rect',o.fillStyle,...a]);}:o[k],set:(o,k,v)=>{o[k]=v;return true;}});c.getContext=()=>rec;}return c;}}});
  if(hooks.decoders)Object.assign(context,{TextDecoder,TextEncoder});// snap oracle: islandPacks.ts decodePack in this realm (only lib/town/islandPacks.ts / prebuiltIsland.ts read it)
  function load(name){
   let file=path.isAbsolute(name)?name:path.resolve(base,name);if(!fs.existsSync(file)||fs.statSync(file).isDirectory())for(const ext of ['.ts','.tsx','.js'])if(fs.existsSync(file+ext)){file+=ext;break;}
