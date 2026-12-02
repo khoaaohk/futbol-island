@@ -5,7 +5,7 @@
 // 3 arrival choice for each of the 13 baked points + resume positions (near a point: its set; far: by rule, a superset of the chunk rule)
 // 4 phase-2 order + budget; 5 release / refill hysteresis (220 in / 260 out); 6 the Cache Storage clean-up keeps non-arrival packs
 // 7 a phase-2 failure retries with backoff, never falls back, never counts; then the pack lands and its chunks fill their slots
-// 8 travel hold; 9 rc-area: an island cover (room in-page) pauses phase 2 and it resumes; the fl_pace frame budget
+// 8 travel hold; 9 rc-area: an island cover (room in-page) pauses phase 2 and it resumes; the fl_pace frame budget; 10 ring -> area upgrade with a warm Cache Storage
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json');
 const lines=[];const beaconStub={beacon:l=>lines.push(l)};
@@ -141,5 +141,27 @@ const setSearch=s=>{globalThis.location={search:s};};
   setSearch('?pb_area=1');let fb=R.frameBudget();assert.equal(fb.bytes,2*1048576);assert.equal(fb.ms,Infinity,'no pace: no time cap');
   setSearch('?pb_area=1&fl_pace=1');fb=R.frameBudget();assert.ok(fb.bytes<=Math.min(2*1048576,PB.paceSliceBytes(PB.PACE_PHONE)),'pace bytes');assert.equal(fb.ms,PB.PACE_PHONE.ms,'pace ms');
   console.log('9 rooms / covers: phase 2 paused (0 fills, 0 requests) and resumed (%d fills); fl_pace frame budget %d B / %d ms: ok',s9.fills,fb.bytes,fb.ms);}
+ // 10 rc-area: a returning device with the LIVE RING packs (v3 rings, 64 content-addressed packs) in its Cache Storage loads the AREA bake
+ // with the switch off: every chunk once, the ring-only entries cleaned up at the end of the stream, a second visit fetches 0 packs.
+ // Needs a ring bake on disk: RING_BAKE=<worktree>/public (default ../rc-rooms-wt/public, the live comic-ac5b3b8ca1); skipped without it.
+ {const rp=process.env.RING_BAKE||path.join(base,'../rc-rooms-wt/public');let rcur=null;try{rcur=JSON.parse(fs.readFileSync(path.join(rp,'island/current.json'),'utf8')).comic;}catch{rcur=null;}
+  const rm=rcur&&JSON.parse(fs.readFileSync(path.join(rp,'island',rcur,'packs/manifest.json'),'utf8'));
+  if(!rm||rm.layout!=='rings'||!rm.content)console.log('10 ring -> area upgrade: SKIPPED (no v3 ring bake at %s)',rp);
+  else{setSearch('');const store=new Map(),names=new Set(['fi-island-p']);
+   const cache={match:async u=>store.get(typeof u==='string'?u:new URL(u.url,'http://x').pathname)?.clone(),put:async(u,r)=>{store.set(u,r);},delete:async u=>store.delete(typeof u==='string'?u:new URL(u.url,'http://x').pathname),keys:async()=>[...store.keys()].map(u=>({url:u}))};
+   const cs={open:async n=>{names.add(n);return cache;},keys:async()=>[...names],delete:async n=>names.delete(n)};
+   for(const p of rm.packs){const u=L.joinUrl(`/island/${rcur}/packs/`,p.file);store.set(u,new Response(fs.readFileSync(path.join(rp,u))));}
+   const ringOnly=rm.packs.map(p=>L.joinUrl(`/island/${rcur}/packs/`,p.file));
+   let got=0,gotB=0;const fx=async u=>{const r=await fetchImpl(u);if(String(u).includes('/island/p/')&&r.ok){got++;const b=new Uint8Array(await r.clone().arrayBuffer());gotB+=b.length;}return r;};
+   const mw=await L.loadManifest(BASE,{fetchImpl});assert.equal(mw.packs.length,raw.packs.length,'switch off: whole manifest');
+   const shared=mw.packs.filter(p=>store.has(L.joinUrl(mw.base,p.file))).length;
+   const keys=[];const st=L.streamPacks(mw,{fetchImpl:fx,caches:cs,pruneWith:mw,maxAlive:Infinity,concurrency:4});for await(const p of st){for(const c of p.chunks)keys.push(c.key);st.release(p.id);}
+   await new Promise(r=>setTimeout(r,100));
+   assert.equal(keys.length,meta.length,'every chunk');assert.equal(new Set(keys).size,meta.length,'each once');
+   const live=new Set(mw.packs.map(p=>L.joinUrl(mw.base,p.file)));assert.ok(ringOnly.every(u=>live.has(u)||!store.has(u)),'ring-only entries cleaned');
+   assert.equal([...store.keys()].filter(u=>u.startsWith('/island/p/')).length,mw.packs.length,'cache = the area packs');
+   const first={got,gotB};got=0;gotB=0;const st2=L.streamPacks(mw,{fetchImpl:fx,caches:cs,pruneWith:mw,maxAlive:Infinity,concurrency:4});let n2=0;for await(const p of st2){n2+=p.chunks.length;st2.release(p.id);}
+   assert.equal(got,0,'second visit: 0 pack requests');assert.equal(n2,meta.length);
+   console.log('10 ring -> area upgrade (switch off): %d ring packs cached (%d shared), %d area packs fetched (%s MiB), ring-only entries cleaned, cache = %d; second visit 0 pack requests: ok',rm.packs.length,shared,first.got,(first.gotB/1048576).toFixed(2),mw.packs.length);}}
  console.log('area-load: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
