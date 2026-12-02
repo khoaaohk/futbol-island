@@ -137,7 +137,7 @@ function prefetchPrebuiltPacks(){
    .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;})
    .catch(()=>{bootMark(ac.signal.aborted?'pb:prefetch-cancel':'pb:prefetch-fail no-manifest');});/* flipfix (verify S1): a missing current.json / manifest or an abort rejected here unhandled */});
 }
-function connNow():{effectiveType?:string;downlink?:number;saveData?:boolean}|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData}:null;}catch{return null;}}
+function connNow():{effectiveType?:string;downlink?:number;saveData?:boolean;rtt?:number}|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData,rtt:(c as {rtt?:number}).rtt}:null;}catch{return null;}}
 /** The title went away without a Play / Start intent (the player left): stop the pack prefetch. */
 export function cancelPackPrefetch(){if(!warm)packAbort?.abort();}
 export function warmIsland(intent:WarmIntent){

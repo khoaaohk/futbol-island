@@ -113,7 +113,7 @@ export function bgPrefetchAllowed(conn:ConnInfo|null,meter:{bytes:number;ms:numb
 const offlineNow=()=>{try{return typeof navigator!=='undefined'&&navigator.onLine===false;}catch{return false;}};
 /** pb5: `&pb_choose=0` = always the packs (no slow-network choice at Play). */
 function chooseOn():boolean{try{return new URLSearchParams(urlSearch()).get('pb_choose')!=='0';}catch{return true;}}
-function connInfo():ConnInfo|null{try{const c=(navigator as unknown as {connection?:ConnInfo}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData}:null;}catch{return null;}}
+function connInfo():ConnInfo|null{try{const c=(navigator as unknown as {connection?:ConnInfo}).connection;return c?{effectiveType:c.effectiveType,downlink:c.downlink,saveData:c.saveData,rtt:(c as {rtt?:number}).rtt}:null;}catch{return null;}}
 /** Step 1 (w:begin). */
 export function startPrebuiltManifest(){
  if(!prebuiltOn()||phase!=='idle')return;

@@ -571,7 +571,7 @@ export const PB_MOSTLY_CACHED=0.8;
 export const PB_SLOW_DOWNLINK_MBPS=6,PB_DOWNLINK_CAP_MBPS=10;
 /** the title prefetch's throughput is trusted from this many bytes on. */
 export const PB_MIN_SAMPLE_BYTES=256*1024;
-export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean};
+export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean;rtt?:number};
 /** release-2: a memory-constrained device (prebuiltSignals.ts memoryWhy) takes the packs unless the download would take longer than this. */
 export const PB_MEMORY_MAX_MS=45000;
 /** area-load (`&pb_area=1`, `area: true` = the bytes are the ARRIVAL set): the device build is not picked for a slow downlink alone; the
@@ -583,6 +583,12 @@ export const PB_AREA_AFFORD_MS=15000;
  *  CPU, so the affordable download is PB_ALL_GAIN_MS x the factor (clamped to PB_ALL_CPU_MIN..MAX). Calibrated from the P6 table
  *  (P6-EVERYONE-DEC2.md): see the constant's comment there. */
 export const PB_ALL_GAIN_MS=3000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
+/** P6: the island bytes before frame 0 per byte of arrival packs (the baked pictures + snapshot files come with them): measured Dec 2,
+ *  comic-c80f9c5be8, pb_tex + pb_snap + pb_area on: 10.8 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs. */
+export const PB_ALL_BYTES_X=1.9;
+/** Chrome's Network Information answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.55 Mbps,
+ *  rtt 100, '4g'): it says nothing about the line, so the title prefetch measures instead. */
+export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1.3&&c.downlink<=1.7;
 export const pbAllAffordMs=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
 export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null}):{packs:boolean;reason:string;sure:boolean}{
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.all?pbAllAffordMs(i.cpu):i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
@@ -594,16 +600,13 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
  // A memory-constrained device keeps the memory rule below (iPhone / iPad, deviceMemory <= 4, a crash or death mark).
  if(i.all&&!i.memory){const cf=Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof i.cpu==='number'&&i.cpu>0&&isFinite(i.cpu)?i.cpu:PB_ALL_CPU_MIN)),tag=` cpu ${cf.toFixed(1)} a${(afford/1000).toFixed(1)}`;
   if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
-  const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
+  const etaX=(mbps:number)=>PB_ALL_BYTES_X*eta(mbps);// the pictures + snapshot files ride with the arrival packs
+  const ns=noSampleEstimate(c),dl=!ns&&c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
   const mt=i.meter,mtOk=!!(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0);
-  // Chrome's estimate with no samples of its own is ~1.5 Mbps / rtt 100 / '4g' (measured: headless desktop on any line): on a '4g'
-  // label a "too slow" estimate is not trusted on its own; the title prefetch measures first (the loader waits for it while on the title)
-  if(dl){const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`+tag;if(e<=afford)return {packs:true,reason:r,sure:true};
-   if(c?.effectiveType!=='4g')return {packs:false,reason:r,sure:true};
-   if(!mtOk)return {packs:false,reason:r+' ?',sure:false};}
-  if(mt&&mtOk){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
+  if(dl){const e=etaX(dl);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`+tag,sure:true};}
+  if(mt&&mtOk){const mbps=mt.bytes*8/(mt.ms*1000),e=etaX(mbps);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
   if(c?.effectiveType==='3g')return {packs:false,reason:'ect-3g',sure:true};
-  return {packs:true,reason:'nodata'+tag,sure:false};}
+  return {packs:true,reason:(ns?'nosample':'nodata')+tag,sure:false};}
  // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow
  if(i.memory){const why='memory '+i.memory;
   if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
