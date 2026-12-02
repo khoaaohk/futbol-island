@@ -961,7 +961,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   name:'Near Post',also:'front post, first post',short:'The goalpost closest to the ball. A cross or a shot can go to the near post.',
   title:'Near Post Meaning in Football (Soccer): First Post Explained',h1:'What is the near post in soccer?',
   desc:'What does near post mean in football (soccer)? The goalpost closest to the ball, also called the first post. Near-post runs, crosses and shots.',
-  answer:'The near post in soccer (football) is the goalpost closest to the ball. When the ball is on the right side of the field, the right post is the near post. A near-post run is a run to the space in front of that post.',
+  answer:'The near post in soccer (football) is the goalpost closest to the ball, also called the front post or the first post, so when the ball is on the right side the right post is the near post. A near-post run goes to the space in front of it, and the far post is its opposite.',
   scene:{title:'A cross to the near post',who:'7@88,90 9@60,84 10@42,84 !3@78,87 !4@52,89 !5@42,92 !G@47.5,98.5',ball:[87,91],runs:['60,84>56,95'],passes:['87,91>57,95.2','56,95.6>53.8,100'],
    caption:'Number 7 crosses low from the right. Striker number 9 runs to the near post, the post closest to the ball. Number 9 gets in front of the center back marked 4 and turns the ball into the goal.'},
   howTitle:'How do you attack the near post?',how:['Start away from the post, so you have room to run.','Run across the front of your defender as the crosser looks up.',
@@ -972,6 +972,7 @@ export const TERM_PAGES:readonly TermPage[]=([
    {q:'Why do goalkeepers guard the near post?',a:'A shot to the near post has less distance to travel, so the goalkeeper has less time. Coaches teach goalkeepers to cover that side first.'},
    {q:'What is a near-post corner?',a:'A corner kick aimed at the space in front of the nearest post. A runner there can head or turn the ball toward the goal, or on toward the far post.'},
    {q:'Is the near post called the front post?',a:'Yes. Front post and first post are other names for the near post. The far post is also called the back post.'},{q:'How do you score at the near post?',a:'Run across the front of the defender toward the near post as the cross is played, and meet the ball first, before the defender or the goalkeeper can. A low cross is easiest to redirect.'}],
+  links:[{path:'/learn/soccer-terms/far-post',name:'What the far post is, and the late far-post run',line:'The other post: where a cross that goes past everyone ends up'}],
   lessonIds:['learn11_cutback','learnf_farpost','expf_cornercutback'],related:['far-post','cross','cutback','header','tap-in','goal-area','own-goal']},
 
  {slug:'low-block',sides:{title:'How do you attack a low block?',items:['Move the ball quickly from side to side, so the lines have to keep sliding.','Use the whole width of the field to pull the lines apart.','Play quick passes in small spaces: a give-and-go or a third-man run.','Shoot from outside the penalty area when the middle is full.','Keep players behind the ball, ready for a counterattack.']},

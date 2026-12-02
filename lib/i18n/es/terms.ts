@@ -1056,7 +1056,7 @@ export const TERMS_ES:Readonly<Record<string,TermEs>>={
   short:'El poste más cerca del balón. Un centro o un tiro puede ir al primer palo.',
   title:'Primer palo en el fútbol: qué es y cuál es el segundo palo',h1:'¿Qué es el primer palo en el fútbol?',
   desc:'¿Qué es el primer palo en el fútbol? El poste más cerca del balón. Una carrera, un centro y un tiro al primer palo, y en qué se distingue del segundo.',
-  answer:'El primer palo en el fútbol es el poste del arco más cerca del balón. Si el balón está en el lado derecho de la cancha, el poste derecho es el primer palo. Una carrera al primer palo va al espacio delante de ese poste.',
+  answer:'El primer palo en el fútbol es el poste del arco más cercano al balón, también llamado palo cercano o poste corto, así que si el balón está a la derecha, el poste derecho es el primer palo. Una carrera al primer palo va al espacio delante de él, y el segundo palo es su opuesto.',
   scene:{title:'Un centro al primer palo',caption:'El número 7 centra por abajo desde la derecha. El delantero número 9 corre al primer palo, el poste más cerca del balón, se le adelanta al defensa central marcado con el 4 y desvía el balón al arco.'},
   howTitle:'¿Cómo se ataca el primer palo?',how:['Empieza lejos del poste, para tener lugar para correr.','Cruza por delante de tu defensa en el momento en que el que centra levanta la vista.',
    'Llega primero al balón y usa un solo toque. No hay tiempo para dos.','Guía el balón hacia el arco con el interior o el exterior del pie.','Un segundo atacante corre al segundo palo, por si el balón pasa de largo.'],

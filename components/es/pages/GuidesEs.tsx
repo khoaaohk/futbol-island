@@ -42,7 +42,10 @@ import {cardDeckOf} from '@/lib/site/cardRules';
 import {RulePlayDeck,RulePlayGame} from '@/components/site/RulePlaySections';
 import {RULE_PLAY_ES} from '@/lib/i18n/es/rulePlay';
 import {isRulePlaySlug} from '@/lib/site/rulePlay';
+import {ES_LOCAL} from '@/lib/i18n/es/local';
 import styles from '@/app/(site)/site.module.css';
+/** Dec 1 2026 (seo-content-2): the "En español" block (lib/i18n/es/local.ts): names in Spain and Latin America + an example from a Spanish-speaking child's football. */
+const EsLocal=({k}:{k:string})=>{const x=ES_LOCAL[k];return x?<Section id="en-espanol" title="En español: cómo se dice y un ejemplo cercano"><p>{x.names}</p><p>{x.example}</p></Section>:null;};
 /** the rules hub's five lines' icons, as English (app/(site)/learn/soccer-rules/page.tsx) */
 const BASIC_ICONS:readonly FactIconKind[]=['goal','glove','flag','cards','whistle'];
 /**
@@ -143,6 +146,7 @@ export function RuleEsPage({r}:{r:EsRule}){
    <DataTable label={F.title} head={F.head} rows={F.rows}/>
    <p className={styles.caption}>{F.note} <a href={toEs('/learn/soccer-rules/futsal-vs-soccer')}>Todas las diferencias, con la pista a escala</a>.</p>
   </Section>}
+  <EsLocal k={`rules/${r.slug}`}/>
   <QA id="faq" title={`Preguntas sobre: ${r.name.toLowerCase()}`} faq={r.faq} more={cards?CARD_RULES_ES.side.items:undefined}>
    {cards&&<CardRulesSources c={CARD_RULES_ES} checked={`Revisado el ${longDateEs(FAMILY_CHECKED.rules)}.`}/>}
   </QA>
@@ -206,6 +210,7 @@ export function TermEsPage({t}:{t:EsTerm}){
   <Section id="mistakes" title="Errores comunes"><Bullets items={t.mistakes}/></Section>
   <Section id="formats" title="En 7v7, 9v9, 11v11 y futsal" fold><p>{t.formats}</p></Section>
   <TermVisualTry slug={t.slug} lang="es"/>
+  <EsLocal k={`terms/${t.slug}`}/>
   <QA id="faq" title={`Preguntas sobre: ${t.name.toLowerCase()}`} faq={t.faq}/>
   <EsCoachNotes name={t.name} notes={t.notes}/>
   <GuideQuiz id="quiz" name={t.name.toLowerCase()} questions={quiz} lang="es"/><TestYourself enPath={t.path} lang="es"/>
@@ -289,6 +294,7 @@ export function PositionEsPage({p}:{p:EsPosition}){
    <p>{p.numberLine} Los números son una costumbre de cuando los titulares usaban del 1 al 11. Hoy los jugadores pueden usar cualquier número.</p>
   </Section>
   <Section id="small" title="En 7v7, 9v9 y futsal" fold><p>{p.small}</p></Section>
+  <EsLocal k={`positions/${p.slug}`}/>
   <QA id="faq" title={`Preguntas sobre: ${lower}`} faq={p.faq}/>
   <EsCoachNotes name={p.name} notes={p.notes}/>
   <GuideQuiz id="quiz" name={lower} questions={quiz} lang="es"/><TestYourself enPath={p.path} lang="es"/>
