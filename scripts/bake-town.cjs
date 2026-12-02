@@ -40,7 +40,10 @@ function townContext(r){
 function shoreRaster(r){
  const S=r.load('lib/graphics/islandShore.ts').SHORE_RASTER,{MIN_X,MIN_Z,NX,NZ,WATER_Y,OVERHEAD}=S,QC=require('./island-pack-codec.cjs'),f=Math.fround;
  const n=NX*NZ,top=new Float64Array(n).fill(-Infinity),R=new Uint8Array(n),G=new Uint8Array(n),B=new Uint8Array(n),A=new Uint8Array(n);
- const scene=r.scene;scene.updateMatrixWorld(true);const m=new T.Matrix4(),im=new T.Matrix4(),v=new T.Vector3();let tris=0,objects=0;
+ const scene=r.scene;
+ // Town adds the island base (foundation, lawn / lawn tiles, sand ring) with buildFormatFields at scene-start (Town.tsx): add it the same way
+ if(!scene.children.some(o=>/^interior-island-grass|^curved-island-foundation|^continuous-sandy-shore/.test(o.name)))r.load('lib/town/fields.ts').buildFormatFields(scene);
+ scene.updateMatrixWorld(true);const m=new T.Matrix4(),im=new T.Matrix4(),v=new T.Vector3();let tris=0,objects=0;
  const VMAX=MIN_Z+NZ;// pixel row j (GL, from the bottom) has its centre at z = MIN_Z + NZ - (j + .5): v = VMAX - z
  const shade=(k,y)=>{const val=f(f(Math.min(1,Math.max(0,f(f(f(y)-f(WATER_Y))+.5)/2)))*255),fl=Math.floor(val);R[k]=fl;G[k]=Math.round(f(val-fl)*255);B[k]=f(y)-f(WATER_Y)>OVERHEAD?255:0;A[k]=255;};
  const tri=(ax,ay,az,bx,by,bz,cx,cy,cz)=>{tris++;const au=ax-MIN_X,av=VMAX-az,bu=bx-MIN_X,bv=VMAX-bz,cu=cx-MIN_X,cv=VMAX-cz;
