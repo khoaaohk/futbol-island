@@ -1,7 +1,7 @@
 'use client';
-import {prebuiltWanted,prebuiltFailedThisBuild} from '@/lib/prebuiltPath';
+import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
-import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow} from '@/lib/town/prebuiltSignals';
+import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
@@ -126,7 +126,7 @@ function prefetchPrebuiltPacks(){
   {const early=connSaysDevice(!!memoryWhyNow());if(early){bootMark(('pb:prefetch-skip '+early).slice(0,60));window.removeEventListener('pagehide',leave);return;}}
   notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
   void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await import('@/lib/town/areaResidency');/* area-load: registers the phase-1 manifest view first */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
-   try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full});
+   try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
     // tex-load (`pb_tex`, on by default on the pre-built path since Dec 2 2026; `&pb_tex=0` off): the baked pictures start with the
     // packs (lib/town/islandTextures.ts startIslandTextures decides: nothing is requested with pb_tex AND pb_snap off). Not tied to

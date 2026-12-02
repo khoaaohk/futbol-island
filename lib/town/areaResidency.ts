@@ -51,7 +51,9 @@ export const areaChurnFix=()=>q('pb_area_churn')!=='0';
  *  `&pb_area_release=1|0` forces it. */
 export function areaLowMemory():boolean{
  const f=q('pb_area_release');if(f==='1')return true;if(f==='0')return false;
- try{return typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches;}catch{return false;}
+ try{if(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches)return true;}catch{/* below */}
+ /* P6 (Dec 2 2026, pb_all: desktops take the packs too): a small-memory laptop / Chromebook (deviceMemory <= 4, Chrome-family only) gets the phone budget */
+ try{const dm=(navigator as unknown as {deviceMemory?:number}).deviceMemory;return typeof dm==='number'&&dm>0&&dm<=4;}catch{return false;}
 }
 
 // the phase-1 manifest view (islandPacks.ts loadManifest applies it when pb_area=1): arrival set of where the player appears

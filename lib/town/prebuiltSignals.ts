@@ -46,3 +46,21 @@ export const packProgress=()=>packFrac;
 let interactive=false;const onI:(()=>void)[]=[];
 export const noteInteractive=()=>{if(interactive)return;interactive=true;for(const f of onI.splice(0))try{f();}catch{}};
 export const whenInteractive=(f:()=>void)=>{if(interactive)f();else onI.push(f);};
+/** P6 everyone (Dec 2 2026): a quick CPU probe for the packs-or-device choice (islandPacks.ts choosePackPath `all`). Counts how many
+ *  iterations of a fixed float loop fit in CPU_PROBE_MS (bounded: never more than ~CPU_PROBE_MS of main thread, once per page) and
+ *  divides the reference count by it: 1 = the reference desktop, 4 = four times slower. Timer coarsening (Safari / Firefox 1 ms) costs
+ *  at most ~1 / CPU_PROBE_MS of error. `&pb_cpu=<n>` pins the factor (tests). Never throws; null when it cannot run. */
+export const CPU_PROBE_MS=8,CPU_PROBE_REF_ITERS=700_000;
+let cpuF:number|null|undefined;let probeSink=0;
+export function cpuProbeIters(ms:number=CPU_PROBE_MS,now:()=>number=()=>performance.now()):number{
+ const t0=now();let n=0,x=0.5;
+ for(;;){for(let k=0;k<1024;k++){x=x*1.0000001+Math.sqrt(k+x)*1e-9;}n+=1024;if(now()-t0>=ms)break;if(n>1e9)break;}
+ probeSink+=x;return n*ms/Math.max(ms,now()-t0);}
+export function cpuFactor():number|null{
+ if(cpuF!==undefined)return cpuF;
+ try{const p=typeof location!=='undefined'?new URLSearchParams(location.search).get('pb_cpu'):null;if(p&&Number(p)>0)return cpuF=Number(p);
+  if(typeof performance==='undefined')return cpuF=null;
+  cpuProbeIters(1);/* warm the loop (JIT) first; the better of two halves (a GC / another task in one half) */const it=2*Math.max(cpuProbeIters(CPU_PROBE_MS/2),cpuProbeIters(CPU_PROBE_MS/2));cpuF=it>0?CPU_PROBE_REF_ITERS/it:null;}
+ catch{cpuF=null;}
+ return cpuF;}
+export const _cpuReset=()=>{cpuF=undefined;};

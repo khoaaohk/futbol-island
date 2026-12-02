@@ -50,6 +50,10 @@ export const PREBUILT_RESCUE_ON=true;
  *  on the device build. Every override still wins in the same order: classic, ?prebuilt=0 / =1, the kill switch
  *  NEXT_PUBLIC_PREBUILT_DEFAULT=0, 2 failures this build, a died-while-loading mark. Build env NEXT_PUBLIC_PREBUILT_IOS=1|0 overrides it. */
 export const PREBUILT_IOS_ON=true;
+/** P6 everyone (Dec 2 2026, `pb_all`): Android + desktop take the pre-built island too. DARK: `&pb_all=1` turns the default-ON state
+ *  on for THIS page (the resolver's default branch + the P6 chooser in lib/town/islandPacks.ts choosePackPath `all`), `&pb_all=0`
+ *  keeps today's dark rules even after the flip. THE FLIP is PREBUILT_DEFAULT_ON=true (+ its pin in tests/prebuilt-path.cjs). */
+export function pbAllFor(search:string,defaultOn:boolean=PREBUILT_DEFAULT_ON):boolean{let v:string|null=null;try{v=new URLSearchParams(search).get('pb_all');}catch{v=null;}if(v==='1')return true;if(v==='0')return false;return defaultOn;}
 export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean;rescued?:boolean;ios?:boolean;iosOn?:boolean;iosEnv?:string};
 export type PbDecision={on:boolean;why:PbWhy};
 
@@ -72,7 +76,12 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
   return {on:true,why:i.crashed?'rescue':'rescued'};// as iOS: a death is counted, not a switch to the heavier device build
  }
  if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
- if(i.died)return {on:false,why:'died'};
+ if(i.died){// P6: where the pre-built island is the SAFER path (an iPhone / iPad, a device that needed rescue) a death stays pre-built
+  // (counted in `fail`; the device build only at PB_FAIL_LIMIT), as in the dark rules; elsewhere the device build ONCE (flip-2 S3)
+  const ie=(i.iosEnv??'').trim(),re=(i.rescueEnv??'').trim();
+  if(i.ios&&(ie==='1'||(ie!=='0'&&(i.iosOn??PREBUILT_IOS_ON))))return {on:true,why:'ios'};
+  if((re==='1'||(re!=='0'&&(i.rescueOn??PREBUILT_RESCUE_ON)))&&(i.crashed||i.rescued))return {on:true,why:i.crashed?'rescue':'rescued'};
+  return {on:false,why:'died'};}
  return {on:true,why:'default'};
 }
 
@@ -137,12 +146,14 @@ export function prebuiltDecision():PbDecision{
  let crashed=false;const re=RESCUE_ENV.trim();if(re==='1'||(re!=='0'&&PREBUILT_RESCUE_ON))try{crashBuildReset(l);crashed=crashLevel(l)>0||window.sessionStorage.getItem(DIED_KEY)==='load';}catch{crashed=false;}/* rescue off: no storage touched (live) */
  let rescued=false;try{const r=l?.getItem(PB_RESCUED_KEY);if(r!==null&&r!==undefined){const keep=r===BUILD&&!(fail&&fail.b===BUILD&&fail.n>=PB_FAIL_LIMIT)&&!/[?&]prebuilt=0(&|$)/.test(q);if(keep)rescued=true;else l?.removeItem(PB_RESCUED_KEY);}}catch{rescued=false;}
  let ios=false;try{ios=isIosFamily(currentDeviceFamily().family);}catch{ios=false;}
- lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV};
+ lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,defaultOn:pbAllFor(q),rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV};
  pbDiedBuild=!!(fail&&fail.b===BUILD&&fail.n>0);decided=resolvePrebuilt(lastInputs);
  if(!decided.on)path='device';
  return decided;
 }
 export const prebuiltWanted=():boolean=>prebuiltDecision().on;
+/** P6: this page runs the everyone rules (`&pb_all=1`, or the flip): the P6 chooser prices the arrival set against a CPU-scaled device build. */
+export const pbAllActive=():boolean=>{try{return typeof window!=='undefined'&&pbAllFor(search());}catch{return false;}};
 /** A pre-built failure (death, wait cap, ...) of THIS build is on record (the title builds nothing extra before Play then). */
 export const prebuiltFailedThisBuild=():boolean=>{prebuiltDecision();return pbDiedBuild;};
 /* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel),

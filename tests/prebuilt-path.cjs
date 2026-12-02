@@ -179,9 +179,9 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
  assert.equal(f({effectiveType:'3g',downlink:1},true),null,'memory: 3g asks the manifest');assert.equal(f({downlink:1.45},true),null);assert.equal(f({effectiveType:'2g'},true),'ect-2g');assert.equal(f({saveData:true},true),'savedata');
  assert.equal(f({effectiveType:'3g'},false),'ect-3g','others unchanged');
  const pi=src('lib/town/prebuiltIsland.ts'),pre=src('components/root/islandPreload.ts');
- assert.match(pi,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?\}\)/);
+ assert.match(pi,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?(?:,all,cpu:all\?cpuFactor\(\):null)?\}\)/);
  assert.match(pi,/beacon\(\('pb:choose device '\+\(c\.reason\.startsWith\('very-slow'\)\?'':'slow '\)\+c\.reason\)/);assert.match(pi,/notePackProgress\(progress\)/);
- assert.match(pre,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?\}\)/);
+ assert.match(pre,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?(?:,all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null)?\}\)/);
  // the fill: bytes keep the water moving on the pre-built path only (null = the live fill)
  assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
@@ -212,6 +212,70 @@ ok('iOS DEFAULT (flip-2, owner Dec 1 "all iphones"): PREBUILT_IOS_ON=true, PREBU
    p=page('',{store:new Map([['fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'})]]),env:E});assert.equal(p.M.prebuiltDecision().why,'failed',k+' failed');p.done();
    {const st=new Map([['fi2-pb-loading-v1','B1']]);p=page('',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'ios'},k+' died #1: still pre-built');assert.equal(JSON.parse(st.get('fi2-pb-fail-v1')).n,1);p.done();
     st.set('fi2-pb-loading-v1','B1');p=page('',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' died #2: device');assert.equal(JSON.parse(st.get('fi2-pb-fail-v1')).n,2);p.done();}}});
+});
+ok('P6 everyone (pb_all, Dec 2 2026): DARK switch; the decision table per device class x failure state, pb_all on and off',()=>{
+ assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_DEFAULT_ON=false;$/m,'the flip is this one constant (+ this pin)');
+ assert.equal(P.pbAllFor(''),false,'no param: the constant (dark)');assert.equal(P.pbAllFor('?pb_all=1'),true);assert.equal(P.pbAllFor('?pb_all=0',true),false,'pb_all=0 after the flip = the dark rules');assert.equal(P.pbAllFor('',true),true,'after the flip');
+ const D=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),ALL=o=>D({defaultOn:P.pbAllFor(o.search??'?pb_all=1'),...o,search:o.search??'?pb_all=1'});
+ const F1={b:'B1',n:1,r:'stall'},F2={b:'B1',n:2,r:'stall'};
+ // [class, inputs] x [failure state] -> pb_all off, pb_all on
+ const T=[
+  ['desktop / Android, clean',{},{on:false,why:'dark'},{on:true,why:'default'}],
+  ['desktop / Android, 1 failure',{fail:F1},{on:false,why:'dark'},{on:true,why:'default'}],
+  ['desktop / Android, 2 failures',{fail:F2},{on:false,why:'dark'},{on:false,why:'failed'}],
+  ['desktop / Android, died loading pre-built',{died:true,fail:F1},{on:false,why:'dark'},{on:false,why:'died'}],
+  ['desktop / Android, crash mark (rescue)',{crashed:true},{on:true,why:'rescue'},{on:true,why:'default'}],
+  ['desktop / Android, crash mark + died',{crashed:true,died:true,fail:F1},{on:true,why:'rescue'},{on:true,why:'rescue'}],
+  ['iPhone, clean',{ios:true},{on:true,why:'ios'},{on:true,why:'default'}],
+  ['iPhone, died',{ios:true,died:true,fail:F1},{on:true,why:'ios'},{on:true,why:'ios'}],
+  ['iPhone, 2 failures',{ios:true,fail:F2},{on:false,why:'failed'},{on:false,why:'failed'}],
+ ];
+ for(const [k,o,off,on] of T){assert.deepEqual(D(o),off,k+': pb_all off');assert.deepEqual(ALL(o),on,k+': pb_all=1');}
+ for(const o of [{},{ios:true}]){assert.deepEqual(ALL({...o,search:'?pb_all=1&prebuilt=0'}),{on:false,why:'param'});assert.deepEqual(ALL({...o,env:'0'}),{on:false,why:'env'},'kill switch wins');assert.deepEqual(ALL({...o,classic:true}),{on:false,why:'classic'});}
+ assert.deepEqual(D({search:'?pb_all=0',defaultOn:false}),{on:false,why:'dark'});
+});
+ok('P6 page: Android / desktop with &pb_all=1 = wanted (default) and the P6 chooser active; without it nothing changes',()=>{
+ const UA={android:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',desktop:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'};
+ const dev=(ua,touch,fn)=>{const keep={};for(const k of ['navigator','matchMedia','screen'])keep[k]=Object.getOwnPropertyDescriptor(globalThis,k);
+  Object.defineProperty(globalThis,'navigator',{value:{userAgent:ua,maxTouchPoints:touch,platform:''},configurable:true,writable:true});
+  Object.defineProperty(globalThis,'matchMedia',{value:()=>({matches:touch>0}),configurable:true,writable:true});Object.defineProperty(globalThis,'screen',{value:touch?{width:412,height:915}:{width:1440,height:900},configurable:true,writable:true});
+  try{fn();}finally{for(const k of Object.keys(keep))if(keep[k])Object.defineProperty(globalThis,k,keep[k]);else delete globalThis[k];}};
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:''};
+ for(const [k,touch] of [['android',5],['desktop',0]])dev(UA[k],touch,()=>{
+  let st=new Map(),p=page('',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'dark'},k+' off');assert.equal(p.M.pbAllActive(),false);assert.equal(p.M.prebuiltPath(),'device');p.done();
+  p=page('?pb_all=1',{store:new Map(),env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'default'},k+' pb_all=1');assert.equal(p.M.pbAllActive(),true);assert.equal(p.M.prebuiltPath(),'undecided');p.done();
+  st=new Map([['fi2-pb-loading-v1','B1']]);p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'died'},k+' died: the device build once');p.done();
+  p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'default'},k+' then pre-built again (1 failure)');p.done();
+  st.set('fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'}));p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' 2 failures: device');p.done();});
+});
+ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the title prefetch meter vs PB_ALL_GAIN_MS x CPU factor',()=>{
+ const L=load('lib/town/islandPacks.ts'),C=L.choosePackPath,A=5.6*1048576,G=L.PB_ALL_GAIN_MS,eta=mbps=>A*8/(mbps*1000);
+ const c=(o)=>C({total:A,cached:0,all:true,area:true,...o});
+ assert.equal(L.pbAllAffordMs(1),G);assert.equal(L.pbAllAffordMs(4),4*G);assert.equal(L.pbAllAffordMs(50),L.PB_ALL_CPU_MAX*G,'clamped high');assert.equal(L.pbAllAffordMs(0.3),G,'a faster CPU than the reference = the reference');assert.equal(L.pbAllAffordMs(null),G);assert.equal(L.pbAllAffordMs(NaN),G);
+ for(const [cpu,dl] of [[1,3.8],[1,9.9],[4,1.4],[4,3.8],[6,1.4],[2,3.8],[2,9.9],[8,9.9]]){const r=c({cpu,conn:{effectiveType:'4g',downlink:dl}});
+  assert.equal(r.packs,eta(dl)<=L.pbAllAffordMs(cpu),`cpu ${cpu} dl ${dl}`);assert.equal(r.sure,true);assert.match(r.reason,/^eta [\d.]+s dl [\d.]+ cpu [\d.]+ a[\d.]+$/);}
+ // the title prefetch's throughput when the API says nothing (Safari / Firefox: no conn; Chrome at its 10 Mbps cap)
+ for(const conn of [null,{effectiveType:'4g',downlink:10}]){const fast=c({cpu:2,conn,meter:{bytes:2*1048576,ms:400}});assert.equal(fast.packs,true);assert.equal(fast.sure,false);assert.match(fast.reason,/measured 41\.9/);
+  const slow=c({cpu:2,conn,meter:{bytes:1048576,ms:4000}});assert.equal(slow.packs,eta(2.097152)<=2*G);assert.match(slow.reason,/measured 2\.1/);
+  assert.equal(c({cpu:2,conn,meter:{bytes:1000,ms:1}}).reason.startsWith('nodata'),true,'a tiny sample says nothing');}
+ assert.deepEqual(c({conn:{saveData:true,downlink:10}}),{packs:false,reason:'savedata',sure:true});
+ for(const t of ['2g','slow-2g'])assert.equal(c({conn:{effectiveType:t}}).packs,false);
+ assert.deepEqual(c({conn:{effectiveType:'3g'}}),{packs:false,reason:'ect-3g',sure:true},'3g with nothing measured: device');
+ assert.equal(c({cpu:1,conn:{effectiveType:'3g'},meter:{bytes:4*1048576,ms:500}}).packs,true,'3g label but a fast measured prefetch: packs');
+ assert.equal(c({cached:0.81*A,conn:{effectiveType:'4g',downlink:0.5}}).packs,true,'mostly cached (warm): packs whatever the line');
+ assert.equal(c({cached:0.5*A,cpu:1,conn:{downlink:9}}).packs,0.5*A*8/9000<=G,'Play after a while on the title: only the REMAINING bytes are priced');
+ assert.equal(c({memory:'mem4',conn:{effectiveType:'4g',downlink:1.4}}).packs,true,'memory rule (deviceMemory <= 4, iPhone) wins: packs');
+ // off: exactly the area rule as before
+ assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6}}).packs,eta(3.6)<=L.PB_AREA_AFFORD_MS);assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6},cpu:9}).reason.includes('cpu'),false);
+ // the probe: a fixed loop counted against a clock; the factor = reference / counted; &pb_cpu pins it
+ const S=load('lib/town/prebuiltSignals.ts');let t=0;const it=S.cpuProbeIters(8,()=>(t+=0.5));assert.ok(it>0&&it<1e9);
+ assert.equal(S.CPU_PROBE_MS,8);assert.ok(S.CPU_PROBE_REF_ITERS>0);
+ const g=globalThis.location;globalThis.location={search:'?pb_cpu=3.5'};try{S._cpuReset();assert.equal(S.cpuFactor(),3.5);}finally{if(g===undefined)delete globalThis.location;else globalThis.location=g;S._cpuReset();}
+ const f=S.cpuFactor();assert.ok(f===null||(f>0&&isFinite(f)),'a real probe in Node: '+f);
+ // wiring: both choosers pass all + cpu only under pb_all; the area budget for a small-memory desktop
+ assert.match(src('lib/town/prebuiltIsland.ts'),/const all=pbAllActive\(\);return choosePackPath\(\{[^}]*,all,cpu:all\?cpuFactor\(\):null\}\)/);
+ assert.match(src('components/root/islandPreload.ts'),/all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null\}\)/);
+ assert.match(src('lib/town/areaResidency.ts'),/dm>0&&dm<=4/);
 });
 ok('W1 (flip-2): the 120 s wait cap is a COUNTED failure (wait-cap), not the ignored taken-early',()=>{
  assert.ok(!P.PB_FAIL_IGNORED.includes('wait-cap'));const store=new Map();let p=page('?prebuilt=1',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:''}});
