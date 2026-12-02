@@ -248,7 +248,7 @@ export const NEW_QUIZZES_ES:readonly BankQuiz[]=[
    c('Avanzar con el balón pegado al pie, con toques pequeños. ¿Qué es?',['Regatear','Cabecear','Lanzar'],0,'Regatear: los toques pequeños mantienen el balón cerca.',T('dribble'))]},
  {slug:'famous-soccer-players-quiz',topic:'history',name:'Quiz de futbolistas famosos',title:'Quiz de futbolistas famosos para niños: de Messi a Milla',
   desc:'Un quiz gratis de futbolistas famosos para niños: dónde crecieron Messi, Salah, Davies y Modrić, el primer balón de Pelé y más, de nuestros libros.',
-  h1:'Quiz de futbolistas famosos',intro:'Doce preguntas sobre las historias reales de nuestros libros desplegables: dónde crecieron las estrellas y los momentos que las marcaron.',
+  h1:'Quiz de futbolistas famosos',intro:'El quiz de futbolistas famosos es un quiz gratis de fútbol para niños: doce preguntas sobre las historias reales de los libros desplegables de Futbol Island: dónde crecieron las estrellas y los momentos que las marcaron.',
   sources:[SITE('libros desplegables de fútbol','/es/books'),W('Lionel Messi','Lionel_Messi'),W('Alphonso Davies','Alphonso_Davies'),W('Pelé','Pel%C3%A9')],
   faq:[{q:'¿De dónde salen las respuestas?',a:'De nuestros libros desplegables sobre jugadores reales. Cada libro lista sus fuentes.'},
    {q:'¿Puede mi hijo leer las historias?',a:'Sí. Cada libro se puede leer gratis en su página, y cada pregunta enlaza a su libro.'},SCORE],

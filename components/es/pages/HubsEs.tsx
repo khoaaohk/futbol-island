@@ -25,7 +25,7 @@ import {CHART_FIELDS_ES,CHARTS_ES,LINKS_ES} from '@/lib/i18n/es/charts';
 import {SAFE_FACTS_ES,SAFE_FAQ_ES,SAFE_GUIDE_ES,SAFE_TRUST_LINE_ES,ES_SAFE_GUIDE} from '@/lib/i18n/es/safety';
 import {Promises,ShortFaq,TrustTiles} from '@/components/site/PageParts';
 import {safePromises,SAFE_TRUST_ES} from '@/components/site/SafeLook';
-import {Bullets,DataTable,EsBreadcrumbs,EsGuideEnd,EsIntro,EsSceneDiagram,LinkList,Section,esCrumbs,esLibCrumbs,esLessonLinks} from '@/components/es/EsParts';
+import {Bullets,DataTable,EsBreadcrumbs,EsGuideEnd,EsIntro,EsSceneDiagram,EsUpdatedLine,LinkList,Section,esCrumbs,esLibCrumbs,esLessonLinks} from '@/components/es/EsParts';
 import KeepReading from '@/components/site/KeepReading';
 import {Band,CardGrid,groupIcon,Hero,lessonIcon} from '@/components/site/HubParts';
 import {esLd} from './GuidesEs';
@@ -96,6 +96,8 @@ function LessonHubEs({hub,children,extra=[]}:{hub:EsHub;children?:React.ReactNod
   </Band>)}
   <QA id="faq" title="Preguntas y respuestas" faq={hub.faq}/>
   <MoreToLearnEs except={hub.enPath}/>
+  {/* Dec 1 2026 (seo-ai): the same "last updated" date as the English hub and the sitemap */}
+  <div className={styles.endNote}><EsUpdatedLine en={hub.enPath}/></div>
   <p className={styles.end}><a className={styles.cta} href={PLAY_PATH}>{ES_UI.playIsland}</a></p>
  </>;
 }

@@ -46,7 +46,7 @@ const FORMATS={path:'/learn/7v7-9v9-11v11',name:'7v7, 9v9 and 11v11 explained',l
 
 export const TIMER_EN:NewToolWords={slug:'soccer-match-timer',crumb:'Match timer',title:'Soccer Match Timer and Scoreboard: Free Youth Game Clock',h1:'Soccer match timer and scoreboard',
  description:'A free youth soccer game clock: halves or quarters set by age group, big digits, added time, a scoreboard and sub reminders. Works offline, no sign-up.',
- lead:'Pick the age group and the clock sets itself: four quarters of 10 minutes for 4v4, two halves of 25 minutes for 7v7, two of 30 for 9v9. Tap Start, tap a team’s score to add a goal, and let a short beep remind you when it is time to make your changes.',
+ lead:'The soccer match timer is a free game clock for youth soccer. Pick the age group and the clock sets itself: four quarters of 10 minutes for 4v4, two halves of 25 minutes for 7v7, two of 30 for 9v9. Tap Start, tap a team’s score to add a goal, and let a short beep remind you when it is time to make your changes.',
  blurb:'A big game clock with halves or quarters by age, added time, a scoreboard and sub reminders',
  features:['Halves, thirds or quarters with lengths set by age group','Large digits readable at arm’s length','Pause, resume and added time','Scoreboard with goal times','Substitution reminders every few minutes','Optional end-of-period beep','Keeps the screen awake when the phone allows it','Works offline; nothing is sent anywhere'],
  imageAlt:'The soccer match timer on a phone: 18:42 left in the first half, Lions 2 Tigers 1',toolTitle:'The game clock',
@@ -77,7 +77,7 @@ export const TIMER_EN:NewToolWords={slug:'soccer-match-timer',crumb:'Match timer
 
 export const SCHEDULE_EN:NewToolWords={slug:'soccer-tournament-schedule-maker',crumb:'Tournament schedule maker',title:'Round Robin Soccer Tournament Schedule Maker: Free',h1:'Soccer tournament schedule maker',
  description:'Make a round robin soccer tournament schedule: enter teams, fields and game length, get every fixture with times and fields, then a standings table.',
- lead:'Type your teams, say how many fields you have, how long each game lasts and the break between games. The schedule maker plays every team against every other team once, puts each game on a field at a time, and keeps a standings table as you enter the scores.',
+ lead:'The soccer tournament schedule maker is a free round-robin tool for youth tournaments. Type your teams, say how many fields you have, how long each game lasts and the break between games. The schedule maker plays every team against every other team once, puts each game on a field at a time, and keeps a standings table as you enter the scores.',
  blurb:'Round robin fixtures with fields and times, and a standings table that fills in as you enter scores',
  features:['Round robin fixtures: every team plays every other team','Single or double round robin (home and away)','Games spread over 1 to 8 fields with start times','No team plays twice at the same time; rests are spread out','Byes handled for an odd number of teams','Standings with wins, draws, losses, goal difference and points','Print the schedule or copy it as text','Works offline; nothing is sent anywhere'],
  imageAlt:'A round robin schedule for six teams on two fields with start times, and the standings table',toolTitle:'Your tournament',

@@ -272,7 +272,7 @@ export const NEW_QUIZZES:readonly BankQuiz[]=[
    c('Moving with the ball at your feet, with small touches. What is it?',['Dribbling','Heading','Throwing'],0,'Dribbling: small touches keep the ball close.',T('dribble'))]},
  {slug:'famous-soccer-players-quiz',topic:'history',name:'Famous soccer players quiz',title:'Famous Soccer Players Quiz for Kids: Messi to Milla',
   desc:'A free famous soccer players quiz for kids: where Messi, Salah, Davies, Modrić and Ronaldo grew up, Pelé’s first ball, and more from our pop-up books.',
-  h1:'Famous soccer players quiz',intro:'Twelve questions on the true stories in our pop-up books: where the stars grew up, and the moments that made them.',
+  h1:'Famous soccer players quiz',intro:'The famous soccer players quiz is a free quiz for kids: twelve questions on the true stories in Futbol Island’s pop-up books: where the stars grew up, and the moments that made them.',
   sources:[SITE('football pop-up books','/books'),W('Lionel Messi','Lionel_Messi'),W('Alphonso Davies','Alphonso_Davies'),W('Pelé','Pel%C3%A9')],
   faq:[{q:'Where do these answers come from?',a:'From our pop-up books about real players. Each book lists its sources.'},
    {q:'Can my child read the stories?',a:'Yes. Every pop-up book can be read free on its page, and each question links to its book.'},SCORE],

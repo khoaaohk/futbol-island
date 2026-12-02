@@ -52,7 +52,7 @@ export const HUBS:readonly Hub[]=[
   title:'Football Rules for Kids: Lessons and Quizzes',
   description:`Football (soccer) rules for kids: goal kicks, the build-out line, kick-ins, throw-ins, corners and free kicks, in ${n(RULES_GROUPS)} free lessons with quizzes.`,
   h1:'Football rules for kids',
-  lead:`${DEFINITION} These ${n(RULES_GROUPS)} lessons teach the restarts of the game: goal kicks and the build-out line, throw-ins and kick-ins, corners and free kicks, in ${fmts(RULES_GROUPS.flatMap(g=>g.lessons))}.`,
+  lead:`Football rules for kids on Futbol Island are ${n(RULES_GROUPS)} free lessons on the restarts of the game. They teach goal kicks and the build-out line, throw-ins and kick-ins, corners and free kicks, in ${fmts(RULES_GROUPS.flatMap(g=>g.lessons))}. ${DEFINITION}`,
   groups:RULES_GROUPS,
   faq:[
    {q:'What is the build-out line in 7v7?',a:`In 7v7, on a goal kick: ${concept('learn7_buildout')}`},
@@ -63,7 +63,7 @@ export const HUBS:readonly Hub[]=[
   title:'Soccer Quiz for Kids: Questions With Answers',
   description:`${QUIZ_LESSONS.length} free football (soccer) quizzes for kids with ${QUIZ_QS} questions on positions, passing, defending and rules in 7v7, 9v9, 11v11 and futsal.`,
   h1:'Soccer quizzes for kids',
-  lead:`${DEFINITION} Every lesson ends with a quiz: ${QUIZ_LESSONS.length} quizzes and ${QUIZ_QS} questions in all, grouped here by format. Each one shows a first question; open a lesson to read them all.`,
+  lead:`Futbol Island’s soccer quizzes for kids are ${QUIZ_LESSONS.length} free multiple-choice quizzes with ${QUIZ_QS} questions in all, one at the end of every lesson. ${DEFINITION} The quizzes are grouped here by format. Each one shows a first question; open a lesson to read them all.`,
   groups:QUIZ_GROUPS,
   faq:[
    {q:'How many quiz questions are there?',a:`${QUIZ_QS} questions across ${QUIZ_LESSONS.length} lesson quizzes: ${QUIZ_GROUPS.map(g=>`${g.lessons.length} in ${g.title.replace(' quizzes','')}`).join(', ')}.`},
@@ -74,7 +74,7 @@ export const HUBS:readonly Hub[]=[
   title:'Passing and Support Lessons for Kids',
   description:`How to get open, receive, play a wall pass and switch play: ${n(PASS_GROUPS)} free football (soccer) lessons for kids, each with a quiz.`,
   h1:'Passing and support for kids',
-  lead:`${DEFINITION} These ${n(PASS_GROUPS)} lessons teach passing and support: getting open, receiving and turning, wall passes, carrying the ball and switching play, in ${fmts(PASS_GROUPS.flatMap(g=>g.lessons))}.`,
+  lead:`Passing and support for kids on Futbol Island is ${n(PASS_GROUPS)} free soccer lessons: getting open, receiving and turning, wall passes, carrying the ball and switching play, in ${fmts(PASS_GROUPS.flatMap(g=>g.lessons))}. ${DEFINITION}`,
   groups:PASS_GROUPS,
   faq:[
    {q:'How do I get open for a pass?',a:concept('prn_7_support')},
@@ -85,7 +85,7 @@ export const HUBS:readonly Hub[]=[
   title:'Futsal for Kids: Lessons, Rules and Quizzes',
   description:`${FUTSAL.length} free futsal lessons for kids: court roles, the pivot, wall passes, kick-ins, corners and defending, each with a short quiz. Play in your browser.`,
   h1:'Futsal lessons for kids',
-  lead:`${DEFINITION} It has ${FUTSAL.length} futsal lessons with ${qs(FUTSAL)} quiz questions, grouped here by ${FUTSAL_GROUPS.map(g=>g.title.replace(' (futsal)','').toLowerCase()).join(', ').replace(/, ([^,]*)$/,' and $1')}.`,
+  lead:`Futbol Island’s futsal lessons for kids are ${FUTSAL.length} free lessons with ${qs(FUTSAL)} quiz questions for five-a-side football on a court. ${DEFINITION} The lessons are grouped here by ${FUTSAL_GROUPS.map(g=>g.title.replace(' (futsal)','').toLowerCase()).join(', ').replace(/, ([^,]*)$/,' and $1')}.`,
   groups:FUTSAL_GROUPS,
   faq:[
    {q:'How many futsal lessons are there?',a:`${FUTSAL.length} futsal lessons with ${qs(FUTSAL)} quiz questions: ${FUTSAL_GROUPS.map(g=>`${g.lessons.length} ${g.title.replace(' (futsal)','').toLowerCase()}`).join(', ')}.`},
@@ -96,7 +96,7 @@ export const HUBS:readonly Hub[]=[
   title:'7v7, 9v9 and 11v11 Football Lessons for Kids',
   description:`Football (soccer) lessons for kids by team size: ${count('7v7')} for 7v7, ${count('9v9')} for 9v9 and ${count('11v11')} for 11v11, each with a quiz. Free, no ads.`,
   h1:'7v7, 9v9 and 11v11 lessons',
-  lead:`${DEFINITION} Kids learn the game at the team size they play: ${count('7v7')} lessons for 7v7, ${count('9v9')} for 9v9 and ${count('11v11')} for 11v11, set out below in the chapters of each learning path.`,
+  lead:`Futbol Island’s 7v7, 9v9 and 11v11 lessons are free soccer lessons sorted by the team size kids play. ${DEFINITION} Kids learn the game at the team size they play: ${count('7v7')} lessons for 7v7, ${count('9v9')} for 9v9 and ${count('11v11')} for 11v11, set out below in the chapters of each learning path.`,
   groups:SIZE_GROUPS,
   faq:[
    {q:'Which format should my child start with?',a:'The 7v7 path comes first because it is the simplest.'},

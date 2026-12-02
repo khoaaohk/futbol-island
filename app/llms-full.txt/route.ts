@@ -10,6 +10,9 @@ import {SAFE_FACTS,SAFE_FAQ} from '@/lib/site/safety';
 import {ALL_GUIDE_PAGES} from '@/lib/site/guides';
 import {TOOL_PAGES} from '@/lib/site/tools/registry';
 import {GAME_LISTINGS} from '@/lib/site/games';
+import {QUIZZES,QUIZZES_PATH,QUIZ_QUESTIONS} from '@/lib/site/quizzes';
+import {LIBRARY_PATH} from '@/lib/site/libraryPath';
+import {SITE_BOOKS} from '@/lib/site/books';
 /**
  * /llms-full.txt (Oct 16 2026): the About text, the grown-ups' FAQ (Nov 3 2026) plus the lesson and museum index as one plain-text file for AI assistants.
  * Built once at build time from the same data as the pages (no file to keep in step by hand).
@@ -30,7 +33,13 @@ export function GET(){
   `- ${SITE_FISH.length} sea animals, each linked to a real football club fact: ${abs('/fish')}`,
   `- ${SITE_CARDS.length} player and coach cards: ${abs('/cards')}`,
   `- ${SITE_EXHIBITS.length} History Museum exhibits: ${abs('/exhibits')}`,
-  `- More about the game: ${abs('/about')}`,'',
+  `- More about the game: ${abs('/about')}`,
+  /* Dec 1 2026 (seo-ai): the main sections and the pages people visit to do something */
+  `- Education (every learning page in one place): ${abs(LIBRARY_PATH)}`,
+  `- ${GAME_LISTINGS.length} free soccer games in the browser: ${abs('/games')}`,
+  `- ${QUIZZES.length} soccer quizzes with ${QUIZ_QUESTIONS} questions: ${abs(QUIZZES_PATH)}`,
+  `- Free tools for coaches (lineups, fair playing time, field diagrams, tactics board, scanning trainer): ${abs('/tools')}`,
+  `- ${SITE_BOOKS.length} true pop-up stories about real players: ${abs('/books')}`,'',
   '## Safety facts for parents','',`Parents' guide: ${abs(SAFE_GUIDE.path)}`,'',
   ...SAFE_FACTS.map(f=>`- ${f.title}: ${f.text}`),'',
   ...SAFE_FAQ.flatMap(f=>[`### ${f.q}`,f.a,'']),
@@ -46,6 +55,10 @@ export function GET(){
   ...LEARN_FAQ.flatMap(f=>[`### ${f.q}`,f.a,'']),
   '## Lessons','',
   ...FORMAT_ORDER.flatMap(f=>[`### ${FORMAT_LABEL[f]}`,...LESSONS.filter(l=>l.format===f).map(l=>`- [${l.title}](${abs(lessonPath(l.id))}): ${l.concept}`),'']),
+  '## Quizzes','',
+  ...QUIZZES.map(q=>`- [${q.h1}](${abs(q.path)}): ${q.desc}`),'',
+  '## En español','',
+  `Futbol Island has Spanish pages for the main sections: ${abs('/es')}, ${abs('/es'+LIBRARY_PATH)}, ${abs('/es/games')}, ${abs('/es/tools')}, ${abs('/es/learn/preguntas-de-futbol')} and ${abs('/es/safe-football-game-for-kids')}.`,'',
   '## Museum exhibits','',
   ...SITE_EXHIBITS.map(e=>`- [${e.title} (${e.year})](${abs(exhibitPath(e.id))}): ${e.facts[0]??''}`),'',
  ];
