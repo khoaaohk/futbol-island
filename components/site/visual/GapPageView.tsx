@@ -53,7 +53,7 @@ export default function GapPageView({p,lang='en'}:{p:GapPage;lang?:Lang}){
  const links=p.links.map(l=>({...l,path:L(lang,l.path)}));
  return <>
   <JsonLd data={breadcrumbLd(crumbs)}/>
-  <JsonLd data={{...articleLd({headline:p.title,path,description:p.desc,published:GAP_UPDATED,modified:GAP_UPDATED,about:p.about,teaches:p.answer,image:p.image}),...(es?{inLanguage:'es'}:{}),hasPart:guideQuizPart({path,name:`${quizTitle}: ${quizName}`,questions:p.quiz})}}/>
+  <JsonLd data={{...articleLd({headline:p.title,path,description:p.desc,published:p.updated??GAP_UPDATED,modified:p.updated??GAP_UPDATED,about:p.about,teaches:p.answer,image:p.image}),...(es?{inLanguage:'es'}:{}),hasPart:guideQuizPart({path,name:`${quizTitle}: ${quizName}`,questions:p.quiz})}}/>
   <JsonLd data={faqLd(p.faq)}/>
   {es
    ?<EsIntro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={p.h1} lead={p.answer} facts={facts}/>
@@ -64,6 +64,6 @@ export default function GapPageView({p,lang='en'}:{p:GapPage;lang?:Lang}){
   <GuideQuiz id="quiz" name={quizName} questions={p.quiz} lang={es?'es':undefined}/>
   <p className={site.caption} data-sources="">{p.sources}</p>
   <KeepReading lang={lang} groups={withMesh([{id:'related',links}],path,lang)}/>
-  {es?<EsGuideEnd checked={GAP_UPDATED} lessonId={p.lessons?.[0]}/>:<GuideEnd path={p.path} checked={GAP_UPDATED}/>}
+  {es?<EsGuideEnd checked={p.updated??GAP_UPDATED} lessonId={p.lessons?.[0]}/>:<GuideEnd path={p.path} checked={p.updated??GAP_UPDATED}/>}
  </>;
 }

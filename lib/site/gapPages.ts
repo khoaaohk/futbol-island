@@ -33,7 +33,7 @@ export type GapBlock=
 export type GapFact={icon:FactIconKind;label:string;value:string;href?:string};
 export type GapPage={key:string;path:string;hub:{name:string;path:string};crumb:string;rail:string;title:string;desc:string;h1:string;answer:string;
  facts:readonly GapFact[];blocks:readonly GapBlock[];faq:readonly {q:string;a:string}[];quizName:string;quiz:readonly QuizQuestion[];tryIt:readonly TryLink[];
- links:readonly {path:string;name:string;line:string}[];about:string;image:string;imageAlt:string;sources:string;lessons?:readonly string[]};
+ links:readonly {path:string;name:string;line:string}[];about:string;image:string;imageAlt:string;sources:string;lessons?:readonly string[];/** Dec 1 2026: the page's own content date (default GAP_UPDATED) */updated?:string};
 export const GAP_UPDATED='2026-11-26';
 const P='/learn/soccer-positions',D='/learn/soccer-drills',T='/learn/soccer-terms';
 const q=(qq:string,options:string[],correct:number,explain:string):QuizQuestion=>({q:qq,options,correct,explain});

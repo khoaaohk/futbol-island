@@ -11,5 +11,8 @@ export const ES_PENDING:readonly (readonly [string,RegExp])[]=[
  ['positions-by-number',/^\/learn\/soccer-positions\/numbers$/],
  /* Dec 1 2026 (seo-tools): printable lineup sheets and field diagrams with positions; Spanish twins ("plantilla alineación fútbol 7") are the next step: lineupSheets.ts already draws Spanish sheets (lang 'es'). */
  ['tools-printables-dec1',/^\/tools\/(soccer-lineup-sheets(\/[a-z0-9-]+)?|soccer-field-diagrams\/[a-z0-9-]+-with-positions)$/],
+ /* Dec 1 2026: the age-group game guides (lib/site/agePages.ts) follow US standards; a Spanish page needs the Spanish-speaking
+    countries' own categories (benjamín, alevín, infantil) and fútbol 7 / 8 sizes, so it is a separate page to write, not a translation. */
+ ['age-group-guides',/^\/learn\/soccer-age-groups\/u\d+$/],
 ];
 export const esPendingFamily=(path:string)=>ES_PENDING.find(([,re])=>re.test(path))?.[0]??null;
