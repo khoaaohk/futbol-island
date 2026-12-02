@@ -248,7 +248,7 @@ export const notePacksWarm=()=>{try{local()?.setItem(PB_WARM_KEY,String(Date.now
 export const packsWarmSeen=()=>{try{return !!local()?.getItem(PB_WARM_KEY);}catch{return false;}};
 export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
 /** Chrome's answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps, rtt 100, '4g'). */
-export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1.2&&c.downlink<=1.9;
+export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1&&c.downlink<=2.5;
 /** P6 (measured Fast 4G, Pixel 4x: choosing the device build only after current.json + the manifest cost ~3-7 s against the dark
  *  device path): a first visit whose connection estimate (trusted: below Chrome's 10 Mbps cap, not the no-sample answer) cannot download
  *  the first-visit bytes within the CPU-scaled saving takes the device build AT ONCE, before any island request. Pure + page reader. */

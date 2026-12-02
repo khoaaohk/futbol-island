@@ -595,7 +595,7 @@ export const PB_ALL_BYTES_X=1.9;
 export const PB_ALL_METER_X=1.4;
 /** Chrome's Network Information answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps
  *  (Chrome adds noise), rtt 100, '4g'): it says nothing about the line, so the title prefetch measures instead. */
-export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1.2&&c.downlink<=1.9;
+export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1&&c.downlink<=2.5;
 export const pbAllAffordMs=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
 export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null}):{packs:boolean;reason:string;sure:boolean}{
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.all?pbAllAffordMs(i.cpu):i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
