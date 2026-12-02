@@ -9,7 +9,7 @@ import {graphicsQuality} from '@/lib/graphics/quality';
 import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {bootMark} from '@/lib/boot/perfMarks';import {flOn,paceIdle} from '@/lib/fastload';import {createPlayer} from '@/lib/graphics/player';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
+import {bootMark} from '@/lib/boot/perfMarks';import {flOn,paceIdle} from '@/lib/fastload';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
 import {createUploadGate} from '@/lib/graphics/uploadBudget';import {createProgWarm,type ProgWarm} from '@/lib/graphics/progWarm';
 import {memOn} from '@/lib/memSwitches';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
@@ -44,7 +44,11 @@ const dropStandIns=()=>{for(const o of standIns){o.removeFromParent();if((o as T
 /** fl_prelink stand-ins kept alive (their programs stay in the renderer's cache for Town). */
 const prelinkKeep:unknown[]=[];
 /** prog-bg fl_prog (lib/graphics/progWarm.ts): Town's own programs, compiled from the warm's first slice. */
-let prog:ProgWarm|null=null;const progStep=()=>{try{prog?.step();}catch{prog?.dispose();prog=null;}};
+let prog:ProgWarm|null=null;
+// Stepped in idle (title) slices, and in eager slices only on the packs path, where the build waits on the pack stream: on the device
+// path an eager build is CPU-bound and three's synchronous half of each compile (source assembly, 10-40 ms a program at 4x CPU) was a
+// straight loss (Chrome Pixel 4x dwell 0: +1.7 to +6 s, measured); there the queue simply waits for the next idle slice or Town's gate.
+const progStep=()=>{if(!prog||!(paceIdle()||prebuiltPathPacks()))return;try{prog.step();}catch{prog.dispose();prog=null;}};
 /** The stand-in lights Town's frame 0 has (one hemisphere + one shadow-casting sun; at night with fl_prelink the 4-spot stadium pool). */
 function standInLights(shadowSize:number):T.Object3D[]{
  const hemi=new T.HemisphereLight('#ffe0aa','#9b785c',1.6),sun=new T.DirectionalLight('#ffc477',3.4);// intensities mirror the day preset (Nov 10 2026); they do not change the program
@@ -72,7 +76,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);}catch{renderer=null;}
  slices++;yield;
  // fl_prog: Town's own programs start compiling now (before the island exists), stepped once per warm slice below
- if(renderer&&flOn('prog'))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
+ if(renderer&&flOn('prog')&&(paceIdle()||prebuiltPathPacks()))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
   prog=createProgWarm(renderer,bg,fog,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight) as T.Light[]);progStep();slices++;yield;}catch{prog=null;}
  scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);// compiled with the haze Town uses (no recompile)
  setPrebuiltRenderer(renderer);build=buildTownSteps(scene);
