@@ -10,7 +10,7 @@ routing.cjs <baseUrl> [--only=iphone,ipad,desktop,pixel,iphone-pb0] [--table] [-
   P6 (pb_all, dark; rows with --only=... or --p6):
     desktop-all, pixel-all   Chrome ?pb_all=1 (fast line)  -> pre-built path
     deskwk-all               WebKit desktop ?pb_all=1      -> pre-built path (no Network Information: the measured prefetch)
-    pixel-all-slow4g         Chrome Pixel 4x CPU Slow 4G ?pb_all=1 -> device build (pb:choose device...)
+    pixel-all-slow4g, -fast4g  Chrome Pixel 4x CPU Slow 4G / Fast 4G ?pb_all=1 -> device build from the start (why slow: 0 island requests)
     pixel-all-savedata       Chrome Pixel ?pb_all=1 with Save-Data -> device build, 0 /island/ requests
   Runtime ~1-3 min (about 20-40 s per row). Exit 1 if any row FAILs. --table prints the rows.`);
 const base = L.baseUrl(c.pos[0]);
@@ -23,7 +23,8 @@ const ROWS = [
   { id: 'desktop-all', profile: 'desktop', q: 'pb_all=1', want: 'packs', p6: true },
   { id: 'deskwk-all', profile: 'deskwk', q: 'pb_all=1', want: 'packs', p6: true },
   { id: 'pixel-all', profile: 'pixel', q: 'pb_all=1', want: 'packs', p6: true },
-  { id: 'pixel-all-slow4g', profile: 'pixel', q: 'pb_all=1', cpu: 4, net: 'slow4g', want: 'chose-device', p6: true },
+  { id: 'pixel-all-fast4g', profile: 'pixel', q: 'pb_all=1', cpu: 4, net: 'fast4g', want: 'device', p6: true },
+  { id: 'pixel-all-slow4g', profile: 'pixel', q: 'pb_all=1', cpu: 4, net: 'slow4g', want: 'device', p6: true },
   { id: 'pixel-all-savedata', profile: 'pixel', q: 'pb_all=1', saveData: true, want: 'device', p6: true },
 ];
 L.run('routing', async () => {

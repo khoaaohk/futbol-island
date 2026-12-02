@@ -233,6 +233,10 @@ ok('P6 everyone (pb_all, Dec 2 2026): DARK switch; the decision table per device
  for(const [k,o,off,on] of T){assert.deepEqual(D(o),off,k+': pb_all off');assert.deepEqual(ALL(o),on,k+': pb_all=1');}
  for(const o of [{},{ios:true}]){assert.deepEqual(ALL({...o,search:'?pb_all=1&prebuilt=0'}),{on:false,why:'param'});assert.deepEqual(ALL({...o,env:'0'}),{on:false,why:'env'},'kill switch wins');assert.deepEqual(ALL({...o,classic:true}),{on:false,why:'classic'});}
  assert.deepEqual(D({search:'?pb_all=0',defaultOn:false}),{on:false,why:'dark'});
+ // P6 slow first visit (the early rule's answer, read by prebuiltDecision): the device build from the start = the dark device path
+ assert.deepEqual(ALL({slow:'est eta 24.8s dl 3.6 a12.0'}),{on:false,why:'slow'});
+ for(const o of [{ios:true},{lowMem:true},{crashed:true},{rescued:true}])assert.equal(ALL({...o,slow:'ect-3g'}).on,true,'safer-path devices keep the packs + memory rule: '+JSON.stringify(o));
+ assert.deepEqual(ALL({slow:'x',search:'?pb_all=1&prebuilt=1'}),{on:true,why:'forced'});assert.deepEqual(D({slow:'x'}),{on:false,why:'dark'},'pb_all off: unchanged');
 });
 ok('P6 page: Android / desktop with &pb_all=1 = wanted (default) and the P6 chooser active; without it nothing changes',()=>{
  const UA={android:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',desktop:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'};
@@ -246,6 +250,14 @@ ok('P6 page: Android / desktop with &pb_all=1 = wanted (default) and the P6 choo
   p=page('?pb_all=1',{store:new Map(),env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'default'},k+' pb_all=1');assert.equal(p.M.pbAllActive(),true);assert.equal(p.M.prebuiltPath(),'undecided');p.done();
   st=new Map([['fi2-pb-loading-v1','B1']]);p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'died'},k+' died: the device build once');p.done();
   p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'default'},k+' then pre-built again (1 failure)');p.done();
+  {const nav=globalThis.navigator;nav.connection={effectiveType:'4g',downlink:3.6,rtt:150};
+   let q=page('?pb_all=1&pb_cpu=4',{store:new Map(),env:E});assert.deepEqual(q.M.prebuiltDecision(),{on:false,why:'slow'},k+' Fast 4G first visit: device from the start');assert.equal(q.M.prebuiltPath(),'device');q.done();
+   q=page('?pb_all=1&pb_cpu=4',{store:new Map([['fi2-pb-warm-v1','1']]),env:E});assert.deepEqual(q.M.prebuiltDecision(),{on:true,why:'default'},k+' warm cache: pre-built (the manifest prices the rest)');q.done();
+   nav.connection={effectiveType:'3g',downlink:1.35,rtt:550};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'slow',k+' 3g');q.done();
+   nav.connection={saveData:true,downlink:10};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'slow',k+' Save-Data');q.done();
+   nav.connection={effectiveType:'4g',downlink:1.5,rtt:100};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'default',k+' no-sample answer: pre-built, the prefetch measures');q.done();
+   nav.deviceMemory=4;nav.connection={effectiveType:'3g',downlink:1.35,rtt:550};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'default',k+' 4 GB: memory rule, not slow');q.done();
+   delete nav.connection;delete nav.deviceMemory;}
   st.set('fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'}));p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' 2 failures: device');p.done();});
 });
 ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the title prefetch meter vs PB_ALL_GAIN_MS x CPU factor',()=>{
