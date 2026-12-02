@@ -1,4 +1,5 @@
 import {RULES} from './rules';
+import {SPECIFIC_INLINKS} from './specificLinks';
 import {TERM_PAGES} from './terms';
 import {DRILLS} from './drills';
 import {DRILL_GUIDES} from './drillGuides';
@@ -159,7 +160,7 @@ export const GAP_INLINKS:Readonly<Record<string,readonly GapIn[]>>={
 };
 function gapInLinks(path:string,lang:'en'|'es',taken:ReadonlySet<string>):MeshLink[]{
  const en=path.startsWith('/es')?toEn(path)??path:path;
- return (GAP_INLINKS[en]??[]).filter(g=>!taken.has(g.path)&&!taken.has(toEs(g.path))&&(lang==='en'||(hasEs(en)&&hasEs(g.path))))
+ return [...(GAP_INLINKS[en]??[]),...(SPECIFIC_INLINKS[en]??[])/* Dec 1 2026: lib/site/specificLinks.ts */].filter(g=>!taken.has(g.path)&&!taken.has(toEs(g.path))&&(lang==='en'||(hasEs(en)&&hasEs(g.path))))
   .map(g=>{const [name,line]=g[lang];return {path:lang==='en'?g.path:toEs(g.path),name,line};});
 }
 /** The "Keep reading" groups with the mesh group added after them (id `similar`, mixed kinds: each card takes its own tag),

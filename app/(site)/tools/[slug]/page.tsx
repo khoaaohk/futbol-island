@@ -21,6 +21,7 @@ import {COACH_APP_PATH,gameLengths,LINEUP_PAGES,LINEUP_PATH,lineupPage,PLANNER_E
 import {SHAPES} from '@/lib/site/tools/shapes';
 import EmbedSnippet from '@/components/site/tools/EmbedSnippet';
 import {TIMER_PATH} from '@/lib/site/tools/newTools';
+import {AGE_GUIDE_FOR_FORMAT} from '@/lib/site/agePages';
 import {FIELD_GUIDE_PATH} from '@/lib/site/tools/moreTools';
 import {embedSnippet} from '@/lib/site/tools/embed';
 import site from '../../site.module.css';
@@ -48,7 +49,7 @@ function Lineup({p}:{p:LineupPage}){
  const eight=format==='8v8',shapes8=SHAPES.filter(x=>x.format==='8v8');
  const others=LINEUP_PAGES.filter(x=>x!==p).map(x=>({path:x.path,name:x.h1[0].toUpperCase()+x.h1.slice(1),line:x.blurb}));
  const related=eight?[...formationsIn('8v8').map(x=>({path:x.path,name:`${x.name} formation`,line:x.best})),{path:formatGuidePath('8v8'),name:'8v8 soccer formations',line:'The three fútbol 8 shapes compared, with the rules that shape them'},{path:'/learn/soccer-field-size-by-age',name:'Soccer field size by age',line:'Field, goal and ball sizes for every age group'},{path:'/learn/7v7-9v9-11v11',name:'7v7, 9v9 and 11v11 compared',line:'How the small-sided games grow into the full game'},{path:PLANNER_PATH,name:'Soccer playing time calculator',line:'A fair substitution plan for the same squad'},POSITIONS_LINK,...others]:[...(p.format?formationsIn(format).map(x=>({path:x.path,name:`${x.name} formation`,line:x.best})):[]),{path:p.format?formatGuidePath(format):'/learn/soccer-formations',name:!p.format?'Soccer formations explained':format==='futsal'?'Futsal lessons for kids':`${format} soccer formations`,line:'How to choose a shape, with a diagram of each'},
-  p.format?{path:cheatSheetPath(format),name:`${format==='futsal'?'Futsal':format} formations cheat sheet`,line:'Every shape of this game on one printable page'}:{path:PRINTABLES_HUB_PATH,name:'Formation cheat sheets and blank fields',line:PRINTABLES_HUB.blurb},{path:PLANNER_PATH,name:'Soccer playing time calculator',line:'A fair substitution plan for the same squad'},POSITIONS_LINK,...others];
+  p.format?{path:cheatSheetPath(format),name:`${format==='futsal'?'Futsal':format} formations cheat sheet`,line:'Every shape of this game on one printable page'}:{path:PRINTABLES_HUB_PATH,name:'Formation cheat sheets and blank fields',line:PRINTABLES_HUB.blurb},{path:PLANNER_PATH,name:'Soccer playing time calculator',line:'A fair substitution plan for the same squad'},POSITIONS_LINK,...others,...(p.format&&AGE_GUIDE_FOR_FORMAT[format]?[AGE_GUIDE_FOR_FORMAT[format]]:[])/* Dec 1 2026: the age guide that plays this format (appended) */];
  /* visual pass Nov 17 2026: key facts under the lead, from the tool's own features (webAppLd below) */
  const facts:Fact[]=[{icon:format==='futsal'?'court':'lineup',label:'Games',value:p.format?FORMAT_WORD(format):'7v7, 9v9, 11v11, futsal'},
   {icon:'diagram',label:'Formations',value:`${eight?shapes8.length:p.format?formationsIn(format).length:FORMATIONS.length} to choose from`},{icon:'share',label:'Share it',value:'Print, picture or link'},{icon:'lock',label:'Account',value:'None, names stay on your device'}];
