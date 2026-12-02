@@ -16,6 +16,8 @@ export const konbiniRoomModule:RoomModule<KonbiniRoomCtx>={
   return {door,get scene(){return scene;},get buildMs(){return buildMs;},
    async prepare(slice:RoomSlice){
     slice.progress(.1);await slice.step();
+    // `&room_fail=1` (tests / the fallback check): the prepare fails, so the door falls back to the /konbini page as before
+    try{if(new URLSearchParams(window.location.search).get('room_fail')==='1')throw new Error('room_fail test');}catch(e){if((e as Error).message==='room_fail test')throw e;}
     // One block: the scene builder is synchronous (geometry merge, atlas paint, product meshes). Splitting it is the room bake (R6).
     const t0=performance.now();scene=createKonbiniScene(renderer.domElement,door,{},{renderer});buildMs=performance.now()-t0;
     slice.progress(.55);await slice.step();
