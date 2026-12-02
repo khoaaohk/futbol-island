@@ -86,7 +86,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  let islandState:{tone:T.ToneMapping;exposure:number;shadows:boolean}|null=null;
  const sizeTmp=new T.Vector2();
  function applyRoomState(){if(!hosted||islandState)return;islandState={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled};renderer.toneMapping=roomState.tone;renderer.toneMappingExposure=roomState.exposure;renderer.shadowMap.enabled=roomState.shadows;}
- function restoreIslandState(){if(!hosted||!islandState)return;renderer.toneMapping=islandState.tone;renderer.toneMappingExposure=islandState.exposure;renderer.shadowMap.enabled=islandState.shadows;if(islandState.shadows)renderer.shadowMap.needsUpdate=true;islandState=null;}
+ function restoreIslandState(){if(!hosted||!islandState)return;renderer.toneMapping=islandState.tone;renderer.toneMappingExposure=islandState.exposure;renderer.shadowMap.enabled=islandState.shadows;islandState=null;}/* the island's shadow map was never drawn over (no shadow pass while the room drew): no re-render */
  function draw(){if(!hosted){renderer.render(scene,camera);return;}renderer.setRenderTarget(null);renderer.getSize(sizeTmp);renderer.setViewport(0,0,sizeTmp.x,sizeTmp.y);if(roomLook)roomLook.render(scene,camera);else renderer.render(scene,camera);}
  const camera=new T.OrthographicCamera(-8,8,6,-6,.1,80);
  scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight(P.hemiSky,P.hemiGround,2.1));const sun=new T.DirectionalLight(CL?.sun??P.sun,CL?.direct??1.05);sun.position.set(-3,10,6);scene.add(sun);

@@ -25,7 +25,7 @@ import styles from './RoomLayer.module.css';
  */
 export type RoomBridge={renderer:WebGLRenderer;camera:Camera;party:IslandPartyBridge|null;blocked():boolean};
 type View={kind:'idle'}|{kind:'ring';x:number;y:number}|{kind:'slow'}|{kind:'opening';door:KonbiniDoor}|{kind:'inside';door:KonbiniDoor}|{kind:'back'};
-const RING_CAP_MS=2000,SWAP_MS=230,BACK_MS=320,HIDDEN_RELEASE_MS=60_000,NEAR_EVERY_MS=500;
+const RING_CAP_MS=2000,SWAP_MS=150,BACK_MS=320,HIDDEN_RELEASE_MS=60_000,NEAR_EVERY_MS=500;
 const prepOn=()=>{try{return new URLSearchParams(window.location.search).get('room_prep')!=='0';}catch{return true;}};
 const reducedMotion=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches;}catch{return false;}};
 
@@ -68,7 +68,9 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef}:{bridg
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[door]);
 
- const back=()=>{const h=hostRef.current;if(!h)return;h.leave(resume);setView({kind:'back'});setTimeout(()=>{setView({kind:'idle'});onDone();},reducedMotion()?40:BACK_MS);};
+ // The island is controllable at the swap (onDone clears Town's konbiniDoor = island keys back); the fade over it is visual only.
+ // The room UI unmount + Town's re-render wait two frames, so the island's first frame after the pause is not queued behind them.
+ const back=()=>{const h=hostRef.current;if(!h)return;h.leave(resume);requestAnimationFrame(()=>requestAnimationFrame(()=>{onDone();setView({kind:'back'});setTimeout(()=>setView(v=>v.kind==='back'?{kind:'idle'}:v),reducedMotion()?40:BACK_MS);}));};
 
  // R3 groundwork: proximity preparation + release (one room held).
  useEffect(()=>{
