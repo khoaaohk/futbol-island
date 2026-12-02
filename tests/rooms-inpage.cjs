@@ -398,6 +398,7 @@ async function doorCases(){
  assert.match(sr,/\{!hosted&&\(leaving\?<ShopDoorSlide mode="leave"\/>:<ShopDoorSlide mode="arrive"/,'Kit Shop: its door slide only on the page');
  for(const [n,src] of [['konbini',kr],['museum',mr],['shop',sr],['arcade',ar]])assert.match(src,/setTimeout\(\(\)=>hosted\.onLeave\(\),0\)/,n+': hands over at once in-page (no 240 ms own leave slide)');
  assert.match(ac,/\.root\[data-hosted\] \.fade\{display:none\}/,'arcade: no black exit fade in-page');
+ assert.match(kr,/if\(room\.current&&!hosted\)\{setWalkingOut\(true\);room\.current\.leave\(\);/,'rc-door: Konbini Done in-page hands over at once (no 1.2 s walk to the doors); the page keeps the walk-out');
  assert.match(ar,/useState\(!!hosted\),\[entryDone,setEntryDone\]=useState\(!!hosted\)/,'arcade: hosted = revealed + entry done (no ArcadeLoading)');assert.match(ar,/\{!entryDone&&<ArcadeLoading exiting=\{revealed\}\/>\}/);
  assert.match(ar,/if\(hosted\)hosted\.onDepart\?\.\(\);[^\n]*\n  destination=keepSwitch\(destination\);/,'arcade: a game hand-off draws the door light until the page goes');
  // page paths unchanged (switch off / direct links)
