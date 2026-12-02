@@ -44,7 +44,7 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
  // fewerAmbient (visible option, off): every 5th-and-3rd ordinary car (40%) is not drawn. Enabling it for real also needs them out of the traffic sim.
  const thinned=(car:Car)=>options.fewerAmbient&&governed&&!car.pickup&&(car.index%5===1||car.index%5===3);
  // comic look on phones (quality.ts comicPhoneLadder): the tier sets the ladder's step (setTier in apply), not a cap
- // lag_stadres / lag_stadheat (Dec 2 2026, default OFF): Town reports the stadium area + a live match each frame (stadium()).
+ // lag_stadres / lag_stadheat (Dec 2 2026; stadheat default ON, stadres OFF): Town reports the stadium area + a live match each frame (stadium()).
  const stadRes=lagOn('stadres'),stadHeat=lagOn('stadheat');
  // stadheat on every governed device (phones / tablets, comic ladder or not; owner Dec 2 "all devices"); desktop has no governor.
  const zoneCheck=governed&&!batterySaverOn()&&!(typeof resumedThisSession==='function'&&resumedThisSession());let stadInside=false,stadLive=false;

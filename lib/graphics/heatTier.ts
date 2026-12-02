@@ -78,7 +78,7 @@ export class ThermalGovernor{
  /** The calibrated start tier for the session (null until a calibration or a passing probe finished; islandHeat stores it). */calibrated:HeatTier|null=null;
  private cal={phase:'off' as CalPhase,clean:0,need:0,samples:[] as number[],span:0,first:-1,probeFrom:0 as HeatTier,median:0};
  private floorCalm=0;private floorCalmNeeded:number;
- /** lag_stadheat (Dec 2 2026, lib/town/stadiumLag.ts; default OFF: islandHeat calls zoneChange only with the switch on): the start-up
+ /** lag_stadheat (Dec 2 2026, lib/town/stadiumLag.ts; default ON since Dec 2 verify: islandHeat calls zoneChange only with the switch on): the start-up
   *  check again on entering and on leaving the stadium area. Entering: if the median is over calSlowMs, ONE tier down while there
   *  (remembered in `from`; the calm rule will not step back above from + 1 while inside), never below ZONE_MAX_TIER, at most once per
   *  ZONE_GAP_MS. Leaving: back to `from` if the tier is still from + 1, then the same check outside. Never touches floor / calibrated. */

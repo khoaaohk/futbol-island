@@ -28,7 +28,7 @@ import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,
 import {lagOn} from '../lagSwitches';
 import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,feedTargets,FEED_RUN_SPEED,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
 
-// lag_feed (Dec 2 2026, STADIUM-LAG-DEC2.md "fixes"; default OFF, &lag_feed=1): (a) the target is flagged like the comic pass's own target (an "XR"
+// lag_feed (Dec 2 2026, STADIUM-LAG-DEC2.md "fixes"; default ON since Dec 2 verify, &lag_feed=0 = the Nov 30 feed): (a) the target is flagged like the main pass's own (ink) target (an "XR"
 // target, sRGB, plain RGBA8), so three builds the SAME program keys as the main pass (tone mapping + sRGB output): the feed reuses the
 // island's programs instead of linking ~209 render-target variants; the picture is stored finished and the back face decodes it
 // (no second tone map); a budgeted prewarm (<= 4 ms a frame) links the few remaining programs and uploads the bowl's textures, and the

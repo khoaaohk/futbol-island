@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stadium lag switches (Dec 2 2026, _recovery-nov20/STADIUM-LAG-DEC2.md "fixes"): lag_feed, lag_lights, lag_matchidle, lag_stadheat,
-// lag_stadres. All default OFF: off = today's behaviour (pinned below), on = the rules in lib/town/stadiumLag.ts and the governor's
+// lag_stadres. feed / lights / matchidle / stadheat default ON, feedfps / stadres OFF (Dec 2 verified): off = today's behaviour (pinned below), on = the rules in lib/town/stadiumLag.ts and the governor's
 // stadium re-check on fixed inputs. Run: node tests/stadium-lag.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm'),ts=require('typescript');
@@ -12,8 +12,9 @@ const load=(p,req={})=>{if(cache[p])return cache[p];const m={exports:{}};cache[p
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const L=load('lib/town/stadiumLag.ts'),S=load('lib/lagSwitches.ts');
 
-ok('lagOn: lag_feed ON by default; the other stadium switches OFF by default, &lag_<name>=1 turns one on, lag=0 keeps all off',()=>{
- for(const n of ['feed','feedfps','lights','matchidle','stadheat','stadres']){assert.equal(S.lagOn(n,''),false);assert.equal(S.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(S.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(S.lagOn(n,'?lag_'+n+'=0'),false);}
+ok('lagOn: feed / lights / matchidle / stadheat ON by default (&lag_<name>=0 off); feedfps / stadres OFF (&lag_<name>=1 on); lag=0 all off',()=>{
+ for(const n of ['feed','lights','matchidle','stadheat']){assert.equal(S.lagOn(n,''),true);assert.equal(S.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(S.lagOn(n,'?lag=0'),false);}
+ for(const n of ['feedfps','stadres']){assert.equal(S.lagOn(n,''),false);assert.equal(S.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(S.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(S.lagOn(n,'?lag_'+n+'=0'),false);}
  assert.equal(S.lagOn('res',''),true);// the Dec 1 defaults are untouched
 });
 
@@ -37,6 +38,8 @@ ok('lag_matchidle: watched = joined, viewing, or in the bowl with the pitch in v
  assert.equal(w({x:-158,z:-30}),true);// the east stand
  assert.equal(w({x:-205,z:62}),false);// south street, the screen's back in view
  assert.equal(w({x:-112,z:-30}),false);// the gate approach
+ assert.equal(w({x:-205,z:62,camAbove:3}),false);assert.equal(w({x:-205,z:62,camAbove:L.BOWL_SEE_IN}),true);// from the air / a hill: watched (no 10 Hz stepping)
+ assert.equal(w({x:-205,z:62,camAbove:30,pitchInView:false}),false);
  assert.equal(w({x:-205,z:62,joined:true}),true);assert.equal(w({x:400,z:0,viewing:true,pitchInView:false}),true);
 });
 

@@ -1,5 +1,5 @@
 // Stadium lag fixes (Dec 2 2026, _recovery-nov20/STADIUM-LAG-DEC2.md "fixes"): the pure rules behind the lag_feed / lag_lights /
-// lag_matchidle / lag_stadheat / lag_stadres switches (lib/lagSwitches.ts, all default OFF). No three.js, no DOM: Node tests read them
+// lag_matchidle / lag_stadheat / lag_stadres switches (lib/lagSwitches.ts: feed, lights, matchidle, stadheat default ON; feedfps, stadres OFF). No three.js, no DOM: Node tests read them
 // on fixed inputs (tests/stadium-lag.cjs). The wiring lives in stadiumFeed.ts, fieldLighting.ts, fieldRuntime.ts, heatTier.ts and
 // islandHeat.ts; with every switch off none of it runs.
 import {STADIUM} from './westParkLayout';
@@ -26,7 +26,10 @@ export const stadiumResLimit=(on:boolean,inside:boolean,live:boolean)=>on&&insid
 export const BOWL_MARGIN=6;
 export const inBowl=(x:number,z:number)=>Math.abs(x-STADIUM.x)<=STADIUM.bowlW/2+BOWL_MARGIN&&Math.abs(z-STADIUM.z)<=STADIUM.bowlL/2+BOWL_MARGIN;
 /** The stadium match is watched: the player is in the bowl and the pitch is in the main view, or the player is in / joined to it. */
-export const stadiumWatched=(o:{x:number;z:number;pitchInView:boolean;joined:boolean;viewing:boolean})=>o.joined||o.viewing||o.pitchInView&&inBowl(o.x,o.z);
+/** The camera this high (m) above the bowl's ground sees over the stands into the pitch (stands top out at ~5.3 m; jetpack, hills,
+ *  roofs): with the pitch in view that is watching too, wherever the player is (Dec 2 verify: no 10 Hz stepping seen from the air). */
+export const BOWL_SEE_IN=8;
+export const stadiumWatched=(o:{x:number;z:number;pitchInView:boolean;joined:boolean;viewing:boolean;camAbove?:number})=>o.joined||o.viewing||o.pitchInView&&(inBowl(o.x,o.z)||(o.camAbove??0)>=BOWL_SEE_IN);
 
 // ---- the big screen feed (lag_feed) ----
 /** Phone feed rates with lag_feed: watching still / seated, watching while moving, heat tier 2+ (today: 12 / 8 / 6). */

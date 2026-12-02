@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const store=new Map(),localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};let heatTier=null;
 const load=(path,search,extra={})=>{const m={exports:{}};const window=search===null?undefined:{location:{search},matchMedia:()=>({matches:true})};
  vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,URLSearchParams,window,process,localStorage,...extra,
-  require:n=>n==='./comicLook'?load('lib/graphics/comicLook.ts',search):n==='./heatTier'?(heatTier=heatTier||load('lib/graphics/heatTier.ts',null)):n==='three'?require('three'):{}});
+  require:n=>n==='./comicLook'?load('lib/graphics/comicLook.ts',search):n==='./heatTier'?(heatTier=heatTier||load('lib/graphics/heatTier.ts',null)):n==='three'?require('three'):n==='../lagSwitches'?{lagOn:()=>false}/* stadium lag switches (islandHeat stadres / stadheat): off here, tests/stadium-lag.cjs covers them */:n==='../town/stadiumLag'?{stadiumResLimit:()=>Infinity}:{}});
  return m.exports;};
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const loadSkip=search=>load('lib/graphics/shadowSkip.ts',search);

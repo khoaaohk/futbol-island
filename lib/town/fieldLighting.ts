@@ -98,7 +98,7 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
  // stadium out across the plaza and park (60 m past the bowl to switch on, 75 m to let go) and up to 40 m above the mast heads.
 /* see STADIUM_POOL_RANGE */ const nearStadium=(p:{x:number;y:number;z:number},margin:number)=>p.y<MAST_HEAD.y+40&&Math.abs(p.x-STADIUM.x)<=STADIUM.bowlW/2+margin&&Math.abs(p.z-STADIUM.z)<=STADIUM.bowlL/2+margin;
  const lightRoot=new T.Group();lightRoot.name='field-floodlight-pool';scene.add(lightRoot);
- // lag_lights (Dec 2 2026, lib/town/stadiumLag.ts; default OFF): ONE real spot over the lit pitch instead of four (every lit program on
+ // lag_lights (Dec 2 2026, lib/town/stadiumLag.ts; default ON since Dec 2 verify, &lag_lights=0 off): ONE real spot over the lit pitch instead of four (every lit program on
  // the island carried the four at night: ~15 % of the GPU frame at the stadium); same mean brightness on the pitch, same night-only rule.
  const oneSpot=lagOn('lights');
  const spots=(oneSpot?[0]:[0,1,2,3]).map(i=>{const light=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);light.name='shared-pitch-floodlight-'+i;light.castShadow=false;lightRoot.add(light,light.target);return light;});
