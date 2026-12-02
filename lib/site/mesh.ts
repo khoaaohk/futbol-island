@@ -10,6 +10,7 @@ import {LESSONS,lessonPath} from './lessons';
 import {readNext} from './readNext';
 import {ruleCrossLinks,termCrossLinks} from './crossLinks';
 import {hasEs,toEn,toEs} from '../i18n/esPaths';
+import {CRAWL_DISCOVERED_EN,CRAWL_NEAR,LIFT_PER_SOURCE,LIFT_PER_TARGET,LIFT_SKIP,STRONG_PAGES} from './crawlLift';
 import * as reg from '../i18n/es/registry';
 import * as dr from '../i18n/es/drillsRegistry';
 import * as le from '../i18n/es/lessons';
@@ -162,11 +163,48 @@ function gapInLinks(path:string,lang:'en'|'es',taken:ReadonlySet<string>):MeshLi
  return (GAP_INLINKS[en]??[]).filter(g=>!taken.has(g.path)&&!taken.has(toEs(g.path))&&(lang==='en'||(hasEs(en)&&hasEs(g.path))))
   .map(g=>{const [name,line]=g[lang];return {path:lang==='en'?g.path:toEs(g.path),name,line};});
 }
+/**
+ * Crawl lift (Dec 1 2026, lib/site/crawlLift.ts): each "Discovered - not indexed" page gets LIFT_PER_TARGET links from strong pages
+ * (pages Google already shows), at most LIFT_PER_SOURCE per strong page. Mesh targets take the closest strong mesh pages (the mesh
+ * similarity, ties on the path); other targets their CRAWL_NEAR list in order. A strong page whose own mesh links already reach the
+ * target counts toward its two and adds nothing. Built once; deterministic. Source English path -> its lift targets, in order.
+ */
+/** below this similarity a strong page is not a fair neighbour (a shared age or team size only): the target's CRAWL_NEAR picks instead */
+export const LIFT_MIN_SCORE=0.06;
+let LIFT:Map<string,string[]>|null=null;
+export function liftPlan():Map<string,string[]>{
+ if(LIFT)return LIFT;
+ const {by,vec}=graph(),strong=STRONG_PAGES.filter(p=>p!==''),load=new Map<string,number>(),plan=new Map<string,string[]>();
+ const already=new Map(strong.map(s=>[s,new Set(by.has(s)?meshLinks(s).map(l=>l.path):[])]));
+ for(const t of CRAWL_DISCOVERED_EN){
+  if(LIFT_SKIP(t))continue;
+  const near=CRAWL_NEAR[t]?.near??[];
+  if(!by.has(t)&&!CRAWL_NEAR[t]?.en)throw new Error(`crawlLift: ${t} is neither a mesh page nor named in CRAWL_NEAR`);
+  const v=vec.get(t),auto=v?strong.filter(s=>by.has(s)).map(s=>({s,x:cos(v,vec.get(s)!)})).filter(o=>o.x>=LIFT_MIN_SCORE)
+   .sort((a,b)=>b.x-a.x||(a.s<b.s?-1:1)).map(o=>o.s):[];
+  const cands=[...new Set([...near,...auto])];
+  let got=strong.filter(s=>already.get(s)!.has(t)).length;
+  for(const s of cands){if(got>=LIFT_PER_TARGET)break;if(s===t||already.get(s)?.has(t)||(load.get(s)??0)>=LIFT_PER_SOURCE)continue;
+   load.set(s,(load.get(s)??0)+1);plan.set(s,[...(plan.get(s)??[]),t]);got++;}
+ }
+ LIFT=plan;return plan;
+}
+const liftName=(t:string,lang:'en'|'es'):string|undefined=>{
+ const n=CRAWL_NEAR[t];if(n?.en)return lang==='en'?n.en:(n.es||undefined);
+ const node=graph().by.get(t);if(!node)return undefined;
+ return lang==='en'?node.name:esWords().get(t)?.name;
+};
+export function liftLinks(path:string,lang:'en'|'es',taken:ReadonlySet<string>):MeshLink[]{
+ const en=path.startsWith('/es')?toEn(path)??path:path;
+ return (liftPlan().get(en)??[]).filter(t=>!taken.has(t)&&!taken.has(toEs(t))&&(lang==='en'||(hasEs(en)&&hasEs(t))))
+  .flatMap(t=>{const name=liftName(t,lang);return name?[{path:lang==='en'?t:toEs(t),name}]:[];});
+}
 /** The "Keep reading" groups with the mesh group added after them (id `similar`, mixed kinds: each card takes its own tag),
  *  and the hand-picked gap-page links (GAP_INLINKS, group `gap-guide`) before them. */
 export function withMesh<G extends {id:string;links:readonly {path:string}[]}>(groups:readonly G[],path:string,lang:'en'|'es'='en'):(G|{id:string;links:MeshLink[]})[]{
  const given=groups.flatMap(g=>g.links.map(l=>l.path.split('#')[0])),gap=gapInLinks(path,lang,new Set(given));
- const links=meshLinks(path,{skip:[...given,...gap.map(l=>l.path)],lang});
- const out:(G|{id:string;links:MeshLink[]})[]=gap.length?[{id:'gap-guide',links:gap},...groups]:[...groups];
+ const lift=liftLinks(path,lang,new Set([...given,...gap.map(l=>l.path)]));
+ const links=meshLinks(path,{skip:[...given,...gap.map(l=>l.path),...lift.map(l=>l.path)],lang});
+ const out:(G|{id:string;links:MeshLink[]})[]=[...(lift.length?[{id:'crawl-lift',links:lift}]:[]),...(gap.length?[{id:'gap-guide',links:gap}]:[]),...groups];
  return links.length?[...out,{id:'similar',links}]:out;
 }
