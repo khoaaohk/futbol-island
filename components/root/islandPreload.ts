@@ -53,6 +53,8 @@ function whenVisible(run:()=>void):()=>void{
 export const SETTLE_MS=1500;
 /** fl_fast: the title pre-start begins this soon after load (its entrance animation is compositor-driven; slices still wait while it moves). */
 export const FAST_SETTLE_MS=300;
+/** fl_pace: the longest wait for an idle moment on the title (Safari has no requestIdleCallback: this timer stands in for it). */
+export const PACE_IDLE_MS=50;
 let prefetchState:'none'|'scheduled'|'done'='none';
 
 /** Stage a. Schedules the prefetch for when the title screen has settled; returns a cancel (TitleActions unmounting). */
@@ -61,7 +63,11 @@ export function prefetchIslandWhenSettled():()=>void{
  if(!prefetchAllowed()){bootMark('prefetch:skipped');return()=>{};}
  prefetchState='scheduled';
  let cancel=()=>{};
- const fast=flFast(),afterLoad=()=>{const t=setTimeout(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,fast?200:4000);});},fast?FAST_SETTLE_MS:SETTLE_MS);cancel=()=>clearTimeout(t);};
+ const fast=flFast(),afterLoad=()=>{
+  // fl_pace (lib/graphics/paceBudget.ts): the first idle moment after the title's first paint and its entrance animation's first frame
+  // (two animation frames), instead of SETTLE_MS (the entrance's length, from before the title warm was cut into PACE_MS slices)
+  if(flOn('pace')&&typeof requestAnimationFrame==='function'){let id=requestAnimationFrame(()=>{id=requestAnimationFrame(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,PACE_IDLE_MS);});});});cancel=()=>cancelAnimationFrame(id);return;}
+  const t=setTimeout(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,fast?200:4000);});},fast?FAST_SETTLE_MS:SETTLE_MS);cancel=()=>clearTimeout(t);};
  if(document.readyState==='complete')afterLoad();
  else{const on=()=>afterLoad();window.addEventListener('load',on,{once:true});cancel=()=>window.removeEventListener('load',on);}
  return()=>{cancel();cancelPackPrefetch();if(prefetchState==='scheduled')prefetchState='none';};
@@ -226,9 +232,9 @@ function armTitleWarm(){
   // released after UNUSED_MS while the tab was away: coming back to the title re-warms (never a rebuild loop on an open title)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&titleReleased&&titleWanted&&!warm&&document.querySelector('[data-title-start]')){titleReleased=false;titlePacksReady();}});}
  // the pack prefetch waits for the game module (release-2): load it now, in an idle callback (download is already prefetched)
- whenIdle(()=>{void loadGameModule();},flFast()?100:3000);
+ whenIdle(()=>{void loadGameModule();},flFast()?100:flOn('pace')?PACE_IDLE_MS:3000);
 }
 function titlePacksReady(){
  if(!titleWanted||warm||document.hidden)return;
- whenIdle(()=>{if(!warm&&!document.hidden)warmIsland('title');},flFast()?100:3000);
+ whenIdle(()=>{if(!warm&&!document.hidden)warmIsland('title');},flFast()?100:flOn('pace')?PACE_IDLE_MS:3000);
 }

@@ -30,7 +30,10 @@ function linkSkipOn(){try{return new URLSearchParams(typeof location!=='undefine
 // fastload-1 (Dec 1 2026, `split`, Town passes it when fl_links is on): items the spawn camera's frustum holds come first (nearest first),
 // then the ones only within NEAR_M (behind / beside the camera: frame 0 does not draw them); pendingView() lets frame 0 go once the
 // first group is done, and Town keeps calling step(true) after frame 0, at most one new link per frame with the same idle gap.
-export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,from:{x:number;z:number},deps:{beacon:(s:string)=>void;gap:(fn:()=>void)=>()=>void;split?:boolean;names?:boolean}):LinkGate{
+export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,from:{x:number;z:number},deps:{beacon:(s:string)=>void;gap:(fn:()=>void)=>()=>void;split?:boolean;names?:boolean;
+ /** fl_pace (lib/graphics/paceBudget.ts): before frame 0, no idle gap after a link; with KHR_parallel_shader_compile up to `inflight`
+  *  links at once, issued while the frame's `ms` budget lasts (without it: one at a time). After frame 0 (step(true)) unchanged. */
+ pace?:{ms:number;inflight:number}}):LinkGate{
  camera.updateMatrixWorld();
  const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const seen=new Set<string>(),items:{o:Obj;d:number;v:boolean}[]=[],sphere=new T.Sphere(),p=new T.Vector3();
@@ -45,7 +48,8 @@ export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.C
  const split=!!deps.split;items.sort(split?(a,b)=>(a.v===b.v?a.d-b.d:a.v?-1:1):(a,b)=>a.d-b.d);items.length=Math.min(items.length,MAX_ITEMS);
  const viewN=split?items.filter(i=>i.v).length:items.length;
  const stats={items:items.length,done:0,links:0,ms:0,skipped:0,view:viewN},t0=performance.now(),holder=new T.Scene();holder.matrixWorldAutoUpdate=false;
- const skipOn=linkSkipOn();let busy=false,disposed=false,cancelGap:(()=>void)|null=null;
+ const skipOn=linkSkipOn();let busy=false,disposed=false,cancelGap:(()=>void)|null=null,inflight=0;
+ let parallel=false;try{parallel=!!(renderer as unknown as {extensions?:{has?:(n:string)=>boolean}}).extensions?.has?.('KHR_parallel_shader_compile');}catch{parallel=false;}
  const programs=()=>(renderer.info as unknown as {programs?:unknown[]}).programs?.length??0;
  // &fl_seg=1: what makes a new program's key differ from the nearest program that existed when the gate began (warm island's)
  const progList=()=>((renderer.info as unknown as {programs?:{cacheKey:string}[]}).programs??[]);
@@ -53,11 +57,34 @@ export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.C
  const keyDiff=(from:number)=>{try{const k=progList()[from]?.cacheKey.split(',');if(!k)return '';let best:string[]|null=null,bd=1e9;
   for(const o of startKeys){if(o.length!==k.length||o[0]!==k[0])continue;let d=0;for(let i=0;i<k.length;i++)if(o[i]!==k[i])d++;if(d<bd){bd=d;best=o;}}
   if(!best)return ' new';const out:string[]=[];for(let i=0;i<k.length&&out.length<4;i++)if(best[i]!==k[i])out.push(i+':'+best[i].slice(0,8)+'>'+k[i].slice(0,8));return ' d'+bd+' '+out.join(' ');}catch{return '';}};
+ // fl_pace: items that link nothing pass within SKIP_MS (as prebuilt-4); an item that makes a new program is awaited (KHR poll) with
+ // NO idle gap after it; with KHR_parallel_shader_compile further new programs are issued in the same frame while the frame's ms budget
+ // lasts and fewer than `inflight` are linking (their links run in parallel in the GPU process); without it, one at a time.
+ function paced(p:{ms:number;inflight:number}){
+  if(disposed||busy)return;const max=parallel?Math.max(1,p.inflight):1;
+  const t1=performance.now();let issued=0;
+  while(stats.done<viewN&&inflight<max){
+   const el=performance.now()-t1;if(el>=SKIP_MS||issued>0&&el>=p.ms)break;
+   const it=items[stats.done],b0=programs();
+   (holder as unknown as {children:T.Object3D[]}).children=[it.o];
+   if(skipOn){try{renderer.compile(holder,camera,scene);}catch{/* compileAsync below reports it */}
+    if(programs()===b0){(holder as unknown as {children:T.Object3D[]}).children=[];stats.done++;stats.skipped++;continue;}}
+   stats.done++;inflight++;issued++;const ts=performance.now();let finished=false,made=-1;
+   const fin=()=>{if(finished)return;finished=true;clearTimeout(timer);inflight--;const n=made>=0?made:programs()-b0;
+    if(n>0){stats.links+=n;deps.beacon(`link:${stats.links} done ${Math.round(performance.now()-ts)}${parallel?' p'+(inflight+1):''}${deps.names?' '+(it.o.name||it.o.type).slice(0,14)+(it.v?'':' n'):''}`);}
+    stats.ms=Math.round(performance.now()-t0);};
+   const timer=setTimeout(fin,ITEM_WAIT_MS);
+   try{const job=renderer.compileAsync(holder,camera,scene);made=programs()-b0;job.then(fin,fin);}catch{fin();}
+   finally{(holder as unknown as {children:T.Object3D[]}).children=[];}
+  }
+  stats.ms=Math.round(performance.now()-t0);
+ }
  return {stats,
-  pending(){return !disposed&&(busy||stats.done<items.length)&&performance.now()-t0<MAX_MS;},
-  pendingView(){return !disposed&&(busy||stats.done<viewN)&&performance.now()-t0<MAX_MS;},
+  pending(){return !disposed&&(busy||inflight>0||stats.done<items.length)&&performance.now()-t0<MAX_MS;},
+  pendingView(){return !disposed&&(busy||inflight>0||stats.done<viewN)&&performance.now()-t0<MAX_MS;},
   step(late=false){
-   if(disposed||busy||stats.done>=items.length)return;
+   if(deps.pace&&!late){paced(deps.pace);return;}
+   if(disposed||busy||inflight>0||stats.done>=items.length)return;
    const limit=late?items.length:viewN,budget=late?LATE_SKIP_MS:SKIP_MS;if(stats.done>=limit)return;
    // prebuilt-4 (Dec 1 2026): items whose programs already exist link nothing; they used to cost a frame + a 10 ms poll + an idle gap
    // each (158 items for 41 links: 4.5 s in Chrome 4x, 11 s in WebKit, where the gap is a timer). The synchronous half of compileAsync

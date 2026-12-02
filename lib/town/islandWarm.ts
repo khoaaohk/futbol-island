@@ -9,7 +9,7 @@ import {graphicsQuality} from '@/lib/graphics/quality';
 import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {bootMark} from '@/lib/boot/perfMarks';import {flOn,paceIdle} from '@/lib/fastload';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
+import {bootMark} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
 import {createUploadGate} from '@/lib/graphics/uploadBudget';import {createProgWarm,type ProgWarm} from '@/lib/graphics/progWarm';
 import {memOn} from '@/lib/memSwitches';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
@@ -114,8 +114,18 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   // chunks' normals / colours / uvs right after their upload (positions + index wait for Town's static shadow proxies).
   const freeup=memOn('upload')&&freeupEnabled(comicOn());
   if(freeup){bootMark('warm:backdrop');while(!prepareBackdropForFree(scene!,8)){slices++;progStep();yield;if((phase as Phase)!=='compiling')return false;}bootMark('warm:backdrop-ok');}
-  if(memOn('upload')){const sc=scene!;const gate=createUploadGate(renderer,renderer.render,sc,null,{x:103,z:-20},{textures:false,view:null},undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');
-   while(gate.pending()){gate.step();progStep();slices++;yield;if((phase as Phase)!=='compiling'){gate.dispose();return false;}}
+  if(memOn('upload')){const sc=scene!,r=renderer;
+   // fl_pace (lib/graphics/paceBudget.ts): after Play (eager), every animation frame uploads slices until its ms / byte budget is spent,
+   // behind a WebGL2 fence (nothing new until the GPU has drained the previous frame's), instead of one slice per 60 ms preload gate.
+   // Slices on the title (idle) stay one per gate (no rAF on the title); a Play mid-way switches the rest to paced frames.
+   const paceOk=flOn('pace')&&typeof window!=='undefined',pb=flFast()?PACE_DESKTOP:PACE_PHONE;
+   const gate=createUploadGate(r,r.render,sc,null,{x:103,z:-20},{textures:false,view:null},paceOk?paceSliceBytes(pb):undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');
+   while(gate.pending()){
+    if(paceOk&&!paceIdle()){let fence:ReturnType<typeof webglFence>=null;try{fence=webglFence(r.getContext());}catch{fence=null;}
+     yield runPaced(gate,pb,{now:()=>performance.now(),frame:fn=>{requestAnimationFrame(()=>fn());},fence,cancelled:()=>currentPhase()!=='compiling',onFrame:()=>{progStep();slices++;}})
+      .then(st=>{bootMark(`pace:warm ${st.frames}f ${st.held}h ${st.steps}sl ${fence?'fence':'nofence'}`);});
+     if((phase as Phase)!=='compiling'){gate.dispose();return false;}continue;}
+    gate.step();progStep();slices++;yield;if((phase as Phase)!=='compiling'){gate.dispose();return false;}}
    gate.dispose();bootMark('warm:upload-end');}
  }
  // fl_prog: a warm that finished on the title keeps preparing programs in its idle slices; Play (an eager slice) ends this at once

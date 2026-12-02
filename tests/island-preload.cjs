@@ -139,7 +139,9 @@ function loadPreload(env,game){
 
  // 5. The warm module: no frame loop, one compile, a released context when unused; Town takes it on mount.
  {const warm=fs.readFileSync('lib/town/islandWarm.ts','utf8'),code=warm.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,'');
-  assert.doesNotMatch(code,/requestAnimationFrame|setAnimationLoop|\.render\(/,'warming never renders or starts a loop');
+  {// fl_pace (Dec 1): frames are used only in the paced upload branch, which runs after Play (never on an idle / title slice)
+   const paced=code.indexOf('if(paceOk&&!paceIdle()){'),end=code.indexOf('continue;}',paced);assert.ok(paced>0&&end>paced,'paced branch present');
+   assert.doesNotMatch(code.slice(0,paced)+code.slice(end),/requestAnimationFrame|setAnimationLoop|\.render\(/,'warming never renders or starts a loop');}
   assert.equal((code.match(/compileAsync\(/g)||[]).length,1,'one shader warm-up');
   assert.match(code,/r\.dispose\(\);r\.forceContextLoss\(\);/,'unused: the WebGL context is released');
   assert.match(code,/if\(compiling\)void compiling\.then\(release\);else release\(\);/,'never under an in-flight compile');

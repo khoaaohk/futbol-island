@@ -7,17 +7,19 @@
  *   fl_npcs   : townsfolk beyond FL_NEAR_M are placed / rigged after frame 0, nearest first (lib/town/islandNpcs.ts)
  *   fl_shore  : the shore bake runs right after frame 0 instead of before it (components/Town.tsx)
  *   fl_order  : the pack stream requests packs in order of their chunks' distance to the spawn (lib/town/prebuiltIsland.ts)
+ *   fl_pace   : (Dec 1 2026; ships DARK: on only with &fl_pace=1; both paths) the load's waits paced by work done a frame instead of fixed
+ *               sleeps: warm upload, link gate, title-warm start, HUD after frame 0 (lib/graphics/paceBudget.ts)
  *   fl_prog   : (prog-bg, Dec 1 2026; BOTH paths, like fl_fill) Town's own shader programs (+ the comic composites and the shadow-depth
  *               variants) are compiled from the warm's first slice, before the island exists (lib/graphics/progWarm.ts)
  * `title` needs only "wanted" (it runs before the loader has chosen); the others need the page to be on the packs path.
  * Light module: no three, no React. Never throws.
  */
 import {prebuiltWanted,prebuiltPathPacks} from './prebuiltPath';
-export type FlLever='title'|'links'|'npcs'|'shore'|'order'|'seg'|'prelink'|'fill'|'slice'|'fast'|'prog';
+export type FlLever='title'|'links'|'npcs'|'shore'|'order'|'seg'|'prelink'|'fill'|'slice'|'fast'|'prog'|'pace';
 function param(name:string):string|null{try{return typeof location==='undefined'?null:new URLSearchParams(location.search).get('fl_'+name);}catch{return null;}}
 /** The lever is on: pre-built wanted (title) or on the packs path (the rest), and not `&fl_<name>=0`. */
 export function flOn(name:FlLever):boolean{
- try{if(name==='seg')return param('seg')==='1';if(name==='fast')return flFast();if(name==='fill')return param('fill')!=='0';/* both paths */if(name==='prog')return param('prog')==='1';/* ships DARK on `next` (coordinator, Dec 1): on with &fl_prog=1 until the owner's live test *//* prog-bg: both paths (lib/graphics/progWarm.ts) */if(param(name)==='0')return false;return name==='title'?prebuiltWanted():prebuiltPathPacks();}catch{return false;}
+ try{if(name==='seg')return param('seg')==='1';if(name==='fast')return flFast();if(name==='fill')return param('fill')!=='0';/* both paths */if(name==='prog')return param('prog')==='1';if(name==='pace')return param('pace')==='1';/* fl_pace (Dec 1, PACE-HANDOFF.md): ships DARK, both paths; on with &fl_pace=1 *//* ships DARK on `next` (coordinator, Dec 1): on with &fl_prog=1 until the owner's live test *//* prog-bg: both paths (lib/graphics/progWarm.ts) */if(param(name)==='0')return false;return name==='title'?prebuiltWanted():prebuiltPathPacks();}catch{return false;}
 }
 /** Townsfolk / far systems within this distance of the spawn are ready for frame 0; the rest arrive right after it. */
 export const FL_NEAR_M=60;
@@ -94,7 +96,7 @@ export function flNoteTitle(n:'a'|'s'|'r'){const o={'-':0,a:1,s:2,r:3};if(o[n]>o
 /** e.g. `fl:fast 1 p tr L N S P F` = fast path on, packs path, title warm ready at the tap, links / npcs / shore / prelink / fill levers on. */
 export function flSummary():string{
  try{const path=prebuiltPathPacks()?'p':prebuiltWanted()?'w':'d';
-  const lv=(['links','npcs','shore','prelink','fill'] as FlLever[]).map(n=>flOn(n)?n[0].toUpperCase():'').join('')+(flOn('prog')?'G':'');
+  const lv=(['links','npcs','shore','prelink','fill'] as FlLever[]).map(n=>flOn(n)?n[0].toUpperCase():'').join('')+(flOn('prog')?'G':'')+(flOn('pace')?'Q':'');
   return `fl:fast ${flFast()?1:0} ${path} t${titleNote} ${lv||'-'}`;}catch{return 'fl:fast ?';}
 }
 /** Tests only. */

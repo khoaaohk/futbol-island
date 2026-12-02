@@ -263,7 +263,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  assert.match(town,/setMinimumLoadElapsed\(true\),tanHandoff\(\)\?0:3000\)/,'tan: no 3 s minimum; cold start keeps it');
  // Preload pass (Oct 9 2026): the tan sheet cross-fades as soon as the first frame is drawn; arrival with it, HUD as it ends.
  assert.match(lcss,/:global\(html\[data-island-handoff=tan\]\) \.exiting\{animation:loadingDepart \.5s \.05s ease-in-out both\}/);
- assert.match(town,/returningFromArcade\?1050:tanHandoff\(\)\?600:2050\)/,'tan: ready (HUD) when the 0.5 s fade ends');
+ assert.match(town,/returningFromArcade\?1050:tanHandoff\(\)\?\(flOn\('pace'\)\?PACE_HUD_MS:600\):2050\)/,'tan: ready (HUD) when the 0.5 s fade ends');
  assert.match(town,/\?80:tanHandoff\(\)\?0:1500\)/,'tan: the arrival starts with the fade');
  assert.match(lcss,/\.exiting\{animation:loadingDepart \.5s 1\.55s ease-in-out both\}/,'cold-start exit timing unchanged');
  assert.equal(water.match(/HANDOFF_KEY='([^']+)'/)[1],'fi2-island-handoff','the same key IslandLoading reads');
