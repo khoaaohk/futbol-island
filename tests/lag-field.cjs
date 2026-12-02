@@ -138,7 +138,7 @@ await ok('a real beat: fs: ids ride the existing beacon on hide; exact JSON shap
  const withFs=sent.filter(b=>Object.keys(b.k||{}).some(k=>k.startsWith('fs:')));assert(withFs.length>=1,'a beat carries fs: ids');
  const fsOnly=Object.fromEntries(Object.entries(Object.assign({},...withFs.map(b=>b.k))).filter(([k])=>k.startsWith('fs:')));
  assertReportShape(fsOnly);
- assert.equal(fsOnly['fs:d_iphone_393x852:t'],12,'~60 s of play -> 12 units');assert.equal(fsOnly['fs:d_iphone_393x852:z1'],3,'three 320 ms freezes');
+ assert([12,13].includes(fsOnly['fs:d_iphone_393x852:t']),'~60.8 s of play -> 12 units (+0.8 s rounded at random on the hide)');assert.equal(fsOnly['fs:d_iphone_393x852:z1'],3,'three 320 ms freezes');
  assert(fsOnly['fs:p_spawn:t']>=5&&fsOnly['fs:p_stadium:t']>=5,'two places');assert(fsOnly['fs:r_safari18:t']>0&&fsOnly['fs:x_dpr3:t']>0&&fsOnly['fs:b_Ab3xYz9Q:t']>0&&fsOnly['fs:g_pb_comic:t']>0);
  assert(fsOnly['fs:q_2_5:t']>0,'sharpness share');
  const all=JSON.stringify(sent);for(const bad of [BAD_UA,'iPhone OS','Mozilla','dpl_','393,852','983','2130'])assert(!all.includes(bad),'not sent: '+bad);
