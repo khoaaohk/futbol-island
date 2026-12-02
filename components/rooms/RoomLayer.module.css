@@ -15,3 +15,6 @@
 @keyframes ringIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 @keyframes backOut{from{opacity:.85}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.ring,.back{animation:none}.back{opacity:0}}
+/* R4: a plugin room's pre-mounted UI (hidden while prepared; its own root is position:fixed). */
+.premount{display:contents}
+.premount[hidden]{display:none}

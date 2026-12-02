@@ -58,7 +58,12 @@ export type PenaltyScene={
  setAwake(on:boolean):void;
  dispose():void;
 };
-type Opts={coarse:boolean;reducedMotion:boolean;onLayout?:()=>void;pixel?:number};
+/** `renderer` (Rooms R4, the in-page museum): the ISLAND's renderer, so the cabinet opens no second WebGL context next to the island's
+ *  (iOS caps contexts and memory). Hosted, the low-res frame is drawn into a render target, the 16-bit pass into a second one, and
+ *  the few hundred pixels are read back into this canvas's 2D context (same buffer size, same nearest-neighbour upscale); each draw
+ *  sets the cabinet's render state (ACES, its exposure, the shadow pass) and puts the island's back; the renderer is never resized
+ *  or disposed here. Omitted = the cabinet's own renderer, as before. */
+type Opts={coarse:boolean;reducedMotion:boolean;onLayout?:()=>void;pixel?:number;renderer?:T.WebGLRenderer};
 
 const VR=.13;// the drawn ball's radius (a touch bigger than real, so it reads on a phone)
 const KZ_TODAY=.32;// the keeper stands just off his line
@@ -172,11 +177,13 @@ void main(){vec2 d=1./uRes;vec3 c=texture2D(uTex,vUv).rgb;float l=lum(c);
 
 // ── the stage ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function createPenaltyScene(canvas:HTMLCanvasElement,opts:Opts):PenaltyScene{
- const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
+ const hosted=!!opts.renderer;
+ const renderer=opts.renderer??new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
  // Pixel art: the drawing buffer is low-res (DPR well under 1); the browser upscales it nearest-neighbour. Never above 1.5 on touch.
- const scaleOf=(w:number,h:number)=>opts.pixel??pixelScale(w,h);let px=scaleOf(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(1/px,opts.coarse?1.5:2));
- renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const scaleOf=(w:number,h:number)=>opts.pixel??pixelScale(w,h);let px=scaleOf(innerWidth,innerHeight);if(!hosted)renderer.setPixelRatio(Math.min(1/px,opts.coarse?1.5:2));
+ if(!hosted){renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;}// hosted: the island's renderer already has sRGB + PCF soft shadows (Town); ACES / exposure / shadows are set per draw
+ const expo={toneMappingExposure:1};// hosted: the island lighting presets ease THIS exposure, not the island's
  const scene=new T.Scene();scene.background=new T.Color('#16244a');
  const camera=new T.PerspectiveCamera(30,1,.1,600);
  const disposables:{dispose():void}[]=[];const keep=<X extends {dispose():void}>(x:X)=>{disposables.push(x);return x;};
@@ -184,7 +191,7 @@ export function createPenaltyScene(canvas:HTMLCanvasElement,opts:Opts):PenaltySc
  // Light: the island's own presets (so the beans look exactly as they do on the island), one shadow-casting sun.
  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-9,16,21);sun.target.position.set(0,0,6);
  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-9,right:9,top:11,bottom:-11,near:1,far:60});sun.shadow.bias=-.0008;sun.shadow.normalBias=.02;
- scene.add(hemi,sun,sun.target);const lighting=createIslandLighting(scene,hemi,sun,renderer);
+ scene.add(hemi,sun,sun.target);const lighting=createIslandLighting(scene,hemi,sun,hosted?expo as unknown as T.WebGLRenderer:renderer);
 
  // Sky dome and fog.
  const skyU={uZ:{value:new T.Color()},uH:{value:new T.Color()},uM:{value:new T.Color()}};
@@ -469,7 +476,21 @@ export function createPenaltyScene(canvas:HTMLCanvasElement,opts:Opts):PenaltySc
   else if(run)settle=0;
   else if(!run){const walking=stepKeeperWalk(dt);if(walking||settle>0){idleKicker(dt);idleKeeper(dt);settle=Math.max(0,settle-dt);}if(!walking&&settle<=0)settle=0;placeBall();}
  }
- function draw(){applyCamera();drawOverlay();renderer.render(scene,camera);sizePost();renderer.copyFramebufferToTexture(fb);renderer.render(postScene,postCam);}
+ // Hosted (Rooms R4): own buffer size, two targets, a read-back into the 2D canvas.
+ const ctx2d=hosted?canvas.getContext('2d'):null,hostBuf=new T.Vector2(1,1);let rtScene:T.WebGLRenderTarget|null=null,rtPost:T.WebGLRenderTarget|null=null,pixels:Uint8Array|null=null,image:ImageData|null=null;
+ function sizeHosted(w:number,h:number){const r=Math.min(1/px,opts.coarse?1.5:2),bw=Math.max(1,Math.round(w*r)),bh=Math.max(1,Math.round(h*r));hostBuf.set(bw,bh);
+  if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;
+  if(!rtScene){// flagged XR (as the comic look's target): the frame is written finished (ACES + sRGB) into plain RGBA8, like the screen the page copies
+   rtScene=new T.WebGLRenderTarget(bw,bh,{depthBuffer:true,colorSpace:T.SRGBColorSpace});rtScene.texture.internalFormat='RGBA8';(rtScene as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;
+   rtPost=new T.WebGLRenderTarget(bw,bh,{depthBuffer:false});}
+  else if(rtScene.width!==bw||rtScene.height!==bh){rtScene.setSize(bw,bh);rtPost!.setSize(bw,bh);}
+  if(!pixels||pixels.length!==bw*bh*4){pixels=new Uint8Array(bw*bh*4);image=ctx2d?.createImageData(bw,bh)??null;}postU.uTex.value=rtScene.texture;postU.uRes.value.set(bw,bh);}
+ function drawHosted(){if(!rtScene||!rtPost||!pixels||!image||!ctx2d)return;const tone=renderer.toneMapping,exposure=renderer.toneMappingExposure,shadows=renderer.shadowMap.enabled,prev=renderer.getRenderTarget();
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=expo.toneMappingExposure;renderer.shadowMap.enabled=true;
+  try{renderer.setRenderTarget(rtScene);renderer.render(scene,camera);renderer.setRenderTarget(rtPost);renderer.render(postScene,postCam);renderer.readRenderTargetPixels(rtPost,0,0,hostBuf.x,hostBuf.y,pixels);}
+  finally{renderer.setRenderTarget(prev);renderer.toneMapping=tone;renderer.toneMappingExposure=exposure;renderer.shadowMap.enabled=shadows;}
+  const w=hostBuf.x,h=hostBuf.y,row=w*4,dst=image.data;for(let y=0;y<h;y++)dst.set(pixels.subarray((h-1-y)*row,(h-y)*row),y*row);ctx2d.putImageData(image,0,0);}// rows come bottom-up
+ function draw(){applyCamera();drawOverlay();if(hosted){drawHosted();return;}renderer.render(scene,camera);sizePost();renderer.copyFramebufferToTexture(fb);renderer.render(postScene,postCam);}
  const wake=()=>{if(!raf&&!disposed&&!document.hidden&&awake){raf=requestAnimationFrame(frame);}};
  /** One frame now-ish (aiming, layout): a single rAF, then sleep. */
  const request=wake;
@@ -478,7 +499,7 @@ export function createPenaltyScene(canvas:HTMLCanvasElement,opts:Opts):PenaltySc
  const onVis=()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;last=0;}else{wake();}};
  document.addEventListener('visibilitychange',onVis);
 
- function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;if(w===cw&&h===ch)return;cw=w;ch=h;px=scaleOf(w,h);renderer.setPixelRatio(Math.min(1/px,opts.coarse?1.5:2));renderer.setSize(w,h,false);sizePost();camera.aspect=w/h;request();opts.onLayout?.();}
+ function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;if(w===cw&&h===ch)return;cw=w;ch=h;px=scaleOf(w,h);if(hosted)sizeHosted(w,h);else{renderer.setPixelRatio(Math.min(1/px,opts.coarse?1.5:2));renderer.setSize(w,h,false);sizePost();}camera.aspect=w/h;request();opts.onLayout?.();}
  const ro=new ResizeObserver(resize);ro.observe(canvas);
  resize();applyEra('today');placeBall();settleNow();keeperPos.z=keeperPos.tz;
 
@@ -487,7 +508,7 @@ export function createPenaltyScene(canvas:HTMLCanvasElement,opts:Opts):PenaltySc
   get sleeping(){return raf===0;},
   get awake(){return awake;},
   get frames(){return frames;},
-  get pixel(){renderer.getDrawingBufferSize(bufSize);return {px,buffer:[bufSize.x,bufSize.y]};},
+  get pixel(){if(hosted)bufSize.copy(hostBuf);else renderer.getDrawingBufferSize(bufSize);return {px,buffer:[bufSize.x,bufSize.y]};},
   get debug(){return {run:run?{t:+run.t.toFixed(2),end:+run.end.toFixed(2),done:run.done}:null,camT,settle,kz:keeperPos.z,ktz:keeperPos.tz,shake};},
   goalCentre(){applyCamera();return api.project(0,GOAL_H/2,0);},
   stage(){return {left:insets.left,top:insets.top,width:cw-insets.left-insets.right,height:ch-insets.top-insets.bottom,cw,ch};},
@@ -521,7 +542,7 @@ export function createPenaltyScene(canvas:HTMLCanvasElement,opts:Opts):PenaltySc
   setAwake(on){if(on===awake)return;awake=on;if(!on){cancelAnimationFrame(raf);raf=0;last=0;}else wake();},
   dispose(){disposed=true;cancelAnimationFrame(raf);raf=0;ro.disconnect();document.removeEventListener('visibilitychange',onVis);
    if(process.env.NODE_ENV!=='production')delete (window as unknown as {__pk?:unknown}).__pk;
-   kicker.dispose();keeper.dispose();disposables.forEach(d=>d.dispose());fb.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();},
+   kicker.dispose();keeper.dispose();disposables.forEach(d=>d.dispose());fb.dispose();sun.shadow.map?.dispose();rtScene?.dispose();rtPost?.dispose();if(!hosted){renderer.dispose();renderer.forceContextLoss();}},
  };
  return api;
 }

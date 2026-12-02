@@ -16,8 +16,16 @@ const R=require('../lib/rooms/rooms.ts');
  assert.equal(S.roomInpageOn('konbini','?room_inpage=0'),false);
  assert.equal(S.roomInpageOn('konbini','?room_inpage=1'),true,'=1 turns the allow-listed rooms on');
  assert.equal(S.roomInpageOn('konbini','?room_inpage=konbini'),true);
- assert.equal(S.roomInpageOn('konbini','?room_inpage=museum'),false,'a room off the allow-list never turns on');
- assert.deepEqual([...S.ROOM_INPAGE_ALLOW],['konbini'],'this phase: the Konbini only');
+ assert.equal(S.roomInpageOn('konbini','?room_inpage=museum'),false,'naming another room leaves the Konbini on its page');
+ assert.equal(S.roomInpageOn('arcade','?room_inpage=arcade'),false,'a room off the allow-list never turns on');
+ assert.ok(S.ROOM_INPAGE_ALLOW.includes('konbini')&&S.ROOM_INPAGE_ALLOW.includes('museum'),'R4: the Konbini and the museum are allow-listed');
+ // R4: the museum
+ assert.equal(S.roomInpageOn('museum',''),false,'museum: no query = off (ships dark)');
+ assert.equal(S.roomInpageOn('museum','?room_inpage=0'),false);
+ assert.equal(S.roomInpageOn('museum','?room_inpage=1'),true,'=1 turns the museum on too');
+ assert.equal(S.roomInpageOn('museum','?room_inpage=museum'),true);
+ assert.equal(S.roomInpageOn('museum','?room_inpage=konbini'),false,'naming the Konbini leaves the museum on its page');
+ assert.equal(S.roomInpageOn('museum','?room_inpage=konbini,museum'),true);
  assert.equal(S.roomInpageOn('konbini'),false,'no window (Node) = off');
 
  // 2. Switch off = today's navigation (pins on Town.tsx).
@@ -27,13 +35,26 @@ const R=require('../lib/rooms/rooms.ts');
  assert.match(doorFx,/^useEffect\(\(\)=>\{if\(!konbiniDoor\)return;if\(konbiniInpage\)return;/,'switch on: the door effect hands over to the RoomLayer');
  assert.match(doorFx,/saveKonbiniDeparture\(konbiniDoor,rideRef\.current\);[^]*window\.location\.assign\(withComicQuery\(konbiniUrl\(konbiniDoor\)\)\)/,'switch off: departure saved, then the page navigation, as before');
  assert.match(town,/\{konbiniDoor&&!konbiniInpage&&<KonbiniDoorSlide mode="enter"\/>\}/,'switch off: the island door slide as before');
- assert.match(town,/\{konbiniInpage&&ready&&!failed&&<RoomLayer /,'the RoomLayer only exists with the switch on');
- assert.match(town,/if\(konbiniInpage\)\{roomBridge\.current=/,'the renderer bridge only with the switch on');
+ assert.match(town,/\{\(konbiniInpage\|\|museumInpage\)&&ready&&!failed&&<RoomLayer /,'the RoomLayer only exists with the switch on');
+ assert.match(town,/if\(konbiniInpage\|\|museumInpage\)\{roomBridge\.current=/,'the renderer bridge only with the switch on');
  assert.match(town,/roomNear\.current\?\.\(location\.x,location\.z\)/,'proximity is a no-op call while nothing listens (switch off: nearRef stays null)');
  assert.match(town,/onFallback=\{door=>\{saveKonbiniDeparture\(door,rideRef\.current\);[^}]*window\.location\.assign\(withComicQuery\(konbiniUrl\(door\)\)\)/,'fallback = the same page navigation');
  // the island's keys stay off while inside (konbiniDoor stays set until Back finishes)
  assert.match(town,/settingsRef\.current=[^;]*\|\|!!konbiniDoor\|\|/,'island hotkeys blocked while a Konbini door is open');
  assert.match(read('components/rooms/RoomLayer.tsx'),/onDone=\{?|onDone\(\)/,'Back ends with onDone (Town clears konbiniDoor)');
+
+ // 2b. R4: museum switch off = today's navigation (pins on Town.tsx).
+ assert.match(town,/const museumInpage=useRef\(roomInpageOn\('museum'\)\)\.current/,'museum: the switch is read once per page');
+ const museumFx=town.slice(town.indexOf('useEffect(()=>{if(!museumOpen)return;'),town.indexOf('[museumOpen]);'));
+ assert.match(museumFx,/^useEffect\(\(\)=>\{if\(!museumOpen\)return;if\(museumInpage\)return;/,'museum switch on: the door effect hands over to the RoomLayer');
+ assert.match(museumFx,/saveMuseumDeparture\(rideRef\.current\);[^]*window\.location\.assign\(withComicQuery\(MUSEUM_URL\)\)/,'museum switch off: departure saved, then the page navigation, as before');
+ assert.match(town,/<Museum open=\{museumOpen&&!museumInpage\} /,'museum switch off: the island door slide as before');
+ assert.match(town,/request=\{museumInpage&&museumOpen\?\{room:'museum'\}:null\}/,'the layer only gets museum taps with the switch on');
+ assert.match(town,/plugins=\{museumInpage\?\[museumPlugin\]:undefined\}/,'no museum proximity / preparation with the switch off');
+ assert.match(town,/door=\{konbiniInpage\?konbiniDoor:null\} konbini=\{konbiniInpage\}/,'room_inpage=museum alone leaves the Konbini on its page');
+ assert.match(town,/onRequestFallback=\{\(\)=>\{saveMuseumDeparture\(rideRef\.current\);[^}]*window\.location\.assign\(withComicQuery\(MUSEUM_URL\)\)/,'museum fallback = the same page navigation');
+ assert.match(town,/settingsRef\.current=[^;]*\|\|museumOpen\|\|/,'island hotkeys blocked while the museum is open (museumOpen stays set until Back)');
+ assert.match(read('components/rooms/RoomLayer.tsx'),/backTo\.current\(\)/,'Back reports to the room that was entered (museum: onRequestDone clears museumOpen)');
 
  // 3. Same scene code in both modes.
  const room=read('components/KonbiniRoom.tsx'),mod=read('lib/rooms/konbiniRoomModule.ts'),scene=read('lib/konbini/konbiniScene.ts');
@@ -44,6 +65,35 @@ const R=require('../lib/rooms/rooms.ts');
  assert.match(scene,/if\(!hosted\)\{renderer\.dispose\(\);renderer\.forceContextLoss\(\);\}/,'a hosted room never disposes the island renderer');
  assert.match(scene,/if\(hosted\)covered=true;\/\/[^\n]*\n\s*else\{listen\(true\);arrive\(\);\}/,'hosted: no listeners / loop until activate (the page: as before)');
  assert.match(room,/if\(hosted\)\{setLeaving\(true\);setTimeout\(\(\)=>hosted\.onLeave\(\)/,'hosted Back = the host swap, not /play');
+
+ // 3b. R4: the museum runs the SAME builder in both modes; the page path unchanged; the sub-viewers on the island renderer.
+ const mroom=read('components/MuseumRoom.tsx'),mmod=read('lib/rooms/museumRoomModule.ts'),mscene=read('lib/museum/museumScene.ts');
+ assert.match(mscene,/export function createMuseumScene\([^)]*\)\{\n const it=buildMuseumScene\(canvas,input,callbacks,opts\);for\(;;\)\{const r=it\.next\(\);if\(r\.done\)return r\.value;\}/,'the page runs the sliced builder straight through (synchronous, same order)');
+ assert.match(mscene,/export function\* buildMuseumScene\(/,'one builder: a generator');
+ const ys=(mscene.match(/^\s*yield;\/\/ slice$/gm)||[]).length;assert.ok(ys>=12,'the build is cut into slices ('+ys+' boundaries)');
+ assert.match(mroom,/const scene=createMuseumScene\(node,\{open\},callbacks\);/,'the page builds the hall with the same callbacks object');
+ assert.match(mroom,/if\(hosted\)\{const scene=hosted\.scene;scene\.setCallbacks\(callbacks\);/,'the in-page UI wires the same callbacks into the prepared hall');
+ assert.match(mmod,/buildMuseumScene\(renderer\.domElement,\{open\},\{\},\{renderer\}\)/,'the module builds the SAME hall on the island renderer');
+ assert.match(mmod,/await slice\.step\(true\)/,'one generator piece per idle slice');
+ assert.match(mscene,/const renderer=opts\.renderer\?\?new T\.WebGLRenderer\(/,'museum: no second renderer when hosted');
+ assert.match(mscene,/if\(!hosted\)\{renderer\.dispose\(\);renderer\.forceContextLoss\(\);\}/,'a hosted hall never disposes the island renderer');
+ assert.match(mscene,/if\(hosted\)covered=true;\/\/[^\n]*\n\s*else\{listen\(true\);arrive\(\);\}/,'hosted: no listeners / loop until activate (the page: as before)');
+ assert.match(mroom,/if\(hosted\)\{setLeaving\(true\);setTimeout\(\(\)=>hosted\.onLeave\(\)/,'hosted Back = the host swap, not /play');
+ assert.match(mroom,/useEffect\(\(\)=>\{if\(!active\)return;\/\*[^*]*\*\/room\.current\?\.setCovered\(covered\)/,'a pre-mounted (inactive) hall never wakes the scene');
+ assert.match(mroom,/useEffect\(\(\)=>\{if\(!hosted\|\|!active\)return;recordExploreActivity\('museum'\);virtualPageview\('\/museum'\);return\(\)=>virtualPageview\('\/play'\)/,'an in-page visit counts like a page trip, only once active');
+ assert.match(read('lib/museum/wcBalls/ballViewer.ts'),/const renderer=opts\.renderer\?\?new T\.WebGLRenderer\(/,'ball gallery: the island renderer when hosted');
+ assert.match(read('components/WorldCupBalls.tsx'),/renderer:hostRenderer\?\?undefined/,'the gallery takes the host renderer from the museum (context)');
+ const pk=read('components/museum/experiences/penalty-1891/scene.ts');
+ assert.match(pk,/const renderer=opts\.renderer\?\?new T\.WebGLRenderer\(/,'1891 cabinet: the island renderer when hosted');
+ assert.match(pk,/if\(!hosted\)\{renderer\.dispose\(\);renderer\.forceContextLoss\(\);\}/,'the cabinet never disposes the island renderer');
+ assert.match(read('components/museum/experiences/penalty-1891/Cabinet.tsx'),/createPenaltyScene\(node,\{renderer:hostRenderer\?\?undefined,/);
+ assert.equal((read('components/museum/experiences/boots/boot.ts').match(/WebGLRenderer/g)||[]).length,0,'no other museum exhibit opens a WebGL context');
+ // the outfit / time fix (both rooms): a stale prepared room is released at the tap and while near (then prepared again)
+ const layer=read('components/rooms/RoomLayer.tsx');
+ assert.equal((layer.match(/h\.phase==='prepared'&&h\.instance\?\.stale\?\.\(\)\)h\.release\('stale'\)/g)||[]).length,2,'stale check at both taps (Konbini, plugin rooms)');
+ assert.match(layer,/if\(held&&h\.phase==='prepared'&&h\.instance\?\.stale\?\.\(\)\)\{h\.release\('stale'\);return;\}/,'stale check while near the door');
+ assert.match(mod,/sig=roomLookSig\(\);/,'the Konbini signs its build');assert.match(mmod,/sig=roomLookSig\(openKey\(open\)\);/,'the museum signs its build (+ the open cases)');
+ assert.match(read('lib/rooms/roomStale.ts'),/loadCustomization\(p\.completed,p\.total\)\)\}\|\$\{comicRoomTime\(\)\}/,'signature = the look + the comic time of day');
 
  // 4. Host state machine with fake rooms.
  let clock=0;const lines=[];
@@ -84,6 +134,10 @@ const R=require('../lib/rooms/rooms.ts');
   blocked=true;yields=0;const h2=H.createRoomHost(e);const b=fakeDef('konbini:cay',{steps:4});await h2.prepare(b.def,true);assert.ok(yields<20,'urgent slices ignore the block');}
  {let yields=0;const h=H.createRoomHost(env({yieldTask:async()=>{yields++;}}));const a=fakeDef('k:m',{steps:6});clock=0;await h.prepare(a.def);
   assert.ok(yields>=3&&yields<=7,'one yield per >= 30 ms of work ('+yields+')');}
+ // R4: step(true) yields at once (a sliced builder's piece boundary)
+ {let yields=0;const h=H.createRoomHost(env({yieldTask:async()=>{yields++;}}));clock=0;
+  await h.prepare({key:'museum:main',ctx:{},load:async()=>({create:()=>({async prepare(sl){for(let i=0;i<5;i++){clock+=1;await sl.step(true);}},enter(){},leave(){},dispose(){}})})});
+  assert.ok(yields>=5,'forced steps always yield ('+yields+')');}
 
  // 5. Proximity (R3 groundwork): 35 m in, 80 m out, nearest door, one held.
  const doors={main:{x:70.45,front:-53},cay:{x:524,front:-178}};
@@ -93,5 +147,10 @@ const R=require('../lib/rooms/rooms.ts');
  assert.deepEqual(R.proximityPick(160,-53,'main',doors),{want:null,release:true},'90 m: release');
  assert.deepEqual(R.proximityPick(520,-170,'main',doors),{want:'cay',release:true},'at the Cay door: switch rooms');
  assert.equal(R.PREPARE_M,35);assert.equal(R.RELEASE_M,80);
- console.log('rooms-inpage: switch off pinned, host machine, slices, proximity, same scene builder: ok');
+ // R4: one map of every in-page door by host key (RoomLayer): the museum door is held alone, far from the Konbini's
+ const all={'konbini:main':doors.main,'konbini:cay':doors.cay,'museum:main':{x:168-30*.26,front:181+9/2+.2}};
+ assert.deepEqual(R.proximityPick(160,200,null,all),{want:'museum:main',release:false},'at the museum door: prepare the museum');
+ assert.deepEqual(R.proximityPick(70,-40,'museum:main',all),{want:'konbini:main',release:true},'at the Konbini: the museum is released (one room held)');
+ assert.equal(typeof R.museumRoomDef,'function');assert.equal(R.museumRoomDef({}).key,'museum:main');
+ console.log('rooms-inpage: switch off pinned (konbini + museum), host machine, slices, proximity, same scene builder (konbini + museum), sub-viewers hosted, stale fix: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
