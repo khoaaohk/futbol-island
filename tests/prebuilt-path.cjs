@@ -276,7 +276,8 @@ ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the 
   assert.equal(c({cpu:1,conn:ns,meter:{bytes:4*1048576,ms:100}}).packs,true,'fast measured: packs');assert.equal(c({cpu:1,conn:ns,meter:{bytes:1048576,ms:2000}}).packs,false,'slow measured: device');}
  // the title prefetch's throughput when the API says nothing (Safari / Firefox: no conn; Chrome at its 10 Mbps cap)
  for(const conn of [null,{effectiveType:'4g',downlink:10}]){const fast=c({cpu:2,conn,meter:{bytes:2*1048576,ms:400}});assert.equal(fast.packs,true);assert.equal(fast.sure,false);assert.match(fast.reason,/measured 41\.9/);
-  const slow=c({cpu:2,conn,meter:{bytes:1048576,ms:4000}});assert.equal(slow.packs,L.PB_ALL_BYTES_X*eta(2.097152)<=2*G);assert.match(slow.reason,/measured 2\.1/);
+  const slow=c({cpu:2,conn,meter:{bytes:1048576,ms:4000}});assert.equal(slow.packs,L.PB_ALL_BYTES_X*eta(2.097152)<=2*G*L.PB_ALL_METER_X);
+  assert.equal(c({cpu:1,conn,cached:0.18*A,meter:{bytes:22.9e6/8,ms:1000}}).packs,true,'routing run: desktop localhost measured 22.9 Mbps, eta 3.2 s = packs (3.4 s vs 7.5 s measured)');assert.match(slow.reason,/measured 2\.1/);
   assert.equal(c({cpu:2,conn,meter:{bytes:1000,ms:1}}).reason.startsWith('nodata'),true,'a tiny sample says nothing');}
  assert.deepEqual(c({conn:{saveData:true,downlink:10}}),{packs:false,reason:'savedata',sure:true});
  for(const t of ['2g','slow-2g'])assert.equal(c({conn:{effectiveType:t}}).packs,false);

@@ -591,6 +591,8 @@ export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** P6: the island bytes before frame 0 per byte of arrival packs (the baked pictures + snapshot files come with them): measured Dec 2,
  *  comic-c80f9c5be8, pb_tex + pb_snap + pb_area on: 10.8 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs. */
 export const PB_ALL_BYTES_X=1.9;
+/** P6: a throughput MEASURED by the title prefetch (real requests: overhead included) affords this much more than a pure estimate. */
+export const PB_ALL_METER_X=1.4;
 /** Chrome's Network Information answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps
  *  (Chrome adds noise), rtt 100, '4g'): it says nothing about the line, so the title prefetch measures instead. */
 export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1.2&&c.downlink<=1.9;
@@ -609,7 +611,8 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
   const ns=noSampleEstimate(c),dl=!ns&&c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
   const mt=i.meter,mtOk=!!(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0);
   if(dl){const e=etaX(dl);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`+tag,sure:true};}
-  if(mt&&mtOk){const mbps=mt.bytes*8/(mt.ms*1000),e=etaX(mbps);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
+  // the measured prefetch already includes the per-request overhead the k factor of PB_ALL_GAIN_MS prices (k ~1.4): no double count
+  if(mt&&mtOk){const mbps=mt.bytes*8/(mt.ms*1000),e=etaX(mbps);return {packs:e<=afford*PB_ALL_METER_X,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
   if(c?.effectiveType==='3g')return {packs:false,reason:'ect-3g',sure:true};
   return {packs:true,reason:(ns?'nosample':'nodata')+tag,sure:false};}
  // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow
