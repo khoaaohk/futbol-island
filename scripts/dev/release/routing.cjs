@@ -7,6 +7,11 @@ routing.cjs <baseUrl> [--only=iphone,ipad,desktop,pixel,iphone-pb0] [--table] [-
     iphone, ipad   WebKit  -> pre-built path: beacon "pb:choose packs", island chunks > 0, pack requests > 0
     desktop, pixel Chrome  -> 0 requests to /island/ (device build)
     iphone-pb0     WebKit iPhone with ?prebuilt=0 -> device build: 0 /island/ requests, no pb:choose packs
+  P6 (pb_all, dark; rows with --only=... or --p6):
+    desktop-all, pixel-all   Chrome ?pb_all=1 (fast line)  -> pre-built path
+    deskwk-all               WebKit desktop ?pb_all=1      -> pre-built path (no Network Information: the measured prefetch)
+    pixel-all-slow4g         Chrome Pixel 4x CPU Slow 4G ?pb_all=1 -> device build (pb:choose device...)
+    pixel-all-savedata       Chrome Pixel ?pb_all=1 with Save-Data -> device build, 0 /island/ requests
   Runtime ~1-3 min (about 20-40 s per row). Exit 1 if any row FAILs. --table prints the rows.`);
 const base = L.baseUrl(c.pos[0]);
 const ROWS = [
@@ -15,11 +20,16 @@ const ROWS = [
   { id: 'desktop', profile: 'desktop', q: '', want: 'device' },
   { id: 'pixel', profile: 'pixel', q: '', want: 'device' },
   { id: 'iphone-pb0', profile: 'iphone', q: 'prebuilt=0', want: 'device' },
+  { id: 'desktop-all', profile: 'desktop', q: 'pb_all=1', want: 'packs', p6: true },
+  { id: 'deskwk-all', profile: 'deskwk', q: 'pb_all=1', want: 'packs', p6: true },
+  { id: 'pixel-all', profile: 'pixel', q: 'pb_all=1', want: 'packs', p6: true },
+  { id: 'pixel-all-slow4g', profile: 'pixel', q: 'pb_all=1', cpu: 4, net: 'slow4g', want: 'chose-device', p6: true },
+  { id: 'pixel-all-savedata', profile: 'pixel', q: 'pb_all=1', saveData: true, want: 'device', p6: true },
 ];
 L.run('routing', async () => {
   const only = c.str('only', '') ? c.str('only').split(',') : null, rows = [];
-  for (const r of ROWS.filter(r => !only || only.includes(r.id))) {
-    const b = await L.launch(L.PROFILES[r.profile].eng);
+  for (const r of ROWS.filter(r => only ? only.includes(r.id) : (c.opt.p6 ? true : !r.p6))) {
+    const b = await L.launch(r.eng || L.PROFILES[r.profile].eng);
     try {
       const ctx = await L.newContext(b, r.profile, { welcome: true }), p = await ctx.newPage(), w = L.watch(p);
       await L.openTitle(p, base, r.q);
@@ -27,7 +37,7 @@ L.run('routing', async () => {
       await p.waitForTimeout(3000);
       const choice = await L.pbChoice(p), chunks = await L.chunkCount(p), pbst = await L.pbState(p);
       const isPb = /^pb:choose packs/.test(choice || '');
-      const ok = pl.ok && (r.want === 'packs' ? isPb && chunks > 0 && w.packReqs > 0 : !isPb && w.island.length === 0);
+      const ok = pl.ok && (r.want === 'packs' ? isPb && chunks > 0 && w.packReqs > 0 : r.want === 'chose-device' ? /^pb:choose device/.test(choice || '') && chunks === 0 : !isPb && w.island.length === 0);
       rows.push({ id: r.id, want: r.want, ok, ready: pl.ok, playToReady: pl.playToReady, choice, pb: pbst, chunks, packReqs: w.packReqs, islandReqs: w.island.length, errs: w.errs.length });
       await ctx.close();
     } finally { await b.close(); }
