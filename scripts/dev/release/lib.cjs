@@ -63,6 +63,7 @@ const PROFILES = {
   ipad: { eng: 'webkit', device: 'iPad Pro 11' },
   pixel: { eng: 'chrome', device: 'Pixel 7' },
   desktop: { eng: 'chrome', viewport: { width: 1440, height: 900 } },
+  deskwk: { eng: 'webkit', viewport: { width: 1440, height: 900 } }, // desktop Safari-like (title-smooth verify: ?prebuilt=1 timings)
 };
 async function launch(eng) {
   const P = pw();
