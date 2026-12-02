@@ -85,7 +85,7 @@ function dateOf(files){
  * even when its family's files changed for a sibling; a new or changed fingerprint takes the family date (the rule above).
  * A page with no entry of its own (hubs, tools, quizzes built in their route) keeps the family date. Never later than it.
  */
-const ENTRIES=path.join(root,'lib/site/lastmodEntries.json'),crypto=require('node:crypto');
+const PINS=path.join(root,'lib/site/lastmodPins.json'),ENTRIES=path.join(root,'lib/site/lastmodEntries.json'),crypto=require('node:crypto');
 const ES_MODS=fs.readdirSync(path.join(root,'lib/i18n/es')).filter(f=>/\.ts$/.test(f)).map(f=>'lib/i18n/es/'+f);
 const modMemo=new Map();
 function mod(rel){if(modMemo.has(rel))return modMemo.get(rel);let m=null;const abs=path.join(root,rel);
@@ -108,9 +108,12 @@ function build(){
  // date is prepared here so the page's VideoGame dateModified is real and nothing changes when it is listed.
  const unlisted=load(path.join(root,'lib/site/games.ts')).ALL_GAME_PAGES.map(g=>({path:g.path})).filter(g=>!sitePaths().some(x=>x.path===g.path));
  const prev=fs.existsSync(ENTRIES)?JSON.parse(fs.readFileSync(ENTRIES,'utf8')):{},entries={};
+ // lib/site/lastmodPins.json (Dec 1 2026): pages whose rendered content is identical to what is live keep the live date even though a
+ // family file they share was touched for a sibling page. Remove a pin when its page really changes. Never later than the family date.
+ const pins=fs.existsSync(PINS)?JSON.parse(fs.readFileSync(PINS,'utf8')):{};
  for(const {path:p} of [...sitePaths(),...unlisted]){const deps=(DEPS.find(([re])=>re.test(p))||[,[]])[1],fam=dateOf([...routeFiles(p),...deps].sort());
-  const h=fingerprint(p,deps);if(!h){out[p]=fam;continue;}
-  const d=prev[p]&&prev[p][0]===h&&prev[p][1]<=fam?prev[p][1]:fam;out[p]=d;entries[p]=[h,d];}
+  const h=fingerprint(p,deps),pin=pins[p]&&pins[p]<=fam?pins[p]:null;if(!h){out[p]=pin||fam;continue;}
+  const d=pin||(prev[p]&&prev[p][0]===h&&prev[p][1]<=fam?prev[p][1]:fam);out[p]=d;entries[p]=[h,d];}
  build.entries=entries;
  return out;
 }
