@@ -370,7 +370,7 @@ export const TERM_PAGES:readonly TermPage[]=([
    {q:'Does a yellow card give the other team a free kick?',a:'If the card was for a foul or a handball, yes. The other team gets the free kick for that offense, or a penalty kick if it happened in the penalty area.'},
    {q:'Can a goalkeeper or a coach get a yellow card?',a:'Yes. Goalkeepers follow the same card rules as every other player. Substitutes and team officials, such as coaches, can be shown cards too. A goalkeeper handling the ball inside their own penalty area is not a handball, so that is never a card.'},
    {q:'Do kids get yellow cards in youth soccer?',a:'It depends on the league. Some leagues for young children ask referees to explain and warn instead of showing cards. Other leagues use cards the way the Laws of the Game describe. Check your league’s rules for your child’s age group.'}],
-  links:[{path:'/learn/soccer-rules/yellow-and-red-cards',name:'Yellow and red card rules: the full list',line:'The deep dive: all 14 card offenses, a yellow vs red table and a referee game'}],
+  links:[{path:'/learn/soccer-rules/yellow-and-red-cards',name:'Yellow card rules: all 14 card offenses',line:'The rules page: every offense that earns a card, how cautions add up and how it differs by league'},{path:'/learn/soccer-terms/red-card',name:'What a red card means',line:'The other card: a sending-off, and what happens next'}],
   lessonIds:['def_7_goalside','learn9_cover','trn_11_recover'],related:['red-card','free-kick-wall','tackle','marking']},
 
  {slug:'red-card',kinds:{title:'Straight red card or two yellows?',rows:[['Straight red card','Shown at once, with no yellow first, for a sending-off offense such as serious foul play, violent conduct or a handball that stops a goal.'],['Two yellow cards','Two cautions in the same game. The referee shows the second yellow card, then the red card.'],['After either one','The player leaves the field and the bench area, the team plays one short, and the league decides how many games the player misses.']]},
@@ -399,7 +399,7 @@ export const TERM_PAGES:readonly TermPage[]=([
    {q:'Can a team replace a player who gets a red card?',a:'No. Under the Laws of the Game, a player sent off during the game cannot be replaced. If the goalkeeper is sent off, a teammate or a substitute goes in goal, and the team still plays one player short.'},
    {q:'Does a red card mean you miss the next game?',a:'Usually, but the Laws of the Game do not decide this. Each league, tournament or association sets its own rules. Missing at least the next game is common, and a serious offense can mean a longer ban.'},
    {q:'Can a coach get a red card?',a:'Yes. Coaches and other team officials can be shown yellow and red cards, for example for leaving the bench area to protest. If the referee cannot tell who did it, the senior coach there gets the card.'}],
-  links:[{path:'/learn/soccer-rules/yellow-and-red-cards',name:'Yellow and red card rules: the full list',line:'The deep dive: all 14 card offenses, a yellow vs red table and a referee game'}],
+  links:[{path:'/learn/soccer-rules/yellow-and-red-cards',name:'Red card rules: all 14 card offenses',line:'The rules page: every offense that earns a card, how cautions add up and how it differs by league'},{path:'/learn/soccer-terms/yellow-card',name:'What a yellow card means',line:'The other card: a warning, and what happens next'}],
   lessonIds:['trn_11_recover','def_11_pressurecover','trn_9_recover'],related:['yellow-card','tackle','goal-side','counterattack']},
  /* ---- Batch 1 of new term pages (Nov 20 2026, owner approved): everyday words parents, new coaches and kids look up. Plain
   *      meanings in our own words; rule facts as on our rule pages (lib/site/rules.ts, IFAB Laws 11, 12, 13, 15, 16, 17). ---- */
@@ -552,7 +552,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   name:'Far Post',also:'back post, second post',short:'The goalpost farther from the ball. A far-post run arrives there as a cross or pass comes across the goal.',
   title:'Far Post and Near Post in Soccer: What They Mean',h1:'What is the far post in soccer?',
   desc:'The far post in soccer is the goalpost farther from the ball, and the near post is the closer one. Why attackers run to the far post, with a diagram.',
-  answer:'The far post in soccer (football) is the goalpost that is farther from the ball. The near post is the one closer to the ball. Attackers run to the far post because a cross or a shot that goes past everyone often ends up there.',
+  answer:'The far post in soccer (football) is the goalpost on the far side of the goal from the ball, also called the back post or the second post, where a cross that goes past everyone often ends up. The near post is the opposite post, the one closer to the ball.',
   scene:{title:'A far-post run',who:'7@88,82 9@60,88 11@26,76 !3@78,86 !5@49,88 !2@38,82 !G@54,96',ball:[87,83],passes:['87,83>43,92'],runs:['26,76>41,91','60,80>60,88'],
    caption:'Number 7 crosses from the right. Number 9 runs to the near post and takes a defender along. Number 11 arrives late at the far post, behind the defenders, and meets the ball in front of an open goal.'},
   howTitle:'How do you make a far-post run?',how:['Start away from the goal, so you can run on to the ball.','Stay on the second-last defender’s shoulder, where they cannot see you and the ball together.',
@@ -562,7 +562,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   faq:[{q:'What is the back post in soccer?',a:'It is another name for the far post: the goalpost farther from the ball.'},
    {q:'What does near post mean in soccer?',a:'The near post is the goalpost closer to the ball. A goalkeeper usually guards it first, because a shot gets there fastest.'},
    {q:'Does the far post change during a game?',a:'Yes. It depends on where the ball is. When the ball is on the right side of the field, the left goalpost is the far post, and the other way around.'},{q:'Which post is the far post on a corner kick?',a:'The post farther from the corner where the kick is taken. On a corner from the left, the far post is the one on the right as the attackers look at the goal.'},{q:'Why do coaches say “shoot across the goal to the far post”?',a:'A low shot to the far post is hard for the goalkeeper to hold, and if it is saved or goes wide the ball can be pushed into the middle, where a teammate arriving at the far post can tap it in.'}],
-  links:[{path:'/learn/soccer-rules/corner-kick',name:'Corner kick rules in soccer',line:'Corner kicks are often aimed at the near post or the far post'}],
+  links:[{path:'/learn/soccer-terms/near-post',name:'What the near post is, and how to attack it',line:'The other post: the first-post run and why goalkeepers cover it first'},{path:'/learn/soccer-rules/corner-kick',name:'Corner kick rules in soccer',line:'Corner kicks are often aimed at the near post or the far post'}],
   lessonIds:['learnf_farpost','gapf_farpostdefense','learn11_cutback'],related:['cross','cutback','volley','marking','goal-area','tap-in']},
 
  {slug:'offside-trap',sides:{title:'How do attackers beat an offside trap?',items:['Start the run from an onside position and move as the ball is passed.','Run across the line of defenders first, then turn forward.','A player from deeper, such as a midfielder, runs from behind the ball.','Dribble through the line. A player cannot be offside from their own dribble.']},
@@ -961,7 +961,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   name:'Near Post',also:'front post, first post',short:'The goalpost closest to the ball. A cross or a shot can go to the near post.',
   title:'Near Post in Soccer: Meaning, and Near Post vs Far Post',h1:'What is the near post in soccer?',
   desc:'The near post in soccer is the goalpost closest to the ball. What a near-post run, cross and shot are, and how it differs from the far post.',
-  answer:'The near post in soccer (football) is the goalpost closest to the ball. When the ball is on the right side of the field, the right post is the near post. A near-post run is a run to the space in front of that post.',
+  answer:'The near post in soccer (football) is the goalpost closest to the ball, also called the front post or the first post, so when the ball is on the right side the right post is the near post. A near-post run goes to the space in front of it, and the far post is its opposite.',
   scene:{title:'A cross to the near post',who:'7@88,90 9@60,84 10@42,84 !3@78,87 !4@52,89 !5@42,92 !G@47.5,98.5',ball:[87,91],runs:['60,84>56,95'],passes:['87,91>57,95.2','56,95.6>53.8,100'],
    caption:'Number 7 crosses low from the right. Striker number 9 runs to the near post, the post closest to the ball. Number 9 gets in front of the center back marked 4 and turns the ball into the goal.'},
   howTitle:'How do you attack the near post?',how:['Start away from the post, so you have room to run.','Run across the front of your defender as the crosser looks up.',
@@ -972,6 +972,7 @@ export const TERM_PAGES:readonly TermPage[]=([
    {q:'Why do goalkeepers guard the near post?',a:'A shot to the near post has less distance to travel, so the goalkeeper has less time. Coaches teach goalkeepers to cover that side first.'},
    {q:'What is a near-post corner?',a:'A corner kick aimed at the space in front of the nearest post. A runner there can head or turn the ball toward the goal, or on toward the far post.'},
    {q:'Is the near post called the front post?',a:'Yes. Front post and first post are other names for the near post. The far post is also called the back post.'},{q:'How do you score at the near post?',a:'Run across the front of the defender toward the near post as the cross is played, and meet the ball first, before the defender or the goalkeeper can. A low cross is easiest to redirect.'}],
+  links:[{path:'/learn/soccer-terms/far-post',name:'What the far post is, and the late far-post run',line:'The other post: where a cross that goes past everyone ends up'}],
   lessonIds:['learn11_cutback','learnf_farpost','expf_cornercutback'],related:['far-post','cross','cutback','header','tap-in','goal-area','own-goal']},
 
  {slug:'low-block',sides:{title:'How do you attack a low block?',items:['Move the ball quickly from side to side, so the lines have to keep sliding.','Use the whole width of the field to pull the lines apart.','Play quick passes in small spaces: a give-and-go or a third-man run.','Shoot from outside the penalty area when the middle is full.','Keep players behind the ball, ready for a counterattack.']},

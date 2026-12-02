@@ -96,9 +96,10 @@ export default function RulePage({params}:{params:{slug:string}}){
    <p className={styles.caption}>{RULE_LEAGUE_LINE} {RULE_SOURCE_LINE}</p>
   </Section>
   {/* Nov 15 2026 (seo-links): "futsal rules vs soccer rules" lands here, so the comparison is a section, not a second page. */}
-  {futsal&&<Section id={FUTSAL_VS_SOCCER.id} title={FUTSAL_VS_SOCCER.title}>
-   <DataTable label={FUTSAL_VS_SOCCER.title} head={FUTSAL_VS_SOCCER.head} rows={FUTSAL_VS_SOCCER.rows}/>
-   <p className={styles.caption}>{FUTSAL_VS_SOCCER.note} <a href="/learn/soccer-rules/futsal-vs-soccer">Every difference, with a court drawn to scale</a>.</p>
+  {/* Dec 1 2026 (seo-content-2): this page is the futsal RULES; the full side-by-side table lives on /futsal-vs-soccer. Here only the four rules that change how a restart works, and a link. */}
+  {futsal&&<Section id={FUTSAL_VS_SOCCER.id} title="The four rules that change every restart">
+   <DataTable label="Four futsal rules that differ from soccer" head={FUTSAL_VS_SOCCER.head} rows={[5,7,8,9].map(i=>FUTSAL_VS_SOCCER.rows[i])}/>
+   <p className={styles.caption}>Deciding between the two games, or want the ball, court, clock and every other difference side by side? See <a href="/learn/soccer-rules/futsal-vs-soccer">futsal vs soccer: the full comparison and which one to choose</a>.</p>
   </Section>}
   {/* visual pass Nov 17 2026: one FAQ per page; the cards page's side questions join this list (not the FAQPage JSON-LD) */}
   <QA id="faq" title={`Questions about ${r.name.toLowerCase().replace('futsal rules','futsal rules')}`} faq={r.faq} more={cards?CARD_RULES.side.items:undefined}>
