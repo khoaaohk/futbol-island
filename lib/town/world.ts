@@ -64,7 +64,7 @@ import {createSchemePicker,awningColour,type BuildingScheme} from './buildingSty
 import {createShapePicker} from './buildingShapes';
 import {buildSoftHouse,roofDeckColour,roofSlab} from './softHouses';
 import * as T from 'three';import {memOn} from '../memSwitches';import {paceDue} from '../fastload';/* fastload-2: `if(paceDue())yield;` after the build's top-level statements = a task boundary every PACE_MS while the warm builds behind the title (off otherwise) */
-import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';import {bakedTexture,bakedSign,beginTexBuild,texOn,startIslandTextures,texWaiting} from './islandTextures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {memOn as geoMemOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
@@ -177,6 +177,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // a pre-built load in flight behind it (a warm build disposed / taken while its stream ran kept phase 'ready' on a device-built page)
   if(prebuiltOn()&&oneGo&&(prebuiltState()==='loading'||prebuiltState()==='ready'))prebuiltFail('taken-early');if(paceDue())yield;
   if(prebuiltOn()&&!oneGo){startPrebuiltManifest();while(prebuiltManifestWaiting()){if(oneGo){prebuiltFail('taken-early');break;}yield;}}
+  // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked pictures (started with the title prefetch; started here when not). A
+  // sliced build waits up to TEX_WAIT_MS for them; then each family takes its atlas if it is here, or draws as before.
+  beginTexBuild();if(texOn()){void startIslandTextures();if(!oneGo){const tw=performance.now();while(texWaiting(tw))yield;}}
   const image=prebuiltOn()&&!oneGo&&prebuiltManifestReady();let imgTotal=0;ctx.image=image;
     const imgFree=(step:string,late=false)=>{if(!image)return;const verdict=new Map<T.BufferGeometry,boolean>();
     const kit=new Set<T.BufferGeometry>(cylShared?cylShared.values():[]),drape=new Set<T.Object3D>(),imgSize=new T.Vector3();void late;// elev-drape reads (and re-cuts) these: freed after it (seatProps: anchored groups; drapePieces: flat or thin pieces)
@@ -236,9 +239,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     let g:T.CylinderGeometry|undefined;if(cylShared){const k=r+':'+h;g=cylShared.get(k);if(!g)cylShared.set(k,g=new T.CylinderGeometry(r,r,h,10));}return put(g??new T.CylinderGeometry(r,r,h,10),c,x,y,z,p);};if(paceDue())yield;
   const line=(a:T.Vector3,b:T.Vector3,r:number,c:string,p=town)=>{if(propTag?.kind==='fence'&&p===town&&Math.abs(a.y-b.y)<.05)railAudit.rails.push([a.x,a.z,b.x,b.z,a.y]);const m=cylinder(r,a.distanceTo(b),c,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,p);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());return m;};
   const sign=(text:string,w:number,h:number,x:number,y:number,z:number,bg='#244d49',ink='#fff0cf',rotation=0)=>{
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;
+    // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the plate's rect of the baked sign atlas, no canvas; null = drawn as before
+    const texture=bakedSign(text,w,h)??(function drawSignPlate(){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;
     ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.min(canvas.height*.54,canvas.width/(text.length*.64))}px monospace`;ctx.fillText(text,canvas.width/2,canvas.height/2);
-    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;textures.push(texture);
+    return new T.CanvasTexture(canvas);})();texture.colorSpace=T.SRGBColorSpace;textures.push(texture);
     // Keep the emissive-map shader present in every mode; mode changes only
     // adjust uniforms and reuse the existing sign texture (no extra image).
     const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);
@@ -282,11 +286,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // Darker, fatter tube behind: the unlit glass/mounting that gives the letters depth.
     const backing=new T.Mesh(tube(.078,false),mat('#3a2340'));backing.name='arcade-neon-backing';
     // Halo: the same strokes blurred once into a canvas, added on top of the dark board.
-    const canvas=document.createElement('canvas'),scale=80,cw=9.3,ch=3.2;canvas.width=Math.round(cw*scale);canvas.height=Math.round(ch*scale);
+    const scale=80,cw=9.3,ch=3.2;const glowTexture=bakedTexture('tex:arcade-neon:halo')??(function drawArcadeHalo(){/* tex-load: baked halo, else drawn */const canvas=document.createElement('canvas');canvas.width=Math.round(cw*scale);canvas.height=Math.round(ch*scale);
     const ctx=canvas.getContext('2d')!;ctx.lineCap=ctx.lineJoin='round';
     const trace=(width:number,alpha:number,blur:number)=>{for(const {pts,color} of strokes){ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=blur;ctx.globalAlpha=alpha;ctx.lineWidth=width;ctx.beginPath();pts.forEach(([x,y],i)=>{const px=(x+cw/2)*scale,py=(ch/2-y)*scale;if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});ctx.stroke();}};
     trace(40,.28,48);trace(18,.5,26);trace(8,.7,10);
-    const glowTexture=new T.CanvasTexture(canvas);glowTexture.colorSpace=T.SRGBColorSpace;textures.push(glowTexture);
+    return new T.CanvasTexture(canvas);})();glowTexture.colorSpace=T.SRGBColorSpace;textures.push(glowTexture);
     const glow=new T.MeshBasicMaterial({map:glowTexture,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,opacity:.8});materials.push(glow);
     const halo=new T.Mesh(new T.PlaneGeometry(cw,ch),glow);halo.castShadow=false;halo.receiveShadow=false;halo.renderOrder=1;halo.name='arcade-neon-halo';
     return {tubes,backing,halo,glow,glass,ranges};
@@ -1802,7 +1806,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   let train:ReturnType<typeof buildTrainWorld>|null=null;
   // A/B switch for heat measurements (localStorage 'fi-no-train' = '1': the island without the line; never set by the game).
   const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();if(paceDue())yield;
-  imgFree('train-rail');wBeacon('w:train-rail');if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(canvas)=>{const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);
+  imgFree('train-rail');wBeacon('w:train-rail');if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(draw,texId)=>{/* tex-load: the baked board / station art, else drawn */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);
     const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}});}catch(error){console.error('Island Line failed to build',error);}
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   imgFree('easel-etc');wBeacon('w:easel-etc');if(paceDue())yield;

@@ -9,7 +9,7 @@
 // footprint, collider, door spot and walkable roof height never change, so the minimap, rooftop travel and the roof ramps are as
 // before. On Bakery Row the roof ramp run (rideRamps.ts planRoofRamps: BAKERY -> RUA DO SOL -> FISH MARKET -> the cannon) crosses
 // the FRONT half of each roof: every mass and solid roof piece stays behind z = -0.4 (`lane`), tests/comic-facades.cjs.
-import * as T from 'three';
+import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {HI_SHAPES,facadeParts} from '../graphics/comicHighlight';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -315,8 +315,10 @@ export function finishComicFacades(t:FacadeTools):FacadePlaced[]{
  const quads=pending.map(q=>{const r=facadeRegion(q.r),g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
   for(let k=0;k<uv.count;k++)uv.setXY(k,(r[0]+uv.getX(k)*r[2])/FACADE_ATLAS.w,1-(r[1]+(1-uv.getY(k))*r[3])/FACADE_ATLAS.h);
   return g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(q.x,q.y,q.z),new T.Quaternion().setFromEuler(new T.Euler(0,q.yaw,0)),new T.Vector3(1,1,1)));});
- const canvas=quads.length&&typeof document!=='undefined'?document.createElement('canvas'):null,ctx=canvas?(canvas.width=FACADE_ATLAS.w,canvas.height=FACADE_ATLAS.h,canvas.getContext('2d')):null;
- if(ctx&&canvas){drawFacadeSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
+ // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before
+ const texture=quads.length&&typeof document!=='undefined'?bakedTexture('tex:comic-facades:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas'),ctx=(canvas.width=FACADE_ATLAS.w,canvas.height=FACADE_ATLAS.h,canvas.getContext('2d'));
+  if(!ctx)return null;drawFacadeSigns(ctx);return new T.CanvasTexture(canvas);})():null;
+ if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});material.name='comic-facade-signs';t.materials.push(material);t.nightSigns.push(material);
   const geo=mergeGeometries(quads)!;const mesh=new T.Mesh(geo,material);mesh.name='comic-facade-signs-town';mesh.userData.skipRoofObstacle=true;mesh.castShadow=false;mesh.receiveShadow=true;t.town.add(mesh);}
  quads.forEach(q=>q.dispose());return placed;}

@@ -17,7 +17,7 @@
  * (seedAt(x,z)); colliders come from each prop's `solid` list; flat ground pieces, bunting and wall pieces are walk-through.
  * Elevation: `put` lifts each kit to the ground at its own spot; the signs, glow spots and hung lines take the same lift here.
  */
-import * as T from 'three';
+import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {seedAt,glowSpot,planter,streetBin,bollardBell,fingerpost,type Kit,type PotKind} from './comicProps';
@@ -248,7 +248,7 @@ const SIGN_OF=new WeakMap<object,{material:T.Material}>();
 export function dressMatchdayComic(t:BeachTools,late=false){let sign:{material:T.Material}|null=late?SIGN_OF.get(t.town)??null:null;
  let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('matchday');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
  if(density===0)return [];
- if(!late&&typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=M.MATCH_ATLAS.w;canvas.height=M.MATCH_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawMatchdaySigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
+ if(!late&&typeof document!=='undefined'){/* tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before */const texture=bakedTexture('tex:comic-matchday:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas');canvas.width=M.MATCH_ATLAS.w;canvas.height=M.MATCH_ATLAS.h;const ctx=canvas.getContext('2d');if(!ctx)return null;drawMatchdaySigns(ctx);return new T.CanvasTexture(canvas);})();
+  if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-matchday-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};SIGN_OF.set(t.town,sign);}}
  return COMIC_MATCHDAY.filter(d=>!!d.late===late).map(d=>dressMatchday(t,d,sign,density??d.density));}

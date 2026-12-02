@@ -32,9 +32,9 @@ let pass=0;const ok=(c,m)=>{assert.ok(c,m);pass++;};
    const sx=Math.min(w-1,Math.max(0,xx)),sy=Math.min(h-1,Math.max(0,yy));for(let c=0;c<4;c++)if(A.rgba[(ay*A.w+ax)*4+c]!==t.rgba[(sy*w+sx)*4+c])gbad++;}
   ok(gbad===0,'gutter = edge copy '+t.id);exact++;}
  // 2. the material table
- const inv=JSON.parse(fs.readFileSync(INV,'utf8')).textures;const byAt=new Map();for(const t of tex){const k=(t.at[0]||'').split(' ')[0];if(!byAt.has(k))byAt.set(k,[]);byAt.get(k).push(t);}
+ const inv=JSON.parse(fs.readFileSync(INV,'utf8')).textures;const byAt=new Map();const fileOf=k=>String(k).split(' ')[0].replace(/:\d+$/,'');/* tex-load: matched by FILE + build order (the inventory's line numbers move with any edit above a site) */for(const t of tex){const k=fileOf(t.at[0]||'');if(!byAt.has(k))byAt.set(k,[]);byAt.get(k).push(t);}
  const ord=new Map();let tableStatic=0,tableLive=0;
- for(const d of inv){const n=ord.get(d.createdAt)||0;ord.set(d.createdAt,n+1);const mine=(byAt.get(d.createdAt)||[])[n];ok(!!mine,'inventory texture found in the capture: '+d.id+' '+d.createdAt+' #'+n);
+ for(const d of [...inv].sort((x,y)=>(x.order??0)-(y.order??0))){const fk=fileOf(d.createdAt),n=ord.get(fk)||0;ord.set(fk,n+1);const mine=(byAt.get(fk)||[])[n];ok(!!mine,'inventory texture found in the capture: '+d.id+' '+d.createdAt+' #'+n);
   ok(d.px===mine.w+'x'+mine.h,`size agrees ${d.id} ${d.createdAt}#${n}: inventory ${d.px} vs ${mine.w}x${mine.h}`);
   const live=mine.outcome==='live';const inAtlas=!!man.pictures[mine.id];
   if(live){ok(!inAtlas,'LIVE has no atlas entry: '+mine.id);tableLive++;}

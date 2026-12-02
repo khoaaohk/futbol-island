@@ -37,7 +37,7 @@ export function planUploadSlices<I extends UploadItem>(items:readonly I[],budget
 type Drawable=T.Mesh&{isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean};
 type Entry=UploadItem&{mesh:Drawable;textures:T.Texture[]};
 const attrBytes=(g:T.BufferGeometry)=>{let b=g.index?.array.byteLength??0;for(const k in g.attributes){const a=g.attributes[k] as T.BufferAttribute;b+=a.array?.byteLength??0;}return b;};
-const texBytes=(t:T.Texture)=>{const im=t.image as {width?:number;height?:number;depth?:number}|undefined;const w=im?.width??0,h=im?.height??0;return w*h*(im?.depth??1)*4*(t.generateMipmaps?1.34:1);};
+const texBytes=(t:T.Texture)=>{/* tex-load: a compressed texture's levels are its real upload size */if((t as T.CompressedTexture).isCompressedTexture){let b=0;for(const m of (t.mipmaps??[]) as {data?:ArrayBufferView}[])b+=m?.data?.byteLength??0;return b;}const im=t.image as {width?:number;height?:number;depth?:number}|undefined;const w=im?.width??0,h=im?.height??0;return w*h*(im?.depth??1)*4*(t.generateMipmaps?1.34:1);};
 function texturesOf(m:T.Material|T.Material[],seen:Set<T.Texture>):T.Texture[]{
  const out:T.Texture[]=[];const take=(v:unknown)=>{const t=v as T.Texture;if(t&&t.isTexture&&!seen.has(t)&&!(t as T.VideoTexture&{isVideoTexture?:boolean}).isVideoTexture&&!t.isRenderTargetTexture&&!(t as T.DepthTexture).isDepthTexture&&t.image){seen.add(t);out.push(t);}};
  for(const mat of Array.isArray(m)?m:[m]){if(!mat)continue;for(const k of Object.keys(mat))take((mat as unknown as Record<string,unknown>)[k]);
@@ -69,14 +69,16 @@ export function inSpawnView(frustum:T.Frustum|null,from:{x:number;z:number},cent
 }
 function collect(scene:T.Scene,from:{x:number;z:number},scope:UploadScope):Entry[]{
  const frustum=scope.view?spawnFrustum(scope.view):null;
- const out:Entry[]=[],seenTex=new Set<T.Texture>(),seenGeo=new Set<T.BufferGeometry>(),c=new T.Vector3();let id=0;
+ const out:Entry[]=[],seenTex=new Set<T.Texture>(),seenGeo=new Set<T.BufferGeometry>(),seenSrc=new Set<unknown>(),c=new T.Vector3();let id=0;
+ /* tex-load: clones of one baked atlas share its source and its single GPU upload: its bytes are counted once */
+ const srcBytes=(t:T.Texture)=>{if(!(t as T.CompressedTexture).isCompressedTexture)return texBytes(t);if(seenSrc.has(t.source))return 0;seenSrc.add(t.source);return texBytes(t);};
  const add=(o:T.Object3D)=>{const m=o as Drawable;if(!m.isMesh||m.isSkinnedMesh||m.isInstancedMesh||m.isBatchedMesh)return;const g=m.geometry;
   if(!g?.isBufferGeometry||!g.attributes.position||Object.keys(g.morphAttributes).length)return;
   if(!g.boundingSphere)g.computeBoundingSphere();c.copy(g.boundingSphere?.center??c.set(0,0,0)).applyMatrix4(m.matrixWorld);
   if(scope.view&&!inSpawnView(frustum,from,c,(g.boundingSphere?.radius??0)*m.matrixWorld.getMaxScaleOnAxis()))return;
   const fresh=!seenGeo.has(g)&&!doneGeo.has(g);seenGeo.add(g);const textures=scope.textures?texturesOf(m.material,seenTex).filter(t=>!doneTex.has(t)):[];
   if(!fresh&&!textures.length)return;
-  const bytes=(fresh?attrBytes(g):0)+textures.reduce((s,t)=>s+texBytes(t),0);
+  const bytes=(fresh?attrBytes(g):0)+textures.reduce((s,t)=>s+srcBytes(t),0);
   out.push({id:id++,dist:Math.hypot(c.x-from.x,c.z-from.z),bytes,mesh:m,textures});};
  scene.updateMatrixWorld();
  if(scope.only){for(const o of scope.only)o.traverse(add);return out;}

@@ -26,6 +26,11 @@ const cacheAssets = [
   // packs-stable (Dec 1 2026): content-addressed packs + data files shared by every bake (scripts/bake-island-stable.cjs)
   { source: '/island/p/:file([0-9a-f]{16}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
   { source: '/island/p/:file((?:gameplay|chunks-meta)-[0-9a-f]{12}\\.json\\.gz)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  // tex-load (Dec 1 2026, lib/town/islandTextures.ts, `&pb_tex=1`): the picture atlases (KTX2 UASTC) + their runtime manifest, named by
+  // the sha256 of their bytes (scripts/tex-bake/publish.cjs, committed), and three r169's Basis transcoder under a versioned path.
+  { source: '/island/p/:file([0-9a-f]{16}\\.ktx2)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'image/ktx2' }] },
+  { source: '/island/p/:file([0-9a-f]{16}\\.json)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+  { source: '/basis/:ver(r[0-9]+)/:file(basis_transcoder\\.(?:js|wasm))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // First-visit diet (Dec 1 2026): the vending ball atlas is named by sha256(bytes)[:12] (scripts/pack-vending-atlas.py), never rewritten.
   { source: '/vending/products/:file(balls-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // Fetched on every first visit and revalidated on every return (max-age=0): plain names, so the same day + SWR as the asset folders
@@ -51,7 +56,7 @@ const MEDIA_HOST = 'https://futbol-media.khoa0aohk.workers.dev';// lib/site/lear
 const YT = 'https://www.youtube.com https://www.youtube-nocookie.com';
 const csp = (dev, frameAncestors = "'self'") => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://www.youtube.com https://s.ytimg.com https://vercel.live`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ''} https://www.youtube.com https://s.ytimg.com https://vercel.live`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://i.ytimg.com https://vercel.live",
   "font-src 'self' data:",

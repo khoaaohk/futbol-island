@@ -9,12 +9,12 @@
 // signsRow: row of SIGNS-INVENTORY-DEC1.md section 1.
 const RULES=[
  {at:/^lib\/graphics\/waterSurface\.ts:\d+ /,family:'water-surface',outcome:'data',area:'misc',why:'1x1 placeholder data texture of the live water'},
- {at:/^lib\/graphics\/waterRipples\.ts:\d+ createWaterRipples/,family:'ripple',inst:()=>'sea',outcome:'bake',area:'misc',standalone:true,signsRow:23,why:'static tile, only its offset animates (RepeatWrapping: own file)'},
- {at:/^lib\/town\/world\.ts:\d+ sign$/,family:'sign',inst:'text',outcome:'bake',area:'signs',signsRow:7,why:'static text plate'},
- {at:/^lib\/town\/parkingGarage\.ts:140 /,family:'parking',inst:()=>'floor',outcome:'bake',area:'town',signsRow:15},
- {at:/^lib\/town\/parkingGarage\.ts:144 /,family:'parking',inst:()=>'signs',outcome:'bake',area:'town',signsRow:16},
+ {at:/^lib\/graphics\/waterRipples\.ts:\d+ (createWaterRipples|paintRipples)/,family:'ripple',inst:()=>'sea',outcome:'bake',area:'misc',standalone:true,signsRow:23,why:'static tile, only its offset animates (RepeatWrapping: own file)'},
+ {at:/^lib\/town\/world\.ts:\d+ (sign|drawSignPlate)$/,family:'sign',inst:'text',outcome:'bake',area:'signs',signsRow:7,why:'static text plate'},
+ {at:/^lib\/town\/parkingGarage\.ts:\d+ parkingFloorTexture/,family:'parking',inst:()=>'floor',outcome:'bake',area:'town',signsRow:15},
+ {at:/^lib\/town\/parkingGarage\.ts:\d+ parkingSignTexture/,family:'parking',inst:()=>'signs',outcome:'bake',area:'town',signsRow:16},
  {at:/^lib\/town\/kitShopExterior\.ts:\d+ /,family:'kitshop',inst:()=>'lettering',outcome:'bake',area:'town',signsRow:13},
- {at:/^lib\/town\/world\.ts:\d+ buildArcadeNeon/,family:'arcade-neon',inst:()=>'halo',outcome:'bake',area:'town',signsRow:8,why:'static; only material opacity changes'},
+ {at:/^lib\/town\/world\.ts:\d+ (buildArcadeNeon|drawArcadeHalo)/,family:'arcade-neon',inst:()=>'halo',outcome:'bake',area:'town',signsRow:8,why:'static; only material opacity changes'},
  {at:/^lib\/town\/museumExterior\.ts:\d+ /,family:'museum',inst:()=>'lettering',outcome:'bake',area:'town',signsRow:14},
  {at:/^lib\/town\/seasideCafeWorld\.ts:\d+ /,family:'cafe',inst:()=>'signs',outcome:'split',area:'coast',signsRow:28,liveRect:[512,0,512,384],why:'chalkboard rect R.board is redrawn by drawFixtures (Town.tsx) near the café; the rest is static'},
  {at:/^lib\/town\/comicBeachDress\.ts:\d+ /,family:'comic-beach',inst:()=>'atlas',outcome:'bake',area:'beach',signsRow:3},

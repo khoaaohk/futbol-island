@@ -18,7 +18,7 @@
  * tier swaps in, and are collapsed (not drawn) for hidden / far trains. Night: the texture is its own emissive map, lit by the
  * shared night factor at NIGHT_GLOW (no light). No allocation per frame.
  */
-import * as T from 'three';
+import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {HALF_W,DOORS,DOOR_HALF,WIN_Y0,BODY_Y0} from './trainCarModel';
 import {TRAIN_COUNT,TRAIN_CARS} from './trainSchedule';
 import {LIVERIES} from './trainLiveries';
@@ -91,7 +91,11 @@ export function createTrainWraps(){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage));geo.setAttribute('normal',new T.BufferAttribute(nor,3).setUsage(T.DynamicDrawUsage));
  geo.setAttribute('uv',new T.BufferAttribute(uv,2));geo.setAttribute('color',new T.BufferAttribute(col,4).setUsage(T.DynamicDrawUsage));geo.setIndex(idx);
  let tex:T.Texture,artAsked=false,artDone=false,disposed=false;let redraw=()=>{};
- if(typeof document!=='undefined'){const cv=document.createElement('canvas');cv.width=ATLAS_W;cv.height=ATLAS_H;const g=cv.getContext('2d');if(g)drawWrapAtlas(g);
+ // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas is the FINAL picture (drawn after the club art), so no canvas
+ // and no redraw-on-first-view; null = drawn (and redrawn once the club art arrives) as before
+ const baked=bakedTexture('tex:train-wraps:atlas');
+ if(baked){baked.colorSpace=T.SRGBColorSpace;baked.anisotropy=4;tex=baked;artAsked=artDone=true;}
+ else if(typeof document!=='undefined'){const cv=document.createElement('canvas');cv.width=ATLAS_W;cv.height=ATLAS_H;const g=cv.getContext('2d');if(g)drawWrapAtlas(g);
   // the club's masks: asked for the first time a wrap is on screen, then the atlas is redrawn once (same canvas, same texture size)
   redraw=()=>{if(artAsked)return;artAsked=true;void clubArtReady().then(()=>{if(disposed||!g)return;drawWrapAtlas(g);tex.needsUpdate=true;artDone=true;});};
   const ct=new T.CanvasTexture(cv);ct.colorSpace=T.SRGBColorSpace;ct.anisotropy=4;ct.generateMipmaps=true;ct.minFilter=T.LinearMipmapLinearFilter;tex=ct;}

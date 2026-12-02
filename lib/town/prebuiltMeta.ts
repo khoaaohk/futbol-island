@@ -2,6 +2,7 @@ import * as T from 'three';
 import {bindFarFade} from '../graphics/farFade';
 import {DRESS_SHADOW_NEAR} from '../graphics/comicHeatTrim';
 import {lampNear2} from './lampPost';
+import {TEX_SIG_AS} from './texSigAs';
 /**
  * Prebuilt island, per-chunk metadata + stable material keys (Nov 30 2026, lane "bake-data"; PREBUILT-ISLAND-PLAN.md §1a, §3, §4).
  *
@@ -31,7 +32,8 @@ function textureSig(t:T.Texture):unknown{const f=t as T.Texture&{isCanvasTexture
  const kind=f.isCanvasTexture?'canvas':f.isDataTexture?'data':f.isVideoTexture?'video':f.isCompressedTexture?'compressed':f.isCubeTexture?'cube':'tex';
  return {tex:kind,name:t.name,mapping:t.mapping,wrap:[t.wrapS,t.wrapT],mag:t.magFilter,min:t.minFilter,
   fmt:t.format,type:t.type,cs:t.colorSpace,flipY:t.flipY,mips:t.generateMipmaps,pma:t.premultiplyAlpha,
-  rep:[num(t.repeat.x),num(t.repeat.y)],off:[num(t.offset.x),num(t.offset.y)],ctr:[num(t.center.x),num(t.center.y)],rot:num(t.rotation),ud:plain(t.userData,2)};}
+  rep:[num(t.repeat.x),num(t.repeat.y)],off:[num(t.offset.x),num(t.offset.y)],ctr:[num(t.center.x),num(t.center.y)],rot:num(t.rotation),ud:plain(t.userData,2),
+  ...TEX_SIG_AS.get(t)/* tex-load: a baked picture keys as the canvas texture it replaces (lib/town/texSigAs.ts) */};}
 /** A JSON-able picture of a value: numbers rounded to 1e-6, colours as hex, vectors as arrays, textures by size + settings, no functions. */
 function plain(v:unknown,depth:number):unknown{
  if(v===null||v===undefined)return null;const ty=typeof v;

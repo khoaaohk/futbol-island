@@ -8,7 +8,7 @@
 // ball hit or the player walking into a pole sways the whole flag about its foot (pole and cloth together), and react() makes that
 // flag's cloth flutter harder for ~1.6 s. Shadows: none of its own (the cloth's wave would need a matching depth material).
 import {groundLift} from './elevation';
-import * as T from 'three';
+import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {PropSpec} from '../graphics/propReactions';
@@ -135,9 +135,10 @@ export const waveOffset=(u:number,t:number,flag:number,kick:number)=>u<0?0:u*(FL
 
 export function createPlazaFlags(poles:readonly {x:number;z:number}[],order:readonly Nation[]=plazaFlagOrder(poles.length)){
  const n=poles.length,{geometry,perFlag}=plazaFlagGeometry(poles,order);
- const canvas=typeof document!=='undefined'?document.createElement('canvas'):null;
+ // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked flag atlas, no canvas; null = drawn as before
+ const texture=bakedTexture('tex:plaza-flags:atlas')??(function drawPlazaFlagAtlas(){const canvas=typeof document!=='undefined'?document.createElement('canvas'):null;
  if(canvas){canvas.width=FLAG_CANVAS.w;canvas.height=FLAG_CANVAS.h;const c=canvas.getContext('2d');if(c)drawFlagCanvas(c);}
- const texture=new T.CanvasTexture(canvas as HTMLCanvasElement);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;releaseAfterUpload(texture);
+ return new T.CanvasTexture(canvas as HTMLCanvasElement);})();texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;releaseAfterUpload(texture);
  const kick=new Float32Array(n),uTime={value:0},uKick={value:kick};
  // The kick (FLAG_KICK): per flag its age (−1 = none), direction, and the shader's whip level, tilt + direction, and foot.
  const kAge=new Float32Array(n).fill(-1),kDir=new Float32Array(n*2),whip=new Float32Array(n),shake=new Float32Array(n*3),foot=new Float32Array(n*3);

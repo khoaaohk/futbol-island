@@ -58,7 +58,12 @@ function blockUpdates(target:object,label:string){
 export function releaseSource(texture:T.Texture):boolean{
  if(released.has(texture))return false;
  const t=texture as T.Texture&{isRenderTargetTexture?:boolean;isVideoTexture?:boolean;isCompressedTexture?:boolean};
- if(t.isRenderTargetTexture||t.isVideoTexture||t.isCompressedTexture)return false;
+ if(t.isRenderTargetTexture||t.isVideoTexture)return false;
+ // tex-load (Dec 1 2026): a baked picture (lib/town/islandTextures.ts) is a CompressedTexture with no canvas: its transcoded mip
+ // levels are the CPU copy. They are emptied in place (the clones of one atlas share these level objects and its GPU texture, so the
+ // first upload frees them for all); the image keeps its size and stays `complete` (the other clones bind the shared GL texture).
+ if(t.isCompressedTexture){let bytes=0;for(const m of (t.mipmaps??[]) as {data?:ArrayBufferView}[]){if(m&&m.data){bytes+=m.data.byteLength;m.data=new Uint8Array(0);}}
+  if(!bytes)return false;released.add(t);textureReleaseStats.released++;textureReleaseStats.bytes+=bytes;return true;}
  const src=t.source,img=src.data as unknown;let stub:object|null=null,bytes=0;
  if(isCanvas(img)){const w=img.width,h=img.height;bytes=w*h*4;
   stub=thumbnail(img)??{};try{img.width=1;img.height=1;}catch{/* a transferred canvas */}
