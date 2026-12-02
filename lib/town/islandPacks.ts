@@ -279,7 +279,7 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
 // returned whole, exactly as before (all packs before frame 0). On: loadManifest returns the PHASE-1 view (arrival packs + global),
 // so the title prefetch, choosePackPath, the water fill and the stream all price / fetch only the arrival set; `full` keeps the rest.
 const areaQ=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
-export const areaOn=()=>areaQ('pb_area')!=='0';
+export const areaOn=()=>{const l=(globalThis as unknown as {location?:{search?:unknown}}).location;if(!l||typeof l.search!=='string')return false;/* no page (server / Node sandboxes without a location): off */return areaQ('pb_area')!=='0';};
 let areaStartAt:{x:number;z:number}|null=null;
 /** Where the player will appear (tests / a caller that knows better); null = the default rule (areaStartPoint). */
 export function setAreaStart(p:{x:number;z:number}|null){areaStartAt=p;}

@@ -80,7 +80,7 @@ console.log('load-progress: ok');
 {globalThis.location={search:'?prebuilt=1'};const F=tsLoad('lib/fastload.ts',{'./prebuiltPath':{prebuiltWanted:()=>true,prebuiltPathPacks:()=>true}});
  assert.equal(F.paceDue(),false,'no pacing by default');F.paceSlice(true);assert.equal(F.paceDue(),false,'not yet due');
  const t0=performance.now();while(performance.now()-t0<F.PACE_MS+2){}assert.equal(F.paceDue(),true,'due after PACE_MS');F.paceSlice(false);assert.equal(F.paceDue(),false,'off again');
- F.flNoteTitle('s');F.flNoteTitle('a');assert.match(F.flSummary(),/^fl:fast [01] p ts LNSPF$/,'summary: '+F.flSummary());F.flNoteTitle('r');assert.match(F.flSummary(),/ tr /);
+ F.flNoteTitle('s');F.flNoteTitle('a');assert.match(F.flSummary(),/^fl:fast [01] p ts LNSPFGQ$/,'summary (rc-on Dec 2 2026: fl_prog G + fl_pace Q on by default): '+F.flSummary());F.flNoteTitle('r');assert.match(F.flSummary(),/ tr /);
  const w=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok((w.match(/if\(paceDue\(\)\)yield;/g)||[]).length>=200,'the build is cut at its statement boundaries');
  const pre=fs.readFileSync(path.join(base,'components/root/islandPreload.ts'),'utf8');
  assert.match(pre,/paceSlice\(w\.mode==='idle',w\.mode==='idle'\?idlePaceMs\(\):PACE_MS\);/,'only idle (title) slices are paced (the desktop fast path too)');assert.ok(!/data-moving/.test(pre.replace(/\/\/[^\n]*/g,'')),'no parallax wait');
