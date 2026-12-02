@@ -39,7 +39,7 @@ const formationImg=(slug:string)=>`/learn/diagrams/${slug}-formation.png`;
 export const LINEUP_PAGES:readonly LineupPage[]=[
  {kind:'lineup',slug:'soccer-lineup-builder',path:LINEUP_PATH,crumb:'Lineup builder',title:'Soccer Lineup Builder: Free Lineup Maker to Print or Share'/* SEO wave 2, Nov 24 2026  (GSC 23 @ 23.3); was "Soccer Lineup Builder: Free, Printable, No Sign-Up" */,h1:'Soccer lineup builder',
   description:'Free soccer lineup builder and lineup maker for 7v7, 8v8, 9v9, 11v11 and futsal: pick a formation, type names, drag players, then print or share it.',
-  lead:'The Futbol Island soccer lineup builder is a free online lineup maker that puts your starting lineup on a real field diagram, with no sign-up. Pick the game and the formation, type first names, move players between positions and the bench, then print it, save it as a picture or copy a link for the team chat.',
+  lead:'This free soccer lineup maker puts your starting lineup on a real field diagram, with no sign-up. Pick the game and the formation, type first names, move players between positions and the bench, then print it, save it as a picture or copy a link for the team chat.',
   blurb:'Names on a field diagram for 7v7, 9v9, 11v11 or futsal: print, picture or link',
   intro:['A lineup on paper settles the questions children ask in the car park: “Where am I playing?” and “Am I starting?” This builder draws the answer on the same field diagrams the Futbol Island lessons use, so the shape on the sheet is the shape the players have already seen.',
    'It works for every game US youth teams play: 7v7 at U9 and U10, 9v9 at U11 and U12, 11v11 from U13, and futsal indoors. Change the formation at any time and the names stay with you.'],

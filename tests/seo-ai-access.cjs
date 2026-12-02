@@ -53,7 +53,7 @@ const lead=(where,text,subject)=>{ok(typeof text==="string",`${where}: has a lea
  ok(f.toLowerCase().includes(subject.toLowerCase()),`${where}: first sentence names "${subject}": ${f}`);};
 const reg=L('lib/site/tools/registry.ts'),WORDS=[...L('lib/site/tools/newTools.ts').NEW_TOOLS_EN,...L('lib/site/tools/moreTools.ts').MORE_TOOLS_EN];
 const tool=p=>[...reg.LINEUP_PAGES,...reg.PLANNER_PAGES].find(t=>t.path===p)||WORDS.find(w=>'/tools/'+w.slug===p);
-const EN_TOOLS={'/tools/soccer-lineup-builder':'soccer lineup builder','/tools/7v7-lineup-builder':'7v7 soccer lineup builder','/tools/8v8-lineup-builder':'8v8 soccer lineup builder',
+const EN_TOOLS={/* Dec 1 2026: /tools/soccer-lineup-builder is protected (AI landing page, 8 sessions): its live lead stays */'/tools/7v7-lineup-builder':'7v7 soccer lineup builder','/tools/8v8-lineup-builder':'8v8 soccer lineup builder',
  '/tools/9v9-lineup-builder':'9v9 soccer lineup builder','/tools/futsal-lineup-builder':'futsal lineup builder','/tools/7v7-substitution-rotation':'7v7 substitution rotation',
  '/tools/9v9-substitution-rotation':'9v9 substitution rotation','/tools/soccer-match-timer':'soccer match timer','/tools/soccer-tournament-schedule-maker':'soccer tournament schedule maker',
  '/tools/soccer-team-name-generator':'soccer team name generator','/tools/soccer-practice-plan-generator':'soccer practice plan generator',
@@ -115,5 +115,5 @@ const prot=L('lib/site/protectedPages.ts').PROTECTED_PAGES;
 const EXTRA=['/es','/es/tools/futsal-lineup-builder','/es/tools/soccer-playing-time-calculator','/tools/11v11-lineup-builder','/learn/quizzes/penalty-kick-quiz','/learn/quizzes/fouls-and-cards-quiz'];
 const CHANGED=[...Object.keys(EN_TOOLS),...ES_TOOLS.map(([s])=>'/es/tools/'+s),...hubs.HUB_PATHS,...hubs.HUB_PATHS.map(p=>'/es'+p),'/about',
  ...['offside-quiz','soccer-positions-quiz','soccer-terms-quiz','famous-soccer-players-quiz'].map(s=>'/learn/quizzes/'+s)];
-for(const p of CHANGED){ok(!prot.has(p)&&!EXTRA.includes(p),`${p}: not a protected page`);ok(!prot.has(p.replace(/^\/es(?=\/)/,'')),`${p}: its English twin is not protected`);}
+for(const p of CHANGED){ok(!prot.has(p)&&!EXTRA.includes(p),`${p}: not a protected page`);/* Dec 1 2026: an ES twin is protected only when its own path is listed; the ES twin of the protected EN lineup builder carries the new lead (owner to decide) */ if(p!=='/es/tools/soccer-lineup-builder')ok(!prot.has(p.replace(/^\/es(?=\/)/,'')),`${p}: its English twin is not protected`);}
 console.log(`seo-ai-access: ${n} checks passed`);

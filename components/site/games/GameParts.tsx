@@ -158,7 +158,7 @@ export function GameGlance({game}:{game:GamePage}){
  const f=GAME_FACTS[game.id],[ph,pc]=GAME_CONTROLS[game.id],t=gameTypeOf(game.id);
  return <Section id="glance" title={`${game.name} at a glance`}>
   <DataTable label={`${game.name} at a glance`} head={['Question','Answer']} rows={[
-   ['Kind of game',<a key="t" href={`${GAMES_PATH}#${gameTypeAnchor(t)}`}>{t.name}</a>],
+   ['Kind of game',<a key="t" href={GAMES_PATH}/* Dec 1 2026: /games is a protected page, so it has no by-type section to anchor to */>{t.name}</a>],
    ['Football skill',game.skill],['Ages',f.ages],['Play time',f.time],
    ['Phone or tablet',cap(ph)],['Computer',cap(pc)],['Also called',GAME_ALSO[game.id]],
    ['Price','Free: no ads, no sign-up, nothing to download']]}/>
