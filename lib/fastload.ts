@@ -17,7 +17,7 @@ export type FlLever='title'|'links'|'npcs'|'shore'|'order'|'seg'|'prelink'|'fill
 function param(name:string):string|null{try{return typeof location==='undefined'?null:new URLSearchParams(location.search).get('fl_'+name);}catch{return null;}}
 /** The lever is on: pre-built wanted (title) or on the packs path (the rest), and not `&fl_<name>=0`. */
 export function flOn(name:FlLever):boolean{
- try{if(name==='seg')return param('seg')==='1';if(name==='fast')return flFast();if(name==='fill')return param('fill')!=='0';/* both paths */if(name==='prog')return param('prog')!=='0';/* prog-bg: both paths (lib/graphics/progWarm.ts) */if(param(name)==='0')return false;return name==='title'?prebuiltWanted():prebuiltPathPacks();}catch{return false;}
+ try{if(name==='seg')return param('seg')==='1';if(name==='fast')return flFast();if(name==='fill')return param('fill')!=='0';/* both paths */if(name==='prog')return param('prog')==='1';/* ships DARK on `next` (coordinator, Dec 1): on with &fl_prog=1 until the owner's live test *//* prog-bg: both paths (lib/graphics/progWarm.ts) */if(param(name)==='0')return false;return name==='title'?prebuiltWanted():prebuiltPathPacks();}catch{return false;}
 }
 /** Townsfolk / far systems within this distance of the spawn are ready for frame 0; the rest arrive right after it. */
 export const FL_NEAR_M=60;
