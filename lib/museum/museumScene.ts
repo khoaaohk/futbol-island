@@ -82,6 +82,7 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  // the shipped gallery is then built exactly as before (every `comic` branch below is skipped).
  const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicDress=comic?dressMuseum(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
  const P=CL?{...P0,ground:CL.sky,floor:CP.tile,joint:CP.slab,plinth:CP.plinth,reveal:CP.plinthFoot,hair:'#d9c9a8'}:P0;if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
+ yield;// slice (after the comic dressing: dressMuseum)
  const scene=new T.Scene();scene.background=new T.Color(P.ground);
  // Hosted: the render state a standalone room page has (its own renderer: no shadow map, exposure 1 / the comic light's, tone mapping
  // none / the comic curve that installComicLook just set) is applied while the room is active and the island's is put back after.
@@ -96,6 +97,7 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight(MUSEUM_LIGHT.sky,MUSEUM_LIGHT.ground,MUSEUM_LIGHT.hemi));const sun=new T.DirectionalLight(CL?.sun??MUSEUM_LIGHT.sun,CL?.direct??MUSEUM_LIGHT.sunIntensity);sun.position.set(...MUSEUM_LIGHT.sunPos);scene.add(sun);
 
  // ---- Shared materials + atlas ---------------------------------------------------------------------------------------------
+ yield;// slice
  const atlasCanvas=paintMuseumAtlas(document.createElement('canvas'),input.open);const atlas=new T.CanvasTexture(atlasCanvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
  const printMat=new T.MeshBasicMaterial({map:atlas,alphaTest:.4,side:T.DoubleSide});if(comic)printMat.toneMapped=false;// the exhibits' own labels and the timeline stay paper white and as readable as shipped (the look's curve greys an unlit white)
  yield;// slice
@@ -245,6 +247,7 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  const wallMat=staticMat.clone();addCutaway(wallMat,cut);addCutaway(printMat,cut);
  const staticMesh=new T.Mesh(mergeGeometries(boxes,false)!,wallMat);staticMesh.name='museum-static';scene.add(staticMesh);
  // (Every open case is a sculpture, with no vitrine: an empty glass list gets an empty mesh.)
+ yield;// slice
  const glassMesh=new T.Mesh(glass.length?mergeGeometries(glass,false)!:new T.BufferGeometry(),glassMat);glassMesh.renderOrder=2;scene.add(glassMesh);
  const printMesh=new T.Mesh(mergeGeometries(glows.length?[...prints,...glows.map(g=>{const ix=new T.BufferGeometry();for(const k of Object.keys(g.attributes))ix.setAttribute(k,g.attributes[k]);ix.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));return ix;})]:prints,false)!,printMat);printMesh.name='museum-prints';scene.add(printMesh);
  yield;// slice
@@ -261,6 +264,7 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   const pg=printGlowGeometry(d.prints,d.glow,GALLERY_PRINT_W,GALLERY_PRINT_H,GALLERY_PRINT.white);
   if(pg){galleryPrint=new T.CanvasTexture(paintGalleryPrint(document.createElement('canvas'),museumPrintSpec()));galleryPrint.colorSpace=T.SRGBColorSpace;galleryPrint.anisotropy=2;
    const pm=new T.MeshBasicMaterial({map:galleryPrint,vertexColors:true,alphaTest:.45,side:T.DoubleSide});addCutaway(pm,cut);addMesh(dressCut(pg),pm,'museum-dress-print');}
+  yield;// slice
   if(d.pool)addMesh(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'museum-dress-pools',1);
   dressStats={triangles:d.triangles,kits:d.kits};}
  for(const g of [...boxes,...glass,...prints,...shades,...glows])g.dispose();
@@ -268,6 +272,7 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
 
  yield;// slice
  // ---- Characters -------------------------------------------------------------------------------------------------------------
+ yield;// slice
  const shadowGeo=new T.CircleGeometry(1,24),shadowMat=new T.MeshBasicMaterial({color:'#2a2722',transparent:true,opacity:.16,depthWrite:false});
  const disc=(s:number)=>{const d=new T.Mesh(shadowGeo,shadowMat);d.rotation.x=-Math.PI/2;d.scale.set(s,s*.7,1);scene.add(d);return d;};
  const progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);
@@ -281,6 +286,7 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
 
  yield;// slice
  // ---- State ------------------------------------------------------------------------------------------------------------------
+ yield;// slice
  const obstacles=museumObstacles(),pois=museumPois(),camYaw=-.36;if(comicDress)obstacles.push(...comicDress.obstacles);
  const blocked=(px:number,pz:number,r=.3)=>museumBlocked(px,pz,obstacles,r);
  let x:number=ROOM.doorX,z=D+.2,vx=0,vz=0,yaw=Math.PI,time=0,frame=0,last=0,slot=0,disposed=false,covered=false,leaving=false,settle=1,draws=0,frames=0,greet=reduced?0:1.8,stride=0,steps=0;

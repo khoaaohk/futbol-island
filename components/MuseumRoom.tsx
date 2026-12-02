@@ -217,7 +217,7 @@ function MuseumHall({counts,open,earned,hosted}:{counts:Counts;open:Record<strin
  }
 
  const label=zoom?`${zoom.label} · ${zoom.index+1}/${zoom.count}`:'';
- return <HostRendererContext.Provider value={hosted?.renderer??null}><main ref={rootRef} onClickCapture={e=>{if(museumClickTarget(e.target))museumSfx.click();}} aria-label="History Museum" className={styles.root} data-museum-room data-hosted={hosted?'':undefined} data-ready={ready} data-zoomed={!!zoom}>
+ return <HostRendererContext.Provider value={hosted?.renderer??null}><main ref={rootRef} onClickCapture={e=>{if(museumClickTarget(e.target))museumSfx.click();}} aria-label="History Museum" className={styles.root} data-museum-room data-hosted={hosted?'':undefined} data-balls={hosted&&balls!==false?'':undefined} data-ready={ready} data-zoomed={!!zoom}>
   <header className={styles.header}>{party&&!zoom&&<span className={styles.partySlot}><RoomPartyChip party={party} hidden={covered} align="right"/></span>}<RoomPlayerCard party={party} blocked={covered||!!zoom}/>{zoom?<NavigationButton back label="Back" data-museum-back onNavigate={()=>room.current?.zoomOut()}/>:<NavigationButton className={styles.doneRight} label="Done" data-museum-done key={exitTry} onNavigate={leave}/>}
    {zoom&&<span className={styles.section} data-museum-section={zoom.id} aria-live="polite">{label}</span>}
   </header>

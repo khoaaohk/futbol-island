@@ -16,14 +16,14 @@ import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
  */
 export type MuseumRoomCtx={renderer:T.WebGLRenderer};
 export interface MuseumRoomInstance extends RoomInstance{readonly scene:MuseumScene|null;readonly open:Readonly<Record<string,boolean>>;readonly earned:readonly CertificateId[];
- /** Sum of the build's synchronous pieces (ms), the longest single piece (ms) and how many pieces. */readonly buildMs:number;readonly maxSliceMs:number;readonly slices:number}
+ /** Sum of the build's synchronous pieces (ms), the longest single piece (ms), how many pieces, each piece (ms). */readonly buildMs:number;readonly maxSliceMs:number;readonly slices:number;readonly pieceMs:readonly number[]}
 /** Which cases are open now (the page's `frozen.open` rule, outside React). */
 export function museumOpenNow():Record<string,boolean>{const c=readMuseumCounts();return Object.fromEntries(EXHIBITS.map(e=>[e.id,exhibitState(e,c).open]));}
 const openKey=(o:Readonly<Record<string,boolean>>)=>EXHIBITS.map(e=>o[e.id]?1:0).join('');
 export const museumRoomModule:RoomModule<MuseumRoomCtx>={
  create({renderer}):MuseumRoomInstance{
-  let scene:MuseumScene|null=null,open:Record<string,boolean>={},earned:CertificateId[]=[],sig='',buildMs=0,maxSliceMs=0,slices=0,checkedAt=0,staleNow=false;
-  return {get scene(){return scene;},get open(){return open;},get earned(){return earned;},get buildMs(){return buildMs;},get maxSliceMs(){return maxSliceMs;},get slices(){return slices;},
+  let scene:MuseumScene|null=null,open:Record<string,boolean>={},earned:CertificateId[]=[],sig='',buildMs=0,maxSliceMs=0,slices=0,checkedAt=0,staleNow=false;const pieceMs:number[]=[];
+  return {get scene(){return scene;},get open(){return open;},get earned(){return earned;},get buildMs(){return buildMs;},get maxSliceMs(){return maxSliceMs;},get slices(){return slices;},pieceMs,
    async prepare(slice:RoomSlice){
     slice.progress(.05);await slice.step();
     // `&room_fail=1` (tests / the fallback check): the prepare fails, so the door falls back to the /museum page as before
@@ -33,12 +33,13 @@ export const museumRoomModule:RoomModule<MuseumRoomCtx>={
     // One generator piece per slice (each `yield` in the builder), a real yield between pieces: no long task on the island.
     for(let i=0;;i++){const t0=performance.now();let r:IteratorResult<undefined,MuseumScene>;
      r=it.next();
-     const dt=performance.now()-t0;buildMs+=dt;maxSliceMs=Math.max(maxSliceMs,dt);slices++;
+     const dt=performance.now()-t0;buildMs+=dt;maxSliceMs=Math.max(maxSliceMs,dt);slices++;pieceMs.push(Math.round(dt*10)/10);
      if(r.done){scene=r.value;break;}
      slice.progress(.05+Math.min(.5,i*.03));
      try{await slice.step(true);}catch(e){try{it.return(undefined as never);}catch{/* half-built: nothing on the GPU yet */}throw e;}}
+    const built=scene as MuseumScene|null;if(!built)throw new Error('museum build');
     slice.progress(.6);await slice.step(true);
-    await scene.prepareGpu();slice.progress(1);await slice.step();
+    await built.prepareGpu();slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},
