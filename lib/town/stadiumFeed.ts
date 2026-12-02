@@ -192,9 +192,8 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
  }
  function ensureTarget(renderer:T.WebGLRenderer,scene:T.Scene){
   if(target)return;
-  const spec=feedSpec(o.phone,0);
-  if(lag&&o.phone){const t=FEED_TARGETS[size];spec.w=t.w;spec.h=t.h;}
-  target=new T.WebGLRenderTarget(spec.w,spec.h,{depthBuffer:true,stencilBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,samples:spec.samples,...(lag?{colorSpace:T.SRGBColorSpace}:{})});
+  const spec=feedSpec(o.phone,0),dim:{w:number;h:number}=lag&&o.phone?FEED_TARGETS[size]:spec;
+  target=new T.WebGLRenderTarget(dim.w,dim.h,{depthBuffer:true,stencilBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,samples:spec.samples,...(lag?{colorSpace:T.SRGBColorSpace}:{})});
   if(lag){target.texture.internalFormat='RGBA8';(target as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;}// lag_feed (a): the main pass's program keys
   overlay=document.createElement('canvas');overlay.width=spec.w;overlay.height=spec.h;
   overlayTex=new T.CanvasTexture(overlay);overlayTex.colorSpace=T.SRGBColorSpace;overlayTex.generateMipmaps=false;overlayTex.minFilter=T.LinearFilter;
