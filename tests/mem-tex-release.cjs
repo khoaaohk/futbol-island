@@ -57,7 +57,7 @@ for(const f of ['lib/town/comicFacadesDress.ts','lib/town/comicBeachDress.ts','l
  'lib/town/comicMatchdayDress.ts','lib/graphics/comicSky.ts','lib/town/jobs/jobScene.ts','lib/graphics/islandShore.ts','lib/town/kitShopExterior.ts','lib/town/museumExterior.ts',
  'lib/town/plazaFlags.ts','lib/town/world.ts'])assert.match(read(f),/releaseAfterUpload\(/,f);
 assert.equal((read('lib/town/parkingGarage.ts').match(/releaseAfterUpload\(/g)||[]).length,2);
-assert.match(read('lib/town/world.ts'),/boardMaterial:\(canvas\)=>\{[^}]*releaseAfterUpload\(texture\)/,'station boards + rail art');
+assert.match(read('lib/town/world.ts'),/boardMaterial:\((canvas|draw,texId)\)=>\{[^}]*releaseAfterUpload\(texture\)/,'station boards + rail art (tex-load: baked picture or drawn, either way released after upload)');
 for(const f of ['lib/town/trainRunning.ts','lib/town/trainWraps.ts','lib/graphics/vendingMachines.ts','lib/town/seasideCafeWorld.ts','lib/graphics/beanSkin.ts','lib/graphics/shirtNumbers.ts'])
  assert.doesNotMatch(read(f),/releaseAfterUpload/,f+' is redrawn or drawn in two WebGL contexts: keeps its source');
 // 9. Town: a released texture counts as freed for the lost-context decision

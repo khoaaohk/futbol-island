@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import {retryImport} from '@/lib/retryImport';
 import {Section} from '@/lib/site/GuideParts';
 import {formationBySlug} from '@/lib/site/formations';
 import {SHAPES} from '@/lib/site/tools/shapes';
@@ -14,7 +15,7 @@ import t from './tools.module.css';
  * layout shift when the script arrives. Pressing Print inside it prints only the lineup sheet (LineupBuilder `embedded`, the rule below).
  * Protected formation pages (lib/site/protectedPages.ts) never get it: the component renders nothing for them.
  */
-const LineupBuilder=dynamic(()=>import('./LineupBuilder'));
+const LineupBuilder=dynamic(()=>retryImport(()=>import('./LineupBuilder')));/* qa-robust: every lazy part retries its download */
 const shapesEs=SHAPES.map(s=>({...s,lines:esLines(s.lines)}));
 /* Print from the embedded builder: hide everything except the branch that holds the builder, then the builder's own print-only sheet */
 const PRINT='@media print{html[data-print-only=lineup] body *:not(:has([data-embed-lineup])):not([data-embed-lineup]):not([data-embed-lineup] *){display:none!important}html[data-print-only=lineup] [data-embed-lineup]>:not([data-tool]){display:none!important}}';

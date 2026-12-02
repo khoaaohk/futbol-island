@@ -3,9 +3,9 @@
 // each as {name, type, custom, phase}; `type` = three's first key token (shader / ShaderMaterial id), `custom` = customProgramCacheKey.
 // usage: node tests/_prog-list.cjs <capture.json> [out=lib/graphics/progList.json]
 const fs=require('fs'),path=require('path');
-const [inp,out=path.join(__dirname,'../lib/graphics/progList.json')]=process.argv.slice(2);
+const [inp,out=path.join(__dirname,'../../lib/graphics/progList.json')]=process.argv.slice(2);
 const r=JSON.parse(fs.readFileSync(inp,'utf8')),M=r.marks,byId=new Map(r.progs.map(g=>[g.id,g]));
-const src=fs.readFileSync(path.join(__dirname,'../lib/graphics/progWarm.ts'),'utf8');
+const src=fs.readFileSync(path.join(__dirname,'../../lib/graphics/progWarm.ts'),'utf8');
 const recipes=[...src.matchAll(/\{id:'([\w-]+)',make:/g)].map(m=>m[1]);
 const f0s=((r.all||[]).find(x=>x[0]==='town:frame0-start')||[0,M['town:frame0-end']])[1];const keys=[];
 for(const k of r.keys){if(k.r!==0)continue;const g=byId.get(k.id);if(!g||!(g.link>M['warm:taken'])||g.link>M['town:frame0-end'])continue;
