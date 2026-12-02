@@ -25,6 +25,9 @@ export const FL_LATE_MS=1000;
 export const NPC_FILL_MS=8;
 /** A deferred townsperson whose home is on screen and nearer than this waits until it is off screen (no pop) ... */
 export const FL_HIDE_M=140;
+/** town-bake (pb_town): a far townsperson is made once the player is within this distance of its home and the home is off screen
+ *  (within FL_NEAR_M: at once). The rest are never made until the player comes near (lib/graphics/islandNpcs.ts fillFar). */
+export const TOWN_SPAWN_M=200;
 /** ... for at most this long after frame 0. */
 export const FL_FORCE_MS=12_000;
 /** Everything deferred has arrived: `fl:all` is written once all registered pieces called done(). */

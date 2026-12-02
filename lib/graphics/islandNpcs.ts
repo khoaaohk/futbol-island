@@ -81,7 +81,11 @@ function npcSwimPose(p:SwimRigPose,s:NpcSwimState,hello:boolean){p.kind=s.kind;p
  *  plain walkers are deferred: boat decks (floor), swimmers, freestylers and the assistant referees are always made at once, so the
  *  lists derived from them below stay whole. Without `defer` the townsfolk are made exactly as before (same order, same indices). */
 export type NpcDefer={from:{x:number;z:number};nearM:number};
-export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:BallReactions,defer?:NpcDefer){
+/** town-bake (P3, lib/town/townBake.ts): `plan` = the bake's placement decisions (3 ints per NPC_DIALOGUES index: spot step, wander
+ *  mask, travel line); the floats are rebuilt with the same expressions, so the entries equal the computed ones and isWalkable /
+ *  safeNpcPath never run at load. Without `plan` everything is computed as before; the decisions are recorded either way (plan()). */
+export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:BallReactions,defer?:NpcDefer,plan?:Int32Array|null){
+ const codes=new Int32Array(NPC_DIALOGUES.length*3);for(let i=0;i<NPC_DIALOGUES.length;i++){codes[i*3]=-1;codes[i*3+2]=-1;}
  const root=new T.Group();root.name='island-townsfolk';scene.add(root);
  const textures:T.Texture[]=[],materials:T.Material[]=[],geometriesOwned:T.BufferGeometry[]=[];
  // Name tags (QA Nov 14 2026, overnight multiplayer round 3 memory pass): only ONE tag is ever visible (shownTag below), yet every
@@ -100,7 +104,9 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   // DRIP FC Stadium walkers (lib/town/stadiumNpcs.ts): authored waypoints on the paving, height from the ground; no snap, no jitter loop.
   const stadiumRoute=STADIUM_NPC_ROUTES[definition.id];
   let x=authoredRoute?.[0].x??stadiumRoute?.[0].x??definition.x,z=authoredRoute?.[0].z??stadiumRoute?.[0].z??definition.z;
-  search:for(let radius=stadiumRoute?13:0;radius<=12&&!authoredRoute&&!definition.pose&&!definition.swim;radius+=1){for(let angle=0;angle<16;angle++){const px=definition.x+Math.cos(angle*Math.PI/8)*radius,pz=definition.z+Math.sin(angle*Math.PI/8)*radius;if(placement.isWalkable(px,pz)){x=px;z=pz;break search;}}}
+  const bp=plan?plan.subarray(index*3,index*3+3):null;
+  if(bp){if(bp[0]>=0){const radius=bp[0]>>4,angle=bp[0]&15,px=definition.x+Math.cos(angle*Math.PI/8)*radius,pz=definition.z+Math.sin(angle*Math.PI/8)*radius;x=px;z=pz;codes[index*3]=bp[0];}}
+  else search:for(let radius=stadiumRoute?13:0;radius<=12&&!authoredRoute&&!definition.pose&&!definition.swim;radius+=1){for(let angle=0;angle<16;angle++){const px=definition.x+Math.cos(angle*Math.PI/8)*radius,pz=definition.z+Math.sin(angle*Math.PI/8)*radius;if(placement.isWalkable(px,pz)){x=px;z=pz;codes[index*3]=radius*16+angle;break search;}}}
   if(definition.floor){x=definition.x;z=definition.z;} // a boat deck (Oct 15 2026): keep the exact spot, never snap ashore
   const rig=createPlayer(`town-npc-${definition.id}`,'home');rig.setAppearance({...DEFAULT_CUSTOMIZATION,character:definition.character,face:definition.face,clothing:definition.clothing,body:definition.body??'balanced'});const dress=npcDress(definition);rig.setBeanLook(dress.look,dress.outfit);releaseHiddenClassic(rig.root);root.add(rig.root);
   if(definition.age&&definition.age!=='adult')rig.setProfile(AGE_PROFILES[definition.age]); // townsfolk cast: children, teens and grandparents (townsfolkCast.ts)
@@ -120,11 +126,13 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   const routine=createNpcRoutine(index,Boolean(activity||freestyle||seat||swim),position);if(seat||swim)routine.socialCooldown=Infinity;if(definition.travel){routine.speed=definition.travel==='run'?2.8:definition.travel==='skateboard'?3.8:4.5;routine.restDuration=.6;routine.socialCooldown=Infinity;}
   if(freestyle)routine.socialCooldown=Infinity;
   if(definition.floor)routine.socialCooldown=Infinity; // a fixed spot (a deck, a stand, the stadium touchline): never walks off to chat
-  const route=[{...position}];if(!activity&&!freestyle&&!seat&&!swim&&!definition.floor)for(let step=0;step<4;step++){const angle=index*.7+step*Math.PI/2,point={x:x+Math.sin(angle)*(definition.travel?6:2.5+index%3),z:z+Math.cos(angle)*(definition.travel?6:2.5+index%3),y:position.y};point.y=placement.heightAt(point.x,point.z);if(canTravel(position,point))route.push(point);}
+  const route=[{...position}];if(!activity&&!freestyle&&!seat&&!swim&&!definition.floor)for(let step=0;step<4;step++){const angle=index*.7+step*Math.PI/2,point={x:x+Math.sin(angle)*(definition.travel?6:2.5+index%3),z:z+Math.cos(angle)*(definition.travel?6:2.5+index%3),y:position.y};point.y=placement.heightAt(point.x,point.z);if(bp?(bp[1]>>step)&1:canTravel(position,point)){route.push(point);codes[index*3+1]|=1<<step;}}
   if(definition.travel){
    let best:{x:number;y:number;z:number}[]=[];let length=0;
-   for(let direction=0;direction<8;direction++){const angle=direction*Math.PI/4;const ends=[-1,1].map(sign=>{let end={...position};for(let d=.5;d<=7;d+=.5){const next={x:x+Math.sin(angle)*d*sign,y:position.y,z:z+Math.cos(angle)*d*sign};if(!canTravel(position,next))break;end=next;}return end;});const span=Math.hypot(ends[0].x-ends[1].x,ends[0].z-ends[1].z);if(span>length){best=ends;length=span;}}
-   if(length>1){route.splice(0,route.length,{...position},...best);routine.restDuration=1.2;}
+   let bestCode=-1;
+   if(bp){if(bp[2]>=0){const dir=bp[2]>>8,angle=dir*Math.PI/4;best=[(bp[2]>>4)&15,bp[2]&15].map((k,j)=>{const sign=j?1:-1,d=k*.5;return k?{x:x+Math.sin(angle)*d*sign,y:position.y,z:z+Math.cos(angle)*d*sign}:{...position};});length=Math.hypot(best[0].x-best[1].x,best[0].z-best[1].z);bestCode=bp[2];}}
+   else for(let direction=0;direction<8;direction++){const angle=direction*Math.PI/4;const steps=[0,0];const ends=[-1,1].map((sign,j)=>{let end={...position};for(let d=.5;d<=7;d+=.5){const next={x:x+Math.sin(angle)*d*sign,y:position.y,z:z+Math.cos(angle)*d*sign};if(!canTravel(position,next))break;end=next;steps[j]++;}return end;});const span=Math.hypot(ends[0].x-ends[1].x,ends[0].z-ends[1].z);if(span>length){best=ends;length=span;bestCode=direction*256+steps[0]*16+steps[1];}}
+   if(length>1){route.splice(0,route.length,{...position},...best);routine.restDuration=1.2;codes[index*3+2]=bestCode;}
   }
   if(stadiumRoute)route.splice(0,route.length,...stadiumRoute.map(p=>({x:p.x,y:placement.heightAt(p.x,p.z),z:p.z,pause:p.pause})));
   if(authoredRoute){route.splice(0,route.length,...authoredRoute.map(p=>({...p})));routine.speed=.9;routine.socialCooldown=Infinity;
@@ -312,5 +320,5 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
    if(!force&&canAdd&&!canAdd(d.x,d.z)){farQueue.push(i);skipped++;continue;}
    skipped=0;const e=makeEntry(d,i);entries.push(e);entryById.set(e.id,e);thinnedSet=null;}
   return farQueue.length===0;};
- return {fillFar,farLeft:()=>farQueue.length,swimmers,react,interact,duet,passBy,standUp,setSparkHook(fn:((x:number,y:number,z:number)=>void)|null){sparkHook=fn;},reactToTruck,setAway(id:string,on:boolean){if(on)away.add(id);else away.delete(id);},isAway:(id:string)=>away.has(id),stats,root,entries,update,nearest,pick,get taggedId(){return shownTag?.id??null;},setDrawDistance(metres:number|null){drawLimit=metres;},/** Name tags hide behind these solids (lib/town/tagOcclusion.ts createTagOcclusion); null: never. */setTagOcclusion(o:typeof tagOcclusion){tagOcclusion=o;},setFocus(f:{x:number;z:number;r:number;still?:boolean}|null){focusAt=f;stillPasses=0;},dispose:()=>{entries.forEach(entry=>{entry.activity?.dispose();entry.freestyle?.dispose();entry.ride?.dispose();entry.rig.dispose();});textures.forEach(texture=>texture.dispose());geometriesOwned.forEach(g=>g.dispose());materials.forEach(material=>material.dispose());root.removeFromParent();}};
+ return {fillFar,farLeft:()=>farQueue.length,/** town-bake: the placement decisions so far (scripts/bake-town.cjs reads them after a computed build). */plan:()=>codes,swimmers,react,interact,duet,passBy,standUp,setSparkHook(fn:((x:number,y:number,z:number)=>void)|null){sparkHook=fn;},reactToTruck,setAway(id:string,on:boolean){if(on)away.add(id);else away.delete(id);},isAway:(id:string)=>away.has(id),stats,root,entries,update,nearest,pick,get taggedId(){return shownTag?.id??null;},setDrawDistance(metres:number|null){drawLimit=metres;},/** Name tags hide behind these solids (lib/town/tagOcclusion.ts createTagOcclusion); null: never. */setTagOcclusion(o:typeof tagOcclusion){tagOcclusion=o;},setFocus(f:{x:number;z:number;r:number;still?:boolean}|null){focusAt=f;stillPasses=0;},dispose:()=>{entries.forEach(entry=>{entry.activity?.dispose();entry.freestyle?.dispose();entry.ride?.dispose();entry.rig.dispose();});textures.forEach(texture=>texture.dispose());geometriesOwned.forEach(g=>g.dispose());materials.forEach(material=>material.dispose());root.removeFromParent();}};
 }

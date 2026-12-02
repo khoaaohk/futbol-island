@@ -6,6 +6,7 @@ import {onLand} from '../town/landmass';
 import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
 import {trainLayout} from '../town/trainLayout';
+import {townShore,townBakeCheck,townCheck} from '../town/townBake';
 
 // Self-contained (the fishing shoreline in lib/town/fishing/shoreWater.ts has its own copies and its own owner).
 const WATER_Y=-.42,STRIP_Y=-.403;
@@ -75,6 +76,8 @@ export const STRIP_FAR={near:45,far:65} as const;
 // Nov 12 2026 (West Stadium): the west coast moved to x ≈ -332, so the rectangle starts at x -422 (FLIGHT_BOUNDS -416 plus the rim).
 const MIN_X=-422,MIN_Z=-322,SIZE_X=1302,SIZE_Z=626,STEP=2,TILE=128,BAND_IN=-2.4,BAND_OUT=2.6;
 const NX=SIZE_X,NZ=SIZE_Z,TX=SIZE_X/STEP,TZ=SIZE_Z/STEP;
+/** town-bake (scripts/bake-town.cjs): the raster's frame and what counts as ground, for the build-time CPU raster. */
+export const SHORE_RASTER={MIN_X,MIN_Z,NX,NZ,WATER_Y,OVERHEAD,isGround:(o:T.Object3D)=>isGround(o)};
 
 /**
  * Height above the water (m, −0.5 … 1.5) on the 1 m grid, row k at z = MIN_Z + k + .5, from a top-down render of the ground.
@@ -88,7 +91,11 @@ const NX=SIZE_X,NZ=SIZE_Z,TX=SIZE_X/STEP,TZ=SIZE_Z/STEP;
  * ground round it (open sea counting as −0.5): open water under the cable, the beach under it where it crosses the sand, and
  * the slope unchanged at a ragged cell of the mountain's 3 m contour (its lower neighbours read 1.5 like it did).
  */
+/** town-bake (pb_town): the readback bytes from the bake's 4 planes (R, G, B, A; scripts/bake-town.cjs shoreRaster). */
+function bakedPixels(planes:Uint8Array){const n=NX*NZ,px=new Uint8Array(n*4);for(let i=0;i<n;i++){px[i*4]=planes[i];px[i*4+1]=planes[n+i];px[i*4+2]=planes[2*n+i];px[i*4+3]=planes[3*n+i];}return px;}
 function sampleIslandHeights(renderer:T.WebGLRenderer,scene:T.Scene){
+ const planes=townShore(NX,NZ),check=townBakeCheck();
+ if(planes&&!check)return liftFrom(bakedPixels(planes));
  const target=new T.WebGLRenderTarget(NX,NZ,{depthBuffer:true}),camera=new T.OrthographicCamera(-SIZE_X/2,SIZE_X/2,SIZE_Z/2,-SIZE_Z/2,1,300);
  const cx=MIN_X+SIZE_X/2,cz=MIN_Z+SIZE_Z/2;camera.position.set(cx,200,cz);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);camera.updateMatrixWorld();
  const material=heightMaterial(),hidden:T.Object3D[]=[],shown:T.Object3D[]=[];
@@ -100,10 +107,16 @@ function sampleIslandHeights(renderer:T.WebGLRenderer,scene:T.Scene){
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;scene.overrideMaterial=material;scene.background=null;
   renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(scene,camera);
   renderer.readRenderTargetPixels(target,0,0,NX,NZ,pixels);
+  if(planes&&check){const b=bakedPixels(planes);let diff=0,maxLift=0,sumLift=0,flags=0;for(let i=0;i<NX*NZ;i++){const p=i*4,la=(pixels[p]+pixels[p+1]/255)/255*2,lb=(b[p]+b[p+1]/255)/255*2,e=Math.abs(la-lb);if(e>0)diff++;if(e>maxLift)maxLift=e;sumLift+=e;if((pixels[p+2]>127)!==(b[p+2]>127)||(pixels[p+3]>127)!==(b[p+3]>127))flags++;}
+   townCheck('shore',0,0,`px ${diff} max ${maxLift.toFixed(3)} mean ${(sumLift/(NX*NZ)).toFixed(5)} flags ${flags}`);try{(window as unknown as {__townShorePx?:Uint8Array}).__townShorePx=pixels;}catch{/* verifier read-out */}}
  }finally{
   renderer.setRenderTarget(prev.target);scene.overrideMaterial=prev.override;scene.background=prev.bg;renderer.setClearColor(prev.clear,prev.alpha);
   renderer.shadowMap.autoUpdate=prev.auto;renderer.shadowMap.needsUpdate=prev.needs;for(const o of hidden)o.visible=true;for(const o of shown)o.visible=false;target.dispose();material.dispose();
  }
+ return liftFrom(pixels);
+}
+/** The readback bytes (RGBA8, GL row order) -> height above the water on the 1 m grid (+ the overhead / train-line clean-ups). */
+function liftFrom(pixels:Uint8Array){
  // Pixel row j (from the bottom) looks at z = maxZ − (j + .5) (camera up is −Z): flip into z-ascending rows.
  const lift=new Float32Array(NX*NZ),high=new Uint8Array(NX*NZ),drawn=new Uint8Array(NX*NZ);
  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const p=(j*NX+i)*4,k=(NZ-1-j)*NX+i;lift[k]=(pixels[p]+pixels[p+1]/255)/255*2-.5;high[k]=pixels[p+2]>127?1:0;drawn[k]=pixels[p+3]>127?1:0;}
