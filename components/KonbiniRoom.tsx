@@ -142,7 +142,7 @@ function KonbiniInterior({door,hosted}:{door:KonbiniDoor;hosted?:KonbiniHostedPr
   else if(e.type==='drop'){if(e.streak<=0){setStreak(null);return;}const r=recordStreak(e.streak);setBest(r.best);setStreak({n:e.streak,live:false,best:r.newBest&&e.streak>=2,key:nextFxKey()});}
  };
 
- const leave=()=>{if(leavingRef.current)return;setWalkingOut(true);leavingRef.current=true;setTimeout(()=>music.current?.dispose(),420);setOverlay(null);room.current?.clearInput();if(hosted){setLeaving(true);setTimeout(()=>hosted.onLeave(),matchMedia('(prefers-reduced-motion:reduce)').matches?60:240);return;}refreshKonbiniDeparture(door);setLeaving(true);setTimeout(()=>window.location.assign(withComicQuery(KONBINI_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
+ const leave=()=>{if(leavingRef.current)return;setWalkingOut(true);leavingRef.current=true;setTimeout(()=>music.current?.dispose(),420);setOverlay(null);room.current?.clearInput();if(hosted){setLeaving(true);setTimeout(()=>hosted.onLeave(),0)/* rooms-door: hand over at once; RoomLayer draws the door light */;return;}refreshKonbiniDeparture(door);setLeaving(true);setTimeout(()=>window.location.assign(withComicQuery(KONBINI_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
  /** Look at a shelf: zoom onto it. The ATM opens its read-out; the register also opens the cashier's slide-out. */
  const look=(p:KonbiniPoi|ShelfId)=>{const id=typeof p==='string'?p:p.id;setMessage('');setSelected(null);
   if(id==='atm'){setOverlay({kind:'atm'});return;}room.current?.zoomToPoi(id);if(id==='counter'){room.current?.greet();setTalking(true);}};
@@ -346,6 +346,6 @@ function KonbiniInterior({door,hosted}:{door:KonbiniDoor;hosted?:KonbiniHostedPr
   {streak&&actionsOn&&<KeepUpCounter key={'streak-'+streak.key} className={styles.streak} newBestClassName={styles.newBest} data-konbini-streak={streak.n} n={streak.n} live={streak.live} best={best} newBest={streak.best}/>}
   {coachTip&&<p className={styles.coachTip} role="status" data-konbini-coach-tip><b>Coach tip</b>{coachTip}</p>}
   {clerkLine&&<aside className={styles.clerkLine} role="status" data-konbini-clerk-line><span>{npc.name}</span><p>{clerkLine}</p></aside>}
-  <KonbiniDoorSlide mode={leaving?'leave':'arrive'} key={leaving?'leave':'arrive'} ready={firstFrame||failed}/>
+  {!hosted&&<KonbiniDoorSlide mode={leaving?'leave':'arrive'} key={leaving?'leave':'arrive'} ready={firstFrame||failed}/>/* rooms-door: in-page the RoomLayer's door light does enter + leave */}
  </main>;
 }

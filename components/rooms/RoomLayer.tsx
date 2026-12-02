@@ -9,7 +9,8 @@ import {holdIslandCover} from '@/lib/videoPlayback';
 import {KONBINI_DOORS,type KonbiniDoor} from '@/lib/konbini/konbiniDoors';
 import {beacon} from '@/lib/loadBeacon';
 import {retryImport} from '@/lib/retryImport';
-import KonbiniDoorSlide from '../KonbiniDoorSlide';
+import RoomDoor from './RoomDoor';
+import {doorEnter,doorLeave,doorSpot,type DoorPhase,type DoorView} from './roomDoor';
 import type {KonbiniHostedProps} from '../KonbiniRoom';
 import type {IslandPartyBridge} from '../party/useRoomParty';
 import styles from './RoomLayer.module.css';
@@ -23,6 +24,9 @@ import styles from './RoomLayer.module.css';
  * R3 groundwork: Town calls nearRef(x, z) from its frame; within 35 m of a Konbini door the room is prepared in idle slices (paused
  * while blocked: before frame 0, a match / lesson, the train), released beyond 80 m or after the tab is hidden 60 s. `&room_prep=0`
  * turns the proximity part off (cold-entry measurements).
+ * rooms-door (Dec 2, owner: one door effect like the Konbini's for every room, no loading screens): every enter / leave / not-ready /
+ * game hand-off draws the ONE door light (RoomDoor.tsx, roomDoor.ts) from the door's screen spot; the rooms' own slides and fades are
+ * off in-page.
  * rooms-all (Dec 1): the page's ONLY room host: the Konbini (2 doors) built in, the History Museum and the Kit Shop as plugins
  * (museumPlugin.tsx, shopPlugin.tsx), the arcade next. One door map, one held room: preparing / tapping any room releases the held one
  * (roomHost.prepare 'switch'), so a map / teleport jump to a door never holds two. No other layer may call createRoomHost.
@@ -31,7 +35,7 @@ export type RoomBridge={renderer:WebGLRenderer;camera:Camera;party:IslandPartyBr
 type View={kind:'idle'}|{kind:'ring';x:number;y:number;label?:string}|{kind:'slow';label?:string}|{kind:'opening';door:KonbiniDoor}|{kind:'inside';door:KonbiniDoor}|{kind:'back'}
  // R4 plugin rooms (roomPlugins.ts): the door slide during the swap, then inside (the pre-mounted UI shown)
  |{kind:'p-opening';room:string}|{kind:'p-inside';room:string};
-const RING_CAP_MS=2000,SWAP_MS=150,BACK_MS=320,HIDDEN_RELEASE_MS=60_000,NEAR_EVERY_MS=500;
+const RING_CAP_MS=2000,DEPART_SAFETY_MS=10_000,BACK_MS=320,HIDDEN_RELEASE_MS=60_000,NEAR_EVERY_MS=500;
 const prepOn=()=>{try{return new URLSearchParams(window.location.search).get('room_prep')!=='0';}catch{return true;}};
 const reducedMotion=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches;}catch{return false;}};
 
@@ -63,6 +67,14 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
  const town=()=>rootRef.current?.closest('.town-app');
  const pause=()=>{cover.current?.();cover.current=holdIslandCover();town()?.classList.add('room-inpage-inside');};
  const resume=()=>{town()?.classList.remove('room-inpage-inside');const c=cover.current;cover.current=null;c?.();};
+ // rooms-door: the one door light. Each run owns its phases (`set(null)` clears only its own run), logged for the probes / tests.
+ const [dv,setDv]=useState<DoorView|null>(null);const doorN=useRef(0),doorLog=useRef<string[]>([]),leaving=useRef(false);
+ const doorSet=(room:string,at:{x:number;y:number})=>{let mine=-1;return (phase:DoorPhase|null)=>{doorLog.current.push(`${room}:${phase??'gone'}`);if(doorLog.current.length>80)doorLog.current.shift();
+  if(!phase){const m=mine;setDv(v=>v&&v.n===m?null:v);return;}const n=mine=++doorN.current;setDv(v=>({phase,x:at.x,y:at.y,room,n,from:v?.phase}));
+  if(phase==='depart')setTimeout(()=>setDv(v=>v&&v.n===n?null:v),DEPART_SAFETY_MS);};};// depart: the page normally goes first
+ const spot=(x:number,z:number)=>{const b=bridge.current,w=window.innerWidth,hh=window.innerHeight;if(!b)return {x:w/2,y:hh*.55};const p=new Vector3(x,1.3,z).project(b.camera);return doorSpot(p.x,p.y,w,hh);};
+ const keySpot=(key:string|null)=>{const [id,d]=(key??'').split(':');const at=id==='konbini'?KONBINI_DOORS[d as KonbiniDoor]:plugins?.find(x=>x.id===id)?.doors[d];return at?spot(at.x,at.front):spot(NaN,NaN);};
+ const wait=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms)),frames=()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));
 
  // The door tap (Town's konbiniDoor while the switch is on).
  useEffect(()=>{
@@ -70,20 +82,20 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
   let dead=false;const h=host(),d=def(door,b.renderer);if(h.key===d.key&&h.phase==='prepared'&&h.instance?.stale?.())h.release('stale');// R4: dressed for an old outfit / time
   const ready=h.key===d.key&&h.phase==='prepared';backTo.current=onDone;
   let slow:ReturnType<typeof setTimeout>|undefined;
-  if(!ready){const p=new Vector3(KONBINI_DOORS[door].x,1.3,KONBINI_DOORS[door].front).project(b.camera),w=window.innerWidth,hh=window.innerHeight;
-   setProgress(0);setView({kind:'ring',x:Math.max(40,Math.min(w-40,(p.x*.5+.5)*w)),y:Math.max(60,Math.min(hh-60,(-p.y*.5+.5)*hh))});
+  const at=spot(KONBINI_DOORS[door].x,KONBINI_DOORS[door].front),set=doorSet('konbini',at);
+  if(!ready){setProgress(0);setView({kind:'ring',x:at.x,y:at.y});set('hold');// the door opens partway, the ring on it
    slow=setTimeout(()=>{if(!dead)setView(v=>v.kind==='ring'?{kind:'slow'}:v);},RING_CAP_MS);beacon(`room:cold ${door} ${h.phase}`.slice(0,72));}
   (async()=>{
    const ok=await h.prepare(d,true);clearTimeout(slow);if(dead)return;
-   if(!ok){if(h.phase==='failed'){h.release('fallback');onFallback(door);}else{setView({kind:'idle'});onDone();}return;}
-   setView({kind:'opening',door});
-   await new Promise(r=>setTimeout(r,reducedMotion()?40:SWAP_MS));if(dead)return;
-   const r=await h.enter(d,pause);if(dead)return;
-   if(r==='entered'){heldDoor.current=door;setView({kind:'inside',door});}
-   else if(r==='fallback'){resume();onFallback(door);}
-   else{setView({kind:'idle'});onDone();}
+   if(!ok){if(h.phase==='failed'){h.release('fallback');set('depart');onFallback(door);}else{set(null);setView({kind:'idle'});onDone();}return;}
+   setView({kind:'opening',door});let r='ignored';
+   // door-open (light over the island) -> swap under full light -> door-clear (the light lifts off the room)
+   const inside=await doorEnter({set,wait,frames,reduced:reducedMotion(),dead:()=>dead,swap:async()=>{r=await h.enter(d,pause);if(dead||r!=='entered')return false;heldDoor.current=door;setView({kind:'inside',door});return true;}});
+   if(dead||inside)return;
+   if(r==='fallback'){resume();set('depart');onFallback(door);}
+   else{set(null);setView({kind:'idle'});onDone();}
   })();
-  return()=>{dead=true;clearTimeout(slow);};
+  return()=>{dead=true;clearTimeout(slow);if(!leaving.current)set(null);};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[door]);
 
@@ -95,28 +107,34 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
   if(h.key===d.key&&h.phase==='prepared'&&h.instance?.stale?.())h.release('stale');
   const ready=h.key===d.key&&h.phase==='prepared',label=`Opening ${pl.label}`;backTo.current=onRequestDone??onDone;
   let slow:ReturnType<typeof setTimeout>|undefined;
-  if(!ready){const p=new Vector3(at.x,1.3,at.front).project(b.camera),w=window.innerWidth,hh=window.innerHeight;
-   setProgress(0);setView({kind:'ring',label,x:Math.max(40,Math.min(w-40,(p.x*.5+.5)*w)),y:Math.max(60,Math.min(hh-60,(-p.y*.5+.5)*hh))});
+  const ds=spot(at.x,at.front),set=doorSet(pl.id,ds);
+  if(!ready){setProgress(0);setView({kind:'ring',label,x:ds.x,y:ds.y});set('hold');
    slow=setTimeout(()=>{if(!dead)setView(v=>v.kind==='ring'?{kind:'slow',label}:v);},RING_CAP_MS);beacon(`room:cold ${pl.id} ${h.phase}`.slice(0,72));}
   (async()=>{
    const ok=await h.prepare(d,true);clearTimeout(slow);if(dead)return;
-   if(!ok){if(h.phase==='failed'){h.release('fallback');setView({kind:'idle'});onRequestFallback?.(pl.id);}else{setView({kind:'idle'});backTo.current();}return;}
-   setView({kind:'p-opening',room:pl.id});
-   await new Promise(r=>setTimeout(r,reducedMotion()?40:SWAP_MS));if(dead)return;
-   const r=await h.enter(d,pause);if(dead)return;
-   if(r==='entered')setView({kind:'p-inside',room:pl.id});
-   else if(r==='fallback'){resume();setView({kind:'idle'});onRequestFallback?.(pl.id);}
-   else{setView({kind:'idle'});backTo.current();}
+   if(!ok){if(h.phase==='failed'){h.release('fallback');set('depart');setView({kind:'idle'});onRequestFallback?.(pl.id);}else{set(null);setView({kind:'idle'});backTo.current();}return;}
+   setView({kind:'p-opening',room:pl.id});let r='ignored';
+   const inside=await doorEnter({set,wait,frames,reduced:reducedMotion(),dead:()=>dead,swap:async()=>{r=await h.enter(d,pause);if(dead||r!=='entered')return false;setView({kind:'p-inside',room:pl.id});return true;}});
+   if(dead||inside)return;
+   if(r==='fallback'){resume();set('depart');setView({kind:'idle'});onRequestFallback?.(pl.id);}
+   else{set(null);setView({kind:'idle'});backTo.current();}
   })();
-  return()=>{dead=true;clearTimeout(slow);};
+  return()=>{dead=true;clearTimeout(slow);if(!leaving.current)set(null);};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[reqKey]);
 
  // The island is controllable at the swap (onDone clears Town's konbiniDoor = island keys back); the fade over it is visual only.
  // The room UI unmount + Town's re-render wait two frames, so the island's first frame after the pause is not queued behind them.
- const back=()=>{const h=hostRef.current;if(!h)return;h.leave(resume);requestAnimationFrame(()=>requestAnimationFrame(()=>{backTo.current();setView({kind:'back'});setTimeout(()=>setView(v=>v.kind==='back'?{kind:'idle'}:v),reducedMotion()?40:BACK_MS);
+ // rooms-door: door-close (the light gathers over the room from the island door's spot) -> swap -> door-clear (the light narrows into the
+ // door where the player stands). The rooms hand over at once in-page (their own leave slides are off), so this is the whole leave.
+ const back=()=>{const h=hostRef.current;if(!h||leaving.current)return;leaving.current=true;const set=doorSet((h.key??'konbini').split(':')[0],keySpot(h.key));
+  void doorLeave({set,wait,reduced:reducedMotion(),swap:()=>new Promise<void>(done=>{h.leave(resume);requestAnimationFrame(()=>requestAnimationFrame(()=>{backTo.current();setView({kind:'back'});setTimeout(()=>setView(v=>v.kind==='back'?{kind:'idle'}:v),reducedMotion()?40:BACK_MS);done();
   // R4: a fresh hidden plugin UI for the next visit, mounted when the island is idle again (not during the return)
-  setTimeout(()=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(w.requestIdleCallback)w.requestIdleCallback(()=>setVisit(n=>n+1),{timeout:2000});else setVisit(n=>n+1);},1000);}));};
+  setTimeout(()=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(w.requestIdleCallback)w.requestIdleCallback(()=>setVisit(n=>n+1),{timeout:2000});else setVisit(n=>n+1);},1000);}));})}).finally(()=>{leaving.current=false;});};
+ // rooms-door: a room hands the player to a real page (an arcade cabinet's game): the light gathers and stays until the page goes.
+ const depart=()=>{const h=hostRef.current;doorSet((h?.key??'arcade').split(':')[0],{x:window.innerWidth/2,y:window.innerHeight*.55})('depart');};
+ // A page restored from the back-forward cache must not keep a departure light.
+ useEffect(()=>{const show=(e:PageTransitionEvent)=>{if(e.persisted)setDv(null);};window.addEventListener('pageshow',show);return()=>window.removeEventListener('pageshow',show);},[]);
 
  // R3 groundwork: proximity preparation + release (one room held).
  useEffect(()=>{
@@ -143,23 +161,23 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
  useEffect(()=>{(window as unknown as {__rooms?:unknown}).__rooms={get phase(){return hostRef.current?.phase??'idle';},get key(){return hostRef.current?.key??null;},get readyMs(){return hostRef.current?.readyMs??0;},get view(){return viewRef.current;},
   get bytes(){return hostRef.current?.instance?.bytes?.()??0;},get buildMs(){return (hostRef.current?.instance as KonbiniRoomInstance|null)?.buildMs??0;},get slices(){return (hostRef.current?.instance as {slices?:number}|null)?.slices??0;},get maxSliceMs(){return (hostRef.current?.instance as {maxSliceMs?:number;longestSliceMs?:number}|null)?.maxSliceMs??(hostRef.current?.instance as {longestSliceMs?:number}|null)?.longestSliceMs??0;},prepare:(d:KonbiniDoor)=>{const b=bridge.current;return b?host().prepare(def(d,b.renderer)):Promise.resolve(false);},release:()=>hostRef.current?.release('test'),
   // R4: prepare any room by host key ('museum:main'), the held instance (slices / stale readouts), its stale check
-  prepareKey:(key:string)=>{const b=bridge.current,d=b?defByKey(key,b.renderer):null;return d?host().prepare(d):Promise.resolve(false);},get instance(){return hostRef.current?.instance??null;},stale:()=>!!hostRef.current?.instance?.stale?.()};
+  prepareKey:(key:string)=>{const b=bridge.current,d=b?defByKey(key,b.renderer):null;return d?host().prepare(d):Promise.resolve(false);},get instance(){return hostRef.current?.instance??null;},stale:()=>!!hostRef.current?.instance?.stale?.(),
+  // rooms-door: the door light's phase now and its log (`<room>:<phase>`, `gone` = cleared), in order
+  get door(){return doorRef.current;},get doorLog(){return doorLog.current.slice();}};
   return()=>{delete (window as unknown as {__rooms?:unknown}).__rooms;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- const viewRef=useRef(view.kind);viewRef.current=view.kind;
+ const viewRef=useRef(view.kind);viewRef.current=view.kind;const doorRef=useRef<string|null>(null);doorRef.current=dv?.phase??null;
 
  const inst=view.kind==='inside'?hostRef.current?.instance as KonbiniRoomInstance|null:null,Hosted=ui.current;
  return <div ref={rootRef} className={styles.layer} data-room-layer={view.kind}>
   {view.kind==='ring'&&<div className={styles.ring} style={{left:view.x,top:view.y,['--p' as string]:String(progress)}} role="status" aria-label={view.label??'Opening the Konbini'} data-room-ring=""><i/></div>}
   {view.kind==='slow'&&<div className={styles.loader} role="status" data-room-loader=""><i className={styles.ring} style={{['--p' as string]:String(progress)}}><i/></i><span>{view.label??'Opening the Konbini'}…</span></div>}
-  {view.kind==='opening'&&<KonbiniDoorSlide mode="enter"/>}
   {view.kind==='inside'&&inst?.scene&&Hosted&&<Hosted door={view.door} scene={inst.scene} onLeave={back} islandParty={bridge.current?.party??null}/>}
-  {view.kind==='back'&&<div className={styles.back} aria-hidden="true"/>}
-  {view.kind==='p-opening'&&(()=>{const O=plugins?.find(x=>x.id===view.room)?.Opening;return O?<O/>:null;})()}
+  {dv&&<RoomDoor key={dv.n} view={dv} from={dv.from}/>}
   {(()=>{// R4: the plugin room's UI, pre-mounted HIDDEN while prepared (no visit effects), shown + active at the swap
    const k=hostPhase.key,pl=k?plugins?.find(x=>k.startsWith(`${x.id}:`)):null,Ui=pl?plugUi.current.get(pl.id):null,inst=hostRef.current?.instance,b=bridge.current;
    if(!pl||!Ui||!inst||!b||(hostPhase.p!=='prepared'&&hostPhase.p!=='inside'))return null;const inside=view.kind==='p-inside'&&view.room===pl.id;
-   return <div key={`${k}#${visit}`} hidden={!inside} className={styles.premount} data-room-premount={inside?'inside':'standby'}><Ui instance={inst} active={inside} onLeave={back} islandParty={b.party??null} renderer={b.renderer}/></div>;})()}
+   return <div key={`${k}#${visit}`} hidden={!inside} className={styles.premount} data-room-premount={inside?'inside':'standby'}><Ui instance={inst} active={inside} onLeave={back} onDepart={depart} islandParty={b.party??null} renderer={b.renderer}/></div>;})()}
  </div>;
 }
