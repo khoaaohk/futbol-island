@@ -16,7 +16,7 @@ export interface ShopRoomInstance extends RoomInstance{readonly scene:ShopScene|
 export const shopRoomModule:RoomModule<ShopRoomCtx>={
  create({renderer}):ShopRoomInstance{
   let scene:ShopScene|null=null,buildMs=0,slices=0,longest=0,dead=false,sig='',checkedAt=0,staleNow=false;
-  return {renderer,get scene(){return scene;},get buildMs(){return buildMs;},get slices(){return slices;},get longestSliceMs(){return longest;},
+  return {renderer,get scene(){return scene;},get buildMs(){return buildMs;},get sig(){return sig;},/* rooms-all probe: what the build was dressed with */get slices(){return slices;},get longestSliceMs(){return longest;},
    async prepare(slice:RoomSlice){
     slice.progress(.05);await slice.step();
     // `&room_fail=1` (tests / the fallback check): the prepare fails, so the door falls back to the /shop page as before

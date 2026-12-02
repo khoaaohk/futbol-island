@@ -14,7 +14,7 @@ export interface KonbiniRoomInstance extends RoomInstance{readonly scene:Konbini
 export const konbiniRoomModule:RoomModule<KonbiniRoomCtx>={
  create({renderer,door}):KonbiniRoomInstance{
   let scene:KonbiniScene|null=null,buildMs=0,maxSliceMs=0,slices=0,sig='',checkedAt=0,staleNow=false;
-  return {door,get scene(){return scene;},get buildMs(){return buildMs;},get maxSliceMs(){return maxSliceMs;},get slices(){return slices;},
+  return {door,get scene(){return scene;},get buildMs(){return buildMs;},get sig(){return sig;},/* rooms-all probe: what the build was dressed with */get maxSliceMs(){return maxSliceMs;},get slices(){return slices;},
    async prepare(slice:RoomSlice){
     slice.progress(.1);await slice.step();
     // `&room_fail=1` (tests / the fallback check): the prepare fails, so the door falls back to the /konbini page as before

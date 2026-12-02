@@ -23,7 +23,7 @@ const openKey=(o:Readonly<Record<string,boolean>>)=>EXHIBITS.map(e=>o[e.id]?1:0)
 export const museumRoomModule:RoomModule<MuseumRoomCtx>={
  create({renderer}):MuseumRoomInstance{
   let scene:MuseumScene|null=null,open:Record<string,boolean>={},earned:CertificateId[]=[],sig='',buildMs=0,maxSliceMs=0,slices=0,checkedAt=0,staleNow=false;const pieceMs:number[]=[];
-  return {get scene(){return scene;},get open(){return open;},get earned(){return earned;},get buildMs(){return buildMs;},get maxSliceMs(){return maxSliceMs;},get slices(){return slices;},pieceMs,
+  return {get scene(){return scene;},get open(){return open;},get earned(){return earned;},get buildMs(){return buildMs;},get sig(){return sig;},/* rooms-all probe: what the build was dressed with */get maxSliceMs(){return maxSliceMs;},get slices(){return slices;},pieceMs,
    async prepare(slice:RoomSlice){
     slice.progress(.05);await slice.step();
     // `&room_fail=1` (tests / the fallback check): the prepare fails, so the door falls back to the /museum page as before
