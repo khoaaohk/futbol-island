@@ -2280,7 +2280,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
         // the neon halo: pure stroke maths, drawn here
         if(info.from==='neon'&&!(texOn()&&info.atlas&&atlasOk(info))){const t=new T.CanvasTexture(drawArcadeNeonHalo(arcadeNeonStrokes()));t.colorSpace=T.SRGBColorSpace;textures.push(t);return t;}
         // made by a LIVE constructor below (café signs / chalkboard, the stadium's gate plate, the rail boards): bound after it runs
-        if(info.from&&info.from!=='neon'){const ph=holder(info);pending.set(id,{ph,real:null});return ph;}
+        // (snap-next: the rail boards ('train') are the atlases: the minimal Island Line constructor makes no board)
+        if(info.from&&info.from!=='neon'&&info.from!=='train'){const ph=holder(info);pending.set(id,{ph,real:null});return ph;}
         // the baked atlases (tex-load's atlasTexture, injected): checked against the table's settings, swapped in after the check. Rule
         // (snap-next): a family with a standalone drawer (sign plates) keeps drawing unless pb_tex=1; the rest (the 8 dressers, parking,
         // kit shop, museum, ...) take the atlas; a missing / failed / late atlas = null = snap:fallback materials (today's image mode).
@@ -2317,7 +2318,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const stadiumLights=buildStadiumLights({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade});if(paceDue())yield;
     tl.push(performance.now());let train:ReturnType<typeof buildTrainWorld>|null=null;const boards:T.Texture[]=[];
     const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();
-    if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(draw,texId)=>{/* tex-load: the baked board / station art, else drawn */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);boards.push(texture);
+    // snap-next: the MINIMAL Island Line (liveOnly: tube + plug + catenary, update / boreDepth; no track, station, portal or board)
+    if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,liveOnly:true,boardMaterial:(draw,texId)=>{/* not called with liveOnly */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);boards.push(texture);
       const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}});}catch(error){console.error('Island Line failed to build',error);}
     if(train)train.addMoved(h.trainMoved-train.movedProps());tl.push(performance.now());if(paceDue())yield;
     // what the LIVE constructors made that is static (it is in the chunks / leftovers): out of the scene, never batched

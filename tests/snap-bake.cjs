@@ -29,6 +29,9 @@ const bytesOf=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength);
 function chunkDigest(chunks){const h=crypto.createHash('sha1');for(const c of chunks){const g=c.geometry;for(const k of Object.keys(g.attributes).sort())h.update(k).update(bytesOf(g.attributes[k].array));if(g.index)h.update(bytesOf(g.index.array));h.update(c.material.type);}return h.digest('hex').slice(0,12);}
 /** what each name the region makes / changes is, once the region is skipped (f) */
 const COVER={
+ // snap-load / snap-next: the device's OWN snapshot state (decision + LIVE objects of snapRegion), declared between the static region and
+ // the resume point: not something a skipped builder makes
+ snapIn:'device: snapshot decision (world.ts snapIn, null = static region)',snapLive:'device: snapRegion LIVE objects by name (placeSnapLeftovers)',
  // made in the region, read after the resume point
  ar:'const: KNOCKOUT_ROOF alias (P2b keeps the line)',neon:'shadowed: world.ts:2442 reads a destructured local of the same name',gh:'shadowed: world.ts:2286 local',
  ferry:'live:ferry',lockMaterial:'live:ferry',updateFerry:'live:ferry',destinations:'baked:pre',gardenPlantMaterials:'table:role gardenBedPaint',

@@ -201,8 +201,10 @@ function assemble(r,cap,look){
 function writeSnapFiles(s,out){const P=require('./bake-island-packs.cjs');fs.mkdirSync(out,{recursive:true});const files={};
  for(const [name,obj] of [['materials',s.table],['handles',s.handles]]){const raw=Buffer.from(JSON.stringify(obj)),gz=zlib.gzipSync(raw,{level:9}),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`${name}-${sha1}.json.gz`;
   fs.writeFileSync(path.join(out,name+'.json'),raw);fs.writeFileSync(path.join(out,file),gz);files[name]={file,raw:raw.length,gzip:gz.length,sha1};}
- const raw=P.encodePack(s.packChunks,{filter:'index-delta'}),gz=zlib.gzipSync(raw,{level:9}),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`leftovers-${sha1}.bin`;
- fs.writeFileSync(path.join(out,file),gz);files.leftovers={file,raw:raw.length,gzip:gz.length,sha1,kind:'pack',filter:'index-delta',chunks:s.packChunks.length};
+ // snap-next: the chunks' codec 'q1' (quantised f32 on a per-chunk 2^-e grid, dedupe: ~1 mm) by default; FI_SNAP_LOSSLESS=1 = 'index-delta'
+ const filter=process.env.FI_SNAP_LOSSLESS==='1'?'index-delta':'q1';
+ const raw=P.encodePack(s.packChunks,{filter}),gz=zlib.gzipSync(raw,{level:9}),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`leftovers-${sha1}.bin`;
+ fs.writeFileSync(path.join(out,file),gz);files.leftovers={file,raw:raw.length,gzip:gz.length,sha1,kind:'pack',filter,chunks:s.packChunks.length};
  return files;}
 /** Adds the snap entries to a bake folder's world-index.json (and moves the files to the shared /island/p/ like restable does). */
 function addToWorldIndex(out,files,{root=path.resolve(out,'../..'),shared=true}={}){const wiPath=path.join(out,'world-index.json'),wi=JSON.parse(fs.readFileSync(wiPath,'utf8'));
