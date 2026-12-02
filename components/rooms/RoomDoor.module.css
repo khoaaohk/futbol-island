@@ -13,7 +13,7 @@
 .door[data-phase=hold] .slit{animation:holdSlit .2s cubic-bezier(.22,1,.36,1) both}
 /* open: the door opens, the light floods the screen (the swap happens under full light) */
 .door[data-phase=open] .glow{animation:openGlow .18s cubic-bezier(.55,0,.25,1) both}
-.door[data-phase=open][data-from=hold] .glow{animation-name:openGlowHeld}
+.door[data-phase=open][data-from=hold] .glow{animation-name:openGlowHeld;animation-duration:.15s}
 .door[data-phase=open] .slit{animation:openSlit .12s cubic-bezier(.22,1,.36,1) both}
 .door[data-phase=open][data-from=hold] .slit{animation-name:openSlitHeld}
 /* reveal: the light lifts off the room */

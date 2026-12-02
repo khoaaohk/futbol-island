@@ -17,7 +17,7 @@ export const DOOR_TINTS:Readonly<Record<string,DoorTint>>={
 export const doorTint=(room:string):DoorTint=>DOOR_TINTS[room]??DOOR_TINTS.konbini;
 /** open = tap -> full light (the swap happens under it); reveal = light clears off the room; close = light gathers over the room;
  *  clear = light narrows into the island door; reduced = every step of the reduced-motion cross-fade. */
-export const DOOR_MS={open:180,reveal:260,close:140,clear:300,reduced:120} as const;
+export const DOOR_MS={open:180,openHeld:150,reveal:260,close:140,clear:300,reduced:120} as const;
 /** hold = not ready yet: the door is open partway (with the progress ring at it) until the room is ready, then `open` finishes it.
  *  depart = a real page load follows (a cabinet game, the fallback page): the light stays up until the page goes. */
 export type DoorPhase='hold'|'open'|'reveal'|'close'|'clear'|'depart';
@@ -36,8 +36,8 @@ export function doorSpot(ndcX:number,ndcY:number,w:number,h:number):{x:number;y:
 type Step={set(phase:DoorPhase|null):void;wait(ms:number):Promise<void>;reduced:boolean;dead?():boolean};
 /** ENTER, once the room is ready: door-open -> swap (under full light) -> door-clear (reveal) -> gone. `swap` resolves true when the
  *  room is the view; false (fallback / ignored) leaves the decision to the caller (the light is NOT cleared here). */
-export async function doorEnter(p:Step&{swap():Promise<boolean>;frames():Promise<void>}):Promise<boolean>{
- p.set('open');await p.wait(p.reduced?DOOR_MS.reduced:DOOR_MS.open);if(p.dead?.())return false;
+export async function doorEnter(p:Step&{swap():Promise<boolean>;frames():Promise<void>;held?:boolean}):Promise<boolean>{
+ p.set('open');await p.wait(p.reduced?DOOR_MS.reduced:p.held?DOOR_MS.openHeld:DOOR_MS.open);// held: the door is already open partwayif(p.dead?.())return false;
  const ok=await p.swap();if(!ok||p.dead?.())return false;
  await p.frames();if(p.dead?.())return true;// the room's first frames are on screen before the light lifts
  p.set('reveal');await p.wait(p.reduced?DOOR_MS.reduced:DOOR_MS.reveal);if(!p.dead?.())p.set(null);return true;

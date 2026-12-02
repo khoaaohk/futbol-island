@@ -90,7 +90,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
    if(!ok){if(h.phase==='failed'){h.release('fallback');set('depart');onFallback(door);}else{set(null);setView({kind:'idle'});onDone();}return;}
    setView({kind:'opening',door});let r='ignored';
    // door-open (light over the island) -> swap under full light -> door-clear (the light lifts off the room)
-   const inside=await doorEnter({set,wait,frames,reduced:reducedMotion(),dead:()=>dead,swap:async()=>{r=await h.enter(d,pause);if(dead||r!=='entered')return false;heldDoor.current=door;setView({kind:'inside',door});return true;}});
+   const inside=await doorEnter({set,wait,frames,reduced:reducedMotion(),held:!ready,dead:()=>dead,swap:async()=>{r=await h.enter(d,pause);if(dead||r!=='entered')return false;heldDoor.current=door;setView({kind:'inside',door});return true;}});
    if(dead||inside)return;
    if(r==='fallback'){resume();set('depart');onFallback(door);}
    else{set(null);setView({kind:'idle'});onDone();}
@@ -114,7 +114,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
    const ok=await h.prepare(d,true);clearTimeout(slow);if(dead)return;
    if(!ok){if(h.phase==='failed'){h.release('fallback');set('depart');setView({kind:'idle'});onRequestFallback?.(pl.id);}else{set(null);setView({kind:'idle'});backTo.current();}return;}
    setView({kind:'p-opening',room:pl.id});let r='ignored';
-   const inside=await doorEnter({set,wait,frames,reduced:reducedMotion(),dead:()=>dead,swap:async()=>{r=await h.enter(d,pause);if(dead||r!=='entered')return false;setView({kind:'p-inside',room:pl.id});return true;}});
+   const inside=await doorEnter({set,wait,frames,reduced:reducedMotion(),held:!ready,dead:()=>dead,swap:async()=>{r=await h.enter(d,pause);if(dead||r!=='entered')return false;setView({kind:'p-inside',room:pl.id});return true;}});
    if(dead||inside)return;
    if(r==='fallback'){resume();set('depart');setView({kind:'idle'});onRequestFallback?.(pl.id);}
    else{set(null);setView({kind:'idle'});backTo.current();}

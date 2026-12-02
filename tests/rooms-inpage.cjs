@@ -356,6 +356,7 @@ async function doorCases(){
   const t=Dr.doorTint(room);for(const c of [t.core,t.mid,t.edge]){const n=parseInt(c.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;
    assert.ok((.2126*r+.7152*g+.0722*b)/255>.55,room+': the light is never dark ('+c+')');assert.ok(!(b>r+40&&b>g+20),room+': never blue ('+c+')');}
  }
+ {const w=[];await Dr.doorEnter({set:()=>{},wait:async ms=>{w.push(ms);},reduced:false,held:true,frames:async()=>{},swap:async()=>true});assert.equal(w[0],Dr.DOOR_MS.openHeld,'held (not-ready) door: shorter open');}
  // a failed / ignored swap stops before the reveal (the caller decides: fallback page = depart light, ignored = cleared)
  {const log=[];await Dr.doorEnter({set:ph=>log.push(ph??'gone'),wait:async()=>{},reduced:false,frames:async()=>{},swap:async()=>false});assert.deepEqual(log,['open']);}
  // the light covers the screen from any door spot (radius past the farthest corner at the gradient's solid 80 %)
