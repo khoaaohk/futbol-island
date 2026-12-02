@@ -103,7 +103,7 @@ t('busy table covers every shop busy flag (source scan of ShopRoom.tsx), in prec
   for (const f of flags) assert.ok(D.busy.some((b) => b.flag === f), f + ' in SHOP_BUSY');
   deq(D.busy.map((b) => b.flag), ['studio', 'talking', 'myKit']);
   assert.match(shopRoom, /shopRoomHooks\.setBusy\(studio,myKit,talking\?\.id\?\?null\)/, 'the page reports its flags');
-  assert.match(shopRoom, /useRoomParty\(shopRoomHooks\.hostRef,RoomCode\.Shop,ready,covered\)/, 'covered = Busy on the wire');
+  assert.match(shopRoom, /useRoomParty\(shopRoomHooks\.hostRef,RoomCode\.Shop,ready(&&active)?,covered(,hosted\?\.islandParty)?\)/, 'covered = Busy on the wire');
   const f = SH.shopBusyFlags(); assert.equal(SH.shopBusyFlag(f), null); assert.equal(SH.shopBusyText(f), '');
   f.myKit = true; assert.equal(SH.shopBusyText(f), 'Looking at my kit');
   f.talking = CAST.SHOP_CLERK.def.id; assert.equal(SH.shopBusyText(f), 'Talking to Femi'); f.talking = 'shop-yuna'; assert.equal(SH.shopBusyText(f), 'Chatting');
@@ -234,7 +234,7 @@ t('page wiring: the shared hook + Leave-only chip (hidden while covered), the sc
 });
 t('scene wiring: hooks registered / unregistered, friends drawn before render, fields solid, one ring, emotes without camera change', () => {
   assert.match(scene, /shopRoomHooks\.register\(hookSource\);/); assert.match(scene, /shopRoomHooks\.unregister\(hookSource\);/);
-  const iFrame = scene.indexOf('const remoteKeep=shopRoomHooks.frame(dt,performance.now(),camera);'), iRender = scene.indexOf('renderer.render(scene,camera);draws++;');
+  const iFrame = scene.indexOf('const remoteKeep=shopRoomHooks.frame(dt,performance.now(),camera);'), iRender = scene.indexOf('  draw();draws++;');/* rooms R4: draw() = renderer.render on the page, the island canvas in-page */
   assert.ok(iFrame > 0 && iFrame < iRender, 'the layer updates before the render');
   assert.match(scene, /if\(shopRoomHooks\.pushOut\(pushPt,\.3\)\)\{pos\.x=pushPt\.x;pos\.z=pushPt\.z;\}\s*shopCollide\(pos,obstacles\);/, 'busy friends\' fields push you out, then the room clamp');
   assert.match(scene, /placeShadow\(0,x,z,ringHid\?0:\.42\)/, 'your blob shadow hides while the party ring shows');

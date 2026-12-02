@@ -3,6 +3,7 @@ import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,profileFor,type PlayerMotion} from '../graphics/player';
 import {loadCustomization,beanLookFor,playerOutfit} from '../town/customization';
+import {gearOutfit,readIslandGear} from '../shop/islandGear';
 import {getQuizProgress} from '../town/quizProgress';
 import {npcDress} from '../town/beanLooks';
 import {addBallPatches,createBallAppearance} from '../graphics/ballAppearance';
@@ -56,7 +57,15 @@ type Obstacle={minX:number;maxX:number;minZ:number;maxZ:number;fi:number};
 const VERB:Record<ShelfId,string>={rice:'Look',drinks:'Look',snacks:'Look',hot:'Look',gear:'Look',beach:'Look',magazines:'Read',counter:'Talk',atm:'Check'};
 const LABEL:Record<ShelfId,string>={rice:'Rice case',drinks:'Drinks fridge',snacks:'Snack shelf',hot:'Hot counter',gear:'Toys & gear',beach:'Beach corner',magazines:'Magazines',counter:'Cashier',atm:'ATM & copier'};
 
-export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,callbacks:{
+/** The page builds in one go (the same objects, the same order); the in-page room (lib/rooms/konbiniRoomModule.ts) steps
+ *  buildKonbiniScene one piece per idle slice (rooms-all: each bare `yield;// slice` is a boundary). */
+export function createKonbiniScene(...a:KonbiniBodyArgs){const it=buildKonbiniScene(...a);for(;;){const r=it.next();if(r.done)return r.value;}}
+type KonbiniBodyArgs=Parameters<typeof konbiniSceneBody> extends [unknown,...infer R]?R:never;
+/** An abandoned build (the host cancelled the prepare: it.return()) disposes the comic room look its first piece installed. */
+export function* buildKonbiniScene(...a:KonbiniBodyArgs){const track:{look:{dispose():void}|null}={look:null};let done=false;
+ try{const scene=yield* konbiniSceneBody(track,...a);done=true;return scene;}finally{if(!done)try{track.look?.dispose();}catch{/* best effort */}}
+}
+function* konbiniSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasElement,shop:KonbiniShop,callbacks:{
  onNear?:(poi:KonbiniPoi|null)=>void;/** ~4 Hz, on change only: something to emote at is near (a party friend within 8 m, not busy; never the cashier). */onEmoteNear?:(near:boolean)=>void;onPrompt?:(x:number,y:number,visible:boolean)=>void;onArrive?:(poi:KonbiniPoi)=>void;onExit?:()=>void;
  onZoom?:(view:KonbiniZoomView|null)=>void;onSlots?:(slots:KonbiniSlotView[])=>void;onFirstFrame?:()=>void;onZoomArrive?:(poi:ShelfId)=>void;onZoomStep?:()=>void;
  /** The ball actions (lib/konbini/konbiniBall.ts): strikes, shelf hits, keep-up touches, drops, the ball back at the feet. */
@@ -74,7 +83,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  if(!hosted){renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;}
  // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.
  if(hosted)markRoomHostRenderer(renderer);// rooms R2: the look must not wrap the island renderer's render()
- const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicTime=comic?comicRoomTime():'day';
+ const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicTime=comic?comicRoomTime():'day';track.look=roomLook;
  // Comic look: warmer fitting paints (the shipped greys go flat under the look's lavender shade); the shipped palette is untouched.
  const P=comic?{...V.palette,...KONBINI_COMIC_PAINT[shop]}:V.palette;
  // The comic dressing (lib/konbini/konbiniComicDress.ts): props, print, light by time of day. Null without the switch.
@@ -91,6 +100,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  const camera=new T.OrthographicCamera(-8,8,6,-6,.1,80);
  scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight(P.hemiSky,P.hemiGround,2.1));const sun=new T.DirectionalLight(CL?.sun??P.sun,CL?.direct??1.05);sun.position.set(-3,10,6);scene.add(sun);
 
+ yield;// slice (rooms-all)
  // ---- Atlas + shared materials ----------------------------------------------------------------------------------------------
  const atlasCanvas=paintKonbiniAtlas(document.createElement('canvas'));const atlas=new T.CanvasTexture(atlasCanvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
  const printMat=new T.MeshBasicMaterial({map:atlas,alphaTest:.45,side:T.DoubleSide});
@@ -111,6 +121,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
   const p=toWorld(f,lx,lz);q.setFromEuler(euler.set(tilt,f.yaw+turn,0,'YXZ'));m.compose(v.set(p.x,ly,p.z),q,one);g.applyMatrix4(m);prints.push(g);
  }
  const cell=(n:number)=>cellRect(n);
+ yield;// slice (rooms-all)
  // ---- 3D shelf products (lib/konbini/productMeshes.ts): low-poly, vertex-coloured, merged into the ONE static mesh ----------
  /** Every 3D product's merged-mesh part and base height, per fixture: a shot that hits a bay wobbles that bay's products. */
  const bayProducts=new Map<number,{bi:number;baseY:number}[]>();
@@ -148,6 +159,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  let tagPaint=P.trim2,endPaint=P.trim;
  const tag=(f:Frame,lx:number,ly:number,lz:number,w:number)=>box(f,lx,ly,lz,w,.06,.02,tagPaint);
 
+ yield;// slice (rooms-all)
  // ---- Room shell ------------------------------------------------------------------------------------------------------------
  const O:Frame={x:0,z:0,yaw:0};
  box(O,0,-.06,0,16.4,.12,12.4,P.grout);
@@ -178,7 +190,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  // Every visible product is tappable (user, Sep 30 2026: "not all the items are selectable"): menu food opens its buy card,
  // shelf stock that isn't for sale (chip bags, cans, cones…) opens a look-only card (konbiniContent.DECOR_INFO).
  const asFood=(c:number)=>foodOf.has(c)?'food' as const:decorKey.has(c)?'decor' as const:null,refOf=(c:number)=>foodOf.get(c)??decorKey.get(c)??'';
- for(const fx of V.fixtures){build(fx);fixtureIndex++;}
+ for(const fx of V.fixtures){build(fx);fixtureIndex++;yield;}// slice (rooms-all): one fixture per piece
  function build(fx:Fixture){
   const f:Frame={x:fx.x,z:fx.z,yaw:fx.yaw},len=fx.len??2,hl=len/2;
   {const ap=comic&&fx.kind==='gondola'?KONBINI_AISLE_PAINT[fx.stock??'snacks']:null;tagPaint=ap?.tag??P.trim2;endPaint=ap?.end??P.trim;}
@@ -259,6 +271,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
    case 'mat':if(comic)break;box(f,0,.012,0,2.2,.02,1.1,'#2d5a55');box(f,0,.024,0,1.9,.01,.12,P.trim2);break;
   }
  }
+ yield;// slice (rooms-all)
  let dressStats:{triangles:number;kits:number}|null=null;
  // One mesh each: static boxes, glass, prints.
  // Where each part landed in the merged mesh (vertex ranges), so a tapped product's own triangles can be hidden while its one
@@ -290,6 +303,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
   const k=.14*Math.exp(-w.age*6)*Math.sin(w.age*34),a=staticPos.array as Float32Array,sv=w.saved,off=w.from*3;
   for(const p of w.parts)for(let i=p.from;i<p.from+p.n;i++){const j=i*3,h=Math.max(0,sv[j-off+1]-p.baseY)*k;a[j]=sv[j-off]+w.dx*h;a[j+2]=sv[j-off+2]+w.dz*h;}
   staticPos.clearUpdateRanges();staticPos.addUpdateRange(off,sv.length);staticPos.needsUpdate=true;}
+ yield;// slice (rooms-all)
  const glassMesh=new T.Mesh(mergeGeometries([...glass.map(g=>{g.deleteAttribute('uv');return comic?g.toNonIndexed():g;}),...(comicDress?.dress.glass?[comicDress.dress.glass.geometry]:[])],false)!,glassMat);glassMesh.renderOrder=2;scene.add(glassMesh);
  const printMesh=new T.Mesh(mergeGeometries(prints,false)!,printMat);printMesh.name='konbini-prints';scene.add(printMesh);
  for(const g of [...boxes,...glass,...prints])g.dispose();
@@ -305,11 +319,12 @@ opts:{renderer?:T.WebGLRenderer}={}){
   if(pg){shopPrint=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),konbiniPrintSpec(shop,CASHIERS[shop].name)));shopPrint.colorSpace=T.SRGBColorSpace;shopPrint.anisotropy=2;add(pg,new T.MeshBasicMaterial({map:shopPrint,alphaTest:.45,side:T.DoubleSide}),'konbini-shop-print');}
   dressStats={triangles:d.triangles,kits:d.kits};}
 
+ yield;// slice (rooms-all)
  // ---- Characters --------------------------------------------------------------------------------------------------------
  const shadowGeo=new T.CircleGeometry(1,24),shadowMat=new T.MeshBasicMaterial({color:'#20403c',transparent:true,opacity:.2,depthWrite:false});
  const disc=(sx:number)=>{const d=new T.Mesh(shadowGeo,shadowMat);d.rotation.x=-Math.PI/2;d.scale.set(sx,sx*.7,1);scene.add(d);return d;};
  const progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);
- const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),playerOutfit(custom));const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='konbini-player';scene.add(player.root);const playerShadow=disc(.42);
+ const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),gearOutfit(playerOutfit(custom),readIslandGear()));/* rooms-all: the Kit Shop gear worn, as on the island */const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='konbini-player';scene.add(player.root);const playerShadow=disc(.42);
  // The player's own ball (same mesh, patches and customised skin as outside, lib/graphics/ballAppearance.ts). Indoors it dribbles
  // gently, and the two ball actions (a soft capped shot, keep-ups) run through lib/konbini/konbiniBall.ts.
  const ballMaterial=new T.MeshStandardMaterial({color:'#f4edd3',roughness:.7}),ballLook=createBallAppearance(ballMaterial);ballLook.setStyle(custom.ball);
@@ -328,6 +343,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  const ballPlayer={x:0,z:0,yaw:0},bp=()=>{ballPlayer.x=x;ballPlayer.z=z;ballPlayer.yaw=yaw;return ballPlayer;};
  /** Stop any ball action on purpose (zoom, dialog, leaving, eating): the ball comes home and a shelf wobble settles at once. */
  function settleBall(){shotHeldAt=null;if(kb.moving)kb.settle(bp());endWobble();}
+ yield;// slice (rooms-all)
  const clerk=CASHIERS[shop],cashier=createPlayer(clerk.id,'neutral',true,true);cashier.setProfile(profileFor('npc',shop==='cay'?51:37));
  {const d=npcDress({id:clerk.id,role:clerk.role,character:clerk.look.character,face:clerk.look.face,clothing:shop==='cay'?'sunset':'classic'});d.look.headwear=clerk.look.headwear;if(clerk.look.headwear!=='none'){d.look.headwearColor=clerk.look.shirt;d.look.headwearColor2=clerk.look.shirt2;}cashier.setBeanLook(d.look,{...d.outfit,shirt:clerk.look.shirt,shirt2:clerk.look.shirt2});}
  cashier.root.name='konbini-cashier';scene.add(cashier.root);const cashierShadow=disc(.42);cashierShadow.position.set(V.cashier.x,.03,V.cashier.z);
@@ -341,6 +357,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  const sparkles=new T.InstancedMesh(new T.PlaneGeometry(.07,.07),new T.MeshBasicMaterial({color:'#ffe27a',side:T.DoubleSide,depthTest:false}),8);sparkles.renderOrder=6;sparkles.visible=false;sparkles.frustumCulled=false;scene.add(sparkles);
  const sparkle=new T.Object3D();
 
+ yield;// slice (rooms-all)
  // ---- State ---------------------------------------------------------------------------------------------------------------
  const START_Z=4.9;let spread=false;
  // Live QA round 4 (Nov 12 2026): the walk-in (z 4.9 -> 3.55) ends before the party / world layer attaches, so the old on-the-entry-spot

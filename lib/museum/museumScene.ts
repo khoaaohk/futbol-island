@@ -3,6 +3,7 @@ import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,profileFor,type PlayerMotion} from '../graphics/player';
 import {loadCustomization,beanLookFor,playerOutfit} from '../town/customization';
+import {gearOutfit,readIslandGear} from '../shop/islandGear';
 import {getQuizProgress} from '../town/quizProgress';
 import {npcDress} from '../town/beanLooks';
 import {frameCapSlot} from '../town/frameCap';
@@ -66,7 +67,13 @@ export type MuseumSceneCallbacks=Parameters<typeof buildMuseumScene>[2];
  * (createMuseumScene: same order, same objects, synchronous); the in-page room steps it in idle slices of <= 30 ms
  * (lib/rooms/museumRoomModule.ts), so building the hall never blocks the island for one long task.
  */
-export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInput,callbacks:{
+type MuseumBodyArgs=Parameters<typeof museumSceneBody> extends [unknown,...infer R]?R:never;
+/** rooms-all: an abandoned build (the room host cancelled the prepare mid-way: it.return()) disposes the comic room look it installed
+ *  in its first piece (its heat-tier listener would otherwise leak); a finished build hands the look to the scene (its dispose). */
+export function* buildMuseumScene(...a:MuseumBodyArgs){const track:{look:{dispose():void}|null}={look:null};let done=false;
+ try{const scene=yield* museumSceneBody(track,...a);done=true;return scene;}finally{if(!done)try{track.look?.dispose();}catch{/* best effort */}}
+}
+function* museumSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasElement,input:MuseumSceneInput,callbacks:{
  onNear?:(poi:MuseumPoi|null)=>void;onPrompt?:(x:number,y:number,visible:boolean)=>void;onArrive?:(poi:MuseumPoi)=>void;onExit?:()=>void;
  onZoom?:(view:MuseumZoomView|null)=>void;onFirstFrame?:()=>void;onZoomArrive?:(id:string)=>void;
  /** The walk-through timeline: the case whose year tile you stand on (null when you step off). */
@@ -80,7 +87,9 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.
  // The comic dressing (museumComicDress.ts): floors, dado, frames, cases, lamps, light by time of day. Null without the switch:
  // the shipped gallery is then built exactly as before (every `comic` branch below is skipped).
- const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicDress=comic?dressMuseum(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
+ const roomLook=installComicRoomLook(renderer),comic=!!roomLook;track.look=roomLook;
+ yield;// slice (rooms-all: the look alone, then the dressing)
+ const comicDress=comic?dressMuseum(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
  const P=CL?{...P0,ground:CL.sky,floor:CP.tile,joint:CP.slab,plinth:CP.plinth,reveal:CP.plinthFoot,hair:'#d9c9a8'}:P0;if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
  yield;// slice (after the comic dressing: dressMuseum)
  const scene=new T.Scene();scene.background=new T.Color(P.ground);
@@ -281,7 +290,7 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  const disc=(s:number)=>{const d=new T.Mesh(shadowGeo,shadowMat);d.rotation.x=-Math.PI/2;d.scale.set(s,s*.7,1);scene.add(d);return d;};
  const progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);
  yield;// slice
- const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),playerOutfit(custom));const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='museum-player';scene.add(player.root);const playerShadow=disc(.42);
+ const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),gearOutfit(playerOutfit(custom),readIslandGear()));/* rooms-all: the Kit Shop gear worn, as on the island */const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='museum-player';scene.add(player.root);const playerShadow=disc(.42);
  yield;// slice
  const guide=createPlayer('museum-guide-ada','neutral',true,true);guide.setProfile(profileFor('npc',44));
  {const d=npcDress({id:'museum-guide-ada',role:'Museum guide',character:'female',face:'deep',clothing:'classic'});d.look.headwear='none';guide.setBeanLook(d.look,{...d.outfit,shirt:P.ink,shirt2:P.plinth});}

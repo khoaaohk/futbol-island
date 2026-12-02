@@ -69,7 +69,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
   for(const g of X.GALLERIES)assert.ok(D.GALLERY_DADO[g.id],g.id+' has its own dado paint');}
  // 5. source rules
  const scene=read('lib/museum/museumScene.ts'),kit=read('lib/town/comicGalleryInterior.ts'),dress=read('lib/museum/museumComicDress.ts');
- assert.match(scene,/const roomLook=installComicRoomLook\(renderer\),comic=!!roomLook,comicDress=comic\?dressMuseum\(comicRoomTime\(\)\):null/,'the island look through comicRoomLook.ts; nothing without ?look=comic');
+ assert.match(scene,/const roomLook=installComicRoomLook\(renderer\),comic=!!roomLook;track\.look=roomLook;\n yield;[^\n]*\n const comicDress=comic\?dressMuseum\(comicRoomTime\(\)\):null/,'the island look through comicRoomLook.ts; nothing without ?look=comic');
  assert.ok(!/installComicLook\(|COMIC_COMPOSITE_FRAG|toneMapping\s*=/.test(scene.replace(/ function (applyRoomState|restoreIslandState)\(\)\{[^\n]*/g,'')+dress+kit),'no second look, no tone-map change (rooms R4: only the in-page hall swaps its state in / the island\'s back)');
  assert.equal((scene.match(/new T\.DirectionalLight\(/g)||[]).length,1,'still one directional light');assert.equal((scene.match(/new T\.(Point|Spot|RectArea)Light\(/g)||[]).length,0,'no real-time lamp lights');assert.ok(!/shadowMap\.enabled=true/.test(scene),'no shadow maps');
  assert.match(scene,/if\(!comic\)\{const f=\(w:number,d:number,x:number,z:number\)=>/,'the shipped floor is untouched without the look');

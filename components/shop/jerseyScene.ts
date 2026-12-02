@@ -26,6 +26,7 @@
  *    (lib/shop/studioFrameCap.ts); dt runs from the last rendered frame, so the inertia is frame-rate independent. Desktop: uncapped.
  */
 import * as THREE from 'three';
+import {studioRenderer} from '@/lib/shop/studioRenderer';
 import {type JerseyDesign} from '@/lib/shop/jersey';
 import {paintAtlas,paintAtlasBase,paintAtlasPrints,JERSEY_SURFACE,regionAllowed,regionView} from '@/lib/shop/jerseyPaint';
 import {buildJersey,type MeshData} from '@/lib/shop/jerseyShape';
@@ -150,7 +151,7 @@ export function createJerseyScene(host:HTMLElement,opts:JerseySceneOptions):Jers
  const phone=coarse||Math.min(screen.width,screen.height)<768;
  const pixelRatio=Math.min(window.devicePixelRatio||1,phone?1.5:2);
  const texSize=phone?1024:2048;
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power',preserveDrawingBuffer:false});
+ const renderer=studioRenderer({antialias:true,alpha:true,powerPreference:'low-power',preserveDrawingBuffer:false});// rooms R4: the island's renderer while the in-page shop is the view (lib/shop/studioRenderer.ts)
  renderer.setPixelRatio(pixelRatio);
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.02;

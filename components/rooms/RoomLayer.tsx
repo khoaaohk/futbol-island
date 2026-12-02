@@ -23,6 +23,9 @@ import styles from './RoomLayer.module.css';
  * R3 groundwork: Town calls nearRef(x, z) from its frame; within 35 m of a Konbini door the room is prepared in idle slices (paused
  * while blocked: before frame 0, a match / lesson, the train), released beyond 80 m or after the tab is hidden 60 s. `&room_prep=0`
  * turns the proximity part off (cold-entry measurements).
+ * rooms-all (Dec 1): the page's ONLY room host: the Konbini (2 doors) built in, the History Museum and the Kit Shop as plugins
+ * (museumPlugin.tsx, shopPlugin.tsx), the arcade next. One door map, one held room: preparing / tapping any room releases the held one
+ * (roomHost.prepare 'switch'), so a map / teleport jump to a door never holds two. No other layer may call createRoomHost.
  */
 export type RoomBridge={renderer:WebGLRenderer;camera:Camera;party:IslandPartyBridge|null;blocked():boolean};
 type View={kind:'idle'}|{kind:'ring';x:number;y:number;label?:string}|{kind:'slow';label?:string}|{kind:'opening';door:KonbiniDoor}|{kind:'inside';door:KonbiniDoor}|{kind:'back'}
@@ -138,7 +141,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
  useEffect(()=>()=>{const h=hostRef.current;if(h?.phase==='inside')h.leave(resume);h?.release('unmount');hostRef.current=null;},[]);// eslint-disable-line react-hooks/exhaustive-deps
  // Test / measurement hook (scripts + rooms-trip probes): the host's phase and the held key.
  useEffect(()=>{(window as unknown as {__rooms?:unknown}).__rooms={get phase(){return hostRef.current?.phase??'idle';},get key(){return hostRef.current?.key??null;},get readyMs(){return hostRef.current?.readyMs??0;},get view(){return viewRef.current;},
-  get bytes(){return hostRef.current?.instance?.bytes?.()??0;},get buildMs(){return (hostRef.current?.instance as KonbiniRoomInstance|null)?.buildMs??0;},prepare:(d:KonbiniDoor)=>{const b=bridge.current;return b?host().prepare(def(d,b.renderer)):Promise.resolve(false);},release:()=>hostRef.current?.release('test'),
+  get bytes(){return hostRef.current?.instance?.bytes?.()??0;},get buildMs(){return (hostRef.current?.instance as KonbiniRoomInstance|null)?.buildMs??0;},get slices(){return (hostRef.current?.instance as {slices?:number}|null)?.slices??0;},get maxSliceMs(){return (hostRef.current?.instance as {maxSliceMs?:number;longestSliceMs?:number}|null)?.maxSliceMs??(hostRef.current?.instance as {longestSliceMs?:number}|null)?.longestSliceMs??0;},prepare:(d:KonbiniDoor)=>{const b=bridge.current;return b?host().prepare(def(d,b.renderer)):Promise.resolve(false);},release:()=>hostRef.current?.release('test'),
   // R4: prepare any room by host key ('museum:main'), the held instance (slices / stale readouts), its stale check
   prepareKey:(key:string)=>{const b=bridge.current,d=b?defByKey(key,b.renderer):null;return d?host().prepare(d):Promise.resolve(false);},get instance(){return hostRef.current?.instance??null;},stale:()=>!!hostRef.current?.instance?.stale?.()};
   return()=>{delete (window as unknown as {__rooms?:unknown}).__rooms;};
