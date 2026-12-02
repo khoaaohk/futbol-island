@@ -1104,3 +1104,5 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
 .local-overview[data-look=comic] .minimap-terrain{opacity:.48}
 .local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:.4}
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}
+/* Rooms R2 (components/rooms/RoomLayer.tsx): while an in-page room is the view the island HUD hides; the scene canvas stays (the room draws into it). No layout change: the island comes back exactly as it was. */
+.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]){visibility:hidden!important}

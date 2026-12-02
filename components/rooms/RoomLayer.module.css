@@ -2,9 +2,7 @@
 .layer{position:fixed;inset:0;z-index:80;pointer-events:none}
 .layer>*{pointer-events:auto}
 .layer[data-room-layer=idle]{display:contents}
-/* While a room is the view the island's HUD hides (the scene canvas stays: the room draws into it); no layout change, so the island
-   comes back exactly as it was. */
-:global(.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer])){visibility:hidden!important}
+/* The island HUD hiding while a room is the view lives in app/globals.css (.room-inpage-inside: a global selector). */
 /* The in-world ring at the door (a screen-space ring anchored to the door's projected spot; --p = 0..1 progress) */
 .ring{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:none!important;
  background:conic-gradient(#fff calc(var(--p,0)*360deg),rgba(255,255,255,.28) 0);
