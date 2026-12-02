@@ -3,16 +3,16 @@
 // usage: node tests/rig-share.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),ts=require('typescript'),T=require('three');
 const ROOT=path.join(__dirname,'..');
-/** A fresh module graph; `share` false stubs lib/memSwitches.ts so mem_rigshare reads off (as `&mem_rigshare=0`). */
+/** A fresh module graph; lib/memSwitches.ts is stubbed so mem_rigshare reads `share` (true = `&mem_rigshare=1`, false = the default / `=0`). */
 function graph(share){const loaded=new Map(),stub=path.join(ROOT,'lib/memSwitches.ts');
  function load(file){file=path.resolve(ROOT,file);if(loaded.has(file))return loaded.get(file);
-  if(!share&&file===stub){const real=load2(file);const m={...real,memOn:(n,q)=>n==='rigshare'?false:real.memOn(n,q)};loaded.set(file,m);return m;}
+  if(file===stub){const real=load2(file);const m={...real,memOn:(n,q)=>n==='rigshare'?share:real.memOn(n,q)};loaded.set(file,m);return m;}
   return load2(file);}
- function load2(file){const key=file+(file===stub&&!share?'#real':'');if(loaded.has(key))return loaded.get(key);const m={exports:{}};loaded.set(key,m.exports);
+ function load2(file){const key=file+(file===stub?'#real':'');if(loaded.has(key))return loaded.get(key);const m={exports:{}};loaded.set(key,m.exports);
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,
-   {module:m,exports:m.exports,Math,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+(fs.existsSync(path.resolve(path.dirname(file),id+'.ts'))?'.ts':'.tsx'))):require(id)});
+   {module:m,exports:m.exports,Math,URLSearchParams,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+(fs.existsSync(path.resolve(path.dirname(file),id+'.ts'))?'.ts':'.tsx'))):require(id)});
   loaded.set(key,m.exports);return m.exports;}
- return {CS:load('lib/graphics/characterStyle.ts'),P:load('lib/graphics/player.ts'),C:load('lib/graphics/rigGeometryCache.ts')};}
+ return {CS:load('lib/graphics/characterStyle.ts'),P:load('lib/graphics/player.ts'),C:load('lib/graphics/rigGeometryCache.ts'),M:load2(stub)};}
 const ON=graph(true),OFF=graph(false);
 let n=0;const t=(name,fn)=>{try{fn();n++;}catch(e){console.error('FAIL',name);throw e;}};
 /** Every entry at zero users (idle), then the trim disposes them all: the cache is empty. */
@@ -84,5 +84,9 @@ t('mem_rigshare=0: one geometry set per rig, as before',()=>{
  const parts=[...geoms(b.root)].filter(part);assert.ok(parts.length>=20);for(const g of parts)assert.ok(!ga.has(g),'no body-part geometry shared');
  assert.equal(OFF.C.rigGeometryStats.made,0);const gone=disposals(()=>{a.dispose();b.dispose();});assert.ok(gone.size>=2*20,'each rig disposes its own set');
 });
-t('switch documented in lib/memSwitches.ts',()=>{const s=fs.readFileSync(path.join(ROOT,'lib/memSwitches.ts'),'utf8');assert.match(s,/'rigshare'/);assert.match(s,/mem_rigshare=0/);});
+t('switch documented in lib/memSwitches.ts',()=>{const s=fs.readFileSync(path.join(ROOT,'lib/memSwitches.ts'),'utf8');assert.match(s,/'rigshare'/);assert.match(s,/mem_rigshare=1  OPT-IN/);});
+t('ships DARK (rc-dark Dec 1): off by default on every path, on only with &mem_rigshare=1, mem=0 wins',()=>{const M=graph(true).M;
+ for(const q of ['','?prebuilt=1','?prebuilt=0','?mem_rigshare=0','?mem_rigshare=1&mem=0'])assert.equal(M.memOn('rigshare',q),false,'off: '+q);
+ assert.equal(M.memOn('rigshare','?mem_rigshare=1'),true);assert.equal(M.memOn('rigshare','?mem_rigshare=1&prebuilt=0'),true);
+ assert.match(fs.readFileSync(path.join(ROOT,'lib/graphics/player.ts'),'utf8'),/const share=memOn\('rigshare'\);/,'createPlayer reads the switch');});
 console.log(`rig-share: ${n} checks passed`);

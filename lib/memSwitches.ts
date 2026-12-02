@@ -14,8 +14,8 @@
  *                   (lib/graphics/canvasRelease.ts; on = released to 1x1 after upload, restored on a redraw; `&cx=texfree` is a no-op alias)
  *   mem_lazyfx=0    the 11 driver reaction bubbles (768x192) and the goal effects (lightning / badge) are drawn and uploaded at island start-up again,
  *                   instead of the first time each is needed (lib/graphics/streetTraffic.ts, lib/town/matchEffects.ts)
- *   mem_rigshare=0  every character rig (createPlayer) makes its own body-part geometries again (~40 per rig), instead of sharing one
- *                   reference-counted set (lib/graphics/rigGeometryCache.ts; same picture, fewer objects and buffers)
+ *   mem_rigshare=1  OPT-IN (dark, Dec 1): every character rig (createPlayer) shares one reference-counted set of body-part geometries
+ *                   (lib/graphics/rigGeometryCache.ts; same picture, fewer objects and buffers); off / mem_rigshare=0 = its own ~40 per rig (live)
  *   mem_freeup=0    an island chunk's CPU copy waits for the 15 s free passes again, instead of going right after its own upload slice
  *                   (lib/graphics/freeAtUpload.ts; only where geometry freeing is on: phones / tablets under comic)
  *   mem_slices=0    the shore bake draws (and so uploads) every ground chunk not yet on the GPU in ONE task again, instead of Town
@@ -35,7 +35,7 @@ function search():string{try{if(typeof window==='undefined'||!window.location)re
 import {prebuiltPathPacks} from './prebuiltPath';import {flFast} from './fastload';
 /** fastload-1 fl_fast (lib/fastload.ts): a desktop / laptop with the memory loads unpaced: these switches are off unless `mem_<name>=1`. */
 const FAST_OFF:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['gap','upload','canvas','freeup','slices','calm','links']);
-const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm']);
+const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm','rigshare']);/* rigshare ships dark (rc-dark Dec 1): on only with &mem_rigshare=1 */
 /** On by default only on the pre-built path (see above). */
 const PB_DEFAULT:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['freeup','slices','calm','links']);
 /** true / false, or null = "the path decides" (PB_DEFAULT with no explicit `mem_<name>`; `?prebuilt=0` = off as before). */
