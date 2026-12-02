@@ -59,6 +59,8 @@
  *   gp:<step>_<game>               game pages to Play (GAME_PLAY_COUNT_IDS, lib/analytics/gamePlayIds.ts; Nov 22 2026): per arcade
  *                                  game, its page's views, Play taps on its page (once per view) and Play taps on its /games card.
  *                                  Never a URL or anything about the visitor.
+ *   fs:<row>:<metric>              the lag field (lib/perf/frameStatIds.ts; Dec 2 2026): frame-time totals per coarse device / screen /
+ *                                  place / state / graphics / build / browser row. Never an id, a user agent or an exact size.
  *   mm:<event>                     the investor page /marketing (MARKETING_VISIT_COUNT_IDS, lib/analytics/marketingVisit.ts;
  *                                  Nov 5 2026): views, stay seconds and stay band from the browser; where (mm:g_<geo>) and
  *                                  when (mm:h_<weekday>_<hour>) are added by the ingest only (marketingVisitGeo.ts)
@@ -73,6 +75,7 @@ import {SITE_FUNNEL_COUNT_IDS} from './siteFunnelIds';
 import {GAME_PLAY_COUNT_IDS} from './gamePlayIds';
 import {isSearchId} from './searchIds';
 import {GASHAPON_TOYS} from '../gashapon/toys';
+import {isFrameStatId} from '../perf/frameStatIds';
 
 export const LEARN_FORMATS=['7v7','9v9','11v11','futsal'] as const;
 export type LearnFormat=typeof LEARN_FORMATS[number];
@@ -491,6 +494,8 @@ export function isCountId(id:string):boolean{
  if(FIXED.has(id)||ENGAGE_CARD_NUMBER_RE.test(id))return true;
  // se:<landing>:<engine> (Nov 10 2026, searchIds.ts): a search or AI-assistant arrival on a public page; engine names are a fixed list.
  if(id.startsWith('se:'))return isSearchId(id);
+ // fs:<row>:<metric> (Dec 2 2026, lib/perf/frameStatIds.ts): the lag field's smoothness totals, coarse rows only.
+ if(id.startsWith('fs:'))return isFrameStatId(id);
  const p=id.split(':');
  if(p.length===2&&/^l[oesfa]$/.test(p[0]))return !!lessonInfo(p[1]);
  const l=lessonInfo(p[1]);if(!l)return false;

@@ -126,6 +126,10 @@ export const sessionStartRt=():0|1|null=>startRt;
 let startSearch=false;
 export const sessionFromSearch=():boolean=>startSearch;
 export function onPageHide(fn:()=>void):()=>void{pageHideHooks.add(fn);return()=>{pageHideHooks.delete(fn);};}
+/** Dec 2 2026 (lag field, lib/perf/frameStats.ts): hooks run at the start of every beat (timer, hide, pagehide), so totals kept
+ *  outside the counter map are counted just in time to ride that beat. Never throw into the beat. Returns the cleanup. */
+const beforeBeatHooks=new Set<()=>void>();
+export function onBeforeBeat(fn:()=>void):()=>void{beforeBeatHooks.add(fn);return()=>{beforeBeatHooks.delete(fn);};}
 /** Learning counters waiting for the next beat (id → n). Only filled while a tracker runs. */
 const countAcc=new Map<string,number>();
 /** Nov 13 2026 (scripts/smoke-fishing.mjs, the "can a kid fish" release check): a test-only tally of every count() whose id
@@ -263,6 +267,7 @@ export function startTracker(env:TrackerEnv){
  }
  /** Send what accumulated since the last beat; nothing at all when there is under a second and no page view. */
  function beat(){
+  for(const f of beforeBeatHooks)try{f();}catch{}
   flush();
   if(acc<1000&&!pend&&!countAcc.size)return;
   const round=(o:Record<string,number|undefined>)=>{const r:Record<string,number>={};for(const [k,v] of Object.entries(o)){const n=Math.round(v||0);if(n>0)r[k]=n;}return r;};

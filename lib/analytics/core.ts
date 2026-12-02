@@ -33,6 +33,7 @@ import type {SourcesSummary} from './live';
 import type {SearchReport} from './searchReport';
 import type {AiReport} from './aiReport';
 import type {SiteFunnelReport} from './siteFunnelReport';
+import type {SmoothReport} from './smoothReport';
 import type {GamePlayReport} from './gamePlayReport';
 import type {SponsorReport} from './sponsor';
 import type {EmoteReport,PartyReport} from './partyReport';
@@ -611,6 +612,8 @@ export type Report={
  /** Nov 20 2026: "Site pages to Play" (lib/analytics/siteFunnelReport.ts): per site section views, Play taps, reached, played; exact. */
  siteFunnel?:SiteFunnelReport|null;
  /** Nov 22 2026: "Game pages to Play" (lib/analytics/gamePlayReport.ts): per arcade game, page views, Play taps, hub taps, launches; exact. */
+ /** Dec 2 2026: "Smoothness" (lib/analytics/smoothReport.ts): frame-time totals from players' devices (the lag field, fs: ids). */
+ smooth?:SmoothReport|null;
  gamePlays?:GamePlayReport|null;
 };
 
