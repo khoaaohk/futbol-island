@@ -82,8 +82,8 @@ await ok('histogram: frame time per band, s36 / s52, freezes and worst; units wi
  s.frame(5,3000,3000);r=s.fold(DIMS,false,()=>0);assert.equal(r['fs:d_iphone_393x852:w4'],1);assert.equal(r['fs:d_iphone_393x852:w1'],undefined,'w1 not again');
  // the carried remainder (3.37 + 3 s = 6.37 s -> 1 unit, 1.37 s left); final rounds 1.37/5 up when rand < .274
  assert.equal(r['fs:d_iphone_393x852:t'],1);
- r=s.fold(DIMS,true,()=>0.2);assert.equal(r['fs:d_iphone_393x852:t'],1,'final: 1.37 s rounds up at rand .2');
- r=s.fold(DIMS,true,()=>0.2);deq(r,{},'nothing left after a final fold');
+ r=s.fold(DIMS,true,()=>0.8);assert.equal(r['fs:d_iphone_393x852:t'],1,'final: 1.37 s (0.274 unit) rounds up when the offset is >= .726');
+ r=s.fold(DIMS,true,()=>0.8);deq(r,{},'nothing left after a final fold');
  // caps: 400 s in one band -> 50 now, 30 next time
  const c=FS.createFrameStats();for(let i=0;i<12000;i++)c.frame(1,33.3333333,0);
  r=c.fold(DIMS,false,()=>0);assert.equal(r['fs:d_iphone_393x852:t'],50);r=c.fold(DIMS,false,()=>0);assert.equal(r['fs:d_iphone_393x852:t'],29);
@@ -99,8 +99,8 @@ await ok('segments: place and state switch independently; each keeps its own tim
  s.setWhere('stadium','walking');for(let i=0;i<150;i++)s.frame(1,33.4,0);
  s.setWhere('stadium','match');s.frame(5,400,400);
  s.share('q_2_5',12000);s.share('h_1',12000);s.governor(false);s.governor(false);s.governor(true);
- const r=s.fold(DIMS,true,()=>0.99);assertReportShape(r);
- assert.equal(r['fs:p_spawm:t'],undefined);assert.equal(r['fs:p_spawn:t'],5,'10.02 + 18 s = 28.02 s at spawn -> 5');assert.equal(r['fs:p_spawn:s36'],3,'18 s slow at spawn (3.6 units, final rounds down at .99)');
+ const r=s.fold(DIMS,true,()=>0);assertReportShape(r);
+ assert.equal(r['fs:p_spawm:t'],undefined);assert.equal(r['fs:p_spawn:t'],5,'10.02 + 18 s = 28.02 s at spawn -> 5');assert.equal(r['fs:p_spawn:s36'],3,'18 s slow at spawn (3.6 units, final rounds down at offset 0)');
  assert.equal(r['fs:s_standing:t'],2);assert.equal(r['fs:s_standing:s36'],undefined);assert.equal(r['fs:s_walking:t'],4,'18 + 5.01 s walking');
  assert.equal(r['fs:p_stadium:t'],1);assert.equal(r['fs:s_match:z2'],1);assert.equal(r['fs:s_match:w1'],1);assert.equal(r['fs:p_spawn:w1'],undefined);
  assert.equal(r['fs:q_2_5:t'],2);assert.equal(r['fs:h_1:t'],2);assert.equal(r['fs:gv:down'],2);assert.equal(r['fs:gv:up'],1);
@@ -194,7 +194,7 @@ await ok('?fps=1 readout: fps, p50 / p95 over 5 s, freezes in 60 s with the wors
  const txt=r.text({now,ratio:2.5,mp:2.1,tier:1,zone:'street',state:'walking',gov:'1 severe: p90 120 ms',cost:.0021,sending:true});
  const [l1,l2,l3,l4]=txt.split('\n');
  assert.match(l1,/^2\d fps · p50 33\.3 · p95 33\.3 ms \(5 s\)$/,l1);assert.equal(l2,'freezes >100 ms (60 s): 3 · worst 150 ms');assert.equal(l3,'sharp 2.50 · 2.1 MP · heat 1');assert.equal(l4,'street · walking');
- assert(txt.includes('gov: 1 severe')&&txt.includes('lag field on · 0.0021 ms/frame'));
+ assert(txt.includes('gov: 1 severe')&&txt.includes('lag field on · 0.002 ms/frame'));
  assert.equal(RD.percentile(new Float32Array([5,1,4,2,3]),5,.5),3);
 });
 

@@ -46,7 +46,7 @@ export function createFpsReadout(doc:Document|null=typeof document!=='undefined'
     `${i.zone||'?'} · ${i.state||'?'}`,
     i.gov?`gov: ${i.gov.slice(0,48)}`:'gov: no step yet',
     warm?`warm: ${warm.slice(0,48)}`:'',
-    `lag field ${i.sending?'on':'off (not sending)'} · ${i.cost.toFixed(4)} ms/frame`].filter(Boolean).join('\n');
+    `lag field ${i.sending?'on':'off (not sending)'} · ${i.cost<.001?'< 0.001':i.cost.toFixed(3)} ms/frame`].filter(Boolean).join('\n');
   },
   render(i:ReadoutInfo){mount();if(el)el.textContent=this.text(i);},
   dispose(){el?.remove();el=null;},

@@ -46,19 +46,20 @@ export function createFrameStats(){
   a[T]+=iv;a[B+bk]+=iv;if(bk>=2)a[S36]+=iv;if(bk>=3)a[S52]+=iv;
   if(freeze>100){a[Z1]++;if(freeze>250)a[Z2]++;if(freeze>a[W])a[W]=freeze;}
  }
- /** Whole units of a time slot (remainder kept; on `final` the remainder is rounded at random, so totals stay unbiased). */
- function units(a:Float64Array,i:number,final:boolean,rand:()=>number):number{
-  let u=Math.floor(a[i]/UNIT_MS);
-  if(final){if(rand()<(a[i]-u*UNIT_MS)/UNIT_MS)u++;a[i]=0;}else a[i]-=u*UNIT_MS;
+ /** Whole units of a time slot (remainder kept). On `final` the remainder is rounded with ONE random offset `j` shared by every slot
+  *  of the report (unbiased, and the rows of one session round alike, so a single session's rows agree). */
+ function units(a:Float64Array,i:number,final:boolean,j:number):number{
+  let u=Math.floor(a[i]/UNIT_MS+(final?j:0));
+  if(final)a[i]=0;else a[i]-=u*UNIT_MS;
   if(u>MAX_EMIT){a[i]+=(u-MAX_EMIT)*UNIT_MS;u=MAX_EMIT;}
   return u;
  }
  function counts(a:Float64Array,i:number):number{const n=Math.min(MAX_EMIT,a[i]);a[i]-=n;return n;}
  /** The row's values for this report (and reset). */
- function take(a:Float64Array,final:boolean,rand:()=>number){
-  const v:Record<string,number>={t:units(a,T,final,rand)};
-  for(let k=0;k<6;k++)v['b'+k]=units(a,B+k,final,rand);
-  v.s36=units(a,S36,final,rand);v.s52=units(a,S52,final,rand);v.z1=counts(a,Z1);v.z2=counts(a,Z2);
+ function take(a:Float64Array,final:boolean,j:number){
+  const v:Record<string,number>={t:units(a,T,final,j)};
+  for(let k=0;k<6;k++)v['b'+k]=units(a,B+k,final,j);
+  v.s36=units(a,S36,final,j);v.s52=units(a,S52,final,j);v.z1=counts(a,Z1);v.z2=counts(a,Z2);
   const band=worstBand(a[W]);for(let w=a[R]+1;w<=band;w++)v['w'+w]=1;if(band>a[R])a[R]=band;
   return v;
  }
@@ -75,13 +76,13 @@ export function createFrameStats(){
   get zone(){return zone;},get state(){return state;},
   /** The report: counter ids -> whole values (each <= MAX_EMIT). Rows with nothing are left out. */
   fold(d:FieldDims,final:boolean,rand:()=>number=Math.random):Record<string,number>{
-   const out:Record<string,number>={};
-   if(sess[T]>0||sess[Z1]>0){const v=take(sess,final,rand);
+   const out:Record<string,number>={},j=final?rand():0;
+   if(sess[T]>0||sess[Z1]>0){const v=take(sess,final,j);
     put(out,`d_${d.device}_${d.screen}`,v,D_M);put(out,`g_${d.path}_${d.look}`,v,G_M);put(out,`b_${d.build}`,v,G_M);
     put(out,`r_${d.browser}`,v,R_M);put(out,`x_${d.dpr}`,v,R_M);if(d.mem)put(out,`x_${d.mem}`,v,R_M);}
-   for(const [z,a] of places)if(a[T]>0||a[Z1]>0)put(out,'p_'+z,take(a,final,rand),PS_M);
-   for(const [s,a] of states)if(a[T]>0||a[Z1]>0)put(out,'s_'+s,take(a,final,rand),PS_M);
-   for(const [k,ms] of shares){let u=Math.floor(ms/UNIT_MS),left=ms-u*UNIT_MS;if(final){if(rand()<left/UNIT_MS)u++;left=0;}if(u>MAX_EMIT){left+=(u-MAX_EMIT)*UNIT_MS;u=MAX_EMIT;}
+   for(const [z,a] of places)if(a[T]>0||a[Z1]>0)put(out,'p_'+z,take(a,final,j),PS_M);
+   for(const [s,a] of states)if(a[T]>0||a[Z1]>0)put(out,'s_'+s,take(a,final,j),PS_M);
+   for(const [k,ms] of shares){let u=Math.floor(ms/UNIT_MS),left=ms-u*UNIT_MS;if(final){u=Math.floor(ms/UNIT_MS+j);left=0;}if(u>MAX_EMIT){left+=(u-MAX_EMIT)*UNIT_MS;u=MAX_EMIT;}
     if(left>0)shares.set(k,left);else shares.delete(k);if(u>0)out[fsId(k,'t')]=u;}
    const up=Math.min(MAX_EMIT,govUp),down=Math.min(MAX_EMIT,govDown);govUp-=up;govDown-=down;if(up)out[fsId('gv','up')]=up;if(down)out[fsId('gv','down')]=down;
    return out;
