@@ -13,7 +13,7 @@ import {createStuckWatch} from '../konbini/konbiniPath';
 import {BALL_PLINTH,ROOM,WING,FLOOR,CASE,CASE_PLACES,DESK,GUIDE,TIMELINE,KIT_WALL,WING_PARTITION,GALLERY_SIGNS,ZOOM_STOPS,museumPois,museumObstacles,museumBlocked,findMuseumPath,type MuseumPoi} from './museumLayout';
 import {paintMuseumAtlas,ATLAS,SIGN_RECTS,SIGN_ASPECT,PLACARD,placardRect,TIMELINE_RECT,KIT_RECTS,DESK_RECT,GLOW_RECT,accentOf,type Rect} from './museumAtlas';
 import {museumSfx} from './museumSound';
-import {createExhibitSculptures,SCULPTURE_TOP} from './museumExhibits';
+import {createExhibitSculptures,SCULPTURE_TOP,type ExhibitSculptures} from './museumExhibits';
 import {createBallMaterial} from './wcBalls/ballViewer';
 import {ballDesign} from './wcBalls/designs';
 import {museumRoomHooks,type MuseumHookSource,type MuseumRoomLayer} from '../multiplayer/rooms/museumHooks';
@@ -200,10 +200,14 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  // The sculptures (lib/museum/museumExhibits.ts): one still object per open case, merged into the static mesh.
  // Pieces that should read as lit (the floodlight heads) are unlit prints on the atlas's glow swatch: no extra draw.
  const glowUv=[(GLOW_RECT.x+GLOW_RECT.w/2)/ATLAS,1-(GLOW_RECT.y+GLOW_RECT.h/2)/ATLAS];
- const exhibits=createExhibitSculptures({open:input.open,add:(geo,x,y,z,hex,rx,ry,rz,s)=>add(geo,x,y,z,hex,rx,ry,rz,s),shadow:(x,y,z,rx,rz)=>shade(x,y,z,rx,rz),
+ // Rooms R4: built in groups of cases (one slice each; same sculptures, same merged mesh contents), the page runs them in one go.
+ const exhibits:ExhibitSculptures={built:new Set<string>(),solo:[]};
+ for(const open of sculptureGroups(input.open)){const part=createExhibitSculptures({open,add:(geo,x,y,z,hex,rx,ry,rz,s)=>add(geo,x,y,z,hex,rx,ry,rz,s),shadow:(x,y,z,rx,rz)=>shade(x,y,z,rx,rz),
   glow:geo=>{const g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal')g.deleteAttribute(k);
    const n=g.attributes.position.count,uv=new Float32Array(n*2);for(let i=0;i<n;i++){uv[i*2]=glowUv[0];uv[i*2+1]=glowUv[1];}g.setAttribute('uv',new T.BufferAttribute(uv,2));
    g.setAttribute('aCut',new T.BufferAttribute(new Float32Array(n),1));glows.push(g);}});
+  part.built.forEach(id=>exhibits.built.add(id));exhibits.solo.push(...part.solo);yield;// slice
+ }
  yield;// slice
  // The World Cup ball plinth (Oct 5 2026): a round pedestal with the 2026 ball on a brass cup; looking at it opens the gallery.
  {const P=BALL_PLINTH;add(new T.CylinderGeometry(P.r,P.r*1.08,P.h,28),P.x,P.h/2,P.z,'#294f43');add(new T.CylinderGeometry(P.r*1.12,P.r*1.12,.05,28),P.x,P.h+.025,P.z,'#e7b94a');
@@ -523,3 +527,10 @@ export function* buildMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  };
 }
 export type MuseumScene=ReturnType<typeof createMuseumScene>;
+/** Rooms R4: the open cases in groups of SCULPTURE_GROUP (EXHIBITS order), each map holding only its own ids (one build slice each). */
+const SCULPTURE_GROUP=5;
+function sculptureGroups(open:Readonly<Record<string,boolean>>):Record<string,boolean>[]{
+ const ids=EXHIBITS.map(e=>e.id).filter(id=>open[id]),out:Record<string,boolean>[]=[];
+ for(let i=0;i<ids.length;i+=SCULPTURE_GROUP)out.push(Object.fromEntries(ids.slice(i,i+SCULPTURE_GROUP).map(id=>[id,true])));
+ return out;
+}
