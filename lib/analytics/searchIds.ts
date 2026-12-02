@@ -60,6 +60,11 @@ export function landingKey(pathname:string):string{
  if(typeof pathname!=='string')return 'other';
  const p=pathname.split(/[?#]/)[0].replace(/\/+$/,'')||'/';
  if(p==='/')return 'home';
+ /* Dec 1 2026 (seo-ai, AI-assistant landing pages): a Spanish page is its English twin's key behind "E" ("/es" → "Ehome",
+  * "/es/learn/soccer-terms/chip" → "EHsoccerDtermsSchip"), so an assistant's Spanish landings are named instead of "other".
+  * Same counter, same shape, same privacy (a total per page and engine per day). */
+ if(p==='/es')return 'Ehome';
+ if(p.startsWith('/es/')){const k=landingKey(p.slice(3));return k==='other'||k==='home'||k.length>51?'other':'E'+k;}
  if(!PATH_RE.test(p)||!(PUBLIC_SECTIONS as readonly string[]).includes(p.split('/')[1]))return 'other';
  let rest=p.slice(1),code='';
  for(const [pre,c] of PREFIX)if(rest.startsWith(pre)&&rest.length>pre.length){code=c;rest=rest.slice(pre.length);break;}
@@ -69,6 +74,7 @@ export function landingKey(pathname:string):string{
 /** The path a key stands for ("other" → "(other pages)"). */
 export function landingPath(key:string):string{
  if(key==='home')return '/';if(key==='other')return '(other pages)';
+ if(key==='Ehome')return '/es';if(key[0]==='E'&&key.length>1)return '/es'+landingPath(key.slice(1));
  const pre=PREFIX.find(([,c])=>key[0]===c),body=(pre?key.slice(1):key).replace(/S/g,'/').replace(/D/g,'-').replace(/P/g,'.');
  return '/'+(pre?pre[0]:'')+body;
 }
