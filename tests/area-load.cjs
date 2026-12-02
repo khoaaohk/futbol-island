@@ -61,6 +61,10 @@ const setSearch=s=>{globalThis.location={search:s};};
  let left=packs.reduce((s,p)=>s+(all.has(p.id)&&!pl.release.includes(p.id)?p.arr||0:0),0);
  assert.ok(left<=A.NEAR_BUDGET||pl.release.length===packs.filter(p=>p.tile&&A.packDistance(p,103,-20)>150).length,'budget');
  assert.ok(pl.release.every(id=>packs.find(p=>p.id===id).tile),'globals never released');
+ // no thrash: a player standing at the spawn on a low-memory phone settles (fills then nothing; no release / refetch cycle)
+ {const r=new Set(res);let rel=0,fe=0;for(let k=0;k<12;k++){const q=A.planResidency({packs,resident:r,pending:new Set(),px:103,pz:-20,release:true});
+   if(k>=3){rel+=q.release.length;fe+=q.fetch.length;}for(const id of q.release)r.delete(id);for(const id of q.fetch)r.add(id);}
+  assert.equal(rel+fe,0,`settled: ${rel} releases, ${fe} fetches after step 3`);}
  console.log('4 phase 2: %d packs nearest first (velocity leads); low memory fetches <= 220 m; all resident %s MiB -> %d released, %s MiB left (budget 100): ok',raw.packs.length-res.size,(allArr/1048576).toFixed(0),pl.release.length,(left/1048576).toFixed(0));
  // 5 hysteresis: one tile pack, player walks away along x
  const p1=packs.find(p=>p.tile&&p.tb);const bx=p1.tb[2];const at=dx=>({px:bx+dx,pz:(p1.tb[1]+p1.tb[3])/2});

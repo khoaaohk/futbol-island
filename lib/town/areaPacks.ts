@@ -170,22 +170,28 @@ export type ResidencyInput={packs:readonly (AreaPack&{arr?:number})[];resident:R
  * One residency step: which packs to request (in order) and which to release. Fill: every pack within fillR (+extraR) of the player,
  * of the player `lead` s ahead, or within r of a point; with release off every pack is wanted (nearest first). Release (low-memory
  * only): resident tile packs beyond releaseR (+extraR) of all of those (hysteresis: 220 in / 260 out); then, while the resident
- * decoded bytes (`arr`) pass `budget`, the furthest resident packs beyond keepR. Global packs are never released.
+ * decoded bytes (`arr`) pass `budget`, the furthest resident packs beyond keepR. Fills stop at the budget (urgent packs excepted), so
+ * a pack the budget squeezed out is not fetched again (no thrash). Urgent packs (the view needs them now) and global packs are never released.
  */
 export function planResidency(i:ResidencyInput):{fetch:string[];release:string[]}{
  const lead=i.lead??LEAD_S,ex=i.extraR??0,fillR=(i.fillR??FILL_R)+ex,relR=(i.releaseR??RELEASE_R)+ex,keepR=i.keepR??KEEP_R,fx=i.px+(i.vx??0)*lead,fz=i.pz+(i.vz??0)*lead,pts=i.points??[];
  const dist=(p:AreaPack)=>{let d=Math.min(packDistance(p,i.px,i.pz),packDistance(p,fx,fz));for(const q of pts)d=Math.min(d,Math.max(0,packDistance(p,q.x,q.z)-q.r));return d;};
  const order=phase2Order(i.packs.filter(p=>!i.pending.has(p.id)),i.resident,i.px,i.pz,i.vx??0,i.vz??0,{lead,urgent:i.urgent});
- const byId=new Map(i.packs.map(p=>[p.id,p]));
- const fetch=i.release?order.filter(id=>{const p=byId.get(id)!;return !p.tile||i.urgent?.has(id)||dist(p)<=fillR;}):order;
- // points first (a travel hold waits on them), then the rest in phase-2 order
- if(pts.length){const near=fetch.filter(id=>{const p=byId.get(id)!;return pts.some(q=>packDistance(p,q.x,q.z)<=q.r);});const s=new Set(near);fetch.splice(0,fetch.length,...near,...fetch.filter(id=>!s.has(id)));}
- const release:string[]=[];
- if(i.release){const res=i.packs.filter(p=>p.tile&&i.resident.has(p.id)).map(p=>({p,d:dist(p)}));
-  for(const r of res)if(r.d>relR)release.push(r.p.id);
-  const budget=i.budget??NEAR_BUDGET;let used=i.packs.reduce((s,p)=>s+(i.resident.has(p.id)&&!release.includes(p.id)?(p.arr??0):0),0);
-  if(used>budget)for(const r of res.filter(r=>!release.includes(r.p.id)&&r.d>keepR).sort((a,b)=>b.d-a.d)){if(used<=budget)break;release.push(r.p.id);used-=r.p.arr??0;}}
- // never fetch what this step releases (a budget squeeze would thrash): drop fetches further than the nearest release
- if(release.length){const rel=new Set(release),minRel=Math.min(...release.map(id=>dist(byId.get(id)!)));return {fetch:fetch.filter(id=>!rel.has(id)&&(!byId.get(id)!.tile||dist(byId.get(id)!)<minRel)),release};}
+ const byId=new Map(i.packs.map(p=>[p.id,p])),budget=i.budget??NEAR_BUDGET,urg=(id:string)=>!!i.urgent?.has(id);
+ const release:string[]=[];let fetch:string[];
+ if(!i.release)fetch=order;
+ else{
+  // 1 distance release (hysteresis: fill at fillR, release past relR); never a pack the view needs now
+  const res=i.packs.filter(p=>p.tile&&i.resident.has(p.id)).map(p=>({p,d:dist(p)}));
+  for(const r of res)if(r.d>relR&&!urg(r.p.id))release.push(r.p.id);
+  let used=i.packs.reduce((s,p)=>s+(i.resident.has(p.id)&&!release.includes(p.id)?(p.arr??0):0),0);
+  // 2 over the budget (urgent fills pushed it): the furthest resident packs beyond keepR that the view does not need
+  if(used>budget)for(const r of res.filter(r=>!release.includes(r.p.id)&&r.d>keepR&&!urg(r.p.id)).sort((a,b)=>b.d-a.d)){if(used<=budget)break;release.push(r.p.id);used-=r.p.arr??0;}
+  // 3 fill nearest first within fillR while the budget allows (urgent packs always): what the budget squeezed out is not refetched
+  fetch=[];for(const id of order){const p=byId.get(id)!,a=p.arr??0;if(release.includes(id))continue;
+   if(!p.tile||urg(id)){fetch.push(id);used+=a;continue;}if(dist(p)<=fillR&&used+a<=budget){fetch.push(id);used+=a;}}
+ }
+ // points first (a travel hold / viewer waits on them), then the rest in phase-2 order
+ if(pts.length){const near=fetch.filter(id=>{const p=byId.get(id)!;return pts.some(q=>packDistance(p,q.x,q.z)<=q.r);});const s=new Set(near);fetch=[...near,...fetch.filter(id=>!s.has(id))];}
  return {fetch,release};
 }
