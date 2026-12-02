@@ -74,6 +74,8 @@ const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look);
 if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
 r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
 const wi=D.writeWorldFiles(r,out,look);
+// town-bake (P3, pb_town): townsfolk plan, ride ramps, shore raster (scripts/bake-town.cjs); a failure leaves the device computing them
+if(look==='comic'&&process.env.FI_TOWN_BAKE!=='0')try{const TB=require('./bake-town.cjs');TB.writeTownFiles(TB.bakeTown(r,wi.files.gameplay.sha1),out,wi);}catch(e){console.warn('[town-bake] skipped: '+(e&&e.message));}
 if(process.env.FI_RINGREF==='1'){const rr=path.join(root,'_ringsref');fs.rmSync(rr,{recursive:true,force:true});fs.cpSync(out,rr,{recursive:true});}// area-packs: the v2 ring packs kept for tests (tests/packs-stable.cjs, tests/area-packs.cjs); never in a release build
 const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,prune:false});// packs-stable: stable keys, content-addressed /island/p/
 // publish: current.json last; older bakes of this look go
