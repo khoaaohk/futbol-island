@@ -71,4 +71,4 @@
 .root[data-hosted] .fade{display:none}
 
 /* rc-door (Dec 2 2026): a game deep link (/arcade?game=, html[data-arcade-deeplink] set before the first paint by app/arcade/page.tsx) opens on the arcade door light's tint (components/rooms/doorLight.ts DOOR_TINTS.arcade), not the navy room floor: light -> game card. */
-:global(html[data-arcade-deeplink]) .root:not([data-hosted]){background:radial-gradient(130% 95% at 50% 55%,#fff6fc 0%,#ffe0f4 48%,#ffc2ec 78%,#ff9fdd 100%);color:#4a1640}
+:global(html[data-arcade-deeplink]) .root:not([data-hosted]),:global(html[data-arcade-deeplink]) .game:has([data-arcade-game-loading]){background:radial-gradient(130% 95% at 50% 55%,#fff6fc 0%,#ffe0f4 48%,#ffc2ec 78%,#ff9fdd 100%);color:#4a1640}/* the game container (#233a43) takes the tint only while the game's card is up; the game itself keeps its own */

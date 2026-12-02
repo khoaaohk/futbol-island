@@ -402,7 +402,7 @@ async function doorCases(){
  {const pg=read('app/arcade/page.tsx'),alc=read('components/ArcadeLoading.module.css'),arc=read('components/ArcadeRoom.module.css');// rc-door: a game deep link opens on the door tint, no ArcadeLoading
   assert.match(pg,/<script dangerouslySetInnerHTML=\{\{__html:ARCADE_DEEPLINK_BOOT\}\}\/><ArcadeRoom\/>/,'the deep-link mark is set before the room paints');assert.match(pg,/\[\?&\]game=\[a-z\]/);
   assert.match(alc,/:global\(html\[data-arcade-deeplink\]\) \.screen:not\(\[data-arcade-game-loading\]\)\{display:none\}/,'deep link: no near-black room loader');
-  assert.match(arc,/:global\(html\[data-arcade-deeplink\]\) \.root:not\(\[data-hosted\]\)\{background:radial-gradient\([^)]*#fff6fc/,'deep link: the door light tint');
+  assert.match(arc,/:global\(html\[data-arcade-deeplink\]\) \.root:not\(\[data-hosted\]\),:global\(html\[data-arcade-deeplink\]\) \.game:has\(\[data-arcade-game-loading\]\)\{background:radial-gradient\([^)]*#fff6fc/,'deep link: the door light tint (room root + the game container while the card is up)');
   assert.match(ar,/if\(failed\|\|game\)\{setRevealed\(true\);if\(game\)setEntryDone\(true\)/);assert.match(ar,/if\(hosted\|\|!queryReady\|\|game\)return;try\{document\.documentElement\.removeAttribute\('data-arcade-deeplink'\)/,'no game / back to the room: today\'s look');}
  assert.match(ar,/useState\(!!hosted\),\[entryDone,setEntryDone\]=useState\(!!hosted\)/,'arcade: hosted = revealed + entry done (no ArcadeLoading)');assert.match(ar,/\{!entryDone&&<ArcadeLoading exiting=\{revealed\}\/>\}/);
  assert.match(ar,/if\(hosted\)hosted\.onDepart\?\.\(\);[^\n]*\n  destination=keepSwitch\(destination\);/,'arcade: a game hand-off draws the door light until the page goes');
