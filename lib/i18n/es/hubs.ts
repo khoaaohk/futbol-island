@@ -45,7 +45,7 @@ function words(h:Hub):HubEs{
    title:'Lecciones de reglas del fútbol: pruebas para niños'/* Nov 23 2026: the rules hub (/es/learn/soccer-rules) owns "Reglas del fútbol para niños"; this page is the lessons */,
    description:`${n} lecciones gratis de reglas del fútbol para niños, con prueba: saques de meta, la línea de salida, saques de banda, de esquina y tiros libres.`,
    h1:'Lecciones de reglas del fútbol para niños',
-   lead:`Las reglas del fútbol para niños en Futbol Island son ${n} lecciones gratis sobre las reanudaciones del juego: los saques de meta y la línea de salida (build-out line), los saques de banda con la mano y con el pie, los saques de esquina y los tiros libres, en ${fmtsEs(ls)}. ${DEFINITION_ES}`,
+   lead:`Las reglas del fútbol para niños en Futbol Island son ${n} lecciones gratis sobre las reanudaciones del juego. Enseñan los saques de meta y la línea de salida (build-out line), los saques de banda con la mano y con el pie, los saques de esquina y los tiros libres, en ${fmtsEs(ls)}. ${DEFINITION_ES}`,
    groups:RULES_GROUPS_ES,
    faq:one({q:'¿Qué es la línea de salida en 7v7?',a:`En 7v7, en un saque de meta: ${conceptEs('learn7_buildout')}`},
     {q:'¿Puede haber fuera de juego en 7v7?',a:conceptEs('next7_offsideboundary')},

@@ -52,7 +52,7 @@ export const HUBS:readonly Hub[]=[
   title:'Football Rules for Kids: Lessons and Quizzes',
   description:`Football (soccer) rules for kids: goal kicks, the build-out line, kick-ins, throw-ins, corners and free kicks, in ${n(RULES_GROUPS)} free lessons with quizzes.`,
   h1:'Football rules for kids',
-  lead:`Football rules for kids on Futbol Island are ${n(RULES_GROUPS)} free lessons on the restarts of the game: goal kicks and the build-out line, throw-ins and kick-ins, corners and free kicks, in ${fmts(RULES_GROUPS.flatMap(g=>g.lessons))}. ${DEFINITION}`,
+  lead:`Football rules for kids on Futbol Island are ${n(RULES_GROUPS)} free lessons on the restarts of the game. They teach goal kicks and the build-out line, throw-ins and kick-ins, corners and free kicks, in ${fmts(RULES_GROUPS.flatMap(g=>g.lessons))}. ${DEFINITION}`,
   groups:RULES_GROUPS,
   faq:[
    {q:'What is the build-out line in 7v7?',a:`In 7v7, on a goal kick: ${concept('learn7_buildout')}`},
