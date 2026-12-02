@@ -11,6 +11,6 @@ export const PROTECTED_PAGES:ReadonlySet<string>=new Set([
  // Dec 1 2026 unification: every protected page of the Desktop list (batch-2 reverts, the 7 morning retitles, by-name pages)
  '/learn/soccer-terms/man-on','/learn/soccer-terms/volley','/learn/soccer-terms/nutmeg','/learn/soccer-positions/center-back','/learn/soccer-terms/tap-in'
   // Dec 1 2026 seo-tools: the plan table's formation page and the tool pages AI assistants sent 5+ visits to (AI report Dec 1), plus pages next to the new sets
-  ,'/books','/learn/soccer-formations/9v9-3-3-2','/tools/soccer-field-diagrams','/tools/soccer-tactics-board','/tools/soccer-lineup-builder','/tools/11v11-lineup-builder','/es/tools/soccer-playing-time-calculator','/learn/soccer-rules/handball','/learn/soccer-rules/offside','/learn/quizzes/penalty-kick-quiz'
+  ,'/books','/learn/soccer-formations/9v9-3-3-2','/tools/soccer-field-diagrams','/tools/soccer-tactics-board','/tools/soccer-lineup-builder','/es/tools/soccer-lineup-builder'/* rc-dark Dec 1: live lead restored (coordinator) */,'/tools/11v11-lineup-builder','/es/tools/soccer-playing-time-calculator','/learn/soccer-rules/handball','/learn/soccer-rules/offside','/learn/quizzes/penalty-kick-quiz'
 ]);
 export const isProtected=(path:string)=>PROTECTED_PAGES.has(path.split('#')[0]);

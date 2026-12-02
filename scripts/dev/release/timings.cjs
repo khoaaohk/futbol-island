@@ -15,10 +15,14 @@ const profiles = c.str('profiles', 'iphone,pixel,desktop').split(','), dwells = 
 const PROBE = () => {
   const W = window; W.__tm = { gaps: [], fill: [], click: null, pressed: null, ready: null, full: null };
   let last = performance.now(); const raf = t => { const g = t - last; if (g > 60) W.__tm.gaps.push([t, Math.round(g)]); last = t; requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  // rc-dark (Dec 1): pressed = the first animation frame after data-loading appears (MutationObserver + rAF), not the 50 ms poll below:
+  // with the island ready at the tap (title warm parked) Town's synchronous mount starts right after that frame and the poll could only
+  // run ~1 s later (it read 1.0-1.1 s for a pill painted in ~10 ms)
+  try { new MutationObserver(() => { if (W.__tm.pressed === null && W.__tm.seen !== true && document.querySelector('[data-landing-play][data-loading]')) { W.__tm.seen = true; requestAnimationFrame(t => { if (W.__tm.pressed === null) W.__tm.pressed = t; }); } }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-loading'] }); } catch {}
   document.addEventListener('click', e => { if (W.__tm.click === null && e.target && e.target.closest && e.target.closest('[data-landing-play]')) W.__tm.click = performance.now(); }, true);
   setInterval(() => {
     const t = performance.now(), b = document.querySelector('[data-landing-play][data-loading]');
-    if (b && W.__tm.pressed === null) W.__tm.pressed = t;
+    if (b && W.__tm.pressed === null && W.__tm.seen !== true) W.__tm.pressed = t;
     if (b) { const m = /(\d+)%/.exec(b.getAttribute('aria-label') || ''); if (m && +m[1] >= 100 && W.__tm.full === null) W.__tm.full = t; }
     if (W.__tm.ready === null && document.querySelector('[data-job-wallet]') && W.__fi2 && W.__fi2.world && W.__fi2.teleport) W.__tm.ready = t;
   }, 50);

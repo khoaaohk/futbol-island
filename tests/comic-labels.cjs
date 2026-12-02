@@ -65,7 +65,7 @@ ok('cost: same canvas sizes, one shared tag canvas, one instanced JOB draw, no p
  const npc=src(FILES.npc);assert.equal((npc.match(/document\.createElement\('canvas'\)/g)||[]).length,1);assert(/tagCanvas\.width=512;tagCanvas\.height=160;/.test(npc));
  const b=src(FILES.badge);assert(/c\.width=256;c\.height=128;/.test(b));assert.equal((b.match(/new T\.InstancedMesh\(/g)||[]).length,1);
  assert(/canvas\.width=1024;canvas\.height=ATLAS_ROWS\*128;/.test(src(FILES.jobs)),'the board atlas keeps its size');
- assert(/canvas\.width=768;canvas\.height=192;/.test(src(FILES.traffic)));
+ assert(/(canvas\.width=768;canvas\.height=192;|const makeSpeechCanvas=\(\)=>\{const c=document\.createElement\('canvas'\);c\.width=768;c\.height=192;)/.test(src(FILES.traffic)),'the driver speech picture keeps 768x192 (mem_lazyfx makes it lazily)');
  const p=src('lib/graphics/comicPlates.ts');assert(!/requestAnimationFrame|setInterval/.test(p));assert(!/from 'three'/.test(p),'pure canvas: no three objects made here');
  // the comic board parts join the merged sign mesh (no new mesh / draw)
  assert(/if\(comicBoards\)g\.computeVertexNormals\(\);/.test(src(FILES.jobs)));});
