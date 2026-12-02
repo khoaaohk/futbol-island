@@ -358,6 +358,10 @@ export type ComicStats={pass:boolean;width:number;height:number;post?:boolean};
 const installed=new WeakSet<T.WebGLRenderer>();
 export const comicStats:ComicStats={pass:false,width:0,height:0};
 /** Install the look on the island renderer (no-op without `?look=comic`). Idempotent. */
+/** prog-bg (Dec 1 2026): the ink pass's full-screen programs (composite; with aa=post also the smoother + lite smoother), so the warm
+ *  can compile them ahead (lib/graphics/progWarm.ts) instead of in the first frame. `post`: the composite is also drawn into postTarget. */
+const warmScenes=new WeakMap<T.WebGLRenderer,{scenes:T.Scene[];camera:T.Camera;post:boolean}>();
+export function comicWarmScenes(renderer:T.WebGLRenderer){return warmScenes.get(renderer)??null;}
 export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(!comicOn())return false;
  const table=T.ShaderChunk as unknown as Chunks;
@@ -397,6 +401,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(postMat){const pq=new T.Mesh(geo,postMat);pq.frustumCulled=false;postScene.add(pq);}
  const liteScene=new T.Scene(),liteMat=post?new T.ShaderMaterial({toneMapped:false,vertexShader:POST_VERT,fragmentShader:COMIC_POST_LITE_FRAG,depthTest:false,depthWrite:false,uniforms:{tColor:{value:null},uTexel:{value:new T.Vector2()}}}):null;
  if(liteMat){const lq=new T.Mesh(geo,liteMat);lq.frustumCulled=false;liteScene.add(lq);}
+ warmScenes.set(renderer,{scenes:post?[quadScene,postScene,liteScene]:[quadScene],camera:quadCam,post});// prog-bg: compiled ahead (lib/graphics/progWarm.ts)
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
  const baseRender=renderer.render.bind(renderer);
  const render=(scene:T.Object3D,camera:T.Camera)=>{
