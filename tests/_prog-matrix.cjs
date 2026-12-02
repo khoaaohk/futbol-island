@@ -6,7 +6,7 @@ const RUNS=+(process.env.RUNS||2),WALK=process.env.WALK||'0';
 const CASES={wi0:['webkit','iphone','',0],wi6:['webkit','iphone','',6],cp0:['chrome','pixel','',0],cp6:['chrome','pixel','',6],wd0:['webkit','desk','prebuilt=1',0],wd6:['webkit','desk','prebuilt=1',6]};
 const want=(process.env.CASES||Object.keys(CASES).join(',')).split(',');
 const rows=[];
-for(const c of want)for(let i=1;i<=RUNS;i++)for(const s of servers){const [label,url]=s.split('=');const [eng,prof,q,dw]=CASES[c];
+for(const c of want)for(let i=1;i<=RUNS;i++)for(const s of servers){const i0=s.indexOf('='),label=s.slice(0,i0),url=s.slice(i0+1);const [eng,prof,q,dw]=CASES[c];
  const [b0,bq]=url.split('?'),qs=[bq,q].filter(Boolean).join('&'),u=b0+'/play'+(qs?'?'+qs:'');const out=path.join(outDir,`${label}-${c}-${i}.json`);
  try{const line=execFileSync(process.execPath,[path.join(__dirname,'_prog.cjs'),eng,u,String(dw),out],{env:{...process.env,FL_PROFILE:prof,WALK},encoding:'utf8',timeout:240000}).trim().split('\n').pop();
   const r=JSON.parse(line);const P=r.phases;
