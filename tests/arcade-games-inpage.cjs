@@ -88,6 +88,10 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.match(layer,/setGameRendererHost\(p=>\{const r=islandGameRenderer\(renderer,p\);[^]*setGameRendererHost\(null\)/,'the stage factory points at the island only while the 3D game is mounted');
  assert.match(layer,/scene\?\.deactivate\(\)/,'the room sleeps while a game runs');assert.match(layer,/if\(back\)setTimeout\(\(\)=>scene\?\.resume\(\),0\)/,'and resumes only on the game\'s own Back (not when the room itself leaves)');
  assert.ok(!/ArcadeGameLoading|ArcadeLoading/.test(layer),'no loading screen component in the in-page path');
+ // swipe-back (verify Dec 2): the game owns one history entry on top of the room's; popping it closes the game only
+ assert.match(layer,/pushState\(\{\.\.\.\(window\.history\.state\?\?\{\}\),fiGame:1\}/,'the game pushes its own entry (keeps the room\'s fiRoom state under it)');
+ assert.match(layer,/const on=\(\)=>\{if\(!pushed\|\|st\(\)\?\.fiGame===1\)return;[^;]*;[^;]*;backed\.current=true;exitRef\.current\(\);/,'Back / swipe pops it = the game\'s own Back (room resumes)');
+ assert.match(read('components/rooms/RoomLayer.tsx'),/if\(\(window\.history\.state as \{fiRoom\?:number\}\|null\)\?\.fiRoom===1\)return;/,'RoomLayer ignores a pop that lands on a room-state entry (the game\'s pop)');
  const scene=read('lib/arcade/arcadeRoomScene.ts');assert.match(scene,/resume\(\)\{if\(!hosted\|\|disposed\)return;applyRoomState\(\);listen\(true\);covered=false;/,'resume = activate without the door arrival');
  assert.ok(!/arrive\(\)/.test(scene.slice(scene.indexOf('resume(){'),scene.indexOf('resume(){')+120)),'resume keeps the player where they stood');
  // Saves / coins: the games write the same module stores the island HUD reads (one page = one wallet store).

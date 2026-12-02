@@ -25,6 +25,7 @@ const LOADERS:Record<InpageGame,()=>Promise<{default:GameComponent}>>={
 /** Each 3D game also needs the stand-in renderer module (three is already the island's). */
 const islandRendererModule=()=>import('@/lib/arcade/islandGameRenderer');
 let host:GameHost|null=null;
+let gameHistPop:number|null=null;// the game's history entry, consumed just after the layer unmounts (see GameLayer)
 export function arcadeGameHost():GameHost{
  if(host)return host;
  const fail=gameFailForced(),defs:Partial<Record<InpageGame,()=>Promise<unknown>>>={};
@@ -65,6 +66,20 @@ export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGam
  useEffect(()=>{const t0=performance.now();scene?.deactivate();/* the room sleeps (no loop, no listeners); its scene stays built */
   return()=>{const back=backed.current;h.leave();beacon(`game:leave ${id} ${Math.round(performance.now()-t0)}`);
    if(back)setTimeout(()=>scene?.resume(),0);/* after the game's own cleanup (its stage disposed): the room wakes where the player stood */};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
+ // Swipe-back / browser Back during a game closes the GAME only (verify Dec 2): the game pushes one same-URL entry on top of the room's
+ // ({...room state, fiGame:1}); popping it = the game's own Back (the room wakes where the player stood). RoomLayer's popstate handler
+ // ignores it (the state under it still carries fiRoom:1). Any other close consumes the entry with history.back() (RoomLayer again sees
+ // fiRoom:1 and stays).
+ const exitRef=useRef(onExit);exitRef.current=onExit;
+ useEffect(()=>{let pushed=false;const st=()=>window.history.state as {fiGame?:number}|null;
+  // a remount right after an unmount (React strict mode in dev) keeps the entry instead of popping and pushing it again
+  if(gameHistPop!==null&&st()?.fiGame===1){clearTimeout(gameHistPop);gameHistPop=null;pushed=true;}
+  else try{window.history.pushState({...(window.history.state??{}),fiGame:1},'');pushed=true;}catch{/* no history: Back closes the room as before */}
+  const on=()=>{if(!pushed||st()?.fiGame===1)return;pushed=false;beacon(`game:hist back ${id}`);backed.current=true;exitRef.current();};
+  window.addEventListener('popstate',on);
+  return()=>{window.removeEventListener('popstate',on);if(pushed&&st()?.fiGame===1)gameHistPop=window.setTimeout(()=>{gameHistPop=null;try{if(st()?.fiGame===1)window.history.back();}catch{}},0);};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  if(!mod){/* never mounted without its code (the start resolves first); defensive */return null;}
