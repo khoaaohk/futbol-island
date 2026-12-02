@@ -20,10 +20,14 @@
  *                   frame time stays over 40 ms for 7 s (an absolute budget, not the learned per-scene normal), never below tier 2 (2.0), and
  *                   back up after 25 s at or under 36 ms (heatTier.ts govSample; smooth-15, SMOOTH-15-DEC2.md); desktop: that rule alone on raw
  *                   frame times (a 60 fps desktop never steps), floor tier 1 (1.5)
+ *   lag_px=0        the comic step-up lifts a phone / tablet to its screen's ratio (up to 3.0) whatever the screen size; on = the drawn
+ *                   pixels after the step-up stay <= 2.6 MP (never below 2.0; a phone measured fast at 2.0 is exempt; lib/graphics/lagPixels.ts)
+ *   lag_flyres=0    the step-up clock runs while flying / riding and fires mid-flight after 40 s; on = it holds while flying, riding or
+ *                   moving faster than 6.5 m/s and the step-up waits for 2 s of standing / walking (lagPixels.ts; LAG-PIXELS-DEC2.md)
  *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
  *                   2nd frame with doubled dt, rooftop.update once per rendered frame
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
