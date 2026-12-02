@@ -301,7 +301,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    ensureTarget(renderer,scene);
    if(warm!=='ready'){show('card');return false;}
    if(rendered>-Infinity)broadcastView.frustum=feedFrustum;// next frame's matches pose and draw for the feed camera too
-   const every=o.phone&&watching?1000/(lagFps?feedLagFps:feedPhoneFps)(stats.watch,tier):feedInterval(o.phone,tier);
+   const every=o.phone&&watching?1000/(lagFps?feedLagFps:feedPhoneFps)(stats.watch,tier):lagFps&&!o.phone?1000/FEED_SPECS.desktop.hotFps/* desktop's diet: 15 fps */:feedInterval(o.phone,tier);
    let want=size;if(lag){renderer.getDrawingBufferSize(buf);stats.px=Math.round(feedPixelHeight(stats.cover,buf.x,buf.y));want=seated?'full':feedTargetSize(size,stats.px,o.phone);}
    if(!feedDue(mode,inView,nowMs,last,every)){show(last>-Infinity?'feed':'card');return false;}
    // never on a shadow-map frame when the map refreshes every 2nd frame (a one-frame wait, unless already half an interval late)
