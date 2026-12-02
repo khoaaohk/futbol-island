@@ -6,9 +6,9 @@
  *   absent / 0              every door navigates to its page, exactly as before (tests/rooms-inpage.cjs pins it).
  * The page's first read is kept (a later history.replaceState that drops the query does not flip it mid-session); never throws.
  */
-export type InpageRoom='konbini'|'museum';
+export type InpageRoom='konbini'|'museum'|'arcade';
 /** Rooms that have an in-page module. R4 adds museum / shop, R5 the arcade room. */
-export const ROOM_INPAGE_ALLOW:readonly InpageRoom[]=['konbini','museum'];
+export const ROOM_INPAGE_ALLOW:readonly InpageRoom[]=['konbini','museum','arcade'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 /** Pure: which rooms a query string turns on. */
 export function roomsInpageAt(q:string):ReadonlySet<InpageRoom>{

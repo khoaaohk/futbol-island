@@ -32,7 +32,7 @@ group('the arcade page never statically loads the room scene, the party layer or
  assert(![...pkgs].some(p=>p==='three'||p.startsWith('three/')),'/arcade page chunk statically reaches three.js');
  const room=read('components/ArcadeRoom.tsx');
  assert(/import type \{[^}]*createArcadeRoomScene[^}]*\} from '@\/lib\/arcade\/arcadeRoomScene'/.test(room),'room scene is a type-only import');
- assert(/if\(!queryReady\|\|game\|\|!canvas\.current\)return;[^\n]*import\('@\/lib\/arcade\/arcadeRoomScene'\)/.test(room),'the room scene loads only when no game is open');
+ assert(/if\(!queryReady\|\|game\|\|!canvas\.current(\|\|!active)?\)return;[\s\S]{0,2000}?import\('@\/lib\/arcade\/arcadeRoomScene'\)/.test(room)/* rooms R5: the hosted branch (no import) sits between */,'the room scene loads only when no game is open');
 });
 
 group('each 3D cabinet entry carries only its own scene factory',()=>{

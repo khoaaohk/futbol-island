@@ -20,10 +20,10 @@ import {gashaponMachine} from '@/lib/gashapon/machines';
 import ClawMachineHud from './ClawMachineHud';// the playable Claw Club (Nov 21 2026, lib/claw)
 const GashaponPanel=dynamic(()=>retryImport(()=>import('./GashaponPanel')),{ssr:false});// gashapon capsule machines (Nov 8 2026)
 import type {createArcadeRoomScene,ArcadeRoomAction,ArcadeRoomScene} from '@/lib/arcade/arcadeRoomScene';
-import type {WebGLRenderer} from 'three';
 import {virtualPageview} from '@/lib/analytics/tracker';
 import {setViewerHost} from '@/lib/rooms/viewerHost';
-import type {IslandPartyBridge} from './party/useRoomParty';
+import type {RoomUiProps} from './rooms/roomPlugins';
+import type {ArcadeRoomInstance} from '@/lib/rooms/arcadeRoomModule';
 import styles from './ArcadeRoom.module.css';
 import {setArcadeBusy} from '@/lib/arcade/arcadeRoomHooks';
 // Party in rooms (docs/multiplayer-rooms-design.md Phase 3): friends in the Arcade walk about the hub; a friend in a game shows at its
@@ -68,15 +68,19 @@ const keepLook=(url:string)=>{url=keepSwitch(url);try{const q=new URLSearchParam
  *  room host on the island's renderer (already drawing at the swap); Exit / walking out -> onLeave (no navigation, no island reload);
  *  a cabinet's Play -> the game's own page (/arcade?game=<id>) as from the /arcade page; the party stays the island's (no second
  *  connection: the arcade party layer is not started in-page). */
-export type ArcadeHostedProps={scene:ArcadeRoomScene;renderer:WebGLRenderer;onLeave:()=>void;islandParty?:IslandPartyBridge|null;door?:string};
-export function ArcadeHosted(p:ArcadeHostedProps){return <ArcadeRoom hosted={p}/>;}
+export type ArcadeHostedProps=RoomUiProps;
+/** RoomLayer pre-mounts this HIDDEN while the room is prepared (`active` false: no visit counted, no listeners, the scene untouched)
+ *  and shows it + `active` at the swap (components/rooms/roomPlugins.ts). */
+export function ArcadeHosted(p:RoomUiProps){return <ArcadeRoom hosted={p}/>;}
 export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
+ const active=!hosted||hosted.active,activeRef=useRef(active);activeRef.current=active;
+ const hostedScene=hosted?(hosted.instance as ArcadeRoomInstance).scene:null;
  const [party,takeParty]=useState<RoomPartyHandle|null>(null),[partyOn,startParty]=useState(false);// the layer: <ArcadePartyLayer> below (not a busy flag: tests/mp-rooms-arcade.cjs)
  const [socialNear,setSocialNear]=useState<number|null>(null);
  const [revealed,setRevealed]=useState(!!hosted),[entryDone,setEntryDone]=useState(!!hosted),[minimumLoadingDone,setMinimumLoadingDone]=useState(!!hosted);// hosted: no loading screen (the room is already drawn)
- useEffect(()=>{if(!hosted)return;virtualPageview('/arcade');setViewerHost(hosted.renderer);/* the toy viewer draws on the island renderer while this room is the view */return()=>{setViewerHost(null);virtualPageview('/play');};// rooms R5: the page views a page trip counts
+ useEffect(()=>{if(!hosted||!active)return;virtualPageview('/arcade');setViewerHost(hosted.renderer);/* the toy viewer draws on the island renderer while this room is the view */return()=>{setViewerHost(null);virtualPageview('/play');};// rooms R5: the page views a page trip counts
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[]);
+ },[active]);
  useEffect(()=>{const timer=setTimeout(()=>setMinimumLoadingDone(true),700/* Nov 11 2026 (owner: the arcade took a while to get into): was 3000 */);return()=>clearTimeout(timer);},[]);
  useEffect(()=>{if(!revealed)return;const timer=setTimeout(()=>setEntryDone(true),matchMedia('(prefers-reduced-motion:reduce)').matches?0:1100/* was 2500; ArcadeLoading.module.css .exiting fades at .5s for .55s */);return()=>clearTimeout(timer);},[revealed]);
  const [exiting,setExiting]=useState(false),exitingRef=useRef(false),exitTimer=useRef<ReturnType<typeof setTimeout>>();
@@ -89,16 +93,17 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
  const canvas=useRef<HTMLCanvasElement>(null),room=useRef<ReturnType<typeof createArcadeRoomScene>|null>(null),position=useRef<{x:number;z:number}>(),joy=useRef<HTMLDivElement>(null),pointer=useRef<number|null>(null),tap=useRef<{x:number;y:number}|null>(null);
  const joyRect=useJoystickBounds(joy,ready&&!game);
  const leave=(destination='/play?from=arcade')=>{if(exitingRef.current)return;exitingRef.current=true;room.current?.clearInput();setExiting(true);
+  if(hosted&&!activeRef.current)return;/* a pre-mounted (hidden) room never leaves */
   if(hosted&&destination==='/play?from=arcade'){exitTimer.current=setTimeout(()=>hosted.onLeave(),matchMedia('(prefers-reduced-motion:reduce)').matches?60:240);return;}/* rooms R5: back to the island in-page */
   destination=keepSwitch(destination);exitTimer.current=setTimeout(()=>{/* the comic look follows the player out (the helper is in the room scene's chunk, already loaded) */import('@/lib/graphics/comicRoomLook').then(m=>window.location.assign(m.withComicQuery(destination))).catch(()=>window.location.assign(destination));},matchMedia('(prefers-reduced-motion:reduce)').matches?60:360);};
  useEffect(()=>()=>{if(exitTimer.current)clearTimeout(exitTimer.current);},[]);
- useEffect(()=>installGameGuard(),[]);// no Copy / Search with Google bar, magnifier or pinch zoom while a cabinet is open
+ useEffect(()=>active?installGameGuard():undefined,[active]);// no Copy / Search with Google bar, magnifier or pinch zoom while a cabinet is open
  useEffect(()=>{if(hosted){setQueryReady(true);return;}/* rooms R5: the island's URL never opens a game in-page */const q=new URLSearchParams(location.search),raw=q.get('game'),id=raw==='live'?'kitrush':raw==='holdtheline'?'popup'/* Nov 22 2026: Hold the Line retired; its old links open Pop-Up Shot, which took its machine */:raw;/* old Strikers links open Kit Rush */if(arcadeCabinets.some(c=>c.id===id)||arcadeUnplaced.some(c=>c.id===id)){/* Nov 14 2026: ?today=1 (the Welcome back note's suggestion) opens today's challenge, like the Today card */if(q.get('today')==='1'&&(TODAY_CABINETS as readonly string[]).includes(id!))requestTodayLaunch(id as TodayCabinet);const mode=q.get('mode');if(mode)requestModeLaunch(id!,mode);/* Nov 15 2026: an elite tier */setGame(id as ArcadePlayableId);}setQueryReady(true);},[]);
- useEffect(()=>{if(!queryReady||game||!canvas.current)return;let canceled=false;setReady(false);setFailed(false);setNear(null);setSocialNear(null);setGashaNear(null);const node=canvas.current;
+ useEffect(()=>{if(!queryReady||game||!canvas.current||!active)return;/* rooms R5: a pre-mounted room UI waits for the swap */let canceled=false;setReady(false);setFailed(false);setNear(null);setSocialNear(null);setGashaNear(null);const node=canvas.current;
   const promptAt=(x:number,y:number,visible:boolean)=>{const button=machinePrompt.current;if(button){button.style.left=`${x}px`;button.style.top=`${y}px`;button.style.visibility=visible?'visible':'hidden';}},gashaAtSink=(x:number,y:number,visible:boolean)=>{gashaAt.current={x,y,visible};placeGasha(gashaPrompt.current);};
-  if(hosted){/* rooms R5: the prepared scene, already the view: this visit's callbacks + the hover on this transparent canvas */const scene=hosted.scene;scene.setCallbacks({onNear:setNear,onPrompt:promptAt,onExit:()=>leaveRef.current(),onSocialNear:setSocialNear,onGashaponNear:setGashaNear,onGashaponPrompt:gashaAtSink});scene.bindInput(node);room.current=scene;(window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom=scene;setReady(true);
+  if(hosted){/* rooms R5: the prepared scene, already the view: this visit's callbacks + the hover on this transparent canvas */const scene=hostedScene;if(!scene){setFailed(true);return;}scene.setCallbacks({onNear:setNear,onPrompt:promptAt,onExit:()=>leaveRef.current(),onSocialNear:setSocialNear,onGashaponNear:setGashaNear,onGashaponPrompt:gashaAtSink});scene.bindInput(node);room.current=scene;(window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom=scene;setReady(true);
    return()=>{scene.bindInput(null);scene.setCallbacks({});room.current=null;delete (window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom;pointer.current=null;joyRect.current=null;};}
-  import('@/lib/arcade/arcadeRoomScene').then(({createArcadeRoomScene})=>{if(canceled)return;try{const scene=createArcadeRoomScene(node,setNear,position.current,(x,y,visible)=>{const button=machinePrompt.current;if(button){button.style.left=`${x}px`;button.style.top=`${y}px`;button.style.visibility=visible?'visible':'hidden';}},()=>leave(),setSocialNear,setGashaNear,(x,y,visible)=>{gashaAt.current={x,y,visible};placeGasha(gashaPrompt.current);});room.current=scene;(window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom=scene;setReady(true);}catch{setFailed(true);}}).catch(()=>!canceled&&setFailed(true));return()=>{canceled=true;if(room.current){const s=room.current.state;position.current={x:s.x,z:s.z};room.current.dispose();room.current=null;}delete (window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom;pointer.current=null;joyRect.current=null;};},[game,queryReady]);
+  import('@/lib/arcade/arcadeRoomScene').then(({createArcadeRoomScene})=>{if(canceled)return;try{const scene=createArcadeRoomScene(node,setNear,position.current,(x,y,visible)=>{const button=machinePrompt.current;if(button){button.style.left=`${x}px`;button.style.top=`${y}px`;button.style.visibility=visible?'visible':'hidden';}},()=>leave(),setSocialNear,setGashaNear,(x,y,visible)=>{gashaAt.current={x,y,visible};placeGasha(gashaPrompt.current);});room.current=scene;(window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom=scene;setReady(true);}catch{setFailed(true);}}).catch(()=>!canceled&&setFailed(true));return()=>{canceled=true;if(room.current){const s=room.current.state;position.current={x:s.x,z:s.z};room.current.dispose();room.current=null;}delete (window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom;pointer.current=null;joyRect.current=null;};},[game,queryReady,active]);
  const play=(id:ArcadeCabinetId)=>{if(exitingRef.current)return;setList(false);if(hosted){leave(`/arcade?game=${id}`);return;}/* rooms R5: the games keep their page */setGame(id);history.replaceState(null,'',keepLook(`/arcade?game=${id}`));};
  const back=()=>{setGame(null);history.replaceState(null,'',keepLook('/arcade'));};
  const gameOpen=useRef(false);gameOpen.current=!!game;const leaveRef=useRef(leave);leaveRef.current=leave;
@@ -125,9 +130,9 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
  {failed&&<div className={styles.error}><h2>The room couldn’t load.</h2><p>You can still choose a game.</p><button onClick={()=>setList(true)}>Choose a game</button></div>}
  {chosen&&<button ref={machinePrompt} className={`store-enter-prompt ${styles.machinePrompt}`} aria-label={`Play ${chosen.name}`} data-arcade-play={chosen.id} onPointerEnter={()=>room.current?.holdPrompt(chosen.id)} onPointerLeave={()=>room.current?.holdPrompt(null)} onClick={()=>play(chosen.id)}>Play</button>}
  {gashaNear&&!gashaOpen&&<button ref={n=>{gashaPrompt.current=n;placeGasha(n);}} className={`store-enter-prompt ${styles.gashaPrompt}`} data-gashapon-go={gashaNear} aria-label={`Open the ${gashaponMachine(gashaNear)?.name??''} capsule machine`} onClick={()=>gashaponPanel.open(gashaNear)}>Gashapon</button>}
- {gashaOpen&&<GashaponPanel/>}
- {!game&&<ClawMachineHud claw={ready?room.current?.claw??null:null} blocked={list||hall||!!gashaOpen||toyCovering} onZoom={setClawOpen}/>}
- <GashaponToyLayer/>
+ {gashaOpen&&active&&<GashaponPanel/>}
+ {!game&&active&&<ClawMachineHud claw={ready?room.current?.claw??null:null} blocked={list||hall||!!gashaOpen||toyCovering} onZoom={setClawOpen}/>}
+ {active&&<GashaponToyLayer/>/* hosted: only while the room is the view (the island has its own) */}
  {hall&&<ArcadeBoards onClose={()=>{setHall(false);requestAnimationFrame(()=>canvas.current?.focus({preventScroll:true}));}}/>}
  {list&&<ArcadeCoinsPanel ready={ready} onClose={()=>setList(false)} onPlay={play} onWalk={id=>{setList(false);room.current?.walkTo(id);requestAnimationFrame(()=>canvas.current?.focus({preventScroll:true}));}} onStore={()=>leave('/play?from=arcade&store=packs')}/>}
  <div className={`travel-actions ${styles.roomActions}`} data-social-near={socialNear!==null}>{actionButton(socialNear===null?'rainbow':'applaud','travel-mode',socialNear===null?'Rainbow flick':'Cheer together','F')}{actionButton(socialNear===null?'scissors':'celebrate','minimap-toggle',socialNear===null?'Scissors':'Celebrate together','C')}<div className="touch-actions">{actionButton(socialNear===null?'shoot':'jump','touch-shoot',socialNear===null?'Shoot':'Jump together','Space')}{actionButton(socialNear===null?'keepups':'wave','touch-juggle',socialNear===null?'Keep-ups':'Say hello','Q')}</div></div>
