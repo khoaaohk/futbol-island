@@ -32,6 +32,8 @@ L.run('routing', async () => {
     const b = await L.launch(r.eng || L.PROFILES[r.profile].eng);
     try {
       const ctx = await L.newContext(b, r.profile, { welcome: true }), p = await ctx.newPage(), w = L.watch(p);
+      if (r.saveData) await ctx.addInitScript(() => { try { Object.defineProperty(navigator, 'connection', { configurable: true, get: () => ({ saveData: true, effectiveType: '4g', downlink: 10, addEventListener() {} }) }); } catch {} });
+      if (r.cpu || r.net) await L.cdp(p, { cpu: r.cpu, net: r.net });
       await L.openTitle(p, base, r.q);
       const pl = await L.play(p, { timeout: c.num('timeout', 150) * 1000 });
       await p.waitForTimeout(3000);

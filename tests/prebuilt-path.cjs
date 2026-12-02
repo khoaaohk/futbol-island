@@ -259,7 +259,7 @@ ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the 
  for(const cpu of [2,4])assert.equal(c({cpu,conn:{effectiveType:'4g',downlink:4.15,rtt:150}}).packs,false,'Fast 4G '+cpu+'x: device');
  assert.equal(c({cpu:4,conn:{effectiveType:'3g',downlink:1.35,rtt:550}}).packs,false,'Slow 4G: device');
  // Chrome's no-sample answer (headless: 1.5 Mbps, rtt 100, 4g) says nothing: the measured prefetch decides
- assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:100}),true);assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:150}),false);assert.equal(L.noSampleEstimate({effectiveType:'3g',downlink:1.5,rtt:100}),false);
+ assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:100}),true);assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.75,rtt:100}),true,'Chrome noise (seen 1.75)');assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:150}),false);assert.equal(L.noSampleEstimate({effectiveType:'3g',downlink:1.5,rtt:100}),false);
  {const ns={effectiveType:'4g',downlink:1.45,rtt:100};const r=c({cpu:1,conn:ns});assert.deepEqual([r.packs,r.sure],[true,false]);assert.match(r.reason,/^nosample/);
   assert.equal(c({cpu:1,conn:ns,meter:{bytes:4*1048576,ms:100}}).packs,true,'fast measured: packs');assert.equal(c({cpu:1,conn:ns,meter:{bytes:1048576,ms:2000}}).packs,false,'slow measured: device');}
  // the title prefetch's throughput when the API says nothing (Safari / Firefox: no conn; Chrome at its 10 Mbps cap)
