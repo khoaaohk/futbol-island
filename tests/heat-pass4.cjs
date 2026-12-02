@@ -45,7 +45,7 @@ assert.match(fs.readFileSync('lib/town/islandWarm.ts','utf8'),/const quality=gra
  assert.match(read('lib/graphics/playerBatch.ts'),/updateRigMatrices\(root\);\(root\.userData\.beanSync/);}
 // 5. Audit F3/F11/F13/F9/F10: overlays on island frames, gated polls, coalesced thumbs, resting waves, paused onboarding.
 {const radar=read('components/FieldRadar.tsx');assert.match(radar,/onIslandFrame\(update\)/);assert(!/requestAnimationFrame/.test(radar),'no own rAF chain');
- assert.match(read('components/Town.tsx'),/positionStore\.frame\(location\.x,location\.z\);emitIslandFrame\(now\);/);
+ assert.match(read('components/Town.tsx'),/positionStore\.frame\(location\.x,location\.z\);(?:areaFrame\([^;]*\);(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?)?emitIslandFrame\(now\);/);
  assert(!/backdrop-filter/.test(read('components/IslandMapFrame.module.css')),'no blur behind the radar over the live match');
  assert.match(read('components/FieldTranscript.tsx'),/useEffect\(\(\)=>\{if\(chosen\|\|!mounted\)return;/,'transcript polls only while shown');
  const strikers=read('components/LiveArcadeMatch.tsx');const move=strikers.slice(strikers.indexOf('const moveStick='),strikers.indexOf('const releaseStick='));assert(!/setProperty|getBoundingClientRect\(\),x/.test(move.replace('joyRect.current??(joyRect.current=joy.current.getBoundingClientRect())','')),'Strikers thumb paints on game frames, rect cached');
