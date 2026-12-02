@@ -25,7 +25,11 @@ import {OPEN_STAMP_BOOK} from '@/lib/town/islandStamps';
 import {SHOP_CLERK,SHOW_ME,shopNpcDefs} from '@/lib/shop/shopCast';
 import {createShopAmbience,shopClickCue,shopSfx,unlockShopAudio,type ShopAmbience} from '@/lib/shop/shopSound';
 import {countStudioOpen,countMyKitOpen,countPurchase} from '@/lib/analytics/shopEvents';
-import {enterActivity} from '@/lib/analytics/tracker';
+import {enterActivity,virtualPageview} from '@/lib/analytics/tracker';
+import {SHOP_GEAR_EVENT} from '@/lib/shop/shopPurchases';
+import {setStudioHost} from '@/lib/shop/studioRenderer';
+import type {IslandPartyBridge} from '../party/useRoomParty';
+import type {WebGLRenderer} from 'three';
 // Party in rooms (docs/multiplayer-rooms-design.md Phase 4): friends in the Kit Shop walk the floor with you; studios, My kit and
 // chats are Busy (a force field at your spot, "Designing a kit" at a studio stand); Leave-only chip.
 import {useRoomParty} from '../party/useRoomParty';const RoomPartyChip=dynamic(()=>retryImport(()=>import('../party/RoomPartyChip')),{ssr:false});import {RoomPlayerCard,roomTapPlayer} from '../party/RoomPlayerTap';/* flag off: never loaded (only rendered with a live party) */import {RoomCode} from '@/lib/multiplayer/roomPos';
@@ -81,7 +85,21 @@ function MyKit({owned,onWear,onTakeOff,onClose}:{owned:ShopOwned;onWear:(item:Ow
  </section>;
 }
 
-export default function ShopRoom(){
+/** Rooms R4 (`room_inpage`, lib/rooms/shopRoomModule.ts): the SAME shop UI inside the island page. The scene is the host's prepared
+ *  one, drawn on the island's renderer into the island canvas (this component's <canvas> stays as the transparent input layer, no
+ *  context); the studios draw on the island renderer too (lib/shop/studioRenderer.ts); Back hands the view back to the island
+ *  (onLeave) instead of loading /play. */
+export type ShopHostedProps={scene:ShopScene;renderer:WebGLRenderer;onLeave:()=>void;islandParty?:IslandPartyBridge|null};
+export function ShopHosted(p:ShopHostedProps){return <ShopInterior hosted={p}/>;}
+export default function ShopRoom(){return <ShopInterior/>;}
+function ShopInterior({hosted}:{hosted?:ShopHostedProps}){
+ // In-page visit: the page views a trip through the /shop page counts ('/shop', then '/play'); the studios draw on the island renderer
+ // while this UI is mounted. Gear: buying / wearing writes fi2-shop-owned-v1 and fires SHOP_GEAR_EVENT (the island re-dresses on its
+ // next frame); fired once more on the way out so the island re-reads it whatever happened inside.
+ useEffect(()=>{if(!hosted)return;setStudioHost(hosted.renderer);virtualPageview('/shop');
+  return()=>{setStudioHost(null);virtualPageview('/play');try{window.dispatchEvent(new Event(SHOP_GEAR_EVENT));}catch{/* no window */}};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const canvas=useRef<HTMLCanvasElement>(null),room=useRef<ShopScene|null>(null),joy=useRef<HTMLDivElement>(null),pointer=useRef<number|null>(null),promptRef=useRef<HTMLButtonElement>(null),tap=useRef<{x:number;y:number}|null>(null);
  const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[firstFrame,setFirstFrame]=useState(false),[leaving,setLeaving]=useState(false);
  const [near,setNear]=useState<ShopPoi|null>(null),[studio,setStudio]=useState<ShopStation|null>(null),[talking,setTalking]=useState<NpcDefinition|null>(null),[greeting,setGreeting]=useState(false),[hint,setHint]=useState(true);
@@ -96,12 +114,16 @@ export default function ShopRoom(){
  const joyRect=useJoystickBounds(joy,ready&&!covered);
  // Busy flags for the party layer (what friends read is looked up from your spot on THEIR side: the kind is never on the wire).
  useEffect(()=>{shopRoomHooks.setBusy(studio,myKit,talking?.id??null);},[studio,myKit,talking]);
- const party=useRoomParty(shopRoomHooks.hostRef,RoomCode.Shop,ready,covered);// before the scene effect: the layer is disposed before the scene on unmount
+ const party=useRoomParty(shopRoomHooks.hostRef,RoomCode.Shop,ready,covered,hosted?.islandParty);// before the scene effect: the layer is disposed before the scene on unmount
 
  // Done (or walking out of the doors) exits straight away: door slide, then the island at the shop door, like the Museum.
- const leave=useCallback(()=>{if(leavingRef.current)return;leavingRef.current=true;setStudio(null);setMyKit(false);setTalking(null);room.current?.clearInput();refreshShopDeparture();setLeaving(true);
+ const leave=useCallback(()=>{if(leavingRef.current)return;leavingRef.current=true;setStudio(null);setMyKit(false);setTalking(null);room.current?.clearInput();
+  if(hosted){setLeaving(true);ambience.current?.fadeOut(.24);setTimeout(()=>hosted.onLeave(),matchMedia('(prefers-reduced-motion:reduce)').matches?60:240);return;}// in-page: back to the island, no /play load
+  refreshShopDeparture();setLeaving(true);
   ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);
-  setTimeout(()=>window.location.assign(withComicQuery(SHOP_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);},[]);
+  setTimeout(()=>window.location.assign(withComicQuery(SHOP_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  /** Open a studio (the prompt, E / Enter, arriving at a tapped wall, or a station card). Closing it leaves you where you stood. */
  const open=useCallback((s:ShopStation)=>{if(leavingRef.current)return;setTalking(null);setStudio(s);countStudioOpen(STATIONS.find(x=>x.id===s)!.kind);},[]);
  const closeStudio=useCallback(()=>{setStudio(null);canvas.current?.focus({preventScroll:true});},[]);
@@ -113,10 +135,14 @@ export default function ShopRoom(){
  const lastTalk=useRef<NpcDefinition|null>(null);if(talking)lastTalk.current=talking;
 
  useEffect(()=>{if(!canvas.current)return;let canceled=false;const node=canvas.current;
+  const callbacks:import('@/lib/shop/shopScene').ShopSceneCallbacks={onFirstFrame:()=>setFirstFrame(true),onNear:setNear,onArrive:p=>actRef.current(p),onExit:()=>leave(),
+    onPrompt:(x,y,visible)=>{const b=promptRef.current;if(b){const half=(b.offsetWidth||160)/2,vw=window.innerWidth,l=`${Math.round(Math.max(half+8,Math.min(vw-half-8,x))*2)/2}px`,t=`${Math.round(Math.max(56,y)*2)/2}px`,v=visible?'visible':'hidden';if(b.style.left!==l)b.style.left=l;if(b.style.top!==t)b.style.top=t;if(b.style.visibility!==v)b.style.visibility=v;}}};
+  const hook=(scene:ShopScene)=>({scene,get room(){return {studio:studioRef.current,myKit:myKitRef.current,talking:talkingRef.current?.id??null};}});
+  if(hosted){const scene=hosted.scene;scene.setCallbacks(callbacks);room.current=scene;(window as unknown as {__shop?:unknown}).__shop=hook(scene);setReady(true);
+   return()=>{canceled=true;scene.setCallbacks({});room.current=null;delete (window as unknown as {__shop?:unknown}).__shop;};}// the host keeps the scene (prepared for the next visit)
   import('@/lib/shop/shopScene').then(({createShopScene})=>{if(canceled)return;try{
-   const scene=createShopScene(node,{onFirstFrame:()=>setFirstFrame(true),onNear:setNear,onArrive:p=>actRef.current(p),onExit:()=>leave(),
-    onPrompt:(x,y,visible)=>{const b=promptRef.current;if(b){const half=(b.offsetWidth||160)/2,vw=window.innerWidth,l=`${Math.round(Math.max(half+8,Math.min(vw-half-8,x))*2)/2}px`,t=`${Math.round(Math.max(56,y)*2)/2}px`,v=visible?'visible':'hidden';if(b.style.left!==l)b.style.left=l;if(b.style.top!==t)b.style.top=t;if(b.style.visibility!==v)b.style.visibility=v;}}});
-   room.current=scene;(window as unknown as {__shop?:unknown}).__shop={scene,get room(){return {studio:studioRef.current,myKit:myKitRef.current,talking:talkingRef.current?.id??null};}};setReady(true);
+   const scene=createShopScene(node,callbacks);
+   room.current=scene;(window as unknown as {__shop?:unknown}).__shop=hook(scene);setReady(true);
   }catch(err){console.error('kit shop scene failed',err);setFailed(true);}}).catch(()=>!canceled&&setFailed(true));
   return()=>{canceled=true;room.current?.dispose();room.current=null;delete (window as unknown as {__shop?:unknown}).__shop;};},[leave]);
  const studioRef=useRef(studio),myKitRef=useRef(myKit),talkingRef=useRef(talking);studioRef.current=studio;myKitRef.current=myKit;talkingRef.current=talking;
@@ -165,7 +191,7 @@ export default function ShopRoom(){
  // Any tap or key in the room wakes resting shoppers (the scene rests them after 60 s with no input) and, on the very first one,
  // unlocks and starts the store ambience (iOS autoplay rules: only a real gesture may start audio).
  const wake=()=>{room.current?.poke();unlockShopAudio();ambience.current?.input();};
- return <main className={styles.root} aria-label="Kit Shop" data-shop-room data-ready={ready} data-party={party?'':undefined} onPointerDownCapture={wake} onKeyDownCapture={wake}
+ return <main className={styles.root} aria-label="Kit Shop" data-shop-room data-hosted={hosted?'':undefined} data-ready={ready} data-party={party?'':undefined} onPointerDownCapture={wake} onKeyDownCapture={wake}
   onClickCapture={e=>{const cue=shopClickCue(e.target);if(cue)shopSfx[cue]();}}>
   <canvas ref={canvas} className={styles.canvas} tabIndex={0} aria-label="Walkable Kit Shop: jersey wall, boot wall, ball wall and the till. Use WASD or the arrow keys to walk, then E or Enter at a wall to design. Tap a wall or a person to walk there." data-shop-canvas
    onPointerDown={e=>{tap.current={x:e.clientX,y:e.clientY};}} onPointerCancel={()=>{tap.current=null;}}

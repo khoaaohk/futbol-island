@@ -99,6 +99,7 @@ import {positionInfo,type PositionSelection} from '@/lib/town/playerPositions';
 import dynamic from 'next/dynamic';
 import {retryImport} from '@/lib/retryImport';
 import RoomLayer,{type RoomBridge} from './rooms/RoomLayer';import {roomInpageOn} from '@/lib/rooms/roomSwitch';// rooms R2: in-page rooms (room_inpage, default off)
+import ShopRoomLayer from './rooms/ShopRoomLayer';// rooms R4: the Kit Shop in-page (room_inpage allow-list 'shop')
 import {stableMemo} from '@/lib/ui/stableMemo';
 import {prefetchOnIdle,prefetchPart,prefetchWhenIdle} from '@/lib/ui/idlePrefetch';
 import {loadBottleLogo,loadCoaches,loadCoachLesson,loadConversation,loadCustomizer,loadFieldLearning,loadOnboarding,loadPathsPanel,loadVending} from './islandParts';
@@ -395,7 +396,8 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // The Kit Shop (Oct 12 2026, lib/shop/shopDoors.ts): the museum's walk-in recipe. Every way in (building tap, door prompt, the
   // map) sets shopOpen; save the departure at its door, quiet the island and change page (/shop, components/shop/ShopRoom.tsx).
   const [shopOpen,setShopOpen]=useState(false);
-  useEffect(()=>{if(!shopOpen)return;saveShopDeparture(rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(SHOP_URL));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[shopOpen]);
+  const shopInpage=useRef(roomInpageOn('shop')).current,shopNear=useRef<((x:number,z:number)=>void)|null>(null);// rooms R4: switch on = the ShopRoomLayer swaps the Kit Shop in-page
+  useEffect(()=>{if(!shopOpen)return;if(shopInpage)return;/* rooms R4: the ShopRoomLayer swaps in-page (fallback = this navigation) */saveShopDeparture(rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(SHOP_URL));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[shopOpen]);
   const [ballLessons,setBallLessons]=useState<string[]>([]),[coinNear,setCoinNear]=useState(''),[seaNote,setSeaNote]=useState('');
   // Card rewards: the "choose a card" offer is open (the island sleeps behind it like any other dialog).
   const [cardOfferOpen,setCardOfferOpen]=useState(false);
@@ -1535,7 +1537,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const lagGc=lagOn('gc'),ballTargetList=createBallTargetList(),ballTargetSources={npcs:islandNpcs.entries,volley:volleyballGame.entries,volleyVisible:false,coach:coachPractice.entries,fields:games.entries};// lag_gc
     let playCompile:PlayCompile|null=null,compileHold=false;// lag_compile: Town's real scene compiled behind the loading card (lib/graphics/playCompile.ts)
     let firstFrame=true,lastRendered=0,shadowElevation=0,boostLean=0,flightHeading=player.root.rotation.y;
-    if(konbiniInpage){roomBridge.current={renderer,camera,party:party??null,blocked:()=>firstFrame||!!lessonRef.current||!!learningFormat.current||!!fieldSession.current||liveJoin.joined||trainRideStore.get().riding};disposers.add(()=>{roomBridge.current=null;});}// rooms R2: what the in-page room host needs (one renderer per page)
+    if(konbiniInpage||shopInpage){roomBridge.current={renderer,camera,party:party??null,blocked:()=>firstFrame||!!lessonRef.current||!!learningFormat.current||!!fieldSession.current||liveJoin.joined||trainRideStore.get().riding};disposers.add(()=>{roomBridge.current=null;});}// rooms R2: what the in-page room host needs (one renderer per page)
     // Summit Isle hops (lib/town/slopeHop.ts): the landing squash (strength 0…1, age s), the in-air pitch, and the camera's eased height.
     let hopSquash=0,hopAge=9,hopPitch=0,camGroundY=NaN;
     const coarse=window.matchMedia("(pointer: coarse)").matches;
@@ -2450,7 +2452,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       nearMuseum=nearEntrance(168,188,16);
       nearShop=canEnter&&rideRef.current!=='jetpack'&&!rooftop.state.falling&&Math.abs(groundY)<1&&shopDoorNear(location.x,location.z);
       nearStore=false;nearArcade=nearEntrance(103,-50,8);nearCoaches=nearEntrance(161,-34,11);
-      const konbiniNear=(door:KonbiniDoor)=>canEnter&&rideRef.current!=='jetpack'&&!rooftop.state.falling&&Math.abs(groundY)<1&&konbiniDoorNear(door,location.x,location.z),nearKonbiniMain=konbiniNear('main'),nearKonbiniCay=konbiniNear('cay');roomNear.current?.(location.x,location.z);/* rooms R3 groundwork: prepare the Konbini near its door (throttled in RoomLayer) */
+      const konbiniNear=(door:KonbiniDoor)=>canEnter&&rideRef.current!=='jetpack'&&!rooftop.state.falling&&Math.abs(groundY)<1&&konbiniDoorNear(door,location.x,location.z),nearKonbiniMain=konbiniNear('main'),nearKonbiniCay=konbiniNear('cay');roomNear.current?.(location.x,location.z);shopNear.current?.(location.x,location.z);/* rooms R3 groundwork: prepare the Konbini near its door (throttled in RoomLayer) */
       const flightNear=(bounds:T.Box3)=>canEnter&&rideRef.current==='jetpack'&&flight.height<bounds.max.y+40&&Math.hypot(Math.max(bounds.min.x-location.x,0,location.x-bounds.max.x),Math.max(bounds.min.z-location.z,0,location.z-bounds.max.z))<12;
       // Gashapon machines (Nov 9 2026, owner): hovering one glows it and offers its button; it wins over the building behind it (the
       // Konbini pairs stand against the shopfront), also while the pointer sits on its button (hoverPoint stays latched there).
@@ -3126,7 +3128,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     <button type="button" className="store-enter-prompt" data-museum-enter aria-label="Enter History Museum" hidden onClick={()=>setMuseumOpen(true)}>Enter</button>
     <button type="button" className="store-enter-prompt" data-shop-enter aria-label="Enter KIT SHOP" hidden onClick={()=>setShopOpen(true)}>Enter</button>
     <button type="button" className="store-enter-prompt" data-cafe-go="" aria-label="Visit the Café by the Sea: talk to Malia" hidden onClick={()=>openConversation(CAFE_OWNER)}>Visit café</button><button type="button" className="store-enter-prompt" data-cafe-net="" aria-label="Net the monarch butterfly" hidden onClick={()=>cafeNetActions.current()}>Net it</button><button type="button" className="store-enter-prompt" data-stamp-go="" hidden onClick={e=>{const id=e.currentTarget.dataset.stampGo;if(id)window.dispatchEvent(new CustomEvent(OPEN_STAMP_BOOK,{detail:{stamp:id}}));}}>Collect stamp</button>
-    {shopOpen&&<ShopDoorSlide mode="enter"/>}
+    {shopOpen&&!shopInpage&&<ShopDoorSlide mode="enter"/>}
     <button type="button" className="store-enter-prompt" data-coaches-enter aria-label="Enter Coaches" hidden onClick={()=>setCoachesOpen(true)}>Enter</button>
     {/* HUD stack (docs/ui/HUD_STACK.md, lib/ui/hudStack.ts): one column under the coins bar. Slot order is CSS (task → focus → toast →
         guide); other components portal in with <HudSlot>. Town's own pieces render here; its HUD tick decides which one has the focus. */}
@@ -3174,6 +3176,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     {multiplayerEnabled()&&<PartyHost islandReady={ready&&!failed} introDone={!onboardingOpen} connection={partyConnection()} look={partyLook} onTrack={countParty} onHiddenChange={onHiddenFriends} onMutedChange={onMutedFriends} publicBlocked={toastBlocked} onPublicCard={countPublicHint}/>}
     {publicWorldEnabled()&&<PlayerCard blocked={toastBlocked} onHideFriend={onHiddenFriends}/>}{publicWorldEnabled()&&ready&&!failed&&<IslandLifeToast blocked={toastBlocked}/>}{ready&&!failed&&<SeatBumpToast/>}
     {konbiniInpage&&ready&&!failed&&<RoomLayer bridge={roomBridge} door={konbiniDoor} nearRef={roomNear} onDone={()=>setKonbiniDoor(null)} onFallback={door=>{saveKonbiniDeparture(door,rideRef.current);const d=leaveIslandSound();window.setTimeout(()=>{d();window.location.assign(withComicQuery(konbiniUrl(door)));},120);}}/>}
+    {shopInpage&&ready&&!failed&&<ShopRoomLayer bridge={roomBridge} open={shopOpen} nearRef={shopNear} onDone={()=>setShopOpen(false)} onFallback={()=>{saveShopDeparture(rideRef.current);const d=leaveIslandSound();window.setTimeout(()=>{d();window.location.assign(withComicQuery(SHOP_URL));},120);}}/>}
     </HudStackContext.Provider>
   </main>;
 }

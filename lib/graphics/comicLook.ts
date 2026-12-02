@@ -362,6 +362,10 @@ export const comicStats:ComicStats={pass:false,width:0,height:0};
  *  can compile them ahead (lib/graphics/progWarm.ts) instead of in the first frame. `post`: the composite is also drawn into postTarget. */
 const warmScenes=new WeakMap<T.WebGLRenderer,{scenes:T.Scene[];camera:T.Camera;post:boolean}>();
 export function comicWarmScenes(renderer:T.WebGLRenderer){return warmScenes.get(renderer)??null;}
+/** Rooms R4 (lib/shop/studioRenderer.ts): the renderer's render() as it was before the look wrapped it (no banded chunks, no ink
+ *  pass). The Kit Shop studios draw a design's exact colours on the island renderer through it. Unwrapped renderers: their render(). */
+const plainRenders=new WeakMap<T.WebGLRenderer,(scene:T.Object3D,camera:T.Camera)=>void>();
+export function plainRender(renderer:T.WebGLRenderer):(scene:T.Object3D,camera:T.Camera)=>void{return plainRenders.get(renderer)??renderer.render.bind(renderer);}
 export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(!comicOn())return false;
  const table=T.ShaderChunk as unknown as Chunks;
@@ -403,7 +407,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(liteMat){const lq=new T.Mesh(geo,liteMat);lq.frustumCulled=false;liteScene.add(lq);}
  warmScenes.set(renderer,{scenes:post?[quadScene,postScene,liteScene]:[quadScene],camera:quadCam,post});// prog-bg: compiled ahead (lib/graphics/progWarm.ts)
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
- const baseRender=renderer.render.bind(renderer);
+ const baseRender=renderer.render.bind(renderer);plainRenders.set(renderer,baseRender);// rooms R4: the shop studios draw on the island renderer without the look
  const render=(scene:T.Object3D,camera:T.Camera)=>{
   const cam=camera as T.PerspectiveCamera;
   if(!passOn||renderer.getRenderTarget()!==null||!cam.isPerspectiveCamera||!(scene as T.Scene).isScene||scene===quadScene){comicStats.pass=false;return baseRender(scene,camera);}

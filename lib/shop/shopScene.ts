@@ -91,20 +91,47 @@ const shapeOf=(pts:[number,number][])=>{const s=new T.Shape();pts.forEach(([x,y]
 /** Far walkers pose at this rate (the island's FAR_POSE rule, lib/graphics/islandNpcs.ts), within NEAR_POSE metres every frame. */
 const POSE_HZ=15,NEAR_POSE=4;
 
-export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks={}){
+/** Rooms R4 (lib/rooms/shopRoomModule.ts): `renderer` = the ISLAND's renderer: the shop draws into the island canvas (one WebGL
+ *  context per page), takes the island's pixel ratio and size, sets its own tone mapping / exposure / shadow switch only while it is
+ *  active, attaches its window listeners and its party seam only while active (activate / deactivate) and never disposes the renderer.
+ *  Omitted = the standalone /shop page, exactly as before. */
+export type ShopSceneOptions={renderer?:T.WebGLRenderer};
+/** The standalone /shop page (and tests): the whole build in one go, as before. */
+export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks={},opts:ShopSceneOptions={}){
+ const g=shopSceneBody(canvas,callbacks,opts);for(;;){const r=g.next();if(r.done)return r.value;}
+}
+/** Rooms R4: the SAME build in slices: `step()` runs between the build's parts (the room host's 30 ms idle slices). */
+export async function createShopSceneSliced(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,opts:ShopSceneOptions,step:()=>Promise<void>,cancelled?:()=>boolean){
+ const g=shopSceneBody(canvas,callbacks,opts);
+ const finish=()=>{/* run the rest so dispose() frees what was built (a cancelled prepare) */for(;;){const q=g.next();if(q.done){q.value.dispose();return;}}};
+ for(;;){const r=g.next();if(r.done)return r.value;try{await step();}catch(e){finish();throw e;}if(cancelled?.()){finish();return null;}}
+}
+/** The build, as a generator: each `yield` is a slice boundary (no effect on the standalone page: createShopScene runs it through). */
+function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,opts:ShopSceneOptions){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const renderer=new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
+ const hosted=!!opts.renderer;
+ const renderer=opts.renderer??new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
  const pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
- renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
+ if(!hosted){renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;}
  // The comic look (`?look=comic`, Nov 29 2026): this room has a PERSPECTIVE camera, so the island's own installer does all of it
  // (banded light, tinted shade, tone curve, the ink pass); the dressing is lib/shop/shopComicDress.ts. Without the switch
  // installComicLook returns false and nothing below changes: comic=false, Q is the shipped palette.
  const comic=installComicLook(renderer),comicTime=comic?comicRoomTime():null,comicDress=comicTime?dressKitShop(comicTime):null,CL=comicDress?.light,CP=SHOP_COMIC_PAINT;
  const Q=CL?{...P,floor:CP.seam,floorDark:CP.seam,joint:CP.seam,wall:CP.wall,wallLow:CP.wallLow,white:CP.fixture,wood:CP.wood,woodDark:CP.woodDark,glow:CP.glow,glowCool:CP.glowCool,graphite:CP.graphite}:P;
- if(CL)renderer.toneMappingExposure=CL.exposure;
+ if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
+ // Hosted: the render state the standalone page's own renderer has (no shadow map; exposure 1 / the comic light's; tone mapping none /
+ // the comic curve installComicLook just set) is applied while the shop is active and the island's is put back after (the Konbini's rule).
+ const roomState={tone:comic?renderer.toneMapping:T.NoToneMapping,exposure:CL?.exposure??1,shadows:false};
+ let islandState:{tone:T.ToneMapping;exposure:number;shadows:boolean}|null=null;
+ const sizeTmp=new T.Vector2();
+ function applyRoomState(){if(!hosted||islandState)return;islandState={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled};renderer.toneMapping=roomState.tone;renderer.toneMappingExposure=roomState.exposure;renderer.shadowMap.enabled=roomState.shadows;}
+ function restoreIslandState(){if(!hosted||!islandState)return;renderer.toneMapping=islandState.tone;renderer.toneMappingExposure=islandState.exposure;renderer.shadowMap.enabled=islandState.shadows;islandState=null;}
+ /** One draw. Hosted: into the island canvas (full viewport); the island renderer's comic wrapper does the ink pass as the page's does. */
+ function draw(){if(hosted){renderer.setRenderTarget(null);renderer.getSize(sizeTmp);renderer.setViewport(0,0,sizeTmp.x,sizeTmp.y);}renderer.render(scene,camera);}
  const scene=new T.Scene();scene.background=new T.Color(CL?CL.sky:'#f4f2ed');
  const camera=new T.PerspectiveCamera(40,1,.1,80);
  scene.add(new T.HemisphereLight(CL?CL.upper:'#ffffff',CL?CL.lower:'#ddd7cc',CL?CL.hemi:2.1));const sun=new T.DirectionalLight(CL?CL.sun:'#fff4e4',CL?CL.direct:1.05);sun.position.set(-4,9,8);scene.add(sun);
+ yield;// slice: the comic dressing above (rooms R4)
 
  // ---- Builders -----------------------------------------------------------------------------------------------------------------
  const solid:T.BufferGeometry[]=[],glow:T.BufferGeometry[]=[],kit:T.BufferGeometry[]=[],print:T.BufferGeometry[]=[];
@@ -148,6 +175,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  shine(new T.BoxGeometry(doorL+ROOM.halfW,.03,.04),Q.accent,{x:(doorL-ROOM.halfW)/2,y:.47,z:ROOM.front+.15});shine(new T.BoxGeometry(ROOM.halfW-doorR,.03,.04),Q.accent,{x:(doorR+ROOM.halfW)/2,y:.47,z:ROOM.front+.15});
  if(!comic)box(3.2,.02,1.2,'#8a8f94',{x:0,y:.01,z:ROOM.front-.8});box(2.6,.012,.36,Q.joint,{x:0,y:.016,z:ROOM.front+.05});
 
+ yield;
  // ---- Jersey studio: six backlit niches (3 × 2) on the back wall's west half, each with a hanging jersey.
  const nicheW=2,nicheH=1.5,cols=[-6.3,-4,-1.7],rows=[1.45,3.15];
  let k=0;
@@ -158,6 +186,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   jersey(x,y+.02,ROOM.back+.16,.76,k++);
   box(.03,.2,.03,'#b9bcbe',{x,y:y+.73,z:ROOM.back+.16});
  }
+ yield;
  // ---- Boot studio: a lightbox wall on the east half with four floating shelves of boots.
  shine(new T.PlaneGeometry(7,3.3),Q.glowCool,{x:3.95,y:2.12,z:ROOM.back+.02});
  for(const [w,h,dx,dy] of [[7.2,.1,0,1.7],[7.2,.1,0,-1.7],[.1,3.5,-3.55,0],[.1,3.5,3.55,0]] as const)box(w,h,.25,Q.white,{x:3.95+dx,y:2.12+dy,z:ROOM.back+.12});
@@ -166,6 +195,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   shine(new T.BoxGeometry(6.3,.02,.04),Q.accent,{x:3.95,y:y-.04,z:ROOM.back+.53});
   for(let i=0;i<4;i++)boot(1.5+i*1.62,y+.03,ROOM.back+.3,.78,.35,BOOTS[shelf*4+i]);
  });
+ yield;
  // ---- Ball studio: fifteen cubbies (5 × 3) on the east wall, each backlit with one ball.
  const cubbyZ=[-5.6,-4.3,-3,-1.7,-.4],cubbyY=[1.05,2.05,3.05];let b=0;
  for(const y of cubbyY)for(const z of cubbyZ){
@@ -176,11 +206,13 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  }
  box(.5,.06,6.6,Q.white,{x:ROOM.halfW-.25,y:cubbyY[2]+.47,z:-3});
  shine(new T.BoxGeometry(.04,.02,6.4),Q.accent,{x:ROOM.halfW-.5,y:cubbyY[0]-.49,z:-3});
+ yield;
  // ---- West wall: folded-shirt shelves (colour stacks) under the big KIT SHOP wordmark.
  [.85,1.55,2.25].forEach((y,row)=>{box(.42,.05,5.4,Q.white,{x:-ROOM.halfW+.21,y,z:-3.4});
   shine(new T.BoxGeometry(.03,.02,5.2),Q.accent,{x:-ROOM.halfW+.42,y:y-.035,z:-3.4});
   for(let i=0;i<6;i++){const kitc=KITS[(i+row*3)%KITS.length];for(let s=0;s<3;s++)box(.36,.07,.62,s===1?kitc[1]:kitc[0],{x:-ROOM.halfW+.22,y:y+.06+s*.075,z:-5.6+i*.88});}
  });
+ yield;
  // ---- Central island counter: white body, pale wood top, LED under the lip, folded stacks, a ball stand and the till. The clerk
  // stands behind it in a closed corner: two low side panels and a back cabinet with boot boxes (one collision box, shopLayout.ts).
  const cz=COUNTER.z;
@@ -198,6 +230,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  if(!comic){box(BENCH.w-.1,.42,BENCH.d-.08,Q.white,{x:BENCH.x,y:.21,z:BENCH.z},Q.wallLow);box(BENCH.w,.06,BENCH.d,Q.wood,{x:BENCH.x,y:.45,z:BENCH.z});}
  if(!comic)for(const [px,pz] of PLANTS){lit(new T.CylinderGeometry(.34,.28,.7,16),Q.graphite,{x:px,y:.35,z:pz});
   for(const [dx,dy,dz,r] of [[0,1.15,0,.48],[.18,1.55,.1,.36],[-.16,1.45,-.12,.34]] as const)lit(new T.IcosahedronGeometry(r,1),'#5f8d5a',{x:px+dx,y:dy,z:pz+dz});}
+ yield;
  // ---- Station podiums: white plinths with a tilted screen and an orange floor ring.
  /** Each podium turns to face the shop's front (where you come in). */
  const podiumFrame=(s:ShopStation)=>{const p=PODIUMS[s];return new T.Matrix4().compose(new T.Vector3(p.x,0,p.z),new T.Quaternion().setFromEuler(new T.Euler(0,Math.atan2(-p.x,11-p.z),0)),new T.Vector3(1,1,1));};
@@ -233,6 +266,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  }
 
 
+ yield;
  // ---- Atlases: the jersey prints (lit) and the signage (unlit).
  const kitCanvas=paintKitAtlas(),signCanvas=paintSignAtlas();
  const kitTex=new T.CanvasTexture(kitCanvas);kitTex.colorSpace=T.SRGBColorSpace;kitTex.anisotropy=4;
@@ -252,11 +286,13 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  {const sz=cz+.3;box(.17,.03,.12,Q.graphite,{x:1.25,y:.995,z:sz});box(.135,.008,.09,'#2d6fa8',{x:1.25,y:1.013,z:sz});
   box(.09,.016,.09,'#2d6fa8',{x:1.02,y:.988,z:sz});box(.1,.05,.1,Q.graphite,{x:1.02,y:1.021,z:sz});box(.035,.075,.035,Q.wood,{x:1.02,y:1.08,z:sz});box(.065,.04,.065,Q.accent,{x:1.02,y:1.135,z:sz});}
 
+ yield;
  // ---- The boot a shopper holds up: one small boot from the same builder, its own (hidden until held) mesh.
  const propFrom=solid.length;boot(0,0,0,.42,0,BOOTS[3]);const propParts=solid.splice(propFrom);
 
  // Comic dressing: its lit props join the solid mesh and its lamps the glow mesh (no new draw for either).
  if(comicDress){const d=comicDress.dress;if(d.body)solid.push(kitGeometry(d.body));if(d.glow){const gg=kitGeometry(d.glow);gg.deleteAttribute('normal');glow.push(gg);}}
+ yield;
  // ---- Merge into the four room draws.
  const solidMat=new T.MeshLambertMaterial({vertexColors:true});
  const kitMat=new T.MeshLambertMaterial({map:kitTex});
@@ -269,6 +305,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  }
  // Comic dressing, the rest: its prints (one 512 px atlas) and its additive light pools: two draws, nothing animates.
  const dressOwned:{geo:T.BufferGeometry[];mat:T.Material[];tex:T.Texture[]}={geo:[],mat:[],tex:[]};
+ yield;
  if(comicDress){const d=comicDress.dress,add=(g:T.BufferGeometry,mat:T.Material,name:string,order=0)=>{const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;mesh.renderOrder=order;scene.add(mesh);dressOwned.geo.push(g);dressOwned.mat.push(mat);};
   const pg=printGeometry(d.prints,SHOP_PRINT_W,SHOP_PRINT_H);
   if(pg){const tex=new T.CanvasTexture(paintShopPrint(document.createElement('canvas'),shopPrintSpec(SHOP_CLERK.def.name)));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;dressOwned.tex.push(tex);add(pg,new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}),'shop-dress-print');}
@@ -285,6 +322,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  function placeDoors(){for(let i=0;i<2;i++){const s=i?1:-1;doorFrame.position.set(DOOR.x+s*(DOOR.half/2+doorOpen*(DOOR.half-.1)),1.15,ROOM.front+.05);doorFrame.updateMatrix();doors.setMatrixAt(i,doorFrame.matrix);}doors.instanceMatrix.needsUpdate=true;}
  placeDoors();
 
+ yield;
  // ---- People: you, the clerk and the shoppers (the island's townsfolk rig and bean looks) -----------------------------------
  const shopperDefs=SHOP_SHOPPERS.slice(0,SHOP_SHOPPER_CAP),people=2+shopperDefs.length;
  const shadowGeo=new T.CircleGeometry(1,20);shadowGeo.rotateX(-Math.PI/2);
@@ -299,7 +337,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   /** Stepped out for a party friend (rooms Phase 4: friends replace shoppers): hidden, not posed, not solid, not a prompt. */
   away:boolean};
  let rngSeed=1234567;const rand=()=>{rngSeed=(rngSeed*16807)%2147483647;return rngSeed/2147483647;};
- const clock=()=>performance.now()/1000,born=clock();
+ const clock=()=>performance.now()/1000;let born=clock();
  function makeActor(def:NpcDefinition,top:string,top2:string,age:'kid'|'teen'|'adult'|'elder',spots:ShopSpot[],clerk:boolean,i:number):Actor{
   const rig=createPlayer(def.id,'neutral',true,true);rig.setProfile(age==='adult'?profileFor('npc',37+i):AGE_PROFILES[age]);
   const d=npcDress(def);if(clerk){d.look.headwear='cap';d.look.headwearColor=Q.accent;d.look.headwearColor2=Q.navy;}rig.setBeanLook(d.look,{...d.outfit,shirt:top,shirt2:top2});
@@ -311,8 +349,10 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   rig.update(s.x,s.z,0,0,reduced,{...a.motion,resumePose:true});placeShadow(a.shadow,s.x,s.z,.4*rig.profileScale);
   return a;
  }
+ yield;
  const clerk=makeActor(SHOP_CLERK.def,SHOP_CLERK.top,SHOP_CLERK.top2,'adult',[{x:CLERK.x,z:CLERK.z,yaw:CLERK.yaw,look:{x:0,y:1.3,z:3}}],true,0);
- const shoppers=shopperDefs.map((s,i)=>makeActor(s.def,s.top,s.top2,s.age,s.spots,false,i+1));
+ yield;
+ const shoppers:Actor[]=[];for(let i=0;i<shopperDefs.length;i++){const s=shopperDefs[i];shoppers.push(makeActor(s.def,s.top,s.top2,s.age,s.spots,false,i+1));yield;}
  for(const s of shopperDefs)if(s.with){const kid=shoppers.find(a=>a.id===s.def.id)!,lead=shoppers.find(a=>a.id===s.with);if(lead){kid.leader=lead;lead.follower=kid;kid.holdUntil=Infinity;}}
  const actors=[clerk,...shoppers];
  // Kid + parent pose-settle once after the first solve (the held boot needs its hand).
@@ -440,7 +480,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   // Friends in this room (zero cost without a party). One ring rule: while the party draws your colour ring, your blob shadow hides.
   const remoteKeep=shopRoomHooks.frame(dt,performance.now(),camera);
   if(shopRoomHooks.meRing!==ringHid){ringHid=!ringHid;placeShadow(0,x,z,ringHid?0:.42);}
-  renderer.render(scene,camera);draws++;if(!firstFrameSent){firstFrameSent=true;callbacks.onFirstFrame?.();}
+  draw();draws++;if(!firstFrameSent){firstFrameSent=true;callbacks.onFirstFrame?.();}
   const you=youMoving||keys.size>0||Math.hypot(stick.x,stick.z)>.02||doorOpen!==doorTarget||Math.abs(camX-cx)>.005||Math.abs(camZ-cz)>.005||!!emote||!!bubbles?.active(0);
   if(you)settle=.5;else settle-=dt;npcOnly=!you&&settle<=0&&crowd;
   // Friends moving here keep frames too, at the remote rate (20 fps) when nothing of yours moves.
@@ -466,20 +506,28 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  async function playEmote(kind:number,face?:{x:number;z:number}|null){if(disposed||leaving)return;
   if(!bubbles){const m=await import('../graphics/emoteBubbles');if(disposed)return;bubbles=bubbles??m.createEmoteBubbles(scene);}
   if(face)yaw=Math.atan2(face.x-x,face.z-z);const dur=emoteSeconds(kind);emote={kind,age:0,dur};player.setExpression('happy');bubbles.show(0,kind,dur);wake();}
- function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;renderer.setPixelRatio(pixelRatio());renderer.setSize(w,h,false);viewportW=w;viewportH=h;const r=canvas.getBoundingClientRect();viewportLeft=r.left;viewportTop=r.top;
+ function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;if(!hosted){renderer.setPixelRatio(pixelRatio());renderer.setSize(w,h,false);}viewportW=w;viewportH=h;const r=canvas.getBoundingClientRect();viewportLeft=r.left;viewportTop=r.top;
   aspect=w/h;frameRoom();if(draws===0){camX=wantX();camZ=wantZ();}placeCamera();wake();}
  function clearInput(){keys.clear();stick.x=stick.z=0;target=null;route=[];arrivePoi=null;vx=vz=0;wake();}
  function key(e:KeyboardEvent){if(leaving||covered)return;
   if(!/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)||e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLSelectElement)return;
   e.preventDefault();poke();if(e.type==='keydown')keys.add(e.code);else keys.delete(e.code);wake();}
  function visibility(){if(document.hidden){keys.clear();stick.x=stick.z=0;cancelAnimationFrame(frame);frame=0;clearTimeout(npcTimer);}else wake();}
- const observer=new ResizeObserver(resize);observer.observe(canvas);window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);
- player.update(x,z,0,0,reduced,{facing:yaw,resumePose:true,travelMode:'walk'});placeShadow(0,x,z,.42);resize();
- // Arrival: a few steps in from the doors (already open from the door slide); the clerk waves hello (greet()).
- target={x:DOOR.x,z:ROOM.front-1.8};
- // The party seam (lib/multiplayer/rooms/shopHooks.ts): registered now, a layer attaches only when this tab is in a party.
+ const observer=new ResizeObserver(resize);let listening=false;
+ // The party seam (lib/multiplayer/rooms/shopHooks.ts): registered while the shop is the view, a layer attaches only in a party.
  const hookSource:ShopHookSource={scene,camera,phone:mobile,reduced,readPose,wakeRemote,arrive:arriveAt,emote:(k,f)=>{void playEmote(k,f);},setFriendSlots,sleeping:()=>frame===0};
- shopRoomHooks.register(hookSource);
+ function listen(on:boolean){if(on===listening)return;listening=on;
+  if(on){observer.observe(canvas);window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);shopRoomHooks.register(hookSource);}
+  else{observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);shopRoomHooks.unregister(hookSource);}}
+ /** Arrival: a few steps in from the doors (already open from the door slide); the clerk waves hello (greet()). Hosted rooms run it on
+  *  every entry (the scene is kept between visits): the visit's own state goes back to a fresh arrival. */
+ function arriveVisit(){
+  if(hosted){x=DOOR.x;z=ROOM.front+.4;vx=vz=0;yaw=Math.PI;leaving=false;firstFrameSent=false;settle=1;draws=0;npcOnly=false;remoteOnly=false;emote=null;
+   route=[];arrivePoi=null;near=null;promptVisible=false;keys.clear();stick.x=stick.z=0;doorOpen=1;doorTarget=1;placeDoors();born=clock();lastInput=born;nextWalkAt=born+5;stuck.reset();}
+  player.update(x,z,0,0,reduced,{facing:yaw,resumePose:true,travelMode:'walk'});placeShadow(0,x,z,.42);resize();
+  target={x:DOOR.x,z:ROOM.front-1.8};}
+ if(hosted)covered=true;// a prepared shop sleeps (no loop, no listeners, no party seam) until activate()
+ else{listen(true);arriveVisit();}
 
  return {
   get pois(){return pois();},
@@ -499,7 +547,7 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
   setCovered(value:boolean){if(value===covered)return;covered=value;if(value){keys.clear();stick.x=stick.z=0;cancelAnimationFrame(frame);frame=0;clearTimeout(npcTimer);npcTimer=undefined;}else{lastInput=clock();wake();}},
   clearInput,
   /** Test/measurement hooks. */
-  measureRender(n=60){const t0=performance.now();for(let i=0;i<n;i++)renderer.render(scene,camera);return (performance.now()-t0)/n;},
+  measureRender(n=60){const t0=performance.now();for(let i=0;i<n;i++)draw();return (performance.now()-t0)/n;},
   /** Heat check hook (scripts/check-mp-rooms-shop.cjs): ms per friend-layer update and per render, friends drawn vs hidden. */
   measureParty(n=60){if(!shopRoomHooks.attached)return null;let t0=performance.now();for(let i=0;i<n;i++)shopRoomHooks.update(1/60,performance.now(),camera,false);const update=(performance.now()-t0)/n;
    t0=performance.now();for(let i=0;i<n;i++)renderer.render(scene,camera);const withF=(performance.now()-t0)/n,calls=renderer.info.render.calls;shopRoomHooks.update(0,performance.now(),camera,true);
@@ -514,12 +562,37 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
    remoteOnly,remoteFrames,emote:emote?.kind??-1,shoppersOut:friendSlots,
    party:shopRoomHooks.attached?{shown:shopRoomHooks.shown,meRing:shopRoomHooks.meRing,friends:shopRoomHooks.debugFriends()}:null,
    render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},pixelRatio:renderer.getPixelRatio(),frameMs:frameMs()};},
-  dispose(){disposed=true;cancelAnimationFrame(frame);frame=0;clearTimeout(npcTimer);observer.disconnect();shopRoomHooks.unregister(hookSource);bubbles?.dispose();bubbles=null;
-   window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);
+  // ---- Rooms R4 hosted lifecycle (lib/rooms/shopRoomModule.ts); not used by the standalone page ----
+  hosted,
+  /** New callbacks for this visit (the hosted scene is built before the room UI mounts). */
+  setCallbacks(next:ShopSceneCallbacks){callbacks=next;if(firstFrameSent&&!covered&&!disposed)next.onFirstFrame?.();/* the UI mounted after the swap's first frame */},
+  /** Compile every program and upload every texture / buffer on the island renderer without touching the canvas: compileAsync from
+   *  inside the island renderer's render() (so the comic look's chunks are patched exactly as at a real draw), with the room's render
+   *  state and an XR-flagged offscreen target (the canvas path's program keys), then one offscreen draw = programs + uploads. */
+  async prepareGpu(){if(!hosted||disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
+   resize();placeCamera();const warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});warm.texture.internalFormat='RGBA8';(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;
+   let pending:Promise<unknown>|null=null;const shell=new T.Scene();
+   shell.onBeforeRender=()=>{try{pending=typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}catch{pending=null;}};
+   applyRoomState();const prev=renderer.getRenderTarget();
+   try{renderer.setRenderTarget(warm);renderer.render(shell,camera);}finally{renderer.setRenderTarget(prev);restoreIslandState();}
+   if(pending)await (pending as Promise<unknown>).catch(()=>{});if(disposed){warm.dispose();return;}
+   applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev2);restoreIslandState();warm.dispose();}},
+  /** The shop becomes the page's view: its render state, listeners, party seam and loop; a fresh arrival at the door. */
+  activate(){if(!hosted||disposed)return;applyRoomState();listen(true);covered=false;arriveVisit();wake();},
+  /** Back to the island: loop and listeners stop, the island's render state comes back; the scene stays built for the next visit. */
+  deactivate(){if(!hosted)return;covered=true;cancelAnimationFrame(frame);frame=0;clearTimeout(npcTimer);npcTimer=undefined;keys.clear();stick.x=stick.z=0;listen(false);restoreIslandState();},
+  /** Draw one frame now (the host's first frame at the door swap). */
+  renderNow(){if(!disposed){draw();draws++;}},
+  /** Approximate GPU bytes this scene holds (geometry attributes + textures with mips); a readout, not a measurement. */
+  gpuBytes(){let b=0;const seenG=new Set<T.BufferGeometry>(),seenT=new Set<T.Texture>();scene.traverse(o=>{const mm=o as T.Mesh;if(mm.geometry&&!seenG.has(mm.geometry)){seenG.add(mm.geometry);for(const a of Object.values(mm.geometry.attributes))b+=(a as T.BufferAttribute).array?.byteLength??0;b+=mm.geometry.index?.array.byteLength??0;}
+   const mats=mm.material?(Array.isArray(mm.material)?mm.material:[mm.material]):[];for(const mt of mats)for(const val of Object.values(mt))if(val&&(val as T.Texture).isTexture&&!seenT.has(val as T.Texture)){seenT.add(val as T.Texture);const img=(val as T.Texture).image as {width?:number;height?:number}|undefined;b+=(img?.width??0)*(img?.height??0)*4*1.34;}});return b;},
+  /** Object counts (tests: the same scene in both modes). */
+  counts(){let meshes=0;const materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>();scene.traverse(o=>{const mm=o as T.Mesh;if(mm.isMesh){meshes++;geometries.add(mm.geometry);(Array.isArray(mm.material)?mm.material:[mm.material]).forEach(mt=>materials.add(mt));}});return {meshes,materials:materials.size,geometries:geometries.size};},
+  dispose(){disposed=true;cancelAnimationFrame(frame);frame=0;clearTimeout(npcTimer);bubbles?.dispose();bubbles=null;listen(false);restoreIslandState();
    pack?.dispose();player.dispose();for(const a of actors)a.rig.dispose();
    for(const mesh of merged)mesh.geometry.dispose();for(const g of dressOwned.geo)g.dispose();for(const mt of dressOwned.mat)mt.dispose();for(const t of dressOwned.tex)t.dispose();stationRing.geometry.dispose();propGeo.dispose();doorGeo.dispose();shadowGeo.dispose();
    for(const mat of [solidMat,kitMat,glowMat,printMat,ringMat,glassMat,shadowMat])mat.dispose();kitTex.dispose();signTex.dispose();
-   renderer.dispose();renderer.forceContextLoss();},
+   if(!hosted){renderer.dispose();renderer.forceContextLoss();}},
  };
 }
 export type ShopScene=ReturnType<typeof createShopScene>;

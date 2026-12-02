@@ -2,7 +2,7 @@
 // unchanged), the room host's state machine (prepare -> enter -> leave -> dispose, double tap, leave / release during prepare, prepare
 // failure -> fallback, one prepared room), the idle slices (budget, blocked waits, urgent ignores it), the proximity rule, and that the
 // in-page Konbini runs the SAME scene builder as the /konbini page. (Object counts of the two modes are compared in the browser run:
-// window.__konbini.counts(), ROOMS-R2-HANDOFF.md.) usage: node tests/rooms-inpage.cjs
+// window.__konbini.counts(), ROOMS-R2-HANDOFF.md.) R4 adds the Kit Shop (shopCases below). usage: node tests/rooms-inpage.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,f);
 const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f),'utf8');
@@ -17,7 +17,7 @@ const R=require('../lib/rooms/rooms.ts');
  assert.equal(S.roomInpageOn('konbini','?room_inpage=1'),true,'=1 turns the allow-listed rooms on');
  assert.equal(S.roomInpageOn('konbini','?room_inpage=konbini'),true);
  assert.equal(S.roomInpageOn('konbini','?room_inpage=museum'),false,'a room off the allow-list never turns on');
- assert.deepEqual([...S.ROOM_INPAGE_ALLOW],['konbini'],'this phase: the Konbini only');
+ assert.deepEqual([...S.ROOM_INPAGE_ALLOW],['konbini','shop'],'R4: the Konbini and the Kit Shop');
  assert.equal(S.roomInpageOn('konbini'),false,'no window (Node) = off');
 
  // 2. Switch off = today's navigation (pins on Town.tsx).
@@ -28,7 +28,7 @@ const R=require('../lib/rooms/rooms.ts');
  assert.match(doorFx,/saveKonbiniDeparture\(konbiniDoor,rideRef\.current\);[^]*window\.location\.assign\(withComicQuery\(konbiniUrl\(konbiniDoor\)\)\)/,'switch off: departure saved, then the page navigation, as before');
  assert.match(town,/\{konbiniDoor&&!konbiniInpage&&<KonbiniDoorSlide mode="enter"\/>\}/,'switch off: the island door slide as before');
  assert.match(town,/\{konbiniInpage&&ready&&!failed&&<RoomLayer /,'the RoomLayer only exists with the switch on');
- assert.match(town,/if\(konbiniInpage\)\{roomBridge\.current=/,'the renderer bridge only with the switch on');
+ assert.match(town,/if\(konbiniInpage\|\|shopInpage\)\{roomBridge\.current=/,'the renderer bridge only with the switch on');
  assert.match(town,/roomNear\.current\?\.\(location\.x,location\.z\)/,'proximity is a no-op call while nothing listens (switch off: nearRef stays null)');
  assert.match(town,/onFallback=\{door=>\{saveKonbiniDeparture\(door,rideRef\.current\);[^}]*window\.location\.assign\(withComicQuery\(konbiniUrl\(door\)\)\)/,'fallback = the same page navigation');
  // the island's keys stay off while inside (konbiniDoor stays set until Back finishes)
@@ -93,5 +93,82 @@ const R=require('../lib/rooms/rooms.ts');
  assert.deepEqual(R.proximityPick(160,-53,'main',doors),{want:null,release:true},'90 m: release');
  assert.deepEqual(R.proximityPick(520,-170,'main',doors),{want:'cay',release:true},'at the Cay door: switch rooms');
  assert.equal(R.PREPARE_M,35);assert.equal(R.RELEASE_M,80);
- console.log('rooms-inpage: switch off pinned, host machine, slices, proximity, same scene builder: ok');
+ await shopCases();
+ console.log('rooms-inpage: switch off pinned, host machine, slices, proximity, same scene builder; shop: switch, pins, sliced build, gear: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
+
+// ---- Rooms R4: the Kit Shop in-page --------------------------------------------------------------------------------------------
+async function shopCases(){
+ // 6. Allow-list + switch.
+ assert.equal(S.roomInpageOn('shop',''),false,'shop: no query = off');
+ assert.equal(S.roomInpageOn('shop','?room_inpage=1'),true);
+ assert.equal(S.roomInpageOn('shop','?room_inpage=shop'),true);
+ assert.equal(S.roomInpageOn('shop','?room_inpage=konbini'),false,'naming another room leaves the shop on its page');
+ assert.equal(S.roomInpageOn('konbini','?room_inpage=shop'),false);
+
+ // 7. Switch off = today's /shop navigation (pins on Town.tsx), and the in-page layer only with the switch on.
+ const town=read('components/Town.tsx');
+ assert.match(town,/const shopInpage=useRef\(roomInpageOn\('shop'\)\)\.current/,'shop switch read once per page');
+ const fx=town.slice(town.indexOf('useEffect(()=>{if(!shopOpen)return;'),town.indexOf('[shopOpen]);'));
+ assert.match(fx,/^useEffect\(\(\)=>\{if\(!shopOpen\)return;if\(shopInpage\)return;/,'switch on: the door effect hands over to the ShopRoomLayer');
+ assert.match(fx,/saveShopDeparture\(rideRef\.current\);[^]*window\.location\.assign\(withComicQuery\(SHOP_URL\)\)/,'switch off: departure saved, then /shop, as before');
+ assert.match(town,/\{shopOpen&&!shopInpage&&<ShopDoorSlide mode="enter"\/>\}/,'switch off: the island door slide as before');
+ assert.match(town,/\{shopInpage&&ready&&!failed&&<ShopRoomLayer [^\n]*onFallback=\{\(\)=>\{saveShopDeparture\(rideRef\.current\);[^\n]*window\.location\.assign\(withComicQuery\(SHOP_URL\)\)/,'the layer exists only with the switch on; fallback = the same navigation');
+ assert.match(town,/shopNear\.current\?\.\(location\.x,location\.z\)/,'proximity: a no-op call while nothing listens');
+ assert.match(town,/settingsRef\.current=[^;]*\|\|shopOpen\b/,'island hotkeys blocked while the shop is open');
+ assert.match(read('lib/rooms/rooms.ts'),/export function shopRoomDef\(renderer:T\.WebGLRenderer\)[^\n]*key:'shop'[^\n]*import\('\.\/shopRoomModule'\)/,'registry: the shop module is its own chunk');
+
+ // 8. Same scene code in both modes + no second renderer / context.
+ const room=read('components/shop/ShopRoom.tsx'),scene=read('lib/shop/shopScene.ts'),mod=read('lib/rooms/shopRoomModule.ts'),layer=read('components/rooms/ShopRoomLayer.tsx');
+ assert.match(room,/const scene=createShopScene\(node,callbacks\);/,'the page builds the scene with the same callbacks object');
+ assert.match(room,/if\(hosted\)\{const scene=hosted\.scene;scene\.setCallbacks\(callbacks\);/,'the in-page UI wires the same callbacks into the prepared scene');
+ assert.match(mod,/createShopSceneSliced\(renderer\.domElement,\{\},\{renderer\}/,'the module builds the SAME scene (sliced) on the island renderer');
+ assert.match(scene,/const renderer=opts\.renderer\?\?new T\.WebGLRenderer\(/,'no second renderer when hosted');
+ assert.match(scene,/if\(!hosted\)\{renderer\.dispose\(\);renderer\.forceContextLoss\(\);\}/,'never disposes the island renderer');
+ assert.match(scene,/if\(hosted\)covered=true;[^\n]*\n\s*else\{listen\(true\);arriveVisit\(\);\}/,'hosted: no listeners / loop / party seam until activate');
+ assert.match(room,/if\(hosted\)\{setLeaving\(true\);[^\n]*hosted\.onLeave\(\)/,'hosted Back = the host swap, not /play');
+ for(const f of ['components/shop/jerseyScene.ts','lib/shop/bootScene.ts','lib/shop/ballStage.ts']){const src=read(f);
+  assert.ok(!/new (T|THREE)\.WebGLRenderer\(/.test(src),f+': no own renderer call left');assert.match(src,/=studioRenderer\(\{/,f+': through studioRenderer');}
+ assert.match(read('lib/shop/studioRenderer.ts'),/if\(!host\)return new T\.WebGLRenderer\(params\);/,'no host (the page) = the studio\'s own renderer, as before');
+ assert.match(room,/setStudioHost\(hosted\.renderer\);[^\n]*\n\s*return\(\)=>\{setStudioHost\(null\);/,'studios draw on the island renderer only while the in-page shop UI is mounted');
+ assert.match(layer,/h\.leave\(resume\)/,'Back resumes the island through the host');
+
+ // 9. The build itself (Node, stubbed DOM / renderer): sliced == one go (same objects), slices exist, hosted build leaves the island's
+ //    render state alone (applied only on activate), activate / deactivate put the island's state back.
+ const Module=require('node:module'),orig=Module._resolveFilename;Module._resolveFilename=function(r,...a){if(r.startsWith('@/'))r=path.join(base,r.slice(2));return orig.call(this,r,...a);};
+ const noop=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:k==='measureText'?()=>({width:10}):k==='getImageData'||k==='createImageData'?(w=1,h=1)=>({data:new Uint8ClampedArray(4*((w|0)||1)*((h|0)||1)),width:w,height:h}):noop,apply:()=>noop,set:()=>true});
+ const mkCanvas=()=>({width:300,height:150,style:{},getContext:()=>noop,addEventListener(){},removeEventListener(){},getBoundingClientRect:()=>({left:0,top:0,width:390,height:844}),clientWidth:390,clientHeight:844,toDataURL:()=>''});
+ const store={},et=new EventTarget();
+ Object.assign(globalThis,{window:globalThis,matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}}),devicePixelRatio:2,document:{createElement:()=>mkCanvas(),addEventListener(){},removeEventListener(){},hidden:false},
+  localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}},ResizeObserver:class{observe(){}disconnect(){}},requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+  addEventListener:et.addEventListener.bind(et),removeEventListener:et.removeEventListener.bind(et),dispatchEvent:et.dispatchEvent.bind(et),location:{search:''}});
+ const warn=console.warn;console.warn=()=>{};
+ const {createShopScene,createShopSceneSliced}=require('../lib/shop/shopScene.ts');
+ const fake=()=>{const r={toneMapping:0,toneMappingExposure:1,shadowMap:{enabled:true},domElement:mkCanvas(),info:{render:{calls:0,triangles:0},memory:{geometries:0,textures:0}},getPixelRatio:()=>1.5,getSize:v=>v.set(390,844),getRenderTarget:()=>null};return new Proxy(r,{get:(t,k)=>k in t?t[k]:()=>{}});};
+ const r1=fake(),a=createShopScene(r1.domElement,{},{renderer:r1});
+ let parts=0,longest=0,t=performance.now();const r2=fake();
+ const b=await createShopSceneSliced(r2.domElement,{},{renderer:r2},async()=>{longest=Math.max(longest,performance.now()-t);parts++;t=performance.now();});
+ console.warn=warn;
+ assert.deepEqual(b.counts(),a.counts(),'sliced build = one-go build (meshes / materials / geometries)');
+ assert.ok(a.counts().meshes>50,'a real room ('+JSON.stringify(a.counts())+')');
+ assert.ok(parts>=15,'the build yields between its parts ('+parts+')');
+ assert.equal(r2.shadowMap.enabled,true,'prepare leaves the island shadow switch alone');assert.equal(r2.toneMappingExposure,1,'prepare leaves the island exposure alone');
+ r2.shadowMap.enabled=true;r2.toneMapping=7;b.activate();assert.equal(r2.shadowMap.enabled,false,'inside: the room\'s render state (no shadow map, as its page)');
+ b.deactivate();assert.equal(r2.shadowMap.enabled,true,'leave: the island\'s state back');assert.equal(r2.toneMapping,7);
+ b.activate();b.deactivate();assert.equal(b.state.covered,true,'deactivated = covered (no loop)');
+ // cancelled mid-build: what was built is disposed, no scene returned
+ let n=0;const c=await createShopSceneSliced(fake().domElement,{},{renderer:fake()},async()=>{n++;},()=>n>=3);assert.equal(c,null,'a cancelled prepare returns nothing');
+ a.dispose();b.dispose();
+ console.log('  shop build: '+parts+' parts, longest part '+longest.toFixed(1)+' ms (Node, Mac)');
+
+ // 10. Outfit / gear: buying or wearing in the shop writes the save AND fires SHOP_GEAR_EVENT in the same tab; the island listens to it
+ //     (re-reads gearRef, its frame loop re-dresses the player on the first frame after Back); the hosted UI fires it again on unmount.
+ const SP=require('../lib/shop/shopPurchases.ts'),G=require('../lib/shop/islandGear.ts');let fired=0;window.addEventListener(SP.SHOP_GEAR_EVENT,()=>fired++);
+ assert.equal(G.readIslandGear().key,'','nothing worn yet');
+ const owned={v:1,items:[{id:'jersey:abc',kind:'jersey',name:'Mine',price:10,design:{primary:'#ff0000'},at:1}],wearing:{jersey:'jersey:abc'}};
+ SP.writeOwned(owned);assert.equal(fired,1,'writeOwned fires the same-tab gear event');
+ assert.ok(JSON.parse(store[SP.SHOP_OWNED_KEY]).wearing.jersey==='jersey:abc','saved exactly as the page saves it (fi2-shop-owned-v1)');
+ assert.match(town,/window\.addEventListener\(SHOP_GEAR_EVENT,read\)/,'the island re-reads the gear on the event');
+ assert.match(town,/customizationChanged=appliedCustomization!==customizationRef\.current\|\|appliedGear!==gearRef\.current/,'the island frame re-dresses on a gear change');
+ assert.match(room,/virtualPageview\('\/play'\);try\{window\.dispatchEvent\(new Event\(SHOP_GEAR_EVENT\)\)/,'leaving the in-page shop fires the gear event once more');
+}
