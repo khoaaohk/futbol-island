@@ -99,6 +99,20 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
   pg.hide();pg.show();assert.equal(marks(l).length,0,'(m) hidden + shown on the title: still no mark');
   pg.M.markLoadStart(NOW+700_000,l,s);await tick();assert.equal(marks(l).length,1,'(m) Play: marked again');assert.equal(l.getItem(P.PB_LOADING_KEY),'B1','(m) pre-built mark back');
   pg.M.clearLoading(l);await tick();assert.equal(locks.size,0);}
+ // (n) fastload-2 fix (verify B2 / d''): the TITLE's own warm is idle until Play: no page mark, no lock, the pre-built mark only stashed,
+ //     building or parked, visible or hidden: a death then is NOT a load death (level 0, no pre-built mark left = no 'died'); Play writes
+ //     both marks at the tap and a death after it counts once. A pre-built mark written while the page is hidden is stashed too.
+ for(const parked of [false,true])for(const hidden of [false,true]){const tag=`(n) title warm ${parked?'parked':'building'}${hidden?' hidden':''}`;
+  const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markIdleLoad(l,s);if(hidden)pg.hide();pg.M.writePbLoading('B1|t|1|p',l);if(parked)pg.M.parkLoading();if(hidden)pg.show(),pg.hide();await tick();
+  assert.equal(marks(l).length,0,tag+': no load mark');assert.equal(locks.size,0,tag+': no lock');assert.equal(l.getItem(P.PB_LOADING_KEY),null,tag+': no pre-built mark');assert.equal(pg.M.loadIdle(),true);
+  crashBoot(l,NOW,s);assert.equal(lvl(l),0,tag+', killed, same tab reopens: level 0');crashBoot(l,NOW+600_000,memStore());assert.equal(lvl(l),0,tag+': another tab: level 0');
+  if(hidden)pg.show();pg.M.markLoadStart(NOW,l,s);await tick();assert.equal(marks(l).length,1,tag+' then Play: marked at the tap');assert.equal(l.getItem(P.PB_LOADING_KEY),'B1|t|1|p',tag+' then Play: pre-built mark written');
+  crashBoot(l,NOW+1000,s);assert.equal(lvl(l),1,tag+' then Play, killed: counted');crashBoot(l,NOW+2000,s);assert.equal(lvl(l),1,'... once');pg.M.clearLoading(l);}
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markLoadStart(NOW,l,s);pg.hide();pg.M.writePbLoading('B1|t|1|p',l);
+  assert.equal(l.getItem(P.PB_LOADING_KEY),null,"(d'') a counted load decides 'packs' while hidden: not written");crashBoot(l,NOW+1000,s);assert.equal(lvl(l),0,"(d'') killed while hidden: not counted");
+  pg.show();assert.equal(l.getItem(P.PB_LOADING_KEY),'B1|t|1|p','shown again: written');pg.M.clearLoading(l);}
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.hide();pg.M.writePbLoading('B1|t|1|p',l);assert.equal(l.getItem(P.PB_LOADING_KEY),null,'a return warm (no load mark) hidden: stashed');
+  pg.show();assert.equal(l.getItem(P.PB_LOADING_KEY),'B1|t|1|p','... and written once shown (as before for a visible one)');pg.M.writePbLoading('B2',l);pg.M.dropPbStash();assert.equal(l.getItem(P.PB_LOADING_KEY),'B2','visible: written at once');}
  // (iv) level 2 only for two deaths within CRASH_PAIR_MS; a stable load drops one level; CRASH_CLEAR_MS clears it
  {const l=lsStore(),s=memStore();P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);P.markLoading(NOW+60_000,s,l);crashBoot(l,NOW+70_000,s);assert.equal(lvl(l),2,'two deaths 70 s apart: level 2');
   P.markStable(NOW+80_000,s,l);assert.equal(lvl(l),1,'a stable load (STABLE_MS) drops one level');P.markStable(NOW+90_000,s,l);assert.equal(lvl(l),0,'and the next one clears it');assert.equal(l.getItem(P.CRASH_AT_KEY),null);
@@ -149,5 +163,5 @@ assert.match(read('lib/analytics/daily.ts'),/addLabels\('ks:',STABILITY_COUNT_RO
 assert.doesNotMatch(read('lib/analytics/stabilityEvents.ts'),/userAgent\)?\s*\)?\s*\+|sessionStorage|localStorage/,'no identifiers in the counter');
 const pre=read('components/root/islandPreload.ts');
 assert.match(pre,/if\(\(intent==='returning'\|\|intent==='title'\)&&crashMarked\(\)\)return;/,'no warm behind the title on a crash-marked device');assert.match(pre,/markLoadStart\(\)/,'the warm marks the load');assert.match(pre,/warm=null;clearLoading\(\)/);
-assert.match(pre,/w\.parked=true;parkLoading\(\)/,'fl_title: a built title warm parks its load mark');assert.match(pre,/if\(mode==='eager'&&warm\.parked\)\{warm\.parked=false;markLoadStart\(\);\}/,'Play re-marks a parked warm');
+assert.match(pre,/w\.parked=true;parkLoading\(\)/,'fl_title: a built title warm parks its load mark');assert.match(pre,/if\(mode==='eager'&&\(warm\.parked\|\|!warm\.marked\)\)\{warm\.parked=false;warm\.marked=true;markLoadStart\(\);\}/,'Play marks a parked or idle (title) warm');assert.match(pre,/if\(w\.title\)markIdleLoad\(\);else\{w\.marked=true;markLoadStart\(\);\}/,'the title warm starts idle (no load mark)');
 console.log('play-resume: ok');

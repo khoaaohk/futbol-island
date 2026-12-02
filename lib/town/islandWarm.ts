@@ -9,10 +9,10 @@ import {graphicsQuality} from '@/lib/graphics/quality';
 import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {bootMark} from '@/lib/boot/perfMarks';import {flOn} from '@/lib/fastload';import {createPlayer} from '@/lib/graphics/player';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
+import {bootMark} from '@/lib/boot/perfMarks';import {flOn} from '@/lib/fastload';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
 import {createUploadGate} from '@/lib/graphics/uploadBudget';
 import {memOn} from '@/lib/memSwitches';
-import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
+import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
 /**
  * The warm island (preload pass, Oct 9 2026; user: "the tan screen takes a while … can we load while they are on the main page?").
@@ -43,6 +43,13 @@ let compiling:Promise<unknown>|null=null,standIns:T.Object3D[]=[];
 const dropStandIns=()=>{for(const o of standIns){o.removeFromParent();if((o as T.Light).isLight)(o as T.Light).dispose?.();}standIns=[];};
 /** fl_prelink stand-ins kept alive (their programs stay in the renderer's cache for Town). */
 const prelinkKeep:unknown[]=[];
+/** fastload-2 fix (verify B1): ONE island per page. Town claims the page's island on mount (takeWarmIsland, taken or not) until it is gone
+ *  (townGone): a warm that has not started building by then never starts (it would be a second island next to Town's own). */
+let townClaimed=false;
+/** Islands this module has made and not yet handed over or disposed (0 or 1; tests / __fiWarmInfo). */
+export const liveWarmIslands=():number=>scene?1:0;
+/** Town unmounted: a later warm on this page (a room return, the title again) may build. */
+export function townGone(){townClaimed=false;}
 
 /** Town's renderer settings (components/Town.tsx), applied before the compile so the program keys match. */
 export function configureIslandRenderer(r:T.WebGLRenderer){
@@ -57,6 +64,8 @@ export function configureIslandRenderer(r:T.WebGLRenderer){
  */
 export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unknown>{
  if(phase!=='idle'&&phase!=='disposed')return phase!=='taken';
+ if(townClaimed){bootMark('warm:skip-town');return false;}// Town builds (or holds) the island: never a second one
+ if(scene)disposeWarmIsland();// never two: anything left of an earlier warm goes first
  phase='building';slices=0;startedAt=performance.now();bootMark('warm:start');
  const quality=graphicsQuality();antialias=quality.antialias;
  installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);}catch{renderer=null;}
@@ -85,7 +94,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   // fl_prelink: programs Town's first frame draws that the static world does not hold: the bean rig's four kinds (BeanMaterial,
   // customProgramCacheKey bean-<kind>-v3) and the sky dome. One hidden-from-play stand-in each, compiled with the world, removed
   // before the hand-over and NEVER disposed (a dispose would release the program Town is about to reuse; they are small).
-  if(flOn('prelink'))try{const rig=createPlayer('warm-prelink','home',true,true);rig.root.name='warm-prelink-rig';standIns.push(rig.root);prelinkKeep.push(rig);
+  if(flOn('prelink'))try{const rig=createPlayer('warm-prelink','home',true,true);rig.setBeanLook(defaultBeanLookFor('warm-prelink'),DEFAULT_CASUAL_OUTFIT);/* dressed like every rig (tests/bean-looks.cjs): the bean programs Town's dressed player links */rig.root.name='warm-prelink-rig';standIns.push(rig.root);prelinkKeep.push(rig);
    const sky=createSkyDome(scene.background as T.Color);standIns.push(sky.mesh);prelinkKeep.push(sky);scene.add(rig.root,sky.mesh);bootMark('warm:prelink');}catch{/* the gate links them as before */}
   const job=renderer.compileAsync(scene,camera).catch(()=>undefined).finally(()=>{if(compiling===job)compiling=null;bootMark('warm:compile-end');});
   compiling=job;yield job;
@@ -108,7 +117,8 @@ const currentPhase=()=>phase;
 
 /** Town, on mount: the warm island, finishing any slices still to run. Null when nothing was warmed (a reload, /island-return). */
 export function takeWarmIsland():WarmIsland|null{
- if(phase==='idle'||phase==='taken'||phase==='disposed'||!scene)return null;
+ townClaimed=true;
+ if(phase==='idle'||phase==='taken'||phase==='disposed'||!scene){if(scene)disposeWarmIsland();return null;}
  if(phase==='building'){
   if(!world&&build){try{world=runSteps(build);}catch(e){if(!(e instanceof PrebuiltFallback))throw e;prebuiltFail('taken-early');setPrebuiltRenderer(null);disposeWarmIsland();return null;}}
   build=null;
@@ -144,8 +154,12 @@ export function disposeWarmIsland(){
   for(const mat of m.material?(Array.isArray(m.material)?m.material:[m.material]):[]){for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v);mat.dispose();}});
  textures.forEach(t=>t.dispose());
  dropStandIns();
+ // fastload-2 fix (verify B1: the footprint did not come back after a dispose): nothing may keep the dead island reachable: the scene's
+ // children are detached, the pre-built module's shadow proxies / slot map go, the prelink stand-ins (their programs die with the renderer)
+ try{scene?.clear();}catch{/* best effort */}
+ try{prebuiltReleaseWarm();}catch{/* best effort */}setPrebuiltRenderer(null);prelinkKeep.length=0;
  // three's compileAsync keeps polling its programs until they are ready: release the context only after that, never under it.
- const r=renderer,release=()=>{if(r){r.dispose();r.forceContextLoss();}};
+ const r=renderer,release=()=>{if(r){try{r.renderLists.dispose();}catch{/* best effort */}r.dispose();r.forceContextLoss();}};
  if(compiling)void compiling.then(release);else release();
  renderer=null;scene=null;world=null;vending=null;bootMark('warm:disposed');
 }

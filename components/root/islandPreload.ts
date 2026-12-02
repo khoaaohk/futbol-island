@@ -2,7 +2,7 @@
 import {prebuiltWanted} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow} from '@/lib/town/prebuiltSignals';
-import {clearLoading,crashMarked,markLoadStart,parkLoading} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
+import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -23,7 +23,9 @@ import {clearLoading,crashMarked,markLoadStart,parkLoading} from '@/lib/playSess
  *       on Save-Data / 2G.
  *     - 'restore' (I have a save code / Use a different code): its Play applies the save and RELOADS the page, so only stage a helps.
  *     No work while the tab is hidden; no requestAnimationFrame anywhere (0 rAF at rest holds). A warm island nobody takes is
- *     disposed (WebGL context released) after UNUSED_MS or when the page is hidden for good (pagehide).
+ *     disposed (WebGL context released) when the page goes for good (pagehide, not into the back-forward cache) or the player leaves
+ *     the title for a room (fastload-2 fix, Dec 1 verify B1: no timed release any more: a release then a Play rebuilt a SECOND island
+ *     while the first one's memory was still held, 2.8-3.0 GB on WebKit; a kept island costs nothing to Play).
  *  An in-game tab never mounts the title screen, so it never prefetches or warms anything here.
  */
 type Connection={saveData?:boolean;effectiveType?:string};
@@ -57,6 +59,8 @@ let prefetchState:'none'|'scheduled'|'done'='none';
 
 /** Stage a. Schedules the prefetch for when the title screen has settled; returns a cancel (TitleActions unmounting). */
 export function prefetchIslandWhenSettled():()=>void{
+ // fastload-2 fix: back on the title after a room (its warm was released on the way out): the title warm builds again once settled
+ if(prefetchState==='done'){if(!titlePacksOk||warm)return()=>{};let c2=()=>{};const t=setTimeout(()=>{c2=whenVisible(titlePacksReady);},flFast()?FAST_SETTLE_MS:SETTLE_MS);return()=>{clearTimeout(t);c2();leaveTitleWarm();};}
  if(prefetchState!=='none')return()=>{};
  if(!prefetchAllowed()){bootMark('prefetch:skipped');return()=>{};}
  prefetchState='scheduled';
@@ -64,7 +68,7 @@ export function prefetchIslandWhenSettled():()=>void{
  const fast=flFast(),afterLoad=()=>{const t=setTimeout(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,fast?200:4000);});},fast?FAST_SETTLE_MS:SETTLE_MS);cancel=()=>clearTimeout(t);};
  if(document.readyState==='complete')afterLoad();
  else{const on=()=>afterLoad();window.addEventListener('load',on,{once:true});cancel=()=>window.removeEventListener('load',on);}
- return()=>{cancel();cancelPackPrefetch();if(prefetchState==='scheduled')prefetchState='none';};
+ return()=>{cancel();leaveTitleWarm();cancelPackPrefetch();if(prefetchState==='scheduled')prefetchState='none';};
 }
 const supportsPrefetch=()=>{try{return document.createElement('link').relList.supports('prefetch');}catch{return false;}};
 /** Download-only, idle priority (Safari has no rel=prefetch). The body is read so the whole file lands in the HTTP cache. */
@@ -88,16 +92,14 @@ export function prefetchIslandNow(){
 
 // ── b. Warm on intent ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type WarmIntent='create'|'restore'|'play'|'returning'|'title';
-/** A warm island not taken by Town within this long is disposed (the player wandered off without pressing Play). */
-export const UNUSED_MS=180_000;
 /** mem_gap: the longest an eager (Play) slice waits for idle time. */
 export const GAP_MS=60;
-type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null;title?:boolean;hold?:Promise<void>|null;parked?:boolean};
+type Warm={mode:'idle'|'eager';done:Promise<void>;cancelled:boolean;wake:(()=>void)|null;title?:boolean;hold?:Promise<void>|null;parked?:boolean;marked?:boolean};
 /** fastload-2: Play's press feedback (the pill's loading state, rendered in the tap's own task) is painted before the next warm slice
  *  blocks the thread: the slices wait PAINT_MS, past the next frame at 60 Hz (a timer, never rAF: the warm uses no rAF). */
 export const PAINT_MS=24;
 const afterPaint=():Promise<void>=>new Promise(r=>{setTimeout(r,PAINT_MS);});
-let warm:Warm|null=null,game:GameModule|null=null,unusedTimer:ReturnType<typeof setTimeout>|undefined,pagehideBound=false;
+let warm:Warm|null=null,game:GameModule|null=null,pagehideBound=false;
 
 /** ?prebuilt=1: the baked island's packs into Cache Storage while the player is still on the title (Start / restore / Welcome
  *  back), so the stream at Play reads them locally. Not at 'play' itself: the stream starts then and would fetch them twice.
@@ -145,14 +147,17 @@ export function warmIsland(intent:WarmIntent){
  if((intent==='create'||intent==='returning'||intent==='title')&&memOn('warm')&&memPhone()){bootMark(`warm:phone-skip-${intent}`);return;}
  bootMark(`warm:intent-${intent}`);
  const mode=intent==='play'?'eager':'idle';
- armUnused();
+ bindRelease();
  // fastload-2: Play joins the warm: the press feedback paints first (hold), then the slices run eager; a warm that was built and
  // parked on the title (no load mark while it waited) marks the load again now.
  if(warm){if(mode==='eager'&&warm.mode!=='eager'){const w0=warm;w0.mode='eager';w0.hold=afterPaint();void w0.hold.then(()=>w0.wake?.());}
-  if(mode==='eager'&&warm.parked){warm.parked=false;markLoadStart();}return;}
+  // fastload-2 fix (verify B2): a title warm (building or parked) holds no load mark until Play: Play writes both marks now
+  if(mode==='eager'&&(warm.parked||!warm.marked)){warm.parked=false;warm.marked=true;markLoadStart();}return;}
  const w:Warm={mode,done:Promise.resolve(),cancelled:false,wake:null,title:intent==='title',hold:mode==='eager'?afterPaint():null};warm=w;
  if(w.title)flNoteTitle('s');
- markLoadStart();// the warm build allocates like the game: a page killed now marks the device (lib/playSession.ts)
+ // the warm build allocates like the game: a page killed now marks the device (lib/playSession.ts). fastload-2 fix (verify B2): not the
+ // TITLE's own warm: nobody tapped anything, so it is an idle build the crash judge ignores (no load mark, pre-built mark stashed).
+ if(w.title)markIdleLoad();else{w.marked=true;markLoadStart();}
  w.done=run(w);
 }
 /** Resolves when the warm-up has finished, failed or was never started (the water fill waits for it). */
@@ -180,7 +185,7 @@ async function run(w:Warm):Promise<void>{
   if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return;
   let r:IteratorResult<void|Promise<unknown>,boolean>;
   // fastload-2: an idle (title) slice cuts itself every PACE_MS at the build's statement boundaries (lib/fastload.ts paceDue)
-  paceSlice(w.mode==='idle'&&!fast);
+  paceSlice(w.mode==='idle');// fastload-2 fix (verify 5): the desktop fast path's idle slices are paced like the phone's (they ran unsplit: 0.6-1 s blocks)
   try{r=steps.next();}catch{paceSlice(false);return;}
   paceSlice(false);
   if(r.done){
@@ -192,18 +197,23 @@ async function run(w:Warm):Promise<void>{
   if(r.value)await r.value;
  }
 }
-function armUnused(){
- clearTimeout(unusedTimer);unusedTimer=setTimeout(releaseIslandWarm,UNUSED_MS);
- if(!pagehideBound){pagehideBound=true;window.addEventListener('pagehide',releaseIslandWarm);}
+/** fastload-2 fix (verify B1): the warm island lives as long as the page (visible or hidden: an iOS kill of a hidden tab is not counted),
+ *  and goes only when the page goes for good: pagehide that is NOT into the back-forward cache (a restored page keeps its island). */
+function bindRelease(){
+ if(!pagehideBound){pagehideBound=true;window.addEventListener('pagehide',e=>{if(!(e as PageTransitionEvent|undefined)?.persisted)releaseIslandWarm();});}
 }
 /** Dispose a warm island that was never taken (no-op once Town has it) and allow a later intent to warm again. */
 export function releaseIslandWarm(){
- clearTimeout(unusedTimer);
  if(warm){warm.cancelled=true;warm.wake?.();warm=null;clearLoading();titleReleased=true;}
  game?.disposeWarmIsland();
 }
+/** fastload-2 fix (verify 6 / 4a): the title went away WITHOUT a Play (TitleActions unmounted: a room via the router, the arcade): an idle
+ *  warm stops at once (it no longer builds inside the room) and is released, so the room has the memory; back on the title it re-warms. */
+export function leaveTitleWarm(){if(warm&&warm.mode==='idle')releaseIslandWarm();}
 /** Measurements (scratchpad/preload) and checks: where the warm-up is and what it holds. */
-if(typeof window!=='undefined')(window as Window&{__fiWarmInfo?:()=>unknown}).__fiWarmInfo=()=>game?.warmIslandInfo()??null;
+if(typeof window!=='undefined'){(window as Window&{__fiWarmInfo?:()=>unknown}).__fiWarmInfo=()=>game?.warmIslandInfo()??null;
+ /* fastload-2 fix: measurements (verify-fastload2 mt.cjs): release an untaken warm on demand to check the footprint comes back */
+ (window as Window&{__fiWarmRelease?:()=>void}).__fiWarmRelease=()=>{if(!warm||warm.mode==='idle')releaseIslandWarm();};}
 
 // ── c. fastload-1 lever 1 (Dec 1 2026): the warm island starts at TITLE IDLE ──────────────────────────────────────────────────────────
 // For every visitor in pre-built mode whose pack path is "packs" (the title's pack prefetch ran: never on Save-Data / 2G / a connection
@@ -212,23 +222,25 @@ if(typeof window!=='undefined')(window as Window&{__fiWarmInfo?:()=>unknown}).__
 // cache the warm island builds in idle slices ('title' intent: the same build as 'create', which then joins it). A slice waits within
 // TITLE_INPUT_MS of a tap / key (fastload-2: the title has no parallax any more, owner decision, so there is no motion signal to wait for),
 // and each idle slice cuts itself every PACE_MS (lib/fastload.ts paceDue), so a tap is handled within ~one short task.
-// Same release rules as every warm: UNUSED_MS, pagehide; a page restored from the back-forward cache re-warms. `&fl_title=0` = off.
+// Same release rules as every warm: pagehide (not persisted) or leaving the title for a room; a restored page keeps it. `&fl_title=0` = off.
 export const TITLE_INPUT_MS=200,TITLE_BUSY_WAIT_MS=120;
 /** Safari has no requestIdleCallback: a title-warm slice waits this long (a timer) instead of whenIdle's 250 ms fallback. */
 export const TITLE_GAP_MS=16;/* fastload-2: was 60 ms; the slices are now ~PACE_MS (30 ms) long instead of up to 460 ms, so a 60 ms gap would triple the warm's wall time; 16 ms still leaves every input / frame a turn between slices */
-let titleWanted=false,titleReleased=false,lastInput=-1e9,inputBound=false;
+let titleWanted=false,titleReleased=false,titlePacksOk=false,lastInput=-1e9,inputBound=false;
 function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS;}catch{return false;}}
 function armTitleWarm(){
  if(titleWanted||!flOn('title')||loadSwitchOff('warm')||!prefetchAllowed()||connSaysDevice(!!memoryWhyNow()))return;
  titleWanted=true;bootMark('fl:title-arm');flNoteTitle('a');
  if(!inputBound){inputBound=true;const mark=()=>{lastInput=performance.now();};for(const ev of ['pointerdown','keydown','input'])window.addEventListener(ev,mark,{capture:true,passive:true});
   window.addEventListener('pageshow',e=>{if((e as PageTransitionEvent).persisted&&titleWanted&&!warm)titlePacksReady();});
-  // released after UNUSED_MS while the tab was away: coming back to the title re-warms (never a rebuild loop on an open title)
+  // released (a room) while the tab was away: coming back to the title re-warms (never a rebuild loop on an open title)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&titleReleased&&titleWanted&&!warm&&document.querySelector('[data-title-start]')){titleReleased=false;titlePacksReady();}});}
  // the pack prefetch waits for the game module (release-2): load it now, in an idle callback (download is already prefetched)
- whenIdle(()=>{void loadGameModule();},flFast()?100:3000);
+ // fastload-2 fix (verify 5): the module's evaluation (one 0.3-0.7 s block) never lands in the title's entrance: the fast path waits for it too
+ const go=()=>{whenIdle(()=>{void loadGameModule();},flFast()?100:3000);};if(flFast())setTimeout(go,SETTLE_MS-FAST_SETTLE_MS);else go();
 }
 function titlePacksReady(){
+ titlePacksOk=titleWanted;
  if(!titleWanted||warm||document.hidden)return;
  whenIdle(()=>{if(!warm&&!document.hidden)warmIsland('title');},flFast()?100:3000);
 }

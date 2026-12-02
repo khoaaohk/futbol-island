@@ -72,7 +72,9 @@ const areaOf=n=>n.area;for(const a of Object.keys(BOX)){const old=NPC_DIALOGUES.
 // ---- Runtime wiring (lib/graphics/islandNpcs.ts): one list, so focus mode, the 10 Hz far pose and the off-screen routine step
 // cover the new townsfolk; still poses use the freestyle stances; children get the rig's height profile.
 const npcs=src('lib/graphics/islandNpcs.ts');
-assert.match(npcs,/const entries=NPC_DIALOGUES\.map\(/,'every islander is an entry');
+// fastload-1/2: far plain walkers are made after frame 0 (fillFar), but into the SAME list: every islander is an entry, now or deferred
+assert.match(npcs,/const entries=NPC_DIALOGUES\.flatMap\(\(definition,index\)=>deferred\.has\(index\)\?\[\]:\[makeEntry\(definition,index\)\]\);/,'every islander is an entry (at once) ...');
+assert.match(npcs,/const i=farQueue\.shift\(\)!,d=NPC_DIALOGUES\[i\];[\s\S]{0,200}const e=makeEntry\(d,i\);entries\.push\(e\);/,'... or joins the same entries list when its deferred turn comes');
 assert.match(npcs,/for\(const entry of entries\)\{if\(isThinned\(entry\)\|\|heldByFocus\(entry\)\)continue;/,'focus mode holds routines');
 assert.match(npcs,/for\(const entry of entries\)\{if\(frozen\.has\(entry\.id\)\|\|heldByFocus\(entry\)\)continue;/,'focus mode holds posing');
 assert.match(npcs,/bucket===entry\.poseBucket&&!entry\.definition\.travel&&[^;]*distance>FAR_POSE/,'still and walking townsfolk pose at 10 Hz beyond FAR_POSE');

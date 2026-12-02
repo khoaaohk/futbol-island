@@ -123,7 +123,8 @@ export function startPrebuiltManifest(){
    const ac=new AbortController();manifestAbort=ac;let spent=0;const io0={...MANIFEST_IO,signal:ac.signal};
    /* flip-2: a function declaration (a generic arrow broke the tests' TS loaders: cafe-seat, comic-* ...) */
    async function io<V>(f:()=>Promise<V>):Promise<V>{const t0=Date.now();let timer:ReturnType<typeof setTimeout>|undefined;
-    try{return await Promise.race([f(),new Promise<never>((_,rej)=>{timer=setTimeout(()=>{ac.abort();rej(new PrebuiltUnavailable('fetch-failed',`manifest step over ${PB_MANIFEST_MS/1000}s`));},Math.max(0,PB_MANIFEST_MS-spent));})]);}
+    const fp=f();fp.catch(()=>{});/* fastload-2 fix (verify 7): the step that loses the race (aborted when the page leaves) never rejects unhandled */
+    try{return await Promise.race([fp,new Promise<never>((_,rej)=>{timer=setTimeout(()=>{ac.abort();rej(new PrebuiltUnavailable('fetch-failed',`manifest step over ${PB_MANIFEST_MS/1000}s`));},Math.max(0,PB_MANIFEST_MS-spent));})]);}
     finally{clearTimeout(timer);spent+=Date.now()-t0;}}
    const base=await io(()=>resolveIslandBase('comic',io0));const m=await io(()=>loadManifest(base,io0));beacon('pb:manifest');
    // pb5 (Dec 1): a slow first visit builds on the device THIS time (the download would cost more than the packs save); the title
@@ -319,6 +320,13 @@ export const prebuiltStreamPromise=()=>streamDone;
 export function prebuiltChunkMap():Map<string,T.Mesh>{return new Map(slots.map(s=>[s.meta.key,s.mesh]));}
 /** Town (Town.tsx static shadow proxies): the incremental proxies fed during the stream, once. */
 export function takePrebuiltShadows(){const s=shadowB;shadowB=null;return s;}
+/** fastload-2 fix (verify B1): a warm island nobody took was disposed (lib/town/islandWarm.ts): drop every reference this module still
+ *  held into it (the static shadow proxies' position copies of the whole island, the slot map's meshes, the machine boxes), and let the
+ *  next build on this page use the packs again (they are cached) instead of a device build. Not while a stream still fills its slots. */
+export function prebuiltReleaseWarm(){
+ shadowB=null;slotByKey=null;machineBoxes.length=0;renderer=null;
+ if(streaming)return;slots=[];meta=[];data=null;streamDone=null;if(phase==='done'){phase=null;why='';}
+}
 /** End of the build: drop this module's references (the meshes stay in the scene). */
 export function prebuiltDone(){
  // release-2: after the first frame (game:interactive) + BG_PREFETCH_DELAY_MS + an idle moment, never before (finding A)

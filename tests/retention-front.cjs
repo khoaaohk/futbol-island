@@ -131,7 +131,7 @@ const mem=(init={})=>{const d={...init};return {getItem:k=>k in d?d[k]:null,setI
  const ta=read('components/landing/TitleActions.tsx');
  assert.match(ta,/if\(state!=='returning'\)return;return whenIdle\(\(\)=>warmIsland\('returning'\),1500\);/,'the card warms the island on idle');
  assert.match(ta,/if\(state==='returning'\)\{trackStart\('st:ret_friends'\)/);assert.match(ta,/onClickCapture=\{endCard\}/);
- const pre=read('components/root/islandPreload.ts');assert.match(pre,/if\(\(intent==='create'\|\|intent==='returning'\)&&!prefetchAllowed\(\)\)return;/,'Save-Data / 2G respected');
+ const pre=read('components/root/islandPreload.ts');assert.match(pre,/if\(\(intent==='create'\|\|intent==='returning'\|\|intent==='title'\)&&!prefetchAllowed\(\)\)return;/,'Save-Data / 2G respected (Start, the returning card and the fastload title warm: none builds without a tap on Save-Data / 2G)');
 }
 // 4. Title-screen audit fixes (Nov 25 2026): what it is in plain view, Start's subtitle, Join friends' slot from the first paint,
 //    no entrance delay on the buttons, the grown-up lock known before paint, and the exits counted.

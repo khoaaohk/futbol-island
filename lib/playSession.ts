@@ -65,6 +65,9 @@ let PAGE_ID='';
 export function pageId():string{if(!PAGE_ID){try{const c=(globalThis as {crypto?:Crypto}).crypto;if(c&&typeof c.getRandomValues==='function'){const a=new Uint32Array(2);c.getRandomValues(a);PAGE_ID=(a[0].toString(36)+a[1].toString(36)).slice(0,8);}}catch{PAGE_ID='';}if(!PAGE_ID)PAGE_ID=rid();}return PAGE_ID;}
 const pageHidden=()=>{try{return typeof document!=='undefined'&&!!document.hidden;}catch{return false;}};
 let armed=false,armedAt=0,beatT:ReturnType<typeof setInterval>|0=0,pbStash:string|null=null,bound=false,lStore:Store|null=null,sStore:Store|null=null;
+/* fastload-2 fix (Dec 1 verify B2): `idle` = an island builds (or waits, built) behind the TITLE with no Play tap. The crash judge must ignore it:
+   no page mark, no lock, and the pre-built loading mark is only stashed (writePbLoading); Play (markLoadStart) writes both at that moment. */
+let idle=false;
 let lockWant=false,lockBusy=false,lockEnd:(()=>void)|null=null;
 function takeLock(){lockWant=true;if(lockBusy)return;
  try{const L=(typeof navigator!=='undefined'?(navigator as Navigator&{locks?:LockManager}).locks:undefined);if(!L?.request)return;lockBusy=true;
@@ -76,7 +79,7 @@ function showLoad(now=Date.now()){if(!armed)return;writeLoad(now);if(pbStash!==n
  if(!beatT&&typeof setInterval!=='undefined'&&typeof window!=='undefined')beatT=setInterval(()=>{if(armed&&!pageHidden())writeLoad(Date.now());},LOAD_BEAT_MS);}
 function hideLoad(){try{lStore?.removeItem(LOAD_PREFIX+pageId());const pb=lStore?.getItem(PB_LOADING_KEY);if(pb!==null&&pb!==undefined){pbStash=pb;lStore?.removeItem(PB_LOADING_KEY);}}catch{}stopBeat();dropLock();}
 function bindLoad(){if(bound||typeof window==='undefined'||!window.addEventListener||typeof document==='undefined')return;bound=true;
- document.addEventListener('visibilitychange',()=>{if(!armed)return;if(document.hidden)hideLoad();else showLoad();});
+ document.addEventListener('visibilitychange',()=>{if(!armed){if(!document.hidden&&!idle&&pbStash!==null){try{lStore?.setItem(PB_LOADING_KEY,pbStash);}catch{}pbStash=null;}return;}if(document.hidden)hideLoad();else showLoad();});
  window.addEventListener('pagehide',()=>{if(armed)hideLoad();});
  window.addEventListener('pageshow',e=>{if((e as PageTransitionEvent).persisted&&armed&&!pageHidden())showLoad();});}
 /** Town, before the renderer / island are built: this page load is starting the heavy game. A fresh `ok`-less mark for this tab. */
@@ -85,12 +88,22 @@ export function markLoading(now=Date.now(),s:Store|null=store(),l:Store|null=loc
 export function markStable(now=Date.now(),s:Store|null=store(),l:Store|null=local()){const m=readMark(s);writeMark({...(m??{v:1}),v:1,at:now,ok:1},s);clearLoading(l);decayCrashMark(l);try{stableHook?.();}catch{}}
 /** The title's island warm-up started (components/root/islandPreload.ts), or Town's load (markLoading): this page is loading. The mark
  *  is written now if the page is visible, else when it is shown. */
-export function markLoadStart(now=Date.now(),l:Store|null=local(),s:Store|null=store()){lStore=l;sStore=s;armed=true;armedAt=now;bindLoad();if(!pageHidden())showLoad(now);}
+export function markLoadStart(now=Date.now(),l:Store|null=local(),s:Store|null=store()){lStore=l;sStore=s;armed=true;idle=false;armedAt=now;bindLoad();if(!pageHidden())showLoad(now);}
 /** fastload-2: the title's warm island is BUILT and waits for Play (components/root/islandPreload.ts): no load runs, so no mark, no heartbeat,
  *  no lock, no re-arm when shown; the pre-built mark is kept aside (as when hidden) and comes back with the next markLoadStart (Play). */
-export function parkLoading(){if(!armed)return;hideLoad();armed=false;}
+export function parkLoading(){idle=true;if(!armed)return;hideLoad();armed=false;}
+/** fastload-2 fix: the TITLE's own warm started (no Play tap yet): an idle build, never a load mark (a death now is not a load death);
+ *  a pre-built loading mark written meanwhile is stashed. Play's markLoadStart turns it into a counted load. */
+export function markIdleLoad(l:Store|null=local(),s:Store|null=store()){if(armed)return;lStore=l;sStore=s;idle=true;bindLoad();}
+/** True while an idle (title, no Play) build owns this page's load state. */
+export const loadIdle=():boolean=>idle;
+/** lib/prebuiltPath.ts: write the pre-built loading mark, or stash it while the load is idle (title warm, no Play) or the page is hidden
+ *  (verify d'': a hidden page killed by iOS is not a load death). A stashed mark is written when a counted load is shown. */
+export function writePbLoading(v:string,l:Store|null=local()){if(!lStore)lStore=l;if(idle||pageHidden()){pbStash=v;bindLoad();return;}try{l?.setItem(PB_LOADING_KEY,v);}catch{}}
+/** The pre-built path was dropped for this page (device build): no stashed mark comes back. */
+export function dropPbStash(){pbStash=null;}
 /** The load is over (stable, stepping up, the warm released, Town gone): no mark, no re-arm. */
-export function clearLoading(l:Store|null=local()){armed=false;pbStash=null;stopBeat();dropLock();try{l?.removeItem(LOAD_PREFIX+pageId());l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}/* release-2: the pre-built "loading" mark (lib/prebuiltPath.ts) lives exactly as long as the load flag */
+export function clearLoading(l:Store|null=local()){armed=false;idle=false;pbStash=null;stopBeat();dropLock();try{l?.removeItem(LOAD_PREFIX+pageId());l?.removeItem(LOAD_KEY);}catch{}clearPbLoading(l);}/* release-2: the pre-built "loading" mark (lib/prebuiltPath.ts) lives exactly as long as the load flag */
 /** A load that lived STABLE_MS: one level less (a level does not outlive its cause). */
 export function decayCrashMark(l:Store|null=local()){try{const c=crashLevel(l);if(c>1)l?.setItem(CRASH_KEY,String(c-1));else if(c===1){l?.removeItem(CRASH_KEY);l?.removeItem(CRASH_AT_KEY);}}catch{}}
 /** A session survived CRASH_CLEAR_MS: the device is trusted with the full settings again. */
