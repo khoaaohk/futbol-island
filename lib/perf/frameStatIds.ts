@@ -9,8 +9,9 @@
  *   d_<device>_<screen>   device class (iphone / ipad / android / desktop) x screen class (KNOWN_SCREENS or a 40 x 100 px bucket)
  *   p_<zone>              coarse place (ZONES)          s_<state>   what the player is doing (STATES)
  *   g_<path>_<look>       graphics path (pre-built packs / device build) and look (comic / classic)
- *   b_<build8>            build id, first 8 letters/digits      r_<family><major>   browser family + major version
- *   x_dpr<n>              device pixel ratio (one decimal, '_' for '.')      x_mem<n>   navigator.deviceMemory bucket (GB)
+ *   b_<build8>            build id, first 8 letters/digits
+ *   (Dec 2 2026, owner option B: NO browser, pixel-ratio or memory rows: the privacy policy does not cover them. The old r_ / x_
+ *   ids are not on this allowlist, so the server drops them if a stale client sends them.)
  *   q_<ratio>             sharpness: render pixel ratio (rounded to 0.25)  h_<tier>    heat tier 0..4
  *   gv                    governor steps (metrics up / down)
  * Metrics (values are whole units; time in UNIT_MS units, see below):
@@ -47,9 +48,8 @@ export const STATE_LABEL:Record<string,string>={standing:'Standing still',walkin
  match:'In a live match',watching:'Lesson / quiz / watching'};
 export const PATHS=['pb','dev','und'] as const;
 export const LOOKS=['comic','classic'] as const;
-export const BROWSERS=['safari','crios','fxios','chrome','edge','firefox','samsung','other'] as const;
 export const ROW_METRICS={d:['t','b0','b1','b2','b3','b4','b5','z1','z2','w1','w2','w3','w4'],p:['t','s36','s52','z1','z2','w1','w2','w3','w4'],
- s:['t','s36','s52','z1','z2','w1','w2','w3','w4'],g:['t','s36','s52','z1','z2'],b:['t','s36','s52','z1','z2'],r:['t','s36','z1'],x:['t','s36','z1'],
+ s:['t','s36','s52','z1','z2','w1','w2','w3','w4'],g:['t','s36','s52','z1','z2'],b:['t','s36','s52','z1','z2'],
  q:['t'],h:['t'],gv:['up','down']} as const;
 export type RowKind=keyof typeof ROW_METRICS;
 
@@ -57,8 +57,8 @@ const SCREEN_RE=/^(\d{3,4}x\d{3,4}|s\d{3,4}x\d{3,4})$/;
 const ROW_RES:Record<RowKind,RegExp>={
  d:/^d_(iphone|ipad|android|desktop)_(\d{3,4}x\d{3,4}|s\d{3,4}x\d{3,4})$/,
  p:new RegExp('^p_('+ZONES.join('|')+')$'),s:new RegExp('^s_('+STATES.join('|')+')$'),
- g:/^g_(pb|dev|und)_(comic|classic)$/,b:/^b_[A-Za-z0-9]{1,8}$/,r:new RegExp('^r_('+BROWSERS.join('|')+')\\d{0,3}$'),
- x:/^x_(dpr[1-4](_[0-9])?|mem(0_5|1|2|4|8))$/,q:/^q_[0-4](_(25|5|75))?$/,h:/^h_[0-4]$/,gv:/^gv$/,
+ g:/^g_(pb|dev|und)_(comic|classic)$/,b:/^b_[A-Za-z0-9]{1,8}$/,
+ q:/^q_[0-4](_(25|5|75))?$/,h:/^h_[0-4]$/,gv:/^gv$/,
 };
 /** The row kind of a row label (the part between `fs:` and the metric), or null. */
 export function rowKind(row:string):RowKind|null{
@@ -86,20 +86,6 @@ export function screenClass(w:number,h:number):string{
 export function deviceClassOf(family:string):DeviceClass{
  return family.startsWith('iphone')?'iphone':family.startsWith('ipad')?'ipad':family.startsWith('android')?'android':'desktop';
 }
-/** Browser family + major version from a user agent (worked out on the device; only this short label leaves it). */
-export function browserLabel(ua:string):string{
- const m=(re:RegExp)=>{const r=ua.match(re);return r?String(Math.min(999,Number(r[1])||0)):'';};
- if(/CriOS\//.test(ua))return 'crios'+m(/CriOS\/(\d+)/);
- if(/FxiOS\//.test(ua))return 'fxios'+m(/FxiOS\/(\d+)/);
- if(/SamsungBrowser\//.test(ua))return 'samsung'+m(/SamsungBrowser\/(\d+)/);
- if(/Edg\//.test(ua))return 'edge'+m(/Edg\/(\d+)/);
- if(/Firefox\//.test(ua))return 'firefox'+m(/Firefox\/(\d+)/);
- if(/Chrome\//.test(ua))return 'chrome'+m(/Chrome\/(\d+)/);
- if(/Safari\//.test(ua)&&/Version\//.test(ua))return 'safari'+m(/Version\/(\d+)/);
- return 'other';
-}
-export const dprLabel=(dpr:number)=>{const v=Math.min(4,Math.max(1,Math.round((Number(dpr)||1)*2)/2));return 'dpr'+String(v).replace('.','_');};
-export const memLabel=(gb:number|undefined)=>gb===undefined||!(gb>0)?null:'mem'+(gb<1?'0_5':gb<2?'1':gb<4?'2':gb<8?'4':'8');
 export const ratioLabel=(r:number)=>{const v=Math.min(4,Math.max(0,Math.round((Number(r)||0)*4)/4));return String(v).replace('.','_');};
 export const buildLabel=(id:string)=>(String(id||'').replace(/^dpl_/,'').replace(/[^A-Za-z0-9]/g,'').slice(0,8))||'none';
 /** Band index (0..5) of one frame interval. */

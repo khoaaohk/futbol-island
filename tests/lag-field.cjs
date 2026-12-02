@@ -24,13 +24,16 @@ function loader(globals={}){
 const L=loader(),ID=L('lib/perf/frameStatIds.ts'),FS=L('lib/perf/frameStats.ts'),K=L('lib/analytics/countIds.ts'),RD=L('lib/perf/fpsReadout.ts');
 const J=x=>JSON.parse(JSON.stringify(x)),deq=(a,b,m)=>assert.deepStrictEqual(J(a),J(b),m);
 let passed=0;const ok=(name,fn)=>Promise.resolve().then(fn).then(()=>{passed++;console.log('ok   '+name);},e=>{console.error('FAIL',name);throw e;});
-const DIMS={device:'iphone',screen:'393x852',dpr:'dpr3',mem:null,browser:'safari18',build:'Ab3xYz9Q',path:'pb',look:'comic'};
+const DIMS={device:'iphone',screen:'393x852',build:'Ab3xYz9Q',path:'pb',look:'comic'};
 const FORBIDDEN=['id','uid','save','party','ip','ua','user','player','session','code','fp','hash','agent'];
+// Dec 2 owner option B: the privacy policy does not cover these device details: no key token may even START with one.
+const FORBIDDEN_DIMS=['browser','chrome','safari','firefox','crios','fxios','edge','samsung','dpr','mem'];
 /** The schema check: every key is an allowlisted fs: id, every token of it a coarse word, every value a small whole number. */
 function assertReportShape(rep){
  for(const [k,v] of Object.entries(rep)){
   assert(K.isCountId(k)&&ID.isFrameStatId(k),'allowlisted: '+k);assert(K.COUNT_KEY_RE.test(k),'shape: '+k);
-  for(const tok of k.toLowerCase().split(/[:_]/))assert(!FORBIDDEN.includes(tok),'forbidden key token "'+tok+'" in '+k);
+  for(const tok of k.toLowerCase().split(/[:_]/)){assert(!FORBIDDEN.includes(tok),'forbidden key token "'+tok+'" in '+k);assert(!FORBIDDEN_DIMS.some(f=>tok.startsWith(f)),'dropped dimension "'+tok+'" in '+k);}
+  assert(!/^fs:[rx]_/.test(k),'no browser / pixel-ratio / memory row: '+k);
   assert(Number.isInteger(v)&&v>=1&&v<=50,'value '+k+'='+v);
  }
 }
@@ -43,23 +46,15 @@ await ok('bands: edges of ≤20 / ≤36 / ≤52 / ≤100 / ≤250 / >250; worst 
 });
 
 await ok('ids: allowlist accepts the rows, refuses forged ones; screen / device / browser / dpr / build labels are coarse',()=>{
- for(const id of ['fs:d_iphone_393x852:t','fs:d_android_s400x900:b5','fs:p_stadium:s36','fs:s_match:w4','fs:g_pb_comic:z2','fs:b_Ab3xYz9Q:t','fs:r_safari18:s36','fs:x_dpr2_5:t',
-  'fs:x_mem4:z1','fs:q_2_5:t','fs:q_1_25:t','fs:h_3:t','fs:gv:up','fs:gv:down','fs:p_room_konbini:t'])assert(K.isCountId(id),id);
+ for(const id of ['fs:d_iphone_393x852:t','fs:d_android_s400x900:b5','fs:p_stadium:s36','fs:s_match:w4','fs:g_pb_comic:z2','fs:b_Ab3xYz9Q:t',
+  'fs:q_2_5:t','fs:q_1_25:t','fs:h_3:t','fs:gv:up','fs:gv:down','fs:p_room_konbini:t'])assert(K.isCountId(id),id);
  for(const id of ['fs:d_iphone_393x852:s36','fs:p_mars:t','fs:s_dancing:t','fs:b_toolongbuildid:t','fs:r_safari18:z2','fs:gv:t','fs:d_nokia_393x852:t','fs:x_dpr9:t',
+  'fs:r_safari18:t','fs:r_chrome131:s36','fs:x_dpr3:t','fs:x_dpr2_5:t','fs:x_mem4:z1','fs:x_mem8:t',
   'fs:id_1:t','fs:p_spawn:uid','fs:p_spawn','fs:p_spawn:t:x','fs:q_2_6:t'])assert(!K.isCountId(id),'refused: '+id);
  assert.equal(ID.screenClass(393,852),'393x852');assert.equal(ID.screenClass(852,393),'393x852','landscape = same class');
  assert.equal(ID.screenClass(412,915),'412x915');assert.equal(ID.screenClass(1512,982),'s1000x1500');assert.equal(ID.screenClass(401,871),'s400x900');
  for(const [f,d] of [['iphone_61','iphone'],['iphone_67','iphone'],['ipad_large','ipad'],['android_phone','android'],['android_tablet','android'],['desktop','desktop']])assert.equal(ID.deviceClassOf(f),d);
- const ua={safari:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
-  crios:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
-  chrome:'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-  samsung:'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36',
-  edge:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
-  firefox:'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:133.0) Gecko/20100101 Firefox/133.0'};
- deq(Object.values(ua).map(ID.browserLabel),['safari18','crios131','chrome131','samsung26','edge131','firefox133']);
- for(const l of Object.values(ua).map(ID.browserLabel))assert(K.isCountId('fs:r_'+l+':t'),l);
- deq([1,1.5,2,2.625,3,3.5].map(ID.dprLabel),['dpr1','dpr1_5','dpr2','dpr2_5','dpr3','dpr3_5']);
- deq([undefined,0.5,1,2,4,8,16].map(ID.memLabel),[null,'mem0_5','mem1','mem2','mem4','mem8','mem8']);
+ for(const f of ['browserLabel','dprLabel','memLabel','BROWSERS'])assert.equal(ID[f],undefined,'removed: '+f);
  assert.equal(ID.buildLabel('dpl_Ab3xYz9QrStUvW'),'Ab3xYz9Q');assert.equal(ID.buildLabel('local-mi4x2k'),'localmi4');assert.equal(ID.buildLabel(''),'none');
  deq([3,2.5,2,1.5,1.25,1.75].map(ID.ratioLabel),['3','2_5','2','1_5','1_25','1_75']);
  deq(['island_square','field_9v9','sea','cay_town','summit_isle','stadium_plaza','old_town',null].map(ID.zoneOfPlace),['spawn','pitch','coast','cay','summit','stadium','street','other']);
@@ -77,7 +72,7 @@ await ok('histogram: frame time per band, s36 / s52, freezes and worst; units wi
  assert.equal(r['fs:d_iphone_393x852:b2'],undefined,'2 s < 1 unit: carried');assert.equal(r['fs:d_iphone_393x852:z1'],2);assert.equal(r['fs:d_iphone_393x852:z2'],1);
  assert.equal(r['fs:d_iphone_393x852:w1'],1);assert.equal(r['fs:d_iphone_393x852:w3'],1);assert.equal(r['fs:d_iphone_393x852:w4'],undefined);
  assert.equal(r['fs:p_street:t'],2);assert.equal(r['fs:s_walking:t'],2);assert.equal(r['fs:p_street:z1'],2);
- for(const row of ['g_pb_comic','b_Ab3xYz9Q','r_safari18','x_dpr3'])assert.equal(r[`fs:${row}:t`],2,row);
+ for(const row of ['g_pb_comic','b_Ab3xYz9Q'])assert.equal(r[`fs:${row}:t`],2,row);
  // worst marks are sent once per session and row
  s.frame(5,3000,3000);r=s.fold(DIMS,false,()=>0);assert.equal(r['fs:d_iphone_393x852:w4'],1);assert.equal(r['fs:d_iphone_393x852:w1'],undefined,'w1 not again');
  // the carried remainder (3.37 + 3 s = 6.37 s -> 1 unit, 1.37 s left); final rounds 1.37/5 up when rand < .274
@@ -139,7 +134,7 @@ await ok('a real beat: fs: ids ride the existing beacon on hide; exact JSON shap
  const fsOnly=Object.fromEntries(Object.entries(Object.assign({},...withFs.map(b=>b.k))).filter(([k])=>k.startsWith('fs:')));
  assertReportShape(fsOnly);
  assert([12,13].includes(fsOnly['fs:d_iphone_393x852:t']),'~60.8 s of play -> 12 units (+0.8 s rounded at random on the hide)');assert.equal(fsOnly['fs:d_iphone_393x852:z1'],3,'three 320 ms freezes');
- assert(fsOnly['fs:p_spawn:t']>=5&&fsOnly['fs:p_stadium:t']>=5,'two places');assert(fsOnly['fs:r_safari18:t']>0&&fsOnly['fs:x_dpr3:t']>0&&fsOnly['fs:b_Ab3xYz9Q:t']>0&&fsOnly['fs:g_pb_comic:t']>0);
+ assert(fsOnly['fs:p_spawn:t']>=5&&fsOnly['fs:p_stadium:t']>=5,'two places');assert(fsOnly['fs:b_Ab3xYz9Q:t']>0&&fsOnly['fs:g_pb_comic:t']>0);
  assert(fsOnly['fs:q_2_5:t']>0,'sharpness share');
  const all=JSON.stringify(sent);for(const bad of [BAD_UA,'iPhone OS','Mozilla','dpl_','393,852','983','2130'])assert(!all.includes(bad),'not sent: '+bad);
  for(const b of sent)for(const k of Object.keys(b))assert(['v','t','s','p','e','a','n','pl','ac','m','c','k','r','u','f','rt','hc','ph','pi','tp'].includes(k),'beat key '+k);
@@ -159,14 +154,14 @@ await ok('ingest -> memory store -> admin report: the Smoothness rows (device, p
  const m=new Map(Object.entries({host:'futbolisland.app','user-agent':BAD_UA,'x-forwarded-for':'203.0.113.7',origin:'https://futbolisland.app'}));const h={get:k=>m.get(k.toLowerCase())??null};
  for(const b of beats)assert.equal((await I.handleIngest({body:JSON.stringify(b),headers:h,store,limiter:I.createLimiter({capacity:1e6}),now,vercelEnv:'production'})).reason,'ok');
  // a forged fs: id is dropped by the server's allowlist
- const s0=beats[0].s;await I.handleIngest({body:JSON.stringify({v:1,t:'beat',s:s0,p:'/play',e:1000,k:{'fs:p_mars:t':9,'fs:id_1:t':9}}),headers:h,store,limiter:I.createLimiter({capacity:1e6}),now,vercelEnv:'production'});
- const raw=JSON.stringify(store.data);assert(!raw.includes('fs:p_mars')&&!raw.includes('fs:id_1'));
+ const s0=beats[0].s;await I.handleIngest({body:JSON.stringify({v:1,t:'beat',s:s0,p:'/play',e:1000,k:{'fs:p_mars:t':9,'fs:id_1:t':9,'fs:r_safari18:t':9,'fs:x_dpr3:t':9,'fs:x_mem8:t':9}}),headers:h,store,limiter:I.createLimiter({capacity:1e6}),now,vercelEnv:'production'});
+ const raw=JSON.stringify(store.data);for(const bad of ['fs:p_mars','fs:id_1','fs:r_','fs:x_'])assert(!raw.includes(bad),'server dropped '+bad);
  const day=C.dayIn('pacific',now),rep=await R.buildReport(store,{from:day,to:day},now),sm=rep.smooth;
  assert(sm&&sm.hasData);const d=sm.devices.find(r=>r.id==='d_iphone_393x852');assert(d,'device row');
  assert.equal(d.label,'iPhone · 393x852');assert.equal(d.sessions,1);assert.equal(d.minutes,1);assert.equal(d.freeze100,3);assert.equal(d.worstLabel,'> 250 ms');
  assert(d.slow36!==null&&d.slow36<0.1);assert.equal(d.bands.length,6);
  assert(sm.places.some(r=>r.id==='p_spawn')&&sm.places.some(r=>r.id==='p_stadium'));assert(sm.states.some(r=>r.id==='s_walking'||r.id==='s_standing'));
- assert(sm.graphics[0].label.startsWith('Pre-built island'));assert(sm.builds[0].label==='Build Ab3xYz9Q');assert(sm.browsers[0].label==='Safari 18');
+ assert(sm.graphics[0].label.startsWith('Pre-built island'));assert(sm.builds[0].label==='Build Ab3xYz9Q');assert.equal(sm.browsers,undefined);assert.equal(sm.extras,undefined);
  assert(sm.sharpness.some(x=>x.id==='q_2_5'&&x.share>0.9));
 });
 

@@ -4,7 +4,7 @@
  *
  * What it does: the island's existing per-frame timing (lib/graphics/islandHeat.ts afterRender: the interval since the previous
  * rendered frame) is folded into cheap histograms per session segment: the whole session (sent under the device, graphics, build,
- * browser, pixel-ratio and memory rows), the current coarse place and the current state (components/Town.tsx calls fieldWhere()
+ * build rows), the current coarse place and the current state (components/Town.tsx calls fieldWhere()
  * beside islandFrame()). No rAF loop of its own, no timer, no allocation per frame: a few float additions on preallocated arrays.
  * Ids and units: lib/perf/frameStatIds.ts. The totals ride the existing analytics beat (tracker.ts onBeforeBeat -> count()): no new
  * request; a beat goes every ~3 min of play and on hide (sendBeacon), so there is at most one report per minute and one on hide.
@@ -13,7 +13,7 @@
  * tracker's own rules apply on top (Do Not Track / GPC, automation, admin, localhost, preview: nothing is sent).
  * Owner's readout: `?fps=1` (lib/perf/fpsReadout.ts), never shown to players. Never throws into the game loop.
  */
-import {DEVICES,FRAME_BUCKETS,UNIT_MS,bucketOf,browserLabel,buildLabel,deviceClassOf,dprLabel,fsId,memLabel,ratioLabel,roomZone,screenClass,worstBand,zoneOfPlace,type DeviceClass,type MoveState,type Zone} from './frameStatIds';
+import {DEVICES,FRAME_BUCKETS,UNIT_MS,bucketOf,buildLabel,deviceClassOf,fsId,ratioLabel,roomZone,screenClass,worstBand,zoneOfPlace,type DeviceClass,type MoveState,type Zone} from './frameStatIds';
 import {count,onBeforeBeat} from '../analytics/tracker';
 import {lagOn} from '../lagSwitches';
 import {subscribeHeatTier,type HeatTier} from '../graphics/heatTier';
@@ -34,7 +34,7 @@ export const MAX_EMIT=50;
 
 // Accumulator layout (one Float64Array per row): time, the six bands, s36, s52, freezes > 100 / > 250, worst freeze, worst band sent.
 const T=0,B=1,S36=7,S52=8,Z1=9,Z2=10,W=11,R=12,LEN=13;
-export type FieldDims={device:DeviceClass;screen:string;dpr:string;mem:string|null;browser:string;build:string;path:'pb'|'dev'|'und';look:'comic'|'classic'};
+export type FieldDims={device:DeviceClass;screen:string;build:string;path:'pb'|'dev'|'und';look:'comic'|'classic'};
 
 export function createFrameStats(){
  const sess=new Float64Array(LEN);
@@ -64,7 +64,7 @@ export function createFrameStats(){
   return v;
  }
  const put=(out:Record<string,number>,rowId:string,v:Record<string,number>,metrics:readonly string[])=>{for(const m of metrics){const n=v[m];if(n>0)out[fsId(rowId,m)]=n;}};
- const D_M=['t','b0','b1','b2','b3','b4','b5','z1','z2','w1','w2','w3','w4'],PS_M=['t','s36','s52','z1','z2','w1','w2','w3','w4'],G_M=['t','s36','s52','z1','z2'],R_M=['t','s36','z1'];
+ const D_M=['t','b0','b1','b2','b3','b4','b5','z1','z2','w1','w2','w3','w4'],PS_M=['t','s36','s52','z1','z2','w1','w2','w3','w4'],G_M=['t','s36','s52','z1','z2'];
  return {
   /** One rendered frame: its band, its time (ms) and the raw interval when it counts as a freeze (else 0). O(1), no allocation. */
   frame(bk:number,iv:number,freeze:number){add(sess,bk,iv,freeze);if(pAcc)add(pAcc,bk,iv,freeze);if(sAcc)add(sAcc,bk,iv,freeze);},
@@ -78,8 +78,7 @@ export function createFrameStats(){
   fold(d:FieldDims,final:boolean,rand:()=>number=Math.random):Record<string,number>{
    const out:Record<string,number>={},j=final?rand():0;
    if(sess[T]>0||sess[Z1]>0){const v=take(sess,final,j);
-    put(out,`d_${d.device}_${d.screen}`,v,D_M);put(out,`g_${d.path}_${d.look}`,v,G_M);put(out,`b_${d.build}`,v,G_M);
-    put(out,`r_${d.browser}`,v,R_M);put(out,`x_${d.dpr}`,v,R_M);if(d.mem)put(out,`x_${d.mem}`,v,R_M);}
+    put(out,`d_${d.device}_${d.screen}`,v,D_M);put(out,`g_${d.path}_${d.look}`,v,G_M);put(out,`b_${d.build}`,v,G_M);}
    for(const [z,a] of places)if(a[T]>0||a[Z1]>0)put(out,'p_'+z,take(a,final,j),PS_M);
    for(const [s,a] of states)if(a[T]>0||a[Z1]>0)put(out,'s_'+s,take(a,final,j),PS_M);
    for(const [k,ms] of shares){let u=Math.floor(ms/UNIT_MS),left=ms-u*UNIT_MS;if(final){u=Math.floor(ms/UNIT_MS+j);left=0;}if(u>MAX_EMIT){left+=(u-MAX_EMIT)*UNIT_MS;u=MAX_EMIT;}
@@ -99,10 +98,9 @@ export function fieldWanted(q:string,rand:()=>number=Math.random,rate=SAMPLE_RAT
 /** The coarse dimensions of this device (worked out here; only the short labels leave the device). */
 export function readDims():FieldDims{
  const fam=currentDeviceFamily().family;
- const nav=navigator as Navigator&{deviceMemory?:number};
  const p=prebuiltPath();
- return {device:deviceClassOf(fam),screen:screenClass(screen.width,screen.height),dpr:dprLabel(window.devicePixelRatio||1),mem:memLabel(nav.deviceMemory),
-  browser:browserLabel(nav.userAgent||''),build:buildLabel(BUILD_ID),path:p==='packs'?'pb':p==='device'?'dev':'und',look:comicOn()?'comic':'classic'};
+ return {device:deviceClassOf(fam),screen:screenClass(screen.width,screen.height),
+  build:buildLabel(BUILD_ID),path:p==='packs'?'pb':p==='device'?'dev':'und',look:comicOn()?'comic':'classic'};
 }
 
 // ---- the page's one instance ----------------------------------------------------------------------------------------------

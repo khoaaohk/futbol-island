@@ -19,7 +19,7 @@ export type SmoothRow={id:string;label:string;sessions:number;minutes:number;
  /** Device rows: the share of time in each band (BUCKET_LABELS order). */
  bands?:number[]};
 export type SmoothReport={hasData:boolean;since:string;unitMs:number;bucketLabels:readonly string[];
- devices:SmoothRow[];places:SmoothRow[];states:SmoothRow[];graphics:SmoothRow[];builds:SmoothRow[];browsers:SmoothRow[];extras:SmoothRow[];
+ devices:SmoothRow[];places:SmoothRow[];states:SmoothRow[];graphics:SmoothRow[];builds:SmoothRow[];
  /** Time shares by render sharpness ratio and heat tier (0..1), and governor steps. */
  sharpness:{id:string;label:string;share:number}[];heat:{id:string;label:string;share:number}[];governor:{up:number;down:number}};
 
@@ -33,8 +33,6 @@ function labelOf(kind:RowKind,row:string):string{
   case 's':return STATE_LABEL[rest]??rest;
   case 'g':{const [p,l]=rest.split('_');return `${GFX_WORD[p]??p} · ${l}`;}
   case 'b':return 'Build '+rest;
-  case 'r':return rest.replace(/^([a-z]+)(\d*)$/,(_,f:string,v:string)=>`${f[0].toUpperCase()+f.slice(1)}${v?' '+v:''}`);
-  case 'x':return rest.startsWith('dpr')?'Pixel ratio '+rest.slice(3).replace('_','.'):'Memory '+rest.slice(3).replace('_','.')+' GB';
   default:return rest;
  }
 }
@@ -55,7 +53,7 @@ export function buildSmooth(merged:Pick<Merged,'counts'|'countSessions'>):Smooth
   let worst=0;for(let w=4;w>=1;w--)if(n(r,'w'+w)>0){worst=w;break;}
   const out:SmoothRow={id:row,label:labelOf(r.kind,row),sessions:Math.max(0,Number(sess[FS_PREFIX+row+':t'])||0),minutes,
    slow36:t>0?Math.min(1,s36/t):null,slow52:t>0&&has52?Math.min(1,s52/t):null,
-   freeze100:minutes>0?n(r,'z1')/minutes:null,freeze250:minutes>0&&r.kind!=='r'&&r.kind!=='x'?n(r,'z2')/minutes:null,worst,worstLabel:WORST_LABELS[worst]};
+   freeze100:minutes>0?n(r,'z1')/minutes:null,freeze250:minutes>0?n(r,'z2')/minutes:null,worst,worstLabel:WORST_LABELS[worst]};
   if(r.kind==='d'){const b=[0,1,2,3,4,5].map(k=>n(r,'b'+k)),sum=b.reduce((a,x)=>a+x,0);out.bands=b.map(x=>sum>0?x/sum:0);}
   return out;
  };
@@ -65,7 +63,7 @@ export function buildSmooth(merged:Pick<Merged,'counts'|'countSessions'>):Smooth
  const gv=rows.get('gv');
  const devices=of('d');
  return {hasData:devices.some(r=>r.minutes>0),since:SMOOTH_SINCE,unitMs:UNIT_MS,bucketLabels:BUCKET_LABELS,devices,places:of('p'),states:of('s'),graphics:of('g'),
-  builds:of('b'),browsers:of('r'),extras:of('x'),
+  builds:of('b'),
   sharpness:shares('q',v=>'Sharpness '+v.replace('_','.').replace(/^(\d)\.(\d)$/,'$1.$2')),heat:shares('h',v=>'Heat tier '+v),
   governor:{up:gv?n(gv,'up'):0,down:gv?n(gv,'down'):0}};
 }
