@@ -9,5 +9,8 @@ export const ES_OUT_OF_SCOPE:readonly RegExp[]=[/^\/(play|privacy|marketing|vide
 export const ES_PENDING:readonly (readonly [string,RegExp])[]=[
  /* Nov 16 2026 (SEO CTR): the new English-only "positions by number" page (lib/site/positionNumbers.ts); no Spanish data yet. */
  ['positions-by-number',/^\/learn\/soccer-positions\/numbers$/],
+ /* Dec 1 2026: the age-group game guides (lib/site/agePages.ts) follow US standards; a Spanish page needs the Spanish-speaking
+    countries' own categories (benjamín, alevín, infantil) and fútbol 7 / 8 sizes, so it is a separate page to write, not a translation. */
+ ['age-group-guides',/^\/learn\/soccer-age-groups\/u\d+$/],
 ];
 export const esPendingFamily=(path:string)=>ES_PENDING.find(([,re])=>re.test(path))?.[0]??null;
