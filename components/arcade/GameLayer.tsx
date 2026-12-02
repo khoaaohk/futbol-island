@@ -36,7 +36,7 @@ export function arcadeGameHost():GameHost{
 /** True when the cabinet opens in-page (switch on + converted). */
 export const gameOpensInpage=(id:string):id is InpageGame=>gameInpageOn(id);
 /** Room entry: warm the enabled games' code on idle (small chunks: 45-190 KB gzip each; nothing is built). */
-export function prefetchInpageGames(){const h=arcadeGameHost();for(const id of GAME_INPAGE_ALLOW)if(gameInpageOn(id))h.prefetch(id);}
+export function prefetchInpageGames(){/* `&game_prep=0`: no warm-up (probe: cold taps) */try{if(new URLSearchParams(location.search).get('game_prep')==='0')return;}catch{}const h=arcadeGameHost();for(const id of GAME_INPAGE_ALLOW)if(gameInpageOn(id))h.prefetch(id);}
 
 /** The tap. Resolves the start: the caller mounts <GameLayer> on 'playing'; `onCue` drives the small cabinet cue while loading. */
 export function useInpageGameStart(onPlaying:(id:InpageGame)=>void,onFallback:(id:InpageGame)=>void){
@@ -60,7 +60,7 @@ export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGam
  const h=arcadeGameHost(),mod=h.module(id) as {default:GameComponent}|undefined,island3d=GAME_RENDER[id]==='island3d';
  const backed=useRef(false),[ready,setReady]=useState(!island3d);
  // 3D: the stage's renderer factory points at the island renderer only for this mount (set before the child's effect creates the stage).
- useLayoutEffect(()=>{if(!island3d)return;let dead=false;islandRendererModule().then(({islandGameRenderer})=>{if(dead)return;setGameRendererHost(p=>islandGameRenderer(renderer,p));setReady(true);});
+ useLayoutEffect(()=>{if(!island3d)return;let dead=false;islandRendererModule().then(({islandGameRenderer})=>{if(dead)return;setGameRendererHost(p=>{const r=islandGameRenderer(renderer,p);(window as unknown as {__islandGame?:unknown}).__islandGame=r;/* probe: islandFrames */return r;});setReady(true);});
   return()=>{dead=true;setGameRendererHost(null);};},[island3d,renderer]);
  useEffect(()=>{const t0=performance.now();scene?.deactivate();/* the room sleeps (no loop, no listeners); its scene stays built */
   return()=>{const back=backed.current;h.leave();beacon(`game:leave ${id} ${Math.round(performance.now()-t0)}`);

@@ -85,7 +85,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  for(const [id,comp] of [['tennis','TennisGame3D'],['kitrush','KitRushGame'],['snake','SquadSnakeGame'],['airhockey','AirFutbolGame']]){
   assert.ok(layer.includes(`${id}:()=>import('../games/${comp}')`),id+': in-page loads the same component');assert.ok(room.includes(`import('./games/${comp}')`),id+': the /arcade page loads it too');}
  assert.match(read('components/games/TennisGame3D.tsx'),/create=\{createTennisGame\}/,'tennis: the same game factory (lib/arcade/games/tennisGame.ts) in both modes');
- assert.match(layer,/setGameRendererHost\(p=>islandGameRenderer\(renderer,p\)\)[^]*setGameRendererHost\(null\)/,'the stage factory points at the island only while the 3D game is mounted');
+ assert.match(layer,/setGameRendererHost\(p=>\{const r=islandGameRenderer\(renderer,p\);[^]*setGameRendererHost\(null\)/,'the stage factory points at the island only while the 3D game is mounted');
  assert.match(layer,/scene\?\.deactivate\(\)/,'the room sleeps while a game runs');assert.match(layer,/if\(back\)setTimeout\(\(\)=>scene\?\.resume\(\),0\)/,'and resumes only on the game\'s own Back (not when the room itself leaves)');
  assert.ok(!/ArcadeGameLoading|ArcadeLoading/.test(layer),'no loading screen component in the in-page path');
  const scene=read('lib/arcade/arcadeRoomScene.ts');assert.match(scene,/resume\(\)\{if\(!hosted\|\|disposed\)return;applyRoomState\(\);listen\(true\);covered=false;/,'resume = activate without the door arrival');

@@ -113,6 +113,9 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
  useEffect(()=>{if(!hosted||!active)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};const t=setTimeout(()=>w.requestIdleCallback?w.requestIdleCallback(prefetchInpageGames,{timeout:2000}):prefetchInpageGames(),1200);return()=>{clearTimeout(t);inpageStart.cancel();};/* game_inpage: warm the converted games' code once the room is up */
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[active]);
+ useEffect(()=>{if(hosted&&!active&&game)setGame(null);/* the room left the view (e.g. the browser Back) with a game up: close it without resuming the room */
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[active]);
  const gameOpen=useRef(false);gameOpen.current=!!game;const leaveRef=useRef(leave);leaveRef.current=leave;
  /* Back on either rotate card: an open game closes; in the room itself (portrait card, Nov 14 2026) it leaves to the island. */
  useEffect(()=>{const leave=()=>gameOpen.current?back():leaveRef.current();window.addEventListener(ARCADE_EXIT_EVENT,leave);return()=>window.removeEventListener(ARCADE_EXIT_EVENT,leave);},[]);
