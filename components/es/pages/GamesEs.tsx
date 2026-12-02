@@ -9,7 +9,7 @@ import {FaqBand,GuidesBand,PickBand,SafeBand} from '@/components/site/games/Game
 import {DataTable,Section,LinkList} from '@/lib/site/GuideParts';
 import {QA} from '@/components/site/LessonHub';
 import {EsBreadcrumbs,esCrumbs} from '../EsParts';
-import {allShots,GAME_FACTS,GAME_PAGES,GAMES_HUB,GAMES_UPDATED,NEWEST_GAMES,gameBySlug,learnTopic,relatedGames,type GamePage,type GameShot} from '@/lib/site/games';
+import {allShots,GAME_FACTS,GAME_PAGES,GAMES_HUB,GAMES_UPDATED,NEWEST_GAMES,andList,gameBySlug,gameTypeAnchor,gameTypeOf,gameTypes,learnTopic,relatedGames,type GamePage,type GameShot} from '@/lib/site/games';
 import {gameClip,gameStills,GAMES_HERO_PHONE,GAMES_LEAD_CLIP,islandClips,islandStills,type GameClip} from '@/lib/site/gameMedia';
 import {cardShot,stageShots} from '@/lib/site/gamePlay';
 import {pageModified} from '@/lib/site/lastmod';
@@ -17,7 +17,7 @@ import {pageRail,sec} from '@/lib/site/railNavMore';
 import {abs,breadcrumbLd,faqLd,KIDS_AUDIENCE,PLAY_PATH,PUBLISHER,SITE_NAME,SITE_URL} from '@/lib/site/seo';
 import {esMeta} from '@/lib/i18n/es/seo';
 import {hasEs,toEs} from '@/lib/i18n/esPaths';
-import {ES_BOARD_LINE,ES_GAME_FOOT,ES_GAME_NAMES,GAME_FACTS_ES,esGame,esGameKind,esGuideLink,esHowToPlay,esPlayNow,esPlayWorks,gamesHubEs,type GameEs} from '@/lib/i18n/es/games';
+import {ES_BOARD_LINE,ES_GAME_FOOT,ES_GAME_NAMES,GAME_ALSO_ES,GAME_FACTS_ES,GAME_KIND_ES,GAME_TYPES_ES,esGame,esGameKind,esGuideLink,esHowToPlay,esPlayNow,esPlayWorks,gamesHubEs,type GameEs} from '@/lib/i18n/es/games';
 import site from '@/app/(site)/site.module.css';
 import g from '@/components/site/games/games.module.css';
 import lib from '@/components/site/library.module.css';
@@ -95,7 +95,7 @@ export function GameEsPage({game}:{game:GamePage}){
  const topic=esGuideLink(es.guides[0],hasEs,toEs);
  const others=[...near.map(card),{path:HUB_ES,name:`Los ${GAME_PAGES.length} juegos de fútbol gratis`,line:H().blurb},{path:topic.path,name:`Aprende la idea: ${topic.name}`,line:topic.line},
   ...GAME_PAGES.filter(x=>x!==game&&!near.includes(x)).map(card)];
- const rail=pageRail(`${game.name} en esta página`,{href:HUB_ES,name:'Todos los juegos'},[sec('what','Qué es'),sec('how','Cómo jugar'),sec('teaches','Qué enseña'),
+ const rail=pageRail(`${game.name} en esta página`,{href:HUB_ES,name:'Todos los juegos'},[sec('glance','De un vistazo'),sec('what','Qué es'),sec('how','Cómo jugar'),sec('teaches','Qué enseña'),
   sec('tips','Consejos'),sec('harder','Dificultad'),sec('parents','Para padres'),sec('faq','Preguntas'),sec('again','Juega otra vez'),sec('more','Más juegos'),sec('island','Toda la isla')],true);
  return <>
   <JsonLd data={breadcrumbLd(cr)}/>
@@ -110,6 +110,7 @@ export function GameEsPage({game}:{game:GamePage}){
    <p className={site.caption}>{ES_GAME_NAMES}</p>
   </header>
   <ShotsEs game={game} es={es}/>
+  <GameGlanceEs game={game} es={es}/>
   <Section id="what" title={`¿Qué es ${game.name}?`}>{es.about.map(x=><p key={x}>{x}</p>)}</Section>
   <Section id="how" title={`Cómo jugar a ${game.name}`}>
    <h3 className={site.h3}>En un celular o una tableta</h3><List items={es.phone}/>
@@ -201,7 +202,7 @@ export function GamesHubEsPage(){
  if(top&&typeof ReactDOM.preload==='function')ReactDOM.preload(top.poster,{as:'image',fetchPriority:'high'});
  const daily=GAME_PAGES.filter(x=>GAME_FACTS[x.id].daily),newest=GAME_PAGES.filter(x=>NEWEST_GAMES.includes(x.id));
  const y=(xs:readonly string[])=>xs.length>1?`${xs.slice(0,-1).join(', ')} y ${xs[xs.length-1]}`:xs.join('');
- const MENU:readonly (readonly [string,string])[]=[['#quick','Juega ahora'],['#table','Todos de un vistazo'],...(daily.length?[['#daily','Nuevo cada día'] as const]:[]),...GAME_PAGES.map(x=>[`#game-${x.id}`,x.name] as const),
+ const MENU:readonly (readonly [string,string])[]=[['#quick','Juega ahora'],['#table','Todos de un vistazo'],...(daily.length?[['#daily','Nuevo cada día'] as const]:[]),...GAME_PAGES.map(x=>[`#game-${x.id}`,x.name] as const),['#types','Por tipo'],
   ['#pick','Por cuál empezar'],['#safe','Para padres'],['#faq','Preguntas'],['#guides','Aprende las ideas']];
  return <>
   <JsonLd data={breadcrumbLd(crumbs())}/>
@@ -230,6 +231,10 @@ export function GamesHubEsPage(){
      <div className={`${g.arcadeIntro} ${g.bleed}`}><div>{h.intro.map(x=><p key={x}>{x}</p>)}</div></div>
      <ul className={`${g.features} ${g.bleed}`}>{GAME_PAGES.map(x=><GameFeatureEs key={x.id} game={x}/>)}</ul>
     </Section>
+    <Section id="types" title="Juegos de fútbol gratis por tipo">
+     <p>Elige el tipo de juego que quieres. Cada juego se abre en el navegador, y el juego principal es Futbol Island, una isla en 3D gratis para explorar. ¿Prefieres preguntas? Prueba el <a href={hasEs('/learn/soccer-quiz-for-kids')?toEs('/learn/soccer-quiz-for-kids'):'/learn/soccer-quiz-for-kids'}>quiz de fútbol para niños</a>.</p>
+     <GameTypesEs/>
+    </Section>
     <PickBand id="pick" title="Por cuál juego empezar" line="Muchas formas de empezar. Elige la que vaya con tu jugador." picks={h.pick}/>
     <SafeBand id="safe" title="Para padres y entrenadores" line="Lo que los adultos suelen preguntar antes de que un niño juegue." foot={ES_GAME_FOOT}
      points={h.safe} guide={<>Hay más detalles en la <a href={toEs('/safe-football-game-for-kids')}>guía para padres</a>.</>}/>
@@ -246,4 +251,23 @@ export function gamesEsRoute(enPath:string):{meta:()=>Metadata;render:()=>JSX.El
  const game=gameBySlug(enPath.slice(GAMES_HUB.path.length+1));if(!game||!GAME_PAGES.includes(game))return null;
  const es=words(game);
  return {meta:()=>esMeta(es.title,es.description,enPath,{url:game.og,alt:es.shots[0]?.alt??game.name}),render:()=><GameEsPage game={game}/>};
+}
+/** Dec 1 2026 (seo-games): the Spanish answer box and the hub's groups, as components/site/games/GameParts.tsx GameGlance / GameTypes. */
+const capEs=(s:string)=>s[0].toUpperCase()+s.slice(1);
+function GameGlanceEs({game,es}:{game:GamePage;es:GameEs}){
+ const f=GAME_FACTS_ES[game.id],t=gameTypeOf(game.id);
+ return <Section id="glance" title={`${game.name} de un vistazo`}>
+  <DataTable label={`${game.name} de un vistazo`} head={['Pregunta','Respuesta']} rows={[
+   ['Tipo de juego',<a key="t" href={`${HUB_ES}#${gameTypeAnchor(t)}`}>{GAME_TYPES_ES[t.id].name}</a>],
+   ['Habilidad de fútbol',es.skill],['Edades',f.ages],['Tiempo de juego',f.time],
+   ['Celular o tableta',capEs(es.controls[0])],['Computadora',capEs(es.controls[1])],['También se llama',GAME_ALSO_ES[game.id]],
+   ['Precio','Gratis: sin anuncios, sin registrarse y sin descargar nada']]}/>
+ </Section>;
+}
+function GameTypesEs(){
+ return <>{gameTypes().map(t=><div key={t.id} id={gameTypeAnchor(t)}>
+  <h3 className={site.h3}>{GAME_TYPES_ES[t.id].name}: {andList(t.pages.map(x=>GAME_KIND_ES[x.id]),'y')}</h3>
+  <p>{GAME_TYPES_ES[t.id].lead}</p>
+  <LinkList links={t.pages.map(x=>{const e=words(x);return {path:gamePathEs(x),name:`${x.name}: ${esGameKind(e).toLowerCase()}`};})}/>
+ </div>)}</>;
 }

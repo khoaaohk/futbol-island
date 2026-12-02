@@ -4,9 +4,9 @@ import KeepReading from '@/components/site/KeepReading';
 import {notFound} from 'next/navigation';
 import JsonLd from '@/components/seo/JsonLd';
 import {QA} from '@/components/site/LessonHub';
-import {GameIntro,PlayLink,Shots} from '@/components/site/games/GameParts';
+import {GameGlance,GameIntro,PlayLink,Shots} from '@/components/site/games/GameParts';
 import {LinkList,Section} from '@/lib/site/GuideParts';
-import {ALL_GAME_PAGES,BOARD_LINE,GAME_FACTS,GAME_FOOT,GAME_PAGES,GAMES_HUB,GAMES_WORD,gameBySlug,gameCrumbs,isGameListed,learnTopic,relatedGames,videoGameLd} from '@/lib/site/games';
+import {PROTECTED_GAME_IDS,ALL_GAME_PAGES,BOARD_LINE,GAME_FACTS,GAME_FOOT,GAME_PAGES,GAMES_HUB,GAMES_WORD,gameBySlug,gameCrumbs,isGameListed,learnTopic,relatedGames,videoGameLd} from '@/lib/site/games';
 import {breadcrumbLd,faqLd,pageMeta,PLAY_PATH} from '@/lib/site/seo';
 import site from '../../site.module.css';
 import RailNav from '@/components/site/shell/RailNav';
@@ -46,9 +46,10 @@ export default function GamePageView({params}:{params:{slug:string}}){
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={ld}/>{/* Nov 18 2026: no trailer VideoObject here; the clip's one home is its watch page (lib/site/videos.ts) */}
   <JsonLd data={faqLd(g.faq)}/>
-  <RailNav rail={gameRail(g.name)} current="#top"/>
+  <RailNav rail={gameRail(g.name,!PROTECTED_GAME_IDS.has(g.id))} current="#top"/>
   <GameIntro crumbs={crumbs} h1={g.h1} lead={g.lead} game={g}/>
   <Shots game={g}/>
+  {!PROTECTED_GAME_IDS.has(g.id)&&<GameGlance game={g}/>/* Dec 1 2026: a page that already earns clicks stays as it is */}
   <Section id="what" title={`What is ${g.name}?`}>{g.about.map(x=><p key={x}>{x}</p>)}</Section>
   <Section id="how" title={`How to play ${g.name}`}>
    <h3 className={site.h3}>On a phone or tablet</h3><List items={g.phone}/>
