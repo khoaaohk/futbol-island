@@ -28,7 +28,7 @@ import styles from './ArcadeRoom.module.css';
 import {setArcadeBusy} from '@/lib/arcade/arcadeRoomHooks';
 // Party in rooms (docs/multiplayer-rooms-design.md Phase 3): friends in the Arcade walk about the hub; a friend in a game shows at its
 // cabinet in a force field. The layer lives for the PAGE (a game replaces the hub); Leave-only chip under the header.
-import {useArcadeRoomParty} from './party/useArcadeRoomParty';import type {RoomPartyHandle} from './party/useRoomParty';import {RoomPlayerCard,roomTapPlayer} from './party/RoomPlayerTap';
+import {useArcadeRoomParty} from './party/useArcadeRoomParty';import {useHostedArcadeParty} from './party/useHostedArcadeParty';import type {RoomPartyHandle} from './party/useRoomParty';import {RoomPlayerCard,roomTapPlayer} from './party/RoomPlayerTap';
 const RoomPartyChip=dynamic(()=>retryImport(()=>import('./party/RoomPartyChip')),{ssr:false});// only rendered with a live party (flag on)
 import {paintJoystick} from '@/lib/town/joystickFeedback';
 import {stickInput,stickTravel} from '@/lib/town/floatingStick';
@@ -67,7 +67,8 @@ const keepLook=(url:string)=>{url=keepSwitch(url);try{const q=new URLSearchParam
 /** Rooms R5 (in-page Arcade room, lib/rooms/arcadeRoomModule.ts): the SAME room UI over the island canvas. The scene is prepared by the
  *  room host on the island's renderer (already drawing at the swap); Exit / walking out -> onLeave (no navigation, no island reload);
  *  a cabinet's Play -> the game's own page (/arcade?game=<id>) as from the /arcade page; the party stays the island's (no second
- *  connection: the arcade party layer is not started in-page). */
+ *  connection: the PAGE's arcade party layer is not started in-page; rooms party, Dec 2 2026: useHostedArcadeParty joins the island's
+ *  connection while active, lib/rooms/arcadeInpageParty.ts). */
 export type ArcadeHostedProps=RoomUiProps;
 /** RoomLayer pre-mounts this HIDDEN while the room is prepared (`active` false: no visit counted, no listeners, the scene untouched)
  *  and shows it + `active` at the swap (components/rooms/roomPlugins.ts). */
@@ -76,6 +77,7 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
  const active=!hosted||hosted.active,activeRef=useRef(active);activeRef.current=active;
  const hostedScene=hosted?(hosted.instance as ArcadeRoomInstance).scene:null;
  const [party,takeParty]=useState<RoomPartyHandle|null>(null),[partyOn,startParty]=useState(false);// the layer: <ArcadePartyLayer> below (not a busy flag: tests/mp-rooms-arcade.cjs)
+ const hostedParty=useHostedArcadeParty(hosted?.islandParty??null,!!hosted&&active);useEffect(()=>{if(hosted)takeParty(hostedParty);},[hostedParty]);// rooms party: in-page friends on the island's connection (chip + player card as on /arcade)
  const [socialNear,setSocialNear]=useState<number|null>(null);
  const [revealed,setRevealed]=useState(!!hosted),[entryDone,setEntryDone]=useState(!!hosted),[minimumLoadingDone,setMinimumLoadingDone]=useState(!!hosted);// hosted: no loading screen (the room is already drawn)
  useEffect(()=>{if(!hosted||!active)return;virtualPageview('/arcade');setViewerHost(hosted.renderer);/* the toy viewer draws on the island renderer while this room is the view */return()=>{setViewerHost(null);virtualPageview('/play');};// rooms R5: the page views a page trip counts
