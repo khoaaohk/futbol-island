@@ -330,7 +330,7 @@ async function allCases({env,fakeDef}){
  const after=St.roomLookSig();assert.notEqual(after,before,'a jersey worn in the shop changes the room signature');
  assert.equal(St.roomLookSig(),after,'stable while nothing changes');
  for(const f of ['lib/rooms/konbiniRoomModule.ts','lib/rooms/museumRoomModule.ts','lib/rooms/shopRoomModule.ts'])assert.match(read(f),/stale\(\)\{[^\n]*roomLookSig\(/,f+': stale() through the shared signature');
- for(const f of ['lib/konbini/konbiniScene.ts','lib/museum/museumScene.ts','lib/shop/shopScene.ts'])assert.match(read(f),/player\.setBeanLook\(beanLookFor\(custom\),gearOutfit\(playerOutfit\(custom\),readIslandGear\(\)\)\)/,f+': the room player wears the shop gear (as on the island)');
+ for(const f of ['lib/konbini/konbiniScene.ts','lib/museum/museumScene.ts','lib/shop/shopScene.ts'])assert.match(read(f),/player\.setBeanLook\(beanLookFor\(custom\),hosted\?gearOutfit\(playerOutfit\(custom\),readIslandGear\(\)\):playerOutfit\(custom\)\)/,f+': the in-page room player wears the shop gear (as on the island); the standalone page keeps the live outfit (dark rule)');
  // 14. Slices: the Konbini builder is a generator stepped per piece; abandoned builds dispose the room look.
  const ks=read('lib/konbini/konbiniScene.ts'),km=read('lib/rooms/konbiniRoomModule.ts'),ms=read('lib/museum/museumScene.ts');
  assert.ok((ks.match(/\byield;/g)||[]).length>=9,'Konbini: slice boundaries');assert.match(km,/buildKonbiniScene\(renderer\.domElement,door,\{\},\{renderer\}\)/,'the module steps the SAME builder');

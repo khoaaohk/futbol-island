@@ -171,7 +171,7 @@ const C=require('../lib/shop/shopCast.ts');
   assert(C.SHOP_SHOPPERS.some(s=>s.age==='kid'&&s.with),'a parent with a kid');assert(C.SHOP_SHOPPERS.some(s=>s.spots.some(p=>p.holdBoot)),'someone holds up a boot');
   assert(new Set(defs.map(d=>d.look?.skin)).size>=4,'a diverse cast');}
  // The room's wiring.
- assert(/createPlayer\('you','home',true,true\)/.test(scene)&&/player\.setBeanLook\(beanLookFor\(custom\),gearOutfit\(playerOutfit\(custom\),readIslandGear\(\)\)\)/.test(scene),'your own character walks in');
+ assert(/createPlayer\('you','home',true,true\)/.test(scene)&&/player\.setBeanLook\(beanLookFor\(custom\),hosted\?gearOutfit\(playerOutfit\(custom\),readIslandGear\(\)\):playerOutfit\(custom\)\)/.test(scene),'your own character walks in');
  assert(/npcDress\(def\)/.test(scene)&&/AGE_PROFILES\[age\]/.test(scene)&&/SHOP_SHOPPERS\.slice\(0,SHOP_SHOPPER_CAP\)/.test(scene),'shoppers on the townsfolk rig and looks, capped');
  assert(/className="joystick"[\s\S]{0,300}data-shop-joystick/.test(room)&&/room\.current\?\.setStick\(x\/T,y\/T\)/.test(room)&&/T=stickTravel\(r\.width\)/.test(room),'the joystick walks (travel scaled to the live ring, Oct 23 2026)');
  assert(/Key\[WASD\]\|Arrow\(Up\|Down\|Left\|Right\)/.test(scene),'WASD and the arrow keys walk');

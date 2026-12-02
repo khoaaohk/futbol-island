@@ -290,7 +290,7 @@ function* museumSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasEl
  const disc=(s:number)=>{const d=new T.Mesh(shadowGeo,shadowMat);d.rotation.x=-Math.PI/2;d.scale.set(s,s*.7,1);scene.add(d);return d;};
  const progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);
  yield;// slice
- const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),gearOutfit(playerOutfit(custom),readIslandGear()));/* rooms-all: the Kit Shop gear worn, as on the island */const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='museum-player';scene.add(player.root);const playerShadow=disc(.42);
+ const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),hosted?gearOutfit(playerOutfit(custom),readIslandGear()):playerOutfit(custom));/* rooms-all: the Kit Shop gear worn, as on the island, ONLY in the in-page room (hosted = room_inpage on); the standalone page = live (rc-rooms dark rule) */const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='museum-player';scene.add(player.root);const playerShadow=disc(.42);
  yield;// slice
  const guide=createPlayer('museum-guide-ada','neutral',true,true);guide.setProfile(profileFor('npc',44));
  {const d=npcDress({id:'museum-guide-ada',role:'Museum guide',character:'female',face:'deep',clothing:'classic'});d.look.headwear='none';guide.setBeanLook(d.look,{...d.outfit,shirt:P.ink,shirt2:P.plinth});}
