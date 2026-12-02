@@ -180,7 +180,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
  // lag_npc (lib/lagSwitches.ts, HITCHES-DEC1 item 8): on-screen townsfolk beyond LAG_NPC_FAR_M of the player (not near, stunned, talking,
  // frozen or riding) step their routines every 2nd frame with the two frames' dt: at 60 m+ a phone shows a 1.4 m/s walker's 2-frame
  // step (about 9 cm) as about one CSS pixel; their poses already run at 10 Hz beyond FAR_POSE.
- const lagNpc=lagOn('npc'),farRoutine:typeof entries=[];let farRoutineDt=0,farParity=false;
+ const lagNpc=lagOn('npc'),lagNpcFar=lagOn('npcfar'),farRoutine:typeof entries=[];let farRoutineDt=0,farParity=false;
  // fewerAmbient (visible heat option, OFF by default; lib/graphics/heatTier HEAT_OPTIONS): 40% of townsfolk are not drawn, routined or talkable on phones.
  const thinAmbient=heatOptions().fewerAmbient&&typeof window!=='undefined'&&window.matchMedia('(pointer: coarse)').matches;let thinnedSet:Set<object>|null=null;const thinnedAmbient=(entry:object)=>thinAmbient&&(thinnedSet??=new Set(entries.filter(e=>(e.nIndex%5===1||e.nIndex%5===3)&&!e.definition.floor))).has(entry);
  // DRIP FC Stadium islanders (lib/town/stadiumNpcs.ts): only the first stadiumNpcBudget(phone, tier) by heatRank show, plus the first
@@ -215,10 +215,10 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   fastRoutine.length=0;slowRoutine.length=0;farRoutine.length=0;
   for(const entry of neighborhood){if(!camera||entry.near||entry.stunned||entry.routine.partner!==null||frozen.has(entry.id)){fastRoutine.push(entry);continue;}
    viewSphere.center.set(entry.position.x,entry.position.y+1.5,entry.position.z);viewSphere.radius=8+Math.max(0,entry.position.y)*1.4;
-   (viewFrustum.intersectsSphere(viewSphere)?(lagNpc&&entry.distance>LAG_NPC_FAR_M&&!entry.definition.travel?farRoutine:fastRoutine):slowRoutine).push(entry);}
-  advanceNpcRoutines(fastRoutine,paused?0:dt,canTravel,frozen);
-  farRoutineDt+=paused?0:dt;farParity=!farParity;if(!farParity||!farRoutine.length){if(farRoutine.length)advanceNpcRoutines(farRoutine,farRoutineDt,canTravel,frozen);farRoutineDt=0;}// lag_npc
-  freestyleClock+=paused?0:dt;poseClock+=paused?0:dt;slowRoutineDt+=paused?0:dt;if(slowRoutineDt>=.1||!slowRoutine.length){if(slowRoutine.length)advanceNpcRoutines(slowRoutine,slowRoutineDt,canTravel,frozen);stats.slowRoutine=slowRoutine.length;slowRoutineDt=0;}
+   (viewFrustum.intersectsSphere(viewSphere)?(lagNpcFar&&entry.distance>LAG_NPC_FAR_M&&!entry.definition.travel?farRoutine:fastRoutine):slowRoutine).push(entry);}
+  advanceNpcRoutines(fastRoutine,paused?0:dt,canTravel,frozen,lagNpc);
+  farRoutineDt+=paused?0:dt;farParity=!farParity;if(!farParity||!farRoutine.length){if(farRoutine.length)advanceNpcRoutines(farRoutine,farRoutineDt,canTravel,frozen,lagNpc);farRoutineDt=0;}// lag_npc
+  freestyleClock+=paused?0:dt;poseClock+=paused?0:dt;slowRoutineDt+=paused?0:dt;if(slowRoutineDt>=.1||!slowRoutine.length){if(slowRoutine.length)advanceNpcRoutines(slowRoutine,slowRoutineDt,canTravel,frozen,lagNpc);stats.slowRoutine=slowRoutine.length;slowRoutineDt=0;}
   for(const id of truckWitnesses.keys())if(id!==hoveredId)frozen.delete(id);
   // Raised ground (?elev=1, lib/town/elevation.ts): a routine walks a straight line between two heights, and a meeting point or a
   // worker's way home keeps the height it set out from, so on a bank a walker ended up to 0.15 m in or over the grass (Reef by the

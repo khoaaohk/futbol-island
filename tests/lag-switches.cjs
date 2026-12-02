@@ -7,11 +7,11 @@ const ROOT=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p
 const load=(p,req={})=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,URLSearchParams,Math,WeakMap,Map,Set,require:n=>req[n]??{}});return m.exports;};
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 
-ok('lagOn: res/free/players/gc default on (lag_<name>=0 off); compile/npc default OFF (lag_<name>=1 on); lag=0 all off',()=>{
+ok('lagOn: res/free/players/gc/npc/static/shvis/cull/panels default on (lag_<name>=0 off); compile/npcfar default OFF (lag_<name>=1 on); lag=0 all off',()=>{
  const L=load('lib/lagSwitches.ts');
- for(const n of ['res','free','players','gc']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
- for(const n of ['compile','npc']){assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
- assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npc']);
+ for(const n of ['res','free','players','gc','npc','static','shvis','cull','panels']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
+ for(const n of ['compile','npcfar']){assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
+ assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npcfar']);
 });
 
 ok('lag_res: immediate drop / 1.5 s settle / 3 s from drop to rise; off = old behaviour; menus and caps immediate',()=>{
@@ -64,6 +64,6 @@ ok('wiring: each fix sits behind its switch',()=>{
  assert.match(town,/if\(lagOn\('compile'\)\)\{compileHold=true;/);assert.match(town,/if\(compileHold&&!disposed\)\{if\(!playCompile\)\{playCompile=createPlayCompile\(renderer,scene,camera,beacon,isPoolMaterialObject\)/);assert.match(town,/compileHold=false;setSceneReady\(true\);/);
  assert.match(town,/if\(!lagOn\('free'\)\)\{geoBeacon\(freeGeometryCopies\(scene,held\(\)\)\);return;\}/);
  assert.match(town,/lagGc=lagOn\('gc'\)/);assert.match(town,/lagGc\?ballTargetList\.build\(ballTargetSources\):buildBallTargetsFresh\(ballTargetSources\)/);
- assert.match(field,/const lagPlayers=lagOn\('players'\)/);assert.match(npc,/const lagNpc=lagOn\('npc'\)/);
+ assert.match(field,/const lagPlayers=lagOn\('players'\)/);assert.match(npc,/const lagNpc=lagOn\('npc'\),lagNpcFar=lagOn\('npcfar'\)/);assert.match(npc,/advanceNpcRoutines\(fastRoutine,paused\?0:dt,canTravel,frozen,lagNpc\)/);assert.match(npc,/lagNpcFar&&entry\.distance>LAG_NPC_FAR_M/);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('lag-switches: ok');

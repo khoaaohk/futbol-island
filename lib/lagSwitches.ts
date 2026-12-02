@@ -1,8 +1,8 @@
 /**
  * Play-lag switches (Dec 1 2026, comic-look audit/HITCHES-DEC1.md: measured causes of laggy play on a phone-class CPU). Each one removes a
  * hitch or per-frame cost with the same picture and the same play. res / free / players / gc default ON (`&lag_<name>=0` restores the old
- * behaviour for that one); compile and npc default OFF (release-2, Dec 1 bench: no gain / slightly worse; `&lag_compile=1` /
- * `&lag_npc=1` turn them on). `&lag=0` turns all off. The page's first read is kept (a later history.replaceState that drops the query does not flip a switch
+ * behaviour for that one); compile and npcfar default OFF (release-2, Dec 1 bench: no gain / slightly worse; `&lag_compile=1` /
+ * `&lag_npcfar=1` turn them on). `&lag=0` turns all off. The page's first read is kept (a later history.replaceState that drops the query does not flip a switch
  * mid-session); never throws (no window reads as "on").
  *   lag_res=0       the moving step changes renderer.setPixelRatio again at every start / stop of movement (canvas + render-target
  *                   reallocation, 50-83 ms each); on = hysteresis on the way up only: any movement or teleport drops at once (as
@@ -13,12 +13,19 @@
  *                   ready, the big copies) in a 6 ms slice after every frame, later passes in <= 4 ms idle / frame slices (lag-2)
  *   lag_players=0   a match field builds every player rig in the frame it wakes; on = at most 2 rigs per frame, nearest first
  *   lag_gc=0        the per-frame ball-target lists are rebuilt as new arrays / objects every frame; on = reused scratch arrays
- *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
- *                   2nd frame with doubled dt, rooftop.update once per rendered frame
+ *   lag_npcfar=1    (OFF by default: not identical; was lag_npc until Dec 2) far townsfolk (> 60 m) step their routine every 2nd frame with doubled dt
+ * JS-frame fixes (Dec 2 2026, _recovery-nov20/JS-FRAME-PROFILE-DEC2.md + LAG-JS-DEC2.md), default ON, each the same picture and play as off:
+ *   lag_npc=0       townsfolk routines search every actor for a partner / a body in the way with Math.hypot; on = the same decisions from
+ *                   a list of free actors and squared distances (lib/town/npcBehavior.ts `lean`)
+ *   lag_static=0    the renderer's matrix walk recomposes every node every frame; on = static subtrees are checked against a snapshot and
+ *                   walked only when something in them changed (lib/graphics/staticTransforms.ts; dev check `?lag_static_check=1`)
+ *   lag_shvis=0     the sun's shadow pass walks every visible subtree; on = static subtrees with no shadow caster are skipped
+ *   lag_cull=0      three tests every static mesh against the camera; on = static regions whose box misses the camera are skipped first
+ *   lag_panels=0    panels as before; on = the backpack stays mounted after its first open, memoised HUD icons / minimap
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc';
-/** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc'];
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'npcfar'|'static'|'shvis'|'cull'|'panels';
+/** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1) or not identical. */
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name);try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();
