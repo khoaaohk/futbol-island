@@ -49,6 +49,8 @@ export function areaLowMemory():boolean{
 setAreaView((m,at)=>{const a=pickArrival(m,at.x,at.z);return arrivalView(m,a.packs,a.name) as IslandManifest;});
 
 type Phase='off'|'phase1'|'phase2'|'resident';
+/** measurement read-out (release toolkit / area harness): `window.__fiArea()` = areaStats(). */
+try{(globalThis as unknown as {__fiArea?:unknown}).__fiArea=()=>areaStats();}catch{/* frozen global */}
 type Hold={packs:Set<string>;until:number;commit:()=>void;name:string;t0:number};
 const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlotApi|null,packs:[] as (AreaPack&{arr?:number})[],byId:new Map<string,{id:string;chunks:string[];arr?:number;bytes:number}>(),
  resident:new Set<string>(),pending:new Set<string>(),fails:new Map<string,{n:number;at:number}>(),
@@ -139,7 +141,7 @@ export function planTick(){
  if(!offline())for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;const f=S.fails.get(id);if(f&&t<f.at)continue;startFetch(id);}
  if(S.phase==='phase2'&&!S.pending.size&&!S.queue.length&&!plan.fetch.length){S.phase='resident';beacon(`area:phase2-done ${S.resident.size}/${S.packs.length}`);}
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
- if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} p${st.resident}/${st.packs}`);}
+ if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
 }
 function startFetch(id:string){
  const m=S.m;if(!m)return;S.pending.add(id);const t0=now();
