@@ -75,7 +75,7 @@ assert.ok(!A.steps.some(s=>s.startsWith('tex:')),'switch off: no tex beacon');
 ok(`switch off: today's path (${A.chunks.length} chunks, ${A.canvases.length} canvases, no request / loader / tex beacon; ${A.ms} ms)`);
 {const C=await world('?look=classic&pb_tex=1',null);assert.equal(C.state.on,false,'classic look: off');assert.equal(C.compressed.size,0);assert.equal(C.fetchCalls.length,0);ok('classic look with pb_tex=1: off (the bake is the comic island)');}
 // 3. switch on, every atlas ready
-const B=await world('?look=comic&pb_tex=1',{});
+const B=await world('?look=comic&pb_tex=1&pb_texdark=1',{});// pb_texdark: also the 4 families shipped dark (section 6)
 assert.equal(B.state.on,true);assert.deepEqual(B.state.fallbacks,{},'no fallback: '+JSON.stringify(B.state.missed));
 assert.equal(B.chunks.length,A.chunks.length,'chunk count');
 for(let i=0;i<A.chunks.length;i++){const a=A.chunks[i].geometry,b=B.chunks[i].geometry;assert.deepEqual(Object.keys(b.attributes).sort(),Object.keys(a.attributes).sort());
@@ -128,8 +128,8 @@ function extras(W){const L=W.load,c0=W.canvases.length,s0=W.steps.length,out={};
  assert.ok(E.badge&&E.badge.isCompressedTexture&&E.badge.userData.texId==='tex:job-badge:pin','badge baked');assert.equal(E.knock.length,2);assert.ok(E.knock.every(t=>t.isCompressedTexture),'knockout label + burst baked');
  assert.ok(E.labels&&E.coach&&E.fish,'job labels / coach tag / fishing sign baked');
  assert.ok(E.vend&&E.vend.map.isCompressedTexture&&E.vend.customProgramCacheKey().startsWith('vending-printed-face-v1-coin|'),'vending: baked art + live coin sampler');
- // the canvases made: only the vending coin readout (112x101); none for the baked families
- assert.deepEqual(E.canvases.filter(c=>c!=='112x101'),[],'tex-more families made a canvas: '+E.canvases);
+ // the canvases made: only the vending coin readout (116x105: 112x101 + 2 px pad); none for the baked families
+ assert.deepEqual(E.canvases.filter(c=>c!=='116x105'),[],'tex-more families made a canvas: '+E.canvases);
  assert.deepEqual(Object.keys(E.state.fallbacks).filter(f=>NEW_FAMS.includes(f)),[],'no tex-more fallback '+JSON.stringify(E.state.missed));
  ok(`tex-more switch on: bean face / digits / FX / sky from the lossless download, badge / knockout / labels / coach / fishing / vending art baked; canvases made: ${E.canvases.join(' ')||'none'} (the vending coin readout only)`);}
 {const E2=extras(A);assert.ok(E2.canvases.length>=8,'switch off draws them: '+E2.canvases);assert.ok(!E2.badge.isCompressedTexture&&!E2.vend.map.isCompressedTexture&&E2.vend.customProgramCacheKey().startsWith('vending-printed-face-v1|'),'switch off: today');
@@ -138,8 +138,14 @@ function extras(W){const L=W.load,c0=W.canvases.length,s0=W.steps.length,out={};
 {const P=await world('?look=comic&pb_tex=1&pb_tex2=0',{on2:false});const E=extras(P);assert.equal(P.state.used,99);assert.ok(!E.badge.isCompressedTexture,'pb_tex2=0: badge drawn');assert.ok(E.face.image.data?.[1]!==((31+1120)&255),'pb_tex2=0: face drawn');
  assert.ok(E.canvases.length>=8,'pb_tex2=0: tex-more families draw');assert.deepEqual(E.state.fallbacks,{},'pb_tex2=0 is not a fallback (no beacon)');assert.ok(!E.steps.some(s=>s.startsWith('tex:fallback')));
  ok(`&pb_tex2=0: the build's 99 pictures stay baked, the tex-more families draw (${E.canvases.length} canvases), no fallback beacon`);}
+// default: the 4 lossless families are shipped DARK (the title warm-up makes them before any download lands): drawn, not fetched, no beacon
+{const D=await world('?look=comic&pb_tex=1',{});const E=extras(D);
+ assert.deepEqual(MAN.atlases.filter(a=>a.dark).map(a=>a.name).sort(),['atlas-extra-bean-face','atlas-extra-comic-fx','atlas-extra-shirt-digits','atlas-extra-sky'],'dark atlases');
+ assert.equal(E.canvases.filter(c=>c==='1120x640').length,4,'face drawn (dark)');assert.ok(E.badge.isCompressedTexture&&E.vend.map.isCompressedTexture,'the 11 canvas pictures stay baked');
+ assert.ok(!E.steps.some(s=>s.startsWith('tex:fallback')),'dark is not a fallback: '+E.steps);
+ ok(`default: bean face / sky / FX / digits dark (drawn as before, ${E.canvases.length} canvases incl. the 4 face layers), the 11 canvas pictures baked, no fallback beacon`);}
 // one tex-more atlas failed: only that family draws, beacon
-{const P=await world('?look=comic&pb_tex=1',{fail:['atlas-extra-bean-face']});const E=extras(P);assert.ok(!E.face.image.data||E.face.image.width!==1120||E.face.image.data[1]!==((31+1120)&255),'bean face drawn');
+{const P=await world('?look=comic&pb_tex=1&pb_texdark=1',{fail:['atlas-extra-bean-face']});const E=extras(P);assert.ok(!E.face.image.data||E.face.image.width!==1120||E.face.image.data[1]!==((31+1120)&255),'bean face drawn');
  assert.equal(E.canvases.filter(c=>c==='1120x640').length,4,'the 4 face layer canvases come back');assert.ok(E.steps.includes('tex:fallback bean-face atlas'),'beacon '+E.steps);assert.ok(E.badge.isCompressedTexture,'others stay baked');
  ok('a failed tex-more atlas (bean face): only it draws (its 4 layer canvases), beacon "tex:fallback bean-face atlas"');}
 console.log(`${n} checks passed`);

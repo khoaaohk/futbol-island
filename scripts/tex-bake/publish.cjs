@@ -12,6 +12,11 @@ const root=path.resolve(__dirname,'../..'),arg=(k,d)=>{const i=process.argv.inde
 const FROM=path.resolve(arg('--from',path.join(root,'.tex-bake'))),PD=path.join(root,'public/island/p');
 const fnv1a=u8=>{let h=0x811c9dc5;for(let i=0;i<u8.length;i++){h^=u8[i];h=Math.imul(h,0x01000193);}return (h>>>0).toString(16).padStart(8,'0');};
 const sha16=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,16);
+// tex-more (Dec 2 2026): families shipped DARK (listed, not fetched, drawn as before unless `&pb_texdark=1`): the title warm-up
+// (islandWarm) makes the bean face, sky, FX mask and shirt digits 10-150 ms after the downloads start, so on the pre-built path they
+// always arrived late (beacon `tex:fallback <family> late`) and only added bytes. A deferred fill (same texture object, bytes copied
+// in when they land) is the follow-up that would let them help.
+const DARK=new Set(['bean-face','sky','comic-fx','shirt-digits']);
 const FLAGS=['wrapS','wrapT','magFilter','minFilter','colorSpace','anisotropy','generateMipmaps','premultiplyAlpha','format','type','flipY','repeat','offset','keepCanvas'];
 function publish(){
  const full=JSON.parse(fs.readFileSync(path.join(FROM,'textures-manifest.json'),'utf8'));
@@ -23,7 +28,7 @@ function publish(){
   const src=path.join(FROM,'p',path.basename(f.file)),b=fs.readFileSync(src);if(b.length!==f.bytes)throw new Error('size mismatch '+src);
   const name=sha16(b)+(raw?'.rgbz':'.ktx2');if(name!==path.basename(f.file))throw new Error('not content-addressed: '+src);
   const to=path.join(PD,name);if(!fs.existsSync(to))fs.copyFileSync(src,to);
-  index.set(a.name,atlases.length);atlases.push({name:a.name,w:a.w,h:a.h,file:'/island/p/'+name,bytes:b.length,fnv:fnv1a(b),gpu:a.gpu?.astc4x4??null,repeat:a.repeat??undefined,...(a.set>1?{set:a.set}:{}),...(raw?{codec:'raw-gz'}:{})});}
+  index.set(a.name,atlases.length);atlases.push({name:a.name,w:a.w,h:a.h,file:'/island/p/'+name,bytes:b.length,fnv:fnv1a(b),gpu:a.gpu?.astc4x4??null,repeat:a.repeat??undefined,...(a.set>1?{set:a.set}:{}),...(raw?{codec:'raw-gz'}:{}),...(a.pictures.every(id=>DARK.has(full.pictures[id].family))?{dark:1}:{})});}
  const pictures={},families={};
  for(const [id,p] of Object.entries(full.pictures)){const f={};for(const k of FLAGS)f[k]=p.flags[k];
   // sign plates: the FIRST text drawn (= the sign() call's text; a plate finished by a later draw, e.g. the stadium gate's wordmark, has

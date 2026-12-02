@@ -31,7 +31,9 @@ export type TexAtlas={name:string;w:number;h:number;file:string;bytes:number;fnv
   *  `&pb_tex2=0`. Fetched with the rest, but the build's wait (`texWaiting`) does not wait for these. */
  set?:number;
  /** 'raw-gz': gzip of the exact RGBA bytes three uploads today (data textures / masks: lossless, no transcode), else KTX2 UASTC */
- codec?:string};
+ codec?:string;
+ /** tex-more: shipped dark (not fetched, drawn as before) unless `&pb_texdark=1` (publish.cjs DARK says why) */
+ dark?:number};
 export type TexManifest={format:string;v:number;bytes:number;atlases:TexAtlas[];families:Record<string,string[]>;map:Record<string,TexPicture>};
 export const TEX_FORMAT='fi-island-textures';
 /** Build start waits at most this long for pictures still in flight (world.ts). Measured (headless WebKit, Mac, localhost): all 19
@@ -67,7 +69,10 @@ export function tex2On(q?:string):boolean{
  const rd=(x:string)=>{try{return new URLSearchParams(x).get('pb_tex2')!=='0';}catch{return true;}};
  if(q!==undefined)return rd(q)&&texOn(q);if(first2===undefined){const v=rd(urlSearch());if(typeof window!=='undefined')first2=v;return v&&texOn();}return first2&&texOn();
 }
-const isOff=(a:TexAtlas)=>a.set===2&&!tex2On();
+let firstDark:boolean|undefined;
+/** `&pb_texdark=1`: also use the atlases shipped dark (troubleshooting / the deferred-fill follow-up). */
+export function texDarkOn():boolean{if(firstDark===undefined){let v=false;try{v=new URLSearchParams(urlSearch()).get('pb_texdark')==='1';}catch{/* */}if(typeof window!=='undefined')firstDark=v;return v;}return firstDark;}
+const isOff=(a:TexAtlas)=>(a.set===2&&!tex2On())||(!!a.dark&&!texDarkOn());
 export function texFetchOn():boolean{return texOn()||(comicOn()&&snapWanted());}
 type Entry={atlas:TexAtlas;state:'wait'|'bytes'|'ready'|'failed'|'off';tex:T.CompressedTexture|null;spent:boolean;why?:string;px?:Uint8Array|null};
 let man:TexManifest|null=null,entries:Entry[]=[],phase:'idle'|'loading'|'ready'|'failed'='idle',failWhy='',startP:Promise<void>|null=null;
