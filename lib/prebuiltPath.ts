@@ -28,7 +28,7 @@ export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
  *  (verify S4): a bake this build cannot read (version-mismatch: the deployment's fault) and Town taking the island before the packs
  *  were in (taken-early: the load path's timing, not the device); packs-stable: a release mid-load (stale-bake). */
-export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early','stale-bake'];
+export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early','stale-bake','snap'];/* snap-load: snapshot mode's failures count in their own record (recordSnapFailure) */
 export type PbFailRecord={b:string;n:number;r:string};
 export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue'|'rescued'|'ios';
 /** crashmark-fix (owner's iPhone XS, Dec 1 11:39: die -> rescue OK -> 120 s cleared the crash mark -> device build again -> died): a device
@@ -178,6 +178,12 @@ function watchHidden(){
 let capHook:((reason:string)=>void)|null=null;
 export function onPrebuiltWaitCap(f:(reason:string)=>void){capHook=f;}
 export function prebuiltWaitCap(){if(path==='device')return;if(capHook){try{capHook('wait-cap');}catch{/* the loader's own */}return;}recordPrebuiltFailure('wait-cap');setPrebuiltPath('device');}
+/** snap-load (Dec 1 2026): snapshot mode's own failure record (same format and limit as the packs' one, its own key): a snapshot
+ *  fallback (snapLoad.ts, reason 'snap <why>') loads today's image mode; PB_FAIL_LIMIT of them in one build turn `pb_snap` off for
+ *  that build on this browser. Never counted against the packs (a snapshot failure falls back before any builder runs). */
+export const PB_SNAP_FAIL_KEY='fi2-pb-snap-fail-v1';
+export function recordSnapFailure(reason:string):PbFailRecord|null{const l=local();try{const rec=bumpFailRecord(parseFailRecord(l?.getItem(PB_SNAP_FAIL_KEY)),BUILD,reason);l?.setItem(PB_SNAP_FAIL_KEY,JSON.stringify(rec));return rec;}catch{return null;}}
+export function snapFailedHere(l:Store|null=local()):boolean{try{const r=parseFailRecord(l?.getItem(PB_SNAP_FAIL_KEY));return !!r&&r.b===BUILD&&r.n>=PB_FAIL_LIMIT;}catch{return false;}}
 /** A pre-built failure on this page (`pb:fallback <reason>`): counted per build id unless the reason is in PB_FAIL_IGNORED. */
 export function recordPrebuiltFailure(reason:string):PbFailRecord|null{
  if(PB_FAIL_IGNORED.includes(reason))return null;const l=local();

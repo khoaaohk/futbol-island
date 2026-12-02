@@ -3,7 +3,7 @@ import {beacon} from '../loadBeacon';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {resolveIslandBase,loadManifest,islandSideFile,pruneIslandSideFiles,type IslandManifest} from './islandPacks';
-import {TEX_SIG_AS} from './texSigAs';
+import {TEX_SIG_AS} from './texSigAs';import {snapWanted} from './snapLoad';
 /**
  * tex-load (P1b, Dec 1 2026, `&pb_tex=1`, default OFF): the island's static pictures DOWNLOADED instead of drawn.
  * The bake (scripts/bake-textures.cjs, on a Mac: the pictures depend on its system fonts) draws the 99 static pictures with the game's
@@ -47,6 +47,10 @@ export function texOn(q?:string):boolean{
  if(first!==undefined)return first;const v=readOn(urlSearch())&&comicOn();if(typeof window!=='undefined')first=v;return v;
 }
 
+/** snap-next: the atlases are DOWNLOADED when `pb_tex=1` or snapshot mode is wanted (`pb_snap=1`, comic): snapshot mode takes the
+ *  pictures it has no standalone drawer for (kit shop, museum, the 6 comic dressers, ...) from the atlases (`atlasTexture`). Families
+ *  that draw on their own keep drawing unless `pb_tex=1` (`bakedTexture` is gated by texOn alone). */
+export function texFetchOn():boolean{return texOn()||(comicOn()&&snapWanted());}
 type Entry={atlas:TexAtlas;state:'wait'|'bytes'|'ready'|'failed';tex:T.CompressedTexture|null;spent:boolean;why?:string};
 let man:TexManifest|null=null,entries:Entry[]=[],phase:'idle'|'loading'|'ready'|'failed'='idle',failWhy='',startP:Promise<void>|null=null;
 let t0=0,readyMs=-1,netBytes=0,doneN=0;
@@ -99,8 +103,8 @@ function settle(){
  * has it (the title prefetch), else current.json + manifest are fetched (both small, no-cache).
  */
 export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:AbortSignal}={}):Promise<void>|null{
- if(!texOn())return null;if(startP)return startP;
- phase='loading';t0=clock();beacon('tex:choose on');
+ if(!texFetchOn())return null;if(startP)return startP;
+ phase='loading';t0=clock();beacon(texOn()?'tex:choose on':'tex:choose snap');
  startP=(async()=>{
   const m=o.manifest??await loadManifest(await resolveIslandBase('comic',{signal:o.signal}),{signal:o.signal,retries:1,timeoutMs:8000,stallMs:5000});
   const ent=m.textures;if(!ent||ent.v!==1||typeof ent.file!=='string')throw new Error('no-entry');
@@ -128,8 +132,15 @@ const fam=(id:string)=>id.split(':')[1]??'?';
 const missed:string[]=[];
 function miss(id:string,why:string):null{const f=fam(id);if(missed.length<24)missed.push(id+' '+why);if(!fallbacks.has(f)){fallbacks.set(f,why);beacon(('tex:fallback '+f+' '+why).slice(0,32));}return null;}
 /** The baked picture for `id`, or null (draw as today). Never throws. */
-export function bakedTexture(id:string):T.Texture|null{
- if(!texOn())return null;
+export function bakedTexture(id:string):T.Texture|null{return texOn()?atlasPicture(id):null;}
+/** snap-next: snapshot mode's picture source (world.ts setSnapTextureSource): the baked picture whenever the atlases are downloaded
+ *  (`pb_tex=1` or `pb_snap=1`), else null (snapshot mode then falls back to image mode for the load). */
+export function atlasTexture(id:string):T.Texture|null{return texFetchOn()?atlasPicture(id):null;}
+/** The atlases are still coming (snapshot mode waits for them, bounded, before it decides). */
+export function atlasesLoading():boolean{return phase==='loading';}
+/** The picture's size in its atlas ([w, h] px), or null. */
+export function atlasPictureSize(id:string):[number,number]|null{const p=man?.map[id];return p?[p.size[0],p.size[1]]:null;}
+function atlasPicture(id:string):T.Texture|null{
  try{
   const p=man?.map[id];if(!man)return miss(id,phase==='failed'?'fail':'late');if(!p)return miss(id,'unknown');
   const e=entries[p.a];if(!e||e.state==='failed')return miss(id,'atlas');if(!e.tex)return miss(id,'late');if(e.spent)return miss(id,'spent');

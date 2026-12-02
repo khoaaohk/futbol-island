@@ -177,6 +177,19 @@ const cacheKey=(m:IslandManifest)=>m.content?'p':m.bakeId;
 async function openCache(bakeId:string,cs?:CachesLike|null):Promise<CacheLike|null>{
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return null;return await c.open('fi-island-'+bakeId);}catch{return null;}
 }
+/** snap-load (Dec 1 2026): other immutable files of the current bake kept in the shared cache (the snapshot files, snapLoad.ts):
+ *  reachable too, so the clean-up by reachability below keeps them. */
+const keptUrls=new Set<string>();
+export function keepIslandUrls(urls:readonly string[]){for(const u of urls)keptUrls.add(u);}
+/** snap-load: one small immutable bake file through the shared Cache Storage (by reachability, like the packs): a hit of the right
+ *  size is used, anything else is fetched with fetchIslandFile's bounded tries and stored. Never throws for the cache itself. */
+export async function cachedIslandFile(url:string,bytes:number,o:LoadOptions={},cs?:CachesLike|null):Promise<Uint8Array>{
+ let cache:CacheLike|null=null;try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;cache=c?await c.open(SHARED_CACHE):null;}catch{cache=null;}
+ if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(b.length===bytes)return b;await cache.delete(url);}}catch{/* cache broken: network */}}
+ const b=await fetchIslandFile(url,o);if(b.length!==bytes)throw new PrebuiltUnavailable('integrity',`${url}: ${b.length} bytes`);
+ if(cache){try{await cache.put(url,new Response(b as BodyInit,{headers:{'content-type':'application/octet-stream'}}));}catch{/* quota / private mode */}}
+ return b;
+}
 /** Drops every `fi-island-*` cache except the current bake's. Never throws. */
 export async function pruneIslandCaches(which:string|IslandManifest,cs?:CachesLike|null):Promise<void>{
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return;
@@ -185,7 +198,7 @@ export async function pruneIslandCaches(which:string|IslandManifest,cs?:CachesLi
   // packs-stable: clean-up by REACHABILITY: in the shared cache, every entry the current manifest no longer references goes (a pack
   // that changed in this release); unchanged packs stay (same URL). Bounded: one pass over the cache's entries (~65-130).
   if(typeof which!=='string'&&which.content){const cache=await c.open(SHARED_CACHE);if(!cache.keys)return;
-   const live=new Set(which.packs.map(p=>joinUrl(which.base,p.file)));
+   const live=new Set([...which.packs.map(p=>joinUrl(which.base,p.file)),...keptUrls]);
    for(const r of await cache.keys()){let u=r.url;try{u=new URL(r.url,'http://x').pathname;}catch{/* relative */}if(!live.has(u)&&!SIDE_FILE.test(u))await cache.delete(r as Request);}}/* tex-load: side files have their own pass (pruneIslandSideFiles) */
  }catch{/* private mode etc. */}
 }

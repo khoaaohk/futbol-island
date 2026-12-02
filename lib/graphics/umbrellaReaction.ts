@@ -20,7 +20,8 @@ export function createUmbrellaReaction(){
   }
  }
  return {
-  register(mesh:T.Mesh,floor:number,linked:T.Mesh[]=[]){mesh.userData.umbrellaAnimated=true;const targets=linked.map(target=>{target.updateWorldMatrix(true,false);return new T.Box3().setFromObject(target).expandByScalar(.3);});entries.push({targets,mesh,x:mesh.position.x,y:mesh.position.y,z:mesh.position.z,floor,radius:mesh.geometry instanceof T.ConeGeometry?mesh.geometry.parameters.radius:2,age:0,popped:false});},
+  /** `baked` (snapshot mode, snap-load): the target boxes and canopy radius as the bake's register() computed them (the targets are chunk pieces then, the canopy a plain geometry) */
+  register(mesh:T.Mesh,floor:number,linked:T.Mesh[]=[],baked?:{boxes:number[][];radius:number}){mesh.userData.umbrellaAnimated=true;const targets=baked?baked.boxes.map(b=>new T.Box3(new T.Vector3(b[0],b[1],b[2]),new T.Vector3(b[3],b[4],b[5]))):linked.map(target=>{target.updateWorldMatrix(true,false);return new T.Box3().setFromObject(target).expandByScalar(.3);});entries.push({targets,mesh,x:mesh.position.x,y:mesh.position.y,z:mesh.position.z,floor,radius:baked?baked.radius:mesh.geometry instanceof T.ConeGeometry?mesh.geometry.parameters.radius:2,age:0,popped:false});},
   hit(x:number,y:number,z:number,speed:number,reduced:boolean){
    if(speed<2)return false;
    for(const e of entries){if(active.has(e)||y<e.floor||y>e.y+.6)continue;
