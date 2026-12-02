@@ -4,6 +4,7 @@ import type {WebGLRenderer} from 'three';
 import {createGameHost,gameFailForced,gameInpageOn,GAME_INPAGE_ALLOW,GAME_RENDER,type GameHost,type InpageGame} from '@/lib/arcade/gameHost';
 import {setGameRendererHost} from '@/lib/arcade/gameRendererHost';
 import {beacon} from '@/lib/loadBeacon';
+import {ARCADE_EXIT_EVENT} from '../RotateLock';
 import styles from './GameLayer.module.css';
 /**
  * Arcade games in the island page (lib/arcade/gameHost.ts, switch `game_inpage`, DEFAULT OFF): the overlay a converted cabinet game
@@ -79,7 +80,9 @@ export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGam
   else try{window.history.pushState({...(window.history.state??{}),fiGame:1},'');pushed=true;}catch{/* no history: Back closes the room as before */}
   const on=()=>{if(!pushed||st()?.fiGame===1)return;pushed=false;beacon(`game:hist back ${id}`);backed.current=true;exitRef.current();};
   window.addEventListener('popstate',on);
-  return()=>{window.removeEventListener('popstate',on);if(pushed&&st()?.fiGame===1)gameHistPop=window.setTimeout(()=>{gameHistPop=null;try{if(st()?.fiGame===1)window.history.back();}catch{}},0);};
+  // the shared exit event (RotateLock's Back, ArcadeRoom's listener calls `back` directly) is the game's Back too: the room must wake
+  const exitEv=()=>{backed.current=true;};window.addEventListener(ARCADE_EXIT_EVENT,exitEv);
+  return()=>{window.removeEventListener('popstate',on);window.removeEventListener(ARCADE_EXIT_EVENT,exitEv);if(pushed&&st()?.fiGame===1)gameHistPop=window.setTimeout(()=>{gameHistPop=null;try{if(st()?.fiGame===1)window.history.back();}catch{}},0);};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  if(!mod){/* never mounted without its code (the start resolves first); defensive */return null;}

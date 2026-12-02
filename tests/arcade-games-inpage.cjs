@@ -90,6 +90,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.ok(!/ArcadeGameLoading|ArcadeLoading/.test(layer),'no loading screen component in the in-page path');
  // swipe-back (verify Dec 2): the game owns one history entry on top of the room's; popping it closes the game only
  assert.match(layer,/pushState\(\{\.\.\.\(window\.history\.state\?\?\{\}\),fiGame:1\}/,'the game pushes its own entry (keeps the room\'s fiRoom state under it)');
+ assert.match(layer,/const exitEv=\(\)=>\{backed\.current=true;\};window\.addEventListener\(ARCADE_EXIT_EVENT,exitEv\)/,'the shared exit event (RotateLock Back) wakes the room too');
  assert.match(layer,/const on=\(\)=>\{if\(!pushed\|\|st\(\)\?\.fiGame===1\)return;[^;]*;[^;]*;backed\.current=true;exitRef\.current\(\);/,'Back / swipe pops it = the game\'s own Back (room resumes)');
  assert.match(read('components/rooms/RoomLayer.tsx'),/if\(\(window\.history\.state as \{fiRoom\?:number\}\|null\)\?\.fiRoom===1\)return;/,'RoomLayer ignores a pop that lands on a room-state entry (the game\'s pop)');
  const scene=read('lib/arcade/arcadeRoomScene.ts');assert.match(scene,/resume\(\)\{if\(!hosted\|\|disposed\)return;applyRoomState\(\);listen\(true\);covered=false;/,'resume = activate without the door arrival');
