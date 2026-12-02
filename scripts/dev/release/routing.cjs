@@ -39,7 +39,7 @@ L.run('routing', async () => {
       await p.waitForTimeout(3000);
       const choice = await L.pbChoice(p), chunks = await L.chunkCount(p), pbst = await L.pbState(p);
       const isPb = /^pb:choose packs/.test(choice || '');
-      const ok = pl.ok && (r.want === 'packs' ? isPb && chunks > 0 && w.packReqs > 0 : r.want === 'chose-device' ? /^pb:choose device/.test(choice || '') && chunks === 0 : !isPb && w.island.length === 0);
+      const ok = pl.ok && (r.want === 'packs' ? isPb && chunks > 0 && w.packReqs > 0 : r.want === 'chose-device' ? /^pb:choose device/.test(choice || '') && !/^true/.test(pbst || '') : !isPb && w.island.length === 0);
       rows.push({ id: r.id, want: r.want, ok, ready: pl.ok, playToReady: pl.playToReady, choice, pb: pbst, chunks, packReqs: w.packReqs, islandReqs: w.island.length, errs: w.errs.length });
       await ctx.close();
     } finally { await b.close(); }
