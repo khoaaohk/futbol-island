@@ -65,5 +65,12 @@ ok('wiring: each fix sits behind its switch',()=>{
  assert.match(town,/if\(!lagOn\('free'\)\)\{geoBeacon\(freeGeometryCopies\(scene,held\(\)\)\);return;\}/);
  assert.match(town,/lagGc=lagOn\('gc'\)/);assert.match(town,/lagGc\?ballTargetList\.build\(ballTargetSources\):buildBallTargetsFresh\(ballTargetSources\)/);
  assert.match(field,/const lagPlayers=lagOn\('players'\)/);assert.match(npc,/const lagNpc=lagOn\('npc'\),lagNpcFar=lagOn\('npcfar'\)/);assert.match(npc,/advanceNpcRoutines\(fastRoutine,paused\?0:dt,canTravel,frozen,lagNpc\)/);assert.match(npc,/lagNpcFar&&entry\.distance>LAG_NPC_FAR_M/);
+ // Dec 2 (LAG-JS-DEC2): static / shvis / cull in the matrix gate, panels in the HUD
+ const gate=read('lib/graphics/hiddenTransformGate.ts'),icon=read('components/Icon.tsx'),cust=read('components/CharacterCustomizer.tsx'),bp=read('components/Backpack.tsx');
+ assert.match(gate,/prune=lagOn\('static'\),shvis=lagOn\('shvis'\),cull=lagOn\('cull'\)/);assert.match(gate,/\(prune\|\|shvis\|\|cull\)&&originalScene===T\.Object3D\.prototype\.updateMatrixWorld\?createStaticTransforms/);
+ assert.match(gate,/if\(statics\)statics\.walk\(force,originalScene\);else originalScene\.call\(this,force\);/);assert.match(town,/createHiddenTransformGate\(scene,renderer\)/);
+ assert.match(icon,/export const Icon = lagOn\('panels'\) \? memo\(IconSvg\) : IconSvg;/);
+ assert.match(cust,/keepBackpack=lagOn\('panels'\)&&\(backpackKept\|\|view==='backpack'\)/);assert.match(cust,/view==='backpack'\?\(keepBackpack\?null:<Backpack active=/);
+ assert.match(bp,/style=\{hidden\?\{display:'none'\}:undefined\}/);assert.match(bp,/if\(wasHidden\.current&&!h\)\{setFilter\('all'\);setAllCards\(false\);setStatus\(''\);setFresh\(new Set\(\)\);setShows/);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('lag-switches: ok');
