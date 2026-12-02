@@ -15,6 +15,9 @@ import {fetchAreaPack,wholeManifest,setAreaView,type IslandManifest,type PackChu
 import {pickArrival,arrivalView,areaPack,planResidency,frustumPlanes,followPose,sphereInFrustum,travelArrivalPoint,packsByRule,KEEP_R,FILL_R,NEAR_BUDGET,type AreaPack} from './areaPacks';
 import {beacon} from '../loadBeacon';
 import {townShoreReady} from './townBake';
+import {isVideoPlaying,subscribeVideoPlayback} from '../videoPlayback';
+import {flOn,flFast} from '../fastload';
+import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes} from '../graphics/paceBudget';
 
 export type AreaSlotApi={
  /** put one chunk into its slot (geometry, meta hooks, layer mask back); returns the decoded bytes moved, or -1 (no slot / already in) */
@@ -62,7 +65,7 @@ const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlot
  resident:new Set<string>(),pending:new Set<string>(),fails:new Map<string,{n:number;at:number}>(),
  queue:[] as {pack:string;chunks:PackChunk[];k:number;done?:()=>void}[],px:NaN,pz:NaN,py:0,vx:0,vz:0,lt:0,train:false,
  viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],popLog:[] as [string,string,number,number][],guard:{packs:new Set<string>(),until:0},shore:null as null|(()=>void),
- timer:null as ReturnType<typeof setInterval>|null,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
+ timer:null as ReturnType<typeof setInterval>|null,unsub:null as null|(()=>void),paused:false,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
  stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0}};
 
 /** Called by prebuiltIsland.ts once phase 1 is in (the slots of the arrival packs are filled): remembers the whole manifest, the packs
@@ -76,9 +79,13 @@ export function beginAreaResidency(m:IslandManifest,have:Iterable<string>,api:Ar
 }
 export function startAreaPhase2(){
  if(S.phase!=='phase1'||!S.m)return;S.phase='phase2';beacon('area:phase2');
+ // rc-area (rooms in-page / films / full-screen covers): while the island is paused (lib/videoPlayback isVideoPlaying: room_inpage's
+ // RoomLayer holds an island cover) no pack request starts and nothing is uploaded (the room may be drawing on the shared renderer);
+ // in-flight fetches land in the queue and are uploaded after the cover goes (area:pause / area:resume)
+ try{S.unsub=subscribeVideoPlayback(p=>{if(p===S.paused||S.phase==='off')return;S.paused=p;beacon(p?'area:pause':'area:resume');if(!p){if(S.queue.length)kick();planTick();}});}catch{S.unsub=null;}
  if(typeof setInterval==='function')S.timer=setInterval(planTick,PLAN_MS);planTick();
 }
-export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;}
+export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;}
 export const areaPhase=()=>S.phase;
 export const areaActive=()=>S.phase!=='off';
 
@@ -126,6 +133,7 @@ export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const
 // ---- internals ------------------------------------------------------------------------------------------------------------------
 const now=()=>{try{return performance.now();}catch{return Date.now();}};
 const hidden=()=>{try{return typeof document!=='undefined'&&!!document.hidden;}catch{return false;}};
+const islandPaused=()=>{try{return isVideoPlaying();}catch{return false;}};
 const offline=()=>{try{return typeof navigator!=='undefined'&&navigator.onLine===false;}catch{return false;}};
 /** Packs holding a missing chunk the player needs NOW: within KEEP_R (ring) or in the walk camera's padded frustum within FILL_R. */
 function urgentPacks():Set<string>{
@@ -142,7 +150,7 @@ export function planTick(){
  for(const h of [...S.holds]){for(const id of h.packs)if(S.resident.has(id))h.packs.delete(id);
   if(!h.packs.size||t>=h.until){S.holds.splice(S.holds.indexOf(h),1);S.guard={packs:new Set([...(t<S.guard.until?S.guard.packs:[]),...h.all]),until:t+ARRIVAL_GUARD_MS};beacon(`area:travel ${h.name} ${Math.round(t-h.t0)}ms miss${h.packs.size}`);try{h.commit();}catch{/* Town's own */}}}
  if(!S.holds.length)pill(false);
- if(hidden())return;
+ if(hidden()||islandPaused())return;
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
  // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
@@ -174,15 +182,23 @@ function startFetch(id:string){
 }
 function kick(){if(S.raf||typeof requestAnimationFrame!=='function'){if(typeof requestAnimationFrame!=='function')while(S.queue.length)uploadSlice(Infinity);return;}S.lastRaf=now();S.raf=requestAnimationFrame(frame);}
 function frame(){
- S.raf=0;const t=now(),dt=t-S.lastRaf;S.lastRaf=t;
- if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;uploadSlice(FRAME_UPLOAD_BYTES);}
+ S.raf=0;if(islandPaused())return;/* rc-area: resumed by the cover listener (startAreaPhase2) */const t=now(),dt=t-S.lastRaf;S.lastRaf=t;
+ if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}
  if(S.queue.length)S.raf=requestAnimationFrame(frame);
 }
-/** Fill chunks from the queue until `budget` decoded bytes moved, upload them, mark finished packs resident. Exported for tests. */
-export function uploadSlice(budget:number){
- const api=S.api;if(!api)return;let used=0;const finished:(()=>void)[]=[];
- while(S.queue.length&&used<budget){const job=S.queue[0];
-  while(job.k<job.chunks.length&&used<budget){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
+/** rc-area: with `fl_pace=1` a phase-2 frame stays inside fl_pace's per-frame upload budget (lib/graphics/paceBudget.ts: bytes per slice
+ *  and the frame's ms), never more than FRAME_UPLOAD_BYTES; without it FRAME_UPLOAD_BYTES and no time cap (as area-load-2). */
+export function frameBudget():{bytes:number;ms:number}{
+ let pace=false;try{pace=flOn('pace');}catch{pace=false;}if(!pace)return {bytes:FRAME_UPLOAD_BYTES,ms:Infinity};
+ let pb=PACE_PHONE;try{pb=flFast()?PACE_DESKTOP:PACE_PHONE;}catch{pb=PACE_PHONE;}
+ return {bytes:Math.min(FRAME_UPLOAD_BYTES,paceSliceBytes(pb)),ms:pb.ms};
+}
+/** Fill chunks from the queue until `budget` decoded bytes moved (or `ms` passed: fl_pace), upload them, mark finished packs resident.
+ *  Exported for tests. */
+export function uploadSlice(budget:number,ms=Infinity){
+ const api=S.api;if(!api)return;let used=0;const finished:(()=>void)[]=[],t0=now(),inTime=()=>used===0||now()-t0<ms;
+ while(S.queue.length&&used<budget&&inTime()){const job=S.queue[0];
+  while(job.k<job.chunks.length&&used<budget&&inTime()){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
    if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;S.popLog.push([c.key,job.pack,Math.round(Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]),Math.round(now())]);if(S.popLog.length>40)S.popLog.shift();}}}
   if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;if(job.done)finished.push(job.done);}}
  if(used)api.flush();

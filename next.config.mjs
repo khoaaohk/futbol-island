@@ -26,6 +26,10 @@ const cacheAssets = [
   // packs-stable (Dec 1 2026): content-addressed packs + data files shared by every bake (scripts/bake-island-stable.cjs)
   { source: '/island/p/:file([0-9a-f]{16}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
   { source: '/island/p/:file((?:gameplay|chunks-meta)-[0-9a-f]{12}\\.json\\.gz)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  // rc-area (Dec 2 2026): the snapshot files (scripts/bake-island-snap.cjs) and the town-bake files (scripts/bake-town.cjs) are named by the
+  // sha1 of their decoded bytes too: immutable like the rest of /island/p/ (they were served no-cache by the catch-all above)
+  { source: '/island/p/:file((?:materials|handles|town)-[0-9a-f]{12}\\.json\\.gz)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  { source: '/island/p/:file((?:leftovers-[0-9a-f]{12}\\.bin|town-shore-[0-9a-f]{12}\\.bin\\.gz))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
   // tex-load (Dec 1 2026, lib/town/islandTextures.ts, `&pb_tex=1`): the picture atlases (KTX2 UASTC) + their runtime manifest, named by
   // the sha256 of their bytes (scripts/tex-bake/publish.cjs, committed), and three r169's Basis transcoder under a versioned path.
   { source: '/island/p/:file([0-9a-f]{16}\\.ktx2)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'image/ktx2' }] },

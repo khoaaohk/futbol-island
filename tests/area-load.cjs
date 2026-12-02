@@ -5,6 +5,7 @@
 // 3 arrival choice for each of the 13 baked points + resume positions (near a point: its set; far: by rule, a superset of the chunk rule)
 // 4 phase-2 order + budget; 5 release / refill hysteresis (220 in / 260 out); 6 the Cache Storage clean-up keeps non-arrival packs
 // 7 a phase-2 failure retries with backoff, never falls back, never counts; then the pack lands and its chunks fill their slots
+// 8 travel hold; 9 rc-area: an island cover (room in-page) pauses phase 2 and it resumes; the fl_pace frame budget
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json');
 const lines=[];const beaconStub={beacon:l=>lines.push(l)};
@@ -27,7 +28,8 @@ const setSearch=s=>{globalThis.location={search:s};};
  console.log('1 switch off (and on without areaResidency): whole manifest, %d packs %d B: ok',m.packs.length,m.bytes);
  // 2 on (areaResidency registers the view)
  const TB=loadTs('lib/town/townBake.ts',{'../loadBeacon':beaconStub});
- const R=loadTs('lib/town/areaResidency.ts',{'./islandPacks':L,'./areaPacks':A,'../loadBeacon':beaconStub,'./townBake':TB});
+ const VP=loadTs('lib/videoPlayback.ts',{}),PB=loadTs('lib/graphics/paceBudget.ts',{}),FL={flOn:n=>new URLSearchParams(globalThis.location?.search??'').get('fl_'+n)==='1',flFast:()=>false};
+ const R=loadTs('lib/town/areaResidency.ts',{'./islandPacks':L,'./areaPacks':A,'../loadBeacon':beaconStub,'./townBake':TB,'../videoPlayback':VP,'../fastload':FL,'../graphics/paceBudget':PB});
  m=await L.loadManifest(BASE,{fetchImpl});
  const glob=raw.packs.filter(p=>p.area==='global').map(p=>p.id),spawnSet=new Set([...raw.arrival.spawn.packs,...glob]);
  assert.ok(m.full&&m.full.packs.length===raw.packs.length);assert.equal(m.areaPoint,'spawn');
@@ -129,5 +131,15 @@ const setSearch=s=>{globalThis.location={search:s};};
  assert.equal(committed,1,'committed');assert.ok(lines.some(l=>l.startsWith('area:travel map-cay')));
  assert.equal(R.areaHoldTravel('cay',()=>{}),false,'off: no hold');
  console.log('8 travel hold: map-cay held, committed after %d ms: ok',Date.now()-t1);
+ // 9 rc-area: rooms in-page / covers pause phase 2 (no request, no upload) and it resumes after; fl_pace caps a phase-2 frame
+ {filled.clear();for(const k of keys)filled.add(k);const n0=lines.length;const release=VP.holdIslandCover();
+  R.beginAreaResidency(m,m.packs.map(p=>p.id),api);R.areaFrame(103,-20,0,false);R.startAreaPhase2();
+  await new Promise(r=>setTimeout(r,1500));let s9=R.areaStats();
+  assert.equal(s9.fills,0,'paused: nothing filled');assert.equal(s9.pending,0,'paused: no request');assert.ok(lines.slice(n0).includes('area:pause'),'pause beacon');
+  release();const t2=Date.now();while(R.areaStats().fills<3&&Date.now()-t2<20000)await new Promise(r=>setTimeout(r,100));s9=R.areaStats();R.stopAreaResidency();
+  assert.ok(s9.fills>=3,'resumed: fills go on');assert.ok(lines.slice(n0).includes('area:resume'),'resume beacon');
+  setSearch('?pb_area=1');let fb=R.frameBudget();assert.equal(fb.bytes,2*1048576);assert.equal(fb.ms,Infinity,'no pace: no time cap');
+  setSearch('?pb_area=1&fl_pace=1');fb=R.frameBudget();assert.ok(fb.bytes<=Math.min(2*1048576,PB.paceSliceBytes(PB.PACE_PHONE)),'pace bytes');assert.equal(fb.ms,PB.PACE_PHONE.ms,'pace ms');
+  console.log('9 rooms / covers: phase 2 paused (0 fills, 0 requests) and resumed (%d fills); fl_pace frame budget %d B / %d ms: ok',s9.fills,fb.bytes,fb.ms);}
  console.log('area-load: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
