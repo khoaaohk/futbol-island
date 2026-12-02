@@ -2,7 +2,8 @@ import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream} from './islandPacks';
+import {yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
+import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './areaResidency';
 import {chunkToGeometry} from './islandPacksThree';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';
@@ -147,7 +148,7 @@ export function startPrebuiltManifest(){
    const [cm,gd]=await io(()=>Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta'],io0),gzJson<WorldDataV1>(m.base,idx.files.gameplay,io0)]));
    if(manifestAbort===ac)manifestAbort=null;
    if(!Array.isArray(cm.chunks)||cm.chunks.some((c,i)=>c.i!==i))throw new PrebuiltUnavailable('version-mismatch','chunks-meta order');
-   const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))&&!keys.has(c.key)/* packs-stable: v3 packs key chunks by their stable key */))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
+   const keys=new Set(wholeManifest(m).packs.flatMap(p=>p.chunks));/* area-load: a phase-1 view holds only the arrival packs */if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))&&!keys.has(c.key)/* packs-stable: v3 packs key chunks by their stable key */))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');
    if((phase as Phase)!=='loading')return;
    manifest=m;meta=cm.chunks;data=gd;beacon('pb:data');
    swapped=null;
@@ -184,7 +185,10 @@ export function freeGeometryArrays(g:T.BufferGeometry):number{
 // ---- slots + stream ---------------------------------------------------------------------------------------------------------------
 type Slot={mesh:T.Mesh;meta:ChunkMetaV1;neon:boolean;keepCpu:boolean;filled:boolean};
 let slots:Slot[]=[],streamDone:Promise<void>|null=null,streaming=false,shadowB:ReturnType<typeof beginStaticShadowBatches>|null=null;
-const placeholder=(m:ChunkMetaV1)=>{const g=new T.BufferGeometry();g.name='island-pack-slot';
+const placeholder=(m:ChunkMetaV1,pos?:T.BufferAttribute|null)=>{const g=new T.BufferGeometry();g.name='island-pack-slot';
+ // area-load: a keepCpu slot (prop reactions / gashapon hold its POSITION attribute object: prebuiltData 'final') keeps that object while
+ // empty (no data, count 0) and gets the arrived data moved into it (fillSlot), so the holders see the chunk when it is resident
+ if(pos){pos.array=new Float32Array(0);(pos as {count:number}).count=0;g.setAttribute('position',pos);}
  g.boundingSphere=new T.Sphere(new T.Vector3(m.sphere[0],m.sphere[1],m.sphere[2]),m.sphere[3]);g.boundingBox=new T.Box3(new T.Vector3(m.box[0],m.box[1],m.box[2]),new T.Vector3(m.box[3],m.box[4],m.box[5]));return g;};
 /** The empty slot: name, userData and flags as applyChunkMeta sets them (the hooks are bound when the geometry arrives). */
 function slotMeta(mesh:T.Mesh,m:ChunkMetaV1){mesh.name=CHUNK_PREFIX+m.key;mesh.userData.mergeIndex=m.i;mesh.userData.pieces={starts:m.pieces.starts,kinds:m.pieces.kinds};if(m.shadowCount!==undefined)mesh.userData.shadowCount=m.shadowCount;
@@ -259,6 +263,42 @@ function lazyPrebuiltBackdrop(scene:T.Scene,m:IslandManifest,meshes:T.Mesh[],inf
   },
   {onBuilt:(ms,b)=>beacon(`pb:backdrop ${ms}ms v${(b.vertices/1e6).toFixed(2)}M`),onFail:e=>{beacon(('pb:backdrop-fail '+String((e as Error)?.message??e)).slice(0,72));try{console.warn('[prebuilt] backdrop:',e);}catch{}}});
 }
+/** area-load: the slot's layer mask when filled (an EMPTY slot has mask 0: never drawn, never in the shadow pass; `visible` is never
+ *  touched: scrollingShadowCache hashes visibility). */
+const AREA_MASK='areaMask';
+function hideSlot(s:Slot){if(s.mesh.userData[AREA_MASK]===undefined)s.mesh.userData[AREA_MASK]=s.mesh.layers.mask;s.mesh.layers.mask=0;}
+function showSlot(s:Slot){const k=s.mesh.userData[AREA_MASK];if(typeof k==='number')s.mesh.layers.mask=k;}
+const arrBytesOf=(c:PackChunk)=>{let n=c.index?.array.byteLength??0;for(const k in c.attributes)n+=c.attributes[k].array.byteLength;return n;};
+/** One chunk into its slot (the stream's per-chunk body; phase 2 uses it too). Returns the new geometry. */
+function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{addChunk(m:T.Mesh):void}|null):T.BufferGeometry{
+ const g=chunkToGeometry(c),old=s.mesh.geometry;
+ // area-load: move the data into the slot's kept position attribute object (see placeholder)
+ const kept=old.userData.areaPos as T.BufferAttribute|undefined,np=g.getAttribute('position') as T.BufferAttribute|undefined;
+ if(kept&&np&&!(np as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute){kept.array=np.array;(kept as {count:number}).count=np.count;kept.itemSize=np.itemSize;kept.normalized=np.normalized;kept.needsUpdate=true;g.setAttribute('position',kept);}
+ s.mesh.geometry=g;applyChunkMeta(s.mesh,s.meta);old.dispose();showSlot(s);
+ if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
+ // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
+ // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
+ if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos){keepCpuAttr(pos as T.BufferAttribute);g.userData.areaPos=pos;}}
+ s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp?.addChunk(s.mesh);s.filled=true;return g;
+}
+/** Copies out every array still held that is a VIEW into a pack's decoded buffer (one survivor keeps the whole pack alive). */
+function unview(meshes:T.Mesh[]){for(const m of meshes){const g=m.geometry;for(const a of [...Object.values(g.attributes),g.index] as (T.BufferAttribute|null)[]){if(!a||isFreed(a))continue;const arr=a.array as T.TypedArray|undefined;
+ if(a&&arr&&arr.length&&arr.buffer.byteLength>arr.byteLength)(a as {array:T.TypedArray}).array=arr.slice();}}}
+/** area-load (`&pb_area=1`): the slot API phase 2 / residency (areaResidency.ts) works through. Holds its own slot list (prebuiltDone
+ *  drops this module's) and the renderer (the warm renderer becomes Town's; islandWarm clears ours after the build). */
+function areaSlotApi(list:Slot[],r:T.WebGLRenderer|null):AreaSlotApi{
+ const byKey=new Map(list.map(s=>[s.meta.key,s]));let batch:T.Mesh[]=[];
+ const spheres=new Map(list.map(s=>[s.meta.key,s.meta.sphere as unknown as [number,number,number,number]]));
+ return {spheres,filled:k=>!!byKey.get(k)?.filled,
+  fill(c){const s=byKey.get(c.key);if(!s||s.filled)return -1;const n=arrBytesOf(c);fillSlot(s,c,null,null);batch.push(s.mesh);return n;},
+  flush(){const meshes=batch;batch=[];if(!meshes.length)return;keepMachineTris(meshes);const prev=renderer;renderer=r;
+   try{if(upload(meshes))freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));}catch{/* a lost context: drawn (uploaded) at first use */}finally{renderer=prev;}
+   unview(meshes);},
+  release(k){const s=byKey.get(k);if(!s||!s.filled)return 0;const old=s.mesh.geometry;let n=old.index?.count?(old.index.array.byteLength):0;for(const a in old.attributes)n+=(old.attributes[a] as T.BufferAttribute).count*(old.attributes[a] as T.BufferAttribute).itemSize*4;
+   const kept=old.userData.areaPos as T.BufferAttribute|undefined;const ph=placeholder(s.meta,kept??null);if(kept)ph.userData.areaPos=kept;
+   s.mesh.geometry=ph;hideSlot(s);s.filled=false;old.dispose();return n;}};
+}
 /**
  * Fills the slots pack by pack (nearest the spawn first). `coarse`: phone → static shadow proxies are fed (today's `enabled` test).
  * `keepCpu` (tests): never free. Resolves when every chunk is in; rejects with PrebuiltFallback.
@@ -269,7 +309,11 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
  streamDone=(async()=>{
   try{
    if(!iter||!first||!stream)throw new PrebuiltFallback('no-stream');
-   const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>(c as unknown as {shadow:never}).shadow))):null;
+   const area=!!manifest?.full,inP1=new Set(manifest!.packs.flatMap(p=>p.chunks));
+   // area-load: empty slots until their pack arrives (mask 0); a keepCpu slot keeps its position attribute object (placeholder)
+   if(area)for(const s of slots){if(s.keepCpu&&!s.neon&&!inP1.has(s.meta.key)){const pos=new T.BufferAttribute(new Float32Array(0),3),old=s.mesh.geometry;s.mesh.geometry=placeholder(s.meta,pos);s.mesh.geometry.userData.areaPos=pos;old.dispose();}if(!inP1.has(s.meta.key))hideSlot(s);}
+   // area-load: the static shadow proxies batch the phase-1 chunks only (a later chunk casts its own shadow; the sun's box is +-35 m)
+   const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>!area||inP1.has(c.key)?(c as unknown as {shadow:never}).shadow:null))):null;
    // prebuilt-2: the fishing backdrop is LAZY (built from the packs at the first fishing session, released after): `&pblazy=0` = the
    // Nov 30 build during the stream (held all session, ~180 MB of CPU arrays).
    const lazyBd=lazyBackdropOn(),m0=manifest!;
@@ -280,22 +324,19 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    while(!r.done){const pack=r.value,meshes:T.Mesh[]=[];
     for(const c of pack.chunks){const s=slotOf(c.key);if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
      if(c.count!==(s.meta as unknown as {count?:number}).count&&(s.meta as unknown as {count?:number}).count!==undefined)throw new PrebuiltFallback('count '+c.key);
-     const g=chunkToGeometry(c),old=s.mesh.geometry;s.mesh.geometry=g;applyChunkMeta(s.mesh,s.meta);old.dispose();
-     if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
-     // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
-     // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
-     if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos)keepCpuAttr(pos as T.BufferAttribute);}
-     s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp?.addChunk(s.mesh);s.filled=true;meshes.push(s.mesh);n++;}
+     fillSlot(s,c,sp,fp);meshes.push(s.mesh);n++;}
     if(!keepCpu)keepMachineTris(meshes);
     if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
     // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
     // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
-    if(!keepCpu)for(const m of meshes){const g=m.geometry;for(const a of [...Object.values(g.attributes),g.index] as (T.BufferAttribute|null)[]){if(!a||isFreed(a))continue;const arr=a.array as T.TypedArray|undefined;
-     if(a&&arr&&arr.length&&arr.buffer.byteLength>arr.byteLength)(a as {array:T.TypedArray}).array=arr.slice();}}
+    if(!keepCpu)unview(meshes);
     stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
     await tick();r=await iter.next();}
-   if(n!==slots.length)throw new PrebuiltFallback(`chunks ${n}/${slots.length}`);
-   setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,swapped??m0,slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
+   const want=area?inP1.size:slots.length;if(n!==want)throw new PrebuiltFallback(`chunks ${n}/${want}`);
+   // area-load: phase 1 is in (frame 0 may go); phase 2 (the rest, nearest first) starts after the first frame + CALM_MS
+   if(area){const done=new Set((swapped??m0).packs.map(p=>p.id));beginAreaResidency(swapped??m0,done,areaSlotApi(slots.slice(),renderer));whenInteractive(()=>setTimeout(startAreaPhase2,CALM_MS));}
+   // the lazy fishing backdrop reads its packs itself, from the WHOLE manifest (area-load: not only the arrival set)
+   setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,wholeManifest(swapped??m0),slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
    beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
   finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}

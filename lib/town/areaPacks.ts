@@ -111,3 +111,76 @@ export function simulateArrivals(order:readonly string[],packs:ReadonlyMap<strin
   const t=lanes[k]+(o.rttMs??0)/1000+p.bytes*8/(o.mbps*1e6)*par;lanes[k]=t;dec=Math.max(dec,t)+((p.raw??p.bytes*8)/1048576)*(o.decodeMsPerMB??0)/1000;out.set(id,dec);}
  return out;
 }
+
+// ---- P5b (area-load, Dec 1 2026): the device side. Arrival choice, the phase-1 manifest view and the residency plan (pure). -------
+/** A baked arrival point's set (manifest v3 `arrival`). */
+export type ArrivalSet={x:number;z:number;packs:string[];bytes:number;raw:number;arr?:number};
+/** The manifest fields the device side reads (islandPacks.ts IslandManifest has them all). */
+export type AreaPackEntry={id:string;bytes:number;raw:number;chunks:string[];area?:string;tb?:[number,number,number,number]|null;bounds?:[number,number,number,number];arr?:number};
+export type AreaManifestLike={packs:AreaPackEntry[];bytes:number;raw:number;arrival?:Record<string,ArrivalSet>;layout?:string};
+/** A resume point within this of a baked arrival point uses that point's set; further away the set is computed (packsByRule). */
+export const ARRIVAL_SNAP_M=60;
+/** Residency distances (PREBUILT-AREAS-PLAN.md): fill request radius, release radius, the ring never released, the near budget. */
+export const FILL_R=220,RELEASE_R=260,KEEP_R=150,NEAR_BUDGET=100*1048576;
+/** Default spawn (Town.tsx INITIAL_SPAWN; the bake's `spawn` arrival point). */
+export const SPAWN_POINT={x:103,z:-20};
+/** Manifest pack entry -> the AreaPack the maths takes (tile = null for global packs). */
+export function areaPack(p:AreaPackEntry):AreaPack{return {id:p.id,bytes:p.bytes,chunks:p.chunks,tile:!p.area||p.area==='global'?null:p.area,tb:p.tb??undefined,bounds:p.bounds};}
+/** The arrival set by RULE from the manifest's tile boxes (no chunk data needed, e.g. on the title): global packs, every pack whose
+ *  box is within `nearR` of the player, and every pack whose box (as a sphere around ground level) is in the walk camera's padded
+ *  frustum within `far`. A superset of the chunk rule (a box holds its chunks), in manifest order. */
+export function packsByRule(m:AreaManifestLike,x:number,z:number,o:{groundY?:number;nearR?:number;far?:number}={}):string[]{
+ const g=o.groundY??0,nearR=o.nearR??150,far=o.far??500,pose=followPose(x,z,g,{far}),pl=frustumPlanes(pose);
+ return m.packs.filter(p=>{const a=areaPack(p);if(!a.tile)return true;const d=packDistance(a,x,z);if(d<=nearR)return true;if(d>far)return false;
+  const b=a.tb??a.bounds;if(!b)return true;const cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,r=Math.hypot(b[2]-b[0],b[3]-b[1])/2+20;
+  return sphereInFrustum(pl,cx,g+10,cz,r);}).map(p=>p.id);
+}
+/** Which packs a player appearing at (x, z) needs before the first picture: the nearest baked arrival point within ARRIVAL_SNAP_M
+ *  (its set, global packs included), else the rule. `name` = the baked point used (null = computed). Packs in manifest order. */
+export function pickArrival(m:AreaManifestLike,x:number,z:number,o:{groundY?:number}={}):{name:string|null;packs:string[]}{
+ let best:string|null=null,bd=Infinity;for(const [k,a] of Object.entries(m.arrival??{})){const d=Math.hypot(a.x-x,a.z-z);if(d<bd){bd=d;best=k;}}
+ if(best&&bd<=ARRIVAL_SNAP_M){const want=new Set(m.arrival![best].packs);for(const p of m.packs)if(p.area==='global')want.add(p.id);return {name:best,packs:m.packs.filter(p=>want.has(p.id)).map(p=>p.id)};}
+ return {name:null,packs:packsByRule(m,x,z,o)};
+}
+/** The phase-1 view of a manifest: the same object shape with only `ids` (bytes / raw re-summed) and `full` = the whole manifest
+ *  (the Cache Storage clean-up and phase 2 read it). Everything that prices or streams "the island" (title prefetch, the network
+ *  choice, the water fill, the stream) then sees only the arrival set. */
+export function arrivalView<M extends AreaManifestLike>(m:M,ids:readonly string[],point:string|null):M&{full:M;areaPoint:string|null}{
+ const want=new Set(ids),packs=m.packs.filter(p=>want.has(p.id));
+ return {...m,packs,bytes:packs.reduce((s,p)=>s+p.bytes,0),raw:packs.reduce((s,p)=>s+p.raw,0),full:m,areaPoint:point};
+}
+/** Travel destinations (Town.tsx go()) -> their baked arrival point. */
+export function travelArrivalPoint(to:string):string|null{
+ if(to.startsWith('station-'))return 'st-'+to.slice(8);
+ if(to==='store')return 'map-square';if(to==='summit')return 'st-summit';
+ return ['square','coaches','cay','museum','shop','stadium'].includes(to)?'map-'+to:null;
+}
+export type ResidencyInput={packs:readonly (AreaPack&{arr?:number})[];resident:ReadonlySet<string>;pending:ReadonlySet<string>;
+ px:number;pz:number;vx?:number;vz?:number;lead?:number;
+ /** extra radius (flying: 0.5 x height) added to the fill / release radii */extraR?:number;
+ /** other places that must be resident: extra viewers (big screen, easel), a travel hold; r = their own radius */points?:readonly {x:number;z:number;r:number}[];
+ /** packs the view needs now (missing chunks in the frustum) */urgent?:ReadonlySet<string>;
+ /** false = fill only (desktop: everything ends resident, nothing released) */release:boolean;fillR?:number;releaseR?:number;keepR?:number;budget?:number};
+/**
+ * One residency step: which packs to request (in order) and which to release. Fill: every pack within fillR (+extraR) of the player,
+ * of the player `lead` s ahead, or within r of a point; with release off every pack is wanted (nearest first). Release (low-memory
+ * only): resident tile packs beyond releaseR (+extraR) of all of those (hysteresis: 220 in / 260 out); then, while the resident
+ * decoded bytes (`arr`) pass `budget`, the furthest resident packs beyond keepR. Global packs are never released.
+ */
+export function planResidency(i:ResidencyInput):{fetch:string[];release:string[]}{
+ const lead=i.lead??LEAD_S,ex=i.extraR??0,fillR=(i.fillR??FILL_R)+ex,relR=(i.releaseR??RELEASE_R)+ex,keepR=i.keepR??KEEP_R,fx=i.px+(i.vx??0)*lead,fz=i.pz+(i.vz??0)*lead,pts=i.points??[];
+ const dist=(p:AreaPack)=>{let d=Math.min(packDistance(p,i.px,i.pz),packDistance(p,fx,fz));for(const q of pts)d=Math.min(d,Math.max(0,packDistance(p,q.x,q.z)-q.r));return d;};
+ const order=phase2Order(i.packs.filter(p=>!i.pending.has(p.id)),i.resident,i.px,i.pz,i.vx??0,i.vz??0,{lead,urgent:i.urgent});
+ const byId=new Map(i.packs.map(p=>[p.id,p]));
+ const fetch=i.release?order.filter(id=>{const p=byId.get(id)!;return !p.tile||i.urgent?.has(id)||dist(p)<=fillR;}):order;
+ // points first (a travel hold waits on them), then the rest in phase-2 order
+ if(pts.length){const near=fetch.filter(id=>{const p=byId.get(id)!;return pts.some(q=>packDistance(p,q.x,q.z)<=q.r);});const s=new Set(near);fetch.splice(0,fetch.length,...near,...fetch.filter(id=>!s.has(id)));}
+ const release:string[]=[];
+ if(i.release){const res=i.packs.filter(p=>p.tile&&i.resident.has(p.id)).map(p=>({p,d:dist(p)}));
+  for(const r of res)if(r.d>relR)release.push(r.p.id);
+  const budget=i.budget??NEAR_BUDGET;let used=i.packs.reduce((s,p)=>s+(i.resident.has(p.id)&&!release.includes(p.id)?(p.arr??0):0),0);
+  if(used>budget)for(const r of res.filter(r=>!release.includes(r.p.id)&&r.d>keepR).sort((a,b)=>b.d-a.d)){if(used<=budget)break;release.push(r.p.id);used-=r.p.arr??0;}}
+ // never fetch what this step releases (a budget squeeze would thrash): drop fetches further than the nearest release
+ if(release.length){const rel=new Set(release),minRel=Math.min(...release.map(id=>dist(byId.get(id)!)));return {fetch:fetch.filter(id=>!rel.has(id)&&(!byId.get(id)!.tile||dist(byId.get(id)!)<minRel)),release};}
+ return {fetch,release};
+}

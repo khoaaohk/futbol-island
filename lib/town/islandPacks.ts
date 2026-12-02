@@ -10,6 +10,8 @@
  * Every failure the game should fall back on (build on the device) is ONE error type: `PrebuiltUnavailable` with a `reason`.
  */
 
+/** area-load: manifest v3 arrival set (areaPacks.ts ArrivalSet; this file stays import-free: tests load it alone). */
+type ArrivalSet={x:number;z:number;packs:string[];bytes:number;raw:number;arr?:number};
 export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=2;
 /** Pack versions this loader decodes: 1 = plain attributes, 2 = filter 'q1' quantised attributes (pb-size, Nov 30 2026). Any other
  *  version is 'version-mismatch' -> the device builds the island as before. */
@@ -24,11 +26,14 @@ export class PrebuiltUnavailable extends Error{
  constructor(reason:UnavailableReason,detail=''){super(`prebuilt island unavailable: ${reason}${detail?' ('+detail+')':''}`);this.name='PrebuiltUnavailable';this.reason=reason;this.detail=detail;}
 }
 
-export type PackEntry={id:string;file:string;bytes:number;raw:number;hash:string;chunks:string[];bounds:[number,number,number,number];dist:number};
+export type PackEntry={id:string;file:string;bytes:number;raw:number;hash:string;chunks:string[];bounds:[number,number,number,number];dist:number;
+ /** area-packs (v3 'areas' layout): 'global' | 't<tx>_<tz>', the tile / cell box, decoded bytes, in the spawn's arrival set */area?:string;tb?:[number,number,number,number]|null;arr?:number;arrival?:boolean};
 export type IslandManifest={format:string;v:number;bakeId:string;look:string;spawn:{x:number;z:number};filter:string;encoding:'gzip';raw:number;bytes:number;packs:PackEntry[];
  /** set by loadManifest: the folder the manifest came from (ends with '/'). */ base:string;
  /** packs-stable (v3): 'rings' | 'areas'; 'sha256-raw' = pack files named by content under /island/p/ (absolute `file`), shared by
-  *  every bake; `ch` = each chunk's content hash (stable key -> hash). */ layout?:string;content?:string;ch?:Record<string,string>};
+  *  every bake; `ch` = each chunk's content hash (stable key -> hash). */ layout?:string;content?:string;ch?:Record<string,string>;
+ /** area-packs: baked arrival sets by point name */arrival?:Record<string,ArrivalSet>;
+ /** area-load (`&pb_area=1`): this object is the PHASE-1 view (arrival packs only); `full` = the whole manifest, `areaPoint` = the baked point used (null = by rule) */full?:IslandManifest;areaPoint?:string|null};
 export type ElemType='f32'|'f16'|'u16'|'u32'|'i16'|'u8'|'i8'|'i32';
 export type ViewArray=Float32Array|Uint16Array|Uint32Array|Int16Array|Uint8Array|Int8Array|Int32Array;
 export type ChunkAttribute={array:ViewArray;type:ElemType;itemSize:number;normalized:boolean};
@@ -173,11 +178,14 @@ export async function gunzipExact(gz:Uint8Array,raw:number,id='?'):Promise<Array
 /** packs-stable: content-addressed packs share ONE cache across bakes ('fi-island-p'); older layouts one cache per bake id. */
 export const SHARED_CACHE='fi-island-p';
 const cacheKey=(m:IslandManifest)=>m.content?'p':m.bakeId;
+/** area-load: the whole manifest behind a phase-1 view (the clean-up must keep every pack, not just the arrival set). */
+export const wholeManifest=(m:IslandManifest):IslandManifest=>m.full??m;
 async function openCache(bakeId:string,cs?:CachesLike|null):Promise<CacheLike|null>{
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return null;return await c.open('fi-island-'+bakeId);}catch{return null;}
 }
 /** Drops every `fi-island-*` cache except the current bake's. Never throws. */
 export async function pruneIslandCaches(which:string|IslandManifest,cs?:CachesLike|null):Promise<void>{
+ if(typeof which!=='string')which=wholeManifest(which);// area-load: never prune by a phase-1 view
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return;
   const keep='fi-island-'+(typeof which==='string'?which:cacheKey(which));
   for(const k of await c.keys())if(k.startsWith('fi-island-')&&k!==keep)await c.delete(k);
@@ -246,7 +254,40 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
  try{m=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(baseUrl,'manifest.json'),o)));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest',String((e as Error)?.message??e));}
  if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
- m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return m;
+ m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return areaManifestView(m);
+}
+// ---- area-load (P5b, Dec 1 2026): `&pb_area=1` = island by area, near first (AREA-LOAD-HANDOFF.md). DEFAULT OFF: the manifest is
+// returned whole, exactly as before (all packs before frame 0). On: loadManifest returns the PHASE-1 view (arrival packs + global),
+// so the title prefetch, choosePackPath, the water fill and the stream all price / fetch only the arrival set; `full` keeps the rest.
+const areaQ=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
+export const areaOn=()=>areaQ('pb_area')==='1';
+let areaStartAt:{x:number;z:number}|null=null;
+/** Where the player will appear (tests / a caller that knows better); null = the default rule (areaStartPoint). */
+export function setAreaStart(p:{x:number;z:number}|null){areaStartAt=p;}
+/** The default spawn, or the island-return position (/play?from=arcade|konbini|museum|shop|resume renders the island at the position
+ *  saved in sessionStorage 'fi2-arcade-departure-v1', lib/arcade/islandReturnPosition.ts). */
+const SPAWN_POINT={x:103,z:-20};
+export function areaStartPoint():{x:number;z:number}{
+ if(areaStartAt)return areaStartAt;
+ try{if(/^(arcade|konbini|museum|shop|resume)$/.test(areaQ('from')??'')){const v=JSON.parse(sessionStorage.getItem('fi2-arcade-departure-v1')??'null') as {x?:unknown;z?:unknown}|null;
+  if(v&&typeof v.x==='number'&&typeof v.z==='number'&&Number.isFinite(v.x)&&Number.isFinite(v.z))return {x:v.x,z:v.z};}}catch{/* no storage */}
+ return SPAWN_POINT;
+}
+/** The view maker (areaResidency.ts registers it at load: pickArrival + arrivalView from areaPacks.ts). */
+let areaViewFn:((m:IslandManifest,at:{x:number;z:number})=>IslandManifest)|null=null;
+export function setAreaView(f:typeof areaViewFn){areaViewFn=f;}
+/** The phase-1 view of an areas manifest when `pb_area=1` (else `m` itself, also when the view maker is not loaded). */
+export function areaManifestView(m:IslandManifest):IslandManifest{
+ if(!areaOn()||m.layout!=='areas'||!m.arrival||m.full||!areaViewFn)return m;
+ return areaViewFn(m,areaStartPoint());
+}
+/** area-load phase 2: ONE pack, fetched (Cache Storage first, joins a running request), unzipped and decoded in slices. Throws
+ *  PrebuiltUnavailable like the stream; the caller retries with backoff (never a fallback). */
+export async function fetchAreaPack(m:IslandManifest,id:string,o:LoadOptions&{caches?:CachesLike|null}={}):Promise<Pack>{
+ const w=wholeManifest(m),p=w.packs.find(q=>q.id===id);if(!p)throw new PrebuiltUnavailable('integrity','no pack '+id);
+ const cache=await openCache(cacheKey(w),o.caches);
+ const gz=await packBytes(w,p,cache,{retries:1,timeoutMs:60000,stallMs:15000,backoffMs:500,...o},{priority:'low'} as RequestInit);
+ const buf=await gunzipExact(gz,p.raw,p.id);return {id:p.id,bytes:p.bytes,raw:p.raw,chunks:await decodePackSliced(buf,p.id)};
 }
 
 /** prebuilt-4 (Dec 1 2026): the FNV hash of every compressed pack (~21 MB, ~0.4 s throttled) is skipped by default: the file names are
