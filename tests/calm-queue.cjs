@@ -55,7 +55,7 @@ await ok('mem_links: linkKey (one object per program key) and the Town wiring (a
  const t=fs.readFileSync(path.join(base,'lib/graphics/linkGate.ts'),'utf8').replace(/^import \* as T from 'three';/,'const T=null;');
  const m={exports:{}};new Function('exports','module','require',ts.transpileModule(t,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,req);const K=m.exports.linkKey;
  const a={uuid:'a'},b={uuid:'b'};assert.equal(K({},[a]),'m:a');assert.equal(K({isSkinnedMesh:true},[a]),'s:a');assert.equal(K({isInstancedMesh:true},[a,b]),'i:a,b');assert.equal(K({geometry:{morphAttributes:{position:[1]}}},[a]),'m+m:a');assert.equal(K({isPoints:true},[a]),'p:a');
- const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/memPhoneOn\('links'\)\)\{try\{linkGate=createLinkGate\(/);assert.match(town,/if\(firstFrame&&linkGate\?\.pending\(\)&&!disposed\)/);
+ const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/memPhoneOn\('links'\)\)\{try\{linkGate=createLinkGate\(/);assert.match(town,/if\(firstFrame&&\(flLinks\?linkGate\?\.pendingView\(\):linkGate\?\.pending\(\)\)&&!disposed\)\{frame=requestAnimationFrame\(animate\);if\(!document\.hidden&&!glGone\)linkGate\?\.step\(\);last=now;accumulator=0;return;\}/,'the first frames wait behind the fill while the gate links (fl_links: only the programs in view; the rest link after frame 0)');
  assert.equal(S.memPhoneOn('links','?mem_links=0'),false);assert.equal(S.memPhoneOn('links','?mem_links=1'),true);});
 console.log(`calm-queue: ${n} passed`);
 })().catch(e=>{console.error(e);process.exit(1);});

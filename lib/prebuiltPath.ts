@@ -22,7 +22,7 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
+import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK,writePbLoading,dropPbStash} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
@@ -143,6 +143,8 @@ export function prebuiltDecision():PbDecision{
  return decided;
 }
 export const prebuiltWanted=():boolean=>prebuiltDecision().on;
+/** A pre-built failure (death, wait cap, ...) of THIS build is on record (the title builds nothing extra before Play then). */
+export const prebuiltFailedThisBuild=():boolean=>{prebuiltDecision();return pbDiedBuild;};
 /* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel),
    until the pre-built path has failed in this build (flip-2: an iOS / rescue death stays pre-built; the crash-level settings then give
    the retry more room) */
@@ -161,7 +163,7 @@ export const prebuiltPathPacks=():boolean=>path==='packs';
  *  left (lib/playSession.ts clears it with the load flag); 'device' clears that mark (a death now is a device-build death). */
 export function setPrebuiltPath(p:'packs'|'device'){
  path=p;pathByLoader=true;const l=local();
- try{if(p==='packs'){const t=tabId();l?.setItem(PB_LOADING_KEY,t?`${BUILD}|${t}|${Date.now()}|${pageId()}`:BUILD);watchHidden();}else clearOwnMark(l);}catch{/* private mode: no mark */}
+ try{if(p==='packs'){const t=tabId();writePbLoading(t?`${BUILD}|${t}|${Date.now()}|${pageId()}`:BUILD,l);watchHidden();}else{dropPbStash();clearOwnMark(l);}}catch{/* private mode: no mark */}/* fastload-2 fix: stashed while the title warm is idle (no Play) or the page is hidden (lib/playSession.ts writePbLoading) */
 }
 /** Removes the mark only when this tab wrote it (another tab's load keeps its own). */
 function clearOwnMark(l:Store|null){try{const v=l?.getItem(PB_LOADING_KEY);if(v===null||v===undefined)return;const t=tabId(),mt=v.split('|')[1];if(!t||!mt||mt===t)l?.removeItem(PB_LOADING_KEY);}catch{/* none */}}

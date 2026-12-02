@@ -1,4 +1,4 @@
-// prebuilt-5 play drive (Dec 1 2026, untracked helper). node tests/_drive.cjs <chrome|webkit> <baseUrl> <query> <out.json> [minutes=3]
+// prebuilt-5 play drive (Dec 1 2026, untracked helper). node scripts/dev/_drive.cjs <chrome|webkit> <baseUrl> <query> <out.json> [minutes=3]
 // walk, a wall, an interactable (vending), train board, lamps at night (&time=night), a field with players, fishing start; console errors.
 const fs=require('fs');const pw=require('/Users/khoado/Desktop/Warp Claude Projects/futbol-island/.claude/worktrees/comicrail-wt/node_modules/playwright');
 const [eng,base,query,out,mins='3']=process.argv.slice(2);

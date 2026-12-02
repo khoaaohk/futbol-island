@@ -1,5 +1,5 @@
 // fastload-2 timing harness (untracked-helper style, like _fl.cjs / _fill.cjs; same new-player title flow and robot speed as _fl.cjs).
-// usage: node tests/_fl2.cjs <chrome|webkit> <url> <dwellS> <out.json>
+// usage: node scripts/dev/_fl2.cjs <chrome|webkit> <url> <dwellS> <out.json>
 //   env: FL_PROFILE=iphone|pixel|desk (default iphone; desk = 1440x900, no throttle), FL_CPU=4 (chrome only, default 4 on phones),
 //        FL_WARM=1 (warm cache: a first visit to the title in the same browser profile, until the pack prefetch is done or 25 s, then a fresh page)
 // Prints: Play -> frame 0 / controllable (beacon 'play' -> town:frame0-end / game:interactive), longest main-thread block on the title

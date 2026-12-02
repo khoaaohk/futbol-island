@@ -1,4 +1,4 @@
-// fastload-2 first-seconds drive (untracked helper). node tests/_drive0.cjs <chrome|webkit> <url> <shotDir> [dwellS=6]
+// fastload-2 first-seconds drive (untracked helper). node scripts/dev/_drive0.cjs <chrome|webkit> <url> <shotDir> [dwellS=6]
 // New-player title flow, Play; the moment frame 0 is drawn: walk at once (ArrowUp 2.5 s), Enter / E near whoever is closest (talk),
 // turn 360 (ArrowLeft, 4 shots), open the map (M). Console / page errors listed; screenshots (JPEG) for the pop-in check.
 const pw=require('/Users/khoado/Desktop/Warp Claude Projects/futbol-island/.claude/worktrees/comicrail-wt/node_modules/playwright');const fs=require('fs');
