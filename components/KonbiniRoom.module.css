@@ -8,6 +8,8 @@
 .root[data-shop=cay]{--k-coast:url('/stories/paths/playbook-coast.svg');--k-coast-base:#70ceb0;--k-paper:#fff6e6;--k-accent:#a4551f;--k-teal:#18798a}
 .root{--control-bottom:calc(28px + env(safe-area-inset-bottom,0px));position:fixed;inset:0;background:#e8f3f0;color:#1f3d3a;font-family:var(--font-body,Arial,sans-serif);overflow:hidden}
 .root[data-shop=cay]{background:#fbefd9}
+/* Rooms R2: in the island page the room is drawn into the island canvas under this layer */
+.root[data-hosted]{background:transparent}
 .canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .header{position:absolute;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(20px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-right,0px)) 12px calc(24px + env(safe-area-inset-left,0px));pointer-events:none}
 .header>*{pointer-events:auto}

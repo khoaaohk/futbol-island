@@ -24,7 +24,7 @@ import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
 import {roomArrivalSpread} from '../town/roomArrival';
-import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias} from '../graphics/comicRoomLook';
+import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias,markRoomHostRenderer} from '../graphics/comicRoomLook';
 import {dressKonbini,konbiniPrintSpec,KONBINI_COMIC_PAINT,KONBINI_AISLE_PAINT} from './konbiniComicDress';
 import {kitGeometry,printGeometry,paintShopPrint,SHOP_PRINT_W,SHOP_PRINT_H} from '../town/comicShopInterior';
 
@@ -60,19 +60,34 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  onNear?:(poi:KonbiniPoi|null)=>void;/** ~4 Hz, on change only: something to emote at is near (a party friend within 8 m, not busy; never the cashier). */onEmoteNear?:(near:boolean)=>void;onPrompt?:(x:number,y:number,visible:boolean)=>void;onArrive?:(poi:KonbiniPoi)=>void;onExit?:()=>void;
  onZoom?:(view:KonbiniZoomView|null)=>void;onSlots?:(slots:KonbiniSlotView[])=>void;onFirstFrame?:()=>void;onZoomArrive?:(poi:ShelfId)=>void;onZoomStep?:()=>void;
  /** The ball actions (lib/konbini/konbiniBall.ts): strikes, shelf hits, keep-up touches, drops, the ball back at the feet. */
- onBall?:(e:BallEvent)=>void;}={}){
+ onBall?:(e:BallEvent)=>void;}={},
+/** Rooms R2 (lib/rooms/konbiniRoomModule.ts): `renderer` = the ISLAND's renderer: the room draws into the island canvas (one WebGL
+ *  context per page), takes the island's pixel ratio and size, sets its own tone mapping / exposure / shadow switch only while it is
+ *  active, attaches its window listeners only while active (activate / deactivate) and never disposes the renderer. Omitted = the
+ *  standalone /konbini page, exactly as before. */
+opts:{renderer?:T.WebGLRenderer}={}){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const V:KonbiniVariant=KONBINI_VARIANTS[shop];
- const renderer=new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
+ const hosted=!!opts.renderer;
+ const renderer=opts.renderer??new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
  const tier=tierSettings(),pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
- renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
+ if(!hosted){renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;}
  // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.
+ if(hosted)markRoomHostRenderer(renderer);// rooms R2: the look must not wrap the island renderer's render()
  const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicTime=comic?comicRoomTime():'day';
  // Comic look: warmer fitting paints (the shipped greys go flat under the look's lavender shade); the shipped palette is untouched.
  const P=comic?{...V.palette,...KONBINI_COMIC_PAINT[shop]}:V.palette;
  // The comic dressing (lib/konbini/konbiniComicDress.ts): props, print, light by time of day. Null without the switch.
  const comicDress=comic?dressKonbini(V,comicTime):null,CL=comicDress?.light;
- const scene=new T.Scene();scene.background=new T.Color(CL?.sky??P.sky);if(CL)renderer.toneMappingExposure=CL.exposure;
+ const scene=new T.Scene();scene.background=new T.Color(CL?.sky??P.sky);if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
+ // Hosted: the render state a standalone room page has (its own renderer: no shadow map, exposure 1 / the comic light's, tone mapping
+ // none / the comic curve that installComicLook just set) is applied while the room is active and the island's is put back after.
+ const roomState={tone:comic?renderer.toneMapping:T.NoToneMapping,exposure:CL?.exposure??1,shadows:false};
+ let islandState:{tone:T.ToneMapping;exposure:number;shadows:boolean}|null=null;
+ const sizeTmp=new T.Vector2();
+ function applyRoomState(){if(!hosted||islandState)return;islandState={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled};renderer.toneMapping=roomState.tone;renderer.toneMappingExposure=roomState.exposure;renderer.shadowMap.enabled=roomState.shadows;}
+ function restoreIslandState(){if(!hosted||!islandState)return;renderer.toneMapping=islandState.tone;renderer.toneMappingExposure=islandState.exposure;renderer.shadowMap.enabled=islandState.shadows;if(islandState.shadows)renderer.shadowMap.needsUpdate=true;islandState=null;}
+ function draw(){if(!hosted){renderer.render(scene,camera);return;}renderer.setRenderTarget(null);renderer.getSize(sizeTmp);renderer.setViewport(0,0,sizeTmp.x,sizeTmp.y);if(roomLook)roomLook.render(scene,camera);else renderer.render(scene,camera);}
  const camera=new T.OrthographicCamera(-8,8,6,-6,.1,80);
  scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight(P.hemiSky,P.hemiGround,2.1));const sun=new T.DirectionalLight(CL?.sun??P.sun,CL?.direct??1.05);sun.position.set(-3,10,6);scene.add(sun);
 
@@ -331,7 +346,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  // Live QA round 4 (Nov 12 2026): the walk-in (z 4.9 -> 3.55) ends before the party / world layer attaches, so the old on-the-entry-spot
  // spread never ran. Now a NEWCOMER (layer attached within ARRIVE_WINDOW_MS of entering, no steering yet) steps away once the remote
  // players' real spots are known: to floor at least ARRIVE_GAP_M from every one of them. A player already inside never moves.
- const ARRIVE_WINDOW_MS=8000,ARRIVE_GAP_M=.9,enteredAt=performance.now();let arriveUntil=0,arriveClock=0,steered=false;
+ const ARRIVE_WINDOW_MS=8000,ARRIVE_GAP_M=.9;let enteredAt=performance.now();let arriveUntil=0,arriveClock=0,steered=false;
  let x=V.doorX,z=START_Z,vx=0,vz=0,yaw=Math.PI,time=0,frame=0,last=0,slot=0,disposed=false,covered=false,leaving=false,settle=1,draws=0,frames=0,greet=reduced?0:1.6;
  let leaveStarted=0,firstFrameSent=false;
  // Party (rooms Phase 1): the friend layer, remote-only frames, the local emote (lazy bubble), friend frames counted for the heat checks.
@@ -460,7 +475,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
    else if(h.slot.cell>=0){foodSprite.visible=true;foodSprite.position.copy(h.slot.pos).addScaledVector(toCam,(h.lift?1.6:.03)*easeZoom(k));foodSprite.position.y+=hop;foodSprite.scale.setScalar((h.slot.size/.62)*(1+(h.lift?1.2:0)*easeZoom(k)));foodSprite.quaternion.copy(camera.quaternion);}
    if(k>=1&&h.done){const d=h.done;h.done=undefined;d();}}
   if(near&&!zoomed){const c=segPoint(near,x,z);projected.set((c.x+near.face.x)/2,2.3,(c.z+near.face.z)/2).project(camera);const vis=Math.abs(projected.x)<.92&&projected.y<.85&&projected.y>-.8;callbacks.onPrompt?.((projected.x*.5+.5)*viewportW,(-projected.y*.5+.5)*viewportH,vis);promptVisible=vis;}else if(promptVisible){promptVisible=false;callbacks.onPrompt?.(0,0,false);}
-  renderer.render(scene,camera);draws++;if(!firstFrameSent){firstFrameSent=true;callbacks.onFirstFrame?.();}
+  if(hosted)draw();else renderer.render(scene,camera);draws++;if(!firstFrameSent){firstFrameSent=true;callbacks.onFirstFrame?.();}
   const busy=ballMoving||kb.moving||!!wobble||!!zoom||!!highlight&&highlight.age<.5||speed>.03||!!target||keys.size>0||Math.hypot(stick.x,stick.z)>.02||!!eat||!!emote||greet>0||doorOpen!==doorTarget||Math.abs(cameraX-dxCam)>.005||Math.abs(cameraZ-dzCam)>.005||Math.abs(turn)>.01;
   if(busy)settle=.5;else settle-=dt;
   // Friends moving here keep frames too, but only at the remote rate on phones when nothing of yours moves.
@@ -474,7 +489,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
  function wakeRemote(){if(!frame&&!covered&&!disposed&&!document.hidden){remoteOnly=true;last=0;slot=0;frame=requestAnimationFrame(tick);}}
  /** The busy kind at a room-local spot (a busy friend's station): the counter / hot counter, a shelf, or none. */
  function stationAt(px:number,pz:number):'counter'|'shelves'|null{let best:KonbiniPoi|null=null,bd=2.5;for(const p of pois){const sp=segPoint(p,px,pz),d=Math.hypot(sp.x-px,sp.z-pz);if(d<bd){bd=d;best=p;}}return best?(best.id==='counter'||best.id==='hot'?'counter':'shelves'):null;}
- function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;renderer.setPixelRatio(pixelRatio());renderer.setSize(w,h,false);viewportW=w;viewportH=h;const r=canvas.getBoundingClientRect();viewportLeft=r.left;viewportTop=r.top;
+ function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;if(!hosted){renderer.setPixelRatio(pixelRatio());renderer.setSize(w,h,false);}viewportW=w;viewportH=h;const r=canvas.getBoundingClientRect();viewportLeft=r.left;viewportTop=r.top;
   const a=w/h;halfH=a<1?7.2:a<1.25?6.4:6;halfW=halfH*a;if(halfW>9.2){halfW=9.2;halfH=halfW/a;}
   camera.left=-halfW;camera.right=halfW;camera.top=halfH;camera.bottom=-halfH;camera.updateProjectionMatrix();
   targets=zoomTargets(sections,a);if(zoomIndex!==null){zoomIndex=Math.min(zoomIndex,targets.length-1);if(arrived){const c=zoomCam(targets[zoomIndex]);applyCam(c.pos,c.look,c.hw,c.hh);emitSlots();callbacks.onZoom?.(zoomView());}}
@@ -493,10 +508,21 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
   if((e.code==='Space'||e.code==='KeyJ')&&!(e.target instanceof HTMLElement&&e.target.closest('button,a,input,textarea'))){e.preventDefault();
    if(e.code==='Space'){if(e.type==='keydown'&&!e.repeat)beginShot();else if(e.type==='keyup')endShot();}else if(e.type==='keydown'&&!e.repeat)keepUp();else if(e.type==='keyup')keepUpEnd();return;}if(!/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)||e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)return;e.preventDefault();if(e.type==='keydown'){sound.unlock();keys.add(e.code);}else keys.delete(e.code);wake();}
  function visibility(){if(document.hidden){settleBall();keys.clear();stick.x=stick.z=0;cancelAnimationFrame(frame);frame=0;}else wake();}
- const observer=new ResizeObserver(resize);observer.observe(canvas);window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);
- player.update(x,z,0,0,reduced,{facing:yaw,resumePose:true,travelMode:'walk'});cashier.update(V.cashier.x,V.cashier.z,0,0,reduced,cashierMotion);resize();
- // Arrival: walk in a couple of steps from the door (the doors are already open from the transition).
- doorOpen=1;placeDoors();target={x:V.doorX,z:3.6};
+ const observer=new ResizeObserver(resize);let listening=false;
+ function listen(on:boolean){if(on===listening)return;listening=on;
+  if(on){observer.observe(canvas);window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);}
+  else{observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);}}
+ /** Arrival: walk in a couple of steps from the door (the doors are already open from the transition). Hosted rooms run it again on
+  *  every entry (the scene is kept between visits): the visit's own state goes back to a fresh arrival. */
+ function arrive(){
+  x=V.doorX;z=START_Z;vx=vz=0;yaw=Math.PI;leaving=false;leaveStarted=0;firstFrameSent=false;settle=1;draws=0;greet=reduced?0:1.6;steered=false;spread=false;enteredAt=performance.now();arriveUntil=0;
+  route=[];arrivePoi=null;near=null;promptVisible=false;eat=null;emote=null;highlight=null;foodSprite.visible=false;liftMesh.visible=false;hideProduct(null);
+  if(zoomIndex!==null||zoom){zoom=null;zoomIndex=null;arrived=false;setClip(false);}
+  settleBall();keys.clear();stick.x=stick.z=0;
+  player.update(x,z,0,0,reduced,{facing:yaw,resumePose:true,travelMode:'walk'});cashier.update(V.cashier.x,V.cashier.z,0,0,reduced,cashierMotion);resize();
+  doorOpen=1;placeDoors();target={x:V.doorX,z:3.6};}
+ if(hosted)covered=true;// a prepared room sleeps (no loop, no listeners) until activate()
+ else{listen(true);arrive();}
 
  return {
   pois,shop,
@@ -553,7 +579,7 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
   debugSelection(){const pr=highlight?.slot.product;if(!pr)return null;let collapsed=false;if(hidden){const a=staticPos.array as Float32Array,f=hidden.from*3;collapsed=a[f]===a[f+3]&&a[f+1]===a[f+4]&&a[f+2]===a[f+5];}
    return {hidden:!!hidden&&hidden.from===vStart[pr.bi]&&collapsed,lift:liftMesh.visible,offset:liftMesh.position.distanceTo(pr.base),scale:liftMesh.scale.x/pr.scale};},
   /** Test/measurement hook (scripts/check-konbini-browser.cjs): time N renders of the current view. */
-  measureRender(n=60){const t=performance.now();for(let i=0;i<n;i++)renderer.render(scene,camera);return (performance.now()-t)/n;},
+  measureRender(n=60){const t=performance.now();for(let i=0;i<n;i++)draw();return (performance.now()-t)/n;},
   /** Heat check hook (scripts/check-mp-rooms.cjs): ms per friend-layer update and per render, with the friends drawn vs not. */
   measureParty(n=60){if(!friends)return null;let t=performance.now();for(let i=0;i<n;i++)friends.update(1/60,performance.now(),camera,false);const update=(performance.now()-t)/n;
    t=performance.now();for(let i=0;i<n;i++)renderer.render(scene,camera);const withF=(performance.now()-t)/n,calls=renderer.info.render.calls;friends.update(0,performance.now(),camera,true);
@@ -570,8 +596,33 @@ export function createKonbiniScene(canvas:HTMLCanvasElement,shop:KonbiniShop,cal
    for(const [px,pz] of [[cx,o.maxZ+.9],[cx,o.minZ-.9],[o.maxX+.9,cz],[o.minX-.9,cz]] as const)if(!blocked(px,pz,.35)){out.push({fi:o.fi,x:px,z:pz,yaw:Math.atan2(cx-px,cz-pz)});break;}}return out;},
   debugPlace(px:number,pz:number,a:number){if(leaving)return;x=px;z=pz;yaw=a;vx=vz=0;target=null;route=[];arrivePoi=null;wake();},
   get state(){return {shop,x,z,yaw,ball:{x:ball.position.x,y:ball.position.y,z:ball.position.z,visible:ball.visible,moving:ballMoving||kb.moving,style:custom.ball},action:{mode:kb.state.mode,charge:kb.state.charge,streak:kb.state.streak,shots:kb.state.shots,hits:kb.state.hits,vx:kb.state.vx,vz:kb.state.vz,vy:kb.state.vy,held:shotHeldAt!==null,free:ballFree()},wobble:wobble?.fi??null,wobbles,zoom:zoomView(),zooming:!!zoom,slots:slots.length,highlight:highlight?.slot.key??null,near:near?.id??null,leaving,doorOpen,eating:!!eat,sleeping:frame===0,draws,frames,comic:comic?{pass:roomLook!.pass,time:comicTime,dress:dressStats}:null,render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},pixelRatio:renderer.getPixelRatio(),frameMs:frameMs(),pois:pois.map(p=>p.id),remoteOnly,remoteFrames,emoteNear,party:friends?{shown:friends.shown??0,rigs:friends.rigs??null,meRing:friends.meRing,friends:friends.debugFriends?.()??[]}:null,emote:emote?.kind??-1};},
-  dispose(){disposed=true;cancelAnimationFrame(frame);frame=0;friends=null;bubbles?.dispose();bubbles=null;observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);
-   roomLook?.dispose();shopPrint?.dispose();sound.dispose();pack?.dispose();player.dispose();cashier.dispose();ballLook.dispose();ballPatches.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());products.dispose();atlas.dispose();renderer.dispose();renderer.forceContextLoss();},
+  // ---- Rooms R2 hosted lifecycle (lib/rooms/konbiniRoomModule.ts); not used by the standalone page ----
+  hosted,
+  /** New callbacks for this visit (the hosted scene is built before the room UI mounts). */
+  setCallbacks(next:typeof callbacks){callbacks=next;if(firstFrameSent&&!covered&&!disposed)next.onFirstFrame?.();/* the UI mounted after the swap's first frame */},
+  /** Compile every program and upload every texture / buffer on the island renderer without touching the canvas: compileAsync with
+   *  the room's render state (parallel link where the GPU has it), then one draw into an offscreen target flagged like the look's. */
+  async prepareGpu(){if(!hosted||disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
+   resize();placeCamera();applyRoomState();let warm:T.WebGLRenderTarget|null=null,pending:Promise<unknown>|null=null;
+   try{if(!roomLook){warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;}
+    const prev=renderer.getRenderTarget();if(warm)renderer.setRenderTarget(warm);
+    try{pending=typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}finally{renderer.setRenderTarget(prev);}}
+   finally{restoreIslandState();}
+   if(pending)await pending.catch(()=>{});if(disposed){warm?.dispose();return;}
+   applyRoomState();try{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev);}}}finally{restoreIslandState();warm?.dispose();}},
+  /** The room becomes the page's view: its render state, listeners and loop; a fresh arrival at the door. */
+  activate(){if(!hosted||disposed)return;applyRoomState();listen(true);arrive();covered=false;wake();},
+  /** Back to the island: loop and listeners stop, the island's render state comes back; the scene stays built for the next visit. */
+  deactivate(){if(!hosted)return;covered=true;cancelAnimationFrame(frame);frame=0;keys.clear();stick.x=stick.z=0;listen(false);friends=null;restoreIslandState();},
+  /** Draw one frame now (the host's first frame at the door swap). */
+  renderNow(){if(!disposed){draw();draws++;}},
+  /** Approximate GPU bytes this scene holds (geometry attributes + textures with mips); a readout, not a measurement. */
+  gpuBytes(){let b=0;const seenG=new Set<T.BufferGeometry>(),seenT=new Set<T.Texture>();scene.traverse(o=>{const m=o as T.Mesh;if(m.geometry&&!seenG.has(m.geometry)){seenG.add(m.geometry);for(const a of Object.values(m.geometry.attributes))b+=(a as T.BufferAttribute).array?.byteLength??0;b+=m.geometry.index?.array.byteLength??0;}
+   const mats=m.material?(Array.isArray(m.material)?m.material:[m.material]):[];for(const mm of mats)for(const v of Object.values(mm))if(v&&(v as T.Texture).isTexture&&!seenT.has(v as T.Texture)){seenT.add(v as T.Texture);const img=(v as T.Texture).image as {width?:number;height?:number}|undefined;b+=(img?.width??0)*(img?.height??0)*4*1.34;}});return b;},
+  /** Object counts (tests: the same scene in both modes). */
+  counts(){let meshes=0;const materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){meshes++;geometries.add(m.geometry);(Array.isArray(m.material)?m.material:[m.material]).forEach(mm=>materials.add(mm));}});return {meshes,materials:materials.size,geometries:geometries.size};},
+ dispose(){disposed=true;cancelAnimationFrame(frame);frame=0;friends=null;bubbles?.dispose();bubbles=null;listen(false);restoreIslandState();
+   roomLook?.dispose();shopPrint?.dispose();sound.dispose();pack?.dispose();player.dispose();cashier.dispose();ballLook.dispose();ballPatches.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());products.dispose();atlas.dispose();if(!hosted){renderer.dispose();renderer.forceContextLoss();}},
  };
 }
 export type KonbiniScene=ReturnType<typeof createKonbiniScene>;

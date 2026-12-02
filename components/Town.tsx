@@ -98,6 +98,7 @@ import {enforceVendingOwnership} from '@/lib/town/vendingWallet';
 import {positionInfo,type PositionSelection} from '@/lib/town/playerPositions';
 import dynamic from 'next/dynamic';
 import {retryImport} from '@/lib/retryImport';
+import RoomLayer,{type RoomBridge} from './rooms/RoomLayer';import {roomInpageOn} from '@/lib/rooms/roomSwitch';// rooms R2: in-page rooms (room_inpage, default off)
 import {stableMemo} from '@/lib/ui/stableMemo';
 import {prefetchOnIdle,prefetchPart,prefetchWhenIdle} from '@/lib/ui/idlePrefetch';
 import {loadBottleLogo,loadCoaches,loadCoachLesson,loadConversation,loadCustomizer,loadFieldLearning,loadOnboarding,loadPathsPanel,loadVending} from './islandParts';
@@ -361,10 +362,11 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
    window.addEventListener(WELCOME_GO,go);return()=>window.removeEventListener(WELCOME_GO,go);},[]);
   // Konbini (Sep 29 2026): like the Arcade, a document boundary that unloads the island; the departure is that store's door.
   const [konbiniDoor,setKonbiniDoor]=useState<KonbiniDoor|null>(null);
+  const konbiniInpage=useRef(roomInpageOn('konbini')).current,roomBridge=useRef<RoomBridge|null>(null),roomNear=useRef<((x:number,z:number)=>void)|null>(null);// rooms R2 (lib/rooms): switch on = the RoomLayer swaps the Konbini in-page
   // The Enter tap's click (onClickCapture → ui('click')) is still sounding when this runs: disposing the island sound here closed
   // its context mid-click, so the Konbini/Arcade Enter was silent (user, Oct 1 2026). Stop the loops now; dispose as the page changes.
   const leaveIslandSound=()=>{const s=soundRef.current;s?.truck(0,false);s?.move('walk',0,false);return ()=>s?.dispose();};
-  useEffect(()=>{if(!konbiniDoor)return;saveKonbiniDeparture(konbiniDoor,rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(konbiniUrl(konbiniDoor)));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[konbiniDoor]);
+  useEffect(()=>{if(!konbiniDoor)return;if(konbiniInpage)return;/* rooms R2: the RoomLayer swaps in-page (fallback = this navigation) */saveKonbiniDeparture(konbiniDoor,rideRef.current);musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery(konbiniUrl(konbiniDoor)));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[konbiniDoor]);
   const saveArcadeDeparture=useRef<()=>void>(()=>{});
   const backToIslandRef=useRef<()=>void>(()=>{window.location.replace(resumeUrl());});
   // A document boundary aborts island loading and releases its complete runtime.
@@ -1533,6 +1535,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const lagGc=lagOn('gc'),ballTargetList=createBallTargetList(),ballTargetSources={npcs:islandNpcs.entries,volley:volleyballGame.entries,volleyVisible:false,coach:coachPractice.entries,fields:games.entries};// lag_gc
     let playCompile:PlayCompile|null=null,compileHold=false;// lag_compile: Town's real scene compiled behind the loading card (lib/graphics/playCompile.ts)
     let firstFrame=true,lastRendered=0,shadowElevation=0,boostLean=0,flightHeading=player.root.rotation.y;
+    if(konbiniInpage){roomBridge.current={renderer,camera,party:party??null,blocked:()=>firstFrame||!!lessonRef.current||!!learningFormat.current||!!fieldSession.current||liveJoin.joined||trainRideStore.get().riding};disposers.add(()=>{roomBridge.current=null;});}// rooms R2: what the in-page room host needs (one renderer per page)
     // Summit Isle hops (lib/town/slopeHop.ts): the landing squash (strength 0…1, age s), the in-air pitch, and the camera's eased height.
     let hopSquash=0,hopAge=9,hopPitch=0,camGroundY=NaN;
     const coarse=window.matchMedia("(pointer: coarse)").matches;
@@ -2447,7 +2450,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       nearMuseum=nearEntrance(168,188,16);
       nearShop=canEnter&&rideRef.current!=='jetpack'&&!rooftop.state.falling&&Math.abs(groundY)<1&&shopDoorNear(location.x,location.z);
       nearStore=false;nearArcade=nearEntrance(103,-50,8);nearCoaches=nearEntrance(161,-34,11);
-      const konbiniNear=(door:KonbiniDoor)=>canEnter&&rideRef.current!=='jetpack'&&!rooftop.state.falling&&Math.abs(groundY)<1&&konbiniDoorNear(door,location.x,location.z),nearKonbiniMain=konbiniNear('main'),nearKonbiniCay=konbiniNear('cay');
+      const konbiniNear=(door:KonbiniDoor)=>canEnter&&rideRef.current!=='jetpack'&&!rooftop.state.falling&&Math.abs(groundY)<1&&konbiniDoorNear(door,location.x,location.z),nearKonbiniMain=konbiniNear('main'),nearKonbiniCay=konbiniNear('cay');roomNear.current?.(location.x,location.z);/* rooms R3 groundwork: prepare the Konbini near its door (throttled in RoomLayer) */
       const flightNear=(bounds:T.Box3)=>canEnter&&rideRef.current==='jetpack'&&flight.height<bounds.max.y+40&&Math.hypot(Math.max(bounds.min.x-location.x,0,location.x-bounds.max.x),Math.max(bounds.min.z-location.z,0,location.z-bounds.max.z))<12;
       // Gashapon machines (Nov 9 2026, owner): hovering one glows it and offers its button; it wins over the building behind it (the
       // Konbini pairs stand against the shopfront), also while the pointer sits on its button (hoverPoint stays latched there).
@@ -3119,7 +3122,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     <button type="button" className="store-enter-prompt" data-konbini-enter aria-label="Enter the Konbini" hidden onClick={()=>setKonbiniDoor('main')}>Enter</button>
     <button type="button" className="store-enter-prompt" data-ride-grab="" aria-label="Hang on" hidden onClick={()=>rideActions.current()}>{RIDE_PROMPT}</button><button type="button" className="store-enter-prompt" data-ladder-go="" aria-label="Climb the ladder" hidden onClick={()=>ladderActions.current()}>Climb</button><button type="button" className="store-enter-prompt" data-pond-net="" aria-label="Net the dragonfly" hidden onClick={()=>pondNetActions.current()}>Net it</button><button type="button" className="store-enter-prompt" data-stadium-sit="" aria-label="Sit down and watch" hidden onClick={()=>stadiumSitActions.current()}>Sit</button><button type="button" className="store-enter-prompt" data-cafe-sit="" aria-label="Sit and enjoy the view of Summit Isle" hidden onClick={()=>cafeSeatActions.current()}>Sit</button><button type="button" className="store-enter-prompt" data-dive-go="" aria-label="Dive" hidden onClick={()=>diveActions.current()}>{DIVE_PROMPT}</button>{/* water P2: Dive over the buoy; underwater, the find in reach */}{/* water P1b: Hang on! over a manta / the whale shark */}
     <button type="button" className="store-enter-prompt" data-caykonbini-enter aria-label="Enter the Coral Cay Konbini" hidden onClick={()=>setKonbiniDoor('cay')}>Enter</button>
-    {konbiniDoor&&<KonbiniDoorSlide mode="enter"/>}
+    {konbiniDoor&&!konbiniInpage&&<KonbiniDoorSlide mode="enter"/>}
     <button type="button" className="store-enter-prompt" data-museum-enter aria-label="Enter History Museum" hidden onClick={()=>setMuseumOpen(true)}>Enter</button>
     <button type="button" className="store-enter-prompt" data-shop-enter aria-label="Enter KIT SHOP" hidden onClick={()=>setShopOpen(true)}>Enter</button>
     <button type="button" className="store-enter-prompt" data-cafe-go="" aria-label="Visit the Café by the Sea: talk to Malia" hidden onClick={()=>openConversation(CAFE_OWNER)}>Visit café</button><button type="button" className="store-enter-prompt" data-cafe-net="" aria-label="Net the monarch butterfly" hidden onClick={()=>cafeNetActions.current()}>Net it</button><button type="button" className="store-enter-prompt" data-stamp-go="" hidden onClick={e=>{const id=e.currentTarget.dataset.stampGo;if(id)window.dispatchEvent(new CustomEvent(OPEN_STAMP_BOOK,{detail:{stamp:id}}));}}>Collect stamp</button>
@@ -3170,6 +3173,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     {/* Inside the provider (QA Oct 22 2026) so the party's notes join the HUD stack under the coins bar like every other toast. */}
     {multiplayerEnabled()&&<PartyHost islandReady={ready&&!failed} introDone={!onboardingOpen} connection={partyConnection()} look={partyLook} onTrack={countParty} onHiddenChange={onHiddenFriends} onMutedChange={onMutedFriends} publicBlocked={toastBlocked} onPublicCard={countPublicHint}/>}
     {publicWorldEnabled()&&<PlayerCard blocked={toastBlocked} onHideFriend={onHiddenFriends}/>}{publicWorldEnabled()&&ready&&!failed&&<IslandLifeToast blocked={toastBlocked}/>}{ready&&!failed&&<SeatBumpToast/>}
+    {konbiniInpage&&ready&&!failed&&<RoomLayer bridge={roomBridge} door={konbiniDoor} nearRef={roomNear} onDone={()=>setKonbiniDoor(null)} onFallback={door=>{saveKonbiniDeparture(door,rideRef.current);const d=leaveIslandSound();window.setTimeout(()=>{d();window.location.assign(withComicQuery(konbiniUrl(door)));},120);}}/>}
     </HudStackContext.Provider>
   </main>;
 }

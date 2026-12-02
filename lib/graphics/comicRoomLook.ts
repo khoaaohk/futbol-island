@@ -41,8 +41,15 @@ export function withComicQuery(url:string):string{if(!comicOn())return url;const
 export function comicRoomCanvasAntialias():boolean{if(!comicOn()||effectiveTier()>=2)return true;try{return new URLSearchParams(window.location.search).get('roomaa')==='canvas';}catch{return false;}}
 /** The look's target MSAA in a room: none with the edge smoother (phones), 4x otherwise (desktop: the island's rule). */
 export function roomTargetSamples(smooth:boolean):number{return smooth?0:4;}
-export type ComicRoomLook={readonly pass:boolean;dispose():void};
-export function installComicRoomLook(renderer:T.WebGLRenderer):ComicRoomLook|null{
+/** `render` draws a scene through the look (what the wrapped renderer.render does); `warm` renders it into the look's target only (no
+ *  canvas write: the in-page room host compiles + uploads a prepared room while the island still owns the canvas). */
+export type ComicRoomLook={readonly pass:boolean;render(scene:T.Object3D,camera:T.Camera):void;warm(scene:T.Object3D,camera:T.Camera,w:number,h:number):void;dispose():void};
+/** `wrap:false` (rooms R2, in-page room on the ISLAND's renderer): renderer.render is left alone (the island keeps its own render
+ *  path); the room calls look.render() itself. Default true = the standalone room page, as before. */
+const hostRenderers=new WeakSet<T.WebGLRenderer>();
+/** Rooms R2: `renderer` is the island's (an in-page room host): installComicRoomLook then never wraps its render(). */
+export function markRoomHostRenderer(renderer:T.WebGLRenderer){hostRenderers.add(renderer);}
+export function installComicRoomLook(renderer:T.WebGLRenderer,opts:{wrap?:boolean}={}):ComicRoomLook|null{
  if(!comicOn()||!installComicLook(renderer))return null;
  const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink',frag=roomCompositeFrag(smooth);if(!frag)return null;
  let passOn=effectiveTier()<2;const unsub=subscribeHeatTier(()=>{passOn=effectiveTier()<2;});
@@ -52,20 +59,25 @@ export function installComicRoomLook(renderer:T.WebGLRenderer):ComicRoomLook|nul
   uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:80},uLin:{value:new T.Vector2(1,79)},uRange:{value:new T.Vector4(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220)},uUw:{value:new T.Vector4(-1e9,0,.75,COMIC_DEPTH.mix)},uW:{value:1},uGrain:{value:COMIC_GRAIN.clean},uOld:{value:1},uInk:{value:new T.Vector3(0x23/255,0x1a/255,0x2e/255)},uSoft:{value:0},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},...(smooth?{uSmooth:{value:1}}:{})}});
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
  const vp=new T.Vector4(),inner=renderer.render.bind(renderer);// the island installer's wrapper: band chunks while it runs
- const look:ComicRoomLook={get pass(){return drew;},dispose(){unsub();target?.depthTexture?.dispose();target?.dispose();target=null;geo.dispose();mat.dispose();}};
- renderer.render=(scene:T.Object3D,camera:T.Camera)=>{
+ const makeTarget=(w:number,h:number)=>{
+   // as the island's target: flagged XR so every program writes the finished picture (tone curve + sRGB) into plain RGBA8
+   const t=new T.WebGLRenderTarget(w,h,{samples:roomTargetSamples(smooth),depthBuffer:true,colorSpace:T.SRGBColorSpace});t.texture.internalFormat='RGBA8';
+   (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);return t;};
+ const draw=(scene:T.Object3D,camera:T.Camera)=>{
   const cam=camera as T.OrthographicCamera;
   if(!passOn||renderer.getRenderTarget()!==null||!cam.isOrthographicCamera||!(scene as T.Scene).isScene){drew=false;return inner(scene,camera);}
   renderer.getCurrentViewport(vp);const w=Math.max(1,vp.z|0),h=Math.max(1,vp.w|0);
-  if(!target){
-   // as the island's target: flagged XR so every program writes the finished picture (tone curve + sRGB) into plain RGBA8
-   target=new T.WebGLRenderTarget(w,h,{samples:roomTargetSamples(smooth),depthBuffer:true,colorSpace:T.SRGBColorSpace});target.texture.internalFormat='RGBA8';
-   (target as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;target.depthTexture=new T.DepthTexture(w,h,T.FloatType);}
+  if(!target)target=makeTarget(w,h);
   else if(target.width!==w||target.height!==h)target.setSize(w,h);
   renderer.setRenderTarget(target);inner(scene,camera);const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;renderer.setRenderTarget(null);
   const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);
   u.uNear.value=cam.near;u.uFar.value=cam.far;u.uLin.value.set(cam.near,cam.far-cam.near);u.uW.value=Math.max(1,renderer.getPixelRatio()*.7);
   inner(quadScene,quadCam);renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;drew=true;
  };
+ const look:ComicRoomLook={get pass(){return drew;},render:draw,
+  warm(sc,cam,w,h){/* prepare-time only, never per frame */const prev=renderer.getRenderTarget();if(!target)target=makeTarget(Math.max(1,w|0),Math.max(1,h|0));renderer.setRenderTarget(target);try{inner(sc,cam);}finally{renderer.setRenderTarget(prev);}
+   try{renderer.compile(quadScene,quadCam);}catch{/* compiled at the first draw */}},
+  dispose(){unsub();target?.depthTexture?.dispose();target?.dispose();target=null;geo.dispose();mat.dispose();}};
+ if(opts.wrap!==false&&!hostRenderers.has(renderer))renderer.render=draw;
  return look;
 }
