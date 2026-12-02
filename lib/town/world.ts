@@ -708,6 +708,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // The static region (end of step cafe-school .. the resume point w:batch-prep) is one nested generator (staticRegion: today's code,
   // byte for byte, run in place); snapshot mode runs snapRegion instead: no static builder, the island from the material table,
   // handles and leftovers, the LIVE parts from their constructors. Both return the names the code after the region reads.
+  /** (also declared in staticRegion: read after the region) */type LampSite={x:number;z:number;ground:number;region?:'pier'|'north-beach'|'market'|'garden'|'coral-cay'|'east-pier';poolDepth?:number;poolWidth?:number;chunk?:string;/** comic look: a floodlit pitch's wash (poolWidth x poolDepth is the whole quad) */flood?:boolean};
   const ferryBlock=function*(){
   const ferry=new T.Group();ferry.name='southeast-ferry';town.add(ferry);if(paceDue())yield;
   // Nov 26 2026 (owner shot 149, `?vehicles=0` = the boxes below): ONE rounded, vertex-coloured body (ferryModel.ts) with a waterline
@@ -2290,7 +2291,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }
   let snapLive:Map<string,T.Object3D>|null=null;
   const snapRegion=function*(S:SnapPrep):Generator<unknown,RegionOut,unknown>{
-    const bail=(why:string):never=>{snapFallback(why);prebuiltFail('snap');throw new PrebuiltFallback('snap');};
+    const bail:(why:string)=>never=why=>{snapFallback(why);prebuiltFail('snap');throw new PrebuiltFallback('snap');};
     const h=S.data.handles,M=S.mats,before=new Set(town.children),signs0=nightSigns.length,t0=performance.now();
     // arcade neon: the flicker's letter ranges from the stroke maths; tubes / halo are chunks with the table's materials
     arcadeNeonRanges=arcadeNeonRangesOf(arcadeNeonStrokes());
@@ -2304,15 +2305,15 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // café (drawFixtures redraws the chalkboard into the picture the table's café material shows), plaza flags, stadium roofs (per-frame
     // fade) + goal nets + night lights, the Island Line (update / boreDepth / tube + catenary / its boards' pictures).
     const noCafe=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-cafe')==='1';}catch{return false;}})();
-    let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=buildSeasideCafe({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop});}catch(error){console.error('Café by the Sea failed to build',error);}if(paceDue())yield;
-    const plazaFlags=createPlazaFlags(plazaFlagPoles());textures.push(plazaFlags.texture);materials.push(plazaFlags.material);
+    const tl:number[]=[performance.now()];let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=buildSeasideCafe({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop});}catch(error){console.error('Café by the Sea failed to build',error);}if(paceDue())yield;
+    tl.push(performance.now());const plazaFlags=createPlazaFlags(plazaFlagPoles());textures.push(plazaFlags.texture);materials.push(plazaFlags.material);tl.push(performance.now());
     const stadiumRails:(Obstacle&{floor:number;top:number})[]=[];const {roofFade:stadiumRoofs,gateSign:stadiumGate0,goalNets:stadiumGoalNets}=buildStadium({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop});
     const stadiumLights=buildStadiumLights({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade});if(paceDue())yield;
-    let train:ReturnType<typeof buildTrainWorld>|null=null;const boards:T.CanvasTexture[]=[];
+    tl.push(performance.now());let train:ReturnType<typeof buildTrainWorld>|null=null;const boards:T.CanvasTexture[]=[];
     const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();
     if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(canvas)=>{const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);boards.push(texture);
       const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}});}catch(error){console.error('Island Line failed to build',error);}
-    if(train)train.addMoved(h.trainMoved-train.movedProps());if(paceDue())yield;
+    if(train)train.addMoved(h.trainMoved-train.movedProps());tl.push(performance.now());if(paceDue())yield;
     // what the LIVE constructors made that is static (it is in the chunks / leftovers): out of the scene, never batched
     const liveByName=new Map<string,T.Object3D>();
     for(const o of [...town.children])if(!before.has(o)&&o!==ferry){o.removeFromParent();if(o.name)liveByName.set(o.name,o);}
@@ -2348,7 +2349,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const depthCrossings:Crossing[]=h.depthCrossings.slice(),roadJunctions:RegionOut['roadJunctions']=[];
     const registerDepth=()=>setDepthStreets({roads,junctions:roadJunctions,crossings:depthCrossings,joins:[{x:CAUSEWAY.roadStart,z:CAUSEWAY.z}],hard:[...surfaceAreas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...VENUES.map(v=>({kind:'pitch',x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
       keep:[...roadJunctions.flatMap(j=>[[-5.3,-5.3],[5.3,5.3]].map(([dx,dz])=>({x:j.x+dx,z:j.z+dz,w:.5,d:.5}))),...obstacles.filter(o=>o.w<4&&o.d<4)]});
-    beacon(`snap:region ${Math.round(performance.now()-t0)}ms`);
+    {const d=(i:number)=>Math.round(tl[i+1]-tl[i]);beacon(`snap:region ${Math.round(performance.now()-t0)}ms cafe${d(0)} flags${d(1)} stadium${d(2)} train${d(3)}`);}
     return {ar:KNOCKOUT_ROOF,ferry,lockMaterial,updateFerry,destinations:[] as RegionOut['destinations'],gardenPlantMaterials,coralCay:{farmDecor:h.farmDecor} as unknown as RegionOut['coralCay'],cafe,
       westPark:h.westPark as unknown as RegionOut['westPark'],plazaFlags,stadium:h.stadium as unknown as RegionOut['stadium'],stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth:null as RegionOut['depth'],
       signalHeads:[] as RegionOut['signalHeads'],squareArrival:{x:0,z:0},arcadeDoor:{x:0,z:0},windowSources,windowPaint,lampLens,lampSites:h.lampSites.slice() as unknown as RegionOut['lampSites'],signStates,
