@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {memOn} from '../memSwitches';
+import {lazyCanvasMap} from '../graphics/lazyFx';
 import type {MatchSim} from './match/matchSim';
 import {type LiveVenue} from './venues';
 import {createBallEffects} from '../graphics/ballEffects';
@@ -27,15 +29,15 @@ export function createMatchEffects(parent:T.Group,venue:LiveVenue){
  const stats={passes:0,shots:0,goals:0,trailVertices:0};
  const ringGeometry=new T.RingGeometry(.85,1,40),ringMaterial=new T.MeshBasicMaterial({color:'#efbb54',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false});
  const rings=[new T.Mesh(ringGeometry,ringMaterial),new T.Mesh(ringGeometry,ringMaterial.clone())];rings.forEach(r=>{r.rotation.x=-Math.PI/2;root.add(r);});
- const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
- const badge=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));badge.name='goal-celebration';badge.renderOrder=9;root.add(badge);
+ const lazyFx=memOn('lazyfx');/* mem_lazyfx: the badge and lightning pictures are made at this pitch's first goal */
+ const badgeMat=new T.SpriteMaterial({map:null,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}),badgeMap=lazyCanvasMap(badgeMat,512,192,lazyFx);badgeMat.map=badgeMap.initial;
+ const badge=new T.Sprite(badgeMat);badge.name='goal-celebration';badge.renderOrder=9;root.add(badge);
  // One pooled billboard adds a team-colored light burst without real-time lights.
- const lightCanvas=document.createElement('canvas');lightCanvas.width=640;lightCanvas.height=320;
- const lightTexture=new T.CanvasTexture(lightCanvas);lightTexture.colorSpace=T.SRGBColorSpace;
- const light=new T.Sprite(new T.SpriteMaterial({map:lightTexture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}));
+ const lightMat=new T.SpriteMaterial({map:null,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}),lightMap=lazyCanvasMap(lightMat,640,320,lazyFx);lightMat.map=lightMap.initial;
+ const light=new T.Sprite(lightMat);
  light.name='goal-score-lightning';light.renderOrder=8;light.visible=false;root.add(light);
  function paintLight(home:boolean){
-  const c=lightCanvas.getContext('2d')!,color=home?'255,192,69':'108,183,255';c.clearRect(0,0,640,320);
+  const {canvas:lightCanvas,texture:lightTexture}=lightMap.get(),c=lightCanvas.getContext('2d')!,color=home?'255,192,69':'108,183,255';c.clearRect(0,0,640,320);
   const glow=c.createRadialGradient(320,160,55,320,160,285);glow.addColorStop(0,`rgba(${color},0)`);glow.addColorStop(.45,`rgba(${color},.65)`);glow.addColorStop(1,`rgba(${color},0)`);c.fillStyle=glow;c.fillRect(0,0,640,320);
   c.strokeStyle=`rgb(${color})`;c.lineWidth=5;c.lineJoin='round';c.shadowColor=`rgb(${color})`;c.shadowBlur=14;
   for(const side of [-1,1])for(const row of [-1,1]){
@@ -70,7 +72,7 @@ export function createMatchEffects(parent:T.Group,venue:LiveVenue){
   const feed=sim.combos?.feed;if(feed&&feed.serial!==lastCombo){lastCombo=feed.serial;announce(sim,feed.reason?`${feed.text} ${feed.reason}.`:`${feed.text}.`);if(watching)reportMatchConcept(venue.id,matchFeedConcept(feed.text),true);}
   // The sim's own teaching lines (beach rules, periods, full time).
   const note=sim.note;if(note.serial!==lastNote){lastNote=note.serial;announce(sim,note.reason?`${sentence(note.text)} ${sentence(note.reason)}`:sentence(note.text));}
-  if(sim.score.gold>lastGold||sim.score.blue>lastBlue){celebration=0;stats.goals++;announce(sim,`Goal for ${sim.score.gold>lastGold?'Gold':'Blue'}! Gold ${sim.score.gold}, Blue ${sim.score.blue}.`);const home=sim.score.gold>lastGold;paintLight(home);const c=canvas.getContext('2d')!;c.clearRect(0,0,512,192);c.fillStyle='rgba(243,166,196,.65)';c.fillRect(0,0,512,192);c.textAlign='center';c.fillStyle='#502b40';c.font='bold 72px Arial';c.fillText('GOAL!',256,82);c.fillStyle='#502b40';c.font='bold 40px Arial';c.fillText(`${sim.score.gold}  —  ${sim.score.blue}`,256,150);texture.needsUpdate=true;badge.position.set(venue.x,5,venue.z);rings.forEach(r=>{r.material.color.copy(home?gold:blue);r.position.set(venue.x+(home?-1:1)*endX,.24,venue.z+(home?-1:1)*endZ);});}
+  if(sim.score.gold>lastGold||sim.score.blue>lastBlue){celebration=0;stats.goals++;announce(sim,`Goal for ${sim.score.gold>lastGold?'Gold':'Blue'}! Gold ${sim.score.gold}, Blue ${sim.score.blue}.`);const home=sim.score.gold>lastGold;paintLight(home);const {canvas,texture}=badgeMap.get(),c=canvas.getContext('2d')!;c.clearRect(0,0,512,192);c.fillStyle='rgba(243,166,196,.65)';c.fillRect(0,0,512,192);c.textAlign='center';c.fillStyle='#502b40';c.font='bold 72px Arial';c.fillText('GOAL!',256,82);c.fillStyle='#502b40';c.font='bold 40px Arial';c.fillText(`${sim.score.gold}  —  ${sim.score.blue}`,256,150);texture.needsUpdate=true;badge.position.set(venue.x,5,venue.z);rings.forEach(r=>{r.material.color.copy(home?gold:blue);r.position.set(venue.x+(home?-1:1)*endX,.24,venue.z+(home?-1:1)*endZ);});}
   lastGold=sim.score.gold;lastBlue=sim.score.blue;
   badge.visible=enabled&&celebration<2.5;badge.material.opacity=Math.min(1,(2.5-celebration)*2);const pop=reduced?1:1+.1*Math.sin(Math.min(1,celebration/.35)*Math.PI);badge.scale.set(9*pop,3.375*pop,1);badge.position.y=5+(reduced?0:Math.min(.7,celebration*.3));
   light.visible=enabled&&celebration>=0&&celebration<(reduced?2.5:1.35);
@@ -98,5 +100,5 @@ export function createMatchEffects(parent:T.Group,venue:LiveVenue){
  /** A friend's match took over this field's sim (multiplayer puppet, QA round 1 Nov 5 2026): its score is the shared match's, not a
   *  goal: take it as seen, so no GOAL! card / announcement pops when I walk up to or join a friends' match. */
  const syncScore=(sim:MatchSim)=>{lastGold=sim.score.gold;lastBlue=sim.score.blue;};
- return {root,stats,events,update,quiet,syncScore,trail,kick,impact:(x:number,y:number,z:number)=>flightTrail.impact(x,y,z),dispose(){root.removeFromParent();kick.dispose();frameBurst.dispose();flightTrail.dispose();ringGeometry.dispose();rings.forEach(r=>r.material.dispose());texture.dispose();badge.material.dispose();lightTexture.dispose();light.material.dispose();}};
+ return {root,stats,events,update,quiet,syncScore,trail,kick,impact:(x:number,y:number,z:number)=>flightTrail.impact(x,y,z),dispose(){root.removeFromParent();kick.dispose();frameBurst.dispose();flightTrail.dispose();ringGeometry.dispose();rings.forEach(r=>r.material.dispose());badgeMap.dispose();badge.material.dispose();lightMap.dispose();light.material.dispose();}};
 }
