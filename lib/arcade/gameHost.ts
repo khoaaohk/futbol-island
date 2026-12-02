@@ -69,7 +69,7 @@ export function createGameHost(defs:Partial<Record<InpageGame,()=>Promise<unknow
   const my=++token,t0=now();stats.enters++;
   if(!loaded.has(id)){set('loading',id);try{await load(id);}catch(e){if(my!==token)return null;set('idle',null);stats.fallbacks++;ev.onFallback?.(id,`load:${(e as Error)?.message??'error'}`);return null;}
    if(my!==token||disposed)return null;/* cancelled while loading */}
-  set('playing',id);stats.lastEnterMs=now()-t0;return 'playing';}
+  stats.lastEnterMs=now()-t0;set('playing',id);return 'playing';}
  /** The game's Back: idle again (its code stays loaded for the next tap). */
  function leave(){if(phase!=='playing')return false;token++;set(loaded.size?'ready':'idle',null);return true;}
  /** Leave during the load (Exit, walking out): the late chunk never mounts. */

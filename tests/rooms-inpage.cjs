@@ -346,7 +346,7 @@ async function allCases({env,fakeDef}){
 // Arcade's Coins panel Store leaves in-page and asks the island for its store ('fi:island-store'), no /play navigation.
 {const rl=read('components/rooms/RoomLayer.tsx'),ar=read('components/ArcadeRoom.tsx'),tw=read('components/Town.tsx');
  assert.equal((rl.match(/pushRoomEntry\(\);/g)||[]).length,2,'both enter paths (Konbini + plugins) push the room entry');
- assert.match(rl,/window\.history\.pushState\(\{fiRoom:1\},''\)/,'same-URL entry (Next copies its router state: no reload on pop)');
+ assert.match(rl,/window\.history\.pushState\(\{\.\.\.\(window\.history\.state\?\?\{\}\),fiRoom:1\},''\)/,'same-URL entry (Next copies its router state: no reload on pop)');
  assert.match(rl,/addEventListener\('popstate',on\)/,'popstate = leave the room');assert.match(rl,/if\(h\?\.phase==='inside'\)backRef\.current\(\);/);
  assert.match(rl,/const back=\(\)=>\{const h=hostRef\.current;if\(!h\)return;popRoomEntry\(\);/,'own exits consume the entry');
  assert.match(ar,/hosted&&destination\.startsWith\('\/play\?from=arcade&store='\)/,'Store from the in-page arcade: in-page');assert.match(tw,/addEventListener\('fi:island-store',on\)/);
