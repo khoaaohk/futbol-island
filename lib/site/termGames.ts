@@ -21,9 +21,9 @@ export type TermGameCard={kind:'game'|'island';id:GameId|'island';name:string;hr
 type Line={game?:GameId;en:string;es:string};
 export const TERM_GAME_LINES:Readonly<Record<string,Line>>={
  'red-card':{en:'',es:''},'yellow-card':{en:'',es:''},'extra-time':{en:'',es:''},'stoppage-time':{en:'',es:''},
- 'own-goal':{game:'airhockey',en:'Guard your goal in Air Futbol, where angles and rebounds decide who scores.',es:'Defiende tu portería en Air Futbol, donde los ángulos y los rebotes deciden quién marca.'},
- 'goal-area':{game:'airhockey',en:'Stay between the ball and your goal in Air Futbol: the goalkeeper’s job in a fast arcade game.',es:'Quédate entre el balón y tu portería en Air Futbol: el trabajo del arquero en un juego rápido.'},
- 'clearance':{game:'airhockey',en:'Knock the ball away from your goal in Air Futbol, a fast arcade game with two goals.',es:'Aleja el balón de tu portería en Air Futbol, un juego rápido con dos porterías.'},
+ 'own-goal':{game:'airhockey',en:'Guard your goal in Air Futbol, where angles and rebounds decide who scores.',es:'Defiende tu arco en Air Futbol, donde los ángulos y los rebotes deciden quién marca.'},
+ 'goal-area':{game:'airhockey',en:'Stay between the ball and your goal in Air Futbol: the goalkeeper’s job in a fast arcade game.',es:'Quédate entre el balón y tu arco en Air Futbol: el trabajo del arquero en un juego rápido.'},
+ 'clearance':{game:'airhockey',en:'Knock the ball away from your goal in Air Futbol, a fast arcade game with two goals.',es:'Aleja el balón de tu arco en Air Futbol, un juego rápido con dos arcos.'},
  'cutback':{game:'puzzle',en:'Find the open passing lane, like a cutback from the goal line, in Pass Puzzles.',es:'Encuentra la línea de pase libre, como un pase atrás desde la línea de fondo, en Pass Puzzles.'},
  'jockeying':{game:'lineup',en:'Jockeying is patient defending. Line Up! trains the same patience: close the gaps in a line.',es:'Temporizar es defender con paciencia. Line Up! entrena lo mismo: cerrar los huecos de una línea.'},
  'weak-foot':{game:'keepyuppy',en:'Keepy-Uppy Beat has a left-foot pad and a right-foot pad: keep the ball up with both feet.',es:'Keepy-Uppy Beat tiene una zona para el pie izquierdo y otra para el derecho: haz dominadas con los dos.'},
@@ -31,8 +31,8 @@ export const TERM_GAME_LINES:Readonly<Record<string,Line>>={
  'through-ball':{game:'puzzle',en:'Thread the pass into the space behind the defence in Pass Puzzles.',es:'Mete el pase al espacio detrás de la defensa en Pass Puzzles.'},
  'false-nine':{game:'snake',en:'Learn where every number plays in Squad Snake, the positions game.',es:'Aprende dónde juega cada número en Squad Snake, el juego de las posiciones.'},
  'pivot':{game:'snake',en:'Learn where each player stands in a formation in Squad Snake.',es:'Aprende dónde se coloca cada jugador en una formación en Squad Snake.'},
- 'far-post':{game:'flickit',en:'Aim for the corners of the goal in Flick It, the free-kick game.',es:'Apunta a las esquinas de la portería en Flick It, el juego de tiros libres.'},
- 'near-post':{game:'flickit',en:'Aim for the corners of the goal in Flick It, the free-kick game.',es:'Apunta a las esquinas de la portería en Flick It, el juego de tiros libres.'},
+ 'far-post':{game:'flickit',en:'Aim for the corners of the goal in Flick It, the free-kick game.',es:'Apunta a las esquinas de la arco en Flick It, el juego de tiros libres.'},
+ 'near-post':{game:'flickit',en:'Aim for the corners of the goal in Flick It, the free-kick game.',es:'Apunta a las esquinas de la arco en Flick It, el juego de tiros libres.'},
  'half-volley':{game:'keepyuppy',en:'Time your touch as the ball drops in Keepy-Uppy Beat, a juggling game played to music.',es:'Calcula el toque cuando cae el balón en Keepy-Uppy Beat, un juego de dominadas con música.'},
  'shielding':{game:'runner',en:'Keep the ball away from tacklers in Breakaway Run.',es:'Protege el balón de las entradas en Breakaway Run.'},
  'dummy':{game:'puzzle',en:'Let the ball run to the free teammate: spot the open lane in Pass Puzzles.',es:'Deja pasar el balón al compañero libre: busca la línea abierta en Pass Puzzles.'},

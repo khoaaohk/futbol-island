@@ -72,8 +72,11 @@ async function pageFacts(env,p){
  const after=body.slice(body.indexOf('</h1>')+5);
  const intro=[...after.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].slice(0,2).map(m=>norm(m[1]));
  const heads=[...body.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map(m=>norm(m[2]));
- return {title:norm(title),desc:norm(meta.description),h1:norm(h1),intro,heads};
+ // everything that is not a link: links appended to a related / keep-reading list are allowed, new text or sections are not
+ const rest=norm(body.replace(/<style[\s\S]*?<\/style>/g,' ').replace(/<a\b[^>]*>[\s\S]*?<\/a>/g,' ')).replace(/ ?(Show|Ver) \d+ (more|más)/g,'').replace(/\d{4}-\d{2}-\d{2}/g,'D').replace(/(Dec|Nov|Oct)[a-z]*\.? \d{1,2},? 2026/g,'D').replace(/\d{1,2} de (dic|nov|oct)[a-z]* de 2026/g,'D');
+ return {title:norm(title),desc:norm(meta.description),h1:norm(h1),intro,heads,rest};
 }
+const firstDiff=(a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return `...${a.slice(Math.max(0,i-40),i+90)} | NOW: ${b.slice(Math.max(0,i-40),i+90)}`;};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 (async()=>{
  const live=exportRef(),envLive=makeLoader(live.dir),envNow=makeLoader(here);
@@ -83,8 +86,8 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const a=await pageFacts(envLive,p),b=await pageFacts(envNow,p);
   if(a.error&&b.error){rows.push([p,'skip ('+b.error+')']);skipped++;continue;}
   if(a.error||b.error){rows.push([p,'MISMATCH',`live: ${a.error||'ok'} / now: ${b.error||'ok'}`]);bad++;continue;}
-  const diffs=['title','desc','h1','intro','heads'].filter(k=>!same(a[k],b[k]));
-  if(diffs.length){bad++;rows.push([p,'CHANGED '+diffs.join(','),diffs.map(k=>`\n   ${k} live: ${JSON.stringify(a[k]).slice(0,300)}\n   ${k} now : ${JSON.stringify(b[k]).slice(0,300)}`).join('')]);}
+  const diffs=['title','desc','h1','intro','heads','rest'].filter(k=>!same(a[k],b[k]));
+  if(diffs.length){bad++;rows.push([p,'CHANGED '+diffs.join(','),diffs.map(k=>k==='rest'?`\n   rest (non-link text) differs: ${firstDiff(a.rest,b.rest)}`:`\n   ${k} live: ${JSON.stringify(a[k]).slice(0,300)}\n   ${k} now : ${JSON.stringify(b[k]).slice(0,300)}`).join('')]);}
   else rows.push([p,'identical']);
  }
  if(process.argv.includes('--table')||bad)for(const r of rows)console.log(r.join('  '));
