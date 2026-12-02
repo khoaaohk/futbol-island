@@ -1,4 +1,4 @@
-/* The in-page rooms' ONE door transition (components/rooms/RoomDoor.tsx, roomDoor.ts). A small light layer (200 px) scaled on the
+/* The in-page rooms' ONE door transition (components/rooms/RoomDoor.tsx, doorLight.ts). A small light layer (200 px) scaled on the
  * compositor from the door's screen spot (--x, --y) to past the farthest corner (--s); a door-shaped slit of light at the spot.
  * Transform + opacity only, one-shot keyframes, no JS loop. The tint is the room's (--core, --mid, --edge): never dark. */
 .door{position:fixed;inset:0;z-index:100000;overflow:hidden;pointer-events:none;contain:strict}

@@ -340,10 +340,10 @@ async function allCases({env,fakeDef}){
 }
 
 // rooms-door (Dec 2 2026, owner: "remove the loading screens ... it should have the door effect like the konbini" for all rooms):
-// ONE door light (components/rooms/RoomDoor.tsx + roomDoor.ts) for every in-page room, both ways; the rooms' own slides / black
+// ONE door light (components/rooms/RoomDoor.tsx + doorLight.ts) for every in-page room, both ways; the rooms' own slides / black
 // fades never render in-page; reduced motion = a plain 120 ms cross-fade; the page (switch-off) paths keep theirs.
 async function doorCases(){
- const Dr=require('../components/rooms/roomDoor.ts');
+ const Dr=require('../components/rooms/doorLight.ts');
  // 1. Enter / leave fire in order (door-open -> swap -> door-clear) for all four rooms, normal + reduced motion.
  for(const room of ['konbini','museum','shop','arcade'])for(const reduced of [false,true]){
   const log=[],waits=[];const set=ph=>log.push(ph??'gone'),wait=async ms=>{waits.push(ms);};

@@ -10,7 +10,7 @@ import {KONBINI_DOORS,type KonbiniDoor} from '@/lib/konbini/konbiniDoors';
 import {beacon} from '@/lib/loadBeacon';
 import {retryImport} from '@/lib/retryImport';
 import RoomDoor from './RoomDoor';
-import {doorEnter,doorLeave,doorSpot,type DoorPhase,type DoorView} from './roomDoor';
+import {doorEnter,doorLeave,doorSpot,type DoorPhase,type DoorView} from './doorLight';
 import type {KonbiniHostedProps} from '../KonbiniRoom';
 import type {IslandPartyBridge} from '../party/useRoomParty';
 import styles from './RoomLayer.module.css';
@@ -25,7 +25,7 @@ import styles from './RoomLayer.module.css';
  * while blocked: before frame 0, a match / lesson, the train), released beyond 80 m or after the tab is hidden 60 s. `&room_prep=0`
  * turns the proximity part off (cold-entry measurements).
  * rooms-door (Dec 2, owner: one door effect like the Konbini's for every room, no loading screens): every enter / leave / not-ready /
- * game hand-off draws the ONE door light (RoomDoor.tsx, roomDoor.ts) from the door's screen spot; the rooms' own slides and fades are
+ * game hand-off draws the ONE door light (RoomDoor.tsx, doorLight.ts) from the door's screen spot; the rooms' own slides and fades are
  * off in-page.
  * rooms-all (Dec 1): the page's ONLY room host: the Konbini (2 doors) built in, the History Museum and the Kit Shop as plugins
  * (museumPlugin.tsx, shopPlugin.tsx), the arcade next. One door map, one held room: preparing / tapping any room releases the held one
