@@ -16,15 +16,16 @@
  *   lag_area=0      area streaming as rc-on: phase-2 uploads in any animation frame (also the one the island draws in) and releases while
  *                   flying; on = uploads only in the spare beat after the island's frame, <= 4 ms + 1 MB a beat, no release while flying
  *                   (lib/town/areaResidency.ts lagArea reads the same query; smooth-15)
- *   lag_gov=1       (OFF by default: the owner's decision, it lowers sharpness) the heat governor also steps one tier DOWN when the rolling p75
+ *   lag_gov=0       (ON by default since Dec 2: owner) off = today's governor; on = the heat governor also steps one tier DOWN when the rolling p75
  *                   frame time stays over 40 ms for 7 s (an absolute budget, not the learned per-scene normal), never below tier 2 (2.0), and
- *                   back up after 25 s at or under 36 ms (heatTier.ts govSample; smooth-15, SMOOTH-15-DEC2.md)
+ *                   back up after 25 s at or under 36 ms (heatTier.ts govSample; smooth-15, SMOOTH-15-DEC2.md); desktop: that rule alone on raw
+ *                   frame times (a 60 fps desktop never steps), floor tier 1 (1.5)
  *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
  *                   2nd frame with doubled dt, rooftop.update once per rendered frame
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','gov'];
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name);try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();

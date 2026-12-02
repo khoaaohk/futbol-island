@@ -1,0 +1,195 @@
+import * as T from 'three';
+/** The shadow pass's depth-material side for a material side (WebGLShadowMap, non-VSM; same table as progWarm.ts). */
+const DEPTH_SIDE:Record<number,number>={[T.FrontSide]:T.BackSide,[T.BackSide]:T.FrontSide,[T.DoubleSide]:T.DoubleSide};
+
+/**
+ * lag_warm (Dec 2 2026, smooth-15 / SMOOTH-WARM-DEC2.md; lib/lagSwitches.ts, DEFAULT ON, `&lag_warm=0` = before): shader programs
+ * linked BEFORE they are first seen, in idle time after the first frame, never in a visible burst.
+ *
+ * Measured (Chrome 4x CPU, iPhone 15 Plus profile, _recovery-nov20/smooth-warm/tour.cjs): every frame over 250 ms in play was a frame
+ * that linked new programs at first sight (a draw that has to wait for its program's link: 300-1000 ms for 1-3 big comic programs at
+ * 4x), and 462 of the 666 programs made after frame 0 on a tour were the SAME programs made again: a room prepared near its door
+ * (compileAsync of the whole room: 17-39 programs in one task) is released when the next room is prepared, its materials are disposed,
+ * three deletes their programs, and the next pass by that door builds them all again.
+ *
+ * One queue per renderer, stepped once per island frame AFTER the frame's render (Town):
+ *  - Island scan: the island scene is walked in time slices (all objects, hidden ones too, as three's compile does); each material x
+ *    object kind (skinned / instanced / colour / morph / batched) not yet compiled under the current light set is compiled on its own
+ *    with the island's lights, fog and environment (a light-only proxy scene: no full-scene walk per compile), plus the shadow-depth
+ *    program of every shadow caster (the depth material WebGLShadowMap picks, with the caster's side / map / alphaTest, compiled with
+ *    a plain target bound and no fog, as the shadow pass does). A changed light set (night pools, time of day) starts a new pass, so
+ *    the things not yet in view get the new variants in idle time.
+ *  - Jobs (room preparation: warmCompileAsync below): a scene compiled one object at a time with its own render state (enter / exit
+ *    callbacks: the room's tone mapping / shadow switch) and target; the programs it made are PINNED (an extra use count), so a room
+ *    released and prepared again finds them in three's cache instead of linking them again. The promise resolves when every program
+ *    is ready; a job not finished by its deadline, or not stepped for STALL_MS (the island loop is paused), compiles the rest at once
+ *    (today's behaviour) and resolves: a door never waits on the queue.
+ *  - Budget per step: at most MAX_NEW new programs and SLICE_MS of work; with KHR_parallel_shader_compile at most MAX_IN_FLIGHT not yet
+ *    linked (the driver links off the main thread; completion is polled with COMPLETION_STATUS_KHR through three's isReady, never a
+ *    synchronous status getter); without it (Firefox, maybe iOS) one compile per step and its link is forced (getUniforms) in a LATER
+ *    step, at most one per TOUCH_GAP_MS, so the wait lands in an idle frame and not at first sight. No step while paused (a match, a
+ *    lesson, a hidden tab), on a frame over OVER_MS, or before START_MS after the first frame.
+ *  - Nothing is drawn, nothing uploaded, nothing allocated but the twins' depth materials (tiny) and one 1x1 target.
+ *  - Late report: Town calls frameStart / frameEnd around its main render; programs made in between were linked at first sight anyway:
+ *    `warm:late <name>` (first LATE_MAX names) in the load beacon.
+ */
+export const SLICE_MS=3,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=60,START_MS=2000,PASS_GAP_MS=6000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
+
+type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
+type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
+type Item={o:T.Object3D;proxy:Proxy|T.Scene;camera:T.Camera;target:T.WebGLRenderTarget|null;depth?:DepthState;job?:Job};
+type DepthState={side:T.Side;map:T.Texture|null;alphaMap:T.Texture|null;alphaTest:number;displacementMap:T.Texture|null;displacementScale:number};
+type Job={tag:string;items:Item[];enter?:()=>void;exit?:()=>void;pin:boolean;made:Prog[];start:number;lastStep:number;resolve:()=>void;done:boolean;
+ scene:T.Object3D;camera:T.Camera;target:T.WebGLRenderTarget|null};
+export type WarmClock=()=>number;
+export type WarmStats={queued:number;compiled:number;programs:number;pinned:number;late:number;passes:number;msWork:number;maxStepMs:number;firstDoneMs:number;parallel:boolean};
+export type WarmQueue={
+ /** Once per island frame, after its render. `dt`: the frame's interval (ms); `busy`: a match / lesson / anything that must not be disturbed. */
+ step(dt?:number,busy?:boolean):void;
+ /** The island scene to keep warm (Town's scene + camera). */
+ watch(scene:T.Scene,camera:T.Camera):void;
+ /** Compile `scene` one object at a time through the queue (rooms). */
+ compileAsync(scene:T.Object3D,camera:T.Camera,opts?:{target?:T.WebGLRenderTarget|null;enter?:()=>void;exit?:()=>void;pin?:boolean;tag?:string}):Promise<void>;
+ frameStart():void;frameEnd():void;
+ pending():number;
+ readonly stats:WarmStats;
+ dispose():void;
+};
+type R=Pick<T.WebGLRenderer,'compile'|'getRenderTarget'|'setRenderTarget'>&{info:{programs?:Prog[]|null};extensions:{get(n:string):unknown};shadowMap:{enabled:boolean};properties?:unknown};
+
+const progs=(r:R):Prog[]=>(r.info.programs as Prog[]|null|undefined)??[];
+const kindOf=(o:T.Object3D)=>{const m=o as T.Mesh&{isSkinnedMesh?:boolean;isInstancedMesh?:boolean;instanceColor?:unknown;isBatchedMesh?:boolean;isPoints?:boolean;isLine?:boolean;isSprite?:boolean};
+ return (m.isSkinnedMesh?'S':'')+(m.isInstancedMesh?'I'+(m.instanceColor?'c':''):'')+(m.isBatchedMesh?'B':'')+(m.morphTargetInfluences?'M'+m.morphTargetInfluences.length:'')+(m.isPoints?'P':m.isLine?'L':m.isSprite?'s':'')+(m.geometry&&(m.geometry as T.BufferGeometry).attributes?.color?'v':'')+(m.geometry&&(m.geometry as T.BufferGeometry).attributes?.tangent?'t':'');};
+const drawable=(o:T.Object3D)=>{const m=o as T.Mesh&{isPoints?:boolean;isLine?:boolean;isSprite?:boolean};return !!(m.isMesh||m.isPoints||m.isLine||m.isSprite)&&!!m.material;};
+const mats=(o:T.Object3D):T.Material[]=>{const m=(o as T.Mesh).material;return !m?[]:Array.isArray(m)?m:[m];};
+/** Pure: the island scan's key for one object (its materials + the program-relevant object kind). */
+export function itemKey(o:T.Object3D):string{let k='';for(const m of mats(o))k+=m.uuid+':'+m.version+'|';return k+kindOf(o);}
+
+/** Pure: the shadow pass's depth state for a caster's material (WebGLShadowMap.getDepthMaterial, non-VSM). */
+export function depthStateOf(m:T.Material&{map?:T.Texture|null;alphaMap?:T.Texture|null;displacementMap?:T.Texture|null;displacementScale?:number}):DepthState{
+ const side=(m.shadowSide!==null&&m.shadowSide!==undefined?m.shadowSide:DEPTH_SIDE[m.side]) as T.Side;
+ return {side,map:m.map??null,alphaMap:m.alphaMap??null,alphaTest:m.alphaTest,displacementMap:m.displacementMap??null,displacementScale:m.displacementScale??1};
+}
+
+export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:string)=>void;parallel?:boolean}={}):WarmQueue{
+ const now=opts.now??(()=>performance.now());const beacon=opts.beacon??(()=>{});
+ const parallel=opts.parallel??renderer.extensions.get('KHR_parallel_shader_compile')!==null;
+ const stats:WarmStats={queued:0,compiled:0,programs:0,pinned:0,late:0,passes:0,msWork:0,maxStepMs:0,firstDoneMs:-1,parallel};
+ const t0=now();let disposed=false,lastStepAt=-1;
+ const jobs:Job[]=[];let island:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[];sig:string;seen:Set<string>;
+  stack:T.Object3D[];items:Item[];passEnd:number;scanning:boolean;announced:boolean}|null=null;
+ const inFlight:Prog[]=[],toTouch:Prog[]=[],pinned:Prog[]=[];let lastTouch=-1e9,frameLen=-1;const lateNames=new Set<string>();
+ let rt:T.WebGLRenderTarget|null=null;const plainTarget=()=>rt??(rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}));
+ const one=(o:T.Object3D)=>({traverse:(cb:(x:T.Object3D)=>void)=>cb(o),traverseVisible:()=>{}}) as unknown as T.Object3D;
+ /** Compile one item; returns the programs it made. Never throws. */
+ const compileItem=(it:Item):Prog[]=>{
+  const list=progs(renderer),b=list.length,prev=renderer.getRenderTarget();const job=it.job;
+  try{
+   job?.enter?.();
+   const target=it.depth?plainTarget():it.target;if(target!==prev)renderer.setRenderTarget(target);
+   if(it.depth){const m=(it.o as T.Mesh).material as T.MeshDepthMaterial&{map:T.Texture|null;alphaMap:T.Texture|null;displacementMap:T.Texture|null};const s=it.depth;
+    m.side=s.side;m.map=s.map;m.alphaMap=s.alphaMap;m.alphaTest=s.alphaTest;m.displacementMap=s.displacementMap;m.displacementScale=s.displacementScale;}
+   renderer.compile(one(it.o),it.camera,it.proxy as T.Scene);
+  }catch{/* this one links at its first draw, as before */}
+  finally{try{if(renderer.getRenderTarget()!==prev)renderer.setRenderTarget(prev);}catch{}try{job?.exit?.();}catch{}}
+  const after=progs(renderer);return after.length>b?after.slice(b):[];
+ };
+ const lightProxy=(scene:T.Scene,lights:T.Object3D[],depth:boolean):Proxy=>({isScene:true,get fog(){return depth?null:scene.fog;},get environment(){return depth?null:scene.environment;},get background(){return depth?null:scene.background;},
+  traverseVisible:cb=>{for(const l of lights)cb(l);}} as Proxy);
+ /** The shadow-depth twin of a caster (shared per depth key): the material the shadow pass would bind. */
+ const twinFor=(o:T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4},m:T.Material):{o:T.Object3D;depth:DepthState;key:string}|null=>{
+  if(!island||o.isBatchedMesh)return null;const depth=depthStateOf(m as never);
+  const custom=o.customDepthMaterial;
+  const key=[kindOf(o),custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0].join('|');
+  if(island.seen.has('D'+key))return null;island.seen.add('D'+key);
+  const dm=(custom??new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})) as T.MeshDepthMaterial;
+  let twin:T.Mesh;
+  if(o.isSkinnedMesh&&o.skeleton){const s=new T.SkinnedMesh(o.geometry,dm);s.bind(o.skeleton,o.bindMatrix);twin=s;}
+  else if(o.isInstancedMesh){const im=new T.InstancedMesh(o.geometry,dm,1);if(o.instanceColor)im.setColorAt(0,new T.Color(1,1,1));twin=im;}
+  else{twin=new T.Mesh(o.geometry,dm);if(o.morphTargetInfluences){twin.morphTargetInfluences=o.morphTargetInfluences;twin.morphTargetDictionary=o.morphTargetDictionary;}}
+  twin.name='warm-depth';return {o:twin,depth,key};
+ };
+ // ---- island scan: a time-sliced walk; one pass per PASS_GAP_MS; a changed light set clears what was seen
+ const scan=(until:number)=>{
+  const I=island!;
+  if(!I.scanning){if(now()<I.passEnd+PASS_GAP_MS)return;
+   const lights:T.Object3D[]=[];let sig='';I.scene.traverseVisible(o=>{if((o as T.Light).isLight){lights.push(o);sig+=(o as T.Light).type[0]+((o as T.Light).castShadow?'s':'');}});
+   sig+=renderer.shadowMap.enabled?'|S':'|-';
+   if(sig!==I.sig){I.sig=sig;I.seen.clear();if(stats.passes>0)beacon(`warm:lights ${lights.length}`);}
+   I.lights.length=0;I.lights.push(...lights);I.stack.length=0;I.stack.push(I.scene);I.scanning=true;stats.passes++;}
+  while(I.stack.length&&now()<until){
+   const o=I.stack.pop()!;for(let i=o.children.length-1;i>=0;i--)I.stack.push(o.children[i]);
+   if(!drawable(o))continue;const k=itemKey(o);if(I.seen.has(k))continue;I.seen.add(k);
+   I.items.push({o,proxy:I.proxy,camera:I.camera,target:null});stats.queued++;
+   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of mats(o)){if(!m.visible)continue;const t=twinFor(c as never,m);if(t){I.items.push({o:t.o,proxy:I.depthProxy,camera:I.camera,target:null,depth:t.depth});stats.queued++;}}
+  }
+  if(!I.stack.length){I.scanning=false;I.passEnd=now();}
+ };
+ const next=():Item|undefined=>{for(const j of jobs)if(!j.done&&j.items.length){j.lastStep=now();return j.items.shift();}return island?.items.shift();};
+ const finishJob=(j:Job,why:string)=>{if(j.done)return;j.done=true;
+  if(j.items.length){// the rest at once (today's behaviour)
+   const rest=j.items.splice(0);for(const it of rest){const made=compileItem(it);noteMade(j,made);}}
+  const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1);beacon(`warm:job ${j.tag} ${j.made.length} ${Math.round(now()-j.start)}ms${why}`);j.resolve();};
+ const noteMade=(j:Job|undefined,made:Prog[])=>{
+  stats.programs+=made.length;
+  for(const p of made){if(parallel)inFlight.push(p);else toTouch.push(p);if(j){j.made.push(p);if(j.pin&&typeof p.usedTimes==='number'){p.usedTimes++;pinned.push(p);stats.pinned++;}}}
+ };
+ const ready=(p:Prog)=>{try{return !p.isReady||p.isReady();}catch{return true;}};
+ const poll=()=>{for(let i=inFlight.length-1;i>=0;i--)if(ready(inFlight[i]))inFlight.splice(i,1);};
+ const jobsReady=()=>{for(const j of jobs.slice()){if(j.done)continue;
+   if(!j.items.length&&j.made.every(p=>!inFlight.includes(p)&&!toTouch.includes(p)))finishJob(j,'');
+   else if(now()-j.start>JOB_DEADLINE_MS)finishJob(j,' deadline');}};
+ const stallCheck=()=>{for(const j of jobs.slice())if(!j.done&&now()-j.lastStep>STALL_MS)finishJob(j,' stall');};
+ let stallTimer:ReturnType<typeof setInterval>|null=null;
+ const ensureStallTimer=()=>{if(stallTimer||typeof setInterval!=='function')return;stallTimer=setInterval(()=>{if(disposed||!jobs.length){if(stallTimer)clearInterval(stallTimer);stallTimer=null;return;}stallCheck();},STALL_MS/2);};
+ const q:WarmQueue={stats,
+  watch(scene,camera){if(disposed)return;const lights:T.Object3D[]=[];
+   island={scene,camera,lights,proxy:lightProxy(scene,lights,false),depthProxy:lightProxy(scene,lights,true),sig:'',seen:new Set(),stack:[],items:[],passEnd:-1e9,scanning:false,announced:false};},
+  compileAsync(scene,camera,o={}){
+   if(disposed)return Promise.resolve();
+   return new Promise<void>(resolve=>{
+    const j:Job={tag:o.tag??'job',items:[],enter:o.enter,exit:o.exit,pin:o.pin!==false,made:[],start:now(),lastStep:now(),resolve,done:false,scene,camera,target:o.target??null};
+    // the scene's own state: its lights / fog (three's compile gathers them from the target scene), one object at a time
+    scene.traverse(x=>{if(drawable(x))j.items.push({o:x,proxy:scene as T.Scene,camera,target:j.target,job:j});});
+    stats.queued+=j.items.length;jobs.push(j);ensureStallTimer();
+   });
+  },
+  step(dt,busy=false){
+   if(disposed)return;const t=now();if(dt===undefined||!(dt>=0))dt=lastStepAt<0?0:t-lastStepAt;lastStepAt=t;
+   if(t-t0<START_MS&&!jobs.length)return;
+   poll();jobsReady();
+   if(busy||dt>OVER_MS)return;
+   // no KHR: force one earlier compile's link now (an idle frame), never more than one per TOUCH_GAP_MS
+   if(!parallel&&toTouch.length&&t-lastTouch>=TOUCH_GAP_MS){const p=toTouch.shift()!;try{p.getUniforms?.();}catch{}lastTouch=now();stats.msWork+=lastTouch-t;stats.maxStepMs=Math.max(stats.maxStepMs,lastTouch-t);jobsReady();return;}
+   const end=t+SLICE_MS;let made=0;
+   if(island&&!jobs.length)scan(t+1);
+   while(now()<end&&made<MAX_NEW&&(parallel?inFlight.length<MAX_IN_FLIGHT:toTouch.length===0)){
+    const it=next();if(!it)break;const m=compileItem(it);stats.compiled++;made+=m.length;noteMade(it.job,m);
+   }
+   const w=now()-t;stats.msWork+=w;if(w>stats.maxStepMs)stats.maxStepMs=w;
+   jobsReady();
+   if(island&&!island.announced&&island.items.length){island.announced=true;beacon(`warm:queue ${island.items.length}`);}
+   if(island&&island.announced&&stats.firstDoneMs<0&&!island.items.length&&!island.scanning&&!inFlight.length&&!toTouch.length){stats.firstDoneMs=Math.round(now()-t0);beacon(`warm:done ${stats.programs} ${stats.firstDoneMs}ms`);}
+  },
+  frameStart(){frameLen=progs(renderer).length;},
+  frameEnd(){if(frameLen<0)return;const list=progs(renderer);if(list.length>frameLen){for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);if(lateNames.size<LATE_MAX&&!lateNames.has(n)){lateNames.add(n);beacon(`warm:late ${n}`);}}}frameLen=-1;},
+  pending(){return (island?.items.length??0)+jobs.reduce((s,j)=>s+j.items.length,0)+inFlight.length+toTouch.length;},
+  dispose(){if(disposed)return;disposed=true;for(const j of jobs.splice(0)){j.done=true;j.resolve();}if(stallTimer)clearInterval(stallTimer);
+   for(const p of pinned.splice(0))if(typeof p.usedTimes==='number'&&p.usedTimes>1)p.usedTimes--;island=null;inFlight.length=0;toTouch.length=0;try{rt?.dispose();}catch{}},
+ };
+ return q;
+}
+
+// ---- one queue per renderer (Town registers it; the rooms' preparation finds it)
+const registry=new WeakMap<object,WarmQueue>();
+export function registerWarmQueue(renderer:object,q:WarmQueue|null){if(q)registry.set(renderer,q);else registry.delete(renderer);}
+export function warmQueueFor(renderer:object):WarmQueue|null{return registry.get(renderer)??null;}
+/** Rooms: compile `scene` through the island's warm queue when there is one (lag_warm), else three's compileAsync as before. `enter` /
+ *  `exit` apply and restore the room's render state around each compile; `target` is bound for each (the room's offscreen target). */
+export function warmCompileAsync(renderer:T.WebGLRenderer,scene:T.Object3D,camera:T.Camera,o:{target?:T.WebGLRenderTarget|null;enter?:()=>void;exit?:()=>void;tag?:string}={}):Promise<unknown>|null{
+ const q=warmQueueFor(renderer);
+ if(q)return q.compileAsync(scene,camera,{...o,pin:true});
+ const prev=renderer.getRenderTarget();o.enter?.();
+ try{if(o.target!==undefined)renderer.setRenderTarget(o.target);return typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}
+ finally{renderer.setRenderTarget(prev);o.exit?.();}
+}

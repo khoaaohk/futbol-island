@@ -8,11 +8,17 @@ import {attachBeanCostumes} from '@/lib/graphics/beanCostumes';
 import {COIN_REWARD_ID} from '@/lib/town/coinQuest';
 import {CLUB_COSTUMES} from '@/lib/town/costumes';
 import {beanLookFor,playerOutfit,MAIN_PLAYER_NUMBER,type CharacterCustomization} from '@/lib/town/customization';
+import {lagOn} from '@/lib/lagSwitches';
 
 // One temporary context, one snapshot per frame. Nothing animates after capture.
 // Bean rigs wear the bean costumes (hood over the player's own face, onesie pattern, tail and wings).
 const previewCostumes=[{id:COIN_REWARD_ID},...CLUB_COSTUMES];
 let cacheKey='',cache:Record<string,string>={};
+/** lag_warm (smooth-warm, Dec 2 2026): finished preview sets kept for the last few appearances (PNG data URLs, a few KB each), so a
+ *  re-opening after an outfit change back and forth draws nothing; and each costume's programs are compiled and their links polled
+ *  (KHR_parallel_shader_compile) BEFORE its frame draws it, so the link wait is off the main thread instead of inside that frame. */
+const KEEP_SETS=4,kept=new Map<string,Record<string,string>>();
+const keepSet=(k:string,v:Record<string,string>)=>{kept.delete(k);kept.set(k,v);while(kept.size>KEEP_SETS){const first=kept.keys().next().value as string;kept.delete(first);}};
 /** `comic` (the vending machine under `?look=comic` only): drawn through the look's shading path (vendingComic.comicPreview); cached apart. */
 /** Default under `?look=comic` (backpack, costume collection; lib/graphics/comicPreviewLook.ts): `'ink'` = that path plus the
  *  silhouette inked in 2D on each snapshot (no render pass). */
@@ -22,6 +28,7 @@ export function useCostumePreviews(open:boolean,value:CharacterCustomization,com
  useEffect(()=>{
   if(!open)return;
   if(cacheKey===key&&Object.keys(cache).length===previewCostumes.length){setResult(cache);return;}
+  const warm=lagOn('warm');if(warm){const k=kept.get(key);if(k&&Object.keys(k).length===previewCostumes.length){cacheKey=key;cache=k;setResult(k);return;}}
   setResult({});
   let renderer:T.WebGLRenderer|undefined,rig:ReturnType<typeof createPlayer>|undefined,frame=0,disposed=false;
   const clean=()=>{if(disposed)return;disposed=true;cancelAnimationFrame(frame);rig?.dispose();renderer?.dispose();renderer?.forceContextLoss();};
@@ -35,11 +42,17 @@ export function useCostumePreviews(open:boolean,value:CharacterCustomization,com
    rig=attachBeanCostumes(createPlayer('costume-preview','home'));rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setBeanLook(beanLookFor(value),playerOutfit(value));rig.setExpression('neutral');scene.add(rig.root);
    const snapshots:Record<string,string>={};let index=0;
    const bounds=new T.Box3(),size=new T.Vector3(),center=new T.Vector3(),viewDirection=new T.Vector3(1.3,.47,3.85).normalize();
+   const parallel=warm&&renderer.extensions.get('KHR_parallel_shader_compile')!==null;let waitFor:{isReady?:()=>boolean}[]|null=null,waitStart=0;
    const draw=()=>{
     if(disposed)return;
     try{
-     const item=previewCostumes[index++];
-     rig!.setAppearance({...value,costume:item.id});rig!.update(0,0,0,0,true,{facing:0});
+     const item=previewCostumes[index];
+     if(waitFor===null){rig!.setAppearance({...value,costume:item.id});rig!.update(0,0,0,0,true,{facing:0});}
+     // lag_warm: compile this costume's programs first and draw it only once the driver reports them linked (max 1.5 s, then as before)
+     if(parallel){if(waitFor===null){const ps=(renderer!.info as unknown as {programs:{isReady?:()=>boolean}[]}).programs,b=ps.length;try{renderer!.compile(scene,camera);}catch{}waitFor=ps.slice(b);waitStart=performance.now();}
+      if(waitFor.length&&performance.now()-waitStart<1500&&!waitFor.every(p=>{try{return !p.isReady||p.isReady();}catch{return true;}})){frame=requestAnimationFrame(draw);return;}
+      waitFor=null;}
+     index++;
      // Fit the complete mascot, including oversized heads, ears and antlers.
      // Visible, camera-layer meshes only: the hidden classic body and the hair under the hood don't count.
      // Bean skin meshes carry loose rest-pose bounds, so frame a bean rig from its feet to the top of its costume parts.
@@ -53,7 +66,7 @@ export function useCostumePreviews(open:boolean,value:CharacterCustomization,com
      if(comic==='ink'){const k=comicCutoutInk(renderer!.domElement,320,280,150);snapshots[item.id]=k.toDataURL('image/png');k.width=k.height=1;}else snapshots[item.id]=renderer!.domElement.toDataURL('image/png');
      if(index%3===0||index===previewCostumes.length)setResult({...snapshots});
      if(index<previewCostumes.length)frame=requestAnimationFrame(draw);
-     else{cacheKey=key;cache=snapshots;clean();}
+     else{cacheKey=key;cache=snapshots;if(warm)keepSet(key,snapshots);clean();}
     }catch{clean();}
    };
    frame=requestAnimationFrame(draw);

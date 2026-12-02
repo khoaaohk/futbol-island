@@ -50,7 +50,7 @@ export type GovernorOptions={
   *  the rolling p75 of the (30 fps-normalised) frame intervals is judged against an ABSOLUTE budget, not the learned per-scene baseline:
   *  over govSlowMs for govDownMs in a row -> one tier down (never below govMaxTier); at or under govCalmMs for govUpMs in a row -> one tier
   *  up (never above the tier it stepped down from); a step-down within flapMs of its own step-up doubles govUpMs (up to maxCalmMs). */
- sustain:boolean;govWindowMs:number;govSlowMs:number;govDownMs:number;govCalmMs:number;govUpMs:number;govMaxTier:HeatTier;
+ sustain:boolean;/** desktop (lag_gov, Dec 2 owner: all devices): only the sustained rule runs (no start-up calibration, no learned-baseline / severe rules) */sustainOnly?:boolean;govWindowMs:number;govSlowMs:number;govDownMs:number;govCalmMs:number;govUpMs:number;govMaxTier:HeatTier;
 };
 export const DEFAULT_GOVERNOR:GovernorOptions={budgetMs:1000/30,slowMs:12000,calmMs:75000,maxCalmMs:1200000,flapMs:120000,windowMs:2000,dwellMs:10000,learnMs:14000,creep:1.3,calmRatio:1.12,severeMs:100,baselineMemoryMs:300000,
  calSettleMs:6000,calResettleMs:3000,calMeasureMs:3000,calSlowMs:40,calFloor:2,calDeadlineMs:180000,floorCalmMs:600000,
@@ -112,8 +112,10 @@ export class ThermalGovernor{
  sample(now:number,interval:number,work:number,load:number,view=''):HeatTier|-1{
   void work;
   if(!(interval>0)||interval>250){this.restart();this.gov.list.length=0;this.gov.start=-1;if(this.calibrating)this.calPause();return -1;}
+  if(this.o.sustainOnly&&this.o.sustain)return this.govSample(now,interval);
   const cal=this.calSample(now,interval,view);if(cal!==null)return cal;
   if(this.o.sustain){const g=this.govSample(now,interval);if(g!==-1)return g;}
+  if(this.o.sustainOnly)return -1;
   const bucket=view+'|'+Math.round(Math.log2(Math.max(0,load)+1)*3);
   if(bucket!==this.bucket){this.bucket=bucket;this.slowFor=this.calmFor=0;this.restart();}
   if(this.windowStart<0)this.windowStart=now;

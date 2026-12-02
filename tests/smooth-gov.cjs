@@ -12,7 +12,7 @@ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
 function run(g,ms,frame,start=0){let t=start;const ch=[];while(t<start+ms){const f=frame(g.tier,t);t+=f.interval;const r=g.sample(t,f.interval,9,f.load??(120+(t/3000|0)%5*40),'');if(r!==-1)ch.push({t:Math.round(t),tier:r,why:g.log[g.log.length-1].reason});}return {t,ch};}
 const slowAt=ms=>(tier)=>({interval:tier===0?ms:1000/30});// slow only at tier 0 (3.0)
 
-ok('defaults: off, 40 ms / 7 s down, 36 ms / 25 s up, floor tier 2',()=>{
+ok('defaults (the class option; Town turns it on via lag_gov, default ON since Dec 2): off, 40 ms / 7 s down, 36 ms / 25 s up, floor tier 2',()=>{
  assert.equal(DEFAULT_GOVERNOR.sustain,false);assert.equal(DEFAULT_GOVERNOR.govSlowMs,40);assert.equal(DEFAULT_GOVERNOR.govDownMs,7000);
  assert.equal(DEFAULT_GOVERNOR.govCalmMs,36);assert.equal(DEFAULT_GOVERNOR.govUpMs,25000);assert.equal(DEFAULT_GOVERNOR.govMaxTier,2);
 });
@@ -44,5 +44,11 @@ ok('on: hysteresis: slow 10 s -> down; fast again 20 s -> still down; 25 s+ -> u
 });
 ok('on: gaps (> 250 ms: menus, background) restart the window and are never judged',()=>{
  const g=new ThermalGovernor({sustain:true});const r=run(g,60e3,(tier,t)=>({interval:t%3000<40?400:1000/30}));assert.equal(r.ch.length,0);
+});
+ok('desktop (sustainOnly, govMaxTier 1): a 60 fps desktop never steps; a 25 fps one steps to tier 1 and no further; no start-up / baseline rules',()=>{
+ const fast=new ThermalGovernor({sustain:true,sustainOnly:true,govMaxTier:1});assert.equal(run(fast,120e3,()=>({interval:1000/60})).ch.length,0);
+ const jank=new ThermalGovernor({sustain:true,sustainOnly:true,govMaxTier:1});assert.equal(run(jank,120e3,(tier,t)=>({interval:t%2000<300?120:1000/60})).ch.length,0,'short spikes: p75 stays low');
+ const slow=new ThermalGovernor({sustain:true,sustainOnly:true,govMaxTier:1});const r=run(slow,120e3,()=>({interval:45}));assert.equal(r.ch.length,1);assert.equal(r.ch[0].tier,1);assert(/^gov:down 1/.test(r.ch[0].why));
+ const town=fs.readFileSync('lib/graphics/islandHeat.ts','utf8');assert.match(town,/govDesk\?\{sustain:true,sustainOnly:true,govMaxTier:1\}/);assert.match(town,/else if\(govDesk&&!held\)/);
 });
 process.exitCode=failed?1:0;console.log(failed?failed+' failed':'all ok');
