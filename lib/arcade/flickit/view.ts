@@ -9,6 +9,7 @@
  * The view makes its own canvas and frees everything in dispose().
  */
 import * as T from 'three';
+import {gameRendererHost} from '../gameRendererHost';
 import {createComicUniforms,comicDotCell,aimComicSun,comicMaterial,comicTree,COMIC_INK,COMIC_PAPER} from '../comic/shading';
 import {createIslandArcadePlayer} from '../islandArcadePlayer';
 import type {ArcadePoseOptions} from '../arcadePlayerMotion';
@@ -312,7 +313,7 @@ const M=new T.Matrix4(),Q=new T.Quaternion(),Q2=new T.Quaternion(),V=new T.Vecto
 export type FlickitView=ReturnType<typeof createFlickitView>;
 export function createFlickitView(host:HTMLElement,o:{reduced:boolean;mobile:boolean}){
  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');canvas.dataset.flickitCanvas='';canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';host.prepend(canvas);
- const renderer=new T.WebGLRenderer({canvas,antialias:!o.mobile,powerPreference:'low-power',alpha:false});renderer.toneMapping=T.NoToneMapping;
+ const rendererParams={canvas,antialias:!o.mobile,powerPreference:'low-power',alpha:false},hostRenderer=gameRendererHost();/* arcade games in-page (lib/arcade/gameHost.ts): the island's renderer when hosted; else its own, as before */const renderer=hostRenderer?hostRenderer(rendererParams):new T.WebGLRenderer(rendererParams);renderer.toneMapping=T.NoToneMapping;
  const scene=new T.Scene(),bg=new T.Color('#8fd4ee');scene.background=bg;const fog=new T.Fog('#d6f1f5',60,170);scene.fog=fog;
  const camera=new T.PerspectiveCamera(60,.5,.1,400),ink=createComicUniforms({});
  const hemi=new T.HemisphereLight('#ffffff','#a79bb5',.55),sun=new T.DirectionalLight('#ffffff',2.6),toSun=new T.Vector3(-.5,.66,.56).normalize();sun.position.copy(toSun).multiplyScalar(40);scene.add(hemi,sun,sun.target);

@@ -12,6 +12,7 @@
  * meets a lost context) and frees everything in dispose().
  */
 import * as T from 'three';
+import {gameRendererHost} from '../gameRendererHost';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createComicUniforms,comicDotCell,aimComicSun,comicMaterial,comicTree,COMIC_INK,COMIC_PAPER} from '../comic/shading';
 import {inkedPart,partAt,bakeParts,comicStarGeometry,flipFaces} from '../comic/ink';
@@ -185,7 +186,7 @@ export type BallblasterView=ReturnType<typeof createBallblasterView>;
 export type AimPick={x:number;y:number;z:number;lock:number};
 export function createBallblasterView(host:HTMLElement,o:{reduced:boolean;mobile:boolean}){
  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');canvas.dataset.ballblasterCanvas='';canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';host.prepend(canvas);
- const renderer=new T.WebGLRenderer({canvas,antialias:!o.mobile,powerPreference:'low-power',alpha:false});
+ const rendererParams={canvas,antialias:!o.mobile,powerPreference:'low-power',alpha:false},hostRenderer=gameRendererHost();/* arcade games in-page (lib/arcade/gameHost.ts): the island's renderer when hosted; else its own, as before */const renderer=hostRenderer?hostRenderer(rendererParams):new T.WebGLRenderer(rendererParams);
  renderer.toneMapping=T.NoToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const scene=new T.Scene();scene.background=new T.Color(TOD[0].low);const fog=new T.Fog(TOD[0].fog,52,120);scene.fog=fog;
  // the camera sits low behind the kicker so the machines loom as they come; wide screens sit a little higher and further back

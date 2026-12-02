@@ -11,6 +11,7 @@
  * nothing drawn on the menus. Measured in headless Chrome (swiftshader) on the heaviest modules: see the direction doc.
  */
 import * as T from 'three';
+import {gameRendererHost} from '../gameRendererHost';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {comicOn} from '../../graphics/comicLook';
 import {RB,topAt,type World,type Piece,type Surf,type RollState,type RollEvent,type Theme} from './core';
@@ -227,7 +228,7 @@ function ballGeom(r:number){
 export type RollballView=ReturnType<typeof createRollballView>;
 export function createRollballView(canvas:HTMLCanvasElement,opts:{reduced:boolean;mobile:boolean}){
  const {reduced,mobile}=opts;
- const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'low-power',alpha:false});
+ const rendererParams={canvas,antialias:!mobile,powerPreference:'low-power',alpha:false},hostRenderer=gameRendererHost();/* arcade games in-page (lib/arcade/gameHost.ts): the island's renderer when hosted; else its own, as before */const renderer=hostRenderer?hostRenderer(rendererParams):new T.WebGLRenderer(rendererParams);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.1,140);
  const ramp=toonRamp(),disposables:{dispose():void}[]=[ramp];
