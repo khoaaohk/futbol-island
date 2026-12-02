@@ -42,7 +42,7 @@ export interface ArcadeParty {
 const SPAWN = ARCADE_ROOM.spawn;
 const SPAWN_WINDOW_MS = 4000;
 
-export function createArcadeParty(opts: { phone: boolean; reduced: boolean }): ArcadeParty | null {
+export function createArcadeParty(opts: { phone: boolean; reduced: boolean; /** false: in-page (the island runtime keeps the beat, lib/rooms/arcadeInpageParty.ts). */ ownBeat?: boolean }): ArcadeParty | null {
   registerStations();
   // The avatar layer's own container: it lives as long as the page and is moved between hub scenes.
   const group = new T.Group();
@@ -63,6 +63,7 @@ export function createArcadeParty(opts: { phone: boolean; reduced: boolean }): A
       return out;
     },
     station: arcadeStationAt,
+    ...(opts.ownBeat === false ? { ownBeat: false } : {}),
   });
   if (!party) return null;
   let slots = -1, spawnUntil = 0;

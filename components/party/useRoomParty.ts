@@ -12,6 +12,7 @@ import { multiplayerLock, subscribeMultiplayerAllowed } from '@/lib/multiplayerA
 import type { RoomParty } from '@/lib/multiplayer/roomParty';
 import { STATION, type RoomLocal } from '@/lib/multiplayer/presence'; // pure constants (no connection, no three.js)
 import { Emote } from '../../multiplayer/protocol';
+import { inpagePartyOn } from '@/lib/rooms/inpageParty'; // rooms party: `room_party=0` = in-page rooms draw no friends (presence only)
 // Flag off, the room pages load NO party code (verifier, Oct 22 2026: the Konbini, Museum and Kit Shop pages shipped the connection,
 // the avatar layer and the chip in their first chunks): the layer is a dynamic import behind multiplayerEnabled(), as in the Arcade.
 // Public island (Nov 11 2026): the same dynamic chunk also brings the presence helpers (publicWorld.resumeRoomConnection: back into
@@ -60,7 +61,7 @@ export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: num
   }, [allowed, lock]);
   useEffect(() => {
     const host = hostRef.current;
-    if (!ready || !host || !allowed || !multiplayerEnabled()) return;
+    if (!ready || !host || !allowed || !multiplayerEnabled() || (islandRef.current && !inpagePartyOn())) return;
     let dead = false, layer: RoomParty | null = null;
     loadLayer().then(({ createRoomParty, partyConnection, partyLook, worldResumeAllowed, resumeRoomConnection }) => {
       if (dead) return;
@@ -81,7 +82,7 @@ export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: num
       if (!layer) return;
       const l0 = layer;
       host.setFriendLayer(l0);
-      islandRef.current?.setRoomLayer(l0);
+      if (islandRef.current) { islandRef.current.setRoomLayer(l0); l0.warpNext(); } // in-page: the first room pose is a jump from the door (+ retry), as after a page's Welcome
       host.wakeRemote();
       setHandle({
         layer: l0, room,

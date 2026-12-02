@@ -20,12 +20,13 @@ import { armEntryWarp, fillRoomBody, roomPoseState, type RoomLocal } from './pre
 import { displayName, partyStore } from './store';
 import { attachWorldConnection } from './publicWorld';
 import { hiddenStrangers, onHiddenStrangers } from './strangers';
+import { memoPoses, startPoseMemo } from './poseMemo';
 
 // One connection per page, shared by the page's friend layer and its party UI (PartyHost on the island, RoomPartyChip in rooms).
 let shared: PartyConnection | null = null;
 let unbind: (() => void) | null = null;
 export function partyConnection(): PartyConnection {
-  if (!shared) { shared = createPartyConnection(); unbind = bindConnection(shared); attachWorldConnection(shared); }
+  if (!shared) { shared = createPartyConnection(); unbind = bindConnection(shared); attachWorldConnection(shared); startPoseMemo(shared); }
   return shared;
 }
 // Local Hide / Mute choices from the party sheet (PartyHost) or the room roster. Module-level so a layer created later still applies them.
@@ -325,6 +326,17 @@ export function createRoomParty(ctx: RoomPartyCtx): RoomParty | null {
   });
   const { conn, avatars, poses, active, ids } = core;
   coreIds = ids;
+  // Rooms party (in-page room, ownBeat false): no Welcome arrives for a layer made mid-session, and the relay never re-sends a pose this
+  // page already had, so seed same-room friends from the page's pose memo (poseMemo.ts) as a room page seeds from its Welcome.
+  if (ctx.ownBeat === false) {
+    const t0 = now();
+    for (const [id, b0] of Array.from(memoPoses())) {
+      if (id === core.you || ids.indexOf(id) < 0 || roomOf(b0 as PoseBody) !== room || !seedable(b0 as PoseBody)) continue;
+      const b = b0.slice() as PoseBody;
+      last.set(id, b.slice()); core.interp.push(id, b, t0); lastChangeAt = t0;
+    }
+    if (last.size) wake();
+  }
 
   // A sampled room pose -> what the avatar layer draws: room-local height, a walk speed from the mode, no door fade while here (zone
   // Main = "standing in this room"), the busy kind from this room's own layout. A friend who left keeps zone Indoors: the door fade.
