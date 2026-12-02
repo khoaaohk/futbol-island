@@ -48,6 +48,9 @@ export const feedLagFps=(watch:FeedLagWatch,tier:number)=>tier>=2?FEED_LAG_FPS.h
 export const FEED_RUN_SPEED=8;
 /** A picture may render this frame: seated, or on foot (not airborne, not on a ride) and not faster than FEED_RUN_SPEED. */
 export const feedMayRun=(grounded:boolean,speed:number,seated:boolean)=>seated||grounded&&speed<=FEED_RUN_SPEED;
+/** Hovering still in the air (jetpack / glide, camera still for FEED_STILL) counts as on foot for the feed: a spectator hovering in
+ *  front of the screen sees the live picture as before (Dec 2 verify, views-diff south view); moving through the air never does. */
+export const feedFooting=(grounded:boolean,still:boolean)=>grounded||still;
 /** The FIRST picture (the target, the overlay, the first render) also needs the prewarm done and the player standing still on foot
  *  or seated: flying or running past never starts the feed (SMOOTH-15-FLIGHT: a 459-647 ms first-render freeze in flight). */
 export const feedMayStart=(o:{grounded:boolean;still:boolean;seated:boolean;warmed:boolean})=>o.warmed&&(o.seated||o.grounded&&o.still);

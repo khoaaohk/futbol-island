@@ -26,7 +26,7 @@ import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
 import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';
 import {lagOn} from '../lagSwitches';
-import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,feedTargets,FEED_RUN_SPEED,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
+import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,feedFooting,feedTargets,FEED_RUN_SPEED,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
 
 // lag_feed (Dec 2 2026, STADIUM-LAG-DEC2.md "fixes"; default ON since Dec 2 verify, &lag_feed=0 = the Nov 30 feed): (a) the target is flagged like the main pass's own (ink) target (an "XR"
 // target, sRGB, plain RGBA8), so three builds the SAME program keys as the main pass (tone mapping + sRGB output): the feed reuses the
@@ -284,7 +284,8 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    broadcastView.frustum=null;// set again below only while the feed renders (fieldRuntime then draws what the feed camera sees)
    if(mode==='off'){show('none');if(lag&&target)release();return false;}
    if(!mesh)build();
-   if(lag&&ball&&grounded&&camSpeed<=FEED_RUN_SPEED&&dc<FEED_RADIUS+FEED_WARM_AHEAD&&tier<LOWEST_TIER)prewarm(renderer,scene,camera);/* on foot only: zero cost in flight */// lag_feed: programs + textures a few per frame before the first picture
+   const still=stillFor>=FEED_STILL.seconds,footing=feedFooting(grounded,still);// lag_feed: hovering still = on foot
+   if(lag&&ball&&footing&&camSpeed<=FEED_RUN_SPEED&&dc<FEED_RADIUS+FEED_WARM_AHEAD&&tier<LOWEST_TIER)prewarm(renderer,scene,camera);/* on foot only: zero cost in flight */// lag_feed: programs + textures a few per frame before the first picture
    if(mode==='card'){show('card');return false;}
    // Feed mode: the back face must face the camera (the camera south of it) and be inside the frustum.
    camera.updateMatrixWorld();
@@ -296,7 +297,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    stats.watch=watching?(lag?feedLagWatch:feedWatch)({cover:stats.cover,still:stillFor>=FEED_STILL.seconds,seated}):'still';
    // lag_feed: no picture while airborne / on a ride / faster than walking (hold, then the card); the FIRST picture also needs the
    // player standing still (or seated) on foot with the prewarm done, so flying or running past never starts the feed (SMOOTH-15-FLIGHT).
-   if(lag&&watching&&stats.watch!=='none'&&(!feedMayRun(grounded,camSpeed,seated)||!target&&!feedMayStart({grounded,still:stillFor>=FEED_STILL.seconds,seated,warmed:warm2==='done'})))stats.watch='none';
+   if(lag&&watching&&stats.watch!=='none'&&(!feedMayRun(footing,camSpeed,seated)||!target&&!feedMayStart({grounded:footing,still,seated,warmed:warm2==='done'})))stats.watch='none';
    if(stats.watch==='none'){stats.held++;show(last>-Infinity&&nowMs-last<FEED_HOLD_S*1000?'feed':'card');return false;}
    ensureTarget(renderer,scene);
    if(warm!=='ready'){show('card');return false;}

@@ -32,6 +32,11 @@ ok('lag_stadres: 2.0 only with the switch on, inside the area, a match live; Mot
  for(const [sharp,want] of [[3,2],[2,0],[1.75,0]]){const r=new Q.MotionResolution(sharp,true,sharp-.5);r.update(0,false);r.setLimit(L.stadiumResLimit(true,true,true));const got=r.update(10,false);assert.equal(got,want,`sharp ${sharp}`);}
 });
 
+ok('lag_feed: hovering still counts as on foot (the live picture for a hovering spectator); moving in the air never starts it',()=>{
+ assert.equal(L.feedFooting(true,false),true);assert.equal(L.feedFooting(false,true),true);assert.equal(L.feedFooting(false,false),false);
+ assert.equal(L.feedMayStart({grounded:L.feedFooting(false,false),still:false,seated:false,warmed:true}),false);
+});
+
 ok('lag_matchidle: watched = joined, viewing, or in the bowl with the pitch in view',()=>{
  const w=o=>L.stadiumWatched({x:-205,z:-30,pitchInView:true,joined:false,viewing:false,...o});
  assert.equal(w({}),true);assert.equal(w({pitchInView:false}),false);
