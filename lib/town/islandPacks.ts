@@ -582,7 +582,11 @@ export const PB_AREA_AFFORD_MS=15000;
  *  project's reference desktop, prebuiltSignals.ts cpuFactor), in ms of arrival-set download it can afford. Both builds scale with the
  *  CPU, so the affordable download is PB_ALL_GAIN_MS x the factor (clamped to PB_ALL_CPU_MIN..MAX). Calibrated from the P6 table
  *  (P6-EVERYONE-DEC2.md): see the constant's comment there. */
-export const PB_ALL_GAIN_MS=3000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
+// Calibration (P6 table, Dec 2, 3 runs each, forced packs vs device, Chrome): packs cold = packs warm + k x pure download (k 1.3-1.5:
+// many requests + latency); break-even download = (device - packs warm) / k: desktop 1x (7.5 - 3.0) / 1.4 = 3.2 s; Pixel 4x Wi-Fi
+// (24.7 - 10.0) / 1.45 = 10.1 s; Fast 4G 2x (23.6 - 8.0) / 1.27 = 12.3 s. Per CPU unit the lowest is ~2.6 s: at the edge the packs come
+// in within ~5 % of the device build (the "never > 10 % slower" rule).
+export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** P6: the island bytes before frame 0 per byte of arrival packs (the baked pictures + snapshot files come with them): measured Dec 2,
  *  comic-c80f9c5be8, pb_tex + pb_snap + pb_area on: 10.8 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs. */
 export const PB_ALL_BYTES_X=1.9;
