@@ -1,11 +1,12 @@
 import Breadcrumbs from '@/components/site/Breadcrumbs';
-import {allShots,gameById,GAME_NAMES,GAMES_NAMES,type GameId,type GamePage,type GameShot} from '@/lib/site/games';
+import {allShots,gameById,GAME_ALSO,GAME_FACTS,GAME_KIND,andList,GAME_NAMES,GAMES_NAMES,GAMES_PATH,gameTypeAnchor,gameTypeOf,gameTypes,type GameId,type GamePage,type GameShot} from '@/lib/site/games';
+import {DataTable,LinkList,Section} from '@/lib/site/GuideParts';
 import {GAMES_HERO_PHONE,GAMES_LEAD_CLIP,gameClip,gameStills,islandClips,islandStills,type GameClip} from '@/lib/site/gameMedia';
 import LoopClip from './LoopClip';
 import {posterSrcSet} from '@/lib/site/learnMedia';
 import {watchPathFor} from '@/lib/site/videos';
 import {PLAY_PATH,type Crumb} from '@/lib/site/seo';
-import {PLAY_NOW,PLAY_WORKS,cardShot,howToPlay,stageShots} from '@/lib/site/gamePlay';
+import {GAME_CONTROLS,PLAY_NOW,PLAY_WORKS,cardShot,howToPlay,stageShots} from '@/lib/site/gamePlay';
 import site from '@/app/(site)/site.module.css';
 import g from './games.module.css';
 import lib from '@/components/site/library.module.css';
@@ -148,3 +149,26 @@ export function IslandGallery({skip}:{skip?:string}={}){
  </ul>;
 }
 export const gamesCss=g;
+/** Dec 1 2026 (seo-games): a game page's answer box under the stills: the kind of game (a link to its group on /games), the football
+ *  skill, ages, play time, the controls on a phone and on a keyboard, the other names searchers use and what it costs. Every value
+ *  comes from the registry (lib/site/games.ts GAME_FACTS, GAME_ALSO, GAME_TYPES; lib/site/gamePlay.ts GAME_CONTROLS). Reuses the
+ *  guides' DataTable, so it stacks on a phone like every other table. */
+const cap=(s:string)=>s[0].toUpperCase()+s.slice(1);
+export function GameGlance({game}:{game:GamePage}){
+ const f=GAME_FACTS[game.id],[ph,pc]=GAME_CONTROLS[game.id],t=gameTypeOf(game.id);
+ return <Section id="glance" title={`${game.name} at a glance`}>
+  <DataTable label={`${game.name} at a glance`} head={['Question','Answer']} rows={[
+   ['Kind of game',<a key="t" href={`${GAMES_PATH}#${gameTypeAnchor(t)}`}>{t.name}</a>],
+   ['Football skill',game.skill],['Ages',f.ages],['Play time',f.time],
+   ['Phone or tablet',cap(ph)],['Computer',cap(pc)],['Also called',GAME_ALSO[game.id]],
+   ['Price','Free: no ads, no sign-up, nothing to download']]}/>
+ </Section>;
+}
+/** Dec 1 2026 (seo-games): the /games hub's groups, one per kind of game people search for (lib/site/games.ts GAME_TYPES). */
+export function GameTypes(){
+ return <>{gameTypes().map(t=><div key={t.id} id={gameTypeAnchor(t)}>
+  <h3 className={site.h3}>{t.name}: {andList(t.pages.map(x=>GAME_KIND[x.id]))}</h3>
+  <p>{t.lead}</p>
+  <LinkList links={t.pages.map(x=>({path:x.path,name:`${x.name}: ${x.h1.split(':')[0].toLowerCase()}`}))}/>
+ </div>)}</>;
+}

@@ -1,7 +1,7 @@
 import * as ReactDOM from 'react-dom';
 import JsonLd from '@/components/seo/JsonLd';
 import {posterSrcSet} from '@/lib/site/learnMedia';
-import {ClipFigure,GameFeature,GamesHero,HERO_SIZES,ISLAND_FEATURE_KEY,IslandBand,IslandGallery,QuickPlay,gamesCss} from '@/components/site/games/GameParts';
+import {ClipFigure,GameFeature,GameTypes,GamesHero,HERO_SIZES,ISLAND_FEATURE_KEY,IslandBand,IslandGallery,QuickPlay,gamesCss} from '@/components/site/games/GameParts';
 import {DataTable,Section} from '@/lib/site/GuideParts';
 import {FaqBand,GuidesBand,PickBand,SafeBand} from '@/components/site/games/GamesLower';
 import {BOARD_LINE,GAME_FACTS,GAME_FOOT,GAME_PAGES,GAMES_HUB,GAMES_NAMES,GAMES_WORD,NEWEST_GAMES,gameCrumbs,gameListLd,gamesHubLd,learnTopic} from '@/lib/site/games';
@@ -18,7 +18,7 @@ const H=GAMES_HUB;
 export const metadata=pageMeta(H.title,H.description,H.path,{whole:true,type:'website',image:{url:H.og,alt:H.ogAlt}});
 // Batch 3 (Nov 20 2026): Overview (the hero, #top) is the first entry; the island game now lives in the hero, so it has no entry of its own.
 // Nov 22 2026 (play now): the quick-play grid comes straight after the hero, before the long sections.
-const MENU:readonly (readonly [string,string])[]=[['#quick','Play a game now'],['#table','All games at a glance'],['#daily','New every day'],...GAME_PAGES.map(g=>[`#game-${g.id}`,g.name] as const),
+const MENU:readonly (readonly [string,string])[]=[['#quick','Play a game now'],['#table','All games at a glance'],['#daily','New every day'],...GAME_PAGES.map(g=>[`#game-${g.id}`,g.name] as const),['#types','Games by type'],
  ['#island','Inside the island'],['#pick','Which game to start with'],['#safe','For parents and coaches'],['#faq','Questions'],['#guides','Learn the ideas']];
 export default function GamesHub(){
  // The lead clip's poster (GAMES_LEAD_CLIP, in the hero) is the page's LCP: preload it at high priority.
@@ -67,6 +67,11 @@ export default function GamesHub(){
     {HERO_CLIP&&<ClipFigure c={HERO_CLIP}/>}
    </div>
    <ul className={`${gamesCss.features} ${gamesCss.bleed}`}>{GAME_PAGES.map(g=><GameFeature key={g.id} game={g}/>)}</ul>
+  </Section>
+  {/* Dec 1 2026 (seo-games; owner: /games is a working page, so this is only ADDED, below the existing list): the games grouped by the kind of game people search for (lib/site/games.ts GAME_TYPES); Futbol Island itself is the main game */}
+  <Section id="types" title="Free soccer games by type">
+   <p>Pick the kind of game you want. Every game opens in the browser, and the main game is Futbol Island itself, a free 3D island to explore (the gold button at the top opens it). Want questions instead? Try the <a href="/learn/soccer-quiz-for-kids">soccer quiz for kids</a>.</p>
+   <GameTypes/>
   </Section>
   <Section id="island" title="Inside the island">
    <p>The arcade is one room of Futbol Island, a whole 3D island to explore. Walk or fly around it, fish from the pier, play a match on the beach, design a kit and visit the football museum.</p>

@@ -139,7 +139,7 @@ export const ALL_GAME_PAGES:readonly GamePage[]=[
   harder:['Inside a run the pace and the patterns build with distance, and hills and bends get steeper.','Each cleared round then adds a little more: the pace rises by a few percent, defensive lines stand closer together and more defenders drift across lanes before they set.',
    'From the second round rolling balls appear, and later rounds add jump-then-slide combinations and defenders in front of the goal. One lane always stays open.','The round bonus grows too: 1,000 points for the first round, 1,500 for the second, and so on.'],
   parents:[PARENTS_SAFE,'Skill: reading a defender early, timing a move and finishing. The phone layout is played upright with one or two thumbs, with large buttons.','Session length: a few minutes a run, and the end of a round is a natural place to stop.'],
-  faq:[free('Breakaway Run',true),{q:'Does Breakaway Run work on a phone or a school Chromebook?',a:DEVICE+' On a computer it is played with the arrow keys and the space bar.'},
+  faq:[free('Breakaway Run',true),{q:'Is Breakaway Run a dribbling game?',a:'Yes. It is a soccer dribbling game in the shape of an endless runner: you dribble down three lanes, step round defenders as they come into your lane and beat the goalkeeper when a goal appears.'},{q:'Does Breakaway Run work on a phone or a school Chromebook?',a:DEVICE+' On a computer it is played with the arrow keys and the space bar.'},
    {q:'How do you play Breakaway Run?',a:'Change lane to run round defenders, jump over slide tackles, slide under the line when the game calls for it, and use the skill move when a defender is close. At the goal, line up with the gap and shoot. You lose a heart when you are tackled, and the run ends when the hearts are gone.'},
    {q:'What age is Breakaway Run for?',a:'Futbol Island is made for children aged 7 to 12. The Warm-up route is the gentle start; Night Derby and above are for players who want a hard game.'},
    {q:'Is Breakaway Run really endless?',a:'Yes. A goal line clears the round and the road carries on with your score and hearts. Each round is a little harder than the last, and the run ends only when you run out of hearts.'}]},
@@ -222,7 +222,7 @@ export const ALL_GAME_PAGES:readonly GamePage[]=[
   harder:['Endless Run opens with two gentle puzzles with Scan switched on.','From level 5 Scan is gone and only the hint key remains. From level 6 there is a thinking clock: 45 seconds at first, shorter at each level, down to 15.',
    'From level 7 an extra defender is added beside the lanes; from level 10 there are no hints; later the extra defender presses, and then there are two.','Every remixed puzzle is checked by the game before it is shown, so there is always a solution.'],
   parents:[PARENTS_SAFE,'Skill: reading space and passing lanes, patience, and the offside rule. It is one of the calmest games in the arcade: no timer on the early levels and soft sound.','Session length: a puzzle takes ten seconds to a minute, so it fits any spare moment. No coins are needed to play.'],
-  faq:[free('Pass Puzzles',false),{q:'Does Pass Puzzles work on a phone or a school Chromebook?',a:DEVICE+' On a computer you draw the pass with the mouse or a trackpad.'},
+  faq:[free('Pass Puzzles',false),{q:'Are there soccer puzzle games for kids?',a:'Yes: four of the arcade games are puzzles. Pass Puzzles is about passing lanes and the offside line, Line Up! is a block puzzle, Trophy Drop is a merge game and Roll It In is a rolling-ball puzzle. All are free in the browser.'},{q:'Does Pass Puzzles work on a phone or a school Chromebook?',a:DEVICE+' On a computer you draw the pass with the mouse or a trackpad.'},
    {q:'How do you play Pass Puzzles?',a:'Drag from the player with the ball to a team-mate, or to the goal to shoot. If no defender can reach the line, the pass arrives. Link the passes until you score. A line that turns red is blocked: look for another lane.'},
    {q:'What age is Pass Puzzles for?',a:'Futbol Island is made for children aged 7 to 12. The first puzzles need one pass and no reading; the later ones are a real test for older children and for adults.'},
    {q:'Does Pass Puzzles teach the offside rule?',a:'Yes. Several puzzles draw the offside line on the pitch and flag a pass to a player beyond it, so children see when a run starts too early. The offside guide on this site explains the rule with diagrams.'},
@@ -399,7 +399,7 @@ export const ALL_GAME_PAGES:readonly GamePage[]=[
   tips:['Watch the ring, not the pad: tap as the ball sits in it.','If you are a little early or late every time, run the timing check again from the start card.','Before a trick, look at its picture on the ball: a circle means swipe round, an arrow means swipe that way.'],
   harder:['Each track is faster than the last, from 80 to 140 beats a minute, with more touches between the drum hits.','New tricks join from the second track on, and the weak-foot part gets longer.','Medals: Bronze at 4,000 points, Silver at 10,000 and Gold at 20,000.'],
   parents:[PARENTS_SAFE,'Skill: timing and both feet. The results card says what went wrong most, such as tapping early.','Session length: a track lasts about a minute. The game can be played with the sound off. No day streaks, no timers.'],
-  faq:[free('Keepy-Uppy Beat',true),{q:'Does Keepy-Uppy Beat work on a phone or a school Chromebook?',a:DEVICE},
+  faq:[free('Keepy-Uppy Beat',true),{q:'Can you play keepy uppy online?',a:'Yes. Keepy-Uppy Beat is a free keepy uppy game online, also called kick ups: balls fall towards four pads (left foot, thigh, head and right foot) and you tap each one on the beat to keep the ball up. It runs in the browser on a phone or a computer.'},{q:'Does Keepy-Uppy Beat work on a phone or a school Chromebook?',a:DEVICE},
    {q:'How do you play Keepy-Uppy Beat?',a:'Tap the foot, thigh and head pads as each ball lands in its ring, on the beat. You can play with the sound off: every ball falls into a ring, so you can play by watching.'},
    {q:'What age is Keepy-Uppy Beat for?',a:'Futbol Island is made for children aged 7 to 12. The first track is the slowest, at 80 beats a minute; each track after it is faster and adds more touches.'},
    {q:'Does it teach real juggling?',a:'It teaches the parts you can learn on a screen: the rhythm, which part of the body to use, using both feet and the names of real tricks. Then take a real ball: drop it, one touch, catch it, and count your record.'},
@@ -432,7 +432,7 @@ export const ALL_GAME_PAGES:readonly GamePage[]=[
   tips:['Look at the whole scene, not just the middle: the far windows and the top tiers score the most.','Take the target nearest your swipe line first, then the next.','Watch for the gold mascot: it gives three balls a flick.','Leave the coach and the referee alone.'],
   harder:['The first targets stay up for over three seconds; by the end of the round they hide after a second and a half.','Only two targets show at the start, and up to five later.','No coach, referee or quick peeker pops up in the first ten seconds; after that they do.'],
   parents:[PARENTS_SAFE,'Skill: scanning and quick decisions. The results card gives one tip from the round.','Session length: a round lasts under a minute. The game can be played with the sound off. No day streaks.'],
-  faq:[free('Pop-Up Shot',true),{q:'Does Pop-Up Shot work on a phone or a school Chromebook?',a:DEVICE},
+  faq:[free('Pop-Up Shot',true),{q:'Is Pop-Up Shot a penalty game?',a:'Not quite. There is no goalkeeper: targets pop up near, in the middle and far away, and you pick one and shoot from a rack of five balls. It trains looking up before you strike. For bending a still ball, as in a free kick, try Flick It.'},{q:'Does Pop-Up Shot work on a phone or a school Chromebook?',a:DEVICE},
    {q:'How do you play Pop-Up Shot?',a:'Swipe anywhere to flick a ball: the direction is the aim and the speed is the power. Knock down as many targets as you can before they hide, and leave the coach and the referee alone.'},
    {q:'What age is Pop-Up Shot for?',a:'Futbol Island is made for children aged 7 to 12. The first targets stay up for over three seconds, long enough for a seven-year-old to see, choose and flick; the round speeds up as it goes.'},
    {q:'How does a target game help with real football?',a:'Before a pass or a shot, good players look up and choose quickly. Pop-Up Shot trains that habit: scan, pick the best target and strike before it is gone.'}]},
@@ -463,7 +463,7 @@ export const ALL_GAME_PAGES:readonly GamePage[]=[
   tips:['Pick one target before you swipe. The line at the start of each stage says what that place is about.','Look for a row: a flick through two or three targets in a line scores far more than one.','If the ball keeps flying too high, make the swipe shorter, not slower.'],
   harder:['Each place sets its own problem, from a row of cans to a fence to lift over, and gives a little less help with the aim.','The first kicks show a dotted flight and a finger that draws the swipe; after that you are on your own.','The Island Stadium, at night, has a wall of mannequins and a keeper in front of the goal.'],
   parents:[PARENTS_SAFE,'Skill: striking a still ball, curl and the weight of a shot. Every curled kick names the part of the foot, and the results card gives one tip from what just happened.','Session length: a stage is six to eight flicks, a couple of minutes. The game can be played with the sound off. No timers.'],
-  faq:[free('Flick It',true),{q:'Does Flick It work on a phone or a school Chromebook?',a:DEVICE},
+  faq:[free('Flick It',true),{q:'Where can kids play a free kick game online for free?',a:'Right here. Flick It is a free kick game for kids that opens in the browser, with no download, no ads and no sign-up. Swipe up through the still ball to curl it over walls at targets and sometimes a goal; on a computer, aim with the arrow keys.'},{q:'Does Flick It work on a phone or a school Chromebook?',a:DEVICE},
    {q:'How do you play Flick It?',a:'Swipe up through the ball. A faster swipe kicks harder, a longer one lifts the ball, and bending the swipe bends the ball. Hit as many targets as you can with each flick.'},
    {q:'What age is Flick It for?',a:'Futbol Island is made for children aged 7 to 12. The Back Garden is the gentlest place, with the aim shown for the first kicks; the Rooftop Cage and the Island Stadium suit older children.'},
    {q:'Is Flick It a real free kick game?',a:'It is about the striking part of a free kick: a still ball, a wall to get round or over, and a keeper at the stadium. Most of the targets are not goals but cans, tyres, balloons and bells, so you learn to pick a target and hit it.'},
@@ -493,7 +493,7 @@ export const ALL_GAME_PAGES:readonly GamePage[]=[
   tips:['Take the kick the game suggests until you know the course: it picks by the distance and the lie.','On the green, read the arrows first, then aim a little uphill of the cup.','A chip stops soon after it lands; a long kick runs on. Use the chip when the cup is near trouble.'],
   harder:['The holes run from 48 metres to 140, with more hills, more water and wind in your face on the Summit.','The flight preview is shown in full on the first three holes, only partly on the next three and less on the last three.','Par for the course is 34. Matching it takes the right kick and the right weight on almost every hole.'],
   parents:[PARENTS_SAFE,'Skill: choosing a kick and its weight. Every kick names the part of the foot, and a tip after each hole says what went right or wrong.','Session length: a hole takes a minute or two, and you can play one hole or all nine. The game can be played with the sound off. No timers.'],
-  faq:[free('FootGolf Island',true),{q:'Does FootGolf Island work on a phone or a school Chromebook?',a:DEVICE},
+  faq:[free('FootGolf Island',true),{q:'Can you play footgolf online for free?',a:'Yes. FootGolf Island is a free footgolf game online, also called football golf, soccer golf or footy golf: nine 3D holes round the island, played in the browser with nothing to download. Kick the ball into each hole in as few kicks as you can.'},{q:'Does FootGolf Island work on a phone or a school Chromebook?',a:DEVICE},
    {q:'How do you play FootGolf Island?',a:'Pick a kick (long kick, chip, pass or putt), drag back from anywhere like a catapult and let go. Get the ball into the cup in as few kicks as you can.'},
    {q:'What age is FootGolf Island for?',a:'Futbol Island is made for children aged 7 to 12. The first holes are short and show the whole flight of the ball; the later ones are longer, with less help.'},
    {q:'What is footgolf?',a:'Footgolf is a real sport: golf played with a football on a course, kicking the ball into a large cup in as few kicks as possible. The cups are about half a metre across.'},
@@ -602,3 +602,39 @@ export const gamesHubLd=()=>({'@context':'https://schema.org','@type':'Collectio
  description:GAMES_HUB.description,inLanguage:'en',isAccessibleForFree:true,audience:KIDS_AUDIENCE,image:abs(GAMES_HUB.og),
  datePublished:GAMES_UPDATED,dateModified:pageModified(GAMES_PATH,GAMES_UPDATED),
  isPartOf:{'@type':'WebSite',name:SITE_NAME,url:SITE_URL+'/'},publisher:PUBLISHER,mainEntity:{'@id':GAMES_LIST_ID}});
+/* ---- Dec 1 2026 (seo-games): games by type, and the names searchers use ----
+ * The hub's head terms ("soccer games for kids online") are won by big game portals on site authority; the game pages rank for the
+ * kind of game a searcher names ("football tennis game", "footy golf online game"). So the hub groups the games by the kind of game
+ * people search for (Google autocomplete, Dec 1 2026: "soccer puzzle games", "free kick games", "juggling game soccer", "dribbling
+ * games soccer", "soccer skills games for kids"), every game page says which group it is in, and each page carries an "At a glance"
+ * answer box (skill, ages, play time, controls, other names). Every listed game is in exactly one group (tests/seo-games.cjs). */
+export type GameTypeId='shooting'|'skills'|'puzzle'|'arcade';
+export type GameType={id:GameTypeId;name:string;lead:string;games:readonly GameId[]};
+export const GAME_TYPES:readonly GameType[]=[
+ {id:'shooting',name:'Shooting games',lead:'Aim, bend and strike the ball.',games:['flickit','popup','ballblaster','footgolf']},
+ {id:'skills',name:'Ball skills games',lead:'Soft touches and quick feet.',games:['keepyuppy','runner','tennis']},
+ {id:'puzzle',name:'Soccer puzzle games',lead:'Think first, then play the ball.',games:['puzzle','lineup','trophydrop','rollball']},
+ {id:'arcade',name:'Quick arcade games',lead:'One finger and a few minutes, each built around one football idea.',games:['pinball','airhockey','snake','kitrush']},
+];
+/** Each game's kind in its group heading ("Shooting games: free kicks, target practice, …"): named only while the game is listed
+ *  (tests/seo-games-gate.cjs: the hub never names an unlisted game's kind). */
+export const GAME_KIND:Readonly<Record<GameId,string>>={flickit:'free kicks',popup:'target practice',ballblaster:'a soccer shooter',footgolf:'footgolf',
+ keepyuppy:'juggling',runner:'dribbling',tennis:'football tennis',puzzle:'passing puzzles',lineup:'a block puzzle',trophydrop:'a merge game',
+ rollball:'a rolling-ball puzzle',pinball:'pinball',airhockey:'air hockey',snake:'snake',kitrush:'a swipe game'};
+export const andList=(xs:readonly string[],and='and')=>xs.length>1?`${xs.slice(0,-1).join(', ')} ${and} ${xs[xs.length-1]}`:xs.join('');
+/** Dec 1 2026 (owner: "only focus on pages that are not working for now, top pages, keep them since they are working"): game pages
+ *  that already earn clicks (>= 5 clicks Nov 9-29, or >= 3 % click rate on >= 30 impressions) keep their content exactly as it is:
+ *  no At a glance box, no new question. Futbol Tennis: 259 impressions, 7 clicks. */
+export const PROTECTED_GAME_IDS:ReadonlySet<GameId>=new Set<GameId>(['tennis']);
+export const gameTypeAnchor=(t:GameType)=>`type-${t.id}`;
+/** The groups with their listed games (a group with no listed game is left out). */
+export const gameTypes=(listed:readonly GamePage[]=GAME_PAGES)=>GAME_TYPES.map(t=>({...t,pages:t.games.map(id=>listed.find(x=>x.id===id)).filter((x):x is GamePage=>!!x)})).filter(t=>t.pages.length>0);
+export const gameTypeOf=(id:GameId)=>GAME_TYPES.find(t=>t.games.includes(id))!;
+/** Other names for each kind of game, the words searchers type (autocomplete, Dec 1 2026). Only names that describe the game truly. */
+export const GAME_ALSO:Readonly<Record<GameId,string>>={
+ kitrush:'Soccer swipe game, team kit game',snake:'Soccer snake game, formations game',runner:'Soccer dribbling game, endless runner',
+ tennis:'Football tennis, soccer tennis, foot tennis',pinball:'Football pinball, soccer pinball',puzzle:'Soccer passing game, soccer puzzle game',
+ airhockey:'Soccer air hockey, football air hockey',lineup:'Soccer block puzzle',trophydrop:'Soccer merge game, drop puzzle',
+ rollball:'Ball rolling puzzle, rolling ball game',ballblaster:'Soccer shooting game, shooter',keepyuppy:'Keepy uppy, kick ups, soccer juggling game',
+ popup:'Soccer target game, target practice',flickit:'Free kick game, curve kick game',footgolf:'Football golf, soccer golf, footy golf',
+};

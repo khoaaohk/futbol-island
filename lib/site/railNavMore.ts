@@ -19,8 +19,8 @@ const lib=(es=false)=>es?LIB_ES:LIB_EN;
 const rail=(label:string,hub:RailItem,groups:RailGroup[],es=false):Rail=>({label,up:[hub,lib(es)],groups:groups.filter(g=>g.items.length)});
 
 /** /games/<slug>: Back to all games, then the game page's own sections. */
-export function gameRail(name:string):Rail{
- return pageRail(`${name} on this page`,{href:GAMES_HUB.path,name:'All games'},[sec('what','What it is'),sec('how','How to play'),sec('teaches','What it teaches'),
+export function gameRail(name:string,glance=true):Rail{
+ return pageRail(`${name} on this page`,{href:GAMES_HUB.path,name:'All games'},[...(glance?[sec('glance','At a glance')]:[]),sec('what','What it is'),sec('how','How to play'),sec('teaches','What it teaches'),
   sec('tips','Tips'),sec('harder','Difficulty'),sec('parents','For parents'),sec('faq','Questions'),sec('again','Play again'),sec('more','More games'),sec('island','The whole island')]);/* Nov 24 2026: the Play again section */
 }
 

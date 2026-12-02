@@ -1,4 +1,4 @@
-import type {GameId,GamePage} from '@/lib/site/games';
+import type {GameId,GamePage,GameTypeId} from '@/lib/site/games';
 import kitrush from './games/kitrush.json';
 import snake from './games/snake.json';
 import runner from './games/runner.json';
@@ -85,3 +85,21 @@ export const ES_BOARD_LINE='Tu mejor puntuación puede entrar en la tabla de ré
 export const esGuideLink=(l:{path:string;name:string;line:string},hasEs:(p:string)=>boolean,toEs:(p:string)=>string)=>
  hasEs(l.path)?{path:toEs(l.path),name:l.name,line:l.line}:{path:l.path,name:`${l.name} (en inglés)`,line:l.line};
 export type {GamePage};
+/** Dec 1 2026 (seo-games): the Spanish words for the hub's game groups and each game's other names (lib/site/games.ts GAME_TYPES,
+ *  GAME_ALSO), as searched in Spanish ("juegos de fútbol para niños", "juegos de tiros libres", "dominadas", "fútbol tenis"). */
+export const GAME_TYPES_ES:Readonly<Record<GameTypeId,{name:string;lead:string}>>={
+ shooting:{name:'Juegos de tiros',lead:'Apunta, curva y golpea el balón.'},
+ skills:{name:'Juegos de habilidad con el balón',lead:'Toques suaves y pies rápidos.'},
+ puzzle:{name:'Juegos de fútbol de rompecabezas',lead:'Piensa primero y después juega el balón.'},
+ arcade:{name:'Juegos de arcade rápidos',lead:'Un dedo y pocos minutos, cada uno con una idea del fútbol.'},
+};
+export const GAME_KIND_ES:Readonly<Record<GameId,string>>={flickit:'tiros libres',popup:'tiro al blanco',ballblaster:'un juego de disparos',footgolf:'footgolf',
+ keepyuppy:'dominadas',runner:'regate',tennis:'fútbol tenis',puzzle:'rompecabezas de pases',lineup:'un rompecabezas de bloques',trophydrop:'un juego de combinar',
+ rollball:'una bola que rueda',pinball:'pinball',airhockey:'air hockey',snake:'la serpiente',kitrush:'un juego de deslizar'};
+export const GAME_ALSO_ES:Readonly<Record<GameId,string>>={
+ kitrush:'Juego de deslizar, juego de camisetas',snake:'Juego de la serpiente, juego de formaciones',runner:'Juego de regate, carrera sin fin',
+ tennis:'Fútbol tenis, futbol tenis',pinball:'Pinball de fútbol',puzzle:'Juego de pases, rompecabezas de fútbol',
+ airhockey:'Air hockey de fútbol',lineup:'Rompecabezas de bloques de fútbol',trophydrop:'Juego de combinar, rompecabezas de caída',
+ rollball:'Rompecabezas de bola rodante',ballblaster:'Juego de tiros de fútbol, juego de disparos',keepyuppy:'Dominadas, jueguitos, juego de malabares con el balón',
+ popup:'Tiro al blanco, juego de dianas',flickit:'Juego de tiros libres, juego de tiros con efecto',footgolf:'Fútbol golf, footgolf',
+};
