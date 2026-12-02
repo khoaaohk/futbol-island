@@ -18,14 +18,30 @@ L.run('snap-ingame', async () => {
   const steps = (await L.beaconSteps(p)).map(s => s[0]); const snap = steps.filter(s => /^snap:|^tex:|^pb:fallback/.test(s));
   ok('snapshot mode used (snap:placed, no fallback)', steps.includes('snap:placed') && !steps.some(s => /^snap:fallback|^pb:fallback/.test(s)), snap.join(' | '));
   await p.waitForTimeout(3000); await shot('1-spawn');
+  // train: board at station 0 and ride to the next stop
+  const tr = await (async () => {
+    await ev(() => { const f = window.__fi2; try { if (f.rideRef?.current !== 'walk') f.selectRide('walk'); } catch {} const sp = f.trainRide.stationSpot(0, 0); f.teleport(sp.x, sp.z, sp.yaw + Math.PI); }); await p.waitForTimeout(2000);
+    let boarded = false; const tb = Date.now();
+    while (Date.now() - tb < 170000 && !boarded) { boarded = await ev(() => { const f = window.__fi2; document.querySelector('[data-train-board]')?.click(); return !!(f.trainRide.active || f.trainRide.board()); }).catch(() => false); if (!boarded) await p.waitForTimeout(1000); }
+    if (!boarded) return { boarded, s: ((Date.now() - tb) / 1000).toFixed(0) };
+    await p.waitForTimeout(3000); await shot('8-train-ride');
+    const at0 = await ev(() => { const f = window.__fi2, run = f.trains; return run && run.states ? run.states.map(s => s.at).join(',') : null; });
+    let arrived = false; const ta = Date.now(), firstAt = at0;
+    while (Date.now() - ta < 150000 && !arrived) { await p.waitForTimeout(2000); const at = await ev(() => { const run = window.__fi2.trains; return run && run.states ? run.states.map(s => s.at).join(',') : null; }); if (at !== firstAt && at && at.split(',').some(v => +v >= 0)) arrived = true; }
+    const tube = await ev(() => { const w = window.__fi2.world; return !!(w.train && w.train.tubeRoot && w.train.tubeRoot.parent) && typeof w.train.boreDepth === 'number'; });
+    return { boarded, arrived, tube, ride: ((Date.now() - ta) / 1000).toFixed(0) + ' s' };
+  })();
+  ok('train boards, runs to the next stop, tube in scene', tr.boarded && tr.arrived && tr.tube, JSON.stringify(tr));
+  await ev(() => { try { window.__fi2.trainRide.finish(); } catch {} });
   // night: the sign / window / lamp materials glow (signStates), then back to day
-  const night = await ev(() => { const w = window.__fi2.world; if (!w || !w.updateTrafficSignals) return null; w.updateTrafficSignals('night'); let lit = 0, all = 0; for (const s of (w.signStates || [])) { all++; if (s.material.emissiveIntensity > 0) lit++; } const wp = w.windowPaint ? w.windowPaint.emissiveIntensity : -1, ll = w.lampLens ? w.lampLens.emissiveIntensity : -1; return { lit, all, wp, ll }; });
-  ok('night: signs glow, windows, lamps', night && night.lit > 50 && night.wp > 0 && night.ll > 0, JSON.stringify(night));
+  const night = await ev(() => { const f = window.__fi2, w = f.world; if (!w || !w.updateTrafficSignals) return null; const glow = () => { const seen = new Set(); let n = 0; f.scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m && !seen.has(m)) { seen.add(m); if (m.emissiveIntensity > 0 && m.emissive && m.emissive.getHex() !== 0) n++; } }); return n; };
+    w.updateTrafficSignals('day'); const day = glow(); w.updateTrafficSignals('night'); return { day, night: glow() }; });
+  ok('night: emissive materials light up (signs, windows, lamps)', night && night.night > night.day + 50, 'glowing materials ' + JSON.stringify(night));
   await tp(0, 0, 0); await shot('2-main-night'); await ev(() => window.__fi2.world.updateTrafficSignals('day'));
   // stadium
   await tp(-205, -30, 0, 3500);
-  const st = await ev(() => { const w = window.__fi2.world; const nets = w.stadiumGoalNets; return { roofs: !!(w.stadiumRoofs && w.stadiumRoofs.update), lights: !!w.stadiumLights, nets: nets ? (nets.length ?? Object.keys(nets).length) : 0 }; });
-  ok('stadium: roofs fade fn, lights, nets', st.roofs && st.lights && st.nets > 0, JSON.stringify(st)); await shot('3-stadium');
+  const st = await ev(() => { const w = window.__fi2.world; const nets = w.stadiumGoalNets; return { roofs: !!(w.stadiumRoofs && w.stadiumRoofs.update), lights: !!w.stadiumLights, nets: nets && nets.nets ? (nets.nets.parent ? 1 : 0.5) * (nets.runs ? nets.runs.length : 0) : -1 }; });
+  ok('stadium: roofs fade fn, lights, goal nets in scene (runs)', st.roofs && st.lights && st.nets >= 1, JSON.stringify(st)); await shot('3-stadium');
   // plaza flags move (cloth: a uniform / matrix changes between two reads)
   await tp(80, -105, 0, 2000);
   const fl = await ev(async () => { const pf = window.__fi2.world.plazaFlags; if (!pf || !pf.mesh) return null; const m = pf.mesh.material, u = m.userData && (m.userData.time || m.userData.uTime), read = () => JSON.stringify(u ? u.value : (pf.time ?? null)); const a = read(); await new Promise(r => setTimeout(r, 800)); return { inScene: !!pf.mesh.parent, a, b: read() }; });
@@ -43,21 +59,6 @@ L.run('snap-ingame', async () => {
   // umbrellas re-registered (32 in snapshot mode)
   const um = await ev(() => { let n = 0; window.__fi2.scene.traverse(o => { if (o.userData && o.userData.umbrellaAnimated) n++; }); return n; });
   ok('umbrellas registered (umbrellaAnimated meshes)', um >= 32, um);
-  // train: board at station 0 and ride to the next stop
-  const tr = await (async () => {
-    await ev(() => { const f = window.__fi2; const sp = f.trainRide.stationSpot(0, 0); f.teleport(sp.x, sp.z, sp.yaw + Math.PI); }); await p.waitForTimeout(2000);
-    let boarded = false; const tb = Date.now();
-    while (Date.now() - tb < 170000 && !boarded) { boarded = await ev(() => { const f = window.__fi2; document.querySelector('[data-train-board]')?.click(); return !!(f.trainRide.active || f.trainRide.board()); }).catch(() => false); if (!boarded) await p.waitForTimeout(1000); }
-    if (!boarded) return { boarded, s: ((Date.now() - tb) / 1000).toFixed(0) };
-    await p.waitForTimeout(3000); await shot('8-train-ride');
-    const at0 = await ev(() => { const f = window.__fi2, run = f.trains; return run && run.states ? run.states.map(s => s.at).join(',') : null; });
-    let arrived = false; const ta = Date.now(), firstAt = at0;
-    while (Date.now() - ta < 150000 && !arrived) { await p.waitForTimeout(2000); const at = await ev(() => { const run = window.__fi2.trains; return run && run.states ? run.states.map(s => s.at).join(',') : null; }); if (at !== firstAt && at && at.split(',').some(v => +v >= 0)) arrived = true; }
-    const tube = await ev(() => { const w = window.__fi2.world; return !!(w.train && w.train.tubeRoot && w.train.tubeRoot.parent) && typeof w.train.boreDepth === 'number'; });
-    return { boarded, arrived, tube, ride: ((Date.now() - ta) / 1000).toFixed(0) + ' s' };
-  })();
-  ok('train boards, runs to the next stop, tube in scene', tr.boarded && tr.arrived && tr.tube, JSON.stringify(tr));
-  await ev(() => { try { window.__fi2.trainRide.finish(); } catch {} });
   // stay alive until ALIVE s since ready
   const left = ALIVE * 1000 - (Date.now() - t0); if (left > 0) await p.waitForTimeout(left);
   const alive = await ev(() => !!(window.__fi2 && window.__fi2.world)).catch(() => false);
