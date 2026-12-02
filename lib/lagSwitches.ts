@@ -13,13 +13,16 @@
  *                   ready, the big copies) in a 6 ms slice after every frame, later passes in <= 4 ms idle / frame slices (lag-2)
  *   lag_players=0   a match field builds every player rig in the frame it wakes; on = at most 2 rigs per frame, nearest first
  *   lag_gc=0        the per-frame ball-target lists are rebuilt as new arrays / objects every frame; on = reused scratch arrays
+ *   lag_area=0      area streaming as rc-on: phase-2 uploads in any animation frame (also the one the island draws in) and releases while
+ *                   flying; on = uploads only in the spare beat after the island's frame, <= 4 ms + 1 MB a beat, no release while flying
+ *                   (lib/town/areaResidency.ts lagArea reads the same query; smooth-15)
  *   lag_gov=1       (OFF by default: the owner's decision, it lowers sharpness) the heat governor also steps one tier DOWN when the rolling p75
  *                   frame time stays over 40 ms for 7 s (an absolute budget, not the learned per-scene normal), never below tier 2 (2.0), and
  *                   back up after 25 s at or under 36 ms (heatTier.ts govSample; smooth-15, SMOOTH-15-DEC2.md)
  *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
  *                   2nd frame with doubled dt, rooftop.update once per rendered frame
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','gov'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
