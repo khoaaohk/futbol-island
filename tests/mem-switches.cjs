@@ -8,7 +8,7 @@ const load=(f,g={})=>{const m={exports:{}};const code=ts.transpileModule(fs.read
  const rq=id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts'):req(id);/* release-2: lib/prebuiltPath.ts */
  try{new Function('exports','module','require',code)(m.exports,m,rq);}finally{for(const k of Object.keys(g))globalThis[k]=saved[k];}return m.exports;};
 const S=load('lib/memSwitches.ts');let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
-const names=['warm','scratch','backdrop','gap','upload','canvas'],pbNames=['freeup','slices','calm','links'],r=f=>fs.readFileSync(path.join(base,f),'utf8');
+const names=['warm','scratch','backdrop','gap','upload','canvas','lazyfx'],pbNames=['freeup','slices','calm','links'],r=f=>fs.readFileSync(path.join(base,f),'utf8');
 ok('defaults: all on except opt-in warm (no window, empty, unrelated keys, other values)',()=>{for(const k of names){const def=k!=='warm';assert.equal(S.memOn(k),def,k);
  for(const q of ['','?look=classic',`?mem_${k}=00`,`?mem_${k}=`,'?mem=1','?warm=0'])assert.equal(S.memOn(k,q),def,k+' '+q);
  assert.equal(S.memOn(k,`?mem_${k}=1`),true,k+' =1');}});

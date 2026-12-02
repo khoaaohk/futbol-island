@@ -1,0 +1,20 @@
+// mem_lazyfx (G1, Dec 1 2026): driver reaction bubbles + goal lightning / badge are made at their first event. Run: node tests/lazy-fx.cjs
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three');
+const load=f=>{const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('exports','module','require',code)(m.exports,m,id=>id==='three'?T:id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts'):req(id));return m.exports;};
+const S=load('lib/memSwitches.ts'),F=load('lib/graphics/lazyFx.ts');let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
+let made=0;globalThis.document={createElement:()=>{made++;return{width:0,height:0,getContext:()=>({})};}};
+const mat=()=>new T.SpriteMaterial({map:null});
+ok('mem_lazyfx defaults on; =0 and mem=0 turn it off',()=>{assert.equal(S.memOn('lazyfx',''),true);assert.equal(S.memOn('lazyfx','?mem_lazyfx=0'),false);assert.equal(S.memOn('lazyfx','?mem=0'),false);assert.equal(S.memOn('canvas','?mem_lazyfx=0'),true);});
+ok('lazy: nothing created at build; map is the shared 1x1 placeholder',()=>{made=0;const m=mat(),a=F.lazyCanvasMap(m,768,192,true);m.map=a.initial;assert.equal(made,0);assert.equal(a.made(),false);assert.equal(m.map,F.fxPlaceholder());
+ assert.equal(F.lazyCanvasMap(mat(),1,1,true).initial,a.initial,'one placeholder for all');assert.equal(a.initial.image.width,1);});
+ok('first event creates exactly one canvas + texture and swaps the material map; second use reuses it',()=>{made=0;const m=mat(),a=F.lazyCanvasMap(m,768,192,true);m.map=a.initial;
+ const g=a.get();assert.equal(made,1);assert.equal(g.canvas.width,768);assert.equal(g.canvas.height,192);assert.equal(m.map,g.texture);assert.equal(g.texture.colorSpace,T.SRGBColorSpace);
+ const g2=a.get();assert.equal(made,1);assert.equal(g2.texture,g.texture);assert.equal(g2.canvas,g.canvas);assert.equal(a.made(),true);});
+ok('eager (switch off): made at build, same as before; get() reuses',()=>{made=0;const m=mat(),a=F.lazyCanvasMap(m,640,320,false);m.map=a.initial;assert.equal(made,1);assert.notEqual(m.map,F.fxPlaceholder());assert.equal(a.get().texture,m.map);assert.equal(made,1);});
+ok('11 cars: only the crashed one is made',()=>{made=0;const ms=Array.from({length:11},mat),as=ms.map(m=>F.lazyCanvasMap(m,768,192,true));assert.equal(made,0);as[3].get();assert.equal(made,1);assert.equal(as.filter(a=>a.made()).length,1);});
+ok('dispose: only a made texture is disposed; keepCanvas hook honoured via create()',()=>{let d=0;const m=mat(),a=F.lazyCanvasMap(m,8,8,true,c=>{const t=new T.CanvasTexture(c);t.userData.keepCanvas=true;t.dispose=()=>d++;return t;});a.dispose();assert.equal(d,0);a.get();a.dispose();assert.equal(d,1);});
+ok('wiring: both owners read mem_lazyfx and use the lazy path',()=>{const r=f=>fs.readFileSync(path.join(base,f),'utf8'),st=r('lib/graphics/streetTraffic.ts'),me=r('lib/town/matchEffects.ts');
+ assert.match(st,/memOn\('lazyfx'\)/);assert.match(st,/fxPlaceholder\(\)/);assert.match(st,/if\(!car\.canvas\)/);assert.match(me,/memOn\('lazyfx'\)/);assert.match(me,/badgeMap\.get\(\)/);assert.match(me,/lightMap\.get\(\)/);assert.doesNotMatch(me,/createElement\('canvas'\)/);});
+console.log(n+' passed');
