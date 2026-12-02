@@ -205,7 +205,8 @@ export function bakedSign(text:string,w:number,h:number):T.Texture|null{
  *  copy: the caller's texture owns it), or null = compute / draw as before. Rows as three uploads them for that texture (data
  *  textures top-down as made; canvas pictures bottom-up so the DataTexture uploads with flipY false). */
 export function bakedPixels(id:string):Uint8Array|null{
- if(!texOn())return null;
+ // every raw-gz family ships dark (publish.cjs DARK): answer before the manifest is here, so an early caller is not a 'late' fallback
+ if(!texOn()||!texDarkOn())return null;
  try{const p=man?.map[id];if(!man)return miss(id,phase==='failed'?'fail':'late');if(!p)return miss(id,'unknown');
   const e=entries[p.a];if(e&&e.state==='off')return null;if(!e||e.state==='failed')return miss(id,'atlas');if(e.atlas.codec!=='raw-gz')return miss(id,'codec');
   if(e.spent)return miss(id,'spent');if(!e.px)return miss(id,'late');

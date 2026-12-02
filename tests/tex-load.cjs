@@ -143,6 +143,7 @@ function extras(W){const L=W.load,c0=W.canvases.length,s0=W.steps.length,out={};
  ok(`&pb_tex2=0: the build's 99 pictures stay baked, the tex-more families draw (${E.canvases.length} canvases), no fallback beacon`);}
 // default: the 4 lossless families are shipped DARK (the title warm-up makes them before any download lands): drawn, not fetched, no beacon
 {const D=await world('?look=comic&pb_tex=1',{});const E=extras(D);
+ {const X=D.X;X.__setIslandTexturesForTest(null);assert.equal(X.bakedPixels('tex:bean-face:atlas'),null);assert.deepEqual(X.islandTexturesState().fallbacks,{},'dark + no manifest yet: no late beacon');X.__setIslandTexturesForTest(MAN,a=>a.codec==='raw-gz'?fakeRaw(a):fakeAtlas(a));}
  assert.deepEqual(MAN.atlases.filter(a=>a.dark).map(a=>a.name).sort(),['atlas-extra-bean-face','atlas-extra-comic-fx','atlas-extra-shirt-digits','atlas-extra-sky'],'dark atlases');
  assert.equal(E.canvases.filter(c=>c==='1120x640').length,4,'face drawn (dark)');assert.ok(E.badge.isCompressedTexture&&E.vend.map.isCompressedTexture,'the 11 canvas pictures stay baked');
  assert.ok(!E.steps.some(s=>s.startsWith('tex:fallback')),'dark is not a fallback: '+E.steps);
