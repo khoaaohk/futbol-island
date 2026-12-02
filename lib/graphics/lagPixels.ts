@@ -1,0 +1,68 @@
+/**
+ * lag-pixels (Dec 2 2026, owner-approved; _recovery-nov20/LAG-PIXELS-DEC2.md). Two lag switches (lib/lagSwitches.ts) for the comic look's
+ * phone step-up (quality.ts COMIC_PHONE_CAP 2.0 -> the screen's ratio, up to 3.0, after STEP_UP_AFTER_MS):
+ *   lag_px (default ON)     PIXEL BUDGET: when the step-up fires on a phone / tablet, the drawn pixels (screen points x ratio^2) are kept
+ *                           <= PX_BUDGET_MP: every ladder ratio (sharp and moving, every heat tier, the governor's steps included) is
+ *                           clamped to the cap. Never raises anything, never below COMIC_PHONE_CAP (2.0) because of this rule, phones
+ *                           whose top already fits are untouched. EXEMPT: a phone whose MEDIAN FRAME WORK at 2.0 (main-thread time of a
+ *                           rendered frame, simulation + render submission: Town's heat.afterRender `work`) over the start period was
+ *                           <= PX_FAST_WORK_MS across >= PX_MIN_SAMPLES frames: it has the headroom for the full ratio.
+ *   lag_flyres (default ON) the step-up clock does not run (and no step-up fires) while the player flies, rides or moves faster than
+ *                           FLY_FAST_MS; the step-up waits for FLY_CALM_MS of standing / walking (the "never still" 40 s path included).
+ * Beacon: `px:cap <ratio> <MP>` once when the cap applies. Pure helpers + one module state (the cap); never throws.
+ */
+import {lagOn} from '../lagSwitches';
+import {beacon} from '../loadBeacon';
+/** Budget (megapixels drawn per frame) and the floor this rule never goes under. */
+export const PX_BUDGET_MP=2.6,PX_FLOOR=2.0;
+/** Exemption: median frame work at the 2.0 start cap at or under this (ms; a 33.3 ms slot at 30 fps: <= 12 ms leaves room for 2.25x the
+ *  pixels), measured over at least PX_MIN_SAMPLES rendered frames (the last PX_KEEP are kept). */
+export const PX_FAST_WORK_MS=12,PX_MIN_SAMPLES=150,PX_KEEP=600;
+/** lag_flyres: faster than this (m/s, ground speed) is not calm (on-foot sprint is 6 m/s: still calm); calm needed before the step-up. */
+export const FLY_FAST_MS=6.5,FLY_CALM_MS=2000;
+
+/** The cap for a screen of `cssW` x `cssH` points whose top ratio is `top` (min of the screen's ratio and the 3.0 ladder): Infinity when
+ *  the top already fits the budget or the cap would not be under the top; else the largest 0.05 step under the budget, >= PX_FLOOR. */
+export function pxCapFor(cssW:number,cssH:number,top:number,budgetMp=PX_BUDGET_MP):number{
+ const area=cssW*cssH;if(!(area>0)||!(top>0))return Infinity;
+ if(area*top*top<=budgetMp*1e6)return Infinity;
+ const cap=Math.max(PX_FLOOR,Math.floor(Math.sqrt(budgetMp*1e6/area)*20+1e-9)/20);
+ return cap<top?cap:Infinity;
+}
+/** Exempt (strong phone, measured): median of the work samples <= PX_FAST_WORK_MS with enough samples. */
+export function pxExempt(work:readonly number[]):boolean{
+ if(work.length<PX_MIN_SAMPLES)return false;const s=[...work].sort((a,b)=>a-b);return s[s.length>>1]<=PX_FAST_WORK_MS;
+}
+/** Megapixels drawn at `ratio` on a `cssW` x `cssH` screen (2 decimals). */
+export const pxMp=(cssW:number,cssH:number,ratio:number)=>Math.round(cssW*cssH*ratio*ratio/1e4)/100;
+
+let cap=Infinity,decided=false;const work:number[]=[];
+/** The cap in force (Infinity = none). quality.ts comicPhoneLadder clamps every ratio to it. */
+export const pxCapNow=()=>cap;
+/** islandHeat.afterRender (phones, real play frames, before the step-up): one rendered frame's work (ms). */
+export function pxSample(ms:number){if(decided||!(ms>=0))return;work.push(ms);if(work.length>PX_KEEP)work.shift();}
+/** quality.ts stepUpSharp (once, at the step-up): decide the cap. Inputs default to the page's (screen points: the largest the canvas can
+ *  be; stable through rotation and toolbars). Returns the cap (Infinity = none). */
+export function pxDecide(o:{on?:boolean;cssW?:number;cssH?:number;dpr?:number;top?:number;work?:readonly number[]}={}):number{
+ if(decided)return cap;decided=true;
+ try{
+  const on=o.on??lagOn('px');if(!on)return cap=Infinity;
+  const w=o.cssW??(typeof screen!=='undefined'?screen.width:0),h=o.cssH??(typeof screen!=='undefined'?screen.height:0);
+  const dpr=o.dpr??(typeof window!=='undefined'?window.devicePixelRatio||1:1),top=o.top??Math.min(dpr,3);
+  const c=pxCapFor(w,h,top);if(c===Infinity||pxExempt(o.work??work))return cap=Infinity;
+  cap=c;try{beacon(`px:cap ${c.toFixed(2)} ${pxMp(w,h,c).toFixed(2)}`);}catch{}return cap;
+ }catch{return cap=Infinity;}
+}
+/** Clamp a ladder rung (sharp + moving) to the cap. */
+export function pxClamp(r:{sharp:number;moving:number},c=cap){return c===Infinity?r:{sharp:Math.min(r.sharp,c),moving:Math.min(r.moving,c)};}
+/** Tests only. */
+export function pxResetForTest(){cap=Infinity;decided=false;work.length=0;}
+
+/** lag_flyres: the step-up clock. `play` = visible play counted toward STEP_UP_AFTER_MS, `calm` = standing / walking in a row. */
+export type StepClock={play:number;calm:number};
+/** One tick: busy (flying, riding, fast) with the switch on = the clock holds and the calm resets; else both advance. */
+export function stepClockTick(c:StepClock,dt:number,busy:boolean,on:boolean){if(on&&busy){c.calm=0;return;}c.play+=dt;c.calm+=dt;}
+/** The step-up may fire now (today's rule: after `afterMs` at a settled moment, or after 2x `afterMs` anyway; on: only after FLY_CALM_MS calm). */
+export function stepUpDue(c:StepClock,settled:boolean,on:boolean,afterMs:number){return c.play>=afterMs&&(!on||c.calm>=FLY_CALM_MS)&&(settled||c.play>=2*afterMs);}
+/** Busy for lag_flyres: Town's activity ('fly' = jetpack / parachute, 'ride' = any ride or a car) or ground speed over FLY_FAST_MS. */
+export const stepBusy=(act:string,speed:number)=>act==='fly'||act==='ride'||speed>FLY_FAST_MS;
