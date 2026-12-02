@@ -10,6 +10,7 @@ import {LESSONS_INDEX,lessonPath,type SiteLesson} from '@/lib/site/lessons';
 import {SAFE_TRUST_LINE} from '@/lib/site/safety';
 import {breadcrumbLd,collectionLd,faqLd,PLAY_PATH} from '@/lib/site/seo';
 import {SITE_UPDATED} from '@/lib/site/updated';
+import {UpdatedLine} from '@/lib/site/GuideParts';
 import FaqEnhance from '@/components/learn/FaqEnhance';
 import KeepReading from './KeepReading';
 import {Band,CardGrid,groupIcon,Hero,lessonIcon,type HubCard} from './HubParts';
@@ -84,6 +85,8 @@ export default function LessonHub({hub,children,extra=[]}:{hub:Hub;children?:Rea
   </Band>)}
   <QA id="faq" title="Questions and answers" faq={hub.faq}/>
   <MoreToLearn except={hub.path}/>
+  {/* Dec 1 2026 (seo-ai): the hub's own last change, the same date as its sitemap <lastmod> (lib/site/lastmod.ts) */}
+  <div className={styles.endNote}><UpdatedLine path={hub.path} fallback={SITE_UPDATED.hubs}/></div>
   <p className={styles.end}><a className={styles.cta} href={PLAY_PATH}>Play it on the island</a></p>
  </>;
 }

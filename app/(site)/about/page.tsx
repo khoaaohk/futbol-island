@@ -7,7 +7,7 @@ import {LESSONS} from '@/lib/site/lessons';
 import {SITE_FISH} from '@/lib/site/fish';
 import {SITE_CARDS} from '@/lib/site/cards';
 import {SITE_EXHIBITS} from '@/lib/site/exhibits';
-import {breadcrumbLd,pageMeta,siteLd} from '@/lib/site/seo';
+import {breadcrumbLd,organizationLd,pageMeta,siteLd} from '@/lib/site/seo';
 import {SAFE_TRUST} from '@/lib/site/safety';
 import {QA} from '@/components/site/LessonHub';
 import {IconList,PictureTiles,SHOTS,TrustTiles} from '@/components/site/PageParts';
@@ -38,6 +38,8 @@ const FAQ:[string,string][]=[
 export default function About(){
  return <>
   <JsonLd data={siteLd()}/>
+  {/* Dec 1 2026 (seo-ai): the publisher entity on its own About page too (same @id, name, logo and real profiles as on `/`) */}
+  <JsonLd data={organizationLd()}/>
   <JsonLd data={breadcrumbLd(CRUMBS)}/>
   <JsonLd data={{'@context':'https://schema.org','@type':'FAQPage',mainEntity:FAQ.map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))}}/>
   <header className={styles.intro}>
