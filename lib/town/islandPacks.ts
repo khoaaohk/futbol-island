@@ -595,9 +595,13 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
  if(i.all&&!i.memory){const cf=Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof i.cpu==='number'&&i.cpu>0&&isFinite(i.cpu)?i.cpu:PB_ALL_CPU_MIN)),tag=` cpu ${cf.toFixed(1)} a${(afford/1000).toFixed(1)}`;
   if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
   const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
-  if(dl){const e=eta(dl);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`+tag,sure:true};}
-  const mt=i.meter;
-  if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
+  const mt=i.meter,mtOk=!!(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0);
+  // Chrome's estimate with no samples of its own is ~1.5 Mbps / rtt 100 / '4g' (measured: headless desktop on any line): on a '4g'
+  // label a "too slow" estimate is not trusted on its own; the title prefetch measures first (the loader waits for it while on the title)
+  if(dl){const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`+tag;if(e<=afford)return {packs:true,reason:r,sure:true};
+   if(c?.effectiveType!=='4g')return {packs:false,reason:r,sure:true};
+   if(!mtOk)return {packs:false,reason:r+' ?',sure:false};}
+  if(mt&&mtOk){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
   if(c?.effectiveType==='3g')return {packs:false,reason:'ect-3g',sure:true};
   return {packs:true,reason:'nodata'+tag,sure:false};}
  // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow

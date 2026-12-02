@@ -50,7 +50,7 @@ export const whenInteractive=(f:()=>void)=>{if(interactive)f();else onI.push(f);
  *  iterations of a fixed float loop fit in CPU_PROBE_MS (bounded: never more than ~CPU_PROBE_MS of main thread, once per page) and
  *  divides the reference count by it: 1 = the reference desktop, 4 = four times slower. Timer coarsening (Safari / Firefox 1 ms) costs
  *  at most ~1 / CPU_PROBE_MS of error. `&pb_cpu=<n>` pins the factor (tests). Never throws; null when it cannot run. */
-export const CPU_PROBE_MS=8,CPU_PROBE_REF_ITERS=700_000;
+export const CPU_PROBE_MS=8,CPU_PROBE_REF_ITERS=900_000/* headless Chrome + WebKit on the reference Mac (M-series, 10 cores), Dec 2: 0.86-0.99 M; Chrome 2x 0.42 M, 4x 0.22 M, 6x 0.15 M */;
 let cpuF:number|null|undefined;let probeSink=0;
 export function cpuProbeIters(ms:number=CPU_PROBE_MS,now:()=>number=()=>performance.now()):number{
  const t0=now();let n=0,x=0.5;

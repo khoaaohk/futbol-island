@@ -253,7 +253,10 @@ ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the 
  const c=(o)=>C({total:A,cached:0,all:true,area:true,...o});
  assert.equal(L.pbAllAffordMs(1),G);assert.equal(L.pbAllAffordMs(4),4*G);assert.equal(L.pbAllAffordMs(50),L.PB_ALL_CPU_MAX*G,'clamped high');assert.equal(L.pbAllAffordMs(0.3),G,'a faster CPU than the reference = the reference');assert.equal(L.pbAllAffordMs(null),G);assert.equal(L.pbAllAffordMs(NaN),G);
  for(const [cpu,dl] of [[1,3.8],[1,9.9],[4,1.4],[4,3.8],[6,1.4],[2,3.8],[2,9.9],[8,9.9]]){const r=c({cpu,conn:{effectiveType:'4g',downlink:dl}});
-  assert.equal(r.packs,eta(dl)<=L.pbAllAffordMs(cpu),`cpu ${cpu} dl ${dl}`);assert.equal(r.sure,true);assert.match(r.reason,/^eta [\d.]+s dl [\d.]+ cpu [\d.]+ a[\d.]+$/);}
+  const win=eta(dl)<=L.pbAllAffordMs(cpu);assert.equal(r.packs,win,`cpu ${cpu} dl ${dl}`);assert.equal(r.sure,win,'a "too slow" estimate on a 4g label waits for the measured prefetch');assert.match(r.reason,/^eta [\d.]+s dl [\d.]+ cpu [\d.]+ a[\d.]+( \?)?$/);
+  const r3=c({cpu,conn:{effectiveType:'3g',downlink:dl}});if(!win)assert.deepEqual([r3.packs,r3.sure],[false,true],'3g label: the estimate is taken');
+  const rm=c({cpu,conn:{effectiveType:'4g',downlink:dl},meter:{bytes:4*1048576,ms:400}});assert.equal(rm.packs,win||eta(83.9)<=L.pbAllAffordMs(cpu),'the measured prefetch overrules a slow 4g estimate');}
+ assert.deepEqual(c({cpu:1,conn:{effectiveType:'4g',downlink:1.5}}).sure,false,'headless / no-sample Chrome estimate: unsure');
  // the title prefetch's throughput when the API says nothing (Safari / Firefox: no conn; Chrome at its 10 Mbps cap)
  for(const conn of [null,{effectiveType:'4g',downlink:10}]){const fast=c({cpu:2,conn,meter:{bytes:2*1048576,ms:400}});assert.equal(fast.packs,true);assert.equal(fast.sure,false);assert.match(fast.reason,/measured 41\.9/);
   const slow=c({cpu:2,conn,meter:{bytes:1048576,ms:4000}});assert.equal(slow.packs,eta(2.097152)<=2*G);assert.match(slow.reason,/measured 2\.1/);
