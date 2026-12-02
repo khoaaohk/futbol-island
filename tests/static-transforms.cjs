@@ -35,7 +35,7 @@ for(const seed of [11,22,33,44]){
  const gA=gateWith(lagOff)(A.scene,A.renderer),gB=gateWith(lagOnAll)(B.scene,B.renderer);assert(!gA.statics&&gB.statics,'switches pick the path');
  const r=rng(seed*3+7),n=A.all.length,movers=[];for(let i=0;i<15;i++)movers.push(1+Math.floor(r()*(n-1)));
  const cam=new T.PerspectiveCamera(60,.6,.5,300);
- const same=(frame,what)=>{for(let i=0;i<n;i++){const a=A.all[i],b=B.all[i];const ea=a.matrixWorld.elements,eb=b.matrixWorld.elements,la=a.matrix.elements,lb=b.matrix.elements;
+ const same=(frame,what)=>{assert.equal(A.all.length,B.all.length);for(let i=0;i<A.all.length;i++){const a=A.all[i],b=B.all[i];const ea=a.matrixWorld.elements,eb=b.matrixWorld.elements,la=a.matrix.elements,lb=b.matrix.elements;
   for(let k=0;k<16;k++){if(ea[k]!==eb[k])assert.fail(`seed ${seed} frame ${frame} ${what}: ${a.name} matrixWorld differs`);if(a.matrixAutoUpdate&&la[k]!==lb[k]&&a.parent&&visibleChain(a))assert.fail(`seed ${seed} frame ${frame}: ${a.name} matrix differs`);}}};
  const visibleChain=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
  for(let frame=0;frame<700;frame++){clock+=33;
@@ -53,6 +53,9 @@ for(const seed of [11,22,33,44]){
    if(rnd[14]<.03){const o=all[pick(rnd[15])];o.castShadow=!o.castShadow;}
    if(rnd[16]<.05){const o=all[pick(rnd[17])];o.getWorldPosition(new T.Vector3());}
    if(rnd[18]<.03){const o=all[pick(rnd[19])];o.updateMatrixWorld(rnd[20]<.5);}
+   // area streaming: a chunk arrives on / leaves the scene itself (non-auto, matrix set, no flag)
+   if(rnd[23]<.03){const c=new T.Mesh(geo);c.name='area'+frame;c.matrixAutoUpdate=false;c.matrix.makeTranslation(frame%50*7-150,0,frame%30*9-120);scene.add(c);all.push(c);}
+   if(rnd[23]>.985){const c=scene.children.find(o=>o.name.startsWith('area'));if(c)scene.remove(c);}
   });
   cam.position.set(Math.sin(frame*.05)*150,40,Math.cos(frame*.07)*150);cam.lookAt(Math.sin(frame*.11)*80,0,0);
   // viewGate style: hide a few groups for this render only

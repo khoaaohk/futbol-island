@@ -30,7 +30,7 @@ type Rec={node:Obj;start:number;end:number;dirty:boolean;broken:boolean;stale:bo
 type Region={rec:Rec;box:T.Box3;nodes:Obj[];members:{mesh:T.Mesh;geo:T.BufferGeometry;bs:T.Sphere;r:number;x:number;y:number;z:number}[]};
 type Opts={prune:boolean;shvis:boolean;cull:boolean;check:boolean;isGated:(o:Obj)=>boolean;renderer?:T.WebGLRenderer|null};
 const P=T.Object3D.prototype;
-const CHANGED=1,BROKEN=2,MOVED=4,CAST=8,UNSTABLE=16;
+const CHANGED=1,BROKEN=2,MOVED=4,CAST=8,UNSTABLE=16,KIDS=32,FLAGS=64;
 /** One table of planned nodes: snapshot arrays + the per-frame check. */
 class Table{
  nodes:Obj[]=[];kind:number[]=[];bits:number[]=[];snap:number[]=[];kidOff:number[]=[];kidCnt:number[]=[];kids:Obj[]=[];gated:boolean[]=[];
@@ -41,7 +41,7 @@ class Table{
  check(i:number):number{
   const n=this.nodes[i],b=bitsOf(n,this.gated[i]);let f=0;
   if(b!==this.bits[i]){const x=b^this.bits[i];this.bits[i]=b;f|=CHANGED;if(x&8)f|=CAST;
-   if(x&3)f|=BROKEN|UNSTABLE;else if(x&4){if(this.kind[i]===2&&(b&4))f|=BROKEN;}}// shown again: walk forced (gate refresh); a group hidden at plan time is re-planned
+   if(x&3)f|=BROKEN|UNSTABLE|FLAGS;else if(x&4){if(this.kind[i]===2&&(b&4))f|=BROKEN;}}// shown again: walk forced (gate refresh); a group hidden at plan time is re-planned
   if(n.matrixWorldNeedsUpdate)f|=CHANGED;
   const k=this.kind[i];if(k===2)return f;
   const s=this.snap,o=i*16;
@@ -49,7 +49,7 @@ class Table{
    if(p.x!==s[o]||p.y!==s[o+1]||p.z!==s[o+2]||q.x!==s[o+3]||q.y!==s[o+4]||q.z!==s[o+5]||q.w!==s[o+6]||c.x!==s[o+7]||c.y!==s[o+8]||c.z!==s[o+9]){if(!(f&BROKEN))this.write(n,o);f|=CHANGED|MOVED;}}
   else{const e=n.matrix.elements;for(let j=0;j<16;j++)if(e[j]!==s[o+j]){if(!(f&BROKEN))this.write(n,o);f|=CHANGED|MOVED;break;}}
   const ch=n.children,c0=this.kidOff[i],cn=this.kidCnt[i];
-  if(ch.length!==cn)f|=CHANGED|BROKEN|UNSTABLE;else for(let j=0;j<cn;j++)if(ch[j]!==this.kids[c0+j]){f|=CHANGED|BROKEN|UNSTABLE;break;}
+  if(ch.length!==cn)f|=CHANGED|BROKEN|UNSTABLE|KIDS;else for(let j=0;j<cn;j++)if(ch[j]!==this.kids[c0+j]){f|=CHANGED|BROKEN|UNSTABLE|KIDS;break;}
   return f;
  }
 }
@@ -62,9 +62,9 @@ const container=(n:Obj)=>!(n as T.Light).isLight&&!(n as T.LOD).isLOD&&!(n as T.
 
 export function createStaticTransforms(scene:T.Scene,opts:Opts){
  const movers=new WeakSet<Obj>(),mine=new WeakSet<Obj>(),wrap=new WeakMap<Obj,{prev:Obj['updateMatrixWorld'];own:boolean;rec:Rec|null}>(),wrapped:Obj[]=[];
- let R=new Table(),M=new Table(),recs:Rec[]=[],recOf:Rec[]=[],sceneKids:(Rec|null)[]=[],forceList:Obj[]=[],mixedBroken:boolean[]=[],tempOff:Obj[]=[];
+ let R=new Table(),M=new Table(),recs:Rec[]=[],recOf:Rec[]=[],sceneKids:(Rec|null)[]=[],sceneMap=new Map<Obj,Rec|null>(),sceneKidsChanged=false,forceList:Obj[]=[],mixedBroken:boolean[]=[],tempOff:Obj[]=[];
  let planned=false,wantPlan=true,lastPlan=-1e9,walking=false,walks=0;
- const stats={plans:0,recs:0,recNodes:0,mixed:0,movers:0,skipped:0,walked:0,dirty:0,shvisHidden:0,culled:0,regions:0,check:{runs:0,nodes:0,mismatches:0,last:[] as string[]}};
+ const stats={planMs:0,planMsMax:0,why:{moved:0,flags:0,kids:0,needs:0,cast:0,shown:0,scene:0},plans:0,recs:0,recNodes:0,mixed:0,movers:0,skipped:0,walked:0,dirty:0,shvisHidden:0,culled:0,regions:0,check:{runs:0,nodes:0,mismatches:0,last:[] as string[]}};
  const now=()=>typeof performance!=='undefined'?performance.now():Date.now();
 
  function install(n:Obj){if(wrap.has(n))return wrap.get(n)!;const own=Object.prototype.hasOwnProperty.call(n,'updateMatrixWorld'),st={prev:n.updateMatrixWorld,own,rec:null as Rec|null};
@@ -74,16 +74,16 @@ export function createStaticTransforms(scene:T.Scene,opts:Opts){
 
  function plan(){
   for(const r of recs)if(!r.direct){const st=wrap.get(r.node);if(st)st.rec=null;}
-  R=new Table();M=new Table();recs=[];recOf=[];sceneKids=[];forceList=[];mixedBroken=[];
+  const t0=now();R=new Table();M=new Table();recs=[];recOf=[];sceneKids=[];sceneMap=new Map();sceneKidsChanged=false;forceList=[];mixedBroken=[];
   const hm=new Set<Obj>();let moverCount=0;
   const isMover=(n:Obj)=>movers.has(n)||!ownMethods(n,mine,opts.isGated);
   const cls=(n:Obj):boolean=>{if(n!==scene&&isMover(n)){moverCount++;return true;}if(opts.isGated(n)&&!n.visible)return false;let any=false;for(const c of n.children)if(cls(c))any=true;if(any)hm.add(n);return any;};
   cls(scene);hm.add(scene);
   const mixed=(n:Obj)=>{M.add(n,opts.isGated(n),false);mixedBroken.push(false);
-   for(const c of n.children){let rec:Rec|null=null;if(c!==scene&&isMover(c)){if(!c.matrixAutoUpdate)forceList.push(c);}else if(hm.has(c))mixed(c);else rec=record(c,n===scene);if(n===scene)sceneKids.push(rec);}};
+   for(const c of n.children){let rec:Rec|null=null;if(c!==scene&&isMover(c)){if(!c.matrixAutoUpdate)forceList.push(c);}else if(hm.has(c))mixed(c);else rec=record(c,n===scene);if(n===scene){sceneKids.push(rec);sceneMap.set(c,rec);}}};
   mixed(scene);
   stats.recs=recs.length;stats.recNodes=R.nodes.length;stats.mixed=M.nodes.length;stats.movers=moverCount;stats.regions=recs.reduce((a,r)=>a+r.regions.length,0);
-  planned=true;wantPlan=false;lastPlan=now();stats.plans++;
+  planned=true;wantPlan=false;lastPlan=now();stats.plans++;stats.planMs=+(lastPlan-t0).toFixed(2);stats.planMsMax=Math.max(stats.planMsMax,stats.planMs);
  }
  const sphere=new T.Sphere();
  function record(root:Obj,direct:boolean):Rec{
@@ -121,12 +121,16 @@ export function createStaticTransforms(scene:T.Scene,opts:Opts){
   stats.skipped=stats.walked=stats.dirty=0;
   // static records
   for(const rec of recs){if(rec.broken){rec.dirty=true;continue;}let f=0;
-   for(let i=rec.start;i<rec.end;i++){const g=R.check(i);if(g){f|=g;if(g&(MOVED|UNSTABLE))movers.add(R.nodes[i]);}}
+   for(let i=rec.start;i<rec.end;i++){const g=R.check(i);if(g){f|=g;movers.add(R.nodes[i]);const w=stats.why;if(g&MOVED)w.moved++;else if(g&KIDS)w.kids++;else if(g&CAST)w.cast++;else if(g&BROKEN)w.flags++;else if(R.nodes[i].matrixWorldNeedsUpdate)w.needs++;else w.shown++;}}
+   if(f&&!(f&(BROKEN|MOVED|CAST)))wantPlan=true;
    if(f){rec.dirty=true;stats.dirty++;if(f&BROKEN){rec.broken=true;wantPlan=true;}if(f&MOVED){rec.stale=true;wantPlan=true;}if(f&CAST){rec.castBad=true;wantPlan=true;}}}
   if(!opts.prune){for(const rec of recs)if(!rec.broken)rec.dirty=false;original.call(scene,force);if(wantPlan&&now()-lastPlan>=1000)plan();return;}
   // mixed nodes: unchanged ones do not recompose this walk
   let sceneBroken=false;
-  for(let i=0;i<M.nodes.length;i++){const n=M.nodes[i];if(mixedBroken[i]){n.matrixWorldNeedsUpdate=true;if(n===scene)sceneBroken=true;continue;}const f=M.check(i);
+  for(let i=0;i<M.nodes.length;i++){const n=M.nodes[i];if(mixedBroken[i]){n.matrixWorldNeedsUpdate=true;if(n===scene)sceneBroken=true;continue;}let f=M.check(i);
+   // the scene's own child list changed (an area pack / room / effect added or removed): known children keep their records,
+   // unknown ones are walked with force (as the old walk did); re-planned within a second
+   if(n===scene&&(f&KIDS)&&!(f&FLAGS)){if(!sceneKidsChanged)stats.why.scene++;sceneKidsChanged=true;wantPlan=true;f&=~(BROKEN|UNSTABLE|KIDS|CHANGED);}
    if(f&BROKEN){mixedBroken[i]=true;wantPlan=true;n.matrixWorldNeedsUpdate=true;if(n===scene)sceneBroken=true;else movers.add(n);continue;}
    if(f&MOVED){movers.add(n);wantPlan=true;if(!n.matrixAutoUpdate)n.matrixWorldNeedsUpdate=true;continue;}
    if(n.matrixAutoUpdate){n.matrixAutoUpdate=false;tempOff.push(n);}}
@@ -138,7 +142,8 @@ export function createStaticTransforms(scene:T.Scene,opts:Opts){
     const s=scene;if(s.matrixAutoUpdate)s.updateMatrix();
     if(s.matrixWorldNeedsUpdate||force){if(s.matrixWorldAutoUpdate){if(s.parent===null)s.matrixWorld.copy(s.matrix);else s.matrixWorld.multiplyMatrices(s.parent.matrixWorld,s.matrix);}s.matrixWorldNeedsUpdate=false;force=true;}
     const ch=s.children;
-    for(let i=0;i<ch.length;i++){const r=sceneKids[i];if(r&&!force&&!r.dirty){stats.skipped++;continue;}if(r)stats.walked++;ch[i].updateMatrixWorld(r?true:force);}
+    if(!sceneKidsChanged)for(let i=0;i<ch.length;i++){const r=sceneKids[i];if(r&&!force&&!r.dirty){stats.skipped++;continue;}if(r)stats.walked++;ch[i].updateMatrixWorld(r?true:force);}
+    else for(let i=0;i<ch.length;i++){const c=ch[i],r=sceneMap.get(c);if(r===undefined){c.updateMatrixWorld(true);continue;}if(r&&!force&&!r.dirty){stats.skipped++;continue;}if(r)stats.walked++;c.updateMatrixWorld(r?true:force);}
    }
   }finally{walking=false;for(const n of tempOff)n.matrixAutoUpdate=true;tempOff.length=0;for(const rec of recs)if(!rec.broken)rec.dirty=false;}
   if(opts.check&&++walks%30===0)runCheck();
@@ -174,7 +179,8 @@ export function createStaticTransforms(scene:T.Scene,opts:Opts){
  }
  const prevBefore=scene.onBeforeRender,prevAfter=scene.onAfterRender;
  if(opts.cull){
-  scene.onBeforeRender=function(this:T.Scene,r,s,cam,target){prevBefore.call(this,r,s,cam,target);
+  type Hook=(this:T.Scene,r:T.WebGLRenderer,s:T.Scene,cam:T.Camera,...rest:unknown[])=>void;
+  (scene as unknown as {onBeforeRender:Hook}).onBeforeRender=function(this:T.Scene,r,s,cam,...rest){(prevBefore as unknown as Hook).call(this,r,s,cam,...rest);
    if(!planned||!walkedThisRender)return;walkedThisRender=false;
    pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frustum.setFromProjectionMatrix(pm,cam.coordinateSystem);
    for(const rec of recs){if(rec.broken||rec.stale)continue;
@@ -183,7 +189,7 @@ export function createStaticTransforms(scene:T.Scene,opts:Opts){
      if(!same){rec.stale=true;wantPlan=true;continue;}
      for(const o of g.nodes)if(o.visible){o.visible=false;culled.push(o);}}}
    stats.culled=culled.length;};
-  scene.onAfterRender=function(this:T.Scene,r,s,cam){showCulled();prevAfter.call(this,r,s,cam);};
+  (scene as unknown as {onAfterRender:Hook}).onAfterRender=function(this:T.Scene,r,s,cam,...rest){showCulled();(prevAfter as unknown as Hook).call(this,r,s,cam,...rest);};
  }
  let walkedThisRender=false;
  return {stats,
