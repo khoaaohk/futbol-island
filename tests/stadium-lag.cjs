@@ -12,8 +12,9 @@ const load=(p,req={})=>{if(cache[p])return cache[p];const m={exports:{}};cache[p
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const L=load('lib/town/stadiumLag.ts'),S=load('lib/lagSwitches.ts');
 
-ok('lagOn: the five stadium switches are OFF by default, &lag_<name>=1 turns one on, lag=0 keeps all off',()=>{
- for(const n of ['feed','feedfps','lights','matchidle','stadheat','stadres']){assert.equal(S.lagOn(n,''),false);assert.equal(S.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(S.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(S.lagOn(n,'?lag_'+n+'=0'),false);}
+ok('lagOn: lag_feed ON by default; the other stadium switches OFF by default, &lag_<name>=1 turns one on, lag=0 keeps all off',()=>{
+ assert.equal(S.lagOn('feed',''),true);assert.equal(S.lagOn('feed','?lag_feed=0'),false);assert.equal(S.lagOn('feed','?lag=0'),false);// lag_feed: default ON (Dec 2)
+ for(const n of ['feedfps','lights','matchidle','stadheat','stadres']){assert.equal(S.lagOn(n,''),false);assert.equal(S.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(S.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(S.lagOn(n,'?lag_'+n+'=0'),false);}
  assert.equal(S.lagOn('res',''),true);// the Dec 1 defaults are untouched
 });
 

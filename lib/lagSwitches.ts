@@ -15,10 +15,11 @@
  *   lag_gc=0        the per-frame ball-target lists are rebuilt as new arrays / objects every frame; on = reused scratch arrays
  *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
  *                   2nd frame with doubled dt, rooftop.update once per rendered frame
- * Stadium lag (Dec 2 2026, _recovery-nov20/STADIUM-LAG-DEC2.md "fixes"; ALL default OFF, shipped dark; rules in lib/town/stadiumLag.ts):
- *   lag_feed=1      the big screen's live feed renders with the main pass's output settings (shares the island's programs), phones at
- *                   8 fps still / 6 moving, only while the picture is large enough to read or the player is seated, into a smaller
- *                   target when the screen is small on the display; target + material freed on leaving the stadium
+ * Stadium lag (Dec 2 2026, _recovery-nov20/STADIUM-LAG-DEC2.md "fixes"; rules in lib/town/stadiumLag.ts). lag_feed is ON by default (a pure
+ * freeze removal, same picture when watching: coordinator, Dec 2; `&lag_feed=0` = today's feed); the others ship dark (OFF):
+ *   lag_feed        (ON; =0 off) the big screen's live feed renders with the main pass's output settings (shares the island's programs),
+ *                   a budgeted prewarm before the first picture, never starts in flight / on a ride / running past, a picture only while
+ *                   readable or seated, a 256x144 target below 144 px on the display, freed on leaving; &lag_feedfps=1 (OFF): 8 / 6 fps
  *   lag_lights=1    ONE real night spot light over the lit pitch instead of four (same mean brightness on the pitch; in the scene all
  *                   night, intensity 0 when no pitch is near: no recompiles inside night)
  *   lag_matchidle=1 the stadium's exhibition, not watched (player outside the bowl or the pitch out of view): its sim ticks at 10 Hz
@@ -29,7 +30,7 @@
  */
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium five ship dark (Dec 2). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','feed','feedfps','lights','matchidle','stadheat','stadres'];
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','feedfps','lights','matchidle','stadheat','stadres'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name);try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();
