@@ -5,7 +5,7 @@
 // content-addressed names, plus textures-manifest.json (ids tex:<family>:<instance>, rects, original sizes, sampling flags, fonts).
 // Nothing in the game reads these files yet (P1b = the device loader). Not wired into prebuild.
 // usage: node scripts/bake-textures.cjs [--out <dir>] [--fonts <dir>] [--seed N] [--no-ktx2] [--keep-raw]
-const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),{execFileSync}=require('node:child_process');
 const {capture}=require('./tex-bake/capture.cjs'),{classify}=require('./tex-bake/families.cjs'),{encodePNG,decodePNG}=require('./tex-bake/png.cjs');
 const root=path.resolve(__dirname,'..');
 const arg=(k,d)=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:d;},has=k=>process.argv.includes(k);
@@ -17,6 +17,10 @@ const afterBuild=async()=>{const r=window.__REC.find(r=>/^[^\n]*\n[^\n]*\n\s*at 
  if(!r)return;const A=window.__req('lib/shop/clubArt.ts'),W=window.__req('lib/town/trainWraps.ts');await A.clubArtReady();const g=r.t.image.getContext('2d');
  // draw twice: the first scaled drawImage of each club mask warms Chrome's decode cache; the second is the one kept (identical run to run)
  W.drawWrapAtlas(g);await new Promise(ok=>setTimeout(ok,200));W.drawWrapAtlas(g);r.t.needsUpdate=true;};
+// ---- tex-more (Dec 2 2026): pictures made OUTSIDE the island build: the game's own makers, called after it (families.cjs set 2).
+// Vending: its product pictures arrive async; the atlas is drawn twice (the first warms the decode cache, like the train wraps), the
+// first one's record dropped; the kept atlas is read after its pictures have landed (network idle + settle).
+const {EXTRA_MODULES,extra,extra2}=require('./tex-bake/extras.cjs');
 // ---- which installed family each canvas font string resolves to (first family in its list that this browser has), per font string
 const inPage=async(page)=>page.evaluate(()=>{const fonts=new Set();for(const r of window.__REC){const e=r.t.image&&window.__ink.get(r.t.image);if(e)for(const f of Object.keys(e.fonts))fonts.add(f);}
  const c=document.createElement('canvas').getContext('2d'),probe='mmmmmmmmmmlli 0123456789 WWWW @#&',w=f=>{c.font=f;return c.measureText(probe).width;};
@@ -43,7 +47,7 @@ function packGroup(items){
   if(!pl.length)throw new Error('picture too big for '+MAXS+': '+rest[0].id);
   const r8=v=>Math.ceil(v/8)*8;bins.push({W:r8(Math.max(...pl.map(p=>p.x+p.it.pw))),H:r8(Math.max(...pl.map(p=>p.y+p.it.ph))),pl});rest=left;}
  return bins;}
-const packable=t=>t.family==='sign'||(!t.standalone&&t.w<=256&&t.h<=256);
+const packable=t=>t.codec!=='raw'&&(t.family==='sign'||t.pack||(!t.standalone&&t.w<=256&&t.h<=256));
 function compose(bin){const {W,H}=bin,buf=Buffer.alloc(W*H*4);
  for(const {it,x,y} of bin.pl){const ox=x+PAD,oy=y+PAD,src=it.rgba,w=it.w,h=it.h;
   for(let yy=-PAD;yy<h+PAD;yy++){const sy=Math.min(h-1,Math.max(0,yy)),dy=oy+yy;if(dy<0||dy>=H)continue;
@@ -58,7 +62,7 @@ function encodeKTX2(pngFlipped,outFile,mode,repeat){// mode: uastc (UASTC 4x4 + 
 const MODES=(process.env.TEX_MODES||'uastc,etc1s').split(',');
 (async()=>{
  const t0=Date.now();
- const cap=await capture({root,fontsDir:FONTS,seed:SEED,afterBuild,inPage});
+ const cap=await capture({root,fontsDir:FONTS,seed:SEED,afterBuild,inPage,extra,extra2,extraModules:EXTRA_MODULES});
  const tCap=Date.now()-t0;if(cap.errors.length)console.log('page errors:',cap.errors.slice(0,5));
  const tex=classify(cap.textures);
  const bad=tex.filter(t=>t.outcome==='unclassified');if(bad.length){console.error('UNCLASSIFIED textures (add a rule in scripts/tex-bake/families.cjs):\n'+bad.map(t=>`  #${t.i} ${t.kind} ${t.w}x${t.h} at ${t.at.slice(0,2).join(' < ')}`).join('\n'));process.exit(2);}
@@ -68,19 +72,24 @@ const MODES=(process.env.TEX_MODES||'uastc,etc1s').split(',');
  // identical pictures (same size + bytes: e.g. the three "HALF-TIME CAFÉ" plates) share ONE rect: the later ones are aliases (sameAs)
  {const first=new Map();for(const t of baked){const k=t.w+'x'+t.h+':'+sha(t.rgba);if(first.has(k))t.sameAs=first.get(k);else first.set(k,t);}}
  // groups: one per area; RepeatWrapping pictures (standalone) get a file of their own
- const groups=new Map();for(const t of baked){if(t.sameAs)continue;const g=packable(t)?t.area:t.area+'-'+t.family+(t.id.split(':')[2]==='atlas'?'':'-'+t.id.split(':')[2]);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(t);}
+ const groups=new Map(),rawItems=[];for(const t of baked){if(t.sameAs)continue;const g=packable(t)?t.area:t.area+'-'+t.family+(t.id.split(':')[2]==='atlas'?'':'-'+t.id.split(':')[2]);if(t.codec==='raw'){rawItems.push(t);continue;}if(!groups.has(g))groups.set(g,[]);groups.get(g).push(t);}
+ // tex-more: raw pictures (codec 'raw'): one file each, gzip of the exact RGBA bytes three uploads (rows flipped when the game's texture
+ // has flipY, so the device's DataTexture uploads them with flipY false). Deterministic: zlib level 9, no header time.
  const atlases=[];const hasBasis=!has('--no-ktx2')&&basisu();
  for(const [g,items] of [...groups].sort((a,b)=>a[0]<b[0]?-1:1)){
   const bins=items.length===1&&!packable(items[0])?[{W:items[0].w,H:items[0].h,pl:[{it:Object.assign(items[0],{pw:items[0].w,ph:items[0].h}),x:-PAD,y:-PAD}]}]:packGroup(items);
   bins.forEach((bin,k)=>{const rgba=compose(bin),png=encodePNG(bin.W,bin.H,rgba),h=sha(png).slice(0,16),name=`atlas-${g}${bins.length>1?'-'+k:''}`;
    fs.writeFileSync(path.join(OUT,'p',h+'.png'),png);
    for(const t of baked)if(t.sameAs&&bin.pl.some(p=>p.it===t.sameAs))t.rect=t.sameAs.rect;
-   const a={name,group:g,w:bin.W,h:bin.H,png:{file:'/island/p/'+h+'.png',bytes:png.length},pictures:[...bin.pl.map(p=>p.it.id),...baked.filter(t=>t.sameAs&&bin.pl.some(p=>p.it===t.sameAs)).map(t=>t.id)]};
+   const a={name,group:g,w:bin.W,h:bin.H,set:Math.max(...bin.pl.map(p=>p.it.set||1)),png:{file:'/island/p/'+h+'.png',bytes:png.length},pictures:[...bin.pl.map(p=>p.it.id),...baked.filter(t=>t.sameAs&&bin.pl.some(p=>p.it===t.sameAs)).map(t=>t.id)]};
    if(hasBasis){const tmp=path.join(OUT,'_flip-'+name+'.png');fs.writeFileSync(tmp,encodePNG(bin.W,bin.H,flipRows(bin.W,bin.H,rgba)));
     const rep=bin.pl.some(p=>p.it.flags.wrapS===1000||p.it.flags.wrapT===1000);for(const mode of MODES){const f=path.join(OUT,'_'+name+'.'+mode+'.ktx2');const te=Date.now();encodeKTX2(tmp,f,mode,rep);a.encodeMs=(a.encodeMs||0)+(Date.now()-te);const b=fs.readFileSync(f),hh=sha(b).slice(0,16);fs.renameSync(f,path.join(OUT,'p',hh+'.ktx2'));a[mode]={file:'/island/p/'+hh+'.ktx2',bytes:b.length};}
     if(!has('--keep-raw'))fs.unlinkSync(tmp);}
    const px=bin.W*bin.H;a.gpu={rgba8:Math.round(px*4*4/3),astc4x4:Math.round(px*4/3),astc6x6:Math.round(Math.ceil(bin.W/6)*Math.ceil(bin.H/6)*16*4/3),etc2rgba:Math.round(px*4/3)};
    atlases.push(a);});}
+ for(const t of rawItems){const rows=t.flags.flipY?flipRows(t.w,t.h,t.rgba):t.rgba,gz=zlib.gzipSync(rows,{level:9}),h=sha(gz).slice(0,16);fs.writeFileSync(path.join(OUT,'p',h+'.rgbz'),gz);
+  t.rect=[0,0,t.w,t.h];const px=t.w*t.h;atlases.push({name:'atlas-'+t.area+'-'+t.family,group:t.area+'-'+t.family,w:t.w,h:t.h,codec:'raw-gz',set:t.set,rows:t.flags.flipY?'bottom-up':'top-down',raw:{file:'/island/p/'+h+'.rgbz',bytes:gz.length},
+   gpu:{rgba8:Math.round(px*4*(t.flags.generateMipmaps?4/3:1)),astc4x4:Math.round(px*4*(t.flags.generateMipmaps?4/3:1)),astc6x6:Math.round(px*4*(t.flags.generateMipmaps?4/3:1)),etc2rgba:Math.round(px*4*(t.flags.generateMipmaps?4/3:1))},pictures:[t.id]});}
  // manifest
  const byId={};const picture=t=>{const a=atlases.find(a=>a.pictures.includes(t.id));const [x,y,w,h]=t.rect;
   return {id:t.id,family:t.family,outcome:t.outcome,area:t.area,signsRow:t.signsRow,atlas:a.name,rect:[x,y,w,h],

@@ -61,6 +61,8 @@ window.process={env:{NODE_ENV:'production',NEXT_PUBLIC_LOOK_DEFAULT:'comic'}};
   const err=await page.evaluate(()=>window.__err);if(err)throw new Error('build failed in page: '+err);
   // settle: async art (club art images for the train wraps, etc.) arrives after the build
   if(opts.afterBuild)await page.evaluate(opts.afterBuild);
+  // tex-more: pictures made outside the island build (the game's own makers, called in page; phase 'extra')
+  if(opts.extra){await page.evaluate(opts.extra);try{await page.waitForLoadState('networkidle',{timeout:15000});}catch{/* settle below */}if(opts.extra2){await page.waitForTimeout(300);await page.evaluate(opts.extra2);try{await page.waitForLoadState('networkidle',{timeout:15000});}catch{/* */}}}
   await page.waitForTimeout(opts.settleMs??1500);
   out.timing=Object.assign(await page.evaluate(()=>window.__timing),{wallMs:Date.now()-t0});
   // usage map (materials of the final scene) + per-texture meta

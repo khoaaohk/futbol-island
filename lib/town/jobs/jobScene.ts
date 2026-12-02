@@ -42,6 +42,7 @@ import {GARDEN_SPOTS,GARDEN_CENTRE,GARDEN_RANGE,GARDEN_STORAGE_KEY,sanitizeGarde
 import {goodById} from '../market/goods';
 import {fieldSurfaceHeight} from '../venues';
 import {islandMarket} from './islandWallet';
+import {bakedTex} from '../texSource';
 /** Net hides once the pack has started opening into the jetpack (morph 0 = backpack, 1 = twin jet). */
 export const NET_HIDE_MORPH=.02;
 const packTilt=(ride:string)=>(BACKPACK_RIDE_OFFSETS as Record<string,{poleTilt:number}>)[ride]?.poleTilt??.55;
@@ -108,7 +109,8 @@ const m4=(x:number,y:number,z:number,yaw=0,sx=1,sy=1,sz=1,pitch=0)=>new T.Matrix
 
 /** Sign label atlas: two labels per 1024-px row (10 jobs = 5 rows, 1024×640). */
 const ATLAS_ROWS=Math.ceil(JOBS.length/2);
-function labelAtlas(){
+/** tex-more (Dec 2 2026): baked as `tex:job-labels:atlas` (scripts/bake-textures.cjs calls this function); drawn only on a miss. */
+export function labelAtlas(){
  if(typeof document==='undefined')return null;
  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=ATLAS_ROWS*128;const g=canvas.getContext('2d');if(!g)return null;
  if(comicPlates())JOBS.forEach((job,i)=>drawJobCard(g,(i%2)*512,Math.floor(i/2)*128,512,128,job.title.toUpperCase(),`Island job · ${job.role}`,job.color,job.id));
@@ -179,7 +181,7 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
  const staticMaterial=keep(new T.MeshStandardMaterial({vertexColors:true,roughness:.8}));
  const staticGeometry=keep(mergeColoured(parts));const signs=new T.Mesh(staticGeometry,staticMaterial);signs.name='job-signs';signs.matrixAutoUpdate=false;signs.castShadow=true;root.add(signs);
  // Label atlas: one quad on each face of every sign.
- const atlas=labelAtlas();
+ const atlas=bakedTex('tex:job-labels:atlas')??labelAtlas();// tex-more: the baked labels (pb_tex), else drawn
  if(atlas){keep(atlas);const pos:number[]=[],uv:number[]=[],idx:number[]=[];
   JOBS.forEach((job,i)=>{const {x,z,yaw}=job.board,y=floor(x,z)+1.72,u0=(i%2)/2,v1=1-Math.floor(i/2)/ATLAS_ROWS,v0=v1-1/ATLAS_ROWS,c=Math.cos(yaw),s=Math.sin(yaw);
    for(const face of [1,-1]){const nx=s*face*.056,nz=c*face*.056,rx=c*1.3*face,rz=-s*1.3*face,base=pos.length/3;

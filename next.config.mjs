@@ -33,6 +33,8 @@ const cacheAssets = [
   // tex-load (Dec 1 2026, lib/town/islandTextures.ts, `&pb_tex=1`): the picture atlases (KTX2 UASTC) + their runtime manifest, named by
   // the sha256 of their bytes (scripts/tex-bake/publish.cjs, committed), and three r169's Basis transcoder under a versioned path.
   { source: '/island/p/:file([0-9a-f]{16}\\.ktx2)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'image/ktx2' }] },
+  // tex-more (Dec 2 2026): lossless pictures (gzip of exact RGBA bytes, decompressed on the device: no Content-Encoding)
+  { source: '/island/p/:file([0-9a-f]{16}\\.rgbz)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
   { source: '/island/p/:file([0-9a-f]{16}\\.json)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   { source: '/basis/:ver(r[0-9]+)/:file(basis_transcoder\\.(?:js|wasm))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // First-visit diet (Dec 1 2026): the vending ball atlas is named by sha256(bytes)[:12] (scripts/pack-vending-atlas.py), never rewritten.

@@ -18,11 +18,12 @@ function publish(){
  if(full.format!=='fi-island-textures'||full.v!==1)throw new Error('not a picture bake: '+FROM);
  fs.mkdirSync(PD,{recursive:true});
  const atlases=[],index=new Map();
- for(const a of full.atlases){if(!a.uastc)throw new Error('no uastc file for '+a.name+' (bake with TEX_MODES=uastc)');
-  const src=path.join(FROM,'p',path.basename(a.uastc.file)),b=fs.readFileSync(src);if(b.length!==a.uastc.bytes)throw new Error('size mismatch '+src);
-  const name=sha16(b)+'.ktx2';if(name!==path.basename(a.uastc.file))throw new Error('not content-addressed: '+src);
+ for(const a of full.atlases){const raw=a.codec==='raw-gz',f=raw?a.raw:a.uastc;if(!f)throw new Error('no uastc file for '+a.name+' (bake with TEX_MODES=uastc)');
+  // tex-more: raw-gz atlases (<sha16>.rgbz: gzip of the exact RGBA bytes three uploads) ship as they are
+  const src=path.join(FROM,'p',path.basename(f.file)),b=fs.readFileSync(src);if(b.length!==f.bytes)throw new Error('size mismatch '+src);
+  const name=sha16(b)+(raw?'.rgbz':'.ktx2');if(name!==path.basename(f.file))throw new Error('not content-addressed: '+src);
   const to=path.join(PD,name);if(!fs.existsSync(to))fs.copyFileSync(src,to);
-  index.set(a.name,atlases.length);atlases.push({name:a.name,w:a.w,h:a.h,file:'/island/p/'+name,bytes:b.length,fnv:fnv1a(b),gpu:a.gpu?.astc4x4??null,repeat:a.repeat??undefined});}
+  index.set(a.name,atlases.length);atlases.push({name:a.name,w:a.w,h:a.h,file:'/island/p/'+name,bytes:b.length,fnv:fnv1a(b),gpu:a.gpu?.astc4x4??null,repeat:a.repeat??undefined,...(a.set>1?{set:a.set}:{}),...(raw?{codec:'raw-gz'}:{})});}
  const pictures={},families={};
  for(const [id,p] of Object.entries(full.pictures)){const f={};for(const k of FLAGS)f[k]=p.flags[k];
   // sign plates: the FIRST text drawn (= the sign() call's text; a plate finished by a later draw, e.g. the stadium gate's wordmark, has
@@ -32,7 +33,7 @@ function publish(){
   pictures:Object.keys(pictures).length,bytes:atlases.reduce((s,a)=>s+a.bytes,0),gpu:atlases.reduce((s,a)=>s+(a.gpu||0),0),atlases,families,map:pictures};
  const body=Buffer.from(JSON.stringify(m)),mf=sha16(body)+'.json';fs.writeFileSync(path.join(PD,mf),body);
  if(!process.argv.includes('--keep-old')){const live=new Set([mf,...atlases.map(a=>path.basename(a.file))]);
-  for(const f of fs.readdirSync(PD)){if(live.has(f))continue;if(/^[0-9a-f]{16}\.ktx2$/.test(f))fs.rmSync(path.join(PD,f));
+  for(const f of fs.readdirSync(PD)){if(live.has(f))continue;if(/^[0-9a-f]{16}\.(?:ktx2|rgbz)$/.test(f))fs.rmSync(path.join(PD,f));
    else if(/^[0-9a-f]{16}\.json$/.test(f)){try{if(JSON.parse(fs.readFileSync(path.join(PD,f),'utf8')).format==='fi-island-textures')fs.rmSync(path.join(PD,f));}catch{/* not ours */}}}}
  console.log(`tex publish: ${m.pictures} pictures, ${atlases.length} atlases, ${(m.bytes/1048576).toFixed(2)} MB -> /island/p/${mf} (${(body.length/1024).toFixed(0)} KB)`);
  return {file:'/island/p/'+mf,bytes:body.length};

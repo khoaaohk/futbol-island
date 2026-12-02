@@ -1,17 +1,16 @@
 import * as T from 'three';
 import {comicFx,FX_INK} from './comicFx';
+import {bakedTex,bakedNth} from '../town/texSource';
 
-/** Matches the live goal badge: pink card, plum text and a feathered gold burst. */
-export function createKnockoutCountdown(parent:T.Group){
- const root=new T.Group();root.name='knockout-countdown';root.visible=false;parent.add(root);
- const labels=['3','2','1','GO!'].map(text=>{
+/** tex-more (Dec 2 2026): the countdown words, baked as the `knockout` family (n-th = '3','2','1','GO!'); drawn only on a miss. */
+export function knockoutLabelTexture(text:string):T.CanvasTexture{
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
   const c=canvas.getContext('2d')!;c.fillStyle='rgba(243,166,196,.65)';c.fillRect(0,0,512,192);
   c.fillStyle='#502b40';c.font='bold 128px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,101);
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;return texture;
- });
- const material=new T.SpriteMaterial({map:labels[0],transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
- const badge=new T.Sprite(material);badge.name='knockout-countdown-badge';badge.renderOrder=9;root.add(badge);
+}
+/** tex-more: the burst sprite, baked as `tex:knockout-burst:burst`; drawn only on a miss. */
+export function knockoutBurstTexture():T.CanvasTexture{
  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=320;
  const c=canvas.getContext('2d')!,color='255,192,69';
  // Comic look: the burst is drawn bolts with an ink edge (no radial glow, no blur, not additive); the same one sprite.
@@ -30,7 +29,16 @@ export function createKnockoutCountdown(parent:T.Group){
  c.save();c.shadowBlur=0;c.globalCompositeOperation='destination-in';c.translate(320,160);c.scale(320,160);
  const edge=c.createRadialGradient(0,0,0,0,0,1);edge.addColorStop(0,'rgba(255,255,255,1)');edge.addColorStop(.55,'rgba(255,255,255,1)');edge.addColorStop(.78,'rgba(255,255,255,.55)');edge.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=edge;c.fillRect(-1,-1,2,2);c.restore();
  }
- const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;return texture;
+}
+/** Matches the live goal badge: pink card, plum text and a feathered gold burst. */
+export function createKnockoutCountdown(parent:T.Group){
+ const root=new T.Group();root.name='knockout-countdown';root.visible=false;parent.add(root);
+ const labels=['3','2','1','GO!'].map((text,i)=>bakedNth('knockout',i,512,192)??knockoutLabelTexture(text));// tex-more: baked (pb_tex), else drawn
+ const material=new T.SpriteMaterial({map:labels[0],transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+ const badge=new T.Sprite(material);badge.name='knockout-countdown-badge';badge.renderOrder=9;root.add(badge);
+ const fx=comicFx();
+ const texture=bakedTex('tex:knockout-burst:burst')??knockoutBurstTexture();
  const glowMaterial=new T.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,blending:fx?T.NormalBlending:T.AdditiveBlending});
  const light=new T.Sprite(glowMaterial);light.name='knockout-countdown-burst';light.renderOrder=8;root.add(light);
  return {root,update(countdown:number,gameTime:number,reduced:boolean){

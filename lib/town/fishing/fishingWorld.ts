@@ -27,6 +27,7 @@ import {aimCharge,type FishingSessionApi} from './fishingSession';
 import {aimArea,aimPolar,clampAim,hotAt,hotspotSeed,planHotspots,quickCast,rememberCast,spookAt,HOTSPOT_RESEED,type AimArea,type CastMark,type Hotspot,type Landing} from './fishingAim';
 import {RARITY_GLOW} from './fishingDelight';
 import {fishOfTheDay} from './fishDaily';
+import {bakedTex} from '../texSource';
 /** Nov 14 2026 (come back tomorrow): the fish of the day's shadow glows faintly (glow 1: two small sparkles), a rare one keeps its own. */
 const fotdGlow=(f:{id:string;rarity:keyof typeof RARITY_GLOW})=>Math.max(RARITY_GLOW[f.rarity],fishOfTheDay(Date.now()).id===f.id?1:0);// Nov 7 2026 delight pass: sparkles round a rare catch (cosmetic)
 
@@ -84,7 +85,8 @@ export function fishingKioskObstacles():{x:number;z:number;w:number;d:number;cor
 }
 /** Where the "Fish here" prompt floats over a post: above the stall's main mass (3.6 m as before for the low types). */
 const kioskPromptY=(s:FishSpot)=>Math.max(3.6,STALL_TYPES[stallType(s.id)].top+.45);
-function signTexture(){
+/** tex-more (Dec 2 2026): baked as `tex:fishing-sign:rosa`; drawn only on a miss. */
+export function signTexture(){
  const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');
  if(g){g.fillStyle='#294f43';g.fillRect(0,0,512,96);g.strokeStyle='#f4cc7c';g.lineWidth=6;g.strokeRect(5,5,502,86);g.fillStyle='#fff0cf';g.font='bold 40px system-ui,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('ROSA BUYS · FISH · PRODUCE · CARDS',256,50,480);}
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
@@ -224,7 +226,7 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
  const rippleMaterial=new T.MeshBasicMaterial({color:'#e9fbf4',transparent:true,opacity:0,depthWrite:false});materials.push(rippleMaterial);
  const ripple=new T.Mesh(rippleGeo,rippleMaterial);ripple.name='fishing-ripple';ripple.visible=false;ripple.raycast=()=>{};root.add(ripple);
  // Market stand: a "we buy" sign and a fish crate on the existing stall (no new footprint, no new collision).
- const signTex=signTexture();textures.push(signTex);
+ const signTex=bakedTex('tex:fishing-sign:rosa')??signTexture();textures.push(signTex);
  const signMaterial=new T.MeshStandardMaterial({map:signTex,roughness:.8});materials.push(signMaterial);
  // Two meshes at the stand: the printed sign (front + rear planes) and one vertex-coloured frame + fish crate.
  const signGeo=mergeGeometries([new T.PlaneGeometry(5.6,1.05).translate(0,0,.06),new T.PlaneGeometry(5.6,1.05).rotateY(Math.PI).translate(0,0,-.06)])!;signGeo.translate(MARKET_STAND.x,4.4,MARKET_STAND.z+4.25);geometries.push(signGeo);

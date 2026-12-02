@@ -11,9 +11,11 @@
  */
 import * as T from 'three';
 import {comicPlates,drawJobPin} from '../../graphics/comicPlates';
+import {bakedTex} from '../texSource';
 export type BadgeSpot={id:string;x:number;y:number;z:number};
 const RANGE=75,BASE_W=1.75,BASE_H=.875;
-function badgeTexture(){
+/** tex-more (Dec 2 2026): baked as `tex:job-badge:pin` (comic); drawn only on a miss. */
+export function badgeTexture(){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');if(!g)return null;
  if(comicPlates()){drawJobPin(g);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
  // Quieter look (user, Sep 30 2026: "less noticeable … no icon … a little see-through, like the pink score"): a translucent
@@ -31,7 +33,7 @@ function badgeTexture(){
  *  reads at night like the island's lamp-lit signs; alpha-tested edges (no sorting halo), depth tested as before. */
 function comicBadgeMaterial(tex:T.Texture|null){return new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffffff',emissiveIntensity:.6,roughness:1,metalness:0,transparent:true,alphaTest:.04,depthWrite:false,color:'#ffffff'});}
 export function createJobBadges(root:T.Object3D,spots:BadgeSpot[]){
- const tex=badgeTexture(),geo=new T.PlaneGeometry(BASE_W,BASE_H),mat:T.MeshBasicMaterial|T.MeshStandardMaterial=comicPlates()?comicBadgeMaterial(tex):new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false,color:'#ffffff'});
+ const tex=bakedTex('tex:job-badge:pin')??badgeTexture(),geo=new T.PlaneGeometry(BASE_W,BASE_H),mat:T.MeshBasicMaterial|T.MeshStandardMaterial=comicPlates()?comicBadgeMaterial(tex):new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false,color:'#ffffff'});
  const mesh=new T.InstancedMesh(geo,mat,Math.max(1,spots.length));mesh.name='job-badges';mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=3;root.add(mesh);
  const hidden=new T.Matrix4().makeScale(0,0,0),m=new T.Matrix4(),v=new T.Vector3(),s=new T.Vector3(),c=new T.Color(),frustum=new T.Frustum(),pv=new T.Matrix4();
  for(let i=0;i<spots.length;i++){mesh.setMatrixAt(i,hidden);mesh.setColorAt(i,c.set('#ffffff'));}

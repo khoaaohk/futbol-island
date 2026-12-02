@@ -5,6 +5,7 @@ import {softOn,SoftBoxGeometry} from './softBox';
 import {footToGround} from '../town/elevationDrape';
 import {createBuildingGlow} from './buildingGlow';
 import {patchVendingNight} from './machineNightGlow';
+import {bakedTex} from '../town/texSource';
 import {machineStock,VENDING_MACHINES,VENDING_SIZE,type VendingMachine,type VendingMachineId} from '../town/vendingCatalog';
 import {drawVendingProduct,vendingBallPicture} from './vendingProductArt';
 import {FACE_SIZE,VENDING_BAY,VENDING_FACE_LAYOUT} from './vendingFaceLayout';
@@ -171,7 +172,35 @@ const aspect=(r:{w:number;h:number})=>r.w*FACE_SIZE.w/(r.h*FACE_SIZE.h);
 function intoRect(c:Ctx,[x,y,w,h]:number[],ratio:number,fn:(w:number,h:number)=>void){c.save();c.translate(x,y);c.scale(w/(100*ratio),h/100);fn(100*ratio,100);c.restore();}
 const GREETING={shop:['いらっしゃいませ!','Pick an item'],drinks:['いらっしゃいませ!','Pick a drink']} as const;
 /** Original machine-front art (docs/vending-visuals-HANDOFF.md). Mirrors components/VendingFace.module.css. */
-function drawAtlas(machines:VendingMachine[],coins:()=>number|null){
+/**
+ * tex-more (Dec 2 2026, pb_tex): the SPLIT vending atlas, like the café. The static art (every glass, LED greeting, tray, sticker, the
+ * comic cabinet details and the product pictures, drawn with `coins = null`) is the baked `tex:vending:atlas` (scripts/bake-textures.cjs
+ * calls `drawAtlas` and waits for its pictures); the coin readout (R.coin, the player's balance) is a small live canvas of the same pixel
+ * size, painted by the same `paintCoin`, that the machine material samples over that rect (`coinMap` / `coinRect`, see
+ * createVendingMachines). No 1024² canvas is made or drawn; null = draw everything as before.
+ */
+function bakedAtlas(coins:()=>number|null){
+ if(typeof document==='undefined')return null;const map=bakedTex('tex:vending:atlas');if(!map)return null;
+ const [,,w,h]=R.coin,P=COIN_PAD,canvas=document.createElement('canvas');canvas.width=w+2*P;canvas.height=h+2*P;const c=canvas.getContext('2d');if(!c){map.dispose();return null;}
+ const coinMap=new T.CanvasTexture(canvas);coinMap.colorSpace=T.SRGBColorSpace;coinMap.userData.keepCanvas=true;/* mem_canvas opt-out: redrawn */coinMap.anisotropy=4;coinMap.name='vending-coins';
+ let shown=coins();const paint=()=>{paintCoinCanvas(c,w,h,shown);coinMap.needsUpdate=true;};paint();
+ const pics=createPictures();
+ return {map,pics,coinMap,coinRect:coinRectUv(),coinSub:new T.Vector4(w/(w+2*P),h/(h+2*P),P/(w+2*P),P/(h+2*P)),
+  refreshCoins(){const next=coins();if(next===shown)return;shown=next;paint();},
+  get coins(){return shown;},
+  dispose(){pics.dispose();map.dispose();coinMap.dispose();}};
+}
+/** The coin rect in atlas uv (u0, v0, du, dv), v up (the atlas canvas uploads flipped; the baked file stores rows bottom-up). */
+const coinRectUv=()=>{const [x,y,w,h]=R.coin;return new T.Vector4(x/ATLAS_W,1-(y+h)/ATLAS_H,w/ATLAS_W,h/ATLAS_H);};
+/** The coin canvas has COIN_PAD px of atlas background round the readout, so the panel's anti-aliased edge is not clipped by the
+ *  canvas edge (tests/tex-bake.cjs: the readout equals the atlas's coin rect byte for byte); the shader samples the inner rect. */
+const COIN_PAD=2;
+function paintCoinCanvas(c:Ctx,w:number,h:number,coins:number|null){const P=COIN_PAD;c.fillStyle='#1a1d24';c.fillRect(0,0,w+2*P,h+2*P);c.textAlign='center';c.textBaseline='middle';intoRect(c,[P,P,w,h],aspect(L.coin),(ww,hh)=>paintCoin(c,ww,hh,coins));}
+/** tests / the bake: the coin readout as its own canvas (the live part of the split atlas); `pad` px of background round it. */
+export function vendingCoinCanvas(coins:number|null){const [,,w,h]=R.coin,canvas=document.createElement('canvas');canvas.width=w+2*COIN_PAD;canvas.height=h+2*COIN_PAD;
+ paintCoinCanvas(canvas.getContext('2d')!,w,h,coins);return {canvas,rect:[...R.coin] as number[],pad:COIN_PAD};}
+/** The whole vending atlas drawn on a canvas (today's path; the bake's source for `tex:vending:atlas`). */
+export function drawAtlas(machines:VendingMachine[],coins:()=>number|null){
  const canvas=document.createElement('canvas');canvas.width=ATLAS_W;canvas.height=ATLAS_H;const c=canvas.getContext('2d')!;
  c.fillStyle='#1a1d24';c.fillRect(0,0,ATLAS_W,ATLAS_H);c.fillStyle='#ffffff';c.fillRect(0,0,10,10);
  if(vendingComic())paintComicAtlas(c);
@@ -371,7 +400,8 @@ const PRINTED_FACE='vMapUv.y < .99 || vMapUv.x > .01';
 /** The zoom out takes 0.8 s; past this many ms after release it is finished regardless (the `zooming` safety net). */
 export const ZOOM_OUT_CAP=2500;
 export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null;viewport?:()=>{width:number;height:number;dpr:number}}={}){
- const atlas=drawAtlas(VENDING_MACHINES,opts.coins??(()=>null));
+ const atlas:{map:T.Texture;pics:Pictures;refreshCoins():void;readonly coins:number|null;dispose():void;coinMap?:T.Texture;coinRect?:T.Vector4;coinSub?:T.Vector4}=
+  bakedAtlas(opts.coins??(()=>null))??drawAtlas(VENDING_MACHINES,opts.coins??(()=>null));
  // No emissive map (Sep 30 2026): the printed face texels are shown unlit by the shader patch below and the cabinet texel has no
  // glow, so the old full-size glow copy of the atlas (4 MB + mipmaps) changed nothing on screen.
  const material=new T.MeshStandardMaterial({map:atlas.map,emissive:'#000000',vertexColors:true,roughness:.5,metalness:.08});
@@ -379,11 +409,22 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
  // Printed/lit face panels keep their authored colours as the HTML controls fade in.
  // Only the plain cabinet texel receives scene lighting; no extra mesh or render pass.
  material.toneMapped=false;
- material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
+ const coin=atlas.coinMap?{map:atlas.coinMap,rect:atlas.coinRect!,sub:atlas.coinSub!}:null;
+ material.onBeforeCompile=shader=>{
+ // tex-more split: the coin rect samples the live coin canvas (both always sampled: no texture fetch in non-uniform flow)
+ if(coin){shader.uniforms.uCoinMap={value:coin.map};shader.uniforms.uCoinRect={value:coin.rect};shader.uniforms.uCoinSub={value:coin.sub};
+  shader.fragmentShader='uniform sampler2D uCoinMap;\nuniform vec4 uCoinRect;\nuniform vec4 uCoinSub;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
+ vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+ vec2 coinQ = ( vMapUv - uCoinRect.xy ) / uCoinRect.zw;
+ vec4 coinC = texture2D( uCoinMap, clamp( coinQ, 0., 1. ) * uCoinSub.xy + uCoinSub.zw );
+ sampledDiffuseColor = mix( sampledDiffuseColor, coinC, step( 0., coinQ.x ) * step( coinQ.x, 1. ) * step( 0., coinQ.y ) * step( coinQ.y, 1. ) );
+ diffuseColor *= sampledDiffuseColor;
+ #endif`);}
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
  #ifdef USE_MAP
  if(${PRINTED_FACE}) gl_FragColor.rgb = diffuseColor.rgb;
  #endif`);};
- material.customProgramCacheKey=()=>'vending-printed-face-v1';
+ material.customProgramCacheKey=coin?()=>'vending-printed-face-v1-coin':()=>'vending-printed-face-v1';
  // Night (Nov 13 2026, owner: "the vending machines look dark at night"): the printed front glows brighter and the cabinet gets a
  // soft self-light, with the shared night factor (machineNightGlow.ts). Same material, same draw, nothing per frame.
  patchVendingNight(material,PRINTED_FACE);

@@ -384,7 +384,7 @@ export async function pruneIslandSideFiles(live:ReadonlySet<string>,cs?:CachesLi
  try{const cache=await openCache('p',cs);if(!cache||!cache.keys)return 0;
   for(const r of await cache.keys()){let u=r.url;try{u=new URL(r.url,'http://x').pathname;}catch{/* relative */}if(SIDE_FILE.test(u)&&!live.has(u)){await cache.delete(r as Request);n++;}}}catch{/* private mode */}
  return n;}
-export const SIDE_FILE=/^\/island\/p\/[0-9a-f]{16}\.(?:ktx2|json)$/;
+export const SIDE_FILE=/^\/island\/p\/[0-9a-f]{16}\.(?:ktx2|rgbz|json)$/;
 
 export type StreamOptions=LoadOptions&{
  /** pack ids in the order to load (default: the manifest's order = nearest the spawn first). Ids not listed are skipped. */ order?:string[];
