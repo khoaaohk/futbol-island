@@ -159,6 +159,10 @@ let path:PbPath='undecided';
 export const prebuiltPath=():PbPath=>path;
 /** True only once lib/town/prebuiltIsland.ts has chosen the packs for this page (and while they have not failed). */
 export const prebuiltPathPacks=():boolean=>path==='packs';
+/** rc-on (Dec 2 2026; on for everyone; owner tested everything-on on an iPhone XS on live): the DEFAULT of the pre-built-only
+ *  switches (pb_snap / pb_tex / pb_town) when the address names none: on while this page is (or may still be) on the pre-built path,
+ *  off on the device-build path (Android, desktop, classic, `?prebuilt=0`, a pre-built failure / fallback). Read live; never throws. */
+export function pbSwitchDefault():boolean{try{return prebuiltWanted()&&path!=='device';}catch{return false;}}
 /** prebuiltIsland.ts at its decision points. 'packs' marks this browser "loading pre-built" until the game is stable or the page is
  *  left (lib/playSession.ts clears it with the load flag); 'device' clears that mark (a death now is a device-build death). */
 export function setPrebuiltPath(p:'packs'|'device'){

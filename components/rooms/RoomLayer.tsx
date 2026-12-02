@@ -79,7 +79,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
    setView({kind:'opening',door});
    await new Promise(r=>setTimeout(r,reducedMotion()?40:SWAP_MS));if(dead)return;
    const r=await h.enter(d,pause);if(dead)return;
-   if(r==='entered'){heldDoor.current=door;setView({kind:'inside',door});}
+   if(r==='entered'){heldDoor.current=door;setView({kind:'inside',door});pushRoomEntry();}
    else if(r==='fallback'){resume();onFallback(door);}
    else{setView({kind:'idle'});onDone();}
   })();
@@ -104,7 +104,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
    setView({kind:'p-opening',room:pl.id});
    await new Promise(r=>setTimeout(r,reducedMotion()?40:SWAP_MS));if(dead)return;
    const r=await h.enter(d,pause);if(dead)return;
-   if(r==='entered')setView({kind:'p-inside',room:pl.id});
+   if(r==='entered'){setView({kind:'p-inside',room:pl.id});pushRoomEntry();}
    else if(r==='fallback'){resume();setView({kind:'idle'});onRequestFallback?.(pl.id);}
    else{setView({kind:'idle'});backTo.current();}
   })();
@@ -114,10 +114,23 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
 
  // The island is controllable at the swap (onDone clears Town's konbiniDoor = island keys back); the fade over it is visual only.
  // The room UI unmount + Town's re-render wait two frames, so the island's first frame after the pause is not queued behind them.
- const back=()=>{const h=hostRef.current;if(!h)return;h.leave(resume);requestAnimationFrame(()=>requestAnimationFrame(()=>{backTo.current();setView({kind:'back'});setTimeout(()=>setView(v=>v.kind==='back'?{kind:'idle'}:v),reducedMotion()?40:BACK_MS);
+ const back=()=>{const h=hostRef.current;if(!h)return;popRoomEntry();h.leave(resume);requestAnimationFrame(()=>requestAnimationFrame(()=>{backTo.current();setView({kind:'back'});setTimeout(()=>setView(v=>v.kind==='back'?{kind:'idle'}:v),reducedMotion()?40:BACK_MS);
   // R4: a fresh hidden plugin UI for the next visit, mounted when the island is idle again (not during the return)
   setTimeout(()=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(w.requestIdleCallback)w.requestIdleCallback(()=>setVisit(n=>n+1),{timeout:2000});else setVisit(n=>n+1);},1000);}));};
 
+ // rc-on (Dec 2 2026, owner: "when leaving the konbini, it gets stuck at the blue loading screen"): a room entered in-page pushes ONE
+ // history entry (same URL; Next's patched pushState copies its router state, so popping back to the island entry is a same-URL
+ // restore, no reload). The browser / swipe Back inside the room pops it = leave the room through the in-page swap (never leave the
+ // page, never reload the island). Leaving any other way (Back button, door, Done) consumes the entry with history.back() so the
+ // island's Back stays where it was.
+ const roomHist=useRef({pushed:false,selfPop:false}),backRef=useRef<()=>void>(()=>{});
+ backRef.current=back;
+ const pushRoomEntry=()=>{const r=roomHist.current;if(r.pushed)return;try{window.history.pushState({fiRoom:1},'');r.pushed=true;beacon('room:hist push');}catch{/* no history: the room still works */}};
+ const popRoomEntry=()=>{const r=roomHist.current;if(!r.pushed)return;r.pushed=false;try{if((window.history.state as {fiRoom?:number}|null)?.fiRoom===1){r.selfPop=true;window.history.back();}}catch{r.selfPop=false;}};
+ useEffect(()=>{const on=()=>{const r=roomHist.current;if(r.selfPop){r.selfPop=false;return;}
+   if(!r.pushed)return;if((window.history.state as {fiRoom?:number}|null)?.fiRoom===1)return;r.pushed=false;beacon('room:hist back');
+   const h=hostRef.current;if(h?.phase==='inside')backRef.current();};
+  window.addEventListener('popstate',on);return()=>window.removeEventListener('popstate',on);},[]);
  // R3 groundwork: proximity preparation + release (one room held).
  useEffect(()=>{
   if(!prepOn())return;let next=0,hiddenAt=0;

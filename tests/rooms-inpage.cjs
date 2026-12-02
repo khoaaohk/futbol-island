@@ -12,7 +12,10 @@ const R=require('../lib/rooms/rooms.ts');
 
 (async()=>{
  // 1. The switch: default OFF, allow-list only.
- assert.equal(S.roomInpageOn('konbini',''),false,'no query = off (ships dark)');
+ assert.equal(S.roomInpageOn('konbini',''),false,'no query, no comic build default (Node: NEXT_PUBLIC_LOOK_DEFAULT unset = classic) = off');
+ assert.equal(S.roomInpageOn('konbini','?look=comic'),true,'rc-on (Dec 2 2026): comic look, no switch = ON');assert.equal(S.roomInpageOn('konbini','?look=classic'),false,'classic look keeps the page navigation');assert.equal(S.roomInpageOn('konbini','?look=classic&room_inpage=1'),true,'=1 on any look (as before)');assert.equal(S.roomInpageOn('konbini','?look=comic&room_inpage=0'),false,'=0 off on comic');
+ {const k=require.resolve('../lib/rooms/roomSwitch.ts'),old=process.env.NEXT_PUBLIC_LOOK_DEFAULT;delete require.cache[k];process.env.NEXT_PUBLIC_LOOK_DEFAULT='comic';const C=require(k);delete require.cache[k];if(old===undefined)delete process.env.NEXT_PUBLIC_LOOK_DEFAULT;else process.env.NEXT_PUBLIC_LOOK_DEFAULT=old;
+  for(const r of ['konbini','museum','shop','arcade']){assert.equal(C.roomInpageOn(r,''),true,'comic build, plain address: '+r+' in-page');assert.equal(C.roomInpageOn(r,'?room_inpage=0'),false,r+' =0 off');assert.equal(C.roomInpageOn(r,'?look=classic'),false,r+' classic: page');}}
  assert.equal(S.roomInpageOn('konbini','?room_inpage=0'),false);
  assert.equal(S.roomInpageOn('konbini','?room_inpage=1'),true,'=1 turns the allow-listed rooms on');
  assert.equal(S.roomInpageOn('konbini','?room_inpage=konbini'),true);
@@ -20,7 +23,7 @@ const R=require('../lib/rooms/rooms.ts');
  assert.equal(S.roomInpageOn('zoo','?room_inpage=zoo'),false,'a room off the allow-list never turns on');
  assert.deepEqual([...S.ROOM_INPAGE_ALLOW],['konbini','museum','shop','arcade'],'rc-rooms: the Konbini, the museum, the Kit Shop and the arcade are allow-listed');
  // R4: the museum
- assert.equal(S.roomInpageOn('museum',''),false,'museum: no query = off (ships dark)');
+ assert.equal(S.roomInpageOn('museum',''),false,'museum: no query, classic build default = off');
  assert.equal(S.roomInpageOn('museum','?room_inpage=0'),false);
  assert.equal(S.roomInpageOn('museum','?room_inpage=1'),true,'=1 turns the museum on too');
  assert.equal(S.roomInpageOn('museum','?room_inpage=museum'),true);
@@ -155,7 +158,7 @@ const R=require('../lib/rooms/rooms.ts');
  assert.equal(typeof R.museumRoomDef,'function');assert.equal(R.museumRoomDef({}).key,'museum:main');
  // R5: the Arcade ROOM (lib/rooms/arcadeRoomModule.ts, components/rooms/arcadePlugin.tsx, ArcadeHosted in components/ArcadeRoom.tsx).
  {
-  assert.equal(S.roomInpageOn('arcade',''),false,'arcade: no query = off (ships dark)');
+  assert.equal(S.roomInpageOn('arcade',''),false,'arcade: no query, classic build default = off');
   assert.equal(S.roomInpageOn('arcade','?room_inpage=0'),false);
   assert.equal(S.roomInpageOn('arcade','?room_inpage=1'),true,'=1 turns the arcade room on too');
   assert.equal(S.roomInpageOn('arcade','?room_inpage=arcade'),true);
@@ -337,3 +340,14 @@ async function allCases({env,fakeDef}){
  for(const src of [ks,ms])assert.match(src,/finally\{if\(!done\)try\{track\.look\?\.dispose\(\);\}/,'cancelled build disposes the comic room look');
  assert.match(ms,/track\.look=roomLook;\n yield;/,'museum: the look and the dressing in separate pieces');
 }
+// rc-on (Dec 2 2026, owner: "when leaving the konbini, it gets stuck at the blue loading screen"): every way out of an in-page room is the
+// in-page swap. A room entered in-page pushes ONE same-URL history entry; the browser / swipe Back pops it = RoomLayer back() (no page
+// navigation, no island reload); leaving with the room's own controls consumes it (history.back, ignored by the listener). The in-page
+// Arcade's Coins panel Store leaves in-page and asks the island for its store ('fi:island-store'), no /play navigation.
+{const rl=read('components/rooms/RoomLayer.tsx'),ar=read('components/ArcadeRoom.tsx'),tw=read('components/Town.tsx');
+ assert.equal((rl.match(/pushRoomEntry\(\);/g)||[]).length,2,'both enter paths (Konbini + plugins) push the room entry');
+ assert.match(rl,/window\.history\.pushState\(\{fiRoom:1\},''\)/,'same-URL entry (Next copies its router state: no reload on pop)');
+ assert.match(rl,/addEventListener\('popstate',on\)/,'popstate = leave the room');assert.match(rl,/if\(h\?\.phase==='inside'\)backRef\.current\(\);/);
+ assert.match(rl,/const back=\(\)=>\{const h=hostRef\.current;if\(!h\)return;popRoomEntry\(\);/,'own exits consume the entry');
+ assert.match(ar,/hosted&&destination\.startsWith\('\/play\?from=arcade&store='\)/,'Store from the in-page arcade: in-page');assert.match(tw,/addEventListener\('fi:island-store',on\)/);
+ console.log('rooms-inpage: leaving a room (history entry, popstate, arcade Store) pinned');}

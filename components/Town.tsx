@@ -598,6 +598,9 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   // Coaches Board share links (#play=…, Oct 9 2026): open the Coaches Centre on the board once the island is ready.
   useEffect(()=>{if(ready&&!failed&&/^#play=/.test(window.location.hash))setCoachesOpen(true);},[ready,failed]);
   useEffect(()=>{if(!ready||failed)return;const url=new URL(window.location.href);const store=url.searchParams.get('store');if(store===null)return;if(store==='books'&&isVendingPreview())openVending('plaza','display:plaza:book');else openStore(store==='packs'||openArcadePacks?'packs:legend':undefined);url.searchParams.delete('store');window.history.replaceState(null,'',url.pathname+url.search);},[ready,failed]);
+  // rc-on (Dec 2 2026): the in-page Arcade's Coins panel "Store" (components/ArcadeRoom.tsx) leaves the room through the in-page swap and
+  // asks for the packs store here, instead of navigating to /play?from=arcade&store=packs (a whole island reload).
+  useEffect(()=>{const on=(e:Event)=>{if(!ready||failed)return;const s=(e as CustomEvent<string>).detail;openStore(s==='packs'?'packs:legend':undefined);};window.addEventListener('fi:island-store',on);return()=>window.removeEventListener('fi:island-store',on);},[ready,failed]);// eslint-disable-line react-hooks/exhaustive-deps
   // Reading-page deep links (Nov 15 2026, lib/play/deepLink.ts): `?go=lesson:<id>` / `?go=fish:<spot>` once the island is ready, through
   // the Welcome back card's own actions. Unknown or malformed values are ignored; the param leaves the address bar either way.
   useEffect(()=>{if(!ready||failed)return;const url=new URL(window.location.href);if(!url.searchParams.has(GO_PARAM))return;const go=parseGo(url.searchParams.get(GO_PARAM));url.searchParams.delete(GO_PARAM);window.history.replaceState(null,'',url.pathname+url.search+url.hash);if(go)actWelcome(go,new Set(),new Set());},[ready,failed]);

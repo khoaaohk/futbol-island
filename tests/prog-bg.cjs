@@ -13,9 +13,9 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 
 // ── 1. switch ──
 {const fl=(search,packs)=>{globalThis.location={search};return tsLoad('lib/fastload.ts',{'./prebuiltPath':{prebuiltWanted:()=>packs,prebuiltPathPacks:()=>packs}});};
- assert.equal(fl('',false).flOn('prog'),false,'ships dark: off by default (device path)');assert.equal(fl('',true).flOn('prog'),false,'ships dark: off by default (packs)');
+ assert.equal(fl('',false).flOn('prog'),true,'rc-on (Dec 2 2026): on by default (device path)');assert.equal(fl('',true).flOn('prog'),true,'rc-on: on by default (packs)');assert.equal(fl('?fl_prog=0',false).flOn('prog'),false,'fl_prog=0 off (device path)');
  assert.equal(fl('?fl_prog=1',false).flOn('prog'),true,'fl_prog=1: on for the device path too');assert.equal(fl('?fl_prog=1',true).flOn('prog'),true,'fl_prog=1: on for packs');
- assert.equal(fl('?fl_prog=0',true).flOn('prog'),false,'fl_prog=0 = fastload-2');assert.match(fl('?fl_prog=1',true).flSummary(),/G$/,'beacon letter');
+ assert.equal(fl('?fl_prog=0',true).flOn('prog'),false,'fl_prog=0 = fastload-2');assert.match(fl('?fl_prog=1&fl_pace=0',true).flSummary(),/G$/,'beacon letter');assert.match(fl('',true).flSummary(),/GQ$/,'rc-on: G + Q by default');
  const m=fl('?fl_prog=1',true);assert.equal(m.paceIdle(),false);m.paceSlice(true);assert.equal(m.paceIdle(),true);m.paceSlice(false);assert.equal(m.paceIdle(),false);}
 
 // ── 2/3. progWarm ──
