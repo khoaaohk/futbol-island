@@ -46,9 +46,15 @@ export type GovernorOptions={
  /** Lowest tier the calibration may pick (2 = ratio 2.0); below it only the running rules (severe p90) act. */calFloor:HeatTier;
  /** Give up (no step, nothing recorded) if the calibration cannot finish this long after its first sample (ms). */calDeadlineMs:number;
  /** Calm needed at the calibrated tier before trying the tier above it (ms); doubles after each failed try (no seesaw). */floorCalmMs:number;
+ /** lag_gov (smooth-15, Dec 2 2026; lib/lagSwitches.ts, default OFF: the owner's decision): the SUSTAINED-slowness rule. Every govWindowMs
+  *  the rolling p75 of the (30 fps-normalised) frame intervals is judged against an ABSOLUTE budget, not the learned per-scene baseline:
+  *  over govSlowMs for govDownMs in a row -> one tier down (never below govMaxTier); at or under govCalmMs for govUpMs in a row -> one tier
+  *  up (never above the tier it stepped down from); a step-down within flapMs of its own step-up doubles govUpMs (up to maxCalmMs). */
+ sustain:boolean;govWindowMs:number;govSlowMs:number;govDownMs:number;govCalmMs:number;govUpMs:number;govMaxTier:HeatTier;
 };
 export const DEFAULT_GOVERNOR:GovernorOptions={budgetMs:1000/30,slowMs:12000,calmMs:75000,maxCalmMs:1200000,flapMs:120000,windowMs:2000,dwellMs:10000,learnMs:14000,creep:1.3,calmRatio:1.12,severeMs:100,baselineMemoryMs:300000,
- calSettleMs:6000,calResettleMs:3000,calMeasureMs:3000,calSlowMs:40,calFloor:2,calDeadlineMs:180000,floorCalmMs:600000};
+ calSettleMs:6000,calResettleMs:3000,calMeasureMs:3000,calSlowMs:40,calFloor:2,calDeadlineMs:180000,floorCalmMs:600000,
+ sustain:false,govWindowMs:1000,govSlowMs:40,govDownMs:7000,govCalmMs:36,govUpMs:25000,govMaxTier:2};
 type CalPhase='off'|'settle'|'measure'|'probe-settle'|'probe'|'done';
 
 /**
@@ -105,8 +111,9 @@ export class ThermalGovernor{
  /** Returns the new tier when it changed, else -1. `work` is accepted for API compatibility and not judged (the GPU wait is not in it). */
  sample(now:number,interval:number,work:number,load:number,view=''):HeatTier|-1{
   void work;
-  if(!(interval>0)||interval>250){this.restart();if(this.calibrating)this.calPause();return -1;}
+  if(!(interval>0)||interval>250){this.restart();this.gov.list.length=0;this.gov.start=-1;if(this.calibrating)this.calPause();return -1;}
   const cal=this.calSample(now,interval,view);if(cal!==null)return cal;
+  if(this.o.sustain){const g=this.govSample(now,interval);if(g!==-1)return g;}
   const bucket=view+'|'+Math.round(Math.log2(Math.max(0,load)+1)*3);
   if(bucket!==this.bucket){this.bucket=bucket;this.slowFor=this.calmFor=0;this.restart();}
   if(this.windowStart<0)this.windowStart=now;
@@ -128,15 +135,32 @@ export class ThermalGovernor{
    if(now-this.lastUp<this.o.flapMs)this.calmNeeded=Math.min(this.o.maxCalmMs,this.calmNeeded*2);
    return this.set(now,(this.tier+1) as HeatTier,severe?`severe: p90 ${p90.toFixed(0)} ms`:`throttling: median ${mid.toFixed(0)} ms vs baseline ${entry.median.toFixed(0)} ms`);
   }
-  if(this.calmFor>=this.calmNeeded&&this.tier>0&&this.tier<=this.floor){// above the calibrated tier: only after a long calm, as a probe
+  const govOwnsUp=this.o.sustain&&this.gov.downs>0;// lag_gov: after its own step-down only its rule steps back up (no 75 s seesaw)
+  if(!govOwnsUp&&this.calmFor>=this.calmNeeded&&this.tier>0&&this.tier<=this.floor){// above the calibrated tier: only after a long calm, as a probe
    if(this.floorCalm<this.floorCalmNeeded)return -1;
    const c=this.cal;this.floorCalm=0;c.phase='probe-settle';c.clean=0;c.need=this.o.calResettleMs;c.samples.length=0;c.span=0;c.probeFrom=this.tier;this.lastUp=now;
    return this.set(now,(this.tier-1) as HeatTier,`calm for ${Math.round(this.calmFor/1000)} s at the calibrated tier: probing the tier above`);
   }
-  if(this.calmFor>=this.calmNeeded&&this.tier>0){this.lastUp=now;return this.set(now,(this.tier-1) as HeatTier,`calm for ${Math.round(this.calmFor/1000)} s`);}
+  if(!govOwnsUp&&this.calmFor>=this.calmNeeded&&this.tier>0){this.lastUp=now;return this.set(now,(this.tier-1) as HeatTier,`calm for ${Math.round(this.calmFor/1000)} s`);}
   return -1;
  }
  private restart(){this.intervals.length=0;this.windowStart=-1;}
+ /** lag_gov state (debug readout / tests): the last window's p75, the slow / calm clocks, the tier the rule stepped down from. */
+ readonly gov={list:[] as number[],start:-1,p75:0,slow:0,calm:0,upNeeded:0,lastUp:-Infinity,top:0 as HeatTier,downs:0,ups:0};
+ private govSample(now:number,interval:number):HeatTier|-1{
+  const g=this.gov,o=this.o;if(!g.upNeeded)g.upNeeded=o.govUpMs;
+  if(g.start<0)g.start=now;g.list.push(interval);if(now-g.start<o.govWindowMs)return -1;
+  const span=now-g.start,sorted=[...g.list].sort((x,y)=>x-y);g.p75=sorted[Math.floor(sorted.length*.75)];g.list.length=0;g.start=now;
+  if(now-this.lastChange<o.dwellMs*.3){g.slow=g.calm=0;return -1;}// right after any change (a resolution switch reallocates targets)
+  g.slow=g.p75>o.govSlowMs?g.slow+span:0;g.calm=g.p75<=o.govCalmMs?g.calm+span:0;
+  if(g.slow>=o.govDownMs&&this.tier<o.govMaxTier){
+   if(now-g.lastUp<o.flapMs)g.upNeeded=Math.min(o.maxCalmMs,g.upNeeded*2);
+   g.top=(g.downs===0?this.tier:Math.min(g.top,this.tier)) as HeatTier;
+   g.downs++;g.slow=g.calm=0;const t=this.set(now,(this.tier+1) as HeatTier,`gov:down ${this.tier+1} p75 ${Math.round(g.p75)} ms`);this.slowFor=this.calmFor=0;return t;
+  }
+  if(g.downs>0&&g.calm>=g.upNeeded&&this.tier>g.top&&this.tier>this.floor){g.ups++;g.slow=g.calm=0;g.lastUp=now;this.lastUp=now;return this.set(now,(this.tier-1) as HeatTier,`gov:up ${this.tier-1} p75 ${Math.round(g.p75)} ms`);}
+  return -1;
+ }
  private set(now:number,tier:HeatTier,reason:string){this.tier=tier;this.changes++;this.lastChange=now;this.slowFor=this.calmFor=0;this.log.push({at:now,tier,reason});if(this.log.length>20)this.log.shift();return tier;}
 }
 
