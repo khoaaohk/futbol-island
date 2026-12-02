@@ -12,6 +12,8 @@ ok('lagOn: res/free/players/gc default on (lag_<name>=0 off); compile/npc defaul
  for(const n of ['res','free','players','gc']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
  for(const n of ['compile','npc']){assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
  assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npc']);
+ // Dec 2 (lag field, lib/perf/frameStats.ts): `field` is a measurement switch, default ON; lag_field=0 (or lag=0) sends nothing
+ assert.equal(L.lagOn('field',''),true);assert.equal(L.lagOn('field','?lag_field=0'),false);assert.equal(L.lagOn('field','?lag=0'),false);
 });
 
 ok('lag_res: immediate drop / 1.5 s settle / 3 s from drop to rise; off = old behaviour; menus and caps immediate',()=>{
