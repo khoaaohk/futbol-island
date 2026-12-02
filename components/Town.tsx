@@ -3035,7 +3035,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(firstFrame){firstFrame=false;loadDiag()?.uninstall();bootMark('town:frame0-end');beacon(flSummary());/* fastload-2: which fast-path parts ran (lib/fastload.ts) */if(flLinks||flOn('npcs')||flShore){flArm(beacon);startFlLate();}if(freeup)beacon(`free:frame0 ${fmb(freeChunksAfterUpload(scene))}MB`);calmFrame?.(true);if(pbLine){const stopPlay=startPlayBeacons(renderer,scene,isFreed);disposers.add(stopPlay);}if(lagOn('compile')){compileHold=true;window.setTimeout(()=>{if(compileHold&&!disposed){compileHold=false;setSceneReady(true);}},2500);/* a sleeping loop never strands the card */}else setSceneReady(true);/* lag_compile: the card stays up while the pools compile */sharpReport(renderer,'f0',beacon);window.setTimeout(()=>{if(!disposed)sharpReport(renderer,'10s',beacon);},10000);}else calmFrame?.(false);
     }
     if(new URLSearchParams(window.location.search).get('lesson')==='space'){rideRef.current='walk';setRideMode('walk');previousRide='walk';lessonCommand.current='intro';}
-    const hiddenTransforms=createHiddenTransformGate(scene);
+    const hiddenTransforms=createHiddenTransformGate(scene,renderer);
     disposers.add(()=>hiddenTransforms.dispose());
     const initialFlying=rideRef.current==='jetpack',initialHeight=initialFlying?flight.height:fieldSurfaceHeight(sceneSpawn.x,sceneSpawn.z);
     const stopVideoSubscription=subscribeVideoPlayback(playing=>{
