@@ -2316,7 +2316,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     if(train)train.addMoved(h.trainMoved-train.movedProps());tl.push(performance.now());if(paceDue())yield;
     // what the LIVE constructors made that is static (it is in the chunks / leftovers): out of the scene, never batched
     const liveByName=new Map<string,T.Object3D>();
-    for(const o of [...town.children])if(!before.has(o)&&o!==ferry){o.removeFromParent();if(o.name)liveByName.set(o.name,o);}
+    const dropped=new Set<T.Object3D>();
+    for(const o of [...town.children])if(!before.has(o)&&o!==ferry){o.removeFromParent();if(o.name)liveByName.set(o.name,o);o.traverse(x=>{dropped.add(x);});}
+    // nothing keeps the dropped pieces alive (elevation's piece list held them: the drape step that reads it is skipped)
+    {const P=elevBuild.pieces as {mesh:T.Object3D}[];let w=0;for(let r=0;r<P.length;r++)if(!dropped.has(P[r].mesh))P[w++]=P[r];P.length=w;}
     liveByName.set('plaza-flags',plazaFlags.mesh);snapLive=liveByName;
     // their pictures into the table's materials (placeholders until now)
     const fromLive=(id:string,info:SnapTexInfo):T.Texture|null=>{
