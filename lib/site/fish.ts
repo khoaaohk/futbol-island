@@ -23,7 +23,12 @@ export const fishPath=(id:string)=>`/fish/${id}`;
  *  but are robots noindex, follow and out of sitemap.xml and sitemap-images.xml (lib/site/paths.ts NOINDEX_FISH_PATHS), like
  *  the single card pages. The rare and legendary animals kids look up (sharks, octopuses, the whale shark, the oarfish ...),
  *  /fish and the Fishbook hubs stay indexed. */
-export const fishIndexed=(f:Pick<FishSpecies,'rarity'>)=>f.rarity==='rare'||f.rarity==='legendary';
+/** Dec 1 2026 (SEO, on-site SEO owned by us): the exceptions to the rarity rule, a common or uncommon species Google keeps showing in
+ *  search. Its page has the same real content as the indexed ones (a checked ~80-100 word note with sources, the catch tips), so it
+ *  goes back in the index and the sitemap. common-dab: 548 impressions at position 10.1, Nov 9-29 ("common dab" 521). The only noindex
+ *  fish with 100+ impressions (all fish pages together: 694). Add an id here only with the same evidence. */
+export const INDEXED_FISH_EXCEPTIONS:ReadonlySet<string>=new Set(['common-dab']);
+export const fishIndexed=(f:Pick<FishSpecies,'rarity'|'id'>)=>f.rarity==='rare'||f.rarity==='legendary'||INDEXED_FISH_EXCEPTIONS.has(f.id);
 export const INDEXED_FISH:FishSpecies[]=SITE_FISH.filter(fishIndexed);
 /** The drawing as a picture (Nov 10 2026): /fish/<id>/art.png, built at build time (app/(site)/fish/[id]/art.png/route.tsx). */
 export const fishArtPath=(id:string)=>`/fish/${id}/art.png`;

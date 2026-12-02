@@ -14,7 +14,7 @@ export default function PlayBar({href,text,lang}:{href:string;text:string;lang?:
  useEffect(()=>{let gone=false;try{gone=sessionStorage.getItem(OFF_KEY)==='1';}catch{/* private mode */}setOff(gone);},[]);
  useEffect(()=>{
   if(off||typeof IntersectionObserver==='undefined')return;
-  const watch=[...document.querySelectorAll('[data-answer],[data-play-cta],[data-playbar-hide]')];/* data-playbar-hide (Nov 16 2026): the cards deck and game, whose controls sit at the screen foot */if(!watch.length)return;
+  const watch=[...document.querySelectorAll('[data-answer],[data-play-cta],[data-playbar-hide],[data-game-card]')];/* data-game-card (Dec 1 2026): the term pages' game card *//* data-playbar-hide (Nov 16 2026): the cards deck and game, whose controls sit at the screen foot */if(!watch.length)return;
   const seen=new Set<Element>();
   const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting)seen.add(e.target);else seen.delete(e.target);}
    const introBelow=watch.some(el=>el.hasAttribute('data-answer')&&el.getBoundingClientRect().top>0);

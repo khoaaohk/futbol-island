@@ -35,15 +35,16 @@ const DEPS=[
  [/^\/(cards|fish|exhibits)$/,[L+'collections.ts']],
  [/^\/books(\/|$)/,[L+'books.ts','lib/books/stories','lib/books/messi.ts','components/site/books']],
  [/^\/learn\/lessons\/./,[L+'lessons.ts','public/lessons',L+'related.ts',...SHARED]],
- [/^\/learn\/soccer-rules\/./,[X,L+'rules.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'drillLinks.ts',...SHARED]],
- [/^\/learn\/soccer-terms\/./,[X,L+'terms.ts',L+'notesGuides.ts',L+'drillLinks.ts',...SHARED]],
+ [/^\/learn\/soccer-rules\/./,[X,L+'rules.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
+ [/^\/learn\/soccer-terms\/./,[X,L+'terms.ts',L+'notesGuides.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
  [/^\/learn\/soccer-positions\/.*-vs-|^\/learn\/soccer-formations\/.*-vs-/,[L+'comparisons.ts',L+'positions.ts',L+'formations.ts','components/site/ComparePage.tsx']],
  [/^\/learn\/soccer-positions\/numbers$/,[L+'positionNumbers.ts',L+'positions.ts',L+'formations.ts',...SHARED]],
- [/^\/learn\/soccer-positions\/./,[X,L+'positions.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'collections.ts',L+'drillLinks.ts',...SHARED]],
+ [/^\/learn\/soccer-positions\/./,[X,L+'positions.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'collections.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
  [/^\/learn\/soccer-formations\/./,[L+'formations.ts',L+'notesGuides.ts',L+'comparisons.ts',...SHARED]],
  [/^\/learn\/soccer-drills\/./,[L+'drills.ts',L+'drillsA.ts',L+'drillsB.ts',L+'drillsC.ts',L+'drillsD.ts',L+'drillGuides.ts',L+'notesDrills.ts',L+'drillLinks.ts','lib/site/DrillParts.tsx',...SHARED]],
  [/^\/learn\/soccer-practice-plans\/./,[L+'plans.ts',...SHARED]],
  [/^\/learn\/quizzes/,[L+'quizzes.ts',L+'quizBank.ts','lib/i18n/es/quizBank.ts','components/site/quiz']],/* the quiz pages (Nov 23 2026) */
+ [/^\/learn\/soccer-(age-groups|field-size-by-age|ball-size-by-age)$/,[L+'sizes.ts','app/(site)/learn/ChartView.tsx']],/* Dec 1 2026: the size chart pages (their data was not a dependency) */
  [/^\/learn\//,[L+'hubs.ts',L+'guides.ts','components/site/LessonHub.tsx']],
  [/^\/library$/,[L+'library.ts',L+'footerHubs.ts','components/site/LibraryPage.tsx','components/site/library.module.css']],/* the Library (Nov 20 2026) */
  [/^\/tools/,[L+'tools']],[/^\/games/,[L+'games.ts']],[/^\/videos/,[L+'videos.ts',L+'gameMedia.ts',L+'gameMedia.json',L+'guideVideos.ts','components/site/videos/VideoThumbs.tsx']],

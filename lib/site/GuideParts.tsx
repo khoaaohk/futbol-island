@@ -34,13 +34,13 @@ export function OnwardRow({o}:{o:Onward}){
  return <p className={styles.onward} data-onward=""><a className={styles.onwardPlay} href={o.play.href} rel={deepLinkRel(o.play.href)}>{o.play.label}</a><a className={styles.onwardLib} href={o.library.href}>{o.library.name}</a></p>;
 }
 /** `top`: the head is #top, the Overview entry of a hub's in-page rail (layout batch 3, Nov 20 2026). */
-export function GuideIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,top}:{crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;top?:boolean}){
+export function GuideIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,game,top}:{crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;/** Dec 1 2026: the term pages' game card (components/site/GameCard.tsx), shown in place of the onward row */game?:React.ReactNode;top?:boolean}){
  return <>{rail}<header className={top?`${styles.intro} ${rt.target}`:styles.intro} id={top?'top':undefined}>
   <Breadcrumbs crumbs={crumbs}/>
   <h1 className={styles.title}>{h1}</h1>
   <QuickAnswer lead={lead} facts={facts}/>
   {/* after the direct answer, not between it and the H1 (Nov 20 2026 review: the answer must be the first paragraph after the H1, for search snippets) */}
-  {onward&&<OnwardRow o={onward}/>}
+  {game??(onward&&<OnwardRow o={onward}/>)}
   {more&&<p>{more}</p>}
   <p className={styles.caption}>{GUIDE_NAMES}</p>
   {cta&&<a className={styles.cta} href={PLAY_PATH}>Play it on the island</a>}
