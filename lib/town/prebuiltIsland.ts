@@ -145,9 +145,9 @@ export function startPrebuiltManifest(){
     return JSON.parse(new TextDecoder().decode(b)) as {files:Record<string,{file:string;raw:number}>};});
    if(!idx||!idx.files)throw new PrebuiltUnavailable('version-mismatch','world-index');
    // town-bake (pb_town, lib/town/townBake.ts): the optional `town` block + `town-shore` planes; a failure only means today's computation
-   const town=townBakeOn()?(idx.files.town?Promise.all([gzJson<unknown>(m.base,idx.files.town,io0),idx.files['town-shore']?(async()=>{const e=idx.files['town-shore'];return gunzipExact(await fetchIslandFile(e.file.startsWith('/')?e.file:m.base+e.file,io0),e.raw,e.file);})():null]).catch(()=>null):Promise.resolve(null)):null;
+   const town=townBakeOn()?(idx.files.town?Promise.all([gzJson<unknown>(m.base,idx.files.town,io0),idx.files['town-shore']?(async()=>{const e=idx.files['town-shore'];return new Uint8Array(await gunzipExact(await fetchIslandFile(e.file.startsWith('/')?e.file:m.base+e.file,io0),e.raw,e.file));})():null]).catch(()=>null):Promise.resolve(null)):null;
    const [cm,gd,tb]=await io(()=>Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta'],io0),gzJson<WorldDataV1>(m.base,idx.files.gameplay,io0),town]));
-   if(town)setTownBake(tb?.[0]??null,(idx.files.gameplay as {sha1?:string}|undefined)?.sha1,tb?.[1]??null);
+   if(town)setTownBake(tb?.[0]??null,(idx.files.gameplay as unknown as {sha1?:string}|undefined)?.sha1,tb?.[1]??null);
    if(manifestAbort===ac)manifestAbort=null;
    if(!Array.isArray(cm.chunks)||cm.chunks.some((c,i)=>c.i!==i))throw new PrebuiltUnavailable('version-mismatch','chunks-meta order');
    const keys=new Set(m.packs.flatMap(p=>p.chunks));if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))&&!keys.has(c.key)/* packs-stable: v3 packs key chunks by their stable key */))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');

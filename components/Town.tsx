@@ -132,7 +132,7 @@ import {nearFerryDeck,ferryUnstick} from '@/lib/town/ferryBoarding';
 import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
 import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
-import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {createLinkGate,type LinkGate} from '@/lib/graphics/linkGate';import {flOn,flDefer,flArm,FL_LATE_MS,FL_NEAR_M,NPC_FILL_MS,FL_HIDE_M,FL_FORCE_MS,flSummary} from '@/lib/fastload';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons,installRtWatch} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
+import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {createLinkGate,type LinkGate} from '@/lib/graphics/linkGate';import {flOn,flDefer,flArm,FL_LATE_MS,FL_NEAR_M,NPC_FILL_MS,FL_HIDE_M,FL_FORCE_MS,flSummary,TOWN_SPAWN_M} from '@/lib/fastload';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons,installRtWatch} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
 import {noteInteractive} from '@/lib/town/prebuiltSignals';
 import {lagOn} from '@/lib/lagSwitches';// play-lag fixes (HITCHES-DEC1): each behind &lag_<name>=0
 import {createPlayCompile,watchNewPrograms,isPoolMaterialObject,type PlayCompile} from '@/lib/graphics/playCompile';import {freeGeometryCopiesJob,runIdleSlices} from '@/lib/graphics/geometryCopies';import {createBallTargetList,buildBallTargetsFresh} from '@/lib/town/ballTargetList';import {isProductionHost} from '@/lib/dev/debugHooks';
@@ -227,7 +227,7 @@ import {createSkyDome} from '@/lib/graphics/skyDome';
 import {skyOn} from '@/lib/graphics/skySwitch';
 import {flightRenderHeight} from '@/lib/town/flightRender';
 import {createKnockdownFace,knockdownLift} from '@/lib/graphics/knockdown';
-import {planRoofRamps,planRideRamps,rampSurface,createRampMotion} from '@/lib/town/rideRamps';import {townBakeOn,townBakeCheck,townNpcPlan,townRamps,townCheck,townCheckNpc} from '@/lib/town/townBake';import {NPC_DIALOGUES} from '@/lib/town/npcDialogues';import {TOWN_SPAWN_M} from '@/lib/fastload';
+import {planRoofRamps,planRideRamps,rampSurface,createRampMotion} from '@/lib/town/rideRamps';import {townBakeOn,townBakeCheck,townNpcPlan,townRamps,townCheck,townCheckNpc} from '@/lib/town/townBake';import {NPC_DIALOGUES} from '@/lib/town/npcDialogues';
 import {createRideRampVisuals} from '@/lib/graphics/rideRamps';
 import {createRideTricks,isHeldRideAction} from '@/lib/town/rideTricks';
 import {inBore,boreStep,boreSweep,boreResolve,trainKnock} from '@/lib/town/tunnelBall';import {createWalkBall,SHOT_WINDUP,SKY_MAX_APEX,KEEPUP_SKY,skyMarkShrink,strayAfterKeepUpPress} from '@/lib/town/walkBall';
@@ -981,7 +981,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>volleyballGame.dispose());
     const truckReactions=createTruckReactions(scene);
     disposers.add(()=>truckReactions.dispose());
-    const rideRamps=(()=>{const paths=world.surfaceAreas.filter(area=>area.kind==='path'),computed=()=>[...planRideRamps(world.roads,world.obstacles,paths),...planRoofRamps(world.buildings)];/* town-bake (pb_town, lib/town/townBake.ts): the bake's ramps when they match what Town has here */
+    const rideRamps:ReturnType<typeof planRideRamps>=(()=>{const paths=world.surfaceAreas.filter(area=>area.kind==='path'),computed=()=>[...planRideRamps(world.roads,world.obstacles,paths),...planRoofRamps(world.buildings)];/* town-bake (pb_town, lib/town/townBake.ts): the bake's ramps when they match what Town has here */
       const baked=townRamps({obstacles:world.obstacles.length,roads:world.roads.length,paths:paths.length,buildings:world.buildings.length});if(!baked)return computed();if(townBakeCheck())townCheck('ramps',computed(),baked);return baked;})(),rampVisuals=createRideRampVisuals(rideRamps),rampMotion=createRampMotion(rideRamps,world.obstacles,world.buildings,world.walls);scene.add(rampVisuals.root);
     disposers.add(()=>rampVisuals.dispose());
     seg('traffic');const streetTraffic=createStreetTraffic(scene,world.obstacles,world.roads,rideRamps,world.signalHeads);
