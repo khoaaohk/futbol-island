@@ -94,6 +94,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.match(layer,/const on=\(\)=>\{if\(!pushed\|\|st\(\)\?\.fiGame===1\)return;[^;]*;[^;]*;backed\.current=true;exitRef\.current\(\);/,'Back / swipe pops it = the game\'s own Back (room resumes)');
  assert.match(read('components/rooms/RoomLayer.tsx'),/if\(\(window\.history\.state as \{fiRoom\?:number\}\|null\)\?\.fiRoom===1\)return;/,'RoomLayer ignores a pop that lands on a room-state entry (the game\'s pop)');
  const scene=read('lib/arcade/arcadeRoomScene.ts');assert.match(scene,/resume\(\)\{if\(!hosted\|\|disposed\)return;applyRoomState\(\);listen\(true\);covered=false;/,'resume = activate without the door arrival');
+ assert.match(scene,/resume\(\)\{[^}]*promptId=null;/,'resume re-announces the cabinet prompt (Play shows again after Back)');
  assert.ok(!/arrive\(\)/.test(scene.slice(scene.indexOf('resume(){'),scene.indexOf('resume(){')+120)),'resume keeps the player where they stood');
  // Saves / coins: the games write the same module stores the island HUD reads (one page = one wallet store).
  assert.match(read('lib/arcade/arcadeWallet.ts'),/useSyncExternalStore\(subscribe,read/,'the wallet is one in-memory store: in-page coins reach the room + island HUD without a reload');
