@@ -199,7 +199,7 @@ const R=require('../lib/rooms/rooms.ts');
   assert.match(ar,/if\(hosted\)\{leave\(`\/arcade\?game=\$\{id\}`\);return;\}/,'hosted Play = the game page, as today');
   assert.match(ar,/useEffect\(\(\)=>\{if\(hosted\|\|partyOn\|\|!queryReady\)return;/,'in-page the island owns the party connection');
   assert.match(ar,/useEffect\(\(\)=>\{if\(!hosted\|\|!active\)return;virtualPageview\('\/arcade'\);setViewerHost\(hosted\.renderer\);/,'page views + the toy viewer host only while the room is the view');
-  assert.match(ar,/\{active&&<GashaponToyLayer\/>/,'one toy layer at a time (the island has its own)');
+  assert.match(ar,/\{active&&<GashaponToyLayer room=\{!!hosted\}\/>/,'one toy layer at a time: the room claims shelf + viewer');assert.match(read('components/GashaponToyLayer.tsx'),/\{o\.shelf&&!shelfClaimed&&<Shelf/,'the island layer yields the shelf to the room');
   // coins / prizes: the same wallet + gashapon store modules in both modes (one in-memory store: the island HUD subscribes)
   assert.match(read('components/ClawMachineHud.tsx'),/useArcadeWallet\} from '@\/lib\/arcade\/arcadeWallet'/,'the claw pays through the shared wallet');
   assert.match(read('lib/gashapon/store.ts'),/spendArcadeCoins\(/,'gashapon pays through the shared wallet');
