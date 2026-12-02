@@ -29,10 +29,14 @@ export type TexPicture={a:number;uv:[number,number,number,number];size:[number,n
 export type TexAtlas={name:string;w:number;h:number;file:string;bytes:number;fnv:string;gpu:number|null};
 export type TexManifest={format:string;v:number;bytes:number;atlases:TexAtlas[];families:Record<string,string[]>;map:Record<string,TexPicture>};
 export const TEX_FORMAT='fi-island-textures';
-/** Build start waits at most this long for pictures still in flight (world.ts). The draws they replace cost ~0.5 s of a phone's main
- *  thread (PREBUILT-STAGE2-DEC1: ~150 canvases ~0.5 s + their uploads), so waiting longer than that costs more than it saves; families
- *  built later in the build (the dressers, the train) still take an atlas that arrives meanwhile. */
-export const TEX_WAIT_MS=600;
+/** Build start waits at most this long for pictures still in flight (world.ts). Measured (headless WebKit, Mac, localhost): all 19
+ *  atlases transcoded ~0.75 s after the Play tap; a phone's single worker is slower. The draws they replace cost ~0.5 s of a phone's main
+ *  thread plus ~64 MB of canvases and ~63 MB more GPU (PREBUILT-STAGE2-DEC1), and on the pre-built path the build waits ~2 s for the
+ *  packs anyway, so up to 1.2 s of waiting still pays; past it each family draws (and later families take an atlas that arrives). */
+export const TEX_WAIT_MS=1200;
+/** Download / transcode order = the order the build asks for them (ripple and the sign plates come first in world.ts, the train last). */
+const ORDER=['ripple','signs','parking','kitshop','arcade','museum','facades','cafe','beach','plaza','park','harbour','matchday','station','rail-comic','wraps'];
+const rank=(n:string)=>{const i=ORDER.findIndex(k=>n.includes(k));return i<0?ORDER.length:i;};
 export const TRANSCODER_PATH='/basis/r169/';
 
 let first:boolean|undefined;
@@ -75,7 +79,7 @@ let pumping=false;
 /** Transcodes atlases whose bytes are here, one at a time (the worker pool is 1-2 workers anyway). */
 async function pump(){
  if(pumping)return;pumping=true;
- try{for(;;){const e=entries.find(x=>x.state==='bytes');if(!e)break;const bytes=pending.get(e);pending.delete(e);
+ try{for(;;){const e=entries.filter(x=>x.state==='bytes').sort((a,b)=>rank(a.atlas.name)-rank(b.atlas.name))[0];if(!e)break;const bytes=pending.get(e);pending.delete(e);
    try{const L=await loader();const buf=bytes!.byteOffset===0&&bytes!.byteLength===bytes!.buffer.byteLength?bytes!.buffer as ArrayBuffer:bytes!.slice().buffer as ArrayBuffer;
     e.tex=await new Promise<T.CompressedTexture>((ok,err)=>L.parse(buf,ok,err));e.tex.name='tex:'+e.atlas.name;
     if(e.tex.image.width!==e.atlas.w||e.tex.image.height!==e.atlas.h)throw new Error('size '+e.tex.image.width+'x'+e.tex.image.height);e.state='ready';}
@@ -106,7 +110,8 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
   man=tm;entries=tm.atlases.map(a=>({atlas:a,state:'wait',tex:null,spent:false}));
   void pruneIslandSideFiles(new Set([ent.file,...tm.atlases.map(a=>a.file)]));
   // 3 downloads at a time, in the manifest's order (the bake lists the atlases by area)
-  let next=0;const lane=async()=>{for(;;){const i=next++;if(i>=entries.length)return;const e=entries[i];
+  const order=entries.map((_,i)=>i).sort((a,b)=>rank(entries[a].atlas.name)-rank(entries[b].atlas.name));
+  let next=0;const lane=async()=>{for(;;){const k=next++;if(k>=order.length)return;const e=entries[order[k]];
    try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{signal:o.signal,onBytes:n=>{netBytes+=n;}});pending.set(e,b);e.state='bytes';void pump();}
    catch{e.state='failed';e.why='fetch';settle();}}};
   await Promise.all([lane(),lane(),lane()]);settle();
@@ -117,7 +122,7 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
 /** Build start (world.ts): resets the per-build sign counters. */
 export function beginTexBuild(){signCount.clear();}
 /** True while the build should keep waiting (pictures in flight, under `TEX_WAIT_MS` since `since`). */
-export function texWaiting(since:number,now=clock()):boolean{return texOn()&&phase==='loading'&&now-since<TEX_WAIT_MS&&!entries.some(e=>e.state==='ready');}
+export function texWaiting(since:number,now=clock()):boolean{return texOn()&&phase==='loading'&&now-since<TEX_WAIT_MS;}
 
 const fam=(id:string)=>id.split(':')[1]??'?';
 const missed:string[]=[];
