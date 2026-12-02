@@ -18,6 +18,7 @@ import {NavigationButton} from './DoneButton';
 import {gashaponToy,type GashaponToy} from '@/lib/gashapon/toys';
 import {useGashapon,type ToyViewSource} from '@/lib/gashapon/gashaponBrowser';
 import {holdIslandCover} from '@/lib/videoPlayback';
+import {viewerHost} from '@/lib/rooms/viewerHost';
 import {countToyViewed,createInteractCounter,type InteractKind} from '@/lib/analytics/gashaponEvents';
 import {TOY_KINDS,type ToyKind} from '@/lib/gashapon/toyKinds';
 import {createToyGestures,type ToyGestures} from '@/lib/gashapon/toyGestures';
@@ -64,8 +65,10 @@ export default function GashaponToyViewer({toyId,source,onClose,lab}:{toyId:stri
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[viewable]);
  useEffect(()=>{if(!viewable||!canvas.current)return;let cancelled=false;const node=canvas.current;
-  import('@/lib/gashapon/toyViewer').then(({createToyViewer})=>{if(cancelled)return;try{
-   const v=createToyViewer(node,{reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,coarse:matchMedia('(pointer: coarse)').matches,
+  Promise.all([import('@/lib/gashapon/toyViewer'),viewerHost()?import('@/lib/rooms/hostedViewerRenderer'):null]).then(([{createToyViewer},hv])=>{if(cancelled)return;try{
+   // rooms R5: inside an in-page room the viewer draws on the island's renderer (no second WebGL context; lib/rooms/hostedViewerRenderer.ts)
+   const host=viewerHost(),standIn=hv&&host?hv.hostedViewerRenderer(host,{canvas:node,antialias:true,alpha:true}):undefined;
+   const v=createToyViewer(node,{renderer:standIn,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,coarse:matchMedia('(pointer: coarse)').matches,
     opened:id=>readSet(OPENED_KEY).has(id),lab:lab?{build:lab.build,plan:lab.plan}:undefined,
     onEvent:(e,detail)=>{const h=HAPTIC[e];if(h)buzz(h);const k=v.kind();if(k&&USED[k.kind]?.includes(e))markUsed(k.kind);
      const ak=ACT[e]??(e==='ratchet'&&k?.kind==='mechanism'?'mechanism':null);if(k&&ak&&(ak===k.kind||ak===k.bonus))interact.current(`act_${ak}` as InteractKind);

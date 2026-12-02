@@ -77,7 +77,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  assert.match(scene,/comic\?new T\.BufferGeometry\(\):new RoundedBoxGeometry\(1,1,1,2,\.055\)/,'the shipped rounded box is untouched without the look');
  assert.equal(count(scene,/'arcade-(dress|glow|pools|print)'/g),4,'four comic meshes: lit, glow, pools, print');assert.equal(count(scene,/paintArcadePrint\(/g),1,'one print atlas');
  assert.match(props,/if\(comic&&parent===root\)\{/,'props: the static furniture is one vertex-coloured mesh under the look');assert.match(props,/color=gold\)\{if\(comic\)return new T\.Mesh\(\) as never;/,'props: no sign textures under the look');
- for(const [n,s] of [['scene',scene],['props',props],['kit',kit],['dress',dress]]){assert.equal(count(s,/new T\.(Point|Spot|RectArea)Light\(/g),0,n+': no real-time lamp');assert.ok(!/castShadow|shadowMap/.test(s),n+': no shadow maps');}
+ for(const [n,s] of [['scene',scene],['props',props],['kit',kit],['dress',dress]]){assert.equal(count(s,/new T\.(Point|Spot|RectArea)Light\(/g),0,n+': no real-time lamp');assert.ok(!/castShadow|shadowMap/.test(s.replace(/^ function (applyRoomState|restoreIslandState)\(\).*$/gm,'')),n+': no shadow maps');/* rooms R5: the hosted room only switches the island renderer's shadow map OFF while it draws (and back) */}
  assert.equal(count(scene,/new T\.HemisphereLight\(/g),2,'one hemisphere light either way');assert.equal(count(scene,/new T\.DirectionalLight\(/g),1,'one directional light');
  assert.ok(!/toneMapping=|ColorManagement|comicLook'/.test(kit+dress),'kit and dressing leave tone mapping, grading and the look alone');
  // the look follows the player through the door both ways and across the room's own URL rewrites

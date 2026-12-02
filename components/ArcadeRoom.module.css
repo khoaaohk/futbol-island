@@ -64,3 +64,6 @@
 @media(hover:hover) and (pointer:fine){
  .header button:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+
+/* Rooms R5: the in-page room (ArcadeHosted): the island canvas draws the room under this transparent UI */
+.root[data-hosted]{background:transparent}

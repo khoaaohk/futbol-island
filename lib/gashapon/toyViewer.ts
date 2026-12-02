@@ -92,7 +92,7 @@ const KIND_SOUND:Partial<Record<KindEvent,string[]>>={dent:['k_dent'],pull:['k_p
  open:['k_click'],shut:['k_clack'],detent:['k_detent'],push:['k_thunk'],fire:['k_spring','k_pop:1.4'],roll:['k_roll'],tinkle:['k_tinkle']};
 
 export function createToyViewer(canvas:HTMLCanvasElement,opts:ToyViewerOpts={}):ToyViewer{
- const reduced=!!opts.reducedMotion,real=!opts.renderer;
+ const reduced=!!opts.reducedMotion,real=!opts.renderer||(opts.renderer as {isViewerStandIn?:boolean}).isViewerStandIn===true;// rooms R5: the in-room stand-in (lib/rooms/hostedViewerRenderer.ts) is a real renderer; other given renderers are test fakes
  const renderer:RendererLike=opts.renderer??new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'default'});
  if(real){(renderer as T.WebGLRenderer).outputColorSpace=T.SRGBColorSpace;}
  if(renderer.shadowMap){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;}
