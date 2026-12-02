@@ -67,3 +67,5 @@
 
 /* Rooms R5: the in-page room (ArcadeHosted): the island canvas draws the room under this transparent UI */
 .root[data-hosted]{background:transparent}
+/* rooms-door: in-page no black exit fade (RoomLayer's door light covers leaving and the hand-off to a game page) */
+.root[data-hosted] .fade{display:none}
