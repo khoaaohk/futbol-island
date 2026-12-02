@@ -18,7 +18,9 @@ site are the last step of the checklist and nothing replaces them.
 
 ## gate.cjs + gate-tests.txt: the iteration gate
 - Purpose: the load-path unit / contract tests (pre-built path, packs, title -> Play, beacons, crash marks, switches, budgets) in sequence.
-- `node scripts/dev/release/gate.cjs` (`--list`, `--only=a,b`, `--stop`). Runtime about 10-15 min, no browsers for most tests.
+- `node scripts/dev/release/gate.cjs [--bake-from=<other worktree>/public/island]` (`--list`, `--only=a,b`, `--stop`, `--timeout=s`). Runtime about 13 min on a busy Mac
+  (`prebuilt-data` alone 4-8 min, `prebuilt-flipfix` / `-image` / `-island` about 1 min each). Several tests need the island bake
+  (`public/island/current.json`): the gate copies it from `--bake-from` (same commit only) or runs the bake first (heavy lock).
 - Output: `PASS|FAIL|MISSING name seconds` per test, then `gate PASS n/m tests passed in S s`. Failure tails are printed under the test.
 - Limits: iteration gate only; **not** a replacement for the full suite (`npm run test:quiet`) before a push. Names missing on the branch are
   skipped (`load-progress`, `fastload` do not exist on flip-2). Add names to `gate-tests.txt` (one `tests/<name>.cjs` per line).
