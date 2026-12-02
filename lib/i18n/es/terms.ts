@@ -596,7 +596,7 @@ export const TERMS_ES:Readonly<Record<string,TermEs>>={
   short:'El poste del arco más lejano al balón. Una carrera al segundo palo llega ahí junto con un centro o un pase que cruza frente al arco.',
   title:'Segundo palo y primer palo en el fútbol: qué son',h1:'¿Qué es el segundo palo en el fútbol?',
   desc:'El segundo palo en el fútbol es el poste del arco más lejano al balón, y el primer palo es el más cercano. Por qué los atacantes corren al segundo.',
-  answer:'El segundo palo en el fútbol es el poste del arco que queda al otro lado respecto al balón, también llamado palo lejano o poste largo, y ahí suele terminar un centro que pasa de largo. El primer palo es el poste opuesto, el más cercano al balón.',
+  answer:'El segundo palo en el fútbol es el poste del arco que está más lejos del balón. El primer palo es el que está más cerca del balón. Los atacantes corren al segundo palo porque un centro o un tiro que pasa de largo muchas veces termina ahí.',
   scene:{title:'Una carrera al segundo palo',caption:'El número 7 centra desde la derecha. El número 9 corre al primer palo y se lleva a un defensa. El número 11 llega después al segundo palo, detrás de los defensas, y encuentra el balón frente al arco abierto.'},
   howTitle:'¿Cómo se hace una carrera al segundo palo?',how:['Arranca lejos del arco, para llegar corriendo hacia el balón.','Quédate a la espalda del penúltimo defensa, a su altura, donde no puede verte a ti y al balón juntos.',
    'Llega junto con el balón. No te quedes parado esperando en el poste.','Define sencillo: empuja el balón al arco con el interior del pie.'],

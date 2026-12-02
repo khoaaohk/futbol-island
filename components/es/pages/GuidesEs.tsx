@@ -142,9 +142,9 @@ export function RuleEsPage({r}:{r:EsRule}){
    <DataTable label={`${r.name} según el tipo de partido`} head={[futsal?'Tema':'Partido',futsal?'Regla de futsal':'Cómo funciona la regla']} rows={r.formats}/>
    <p className={styles.caption}>{H.leagueLine} {H.sourceLine.replace('{date}',longDateEs(FAMILY_CHECKED.rules))}</p>
   </Section>
-  {futsal&&<Section id="futsal-vs-soccer" title="Las cuatro reglas que cambian cada reanudación">
-   <DataTable label="Cuatro reglas del futsal que cambian frente al fútbol" head={F.head} rows={[5,7,8,9].map(i=>F.rows[i])}/>
-   <p className={styles.caption}>¿Quieres comparar los dos juegos, con el balón, la cancha, el reloj y todas las demás diferencias lado a lado? Mira <a href={toEs('/learn/soccer-rules/futsal-vs-soccer')}>futsal y fútbol: la comparación completa y cuál elegir</a>.</p>
+  {futsal&&<Section id="futsal-vs-soccer" title={F.title}>
+   <DataTable label={F.title} head={F.head} rows={F.rows}/>
+   <p className={styles.caption}>{F.note} <a href={toEs('/learn/soccer-rules/futsal-vs-soccer')}>Todas las diferencias, con la pista a escala</a>.</p>
   </Section>}
   <EsLocal k={`rules/${r.slug}`}/>
   <QA id="faq" title={`Preguntas sobre: ${r.name.toLowerCase()}`} faq={r.faq} more={cards?CARD_RULES_ES.side.items:undefined}>
