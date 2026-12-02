@@ -22,12 +22,13 @@ const meta=JSON.parse(fs.readFileSync(path.join(pub,BASE,'chunks-meta.json'),'ut
 const setSearch=s=>{globalThis.location={search:s};};
 (async()=>{
  // 1 off
- setSearch('');let m=await L.loadManifest(BASE,{fetchImpl});
+ setSearch('?pb_area=0');let m=await L.loadManifest(BASE,{fetchImpl});/* rc-on (Dec 2 2026): pb_area is ON by default; =0 = off */
  assert.equal(m.packs.length,raw.packs.length);assert.equal(m.bytes,raw.bytes);assert.equal(m.full,undefined);
  setSearch('?pb_area=1');m=await L.loadManifest(BASE,{fetchImpl});assert.equal(m.full,undefined,'on, but the view maker is not loaded: whole');
+ setSearch('');assert.equal(L.areaOn(),true,'rc-on: on by default');setSearch('?pb_area=0');assert.equal(L.areaOn(),false,'=0 off');setSearch('?pb_area=1');
  console.log('1 switch off (and on without areaResidency): whole manifest, %d packs %d B: ok',m.packs.length,m.bytes);
  // 2 on (areaResidency registers the view)
- const TB=loadTs('lib/town/townBake.ts',{'../loadBeacon':beaconStub});
+ const TB=loadTs('lib/town/townBake.ts',{'../loadBeacon':beaconStub,'../prebuiltPath':{pbSwitchDefault:()=>false}});
  const VP=loadTs('lib/videoPlayback.ts',{}),PB=loadTs('lib/graphics/paceBudget.ts',{}),FL={flOn:n=>new URLSearchParams(globalThis.location?.search??'').get('fl_'+n)==='1',flFast:()=>false};
  const R=loadTs('lib/town/areaResidency.ts',{'./islandPacks':L,'./areaPacks':A,'../loadBeacon':beaconStub,'./townBake':TB,'../videoPlayback':VP,'../fastload':FL,'../graphics/paceBudget':PB});
  m=await L.loadManifest(BASE,{fetchImpl});
@@ -147,7 +148,7 @@ const setSearch=s=>{globalThis.location={search:s};};
  {const rp=process.env.RING_BAKE||path.join(base,'../rc-rooms-wt/public');let rcur=null;try{rcur=JSON.parse(fs.readFileSync(path.join(rp,'island/current.json'),'utf8')).comic;}catch{rcur=null;}
   const rm=rcur&&JSON.parse(fs.readFileSync(path.join(rp,'island',rcur,'packs/manifest.json'),'utf8'));
   if(!rm||rm.layout!=='rings'||!rm.content)console.log('10 ring -> area upgrade: SKIPPED (no v3 ring bake at %s)',rp);
-  else{setSearch('');const store=new Map(),names=new Set(['fi-island-p']);
+  else{setSearch('?pb_area=0');const store=new Map(),names=new Set(['fi-island-p']);
    const cache={match:async u=>store.get(typeof u==='string'?u:new URL(u.url,'http://x').pathname)?.clone(),put:async(u,r)=>{store.set(u,r);},delete:async u=>store.delete(typeof u==='string'?u:new URL(u.url,'http://x').pathname),keys:async()=>[...store.keys()].map(u=>({url:u}))};
    const cs={open:async n=>{names.add(n);return cache;},keys:async()=>[...names],delete:async n=>names.delete(n)};
    for(const p of rm.packs){const u=L.joinUrl(`/island/${rcur}/packs/`,p.file);store.set(u,new Response(fs.readFileSync(path.join(rp,u))));}

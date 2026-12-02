@@ -12,12 +12,12 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
  const m={exports:{}};new Function('exports','module','require',code)(m.exports,m,id=>id==='three'?T:id in stubs?stubs[id]:req(id));return m.exports;}
 const MB=1048576;
 
-// ── 1. switch: dark by default, on only with &fl_pace=1, any path ──
+// ── 1. switch: ON by default since Dec 2 2026 (rc-on: owner tested everything-on on an iPhone XS on live), off with &fl_pace=0, any path ──
 function fl(search,wanted,packs){globalThis.location={search};return tsLoad('lib/fastload.ts',{'./prebuiltPath':{prebuiltWanted:()=>wanted,prebuiltPathPacks:()=>packs}});}
 for(const [w,p] of [[false,false],[true,false],[true,true]]){
- assert.equal(fl('',w,p).flOn('pace'),false,'off by default');assert.equal(fl('?prebuilt=1&fl_pace=0',w,p).flOn('pace'),false);
+ assert.equal(fl('',w,p).flOn('pace'),true,'on by default (rc-on)');assert.equal(fl('?fl_pace=0',w,p).flOn('pace'),false,'off with &fl_pace=0');assert.equal(fl('?prebuilt=1&fl_pace=0',w,p).flOn('pace'),false);
  assert.equal(fl('?fl_pace=1',w,p).flOn('pace'),true,'on with &fl_pace=1');}
-assert.match(fl('?fl_pace=1',true,true).flSummary(),/Q$/);assert.doesNotMatch(fl('',true,true).flSummary(),/Q$/);
+assert.match(fl('?fl_pace=1',true,true).flSummary(),/Q$/);assert.match(fl('',true,true).flSummary(),/Q$/);assert.doesNotMatch(fl('?fl_pace=0',true,true).flSummary(),/Q$/);
 
 // off = today's cadence: every paced branch sits behind flOn('pace'); the old constants are kept on the other side
 const src=f=>fs.readFileSync(path.join(base,f),'utf8');

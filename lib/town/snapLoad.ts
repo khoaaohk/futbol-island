@@ -3,10 +3,10 @@ import {beacon} from '../loadBeacon';
 import {cachedIslandFile,fetchIslandFile,gunzipExact,decodePack,joinUrl,keepIslandUrls,PrebuiltUnavailable,type LoadOptions,type PackChunk} from './islandPacks';
 import type {MaterialTable} from './materialRecipes';
 import {decodeSnapValue,type SnapHandlesV1} from './snapData';
-import {recordSnapFailure,snapFailedHere} from '../prebuiltPath';
+import {recordSnapFailure,snapFailedHere,pbSwitchDefault} from '../prebuiltPath';
 
 /**
- * SNAPSHOT MODE loader (Dec 1 2026, snap-load, DOWNLOAD-ONLY-PLAN-DEC1.md P2b; `&pb_snap=1`, DEFAULT OFF).
+ * SNAPSHOT MODE loader (Dec 1 2026, snap-load, DOWNLOAD-ONLY-PLAN-DEC1.md P2b; `pb_snap`; DEFAULT ON on the pre-built path since Dec 2 2026: on for everyone; owner tested everything-on on an iPhone XS on live; off with `&pb_snap=0`).
  *
  * With the pre-built island in use and `pb_snap` on, the island's three snapshot files (scripts/bake-island-snap.cjs: the material
  * table, the handles, the leftovers pack; world-index entries `materials` / `handles` / `leftovers`) are fetched beside the manifest
@@ -30,9 +30,11 @@ export type SnapData={table:MaterialTable;handles:SnapHandlesV1;leftovers:Map<st
 type State='off'|'loading'|'ready'|'failed';
 let state:State='off',why='',data:SnapData|null=null,t0=0,watchdog:ReturnType<typeof setTimeout>|null=null,ac:AbortController|null=null;
 
-/** `&pb_snap=1` (default OFF; `&pb_snap=0` the same as absent) and not failed PB_FAIL_LIMIT times in this build on this browser. */
+/** `pb_snap`: ON BY DEFAULT on the pre-built path (Dec 2 2026: on for everyone; owner tested everything-on on an iPhone XS on live;
+ *  lib/prebuiltPath.ts pbSwitchDefault: the device-build path never loads it); `&pb_snap=0` = off (image mode, as before);
+ *  `&pb_snap=1` = on. And not failed PB_FAIL_LIMIT times in this build on this browser. */
 export function snapWanted(q?:string):boolean{
- let on=false;try{on=new URLSearchParams(q??urlSearch()).get('pb_snap')==='1';}catch{on=false;}
+ let on=false;try{const v=new URLSearchParams(q??urlSearch()).get('pb_snap');on=v==='1'||(v!=='0'&&pbSwitchDefault());}catch{on=false;}
  return on&&!snapFailedHere();
 }
 export const snapState=()=>state;

@@ -34,11 +34,15 @@ const view=entries=>entries.map(e=>({id:e.id,home:e.home,route:e.route}));
  // 2. ramps through JSON
  assert.equal(JSON.stringify(JSON.parse(JSON.stringify(t.block.ramps))),JSON.stringify(c.ramps));/* cross-realm objects: compared as JSON (key order included) */console.log(`ok 2 baked ramps deep-equal computed (${c.ramps.length})`);
  // 4. the reader, in its own small sandbox with a location
- const reader=search=>{const beacons=[],mods={};const ctx=vm.createContext({location:{search},window:{},URLSearchParams,JSON,Math,Int32Array,Array,Object,String,Number});
+ const reader=(search,pbPath=false)=>{const beacons=[],mods={'../prebuiltPath':{pbSwitchDefault:()=>pbPath}};/* rc-on (Dec 2 2026): pb_town defaults ON on the pre-built path (pbSwitchDefault), off on the device path */const ctx=vm.createContext({location:{search},window:{},URLSearchParams,JSON,Math,Int32Array,Array,Object,String,Number});
   const load=(f)=>{const m={exports:{}};vm.runInContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})',ctx)(m.exports,m,id=>id.endsWith('loadBeacon')?{beacon:s=>beacons.push(s)}:mods[id]);return m.exports;};
   return {TB:load('lib/town/townBake.ts'),beacons};};
  const NPC=c.L('lib/town/npcDialogues.ts').NPC_DIALOGUES,seen={...t.block.rampSig},shoreB=new Uint8Array(t.block.shore.raw),blk=()=>JSON.parse(JSON.stringify(t.block));
  {const {TB}=reader('');TB.setTownBake(blk(),'gp-test',shoreB);assert.equal(TB.townNpcPlan(NPC),null);assert.equal(TB.townRamps(seen),null);assert.equal(TB.townShore(t.block.shore.w,t.block.shore.h),null);}
+ // rc-on: no param on the DEVICE path (above) = off; no param on the PRE-BUILT path = on; `&pb_town=0` = off on both
+ {const {TB}=reader('',true);TB.setTownBake(blk(),'gp-test',shoreB);assert.equal(JSON.stringify(Array.from(TB.townNpcPlan(NPC))),JSON.stringify(t.block.npc),'pb_town default on (pre-built path)');}
+ for(const pb of [false,true]){const {TB}=reader('?pb_town=0',pb);TB.setTownBake(blk(),'gp-test',shoreB);assert.equal(TB.townNpcPlan(NPC),null,'pb_town=0 off');assert.equal(TB.townBakeOn(),false);}
+ {const {TB}=reader('?pb_town=1',false);assert.equal(TB.townBakeOn(),true,'pb_town=1 on any path (as before)');}
  {const {TB,beacons}=reader('?pb_town=1');TB.setTownBake(blk(),'gp-test',shoreB);assert.equal(JSON.stringify(Array.from(TB.townNpcPlan(NPC))),JSON.stringify(t.block.npc));assert.equal(JSON.stringify(TB.townRamps(seen)),JSON.stringify(c.ramps));assert.equal(TB.townShore(t.block.shore.w,t.block.shore.h),shoreB);assert.ok(beacons.includes('town:baked'));
   assert.equal(TB.townRamps({...seen,obstacles:seen.obstacles+1}),null);assert.equal(TB.townShore(t.block.shore.w+1,t.block.shore.h),null);assert.equal(TB.townNpcPlan(NPC.slice(1)),null);
   assert.equal(TB.townNpcPlan(NPC.map((d,i)=>i===7?{...d,x:d.x+1}:d)),null,'definition hash');}

@@ -11,17 +11,20 @@
  * Each part is checked before use (version, the gameplay file's sha1 = the bake it belongs to, NPC definition hash, obstacle count, raster
  * size); a part that fails is computed as before (beacon `town:fallback <part> <why>`). Light module: no three, no React. Never throws.
  */
-import {beacon} from '../loadBeacon';
+import {beacon} from '../loadBeacon';import {pbSwitchDefault} from '../prebuiltPath';
 export const TOWN_BAKE_V=1;
 export type TownRamp={id:string;x:number;z:number;yaw:number;width:number;length:number;height:number;label:string;base?:number;cannon?:boolean;landingOnly?:boolean;target?:{x:number;z:number;height:number}};
 export type TownBakeV1={v:number;gameplay:string;npcSig:string;npc:number[];ramps:TownRamp[];rampSig:{obstacles:number;roads:number;paths:number;buildings:number};shore?:{w:number;h:number;raw:number}};
 export type NpcPlanCode={s:number;m:number;t:number};
 
-/** `&pb_town=1` on, `&pb_town=check` on + the device also computes everything and reports the differences (verifier). */
+/** `pb_town`: ON BY DEFAULT on the pre-built path (Dec 2 2026: on for everyone; owner tested everything-on on an iPhone XS on live;
+ *  lib/prebuiltPath.ts pbSwitchDefault: the device-build path fetches no town file and places townsfolk as before); `&pb_town=0` = off
+ *  everywhere (today's computation); `&pb_town=1` on; `&pb_town=check` on + the device also computes everything and reports the
+ *  differences (verifier). */
 function param():string|null{try{return typeof location==='undefined'?null:new URLSearchParams(location.search).get('pb_town');}catch{return null;}}
 /** area-load: `&pb_area=1` ships with the town bake (its shore planes replace the GPU shore bake that needs every ground chunk); `&pb_town=0` still turns it off. */
 function areaParam():boolean{try{return typeof location!=='undefined'&&new URLSearchParams(location.search).get('pb_area')==='1';}catch{return false;}}
-export const townBakeOn=():boolean=>{const v=param();return v==='1'||v==='check'||(v===null&&areaParam());};
+export const townBakeOn=():boolean=>{const v=param();return v==='1'||v==='check'||(v===null&&(areaParam()||pbSwitchDefault()));};
 export const townBakeCheck=():boolean=>param()==='check';
 
 /** FNV-1a (32-bit) over a string. */

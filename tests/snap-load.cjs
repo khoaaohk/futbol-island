@@ -81,10 +81,10 @@ function summary(R){const PM=R.load(PM_FILE);const sigs=R.chunks.map(c=>({name:c
 const snapBeacons=s=>s.steps.filter(x=>/^snap:|^pb:fallback/.test(x));
 const t00=Date.now();
 // ---- today's image mode, and snap off pinned ----
-let R=await world('?look=comic&prebuilt=1',false);const B=summary(R);R=null;global.gc&&global.gc();
+let R=await world('?look=comic&prebuilt=1&pb_snap=0&pb_tex=0',false);const B=summary(R);R=null;global.gc&&global.gc();
 check(!B.steps.some(x=>x.startsWith('snap:'))&&!B.fetchCalls.some(u=>/materials-|handles-|leftovers-/.test(u)),`(6) pb_snap off: no snap beacon, no snap file fetched (${B.fetchCalls.length} fetches; image mode ${B.ms} ms)`);
 // ---- snapshot mode ----
-R=await world('?look=comic&prebuilt=1&pb_snap=1',false);
+R=await world('?look=comic&prebuilt=1&pb_snap=1&pb_tex=0',false);
 const WM=R.load('lib/town/world.ts');const neonR=WM.arcadeNeonRangesOf(WM.arcadeNeonStrokes());
 const S=summary(R);const neonChunk=R.chunks.find(c=>c.userData&&c.name&&c.material&&c.material.type==='MeshBasicMaterial'&&c.material.vertexColors&&c.material.toneMapped===false);
 R=null;global.gc&&global.gc();
@@ -117,7 +117,7 @@ if(process.env.SNAP_FALLBACKS!=='0'){
     if(u.endsWith('world-index.json')){const w=JSON.parse(b),f=path.join(base,'public',w.files.materials.file);const t=JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));t.v=2;const r=Buffer.from(JSON.stringify(t));w.files.materials.raw=r.length;w.files.materials.gzip=zlib.gzipSync(r).length;return Buffer.from(JSON.stringify(w));}};})()],
   ['corrupt (size)',(u,b)=>/handles-/.test(u)?Buffer.concat([b,Buffer.from([0])]):null],
   ['no atlases (picture loader absent)',null,{noAtlas:true}],['one dresser atlas failed',null,{atlasFail:[MAN.atlases.find(x=>/facade/.test(x.name))?.name??MAN.atlases[0].name]}]];
- for(const [name,hook,o] of cases){let F=await world('?look=comic&prebuilt=1&pb_snap=1',false,{fetchHook:hook||undefined,...(o||{})});const s=summary(F);F=null;global.gc&&global.gc();
+ for(const [name,hook,o] of cases){let F=await world('?look=comic&prebuilt=1&pb_snap=1&pb_tex=0',false,{fetchHook:hook||undefined,...(o||{})});const s=summary(F);F=null;global.gc&&global.gc();
   const fb=s.steps.find(x=>x.startsWith('snap:fallback'))||'';
   check(!!fb&&s.state!=='failed'&&!s.steps.some(x=>x.startsWith('pb:fallback'))&&s.data.scene===B.data.scene&&s.chunks===B.chunks&&JSON.stringify(s.modes)===JSON.stringify(B.modes),`(6) fallback "${name}": ${fb||'NO snap:fallback'} -> today's image mode (same scene hash, chunks, night state)`);}}
 console.log(`snap-load: ${fails.length?fails.length+' FAILED':'all passed'} in ${((Date.now()-t00)/1000).toFixed(0)} s`);process.exit(fails.length?1:0);

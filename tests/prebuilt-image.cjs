@@ -45,17 +45,20 @@ function load(name){
  data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
  data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
 }
+// rc-on (Dec 2 2026): snapshot / atlases / town bake / by-area are ON by default on the pre-built path; this test pins TODAY'S IMAGE MODE
+// (their common fallback) against the device build, so it turns them off. Snapshot mode vs image mode: tests/snap-load.cjs; by area: area-load.
+const IMG_ONLY='&pb_snap=0&pb_tex=0&pb_town=0&pb_area=0'+(process.env.XOFF||'');
 const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
-let A,B;if(process.env.NUDGE){const un=crm.install(Math);A=await world('?look=comic');un();nudgeMath();B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');
+let A,B;if(process.env.NUDGE){const un=crm.install(Math);A=await world('?look=comic');un();nudgeMath();B=await world('?look=comic&prebuilt=1'+IMG_ONLY,process.env.POISON!=='0');
  // What the bake does NOT overwrite in image mode: the leftovers (every non-chunk object: roots, handles' stored transforms, props
  // left as meshes) = the final-scene hash. The chunks and the world arrays come from the bake whatever Math the engine has.
- const C=await world('?look=comic&prebuilt=1&pbmath=0',false);const kept=['scene'],diff=kept.filter(k=>C.data[k]!==A.data[k]);
+ const C=await world('?look=comic&prebuilt=1&pbmath=0'+IMG_ONLY,false);const kept=['scene'],diff=kept.filter(k=>C.data[k]!==A.data[k]);
  {const a=new Set(A.data.objList);console.log('NUDGE: without crMath the image-mode leftovers differ from the bake: '+(diff.length?C.data.objList.filter(x=>!a.has(x)).length+' objects, e.g. '+C.data.objList.filter(x=>!a.has(x)).slice(0,2).map(x=>x.slice(0,90)).join(' ; '):'NOTHING'));}
  // prebuilt-4 (Dec 1 2026): informational. Since prebuilt-3 (memoised crMath, lazy backdrop, v2 packs) a nudged Math changes NO
  // leftover (checked at 531e6121 too), so image mode builds with the engine's own Math in every builder step (world.ts CR_SKIP_DEFAULT)
  // and B (nudged, no crMath in the builders) must still equal A: the assertions below.
  if(!diff.length)console.log('NUDGE: B is built with the nudged Math in every builder step (pb_crskip default)');}
-else{A=await world('?look=comic');B=await world('?look=comic&prebuilt=1',process.env.POISON!=='0');}
+else{A=await world('?look=comic');B=await world('?look=comic&prebuilt=1'+IMG_ONLY,process.env.POISON!=='0');}
 const freed=B.steps.filter(s=>s.startsWith('img:'));console.log('image mode: '+freed.join(' | '));assert.ok(freed.length>0,'image mode never freed');
 for(const k of [...DATA,'propSpecs','sceneObjects','scene'])if(A.data[k]!==B.data[k]){const a=String(A.data[k]),b=String(B.data[k]);let i=0;while(a[i]===b[i])i++;console.log('DIFFERS: '+k,a.length,b.length,'A:',a.slice(i-60,i+40),'B:',b.slice(i-60,i+40));}
 console.log(`normal ${A.chunks.length} chunks ${A.ms} ms; prebuilt ${B.chunks.length} chunks ${B.ms} ms, state ${B.state}, fetches ${B.fetchCalls.length}; pb beacons: ${B.steps.filter(s=>s.startsWith('pb:')).slice(-3).join(' | ')}`);

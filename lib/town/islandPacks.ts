@@ -273,11 +273,13 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
  if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
  m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return areaManifestView(m);
 }
-// ---- area-load (P5b, Dec 1 2026): `&pb_area=1` = island by area, near first (AREA-LOAD-HANDOFF.md). DEFAULT OFF: the manifest is
+// ---- area-load (P5b, Dec 1 2026): `pb_area` = island by area, near first (AREA-LOAD-HANDOFF.md). DEFAULT ON since Dec 2 2026 (on for
+// everyone; owner tested everything-on on an iPhone XS on live; only the pre-built path reads a manifest, so the device-build path is
+// untouched); `&pb_area=0` = off: the manifest is
 // returned whole, exactly as before (all packs before frame 0). On: loadManifest returns the PHASE-1 view (arrival packs + global),
 // so the title prefetch, choosePackPath, the water fill and the stream all price / fetch only the arrival set; `full` keeps the rest.
 const areaQ=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
-export const areaOn=()=>areaQ('pb_area')==='1';
+export const areaOn=()=>{const l=(globalThis as unknown as {location?:{search?:unknown}}).location;if(!l||typeof l.search!=='string')return false;/* no page (server / Node sandboxes without a location): off */return areaQ('pb_area')!=='0';};
 let areaStartAt:{x:number;z:number}|null=null;
 /** Where the player will appear (tests / a caller that knows better); null = the default rule (areaStartPoint). */
 export function setAreaStart(p:{x:number;z:number}|null){areaStartAt=p;}

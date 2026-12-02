@@ -3,9 +3,9 @@ import {beacon} from '../loadBeacon';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {resolveIslandBase,loadManifest,islandSideFile,pruneIslandSideFiles,type IslandManifest} from './islandPacks';
-import {TEX_SIG_AS} from './texSigAs';import {snapWanted} from './snapLoad';
+import {TEX_SIG_AS} from './texSigAs';import {snapWanted} from './snapLoad';import {pbSwitchDefault} from '../prebuiltPath';
 /**
- * tex-load (P1b, Dec 1 2026, `&pb_tex=1`, default OFF): the island's static pictures DOWNLOADED instead of drawn.
+ * tex-load (P1b, Dec 1 2026, `pb_tex`; DEFAULT ON on the pre-built path since Dec 2 2026: on for everyone; owner tested everything-on on an iPhone XS on live; off with `&pb_tex=0`): the island's static pictures DOWNLOADED instead of drawn.
  * The bake (scripts/bake-textures.cjs, on a Mac: the pictures depend on its system fonts) draws the 99 static pictures with the game's
  * own code, packs them into 19 KTX2 UASTC atlases (committed under public/island/p/, content-addressed) and a runtime manifest
  * (scripts/tex-bake/publish.cjs) that the island manifest v3 lists as the optional `textures` entry.
@@ -39,12 +39,17 @@ const ORDER=['ripple','signs','parking','kitshop','arcade','museum','facades','c
 const rank=(n:string)=>{const i=ORDER.findIndex(k=>n.includes(k));return i<0?ORDER.length:i;};
 export const TRANSCODER_PATH='/basis/r169/';
 
-let first:boolean|undefined;
-const readOn=(q:string)=>{try{return new URLSearchParams(q).get('pb_tex')==='1';}catch{return false;}};
-/** `&pb_tex=1` and the comic look (the bake is the comic island). Default off. The page's first read is kept. */
+let first:boolean|null|undefined;
+/** true / false = the address says (`&pb_tex=1` / `&pb_tex=0`), null = the default (the path decides). */
+const readParam=(q:string):boolean|null=>{try{const v=new URLSearchParams(q).get('pb_tex');return v==='1'?true:v==='0'?false:null;}catch{return false;}};
+/** `pb_tex` and the comic look (the bake is the comic island). ON BY DEFAULT on the pre-built path (Dec 2 2026: on for everyone; owner
+ *  tested everything-on on an iPhone XS on live; lib/prebuiltPath.ts pbSwitchDefault: the device-build path (Android, desktop,
+ *  `?prebuilt=0`, a fallback) draws its pictures as before and downloads none); `&pb_tex=0` = drawn as before everywhere; `&pb_tex=1`
+ *  = on on any path (as before). The address part of the page's first read is kept; the path part is read live. */
 export function texOn(q?:string):boolean{
- if(q!==undefined)return readOn(q)&&comicOn();
- if(first!==undefined)return first;const v=readOn(urlSearch())&&comicOn();if(typeof window!=='undefined')first=v;return v;
+ if(q!==undefined){const v=readParam(q);return (v===null?pbSwitchDefault():v)&&comicOn();}
+ let v:boolean|null;if(first!==undefined)v=first;else{v=readParam(urlSearch());if(typeof window!=='undefined')first=v;}
+ return (v===null?pbSwitchDefault():v)&&comicOn();
 }
 
 /** snap-next: the atlases are DOWNLOADED when `pb_tex=1` or snapshot mode is wanted (`pb_snap=1`, comic): snapshot mode takes the

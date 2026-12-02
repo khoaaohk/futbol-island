@@ -128,9 +128,10 @@ function prefetchPrebuiltPacks(){
   void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await import('@/lib/town/areaResidency');/* area-load: registers the phase-1 manifest view first */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
    try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
-    // tex-load (`&pb_tex=1`, default off): the baked pictures start with the packs (lib/town/islandTextures.ts; nothing is requested
-    // or loaded with the switch off). Not tied to this prefetch's abort: a device build uses them too.
-    if(/[?&]pb_(?:tex|snap)=1(?:&|$)/.test(location.search))/* snap-next: snapshot mode takes its dresser pictures from the atlases */void import('@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});}catch{/* the prefetch reports its own failure */}
+    // tex-load (`pb_tex`, on by default on the pre-built path since Dec 2 2026; `&pb_tex=0` off): the baked pictures start with the
+    // packs (lib/town/islandTextures.ts startIslandTextures decides: nothing is requested with pb_tex AND pb_snap off). Not tied to
+    // this prefetch's abort.
+    if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */void import('@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});}catch{/* the prefetch reports its own failure */}
    const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);
    if(r.ok&&!ac.signal.aborted)titlePacksReady();},()=>{})
    .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;})

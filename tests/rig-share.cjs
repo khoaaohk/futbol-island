@@ -84,9 +84,9 @@ t('mem_rigshare=0: one geometry set per rig, as before',()=>{
  const parts=[...geoms(b.root)].filter(part);assert.ok(parts.length>=20);for(const g of parts)assert.ok(!ga.has(g),'no body-part geometry shared');
  assert.equal(OFF.C.rigGeometryStats.made,0);const gone=disposals(()=>{a.dispose();b.dispose();});assert.ok(gone.size>=2*20,'each rig disposes its own set');
 });
-t('switch documented in lib/memSwitches.ts',()=>{const s=fs.readFileSync(path.join(ROOT,'lib/memSwitches.ts'),'utf8');assert.match(s,/'rigshare'/);assert.match(s,/mem_rigshare=1  OPT-IN/);});
-t('ships DARK (rc-dark Dec 1): off by default on every path, on only with &mem_rigshare=1, mem=0 wins',()=>{const M=graph(true).M;
- for(const q of ['','?prebuilt=1','?prebuilt=0','?mem_rigshare=0','?mem_rigshare=1&mem=0'])assert.equal(M.memOn('rigshare',q),false,'off: '+q);
- assert.equal(M.memOn('rigshare','?mem_rigshare=1'),true);assert.equal(M.memOn('rigshare','?mem_rigshare=1&prebuilt=0'),true);
+t('switch documented in lib/memSwitches.ts',()=>{const s=fs.readFileSync(path.join(ROOT,'lib/memSwitches.ts'),'utf8');assert.match(s,/'rigshare'/);assert.match(s,/mem_rigshare=0  ON for everyone since Dec 2 2026/);assert.doesNotMatch(s,/new Set<MemSwitch>\(\['warm','rigshare'\]\)/,'rigshare is not opt-in');});
+t('ON by default (rc-on Dec 2 2026) on every path, off with &mem_rigshare=0, mem=0 wins',()=>{const M=graph(true).M;
+ for(const q of ['?mem_rigshare=0','?mem_rigshare=1&mem=0','?mem=0','?mem_rigshare=0&prebuilt=1'])assert.equal(M.memOn('rigshare',q),false,'off: '+q);
+ for(const q of ['','?prebuilt=1','?prebuilt=0','?mem_rigshare=1','?mem_rigshare=1&prebuilt=0'])assert.equal(M.memOn('rigshare',q),true,'on: '+q);
  assert.match(fs.readFileSync(path.join(ROOT,'lib/graphics/player.ts'),'utf8'),/const share=memOn\('rigshare'\);/,'createPlayer reads the switch');});
 console.log(`rig-share: ${n} checks passed`);
