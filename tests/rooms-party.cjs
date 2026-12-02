@@ -162,6 +162,23 @@ t('an in-page player and a standalone-page player see each other (Konbini, Museu
   }
 });
 
+t('a friend STANDING STILL in the room before the in-page player enters shows at once (pose memo seed; no Welcome in-page)', () => {
+  for (const kind of ['page', 'inpage']) {
+    const R = relay();
+    const a = islandPage(R, 'Ana', { x: 70, z: -50 });
+    run(R, [a], 2);
+    let other;
+    if (kind === 'page') other = roomPage(R, 'Sam', RoomCode.Konbini, 3, 1);
+    else { other = islandPage(R, 'Ben', { x: 71, z: -51 }); run(R, [other], 2); other.enter(RoomCode.Konbini, 3, 1); }
+    run(R, [a, other], 4); // the friend's room poses reach Ana's ISLAND runtime (the relay marks them seen)
+    for (let i = 0; i < 12; i++) { R.advance(200); R.tick(); } // then the friend stands still (delta check: nothing new before the 10 s resend); beacon ticks deliver their last pose to Ana's island runtime
+    a.enter(RoomCode.Konbini, -2, 4);
+    run(R, [a], 3); // only Ana's frames + relay ticks: no new pose from the friend
+    assert.equal(a.drawn().length, 1, 'the still ' + kind + ' friend is drawn on entry (' + kind + ')'); assert.ok(near(a.drawn()[0], 3, 1));
+    a.leave(); a.rt.dispose();
+  }
+});
+
 t('different rooms (and the two Konbinis) never see each other; island players see presence "in the Konbini", not a rig', () => {
   const R = relay();
   const a = islandPage(R, 'Ana', { x: 70, z: -50 }), b = islandPage(R, 'Ben', { x: 71, z: -51 }), cay = islandPage(R, 'Cat', { x: 520, z: -170 }), isl = islandPage(R, 'Ivy', { x: 60, z: -40 });
