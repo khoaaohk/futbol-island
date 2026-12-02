@@ -60,7 +60,7 @@ export default function TermPage({params}:{params:{slug:string}}){
   <JsonLd data={{...articleLd({headline:t.title,path:t.path,description:t.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${t.name} (soccer term)`,teaches:t.answer,image:diagramUrl(t.picture)}),hasPart:guideQuizPart({path:t.path,name:`${t.name} quiz`,questions:quiz})}}/>
   <JsonLd data={{'@context':'https://schema.org','@type':'DefinedTerm',name:t.name,description:t.short,url:abs(t.path),inDefinedTermSet:abs(TERMS_HUB.path)+'#terms',...(t.also?{alternateName:t.also.split(', ')}:{})}}/>
   <JsonLd data={faqLd(t.faq)}/>
-  <GuideIntro top rail={<RailNav rail={guideRail('terms',[...(t.kinds?['types']:[]),...(t.sides?['other-side']:[]),...(t.alsoMeans?['also-means']:[])])} current="#top"/>} onward={onwardFor(t.cta)} game={<GameCard card={termGameCard(t.slug,'en',t.cta)}/>} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
+  <GuideIntro top rail={<RailNav rail={guideRail('terms',[...(t.kinds?['types']:[]),...(t.sides?['other-side']:[]),...(t.alsoMeans?['also-means']:[])])} current="#top"/>} onward={onwardFor(t.cta)} game={(c=>c&&<GameCard card={c}/>)(termGameCard(t.slug,'en',t.cta))||undefined} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
   <TermVisualTop slug={t.slug}/>{/* Nov 26 2026 (SEO lift + visual pass): the cards / goals picture and its table, lib/site/visualExtras.ts */}
   <CloseWin path={t.path}/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <Section id="diagram" title={`${t.name}: diagram`}><SceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>

@@ -56,7 +56,10 @@ function pick(slug:string):GameId|undefined{
  const rule=RULE_GAMES[slug];if(rule&&isGameListed(rule))return rule;
  return ALL_GAME_PAGES.find(g=>isGameListed(g.id)&&g.guides.some(x=>x.path===T+slug))?.id;
 }
-export function termGameCard(slug:string,lang:'en'|'es',lesson?:{id:string}|null):TermGameCard{
+import {isProtected} from './protectedPages';
+/** undefined on a protected page (lib/site/protectedPages.ts): the page keeps its onward row. */
+export function termGameCard(slug:string,lang:'en'|'es',lesson?:{id:string}|null):TermGameCard|undefined{
+ if(isProtected((lang==='es'?'/es':'')+T+slug))return undefined;
  const id=pick(slug),es=lang==='es',hand=TERM_GAME_LINES[slug];
  if(id){const g=gameById(id),ge=esGame(id),shot=cardShot(g);
   const line=hand?.game?(es?hand.es:hand.en):es?`${ge.name}: ${lowerFirst(ge.skill)}. Gratis, en el navegador.`:`${g.name}: ${lowerFirst(g.skill)}. Free, in your browser.`;

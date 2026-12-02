@@ -202,7 +202,7 @@ export function TermEsPage({t}:{t:EsTerm}){
   <JsonLd data={esLd({...articleLd({headline:t.title,path:t.esPath,description:t.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${t.name} (término de fútbol)`,teaches:t.answer,image:diagramUrl(t.picture)}),hasPart:guideQuizPart({path:t.esPath,name:`Prueba: ${t.name}`,questions:quiz})})}/>
   <JsonLd data={{'@context':'https://schema.org','@type':'DefinedTerm',name:t.name,description:t.short,url:abs(t.esPath),inLanguage:'es',inDefinedTermSet:abs(H.path)+'#terms',...(t.also?{alternateName:t.also.split(', ')}:{})}}/>
   <JsonLd data={faqLd(t.faq)}/>
-  <EsIntro top rail={<RailNav rail={guideRail('terms',[],true)} current="#top"/>} onward={onwardFor(t.cta,true)} game={<GameCard lang="es" card={termGameCard(t.slug,'es',t.cta)}/>} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
+  <EsIntro top rail={<RailNav rail={guideRail('terms',[],true)} current="#top"/>} onward={onwardFor(t.cta,true)} game={(c=>c&&<GameCard lang="es" card={c}/>)(termGameCard(t.slug,'es',t.cta))||undefined} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
   <CloseWin path={t.path} lang="es"/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <TermVisualTop slug={t.slug} lang="es"/>
   <Section id="diagram" title={`${t.name}: diagrama`}><EsSceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>

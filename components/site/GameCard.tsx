@@ -5,7 +5,8 @@ import type {TermGameCard} from '@/lib/site/termGames';
  *  set, so nothing moves), its name (a link to its /games page), one line and the Play button (the mint onward face; the page's
  *  one gold button stays at its end). Server component, no client code. `data-game-card` names the game for click counts: a tap
  *  on the island fallback (/play) is already counted by the section funnel (sf:p_learn_terms, lib/analytics/siteFunnelIds.ts). */
-export default function GameCard({card,lang='en'}:{card:TermGameCard;lang?:'en'|'es'}){
+export default function GameCard({card,lang='en'}:{card:TermGameCard|undefined;lang?:'en'|'es'}){
+ if(!card)return null;
  return <aside className={styles.gameCard} data-game-card={card.id} aria-label={lang==='es'?`Juego: ${card.name}`:`Game: ${card.name}`}>
   <img className={styles.gameCardPic} src={card.img.src} width={card.img.w} height={card.img.h} alt={card.img.alt} loading="lazy" decoding="async"/>
   <div className={styles.gameCardText}>

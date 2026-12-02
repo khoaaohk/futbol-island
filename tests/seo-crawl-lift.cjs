@@ -17,9 +17,9 @@ const lifted=cl.CRAWL_DISCOVERED_EN.filter(t=>!cl.LIFT_SKIP(t));
 for(const t of lifted){const own=cl.STRONG_PAGES.filter(s=>mesh.meshLinks(s).some(l=>l.path===t)).length;
  assert((inn.get(t)??0)+own>=cl.LIFT_PER_TARGET,`${t}: ${(inn.get(t)??0)+own} strong pages link it`);}
 let n=0;for(const s of plan.keys()){
- const g=mesh.withMesh([{id:'related',links:[]}],s);assert.equal(g[0].id,'crawl-lift',`${s}: lift first`);
- assert(g[0].links.every(l=>l.name&&l.name.length>3&&!/read more|click here/i.test(l.name)),`${s}: descriptive words`);
- const all=g.flatMap(x=>x.links.map(l=>l.path));assert.equal(new Set(all).size,all.length,`${s}: no link twice`);n+=g[0].links.length;
+ const g=mesh.withMesh([{id:'related',links:[]}],s);assert.equal(g[g.length-1].id,'crawl-lift',`${s}: lift appended last`);
+ assert(g[g.length-1].links.every(l=>l.name&&l.name.length>3&&!/read more|click here/i.test(l.name)),`${s}: descriptive words`);
+ const all=g.flatMap(x=>x.links.map(l=>l.path));assert.equal(new Set(all).size,all.length,`${s}: no link twice`);n+=g[g.length-1].links.length;
  if(ep.hasEs(s)){const es=mesh.withMesh([{id:'related',links:[]}],ep.toEs(s),'es').find(x=>x.id==='crawl-lift');
   if(es)assert(es.links.every(l=>l.path.startsWith('/es/')&&ep.hasEs(ep.toEn(l.path))&&l.name),`${s}: Spanish twins only`);}}
 console.log(`seo-crawl-lift: ${lifted.length} pages lifted with ${n} links from ${plan.size} strong pages — ok`);

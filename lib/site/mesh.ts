@@ -174,7 +174,7 @@ export const LIFT_MIN_SCORE=0.06;
 let LIFT:Map<string,string[]>|null=null;
 export function liftPlan():Map<string,string[]>{
  if(LIFT)return LIFT;
- const {by,vec}=graph(),strong=STRONG_PAGES.filter(p=>p!==''),load=new Map<string,number>(),plan=new Map<string,string[]>();
+ const {by,vec}=graph(),strong=STRONG_PAGES.filter(p=>p!=='')/* protected pages may give lift links: appended to their list, nothing else on them changes */,load=new Map<string,number>(),plan=new Map<string,string[]>();
  const already=new Map(strong.map(s=>[s,new Set(by.has(s)?meshLinks(s).map(l=>l.path):[])]));
  for(const t of CRAWL_DISCOVERED_EN){
   if(LIFT_SKIP(t))continue;
@@ -205,6 +205,7 @@ export function withMesh<G extends {id:string;links:readonly {path:string}[]}>(g
  const given=groups.flatMap(g=>g.links.map(l=>l.path.split('#')[0])),gap=gapInLinks(path,lang,new Set(given));
  const lift=liftLinks(path,lang,new Set([...given,...gap.map(l=>l.path)]));
  const links=meshLinks(path,{skip:[...given,...gap.map(l=>l.path),...lift.map(l=>l.path)],lang});
- const out:(G|{id:string;links:MeshLink[]})[]=[...(lift.length?[{id:'crawl-lift',links:lift}]:[]),...(gap.length?[{id:'gap-guide',links:gap}]:[]),...groups];
- return links.length?[...out,{id:'similar',links}]:out;
+ const out:(G|{id:string;links:MeshLink[]})[]=[...(gap.length?[{id:'gap-guide',links:gap}]:[]),...groups,...(links.length?[{id:'similar',links}]:[])];
+ /* the crawl-lift links are APPENDED after the page's own groups (owner rule, Dec 1: a top page's existing sections stay as they are) */
+ return lift.length?[...out,{id:'crawl-lift',links:lift}]:out;
 }
