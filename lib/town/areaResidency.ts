@@ -38,7 +38,7 @@ export const TRAIN_LEAD_S=8,WALK_LEAD_S=4;
 /** Churn fix (Dec 1 night, AREA-LOAD-HANDOFF "Churn"): a pack stays at least MIN_RES_MS after its fill; distance release only while the
  *  resident bytes pass PRESSURE x the budget, past CHURN_RELEASE_R (+ height); at most RELEASE_MAX packs per RELEASE_GAP_MS (an over-budget
  *  overflow past 1.2 x is not rate limited). `&pb_area_churn=0` = the first build's rules (fill 220 / release 260 at once, no floor). */
-export const MIN_RES_MS=20000,PRESSURE=.75,CHURN_RELEASE_R=300,RELEASE_MAX=2,RELEASE_GAP_MS=1500;
+export const MIN_RES_MS=20000,PRESSURE=.75,CHURN_RELEASE_R=300,RELEASE_MAX=3,RELEASE_GAP_MS=0,ARRIVAL_GUARD_MS=10000;
 
 const q=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
 /** `&pb_area_keep=1`: never release (debugging). */
@@ -57,11 +57,11 @@ setAreaView((m,at)=>{const a=pickArrival(m,at.x,at.z);return arrivalView(m,a.pac
 type Phase='off'|'phase1'|'phase2'|'resident';
 /** measurement read-out (release toolkit / area harness): `window.__fiArea()` = areaStats(). */
 try{(globalThis as unknown as {__fiArea?:unknown}).__fiArea=()=>areaStats();}catch{/* frozen global */}
-type Hold={packs:Set<string>;until:number;commit:()=>void;name:string;t0:number};
+type Hold={packs:Set<string>;all:Set<string>;until:number;commit:()=>void;name:string;t0:number};
 const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlotApi|null,packs:[] as (AreaPack&{arr?:number})[],byId:new Map<string,{id:string;chunks:string[];arr?:number;bytes:number}>(),
  resident:new Set<string>(),pending:new Set<string>(),fails:new Map<string,{n:number;at:number}>(),
  queue:[] as {pack:string;chunks:PackChunk[];k:number;done?:()=>void}[],px:NaN,pz:NaN,py:0,vx:0,vz:0,lt:0,train:false,
- viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],shore:null as null|(()=>void),
+ viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],popLog:[] as [string,string,number,number][],guard:{packs:new Set<string>(),until:0},shore:null as null|(()=>void),
  timer:null as ReturnType<typeof setInterval>|null,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
  stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0}};
 
@@ -99,7 +99,7 @@ export function areaViewer(id:string,at:{x:number;z:number;r?:number}|null){if(a
 export function areaHoldTravel(to:string,commit:()=>void):boolean{
  if(S.phase!=='phase2'&&S.phase!=='resident'||!S.m)return false;const name=travelArrivalPoint(to),a=name?S.m.arrival?.[name]:null;if(!a)return false;
  const need=new Set(a.packs.filter(id=>!S.resident.has(id)));if(!need.size)return false;
- const t0=now();S.holds.push({packs:need,until:t0+TRAVEL_HOLD_MS,commit,name:name!,t0});pill(true);beacon(`area:hold ${name} ${need.size}`);planTick();return true;
+ const t0=now();S.holds.push({packs:need,all:new Set(a.packs),until:t0+TRAVEL_HOLD_MS,commit,name:name!,t0});pill(true);beacon(`area:hold ${name} ${need.size}`);planTick();return true;
 }
 
 /** Travel to a point with no baked arrival set (field travel `goField`, any caller that knows the destination): the same hold, with the
@@ -108,7 +108,7 @@ export function areaHoldPoint(x:number,z:number,name:string,commit:()=>void):boo
  if(S.phase!=='phase2'&&S.phase!=='resident'||!S.m||!Number.isFinite(x)||!Number.isFinite(z))return false;
  let ids:string[];try{ids=packsByRule(S.m as Parameters<typeof packsByRule>[0],x,z);}catch{return false;}
  const need=new Set(ids.filter(id=>!S.resident.has(id)));if(!need.size)return false;
- const t0=now();S.holds.push({packs:need,until:t0+TRAVEL_HOLD_MS,commit,name,t0});pill(true);beacon(`area:hold ${name} ${need.size}`.slice(0,72));planTick();return true;
+ const t0=now();S.holds.push({packs:need,all:new Set(ids),until:t0+TRAVEL_HOLD_MS,commit,name,t0});pill(true);beacon(`area:hold ${name} ${need.size}`.slice(0,72));planTick();return true;
 }
 
 /** The shore bake (Town.tsx bakeShore) samples every ground chunk on the GPU: with pb_area it waits until all slots are filled (desktop:
@@ -121,7 +121,7 @@ const allResident=()=>S.resident.size>=S.packs.length;
 
 /** Counters (the beacon carries them; tests read them). */
 export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const p=S.byId.get(id);if(p){arr+=p.arr??0;chunks+=p.chunks.length;}}
- return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,...S.stats};}
+ return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,...S.stats,popLog:S.popLog.slice(-12)};}
 
 // ---- internals ------------------------------------------------------------------------------------------------------------------
 const now=()=>{try{return performance.now();}catch{return Date.now();}};
@@ -140,15 +140,17 @@ export function planTick(){
  const t=now();
  // travel holds: commit when in or past the cap
  for(const h of [...S.holds]){for(const id of h.packs)if(S.resident.has(id))h.packs.delete(id);
-  if(!h.packs.size||t>=h.until){S.holds.splice(S.holds.indexOf(h),1);beacon(`area:travel ${h.name} ${Math.round(t-h.t0)}ms miss${h.packs.size}`);try{h.commit();}catch{/* Town's own */}}}
+  if(!h.packs.size||t>=h.until){S.holds.splice(S.holds.indexOf(h),1);S.guard={packs:new Set([...(t<S.guard.until?S.guard.packs:[]),...h.all]),until:t+ARRIVAL_GUARD_MS};beacon(`area:travel ${h.name} ${Math.round(t-h.t0)}ms miss${h.packs.size}`);try{h.commit();}catch{/* Town's own */}}}
  if(!S.holds.length)pill(false);
  if(hidden())return;
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
- const protect=new Set<string>();for(const h of S.holds)for(const id of h.packs)protect.add(id);
+ // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
+ // in: the player is still at the departure point, so the budget release would otherwise free the destination's packs first
+ const protect=new Set<string>();for(const h of S.holds)for(const id of h.all)protect.add(id);if(t<S.guard.until)for(const id of S.guard.packs)protect.add(id);
  const plan=planResidency({packs:S.packs,resident:S.resident,pending:S.pending,px,pz,vx:S.vx,vz:S.vz,lead:S.train?TRAIN_LEAD_S:WALK_LEAD_S,
   extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep,
-  ...(S.churn?{young:youngPacks(t),pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
+  young:S.churn?new Set([...youngPacks(t),...protect]):protect,...(S.churn?{pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
  // release (never what a hold waits on, never a pack being filled); churn fix: rate limited unless far over the budget
  let freedArr=0,freedN=0;const cap=!S.churn||residentArr()>1.2*NEAR_BUDGET?Infinity:t-S.lastRel<RELEASE_GAP_MS?0:RELEASE_MAX;
  for(const id of plan.release){if(freedN>=cap)break;if(protect.has(id)||S.pending.has(id))continue;const p=S.byId.get(id);if(!p)continue;
@@ -181,7 +183,7 @@ export function uploadSlice(budget:number){
  const api=S.api;if(!api)return;let used=0;const finished:(()=>void)[]=[];
  while(S.queue.length&&used<budget){const job=S.queue[0];
   while(job.k<job.chunks.length&&used<budget){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
-   if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;}}}
+   if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;S.popLog.push([c.key,job.pack,Math.round(Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]),Math.round(now())]);if(S.popLog.length>40)S.popLog.shift();}}}
   if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;if(job.done)finished.push(job.done);}}
  if(used)api.flush();
  // the pack's decode buffer goes back to the pool only after the flush (upload + free + unview: no array views it any more)
