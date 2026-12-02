@@ -6,7 +6,7 @@
  * standards); where a number depends on the league, the note says so. The answer-first leads of extra time and age groups were
  * rewritten in place (lib/site/terms.ts, lib/site/sizes.ts and their Spanish twins).
  */
-export type CloseWinCopy={title:string;intro?:string;head:readonly string[];rows:readonly (readonly string[])[];note?:string;
+export type CloseWinCopy={title:string;intro?:string;head?:readonly string[];rows?:readonly (readonly string[])[];note?:string;
  links?:readonly {path:string;name:string}[];qa:readonly {q:string;a:string}[]};
 export type CloseWin={id:string;en:CloseWinCopy;es:CloseWinCopy};
 const T='/learn/soccer-terms/',R='/learn/soccer-rules/',P='/learn/soccer-positions/',F='/learn/soccer-formations/';
@@ -115,5 +115,32 @@ export const CLOSE_WINS:Readonly<Record<string,CloseWin>>={
    links:[{path:'/es'+F+'11v11-4-3-3',name:'La formación 4-3-3'},{path:'/es'+F+'11v11-4-2-3-1',name:'La formación 4-2-3-1'}],
    qa:[{q:'¿Qué formación usa un falso 9?',a:'Casi siempre un 4-3-3 sin delantero fijo: el delantero del medio baja y los extremos atacan el espacio de atrás.'},
     {q:'¿Un falso 9 es un delantero?',a:'Empieza en el puesto del delantero, pero juega más como un mediocampista: baja a recibir en lugar de quedarse arriba.'}]}},
+ /* Dec 1 2026, analysis section 5 (gaps the searches back): two short sections on existing pages */
+ [R+'futsal-rules']:{id:'futsal-score-questions',/* the page already has the scorekeeping table (extra futsal-scorekeeping, Nov 24): this adds the timer and two questions */
+  en:{title:'Keeping score at a kids’ futsal game: quick answers',
+   links:[{path:'/tools/soccer-match-timer',name:'Soccer match timer: halves, time-outs and stoppages on one screen'}],
+   qa:[{q:'Do accumulated fouls carry over to the second half in futsal?',a:'No. They start again at zero in the second period. Fouls in the second period do carry on into extra time.'},
+    {q:'Who keeps score at a kids’ futsal game?',a:'Often a parent or a coach with a sheet and a timer: goals, each team’s foul count for the period, and the time-outs used.'}]},
+  es:{title:'Llevar el marcador en un partido de futsal infantil: respuestas rápidas',
+   links:[{path:'/es/tools/soccer-match-timer',name:'Cronómetro de partido: tiempos, tiempos muertos y paradas en una pantalla'}],
+   qa:[{q:'¿Las faltas acumuladas pasan al segundo tiempo en futsal?',a:'No. Vuelven a cero en el segundo periodo. Las faltas del segundo periodo sí siguen en el tiempo extra.'},
+    {q:'¿Quién lleva el marcador en un partido de futsal infantil?',a:'Muchas veces un padre o un entrenador con una hoja y un cronómetro: los goles, las faltas de cada equipo en el periodo y los tiempos muertos usados.'}]}},
+ [T+'possession']:{id:'teach-possession',
+  en:{title:'For coaches: teaching kids why possession matters',intro:'Kids learn to keep the ball by playing games where keeping it wins. Two to start with:',
+   head:['Game','Set-up','What it teaches'],
+   rows:[['Rondo 3v1','Three players keep the ball away from one in the middle of a small square; whoever loses it goes in the middle','Short passes, moving to a free spot, and a calm first touch'],
+    ['Five passes, one point','4v4 in a box with no goals: five passes in a row score a point, then the count starts again','That keeping the ball is how a team scores, and looking for the free teammate']],
+   note:'Keep the area small for young players and grow it as they improve. Praise the pass that kept the ball, not only the goal.',
+   links:[{path:'/learn/soccer-drills/rondo-3v1',name:'Rondo 3v1 drill'},{path:'/learn/soccer-drills/teaching-kids-possession',name:'How to teach kids possession, by age'}],
+   qa:[{q:'How do you teach kids the importance of possession?',a:'Play games where keeping the ball scores, like five passes for a point, and praise good passes as much as goals.'},
+    {q:'What age can kids start rondos?',a:'Simple rondos work from about 7 or 8 years old, with a big square and more attackers than defenders, such as 4v1.'}]},
+  es:{title:'Para entrenadores: enseñar a los niños por qué importa la posesión',intro:'Los niños aprenden a conservar el balón jugando juegos donde conservarlo hace ganar. Dos para empezar:',
+   head:['Juego','Cómo se arma','Qué enseña'],
+   rows:[['Rondo 3v1','Tres jugadores mantienen el balón lejos de uno en el centro de un cuadrado pequeño; quien lo pierde va al medio','Pases cortos, moverse a un espacio libre y un primer toque tranquilo'],
+    ['Cinco pases, un punto','4v4 en un cuadrado sin porterías: cinco pases seguidos valen un punto, y la cuenta empieza otra vez','Que conservar el balón es la forma de marcar, y buscar al compañero libre']],
+   note:'Usa un espacio pequeño con los más chicos y agrándalo cuando mejoren. Celebra el pase que conservó el balón, no solo el gol.',
+   links:[{path:'/es/learn/soccer-drills/rondo-3v1',name:'Ejercicio de rondo 3v1'},{path:'/es/learn/soccer-drills/teaching-kids-possession',name:'Cómo enseñar la posesión a los niños, por edad'}],
+   qa:[{q:'¿Cómo se enseña a los niños la importancia de la posesión?',a:'Con juegos donde conservar el balón da puntos, como cinco pases un punto, y celebrando los buenos pases tanto como los goles.'},
+    {q:'¿A qué edad pueden empezar los rondos?',a:'Los rondos sencillos funcionan desde los 7 u 8 años, con un cuadrado grande y más atacantes que defensores, como un 4v1.'}]}},
 };
 export const closeWin=(enPath:string,lang:'en'|'es'):(CloseWinCopy&{id:string})|undefined=>{const c=CLOSE_WINS[enPath];return c&&{id:c.id,...c[lang]};};
