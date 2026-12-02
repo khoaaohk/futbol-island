@@ -6,6 +6,8 @@ import {phoneRatioState,blockStepUp} from './quality';
 import {ThermalGovernor,setGovernorTier,effectiveTier,subscribeHeatTier,forceHeatTier,batterySaverOn,heatOptions,TIERS,type HeatTier,type TierSettings} from './heatTier';
 import {resumedThisSession} from '../playSession';
 import {isProductionHost} from '../dev/debugHooks';
+import {lagOn} from '../lagSwitches';
+import {beacon} from '../loadBeacon';
 /** Start-up guard (heatTier.ts beginCalibration, Nov 30 2026): the session's calibrated start tier, so a reload starts there. */
 export const CALIBRATED_TIER_KEY='fi2-heat-start-tier';
 const readCalibrated=():HeatTier|null=>{try{const v=sessionStorage.getItem(CALIBRATED_TIER_KEY);const n=v===null?NaN:Number(v);return n>=0&&n<=4&&Number.isInteger(n)?n as HeatTier:null;}catch{return null;}};
@@ -22,7 +24,8 @@ export type IslandHeatTargets={renderer:ShadowRenderer;sun:Sun;resolution:{setLi
  /** `&shadow=` (quality.ts forcedShadowSize): the owner's shadow-map size holds at every tier. */shadowFixed?:boolean};
 
 export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,shadowFixed=false}:IslandHeatTargets){
- const governor=new ThermalGovernor();const hidden=new Set<Car>();
+ const govOn=typeof lagOn==='function'&&lagOn('gov'),govDesk=govOn&&!governed;/* lag_gov (default ON since Dec 2): the sustained-slowness rule; desktop (not governed): that rule alone, on raw frame times (never the 30 fps normalisation: a 60 fps desktop judged at its own pace would step down at 50 fps), floor tier 1 (1.5) */
+ const governor=new ThermalGovernor(govDesk?{sustain:true,sustainOnly:true,govMaxTier:1}:{sustain:govOn});const hidden=new Set<Car>();
  // Start-up guard: comic-look phones on the tier ladder only (resolution.laddered: not the owner's &res=), never under Battery saver or
  // the lost-page cap (playSession.ts: that tab already holds 2.0 / 1024, the calibration's floor); both keep precedence.
  const calibrate=governed&&!!resolution.laddered&&!batterySaverOn()&&!(typeof resumedThisSession==='function'&&resumedThisSession());
@@ -101,7 +104,8 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
    // Normalise to the 30 fps budget the governor judges against: at a 24 fps slot (tier 4, spectate24) every healthy frame is 41.7 ms,
    // which would otherwise read as "slow" (stepping down) and never as "calm" (never stepping back up).
    if(governed&&held){governor.sample(now,0,0,drawCalls,view);governor.calPause();}// held: the window restarts, nothing is judged
-   else if(governed){const k=(1000/30)/Math.max(frameMsNow(),idleCap);const next=governor.sample(now,interval*k,work*k,drawCalls,view);if(next!==-1)setGovernorTier(next);
+   else if(govDesk&&!held){if(batterySaverOn())governor.sample(now,0,0,drawCalls,view);else{const next=governor.sample(now,interval,work,drawCalls,view);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(typeof beacon==='function')beacon(why);}}}
+   else if(governed){const k=(1000/30)/Math.max(frameMsNow(),idleCap);const next=governor.sample(now,interval*k,work*k,drawCalls,view);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(why.startsWith('gov:')&&typeof beacon==='function')beacon(why);}
     if(calibrate&&governor.calibrated!==null&&governor.calibrated!==calStored){calStored=governor.calibrated;writeCalibrated(calStored);if(calStored>0)blockStepUp();/* the start-up guard stepped this phone down: no step-up to the screen ratio this session */}}
    if(readout){frames++;if(now-readoutAt>=500){const g=governor.last,fps=frames*1000/Math.max(1,now-readoutAt);readout.textContent=`heat tier ${tier}${batterySaverOn()?' (saver)':''} · res ${renderer.getPixelRatio?.().toFixed(2)??'?'}\n${fps.toFixed(0)} fps · median ${g.median.toFixed(0)} ms · base ${g.baseline.toFixed(0)} · ${g.state}${calibrate?`\nstart tier ${governor.calibrated??'?'} · cal ${governor.calPhase}${governor.calMedian?` ${governor.calMedian.toFixed(0)} ms`:''} · floor ${governor.floor}`:''}\nphone ${phoneRatioState()}`;readoutAt=now;frames=0;}}},
   dispose(){readout?.remove();unsubscribe();restoreTraffic();resolution.setLimit(Infinity);npcs.setDrawDistance(null);renderer.shadowMap.autoUpdate=true;}

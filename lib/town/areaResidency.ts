@@ -47,6 +47,15 @@ const q=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {l
 /** `&pb_area_keep=1`: never release (debugging). */
 export const areaKeep=()=>q('pb_area_keep')==='1';
 export const areaChurnFix=()=>q('pb_area_churn')!=='0';
+/** lag_area (smooth-15, Dec 2 2026; lib/lagSwitches.ts, default ON; `&lag_area=0` or `&lag=0` = rc-on): area streaming stays out of the
+ *  frames the island draws in. (1) Phase-2 uploads run only in an animation frame right after Town's rendered frame (at the 30 fps cap
+ *  that is the spare 60 Hz beat), never in the beat Town is about to draw in; at most AREA_FILL_MS of fills per beat plus their flush
+ *  (the GPU upload, which fl_pace's cap does not count) and AREA_BEAT_BYTES; after MAX_SKIPS beats without a spare one a single chunk
+ *  goes anyway (fills always finish). (2) While the player flies (AIR_Y m up) or moves faster than FAST_MS m/s, nothing is released
+ *  unless resident bytes pass AIR_RELEASE_OVER x the budget (a release frees memory the next turn refills; releases are past 300 m,
+ *  beyond the haze), and an over-budget release is still rate limited to RELEASE_MAX packs a tick unless past 2 x the budget. */
+export const lagArea=()=>q('lag')!=='0'&&q('lag_area')!=='0';
+export const AREA_FILL_MS=4,AREA_BEAT_BYTES=1048576,AIR_Y=8,FAST_MS=6,AIR_RELEASE_OVER=1.5;
 /** Low-memory residency (release past RELEASE_R, NEAR budget): touch devices (every iPhone / iPad, Android phones); desktop keeps all.
  *  `&pb_area_release=1|0` forces it. */
 export function areaLowMemory():boolean{
@@ -66,7 +75,7 @@ const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlot
  queue:[] as {pack:string;chunks:PackChunk[];k:number;done?:()=>void}[],px:NaN,pz:NaN,py:0,vx:0,vz:0,lt:0,train:false,
  viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],popLog:[] as [string,string,number,number][],guard:{packs:new Set<string>(),until:0},shore:null as null|(()=>void),
  timer:null as ReturnType<typeof setInterval>|null,unsub:null as null|(()=>void),paused:false,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
- stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0}};
+ stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0},townAt:-1e9,townGap:1000/30,beats:0};
 
 /** Called by prebuiltIsland.ts once phase 1 is in (the slots of the arrival packs are filled): remembers the whole manifest, the packs
  *  already resident and the slot API; phase 2 starts with `startAreaPhase2` (after the first frame + CALM_MS). */
@@ -94,6 +103,7 @@ export function areaFrame(x:number,z:number,y=0,train=false){
  if(S.phase==='off')return;const t=now();
  if(Number.isFinite(S.px)){const dt=(t-S.lt)/1000;if(dt>0&&dt<1){const jx=(x-S.px)/dt,jz=(z-S.pz)/dt;if(Math.hypot(x-S.px,z-S.pz)>40){S.vx=0;S.vz=0;}else{S.vx+=(jx-S.vx)*.2;S.vz+=(jz-S.vz)*.2;}}}
  S.px=x;S.pz=z;S.py=y;S.lt=t;S.train=train;
+ const gap=t-S.townAt;if(gap>0&&gap<250)S.townGap+=(gap-S.townGap)*.2;S.townAt=t;
 }
 /** An extra viewer (stadium big screen, paint easel camera) while it is active: its near set stays resident. */
 export function areaViewer(id:string,at:{x:number;z:number;r?:number}|null){if(at)S.viewers.set(id,{x:at.x,z:at.z,r:at.r??KEEP_R});else S.viewers.delete(id);}
@@ -160,7 +170,7 @@ export function planTick(){
   extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep,
   young:S.churn?new Set([...youngPacks(t),...protect]):protect,...(S.churn?{pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
  // release (never what a hold waits on, never a pack being filled); churn fix: rate limited unless far over the budget
- let freedArr=0,freedN=0;const cap=!S.churn||residentArr()>1.2*NEAR_BUDGET?Infinity:t-S.lastRel<RELEASE_GAP_MS?0:RELEASE_MAX;
+ let freedArr=0,freedN=0;const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne());
  for(const id of plan.release){if(freedN>=cap)break;if(protect.has(id)||S.pending.has(id))continue;const p=S.byId.get(id);if(!p)continue;
   for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}
  if(freedN)S.lastRel=t;
@@ -171,6 +181,15 @@ export function planTick(){
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
  if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
 }
+/** Packs a plan tick may release. rc-on: no cap without the churn fix or past 1.2 x the budget, else RELEASE_MAX (RELEASE_GAP_MS apart).
+ *  lag_area: none while airborne unless past AIR_RELEASE_OVER x the budget; the over-budget burst is capped too unless past 2 x. Pure. */
+export function releaseCap(churn:boolean,arr:number,sinceRel:number,lag:boolean,air:boolean):number{
+ let cap=!churn||arr>1.2*NEAR_BUDGET?Infinity:sinceRel<RELEASE_GAP_MS?0:RELEASE_MAX;
+ if(lag){if(air&&arr<=AIR_RELEASE_OVER*NEAR_BUDGET)cap=0;else if(cap===Infinity&&churn&&arr<=2*NEAR_BUDGET)cap=RELEASE_MAX;}
+ return cap;
+}
+/** lag_area: the player is flying (AIR_Y m over the ground... y is the height Town reports) or moving faster than walking. */
+function airborne(){return S.py>AIR_Y||Math.hypot(S.vx,S.vz)>FAST_MS;}
 function youngPacks(t:number){const y=new Set<string>();for(const [id,at] of S.filledAt)if(t-at<MIN_RES_MS)y.add(id);return y;}
 function residentArr(){let n=0;for(const id of S.resident)n+=S.byId.get(id)?.arr??0;return n;}
 function startFetch(id:string){
@@ -183,8 +202,19 @@ function startFetch(id:string){
 function kick(){if(S.raf||typeof requestAnimationFrame!=='function'){if(typeof requestAnimationFrame!=='function')while(S.queue.length)uploadSlice(Infinity);return;}S.lastRaf=now();S.raf=requestAnimationFrame(frame);}
 function frame(){
  S.raf=0;if(islandPaused())return;/* rc-area: resumed by the cover listener (startAreaPhase2) */const t=now(),dt=t-S.lastRaf;S.lastRaf=t;
- if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}
+ if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b);if(plan.skip)S.skips++;else{S.skips=0;S.beats++;uploadSlice(plan.bytes,plan.ms);}}
+ else if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}
  if(S.queue.length)S.raf=requestAnimationFrame(frame);
+}
+/** lag_area: this animation frame's upload plan. `since` = ms since Town's last rendered frame, `gap` = Town's frame interval (EMA).
+ *  Town not drawing (no frame for 250 ms: a menu, a cover) = every beat is spare. A beat right after Town's frame (since < 0.6 x gap)
+ *  is spare: AREA_FILL_MS / AREA_BEAT_BYTES (or less: the pace budget). Otherwise (Town draws in this beat) or a late frame: skip, at
+ *  most MAX_SKIPS in a row, then ONE chunk (bytes 1: the first fill of a slice always runs). Pure (tests). */
+export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number}):{skip:boolean;bytes:number;ms:number}{
+ const spare=since>=250||since<Math.max(4,gap*.6),late=dt>LATE_FRAME_MS;
+ if(spare&&!late)return {skip:false,bytes:Math.min(b.bytes,AREA_BEAT_BYTES),ms:Math.min(b.ms,AREA_FILL_MS)};
+ if(skips<MAX_SKIPS)return {skip:true,bytes:0,ms:0};
+ return {skip:false,bytes:1,ms:AREA_FILL_MS};
 }
 /** rc-area: with `fl_pace=1` a phase-2 frame stays inside fl_pace's per-frame upload budget (lib/graphics/paceBudget.ts: bytes per slice
  *  and the frame's ms), never more than FRAME_UPLOAD_BYTES; without it FRAME_UPLOAD_BYTES and no time cap (as area-load-2). */

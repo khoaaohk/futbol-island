@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {warmCompileAsync} from '@/lib/graphics/warmQueue';import {lagOn} from '@/lib/lagSwitches';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,profileFor,type PlayerMotion} from '../graphics/player';
@@ -623,7 +624,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
    resize();placeCamera();applyRoomState();let warm:T.WebGLRenderTarget|null=null,pending:Promise<unknown>|null=null;
    try{if(!roomLook){warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;}
     const prev=renderer.getRenderTarget();if(warm)renderer.setRenderTarget(warm);
-    try{pending=typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}finally{renderer.setRenderTarget(prev);}}
+    try{pending=lagOn('warm')?warmCompileAsync(renderer,scene,camera,{target:warm??prev,enter:applyRoomState,exit:restoreIslandState,tag:'konbini'})/* lag_warm: one program per island frame, pinned (lib/graphics/warmQueue.ts) */:typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}finally{renderer.setRenderTarget(prev);}}
    finally{restoreIslandState();}
    if(pending)await pending.catch(()=>{});if(disposed){warm?.dispose();return;}
    applyRoomState();try{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev);}}}finally{restoreIslandState();warm?.dispose();}},

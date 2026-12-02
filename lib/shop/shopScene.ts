@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {warmCompileAsync} from '@/lib/graphics/warmQueue';import {lagOn} from '@/lib/lagSwitches';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,profileFor,type PlayerMotion,type PlayerRig} from '../graphics/player';
@@ -574,8 +575,9 @@ function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,op
    resize();placeCamera();const warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});warm.texture.internalFormat='RGBA8';(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;
    let pending:Promise<unknown>|null=null;const shell=new T.Scene();
    shell.onBeforeRender=()=>{try{pending=typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}catch{pending=null;}};
-   applyRoomState();const prev=renderer.getRenderTarget();
-   try{renderer.setRenderTarget(warm);renderer.render(shell,camera);}finally{renderer.setRenderTarget(prev);restoreIslandState();}
+   if(lagOn('warm'))pending=warmCompileAsync(renderer,scene,camera,{target:warm,enter:applyRoomState,exit:restoreIslandState,tag:'shop'});/* lag_warm: one program per island frame, pinned (lib/graphics/warmQueue.ts); compile() carries the look's chunks like render() */
+   else{applyRoomState();const prev=renderer.getRenderTarget();
+   try{renderer.setRenderTarget(warm);renderer.render(shell,camera);}finally{renderer.setRenderTarget(prev);restoreIslandState();}}
    if(pending)await (pending as Promise<unknown>).catch(()=>{});if(disposed){warm.dispose();return;}
    applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev2);restoreIslandState();warm.dispose();}},
   /** The shop becomes the page's view: its render state, listeners, party seam and loop; a fresh arrival at the door. */
