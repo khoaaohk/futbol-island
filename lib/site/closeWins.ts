@@ -144,3 +144,5 @@ export const CLOSE_WINS:Readonly<Record<string,CloseWin>>={
     {q:'¿A qué edad pueden empezar los rondos?',a:'Los rondos sencillos funcionan desde los 7 u 8 años, con un cuadrado grande y más atacantes que defensores, como un 4v1.'}]}},
 };
 export const closeWin=(enPath:string,lang:'en'|'es'):(CloseWinCopy&{id:string})|undefined=>{const c=CLOSE_WINS[enPath];return c&&{id:c.id,...c[lang]};};
+/** The same entries as a list with their path (scripts/gen-lastmod.cjs fingerprints a page by the records whose path is the page's). */
+export const CLOSE_WIN_LIST=Object.entries(CLOSE_WINS).map(([path,c])=>({path,...c}));
