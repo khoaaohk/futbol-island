@@ -47,6 +47,9 @@ function packGroup(items){
   if(!pl.length)throw new Error('picture too big for '+MAXS+': '+rest[0].id);
   const r8=v=>Math.ceil(v/8)*8;bins.push({W:r8(Math.max(...pl.map(p=>p.x+p.it.pw))),H:r8(Math.max(...pl.map(p=>p.y+p.it.ph))),pl});rest=left;}
  return bins;}
+// tex-more: a packed atlas is ONE GPU texture only if every picture in it samples it the same way (three keeps one WebGL texture per
+// sampler setting of a shared source, and the CPU copy is released after the first upload): set-2 packs are split by sampler flags.
+const sampSig=t=>{const f=t.flags;return 'a'+f.anisotropy+(f.wrapS!==1001||f.wrapT!==1001?'w'+f.wrapS+'-'+f.wrapT:'')+(f.minFilter!==1008?'m'+f.minFilter:'')+(f.magFilter!==1006?'g'+f.magFilter:'')+(f.colorSpace!=='srgb'?'-lin':'');};
 const packable=t=>t.codec!=='raw'&&(t.family==='sign'||t.pack||(!t.standalone&&t.w<=256&&t.h<=256));
 function compose(bin){const {W,H}=bin,buf=Buffer.alloc(W*H*4);
  for(const {it,x,y} of bin.pl){const ox=x+PAD,oy=y+PAD,src=it.rgba,w=it.w,h=it.h;
@@ -72,7 +75,7 @@ const MODES=(process.env.TEX_MODES||'uastc,etc1s').split(',');
  // identical pictures (same size + bytes: e.g. the three "HALF-TIME CAFÉ" plates) share ONE rect: the later ones are aliases (sameAs)
  {const first=new Map();for(const t of baked){const k=t.w+'x'+t.h+':'+sha(t.rgba);if(first.has(k))t.sameAs=first.get(k);else first.set(k,t);}}
  // groups: one per area; RepeatWrapping pictures (standalone) get a file of their own
- const groups=new Map(),rawItems=[];for(const t of baked){if(t.sameAs)continue;const g=packable(t)?t.area:t.area+'-'+t.family+(t.id.split(':')[2]==='atlas'?'':'-'+t.id.split(':')[2]);if(t.codec==='raw'){rawItems.push(t);continue;}if(!groups.has(g))groups.set(g,[]);groups.get(g).push(t);}
+ const groups=new Map(),rawItems=[];for(const t of baked){if(t.sameAs)continue;const g=packable(t)?t.area+(t.pack?'-'+sampSig(t):''):t.area+'-'+t.family+(t.id.split(':')[2]==='atlas'?'':'-'+t.id.split(':')[2]);if(t.codec==='raw'){rawItems.push(t);continue;}if(!groups.has(g))groups.set(g,[]);groups.get(g).push(t);}
  // tex-more: raw pictures (codec 'raw'): one file each, gzip of the exact RGBA bytes three uploads (rows flipped when the game's texture
  // has flipY, so the device's DataTexture uploads them with flipY false). Deterministic: zlib level 9, no header time.
  const atlases=[];const hasBasis=!has('--no-ktx2')&&basisu();

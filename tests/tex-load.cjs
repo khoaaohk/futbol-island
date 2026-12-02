@@ -28,6 +28,9 @@ const MAN=JSON.parse(fs.readFileSync(path.join(PD,mfFile),'utf8'));
   assert.equal(b.slice(0,12).toString('latin1'),'«KTX 20»\r\n\u001a\n','KTX2 magic '+a.file);}
  const fams=Object.keys(MAN.families).sort();assert.equal(fams.length,17+NEW_FAMS.length,'17 family keys of the build (the handoff counts 18 baked families count parking floor + signs twice; + the split café) + tex-more\'s: '+fams);assert.equal(MAN.pictures,99+15);
  for(const f of NEW_FAMS){assert.ok(MAN.families[f],'tex-more family '+f);for(const id of MAN.families[f])assert.equal(MAN.atlases[MAN.map[id].a].set,2,'set 2: '+id);}
+ // one GPU texture per atlas: every picture of a tex-more atlas samples it the same way (three keeps one WebGL texture per sampler setting
+ // of a shared source; the CPU levels are released after the FIRST upload, so a second setting would upload empty levels)
+ for(const [i,a] of MAN.atlases.entries()){if(a.set!==2)continue;const sig=new Set(Object.values(MAN.map).filter(p=>p.a===i).map(p=>['wrapS','wrapT','magFilter','minFilter','colorSpace','anisotropy','flipY','premultiplyAlpha'].map(k=>p.flags[k]).join('|')));assert.equal(sig.size,1,'one sampler setting per atlas: '+a.name+' '+[...sig]);}
  assert.equal(MAN.atlases.filter(a=>a.set!==2).length,19,'the 19 atlases of the build unchanged in number');assert.ok(MAN.map['tex:vending:atlas'].liveRect,'vending liveRect');
  assert.ok(!fams.includes('departure-boards'),'the live boards have no entry');assert.ok(MAN.map['tex:cafe:signs'].liveRect,'café liveRect');
  for(const f of ['public/basis/r169/basis_transcoder.js','public/basis/r169/basis_transcoder.wasm']){const a=fs.readFileSync(path.join(base,f)),b=fs.readFileSync(path.join(base,'node_modules/three/examples/jsm/libs/basis',path.basename(f)));assert.ok(a.equals(b),f+' = three r169');}
