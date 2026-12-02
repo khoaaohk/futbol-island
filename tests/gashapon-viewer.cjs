@@ -173,7 +173,7 @@ await ok('Toy Shelf: N / 84 and n / 6 per machine; only found toys open the view
 });
 
 await ok('wiring: island + arcade mount the layer, the arcade covers its scene, the island sleeps, backpack + panel open the shelf',()=>{
- assert(/<GashaponToyLayer\/>/.test(read('components/GashaponHud.tsx'))&&/<GashaponToyLayer\/>/.test(read('components/ArcadeRoom.tsx')));
+ assert(/<GashaponToyLayer\/>/.test(read('components/GashaponHud.tsx'))&&/<GashaponToyLayer( room=\{!!hosted\})?\/>/.test(read('components/ArcadeRoom.tsx'))/* rooms R5: the in-page room claims shelf + viewer */);
  assert(/setCovered\(list\|\|hall\|\|(?:today\|\|)?toyCovering\)/.test(read('components/ArcadeRoom.tsx')));
  const viewer=read('components/GashaponToyViewer.tsx');assert(/holdIslandCover\(\)/.test(viewer)&&/typeof navigator\.vibrate==='function'/.test(viewer)&&/prefers-reduced-motion/.test(viewer));
  const P=load('lib/videoPlayback.ts');const seen=[];const un=P.subscribeVideoPlayback(x=>seen.push(x));const r=P.holdIslandCover();assert(P.isVideoPlaying()&&!P.isFilmPlaying(),'a cover sleeps the island but is not a film');r();assert(!P.isVideoPlaying());un();assert.deepEqual(seen,[false,true,false]);
