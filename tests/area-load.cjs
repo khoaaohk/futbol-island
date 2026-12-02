@@ -26,7 +26,8 @@ const setSearch=s=>{globalThis.location={search:s};};
  setSearch('?pb_area=1');m=await L.loadManifest(BASE,{fetchImpl});assert.equal(m.full,undefined,'on, but the view maker is not loaded: whole');
  console.log('1 switch off (and on without areaResidency): whole manifest, %d packs %d B: ok',m.packs.length,m.bytes);
  // 2 on (areaResidency registers the view)
- const R=loadTs('lib/town/areaResidency.ts',{'./islandPacks':L,'./areaPacks':A,'../loadBeacon':beaconStub});
+ const TB=loadTs('lib/town/townBake.ts',{'../loadBeacon':beaconStub});
+ const R=loadTs('lib/town/areaResidency.ts',{'./islandPacks':L,'./areaPacks':A,'../loadBeacon':beaconStub,'./townBake':TB});
  m=await L.loadManifest(BASE,{fetchImpl});
  const glob=raw.packs.filter(p=>p.area==='global').map(p=>p.id),spawnSet=new Set([...raw.arrival.spawn.packs,...glob]);
  assert.ok(m.full&&m.full.packs.length===raw.packs.length);assert.equal(m.areaPoint,'spawn');
@@ -76,6 +77,26 @@ const setSearch=s=>{globalThis.location={search:s};};
  assert.deepEqual(A.planResidency({...one,resident:new Set([p1.id]),...at(270),extraR:30}).release,[],'flying: radius grows');
  assert.deepEqual(A.planResidency({...one,resident:new Set(),...at(400),points:[{x:bx+100,z:at(0).pz,r:150}]}).fetch,[p1.id],'a viewer keeps its set');
  console.log('5 hysteresis: fetch at 200, nothing at 240 (kept if in), release at 270, +extraR flying, viewer points: ok');
+ // 5b churn fix (Dec 1 night): minimum residency (young packs never released), lazy distance release under PRESSURE x budget
+ {const big={...one,budget:p1.arr?p1.arr*10:1e9};
+  assert.deepEqual(A.planResidency({...one,resident:new Set([p1.id]),...at(270),young:new Set([p1.id])}).release,[],'young: kept');
+  assert.deepEqual(A.planResidency({...big,resident:new Set([p1.id]),...at(270),pressure:.75}).release,[],'under pressure line: kept');
+  assert.deepEqual(A.planResidency({...one,budget:1,resident:new Set([p1.id]),...at(270),pressure:.75}).release,[p1.id],'over pressure line: released');
+  // the spawn walk-out: a full resident set + player 480 m away, everything young -> nothing released
+  const allR=new Set(packs.filter(p=>p.tile).map(p=>p.id));const q=A.planResidency({packs,resident:allR,pending:new Set(),px:583,pz:-20,release:true,young:allR,pressure:.75});
+  assert.equal(q.release.length,0,'young set: no release');
+  // pool decode: a longer pooled buffer + len decodes exactly like the exact-size buffer
+  const pk=raw.packs.find(p=>p.raw>1e6)||raw.packs[0];const f=pk.file.startsWith('/')?pk.file:BASE+pk.file;const gz=new Uint8Array(fs.readFileSync(path.join(pub,f)));
+  const ex=await L.gunzipExact(gz,pk.raw,pk.id),pb=new ArrayBuffer(pk.raw+600000);new Uint8Array(pb).fill(7);await L.gunzipExact(gz,pk.raw,pk.id,pb);
+  const da=await L.decodePackSliced(ex,pk.id),db=await L.decodePackSliced(pb,pk.id,6,pk.raw);assert.equal(da.length,db.length);
+  const bytes=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength);
+  for(let i=0;i<da.length;i++){assert.equal(da[i].key,db[i].key);for(const k in da[i].attributes)assert.ok(bytes(da[i].attributes[k].array).equals(bytes(db[i].attributes[k].array)),'attr '+k);
+   if(da[i].index)assert.ok(bytes(da[i].index.array).equals(bytes(db[i].index.array)),'index');}
+  // T1 chooser (behind pb_area only): the arrival bytes are priced, no downlink-only device pick
+  {const arr=5.42*1048576,c=dl=>({total:arr,cached:0,conn:{effectiveType:'4g',downlink:dl}});
+   assert.equal(L.choosePackPath({...c(3.6),area:true}).packs,true,'area fast 4G: packs');assert.equal(L.choosePackPath(c(3.6)).packs,false,'off: unchanged (downlink rule)');
+   assert.equal(L.choosePackPath({...c(1.4),area:true}).packs,false,'area slow line: device');}
+  console.log('5b churn: young kept, lazy release under %d%% of the budget, pool decode of %s (%d chunks) identical: ok',75,pk.id,da.length);}
  // 6 clean-up keeps non-arrival packs
  const store=new Map();const cache={match:async u=>store.get(u),put:async(u,r)=>{store.set(u,r);},delete:async u=>store.delete(typeof u==='string'?u:new URL(u.url,'http://x').pathname),keys:async()=>[...store.keys()].map(u=>({url:u}))};
  const cs={open:async()=>cache,keys:async()=>['fi-island-p','fi-island-old'],delete:async()=>true};

@@ -41,7 +41,7 @@ export type PackChunk={key:string;packId:string;count:number;attributes:Record<s
  drawRange:{start:number;count:number}|null;groups:{start:number;count:number;materialIndex?:number}[]|null;
  /** [cx,cy,cz,r] and [minX,minY,minZ,maxX,maxY,maxZ] from the bake: no bounds compute on the device. */ sphere:[number,number,number,number];box:[number,number,number,number,number,number];
  /** bake metadata passed through (today {i: merge index, tag, mat, cast}). */ meta:Record<string,unknown>|null};
-export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[]};
+export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[];/** area-load pool: call once nothing views the decode buffer any more */done?:()=>void};
 export type FetchLike=(url:string,init?:RequestInit)=>Promise<Response>;
 type CacheLike={match(url:string):Promise<Response|undefined>;put(url:string,r:Response):Promise<void>;delete(url:string|Request):Promise<boolean>;keys?():Promise<readonly (Request|{url:string})[]>};
 export type CachesLike={open(name:string):Promise<CacheLike>;keys():Promise<string[]>;delete(name:string):Promise<boolean>};
@@ -131,20 +131,21 @@ export function yieldTask():Promise<void>{
  return new Promise<void>(r=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{ch.port1.close();r();};ch.port2.postMessage(0);});
 }
 let MC_ON:boolean|null=null;
-export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6):Promise<PackChunk[]>{
+export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6,len=buffer.byteLength):Promise<PackChunk[]>{
  const out:PackChunk[]=[],now=()=>(typeof performance!=='undefined'?performance.now():Date.now());let t=now();
- for(const step of decodePackSteps(buffer,id)){out.push(step);if(now()-t>budgetMs){await yieldTask();t=now();}}
+ for(const step of decodePackSteps(buffer,id,len)){out.push(step);if(now()-t>budgetMs){await yieldTask();t=now();}}
  return out;
 }
-function* decodePackSteps(buffer:ArrayBuffer,id:string):Generator<PackChunk>{
- if(buffer.byteLength<8)throw new PrebuiltUnavailable('integrity',id+' short');
+/** `len`: the pack's bytes at the start of `buffer` (area-load pool: a pooled buffer may be longer). */
+function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLength):Generator<PackChunk>{
+ if(len<8)throw new PrebuiltUnavailable('integrity',id+' short');
  const dv=new DataView(buffer);if(dv.getUint32(0,true)!==MAGIC)throw new PrebuiltUnavailable('integrity',id+' magic');
- const hl=dv.getUint32(4,true),start=8+hl;if(start>buffer.byteLength||start%4)throw new PrebuiltUnavailable('integrity',id+' header');
+ const hl=dv.getUint32(4,true),start=8+hl;if(start>len||start%4)throw new PrebuiltUnavailable('integrity',id+' header');
  let head:{v:number;chunks:HeadChunk[]};
  try{head=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,hl)));}catch{throw new PrebuiltUnavailable('integrity',id+' header json');}
  if(!PACK_VERSIONS.includes(head.v))throw new PrebuiltUnavailable('version-mismatch',id+' v'+head.v);
- const u8=new Uint8Array(buffer);
- const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>buffer.byteLength)throw new PrebuiltUnavailable('integrity',id+' section');};
+ const u8=new Uint8Array(buffer,0,len);
+ const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>len)throw new PrebuiltUnavailable('integrity',id+' section');};
  for(const c of head.chunks){const attributes:Record<string,ChunkAttribute>={};
   if((c.r||Object.values(c.a).some(a=>a.q))&&head.v<2)throw new PrebuiltUnavailable('integrity',id+' q1 in v'+head.v);
   const map=c.r?readRemap(u8,start,c.r,c.count,id):null;
@@ -164,11 +165,13 @@ const aborted=(s?:AbortSignal)=>{if(s?.aborted)throw new PrebuiltUnavailable('ab
 export const joinUrl=(base:string,file:string)=>file.startsWith('/')?file:base.endsWith('/')?base+file:base+'/'+file;
 
 /** gunzips `gz` into a buffer of exactly `raw` bytes (no growth copies). */
-export async function gunzipExact(gz:Uint8Array,raw:number,id='?'):Promise<ArrayBuffer>{
+export async function gunzipExact(gz:Uint8Array,raw:number,id='?',into?:ArrayBuffer):Promise<ArrayBuffer>{
  if(typeof DecompressionStream!=='function')throw new PrebuiltUnavailable('decode-unsupported');
- const out=new Uint8Array(raw);let n=0;
+ const out=into?new Uint8Array(into,0,raw):new Uint8Array(raw);let n=0;
  try{
-  const reader=new Blob([gz as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  // area-load pool (`into`): the source is a plain ReadableStream, not a Blob (WebKit registers every Blob with its blob registry)
+  const src=into?new ReadableStream<Uint8Array>({start(c){c.enqueue(gz);c.close();}}):new Blob([gz as BlobPart]).stream();
+  const reader=src.pipeThrough(new DecompressionStream('gzip')).getReader();
   for(;;){const r=await reader.read();if(r.done)break;const v=r.value as Uint8Array;if(n+v.length>raw)throw new PrebuiltUnavailable('integrity',id+' too long');out.set(v,n);n+=v.length;}
  }catch(e){if(e instanceof PrebuiltUnavailable)throw e;throw new PrebuiltUnavailable('integrity',id+' gunzip');}
  if(n!==raw)throw new PrebuiltUnavailable('integrity',id+' length '+n);
@@ -287,8 +290,20 @@ export async function fetchAreaPack(m:IslandManifest,id:string,o:LoadOptions&{ca
  const w=wholeManifest(m),p=w.packs.find(q=>q.id===id);if(!p)throw new PrebuiltUnavailable('integrity','no pack '+id);
  const cache=await openCache(cacheKey(w),o.caches);
  const gz=await packBytes(w,p,cache,{retries:1,timeoutMs:60000,stallMs:15000,backoffMs:500,...o},{priority:'low'} as RequestInit);
- const buf=await gunzipExact(gz,p.raw,p.id);return {id:p.id,bytes:p.bytes,raw:p.raw,chunks:await decodePackSliced(buf,p.id)};
+ if(!areaPoolOn()){const buf=await gunzipExact(gz,p.raw,p.id);return {id:p.id,bytes:p.bytes,raw:p.raw,chunks:await decodePackSliced(buf,p.id)};}
+ // churn fix (Dec 1 night): the decode buffer comes from a small pool and goes back when the caller is done (Pack.done)
+ const into=poolTake(p.raw);let ok=false;
+ try{const buf=await gunzipExact(gz,p.raw,p.id,into);const chunks=await decodePackSliced(buf,p.id,6,p.raw);ok=true;
+  let back=false;return {id:p.id,bytes:p.bytes,raw:p.raw,chunks,done:()=>{if(!back){back=true;poolGive(into);}}};}
+ finally{if(!ok)poolGive(into);}
 }
+/** area-load decode buffer pool: at most POOL_MAX buffers (2 requests + 2 queued), sized up to a 512 KiB step; `&pb_area_pool=0` = off. */
+const POOL_MAX=4,POOL_STEP=512*1024,pool:ArrayBuffer[]=[];
+export const areaPoolOn=()=>areaQ('pb_area_pool')!=='0';
+export const areaPoolStats={taken:0,made:0,given:0};
+function poolTake(raw:number):ArrayBuffer{areaPoolStats.taken++;let best=-1;for(let i=0;i<pool.length;i++)if(pool[i].byteLength>=raw&&(best<0||pool[i].byteLength<pool[best].byteLength))best=i;
+ if(best>=0)return pool.splice(best,1)[0];areaPoolStats.made++;return new ArrayBuffer(Math.ceil(raw/POOL_STEP)*POOL_STEP);}
+function poolGive(b:ArrayBuffer){areaPoolStats.given++;pool.push(b);if(pool.length>POOL_MAX){pool.sort((x,y)=>x.byteLength-y.byteLength);pool.shift();}}
 
 /** prebuilt-4 (Dec 1 2026): the FNV hash of every compressed pack (~21 MB, ~0.4 s throttled) is skipped by default: the file names are
  *  content-hashed inside a bakeId folder, the length is still checked and gunzip's CRC-32 catches a corrupt body (-> 'integrity', the
@@ -528,8 +543,12 @@ export const PB_MIN_SAMPLE_BYTES=256*1024;
 export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean};
 /** release-2: a memory-constrained device (prebuiltSignals.ts memoryWhy) takes the packs unless the download would take longer than this. */
 export const PB_MEMORY_MAX_MS=45000;
-export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null}):{packs:boolean;reason:string;sure:boolean}{
- const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??PB_AFFORD_MS,c=i.conn??null;
+/** area-load (`&pb_area=1`, `area: true` = the bytes are the ARRIVAL set): the device build is not picked for a slow downlink alone; the
+ *  packs win while the arrival bytes download within this long (Dec 1, Chrome Pixel 4x CPU: Fast 4G arrival 5.4 MiB ~12.6 s of download
+ *  -> control 41.9 s vs device 45.7 s; Slow 4G ~32 s -> 75.0 vs 44.1 s: break-even ~16 s of download, 15 s taken). */
+export const PB_AREA_AFFORD_MS=15000;
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean}):{packs:boolean;reason:string;sure:boolean}{
+ const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
  if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
  if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
  const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
@@ -544,7 +563,7 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
   return {packs:true,reason:why,sure:true};}
  if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
  const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
- if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
+ if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS&&!i.area)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
  const mt=i.meter;
  if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);const r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;return {packs:e<=afford,reason:r,sure:false};}
  return {packs:true,reason:'nodata',sure:false};

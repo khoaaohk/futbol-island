@@ -165,7 +165,9 @@ export type ResidencyInput={packs:readonly (AreaPack&{arr?:number})[];resident:R
  /** extra radius (flying: 0.5 x height) added to the fill / release radii */extraR?:number;
  /** other places that must be resident: extra viewers (big screen, easel), a travel hold; r = their own radius */points?:readonly {x:number;z:number;r:number}[];
  /** packs the view needs now (missing chunks in the frustum) */urgent?:ReadonlySet<string>;
- /** false = fill only (desktop: everything ends resident, nothing released) */release:boolean;fillR?:number;releaseR?:number;keepR?:number;budget?:number};
+ /** false = fill only (desktop: everything ends resident, nothing released) */release:boolean;fillR?:number;releaseR?:number;keepR?:number;budget?:number;
+ /** churn fix (Dec 1 night): packs filled too recently to release (minimum residency) */young?:ReadonlySet<string>;
+ /** churn fix: distance release only while the resident decoded bytes pass this fraction of the budget (undefined = always) */pressure?:number};
 /**
  * One residency step: which packs to request (in order) and which to release. Fill: every pack within fillR (+extraR) of the player,
  * of the player `lead` s ahead, or within r of a point; with release off every pack is wanted (nearest first). Release (low-memory
@@ -182,8 +184,10 @@ export function planResidency(i:ResidencyInput):{fetch:string[];release:string[]
  if(!i.release)fetch=order;
  else{
   // 1 distance release (hysteresis: fill at fillR, release past relR); never a pack the view needs now
-  const res=i.packs.filter(p=>p.tile&&i.resident.has(p.id)).map(p=>({p,d:dist(p)}));
-  for(const r of res)if(r.d>relR&&!urg(r.p.id))release.push(r.p.id);
+  const yng=(id:string)=>!!i.young?.has(id),all=i.packs.reduce((s,p)=>s+(i.resident.has(p.id)?(p.arr??0):0),0);
+  const lazy=i.pressure!==undefined&&all<=budget*i.pressure;// churn fix: nothing is released by distance while memory is not tight
+  const res=i.packs.filter(p=>p.tile&&i.resident.has(p.id)&&!yng(p.id)).map(p=>({p,d:dist(p)}));
+  if(!lazy)for(const r of res)if(r.d>relR&&!urg(r.p.id))release.push(r.p.id);
   let used=i.packs.reduce((s,p)=>s+(i.resident.has(p.id)&&!release.includes(p.id)?(p.arr??0):0),0);
   // 2 over the budget (urgent fills pushed it): the furthest resident packs beyond keepR that the view does not need
   if(used>budget)for(const r of res.filter(r=>!release.includes(r.p.id)&&r.d>keepR&&!urg(r.p.id)).sort((a,b)=>b.d-a.d)){if(used<=budget)break;release.push(r.p.id);used-=r.p.arr??0;}

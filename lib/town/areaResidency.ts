@@ -12,8 +12,9 @@
  * Three.js-free: the slot work (geometry in / out, upload, free) is prebuiltIsland.ts's, handed in as `AreaSlotApi`.
  */
 import {fetchAreaPack,wholeManifest,setAreaView,type IslandManifest,type PackChunk,type Pack} from './islandPacks';
-import {pickArrival,arrivalView,areaPack,planResidency,frustumPlanes,followPose,sphereInFrustum,travelArrivalPoint,KEEP_R,FILL_R,type AreaPack} from './areaPacks';
+import {pickArrival,arrivalView,areaPack,planResidency,frustumPlanes,followPose,sphereInFrustum,travelArrivalPoint,packsByRule,KEEP_R,FILL_R,NEAR_BUDGET,type AreaPack} from './areaPacks';
 import {beacon} from '../loadBeacon';
+import {townShoreReady} from './townBake';
 
 export type AreaSlotApi={
  /** put one chunk into its slot (geometry, meta hooks, layer mask back); returns the decoded bytes moved, or -1 (no slot / already in) */
@@ -34,10 +35,15 @@ export const FRAME_UPLOAD_BYTES=2*1048576,LATE_FRAME_MS=40,MAX_SKIPS=8;
 export const AREA_REQUESTS=2,PLAN_MS=400,TRAVEL_HOLD_MS=6000,RETRY_MIN_MS=1000,RETRY_MAX_MS=30000;
 /** Train: the known route is ahead along the track; its velocity predicts it TRAIN_LEAD_S seconds ahead. Walking / riding LEAD 4 s. */
 export const TRAIN_LEAD_S=8,WALK_LEAD_S=4;
+/** Churn fix (Dec 1 night, AREA-LOAD-HANDOFF "Churn"): a pack stays at least MIN_RES_MS after its fill; distance release only while the
+ *  resident bytes pass PRESSURE x the budget, past CHURN_RELEASE_R (+ height); at most RELEASE_MAX packs per RELEASE_GAP_MS (an over-budget
+ *  overflow past 1.2 x is not rate limited). `&pb_area_churn=0` = the first build's rules (fill 220 / release 260 at once, no floor). */
+export const MIN_RES_MS=20000,PRESSURE=.75,CHURN_RELEASE_R=300,RELEASE_MAX=2,RELEASE_GAP_MS=1500;
 
 const q=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
 /** `&pb_area_keep=1`: never release (debugging). */
 export const areaKeep=()=>q('pb_area_keep')==='1';
+export const areaChurnFix=()=>q('pb_area_churn')!=='0';
 /** Low-memory residency (release past RELEASE_R, NEAR budget): touch devices (every iPhone / iPad, Android phones); desktop keeps all.
  *  `&pb_area_release=1|0` forces it. */
 export function areaLowMemory():boolean{
@@ -54,9 +60,9 @@ try{(globalThis as unknown as {__fiArea?:unknown}).__fiArea=()=>areaStats();}cat
 type Hold={packs:Set<string>;until:number;commit:()=>void;name:string;t0:number};
 const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlotApi|null,packs:[] as (AreaPack&{arr?:number})[],byId:new Map<string,{id:string;chunks:string[];arr?:number;bytes:number}>(),
  resident:new Set<string>(),pending:new Set<string>(),fails:new Map<string,{n:number;at:number}>(),
- queue:[] as {pack:string;chunks:PackChunk[];k:number}[],px:NaN,pz:NaN,py:0,vx:0,vz:0,lt:0,train:false,
+ queue:[] as {pack:string;chunks:PackChunk[];k:number;done?:()=>void}[],px:NaN,pz:NaN,py:0,vx:0,vz:0,lt:0,train:false,
  viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],shore:null as null|(()=>void),
- timer:null as ReturnType<typeof setInterval>|null,raf:0,lastRaf:0,skips:0,low:false,keep:false,
+ timer:null as ReturnType<typeof setInterval>|null,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
  stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0}};
 
 /** Called by prebuiltIsland.ts once phase 1 is in (the slots of the arrival packs are filled): remembers the whole manifest, the packs
@@ -64,7 +70,7 @@ const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlot
 export function beginAreaResidency(m:IslandManifest,have:Iterable<string>,api:AreaSlotApi){
  stopAreaResidency();const w=wholeManifest(m);
  S.m=w;S.api=api;S.packs=w.packs.map(p=>({...areaPack(p),arr:p.arr}));S.byId=new Map(w.packs.map(p=>[p.id,p]));
- S.resident=new Set(have);S.pending.clear();S.fails.clear();S.queue=[];S.low=areaLowMemory()&&!areaKeep();S.keep=areaKeep();S.phase='phase1';
+ S.resident=new Set(have);S.churn=areaChurnFix();S.filledAt=new Map([...S.resident].map(id=>[id,now()]));S.lastRel=-1e9;S.pending.clear();S.fails.clear();S.queue=[];S.low=areaLowMemory()&&!areaKeep();S.keep=areaKeep();S.phase='phase1';
  S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0};
  beacon(`area:phase1 ${S.resident.size}/${w.packs.length} ${m.areaPoint??'rule'}${S.low?' low':''}`);
 }
@@ -96,11 +102,20 @@ export function areaHoldTravel(to:string,commit:()=>void):boolean{
  const t0=now();S.holds.push({packs:need,until:t0+TRAVEL_HOLD_MS,commit,name:name!,t0});pill(true);beacon(`area:hold ${name} ${need.size}`);planTick();return true;
 }
 
+/** Travel to a point with no baked arrival set (field travel `goField`, any caller that knows the destination): the same hold, with the
+ *  rule set of that point (packsByRule: tile + chunk box union, near ring + walk frustum). Returns false when nothing needs holding. */
+export function areaHoldPoint(x:number,z:number,name:string,commit:()=>void):boolean{
+ if(S.phase!=='phase2'&&S.phase!=='resident'||!S.m||!Number.isFinite(x)||!Number.isFinite(z))return false;
+ let ids:string[];try{ids=packsByRule(S.m as Parameters<typeof packsByRule>[0],x,z);}catch{return false;}
+ const need=new Set(ids.filter(id=>!S.resident.has(id)));if(!need.size)return false;
+ const t0=now();S.holds.push({packs:need,until:t0+TRAVEL_HOLD_MS,commit,name,t0});pill(true);beacon(`area:hold ${name} ${need.size}`.slice(0,72));planTick();return true;
+}
+
 /** The shore bake (Town.tsx bakeShore) samples every ground chunk on the GPU: with pb_area it waits until all slots are filled (desktop:
  *  after phase 2); on low-memory devices that never happens and the water keeps its neutral (no shore field) look. The town-bake shore
- *  file (pb_town) removes the need: after that merge, return false when it is present. */
+ *  file (pb_town) removes the need: when its planes are in (townShoreReady) the bake reads them and never touches the chunks. */
 export function areaShoreHold(bake:()=>void):boolean{
- if(S.phase==='off'||!S.m)return false;if(allResident())return false;S.shore=bake;beacon('area:shore-held');return true;
+ if(S.phase==='off'||!S.m)return false;if(townShoreReady()){beacon('area:shore-baked-file');return false;}if(allResident())return false;S.shore=bake;beacon('area:shore-held');return true;
 }
 const allResident=()=>S.resident.size>=S.packs.length;
 
@@ -132,10 +147,13 @@ export function planTick(){
  const urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
  const protect=new Set<string>();for(const h of S.holds)for(const id of h.packs)protect.add(id);
  const plan=planResidency({packs:S.packs,resident:S.resident,pending:S.pending,px,pz,vx:S.vx,vz:S.vz,lead:S.train?TRAIN_LEAD_S:WALK_LEAD_S,
-  extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep});
- // release (never what a hold waits on, never a pack being filled)
- let freedArr=0,freedN=0;for(const id of plan.release){if(protect.has(id)||S.pending.has(id))continue;const p=S.byId.get(id);if(!p)continue;
-  for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);freedN++;}
+  extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep,
+  ...(S.churn?{young:youngPacks(t),pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
+ // release (never what a hold waits on, never a pack being filled); churn fix: rate limited unless far over the budget
+ let freedArr=0,freedN=0;const cap=!S.churn||residentArr()>1.2*NEAR_BUDGET?Infinity:t-S.lastRel<RELEASE_GAP_MS?0:RELEASE_MAX;
+ for(const id of plan.release){if(freedN>=cap)break;if(protect.has(id)||S.pending.has(id))continue;const p=S.byId.get(id);if(!p)continue;
+  for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}
+ if(freedN)S.lastRel=t;
  if(freedN){S.stats.releases+=freedN;beacon(`area:release ${freedN} ${(freedArr/1048576).toFixed(1)}MB`);}
  // fetch (offline: wait; failed packs wait for their backoff)
  if(!offline())for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;const f=S.fails.get(id);if(f&&t<f.at)continue;startFetch(id);}
@@ -143,10 +161,12 @@ export function planTick(){
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
  if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
 }
+function youngPacks(t:number){const y=new Set<string>();for(const [id,at] of S.filledAt)if(t-at<MIN_RES_MS)y.add(id);return y;}
+function residentArr(){let n=0;for(const id of S.resident)n+=S.byId.get(id)?.arr??0;return n;}
 function startFetch(id:string){
  const m=S.m;if(!m)return;S.pending.add(id);const t0=now();
  fetchAreaPack(m,id).then((pack:Pack)=>{if(!S.m||S.m!==m){return;}S.stats.bytesIn+=pack.bytes;S.fails.delete(id);
-  S.queue.push({pack:id,chunks:pack.chunks,k:0});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);kick();},
+  S.queue.push({pack:id,chunks:pack.chunks,k:0,done:pack.done});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);kick();},
  (e:unknown)=>{if(S.m!==m)return;S.pending.delete(id);S.stats.fails++;const f=S.fails.get(id)??{n:0,at:0};f.n++;f.at=now()+Math.min(RETRY_MAX_MS,RETRY_MIN_MS*2**(f.n-1));S.fails.set(id,f);
   beacon(('area:retry '+id+' '+f.n+' '+String((e as Error)?.message??e)).slice(0,72));});
 }
@@ -158,12 +178,14 @@ function frame(){
 }
 /** Fill chunks from the queue until `budget` decoded bytes moved, upload them, mark finished packs resident. Exported for tests. */
 export function uploadSlice(budget:number){
- const api=S.api;if(!api)return;let used=0;
+ const api=S.api;if(!api)return;let used=0;const finished:(()=>void)[]=[];
  while(S.queue.length&&used<budget){const job=S.queue[0];
   while(job.k<job.chunks.length&&used<budget){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
    if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;}}}
-  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.stats.fills++;}}
+  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;if(job.done)finished.push(job.done);}}
  if(used)api.flush();
+ // the pack's decode buffer goes back to the pool only after the flush (upload + free + unview: no array views it any more)
+ for(const f of finished)try{f();}catch{/* pool */}
 }
 
 // ---- the travel pill (tiny, plain DOM; the UI sans at 800 like the game's buttons) ----------------------------------------------

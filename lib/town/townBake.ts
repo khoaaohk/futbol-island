@@ -19,7 +19,9 @@ export type NpcPlanCode={s:number;m:number;t:number};
 
 /** `&pb_town=1` on, `&pb_town=check` on + the device also computes everything and reports the differences (verifier). */
 function param():string|null{try{return typeof location==='undefined'?null:new URLSearchParams(location.search).get('pb_town');}catch{return null;}}
-export const townBakeOn=():boolean=>{const v=param();return v==='1'||v==='check';};
+/** area-load: `&pb_area=1` ships with the town bake (its shore planes replace the GPU shore bake that needs every ground chunk); `&pb_town=0` still turns it off. */
+function areaParam():boolean{try{return typeof location!=='undefined'&&new URLSearchParams(location.search).get('pb_area')==='1';}catch{return false;}}
+export const townBakeOn=():boolean=>{const v=param();return v==='1'||v==='check'||(v===null&&areaParam());};
 export const townBakeCheck=():boolean=>param()==='check';
 
 /** FNV-1a (32-bit) over a string. */
@@ -57,6 +59,8 @@ export function townRamps(seen:{obstacles:number;roads:number;paths:number;build
  try{const s=b.rampSig;if(!s||s.obstacles!==seen.obstacles||s.roads!==seen.roads||s.paths!==seen.paths||s.buildings!==seen.buildings){beacon(`town:fallback ramps ${seen.obstacles}/${s?.obstacles}`);return null;}
   once();return JSON.parse(JSON.stringify(b.ramps)) as TownRamp[];}catch{return null;}
 }
+/** area-load: the baked shore planes are in and will be used (pb_town on, not the check mode): the GPU shore bake needs no ground chunks. */
+export function townShoreReady():boolean{return !off()&&!!shore&&!townBakeCheck();}
 /** The shore raster (w*h*4 bytes, 4 planes R,G,B,A in readback row order), or null. */
 export function townShore(w:number,h:number):Uint8Array|null{
  if(off()||!shore)return null;if(bake!.shore!.w!==w||bake!.shore!.h!==h){beacon('town:fallback shore size');return null;}once();return shore;}

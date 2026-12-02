@@ -75,7 +75,7 @@ const freedAny=()=>geometryFreedAny()||texturesReleasedAny()||canvasReleasedAny(
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,lateRun,LATE_MS} from '@/lib/graphics/settle';
-import {takeWarmIsland,townGone} from '@/lib/town/islandWarm';import {areaFrame,areaHoldTravel,areaShoreHold,stopAreaResidency} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
+import {takeWarmIsland,townGone} from '@/lib/town/islandWarm';import {areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';
 import {stepFocusMode,type FocusFrame} from '@/lib/town/frame/focusFrame';
@@ -514,7 +514,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const resetQuizView=useRef<()=>void>(()=>{});
   const fieldSession=useRef<FieldSession|null>(null),fieldTravel=useRef<Format|null>(null),fieldMenu=useRef(false);
   fieldMenu.current=fieldCatalog!==null;
-  const goField=(id:Format)=>{if(lessonRef.current)lessonCommand.current='exit';travel.current=null;fieldSession.current=null;setFieldCatalog(null);fieldTravel.current=id;setMap(false);};
+  const goField=(id:Format)=>{if(lessonRef.current)lessonCommand.current='exit';travel.current=null;fieldSession.current=null;setFieldCatalog(null);setMap(false);{const e=venueEntrance(venueById(id));if(!areaHoldPoint(e.x,e.z,'field-'+id,()=>{fieldTravel.current=id;}))fieldTravel.current=id;}/* area-load: hold until the field's area is in (<= 6 s) */};
   const [lesson,setLesson]=useState<LessonPhase|null>(null),[laneOpen,setLaneOpen]=useState(false),[coachFeedback,setCoachFeedback]=useState('');
   const lessonRef=useRef<LessonPhase|null>(null),lessonCommand=useRef<LessonPhase|'exit'|null>(null);
   const requestLesson=(phase:LessonPhase|'exit')=>{selectRide('walk');lessonCommand.current=phase;setMap(false);setCoachFeedback('');if(phase==='intro'||phase==='practice'){setPassAttempts(newAttempts(passFormat));setAimStatus('none');}};
