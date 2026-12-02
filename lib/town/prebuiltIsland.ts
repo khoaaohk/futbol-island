@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor} from './prebuiltSignals';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
@@ -345,7 +345,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    if(area){const done=new Set((swapped??m0).packs.map(p=>p.id));beginAreaResidency(swapped??m0,done,areaSlotApi(slots.slice(),renderer));whenInteractive(()=>setTimeout(startAreaPhase2,CALM_MS));}
    // the lazy fishing backdrop reads its packs itself, from the WHOLE manifest (area-load: not only the arrival set)
    setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,wholeManifest(swapped??m0),slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
-   beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
+   beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
   finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
  })();

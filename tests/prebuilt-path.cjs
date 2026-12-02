@@ -280,6 +280,16 @@ ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the 
  assert.equal(S.CPU_PROBE_MS,8);assert.ok(S.CPU_PROBE_REF_ITERS>0);
  const g=globalThis.location;globalThis.location={search:'?pb_cpu=3.5'};try{S._cpuReset();assert.equal(S.cpuFactor(),3.5);}finally{if(g===undefined)delete globalThis.location;else globalThis.location=g;S._cpuReset();}
  const f=S.cpuFactor();assert.ok(f===null||(f>0&&isFinite(f)),'a real probe in Node: '+f);
+ // the early rule (prebuiltSignals.ts, title bundle): same constants; a first visit whose trusted estimate cannot afford the first-visit bytes = device at once
+ for(const k of ['PB_ALL_GAIN_MS','PB_ALL_CPU_MIN','PB_ALL_CPU_MAX','PB_ALL_BYTES_X'])assert.equal(S[k],L[k],k+' equal in both modules');
+ const E=o=>S.pbAllEarlyRule({all:true,warm:false,cpu:4,...o});
+ assert.match(E({conn:{effectiveType:'4g',downlink:3.65,rtt:150}})||'',/^est eta 2\d\.\ds dl 3\.65 a10\.4$/,'Fast 4G 4x: device early');
+ assert.equal(E({conn:{effectiveType:'4g',downlink:3.65,rtt:150},warm:true}),null,'a warm cache: ask the manifest');
+ assert.equal(E({conn:{effectiveType:'4g',downlink:1.5,rtt:100}}),null,'no-sample answer: measure');assert.equal(E({conn:{effectiveType:'4g',downlink:10,rtt:50}}),null,'at the cap: measure');
+ assert.equal(E({conn:null}),null,'Safari / Firefox: measure');assert.equal(E({all:false,conn:{effectiveType:'4g',downlink:3.65,rtt:150}}),null,'pb_all off: unchanged');
+ assert.equal(E({cpu:8,conn:{effectiveType:'4g',downlink:9,rtt:50}}),null,'a slow CPU on a 9 Mbps line: packs possible');
+ assert.match(src('lib/town/prebuiltSignals.ts'),/if\(memory\)return null;[^\n]*\n \{let e=null;try\{e=pbAllEarly\(c\);\}catch\{e=null;\}if\(e\)return e;\}/,'after Save-Data / 2g / 3g and the memory rule');
+ assert.match(src('lib/town/prebuiltIsland.ts'),/notePacksWarm\(\)/);assert.match(src('components/root/islandPreload.ts'),/notePacksWarm\(\)/);
  // wiring: both choosers pass all + cpu only under pb_all; the area budget for a small-memory desktop
  assert.match(src('lib/town/prebuiltIsland.ts'),/const all=pbAllActive\(\);return choosePackPath\(\{[^}]*,all,cpu:all\?cpuFactor\(\):null\}\)/);
  assert.match(src('components/root/islandPreload.ts'),/all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null\}\)/);

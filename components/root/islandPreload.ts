@@ -1,7 +1,7 @@
 'use client';
 import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
-import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor} from '@/lib/town/prebuiltSignals';
+import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
@@ -133,7 +133,7 @@ function prefetchPrebuiltPacks(){
     // this prefetch's abort.
     if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */void import('@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});}catch{/* the prefetch reports its own failure */}
    const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);
-   if(r.ok&&!ac.signal.aborted)titlePacksReady();},()=>{})
+   if(r.ok&&!ac.signal.aborted){notePacksWarm();titlePacksReady();}},()=>{})
    .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;})
    .catch(()=>{bootMark(ac.signal.aborted?'pb:prefetch-cancel':'pb:prefetch-fail no-manifest');});/* flipfix (verify S1): a missing current.json / manifest or an abort rejected here unhandled */});
 }

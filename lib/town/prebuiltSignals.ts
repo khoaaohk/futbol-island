@@ -1,6 +1,6 @@
 /** pb5 (Dec 1 2026): tiny title -> loader signals for the packs-or-device choice (prebuiltIsland.ts). Kept apart from islandPacks.ts so
  *  the title bundle (components/root/islandPreload.ts) does not import the pack decoder. */
-import {currentDeviceFamily,isIosFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY} from '../prebuiltPath';
+import {currentDeviceFamily,isIosFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY,pbAllActive} from '../prebuiltPath';
 let playAt=0,pf:'none'|'requested'|'done'='none';
 /** the Play pill was tapped (warmIsland 'play'). */
 export const notePlayTap=()=>{if(!playAt)playAt=Date.now();};
@@ -15,6 +15,7 @@ export const packPrefetchState=()=>pf;
 export function connSaysDevice(memory=false):string|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;if(!c)return null;
  if(c.saveData)return 'savedata';if(c.effectiveType&&(memory?/^(slow-2g|2g)$/:/^(slow-2g|2g|3g)$/).test(c.effectiveType))return 'ect-'+c.effectiveType;
  if(memory)return null;/* a memory-constrained device takes the packs on 3g / a slow downlink too (memoryWhy below) */
+ {let e=null;try{e=pbAllEarly(c);}catch{e=null;}if(e)return e;}
  if(typeof location!=='undefined'&&!/[?&]pb_area=0(&|$)/.test(location.search))return null;/* area-load (`pb_area`, on by default since Dec 2 2026; off with `&pb_area=0`): the downlink alone says nothing; choosePackPath prices the ARRIVAL bytes */
  if(typeof c.downlink==='number'&&c.downlink>0&&c.downlink<6)return 'downlink '+c.downlink;return null;}catch{return null;}}
 /** release-2 (Dec 1, a real iPhone XS on home Wi-Fi chose the device build as "too slow" and was then killed for memory): the pre-built
@@ -64,3 +65,27 @@ export function cpuFactor():number|null{
  catch{cpuF=null;}
  return cpuF;}
 export const _cpuReset=()=>{cpuF=undefined;};
+
+/** P6 (`pb_all`): the island bytes before frame 0 on a first visit (arrival packs 5.6 MiB x PB_ALL_BYTES_X: pictures + snapshot ride
+ *  along; islandPacks.ts prices the real manifest later) and the per-CPU-unit saving (islandPacks.ts PB_ALL_GAIN_MS). Kept here so the
+ *  title bundle does not import the pack decoder; islandPacks.ts re-exports them. */
+export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_ALL_BYTES_X=1.9,PB_ALL_FIRST_BYTES=5.6*1048576*1.9;
+/** set once this browser has had every arrival pack in its cache (title prefetch done, or a pre-built load ready): the early "device"
+ *  answer below is never given then (a warm cache wins on any line: the manifest is asked). Value = when. */
+export const PB_WARM_KEY='fi2-pb-warm-v1';
+export const notePacksWarm=()=>{try{localStorage.setItem(PB_WARM_KEY,String(Date.now()));}catch{/* private mode: the manifest decides */}};
+const packsWarmSeen=()=>{try{return !!localStorage.getItem(PB_WARM_KEY);}catch{return false;}};
+export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
+/** Chrome's answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps, rtt 100, '4g'). */
+export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1.2&&c.downlink<=1.9;
+/** P6 (measured Fast 4G, Pixel 4x: choosing the device build only after current.json + the manifest cost ~3-7 s against the dark
+ *  device path): a first visit whose connection estimate (trusted: below Chrome's 10 Mbps cap, not the no-sample answer) cannot download
+ *  the first-visit bytes within the CPU-scaled saving takes the device build AT ONCE, before any island request. Pure + page reader. */
+export function pbAllEarlyRule(i:{all:boolean;warm:boolean;conn:{effectiveType?:string;downlink?:number;rtt?:number}|null;cpu:number|null}):string|null{
+ if(!i.all||i.warm||!i.conn||noSampleEstimate(i.conn))return null;
+ const dl=i.conn.downlink;if(typeof dl!=='number'||!(dl>0)||dl>=10)return null;
+ const eta=PB_ALL_FIRST_BYTES*8/(dl*1000),a=pbAllAfford(i.cpu);
+ return eta>a?`est eta ${(eta/1000).toFixed(1)}s dl ${dl} a${(a/1000).toFixed(1)}`:null;}
+function pbAllEarly(c:{effectiveType?:string;downlink?:number;rtt?:number}):string|null{
+ try{if(typeof location!=='undefined'&&/[?&]pb_choose=(0|speed)(&|$)/.test(location.search))return null;const all=pbAllActive();if(!all)return null;
+  return pbAllEarlyRule({all,warm:packsWarmSeen(),conn:c,cpu:cpuFactor()});}catch{return null;}}
