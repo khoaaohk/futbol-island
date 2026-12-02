@@ -399,6 +399,11 @@ async function doorCases(){
  for(const [n,src] of [['konbini',kr],['museum',mr],['shop',sr],['arcade',ar]])assert.match(src,/setTimeout\(\(\)=>hosted\.onLeave\(\),0\)/,n+': hands over at once in-page (no 240 ms own leave slide)');
  assert.match(ac,/\.root\[data-hosted\] \.fade\{display:none\}/,'arcade: no black exit fade in-page');
  assert.match(kr,/if\(room\.current&&!hosted\)\{setWalkingOut\(true\);room\.current\.leave\(\);/,'rc-door: Konbini Done in-page hands over at once (no 1.2 s walk to the doors); the page keeps the walk-out');
+ {const pg=read('app/arcade/page.tsx'),alc=read('components/ArcadeLoading.module.css'),arc=read('components/ArcadeRoom.module.css');// rc-door: a game deep link opens on the door tint, no ArcadeLoading
+  assert.match(pg,/<script dangerouslySetInnerHTML=\{\{__html:ARCADE_DEEPLINK_BOOT\}\}\/><ArcadeRoom\/>/,'the deep-link mark is set before the room paints');assert.match(pg,/\[\?&\]game=\[a-z\]/);
+  assert.match(alc,/:global\(html\[data-arcade-deeplink\]\) \.screen:not\(\[data-arcade-game-loading\]\)\{display:none\}/,'deep link: no near-black room loader');
+  assert.match(arc,/:global\(html\[data-arcade-deeplink\]\) \.root:not\(\[data-hosted\]\)\{background:radial-gradient\([^)]*#fff6fc/,'deep link: the door light tint');
+  assert.match(ar,/if\(failed\|\|game\)\{setRevealed\(true\);if\(game\)setEntryDone\(true\)/);assert.match(ar,/if\(hosted\|\|!queryReady\|\|game\)return;try\{document\.documentElement\.removeAttribute\('data-arcade-deeplink'\)/,'no game / back to the room: today\'s look');}
  assert.match(ar,/useState\(!!hosted\),\[entryDone,setEntryDone\]=useState\(!!hosted\)/,'arcade: hosted = revealed + entry done (no ArcadeLoading)');assert.match(ar,/\{!entryDone&&<ArcadeLoading exiting=\{revealed\}\/>\}/);
  assert.match(ar,/if\(hosted\)hosted\.onDepart\?\.\(\);[^\n]*\n  destination=keepSwitch\(destination\);/,'arcade: a game hand-off draws the door light until the page goes');
  // page paths unchanged (switch off / direct links)

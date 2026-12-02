@@ -69,3 +69,6 @@
 .root[data-hosted]{background:transparent}
 /* rooms-door: in-page no black exit fade (RoomLayer's door light covers leaving and the hand-off to a game page) */
 .root[data-hosted] .fade{display:none}
+
+/* rc-door (Dec 2 2026): a game deep link (/arcade?game=, html[data-arcade-deeplink] set before the first paint by app/arcade/page.tsx) opens on the arcade door light's tint (components/rooms/doorLight.ts DOOR_TINTS.arcade), not the navy room floor: light -> game card. */
+:global(html[data-arcade-deeplink]) .root:not([data-hosted]){background:radial-gradient(130% 95% at 50% 55%,#fff6fc 0%,#ffe0f4 48%,#ffc2ec 78%,#ff9fdd 100%);color:#4a1640}
