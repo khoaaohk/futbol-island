@@ -60,24 +60,28 @@ function planStable(chunks,{spawn=P.SPAWN,cut=CUT,maxRaw=MAX_RAW}={}){
  * In place: `dir` (the bake's packs folder) gets a v3 manifest; packs + data files go to <island root>/p/. Files in p/ that no
  * manifest of <island root>/*\/packs references are removed (`prune`).
  */
-function restable(dir,{root=path.resolve(dir,'../..'),prune=true,level=9,cut=CUT}={}){
+function restable(dir,{root=path.resolve(dir,'../..'),prune=true,level=9,cut=CUT,layout=process.env.FI_PACK_LAYOUT||'areas'}={}){
  const meta=JSON.parse(fs.readFileSync(path.join(dir,'chunks-meta.json'),'utf8')).chunks,keyOf=new Map(meta.map(c=>[String(c.i),c.key]));
  const src=readChunks(dir,root),pd=path.join(root,PDIR);fs.mkdirSync(pd,{recursive:true});
  const chunks=src.chunks.map(c=>{const k=keyOf.get(c.key)??(meta.some(x=>x.key===c.key)?c.key:null);if(!k)throw new Error('stable: no key for chunk '+c.key);return stableChunk(c,k);});
  if(new Set(chunks.map(c=>c.key)).size!==chunks.length)throw new Error('stable: duplicate stable keys');
- const v=chunks[0].v,filter=chunks[0].filter,plan=planStable(chunks,{spawn:src.manifest.spawn||P.SPAWN,cut}),packs=[],ch={};let raw=0,bytes=0;
+ const v=chunks[0].v,filter=chunks[0].filter,spawn=src.manifest.spawn||P.SPAWN,packs=[],ch={};let raw=0,bytes=0;
+ // area-packs (Dec 1 2026): layout 'areas' (default) = 100 m tiles + global, arrival sets (scripts/island-area-plan.cjs); 'rings' = before
+ const AP=layout==='areas'?require('./island-area-plan.cjs'):null;
+ const plan=AP?AP.planAreas(chunks,{meta,spawn,arrivalKeys:AP.arrivalChunks(chunks,spawn.x,spawn.z)}).plan:planStable(chunks,{spawn,cut});
  for(const c of chunks)ch[c.key]=chunkHash(c);
  plan.forEach((p,k)=>{const rawBuf=buildPack(p.chunks,v,filter),h=sha(rawBuf),file=`${h}.bin`,fp=path.join(pd,file);
   let gz;if(fs.existsSync(fp)){gz=fs.readFileSync(fp);}else{gz=zlib.gzipSync(rawBuf,{level});fs.writeFileSync(fp,gz);}// same content = same file: never rewritten
   let mnX=Infinity,mnZ=Infinity,mxX=-Infinity,mxZ=-Infinity;for(const c of p.chunks){mnX=Math.min(mnX,c.box[0]);mnZ=Math.min(mnZ,c.box[2]);mxX=Math.max(mxX,c.box[3]);mxZ=Math.max(mxZ,c.box[5]);}
   raw+=rawBuf.length;bytes+=gz.length;
-  packs.push({id:'s'+h.slice(0,8),file:`/island/${PDIR}/${file}`,bytes:gz.length,raw:rawBuf.length,hash:P.fnv1a(gz),rsha:h.slice(0,12),chunks:p.chunks.map(c=>c.key),bounds:[mnX,mnZ,mxX,mxZ].map(x=>Math.round(x*100)/100),dist:Math.round(p.dist)});});
+  packs.push({id:'s'+h.slice(0,8),file:`/island/${PDIR}/${file}`,bytes:gz.length,raw:rawBuf.length,hash:P.fnv1a(gz),rsha:h.slice(0,12),chunks:p.chunks.map(c=>c.key),bounds:[mnX,mnZ,mxX,mxZ].map(x=>Math.round(x*100)/100),dist:Math.round(p.dist),...(AP?AP.packExtra(p):{})});});
  // the data files: same treatment (named by content already)
  const wiPath=path.join(dir,'world-index.json'),wi=JSON.parse(fs.readFileSync(wiPath,'utf8'));
  for(const name of Object.keys(wi.files)){const e=wi.files[name];if(e.file.startsWith('/island/'))continue;const from=path.join(dir,e.file),to=path.join(pd,e.file);if(!fs.existsSync(to))fs.copyFileSync(from,to);fs.rmSync(from,{force:true});e.file=`/island/${PDIR}/${e.file}`;}
  fs.writeFileSync(wiPath,JSON.stringify(wi,null,1));
  const old=src.manifest.packs.map(p=>p.file).filter(f=>!f.startsWith('/island/'));for(const f of old)fs.rmSync(path.join(dir,f),{force:true});
  const m={format:src.manifest.format,v:VERSION,layout:'rings',content:'sha256-raw',bakeId:src.manifest.bakeId,look:src.manifest.look,spawn:src.manifest.spawn,filter,encoding:'gzip',raw,bytes,made:src.manifest.made,packs,ch};
+ if(AP)Object.assign(m,AP.manifestExtra(),{arrival:AP.arrivalSets(chunks,packs)});// area-packs: layout 'areas', areas{}, arrival{}
  fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(m));
  if(prune)pruneShared(root);
  return m;

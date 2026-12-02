@@ -54,7 +54,7 @@ const meta=JSON.parse(fs.readFileSync(path.join(A.dir,'chunks-meta.json'),'utf8'
 // ---- 4. a release mid-load: packs of the old manifest 404 -> refresh -> continue / stale-bake
 {// the "new release": the same chunks grouped differently (every pack file differs, every chunk identical)
  const C=copy('c');
- const mC=S.restable(C.dir,{root:C.root,prune:false,cut:7});
+ const mC=S.restable(C.dir,{root:C.root,prune:false,cut:7,layout:'rings'});// area-packs: A / B are area bakes now; the ring layout regroups everything
  // one server root holding both releases' files; the OLD release's packs disappear after 3 have been fetched
  const both=path.join(tmp,'both');fs.mkdirSync(path.join(both,'p'),{recursive:true});for(const r of [A.root,C.root])for(const f of fs.readdirSync(path.join(r,'p')))fs.copyFileSync(path.join(r,'p',f),path.join(both,'p',f));
  const oldOnly=new Set(mA.packs.map(p=>p.file).filter(f=>!mC.packs.some(q=>q.file===f)));
