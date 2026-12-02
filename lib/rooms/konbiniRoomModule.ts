@@ -10,7 +10,7 @@ import {roomLookSig} from './roomStale';
  * from lib/rooms/rooms.ts): nothing of the Konbini is parsed at island load.
  */
 export type KonbiniRoomCtx={renderer:T.WebGLRenderer;door:KonbiniDoor};
-export interface KonbiniRoomInstance extends RoomInstance{readonly scene:KonbiniScene|null;readonly door:KonbiniDoor;readonly buildMs:number;readonly maxSliceMs:number;readonly slices:number}
+export interface KonbiniRoomInstance extends RoomInstance{readonly scene:KonbiniScene|null;readonly sig:string;readonly door:KonbiniDoor;readonly buildMs:number;readonly maxSliceMs:number;readonly slices:number}
 export const konbiniRoomModule:RoomModule<KonbiniRoomCtx>={
  create({renderer,door}):KonbiniRoomInstance{
   let scene:KonbiniScene|null=null,buildMs=0,maxSliceMs=0,slices=0,sig='',checkedAt=0,staleNow=false;

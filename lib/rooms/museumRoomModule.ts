@@ -15,7 +15,7 @@ import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
  * the prepared hall `stale()` and RoomLayer prepares it again. Own chunk (dynamic import from lib/rooms/rooms.ts).
  */
 export type MuseumRoomCtx={renderer:T.WebGLRenderer};
-export interface MuseumRoomInstance extends RoomInstance{readonly scene:MuseumScene|null;readonly open:Readonly<Record<string,boolean>>;readonly earned:readonly CertificateId[];
+export interface MuseumRoomInstance extends RoomInstance{readonly scene:MuseumScene|null;readonly sig:string;readonly open:Readonly<Record<string,boolean>>;readonly earned:readonly CertificateId[];
  /** Sum of the build's synchronous pieces (ms), the longest single piece (ms), how many pieces, each piece (ms). */readonly buildMs:number;readonly maxSliceMs:number;readonly slices:number;readonly pieceMs:readonly number[]}
 /** Which cases are open now (the page's `frozen.open` rule, outside React). */
 export function museumOpenNow():Record<string,boolean>{const c=readMuseumCounts();return Object.fromEntries(EXHIBITS.map(e=>[e.id,exhibitState(e,c).open]));}

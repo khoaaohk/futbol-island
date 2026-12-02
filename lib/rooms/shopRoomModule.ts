@@ -12,7 +12,7 @@ import {roomLookSig} from './roomStale';
  * comicRoomTime(): the shared refresh applies as for the Konbini; its UI (ShopHosted) needs only `scene` + `renderer` to pre-mount.
  */
 export type ShopRoomCtx={renderer:T.WebGLRenderer};
-export interface ShopRoomInstance extends RoomInstance{readonly scene:ShopScene|null;readonly buildMs:number;readonly slices:number;readonly longestSliceMs:number;readonly renderer:T.WebGLRenderer}
+export interface ShopRoomInstance extends RoomInstance{readonly scene:ShopScene|null;readonly sig:string;readonly buildMs:number;readonly slices:number;readonly longestSliceMs:number;readonly renderer:T.WebGLRenderer}
 export const shopRoomModule:RoomModule<ShopRoomCtx>={
  create({renderer}):ShopRoomInstance{
   let scene:ShopScene|null=null,buildMs=0,slices=0,longest=0,dead=false,sig='',checkedAt=0,staleNow=false;
