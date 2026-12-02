@@ -10,6 +10,8 @@
  * Every failure the game should fall back on (build on the device) is ONE error type: `PrebuiltUnavailable` with a `reason`.
  */
 
+/** area-load: manifest v3 arrival set (areaPacks.ts ArrivalSet; this file stays import-free: tests load it alone). */
+type ArrivalSet={x:number;z:number;packs:string[];bytes:number;raw:number;arr?:number};
 export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=2;
 /** Pack versions this loader decodes: 1 = plain attributes, 2 = filter 'q1' quantised attributes (pb-size, Nov 30 2026). Any other
  *  version is 'version-mismatch' -> the device builds the island as before. */
@@ -24,12 +26,15 @@ export class PrebuiltUnavailable extends Error{
  constructor(reason:UnavailableReason,detail=''){super(`prebuilt island unavailable: ${reason}${detail?' ('+detail+')':''}`);this.name='PrebuiltUnavailable';this.reason=reason;this.detail=detail;}
 }
 
-export type PackEntry={id:string;file:string;bytes:number;raw:number;hash:string;chunks:string[];bounds:[number,number,number,number];dist:number};
+export type PackEntry={id:string;file:string;bytes:number;raw:number;hash:string;chunks:string[];bounds:[number,number,number,number];dist:number;
+ /** area-packs (v3 'areas' layout): 'global' | 't<tx>_<tz>', the tile / cell box, decoded bytes, in the spawn's arrival set */area?:string;tb?:[number,number,number,number]|null;arr?:number;arrival?:boolean};
 export type IslandManifest={format:string;v:number;bakeId:string;look:string;spawn:{x:number;z:number};filter:string;encoding:'gzip';raw:number;bytes:number;packs:PackEntry[];
  /** tex-load (optional, v3): the pictures' runtime manifest (lib/town/islandTextures.ts); older clients ignore it */textures?:{file:string;hash:string;bytes:number;v:number;fnv?:string;pictures?:number;atlasBytes?:number};
  /** set by loadManifest: the folder the manifest came from (ends with '/'). */ base:string;
  /** packs-stable (v3): 'rings' | 'areas'; 'sha256-raw' = pack files named by content under /island/p/ (absolute `file`), shared by
-  *  every bake; `ch` = each chunk's content hash (stable key -> hash). */ layout?:string;content?:string;ch?:Record<string,string>};
+  *  every bake; `ch` = each chunk's content hash (stable key -> hash). */ layout?:string;content?:string;ch?:Record<string,string>;
+ /** area-packs: baked arrival sets by point name */arrival?:Record<string,ArrivalSet>;
+ /** area-load (`&pb_area=1`): this object is the PHASE-1 view (arrival packs only); `full` = the whole manifest, `areaPoint` = the baked point used (null = by rule) */full?:IslandManifest;areaPoint?:string|null};
 export type ElemType='f32'|'f16'|'u16'|'u32'|'i16'|'u8'|'i8'|'i32';
 export type ViewArray=Float32Array|Uint16Array|Uint32Array|Int16Array|Uint8Array|Int8Array|Int32Array;
 export type ChunkAttribute={array:ViewArray;type:ElemType;itemSize:number;normalized:boolean};
@@ -37,7 +42,7 @@ export type PackChunk={key:string;packId:string;count:number;attributes:Record<s
  drawRange:{start:number;count:number}|null;groups:{start:number;count:number;materialIndex?:number}[]|null;
  /** [cx,cy,cz,r] and [minX,minY,minZ,maxX,maxY,maxZ] from the bake: no bounds compute on the device. */ sphere:[number,number,number,number];box:[number,number,number,number,number,number];
  /** bake metadata passed through (today {i: merge index, tag, mat, cast}). */ meta:Record<string,unknown>|null};
-export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[]};
+export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[];/** area-load pool: call once nothing views the decode buffer any more */done?:()=>void};
 export type FetchLike=(url:string,init?:RequestInit)=>Promise<Response>;
 type CacheLike={match(url:string):Promise<Response|undefined>;put(url:string,r:Response):Promise<void>;delete(url:string|Request):Promise<boolean>;keys?():Promise<readonly (Request|{url:string})[]>};
 export type CachesLike={open(name:string):Promise<CacheLike>;keys():Promise<string[]>;delete(name:string):Promise<boolean>};
@@ -127,20 +132,21 @@ export function yieldTask():Promise<void>{
  return new Promise<void>(r=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{ch.port1.close();r();};ch.port2.postMessage(0);});
 }
 let MC_ON:boolean|null=null;
-export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6):Promise<PackChunk[]>{
+export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6,len=buffer.byteLength):Promise<PackChunk[]>{
  const out:PackChunk[]=[],now=()=>(typeof performance!=='undefined'?performance.now():Date.now());let t=now();
- for(const step of decodePackSteps(buffer,id)){out.push(step);if(now()-t>budgetMs){await yieldTask();t=now();}}
+ for(const step of decodePackSteps(buffer,id,len)){out.push(step);if(now()-t>budgetMs){await yieldTask();t=now();}}
  return out;
 }
-function* decodePackSteps(buffer:ArrayBuffer,id:string):Generator<PackChunk>{
- if(buffer.byteLength<8)throw new PrebuiltUnavailable('integrity',id+' short');
+/** `len`: the pack's bytes at the start of `buffer` (area-load pool: a pooled buffer may be longer). */
+function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLength):Generator<PackChunk>{
+ if(len<8)throw new PrebuiltUnavailable('integrity',id+' short');
  const dv=new DataView(buffer);if(dv.getUint32(0,true)!==MAGIC)throw new PrebuiltUnavailable('integrity',id+' magic');
- const hl=dv.getUint32(4,true),start=8+hl;if(start>buffer.byteLength||start%4)throw new PrebuiltUnavailable('integrity',id+' header');
+ const hl=dv.getUint32(4,true),start=8+hl;if(start>len||start%4)throw new PrebuiltUnavailable('integrity',id+' header');
  let head:{v:number;chunks:HeadChunk[]};
  try{head=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,hl)));}catch{throw new PrebuiltUnavailable('integrity',id+' header json');}
  if(!PACK_VERSIONS.includes(head.v))throw new PrebuiltUnavailable('version-mismatch',id+' v'+head.v);
- const u8=new Uint8Array(buffer);
- const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>buffer.byteLength)throw new PrebuiltUnavailable('integrity',id+' section');};
+ const u8=new Uint8Array(buffer,0,len);
+ const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>len)throw new PrebuiltUnavailable('integrity',id+' section');};
  for(const c of head.chunks){const attributes:Record<string,ChunkAttribute>={};
   if((c.r||Object.values(c.a).some(a=>a.q))&&head.v<2)throw new PrebuiltUnavailable('integrity',id+' q1 in v'+head.v);
   const map=c.r?readRemap(u8,start,c.r,c.count,id):null;
@@ -160,11 +166,13 @@ const aborted=(s?:AbortSignal)=>{if(s?.aborted)throw new PrebuiltUnavailable('ab
 export const joinUrl=(base:string,file:string)=>file.startsWith('/')?file:base.endsWith('/')?base+file:base+'/'+file;
 
 /** gunzips `gz` into a buffer of exactly `raw` bytes (no growth copies). */
-export async function gunzipExact(gz:Uint8Array,raw:number,id='?'):Promise<ArrayBuffer>{
+export async function gunzipExact(gz:Uint8Array,raw:number,id='?',into?:ArrayBuffer):Promise<ArrayBuffer>{
  if(typeof DecompressionStream!=='function')throw new PrebuiltUnavailable('decode-unsupported');
- const out=new Uint8Array(raw);let n=0;
+ const out=into?new Uint8Array(into,0,raw):new Uint8Array(raw);let n=0;
  try{
-  const reader=new Blob([gz as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  // area-load pool (`into`): the source is a plain ReadableStream, not a Blob (WebKit registers every Blob with its blob registry)
+  const src=into?new ReadableStream<Uint8Array>({start(c){c.enqueue(gz);c.close();}}):new Blob([gz as BlobPart]).stream();
+  const reader=src.pipeThrough(new DecompressionStream('gzip')).getReader();
   for(;;){const r=await reader.read();if(r.done)break;const v=r.value as Uint8Array;if(n+v.length>raw)throw new PrebuiltUnavailable('integrity',id+' too long');out.set(v,n);n+=v.length;}
  }catch(e){if(e instanceof PrebuiltUnavailable)throw e;throw new PrebuiltUnavailable('integrity',id+' gunzip');}
  if(n!==raw)throw new PrebuiltUnavailable('integrity',id+' length '+n);
@@ -174,6 +182,8 @@ export async function gunzipExact(gz:Uint8Array,raw:number,id='?'):Promise<Array
 /** packs-stable: content-addressed packs share ONE cache across bakes ('fi-island-p'); older layouts one cache per bake id. */
 export const SHARED_CACHE='fi-island-p';
 const cacheKey=(m:IslandManifest)=>m.content?'p':m.bakeId;
+/** area-load: the whole manifest behind a phase-1 view (the clean-up must keep every pack, not just the arrival set). */
+export const wholeManifest=(m:IslandManifest):IslandManifest=>m.full??m;
 async function openCache(bakeId:string,cs?:CachesLike|null):Promise<CacheLike|null>{
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return null;return await c.open('fi-island-'+bakeId);}catch{return null;}
 }
@@ -192,6 +202,7 @@ export async function cachedIslandFile(url:string,bytes:number,o:LoadOptions={},
 }
 /** Drops every `fi-island-*` cache except the current bake's. Never throws. */
 export async function pruneIslandCaches(which:string|IslandManifest,cs?:CachesLike|null):Promise<void>{
+ if(typeof which!=='string')which=wholeManifest(which);// area-load: never prune by a phase-1 view
  try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;if(!c)return;
   const keep='fi-island-'+(typeof which==='string'?which:cacheKey(which));
   for(const k of await c.keys())if(k.startsWith('fi-island-')&&k!==keep)await c.delete(k);
@@ -260,8 +271,53 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
  try{m=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(baseUrl,'manifest.json'),o)));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest',String((e as Error)?.message??e));}
  if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
- m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return m;
+ m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return areaManifestView(m);
 }
+// ---- area-load (P5b, Dec 1 2026): `&pb_area=1` = island by area, near first (AREA-LOAD-HANDOFF.md). DEFAULT OFF: the manifest is
+// returned whole, exactly as before (all packs before frame 0). On: loadManifest returns the PHASE-1 view (arrival packs + global),
+// so the title prefetch, choosePackPath, the water fill and the stream all price / fetch only the arrival set; `full` keeps the rest.
+const areaQ=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
+export const areaOn=()=>areaQ('pb_area')==='1';
+let areaStartAt:{x:number;z:number}|null=null;
+/** Where the player will appear (tests / a caller that knows better); null = the default rule (areaStartPoint). */
+export function setAreaStart(p:{x:number;z:number}|null){areaStartAt=p;}
+/** The default spawn, or the island-return position (/play?from=arcade|konbini|museum|shop|resume renders the island at the position
+ *  saved in sessionStorage 'fi2-arcade-departure-v1', lib/arcade/islandReturnPosition.ts). */
+const SPAWN_POINT={x:103,z:-20};
+export function areaStartPoint():{x:number;z:number}{
+ if(areaStartAt)return areaStartAt;
+ try{if(/^(arcade|konbini|museum|shop|resume)$/.test(areaQ('from')??'')){const v=JSON.parse(sessionStorage.getItem('fi2-arcade-departure-v1')??'null') as {x?:unknown;z?:unknown}|null;
+  if(v&&typeof v.x==='number'&&typeof v.z==='number'&&Number.isFinite(v.x)&&Number.isFinite(v.z))return {x:v.x,z:v.z};}}catch{/* no storage */}
+ return SPAWN_POINT;
+}
+/** The view maker (areaResidency.ts registers it at load: pickArrival + arrivalView from areaPacks.ts). */
+let areaViewFn:((m:IslandManifest,at:{x:number;z:number})=>IslandManifest)|null=null;
+export function setAreaView(f:typeof areaViewFn){areaViewFn=f;}
+/** The phase-1 view of an areas manifest when `pb_area=1` (else `m` itself, also when the view maker is not loaded). */
+export function areaManifestView(m:IslandManifest):IslandManifest{
+ if(!areaOn()||m.layout!=='areas'||!m.arrival||m.full||!areaViewFn)return m;
+ return areaViewFn(m,areaStartPoint());
+}
+/** area-load phase 2: ONE pack, fetched (Cache Storage first, joins a running request), unzipped and decoded in slices. Throws
+ *  PrebuiltUnavailable like the stream; the caller retries with backoff (never a fallback). */
+export async function fetchAreaPack(m:IslandManifest,id:string,o:LoadOptions&{caches?:CachesLike|null}={}):Promise<Pack>{
+ const w=wholeManifest(m),p=w.packs.find(q=>q.id===id);if(!p)throw new PrebuiltUnavailable('integrity','no pack '+id);
+ const cache=await openCache(cacheKey(w),o.caches);
+ const gz=await packBytes(w,p,cache,{retries:1,timeoutMs:60000,stallMs:15000,backoffMs:500,...o},{priority:'low'} as RequestInit);
+ if(!areaPoolOn()){const buf=await gunzipExact(gz,p.raw,p.id);return {id:p.id,bytes:p.bytes,raw:p.raw,chunks:await decodePackSliced(buf,p.id)};}
+ // churn fix (Dec 1 night): the decode buffer comes from a small pool and goes back when the caller is done (Pack.done)
+ const into=poolTake(p.raw);let ok=false;
+ try{const buf=await gunzipExact(gz,p.raw,p.id,into);const chunks=await decodePackSliced(buf,p.id,6,p.raw);ok=true;
+  let back=false;return {id:p.id,bytes:p.bytes,raw:p.raw,chunks,done:()=>{if(!back){back=true;poolGive(into);}}};}
+ finally{if(!ok)poolGive(into);}
+}
+/** area-load decode buffer pool: at most POOL_MAX buffers (2 requests + 2 queued), sized up to a 512 KiB step; `&pb_area_pool=0` = off. */
+const POOL_MAX=4,POOL_STEP=512*1024,pool:ArrayBuffer[]=[];
+export const areaPoolOn=()=>areaQ('pb_area_pool')!=='0';
+export const areaPoolStats={taken:0,made:0,given:0};
+function poolTake(raw:number):ArrayBuffer{areaPoolStats.taken++;let best=-1;for(let i=0;i<pool.length;i++)if(pool[i].byteLength>=raw&&(best<0||pool[i].byteLength<pool[best].byteLength))best=i;
+ if(best>=0)return pool.splice(best,1)[0];areaPoolStats.made++;return new ArrayBuffer(Math.ceil(raw/POOL_STEP)*POOL_STEP);}
+function poolGive(b:ArrayBuffer){areaPoolStats.given++;pool.push(b);if(pool.length>POOL_MAX){pool.sort((x,y)=>x.byteLength-y.byteLength);pool.shift();}}
 
 /** prebuilt-4 (Dec 1 2026): the FNV hash of every compressed pack (~21 MB, ~0.4 s throttled) is skipped by default: the file names are
  *  content-hashed inside a bakeId folder, the length is still checked and gunzip's CRC-32 catches a corrupt body (-> 'integrity', the
@@ -516,8 +572,12 @@ export const PB_MIN_SAMPLE_BYTES=256*1024;
 export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean};
 /** release-2: a memory-constrained device (prebuiltSignals.ts memoryWhy) takes the packs unless the download would take longer than this. */
 export const PB_MEMORY_MAX_MS=45000;
-export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null}):{packs:boolean;reason:string;sure:boolean}{
- const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??PB_AFFORD_MS,c=i.conn??null;
+/** area-load (`&pb_area=1`, `area: true` = the bytes are the ARRIVAL set): the device build is not picked for a slow downlink alone; the
+ *  packs win while the arrival bytes download within this long (Dec 1, Chrome Pixel 4x CPU: Fast 4G arrival 5.4 MiB ~12.6 s of download
+ *  -> control 41.9 s vs device 45.7 s; Slow 4G ~32 s -> 75.0 vs 44.1 s: break-even ~16 s of download, 15 s taken). */
+export const PB_AREA_AFFORD_MS=15000;
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean}):{packs:boolean;reason:string;sure:boolean}{
+ const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
  if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
  if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
  const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
@@ -532,7 +592,7 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
   return {packs:true,reason:why,sure:true};}
  if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
  const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
- if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
+ if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS&&!i.area)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
  const mt=i.meter;
  if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);const r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;return {packs:e<=afford,reason:r,sure:false};}
  return {packs:true,reason:'nodata',sure:false};

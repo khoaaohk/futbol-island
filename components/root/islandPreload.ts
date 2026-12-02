@@ -125,8 +125,8 @@ function prefetchPrebuiltPacks(){
  onGameModuleLoaded(()=>{if(ac.signal.aborted){window.removeEventListener('pagehide',leave);return;}
   {const early=connSaysDevice(!!memoryWhyNow());if(early){bootMark(('pb:prefetch-skip '+early).slice(0,60));window.removeEventListener('pagehide',leave);return;}}
   notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
-  void import('@/lib/town/islandPacks').then(async P=>{const base=await P.resolveIslandBase('comic',{signal:ac.signal});
-   try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow()});
+  void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await import('@/lib/town/areaResidency');/* area-load: registers the phase-1 manifest view first */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
+   try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
     // tex-load (`&pb_tex=1`, default off): the baked pictures start with the packs (lib/town/islandTextures.ts; nothing is requested
     // or loaded with the switch off). Not tied to this prefetch's abort: a device build uses them too.

@@ -19,6 +19,9 @@ scripts/*
 # rc-dark Dec 1: bake-island.cjs requires these (snapshot tables + town bake); without them the Vercel bake fails = no pre-built island
 !scripts/bake-island-snap.cjs
 !scripts/bake-town.cjs
+# rc-area Dec 2: the area pack plan (bake-island-stable.cjs requires island-area-plan.cjs, which loads area-node.cjs for the arrival sets)
+!scripts/island-area-plan.cjs
+!scripts/area-node.cjs
 PROJECT.md
 
 # Offline film authoring dependencies and source references are not server runtime.

@@ -179,9 +179,9 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
  assert.equal(f({effectiveType:'3g',downlink:1},true),null,'memory: 3g asks the manifest');assert.equal(f({downlink:1.45},true),null);assert.equal(f({effectiveType:'2g'},true),'ect-2g');assert.equal(f({saveData:true},true),'savedata');
  assert.equal(f({effectiveType:'3g'},false),'ect-3g','others unchanged');
  const pi=src('lib/town/prebuiltIsland.ts'),pre=src('components/root/islandPreload.ts');
- assert.match(pi,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\)\}\)/);
+ assert.match(pi,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?\}\)/);
  assert.match(pi,/beacon\(\('pb:choose device '\+\(c\.reason\.startsWith\('very-slow'\)\?'':'slow '\)\+c\.reason\)/);assert.match(pi,/notePackProgress\(progress\)/);
- assert.match(pre,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\)\}\)/);
+ assert.match(pre,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?\}\)/);
  // the fill: bytes keep the water moving on the pre-built path only (null = the live fill)
  assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
