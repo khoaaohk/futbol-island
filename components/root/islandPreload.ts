@@ -1,8 +1,8 @@
 'use client';
-import {prebuiltWanted} from '@/lib/prebuiltPath';
+import {prebuiltWanted,prebuiltFailedThisBuild} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow} from '@/lib/town/prebuiltSignals';
-import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
+import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -152,13 +152,14 @@ export function warmIsland(intent:WarmIntent){
  // parked on the title (no load mark while it waited) marks the load again now.
  if(warm){if(mode==='eager'&&warm.mode!=='eager'){const w0=warm;w0.mode='eager';w0.hold=afterPaint();void w0.hold.then(()=>w0.wake?.());}
   // fastload-2 fix (verify B2): a title warm (building or parked) holds no load mark until Play: Play writes both marks now
-  if(mode==='eager'&&(warm.parked||!warm.marked)){warm.parked=false;warm.marked=true;markLoadStart();}return;}
+  if(mode==='eager'&&(warm.parked||!warm.marked)){warm.parked=false;warm.marked=true;markLoadStart();if(warm.title)clearTitleWarm();}return;}
  const w:Warm={mode,done:Promise.resolve(),cancelled:false,wake:null,title:intent==='title',hold:mode==='eager'?afterPaint():null};warm=w;
  if(w.title)flNoteTitle('s');
  // the warm build allocates like the game: a page killed now marks the device (lib/playSession.ts). fastload-2 fix (verify B2): not the
  // TITLE's own warm: nobody tapped anything, so it is an idle build the crash judge ignores (no load mark, pre-built mark stashed).
- if(w.title)markIdleLoad();else{w.marked=true;markLoadStart();}
- w.done=run(w);
+ if(w.title){markIdleLoad();markTitleWarmStart();}else{w.marked=true;markLoadStart();}
+ // title-warm guard: the title mark goes TW_SETTLE_MS after a finished idle warm (alive), at once when it stopped without finishing
+ w.done=run(w).then(ok=>{if(w.title&&warm===w&&w.mode==='idle'){if(ok)markTitleWarmDone();else clearTitleWarm();}},e=>{if(w.title)clearTitleWarm();throw e;});
 }
 /** Resolves when the warm-up has finished, failed or was never started (the water fill waits for it). */
 export function islandWarmSettled():Promise<void>{return warm?.done??Promise.resolve();}
@@ -176,24 +177,24 @@ function gate(w:Warm):Promise<void>{
   cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,!('requestIdleCallback' in window)?TITLE_GAP_MS:2000)/* fastload-2: every idle warm is paced now (Start / Welcome back too), so Safari's gap is the short one for all */;});
  });
 }
-async function run(w:Warm):Promise<void>{
+async function run(w:Warm):Promise<boolean>{
  game=await loadGameModule();
- if(!game||w.cancelled)return;
+ if(!game||w.cancelled)return false;
  const steps=game.warmIslandSteps();
  const fast=flFast();let sliceAt=-1e9;
  for(;;){
-  if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return;
+  if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return false;
   let r:IteratorResult<void|Promise<unknown>,boolean>;
   // fastload-2: an idle (title) slice cuts itself every PACE_MS at the build's statement boundaries (lib/fastload.ts paceDue)
   paceSlice(w.mode==='idle');// fastload-2 fix (verify 5): the desktop fast path's idle slices are paced like the phone's (they ran unsplit: 0.6-1 s blocks)
-  try{r=steps.next();}catch{paceSlice(false);return;}
+  try{r=steps.next();}catch{paceSlice(false);return false;}
   paceSlice(false);
   if(r.done){
    // fastload-2: built behind the title and still waiting for Play: no load is running, so the page holds no load mark (a second tab,
    // an iOS kill while the player reads the title are not load deaths: the owner's phone showed false crash marks this way, Dec 1).
    // Play re-marks it (warmIsland above), Town marks its own load (markLoading).
    if(w.mode==='idle'&&warm===w&&!w.cancelled){w.parked=true;parkLoading();if(w.title)flNoteTitle('r');bootMark('warm:parked');}
-   return;}
+   return true;}
   if(r.value)await r.value;
  }
 }
@@ -204,7 +205,7 @@ function bindRelease(){
 }
 /** Dispose a warm island that was never taken (no-op once Town has it) and allow a later intent to warm again. */
 export function releaseIslandWarm(){
- if(warm){warm.cancelled=true;warm.wake?.();warm=null;clearLoading();titleReleased=true;}
+ if(warm){warm.cancelled=true;warm.wake?.();if(warm.title)clearTitleWarm();warm=null;clearLoading();titleReleased=true;}
  game?.disposeWarmIsland();
 }
 /** fastload-2 fix (verify 6 / 4a): the title went away WITHOUT a Play (TitleActions unmounted: a room via the router, the arcade): an idle
@@ -228,8 +229,19 @@ export const TITLE_INPUT_MS=200,TITLE_BUSY_WAIT_MS=120;
 export const TITLE_GAP_MS=16;/* fastload-2: was 60 ms; the slices are now ~PACE_MS (30 ms) long instead of up to 460 ms, so a 60 ms gap would triple the warm's wall time; 16 ms still leaves every input / frame a turn between slices */
 let titleWanted=false,titleReleased=false,titlePacksOk=false,lastInput=-1e9,inputBound=false;
 function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS;}catch{return false;}}
+// title-warm guard (Dec 1 2026, lib/playSession.ts judgeTitleWarm): a phone killed during a title warm of this build never warms on the title
+// again for the build (the island loads after Play, as on live); a crash-marked device or a pre-built failure of this build skips it up
+// front. `&fl_title=1` forces it past these three (testing), `&fl_title=0` = off.
+let titleArming=false,titlePacksSeen=false;
+function titleForced():boolean{try{return new URLSearchParams(location.search).get('fl_title')==='1';}catch{return false;}}
 function armTitleWarm(){
- if(titleWanted||!flOn('title')||loadSwitchOff('warm')||!prefetchAllowed()||connSaysDevice(!!memoryWhyNow()))return;
+ if(titleWanted||titleArming||!flOn('title')||loadSwitchOff('warm')||!prefetchAllowed()||connSaysDevice(!!memoryWhyNow()))return;
+ const force=titleForced();
+ if(!force){if(crashMarked()){bootMark('fl:title-off crash');return;}if(prebuiltFailedThisBuild()){bootMark('fl:title-off pb');return;}}
+ titleArming=true;
+ void judgeTitleWarm().then(n=>n,()=>0).then(n=>{if(n>0&&!force){bootMark('fl:title-off died');return;}armTitleWarmNow();});
+}
+function armTitleWarmNow(){
  titleWanted=true;bootMark('fl:title-arm');flNoteTitle('a');
  if(!inputBound){inputBound=true;const mark=()=>{lastInput=performance.now();};for(const ev of ['pointerdown','keydown','input'])window.addEventListener(ev,mark,{capture:true,passive:true});
   window.addEventListener('pageshow',e=>{if((e as PageTransitionEvent).persisted&&titleWanted&&!warm)titlePacksReady();});
@@ -238,9 +250,10 @@ function armTitleWarm(){
  // the pack prefetch waits for the game module (release-2): load it now, in an idle callback (download is already prefetched)
  // fastload-2 fix (verify 5): the module's evaluation (one 0.3-0.7 s block) never lands in the title's entrance: the fast path waits for it too
  const go=()=>{whenIdle(()=>{void loadGameModule();},flFast()?100:3000);};if(flFast())setTimeout(go,SETTLE_MS-FAST_SETTLE_MS);else go();
+ if(titlePacksSeen)titlePacksReady();/* the packs landed while the guard was judging */
 }
 function titlePacksReady(){
- titlePacksOk=titleWanted;
+ titlePacksSeen=true;titlePacksOk=titleWanted;
  if(!titleWanted||warm||document.hidden)return;
  whenIdle(()=>{if(!warm&&!document.hidden)warmIsland('title');},flFast()?100:3000);
 }

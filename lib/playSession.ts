@@ -68,11 +68,15 @@ let armed=false,armedAt=0,beatT:ReturnType<typeof setInterval>|0=0,pbStash:strin
 /* fastload-2 fix (Dec 1 verify B2): `idle` = an island builds (or waits, built) behind the TITLE with no Play tap. The crash judge must ignore it:
    no page mark, no lock, and the pre-built loading mark is only stashed (writePbLoading); Play (markLoadStart) writes both at that moment. */
 let idle=false;
-let lockWant=false,lockBusy=false,lockEnd:(()=>void)|null=null;
-function takeLock(){lockWant=true;if(lockBusy)return;
- try{const L=(typeof navigator!=='undefined'?(navigator as Navigator&{locks?:LockManager}).locks:undefined);if(!L?.request)return;lockBusy=true;
-  L.request(LOAD_LOCK+pageId(),()=>{if(!lockWant){lockBusy=false;return undefined;}return new Promise<void>(r=>{lockEnd=()=>{lockEnd=null;lockBusy=false;r();};});}).catch(()=>{lockBusy=false;});}catch{lockBusy=false;}}
-function dropLock(){lockWant=false;lockEnd?.();}
+/** A Web Lock this page holds while a mark is up (the boot gives a death back while it is held: the page is alive). One per mark kind. */
+function pageLock(name:()=>string){let want=false,busy=false,end:(()=>void)|null=null;
+ return {take(){want=true;if(busy)return;
+  try{const L=(typeof navigator!=='undefined'?(navigator as Navigator&{locks?:LockManager}).locks:undefined);if(!L?.request)return;busy=true;
+   L.request(name(),()=>{if(!want){busy=false;return undefined;}return new Promise<void>(r=>{end=()=>{end=null;busy=false;r();};});}).catch(()=>{busy=false;});}catch{busy=false;}},
+  drop(){want=false;end?.();}};}
+const loadLock=pageLock(()=>LOAD_LOCK+pageId());
+function takeLock(){loadLock.take();}
+function dropLock(){loadLock.drop();}
 function writeLoad(now:number){try{lStore?.setItem(LOAD_PREFIX+pageId(),JSON.stringify({v:2,tab:tabId(sStore),p:pageId(),at:armedAt,hb:now}));}catch{}}
 function stopBeat(){if(beatT){clearInterval(beatT);beatT=0;}}
 function showLoad(now=Date.now()){if(!armed)return;writeLoad(now);if(pbStash!==null){try{lStore?.setItem(PB_LOADING_KEY,pbStash);}catch{}pbStash=null;}takeLock();
@@ -97,6 +101,51 @@ export function parkLoading(){idle=true;if(!armed)return;hideLoad();armed=false;
 export function markIdleLoad(l:Store|null=local(),s:Store|null=store()){if(armed)return;lStore=l;sStore=s;idle=true;bindLoad();}
 /** True while an idle (title, no Play) build owns this page's load state. */
 export const loadIdle=():boolean=>idle;
+/* title-warm guard (Dec 1 2026, fastload-2 pre-push gap): the TITLE's own warm (no Play tap) is idle for the crash judge, so a phone that
+   cannot hold it (iOS kills the page at the warm's peak) would be killed, reloaded, warm again, killed again: a loop on the title with no
+   adaptation. A separate record ONLY for the title warm (never the crash level, sharpness, the card, the pre-built failure record or any
+   death counter): one mark per PAGE (localStorage TW_PREFIX+page id {v,b,tab,p,at,hb}), written while the warm runs and the page is
+   VISIBLE (heartbeat LOAD_BEAT_MS, removed on hidden / pagehide, back when shown), held under its own Web Lock, removed TW_SETTLE_MS after
+   the warm finished alive, or at once when it stops / Play takes it. judgeTitleWarm (before the next title warm arms) counts a mark left
+   by this tab's last page, or another tab's stale one, unless its lock is still held (a duplicated tab); a death switches the title warm
+   off for this build ({b,n} in TW_OFF_KEY, n >= 1); a new build id clears it. */
+export const TW_PREFIX='fi2-tw1:',TW_LOCK='fi2-tw:',TW_OFF_KEY='fi2-titleoff-v1',TW_SETTLE_MS=10_000;
+let twOn=false,twAt=0,twBeat:ReturnType<typeof setInterval>|0=0,twT:ReturnType<typeof setTimeout>|0=0,twBound=false,twL:Store|null=null,twS:Store|null=null,twB='';
+const twLock=pageLock(()=>TW_LOCK+pageId());
+function twWrite(now:number){try{twL?.setItem(TW_PREFIX+pageId(),JSON.stringify({v:1,b:twB,tab:tabId(twS),p:pageId(),at:twAt,hb:now}));}catch{}}
+function twShow(now=Date.now()){if(!twOn)return;twWrite(now);twLock.take();
+ if(!twBeat&&typeof setInterval!=='undefined'&&typeof window!=='undefined')twBeat=setInterval(()=>{if(twOn&&!pageHidden())twWrite(Date.now());},LOAD_BEAT_MS);}
+function twHide(){try{twL?.removeItem(TW_PREFIX+pageId());}catch{}if(twBeat){clearInterval(twBeat);twBeat=0;}twLock.drop();}
+function twBind(){if(twBound||typeof window==='undefined'||!window.addEventListener||typeof document==='undefined')return;twBound=true;
+ document.addEventListener('visibilitychange',()=>{if(!twOn)return;if(document.hidden)twHide();else twShow();});
+ window.addEventListener('pagehide',()=>{if(twOn)twHide();});
+ window.addEventListener('pageshow',e=>{if((e as PageTransitionEvent).persisted&&twOn&&!pageHidden())twShow();});}
+/** The title's own warm started (components/root/islandPreload.ts): mark this page (while visible) until it has finished and lived. */
+export function markTitleWarmStart(now=Date.now(),l:Store|null=local(),s:Store|null=store(),build=BUILD){twL=l;twS=s;twB=build;twOn=true;twAt=now;if(twT){clearTimeout(twT);twT=0;}twBind();if(!pageHidden())twShow(now);}
+/** The title warm finished: the mark goes once the page has stayed alive TW_SETTLE_MS more (the kill comes at the peak or just after). */
+export function markTitleWarmDone(ms=TW_SETTLE_MS){if(!twOn||twT)return;if(typeof setTimeout==='undefined'){clearTitleWarm();return;}twT=setTimeout(()=>{twT=0;clearTitleWarm();},ms);}
+/** The title warm stopped (released, failed) or Play took it (then it is a load, judged by the crash marks): no title-warm mark. */
+export function clearTitleWarm(){twOn=false;if(twT){clearTimeout(twT);twT=0;}twHide();}
+/** Title-warm deaths recorded for this build (another build's record is cleared). */
+export function titleWarmOffCount(l:Store|null=local(),build=BUILD):number{
+ try{const r=JSON.parse(l?.getItem(TW_OFF_KEY)??'null') as {b?:string;n?:number}|null;if(r&&r.b===build&&typeof r.n==='number'&&r.n>0)return Math.floor(r.n);if(r!==null)l?.removeItem(TW_OFF_KEY);}catch{try{l?.removeItem(TW_OFF_KEY);}catch{}}return 0;}
+type KeyStore=Store&{readonly length:number;key(i:number):string|null};
+/** Before a title warm arms: judge title-warm marks left over (same rule as the crash boot: this tab's last page, or another tab's stale
+ *  heartbeat; given back while that page's lock is held). Resolves to this build's title-warm death count (0 = the title may warm). */
+export function judgeTitleWarm(now=Date.now(),l:Store|null=local(),s:Store|null=store(),build=BUILD):Promise<number>{
+ const n0=titleWarmOffCount(l,build),D:[string,string,string][]=[];
+ try{const L=l as KeyStore|null,T=tabId(s),me=pageId();
+  if(L&&typeof L.length==='number')for(let i=L.length-1;i>=0;i--){const k=L.key(i);if(!k||k.indexOf(TW_PREFIX)!==0)continue;const r=L.getItem(k)??'';let m:{b?:string;tab?:string;p?:string;hb?:number}|null=null;try{m=JSON.parse(r);}catch{m=null;}
+   if(!m||typeof m.hb!=='number'||now-m.hb>MARK_MAX_AGE_MS||now<m.hb-60_000||m.b!==build){L.removeItem(k);continue;}
+   if(m.p===me)continue;
+   if((T&&m.tab===T)||now-m.hb>LOAD_STALE_MS){D.push([k,r,m.p??'']);L.removeItem(k);}}}catch{/* storage gone: nothing judged */}
+ if(!D.length)return Promise.resolve(n0);
+ const count=(held:Set<string>):number=>{let d=0;for(const [k,r,p] of D){if(p&&held.has(TW_LOCK+p)){try{l?.setItem(k,r);}catch{}}else d++;}
+  if(!d)return n0;const n=n0+d;try{l?.setItem(TW_OFF_KEY,JSON.stringify({b:build,n}));}catch{}return n;};
+ try{const NL=typeof navigator!=='undefined'?(navigator as Navigator&{locks?:LockManager}).locks:undefined;
+  if(NL?.query)return NL.query().then(q=>count(new Set((q?.held??[]).map(h=>h.name??''))),()=>count(new Set()));}catch{/* no lock manager */}
+ return Promise.resolve(count(new Set()));
+}
 /** lib/prebuiltPath.ts: write the pre-built loading mark, or stash it while the load is idle (title warm, no Play) or the page is hidden
  *  (verify d'': a hidden page killed by iOS is not a load death). A stashed mark is written when a counted load is shown. */
 export function writePbLoading(v:string,l:Store|null=local()){if(!lStore)lStore=l;if(idle||pageHidden()){pbStash=v;bindLoad();return;}try{l?.setItem(PB_LOADING_KEY,v);}catch{}}

@@ -64,10 +64,10 @@ function loadPreload(env,game){
  return cjs('components/root/islandPreload.ts',{
   './gameLoader':{loadGameModule:()=>{env.log.imports.push('game');return Promise.resolve(game??null);},onGameModuleLoaded:()=>{}},
   // release-2: the pre-built path DARK (the default for every visitor): no pack prefetch, so the title behaves as on live
-  '@/lib/prebuiltPath':{prebuiltWanted:()=>false},'@/lib/town/prebuiltSignals':{notePlayTap:()=>{},notePackPrefetch:()=>{},connSaysDevice:()=>null},
+  '@/lib/prebuiltPath':{prebuiltWanted:()=>false,prebuiltFailedThisBuild:()=>!!env.pbFail},'@/lib/town/prebuiltSignals':{notePlayTap:()=>{},notePackPrefetch:()=>{},connSaysDevice:()=>null,memoryWhyNow:()=>null},
   './gamePrefetch':{FIRST_FRAME_IMAGES:['/vending/products/balls-x.webp']},
-  '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/fastload':{flOn:()=>false,flFast:()=>false,FAST_SLICE_MS:12,paceSlice:()=>{},flNoteTitle:()=>{}},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{(env.log.marks??=[]).push('load');},parkLoading:()=>{(env.log.marks??=[]).push('park');},clearLoading:()=>{(env.log.marks??=[]).push('clear');},markIdleLoad:()=>{(env.log.marks??=[]).push('idle');}},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
-  {window:env.win,document:env.doc,navigator:env.navigator,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});
+  '@/lib/boot/perfMarks':{bootMark:m=>{(env.log.boot??=[]).push(m);}},'@/lib/fastload':{flOn:n=>n==='title'&&!!env.flTitle,flFast:()=>false,FAST_SLICE_MS:12,paceSlice:()=>{},flNoteTitle:()=>{}},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{(env.log.marks??=[]).push('load');},parkLoading:()=>{(env.log.marks??=[]).push('park');},clearLoading:()=>{(env.log.marks??=[]).push('clear');},markIdleLoad:()=>{(env.log.marks??=[]).push('idle');},markTitleWarmStart:()=>{(env.log.marks??=[]).push('tw');},markTitleWarmDone:()=>{(env.log.marks??=[]).push('tw-done');},clearTitleWarm:()=>{(env.log.marks??=[]).push('tw-clear');},judgeTitleWarm:()=>Promise.resolve(env.twDied|0)},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
+  {window:env.win,document:env.doc,navigator:env.navigator,location:{search:env.search||''},URLSearchParams,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});
 }
 (async()=>{
  // Network rules.
@@ -125,10 +125,12 @@ function loadPreload(env,game){
   P.leaveTitleWarm();assert.equal(env.log.dispose,1,'an eager (Play) warm is not released by the title unmounting');}
  // fastload-2 fix (verify B2): the TITLE's own warm is idle (no load mark) until Play; Start / Welcome back still mark as before.
  {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('title');await env.flush();
-  assert.deepEqual(env.log.marks,['idle','park'],'title warm: idle, parked, never a load mark');P.warmIsland('play');await env.flush();assert.deepEqual(env.log.marks,['idle','park','load'],'Play marks the load once');
-  P.warmIsland('play');assert.deepEqual(env.log.marks,['idle','park','load'],'a second Play does not mark again');}
+  assert.deepEqual(env.log.marks,['idle','tw','park','tw-done'],'title warm: idle, parked, never a load mark; its own title mark, settled after it finished');P.warmIsland('play');await env.flush();assert.deepEqual(env.log.marks,['idle','tw','park','tw-done','load','tw-clear'],'Play marks the load once (the title mark goes)');
+  P.warmIsland('play');assert.deepEqual(env.log.marks,['idle','tw','park','tw-done','load','tw-clear'],'a second Play does not mark again');}
  {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('title');await new Promise(r=>setImmediate(r));P.warmIsland('play');await env.flush();
-  assert.deepEqual(env.log.marks,['idle','load'],'Play while the title warm still builds: marked at the tap');}
+  assert.deepEqual(env.log.marks,['idle','tw','load','tw-clear'],'Play while the title warm still builds: marked at the tap, no title mark (no settle either)');}
+ {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('title');await new Promise(r=>setImmediate(r));P.releaseIslandWarm();await env.flush();
+  assert.deepEqual(env.log.marks.filter(m=>m.startsWith('tw')),['tw','tw-clear'],'title-warm guard: a released title warm drops its title mark at once');}
  {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('create');await env.flush();assert.deepEqual(env.log.marks,['load','park'],'Start: marked while it builds (unchanged)');}
  {const env=fakeBrowser({rIC:false});const P=loadPreload(env,fakeGame(env));
   P.warmIsland('play');await env.flush();assert.equal(env.log.steps,6,'Play: eager slices');assert.equal(env.log.idle.length,0,'eager: a task per slice, not idle');
@@ -186,4 +188,10 @@ function loadPreload(env,game){
   assert.match(w,/try\{scene\?\.clear\(\);\}catch\{[^}]*\}\n try\{prebuiltReleaseWarm\(\);\}catch\{[^}]*\}setPrebuiltRenderer\(null\);prelinkKeep\.length=0;/,'dispose: children detached, pre-built refs and prelink stand-ins dropped');
   assert.match(pi,/export function prebuiltReleaseWarm\(\)\{\n shadowB=null;slotByKey=null;machineBoxes\.length=0;renderer=null;/,'the shadow proxies + slot map of a dead warm island are not held');}
  console.log('island preload ok');
+
+ // title-warm guard (Dec 1 2026): the title warm arms only when no title-warm death of this build, no crash mark, no pre-built failure; fl_title=1 forces
+ for(const [tag,o,want] of [['clean',{},'fl:title-arm'],['died',{twDied:1},'fl:title-off died'],['crash-marked',{crash:1},'fl:title-off crash'],['pre-built failure',{pbFail:1},'fl:title-off pb'],
+   ['died + fl_title=1',{twDied:1,search:'?fl_title=1'},'fl:title-arm'],['crash + fl_title=1',{crash:1,search:'?fl_title=1'},'fl:title-arm']]){
+  const env=fakeBrowser({connection:{effectiveType:'4g'}});Object.assign(env,{flTitle:true},o);const P=loadPreload(env,fakeGame(env));P.prefetchIslandNow();await env.flush();
+  const b=(env.log.boot||[]).filter(m=>m.startsWith('fl:title'));assert.deepEqual(b,[want],`title warm ${tag}: ${want}`);}
 })().catch(e=>{console.error(e);process.exit(1);});

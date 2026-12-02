@@ -143,6 +143,8 @@ export function prebuiltDecision():PbDecision{
  return decided;
 }
 export const prebuiltWanted=():boolean=>prebuiltDecision().on;
+/** A pre-built failure (death, wait cap, ...) of THIS build is on record (the title builds nothing extra before Play then). */
+export const prebuiltFailedThisBuild=():boolean=>{prebuiltDecision();return pbDiedBuild;};
 /* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel),
    until the pre-built path has failed in this build (flip-2: an iOS / rescue death stays pre-built; the crash-level settings then give
    the retry more room) */
