@@ -51,7 +51,8 @@ t('the island bridges call releaseRigPart (forget + dispose / release) where the
 });
 t('world.ts: the static batching source lists are cleared after the last reader',()=>{
  const s=fs.readFileSync(path.join(ROOT,'lib/town/world.ts'),'utf8');
- const clear=s.indexOf('for(const batch of batches.values()){batch.geometries.length=0;batch.pieces.length=0;}batches.clear();original.length=0;propRecords.clear();gashaponPieces.clear();');
+ // title-smooth (Dec 2): the clear loop may carry a title pause point (a pause only delays the free; nothing reads the lists after it)
+ const clear=s.search(/for\(const batch of batches\.values\(\)\)\{(?:if\(paceDue\(\)\)yield;)?batch\.geometries\.length=0;batch\.pieces\.length=0;\}batches\.clear\(\);original\.length=0;propRecords\.clear\(\);gashaponPieces\.clear\(\);/);
  assert.ok(clear>0,'cleared');
  const last=Math.max(s.lastIndexOf('of gashaponPieces'),s.lastIndexOf('of propRecords'),s.lastIndexOf('batch.geometries['),s.lastIndexOf('of original'));
  assert.ok(last<clear,'no reader after the clear');

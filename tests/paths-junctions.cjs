@@ -68,6 +68,6 @@ const inRect=(r,x,z,m=0)=>Math.abs(x-r.x)<r.w/2+m&&Math.abs(z-r.z)<r.d/2+m;
    assert.ok(!hard.some(r=>r.kind==='path'&&inRect(r,x,C.CAUSEWAY.z+s*(half+.3))),`the causeway's path area reaches > 30 cm past its pavement at x ${x}`);}}report.push('grass slivers: 0');
  // 4. handrails clear the facade
  const face=K.KNOCKOUT_ROOF.z+K.KNOCKOUT_ROOF.d/2;for(const z of K.KNOCKOUT_STAIR_RAILS)assert.ok(z-face>=.25,'knockout handrail at z '+z+' is '+(z-face).toFixed(2)+' m off the wall');
- assert.ok(/KNOCKOUT_STAIR_RAILS\)\{box\(/.test(fs.readFileSync(base+'/lib/town/world.ts','utf8')),'the drawn rails read KNOCKOUT_STAIR_RAILS');report.push('handrails clear the wall');
+ assert.ok(/KNOCKOUT_STAIR_RAILS\)\{(?:if\(paceDue\(\)\)yield;)?box\(/.test(fs.readFileSync(base+'/lib/town/world.ts','utf8')),'the drawn rails read KNOCKOUT_STAIR_RAILS');report.push('handrails clear the wall');
  console.log('paths-junctions: '+report.join('; '));process.exit(0);
 })().catch(e=>{console.error(e.message.slice(0,3000));process.exit(1);});

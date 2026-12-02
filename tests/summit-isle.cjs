@@ -103,7 +103,7 @@ assert(GRID.x0+GRID.cols*GRID.size>=FLIGHT_BOUNDS.maxX&&GRID.z0+GRID.rows*GRID.s
  assert(/applyGroundTint\(new T\.MeshStandardMaterial\(\{color:'#ffffff',vertexColors:true,roughness:\.95\}\),'sand'\)/.test(src)&&/ground\(beach,'summit-isle-ground-beach',sandMat\)/.test(src)&&/ground\(piece,'summit-sandbar-'\+k,sandMat\)/.test(src),'the beach ring (one piece) and the sandbar are sand');
  assert(/castShadow=false;m\.receiveShadow=true;town\.add\(m\)/.test(src)&&/m\.castShadow=true;m\.receiveShadow=true;town\.add\(m\)/.test(src),'ground receives shadows only; props cast them');
  assert(!/requestAnimationFrame|setInterval|update\(/.test(src),'no per-frame work');
- assert(world.includes('buildSummitIsle(')&&world.includes('isleRegion')&&world.includes('summitIsle.lampSites')&&world.includes('...summitIsle.materials'),'built in buildTown, gated by its own region box, lamps join the night pools');
+ assert(/buildSummitIsle(?:__steps)?\(/.test(world)/* title-smooth: the generator form */&&world.includes('isleRegion')&&world.includes('summitIsle.lampSites')&&world.includes('...summitIsle.materials'),'built in buildTown, gated by its own region box, lamps join the night pools');
  const m=shore.match(/MIN_X=(-?\d+),MIN_Z=(-?\d+),SIZE_X=(\d+),SIZE_Z=(\d+)/);const [,x0,z0,sx,sz]=m.map(Number);
  assert(x0+sx>=S.SUMMIT_BOX.maxX+20&&z0+sz>=S.SUMMIT_BOX.maxZ+20&&sx%2===0&&sz%2===0,'the shore bake covers the island and its shallows');
  const map=fs.readFileSync('components/IslandOverview.tsx','utf8');assert(map.includes('<SummitIsleMap'),'drawn on both maps');

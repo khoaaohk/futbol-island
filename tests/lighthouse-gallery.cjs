@@ -7,7 +7,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path');
 const loaded=new Map();function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const mod={exports:{}};loaded.set(file,mod.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:mod.exports,module:mod,Math,Map,Set,Uint8Array,Float32Array,Float64Array,Uint16Array,Uint32Array,Int32Array,ArrayBuffer,JSON,console,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):require(id)});loaded.set(file,mod.exports);return mod.exports;}
-const src=f=>fs.readFileSync(f,'utf8');
+const src=f=>fs.readFileSync(f,'utf8').replace(/if\(paceDue\(\)\)yield;\n?\s*/g,'');// title-smooth (Dec 2): builder pause points (title slices) change no geometry: stripped before the text pins
 const T=require('three');
 const LG=load('lib/town/lighthouseGallery.ts'),{LIGHTHOUSE:L,lighthouseFloor,lighthouseSolid,lighthouseConstrain,lighthouseLanding,towerSolidRadius,TOWER_FOOT_R,isLighthouseTower}=LG;
 const W=load('lib/town/lighthouseGalleryWorld.ts');

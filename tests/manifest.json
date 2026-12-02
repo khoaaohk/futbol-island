@@ -11,6 +11,9 @@
  "env": {
   "tests/card-collection.cjs": {
    "FI_SKIP_BROWSER": "1"
+  },
+  "tests/title-smooth.cjs": {
+   "TS_QUICK": "1"
   }
  },
  "noCache": {
@@ -20,7 +23,8 @@
   "scripts/check-soccer-pinball.mjs"
  ],
  "serial": [
-  "tests/bean-skin.cjs"
+  "tests/bean-skin.cjs",
+  "tests/title-smooth.cjs"
  ],
  "skip": {
   "tests/summit-harness.cjs": "shared loader for summit-kick/zipline",

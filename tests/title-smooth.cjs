@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// title-smooth exactness (Dec 2 2026, TITLE-SMOOTH-HANDOFF.md): 18 island builders became generators with `if(paceDue())yield;` pause points
+// (scripts/dev/title-smooth/stepify.cjs) that pause mid-way only on an idle title slice. This test proves no builder reads shared state across
+// a pause: the island built (device build `?look=comic` AND image mode `?look=comic&prebuilt=1`, which reads public/island/) three ways
+//   straight  : no pause point taken (paceDue() always false: Play / Town's own build)
+//   every     : a pause at EVERY pause point (paceSlice(true,0) before each slice)
+//   mixed<s>  : every pause point, with title-side work between slices (a second stepWarm-style no-op slice, a renderer.info-style read,
+//               a scene walk) and a fake Play tap that turns pacing off for good at a random slice (5 seeds)
+// must give IDENTICAL world data arrays, prop specs, final-scene hash (every non-chunk object's type / name / transform / counts) and chunk
+// keys + bytes. Run scripts/bake-island.cjs first (image mode). usage: node tests/title-smooth.cjs   (SEEDS=n, MODES=device,image; TS_QUICK=1 = straight + one mixed build per mode, the suite's setting in tests/manifest.json)
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript'),crypto=require('node:crypto');
+if(!process.env.TS_CHILD&&!process.execArgv.some(a=>a.includes('max-old-space'))){const r=require('node:child_process').spawnSync(process.execPath,['--max-old-space-size=6144',__filename],{stdio:'inherit',env:{...process.env,TS_CHILD:'1'}});process.exit(r.status??1);}
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
+const crm=require(base+'/scripts/crMath.cjs');crm.install(Math);// Chrome's Math, as the bake uses (tests/prebuilt-image.cjs)
+(async()=>{
+const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
+const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
+// the harness of tests/prebuilt-image.cjs (world(search, poison)), with the slice driver taking a pacing plan
+async function world(search,poison,plan){
+const cache=new Map(),storage=new Map(),gradient={addColorStop(){}};let seed=12345;
+const M=Object.create(Math);M.random=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+const ctx=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
+const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
+const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
+  window:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
+function load(name){
+ let file=path.isAbsolute(name)?name:path.resolve(base,name);if(!fs.existsSync(file)||fs.statSync(file).isDirectory())for(const ext of ['.ts','.tsx','.js'])if(fs.existsSync(file+ext)){file+=ext;break;}
+ if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,allowJs:true}}).outputText;
+ const r=id=>id==='react'?{useSyncExternalStore:(_s,get)=>get(),useEffect(){},useState(){},useRef(){},createContext(){}}:id==='three'?T:id.includes('BufferGeometryUtils')?utils:id.startsWith('@/')?load(id.slice(2)):
+  id.endsWith('.json')?JSON.parse(fs.readFileSync(path.resolve(path.dirname(file),id),'utf8')):id.startsWith('.')?load(path.resolve(path.dirname(file),id)):req(id);
+ vm.runInContext('(function(exports,module,require){'+code+'\n})',context,{filename:file})(mod.exports,mod,r);cache.set(file,mod.exports);return mod.exports;}
+ Object.assign(context,{DecompressionStream,Blob,TextDecoder,TextEncoder,AbortController,setTimeout,clearTimeout,setImmediate});if(search.includes('prebuilt'))context.__pbKeepCpu=true;
+ if(poison)context.__imgPoison=(arr,name)=>new Proxy(arr,{get(t,k){if(typeof k==='string'&&/^\d+$/.test(k))throw new Error('freed geometry read: '+name);const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v;}});
+ if(process.env.PROBE&&search.includes('prebuilt'))context.__pbProbe=+process.env.PROBE;
+ const fetchCalls=[];context.fetch=async url=>{fetchCalls.push(url);const file=path.join(base,'public',url.split('?')[0]);if(!fs.existsSync(file))return {ok:false,status:404};const b=fs.readFileSync(file);
+  return {ok:true,status:200,json:async()=>JSON.parse(b.toString()),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
+ const mem=[];const lb=load('lib/loadBeacon.ts'),steps=[],orig=lb.beacon;lb.beacon=(s,...r)=>{steps.push(s);if(process.env.MEM&&global.gc&&/^w:|pb:done/.test(s)){global.gc();const m=process.memoryUsage();mem.push(s.padEnd(16)+' heap '+(m.heapUsed/1048576).toFixed(0)+' ab '+(m.arrayBuffers/1048576).toFixed(0));}return orig(s,...r);};
+ // image mode: correctly rounded Math while the town MODULES load (module-level constants), as components/root/gameLoader.ts does
+ const crLoad=search.includes('prebuilt=1')&&!search.includes('pbmath=0')?crm.install(Math):null;let worldMod;try{worldMod=load('lib/town/world.ts');}finally{crLoad&&crLoad();}
+ const fl=load('lib/fastload.ts'),scene=new T.Scene(),t0=Date.now(),gen=worldMod.buildTownSteps(scene);let waits=0,paused=0,slice=0,played=false;
+ let W;for(;;){if(plan.play!=null&&slice>=plan.play)played=true;fl.paceSlice(plan.pace&&!played,0);const r=gen.next();fl.paceSlice(false);slice++;if(r.done){W=r.value;break;}if(r.value===undefined&&plan.pace&&!played)paused++;if(plan.between&&!played)plan.between(scene,fl);if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setImmediate(res));waits++;}
+ const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
+ const data={};for(const k of DATA)data[k]=JSON.stringify(W[k]);
+ // final scene: every object that is not an island chunk (path, type, name, transform, geometry counts) + the prop specs by value
+ const rnd=v=>Math.round(v*1e4)/1e4,objs=[];scene.traverse(o=>{if(o.name.startsWith('island-chunk-')||o.name.startsWith('fishing-backdrop-'))return;/* the backdrop: made during the stream in image mode, at Town's idle time otherwise */const g=o.geometry,p=g&&g.getAttribute&&g.getAttribute('position');
+  objs.push([o.type,o.name,o.visible,...o.matrixWorld.elements.map(rnd),p?p.count:-1,g&&g.index?g.index.count:-1,o.material&&!Array.isArray(o.material)?o.material.type:''].join(','));});
+ data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
+ data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data,paused,slices:slice};
+}
+const md5=s=>crypto.createHash('md5').update(s).digest('hex');
+function digest(R){const buf=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength);
+ const keys=[],h=crypto.createHash('md5');for(const c of R.chunks){const g=c.geometry,tag=c.userData.mergeIndex+':'+c.name.replace(c.material.uuid+':','')+':'+c.material.type+':'+c.castShadow;keys.push(tag);h.update(tag);
+  for(const k of Object.keys(g.attributes).sort()){h.update(k+g.attributes[k].itemSize);h.update(buf(g.attributes[k]));}if(g.index)h.update(buf(g.index));
+  h.update(JSON.stringify([c.userData.pieces,c.userData.shadowCount,c.userData.lampLod]));}
+ const d={chunkKeys:md5(keys.join('\n')),chunkBytes:h.digest('hex'),chunks:R.chunks.length};for(const k of [...DATA,'propSpecs'])d[k]=md5(R.data[k]??'');d.scene=R.data.scene;d.sceneObjects=R.data.sceneObjects;return {d,objList:R.data.objList,steps:R.steps};}
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
+const fakeInfo={memory:{geometries:0,textures:0},render:{calls:0,triangles:0},programs:[]};
+const between=(r)=>(scene,fl)=>{const x=r();// what can run on the title between two warm slices
+ if(x<.3){fl.paceSlice(true,0);fl.paceDue();fl.paceIdle();fl.paceSlice(false);}// a second stepWarm while one is running: a no-op slice
+ else if(x<.6){void (fakeInfo.memory.geometries+fakeInfo.render.calls+fakeInfo.programs.length);}// renderer.info read
+ else{let n=0;scene.traverse(()=>{n++;});}};// a walk over the scene so far (the compile slice's object list)
+const modes=(process.env.MODES||'device,image').split(','),quick=process.env.TS_QUICK==='1',seeds=quick?1:+(process.env.SEEDS||5),fails=[];
+for(const mode of modes){const search=mode==='image'?'?look=comic&prebuilt=1':'?look=comic';
+ if(mode==='image')assert.ok(fs.existsSync(path.join(base,'public/island/current.json')),'run scripts/bake-island.cjs first');
+ const runs=[];const go=async(name,plan)=>{const t=Date.now(),R=await world(search,false,plan);runs.push({name,...digest(R),paused:R.paused,slices:R.slices});
+  console.log(`${mode} ${name.padEnd(9)} ${R.chunks.length} chunks, ${R.data.sceneObjects} objects, ${R.slices} slices, ${R.paused} pauses taken, ${((Date.now()-t)/1000).toFixed(0)} s`);};
+ await go('straight',{pace:false});if(!quick)await go('every',{pace:true});
+ const every=runs[1]||{slices:150000};if(!quick)assert.ok(every.paused>runs[0].paused+100,mode+': the paced build took no pause points ('+every.paused+')');
+ for(let s=1;s<=seeds;s++){const r=rng(s*7919);await go('mixed'+s,{pace:true,between:between(r),play:Math.floor(r()*every.slices)});}
+ assert.ok(runs.slice(1).every(r=>r.paused>100),mode+': a paced build took no pause points');
+ const A=runs[0];for(const B of runs.slice(1))for(const k of Object.keys(A.d))if(A.d[k]!==B.d[k]){fails.push(`${mode} ${B.name}: ${k} differs`);
+  if(k==='scene'){const a=new Set(A.objList),b=new Set(B.objList);console.log('  only straight:',A.objList.filter(x=>!b.has(x)).slice(0,4).map(x=>x.slice(0,140)),'\n  only '+B.name+':',B.objList.filter(x=>!a.has(x)).slice(0,4).map(x=>x.slice(0,140)));}}
+ console.log(`${mode}: ${runs.length} builds, scene ${A.d.scene}, chunks ${A.d.chunks} (${A.d.chunkBytes.slice(0,10)}), ${DATA.length} data arrays + prop specs: ${fails.filter(f=>f.startsWith(mode)).length?'DIFFER':'identical'}`);}
+assert.deepEqual(fails,[],'pause points changed the island:\n'+fails.join('\n'));
+console.log('title-smooth: ok');process.exit(0);
+})().catch(e=>{console.error(e&&e.stack||e);process.exit(1);});

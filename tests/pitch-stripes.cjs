@@ -55,7 +55,7 @@ assert(BEACH_VENUE.sand,'beach court is sand');assert(!/pitchStripes|stripe/i.te
 assert(/Pocket futsal court[\s\S]{0,400}box\(16,\.012,9,'#648c72'/.test(src('lib/town/world.ts')),'pocket futsal turf unchanged (one plain box)');
 
 // 3. Rooftop knockout turf: eight bands as palette boxes (they batch into the existing chunk draw), two shades of the old turf colour.
-{const w=src('lib/town/world.ts');assert(/for\(let i=0;i<8;i\+\+\)box\(24,\.035,5\.5,i%2\?light:dark/.test(w),'rooftop turf in eight 5.5 m bands');
+{const w=src('lib/town/world.ts');assert(/for\(let i=0;i<8;i\+\+\)\{?(?:if\(paceDue\(\)\)yield;)?box\(24,\.035,5\.5,i%2\?light:dark/.test(w),'rooftop turf in eight 5.5 m bands');
  assert(!/box\(24,\.035,44,'#648c72'/.test(w),'the single turf box was replaced, not overlaid');
  assert.equal(S.shadeHex('#648c72',1),'#648c72');assert.notEqual(S.shadeHex('#648c72',S.STRIPE_LIGHT),S.shadeHex('#648c72',S.STRIPE_DARK));}
 
