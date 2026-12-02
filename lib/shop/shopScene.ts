@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {warmCompileAsync} from '@/lib/graphics/warmQueue';import {lagOn} from '@/lib/lagSwitches';
+import {warmCompileAsync} from '@/lib/graphics/warmQueue';import {keepRoomPrograms} from '@/lib/graphics/roomKeep';import {lagOn} from '@/lib/lagSwitches';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,profileFor,type PlayerMotion,type PlayerRig} from '../graphics/player';
@@ -577,9 +577,9 @@ function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,op
    shell.onBeforeRender=()=>{try{pending=typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}catch{pending=null;}};
    if(lagOn('warm'))pending=warmCompileAsync(renderer,scene,camera,{target:warm,enter:applyRoomState,exit:restoreIslandState,tag:'shop'});/* lag_warm: one program per island frame, pinned (lib/graphics/warmQueue.ts); compile() carries the look's chunks like render() */
    else{applyRoomState();const prev=renderer.getRenderTarget();
-   try{renderer.setRenderTarget(warm);renderer.render(shell,camera);}finally{renderer.setRenderTarget(prev);restoreIslandState();}}
+   try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>renderer.render(shell,camera));/* lag_roomkeep (lib/graphics/roomKeep.ts) */}finally{renderer.setRenderTarget(prev);restoreIslandState();}}
    if(pending)await (pending as Promise<unknown>).catch(()=>{});if(disposed){warm.dispose();return;}
-   applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev2);restoreIslandState();warm.dispose();}},
+   applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>renderer.render(scene,camera));}finally{renderer.setRenderTarget(prev2);restoreIslandState();warm.dispose();}},
   /** The shop becomes the page's view: its render state, listeners, party seam and loop; a fresh arrival at the door. */
   activate(){if(!hosted||disposed)return;applyRoomState();listen(true);covered=false;arriveVisit();wake();},
   /** Back to the island: loop and listeners stop, the island's render state comes back; the scene stays built for the next visit. */

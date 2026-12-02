@@ -66,5 +66,18 @@ ok('dedupe: shared materials compile once; casters get a depth twin with a plain
  ok('wiring: Town creates / steps / reports the queue behind lagOn(warm); rooms route prepareGpu through warmCompileAsync only with lag_warm',()=>{
   const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/lagOn\('warm'\)&&!warmQ\)try\{warmQ=createWarmQueue/);assert.match(town,/warmQ\?\.frameStart\(\);renderer\.render\(scene,camera\);warmQ\?\.frameEnd\(\)/);assert.match(town,/warmQ\.step\(undefined,/);
   for(const f of ['lib/museum/museumScene.ts','lib/konbini/konbiniScene.ts','lib/arcade/arcadeRoomScene.ts','lib/shop/shopScene.ts']){const s=fs.readFileSync(path.join(base,f),'utf8');assert.match(s,/lagOn\('warm'\)\??[^;]*warmCompileAsync\(renderer,scene,camera,\{target:/,f);assert.match(s,/renderer\.compileAsync\(scene,camera\)/,f+': lag_warm=0 keeps compileAsync');}});
+ ok('headroom (smooth-warm2): no compile when this frame already used > ELAPSED_MS before the step; compiles when it has headroom',()=>{const {r,q}=island(6);r.tick(W.START_MS);
+  r.tick(33);q.step(33,false,r.now()-W.ELAPSED_MS-1);assert.equal(r.programs.length,0,'a heavy frame compiles nothing');
+  r.tick(33);q.step(33,false,r.now()-5);assert.equal(r.programs.length,1,'a light frame compiles one');
+  const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(src,/trainRideStore\.get\(\)\.riding,now\);\/\* lag_warm/,'Town passes the frame start');});
+ ok('room job completion is O(pending): counted per job, no scan of every made program',()=>{const src=fs.readFileSync(path.join(base,'lib/graphics/warmQueue.ts'),'utf8');assert.doesNotMatch(src,/made\.every/);assert.match(src,/j\.out<=0/);});
+ ok('lag_roomkeep (smooth-warm2): default ON, &lag_roomkeep=0 / &lag=0 off; programs a room prepare links get +1 use, once; off = untouched',()=>{
+  const L=tsLoad('lib/lagSwitches.ts');assert.equal(L.lagOn('roomkeep',''),true);assert.equal(L.lagOn('roomkeep','?lag_roomkeep=0'),false);assert.equal(L.lagOn('roomkeep','?lag=0'),false);
+  const K=tsLoad('lib/graphics/roomKeep.ts',{'@/lib/lagSwitches':L});const old={usedTimes:1};const r={info:{programs:[old]}};
+  const made=()=>{const p={usedTimes:1};r.info.programs.push(p);return p;};
+  const a=K.keepRoomPrograms(r,made,true);assert.equal(a.usedTimes,2);assert.equal(old.usedTimes,1,'programs from before are not kept');
+  K.keepRoomPrograms(r,()=>{a.usedTimes++;},true);assert.equal(a.usedTimes,3,'a kept program is never kept twice');assert.equal(K.keptRoomPrograms(r),1);
+  const b=K.keepRoomPrograms(r,made,false);assert.equal(b.usedTimes,1,'switch off: untouched');
+  for(const f of ['lib/museum/museumScene.ts','lib/konbini/konbiniScene.ts','lib/arcade/arcadeRoomScene.ts','lib/shop/shopScene.ts']){const src=fs.readFileSync(path.join(base,f),'utf8');assert.ok((src.match(/keepRoomPrograms\(renderer,/g)||[]).length>=2,f+' wraps its prepare compile + warm draw');}});
  console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
 })();

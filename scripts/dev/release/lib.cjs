@@ -65,10 +65,12 @@ const PROFILES = {
   desktop: { eng: 'chrome', viewport: { width: 1440, height: 900 } },
   deskwk: { eng: 'webkit', viewport: { width: 1440, height: 900 } }, // desktop Safari-like (title-smooth verify: ?prebuilt=1 timings)
 };
+// WebKit has no --mute-audio: every WebKit context gets this before any page code (AGENT-MACHINE-RULES.md "Sound")
+const MUTE = () => { const P = HTMLMediaElement.prototype, play = P.play; P.play = function () { try { this.muted = true; this.volume = 0; } catch {} return play.apply(this, arguments); }; for (const K of ['AudioContext', 'webkitAudioContext']) { const C = window[K]; if (!C) continue; window[K] = class extends C { constructor(...a) { super(...a); try { const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); Object.defineProperty(this, 'destination', { get: () => g }); } catch {} } }; } };
 async function launch(eng) {
   const P = pw();
   const b = eng === 'webkit' ? await P.webkit.launch({ headless: true })
-    : await P.chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+    : await P.chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', ...(process.env.FI_CHROME_ARGS || '').split(' ').filter(Boolean)] });
   onCleanup(() => b.close());
   return b;
 }
@@ -80,6 +82,7 @@ function ctxOpts(profile) {
 // staff flag (dev hooks / no-gating) + optional "welcome done" so first-run screens do not interfere
 async function newContext(browser, profile, { welcome = false, extra = {} } = {}) {
   const ctx = await browser.newContext({ ...ctxOpts(profile), ...extra });
+  if (browser.browserType && browser.browserType().name() === 'webkit') await ctx.addInitScript(MUTE);
   await ctx.addInitScript(w => { try { localStorage.setItem('fi-staff', '1'); if (w) localStorage.setItem('fi2-welcome-v1', 'completed'); } catch {} }, welcome);
   return ctx;
 }
@@ -89,6 +92,7 @@ async function persistentContext(profile, { eng } = {}) {
   const o = { ...ctxOpts(profile), headless: true };
   const ctx = e === 'webkit' ? await pw().webkit.launchPersistentContext(udd, o) : await pw().chromium.launchPersistentContext(udd, { ...o, channel: 'chrome', args: ['--mute-audio', '--use-angle=metal'] });
   onCleanup(async () => { try { await ctx.close(); } catch {} try { fs.rmSync(udd, { recursive: true, force: true }); } catch {} });
+  if (e === 'webkit') await ctx.addInitScript(MUTE);
   await ctx.addInitScript(() => { try { localStorage.setItem('fi-staff', '1'); localStorage.setItem('fi2-welcome-v1', 'completed'); } catch {} });
   return ctx;
 }
@@ -183,5 +187,5 @@ function writeJson(file, obj) { if (!file) return; fs.mkdirSync(path.dirname(pat
 // JSON result: --json=<file> or <tmpdir>/fi-release/<tool>-<time>.json (never inside the repo); returns the path
 function saveJson(opt, tool, obj) { const f = typeof opt.json === 'string' ? opt.json : path.join(os.tmpdir(), 'fi-release', `${tool}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`); writeJson(f, obj); return f; }
 
-module.exports = { saveJson, ROOT, REPO, cli, baseUrl, run, onCleanup, trackPid, cleanup, swapUsedMB, waitSwap, heavyLock, sleep, pw, PROFILES, launch, newContext, persistentContext, watch, isPack, READY, play, openTitle,
+module.exports = { MUTE, saveJson, ROOT, REPO, cli, baseUrl, run, onCleanup, trackPid, cleanup, swapUsedMB, waitSwap, heavyLock, sleep, pw, PROFILES, launch, newContext, persistentContext, watch, isPack, READY, play, openTitle,
   beaconSteps, beaconNames, pbChoice, chunkCount, pbState, failRecord, hideTab, blockMain, NET, cdp, throttleProxy, wcPids, footprintMB, footprintSampler, table, sec, reporter, writeJson };
