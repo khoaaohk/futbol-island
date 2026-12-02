@@ -2592,7 +2592,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   if(snapIn){const S=snapIn;try{
     placeSnapLeftovers(scene,S.data.handles,S.data.leftovers,k=>{const m=S.mats.byKey.get(k);if(!m)throw new Error('snap: no material '+k);return m;},r=>r.live==='ferry'||r.live==='trainTube'?'skip':snapLive?.get(r.name)??null);
     for(const u of S.data.handles.umbrellas??[]){const o=findByPath(scene,u.path.split('/')) as T.Mesh|null;if(!o)throw new Error('snap: umbrella '+u.path);umbrellaReaction.register(o,u.floor??0,[],{boxes:u.boxes,radius:u.radius});}
-    {const cb=snapLive?.get('half-time-cafe-board');if(cb){town.add(cb);cb.updateMatrixWorld(true);}}/* snap-next: pb_tex's live chalkboard quad (café split; not in the snapshot, which was baked with pb_tex off) */
+    {const cb=(snapLive as Map<string,T.Object3D>|null)?.get('half-time-cafe-board');if(cb){town.add(cb);cb.updateMatrixWorld(true);}}/* snap-next: pb_tex's live chalkboard quad (café split; not in the snapshot, which was baked with pb_tex off) */
     ferry.updateMatrixWorld(true);snapLive=null;snapRelease();beacon('snap:placed');
   }catch(e){snapFallback('place',e);prebuiltFail('snap');throw new PrebuiltFallback('snap');}}if(paceDue())yield;
   for(const [key,batch] of (image?new Map<string,Batch>():batches)){const {material,castShadow}=batch;
