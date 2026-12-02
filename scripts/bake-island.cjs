@@ -65,6 +65,7 @@ const chunksIn=items.map(({m,g,tag})=>{const attributes={};for(const k in g.attr
 hash.update('pack-v2-q1');// pb-size: the pack codec is part of the bake identity
 // packs-stable (Dec 1 2026): stable keys + content-defined grouping + content-addressed files (scripts/bake-island-stable.cjs); FI_PACK_STABLE=0 = old
 const stableOn=process.env.FI_PACK_STABLE!=='0';if(stableOn)hash.update('stable-v3');
+const areasOn=stableOn&&(process.env.FI_PACK_LAYOUT||'areas')==='areas';if(areasOn)hash.update('areas-v1');// area-packs: packs by 100 m tile (scripts/island-area-plan.cjs); FI_PACK_LAYOUT=rings = before
 const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
 fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});
 let pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
@@ -73,6 +74,7 @@ const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look);
 if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
 r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
 const wi=D.writeWorldFiles(r,out,look);
+if(process.env.FI_RINGREF==='1'){const rr=path.join(root,'_ringsref');fs.rmSync(rr,{recursive:true,force:true});fs.cpSync(out,rr,{recursive:true});}// area-packs: the v2 ring packs kept for tests (tests/packs-stable.cjs, tests/area-packs.cjs); never in a release build
 const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,prune:false});// packs-stable: stable keys, content-addressed /island/p/
 // publish: current.json last; older bakes of this look go
 for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});
