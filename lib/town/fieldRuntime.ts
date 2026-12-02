@@ -36,6 +36,7 @@ import {maxTurnRate,createControlState,stepControl,settlePace,MOTION} from './ma
 import {VENUES,LIVE_VENUES,BEACH_TOUCHLINE_FLAGS_Y,liveWorldX,liveWorldZ,liveWorldYaw,liveFieldPoint,type Venue,type LiveVenue,type LiveFormat} from './venues';
 import {quizOutcomeStep,quizAnswerRevealed,lessonPositions,lessonVisualFrame,lessonStepSeconds,loftPeak,type FieldSession} from './formatLessons';
 import {lagOn} from '../lagSwitches';
+import {stadiumWatched} from './stadiumLag';
 /** lag_players: new match rigs per frame (all fields), and pre-built rigs per frame for an awake field not yet on screen. */
 /** lag-3 (R2): a field on screen whose near edge is within LAG_CLEAR_VIEW_M of the camera (players legible: the same radius + 45 m as the
  *  sim's `immediate` zone) builds all its missing rigs at once, as before (never a half team in clear view); a dormant field within
@@ -85,7 +86,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const entries:Entry[]=LIVE_VENUES.map((venue,i)=>{const root=new T.Group();root.name='match-'+venue.id;root.position.y=venue.elevation??0;scene.add(root);const ball=new T.Mesh(ballGeo,ballMat);ball.castShadow=true;root.add(ball);const ballReset=createBallReset(root,ball,ballMat);const sim=new MatchSim(270+i*41,venue.id);sim.windupScale=liveGameSpeed(venue.id);sim.receiveSettle=settlePace(venue.width,liveGameSpeed(venue.id));return {humans:new Map(),slotDress:new Map(),benchPool:[],choreo:createChoreo(venue.yaw??0),comboView:createComboView(venue.yaw??0),liveFrame:createLiveFieldFrame(venue.id),clock:createMatchUpdateClock(),venue,root,sim,rigs:new Map(),ball,label:new Map(),lastLesson:'',effects:createMatchEffects(root,venue),ballPhysics:createLiveBallPhysics(liveGameSpeed(venue.id),venue,venue.sand?SAND_RESTITUTION:undefined),ballSound:createLiveBallSound(venue,liveGameSpeed(venue.id)),ballReset};});
  /** The walking ball's kick / bounce / receive sounds for the live ball (Town wires islandSound.ball; null = silent). */
  let ballSoundPlay:LiveBallSoundPlay|null=null;
- const stats={ticks:0,visiblePlayers:0,culledPlayers:0,skippedPoses:0,rigs:0,matchTime:0,dormant:0};let playerCulling=true;
+ const stats={ticks:0,visiblePlayers:0,culledPlayers:0,skippedPoses:0,rigs:0,matchTime:0,dormant:0,idlePlayers:0,idleStadium:false};let playerCulling=true;
  const playerView=new T.Sphere(new T.Vector3(),7);
  // Live-match cost (LIVE-MATCH-COST-NOV30.md, liveMatchCost.ts): who draws far, who casts, who the feed alone needs. Draws are
  // collected while posing and issued at the end in the batch's section order [casters | main only | feed only].
@@ -155,7 +156,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  // came into view: 47-151 ms on a phone-class CPU. Now at most LAG_RIGS_PER_FRAME new rigs per frame over all fields, nearest the camera
  // first, and an awake field that is not on screen yet (inside sleep radius + 40-60 m of the player, so about to be seen) pre-builds one
  // rig per frame. A lesson or a field with a human on it builds everything at once, as before.
- const lagPlayers=lagOn('players');let rigsBuiltThisFrame=0;const missingScratch:{id:string;d:number}[]=[],allowScratch=new Set<string>();
+ const lagPlayers=lagOn('players'),lagIdle=lagOn('matchidle');let rigsBuiltThisFrame=0;const missingScratch:{id:string;d:number}[]=[],allowScratch=new Set<string>();
  function buildRig(e:Entry,token:Entry['liveFrame']['tokens'][number]):PlayerRig{
   const v=e.venue,rig=createPlayer(token.id,token.home?'home':'away',false);const shirtNumber=classicShirtNumber(v.id,token.id);rig.setShirtNumber(shirtNumber);const dress=e.slotDress.get(token.id)??fieldTokenDress(v.id,token,shirtNumber,!!e.sim.players[token.id]?.isGK,liveMatchKits(v.id,!!v.sand,joinableFormat(v.id)));if(e.slotDress.has(token.id))dressJoinedRig(rig,dress);else rig.setBeanLook(dress.look,dress.outfit);e.rigs.set(token.id,rig);stats.rigs++;rigsBuiltThisFrame++;return rig;
  }
@@ -178,7 +179,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  if(session){if(outcomeStep!==undefined&&outcomeStep!==null)session.outcomeProgress=Math.min(1,(session.outcomeProgress??0)+(active&&!session.outcomePaused?dt:0)/lessonStepSeconds(session.lesson.steps[outcomeStep]));else session.outcomeProgress=0;}
  const visualSession=session&&outcomeStep!==undefined&&outcomeStep!==null?{...session,step:outcomeStep,progress:session.outcomeProgress??0}:session;
 
- rigsBuiltThisFrame=0;batch.begin();stats.visiblePlayers=0;stats.culledPlayers=0;stats.skippedPoses=0;stats.dormant=0;stats.ticks++;stats.matchTime=time;
+ rigsBuiltThisFrame=0;batch.begin();stats.visiblePlayers=0;stats.culledPlayers=0;stats.skippedPoses=0;stats.dormant=0;stats.idlePlayers=0;stats.idleStadium=false;stats.ticks++;stats.matchTime=time;
  camera.updateMatrixWorld();frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));lodBegin(camera,viewportHeight);
  for(const e of entries){const v=e.venue,teaching=session?.format===v.id?session:null;
  // Goal replay (lib/town/goalReplay.ts): while one plays this field draws the replay at its rate (the rigs' dt too: real slow motion);
@@ -201,7 +202,12 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const dormant=!visible&&viewingFormat!==v.id&&!teaching&&(v.id==='beach'||(e.dormant?near>sphere.radius+wakeAt:near>sphere.radius+sleepAt));
  if(dormant!==e.dormant){e.dormant=dormant;if(dormant){e.root.visible=false;e.effects.update(e.sim,0,false,reduced);}}
  if(dormant&&lagPlayers&&near<sphere.radius+LAG_PREBUILD_M)prebuildRig(e);/* lag-3: rigs ready before it wakes */if(dormant){stats.dormant++;continue;}// a joined field is never dormant: the joiner stands on it (`focus`) and the camera shows it
- const immediate=visible||viewingFormat===v.id||camDistance<sphere.radius+45||e.humans.size>0;
+ // lag_matchidle (Dec 2 2026, lib/town/stadiumLag.ts; default OFF): the stadium's match while nobody watches it (the player outside
+ // the bowl or the pitch out of the main view; never joined / viewing / a lesson): its sim steps at the far fields' 10 Hz and its
+ // players count as idlePlayers, not visiblePlayers, so they no longer hold Town's 20 fps standing rest at 30 fps.
+ const idleStadium=lagIdle&&v.id==='stadium'&&!teaching&&!!focus&&!stadiumWatched({x:focus.x,z:focus.z,pitchInView:frustum.intersectsSphere(sphere),joined:e.humans.size>0,viewing:viewingFormat===v.id});
+ if(idleStadium)stats.idleStadium=true;
+ const immediate=!idleStadium&&(visible||viewingFormat===v.id||camDistance<sphere.radius+45||e.humans.size>0);
  const collisionToken=reactions?.states.size?e.liveFrame.tokens.find(token=>reactions.get(e.liveFrame.rows.get(token.id)!.hitId)?.cause==='truck'):undefined;
  const collisionHit=collisionToken?reactions?.get(e.liveFrame.rows.get(collisionToken.id)!.hitId):undefined;
  if(collisionHit)collisionPaused.add(v.id);else collisionPaused.delete(v.id);
@@ -389,8 +395,8 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  // body + sunset-shadow volume; teaching always keeps every participant.
  // A joined human's rig draws like the walking avatar (own meshes in the scene, the avatar itself is hidden: net zero draw calls), so a
  // costume onesie's own material and hood show; the batch would group it under the plain body material (Nov 4 2026, zebra bug).
- if(e.slotDress.has(token.id)){if(rig.root.parent!==scene)scene.add(rig.root);rig.root.visible=inView;if(inView)stats.visiblePlayers++;else stats.culledPlayers++;}
- else if(inView){queue(rig.root,casts,mainIn||!lod.on,feedIn,!!teaching);stats.visiblePlayers++;}else stats.culledPlayers++;// drawn in flush() (section order)
+ if(e.slotDress.has(token.id)){if(rig.root.parent!==scene)scene.add(rig.root);rig.root.visible=inView;if(inView){if(idleStadium)stats.idlePlayers++;else stats.visiblePlayers++;}else stats.culledPlayers++;}
+ else if(inView){queue(rig.root,casts,mainIn||!lod.on,feedIn,!!teaching);if(idleStadium)stats.idlePlayers++;else stats.visiblePlayers++;}else stats.culledPlayers++;// drawn in flush() (section order)
  if(teaching){const s=label(e,token.id,token.label,token.home);s.position.set(px,2.65,pz);s.visible=teaching.quiz&&teaching.answer===null&&Boolean(question&&new RegExp('\\b'+token.label+'\\b').test(question.q));
  if(s.visible&&camera instanceof T.PerspectiveCamera){const center=s.getWorldPosition(new T.Vector3()),up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion),a=center.clone().project(camera),b=center.add(up).project(camera),unit=Math.abs(b.y-a.y)*viewportHeight/2;if(unit>.001){s.scale.set(Math.min(96,Math.max(32,token.label.length*6+14))/unit,18/unit,1);s.position.addScaledVector(up,14/unit);}}
  }}

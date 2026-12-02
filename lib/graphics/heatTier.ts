@@ -27,6 +27,9 @@ export const TIERS:Record<HeatTier,TierSettings>={
  4:tier({maxPixelRatio:1.25,filmDpr:1.25,staticAmbience:true,frameMs:1000/24,shadowSize:1024}),
 };
 export const LOWEST_TIER:HeatTier=4;
+/** lag_stadheat (lib/town/stadiumLag.ts keeps the same numbers for its tests): the stadium re-check never goes below tier 3 and steps
+ *  at most once per 30 s. */
+export const ZONE_MAX_TIER:HeatTier=3,ZONE_GAP_MS=30000;
 
 export type GovernorOptions={
  /** Frame budget at 30 fps (ms); samples arrive normalised to it (islandHeat). */budgetMs:number;
@@ -75,6 +78,32 @@ export class ThermalGovernor{
  /** The calibrated start tier for the session (null until a calibration or a passing probe finished; islandHeat stores it). */calibrated:HeatTier|null=null;
  private cal={phase:'off' as CalPhase,clean:0,need:0,samples:[] as number[],span:0,first:-1,probeFrom:0 as HeatTier,median:0};
  private floorCalm=0;private floorCalmNeeded:number;
+ /** lag_stadheat (Dec 2 2026, lib/town/stadiumLag.ts; default OFF: islandHeat calls zoneChange only with the switch on): the start-up
+  *  check again on entering and on leaving the stadium area. Entering: if the median is over calSlowMs, ONE tier down while there
+  *  (remembered in `from`; the calm rule will not step back above from + 1 while inside), never below ZONE_MAX_TIER, at most once per
+  *  ZONE_GAP_MS. Leaving: back to `from` if the tier is still from + 1, then the same check outside. Never touches floor / calibrated. */
+ private zone={inside:false,phase:'off' as 'off'|'settle'|'measure'|'done',clean:0,samples:[] as number[],span:0,from:-1,lastStep:-Infinity,median:0};
+ get zoneState(){const z=this.zone;return {inside:z.inside,phase:z.phase,from:z.from,median:z.median};}
+ /** The player entered (true) or left (false) the stadium area. Returns the new tier when it changed, else -1. */
+ zoneChange(inside:boolean,now:number):HeatTier|-1{
+  const z=this.zone;if(inside===z.inside)return -1;z.inside=inside;
+  z.phase='settle';z.clean=0;z.samples.length=0;z.span=0;
+  if(!inside&&z.from>=0){const back=z.from as HeatTier;z.from=-1;if(this.tier===back+1){this.restart();return this.set(now,back,`left the stadium: back to tier ${back}`);}}
+  return -1;
+ }
+ private zonePause(){const z=this.zone;if(z.phase==='measure')z.phase='settle';if(z.phase==='settle'){z.clean=0;z.samples.length=0;z.span=0;}}
+ private zoneSample(now:number,interval:number,view:string):HeatTier|-1{
+  const z=this.zone;if(z.phase!=='settle'&&z.phase!=='measure')return -1;
+  if(view!==''){this.zonePause();return -1;}
+  if(z.phase==='settle'){z.clean+=interval;if(z.clean>=this.o.calResettleMs){z.phase='measure';z.samples.length=0;z.span=0;}return -1;}
+  z.samples.push(interval);z.span+=interval;if(z.span<this.o.calMeasureMs)return -1;
+  const sorted=[...z.samples].sort((x,y)=>x-y),mid=sorted[sorted.length>>1];z.samples.length=0;z.span=0;z.median=mid;z.phase='done';
+  if(mid>this.o.calSlowMs&&this.tier<ZONE_MAX_TIER&&now-z.lastStep>=ZONE_GAP_MS){z.lastStep=now;if(z.inside&&z.from<0)z.from=this.tier;this.restart();
+   return this.set(now,(this.tier+1) as HeatTier,`${z.inside?'stadium':'left the stadium'} check: median ${mid.toFixed(0)} ms at tier ${this.tier}`);}
+  return -1;
+ }
+ /** While inside with a stadium step taken, the calm rule never goes above from + 1 (no flapping at the stadium). */
+ private zoneHolds(){const z=this.zone;return z.inside&&z.from>=0&&this.tier<=z.from+1;}
  get calPhase(){return this.cal.phase;}
  get calMedian(){return this.cal.median;}
  get calibrating(){const p=this.cal.phase;return p!=='off'&&p!=='done';}
@@ -105,8 +134,9 @@ export class ThermalGovernor{
  /** Returns the new tier when it changed, else -1. `work` is accepted for API compatibility and not judged (the GPU wait is not in it). */
  sample(now:number,interval:number,work:number,load:number,view=''):HeatTier|-1{
   void work;
-  if(!(interval>0)||interval>250){this.restart();if(this.calibrating)this.calPause();return -1;}
+  if(!(interval>0)||interval>250){this.restart();if(this.calibrating)this.calPause();this.zonePause();return -1;}
   const cal=this.calSample(now,interval,view);if(cal!==null)return cal;
+  {const zs=this.zoneSample(now,interval,view);if(zs!==-1)return zs;}
   const bucket=view+'|'+Math.round(Math.log2(Math.max(0,load)+1)*3);
   if(bucket!==this.bucket){this.bucket=bucket;this.slowFor=this.calmFor=0;this.restart();}
   if(this.windowStart<0)this.windowStart=now;
@@ -128,6 +158,7 @@ export class ThermalGovernor{
    if(now-this.lastUp<this.o.flapMs)this.calmNeeded=Math.min(this.o.maxCalmMs,this.calmNeeded*2);
    return this.set(now,(this.tier+1) as HeatTier,severe?`severe: p90 ${p90.toFixed(0)} ms`:`throttling: median ${mid.toFixed(0)} ms vs baseline ${entry.median.toFixed(0)} ms`);
   }
+  if(this.calmFor>=this.calmNeeded&&this.tier>0&&this.zoneHolds())return -1;
   if(this.calmFor>=this.calmNeeded&&this.tier>0&&this.tier<=this.floor){// above the calibrated tier: only after a long calm, as a probe
    if(this.floorCalm<this.floorCalmNeeded)return -1;
    const c=this.cal;this.floorCalm=0;c.phase='probe-settle';c.clean=0;c.need=this.o.calResettleMs;c.samples.length=0;c.span=0;c.probeFrom=this.tier;this.lastUp=now;
