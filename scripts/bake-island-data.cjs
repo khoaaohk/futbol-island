@@ -6,11 +6,14 @@
 //   chunks-meta.json(.gz)  {v, keys:{order:'merge'}, cloth?, chunks:[ChunkMetaV1 + shadow + backdrop] in mergeIndex order}
 //   world-index.json       what exists (files, sizes, hashes) so one fetch tells the device
 // usage: node --expose-gc scripts/bake-island-data.cjs [--look=comic] [--out=<dir>] [--leftovers]
+// opts.snap (snap-bake, Dec 1 2026): capture hooks of scripts/bake-island-snap.cjs {onModule(file,exports), begin(load), beacon(step,scene), end(world,scene)}:
+// read-only observers (exports wrapped to record material recipes / handles); the build's bytes do not change (tests/snap-bake.cjs (e)).
 // As a module: require('./bake-island-data.cjs').bakeWorld(search, opts) → {world, scene, chunks, load, data, meta, ...} (tests).
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three'),ts=req('typescript');
 let utilsP=null;
-async function sandbox(search){
+let canvasSeq=0;
+async function sandbox(search,hooks={}){
  const utils=await(utilsP??=import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js'));
  const cache=new Map(),storage=new Map(),gradient={addColorStop(){}};let seed=12345;
  const M=Object.create(Math);M.random=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
@@ -18,20 +21,21 @@ async function sandbox(search){
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
  const win=search===null?{addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})}:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})};
  const context=vm.createContext({process:{env:{}}/* town-bake: modules Town loads after the world (scripts/bake-town.cjs) read process.env */,console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
-  window:win,CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
+  window:win,CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>{const c={width:0,height:0,getContext:()=>ctx};if(hooks.decoders){/* snap-load: the snapshot bake records each canvas's creation order and its fills (rect / text, with the fill style and font at the call) for the device's standalone sign drawer; reads go to the same shared stub, so nothing a builder measures changes */c.__seq=canvasSeq++;c.__ops=[];const rec=new Proxy(ctx,{get:(o,k)=>k==='fillText'?(t,...a)=>{c.__ops.push(['text',String(t),o.fillStyle,o.font,...a]);}:k==='fillRect'?(...a)=>{c.__ops.push(['rect',o.fillStyle,...a]);}:o[k],set:(o,k,v)=>{o[k]=v;return true;}});c.getContext=()=>rec;}return c;}}});
+ if(hooks.decoders)Object.assign(context,{TextDecoder,TextEncoder});// snap oracle: islandPacks.ts decodePack in this realm (only lib/town/islandPacks.ts / prebuiltIsland.ts read it)
  function load(name){
   let file=path.isAbsolute(name)?name:path.resolve(base,name);if(!fs.existsSync(file)||fs.statSync(file).isDirectory())for(const ext of ['.ts','.tsx','.js'])if(fs.existsSync(file+ext)){file+=ext;break;}
   if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);
   const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,allowJs:true}}).outputText;
   const r=id=>id==='react'?{useSyncExternalStore:(_s,get)=>get(),useEffect(){},useState(){},useRef(){},createContext(){}}:id==='three'?T:id.includes('BufferGeometryUtils')?utils:id.startsWith('@/')?load(id.slice(2)):
    id.endsWith('.json')?JSON.parse(fs.readFileSync(path.resolve(path.dirname(file),id),'utf8')):id.startsWith('.')?load(path.resolve(path.dirname(file),id)):req(id);
-  vm.runInContext('(function(exports,module,require){'+code+'\n})',context)(mod.exports,mod,r);cache.set(file,mod.exports);return mod.exports;}
+  vm.runInContext('(function(exports,module,require){'+code+'\n})',context,{filename:file})(mod.exports,mod,r);cache.set(file,mod.exports);if(hooks.onModule)hooks.onModule(file,mod.exports);return mod.exports;}
  return load;}
 /** search: '?look=comic' etc.; null = a window without location (tests/comic-inert.cjs's shipped island). */
 async function bakeWorld(search='?look=comic',opts={}){
  // installed BEFORE any module loads: module-level constants (track layout, tables) are computed with it too
  const unMath=opts.nativeMath?()=>{}:require('./crMath.cjs').install(Math);
- const load=await sandbox(search),t0=Date.now();
+ const load=await sandbox(search,{onModule:opts.snap&&opts.snap.onModule,decoders:!!opts.snap}),t0=Date.now();if(opts.snap)opts.snap.begin(load);
  const PM=load('lib/town/prebuiltMeta.ts'),PD=load('lib/town/prebuiltData.ts'),LP=load('lib/town/lampPost.ts');
  const lb=load('lib/loadBeacon.ts'),orig=lb.beacon;let scene=null;const lampCandidates=[];let traversalOrder=null;const snaps={};
  const SNAP=['w:elev-drape','w:town-depth','w:canopies','w:batch-prep'];
@@ -39,12 +43,13 @@ async function bakeWorld(search='?look=comic',opts={}){
  lb.beacon=(step,...rest)=>{
   if(step==='w:batch-objects'&&scene){const tw=town();tw.traverse(o=>{const n=o.userData&&o.userData.lampNear;if(n)lampCandidates.push(n);});traversalOrder=PM.traversalMaterialOrder(tw);}
   if(opts.leftovers&&scene&&SNAP.includes(step)){const m=new Map();scene.traverse(o=>{const p=o.geometry&&o.geometry.getAttribute&&o.geometry.getAttribute('position');m.set(o,{p:o.position.toArray(),q:o.quaternion.toArray(),s:o.scale.toArray(),g:o.geometry,a:p&&p.array,v:p&&p.version});});snaps[step]=m;}
+  if(opts.snap)opts.snap.beacon(step,scene);
   return orig(step,...rest);};
  const TR=load('lib/town/trainRunning.ts'),origTR=TR.createTrainRunning;let obstaclesBeforeCleanup;
  TR.createTrainRunning=(sc,obstacles,...rest)=>{if(obstacles)obstaclesBeforeCleanup=obstacles.length;return origTR(sc,obstacles,...rest);};
  // Chrome's correctly rounded Math while the island builds (scripts/crMath.cjs, lane "exact"): the data must come from the island the packs hold
  scene=new T.Scene();let world;try{world=load('lib/town/world.ts').buildTown(scene);}finally{unMath();}const buildMs=Date.now()-t0;
- TR.createTrainRunning=origTR;lb.beacon=orig;
+ TR.createTrainRunning=origTR;lb.beacon=orig;if(opts.snap)opts.snap.end(world,scene);
  const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith(PM.CHUNK_PREFIX))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
  const keyCtx={order:PM.chunkMaterialOrder(chunks)};
  // lamp positions: the merge keeps them in a closure; read them back (prebuiltMeta.probeLampSpots) with lampNear2 replaced

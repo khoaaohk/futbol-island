@@ -49,6 +49,10 @@ export type TrainTools={
  town:T.Group;obstacles:Obstacle[];walkSurfaces:Surface[];
  /** Lighter line (Nov 23 2026, efficiency): default = the heat tier when the world is built is the lowest one (Battery saver). */
  lite?:boolean;
+ /** snap-next (snapshot mode, `pb_snap=1`): build ONLY what the running game needs (the tube + plug + catenary under tubeRoot, update /
+  *  boreDepth, the pole feet / moved count); every static piece (track, poles, stations, portals, rail comic kit, boards) is in the
+  *  baked chunks / leftovers. The catenary's pole arms still come from the row loop's pole rule (static geometry there goes to NoGeo). */
+ liveOnly?:boolean;
 };
 const C={rail:'#5d6166',railTop:'#a7abae',sleeper:'#6f5843',sleeperBed:'#897c6e',ballast:'#9a948a',girder:'#6d5640',pier:'#cbc4b5',wall:'#b8b0a1',wallTop:'#cfc8ba',pole:'#7a5c3e',wire:'#33393a',
  platform:'#d3cbbb',platformSide:'#a8a091',footing:'#6f675b',edge:'#f2c230',plaster:'#f0e6cc',timber:'#5e4630',deck:'#a57f57',roof:'#566270',ridge:'#3d4650',pane:'#a9c9d2',lantern:'#d9483a',cap:'#2c2a28',
@@ -175,6 +179,9 @@ function paperLantern(body:Geo,dark:Geo,x:number,y:number,z:number){
 }
 /** Grounding 2 (grounding.ts): every catenary pole on land (x, z, the plinth's half width); the island's contact shade and the beach's
  *  sand mounds read this after the line is built. Refilled on every build. */
+/** snap-next: a Geo that records nothing (liveOnly: the static paints of the row loop). Always empty: emit() puts nothing. */
+class NoGeo extends Geo{override get empty(){return true;}}
+for(const k of Object.getOwnPropertyNames(Geo.prototype))if(k!=='constructor'&&k!=='empty'&&k!=='build'&&typeof (Geo.prototype as unknown as Record<string,unknown>)[k]==='function')(NoGeo.prototype as unknown as Record<string,unknown>)[k]=()=>{};
 export const catenaryFeet:{x:number;z:number;r:number}[]=[];
 export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  const {put,lit,town,obstacles,walkSurfaces}=tools;
@@ -182,7 +189,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // the post and arm, and their colliders), sleepers as ONE flat strip per row in a sleeper-over-ballast colour (on land it is the
  // ballast's own top, lifted to the sleeper top: 4 fewer tris a row; on the trestle 2 tris instead of 4), and the stations without
  // lanterns, tile courses, ridge ends or the bench. Same paints, same batches: no new draw or program. Higher tiers unchanged.
- const lite=tools.lite??effectiveTier()===LOWEST_TIER;
+ const lite=tools.lite??effectiveTier()===LOWEST_TIER,liveOnly=!!tools.liveOnly;
  const L=trainLayout(),K=L.profile.kind,BED=L.profile.bed,n=TRACK.n;
  const solid=(...os:Obstacle[])=>{for(const o of os){(o as Obstacle&{train?:boolean}).train=true;obstacles.push(o);}};
  const skip=(m:T.Mesh)=>{m.userData.skipRoofObstacle=true;m.userData.train=true;return m;};
@@ -272,8 +279,9 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  const perChunk=Math.round(CHUNK_LENGTH/TRACK_DS);
  for(let c0=0;c0<n;c0+=perChunk){
   const c1=Math.min(n,c0+perChunk),mid=pt((c0+c1)>>1),ox=Math.round(mid.x),oz=Math.round(mid.z);
-  const footings=new Geo(),rails=new Geo(),railTops=new Geo(),sleepers=new Geo(),ballast=new Geo(),girders=new Geo(),piers=new Geo(),wall=new Geo(),wallTop=new Geo(),poles=new Geo(),xdeck=new Geo(),bedTop=new Geo();
-  const rocks=new Geo();G={wall,wallTop,girders,ballast,rocks};
+  const geo=()=>liveOnly?new NoGeo():new Geo();/* snap-next liveOnly: the row loop runs for the poles' arms only */
+  const footings=geo(),rails=geo(),railTops=geo(),sleepers=geo(),ballast=geo(),girders=geo(),piers=geo(),wall=geo(),wallTop=geo(),poles=geo(),xdeck=geo(),bedTop=geo();
+  const rocks=geo();G={wall,wallTop,girders,ballast,rocks};
   for(let i=c0;i<c1;i++){
    const a=pt(i),b=pt(i+1);if(isTunnel(i)||isTunnel(i+1))continue;
    // Rails: a top and two sides per rail per row (no ends, no bottom).
@@ -365,12 +373,13 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // machines (trainRunning.ts buildCrossing), so Phase 1's static unlit poles/lamps were removed at the Phase 3 merge.
 
  // ------------------------------------------------------------------ stations
- const boardMat=tools.boardMaterial(stationAtlas,'tex:station-board:atlas');
+ // snap-next liveOnly: the stations, their boards and the stamp signs are baked (chunks / leftovers; the boards' picture = the atlas)
+ const boardMat=liveOnly?null as unknown as T.Material:tools.boardMaterial(stationAtlas,'tex:station-board:atlas');
  const signPos:number[]=[],signNor:number[]=[],signUv:number[]=[];
- for(const st of TRAIN_STATIONS)buildStation(st);
+ if(!liveOnly){for(const st of TRAIN_STATIONS)buildStation(st);
  // The five stamp-stand signs: ONE textured mesh (both faces of every sign, ~20 triangles), the line's only added draw.
  {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(signPos,3));g.setAttribute('normal',new T.Float32BufferAttribute(signNor,3));g.setAttribute('uv',new T.Float32BufferAttribute(signUv,2));g.computeBoundingSphere();
-  const m=new T.Mesh(g,boardMat);m.name='station-stamp-signs';m.userData.train=true;m.userData.skipRoofObstacle=true;town.add(m);}
+  const m=new T.Mesh(g,boardMat);m.name='station-stamp-signs';m.userData.train=true;m.userData.skipRoofObstacle=true;town.add(m);}}
  function buildStation(st:TrainStation){
   const c=trackAt(st.s),i0=Math.round(st.s/TRACK_DS)%n,bed=BED[i0],south=st.id==='south',top=bed+STATION_PLATFORM_Y,sg=st.side;
   const nrm=leftNormal(c.tx,c.tz),P=(u:number,v:number,y:number)=>[c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v];
@@ -505,7 +514,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // battered stone headwall PORTAL_HALF m either side, leaning back into the slope (PORTAL_LEAN per metre up), its top edge laid
  // along the carved ground at its face (never above the hill), an arch ring round the mouth, and two wing walls running out along
  // the cutting's banks with their tops on the bank. No coping slab, no hood box. Same two paints as before (stone, stoneDark).
- for(const p of [TUNNEL.west,TUNNEL.east]){const west=p===TUNNEL.west,t=trackAt(p.s),o={x:west?-t.tx:t.tx,z:west?-t.tz:t.tz},a={x:o.z,z:-o.x};
+ for(const p of liveOnly?[]:[TUNNEL.west,TUNNEL.east]){const west=p===TUNNEL.west,t=trackAt(p.s),o={x:west?-t.tx:t.tx,z:west?-t.tz:t.tz},a={x:o.z,z:-o.x};
   const R=TUNNEL_HALF_WIDTH,ringR=R+.85,depth=1.5,lean=PORTAL_LEAN,half=PORTAL_HALF;
   const groundAt=(v:number,u:number)=>summitGround(p.x+a.x*v+o.x*u,p.z+a.z*v+o.z*u)-TUNNEL_BED;
   // Nov 24 2026 (owner: a wing slab stood proud of the hillside by the west portal, fins at the headwall ends): the drawn hill is a
@@ -561,7 +570,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   const sag=Math.min(.32,span*span/2600),lift=(j:number)=>{const u=j/rows;return .4-sag*4*u*(1-u);};
   let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){const B=wireRing(i0+j,lift(j));wireSeg(A,B,i0+j-1);A=B;
    if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}
- if(comic&&!lite&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
+ if(comic&&!lite&&!liveOnly&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
  const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();
  // Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the comic wire's number[] lists (~6.6 MB) are copied into the
  // catenary's typed arrays above and never read again; the returned closures kept them alive.

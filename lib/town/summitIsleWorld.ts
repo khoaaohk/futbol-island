@@ -105,7 +105,7 @@ const rockSite=(x:number,z:number,reach:number,top:number)=>{SUMMIT_ROCK_SITES.p
 export const SUMMIT_TREE_SWAY={tree:{value:0},pivot:{value:new T.Vector3()},axis:{value:new T.Vector3(1,0,0)},angle:{value:0},height:{value:5},bend:{value:1}};
 /** The sway's weight at height `dy` over the trunk's base (the shader's formula, for the hanging fruit on the CPU). */
 export const swayWeight=(dy:number,height:number,bend:number)=>Math.pow(Math.max(0,Math.min(1,dy/Math.max(.1,height))),bend);
-function swayShader(mat:T.MeshStandardMaterial){
+export function swayShader(mat:T.MeshStandardMaterial){
  mat.customProgramCacheKey=()=>'summit-tree-sway';
  mat.onBeforeCompile=sh=>{const U=SUMMIT_TREE_SWAY;Object.assign(sh.uniforms,{uSwayTree:U.tree,uSwayPivot:U.pivot,uSwayAxis:U.axis,uSwayAngle:U.angle,uSwayHeight:U.height,uSwayBend:U.bend});
   sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>

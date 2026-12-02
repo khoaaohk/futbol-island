@@ -69,12 +69,16 @@ const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=path.join(base,'public
 fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});
 let pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
 console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, gzip ${(pm.bytes/1048576).toFixed(1)} MB (${pm.filter})`);
-const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look);
+// snap-bake (Dec 1 2026): the data build also records the snapshot-mode material table, handles and leftovers (scripts/bake-island-snap.cjs;
+// read-only capture, tests/snap-bake.cjs (e)); FI_SNAP=0 = off. New world-index entries only: today's client ignores them.
+const snapOn=process.env.FI_SNAP!=='0',SNAP=snapOn?require('./bake-island-snap.cjs'):null,snapCap=snapOn?SNAP.createCapture():null;
+const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look,snapOn?{snap:snapCap}:{});
 if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
 r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
 const wi=D.writeWorldFiles(r,out,look);
 // town-bake (P3, pb_town): townsfolk plan, ride ramps, shore raster (scripts/bake-town.cjs); a failure leaves the device computing them
 if(look==='comic'&&process.env.FI_TOWN_BAKE!=='0')try{const TB=require('./bake-town.cjs');TB.writeTownFiles(TB.bakeTown(r,wi.files.gameplay.sha1),out,wi);}catch(e){console.warn('[town-bake] skipped: '+(e&&e.message));}
+if(snapOn){const sf=SNAP.writeSnapFiles(SNAP.assemble(r,snapCap,look),out);SNAP.addToWorldIndex(out,sf,{shared:false});for(const [k,e] of Object.entries(sf))console.log(`snap ${k}: raw ${(e.raw/1024).toFixed(0)} KB, gzip ${(e.gzip/1024).toFixed(0)} KB`);}
 const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,prune:false});// packs-stable: stable keys, content-addressed /island/p/
 // publish: current.json last; older bakes of this look go
 for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});

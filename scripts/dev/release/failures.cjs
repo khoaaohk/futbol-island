@@ -6,6 +6,7 @@ const CASES = {
   hangall: 'every /island/ request hangs', manifesthang: 'manifest / world-index / chunks-meta / gameplay hang', manifest500: 'manifest.json answers 500',
   corrupt: 'pack #3 has flipped bytes', '404one': 'pack #6 answers 404 once', offline: 'network goes offline 2 s after the title', bw20k: 'packs via a 20 KB/s proxy',
   bw150k: 'packs via a 150 KB/s proxy', hidden: 'tab hidden 20 s, 4 s after Play', block: 'main thread blocked 400 ms every 1.5 s once packs flow', cpu6slow4g: 'Chrome Pixel, 6x CPU, Slow 4G, ?prebuilt=1',
+  snap404: 'snapshot mode (?pb_snap=1): the leftovers file (named in world-index) answers 404 -> today\'s image mode, playable',
 };
 const c = L.cli(`
 failures.cjs <baseUrl> [case ...] [--table] [--json=file] [--timeout=s] [--block=ms@every]
@@ -21,13 +22,15 @@ const unknown = pick.filter(k => !CASES[k]); if (unknown.length) { console.error
 async function runCase(name) {
   const chromeCase = name === 'cpu6slow4g', profile = chromeCase ? 'pixel' : 'iphone';
   const b = await L.launch(L.PROFILES[profile].eng);
-  const held = [], per = {}; let packN = 0, firstPackAt = null, proxy = null;
+  const held = [], per = {}; let packN = 0, firstPackAt = null, proxy = null, snapFile = null;
   try {
     if (name === 'bw20k' || name === 'bw150k') proxy = await L.throttleProxy(base, name === 'bw20k' ? 20000 : 150000);
     const ctx = await L.newContext(b, profile, { welcome: true }), p = await ctx.newPage(), w = L.watch(p);
     await ctx.route(/\/island\//, async r => {
       const u = r.request().url(), pk = L.isPack(u);
       if (pk) { packN++; per[u] = (per[u] || 0) + 1; if (!firstPackAt) firstPackAt = Date.now(); }
+      if (name === 'snap404' && /world-index/.test(u)) { const res = await r.fetch(); const buf = Buffer.from(await res.body()); try { snapFile = JSON.parse(buf.toString()).files.leftovers.file.split('/').pop(); } catch {} return r.fulfill({ response: res, body: buf }); }
+      if (name === 'snap404' && snapFile && u.split('?')[0].endsWith('/' + snapFile)) return r.fulfill({ status: 404, body: 'nf' });
       if (name === 'blockall' && pk) return r.abort('failed');
       if (name === 'hangall') { held.push(r); return; }
       if (name === 'manifesthang' && /manifest\.json|world-index|chunks-meta|gameplay/.test(u)) { held.push(r); return; }
@@ -39,7 +42,7 @@ async function runCase(name) {
       if (proxy && pk) return r.continue({ url: u.replace(/:\/\/[^/]+/, '://127.0.0.1:' + proxy.port) });
       return r.continue();
     });
-    await L.openTitle(p, base, chromeCase ? 'prebuilt=1' : '');
+    await L.openTitle(p, base, chromeCase ? 'prebuilt=1' : name === 'snap404' ? 'pb_snap=1' : '');
     if (chromeCase) await L.cdp(p, { cpu: 6, net: 'slow4g' });
     if (name === 'offline') { await p.waitForTimeout(2000); await ctx.setOffline(true); }
     const timers = [];
@@ -52,14 +55,14 @@ async function runCase(name) {
     const rec = await L.failRecord(p), chunks = pl.ok ? await L.chunkCount(p) : null, pbst = await L.pbState(p), choice = await L.pbChoice(p);
     const title = await p.evaluate(() => document.querySelector('[data-title-state]')?.getAttribute('data-title-state') || (document.querySelector('[data-title-fixing-try]') ? 'fixing-card' : null)).catch(() => null);
     for (const h of held) h.abort().catch(() => {});
-    return { case: name, eng: L.PROFILES[profile].eng + '/' + profile, ok: pl.ok, secToPlayable: pl.playToReady, end: pl.ok ? (pbst || 'device') + (chunks ? ' ' + chunks + 'ch' : '') : 'NOT PLAYABLE (' + (title || 'no title') + ')', choice, counted: rec ? rec.slice(0, 40) : 'no', packReqs: w.packReqs, errs: w.errs.length, err0: w.errs[0] ? w.errs[0].slice(0, 80) : undefined };
+    return { case: name, eng: L.PROFILES[profile].eng + '/' + profile, ok: pl.ok, secToPlayable: pl.playToReady, end: pl.ok ? (pbst || 'device') + (chunks ? ' ' + chunks + 'ch' : '') : 'NOT PLAYABLE (' + (title || 'no title') + ')', choice, snap: name === 'snap404' ? (await L.beaconNames(p, /^snap:/)).join('|').slice(0, 90) : undefined, counted: rec ? rec.slice(0, 40) : 'no', packReqs: w.packReqs, errs: w.errs.length, err0: w.errs[0] ? w.errs[0].slice(0, 80) : undefined };
   } finally { await b.close(); if (proxy) await proxy.close(); }
 }
 L.run('failures', async () => {
   const rows = [];
   for (const k of pick) { try { rows.push(await runCase(k)); } catch (e) { rows.push({ case: k, ok: false, end: 'ERROR ' + String(e.message).slice(0, 80) }); } }
   const f = L.saveJson(c.opt, 'failures', rows);
-  if (c.opt.table) console.log(L.table(rows, ['case', 'eng', 'ok', 'secToPlayable', 'end', 'counted', 'packReqs', 'errs']));
+  if (c.opt.table) console.log(L.table(rows, ['case', 'eng', 'ok', 'secToPlayable', 'end', 'counted', 'packReqs', 'errs', 'snap']));
   const bad = rows.filter(r => !r.ok);
   return { ok: !bad.length, line: `failures ${bad.length ? 'FAIL' : 'PASS'} ${rows.length - bad.length}/${rows.length} playable` + (bad.length ? ' not playable: ' + bad.map(r => r.case).join(',') : ' (slowest ' + Math.max(...rows.map(r => r.secToPlayable || 0)) + ' s)') + ` json ${f}` };
 });
