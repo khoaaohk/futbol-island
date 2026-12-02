@@ -20,13 +20,15 @@ export type RoomPhase='idle'|'loading'|'preparing'|'prepared'|'inside'|'failed';
 export interface RoomSlice{
  /** Await between pieces of work: returns at once while the current slice is under budget; else yields (idle callback / timeout),
   *  waiting while blocked. Rejects with RoomCancelled when the prepare was cancelled. */
- step():Promise<void>;
+ step(force?:boolean):Promise<void>;
  /** 0..1 progress for the door ring. */
  progress(p:number):void;
  readonly cancelled:boolean;
 }
 export interface RoomInstance{prepare(slice:RoomSlice):Promise<void>;enter():void;update?(dt:number):void;render?():void;leave():void;dispose():void;
- /** Approximate GPU bytes held (readout for the beacon). */bytes?():number}
+ /** Approximate GPU bytes held (readout for the beacon). */bytes?():number;
+ /** R4 (optional): true when what the prepared room was dressed with (the player's look, the time of day, ...) no longer matches;
+  *  RoomLayer then releases it and prepares it again (lib/rooms/roomStale.ts). */stale?():boolean}
 export interface RoomModule<C>{create(ctx:C):RoomInstance}
 export interface RoomDef<C>{readonly key:string;load():Promise<RoomModule<C>>;readonly ctx:C}
 export class RoomCancelled extends Error{constructor(){super('room prepare cancelled');}}
@@ -52,7 +54,7 @@ export function createRoomHost(env:RoomHostEnv){
  function makeSlice(t:{cancelled:boolean;urgent:boolean}):RoomSlice{
   let start=env.now();
   return {get cancelled(){return t.cancelled;},progress(p){env.onProgress?.(Math.max(0,Math.min(1,p)));},
-   async step(){if(t.cancelled)throw new RoomCancelled();if(env.now()-start<budget)return;
+   async step(force?:boolean){if(t.cancelled)throw new RoomCancelled();if(!force&&env.now()-start<budget)return;// R4: force = yield now (a sliced builder whose next piece may not fit the budget)
     do{await env.yieldTask(t.urgent);if(t.cancelled)throw new RoomCancelled();}while(!t.urgent&&env.blocked());start=env.now();}};
  }
  /** Release the held / preparing room (dispose; a preparing one is disposed when its prepare settles). */

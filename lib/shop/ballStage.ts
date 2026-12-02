@@ -17,6 +17,7 @@
  * prefers-reduced-motion: no spin preview, no throw inertia, drags turn the ball in 15° steps, the kick is a single quarter turn.
  */
 import * as T from 'three';
+import {studioRenderer} from './studioRenderer';
 import {BALL_VERT,ballFrag,MAX_FILLS,MAX_SHADER_DECALS} from './ballShader';
 import {decalImage,drawPatternMask,loadDecalFonts} from './ballArt';
 import {clubArtReady} from './clubArt';
@@ -93,7 +94,7 @@ const linear=(hex:string)=>new T.Color(hex);
 
 export function createBallStage(canvas:HTMLCanvasElement,opts:StageOpts):BallStage{
  const {coarse,reducedMotion:reduced}=opts;
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'default',preserveDrawingBuffer:false});
+ const renderer=studioRenderer({canvas,antialias:true,alpha:true,powerPreference:'default',preserveDrawingBuffer:false});/* rooms R4: lib/shop/studioRenderer.ts */
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NeutralToneMapping;renderer.toneMappingExposure=1.04;renderer.setClearColor(0,0);
  const dpr=()=>Math.min(window.devicePixelRatio||1,coarse?1.5:2);
  const stats:StageStats={renders:0,rafs:0,uploads:0,programs:0,drawUploads:0,drawTexels:0};

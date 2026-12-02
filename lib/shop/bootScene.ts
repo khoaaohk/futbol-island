@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {studioRenderer} from './studioRenderer';
 import {BOOT_L,HEEL_BREAST,PLATE_V,buildLacesGeometry,buildSoleGeometry,buildStudsGeometry,buildUpperGeometry,eyeletPoints,isFlatSole,plan,shape,studGround,studLayout,sx,clamp,useShape,PART,type PlateArt,type UpperGeometry} from './bootGeometry';
 import {NATURAL_ROUGHNESS,plateFinish,studFinishParams,upperFinish} from './bootMaterials';
 import {ZONE_SIZE,decalPart,paintAt,zoneAt,zoneParams,zoneRay,type ZoneCtx} from './bootZones';
@@ -338,7 +339,7 @@ function disposeScene(sc:T.Scene){sc.traverse(o=>{const m=o as T.Mesh;if(m.isMes
 
 export function createBootScene(canvas:HTMLCanvasElement,opts:BootSceneOptions):BootScene{
  const coarse=opts.coarse,reduced=opts.reducedMotion,detail=coarse?'phone':'desktop';
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'default',preserveDrawingBuffer:false});
+ const renderer=studioRenderer({canvas,antialias:true,alpha:true,powerPreference:'default',preserveDrawingBuffer:false});/* rooms R4: lib/shop/studioRenderer.ts */
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NeutralToneMapping;renderer.toneMappingExposure=1;renderer.setClearColor(0,0);
  const dpr=()=>Math.min(window.devicePixelRatio||1,coarse?1.5:2);
  const stats={rafs:0,frames:0,bakes:0,atlasUploads:0,calls:0,triangles:0};

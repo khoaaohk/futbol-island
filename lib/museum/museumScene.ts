@@ -3,6 +3,7 @@ import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createPlayer,profileFor,type PlayerMotion} from '../graphics/player';
 import {loadCustomization,beanLookFor,playerOutfit} from '../town/customization';
+import {gearOutfit,readIslandGear} from '../shop/islandGear';
 import {getQuizProgress} from '../town/quizProgress';
 import {npcDress} from '../town/beanLooks';
 import {frameCapSlot} from '../town/frameCap';
@@ -13,14 +14,14 @@ import {createStuckWatch} from '../konbini/konbiniPath';
 import {BALL_PLINTH,ROOM,WING,FLOOR,CASE,CASE_PLACES,DESK,GUIDE,TIMELINE,KIT_WALL,WING_PARTITION,GALLERY_SIGNS,ZOOM_STOPS,museumPois,museumObstacles,museumBlocked,findMuseumPath,type MuseumPoi} from './museumLayout';
 import {paintMuseumAtlas,ATLAS,SIGN_RECTS,SIGN_ASPECT,PLACARD,placardRect,TIMELINE_RECT,KIT_RECTS,DESK_RECT,GLOW_RECT,accentOf,type Rect} from './museumAtlas';
 import {museumSfx} from './museumSound';
-import {createExhibitSculptures,SCULPTURE_TOP} from './museumExhibits';
+import {createExhibitSculptures,SCULPTURE_TOP,type ExhibitSculptures} from './museumExhibits';
 import {createBallMaterial} from './wcBalls/ballViewer';
 import {ballDesign} from './wcBalls/designs';
 import {museumRoomHooks,type MuseumHookSource,type MuseumRoomLayer} from '../multiplayer/rooms/museumHooks';
 import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
-import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias} from '../graphics/comicRoomLook';
+import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias,markRoomHostRenderer} from '../graphics/comicRoomLook';
 import {dressMuseum,museumPrintSpec,museumDressCut,MUSEUM_COMIC_PAINT} from './museumComicDress';
 import {kitGeometry} from '../town/comicShopInterior';
 import {printGlowGeometry,roomDressMesh,paintGalleryPrint,GALLERY_PRINT,GALLERY_PRINT_W,GALLERY_PRINT_H} from '../town/comicGalleryInterior';
@@ -51,28 +52,64 @@ const MUSEUM_REMOTE_FPS=20;
 export interface MuseumFriendLayer{update(dt:number,nowMs:number,camera:T.Camera,hideFriends?:boolean):boolean;readonly meRing:boolean;readonly shown?:number;debugFriends?():unknown[];pushOut(p:{x:number;z:number},r:number):boolean;nearestFriend(x:number,z:number,maxM:number):{x:number;z:number}|null;}
 const P0={ground:'#f6f4ef',floor:'#dcd8cf',joint:'#cfcac0',wall:'#f7f5f0',reveal:'#cbc7be',plinth:'#fbfaf7',ink:'#1d1d1b',hair:'#d9d6cf',wood:'#e9e6df'};
 
-export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInput,callbacks:{
+/** The /museum page's builder (synchronous, as before): runs the sliced builder below to the end in one go. */
+export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInput,callbacks:MuseumSceneCallbacks={},opts:MuseumSceneOpts={}){
+ const it=buildMuseumScene(canvas,input,callbacks,opts);for(;;){const r=it.next();if(r.done)return r.value;}
+}
+/** Rooms R4 (lib/rooms/museumRoomModule.ts): `renderer` = the ISLAND's renderer: the museum draws into the island canvas (one WebGL
+ *  context per page), takes the island's pixel ratio and size, sets its own tone mapping / exposure / shadow switch only while it is
+ *  active, attaches its window listeners only while active (activate / deactivate) and never disposes the renderer. Omitted = the
+ *  standalone /museum page, exactly as before. */
+export type MuseumSceneOpts={renderer?:T.WebGLRenderer};
+export type MuseumSceneCallbacks=Parameters<typeof buildMuseumScene>[2];
+/**
+ * The museum builder as a generator (Rooms R4): every bare `yield` is a slice boundary. The page runs it straight through
+ * (createMuseumScene: same order, same objects, synchronous); the in-page room steps it in idle slices of <= 30 ms
+ * (lib/rooms/museumRoomModule.ts), so building the hall never blocks the island for one long task.
+ */
+type MuseumBodyArgs=Parameters<typeof museumSceneBody> extends [unknown,...infer R]?R:never;
+/** rooms-all: an abandoned build (the room host cancelled the prepare mid-way: it.return()) disposes the comic room look it installed
+ *  in its first piece (its heat-tier listener would otherwise leak); a finished build hands the look to the scene (its dispose). */
+export function* buildMuseumScene(...a:MuseumBodyArgs){const track:{look:{dispose():void}|null}={look:null};let done=false;
+ try{const scene=yield* museumSceneBody(track,...a);done=true;return scene;}finally{if(!done)try{track.look?.dispose();}catch{/* best effort */}}
+}
+function* museumSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasElement,input:MuseumSceneInput,callbacks:{
  onNear?:(poi:MuseumPoi|null)=>void;onPrompt?:(x:number,y:number,visible:boolean)=>void;onArrive?:(poi:MuseumPoi)=>void;onExit?:()=>void;
  onZoom?:(view:MuseumZoomView|null)=>void;onFirstFrame?:()=>void;onZoomArrive?:(id:string)=>void;
  /** The walk-through timeline: the case whose year tile you stand on (null when you step off). */
- onTimeline?:(id:string|null)=>void;}={}){
+ onTimeline?:(id:string|null)=>void;}={},opts:MuseumSceneOpts={}){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const renderer=new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
+ const hosted=!!opts.renderer;
+ const renderer=opts.renderer??new T.WebGLRenderer({canvas,antialias:comicRoomCanvasAntialias(),powerPreference:'low-power'});
  const pixelRatio=()=>Math.min(devicePixelRatio||1,mobile?Math.min(1.5,tierSettings().maxPixelRatio):Math.min(2,tierSettings().maxPixelRatio));
- renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;
+ if(!hosted){renderer.setPixelRatio(pixelRatio());renderer.outputColorSpace=T.SRGBColorSpace;}
+ if(hosted)markRoomHostRenderer(renderer);// rooms R4: the look must not wrap the island renderer's render()
  // `?look=comic` (lib/graphics/comicRoomLook.ts): the island look's bands, shade and ink on this renderer; null without the switch.
  // The comic dressing (museumComicDress.ts): floors, dado, frames, cases, lamps, light by time of day. Null without the switch:
  // the shipped gallery is then built exactly as before (every `comic` branch below is skipped).
- const roomLook=installComicRoomLook(renderer),comic=!!roomLook,comicDress=comic?dressMuseum(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
- const P=CL?{...P0,ground:CL.sky,floor:CP.tile,joint:CP.slab,plinth:CP.plinth,reveal:CP.plinthFoot,hair:'#d9c9a8'}:P0;if(CL)renderer.toneMappingExposure=CL.exposure;
+ const roomLook=installComicRoomLook(renderer),comic=!!roomLook;track.look=roomLook;
+ yield;// slice (rooms-all: the look alone, then the dressing)
+ const comicDress=comic?dressMuseum(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
+ const P=CL?{...P0,ground:CL.sky,floor:CP.tile,joint:CP.slab,plinth:CP.plinth,reveal:CP.plinthFoot,hair:'#d9c9a8'}:P0;if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
+ yield;// slice (after the comic dressing: dressMuseum)
  const scene=new T.Scene();scene.background=new T.Color(P.ground);
+ // Hosted: the render state a standalone room page has (its own renderer: no shadow map, exposure 1 / the comic light's, tone mapping
+ // none / the comic curve that installComicLook just set) is applied while the room is active and the island's is put back after.
+ const roomState={tone:comic?renderer.toneMapping:T.NoToneMapping,exposure:CL?.exposure??1,shadows:false};
+ let islandState:{tone:T.ToneMapping;exposure:number;shadows:boolean}|null=null;
+ const sizeTmp=new T.Vector2();
+ function applyRoomState(){if(!hosted||islandState)return;islandState={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled};renderer.toneMapping=roomState.tone;renderer.toneMappingExposure=roomState.exposure;renderer.shadowMap.enabled=roomState.shadows;}
+ function restoreIslandState(){if(!hosted||!islandState)return;renderer.toneMapping=islandState.tone;renderer.toneMappingExposure=islandState.exposure;renderer.shadowMap.enabled=islandState.shadows;islandState=null;}
+ function draw(){if(!hosted){renderer.render(scene,camera);return;}renderer.setRenderTarget(null);renderer.getSize(sizeTmp);renderer.setViewport(0,0,sizeTmp.x,sizeTmp.y);if(roomLook)roomLook.render(scene,camera);else renderer.render(scene,camera);}
  const camera=new T.OrthographicCamera(-8,8,6,-6,.1,80);
  // Gallery light: an even, neutral white wash from above (no warm cast), one key from the front left for form.
  scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight(MUSEUM_LIGHT.sky,MUSEUM_LIGHT.ground,MUSEUM_LIGHT.hemi));const sun=new T.DirectionalLight(CL?.sun??MUSEUM_LIGHT.sun,CL?.direct??MUSEUM_LIGHT.sunIntensity);sun.position.set(...MUSEUM_LIGHT.sunPos);scene.add(sun);
 
  // ---- Shared materials + atlas ---------------------------------------------------------------------------------------------
+ yield;// slice
  const atlasCanvas=paintMuseumAtlas(document.createElement('canvas'),input.open);const atlas=new T.CanvasTexture(atlasCanvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
  const printMat=new T.MeshBasicMaterial({map:atlas,alphaTest:.4,side:T.DoubleSide});if(comic)printMat.toneMapped=false;// the exhibits' own labels and the timeline stay paper white and as readable as shipped (the look's curve greys an unlit white)
+ yield;// slice
  const staticMat=new T.MeshLambertMaterial({vertexColors:true});
  const glassMat=new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.34,depthWrite:false});
  const boxes:T.BufferGeometry[]=[],glass:T.BufferGeometry[]=[],prints:T.BufferGeometry[]=[],shades:T.BufferGeometry[]=[],glows:T.BufferGeometry[]=[];
@@ -108,6 +145,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   for(let xx=-W+2;xx<W;xx+=2)joint(.018,D*2,xx,0);for(let zz=-D+2;zz<D;zz+=2)joint(W*2,.018,0,zz);
   for(let xx=WX0+1.5;xx<WX1;xx+=2)joint(.018,WD,xx,WCZ);for(let zz=-D+2;zz<WZ1;zz+=2)joint(WW,.018,WCX,zz);}
  box(W*2+.4,.12,D*2+.4,0,-.06,0,P.joint);box(WW+.4,.12,WD+.4,WCX,-.06,WCZ,P.joint);
+ yield;// slice
  // Walls (Oct 14 2026, user: "fix this wall, it blends in and hard to tell it's a wall"; lib/museum/museumWalls.ts): the shell,
  // the opening's stubs and lintel, the low kit-wall partition (open central aisle, a gap by the wing opening) and the low front
  // sills (the camera looks in over them, as at the Konbini). Every face is baked to its on-screen tone (lit faces warm white,
@@ -139,6 +177,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   wallBox(s.w+LIP*2,RIM_H,s.d+LIP*2,s.x,top-RIM_H/2+.002,s.z,n=>n.y>.5?WALL_TONES.cap:WALL_TONES.rim);
   if(s.skirt)wallBox(s.w+LIP*2,SKIRT_H,s.d+LIP*2,s.x,s.y0+SKIRT_H/2,s.z,()=>WALL_TONES.skirt);
   for(const a of s.ao)aoBand(s,a);}
+ yield;// slice
  box(2.6,.012,.4,ROOM.doorX,.018,D+.05,P.joint);
  const doorGeo=new T.BoxGeometry(ROOM.doorHalf-.04,2.4,.05),doors=new T.InstancedMesh(doorGeo,glassMat,2);doors.frustumCulled=false;scene.add(doors);
  const doorFrame=new T.Object3D();let doorOpen=1,doorTarget=1;
@@ -153,6 +192,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   print(SIGN_RECTS[id],g.x,g.y,g.z,g.w,h,g.ry);}
  print(SIGN_RECTS.kit,-2.75,1.16,ROOM.partitionZ+.135,1.7,1.7*SIGN_ASPECT);
 
+ yield;// slice
  // ---- Timeline wall, kit wall, information desk -----------------------------------------------------------------------------
  print(TIMELINE_RECT,TIMELINE.x,TIMELINE.y,TIMELINE.z,TIMELINE.w,TIMELINE.w*TIMELINE_RECT.h/TIMELINE_RECT.w);
  KIT_WALL.xs.forEach((x,i)=>print(KIT_RECTS[i],x,KIT_WALL.y,KIT_WALL.z,.8,.8));
@@ -163,15 +203,21 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  {const sx=DESK.x+.5,sz=DESK.z+.12;box(.17,.03,.12,sx+.2,DESK.h+.015,sz,P.ink);box(.135,.008,.09,sx+.2,DESK.h+.033,sz,'#7a5a2e');
   box(.09,.016,.09,sx,DESK.h+.008,sz,'#7a5a2e');box(.1,.05,.1,sx,DESK.h+.041,sz,P.ink);box(.035,.075,.035,sx,DESK.h+.1,sz,'#a57f57');box(.065,.04,.065,sx,DESK.h+.155,sz,'#c2452d');}
 
+ yield;// slice
  // ---- Exhibit plinths ----------------------------------------------------------------------------------------------------------
  const TOP=CASE.plinthH+.04;
  // The sculptures (lib/museum/museumExhibits.ts): one still object per open case, merged into the static mesh.
  // Pieces that should read as lit (the floodlight heads) are unlit prints on the atlas's glow swatch: no extra draw.
  const glowUv=[(GLOW_RECT.x+GLOW_RECT.w/2)/ATLAS,1-(GLOW_RECT.y+GLOW_RECT.h/2)/ATLAS];
- const exhibits=createExhibitSculptures({open:input.open,add:(geo,x,y,z,hex,rx,ry,rz,s)=>add(geo,x,y,z,hex,rx,ry,rz,s),shadow:(x,y,z,rx,rz)=>shade(x,y,z,rx,rz),
+ // Rooms R4: built in groups of cases (one slice each; same sculptures, same merged mesh contents), the page runs them in one go.
+ const exhibits:ExhibitSculptures={built:new Set<string>(),solo:[]};
+ for(const open of sculptureGroups(input.open)){const part=createExhibitSculptures({open,add:(geo,x,y,z,hex,rx,ry,rz,s)=>add(geo,x,y,z,hex,rx,ry,rz,s),shadow:(x,y,z,rx,rz)=>shade(x,y,z,rx,rz),
   glow:geo=>{const g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal')g.deleteAttribute(k);
    const n=g.attributes.position.count,uv=new Float32Array(n*2);for(let i=0;i<n;i++){uv[i*2]=glowUv[0];uv[i*2+1]=glowUv[1];}g.setAttribute('uv',new T.BufferAttribute(uv,2));
    g.setAttribute('aCut',new T.BufferAttribute(new Float32Array(n),1));glows.push(g);}});
+  part.built.forEach(id=>exhibits.built.add(id));exhibits.solo.push(...part.solo);yield;// slice
+ }
+ yield;// slice
  // The World Cup ball plinth (Oct 5 2026): a round pedestal with the 2026 ball on a brass cup; looking at it opens the gallery.
  {const P=BALL_PLINTH;add(new T.CylinderGeometry(P.r,P.r*1.08,P.h,28),P.x,P.h/2,P.z,'#294f43');add(new T.CylinderGeometry(P.r*1.12,P.r*1.12,.05,28),P.x,P.h+.025,P.z,'#e7b94a');
   add(new T.CylinderGeometry(.11,.15,.06,20),P.x,P.h+.08,P.z,'#e7b94a');add(new T.CylinderGeometry(P.r*1.14,P.r*1.14,.04,28),P.x,.02,P.z,'#e7b94a');
@@ -188,6 +234,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   add(new T.BoxGeometry(CASE.w-.1,CASE.glassH,CASE.d-.1),p.x,TOP+CASE.glassH/2,p.z,'',0,0,0,1,glass);box(CASE.w-.1,.012,CASE.d-.1,p.x,TOP+.006,p.z,P.hair);
  });
 
+ yield;// slice
  // ---- Merge static, glass and prints ---------------------------------------------------------------------------------------
  // ---- The walk-through timeline: a runner of year tiles along the back wall. Step on a year: its tile glows, a beam of light
  // finds that case across the room, and the year + title pop up (the cases' own years and titles; nothing new).
@@ -199,6 +246,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  function stepTimeline(){const i=Math.abs(z-tileZ)<.35&&Math.abs(x-tileX0-(TL.length-1)*tileW/2)<TL.length*tileW/2?Math.round((x-tileX0)/tileW):-1;const idx=i>=0&&i<TL.length?i:-1;if(idx===tileIndex)return;tileIndex=idx;
   if(idx<0){tileGlow.visible=beam.visible=false;callbacks.onTimeline?.(null);return;}const e=TL[idx],c=CASE_PLACES[e.id];tileGlow.visible=true;tileGlow.position.set(tileX0+idx*tileW,.035,tileZ);
   beam.visible=true;beam.position.set(c.x,1.6,c.z);museumSfx.flap();callbacks.onTimeline?.(e.id);}
+ yield;// slice
  // The cutaway (museumWalls.ts): walls and what hangs on them, in front of the player within a small ellipse round them, are
  // dithered away, so a wall between the camera and the player never hides or slices them. Two uniforms, set per rendered frame.
  const cut=cutUniforms();
@@ -208,38 +256,50 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  if(comicDress?.dress.body){const g=dressCut(kitGeometry(comicDress.dress.body));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));boxes.push(g);}
  if(comicDress?.dress.glass)glass.push(comicDress.dress.glass.geometry);
  for(const g of boxes)if(!g.attributes.aCut)g.setAttribute('aCut',new T.BufferAttribute(new Float32Array(g.attributes.position.count),1));
+ yield;// slice
  const wallMat=staticMat.clone();addCutaway(wallMat,cut);addCutaway(printMat,cut);
  const staticMesh=new T.Mesh(mergeGeometries(boxes,false)!,wallMat);staticMesh.name='museum-static';scene.add(staticMesh);
  // (Every open case is a sculpture, with no vitrine: an empty glass list gets an empty mesh.)
+ yield;// slice
  const glassMesh=new T.Mesh(glass.length?mergeGeometries(glass,false)!:new T.BufferGeometry(),glassMat);glassMesh.renderOrder=2;scene.add(glassMesh);
  const printMesh=new T.Mesh(mergeGeometries(glows.length?[...prints,...glows.map(g=>{const ix=new T.BufferGeometry();for(const k of Object.keys(g.attributes))ix.setAttribute(k,g.attributes[k]);ix.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));return ix;})]:prints,false)!,printMat);printMesh.name='museum-prints';scene.add(printMesh);
+ yield;// slice
  // Soft contact shadows: one radial-gradient texture (64²), every plinth, desk and sculpture shadow in ONE transparent mesh.
  const shadeCanvas=document.createElement('canvas');shadeCanvas.width=shadeCanvas.height=64;{const g=shadeCanvas.getContext('2d');if(g){const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.26)');gr.addColorStop(.45,'rgba(0,0,0,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);}}
  const shadeTex=new T.CanvasTexture(shadeCanvas);
  const shadeMesh=new T.Mesh(shades.length?mergeGeometries(shades,false)!:new T.BufferGeometry(),new T.MeshBasicMaterial({map:shadeTex,color:'#2a2722',transparent:true,depthWrite:false}));shadeMesh.name='museum-shadows';shadeMesh.renderOrder=1;scene.add(shadeMesh);
+ yield;// slice
  // Comic dressing, the rest: prints + glow in ONE draw on one 512 px atlas (the glow samples its white swatch), light pools in one
  // additive draw. Nothing here animates: the room sleeps as before.
  let galleryPrint:T.CanvasTexture|null=null,dressStats:{triangles:number;kits:number}|null=null;
  if(comicDress){const d=comicDress.dress,addMesh=(g:T.BufferGeometry,mat:T.Material,name:string,order=0)=>{scene.add(roomDressMesh(g,mat,name,order));};
+  yield;// slice
   const pg=printGlowGeometry(d.prints,d.glow,GALLERY_PRINT_W,GALLERY_PRINT_H,GALLERY_PRINT.white);
   if(pg){galleryPrint=new T.CanvasTexture(paintGalleryPrint(document.createElement('canvas'),museumPrintSpec()));galleryPrint.colorSpace=T.SRGBColorSpace;galleryPrint.anisotropy=2;
    const pm=new T.MeshBasicMaterial({map:galleryPrint,vertexColors:true,alphaTest:.45,side:T.DoubleSide});addCutaway(pm,cut);addMesh(dressCut(pg),pm,'museum-dress-print');}
+  yield;// slice
   if(d.pool)addMesh(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'museum-dress-pools',1);
   dressStats={triangles:d.triangles,kits:d.kits};}
  for(const g of [...boxes,...glass,...prints,...shades,...glows])g.dispose();
  staticMesh.matrixAutoUpdate=glassMesh.matrixAutoUpdate=printMesh.matrixAutoUpdate=shadeMesh.matrixAutoUpdate=false;staticMesh.updateMatrix();glassMesh.updateMatrix();printMesh.updateMatrix();shadeMesh.updateMatrix();
 
+ yield;// slice
  // ---- Characters -------------------------------------------------------------------------------------------------------------
+ yield;// slice
  const shadowGeo=new T.CircleGeometry(1,24),shadowMat=new T.MeshBasicMaterial({color:'#2a2722',transparent:true,opacity:.16,depthWrite:false});
  const disc=(s:number)=>{const d=new T.Mesh(shadowGeo,shadowMat);d.rotation.x=-Math.PI/2;d.scale.set(s,s*.7,1);scene.add(d);return d;};
  const progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);
- const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),playerOutfit(custom));const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='museum-player';scene.add(player.root);const playerShadow=disc(.42);
+ yield;// slice
+ const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),gearOutfit(playerOutfit(custom),readIslandGear()));/* rooms-all: the Kit Shop gear worn, as on the island */const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='museum-player';scene.add(player.root);const playerShadow=disc(.42);
+ yield;// slice
  const guide=createPlayer('museum-guide-ada','neutral',true,true);guide.setProfile(profileFor('npc',44));
  {const d=npcDress({id:'museum-guide-ada',role:'Museum guide',character:'female',face:'deep',clothing:'classic'});d.look.headwear='none';guide.setBeanLook(d.look,{...d.outfit,shirt:P.ink,shirt2:P.plinth});}
  guide.root.name='museum-guide';scene.add(guide.root);const guideShadow=disc(.42);guideShadow.position.set(GUIDE.x,.03,GUIDE.z);
  const guideMotion:PlayerMotion={travelMode:'walk',facing:GUIDE.yaw,lookY:1.4,ready:.1};
 
+ yield;// slice
  // ---- State ------------------------------------------------------------------------------------------------------------------
+ yield;// slice
  const obstacles=museumObstacles(),pois=museumPois(),camYaw=-.36;if(comicDress)obstacles.push(...comicDress.obstacles);
  const blocked=(px:number,pz:number,r=.3)=>museumBlocked(px,pz,obstacles,r);
  let x:number=ROOM.doorX,z=D+.2,vx=0,vz=0,yaw=Math.PI,time=0,frame=0,last=0,slot=0,disposed=false,covered=false,leaving=false,settle=1,draws=0,frames=0,greet=reduced?0:1.8,stride=0,steps=0;
@@ -259,6 +319,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  for(const o of exhibits.solo){const mesh=new T.Mesh(o.geometry,staticMat);mesh.position.set(o.x,o.y,o.z);mesh.rotation.set(o.rx,o.ry,0);mesh.scale.setScalar(o.s);mesh.name=o.name;
   if(o.name==='museum-telstar')telstar=mesh;else{mesh.matrixAutoUpdate=false;mesh.updateMatrix();}scene.add(mesh);}
 
+ yield;// slice
  // ---- Zoom (the vending/Konbini close-up: an eased orthographic move onto the real case) ------------------------------------
  const stops:Stop[]=ZOOM_STOPS.map(id=>{
   if(id==='timeline')return {id,label:'Timeline wall',x:TIMELINE.x,y:TIMELINE.y,z:TIMELINE.z,yaw:0,w:TIMELINE.w,h:TIMELINE.h+.3,elev:.12};
@@ -347,7 +408,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
   const remote=museumRoomHooks.frame(dt,now,camera);if(friends?.meRing)playerShadow.visible=false;
   // The wall cutaway follows the player (view space; this loop only runs while something moves).
   updateCut(cut,player.root.visible,x,z,camera);
-  renderer.render(scene,camera);draws++;if(!firstFrameSent){firstFrameSent=true;callbacks.onFirstFrame?.();}
+  if(hosted)draw();else renderer.render(scene,camera);draws++;if(!firstFrameSent){firstFrameSent=true;callbacks.onFirstFrame?.();}
   const busy=!!zoom||speed>.03||!!target||keys.size>0||Math.hypot(stick.x,stick.z)>.02||greet>0||!!emote||spinV!==0||doorOpen!==doorTarget||Math.abs(cameraX-cx)>.005||Math.abs(cameraZ-cz)>.005||Math.abs(turn)>.01;
   if(busy)settle=.5;else settle-=dt;remoteOnly=remote&&!busy&&settle<=0;if(remoteOnly)remoteFrames++;
   if(settle>0||leaving||remote)frame=requestAnimationFrame(tick);else{last=0;slot=0;remoteOnly=false;}
@@ -359,7 +420,7 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
  function wake(){remoteOnly=false;if(!frame&&!covered&&!disposed&&!document.hidden){settle=.5;last=0;slot=0;frame=requestAnimationFrame(tick);}}
  /** A friend here moved: run frames without the local 0.5 s settle (the layer says how long), at the remote rate on phones. */
  function wakeRemote(){if(!frame&&!covered&&!disposed&&!document.hidden){remoteOnly=true;settle=0;last=0;slot=0;frame=requestAnimationFrame(tick);}}
- function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;renderer.setPixelRatio(pixelRatio());renderer.setSize(w,h,false);viewportW=w;viewportH=h;const r=canvas.getBoundingClientRect();viewportLeft=r.left;viewportTop=r.top;
+ function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;if(!hosted){renderer.setPixelRatio(pixelRatio());renderer.setSize(w,h,false);}viewportW=w;viewportH=h;const r=canvas.getBoundingClientRect();viewportLeft=r.left;viewportTop=r.top;
   const a=w/h;halfH=a<1?7.4:a<1.25?6.6:6.4;halfW=halfH*a;if(halfW>11){halfW=11;halfH=halfW/a;}
   if(zoomIndex===null){camera.left=-halfW;camera.right=halfW;camera.top=halfH;camera.bottom=-halfH;camera.updateProjectionMatrix();}
   else if(arrived){const c=zoomCam(stops[zoomIndex]);applyCam(c.pos,c.look,c.hw,c.hh);callbacks.onZoom?.(zoomView());}
@@ -370,10 +431,21 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
     if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();if(!zoom)zoomToIndex(zoomIndex+(e.code==='ArrowLeft'?-1:1),.6);}else if(e.code==='Escape'){e.preventDefault();zoomOut();}}return;}
   if(!/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)||e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)return;e.preventDefault();if(e.type==='keydown')keys.add(e.code);else keys.delete(e.code);wake();}
  function visibility(){if(document.hidden){keys.clear();stick.x=stick.z=0;spinV=0;cancelAnimationFrame(frame);frame=0;}else wake();}
- const observer=new ResizeObserver(resize);observer.observe(canvas);window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);
- player.update(x,z,0,0,reduced,{facing:yaw,resumePose:true,travelMode:'walk'});guide.update(GUIDE.x,GUIDE.z,0,0,reduced,guideMotion);resize();
- // Arrival: walk in a few steps from the door (the doors are already open from the transition).
- placeDoors();const arrival={x:ROOM.doorX,z:D-1.6},slotPoint={x:0,z:0};target=arrival;
+ const observer=new ResizeObserver(resize);let listening=false;
+ function listen(on:boolean){if(on===listening)return;listening=on;
+  if(on){observer.observe(canvas);window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);}
+  else{observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);}}
+ const arrival={x:ROOM.doorX,z:D-1.6},slotPoint={x:0,z:0};
+ /** Arrival: walk in a few steps from the door (the doors are already open from the transition). Hosted rooms run it again on every
+  *  entry (the scene is kept between visits): the visit's own state goes back to a fresh arrival. */
+ function arrive(){
+  x=ROOM.doorX;z=D+.2;vx=vz=0;yaw=Math.PI;leaving=false;leaveStarted=0;firstFrameSent=false;settle=1;draws=0;greet=reduced?0:1.8;remoteOnly=false;spinV=0;
+  route=[];arrivePoi=null;near=null;promptVisible=false;emote=null;keys.clear();stick.x=stick.z=0;stuck.reset();tileIndex=-1;tileGlow.visible=beam.visible=false;
+  if(zoomIndex!==null||zoom){zoom=null;zoomIndex=null;arrived=false;setClip(false);}player.root.visible=playerShadow.visible=true;
+  player.update(x,z,0,0,reduced,{facing:yaw,resumePose:true,travelMode:'walk'});guide.update(GUIDE.x,GUIDE.z,0,0,reduced,guideMotion);resize();
+  doorOpen=doorTarget=1;placeDoors();target=arrival;}
+ if(hosted)covered=true;// a prepared room sleeps (no loop, no listeners) until activate()
+ else{listen(true);arrive();}
  // The room party layer's view of this scene (museumHooks.ts): pose, wake, sleeping, and re-aiming the walk-in at a free slot.
  const hookSource:MuseumHookSource={scene,camera,player:player.root,
   readPose(o){o.x=x;o.y=0;o.z=z;o.yaw=yaw;o.moving=Math.hypot(vx,vz)>.08;},wake:wakeRemote,sleeping:()=>frame===0,
@@ -428,14 +500,46 @@ export function createMuseumScene(canvas:HTMLCanvasElement,input:MuseumSceneInpu
    t=performance.now();for(let i=0;i<n;i++)renderer.render(scene,camera);const without=(performance.now()-t)/n,callsWithout=renderer.info.render.calls;friends.update(0,performance.now(),camera,false);
    return {update,renderWith:withF,renderWithout:without,calls,callsWithout};},
   /** Test/measurement hooks. */
-  measureRender(n=60){const t=performance.now();for(let i=0;i<n;i++)renderer.render(scene,camera);return (performance.now()-t)/n;},
+  measureRender(n=60){const t=performance.now();for(let i=0;i<n;i++)draw();return (performance.now()-t)/n;},
   debugPlace(px:number,pz:number,a:number){if(leaving)return;x=px;z=pz;yaw=a;vx=vz=0;target=null;route=[];arrivePoi=null;wake();},
   get state(){return {exhibits:{sculptures:[...exhibits.built]},x,z,yaw,zoom:zoomView(),zooming:!!zoom,near:near?.id??null,leaving,doorOpen,sleeping:frame===0,draws,frames,steps,spin:{turns:spinTurns,v:spinV,angle:telstar?.rotation.y??0},rain,
    render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},pixelRatio:renderer.getPixelRatio(),frameMs:frameMs(),stops:stops.map(s=>s.id),
    comic:comic?{time:comicRoomTime(),pass:roomLook!.pass,dress:dressStats,placed:comicDress!.placed}:null,materials:(()=>{const m=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>m.add(x));});return m.size;})(),remoteOnly,remoteFrames,party:friends?{shown:friends.shown??0,meRing:friends.meRing,friends:friends.debugFriends?.()??[]}:null,emote:emote?.kind??-1};},
-  dispose(){disposed=true;museumRoomHooks.detach(hookLayer);museumRoomHooks.unregister(hookSource);cancelAnimationFrame(frame);frame=0;friends=null;bubbles?.dispose();bubbles=null;observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);
+  dispose(){disposed=true;museumRoomHooks.detach(hookLayer);museumRoomHooks.unregister(hookSource);cancelAnimationFrame(frame);frame=0;friends=null;bubbles?.dispose();bubbles=null;listen(false);restoreIslandState();
    roomLook?.dispose();galleryPrint?.dispose();pack?.dispose();player.dispose();guide.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});
-   geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());doorGeo.dispose();atlas.dispose();shadeTex.dispose();renderer.dispose();renderer.forceContextLoss();},
+   geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());doorGeo.dispose();atlas.dispose();shadeTex.dispose();if(!hosted){renderer.dispose();renderer.forceContextLoss();}},
+  // ---- Rooms R4 hosted lifecycle (lib/rooms/museumRoomModule.ts); not used by the standalone page ----
+  hosted,
+  /** New callbacks for this visit (the hosted scene is built before the room UI mounts). */
+  setCallbacks(next:typeof callbacks){callbacks=next;if(firstFrameSent&&!covered&&!disposed)next.onFirstFrame?.();},
+  /** Compile every program and upload every texture / buffer on the island renderer without touching the canvas: compileAsync with
+   *  the room's render state (parallel link where the GPU has it), then one draw into an offscreen target flagged like the look's. */
+  async prepareGpu(){if(!hosted||disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
+   resize();cameraX=camX();cameraZ=camZ();placeCamera();applyRoomState();let warm:T.WebGLRenderTarget|null=null,pending:Promise<unknown>|null=null;
+   try{if(!roomLook){warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;}
+    const prev=renderer.getRenderTarget();if(warm)renderer.setRenderTarget(warm);
+    try{pending=typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}finally{renderer.setRenderTarget(prev);}}
+   finally{restoreIslandState();}
+   if(pending)await pending.catch(()=>{});if(disposed){warm?.dispose();return;}
+   applyRoomState();try{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev);}}}finally{restoreIslandState();warm?.dispose();}},
+  /** The room becomes the page's view: its render state, listeners and loop; a fresh arrival at the door. */
+  activate(){if(!hosted||disposed)return;applyRoomState();listen(true);arrive();covered=false;wake();},
+  /** Back to the island: loop and listeners stop, the island's render state comes back; the scene stays built for the next visit. */
+  deactivate(){if(!hosted)return;covered=true;cancelAnimationFrame(frame);frame=0;keys.clear();stick.x=stick.z=0;spinV=0;listen(false);friends=null;museumRoomHooks.detach(hookLayer);restoreIslandState();},
+  /** Draw one frame now (the host's first frame at the door swap). */
+  renderNow(){if(!disposed){draw();draws++;}},
+  /** Approximate GPU bytes this scene holds (geometry attributes + textures with mips); a readout, not a measurement. */
+  gpuBytes(){let b=0;const seenG=new Set<T.BufferGeometry>(),seenT=new Set<T.Texture>();scene.traverse(o=>{const m=o as T.Mesh;if(m.geometry&&!seenG.has(m.geometry)){seenG.add(m.geometry);for(const a of Object.values(m.geometry.attributes))b+=(a as T.BufferAttribute).array?.byteLength??0;b+=m.geometry.index?.array.byteLength??0;}
+   const mats=m.material?(Array.isArray(m.material)?m.material:[m.material]):[];for(const mm of mats)for(const v of Object.values(mm))if(v&&(v as T.Texture).isTexture&&!seenT.has(v as T.Texture)){seenT.add(v as T.Texture);const img=(v as T.Texture).image as {width?:number;height?:number}|undefined;b+=(img?.width??0)*(img?.height??0)*4*1.34;}});return b;},
+  /** Object counts (tests: the same scene in both modes). */
+  counts(){let meshes=0;const materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){meshes++;geometries.add(m.geometry);(Array.isArray(m.material)?m.material:[m.material]).forEach(mm=>materials.add(mm));}});return {meshes,materials:materials.size,geometries:geometries.size};},
  };
 }
 export type MuseumScene=ReturnType<typeof createMuseumScene>;
+/** Rooms R4: the open cases in groups of SCULPTURE_GROUP (EXHIBITS order), each map holding only its own ids (one build slice each). */
+const SCULPTURE_GROUP=5;
+function sculptureGroups(open:Readonly<Record<string,boolean>>):Record<string,boolean>[]{
+ const ids=EXHIBITS.map(e=>e.id).filter(id=>open[id]),out:Record<string,boolean>[]=[];
+ for(let i=0;i<ids.length;i+=SCULPTURE_GROUP)out.push(Object.fromEntries(ids.slice(i,i+SCULPTURE_GROUP).map(id=>[id,true])));
+ return out;
+}

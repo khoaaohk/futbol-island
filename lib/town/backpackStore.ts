@@ -82,3 +82,5 @@ export function useBackpack():{ready:boolean;groups:BackpackGroup[];seen:Readonl
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[vending.owned,vending.history,vending.ready,wallet.packs,cards,raw,konbini,grads,arcadeTrophies,toys,stampsRaw]);
 }
+/** Rooms R4: the backpack groups read once, outside React (the in-page museum builds its cases open or covered during prepare). */
+export function readBackpackGroups():BackpackGroup[]{return buildBackpack(currentSources());}

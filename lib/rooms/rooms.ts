@@ -18,3 +18,6 @@ export function proximityPick<D extends string>(x:number,z:number,held:D|null,do
  if(held&&heldDist>RELEASE_M)return {want:null,release:true};
  return {want:held,release:false};
 }
+/** Rooms R4: the History Museum (one door; lib/rooms/museumRoomModule.ts, own chunk). */
+export const museumRoomDef=(renderer:T.WebGLRenderer):RoomDef<import('./museumRoomModule').MuseumRoomCtx>=>({key:'museum:main',ctx:{renderer},load:()=>import('./museumRoomModule').then(m=>m.museumRoomModule)});
+/** Rooms R4: the Kit Shop (one door; lib/rooms/shopRoomModule.ts, its own chunk). */export function shopRoomDef(renderer:T.WebGLRenderer):RoomDef<import('./shopRoomModule').ShopRoomCtx>{return {key:'shop:main',ctx:{renderer},load:()=>import('./shopRoomModule').then(m=>m.shopRoomModule)};}

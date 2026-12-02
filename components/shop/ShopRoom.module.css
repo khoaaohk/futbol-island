@@ -71,3 +71,5 @@
 @media(hover:hover) and (pointer:fine){
  .myKitButton.myKitButton:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+/* Rooms R4: in the island page the shop is drawn into the island canvas under this layer */
+.root[data-hosted]{background:transparent}

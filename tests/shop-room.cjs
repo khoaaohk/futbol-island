@@ -131,7 +131,7 @@ const C=require('../lib/shop/shopCast.ts');
  assert(/data-shop-enter aria-label="Enter KIT SHOP"[^>]*onClick=\{\(\)=>setShopOpen\(true\)\}/.test(town),'the door prompt enters');
  assert(/\['shop',nearShop,SHOP_DOOR\.x,[\d.]+,SHOP_DOOR\.front,shopBounds\]/.test(town)&&/nearShop=canEnter[^;]*shopDoorNear\(location\.x,location\.z\)/.test(town),'Enter shows at the door');
  assert(/\{name:'shop',bounds:shopBounds/.test(town)&&/kind:'shop',x:KIT_SHOP\.x,z:KIT_SHOP\.z,active:overShop\|\|nearShop\|\|flightNear\(shopBounds\)/.test(town),'the green outline covers the whole shop');
- assert(/\{shopOpen&&<ShopDoorSlide mode="enter"\/>\}/.test(town)&&/museumOpen\|\|shopOpen\|\|ferryOpen/.test(town),'the doors slide and the island stops');
+ assert(/\{shopOpen&&!shopInpage&&<ShopDoorSlide mode="enter"\/>\}/.test(town)/* rooms R4: switch off = as before */&&/museumOpen\|\|shopOpen\|\|ferryOpen/.test(town),'the doors slide and the island stops');
  assert(/travel\.current==='shop'\?shopExitPoint\(\)/.test(town)&&/destination==='shop'(\|\|destination==='stadium')?\)go\(destination\)/.test(town),'the map travels to the shop door');
  assert(/\{id:'shop',label:'KIT SHOP',point:SHOP_MAP_POINT/.test(map),'KIT SHOP on the map');
  // 6. Only the shop, the save sync and lib/shop/islandGear.ts (owner, Oct 26 2026: worn kit shows on the island) read what you bought.
@@ -171,7 +171,7 @@ const C=require('../lib/shop/shopCast.ts');
   assert(C.SHOP_SHOPPERS.some(s=>s.age==='kid'&&s.with),'a parent with a kid');assert(C.SHOP_SHOPPERS.some(s=>s.spots.some(p=>p.holdBoot)),'someone holds up a boot');
   assert(new Set(defs.map(d=>d.look?.skin)).size>=4,'a diverse cast');}
  // The room's wiring.
- assert(/createPlayer\('you','home',true,true\)/.test(scene)&&/player\.setBeanLook\(beanLookFor\(custom\),playerOutfit\(custom\)\)/.test(scene),'your own character walks in');
+ assert(/createPlayer\('you','home',true,true\)/.test(scene)&&/player\.setBeanLook\(beanLookFor\(custom\),gearOutfit\(playerOutfit\(custom\),readIslandGear\(\)\)\)/.test(scene),'your own character walks in');
  assert(/npcDress\(def\)/.test(scene)&&/AGE_PROFILES\[age\]/.test(scene)&&/SHOP_SHOPPERS\.slice\(0,SHOP_SHOPPER_CAP\)/.test(scene),'shoppers on the townsfolk rig and looks, capped');
  assert(/className="joystick"[\s\S]{0,300}data-shop-joystick/.test(room)&&/room\.current\?\.setStick\(x\/T,y\/T\)/.test(room)&&/T=stickTravel\(r\.width\)/.test(room),'the joystick walks (travel scaled to the live ring, Oct 23 2026)');
  assert(/Key\[WASD\]\|Arrow\(Up\|Down\|Left\|Right\)/.test(scene),'WASD and the arrow keys walk');

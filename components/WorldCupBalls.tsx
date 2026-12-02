@@ -1,7 +1,8 @@
 'use client';
-import {useCallback,useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
+import {useCallback,useContext,useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
 import {NavigationButton} from './DoneButton';
 import styles from './WorldCupBalls.module.css';
+import {HostRendererContext} from './rooms/roomPlugins';
 import {COMPETITIONS,findBall,type WcBall,type WcCompetition} from '@/lib/museum/wcBalls/catalog';
 import {ballDesign,DESIGN_IDS} from '@/lib/museum/wcBalls/designs';
 import {ballSource} from '@/lib/museum/wcBalls/sources';
@@ -23,6 +24,7 @@ const YEAR_NOTES:Record<WcCompetition,Record<number,string>>={men:{1942:'no Worl
 const TIMELINES={men:timeline('men'),women:timeline('women')};
 
 export default function WorldCupBalls({onClose,initialId}:{onClose:()=>void;initialId?:string}){
+ const hostRenderer=useContext(HostRendererContext);// rooms R4: the in-page museum's island renderer (null on /museum)
  const canvas=useRef<HTMLCanvasElement>(null),viewer=useRef<BallViewer|null>(null),rail=useRef<HTMLDivElement>(null),root=useRef<HTMLElement>(null);
  const [comp,setComp]=useState<WcCompetition>(()=>findBall(initialId)?.competition??'men'),tl=TIMELINES[comp],WC_BALLS=tl.set,FIRST=tl.first,CUP=tl.cup;
  const [index,setIndex]=useState(()=>findBall(initialId)?.index??0),[final,setFinal]=useState(()=>!!findBall(initialId)?.final),[about,setAbout]=useState(false),storyOpen=useRef(false);storyOpen.current=about;
@@ -32,7 +34,7 @@ export default function WorldCupBalls({onClose,initialId}:{onClose:()=>void;init
 
  useEffect(()=>{if(!canvas.current)return;let cancelled=false;const node=canvas.current;
   import('@/lib/museum/wcBalls/ballViewer').then(({createBallViewer})=>{if(cancelled)return;try{
-   viewer.current=createBallViewer(node,{reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,coarse:matchMedia('(pointer:coarse)').matches});
+   viewer.current=createBallViewer(node,{reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,coarse:matchMedia('(pointer:coarse)').matches,renderer:hostRenderer??undefined});
    (window as unknown as {__wcBalls?:unknown}).__wcBalls=viewer.current;(window as unknown as {__wcBallsWarmAll?:()=>number}).__wcBallsWarmAll=()=>{for(const id of DESIGN_IDS)viewer.current?.warm(ballSource(id));return DESIGN_IDS.length;};
    // Panel audit hook (scripts/audit-wc-balls.cjs): count a design's panels from its seams, lazily loaded.
    (window as unknown as {__wcSeamProbe?:unknown}).__wcSeamProbe=async(id:string,seamAt?:number)=>{const m=await import('@/lib/museum/wcBalls/seamProbe');const r=m.probeSeams(ballDesign(id));
@@ -86,7 +88,7 @@ export default function WorldCupBalls({onClose,initialId}:{onClose:()=>void;init
  const notes=YEAR_NOTES[comp];
  const ticks=useMemo(()=>tl.years.map(y=>{const cup=tl.cup.has(y),d=(y-focus)/(comp==='men'?4.2:2.4),bump=Math.exp(-d*d);return {y,cup,h:(cup?12:6)+bump*(cup?30:12),gap:y in notes};}),[focus,tl,comp,notes]);
 
- return <section ref={root} className={styles.root} role="dialog" aria-modal="true" aria-label={`${COMPETITIONS[comp].label} balls`} data-wc-balls data-comp={comp} data-ball={shown.id}>
+ return <section ref={root} className={styles.root} role="dialog" aria-modal="true" aria-label={`${COMPETITIONS[comp].label} balls`} data-wc-balls data-hosted={hostRenderer?'':undefined} data-comp={comp} data-ball={shown.id}>
   <header className={styles.header}><NavigationButton back label="Back" data-wc-back onNavigate={onClose}/><span className={styles.switch} role="group" aria-label="Which World Cup">{(['men','women'] as const).map(c=><button key={c} type="button" data-wc-comp={c} aria-pressed={comp===c} onClick={()=>switchTo(c)}>{COMPETITIONS[c].short}</button>)}</span><span className={styles.count}>{index+1} / {WC_BALLS.length}</span></header>
   <canvas ref={canvas} className={styles.canvas} aria-label={`${shown.year} ${shown.name}. Drag to turn the ball.`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}/>
   {failed&&<p className={styles.error}>The ball gallery couldn’t load on this device.</p>}

@@ -95,10 +95,16 @@ async function loadModel(m:BallModel){const {GLTFLoader}=await import('three/exa
  root.position.sub(c);const wrap=new T.Group();wrap.add(root);wrap.scale.setScalar(2/Math.max(size.x,size.y,size.z));if(m.turn)wrap.rotation.set(...m.turn);
  const outer=new T.Group();outer.add(wrap);return outer;}
 
-export function createBallViewer(canvas:HTMLCanvasElement,opts:{reducedMotion?:boolean;coarse?:boolean;onIdle?:(idle:boolean)=>void}={}):BallViewer{
- const reduced=!!opts.reducedMotion;
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'default'});
- renderer.outputColorSpace=T.SRGBColorSpace;renderer.setClearColor(0x000000,0);
+/**
+ * `renderer` (Rooms R4, the in-page museum): the ISLAND's renderer. No second WebGL context: the ball is drawn full screen into the
+ * island canvas under the gallery's (then transparent) UI, the gallery's paper gradient painted as the scene background; each draw
+ * sets the gallery's own render state (no tone mapping, exposure 1, no shadow pass) and puts the island's back; `canvas` is then only
+ * the input / size layer. The renderer is never resized or disposed here. Omitted = the /museum page's own renderer, as before.
+ */
+export function createBallViewer(canvas:HTMLCanvasElement,opts:{reducedMotion?:boolean;coarse?:boolean;onIdle?:(idle:boolean)=>void;renderer?:T.WebGLRenderer}={}):BallViewer{
+ const reduced=!!opts.reducedMotion,hosted=!!opts.renderer;
+ const renderer=opts.renderer??new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'default'});
+ if(!hosted){renderer.outputColorSpace=T.SRGBColorSpace;renderer.setClearColor(0x000000,0);}
  // Phones render at ≤1.5× (the island's heat rule); desktops at ≤2×.
  const dpr=()=>Math.min(window.devicePixelRatio||1,opts.coarse?1.5:2);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,.1,50);camera.position.set(0,.35,7.6);camera.lookAt(0,-.05,0);
@@ -112,6 +118,19 @@ export function createBallViewer(canvas:HTMLCanvasElement,opts:{reducedMotion?:b
  const shadowTex=new T.CanvasTexture(sc);shadowTex.colorSpace=T.SRGBColorSpace;
  const shadow=new T.Mesh(new T.PlaneGeometry(3,3),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-1.02;scene.add(shadow);
 
+ // Hosted: the gallery's paper (WorldCupBalls.module.css .root: radial-gradient(120% 70% at 50% 34%, ...)) as the background, painted
+ // at a quarter of the view size on resize; the draw's render state is the gallery page's and the island's comes back after.
+ const paper=hosted?document.createElement('canvas'):null,paperTex=paper?new T.CanvasTexture(paper):null;if(paperTex){paperTex.colorSpace=T.SRGBColorSpace;scene.background=paperTex;}
+ function paintPaper(w:number,h:number){if(!paper||!paperTex)return;const pw=Math.max(8,Math.round(w/4)),ph=Math.max(8,Math.round(h/4));if(paper.width===pw&&paper.height===ph)return;paper.width=pw;paper.height=ph;
+  const g=paper.getContext('2d');if(!g)return;const rx=pw*1.2,ry=ph*.7;g.setTransform(1,0,0,ry/rx,pw*.5,ph*.34);const gr=g.createRadialGradient(0,0,0,0,0,rx);
+  gr.addColorStop(0,'#ffffff');gr.addColorStop(.46,'#f7f7f7');gr.addColorStop(.78,'#ececec');gr.addColorStop(1,'#e2e2e2');g.fillStyle=gr;g.fillRect(-rx,-rx,rx*2,rx*2);paperTex.needsUpdate=true;}
+ const keepClear=new T.Color(),viewSize=new T.Vector2();
+ function paint(){if(!hosted){renderer.render(scene,camera);return;}
+  const tone=renderer.toneMapping,exposure=renderer.toneMappingExposure,shadows=renderer.shadowMap.enabled,alpha=renderer.getClearAlpha();renderer.getClearColor(keepClear);
+  renderer.toneMapping=T.NoToneMapping;renderer.toneMappingExposure=1;renderer.shadowMap.enabled=false;renderer.setRenderTarget(null);renderer.getSize(viewSize);renderer.setViewport(0,0,viewSize.x,viewSize.y);
+  // The island's comic look wraps renderer.render for perspective cameras (its ink pass): the gallery draws plain, as on its page.
+  const cam=camera as unknown as {isPerspectiveCamera:boolean};cam.isPerspectiveCamera=false;
+  try{renderer.render(scene,camera);}finally{cam.isPerspectiveCamera=true;renderer.toneMapping=tone;renderer.toneMappingExposure=exposure;renderer.shadowMap.enabled=shadows;renderer.setClearColor(keepClear,alpha);}}
  const materials=new Map<string,T.ShaderMaterial>(),decalTex:T.Texture[]=[];
  const uniforms={uBlur:{value:0},uBlurAxis:{value:new T.Vector3(0,1,0)}};
  function material(src:BallSource){let m=materials.get(src.id);if(!m){const u=decalUniforms();m=new T.ShaderMaterial({vertexShader:VERT,fragmentShader:frag(src.glsl),uniforms:{...uniforms,...u}});m.name=`wc-ball-${src.id}`;materials.set(src.id,m);
@@ -131,7 +150,7 @@ export function createBallViewer(canvas:HTMLCanvasElement,opts:{reducedMotion?:b
  let swap:{t:number;dir:number;src:BallSource;swapped:boolean}|null=null,scale=1;
  let frame=0,last=0,paused=false,disposed=false,currentId='';
 
- function resize(){const w=canvas.clientWidth||window.innerWidth,h=canvas.clientHeight||window.innerHeight;renderer.setPixelRatio(dpr());renderer.setSize(w,h,false);camera.aspect=w/h;
+ function resize(){const w=canvas.clientWidth||window.innerWidth,h=canvas.clientHeight||window.innerHeight;if(!hosted){renderer.setPixelRatio(dpr());renderer.setSize(w,h,false);}else paintPaper(w,h);camera.aspect=w/h;
   // Fit like a product shot: the ball spans ~42% of the height on wide screens and ~64% of the width on tall ones, and sits a
   // little above centre (the year, name and timeline live underneath).
   const t=Math.tan(T.MathUtils.degToRad(camera.fov/2)),radiusFrac=w>h*.85?.21:Math.min(.21,.32*w/h),dist=1/(t*radiusFrac*2);
@@ -152,7 +171,7 @@ export function createBallViewer(canvas:HTMLCanvasElement,opts:{reducedMotion?:b
   holder.quaternion.copy(q);holder.scale.setScalar(scale);shadow.scale.setScalar(.9+.1*scale);
   // Motion blur ≈ a 1/40 s shutter, in ball-local space.
   const blur=Math.min(1.1,speed/40);uniforms.uBlur.value=blur>.03?blur:0;if(blur>.03){inv.copy(q).invert();uniforms.uBlurAxis.value.copy(w).normalize().applyQuaternion(inv);}
-  renderer.render(scene,camera);
+  paint();
   const moving=speed>.002||!!swap||held;opts.onIdle?.(!moving);if(moving||idleMix>0||(!reduced&&since<IDLE_MS))frame=requestAnimationFrame(step);else last=0;
  }
  function wake(){if(!frame&&!disposed&&!paused){last=0;frame=requestAnimationFrame(step);}}
@@ -168,6 +187,6 @@ export function createBallViewer(canvas:HTMLCanvasElement,opts:{reducedMotion?:b
   pose(x,y,z){q.setFromEuler(new T.Euler(x,y,z));omega.set(0,0,0);idleMix=0;held=false;lastInput=-Infinity;wake();},
   setPaused(p){paused=p;if(p){cancelAnimationFrame(frame);frame=0;}else wake();},
   resize,
-  dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();document.removeEventListener('visibilitychange',vis);for(const m of materials.values())m.dispose();for(const t of decalTex)t.dispose();env?.dispose();for(const p of models.values())p.then(o=>o?.traverse(x=>{if(x instanceof T.Mesh){x.geometry.dispose();(Array.isArray(x.material)?x.material:[x.material]).forEach(mm=>{for(const v of Object.values(mm))if(v instanceof T.Texture)v.dispose();mm.dispose();});}}));geo.dispose();shadowTex.dispose();shadow.geometry.dispose();(shadow.material as T.Material).dispose();renderer.dispose();renderer.forceContextLoss();},
+  dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();document.removeEventListener('visibilitychange',vis);for(const m of materials.values())m.dispose();for(const t of decalTex)t.dispose();env?.dispose();for(const p of models.values())p.then(o=>o?.traverse(x=>{if(x instanceof T.Mesh){x.geometry.dispose();(Array.isArray(x.material)?x.material:[x.material]).forEach(mm=>{for(const v of Object.values(mm))if(v instanceof T.Texture)v.dispose();mm.dispose();});}}));geo.dispose();shadowTex.dispose();shadow.geometry.dispose();(shadow.material as T.Material).dispose();paperTex?.dispose();if(!hosted){renderer.dispose();renderer.forceContextLoss();}},
  };
 }

@@ -1,6 +1,7 @@
 'use client';
 import StepIcon from '../StepIcon';
-import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent as ReactKeyboardEvent,type PointerEvent as ReactPointerEvent,type MouseEvent as ReactMouseEvent} from 'react';
+import {useCallback,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent as ReactKeyboardEvent,type PointerEvent as ReactPointerEvent,type MouseEvent as ReactMouseEvent} from 'react';
+import {HostRendererContext} from '../../../rooms/roomPlugins';
 import {museumSfx} from '@/lib/museum/museumSound';
 import type {Exhibit} from '@/lib/endgame/museum';
 import styles from './Cabinet.module.css';
@@ -50,6 +51,7 @@ export default function Cabinet({exhibit,reduced,wake,onRound,onStory}:{exhibit:
  onRound:()=>void;
  /** Scroll the page to the story. */
  onStory:()=>void}){
+ const hostRenderer=useContext(HostRendererContext);// rooms R4: the in-page museum's island renderer (null on /museum)
  const canvas=useRef<HTMLCanvasElement>(null),screen=useRef<HTMLDivElement>(null),scene=useRef<PenaltyScene|null>(null),cab=useRef<HTMLDivElement>(null);
  const header=useRef<HTMLDivElement>(null),intro=useRef<HTMLDivElement>(null),primary=useRef<HTMLButtonElement>(null),shootBtn=useRef<HTMLButtonElement>(null);
  const chip=useRef<HTMLDivElement>(null),reachTag=useRef<HTMLSpanElement>(null),gauge=useRef<HTMLSpanElement>(null);
@@ -82,7 +84,7 @@ export default function Cabinet({exhibit,reduced,wake,onRound,onStory}:{exhibit:
  // Lazy-load the three.js stage (three + the island's character rig) when the cabinet is near; dispose it on unmount.
  useEffect(()=>{if(!near)return;let cancelled=false;const node=canvas.current;if(!node)return;
   import('./scene').then(({createPenaltyScene})=>{if(cancelled)return;try{
-   const s=createPenaltyScene(node,{coarse:matchMedia('(pointer: coarse)').matches,reducedMotion:reducedRef.current,pixel:pxRef.current||undefined,onLayout:()=>!cancelled&&setLayout(n=>n+1)});
+   const s=createPenaltyScene(node,{renderer:hostRenderer??undefined,coarse:matchMedia('(pointer: coarse)').matches,reducedMotion:reducedRef.current,pixel:pxRef.current||undefined,onLayout:()=>!cancelled&&setLayout(n=>n+1)});
    s.setAwake(inView.current);scene.current=s;setReady(r=>r+1);}catch{setFailed(true);}}).catch(()=>!cancelled&&setFailed(true));
   return()=>{cancelled=true;scene.current?.dispose();scene.current=null;};},[near]);
  const sceneState:SceneState=useMemo(()=>({era,power,aimX:aim.x,aimY:aim.y,shots:roundShots,mode:phase}),[era,power,aim,roundShots.length,phase]);// eslint-disable-line react-hooks/exhaustive-deps
