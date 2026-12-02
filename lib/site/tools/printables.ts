@@ -1,6 +1,12 @@
 import {formationBySlug,formationsIn} from '../formations';
 import {POSITIONS} from '../positions';
 import {GUIDE_FORMATS,PITCH,place,PLAYERS_PER_TEAM,type GuideFormat} from '../pitch';
+import {EXTRA_PRINT_FILES,extraFilePage} from './printablesExtra';
+import {lineupSheetPathFor} from './lineupSheets';
+import {positionSheetPathFor} from './positionSheets';
+/** Dec 1 2026 (seo-tools): a blank template also links its game's diagram with positions and its lineup sheet. */
+const EXTRA_LINKS=(f:GuideFormat)=>{const pos=positionSheetPathFor(f),ls=lineupSheetPathFor(f),w=f==='futsal'?'Futsal':f;
+ return [...(pos?[{path:pos,name:`${w} ${f==='futsal'?'court':'field'} diagram with positions`,line:'The same field with every position named'}]:[]),...(ls?[{path:ls,name:`${w} lineup sheet`,line:'Name lines under every position and a playing-time grid'}]:[])];};
 import {CREDIT,dotItems,fieldItems,INK,LETTER,LICENCE,wrapText,type Item,type Sheet} from './sheet';
 /**
  * The printables (Nov 10 2026, /tools/soccer-field-diagrams): blank field templates for 7v7, 9v9, 11v11 and futsal (upright and
@@ -90,7 +96,8 @@ const templates:Printable[]=GUIDE_FORMATS.map(f=>{const name=fieldName(f),cap=na
   :`A blank ${f} soccer field diagram to print: portrait or landscape, plain, with thirds or with zones. Free SVG and PNG downloads for coaches and teachers.`,
  lead:`${cap} templates you can print, draw on and share: ${VARIANTS(f).length*2} sheets, each as a page-sized PNG and a sharp SVG.`,
  blurb:`${VARIANTS(f).length*2} blank ${name} sheets: plain, thirds and zones`,use:TEMPLATE_USE[f],files:templateFiles(f),
- links:[BUILDER(f),FORMATION_LINK(f),{path:`${PRINTABLES_HUB_PATH}/${f==='futsal'?'futsal':`${f}-soccer`}-formations-cheat-sheet`,name:`${f==='futsal'?'Futsal':f} formations cheat sheet`,line:'Every shape of this game on one page'},{path:'/learn/soccer-field-size-by-age',name:'Soccer field size by age',line:'Field, goal and game length for each age group'}]};});
+ links:[BUILDER(f),FORMATION_LINK(f),{path:`${PRINTABLES_HUB_PATH}/${f==='futsal'?'futsal':`${f}-soccer`}-formations-cheat-sheet`,name:`${f==='futsal'?'Futsal':f} formations cheat sheet`,line:'Every shape of this game on one page'},{path:'/learn/soccer-field-size-by-age',name:'Soccer field size by age',line:'Field, goal and game length for each age group'},
+  .../* Dec 1 2026 seo-tools */EXTRA_LINKS(f)]};});
 const CHEAT_USE:Record<Exclude<GuideFormat,'8v8'>,string[]>={
  '7v7':['Four 7v7 shapes on one page: 2-3-1, 3-2-1, 2-2-2 and 3-1-2. Each small field shows where the seven players start, with the goalkeeper in the lighter dot. Tape it inside your clipboard, or give one to every family at the first practice so parents know what “two-three-one” means when they hear it from the side line.',
   'A formation is only where players start. At U9 and U10 the shape matters less than the habits inside it: spread out when your team has the ball and squeeze together when it does not. Use the sheet to pick one shape, stay with it for a few weeks, and let every child try every line. The line under each shape says who it suits.'],
@@ -122,7 +129,9 @@ export const printableBySlug=(slug:string)=>PRINTABLES.find(p=>p.slug===slug);
 export const cheatSheetPath=(f:GuideFormat)=>cheats.find(c=>c.format===f)!.path;
 /** Every downloadable file name (no extension); each exists as .svg and .png under FILES_DIR. */
 export const PRINT_FILES:readonly PrintFile[]=PRINTABLES.flatMap(p=>p.files);
-export const printFile=(name:string)=>PRINT_FILES.find(f=>f.name===name);
+/** Dec 1 2026 (seo-tools): every file the file route serves: PRINT_FILES (the hub's own count stays as it was) + the lineup sheets and positions diagrams (printablesExtra.ts). */
+export const SERVED_PRINT_FILES:readonly PrintFile[]=[...PRINT_FILES,...EXTRA_PRINT_FILES];
+export const printFile=(name:string)=>SERVED_PRINT_FILES.find(f=>f.name===name);
 /** The sheet page a file belongs to (its canonical: the files send `Link: <page>; rel="canonical"`, seo-boost Nov 14 2026). */
-export const printFilePage=(name:string)=>PRINTABLES.find(p=>p.files.some(f=>f.name===name));
-export const PRINT_FILE_NAMES:readonly string[]=PRINT_FILES.flatMap(f=>[`${f.name}.svg`,`${f.name}.png`]);
+export const printFilePage=(name:string):{path:string}|undefined=>PRINTABLES.find(p=>p.files.some(f=>f.name===name))??extraFilePage(name);
+export const PRINT_FILE_NAMES:readonly string[]=SERVED_PRINT_FILES.flatMap(f=>[`${f.name}.svg`,`${f.name}.png`]);

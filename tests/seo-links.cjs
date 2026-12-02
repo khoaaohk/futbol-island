@@ -145,7 +145,8 @@ assert(/alternates:\{canonical:path\}/.test(code('lib/site/seo.ts')),'pageMeta s
   '/learn/soccer-drills':Dr.DRILLS.map(d=>d.path),'/learn/soccer-practice-plans':Pl.PLANS.map(p=>p.path),
   '/videos':L('lib/site/videos.ts').allWatchVideos().map(v=>v.path)/* the watch pages (Nov 18 2026) */,
   '/books':L('lib/site/books.ts').SITE_BOOKS.filter(b=>b.path).map(b=>b.path),'/games':L('lib/site/games.ts').GAME_LISTINGS.map(g=>g.path)/* Nov 20 2026: the footer hubs list every book and game page */,
-  '/tools':L('lib/site/tools/registry.ts').TOOL_PAGES.map(t=>t.path).filter(p=>p!=='/tools')/* Nov 22 2026: /tools links every tool page (a card or a sub-link, tests/tools-cards.cjs) */};
+  '/tools':L('lib/site/tools/registry.ts').TOOL_PAGES.map(t=>t.path).filter(p=>p!=='/tools')/* Nov 22 2026: /tools links every tool page (a card or a sub-link, tests/tools-cards.cjs) */,
+  '/learn/quizzes':L('lib/site/quizzes.ts').QUIZZES.map(q=>q.path)/* Dec 1 2026: the quiz hub links every quiz */};
  for(const [hub,list] of Object.entries(kids))for(const p of list)set(p,(D.get(hub)??9)+1);
  const deep=[...D.entries()].filter(([,d])=>d>3);assert.equal(deep.length,0,`deeper than 3: ${deep.slice(0,5).join(' ')}`);
  const modelled=SP.filter(x=>D.has(x.path)).length;assert(modelled/SP.length>=.9/* Nov 20 2026: the 450 single card pages left the sitemap, so /books and /games children are modelled to keep the bar */,`the model covers ${modelled}/${SP.length} pages (the crawl checks the rest)`);}

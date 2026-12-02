@@ -12,6 +12,7 @@ import {formationImage,positionImage} from '@/lib/site/guides';
 import {FAMILY_CHECKED} from '@/lib/site/checked';
 import {withKeeper} from '@/lib/site/formations';
 import {lineupLinkFor} from '@/lib/site/tools/registry';
+import FormationLineup from '@/components/site/tools/FormationLineup';
 import {AppLink} from '@/components/site/tools/ToolParts';
 import {articleLd,breadcrumbLd,collectionLd,faqLd} from '@/lib/site/seo';
 import {SITE_UPDATED} from '@/lib/site/updated';
@@ -86,6 +87,7 @@ export function FormationEsPage({f}:{f:EsFormation}){
   <JsonLd data={esLd(articleLd({headline:f.title,path:f.esPath,description:f.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`Formación ${f.name} de fútbol`,teaches:f.answer,image:formationImage(f.slug)}))}/>
   <JsonLd data={faqLd(f.faq)}/>
   <EsIntro top rail={<RailNav rail={guideRail('formations',[],true)} current="#top"/>} onward={onwardFor(f.lessons[0],true)} crumbs={crumbs} h1={f.h1} lead={f.answer}/>
+  {/* SEO set 3 (Dec 1 2026): the lineup builder on this formation (not on protected pages) */}<FormationLineup slug={f.slug} path={f.path} lang="es"/>
   <Section id="diagram" title={`Diagrama del ${f.shapeEs}`}>
    <FormationDiagram id="base" format={f.format} lines={f.lines} what={what} image={formationImage(f.slug)}/>
    <p><a href={toEs(lineupLinkFor(f.slug).replace(/[?#].*$/,''))+(lineupLinkFor(f.slug).match(/[?#].*$/)?.[0]??'')}>Arma esta alineación</a>: pon los nombres de tus jugadores en el {f.shapeEs} con el creador de alineaciones gratis, y luego imprímelo o comparte un enlace.</p>

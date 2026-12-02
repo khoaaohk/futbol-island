@@ -90,3 +90,6 @@ main:has(>nav[data-rail]) .head .appLink{justify-content:flex-start}
 @media(hover:hover) and (pointer:fine){
  .dlBtn.dlBtn:not(:disabled):not([aria-disabled=true]):hover,.btn.btn:not(:disabled):not([aria-disabled=true]):hover,.chip.chip:not(:disabled):not([aria-disabled=true]):hover,.appBtn.appBtn:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+/* SEO set 3 (Dec 1 2026): the lineup builder inside a formation guide (FormationLineup.tsx): a quiet frame, the builder's own panels inside */
+.embed{display:grid;gap:var(--s3);min-width:0}
+.embed>p{margin:0}

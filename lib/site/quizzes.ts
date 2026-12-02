@@ -1,5 +1,7 @@
 import {QUIZ_BANK,type BankQuestion,type BankQuiz,type QuizTopic} from './quizBank';
 import {QUIZ_BANK_ES} from '@/lib/i18n/es/quizBank';
+import {NEW_QUIZZES3} from './quizBank3';
+import {NEW_QUIZZES3_ES} from '@/lib/i18n/es/quizBank3';
 import {ES_QUIZ_SLUGS,hasEs,toEs} from '@/lib/i18n/esPaths';
 import {RULES} from './rules';
 import {TERM_PAGES} from './terms';
@@ -83,7 +85,9 @@ const SEO_TITLE:Readonly<Record<string,readonly [string,string]>>={
  '9v9-soccer-rules-quiz':['9v9 Soccer Rules Quiz for Kids','Quiz de reglas del fútbol 9'],'soccer-field-and-ball-size-quiz':['Soccer Field and Ball Size Quiz','Quiz de tamaño de cancha y balón'],
  'soccer-formations-quiz':['Soccer Formations Quiz for Kids','Quiz de formaciones de fútbol'],'attacking-tactics-quiz':['Attacking Tactics Quiz for Kids','Quiz de táctica de ataque'],
  'defending-tactics-quiz':['Defending Tactics Quiz for Kids','Quiz de táctica de defensa'],'soccer-skills-terms-quiz':['Soccer Skills Quiz for Kids','Quiz de habilidades de fútbol'],
- 'famous-soccer-players-quiz':['Famous Soccer Players Quiz for Kids','Quiz de futbolistas famosos'],'womens-world-cup-quiz':['Women’s World Cup Quiz for Kids','Quiz del Mundial Femenino']};
+ 'famous-soccer-players-quiz':['Famous Soccer Players Quiz for Kids','Quiz de futbolistas famosos'],'womens-world-cup-quiz':['Women’s World Cup Quiz for Kids','Quiz del Mundial Femenino'],
+  /* Dec 1 2026, SEO part 2 (lib/site/quizBank3.ts) */'handball-quiz':['Handball Rule Quiz for Kids','Quiz de la mano en el fútbol'],'back-pass-rule-quiz':['Back Pass Rule Quiz for Kids','Quiz de la regla del pase atrás'],
+  'build-out-line-quiz':['Build-Out Line Quiz for 7v7 Soccer','Quiz de la línea de salida'],'heading-rules-quiz':['Heading Rules Quiz for Kids','Quiz de reglas de cabeceo']};
 const seoTitle=(q:BankQuiz,lang:Lang)=>{const t=SEO_TITLE[q.slug],n=q.questions.length;if(!t)return q.title;
  return lang==='es'?`${t[1]}: ${n} preguntas y respuestas`:`${t[0]}: ${n} Questions + Answers`;};
 /** SEO batch E: games and tools that practise each quiz's ideas (English paths; the Spanish twin is used when there is one). */
@@ -136,7 +140,11 @@ const PRACTISE:Readonly<Record<string,readonly string[]>>={
  'defending-tactics-quiz':[G_('soccer-block-puzzle-game'),G_('air-hockey-soccer-game'),TL('soccer-tactics-board')],
  'soccer-skills-terms-quiz':[G_('soccer-tennis-game'),G_('soccer-juggling-game'),TL('soccer-juggling-challenge'),TL('soccer-scanning-trainer')],
  'famous-soccer-players-quiz':['/books',G_('soccer-swipe-game'),G_('soccer-merge-game')],
- 'womens-world-cup-quiz':[G_('soccer-merge-game'),'/books',G_('soccer-shooting-game')]};
+ 'womens-world-cup-quiz':[G_('soccer-merge-game'),'/books',G_('soccer-shooting-game')],
+  /* Dec 1 2026 */'handball-quiz':[G_('soccer-free-kick-game'),G_('soccer-shooting-game'),G_('air-hockey-soccer-game')],
+  'back-pass-rule-quiz':[G_('air-hockey-soccer-game'),G_('soccer-passing-puzzle-game'),TL('soccer-tactics-board')],
+  'build-out-line-quiz':[TL('7v7-lineup-builder'),TL('youth-soccer-field-size-guide'),TL('soccer-tactics-board')],
+  'heading-rules-quiz':[G_('soccer-juggling-game'),TL('soccer-juggling-challenge'),G_('soccer-tennis-game')]};
 function covers(q:BankQuiz,lang:Lang){const m=new Map<string,number>();for(const x of q.questions)m.set(x.more,(m.get(x.more)??0)+1);
  return [...m].map(([p,n])=>({path:inLang(p,lang),name:pageName(p,lang),n}));}
 function practise(q:BankQuiz,lang:Lang){return (PRACTISE[q.slug]??[]).map(p=>{const w=PRACTISE_PAGES[p];if(!w)throw new Error(`lib/site/quizzes.ts: no name for the practise page ${p}`);
@@ -149,11 +157,13 @@ function build(q:BankQuiz,lang:Lang):SiteQuiz{
   return {kind:x.kind,q:x.q,...o,...(sp?{spot:{...sp,at:perm.map(k=>sp.at[k])}}:{}),explain:x.explain,
    ...(x.fact?{fact:x.fact}:{}),...(x.pic?{pic:x.pic}:{}),more:{href:inLang(x.more,lang),name:pageName(x.more,lang)}};})};
 }
-export const QUIZZES:readonly SiteQuiz[]=QUIZ_BANK.map(q=>build(q,'en'));
-export const QUIZZES_ES:readonly SiteQuiz[]=QUIZ_BANK_ES.map(q=>build(q,'es'));
+/* Dec 1 2026: the four SEO part 2 rule quizzes (quizBank3) follow the bank */
+const BANK_EN:readonly BankQuiz[]=[...QUIZ_BANK,...NEW_QUIZZES3],BANK_ES:readonly BankQuiz[]=[...QUIZ_BANK_ES,...NEW_QUIZZES3_ES];
+export const QUIZZES:readonly SiteQuiz[]=BANK_EN.map(q=>build(q,'en'));
+export const QUIZZES_ES:readonly SiteQuiz[]=BANK_ES.map(q=>build(q,'es'));
 export const quizBySlug=(slug:string,lang:Lang='en')=>(lang==='es'?QUIZZES_ES:QUIZZES).find(q=>q.slug===slug)??null;
 export const QUIZ_QUESTIONS=QUIZZES.reduce((a,q)=>a+q.questions.length,0);
-for(const s of QUIZ_BANK.map(q=>q.slug))if(!ES_QUIZ_SLUGS[s])throw new Error(`lib/i18n/esPaths.ts ES_QUIZ_SLUGS: no Spanish slug for ${s}`);
+for(const s of BANK_EN.map(q=>q.slug))if(!ES_QUIZ_SLUGS[s])throw new Error(`lib/i18n/esPaths.ts ES_QUIZ_SLUGS: no Spanish slug for ${s}`);
 
 /** The hub's groups, in reading order (owner, Nov 23 2026: Rules, Positions, Tactics, Terms, History). */
 export const QUIZ_TOPICS:readonly {id:QuizTopic;en:string;es:string;line:[string,string]}[]=[
@@ -195,7 +205,7 @@ const RQ=(s:string)=>`/learn/soccer-rules/${s}`,TQ=(s:string)=>`/learn/soccer-te
 export const QUIZ_FOR:Readonly<Record<string,string>>={
  ...Object.fromEntries(['kick-off','substitutions-and-game-length'].map(s=>[RQ(s),'soccer-rules-quiz'])),
  [RQ('offside')]:'offside-quiz',[RQ('fouls-and-free-kicks')]:'fouls-and-cards-quiz',[RQ('yellow-and-red-cards')]:'fouls-and-cards-quiz',[RQ('handball')]:'fouls-and-cards-quiz',
- [RQ('penalty-kick')]:'penalty-kick-quiz',[RQ('futsal-rules')]:'futsal-rules-quiz',[RQ('build-out-line')]:'7v7-soccer-rules-quiz',[RQ('heading-rules-for-kids')]:'9v9-soccer-rules-quiz',
+ [RQ('penalty-kick')]:'penalty-kick-quiz',[RQ('futsal-rules')]:'futsal-rules-quiz',[RQ('build-out-line')]:'build-out-line-quiz'/* Dec 1 2026; was the 7v7 quiz */,[RQ('heading-rules-for-kids')]:'9v9-soccer-rules-quiz',
  /* Nov 23 2026: the new quizzes take the pages they teach */[RQ('throw-in')]:'throw-in-quiz',[RQ('goal-kick')]:'corner-kick-and-goal-kick-quiz',[RQ('corner-kick')]:'corner-kick-and-goal-kick-quiz',
  [RQ('back-pass-rule')]:'goalkeeper-rules-quiz',[RQ('advantage')]:'free-kick-quiz',[RQ('drop-ball')]:'free-kick-quiz',
  ...Object.fromEntries(POSITIONS.map(p=>[p.path,'soccer-positions-quiz'])),[P_('goalkeeper')]:'goalkeeper-rules-quiz',

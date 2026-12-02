@@ -7,8 +7,10 @@ import {Downloads,Licence,PrintStyle,Screen,SheetPreview,SheetThumb,ToolIntro} f
 import {DataTable,GuideEnd,Section} from '@/lib/site/GuideParts';
 import {formationsIn} from '@/lib/site/formations';
 import {breadcrumbLd,pageMeta} from '@/lib/site/seo';
-import {PRINTABLES,printableBySlug} from '@/lib/site/tools/printables';
-import {printableImage,printableLd,PRINTABLES_HUB,toolCrumbs} from '@/lib/site/tools/registry';
+import {fileUrl,PRINTABLES,printableBySlug} from '@/lib/site/tools/printables';
+import {POSITION_SHEET_PAGES,positionSheetBySlug} from '@/lib/site/tools/positionSheets';
+import PositionSheetView from '@/components/site/tools/PositionSheetView';
+import {printableLd,PRINTABLES_HUB,toolCrumbs} from '@/lib/site/tools/registry';
 import site from '../../../site.module.css';
 import t from '@/components/site/tools/tools.module.css';
 
@@ -19,13 +21,14 @@ import t from '@/components/site/tools/tools.module.css';
  */
 export const dynamic='force-static';
 export const dynamicParams=false;
-export const generateStaticParams=()=>PRINTABLES.map(p=>({sheet:p.slug}));
+export const generateStaticParams=()=>[...PRINTABLES,...POSITION_SHEET_PAGES].map(p=>({sheet:p.slug}));/* Dec 1 2026 seo-tools: + field diagrams with positions */
 export function generateMetadata({params}:{params:{sheet:string}}){
- const p=printableBySlug(params.sheet);if(!p)return {};
- const s=p.files[0].sheet(),url=printableImage(p),m=pageMeta(p.title,p.description,p.path,{whole:true,image:{url,alt:s.title}});
+ const p=printableBySlug(params.sheet)??positionSheetBySlug(params.sheet);if(!p)return {};
+ const s=p.files[0].sheet(),url=fileUrl(p.files[0].name,'png'),m=pageMeta(p.title,p.description,p.path,{whole:true,image:{url,alt:s.title}});
  return {...m,openGraph:{...m.openGraph,images:[{url,width:s.w*1.5,height:s.h*1.5,alt:s.title}]}};
 }
 export default function PrintablePage({params}:{params:{sheet:string}}){
+ {const x=positionSheetBySlug(params.sheet);if(x)return <PositionSheetView p={x}/>;}
  const p=printableBySlug(params.sheet);if(!p)notFound();
  const crumbs=toolCrumbs({name:PRINTABLES_HUB.crumb,path:PRINTABLES_HUB.path},{name:p.crumb,path:p.path}),main=p.files[0],rest=p.files.slice(1);
  return <>

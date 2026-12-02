@@ -12,7 +12,7 @@ const {root,L,read,render,React}=require('./lib/tsLoad.cjs');process.chdir(root)
  const Z=L('lib/site/quizzes.ts'),EP=L('lib/i18n/esPaths.ts'),paths=L('lib/site/paths.ts');
  const PATHS=new Set(paths.sitePaths().map(p=>p.path));
  const real=p=>{const en=p.startsWith('/es/')||p==='/es'?EP.toEn(p):p;return PATHS.has(en)&&(!p.startsWith('/es/')||EP.hasEs(en));};
- assert.equal(Z.QUIZZES.length,22,'22 quizzes');assert.equal(Z.QUIZZES_ES.length,22,'22 Spanish quizzes');
+ assert.equal(Z.QUIZZES.length,26,'26 quizzes (Dec 1 2026: +4 rule quizzes, quizBank3)');assert.equal(Z.QUIZZES_ES.length,26,'26 Spanish quizzes');
  for(const [lang,list] of [['en',Z.QUIZZES],['es',Z.QUIZZES_ES]]){
   const titles=new Set(),descs=new Set();
   for(const q of list){

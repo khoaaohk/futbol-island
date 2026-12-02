@@ -8,6 +8,7 @@ import {ToolIntro} from '@/components/site/tools/ToolParts';
 import {GuideEnd,LinkList,Section} from '@/lib/site/GuideParts';
 import {breadcrumbLd,collectionLd,faqLd,pageMeta} from '@/lib/site/seo';
 import {PRINTABLES} from '@/lib/site/tools/printables';
+import {EXTRA_TOOL_PAGES} from '@/lib/site/tools/printablesExtra';
 import {LINEUP_PAGES,PRIVACY_LINE,TOOL_PAGES,TOOLS_HUB,TOOLS_UPDATED,toolCrumbs} from '@/lib/site/tools/registry';
 import {TOOL_GROUPS} from '@/lib/site/tools/toolGroups';
 
@@ -34,7 +35,7 @@ export default function ToolsHub(){
   <Section id="training" title="Training tools">
    <p>For practice nights: a timed practice plan from our drills, a scanning trainer, a tactics board to draw a play and run it step by step, field diagrams to draw on, a beep test and a juggling challenge for the players, and a name for a new team. Each works in your browser, and what you type stays on your device.</p>
    <ToolCards links={TRAINING.map(link)} tint="practice"/>
-   <ToolSubLinks label="Printables" links={PRINTABLES.map(p=>({path:p.path,name:cap(p.h1)}))}/>
+   <ToolSubLinks label="Printables" links={[...PRINTABLES.map(p=>({path:p.path,name:cap(p.h1)})),...EXTRA_TOOL_PAGES.map(p=>({path:p.path,name:cap(p.name)}))/* Dec 1 2026 seo-tools: lineup sheets + diagrams with positions */]}/>
   </Section>
   <Section id="game-day" title="Game day tools">
    <p>For match day at the field: lineups on a field diagram, equal playing time and substitution rotations, a match timer and scoreboard, a tournament schedule maker, the field size for your format and a stats tracker for parents. {PRIVACY_LINE}</p>

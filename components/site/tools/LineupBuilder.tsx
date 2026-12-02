@@ -23,7 +23,9 @@ const FORMAT_LABEL:Record<GuideFormat,string>={'7v7':'7v7','8v8':'8v8','9v9':'9v
 const refId=(r:Ref)=>`${r.k}:${r.i}`;
 const parseRef=(s:string|null|undefined):Ref|null=>{const m=/^(on|bench):(\d+)$/.exec(s??'');return m?{k:m[1] as Ref['k'],i:Number(m[2])}:null;};
 /** `lang="es"` (Spanish round D, Nov 16 2026): Spanish words (./toolWordsEs.ts); the page passes shapes with Spanish spot labels. English output is unchanged without it. */
-export default function LineupBuilder({shapes,initial,lockFormat,lang}:{shapes:readonly Shape[];initial:string;lockFormat?:GuideFormat;lang?:'es'}){
+/** `embedded` (SEO set 3, Dec 1 2026): the builder inside a formation guide page. It opens on that page's formation even when this
+ *  device has a saved lineup (the saved names move onto the page's shape), and Print prints only the lineup sheet, not the guide. */
+export default function LineupBuilder({shapes,initial,lockFormat,lang,embedded}:{shapes:readonly Shape[];initial:string;lockFormat?:GuideFormat;lang?:'es';embedded?:boolean}){
  const es=lang==='es',sLabel=es?shapeLabelEs:shapeLabel,sheetOf=es?lineupSheetEs:lineupSheet;
  const first=shapes.find(s=>s.slug===initial)??shapes[0];
  const [l,setL]=useState<Lineup>(()=>emptyLineup(first));
@@ -37,10 +39,10 @@ export default function LineupBuilder({shapes,initial,lockFormat,lang}:{shapes:r
  useEffect(()=>{
   const fromHash=()=>{const h=readHash(window.location.hash,shapes);if(h){setL(h);setSel(null);}return !!h;};
   if(!fromHash()){try{const saved=cleanLineup(JSON.parse(window.localStorage.getItem(KEY)??'null'),shapes);
-   if(saved&&(!lockFormat||shapes.find(s=>s.slug===saved.f)?.format===lockFormat))setL(saved);}catch{/* private mode or a broken value: start fresh */}}
+   if(saved&&(!lockFormat||shapes.find(s=>s.slug===saved.f)?.format===lockFormat))setL(embedded&&saved.f!==first.slug?withFormation(saved,first):saved);}catch{/* private mode or a broken value: start fresh */}}
   loaded.current=true;
   window.addEventListener('hashchange',fromHash);return ()=>window.removeEventListener('hashchange',fromHash);
- },[shapes,lockFormat]);
+ },[shapes,lockFormat,embedded,first]);
  useEffect(()=>{if(!loaded.current)return;try{window.localStorage.setItem(KEY,JSON.stringify(l));}catch{/* storage is optional */}},[l]);
  const nameOf=useCallback((r:Ref)=>r.k==='on'?(l.on[r.i]||spots[r.i]?.label||(es?W.empty:'Empty spot')):(l.bench[r.i]||(es?W.newSub:'New substitute')),[l,spots,es]);
  const act=useCallback((r:Ref)=>{
@@ -77,7 +79,8 @@ export default function LineupBuilder({shapes,initial,lockFormat,lang}:{shapes:r
  const setShape=(slug:string)=>{const s=shapes.find(x=>x.slug===slug);if(s){setL(x=>withFormation(x,s));setSel(null);}};
  const setOn=(i:number,v:string)=>setL(x=>({...x,on:x.on.map((n,j)=>j===i?v.slice(0,24):n)}));
  const setBench=(i:number,v:string)=>setL(x=>({...x,bench:x.bench.map((n,j)=>j===i?v.slice(0,24):n)}));
- const print=()=>{setLink('');window.print();};
+ const print=()=>{setLink('');if(!embedded){window.print();return;}
+  const root=document.documentElement;root.setAttribute('data-print-only','lineup');window.print();root.removeAttribute('data-print-only');};
  const download=()=>{
   try{const sheet=sheetOf(l,shape,GRASS),url=URL.createObjectURL(new Blob([toSvgString(sheet,2)],{type:'image/svg+xml'})),img=new Image();
    img.onload=()=>{const c=document.createElement('canvas');c.width=sheet.w*2;c.height=sheet.h*2;c.getContext('2d')?.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);

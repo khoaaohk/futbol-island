@@ -43,7 +43,8 @@ export const ES_QUIZ_SLUGS:Readonly<Record<string,string>>={'soccer-rules-quiz':
  'corner-kick-and-goal-kick-quiz':'quiz-del-corner-y-el-saque-de-meta','free-kick-quiz':'quiz-de-tiros-libres','9v9-soccer-rules-quiz':'quiz-de-reglas-del-futbol-9',
  'soccer-field-and-ball-size-quiz':'quiz-de-tamano-de-cancha-y-balon','soccer-formations-quiz':'quiz-de-formaciones-de-futbol','attacking-tactics-quiz':'quiz-de-tactica-de-ataque',
  'defending-tactics-quiz':'quiz-de-tactica-de-defensa','soccer-skills-terms-quiz':'quiz-de-habilidades-del-futbol','famous-soccer-players-quiz':'quiz-de-futbolistas-famosos',
- 'womens-world-cup-quiz':'quiz-del-mundial-femenino'};
+ 'womens-world-cup-quiz':'quiz-del-mundial-femenino',
+ /* Dec 1 2026, SEO part 2 */'handball-quiz':'quiz-de-la-mano','back-pass-rule-quiz':'quiz-del-pase-atras','build-out-line-quiz':'quiz-de-la-linea-de-salida','heading-rules-quiz':'quiz-del-cabeceo'};
 const QZ='/learn/quizzes';
 export const ES_QUIZ_PAGES:readonly string[]=[QZ,...Object.keys(ES_QUIZ_SLUGS).map(s=>`${QZ}/${s}`)];
 /** English paths with a Spanish page. */

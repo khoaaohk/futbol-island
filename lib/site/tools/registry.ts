@@ -6,6 +6,7 @@ import {abs,PUBLISHER,SITE_NAME,SITE_URL} from '../seo';
 import {PLAYERS_PER_TEAM,type GuideFormat} from '../pitch';
 import {DEFAULT_FORMATION} from './lineup';
 import {fileUrl,PRINTABLES,PRINTABLES_HUB_PATH,PRINT_FILES,type Printable} from './printables';
+import {EXTRA_TOOL_PAGES} from './printablesExtra';
 import {SCAN_EN,SCAN_IMAGE,SCAN_PATH} from './scanTrainer';
 import {BOARD_EN,BOARD_PATH} from './board';
 import {libraryCrumbs} from '@/lib/site/libraryPath';
@@ -177,6 +178,7 @@ export const TOOL_PAGES:readonly ToolPage[]=[
  ...PLANNER_PAGES.map((p,i)=>({path:p.path,name:p.h1,title:p.title,description:p.description,blurb:p.blurb,hub:i===0,kind:'planner' as const,image:plannerImage(p)})),
  {path:PRINTABLES_HUB.path,name:PRINTABLES_HUB.h1,title:PRINTABLES_HUB.title,description:PRINTABLES_HUB.description,blurb:PRINTABLES_HUB.blurb,hub:true,kind:'printables',image:fileUrl('11v11-soccer-field-blank-landscape','png')},
  ...PRINTABLES.map(p=>({path:p.path,name:p.h1,title:p.title,description:p.description,blurb:p.blurb,kind:'printable' as const,image:printableImage(p)})),
+ ...EXTRA_TOOL_PAGES,/* Dec 1 2026 seo-tools: lineup sheets + field diagrams with positions (lib/site/tools/printablesExtra.ts) */
  /* Scan Trainer's front door (Nov 16 2026; lib/site/tools/scanTrainer.ts): hub-level, so llms.txt, search and "More to learn" list it */
  {path:SCAN_PATH,name:SCAN_EN.h1,title:SCAN_EN.title,description:SCAN_EN.description,blurb:SCAN_EN.blurb,hub:true,kind:'scan',image:SCAN_IMAGE},
  /* the game-day and practice tools (Nov 22 2026; lib/site/tools/newTools.ts): hub-level, so llms.txt, search and "More to learn" list them */

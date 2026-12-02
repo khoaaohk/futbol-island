@@ -9,5 +9,7 @@ export const ES_OUT_OF_SCOPE:readonly RegExp[]=[/^\/(play|privacy|marketing|vide
 export const ES_PENDING:readonly (readonly [string,RegExp])[]=[
  /* Nov 16 2026 (SEO CTR): the new English-only "positions by number" page (lib/site/positionNumbers.ts); no Spanish data yet. */
  ['positions-by-number',/^\/learn\/soccer-positions\/numbers$/],
+ /* Dec 1 2026 (seo-tools): printable lineup sheets and field diagrams with positions; Spanish twins ("plantilla alineación fútbol 7") are the next step: lineupSheets.ts already draws Spanish sheets (lang 'es'). */
+ ['tools-printables-dec1',/^\/tools\/(soccer-lineup-sheets(\/[a-z0-9-]+)?|soccer-field-diagrams\/[a-z0-9-]+-with-positions)$/],
 ];
 export const esPendingFamily=(path:string)=>ES_PENDING.find(([,re])=>re.test(path))?.[0]??null;

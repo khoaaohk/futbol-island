@@ -40,7 +40,9 @@ const text=h=>h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<svg[
 // ---- 1. registry, sitemap, metadata ---------------------------------------------------------------------------------------
 const WANT=['/tools','/tools/soccer-lineup-builder','/tools/7v7-lineup-builder','/tools/8v8-lineup-builder','/tools/9v9-lineup-builder','/tools/11v11-lineup-builder','/tools/futsal-lineup-builder',
  '/tools/soccer-playing-time-calculator','/tools/7v7-substitution-rotation','/tools/9v9-substitution-rotation','/tools/soccer-field-diagrams',
- ...['blank-7v7-soccer-field','blank-9v9-soccer-field','blank-11v11-soccer-field','blank-futsal-court','7v7-soccer-formations-cheat-sheet','9v9-soccer-formations-cheat-sheet','11v11-soccer-formations-cheat-sheet','futsal-formations-cheat-sheet','soccer-positions-and-numbers'].map(s=>`/tools/soccer-field-diagrams/${s}`),'/tools/soccer-scanning-trainer'/* Scan Trainer's front door (tests/scan-trainer.cjs) */,
+ ...['blank-7v7-soccer-field','blank-9v9-soccer-field','blank-11v11-soccer-field','blank-futsal-court','7v7-soccer-formations-cheat-sheet','9v9-soccer-formations-cheat-sheet','11v11-soccer-formations-cheat-sheet','futsal-formations-cheat-sheet','soccer-positions-and-numbers'].map(s=>`/tools/soccer-field-diagrams/${s}`),
+ ...['7v7','9v9','11v11','futsal'].map(f=>`/tools/soccer-lineup-sheets/${f}-lineup-sheet`),'/tools/soccer-lineup-sheets',...['7v7-soccer-field-diagram-with-positions','9v9-soccer-field-diagram-with-positions','futsal-court-diagram-with-positions'].map(s=>`/tools/soccer-field-diagrams/${s}`)/* Dec 1 2026 seo-tools: lineup sheets + diagrams with positions */,
+'/tools/soccer-scanning-trainer'/* Scan Trainer's front door (tests/scan-trainer.cjs) */,
  '/tools/soccer-match-timer','/tools/soccer-tournament-schedule-maker','/tools/soccer-beep-test'/* Nov 22 2026: game-day and practice tools (tests/new-tools-pages.cjs) */,
  '/tools/soccer-team-name-generator','/tools/soccer-practice-plan-generator','/tools/youth-soccer-field-size-guide','/tools/soccer-juggling-challenge','/tools/youth-soccer-stats-tracker'/* Nov 22 2026, second batch (tests/more-tools.cjs) */,'/tools/soccer-tactics-board'/* the tactics board's front door (Nov 22 2026) */];
 assert.deepEqual(PAGES.map(p=>p.path),WANT,'the tool pages');
@@ -54,14 +56,17 @@ for(const p of PAGES){
  assert(/soccer|futsal/i.test(p.title)&&/soccer|futsal/i.test(p.name),`${p.path}: says soccer (or futsal) in the title and h1`);
  assert(p.blurb&&p.image&&SERVED.has(p.image),`${p.path}: a blurb and a picture that exists (${p.image})`);
 }
-const file=p=>p.path===reg.TOOLS_PATH?`${T}/page.tsx`:p.kind==='printables'?`${T}/soccer-field-diagrams/page.tsx`:p.kind==='printable'?`${T}/soccer-field-diagrams/[sheet]/page.tsx`:p.kind==='scan'?`${T}/soccer-scanning-trainer/page.tsx`:p.kind==='board'?`${T}/soccer-tactics-board/page.tsx`:['timer','schedule','beep','names','plan','field','juggling','stats'].includes(p.kind)?`${T}/${p.path.split('/').pop()}/page.tsx`:`${T}/[slug]/page.tsx`;
+const file=p=>p.path==='/tools/soccer-lineup-sheets'?`${T}/soccer-lineup-sheets/page.tsx`:p.path.startsWith('/tools/soccer-lineup-sheets/')?`${T}/soccer-lineup-sheets/[sheet]/page.tsx`/* Dec 1 2026 seo-tools */:p.path===reg.TOOLS_PATH?`${T}/page.tsx`:p.kind==='printables'?`${T}/soccer-field-diagrams/page.tsx`:p.kind==='printable'?`${T}/soccer-field-diagrams/[sheet]/page.tsx`:p.kind==='scan'?`${T}/soccer-scanning-trainer/page.tsx`:p.kind==='board'?`${T}/soccer-tactics-board/page.tsx`:['timer','schedule','beep','names','plan','field','juggling','stats'].includes(p.kind)?`${T}/${p.path.split('/').pop()}/page.tsx`:`${T}/[slug]/page.tsx`;
 const params=p=>p.kind==='printable'?{sheet:p.path.split('/').pop()}:{slug:p.path.split('/').pop()};
 for(const f of new Set(PAGES.map(file))){const s=read(f);assert(/export const dynamic='force-static';/.test(s),`${f} is force-static`);if(/\[/.test(f))assert(/dynamicParams=false/.test(s)&&/generateStaticParams/.test(s),`${f}: unknown slugs 404`);}
 assert.deepEqual(L(`${T}/[slug]/page.tsx`).generateStaticParams().map(x=>x.slug),WANT.slice(1,10).map(p=>p.split('/').pop()),'tool slugs');
-assert.deepEqual(L(`${T}/soccer-field-diagrams/[sheet]/page.tsx`).generateStaticParams().map(x=>x.sheet),WANT.slice(11,-10)/* the last ten: scan, the eight new tools, board */.map(p=>p.split('/').pop()),'printable slugs');
+assert.deepEqual(L(`${T}/soccer-field-diagrams/[sheet]/page.tsx`).generateStaticParams().map(x=>x.sheet),WANT.slice(11,-10)/* the last ten: scan, the eight new tools, board */.filter(p=>p.startsWith('/tools/soccer-field-diagrams/'))/* Dec 1 2026: lineup sheets have their own route */.map(p=>p.split('/').pop()),'printable slugs');
 
 // ---- 2. rendered pages ----------------------------------------------------------------------------------------------------
 const html=new Map(),paraPages=new Map();let words=0;
+/* Dec 1 2026 seo-tools: the lineup sheets hub is a plain collection page; lineup sheets and positions diagrams keep their own 'how coaches use it' text */
+const LS_HUB='/tools/soccer-lineup-sheets',LSH=L('lib/site/tools/lineupSheets.ts'),PSH=L('lib/site/tools/positionSheets.ts');
+const EXTRA_USE=path=>{const x=LSH.LINEUP_SHEET_PAGES.find(q=>q.path===path);if(x)return x.about;return PSH.POSITION_SHEET_PAGES.find(q=>q.path===path).use;};
 for(const p of PAGES){const where=p.path,mod=L(file(p)),meta=mod.metadata??mod.generateMetadata({params:params(p)});
  assert.equal(meta.title,p.title,`${where}: the title is used whole`);assert.equal(meta.description,p.description,`${where}: description`);assert.equal(meta.alternates.canonical,p.path,`${where}: canonical`);
  assert.equal(meta.openGraph.images[0].url,p.image,`${where}: og:image`);assert.equal(meta.twitter.images[0],p.image);assert.equal(meta.openGraph.url,p.path);
@@ -87,11 +92,11 @@ for(const p of PAGES){const where=p.path,mod=L(file(p)),meta=mod.metadata??mod.g
   for(const b of ['Print','Download picture','Copy link'])assert(h.includes(`>${b}</button>`),`${where}: ${b} button`);}
  if(p.kind==='planner'){assert(/<table[\s\S]*?<th scope="col">Goalkeeper<\/th>/.test(h)&&/data-minutes=/.test(h),`${where}: a default plan without JavaScript`);assert(/Why equal playing time matters/.test(body)&&/2 halves of 25 min/.test(body)&&/your league may differ/.test(body),`${where}: the football point and sourced game lengths`);
   for(const b of ['Print','Copy as text','Copy link'])assert(h.includes(`>${b}</button>`),`${where}: ${b} button`);}
- if(p.kind==='printable'){const cw=ld.find(x=>x['@type']==='CreativeWork');assert(cw&&cw.isAccessibleForFree===true&&cw.image.length>=1,`${where}: CreativeWork`);
+ if(p.kind==='printable'&&p.path!==LS_HUB){const cw=ld.find(x=>x['@type']==='CreativeWork');assert(cw&&cw.isAccessibleForFree===true&&cw.image.length>=1,`${where}: CreativeWork`);
   for(const im of cw.image){assert.equal(im['@type'],'ImageObject');assert(SERVED.has(im.contentUrl.replace('https://futbolisland.app','')),`${where}: ${im.contentUrl} exists`);assert(im.license&&im.creditText==='Futbol Island'&&im.width>0);}
-  assert(body.includes(sheet.LICENCE),`${where}: the licence line`);const use=pr.printableBySlug(p.path.split('/').pop()).use.join(' ').split(/\s+/).length;assert(use>=100&&use<=200,`${where}: 100-200 words on how coaches use it (${use})`);
+  assert(body.includes(sheet.LICENCE),`${where}: the licence line`);const use=(pr.printableBySlug(p.path.split('/').pop())?.use??EXTRA_USE(p.path)).join(' ').split(/\s+/).length;assert(use>=100&&use<=200,`${where}: 100-200 words on how coaches use it (${use})`);
   assert(/<svg[^>]*data-sheet=/.test(h),`${where}: the sheet is on the page`);assert(h.includes('.png" download')&&h.includes('.svg" download'),`${where}: PNG and SVG downloads`);}
- if(p.kind!=='printable'){const faq=ld.find(x=>x['@type']==='FAQPage');assert(faq&&faq.mainEntity.length>=3&&faq.mainEntity.length<=5,`${where}: FAQPage 3-5`);
+ if(p.kind!=='printable'&&p.path!==LS_HUB){const faq=ld.find(x=>x['@type']==='FAQPage');assert(faq&&faq.mainEntity.length>=3&&faq.mainEntity.length<=5,`${where}: FAQPage 3-5`);
   for(const q of faq.mainEntity)assert(body.includes(q.name)&&body.includes(q.acceptedAnswer.text),`${where}: FAQ is visible: ${q.name}`);}
  if(p.kind==='hub'||p.kind==='printables')assert(types.includes('CollectionPage'),`${where}: CollectionPage`);
  for(const s of h.match(/<svg[^>]*role="img"[\s\S]*?<\/svg>/g)||[])assert(/<title[^>]*>[^<]+<\/title><desc[^>]*>[^<]{40,}<\/desc>/.test(s),`${where}: diagram title and description`);
@@ -154,7 +159,7 @@ for(const f of ['components/site/tools/LineupBuilder.tsx','components/site/tools
 // ---- 5 + 6. files, image sitemap, robots, /play -------------------------------------------------------------------------------
 (async()=>{
  const route=L(`${T}/soccer-field-diagrams/files/[file]/route.tsx`),names=route.generateStaticParams().map(x=>x.file);
- assert.deepEqual(names,[...pr.PRINT_FILE_NAMES]);assert.equal(new Set(names).size,names.length);assert.equal(names.length,2*pr.PRINT_FILES.length);assert(pr.PRINT_FILES.length>=30,`${pr.PRINT_FILES.length} sheets`);
+ assert.deepEqual(names,[...pr.PRINT_FILE_NAMES]);assert.equal(new Set(names).size,names.length);assert.equal(names.length,2*pr.SERVED_PRINT_FILES.length);assert(pr.PRINT_FILES.length>=30,`${pr.PRINT_FILES.length} sheets`);
  assert(/export const dynamic='force-static';/.test(read(`${T}/soccer-field-diagrams/files/[file]/route.tsx`))&&/dynamicParams=false/.test(read(`${T}/soccer-field-diagrams/files/[file]/route.tsx`)),'the file route is static');
  for(const f of ['7v7','9v9','11v11'])for(const v of ['blank','thirds','zones'])for(const o of ['portrait','landscape'])assert(names.includes(`${f}-soccer-field-${v}-${o}.svg`)&&names.includes(`${f}-soccer-field-${v}-${o}.png`),`${f} ${v} ${o}`);
  assert(names.includes('7v7-soccer-field-no-build-out-lines-portrait.png')&&names.includes('futsal-court-zones-landscape.svg'));

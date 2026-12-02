@@ -22,6 +22,7 @@ import {FORMATION_NOTES} from '@/lib/site/notesGuides';
 import {checkNotes} from '@/lib/site/coachNotes';
 import {comparisonsFor} from '@/lib/site/comparisons';
 import {AppLink} from '@/components/site/tools/ToolParts';
+import FormationLineup from '@/components/site/tools/FormationLineup';
 import {gameLink} from '@/lib/site/games';
 import {drillLinksFor} from '@/lib/site/drills';
 import {formationTermLinks} from '@/lib/site/crossLinks';
@@ -48,6 +49,7 @@ export default function FormationPage({params}:{params:{slug:string}}){
   <JsonLd data={articleLd({headline:f.title,path:f.path,description:f.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${f.name} soccer formation`,teaches:f.answer,image:formationImage(f.slug)})}/>
   <JsonLd data={faqLd(f.faq)}/>
   <GuideIntro top rail={<RailNav rail={guideRail('formations')} current="#top"/>} onward={onwardFor(f.lessons[0])} crumbs={crumbs} h1={f.h1} lead={f.answer}/>
+   {/* SEO set 3 (Dec 1 2026): the lineup builder on this formation, after the answer (not on protected pages) */}<FormationLineup slug={f.slug} path={f.path}/>
   <Section id="diagram" title={`${f.name} diagram`}>
    <Diagram id="base" format={f.format} lines={f.lines} what={what} image={formationImage(f.slug)}/>
    <p><a href={lineupLinkFor(f.slug)}>Build this lineup</a>: put your players’ names on the {f.shape} in the free lineup builder, then print it or share a link. To show how the shape moves, draw a play on the <a href="/tools/soccer-tactics-board">free tactics board</a>.</p>

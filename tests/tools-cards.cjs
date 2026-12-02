@@ -35,7 +35,7 @@ function check(h,lang,prefix){
  const subs=[...h.matchAll(/<div[^>]*data-tool-sublinks=""[^>]*>([\s\S]*?)<\/div>/g)].flatMap(m=>[...m[1].matchAll(/href="([^"]+)"/g)].map(x=>x[1]));
  const groups=L('lib/site/tools/toolGroups.ts').TOOL_GROUPS;
  assert.deepEqual(hrefs,[...groups.training,reg.LINEUP_PAGES[0].path,...groups.gameDay].map(p=>prefix?esP.toEs(p):p),`${lang}: the cards of the two groups, in order`);
- const want=reg.TOOL_PAGES.filter(p=>p.path!==reg.TOOLS_HUB.path).map(p=>prefix?esP.toEs(p.path):p.path);/* round 4D: a Spanish page may have its own slug */
+ const want=reg.TOOL_PAGES.filter(p=>p.path!==reg.TOOLS_HUB.path&&(!prefix||esP.hasEs(p.path))/* Dec 1 2026: English-only tool pages (esScope pending) are not on the Spanish hub */).map(p=>prefix?esP.toEs(p.path):p.path);/* round 4D: a Spanish page may have its own slug */
  assert.deepEqual([...hrefs,...subs].sort(),[...want].sort(),`${lang}: every tool page is a card or a sub-link, once`);
  for(const [a,kind,inner] of cards){
   const where=`${lang} card ${/href="([^"]+)"/.exec(a)[1]}`;
