@@ -23,7 +23,7 @@ const TIMER_LINK={path:'/tools/soccer-match-timer',name:'Reloj y marcador de fú
 
 export const TIMER_ES:NewToolWords={...TIMER_EN,crumb:'Reloj de partido',title:'Reloj y marcador de fútbol: cronómetro gratis para partidos',h1:'Reloj y marcador de fútbol',
  description:'Un cronómetro gratis para partidos de fútbol infantil: tiempos o cuartos según la edad, números grandes, tiempo añadido, marcador y aviso de cambios.',
- lead:'Elige el grupo de edad y el reloj se ajusta solo: cuatro cuartos de 10 minutos en 4v4, dos tiempos de 25 minutos en 7v7, dos de 30 en 9v9. Toca Empezar, toca el marcador de un equipo para sumar un gol y deja que un pitido corto te avise cuando toque hacer los cambios.',
+ lead:'El reloj y marcador de fútbol es un reloj de partido gratis para el fútbol infantil. Elige el grupo de edad y el reloj se ajusta solo: cuatro cuartos de 10 minutos en 4v4, dos tiempos de 25 minutos en 7v7, dos de 30 en 9v9. Toca Empezar, toca el marcador de un equipo para sumar un gol y deja que un pitido corto te avise cuando toque hacer los cambios.',
  blurb:'Un reloj grande con tiempos o cuartos por edad, tiempo añadido, marcador y aviso de cambios',
  features:['Tiempos, tercios o cuartos con la duración de cada edad','Números grandes que se leen a distancia','Pausa, seguir y tiempo añadido','Marcador con el minuto de cada gol','Aviso de cambios cada pocos minutos','Pitido opcional al final de cada periodo','Mantiene la pantalla encendida si el teléfono lo permite','Funciona sin conexión; no se envía nada'],
  imageAlt:'El reloj de partido en un teléfono: quedan 18:42 del primer tiempo, Leones 2 Tigres 1',toolTitle:'El reloj del partido',
@@ -54,7 +54,7 @@ export const TIMER_ES:NewToolWords={...TIMER_EN,crumb:'Reloj de partido',title:'
 
 export const SCHEDULE_ES:NewToolWords={...SCHEDULE_EN,crumb:'Calendario de torneo',title:'Calendario de torneo de fútbol todos contra todos: gratis',h1:'Creador de calendarios de torneos de fútbol',
  description:'Arma el calendario de un torneo de fútbol todos contra todos: equipos, canchas y duración, y obtén cada partido con hora y cancha y la clasificación.',
- lead:'Escribe tus equipos, di cuántas canchas tienes, cuánto dura cada partido y el descanso entre partidos. El creador hace que cada equipo juegue una vez contra todos los demás, pone cada partido en una cancha y a una hora, y lleva la clasificación mientras anotas los resultados.',
+ lead:'El creador de calendarios de torneos de fútbol es una herramienta gratis de todos contra todos para torneos infantiles. Escribe tus equipos, di cuántas canchas tienes, cuánto dura cada partido y el descanso entre partidos. El creador hace que cada equipo juegue una vez contra todos los demás, pone cada partido en una cancha y a una hora, y lleva la clasificación mientras anotas los resultados.',
  blurb:'Partidos todos contra todos con cancha y hora, y una clasificación que se llena con los resultados',
  features:['Liguilla todos contra todos: cada equipo juega contra todos','Una vuelta o ida y vuelta','Partidos repartidos en 1 a 8 canchas con hora de inicio','Ningún equipo juega dos veces a la vez; los descansos se reparten','Descansos (bye) con un número impar de equipos','Clasificación con ganados, empatados, perdidos, diferencia de goles y puntos','Imprimir el calendario o copiarlo como texto','Funciona sin conexión; no se envía nada'],
  imageAlt:'Un calendario todos contra todos para seis equipos en dos canchas con horas, y la clasificación',toolTitle:'Tu torneo',
