@@ -1,0 +1,38 @@
+import type * as T from 'three';
+import {createArcadeRoomSceneSliced,type ArcadeRoomScene} from '@/lib/arcade/arcadeRoomScene';
+import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
+/**
+ * Rooms R5: the Arcade ROOM as an in-page room module (lib/rooms/roomHost.ts). The SAME scene code as the /arcade page
+ * (lib/arcade/arcadeRoomScene.ts: createArcadeRoomScene runs the build generator in one go; createArcadeRoomSceneSliced runs it with the
+ * host's idle slices between its parts), given the island's renderer: it draws into the island canvas, builds once per prepare and is
+ * kept between visits (activate / deactivate), so a second entry is a swap. Own chunk (dynamic import from lib/rooms/rooms.ts).
+ * The arcade GAMES keep their page (/arcade?game=<id>): a cabinet's Play navigates there, as from the /arcade page.
+ * Merge note (rooms-museum owns these in shared code): refreshing a prepared room's outfit / time of day on enter, and mounting the room
+ * UI hidden during prepare. The arcade's player is dressed from loadCustomization() at build and its light from comicRoomTime().
+ */
+export type ArcadeRoomCtx={renderer:T.WebGLRenderer};
+export interface ArcadeRoomInstance extends RoomInstance{readonly scene:ArcadeRoomScene|null;readonly buildMs:number;readonly slices:number;readonly longestSliceMs:number;readonly parts:readonly number[];readonly renderer:T.WebGLRenderer}
+export const arcadeRoomModule:RoomModule<ArcadeRoomCtx>={
+ create({renderer}):ArcadeRoomInstance{
+  let scene:ArcadeRoomScene|null=null,buildMs=0,longest=0,dead=false;const parts:number[]=[];
+  return {renderer,get scene(){return scene;},get buildMs(){return buildMs;},get slices(){return parts.length;},get longestSliceMs(){return longest;},get parts(){return parts;},
+   async prepare(slice:RoomSlice){
+    slice.progress(.05);await slice.step();
+    // `&room_fail=1` (tests / the fallback check): the prepare fails, so the door falls back to the /arcade page as before
+    try{if(new URLSearchParams(window.location.search).get('room_fail')==='1')throw new Error('room_fail test');}catch(e){if((e as Error).message==='room_fail test')throw e;}
+    // The build in parts (the scene's `yield`s): the host's step() between them; each part is timed (longest = the slice budget check).
+    const total=26;
+    const built=await createArcadeRoomSceneSliced(renderer.domElement,{renderer},async()=>{slice.progress(.05+.6*Math.min(1,parts.length/total));await slice.step();},()=>dead,
+     ms=>{parts.push(+ms.toFixed(1));buildMs+=ms;longest=Math.max(longest,ms);});
+    if(!built)throw new Error('arcade build cancelled');
+    scene=built;slice.progress(.7);await slice.step();
+    await scene.prepareGpu();slice.progress(1);await slice.step();
+   },
+   enter(){scene?.activate();},
+   render(){scene?.renderNow();},
+   leave(){scene?.deactivate();},
+   dispose(){dead=true;scene?.dispose();scene=null;},
+   bytes(){return scene?.gpuBytes()??0;},
+  };
+ },
+};
