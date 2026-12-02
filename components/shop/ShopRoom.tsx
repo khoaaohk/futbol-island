@@ -27,7 +27,7 @@ import {createShopAmbience,shopClickCue,shopSfx,unlockShopAudio,type ShopAmbienc
 import {countStudioOpen,countMyKitOpen,countPurchase} from '@/lib/analytics/shopEvents';
 import {enterActivity,virtualPageview} from '@/lib/analytics/tracker';
 import {SHOP_GEAR_EVENT} from '@/lib/shop/shopPurchases';
-import {setStudioHost} from '@/lib/shop/studioRenderer';
+import {setStudioHost} from '@/lib/shop/studioHost';
 import type {IslandPartyBridge} from '../party/useRoomParty';
 import type {WebGLRenderer} from 'three';
 // Party in rooms (docs/multiplayer-rooms-design.md Phase 4): friends in the Kit Shop walk the floor with you; studios, My kit and

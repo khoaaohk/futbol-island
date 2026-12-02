@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {plainRender} from '../graphics/comicLook';
+import {studioHost} from './studioHost';
 /**
  * Rooms R4 (Kit Shop in the island page, `room_inpage`): the three studios (jersey / boots / ball) each made their OWN WebGLRenderer.
  * In the island page that would be a second WebGL context alive next to the island's on a phone. While the in-page shop is the view,
@@ -15,14 +16,12 @@ import {plainRender} from '../graphics/comicLook';
  * Cost (documented, heat): one readPixels + one putImageData per studio frame; studios draw on demand only (sleep at rest, 30 fps cap
  * on phones: lib/shop/studioFrameCap.ts). Without a host (the /shop page, the switch off) studioRenderer() is `new WebGLRenderer`.
  */
-let host:T.WebGLRenderer|null=null;
-export function setStudioHost(r:T.WebGLRenderer|null){host=r;}
-export function studioHost(){return host;}
+export {setStudioHost,studioHost} from './studioHost';
 /** Live stand-ins (tests / probes): how many studio renderers draw through the island renderer right now. */
 let live=0;export const studioHostedCount=()=>live;
 
 export function studioRenderer(params:T.WebGLRendererParameters={}):T.WebGLRenderer{
- if(!host)return new T.WebGLRenderer(params);
+ const host=studioHost();if(!host)return new T.WebGLRenderer(params);
  return hostedStudioRenderer(host,params);
 }
 

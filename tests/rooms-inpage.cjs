@@ -129,7 +129,7 @@ async function shopCases(){
  assert.match(room,/if\(hosted\)\{setLeaving\(true\);[^\n]*hosted\.onLeave\(\)/,'hosted Back = the host swap, not /play');
  for(const f of ['components/shop/jerseyScene.ts','lib/shop/bootScene.ts','lib/shop/ballStage.ts']){const src=read(f);
   assert.ok(!/new (T|THREE)\.WebGLRenderer\(/.test(src),f+': no own renderer call left');assert.match(src,/=studioRenderer\(\{/,f+': through studioRenderer');}
- assert.match(read('lib/shop/studioRenderer.ts'),/if\(!host\)return new T\.WebGLRenderer\(params\);/,'no host (the page) = the studio\'s own renderer, as before');
+ assert.match(read('lib/shop/studioRenderer.ts'),/const host=studioHost\(\);if\(!host\)return new T\.WebGLRenderer\(params\);/,'no host (the page) = the studio\'s own renderer, as before');
  assert.match(room,/setStudioHost\(hosted\.renderer\);[^\n]*\n\s*return\(\)=>\{setStudioHost\(null\);/,'studios draw on the island renderer only while the in-page shop UI is mounted');
  assert.match(layer,/h\.leave\(resume\)/,'Back resumes the island through the host');
 
