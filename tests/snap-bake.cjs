@@ -86,20 +86,27 @@ const COVER={
  const gridSizes=wgrid?{raw:wgrid.byteLength,gz:zlib.gzipSync(bytesOf(wgrid),{level:9}).length,u8gz:zlib.gzipSync(Buffer.from(Uint8Array.from(wgrid,x=>Math.round(Math.max(0,Math.min(1,x))*255))),{level:9}).length}:null;
  // (d)
  const IP=r.load('lib/town/islandPacks.ts'),gzb=fs.readFileSync(path.join(out,files.leftovers.file)),rawb=zlib.gunzipSync(gzb),lchunks=new Map(IP.decodePack(rawb.buffer.slice(rawb.byteOffset,rawb.byteOffset+rawb.length),'leftovers').map(c=>[c.key,c]));
+ // snap-next: the leftovers pack uses the chunks' q1 codec by default (FI_SNAP_LOSSLESS=1 = 'index-delta'): render attributes within the
+ // codec's bounds (island-pack-codec DEFAULT_OPTS, as tests/prebuilt-image.cjs: position 2^-10 m, normal 0.3 deg, colour 2^-13, uv 2^-15, other 2^-17)
+ const lq1=files.leftovers.filter==='q1',qErr={position:0,normal:0,color:0,uv:0,other:0};
+ const attrEq=(x,y,k)=>{if(x.length!==y.length||x.constructor.name!==y.constructor.name)return false;if(Buffer.compare(bytesOf(x),bytesOf(y))===0)return true;if(!lq1)return false;
+  const g=['position','normal','color','uv'].includes(k)?k:'other';
+  if(g==='normal'){for(let i=0;i<x.length;i+=3){const l=Math.hypot(x[i],x[i+1],x[i+2]);if(l<1e-6)continue;const d=Math.acos(Math.min(1,(x[i]*y[i]+x[i+1]*y[i+1]+x[i+2]*y[i+2])/l))*180/Math.PI;if(d>qErr.normal)qErr.normal=d;}return qErr.normal<0.3;}
+  const lim={position:2**-10+1e-6,color:2**-13+1e-9,uv:2**-15+1e-9,other:2**-17+1e-9}[g];for(let i=0;i<x.length;i++){const d=Math.abs(x[i]-y[i]);if(d>qErr[g])qErr[g]=d;}return qErr[g]<=lim;};
  const dbad=[];let nMesh=0,nVerts=0;
  for(const rec of h.leftovers){if(!rec.chunk)continue;nMesh++;const dev=r.PD.findByPath(r.scene,rec.path.split('/')),c=lchunks.get(rec.chunk),g=dev&&dev.geometry;if(!dev||!c){dbad.push(rec.path+' missing');continue;}nVerts+=c.count;
-  for(const k of Object.keys(g.attributes)){const a=g.attributes[k],b=c.attributes[k];if(!b||b.itemSize!==a.itemSize||!!b.normalized!==!!a.normalized||Buffer.compare(bytesOf(a.array),bytesOf(b.array))!==0||a.array.constructor.name!==b.array.constructor.name)dbad.push(rec.path+' attr '+k);}
+  for(const k of Object.keys(g.attributes)){const a=g.attributes[k],b=c.attributes[k];if(!b||b.itemSize!==a.itemSize||!!b.normalized!==!!a.normalized||!attrEq(a.array,b.array,k))dbad.push(rec.path+' attr '+k);}
   if(Object.keys(c.attributes).length!==Object.keys(g.attributes).length)dbad.push(rec.path+' attr count');
   if(!!g.index!==!!c.index||(g.index&&Buffer.compare(bytesOf(g.index.array),bytesOf(c.index.array))!==0))dbad.push(rec.path+' index');
   if(JSON.stringify(g.groups)!==JSON.stringify(c.groups||[]))dbad.push(rec.path+' groups');
   const dr=c.draw||[0,Infinity];if(g.drawRange.start!==dr[0]||g.drawRange.count!==dr[1])dbad.push(rec.path+' drawRange');
   if(diff(rec.pos,dev.position.toArray()).length||diff(rec.quat,dev.quaternion.toArray()).length||diff(rec.scale,dev.scale.toArray()).length||diff(rec.world,Array.from(dev.matrixWorld.elements)).length)dbad.push(rec.path+' transform');
   if(rec.mat!==s.keys.get(dev.material))dbad.push(rec.path+' material');}
- check(!dbad.length&&nMesh>0,`(d) ${nMesh} leftover meshes (${nVerts} vertices) decode bit-identical to the device build (attributes, index, groups, draw range, transforms, material key)${dbad.length?' BAD '+dbad.slice(0,4).join(' | '):''}`);
+ check(!dbad.length&&nMesh>0,`(d) ${nMesh} leftover meshes (${nVerts} vertices) decode ${lq1?'within the q1 codec bounds (max position '+(qErr.position*1000).toFixed(3)+' mm, normal '+qErr.normal.toFixed(3)+' deg; index, groups, draw range, transforms, material key exact)':'bit-identical to the device build (attributes, index, groups, draw range, transforms, material key)'}${dbad.length?' BAD '+dbad.slice(0,4).join(' | '):''}`);
  {const sc=new T.Scene(),town=new T.Group();sc.add(town);const devTown=r.PD.findByPath(r.scene,['#0']);town.position.copy(devTown.position);town.quaternion.copy(devTown.quaternion);town.scale.copy(devTown.scale);
   const made=SD.placeLeftovers(sc,h,lchunks,k=>rebuilt.get(k));sc.updateMatrixWorld(true);const pbad=[];
   for(const rec of h.leftovers){if(!rec.chunk)continue;const o=made.get(rec.path);if(!o){pbad.push(rec.path+' not made');continue;}if(diff(Array.from(o.matrixWorld.elements),rec.world).length)pbad.push(rec.path+' world');
-   const dev=r.PD.findByPath(r.scene,rec.path.split('/'));for(const k of Object.keys(dev.geometry.attributes))if(Buffer.compare(bytesOf(o.geometry.attributes[k].array),bytesOf(dev.geometry.attributes[k].array))!==0)pbad.push(rec.path+' '+k);
+   const dev=r.PD.findByPath(r.scene,rec.path.split('/'));for(const k of Object.keys(dev.geometry.attributes))if(!attrEq(dev.geometry.attributes[k].array,o.geometry.attributes[k].array,k))pbad.push(rec.path+' '+k);
    if(r.PM.materialSignature(o.material)!==r.PM.materialSignature(dev.material))pbad.push(rec.path+' material');}
   check(!pbad.length,`(d) reference consumer placeLeftovers rebuilds them (world matrices, geometry, materials from the table)${pbad.length?' BAD '+pbad.slice(0,3).join(' | '):''}`);}
  const liveIds=h.live.map(l=>l.id+(l.objects.length?' '+l.objects.length:''));console.log(`       LIVE: ${liveIds.join(', ')}`);
