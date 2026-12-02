@@ -67,7 +67,7 @@ export const LINEUP_PAGES_ES:Readonly<Record<string,ToolPageEs>>={
    {q:'¿Puedo pasar a un suplente de la banca a la alineación?',a:'Sí. Toca al suplente y luego toca al jugador en la cancha. Cambian de lugar. En una computadora puedes arrastrar uno sobre el otro.'},
    {q:'¿Cuántos jugadores tiene un equipo de 9v9?',a:'Nueve en la cancha: un portero y ocho jugadores de campo. Con un plantel de 12 a 15, de tres a seis esperan en la banca a la vez, así que planea los cambios además de los titulares.'},
    {q:'¿Puedo imprimir la alineación de 9v9?',a:'Sí. “Imprimir” hace una hoja de una página en negro sobre blanco con la cancha, los nombres, la banca y tu nota del partido, lista para la tablilla.'}]},
- '11v11-lineup-builder':{crumb:'Alineaciones 11v11',title:'Crear alineación de fútbol 11: tu once inicial gratis',h1:'Crear una alineación de fútbol 11: tu once inicial',
+ '11v11-lineup-builder':{crumb:'Alineaciones 11v11',title:'11 inicial: crea la alineación de tu once de fútbol gratis',h1:'Crear una alineación de fútbol 11: tu once inicial',
   description:'Crea la alineación de fútbol 11 de tu equipo, el once inicial, en 4-3-3, 4-4-2, 4-2-3-1 o 3-5-2. Escribe nombres, mueve jugadores, imprime o comparte.',
   lead:'Dibuja a tus once titulares en una cancha de tamaño completo en 4-3-3, 4-4-2, 4-2-3-1 o 3-5-2, con los números de costumbre en los puntos y tus suplentes al lado.',
   blurb:'Once titulares en una cancha de tamaño completo',

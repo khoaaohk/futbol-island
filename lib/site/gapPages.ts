@@ -53,7 +53,7 @@ const SPOTS:readonly PitchSpot[]=[
  {id:'st',abbr:'ST',name:'Striker',x:50,y:86,job:'The player furthest forward: scores goals, holds the ball up, presses the defenders. CF (center forward) is almost the same.',also:'Number 9. Spanish: DC (delantero centro).',href:`${P}/striker`},
 ];
 const ABBR:GapPage={key:'abbreviations',path:`${P}/abbreviations`,hub:{name:'Soccer positions',path:P},crumb:'Position abbreviations',rail:'Abbreviations',
- title:'Soccer Position Abbreviations: CB, CDM, CAM, ST and More',
+ title:'Soccer Position Abbreviations: CB, ST, CAM, CDM Meaning',
  desc:'Soccer position abbreviations for kids: what CB, LB, RB, CDM, CM, CAM, LW, RW, ST and GK mean, on a pitch you can tap, and the Spanish DFC, MCD and MCO.',
  h1:'Soccer position abbreviations: what CB, CDM and CAM mean',
  answer:'Soccer position abbreviations are the short letters coaches, team sheets and video games use for each position. CB means center back, LB and RB the left and right back, CDM a defensive midfielder, CM a central midfielder, CAM an attacking midfielder, LW and RW the wingers, ST the striker and GK the goalkeeper.',
@@ -135,7 +135,7 @@ const SOLO:GapPage={key:'solo-drills',path:`${D}/solo-soccer-drills`,hub:{name:'
 
 /* 7. Futsal vs soccer ------------------------------------------------------------------------------------------------- */
 const FUTSAL:GapPage={key:'futsal-vs-soccer',path:'/learn/soccer-rules/futsal-vs-soccer',hub:{name:'Futsal for kids',path:'/learn/futsal-for-kids'},crumb:'Futsal vs soccer',rail:'Futsal vs soccer',
- title:'Futsal vs Soccer: the Differences Side by Side, for Kids',
+ title:'Futsal vs Soccer (Football): Key Differences Side by Side',
  desc:'Futsal vs soccer for kids: the ball, court, players, clock, kick-ins, fouls and sending-offs side by side, and what each one teaches a young player.',
  h1:'Futsal vs soccer: what is different, side by side',
  answer:'Futsal is five-a-side football on a hard court, with a smaller, heavier ball that bounces less. Compared with soccer, it has no offside, unlimited flying substitutions, kick-ins instead of throw-ins, a stopping clock, four seconds for every restart and a team foul count that gives a free shot from 10 m after the fifth foul.',
@@ -181,7 +181,7 @@ const FUTSAL:GapPage={key:'futsal-vs-soccer',path:'/learn/soccer-rules/futsal-vs
 
 /* 6. Types of dribbling ----------------------------------------------------------------------------------------------- */
 const DRIB:GapPage={key:'types-of-dribbling',path:`${T}/types-of-dribbling`,hub:{name:'Soccer terms',path:T},crumb:'Types of dribbling',rail:'Types of dribbling',
- title:'Types of Dribbling in Soccer: the 5 Kinds, for Kids',
+ title:'Types of Dribbling in Football (Soccer): 5 Dribbling Skills',
  desc:'The types of dribbling in soccer for kids: close control, speed dribbling, shielding, turns and cuts, and feints, with pictures and when to use each one.',
  h1:'Types of dribbling in soccer: the 5 kinds and when to use them',
  answer:'Coaches usually sort dribbling into five types: close control dribbling in tight spaces, speed dribbling into open space, shielding the ball from a defender, turns and cuts to change direction, and feints that fake one way to go the other. Each one fits a different moment in a game.',

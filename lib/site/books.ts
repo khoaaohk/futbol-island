@@ -122,7 +122,8 @@ export function bookDescription(b:SiteBook):string{
  const hook=BOOK_HOOKS[b.id];if(!hook)return b.page?.summary??b.blurb;
  const short=hook.replace('’s story:',':'),l=bookLesson(b).replace(/^The story teaches (that |you to )?/,''),les=l?l[0].toUpperCase()+l.slice(1):'';
  const first=les?les.split(/,? and (?:that |to )?|, or /)[0].replace(/[.,]$/,'')+'.':'';/* "X, and Y." -> "X." when the whole lesson does not fit */
- return [les?`${short} Lesson: ${les}`:'',first?`${short} Lesson: ${first}`:'',`${hook} A free pop-up book for kids.`,hook].find(d=>d.length>=70&&d.length<=155)??hook;
+ const kids=`${short.replace(': ',' for kids: ')} Key facts and a free pop-up story to read online.`;/* Dec 1 2026 (SEO batch 2): the lesson tail gave way to the facts and the free story */
+ return [kids,les?`${short} Lesson: ${les}`:'',first?`${short} Lesson: ${first}`:'',`${hook} A free pop-up book for kids.`,hook].find(d=>d.length>=70&&d.length<=155)??hook;
 }
 /** The page's own "About this book" paragraph: who the player is (their card's position and country), the turn of the story, the
  *  lesson, the age range, and the position guide that explains the player's job on the pitch. Every part is page data. */

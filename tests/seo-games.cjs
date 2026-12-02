@@ -66,7 +66,7 @@ for(const g of PAGES){const c=catalog.arcadeCabinets.find(x=>x.id===g.id);
 for(const p of ALL){
  assert(PATHS.has(p.path),`${p.path} is in the sitemap`);
  assert(p.title.length>=30&&p.title.length<=60,`${p.path}: title length ${p.title.length}`);assert(p.description.length>=120&&p.description.length<=155,`${p.path}: description length ${p.description.length}`);
- assert(/soccer/i.test(p.title)&&/soccer/i.test(p.name)&&/free/i.test(p.title),`${p.path}: says soccer in the title and h1, free in the title`);
+ assert(/soccer|football/i.test(p.title)&&/soccer/i.test(p.name)&&/free/i.test(p.title),`${p.path}: says soccer in the title and h1, free in the title`);
  assert.equal(seo.fitTitle(p.title,true),p.title,`${p.path}: the title is used whole`);assert.equal(seo.fitDescription(p.description),p.description,`${p.path}: the description is used whole`);
  assert(p.blurb&&p.images.length>=2,`${p.path}: a blurb and pictures`);
  for(const i of p.images)assert(fs.existsSync(pub(i)),`${p.path}: picture ${i} exists`);

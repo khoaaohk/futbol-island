@@ -113,8 +113,8 @@ export function gameLengths(format:GuideFormat):GameLength[]{
 }
 export type PlannerPage={kind:'planner';slug:string;path:string;format?:Exclude<GuideFormat,'futsal'>;crumb:string;title:string;h1:string;description:string;lead:string;blurb:string;intro:string[];faq:Faq[]};
 export const PLANNER_PAGES:readonly PlannerPage[]=[
- {kind:'planner',slug:'soccer-playing-time-calculator',path:PLANNER_PATH,crumb:'Playing time calculator',title:'Soccer Playing Time Calculator: Fair Minutes for Every Kid'/* SEO wave 2, Nov 24 2026 (GSC 386 @ 7.7); was "Playing Time Calculator for Soccer: Equal Minutes and Subs" */,h1:'Equal playing time calculator for soccer',
-  description:'Free soccer playing time calculator: type your players and game length, get a sub plan with fair, equal minutes for every kid. No sign-up. Print or share.',
+ {kind:'planner',slug:'soccer-playing-time-calculator',path:PLANNER_PATH,crumb:'Playing time calculator',title:'Equal Playing Time Calculator for Soccer: Fair Subs, Free'/* SEO wave 2, Nov 24 2026 (GSC 386 @ 7.7); was "Playing Time Calculator for Soccer: Equal Minutes and Subs" */,h1:'Equal playing time calculator for soccer',
+  description:'Free equal playing time calculator for youth soccer: type your players and game length, get a sub rotation with fair minutes for every kid. Print or share.',
   lead:'Type how many players came, how many play at once and how long the game is: this free calculator gives you a substitution plan with equal minutes for every kid, to within one change. Coaches also call it a sub calculator, a game time calculator or an equal minutes calculator.',
   blurb:'A fair substitution plan with equal minutes for every player',
   intro:['Sharing minutes fairly in your head, with a game going on in front of you, is hard. Nine children, seven places, two halves: who has sat out twice? This planner does the arithmetic before the match, so on the side line you only read the next line of the table.',

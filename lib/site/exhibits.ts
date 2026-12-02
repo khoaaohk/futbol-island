@@ -88,6 +88,7 @@ const SEARCH:Record<string,[title:string,h1:string]>={
  *  with "…" (checked Nov 20 2026). The same fact, with the ground's owner left out. Every other case uses its first fact. */
 const SEARCH_DESC:Record<string,string>={
  'first-international-1872':'On 30 November 1872 Scotland played England in the first official international football match, at Hamilton Crescent in Partick, Glasgow.',
+ 'copa-america-1916':'The first Copa América, then called the South American Championship, was played in Argentina in July 1916 by four teams. Uruguay won it. The full story.',
 };
 export type SiteExhibit=Exhibit&{galleryTitle:string;galleryBlurb:string;story:StoryLine[];seoTitle:string;h1:string;seoDescription?:string};
 export const SITE_EXHIBITS:SiteExhibit[]=timelineOrder(EXHIBITS).map(e=>{

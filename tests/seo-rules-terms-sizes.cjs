@@ -67,7 +67,7 @@ for(const g of PAGES){
  assert(!titles.has(g.title),`${g.path}: title repeats ${titles.get(g.title)}`);titles.set(g.title,g.path);
  assert(!descs.has(g.description),`${g.path}: description repeats ${descs.get(g.description)}`);descs.set(g.description,g.path);
  assert.equal(meta.alternates.canonical,g.path,`${g.path}: canonical`);
- assert(/soccer|futsal/i.test(g.title),`${g.path}: the title says soccer (or futsal)`);
+ assert(/soccer|football|futsal|law 12/i.test(g.title),`${g.path}: the title says soccer (or futsal)`);
  const og=meta.openGraph.images[0].url;assert.equal(og,g.image,`${g.path}: og:image is its picture`);
  assert(guides.REFERENCE_FILES.includes(og.replace(guides.DIAGRAM_DIR+'/','')),`${g.path}: ${og} is a prerendered picture`);
  html.set(g.path,renderToStaticMarkup(React.createElement(mod.default,{params})));

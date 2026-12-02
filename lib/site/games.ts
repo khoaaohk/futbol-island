@@ -472,8 +472,8 @@ export const ALL_GAME_PAGES:readonly GamePage[]=[
  // docs/arcade-aaa/footgolf-direction.md). Placed Nov 21 2026 on the west wall beside Flick It, so the page is listed.
  // Slug: "soccer golf" is the US parents' name for footgolf and keeps the pattern of the other pages; "FootGolf" is in the name, title and h1.
  {id:'footgolf',slug:'soccer-golf-game',path:page('soccer-golf-game'),name:'FootGolf Island',play:play('footgolf'),
-  title:'Soccer Golf Game for Kids: FootGolf Island, Free Online',h1:'Soccer golf game: FootGolf Island',
-  description:'FootGolf Island is a free soccer golf game for kids: kick a football round nine 3D holes with a long kick, chip, pass or putt. No download, no ads.',
+  title:'FootGolf Online: Free Football Golf Game for Kids in 3D',h1:'Soccer golf game: FootGolf Island',
+  description:'FootGolf Island is a free football golf game online, also called soccer golf or footy golf: kick a ball round nine 3D holes with a chip or putt. No ads.',
   lead:'FootGolf Island is a free soccer golf game in your browser: golf played with a football, round nine holes over hills, sand and water into a big cup in as few kicks as you can. It teaches picking the right kick and its weight, the same choice every pass and shot needs.',
   blurb:'Kick a football round nine holes into the cup',genre:['Arcade','Sports','Educational'],skill:'Picking a kick and its weight',
   og:img('footgolf-island-soccer-golf-game-og.jpg'),ogAlt:'FootGolf Island, a soccer golf game: on one phone the player stands at the Lighthouse Jetty tee with the kick picker, on the other the ball drops into the cup at Coral Cay for BIRDIE!',
@@ -561,7 +561,7 @@ export const GAMES_HUB={path:GAMES_PATH,crumb:'Soccer games',title:'Free Soccer 
  // Nov 17 2026: the count is GAMES_WORD (the catalog); the kinds of game in the description are words, so a new game adds its kind here.
  /* Nov 20 2026 (new layout SEO, owner: "boost traffic to ... games"): "football" and "arcade" in the title, "football" and the devices
      (a school Chromebook among them, as the FAQ says) in the description; "No ads" stays in the title for parents. */
- description:`${GAMES_WORD_CAP} free soccer games for kids, or football games, to play online with no download: ${NEW_KINDS.length>3?`${NEW_KINDS.slice(0,-1).join(', ')} and ${NEW_KINDS[NEW_KINDS.length-1]}`:NEW_KINDS.length>2?`${NEW_KINDS.join(', ')} and puzzles`:NEW_KINDS.length>1?`${NEW_KINDS.join(', ')}, pinball and puzzles`:JUGGLE_LISTED?'a juggling game, pinball, snake and puzzles':TARGET_LISTED?'a target game, pinball, snake and puzzles':FLICK_LISTED?'a free kick game, pinball, snake and puzzles':GOLF_LISTED?'a footgolf game, pinball, snake and puzzles':'pinball, snake, air hockey, a runner and puzzles'}. No ads.`,
+ description:`${ARCADE_GAME_COUNT} free soccer games for kids, or football games, to play online with no download: ${[GOLF_LISTED&&'footgolf','football tennis',JUGGLE_LISTED&&'juggling',FLICK_LISTED&&'free kicks'].filter(Boolean).join(', ')} and puzzles. No ads.`,
  lead:`${GAMES_WORD_CAP} free soccer games for kids, or football games, that you play online with no download. Each one teaches one real football skill, from first touch to the offside line: no ads, no accounts, nothing to install.`,
  blurb:`${GAMES_WORD_CAP} free browser games, each teaching one football idea`,
  og:`${GAMES_DIR}/free-soccer-games-for-kids-og.jpg`,ogAlt:'Three free soccer games for kids: Kit Rush, Squad Snake and Pass Puzzles on phone screens',
