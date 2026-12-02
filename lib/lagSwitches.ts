@@ -24,13 +24,15 @@
  *                   pixels after the step-up stay <= 2.6 MP (never below 2.0; a phone measured fast at 2.0 is exempt; lib/graphics/lagPixels.ts)
  *   lag_flyres=0    the step-up clock runs while flying / riding and fires mid-flight after 40 s; on = it holds while flying, riding or
  *                   moving faster than 6.5 m/s and the step-up waits for 2 s of standing / walking (lagPixels.ts; LAG-PIXELS-DEC2.md)
+ *   lag_warm=1      (OFF by default, rc-lag1 Dec 2: dark for real-phone tests) on = the warm queue links shader programs before first sight in
+ *                   idle frames, rooms prepare through it with pinned programs, costume previews wait for linked shaders (lib/graphics/warmQueue.ts)
  *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
  *                   2nd frame with doubled dt, rooftop.update once per rendered frame
  *   lag_field=0     (Dec 2) the lag field sends nothing (lib/perf/frameStats.ts: smoothness totals from real players' devices)
  */
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc'];
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','warm'];/* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device */
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name);try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();

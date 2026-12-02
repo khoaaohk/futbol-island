@@ -24,7 +24,7 @@ function fakeRenderer(parallel){
    if(!byKey.has(k)){let ready=false;const p={name:m.name,cacheKey:k,usedTimes:1,isReady(){r.isReadyCalls++;return ready;},getUniforms(){r.getUniformsCalls++;ready=true;},_done(){ready=true;}};byKey.set(k,p);programs.push(p);}}});}};
  return r;}
 const mesh=(name,opts={})=>{const m=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({name}));Object.assign(m,opts);return m;};
-ok('switch: lag_warm default ON, &lag_warm=0 / &lag=0 off',()=>{const L=tsLoad('lib/lagSwitches.ts');assert.equal(L.lagOn('warm',''),true);assert.equal(L.lagOn('warm','?lag_warm=0'),false);assert.equal(L.lagOn('warm','?lag=0'),false);assert.equal(L.lagOn('gov',''),true,'lag_gov default on (owner, Dec 2)');});
+ok('switch: lag_warm default OFF (rc-lag1: dark), &lag_warm=1 on, &lag_warm=1&lag=0 off',()=>{const L=tsLoad('lib/lagSwitches.ts');assert.equal(L.lagOn('warm',''),false);assert.equal(L.lagOn('warm','?lag_warm=0'),false);assert.equal(L.lagOn('warm','?lag_warm=1'),true);assert.equal(L.lagOn('warm','?lag_warm=1&lag=0'),false);assert.equal(L.lagOn('warm','?lag=0'),false);assert.equal(L.lagOn('gov',''),true,'lag_gov default on (owner, Dec 2)');});
 function island(n,parallel=true){const r=fakeRenderer(parallel);const scene=new T.Scene();scene.fog=new T.Fog(0xffffff,1,2);scene.add(new T.DirectionalLight());
  for(let i=0;i<n;i++)scene.add(mesh('m'+i));const q=W.createWarmQueue(r,{now:r.now,beacon:s=>r.log.push({beacon:s}),parallel});q.watch(scene,new T.PerspectiveCamera());return {r,q,scene};}
 const steps=(r,q,n,dt=33,busy=false,each)=>{for(let i=0;i<n;i++){r.tick(dt);const c0=r.now(),p0=r.programs.length;q.step(dt,busy);each&&each(r.programs.length-p0,r.now()-c0);}};
