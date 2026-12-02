@@ -35,7 +35,12 @@ export interface RoomPartyHandle { readonly layer: RoomParty; readonly room: num
   /** An emote from the wheel: sent to the party and played on your own rig (a high five turns you to the nearest friend here). */
   emote(kind: number): void }
 
-export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: number, ready: boolean, busy: boolean): RoomPartyHandle | null {
+/** Rooms R2 (in-page room on the island page): the island's party runtime keeps the connection's beat; the room layer is handed to
+ *  it (setRoomLayer, as the shared reefs do) instead of taking the beat itself, and handed back on unmount. */
+export interface IslandPartyBridge { setRoomLayer(layer: { sendNow(): void } | null): void }
+export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: number, ready: boolean, busy: boolean, island?: IslandPartyBridge | null): RoomPartyHandle | null {
+  const islandRef = useRef(island ?? null);
+  islandRef.current = island ?? null;
   const lock = useSyncExternalStore(subscribeMultiplayerAllowed, multiplayerLock, () => 'all' as const);
   const allowed = lock !== 'off';
   const busyRef = useRef(busy);
@@ -43,7 +48,7 @@ export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: num
   const [handle, setHandle] = useState<RoomPartyHandle | null>(null);
   // Back into the stored party as the page loads (before the scene is ready), and the grown-up switch Off leaves from any room.
   useEffect(() => {
-    if (!multiplayerEnabled()) return;
+    if (!multiplayerEnabled() || islandRef.current) return; // in-page room: the island owns the connection (never resumed / started here)
     let dead = false;
     loadLayer().then(({ partyConnection, partyLook, worldResumeAllowed, resumeRoomConnection }) => {
       if (dead) return;
@@ -60,7 +65,7 @@ export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: num
     loadLayer().then(({ createRoomParty, partyConnection, partyLook, worldResumeAllowed, resumeRoomConnection }) => {
       if (dead) return;
       // The resume effect's import may land after this one: resume here too (a no-op when already resuming / live).
-      resumeRoomConnection(partyConnection(), partyLook(), worldResumeAllowed());
+      if (!islandRef.current) resumeRoomConnection(partyConnection(), partyLook(), worldResumeAllowed());
       const out: RoomLocal = { x: 0, y: 0, z: 0, facing: 0, speed: 0, busy: false, hidden: false };
       layer = createRoomParty({
         scene: host.threeScene, room, phone: host.phone, reducedMotion: () => host.reduced, wake: host.wakeRemote,
@@ -71,10 +76,12 @@ export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: num
           return out;
         },
         station: host.stationCode ? (x, z) => host.stationCode!(x, z) : (x, z) => { const k = host.stationAt(x, z); return typeof k === 'number' ? k : k === 'counter' ? STATION.Counter : k === 'shelves' ? STATION.Shelves : STATION.Snack; },
+        ...(islandRef.current ? { ownBeat: false } : {}),
       });
       if (!layer) return;
       const l0 = layer;
       host.setFriendLayer(l0);
+      islandRef.current?.setRoomLayer(l0);
       host.wakeRemote();
       setHandle({
         layer: l0, room,
@@ -85,7 +92,7 @@ export function useRoomParty(hostRef: RefObject<RoomPartyHost | null>, room: num
         },
       });
     }).catch(() => {});
-    return () => { dead = true; if (layer) { host.setFriendLayer(null); layer.dispose(); layer = null; } setHandle(null); };
+    return () => { dead = true; if (layer) { islandRef.current?.setRoomLayer(null); host.setFriendLayer(null); layer.dispose(); layer = null; } setHandle(null); };
   }, [ready, room, allowed, lock, hostRef]);
   return handle;
 }

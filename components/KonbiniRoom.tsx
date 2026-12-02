@@ -42,6 +42,8 @@ import {collectionProgress} from '@/lib/konbini/food';
 import {isDrinkItem} from './KonbiniReveal';
 import {isSoundEnabled} from '@/lib/games/sound';
 import type {KonbiniScene,KonbiniPoi,KonbiniSlotView,KonbiniZoomView} from '@/lib/konbini/konbiniScene';
+import {virtualPageview} from '@/lib/analytics/tracker';
+import type {IslandPartyBridge} from './party/useRoomParty';
 // Party in rooms (docs/multiplayer-rooms-design.md Phase 1): friends in THIS Konbini walk about with you; Leave-only chip.
 import {useRoomParty} from './party/useRoomParty';import {RoomPlayerCard,roomTapPlayer,roomTapPlayerNearer} from './party/RoomPlayerTap';const RoomPartyChip=dynamic(()=>retryImport(()=>import('./party/RoomPartyChip')),{ssr:false});const RoomEmoteDock=dynamic(()=>retryImport(()=>import('./party/RoomPartyChip')).then((m)=>m.RoomEmoteDock),{ssr:false});/* flag off: never loaded (only rendered with a live party) */import {konbiniRoom} from '@/lib/multiplayer/roomPos';
 const NpcConversation=dynamic(()=>retryImport(()=>import('./NpcConversation')),{ssr:false});
@@ -78,8 +80,16 @@ function OverlayPanel({kind,onClose,children}:{kind:Overlay['kind'];onClose:()=>
  return <section ref={ref} tabIndex={-1} className={styles.panel} role="dialog" aria-modal="true" aria-label={kind==='magazine'?'Konbini magazine':'ATM and copier'} data-konbini-panel={kind}>{children}</section>;
 }
 
-function KonbiniInterior({door}:{door:KonbiniDoor}){
+/** Rooms R2 (`room_inpage`, lib/rooms): the SAME room UI inside the island page. The scene is the host's prepared one, drawn on the
+ *  island's renderer into the island canvas (this component's <canvas> stays as the transparent input layer, no context); Back hands
+ *  the view back to the island (onLeave) instead of loading /play. */
+export type KonbiniHostedProps={door:KonbiniDoor;scene:KonbiniScene;onLeave:()=>void;islandParty?:IslandPartyBridge|null};
+export function KonbiniHosted(p:KonbiniHostedProps){return <KonbiniInterior door={p.door} hosted={p}/>;}
+function KonbiniInterior({door,hosted}:{door:KonbiniDoor;hosted?:KonbiniHostedProps}){
  const shop=door;
+ // In-page visit: the explore checklist and the page views a trip through the /konbini page counts ('/konbini', then '/play').
+ useEffect(()=>{if(!hosted)return;recordExploreActivity('konbini');virtualPageview('/konbini');return()=>virtualPageview('/play');// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const canvas=useRef<HTMLCanvasElement>(null),room=useRef<KonbiniScene|null>(null),joy=useRef<HTMLDivElement>(null),pointer=useRef<number|null>(null),tap=useRef<{x:number;y:number}|null>(null),promptRef=useRef<HTMLButtonElement>(null),swipe=useRef<{x:number;y:number}|null>(null);
  const [firstFrame,setFirstFrame]=useState(false),[greeting,setGreeting]=useState(false),[coins,setCoins]=useState<{key:number;n:number}|null>(null),[shownBalance,setShownBalance]=useState<number|null>(null);
  const walletRef=useRef<HTMLSpanElement>(null);
@@ -132,16 +142,19 @@ function KonbiniInterior({door}:{door:KonbiniDoor}){
   else if(e.type==='drop'){if(e.streak<=0){setStreak(null);return;}const r=recordStreak(e.streak);setBest(r.best);setStreak({n:e.streak,live:false,best:r.newBest&&e.streak>=2,key:nextFxKey()});}
  };
 
- const leave=()=>{if(leavingRef.current)return;setWalkingOut(true);leavingRef.current=true;setTimeout(()=>music.current?.dispose(),420);setOverlay(null);room.current?.clearInput();refreshKonbiniDeparture(door);setLeaving(true);setTimeout(()=>window.location.assign(withComicQuery(KONBINI_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
+ const leave=()=>{if(leavingRef.current)return;setWalkingOut(true);leavingRef.current=true;setTimeout(()=>music.current?.dispose(),420);setOverlay(null);room.current?.clearInput();if(hosted){setLeaving(true);setTimeout(()=>hosted.onLeave(),matchMedia('(prefers-reduced-motion:reduce)').matches?60:240);return;}refreshKonbiniDeparture(door);setLeaving(true);setTimeout(()=>window.location.assign(withComicQuery(KONBINI_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
  /** Look at a shelf: zoom onto it. The ATM opens its read-out; the register also opens the cashier's slide-out. */
  const look=(p:KonbiniPoi|ShelfId)=>{const id=typeof p==='string'?p:p.id;setMessage('');setSelected(null);
   if(id==='atm'){setOverlay({kind:'atm'});return;}room.current?.zoomToPoi(id);if(id==='counter'){room.current?.greet();setTalking(true);}};
- const party=useRoomParty(room,konbiniRoom(shop),ready,covered||!!zoom);// before the scene effect: the layer is disposed before the scene on unmount
+ const party=useRoomParty(room,konbiniRoom(shop),ready,covered||!!zoom,hosted?.islandParty);// before the scene effect: the layer is disposed before the scene on unmount
  useEffect(()=>{if(!canvas.current)return;let canceled=false;const node=canvas.current;
-  import('@/lib/konbini/konbiniScene').then(({createKonbiniScene})=>{if(canceled)return;try{
-   const scene=createKonbiniScene(node,shop,{onNear:setNear,onEmoteNear:setEmoteNear,onArrive:p=>look(p),onExit:()=>leave(),onZoom:v=>{setZoom(v);if(!v)setSelected(null);},onSlots:setSlots,onFirstFrame:()=>{setFirstFrame(true);},onZoomArrive:poi=>konbiniSfx.section(poi),onZoomStep:()=>konbiniSfx.whoosh(),
+  const callbacks:Parameters<typeof import('@/lib/konbini/konbiniScene').createKonbiniScene>[2]={onNear:setNear,onEmoteNear:setEmoteNear,onArrive:p=>look(p),onExit:()=>leave(),onZoom:v=>{setZoom(v);if(!v)setSelected(null);},onSlots:setSlots,onFirstFrame:()=>{setFirstFrame(true);},onZoomArrive:poi=>konbiniSfx.section(poi),onZoomStep:()=>konbiniSfx.whoosh(),
     onBall:e=>ballEvent.current(e),
-    onPrompt:(x,y,visible)=>{const b=promptRef.current;if(b){/* heat: half-pixel rounding + write only on change, like the island's placeEntryPrompt */const half=(b.offsetWidth||160)/2,vw=window.innerWidth,l=`${Math.round(Math.max(half+8,Math.min(vw-half-8,x))*2)/2}px`,t=`${Math.round(y*2)/2}px`,v=visible?'visible':'hidden';if(b.style.left!==l)b.style.left=l;if(b.style.top!==t)b.style.top=t;if(b.style.visibility!==v)b.style.visibility=v;}}});
+    onPrompt:(x,y,visible)=>{const b=promptRef.current;if(b){/* heat: half-pixel rounding + write only on change, like the island's placeEntryPrompt */const half=(b.offsetWidth||160)/2,vw=window.innerWidth,l=`${Math.round(Math.max(half+8,Math.min(vw-half-8,x))*2)/2}px`,t=`${Math.round(y*2)/2}px`,v=visible?'visible':'hidden';if(b.style.left!==l)b.style.left=l;if(b.style.top!==t)b.style.top=t;if(b.style.visibility!==v)b.style.visibility=v;}}};
+  if(hosted){const scene=hosted.scene;scene.setCallbacks(callbacks);room.current=scene;(window as unknown as {__konbini?:unknown}).__konbini=scene;setReady(true);
+   return()=>{canceled=true;scene.setCallbacks({});room.current=null;delete (window as unknown as {__konbini?:unknown}).__konbini;};}// the host keeps the scene (prepared for the next visit)
+  import('@/lib/konbini/konbiniScene').then(({createKonbiniScene})=>{if(canceled)return;try{
+   const scene=createKonbiniScene(node,shop,callbacks);
    room.current=scene;(window as unknown as {__konbini?:unknown}).__konbini=scene;setReady(true);}catch{setFailed(true);}}).catch(()=>!canceled&&setFailed(true));
   return()=>{canceled=true;room.current?.dispose();room.current=null;delete (window as unknown as {__konbini?:unknown}).__konbini;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,7 +286,7 @@ function KonbiniInterior({door}:{door:KonbiniDoor}){
  const actionsOn=ready&&!failed&&!zoom&&!overlay&&!reveal&&!preview&&!packReveal&&!talking&&!walkingOut&&!leaving;
  const haptic=()=>{try{navigator.vibrate?.(8);}catch{/* no haptics */}};
  const until=(b:HTMLElement,ms=700)=>{b.dataset.actionUntil=String(performance.now()+ms);},suppressed=(b:HTMLElement)=>performance.now()<Number(b.dataset.actionUntil??0);
- return <main onClickCapture={e=>{if(konbiniClickTarget(e.target))konbiniSfx.click();}} aria-label={SHOP_NAMES[shop]} className={styles.root} data-konbini-room={shop} data-ready={ready} data-shop={shop} data-zoomed={!!zoom}>
+ return <main onClickCapture={e=>{if(konbiniClickTarget(e.target))konbiniSfx.click();}} aria-label={SHOP_NAMES[shop]} className={styles.root} data-konbini-room={shop} data-hosted={hosted?'':undefined} data-ready={ready} data-shop={shop} data-zoomed={!!zoom}>
   <header className={styles.header}>{zoom?<NavigationButton back className={styles.backLeft} label="Back" data-konbini-back onNavigate={()=>{setSelected(null);room.current?.zoomOut();}}/>:<NavigationButton label="Done" data-konbini-done key={exitTry} onNavigate={()=>{if(room.current){setWalkingOut(true);room.current.leave();const n=exitTry;setTimeout(()=>{if(!leavingRef.current){setExitTry(n+1);setWalkingOut(false);}},5000);}else leave();}}/>}
    {zoom&&<span className={styles.section} data-konbini-section={zoom.poi} aria-live="polite">{zoom.label}</span>}
    <div className={styles.headerActions}>{party&&<span className={styles.hudParty}><RoomPartyChip party={party} hidden={covered||!!zoom} emoteDock/></span>}<RoomPlayerCard party={party} blocked={covered||!!zoom}/><span ref={walletRef} className={`${jobStyles.wallet} ${styles.hudWallet}`} data-konbini-wallet data-paying={shownBalance!==null||undefined} aria-label={`${shownBalance??wallet.balance} coins`}><span className={jobStyles.coin} aria-hidden="true"/><b>{compactCoins(shownBalance??wallet.balance)}</b><small>coins</small></span></div></header>

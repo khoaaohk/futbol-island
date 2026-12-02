@@ -1,0 +1,20 @@
+import type * as T from 'three';
+import type {KonbiniDoor} from '@/lib/konbini/konbiniDoors';
+import type {RoomDef} from './roomHost';
+import type {KonbiniRoomCtx} from './konbiniRoomModule';
+/** Rooms R2: the in-page room definitions (the module chunks load on demand). Keys name the room + door: one prepared at a time. */
+export const konbiniRoomKey=(door:KonbiniDoor)=>`konbini:${door}`;
+export function konbiniRoomDef(door:KonbiniDoor,renderer:T.WebGLRenderer):RoomDef<KonbiniRoomCtx>{
+ return {key:konbiniRoomKey(door),ctx:{renderer,door},load:()=>import('./konbiniRoomModule').then(m=>m.konbiniRoomModule)};
+}
+/** Proximity rule (R3 groundwork): prepare within PREPARE_M of a door, release beyond RELEASE_M (hysteresis), one room held. */
+export const PREPARE_M=35,RELEASE_M=80;
+/** Pure: which door to hold given the player's position, the held door and the doors. */
+export function proximityPick<D extends string>(x:number,z:number,held:D|null,doors:Record<D,{x:number;front:number}>):{want:D|null;release:boolean}{
+ let best:D|null=null,bd=Infinity;
+ for(const d of Object.keys(doors) as D[]){const p=doors[d],dist=Math.hypot(x-p.x,z-p.front);if(dist<bd){bd=dist;best=d;}}
+ const heldDist=held?Math.hypot(x-doors[held].x,z-doors[held].front):Infinity;
+ if(best&&bd<=PREPARE_M&&best!==held)return {want:best,release:held!==null};
+ if(held&&heldDist>RELEASE_M)return {want:null,release:true};
+ return {want:held,release:false};
+}

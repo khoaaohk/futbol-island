@@ -195,6 +195,10 @@ export function campaignTag(search:string):string|null{
  return null;
 }
 
+/** Rooms R2 (lib/rooms): an in-page room has no route change, so it reports its page view itself: '/konbini' on entry, '/play' on
+ *  the way back: the same two page views (and area time) a trip through the room PAGE counts. No-op without a running tracker. */
+let livePageview:((p:string)=>void)|null=null;
+export function virtualPageview(path:string){try{livePageview?.(path);}catch{/* never breaks the room */}}
 export function startTracker(env:TrackerEnv){
  if(skipReason(env))return null;
  const {window:w,document:d,navigator:n}=env;
@@ -327,7 +331,7 @@ export function startTracker(env:TrackerEnv){
  }
  overrideListeners.add(flush);
  live={flush,sample,now:env.now,soon};nextSample=-Infinity;
- loadSession();
+ loadSession();livePageview=pageview;
  d.addEventListener('visibilitychange',onVisibility);
  d.addEventListener('prerenderingchange',onVisibility);
  w.addEventListener('pagehide',onHide);
@@ -335,7 +339,7 @@ export function startTracker(env:TrackerEnv){
  w.addEventListener('keydown',onInput,{capture:true,passive:true});
  return {
   pageview,
-  stop(){overrideListeners.delete(flush);live=null;countAcc.clear();stopTimer();stopEarly();d.removeEventListener('visibilitychange',onVisibility);d.removeEventListener('prerenderingchange',onVisibility);w.removeEventListener('pagehide',onHide);w.removeEventListener('pointerdown',onInput,{capture:true});w.removeEventListener('keydown',onInput,{capture:true});},
+  stop(){if(livePageview===pageview)livePageview=null;overrideListeners.delete(flush);live=null;countAcc.clear();stopTimer();stopEarly();d.removeEventListener('visibilitychange',onVisibility);d.removeEventListener('prerenderingchange',onVisibility);w.removeEventListener('pagehide',onHide);w.removeEventListener('pointerdown',onInput,{capture:true});w.removeEventListener('keydown',onInput,{capture:true});},
   /** Test hooks. */
   state:()=>({session,timer:timer!==null,acc,pend,pings,path,place,activity:activityNow(currentOverride??areaOf(path)),cells:cellAcc.size,counts:Object.fromEntries(countAcc)}),
  };
