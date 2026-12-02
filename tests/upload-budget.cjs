@@ -72,8 +72,8 @@ ok('a second gate skips what the first uploaded (the warm build, then Town)',()=
  assert.deepEqual(drawn,[extra]);});
 ok('wiring: the warm build uploads in its own slices after its compile, behind memOn(upload), and stops when Town takes it',()=>{
  const s=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8');
- assert.match(s,/if\(memOn\('upload'\)\)\{const sc=scene!;const gate=createUploadGate\(renderer,renderer\.render,sc,null,\{x:103,z:-20\},\{textures:false,view:null\},undefined,freeup\?m=>freeChunksAfterUpload\(sc,m,true\):undefined\);/);
- assert.match(s,/while\(gate\.pending\(\)\)\{gate\.step\(\);slices\+\+;yield;if\(\(phase as Phase\)!=='compiling'\)\{gate\.dispose\(\);return false;\}\}/);
+ assert.match(s,/if\(memOn\('upload'\)\)\{const sc=scene!,r=renderer;[\s\S]{0,900}const gate=createUploadGate\(r,r\.render,sc,null,\{x:103,z:-20\},\{textures:false,view:null\},paceOk\?paceSliceBytes\(pb\):undefined,freeup\?m=>freeChunksAfterUpload\(sc,m,true\):undefined\);/);/* fl_pace (Dec 1): default slices unless &fl_pace=1 */
+ assert.match(s,/gate\.step\(\);progStep\(\);slices\+\+;yield;if\(\(phase as Phase\)!=='compiling'\)\{gate\.dispose\(\);return false;\}\}/);/* prog-bg added progStep; fl_pace's paced branch sits before it */
  assert.ok(s.indexOf('dropStandIns();\n  // mem_upload')>s.indexOf('compiling=job;yield job;'),'after the compile');
  assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/const INITIAL_SPAWN=\{x:103,z:-20\};/,'same spawn as Town');});
 ok('wiring: Town captures the base render first, builds the gate behind memOn(upload), one slice per frame before the first frame',()=>{

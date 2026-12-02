@@ -89,7 +89,7 @@ function collect(scene:T.Scene,from:{x:number;z:number},scope:UploadScope):Entry
 const noop=()=>{};
 /** Uploaded by a gate on this page (a later gate skips them; three would not upload them twice anyway). */
 const doneGeo=new WeakSet<T.BufferGeometry>(),doneTex=new WeakSet<T.Texture>();
-export type UploadGate={pending():boolean;step():void;stats:{slices:number;done:number;bytes:number;meshes:number;textures:number;compileMs:number;ms:number;freed:number;maxSlice:number};dispose():void};
+export type UploadGate={pending():boolean;step():void;/** fl_pace: bytes of the next slice (0 when none left) */nextBytes():number;stats:{slices:number;done:number;bytes:number;meshes:number;textures:number;compileMs:number;ms:number;freed:number;maxSlice:number};dispose():void};
 /** Called right after each slice's upload with its meshes (mem_freeup: lib/graphics/freeAtUpload.ts frees their CPU copies before
  *  the next slice); returns the bytes it freed. */
 export type AfterSlice=(meshes:T.Object3D[])=>number;
@@ -124,6 +124,7 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
   try{renderer.getContext().flush();}catch{}
  }
  return {stats,
+  nextBytes(){const sl=slices[stats.done];return sl?sl.reduce((s,e)=>s+e.bytes,0):0;},
   pending(){return !disposed&&(stats.done<slices.length||compiling>0&&performance.now()-lastSliceAt<UPLOAD_COMPILE_WAIT_MS);},
   step(){if(disposed)return;const t0=performance.now();
    if(stats.done<slices.length){const slice=slices[stats.done++],sb=slice.reduce((s,e)=>s+e.bytes,0);upMB+=sb/1048576;stats.maxSlice=Math.max(stats.maxSlice,sb);beacon(`up:${stats.done} ${upMB.toFixed(1)}MB`);upload(slice);
