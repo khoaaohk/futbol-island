@@ -120,6 +120,8 @@ export type AreaPackEntry={id:string;bytes:number;raw:number;chunks:string[];are
 export type AreaManifestLike={packs:AreaPackEntry[];bytes:number;raw:number;arrival?:Record<string,ArrivalSet>;layout?:string};
 /** A resume point within this of a baked arrival point uses that point's set; further away the set is computed (packsByRule). */
 export const ARRIVAL_SNAP_M=60;
+/** packsByRule: box distance slack for the near ring (a chunk's bounding sphere reaches up to ~40 m past its box). */
+export const RULE_MARGIN=40;
 /** Residency distances (PREBUILT-AREAS-PLAN.md): fill request radius, release radius, the ring never released, the near budget. */
 export const FILL_R=220,RELEASE_R=260,KEEP_R=150,NEAR_BUDGET=100*1048576;
 /** Default spawn (Town.tsx INITIAL_SPAWN; the bake's `spawn` arrival point). */
@@ -131,9 +133,12 @@ export function areaPack(p:AreaPackEntry):AreaPack{return {id:p.id,bytes:p.bytes
  *  frustum within `far`. A superset of the chunk rule (a box holds its chunks), in manifest order. */
 export function packsByRule(m:AreaManifestLike,x:number,z:number,o:{groundY?:number;nearR?:number;far?:number}={}):string[]{
  const g=o.groundY??0,nearR=o.nearR??150,far=o.far??500,pose=followPose(x,z,g,{far}),pl=frustumPlanes(pose);
- return m.packs.filter(p=>{const a=areaPack(p);if(!a.tile)return true;const d=packDistance(a,x,z);if(d<=nearR)return true;if(d>far)return false;
-  const b=a.tb??a.bounds;if(!b)return true;const cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,r=Math.hypot(b[2]-b[0],b[3]-b[1])/2+20;
-  return sphereInFrustum(pl,cx,g+10,cz,r);}).map(p=>p.id);
+ return m.packs.filter(p=>{const a0=areaPack(p);if(!a0.tile)return true;
+  // the union of the tile box and the chunks' real boxes (a chunk keyed in a tile may reach past its edge)
+  const t=a0.tb,c=a0.bounds,b:[number,number,number,number]|undefined=t&&c?[Math.min(t[0],c[0]),Math.min(t[1],c[1]),Math.max(t[2],c[2]),Math.max(t[3],c[3])]:t??c;
+  if(!b)return true;const d=packDistance({...a0,tb:b},x,z);if(d<=nearR+RULE_MARGIN)return true;/* the chunk rule measures to bounding SPHERES (wider than boxes) */if(d>far)return false;const cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,r=Math.hypot(b[2]-b[0],b[3]-b[1])/2+20;
+  // no heights in the manifest: the box is tested at ground level and 40 / 120 m up (towers, the summit's slopes over the ground)
+  return sphereInFrustum(pl,cx,g+10,cz,r)||sphereInFrustum(pl,cx,g+40,cz,r)||sphereInFrustum(pl,cx,g+120,cz,r);}).map(p=>p.id);
 }
 /** Which packs a player appearing at (x, z) needs before the first picture: the nearest baked arrival point within ARRIVAL_SNAP_M
  *  (its set, global packs included), else the rule. `name` = the baked point used (null = computed). Packs in manifest order. */
