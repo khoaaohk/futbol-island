@@ -26,7 +26,7 @@ import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
 import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';
 import {lagOn} from '../lagSwitches';
-import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,feedTargets,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
+import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,feedTargets,FEED_RUN_SPEED,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
 
 // lag_feed (Dec 2 2026, STADIUM-LAG-DEC2.md "fixes"; default ON, &lag_feed=0 = the Nov 30 feed): (a) the target is flagged like the comic pass's own target (an "XR"
 // target, sRGB, plain RGBA8), so three builds the SAME program keys as the main pass (tone mapping + sRGB output): the feed reuses the
@@ -284,7 +284,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    broadcastView.frustum=null;// set again below only while the feed renders (fieldRuntime then draws what the feed camera sees)
    if(mode==='off'){show('none');if(lag&&target)release();return false;}
    if(!mesh)build();
-   if(lag&&ball&&dc<FEED_RADIUS+FEED_WARM_AHEAD&&tier<LOWEST_TIER)prewarm(renderer,scene,camera);// lag_feed: programs + textures a few per frame before the first picture
+   if(lag&&ball&&grounded&&camSpeed<=FEED_RUN_SPEED&&dc<FEED_RADIUS+FEED_WARM_AHEAD&&tier<LOWEST_TIER)prewarm(renderer,scene,camera);/* on foot only: zero cost in flight */// lag_feed: programs + textures a few per frame before the first picture
    if(mode==='card'){show('card');return false;}
    // Feed mode: the back face must face the camera (the camera south of it) and be inside the frustum.
    camera.updateMatrixWorld();
