@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Plaza dressing for the comic look (Nov 28 2026 night): the town square by the Arcade and the Konbini, dressed BY DATA with the
  * plaza / street-furniture kit (comicPlaza.ts). Only built with `?look=comic` (world.ts calls dressPlazasComic); the shipped look's
@@ -154,10 +155,12 @@ export function dressPlaza(t:BeachTools,d:PlazaDef,sign:{material:T.Material}|nu
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
 
 /** Every plaza (world.ts, comic look only). One atlas texture and one material for all the lettering. */
-export function dressPlazasComic(t:BeachTools){let sign:{material:T.Material}|null=null;
- let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('plaza');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
- if(density===0)return [];
+export function* dressPlazasComic__steps(t:BeachTools){let sign:{material:T.Material}|null=null;if(paceDue())yield;
+ let density:number|undefined;if(paceDue())yield;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('plaza');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}if(paceDue())yield;
+ if(density===0)return [];if(paceDue())yield;
  if(typeof document!=='undefined'){/* tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before */const texture=bakedTexture('tex:comic-plaza:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas');canvas.width=Z.PLAZA_ATLAS.w;canvas.height=Z.PLAZA_ATLAS.h;const ctx=canvas.getContext('2d');if(!ctx)return null;drawPlazaSigns(ctx);return new T.CanvasTexture(canvas);})();
   if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
-   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-plaza-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
+   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-plaza-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}if(paceDue())yield;
  return COMIC_PLAZAS.map(d=>dressPlaza(t,d,sign,density??d.density));}
+/** title-smooth: the same build in one call (other callers, tests); the warm uses dressPlazasComic__steps. */
+export function dressPlazasComic(...a:Parameters<typeof dressPlazasComic__steps>){return drainSteps(dressPlazasComic__steps(...a));}

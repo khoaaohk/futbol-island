@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 // West Stadium, phase 2 (Nov 12 2026, docs/stadium/PLAN.md): the stands, pitch, gate, roofs, big screen and floodlight masts,
 // built once inside buildTownSteps from the pure layout in stadiumSeats.ts. Replaces phase 1's placeholder bowl.
 // Heat: every piece is a plain box / cylinder painted with the shared vertex-colour paint, so the batching pass merges it into the
@@ -83,31 +84,31 @@ export function screenPosts(){const z=STADIUM.z+SCREEN_W.z,top=SCREEN_W.y-SCREEN
 const BACK_SPLIT=.92;
 const CONCRETE=['#d8cfbd','#cec4af'],TREAD_C='#c2b59c',CONCOURSE_C='#e3d9c3',RAIL_C='#315b50',STEEL='#e9e4d6';
 
-export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFade;roofCanopies:{x:number;z:number;w:number;d:number;height:number;overhead:true}[];gateSign:T.Material;goalNets:{nets:T.LineSegments|null;runs:{start:number;count:number;x:number;z:number}[]}}{
- const {put,cylinder,sign,obstacles,walkSurfaces,rails,surfaceAreas}=t,S=STADIUM,prop=t.prop??untaggedProp;let boxes=0,strips=0,surfaces=0;const rails0=rails.length;
+export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:StadiumStats;roofFade:RoofFade;roofCanopies:{x:number;z:number;w:number;d:number;height:number;overhead:true}[];gateSign:T.Material;goalNets:{nets:T.LineSegments|null;runs:{start:number;count:number;x:number;z:number}[]}},unknown>{
+ const {put,cylinder,sign,obstacles,walkSurfaces,rails,surfaceAreas}=t,S=STADIUM,prop=t.prop??untaggedProp;if(paceDue())yield;let boxes=0,strips=0,surfaces=0;if(paceDue())yield;const rails0=rails.length;if(paceDue())yield;
  // stadiumPaint: the batching pass (world.ts) gives the piece's paint the stadium night fill (stadiumNight.ts) and keys it to the
  // stadium's own batch; textured or tinted pieces keep their material.
- const skip=(m:T.Mesh)=>{m.userData.skipRoofObstacle=true;m.userData.stadiumPaint=true;boxes++;return m;};
- const box=(w:number,h:number,d:number,c:string,x:number,y:number,z:number)=>skip(t.box(w,h,d,c,x,y,z));
- const rectBox=(r:{x:number;z:number;w:number;d:number},y0:number,y1:number,c:string)=>box(r.w,y1-y0,r.d,c,r.x,(y0+y1)/2,r.z);
+ const skip=(m:T.Mesh)=>{m.userData.skipRoofObstacle=true;m.userData.stadiumPaint=true;boxes++;return m;};if(paceDue())yield;
+ const box=(w:number,h:number,d:number,c:string,x:number,y:number,z:number)=>skip(t.box(w,h,d,c,x,y,z));if(paceDue())yield;
+ const rectBox=(r:{x:number;z:number;w:number;d:number},y0:number,y1:number,c:string)=>box(r.w,y1-y0,r.d,c,r.x,(y0+y1)/2,r.z);if(paceDue())yield;
  // Comic look (stadiumComic.ts; `&stadium=0` = as shipped): the seats and the bowl's dressing are two painted kits in the stadium's
  // own paint batches (no draw of their own); small dressing, so out of the shadow pass. Nothing a walker or a sitter touches moves.
- const comicBowl=stadiumComicOn()?dressStadiumBowl():null;
- if(comicBowl)for(const [k,name] of [[comicBowl.seats,'seats'],[comicBowl.dress,'dress']] as const){const m=skip(put(k.geometry,'#ffffff',S.x,0,S.z));m.userData.vertexTint=k.tint;m.userData.comicDress=true;m.userData.comicBowl=name;m.castShadow=false;m.userData.paintNoShadow=true;}
+ const comicBowl=stadiumComicOn()?dressStadiumBowl():null;if(paceDue())yield;
+ if(comicBowl)for(const [k,name] of [[comicBowl.seats,'seats'],[comicBowl.dress,'dress']] as const){if(paceDue())yield;const m=skip(put(k.geometry,'#ffffff',S.x,0,S.z));m.userData.vertexTint=k.tint;m.userData.comicDress=true;m.userData.comicBowl=name;m.castShadow=false;m.userData.paintNoShadow=true;}if(paceDue())yield;
 
- for(const s of STANDS){
+ for(const s of STANDS){if(paceDue())yield;
   const g=standGeometry(s,0);
-  for(const surf of g.surfaces){walkSurfaces.push(surf);obstacles.push(surf);surfaces++;}
+  for(const surf of g.surfaces){if(paceDue())yield;walkSurfaces.push(surf);obstacles.push(surf);surfaces++;}
   rails.push(...g.rails);
   // Rows (solid to the ground), aisle treads, concourse, back stairs.
-  for(const surf of g.surfaces){
+  for(const surf of g.surfaces){if(paceDue())yield;
    const row=Math.round(surf.height/.5-1),colour=surf.height===CONCOURSE_HEIGHT?CONCOURSE_C:surf.stepAccess?TREAD_C:CONCRETE[row%2];
    rectBox(surf,0,surf.height,colour);
   }
   seats(s);
   railings(s,g.rails);
   facade(s);
- }
+ }if(paceDue())yield;
 
  function seats(s:StandDef){
   const {seats:spans}=standSpans(s);
@@ -123,7 +124,7 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
     strips+=3;
    });
   }
- }
+ }if(paceDue())yield;
  /** One quad per seat (pitch-facing, 2 triangles) on top of the low back strip, SEAT_PITCH apart with a 0.12 m gap: the notches
   *  that make a strip read as single seats. One geometry per row and block, painted and merged into the chunk batch like the
   *  strips (no draw call); about 10k triangles for the 5,030 seats. Seen from behind, only the low strip shows. */
@@ -141,7 +142,7 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
   g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(idx);
   return put(g,c,mid.x,ym,mid.z);
- }
+ }if(paceDue())yield;
  function railings(s:StandDef,list:readonly Rail[]){
   const back=standBack(s),rowsEnd=s.inner+ROWS*ROW_DEPTH;
   // The floor a rail guards at stand-local depth d: a row, the concourse or a back-stair tread.
@@ -155,19 +156,19 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
     box(pw,.07,pd,RAIL_C,x,h+RAIL_TOP,z);box(.07,RAIL_TOP,.07,RAIL_C,x,h+RAIL_TOP/2,z);}
    if(r.floor>1)for(let k=0;k<=Math.round(long/3);k++){const f=k/Math.max(1,Math.round(long/3))-.5;box(.07,RAIL_TOP,.07,RAIL_C,alongX?r.x+f*r.w:r.x,CONCOURSE_HEIGHT+RAIL_TOP/2,alongX?r.z:r.z+f*r.d);}
   }
- }
+ }if(paceDue())yield;
  function facade(s:StandDef){
   // A team-colour band along the stand's back wall (the face the park and the plaza see).
   const back=standBack(s);for(const [a0,a1] of standSpans(s).pieces)rectBox(standRect(s,back,back+.06,a0,a1),3.6,4.3,s.team[0]);
- }
+ }if(paceDue())yield;
 
  // --- Roofs over the long stands, on posts behind the concourse ------------------------------------------------------------------
  // Nov 12 2026 (QA: under the roof the follow camera saw only the roof and a floating Sit prompt): each roof (slab + its two fascia
  // frames) is ONE mesh of its own, not merged into the chunk batch, so it can fade (createRoofFade): 2 draw calls when in view.
  // Still landable: the slab's top is handed to the canopy list as a plain surface (roofCanopies), as the canopy pass measured it.
- let gateSign:T.Material|undefined;
- const roofs:T.Mesh[]=[],roofCanopies:{x:number;z:number;w:number;d:number;height:number;overhead:true}[]=[];
- for(const s of STANDS.filter(q=>q.roof)){
+ let gateSign:T.Material|undefined;if(paceDue())yield;
+ const roofs:T.Mesh[]=[],roofCanopies:{x:number;z:number;w:number;d:number;height:number;overhead:true}[]=[];if(paceDue())yield;
+ for(const s of STANDS.filter(q=>q.roof)){if(paceDue())yield;
   const a0=s.from-ROOF_OVERHANG,a1=s.to+ROOF_OVERHANG,slab=standRect(s,ROOF.front,ROOF.back,a0,a1),c=new T.Vector3(slab.x,ROOF.y,slab.z),parts:T.BufferGeometry[]=[];
   const piece=(r:{x:number;z:number;w:number;d:number},y0:number,y1:number,colour:string)=>{const g=new T.BoxGeometry(r.w,y1-y0,r.d).toNonIndexed();
    g.translate(r.x-c.x,(y0+y1)/2-c.y,r.z-c.z);const col=new T.Color(colour),nrm=g.getAttribute('normal'),out=new Float32Array(nrm.count*3);
@@ -187,48 +188,48 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
   rails.push({...standRect(s,ROOF.front-P,ROOF.front+.12,a0-P,a1+P),floor:ROOF.y-FRONT_FRAME.below,top:ROOF.y+FRONT_FRAME.above,noLanding:true} as Rail);
   // QA Nov 14 2026: the roof's two short ends had no edge, so a roof walker stepped off and dropped 12 m. A low end frame (the front
   // frame's size and colour) closes each end, between the long frames (no shared faces), and is a wall for roof walkers like them.
-  for(const [e0,e1] of [[a0-P,a0+.12],[a1-.12,a1+P]] as const){const r=standRect(s,ROOF.front+.12,ROOF.back-.12,e0,e1);
+  for(const [e0,e1] of [[a0-P,a0+.12],[a1-.12,a1+P]] as const){if(paceDue())yield;const r=standRect(s,ROOF.front+.12,ROOF.back-.12,e0,e1);
    piece(r,ROOF.y-FRONT_FRAME.below,ROOF.y+FRONT_FRAME.above,'#244d49');rails.push({...r,floor:ROOF.y-FRONT_FRAME.below,top:ROOF.y+FRONT_FRAME.above,noLanding:true} as Rail);}
   // Night lights (Nov 13 2026, stadiumLights.ts): a row of floodlight lamps hung under the slab just behind the front frame, part of
   // this mesh (no draw of their own) so they fade with the roof; their lenses glow on the night factor (patchLampGlow, aGlow).
-  for(const a of roofLampAlongs()){const g=roofLampPart(s,a,c).toNonIndexed();g.deleteAttribute('uv');parts.push(g);}
+  for(const a of roofLampAlongs()){if(paceDue())yield;const g=roofLampPart(s,a,c).toNonIndexed();g.deleteAttribute('uv');parts.push(g);}
   const merged=mergeGeometries(parts)!;for(const g of parts)g.dispose();
   const roofMaterial=patchLampGlow(new T.MeshStandardMaterial({vertexColors:true,roughness:.85,transparent:true,opacity:1}));t.materials?.push(roofMaterial);// one each: they fade apart
   const roof=new T.Mesh(merged,roofMaterial);roof.name='stadium-roof-'+s.id;roof.position.copy(c);roof.castShadow=roof.receiveShadow=true;
   roof.userData.skipRoofObstacle=true;roof.userData.ownDraw=true;// world.ts: never merged into a chunk batch, never measured as a canopy
   t.add?.(roof);roofs.push(roof);boxes+=3;
   roofCanopies.push({...slab,height:ROOF.y+ROOF.thick/2,overhead:true});
-  for(const a of [-50,-38,-12,12,38,50]){const p=standWorld(s,standBack(s)+.35,a);
+  for(const a of [-50,-38,-12,12,38,50]){if(paceDue())yield;const p=standWorld(s,standBack(s)+.35,a);
    skip(cylinder(.28,ROOF.y,STEEL,p.x,ROOF.y/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}
- }
+ }if(paceDue())yield;
 
  // --- Pitch: apron, runoff, mown stripes, white markings (0.12 m lines), goals ----------------------------------------------------
- const W=S.pitchW,L=S.pitchL;
- surfaceAreas.push({kind:'pitch',x:S.x,z:S.z,w:W+8,d:L+8});
+ const W=S.pitchW,L=S.pitchL;if(paceDue())yield;
+ surfaceAreas.push({kind:'pitch',x:S.x,z:S.z,w:W+8,d:L+8});if(paceDue())yield;
  // Pitch flicker from a high camera (Nov 29 2026, STADIUM-HEAT-NOV29.md, both looks): the pitch's flat layers stood 5-9 mm apart and
  // the bowl's apron paving (westPark.ts, 4.15 m) ran under the whole pitch 5 mm below the turf's top, so from a parachute or jetpack
  // (150 m+) the depth test could not order them and the apron's big triangles flashed through as blocky rectangles. The apron now
  // has a hole the size of this ring (PITCH_RING), and the layers keep >= 14 mm apart: ring top -0.085, turf top -0.06, stripes top
  // -0.036 (where they were), lines top -0.022, circles / spots on the line tops. Feet stay on STADIUM_PITCH_Y (-0.045).
- tintGroundMesh(box(PITCH_RING.w,.02,PITCH_RING.d,'#c9b892',S.x,-.095,S.z),'path').castShadow=false;// the pitch-level ring round the boards
- tintGroundMesh(box(20,.02,STADIUM_GATE.halfWidth*2,'#c9b892',S.x+50,-.065,S.z),'path').castShadow=false;// the gate's walk in
+ tintGroundMesh(box(PITCH_RING.w,.02,PITCH_RING.d,'#c9b892',S.x,-.095,S.z),'path').castShadow=false;if(paceDue())yield;// the pitch-level ring round the boards
+ tintGroundMesh(box(20,.02,STADIUM_GATE.halfWidth*2,'#c9b892',S.x+50,-.065,S.z),'path').castShadow=false;if(paceDue())yield;// the gate's walk in
  // The turf keeps the island grass tint (its mottle) on a material of its own with the night fill (stadiumNight.ts): one batch.
- {const turf=box(W+8,.05,L+8,'#7ba476',S.x,-.085,S.z);turf.material=patchStadiumNight(applyGroundTint(new T.MeshStandardMaterial({color:'#7ba476',roughness:.85}),'grass'),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}
- for(let i=0;i<10;i+=2)box(W,.008,L/10,'#83b07e',S.x,-.04,S.z-L/2+(i+.5)*L/10).castShadow=false;
- const white='#f4f1e6',ln=.12,ly=-.026,netPts:number[]=[],netRuns:{start:number;count:number;x:number;z:number}[]=[];
- const lineBox=(w:number,d:number,x:number,z:number)=>{box(w,.008,d,white,x,ly,z).castShadow=false;};
- for(const sx of [-1,1])lineBox(ln,L,S.x+sx*W/2,S.z);
- for(const sz of [-1,1])lineBox(W,ln,S.x,S.z+sz*L/2);
- lineBox(W,ln,S.x,S.z);
- {const g=new T.RingGeometry(8.6,8.72,48);g.rotateX(-Math.PI/2);skip(put(g,white,S.x,ly+.004,S.z)).castShadow=false;}// ly+.004 = the line boxes' top
- if(t.add)t.add(pitchLogo(ly+.007,t.materials));// Drip FC's drop painted in the centre circle (own mesh, 1 draw)
- for(const sz of [-1,1]){
+ {const turf=box(W+8,.05,L+8,'#7ba476',S.x,-.085,S.z);turf.material=patchStadiumNight(applyGroundTint(new T.MeshStandardMaterial({color:'#7ba476',roughness:.85}),'grass'),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}if(paceDue())yield;
+ for(let i=0;i<10;i+=2)box(W,.008,L/10,'#83b07e',S.x,-.04,S.z-L/2+(i+.5)*L/10).castShadow=false;if(paceDue())yield;
+ const white='#f4f1e6',ln=.12,ly=-.026,netPts:number[]=[],netRuns:{start:number;count:number;x:number;z:number}[]=[];if(paceDue())yield;
+ const lineBox=(w:number,d:number,x:number,z:number)=>{box(w,.008,d,white,x,ly,z).castShadow=false;};if(paceDue())yield;
+ for(const sx of [-1,1])lineBox(ln,L,S.x+sx*W/2,S.z);if(paceDue())yield;
+ for(const sz of [-1,1])lineBox(W,ln,S.x,S.z+sz*L/2);if(paceDue())yield;
+ lineBox(W,ln,S.x,S.z);if(paceDue())yield;
+ {const g=new T.RingGeometry(8.6,8.72,48);g.rotateX(-Math.PI/2);skip(put(g,white,S.x,ly+.004,S.z)).castShadow=false;}if(paceDue())yield;// ly+.004 = the line boxes' top
+ if(t.add)t.add(pitchLogo(ly+.007,t.materials));if(paceDue())yield;// Drip FC's drop painted in the centre circle (own mesh, 1 draw)
+ for(const sz of [-1,1]){if(paceDue())yield;
   const goalZ=S.z+sz*L/2,box16=15.4,width16=38;
   lineBox(width16,ln,S.x,goalZ-sz*box16);for(const sx of [-1,1])lineBox(ln,box16,S.x+sx*width16/2,goalZ-sz*box16/2);
   lineBox(17,ln,S.x,goalZ-sz*5.2);for(const sx of [-1,1])lineBox(ln,5.2,S.x+sx*8.5,goalZ-sz*2.6);
   // Owner, Nov 13 2026: the corners were bare. Corner arcs (r 1 m), corner flags (1.5 m post, a small flag), the penalty spot and
   // the penalty arc ("D", r 9.15 m from the spot, outside the box). Painted into the chunk batch like the other lines (no draw calls).
-  for(const sx of [-1,1]){const cx=S.x+sx*W/2,cz=goalZ;
+  for(const sx of [-1,1]){if(paceDue())yield;const cx=S.x+sx*W/2,cz=goalZ;
    const arc=new T.RingGeometry(.94,1.06,12,1,0,Math.PI/2);arc.rotateX(-Math.PI/2);// quarter ring in +x/+z, turned to face the pitch
    arc.rotateY(sx<0?(sz<0?-Math.PI/2:0):(sz<0?Math.PI:Math.PI/2));skip(put(arc,white,cx,ly+.004,cz)).castShadow=false;
    // Kick audit (Nov 13 2026): the post sways like a plaza flag when the ball hits it, and has a thin collider (it let the ball through).
@@ -248,38 +249,38 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
   const gw=STADIUM_VENUE.goalWidth/2,back=goalZ+sz*GOAL_DEPTH;
   for(const hand of [-1,1])obstacles.push({x:S.x+hand*gw,z:(goalZ+back)/2,w:.13,d:GOAL_DEPTH+.13});
   obstacles.push({x:S.x,z:back,w:STADIUM_VENUE.goalWidth+.13,d:.07});
- }
- let nets:T.LineSegments|null=null;
+ }if(paceDue())yield;
+ let nets:T.LineSegments|null=null;if(paceDue())yield;
  if(t.add){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(netPts,3));
   const m=new T.LineBasicMaterial({color:'#c6d4cc',transparent:true,opacity:.68});t.materials?.push(m);
-  nets=new T.LineSegments(g,m);nets.name='stadium-goal-nets';t.add(nets);}
+  nets=new T.LineSegments(g,m);nets.name='stadium-goal-nets';t.add(nets);}if(paceDue())yield;
 
  // --- Pitchside boards: dark backs (the sponsor art lands on their faces later) and their colliders (the gaps stay open) ---------
- const layout=stadiumSponsorLayout();
- for(const b of layout.boards){const side=Math.abs(Math.sin(b.yaw))>.5,fx=Math.sin(b.yaw),fz=Math.cos(b.yaw);
-  box(side?.12:b.w,b.h,side?b.w:.12,'#20343a',S.x+b.x-fx*.07,b.h/2,S.z+b.z-fz*.07);}// no kick reaction: the sponsor art is its own mesh and would part from a moving back
- obstacles.push(...boardColliders(layout));
+ const layout=stadiumSponsorLayout();if(paceDue())yield;
+ for(const b of layout.boards){if(paceDue())yield;const side=Math.abs(Math.sin(b.yaw))>.5,fx=Math.sin(b.yaw),fz=Math.cos(b.yaw);
+  box(side?.12:b.w,b.h,side?b.w:.12,'#20343a',S.x+b.x-fx*.07,b.h/2,S.z+b.z-fz*.07);}if(paceDue())yield;// no kick reaction: the sponsor art is its own mesh and would part from a moving back
+ obstacles.push(...boardColliders(layout));if(paceDue())yield;
 
  // --- The big screen behind the south stand --------------------------------------------------------------------------------------
  // Nov 13 2026 (owner: the two posts crossed the back face): the posts stop at the frame's underside and stand inside its 0.5 m
  // depth (radius SCREEN_POST.r < half the depth), so they meet it from below and never pass in front of either face. The back
  // face's picture (card / live feed) is stadiumFeed.ts.
  {const z=S.z+SCREEN.z;box(SCREEN_FRAME.w,SCREEN_FRAME.h,SCREEN_FRAME.depth,'#1d2b33',S.x,SCREEN.y,z);box(SCREEN.w,SCREEN.h,.02,'#2b3f48',S.x,SCREEN.y,z-.26);
-  for(const sx of [-1,1]){const p=screenPosts()[sx<0?0:1];skip(cylinder(SCREEN_POST.r,p.top-B,STEEL,p.x,(p.top-B)/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}}
+  for(const sx of [-1,1]){if(paceDue())yield;const p=screenPosts()[sx<0?0:1];skip(cylinder(SCREEN_POST.r,p.top-B,STEEL,p.x,(p.top-B)/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}}if(paceDue())yield;
 
  // --- Main gate: arch over the east stand's gap, turnstiles either side of an open middle ------------------------------------------
  {const G=STADIUM_GATE,gx=GATE_ARCH_X;
-  for(const sz of [-1,1]){box(1.6,11,1.6,'#e2c766',gx,5.5,G.z+sz*(G.halfWidth+.4));obstacles.push({x:gx,z:G.z+sz*(G.halfWidth+.4),w:1.6,d:1.6});
-   for(const off of [3.4,5.4]){box(.5,1,.5,'#9aa7a6',gx-1.2,.5,G.z+sz*off);obstacles.push({x:gx-1.2,z:G.z+sz*off,w:.5,d:.5});}}
+  for(const sz of [-1,1]){if(paceDue())yield;box(1.6,11,1.6,'#e2c766',gx,5.5,G.z+sz*(G.halfWidth+.4));obstacles.push({x:gx,z:G.z+sz*(G.halfWidth+.4),w:1.6,d:1.6});
+   for(const off of [3.4,5.4]){if(paceDue())yield;box(.5,1,.5,'#9aa7a6',gx-1.2,.5,G.z+sz*off);obstacles.push({x:gx-1.2,z:G.z+sz*off,w:.5,d:.5});}}
   t.box(1.4,2.4,G.halfWidth*2+3.2,'#e2c766',gx,9.4,G.z);boxes++;// not skipped: its top is a landable canopy (roof-landing audit)
   gateSign=dressGateSign(skip(sign(STADIUM_NAME,G.halfWidth*2-1,GATE_SIGN_H,gx+.72,10.7+GATE_SIGN_H/2,G.z,'#244d49','#fff0cf',Math.PI/2)));
- }
+ }if(paceDue())yield;
 
  // --- Floodlight masts at the open corners: the heads are paint; their lit lenses, glow and the shared real lights at night are ----
  // fieldLighting.ts's (the stadium joins the island pitches' night blend and spot pool, stadiumNight.ts).
  // The pole (0.9 m wide) stops under the head (owner, Nov 13 2026: it ran up through the 0.5 m panel and showed as a white line on its
  // face); a short bracket carries the head from behind.
- for(const m of MASTS){skip(cylinder(.45,28.6,'#d9d6cc',m.x-m.sx*.55,14.3,m.z-m.sz*.55));obstacles.push({x:m.x-m.sx*.55,z:m.z-m.sz*.55,w:1,d:1});
+ for(const m of MASTS){if(paceDue())yield;skip(cylinder(.45,28.6,'#d9d6cc',m.x-m.sx*.55,14.3,m.z-m.sz*.55));obstacles.push({x:m.x-m.sx*.55,z:m.z-m.sz*.55,w:1,d:1});
   {const br=box(.5,1.2,.5,'#53605f',m.x-m.sx*.45,28.9,m.z-m.sz*.45);br.rotation.y=Math.atan2(-m.sx,-m.sz);}
   const head=box(6,3.4,.5,'#f7f3e3',m.x,30.5,m.z);head.rotation.y=Math.atan2(-m.sx,-m.sz);head.rotation.x=0;
   const frame=box(6.4,3.8,.3,'#53605f',m.x-m.sx*.2,30.5,m.z-m.sz*.2);frame.rotation.y=head.rotation.y;
@@ -287,7 +288,7 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
   // noLanding rails along its top edge (canLand keeps 1 m off each) cover the diagonal panel without fencing off its whole 4.6 m box
   // (until Nov 13 2026 the pole's own ground collider, then under the head's centre, happened to cover it: tests/roof-landing.cjs).
   const ax=Math.cos(head.rotation.y),az=-Math.sin(head.rotation.y);
-  for(const t of [-2.6,-1.3,0,1.3,2.6])rails.push({x:m.x-m.sx*.1+ax*t,z:m.z-m.sz*.1+az*t,w:.6,d:.6,floor:28.6,top:32.4,noLanding:true} as Rail);}
+  for(const t of [-2.6,-1.3,0,1.3,2.6])rails.push({x:m.x-m.sx*.1+ax*t,z:m.z-m.sz*.1+az*t,w:.6,d:.6,floor:28.6,top:32.4,noLanding:true} as Rail);}if(paceDue())yield;
 
  // --- Broadcast gantry and photographers' gear (Nov 13 2026, lib/town/stadiumNpcs.ts): plain paint pieces (batched like the rest);
  // only the two camera heads and the shutter glints are live (lib/graphics/stadiumMedia.ts). The desk and the tripods are rails on
@@ -297,23 +298,25 @@ export function buildStadium(t:StadiumTools):{stats:StadiumStats;roofFade:RoofFa
   const desk=standRect(W,GANTRY.deskD-GANTRY.deskDepth/2,GANTRY.deskD+GANTRY.deskDepth/2,-GANTRY.deskW/2,GANTRY.deskW/2);rectBox(desk,top,top+GANTRY.deskH,'#2c3a52');
   rectBox({...desk,w:desk.w+.06,d:desk.d+.06},top+GANTRY.deskH,top+GANTRY.deskH+.04,'#e8e2d2');
   rails.push({...desk,floor:CONCOURSE_HEIGHT-.4,top:top+GANTRY.deskH+.1});
-  for(const a of [-.7,.7]){const m=standWorld(W,GANTRY.deskD-.05,a);box(.36,.24,.05,'#1d2226',m.x,top+GANTRY.deskH+.16,m.z).rotation.y=standYaw(W);}// the monitors
-  for(const c of GANTRY_CAMERAS){for(let k=0;k<3;k++){const ang=k*Math.PI*2/3,leg=box(.05,1.3,.05,'#24292c',c.x+Math.sin(ang)*.28,top+.62,c.z+Math.cos(ang)*.28);leg.rotation.set(Math.cos(ang)*.2,0,-Math.sin(ang)*.2);}
-   skip(cylinder(.05,.5,'#24292c',c.x,top+1.12,c.z));rails.push({x:c.x,z:c.z,w:.7,d:.7,floor:CONCOURSE_HEIGHT-.4,top:top+1.3});}}
- for(const p of PHOTO_SPOTS){const lens=photoLens(p),yaw=p.yaw;
+  for(const a of [-.7,.7]){if(paceDue())yield;const m=standWorld(W,GANTRY.deskD-.05,a);box(.36,.24,.05,'#1d2226',m.x,top+GANTRY.deskH+.16,m.z).rotation.y=standYaw(W);}// the monitors
+  for(const c of GANTRY_CAMERAS){if(paceDue())yield;for(let k=0;k<3;k++){if(paceDue())yield;const ang=k*Math.PI*2/3,leg=box(.05,1.3,.05,'#24292c',c.x+Math.sin(ang)*.28,top+.62,c.z+Math.cos(ang)*.28);leg.rotation.set(Math.cos(ang)*.2,0,-Math.sin(ang)*.2);}
+   skip(cylinder(.05,.5,'#24292c',c.x,top+1.12,c.z));rails.push({x:c.x,z:c.z,w:.7,d:.7,floor:CONCOURSE_HEIGHT-.4,top:top+1.3});}}if(paceDue())yield;
+ for(const p of PHOTO_SPOTS){if(paceDue())yield;const lens=photoLens(p),yaw=p.yaw;
   const g=new T.CylinderGeometry(.075,.06,.62,10);g.rotateX(Math.PI/2);g.rotateY(yaw);const mid={x:(lens.x*2+p.x)/3,z:(lens.z*2+p.z)/3};
   skip(put(g,'#ece8dc',mid.x+Math.sin(yaw)*.12,lens.y,mid.z+Math.cos(yaw)*.12));
   box(.2,.18,.16,'#1f2427',mid.x-Math.sin(yaw)*.22,lens.y+.02,mid.z-Math.cos(yaw)*.22).rotation.y=yaw;
   skip(cylinder(.02,lens.y-STADIUM_PITCH_Y,'#2a2f33',mid.x,(lens.y+STADIUM_PITCH_Y)/2,mid.z));
-  obstacles.push({x:p.x,z:p.z,w:.9,d:.9});}
+  obstacles.push({x:p.x,z:p.z,w:.9,d:.9});}if(paceDue())yield;
  // Dugouts (two, against the west stand's front, behind the boards) and each team's painted technical area on the touchline side.
- for(const d of DUGOUTS){const y0=STADIUM_PITCH_Y;box(d.w,.45,d.d-.2,'#2c3a52',d.x+.15,y0+.22,d.z);box(.12,1.6,d.d,'#d9d6cc',d.x-d.w/2+.06,y0+.8,d.z);
+ for(const d of DUGOUTS){if(paceDue())yield;const y0=STADIUM_PITCH_Y;box(d.w,.45,d.d-.2,'#2c3a52',d.x+.15,y0+.22,d.z);box(.12,1.6,d.d,'#d9d6cc',d.x-d.w/2+.06,y0+.8,d.z);
   box(d.w+.3,.08,d.d+.2,'#e8e2d2',d.x+.05,y0+2.1,d.z).rotation.z=-.12;for(const e of [-1,1])box(d.w,1.9,.08,'#d9d6cc',d.x,y0+.95,d.z+e*d.d/2);
-  obstacles.push({x:d.x,z:d.z,w:d.w,d:d.d});}
- for(const a of TECH_AREAS){const y=STADIUM_PITCH_Y+.012,lw=.08,zc=(a.z0+a.z1)/2,len=Math.abs(a.z1-a.z0);
-  box(lw,.012,len,'#f4f1e6',a.x1,y,zc);box(lw,.012,len,'#f4f1e6',a.x0,y,zc);for(const z of [a.z0,a.z1])box(a.x1-a.x0,.012,lw,'#f4f1e6',(a.x0+a.x1)/2,y,z);}
+  obstacles.push({x:d.x,z:d.z,w:d.w,d:d.d});}if(paceDue())yield;
+ for(const a of TECH_AREAS){if(paceDue())yield;const y=STADIUM_PITCH_Y+.012,lw=.08,zc=(a.z0+a.z1)/2,len=Math.abs(a.z1-a.z0);
+  box(lw,.012,len,'#f4f1e6',a.x1,y,zc);box(lw,.012,len,'#f4f1e6',a.x0,y,zc);for(const z of [a.z0,a.z1])box(a.x1-a.x0,.012,lw,'#f4f1e6',(a.x0+a.x1)/2,y,z);}if(paceDue())yield;
  return {stats:{surfaces,rails:rails.length-rails0,boxes,seatsStrips:strips,seats:seatCount()},roofFade:createRoofFade(roofs),roofCanopies,gateSign:gateSign!,goalNets:{nets,runs:netRuns}};
 }
+/** title-smooth: the same build in one call (other callers, tests); the warm uses buildStadium__steps. */
+export function buildStadium(...a:Parameters<typeof buildStadium__steps>){return drainSteps(buildStadium__steps(...a));}
 
 /** How see-through a roof gets while it would hide the player, and how fast it fades (opacity per second, out / back in). */
 export const ROOF_FADE={min:.18,out:5,in:2.2} as const;

@@ -49,6 +49,8 @@ let townClaimed=false;
 /** Islands this module has made and not yet handed over or disposed (0 or 1; tests / __fiWarmInfo). */
 export const liveWarmIslands=():number=>scene?1:0;
 /** Town unmounted: a later warm on this page (a room return, the title again) may build. */
+/** title-smooth: a title (idle) slice links programs for at most this long (one new program can take longer: it is never split). */
+export const COMPILE_SLICE_MS=8;
 export function townGone(){townClaimed=false;}
 /** prog-bg fl_prog (lib/graphics/progWarm.ts): Town's own programs, compiled from the warm's first slice. */
 let prog:ProgWarm|null=null;
@@ -96,7 +98,9 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   slices++;if(r.done){world=r.value;break;}progStep();yield r.value instanceof Promise?r.value:undefined;}
  setPrebuiltRenderer(null);setIslandTexturesRenderer(null);
  build=null;
+ if(paceIdle()){slices++;yield;}/* title-smooth: the build's end, the vending machines and the scenery swap each get their own title slice */
  vending=createVendingMachines(scene,{coins:()=>readArcadeWallet().balance});slices++;
+ if(paceIdle()){slices++;yield;}
  if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);
  builtMs=performance.now()-startedAt;bootMark('warm:built');
  yield;
@@ -112,6 +116,15 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   // before the hand-over and NEVER disposed (a dispose would release the program Town is about to reuse; they are small).
   if(flOn('prelink')&&!prog)try{const rig=createPlayer('warm-prelink','home',true,true);rig.setBeanLook(defaultBeanLookFor('warm-prelink'),DEFAULT_CASUAL_OUTFIT);/* dressed like every rig (tests/bean-looks.cjs): the bean programs Town's dressed player links */rig.root.name='warm-prelink-rig';standIns.push(rig.root);prelinkKeep.push(rig);
    const sky=createSkyDome(scene.background as T.Color);standIns.push(sky.mesh);prelinkKeep.push(sky);scene.add(rig.root,sky.mesh);bootMark('warm:prelink');}catch{/* the gate links them as before */}
+   if(paceIdle()){slices++;yield;if((phase as Phase)!=='compiling')return false;}/* title-smooth: the stand-ins (bean rig, sky) and the first program links in separate title slices */
+  // title-smooth (Dec 2 2026): on the title (idle slices) the programs link one object's material at a time, a few ms of work per
+  // slice (WebKit has no parallel-compile extension: compileAsync linked every program in ONE ~130 ms task). After Play (eager)
+  // compileAsync takes whatever is left in one call, as before; it finds the sliced programs in three's cache.
+  if(paceIdle()){const sc=scene!,seen=new Set<string>(),objs:T.Object3D[]=[];
+   sc.traverseVisible(o=>{const m=(o as T.Mesh).material;if(!m)return;const k=(Array.isArray(m)?m.map(x=>x.id).join('.'):String(m.id))+o.type;if(!seen.has(k)){seen.add(k);objs.push(o);}});
+   let i=0;while(i<objs.length&&paceIdle()){const t=performance.now();while(i<objs.length&&performance.now()-t<COMPILE_SLICE_MS){try{renderer.compile(objs[i],camera,sc);}catch{/* compileAsync below */}i++;}
+    if(i<objs.length){slices++;yield;if((phase as Phase)!=='compiling')return false;}}
+   bootMark(`warm:compile-sliced ${i}/${objs.length}`);}
   const job=renderer.compileAsync(scene,camera).catch(()=>undefined).finally(()=>{if(compiling===job)compiling=null;bootMark('warm:compile-end');});
   compiling=job;yield job;
   if((phase as Phase)!=='compiling')return false;

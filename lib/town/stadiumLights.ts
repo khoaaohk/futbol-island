@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 // West Stadium night lights (Nov 13 2026, owner: "make the stadium look alive at night"). No real light anywhere: everything here
 // is merged geometry lit by the shared night factor (STADIUM_NIGHT, stadiumNight.ts), off by day.
 //  - Roof lamps: a row of lamps under the front edge of both roofs. They are part of the roof meshes (stadiumWorld.ts, 0 draws),
@@ -126,65 +127,65 @@ export type StadiumLightsTools={obstacles:Obstacle[];assets:{kind:string;x:numbe
  add:(o:T.Object3D)=>void;materials:T.Material[];roofFade:{value:T.Vector2}};
 export type StadiumLampSite={x:number;z:number;ground:number;poolWidth:number;poolDepth:number;chunk:string};
 
-export function buildStadiumLights(t:StadiumLightsTools){
- const parts:Part[]=[],glow:{pos:number[];uv:number[];tint:number[];shape:number[];idx:number[]}={pos:[],uv:[],tint:[],shape:[],idx:[]};
- let verts=0;const push=(g:Part)=>{parts.push(g);verts+=g.getAttribute('position').count;};
+export function* buildStadiumLights__steps(t:StadiumLightsTools){
+ const parts:Part[]=[],glow:{pos:number[];uv:number[];tint:number[];shape:number[];idx:number[]}={pos:[],uv:[],tint:[],shape:[],idx:[]};if(paceDue())yield;
+ let verts=0;if(paceDue())yield;const push=(g:Part)=>{parts.push(g);verts+=g.getAttribute('position').count;};if(paceDue())yield;
  // Inflate pass 2 (owner shot 180): rounded heads, caps, bollards and uplights (same sizes, spots, glow and one merged mesh). ?soft=0 = boxes.
- const P=puffLevel();
- const lampBox=(w:number,h:number,d:number,colour:string,x:number,y:number,z:number,lit=0)=>{const g=P>0&&h>.05?new SoftBoxGeometry(w,h,d,{puff:P,seg:0,openBottom:true}):new T.BoxGeometry(w,h,d);/* thin lenses stay flat */g.translate(x,y+groundLift(x,z),z);push(tag(g,colour,lit));};
- const lampCyl=(r:number,h:number,colour:string,x:number,y:number,z:number,lit=0)=>{const g=P>0&&h<.1?roundCyl(r,r,h,8,undefined,true):new T.CylinderGeometry(r,r,h,8);/* the bollard's cap rolls round */g.translate(x,y+groundLift(x,z),z);push(tag(g,colour,lit));};
- const WARM=STADIUM_NIGHT_LIGHTS.warm;
+ const P=puffLevel();if(paceDue())yield;
+ const lampBox=(w:number,h:number,d:number,colour:string,x:number,y:number,z:number,lit=0)=>{const g=P>0&&h>.05?new SoftBoxGeometry(w,h,d,{puff:P,seg:0,openBottom:true}):new T.BoxGeometry(w,h,d);/* thin lenses stay flat */g.translate(x,y+groundLift(x,z),z);push(tag(g,colour,lit));};if(paceDue())yield;
+ const lampCyl=(r:number,h:number,colour:string,x:number,y:number,z:number,lit=0)=>{const g=P>0&&h<.1?roundCyl(r,r,h,8,undefined,true):new T.CylinderGeometry(r,r,h,8);/* the bollard's cap rolls round */g.translate(x,y+groundLift(x,z),z);push(tag(g,colour,lit));};if(paceDue())yield;
+ const WARM=STADIUM_NIGHT_LIGHTS.warm;if(paceDue())yield;
  /** A glow quad: corners (bl, br, tr, tl) with v=1 along the top edge (tl-tr) — the bright end of a gradient. */
  const quad=(c:readonly T.Vector3[],strength:number,soft:number,mode:0|1,roof:0|1|2,W:readonly number[]=WARM)=>{const o=glow.pos.length/3;
   for(const v of c)glow.pos.push(v.x,v.y,v.z);glow.uv.push(0,0,1,0,1,1,0,1);
   for(let i=0;i<4;i++){glow.tint.push(W[0]*strength,W[1]*strength,W[2]*strength);glow.shape.push(soft,mode,roof);}
-  glow.idx.push(o,o+1,o+2,o,o+2,o+3);};
- const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
+  glow.idx.push(o,o+1,o+2,o,o+2,o+3);};if(paceDue())yield;
+ const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);if(paceDue())yield;
  // Comic look (lighting 2, Nov 28 2026): the bollard / wall-fixture pools were small pale discs (1.3 to 1.5 m, near white on the paving);
  // now the island's lamp language: POOL_COMIC.wide x wider, POOL_COMIC.gain of the strength, a deep amber that adds up to warm cream
  // on the paving (the same reason as world.ts's comic pool). Same quads in the same sheet: no draw, no texture.
- const pool=(x:number,z:number,r:number,y0:number,strength:number)=>{const comic=comicOn(),y=y0+groundLift(x,z)+(comic?POOL_COMIC_LIFT:0);if(comic){r*=POOL_COMIC.wide;strength*=POOL_COMIC.gain;}quad([V(x-r,y,z+r),V(x+r,y,z+r),V(x+r,y,z-r),V(x-r,y,z-r)],strength,0,1,2,comic?POOL_COMIC.tint:WARM);};
- const stats={posts:0,fixtures:0,bollards:0,beams:0,colliders:0};
+ const pool=(x:number,z:number,r:number,y0:number,strength:number)=>{const comic=comicOn(),y=y0+groundLift(x,z)+(comic?POOL_COMIC_LIFT:0);if(comic){r*=POOL_COMIC.wide;strength*=POOL_COMIC.gain;}quad([V(x-r,y,z+r),V(x+r,y,z+r),V(x+r,y,z-r),V(x-r,y,z-r)],strength,0,1,2,comic?POOL_COMIC.tint:WARM);};if(paceDue())yield;
+ const stats={posts:0,fixtures:0,bollards:0,beams:0,colliders:0};if(paceDue())yield;
  // Kick reactions (kick audit, Nov 13 2026; lib/graphics/propReactions.ts): each post / bollard / fixture's vertex run in the one
  // merged lamp mesh (mergeGeometries keeps the parts' order), so world.ts can make a PropSpec of it. Build-time only.
- const runs:{kind:'lamp'|'bollard';start:number;count:number}[]=[];
- const run=(kind:'lamp'|'bollard',build:()=>void)=>{const start=verts;build();runs.push({kind,start,count:verts-start});};
- const collide=(x:number,z:number,w:number,d:number)=>{t.obstacles.push({x,z,w,d});stats.colliders++;};
+ const runs:{kind:'lamp'|'bollard';start:number;count:number}[]=[];if(paceDue())yield;
+ const run=(kind:'lamp'|'bollard',build:()=>void)=>{const start=verts;build();runs.push({kind,start,count:verts-start});};if(paceDue())yield;
+ const collide=(x:number,z:number,w:number,d:number)=>{t.obstacles.push({x,z,w,d});stats.colliders++;};if(paceDue())yield;
 
  // --- Lamp posts round the plaza, the apron and the trails (the island's post, its pool in world.ts's night pools) -------------
- const posts=stadiumLampPosts({obstacles:t.obstacles,trees:t.assets.filter(a=>a.kind==='tree'||a.kind==='palm')});
- const L=LAMP_POST,b0=L.ground,sites:StadiumLampSite[]=[];
- for(const {x,z} of posts){
+ const posts=stadiumLampPosts({obstacles:t.obstacles,trees:t.assets.filter(a=>a.kind==='tree'||a.kind==='palm')});if(paceDue())yield;
+ const L=LAMP_POST,b0=L.ground,sites:StadiumLampSite[]=[];if(paceDue())yield;
+ for(const {x,z} of posts){if(paceDue())yield;
   run('lamp',()=>{lampCyl(L.baseR,L.baseH,DARK,x,b0+L.baseH/2,z);lampCyl(L.poleR,L.poleH,DARK,x,b0+L.poleH/2,z);
   lampBox(L.cap,.12,L.cap,DARK,x,b0+4.22,z);lampBox(L.head,L.headH,L.head,LENS,x,b0+3.99,z,1);});
   collide(x,z,L.collider,L.collider);t.assets.push({kind:'stadium-lamp',x,z,w:L.collider,d:L.collider,visualW:.65,visualD:.65});
-  sites.push({x,z,ground:-.02+groundLift(x,z),poolWidth:L.pool,poolDepth:L.pool,chunk:'stadium'});stats.posts++;}
+  sites.push({x,z,ground:-.02+groundLift(x,z),poolWidth:L.pool,poolDepth:L.pool,chunk:'stadium'});stats.posts++;}if(paceDue())yield;
 
  // --- Uplights at the foot of each stand's outer wall (their wash is the paint patch's), clear of stairs, posts and gates -----
- const roofPosts=[-50,-38,-12,12,38,50];
- const local=(s:StandDef,d:number,a:number,depth:number,along:number)=>{const p=standWorld(s,d,a),long=s.axis==='x';return {x:p.x,z:p.z,w:long?depth:along,d:long?along:depth};};
- for(const s of STANDS){const back=standBack(s),span=s.axis==='x'?48:32,every=STADIUM_NIGHT_LIGHTS.washEvery;
-  for(let a=-span;a<=span;a+=every){
+ const roofPosts=[-50,-38,-12,12,38,50];if(paceDue())yield;
+ const local=(s:StandDef,d:number,a:number,depth:number,along:number)=>{const p=standWorld(s,d,a),long=s.axis==='x';return {x:p.x,z:p.z,w:long?depth:along,d:long?along:depth};};if(paceDue())yield;
+ for(const s of STANDS){if(paceDue())yield;const back=standBack(s),span=s.axis==='x'?48:32,every=STADIUM_NIGHT_LIGHTS.washEvery;
+  for(let a=-span;a<=span;a+=every){if(paceDue())yield;
    if(s.stairs.some(c=>Math.abs(a-c)<STAIR_WIDTH/2+1)||(s.roof&&roofPosts.some(p=>Math.abs(a-p)<1.2))||(s.gap&&Math.abs(a)<STADIUM_GATE.halfWidth+1.5)||(s.id==='south'&&Math.abs(a)<9))continue;
    const f=local(s,back+.45,a,.4,.55),lens=local(s,back+.45,a,.3,.45);
    run('bollard',()=>{lampBox(f.w,.22,f.d,FIXTURE,f.x,APRON_Y+.11,f.z);lampBox(lens.w,.04,lens.d,LENS,lens.x,APRON_Y+.24,lens.z,1);});collide(f.x,f.z,f.w,f.d);
    const p=standWorld(s,back+1.1,a);pool(p.x,p.z,1.3,-.05,.28);stats.fixtures++;}
- }
+ }if(paceDue())yield;
  // --- Bollards either side of every back stair's foot -------------------------------------------------------------------------
- for(const s of STANDS)for(const c of s.stairs)for(const side of [-1,1]){const p=standWorld(s,stairEnd(s)+.35,c+side*(STAIR_WIDTH/2+.35));
+ for(const s of STANDS)for(const c of s.stairs)for(const side of [-1,1]){if(paceDue())yield;const p=standWorld(s,stairEnd(s)+.35,c+side*(STAIR_WIDTH/2+.35));
   run('bollard',()=>{lampCyl(.11,.8,FIXTURE,p.x,APRON_Y+.4,p.z);lampCyl(.13,.14,LENS,p.x,APRON_Y+.87,p.z,1);lampCyl(.15,.05,FIXTURE,p.x,APRON_Y+.965,p.z);});
-  collide(p.x,p.z,.3,.3);pool(p.x,p.z,1.5,-.05,.4);stats.bollards++;}
+  collide(p.x,p.z,.3,.3);pool(p.x,p.z,1.5,-.05,.4);stats.bollards++;}if(paceDue())yield;
  // --- The gate: two uplights at the pillars' plaza feet washing them, and three lenses under the arch over the walk in ------------
  {const G=STADIUM_GATE,gx=GATE_ARCH_X;
   // Nov 13 2026: each lamp sits 0.5 m in from its pillar's middle (toward the walk), so a shot at the ball-hunt target on the
   // pillar's plaza face (stadiumBalls.ts, 0.2 m out from the middle) is not stopped by the lamp's collider first.
-  for(const sz of [-1,1]){const z=G.z+sz*(G.halfWidth+.4),x=gx+1.5,lz=z-sz*.5;
+  for(const sz of [-1,1]){if(paceDue())yield;const z=G.z+sz*(G.halfWidth+.4),x=gx+1.5,lz=z-sz*.5;
    run('bollard',()=>{lampBox(.5,.22,.5,FIXTURE,x,APRON_Y+.11,lz);lampBox(.4,.04,.4,LENS,x,APRON_Y+.24,lz,1);});collide(x,lz,.5,.5);stats.fixtures++;
    // The pillar's plaza face (x gx+.8, 1.6 m wide): the foot corners take v=1, so it is bright at the foot, fading up.
    quad([V(gx+.82,BASE+9.6,z+.85),V(gx+.82,BASE+9.6,z-.85),V(gx+.82,BASE,z-.85),V(gx+.82,BASE,z+.85)],.22,.25,0,2);
    pool(x,lz,1.4,-.05,.3);}
   for(const dz of [-4,0,4])lampBox(.9,.08,.45,LENS,gx,8.16,G.z+dz,1);
-  quad([V(gx+.73,BASE+10.6,G.z+8.6),V(gx+.73,BASE+10.6,G.z-8.6),V(gx+.73,BASE+8.2,G.z-8.6),V(gx+.73,BASE+8.2,G.z+8.6)],.1,.1,0,2);}
+  quad([V(gx+.73,BASE+10.6,G.z+8.6),V(gx+.73,BASE+10.6,G.z-8.6),V(gx+.73,BASE+8.2,G.z-8.6),V(gx+.73,BASE+8.2,G.z+8.6)],.1,.1,0,2);}if(paceDue())yield;
 
  // --- Roof beams and haze (the lamps themselves are in the roof meshes) ---------------------------------------------------------
  STANDS.filter(s=>s.roof).forEach((s,ri)=>{const roof=ri as 0|1,long=s.axis==='x',alongDir=long?V(0,0,1):V(1,0,0);
@@ -196,20 +197,22 @@ export function buildStadiumLights(t:StadiumLightsTools){
    stats.beams++;});
   const lo=standWorld(s,36,0),hi=standWorld(s,ROOF.front+.3,0),span=STADIUM_NIGHT_LIGHTS.lampSpan+2,a0=alongDir.clone().multiplyScalar(span);
   const top=V(hi.x,ROOF.y-.6,hi.z),bottom=V(lo.x,BASE+1.2,lo.z);
-  quad([bottom.clone().sub(a0),bottom.clone().add(a0),top.clone().add(a0),top.clone().sub(a0)],.04,.06,0,roof);});
+  quad([bottom.clone().sub(a0),bottom.clone().add(a0),top.clone().add(a0),top.clone().sub(a0)],.04,.06,0,roof);});if(paceDue())yield;
 
  // --- Meshes ---------------------------------------------------------------------------------------------------------------------
- const lampGeometry=mergeGeometries(parts)!;parts.forEach(g=>g.dispose());lampGeometry.computeBoundingSphere();
- const lampMaterial=patchLampGlow(new T.MeshStandardMaterial({vertexColors:true,roughness:.7}));t.materials.push(lampMaterial);
- const lamps=new T.Mesh(lampGeometry,lampMaterial);lamps.name='stadium-night-lamps';
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(glow.pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(glow.uv,2));
- g.setAttribute('aTint',new T.Float32BufferAttribute(glow.tint,3));g.setAttribute('aShape',new T.Float32BufferAttribute(glow.shape,3));g.setIndex(glow.idx);g.computeBoundingSphere();
- const glowMat=glowMaterial();glowMat.uniforms.uNight=STADIUM_NIGHT;glowMat.uniforms.uRoofFade=t.roofFade;t.materials.push(glowMat);
- const beams=new T.Mesh(g,glowMat);beams.name='stadium-night-glow';beams.renderOrder=2;
- for(const m of [lamps,beams]){m.castShadow=m.receiveShadow=false;m.matrixAutoUpdate=false;m.updateMatrix();m.userData.ownDraw=true;m.userData.skipRoofObstacle=true;t.add(m);}
- const unregister=registerStadiumNightObject(beams,()=>beamsAllowed());
- if(!tierHooked){tierHooked=true;subscribeHeatTier(()=>refreshStadiumNightObjects());}// one module-wide hook: a tier change re-checks the beams
- const tris=(geo:T.BufferGeometry)=>(geo.index?geo.index.count:geo.getAttribute('position').count)/3;
+ const lampGeometry=mergeGeometries(parts)!;if(paceDue())yield;parts.forEach(g=>g.dispose());if(paceDue())yield;lampGeometry.computeBoundingSphere();if(paceDue())yield;
+ const lampMaterial=patchLampGlow(new T.MeshStandardMaterial({vertexColors:true,roughness:.7}));if(paceDue())yield;t.materials.push(lampMaterial);if(paceDue())yield;
+ const lamps=new T.Mesh(lampGeometry,lampMaterial);if(paceDue())yield;lamps.name='stadium-night-lamps';if(paceDue())yield;
+ const g=new T.BufferGeometry();if(paceDue())yield;g.setAttribute('position',new T.Float32BufferAttribute(glow.pos,3));if(paceDue())yield;g.setAttribute('uv',new T.Float32BufferAttribute(glow.uv,2));if(paceDue())yield;
+ g.setAttribute('aTint',new T.Float32BufferAttribute(glow.tint,3));if(paceDue())yield;g.setAttribute('aShape',new T.Float32BufferAttribute(glow.shape,3));if(paceDue())yield;g.setIndex(glow.idx);if(paceDue())yield;g.computeBoundingSphere();if(paceDue())yield;
+ const glowMat=glowMaterial();if(paceDue())yield;glowMat.uniforms.uNight=STADIUM_NIGHT;if(paceDue())yield;glowMat.uniforms.uRoofFade=t.roofFade;if(paceDue())yield;t.materials.push(glowMat);if(paceDue())yield;
+ const beams=new T.Mesh(g,glowMat);if(paceDue())yield;beams.name='stadium-night-glow';if(paceDue())yield;beams.renderOrder=2;if(paceDue())yield;
+ for(const m of [lamps,beams]){if(paceDue())yield;m.castShadow=m.receiveShadow=false;m.matrixAutoUpdate=false;m.updateMatrix();m.userData.ownDraw=true;m.userData.skipRoofObstacle=true;t.add(m);}if(paceDue())yield;
+ const unregister=registerStadiumNightObject(beams,()=>beamsAllowed());if(paceDue())yield;
+ if(!tierHooked){tierHooked=true;subscribeHeatTier(()=>refreshStadiumNightObjects());}if(paceDue())yield;// one module-wide hook: a tier change re-checks the beams
+ const tris=(geo:T.BufferGeometry)=>(geo.index?geo.index.count:geo.getAttribute('position').count)/3;if(paceDue())yield;
  return {lamps,beams,lampSites:sites,posts,propRuns:runs,stats:{...stats,lampTriangles:tris(lampGeometry),glowTriangles:tris(g)},dispose:()=>{unregister();lampGeometry.dispose();g.dispose();}};
 }
+/** title-smooth: the same build in one call (other callers, tests); the warm uses buildStadiumLights__steps. */
+export function buildStadiumLights(...a:Parameters<typeof buildStadiumLights__steps>){return drainSteps(buildStadiumLights__steps(...a));}
 export type StadiumLights=ReturnType<typeof buildStadiumLights>;

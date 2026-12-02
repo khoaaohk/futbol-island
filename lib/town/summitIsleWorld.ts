@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 // Summit Isle scenery (Oct 12 2026): the island's ground (one smooth vertex-coloured terrain: beach, grassy foothills and concave
 // slopes, a cliff band with rock strata and three trail ledges, winding paths), its slim sandbar to Coral Cay, and the Summit 5s
 // pitch on the summit. Built inside buildTown so every piece joins the
@@ -117,48 +118,50 @@ if(uSwayAngle!=0.0&&abs(aTree-uSwayTree)<.5){vec3 off=modelMatrix[3].xyz,p=trans
 }
 /** Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the builder's per-piece number[] lists (~18 MB of heap, still
  *  reachable through the build's closures after it returned) are emptied once the island is built. Same geometry, same result. */
-export function buildSummitIsle(t:SummitTools){
- if(!memOn('scratch'))return buildSummitIsleNow(t);
- const made:Piece[]=[],was=Piece.made;Piece.made=made;
- try{return buildSummitIsleNow(t);}finally{Piece.made=was;for(const p of made)p.release();made.length=0;}
+export function* buildSummitIsle__steps(t:SummitTools){
+ if(!memOn('scratch'))return yield* buildSummitIsleNow__steps(t);if(paceDue())yield;
+ const made:Piece[]=[],was=Piece.made;if(paceDue())yield;Piece.made=made;if(paceDue())yield;
+ try{return yield* buildSummitIsleNow__steps(t);}finally{Piece.made=was;for(const p of made)p.release();made.length=0;}
 }
-function buildSummitIsleNow(t:SummitTools){
- const {box,cylinder,sign,town,obstacles,assets,surfaceAreas}=t,prop=t.prop??untaggedProp;
- SUMMIT_TREE_SITES.length=0;SUMMIT_ROCK_SITES.length=0;
- const lampSites:SummitLampSite[]=[];
+/** title-smooth: the same build in one call (other callers, tests); the warm uses buildSummitIsle__steps. */
+export function buildSummitIsle(...a:Parameters<typeof buildSummitIsle__steps>){return drainSteps(buildSummitIsle__steps(...a));}
+function* buildSummitIsleNow__steps(t:SummitTools){
+ const {box,cylinder,sign,town,obstacles,assets,surfaceAreas}=t,prop=t.prop??untaggedProp;if(paceDue())yield;
+ SUMMIT_TREE_SITES.length=0;if(paceDue())yield;SUMMIT_ROCK_SITES.length=0;if(paceDue())yield;
+ const lampSites:SummitLampSite[]=[];if(paceDue())yield;
  // Comic look: the hillside pass (comicSummit.ts). Dev: `&dev_hill=0` builds the comic Summit without it (before / after, heat A/B).
- const HILL=comicOn()&&comicDevFlag('hill')!=='0';
+ const HILL=comicOn()&&comicDevFlag('hill')!=='0';if(paceDue())yield;
  // ONE material for every ground piece (terrain, plateau, pitch, lines, paths, sandbar): vertex colours, no texture, no emissive,
  // so it compiles to the same program as the island's batched palette paint. Ground casts no shadows (it only receives them).
- const groundMat=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'mixed');groundMat.name='summit-isle-ground';
+ const groundMat=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'mixed');if(paceDue())yield;groundMat.name='summit-isle-ground';if(paceDue())yield;
  // Nov 25 2026 (owner: "the sand and beach on the summit island is missing this texture"): `mixed` reads the detail tile as grass
  // (clumps, no wind ripples), so Summit's sand had none of the ripples Coral Cay and the main beaches show. The sand triangles (the
  // beach ring below the dune line, the sandbar) are drawn with the `sand` kind instead: the same ripple scale, direction and
  // strength as every other beach (one world-space tile). Same roughness and vertex colours as the rest of the ground, so nothing
  // steps at the split. Cost: +1 draw (the beach ring; the sandbar's 3 pieces only change material), no shader change.
- const sandMat=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'sand');sandMat.name='summit-isle-sand';
+ const sandMat=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'sand');if(paceDue())yield;sandMat.name='summit-isle-sand';if(paceDue())yield;
  // Comic look (comicSummit.ts, the hillside pass): the SLOPES are drawn with their own copy of the ground material that marks its pixels
  // as hill ground (alpha 0.25 in the look's target; comicLook.ts): a fold in front of a fold is not inked (thin dark lines crossed the
  // hill from the train). Same shader otherwise, same draws; the pitch, the lines and the sand keep the plain mark. Look off: groundMat.
- let hillMat=groundMat;
- if(HILL)hillMat=summitHillMaterial();
- const ground=(piece:Piece,name:string,mat:T.Material=groundMat)=>{if(!piece.idx.length)return;const m=new T.Mesh(piece.geometry(),mat);m.name=name;m.position.set(piece.ox,0,piece.oz);m.castShadow=false;m.receiveShadow=true;town.add(m);};
- const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
- const yAt=(x:number,z:number)=>summitGround(x,z)-DROP;
+ let hillMat=groundMat;if(paceDue())yield;
+ if(HILL)hillMat=summitHillMaterial();if(paceDue())yield;
+ const ground=(piece:Piece,name:string,mat:T.Material=groundMat)=>{if(!piece.idx.length)return;const m=new T.Mesh(piece.geometry(),mat);m.name=name;m.position.set(piece.ox,0,piece.oz);m.castShadow=false;m.receiveShadow=true;town.add(m);};if(paceDue())yield;
+ const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);if(paceDue())yield;
+ const yAt=(x:number,z:number)=>summitGround(x,z)-DROP;if(paceDue())yield;
 
  // ---- Terrain grid: bearings round the peak × rings, from the skirt under the sea, over the beach and up the slopes to the summit.
  // Heights come straight from summitGround (ridges, the terrace, the carved trails), so the walked height matches the mesh.
  // Built once as a whole (positions, colours, smooth normals across sector seams), then cut into angular sectors.
- const R=5+SLOPE_H.length;
- const P:number[][]=[],Y:number[][]=[],CL:T.Color[][]=[];
- const PK=SUMMIT_PEAK;
- for(let i=0;i<BEARINGS;i++){const a=i/BEARINGS*Math.PI*2,rc=peakCoastRadius(a),bw=beachWidth(a),dx=Math.cos(a),dz=Math.sin(a);
+ const R=5+SLOPE_H.length;if(paceDue())yield;
+ const P:number[][]=[],Y:number[][]=[],CL:T.Color[][]=[];if(paceDue())yield;
+ const PK=SUMMIT_PEAK;if(paceDue())yield;
+ for(let i=0;i<BEARINGS;i++){if(paceDue())yield;const a=i/BEARINGS*Math.PI*2,rc=peakCoastRadius(a),bw=beachWidth(a),dx=Math.cos(a),dz=Math.sin(a);
   const pr:number[]=[],yr:number[]=[],cr:T.Color[]=[];
   const push=(r:number,y:number,c:T.Color)=>{pr.push(PK.x+dx*r,PK.z+dz*r);yr.push(y);cr.push(c);};
   // Beach: wet skirt under the water, sand towards the dune line.
   [-SKIRT,0,bw*.4,bw*.8,bw*.93].forEach((sd,k)=>{const r=rc-sd,x=PK.x+dx*r,z=PK.z+dz*r;push(r,sd<0?-.47:summitGround(x,z)-DROP,sd<0?WET.clone():sd<.01?WET.clone().lerp(SAND,.35):SAND.clone().multiplyScalar(.97+.05*jitter(i,k)));});
   // Slopes: rings at even height steps of the smooth profile, from the dune line (f 0) to the summit (f 1).
-  for(const f of SLOPE_H){const u=f>=1?0:f<=0?1:profileU(.32+(SUMMIT_HEIGHT-.32)*f),r=f>=1?0:u*(rc-bw),x=PK.x+dx*r,z=PK.z+dz*r,h=summitGround(x,z);
+  for(const f of SLOPE_H){if(paceDue())yield;const u=f>=1?0:f<=0?1:profileU(.32+(SUMMIT_HEIGHT-.32)*f),r=f>=1?0:u*(rc-bw),x=PK.x+dx*r,z=PK.z+dz*r,h=summitGround(x,z);
    // Mostly green: lighter meadow on gentle ground, darker in the gullies (a cheap ambient occlusion from the ridge noise),
    // a deeper green higher up, and bare rock only on the steepest crests near the top and on the terrace's cut banks.
    const slope=summitSlope(x,z),shade=ridgeShade(x,z),patch=.5+.5*Math.sin(3*a+f*5+.8)*Math.sin(2*a-f*4),onTerrace=terraceWeight(x,z);
@@ -176,16 +179,16 @@ function buildSummitIsleNow(t:SummitTools){
    // colour by a wandering amount (a smooth noise round the island plus a little per-bearing scatter), the second a trace of it.
    if(surfOn()&&f<.02){const w=.5+.5*Math.sin(i*.37+1.3)*Math.sin(i*.113+.4),t=Math.max(0,Math.min(1,.2+.7*w+.25*jitter(i,91)));c.lerp(SAND,f<=0?t:.3*t*t);}
    push(r,h-DROP,c);}
-  P.push(pr);Y.push(yr);CL.push(cr);}
+  P.push(pr);Y.push(yr);CL.push(cr);}if(paceDue())yield;
  // Nov 24 2026 (portal dip): a fine vertex within half a cell of a tunnel portal's mouth plane (trainTrack MOUTH_IN) and across the
  // arch is moved onto that plane (just outside it, so it stays carved to the bed). The terrain's rise into the hill then starts AT
  // the plane, behind the dark mouth, instead of a cell's triangle sloping through the arch (the hill dipped into the first 1-1.5 m
  // of the east mouth). Local: only the few vertices in that band; heights are still summitGround's at the moved spot.
- const SNAP_U=FINE*.5,SNAP_IN=FINE,SNAP_V=TUNNEL_HALF_WIDTH+1.6,snapT=[TUNNEL.west,TUNNEL.east].map(p=>({p,t:trackAt(p.s),w:p===TUNNEL.west?1:-1}));
+ const SNAP_U=FINE*.5,SNAP_IN=FINE,SNAP_V=TUNNEL_HALF_WIDTH+1.6,snapT=[TUNNEL.west,TUNNEL.east].map(p=>({p,t:trackAt(p.s),w:p===TUNNEL.west?1:-1}));if(paceDue())yield;
  /** Looks 2: every grid quad round a portal's mouth is drawn fine (its edges too: no coarse edge sloping across the plane). */
- const nearPortal=(x:number,z:number)=>{for(const {p,t,w} of snapT){const u=((x-p.x)*t.tx+(z-p.z)*t.tz)*w,v=(x-p.x)*t.tz-(z-p.z)*t.tx;if(Math.abs(v)<SNAP_V+2&&u>-5&&u<MOUTH_IN+SNAP_IN+4)return true;}return false;};
+ const nearPortal=(x:number,z:number)=>{for(const {p,t,w} of snapT){const u=((x-p.x)*t.tx+(z-p.z)*t.tz)*w,v=(x-p.x)*t.tz-(z-p.z)*t.tx;if(Math.abs(v)<SNAP_V+2&&u>-5&&u<MOUTH_IN+SNAP_IN+4)return true;}return false;};if(paceDue())yield;
  /** The drawn height: the walked ground, or just inside a portal the hill's full cover (summitIsle summitDrawnGround). */
- const drawnY=(x:number,z:number)=>summitDrawnGround(x,z)-DROP;
+ const drawnY=(x:number,z:number)=>summitDrawnGround(x,z)-DROP;if(paceDue())yield;
  function portalSnap(x:number,z:number):[number,number]{
   for(const {p,t,w} of snapT){const u=((x-p.x)*t.tx+(z-p.z)*t.tz)*w,v=(x-p.x)*t.tz-(z-p.z)*t.tx;
    // Looks 2: either side of the plane (outside: carved; inside: the drawn full cover, summitDrawnGround): a cliff AT it
@@ -194,17 +197,17 @@ function buildSummitIsleNow(t:SummitTools){
    // frame's |v|: the west portal stands on a curve, so a corner snapped to the arch's plane was drawn at the side's plane (a hill
    // triangle sloped into the left of the west arch)
    const hc=Math.abs(v)<SNAP_V+2?trackNearest(x,z,SNAP_V+3):null,pl=drawnPlane(hc?hc.d:Math.abs(v));if(Math.abs(v)<SNAP_V&&u>pl-SNAP_U&&u<pl+SNAP_IN){const du=(u<pl?pl-.03-u:pl+.03-u)*w;return [x+t.tx*du,z+t.tz*du];}}
-  return [x,z];}
+  return [x,z];}if(paceDue())yield;
  // Looks 2: the coarse grid's own points in those bands snap too (they are the corners of the fine quads there, shared with their
  // neighbours, so the mesh stays crack-free): no corner left on the slope across the plane.
- for(let i=0;i<BEARINGS;i++)for(let k=0;k<Y[i].length;k++){const x=P[i][k*2],z=P[i][k*2+1],q=portalSnap(x,z);if(q[0]===x&&q[1]===z&&summitDrawnGround(x,z)===summitGround(x,z))continue;P[i][k*2]=q[0];P[i][k*2+1]=q[1];Y[i][k]=drawnY(q[0],q[1]);}
- const pos=(i:number,k:number)=>{const ii=(i+BEARINGS)%BEARINGS;return [P[ii][k*2],Y[ii][k],P[ii][k*2+1]] as const;};
+ for(let i=0;i<BEARINGS;i++)for(let k=0;k<Y[i].length;k++){if(paceDue())yield;const x=P[i][k*2],z=P[i][k*2+1],q=portalSnap(x,z);if(q[0]===x&&q[1]===z&&summitDrawnGround(x,z)===summitGround(x,z))continue;P[i][k*2]=q[0];P[i][k*2+1]=q[1];Y[i][k]=drawnY(q[0],q[1]);}if(paceDue())yield;
+ const pos=(i:number,k:number)=>{const ii=(i+BEARINGS)%BEARINGS;return [P[ii][k*2],Y[ii][k],P[ii][k*2+1]] as const;};if(paceDue())yield;
  // Smooth normals from the grid's neighbours (wrapping round the bearings), so sector seams never show a lighting line. (ring
  // direction × bearing direction): up on flat ground, outward on the walls; a zero vector (a landing's merged points) falls back.
  const normal=(i:number,k:number):[number,number,number]=>{
   const a=pos(i-1,k),b=pos(i+1,k),c=pos(i,Math.max(0,k-1)),d=pos(i,Math.min(R-1,k+1));
   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-c[0],vy=d[1]-c[1],vz=d[2]-c[2];
-  const nx=vy*uz-vz*uy,ny=vz*ux-vx*uz,nz=vx*uy-vy*ux,l=Math.hypot(nx,ny,nz);return l>1e-6?[nx/l,ny/l,nz/l]:[0,1,0];};
+  const nx=vy*uz-vz*uy,ny=vz*ux-vx*uz,nz=vx*uy-vy*ux,l=Math.hypot(nx,ny,nz);return l>1e-6?[nx/l,ny/l,nz/l]:[0,1,0];};if(paceDue())yield;
  // The trail corridor drawn finer (Oct 13 2026): the trails are carved into the walked ground (a level 3.4 m tread, banks out to
  // SUMMIT_TRAIL_CARVE m), which the coarse grid above cannot show: there the drawn slope stood up to ~1.6 m off the walked height,
  // burying the path and the rider in it. Every grid quad the carve reaches is split into ~FINE m cells at the walked height
@@ -219,12 +222,12 @@ function buildSummitIsleNow(t:SummitTools){
    // The drawn height there: triangle (a, c, b) when fu + fv ≤ 1, else (b, c, d).
    const y=fu+fv<=1?a[1]+(b[1]-a[1])*fu+(c[1]-a[1])*fv:d[1]+(c[1]-d[1])*(1-fu)+(b[1]-d[1])*(1-fv);
    if(Math.abs(y-drawnY(x,z))>FINE_ERR||nearPortal(x,z))return true;}
-  return false;}));
+  return false;}));if(paceDue())yield;
  // Subdivisions: across bearings one count for all (the widest gap), along each ring band its own (so shared edges match).
- let fineU=1;const fineV:number[]=[];
- for(let k=0;k<R-1;k++){let gap=0;for(let i=0;i<BEARINGS;i++){if(!fine[i][k])continue;const a=pos(i,k),b=pos(i+1,k),c=pos(i,k+1);fineU=Math.max(fineU,Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/FINE));gap=Math.max(gap,Math.hypot(c[0]-a[0],c[2]-a[2]));}fineV.push(Math.max(1,Math.ceil(gap/FINE)));}
- const isFine=(i:number,k:number)=>k>=0&&k<R-1&&fine[(i+BEARINGS)%BEARINGS][k];
- const groundNormal=(x:number,z:number):[number,number,number]=>{const e=.7,gx=(summitGround(x+e,z)-summitGround(x-e,z))/(2*e),gz=(summitGround(x,z+e)-summitGround(x,z-e))/(2*e),l=Math.hypot(gx,1,gz);return [-gx/l,1/l,-gz/l];};
+ let fineU=1;if(paceDue())yield;const fineV:number[]=[];if(paceDue())yield;
+ for(let k=0;k<R-1;k++){if(paceDue())yield;let gap=0;for(let i=0;i<BEARINGS;i++){if(paceDue())yield;if(!fine[i][k])continue;const a=pos(i,k),b=pos(i+1,k),c=pos(i,k+1);fineU=Math.max(fineU,Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/FINE));gap=Math.max(gap,Math.hypot(c[0]-a[0],c[2]-a[2]));}fineV.push(Math.max(1,Math.ceil(gap/FINE)));}if(paceDue())yield;
+ const isFine=(i:number,k:number)=>k>=0&&k<R-1&&fine[(i+BEARINGS)%BEARINGS][k];if(paceDue())yield;
+ const groundNormal=(x:number,z:number):[number,number,number]=>{const e=.7,gx=(summitGround(x+e,z)-summitGround(x-e,z))/(2*e),gz=(summitGround(x,z+e)-summitGround(x,z-e))/(2*e),l=Math.hypot(gx,1,gz);return [-gx/l,1/l,-gz/l];};if(paceDue())yield;
  function fineQuad(piece:Piece,i:number,k:number){const mu=fineU,mv=fineV[k],ii=i%BEARINGS;
   const a=pos(i,k),b=pos(i+1,k),c=pos(i,k+1),d=pos(i+1,k+1),ca=CL[ii][k],cb=CL[(ii+1)%BEARINGS][k],cc=CL[ii][k+1],cd=CL[(ii+1)%BEARINGS][k+1];
   const na=normal(i,k),nb=normal(i+1,k),nc=normal(i,k+1),nd=normal(i+1,k+1);
@@ -246,24 +249,24 @@ function buildSummitIsleNow(t:SummitTools){
   // would lay one long triangle from the carved floor up into the hill, a dip over the tube)
   for(let u=0;u<mu;u++)for(let v=0;v<mv;v++){const p0=ids[u][v],p1=ids[u+1][v],p2=ids[u][v+1],p3=ids[u+1][v+1],y0=hy[u*(mv+1)+v],y1=hy[(u+1)*(mv+1)+v],y2=hy[u*(mv+1)+v+1],y3=hy[(u+1)*(mv+1)+v+1];
    if(Math.abs(y0-y3)+.05<Math.abs(y1-y2))piece.idx.push(p0,p2,p3,p0,p3,p1);else piece.idx.push(p0,p2,p1,p1,p2,p3);}
- }
- const per=BEARINGS/SECTORS;
- const sectors:Piece[]=[];
+ }if(paceDue())yield;
+ const per=BEARINGS/SECTORS;if(paceDue())yield;
+ const sectors:Piece[]=[];if(paceDue())yield;
  // The beach ring (ring bands 0..SAND_BANDS-1: the wet skirt up to the sand's last ring, 7 % of the beach short of the dune line,
  // where the vertex colours start to turn green): ONE piece with the sand material. Its points are the grid's own (same positions,
  // colours and smooth normals as the sector pieces along the shared ring), so there is no crack or lighting line at the split.
- const beach=new Piece(Math.round(PK.x),Math.round(PK.z)),beachIds:number[][]=[];
- for(let i=0;i<BEARINGS;i++){const row:number[]=[];for(let k=0;k<=SAND_BANDS;k++){const [x,y,z]=pos(i,k);row.push(beach.vertex(x,y,z,CL[i][k],normal(i,k)));}beachIds.push(row);}
- for(let s=0;s<SECTORS;s++){
+ const beach=new Piece(Math.round(PK.x),Math.round(PK.z)),beachIds:number[][]=[];if(paceDue())yield;
+ for(let i=0;i<BEARINGS;i++){if(paceDue())yield;const row:number[]=[];for(let k=0;k<=SAND_BANDS;k++){if(paceDue())yield;const [x,y,z]=pos(i,k);row.push(beach.vertex(x,y,z,CL[i][k],normal(i,k)));}beachIds.push(row);}if(paceDue())yield;
+ for(let s=0;s<SECTORS;s++){if(paceDue())yield;
   // Origin: the sector's middle bearing, halfway up the slope (so it lands in the chunk it mostly covers).
   const mid=Math.round((s+.5)*per)%BEARINGS,o=pos(mid,5+9);const piece=new Piece(Math.round(o[0]),Math.round(o[2]));sectors.push(piece);
   const ids:number[][]=[];
-  for(let i=s*per;i<=(s+1)*per;i++){const row:number[]=[];for(let k=0;k<R;k++){const [x,y,z]=pos(i,k);row.push(piece.vertex(x,y,z,CL[i%BEARINGS][k],normal(i,k)));}ids.push(row);}
+  for(let i=s*per;i<=(s+1)*per;i++){if(paceDue())yield;const row:number[]=[];for(let k=0;k<R;k++){if(paceDue())yield;const [x,y,z]=pos(i,k);row.push(piece.vertex(x,y,z,CL[i%BEARINGS][k],normal(i,k)));}ids.push(row);}
   // Bearings run anticlockwise seen from above (+x → +z), rings from the sea inward: wind each quad so it faces up.
-  for(let j=0;j<ids.length-1;j++)for(let k=0;k<R-1;k++){const bi=(s*per+j)%BEARINGS;
+  for(let j=0;j<ids.length-1;j++)for(let k=0;k<R-1;k++){if(paceDue())yield;const bi=(s*per+j)%BEARINGS;
    if(k<SAND_BANDS){if(fine[bi][k])fineQuad(beach,s*per+j,k);else{const a=beachIds[bi][k],b=beachIds[(bi+1)%BEARINGS][k],c=beachIds[bi][k+1],d=beachIds[(bi+1)%BEARINGS][k+1];beach.idx.push(a,c,b,b,c,d);}continue;}
    if(fine[bi][k])fineQuad(piece,s*per+j,k);else{const a=ids[j][k],b=ids[j+1][k],c=ids[j][k+1],d=ids[j+1][k+1];piece.idx.push(a,c,b,b,c,d);}}
- }
+ }if(paceDue())yield;
  // POLISH 4 (owner shots 70 / 76: "the tunnel is green here, this should be dark"): the terrain is cut out of each arch opening's
  // footprint, from in front of the headwall's face (2 m out) to a cell into the hill: a triangle whose middle lies within the opening
  // (curve distance < the arch's half width) and whose corners stay near it, with any part between the floor and just over the crown,
@@ -289,8 +292,8 @@ function buildSummitIsleNow(t:SummitTools){
     const ids=poly.map(v=>{const ci=v[5]*3;piece.pos.push(v[0]-piece.ox,v[1],v[2]-piece.oz);piece.nor.push(0,1,0);piece.colr.push(piece.colr[ci],piece.colr[ci+1],piece.colr[ci+2]);piece.tree.push(piece.tree[v[5]]??0);piece.trail.push(0,0);return piece.pos.length/3-1;});
     for(let k=1;k<ids.length-1;k++)extra.push(ids[0],ids[k],ids[k+1]);}};
   let extra:number[]=[];
-  for(const piece of [...sectors,beach]){const P=piece.pos,I=piece.idx,keep:number[]=[];extra=[];
-   for(let q=0;q<I.length;q+=3){const a=I[q]*3,b=I[q+1]*3,c=I[q+2]*3,ya=P[a+1],yb=P[b+1],yc=P[c+1],lo=Math.min(ya,yb,yc),hi=Math.max(ya,yb,yc);
+  for(const piece of [...sectors,beach]){if(paceDue())yield;const P=piece.pos,I=piece.idx,keep:number[]=[];extra=[];
+   for(let q=0;q<I.length;q+=3){if(paceDue())yield;const a=I[q]*3,b=I[q+1]*3,c=I[q+2]*3,ya=P[a+1],yb=P[b+1],yc=P[c+1],lo=Math.min(ya,yb,yc),hi=Math.max(ya,yb,yc);
     if(hi>B+.25&&lo<B+2.4&&lo<top){/* a corner below the springing: it reaches into the opening (the hill over the arch's top stays) */const cx=(P[a]+P[b]+P[c])/3+piece.ox,cz=(P[a+2]+P[b+2]+P[c+2])/3+piece.oz;
      minU=0;if(inOpening(cx,cz,true)&&inOpening(P[a]+piece.ox,P[a+2]+piece.oz,true)&&inOpening(P[b]+piece.ox,P[b+2]+piece.oz,true)&&inOpening(P[c]+piece.ox,P[c+2]+piece.oz,true)){/* Rail fixes (Nov 26 2026, owner 150: hill inside the bore): every such triangle, not only one with a corner out in front: the drawn cliff at the mouth plane stood across the bore (the tube's 1.2 m depth pull hid it, and hid a walker or train in the bore too) */backPart(piece,I[q],I[q+1],I[q+2],cx,cz,minU<-.1);continue;}
      // Nov 27 2026 (owner 155: "a green hill slab passing across the right side of the arch opening"): a bank triangle whose middle is in
@@ -298,8 +301,8 @@ function buildSummitIsleNow(t:SummitTools){
      // crossed the arch from the play camera's side angle. Its part inside the tube's box is cut away (beside / over the crown stays).
      else if(inOpening(cx,cz,true)){backPart(piece,I[q],I[q+1],I[q+2],cx,cz,false);continue;}}
     keep.push(I[q],I[q+1],I[q+2]);}
-   piece.idx=keep.concat(extra);}}
- const sectorOf=(x:number,z:number)=>{let a=Math.atan2(z-PK.z,x-PK.x);if(a<0)a+=Math.PI*2;return sectors[Math.min(SECTORS-1,Math.floor(a/(Math.PI*2)*SECTORS))];};
+   piece.idx=keep.concat(extra);}}if(paceDue())yield;
+ const sectorOf=(x:number,z:number)=>{let a=Math.atan2(z-PK.z,x-PK.x);if(a<0)a+=Math.PI*2;return sectors[Math.min(SECTORS-1,Math.floor(a/(Math.PI*2)*SECTORS))];};if(paceDue())yield;
  // ---- Paths (Oct 13 2026, user: "the path is not all connected", then a screenshot of it drawn as separate wedge-shaped strips):
  // one continuous ribbon per path, SUMMIT_PATH_WIDTH wide everywhere, draped on the terrain AS DRAWN. The old ribbon had one
  // cross-section per path point (up to 32 m apart) at the walked height, and the coarser terrain mesh (192 bearings × 27 rings)
@@ -312,9 +315,9 @@ function buildSummitIsleNow(t:SummitTools){
    for(const [A,B,Cc] of [[p00,p01,p10],[p10,p01,p11]]){const d=(B[2]-Cc[2])*(A[0]-Cc[0])+(Cc[0]-B[0])*(A[2]-Cc[2]);if(Math.abs(d)<1e-9)continue;
     const l1=((B[2]-Cc[2])*(x-Cc[0])+(Cc[0]-B[0])*(z-Cc[2]))/d,l2=((Cc[2]-A[2])*(x-Cc[0])+(A[0]-Cc[0])*(z-Cc[2]))/d,l3=1-l1-l2;
     if(l1>=-1e-6&&l2>=-1e-6&&l3>=-1e-6)return fine[i0][k]?summitGround(x,z)-DROP:l1*A[1]+l2*B[1]+l3*Cc[1];}}
-  return yAt(x,z);};
+  return yAt(x,z);};if(paceDue())yield;
  // The drawn height for a ribbon point: the terrain under it, or its highest point within PATH_REACH m.
- const drape=(x:number,z:number,tx:number,tz:number)=>{let h=meshHeight(x,z);for(const [ox,oz] of [[tx,tz],[-tx,-tz],[-tz,tx],[tz,-tx]])h=Math.max(h,meshHeight(x+ox*PATH_REACH,z+oz*PATH_REACH));return h;};
+ const drape=(x:number,z:number,tx:number,tz:number)=>{let h=meshHeight(x,z);for(const [ox,oz] of [[tx,tz],[-tx,-tz],[-tz,tx],[tz,-tx]])h=Math.max(h,meshHeight(x+ox*PATH_REACH,z+oz*PATH_REACH));return h;};if(paceDue())yield;
  SUMMIT_PATHS.forEach((path,pathIndex)=>{const half=SUMMIT_PATH_WIDTH/2,line=resamplePath(path,PATH_STEP),n=line.length,lift=PATH_LIFTS[pathIndex]??PATH_LIFTS[2];
   let prev:number[]|null=null,prevPiece:Piece|null=null;
   // A cross-section at line[i] (its direction from two points either side), as vertices in `piece`.
@@ -333,14 +336,14 @@ function buildSummitIsleNow(t:SummitTools){
    const c=piece.vertex(p.x,drape(p.x,p.z,tx,tz)+lift,p.z,PATH.clone().multiplyScalar(.97),undefined,HILL?[0,half]:undefined),rim:number[]=[];
    for(let k=0;k<=8;k++){const ang=k/8*Math.PI,ox=Math.cos(ang)*-tz+Math.sin(ang)*tx,oz=Math.cos(ang)*tx+Math.sin(ang)*tz,x=p.x+ox*half,z=p.z+oz*half;rim.push(piece.vertex(x,drape(x,z,tx,tz)+lift,z,PATH.clone().multiplyScalar(.9),undefined,HILL?[-half,half]:undefined));}
    for(let k=0;k<8;k++)piece.idx.push(c,rim[k+1],rim[k]);}
- });
+ });if(paceDue())yield;
  // Comic look (comicSummit.ts): the goat track up the west face, draped like the trails (3 vertices across, no carve, same pieces)
- if(HILL)for(const rb of summitHillRibbons()){const line=rb.line,n=line.length;let prev:number[]|null=null,pp:Piece|null=null;
+ if(HILL)for(const rb of summitHillRibbons()){if(paceDue())yield;const line=rb.line,n=line.length;let prev:number[]|null=null,pp:Piece|null=null;
   const sec=(piece:Piece,i:number)=>{const p=line[i],a=line[Math.max(0,i-1)],b=line[Math.min(n-1,i+1)],el=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/el,tz=(b.z-a.z)/el,w=rb.half*(.8+.45*jitter(i,3)),dn=summitGround(p.x-tz*2,p.z+tx*2)<summitGround(p.x+tz*2,p.z-tx*2)?1:-1;
    return [-1,0,1].map(f=>{const x=p.x-tz*w*f,z=p.z+tx*w*f;return piece.vertex(x,drape(x,z,tx,tz)+rb.lift,z,rb.tone(i,f),undefined,[w*f*dn,w]);});};
-  for(let i=0;i<n;i++){const piece=sectorOf(line[i].x,line[i].z);if(prev&&pp!==piece)prev=sec(piece,i-1);const ids=sec(piece,i);
-   if(prev)for(let j=0;j<2;j++)piece.idx.push(prev[j+1],ids[j+1],prev[j],prev[j],ids[j+1],ids[j]);prev=ids;pp=piece;}}
- sectors.forEach((p,i)=>ground(p,'summit-isle-ground-'+i,hillMat));ground(beach,'summit-isle-ground-beach',sandMat);
+  for(let i=0;i<n;i++){if(paceDue())yield;const piece=sectorOf(line[i].x,line[i].z);if(prev&&pp!==piece)prev=sec(piece,i-1);const ids=sec(piece,i);
+   if(prev)for(let j=0;j<2;j++)piece.idx.push(prev[j+1],ids[j+1],prev[j],prev[j],ids[j+1],ids[j]);prev=ids;pp=piece;}}if(paceDue())yield;
+ sectors.forEach((p,i)=>ground(p,'summit-isle-ground-'+i,hillMat));if(paceDue())yield;ground(beach,'summit-isle-ground-beach',sandMat);if(paceDue())yield;
 
  // ---- Pitch and lines: one piece on the terrace (the terrace's flat itself is part of the terrain mesh). The pitch's long axis
  // runs east–west, so the striped slab (built along z) is turned a quarter turn.
@@ -357,31 +360,31 @@ function buildSummitIsleNow(t:SummitTools){
   const hl=PI.length/2,hw=PI.width/2;
   seg(PI.x-hl,PI.z-hw,PI.x+hl,PI.z-hw);seg(PI.x+hl,PI.z-hw,PI.x+hl,PI.z+hw);seg(PI.x+hl,PI.z+hw,PI.x-hl,PI.z+hw);seg(PI.x-hl,PI.z+hw,PI.x-hl,PI.z-hw);seg(PI.x,PI.z-hw,PI.x,PI.z+hw);
   arc(PI.x,PI.z,3,0,Math.PI*2,28);arc(PI.x,PI.z,.12,0,Math.PI*2,6);
-  for(const side of [-1,1]){const gx=PI.x+side*hl,r=PI.box,gw=PI.goalWidth/2;
+  for(const side of [-1,1]){if(paceDue())yield;const gx=PI.x+side*hl,r=PI.box,gw=PI.goalWidth/2;
    // Futsal-style area: two quarter circles from the posts toward the field, joined by a straight line (small-sided Law 1).
    if(side>0){arc(gx,PI.z-gw,r,Math.PI,Math.PI*1.5,10);arc(gx,PI.z+gw,r,Math.PI*.5,Math.PI,10);}
    else{arc(gx,PI.z-gw,r,Math.PI*1.5,Math.PI*2,10);arc(gx,PI.z+gw,r,0,Math.PI*.5,10);}
    seg(gx-side*r,PI.z-gw,gx-side*r,PI.z+gw);
    arc(gx-side*6,PI.z,.12,0,Math.PI*2,6);}
   ground(top,'summit-isle-pitch');
-  surfaceAreas.push({kind:'pitch',x:PI.x,z:PI.z,w:PI.length+PI.runoff*2,d:PI.width+PI.runoff*2});}
+  surfaceAreas.push({kind:'pitch',x:PI.x,z:PI.z,w:PI.length+PI.runoff*2,d:PI.width+PI.runoff*2});}if(paceDue())yield;
 
  // ---- Baked props (heat): trees, palms, rocks, the fence, goals, nets, masts and the lookout are baked into ONE vertex-coloured
  // mesh per terrain sector plus one for the summit, instead of palette meshes, which the batching pass would spread over ~30
  // separate 50 m chunk draws (and as many shadow draws) on an island this size. They cast shadows; the ground does not.
- const propMat=new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.85});propMat.name='summit-isle-props';swayShader(propMat);
- const sectorProps=sectors.map(p=>new Piece(p.ox,p.oz)),summitProps=new Piece(C.x,C.z);
- const M=new T.Matrix4(),NM=new T.Matrix3(),Q=new T.Quaternion(),E=new T.Euler(),VP=new T.Vector3(),VS=new T.Vector3(),UP=new T.Vector3(0,1,0),A=new T.Vector3(),B=new T.Vector3();
+ const propMat=new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.85});if(paceDue())yield;propMat.name='summit-isle-props';if(paceDue())yield;swayShader(propMat);if(paceDue())yield;
+ const sectorProps=sectors.map(p=>new Piece(p.ox,p.oz)),summitProps=new Piece(C.x,C.z);if(paceDue())yield;
+ const M=new T.Matrix4(),NM=new T.Matrix3(),Q=new T.Quaternion(),E=new T.Euler(),VP=new T.Vector3(),VS=new T.Vector3(),UP=new T.Vector3(0,1,0),A=new T.Vector3(),B=new T.Vector3();if(paceDue())yield;
  function bake(piece:Piece,g:T.BufferGeometry,hex:string,m:T.Matrix4){const c=col(hex),p=g.getAttribute('position'),n=g.getAttribute('normal'),base=piece.pos.length/3;NM.getNormalMatrix(m);
   for(let i=0;i<p.count;i++){A.fromBufferAttribute(p,i).applyMatrix4(m);B.fromBufferAttribute(n,i).applyMatrix3(NM).normalize();piece.vertex(A.x,A.y,A.z,c,[B.x,B.y,B.z]);}
-  if(g.index)for(let i=0;i<g.index.count;i++)piece.idx.push(base+g.index.getX(i));else for(let i=0;i<p.count;i++)piece.idx.push(base+i);g.dispose();}
+  if(g.index)for(let i=0;i<g.index.count;i++)piece.idx.push(base+g.index.getX(i));else for(let i=0;i<p.count;i++)piece.idx.push(base+i);g.dispose();}if(paceDue())yield;
  /** A canopy with its own occlusion (broadleafTrees.ts shade, rgb per vertex) and a soft top-lit / under-dark facet light. */
  function bakeShaded(piece:Piece,g:T.BufferGeometry,hex:string,shade:Float32Array,m:T.Matrix4){const c=col(hex),p=g.getAttribute('position'),n=g.getAttribute('normal'),base=piece.pos.length/3,k=new T.Color();NM.getNormalMatrix(m);
   for(let i=0;i<p.count;i++){A.fromBufferAttribute(p,i).applyMatrix4(m);B.fromBufferAttribute(n,i).applyMatrix3(NM).normalize();const f=1.14+.2*B.y;// lit tops up to 1.34, undersides down to 0.94 (the island bake: leafUnder 0.74 / leafTop 1.22)
    k.setRGB(c.r*shade[i*3]*f,c.g*shade[i*3+1]*f,c.b*shade[i*3+2]*f);piece.vertex(A.x,A.y,A.z,k,[B.x,B.y,B.z]);}
-  if(g.index)for(let i=0;i<g.index.count;i++)piece.idx.push(base+g.index.getX(i));else for(let i=0;i<p.count;i++)piece.idx.push(base+i);g.dispose();}
- const at=(x:number,y:number,z:number,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>M.compose(VP.set(x,y,z),Q.setFromEuler(E.set(rx,ry,rz)),VS.set(sx,sy,sz));
- const bakeBox=(piece:Piece,w:number,h:number,d:number,hex:string,x:number,y:number,z:number,rx=0,ry=0,rz=0)=>bake(piece,new T.BoxGeometry(w,h,d),hex,at(x,y,z,rx,ry,rz));
+  if(g.index)for(let i=0;i<g.index.count;i++)piece.idx.push(base+g.index.getX(i));else for(let i=0;i<p.count;i++)piece.idx.push(base+i);g.dispose();}if(paceDue())yield;
+ const at=(x:number,y:number,z:number,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>M.compose(VP.set(x,y,z),Q.setFromEuler(E.set(rx,ry,rz)),VS.set(sx,sy,sz));if(paceDue())yield;
+ const bakeBox=(piece:Piece,w:number,h:number,d:number,hex:string,x:number,y:number,z:number,rx=0,ry=0,rz=0)=>bake(piece,new T.BoxGeometry(w,h,d),hex,at(x,y,z,rx,ry,rz));if(paceDue())yield;
  /** Leftovers B (Nov 27 2026, owner: the Summit kiosk / booth bits "inflatable"): a puffed soft box (softBox.ts puffGeo) baked with its
   *  pool-float crown light (lit crown, shaded belly) in the sector piece; ?soft=0 / ?puff=0: the plain bakeBox. Same draw. */
  const puffBake=(piece:Piece,w:number,h:number,d:number,hex:string,x:number,y:number,z:number,ry=0,o:SoftOpts={})=>{const g=puffGeo(w,h,d,{openBottom:false,...o});
@@ -389,38 +392,38 @@ function buildSummitIsleNow(t:SummitTools){
   const cr=(g.userData.puff as {crown?:Float32Array}|undefined)?.crown,n=g.getAttribute('position').count,sh=new Float32Array(n*3);
   const py=g.getAttribute('position');// darker belly toward the foot, lit crown (the island bake's puff light, simplified)
   for(let i=0;i<n;i++){const t=py.getY(i)/h+.5,v=.66+.16*t+.16*(cr&&cr.length===n?cr[i]:0);sh[i*3]=v;sh[i*3+1]=v;sh[i*3+2]=v*.98;}
-  bakeShaded(piece,g,hex,sh,at(x,y,z,0,ry,0));};
+  bakeShaded(piece,g,hex,sh,at(x,y,z,0,ry,0));};if(paceDue())yield;
  /** A round rod from a to b (open ends: thin cords never show them). */
- const bakeRod=(piece:Piece,a:T.Vector3,b:T.Vector3,r:number,hex:string,seg=6)=>{const l=a.distanceTo(b);Q.setFromUnitVectors(UP,VS.copy(b).sub(a).normalize());M.compose(VP.copy(a).add(b).multiplyScalar(.5),Q,VS.set(1,1,1));bake(piece,new T.CylinderGeometry(r,r,l,seg,1,seg>4),hex,M);};
- const propsAt=(x:number,z:number)=>sectorProps[sectors.indexOf(sectorOf(x,z))];
+ const bakeRod=(piece:Piece,a:T.Vector3,b:T.Vector3,r:number,hex:string,seg=6)=>{const l=a.distanceTo(b);Q.setFromUnitVectors(UP,VS.copy(b).sub(a).normalize());M.compose(VP.copy(a).add(b).multiplyScalar(.5),Q,VS.set(1,1,1));bake(piece,new T.CylinderGeometry(r,r,l,seg,1,seg>4),hex,M);};if(paceDue())yield;
+ const propsAt=(x:number,z:number)=>sectorProps[sectors.indexOf(sectorOf(x,z))];if(paceDue())yield;
  // AAA audit (Nov 24 2026): trees, palms and bushes keep off the Island Line (a tree's crown hung into the cars' path by the east portal at
  // (682, 31) and (688, 21)); over the tunnel they may stand (the hill is metres above the tube).
- const nearLine=(x:number,z:number,r:number)=>{const h=trackNearest(x,z,r);return !!h&&!inTunnelS(h.s);};
- const props=(piece:Piece,name:string)=>{if(!piece.idx.length)return;const m=new T.Mesh(piece.geometry(),propMat);m.name=name;m.position.set(piece.ox,0,piece.oz);m.castShadow=true;m.receiveShadow=true;town.add(m);};
+ const nearLine=(x:number,z:number,r:number)=>{const h=trackNearest(x,z,r);return !!h&&!inTunnelS(h.s);};if(paceDue())yield;
+ const props=(piece:Piece,name:string)=>{if(!piece.idx.length)return;const m=new T.Mesh(piece.geometry(),propMat);m.name=name;m.position.set(piece.ox,0,piece.oz);m.castShadow=true;m.receiveShadow=true;town.add(m);};if(paceDue())yield;
 
  // ---- The sandbar: sand top with a slight crown and a wet skirt sloping into the sea either side. 4 cm under the beaches it runs
  // onto, so where it meets Coral Cay's sand and the island's beach the beach wins (no coplanar flicker). Pebbles along its tide
  // lines are baked into the same pieces (no shadows, no collision: the slim bar's sand is all walking line).
  {const S=SANDBAR_PATH,pieces=3,per=Math.ceil((S.length-1)/pieces);
-  for(let k=0;k<pieces;k++){const a=k*per,b=Math.min(S.length-1,(k+1)*per),mid=S[(a+b)>>1],piece=new Piece(Math.round(mid.x),Math.round(mid.z));
+  for(let k=0;k<pieces;k++){if(paceDue())yield;const a=k*per,b=Math.min(S.length-1,(k+1)*per),mid=S[(a+b)>>1],piece=new Piece(Math.round(mid.x),Math.round(mid.z));
    let prev:number[]|null=null;
-   for(let i=a;i<=b;i++){const p=S[i],q=S[Math.min(S.length-1,i+1)],o=S[Math.max(0,i-1)],tx=q.x-o.x,tz=q.z-o.z,tl=Math.hypot(tx,tz)||1,nx=tz/tl,nz=-tx/tl,w=sandbarHalfWidth(p.s);
+   for(let i=a;i<=b;i++){if(paceDue())yield;const p=S[i],q=S[Math.min(S.length-1,i+1)],o=S[Math.max(0,i-1)],tx=q.x-o.x,tz=q.z-o.z,tl=Math.hypot(tx,tz)||1,nx=tz/tl,nz=-tx/tl,w=sandbarHalfWidth(p.s);
     const offs=[[-(w+SANDBAR_SKIRT),-.47,WET],[-w,-.145,WET.clone().lerp(SAND,.6)],[-w*.55,-.13,SAND],[0,-.12,SAND],[w*.55,-.13,SAND],[w,-.145,WET.clone().lerp(SAND,.6)],[w+SANDBAR_SKIRT,-.47,WET]] as [number,number,T.Color][];
     const row=offs.map(([d,y,c])=>piece.vertex(p.x+nx*d,y,p.z+nz*d,c.clone().multiplyScalar(.98+.04*jitter(i,d)),[0,1,0]));
-    if(prev)for(let j=0;j<row.length-1;j++){const a0=prev[j],a1=prev[j+1],b0=row[j],b1=row[j+1];piece.idx.push(a0,b0,a1,a1,b0,b1);}
+    if(prev)for(let j=0;j<row.length-1;j++){if(paceDue())yield;const a0=prev[j],a1=prev[j+1],b0=row[j],b1=row[j+1];piece.idx.push(a0,b0,a1,a1,b0,b1);}
     prev=row;}
    // Rows run west → east and the bar north → south, so (prev, row, prev+1) faces up; smooth normals over the crown and skirts.
    {const g=piece.geometry();g.computeVertexNormals();piece.nor=Array.from(g.getAttribute('normal').array as Float32Array);g.dispose();}
-   for(let i=Math.max(4,a);i<=Math.min(b,S.length-5);i++){if(i%3)continue;const p=S[i],q=S[i+1],tl=Math.hypot(q.x-p.x,q.z-p.z)||1,nx=(q.z-p.z)/tl,nz=-(q.x-p.x)/tl,d=(i%2?1:-1)*(sandbarHalfWidth(p.s)-.4-jitter(i,2)*1.4),r=.12+jitter(i,5)*.16;
+   for(let i=Math.max(4,a);i<=Math.min(b,S.length-5);i++){if(paceDue())yield;if(i%3)continue;const p=S[i],q=S[i+1],tl=Math.hypot(q.x-p.x,q.z-p.z)||1,nx=(q.z-p.z)/tl,nz=-(q.x-p.x)/tl,d=(i%2?1:-1)*(sandbarHalfWidth(p.s)-.4-jitter(i,2)*1.4),r=.12+jitter(i,5)*.16;
     bake(piece,new T.IcosahedronGeometry(r,0),jitter(i,9)>.5?'#d2bc94':'#c8b9a6',at(p.x+nx*d,-.12,p.z+nz*d,0,i,0,1,.55,1));}
    ground(piece,'summit-sandbar-'+k,sandMat);}
   surfaceAreas.push({kind:'sand',x:611,z:-28,w:22,d:104});
- }
+ }if(paceDue())yield;
 
  // ---- Trees, palms and rocks (baked per sector).
- const pathNear=(x:number,z:number,r:number)=>SUMMIT_PATHS.some(path=>path.some(p=>Math.hypot(p.x-x,p.z-z)<r));
- const F=SUMMIT_FENCE,PI=SUMMIT_PITCH;
- const nearPitch=(x:number,z:number,r:number)=>Math.abs(x-PI.x)<F.halfX+r&&Math.abs(z-PI.z)<F.halfZ+r;
+ const pathNear=(x:number,z:number,r:number)=>SUMMIT_PATHS.some(path=>path.some(p=>Math.hypot(p.x-x,p.z-z)<r));if(paceDue())yield;
+ const F=SUMMIT_FENCE,PI=SUMMIT_PITCH;if(paceDue())yield;
+ const nearPitch=(x:number,z:number,r:number)=>Math.abs(x-PI.x)<F.halfX+r&&Math.abs(z-PI.z)<F.halfZ+r;if(paceDue())yield;
  function palm(x:number,z:number,h:number,i:number){const y=yAt(x,z),lean=.12+jitter(i,4)*.12,yaw=jitter(i,6)*Math.PI*2,piece=propsAt(x,z),tid=SUMMIT_TREE_SITES.length+1;piece.tid=tid;
   // Owner shot 212 (Nov 27): the crown hangs from the trunk's REAL tip (its own matrix), not the small-angle estimate (~9 cm low).
   const TM=at(x+Math.cos(yaw)*lean*h/2,y+h/2,z+Math.sin(yaw)*lean*h/2,Math.sin(yaw)*lean,0,-Math.cos(yaw)*lean),TIP=new T.Vector3(0,h/2,0).applyMatrix4(TM);
@@ -431,7 +434,7 @@ function buildSummitIsleNow(t:SummitTools){
   else for(let k=0;k<6;k++){const a=k/6*Math.PI*2+i;bakeBox(piece,2.6,.06,.5,k%2?'#5b895e':'#3f7a4f',tx+Math.cos(a)*1.15,ty-.25,tz+Math.sin(a)*1.15,0,-a,-.42);}
   bake(piece,new T.IcosahedronGeometry(.28,0),'#7a5a3a',at(tx,ty-.14,tz));// the knob covers the trunk's tip
   piece.tid=0;
-  obstacles.push(trunkCollider(x,z,.21));assets.push({kind:'palm',x,z,w:.45,d:.45,visualW:5.5,visualD:5.5,canopyHeight:ty,baseY:y});SUMMIT_TREE_SITES.push({kind:'palm',x,z,y,size:h,seed:i,top:{x:tx,y:ty,z:tz},tid,rig:palmRig(x,z,y,{x:tx,y:ty,z:tz})});}
+  obstacles.push(trunkCollider(x,z,.21));assets.push({kind:'palm',x,z,w:.45,d:.45,visualW:5.5,visualD:5.5,canopyHeight:ty,baseY:y});SUMMIT_TREE_SITES.push({kind:'palm',x,z,y,size:h,seed:i,top:{x:tx,y:ty,z:tz},tid,rig:palmRig(x,z,y,{x:tx,y:ty,z:tz})});}if(paceDue())yield;
  function tree(x:number,z:number,s:number,i:number){const y=yAt(x,z),piece=propsAt(x,z),tid=SUMMIT_TREE_SITES.length+1;piece.tid=tid;
   let drawn:Parameters<typeof roundTreeRig>[5];
   if(broadleafTreesOn()){// Leftovers B (Nov 26 2026 night): the main island's broadleaf kit (clumps, forked trunk, per-vertex occlusion)
@@ -440,47 +443,47 @@ function buildSummitIsleNow(t:SummitTools){
   bake(piece,new T.IcosahedronGeometry(1.7*s,0),i%3?'#5b895e':'#4f7f55',at(x,y+2.9*s,z,0,i));
   bake(piece,new T.IcosahedronGeometry(1.15*s,0),i%2?'#6f9a62':'#5b895e',at(x+.6*s,y+3.9*s,z-.3*s,0,i*2));}
   piece.tid=0;
-  obstacles.push(trunkCollider(x,z,.2*s));assets.push({kind:'tree',x,z,w:.5*s,d:.5*s,visualW:3.6*s,visualD:3.6*s,canopyHeight:drawn?y+drawn.crown.max.y:y+5*s,baseY:y});SUMMIT_TREE_SITES.push({kind:'tree',x,z,y,size:s,seed:i,top:{x,y:drawn?y+drawn.crown.max.y:y+5*s,z},tid,rig:roundTreeRig(x,z,y,s,i,drawn)});drawn?.leaves.dispose();}
+  obstacles.push(trunkCollider(x,z,.2*s));assets.push({kind:'tree',x,z,w:.5*s,d:.5*s,visualW:3.6*s,visualD:3.6*s,canopyHeight:drawn?y+drawn.crown.max.y:y+5*s,baseY:y});SUMMIT_TREE_SITES.push({kind:'tree',x,z,y,size:s,seed:i,top:{x,y:drawn?y+drawn.crown.max.y:y+5*s,z},tid,rig:roundTreeRig(x,z,y,s,i,drawn)});drawn?.leaves.dispose();}if(paceDue())yield;
  function rock(x:number,z:number,r:number,i:number,piece=propsAt(x,z)){const y=yAt(x,z),sx=1+jitter(i,3)*.4,sy=.55+jitter(i,8)*.3,sz=1+jitter(i,4)*.3;
   bake(piece,new T.IcosahedronGeometry(r,0),['#9b9e90','#878b7e','#b1b3a6'][i%3],at(x,y+r*.25,z,0,jitter(i,5)*6,0,sx,sy,sz));
   // Solid to the size it shows (Oct 15 2026, user: "fix running through rocks"): a round collider out to the rock's widest reach
   // (its radius × its larger stretch, whatever way it is turned). It used to be 0.75 × the radius and none at all under 0.7 m,
   // so you walked into the outer half of every boulder. Only pebbles (reach < SUMMIT_PEBBLE) stay walk-through.
-  const reach=r*Math.max(sx,sz);rockSite(x,z,reach,y+r*.25+r*sy);if(reach>=SUMMIT_PEBBLE)obstacles.push({x,z,w:reach*2,d:reach*2,cornerRadius:reach});}
+  const reach=r*Math.max(sx,sz);rockSite(x,z,reach,y+r*.25+r*sy);if(reach>=SUMMIT_PEBBLE)obstacles.push({x,z,w:reach*2,d:reach*2,cornerRadius:reach});}if(paceDue())yield;
  // Palms along the dune line on every side but the sandbar landing.
- let n=0;
- for(let k=0;k<28;k++){const a=k/28*Math.PI*2+jitter(k,1)*.12,rc=coastRadius(a),bw=beachWidth(a),r=rc-bw*(.55+jitter(k,2)*.3),x=C.x+Math.cos(a)*r,z=C.z+Math.sin(a)*r;
-  if(k%2&&k%5)continue;if(pathNear(x,z,5)||nearLine(x,z,4.5)||Math.hypot(x-SUMMIT_LANDMARKS.sandbarLanding.x,z-SUMMIT_LANDMARKS.sandbarLanding.z)<16||!onSummitIsle(x,z))continue;palm(x,z,5.2+jitter(k,3)*1.6,n++);}
+ let n=0;if(paceDue())yield;
+ for(let k=0;k<28;k++){if(paceDue())yield;const a=k/28*Math.PI*2+jitter(k,1)*.12,rc=coastRadius(a),bw=beachWidth(a),r=rc-bw*(.55+jitter(k,2)*.3),x=C.x+Math.cos(a)*r,z=C.z+Math.sin(a)*r;
+  if(k%2&&k%5)continue;if(pathNear(x,z,5)||nearLine(x,z,4.5)||Math.hypot(x-SUMMIT_LANDMARKS.sandbarLanding.x,z-SUMMIT_LANDMARKS.sandbarLanding.z)<16||!onSummitIsle(x,z))continue;palm(x,z,5.2+jitter(k,3)*1.6,n++);}if(paceDue())yield;
  // Trees: groves thickest in the gullies (low ridge shade) and on the lower slopes, thinning out higher up, clear of the paths,
  // the terrace and anything too steep to root on. Palms stay on the dune line (above).
- for(let k=0;k<150;k++){const a=jitter(k,11)*Math.PI*2,h=1.2+jitter(k,12)*30,p=heightPoint(a,h),x=p.x+(jitter(k,14)-.5)*6,z=p.z+(jitter(k,15)-.5)*6;
+ for(let k=0;k<150;k++){if(paceDue())yield;const a=jitter(k,11)*Math.PI*2,h=1.2+jitter(k,12)*30,p=heightPoint(a,h),x=p.x+(jitter(k,14)-.5)*6,z=p.z+(jitter(k,15)-.5)*6;
   if(pathNear(x,z,4.5)||nearLine(x,z,5)||terraceWeight(x,z)>0||!onSummitIsle(x,z))continue;const shade=ridgeShade(x,z),gully=1-shade;
   // Keep about a third on open slopes, nearly all in the gullies and low down.
-  if(jitter(k,16)>.25+gully*1.1+(1-h/32)*.35)continue;if(summitSlope(x,z)>.55)continue;tree(x,z,(.75+jitter(k,13)*.5)*(h>18?.8:1),k);}
+  if(jitter(k,16)>.25+gully*1.1+(1-h/32)*.35)continue;if(summitSlope(x,z)>.55)continue;tree(x,z,(.75+jitter(k,13)*.5)*(h>18?.8:1),k);}if(paceDue())yield;
  // Bushes (small, low) along the gullies higher up, where trees thin out.
- for(let k=0;k<90;k++){const a=jitter(k,41)*Math.PI*2,h=16+jitter(k,42)*26,p=heightPoint(a,h),x=p.x,z=p.z;
+ for(let k=0;k<90;k++){if(paceDue())yield;const a=jitter(k,41)*Math.PI*2,h=16+jitter(k,42)*26,p=heightPoint(a,h),x=p.x,z=p.z;
   if(pathNear(x,z,3.5)||nearLine(x,z,3.5)||terraceWeight(x,z)>0||ridgeShade(x,z)>.48||summitSlope(x,z)>1.1)continue;const y=yAt(x,z),pc=propsAt(x,z),r=.7+jitter(k,43)*.5;
   if(HILL){const q=summitShrubSoup(x,y,z,r,k),g=new T.BufferGeometry(),K2=new T.Color();g.setAttribute('position',new T.Float32BufferAttribute(q.pos,3));g.computeVertexNormals();const nr=g.getAttribute('normal');/* comicSummit.ts: a rounded painted shrub (same spot, size and collider) */
    for(let i=0;i<q.pos.length/3;i++)pc.idx.push(pc.vertex(q.pos[i*3],q.pos[i*3+1],q.pos[i*3+2],K2.setRGB(q.col[i*3],q.col[i*3+1],q.col[i*3+2]),[nr.getX(i),nr.getY(i),nr.getZ(i)]));g.dispose();}
   else bake(pc,new T.IcosahedronGeometry(r,0),k%2?'#4c7550':'#5b895e',at(x,y+.35,z,0,k,0,1,.62,1));
   // Solid too (user: "don't allow going into trees and bushes"): a round collider at 70% of the bush, fair to brush past.
-  obstacles.push(bushCollider(x,z,r));}
+  obstacles.push(bushCollider(x,z,r));}if(paceDue())yield;
  // Rock: a few outcrops on the steepest crests near the top and on the terrace's cut banks; boulders on three headlands.
- for(let k=0;k<40;k++){const a=k/40*Math.PI*2+jitter(k,21)*.1,h=30+jitter(k,22)*22,p=heightPoint(a,h),x=p.x,z=p.z;
-  if(pathNear(x,z,4)||terraceWeight(x,z)>=1||summitSlope(x,z)<.75||ridgeShade(x,z)<.5)continue;rock(x,z,.8+jitter(k,23)*1.2,k);}
- for(let k=0;k<24;k++){const t=k/24*Math.PI*2,T2=TERRACE,x=T2.x+Math.cos(t)*(T2.a+3),z=T2.z+Math.sin(t)*(T2.b+3);if(pathNear(x,z,5)||summitSlope(x,z)<.8)continue;rock(x,z,.7+jitter(k,25)*.8,k+60);}
- for(const [a0,count] of [[-.5,5],[2.3,4],[3.9,4]] as [number,number][])for(let k=0;k<count;k++){const a=a0+k*.035,rc=coastRadius(a),r=rc-1.5-jitter(k,a0)*3,x=C.x+Math.cos(a)*r,z=C.z+Math.sin(a)*r;rock(x,z,.7+jitter(k,a0+1)*.9,k+40);}
+ for(let k=0;k<40;k++){if(paceDue())yield;const a=k/40*Math.PI*2+jitter(k,21)*.1,h=30+jitter(k,22)*22,p=heightPoint(a,h),x=p.x,z=p.z;
+  if(pathNear(x,z,4)||terraceWeight(x,z)>=1||summitSlope(x,z)<.75||ridgeShade(x,z)<.5)continue;rock(x,z,.8+jitter(k,23)*1.2,k);}if(paceDue())yield;
+ for(let k=0;k<24;k++){if(paceDue())yield;const t=k/24*Math.PI*2,T2=TERRACE,x=T2.x+Math.cos(t)*(T2.a+3),z=T2.z+Math.sin(t)*(T2.b+3);if(pathNear(x,z,5)||summitSlope(x,z)<.8)continue;rock(x,z,.7+jitter(k,25)*.8,k+60);}if(paceDue())yield;
+ for(const [a0,count] of [[-.5,5],[2.3,4],[3.9,4]] as [number,number][])for(let k=0;k<count;k++){if(paceDue())yield;const a=a0+k*.035,rc=coastRadius(a),r=rc-1.5-jitter(k,a0)*3,x=C.x+Math.cos(a)*r,z=C.z+Math.sin(a)*r;rock(x,z,.7+jitter(k,a0+1)*.9,k+40);}if(paceDue())yield;
  // A rope rail along the terrace's downhill edge wherever the fill drops away (open where the trail arrives).
  const rope=(piece:Piece,pts:{x:number;y:number;z:number}[])=>{for(let i=0;i<pts.length;i++){const p=pts[i];bakeRod(piece,V(p.x,p.y,p.z),V(p.x,p.y+1.05,p.z),.06,'#9d805b',5);
-   if(i)bakeRod(piece,V(pts[i-1].x,pts[i-1].y+.85,pts[i-1].z),V(p.x,p.y+.85,p.z),.025,'#d9c49a',3);}};
+   if(i)bakeRod(piece,V(pts[i-1].x,pts[i-1].y+.85,pts[i-1].z),V(p.x,p.y+.85,p.z),.025,'#d9c49a',3);}};if(paceDue())yield;
  {let run:{x:number;y:number;z:number}[]=[];const flushRail=()=>{if(run.length>1)rope(summitProps,run);run=[];},T2=TERRACE;
-  for(let k=0;k<=72;k++){const t=k/72*Math.PI*2,c=Math.cos(t),sn=Math.sin(t),e=4,ex=Math.sign(c)*Math.pow(Math.abs(c),2/e),ez=Math.sign(sn)*Math.pow(Math.abs(sn),2/e);
+  for(let k=0;k<=72;k++){if(paceDue())yield;const t=k/72*Math.PI*2,c=Math.cos(t),sn=Math.sin(t),e=4,ex=Math.sign(c)*Math.pow(Math.abs(c),2/e),ez=Math.sign(sn)*Math.pow(Math.abs(sn),2/e);
    const x=T2.x+ex*(T2.a-.6),z=T2.z+ez*(T2.b-.6),out=summitGround(T2.x+ex*(T2.a+4),T2.z+ez*(T2.b+4));
    if(PITCH_HEIGHT-out<1.2||pathNear(x,z,3)){flushRail();continue;}run.push({x,y:PITCH_HEIGHT-DROP,z});}
-  flushRail();}
+  flushRail();}if(paceDue())yield;
 
  // ---- The Summit 5s: fence with a south gate, two goals with nets, ball-stop netting behind both ends, floodlights, bench, signs.
- const y0=PITCH_HEIGHT-DROP,SP=summitProps;
+ const y0=PITCH_HEIGHT-DROP,SP=summitProps;if(paceDue())yield;
  {const x0=PI.x-F.halfX,x1=PI.x+F.halfX,z0=PI.z-F.halfZ,z1=PI.z+F.halfZ;
   // Timber rail fence (posts every ~2.4 m, two rails), leaving the gate open.
   const run=(ax:number,az:number,bx:number,bz:number)=>{const l=Math.hypot(bx-ax,bz-az),n2=Math.max(1,Math.round(l/2.4));
@@ -488,27 +491,27 @@ function buildSummitIsleNow(t:SummitTools){
    for(const y of [.45,1.0])bakeBox(SP,Math.abs(bx-ax)+.06||.07,.07,Math.abs(bz-az)+.06||.07,'#eddfbb',(ax+bx)/2,y0+y,(az+bz)/2);};
   run(x0,z0,x1,z0);run(x0,z0,x0,z1);run(x1,z0,x1,z1);run(x0,z1,F.gate.x0,z1);run(F.gate.x1,z1,x1,z1);
   // Ball-stop netting behind each end (4 m): two tall posts, a top wire and a light mesh of thin cords.
-  for(const side of [-1,1]){const x=PI.x+side*F.halfX,hw=7,nh=4;
+  for(const side of [-1,1]){if(paceDue())yield;const x=PI.x+side*F.halfX,hw=7,nh=4;
    for(const s2 of [-1,1])bakeRod(SP,V(x,y0,PI.z+s2*hw),V(x,y0+nh,PI.z+s2*hw),.07,'#384443',8);
    bakeBox(SP,.05,.05,hw*2,'#384443',x,y0+nh,PI.z);
    for(let z=-hw+.5;z<hw;z+=.5)bakeRod(SP,V(x,y0+F.height,PI.z+z),V(x,y0+nh,PI.z+z),.012,'#c6d4cc',3);
    for(let y=F.height+.5;y<nh;y+=.5)bakeRod(SP,V(x,y0+y,PI.z-hw),V(x,y0+y,PI.z+hw),.012,'#c6d4cc',3);}
   // Goals: round posts and bar, a sloping back frame and net cords (12 × 6 ft five-a-side goals).
-  for(const side of [-1,1]){const gx=PI.x+side*PI.length/2,back=gx+side*PI.goalDepth,gw=PI.goalWidth/2,gh=PI.goalHeight,g0=y0+.125,white='#fff6df';
-   for(const s2 of [-1,1]){const z=PI.z+s2*gw;bakeRod(SP,V(gx,g0,z),V(gx,g0+gh,z),.05,white,8);bakeRod(SP,V(gx,g0+gh,z),V(back,g0+.2,z),.03,white,6);bakeRod(SP,V(gx,g0+.03,z),V(back,g0+.03,z),.03,white,6);}
+  for(const side of [-1,1]){if(paceDue())yield;const gx=PI.x+side*PI.length/2,back=gx+side*PI.goalDepth,gw=PI.goalWidth/2,gh=PI.goalHeight,g0=y0+.125,white='#fff6df';
+   for(const s2 of [-1,1]){if(paceDue())yield;const z=PI.z+s2*gw;bakeRod(SP,V(gx,g0,z),V(gx,g0+gh,z),.05,white,8);bakeRod(SP,V(gx,g0+gh,z),V(back,g0+.2,z),.03,white,6);bakeRod(SP,V(gx,g0+.03,z),V(back,g0+.03,z),.03,white,6);}
    bakeRod(SP,V(gx,g0+gh,PI.z-gw),V(gx,g0+gh,PI.z+gw),.05,white,8);bakeRod(SP,V(back,g0+.03,PI.z-gw),V(back,g0+.03,PI.z+gw),.03,white,6);
    for(let z=-gw+.3;z<gw;z+=.3)bakeRod(SP,V(gx,g0+gh,PI.z+z),V(back,g0+.05,PI.z+z),.012,'#c6d4cc',3);
-   for(let k=1;k<5;k++){const f=k/5,x=gx+(back-gx)*f,y=g0+gh-(gh-.05)*f;bakeRod(SP,V(x,y,PI.z-gw),V(x,y,PI.z+gw),.012,'#c6d4cc',3);}
+   for(let k=1;k<5;k++){if(paceDue())yield;const f=k/5,x=gx+(back-gx)*f,y=g0+gh-(gh-.05)*f;bakeRod(SP,V(x,y,PI.z-gw),V(x,y,PI.z+gw),.012,'#c6d4cc',3);}
    // Side nets (owner Nov 25: the side triangles were open): cords from each post back to the sloping frame, and uprights up to it.
-   for(const s2 of [-1,1]){const z=PI.z+s2*gw,slopeX=(y:number)=>gx+(back-gx)*Math.min(1,(gh-y)/(gh-.2));
+   for(const s2 of [-1,1]){if(paceDue())yield;const z=PI.z+s2*gw,slopeX=(y:number)=>gx+(back-gx)*Math.min(1,(gh-y)/(gh-.2));
     for(let y=.3;y<gh-.1;y+=.3)bakeRod(SP,V(gx,g0+y,z),V(slopeX(y),g0+y,z),.012,'#c6d4cc',3);
-    for(let k=1;k<5;k++){const f=k/5;bakeRod(SP,V(gx+(back-gx)*f,g0+.03,z),V(gx+(back-gx)*f,g0+gh-(gh-.2)*f,z),.012,'#c6d4cc',3);}}}
+    for(let k=1;k<5;k++){if(paceDue())yield;const f=k/5;bakeRod(SP,V(gx+(back-gx)*f,g0+.03,z),V(gx+(back-gx)*f,g0+gh-(gh-.2)*f,z),.012,'#c6d4cc',3);}}}
   for(const o of SUMMIT_OBSTACLES)obstacles.push({...o});
   // Floodlights on opposite touchlines: masts baked in; the lens is the island's lamp-lens paint (it glows at night) and a night
   // light pool lights each half of the pitch.
   // North-east and south-west of the centre line, clear of the south gate and the bench.
   // The masts stand on the shoulder just below the summit's edge, clear of the walkway (a little taller to make up the drop).
-  for(const [sx,sz] of [[1,-1],[-1,1]] as [number,number][]){const x=PI.x+sx*6,z=PI.z+sz*(TERRACE.b+1.4),mb=yAt(x,z),top=y0+9;
+  for(const [sx,sz] of [[1,-1],[-1,1]] as [number,number][]){if(paceDue())yield;const x=PI.x+sx*6,z=PI.z+sz*(TERRACE.b+1.4),mb=yAt(x,z),top=y0+9;
    bakeRod(SP,V(x,mb,z),V(x,top,z),.13,'#384443',8);bakeBox(SP,2.2,.6,.5,'#384443',x,top+.1,z-sz*.15);
    const lens=box(1.9,.42,.06,'#ffe8ae',x,top+.05,z-sz*.42);lens.castShadow=false;lens.rotation.x=-sz*.35;
    obstacles.push({x,z,w:.4,d:.4});assets.push({kind:'field-light',x,z,w:.4,d:.4,baseY:mb});
@@ -524,19 +527,19 @@ function buildSummitIsleNow(t:SummitTools){
   {const tx=F.gate.x1+5.2,tz=edgeZ,ty=yAt(tx,tz);prop('sign',()=>{box(7,.8,.14,'#9d805b',tx,ty+1.8,tz);for(const dx of [-3.2,3.2])cylinder(.075,2.15,'#9d805b',tx+dx,ty+1.075,tz);sign('SMALL-SIDED = MORE TOUCHES',6.8,.62,tx,ty+1.8,tz+.08,'#477c6a','#fff0cf');});
    for(const dx of [-3.2,3.2])obstacles.push({x:tx+dx,z:tz,w:.2,d:.2});}
   {const bx=PI.x-14,bz=edgeZ,by=yAt(bx,bz);prop('bench',()=>{box(2.2,.1,.55,'#a67d55',bx,by+.48,bz);box(2.2,.45,.08,'#a67d55',bx,by+.78,bz+.25);for(const dx of [-.9,.9])box(.1,.45,.5,'#385a4e',bx+dx,by+.23,bz);});obstacles.push({x:bx,z:bz,w:2.2,d:.7});}
- }
+ }if(paceDue())yield;
  // ---- The lookout on the summit's north-west walkway: a flag and a cairn, looking out over Coral Cay and the main island.
  {const L=SUMMIT_LANDMARKS.lookout,ys=SUMMIT_HEIGHT-DROP;
   bakeRod(SP,V(L.x,ys,L.z),V(L.x,ys+6.5,L.z),.06,'#eddfbb',6);bakeBox(SP,.04,1.1,1.8,'#d9534a',L.x,ys+5.9,L.z+.92);bakeBox(SP,.045,.34,1.8,'#f4cc7c',L.x,ys+5.9,L.z+.92);
   obstacles.push({x:L.x,z:L.z,w:.3,d:.3});
-  for(let k=0;k<5;k++)bake(SP,new T.IcosahedronGeometry(.5-k*.08,0),k%2?'#9b9e90':'#878b7e',at(L.x+3.6,ys+.22+k*.38,L.z,0,k));obstacles.push({x:L.x+3.6,z:L.z,w:1,d:1});rockSite(L.x+3.6,L.z,.5,ys+2);}
+  for(let k=0;k<5;k++)bake(SP,new T.IcosahedronGeometry(.5-k*.08,0),k%2?'#9b9e90':'#878b7e',at(L.x+3.6,ys+.22+k*.38,L.z,0,k));obstacles.push({x:L.x+3.6,z:L.z,w:1,d:1});rockSite(L.x+3.6,L.z,.5,ys+2);}if(paceDue())yield;
  // ---- The orchard (Oct 14 2026, lib/town/summitOrchard.ts): fruit trees and plants of seven forms along both sides of the trails,
  // round the summit's edge, on the open slopes and the beaches' grass edge, clear of every trail, the pitch, the lookout and the
  // telescope, the kiosk, the fishing spots and the hikers. Baked into the same sector pieces as the trees above (no new draw call)
  // with their own trunk colliders (rides and balls bounce off them like any trunk).
  {const isle=obstacles.filter(o=>o.x>C.x-260&&o.x<C.x+260&&o.z>C.z-260&&o.z<C.z+260);
   const blockedNear=(x:number,z:number,r:number)=>nearLine(x,z,r+3.5)||isle.some(o=>Math.abs(o.x-x)<o.w/2+r&&Math.abs(o.z-z)<o.d/2+r);// AAA audit: orchard trees keep off the line too (one stood at (690.3, 21.5), its crown over the rails)
-  for(const o of ORCHARD_OFF?[]:planOrchard(blockedNear,SUMMIT_TREE_SITES.map(t=>({x:t.x,z:t.z})))){const piece=propsAt(o.x,o.z),tid=SUMMIT_TREE_SITES.length+1,rig=orchardRig(o);piece.tid=tid;
+  for(const o of ORCHARD_OFF?[]:planOrchard(blockedNear,SUMMIT_TREE_SITES.map(t=>({x:t.x,z:t.z})))){if(paceDue())yield;const piece=propsAt(o.x,o.z),tid=SUMMIT_TREE_SITES.length+1,rig=orchardRig(o);piece.tid=tid;
    orchardParts(o).forEach((part,pi)=>{let g=part.geo(),sh=g.userData.leafShade as Float32Array|undefined;
     // Comic look (Nov 28 night): the trunk is the kit's fruit trunk (comicProps fruitTrunk: root flare, bend, two-tone bark, fork stub), like
     // the Coral Cay farm trees; same foot, height and radius, so the crown, fruit rig and collider are unchanged. Bananas keep their stem.
@@ -544,14 +547,14 @@ function buildSummitIsleNow(t:SummitTools){
      const tint=k.tint;for(let j=0;j<tint.length;j++)tint[j]/=1.14;bakeShaded(piece,k.geometry,'#ffffff',tint,part.matrix.clone().multiply(new T.Matrix4().makeTranslation(0,-q.height/2,0)));return;}if(sh&&HILL){const d=summitDomeLobe(g,sh);g.dispose();g=d;sh=d.userData.leafShade as Float32Array;}/* comicSummit.ts: a closed round lobe (the rig's ball is unchanged) */if(sh)bakeShaded(piece,g,part.color,sh,part.matrix);else bake(piece,g,part.color,part.matrix);});piece.tid=0;
    const plant=o.form==='banana'||o.form==='papaya',top=rig.sway.h;
    obstacles.push(trunkCollider(o.x,o.z,rig.baseR));assets.push({kind:plant?'palm':'tree',x:o.x,z:o.z,w:rig.baseR*2.5,d:rig.baseR*2.5,visualW:plant?4.5:3.6*o.s,visualD:plant?4.5:3.6*o.s,canopyHeight:o.y+top,baseY:o.y});
-   SUMMIT_TREE_SITES.push({kind:'tree',x:o.x,z:o.z,y:o.y,size:o.s,seed:o.seed,top:{x:rig.crown.x,y:o.y+top,z:rig.crown.z},tid,rig,form:o.form,fruit:o.fruit});}}
+   SUMMIT_TREE_SITES.push({kind:'tree',x:o.x,z:o.z,y:o.y,size:o.s,seed:o.seed,top:{x:rig.crown.x,y:o.y+top,z:rig.crown.z},tid,rig,form:o.form,fruit:o.fruit});}}if(paceDue())yield;
 
  // ---- Huts, caves and the riddle board (Oct 15 2026, lib/town/summitBalls.ts: the hidden balls' hiding places). Baked into the
  // same sector prop pieces as the trees (no new draw call), AFTER the orchard is planned (so no fruit tree moves), each wall and
  // rock with its own collider. The caves are boulders built onto the ground (the terrain is untouched: no holes, no seams).
  {const R=SUMMIT_HUT_RADIUS,yaw=(d:{x:number;z:number})=>Math.atan2(d.x,d.z);
-  for(const h of SUMMIT_HUTS){const piece=propsAt(h.x,h.z);let lo=Infinity,hi=-Infinity;
-   for(let a=0;a<16;a++){const y=yAt(h.x+Math.cos(a/16*Math.PI*2)*R,h.z+Math.sin(a/16*Math.PI*2)*R);lo=Math.min(lo,y);hi=Math.max(hi,y);}hi=Math.max(hi,hutGroundTop(h));
+  for(const h of SUMMIT_HUTS){if(paceDue())yield;const piece=propsAt(h.x,h.z);let lo=Infinity,hi=-Infinity;
+   for(let a=0;a<16;a++){if(paceDue())yield;const y=yAt(h.x+Math.cos(a/16*Math.PI*2)*R,h.z+Math.sin(a/16*Math.PI*2)*R);lo=Math.min(lo,y);hi=Math.max(hi,y);}hi=Math.max(hi,hutGroundTop(h));
    // A stucco drum sunk into the slope, an eave ring and a straw cone (Coral Cay's thatched huts, a little smaller).
    const base=lo-.35,top=hi+HUT_WALL;
    const wallC=h.id==='beach'?'#e7cfa4':h.id==='rest'?'#d6b58a':h.id==='sunset'?'#e2c69a':'#cdb48c',roofC=h.id==='fisher'?'#c99a5b':h.id==='sunset'?'#d69b61':'#d7ad62';
@@ -576,12 +579,12 @@ function buildSummitIsleNow(t:SummitTools){
     puffBake(piece,1.05,.09,.42,'#9d805b',h.x+h.window.x*(R+.14),wg+1.01,h.z+h.window.z*(R+.14),yaw(h.window),{dome:-1});
     for(const s2 of [-.42,.42])bakeBox(piece,.06,.3,.06,'#8a6a48',h.x+h.window.x*(R+.2)-h.window.z*s2,wg+.85,h.z+h.window.z*(R+.2)+h.window.x*s2,0,yaw(h.window),0);}
    if(h.porch){// The rest hut: a thatched porch on two posts and a bench (the ball rolled under it).
-    for(const s2 of [-1.25,1.25]){const p=out(R+1.55,s2),y=yAt(p.x,p.z);bakeRod(piece,V(p.x,y-.2,p.z),V(p.x,dg+2.3,p.z),.08,'#8a6a48',6);obstacles.push({x:p.x,z:p.z,w:.26,d:.26});}
+    for(const s2 of [-1.25,1.25]){if(paceDue())yield;const p=out(R+1.55,s2),y=yAt(p.x,p.z);bakeRod(piece,V(p.x,y-.2,p.z),V(p.x,dg+2.3,p.z),.08,'#8a6a48',6);obstacles.push({x:p.x,z:p.z,w:.26,d:.26});}
     {const p=out(R+.8);puffBake(piece,3.1,.24,1.9,'#d7ad62',p.x,dg+2.4,p.z,yaw(h.door),{seg:2});}
     {const p=out(R+.75),y=yAt(p.x,p.z);puffBake(piece,1.7,.12,.46,'#a67d55',p.x,y+.94,p.z,yaw(h.door),{dome:-1});
-     for(const s2 of [-.72,.72]){const q=out(R+.75,s2);puffBake(piece,.1,.96,.4,'#6b5238',q.x,yAt(q.x,q.z)+.46,q.z,yaw(h.door),{openBottom:true});}}}
+     for(const s2 of [-.72,.72]){if(paceDue())yield;const q=out(R+.75,s2);puffBake(piece,.1,.96,.4,'#6b5238',q.x,yAt(q.x,q.z)+.46,q.z,yaw(h.door),{openBottom:true});}}}
    if(h.id==='fisher'){// A drying rack with a net and a crate beside the door.
-    const a=out(.6,R+1.3),b=out(-.9,R+1.6);for(const p of [a,b]){bakeRod(piece,V(p.x,yAt(p.x,p.z)-.2,p.z),V(p.x,yAt(p.x,p.z)+1.7,p.z),.06,'#8a6a48',6);obstacles.push({x:p.x,z:p.z,w:.22,d:.22});}
+    const a=out(.6,R+1.3),b=out(-.9,R+1.6);for(const p of [a,b]){if(paceDue())yield;bakeRod(piece,V(p.x,yAt(p.x,p.z)-.2,p.z),V(p.x,yAt(p.x,p.z)+1.7,p.z),.06,'#8a6a48',6);obstacles.push({x:p.x,z:p.z,w:.22,d:.22});}
     const ay=yAt(a.x,a.z)+1.6,by=yAt(b.x,b.z)+1.6;bakeRod(piece,V(a.x,ay,a.z),V(b.x,by,b.z),.04,'#9d805b',5);
     bake(piece,new T.BoxGeometry(1.5,.9,.04),'#5f7f86',at((a.x+b.x)/2,(ay+by)/2-.48,(a.z+b.z)/2,0,Math.atan2(b.x-a.x,b.z-a.z)+Math.PI/2,0));
     const c=out(R+.5,-1.35);puffBake(piece,.7,.55,.6,'#9d805b',c.x,yAt(c.x,c.z)+.27,c.z,yaw(h.door)+.3,{openBottom:true});obstacles.push({x:c.x,z:c.z,w:.8,d:.8});}}
@@ -589,35 +592,37 @@ function buildSummitIsleNow(t:SummitTools){
   // recess and a flat capstone overhangs the back half only, so the follow camera (behind a walker coming up to the mouth) sees in.
   // Every part comes from SUMMIT_CAVES, so moving a cave there (the sea cave to the north-west beach, Oct 15 2026) moves its
   // boulders, colliders and rock sites with it: nothing is left at the old spot.
-  for(const c of SUMMIT_CAVES){const piece=propsAt(c.x,c.z),f=c.mouth,r={x:-f.z,z:f.x},ry=yaw(f);
+  for(const c of SUMMIT_CAVES){if(paceDue())yield;const piece=propsAt(c.x,c.z),f=c.mouth,r={x:-f.z,z:f.x},ry=yaw(f);
    const P=(along:number,s2:number)=>({x:c.x+f.x*along+r.x*s2,z:c.z+f.z*along+r.z*s2});
    const tone=c.id==='sea'?['#a39c8c','#8e887a','#b4ad9e']:['#9b9e90','#878b7e','#b1b3a6'];
    const boulder=(p:{x:number;z:number},rad:number,sy:number,k:number)=>{const y=yAt(p.x,p.z);bake(piece,new T.IcosahedronGeometry(rad,0),tone[k%3],at(p.x,y+rad*sy*.5,p.z,0,jitter(k,c.x)*6,0,1,sy,1));
     rockSite(p.x,p.z,rad,y+rad*sy*1.5);obstacles.push({x:p.x,z:p.z,w:rad*2,d:rad*2,cornerRadius:rad});};
-   let gTop=-Infinity;for(const [a2,s2] of [[0,0],[-CAVE_BACK,0],[-1.5,-CAVE_SIDE],[-1.5,CAVE_SIDE],[0,-CAVE_SIDE],[0,CAVE_SIDE]]){const p=P(a2,s2);gTop=Math.max(gTop,yAt(p.x,p.z));}
-   let k=0;for(const s2 of [-1,1]){boulder(P(-.2,s2*CAVE_SIDE),1.45,1.3,k++);boulder(P(-1.8,s2*(CAVE_SIDE-.25)),1.35,1.45,k++);boulder(P(.9,s2*(CAVE_SIDE+.9)),.75,1,k++);}
+   let gTop=-Infinity;for(const [a2,s2] of [[0,0],[-CAVE_BACK,0],[-1.5,-CAVE_SIDE],[-1.5,CAVE_SIDE],[0,-CAVE_SIDE],[0,CAVE_SIDE]]){if(paceDue())yield;const p=P(a2,s2);gTop=Math.max(gTop,yAt(p.x,p.z));}
+   let k=0;for(const s2 of [-1,1]){if(paceDue())yield;boulder(P(-.2,s2*CAVE_SIDE),1.45,1.3,k++);boulder(P(-1.8,s2*(CAVE_SIDE-.25)),1.35,1.45,k++);boulder(P(.9,s2*(CAVE_SIDE+.9)),.75,1,k++);}
    boulder(P(-CAVE_BACK,0),1.7,1.25,k++);boulder(P(-CAVE_BACK+1.1,-1.4),1.1,1.2,k++);
    {const p=P(-2.3,0);bake(piece,new T.IcosahedronGeometry(1.2,1),'#272420',at(p.x,yAt(p.x,p.z)+.95,p.z,0,ry,0,1.25,.85,.7));obstacles.push({x:p.x,z:p.z,w:1.5,d:1.5,cornerRadius:.75});}
    {const p=P(-2.6,0);bake(piece,new T.IcosahedronGeometry(2.6,0),tone[1],at(p.x,gTop+3.15,p.z,0,ry,0,1.25,.42,.75));}
-   for(let j=0;j<4;j++){const p=P(-1.2-j*.6,(j%2?1:-1)*(CAVE_SIDE+.6));bake(piece,new T.IcosahedronGeometry(.45+jitter(j,c.z)*.3,0),tone[j%3],at(p.x,gTop+2.2+j*.12,p.z,0,j,0));}}
+   for(let j=0;j<4;j++){if(paceDue())yield;const p=P(-1.2-j*.6,(j%2?1:-1)*(CAVE_SIDE+.6));bake(piece,new T.IcosahedronGeometry(.45+jitter(j,c.z)*.3,0),tone[j%3],at(p.x,gTop+2.2+j*.12,p.z,0,j,0));}}
   // The riddle board at the sandbar landing: two posts, a little roof and three paper notes (the riddles show in the hunt hint).
   {const B=RIDDLE_BOARD,y=yAt(B.x,B.z),ax={x:Math.cos(B.yaw),z:-Math.sin(B.yaw)},n={x:Math.sin(B.yaw),z:Math.cos(B.yaw)},piece=propsAt(B.x,B.z);
-   for(const s2 of [-1.05,1.05]){const p={x:B.x+ax.x*s2,z:B.z+ax.z*s2};bakeRod(piece,V(p.x,yAt(p.x,p.z)-.2,p.z),V(p.x,y+2.45,p.z),.07,'#8a6a48',6);obstacles.push({x:p.x,z:p.z,w:.22,d:.22});}
+   for(const s2 of [-1.05,1.05]){if(paceDue())yield;const p={x:B.x+ax.x*s2,z:B.z+ax.z*s2};bakeRod(piece,V(p.x,yAt(p.x,p.z)-.2,p.z),V(p.x,y+2.45,p.z),.07,'#8a6a48',6);obstacles.push({x:p.x,z:p.z,w:.22,d:.22});}
    bakeBox(piece,2.3,1.25,.1,'#7a5a3a',B.x,y+1.65,B.z,0,B.yaw,0);puffBake(piece,2.6,.14,.62,'#b9955a',B.x,y+2.46,B.z,B.yaw);
    for(const [s2,dy,tilt] of [[-.68,.1,.06],[0,-.08,-.04],[.68,.12,.05]] as [number,number,number][])bakeBox(piece,.55,.7,.02,'#f6ecd2',B.x+ax.x*s2+n.x*.06,y+1.65+dy,B.z+ax.z*s2+n.z*.06,0,B.yaw,tilt);
-   bake(piece,new T.IcosahedronGeometry(.13,0),'#f4f1e6',at(B.x+n.x*.12,y+2.1,B.z+n.z*.12));}}
+   bake(piece,new T.IcosahedronGeometry(.13,0),'#f4f1e6',at(B.x+n.x*.12,y+2.1,B.z+n.z*.12));}}if(paceDue())yield;
  // Comic look (comicSummit.ts): the hillside's life at hill scale and the cuttings outside the portals, in these same sector pieces
  // (after the orchard, huts and caves: nothing shipped moves; the scenery trees carry no fruit rig and are not in SUMMIT_TREE_SITES)
  if(HILL)try{const K=new T.Color();dressSummitHill({yAt,obstacles,assets,rockSite,pathNear,nearLine,
   bake:(x,z,g,hex,m)=>bake(propsAt(x,z),g,hex,m),shaded:(x,z,g,hex,shade,m)=>bakeShaded(propsAt(x,z),g,hex,shade,m),
   soup:(x,z,pos,colr)=>{const piece=propsAt(x,z),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();const nr=g.getAttribute('normal');
-   for(let i=0;i<pos.length/3;i++)piece.idx.push(piece.vertex(pos[i*3],pos[i*3+1],pos[i*3+2],K.setRGB(colr[i*3],colr[i*3+1],colr[i*3+2]),[nr.getX(i),nr.getY(i),nr.getZ(i)]));g.dispose();}});}catch(error){console.error('Summit hillside dressing failed',error);}
- sectorProps.forEach((p,i)=>props(p,'summit-isle-props-'+i));props(SP,'summit-isle-summit-props');
+   for(let i=0;i<pos.length/3;i++)piece.idx.push(piece.vertex(pos[i*3],pos[i*3+1],pos[i*3+2],K.setRGB(colr[i*3],colr[i*3+1],colr[i*3+2]),[nr.getX(i),nr.getY(i),nr.getZ(i)]));g.dispose();}});}catch(error){console.error('Summit hillside dressing failed',error);}if(paceDue())yield;
+ sectorProps.forEach((p,i)=>props(p,'summit-isle-props-'+i));if(paceDue())yield;props(SP,'summit-isle-summit-props');if(paceDue())yield;
  // ---- A welcome board where the sandbar lands (the path starts here) and one at the Coral Cay end.
  {const s=SUMMIT_LANDMARKS.sandbarLanding,y=yAt(s.x+5,s.z+3);prop('sign',()=>{box(5.6,.7,.12,'#294f43',s.x+5,y+2.1,s.z+3);for(const dx of [-2.6,2.6])cylinder(.07,2.4,'#9d805b',s.x+5+dx,y+1.2,s.z+3);sign('SUMMIT ISLE',5.3,.55,s.x+5,y+2.1,s.z+2.92,'#294f43','#f4cc7c',Math.PI);});
-  for(const dx of [-2.6,2.6])obstacles.push({x:s.x+5+dx,z:s.z+3,w:.2,d:.2});}
- {const p=SANDBAR_PATH[3];prop('sign',()=>{box(3.4,.6,.12,'#294f43',p.x+6.5,1.5,p.z);cylinder(.07,1.8,'#9d805b',p.x+6.5,.8,p.z+.1);sign('TO SUMMIT ISLE',3.2,.5,p.x+6.5,1.5,p.z-.07,'#294f43','#f4cc7c',Math.PI);});obstacles.push({x:p.x+6.5,z:p.z,w:.2,d:.2});}
+  for(const dx of [-2.6,2.6])obstacles.push({x:s.x+5+dx,z:s.z+3,w:.2,d:.2});}if(paceDue())yield;
+ {const p=SANDBAR_PATH[3];prop('sign',()=>{box(3.4,.6,.12,'#294f43',p.x+6.5,1.5,p.z);cylinder(.07,1.8,'#9d805b',p.x+6.5,.8,p.z+.1);sign('TO SUMMIT ISLE',3.2,.5,p.x+6.5,1.5,p.z-.07,'#294f43','#f4cc7c',Math.PI);});obstacles.push({x:p.x+6.5,z:p.z,w:.2,d:.2});}if(paceDue())yield;
  return {lampSites,materials:hillMat===groundMat?[groundMat,propMat]:[groundMat,hillMat,propMat]};
 }
+/** title-smooth: the same build in one call (other callers, tests); the warm uses buildSummitIsleNow__steps. */
+export function buildSummitIsleNow(...a:Parameters<typeof buildSummitIsleNow__steps>){return drainSteps(buildSummitIsleNow__steps(...a));}
 function smoothstep(a:number,b:number,x:number){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 export type {IslePoint};

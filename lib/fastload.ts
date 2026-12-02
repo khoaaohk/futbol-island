@@ -81,11 +81,17 @@ export function _flFastReset(){fastCached=null;}
 // slice has run PACE_MS, so a single builder step (300-460 ms on WebKit) is cut at its statement boundaries into ~PACE_MS tasks and a tap
 // is handled within about one of them. After Play (eager) or in Town's own build, pacing is off: paceDue() is false, no extra yields.
 export const PACE_MS=30;
-let paceOn=false,paceAt=0;const pnow=()=>typeof performance!=='undefined'?performance.now():Date.now();
-/** A warm slice starts (on = an idle title slice that should cut itself every PACE_MS). */
-export function paceSlice(on:boolean){paceOn=on;paceAt=pnow();}
-/** In the build: true when this slice has run PACE_MS and should yield now. */
-export function paceDue():boolean{if(!paceOn)return false;return pnow()-paceAt>=PACE_MS;}
+let paceOn=false,paceAt=0,paceMs=PACE_MS;const pnow=()=>typeof performance!=='undefined'?performance.now():Date.now();
+/** A warm slice starts (on = an idle title slice that should cut itself every `ms`, PACE_MS unless the caller says). */
+export function paceSlice(on:boolean,ms:number=PACE_MS){paceOn=on;paceAt=pnow();paceMs=ms;}
+/** In the build: true when this slice has run its budget and should yield now. */
+export function paceDue():boolean{if(!paceOn)return false;return pnow()-paceAt>=paceMs;}
+/** title-smooth (Dec 2 2026): an idle (title) slice's budget. 30 ms slices plus one statement's overrun made 50-90 ms frames; a short
+ *  slice leaves the frame its turn (`&ts_pace=<ms>` for measurements). */
+export const IDLE_PACE_MS=24;
+export function idlePaceMs():number{try{const v=Number(new URLSearchParams(location.search).get('ts_pace'));return v>0?v:IDLE_PACE_MS;}catch{return IDLE_PACE_MS;}}
+/** title-smooth (Dec 2 2026): run a builder generator (a `fn__steps` made by scripts/dev/title-smooth/stepify.cjs) to the end in one call. */
+export function drainSteps<R>(g:Generator<unknown,R,unknown>):R{for(;;){const r=g.next();if(r.done)return r.value;}}
 /** prog-bg: this slice is an idle (title) slice, not an eager one after Play. */
 export function paceIdle():boolean{return paceOn;}
 

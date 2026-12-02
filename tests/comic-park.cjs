@@ -85,6 +85,6 @@ const base=path.resolve(__dirname,'..');
  const R=Object.values(K.PARK_ATLAS).filter(Array.isArray);for(const r of R)assert.ok(r[0]+r[2]<=K.PARK_ATLAS.w&&r[1]+r[3]<=K.PARK_ATLAS.h,'atlas region inside the canvas');
  for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j];assert.ok(a[0]+a[2]<=b[0]||b[0]+b[2]<=a[0]||a[1]+a[3]<=b[1]||b[1]+b[3]<=a[1],'atlas regions do not overlap');}
  for(const k of D.PARK_FAR_FADE)assert.ok(D.PARK_KITS[k]&&D.PARK_TIER[k]>=.3,'far fade is for small pieces: '+k);
- const wsrc=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok(/if\(comicOn\(\)\)try\{town\.userData\.comicPark=dressParksComic\(/.test(wsrc),'comic look only');
+ const wsrc=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok(/if\(comicOn\(\)\)try\{town\.userData\.comicPark=(?:\(yield\* )?dressParksComic(?:__steps)?\(/.test(wsrc),'comic look only');
  console.log(`walk points checked: ${checked}; comic-park: ok`);process.exit(0);
 })().catch(e=>{console.error(e.message||e);process.exit(1);});

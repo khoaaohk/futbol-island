@@ -2,7 +2,7 @@
 import {prebuiltWanted,prebuiltFailedThisBuild} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow} from '@/lib/town/prebuiltSignals';
-import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
+import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -181,21 +181,24 @@ function gate(w:Warm):Promise<void>{
   // mem_gap (Nov 30 2026, audit/MEMLOAD-NOV30.md): eager slices wait for an idle period (at most GAP_MS) instead of the next task, so
   // the engine can run its idle-time garbage collection between the build's big slices (`&mem_gap=0` = the next task, as before).
   // fl_fast (lib/fastload.ts): a desktop with the memory: no idle waits; run() yields only every FAST_SLICE_MS (a 0 ms timer here)
-  if(flFast()&&!(w.title&&w.mode==='idle'&&titleBusy())){cancel=whenVisible(()=>{const t=setTimeout(go,0);cancel=()=>clearTimeout(t);});return;}
+  // title-smooth (Dec 2 2026): only EAGER slices (after Play) run back to back on the fast path; idle ones (title, Start, Welcome back) are
+  // paced like the phone's (an idle gap between slices: back-to-back 30 ms slices froze the desktop title for up to 0.7-1 s)
+  if(flFast()&&w.mode==='eager'){cancel=whenVisible(()=>{const t=setTimeout(go,0);cancel=()=>clearTimeout(t);});return;}
   if(w.title&&w.mode==='idle'&&titleBusy()){const t=setTimeout(()=>{cancel();w.wake=null;resolve(gate(w));},TITLE_BUSY_WAIT_MS);cancel=()=>clearTimeout(t);return;}
-  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,!('requestIdleCallback' in window)?TITLE_GAP_MS:2000)/* fastload-2: every idle warm is paced now (Start / Welcome back too), so Safari's gap is the short one for all */;});
+  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,!('requestIdleCallback' in window)?titleGapMs():2000)/* fastload-2: every idle warm is paced now (Start / Welcome back too), so Safari's gap is the short one for all */;});
  });
 }
 async function run(w:Warm):Promise<boolean>{
- game=await loadGameModule();
+ game=await loadGameModule(w.mode==='idle');/* title-smooth: an idle warm never promotes a staged load (Play's own loadGame does) */
  if(!game||w.cancelled)return false;
  const steps=game.warmIslandSteps();
- const fast=flFast();let sliceAt=-1e9;
+ let sliceAt=-1e9;
  for(;;){
+  const fast=flFast()&&w.mode==='eager';/* title-smooth: idle slices are paced on the fast path too */
   if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return false;
   let r:IteratorResult<void|Promise<unknown>,boolean>;
   // fastload-2: an idle (title) slice cuts itself every PACE_MS at the build's statement boundaries (lib/fastload.ts paceDue)
-  paceSlice(w.mode==='idle');// fastload-2 fix (verify 5): the desktop fast path's idle slices are paced like the phone's (they ran unsplit: 0.6-1 s blocks)
+  paceSlice(w.mode==='idle',w.mode==='idle'?idlePaceMs():PACE_MS);/* title-smooth: short idle slices */// fastload-2 fix (verify 5): the desktop fast path's idle slices are paced like the phone's (they ran unsplit: 0.6-1 s blocks)
   try{r=steps.next();}catch{paceSlice(false);return false;}
   paceSlice(false);
   if(r.done){
@@ -236,6 +239,9 @@ if(typeof window!=='undefined'){(window as Window&{__fiWarmInfo?:()=>unknown})._
 export const TITLE_INPUT_MS=200,TITLE_BUSY_WAIT_MS=120;
 /** Safari has no requestIdleCallback: a title-warm slice waits this long (a timer) instead of whenIdle's 250 ms fallback. */
 export const TITLE_GAP_MS=16;/* fastload-2: was 60 ms; the slices are now ~PACE_MS (30 ms) long instead of up to 460 ms, so a 60 ms gap would triple the warm's wall time; 16 ms still leaves every input / frame a turn between slices */
+/** title-smooth: `&ts_gap=<ms>` overrides TITLE_GAP_MS (measurements). */
+export const IDLE_GAP_MS=8;/* title-smooth: with IDLE_PACE_MS (24 ms) slices an 8 ms timer still leaves each frame its turn and keeps the warm's wall time */
+function titleGapMs():number{try{const v=Number(new URLSearchParams(location.search).get('ts_gap'));return v>0?v:IDLE_GAP_MS;}catch{return IDLE_GAP_MS;}}
 let titleWanted=false,titleReleased=false,titlePacksOk=false,lastInput=-1e9,inputBound=false;
 function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_MS;}catch{return false;}}
 // title-warm guard (Dec 1 2026, lib/playSession.ts judgeTitleWarm): a phone killed during a title warm of this build never warms on the title
@@ -259,7 +265,7 @@ function armTitleWarmNow(){
  // the pack prefetch waits for the game module (release-2): load it now, in an idle callback (download is already prefetched)
  // fastload-2 fix (verify 5): the module's evaluation (one 0.3-0.7 s block) never lands in the title's entrance: the fast path waits for it too
  // fl_pace (dark): the idle timeout shortens to PACE_IDLE_MS; the fastload-2 wait / guard logic is the same for every path
- const go=()=>{whenIdle(()=>{void loadGameModule();},flFast()?100:flOn('pace')?PACE_IDLE_MS:3000);};if(flFast())setTimeout(go,SETTLE_MS-FAST_SETTLE_MS);else go();
+ const go=()=>{whenIdle(()=>{void loadGameModule(true);/* title-smooth: idle = evaluated in stages (gameStages.ts) */},flFast()?100:flOn('pace')?PACE_IDLE_MS:3000);};if(flFast())setTimeout(go,SETTLE_MS-FAST_SETTLE_MS);else go();
  if(titlePacksSeen)titlePacksReady();/* the packs landed while the guard was judging */
 }
 function titlePacksReady(){

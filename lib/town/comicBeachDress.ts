@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Beach dressing for the comic look (Nov 28 2026 night): two beaches dressed BY DATA with the beach and shore kit (comicBeach.ts),
  * each with its own name, prop mix and colours. Only built with `?look=comic` (world.ts calls dressBeachesComic); the shipped
@@ -217,8 +218,10 @@ export function dressBeach(t:BeachTools,d:BeachDef,sign:{material:T.Material}|nu
  *  their colliders cannot shift the park's seeded tree scatter: tests/comic-trees.cjs). One atlas texture and one material for every
  *  beach's lettering, made by the first call and kept (per town) for the second. */
 const BEACH_SIGN_OF=new WeakMap<T.Group,{material:T.Material}|null>();
-export function dressBeachesComic(t:BeachTools,late=false){let sign:{material:T.Material}|null=BEACH_SIGN_OF.get(t.town)??null;
+export function* dressBeachesComic__steps(t:BeachTools,late=false){let sign:{material:T.Material}|null=BEACH_SIGN_OF.get(t.town)??null;if(paceDue())yield;
  if(!sign&&typeof document!=='undefined'){/* tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before */const texture=bakedTexture('tex:comic-beach:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas');canvas.width=BEACH_ATLAS.w;canvas.height=BEACH_ATLAS.h;const ctx=canvas.getContext('2d');if(!ctx)return null;drawBeachSigns(ctx);return new T.CanvasTexture(canvas);})();
   if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
-   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-beach-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
- BEACH_SIGN_OF.set(t.town,sign);return COMIC_BEACHES.filter(d=>!!d.late===late).map(d=>dressBeach(t,d,sign));}
+   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-beach-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}if(paceDue())yield;
+ BEACH_SIGN_OF.set(t.town,sign);if(paceDue())yield;return COMIC_BEACHES.filter(d=>!!d.late===late).map(d=>dressBeach(t,d,sign));}
+/** title-smooth: the same build in one call (other callers, tests); the warm uses dressBeachesComic__steps. */
+export function dressBeachesComic(...a:Parameters<typeof dressBeachesComic__steps>){return drainSteps(dressBeachesComic__steps(...a));}

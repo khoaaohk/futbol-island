@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Park dressing for the comic look (Nov 28 2026): Stadium Park's LILY POND and the lawns round it, dressed BY DATA with the park kit
  * (comicPark.ts) plus shared kits (benches). Only built with `?look=comic` (world.ts calls dressParksComic); the shipped look's park
@@ -253,10 +254,12 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
 
 /** Every park place (world.ts, comic look only). One atlas texture and one material for all the lettering. */
-export function dressParksComic(t:BeachTools,places:readonly ParkDef[]=COMIC_PARKS){let sign:{material:T.Material}|null=null;
- let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('park');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
- if(density===0)return [];
+export function* dressParksComic__steps(t:BeachTools,places:readonly ParkDef[]=COMIC_PARKS){let sign:{material:T.Material}|null=null;if(paceDue())yield;
+ let density:number|undefined;if(paceDue())yield;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('park');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}if(paceDue())yield;
+ if(density===0)return [];if(paceDue())yield;
  if(typeof document!=='undefined'){/* tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before */const texture=bakedTexture('tex:comic-park:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas');canvas.width=K.PARK_ATLAS.w;canvas.height=K.PARK_ATLAS.h;const ctx=canvas.getContext('2d');if(!ctx)return null;drawParkSigns(ctx);return new T.CanvasTexture(canvas);})();
   if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
-   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-park-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
+   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-park-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}if(paceDue())yield;
  return places.map(d=>dressPark(t,d,sign,density??d.density));}
+/** title-smooth: the same build in one call (other callers, tests); the warm uses dressParksComic__steps. */
+export function dressParksComic(...a:Parameters<typeof dressParksComic__steps>){return drainSteps(dressParksComic__steps(...a));}

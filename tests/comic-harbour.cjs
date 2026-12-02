@@ -63,6 +63,6 @@ const base=path.resolve(__dirname,'..');
  const R=Object.values(H.HARBOUR_ATLAS).filter(Array.isArray);for(const r of R)assert.ok(r[0]+r[2]<=H.HARBOUR_ATLAS.w&&r[1]+r[3]<=H.HARBOUR_ATLAS.h,'atlas region inside the canvas');
  for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j];assert.ok(a[0]+a[2]<=b[0]||b[0]+b[2]<=a[0]||a[1]+a[3]<=b[1]||b[1]+b[3]<=a[1],'atlas regions do not overlap');}
  for(const k of D.HARBOUR_FAR_FADE)assert.ok(D.HARBOUR_KITS[k]&&D.HARBOUR_TIER[k]>=.3,'far fade is for small pieces: '+k);
- const world=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok(/if\(comicOn\(\)\)try\{town\.userData\.comicHarbour=dressHarbourComic\(/.test(world),'comic look only');
+ const world=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok(/if\(comicOn\(\)\)try\{town\.userData\.comicHarbour=(?:\(yield\* )?dressHarbourComic(?:__steps)?\(/.test(world),'comic look only');
  console.log('comic-harbour: ok');process.exit(0);
 })().catch(e=>{console.error(e.message||e);process.exit(1);});

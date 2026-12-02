@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 // Comic look: which building wears what (the facade kit is lib/town/comicFacades.ts). One FacadeDef per building, keyed by the
 // label world.ts house() is called with; a building without an entry keeps the shared soft-house recipe.
 // THE COLOUR RULE (owner, Nov 28: "too colorful, keep it simpler and not too many colors for the same buildings"): a def names ONE
@@ -176,11 +177,11 @@ export function facadeRegion(key:string):readonly [number,number,number,number]{
  if(k==='mural'){const i=Math.max(0,MURALS.indexOf(ALL_FACADES[s]));return [(i%6)*340+2,776,300,120];}
  const i=Math.max(0,ROOFS.indexOf(ALL_FACADES[s]));return [(i%4)*510+2,904+Math.floor(i/4)*50,500,46];}
 /** Draws the town's lettering (our own names; the signs carry football words) in each building's accent. Plain 2D canvas calls only. */
-export function drawFacadeSigns(ctx:CanvasRenderingContext2D,defs:readonly FacadeDef[]=ALL_FACADES){const A=FACADE_ATLAS;
+export function drawFacadeSigns(ctx:CanvasRenderingContext2D,defs:readonly FacadeDef[]=ALL_FACADES,clear=true/* title-smooth: false = add these signs to a partly drawn atlas */){const A=FACADE_ATLAS;
  const sans=(s:number)=>`800 ${s}px "Trebuchet MS", "Avenir Next", system-ui, sans-serif`,chalk=(s:number)=>`700 ${s}px "Chalkboard SE", "Marker Felt", "Trebuchet MS", sans-serif`;
  const text=(t:string,x:number,y:number,max:number,size:number,col:string,font=sans)=>{let s=size;ctx.font=font(s);while(s>7&&ctx.measureText(t).width>max){s-=1;ctx.font=font(s);}ctx.fillStyle=col;ctx.fillText(t,x,y);};
  const ball=(cx:number,cy:number,r:number,a:string,b:string)=>{ctx.fillStyle=a;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();ctx.fillStyle=b;for(let i=0;i<5;i++){const q=i*1.2566-1.5708;ctx.beginPath();ctx.arc(cx+Math.cos(q)*r*.62,cy+Math.sin(q)*r*.62,r*.2,0,7);ctx.fill();}ctx.beginPath();ctx.arc(cx,cy,r*.24,0,7);ctx.fill();};
- ctx.clearRect(0,0,A.w,A.h);ctx.textAlign='center';ctx.textBaseline='middle';
+ if(clear)ctx.clearRect(0,0,A.w,A.h);ctx.textAlign='center';ctx.textBaseline='middle';
  for(const d of defs){const P=facadePaint(d.wall,d.accent,d.roofTone),ink=K.cream,soft=P.accent2,slot=ALL_FACADES.indexOf(d),W=d.words??{};
   {const [x,y,w,h]=facadeRegion('fascia:'+slot);ctx.fillStyle=P.sign;ctx.fillRect(x,y,w,h);text(d.name,x+w/2,y+h*.4,w-78,27,ink);text(d.sub,x+w/2,y+h*.82,w-84,10,soft);ball(x+21,y+h/2,12,ink,P.sign);ball(x+w-21,y+h/2,12,ink,P.sign);}
   if(W.roof){const [x,y,w,h]=facadeRegion('roof:'+slot);ctx.fillStyle=P.sign;ctx.fillRect(x,y,w,h);ctx.strokeStyle=soft;ctx.lineWidth=3;ctx.strokeRect(x+4,y+4,w-8,h-8);text(W.roof,x+w/2,y+h/2+1,w-40,32,ink);}
@@ -303,22 +304,24 @@ export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:numb
  if(mid)deferred.push({anchor:mid,ox:o.x,oz:o.z,lift:mid.position.y,fine,near:[o.x,mid.position.y+o.h*.5,o.z],signs:[],spots:[],rec:null});
  return B;}
 /** After every house is built: ONE signs mesh for the town (one atlas, one material, 1 draw call). Returns what was placed (stats, tests). */
-export function finishComicFacades(t:FacadeTools):FacadePlaced[]{
- const pending:FacadeSign[]=[],placed:FacadePlaced[]=[];
- for(const e of deferred){const dx=e.anchor.position.x-e.ox,dz=e.anchor.position.z-e.oz,x=e.ox+dx,z=e.oz+dz,dy=e.anchor.position.y-e.lift;/* a district raised after it is built (Coral Cay's terraces) */
+export function* finishComicFacades__steps(t:FacadeTools):Generator<unknown,FacadePlaced[],unknown>{
+ const pending:FacadeSign[]=[],placed:FacadePlaced[]=[];if(paceDue())yield;
+ for(const e of deferred){if(paceDue())yield;const dx=e.anchor.position.x-e.ox,dz=e.anchor.position.z-e.oz,x=e.ox+dx,z=e.oz+dz,dy=e.anchor.position.y-e.lift;/* a district raised after it is built (Coral Cay's terraces) */
   if(e.fine)e.fine.userData.lampNear=[e.near[0]+dx,e.near[1]+dy,e.near[2]+dz];
   // (Nov 28, owner: "remove these light spots in front of buildings": no ground glow spots from shop windows or wall lamps; the glow
   //  stays on the building: lit panes, lamp lenses, signs)
   for(const q of e.signs)pending.push({...q,x:x+q.x,y:e.lift+dy+q.y,z:z+q.z});
-  if(!e.rec)continue;for(const m of e.rec.masses){m.x+=dx;m.z+=dz;m.floor+=dy;m.top+=dy;if(m.roof)m.roof.eave+=dy;}e.rec.x=x;e.rec.z=z;placed.push(e.rec);}
- deferred.length=0;
+  if(!e.rec)continue;for(const m of e.rec.masses){if(paceDue())yield;m.x+=dx;m.z+=dz;m.floor+=dy;m.top+=dy;if(m.roof)m.roof.eave+=dy;}e.rec.x=x;e.rec.z=z;placed.push(e.rec);}if(paceDue())yield;
+ deferred.length=0;if(paceDue())yield;
  const quads=pending.map(q=>{const r=facadeRegion(q.r),g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
   for(let k=0;k<uv.count;k++)uv.setXY(k,(r[0]+uv.getX(k)*r[2])/FACADE_ATLAS.w,1-(r[1]+(1-uv.getY(k))*r[3])/FACADE_ATLAS.h);
-  return g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(q.x,q.y,q.z),new T.Quaternion().setFromEuler(new T.Euler(0,q.yaw,0)),new T.Vector3(1,1,1)));});
+  return g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(q.x,q.y,q.z),new T.Quaternion().setFromEuler(new T.Euler(0,q.yaw,0)),new T.Vector3(1,1,1)));});if(paceDue())yield;
  // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before
- const texture=quads.length&&typeof document!=='undefined'?bakedTexture('tex:comic-facades:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas'),ctx=(canvas.width=FACADE_ATLAS.w,canvas.height=FACADE_ATLAS.h,canvas.getContext('2d'));
-  if(!ctx)return null;drawFacadeSigns(ctx);return new T.CanvasTexture(canvas);})():null;
+ const texture=quads.length&&typeof document!=='undefined'?bakedTexture('tex:comic-facades:atlas')??(yield* (function* drawComicAtlas(){const canvas=document.createElement('canvas'),ctx=(canvas.width=FACADE_ATLAS.w,canvas.height=FACADE_ATLAS.h,canvas.getContext('2d'));
+  if(!ctx)return null;/* title-smooth: one shop's signs at a time (the same atlas; a title slice may stop between shops) */for(let i=0;i<ALL_FACADES.length;i++){drawFacadeSigns(ctx,[ALL_FACADES[i]],i===0);if(paceDue())yield;}return new T.CanvasTexture(canvas);})()):null;if(paceDue())yield;
  if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});material.name='comic-facade-signs';t.materials.push(material);t.nightSigns.push(material);
-  const geo=mergeGeometries(quads)!;const mesh=new T.Mesh(geo,material);mesh.name='comic-facade-signs-town';mesh.userData.skipRoofObstacle=true;mesh.castShadow=false;mesh.receiveShadow=true;t.town.add(mesh);}
- quads.forEach(q=>q.dispose());return placed;}
+  const geo=mergeGeometries(quads)!;const mesh=new T.Mesh(geo,material);mesh.name='comic-facade-signs-town';mesh.userData.skipRoofObstacle=true;mesh.castShadow=false;mesh.receiveShadow=true;t.town.add(mesh);}if(paceDue())yield;
+ quads.forEach(q=>q.dispose());if(paceDue())yield;return placed;}
+/** title-smooth: the same build in one call (other callers, tests); the warm uses finishComicFacades__steps. */
+export function finishComicFacades(...a:Parameters<typeof finishComicFacades__steps>){return drainSteps(finishComicFacades__steps(...a));}

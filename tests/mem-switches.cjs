@@ -34,8 +34,8 @@ ok('wiring: mem_warm (title build skipped on phones only for create / returning)
  assert.match(r('components/root/islandPreload.ts'),/if\(\(intent==='create'\|\|intent==='returning'\|\|intent==='title'\)&&memOn\('warm'\)&&memPhone\(\)\)\{bootMark\(`warm:phone-skip-\$\{intent\}`\);return;\}/);});
 ok('wiring: mem_scratch (Summit pieces released after the build; rail wire lists after the catenary)',()=>{
  const s=r('lib/town/summitIsleWorld.ts');
- assert.match(s,/if\(!memOn\('scratch'\)\)return buildSummitIsleNow\(t\);/);
- assert.match(s,/try\{return buildSummitIsleNow\(t\);\}finally\{Piece\.made=was;for\(const p of made\)p\.release\(\);made\.length=0;\}/);
+ assert.match(s,/if\(!memOn\('scratch'\)\)return (?:yield\* )?buildSummitIsleNow(?:__steps)?\(t\);/);
+ assert.match(s,/try\{return (?:yield\* )?buildSummitIsleNow(?:__steps)?\(t\);\}finally\{Piece\.made=was;for\(const p of made\)p\.release\(\);made\.length=0;\}/);
  const t=r('lib/town/trainWorld.ts'),cat=t.indexOf('const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();'),rel=t.indexOf("if(memOn('scratch')){cw.p=[];cw.n=[];cw.c=[];cw.r=[];}");
  assert.ok(cat>0&&rel>cat,'released only after the catenary copied them');
  // nothing reads the wire lists after the release except buildCatenary (defined below, called once above)

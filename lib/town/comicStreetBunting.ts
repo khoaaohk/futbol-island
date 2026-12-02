@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Street bunting by data (comic look, Nov 28 2026; owner, on Stadium Road by the 7v7 pitch: "add more of the string flags up more
  * along the street. they also need to be moving with the wind. not all the same. it has to be random and realistic").
@@ -116,7 +117,9 @@ export const STREET_BUNTING:Readonly<Record<string,readonly BuntingLine[]>>={'st
 export type StreetBuntingTools={put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh};
 export type StreetBuntingStats={lines:number;flags:number;triangles:number};
 /** Hang every street's lines (world.ts, comic look only). */
-export function dressStreetBunting(t:StreetBuntingTools):StreetBuntingStats{const s={lines:0,flags:0,triangles:0};
- for(const lines of Object.values(STREET_BUNTING))for(const l of lines){const k=buntingKit(l),m=t.put(k.geometry,'#ffffff',l.a[0],l.a[1],l.a[2]);m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;m.name='comic-street-bunting';
-  s.lines++;s.flags+=k.flags;s.triangles+=k.triangles;}
+export function* dressStreetBunting__steps(t:StreetBuntingTools):Generator<unknown,StreetBuntingStats,unknown>{const s={lines:0,flags:0,triangles:0};if(paceDue())yield;
+ for(const lines of Object.values(STREET_BUNTING))for(const l of lines){if(paceDue())yield;const k=buntingKit(l),m=t.put(k.geometry,'#ffffff',l.a[0],l.a[1],l.a[2]);m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;m.name='comic-street-bunting';
+  s.lines++;s.flags+=k.flags;s.triangles+=k.triangles;}if(paceDue())yield;
  return s;}
+/** title-smooth: the same build in one call (other callers, tests); the warm uses dressStreetBunting__steps. */
+export function dressStreetBunting(...a:Parameters<typeof dressStreetBunting__steps>){return drainSteps(dressStreetBunting__steps(...a));}

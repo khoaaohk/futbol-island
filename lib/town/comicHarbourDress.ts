@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Harbour dressing for the comic look (Nov 28 2026): the FERRY DOCK and the southern BOARDWALK, dressed BY DATA with the harbour kit
  * (comicHarbour.ts) plus shared kits (benches, bins, planters, a cafe set with its parasol, bunting). Only built with `?look=comic`
@@ -182,10 +183,12 @@ export function dressHarbour(t:BeachTools,d:HarbourDef,sign:{material:T.Material
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
 
 /** Every harbour place (world.ts, comic look only). One atlas texture and one material for all the lettering. */
-export function dressHarbourComic(t:BeachTools){let sign:{material:T.Material}|null=null;
- let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('harbour');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
- if(density===0)return [];
+export function* dressHarbourComic__steps(t:BeachTools){let sign:{material:T.Material}|null=null;if(paceDue())yield;
+ let density:number|undefined;if(paceDue())yield;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('harbour');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}if(paceDue())yield;
+ if(density===0)return [];if(paceDue())yield;
  if(typeof document!=='undefined'){/* tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before */const texture=bakedTexture('tex:comic-harbour:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas');canvas.width=H.HARBOUR_ATLAS.w;canvas.height=H.HARBOUR_ATLAS.h;const ctx=canvas.getContext('2d');if(!ctx)return null;drawHarbourSigns(ctx);return new T.CanvasTexture(canvas);})();
   if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
-   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-harbour-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
+   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-harbour-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}if(paceDue())yield;
  return COMIC_HARBOUR.map(d=>dressHarbour(t,d,sign,density??d.density));}
+/** title-smooth: the same build in one call (other callers, tests); the warm uses dressHarbourComic__steps. */
+export function dressHarbourComic(...a:Parameters<typeof dressHarbourComic__steps>){return drainSteps(dressHarbourComic__steps(...a));}

@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * The Island Line's static scenery (train Phase 1, Nov 23 2026; plan: .claude/worktrees/_recovery-nov20/train/PLAN.md §9.1).
  * Built inside buildTown (world.ts) before the batching pass, so every solid piece is a plain palette paint and folds into the
@@ -183,31 +184,31 @@ function paperLantern(body:Geo,dark:Geo,x:number,y:number,z:number){
 class NoGeo extends Geo{override get empty(){return true;}}
 for(const k of Object.getOwnPropertyNames(Geo.prototype))if(k!=='constructor'&&k!=='empty'&&k!=='build'&&typeof (Geo.prototype as unknown as Record<string,unknown>)[k]==='function')(NoGeo.prototype as unknown as Record<string,unknown>)[k]=()=>{};
 export const catenaryFeet:{x:number;z:number;r:number}[]=[];
-export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
- const {put,lit,town,obstacles,walkSurfaces}=tools;
+export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;if(paceDue())yield;
+ const {put,lit,town,obstacles,walkSurfaces}=tools;if(paceDue())yield;
  // Lowest heat tier at build (the world builds once; Battery saver forces tier 4 from the first frame): no contact wire (poles keep
  // the post and arm, and their colliders), sleepers as ONE flat strip per row in a sleeper-over-ballast colour (on land it is the
  // ballast's own top, lifted to the sleeper top: 4 fewer tris a row; on the trestle 2 tris instead of 4), and the stations without
  // lanterns, tile courses, ridge ends or the bench. Same paints, same batches: no new draw or program. Higher tiers unchanged.
- const lite=tools.lite??effectiveTier()===LOWEST_TIER,liveOnly=!!tools.liveOnly;
- const L=trainLayout(),K=L.profile.kind,BED=L.profile.bed,n=TRACK.n;
- const solid=(...os:Obstacle[])=>{for(const o of os){(o as Obstacle&{train?:boolean}).train=true;obstacles.push(o);}};
- const skip=(m:T.Mesh)=>{m.userData.skipRoofObstacle=true;m.userData.train=true;return m;};
- const emit=(g:Geo,color:string,ox:number,oz:number,y=0)=>{if(g.empty)return null;return skip(put(g.build(ox,oz),color,ox,y,oz));};
- const stationAt=(s:number)=>TRAIN_STATIONS.find(st=>Math.abs(wrapS(s-st.s+TRACK.length/2)-TRACK.length/2)<STATION_HALF+1);
- const crossingAt=(s:number,pad=0)=>TRAIN_CROSSINGS.find(c=>Math.abs(wrapS(s-c.s+TRACK.length/2)-TRACK.length/2)<c.width/2+pad);
+ const lite=tools.lite??effectiveTier()===LOWEST_TIER,liveOnly=!!tools.liveOnly;if(paceDue())yield;
+ const L=trainLayout(),K=L.profile.kind,BED=L.profile.bed,n=TRACK.n;if(paceDue())yield;
+ const solid=(...os:Obstacle[])=>{for(const o of os){(o as Obstacle&{train?:boolean}).train=true;obstacles.push(o);}};if(paceDue())yield;
+ const skip=(m:T.Mesh)=>{m.userData.skipRoofObstacle=true;m.userData.train=true;return m;};if(paceDue())yield;
+ const emit=(g:Geo,color:string,ox:number,oz:number,y=0)=>{if(g.empty)return null;return skip(put(g.build(ox,oz),color,ox,y,oz));};if(paceDue())yield;
+ const stationAt=(s:number)=>TRAIN_STATIONS.find(st=>Math.abs(wrapS(s-st.s+TRACK.length/2)-TRACK.length/2)<STATION_HALF+1);if(paceDue())yield;
+ const crossingAt=(s:number,pad=0)=>TRAIN_CROSSINGS.find(c=>Math.abs(wrapS(s-c.s+TRACK.length/2)-TRACK.length/2)<c.width/2+pad);if(paceDue())yield;
  /** A track row (from point a, TRACK_DS long) cut at a crossing deck's two ends: [from, to, the deck's ends or null] parts. */
  const xingParts=(a:ReturnType<typeof pt>,b:ReturnType<typeof pt>)=>{type P=ReturnType<typeof pt>;type X={s0:number;s1:number}|null;const aE=a.s+TRACK_DS;
   const at=(s:number):P=>{const f=(s-a.s)/TRACK_DS;return {...a,x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,bed:a.bed+(b.bed-a.bed)*f,s};};
   for(const c of TRAIN_CROSSINGS){const m=a.s+wrapS(c.s-a.s+TRACK.length/2)-TRACK.length/2,s0=m-c.width/2,s1=m+c.width/2;if(s1<=a.s+1e-4||s0>=aE-1e-4)continue;
    const p0=s0>a.s+1e-4?at(s0):a,p1=s1<aE-1e-4?at(s1):b,out:[P,P,X][]=[];
    if(p0!==a)out.push([a,p0,null]);out.push([p0,p1,{s0,s1:p1===b?s1+b.s-aE:s1}/* b.s wraps to 0 on the loop's last row */]);if(p1!==b)out.push([p1,b,null]);return out;}
-  return [[a,b,null]] as [P,P,X][];};
- const isTunnel=(i:number)=>K[i]===TrackKind.Tunnel;
- const pt=(i:number)=>({x:TRACK.x[i%n],z:TRACK.z[i%n],tx:TRACK.tx[i%n],tz:TRACK.tz[i%n],bed:BED[i%n],kind:K[i%n],s:(i%n)*TRACK_DS});
- const off=(p:{x:number;z:number;tx:number;tz:number},v:number,y:number)=>[p.x+p.tz*v,y,p.z-p.tx*v];
- let poleNext=POLE_STEP/2,moved=0;
- const pierRows=new Set(L.piers.map(p=>Math.round(p.s/TRACK_DS)%n)),/* a bent the Starfish Sandbar hump moved keeps the poles' 30 m rhythm where it was (the next poles stand where they did) */pierWas=new Map(L.piers.filter(p=>p.was!==undefined).map(p=>[Math.round(p.s/TRACK_DS)%n,p.was as number]));
+  return [[a,b,null]] as [P,P,X][];};if(paceDue())yield;
+ const isTunnel=(i:number)=>K[i]===TrackKind.Tunnel;if(paceDue())yield;
+ const pt=(i:number)=>({x:TRACK.x[i%n],z:TRACK.z[i%n],tx:TRACK.tx[i%n],tz:TRACK.tz[i%n],bed:BED[i%n],kind:K[i%n],s:(i%n)*TRACK_DS});if(paceDue())yield;
+ const off=(p:{x:number;z:number;tx:number;tz:number},v:number,y:number)=>[p.x+p.tz*v,y,p.z-p.tx*v];if(paceDue())yield;
+ let poleNext=POLE_STEP/2,moved=0;if(paceDue())yield;
+ const pierRows=new Set(L.piers.map(p=>Math.round(p.s/TRACK_DS)%n)),/* a bent the Starfish Sandbar hump moved keeps the poles' 30 m rhythm where it was (the next poles stand where they did) */pierWas=new Map(L.piers.filter(p=>p.was!==undefined).map(p=>[Math.round(p.s/TRACK_DS)%n,p.was as number]));if(paceDue())yield;
 
  // ------------------------------------------------------------------ bridge heads
  // Nov 24 2026 rebuild (owner shot 36: "not blending in nicely, there are gaps"): one continuous head at every land/trestle joint.
@@ -217,8 +218,8 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // close the embankment's end along its own slope (top following the ballast slope, foot sunk into the sand / sea: no open end, no
  // floating slab). Rip-rap stones (the island's low-poly rock, merged into the chunk's paint batch) round the foot in the water.
  // Same paints, same batches: no new draw or program. Geometry goes into the head row's chunk Geos (set per chunk below).
- let G:{wall:Geo;wallTop:Geo;girders:Geo;ballast:Geo;rocks:Geo}|null=null;
- const ROCK=new T.IcosahedronGeometry(1,0),rockP=ROCK.getAttribute('position');
+ let G:{wall:Geo;wallTop:Geo;girders:Geo;ballast:Geo;rocks:Geo}|null=null;if(paceDue())yield;
+ const ROCK=new T.IcosahedronGeometry(1,0),rockP=ROCK.getAttribute('position');if(paceDue())yield;
  function bridgeHead(a:ReturnType<typeof pt>,b:ReturnType<typeof pt>){
   if(!G)return;const {wall,wallTop,girders,ballast,rocks}=G;
   const land=a.kind!==TrackKind.Sea?a:b,sea=land===a?b:a,dir=land===a?1:-1,b0=land.bed,g=onSummitTrackS(land.s)?land.bed:0;
@@ -253,7 +254,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
     for(let t=0;t<rockP.count;t+=3){const tri:number[][]=[];for(let j=0;j<3;j++){const x=rockP.getX(t+j)*r,y=rockP.getY(t+j)*r*.55,z=rockP.getZ(t+j)*r;tri.push([q[0]+x*cy-z*sy,-.3-f*.12+y,q[2]+x*sy+z*cy]);}rocks.tri(tri[0],tri[1],tri[2]);}};
    for(let v=-hw-.5;v<=hw+.5;v+=.7){put1(uFoot+.3,v);if(Math.round(v*10)%3===0)put1(uFoot+.95,v+.35);}
    for(const sg of [-1,1]){put1(uFoot+.1,sg*(hw+.9));if(fa+.25>hw+.05)for(let v=hw+.9;v<=fa+.5;v+=.85)put1(.75,sg*v);}}
- }
+ }if(paceDue())yield;
 
  // ------------------------------------------------------------------ catenary (Looks 2, Nov 24 2026; owner shots 43, 46)
  // The contact wire is ONE continuous diamond tube round the whole loop (through the tunnel too, under the tube's crown): one ring
@@ -261,31 +262,31 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // station. With the poles' thin arms, braces and droppers it is one mesh with its own material that discards every fragment
  // within CAT_FADE_NEAR m of the camera (dithered out to CAT_FADE_FAR m): seen from a roof or a close ride view the wire no
  // longer fills the screen as a dark slab. One draw for the whole catenary (it was a paint per 50 m cell), no per-frame work.
- const catArm=new Geo(),catWire=new Geo();
+ const catArm=new Geo(),catWire=new Geo();if(paceDue())yield;
  // Comic look (rail views, Nov 27 night; owner shots 263 to 269: "a single black wire leaves a pole and curls up into the sky, ending
  // in a dotted trail; no wire runs pole to pole"): what he saw was this contact wire, sub-pixel (invisible) from 30 m on and dithered
  // out overhead. With ?look=comic the catenary is drawn as a real one: the level contact wire plus a messenger wire that SAGS from
  // support to support with droppers, both kept at least ~1.6 px wide at any distance (the vertex shader widens the section round
  // its centre line `catC`), and thinned to nothing close to the camera instead of the dotted dither. Same single draw.
- const comic=comicOn(),cw={p:[] as number[],n:[] as number[],c:[] as number[],r:[] as number[]},catPoles:number[]=[];
- const wireRing=(i:number,lift:number,f=0)=>{const p=pt(i),q=pt(i+1),x=p.x+(q.x-p.x)*f,z=p.z+(q.z-p.z)*f,y=p.bed+(q.bed-p.bed)*f+WIRE_Y+lift,nx=p.tz,nz=-p.tx,r=WIRE_R;return {c:[x,y,z],o:[[nx*r,0,nz*r],[0,r,0],[-nx*r,0,-nz*r],[0,-r,0]]};};
- type WR=ReturnType<typeof wireRing>;
- const wireSeg=(A:WR,B:WR,row:number)=>{for(let k=0;k<4;k++){const m=(k+1)%4;for(const [R,j] of [[A,k],[B,k],[B,m],[A,k],[B,m],[A,m]] as [WR,number][]){const o=R.o[j],l=Math.hypot(o[0],o[1],o[2])||1;cw.r.push(row);cw.p.push(R.c[0]+o[0],R.c[1]+o[1],R.c[2]+o[2]);cw.n.push(o[0]/l,o[1]/l,o[2]/l);cw.c.push(R.c[0],R.c[1],R.c[2]);}}};
- if(!lite&&comic){let A=wireRing(0,0);for(let i=0;i<n;i++){const B=wireRing(i+1,0);wireSeg(A,B,i);A=B;}}
+ const comic=comicOn(),cw={p:[] as number[],n:[] as number[],c:[] as number[],r:[] as number[]},catPoles:number[]=[];if(paceDue())yield;
+ const wireRing=(i:number,lift:number,f=0)=>{const p=pt(i),q=pt(i+1),x=p.x+(q.x-p.x)*f,z=p.z+(q.z-p.z)*f,y=p.bed+(q.bed-p.bed)*f+WIRE_Y+lift,nx=p.tz,nz=-p.tx,r=WIRE_R;return {c:[x,y,z],o:[[nx*r,0,nz*r],[0,r,0],[-nx*r,0,-nz*r],[0,-r,0]]};};if(paceDue())yield;
+ type WR=ReturnType<typeof wireRing>;if(paceDue())yield;
+ const wireSeg=(A:WR,B:WR,row:number)=>{for(let k=0;k<4;k++){const m=(k+1)%4;for(const [R,j] of [[A,k],[B,k],[B,m],[A,k],[B,m],[A,m]] as [WR,number][]){const o=R.o[j],l=Math.hypot(o[0],o[1],o[2])||1;cw.r.push(row);cw.p.push(R.c[0]+o[0],R.c[1]+o[1],R.c[2]+o[2]);cw.n.push(o[0]/l,o[1]/l,o[2]/l);cw.c.push(R.c[0],R.c[1],R.c[2]);}}};if(paceDue())yield;
+ if(!lite&&comic){let A=wireRing(0,0);for(let i=0;i<n;i++){if(paceDue())yield;const B=wireRing(i+1,0);wireSeg(A,B,i);A=B;}}
  else if(!lite){const r=WIRE_R,ring=(i:number)=>{const p=pt(i),y=p.bed+WIRE_Y,nx=p.tz,nz=-p.tx;return [[p.x+nx*r,y,p.z+nz*r],[p.x,y+r,p.z],[p.x-nx*r,y,p.z-nz*r],[p.x,y-r,p.z]];};
-  let A=ring(0);for(let i=0;i<n;i++){const B=ring(i+1),c=[(A[0][0]+A[2][0])/2,A[0][1],(A[0][2]+A[2][2])/2];for(let k=0;k<4;k++)catWire.quad(A[k],B[k],B[(k+1)%4],A[(k+1)%4],c);A=B;}}
+  let A=ring(0);for(let i=0;i<n;i++){if(paceDue())yield;const B=ring(i+1),c=[(A[0][0]+A[2][0])/2,A[0][1],(A[0][2]+A[2][2])/2];for(let k=0;k<4;k++)catWire.quad(A[k],B[k],B[(k+1)%4],A[(k+1)%4],c);A=B;}}if(paceDue())yield;
 
  // ------------------------------------------------------------------ track chunks
- const perChunk=Math.round(CHUNK_LENGTH/TRACK_DS);
- for(let c0=0;c0<n;c0+=perChunk){
+ const perChunk=Math.round(CHUNK_LENGTH/TRACK_DS);if(paceDue())yield;
+ for(let c0=0;c0<n;c0+=perChunk){if(paceDue())yield;
   const c1=Math.min(n,c0+perChunk),mid=pt((c0+c1)>>1),ox=Math.round(mid.x),oz=Math.round(mid.z);
   const geo=()=>liveOnly?new NoGeo():new Geo();/* snap-next liveOnly: the row loop runs for the poles' arms only */
   const footings=geo(),rails=geo(),railTops=geo(),sleepers=geo(),ballast=geo(),girders=geo(),piers=geo(),wall=geo(),wallTop=geo(),poles=geo(),xdeck=geo(),bedTop=geo();
   const rocks=geo();G={wall,wallTop,girders,ballast,rocks};
-  for(let i=c0;i<c1;i++){
+  for(let i=c0;i<c1;i++){if(paceDue())yield;
    const a=pt(i),b=pt(i+1);if(isTunnel(i)||isTunnel(i+1))continue;
    // Rails: a top and two sides per rail per row (no ends, no bottom).
-   for(const side of [-1,1]){const v=side*RAIL_HALF_GAUGE,w=.055;
+   for(const side of [-1,1]){if(paceDue())yield;const v=side*RAIL_HALF_GAUGE,w=.055;
     const A0=off(a,v-w,a.bed+RAIL_TOP),A1=off(a,v+w,a.bed+RAIL_TOP),B0=off(b,v-w,b.bed+RAIL_TOP),B1=off(b,v+w,b.bed+RAIL_TOP);
     railTops.quad(A0,B0,B1,A1,[A0[0],A0[1]-1,A0[2]]);
     const a0=off(a,v-w,a.bed+SLEEPER_TOP),a1=off(a,v+w,a.bed+SLEEPER_TOP),b0=off(b,v-w,b.bed+SLEEPER_TOP),b1=off(b,v+w,b.bed+SLEEPER_TOP),mid=off(a,v,a.bed+.27);
@@ -294,7 +295,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    // covers exactly [c.s - width/2, c.s + width/2] (c.s is the path's centreline: trainTrack.ts). It used to cover the whole 2 m rows
    // whose START lay in that range: every deck sat ~1 m forward of its path and a 3 m beach path got a 2 m deck. A row the deck edge
    // falls in is split: ballast and sleepers on its open part, the deck on the rest.
-   {const ra=a,rb=b;for(const [a,b,xing] of xingParts(ra,rb)){
+   {const ra=a,rb=b;for(const [a,b,xing] of xingParts(ra,rb)){if(paceDue())yield;
    if(xing){// The crossing deck (Nov 23 2026, owner: flush): a dark top just under the rail heads between and beside the rails, then
     // sloping down to the ground on both sides (to XING_FOOT, just past the ballast), so it reads as part of the road, not a slab.
     const yt=RAIL_TOP-.03,inside=off(a,0,a.bed-1),gy=(p:typeof a)=>onSummitTrackS(p.s)?p.bed:0;
@@ -302,13 +303,13 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
     for(const side of [-1,1])xdeck.quad(off(a,side,a.bed+yt),off(b,side,b.bed+yt),off(b,side*XING_FOOT,gy(b)+.01),off(a,side*XING_FOOT,gy(a)+.01),inside);
     // Nov 24 2026 (owner 13.png, "skewed slab" at West Beach): the deck's two ends are closed down to the ground (it was a thin
     // sheet with open ends over the cut ballast, reading as a plank lying askew); the end faces also cap the ballast's section.
-    for(const [p,q,first] of [[a,b,Math.abs(a.s-xing.s0)<1e-4],[b,a,Math.abs(b.s-xing.s1)<1e-4]] as const){if(!first)continue;
+    for(const [p,q,first] of [[a,b,Math.abs(a.s-xing.s0)<1e-4],[b,a,Math.abs(b.s-xing.s1)<1e-4]] as const){if(paceDue())yield;if(!first)continue;
      const g=gy(p)-.06,inn=[p.x+(q.x-p.x)*.5,p.bed,p.z+(q.z-p.z)*.5];
      xdeck.quad(off(p,-1,p.bed+yt),off(p,1,p.bed+yt),off(p,1,g),off(p,-1,g),inn);
      for(const side of [-1,1])xdeck.quad(off(p,side,p.bed+yt),off(p,side*XING_FOOT,gy(p)+.01),off(p,side*XING_FOOT,g),off(p,side,g),inn);}}
    // Sleepers every 1 m (two per row) on ballast; the sea wall and the trestle carry them too.
    if(lite&&!xing){if(a.kind===TrackKind.Sea||b.kind===TrackKind.Sea)sleepers.quad(off(a,-1.15,a.bed+SLEEPER_TOP),off(b,-1.15,b.bed+SLEEPER_TOP),off(b,1.15,b.bed+SLEEPER_TOP),off(a,1.15,a.bed+SLEEPER_TOP),off(a,0,a.bed-1));}
-   else for(const f of [.25,.75]){const sf=ra.s+TRACK_DS*f;if(sf<a.s||sf>=(b===rb?ra.s+TRACK_DS:b.s))continue;/* this part of the row only */const x=ra.x+(rb.x-ra.x)*f,z=ra.z+(rb.z-ra.z)*f,y=ra.bed+(rb.bed-ra.bed)*f;if(!xing){/* Nov 23 2026 (heat): the top face only (2 tris, was 6): the 0.1 m sides never read from the game's camera. */const T0=[x-a.tx*.13+a.tz*1.15,y+SLEEPER_TOP,z-a.tz*.13-a.tx*1.15],T1=[x+a.tx*.13+a.tz*1.15,y+SLEEPER_TOP,z+a.tz*.13-a.tx*1.15],T2=[x+a.tx*.13-a.tz*1.15,y+SLEEPER_TOP,z+a.tz*.13+a.tx*1.15],T3=[x-a.tx*.13-a.tz*1.15,y+SLEEPER_TOP,z-a.tz*.13+a.tx*1.15];sleepers.quad(T0,T1,T2,T3,[x,y,z]);}}
+   else for(const f of [.25,.75]){if(paceDue())yield;const sf=ra.s+TRACK_DS*f;if(sf<a.s||sf>=(b===rb?ra.s+TRACK_DS:b.s))continue;/* this part of the row only */const x=ra.x+(rb.x-ra.x)*f,z=ra.z+(rb.z-ra.z)*f,y=ra.bed+(rb.bed-ra.bed)*f;if(!xing){/* Nov 23 2026 (heat): the top face only (2 tris, was 6): the 0.1 m sides never read from the game's camera. */const T0=[x-a.tx*.13+a.tz*1.15,y+SLEEPER_TOP,z-a.tz*.13-a.tx*1.15],T1=[x+a.tx*.13+a.tz*1.15,y+SLEEPER_TOP,z+a.tz*.13-a.tx*1.15],T2=[x+a.tx*.13-a.tz*1.15,y+SLEEPER_TOP,z+a.tz*.13+a.tx*1.15],T3=[x-a.tx*.13-a.tz*1.15,y+SLEEPER_TOP,z-a.tz*.13+a.tx*1.15];sleepers.quad(T0,T1,T2,T3,[x,y,z]);}}
    if(a.kind!==TrackKind.Sea&&b.kind!==TrackKind.Sea&&!xing){// Ballast: one continuous trapezoid strip on every land row (Nov 23 2026: was broken into
     // slabs round the crossings); it stops only under a crossing deck. On the bridge-head embankment (bed above the ground, trackProfile
     // RAMP_LAND) its sides run on down to the ground, widening as they go.
@@ -323,7 +324,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
     wallTop.quad(off(a,-h,top),off(b,-h,top),off(b,h,top),off(a,h,top),inside);
     wall.quad(off(a,-h,foot),off(b,-h,foot),off(b,-h,top),off(a,-h,top),inside);wall.quad(off(a,h,foot),off(b,h,foot),off(b,h,top),off(a,h,top),inside);}
    if(a.kind===TrackKind.Sea&&b.kind===TrackKind.Sea){// Trestle deck: two girders under the rails (a bridge-head row: bridgeHead).
-    for(const side of [-1,1]){const v=side*RAIL_HALF_GAUGE,w=.2,top=a.bed+SLEEPER_TOP-.1,bot=a.bed-.4,topB=b.bed+SLEEPER_TOP-.1,botB=b.bed-.4,inside=off(a,v,a.bed-.15);
+    for(const side of [-1,1]){if(paceDue())yield;const v=side*RAIL_HALF_GAUGE,w=.2,top=a.bed+SLEEPER_TOP-.1,bot=a.bed-.4,topB=b.bed+SLEEPER_TOP-.1,botB=b.bed-.4,inside=off(a,v,a.bed-.15);
      girders.quad(off(a,v-w,bot),off(b,v-w,botB),off(b,v-w,topB),off(a,v-w,top),inside);girders.quad(off(a,v+w,bot),off(b,v+w,botB),off(b,v+w,topB),off(a,v+w,top),inside);girders.quad(off(a,v-w,bot),off(b,v-w,botB),off(b,v+w,botB),off(a,v+w,bot),inside);}}
    // Catenary: a pole with its cantilever arm every ~POLE_STEP m (right side; platforms are all on the left), not at crossings.
    // (and never on a west-park trail: the pole slides along to the next row clear of it)
@@ -345,9 +346,9 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
     // Looks 2 (Nov 24 2026): the thin arm, brace and dropper go in the catenary mesh (near-camera fade); lite keeps the arm here.
     if(lite)poles.beam([P[0],a.bed+WIRE_Y+.4,P[2]],off(a,.25,a.bed+WIRE_Y+.4),.05,true);
     else if(SOFTP){const Y=a.bed+WIRE_Y,arm:number[][]=[],br:number[][]=[];
-     for(let k=0;k<=6;k++){const u=k/6;arm.push(off(a,-2.75+3.0*u,Y+.4+.1*Math.sin(Math.PI*Math.min(1,u*1.1))));}// bowed up mid-span, back to Y+.4 by the dropper
+     for(let k=0;k<=6;k++){if(paceDue())yield;const u=k/6;arm.push(off(a,-2.75+3.0*u,Y+.4+.1*Math.sin(Math.PI*Math.min(1,u*1.1))));}// bowed up mid-span, back to Y+.4 by the dropper
      const e=arm[6],e2=off(a,.29,Y+.4),e3=off(a,.305,Y+.4);catArm.tube([...arm,e2,e3],[.05,.05,.05,.05,.05,.048,.045,.032,0],6);
-     for(let k=0;k<=6;k++){const u=k/6,v=-2.66+2.42*u,h=Y-.3+.68*u-.22*Math.sin(Math.PI*u);br.push(off(a,v,h));}catArm.tube(br,[.04,.035,.035,.035,.035,.035,.03],5);void e;
+     for(let k=0;k<=6;k++){if(paceDue())yield;const u=k/6,v=-2.66+2.42*u,h=Y-.3+.68*u-.22*Math.sin(Math.PI*u);br.push(off(a,v,h));}catArm.tube(br,[.04,.035,.035,.035,.035,.035,.03],5);void e;
      catArm.beam(off(a,0,a.bed+WIRE_Y+.4),off(a,0,a.bed+WIRE_Y),.025,true);}
     else{catArm.beam([P[0],a.bed+WIRE_Y+.4,P[2]],off(a,.25,a.bed+WIRE_Y+.4),.05,true);catArm.beam(off(a,-2.6,a.bed+WIRE_Y-.3),off(a,-.2,a.bed+WIRE_Y+.38),.035,true);
      catArm.beam(off(a,0,a.bed+WIRE_Y+.4),off(a,0,a.bed+WIRE_Y),.025,true);}
@@ -355,31 +356,31 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   }
   // Trestle piers in this chunk: a cap beam across and two columns down into the sea. Nov 24 2026 (South Bridge): a pier taller
   // than 2.6 m gets a tie beam and X braces between its columns (a trestle bent); the main span's two piers are heavier.
-  for(const p of L.piers){const i=Math.round(p.s/TRACK_DS);if(i<c0||i>=c1)continue;
+  for(const p of L.piers){if(paceDue())yield;const i=Math.round(p.s/TRACK_DS);if(i<c0||i>=c1)continue;
    const capY=p.bed-.6,half=p.main?MAIN_COLUMN_HALF:PIER_COLUMN_HALF,top=capY-.2,foot=-3.2;piers.box(p.x,capY,p.z,p.tx,p.tz,p.main?.6:.35,p.main?1.75:1.55,.2,false);
    const col=(side:number,y:number)=>[p.x+p.tz*PIER_COLUMN_OFFSET*side,y,p.z-p.tx*PIER_COLUMN_OFFSET*side];
-   for(const side of [-1,1]){const c=col(side,0);piers.box(c[0],(top+foot)/2,c[2],p.tx,p.tz,half,half,(top-foot)/2);}
+   for(const side of [-1,1]){if(paceDue())yield;const c=col(side,0);piers.box(c[0],(top+foot)/2,c[2],p.tx,p.tz,half,half,(top-foot)/2);}
    if(top>2.6){const lo=.6,mid=(lo+top)/2,r=.07;// braces stop short of the water (the bents' own feet stand in it)
     for(const y of [lo,mid])piers.beam(col(-1,y),col(1,y),r+.02);
-    for(const [y0,y1] of [[lo,mid],[mid,top-.05]] as const){piers.beam(col(-1,y0),col(1,y1),r,true);piers.beam(col(1,y0),col(-1,y1),r,true);}}}
+    for(const [y0,y1] of [[lo,mid],[mid,top-.05]] as const){if(paceDue())yield;piers.beam(col(-1,y0),col(1,y1),r,true);piers.beam(col(1,y0),col(-1,y1),r,true);}}}
   // The main span over the channel: a steel pony truss each side (Pratt panels, inclined end posts) on cross girders under the deck,
   // merged into the rails' paint (same grey steel, no new paint or draw). Built once, in the chunk that holds the span's middle.
   {const mi=Math.round(SOUTH_BRIDGE.mid/TRACK_DS);if(mi>=c0&&mi<c1){const t=bridgeTruss(L.profile);rails.p.push(...t.p);rails.n.push(...t.n);}}
-  emit(rails,C.rail,ox,oz);emit(railTops,C.railTop,ox,oz);{const m=emit(sleepers,C.sleeper,ox,oz);/* comic: sleeper variety (weathered, new, tarred: a tint per sleeper, no geometry) */if(m&&comic&&!lite){const N=sleepers.p.length,t=new Float32Array(N),V=[[1,1,1],[.8,.8,.82],[1.14,1.1,1.02],[.9,.94,.98],[.66,.66,.7],[1.06,1,.92],[1,1,1],[.86,.84,.8]];for(let k=0;k<N;k+=18){const h=Math.sin((sleepers.p[k]*12.9898+sleepers.p[k+2]*78.233))*43758.5453,v=V[Math.floor((h-Math.floor(h))*V.length)];for(let j=0;j<18;j+=3){t[k+j]=v[0];t[k+j+1]=v[1];t[k+j+2]=v[2];}}m.userData.vertexTint=t;}}emit(ballast,C.ballast,ox,oz);emit(girders,C.girder,ox,oz);emit(piers,comic?'#8a6b4e':C.pier,ox,oz);/* comic (owner 272: the pale pier 'reads as plastic'): a weathered timber tone */
+  emit(rails,C.rail,ox,oz);emit(railTops,C.railTop,ox,oz);{const m=emit(sleepers,C.sleeper,ox,oz);/* comic: sleeper variety (weathered, new, tarred: a tint per sleeper, no geometry) */if(m&&comic&&!lite){const N=sleepers.p.length,t=new Float32Array(N),V=[[1,1,1],[.8,.8,.82],[1.14,1.1,1.02],[.9,.94,.98],[.66,.66,.7],[1.06,1,.92],[1,1,1],[.86,.84,.8]];for(let k=0;k<N;k+=18){if(paceDue())yield;const h=Math.sin((sleepers.p[k]*12.9898+sleepers.p[k+2]*78.233))*43758.5453,v=V[Math.floor((h-Math.floor(h))*V.length)];for(let j=0;j<18;j+=3){if(paceDue())yield;t[k+j]=v[0];t[k+j+1]=v[1];t[k+j+2]=v[2];}}m.userData.vertexTint=t;}}emit(ballast,C.ballast,ox,oz);emit(girders,C.girder,ox,oz);emit(piers,comic?'#8a6b4e':C.pier,ox,oz);/* comic (owner 272: the pale pier 'reads as plastic'): a weathered timber tone */
   emit(wall,C.wall,ox,oz);emit(wallTop,C.wallTop,ox,oz);emit(poles,C.pole,ox,oz);emit(xdeck,C.crossDeck,ox,oz);emit(bedTop,C.sleeperBed,ox,oz);emit(rocks,C.wall,ox,oz);emit(footings,C.wall,ox,oz);/* the abutments' own stone paint: same batch, no new draw */
- }
+ }if(paceDue())yield;
 
  // Level crossings: the deck is in the row loop above; poles, crossbuck, lamps, arms, bell and colliders are Phase 2's crossing
  // machines (trainRunning.ts buildCrossing), so Phase 1's static unlit poles/lamps were removed at the Phase 3 merge.
 
  // ------------------------------------------------------------------ stations
  // snap-next liveOnly: the stations, their boards and the stamp signs are baked (chunks / leftovers; the boards' picture = the atlas)
- const boardMat=liveOnly?null as unknown as T.Material:tools.boardMaterial(stationAtlas,'tex:station-board:atlas');
- const signPos:number[]=[],signNor:number[]=[],signUv:number[]=[];
+ const boardMat=liveOnly?null as unknown as T.Material:tools.boardMaterial(stationAtlas,'tex:station-board:atlas');if(paceDue())yield;
+ const signPos:number[]=[],signNor:number[]=[],signUv:number[]=[];if(paceDue())yield;
  if(!liveOnly){for(const st of TRAIN_STATIONS)buildStation(st);
  // The five stamp-stand signs: ONE textured mesh (both faces of every sign, ~20 triangles), the line's only added draw.
  {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(signPos,3));g.setAttribute('normal',new T.Float32BufferAttribute(signNor,3));g.setAttribute('uv',new T.Float32BufferAttribute(signUv,2));g.computeBoundingSphere();
-  const m=new T.Mesh(g,boardMat);m.name='station-stamp-signs';m.userData.train=true;m.userData.skipRoofObstacle=true;town.add(m);}}
+  const m=new T.Mesh(g,boardMat);m.name='station-stamp-signs';m.userData.train=true;m.userData.skipRoofObstacle=true;town.add(m);}}if(paceDue())yield;
  function buildStation(st:TrainStation){
   const c=trackAt(st.s),i0=Math.round(st.s/TRACK_DS)%n,bed=BED[i0],south=st.id==='south',top=bed+STATION_PLATFORM_Y,sg=st.side;
   const nrm=leftNormal(c.tx,c.tz),P=(u:number,v:number,y:number)=>[c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v];
@@ -506,15 +507,15 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    for(const [u0,u1] of [[9.5-1.52,9.5+1.52],[-12.5-1.01,-12.5+1.01]]){const nCell=Math.ceil((u1-u0)/.5);for(let k=0;k<=nCell;k++){const a=P(u0+(u1-u0)*k/nCell,v0+2.12,0);solid({x:a[0],z:a[2],w:.45,d:.45});STATION_SIGN_FEET.push(a[0],a[2]);}}
    emit(posts,C.timber,ox,oz);}
   board(-12.5,v0+2.08,top+1.75,1.9,.54,1,[0,LINE_ROW0/1024,.5,1]);board(-12.5,v0+2.16,top+1.75,1.9,.54,-1,[0,LINE_ROW0/1024,.5,1]);
- }
+ }if(paceDue())yield;
 
  // ------------------------------------------------------------------ Summit tunnel: portals (paint) and the tube (own mesh)
- const portalArch=()=>{const s=new T.Shape(),r=TUNNEL_HALF_WIDTH,spring=2.4;s.moveTo(-r,-.3);s.lineTo(-r,spring);s.absarc(0,spring,r,Math.PI,0,true);s.lineTo(r,-.3);s.lineTo(-r,-.3);return s;};
+ const portalArch=()=>{const s=new T.Shape(),r=TUNNEL_HALF_WIDTH,spring=2.4;s.moveTo(-r,-.3);s.lineTo(-r,spring);s.absarc(0,spring,r,Math.PI,0,true);s.lineTo(r,-.3);s.lineTo(-r,-.3);return s;};if(paceDue())yield;
  // Nov 23 2026 (owner: the portals were upright 21 m slabs poking out of the hill, with a stray block on top): each portal is now a
  // battered stone headwall PORTAL_HALF m either side, leaning back into the slope (PORTAL_LEAN per metre up), its top edge laid
  // along the carved ground at its face (never above the hill), an arch ring round the mouth, and two wing walls running out along
  // the cutting's banks with their tops on the bank. No coping slab, no hood box. Same two paints as before (stone, stoneDark).
- for(const p of liveOnly?[]:[TUNNEL.west,TUNNEL.east]){const west=p===TUNNEL.west,t=trackAt(p.s),o={x:west?-t.tx:t.tx,z:west?-t.tz:t.tz},a={x:o.z,z:-o.x};
+ for(const p of liveOnly?[]:[TUNNEL.west,TUNNEL.east]){if(paceDue())yield;const west=p===TUNNEL.west,t=trackAt(p.s),o={x:west?-t.tx:t.tx,z:west?-t.tz:t.tz},a={x:o.z,z:-o.x};
   const R=TUNNEL_HALF_WIDTH,ringR=R+.85,depth=1.5,lean=PORTAL_LEAN,half=PORTAL_HALF;
   const groundAt=(v:number,u:number)=>summitGround(p.x+a.x*v+o.x*u,p.z+a.z*v+o.z*u)-TUNNEL_BED;
   // Nov 24 2026 (owner: a wing slab stood proud of the hillside by the west portal, fins at the headwall ends): the drawn hill is a
@@ -523,7 +524,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   const lowAt=(v:number,u:number)=>{let m=Infinity;for(const dv of [-.8,0,.8])for(const du of [-.6,0,.8,1.8])m=Math.min(m,groundAt(v+dv,u+du));return m;};
   const archTop=(v:number)=>Math.abs(v)<ringR?2.4+Math.sqrt(ringR*ringR-v*v):0;
   const shape=new T.Shape();shape.moveTo(-half,-.6);shape.lineTo(half,-.6);
-  for(let v=half;v>=-half-1e-6;v-=.7){const top=Math.max(archTop(v)+.25,lowAt(v,depth*.5)+.25,Math.abs(v)<ringR+.6?1.1:-.35);/* past the ring the ends follow the ground down (no block where the bank falls away) */shape.lineTo(v,Math.min(top,2.4+ringR+.6));}
+  for(let v=half;v>=-half-1e-6;v-=.7){if(paceDue())yield;const top=Math.max(archTop(v)+.25,lowAt(v,depth*.5)+.25,Math.abs(v)<ringR+.6?1.1:-.35);/* past the ring the ends follow the ground down (no block where the bank falls away) */shape.lineTo(v,Math.min(top,2.4+ringR+.6));}
   shape.lineTo(-half,-.6);shape.holes.push(portalArch());
   const basis=new T.Matrix4().makeBasis(new T.Vector3(a.x,0,a.z),new T.Vector3(0,1,0),new T.Vector3(o.x,0,o.z));
   const wallG=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:10});
@@ -536,24 +537,24 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   // curve (r R+.08 .. R+.62, a ~6 cm mortar line of the wall's own stone between them), each a low pillow: flush with the leaning
   // face at its edges, 3.5 cm proud in the middle, smooth normals (soft rounded edges). `?soft=0`: the old square tiles.
   if(softOn()){const r0=R+.08,r1=R+.62,D=Math.PI/10,gap=.012,NA=4,NR=3,S=(th:number,r:number,f:number)=>{const x0=Math.cos(th)*r,y0=2.4+Math.sin(th)*r;return P(x0,depth-y0*lean+.004+f,y0);};
-   for(let k=0;k<=10;k++){const t0=Math.max(-D/2,D*k-D/2+gap),t1=Math.min(Math.PI+D/2,D*k+D/2-gap),pill=(fa:number,fr:number)=>.035*Math.pow(Math.sin(Math.PI*fa)*Math.sin(Math.PI*fr),.45);
+   for(let k=0;k<=10;k++){if(paceDue())yield;const t0=Math.max(-D/2,D*k-D/2+gap),t1=Math.min(Math.PI+D/2,D*k+D/2-gap),pill=(fa:number,fr:number)=>.035*Math.pow(Math.sin(Math.PI*fa)*Math.sin(Math.PI*fr),.45);
     const at=(i:number,j:number)=>{const fa=i/NA,fr=j/NR,th=t0+(t1-t0)*fa,r=r0+(r1-r0)*fr,e=.02,pp=S(th,r,pill(fa,fr)),
       pa=S(th+e/r,r,pill(Math.min(1,fa+.05),fr)),pr=S(th,r+e,pill(fa,Math.min(1,fr+.05))),u=[pa[0]-pp[0],pa[1]-pp[1],pa[2]-pp[2]],v=[pr[0]-pp[0],pr[1]-pp[1],pr[2]-pp[2]];
       let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[0]*o.x+n[2]*o.z<0)n=[-n[0],-n[1],-n[2]];const l=Math.hypot(n[0],n[1],n[2])||1;return {p:pp,n:[n[0]/l,n[1]/l,n[2]/l]};};
-    for(let i=0;i<NA;i++)for(let j=0;j<NR;j++){const A0=at(i,j),A1=at(i+1,j),B1=at(i+1,j+1),B0=at(i,j+1);gd.triO(A0.p,A1.p,B1.p,A0.n,A1.n,B1.n);gd.triO(A0.p,B1.p,B0.p,A0.n,B1.n,B0.n);}}}
-  else for(let k=0;k<=10;k++){const ang=Math.PI*k/10,x0=Math.cos(ang)*(R+.25),y0=2.4+Math.sin(ang)*(R+.25),u=depth-y0*lean+.02;gd.box(p.x+a.x*x0+o.x*u,B+y0,p.z+a.z*x0+o.z*u,a.x,a.z,.32,.04,.32);}
+    for(let i=0;i<NA;i++)for(let j=0;j<NR;j++){if(paceDue())yield;const A0=at(i,j),A1=at(i+1,j),B1=at(i+1,j+1),B0=at(i,j+1);gd.triO(A0.p,A1.p,B1.p,A0.n,A1.n,B1.n);gd.triO(A0.p,B1.p,B0.p,A0.n,B1.n,B0.n);}}}
+  else for(let k=0;k<=10;k++){if(paceDue())yield;const ang=Math.PI*k/10,x0=Math.cos(ang)*(R+.25),y0=2.4+Math.sin(ang)*(R+.25),u=depth-y0*lean+.02;gd.box(p.x+a.x*x0+o.x*u,B+y0,p.z+a.z*x0+o.z*u,a.x,a.z,.32,.04,.32);}
   // Nov 27 2026 (owner 155: "a dark brown wedge / flap poking out of the hillside left of the portal"): the wing walls are gone. Their
   // top took the bank's lowest ground, so on the drawn (coarser) hill they lay as a dark blade along the cutting from the play camera's
   // angle (picked: the stoneDark wing, 5 m out of the west mouth). The 13 m headwall alone meets the carved banks.
-  if(WING_LENGTH>0)for(const sg of [-1,1]){const v0=sg*(R+.6),v1=sg*(R+1.4),inside=P(sg*(R+1),3,-2);let prev:number[][]|null=null;
-   for(let u=depth-.1;u<=depth+WING_LENGTH+1e-6;u+=.75){const top=Math.max(.3,Math.min(lowAt(v1+sg*.3,u)-.05,1.5));/* low, on the bank behind it (no fins) */const cur=[P(v0,u,-.4),P(v0,u,top),P(v1,u,top),P(v1,u,-.4)];
+  if(WING_LENGTH>0)for(const sg of [-1,1]){if(paceDue())yield;const v0=sg*(R+.6),v1=sg*(R+1.4),inside=P(sg*(R+1),3,-2);let prev:number[][]|null=null;
+   for(let u=depth-.1;u<=depth+WING_LENGTH+1e-6;u+=.75){if(paceDue())yield;const top=Math.max(.3,Math.min(lowAt(v1+sg*.3,u)-.05,1.5));/* low, on the bank behind it (no fins) */const cur=[P(v0,u,-.4),P(v0,u,top),P(v1,u,top),P(v1,u,-.4)];
     if(prev){g.quad(prev[0],cur[0],cur[1],prev[1],inside);g.quad(prev[1],cur[1],cur[2],prev[2],inside);g.quad(prev[2],cur[2],cur[3],prev[3],inside);}prev=cur;}
    if(prev)g.quad(prev[0],prev[1],prev[2],prev[3],P(sg*(R+1),0,-2));}
   // Comic coverage (Nov 28): a keystone proud of the ring's crown, impost blocks where the arch springs, and a dressed stone tablet on
   // each side of the mouth (a framed panel with three cut lines). Paint batch only (0 draw calls); nothing above the hill, no colliders.
   const gk=new Geo();if(comic){const face=(y:number,out:number)=>depth-y*lean+out,ky=2.4+R+.4;
    gd.box(...P(0,face(ky,.1),ky-.1) as [number,number,number],a.x,a.z,.34,.12,.42,false);gd.box(...P(0,face(ky+.3,.14),ky+.36) as [number,number,number],a.x,a.z,.4,.14,.05,false);
-   for(const sg of [-1,1]){gd.box(...P(sg*(R+.35),face(2.3,.08),2.16) as [number,number,number],a.x,a.z,.42,.1,.14,false);
+   for(const sg of [-1,1]){if(paceDue())yield;gd.box(...P(sg*(R+.35),face(2.3,.08),2.16) as [number,number,number],a.x,a.z,.42,.1,.14,false);
     const v=sg*(R+1.05);gd.box(...P(v,face(1.2,.04),.95) as [number,number,number],a.x,a.z,.36,.07,.27,false);gk.box(...P(v,face(1.2,.11),.97) as [number,number,number],a.x,a.z,.29,.04,.2,false);
     for(const dy of [-.08,.04,.16])gd.box(...P(v,face(1.2,.15),.97+dy) as [number,number,number],a.x,a.z,.2,.012,.012,false);}}
   const ox=Math.round(p.x),oz=Math.round(p.z);emit(g,C.stoneDark,ox,oz);emit(gd,C.stoneDark,ox,oz);emit(gk,C.stone,ox,oz);
@@ -561,28 +562,28 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   // POLISH 4: a dark floor through the headwall's arched hole (the summit terrain is cut out of the opening: summitIsleWorld)
   {const fl=new Geo(),R2=TUNNEL_HALF_WIDTH;fl.quad(P(-R2,-.15,-.02),P(R2,-.15,-.02),P(R2,depth+.4,-.02),P(-R2,depth+.4,-.02),P(0,1,-2));emit(fl,tunnelOn()||comic?'#4f4840':C.mouth,ox,oz);}/* Nov 27 2026 (owner 155: a pale grey slab at the mouth): the sunlit paint read pale; now the bore floor's dark ballast */
   solid(...portalColliders(p.x,p.z,o,a,half));
- }
- const W=TUNNEL.west,E=TUNNEL.east,cam=new T.Vector3(),tW=trackAt(W.s),tE=trackAt(E.s);
- const litTube=tunnelOn()||comic,CB=comic&&comicBoreOn(),tubeRoot=new T.Group();let boreStats:BoreStats|null=null,boreDepth=-1;tubeRoot.name='train-tunnel';const tube=litTube?buildLitTube():buildTube();tubeRoot.add(tube);const plug=litTube?buildPlug():null;if(plug)tubeRoot.add(plug);const tubeIn=(tube.material as T.Material).userData.tubeIn as {value:number}|undefined,tubeNight=(tube.material as T.Material).userData.tubeNight as {value:number}|undefined;
+ }if(paceDue())yield;
+ const W=TUNNEL.west,E=TUNNEL.east,cam=new T.Vector3(),tW=trackAt(W.s),tE=trackAt(E.s);if(paceDue())yield;
+ const litTube=tunnelOn()||comic,CB=comic&&comicBoreOn(),tubeRoot=new T.Group();if(paceDue())yield;let boreStats:BoreStats|null=null,boreDepth=-1;if(paceDue())yield;tubeRoot.name='train-tunnel';if(paceDue())yield;const tube=litTube?buildLitTube():buildTube();if(paceDue())yield;tubeRoot.add(tube);if(paceDue())yield;const plug=litTube?buildPlug():null;if(paceDue())yield;if(plug)tubeRoot.add(plug);if(paceDue())yield;const tubeIn=(tube.material as T.Material).userData.tubeIn as {value:number}|undefined,tubeNight=(tube.material as T.Material).userData.tubeNight as {value:number}|undefined;if(paceDue())yield;
  // Comic: the messenger wire, support to support (a span over ~70 m is the tunnel or a gap in the poles: none there), sagging to
  // 8 cm over the contact wire at mid-span, with a dropper every ~8 m.
- if(!lite&&comic)for(let k=0;k<catPoles.length;k++){const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=i1-i0,span=rows*TRACK_DS;if(rows<2||span>70)continue;
+ if(!lite&&comic)for(let k=0;k<catPoles.length;k++){if(paceDue())yield;const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=i1-i0,span=rows*TRACK_DS;if(rows<2||span>70)continue;
   const sag=Math.min(.32,span*span/2600),lift=(j:number)=>{const u=j/rows;return .4-sag*4*u*(1-u);};
-  let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){const B=wireRing(i0+j,lift(j));wireSeg(A,B,i0+j-1);A=B;
-   if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}
- if(comic&&!lite&&!liveOnly&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}
- const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();
+  let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){if(paceDue())yield;const B=wireRing(i0+j,lift(j));wireSeg(A,B,i0+j-1);A=B;
+   if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}if(paceDue())yield;
+ if(comic&&!lite&&!liveOnly&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}if(paceDue())yield;
+ const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();if(paceDue())yield;
  // Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the comic wire's number[] lists (~6.6 MB) are copied into the
  // catenary's typed arrays above and never read again; the returned closures kept them alive.
- if(memOn('scratch')){cw.p=[];cw.n=[];cw.c=[];cw.r=[];}
+ if(memOn('scratch')){cw.p=[];cw.n=[];cw.c=[];cw.r=[];}if(paceDue())yield;
  // Heat trim 2 (Nov 30 2026, comicHeatTrim.ts comicTiles; comic look): the wire was ONE mesh round the whole loop (~33k triangles drawn at
  // every spot). As tiles (same attributes, same material) frustum culling drops the stretches off screen; the bounds take the comic
  // shader's widening (up to 80 x WIRE_R). Deep in the Summit bore (boreDepth > BORE_HIDE.depth, the island chunks' rule, world.ts) the
  // tiles further than BORE_HIDE.mouth m from both mouths are not drawn either: the bore's walls hide them.
- const catTiles:T.Mesh[]=[],catFar:T.Mesh[]=[];let catDeep=false;const catBore=comicTrim2('bore');
- if(cat&&comicTrim2('tiles')){for(const geo of comicTiles(cat.geometry,TILE_CELL.wire,WIRE_R*80+.2)){const m=cat.clone();m.geometry=geo;m.onBeforeRender=cat.onBeforeRender;catTiles.push(m);tubeRoot.add(m);
+ const catTiles:T.Mesh[]=[],catFar:T.Mesh[]=[];if(paceDue())yield;let catDeep=false;if(paceDue())yield;const catBore=comicTrim2('bore');if(paceDue())yield;
+ if(cat&&comicTrim2('tiles')){for(const geo of comicTiles(cat.geometry,TILE_CELL.wire,WIRE_R*80+.2)){if(paceDue())yield;const m=cat.clone();m.geometry=geo;m.onBeforeRender=cat.onBeforeRender;catTiles.push(m);tubeRoot.add(m);
    const b=geo.boundingSphere!;if(Math.hypot(b.center.x-W.x,b.center.z-W.z)-b.radius>BORE_HIDE.mouth&&Math.hypot(b.center.x-E.x,b.center.z-E.z)-b.radius>BORE_HIDE.mouth)catFar.push(m);}}
- else if(cat)tubeRoot.add(cat);// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
+ else if(cat)tubeRoot.add(cat);if(paceDue())yield;// starts visible so the load-time compileAsync (islandWarm.ts) builds its program; update() hides it on the first frame
  return {
   /** Added to the scene after the batching pass (its own mesh, never merged). */
   tubeRoot,
@@ -652,7 +653,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
     vCatW=(modelMatrix*vec4(transformed,1.0)).xyz;`);
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCatW;varying float vCatArm;').replace('#include <clipping_planes_fragment>',
     `#include <clipping_planes_fragment>\nif(vCatArm>.5){float cd=distance(vCatW,cameraPosition),ck=clamp((cd-${CAT_FADE_NEAR.toFixed(2)})/${(CAT_FADE_FAR-CAT_FADE_NEAR).toFixed(2)},0.,1.);if(ck<1.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)>=ck)discard;}`);};
-  const m=new T.Mesh(geo,mat);if(comic){const sz=new T.Vector2();m.onBeforeRender=r=>{const t=r.getRenderTarget();catH.value=t?t.height:r.getDrawingBufferSize(sz).y;};}m.name='train-catenary';m.matrixAutoUpdate=false;m.castShadow=false;m.receiveShadow=false;m.userData.train=true;m.userData.ownDraw=true;return m;}
+  const m=new T.Mesh(geo,mat);if(comic){const sz=new T.Vector2();m.onBeforeRender=r=>{const t=r.getRenderTarget();catH.value=t?t.height:r.getDrawingBufferSize(sz).y;};}m.name='train-catenary';m.matrixAutoUpdate=false;m.castShadow=false;m.receiveShadow=false;m.userData.train=true;m.userData.ownDraw=true;return m;}if(paceDue())yield;
  /** Nov 27 2026 (owner 159: "from far away the tunnel is white"): past TUBE_SHOW the bore is not drawn and the open arch showed the
   *  sky through the hill's cut. A dark plug instead (one arch-shaped fan per portal, 2.6 m in, warm-dark centre to the lining's shade
   *  at the rim, ~40 tris, one draw only while the tube is NOT drawn: they swap at TUBE_SHOW, so the far view costs no more). */
@@ -667,8 +668,8 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
    for(let k=0;k<rim.length;k++){const a=rim[k],b=rim[(k+1)%rim.length],A0=Q(a[0],a[1],U0),B0=Q(b[0],b[1],U0),A1=Q(a[0],a[1],u),B1=Q(b[0],b[1],u);
     pos.push(...A0,...B0,...B1,...A0,...B1,...A1);col.push(c1.r,c1.g,c1.b,c1.r,c1.g,c1.b,c0.r,c0.g,c0.b,c1.r,c1.g,c1.b,c0.r,c0.g,c0.b,c0.r,c0.g,c0.b);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeBoundingSphere();
-  const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));m.name='train-tunnel-plug';m.matrixAutoUpdate=false;m.userData.ownDraw=true;m.visible=false;return m;}
- function insideTunnel(x:number,z:number){const t=trackAt(W.s),dx=E.x-W.x,dz=E.z-W.z,l2=dx*dx+dz*dz,f=((x-W.x)*dx+(z-W.z)*dz)/l2;void t;if(f<0||f>1)return false;return Math.abs((x-W.x)*dz-(z-W.z)*dx)/Math.sqrt(l2)<TUNNEL_HALF_WIDTH+2;}
+  const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));m.name='train-tunnel-plug';m.matrixAutoUpdate=false;m.userData.ownDraw=true;m.visible=false;return m;}if(paceDue())yield;
+ function insideTunnel(x:number,z:number){const t=trackAt(W.s),dx=E.x-W.x,dz=E.z-W.z,l2=dx*dx+dz*dz,f=((x-W.x)*dx+(z-W.z)*dz)/l2;void t;if(f<0||f>1)return false;return Math.abs((x-W.x)*dz-(z-W.z)*dx)/Math.sqrt(l2)<TUNNEL_HALF_WIDTH+2;}if(paceDue())yield;
  function buildTube(){
   const pos:number[]=[],col:number[]=[],idx:number[]=[],prof:[number,number][]=[[-TUNNEL_HALF_WIDTH,0],[-TUNNEL_HALF_WIDTH,2.4]];for(let k=1;k<10;k++){const a=Math.PI-Math.PI*k/10;prof.push([Math.cos(a)*TUNNEL_HALF_WIDTH,2.4+Math.sin(a)*TUNNEL_HALF_WIDTH]);}prof.push([TUNNEL_HALF_WIDTH,2.4],[TUNNEL_HALF_WIDTH,0]);
   const len=E.s-W.s,step=3,rings=Math.ceil(len/step)+1,wallC=new T.Color('#4a4642'),lampC=new T.Color('#ffd99a'),tmp=new T.Color();
@@ -685,7 +686,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
   add(floor,C.ballast,.3);add(sl,C.sleeper,.35);add(rl,C.railTop,.55);
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeBoundingSphere();
   const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true}));m.name='train-tunnel-tube';m.matrixAutoUpdate=false;m.userData.ownDraw=true;return m;
- }
+ }if(paceDue())yield;
  /** The lit, see-through tunnel (Nov 26 2026, owner shots 132 / 133: "make the tunnel see through to the other side and if not,
   *  make it light and not dark"; "fix the ground inside the tunnel and give more details"). ONE mesh, ONE draw, unlit vertex colours
   *  (no lights, no textures, no passes), ~5k triangles, built once:
@@ -835,13 +836,15 @@ gl_FragColor.rgb*=1.-.45*tubeOut;`);
 gl_FragColor.rgb*=1.-.45*tubeOut;`);};
   mat.customProgramCacheKey=()=>'train-tunnel-lit'+(CB?'-comic':'');
   const m=new T.Mesh(g,mat);m.name='train-tunnel-tube';m.matrixAutoUpdate=false;m.userData.ownDraw=true;return m;
- }
+ }if(paceDue())yield;
  function portalColliders(x:number,z:number,o:{x:number;z:number},a:{x:number;z:number},half:number){const out:Obstacle[]=[];
   // The headwall either side of the arch (the arch itself stays open; the hill behind it is too steep to walk).
   for(let v=TUNNEL_HALF_WIDTH+.6;v<=half;v+=1.2)for(const sgn of [-1,1])out.push({x:x+a.x*v*sgn+o.x*.75,z:z+a.z*v*sgn+o.z*.75,w:1.3,d:1.3});
   // The wing walls along the banks (their outer, bank side is ground level near the top; the inner face is the cutting's wall).
   if(WING_LENGTH>0)for(let u=2;u<=1.5+WING_LENGTH;u+=1.2)for(const sgn of [-1,1]){const v=(TUNNEL_HALF_WIDTH+1)*sgn;out.push({x:x+a.x*v+o.x*u,z:z+a.z*v+o.z*u,w:1.1,d:1.1});}return out;}
 }
+/** title-smooth: the same build in one call (other callers, tests); the warm uses buildTrainWorld__steps. */
+export function buildTrainWorld(...a:Parameters<typeof buildTrainWorld__steps>){return drainSteps(buildTrainWorld__steps(...a));}
 
 // ---- The board atlas: 1024 × 1024. Rows 0-4: one station each, its name board's two faces (x 0-512 front, 512-1024 back, the
 // back's arrows swapped so they point the right way from that side). LINE_ROW0 down: the line board (same on every station).

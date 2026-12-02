@@ -9,7 +9,10 @@ import {SUMMIT_SHORE,SUMMIT_LAWN,SUMMIT_TERRACE,SUMMIT_PITCH,SUMMIT_FENCE,SUMMIT
 const pt=(p:IslePoint)=>`${Math.round(p.x*100)/100},${Math.round(p.z*100)/100}`;
 const pts=(list:IslePoint[])=>list.map(pt).join(' ');
 const SHORE=pts(SUMMIT_SHORE.filter((_,i)=>i%2===0)),LAWN=pts(SUMMIT_LAWN),TERRACE_PTS=pts(SUMMIT_TERRACE);
-const CONTOURS=[8,16,24,32,40,48].map((h,i)=>({h,fill:['#73a07a','#6e9b74','#68956d','#638f67','#5f8a63','#7d8f74'][i],points:pts(summitContour(h,144))}));
+// title-smooth (Dec 2 2026): the contours trace the peak's height field (6 x 144 rays): ~30 ms Chrome / ~80 ms WebKit phone at import,
+// inside the game module's one evaluation on the title. Built on the first map render instead (same strings; the map is never on the title).
+let contours:{h:number;fill:string;points:string}[]|null=null;
+const CONTOURS_LAZY=()=>contours??=[8,16,24,32,40,48].map((h,i)=>({h,fill:['#73a07a','#6e9b74','#68956d','#638f67','#5f8a63','#7d8f74'][i],points:pts(summitContour(h,144))}));
 const PATHS=SUMMIT_PATHS.map(p=>pts(p.filter((_,i)=>i%2===0||i===p.length-1)));
 const SANDBAR=(()=>{const side=(sign:number)=>SANDBAR_PATH.map((p,i)=>{const q=SANDBAR_PATH[Math.min(SANDBAR_PATH.length-1,i+1)],o=SANDBAR_PATH[Math.max(0,i-1)],tx=q.x-o.x,tz=q.z-o.z,l=Math.hypot(tx,tz)||1,w=sandbarHalfWidth(p.s)*sign;return {x:p.x+tz/l*w,z:p.z-tx/l*w};});
  return pts([...side(1),...side(-1).reverse()]);})();
@@ -24,7 +27,7 @@ export default function SummitIsleMap({localMap,pitchProps,labels=true,comic=fal
   <polygon data-summit-isle="shore" points={SHORE} fill={COMIC_MAP.sand}/>
   <polygon aria-label="Summit Isle grass" points={LAWN} fill={COMIC_MAP.grass} stroke={COMIC_MAP.grove} strokeWidth="1.4"/>
   <g aria-label="Summit Isle mountain (50 m)" data-summit-isle="mountain">
-   {CONTOURS.map((c,i)=><polygon key={c.h} points={c.points} fill={COMIC_CONTOURS[i]} stroke={COMIC_MAP.grove} strokeWidth={localMap?.5:.9} strokeLinejoin="round"/>)}
+   {CONTOURS_LAZY().map((c,i)=><polygon key={c.h} points={c.points} fill={COMIC_CONTOURS[i]} stroke={COMIC_MAP.grove} strokeWidth={localMap?.5:.9} strokeLinejoin="round"/>)}
    <polygon aria-label="Summit" points={TERRACE_PTS} fill="#b5df92" stroke={COMIC_MAP.ink} strokeWidth={localMap?.8:1.2} strokeLinejoin="round"/></g>
   {PATHS.map((p,i)=><polyline key={'summit-path'+i} points={p} fill="none" stroke={COMIC_MAP.paving} strokeWidth={SUMMIT_PATH_WIDTH} strokeLinejoin="round" strokeLinecap="round"/>)}
   <g aria-label="Summit 5s open practice pitch" data-summit-isle="pitch" {...pitchProps}>
@@ -40,7 +43,7 @@ export default function SummitIsleMap({localMap,pitchProps,labels=true,comic=fal
   <polygon data-summit-isle="shore" points={SHORE} fill="#f1d6a1" stroke="#e1d3ae" strokeWidth="4"/>
   <polygon aria-label="Summit Isle grass" points={LAWN} fill={INTERIOR_GRASS_COLOR}/>
   <g aria-label="Summit Isle mountain (50 m)" data-summit-isle="mountain">
-   {CONTOURS.map(c=><polygon key={c.h} points={c.points} fill={c.fill} stroke="#4c7550" strokeWidth={localMap?.45:.8} strokeOpacity=".6"/>)}
+   {CONTOURS_LAZY().map(c=><polygon key={c.h} points={c.points} fill={c.fill} stroke="#4c7550" strokeWidth={localMap?.45:.8} strokeOpacity=".6"/>)}
    <polygon aria-label="Summit" points={TERRACE_PTS} fill="#94b98f" stroke="#4c7550" strokeWidth={localMap?.8:1.2}/></g>
   {PATHS.map((p,i)=><polyline key={'summit-path'+i} points={p} fill="none" stroke="#dcdbb8" strokeWidth={SUMMIT_PATH_WIDTH} strokeLinejoin="round" strokeLinecap="round"/>)}
   <g aria-label="Summit 5s open practice pitch" data-summit-isle="pitch" {...pitchProps}>

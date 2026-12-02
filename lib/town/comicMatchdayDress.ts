@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Matchday dressing for the comic look (Nov 28 2026): the DRIP FC Stadium approach, dressed BY DATA with the matchday kit
  * (comicMatchday.ts) and the shared plaza kit (trees in grates, twin lamps, bike racks, bunting). Only built with `?look=comic`
@@ -245,10 +246,12 @@ export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Materi
 /** Every matchday place (world.ts, comic look only). One atlas texture and one material for all the lettering. */
 const SIGN_OF=new WeakMap<object,{material:T.Material}>();
 /** `late`: the places flagged `late` (world.ts calls this again after the west park), lettered from the first call's atlas. */
-export function dressMatchdayComic(t:BeachTools,late=false){let sign:{material:T.Material}|null=late?SIGN_OF.get(t.town)??null:null;
- let density:number|undefined;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('matchday');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}
- if(density===0)return [];
+export function* dressMatchdayComic__steps(t:BeachTools,late=false){let sign:{material:T.Material}|null=late?SIGN_OF.get(t.town)??null:null;if(paceDue())yield;
+ let density:number|undefined;if(paceDue())yield;if(typeof location!=='undefined'){const q=new URLSearchParams(location.search).get('matchday');if(q!==null&&q!==''&&Number.isFinite(+q))density=Math.max(0,Math.min(1,+q));}if(paceDue())yield;
+ if(density===0)return [];if(paceDue())yield;
  if(!late&&typeof document!=='undefined'){/* tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before */const texture=bakedTexture('tex:comic-matchday:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas');canvas.width=M.MATCH_ATLAS.w;canvas.height=M.MATCH_ATLAS.h;const ctx=canvas.getContext('2d');if(!ctx)return null;drawMatchdaySigns(ctx);return new T.CanvasTexture(canvas);})();
   if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
-   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-matchday-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};SIGN_OF.set(t.town,sign);}}
+   const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-matchday-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};SIGN_OF.set(t.town,sign);}}if(paceDue())yield;
  return COMIC_MATCHDAY.filter(d=>!!d.late===late).map(d=>dressMatchday(t,d,sign,density??d.density));}
+/** title-smooth: the same build in one call (other callers, tests); the warm uses dressMatchdayComic__steps. */
+export function dressMatchdayComic(...a:Parameters<typeof dressMatchdayComic__steps>){return drainSteps(dressMatchdayComic__steps(...a));}

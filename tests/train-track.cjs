@@ -63,7 +63,7 @@ const ROOT=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'
  assert(boards.size<=1,`one station board material (${boards.size})`);
  const cam=new T.PerspectiveCamera();cam.position.set(tt.TUNNEL.west.x-20,12,tt.TUNNEL.west.z+20);cam.updateMatrixWorld(true);w2.train.update(cam);/* Nov 26 2026 lit tunnel: near a portal the tube now SHOWS (its shader keeps only what is seen through a mouth); inside it is flagged */const tin=tube.material.userData.tubeIn;assert(tin?tube.visible&&tin.value===0:!tube.visible,'near a portal: lit tube shown with the outside flag (old: hidden)');{const m=tt.trackAt((tt.TUNNEL.west.s+tt.TUNNEL.east.s)/2);cam.position.set(m.x,tt.TUNNEL_BED+2,m.z);cam.updateMatrixWorld(true);w2.train.update(cam);assert(tube.visible,'shown inside the tube');if(tube.material.userData.tubeIn)assert(tube.material.userData.tubeIn.value===1,'inside flag');}
  cam.position.set(100,20,0);cam.updateMatrixWorld(true);w2.train.update(cam);assert(!tube.visible,'hidden in town');
- assert(/trainSwimBlocked\(x,z\)/.test(read('components/Town.tsx')),'Town: swimmers meet the piers');assert(/buildTrainWorld\(/.test(read('lib/town/world.ts')),'world builds the line');
+ assert(/trainSwimBlocked\(x,z\)/.test(read('components/Town.tsx')),'Town: swimmers meet the piers');assert(/(?:\(yield\* )?buildTrainWorld(?:__steps)?\(/.test(read('lib/town/world.ts')),'world builds the line');
  // Nov 23 2026 owner fixes. (a) Walking on the line: feet on the sleepers on land rows, on the deck at every crossing (all 5,
  // the causeway's 16 m included), sloping down to the ground off the ballast; Town feeds it to rooftopTravel's surface.
  {const P=tl.trainLayout().profile;let n=0;

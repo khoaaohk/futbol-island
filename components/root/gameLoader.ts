@@ -20,11 +20,18 @@ function prebuiltMathWanted():boolean{try{const q=new URLSearchParams(location.s
 const loadedFns:(()=>void)[]=[];
 /** release-2: run `fn` once the game JS has arrived (never starts the download itself; FIRST-VISIT-BYTES-DEC1 finding A). */
 export function onGameModuleLoaded(fn:()=>void){if(loaded)fn();else loadedFns.push(fn);}
-export function loadGameModule():Promise<GameModule|null>{
+/** title-smooth (Dec 2 2026): an idle load (the title's own, islandPreload.ts armTitleWarmNow) evaluates the game's code in stages
+ *  (gameStages.ts: one idle slot each, so no single task evaluates the whole graph); any other call (Play, Start, RootSwitch) is eager
+ *  and promotes a staged load in flight (the rest evaluates at once). `&fl_stage=0` = one evaluation, as before. */
+let promote:(()=>void)|null=null;
+function stagesOn():boolean{try{return new URLSearchParams(location.search).get('fl_stage')!=='0';}catch{return true;}}
+export function loadGameModule(idle=false):Promise<GameModule|null>{
+ if(promise&&!idle){const p=promote;promote=null;p?.();}
  if(!promise)bootMark('game-chunk:start');
  if(!promise){let un:(()=>void)|null=null;const done=()=>{un?.();un=null;};/* site-push (Dec 1 2026): lib/crMathProbe + lib/crMath are fetched ONLY when the pre-built path is wanted, so the dark default's /play first load carries neither; installBakeMath returns null on engines whose Math is the bake's (Chrome, prebuilt-4). A failed probe download fails this load (retried like the game chunk) rather than evaluating the town with the wrong Math. */
   const math=prebuiltMathWanted()?import('@/lib/crMathProbe').then(p=>{un=p.installBakeMath(Math);}):null;
-  promise=(math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
+  const staged=idle&&stagesOn()?(math??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
+  promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;
 }
 export function loadGame():Promise<Game|null>{return loadGameModule().then(m=>m?.default??null);}

@@ -93,7 +93,7 @@ await ok('clearances: fence, trails, lookout, orchard and trees, hunt spots, bea
 await ok('the static prop: batched island tools, colliders for easel, stool and table',()=>{
  assert(globalThis.__easelMeshes>0,'pieces built');assert.equal(easelObstacles.length,3,'three colliders: stool, table, easel');
  const src=read('lib/town/paintEaselWorld.ts');assert(!/new T\.Mesh\(|Material\(|scene\.add|requestAnimationFrame/.test(src),'only the island\'s batched box/cylinder/put tools: no meshes, materials or loops of its own');
- assert(/buildPaintEasel\(\{box,cylinder,put,obstacles\}\)/.test(read('lib/town/world.ts')),'built inside buildTown with the shared tools');
+ assert(/(?:\(yield\* )?buildPaintEasel(?:__steps)?\(\{box,cylinder,put,obstacles\}\)/.test(read('lib/town/world.ts')),'built inside buildTown with the shared tools');
  const C=E.canvasPose(s);assert(C.nx*s.fx+C.nz*s.fz<0&&C.ny>0,'the painted face looks back at the painter (and a little up), the easel faces the view');
  assert(Math.abs(C.w/C.h-E.PAINT_W/E.PAINT_H)<1e-9,'the board has the painting\'s 4:3 shape');
 });

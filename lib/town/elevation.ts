@@ -43,7 +43,8 @@ export const padDistance=(x:number,z:number,p:Pad)=>{if(!p.r)return boxDistance(
 
 export type RegionSpec={id:string;box:{minX:number;maxX:number;minZ:number;maxZ:number};depth:(x:number,z:number)=>number;profile:(d:number,x:number,z:number)=>number;
  ribbons?:Ribbon[];pads?:Pad[];padBlend?:number;capSlope?:number;step?:number};
-export type Region={id:string;spec:RegionSpec;ground(x:number,z:number):number;slope(x:number,z:number):number;peak():number;padLevel(i:number):number};
+export type Region={id:string;spec:RegionSpec;ground(x:number,z:number):number;slope(x:number,z:number):number;peak():number;padLevel(i:number):number;
+ /** title-smooth (Dec 2 2026): builds the height grid a few rows at a time (true = built); `due()` true = stop for now. */prepare?(due:()=>boolean):boolean};
 export function createRegion(spec:RegionSpec):Region{
  const {box,depth,profile}=spec,ribbons=spec.ribbons??[],pads=spec.pads??[],blend=spec.padBlend??6,step=spec.step??2;
  const base=(x:number,z:number)=>{const d=depth(x,z);return d>0?profile(d,x,z):0;};
@@ -78,16 +79,27 @@ export function createRegion(spec:RegionSpec):Region{
  type Grid={x0:number;z0:number;nx:number;nz:number;h:Float32Array;peak:number};let grid:Grid|null=null;
  const build=():Grid=>{const x0=Math.floor(box.minX)-step,z0=Math.floor(box.minZ)-step,nx=Math.ceil((box.maxX-x0)/step)+2,nz=Math.ceil((box.maxZ-z0)/step)+2,h=new Float32Array(nx*nz);let peak=0;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const v=raw(x0+i*step,z0+j*step);h[j*nx+i]=v;if(v>peak)peak=v;}return {x0,z0,nx,nz,h,peak};};
+ // title-smooth (Dec 2 2026): the same grid, row by row across idle slices (the first ground() call built it in one ~30 ms Chrome /
+ // ~85 ms WebKit-phone block, inside the game module's evaluation on the title: coinQuest's onGround). Same loop order, same values.
+ let part:{g:Grid;j:number}|null=null;
+ const prepare=(due:()=>boolean):boolean=>{
+  if(!enabled||grid)return true;
+  if(!part){const x0=Math.floor(box.minX)-step,z0=Math.floor(box.minZ)-step,nx=Math.ceil((box.maxX-x0)/step)+2,nz=Math.ceil((box.maxZ-z0)/step)+2;part={g:{x0,z0,nx,nz,h:new Float32Array(nx*nz),peak:0},j:0};}
+  const g=part.g;
+  while(part.j<g.nz){const j=part.j;for(let i=0;i<g.nx;i++){const v=raw(g.x0+i*step,g.z0+j*step);g.h[j*g.nx+i]=v;if(v>g.peak)g.peak=v;}part.j++;if(part.j<g.nz&&due())return false;}
+  grid=g;part=null;return true;};
  const ground=(x:number,z:number)=>{
   if(!enabled||x<box.minX||x>box.maxX||z<box.minZ||z>box.maxZ)return 0;
   const g=grid??=build(),fx=(x-g.x0)/step,fz=(z-g.z0)/step,i=Math.floor(fx),j=Math.floor(fz);if(i<0||j<0||i>=g.nx-1||j>=g.nz-1)return 0;
   const tx=fx-i,tz=fz-j,o=j*g.nx+i,a=g.h[o],b=g.h[o+1],c=g.h[o+g.nx],d=g.h[o+g.nx+1];return (a+(b-a)*tx)*(1-tz)+(c+(d-c)*tx)*tz;};
- return {id:spec.id,spec,ground,slope:(x,z)=>Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))/2,peak:()=>enabled?(grid??=build()).peak:0,padLevel};
+ return {id:spec.id,spec,ground,slope:(x,z)=>Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))/2,peak:()=>enabled?(grid??=build()).peak:0,padLevel,prepare};
 }
 
 const regions:Region[]=[];
 export function registerRegion(r:Region){if(!regions.some(q=>q.id===r.id))regions.push(r);return r;}
 export const elevationRegions=():readonly Region[]=>regions;
+/** title-smooth (Dec 2 2026): every registered region's height grid, a few rows per call (gameStages.ts, title idle slices); true = all built. */
+export function prepareRegions(due:()=>boolean):boolean{for(const r of regions)if(r.prepare&&!r.prepare(due))return false;return true;}
 /** Height of the raised ground at (x, z) above the old flat datum, over every region. 0 with the flag off. */
 export function regionLift(x:number,z:number){if(!enabled)return 0;let h=0;for(let i=0;i<regions.length;i++)h+=regions[i].ground(x,z);return h;}
 /** The walked height above today's datum: the regions (?elev=1) plus the town's kerb depth (townDepth.ts, ?depth=1: the sunk
@@ -120,6 +132,8 @@ export const elevBuild:{active:boolean;anchor:number|null;/** the rigid prop bei
 export const buildLift=(x:number,z:number)=>elevBuild.active?(elevBuild.anchor!==null&&elevBuild.anchor!==elevBuild.anchor/* NaN: rigid() */?(elevBuild.anchor=regionLift(x,z)):elevBuild.anchor??regionLift(x,z)):0;
 export function anchored<R>(x:number,z:number,build:()=>R):R{if(!elevBuild.active||elevBuild.anchor!==null)return build();elevBuild.anchor=regionLift(x,z);elevBuild.group=++elevBuild.seq;try{return build();}finally{elevBuild.anchor=null;elevBuild.group=0;}}
 /** Pieces that carry their own heights (a terrain mesh, a shore ring): built with no lift. */
+/** title-smooth (Dec 2 2026): unlifted for a builder generator (a `__steps` builder; the anchor stays 0 across its pace yields). */
+export function* unliftedSteps<R>(build:()=>Generator<unknown,R,unknown>):Generator<unknown,R,unknown>{if(!elevBuild.active)return yield* build();const was=elevBuild.anchor;elevBuild.anchor=0;try{return yield* build();}finally{elevBuild.anchor=was;}}
 export function unlifted<R>(build:()=>R):R{if(!elevBuild.active)return build();const was=elevBuild.anchor;elevBuild.anchor=0;try{return build();}finally{elevBuild.anchor=was;}}
 /** ONE height for everything `build` places, taken at its FIRST piece (Nov 26 2026: world.ts `prop`: a lamp, a bush, a crate, a sign
  *  on a bank is one rigid object; lifted piece by piece its parts sheared by a few cm). Inside anchored() / unlifted() that height wins. */

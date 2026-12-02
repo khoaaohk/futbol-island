@@ -13,9 +13,9 @@ import {foamMaterial} from './fishing/deepSeaBoat';
 import {vehiclesOn} from '../graphics/vehicleSwitch';
 import {SWELL_AMP,setBoatRing,swellPose} from '../graphics/boatSwell';
 import {buildEastCoast} from './eastCoast';
-import {buildEastPier} from './eastPierWorld';
-import {buildCoralCay,CAY_ARCH_LANTERNS} from './coralCayWorld';
-import {elevBuild,buildLift,groundLift,regionLift,anchored,unlifted,rigid,elevationOn,insidePolygon} from './elevation';
+import {buildEastPier,buildEastPier__steps} from './eastPierWorld';
+import {buildCoralCay,CAY_ARCH_LANTERNS,buildCoralCay__steps} from './coralCayWorld';
+import {elevBuild,buildLift,groundLift,regionLift,anchored,unlifted,rigid,elevationOn,insidePolygon,unliftedSteps} from './elevation';
 import {drapePieces,seatProps} from './elevationDrape';
 import {surfOn,setSurfaceInput,surfaceStats,cayLawnEdges} from './surfaceEdges';
 import {mergeLawnPatch} from './westTerrain';
@@ -29,21 +29,21 @@ import {STADIUM_BASE} from './westElevation';
 import {buildWestWalls} from './westTerrain';
 import {buildParkingGarage,GARAGE_ENTRANCE,GARAGE_BARRIER} from './parkingGarage';
 import {westLawnTriangles} from './fields';
-import {buildSeasideCafe,type CafeBuild} from './seasideCafeWorld';
-import {buildWestPark} from './westPark';
-import {buildStadium} from './stadiumWorld';
-import {buildStadiumLights} from './stadiumLights';
+import {buildSeasideCafe,type CafeBuild,buildSeasideCafe__steps} from './seasideCafeWorld';
+import {buildWestPark,buildWestPark__steps} from './westPark';
+import {buildStadium,buildStadium__steps} from './stadiumWorld';
+import {buildStadiumLights,buildStadiumLights__steps} from './stadiumLights';
 import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
 import {STADIUM} from './westParkLayout';
-import {buildSummitIsle,SUMMIT_TREE_SITES} from './summitIsleWorld';import {snapState,snapLoading,snapData,snapFallback,snapRelease,SNAP_TEX_WAIT_MS} from './snapLoad';import {buildSnapMaterials,applyTexSettings,type SnapMaterials} from './snapBuild';import {placeSnapLeftovers} from './snapData';import type {MaterialTable} from './materialRecipes';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback,prebuiltState,prebuiltFail} from './prebuiltIsland';import {applyWorldData,findByPath} from './prebuiltData';import {installBakeMath} from '../crMathProbe';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
+import {buildSummitIsle,SUMMIT_TREE_SITES,buildSummitIsle__steps} from './summitIsleWorld';import {snapState,snapLoading,snapData,snapFallback,snapRelease,SNAP_TEX_WAIT_MS} from './snapLoad';import {buildSnapMaterials,applyTexSettings,type SnapMaterials} from './snapBuild';import {placeSnapLeftovers} from './snapData';import type {MaterialTable} from './materialRecipes';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback,prebuiltState,prebuiltFail} from './prebuiltIsland';import {applyWorldData,findByPath,applyWorldData__steps} from './prebuiltData';import {installBakeMath} from '../crMathProbe';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
-import {buildTrainWorld,catenaryFeet,STATION_LANTERNS} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
+import {buildTrainWorld,catenaryFeet,STATION_LANTERNS,buildTrainWorld__steps} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
 import {trackPushOut,lineClearSpot} from './trainLayout';// Summit Isle → Coral Cay Hostel zipline (Oct 14 2026)
-import {buildPaintEasel} from './paintEaselWorld';
-import {buildGashaponProps} from './gashaponWorld';import {vendingGlowSpots} from '../graphics/vendingComic';
+import {buildPaintEasel,buildPaintEasel__steps} from './paintEaselWorld';
+import {buildGashaponProps,buildGashaponProps__steps} from './gashaponWorld';import {vendingGlowSpots} from '../graphics/vendingComic';
 import {createCanopyCollector} from './canopySurfaces';// landable canopies (Oct 14 2026)
 import {createCaySharks} from '../graphics/caySharks';
 import {createCayMantas} from '../graphics/cayMantas';
@@ -73,13 +73,13 @@ import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
-import {comicOn,comicDevFlag,comicSeaMode,urlSearch} from '../graphics/comicLook';import {comicTrim,comicSmallCaster,BORE_HIDE,DRESS_SHADOW_NEAR,comicTrim2,comicTiles,TILE_CELL} from '../graphics/comicHeatTrim';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic} from './comicBeachDress';import {dressPlazasComic} from './comicPlazaDress';import {dressMatchdayComic} from './comicMatchdayDress';import {dressHarbourComic} from './comicHarbourDress';import {dressParksComic} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn,landmarkFrontOn} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
+import {comicOn,comicDevFlag,comicSeaMode,urlSearch} from '../graphics/comicLook';import {comicTrim,comicSmallCaster,BORE_HIDE,DRESS_SHADOW_NEAR,comicTrim2,comicTiles,TILE_CELL} from '../graphics/comicHeatTrim';import {farFadeMaterial,bindFarFade} from '../graphics/farFade';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';installComicTrees();import {seedAt,COMIC_GLOW_SPOTS} from './comicProps';import {dressBeachesComic,dressBeachesComic__steps} from './comicBeachDress';import {dressPlazasComic,dressPlazasComic__steps} from './comicPlazaDress';import {dressMatchdayComic,dressMatchdayComic__steps} from './comicMatchdayDress';import {dressHarbourComic,dressHarbourComic__steps} from './comicHarbourDress';import {dressParksComic,dressParksComic__steps} from './comicParkDress';import {COMIC_FACADES,COMIC_WALLS,COMIC_SMALL,placeComicFacade,placeComicWalls,placeComicSmall,finishComicFacades,facadesOn,landmarkFrontOn,finishComicFacades__steps} from './comicFacadesDress';import {COMIC_DUSK} from '../graphics/machineNightGlow';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
-import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting} from './comicStreetBunting';
+import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting,dressStreetBunting__steps} from './comicStreetBunting';
 import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
@@ -215,10 +215,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // flipfix (verify B2 / F1): a one-go build never waits for the manifest (runSteps cannot yield: the wait spun forever) and never leaves
   // a pre-built load in flight behind it (a warm build disposed / taken while its stream ran kept phase 'ready' on a device-built page)
   if(prebuiltOn()&&oneGo&&(prebuiltState()==='loading'||prebuiltState()==='ready'))prebuiltFail('taken-early');if(paceDue())yield;
-  if(prebuiltOn()&&!oneGo){startPrebuiltManifest();while(prebuiltManifestWaiting()){if(oneGo){prebuiltFail('taken-early');break;}yield;}}
+  if(prebuiltOn()&&!oneGo){startPrebuiltManifest();while(prebuiltManifestWaiting()){if(paceDue())yield;if(oneGo){prebuiltFail('taken-early');break;}yield;}}
   // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked pictures (started with the title prefetch; started here when not). A
   // sliced build waits up to TEX_WAIT_MS for them; then each family takes its atlas if it is here, or draws as before.
-  beginTexBuild();if(texFetchOn())void startIslandTextures();/* snap-next: pb_snap=1 downloads them too (snapshot mode's dresser pictures); only pb_tex waits here */if(texOn()){if(!oneGo){const tw=performance.now();while(texWaiting(tw))yield;}}
+  beginTexBuild();if(texFetchOn())void startIslandTextures();/* snap-next: pb_snap=1 downloads them too (snapshot mode's dresser pictures); only pb_tex waits here */if(texOn()){if(!oneGo){const tw=performance.now();while(texWaiting(tw)){if(paceDue())yield;yield;}}}
   const image=prebuiltOn()&&!oneGo&&prebuiltManifestReady();let imgTotal=0;ctx.image=image;
     const imgFree=(step:string,late=false)=>{if(!image)return;const verdict=new Map<T.BufferGeometry,boolean>();
     const kit=new Set<T.BufferGeometry>(cylShared?cylShared.values():[]),drape=new Set<T.Object3D>(),imgSize=new T.Vector3();void late;// elev-drape reads (and re-cuts) these: freed after it (seatProps: anchored groups; drapePieces: flat or thin pieces)
@@ -344,7 +344,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // 2100 × 1700 m (Oct 12 2026: the whole map rectangle x −152…864, z −318…300 is playable): from any edge or corner the plane
   // runs past the camera's 500 m far plane in every direction the follow camera looks (north-west). Still one mesh, two
   // triangles. UVs are stretched with the size so the ripple tiles keep their size (texture repeat is set for 1400 m).
-  const oceanGeometry=new T.PlaneGeometry(2100,1700),oceanUv=oceanGeometry.getAttribute('uv');for(let i=0;i<oceanUv.count;i++){oceanUv.setX(i,oceanUv.getX(i)*2100/1400);oceanUv.setY(i,oceanUv.getY(i)*1700/1400);}if(paceDue())yield;
+  const oceanGeometry=new T.PlaneGeometry(2100,1700),oceanUv=oceanGeometry.getAttribute('uv');for(let i=0;i<oceanUv.count;i++){if(paceDue())yield;oceanUv.setX(i,oceanUv.getX(i)*2100/1400);oceanUv.setY(i,oceanUv.getY(i)*1700/1400);}if(paceDue())yield;
   const water=new T.Mesh(oceanGeometry,oceanMat);water.rotation.x=-Math.PI/2;water.position.set(350,-.43,-90);
   water.name='surrounding-ocean';scene.add(water);
   // Comic look, same-look sea (Nov 28 2026, audit/WATER-PERF.md): the ocean is one 2100 m quad sorted by its far-off centre, so it
@@ -599,10 +599,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Oct 22 2026 path audit: the north strip stays inside the garage walls (x -3..25; at 38 m it ran out through both walls as two
   // stubs ending at a wall), and the promenade palms stand beside the 3 m walk (x -9), not in its middle (1 m either side).
   path(11,43,27.5,3);path(-6,15,3,64);if(paceDue())yield;
-  for(const z of [-14,9,29,48])palm(-9,z,6+(z%3)*.2);
-  for(const z of [-17.25,2.5,23.5,43.5])palm(-37,z,6.5);
+  for(const z of [-14,9,29,48]){if(paceDue())yield;palm(-9,z,6+(z%3)*.2);}
+  for(const z of [-17.25,2.5,23.5,43.5]){if(paceDue())yield;palm(-37,z,6.5);}
 
-  for(const [x,z] of [[-24,-.5],[-26,43]])table(x,z);if(paceDue())yield;
+  for(const [x,z] of [[-24,-.5],[-26,43]]){if(paceDue())yield;table(x,z);}if(paceDue())yield;
 
   // Futsal is a real rooftop street court above a parking garage.
   // Parent ground support uses exactly this deck/ramp/bridge geometry.
@@ -611,12 +611,12 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Parking garage under the court (Nov 27 2026, owner: "should be a parking garage with cars"; lib/town/parkingGarage.ts): the
   // timber frame stays outside (posts, base and top beams); the blank panels and the mid rail are gone, so you see in over low
   // concrete parapets; the street-side posts frame the door at x 2.75..9.05 (GARAGE_ENTRANCE).
-  for(const x of [-3,25]){
-    for(const z of [-9,4,17,30,45])box(.7,5.8,.7,'#d6b58a',x,2.9,z);
-    for(const y of [.3,5.5])box(.45,.48,56,'#d6b58a',x,y,18);
+  for(const x of [-3,25]){if(paceDue())yield;
+    for(const z of [-9,4,17,30,45]){if(paceDue())yield;box(.7,5.8,.7,'#d6b58a',x,2.9,z);}
+    for(const y of [.3,5.5]){if(paceDue())yield;box(.45,.48,56,'#d6b58a',x,y,18);}
   }if(paceDue())yield;
-  for(const z of [-10,46]){
-    for(const x of z<0?[-2,5,12,19,24]:[-2.6,2.4,9.4,17,24.6])box(.7,5.8,.7,'#d6b58a',x,2.9,z);
+  for(const z of [-10,46]){if(paceDue())yield;
+    for(const x of z<0?[-2,5,12,19,24]:[-2.6,2.4,9.4,17,24.6]){if(paceDue())yield;box(.7,5.8,.7,'#d6b58a',x,2.9,z);}
     box(28,.48,.45,'#d6b58a',11,5.5,z);
     if(z<0)box(28,.48,.45,'#d6b58a',11,.3,z);else{box(5.75,.48,.45,'#d6b58a',-.125,.3,z);box(15.95,.48,.45,'#d6b58a',17.025,.3,z);}
   }if(paceDue())yield;
@@ -625,7 +625,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    surfaceAreas.push({kind:'garage',x:11,z:18,w:28,d:56});path(GARAGE_ENTRANCE.x,(46.2+GARAGE_ENTRANCE.apronTo)/2,GARAGE_ENTRANCE.w,GARAGE_ENTRANCE.apronTo-46.2);}
   // Continuous perimeter collisions are walls at ground level and guards on the roof; the street side is two walls and the
   // barrier arm across the door (see-in only: the deck above is the court, venues.ts parkingSurfaceHeight).
-  for(const o of [{x:-3,z:18,w:.25,d:56},{x:25,z:20.5,w:.25,d:51},{x:11,z:-10,w:28,d:.25},{x:-.15,z:46,w:5.8,d:.25},{x:17.15,z:46,w:16.2,d:.25},{x:GARAGE_BARRIER.x,z:GARAGE_BARRIER.z,w:GARAGE_ENTRANCE.w,d:.3,door:true}])obstacles.push(o);if(paceDue())yield;
+  for(const o of [{x:-3,z:18,w:.25,d:56},{x:25,z:20.5,w:.25,d:51},{x:11,z:-10,w:28,d:.25},{x:-.15,z:46,w:5.8,d:.25},{x:17.15,z:46,w:16.2,d:.25},{x:GARAGE_BARRIER.x,z:GARAGE_BARRIER.z,w:GARAGE_ENTRANCE.w,d:.3,door:true}]){if(paceDue())yield;obstacles.push(o);}if(paceDue())yield;
   function roofRail(x:number,z:number,length:number,vertical:boolean,y=6){
     box(vertical?.1:length,.08,vertical?length:.1,'#477c6a',x,y+1.05,z);
     for(let t=-length/2;t<=length/2;t+=3)box(.08,1.05,.08,'#477c6a',x+(vertical?0:t),y+.53,z+(vertical?t:0));
@@ -637,13 +637,13 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   obstacles.push({x:29.5,z:-10,w:9,d:.15},{x:26.5,z:-5,w:3,d:.15});
   const ramp=box(6,.25,Math.hypot(50,6),'#d2bc94',31,3-.125*Math.cos(Math.atan(.12)),20-.125*Math.sin(Math.atan(.12)));ramp.rotation.x=Math.atan(.12);
   path(31,52,6,14); // Ramp foot at z45 meets the north sidewalk at z59.
-  for(const x of [27.85,34.15]){
+  for(const x of [27.85,34.15]){if(paceDue())yield;
     line(new T.Vector3(x,1.05,45),new T.Vector3(x,7.05,-5),.05,'#477c6a');
-    for(let z=-5;z<=45;z+=5)box(.08,1.05,.08,'#477c6a',x,(45-z)*.12+.53,z);
+    for(let z=-5;z<=45;z+=5){if(paceDue())yield;box(.08,1.05,.08,'#477c6a',x,(45-z)*.12+.53,z);}
     obstacles.push({x,z:20,w:.15,d:50});
   }if(paceDue())yield;
   // Roof furniture stays outside all field markings and safety runoff.
-  for(const [x,z] of [[5,-7],[17,-7],[1,43]]){const n=town.children.length;bench(x,z);for(const child of town.children.slice(n))child.position.y+=6;}
+  for(const [x,z] of [[5,-7],[17,-7],[1,43]]){if(paceDue())yield;const n=town.children.length;bench(x,z);for(const child of town.children.slice(n)){if(paceDue())yield;child.position.y+=6;}}
   // Venue lettering belongs on the garage front, never across the roadside.
   box(20.4,1.65,.25,'#244d49',11,6.7,46.5);if(paceDue())yield;
   sign('PALM STREET FUTSAL',20,1.4,11,6.7,46.65,'#477c6a');
@@ -668,27 +668,27 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(-16+ox,-232.75,80.5);
   street(40,-273,64,false);
   path(35,-201,3,9);arcadeWalk(-5,-202,9);if(paceDue())yield;
-  for(const [x,z] of [[-4,-201],[-6,-153]]){table(x,z);if(z!==-201)planter(x+3,z-2);}
-  for(const x of [21,39])bench(x,-201.5);
+  for(const [x,z] of [[-4,-201],[-6,-153]]){if(paceDue())yield;table(x,z);if(z!==-201)planter(x+3,z-2);}
+  for(const x of [21,39]){if(paceDue())yield;bench(x,-201.5);}
   districtSign('COMMUNITY PARK',21,-202);
 
   // Trees and footways sit directly on the shared island lawn.
-  for(const [x,z] of [[14.4,-214],[14.4,-230],[14.4,-250],[56,-246],[56,-222],[16,-203],[42,-202]])tree(x,z);if(paceDue())yield;
-  for(const [x,z] of [[18,-200],[24,-197],[32,-196]])path(x,z,8,3);
+  for(const [x,z] of [[14.4,-214],[14.4,-230],[14.4,-250],[56,-246],[56,-222],[16,-203],[42,-202]]){if(paceDue())yield;tree(x,z);}if(paceDue())yield;
+  for(const [x,z] of [[18,-200],[24,-197],[32,-196]]){if(paceDue())yield;path(x,z,8,3);}
 
   shift(oldStart,-24,155);
   // Westward extension completes the park's streets with real bunting anchors.
   // West Stadium (Nov 12 2026): CORNER DELI made way for Stadium Plaza (westPark.ts). Its scheme and shape are still drawn so every
   // later building keeps its deterministic paint and silhouette (as the Kit Shop's two old blocks do below).
   const skipForPlaza=(label:string)=>{if(pickScheme(label))pickShape(label,buildingRadius(label));};if(paceDue())yield;
-  for(const [i,z] of [-109,-91,-73,-55].entries()){const label=['WEST END BOOKS','CASA DO SOL','MAKERS HOUSE','CORNER DELI'][i];if(label==='CORNER DELI'){skipForPlaza(label);continue;}house(-64,z,14,13,[10,11,9,8][i],label,i+44);}
+  for(const [i,z] of [-109,-91,-73,-55].entries()){if(paceDue())yield;const label=['WEST END BOOKS','CASA DO SOL','MAKERS HOUSE','CORNER DELI'][i];if(label==='CORNER DELI'){skipForPlaza(label);continue;}house(-64,z,14,13,[10,11,9,8][i],label,i+44);}
   street(-45,-80.25,85.5);street(-30.5,-37.5,29,false);
-  for(const z of [-73]){// the z -55 string hung from CORNER DELI (now Stadium Plaza)
+  for(const z of [-73]){if(paceDue())yield;// the z -55 string hung from CORNER DELI (now Stadium Plaza)
     const from=-56.95,to=-34.05,height=6.5;
     const y=(t:number)=>height-Math.sin(t*Math.PI)*.75;
-    for(let i=0;i<24;i++){const a=i/24,b=(i+1)/24;line(new T.Vector3(from+(to-from)*a,y(a),z),new T.Vector3(from+(to-from)*b,y(b),z),.022,'#9d805b').userData.clothAt=[CLOTH_PENNANT,0,(px:number)=>[0,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}// comic look: the cord sways (clothWind.ts); unread in the shipped look
-    for(const x of [from,to]){const hook=put(new T.SphereGeometry(.1,8,6),'#385a4e',x,height,z);hook.name='bunting-wall-anchor';}
-    for(let i=1;i<15;i++){const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_PENNANT,.288/* motion audit 2: .36 of its .8 m drop (the swing's radius; was .24) */,(px:number,py:number)=>[(top-py)/.8,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}
+    for(let i=0;i<24;i++){if(paceDue())yield;const a=i/24,b=(i+1)/24;line(new T.Vector3(from+(to-from)*a,y(a),z),new T.Vector3(from+(to-from)*b,y(b),z),.022,'#9d805b').userData.clothAt=[CLOTH_PENNANT,0,(px:number)=>[0,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}// comic look: the cord sways (clothWind.ts); unread in the shipped look
+    for(const x of [from,to]){if(paceDue())yield;const hook=put(new T.SphereGeometry(.1,8,6),'#385a4e',x,height,z);hook.name='bunting-wall-anchor';}
+    for(let i=1;i<15;i++){if(paceDue())yield;const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_PENNANT,.288/* motion audit 2: .36 of its .8 m drop (the swing's radius; was .24) */,(px:number,py:number)=>[(top-py)/.8,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}
   }if(paceDue())yield;
 
   const clubStart=checkpoint();
@@ -725,34 +725,34 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   else{
   box(8,1.6,17,'#477c6a',246,.5,199,ferry);box(8.3,.2,17.3,'#eddfbb',246,1.4,199,ferry);
   box(6,3,10,'#fff0cf',246,3,199,ferry);box(6.5,.22,10.5,'#bd7657',246,4.6,199,ferry);
-  for(const z of [195.5,198,200.5,203])for(const x of [242.95,249.05])box(.06,1,1.6,'#365b56',x,3.3,z,ferry);
+  for(const z of [195.5,198,200.5,203]){if(paceDue())yield;for(const x of [242.95,249.05]){if(paceDue())yield;box(.06,1,1.6,'#365b56',x,3.3,z,ferry);}}
   box(5,1.1,.08,'#365b56',246,3.3,193.95,ferry);
   ferry.attach(sign('MATCHDAY FERRY',6,.6,246,2,207.56,'#294f43','#f4cc7c'));}if(paceDue())yield;
-  for(const child of ferry.children){child.position.x-=246;child.position.z-=199;}
+  for(const child of ferry.children){if(paceDue())yield;child.position.x-=246;child.position.z-=199;}
   ferry.position.set(246,0,199);
   // A broad gangway crosses the open dock rail and reaches the aft passenger deck.
   const ferryDeckSurface={...FERRY_DECK};walkSurfaces.push(ferryDeckSurface);if(paceDue())yield;
   const rampStart=FERRY_RAMP.x-FERRY_RAMP.w/2,rampEnd=FERRY_RAMP.x+FERRY_RAMP.w/2;
   const gangway=box(Math.hypot(FERRY_RAMP.w,1.5),.12,FERRY_RAMP.d,'#b98f62',FERRY_RAMP.x,.69,FERRY_RAMP.z);
   gangway.rotation.z=Math.atan2(1.5,FERRY_RAMP.w);gangway.userData.skipRoofObstacle=true;
-  for(let i=0;i<40;i++){
+  for(let i=0;i<40;i++){if(paceDue())yield;
     const x=rampStart+(i+.5)*FERRY_RAMP.w/40,height=(i+1)/40*1.5;
     const tread={x,z:FERRY_RAMP.z,w:FERRY_RAMP.w/40+.01,d:FERRY_RAMP.d,height,stepAccess:true};walkSurfaces.push(tread);obstacles.push(tread);
     const seam=box(.025,.012,FERRY_RAMP.d,'#91704d',x,height-.015,FERRY_RAMP.z);seam.rotation.z=gangway.rotation.z;
   }if(paceDue())yield;
-  for(const z of [204,207.2]){
+  for(const z of [204,207.2]){if(paceDue())yield;
     line(new T.Vector3(rampStart,1.1,z),new T.Vector3(rampEnd,2.6,z),.045,'#eddfbb');
-    for(let i=0;i<=20;i++){const x=rampStart+i/20*FERRY_RAMP.w,y=i/20*1.5;if(i%4===0)cylinder(.055,1.1,'#9d805b',x,y+.55,z);museumRails.push({x,z,w:.16,d:.16,floor:0,top:y+1.1});}
+    for(let i=0;i<=20;i++){if(paceDue())yield;const x=rampStart+i/20*FERRY_RAMP.w,y=i/20*1.5;if(i%4===0)cylinder(.055,1.1,'#9d805b',x,y+.55,z);museumRails.push({x,z,w:.16,d:.16,floor:0,top:y+1.1});}
   }if(paceDue())yield;
   // Cabin and deck rails remain solid while the hull gently moves beneath them.
   // The cabin's collider matches its drawn 6 m walls (was 6.6: the deck strips beside it were too narrow to walk; ferryBoarding.ts).
   museumRails.push({...FERRY_CABIN});
-  for(const {x,z,w,d} of FERRY_RAILS){
+  for(const {x,z,w,d} of FERRY_RAILS){if(paceDue())yield;
     if(!ferryRound)box(w,.07,d,'#eddfbb',x,2.55,z,ferry); // World placement is attached below. (Rounded: the rails with posts are in the body.)
     museumRails.push({x,z,w,d,floor:1.35,top:2.6});
   }if(paceDue())yield;
   // Newly added rails are converted to the ferry's local coordinates.
-  for(const child of ferry.children)if(child.position.x>200){child.position.x-=246;child.position.z-=199;}
+  for(const child of ferry.children){if(paceDue())yield;if(child.position.x>200){child.position.x-=246;child.position.z-=199;}}
   // Translucent future-route marker; bounded particles, no light or shadow pass.
   const lockBody=new T.Shape();if(paceDue())yield;
   lockBody.moveTo(-.9,-.85);lockBody.lineTo(.9,-.85);lockBody.quadraticCurveTo(1.1,-.85,1.1,-.65);lockBody.lineTo(1.1,.5);lockBody.quadraticCurveTo(1.1,.7,.9,.7);lockBody.lineTo(-.9,.7);lockBody.quadraticCurveTo(-1.1,.7,-1.1,.5);lockBody.lineTo(-1.1,-.65);lockBody.quadraticCurveTo(-1.1,-.85,-.9,-.85);
@@ -768,7 +768,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   lockMaterial.customProgramCacheKey=()=>'ferry-lock-far';
   const ferryLock=new T.Mesh(lockGeometry,lockMaterial);ferryLock.name='matchday-ferry-locked';ferryLock.position.set(0,8.8,0);ferryLock.scale.setScalar(1.7);ferry.add(ferryLock);
   const lockParticleGeometry=new T.BufferGeometry(),lockSeeds=new Float32Array(36);
-  for(let i=0;i<12;i++){const angle=i*2.399;lockSeeds.set([Math.cos(angle)*2.4,i/12*4,Math.sin(angle)*2.4],i*3);}if(paceDue())yield;
+  for(let i=0;i<12;i++){if(paceDue())yield;const angle=i*2.399;lockSeeds.set([Math.cos(angle)*2.4,i/12*4,Math.sin(angle)*2.4],i*3);}if(paceDue())yield;
   lockParticleGeometry.setAttribute('position',new T.BufferAttribute(lockSeeds,3));lockParticleGeometry.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),5);
   const lockParticleMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,toneMapped:false,uniforms:{time:{value:0},tint:{value:new T.Color('#65ffab')}},
     vertexShader:'uniform float time; varying float alpha; void main(){float angle=time*.65+position.y*1.570796;float radius=2.6+.25*sin(position.y*3.0);vec3 p=vec3(cos(angle)*radius,.5+sin(angle+position.y)*1.5,sin(angle)*radius);alpha=.65*(1.0-smoothstep('+FERRY_LOCK_FADE[0].toFixed(1)+','+FERRY_LOCK_FADE[1].toFixed(1)+',distance((modelMatrix*vec4(p,1.0)).xyz,cameraPosition)));vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(130.0/max(1.0,-mv.z),2.5,8.0);}',
@@ -797,8 +797,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   return {ferry,lockMaterial,updateFerry};};
   const staticRegion=function*(){
-  for(const x of [272,328])for(const z of [-270,-250,-229,-207])tree(x,z);
-  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){planter(x,z);bench(x+3,z);}
+  for(const x of [272,328]){if(paceDue())yield;for(const z of [-270,-250,-229,-207]){if(paceDue())yield;tree(x,z);}}
+  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x,z);bench(x+3,z);}
   districtSign('CLUB GROUNDS',316,-192);
 
   shift(clubStart,-140,125);
@@ -806,19 +806,19 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Garden Café's east patio: a clear central aisle connects four outdoor tables.
   box(20,.035,14,'#d2bc94',217,-.035,-45);
   surfaceAreas.push({kind:'cafe-patio',x:217,z:-45,w:20,d:14});if(paceDue())yield;
-  for(const x of [213,221])for(const z of [-48.5,-41.5]){
+  for(const x of [213,221]){if(paceDue())yield;for(const z of [-48.5,-41.5]){if(paceDue())yield;
     table(x,z);
-    for(const side of [-1,1])box(.09,.55,.62,'#477c6a',x+side*1.43,.8,z);
+    for(const side of [-1,1]){if(paceDue())yield;box(.09,.55,.62,'#477c6a',x+side*1.43,.8,z);}
     if((x===213&&z===-48.5)||(x===221&&z===-41.5)){
       cylinder(.045,3.2,'#9d805b',x,1.6,z);
       put(new T.ConeGeometry(2.1,.6,8),x===213?'#d7ad62':'#739568',x,3.1,z);
     }
-  }if(paceDue())yield;
-  for(const z of [-50,-40])planter(226.5,z);
+  }}if(paceDue())yield;
+  for(const z of [-50,-40]){if(paceDue())yield;planter(226.5,z);}
   // A tiny tactics board invites football conversations after a match.
   box(.9,.025,.58,'#477c6a',221,.9275,-48.5);
-  for(const z of [-48.75,-48.25])box(.8,.01,.018,'#eddfbb',221,.946,z);if(paceDue())yield;
-  for(const x of [220.6,221,221.4])box(.018,.01,.5,'#eddfbb',x,.946,-48.5);
+  for(const z of [-48.75,-48.25]){if(paceDue())yield;box(.8,.01,.018,'#eddfbb',221,.946,z);}if(paceDue())yield;
+  for(const x of [220.6,221,221.4]){if(paceDue())yield;box(.018,.01,.5,'#eddfbb',x,.946,-48.5);}
   // A framed, freestanding sign at the patio edge, with posts reaching the ground.
   prop('sign',()=>{box(6.2,.8,.14,'#9d805b',218,1.8,-38.3);
   for(const x of [215.3,220.7])cylinder(.075,2.15,'#9d805b',x,1.075,-38.3);
@@ -848,7 +848,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const schoolVolumes=[{dx:0,w:24,h:17,name:'ISLAND HIGH SCHOOL'},
     {dx:-18,w:12,h:13,name:'HIGH SCHOOL WEST WING'},{dx:18,w:12,h:13,name:'HIGH SCHOOL EAST WING'},
     {dx:-30,w:12,h:9,name:'HIGH SCHOOL WEST GARDEN'},{dx:30,w:12,h:9,name:'HIGH SCHOOL EAST GARDEN'}];
-  for(const {dx,w,h,name} of schoolVolumes){
+  for(const {dx,w,h,name} of schoolVolumes){if(paceDue())yield;
     const x=schoolX+dx,d=20,roof=h+.23;
     // Comic look (Nov 28 2026): each of the five volumes wears the facade kit (comicFacadesDress.ts ISLAND_HIGH): walls, windows on
     // every face, cornice. The portal, signs, roof parapets, rails, gardens and stairs below are unchanged, as are record and collider.
@@ -860,11 +860,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     buildings.push({x,z:schoolZ,w,d,height:roof,name});obstacles.push({x,z:schoolZ,w,d});
     // Deep green window bays, warm reveals and continuous floor bands tie all
     // five pieces together; the middle bay leaves room for the entrance portal.
-    if(!hsKit)for(let y=2;y<h-1;y+=3.5){
-      for(let col=0;col<w/3;col++){
+    if(!hsKit)for(let y=2;y<h-1;y+=3.5){if(paceDue())yield;
+      for(let col=0;col<w/3;col++){if(paceDue())yield;
         const xx=x-w/2+1.5+col*3;
         if(dx===0&&Math.abs(xx-schoolX)<4.6&&y<9)continue;
-        for(const side of [-1,1]){
+        for(const side of [-1,1]){if(paceDue())yield;
           const zz=schoolZ+side*(d/2+.04);
           box(2.05,2.1,.1,'#eddfbb',xx,y,zz);
           box(1.7,1.8,.13,'#365b56',xx,y,zz+side*.08);
@@ -872,50 +872,50 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
           box(2.2,.12,.4,'#eddfbb',xx,y-1.06,zz+side*.13);
         }
       }
-      for(const side of [-1,1])box(w,.16,.26,'#eddfbb',x,y+1.35,schoolZ+side*10.08);
+      for(const side of [-1,1]){if(paceDue())yield;box(w,.16,.26,'#eddfbb',x,y+1.35,schoolZ+side*10.08);}
     }
     // Outer end walls carry the same window rhythm in the oblique island view.
-    if(Math.abs(dx)===30&&!hsKit)for(const z of [-73,-67,-61])for(const y of [2,5.5]){
+    if(Math.abs(dx)===30&&!hsKit)for(const z of [-73,-67,-61]){if(paceDue())yield;for(const y of [2,5.5]){if(paceDue())yield;
       box(.12,2.1,2.05,'#eddfbb',x+Math.sign(dx)*6.05,y,z);
       box(.14,1.8,1.7,'#365b56',x+Math.sign(dx)*6.13,y,z);
-    }
-    for(const side of [-1,1]){
+    }}
+    for(const side of [-1,1]){if(paceDue())yield;
       box(w,.75,.22,'#d2bc94',x,roof+.375,schoolZ+side*9.7);
       box(w+.08,.12,.34,'#eddfbb',x,roof+.8,schoolZ+side*9.7);
       schoolRoofRail(x,schoolZ+side*9.7,w,false,roof);
     }
     if(dx===0){
-      for(const side of [-1,1])for(const [z,length] of [[-73.975,5.45],[-63.025,11.45]])schoolRoofRail(x+side*(w/2-.15),z,length,true,roof);
+      for(const side of [-1,1]){if(paceDue())yield;for(const [z,length] of [[-73.975,5.45],[-63.025,11.45]]){if(paceDue())yield;schoolRoofRail(x+side*(w/2-.15),z,length,true,roof);}}
       continue;
     }
     const end=x+Math.sign(dx)*(w/2-.15);
     // An open section aligns with the landing from the next lower roof.
-    for(const [z,length] of [[-74.1,5.2],[-61.9,9.2]]){
+    for(const [z,length] of [[-74.1,5.2],[-61.9,9.2]]){if(paceDue())yield;
       box(.22,.75,length,'#d2bc94',end,roof+.375,z);
       box(.34,.12,length,'#eddfbb',end,roof+.8,z);
       museumRails.push({x:end-230,z:z+80,w:.25,d:length,floor:roof,top:roof+.9});
     }
-    for(const [z,length] of [[-73.975,5.45],[-63.025,11.45]])schoolRoofRail(end,z,length,true,roof);
+    for(const [z,length] of [[-73.975,5.45],[-63.025,11.45]]){if(paceDue())yield;schoolRoofRail(end,z,length,true,roof);}
     // North gardens retain the stepped silhouette; the south and middle stay
     // open for unimpeded walking between successive stair flights.
-    for(const z of [-73]){
+    for(const z of [-73]){if(paceDue())yield;
       const bedX=x+Math.sign(dx)*1.6;
       box(5.6,.55,2.8,'#bd7657',bedX,roof+.275,z);
       box(5.2,.06,2.4,'#9d805b',bedX,roof+.58,z);
-      for(const ox of [-1.8,0,1.8]){
+      for(const ox of [-1.8,0,1.8]){if(paceDue())yield;
         const shrub=put(new T.IcosahedronGeometry(.95,0),ox===0?'#8baa69':'#477c6a',bedX+ox,roof+1.15,z);
         shrub.scale.set(1,.72,.85);
       }
     }
     // Short masonry piers articulate the terrace ends without rail grids.
-    for(const z of [-76.65,-57.35])box(.55,1.05,.55,'#eddfbb',end,roof+.525,z);
+    for(const z of [-76.65,-57.35]){if(paceDue())yield;box(.55,1.05,.55,'#eddfbb',end,roof+.525,z);}
   }if(paceDue())yield;
   // A tall civic entrance anchors the highest volume, with shaded double doors
   // and a football-learning motto readable from the school forecourt.
   box(10,9,.38,'#bd7657',schoolX,4.5,-56.8);
   box(8.5,7.8,.18,'#eddfbb',schoolX,4.1,-56.55);if(paceDue())yield;
   box(7.6,6.5,.16,'#365b56',schoolX,3.7,-56.39);
-  for(const x of [schoolX-2.5,schoolX,schoolX+2.5])box(.16,6.5,.18,'#d2bc94',x,3.7,-56.25);
+  for(const x of [schoolX-2.5,schoolX,schoolX+2.5]){if(paceDue())yield;box(.16,6.5,.18,'#d2bc94',x,3.7,-56.25);}
   box(7.6,.18,.13,'#d2bc94',schoolX,3.1,-56.275);// inflate pass 2 trim sweep: the transom sits behind the mullions' faces (was coplanar: z-fight)
   box(12,.45,3,'#eddfbb',schoolX,4.1,-55.5);if(paceDue())yield;
   sign('ISLAND HIGH SCHOOL',20,1.35,schoolX,10,-56.65,'#477c6a');// 12 cm out (was -56.77): the top window row's mullions stood 5 cm proud of it (signs audit, Nov 25 2026)
@@ -965,7 +965,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       if(openTo-start>.3)schoolRoofRail(roofEnd,(start+openTo)/2,openTo-start,true,top);
     }
   }if(paceDue())yield;
-  for(const side of [-1,1]){
+  for(const side of [-1,1]){if(paceDue())yield;
     schoolStair(schoolX+side*37.5,0,9.23,schoolX+side*36.5,4.6);
     schoolStair(schoolX+side*26.2,9.23,13.23,schoolX+side*24.5,6);
     schoolStair(schoolX+side*14.2,13.23,17.23,schoolX+side*12.5,6);
@@ -975,14 +975,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   sign('HALF-TIME CAFÉ',9.5,1.5,430,6.8,86.62,'#294f43','#f4cc7c');
   sign('COFFEE, CLUBS & CONVERSATION',9.5,.7,430,5.25,86.64,'#477c6a','#fff0cf');if(paceDue())yield;
   sign('HALF-TIME CAFÉ',11.5,2.3,420.55,13.9,56.5,'#294f43','#f4cc7c',-Math.PI/2);
-  for(const z of [51,61.3,71.7,82]){const h=z<66.5?17.5:8.5;box(.34,h,.6,'#eddfbb',420.85,h/2,z);}
-  for(const [z,label] of [[54,'THE GAME'],[66.5,'CLUBS'],[79,'PLAYERS']] as [number,string][]){
+  for(const z of [51,61.3,71.7,82]){if(paceDue())yield;const h=z<66.5?17.5:8.5;box(.34,h,.6,'#eddfbb',420.85,h/2,z);}
+  for(const [z,label] of [[54,'THE GAME'],[66.5,'CLUBS'],[79,'PLAYERS']] as [number,string][]){if(paceDue())yield;
     sign(label,6,1.5,420.8,4.1,z,'#bd7657','#fff0cf',-Math.PI/2);
   }if(paceDue())yield;
   // Large glazed double doors open visually onto the south terrace of the tall wing.
   box(6,4,.22,'#eddfbb',430,11.23,66.62);
   box(5.5,3.55,.12,'#244d49',430,11.155,66.79);
-  for(const side of [-1,1]){
+  for(const side of [-1,1]){if(paceDue())yield;
     box(2.5,3.25,.06,'#678f8d',430+side*1.33,11.155,66.88);
     box(.075,.75,.10,'#f4cc7c',430+side*.2,10.95,66.96);
   }if(paceDue())yield;
@@ -990,16 +990,16 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   sign('CAFE TERRACE',5.7,.6,430,13.65,66.88,'#294f43','#f4cc7c');
   // Follow the rounded terrace edge with a waist-high fence and real roof-level barriers.
   const terraceEdge:{x:number;z:number}[]=[{x:421.5,z:66.5},{x:421.5,z:82.5}];if(paceDue())yield;
-  for(let i=1;i<=8;i++){const a=Math.PI-i*Math.PI/16;terraceEdge.push({x:425+Math.cos(a)*3.5,z:82.5+Math.sin(a)*3.5});}
+  for(let i=1;i<=8;i++){if(paceDue())yield;const a=Math.PI-i*Math.PI/16;terraceEdge.push({x:425+Math.cos(a)*3.5,z:82.5+Math.sin(a)*3.5});}
   terraceEdge.push({x:435,z:86});
-  for(let i=1;i<=8;i++){const a=Math.PI/2-i*Math.PI/16;terraceEdge.push({x:435+Math.cos(a)*3.5,z:82.5+Math.sin(a)*3.5});}
+  for(let i=1;i<=8;i++){if(paceDue())yield;const a=Math.PI/2-i*Math.PI/16;terraceEdge.push({x:435+Math.cos(a)*3.5,z:82.5+Math.sin(a)*3.5});}
   terraceEdge.push({x:438.5,z:70},{x:438.5,z:67.5},{x:438.5,z:66.5},{x:433.1,z:66.5},{x:426.9,z:66.5},terraceEdge[0]);if(paceDue())yield;
-  for(let i=1;i<terraceEdge.length;i++){
+  for(let i=1;i<terraceEdge.length;i++){if(paceDue())yield;
     const a=terraceEdge[i-1],b=terraceEdge[i];
     if((a.x===438.5&&a.z===70&&b.z===67.5)||(a.z===66.5&&a.x===433.1&&b.x===426.9))continue;
     const length=Math.hypot(b.x-a.x,b.z-a.z),count=Math.ceil(length/.8);
-    for(const y of [9.62,10.48])line(new T.Vector3(a.x,y,a.z),new T.Vector3(b.x,y,b.z),.045,'#477c6a');
-    for(let n=0;n<count;n++){const t=n/count;cylinder(.035,1.25,'#477c6a',a.x+(b.x-a.x)*t,9.855,a.z+(b.z-a.z)*t);}
+    for(const y of [9.62,10.48]){if(paceDue())yield;line(new T.Vector3(a.x,y,a.z),new T.Vector3(b.x,y,b.z),.045,'#477c6a');}
+    for(let n=0;n<count;n++){if(paceDue())yield;const t=n/count;cylinder(.035,1.25,'#477c6a',a.x+(b.x-a.x)*t,9.855,a.z+(b.z-a.z)*t);}
     museumRails.push({x:(a.x+b.x)/2-230,z:(a.z+b.z)/2+80,w:Math.abs(b.x-a.x)+.12,d:Math.abs(b.z-a.z)+.12,floor:9.23,top:10.55});
   }if(paceDue())yield;
   // Southeast stair: a top landing connects through the fence opening, then descends south.
@@ -1010,17 +1010,17 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   stairSurface(440.5,68.75,5,2.5,9.23);
   const stairCount=31,stairRun=.45,stairRise=9.23/stairCount;
-  for(let i=0;i<stairCount;i++){
+  for(let i=0;i<stairCount;i++){if(paceDue())yield;
     const top=9.23-i*stairRise,z=70+(i+.5)*stairRun;
     shadeStair(stairSurface(441.5,z,3,stairRun,top),0,1,i);
     const nosing=box(3,.035,.08,'#eddfbb',441.5,top+.012,z+stairRun/2-.04);nosing.userData.skipRoofObstacle=true;
-    for(const x of [440,443]){
+    for(const x of [440,443]){if(paceDue())yield;
       const post=cylinder(.035,1.1,'#477c6a',x,top+.55,z);post.userData.skipRoofObstacle=true;
       museumRails.push({x:x-230,z:z+80,w:.13,d:stairRun+.03,floor:Math.max(0,top-.5),top:top+1.15});
     }
   }if(paceDue())yield;
-  for(const x of [440,443])line(new T.Vector3(x,10.33,70),new T.Vector3(x,1.1,83.95),.045,'#477c6a');
-  for(const z of [67.5,70]){
+  for(const x of [440,443]){if(paceDue())yield;line(new T.Vector3(x,10.33,70),new T.Vector3(x,1.1,83.95),.045,'#477c6a');}
+  for(const z of [67.5,70]){if(paceDue())yield;
     line(new T.Vector3(438.5,10.33,z),new T.Vector3(z===70?440:443,10.33,z),.045,'#477c6a');
     // Leave the south side open above the actual stair flight.
     museumRails.push({x:z===70?209.25:210.5,z:z+80,w:z===70?1.5:5,d:.12,floor:9.23,top:10.4});
@@ -1030,25 +1030,25 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   museumRails.push({x:213,z:148.75,w:.12,d:2.5,floor:9.23,top:10.4});
   // A second flight rises along the west side of the terrace onto the tall north roof.
   stairSurface(424.3,66.5,3,2,18.23);if(paceDue())yield;
-  for(let i=0;i<stairCount;i++){
+  for(let i=0;i<stairCount;i++){if(paceDue())yield;
     const top=18.23-i*9/stairCount,z=67.5+(i+.5)*stairRun;
     shadeStair(stairSurface(424.3,z,3,stairRun,top),0,1,i);
     const nosing=box(3,.035,.08,'#eddfbb',424.3,top+.012,z+stairRun/2-.04);nosing.userData.skipRoofObstacle=true;
-    for(const x of [422.8,425.8]){
+    for(const x of [422.8,425.8]){if(paceDue())yield;
       const post=cylinder(.035,1.1,'#477c6a',x,top+.55,z);post.userData.skipRoofObstacle=true;
       museumRails.push({x:x-230,z:z+80,w:.13,d:stairRun+.03,floor:top-.5,top:top+1.15});
     }
   }if(paceDue())yield;
-  for(const x of [422.8,425.8])for(const y of [18.62,19.48])line(new T.Vector3(x,y,67.5),new T.Vector3(x,y-9,81.45),.045,'#477c6a');
+  for(const x of [422.8,425.8]){if(paceDue())yield;for(const y of [18.62,19.48]){if(paceDue())yield;line(new T.Vector3(x,y,67.5),new T.Vector3(x,y-9,81.45),.045,'#477c6a');}}
   // Rounded safety railing on the upper roof, with an opening above the stair landing.
   const upperEdge:{x:number;z:number}[]=[];
-  for(const [cx,cz,start] of [[435,62.5,0],[425,62.5,Math.PI/2],[425,50.5,Math.PI],[435,50.5,Math.PI*1.5]]){
-    for(let i=0;i<=8;i++){const a=start+i*Math.PI/16;upperEdge.push({x:cx+Math.cos(a)*3.5,z:cz+Math.sin(a)*3.5});}
+  for(const [cx,cz,start] of [[435,62.5,0],[425,62.5,Math.PI/2],[425,50.5,Math.PI],[435,50.5,Math.PI*1.5]]){if(paceDue())yield;
+    for(let i=0;i<=8;i++){if(paceDue())yield;const a=start+i*Math.PI/16;upperEdge.push({x:cx+Math.cos(a)*3.5,z:cz+Math.sin(a)*3.5});}
   }if(paceDue())yield;
   upperEdge.push(upperEdge[0]);
   // Split the rounded perimeter exactly at both stair sides, then join those
   // endpoints to the landing. Keep only the stair mouth open.
-  for(let i=1;i<upperEdge.length;i++){
+  for(let i=1;i<upperEdge.length;i++){if(paceDue())yield;
     const a=upperEdge[i-1],b=upperEdge[i];
     if(a.z<62.5||b.z<62.5)continue;
     const cuts=[422.8,425.8].filter(x=>x>Math.min(a.x,b.x)&&x<Math.max(a.x,b.x))
@@ -1056,19 +1056,19 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       .sort((p,q)=>(p.x-q.x)*Math.sign(b.x-a.x));
     if(cuts.length){upperEdge.splice(i,0,...cuts);i+=cuts.length;}
   }if(paceDue())yield;
-  for(const x of [422.8,425.8]){
+  for(const x of [422.8,425.8]){if(paceDue())yield;
     const edge=upperEdge.find(p=>p.x===x&&p.z>62.5)!;
-    for(const y of [18.62,19.48])line(new T.Vector3(x,y,edge.z),new T.Vector3(x,y,67.5),.045,'#477c6a');
+    for(const y of [18.62,19.48]){if(paceDue())yield;line(new T.Vector3(x,y,edge.z),new T.Vector3(x,y,67.5),.045,'#477c6a');}
     const count=Math.ceil((67.5-edge.z)/.8);
-    for(let n=0;n<=count;n++)cylinder(.035,1.25,'#477c6a',x,18.855,edge.z+(67.5-edge.z)*n/count);
+    for(let n=0;n<=count;n++){if(paceDue())yield;cylinder(.035,1.25,'#477c6a',x,18.855,edge.z+(67.5-edge.z)*n/count);}
     museumRails.push({x:x-230,z:(edge.z+67.5)/2+80,w:.12,d:67.5-edge.z+.12,floor:18.23,top:19.55});
   }if(paceDue())yield;
-  for(let i=1;i<upperEdge.length;i++){
+  for(let i=1;i<upperEdge.length;i++){if(paceDue())yield;
     const a=upperEdge[i-1],b=upperEdge[i],mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
     if(mz>62.5&&mx>422.8&&mx<425.8)continue;
     const count=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.8));
-    for(const y of [18.62,19.48])line(new T.Vector3(a.x,y,a.z),new T.Vector3(b.x,y,b.z),.045,'#477c6a');
-    for(let n=0;n<count;n++){const t=n/count;cylinder(.035,1.25,'#477c6a',a.x+(b.x-a.x)*t,18.855,a.z+(b.z-a.z)*t);}
+    for(const y of [18.62,19.48]){if(paceDue())yield;line(new T.Vector3(a.x,y,a.z),new T.Vector3(b.x,y,b.z),.045,'#477c6a');}
+    for(let n=0;n<count;n++){if(paceDue())yield;const t=n/count;cylinder(.035,1.25,'#477c6a',a.x+(b.x-a.x)*t,18.855,a.z+(b.z-a.z)*t);}
     museumRails.push({x:mx-230,z:mz+80,w:Math.abs(b.x-a.x)+.12,d:Math.abs(b.z-a.z)+.12,floor:18.23,top:19.55});
   }if(paceDue())yield;
   // Outdoor cafe furniture keeps the door, east landing and west stair route clear.
@@ -1098,31 +1098,31 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     else put(new T.IcosahedronGeometry(.75,1),'#477c6a',x,y+1.65,z);
     put(new T.IcosahedronGeometry(.5,1),'#8baa69',x+.25,y+2.05,z);
   }if(paceDue())yield;
-  for(const z of [73,79.5])roofCafeTable(432,z,9.23,z===73);
-  for(const x of [426,434])for(const z of [52,59.5])roofCafeTable(x,z,18.23,z===52);
-  for(const [x,z] of [[423,51],[437,51],[437,63],[429,64]])roofCafePlant(x,z,18.23);
+  for(const z of [73,79.5]){if(paceDue())yield;roofCafeTable(432,z,9.23,z===73);}
+  for(const x of [426,434]){if(paceDue())yield;for(const z of [52,59.5]){if(paceDue())yield;roofCafeTable(x,z,18.23,z===52);}}
+  for(const [x,z] of [[423,51],[437,51],[437,63],[429,64]]){if(paceDue())yield;roofCafePlant(x,z,18.23);}
   // A tabletop pitch invites friends to discuss passing routes over a drink.
   box(.9,.02,.58,'#477c6a',432,10.16,79.5);if(paceDue())yield;
-  for(const x of [431.6,432,432.4])box(.018,.012,.5,'#fff0cf',x,10.18,79.5);
-  for(const z of [79.25,79.75])box(.8,.012,.018,'#fff0cf',432,10.18,z);
+  for(const x of [431.6,432,432.4]){if(paceDue())yield;box(.018,.012,.5,'#fff0cf',x,10.18,79.5);}
+  for(const z of [79.25,79.75]){if(paceDue())yield;box(.8,.012,.018,'#fff0cf',432,10.18,z);}
   street(318,19.5,131);street(412,19.5,131);street(365,-46,94,false);street(365,85,94,false);
   path(365,78,4,13);path(365,76,42,3);if(paceDue())yield;
   path(439.5,85.75,7,3.9);// paths-junctions (Nov 27 2026): the south-east stair's foot (x 440..443, z 84) joins the walk at x 436
-  for(const x of [325,405])for(const z of [-34,-10,16,41,65]){if(x===405&&z===16)continue;tree(x,z);bench(x,z+4);}
+  for(const x of [325,405]){if(paceDue())yield;for(const z of [-34,-10,16,41,65]){if(paceDue())yield;if(x===405&&z===16)continue;tree(x,z);bench(x,z+4);}}
   // Signs audit (Nov 25 2026): over the gate path between the fences (was at x 390, 1 m behind the east gate pillar and fence,
   // which stood in front of its words).
   districtSign('ISLAND HIGH SCHOOL',365,78);if(paceDue())yield;
 
   // A continuous shaded frontage joins the terraces to the central entrance.
   path(365,-54.5,78.4,5);// paths-junctions (Nov 27 2026): 78.4 m (was 73): the two ground flights' feet (x 365 +-37.5) land on it, not 1 m short on the grass
-  for(const side of [-1,1])arcadeWalk(365+side*23,-55,26);if(paceDue())yield;
-  for(let row=0;row<3;row++){
+  for(const side of [-1,1]){if(paceDue())yield;arcadeWalk(365+side*23,-55,26);}if(paceDue())yield;
+  for(let row=0;row<3;row++){if(paceDue())yield;
     box(.9,.4+row*.4,18,'#d2bc94',402+row,(.4+row*.4)/2,10);
-    for(let z=2;z<=18;z+=1)box(.7,.12,.7,'#477c6a',402+row,.5+row*.4,z);
+    for(let z=2;z<=18;z+=1){if(paceDue())yield;box(.7,.12,.7,'#477c6a',402+row,.5+row*.4,z);}
   }if(paceDue())yield;
   obstacles.push({x:403,z:10,w:3,d:18});
-  for(const x of [339,391]){box(.45,2.8,.45,'#d2bc94',x,1.4,78);obstacles.push({x,z:78,w:.45,d:.45});}
-  for(const x of [345,385]){
+  for(const x of [339,391]){if(paceDue())yield;box(.45,2.8,.45,'#d2bc94',x,1.4,78);obstacles.push({x,z:78,w:.45,d:.45});}
+  for(const x of [345,385]){if(paceDue())yield;
     prop('fence',()=>{box(10,.08,.12,'#477c6a',x,1.15,78);
     for(let dx=-5;dx<=5;dx+=1)box(.06,1.1,.06,'#477c6a',x+dx,.55,78);});
     obstacles.push({x,z:78,w:10,d:.15});
@@ -1135,41 +1135,41 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const schoolRoofY=17.23;if(paceDue())yield;
   const pergola={x:128.7,z:6.1,w:8.4,d:4.8};
   box(8.6,.045,5,'#c59b72',pergola.x,schoolRoofY+.025,pergola.z);
-  for(const x of [124.5,132.9])for(const z of [3.7,8.5]){
+  for(const x of [124.5,132.9]){if(paceDue())yield;for(const z of [3.7,8.5]){if(paceDue())yield;
     const post=box(.16,2.8,.16,'#9d805b',x,schoolRoofY+1.4,z);post.userData.skipRoofObstacle=true;
     museumRails.push({x,z,w:.18,d:.18,floor:schoolRoofY,top:schoolRoofY+2.85});
-  }if(paceDue())yield;
-  for(const z of [3.7,8.5]){const beam=box(8.8,.2,.2,'#9d805b',128.7,schoolRoofY+2.85,z);beam.userData.skipRoofObstacle=true;}
-  for(let i=0;i<12;i++){
+  }}if(paceDue())yield;
+  for(const z of [3.7,8.5]){if(paceDue())yield;const beam=box(8.8,.2,.2,'#9d805b',128.7,schoolRoofY+2.85,z);beam.userData.skipRoofObstacle=true;}
+  for(let i=0;i<12;i++){if(paceDue())yield;
     const slat=box(.25,.12,5.2,i%3===0?'#eddfbb':'#d2bc94',124.65+i*.735,schoolRoofY+3,6.1);slat.userData.skipRoofObstacle=true;
   }if(paceDue())yield;
   // Cushions on low timber seats, two round tables and a small tabletop pitch.
-  for(const [x,z,color] of [[126,4.65,'#bd7657'],[130.8,4.65,'#739568'],[125.6,7.2,'#678f8d'],[131.2,7.2,'#d69b61']] as [number,number,string][]){
+  for(const [x,z,color] of [[126,4.65,'#bd7657'],[130.8,4.65,'#739568'],[125.6,7.2,'#678f8d'],[131.2,7.2,'#d69b61']] as [number,number,string][]){if(paceDue())yield;
     box(1.65,.18,1.15,'#9d805b',x,schoolRoofY+.13,z);
     box(1.55,.3,1.05,color,x,schoolRoofY+.37,z);
     const bolster=box(1.55,.36,.24,color,x,schoolRoofY+.65,z-.42);bolster.rotation.x=-.12;
   }if(paceDue())yield;
-  for(const x of [127.6,129.7]){
+  for(const x of [127.6,129.7]){if(paceDue())yield;
     cylinder(.085,.73,'#477c6a',x,schoolRoofY+.365,6.15);
     cylinder(.66,.12,'#d2bc94',x,schoolRoofY+.79,6.15);
   }if(paceDue())yield;
   box(.72,.018,.42,'#477c6a',127.6,schoolRoofY+.86,6.15);
-  for(const x of [127.27,127.6,127.93])box(.014,.012,.36,'#fff0cf',x,schoolRoofY+.878,6.15);
-  for(const z of [5.97,6.33])box(.66,.012,.014,'#fff0cf',127.6,schoolRoofY+.878,z);
+  for(const x of [127.27,127.6,127.93]){if(paceDue())yield;box(.014,.012,.36,'#fff0cf',x,schoolRoofY+.878,6.15);}
+  for(const z of [5.97,6.33]){if(paceDue())yield;box(.66,.012,.014,'#fff0cf',127.6,schoolRoofY+.878,z);}
   // Small static bulbs reuse the same emissive material as existing street lamps.
   line(new T.Vector3(124.6,schoolRoofY+2.7,8.4),new T.Vector3(132.8,schoolRoofY+2.7,8.4),.018,'#477c6a');if(paceDue())yield;
-  for(let i=0;i<8;i++){
+  for(let i=0;i<8;i++){if(paceDue())yield;
     const bulb=put(new T.SphereGeometry(.09,6,4),'#ffe8ae',125+i*1.05,schoolRoofY+2.58,8.4);bulb.castShadow=false;bulb.userData.skipRoofObstacle=true;
   }
   // A painted-tile vending nook adds colour without changing the cabinet or its
   // unobstructed southern approach. The north plants and recycling stay out of it.
   box(7.6,.026,5.4,'#eddfbb',138.1,schoolRoofY+.018,6.3);if(paceDue())yield;
-  for(let row=0;row<5;row++)for(let col=0;col<7;col++)if((row+col)%2===0)box(.9,.008,.9,(row+col)%4===0?'#678f8d':'#bd7657',135.1+col,schoolRoofY+.036,4.3+row);
-  for(const [x,z] of [[135.4,4.4],[141,4.4]]){
+  for(let row=0;row<5;row++){if(paceDue())yield;for(let col=0;col<7;col++){if(paceDue())yield;if((row+col)%2===0)box(.9,.008,.9,(row+col)%4===0?'#678f8d':'#bd7657',135.1+col,schoolRoofY+.036,4.3+row);}}
+  for(const [x,z] of [[135.4,4.4],[141,4.4]]){if(paceDue())yield;
     cylinder(.45,.65,'#bd7657',x,schoolRoofY+.325,z);
     put(new T.IcosahedronGeometry(.65,0),'#477c6a',x,schoolRoofY+1,z);
   }if(paceDue())yield;
-  for(const [x,color] of [[141,'#477c6a'],[142.05,'#678f8d']] as [number,string][]){
+  for(const [x,color] of [[141,'#477c6a'],[142.05,'#678f8d']] as [number,string][]){if(paceDue())yield;
     box(.68,.95,.65,color,x,schoolRoofY+.475,8);
     box(.74,.12,.71,'#d2bc94',x,schoolRoofY+1,8);
     box(.35,.05,.2,'#365b56',x,schoolRoofY+1.065,8);
@@ -1178,22 +1178,22 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const arenaRails:(Obstacle&{floor:number;top:number})[]=[],ar=KNOCKOUT_ROOF;
   // Rooftop turf in eight 5.5 m mown bands (pitchStripes.ts). Two palette shades of the old turf colour: both batch into the
   // same vertex-colour chunk draw as before, so the stripes add no draw call, material or shader.
-  {const light=shadeHex('#6e9b67',STRIPE_LIGHT),dark=shadeHex('#6e9b67',STRIPE_DARK);for(let i=0;i<8;i++)box(24,.035,5.5,i%2?light:dark,ar.x,ar.height+.02,ar.z-22+(i+.5)*5.5);}if(paceDue())yield;
-  for(const side of [-1,1]){box(.09,.04,44,'#f8edc9',ar.x+side*12,ar.height+.05,ar.z);box(24,.04,.09,'#f8edc9',ar.x,ar.height+.05,ar.z+side*22);}
+  {const light=shadeHex('#6e9b67',STRIPE_LIGHT),dark=shadeHex('#6e9b67',STRIPE_DARK);for(let i=0;i<8;i++){if(paceDue())yield;box(24,.035,5.5,i%2?light:dark,ar.x,ar.height+.02,ar.z-22+(i+.5)*5.5);}}if(paceDue())yield;
+  for(const side of [-1,1]){if(paceDue())yield;box(.09,.04,44,'#f8edc9',ar.x+side*12,ar.height+.05,ar.z);box(24,.04,.09,'#f8edc9',ar.x,ar.height+.05,ar.z+side*22);}
   box(24,.04,.09,'#f8edc9',ar.x,ar.height+.05,ar.z);
-  for(const side of [-1,1]){
+  for(const side of [-1,1]){if(paceDue())yield;
    const x=ar.x+side*13,z=ar.z+side*24.25;
    arenaRails.push({x,z:ar.z,w:.2,d:48.5,floor:ar.height,top:ar.height+5},{x:side===1?68:ar.x,z,w:side===1?22:26,d:.2,floor:ar.height,top:ar.height+5});
-   for(let h=0;h<=5;h+=.5){box(.035,.055,48.5,'#315b50',x,ar.height+h,ar.z);box(side===1?22:26,.035,.035,'#315b50',side===1?68:ar.x,ar.height+h,z);}
-   for(let dz=-24.25;dz<=24.3;dz+=.5)box(.035,5,.035,'#315b50',x,ar.height+2.5,ar.z+dz);
-   for(let dx=side===1?-9:-13;dx<=13;dx+=.5)box(.035,5,.035,'#315b50',ar.x+dx,ar.height+2.5,z);
+   for(let h=0;h<=5;h+=.5){if(paceDue())yield;box(.035,.055,48.5,'#315b50',x,ar.height+h,ar.z);box(side===1?22:26,.035,.035,'#315b50',side===1?68:ar.x,ar.height+h,z);}
+   for(let dz=-24.25;dz<=24.3;dz+=.5){if(paceDue())yield;box(.035,5,.035,'#315b50',x,ar.height+2.5,ar.z+dz);}
+   for(let dx=side===1?-9:-13;dx<=13;dx+=.5){if(paceDue())yield;box(.035,5,.035,'#315b50',ar.x+dx,ar.height+2.5,z);}
   }if(paceDue())yield;
   // Arena inflatables (Nov 27 2026, owner shot 190: "these boxes are still not rounded inflatables?"): each cover block is a bouncy-castle
   // block: a fat puffed base (radii ~47% of its height), a white piped bumper tube round the waist seam, a domed sunny top pillow and a
   // darker turf footprint. Visual only: the game's solids are ARENA_BLOCKS rectangles (rooftopKnockout.ts), unchanged; same top height
   // (1.52 m); puffed pieces carry the pool-float bake (batched, 0 draws); low tier / Battery saver drop one rounding step (puffGeo).
   // `?soft=0` = the old two boxes.
-  for(const b of ARENA_BLOCKS){const x=ar.x+b.x,z=ar.z+b.z,y=ar.height,low=softLow(),R=.72,body=puffGeo(b.w,1.5,b.d,{puff:2,openBottom:true,dome:.1,seg:2,maxR:[R,R,R]});
+  for(const b of ARENA_BLOCKS){if(paceDue())yield;const x=ar.x+b.x,z=ar.z+b.z,y=ar.height,low=softLow(),R=.72,body=puffGeo(b.w,1.5,b.d,{puff:2,openBottom:true,dome:.1,seg:2,maxR:[R,R,R]});
    if(!body){box(b.w,1.4,b.d,'#d4ab68',x,y+.7,z);box(b.w+.08,.12,b.d+.08,'#f0d291',x,y+1.46,z);continue;}
    // the base sits squashed into the turf (its lower curve under the deck), so the flank stands up and bulges like a pumped block
    const foot=puffGeo(b.w+.3,.02,b.d+.3,{puff:2,openBottom:true,dome:-1,seg:low?1:2,maxR:[R+.15,1,R+.15]});if(foot)put(foot,'#5a8552',x,y+.048,z);
@@ -1201,28 +1201,28 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    put(puffGeo(b.w-.06,.13,b.d-.06,{puff:2,openBottom:true,seg:2,maxR:[R-.03,1,R-.03]})!,'#fff3dc',x,y+1.02,z);
    put(puffGeo(b.w-.34,.42,b.d-.34,{puff:2,openBottom:true,dome:.14,seg:2,maxR:[R-.17,1,R-.17]})!,'#f7c64a',x,y+1.25,z);}if(paceDue())yield;
   const queueFloorMaterial=new T.MeshStandardMaterial({color:'#bb6266',roughness:.85,transparent:true,opacity:.28,depthWrite:false});materials.push(queueFloorMaterial);
-  for(const q of ARENA_QUEUES){const floor=new T.Mesh(new T.PlaneGeometry(q.w,q.d),queueFloorMaterial);floor.rotation.x=-Math.PI/2;floor.position.set(ar.x+q.x,ar.height+.065,ar.z+q.z);floor.receiveShadow=true;town.add(floor);}
+  for(const q of ARENA_QUEUES){if(paceDue())yield;const floor=new T.Mesh(new T.PlaneGeometry(q.w,q.d),queueFloorMaterial);floor.rotation.x=-Math.PI/2;floor.position.set(ar.x+q.x,ar.height+.065,ar.z+q.z);floor.receiveShadow=true;town.add(floor);}
   // South stair runs parallel to the facade, rising west into the cage landing.
-  for(let i=0;i<=40;i++){const height=i===0?ar.height:ar.height*(41-i)/41,x=i===0?55:57+(i-.5)*.4,z=i===0?178.2:179,w=i===0?4:.4,d=i===0?5.4:4;
+  for(let i=0;i<=40;i++){if(paceDue())yield;const height=i===0?ar.height:ar.height*(41-i)/41,x=i===0?55:57+(i-.5)*.4,z=i===0?178.2:179,w=i===0?4:.4,d=i===0?5.4:4;
     const mesh=box(w,height,d,'#d2bc94',x,height/2,z);mesh.userData.skipRoofObstacle=true;if(i>0)shadeStair(mesh,1,0,i);
     walkSurfaces.push({x,z,w,d,height,stepAccess:true});obstacles.push({x,z,w,d});
-    if(i>0)for(const rz of KNOCKOUT_STAIR_RAILS){box(.07,1.15,.07,'#315b50',x,height+.575,rz);line(new T.Vector3(x-.2,height+1.15,rz),new T.Vector3(x+.2,height+1.15-ar.height/41,rz),.04,'#315b50');}
+    if(i>0)for(const rz of KNOCKOUT_STAIR_RAILS){if(paceDue())yield;box(.07,1.15,.07,'#315b50',x,height+.575,rz);line(new T.Vector3(x-.2,height+1.15,rz),new T.Vector3(x+.2,height+1.15-ar.height/41,rz),.04,'#315b50');}
   }if(paceDue())yield;
   // paths-junctions (owner shot 181, Nov 27 2026: "fix this railing going through the wall"): the wall-side handrail stood at z 177, the
   // building's own south face, so its posts were half inside the facade and near the top it ran through the roof's coping. It now stands
   // on the treads 35 cm off the wall, and each handrail ends on a stouter capped newel post at the top tread (the landing's own guard takes
   // over) and at the foot. The foot lands on a path down to the beach walk (x 72.8..76.8, z 177..186.2).
-  for(const rz of KNOCKOUT_STAIR_RAILS)for(const [nx,nh] of [[57.2,ar.height*40/41],[72.8,ar.height/41]]){box(.12,1.25,.12,'#315b50',nx,nh+.625,rz);box(.16,.06,.16,'#315b50',nx,nh+1.28,rz);}if(paceDue())yield;
+  for(const rz of KNOCKOUT_STAIR_RAILS){if(paceDue())yield;for(const [nx,nh] of [[57.2,ar.height*40/41],[72.8,ar.height/41]]){if(paceDue())yield;box(.12,1.25,.12,'#315b50',nx,nh+.625,rz);box(.16,.06,.16,'#315b50',nx,nh+1.28,rz);}}if(paceDue())yield;
   path(74.8,181.6,4,9.2);
   // Continuous side barriers cannot activate around a rider halfway up a tread.
-  for(const z of KNOCKOUT_STAIR_RAILS)arenaRails.push({x:65,z,w:16,d:.12,floor:0,top:ar.height+1.3});
+  for(const z of KNOCKOUT_STAIR_RAILS){if(paceDue())yield;arenaRails.push({x:65,z,w:16,d:.12,floor:0,top:ar.height+1.3});}
   // Guard the exposed top landing edges, leaving the north cage gate and east stairs open.
-  for(const edge of [{x:53,z:178.2,w:.12,d:5.4},{x:55,z:180.9,w:4,d:.12}]){
+  for(const edge of [{x:53,z:178.2,w:.12,d:5.4},{x:55,z:180.9,w:4,d:.12}]){if(paceDue())yield;
     arenaRails.push({...edge,floor:ar.height-.3,top:ar.height+1.3});
     // Open guardrails retain fall protection without large green wall panels.
     box(edge.w, .07,edge.d,'#315b50',edge.x,ar.height+1.2,edge.z);
     const length=Math.max(edge.w,edge.d),vertical=edge.d>edge.w;
-    for(let offset=-length/2;offset<=length/2+.01;offset+=length/Math.ceil(length/.8))box(.07,1.2,.07,'#315b50',edge.x+(vertical?0:offset),ar.height+.6,edge.z+(vertical?offset:0));
+    for(let offset=-length/2;offset<=length/2+.01;offset+=length/Math.ceil(length/.8)){if(paceDue())yield;box(.07,1.2,.07,'#315b50',edge.x+(vertical?0:offset),ar.height+.6,edge.z+(vertical?offset:0));}
   }if(paceDue())yield;
   // Readable from the street, clear of the south stair and its upper landing.
   const knockoutSign=sign('ROOFTOP KNOCKOUT',22,1.5,ar.x+ar.w/2+.13,7.8,ar.z,'#294f43','#f4cc7c');knockoutSign.rotation.y=Math.PI/2;
@@ -1232,8 +1232,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Shared civic centre: the existing square and arcade, moved between all four cities.
   const sx=130,sz=-118;
   box(57,.045,33,'#c1b699',60+sx,.005,18+sz);tintGroundMesh(box(54,.045,30,'#eddfbb',60+sx,.035,18+sz),'path');
-  for(let x=34;x<88;x+=3)box(.035,.008,30,'#d2bc94',x+sx,.062,18+sz);if(paceDue())yield;
-  for(let z=3;z<=33;z+=3)box(54,.008,.035,'#d2bc94',60+sx,.063,z+sz);
+  for(let x=34;x<88;x+=3){if(paceDue())yield;box(.035,.008,30,'#d2bc94',x+sx,.062,18+sz);}if(paceDue())yield;
+  for(let z=3;z<=33;z+=3){if(paceDue())yield;box(54,.008,.035,'#d2bc94',60+sx,.063,z+sz);}
   // Japanese convenience-store frontage: the market keeps its existing plot,
   // with a low flat canopy, wraparound stripe fascia and a glazed shopfront.
   {const x=46+sx,z=-5+sz,front=z+5;
@@ -1247,23 +1247,23 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    // Nov 13 2026 (owner: the Konbini looks dark at night): the stripe band, fascia, windows, shelves and doors glow with the night
    // factor (machineNightGlow.ts: `lit` marks a piece; the windows and doors a warm interior white, the rest their own colour).
    // comic look: the colour rule (one accent): the stripes in the shop's teal, its light step and white
-   for(const [y,h,c] of (designed?[[4.31,.13,'#2f6f70'],[4.15,.10,'#fdfaf0'],[3.96,.2,'#3f8f8a']]:[[4.31,.13,'#e8745f'],[4.15,.10,'#f2c14e'],[3.96,.2,'#2f8f8a']]) as readonly (readonly [number,number,string])[]){
+   for(const [y,h,c] of (designed?[[4.31,.13,'#2f6f70'],[4.15,.10,'#fdfaf0'],[3.96,.2,'#3f8f8a']]:[[4.31,.13,'#e8745f'],[4.15,.10,'#f2c14e'],[3.96,.2,'#2f8f8a']]) as readonly (readonly [number,number,string])[]){if(paceDue())yield;
     lit(box(10.54,h,.06,c,x,y,front+.96),.5);
-    for(const side of [-1,1])lit(box(.06,h,10.6,c,x+side*5.26,y,z+.25),.4);
+    for(const side of [-1,1]){if(paceDue())yield;lit(box(.06,h,10.6,c,x+side*5.26,y,z+.25),.4);}
    }
    (sign('KONBINI',3.15,.68,x-.3,4.08,front+1.01,'#fff7e5','#2f8f8a').material as T.Material).userData.nightGlow=1.25;// glows brighter than the street signs
    // Window backing, bright shelves, aluminium frames and two sliding doors.
    lit(box(9.4,2.7,.08,'#284e50',x,1.9,front+.04),.45,true);
-   for(const wx of [x-3.5,x+2.8]){
+   for(const wx of [x-3.5,x+2.8]){if(paceDue())yield;
     lit(box(2.5,2.2,.07,'#759f98',wx,1.8,front+.09),.62,true);
-    for(const y of [.9,1.55,2.2]){
+    for(const y of [.9,1.55,2.2]){if(paceDue())yield;
      lit(box(2.35,.08,.13,'#eee9d8',wx,y,front+.17),.5);
-     for(let i=0;i<5;i++)lit(box(.25,.31,.08,['#f3d88e','#d78563','#b4ceab'][i%3],wx-1+i*.48,y+.20,front+.14),.55);
+     for(let i=0;i<5;i++){if(paceDue())yield;lit(box(.25,.31,.08,['#f3d88e','#d78563','#b4ceab'][i%3],wx-1+i*.48,y+.20,front+.14),.55);}
     }
     box(.04,2.3,.06,'#dde6db',wx,1.8,front+.2);
    }
    const door=x-.55;
-   for(const side of [-1,1]){
+   for(const side of [-1,1]){if(paceDue())yield;
     lit(box(.86,2.6,.08,'#87b1ad',door+side*.46,1.55,front+.22),.5,true);
     box(.035,2.65,.06,'#e8e7d5',door+side*.92,1.55,front+.28);
     box(.86,.13,.04,'#fff1d3',door+side*.46,1.52,front+.28);
@@ -1272,28 +1272,28 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    box(.04,2.65,.06,'#e8e7d5',door,1.55,front+.28);
    box(2, .06,.1,'#e8e7d5',door,2.9,front+.28);
    box(2.15,.07,.75,'#879b92',door,.04,front+.35);
-   for(const side of [-1,1])box(.18,3.2,.22,'#eee9d8',x+side*4.83,1.65,front+.14);
+   for(const side of [-1,1]){if(paceDue())yield;box(.18,3.2,.22,'#eee9d8',x+side*4.83,1.65,front+.14);}
    sign('MATCH DAY',1.6,.55,x-3.5,2.65,front+.26,'#fff1d3','#247957');// 3 cm proud of the window's centre mullion (was flush: signs audit, Nov 25 2026)
    box(1.8,.65,1.3,'#bac5bc',x+2.6,4.98,z-2);
-   for(let i=0;i<5;i++)box(1.3,.025,.05,'#536b65',x+2.6,5.32,z-2.4+i*.18);
+   for(let i=0;i<5;i++){if(paceDue())yield;box(1.3,.025,.05,'#536b65',x+2.6,5.32,z-2.4+i*.18);}
    buildings.push({x,z,w:10,d:10,height:4.72,name:'KONBINI'});comicWallsFor('KONBINI',x,z,10,10,4.49);
    obstacles.push({x,z,w:10,d:10});
   }if(paceDue())yield;
   house(78+sx,-6+sz,14,12,6.2,'ARCADE',1);
   // Roof neon: static glass tubes on a dark board. One vertex-coloured unlit
   // tube mesh + one additive halo plane, drawn once; no lights, no loop.
-  for(const dx of [-3,3])box(.16,2,.18,'#385a4e',78+sx+dx,7.2,-.2+sz);if(paceDue())yield;
+  for(const dx of [-3,3]){if(paceDue())yield;box(.16,2,.18,'#385a4e',78+sx+dx,7.2,-.2+sz);}if(paceDue())yield;
   box(8.3,1.95,.34,'#1c2530',78+sx,8.3,.1+sz);box(8.6,.12,.42,'#385a4e',78+sx,9.3,.1+sz);box(8.6,.12,.42,'#385a4e',78+sx,7.3,.1+sz);
   const neon=buildArcadeNeon();arcadeNeonGlow=neon.glow;arcadeNeonGlass=neon.glass;arcadeNeonRanges=neon.ranges;neon.tubes.position.set(78+sx,8.3,.36+sz);neon.backing.position.set(78+sx,8.3,.3+sz);neon.halo.position.set(78+sx,8.3,.28+sz);
   town.add(neon.backing,neon.halo,neon.tubes);
   box(4.1,3.35,.22,'#eddfbb',78+sx,1.72,.25+sz);box(3.4,2.94,.08,'#274c48',78+sx,1.5,.39+sz);box(.1,2.9,.1,'#d7c49e',78+sx,1.5,.47+sz);if(paceDue())yield;
-  for(const dx of [-.3,.3])box(.07,.48,.1,'#f8d9a2',78+sx+dx,1.35,.56+sz);
-  if(!(comicOn()&&facadesOn()&&COMIC_FACADES.has('ARCADE')))for(const side of [-1,1])for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])box(.34,.34,.09,'#d69b61',78+sx+side*5.7+dx*.35,2.9+dy*.35,.4+sz);
+  for(const dx of [-.3,.3]){if(paceDue())yield;box(.07,.48,.1,'#f8d9a2',78+sx+dx,1.35,.56+sz);}
+  if(!(comicOn()&&facadesOn()&&COMIC_FACADES.has('ARCADE')))for(const side of [-1,1]){if(paceDue())yield;for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]]){if(paceDue())yield;box(.34,.34,.09,'#d69b61',78+sx+side*5.7+dx*.35,2.9+dy*.35,.4+sz);}}
   // Keep the square’s southern landing/runout lane clear; move its corner planter north-east.
-  for(const [x,z] of [[165,-109],[215,-109],[165,-89],[218,-95]])planter(x,z);if(paceDue())yield;
+  for(const [x,z] of [[165,-109],[215,-109],[165,-89],[218,-95]]){if(paceDue())yield;planter(x,z);}if(paceDue())yield;
   // (213,-104) lands at (108,-39) after the hub shift: at (108,-35) the table sat in the middle of the 4 m plaza walk path(112,-35).
-  for(const [x,z] of [[177,-96],[213,-104],[212,-92]]){if(x===177&&comicOn())continue;/* owner, Nov 28 2026: in the comic look the table by the kiosk (72,-31 after the hub shift) read as a stray canopy: "not needed" */table(x,z);}
-  for(const x of [181,210])bench(x,-90);
+  for(const [x,z] of [[177,-96],[213,-104],[212,-92]]){if(paceDue())yield;if(x===177&&comicOn())continue;/* owner, Nov 28 2026: in the comic look the table by the kiosk (72,-31 after the hub shift) read as a stray canopy: "not needed" */table(x,z);}
+  for(const x of [181,210]){if(paceDue())yield;bench(x,-90);}
 
 
   shift(hubStart,-105,65);if(paceDue())yield;
@@ -1304,8 +1304,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    surfaceAreas.push({kind:'court',x:cx,z:cz,w:20,d:12});
    box(20,.10,12,'#477c6a',cx,0,cz);
    box(16,.012,9,'#648c72',cx,.057,cz);
-   for(const z of [-63.5,-54.5])box(16,.014,.075,'#fff1d3',cx,.069,z);
-   for(const x of [78,94,86])box(.075,.014,9,'#fff1d3',x,.069,cz);
+   for(const z of [-63.5,-54.5]){if(paceDue())yield;box(16,.014,.075,'#fff1d3',cx,.069,z);}
+   for(const x of [78,94,86]){if(paceDue())yield;box(.075,.014,9,'#fff1d3',x,.069,cz);}
    const circle=put(new T.RingGeometry(1.5,1.57,48),'#fff1d3',cx,.079,cz);circle.rotation.x=-Math.PI/2;circle.castShadow=false;
    cylinder(.09,.018,'#fff1d3',cx,.075,cz);
    // Wire cage with robust posts, fine mesh and a 2.4 m front entrance.
@@ -1323,26 +1323,26 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    fence(76,cz,12,true);fence(96,cz,12,true);fence(cx,-65,20);
    fence(80.4,-53,8.8);fence(91.6,-53,8.8);
    // Recessed mini goals at both ends, with shallow nets and penalty boxes.
-   for(const side of [-1,1]){
+   for(const side of [-1,1]){if(paceDue())yield;
     const gx=cx+side*8,back=gx+side*1.3,wall=cx+side*10;
     // Solid side nets and back (filled to the cage wall so nothing slips behind); the mouth stays open for the ball.
-    for(const o of [{x:(gx+back)/2,z:cz-1.6,w:1.4,d:.12},{x:(gx+back)/2,z:cz+1.6,w:1.4,d:.12},{x:(back+wall)/2,z:cz,w:Math.abs(wall-back)+.1,d:3.32}]){obstacles.push(o);arenaRails.push({...o,floor:0,top:2.1});}
-    for(const z of [cz-1.6,cz+1.6]){
+    for(const o of [{x:(gx+back)/2,z:cz-1.6,w:1.4,d:.12},{x:(gx+back)/2,z:cz+1.6,w:1.4,d:.12},{x:(back+wall)/2,z:cz,w:Math.abs(wall-back)+.1,d:3.32}]){if(paceDue())yield;obstacles.push(o);arenaRails.push({...o,floor:0,top:2.1});}
+    for(const z of [cz-1.6,cz+1.6]){if(paceDue())yield;
      if(puffLevel()>0){// inflate pass 2 (goal frame joints): round posts, bars and a knuckle at each corner, no box ends crossing
       put(new T.CylinderGeometry(.055,.055,2.04,8,1,true),'#fff1d3',gx,1.05,z);put(puffBall(.075),'#fff1d3',gx,2.07,z);
-      for(const y of [2.07,.12]){const g=new T.CylinderGeometry(.038,.038,1.3,6,1,true);g.rotateZ(Math.PI/2);put(g,'#fff1d3',(gx+back)/2,y,z);}continue;}
+      for(const y of [2.07,.12]){if(paceDue())yield;const g=new T.CylinderGeometry(.038,.038,1.3,6,1,true);g.rotateZ(Math.PI/2);put(g,'#fff1d3',(gx+back)/2,y,z);}continue;}
      box(.10,2,.10,'#fff1d3',gx,1.07,z);
      box(1.3,.07,.07,'#fff1d3',(gx+back)/2,2.07,z);
      box(1.3,.07,.07,'#fff1d3',(gx+back)/2,.12,z);
     }
     if(puffLevel()>0){const g=new T.CylinderGeometry(.055,.055,3.2,8,1,true);g.rotateX(Math.PI/2);put(g,'#fff1d3',gx,2.07,cz);}
     else box(.10,.10,3.3,'#fff1d3',gx,2.07,cz);
-    for(let y=.15;y<=2.08;y+=.25)box(.022,.022,3.2,'#c3d1b9',back,y,cz).castShadow=false;
-    for(let z=cz-1.6;z<=cz+1.61;z+=.25){box(.022,2,.022,'#c3d1b9',back,1.07,z).castShadow=false;box(1.3,.022,.022,'#c3d1b9',(gx+back)/2,2.07,z).castShadow=false;}
+    for(let y=.15;y<=2.08;y+=.25){if(paceDue())yield;box(.022,.022,3.2,'#c3d1b9',back,y,cz).castShadow=false;}
+    for(let z=cz-1.6;z<=cz+1.61;z+=.25){if(paceDue())yield;box(.022,2,.022,'#c3d1b9',back,1.07,z).castShadow=false;box(1.3,.022,.022,'#c3d1b9',(gx+back)/2,2.07,z).castShadow=false;}
     // Side nets (owner Nov 25: open side frames): cords on both sides, same batch as the back net.
-    for(const z of [cz-1.6,cz+1.6]){for(let y=.15;y<2.05;y+=.25)box(1.3,.022,.022,'#c3d1b9',(gx+back)/2,y,z).castShadow=false;
-     for(let f=.26;f<1.3;f+=.26)box(.022,2,.022,'#c3d1b9',gx+(back-gx)/1.3*f,1.07,z).castShadow=false;}
-    for(const z of [cz-2.5,cz+2.5])box(2.5,.014,.07,'#fff1d3',gx-side*1.25,.069,z);
+    for(const z of [cz-1.6,cz+1.6]){if(paceDue())yield;for(let y=.15;y<2.05;y+=.25){if(paceDue())yield;box(1.3,.022,.022,'#c3d1b9',(gx+back)/2,y,z).castShadow=false;}
+     for(let f=.26;f<1.3;f+=.26){if(paceDue())yield;box(.022,2,.022,'#c3d1b9',gx+(back-gx)/1.3*f,1.07,z).castShadow=false;}}
+    for(const z of [cz-2.5,cz+2.5]){if(paceDue())yield;box(2.5,.014,.07,'#fff1d3',gx-side*1.25,.069,z);}
     box(.07,.014,5,'#fff1d3',gx-side*2.5,.069,cz);
    }
   }if(paceDue())yield;
@@ -1356,16 +1356,16 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    box(11,.16,.22,'#d2bc94',x,.05,-65.5);
    box(.22,.16,13.5,'#d2bc94',54,.05,z);
    box(1.05,.12,13.5,'#eddfbb',64.48,.01,z);
-   for(let i=0;i<=3;i++)box(.09,.014,5.4,'#fff1d3',54.55+i*3.05,.062,-61.7);
+   for(let i=0;i<=3;i++){if(paceDue())yield;box(.09,.014,5.4,'#fff1d3',54.55+i*3.05,.062,-61.7);}
    box(9.15,.014,.09,'#fff1d3',59.125,.062,-64.4);
-   for(let i=0;i<3;i++){
+   for(let i=0;i<3;i++){if(paceDue())yield;
     const bx=56.075+i*3.05;
     box(1.75,.18,.32,'#d2bc94',bx,.13,-63.55);
-    for(const dx of [-.58,.58])box(.19,.018,.34,'#fff1d3',bx+dx,.229,-63.55);
+    for(const dx of [-.58,.58]){if(paceDue())yield;box(.19,.018,.34,'#fff1d3',bx+dx,.229,-63.55);}
     obstacles.push({x:bx,z:-63.55,w:1.75,d:.32});
    }
    // Painted pedestrian crossing from the bays to the storefront walkway.
-   for(let i=0;i<6;i++)box(.32,.012,1.3,'#fff1d3',61.55+i*.55,.063,-54.2);
+   for(let i=0;i<6;i++){if(paceDue())yield;box(.32,.012,1.3,'#fff1d3',61.55+i*.55,.063,-54.2);}
   }if(paceDue())yield;
   // Continuous paved frontage, with open approaches to all three storefronts.
   surfaceAreas.push({kind:'path',x:88,z:-49,w:48,d:6});
@@ -1373,9 +1373,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   box(48,.15,.22,'#d2bc94',88,.025,-46);
   yield;
   imgFree('streets-coast');wBeacon('w:streets-coast');if(paceDue())yield;
-  for(let x=64;x<=112;x+=2)box(.025,.008,5.7,'#d2bc94',x,.065,-49);
-  for(const z of [-50,-48])box(48,.008,.025,'#d2bc94',88,.065,z);
-  for(const x of [67,75,94,111]){
+  for(let x=64;x<=112;x+=2){if(paceDue())yield;box(.025,.008,5.7,'#d2bc94',x,.065,-49);}
+  for(const z of [-50,-48]){if(paceDue())yield;box(48,.008,.025,'#d2bc94',88,.065,z);}
+  for(const x of [67,75,94,111]){if(paceDue())yield;
     assets.push({kind:'planter',x,z:-46.8,w:2.4,d:1.1,visualW:2.6,visualD:1.3});
     prop('planter',()=>{box(2.4,.42,1.1,'#bd7657',x,.27,-46.8);box(2.1,.08,.85,'#6b6049',x,.5,-46.8);
     if(broadleafTreesOn()){const b=broadleafBush(x,-46.8,1,{soft:true,low:depthLowTier(),lobes:PLANTER_LOBES});put(b.leaves,b.paint??'#6a9662',x,.83,-46.8).userData.leafShade=b.shade;}// Leftovers B: one soft 3-clump shrub row
@@ -1387,7 +1387,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
 
 
   // Tall bushes frame the west/high end of the landing ramp; the jump clears their tops.
-  for(const [i,z] of [-21.65,-20.3,-18.95].entries()){
+  for(const [i,z] of [-21.65,-20.3,-18.95].entries()){if(paceDue())yield;
     const x=55.05;
     assets.push({kind:'ramp-bush',x,z,w:1.2,d:1.25,visualW:1.5,visualD:1.4});
     prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,.7,{soft:true,low:depthLowTier(),lobes:RAMP_BUSH_LOBES,stretch:[.85,1.9,.95]});put(b.leaves,b.paint??i%2?'#7a9e67':'#5b895e',x,1.55,z).userData.leafShade=b.shade;return;}// Leftovers B: soft clumps
@@ -1408,7 +1408,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Everyday shared spaces fill the short walk from the arcade to the school.
   // Buildings already face these streets; no additional generic houses are needed.
   box(16,.018,18,'#7a9e67',69,-.065,23);path(69,23,13,15);
-  for(const [x,z] of [[74,15],[72,29]])tree(x,z);if(paceDue())yield;
+  for(const [x,z] of [[74,15],[72,29]]){if(paceDue())yield;tree(x,z);}if(paceDue())yield;
   table(68,23);bench(68,33);planter(75,34);
   // A small shuttle shelter and cycle stop sit on the pedestrian side of the avenue.
   path(72,-24,11,7);bench(62,-28);planter(78,-29);
@@ -1416,8 +1416,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   prop('post',()=>{box(7,.18,3,'#d2bc94',72,3,-27);
   for(const x of [69,75])box(.15,3,.15,'#9d805b',x,1.5,-27);
   sign('ISLAND SHUTTLE',5,.65,72,2.45,-26.82,'#477c6a');});if(paceDue())yield;
-  for(const x of [69,75])obstacles.push({x,z:-27,w:.2,d:.2});
-  for(const [x,z] of [[64,-70],[114,-87],[138,-47],[211,-45]]){
+  for(const x of [69,75]){if(paceDue())yield;obstacles.push({x,z:-27,w:.2,d:.2});}
+  for(const [x,z] of [[64,-70],[114,-87],[138,-47],[211,-45]]){if(paceDue())yield;
     treePit(x,z,4,5);tree(x,z);
   }if(paceDue())yield;
   // Palm Coast beach opens south of the garage; static shoreline costs no animation.
@@ -1425,11 +1425,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   path(11,79,5,22);path(PALM_COAST_PROMENADE.x,PALM_COAST_PROMENADE.z,PALM_COAST_PROMENADE.w,PALM_COAST_PROMENADE.d);path(53,79.5,4,17);
   // The coast's edge is the sand ribbon's own rounded slope into the sea (fields.ts); the old row of 160 pale cylinders here
   // read as a segmented pipe with gaps at every joint (Oct 12 2026).
-  for(const [x,z] of [[-29,80],[-12,94],[35,96],[51,119],[51,138]])palm(x,z,5.5);if(paceDue())yield;
+  for(const [x,z] of [[-29,80],[-12,94],[35,96],[51,119],[51,138]]){if(paceDue())yield;palm(x,z,5.5);}if(paceDue())yield;
   const lPad=(w:number,h:number,len:number,c:string,x:number,y:number,z:number):T.Mesh[]=>{const L=loungerPad(w,h,len,y);if(!L)return [box(w,h,len,c,x,y,z)];const sh=!(h<=.2&&y<.2),bm=put(L.base.g,LOUNGER_WOOD,x,L.base.y,z),cm=put(L.cushion.g,c,x,L.cushion.y,z);bm.castShadow=true;cm.castShadow=sh;/* batch keys as before: the base joins the umbrella pole's batch, the cushion the old pad's */return [bm,cm];},
    lBack=(w:number,h:number,len:number,c:string,x:number,y:number,z:number)=>{const g=loungerBackGeo(w,h,len);return g?put(g,c,x,y,z):box(w,h,len,c,x,y,z);},
    lTowel=(w:number,d:number,c:string,x:number,z:number)=>{const t=towelGeo(w,d);if(!t)return box(w,.015,d,c,x,.008,z);const m=put(t.g,c,x,t.y,z);m.castShadow=false;return m;};// Rail + beach props (owner 185): puffy cushions on rounded bases, padded backrests, puffy mats
-  for(const {x,z} of PALM_COAST_UMBRELLAS){
+  for(const {x,z} of PALM_COAST_UMBRELLAS){if(paceDue())yield;
     cylinder(.045,2.5,'#9d805b',x,1.25,z);
     const umbrella=put(new T.ConeGeometry(2,.65,8),'#bd7657',x,2.6,z);umbrella.castShadow=true;
     const L=PALM_LOUNGER,mat=lPad(.85,L.padH,L.padLen,'#eddfbb',x+L.dx,L.padY,z+L.padDz);obstacles.push({x:x+L.dx,z:z+L.padDz,w:.85,d:L.padLen});
@@ -1439,22 +1439,22 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   districtSign('PALM COAST BEACH',23,79);
   // Northern dunes and simple beach furniture use the same footprints as the map.
-  for(const p of NORTH_BEACH_PATHS)path(p.x,p.z,p.w,p.d);
-  for(const [i,{x,z}] of NORTH_BEACH_UMBRELLAS.entries()){
+  for(const p of NORTH_BEACH_PATHS){if(paceDue())yield;path(p.x,p.z,p.w,p.d);}
+  for(const [i,{x,z}] of NORTH_BEACH_UMBRELLAS.entries()){if(paceDue())yield;
     assets.push({kind:'beach-umbrella',x,z,w:.25,d:.25,visualW:4.2,visualD:4.2});
     cylinder(.055,2.7,'#9d805b',x,1.35,z);const canopy=put(new T.ConeGeometry(2.1,.7,10),i%2?'#477c6a':'#bd7657',x,2.8,z);canopy.rotation.y=i*.4;const umbrellaTargets:T.Mesh[]=[];canopy.userData.umbrellaTargets=umbrellaTargets;
     obstacles.push({x,z,w:.25,d:.25});
-    for(const dx of [-1.1,1.1]){umbrellaTargets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+1.2));const bk=loungerBack(z+SET_LOUNGER.padDz-SET_LOUNGER.padLen/2,SET_LOUNGER.top),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */umbrellaTargets.push(back);obstacles.push({x:x+dx,z:z+1,w:.8,d:2.5});}
+    for(const dx of [-1.1,1.1]){if(paceDue())yield;umbrellaTargets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+1.2));const bk=loungerBack(z+SET_LOUNGER.padDz-SET_LOUNGER.padLen/2,SET_LOUNGER.top),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */umbrellaTargets.push(back);obstacles.push({x:x+dx,z:z+1,w:.8,d:2.5});}
     const towel=lTowel(1.1,1.7,i%2?'#d69b61':'#8b9e6b',x+3,z+1);towel.rotation.y=.15*i;umbrellaTargets.push(towel);
     if(i%2===0)palm(x-4,z+9,5.5);
-    for(let j=0;j<3;j++){const rock=put(softOn()?pebbleGeometry(.22+j*.1,x+j,softLowTier):new T.IcosahedronGeometry(.22+j*.1,0),'#d2bc94',x-2+j*.65,.1,z-3);rock.scale.y=.5;}
+    for(let j=0;j<3;j++){if(paceDue())yield;const rock=put(softOn()?pebbleGeometry(.22+j*.1,x+j,softLowTier):new T.IcosahedronGeometry(.22+j*.1,0),'#d2bc94',x-2+j*.65,.1,z-3);rock.scale.y=.5;}
   }if(paceDue())yield;
-  for(const x of [-30,45,125,182]){const z=x>160?-199:x>100?-206:-210;/* surf: no slab under the tufts (its 4 cm side drew a dark step on the sand) */if(!surfOn())tintGroundMesh(box(5,.04,2,'#d6c394',x,-.045,z),'sand');for(let i=0;i<7;i++){
+  for(const x of [-30,45,125,182]){if(paceDue())yield;const z=x>160?-199:x>100?-206:-210;/* surf: no slab under the tufts (its 4 cm side drew a dark step on the sand) */if(!surfOn())tintGroundMesh(box(5,.04,2,'#d6c394',x,-.045,z),'sand');for(let i=0;i<7;i++){if(paceDue())yield;
    // Surface craft review (?surf=1): the row of seven dark cones read as spikes. Same count and the same eight triangles each, as
    // marram tufts: four blades (both faces) splayed from one root and leaning downwind, scattered over the mound, lit like the sand.
-   if(surfOn()){const h=.42+(i%3)*.12,pos:number[]=[];for(let k=0;k<4;k++){const a=k*1.571+i*.9,c=Math.cos(a),sn=Math.sin(a),tx=c*h*.3+h*.38,tz=sn*h*.3,w=.035;
+   if(surfOn()){const h=.42+(i%3)*.12,pos:number[]=[];for(let k=0;k<4;k++){if(paceDue())yield;const a=k*1.571+i*.9,c=Math.cos(a),sn=Math.sin(a),tx=c*h*.3+h*.38,tz=sn*h*.3,w=.035;
      pos.push(c*.03-sn*w,0,sn*.03+c*w, c*.03+sn*w,0,sn*.03-c*w, tx,h*(.8+.2*((k+i)%2)),tz, c*.03+sn*w,0,sn*.03-c*w, c*.03-sn*w,0,sn*.03+c*w, tx,h*(.8+.2*((k+i)%2)),tz);}
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));const n=new Float32Array(pos.length);for(let q=1;q<n.length;q+=3)n[q]=1;g.setAttribute('normal',new T.BufferAttribute(n,3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(pos.length/3*2),2));g.setIndex(Array.from({length:pos.length/3},(_,q)=>q));
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));const n=new Float32Array(pos.length);for(let q=1;q<n.length;q+=3){if(paceDue())yield;n[q]=1;}g.setAttribute('normal',new T.BufferAttribute(n,3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(pos.length/3*2),2));g.setIndex(Array.from({length:pos.length/3},(_,q)=>q));
     const tuft=put(g,'#8b9e6b',x-2.1+i*.62+Math.sin(i*5.3)*.3,-.07,z+Math.sin(i*2.7)*.75);tuft.rotation.y=Math.sin(i*1.9)*.35;tuft.castShadow=false;continue;}
    const grass=put(new T.ConeGeometry(.09,.5+(i%3)*.1,4),'#8b9e6b',x-2+i*.55,.22,z+Math.sin(i)*.4);grass.rotation.z=Math.sin(i)*.25;}}if(paceDue())yield;
   bench(-40,-211.5);bench(83,-215);districtSign('NORTH BEACH',80,-201);// AAA audit (Nov 24 2026): the sign's arch stood ON the Island Line (z -207 is the rail centre, the north-beach-east crossing) and the bench 2.7 m from it; now the arch spans the path 6 m on the town side, the bench 6 m on the sand
@@ -1466,22 +1466,22 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const dockGeo=new T.ShapeGeometry(dockShape);dockGeo.rotateX(-Math.PI/2);
   // Upward-facing planks share the pier material and lighting.
   put(dockGeo,'#b98f62',0,0,0);if(paceDue())yield;
-  for(let x=210.4;x<238;x+=.6){const south=x<=226.5?215:x<=235?207.2+(235-x)*7.8/8.5:190+(238-x)*14/3;box(.025,.008,Math.max(.01,south-190),'#91704d',x,.004,(190+south)/2);}
-  for(let i=1;i<dockOutline.length-1;i++){
+  for(let x=210.4;x<238;x+=.6){if(paceDue())yield;const south=x<=226.5?215:x<=235?207.2+(235-x)*7.8/8.5:190+(238-x)*14/3;box(.025,.008,Math.max(.01,south-190),'#91704d',x,.004,(190+south)/2);}
+  for(let i=1;i<dockOutline.length-1;i++){if(paceDue())yield;
     const a=dockOutline[i],b=dockOutline[i+1],cuts=[0,1];
-    for(const z of [204,207.2])if(z>Math.min(a.z,b.z)&&z<Math.max(a.z,b.z))cuts.push((z-a.z)/(b.z-a.z));
+    for(const z of [204,207.2]){if(paceDue())yield;if(z>Math.min(a.z,b.z)&&z<Math.max(a.z,b.z))cuts.push((z-a.z)/(b.z-a.z));}
     // Oct 23 2026 (docs/ISLAND_CONNECTIVITY_OCT22.md): a 3 m beach gate in the south rail near its east end, so the sand strip
     // seaward of the South Pier fence joins the dock (it could only be left by swimming). Static rail + collider data only.
-    if(i===4)for(const x of DOCK_BEACH_GATE)cuts.push((x-a.x)/(b.x-a.x));
+    if(i===4)for(const x of DOCK_BEACH_GATE){if(paceDue())yield;cuts.push((x-a.x)/(b.x-a.x));}
     cuts.sort((a,b)=>a-b);
-    for(let k=1;k<cuts.length;k++){
+    for(let k=1;k<cuts.length;k++){if(paceDue())yield;
       const lo=cuts[k-1],hi=cuts[k],mid=a.z+(b.z-a.z)*(lo+hi)/2,midX=a.x+(b.x-a.x)*(lo+hi)/2;
       if(i===2&&mid>204&&mid<207.2)continue;
       if(i===4&&midX>DOCK_BEACH_GATE[0]&&midX<DOCK_BEACH_GATE[1])continue;
       const start=new T.Vector3(a.x+(b.x-a.x)*lo,1.05,a.z+(b.z-a.z)*lo),end=new T.Vector3(a.x+(b.x-a.x)*hi,1.05,a.z+(b.z-a.z)*hi);
       const n=Math.ceil(start.distanceTo(end)/.55);
       prop('fence',()=>{line(start,end,.055,'#eddfbb');for(let j=0;j<=n;j++){const p=start.clone().lerp(end,j/n);if(j%4===0||j===n)cylinder(.07,1.05,'#9d805b',p.x,.525,p.z);}});
-      for(let j=0;j<=n;j++){const p=start.clone().lerp(end,j/n);obstacles.push({x:p.x,z:p.z,w:.24,d:.24});}
+      for(let j=0;j<=n;j++){if(paceDue())yield;const p=start.clone().lerp(end,j/n);obstacles.push({x:p.x,z:p.z,w:.24,d:.24});}
     }
   }if(paceDue())yield;
   // The beach gate: two taller gate posts with round caps and a sand step pad on the beach side (shares the rail colliders' end posts).
@@ -1489,11 +1489,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   tintGroundMesh(box(DOCK_BEACH_GATE[1]-DOCK_BEACH_GATE[0],.05,1.6,'#d9c08e',(DOCK_BEACH_GATE[0]+DOCK_BEACH_GATE[1])/2,-.02,215.9),'sand');
   // The level paved forecourt meets the dock directly; no bridge or interior rails.
   sign('FERRY DOCK',12,1.8,222,4.2,190.1,'#294f43','#f4cc7c');if(paceDue())yield;
-  for(const x of [216,228])cylinder(.1,4.4,'#9d805b',x,2.2,190);
-  for(const z of [196,202]){bench(213,z);planter(216,z);}
+  for(const x of [216,228]){if(paceDue())yield;cylinder(.1,4.4,'#9d805b',x,2.2,190);}
+  for(const z of [196,202]){if(paceDue())yield;bench(213,z);planter(216,z);}
   // Moored passenger ferry, animated by the existing island frame loop.
   const {ferry,lockMaterial,updateFerry}=yield* ferryBlock();
-  for(const z of [193,205])line(new T.Vector3(237,.7,z),new T.Vector3(242,1,z),.045,'#9d805b');
+  for(const z of [193,205]){if(paceDue())yield;line(new T.Vector3(237,.7,z),new T.Vector3(242,1,z),.045,'#9d805b');}
   // Keep wide routes from both the beach and the school to the pier.
   // Path to deck (owner, Nov 26 2026: "connect the path to the walking board area"): the 4 m path ended at z 209 beside the boardwalk's
   // west end, 1 m short of it across grass, with the end rail closed (the boardwalk moved 6 m east for the Island Line on Nov 23). It now
@@ -1502,41 +1502,41 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Nov 23 2026 (Island Line): the boardwalk starts 6 m further east (x 49, was 43) so the line's SW curve clears it, and its south
   // rail opens either side of the South station house (SOUTH_STATION_RAIL_GAPS) onto the platform.
   const BW0=49,railOpen=(x:number)=>SOUTH_STATION_RAIL_GAPS.some(([a,b])=>x>a&&x<b);
-  for(let x=BW0;x<210;x+=6){
+  for(let x=BW0;x<210;x+=6){if(paceDue())yield;
     const width=Math.min(6,210-x);box(width,.2,8,'#b98f62',x+width/2,-.1,211);
-    for(let dx=.4;dx<width;dx+=.6)box(.025,.008,8,'#91704d',x+dx,.004,211);
-    for(const z of [207.4,214.6])cylinder(.12,1.8,'#9d805b',x+.3,-1.08,z);// leftovers A2 (owner 219): the deck's piles end under the boards (their tops stood 0.3 m up as lone stumps)
+    for(let dx=.4;dx<width;dx+=.6){if(paceDue())yield;box(.025,.008,8,'#91704d',x+dx,.004,211);}
+    for(const z of [207.4,214.6]){if(paceDue())yield;cylinder(.12,1.8,'#9d805b',x+.3,-1.08,z);}// leftovers A2 (owner 219): the deck's piles end under the boards (their tops stood 0.3 m up as lone stumps)
   }if(paceDue())yield;
-  {const runs:[number,number][]=[];let a=BW0;for(const [g0,g1] of SOUTH_STATION_RAIL_GAPS){runs.push([a,g0]);a=g1;}runs.push([a,210]);
+  {const runs:[number,number][]=[];let a=BW0;for(const [g0,g1] of SOUTH_STATION_RAIL_GAPS){if(paceDue())yield;runs.push([a,g0]);a=g1;}runs.push([a,210]);
   prop('fence',()=>{for(let x=BW0;x<=209;x+=3){if(!railOpen(x))cylinder(.065,1.05,'#9d805b',x,.525,214.65);}
   for(const [x0,x1] of runs){for(const x of [x0,x1])if(x!==BW0&&(x!==210||softOn()))/* soft sweep: the east end (x 210) hung 2 m past the last post */cylinder(.065,1.05,'#9d805b',x,.525,214.65);
    line(new T.Vector3(x0,1.05,214.65),new T.Vector3(x1,1.05,214.65),.045,'#eddfbb');
    line(new T.Vector3(x0,.55,214.65),new T.Vector3(x1,.55,214.65),.032,'#eddfbb');}});
-  for(const [x0,x1] of runs)obstacles.push({x:(x0+x1)/2,z:214.65,w:x1-x0,d:.16});}if(paceDue())yield;
+  for(const [x0,x1] of runs){if(paceDue())yield;obstacles.push({x:(x0+x1)/2,z:214.65,w:x1-x0,d:.16});}}if(paceDue())yield;
   // the west end rail, open where the path arrives (posts at the gap's ends, the same posts as the south rail)
   // Soft sweep (owner shot 162): the north end of this rail (z 207, the deck's NW corner) hung in mid-air over a deck-support stub; it
   // now lands on a full post, and the run gets the south rail's lower bar too.
   {const [g0,g1]=BOARDWALK_WEST_GATE;const fixed=softOn();prop('fence',()=>{for(const [z0,z1] of [[207,g0],[g1,214.65]]){line(new T.Vector3(BW0,1.05,z0),new T.Vector3(BW0,1.05,z1),.045,'#eddfbb');if(fixed)line(new T.Vector3(BW0,.55,z0),new T.Vector3(BW0,.55,z1),.032,'#eddfbb');}});
-   for(const [z0,z1] of [[207,g0],[g1,214.65]])obstacles.push({x:BW0,z:(z0+z1)/2,w:.16,d:z1-z0});
+   for(const [z0,z1] of [[207,g0],[g1,214.65]]){if(paceDue())yield;obstacles.push({x:BW0,z:(z0+z1)/2,w:.16,d:z1-z0});}
    prop('fence',()=>{for(const z of fixed?[207,g0,g1]:[g0,g1])cylinder(.065,1.05,'#9d805b',BW0,.525,z);});}if(paceDue())yield;
-  for(const x of [65,105,173,208.5])bench(x,208);
+  for(const x of [65,105,173,208.5]){if(paceDue())yield;bench(x,208);}
   districtSign('SOUTH PIER',146,203);
   // A sand court at the western pier approach; paths stay open on every side.
   surfaceAreas.push({kind:'sand',x:72,z:198,w:24,d:16});if(paceDue())yield;
   const sand=tintGroundMesh(box(24,.07,16,'#e8d5a3',72,-.02,198),'sand');sand.name='pier-volleyball-sand';
   assets.push({kind:'volleyball-court',x:72,z:198,w:24,d:16});
-  for(const x of [64,80])box(.085,.018,8,'#fff4d5',x,.03,198);
-  for(const z of [194,202])box(16,.018,.085,'#fff4d5',72,.03,z);if(paceDue())yield;
+  for(const x of [64,80]){if(paceDue())yield;box(.085,.018,8,'#fff4d5',x,.03,198);}
+  for(const z of [194,202]){if(paceDue())yield;box(16,.018,.085,'#fff4d5',72,.03,z);}if(paceDue())yield;
   prop('net',()=>{for(const z of [193.4,202.6]){cylinder(.085,2.6,'#477c6a',72,1.3,z);cylinder(.14,1.1,'#e6c477',72,.55,z);}
   for(const y of [1.2,2.35])box(.05,.07,9.2,'#fff4d5',72,y,198);
   for(let z=193.4;z<=202.61;z+=.38)line(new T.Vector3(72,1.2,z),new T.Vector3(72,2.35,z),.012,'#526b5e');
   for(let y=1.4;y<2.35;y+=.2)line(new T.Vector3(72,y,193.4),new T.Vector3(72,y,202.6),.012,'#526b5e');});if(paceDue())yield;
-  for(const z of [193.4,202.6])obstacles.push({x:72,z,w:.28,d:.28});
+  for(const z of [193.4,202.6]){if(paceDue())yield;obstacles.push({x:72,z,w:.28,d:.28});}
   // Full net barrier prevents walking or riding through the mesh.
   obstacles.push({x:72,z:198,w:.12,d:9.2});
   bench(86,198);palm(88,203,5.5);if(paceDue())yield;
   sign('BEACH VOLLEYBALL',5.8,.7,84,1.8,191,'#477c6a');
-  for(const x of [81.5,86.5])cylinder(.055,1.8,'#9d805b',x,.9,191-SIGN_POST_SET);// behind the face (signs audit, Nov 25 2026)
+  for(const x of [81.5,86.5]){if(paceDue())yield;cylinder(.055,1.8,'#9d805b',x,.9,191-SIGN_POST_SET);}// behind the face (signs audit, Nov 25 2026)
 
 
 
@@ -1544,13 +1544,13 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // blocks. Its two junctions join the established road network, not a new enclave.
   street(-45,13.75,102.5);street(-29,65,32,false);if(paceDue())yield;
   // PRAÇA HOMES gave way to Stadium Plaza (West Stadium, Nov 12 2026); its scheme/shape draw keeps the later houses' looks.
-  for(const [z,h,label] of [[-18,8,'PRAÇA HOMES'],[2,9,'THE GROCER'],[22,7,'MARÉ WORKSHOP'],[42,8.5,'COAST APARTMENTS']] as [number,number,string][]){if(label==='PRAÇA HOMES'){skipForPlaza(label);continue;}house(-64,z,14,12,h,label,3);}
+  for(const [z,h,label] of [[-18,8,'PRAÇA HOMES'],[2,9,'THE GROCER'],[22,7,'MARÉ WORKSHOP'],[42,8.5,'COAST APARTMENTS']] as [number,number,string][]){if(paceDue())yield;if(label==='PRAÇA HOMES'){skipForPlaza(label);continue;}house(-64,z,14,12,h,label,3);}
   path(-62,62,24,15);table(-66,61);table(-59,66);bench(-71,65);
   planter(-70,55);planter(-53,56);tree(-76,62);if(paceDue())yield;
   house(-70,82,12,10,4.5,'BEACH KITCHEN',2);house(-49,83,12,10,5,'SURF & REPAIR',0);
   beachKitchenSquare();table(-68,96);table(-58,96);bench(-71,101);
   path(-40.5,76,12,3);path(-36,83,3,14);
-  for(const [x,z] of [[-80,87],[-78,101],[-44,100]])palm(x,z,5.5);if(paceDue())yield;
+  for(const [x,z] of [[-80,87],[-78,101],[-44,100]]){if(paceDue())yield;palm(x,z,5.5);}if(paceDue())yield;
   // A small shared learning/workshop square fills the gap between park and club.
   street(48,-138.5,41);
   // A continuous northern cross street closes the western, park, library and
@@ -1562,7 +1562,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   path(80,-110,24,16);path(63,-108,20,4);if(paceDue())yield;
   table(76,-108);table(85,-108);bench(78,-103);planter(70,-104);planter(89,-115);tree(92,-107);
   // Pier trading rooms frame the school-to-water route; the middle stays open.
-  for(const [x,label] of [[99,'PIER BAKERY'],[118,'COAST CAFÉ']] as [number,string][])house(x,181,12,9,5,label,2);
+  for(const [x,label] of [[99,'PIER BAKERY'],[118,'COAST CAFÉ']] as [number,string][]){if(paceDue())yield;house(x,181,12,9,5,label,2);}
   // The History Museum and its west wing ("L shape building", Oct 3 2026), restyled Oct 10 2026 as a modern art museum to match
   // the gallery inside: lib/town/museumExterior.ts (same footprints, roof height, door, names and obstacles; plaza included).
   buildMuseumExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials});comicWallsOf('HISTORY MUSEUM');comicWallsOf('HISTORY MUSEUM WEST WING');if(paceDue())yield;
@@ -1570,11 +1570,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // -10.5..-5.1, out .6..1.38 / .6..0.98 past the face's .012 offset) had no floor, so feet sank into them: two step-up surfaces, no obstacle
   // (low enough to walk on from anywhere; the door and its enter hint stay clear: nothing is added at the portal itself).
   if(landmarkFrontOn('HISTORY MUSEUM')){const M=MUSEUM_BUILDING,fz=M.z+M.d/2+.012;
-   for(const [x0,x1,z1,height] of [[-10.9,-4.7,1.38,.08],[-10.5,-5.1,.98,.15]] as const)walkSurfaces.push({x:M.x+(x0+x1)/2,z:fz+(.6+z1)/2,w:x1-x0,d:z1-.6,height});}if(paceDue())yield;
+   for(const [x0,x1,z1,height] of [[-10.9,-4.7,1.38,.08],[-10.5,-5.1,.98,.15]] as const){if(paceDue())yield;walkSurfaces.push({x:M.x+(x0+x1)/2,z:fz+(.6+z1)/2,w:x1-x0,d:z1-.6,height});}}if(paceDue())yield;
   // Connected promenades: museum front, cafe entrance, and the southern boardwalk.
   path(190.75,190,30.5,4);path(204,177,4,30);path(204,205.25,4,3.5);
   path(200,169,12,4);
-  for(const x of [99,118]){path(x,196,15,15);table(x-2,195);bench(x+4,200);}if(paceDue())yield;
+  for(const x of [99,118]){if(paceDue())yield;path(x,196,15,15);table(x-2,195);bench(x+4,200);}if(paceDue())yield;
   // Path to deck sweep (Nov 26 2026): these two picnic patios stopped 3.5 m short of the boardwalk's open north edge across grass; a
   // 4 m walk joins each to it like the museum's and the café's (the first one west of the pier lamp at x 100).
   path(95,205.25,4,3.5).userData.batchCell='1:3';path(118,205.25,4,3.5).userData.batchCell='2:3';// in their patios' batches (cell z 150-200): no new draw
@@ -1583,17 +1583,17 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   path(168,205.25,4,3.5);
   table(163,195);bench(172,200);
   // Fixed shade structures, showers and a fishing station give the shoreline use.
-  for(const [x,z] of [[100,196],[200,196]]){
+  for(const [x,z] of [[100,196],[200,196]]){if(paceDue())yield;
     prop('pole',()=>{cylinder(.055,2.8,'#9d805b',x,1.4,z);put(new T.ConeGeometry(2.2,.7,8),'#bd7657',x,2.9,z);});// kick audit: the shade sways
     obstacles.push({x,z,w:.15,d:.15});
   }if(paceDue())yield;
-  for(const x of [-36,-33]){
+  for(const x of [-36,-33]){if(paceDue())yield;
     prop('pole',()=>{cylinder(.05,2.3,'#477c6a',x,1.15,102);box(.55,.07,.13,'#477c6a',x+.23,2.3,102);});
     obstacles.push({x,z:102,w:.15,d:.15});
   }if(paceDue())yield;
   prop('table',()=>{box(3,.12,1,'#a67d55',219,.9,202);for(const x of [218,220])box(.12,.85,.7,'#477c6a',x,.43,202);});
   obstacles.push({x:219,z:202,w:3,d:1});
-  for(const x of [58,216])prop('lifebuoy',()=>{const ring=put(new T.TorusGeometry(.36,.085,6,16),'#bd7657',x,.8,214.48);ring.castShadow=true;});// kick audit: the ring swings
+  for(const x of [58,216]){if(paceDue())yield;prop('lifebuoy',()=>{const ring=put(new T.TorusGeometry(.36,.085,6,16),'#bd7657',x,.8,214.48);ring.castShadow=true;});}// kick audit: the ring swings
   const destinations=[{name:'Courtside Courtyard',x:69,z:29},{name:'West Market',x:-60,z:60},{name:'Beach Kitchen Courtyard',x:-63,z:94},{name:'Library Square',x:80,z:-105},{name:'Pier Cafés',x:108,z:196},{name:'Fishing Station',x:216,z:200}];if(paceDue())yield;
 
 
@@ -1601,27 +1601,27 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // will live inside in a future update. The marked wall supports the shared drill.
   house(161,-43,22,12,7.5,'PLAYER DEVELOPMENT',0);if(paceDue())yield;
   // The small COACHES board over the door was removed (user, Oct 10 2026): the large lit sign on top already names it.
-  for(const dx of [-5,5])box(.16,2.1,.18,'#385a4e',161+dx,8.55,-36.9);
+  for(const dx of [-5,5]){if(paceDue())yield;box(.16,2.1,.18,'#385a4e',161+dx,8.55,-36.9);}
   box(14.2,2.4,.3,'#294f43',161,9.7,-36.8);
   const coachesSign=sign('COACHES',13.7,2.1,161,9.7,-36.63,'#294f43','#f4cc7c');coachesSign.name='coaches-sign';if(paceDue())yield;
   sign('NOW OPEN',5,.6,161,3.5,-36.75,'#477c6a');// Lane 2 (Sep 30 2026): the Coaches Centre is live (Coaches Board + IDP); was OPENING SOON (lib/town/openingSoon.ts)
   path(145,-34,40,4);path(174,-24,6,26);
   box(28,.035,19.3,'#7ba476',156,-.055,-19.65);
-  for(const x of [142.4,169.6])box(.1,.008,18.5,'#f5eed5',x,-.022,-19.65);if(paceDue())yield;
-  for(const z of [-28.9,-10.4])box(27.2,.008,.1,'#f5eed5',156,-.022,z);
+  for(const x of [142.4,169.6]){if(paceDue())yield;box(.1,.008,18.5,'#f5eed5',x,-.022,-19.65);}if(paceDue())yield;
+  for(const z of [-28.9,-10.4]){if(paceDue())yield;box(27.2,.008,.1,'#f5eed5',156,-.022,z);}
   // Arena inflatables (Nov 27 2026): the rebound wall is an inflatable rebounder: a puffed wall (round ends and top edge; the long run and
   // the kicking face stay flat for the target frames) under a fat piped bumper tube. Visual only: the obstacle below is unchanged.
   {const wall=puffGeo(26,2.3,.35,{puff:2,openBottom:true,dome:-1,maxR:[.32,.3,.16]}),cap=puffGeo(26.3,.24,.52,{puff:2,openBottom:true,maxR:[.26,.12,.26]});
    if(wall&&cap){put(wall,'#e3a35e',156,1.15,-29.5);put(cap,'#fff1d6',156,2.36,-29.5);}
    else{box(26,2.3,.35,'#d6b58a',156,1.15,-29.5);box(26.3,.15,.5,'#eddfbb',156,2.33,-29.5);}}if(paceDue())yield;
   obstacles.push({x:156,z:-29.5,w:26,d:.35});
-  for(const x of [150,162]){
+  for(const x of [150,162]){if(paceDue())yield;
     // Breakable quest targets fill these permanent practice-wall frames.
-    for(const dx of [-1.9,1.9])box(.075,1.35,.025,'#f5eed5',x+dx,1.02,-29.298);
-    for(const y of [.38,1.66])box(3.85,.075,.025,'#f5eed5',x,y,-29.298);
+    for(const dx of [-1.9,1.9]){if(paceDue())yield;box(.075,1.35,.025,'#f5eed5',x+dx,1.02,-29.298);}
+    for(const y of [.38,1.66]){if(paceDue())yield;box(3.85,.075,.025,'#f5eed5',x,y,-29.298);}
 
   }if(paceDue())yield;
-  for(const z of [-25,-20,-15]){const cone=put(new T.ConeGeometry(.22,.55,8),'#d69b61',143.5,.275,z);cone.castShadow=true;}
+  for(const z of [-25,-20,-15]){if(paceDue())yield;const cone=put(new T.ConeGeometry(.22,.55,8),'#d69b61',143.5,.275,z);cone.castShadow=true;}
   bench(175,-20);tree(179,-34);
   destinations.push({name:'Coaches Centre',...COACHES_DOOR});
 
@@ -1630,8 +1630,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // A separate tinted lawn slab made a hard rectangular colour seam here.
   surfaceAreas.push({kind:'garden',x:208,z:-5,w:54,d:70});if(paceDue())yield;
   // Low lawn tufts sit outside the paths, leaving the garden gates unobstructed.
-  for(const [x,z] of [[184,-33],[184,-25],[184,-5],[184,5],[232,-33],[232,-23],[232,-12],[232,0],[232,7],[193,8],[220,8],[184,16],[184,25]]){
-    for(let i=0;i<3;i++){
+  for(const [x,z] of [[184,-33],[184,-25],[184,-5],[184,5],[232,-33],[232,-23],[232,-12],[232,0],[232,7],[193,8],[220,8],[184,16],[184,25]]){if(paceDue())yield;
+    for(let i=0;i<3;i++){if(paceDue())yield;
       const tuft=put(new T.ConeGeometry(.12,.35+i*.04,4),'#739568',x+(i-1)*.23,.12,z+(i%2)*.2);tuft.castShadow=false;
     }
   }if(paceDue())yield;
@@ -1639,27 +1639,27 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   path(181,-15,14,4); // Connect the Coaches walkway directly to the garden gate.
   prop('sign',()=>{sign('COMMUNITY GARDEN',13,1.1,207,2.5,5.5,'#477c6a');
   for(const x of [201,213])cylinder(.08,2.4,'#9d805b',x,1.2,5.5);});if(paceDue())yield;
-  for(const x of [201,213])obstacles.push({x,z:5.5,w:.2,d:.2});
+  for(const x of [201,213]){if(paceDue())yield;obstacles.push({x,z:5.5,w:.2,d:.2});}
   const gardenPlantMaterials=new Map<T.Material,T.MeshStandardMaterial>();
   // Twelve timber beds, with a generous central crossing and paths between rows.
-  for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+  for(let row=0;row<3;row++){if(paceDue())yield;for(let col=0;col<4;col++){if(paceDue())yield;
     const x=192+col*10,z=-28+row*11;
     box(6,.55,6,'#a67d55',x,.275,z);
     box(5.65,.08,5.65,'#6e5540',x,.58,z);
     obstacles.push({x,z,w:6,d:6});
-    for(let a=0;a<3;a++)for(let b=0;b<3;b++){
+    for(let a=0;a<3;a++){if(paceDue())yield;for(let b=0;b<3;b++){if(paceDue())yield;
       const px=x-1.8+a*1.8,pz=z-1.8+b*1.8;
       const crop=(row+col)%3;
       const plant=put(new T.IcosahedronGeometry(crop===1?.48:.62,0),crop===2?'#739568':'#547b50',px,.95,pz);
       const source=plant.material as T.MeshStandardMaterial;let bedPaint=gardenPlantMaterials.get(source);if(!bedPaint){bedPaint=source.clone();bedPaint.emissive.set('#d3ac72');bedPaint.emissiveIntensity=0;gardenPlantMaterials.set(source,bedPaint);materials.push(bedPaint);}plant.material=bedPaint;
       if(crop===1){cylinder(.035,1.35,'#9d805b',px,1.15,pz);put(new T.IcosahedronGeometry(.2,0),'#bd7657',px+.25,1.05,pz);}
       if(crop===2)put(new T.IcosahedronGeometry(.25,0),'#e8be71',px,1.45,pz);
-    }
-  }if(paceDue())yield;
+    }}
+  }}if(paceDue())yield;
   // A shaded gathering strip at the southern entrance and a shared potting table.
   // Nov 27 2026 (owner shots 167 + 205: "remove this canopy thing"): the big lone table at (207, 0) by the benches is gone.
   bench(191,1);bench(222,1);
-  for(const [x,z] of [[186,-34],[230,-34],[230,4]])tree(x,z);if(paceDue())yield;
+  for(const [x,z] of [[186,-34],[230,-34],[230,4]]){if(paceDue())yield;tree(x,z);}if(paceDue())yield;
   // Soft sweep (Nov 27 2026, owner shot 167: "remove this thing next to the bench. out of place"): the lone potting table at (229, -15)
   // (a decorative slab + two pots, no feature) is gone with its collider; `?soft=0` keeps it for comparison.
   if(!softOn()){prop('table',()=>{box(4,.15,1.5,'#a67d55',229,1,-15);
@@ -1677,7 +1677,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // lets the existing walking solver pass underneath it through both doors.
   assets.push({kind:'greenhouse',x:gh.x,z:gh.z,w:gh.w,d:gh.d,canopyHeight:gh.ridge});if(paceDue())yield;
   for(const wall of [{x:188,z:19,w:.28,d:18},{x:216,z:19,w:.28,d:18},
-    {x:194,z:10,w:12,d:.28},{x:210,z:10,w:12,d:.28},{x:194,z:28,w:12,d:.28},{x:210,z:28,w:12,d:.28}]){
+    {x:194,z:10,w:12,d:.28},{x:210,z:10,w:12,d:.28},{x:194,z:28,w:12,d:.28},{x:210,z:28,w:12,d:.28}]){if(paceDue())yield;
     obstacles.push(wall);museumRails.push({...wall,floor:0,top:gh.eave});
   }if(paceDue())yield;
   box(28.4,.18,18.4,'#d2bc94',gh.x,-.06,gh.z);
@@ -1694,25 +1694,25 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const pane=new T.Mesh(g,greenhouseGlass);pane.position.set(gh.x,0,gh.z);pane.castShadow=false;pane.receiveShadow=false;town.add(pane);
   }if(paceDue())yield;
   // A low masonry plinth supports cream steel posts, dark green rails and gutters.
-  for(const side of [-1,1]){
-    for(const x of [194,210]){
+  for(const side of [-1,1]){if(paceDue())yield;
+    for(const x of [194,210]){if(paceDue())yield;
       box(12,.65,.28,'#b88472',x,.425,gh.z+side*9);
       box(12,.15,.42,'#eddfbb',x,.82,gh.z+side*9);
       box(12,.13,.12,'#477c6a',x,2.35,gh.z+side*9);// inflate pass 2 trim sweep: 3 cm behind the posts' faces (was 1 cm: shimmer)
     }
     box(28.25,.13,.12,'#477c6a',gh.x,gh.eave,gh.z+side*9);// inflate pass 2 trim sweep: behind the posts' faces
     box(28.6,.22,.36,'#477c6a',gh.x,gh.eave+.03,gh.z+side*9.08);
-    for(let bay=0;bay<7;bay++){
+    for(let bay=0;bay<7;bay++){if(paceDue())yield;
       const x0=-14+bay*4,x1=x0+4;
-      for(const [y0,y1] of bay===3?[[3.5,gh.eave]]:[[.9,2.35],[2.35,gh.eave]])greenhousePane([[x0,y0,side*9],[x1,y0,side*9],[x1,y1,side*9],[x0,y1,side*9]]);
+      for(const [y0,y1] of bay===3?[[3.5,gh.eave]]:[[.9,2.35],[2.35,gh.eave]]){if(paceDue())yield;greenhousePane([[x0,y0,side*9],[x1,y0,side*9],[x1,y1,side*9],[x0,y1,side*9]]);}
       // Each roof slope is divided by a continuous purlin halfway to the ridge.
-      for(let half=0;half<2;half++){
+      for(let half=0;half<2;half++){if(paceDue())yield;
         const z0=side*half*4.5,z1=side*(half+1)*4.5,y0=gh.ridge-half*1.9,y1=y0-1.9;
         greenhousePane([[x0,y0,z0],[x1,y0,z0],[x1,y1,z1],[x0,y1,z1]]);
       }
     }
     box(28.3,.13,.15,'#eddfbb',gh.x,6.3,gh.z+side*4.5);
-    for(let i=0;i<=7;i++){
+    for(let i=0;i<=7;i++){if(paceDue())yield;
       const x=188+i*4;
       box(.16,3.65,.18,'#eddfbb',x,2.625,gh.z+side*9);
       line(new T.Vector3(x,gh.eave,gh.z+side*9),new T.Vector3(x,gh.ridge,gh.z),.085,'#eddfbb');
@@ -1720,44 +1720,44 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   box(28.4,.2,.22,'#477c6a',gh.x,gh.ridge+.03,gh.z);
   // Glazed gable ends expose the planting rows through a strong fan-shaped frame.
-  for(const side of [-1,1]){
+  for(const side of [-1,1]){if(paceDue())yield;
     const x=side*14;
     box(.3,.65,18,'#b88472',gh.x+x,.425,gh.z);
-    for(const y of [.82,2.35,gh.eave])box(.2,.14,18,'#eddfbb',gh.x+x,y,gh.z);
+    for(const y of [.82,2.35,gh.eave]){if(paceDue())yield;box(.2,.14,18,'#eddfbb',gh.x+x,y,gh.z);}
     greenhousePane([[x,.9,-9],[x,.9,9],[x,gh.eave,9],[x,gh.eave,-9]]);
     greenhousePane([[x,gh.eave,-9],[x,gh.eave,9],[x,gh.ridge,0]]);
-    for(const z of [-6,-3,0,3,6]){
+    for(const z of [-6,-3,0,3,6]){if(paceDue())yield;
       const top=gh.ridge-Math.abs(z)/9*(gh.ridge-gh.eave);
       box(.18,top-.8,.13,'#eddfbb',gh.x+x,(top+.8)/2,gh.z+z);
     }
   }if(paceDue())yield;
   // Three propped-open ridge vents and restrained pale reflections remain static.
-  for(const x of [194,202,210]){
+  for(const x of [194,202,210]){if(paceDue())yield;
     const vent=box(3,.09,1.7,'#a6c9b5',x,7.97,17.5);vent.rotation.x=-.12;
-    for(const dx of [-1.5,1.5]){const edge=box(.09,.14,1.75,'#477c6a',x+dx,7.97,17.5);edge.rotation.x=-.12;}
-    for(const z of [16.65,18.35])box(3.1,.14,.09,'#477c6a',x,7.97+(z-17.5)*.12,z);
-    for(const dx of [-1.35,1.35])line(new T.Vector3(x+dx,7.25,17),new T.Vector3(x+dx,7.95,16.65),.035,'#477c6a');
+    for(const dx of [-1.5,1.5]){if(paceDue())yield;const edge=box(.09,.14,1.75,'#477c6a',x+dx,7.97,17.5);edge.rotation.x=-.12;}
+    for(const z of [16.65,18.35]){if(paceDue())yield;box(3.1,.14,.09,'#477c6a',x,7.97+(z-17.5)*.12,z);}
+    for(const dx of [-1.35,1.35]){if(paceDue())yield;line(new T.Vector3(x+dx,7.25,17),new T.Vector3(x+dx,7.95,16.65),.035,'#477c6a');}
   }if(paceDue())yield;
   // Eight planted benches surround a broad central aisle, visible through glass.
-  for(const x of [192,197,207,212])for(const z of [14.5,23.5]){
+  for(const x of [192,197,207,212]){if(paceDue())yield;for(const z of [14.5,23.5]){if(paceDue())yield;
     box(3,.62,5.8,'#a67d55',x,.49,z);box(2.7,.09,5.5,'#6e5540',x,.85,z);
     obstacles.push({x,z,w:3,d:5.8});
-    for(const dz of [-1.8,0,1.8]){
+    for(const dz of [-1.8,0,1.8]){if(paceDue())yield;
       const plant=put(new T.IcosahedronGeometry(.7,0),x<202?'#739568':'#477c6a',x,1.5,z+dz);plant.scale.set(1.3,.85,1);
       if(dz===0){cylinder(.035,1.65,'#9d805b',x,1.65,z);put(new T.IcosahedronGeometry(.2,0),'#bd7657',x+.35,1.6,z);}
     }
-  }if(paceDue())yield;
+  }}if(paceDue())yield;
   // Open double doors join a four-metre aisle from garden to boardwalk.
   // Door leaves stay outside the passage; no automatic door or animation loop.
-  for(const side of [-1,1]){
+  for(const side of [-1,1]){if(paceDue())yield;
     const z=gh.z+side*9;
     box(4.2,.15,.22,'#477c6a',gh.x,3.5,z);
-    for(const x of [200,204]){
+    for(const x of [200,204]){if(paceDue())yield;
       box(.16,3.5,.16,'#477c6a',x,1.75,z);
       // Signs audit (Nov 25 2026): the open leaves are 2.6 m tall (were 3.3 m: their outer stiles, 1.7 m out, rose into GROW &
       // SHARE's words above the door); the frame and lintel stay 3.5 m.
       box(.1,2.5,1.6,'#97bcb0',x,1.45,z+side*.85);
-      for(const y of [.2,2.65])box(.14,.12,1.75,'#477c6a',x,y,z+side*.85);
+      for(const y of [.2,2.65]){if(paceDue())yield;box(.14,.12,1.75,'#477c6a',x,y,z+side*.85);}
       box(.14,2.6,.12,'#477c6a',x,1.4,z+side*1.7);
       obstacles.push({x,z:z+side*.85,w:.16,d:1.7});
     }
@@ -1773,59 +1773,59 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
 
   buildEastCoast({box,put,obstacles,prop});if(paceDue())yield;
   // East Jetty (eastPierWorld.ts): static pieces join the same batches; its lamps join the night pools below.
-  const eastPier=buildEastPier({box,cylinder,put,sign,obstacles,assets,prop});destinations.push(eastPier.destination);comicSmallOf('KEEPER\'S HUT');
+  const eastPier=(yield* buildEastPier__steps({box,cylinder,put,sign,obstacles,assets,prop}));destinations.push(eastPier.destination);comicSmallOf('KEEPER\'S HUT');
   // Coral Cay, its causeway and the two sandbar stops (lib/town/coralCayWorld.ts). Built before the batching pass below,
   // so it shares the same 50 m spatial paint batches; its lamps join the night pools after the lamp placement pass.
   yield;
   imgFree('coral-cay');wBeacon('w:coral-cay');if(paceDue())yield;
   CAY_ARCH_LANTERNS.length=0;STATION_LANTERNS.length=0;// filled by the builds below (polish Nov 27: lantern night glows)
-  const coralCay=buildCoralCay({box,cylinder,put,line,sign,palm,house,table,planter,path,districtSign,obstacles,buildings,assets,surfaceAreas,prop});comicWallsOf('CORAL CAY KONBINI');for(const n of [1,2,3,5])comicSmallOf('CAY HOME '+n);
+  const coralCay=(yield* buildCoralCay__steps({box,cylinder,put,line,sign,palm,house,table,planter,path,districtSign,obstacles,buildings,assets,surfaceAreas,prop}));comicWallsOf('CORAL CAY KONBINI');for(const n of [1,2,3,5]){if(paceDue())yield;comicSmallOf('CAY HOME '+n);}
   // Café by the Sea + butterfly garden on the cay's east point (seasideCafeWorld.ts, Nov 24 2026): batched; one signs-atlas draw.
   // 'fi-no-cafe' (localStorage '1'): build without the café's scenery, for the gfx-budget before column (GFX_NO_CAFE=1) only.
   const noCafe=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-cafe')==='1';}catch{return false;}})();if(paceDue())yield;
-  let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=buildSeasideCafe({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop});}catch(error){console.error('Café by the Sea failed to build',error);}
+  let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=(yield* buildSeasideCafe__steps({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop}));}catch(error){console.error('Café by the Sea failed to build',error);}
   // Comic look: the beach and shore kit dresses two beaches by data (comicBeachDress.ts: Nutmeg Cove at the café, Kick-About Sands at North
   // station). Paint-batch kits (0 draws) + one small signs mesh a beach on one shared atlas. The shipped look's beaches are untouched.
   // Heat trim 1 (comicHeatTrim.ts): every piece the comic dressers place is marked, so the batching pass can keep the small ones out of the shadow pass.
   const cput:typeof put=(...a)=>{const m=put(...a);m.userData.comicDress=true;return m;};if(paceDue())yield;
-  if(comicOn()&&comicDevFlag('beach')!=='0')try{town.userData.comicBeaches=dressBeachesComic({put:cput,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic beach dressing failed to build',error);}
+  if(comicOn()&&comicDevFlag('beach')!=='0')try{town.userData.comicBeaches=(yield* dressBeachesComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns}));}catch(error){console.error('Comic beach dressing failed to build',error);}
   // Comic look: the town square dressed by data (comicPlazaDress.ts: fountain, kiosk, lamps, bunting, kick wall...). Its own benches, tables and planters stay.
-  imgFree('comic-facades');wBeacon('w:comic-facades');if(comicOn())try{town.userData.comicFacades=finishComicFacades({put:cput,lit,town,textures,materials,nightSigns});}catch(error){console.error('Comic facade signs failed to build',error);}
+  imgFree('comic-facades');wBeacon('w:comic-facades');if(comicOn())try{town.userData.comicFacades=(yield* finishComicFacades__steps({put:cput,lit,town,textures,materials,nightSigns}));}catch(error){console.error('Comic facade signs failed to build',error);}
   // Street bunting by data (comicStreetBunting.ts, comic look only): more lines up Stadium Road, every flag in the cloth wind.
-  if(comicOn()&&comicDevFlag('bunting')!=='0')try{town.userData.comicStreetBunting=dressStreetBunting({put:cput});}catch(error){console.error('Comic street bunting failed to build',error);}if(paceDue())yield;
-  if(comicOn())try{town.userData.comicPlazas=dressPlazasComic({put:cput,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic plaza dressing failed to build',error);}
+  if(comicOn()&&comicDevFlag('bunting')!=='0')try{town.userData.comicStreetBunting=(yield* dressStreetBunting__steps({put:cput}));}catch(error){console.error('Comic street bunting failed to build',error);}if(paceDue())yield;
+  if(comicOn())try{town.userData.comicPlazas=(yield* dressPlazasComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns}));}catch(error){console.error('Comic plaza dressing failed to build',error);}
   // Comic look: the stadium approach dressed by data (comicMatchdayDress.ts: club arch, matchday stalls, the Wall of Legends, the stadium wall's mural and ticket windows...). The plaza's own props stay.
-  if(comicOn())try{town.userData.comicMatchday=dressMatchdayComic({put:cput,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic matchday dressing failed to build',error);}
+  if(comicOn())try{town.userData.comicMatchday=(yield* dressMatchdayComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns}));}catch(error){console.error('Comic matchday dressing failed to build',error);}
   // Comic look: the ferry dock and the southern boardwalk dressed by data (comicHarbourDress.ts: harbour master hut, ticket booth, Matchday Ferry board, sea-wall mural, kick-about cage, harbour lamps...). The dock and boardwalk's own rails, benches, sign, ferry and colliders stay.
-  if(comicOn())try{town.userData.comicHarbour=dressHarbourComic({put:cput,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic harbour dressing failed to build',error);}if(paceDue())yield;
+  if(comicOn())try{town.userData.comicHarbour=(yield* dressHarbourComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns}));}catch(error){console.error('Comic harbour dressing failed to build',error);}if(paceDue())yield;
   // West Stadium (Nov 12 2026, docs/stadium/PLAN.md): Stadium Park, Stadium Plaza.
   westAreas[0]=surfaceAreas.length;
   softFar=true;
-  const westPark=buildWestPark({box,put,cylinder,sign,palm,bench,planter,path,districtSign,obstacles,assets,surfaceAreas,materials,add:o=>town.add(o),prop,seaRipples:waterRipples.texture/* the pond's water: the sea's own ripple tile */});if(paceDue())yield;
+  const westPark=(yield* buildWestPark__steps({box,put,cylinder,sign,palm,bench,planter,path,districtSign,obstacles,assets,surfaceAreas,materials,add:o=>town.add(o),prop,seaRipples:waterRipples.texture/* the pond's water: the sea's own ripple tile */}));if(paceDue())yield;
   softFar=false;
   // Comic look (Nov 28 2026): Lily Pond Park dressed by data (comicParkDress.ts); the shipped park above is untouched.
-  if(comicOn())try{town.userData.comicPark=dressParksComic({put:cput,lit,obstacles,town,textures,materials,nightSigns});}catch(error){console.error('Comic park dressing failed to build',error);}
+  if(comicOn())try{town.userData.comicPark=(yield* dressParksComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns}));}catch(error){console.error('Comic park dressing failed to build',error);}
   // Comic look: the matchday places built AFTER the park (`late`: the stadium's west side by the railway), so their colliders cannot shift the park's seeded tree scatter (tests/comic-trees.cjs).
-  if(comicOn())try{(town.userData.comicMatchday??=[]).push(...dressMatchdayComic({put:cput,lit,obstacles,town,textures,materials,nightSigns},true));}catch(error){console.error('Comic matchday dressing (west side) failed to build',error);}if(paceDue())yield;
+  if(comicOn())try{(town.userData.comicMatchday??=[]).push(...(yield* dressMatchdayComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns},true)));}catch(error){console.error('Comic matchday dressing (west side) failed to build',error);}if(paceDue())yield;
   // Comic look: Golden Goal Beach (West Beach) after the park too, for the same reason (its colliders lie west of x -90).
-  if(comicOn()&&comicDevFlag('beach')!=='0')try{(town.userData.comicBeaches??=[]).push(...dressBeachesComic({put:cput,lit,obstacles,town,textures,materials,nightSigns},true));}catch(error){console.error('Comic beach dressing (west) failed to build',error);}
+  if(comicOn()&&comicDevFlag('beach')!=='0')try{(town.userData.comicBeaches??=[]).push(...(yield* dressBeachesComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns},true)));}catch(error){console.error('Comic beach dressing (west) failed to build',error);}
   westAreas[1]=surfaceAreas.length;
   // Stadium Plaza's national flags (plazaFlags.ts): poles + waving cloth, one mesh of its own (never batched), 'flag' prop reactions.
   const plazaFlags=createPlazaFlags(plazaFlagPoles());town.add(plazaFlags.mesh);textures.push(plazaFlags.texture);materials.push(plazaFlags.material);if(paceDue())yield;
   // West Stadium phase 2 (stadiumWorld.ts): walkable stands, seats, gate, roofs; its rails join the roof props below.
-  const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=buildStadium({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop});
+  const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
   // Elevation (?elev=1): the bowl stands on the west terrace (westElevation.ts STADIUM_BASE; `put` lifted its pieces): its walk
   // surfaces, rails and landable roofs carry absolute heights, so they rise with it. Then the terrace's retaining wall and stairs.
-  if(STADIUM_BASE){for(let i=stadiumSurface0;i<walkSurfaces.length;i++)walkSurfaces[i].height+=STADIUM_BASE;for(const r of stadiumRails){r.floor+=STADIUM_BASE;r.top+=STADIUM_BASE;}for(const c of stadiumRoofCanopies)c.height+=STADIUM_BASE;}if(paceDue())yield;
+  if(STADIUM_BASE){for(let i=stadiumSurface0;i<walkSurfaces.length;i++){if(paceDue())yield;walkSurfaces[i].height+=STADIUM_BASE;}for(const r of stadiumRails){if(paceDue())yield;r.floor+=STADIUM_BASE;r.top+=STADIUM_BASE;}for(const c of stadiumRoofCanopies){if(paceDue())yield;c.height+=STADIUM_BASE;}}if(paceDue())yield;
   const westWalls=unlifted(()=>buildWestWalls({put,obstacles}));
   // Stadium night lights (stadiumLights.ts): lamp posts round the plaza, apron and trails, uplights, bollards, gate lamps (1 draw)
   // and the roof beams / glows (1 additive draw, night only); the posts' pools join the night pools below as one batch.
-  const stadiumLights=buildStadiumLights({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade});if(paceDue())yield;
+  const stadiumLights=(yield* buildStadiumLights__steps({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade}));if(paceDue())yield;
   destinations.push(...coralCay.destinations);
   // Summit Isle (lib/town/summitIsleWorld.ts, Oct 12 2026): its terrain, sandbar and Summit 5s join the same batches.
   // Guarded: a failure here must never stop the island loading (the island's land and flight rules still apply without it).
   let summitIsle:ReturnType<typeof buildSummitIsle>={lampSites:[],materials:[]};if(paceDue())yield;
-  imgFree('summit-isle');wBeacon('w:summit-isle');try{summitIsle=buildSummitIsle({box,cylinder,sign,town,obstacles,assets,surfaceAreas,prop});}catch(error){console.error('Summit Isle scenery failed to build',error);}
+  imgFree('summit-isle');wBeacon('w:summit-isle');try{summitIsle=(yield* buildSummitIsle__steps({box,cylinder,sign,town,obstacles,assets,surfaceAreas,prop}));}catch(error){console.error('Summit Isle scenery failed to build',error);}
   materials.push(...summitIsle.materials);
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   imgFree('summit-acts');wBeacon('w:summit-acts');if(paceDue())yield;
@@ -1837,36 +1837,36 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   let train:ReturnType<typeof buildTrainWorld>|null=null;
   // A/B switch for heat measurements (localStorage 'fi-no-train' = '1': the island without the line; never set by the game).
   const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();if(paceDue())yield;
-  imgFree('train-rail');wBeacon('w:train-rail');if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,boardMaterial:(draw,texId)=>{/* tex-load: the baked board / station art, else drawn */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);
-    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}});}catch(error){console.error('Island Line failed to build',error);}
+  imgFree('train-rail');wBeacon('w:train-rail');if(!noTrain)try{train=(yield* buildTrainWorld__steps({put,lit,town,obstacles,walkSurfaces,boardMaterial:(draw,texId)=>{/* tex-load: the baked board / station art, else drawn */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);
+    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}}));}catch(error){console.error('Island Line failed to build',error);}
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   imgFree('easel-etc');wBeacon('w:easel-etc');if(paceDue())yield;
   // Summit Isle painting easel (lib/town/paintEaselWorld.ts, Oct 14 2026): easel, stool and paint table, static and batched.
-  try{buildPaintEasel({box,cylinder,put,obstacles});}catch(error){console.error('Summit Isle painting easel failed to build',error);}
+  try{(yield* buildPaintEasel__steps({box,cylinder,put,obstacles}));}catch(error){console.error('Summit Isle painting easel failed to build',error);}
   // Gashapon capsule machines (lib/town/gashaponWorld.ts, Nov 8 2026): 12 island machines, solid pieces in the paint batches,
   // the globes in one shared glass material; footprints become obstacles.
-  try{unlifted(()=>buildGashaponProps({put,town,obstacles,materials}));/* a machine's y is already on the raised ground (machines.ts onGround) */}catch(error){console.error('Gashapon machines failed to build',error);}
+  try{(yield* unliftedSteps(()=>buildGashaponProps__steps({put,town,obstacles,materials})));/* a machine's y is already on the raised ground (machines.ts onGround) */}catch(error){console.error('Gashapon machines failed to build',error);}
 
   // Canonical centre lines remove offsets and duplicated dash phases. Touching
   // collinear sections become one street before any road surface is generated.
   yield;
   imgFree('roads');wBeacon('w:roads');if(paceDue())yield;
   const aligned=new Map<string,typeof roads>();
-  for(const r of roads){const key=(r.vertical?'x:':'z:')+(r.vertical?r.x:r.z);const group=aligned.get(key)||[];group.push(r);aligned.set(key,group);}
+  for(const r of roads){if(paceDue())yield;const key=(r.vertical?'x:':'z:')+(r.vertical?r.x:r.z);const group=aligned.get(key)||[];group.push(r);aligned.set(key,group);}
   const canonical:typeof roads=[];
-  for(const group of aligned.values()){
+  for(const group of aligned.values()){if(paceDue())yield;
     const vertical=group[0].vertical,axis=vertical?group[0].x:group[0].z;
     const intervals=group.map(r=>({start:(vertical?r.z:r.x)-(vertical?r.d:r.w)/2,end:(vertical?r.z:r.x)+(vertical?r.d:r.w)/2})).sort((a,b)=>a.start-b.start);
     const spans:{start:number;end:number}[]=[];
-    for(const span of intervals){const previous=spans[spans.length-1];if(previous&&span.start<=previous.end+.001)previous.end=Math.max(previous.end,span.end);else spans.push({...span});}
-    for(const span of spans){const centre=(span.start+span.end)/2,length=span.end-span.start;canonical.push({x:vertical?axis:centre,z:vertical?centre:axis,w:vertical?12:length,d:vertical?length:12,vertical,carriageway:8,boulevard:false});}
+    for(const span of intervals){if(paceDue())yield;const previous=spans[spans.length-1];if(previous&&span.start<=previous.end+.001)previous.end=Math.max(previous.end,span.end);else spans.push({...span});}
+    for(const span of spans){if(paceDue())yield;const centre=(span.start+span.end)/2,length=span.end-span.start;canonical.push({x:vertical?axis:centre,z:vertical?centre:axis,w:vertical?12:length,d:vertical?length:12,vertical,carriageway:8,boulevard:false});}
   }if(paceDue())yield;
   roads.splice(0,roads.length,...canonical);
   const roadJunctions:{x:number;z:number;w:number;d:number;carriageway:number}[]=[],junctionKeys=new Set<string>();
-  for(const v of roads.filter(r=>r.vertical))for(const h of roads.filter(r=>!r.vertical)){
+  for(const v of roads.filter(r=>r.vertical)){if(paceDue())yield;for(const h of roads.filter(r=>!r.vertical)){if(paceDue())yield;
     if(v.x<h.x-h.w/2-.001||v.x>h.x+h.w/2+.001||h.z<v.z-v.d/2-.001||h.z>v.z+v.d/2+.001)continue;
     const key=v.x+':'+h.z;if(junctionKeys.has(key))continue;junctionKeys.add(key);roadJunctions.push({x:v.x,z:h.z,w:12,d:12,carriageway:8});
-  }if(paceDue())yield;
+  }}if(paceDue())yield;
   // Union the axis-aligned streets into non-overlapping cells. Coplanar slabs at
   // junctions used to shimmer from above; each layer now contains each cell once.
   function roadRects(carriageway:boolean){return [...roads.map(r=>({x:r.x,z:r.z,w:carriageway&&r.vertical?r.carriageway:r.w,d:carriageway&&!r.vertical?r.carriageway:r.d})),...roadJunctions.map(j=>({x:j.x,z:j.z,w:carriageway?8:12,d:carriageway?8:12}))];}
@@ -1877,8 +1877,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const registerDepth=()=>setDepthStreets({roads,junctions:roadJunctions,crossings:depthCrossings,joins:[{x:CAUSEWAY.roadStart,z:CAUSEWAY.z}],hard:[...surfaceAreas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...VENUES.map(v=>({kind:'pitch',x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
    // a rounded corner keeps its kerb clear of the corner signal poles (placed below at +-5.3 m) and of small things already standing
    keep:[...roadJunctions.flatMap(j=>[[-5.3,-5.3],[5.3,5.3]].map(([dx,dz])=>({x:j.x+dx,z:j.z+dz,w:.5,d:.5}))),...obstacles.filter(o=>o.w<4&&o.d<4)]});if(paceDue())yield;
-  if(townDepthOn()){for(const j of roadJunctions)for(const vertical of [true,false])for(const side of [-1,1]){const x=j.x+(vertical?0:side*6),z=j.z+(vertical?side*6:0);
-    if(roads.some(r=>r.vertical===vertical&&Math.abs((vertical?r.x:r.z)-(vertical?x:z))<.001&&(vertical?z:x)>(vertical?r.z-r.d/2:r.x-r.w/2)+1&&(vertical?z:x)<(vertical?r.z+r.d/2:r.x+r.w/2)-1))depthCrossings.push({x,z,vertical});}
+  if(townDepthOn()){for(const j of roadJunctions){if(paceDue())yield;for(const vertical of [true,false]){if(paceDue())yield;for(const side of [-1,1]){if(paceDue())yield;const x=j.x+(vertical?0:side*6),z=j.z+(vertical?side*6:0);
+    if(roads.some(r=>r.vertical===vertical&&Math.abs((vertical?r.x:r.z)-(vertical?x:z))<.001&&(vertical?z:x)>(vertical?r.z-r.d/2:r.x-r.w/2)+1&&(vertical?z:x)<(vertical?r.z+r.d/2:r.x+r.w/2)-1))depthCrossings.push({x,z,vertical});}}}
    depthCrossings.push(...sheetCrossings(roads,surfaceAreas.filter(a=>a.kind==='path'),depthCrossings));
    registerDepth();}if(paceDue())yield;
   const depth=depthStreets();
@@ -1930,19 +1930,19 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Dashes share a world-space phase and stop before the intersection square.
   // Comic look: comicRoads.ts paints its own (hand-painted, worn) dashes and junction zebras instead of these boxes (`&roads=0`: these, the before).
   const comicRoadsQ=comicOn()?(()=>{try{return typeof location==='undefined'?null:new URLSearchParams(location.search).get('roads');}catch{return null;}})():null,comicRoadsOff=comicRoadsQ!==null&&comicRoadsQ!==''&&+comicRoadsQ===0;if(paceDue())yield;
-  if(!comicOn()||comicRoadsOff)for(const r of roads){const start=(r.vertical?r.z:r.x)-(r.vertical?r.d:r.w)/2,end=(r.vertical?r.z:r.x)+(r.vertical?r.d:r.w)/2;
-    for(let t=Math.ceil((start+8)/6)*6;t<end-8;t+=6){
+  if(!comicOn()||comicRoadsOff)for(const r of roads){if(paceDue())yield;const start=(r.vertical?r.z:r.x)-(r.vertical?r.d:r.w)/2,end=(r.vertical?r.z:r.x)+(r.vertical?r.d:r.w)/2;
+    for(let t=Math.ceil((start+8)/6)*6;t<end-8;t+=6){if(paceDue())yield;
       const x=r.vertical?r.x:t,z=r.vertical?t:r.z;
       if(roadJunctions.some(j=>Math.abs(x-j.x)<7&&Math.abs(z-j.z)<7))continue;
       box(r.vertical?.12:2,.008,r.vertical?2:.12,'#e6d7b5',x,.008,z);
     }
   }if(paceDue())yield;
   // Crossings are generated only on genuine approaches, never across a dead arm.
-  if(!comicOn()||comicRoadsOff)for(const j of roadJunctions)for(const vertical of [true,false])for(const side of [-1,1]){
+  if(!comicOn()||comicRoadsOff)for(const j of roadJunctions){if(paceDue())yield;for(const vertical of [true,false]){if(paceDue())yield;for(const side of [-1,1]){if(paceDue())yield;
     const x=j.x+(vertical?0:side*6),z=j.z+(vertical?side*6:0);
     if(!roads.some(r=>r.vertical===vertical&&Math.abs((vertical?r.x:r.z)-(vertical?x:z))<.001&&(vertical?z:x)>(vertical?r.z-r.d/2:r.x-r.w/2)+1&&(vertical?z:x)<(vertical?r.z+r.d/2:r.x+r.w/2)-1))continue;
-    for(let n=-3;n<=3;n+=1.5)box(vertical?.65:1.6,.008,vertical?1.6:.65,'#f5eed5',x+(vertical?n:0),.009,z+(vertical?0:n));
-  }if(paceDue())yield;
+    for(let n=-3;n<=3;n+=1.5){if(paceDue())yield;box(vertical?.65:1.6,.008,vertical?1.6:.65,'#f5eed5',x+(vertical?n:0),.009,z+(vertical?0:n));}
+  }}}if(paceDue())yield;
   // Comic look (Nov 28 2026 night): road details by data (comicRoads.ts): hand-painted markings, covers, patches, kerb life, furniture.
   if(comicOn())try{const q=comicRoadsQ,density=q!==null&&q!==''&&Number.isFinite(+q)?Math.max(0,Math.min(1,+q)):undefined;
    if(density!==0){const R=ROUNDABOUT,armEnd=R.roadOuter+5,arm=(west:boolean)=>CAUSEWAY_PATH.filter(p=>west?p.x<R.x:p.x>R.x).reduce((b,p)=>Math.abs(Math.hypot(p.x-R.x,p.z-R.z)-armEnd)<Math.abs(Math.hypot(b.x-R.x,b.z-R.z)-armEnd)?p:b);
@@ -1968,7 +1968,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const shortStreetAt=(junction:{x:number;z:number},axis:'x'|'z',face:number)=>roadJunctions.some(o=>o!==junction&&lightJunction(o)&&(axis==='x'
     ?Math.abs(o.z-junction.z)<.001&&(o.x-junction.x)*face>0&&Math.abs(o.x-junction.x)<24
     :Math.abs(o.x-junction.x)<.001&&(o.z-junction.z)*face>0&&Math.abs(o.z-junction.z)<24));if(paceDue())yield;
-  for(const junction of roadJunctions)for(const [dx,dz] of [[-5.3,-5.3],[5.3,5.3]]){
+  for(const junction of roadJunctions){if(paceDue())yield;for(const [dx,dz] of [[-5.3,-5.3],[5.3,5.3]]){if(paceDue())yield;
     const x=junction.x+dx,z=junction.z+dz;
     // Nov 24 2026 (owner, the corner by Pier Bakery: "fix this light ... it's just blinking yellow"): corners and dead ends (fewer
     // than three streets) have nothing to cross and the traffic never stops there (lib/town/trafficSignals.ts signalledNodes), so
@@ -2010,13 +2010,13 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       }
     }});
     obstacles.push({x,z,w:.45,d:.45});
-  }if(paceDue())yield;
+  }}if(paceDue())yield;
   const squareArrival={x:95,z:-35},arcadeDoor={x:103,z:-48};
 
   // Steady welcoming pools connect learning venues and the surrounding streets.
   // These are painted light, not extra real-time lights or shadow passes.
   const windowSources=['#365b56','#3d625c','#274c48','#3e5f73'].map(color=>mat(color));if(paceDue())yield; // + the museum's cooler glass (museumExterior.ts)
-  for(const material of windowSources){material.emissive.set('#ffd294');material.emissiveIntensity=0;}
+  for(const material of windowSources){if(paceDue())yield;material.emissive.set('#ffd294');material.emissiveIntensity=0;}
   const windowPaint=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.85,emissive:'#ffd294',emissiveIntensity:0});materials.push(windowPaint);
   const lampLens=mat('#ffe8ae');lampLens.emissive.set('#ffd294');lampLens.emissiveIntensity=0;
   // Four inward-facing floodlights fixed to the shop/arcade walls.
@@ -2035,14 +2035,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const lampSites:LampSite[]=[];
   const lampCandidates:LampSite[]=[{x:79,z:-45,ground:.075},{x:108,z:-45,ground:.075},{x:62,z:-28,ground:.075},{x:113,z:-22,ground:.075}];
   const litVenues=new Set(['COACHES','HISTORY MUSEUM','HALF-TIME CAFÉ','PARK LIBRARY','COMMUNITY WORKSHOP','COAST CAFÉ','BEACH KITCHEN','ISLAND HIGH SCHOOL']);if(paceDue())yield;
-  for(const building of buildings)if(litVenues.has(building.name))lampCandidates.push({x:building.x+building.w*.35,z:building.z+building.d/2+2.5,ground:.075});
+  for(const building of buildings){if(paceDue())yield;if(litVenues.has(building.name))lampCandidates.push({x:building.x+building.w*.35,z:building.z+building.d/2+2.5,ground:.075});}
   // Destination paths need their own sites: road sampling misses the coast and allotments.
   // Poles and their light pools sit on the lawn inland of the boardwalk (z207).
   // Skip the volleyball sand and the east dock; keep patio/path connections open.
-  for(const x of [52,86,100,124,148,176,196,208])lampCandidates.push({x,z:205.5,ground:-.10,region:'pier',poolDepth:3});if(paceDue())yield;
-  for(const [x,z]of [[-42,-184],[-42,-202],[-21,-215],[20,-219],[60,-218],[83,-183],[83,-203],[104,-216],[145,-210],[180,-202]])lampCandidates.push({x,z,ground:-.09,region:'north-beach'});
-  for(const z of [14,42,70,112,140,168,190])lampCandidates.push({x:224.3,z,ground:z>=30?.025:-.022,region:'market'});
-  for(const [x,z]of [[187,-36],[207,-36],[228,-26],[187,-13],[196,3],[228,1],[190,22],[218,23]])lampCandidates.push({x,z,ground:-.022,region:'garden'});
+  for(const x of [52,86,100,124,148,176,196,208]){if(paceDue())yield;lampCandidates.push({x,z:205.5,ground:-.10,region:'pier',poolDepth:3});}if(paceDue())yield;
+  for(const [x,z]of [[-42,-184],[-42,-202],[-21,-215],[20,-219],[60,-218],[83,-183],[83,-203],[104,-216],[145,-210],[180,-202]]){if(paceDue())yield;lampCandidates.push({x,z,ground:-.09,region:'north-beach'});}
+  for(const z of [14,42,70,112,140,168,190]){if(paceDue())yield;lampCandidates.push({x:224.3,z,ground:z>=30?.025:-.022,region:'market'});}
+  for(const [x,z]of [[187,-36],[207,-36],[228,-26],[187,-13],[196,3],[228,1],[190,22],[218,23]]){if(paceDue())yield;lampCandidates.push({x,z,ground:-.022,region:'garden'});}
   // Alternate sidewalk edges every 32m. Round-robin sampling spreads the bounded
   // budget among roads, rather than filling the first district in build order.
   const streetRows=roads.map((r,index)=>{
@@ -2053,17 +2053,17 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       return {x:r.x+(r.vertical?side*offset:along),z:r.z+(r.vertical?along:side*offset),ground:-.10};
     });
   });if(paceDue())yield;
-  for(let i=0;i<Math.max(0,...streetRows.map(row=>row.length));i++)for(const row of streetRows)if(row[i])lampCandidates.push(row[i]);
+  for(let i=0;i<Math.max(0,...streetRows.map(row=>row.length));i++){if(paceDue())yield;for(const row of streetRows){if(paceDue())yield;if(row[i])lampCandidates.push(row[i]);}}
   const pavedLampExclusions=[...roads,...roadJunctions,...surfaceAreas.filter(a=>a.kind==='path'||a.kind==='sand')];
   const blocksLamp=(site:{x:number;z:number})=>pavedLampExclusions.some(r=>Math.abs(site.x-r.x)<r.w/2+.65&&Math.abs(site.z-r.z)<r.d/2+.65);
-  for(const candidate of lampCandidates){
+  for(const candidate of lampCandidates){if(paceDue())yield;
     if(candidate.x>188&&candidate.x<216&&candidate.z>10&&candidate.z<28)continue; // No street poles inside the greenhouse.
     // One-time placement search moves entrance lights off paving too. No frame work.
     let site=candidate;
     {const push=trackPushOut(site.x,site.z,.4);if(push)site={...site,x:site.x+push.dx,z:site.z+push.dz};}// Island Line: lamps off the track
     if(blocksLamp(site)){
       const alternatives:LampSite[]=[];
-      for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)alternatives.push({...candidate,x:candidate.x+dx,z:candidate.z+dz,ground:-.10});
+      for(let dx=-6;dx<=6;dx++){if(paceDue())yield;for(let dz=-6;dz<=6;dz++){if(paceDue())yield;alternatives.push({...candidate,x:candidate.x+dx,z:candidate.z+dz,ground:-.10});}}
       const clear=alternatives.sort((a,b)=>Math.hypot(a.x-candidate.x,a.z-candidate.z)-Math.hypot(b.x-candidate.x,b.z-candidate.z)).find(p=>!blocksLamp(p)&&onIsland(p.x,p.z)&&!obstacles.some(o=>Math.abs(p.x-o.x)<o.w/2+.5&&Math.abs(p.z-o.z)<o.d/2+.5));
       if(!clear)continue;site=clear;
     }
@@ -2084,7 +2084,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     obstacles.push({x,z,w:.38,d:.38});assets.push({kind:'street-lamp',x,z,w:.38,d:.38,visualW:.65,visualD:.65});
   }if(paceDue())yield;
   // Frame the ferry sign from outside its two posts, never across its lettering.
-  for(const x of [214.8,229.2]){
+  for(const x of [214.8,229.2]){if(paceDue())yield;
    const z=190.6;
    prop('lamp',()=>{if(groundingOn()){lampPost(put,x,z,0,'town');return;}cylinder(.19,.22,'#384443',x,.11,z).castShadow=false;
    cylinder(.065,4.2,'#384443',x,2.1,z).castShadow=false;
@@ -2094,7 +2094,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    lampSites.push({x,z,ground:.018,poolWidth:9,poolDepth:9});
   }if(paceDue())yield;
   // Short warm lamps on both cafe terraces; shared lenses and cached pool texture.
-  for(const [x,z,floor] of [[199,165.55,9.23],[208.05,159,9.23],[208.05,152,9.23],[200,127.45,18.23],[208.05,136,18.23],[202,145.55,18.23],[132.3,4.2,17.23],[142.2,4.2,17.23]]){
+  for(const [x,z,floor] of [[199,165.55,9.23],[208.05,159,9.23],[208.05,152,9.23],[200,127.45,18.23],[208.05,136,18.23],[202,145.55,18.23],[132.3,4.2,17.23],[142.2,4.2,17.23]]){if(paceDue())yield;
     prop('lamp',()=>{cylinder(.16,.12,'#384443',x,floor+.06,z).castShadow=false;
     cylinder(.055,1.2,'#384443',x,floor+.6,z).castShadow=false;
     box(.36,.24,.36,'#ffe8ae',x,floor+1.15,z).castShadow=false;
@@ -2105,7 +2105,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   // South-end practice floodlights point north at the rebound wall. Keep poles
   // outside the marked playing width and leave the direct approach unobstructed.
-  for(const x of [141,171]){
+  for(const x of [141,171]){if(paceDue())yield;
     prop('pole',()=>{cylinder(.1,5.4,'#384443',x,2.7,-8.6).castShadow=false;
     const bank=box(1.5,.65,.3,'#384443',x,5.3,-8.6);bank.rotation.x=-.24;bank.castShadow=false;
     const lens=box(1.22,.43,.045,'#ffe8ae',x,5.28,-8.77);lens.rotation.x=-.24;lens.castShadow=false;});
@@ -2136,9 +2136,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // the origin holds pieces at world coordinates: each is lifted at its own spot. `userData.ownHeight` opts a Group out.
   imgFree('elev-drape');wBeacon('w:elev-drape');if(paceDue())yield;// Rigid props on a grade stand level with their foot carried down to the ground (elevationDrape.ts seatProps; pre-push Nov 26 2026).
   if(elevBuild.active)elevBuild.seated=seatProps();
-  if(elevBuild.active){elevBuild.stats={...drapePieces(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn']),westWall:westWalls.triangles,westLawn:westLawnTriangles};for(const b of buildings)b.height+=regionLift(b.x,b.z);
+  if(elevBuild.active){elevBuild.stats={...drapePieces(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn']),westWall:westWalls.triangles,westLawn:westLawnTriangles};for(const b of buildings){if(paceDue())yield;b.height+=regionLift(b.x,b.z);}
    const stand=(o:T.Object3D)=>{const g=regionLift(o.position.x,o.position.z);if(g)o.position.y+=g;};
-   for(const o of town.children)if(o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train){if(o.position.x===0&&o.position.y===0&&o.position.z===0)o.children.forEach(stand);else stand(o);}}if(paceDue())yield;
+   for(const o of town.children){if(paceDue())yield;if(o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train){if(o.position.x===0&&o.position.y===0&&o.position.z===0)o.children.forEach(stand);else stand(o);}}}if(paceDue())yield;
   elevBuild.active=false;elevBuild.anchor=null;elevBuild.pieces.length=0;
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   imgFree('town-depth');wBeacon('w:town-depth');
@@ -2160,7 +2160,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const skip=(x:number,z:number)=>blocked(x,z)||(Math.abs(z-CAUSEWAY.z)<CAUSEWAY.deckHalf+7&&x<CAY_BOULEVARD.x1+8)||Math.hypot(x-R.x,z-R.z)<R.walkOuter+3||!!trackNearest(x,z,4.5);
     const e=cayLawnEdges(low,elevationOn()?cayGround:null,skip,-P.y);
     if(e&&e.triangles){const g0=lawn.geometry,count=e.position.length/3,base=g0.getAttribute('position').count,pos=e.position.slice(),up=new Array(count*3).fill(0);
-     for(let i=0;i<count;i++){pos[i*3]-=P.x;pos[i*3+2]-=P.z;up[i*3+1]=1;}
+     for(let i=0;i<count;i++){if(paceDue())yield;pos[i*3]-=P.x;pos[i*3+2]-=P.z;up[i*3+1]=1;}
      if(!g0.getAttribute('uv'))g0.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(base*2),2));if(!g0.getAttribute('normal'))g0.computeVertexNormals();
      const g=mergeLawnPatch(g0,{position:pos,normal:up,uv:new Array(count*2).fill(0),index:e.index,triangles:e.triangles} as Parameters<typeof mergeLawnPatch>[1]);
      const a=new Float32Array(g.getAttribute('position').count*2);a.set(e.edge,base*2);g.setAttribute('aEdge',new T.Float32BufferAttribute(a,2));g0.dispose();lawn.geometry=g;}}}if(paceDue())yield;
@@ -2169,17 +2169,17 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    // Path into the street (owner, Nov 26 2026): a path slab that ran on past the pavement onto the carriageway showed as a pale tongue on the sunk asphalt
    // (and, at a dropped kerb, through the lowered pavement). Each slab now ends where the street (carriageway + pavement) begins; its area stays as laid
    // (walking, the minimap, the dropped kerbs of sheetCrossings and the verge read the areas). Flat (?depth=0) the road hid that end: nothing changes there.
-   if(!image){const streets=roadRects(false),clips:number[][]=[],gone:T.Object3D[]=[];for(const o of town.children){const a=o.userData.pathSlab as {x:number;z:number;w:number;d:number}|undefined;if(!a||!(o instanceof T.Mesh))continue;
+   if(!image){const streets=roadRects(false),clips:number[][]=[],gone:T.Object3D[]=[];for(const o of town.children){if(paceDue())yield;const a=o.userData.pathSlab as {x:number;z:number;w:number;d:number}|undefined;if(!a||!(o instanceof T.Mesh))continue;
     const c=clipToStreets(a,streets);if(!c.trimmed)continue;if(!c.whole){gone.push(o);clips.push([a.x,a.z,0,0]);continue;}
     const g=o.geometry as T.BufferGeometry,P=g.getAttribute('position') as T.BufferAttribute,ox=o.position.x,oz=o.position.z;
-    for(let i=0;i<P.count;i++){P.setX(i,Math.min(c.x+c.w/2-ox,Math.max(c.x-c.w/2-ox,P.getX(i))));P.setZ(i,Math.min(c.z+c.d/2-oz,Math.max(c.z-c.d/2-oz,P.getZ(i))));}
+    for(let i=0;i<P.count;i++){if(paceDue())yield;P.setX(i,Math.min(c.x+c.w/2-ox,Math.max(c.x-c.w/2-ox,P.getX(i))));P.setZ(i,Math.min(c.z+c.d/2-oz,Math.max(c.z-c.d/2-oz,P.getZ(i))));}
     P.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();clips.push([a.x,a.z,+c.w.toFixed(2),+c.d.toFixed(2)]);}
-    for(const o of gone)o.removeFromParent();/* wholly under the street: the batching pass ignores `visible` */pathClips.value=clips;}
+    for(const o of gone){if(paceDue())yield;o.removeFromParent();}/* wholly under the street: the batching pass ignores `visible` */pathClips.value=clips;}
    town.updateMatrixWorld(true);const groups=new Map<unknown,T.Mesh[]>(),bb=new T.Box3(),gb=new T.Box3(),v=new T.Vector3();let moved=0;const movedList:number[][]=[];
    town.traverse(o=>{if(!(o instanceof T.Mesh)||o.userData.train||o.userData.depthOwn||o.parent===ferry)return;const k=o.userData.propTag??(o.parent&&o.parent!==town?o.parent:o);const l=groups.get(k);if(l)l.push(o);else groups.set(k,[o]);});
-   for(const [k,list] of groups){gb.makeEmpty();for(const m of list){bb.setFromObject(m);gb.union(bb);}
+   for(const [k,list] of groups){if(paceDue())yield;gb.makeEmpty();for(const m of list){if(paceDue())yield;bb.setFromObject(m);gb.union(bb);}
     if(gb.min.y>.12||gb.min.y<-.2||gb.max.x-gb.min.x>14||gb.max.z-gb.min.z>14)continue;const lift=depthLift((gb.min.x+gb.max.x)/2,(gb.min.z+gb.max.z)/2);if(lift>-.004)continue;moved++;if(movedList.length<400)movedList.push([+((gb.min.x+gb.max.x)/2).toFixed(1),+((gb.min.z+gb.max.z)/2).toFixed(1),+(gb.max.x-gb.min.x).toFixed(2),+(gb.max.z-gb.min.z).toFixed(2),+gb.max.y.toFixed(2),+lift.toFixed(3)]);
-    const roots=k instanceof T.Object3D&&!(k instanceof T.Mesh)&&k!==town?[k]:list;for(const r of roots){r.getWorldPosition(v);v.y+=lift;r.parent!.worldToLocal(v);r.position.copy(v);}}
+    const roots=k instanceof T.Object3D&&!(k instanceof T.Mesh)&&k!==town?[k]:list;for(const r of roots){if(paceDue())yield;r.getWorldPosition(v);v.y+=lift;r.parent!.worldToLocal(v);r.position.copy(v);}}
    town.updateMatrixWorld(true);
    if(!image){const low=depthLowTier(),sink=new Sink(),inTown=(o:{x:number;z:number})=>o.x>depth.box.minX&&o.x<depth.box.maxX&&o.z>depth.box.minZ&&o.z<depth.box.maxZ;
    kerbStrips(sink,low);const kerbTriangles=sink.triangles;
@@ -2189,21 +2189,21 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     ...signFeet.filter(inTown).map(f=>({kind:'sign',x:f.x,z:f.z,r:.07})),
     ...VENDING_MACHINES.filter(m=>inTown(m)&&!m.y).map(m=>({kind:'vending',x:m.x,z:m.z,w:VENDING_SIZE.w,d:VENDING_SIZE.d,yaw:m.yaw}))];
    const shades=contactShade(sink,objects),shadeTriangles=sink.triangles-kerbTriangles,small=low?null:smallObjects(sink,assets.filter(a=>a.kind==='tree'&&inTown(a)),!surfOn()/* surf: the three-sided pebbles along the verge read as tiny pyramids (audit B5); the soft verge carries the edge instead */),lawn=depthLawn(sink,low);
-   for(const c of sink.cells.values()){if(!c.indices.length)continue;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(c.positions,3));g.setIndex(c.indices);g.computeVertexNormals();
+   for(const c of sink.cells.values()){if(paceDue())yield;if(!c.indices.length)continue;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(c.positions,3));g.setIndex(c.indices);g.computeVertexNormals();
     const m=put(g,'#737c75',c.x,0,c.z);m.userData.depthColors=new Float32Array(c.colors);m.userData.depthOwn=true;m.userData.skipRoofObstacle=true;}
    depthStats.value={crossings:depth.crossings.length,roadTriangles,movedList,holesOk:lawn?.holesOk,moved,kerbTriangles,shades,shadeTriangles,small,soil:lawn?.soil??0,total:sink.triangles,chunks:sink.cells.size,low};}
    town.updateMatrixWorld(true);}if(paceDue())yield;
   if(train){town.updateMatrixWorld(true);const groups=new Map<unknown,T.Mesh[]>(),bb=new T.Box3(),gb=new T.Box3(),v=new T.Vector3();
    town.traverse(o=>{if(!(o instanceof T.Mesh)||o.userData.train)return;const k=o.userData.propTag??(o.parent&&o.parent!==town?o.parent:o);const l=groups.get(k);if(l)l.push(o);else groups.set(k,[o]);});
    let moved=0;
-   for(const [k,list] of groups){gb.makeEmpty();for(const m of list){bb.setFromObject(m);gb.union(bb);}
+   for(const [k,list] of groups){if(paceDue())yield;gb.makeEmpty();for(const m of list){if(paceDue())yield;bb.setFromObject(m);gb.union(bb);}
     const w=gb.max.x-gb.min.x,d=gb.max.z-gb.min.z,h=gb.max.y-gb.min.y;if(w>3||d>3||(h<.25&&gb.min.y<.1)||gb.min.y>3)continue;
     const cx=(gb.min.x+gb.max.x)/2,cz=(gb.min.z+gb.max.z)/2,push=trackPushOut(cx,cz,Math.max(w,d)/2);if(!push)continue;moved++;
     const roots=k instanceof T.Object3D&&!(k instanceof T.Mesh)&&k!==town?[k]:list;
-    for(const r of roots){r.getWorldPosition(v);v.x+=push.dx;v.z+=push.dz;r.parent!.worldToLocal(v);r.position.copy(v);}}
+    for(const r of roots){if(paceDue())yield;r.getWorldPosition(v);v.x+=push.dx;v.z+=push.dz;r.parent!.worldToLocal(v);r.position.copy(v);}}
    town.updateMatrixWorld(true);
    const shift=(o:{x:number;z:number;w?:number;d?:number})=>{const r=Math.max(o.w??0,o.d??0)/2;if(r>1.5)return;const push=trackPushOut(o.x,o.z,r);if(push){o.x+=push.dx;o.z+=push.dz;}};
-   for(const o of obstacles)if(!(o as {train?:boolean}).train)shift(o);for(const a of assets)shift(a);
+   for(const o of obstacles){if(paceDue())yield;if(!(o as {train?:boolean}).train)shift(o);}for(const a of assets){if(paceDue())yield;shift(a);}
    train.addMoved(moved);}if(paceDue())yield;
   town.traverse(o=>{if(o instanceof T.Mesh&&o.geometry instanceof T.ConeGeometry&&o.geometry.parameters.radius>1.5&&o.geometry.parameters.height<=1){const b=buildings.find(b=>Math.abs(o.position.x-b.x)<b.w/2&&Math.abs(o.position.z-b.z)<b.d/2&&o.position.y>b.height);umbrellaReaction.register(o,b?.height??0,o.userData.umbrellaTargets??[]);}});
   town.updateMatrixWorld(true);
@@ -2216,8 +2216,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    const grass=(x:number,z:number)=>x<450&&insidePolygon(INTERIOR_GRASS,x,z);
    const sunL=Math.hypot(ISLAND_SUN_POSITION[0],ISLAND_SUN_POSITION[2]);
    // Leftovers A: the pitches' field-light masts and goal posts (fields.ts builds them outside the town group; same layout functions)
-   for(const v of VENUES){if((v.elevation??0)>0)continue;for(const p of fieldLightLayout(v).posts)registerUpright({what:'mast',x:v.x+p.x,z:v.z+p.z,r:.38,sink:UPRIGHT_SINK.mast,detail:'none'});
-    for(const side of [-1,1])for(const hand of [-1,1])registerUpright({what:'goal',x:v.x+hand*v.goalWidth/2,z:v.z+side*v.length/2,r:goalPostRadius(v.id),sink:UPRIGHT_SINK.goal,detail:'none'});}
+   for(const v of VENUES){if(paceDue())yield;if((v.elevation??0)>0)continue;for(const p of fieldLightLayout(v).posts){if(paceDue())yield;registerUpright({what:'mast',x:v.x+p.x,z:v.z+p.z,r:.38,sink:UPRIGHT_SINK.mast,detail:'none'});}
+    for(const side of [-1,1]){if(paceDue())yield;for(const hand of [-1,1]){if(paceDue())yield;registerUpright({what:'goal',x:v.x+hand*v.goalWidth/2,z:v.z+side*v.length/2,r:goalPostRadius(v.id),sink:UPRIGHT_SINK.goal,detail:'none'});}}}
    const g=buildGrounding({town,buildings,machines:VENDING_MACHINES,machineSize:VENDING_SIZE,
     masts:train?catenaryFeet:[],
     umbrellas:assets.filter(a=>a.kind==='beach-umbrella'),
@@ -2227,13 +2227,13 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     keepClear:(x,z)=>inRects(x,z)||townGround(x,z)?.sort==='asphalt'||!!trackNearest(x,z,2.4),
     covered:(kind,x,z)=>kind!=='house'&&kind!=='platform'&&kind!=='bush'&&kind!=='upright'&&!!townGround(x,z),
     sun:[ISLAND_SUN_POSITION[0]/sunL,ISLAND_SUN_POSITION[2]/sunL],lift:groundLift,low:depthLowTier(),put});
-   if(g.decal){if(comicTrim2('tiles')){for(const geo of comicTiles(g.decal.geometry,TILE_CELL.grounding)){const m=g.decal.clone();m.geometry=geo;town.add(m);}}else town.add(g.decal);}/* heat trim 2 (comicHeatTrim.ts): the contact shade (~33k triangles) as tiles frustum culling can drop; multiply blend: order free */town.updateMatrixWorld(true);
+   if(g.decal){if(comicTrim2('tiles')){for(const geo of comicTiles(g.decal.geometry,TILE_CELL.grounding)){if(paceDue())yield;const m=g.decal.clone();m.geometry=geo;town.add(m);}}else town.add(g.decal);}/* heat trim 2 (comicHeatTrim.ts): the contact shade (~33k triangles) as tiles frustum culling can drop; multiply blend: order free */town.updateMatrixWorld(true);
   }catch(error){console.error('Grounding failed to build',error);}if(paceDue())yield;
   const roofObstacles:(Obstacle&{floor:number;top:number;noLanding?:boolean})[]=[...museumRails,...arenaRails,...ziplineRails,...stadiumRails];
   // Same layout as the visible lights; roof poles must not block the street below.
-  for(const v of [...VENUES,{id:'knockout',x:KNOCKOUT_ROOF.x,z:KNOCKOUT_ROOF.z,elevation:KNOCKOUT_ROOF.height,width:24,length:44}]){
+  for(const v of [...VENUES,{id:'knockout',x:KNOCKOUT_ROOF.x,z:KNOCKOUT_ROOF.z,elevation:KNOCKOUT_ROOF.height,width:24,length:44}]){if(paceDue())yield;
     const layout=fieldLightLayout(v),floor=(v.elevation??0)+FIELD_SURFACE_Y;
-    for(const post of layout.posts){const body={x:v.x+post.x,z:v.z+post.z,w:.75,d:.75};
+    for(const post of layout.posts){if(paceDue())yield;const body={x:v.x+post.x,z:v.z+post.z,w:.75,d:.75};
       if(v.elevation)roofObstacles.push({...body,floor,top:floor+layout.height});else obstacles.push(body);
       assets.push({...body,kind:'field-light',baseY:floor});
     }
@@ -2268,7 +2268,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   let snapIn:SnapPrep|null=null;
   if(image&&snapState()!=='off'){
     // snap-next: the atlases (started with the title prefetch / at build start) are waited for too, at most SNAP_TEX_WAIT_MS more
-    while(snapLoading())yield;{const tw=performance.now();while(atlasesLoading()&&performance.now()-tw<SNAP_TEX_WAIT_MS)yield;}
+    while(snapLoading()){if(paceDue())yield;yield;}{const tw=performance.now();while(atlasesLoading()&&performance.now()-tw<SNAP_TEX_WAIT_MS){if(paceDue())yield;yield;}}
     const sd=snapData();
     if(sd){const t0=performance.now();try{
       const pending:SnapPrep['pending']=new Map();
@@ -2312,22 +2312,22 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // café (drawFixtures redraws the chalkboard into the picture the table's café material shows), plaza flags, stadium roofs (per-frame
     // fade) + goal nets + night lights, the Island Line (update / boreDepth / tube + catenary / its boards' pictures).
     const noCafe=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-cafe')==='1';}catch{return false;}})();
-    const tl:number[]=[performance.now()];let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=buildSeasideCafe({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop});}catch(error){console.error('Café by the Sea failed to build',error);}if(paceDue())yield;
+    const tl:number[]=[performance.now()];let cafe:CafeBuild|null=null;if(!noCafe)try{cafe=(yield* buildSeasideCafe__steps({box,cylinder,put,line,lit,town,obstacles,walkSurfaces,buildings,textures,materials,nightSigns,prop}));}catch(error){console.error('Café by the Sea failed to build',error);}if(paceDue())yield;
     tl.push(performance.now());const plazaFlags=createPlazaFlags(plazaFlagPoles());textures.push(plazaFlags.texture);materials.push(plazaFlags.material);tl.push(performance.now());
-    const stadiumRails:(Obstacle&{floor:number;top:number})[]=[];const {roofFade:stadiumRoofs,gateSign:stadiumGate0,goalNets:stadiumGoalNets}=buildStadium({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop});
-    const stadiumLights=buildStadiumLights({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade});if(paceDue())yield;
+    const stadiumRails:(Obstacle&{floor:number;top:number})[]=[];const {roofFade:stadiumRoofs,gateSign:stadiumGate0,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
+    const stadiumLights=(yield* buildStadiumLights__steps({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade}));if(paceDue())yield;
     tl.push(performance.now());let train:ReturnType<typeof buildTrainWorld>|null=null;const boards:T.Texture[]=[];
     const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();
     // snap-next: the MINIMAL Island Line (liveOnly: tube + plug + catenary, update / boreDepth; no track, station, portal or board)
-    if(!noTrain)try{train=buildTrainWorld({put,lit,town,obstacles,walkSurfaces,liveOnly:true,boardMaterial:(draw,texId)=>{/* not called with liveOnly */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);boards.push(texture);
-      const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}});}catch(error){console.error('Island Line failed to build',error);}
+    if(!noTrain)try{train=(yield* buildTrainWorld__steps({put,lit,town,obstacles,walkSurfaces,liveOnly:true,boardMaterial:(draw,texId)=>{/* not called with liveOnly */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);boards.push(texture);
+      const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}}));}catch(error){console.error('Island Line failed to build',error);}
     if(train)train.addMoved(h.trainMoved-train.movedProps());tl.push(performance.now());if(paceDue())yield;
     // what the LIVE constructors made that is static (it is in the chunks / leftovers): out of the scene, never batched
     const liveByName=new Map<string,T.Object3D>();
     const dropped=new Set<T.Object3D>();
-    for(const o of [...town.children])if(!before.has(o)&&o!==ferry){o.removeFromParent();if(o.name)liveByName.set(o.name,o);o.traverse(x=>{dropped.add(x);});}
+    for(const o of [...town.children]){if(paceDue())yield;if(!before.has(o)&&o!==ferry){o.removeFromParent();if(o.name)liveByName.set(o.name,o);o.traverse(x=>{dropped.add(x);});}}
     // nothing keeps the dropped pieces alive (elevation's piece list held them: the drape step that reads it is skipped)
-    {const P=elevBuild.pieces as {mesh:T.Object3D}[];let w=0;for(let r=0;r<P.length;r++)if(!dropped.has(P[r].mesh))P[w++]=P[r];P.length=w;}
+    {const P=elevBuild.pieces as {mesh:T.Object3D}[];let w=0;for(let r=0;r<P.length;r++){if(paceDue())yield;if(!dropped.has(P[r].mesh))P[w++]=P[r];}P.length=w;}
     liveByName.set('plaza-flags',plazaFlags.mesh);snapLive=liveByName;
     // their pictures into the table's materials (placeholders until now)
     const fromLive=(id:string,info:SnapTexInfo):T.Texture|null=>{
@@ -2335,25 +2335,25 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       if(info.from==='stadium')return (stadiumGate0 as T.MeshStandardMaterial|undefined)?.map??null;
       if(info.from==='train'){const want=info.h;return boards.find(b=>(b.image as {height:number}|null)?.height===want)??null;}
       void id;return null;};
-    for(const [id,p] of S.pending){const info=S.data.table.textures[id];const real=p.real??fromLive(id,info);if(!real)bail('tex '+(info.atlas??id));
+    for(const [id,p] of S.pending){if(paceDue())yield;const info=S.data.table.textures[id];const real=p.real??fromLive(id,info);if(!real)bail('tex '+(info.atlas??id));
       if(info.w&&real.image&&!(real as T.CompressedTexture).isCompressedTexture&&(real.image as {width:number}).width!==info.w)bail('tex size '+(info.atlas??id));p.real=real;}/* an atlas picture: its size was checked in the manifest (atlasOk) */
-    for(const e of M.recipes){if(!e.tex)continue;const m=M.byKey.get(e.mat) as unknown as Record<string,unknown>;
-      for(const [slot,id] of Object.entries(e.tex)){const p=S.pending.get(id);if(p&&m[slot]===p.ph)m[slot]=p.real;}}
-    for(const m of M.byKey.values())materials.push(m);for(const t of M.textures.values())if(!textures.includes(t))textures.push(t);
+    for(const e of M.recipes){if(paceDue())yield;if(!e.tex)continue;const m=M.byKey.get(e.mat) as unknown as Record<string,unknown>;
+      for(const [slot,id] of Object.entries(e.tex)){if(paceDue())yield;const p=S.pending.get(id);if(p&&m[slot]===p.ph)m[slot]=p.real;}}
+    for(const m of M.byKey.values()){if(paceDue())yield;materials.push(m);}for(const t of M.textures.values()){if(paceDue())yield;if(!textures.includes(t))textures.push(t);}
     // module handles the skipped builders filled
-    STATION_LANTERNS.length=0;for(const l of h.stationLanterns as typeof STATION_LANTERNS)STATION_LANTERNS.push(l);
-    CAY_ARCH_LANTERNS.length=0;for(const l of h.cayArchLanterns as typeof CAY_ARCH_LANTERNS)CAY_ARCH_LANTERNS.push(l);
-    SUMMIT_TREE_SITES.length=0;for(const s of h.summitTreeSites as typeof SUMMIT_TREE_SITES)SUMMIT_TREE_SITES.push(s);
+    STATION_LANTERNS.length=0;for(const l of h.stationLanterns as typeof STATION_LANTERNS){if(paceDue())yield;STATION_LANTERNS.push(l);}
+    CAY_ARCH_LANTERNS.length=0;for(const l of h.cayArchLanterns as typeof CAY_ARCH_LANTERNS){if(paceDue())yield;CAY_ARCH_LANTERNS.push(l);}
+    SUMMIT_TREE_SITES.length=0;for(const s of h.summitTreeSites as typeof SUMMIT_TREE_SITES){if(paceDue())yield;SUMMIT_TREE_SITES.push(s);}
     // palette: cleanup's mat(colour) and the window sources answer with the chunk's material
-    for(const [hex,m] of M.palette)palette.set(hex,m);
+    for(const [hex,m] of M.palette){if(paceDue())yield;palette.set(hex,m);}
     const windowSources=['#365b56','#3d625c','#274c48','#3e5f73'].map(color=>mat(color));
     const windowPaint=M.role('windowPaint')[0] as T.MeshStandardMaterial,lampLens=M.role('lampLens')[0] as T.MeshStandardMaterial,stadiumGateSign=M.role('stadiumGateSign')[0] as T.MeshStandardMaterial;
     if(!windowPaint||!lampLens||!stadiumGateSign)bail('roles');
     const gardenPlantMaterials=new Map<T.Material,T.MeshStandardMaterial>(M.role('gardenBedPaint').map(m=>[m,m as T.MeshStandardMaterial]));
     // night signs in world.ts's order: the table's (nightSign.i), the rest (signs on no chunk: the ferry's) from this build
-    const N=S.data.table.nightSignsN??0,slots:(T.MeshStandardMaterial|undefined)[]=new Array(N);for(const s of M.nightSigns)slots[s.i]=s.material;
+    const N=S.data.table.nightSignsN??0,slots:(T.MeshStandardMaterial|undefined)[]=new Array(N);for(const s of M.nightSigns){if(paceDue())yield;slots[s.i]=s.material;}
     const bases=new Map(M.nightSigns.map(s=>[s.material,s.base]));let fq=0;
-    for(let i=0;i<N;i++)if(!slots[i])slots[i]=i<signs0?nightSigns[i]:ferrySigns[fq++];
+    for(let i=0;i<N;i++){if(paceDue())yield;if(!slots[i])slots[i]=i<signs0?nightSigns[i]:ferrySigns[fq++];}
     if(slots.some(m=>!m))bail('night signs');
     const signStates=(slots as T.MeshStandardMaterial[]).map(material=>({material,intensity:bases.get(material)??material.emissiveIntensity}));
     // the depth field: registered at the resume point from the baked 'pre' arrays (+ the crossings), as image mode does
@@ -2369,7 +2369,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const {ar,ferry,lockMaterial,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies}=snapIn?yield* snapRegion(snapIn):yield* staticRegion();
   imgFree('batch-prep',true);wBeacon('w:batch-prep');
   // Image mode: every array the skipped steps would have produced, from the bake (in place; lib/town/prebuiltData.ts 'pre').
-  if(bakedData){applyWorldData({buildings,roofObstacles,obstacles,walkSurfaces,canopies,landingExclusions,surfaceAreas,roads,roadJunctions,destinations,assets,signalHeads,squareArrival,arcadeDoor,railAudit},bakedData,'pre');if(depth||(snapIn&&townDepthOn()))registerDepth();}if(paceDue())yield;
+  if(bakedData){(yield* applyWorldData__steps({buildings,roofObstacles,obstacles,walkSurfaces,canopies,landingExclusions,surfaceAreas,roads,roadJunctions,destinations,assets,signalHeads,squareArrival,arcadeDoor,railAudit},bakedData,'pre'));if(depth||(snapIn&&townDepthOn()))registerDepth();}if(paceDue())yield;
   type Piece={object:T.Mesh;matrix:T.Matrix4;paint?:T.MeshStandardMaterial;fade?:T.Material;material:T.Material;stadiumPiece:boolean;px:number;pz:number;wind?:[number,number,number];/** finished at collection (cloth) */geom?:T.BufferGeometry};
   type Batch={material:T.Material;castShadow:boolean;geometries:T.BufferGeometry[];pieces:Piece[];mesh?:T.Mesh;starts?:number[];kinds:string[];depthPiece?:number;/** lampPost.ts far / near lamp pieces: 1 far, 2 near, 0 neither */lod?:number[];lamps?:number[]};
   // Where each tagged prop's pieces go: batch + index in that batch (→ vertex start once merged) + world bounds.
@@ -2383,7 +2383,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const paintBatches=new Map<string,T.MeshStandardMaterial>();
   const paintMaterials=new Map<T.Material,T.MeshStandardMaterial>();
   const fadeMaterials=new Set<T.Material>(),farFadeOf=(paint:T.MeshStandardMaterial)=>{const m=farFadeMaterial(paint);if(!fadeMaterials.has(m)){fadeMaterials.add(m);materials.push(m);}return m;};
-  for(const source of paints){
+  for(const source of paints){if(paceDue())yield;
     const m=source as T.MeshStandardMaterial;
     if(m.map||m.emissive.getHex()!==0||m.transparent||m.vertexColors)continue;
     const settings=m.toJSON();
@@ -2394,7 +2394,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   // Three original glass colors still appear by day, carried in vertex colors;
   // at night they share one warm emissive uniform and one batch per city chunk.
-  for(const source of windowSources)paintMaterials.set(source,windowPaint);
+  for(const source of windowSources){if(paceDue())yield;paintMaterials.set(source,windowPaint);}
   const stadiumPaints=new Map<T.Material,T.MeshStandardMaterial>(),STADIUM_CELL=`${Math.floor(STADIUM.x/50)}:${Math.floor(STADIUM.z/50)}`;if(paceDue())yield;
   const stadiumPaintFor=(source:T.Material)=>{const shared=paintMaterials.get(source);if(!shared)return undefined;let twin=stadiumPaints.get(shared);
     if(!twin){twin=patchStadiumNight(shared.clone(),STADIUM_NIGHT_GAIN.paint,STADIUM_NIGHT_GAIN.turf);stadiumPaints.set(shared,twin);materials.push(twin);}return twin;};
@@ -2557,21 +2557,21 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    // its 43 yields each waited for an idle period, which Safari (no requestIdleCallback) makes a 60 ms timer: 2.8 s in WebKit. Image
    // mode yields by time instead (a slice of at most IMG_SLICE_MS). The device build keeps its 500-object slices.
    const timed=image&&imgSliceOn();let t0=performance.now();
-   for(let i=0;i<all.length;i++){batchObject(all[i]);if(timed?(i&63)===63&&(performance.now()-t0>IMG_SLICE_MS||paceDue()):i%500===499){yield;t0=performance.now();}}}if(paceDue())yield;
+   for(let i=0;i<all.length;i++){if(paceDue())yield;batchObject(all[i]);if(timed?(i&63)===63&&(performance.now()-t0>IMG_SLICE_MS||paceDue()):i%500===499){yield;t0=performance.now();}}}if(paceDue())yield;
   // Far lamps (Leftovers A, Nov 26 night; lampPost.ts LAMP_LOD): a batch holding lamps is ordered [far twins | the rest | kerb piece |
   // near lamps], so each frame draws ONE contiguous range: the near lamps (from the end of the twins) or the twins (up to the near
   // lamps). Every reference to a piece's index (prop records, gashapon pieces, kinds, the kerb piece) moves with it.
   {const moved=new Map<Batch,number[]>();
-   for(const batch of batches.values()){const lod=batch.lod;if(!lod||!lod.some(v=>v))continue;const n=size(batch),order:number[]=[];
-    for(let i=0;i<n;i++)if(lod[i]===1)order.push(i);for(let i=0;i<n;i++)if(!lod[i]&&i!==batch.depthPiece)order.push(i);if(batch.depthPiece!==undefined&&!lod[batch.depthPiece])order.push(batch.depthPiece);for(let i=0;i<n;i++)if(lod[i]===2)order.push(i);
+   for(const batch of batches.values()){if(paceDue())yield;const lod=batch.lod;if(!lod||!lod.some(v=>v))continue;const n=size(batch),order:number[]=[];
+    for(let i=0;i<n;i++){if(paceDue())yield;if(lod[i]===1)order.push(i);}for(let i=0;i<n;i++){if(paceDue())yield;if(!lod[i]&&i!==batch.depthPiece)order.push(i);}if(batch.depthPiece!==undefined&&!lod[batch.depthPiece])order.push(batch.depthPiece);for(let i=0;i<n;i++){if(paceDue())yield;if(lod[i]===2)order.push(i);}
     const at=new Array(n);order.forEach((old,i)=>{at[old]=i;});if(batch.geometries.length)batch.geometries=order.map(i=>batch.geometries[i]);if(batch.pieces.length)batch.pieces=order.map(i=>batch.pieces[i]);batch.kinds=order.map(i=>batch.kinds[i]);batch.lod=order.map(i=>lod[i]);
     if(batch.depthPiece!==undefined)batch.depthPiece=at[batch.depthPiece];moved.set(batch,at);}
    if(moved.size){const fix=(list:{batch:Batch;index:number}[])=>{for(const p of list){const at=moved.get(p.batch);if(at)p.index=at[p.index];}};
-    for(const r of propRecords.values())fix(r.pieces);for(const l of gashaponPieces.values())fix(l);}}if(paceDue())yield;
+    for(const r of propRecords.values()){if(paceDue())yield;fix(r.pieces);}for(const l of gashaponPieces.values()){if(paceDue())yield;fix(l);}}}if(paceDue())yield;
   // Island wind (Nov 8 2026, lib/graphics/islandWind.ts): trees, palms and bushes in the plain-paint chunks get per-vertex sway
   // weights (UV slot, unused there) from their own height; no new material, mesh or draw call.
-  {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){const amp=WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
-    const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces)if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g)markSway(g,y0,h,amp);else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}
+  {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){if(paceDue())yield;const amp=WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
+    const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces){if(paceDue())yield;if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g)markSway(g,y0,h,amp);else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}}
   yield;
   wBeacon('w:chunk-merge');if(paceDue())yield;
   let merges=0;const packChunks=geoMemOn('pack'),packUv=geoMemOn('uv');
@@ -2579,23 +2579,23 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // the build waits here for the last pack ("island ready"). A one-go build (Town took the warm island early) cannot wait: fallback.
   if(image){
     const order=[...imgOrder!,...[...batches.values()].map(b=>b.material as T.Material)],keyCtx={order},byKey=new Map<string,T.Material>(),byMat=new Map<string,T.Material>();
-    for(const [key,batch] of batches){const mat=batch.material as T.Material,rest=key.replace(mat.uuid+':',''),parts=rest.split(':');const mk=stableMaterialKey(mat,keyCtx);byMat.set(mk,mat);byKey.set(chunkKey(parts[0]+':'+parts[1],mk,parts[2]==='true',rest.endsWith(':cd')),mat);}
+    for(const [key,batch] of batches){if(paceDue())yield;const mat=batch.material as T.Material,rest=key.replace(mat.uuid+':',''),parts=rest.split(':');const mk=stableMaterialKey(mat,keyCtx);byMat.set(mk,mat);byKey.set(chunkKey(parts[0]+':'+parts[1],mk,parts[2]==='true',rest.endsWith(':cd')),mat);}
     {const g=globalThis as unknown as {__pbKeyProbe?:boolean;__pbKeyRowsImage?:unknown};if(g.__pbKeyProbe)g.__pbKeyRowsImage=[...byKey].map(([key,mat])=>({key,sig:materialSignature(mat)}));}// key probe (scripts/pbexact-dump.cjs --compare-keys)
-    for(const {mesh,neon} of prebuiltSlots(scene,snapIn?new Map()/* snapshot mode: every chunk binds by its table key only */:byKey,snapIn?snapIn.mats.byKey:byMat)){mergedMeshes.push(mesh);if(neon){arcadeNeonTubes=mesh;arcadeNeonSphere.center.copy(mesh.geometry.boundingSphere!.center);}}
+    for(const {mesh,neon} of prebuiltSlots(scene,snapIn?new Map()/* snapshot mode: every chunk binds by its table key only */:byKey,snapIn?snapIn.mats.byKey:byMat)){if(paceDue())yield;mergedMeshes.push(mesh);if(neon){arcadeNeonTubes=mesh;arcadeNeonSphere.center.copy(mesh.geometry.boundingSphere!.center);}}
     merges=mergedMeshes.length;const coarse=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;
     void startPrebuiltStream(scene,{coarse,keepCpu:!!(globalThis as unknown as {__pbKeepCpu?:boolean}).__pbKeepCpu});
-    while(prebuiltStreaming()){if(oneGo)throw new PrebuiltFallback('taken-early');yield prebuiltStreamPromise()!.catch(()=>undefined);}
+    while(prebuiltStreaming()){if(paceDue())yield;if(oneGo)throw new PrebuiltFallback('taken-early');yield prebuiltStreamPromise()!.catch(()=>undefined);}
     if(!prebuiltOn())throw new PrebuiltFallback('stream');// the stream failed (it has sent pb:fallback)
   }if(paceDue())yield;
   // snapshot mode: the leftovers in record order (pack meshes with the table's materials, the LIVE constructors' objects), after the
   // batching pass so it never sees them; the skipped builders' umbrella registrations (leftover canopies, baked target boxes)
   if(snapIn){const S=snapIn;try{
     placeSnapLeftovers(scene,S.data.handles,S.data.leftovers,k=>{const m=S.mats.byKey.get(k);if(!m)throw new Error('snap: no material '+k);return m;},r=>r.live==='ferry'||r.live==='trainTube'?'skip':snapLive?.get(r.name)??null);
-    for(const u of S.data.handles.umbrellas??[]){const o=findByPath(scene,u.path.split('/')) as T.Mesh|null;if(!o)throw new Error('snap: umbrella '+u.path);umbrellaReaction.register(o,u.floor??0,[],{boxes:u.boxes,radius:u.radius});}
+    for(const u of S.data.handles.umbrellas??[]){if(paceDue())yield;const o=findByPath(scene,u.path.split('/')) as T.Mesh|null;if(!o)throw new Error('snap: umbrella '+u.path);umbrellaReaction.register(o,u.floor??0,[],{boxes:u.boxes,radius:u.radius});}
     {const cb=(snapLive as Map<string,T.Object3D>|null)?.get('half-time-cafe-board');if(cb){town.add(cb);cb.updateMatrixWorld(true);}}/* snap-next: pb_tex's live chalkboard quad (café split; not in the snapshot, which was baked with pb_tex off) */
     ferry.updateMatrixWorld(true);snapLive=null;snapRelease();beacon('snap:placed');
   }catch(e){snapFallback('place',e);prebuiltFail('snap');throw new PrebuiltFallback('snap');}}if(paceDue())yield;
-  for(const [key,batch] of (image?new Map<string,Batch>():batches)){const {material,castShadow}=batch;
+  for(const [key,batch] of (image?new Map<string,Batch>():batches)){if(paceDue())yield;const {material,castShadow}=batch;
     const baked:T.BufferGeometry|null=null;
     // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
     // straight into its final arrays; any other batch is cloned and merged as before (same content either way).
@@ -2625,10 +2625,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   // Preload pass (Oct 9 2026): one pass per parent instead of a children.indexOf + splice per mesh (thousands of them: quadratic).
   // Same result and the same removed / childremoved events as removeFromParent.
-  {const byParent=new Map<T.Object3D,Set<T.Object3D>>();for(const m of original){const p=m.parent;if(!p)continue;let s=byParent.get(p);if(!s)byParent.set(p,s=new Set());s.add(m);}
-   for(const [p,gone] of byParent){const kids=p.children;let w=0;for(let r=0;r<kids.length;r++){const c=kids[r];if(!gone.has(c))kids[w++]=c;}kids.length=w;
-    for(const c of gone){c.parent=null;c.dispatchEvent({type:'removed'});p.dispatchEvent({type:'childremoved',child:c});}}
-   for(const m of original)m.geometry.dispose();}if(paceDue())yield;
+  {const byParent=new Map<T.Object3D,Set<T.Object3D>>();for(const m of original){if(paceDue())yield;const p=m.parent;if(!p)continue;let s=byParent.get(p);if(!s)byParent.set(p,s=new Set());s.add(m);}
+   for(const [p,gone] of byParent){if(paceDue())yield;const kids=p.children;let w=0;for(let r=0;r<kids.length;r++){if(paceDue())yield;const c=kids[r];if(!gone.has(c))kids[w++]=c;}kids.length=w;
+    for(const c of gone){if(paceDue())yield;c.parent=null;c.dispatchEvent({type:'removed'});p.dispatchEvent({type:'childremoved',child:c});}}
+   for(const m of original){if(paceDue())yield;m.geometry.dispose();}}if(paceDue())yield;
   // key probe (scripts/pbexact-dump.cjs --compare-keys): the device build's stable chunk keys AT BUILD TIME (later, the day / night
   // and fade code animates emissiveIntensity, opacity and colours, which are part of the fingerprint)
   if(!image){const g=globalThis as unknown as {__pbKeyProbe?:boolean;__pbKeyRows?:unknown};if(g.__pbKeyProbe){const ctx={order:chunkMaterialOrder(mergedMeshes)};
@@ -2638,7 +2638,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Heat audit Sep 30 2026: the batching pass leaves ~170 unnamed Groups with nothing left inside. They drew nothing, but the renderer
   // still refreshed their matrices and walked them in both passes every frame. Only groups whose whole subtree is empty groups go.
   {const empty=(o:T.Object3D):boolean=>o.children.every(c=>c.type==='Group'&&empty(c));let pruned=0;
-   for(const o of [...town.children])if(o.type==='Group'&&!o.name&&empty(o)){o.removeFromParent();pruned++;}town.userData.prunedEmptyGroups=pruned;}if(paceDue())yield;
+   for(const o of [...town.children]){if(paceDue())yield;if(o.type==='Group'&&!o.name&&empty(o)){o.removeFromParent();pruned++;}}town.userData.prunedEmptyGroups=pruned;}if(paceDue())yield;
   if(train)scene.add(train.tubeRoot);// Island Line tunnel tube: its own mesh, shown only near the portals (trainWorld.ts)
   // Island Line Phase 2 (trainRunning.ts): the three running trains, the crossings' arms and lamps and the departure boards.
   let trainRun:TrainRunning|null=null;if(train)try{trainRun=createTrainRunning(scene,obstacles);}catch(error){console.error('Island Line trains failed to build',error);}
@@ -2673,9 +2673,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const poolCtx=poolCanvas.getContext('2d')!;
   const poolImg=typeof poolCtx.createImageData==='function'?poolCtx.createImageData(128,128):null;// headless test canvases have no image data: the pool keeps a blank texture there
   if(poolImg&&poolImg.data){const img=poolImg,px=img.data;let sd=977;
-   for(let y=0;y<128;y++)for(let x=0;x<128;x++){const r=Math.min(1,Math.hypot(x-63.5,y-63.5)/64),rim=(1-r)*(1-r)*(3-2*(1-r));
+   for(let y=0;y<128;y++){if(paceDue())yield;for(let x=0;x<128;x++){if(paceDue())yield;const r=Math.min(1,Math.hypot(x-63.5,y-63.5)/64),rim=(1-r)*(1-r)*(3-2*(1-r));
     const a=(.5*Math.exp(-r*r/.012)+.42*Math.exp(-r*r/.075)+.1*Math.exp(-r*r/.3))*rim;sd=(sd*1664525+1013904223)>>>0;const n=(sd/4294967296-.5)*2.2,o=(y*128+x)*4;
-    px[o]=255;px[o+1]=Math.round(196+34*r);px[o+2]=Math.round(112+78*r);px[o+3]=Math.max(0,Math.min(255,Math.round(a*.86*255+n)));}
+    px[o]=255;px[o+1]=Math.round(196+34*r);px[o+2]=Math.round(112+78*r);px[o+3]=Math.max(0,Math.min(255,Math.round(a*.86*255+n)));}}
    poolCtx.putImageData(img,0,0);}if(paceDue())yield;
   const poolTexture=new T.CanvasTexture(poolCanvas);poolTexture.colorSpace=T.SRGBColorSpace;textures.push(poolTexture);
   // Comic look, Nov 28 2026 (owner 283, the park at night: "harsh rings", near-white centres, cool white on a blue scene, every lamp
@@ -2687,8 +2687,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // night ground a pale cream adds up to cool white (the first try); amber adds up to warm cream on paving and warm sand on grass. Every pool, glow spot, lantern pool and train glow shares it (one lamp language).
   const comicPool=comicOn();let poolMap:T.Texture=poolTexture;if(paceDue())yield;
   if(comicPool){const N=128,px=new Uint16Array(N*N*4),hf=T.DataUtils.toHalfFloat;
-   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const r=Math.min(1,Math.hypot(x-63.5,y-63.5)/63.5),rim=(1-r*r)*(1-r*r),a=(.5*Math.exp(-r*r/.05)+.5*Math.exp(-r*r/.2))*rim*COMIC_POOL_PEAK,o=(y*N+x)*4;
-    px[o]=hf(1);px[o+1]=hf(.38-.08*r);px[o+2]=hf(.09-.03*r);px[o+3]=hf(a);}
+   for(let y=0;y<N;y++){if(paceDue())yield;for(let x=0;x<N;x++){if(paceDue())yield;const r=Math.min(1,Math.hypot(x-63.5,y-63.5)/63.5),rim=(1-r*r)*(1-r*r),a=(.5*Math.exp(-r*r/.05)+.5*Math.exp(-r*r/.2))*rim*COMIC_POOL_PEAK,o=(y*N+x)*4;
+    px[o]=hf(1);px[o+1]=hf(.38-.08*r);px[o+2]=hf(.09-.03*r);px[o+3]=hf(a);}}
    const t=new T.DataTexture(px,N,N,T.RGBAFormat,T.HalfFloatType);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;textures.push(t);poolMap=t;}if(paceDue())yield;
   const poolMaterial=new T.MeshBasicMaterial({map:poolMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});materials.push(poolMaterial);
   const poolBias=`#include <project_vertex>\nmvPosition.xyz*=1.-min(${POOL_BIAS.toFixed(2)}/max(length(mvPosition.xyz),1e-3),.5);gl_Position=projectionMatrix*mvPosition;`;
@@ -2705,13 +2705,13 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   trainRun?.useNightPool(poolMaterial);// POLISH 3: the trains' night glow shares this material (trainNightGlow.ts)
   const poolGeometry=new T.PlaneGeometry(1,1);poolGeometry.rotateX(-Math.PI/2);
   const poolChunks=new Map<string,typeof lampSites>();
-  for(const x of [81.5,90.5])for(const z of [-61.4,-56.6])lampSites.push({x,z,ground:.085,poolWidth:13,poolDepth:10});if(paceDue())yield;
-  for(const site of lampSites){const key=site.chunk??Math.floor(site.x/50)+':'+Math.floor(site.z/50);let chunk=poolChunks.get(key);if(!chunk){chunk=[];poolChunks.set(key,chunk);}chunk.push(site);}
+  for(const x of [81.5,90.5]){if(paceDue())yield;for(const z of [-61.4,-56.6]){if(paceDue())yield;lampSites.push({x,z,ground:.085,poolWidth:13,poolDepth:10});}}if(paceDue())yield;
+  for(const site of lampSites){if(paceDue())yield;const key=site.chunk??Math.floor(site.x/50)+':'+Math.floor(site.z/50);let chunk=poolChunks.get(key);if(!chunk){chunk=[];poolChunks.set(key,chunk);}chunk.push(site);}
   const poolMatrix=new T.Matrix4(),poolPosition=new T.Vector3(),poolScale=new T.Vector3(10,1,10),poolRotation=new T.Quaternion();
   const poolInstances:{site:LampSite;mesh:T.InstancedMesh;index:number}[]=[],poolTint=new T.Color();
-  for(const [key,sites] of poolChunks){
+  for(const [key,sites] of poolChunks){if(paceDue())yield;
     const mesh=new T.InstancedMesh(poolGeometry,poolMaterial,sites.length);mesh.name='night-pool-chunk-'+key;
-    for(let i=0;i<sites.length;i++){const site=sites[i];poolInstances.push({site,mesh,index:i});poolPosition.set(site.x,site.ground,site.z);{const pw=site.poolWidth??STREET_POOL_SIZE,pd=site.poolDepth??STREET_POOL_SIZE,big=Math.max(pw,pd);poolScale.set(Math.max(pw,big*POOL_OVAL)*POOL_SPREAD,1,Math.max(pd,big*POOL_OVAL)*POOL_SPREAD);}
+    for(let i=0;i<sites.length;i++){if(paceDue())yield;const site=sites[i];poolInstances.push({site,mesh,index:i});poolPosition.set(site.x,site.ground,site.z);{const pw=site.poolWidth??STREET_POOL_SIZE,pd=site.poolDepth??STREET_POOL_SIZE,big=Math.max(pw,pd);poolScale.set(Math.max(pw,big*POOL_OVAL)*POOL_SPREAD,1,Math.max(pd,big*POOL_OVAL)*POOL_SPREAD);}
      if(comicPool&&site.flood){poolScale.set(site.poolWidth??40,1,site.poolDepth??30);mesh.setColorAt(i,poolTint.setRGB(COMIC_FLOOD_PEAK+16,COMIC_FLOOD_PEAK,COMIC_FLOOD_PEAK));}/* instance colour r + 16 marks the wash */
      else if(comicPool){/* slight variety a lamp, picked by its position: size 0.9 .. 1.16, strength 0.78 .. 1 */const h=comicPoolVary(site.x,site.z);poolScale.x*=.9+.26*h[0];poolScale.z*=.9+.26*h[0];mesh.setColorAt(i,poolTint.setScalar(.78+.22*h[1]));}
      poolMatrix.compose(poolPosition,poolRotation,poolScale);mesh.setMatrixAt(i,poolMatrix);}
@@ -2720,11 +2720,11 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   const detailPools=new T.Group();detailPools.name='night-detail-pools';nightPools.add(detailPools);
   const bedPoolMaterial=poolMaterial.clone();bedPoolMaterial.opacity=.3;materials.push(bedPoolMaterial);
   const bedPools=new T.InstancedMesh(poolGeometry,bedPoolMaterial,12);bedPools.name='garden-bed-glows';
-  for(let i=0;i<12;i++){poolPosition.set(192+(i%4)*10,.625,-28+Math.floor(i/4)*11);poolScale.set(5.5,1,5.5);poolMatrix.compose(poolPosition,poolRotation,poolScale);bedPools.setMatrixAt(i,poolMatrix);}if(paceDue())yield;
+  for(let i=0;i<12;i++){if(paceDue())yield;poolPosition.set(192+(i%4)*10,.625,-28+Math.floor(i/4)*11);poolScale.set(5.5,1,5.5);poolMatrix.compose(poolPosition,poolRotation,poolScale);bedPools.setMatrixAt(i,poolMatrix);}if(paceDue())yield;
   bedPools.computeBoundingSphere();bedPools.matrixAutoUpdate=false;detailPools.add(bedPools);
   const wallPoolMaterial=poolMaterial.clone();wallPoolMaterial.opacity=.42;materials.push(wallPoolMaterial);
   const practicePools=new T.InstancedMesh(poolGeometry,wallPoolMaterial,4);practicePools.name='practice-wall-light-wash';
-  for(let i=0;i<4;i++){
+  for(let i=0;i<4;i++){if(paceDue())yield;
     const wall=i>=2;poolPosition.set(i%2?162:150,wall?1.2:-.017,wall?-29.31:-20);
     poolScale.set(wall?15:17,1,wall?4.4:21);
     poolRotation.setFromAxisAngle(new T.Vector3(1,0,0),wall?Math.PI/2:0);
@@ -2742,33 +2742,33 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   const lanternGlowMaterial=poolMaterial.clone();lanternGlowMaterial.opacity=.8;materials.push(lanternGlowMaterial);// same program (a clone), a softer halo over the lit paper
   // A station lantern hangs 0.7 m in front of the house wall: its halo is a soft disc just behind it (never over the lit paper) and a
   // warm wash on the wall; a lantern in the open (the arch) has two crossed discs, each both ways round (the glow is front-sided).
-  {type Spot={x:number;y:number;z:number;floor:number;r:number;wx?:number;wz?:number};const spots:Spot[]=STATION_LANTERNS.map(l=>({...l,r:1}));for(const a of CAY_ARCH_LANTERNS)spots.push({...a,r:.8});
+  {type Spot={x:number;y:number;z:number;floor:number;r:number;wx?:number;wz?:number};const spots:Spot[]=STATION_LANTERNS.map(l=>({...l,r:1}));for(const a of CAY_ARCH_LANTERNS){if(paceDue())yield;spots.push({...a,r:.8});}
    const n=spots.reduce((s,l)=>s+(l.wx!==undefined?4:6),0);
    if(spots.length){const glows=new T.InstancedMesh(poolGeometry,lanternGlowMaterial,n);glows.name='lantern-glows';const q=new T.Quaternion(),yawQ=new T.Quaternion(),up=new T.Vector3(0,1,0),out=new T.Vector3();let k=0;
     // Leftovers B (Nov 27, "the platform pool is faint"): the floor pool is two stacked discs of the same glow, a wide soft falloff
     // (3.4 m) plus a tight warm core (1.5 m) right under the lantern: the centre reads ~2x, the edge stays soft (not a brighter flat
     // disc; the lantern's own emission stays as it was, no peach). +2 triangles a lantern, same draw.
     poolRotation.identity();// audit Nov 27: the practice pools above leave it at 90° (a wall pool last), which stood every lantern's floor pool on edge
-    for(const l of spots){for(const [size0,lift] of [[3.4,.03],[1.5,.035]] as const){const size=comicPool?(size0>2?4.6:0):size0;/* comic: one wider disc, no stacked core (the hard dot) */poolPosition.set(l.x,l.floor+lift,l.z);poolScale.set(size*l.r,1,size*l.r);poolMatrix.compose(poolPosition,poolRotation,poolScale);glows.setMatrixAt(k++,poolMatrix);}
+    for(const l of spots){if(paceDue())yield;for(const [size0,lift] of [[3.4,.03],[1.5,.035]] as const){if(paceDue())yield;const size=comicPool?(size0>2?4.6:0):size0;/* comic: one wider disc, no stacked core (the hard dot) */poolPosition.set(l.x,l.floor+lift,l.z);poolScale.set(size*l.r,1,size*l.r);poolMatrix.compose(poolPosition,poolRotation,poolScale);glows.setMatrixAt(k++,poolMatrix);}
      if(l.wx!==undefined&&l.wz!==undefined){q.setFromUnitVectors(up,out.set(-l.wx,0,-l.wz));
-      for(const [back,size,dy] of [[.3,1.25,0],[.66,2.1,-.25]] as const){poolPosition.set(l.x+l.wx*back,l.y+dy,l.z+l.wz*back);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,q,poolScale);glows.setMatrixAt(k++,poolMatrix);}continue;}
-     for(const [yaw,tilt] of [[Math.PI/4,1],[-Math.PI/4,1],[Math.PI/4,-1],[-Math.PI/4,-1]]){q.setFromAxisAngle(new T.Vector3(1,0,0),tilt*Math.PI/2);yawQ.setFromAxisAngle(up,yaw);q.premultiply(yawQ);poolPosition.set(l.x,l.y,l.z);poolScale.set(1.35*l.r,1,1.35*l.r);poolMatrix.compose(poolPosition,q,poolScale);glows.setMatrixAt(k++,poolMatrix);}}
+      for(const [back,size,dy] of [[.3,1.25,0],[.66,2.1,-.25]] as const){if(paceDue())yield;poolPosition.set(l.x+l.wx*back,l.y+dy,l.z+l.wz*back);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,q,poolScale);glows.setMatrixAt(k++,poolMatrix);}continue;}
+     for(const [yaw,tilt] of [[Math.PI/4,1],[-Math.PI/4,1],[Math.PI/4,-1],[-Math.PI/4,-1]]){if(paceDue())yield;q.setFromAxisAngle(new T.Vector3(1,0,0),tilt*Math.PI/2);yawQ.setFromAxisAngle(up,yaw);q.premultiply(yawQ);poolPosition.set(l.x,l.y,l.z);poolScale.set(1.35*l.r,1,1.35*l.r);poolMatrix.compose(poolPosition,q,poolScale);glows.setMatrixAt(k++,poolMatrix);}}
     glows.instanceMatrix.needsUpdate=true;glows.computeBoundingSphere();glows.matrixAutoUpdate=false;lanternPools.add(glows);nightRoot.userData.lanternGlows=spots.length;}}if(paceDue())yield;
   wBeacon('w:comic-glow');// Comic look: the "lit at Sunset / Night" glow spots (comicProps.ts glowSpot): one instanced draw island-wide on a clone of the lamp
   // pools' material (same program), its own group so it can show at Sunset as well (softer); nothing is built without spots.
   const duskGlowMaterial=poolMaterial.clone();materials.push(duskGlowMaterial);const duskGlows=new T.Group();duskGlows.name='comic-glow-spots';duskGlows.visible=false;nightRoot.add(duskGlows);
-  if(comicOn())for(const g of vendingGlowSpots())COMIC_GLOW_SPOTS.push({...g,halo:0});if(paceDue())yield;// the vending machines' warm spill on the pavement (vendingComic.ts)
+  if(comicOn())for(const g of vendingGlowSpots()){if(paceDue())yield;COMIC_GLOW_SPOTS.push({...g,halo:0});}if(paceDue())yield;// the vending machines' warm spill on the pavement (vendingComic.ts)
   if(comicOn()&&COMIC_GLOW_SPOTS.length){/* Nov 28 (owner 285, pools drawn as flickering stripes; and his lamp-pool ruling: softer, warm, no hard dot): ONE ground quad a spot (the second, smaller quad stacked 5 mm over it was the hard bright dot), drawn with a polygon offset so it never fights the paving it lies on, in a warm cream / peach. */duskGlowMaterial.polygonOffset=true;duskGlowMaterial.polygonOffsetFactor=-2;duskGlowMaterial.polygonOffsetUnits=-24;/* the comic pool texture is itself cream / peach (above) */
    const n=COMIC_GLOW_SPOTS.reduce((s,g)=>s+1+(g.halo?4:0),0),mesh=new T.InstancedMesh(poolGeometry,duskGlowMaterial,n),q=new T.Quaternion(),yawQ=new T.Quaternion(),up=new T.Vector3(0,1,0),flat=new T.Quaternion();let k=0;
-   for(const g of COMIC_GLOW_SPOTS){for(const [size0,lift] of [[g.r*1.12,0]] as const){const size=size0*(1.25+.3*comicPoolVary(g.x,g.z)[0]);/* wider (the profile has no core), a little variety */poolPosition.set(g.x,g.floor+lift,g.z);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,flat,poolScale);mesh.setMatrixAt(k++,poolMatrix);}
-    if(g.halo)for(const [yaw,tilt] of [[Math.PI/4,1],[-Math.PI/4,1],[Math.PI/4,-1],[-Math.PI/4,-1]]){q.setFromAxisAngle(new T.Vector3(1,0,0),tilt*Math.PI/2);yawQ.setFromAxisAngle(up,yaw);q.premultiply(yawQ);poolPosition.set(g.x,g.y,g.z);poolScale.set(g.halo,1,g.halo);poolMatrix.compose(poolPosition,q,poolScale);mesh.setMatrixAt(k++,poolMatrix);}}
+   for(const g of COMIC_GLOW_SPOTS){if(paceDue())yield;for(const [size0,lift] of [[g.r*1.12,0]] as const){if(paceDue())yield;const size=size0*(1.25+.3*comicPoolVary(g.x,g.z)[0]);/* wider (the profile has no core), a little variety */poolPosition.set(g.x,g.floor+lift,g.z);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,flat,poolScale);mesh.setMatrixAt(k++,poolMatrix);}
+    if(g.halo)for(const [yaw,tilt] of [[Math.PI/4,1],[-Math.PI/4,1],[Math.PI/4,-1],[-Math.PI/4,-1]]){if(paceDue())yield;q.setFromAxisAngle(new T.Vector3(1,0,0),tilt*Math.PI/2);yawQ.setFromAxisAngle(up,yaw);q.premultiply(yawQ);poolPosition.set(g.x,g.y,g.z);poolScale.set(g.halo,1,g.halo);poolMatrix.compose(poolPosition,q,poolScale);mesh.setMatrixAt(k++,poolMatrix);}}
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;mesh.name='comic-glow-spot-instances';duskGlows.add(mesh);nightRoot.userData.comicGlowSpots=COMIC_GLOW_SPOTS.length;}if(paceDue())yield;
   COMIC_GLOW_SPOTS.length=0;// consumed: a rebuilt world registers its own
   // Kick reactions: each tagged prop's coalesced vertex runs in the merged chunk buffers, and a lamp's night pool instance.
   const propSpecs:PropSpec[]=[];
-  for(const [tag,{pieces,bounds}] of propRecords){
+  for(const [tag,{pieces,bounds}] of propRecords){if(paceDue())yield;
     const parts:PropSpec['parts']=[];
-    for(const {batch,index} of pieces){const attribute=batch.mesh?.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!attribute||!batch.starts)continue;
+    for(const {batch,index} of pieces){if(paceDue())yield;const attribute=batch.mesh?.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!attribute||!batch.starts)continue;
       const start=batch.starts[index],count=(batch.starts[index+1]??attribute.count)-start,run=parts.find(p=>p.attribute===attribute&&p.start+p.count===start);
       if(run)run.count+=count;else parts.push({attribute,start,count});}
     if(!parts.length)continue;
@@ -2784,19 +2784,19 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
     return {min,max};};if(paceDue())yield;
   // The stadium's lamp posts, stair bollards and uplight fixtures: runs of their one merged lamp mesh (stadiumLights.ts propRuns).
   {const attribute=stadiumLights.lamps.geometry.getAttribute('position') as T.BufferAttribute;
-    for(const r of stadiumLights.propRuns){const parts=[{attribute,start:r.start,count:r.count}],b=runBounds(parts),cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
+    for(const r of stadiumLights.propRuns){if(paceDue())yield;const parts=[{attribute,start:r.start,count:r.count}],b=runBounds(parts),cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
       const pool=r.kind==='lamp'?poolInstances.find(p=>Math.abs(p.site.x-cx)<.6&&Math.abs(p.site.z-cz)<.6):undefined;
       propSpecs.push({kind:r.kind,parts,...b,...(pool?{light:{mesh:pool.mesh,index:pool.index}}:{})});}}if(paceDue())yield;
   // The stadium goals: each net's run of the nets' LineSegments joins its frame's 'goal' prop (the net billows, the frame shivers).
   if(stadiumGoalNets.nets){const attribute=stadiumGoalNets.nets.geometry.getAttribute('position') as T.BufferAttribute;
-    for(const r of stadiumGoalNets.runs){const goal=propSpecs.find(s=>s.kind==='goal'&&!s.offset&&r.x>=s.min.x&&r.x<=s.max.x&&Math.abs(r.z-(s.min.z+s.max.z)/2)<3);if(!goal)continue;
-      for(const p of goal.parts)p.gain=.12;const net={attribute,start:r.start,count:r.count},b=runBounds([net]);goal.parts.push(net);
+    for(const r of stadiumGoalNets.runs){if(paceDue())yield;const goal=propSpecs.find(s=>s.kind==='goal'&&!s.offset&&r.x>=s.min.x&&r.x<=s.max.x&&Math.abs(r.z-(s.min.z+s.max.z)/2)<3);if(!goal)continue;
+      for(const p of goal.parts){if(paceDue())yield;p.gain=.12;}const net={attribute,start:r.start,count:r.count},b=runBounds([net]);goal.parts.push(net);
       goal.min={x:Math.min(goal.min.x,b.min.x),y:Math.min(goal.min.y,b.min.y),z:Math.min(goal.min.z,b.min.z)};goal.max={x:Math.max(goal.max.x,b.max.x),y:Math.max(goal.max.y,b.max.y),z:Math.max(goal.max.z,b.max.z)};}}if(paceDue())yield;
   // Gashapon (Nov 9 2026): each island machine's vertex runs in the merged chunks. hide(id) folds them to one point (the open
   // machine is drawn by its animated live copy, lib/graphics/gashaponLive.ts), show(id) puts them back. Nothing per frame.
   const gashaponRuns=new Map<string,{attribute:T.BufferAttribute;start:number;count:number;saved?:Float32Array}[]>();
-  for(const [id,pieces] of gashaponPieces){const runs:{attribute:T.BufferAttribute;start:number;count:number}[]=[];
-    for(const {batch,index} of pieces){const attribute=batch.mesh?.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!attribute||!batch.starts)continue;
+  for(const [id,pieces] of gashaponPieces){if(paceDue())yield;const runs:{attribute:T.BufferAttribute;start:number;count:number}[]=[];
+    for(const {batch,index} of pieces){if(paceDue())yield;const attribute=batch.mesh?.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!attribute||!batch.starts)continue;
       const start=batch.starts[index],count=(batch.starts[index+1]??attribute.count)-start,run=runs.find(r=>r.attribute===attribute&&r.start+r.count===start);if(run)run.count+=count;else runs.push({attribute,start,count});}
     gashaponRuns.set(id,runs);
     // Kick audit (Nov 13 2026, owner: "when kicking the gashapon machine, it should shake"): the same runs (cabinet, capsules and
@@ -2811,7 +2811,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // Memory (QA Nov 14 2026, heap snapshot): every batched piece's world-space clone (batch.geometries, ~22k, ~48 MB) and the original
   // meshes it replaced (~21 MB) stayed reachable through this scope after the merge. Past this point only the merged meshes, batch.starts
   // / kinds (mesh.userData.pieces) and the vertex runs above are read, so the source lists go.
-  for(const batch of batches.values()){batch.geometries.length=0;batch.pieces.length=0;}batches.clear();original.length=0;propRecords.clear();gashaponPieces.clear();if(paceDue())yield;
+  for(const batch of batches.values()){if(paceDue())yield;batch.geometries.length=0;batch.pieces.length=0;}batches.clear();original.length=0;propRecords.clear();gashaponPieces.clear();if(paceDue())yield;
   nightRoot.userData.lampSites=lampSites;nightRoot.userData.lampCount=lampSites.length;nightRoot.userData.poolChunkCount=poolChunks.size;
   const sceneryRoots=scene.children.filter(root=>!existingRoots.has(root));
   // Coral Cay region gate (heat audit Sep 29 2026): the ~200 static batches east of x 250 (causeway, sandbars, cay) are
@@ -2836,7 +2836,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // the nearer mouth) the island chunks out of sight are not drawn: only those within BORE_HIDE.mouth m of a mouth (what shows through
   // the far opening) stay. Nothing is seen through the rock, so the picture does not change; ~400k triangles were drawn unseen.
   const trimBore=comicTrim('tunnel')&&!!train,boreHidden=new Set<T.Mesh>();let boreHide=false;if(paceDue())yield;
-  if(trimBore){const {west:PW,east:PE}=TUNNEL,c=new T.Vector3();for(const m of mergedMeshes){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;c.copy(b.center).applyMatrix4(m.matrixWorld);
+  if(trimBore){const {west:PW,east:PE}=TUNNEL,c=new T.Vector3();for(const m of mergedMeshes){if(paceDue())yield;if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;c.copy(b.center).applyMatrix4(m.matrixWorld);
     if(Math.hypot(c.x-PW.x,c.z-PW.z)-b.radius>BORE_HIDE.mouth&&Math.hypot(c.x-PE.x,c.z-PE.z)-b.radius>BORE_HIDE.mouth)boreHidden.add(m);}}
   const boreOk=(m:T.Object3D)=>!boreHide||!boreHidden.has(m as T.Mesh);
   const applyCayVisibility=()=>{for(const m of cayChunks)m.visible=sceneryShown&&cayShown&&boreOk(m);for(const m of isleChunks)m.visible=sceneryShown&&isleShown&&boreOk(m);for(const m of westChunks)m.visible=sceneryShown&&westShown&&boreOk(m);for(const m of stadiumRoofs.roofs)m.visible=sceneryShown&&westShown;stadiumLights.lamps.visible=sceneryShown&&westShown;};if(paceDue())yield;
@@ -2852,7 +2852,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
       if(arcadeFlicker.step(now,on,arcadeNeonMode))applyArcadeNeon(true);
     },get arcadeNeon(){return arcadeFlicker;},dispose:()=>{train?.dispose();trainRun?.dispose();sharks.dispose();mantas.dispose();whaleShark.dispose();farmDecor.dispose();groundDecals.dispose();lighthouseBeam.dispose();nightPools.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose();});lanternPools.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose();});duskGlows.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose();});nightRoot.removeFromParent();poolGeometry.dispose();stadiumLights.dispose();umbrellaReaction.dispose();ferry.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Points)o.geometry.dispose();});ferry.removeFromParent();water.removeFromParent();water.geometry.dispose();islandShore.dispose();shoreGroup.removeFromParent();for(const mesh of mergedMeshes){mesh.removeFromParent();mesh.geometry.dispose();}plazaFlags.mesh.removeFromParent();plazaFlags.mesh.geometry.dispose();textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());}};if(paceDue())yield;
   // Image mode: propSpecs re-linked to the baked chunks, the gashapon swap's runs, the cloth-wind registry (prebuiltData.ts 'final').
-  if(bakedData){applyWorldData(townOut as unknown as Record<string,unknown>,bakedData,'final',{scene,chunks:prebuiltChunkMap()});beacon('pb:data-final');}
+  if(bakedData){(yield* applyWorldData__steps(townOut as unknown as Record<string,unknown>,bakedData,'final',{scene,chunks:prebuiltChunkMap()}));beacon('pb:data-final');}
   prebuiltDone();
   return townOut;
 }

@@ -24,7 +24,7 @@ const src=f=>fs.readFileSync(path.join(base,f),'utf8');
 {const pre=src('components/root/islandPreload.ts');
  assert.match(pre,/if\(flOn\('pace'\)&&typeof requestAnimationFrame==='function'\)\{[^\n]*return;\}\n  const t=setTimeout\(\(\)=>\{cancel=whenVisible\(\(\)=>\{cancel=whenIdle\(prefetchIslandNow,fast\?200:4000\);\}\);\},fast\?FAST_SETTLE_MS:SETTLE_MS\)/,'title start: SETTLE_MS unless fl_pace');
  assert.match(pre,/export const SETTLE_MS=1500;/);assert.match(pre,/export const GAP_MS=60;/);
- assert.match(pre,/const go=\(\)=>\{whenIdle\(\(\)=>\{void loadGameModule\(\);\},flFast\(\)\?100:flOn\('pace'\)\?PACE_IDLE_MS:3000\);\};/,'game module: 3000 ms idle unless fl_pace (fastload-2 go wrapper)');assert.match(pre,/whenIdle\(\(\)=>\{if\(!warm&&!document\.hidden\)warmIsland\('title'\);\},flFast\(\)\?100:flOn\('pace'\)\?PACE_IDLE_MS:3000\);\n\}/,'title warm: 3000 ms idle unless fl_pace');
+ assert.match(pre,/const go=\(\)=>\{whenIdle\(\(\)=>\{void loadGameModule\(true\);[^}]*\},flFast\(\)\?100:flOn\('pace'\)\?PACE_IDLE_MS:3000\);\};/,'game module: 3000 ms idle unless fl_pace (fastload-2 go wrapper)');assert.match(pre,/whenIdle\(\(\)=>\{if\(!warm&&!document\.hidden\)warmIsland\('title'\);\},flFast\(\)\?100:flOn\('pace'\)\?PACE_IDLE_MS:3000\);\n\}/,'title warm: 3000 ms idle unless fl_pace');
  const town=src('components/Town.tsx');
  assert.match(town,/tanHandoff\(\)\?\(flOn\('pace'\)\?PACE_HUD_MS:600\):2050/,'HUD 600 ms unless fl_pace');
  assert.match(town,/gap:fn=>whenIdle\(fn,GAP_MS\),split:flLinks,names:segOn,\.\.\.\(flOn\('pace'\)\?\{pace:/,'link gap kept; pace only with the switch');

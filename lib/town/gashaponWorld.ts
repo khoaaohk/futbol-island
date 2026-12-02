@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * The 16 island gashapon machines (12, plus the DRIP FC Stadium four since Nov 13 2026) (round 2, Nov 8 2026; docs/gashapon-design.md; placement lib/gashapon/machines.ts). Built
  * inside buildTown from the one shared machine (lib/graphics/gashaponMesh.ts):
@@ -24,9 +25,9 @@ export type GashaponWorldTools={
  put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
  town:T.Group;obstacles:Obstacle[];materials:T.Material[];
 };
-export function buildGashaponProps(t:GashaponWorldTools){
- const glass=gashaponGlassMaterial();t.materials.push(glass);
- const b=gashaponBases(),machines=islandGashaponMachines();
+export function* buildGashaponProps__steps(t:GashaponWorldTools){
+ const glass=gashaponGlassMaterial();if(paceDue())yield;t.materials.push(glass);if(paceDue())yield;
+ const b=gashaponBases(),machines=islandGashaponMachines();if(paceDue())yield;
  machines.forEach((m,i)=>{
   for(const piece of gashaponPieces(m,i,b)){
    if(piece.glass){const mesh=new T.Mesh(piece.geometry,glass);mesh.position.set(m.x,m.y,m.z);mesh.rotation.y=m.yaw;mesh.castShadow=false;mesh.receiveShadow=false;mesh.name='gashapon-glass';mesh.userData.gashaponId=m.id;t.town.add(mesh);continue;}
@@ -35,7 +36,9 @@ export function buildGashaponProps(t:GashaponWorldTools){
   t.obstacles.push(gashaponFootprint(m));
   // Comic look: a small warm pool in front of each machine at Sunset / Night (the island's one instanced pool draw, comicProps.glowSpot).
   if(comicOn())glowSpot(m.x+Math.sin(m.yaw)*.75,m.y+1.1,m.z+Math.cos(m.yaw)*.75,m.y+.035,1.1);
- });
- disposeBases(b);
+ });if(paceDue())yield;
+ disposeBases(b);if(paceDue())yield;
  return {machines:machines.length};
 }
+/** title-smooth: the same build in one call (other callers, tests); the warm uses buildGashaponProps__steps. */
+export function buildGashaponProps(...a:Parameters<typeof buildGashaponProps__steps>){return drainSteps(buildGashaponProps__steps(...a));}

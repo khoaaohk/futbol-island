@@ -1,3 +1,4 @@
+import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 import * as T from 'three';
 import {CHUNK_PREFIX} from './prebuiltMeta';
 import {clothWindState,setClothWindState} from '../graphics/clothWind';
@@ -124,30 +125,32 @@ export function makeGashaponStatic(byId:Map<string,{attribute:T.BufferAttribute;
  * Write the bake's data into `target`. 'pre': `target` holds world.ts's local arrays at batch-prep (any subset of DATA_FIELDS /
  * DATA_OBJECTS; `walls` is ignored: world.ts builds it at return). 'final': `target` is the returned world (needs `ctx`).
  */
-export function applyWorldData(target:Record<string,unknown>,data:WorldDataV1,stage:'pre'|'final'='final',ctx?:ApplyCtx):void{
- if(data.v!==1)throw new Error('world data: version '+data.v);
- const resolved:Row[][]=[];
- DATA_FIELDS.forEach((k,fi)=>{let rows=decodeRows(data.fields[k],resolved);
+export function* applyWorldData__steps(target:Record<string,unknown>,data:WorldDataV1,stage:'pre'|'final'='final',ctx?:ApplyCtx):Generator<unknown,void,unknown>{
+ if(data.v!==1)throw new Error('world data: version '+data.v);if(paceDue())yield;
+ const resolved:Row[][]=[];if(paceDue())yield;
+ for(let fi=0;fi<DATA_FIELDS.length;fi++){if(paceDue())yield;const k=DATA_FIELDS[fi];let rows=decodeRows(data.fields[k],resolved);/* title-smooth: a loop (was forEach) so a title slice may stop between fields */
   if(k==='obstacles'&&stage==='pre'&&data.cleanupObstacles)rows=rows.slice(0,rows.length-data.cleanupObstacles);
   const arr=target[k];if(Array.isArray(arr)&&!(stage==='pre'&&k==='walls'))rows=writeInPlace(arr as Row[],rows).slice();
-  resolved[fi]=rows;});
- for(const k of DATA_OBJECTS){const o=target[k];if(o&&typeof o==='object')writeObject(o as Record<string,unknown>,data.objects[k] as Record<string,unknown>);}
- if(stage==='pre')return;
- if(!ctx)throw new Error('world data: the final stage needs the scene and the chunks');
- const specs=target.propSpecs as Row[]|undefined;
+  resolved[fi]=rows;}if(paceDue())yield;
+ for(const k of DATA_OBJECTS){if(paceDue())yield;const o=target[k];if(o&&typeof o==='object')writeObject(o as Record<string,unknown>,data.objects[k] as Record<string,unknown>);}if(paceDue())yield;
+ if(stage==='pre')return;if(paceDue())yield;
+ if(!ctx)throw new Error('world data: the final stage needs the scene and the chunks');if(paceDue())yield;
+ const specs=target.propSpecs as Row[]|undefined;if(paceDue())yield;
  if(specs){const fresh=data.propSpecs.map(s=>{const o:Row={};for(const [k,v] of Object.entries(s)){
     if(k==='parts')o.parts=(v as Row[]).map(p=>{const q:Row={attribute:positionOf(resolveObject(p.r as RefV1,ctx)),start:p.s,count:p.n};for(const [pk,pv] of Object.entries(p))if(pk!=='r'&&pk!=='s'&&pk!=='n')q[pk]=pv;return q;});
     else if(k==='light'){const l=v as {r:RefV1;i:number};o.light={mesh:resolveObject(l.r,ctx),index:l.i};}
     else o[k]=structuredClone(v);}return o;});
   // a spec the device already built over the same buffer run (plaza flags, stadium lamps) keeps its identity
   const key=(s:Row)=>{const p=(s.parts as {attribute:unknown;start:number;count:number}[])[0];return s.kind+':'+p.start+':'+p.count;},pool=new Map<string,Row[]>();
-  for(const s of specs){const k=key(s);const l=pool.get(k);if(l)l.push(s);else pool.set(k,[s]);}
+  for(const s of specs){if(paceDue())yield;const k=key(s);const l=pool.get(k);if(l)l.push(s);else pool.set(k,[s]);}
   const out=fresh.map(f=>{const l=pool.get(key(f));const i=l?l.findIndex(s=>(s.parts as {attribute:unknown}[])[0].attribute===(f.parts as {attribute:unknown}[])[0].attribute):-1;
    if(i<0)return f;const s=l!.splice(i,1)[0];for(const k of Object.keys(s))delete s[k];Object.assign(s,f);return s;});
-  specs.length=0;for(const s of out)specs.push(s);}
- const gs=target.gashaponStatic as Record<string,unknown>|undefined;
- if(gs){const byId=new Map(data.gashapon.map(([id,runs])=>[id,runs.map(r=>({attribute:positionOf(resolveObject(r.r,ctx)),start:r.s,count:r.n}))]));Object.assign(gs,makeGashaponStatic(byId));}
+  specs.length=0;for(const s of out)specs.push(s);}if(paceDue())yield;
+ const gs=target.gashaponStatic as Record<string,unknown>|undefined;if(paceDue())yield;
+ if(gs){const byId=new Map(data.gashapon.map(([id,runs])=>[id,runs.map(r=>({attribute:positionOf(resolveObject(r.r,ctx)),start:r.s,count:r.n}))]));Object.assign(gs,makeGashaponStatic(byId));}if(paceDue())yield;
  setClothWindState(data.cloth);
 }
+/** title-smooth: the same build in one call (other callers, tests); the warm uses applyWorldData__steps. */
+export function applyWorldData(...a:Parameters<typeof applyWorldData__steps>){return drainSteps(applyWorldData__steps(...a));}
 /** Position attributes that the prop reactions and the gashapon swap will write (their chunks must keep CPU arrays). */
 export function propBuffers(world:Record<string,unknown>):Set<unknown>{const s=new Set<unknown>();for(const spec of (world.propSpecs as {parts:{attribute:unknown}[]}[])??[])for(const p of spec.parts)s.add(p.attribute);return s;}
