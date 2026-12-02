@@ -1,5 +1,5 @@
 // fastload-2 fl_fill sampler (untracked-helper style, like _fl.cjs).
-// usage: node tests/_fill.cjs <chrome|webkit> <url> <out.json> [visits=2] [shotsDir] [dwellS=0] [desktop]
+// usage: node scripts/dev/_fill.cjs <chrome|webkit> <url> <out.json> [visits=2] [shotsDir] [dwellS=0] [desktop]
 // New-player title flow, then for each visit: Play tap -> sample the Play water's level ([data-level]) every 250 ms until frame 0.
 // Visit 1 = first visit (built-in stage times), visit 2 = same browser profile (learned stage times). Chrome: 4x CPU + Fast-4G-ish network.
 // Prints per visit: tap -> frame 0, time at >= 99 % before frame 0, longest stall (< 0.1 % rise), max |level - elapsed fraction|.

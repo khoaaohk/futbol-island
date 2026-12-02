@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Stage 2 inventory (Dec 1 2026): runs the image-mode Node build (tests/_steps.cjs harness) with every builder world.ts calls wrapped:
 // per OUTERMOST call: ms, scene objects it added that survive image mode (not merged / freed), world arrays it grew, materials / textures.
-// usage: node tests/_inventory.cjs [query]   (default ?look=comic&prebuilt=1)
+// usage: node scripts/dev/_inventory.cjs [query]   (default ?look=comic&prebuilt=1)
 const fs=require('node:fs'),path=require('node:path');
-const base=path.resolve(__dirname,'..');
+const base=path.resolve(__dirname,'../..');
 const q=process.argv[2]||'?look=comic&prebuilt=1';process.env.Q=q;
 const calls=[];let depth=0,sceneRef=null;
 const src=fs.readFileSync(base+'/lib/town/world.ts','utf8');

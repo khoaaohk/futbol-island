@@ -4,8 +4,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript');
 const src=f=>fs.readFileSync(path.join(base,f),'utf8');
-function load(f,env={}){const m={exports:{}};const code=ts.transpileModule(src(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- const saved={...process.env};Object.assign(process.env,env);try{new Function('exports','module','require','process',code)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts',env):req(id),process);}finally{for(const k of Object.keys(env))if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}return m.exports;}
+function load(f,env={},c=null){if(c&&c[f])return c[f];const m={exports:{}};if(c)c[f]=m.exports;const code=ts.transpileModule(src(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const saved={...process.env};Object.assign(process.env,env);try{new Function('exports','module','require','process',code)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts',env,c):req(id),process);}finally{for(const k of Object.keys(env))if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}return m.exports;}
 let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
 const P=load('lib/prebuiltPath.ts');
 const R=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',fail:null,died:false,defaultOn:true,...o});
@@ -41,8 +41,8 @@ ok('failure record: per build, capped, reasons; ignored reasons are not counted'
 function page(search,{env={},store=new Map(),look='comic'}={}){
  const ls={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
  const g=globalThis.window;globalThis.window={location:{search,hostname:'localhost'},localStorage:ls};
- const M=load('lib/prebuiltPath.ts',{NEXT_PUBLIC_BUILD_ID:'B1',NEXT_PUBLIC_LOOK_DEFAULT:look,NEXT_PUBLIC_PREBUILT_DEFAULT:'1',...env});
- return {M,store,done:()=>{globalThis.window=g;}};}
+ const c={},M=load('lib/prebuiltPath.ts',{NEXT_PUBLIC_BUILD_ID:'B1',NEXT_PUBLIC_LOOK_DEFAULT:look,NEXT_PUBLIC_PREBUILT_DEFAULT:'1',...env},c);
+ return {M,S:c['lib/playSession.ts'],store,done:()=>{globalThis.window=g;}};}
 ok('page: two recorded failures in this build = device build until the build id changes; ignored reasons do not count',()=>{
  const store=new Map();
  for(let i=0;i<2;i++){const p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'try '+i);p.M.recordPrebuiltFailure('aborted');p.M.recordPrebuiltFailure('no-manifest');p.M.recordPrebuiltFailure('integrity');p.done();}
@@ -50,6 +50,15 @@ ok('page: two recorded failures in this build = device build until the build id 
  let p=page('',{store});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'failed');assert.equal(p.M.prebuiltPath(),'device');p.done();
  p=page('?prebuilt=1',{store});assert.equal(p.M.prebuiltWanted(),true,'forced');p.done();
  p=page('',{store,env:{NEXT_PUBLIC_BUILD_ID:'B2'}});assert.equal(p.M.prebuiltWanted(),true,'new build');p.done();
+});
+ok('fastload-2 fix (verify B2): a death during the TITLE warm (no Play), building or parked, writes no pre-built mark: n=0; after Play it counts once',()=>{
+ for(const parked of [false,true]){const store=new Map();
+  let p=page('',{store});p.S.markIdleLoad(globalThis.window.localStorage,null);p.M.prebuiltDecision();p.M.setPrebuiltPath('packs');if(parked)p.S.parkLoading();
+  assert.equal(store.has('fi2-pb-loading-v1'),false,'title warm decided packs: stashed, not written');p.done();// killed on the title
+  p=page('',{store});assert.equal(p.M.prebuiltWanted(),true,'next load: still pre-built');assert.notEqual(p.M.prebuiltDecision().why,'died');assert.equal(store.has('fi2-pb-fail-v1'),false,'no failure record (n=0)');
+  p.S.markIdleLoad(globalThis.window.localStorage,null);p.M.setPrebuiltPath('packs');if(parked)p.S.parkLoading();p.S.markLoadStart(Date.now(),globalThis.window.localStorage,null);
+  assert.ok(String(store.get('fi2-pb-loading-v1')).startsWith('B1'),'Play: the pre-built mark is written at the tap');{const keep=new Map(store);p.S.clearLoading(globalThis.window.localStorage);/* stops the heartbeat timer */for(const [k,v] of keep)store.set(k,v);}p.done();// killed after Play
+  p=page('',{store});assert.equal(p.M.prebuiltDecision().why,'died','a death after Play counts');assert.deepEqual(JSON.parse(store.get('fi2-pb-fail-v1')),{b:'B1',n:1,r:'died'},'once');p.done();}
 });
 ok('page: a death while loading pre-built = the device build ONCE (and one failure); a device-path death changes nothing',()=>{
  const store=new Map();

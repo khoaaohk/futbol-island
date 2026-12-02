@@ -1,5 +1,5 @@
 // fastload-1 timing harness (untracked helper style, like _run.cjs).
-// usage: node tests/_fl.cjs <chrome|webkit> <url> <dwellS> <out.json> [afterS=30]
+// usage: node scripts/dev/_fl.cjs <chrome|webkit> <url> <dwellS> <out.json> [afterS=30]
 // New-player title flow: load, sit on the title for <dwellS> s, then Start -> Get my code -> I saved it -> Play at robot speed.
 // Prints Play tap -> frame 0 / interactive (controllable) / fl:all (everything deferred arrived), long frames in the first 30 s after
 // interactive, WebKit WebContent footprint (max on the title, max overall).

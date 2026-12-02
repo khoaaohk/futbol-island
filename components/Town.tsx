@@ -75,7 +75,7 @@ const freedAny=()=>geometryFreedAny()||texturesReleasedAny()||canvasReleasedAny(
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,lateRun,LATE_MS} from '@/lib/graphics/settle';
-import {takeWarmIsland} from '@/lib/town/islandWarm';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
+import {takeWarmIsland,townGone} from '@/lib/town/islandWarm';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';
 import {stepFocusMode,type FocusFrame} from '@/lib/town/frame/focusFrame';
@@ -678,7 +678,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     const devFam=currentDeviceFamily();
     markLoading();
     {const q0=graphicsQuality();writeRecord({v:1,s:0,ph:'loading',pl:'',ac:'',rd:'',lk:comicOn()?'comic':'classic',r:q0.pixelRatio,sh:q0.shadowSize,t:effectiveTier(),q:'start',ft:0,mp:0,np:0,g:0,tx:0,pr:0,mb:0,cl:0,b:[],bd:BUILD_ID,sc:screenClass(window.matchMedia('(pointer: coarse)').matches,Math.min(screen.width,screen.height)),fm:devFam.family,os:devFam.os});}beacon('town:take-warm');
-    const warm=takeWarmIsland();
+    const warm=takeWarmIsland();disposers.add(townGone);// fastload-2 fix: one island per page (a warm never starts beside Town's own)
     try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}beacon('town:renderer');if(pbLine)disposers.add(installRtWatch(renderer));/* rt:<size> beacons for each render target allocation (lib/graphics/loadDiag.ts; pre-built line only, prebuilt-3) */
     bindCanvasRelease(renderer);// mem_canvas (lib/graphics/canvasRelease.ts): the island renderer's uploads release their canvases; before baseRender is captured
     const baseRender=renderer.render;// three's own render, before the comic look / view gate wrap it (the budgeted upload draws with it: lib/graphics/uploadBudget.ts)

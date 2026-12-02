@@ -61,10 +61,10 @@ function crashBoot(l,now=NOW,s=memStore(),{held=null,events=[]}={}){const ctx={l
  let p=null;if(held)ctx.navigator={locks:{query:()=>(p=Promise.resolve({held:held().map(name=>({name}))}))}};vm.runInNewContext(P.CRASH_BOOT,ctx);return {wait:()=>p||Promise.resolve(),events};}
 const lvl=l=>P.crashLevel(l),marks=l=>[...l.d.keys()].filter(k=>k.startsWith(P.LOAD_PREFIX));
 /* A page module with its own document / window (visibility + pagehide / pageshow) and a fake Web Lock manager. */
-function pageModule(locks){const ev={doc:{},win:{}};const doc={hidden:false,addEventListener:(t,f)=>(ev.doc[t]=f)},win={addEventListener:(t,f)=>(ev.win[t]=f)};
+function pageModule(locks,extra={}){const ev={doc:{},win:{}};const doc={hidden:false,addEventListener:(t,f)=>(ev.doc[t]=f)},win={addEventListener:(t,f)=>(ev.win[t]=f)};
  const out=ts.transpileModule(read('lib/playSession.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m={exports:{}};
  vm.runInNewContext(out,{module:m,exports:m.exports,require:()=>({}),JSON,Date,Math,Array,Promise,window:win,document:doc,setInterval:()=>1,clearInterval:()=>{},
-  navigator:{locks:{request:(name,cb)=>{locks.add(name);return Promise.resolve(cb()).then(()=>locks.delete(name));}}}});
+  navigator:{locks:{request:(name,cb)=>{locks.add(name);return Promise.resolve(cb()).then(()=>locks.delete(name));},query:()=>Promise.resolve({held:[...locks].map(name=>({name}))})}},...extra});
  const M=m.exports;return {M,doc,hide:()=>{doc.hidden=true;ev.doc.visibilitychange?.();},show:()=>{doc.hidden=false;ev.doc.visibilitychange?.();},pagehide:()=>ev.win.pagehide?.(),pageshow:p=>ev.win.pageshow?.({persisted:p})};}
 const tick=()=>new Promise(r=>setTimeout(r,0));
 (async()=>{
@@ -99,6 +99,20 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
   pg.hide();pg.show();assert.equal(marks(l).length,0,'(m) hidden + shown on the title: still no mark');
   pg.M.markLoadStart(NOW+700_000,l,s);await tick();assert.equal(marks(l).length,1,'(m) Play: marked again');assert.equal(l.getItem(P.PB_LOADING_KEY),'B1','(m) pre-built mark back');
   pg.M.clearLoading(l);await tick();assert.equal(locks.size,0);}
+ // (n) fastload-2 fix (verify B2 / d''): the TITLE's own warm is idle until Play: no page mark, no lock, the pre-built mark only stashed,
+ //     building or parked, visible or hidden: a death then is NOT a load death (level 0, no pre-built mark left = no 'died'); Play writes
+ //     both marks at the tap and a death after it counts once. A pre-built mark written while the page is hidden is stashed too.
+ for(const parked of [false,true])for(const hidden of [false,true]){const tag=`(n) title warm ${parked?'parked':'building'}${hidden?' hidden':''}`;
+  const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markIdleLoad(l,s);if(hidden)pg.hide();pg.M.writePbLoading('B1|t|1|p',l);if(parked)pg.M.parkLoading();if(hidden)pg.show(),pg.hide();await tick();
+  assert.equal(marks(l).length,0,tag+': no load mark');assert.equal(locks.size,0,tag+': no lock');assert.equal(l.getItem(P.PB_LOADING_KEY),null,tag+': no pre-built mark');assert.equal(pg.M.loadIdle(),true);
+  crashBoot(l,NOW,s);assert.equal(lvl(l),0,tag+', killed, same tab reopens: level 0');crashBoot(l,NOW+600_000,memStore());assert.equal(lvl(l),0,tag+': another tab: level 0');
+  if(hidden)pg.show();pg.M.markLoadStart(NOW,l,s);await tick();assert.equal(marks(l).length,1,tag+' then Play: marked at the tap');assert.equal(l.getItem(P.PB_LOADING_KEY),'B1|t|1|p',tag+' then Play: pre-built mark written');
+  crashBoot(l,NOW+1000,s);assert.equal(lvl(l),1,tag+' then Play, killed: counted');crashBoot(l,NOW+2000,s);assert.equal(lvl(l),1,'... once');pg.M.clearLoading(l);}
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markLoadStart(NOW,l,s);pg.hide();pg.M.writePbLoading('B1|t|1|p',l);
+  assert.equal(l.getItem(P.PB_LOADING_KEY),null,"(d'') a counted load decides 'packs' while hidden: not written");crashBoot(l,NOW+1000,s);assert.equal(lvl(l),0,"(d'') killed while hidden: not counted");
+  pg.show();assert.equal(l.getItem(P.PB_LOADING_KEY),'B1|t|1|p','shown again: written');pg.M.clearLoading(l);}
+ {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.hide();pg.M.writePbLoading('B1|t|1|p',l);assert.equal(l.getItem(P.PB_LOADING_KEY),null,'a return warm (no load mark) hidden: stashed');
+  pg.show();assert.equal(l.getItem(P.PB_LOADING_KEY),'B1|t|1|p','... and written once shown (as before for a visible one)');pg.M.writePbLoading('B2',l);pg.M.dropPbStash();assert.equal(l.getItem(P.PB_LOADING_KEY),'B2','visible: written at once');}
  // (iv) level 2 only for two deaths within CRASH_PAIR_MS; a stable load drops one level; CRASH_CLEAR_MS clears it
  {const l=lsStore(),s=memStore();P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);P.markLoading(NOW+60_000,s,l);crashBoot(l,NOW+70_000,s);assert.equal(lvl(l),2,'two deaths 70 s apart: level 2');
   P.markStable(NOW+80_000,s,l);assert.equal(lvl(l),1,'a stable load (STABLE_MS) drops one level');P.markStable(NOW+90_000,s,l);assert.equal(lvl(l),0,'and the next one clears it');assert.equal(l.getItem(P.CRASH_AT_KEY),null);
@@ -121,6 +135,39 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
  {const l=lsStore(),s=memStore();P.markLoading(NOW-10_000,s,l);crashBoot(l,NOW,s);assert.equal(P.graphicsCrashLevel(l),1,'no lighter path registered: raw level');
   let pb=true;P.registerLighterPath(()=>pb);assert.equal(P.graphicsCrashLevel(l),0,'(v) pre-built next: normal graphics');pb=false;assert.equal(P.graphicsCrashLevel(l),1,'(v) pre-built died / unavailable: the crash settings');P.registerLighterPath(null);P.clearCrashMark(l);}
  console.log("play-resume: crash-mark rows ok");
+
+ // title-warm guard (Dec 1 2026): a page killed during the TITLE's own warm switches the title warm off for this build, and touches nothing else
+ {const tw=l=>[...l.d.keys()].filter(k=>k.startsWith(P.TW_PREFIX));
+  // died: started, killed (no events; the browser frees the dead page's lock), the same tab reloads
+  {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markIdleLoad(l,s);pg.M.markTitleWarmStart(NOW-20_000,l,s,'B1');await tick();
+   assert.equal(tw(l).length,1,'title warm: a title-warm mark');assert.equal(locks.size,1,'its own Web Lock');assert.equal(marks(l).length,0,'no load mark');
+   locks.clear();crashBoot(l,NOW,s);const pg2=pageModule(locks);const n=await pg2.M.judgeTitleWarm(NOW,l,s,'B1');
+   assert.equal(n,1,'killed during the title warm: title warm OFF for this build');assert.equal(pg2.M.titleWarmOffCount(l,'B1'),1);assert.equal(tw(l).length,0,'mark consumed');
+   assert.equal(lvl(l),0,'crash level 0');assert.equal(P.graphicsCrashLevel(l),0,'sharpness normal');assert.equal(l.getItem('fi2-pb-fail-v1'),null,'no pre-built failure');assert.equal(s.getItem(P.DIED_KEY),null,'no death counted');
+   assert.equal(await pg2.M.judgeTitleWarm(NOW+1000,l,s,'B1'),1,'stays off (n >= 1), not counted twice');
+   pg2.M.markLoading(NOW+2000,s,l);await tick();assert.equal(marks(l).length,1,'the load after Play runs as on live');pg2.M.markStable(NOW+70_000,s,l);assert.equal(lvl(l),0);
+   assert.equal(pg2.M.titleWarmOffCount(l,'B2'),0,'a new build id: on again');assert.equal(l.getItem(P.TW_OFF_KEY),null,'old record cleared');}
+  // a second tab (fresh heartbeat) and a duplicated tab (copied sessionStorage, the page alive: lock held) during a title warm: not counted
+  for(const round of [1,2]){const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markTitleWarmStart(NOW-3000,l,s,'B1');await tick();
+   assert.equal(await pageModule(locks).M.judgeTitleWarm(NOW,l,memStore(),'B1'),0,`second tab #${round}: not counted`);assert.equal(tw(l).length,1,'mark left for its own page');
+   assert.equal(await pageModule(locks).M.judgeTitleWarm(NOW,l,memStore(Object.fromEntries(s.d)),'B1'),0,`duplicated tab #${round}: not counted (lock held)`);assert.equal(tw(l).length,1,'mark given back');
+   assert.equal(l.getItem(P.TW_OFF_KEY),null,'title warm stays on');pg.M.clearTitleWarm();await tick();assert.equal(locks.size,0);}
+  // finished + TW_SETTLE_MS alive: the mark goes, so a later kill on the title is not counted
+  {const T=[];const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks,{setTimeout:(f,ms)=>{T.push({f,ms});return T.length;},clearTimeout:()=>{}});
+   pg.M.markTitleWarmStart(NOW-30_000,l,s,'B1');await tick();pg.M.markTitleWarmDone();assert.equal(tw(l).length,1,'just finished: still marked (the peak)');assert.equal(T[0].ms,P.TW_SETTLE_MS);
+   T[0].f();await tick();assert.equal(tw(l).length,0,'10 s alive after finishing: mark gone');assert.equal(locks.size,0,'lock released');
+   locks.clear();assert.equal(await pageModule(locks).M.judgeTitleWarm(NOW,l,s,'B1'),0,'a later kill on the title: not counted');}
+  // hidden during the warm then killed: not counted; shown again re-marks; pagehide removes it
+  {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markTitleWarmStart(NOW-20_000,l,s,'B1');await tick();pg.hide();await tick();
+   assert.equal(tw(l).length,0,'hidden: no mark');assert.equal(locks.size,0,'hidden: no lock');assert.equal(await pageModule(locks).M.judgeTitleWarm(NOW,l,s,'B1'),0,'hidden then killed: not counted');
+   pg.show();await tick();assert.equal(tw(l).length,1,'shown again: marked');pg.pagehide();await tick();assert.equal(tw(l).length,0,'pagehide: no mark');assert.equal(locks.size,0);
+   assert.equal(await pageModule(locks).M.judgeTitleWarm(NOW,l,s,'B1'),0,'reload / navigation: not counted');}
+  // another build's mark is dropped, not counted; another tab's stale mark counts
+  {const locks=new Set(),l=lsStore(),s=memStore(),pg=pageModule(locks);pg.M.markTitleWarmStart(NOW-60_000,l,s,'B0');await tick();locks.clear();
+   assert.equal(await pageModule(locks).M.judgeTitleWarm(NOW,l,s,'B1'),0,'a mark of another build: not counted');assert.equal(tw(l).length,0);
+   const pg3=pageModule(locks);pg3.M.markTitleWarmStart(NOW-60_000,l,s,'B1');await tick();locks.clear();
+   assert.equal(await pageModule(locks).M.judgeTitleWarm(NOW,l,memStore(),'B1'),1,'another tab, heartbeat stale, lock gone: counted');}
+ }
 })().catch(e=>{console.error(e);process.exit(1);});
 // Nov 30 2026 (audit/RIDE-RELOAD-NOV30.md): a leave fires pagehide, THEN a hidden visibilitychange (measured in Chrome). The hidden
 // event must not re-mark the page as playing, or every deliberate leave reads as a died page ('reload' on the next plain /play).
@@ -149,5 +196,5 @@ assert.match(read('lib/analytics/daily.ts'),/addLabels\('ks:',STABILITY_COUNT_RO
 assert.doesNotMatch(read('lib/analytics/stabilityEvents.ts'),/userAgent\)?\s*\)?\s*\+|sessionStorage|localStorage/,'no identifiers in the counter');
 const pre=read('components/root/islandPreload.ts');
 assert.match(pre,/if\(\(intent==='returning'\|\|intent==='title'\)&&crashMarked\(\)\)return;/,'no warm behind the title on a crash-marked device');assert.match(pre,/markLoadStart\(\)/,'the warm marks the load');assert.match(pre,/warm=null;clearLoading\(\)/);
-assert.match(pre,/w\.parked=true;parkLoading\(\)/,'fl_title: a built title warm parks its load mark');assert.match(pre,/if\(mode==='eager'&&warm\.parked\)\{warm\.parked=false;markLoadStart\(\);\}/,'Play re-marks a parked warm');
+assert.match(pre,/w\.parked=true;parkLoading\(\)/,'fl_title: a built title warm parks its load mark');assert.match(pre,/if\(mode==='eager'&&\(warm\.parked\|\|!warm\.marked\)\)\{warm\.parked=false;warm\.marked=true;markLoadStart\(\);if\(warm\.title\)clearTitleWarm\(\);\}/,'Play marks a parked or idle (title) warm (and drops the title-warm mark)');assert.match(pre,/if\(w\.title\)\{markIdleLoad\(\);markTitleWarmStart\(\);\}else\{w\.marked=true;markLoadStart\(\);\}/,'the title warm starts idle (no load mark), with its own title-warm mark');
 console.log('play-resume: ok');

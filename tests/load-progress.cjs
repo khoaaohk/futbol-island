@@ -83,8 +83,8 @@ console.log('load-progress: ok');
  F.flNoteTitle('s');F.flNoteTitle('a');assert.match(F.flSummary(),/^fl:fast [01] p ts LNSPF$/,'summary: '+F.flSummary());F.flNoteTitle('r');assert.match(F.flSummary(),/ tr /);
  const w=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok((w.match(/if\(paceDue\(\)\)yield;/g)||[]).length>=200,'the build is cut at its statement boundaries');
  const pre=fs.readFileSync(path.join(base,'components/root/islandPreload.ts'),'utf8');
- assert.match(pre,/paceSlice\(w\.mode==='idle'&&!fast\);/,'only idle (title) slices are paced');assert.ok(!/data-moving/.test(pre.replace(/\/\/[^\n]*/g,'')),'no parallax wait');
+ assert.match(pre,/paceSlice\(w\.mode==='idle'\);/,'only idle (title) slices are paced (the desktop fast path too)');assert.ok(!/data-moving/.test(pre.replace(/\/\/[^\n]*/g,'')),'no parallax wait');
  assert.match(pre,/w0\.hold=afterPaint\(\);void w0\.hold\.then\(\(\)=>w0\.wake\?\.\(\)\)/,'Play: the press feedback paints before the next slice');
- const lb=fs.readFileSync(path.join(base,'lib/loadBeacon.ts'),'utf8');assert.match(lb,/'fl:'\]/,'fl: lines pinned in the readout');
+ const lb=fs.readFileSync(path.join(base,'lib/loadBeacon.ts'),'utf8');assert.match(lb,/export const PINNED:readonly string\[\]=\[[^\]]*'fl:'[,\]]/,'fl: lines pinned in the readout');
  assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/bootMark\('town:frame0-end'\);beacon\(flSummary\(\)\);/,'fl:fast at frame 0');}
 console.log('load-progress: fastload-2 ok');

@@ -69,8 +69,10 @@ ok('Play early: the ground gate uploads the rest within the budget, freeing each
 ok('wiring: Town bakes after the ground gate, frees before the bake / per slice / after frame 0; the warm build builds the backdrop first',()=>{
  const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),warm=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8');
  assert.match(town,/const shoreWait=memOn\('upload'\)&&memPhoneOn\('slices'\)\?shorePendingBytes\(scene\):0;/);
- assert.match(town,/if\(shoreWait>0\)beacon\(`shore:defer \$\{fmb\(shoreWait\)\}MB`\);else bakeShore\(\);/);
- assert.match(town,/if\(groundGate\.pending\(\)\)\{groundGate\.step\(\);return;\}[^\n]*groundGate\.dispose\(\);groundGate=null;bakeShore\(\);makeTownGate\(\);return;\}/);
+ // fastload-2: with nothing pending the shore bakes at once (bakeShore), or with fl_shore just after frame 0 (flDefer): never before the ground gate
+ assert.match(town,/const bakeOrLate=\(\)=>\{if\(!flShore\)\{bakeShore\(\);return;\}if\(!shoreLate\)\{shoreLate=flDefer\(\);beacon\('shore:late'\);\}\};/);
+ assert.match(town,/if\(shoreWait>0\)beacon\(`shore:defer \$\{fmb\(shoreWait\)\}MB`\);else bakeOrLate\(\);/);
+ assert.match(town,/if\(groundGate\.pending\(\)\)\{groundGate\.step\(\);return;\}[^\n]*groundGate\.dispose\(\);groundGate=null;bakeOrLate\(\);makeTownGate\(\);return;\}/);
  assert.match(town,/if\(freeup\)\{beacon\('free:backdrop'\);prepareBackdropForFree\(scene,Infinity\);/);
  assert.ok(town.indexOf('createStaticShadowBatches(renderer,scene')<town.indexOf("prepareBackdropForFree(scene,Infinity)"),'shadow proxies copy positions before the mount free');
  assert.match(warm,/if\(freeup\)\{bootMark\('warm:backdrop'\);while\(!prepareBackdropForFree\(scene!,8\)\)/);

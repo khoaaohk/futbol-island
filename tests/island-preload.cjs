@@ -64,10 +64,10 @@ function loadPreload(env,game){
  return cjs('components/root/islandPreload.ts',{
   './gameLoader':{loadGameModule:()=>{env.log.imports.push('game');return Promise.resolve(game??null);},onGameModuleLoaded:()=>{}},
   // release-2: the pre-built path DARK (the default for every visitor): no pack prefetch, so the title behaves as on live
-  '@/lib/prebuiltPath':{prebuiltWanted:()=>false},'@/lib/town/prebuiltSignals':{notePlayTap:()=>{},notePackPrefetch:()=>{},connSaysDevice:()=>null},
+  '@/lib/prebuiltPath':{prebuiltWanted:()=>false,prebuiltFailedThisBuild:()=>!!env.pbFail},'@/lib/town/prebuiltSignals':{notePlayTap:()=>{},notePackPrefetch:()=>{},connSaysDevice:()=>null,memoryWhyNow:()=>null},
   './gamePrefetch':{FIRST_FRAME_IMAGES:['/vending/products/balls-x.webp']},
-  '@/lib/boot/perfMarks':{bootMark:()=>{}},'@/lib/fastload':{flOn:()=>false,flFast:()=>false,FAST_SLICE_MS:12,paceSlice:()=>{},flNoteTitle:()=>{}},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{},parkLoading:()=>{},clearLoading:()=>{}},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
-  {window:env.win,document:env.doc,navigator:env.navigator,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});
+  '@/lib/boot/perfMarks':{bootMark:m=>{(env.log.boot??=[]).push(m);}},'@/lib/fastload':{flOn:n=>n==='title'&&!!env.flTitle,flFast:()=>false,FAST_SLICE_MS:12,paceSlice:()=>{},flNoteTitle:()=>{}},'@/lib/playSession':{crashMarked:()=>!!env.crash,markLoadStart:()=>{(env.log.marks??=[]).push('load');},parkLoading:()=>{(env.log.marks??=[]).push('park');},clearLoading:()=>{(env.log.marks??=[]).push('clear');},markIdleLoad:()=>{(env.log.marks??=[]).push('idle');},markTitleWarmStart:()=>{(env.log.marks??=[]).push('tw');},markTitleWarmDone:()=>{(env.log.marks??=[]).push('tw-done');},clearTitleWarm:()=>{(env.log.marks??=[]).push('tw-clear');},judgeTitleWarm:()=>Promise.resolve(env.twDied|0)},'@/lib/loadSwitches':{loadSwitchOff:()=>false},'@/lib/memSwitches':{memOn:n=>n!=='warm'||env.memWarm===true,memPhone:()=>!!env.phone}},
+  {window:env.win,document:env.doc,navigator:env.navigator,location:{search:env.search||''},URLSearchParams,Image:env.Image,fetch:env.fetch,performance:{now:()=>0},setTimeout:env.win.setTimeout,clearTimeout:env.win.clearTimeout,requestAnimationFrame:env.win.requestAnimationFrame,src});
 }
 (async()=>{
  // Network rules.
@@ -105,10 +105,33 @@ function loadPreload(env,game){
   assert.equal(env.log.steps,6,'Start builds every slice');assert.ok(env.log.idle.length>=6&&env.log.idle.every(t=>t===2000),'one idle callback per slice');
   assert.equal(env.log.raf,0,'no rAF while warming');
   await P.islandWarmSettled();
-  assert.ok(env.log.timers.includes(P.UNUSED_MS),'an unused warm island is released later');assert.equal(env.log.listeners.pagehide.length,1,'… or on pagehide');
+  assert.equal(P.UNUSED_MS,undefined,'fastload-2 fix (verify B1): no timed release of a warm island');assert.equal(env.log.listeners.pagehide.length,1,'released on pagehide');
   P.releaseIslandWarm();assert.equal(env.log.dispose,1,'released: disposed');}
+ // fastload-2 fix (verify B1, 2.8-3.0 GB): a finished warm nobody took is KEPT while the page lives (long dwell, hidden, a bfcache
+ // pagehide), disposed only on a real pagehide or when the title is left for a room; Play adopts it: never a second island.
  {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('create');await env.flush();assert.equal(env.log.dispose,0);
-  await env.flush(Infinity);assert.equal(env.log.dispose,1,'never played: disposed after UNUSED_MS');}
+  await env.flush(Infinity);assert.equal(env.log.dispose,0,'long dwell on the title (> 180 s): kept');
+  env.doc.hidden=true;for(const f of env.log.docListeners.visibilitychange??[])f();await env.flush(Infinity);assert.equal(env.log.dispose,0,'hidden: kept');
+  env.doc.hidden=false;for(const f of env.log.docListeners.visibilitychange??[])f();
+  for(const f of env.log.listeners.pagehide)f({persisted:true});assert.equal(env.log.dispose,0,'pagehide into the back-forward cache: kept');
+  P.warmIsland('play');await env.flush();assert.equal(env.log.steps,6,'Play after all that adopts the kept island: no second build');assert.equal(env.log.dispose,0);
+  for(const f of env.log.listeners.pagehide)f({persisted:false});assert.equal(env.log.dispose,1,'a real pagehide disposes it');}
+ // Leaving the title for a room (TitleActions unmounts, no Play): the idle warm stops and is released; back on the title it re-warms;
+ // Play after the trip builds ONE island (the old one disposed before the new build started).
+ {const env=fakeBrowser();const order=[];const g=fakeGame(env);g.disposeWarmIsland=()=>{env.log.dispose++;order.push('dispose');};const steps=g.warmIslandSteps;g.warmIslandSteps=function(){order.push('build');return steps();};
+  const P=loadPreload(env,g);P.warmIsland('create');await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+  P.leaveTitleWarm();assert.equal(env.log.dispose,1,'left for a room mid-build: released');const at=env.log.steps;await env.flush(Infinity);assert.equal(env.log.steps,at,'no slices inside the room');
+  P.warmIsland('play');await env.flush();assert.deepEqual(order,['build','dispose','build'],'Play after the room: the old island went before the new one');
+  P.leaveTitleWarm();assert.equal(env.log.dispose,1,'an eager (Play) warm is not released by the title unmounting');}
+ // fastload-2 fix (verify B2): the TITLE's own warm is idle (no load mark) until Play; Start / Welcome back still mark as before.
+ {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('title');await env.flush();
+  assert.deepEqual(env.log.marks,['idle','tw','park','tw-done'],'title warm: idle, parked, never a load mark; its own title mark, settled after it finished');P.warmIsland('play');await env.flush();assert.deepEqual(env.log.marks,['idle','tw','park','tw-done','load','tw-clear'],'Play marks the load once (the title mark goes)');
+  P.warmIsland('play');assert.deepEqual(env.log.marks,['idle','tw','park','tw-done','load','tw-clear'],'a second Play does not mark again');}
+ {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('title');await new Promise(r=>setImmediate(r));P.warmIsland('play');await env.flush();
+  assert.deepEqual(env.log.marks,['idle','tw','load','tw-clear'],'Play while the title warm still builds: marked at the tap, no title mark (no settle either)');}
+ {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('title');await new Promise(r=>setImmediate(r));P.releaseIslandWarm();await env.flush();
+  assert.deepEqual(env.log.marks.filter(m=>m.startsWith('tw')),['tw','tw-clear'],'title-warm guard: a released title warm drops its title mark at once');}
+ {const env=fakeBrowser();const P=loadPreload(env,fakeGame(env));P.warmIsland('create');await env.flush();assert.deepEqual(env.log.marks,['load','park'],'Start: marked while it builds (unchanged)');}
  {const env=fakeBrowser({rIC:false});const P=loadPreload(env,fakeGame(env));
   P.warmIsland('play');await env.flush();assert.equal(env.log.steps,6,'Play: eager slices');assert.equal(env.log.idle.length,0,'eager: a task per slice, not idle');
   assert.equal(env.log.raf,0,'no rAF while warming');}
@@ -159,5 +182,18 @@ function loadPreload(env,game){
 
  // 6. No wait cue on the tan sheet (user, Oct 10 2026: "remove the soccer ball when loading from the tan to the island").
  {assert.doesNotMatch(fs.readFileSync('components/IslandLoading.module.css','utf8'),/tanCue/);assert(!fs.existsSync('components/LoadingTanCue.tsx'));}
+ // fastload-2 fix (verify B1): one island per page, and a dispose that leaves nothing of the dead island reachable.
+ {const w=fs.readFileSync('lib/town/islandWarm.ts','utf8'),pi=fs.readFileSync('lib/town/prebuiltIsland.ts','utf8'),town=fs.readFileSync('components/Town.tsx','utf8');
+  assert.match(w,/if\(townClaimed\)\{bootMark\('warm:skip-town'\);return false;\}/,'a warm never starts once Town holds the page island');
+  assert.match(w,/if\(scene\)disposeWarmIsland\(\);\/\/ never two/,'anything left of an earlier warm goes before a new build');
+  assert.match(w,/export function takeWarmIsland\(\):WarmIsland\|null\{\n townClaimed=true;/);assert.match(town,/const warm=takeWarmIsland\(\);disposers\.add\(townGone\);/,'Town claims on mount, gives back on unmount');
+  assert.match(w,/try\{scene\?\.clear\(\);\}catch\{[^}]*\}\n try\{prebuiltReleaseWarm\(\);\}catch\{[^}]*\}setPrebuiltRenderer\(null\);prelinkKeep\.length=0;/,'dispose: children detached, pre-built refs and prelink stand-ins dropped');
+  assert.match(pi,/export function prebuiltReleaseWarm\(\)\{\n shadowB=null;slotByKey=null;machineBoxes\.length=0;renderer=null;/,'the shadow proxies + slot map of a dead warm island are not held');}
  console.log('island preload ok');
+
+ // title-warm guard (Dec 1 2026): the title warm arms only when no title-warm death of this build, no crash mark, no pre-built failure; fl_title=1 forces
+ for(const [tag,o,want] of [['clean',{},'fl:title-arm'],['died',{twDied:1},'fl:title-off died'],['crash-marked',{crash:1},'fl:title-off crash'],['pre-built failure',{pbFail:1},'fl:title-off pb'],
+   ['died + fl_title=1',{twDied:1,search:'?fl_title=1'},'fl:title-arm'],['crash + fl_title=1',{crash:1,search:'?fl_title=1'},'fl:title-arm']]){
+  const env=fakeBrowser({connection:{effectiveType:'4g'}});Object.assign(env,{flTitle:true},o);const P=loadPreload(env,fakeGame(env));P.prefetchIslandNow();await env.flush();
+  const b=(env.log.boot||[]).filter(m=>m.startsWith('fl:title'));assert.deepEqual(b,[want],`title warm ${tag}: ${want}`);}
 })().catch(e=>{console.error(e);process.exit(1);});

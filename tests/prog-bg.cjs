@@ -21,7 +21,7 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 // ── 2/3. progWarm ──
 const marks=[];let comicScenes=null;
 const stub=n=>()=>{throw new Error('recipe factory not stubbed: '+n);};
-const P=tsLoad('lib/graphics/progWarm.ts',{'./safeCompileAsync':{},'./player':{createPlayer:stub('player')},'./skyDome':{createSkyDome:stub('sky')},'./characterArrival':{createCharacterArrival:stub('arr')},
+const P=tsLoad('lib/graphics/progWarm.ts',{'./safeCompileAsync':{},'./player':{createPlayer:stub('player')},'./beanLook':{defaultBeanLookFor:()=>({}),DEFAULT_CASUAL_OUTFIT:{}},'./skyDome':{createSkyDome:stub('sky')},'./characterArrival':{createCharacterArrival:stub('arr')},
  './jetExhaust':{createJetExhaust:stub('jet')},'./rideTrail':{createRideTrail:stub('rt')},'./flightTrail':{createFlightTrail:stub('ft')},'./forceField':{createForceFields:stub('ff')},
  './manholeCovers':{createManholeCovers:stub('mh')},'../town/teachingGround':{createTeachingGround:stub('tg')},'./farFade':{bindFarFade:()=>{}},'./groundTint':{applyGroundTint:m=>m},'./comicLook':{comicWarmScenes:()=>comicScenes},'@/lib/boot/perfMarks':{bootMark:s=>marks.push(s)}});
 {const {depthKey,DEPTH_SIDE}=P;
