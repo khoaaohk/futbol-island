@@ -298,6 +298,6 @@ export function buildRailComic(ctx:RailComicContext){
    const m=put(geo,'#fff1c4',ox,0,oz);m.userData.skipRoofObstacle=true;m.userData.train=true;tools.lit(m,.9,'lantern');glassTris+=glass.tris;}}
  RAIL_COMIC_STATS.triangles+=glassTris;
  if(typeof document!=='undefined'&&artPos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(artPos,3));g.setAttribute('normal',new T.Float32BufferAttribute(artNor,3));g.setAttribute('uv',new T.Float32BufferAttribute(artUv,2));g.computeBoundingSphere();
-  const m=new T.Mesh(g,tools.boardMaterial(drawArt(dressed)));m.name='station-comic-art';m.userData.train=true;m.userData.skipRoofObstacle=true;tools.town.add(m);RAIL_COMIC_STATS.art=artPos.length/9;}
+  const m=new T.Mesh(g,tools.boardMaterial(()=>drawArt(dressed),'tex:rail-comic:atlas'));m.name='station-comic-art';m.userData.train=true;m.userData.skipRoofObstacle=true;tools.town.add(m);RAIL_COMIC_STATS.art=artPos.length/9;}
  if(typeof window!=='undefined')(window as unknown as {__railComic?:typeof RAIL_COMIC_STATS}).__railComic=RAIL_COMIC_STATS;
 }

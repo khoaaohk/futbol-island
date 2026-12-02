@@ -45,7 +45,7 @@ export type TrainTools={
  put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
  lit:(m:T.Mesh,w:number,warm?:boolean|'lantern')=>T.Mesh;
  /** A textured board material registered with the island's sign list (disposal, night emissive). */
- boardMaterial:(canvas:HTMLCanvasElement)=>T.Material;
+ /** tex-load: `draw` makes the canvas only when the baked picture `texId` is not used (lib/town/islandTextures.ts) */boardMaterial:(draw:()=>HTMLCanvasElement,texId:string)=>T.Material;
  town:T.Group;obstacles:Obstacle[];walkSurfaces:Surface[];
  /** Lighter line (Nov 23 2026, efficiency): default = the heat tier when the world is built is the lowest one (Battery saver). */
  lite?:boolean;
@@ -365,7 +365,7 @@ export function buildTrainWorld(tools:TrainTools){catenaryFeet.length=0;
  // machines (trainRunning.ts buildCrossing), so Phase 1's static unlit poles/lamps were removed at the Phase 3 merge.
 
  // ------------------------------------------------------------------ stations
- const atlas=stationAtlas();const boardMat=tools.boardMaterial(atlas);
+ const boardMat=tools.boardMaterial(stationAtlas,'tex:station-board:atlas');
  const signPos:number[]=[],signNor:number[]=[],signUv:number[]=[];
  for(const st of TRAIN_STATIONS)buildStation(st);
  // The five stamp-stand signs: ONE textured mesh (both faces of every sign, ~20 triangles), the line's only added draw.

@@ -77,17 +77,28 @@ function restable(dir,{root=path.resolve(dir,'../..'),prune=true,level=9,cut=CUT
  for(const name of Object.keys(wi.files)){const e=wi.files[name];if(e.file.startsWith('/island/'))continue;const from=path.join(dir,e.file),to=path.join(pd,e.file);if(!fs.existsSync(to))fs.copyFileSync(from,to);fs.rmSync(from,{force:true});e.file=`/island/${PDIR}/${e.file}`;}
  fs.writeFileSync(wiPath,JSON.stringify(wi,null,1));
  const old=src.manifest.packs.map(p=>p.file).filter(f=>!f.startsWith('/island/'));for(const f of old)fs.rmSync(path.join(dir,f),{force:true});
- const m={format:src.manifest.format,v:VERSION,layout:'rings',content:'sha256-raw',bakeId:src.manifest.bakeId,look:src.manifest.look,spawn:src.manifest.spawn,filter,encoding:'gzip',raw,bytes,made:src.manifest.made,packs,ch};
+ const m={format:src.manifest.format,v:VERSION,layout:'rings',content:'sha256-raw',bakeId:src.manifest.bakeId,look:src.manifest.look,spawn:src.manifest.spawn,filter,encoding:'gzip',raw,bytes,made:src.manifest.made,packs,ch};const tx=texturesEntry(root);if(tx&&src.manifest.look==='comic')m.textures=tx;// tex-load: optional, ignored by older clients
+
  fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(m));
  if(prune)pruneShared(root);
  return m;
 }
+/** tex-load (Dec 1 2026): the committed picture bake (scripts/tex-bake/publish.cjs) in <root>/p: its runtime manifest
+ *  (`<sha16>.json`, format fi-island-textures; the newest `made` if several) -> {file,hash,bytes,v:1, atlases:[file names]}. */
+function texturesFound(root){const pd=path.join(root,PDIR);if(!fs.existsSync(pd))return null;let best=null;
+ for(const f of fs.readdirSync(pd)){if(!/^[0-9a-f]{16}\.json$/.test(f))continue;let j;try{j=JSON.parse(fs.readFileSync(path.join(pd,f),'utf8'));}catch{continue;}
+  if(!j||j.format!=='fi-island-textures'||j.v!==1||!Array.isArray(j.atlases))continue;if(j.atlases.some(a=>!fs.existsSync(path.join(pd,path.basename(a.file)))))continue;
+  if(!best||String(j.made)>String(best.j.made))best={f,j};}
+ return best;}
+function texturesEntry(root){const b=texturesFound(root);if(!b)return null;const buf=fs.readFileSync(path.join(root,PDIR,b.f));
+ return {file:'/island/p/'+b.f,hash:require('node:crypto').createHash('sha256').update(buf).digest('hex').slice(0,16),bytes:buf.length,v:1,fnv:(()=>{let h=0x811c9dc5;for(let i=0;i<buf.length;i++){h^=buf[i];h=Math.imul(h,0x01000193);}return (h>>>0).toString(16).padStart(8,'0');})(),pictures:b.j.pictures,atlasBytes:b.j.bytes};}
 /** Removes files of <root>/p that no bake folder's manifest / world index references. */
 function pruneShared(root){const pd=path.join(root,PDIR);if(!fs.existsSync(pd))return 0;const live=new Set();
  for(const d of fs.readdirSync(root)){const mf=path.join(root,d,'packs','manifest.json'),wf=path.join(root,d,'packs','world-index.json');
   try{for(const p of JSON.parse(fs.readFileSync(mf,'utf8')).packs)live.add(path.basename(p.file));}catch{}try{for(const e of Object.values(JSON.parse(fs.readFileSync(wf,'utf8')).files))live.add(path.basename(e.file));}catch{}}
+ {const t=texturesFound(root);if(t){live.add(t.f);for(const a of t.j.atlases)live.add(path.basename(a.file));}}// tex-load: committed pictures stay
  let n=0;for(const f of fs.readdirSync(pd))if(!live.has(f)){fs.rmSync(path.join(pd,f),{force:true});n++;}return n;}
-module.exports={VERSION,CUT,MAX_RAW,readChunks,buildPack,planStable,restable,pruneShared,chunkHash,stableChunk};
+module.exports={texturesEntry,VERSION,CUT,MAX_RAW,readChunks,buildPack,planStable,restable,pruneShared,chunkHash,stableChunk};
 
 if(require.main===module){
  const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};

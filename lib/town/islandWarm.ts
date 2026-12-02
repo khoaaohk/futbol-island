@@ -10,7 +10,7 @@ import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';import {flOn,paceIdle} from '@/lib/fastload';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
-import {createUploadGate} from '@/lib/graphics/uploadBudget';import {createProgWarm,type ProgWarm} from '@/lib/graphics/progWarm';
+import {createUploadGate} from '@/lib/graphics/uploadBudget';import {createProgWarm,type ProgWarm} from '@/lib/graphics/progWarm';import {setIslandTexturesRenderer} from './islandTextures';
 import {memOn} from '@/lib/memSwitches';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
@@ -79,13 +79,13 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  if(renderer&&flOn('prog')&&(paceIdle()||prebuiltPathPacks()))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
   prog=createProgWarm(renderer,bg,fog,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight) as T.Light[]);progStep();slices++;yield;}catch{prog=null;}
  scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);// compiled with the haze Town uses (no recompile)
- setPrebuiltRenderer(renderer);build=buildTownSteps(scene);
+ setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
  // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.
  for(;;){if(currentPhase()!=='building')return false;let r:IteratorResult<unknown,TownWorld>;
   try{r=build.next() as IteratorResult<unknown,TownWorld>;}catch(e){if(!(e instanceof PrebuiltFallback))throw e;bootMark('warm:pb-fallback');disposeSceneOnly(scene!);scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);build=buildTownSteps(scene);slices++;yield;continue;}
   slices++;if(r.done){world=r.value;break;}progStep();yield r.value instanceof Promise?r.value:undefined;}
- setPrebuiltRenderer(null);
+ setPrebuiltRenderer(null);setIslandTexturesRenderer(null);
  build=null;
  vending=createVendingMachines(scene,{coins:()=>readArcadeWallet().balance});slices++;
  if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);

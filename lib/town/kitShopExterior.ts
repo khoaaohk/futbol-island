@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {KIT_SHOP,KIT_SHOP_FRONT,SHOP_CANOPY,SHOP_DOOR,SHOP_FIN,SHOP_ROOF_SIGN} from '../shop/shopDoors';
 import type {Obstacle} from './simulation';
@@ -132,10 +132,12 @@ export function buildKitShopExterior(k:KitShopExteriorKit){
  ball(k,x-12.6,roofTop+.3+1.45,z+1.5,1.45,C.white,C.ink,2);
 
  // ---- Lettering: one canvas, two planes (roof board: KIT SHOP / JERSEYS · BOOTS · BALLS; entrance bay: DESIGN YOUR OWN KIT).
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
+  const boardRows=Math.round(1024*S.h/S.w);   // the board's aspect: rows 0…boardRows
+ // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked lettering, no canvas; null = drawn as before
+ const texture=bakedTexture('tex:kitshop:lettering')??(function drawKitShopLettering(){const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
  const ctx=canvas.getContext('2d')!;const sans='"Helvetica Neue", Helvetica, Arial, system-ui, sans-serif';
  const spaced=(px:number)=>{(ctx as unknown as {letterSpacing?:string}).letterSpacing=`${px}px`;};
- const boardRows=Math.round(1024*S.h/S.w);   // the board's aspect: rows 0…boardRows
+
  ctx.fillStyle=C.navy;ctx.fillRect(0,0,1024,boardRows);
  // Ball mark: a white disc with a navy pentagon, left of the wordmark.
  const bx=92,by=boardRows/2,br=boardRows*.36;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(bx,by,br,0,Math.PI*2);ctx.fill();
@@ -146,10 +148,10 @@ export function buildKitShopExterior(k:KitShopExteriorKit){
  ctx.fillStyle=C.accent;ctx.fillRect(180,boardRows*.76,300,6);
  spaced(5);ctx.font=`700 ${Math.round(boardRows*.17)}px ${sans}`;ctx.fillStyle='#ffd7c9';ctx.textAlign='right';ctx.fillText('JERSEYS · BOOTS · BALLS',1000,boardRows*.9);
  ctx.textAlign='center';ctx.fillStyle=C.navy;spaced(6);ctx.font=`800 52px ${sans}`;ctx.fillText('DESIGN YOUR OWN KIT',512,boardRows+66);
- const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;k.textures.push(texture);releaseAfterUpload(texture);
+ return new T.CanvasTexture(canvas);})();texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;k.textures.push(texture);releaseAfterUpload(texture);
  const ink=new T.MeshStandardMaterial({map:texture,alphaTest:.5,emissiveMap:texture,emissive:'#ffffff',emissiveIntensity:0,roughness:.9});k.materials.push(ink);k.nightSigns.push(ink);
  const letters=(v0:number,v1:number,pw:number,px:number,py:number,pz:number)=>{
-  const ph=pw*(v1-v0)*canvas.height/canvas.width,g=new T.PlaneGeometry(pw,ph),uv=g.getAttribute('uv');
+  const ph=pw*(v1-v0)*256/1024,g=new T.PlaneGeometry(pw,ph),uv=g.getAttribute('uv');
   for(let i=0;i<uv.count;i++)uv.setY(i,1-(uv.getY(i)>.5?v0:v1));   // canvas rows v0..v1 (0 = top), flipY texture
   const mesh=new T.Mesh(g,ink);mesh.position.set(px,py,pz);mesh.castShadow=false;mesh.receiveShadow=true;k.town.add(mesh);return mesh;
  };

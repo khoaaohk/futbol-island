@@ -15,7 +15,7 @@
  * dressBeach. Rows are deterministic (seedAt(x,z)); pin `a` / `b` where two neighbours come out alike. Colliders: BEACH_SOLID only
  * (things a player would bump into); marks, shells, plants and towels are walk-through.
  */
-import * as T from 'three';
+import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {seedAt,rnd,glowSpot,football,type Kit} from './comicProps';
@@ -218,7 +218,7 @@ export function dressBeach(t:BeachTools,d:BeachDef,sign:{material:T.Material}|nu
  *  beach's lettering, made by the first call and kept (per town) for the second. */
 const BEACH_SIGN_OF=new WeakMap<T.Group,{material:T.Material}|null>();
 export function dressBeachesComic(t:BeachTools,late=false){let sign:{material:T.Material}|null=BEACH_SIGN_OF.get(t.town)??null;
- if(!sign&&typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=BEACH_ATLAS.w;canvas.height=BEACH_ATLAS.h;const ctx=canvas.getContext('2d');
-  if(ctx){drawBeachSigns(ctx);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
+ if(!sign&&typeof document!=='undefined'){/* tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked atlas, no canvas; null = drawn as before */const texture=bakedTexture('tex:comic-beach:atlas')??(function drawComicAtlas(){const canvas=document.createElement('canvas');canvas.width=BEACH_ATLAS.w;canvas.height=BEACH_ATLAS.h;const ctx=canvas.getContext('2d');if(!ctx)return null;drawBeachSigns(ctx);return new T.CanvasTexture(canvas);})();
+  if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);releaseAfterUpload(texture);
    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='comic-beach-signs';t.materials.push(material);t.nightSigns.push(material);sign={material};}}
  BEACH_SIGN_OF.set(t.town,sign);return COMIC_BEACHES.filter(d=>!!d.late===late).map(d=>dressBeach(t,d,sign));}

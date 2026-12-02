@@ -26,6 +26,7 @@ export class PrebuiltUnavailable extends Error{
 
 export type PackEntry={id:string;file:string;bytes:number;raw:number;hash:string;chunks:string[];bounds:[number,number,number,number];dist:number};
 export type IslandManifest={format:string;v:number;bakeId:string;look:string;spawn:{x:number;z:number};filter:string;encoding:'gzip';raw:number;bytes:number;packs:PackEntry[];
+ /** tex-load (optional, v3): the pictures' runtime manifest (lib/town/islandTextures.ts); older clients ignore it */textures?:{file:string;hash:string;bytes:number;v:number;fnv?:string;pictures?:number;atlasBytes?:number};
  /** set by loadManifest: the folder the manifest came from (ends with '/'). */ base:string;
  /** packs-stable (v3): 'rings' | 'areas'; 'sha256-raw' = pack files named by content under /island/p/ (absolute `file`), shared by
   *  every bake; `ch` = each chunk's content hash (stable key -> hash). */ layout?:string;content?:string;ch?:Record<string,string>};
@@ -185,7 +186,7 @@ export async function pruneIslandCaches(which:string|IslandManifest,cs?:CachesLi
   // that changed in this release); unchanged packs stay (same URL). Bounded: one pass over the cache's entries (~65-130).
   if(typeof which!=='string'&&which.content){const cache=await c.open(SHARED_CACHE);if(!cache.keys)return;
    const live=new Set(which.packs.map(p=>joinUrl(which.base,p.file)));
-   for(const r of await cache.keys()){let u=r.url;try{u=new URL(r.url,'http://x').pathname;}catch{/* relative */}if(!live.has(u))await cache.delete(r as Request);}}
+   for(const r of await cache.keys()){let u=r.url;try{u=new URL(r.url,'http://x').pathname;}catch{/* relative */}if(!live.has(u)&&!SIDE_FILE.test(u))await cache.delete(r as Request);}}/* tex-load: side files have their own pass (pruneIslandSideFiles) */
  }catch{/* private mode etc. */}
 }
 
@@ -276,28 +277,43 @@ function joinShared(sh:Shared,o:LoadOptions):Promise<Uint8Array|null>{
   const stop=watchStall(o.stallMs,()=>sh.last,()=>{sh.killed=true;try{o.onRetry?.(1,'stall (shared request)');}catch{}sh.abort();fin(null);});
   sh.p.then(fin,()=>fin(null));});
 }
-async function packBytes(m:IslandManifest,p:PackEntry,cache:CacheLike|null,o:LoadOptions,init:RequestInit={},onHit?:()=>void):Promise<Uint8Array>{
+async function packBytes(m:IslandManifest,p:PackEntry,cache:CacheLike|null,o:LoadOptions,init:RequestInit={},onHit?:()=>void,side=false):Promise<Uint8Array>{
  const url=joinUrl(m.base,p.file),ok=(b:Uint8Array)=>b.length===p.bytes&&(!packHashCheck()||fnv1a(b)===p.hash);
  // A title prefetch of this very pack still downloading: share its bytes instead of a second download (prebuilt-2, Nov 30).
  const pending=prefetching.get(url);if(pending&&!init.cache){const b=await joinShared(pending,o);if(b&&ok(b)){onHit?.();return b;}}
- if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(ok(b)){packBytesSeen+=b.length;onHit?.();return b;}await cache.delete(url);}}catch{/* cache broken: network */}}
+ if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(ok(b)){if(!side)packBytesSeen+=b.length;onHit?.();return b;}await cache.delete(url);}}catch{/* cache broken: network */}}
  aborted(o.signal);
  const ac=new AbortController(),fwd=()=>ac.abort();o.signal?.addEventListener('abort',fwd,{once:true});
  const rec:Shared={p:null as unknown as Promise<Uint8Array>,last:clock(),killed:false,abort:()=>ac.abort(),retry:new Set()};
- const o2:LoadOptions={...o,signal:ac.signal,onBytes:n=>{rec.last=clock();packBytesSeen+=n;o.onBytes?.(n);},
-  onRetry:(k,e)=>{rec.last=clock();if(!/abort/i.test(e))packErrs++;o.onRetry?.(k,e);for(const f of rec.retry)try{f(k,e);}catch{/* a joiner's beacon */}}};
+ const o2:LoadOptions={...o,signal:ac.signal,onBytes:n=>{rec.last=clock();if(!side)packBytesSeen+=n;o.onBytes?.(n);},
+  onRetry:(k,e)=>{rec.last=clock();if(!side&&!/abort/i.test(e))packErrs++;o.onRetry?.(k,e);for(const f of rec.retry)try{f(k,e);}catch{/* a joiner's beacon */}}};
  rec.p=(async()=>{let b=await fetchBytes(url,o2,init);
   if(!ok(b)){b=await fetchBytes(url,o2,{...init,cache:'reload'});if(!ok(b))throw new PrebuiltUnavailable('integrity',`${p.file}: ${b.length} bytes`);}return b;})();
  prefetching.set(url,rec);
  let b:Uint8Array;
  try{b=await rec.p;}
  catch(e){// a joiner's stall guard killed our request (not our own signal): join its new request, or fetch again
-  if(rec.killed&&!o.signal?.aborted)return packBytes(m,p,cache,o,init,onHit);if(!o.signal?.aborted&&!(e instanceof PrebuiltUnavailable&&/HTTP 404/.test(e.detail)))packErrs++;/* flip-2: a 404 is a release, not an erroring network */throw e;}
+  if(rec.killed&&!o.signal?.aborted)return packBytes(m,p,cache,o,init,onHit,side);if(!side&&!o.signal?.aborted&&!(e instanceof PrebuiltUnavailable&&/HTTP 404/.test(e.detail)))packErrs++;/* flip-2: a 404 is a release, not an erroring network */throw e;}
  finally{o.signal?.removeEventListener('abort',fwd);if(prefetching.get(url)===rec)prefetching.delete(url);}
- fetchedPacks.add(url);
+ if(!side)fetchedPacks.add(url);
  if(cache){try{await cache.put(url,new Response(b as BodyInit,{headers:{'content-type':'application/octet-stream'}}));}catch{/* quota / private mode */}}
  return b;
 }
+/** tex-load (Dec 1 2026, lib/town/islandTextures.ts): one immutable content-addressed side file of the island (a picture atlas, the
+ *  pictures' manifest) with the PACKS' rules: a title download in flight is joined, Cache Storage (the shared `fi-island-p`) is read
+ *  through, every try has a timeout that covers the body and a stall guard, bounded retries, a wrong length is refetched once. Its bytes
+ *  and errors are NOT counted as pack progress / pack errors (resilientPacks' watchdogs stay about packs). */
+export async function islandSideFile(file:string,bytes:number,hash:string,o:LoadOptions&{caches?:CachesLike|null}={}):Promise<Uint8Array>{
+ const cache=await openCache('p',o.caches);
+ return packBytes({base:'/'} as IslandManifest,{id:file,file,bytes,raw:bytes,hash,chunks:[],bounds:[0,0,0,0],dist:0},cache,{retries:2,timeoutMs:30000,stallMs:8000,backoffMs:400,...o},{priority:'low'} as RequestInit,undefined,true);
+}
+/** tex-load: side files in the shared cache (`/island/p/<sha16>.ktx2|.json`) that `live` no longer lists go (the pictures' own
+ *  reachability pass; pruneIslandCaches leaves them to this). Never throws. */
+export async function pruneIslandSideFiles(live:ReadonlySet<string>,cs?:CachesLike|null):Promise<number>{let n=0;
+ try{const cache=await openCache('p',cs);if(!cache||!cache.keys)return 0;
+  for(const r of await cache.keys()){let u=r.url;try{u=new URL(r.url,'http://x').pathname;}catch{/* relative */}if(SIDE_FILE.test(u)&&!live.has(u)){await cache.delete(r as Request);n++;}}}catch{/* private mode */}
+ return n;}
+export const SIDE_FILE=/^\/island\/p\/[0-9a-f]{16}\.(?:ktx2|json)$/;
 
 export type StreamOptions=LoadOptions&{
  /** pack ids in the order to load (default: the manifest's order = nearest the spawn first). Ids not listed are skipped. */ order?:string[];

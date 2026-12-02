@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {bakedTexture} from '../town/islandTextures';
 
 /**
  * A small, once-painted tile animates on the existing ocean mesh (one 256² canvas texture, painted once at load).
@@ -9,6 +10,19 @@ import * as T from 'three';
  */
 export const RIPPLE_SETS=[{tilt:0,spread:.5,seed:20261012},{tilt:1.22,spread:.6,seed:20261111}] as const;
 export function createWaterRipples() {
+  // tex-load (`&pb_tex=1`): the baked tile (lib/town/islandTextures.ts) instead of painting one; null = paint as before
+  const texture=bakedTexture('tex:ripple:sea')??paintRipples();
+  // Stroke strength per channel (data, not colour): the shader maps it onto the old #eef5ff-to-white tint.
+  texture.name='ocean-ripple-tile';texture.colorSpace=T.NoColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.repeat.set(44,44);
+  return {texture,update(dt:number,reduced:boolean){
+    if(reduced||dt<=0)return;
+    const step=Math.min(dt,.05);
+    texture.offset.x=(texture.offset.x+step*.014)%1;
+    texture.offset.y=(texture.offset.y+step*.006)%1;
+  }};
+}
+function paintRipples():T.Texture{
   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
   const ctx=canvas.getContext('2d')!;
   ctx.fillStyle='#000000';ctx.fillRect(0,0,256,256);
@@ -33,14 +47,6 @@ export function createWaterRipples() {
       }
     }
   });
-  const texture=new T.CanvasTexture(canvas);texture.name='ocean-ripple-tile';
-  // Stroke strength per channel (data, not colour): the shader maps it onto the old #eef5ff-to-white tint.
-  texture.colorSpace=T.NoColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;
-  texture.repeat.set(44,44);
-  return {texture,update(dt:number,reduced:boolean){
-    if(reduced||dt<=0)return;
-    const step=Math.min(dt,.05);
-    texture.offset.x=(texture.offset.x+step*.014)%1;
-    texture.offset.y=(texture.offset.y+step*.006)%1;
-  }};
+  return new T.CanvasTexture(canvas);
 }
+

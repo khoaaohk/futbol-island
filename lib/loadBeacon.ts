@@ -10,7 +10,7 @@
 import {noteMilestone} from './loadProgress';
 export const BEACON_KEY='fi2-load-beacon-v1',BEACON_CAP=1200,BEACON_HEAD=300,BEACON_NAME_MAX=32,BEACON_SHOW=24;
 /** Lines kept in the title's readout whatever the tail shows. */
-export const PINNED:readonly string[]=['pb:','settle:','gcnudge:','lean:','sharp:','fl:'];/* fastload-2: fl:fast / fl:all / fl:title-arm always shown */
+export const PINNED:readonly string[]=['pb:','settle:','gcnudge:','lean:','sharp:','fl:','tex:choose','tex:ready','tex:fallback','tex:fail'];/* tex-load (lib/town/islandTextures.ts) *//* fastload-2: fl:fast / fl:all / fl:title-arm always shown */
 export const BEACON_STARTS:readonly string[]=['play','warm:start','town:effect','return-warm:start'];
 export type BeaconRecord={b:string;t0:number;n:number;steps:[string,number][]};
 type Store={getItem(k:string):string|null;setItem(k:string,v:string):void};

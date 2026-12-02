@@ -6,7 +6,7 @@
  * One extra draw: the signs atlas (one canvas texture, one mesh): the round café sign on the gable, the fixtures chalkboard (redrawn
  * once with today's real fixtures when the player comes near: drawFixtures) and the garden sign. It joins the night signs.
  */
-import * as T from 'three';
+import * as T from 'three';import {bakedTexture,liveRectOf} from './islandTextures';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {Obstacle} from './simulation';
 import {CAFE,CAFE_BALCONY_Y,CAFE_DECKS,CAFE_STEPS,CAFE_LADDER,CAFE_POSTS,CAFE_POST_R,CAFE_BOAT,CAFE_TABLES,CAFE_CHALKBOARD,CAFE_GARDEN_SIGN,CAFE_GARDEN,CAFE_NAME,CAFE_VIEW_SEAT,cafeViewSeatObstacles,cafeWalkSurfaces,type ChalkLine} from './seasideCafe';
@@ -184,8 +184,15 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
    for(let i=0;i<14;i++){const zz=z-d/2+.5+i*(d-1)/13,yy=.35+jit(i,11)*1.2;const g=skip(put(new T.IcosahedronGeometry(.26,0),i%2?LEAF:LEAF_D,x+(jit(i,12)-.5)*.3,yy,zz));g.scale.set(.7,1,.9);
     for(let k=0;k<2;k++)skip(put(new T.IcosahedronGeometry(.08,0),k?PINK:PINK2,x+(k?.2:-.2),yy+.15,zz+(k?.1:-.1)));}}});
  // ---- Signs atlas (one texture, one material, one draw): round café sign | chalkboard | garden sign.
- const W=1024,H=comic?CAFE_COMIC_ATLAS_H:512,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d')!;
+ const W=1024,H=comic?CAFE_COMIC_ATLAS_H:512;
  const R={sign:[0,0,512,512],board:[512,0,512,384],garden:[512,384,512,128]} as const;
+ // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts), the café SPLIT: the static art (round sign, garden sign, comic signs) comes from
+ // the baked atlas; only the chalkboard (R.board, the bake's liveRect) stays a live canvas, 512 x 384 instead of the 1024-wide atlas,
+ // drawn by the same drawFixtures (its context is shifted by the board's origin) on its own quad just in front of the baked board.
+ // A missing / late atlas (or a liveRect that is not R.board) = the whole atlas drawn as before.
+ const bakedCafe=comic?bakedTexture('tex:cafe:signs'):null,lr=bakedCafe?liveRectOf('tex:cafe:signs'):null;
+ const split=!!bakedCafe&&!!lr&&lr.every((v,i)=>v===R.board[i]);if(bakedCafe&&!split)bakedCafe.dispose();
+ const canvas=document.createElement('canvas');canvas.width=split?R.board[2]:W;canvas.height=split?R.board[3]:H;const ctx=canvas.getContext('2d')!;if(split)ctx.translate(-R.board[0],-R.board[1]);
  const fit=(text:string,max:number,size:number,font:(s:number)=>string)=>{let s=size;ctx.font=font(s);while(s>10&&ctx.measureText(text).width>max){s-=2;ctx.font=font(s);}return s;};
  const sans=(s:number)=>`800 ${s}px "Trebuchet MS", "Avenir Next", system-ui, sans-serif`,chalk=(s:number)=>`700 ${s}px "Chalkboard SE", "Marker Felt", "Trebuchet MS", sans-serif`;
  const drawSign=()=>{const [x,y,w]=R.sign,cx=x+w/2,cy=y+w/2;ctx.clearRect(x,y,w,w);
@@ -208,9 +215,10 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
    ctx.fillStyle='#f4cc4c';fit('Water · Fruit at half-time · Refuel after',w-90,26,chalk);ctx.fillText('Water · Fruit at half-time · Refuel after',x+w/2,y+260);}
   else lines.forEach((l,i)=>{const yy=y+140+i*58;ctx.textAlign='left';ctx.fillStyle='#f6f1df';fit(l.left,w-170,32,chalk);ctx.fillText(l.left,x+44,yy);
    ctx.textAlign='right';ctx.fillStyle=l.live?'#ff9b7a':'#f4cc4c';ctx.font=chalk(28);ctx.fillText(l.right,x+w-40,yy);});
-  texture.needsUpdate=true;};
- const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;texture.userData.keepCanvas=true;/* mem_canvas opt-out: redrawn in part (drawFixtures repaints only the chalkboard region of this shared sign atlas) */t.textures.push(texture);
- drawSign();drawGarden();if(comic)drawCafeComicSigns(ctx,sans,chalk);
+  liveTex.needsUpdate=true;};
+ const liveTex=new T.CanvasTexture(canvas);liveTex.colorSpace=T.SRGBColorSpace;liveTex.anisotropy=4;liveTex.userData.keepCanvas=true;/* mem_canvas opt-out: redrawn in part (drawFixtures repaints only the chalkboard region of this shared sign atlas) */t.textures.push(liveTex);
+ const texture=split?bakedCafe!:liveTex;if(split){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;t.textures.push(texture);}
+ else{drawSign();drawGarden();if(comic)drawCafeComicSigns(ctx,sans,chalk);}
  const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5});material.name='half-time-cafe-signs';t.materials.push(material);t.nightSigns.push(material);
  const quad=(w:number,h:number,r:readonly number[],m:T.Matrix4)=>{const g=new T.PlaneGeometry(w,h),uv=g.getAttribute('uv') as T.BufferAttribute;
   for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/W,1-(r[1]+(1-uv.getY(i))*r[3])/H);return g.applyMatrix4(m);};
@@ -220,6 +228,11 @@ export function buildSeasideCafe(t:CafeTools):CafeBuild{
  if(comic)for(const q of cafeComicSignQuads())parts.push(quad(q.w,q.h,q.r,M(q.x,q.y,q.z,q.yaw,q.tilt)));
  const geo=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());
  const signs=new T.Mesh(geo,material);signs.name='half-time-cafe-signs';signs.userData.skipRoofObstacle=true;signs.castShadow=false;town.add(signs);
+ if(split){// the live chalkboard: its own small canvas on its own quad (ownDraw: not merged, so the baked chunks stay as they are)
+  const bm=new T.MeshStandardMaterial({map:liveTex,emissiveMap:liveTex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9,alphaTest:.5,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  bm.name='half-time-cafe-board';t.materials.push(bm);t.nightSigns.push(bm);
+  const board=new T.Mesh(new T.PlaneGeometry(K.w,K.h).applyMatrix4(M(K.x+ks*.12,.45+K.h/2,K.z+kc*.12,K.yaw,-.08)),bm);
+  board.name='half-time-cafe-board';board.userData.ownDraw=true;board.userData.skipRoofObstacle=true;board.castShadow=false;town.add(board);}
  drawFixtures('TODAY’S FIXTURES',[]);
  return {signs,drawFixtures};
 }
