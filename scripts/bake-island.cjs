@@ -73,6 +73,8 @@ const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look);
 if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
 r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
 const wi=D.writeWorldFiles(r,out,look);
+// town-bake (P3, pb_town): townsfolk plan, ride ramps, shore raster (scripts/bake-town.cjs); a failure leaves the device computing them
+if(look==='comic'&&process.env.FI_TOWN_BAKE!=='0')try{const TB=require('./bake-town.cjs');TB.writeTownFiles(TB.bakeTown(r,wi.files.gameplay.sha1),out,wi);}catch(e){console.warn('[town-bake] skipped: '+(e&&e.message));}
 const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,prune:false});// packs-stable: stable keys, content-addressed /island/p/
 // publish: current.json last; older bakes of this look go
 for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});

@@ -227,7 +227,7 @@ import {createSkyDome} from '@/lib/graphics/skyDome';
 import {skyOn} from '@/lib/graphics/skySwitch';
 import {flightRenderHeight} from '@/lib/town/flightRender';
 import {createKnockdownFace,knockdownLift} from '@/lib/graphics/knockdown';
-import {planRoofRamps,planRideRamps,rampSurface,createRampMotion} from '@/lib/town/rideRamps';
+import {planRoofRamps,planRideRamps,rampSurface,createRampMotion} from '@/lib/town/rideRamps';import {townBakeOn,townBakeCheck,townNpcPlan,townRamps,townCheck,townCheckNpc} from '@/lib/town/townBake';import {NPC_DIALOGUES} from '@/lib/town/npcDialogues';import {TOWN_SPAWN_M} from '@/lib/fastload';
 import {createRideRampVisuals} from '@/lib/graphics/rideRamps';
 import {createRideTricks,isHeldRideAction} from '@/lib/town/rideTricks';
 import {inBore,boreStep,boreSweep,boreResolve,trainKnock} from '@/lib/town/tunnelBall';import {createWalkBall,SHOT_WINDUP,SKY_MAX_APEX,KEEPUP_SKY,skyMarkShrink,strayAfterKeepUpPress} from '@/lib/town/walkBall';
@@ -832,7 +832,12 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const startFlLate=()=>{shoreAfter=performance.now()+FL_LATE_MS;const late=setTimeout(startFlLateNow,FL_LATE_MS);disposers.add(()=>clearTimeout(late));};
     const startFlLateNow=()=>{if(disposed)return;const t0=performance.now();
      if(linkLate)flIdle(()=>{const g=linkLate;if(!g)return true;if(glGone||g.pending()){if(!glGone)g.step(true);return false;}beacon(`links:late ${g.stats.links} ${g.stats.ms}ms`);g.dispose();linkLate=null;linkLateDone?.();linkLateDone=null;return true;});
-     if(npcFillDone)flIdle(()=>{if(!islandNpcs.fillFar(NPC_FILL_MS,flOffView,performance.now()-t0>FL_FORCE_MS))return false;beacon('fl:npcs');npcFillDone?.();npcFillDone=null;return true;});};
+     if(npcFillDone&&!townSpawn)flIdle(()=>{if(!islandNpcs.fillFar(NPC_FILL_MS,flOffView,performance.now()-t0>FL_FORCE_MS))return false;beacon('fl:npcs');npcFillDone?.();npcFillDone=null;return true;});
+     // town-bake (pb_town): far plain townsfolk are made only as the player comes near (lib/fastload.ts TOWN_SPAWN_M): within FL_NEAR_M at
+     // once, within TOWN_SPAWN_M only while their home is off screen (no pop in view); never all of them. fl:npcs / done when the first
+     // pass has made everyone eligible; the queue is then re-checked in idle time for as long as the island runs.
+     if(npcFillDone&&townSpawn)flIdle(()=>{const before=islandNpcs.farLeft();islandNpcs.fillFar(NPC_FILL_MS,townSpawnOk);if(npcFillDone&&islandNpcs.farLeft()===before){beacon(`fl:npcs town ${before} far`);npcFillDone();npcFillDone=null;townNpcCheck?.();}return islandNpcs.farLeft()===0;});};
+    const townSpawn=townBakeOn(),townSpawnOk=(x:number,z:number)=>{const d=Math.hypot(x-location.x,z-location.z);return d<FL_NEAR_M||d<TOWN_SPAWN_M&&flOffView(x,z);};
     const bakeOrLate=()=>{if(!flShore){bakeShore();return;}if(!shoreLate){shoreLate=flDefer();beacon('shore:late');}};
     if(shoreWait>0)beacon(`shore:defer ${fmb(shoreWait)}MB`);else bakeOrLate();// island-wide shore field, once per world (lib/graphics/islandShore.ts)
     seg('fishing');const fishing=createFishingWorld(scene,player.root,fishingSession,renderer);// fishing posts + market stand prompts (docs/fishing.md)
@@ -976,7 +981,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>volleyballGame.dispose());
     const truckReactions=createTruckReactions(scene);
     disposers.add(()=>truckReactions.dispose());
-    const rideRamps=[...planRideRamps(world.roads,world.obstacles,world.surfaceAreas.filter(area=>area.kind==='path')),...planRoofRamps(world.buildings)],rampVisuals=createRideRampVisuals(rideRamps),rampMotion=createRampMotion(rideRamps,world.obstacles,world.buildings,world.walls);scene.add(rampVisuals.root);
+    const rideRamps=(()=>{const paths=world.surfaceAreas.filter(area=>area.kind==='path'),computed=()=>[...planRideRamps(world.roads,world.obstacles,paths),...planRoofRamps(world.buildings)];/* town-bake (pb_town, lib/town/townBake.ts): the bake's ramps when they match what Town has here */
+      const baked=townRamps({obstacles:world.obstacles.length,roads:world.roads.length,paths:paths.length,buildings:world.buildings.length});if(!baked)return computed();if(townBakeCheck())townCheck('ramps',computed(),baked);return baked;})(),rampVisuals=createRideRampVisuals(rideRamps),rampMotion=createRampMotion(rideRamps,world.obstacles,world.buildings,world.walls);scene.add(rampVisuals.root);
     disposers.add(()=>rampVisuals.dispose());
     seg('traffic');const streetTraffic=createStreetTraffic(scene,world.obstacles,world.roads,rideRamps,world.signalHeads);
     // The Island Line's causeway crossing (train Phase 3): cars and trucks stop at the barrier while it is down.
@@ -1091,7 +1097,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     /* Café by the Sea view seat (cafeSeat.ts, Nov 25 2026): Sit on the bench facing Summit Isle; the camera eases to the sea view */const cafeSeat=createCafeSeat({wake:()=>wakeLoopRef.current(),note:text=>showSeatNote(text)});
     cafeSeatActions.current=()=>{const seat=cafeSeat.press(window.matchMedia('(prefers-reduced-motion: reduce)').matches);if(seat){location.x=seat.x;location.z=seat.z;rooftop.reset(seat.x,seat.z,seat.y);velocity.x=velocity.z=0;player.root.rotation.y=seat.yaw;}tapHaptic();sound.ui('click');};
     stadiumSitActions.current=()=>{const seat=stadiumSit.press(window.matchMedia('(prefers-reduced-motion: reduce)').matches);if(seat){location.x=seat.x;location.z=seat.z;rooftop.reset(seat.x,seat.z,seat.y);velocity.x=velocity.z=0;player.root.rotation.y=seat.yaw;}tapHaptic();sound.ui('click');};
-    seg('npcs');const islandNpcs=createIslandNpcs(scene,{isWalkable:(x,z)=>rooftop.canLand(x,z)&&Math.abs(rooftop.surface(x,z)-fieldSurfaceHeight(x,z))<.2&&!world.roads.some(road=>Math.abs(x-road.x)<road.w/2+.4&&Math.abs(z-road.z)<road.d/2+.4),heightAt:fieldSurfaceHeight},ballReactions,flOn('npcs')?{from:sceneSpawn,nearM:FL_NEAR_M}:undefined);let npcFillDone=islandNpcs.farLeft()>0?flDefer():null;/* fastload-1 fl_npcs: far plain townsfolk arrive after frame 0 (below, in the loop) */
+    seg('npcs');const islandNpcs=createIslandNpcs(scene,{isWalkable:(x,z)=>rooftop.canLand(x,z)&&Math.abs(rooftop.surface(x,z)-fieldSurfaceHeight(x,z))<.2&&!world.roads.some(road=>Math.abs(x-road.x)<road.w/2+.4&&Math.abs(z-road.z)<road.d/2+.4),heightAt:fieldSurfaceHeight},ballReactions,flOn('npcs')?{from:sceneSpawn,nearM:FL_NEAR_M}:undefined,townBakeCheck()?null:townNpcPlan(NPC_DIALOGUES));const townNpcCheck=townBakeCheck()?()=>townCheckNpc(NPC_DIALOGUES,islandNpcs.plan(),islandNpcs.entries.map(e=>e.nIndex)):null;townNpcCheck?.();if(townNpcCheck)(window as unknown as {__townCheckNpc?:unknown}).__townCheckNpc=townNpcCheck;/* town-bake: &pb_town=check computes as today and compares (also after the far fill: window.__townCheckNpc()) */let npcFillDone=islandNpcs.farLeft()>0?flDefer():null;/* fastload-1 fl_npcs: far plain townsfolk arrive after frame 0 (below, in the loop) */
     disposers.add(()=>islandNpcs.dispose());
     islandNpcs.setTagOcclusion(createTagOcclusion(tagOccluderSolids(world.buildings)));// name tags hide behind buildings and the stadium (owner shot 139)
     shadowVisibility.addDynamicRoots([islandNpcs.root,streetTraffic.root]);npcShadows.addRoots([islandNpcs.root]);
