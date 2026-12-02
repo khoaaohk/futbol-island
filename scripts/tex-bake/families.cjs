@@ -33,6 +33,21 @@ const RULES=[
  {at:/^lib\/town\/fishing\/fishSilhouette\.ts:\d+ /,family:'fish-silhouette',outcome:'data',area:'misc',why:'computed DataTexture'},
  {at:/^lib\/graphics\/lighthouseBeam\.ts:\d+ /,family:'lighthouse',outcome:'data',area:'misc',why:'computed DataTexture (32x16 / 24x24)'},
  {at:/^lib\/town\/world\.ts:\d+ buildTownStepsInner/,kind:'data',family:'lamp-pool',outcome:'data',area:'misc',why:'half-float DataTexture (comic lamp pools): not RGBA8'},
+ // ---- tex-more (Dec 2 2026): pictures made OUTSIDE the island build (Town / runtime modules), captured by the bake's `extra` step
+ // (scripts/bake-textures.cjs calls the game's own makers). set 2 = off alone with `&pb_tex2=0`. codec 'raw' = the exact RGBA bytes
+ // three uploads, gzip (lossless: data textures and masks whose values a shader thresholds); else UASTC like the rest. pack: small
+ // pictures packed together (area 'extra'); job labels and vending are atlases of one.
+ {at:/^lib\/town\/jobs\/jobScene\.ts:\d+ (?:Object\.)?labelAtlas$/,family:'job-labels',inst:()=>'atlas',outcome:'bake',area:'extra',set:2,signsRow:17},
+ {at:/^lib\/town\/jobs\/jobBadges\.ts:\d+ (?:Object\.)?badgeTexture$/,family:'job-badge',inst:()=>'pin',outcome:'bake',area:'extra',set:2,pack:true,signsRow:18},
+ {at:/^lib\/town\/coachPractice\.ts:\d+ (?:Object\.)?coachTagTexture$/,family:'coach-tag',inst:'text',outcome:'bake',area:'extra',set:2,pack:true,signsRow:21},
+ {at:/^lib\/town\/fishing\/fishingWorld\.ts:\d+ (?:Object\.)?signTexture$/,family:'fishing-sign',inst:()=>'rosa',outcome:'bake',area:'extra',set:2,pack:true,signsRow:20},
+ {at:/^lib\/graphics\/knockoutCountdown\.ts:\d+ (?:Object\.)?knockoutLabelTexture$/,family:'knockout',inst:'text',outcome:'bake',area:'extra',set:2,pack:true,signsRow:35},
+ {at:/^lib\/graphics\/knockoutCountdown\.ts:\d+ (?:Object\.)?knockoutBurstTexture$/,family:'knockout-burst',inst:()=>'burst',outcome:'bake',area:'extra',set:2,pack:true,signsRow:35},
+ {at:/^lib\/graphics\/vendingMachines\.ts:\d+ (?:Object\.)?drawAtlas$/,family:'vending',inst:()=>'atlas',outcome:'split',area:'extra',set:2,signsRow:29,liveRect:[376,440,112,101],why:'coin readout R.coin = the player balance (refreshCoins): a live canvas sampled over that rect'},
+ {at:/^lib\/graphics\/beanSkin\.ts:\d+ (?:Object\.)?faceTexture$/,family:'bean-face',inst:()=>'atlas',outcome:'bake',area:'extra',set:2,codec:'raw',signsRow:25,why:'4 coverage masks packed in RGBA (data): lossless'},
+ {at:/^lib\/graphics\/comicSky\.ts:\d+ (?:Object\.)?createComicSky$/,family:'sky',inst:()=>'atlas',outcome:'bake',area:'extra',set:2,codec:'raw',signsRow:26,why:'cloud fields the shader thresholds (data): lossless'},
+ {at:/^lib\/graphics\/comicFx\.ts:\d+ (?:Object\.)?fxAtlas$/,family:'comic-fx',inst:()=>'atlas',outcome:'bake',area:'extra',set:2,codec:'raw',signsRow:19,why:'FX shape mask: lossless'},
+ {at:/^lib\/graphics\/shirtNumbers\.ts:\d+ (?:Object\.)?shirtDigitAtlas$/,family:'shirt-digits',inst:()=>'atlas',outcome:'bake',area:'extra',set:2,codec:'raw',why:'digit coverage mask (R fill, G outline): lossless'},
  {at:/^lib\/town\/world\.ts:\d+ buildTownStepsInner/,kind:'canvas',w:128,family:'lamp-pool-classic',outcome:'unused',area:'misc',signsRow:22,why:'classic pool canvas: made, bound to nothing in the comic look (R candidate)'},
 ];
 const slug=s=>String(s).normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'x';
@@ -43,6 +58,6 @@ function classify(textures){const used=new Map();
   if(!r){Object.assign(t,{family:'?',id:'tex:?:'+t.i,outcome:'unclassified',area:'?'});continue;}
   let inst=r.inst==='text'?slug((t.ink&&t.ink.texts.join(' '))||'blank'):typeof r.inst==='function'?r.inst(t):String(t.w)+'x'+t.h;
   let id=`tex:${r.family}:${inst}`;const n=(used.get(id)||0)+1;used.set(id,n);if(n>1)id+='~'+n;
-  Object.assign(t,{family:r.family,id,outcome:r.outcome,area:r.area,standalone:!!r.standalone,signsRow:r.signsRow??null,liveRect:r.liveRect||null,why:r.why||''});}
+  Object.assign(t,{family:r.family,id,outcome:r.outcome,area:r.area,standalone:!!r.standalone,set:r.set||1,codec:r.codec||'uastc',pack:!!r.pack,signsRow:r.signsRow??null,liveRect:r.liveRect||null,why:r.why||''});}
  return textures;}
 module.exports={classify,RULES,slug};

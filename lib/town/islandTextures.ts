@@ -3,7 +3,7 @@ import {beacon} from '../loadBeacon';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {resolveIslandBase,loadManifest,islandSideFile,pruneIslandSideFiles,type IslandManifest} from './islandPacks';
-import {TEX_SIG_AS} from './texSigAs';import {snapWanted} from './snapLoad';import {pbSwitchDefault} from '../prebuiltPath';
+import {TEX_SIG_AS} from './texSigAs';import {setTexSource} from './texSource';import {snapWanted} from './snapLoad';import {pbSwitchDefault} from '../prebuiltPath';
 /**
  * tex-load (P1b, Dec 1 2026, `pb_tex`; DEFAULT ON on the pre-built path since Dec 2 2026: on for everyone; owner tested everything-on on an iPhone XS on live; off with `&pb_tex=0`): the island's static pictures DOWNLOADED instead of drawn.
  * The bake (scripts/bake-textures.cjs, on a Mac: the pictures depend on its system fonts) draws the 99 static pictures with the game's
@@ -26,7 +26,14 @@ import {TEX_SIG_AS} from './texSigAs';import {snapWanted} from './snapLoad';impo
 export type TexFlags={wrapS:number;wrapT:number;magFilter:number;minFilter:number;colorSpace:string;anisotropy:number;generateMipmaps:boolean;premultiplyAlpha:boolean;
  format:number;type:number;flipY:boolean;repeat:[number,number];offset:[number,number];keepCanvas:boolean};
 export type TexPicture={a:number;uv:[number,number,number,number];size:[number,number];flags:TexFlags;liveRect?:[number,number,number,number];/** sign plates: the sign() text */first?:string};
-export type TexAtlas={name:string;w:number;h:number;file:string;bytes:number;fnv:string;gpu:number|null};
+export type TexAtlas={name:string;w:number;h:number;file:string;bytes:number;fnv:string;gpu:number|null;
+ /** tex-more (Dec 2 2026): 2 = a picture made outside the island build (Town / runtime modules: lib/town/texSource.ts); off alone with
+  *  `&pb_tex2=0`. Fetched with the rest, but the build's wait (`texWaiting`) does not wait for these. */
+ set?:number;
+ /** 'raw-gz': gzip of the exact RGBA bytes three uploads today (data textures / masks: lossless, no transcode), else KTX2 UASTC */
+ codec?:string;
+ /** tex-more: shipped dark (not fetched, drawn as before) unless `&pb_texdark=1` (publish.cjs DARK says why) */
+ dark?:number};
 export type TexManifest={format:string;v:number;bytes:number;atlases:TexAtlas[];families:Record<string,string[]>;map:Record<string,TexPicture>};
 export const TEX_FORMAT='fi-island-textures';
 /** Build start waits at most this long for pictures still in flight (world.ts). Measured (headless WebKit, Mac, localhost): all 19
@@ -55,8 +62,19 @@ export function texOn(q?:string):boolean{
 /** snap-next: the atlases are DOWNLOADED when `pb_tex=1` or snapshot mode is wanted (`pb_snap=1`, comic): snapshot mode takes the
  *  pictures it has no standalone drawer for (kit shop, museum, the 6 comic dressers, ...) from the atlases (`atlasTexture`). Families
  *  that draw on their own keep drawing unless `pb_tex=1` (`bakedTexture` is gated by texOn alone). */
+/** tex-more (Dec 2 2026): this job's families (manifest atlases with `set:2`) follow `pb_tex`; `&pb_tex2=0` turns ONLY them off
+ *  (troubleshooting): not fetched, drawn as before. Read once per page like `pb_tex`. */
+let first2:boolean|undefined;
+export function tex2On(q?:string):boolean{
+ const rd=(x:string)=>{try{return new URLSearchParams(x).get('pb_tex2')!=='0';}catch{return true;}};
+ if(q!==undefined)return rd(q)&&texOn(q);if(first2===undefined){const v=rd(urlSearch());if(typeof window!=='undefined')first2=v;return v&&texOn();}return first2&&texOn();
+}
+let firstDark:boolean|undefined;
+/** `&pb_texdark=1`: also use the atlases shipped dark (troubleshooting / the deferred-fill follow-up). */
+export function texDarkOn():boolean{if(firstDark===undefined){let v=false;try{v=new URLSearchParams(urlSearch()).get('pb_texdark')==='1';}catch{/* */}if(typeof window!=='undefined')firstDark=v;return v;}return firstDark;}
+const isOff=(a:TexAtlas)=>(a.set===2&&!tex2On())||(!!a.dark&&!texDarkOn());
 export function texFetchOn():boolean{return texOn()||(comicOn()&&snapWanted());}
-type Entry={atlas:TexAtlas;state:'wait'|'bytes'|'ready'|'failed';tex:T.CompressedTexture|null;spent:boolean;why?:string};
+type Entry={atlas:TexAtlas;state:'wait'|'bytes'|'ready'|'failed'|'off';tex:T.CompressedTexture|null;spent:boolean;why?:string;px?:Uint8Array|null};
 let man:TexManifest|null=null,entries:Entry[]=[],phase:'idle'|'loading'|'ready'|'failed'='idle',failWhy='',startP:Promise<void>|null=null;
 let t0=0,readyMs=-1,netBytes=0,doneN=0;
 const fallbacks=new Map<string,string>(),used=new Set<string>(),signCount=new Map<string,number>();
@@ -89,6 +107,8 @@ let pumping=false;
 async function pump(){
  if(pumping)return;pumping=true;
  try{for(;;){const e=entries.filter(x=>x.state==='bytes').sort((a,b)=>rank(a.atlas.name)-rank(b.atlas.name))[0];if(!e)break;const bytes=pending.get(e);pending.delete(e);
+   if(e.atlas.codec==='raw-gz'){try{e.px=await gunzip(bytes!);if(e.px.byteLength!==e.atlas.w*e.atlas.h*4)throw new Error('size '+e.px.byteLength);e.state='ready';}
+    catch(err){e.state='failed';e.why='raw';e.px=null;try{console.warn('pb_tex: '+e.atlas.name+' failed',err);}catch{/* */}}settle();continue;}
    try{const L=await loader();const buf=bytes!.byteOffset===0&&bytes!.byteLength===bytes!.buffer.byteLength?bytes!.buffer as ArrayBuffer:bytes!.slice().buffer as ArrayBuffer;
     e.tex=await new Promise<T.CompressedTexture>((ok,err)=>L.parse(buf,ok,err));e.tex.name='tex:'+e.atlas.name;
     if(e.tex.image.width!==e.atlas.w||e.tex.image.height!==e.atlas.h)throw new Error('size '+e.tex.image.width+'x'+e.tex.image.height);e.state='ready';}
@@ -97,8 +117,13 @@ async function pump(){
  finally{pumping=false;}
 }
 const pending=new Map<Entry,Uint8Array>();
+/** raw-gz atlases: the browser's own gzip (DecompressionStream: iOS 16.4+, Chrome 80+); missing = that atlas fails = drawn as before. */
+async function gunzip(b:Uint8Array):Promise<Uint8Array>{
+ const DS=(globalThis as {DecompressionStream?:new(f:string)=>TransformStream<Uint8Array,Uint8Array>}).DecompressionStream;if(!DS)throw new Error('no DecompressionStream');
+ return new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DS('gzip'))).arrayBuffer());
+}
 function settle(){
- doneN=entries.filter(e=>e.state==='ready'||e.state==='failed').length;
+ doneN=entries.filter(e=>e.state==='ready'||e.state==='failed'||e.state==='off').length;
  if(man&&doneN===entries.length&&phase==='loading'){const ok=entries.filter(e=>e.state==='ready').length;phase=ok?'ready':'failed';if(!ok)failWhy='atlases';readyMs=clock()-t0;
   beacon(ok?`tex:ready ${ok} ${Math.round(readyMs)} ${(netBytes/1048576).toFixed(1)}`:'tex:fail atlases');disposeLoader();}
 }
@@ -116,10 +141,10 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
   const raw=await islandSideFile(ent.file,ent.bytes,ent.fnv??'',{signal:o.signal,onBytes:n=>{netBytes+=n;}});
   const tm=JSON.parse(new TextDecoder().decode(raw)) as TexManifest;
   if(!tm||tm.format!==TEX_FORMAT||tm.v!==1||!Array.isArray(tm.atlases)||!tm.map)throw new Error('version');
-  man=tm;entries=tm.atlases.map(a=>({atlas:a,state:'wait',tex:null,spent:false}));
+  man=tm;entries=tm.atlases.map(a=>({atlas:a,state:isOff(a)?'off':'wait',tex:null,spent:false}));
   void pruneIslandSideFiles(new Set([ent.file,...tm.atlases.map(a=>a.file)]));
   // 3 downloads at a time, in the manifest's order (the bake lists the atlases by area)
-  const order=entries.map((_,i)=>i).sort((a,b)=>rank(entries[a].atlas.name)-rank(entries[b].atlas.name));
+  const order=entries.map((_,i)=>i).filter(i=>entries[i].state==='wait').sort((a,b)=>rank(entries[a].atlas.name)-rank(entries[b].atlas.name));
   let next=0;const lane=async()=>{for(;;){const k=next++;if(k>=order.length)return;const e=entries[order[k]];
    try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{signal:o.signal,onBytes:n=>{netBytes+=n;}});pending.set(e,b);e.state='bytes';void pump();}
    catch{e.state='failed';e.why='fetch';settle();}}};
@@ -131,7 +156,7 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
 /** Build start (world.ts): resets the per-build sign counters. */
 export function beginTexBuild(){signCount.clear();}
 /** True while the build should keep waiting (pictures in flight, under `TEX_WAIT_MS` since `since`). */
-export function texWaiting(since:number,now=clock()):boolean{return texOn()&&phase==='loading'&&now-since<TEX_WAIT_MS;}
+export function texWaiting(since:number,now=clock()):boolean{return texOn()&&phase==='loading'&&now-since<TEX_WAIT_MS&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
 
 const fam=(id:string)=>id.split(':')[1]??'?';
 const missed:string[]=[];
@@ -148,7 +173,7 @@ export function atlasPictureSize(id:string):[number,number]|null{const p=man?.ma
 function atlasPicture(id:string):T.Texture|null{
  try{
   const p=man?.map[id];if(!man)return miss(id,phase==='failed'?'fail':'late');if(!p)return miss(id,'unknown');
-  const e=entries[p.a];if(!e||e.state==='failed')return miss(id,'atlas');if(!e.tex)return miss(id,'late');if(e.spent)return miss(id,'spent');
+  const e=entries[p.a];if(e&&e.state==='off')return null;if(!e||e.state==='failed')return miss(id,'atlas');if(e.atlas.codec==='raw-gz')return miss(id,'codec');if(!e.tex)return miss(id,'late');if(e.spent)return miss(id,'spent');
   const f=p.flags,t=e.tex.clone() as T.CompressedTexture;
   t.name='';t.flipY=false;t.generateMipmaps=false;t.premultiplyAlpha=false;
   t.wrapS=f.wrapS as T.Wrapping;t.wrapT=f.wrapT as T.Wrapping;t.magFilter=f.magFilter as T.MagnificationTextureFilter;
@@ -176,6 +201,25 @@ export function bakedSign(text:string,w:number,h:number):T.Texture|null{
  if(!texOn())return null;const id=signTexId(text),p=man?.map[id];
  if(p&&(p.size[0]!==512||p.size[1]!==Math.round(512*h/w)))return miss(id,'size');return bakedTexture(id);
 }
+/** tex-more: the exact RGBA bytes of a raw-gz picture (bean face, sky, FX mask, shirt digits), handed over ONCE (the loader drops its
+ *  copy: the caller's texture owns it), or null = compute / draw as before. Rows as three uploads them for that texture (data
+ *  textures top-down as made; canvas pictures bottom-up so the DataTexture uploads with flipY false). */
+export function bakedPixels(id:string):Uint8Array|null{
+ // every raw-gz family ships dark (publish.cjs DARK): answer before the manifest is here, so an early caller is not a 'late' fallback
+ if(!texOn()||!texDarkOn())return null;
+ try{const p=man?.map[id];if(!man)return miss(id,phase==='failed'?'fail':'late');if(!p)return miss(id,'unknown');
+  const e=entries[p.a];if(e&&e.state==='off')return null;if(!e||e.state==='failed')return miss(id,'atlas');if(e.atlas.codec!=='raw-gz')return miss(id,'codec');
+  if(e.spent)return miss(id,'spent');if(!e.px)return miss(id,'late');
+  if(p.size[0]!==e.atlas.w||p.size[1]!==e.atlas.h)return miss(id,'size');const px=e.px;e.px=null;e.spent=true;used.add(id);return px;}
+ catch{return miss(id,'error');}
+}
+/** tex-more: the id of the n-th picture of `family` in build order (coach tags, knockout labels), checked against its canvas size. */
+export function nthTexId(family:string,n:number,w:number,h:number):string|null{
+ if(!texOn())return null;if(!man)return miss('tex:'+family+':'+n,phase==='failed'?'fail':'late');
+ const id=man.families[family]?.[n],p=id?man.map[id]:null;if(!id||!p)return miss('tex:'+family+':'+n,'unknown');
+ if(p.size[0]!==w||p.size[1]!==h)return miss(id,'size');return id;
+}
+setTexSource({texture:bakedTexture,pixels:bakedPixels,nth:nthTexId});
 /** The café's live rect (the chalkboard Town redraws) in the café atlas, px top-down, or null. */
 export function liveRectOf(id:string):[number,number,number,number]|null{return man?.map[id]?.liveRect??null;}
 
@@ -183,8 +227,10 @@ export function liveRectOf(id:string):[number,number,number,number]|null{return 
 export function islandTexturesState(){return {on:texOn(),phase,failWhy,atlases:entries.length,ready:entries.filter(e=>e.state==='ready').length,failed:entries.filter(e=>e.state==='failed').map(e=>e.atlas.name+':'+(e.why??'')),
  used:used.size,fallbacks:Object.fromEntries(fallbacks),missed:[...missed],netBytes,readyMs:Math.round(readyMs),loaders:loaderMade,loaderAlive:!!loaderP};}
 /** Tests only: a manifest + ready atlases without network or WebGL. `make(atlas)` returns the atlas texture (or null = failed). */
-export function __setIslandTexturesForTest(m:TexManifest|null,make?:(a:TexAtlas)=>T.CompressedTexture|null,on?:boolean){
+export function __setIslandTexturesForTest(m:TexManifest|null,make?:(a:TexAtlas)=>T.CompressedTexture|Uint8Array|null,on?:boolean,on2?:boolean){
  man=m;missed.length=0;fallbacks.clear();used.clear();signCount.clear();startP=m?Promise.resolve():null;pending.clear();loaderP=null;netBytes=0;
- entries=m?m.atlases.map(a=>{const t=make?make(a):null;return {atlas:a,state:t?'ready':'failed',tex:t,spent:false,why:t?undefined:'test'} as Entry;}):[];
- phase=m?'ready':'idle';if(on!==undefined)first=on;
+ if(on!==undefined)first=on;if(on2!==undefined)first2=on2;
+ entries=m?m.atlases.map(a=>{if(isOff(a))return {atlas:a,state:'off',tex:null,spent:false} as Entry;const t=make?make(a):null,raw=t instanceof Uint8Array;
+  return {atlas:a,state:t?'ready':'failed',tex:raw?null:t,px:raw?t:null,spent:false,why:t?undefined:'test'} as Entry;}):[];
+ phase=m?'ready':'idle';
 }

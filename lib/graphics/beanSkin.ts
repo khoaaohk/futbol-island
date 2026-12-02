@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {LUMBAR_HEIGHT,CHEST_HEIGHT} from './spineSurface';
+import {bakedPx} from '../town/texSource';
 import {shirtDigitAtlas,shirtInk,SHIRT_NUMBER_COVER_GLSL,BEAN_NUMBER_U,BEAN_DIGIT_HEIGHT,BEAN_NAME_U,BEAN_NAME_W,BEAN_NAME_H,BEAN_NAME_CAP} from './shirtNumbers';
 import {styleIndexRange} from './playerBatch';
 import {WATER_UNIFORMS} from './waterSurface';
@@ -266,6 +267,8 @@ let faceAtlas:T.Texture|undefined;
 export function beanFaceAtlas():T.Texture{
  if(faceAtlas)return faceAtlas;
  const W=FACE_CELL*FACE_COLS,H=FACE_CELL*FACE_ROWS;
+ // tex-more (Dec 2 2026, pb_tex): the packed bytes, downloaded (lossless): none of the 4 layer canvases is made or drawn
+ {const px=bakedPx('tex:bean-face:atlas');if(px)return faceAtlas=faceTexture(px,W,H);}
  const doc=typeof document!=='undefined'?document:undefined;
  const layers:Layer[]=['ink','white','pink','tear'];
  const canvases=doc?layers.map(()=>{const c=doc.createElement('canvas');c.width=W;c.height=H;return c;}):[];
@@ -283,6 +286,9 @@ function paintFaceAtlas(ctxs:CanvasRenderingContext2D[],W:number,H:number,layers
   paintCell(g,FACE_CELL,cell.eyes,cell.mouth,cell.e,layer);g.restore();});});
  const data=new Uint8Array(W*H*4);
  layers.forEach((_,li)=>{const src=ctxs[li].getImageData(0,0,W,H).data;for(let i=0;i<W*H;i++)data[i*4+li]=src[i*4+3];});
+ return faceTexture(data,W,H);
+}
+function faceTexture(data:Uint8Array,W:number,H:number){
  const t=new T.DataTexture(data,W,H,T.RGBAFormat,T.UnsignedByteType);
  t.flipY=false;t.colorSpace=T.NoColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
  t.anisotropy=4;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.name='bean-face-atlas';t.needsUpdate=true;

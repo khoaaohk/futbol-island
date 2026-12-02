@@ -41,6 +41,7 @@ __pycache__/
 !/public/island/p/
 /public/island/p/*
 !/public/island/p/*.ktx2
+!/public/island/p/*.rgbz
 !/public/island/p/[0-9a-f]*.json
 
 # tex-bake output (scripts/bake-textures.cjs; not deployed yet)

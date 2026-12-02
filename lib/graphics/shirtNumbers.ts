@@ -2,6 +2,7 @@ import * as T from 'three';
 import {LUMBAR_HEIGHT,CHEST_HEIGHT,SPINE_LIMIT} from './spineSurface';
 import {DIGIT_GLYPHS,DIGIT_HEIGHT} from './shirtDigits';
 import {simFormat,type LiveFormat,type SimFormat} from '../town/venues';
+import {bakedPx} from '../town/texSource';
 
 /*
  * Back numbers for the procedural rig, drawn in Barlow Condensed Bold (SIL OFL, outlines in
@@ -99,6 +100,8 @@ let atlas:T.Texture|undefined;
 /** Shared, lazily baked digit atlas: R = fill coverage, G = outline coverage (includes the fill). */
 export function shirtDigitAtlas():T.Texture{
  if(atlas)return atlas;
+ // tex-more (Dec 2 2026, pb_tex): the exact bytes this canvas uploads (flipY false: rows as drawn), downloaded; no canvas, no draw
+ const px=bakedPx('tex:shirt-digits:atlas');if(px)return atlas=digitTexture(new T.DataTexture(px,ATLAS_W,ATLAS_H,T.RGBAFormat,T.UnsignedByteType));
  const canvas=typeof document!=='undefined'?document.createElement('canvas'):undefined;
  const ctx=canvas?.getContext('2d');
  if(!canvas||!ctx||typeof Path2D==='undefined'){
@@ -117,10 +120,13 @@ export function shirtDigitAtlas():T.Texture{
   ctx.restore();
  });
  const texture=new T.CanvasTexture(canvas);texture.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */
+ return atlas=digitTexture(texture);
+}
+function digitTexture<X extends T.Texture>(texture:X):X{
  texture.flipY=false;texture.colorSpace=T.NoColorSpace;texture.anisotropy=4;
  texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=true;
- texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.name='shirt-digit-atlas';
- return atlas=texture;
+ texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.name='shirt-digit-atlas';texture.needsUpdate=true;
+ return texture;
 }
 
 // ---------------------------------------------------------------- panel geometry on the back

@@ -21,6 +21,7 @@
  */
 import * as T from 'three';
 import {comicOn,urlSearch} from './comicLook';
+import {bakedPx} from '../town/texSource';
 
 let flag:boolean|null=null;
 /** The comic effects are on: the look is on and `&fx=0` is not set. */
@@ -87,6 +88,8 @@ let atlas:T.Texture|null=null;
 /** The shared mask atlas (built once, on first use). */
 export function fxAtlas():T.Texture{
  if(atlas)return atlas;fxStats.atlasBuilds++;
+ // tex-more (Dec 2 2026, pb_tex): the exact bytes this canvas uploads (rows bottom-up = its flipY), downloaded; no canvas, no draw
+ {const px=bakedPx('tex:comic-fx:atlas'),n=FX_ATLAS.size;if(px){const t=new T.DataTexture(px,n,n,T.RGBAFormat,T.UnsignedByteType);t.flipY=false;t.colorSpace=T.NoColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=2;t.name='comic-fx-atlas';t.needsUpdate=true;atlas=t;return t;}}
  const {size,cell}=FX_ATLAS,canvas=document.createElement('canvas');canvas.width=canvas.height=size;const g=canvas.getContext('2d') as G|null;
  if(g)FX_CELLS.forEach((name,i)=>{const cx=(i%4)*cell+cell/2,cy=Math.floor(i/4)*cell+cell/2;g.save();g.beginPath();g.rect(cx-cell/2+1,cy-cell/2+1,cell-2,cell-2);g.clip();g.translate(cx,cy);g.scale(.92,.92);DRAW[name](g);g.restore();});
  const t=new T.CanvasTexture(canvas);t.colorSpace=T.NoColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=2;t.name='comic-fx-atlas';t.userData.keepCanvas=true;/* mem_canvas opt-out: module cache, outlives one island renderer */atlas=t;return t;
