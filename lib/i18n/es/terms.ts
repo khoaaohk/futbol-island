@@ -1014,8 +1014,8 @@ export const TERMS_ES:Readonly<Record<string,TermEs>>={
 
  'chip':{name:'Vaselina',also:'globito, picar el balón, sombrero al portero',
   short:'Un toque corto que levanta el balón por encima de un rival, muchas veces de un portero que salió de su línea.',
-  title:'¿Qué es una vaselina en el fútbol? El gol de vaselina',h1:'¿Qué es una vaselina en el fútbol?',
-  desc:'¿Qué es una vaselina en el fútbol? Un tiro corto que levanta el balón sobre un rival o un arquero adelantado. Cómo hacer un gol de vaselina, con diagrama.',
+  title:'Vaselina en el fútbol: qué es y cómo picar el balón',h1:'¿Qué es una vaselina en el fútbol?',
+  desc:'¿Qué es una vaselina en el fútbol? Una patada corta que levanta el balón sobre un rival o un arquero adelantado. Cómo picar el balón y cuándo, diagrama.',
   answer:'Una vaselina en el fútbol es un toque corto que levanta el balón por encima de un rival, con la punta del pie por debajo del balón. Un tiro de vaselina pasa por encima de un portero que salió de su línea de meta y cae dentro del arco.',
   scene:{title:'Una vaselina sobre el portero',caption:'El delantero número 9 quedó solo frente al arco, y el portero salió lejos de su línea de meta. El número 9 levanta el balón por encima de la cabeza del portero, y el balón cae dentro del arco.'},
   howTitle:'¿Cómo se pica un balón de fútbol?',how:['Levanta la vista y fíjate qué tan lejos de su línea está el portero.','Pon el pie de apoyo junto al balón.',
@@ -1205,8 +1205,8 @@ export const TERMS_ES:Readonly<Record<string,TermEs>>={
 
  'extra-time':{name:'Tiempo extra',also:'prórroga, tiempos extra, alargue',
   short:'Dos periodos más, de no más de 15 minutos cada uno, que se juegan cuando un partido de copa está empatado y necesita un ganador. En muchos países también se le llama prórroga.',
-  title:'Tiempo extra en el fútbol: cuánto dura la prórroga o alargue',h1:'¿Qué es el tiempo extra en el fútbol?',
-  desc:'El tiempo extra en el fútbol (prórroga o alargue) son dos tiempos de hasta 15 minutos si un partido que necesita ganador está empatado. Cómo funciona.',
+  title:'Tiempo extra en el fútbol: cómo funciona la prórroga',h1:'¿Qué es el tiempo extra en el fútbol?',
+  desc:'El tiempo extra en el fútbol son dos periodos más de hasta 15 minutos cada uno, si un partido que necesita ganador está empatado. Cómo funciona.',
   answer:'El tiempo extra en el fútbol son dos periodos más, de no más de 15 minutos cada uno, que se juegan si un partido que necesita un ganador termina empatado. En muchos países se le llama prórroga. Si el marcador sigue empatado después del tiempo extra, una tanda de penales decide el partido.',
   scene:{title:'El tiempo extra empieza con un saque inicial',caption:'El marcador está empatado después de los dos tiempos de un partido de copa, así que empieza el tiempo extra. Los dos equipos se forman en su propia mitad, y el número 9 hace el saque inicial desde el punto central con un pase atrás al número 10.'},
   howTitle:'¿Cómo funciona el tiempo extra?',howFact:{label:'Duración',value:'2 periodos de hasta 15 minutos'},quizHow:{q:'¿Cuál es verdad sobre el tiempo extra?',why:'El tiempo extra son dos periodos iguales de no más de 15 minutos cada uno. Solo se juega si las reglas de la competencia piden un ganador y el partido está empatado.'},

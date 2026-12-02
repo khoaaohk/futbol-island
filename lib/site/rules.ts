@@ -211,8 +211,8 @@ export const RULES:readonly Rule[]=([
   lessonIds:['bld_7_usekeeper','bld_9_usekeeper','expf_keeperposition'],cta:'bld_7_usekeeper',exhibitIds:['keeper-hands-1912'],links:[L.gk,L.cb,L.dm]},
  // ---- fouls and free kicks -----------------------------------------------------------------------------------------------
  {slug:'fouls-and-free-kicks',name:'Fouls and free kicks',law:'Laws 12 and 13',lawPage:'free-kicks/',
-  title:'Fouls in Soccer: Direct vs Indirect Free Kicks, for Kids',h1:'What are fouls in soccer? Direct and indirect free kicks',
-  desc:'Fouls in soccer in plain words: which fouls give a direct or an indirect free kick, when a foul is a card, the 10-yard wall rule, with a diagram.',
+  title:'Fouls in Soccer: List of Fouls and Free Kicks, for Kids',h1:'What are fouls in soccer? Direct and indirect free kicks',
+  desc:'Fouls in soccer, listed in plain words: which fouls give a direct or an indirect free kick, when a foul is a card, the 10-yard wall rule and a diagram.',
   answer:'A foul in soccer is an unfair action against an opponent, such as a trip, a push or a hold, and it gives the other team a free kick from where it happened. A direct free kick can be shot straight into the goal; an indirect free kick must touch another player first.',
   scenes:[{title:'A direct free kick and the wall',who:'10@50,72 8@38,70 9@64,88 !2@44,82 !4@48,82.5 !5@52,82.5 !6@56,82 !G@56,97 !3@70,90',ball:[50,73],zone:[38,73,62,82],passes:['50,73>40,99'],
    caption:'Number 10 takes a direct free kick outside the penalty area. Four defenders make a wall 10 yards from the ball, and the shaded space between the ball and the wall stays empty. Attackers must stay at least 1 yard from a wall of three or more defenders.'}],
@@ -264,8 +264,8 @@ export const RULES:readonly Rule[]=([
   /* Nov 23 2026 (GSC 28 days): the one-card term pages rank 14-17 for "what does a yellow/red card mean", this page 53. One intent
      per page: the term pages answer the meaning, this page is the full rules guide for both cards ("yellow and red card rules",
      "yellow card and red card in football", "penalty cards"), so its title and H1 no longer say "meaning". */
-  title:'Yellow and Red Card Rules: All 14 Card Offenses (Law 12)',h1:'Yellow and red card rules in soccer: every card offense',
-  desc:'The yellow and red card rules in soccer (football), Law 12: all 14 card offenses, two yellows make a red, and what happens to the team after a red card.',
+  title:'Yellow and Red Card Rules in Soccer (Football): All Offenses',h1:'Yellow and red card rules in soccer: every card offense',
+  desc:'The yellow and red card rules in soccer, the penalty cards of football (Law 12): all 14 card offenses, yellow vs red and what happens after a red card.',
   answer:'In soccer (football), a yellow card means a warning from the referee: the player keeps playing, but a second yellow in the same game becomes a red card. A red card means a sending-off for the rest of the game, and the team plays one player short, with no one to replace them.',
   scenes:[{title:'Stopping a clear chance to score',who:'9@52,74 7@80,66 8@40,58 !4@50,71 !5@28,72 !G@50,96',ball:[53,76],zone:[30,76,70,100],runs:['52,74>52,90'],
    caption:'Number 9 is through with only the goalkeeper ahead, and defender number 4 pulls number 9 back from behind. Stopping an obvious chance to score with a foul like this is a red card. The shaded space shows the open route to goal.'}],
@@ -474,8 +474,8 @@ export const RULES:readonly Rule[]=([
   lessonIds:['learn7_receive','learn9_receive','next7_shotreaction'],cta:'learn7_receive',links:[L.ages,L.f7,L.ball]},
  // ---- futsal rules -------------------------------------------------------------------------------------------------------
  {slug:'futsal-rules',name:'Futsal rules',law:'FIFA Futsal Laws of the Game',lawPage:'general-modifications/',
-  title:'Futsal Rules for Kids: Kick-Ins, Fouls, Clock and Scoring',h1:'Futsal rules vs soccer rules: the key differences',
-  desc:'The futsal rules for kids and parents: kick-ins, the four-second rule, no offside, accumulated fouls, time-outs, the stopped clock and keeping score.',
+  title:'Futsal Rules vs Soccer Rules: Key Differences in a Table',h1:'Futsal rules vs soccer rules: the key differences',
+  desc:'Futsal rules vs soccer rules in a table: kick-ins, four seconds, no offside, the foul count, time-outs, the stopped clock and scorekeeping, for kids.',
   answer:'Futsal is five-a-side soccer on a hard court, and it has its own Laws from FIFA. The biggest differences are a kick-in instead of a throw-in, four seconds to take every restart, no offside, a count of each team’s fouls, and as many substitutions as a team likes, made on the fly.',
   scenes:[{format:'futsal',title:'A futsal kick-in',who:'A@0,58 P@30,78 F@40,30 A@82,60 G@50,5 !A@14,66 !F@42,70 !A@70,52 !G@50,95',ball:[1,59],zone:[0,49,24,69],passes:['2,58>38,32'],
    caption:'A gold ala takes a kick-in from the touchline, with the ball still and on the line. Opponents stay out of the shaded space, 5 m from the ball. The kick has to be taken within four seconds, and here it goes back to the fixo, marked F.'}],

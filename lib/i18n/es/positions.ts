@@ -128,7 +128,7 @@ export const POSITIONS_ES:Readonly<Record<string,PositionEs>>={
     ['U13 and up','En 11v11 el 6 se coloca frente a los cuatro defensas como el enlace entre la defensa y el mediocampo.']],
    mistakes:['Perseguir el balón hacia adelante y dejar vacío el espacio frente a los defensas.','Recibir de espaldas al juego y girar directo hacia la presión.']}},
  'central-midfielder':{name:'Mediocampista central',short:'MC',numberLine:'Al mediocampista central muchas veces le dicen el 8.',
-  title:'Mediocampista central o volante: qué hace el medio centro',h1:'El mediocampista central en el fútbol',
+  title:'¿Qué hace un mediocampista central o volante? Para niños',h1:'El mediocampista central en el fútbol',
   desc:'Qué hace un mediocampista central (volante o interior) en el fútbol, para niños: une la defensa con el ataque. Dónde se para, sus hábitos y el número 8.',
   answer:'Un mediocampista central (en muchos países, volante; en España, centrocampista o interior), al que muchas veces llaman el 8, juega en el medio de la cancha, entre los defensas y los delanteros. El 8 ayuda en las dos áreas: defiende, conecta al equipo con pases cortos y corre hacia adelante para apoyar los ataques. Necesita buena condición física, un buen primer toque y ojos rápidos.',
   job:'Un mediocampista central es el jugador del medio de la cancha que conecta la defensa con el ataque.',

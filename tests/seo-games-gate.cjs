@@ -55,7 +55,7 @@ const WORD={12:'twelve',13:'thirteen',14:'fourteen',15:'fifteen'},CAP=w=>w[0].to
 for(const out of [...Array(1<<IDS.length).keys()].map(m=>IDS.filter((_,i)=>m&(1<<i)))){
  const w=world(out),n=15-out.length,word=WORD[n],tag=out.length?`without ${out.join(' + ')}`:'as released';
  assert.equal(w.catalog.ARCADE_GAME_COUNT,n,tag);assert.equal(w.games.GAMES_WORD,word,tag);assert.equal(w.games.GAME_PAGES.length,n,tag);
- assert(new RegExp(`^${n} `).test(w.games.GAMES_HUB.description)/* Dec 1 2026 batch 2: the hub description counts in digits */,`${tag}: the hub description counts ${word}`);
+ assert(new RegExp(`^${CAP(word)} `).test(w.games.GAMES_HUB.description),`${tag}: the hub description counts ${word}`);
  {const d=w.games.GAMES_HUB.description.length;assert(d>=120&&d<=155,`${tag}: hub description ${d} chars`);}
  assert(new RegExp(`${CAP(word)} football games`).test(w.feat),`${tag}: the Library counts ${word}`);
  for(const id of IDS){const {g,meta,drills}=w[id],c=CHECK[id],on=!out.includes(id),t=`${tag}, ${id}`;
