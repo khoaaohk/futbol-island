@@ -15,9 +15,11 @@ function load(file){file=path.resolve(ROOT,file);if(loaded.has(file))return load
  loaded.set(file,m.exports);return m.exports;}
 let n=0;const t=(name,fn)=>{try{fn();n++;}catch(e){console.error('FAIL',name);throw e;}};
 const CS=load('lib/graphics/characterStyle.ts'),P=load('lib/graphics/player.ts'),BM=load('lib/graphics/batchMeshes.ts');
+// mem_rigshare (Dec 1 2026): shared body parts are disposed at the cache's trim after their last user lets go (lib/graphics/rigGeometryCache.ts)
+const RC=load('lib/graphics/rigGeometryCache.ts');
 const inTree=root=>{const s=new Set();root.traverse(o=>{if(o.geometry)s.add(o.geometry);});return s;};
 /** Every geometry rig.dispose() disposes. */
-function disposedBy(rig){const seen=new Set(),orig=T.BufferGeometry.prototype.dispose;T.BufferGeometry.prototype.dispose=function(){seen.add(this);return orig.call(this);};try{rig.dispose();}finally{T.BufferGeometry.prototype.dispose=orig;}return seen;}
+function disposedBy(rig){const seen=new Set(),orig=T.BufferGeometry.prototype.dispose;T.BufferGeometry.prototype.dispose=function(){seen.add(this);return orig.call(this);};try{rig.dispose();RC.trimRigGeometry();}finally{T.BufferGeometry.prototype.dispose=orig;}return seen;}
 
 t('batchRigidMeshes reports the source geometries it took out of the tree',()=>{
  const g=new T.Group(),m=new T.MeshStandardMaterial(),a=new T.Mesh(new T.BoxGeometry(),m),b=new T.Mesh(new T.SphereGeometry(1,8,6),m),c=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());g.add(a,b,c);
@@ -43,9 +45,9 @@ t('forgetRigGeometry: a released classic part is no longer held (or disposed aga
  const gone=disposedBy(rig);for(const g of released)assert.ok(!gone.has(g),'released geometry left the list');
  P.forgetRigGeometry(new T.Group(),EMPTY);// unknown root: no-op
 });
-t('the island bridges call forgetRigGeometry where they release hidden classic parts',()=>{
+t('the island bridges call releaseRigPart (forget + dispose / release) where they release hidden classic parts',()=>{
  for(const f of ['lib/graphics/islandNpcs.ts','lib/graphics/remoteAvatars.ts']){const s=fs.readFileSync(path.join(ROOT,f),'utf8');
-  assert.match(s,/o\.geometry\.dispose\(\);forgetRigGeometry\(root,o\.geometry\);o\.geometry=RELEASED;/,f);}
+  assert.match(s,/releaseRigPart\(root,o\.geometry\);o\.geometry=RELEASED;/,f);}
 });
 t('world.ts: the static batching source lists are cleared after the last reader',()=>{
  const s=fs.readFileSync(path.join(ROOT,'lib/town/world.ts'),'utf8');

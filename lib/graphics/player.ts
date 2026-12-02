@@ -1,6 +1,8 @@
 import {acquireSpineSurfaces,applySpineSurface,LUMBAR_HEIGHT,CHEST_HEIGHT} from './spineSurface';
 import {keepCpu} from './geometryCopies';
 import {batchRigidMeshes} from './batchMeshes';
+import {acquireRigGeometry,isSharedRigGeometry,ownRigGeometry,releaseOrDispose} from './rigGeometryCache';
+import {memOn} from '../memSwitches';
 import type {JuggleTouch} from '../town/walkBall';
 import * as T from 'three';
 import type { CharacterCustomization } from '../town/customization';
@@ -396,12 +398,28 @@ export const ZIP_GRIP_POINT=[0,-ZIP_FORE,0] as const;
  *  here, so the old geometry's CPU arrays can go (~0.3 MB per townsperson or friend, ~75 MB on a busy island). */
 const rigGeometryLists=new WeakMap<T.Object3D,T.BufferGeometry[]>();
 export function forgetRigGeometry(root:T.Object3D,geometry:T.BufferGeometry){const list=rigGeometryLists.get(root);if(!list)return;const i=list.indexOf(geometry);if(i>=0)list.splice(i,1);}
+/** A bridge letting a hidden classic part go for good (islandNpcs / remoteAvatars releaseHiddenClassic): the rig forgets it and it is
+ *  disposed, or, when it is a shared body-part geometry (mem_rigshare, lib/graphics/rigGeometryCache.ts), this rig's use is released
+ *  (other rigs keep drawing it). A shared geometry this rig does not hold is left alone. */
+/** Copy on write (mem_rigshare): give one rig's mesh its own copy of a shared body-part geometry before editing its vertices. */
+export function ownRigPart(root:T.Object3D,mesh:T.Mesh):T.BufferGeometry{const list=rigGeometryLists.get(root);if(!list)return mesh.geometry;return ownRigGeometry(mesh,list);}
+export function releaseRigPart(root:T.Object3D,geometry:T.BufferGeometry){
+ const list=rigGeometryLists.get(root),i=list?list.indexOf(geometry):-1;
+ if(i>=0){list!.splice(i,1);releaseOrDispose(geometry);}else if(!isSharedRigGeometry(geometry))geometry.dispose();
+}
 export function createPlayer(id: string, team: string, mergeRigidParts=true, articulatedHands=true): PlayerRig {
   const root = keepCpu(new T.Group()), pelvis = new T.Group(), torso = new T.Group();pelvis.name='player-pelvis';// keepCpu: tap-to-talk / hover raycast a rig's triangles, and its looks are re-shaped later (lib/graphics/geometryCopies.ts)
   torso.name='armor-torso'; root.add(pelvis); pelvis.position.y = .88; pelvis.add(torso);
   const lumbar=new T.Group(),chest=new T.Group();lumbar.name='player-lumbar';chest.name='player-chest';
   lumbar.position.y=LUMBAR_HEIGHT;chest.position.y=CHEST_HEIGHT-LUMBAR_HEIGHT;torso.add(lumbar);lumbar.add(chest);
   const geometries: T.BufferGeometry[] = [], materials: T.Material[] = [];rigGeometryLists.set(root,geometries);
+  // mem_rigshare (Dec 1 2026): every body-part geometry below is the same for every rig (no per-character parameter: looks are
+  // materials, mesh scales and group scales), so it is made once and shared (lib/graphics/rigGeometryCache.ts); off = one set per rig.
+  const share=memOn('rigshare');
+  const shape=(key:string,make:()=>T.BufferGeometry)=>share?acquireRigGeometry(key,make):make();
+  const sphereGeo=(...a:ConstructorParameters<typeof T.SphereGeometry>)=>shape('Sphere:'+a.join(','),()=>new T.SphereGeometry(...a));
+  const cylinderGeo=(...a:ConstructorParameters<typeof T.CylinderGeometry>)=>shape('Cylinder:'+a.join(','),()=>new T.CylinderGeometry(...a));
+  const boxGeo=(...a:ConstructorParameters<typeof T.BoxGeometry>)=>shape('Box:'+a.join(','),()=>new T.BoxGeometry(...a));
   const seed = Array.from(id).reduce((n, c) => n + c.charCodeAt(0), 0);
   const material = (color: string) => { const m = new T.MeshStandardMaterial({ color, roughness: .82 }); materials.push(m); return m; };
   const shirt = material(team === 'home' ? '#edb957' : '#356478');
@@ -414,21 +432,21 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     m.castShadow = true; m.receiveShadow = true; m.userData.playerId = id; parent.add(m); return m;
   };
   const ellipsoid = (parent: T.Group, mat: T.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
-    const m = mesh(new T.SphereGeometry(1, 16, 12), mat, parent, x, y, z); m.scale.set(sx, sy, sz); return m;
+    const m = mesh(sphereGeo(1, 16, 12), mat, parent, x, y, z); m.scale.set(sx, sy, sz); return m;
   };
-  const segment = (parent: T.Group, mat: T.Material, length: number, top: number, bottom: number) => mesh(new T.CylinderGeometry(top, bottom, length, 12), mat, parent, 0, -length / 2);
+  const segment = (parent: T.Group, mat: T.Material, length: number, top: number, bottom: number) => mesh(cylinderGeo(top, bottom, length, 12), mat, parent, 0, -length / 2);
   // An athletic silhouette: tapered waist, broad shoulders and an oval ribcage.
   const spineSurfaces=acquireSpineSurfaces();
   const jersey=new T.Mesh(spineSurfaces.male,shirt);jersey.name='player-jersey';jersey.castShadow=true;jersey.receiveShadow=true;jersey.userData.playerId=id;torso.add(jersey);
   // Hidden back-number panel on the jersey (shares its morphs); shown by setShirtNumber.
   const shirtNumber=createShirtNumber(jersey,shirt);
   ellipsoid(chest, trim, 0, .49-CHEST_HEIGHT, 0, .115, .028, .085);
-  mesh(new T.CylinderGeometry(.063, .073, .11, 12), skin, chest, 0, .535-CHEST_HEIGHT);
+  mesh(cylinderGeo(.063, .073, .11, 12), skin, chest, 0, .535-CHEST_HEIGHT);
   const head = new T.Group(); head.name='player-head';head.position.set(0, .69-CHEST_HEIGHT, .005); chest.add(head);
   ellipsoid(head, skin, 0, 0, 0, .127, .17, .125);
   ellipsoid(head, skin, 0, -.015, .12, .033, .036, .04);
   for (const side of [-1,1]) ellipsoid(head, skin, side * .126, -.008, 0, .026, .044, .029);
-  const cap = mesh(new T.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * .52), hair, head, 0, .045, -.01);
+  const cap = mesh(sphereGeo(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * .52), hair, head, 0, .045, -.01);
   cap.scale.set(.131, seed % 3 === 0 ? .15 : .125, .13);
   const legs: { hip: T.Group; knee: T.Group; ankle: T.Group }[] = [];
   const arms: { shoulder: T.Group; elbow: T.Group; hand:T.Group }[] = [];
@@ -439,7 +457,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const knee = new T.Group(); knee.name=side<0?'left-knee':'right-knee'; knee.position.y = -.43; hip.add(knee);
     ellipsoid(knee, skin, 0, 0, .008, .066, .069, .067);
     segment(knee, skin, .40, .067, .045);
-    const stocking = mesh(new T.CylinderGeometry(.063, .043, .27, 12), sock, knee, 0, -.265);
+    const stocking = mesh(cylinderGeo(.063, .043, .27, 12), sock, knee, 0, -.265);
     const ankle = new T.Group(); ankle.name=side<0?'left-ankle':'right-ankle'; ankle.position.y = -.40; knee.add(ankle);
     ellipsoid(ankle, boot, 0, -.025, .062, .071, .054, .145);
     ellipsoid(ankle, trim, side * .058, -.012, .067, .014, .016, .065);
@@ -455,27 +473,28 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   }
   const longHair=new T.Group();longHair.name='female-long-hair';head.add(longHair);longHair.visible=false;
   // A low side ponytail stays clear of the jetpack; cheek-length strands frame the face.
-  const hairCurve=new T.CatmullRomCurve3([new T.Vector3(.015,.035,-.135),new T.Vector3(.045,-.1,-.19),new T.Vector3(.16,-.29,-.19),new T.Vector3(.205,-.46,-.12)]);
-  mesh(new T.TubeGeometry(hairCurve,16,.062,8,false),hair,longHair).name='long-ponytail';
+  const hairCurve=()=>new T.CatmullRomCurve3([new T.Vector3(.015,.035,-.135),new T.Vector3(.045,-.1,-.19),new T.Vector3(.16,-.29,-.19),new T.Vector3(.205,-.46,-.12)]);
+  mesh(shape('Tube:long-ponytail:16,.062,8',()=>new T.TubeGeometry(hairCurve(),16,.062,8,false)),hair,longHair).name='long-ponytail';
   ellipsoid(longHair,hair,.205,-.46,-.12,.052,.078,.055);
   const tie=ellipsoid(longHair,trim,.035,-.055,-.175,.066,.024,.061);tie.rotation.z=-.18;
   for(const side of [-1,1]){const strand=ellipsoid(longHair,hair,side*.123,-.105,.012,.038,.205,.083);strand.rotation.z=side*.12;}
   const fringe=ellipsoid(longHair,hair,-.035,.115,.072,.115,.045,.075);fringe.rotation.z=-.3;
 
-  const captainBand=mesh(new T.CylinderGeometry(.098,.098,.065,12),trim,arms[0].shoulder,0,-.1);captainBand.visible=false;
-  const explorerHat=mesh(new T.CylinderGeometry(.2,.2,.035,16),shorts,head,0,.145);explorerHat.visible=false;
-  const stripe=mesh(new T.BoxGeometry(.29,.065,.018),trim,chest,0,.28-CHEST_HEIGHT,.137);stripe.visible=false;
-  const jacketZip=mesh(new T.BoxGeometry(.012,.34,.018),trim,lumbar,0,.23-LUMBAR_HEIGHT,.14);jacketZip.visible=false;
+  const captainBand=mesh(cylinderGeo(.098,.098,.065,12),trim,arms[0].shoulder,0,-.1);captainBand.visible=false;
+  const explorerHat=mesh(cylinderGeo(.2,.2,.035,16),shorts,head,0,.145);explorerHat.visible=false;
+  const stripe=mesh(boxGeo(.29,.065,.018),trim,chest,0,.28-CHEST_HEIGHT,.137);stripe.visible=false;
+  const jacketZip=mesh(boxGeo(.012,.34,.018),trim,lumbar,0,.23-LUMBAR_HEIGHT,.14);jacketZip.visible=false;
   // Only invariant same-material pieces sharing one animated joint are merged.
   // Clothing switches, hair, joint pivots and costume attachments remain independent.
   // Memory (QA Nov 14 2026): the merged pieces' own geometries left the tree but stayed in `geometries` (only for dispose), ~12 per
   // rig x every townsperson / player / visitor: ~90 MB of CPU-side arrays on the island. They were never drawn (merged at build), so
   // they go now; nothing else holds the removed meshes.
   if(mergeRigidParts){const sources:T.BufferGeometry[]=[];for(const joint of [head,...legs.map(leg=>leg.knee),...arms.map(arm=>arm.elbow)]){
-    geometries.push(...batchRigidMeshes(joint,sources));
+    geometries.push(...batchRigidMeshes(joint,sources,share?acquireRigGeometry:undefined));
     for(const child of joint.children)if(child instanceof T.Mesh)child.userData.playerId=id;
   }
-  if(sources.length){const gone=new Set(sources);for(const g of sources)g.dispose();for(let i=geometries.length;i-->0;)if(gone.has(geometries[i]))geometries.splice(i,1);}}
+  if(sources.length){const gone=new Map<T.BufferGeometry,number>();for(const g of sources){releaseOrDispose(g);gone.set(g,(gone.get(g)??0)+1);}// shared sources (mem_rigshare): one release and one list entry per part
+    for(let i=geometries.length;i-->0;)if((gone.get(geometries[i])??0)>0&&gone.set(geometries[i],gone.get(geometries[i])!-1))geometries.splice(i,1);}}
   // Body meshes are rigid relative to animated joint groups. Cache only their
   // local matrices; world matrices still follow every joint and parent change.
   const cacheBodyTransforms=()=>root.traverse(object=>{if(object instanceof T.Mesh){object.updateMatrix();object.matrixAutoUpdate=false;}});
@@ -1985,5 +2004,5 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   // Bean skin hook (lane A, lib/graphics/beanSkin.ts): hides the classic meshes and attaches the bean in 'bean' style.
   // Lane E (lib/graphics/beanCostumes.ts) wraps the skinned rig for bean-fitted costumes; a no-op in classic style.
   return attachBeanCostumes(attachBeanSkin({ root, update, dribbleContact, setDribbleFeel:(on:boolean)=>{feelOn=on;if(!on)feelLive=false;}, get dribblePress(){return feelLive?feel.press:0;}, ballContact:(side:-1|1,out:T.Vector3)=>{if(dribbleActive)return laneContact(out);root.updateWorldMatrix(true,true);legs[side===-1?0:1].ankle.localToWorld(out.copy(contactOffsets[side===-1?0:1]).divideScalar(P.legs));const forward=(out.x-root.position.x)*Math.sin(yaw)+(out.z-root.position.z)*Math.cos(yaw);if(forward<contactLead){out.x+=Math.sin(yaw)*(contactLead-forward);out.z+=Math.cos(yaw)*(contactLead-forward);}
- out.y=Math.max(root.position.y+.19,out.y);return out;}, get juggleHead(){return juggleHead;}, get headTop(){const b=root.userData.beanBody as {attach:{headTop:{y:number}}}|undefined;return b?(.88+(P.legs-1)*.83+b.attach.headTop.y+.03)*Math.abs(root.scale.y):undefined;}, get rideTurnRoll(){return rideTurnRoll;}, get bikeRoll(){return bikeRoll;}, get gaitPhase(){return phase;}, get profileScale(){return profileScale;}, get profile(){return P;}, setAppearance, setProfile, setShirtNumber:shirtNumber.set, setBeanLook:(look:BeanLook,outfit:Outfit)=>{void look;void outfit;}, setExpression:(e:BeanExpression)=>{void e;}, handPositions:(left:T.Vector3,right:T.Vector3)=>{root.updateWorldMatrix(true,true);arms[0].elbow.localToWorld(left.set(0,-.265,0));arms[1].elbow.localToWorld(right.set(0,-.265,0));}, dispose: () => { clubCostume?.dispose();shirtNumber.dispose();spineSurfaces.dispose();geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); root.removeFromParent(); } },{root,pelvis,torso,lumbar,chest,head,arms,legs},id,team,articulatedHands,characterStyle()));
+ out.y=Math.max(root.position.y+.19,out.y);return out;}, get juggleHead(){return juggleHead;}, get headTop(){const b=root.userData.beanBody as {attach:{headTop:{y:number}}}|undefined;return b?(.88+(P.legs-1)*.83+b.attach.headTop.y+.03)*Math.abs(root.scale.y):undefined;}, get rideTurnRoll(){return rideTurnRoll;}, get bikeRoll(){return bikeRoll;}, get gaitPhase(){return phase;}, get profileScale(){return profileScale;}, get profile(){return P;}, setAppearance, setProfile, setShirtNumber:shirtNumber.set, setBeanLook:(look:BeanLook,outfit:Outfit)=>{void look;void outfit;}, setExpression:(e:BeanExpression)=>{void e;}, handPositions:(left:T.Vector3,right:T.Vector3)=>{root.updateWorldMatrix(true,true);arms[0].elbow.localToWorld(left.set(0,-.265,0));arms[1].elbow.localToWorld(right.set(0,-.265,0));}, dispose: () => { clubCostume?.dispose();shirtNumber.dispose();spineSurfaces.dispose();geometries.forEach(releaseOrDispose);geometries.length=0; materials.forEach(m => m.dispose()); root.removeFromParent(); } },{root,pelvis,torso,lumbar,chest,head,arms,legs},id,team,articulatedHands,characterStyle()));
 }
