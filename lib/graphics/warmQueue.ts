@@ -28,12 +28,12 @@ const DEPTH_SIDE:Record<number,number>={[T.FrontSide]:T.BackSide,[T.BackSide]:T.
  *    linked (the driver links off the main thread; completion is polled with COMPLETION_STATUS_KHR through three's isReady, never a
  *    synchronous status getter); without it (Firefox, maybe iOS) one compile per step and its link is forced (getUniforms) in a LATER
  *    step, at most one per TOUCH_GAP_MS, so the wait lands in an idle frame and not at first sight. No step while paused (a match, a
- *    lesson, a hidden tab), on a frame over OVER_MS, or before START_MS after the first frame.
+ *    lesson, a hidden tab, flying / riding: Town), on a frame over OVER_MS, or before START_MS after the first frame.
  *  - Nothing is drawn, nothing uploaded, nothing allocated but the twins' depth materials (tiny) and one 1x1 target.
  *  - Late report: Town calls frameStart / frameEnd around its main render; programs made in between were linked at first sight anyway:
  *    `warm:late <name>` (first LATE_MAX names) in the load beacon.
  */
-export const SLICE_MS=3,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=60,START_MS=2000,PASS_GAP_MS=6000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
+export const SLICE_MS=2,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
 
 type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
 type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
@@ -162,7 +162,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
    // no KHR: force one earlier compile's link now (an idle frame), never more than one per TOUCH_GAP_MS
    if(!parallel&&toTouch.length&&t-lastTouch>=TOUCH_GAP_MS){const p=toTouch.shift()!;try{p.getUniforms?.();}catch{}lastTouch=now();stats.msWork+=lastTouch-t;stats.maxStepMs=Math.max(stats.maxStepMs,lastTouch-t);jobsReady();return;}
    const end=t+SLICE_MS;let made=0;
-   if(island&&!jobs.length)scan(t+1);
+   if(island&&!jobs.length)scan(t+.7);
    while(now()<end&&made<MAX_NEW&&(parallel?inFlight.length<MAX_IN_FLIGHT:toTouch.length===0)){
     const it=next();if(!it)break;const m=compileItem(it);stats.compiled++;made+=m.length;noteMade(it.job,m);
    }
