@@ -122,7 +122,7 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    *  in view near the stadium, the static card otherwise (stadiumFeed.ts). tier = the heat tier. Desktop keeps the crowd and the
    *  flags in the broadcast picture (the tighter framing shows the far stand); phones hide them (heat). */
   // phones hide EVERY crowd block (Nov 30: since the 8-block split `crowd.mesh` was block 0 only and 7 blocks drew into the feed)
-  feed(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,tier:number,busy?:()=>boolean){return feed.update(renderer,scene,camera,nowMs,dc,live?ball:null,tier,ports.phone?[screen.mesh,...crowd.meshes,crowd.flags]:[screen.mesh],live?score:null,held(),busy);},
+  feed(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,tier:number,busy?:()=>boolean,grounded=true){return feed.update(renderer,scene,camera,nowMs,dc,live?ball:null,tier,ports.phone?[screen.mesh,...crowd.meshes,crowd.flags]:[screen.mesh],live?score:null,held(),busy,grounded);},
   get broadcast(){return feed;},
   /** Teardown: the crowd, both screen faces and the feed's render target. */
   dispose(){crowd.dispose();screen.dispose();feed.dispose();},

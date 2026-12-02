@@ -27,9 +27,9 @@
  *                   there if over budget, back up on leaving; never below tier 3, hysteresis)
  *   lag_stadres=1   (owner's call) phones above 2.0 draw at 2.0 inside the stadium area while a match is on; no effect at <= 2.0
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'feed'|'lights'|'matchidle'|'stadheat'|'stadres';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium five ship dark (Dec 2). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','feed','lights','matchidle','stadheat','stadres'];
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','feed','feedfps','lights','matchidle','stadheat','stadres'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name);try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();

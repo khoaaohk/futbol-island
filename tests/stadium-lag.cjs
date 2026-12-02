@@ -13,7 +13,7 @@ let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){f
 const L=load('lib/town/stadiumLag.ts'),S=load('lib/lagSwitches.ts');
 
 ok('lagOn: the five stadium switches are OFF by default, &lag_<name>=1 turns one on, lag=0 keeps all off',()=>{
- for(const n of ['feed','lights','matchidle','stadheat','stadres']){assert.equal(S.lagOn(n,''),false);assert.equal(S.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(S.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(S.lagOn(n,'?lag_'+n+'=0'),false);}
+ for(const n of ['feed','feedfps','lights','matchidle','stadheat','stadres']){assert.equal(S.lagOn(n,''),false);assert.equal(S.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(S.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(S.lagOn(n,'?lag_'+n+'=0'),false);}
  assert.equal(S.lagOn('res',''),true);// the Dec 1 defaults are untouched
 });
 
@@ -49,6 +49,13 @@ ok('lag_feed: off = Nov 30 rules pinned (12 / 8 / 6 fps, still alone watches); o
  assert.equal(L.feedLagWatch({cover:0,still:false,seated:true}),'still');
  assert.equal(L.feedLagFps('still',0),8);assert.equal(L.feedLagFps('moving',0),6);assert.equal(L.feedLagFps('still',2),6);
  for(const w of ['still','moving'])for(const t of [0,1,2,3])assert.ok(L.feedLagFps(w,t)>=6&&L.feedLagFps(w,t)<=10);
+});
+
+ok('lag_feed: never starts in flight / on a ride / running past; the first picture needs the prewarm and standing still on foot',()=>{
+ assert.equal(L.feedMayRun(true,4,false),true);assert.equal(L.feedMayRun(true,8.5,false),false);assert.equal(L.feedMayRun(false,0,false),false);assert.equal(L.feedMayRun(false,30,true),true);
+ const s=o=>L.feedMayStart({grounded:true,still:true,seated:false,warmed:true,...o});
+ assert.equal(s({}),true);assert.equal(s({warmed:false}),false);assert.equal(s({still:false}),false);assert.equal(s({grounded:false}),false);assert.equal(s({grounded:false,still:false,seated:true}),true);
+ assert.ok(L.FEED_WARM_MS<=4&&L.FEED_WARM_AHEAD>0);
 });
 
 ok('lag_feed: target size by the picture height on the display, with hysteresis',()=>{
@@ -91,7 +98,7 @@ ok('lag_stadheat: off = no zone calls, the governor is unchanged; on = one tier 
 ok('wiring: each fix sits behind its switch; the off paths are today\'s code',()=>{
  const feed=read('lib/town/stadiumFeed.ts'),fl=read('lib/town/fieldLighting.ts'),fr=read('lib/town/fieldRuntime.ts'),ih=read('lib/graphics/islandHeat.ts'),town=read('components/Town.tsx'),warm=read('lib/town/islandWarm.ts');
  assert.match(feed,/const lag=lagOn\('feed'\)/);assert.match(feed,/toneMapped:!lag/);assert.match(feed,/if\(lag\)\{target\.texture\.internalFormat='RGBA8';\(target as unknown as \{isXRRenderTarget:boolean\}\)\.isXRRenderTarget=true;\}/);
- assert.match(feed,/\(lag\?feedLagWatch:feedWatch\)/);assert.match(feed,/\(lag\?feedLagFps:feedPhoneFps\)/);assert.match(feed,/if\(mode==='off'\)\{show\('none'\);if\(lag&&target\)release\(\);return false;\}/);
+ assert.match(feed,/\(lag\?feedLagWatch:feedWatch\)/);assert.match(feed,/\(lagFps\?feedLagFps:feedPhoneFps\)/);assert.match(feed,/lagFps=lag&&lagOn\('feedfps'\)/);assert.match(feed,/if\(mode==='off'\)\{show\('none'\);if\(lag&&target\)release\(\);return false;\}/);
  assert.match(fl,/const oneSpot=lagOn\('lights'\)/);assert.match(fl,/\(oneSpot\?\[0\]:\[0,1,2,3\]\)/);assert.match(warm,/i<\(lagOn\('lights'\)\?1:4\)/);
  assert.match(fr,/lagIdle=lagOn\('matchidle'\)/);assert.match(fr,/const idleStadium=lagIdle&&v\.id==='stadium'/);assert.match(fr,/const immediate=!idleStadium&&\(visible\|\|viewingFormat===v\.id\|\|camDistance<sphere\.radius\+45\|\|e\.humans\.size>0\)/);
  assert.match(ih,/stadRes=lagOn\('stadres'\),stadHeat=lagOn\('stadheat'\)/);assert.match(town,/const stadLag=lagOn\('stadheat'\)\|\|lagOn\('stadres'\)/);assert.match(town,/if\(stadLag\)\{stadArea=stadiumArea/);

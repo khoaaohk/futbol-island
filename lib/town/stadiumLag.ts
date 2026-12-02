@@ -41,6 +41,15 @@ export function feedLagWatch(o:{cover:number;still:boolean;seated:boolean}):Feed
  return o.still?'still':'moving';
 }
 export const feedLagFps=(watch:FeedLagWatch,tier:number)=>tier>=2?FEED_LAG_FPS.hot:watch==='moving'?FEED_LAG_FPS.moving:FEED_LAG_FPS.still;
+/** No feed picture faster than this (m/s, the camera): walking and jogging keep it, a ride / flight / sprint past does not. */
+export const FEED_RUN_SPEED=8;
+/** A picture may render this frame: seated, or on foot (not airborne, not on a ride) and not faster than FEED_RUN_SPEED. */
+export const feedMayRun=(grounded:boolean,speed:number,seated:boolean)=>seated||grounded&&speed<=FEED_RUN_SPEED;
+/** The FIRST picture (the target, the overlay, the first render) also needs the prewarm done and the player standing still on foot
+ *  or seated: flying or running past never starts the feed (SMOOTH-15-FLIGHT: a 459-647 ms first-render freeze in flight). */
+export const feedMayStart=(o:{grounded:boolean;still:boolean;seated:boolean;warmed:boolean})=>o.warmed&&(o.seated||o.grounded&&o.still);
+/** The prewarm starts this far (m) outside FEED_RADIUS while a match is live there, and spends at most FEED_WARM_MS a frame. */
+export const FEED_WARM_AHEAD=60,FEED_WARM_MS=4;
 /** Render-target sizes: full (today's phone size) and small, for a screen that covers few pixels of the display. */
 export const FEED_TARGETS={full:{w:384,h:216},small:{w:256,h:144}} as const;
 export type FeedTargetSize=keyof typeof FEED_TARGETS;

@@ -26,12 +26,14 @@ import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
 import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';
 import {lagOn} from '../lagSwitches';
-import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,FEED_TARGETS,type FeedTargetSize} from './stadiumLag';
+import {feedLagWatch,feedLagFps,feedTargetSize,feedPixelHeight,feedMayRun,feedMayStart,FEED_TARGETS,FEED_WARM_AHEAD,FEED_WARM_MS,type FeedTargetSize} from './stadiumLag';
 
 // lag_feed (Dec 2 2026, STADIUM-LAG-DEC2.md "fixes"; default OFF): (a) the target is flagged like the comic pass's own target (an "XR"
 // target, sRGB, plain RGBA8), so three builds the SAME program keys as the main pass (tone mapping + sRGB output): the feed reuses the
 // island's programs instead of linking ~209 render-target variants; the picture is stored finished and the back face decodes it
-// (no second tone map). (b) phones 8 fps still / 6 moving / 6 hot. (c) a picture only while it is large enough to read or the player
+// (no second tone map); a budgeted prewarm (<= 4 ms a frame) links the few remaining programs and uploads the bowl's textures, and the
+// FIRST picture waits for it and for the player standing still on foot (never in flight / on a ride / running past: SMOOTH-15-FLIGHT's
+// 459-647 ms first-render freeze). (b) &lag_feedfps=1: phones 8 fps still / 6 moving / 6 hot (today 12 / 8 / 6). (c) a picture only while it is large enough to read or the player
 // is seated (standing still alone no longer draws a far, small screen); otherwise the last picture holds, then the still card.
 // (d) a 256 × 144 target while the picture covers few device pixels (hysteresis). (e) the target, its material and the overlay are
 // freed when the player leaves the card radius. Off: exactly the Nov 30 behaviour below.
@@ -156,12 +158,43 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
  let mesh:T.Mesh|null=null,cardMat:T.MeshBasicMaterial|null=null,feedMat:T.MeshBasicMaterial|null=null,cardTex:T.CanvasTexture|null=null;
  let target:T.WebGLRenderTarget|null=null,cam:T.PerspectiveCamera|null=null,warm:'cold'|'warming'|'ready'='cold',last=-Infinity,mode:FeedMode='off',showing:'card'|'feed'|'none'='none';
  let overlay:HTMLCanvasElement|null=null,overlayTex:T.CanvasTexture|null=null,overlayShown='',logo:HTMLImageElement|null=null,logoReady=false,rendered=-Infinity;
- const lag=lagOn('feed');let size:FeedTargetSize='full';const buf=new T.Vector2();
+ const lag=lagOn('feed'),lagFps=lag&&lagOn('feedfps');/* the 8 / 6 / 6 fps diet: its own switch (a visible change while watching) */let size:FeedTargetSize='full',camSpeed=0;const buf=new T.Vector2();
+ // lag_feed prewarm: the programs the feed (and the first sight of the match) will need, compiled a chunk per frame (<= FEED_WARM_MS)
+ // into a 1 × 1 target with the main pass's keys, and the bowl's textures uploaded one per frame; the back face's own material too.
+ let warm2:'cold'|'list'|'done'='cold',warmList:T.Object3D[]=[],warmAt=0,warmRT:T.WebGLRenderTarget|null=null,warmProxy:T.Mesh|null=null;
+ const texSeen=new Set<T.Texture>(),texQueue:T.Texture[]=[],uOverlay={value:null as T.Texture|null},chunk=new T.Object3D();let chunkItems:T.Object3D[]=[];
+ chunk.traverse=(cb:(o:T.Object3D)=>void)=>{for(const o of chunkItems)cb(o);};chunk.traverseVisible=()=>{};// one light scan per frame (targetScene), only this chunk's materials
+ function makeFeedMat(map:T.Texture){
+  const m=new T.MeshBasicMaterial({map,toneMapped:!lag});
+  m.onBeforeCompile=sh=>{sh.uniforms.uOverlay=uOverlay;
+   if(lag)sh.fragmentShader=FEED_DECODE+'\n'+sh.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\n vec4 sampledDiffuseColor=texture2D(map,vMapUv);sampledDiffuseColor.rgb=feedDecode(sampledDiffuseColor.rgb);diffuseColor*=sampledDiffuseColor;\n#endif');
+   sh.fragmentShader='uniform sampler2D uOverlay;\n'+sh.fragmentShader.replace('#include <tonemapping_fragment>',`#include <tonemapping_fragment>
+ vec4 feedOv=texture2D(uOverlay,vMapUv);gl_FragColor.rgb=mix(gl_FragColor.rgb,feedOv.rgb,feedOv.a);`);};
+  m.customProgramCacheKey=()=>lag?'stadium-feed-overlay-srgb':'stadium-feed-overlay';
+  return m;
+ }
+ function prewarm(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera){
+  if(warm2==='done')return;
+  if(warm2==='cold'){warm2='list';warmAt=0;warmList=[];scene.traverse(o=>{if(((o as T.Mesh).isMesh||(o as T.Points).isPoints||(o as T.Line).isLine||(o as T.Sprite).isSprite)&&!feedLiteHides(o))warmList.push(o);});
+   warmRT=new T.WebGLRenderTarget(1,1,{depthBuffer:true,colorSpace:T.SRGBColorSpace});warmRT.texture.internalFormat='RGBA8';(warmRT as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;
+   if(!feedMat){const ph=new T.Texture();ph.colorSpace=T.SRGBColorSpace;feedMat=makeFeedMat(ph);}
+   if(mesh){warmProxy=new T.Mesh(mesh.geometry,feedMat);warmProxy.matrixAutoUpdate=false;warmProxy.matrixWorld.copy(mesh.matrixWorld);warmList.push(warmProxy);}
+   stats.warmList=warmList.length;return;}
+  const t0=performance.now(),prev=renderer.getRenderTarget();chunkItems=[];
+  try{renderer.setRenderTarget(warmRT);
+   // small chunks (one light scan each), re-checking the clock after each: a frame stops as soon as it has spent its budget
+   while(warmAt<warmList.length&&performance.now()-t0<FEED_WARM_MS*.6){chunkItems=warmList.slice(warmAt,warmAt+6);warmAt+=chunkItems.length;
+    for(const o of chunkItems){const ms=(o as T.Mesh).material;for(const m of (Array.isArray(ms)?ms:ms?[ms]:[]) as T.Material[])for(const v of Object.values(m))if(v&&(v as T.Texture).isTexture&&!texSeen.has(v as T.Texture)){texSeen.add(v as T.Texture);texQueue.push(v as T.Texture);}}
+    renderer.compile(chunk,camera,scene);stats.warmed+=chunkItems.length;}
+   if(texQueue.length&&performance.now()-t0<FEED_WARM_MS){const t=texQueue.shift()!;try{renderer.initTexture(t);stats.warmTex++;}catch{}}
+  }catch{warmAt=warmList.length;}finally{renderer.setRenderTarget(prev);chunkItems=[];}
+  if(warmAt>=warmList.length&&!texQueue.length){warm2='done';warmRT?.dispose();warmRT=null;warmList=[];warmProxy=null;texSeen.clear();}
+ }
  const frustum=new T.Frustum(),feedFrustum=new T.Frustum(),pv=new T.Matrix4(),box=new T.Box3(new T.Vector3(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z-.05),new T.Vector3(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y+BACK_FACE.h/2,BACK_FACE.z+.05));
  const shot={x:0,y:0,z:0},aim={x:0,y:0,z:0},hidden:T.Object3D[]=[];
  // The damped camera state (per axis: value + velocity).
  const P={x:{x:0,v:0},y:{x:0,v:0},z:{x:0,v:0}},A={x:{x:0,v:0},y:{x:0,v:0},z:{x:0,v:0}},Fv={x:20,v:0};
- const stats={renders:0,skippedHidden:0,overlayDraws:0,snaps:0,held:0,waited:0,lite:0,cover:0,watch:'none' as FeedWatch,lag,size:'full' as FeedTargetSize,px:0,freed:0,resized:0};
+ const stats={renders:0,skippedHidden:0,overlayDraws:0,snaps:0,held:0,waited:0,lite:0,cover:0,watch:'none' as FeedWatch,lag,size:'full' as FeedTargetSize,px:0,freed:0,resized:0,warmList:0,warmed:0,warmTex:0};
  // Watching state: the camera's speed (m/s) and how long it has been still; the lite hide list and when it was scanned.
  const lastCam=new T.Vector3(NaN,NaN,NaN),corners=[0,1,2,3].map(()=>new T.Vector3());let stillFor=0,lastMs2=NaN,liteAt=-Infinity,liteKids=-1;const lite:T.Object3D[]=[];
  corners[0].set(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z);corners[1].set(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z);
@@ -199,13 +232,8 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
   overlayTex=new T.CanvasTexture(overlay);overlayTex.colorSpace=T.SRGBColorSpace;overlayTex.generateMipmaps=false;overlayTex.minFilter=T.LinearFilter;
   // Tone mapping happens when the feed is drawn into the frame (the target holds the linear picture), so it matches the view; the
   // overlay mixes in after it (graphics keep their own colours), on the same uv as the picture.
-  feedMat=new T.MeshBasicMaterial({map:target.texture,toneMapped:!lag});
-  const uOverlay={value:overlayTex};
-  feedMat.onBeforeCompile=sh=>{sh.uniforms.uOverlay=uOverlay;
-   if(lag)sh.fragmentShader=FEED_DECODE+'\n'+sh.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\n vec4 sampledDiffuseColor=texture2D(map,vMapUv);sampledDiffuseColor.rgb=feedDecode(sampledDiffuseColor.rgb);diffuseColor*=sampledDiffuseColor;\n#endif');
-   sh.fragmentShader='uniform sampler2D uOverlay;\n'+sh.fragmentShader.replace('#include <tonemapping_fragment>',`#include <tonemapping_fragment>
- vec4 feedOv=texture2D(uOverlay,vMapUv);gl_FragColor.rgb=mix(gl_FragColor.rgb,feedOv.rgb,feedOv.a);`);};
-  feedMat.customProgramCacheKey=()=>lag?'stadium-feed-overlay-srgb':'stadium-feed-overlay';
+  if(feedMat)feedMat.map=target.texture;else feedMat=makeFeedMat(target.texture);// lag_feed: the prewarmed material (same program)
+  uOverlay.value=overlayTex;
   cam=new T.PerspectiveCamera(20,spec.w/spec.h,1,FEED_FAR);cam.userData.broadcastFeed=true;// sponsor "seen" counts skip it (surfaces.ts)
   warm='warming';
   const r=renderer as T.WebGLRenderer&{compileAsync?:(s:T.Object3D,c:T.Camera)=>Promise<unknown>};
@@ -238,6 +266,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
  function release(){
   if(mesh&&mesh.material===feedMat&&cardMat)mesh.material=cardMat;
   feedMat?.dispose();overlayTex?.dispose();target?.dispose();feedMat=null;overlayTex=null;overlay=null;target=null;cam=null;warm='cold';
+  warmRT?.dispose();warmRT=null;warm2='cold';warmList=[];warmProxy=null;texSeen.clear();texQueue.length=0;uOverlay.value=null;
   if(showing==='feed')showing='card';last=-Infinity;rendered=-Infinity;overlayShown='';lite.length=0;liteAt=-Infinity;stats.freed++;
  }
  return {
@@ -246,15 +275,16 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
   /** Each frame from stadiumSit, right before the main render. dc = the player's distance from the stadium centre; ball = the
    *  live match's ball (null = no match); hide = what must not appear in the feed (the crowd, the flags, the front score screen);
    *  score = the front screen's score (stadiumScreen.ts) for the overlay. */
-  update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null=null,seated=false,busy?:()=>boolean){
+  update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null=null,seated=false,busy?:()=>boolean,grounded=true){
    // the camera's speed (watching = standing still or seated), measured every frame the feed is near
    camera.updateMatrixWorld();const cx=camera.matrixWorld.elements[12],cy=camera.matrixWorld.elements[13],cz=camera.matrixWorld.elements[14];
    const dts=Number.isFinite(lastMs2)?Math.min(.5,Math.max(0,(nowMs-lastMs2)/1000)):0;lastMs2=nowMs;
-   if(dts>0){const sp=Math.hypot(cx-lastCam.x,cy-lastCam.y,cz-lastCam.z)/dts;stillFor=Number.isFinite(sp)&&sp<FEED_STILL.speed?stillFor+dts:0;}lastCam.set(cx,cy,cz);
+   if(dts>0){const sp=Math.hypot(cx-lastCam.x,cy-lastCam.y,cz-lastCam.z)/dts;stillFor=Number.isFinite(sp)&&sp<FEED_STILL.speed?stillFor+dts:0;camSpeed=Number.isFinite(sp)?sp:0;}lastCam.set(cx,cy,cz);
    mode=debug.forceCard&&ball?(dc<CARD_RADIUS?'card':'off'):feedMode({dc,live:!!ball,tier});
    broadcastView.frustum=null;// set again below only while the feed renders (fieldRuntime then draws what the feed camera sees)
    if(mode==='off'){show('none');if(lag&&target)release();return false;}
    if(!mesh)build();
+   if(lag&&ball&&dc<FEED_RADIUS+FEED_WARM_AHEAD&&tier<LOWEST_TIER)prewarm(renderer,scene,camera);// lag_feed: programs + textures a few per frame before the first picture
    if(mode==='card'){show('card');return false;}
    // Feed mode: the back face must face the camera (the camera south of it) and be inside the frustum.
    camera.updateMatrixWorld();
@@ -264,11 +294,14 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    const watching=liveMatchTrim('feedwatch');
    stats.cover=Math.round(screenCover(corners,pv)*1000)/1000;
    stats.watch=watching?(lag?feedLagWatch:feedWatch)({cover:stats.cover,still:stillFor>=FEED_STILL.seconds,seated}):'still';
+   // lag_feed: no picture while airborne / on a ride / faster than walking (hold, then the card); the FIRST picture also needs the
+   // player standing still (or seated) on foot with the prewarm done, so flying or running past never starts the feed (SMOOTH-15-FLIGHT).
+   if(lag&&watching&&stats.watch!=='none'&&(!feedMayRun(grounded,camSpeed,seated)||!target&&!feedMayStart({grounded,still:stillFor>=FEED_STILL.seconds,seated,warmed:warm2==='done'})))stats.watch='none';
    if(stats.watch==='none'){stats.held++;show(last>-Infinity&&nowMs-last<FEED_HOLD_S*1000?'feed':'card');return false;}
    ensureTarget(renderer,scene);
    if(warm!=='ready'){show('card');return false;}
    if(rendered>-Infinity)broadcastView.frustum=feedFrustum;// next frame's matches pose and draw for the feed camera too
-   const every=o.phone&&watching?1000/(lag?feedLagFps:feedPhoneFps)(stats.watch,tier):feedInterval(o.phone,tier);
+   const every=o.phone&&watching?1000/(lagFps?feedLagFps:feedPhoneFps)(stats.watch,tier):feedInterval(o.phone,tier);
    let want=size;if(lag&&o.phone){renderer.getDrawingBufferSize(buf);stats.px=Math.round(feedPixelHeight(stats.cover,buf.x,buf.y));want=seated?'full':feedTargetSize(size,stats.px);}
    if(!feedDue(mode,inView,nowMs,last,every)){show(last>-Infinity?'feed':'card');return false;}
    // never on a shadow-map frame when the map refreshes every 2nd frame (a one-frame wait, unless already half an interval late)
