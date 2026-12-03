@@ -130,9 +130,9 @@ ok('no KHR_parallel_shader_compile: one blocking first use per render and per 25
  const r=fake(false),l=[];for(let i=0;i<5;i++)l.push(far('n'+i));r.frame(l);assert.equal(r.firstUses.length,1);assert.ok(r.beacons.includes('nb:ext 0'));
  r.tick(100);r.frame(l);assert.equal(r.firstUses.length,1);r.tick(160);r.frame(l);assert.equal(r.firstUses.length,2);
  for(let i=0;i<12;i++){r.tick(260);r.frame(l);}assert.equal(r.firstUses.length,5);assert.equal(r.draws.filter(d=>d.obj==='n4').length>0,true);});
-ok('outside the island frame = today (first use at once); lag_noblock default OFF (dark), =1 on, lag=0 off: install returns null, nb:ext still sent, renderer untouched',()=>{
+ok('outside the island frame = today (first use at once); lag_noblock default ON since push 6 (Dec 3 2026), =0 off, lag=0 off: install returns null, nb:ext still sent, renderer untouched',()=>{
  const r=fake(),a=far('x');r.render([a],r.cam);assert.equal(drawn(r,'x').length,1);assert.equal(r.firstUses.length,1);
- assert.equal(L.lagOn('noblock',''),false,'dark by default');assert.equal(L.lagOn('noblock','?lag_noblock=1'),true);assert.equal(L.lagOn('noblock','?lag_noblock=0'),false);assert.equal(L.lagOn('noblock','?lag_noblock=1&lag=0'),false);
+ assert.equal(L.lagOn('noblock',''),true,'ON by default since push 6');assert.equal(L.lagOn('noblock','?lag_noblock=1'),true);assert.equal(L.lagOn('noblock','?lag_noblock=0'),false);assert.equal(L.lagOn('noblock','?lag_noblock=1&lag=0'),false);assert.equal(L.lagOn('noblock','?lag=0'),false);
  const b=[],rr={info:{programs:[]},renderBufferDirect(){},properties:{get:()=>({})},extensions:{has:()=>true},getRenderTarget:()=>null},f=rr.renderBufferDirect;
  assert.equal(NB.installNoBlock(rr,{on:false,beacon:s=>b.push(s)}),null);assert.deepEqual(b,['nb:ext 1']);assert.equal(rr.renderBufferDirect,f);assert.equal(rr.info.programs.push,Array.prototype.push);});
 ok('three revision guard (fails loudly, not installed); production sets debug.checkShaderErrors=false, dev keeps it; dispose restores',()=>{

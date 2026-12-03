@@ -81,8 +81,8 @@ ok('late: a program made inside the main render within 2 s after the hold -> lw:
  r.tick(2100);r.lw.frameStart();r.compile(mesh('later'),c,s);r.lw.frameEnd();assert.ok(!r.beacons.includes('lw:late later'));
 });
 ok('syntax: loadWarm.ts / shaderSalt.ts parse with no diagnostics (transpileModule alone is lenient)',()=>{for(const f of ['lib/graphics/loadWarm.ts','lib/graphics/shaderSalt.ts']){const sf=ts.createSourceFile(f,fs.readFileSync(path.join(base,f),'utf8'),ts.ScriptTarget.ES2020,true);assert.equal(sf.parseDiagnostics.length,0,f);}});
-ok('switch: lag_loadwarm default OFF, &lag_loadwarm=1 on, lag=0 off; installLoadWarm(off) = null',()=>{
- assert.equal(L.lagOn('loadwarm',''),false);assert.equal(L.lagOn('loadwarm','?lag_loadwarm=1'),true);assert.equal(L.lagOn('loadwarm','?lag=0&lag_loadwarm=1'),false);
+ok('switch: lag_loadwarm default ON since push 6 (Dec 3 2026), &lag_loadwarm=0 off, lag=0 off; installLoadWarm(off) = null',()=>{
+ assert.equal(L.lagOn('loadwarm',''),true);assert.equal(L.lagOn('loadwarm','?lag_loadwarm=0'),false);assert.equal(L.lagOn('loadwarm','?lag_loadwarm=1'),true);assert.equal(L.lagOn('loadwarm','?lag=0&lag_loadwarm=1'),false);
  assert.equal(LW.installLoadWarm({},false),null);
 });
 ok('wiring: Town holds before the link gate + frame hooks; islandWarm installs at creation, no one-batch compileAsync when on; readout; tap',()=>{
