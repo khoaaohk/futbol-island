@@ -45,4 +45,8 @@ ok('wiring: mem_scratch task boundaries after Summit Isle, the Island Line and t
 ok('wiring: mem_backdrop (the regions\' draw index is made on the first select, full size; off: at build)',()=>{
  const b=r('lib/graphics/fishingBackdrop.ts');assert.match(b,/const lazy=memOn\('backdrop'\);/);assert.match(b,/new Uint32Array\(lazy\?0:count\)/);
  const sel=b.slice(b.indexOf('  select('));assert.match(sel,/if\(g\.index!\.array\.length<\(g\.userData\.indexCount as number\)\)\{const ix=new T\.BufferAttribute\(new Uint32Array\(g\.userData\.indexCount as number\),1\);ix\.setUsage\(T\.DynamicDrawUsage\);g\.setIndex\(ix\);\}/);});
+ok('mem_unload (Dec 3): OPT-IN (off by default on every path; =1 on; mem=0 wins); wired through lib/memUnload.ts',()=>{
+ for(const q of ['','?prebuilt=0','?fl_fast=1','?mem_unload=0','?mem_unload=1&mem=0'])assert.equal(S.memOn('unload',q),false,q);
+ assert.equal(S.memOn('unload','?mem_unload=1'),true);assert.equal(S.memOn('unload','?mem_unload=1&fl_fast=1'),true);
+ assert.match(r('lib/memUnload.ts'),/return memOn\('unload',q\);/);});
 console.log(n+' passed');

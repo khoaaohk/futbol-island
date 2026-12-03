@@ -1,6 +1,7 @@
 'use client';
 import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
+import {onUnload} from '@/lib/memUnload';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
@@ -214,7 +215,7 @@ async function run(w:Warm):Promise<boolean>{
 /** fastload-2 fix (verify B1): the warm island lives as long as the page (visible or hidden: an iOS kill of a hidden tab is not counted),
  *  and goes only when the page goes for good: pagehide that is NOT into the back-forward cache (a restored page keeps its island). */
 function bindRelease(){
- if(!pagehideBound){pagehideBound=true;window.addEventListener('pagehide',e=>{if(!(e as PageTransitionEvent|undefined)?.persisted)releaseIslandWarm();});}
+ if(!pagehideBound){pagehideBound=true;window.addEventListener('pagehide',e=>{if(!(e as PageTransitionEvent|undefined)?.persisted)releaseIslandWarm();});onUnload(releaseIslandWarm);/* mem_unload: also when parked in the back / forward cache (a restore reloads) */}
 }
 /** Dispose a warm island that was never taken (no-op once Town has it) and allow a later intent to warm again. */
 export function releaseIslandWarm(){

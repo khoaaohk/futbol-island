@@ -25,17 +25,19 @@
  *                   (phones / tablets only unless `=1`; memPhoneOn)
  *   mem_links=0     the first frame links its programs all at once again, instead of one at a time behind the loading fill
  *                   (lib/graphics/linkGate.ts; phones / tablets only unless `=1`; memPhoneOn)
+ *   mem_unload=1    OPT-IN (Dec 3 2026): when the game page goes (pagehide, after its saves) the island's teardown runs and a back / forward
+ *                   restore reloads the route (lib/memUnload.ts); off by default (it made a same-tab reload worse); the default fix is COOP on /play
  *   The four pre-built-line switches above (freeup / slices / calm / links, prebuilt-3 merge Nov 30) are ON by default ONLY while the
  *   island actually took the pre-built PATH (lib/prebuiltPath.ts prebuiltPathPacks, release-2: decided before any builder runs; a
  *   fallback turns it off before the device rebuilds); a device-built page (chosen, fallen back, `?prebuilt=0`, kill switch) has them
  *   off unless `&mem_<name>=1`, so it is the live release-canvas path. The URL part is read once; the path part is read live.
  */
-export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas'|'freeup'|'slices'|'calm'|'links'|'lazyfx'|'rigshare';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas'|'freeup'|'slices'|'calm'|'links'|'lazyfx'|'rigshare'|'unload';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 import {prebuiltPathPacks} from './prebuiltPath';import {flFast} from './fastload';
 /** fastload-1 fl_fast (lib/fastload.ts): a desktop / laptop with the memory loads unpaced: these switches are off unless `mem_<name>=1`. */
 const FAST_OFF:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['gap','upload','canvas','freeup','slices','calm','links']);
-const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm']);/* rigshare: shipped dark Dec 1; ON for everyone since Dec 2 2026 (owner tested everything-on on an iPhone XS on live), every path; off with &mem_rigshare=0 (mem=0 wins) */
+const OPT_IN:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['warm','unload']);/* unload: OPT-IN since Dec 3 (measured: the pagehide teardown made a same-tab RELOAD stack the old heap 2 of 3 times, 0 of 3 without it; COOP on /play in next.config.mjs is the default fix) *//* rigshare: shipped dark Dec 1; ON for everyone since Dec 2 2026 (owner tested everything-on on an iPhone XS on live), every path; off with &mem_rigshare=0 (mem=0 wins) */
 /** On by default only on the pre-built path (see above). */
 const PB_DEFAULT:ReadonlySet<MemSwitch>=new Set<MemSwitch>(['freeup','slices','calm','links']);
 /** true / false, or null = "the path decides" (PB_DEFAULT with no explicit `mem_<name>`; `?prebuilt=0` = off as before). */
