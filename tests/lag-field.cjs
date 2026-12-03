@@ -122,8 +122,12 @@ function playPage(search,frames=1800){
  const P=pageGlobals(search),Lp=loader(P.g),T=Lp('lib/analytics/tracker.ts'),F=Lp('lib/perf/frameStats.ts');
  const x=trackerEnv(),tr=T.startTracker(x.e);tr.pageview('/play');
  const rend={getPixelRatio:()=>2.5,domElement:{width:983,height:2130}},gov={log:[]};
+ // fold(final) rounds every remainder with ONE Math.random offset (unbiased dithering, by design): 60.8 s = 12.16 units -> 12 or 13 (p 0.16),
+ // i.e. minutes 1 or 1.083: the old intermittent failure. Pin the offset for this page so the admin-report numbers are exact.
+ const mr=Math.random;Math.random=()=>0.5;try{
  let now=1000;for(let i=0;i<frames;i++){now+=i%600===599?320:33.3;F.fieldWhere(i<900?0:200,0,'walk',false,()=>i<900?'island_square':'stadium');F.fieldFrame(now,i%600===599?320:33.3,33.3,0,rend,gov);}
  x.advance(60000);P.d.visibilityState='hidden';P.d.hidden=true;x.hide();tr.stop();
+ }finally{Math.random=mr;}
  return {sent:x.sent,F};
 }
 

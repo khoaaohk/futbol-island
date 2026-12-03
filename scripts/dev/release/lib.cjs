@@ -79,7 +79,6 @@ function ctxOpts(profile) {
   if (pr.viewport) return { viewport: pr.viewport };
   const d = { ...pw().devices[pr.device] }; delete d.defaultBrowserType; return d;
 }
-const MUTE = () => { const P = HTMLMediaElement.prototype, play = P.play; P.play = function () { try { this.muted = true; this.volume = 0; } catch {} return play.apply(this, arguments); }; for (const K of ['AudioContext', 'webkitAudioContext']) { const C = window[K]; if (!C) continue; window[K] = class extends C { constructor(...a) { super(...a); try { const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); Object.defineProperty(this, 'destination', { get: () => g }); } catch {} } }; } };
 // Dec 2 sound rule (AGENT-MACHINE-RULES.md): WebKit has no --mute-audio; every context gets MUTE before any page script
 // staff flag (dev hooks / no-gating) + optional "welcome done" so first-run screens do not interfere
 async function newContext(browser, profile, { welcome = false, extra = {} } = {}) {

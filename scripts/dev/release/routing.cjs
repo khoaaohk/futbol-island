@@ -17,9 +17,10 @@ const base = L.baseUrl(c.pos[0]);
 const ROWS = [
   { id: 'iphone', profile: 'iphone', q: '', want: 'packs' },
   { id: 'ipad', profile: 'ipad', q: '', want: 'packs' },
-  { id: 'desktop', profile: 'desktop', q: '', want: 'device' },
-  { id: 'pixel', profile: 'pixel', q: '', want: 'device' },
+  { id: 'desktop', profile: 'desktop', q: '', want: 'packs' },
+  { id: 'pixel', profile: 'pixel', q: '', want: 'packs' },
   { id: 'iphone-pb0', profile: 'iphone', q: 'prebuilt=0', want: 'device' },
+  { id: 'pixel-pball0', profile: 'pixel', q: 'pb_all=0', want: 'device' }, // after the PREBUILT_DEFAULT_ON flip: &pb_all=0 = push 1 rules (Android -> device build)
   { id: 'desktop-all', profile: 'desktop', q: 'pb_all=1', want: 'packs', p6: true },
   { id: 'deskwk-all', profile: 'deskwk', q: 'pb_all=1', want: 'packs', p6: true },
   { id: 'pixel-all', profile: 'pixel', q: 'pb_all=1', want: 'packs', p6: true },
