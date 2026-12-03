@@ -20,7 +20,7 @@ const pick = c.pos.slice(1).length ? c.pos.slice(1) : Object.keys(CASES);
 const unknown = pick.filter(k => !CASES[k]); if (unknown.length) { console.error('unknown case: ' + unknown.join(', ')); process.exit(2); }
 
 async function runCase(name) {
-  const chromeCase = name === 'cpu6slow4g', profile = chromeCase || process.env.FP === 'pixel' ? 'pixel' : 'iphone'; // P6: FP=pixel runs every case on Chrome Pixel (with Q=pb_all=1)
+  const chromeCase = name === 'cpu6slow4g', profile = chromeCase || process.env.FP === 'pixel' ? 'pixel' : process.env.FP === 'desktop' ? 'desktop' : 'iphone'; // P6: FP=pixel runs every case on Chrome Pixel (with Q=pb_all=1)
   const b = await L.launch(L.PROFILES[profile].eng);
   const held = [], per = {}; let packN = 0, firstPackAt = null, proxy = null, snapFile = null;
   try {
