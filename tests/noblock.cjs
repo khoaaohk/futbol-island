@@ -14,7 +14,7 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'../loadBeacon':{beacon(){}},'../lagSwitches':L});
-function fake(parallel=true){
+function fake(parallel=true,near=false){
  let clock=0,idN=0;const programs=[],props=new WeakMap(),draws=[],firstUses=[],beacons=[];
  const r={info:{programs,render:{frame:0}},extensions:{has:()=>parallel},debug:{checkShaderErrors:true},rt:null,getRenderTarget:()=>r.rt,
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},lightsKey:'day',polls:0,draws,firstUses,beacons,programs,
@@ -27,7 +27,7 @@ function fake(parallel=true){
    const p=mp.currentProgram;p.getUniforms();p.getAttributes();draws.push({obj:obj.name,key:p.cacheKey});},
   render(list,cam,scene){r.info.render.frame++;for(const o of list)r.renderBufferDirect(cam,scene===undefined?r.scene:scene,o.geometry,o.material,o,null);}};
  r.scene=new T.Scene();r.cam=new T.PerspectiveCamera(50,1,.1,1000);r.cam.updateMatrixWorld();
- r.nb=NB.installNoBlock(r,{now:r.now,beacon:s=>beacons.push(s),parallel,production:false,on:true});
+ r.nb=NB.installNoBlock(r,{now:r.now,beacon:s=>beacons.push(s),parallel,production:false,on:true,near});
  r.frame=(list,cam,scene)=>{r.nb.begin();try{r.render(list,cam||r.cam,scene);}finally{r.nb.end();}};
  return r;}
 const far=(name,mat)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),mat||new T.MeshStandardMaterial({name}));m.name=name;m.position.set(0,0,-200);m.updateMatrixWorld();return m;};
@@ -83,6 +83,16 @@ ok('noblock2 prime (behind the loading card): essentials are skipped too, clean(
  r.nb.prime(true);r.frame([me,a]);assert.equal(r.draws.length,0);assert.equal(blocking(r).length,0,'nothing blocks behind the card');assert.equal(r.nb.clean(),false);assert.equal(r.nb.stats.primeSkips,2);
  r.programs.forEach(p=>p.link());r.tick(60);r.frame([me,a]);assert.equal(r.draws.length,2);assert.equal(r.nb.clean(),true);assert.equal(blocking(r).length,0);
  r.nb.prime(false);const b=far('b2');root.add(b);root.updateMatrixWorld(true);r.frame([b]);assert.equal(drawn(r,'b2').length,1,'essential blocks again in play');});
+ok('noblock3: clean() = no ESSENTIAL draw skipped (a pending small far object does not hold the card)',()=>{
+ const r=fake(),root=new T.Group();root.name='main-character';const me=far('me3');root.add(me);root.updateMatrixWorld(true);const a=far('a3');
+ r.nb.prime(true);r.frame([me,a]);assert.equal(r.nb.clean(),false,'player pending: not clean');
+ r.programs[0].link();r.tick(60);r.frame([me,a]);assert.equal(drawn(r,'me3').length,1);assert.equal(drawn(r,'a3').length,0);assert.equal(r.nb.clean(),true,'only a non-essential pending: clean');});
+ok('noblock3 near-essential (opt-in): a big opaque mesh near the camera blocks instead of popping in late; off = skipped; small near / far meshes still skip',()=>{
+ const mk=(n,x)=>{const m=new T.Mesh(new T.BoxGeometry(8,8,8),new T.MeshStandardMaterial({name:n}));m.name=n;m.position.set(x,0,-30);m.updateMatrixWorld();return m;};
+ const r=fake(true,true),h=mk('house',0);r.frame([h]);assert.equal(drawn(r,'house').length,1,'near: blocks (drawn)');
+ const r2=fake(true,false),h2=mk('house2',0);r2.frame([h2]);assert.equal(drawn(r2,'house2').length,0,'default: skipped');
+ const r3=fake(true,true),s3=far('pebble');r3.frame([s3]);assert.equal(drawn(r3,'pebble').length,0,'small far: skipped');
+ assert.equal(NB.nearEssential(far('x'),r.cam,r.scene),false);});
 ok('noblock2 soft (warm prepare draws, the stadium feed): a pending program is skipped and never waited for, even essential / ortho; ready = drawn; not counted as a visible skip',()=>{
  const r=fake(),q=far('quad');const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
  r.nb.soft(()=>r.render([q],ortho,r.scene));assert.equal(drawn(r,'quad').length,0);assert.equal(blocking(r).length,0);assert.equal(r.nb.stats.softSkips,1);assert.equal(r.nb.stats.skippedDraws,0);

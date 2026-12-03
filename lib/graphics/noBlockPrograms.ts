@@ -51,13 +51,13 @@ import {lagOn} from '../lagSwitches';
 export const NB_THREE_REVISION='169';
 /* noblock2: polls are rare and fair (POLL_GAP_MS per program, POLLS_PER_RENDER per island frame, oldest first, never a program issued
    less than FRESH_MS ago, at most POLL_BUDGET_MS of status reads per frame); MAX_WAIT_MS only for an object with no stand-in. */
-export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000;
+export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000,NEAR_M=40,NEAR_MIN_R=3,NEAR_SCREEN=.04;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown;destroy?:()=>void};
-type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog};
+type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};compile?:(s:any,c:any,t?:any)=>unknown;
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
-export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean};
+export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean};
 export type NbStats={ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
  prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;waiting:()=>number};
@@ -96,6 +96,20 @@ export function essentialDraw(o:any,cam:any,scene:unknown,geo?:any,mat?:any):boo
  return false;
 }
 
+/** noblock3: [share of the screen area 0..1, distance from the camera m] of an object's bounding sphere (perspective cameras), or null. */
+export function screenShare(o:any,cam:any,geo?:any):[number,number]|null{
+ try{const g=geo||o.geometry;if(!g||!cam||!cam.isPerspectiveCamera)return null;if(!g.boundingSphere)g.computeBoundingSphere();const bs=g.boundingSphere;if(!bs||!(bs.radius>=0))return null;
+  _s.copy(bs).applyMatrix4(o.matrixWorld);_c.setFromMatrixPosition(cam.matrixWorld);const d=_c.distanceTo(_s.center),r=_s.radius;if(d<=r)return [1,0];
+  const tanHalf=Math.tan(cam.fov*Math.PI/360)/(cam.zoom||1),rp=r/Math.sqrt(d*d-r*r)/tanHalf,asp=cam.aspect||1;// radius in half-view-heights
+  return [Math.min(1,Math.PI*rp*rp/(4*asp)),Math.max(0,d-r)];}catch{return null;}
+}
+/** noblock3 near-essential (opt-in `near`): an OPAQUE mesh close to the camera and big (a building, a street) or covering > NEAR_SCREEN of the view. */
+export function nearEssential(o:any,cam:any,scene:unknown,geo?:any,mat?:any):boolean{
+ if(scene===null||scene===undefined||!o||!o.isMesh)return false;const m=mat||o.material;if(!m||(Array.isArray(m)?m.some((x:any)=>x&&x.transparent):m.transparent))return false;
+ const ss=screenShare(o,cam,geo);if(!ss)return false;if(ss[0]>NEAR_SCREEN)return true;
+ return ss[1]<NEAR_M&&_s.radius>=NEAR_MIN_R;
+}
+
 /** Patch one renderer (idempotent). Returns null when the switch is off or three is not r169 (then: today's path, loudly). */
 export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  const renderer=rendererIn as unknown as R;// a T.WebGLRenderer (typed loosely: the program internals are not in three's typings)
@@ -105,6 +119,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  if(parallel===undefined){try{parallel=renderer.extensions.has?!!renderer.extensions.has('KHR_parallel_shader_compile'):renderer.extensions.get?.('KHR_parallel_shader_compile')!=null;}catch{parallel=false;}}
  beacon(`nb:ext ${parallel?1:0}`);
  const on=opts.on??lagOn('noblock');if(!on)return null;
+ let near=!!opts.near;try{if(opts.near===undefined&&typeof window!=='undefined')near=/[?&]nb_near=1/.test(window.location.search);}catch{}
  const rev=opts.revision??T.REVISION;
  if(rev!==NB_THREE_REVISION){console.error(`lag_noblock: built for three r${NB_THREE_REVISION}, found r${rev}: NOT installed (re-check WebGLRenderer setProgram / WebGLProgram onFirstUse)`);beacon(`nb:rev ${rev}`);return null;}
  const programs=renderer.info&&renderer.info.programs;
@@ -115,12 +130,13 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  let log:unknown[][]|null=null;try{if(typeof window!=='undefined'){(window as any).__fiNb=stats;if(/[?&]nb_log=1/.test(window.location.search))log=(window as any).__fiNbLog=[];}}catch{}// the measurement harness reads the counters (tiny, read-only use)
  const states=new WeakMap<Prog,PState>(),waiting=new Set<PState>();
  let active=0,soft=0,prime=false,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
- let firstLeft=FIRST_PER_FRAME,renderNo=0,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,firstBeacons=0,finishes=0,skipBeaconAt=-1e9,frameMisses=0,lastMisses=-1;
+ let firstLeft=FIRST_PER_FRAME,renderNo=0,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,firstBeacons=0,finishes=0,skipBeaconAt=-1e9,frameMisses=0,lastMisses=-1,frameEss=0,lastEss=-1;
  const mode=()=>soft?'soft':!active?'out':prime?'prime':'frame';
  const noteBlock=(S:PState,why:string)=>{stats.blocks++;if(log&&log.length<600)log.push([Math.round(now()),'BLOCK',S.p.name||'',why,Math.round(now()-S.born),cObj&&cObj.name||'']);if(why==='timeout')stats.timeouts++;if(blockBeacons<BLOCK_BEACONS){blockBeacons++;beacon(`nb:block ${S.p.name||'?'} ${why}`);}};
  const finish=(S:PState,t:number)=>{
   if(S.done)return;S.done=true;waiting.delete(S);stats.pending=Math.max(0,stats.pending-1);if(cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());
   if(S.firstSkip>=0){const w=(t-S.lastSkip<=EPISODE_GAP_MS?t:S.lastSkip)-S.firstSkip;if(w>stats.maxWaitMs)stats.maxWaitMs=w;finishes++;
+   if(log&&log.length<900&&S.maxFrac!==undefined)log.push([Math.round(t),'LATE',S.p.name||'',Math.round(w),+(100*S.maxFrac).toFixed(2),Math.round(S.minDist??-1),S.obj||'',S.inv?'inv':'stand']);
    if(finishes<=3||t-skipBeaconAt>=SKIP_BEACON_GAP_MS){skipBeaconAt=t;beacon(`nb:skip ${stats.waited} ${Math.round(stats.maxWaitMs)}`);beacon(`nb:wait poll ${Math.round(stats.pollMaxMs)}/${Math.round(stats.pollMs)}/${stats.polls} first ${Math.round(stats.firstUseMaxMs)}/${Math.round(stats.firstUseMs)}`);}}
  };
  /** A ready program of the same material for the same kind of object (the most recent one), or null. */
@@ -171,7 +187,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
-  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)){if(S.lastPoll<t&&t-S.born>=1&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking
+  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking
    if(lastBySize&&(S.firstSkip<0||t-S.firstSkip<SIZE_WAIT_MS)){pendingHit=S;throw PENDING;}// big on screen only (a stand, a wall): up to SIZE_WAIT_MS late, then it blocks
    finish(S,t);noteBlock(S,'essential');return;}
   pendingHit=S;throw PENDING;
@@ -201,10 +217,13 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
    if(m==='soft'){stats.softSkips++;return;}// a warm / feed draw: nothing on screen depends on it
    if(m==='prime')stats.primeSkips++;else stats.skippedDraws++;
    frameMisses++;
+   if(m==='prime'&&essentialDraw(object,camera,scene,geometry,material))frameEss++;
+   if(S&&log&&scene!==null){const ss=screenShare(object,camera,geometry);if(ss&&(S.maxFrac===undefined||ss[0]>S.maxFrac)){S.maxFrac=ss[0];S.obj=object&&object.name||material&&material.name||'';}if(ss&&(S.minDist===undefined||ss[1]<S.minDist))S.minDist=ss[1];}
    if(S&&S.firstSkip>=0&&t-S.lastSkip>EPISODE_GAP_MS)S.firstSkip=t;// a new episode (the object was out of view meanwhile)
    if(S)S.lastSkip=t;
    if(S&&S.firstSkip<0){S.firstSkip=t;stats.waited++;if(log&&log.length<600)log.push([Math.round(t),object&&object.name||'',material&&material.name||'',S.p.name||'',scene===null?'shadow':'',m]);}
    const alt=S?standIn(S):null;
+   if(S&&!alt&&scene!==null)S.inv=true;
    if(alt){let mp:any=null;try{mp=renderer.properties.get(material);}catch{}
     if(mp&&mp.currentProgram===S!.p){mp.currentProgram=alt.p;mp.uniformsList=null;stats.standIns++;
      try{rbd0.call(this,camera,scene,geometry,material,object,group);}catch(e2){if(e2!==PENDING)throw e2;pendingHit=null;}
@@ -214,14 +233,14 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  };
  renderer.renderBufferDirect=rbd;
  const h:NbHandle={
-  begin(){if(active===0){renderNo++;frameMisses=0;firstLeft=FIRST_PER_FRAME;pollRound();}active++;},
-  end(){if(active>0){active--;if(active===0)lastMisses=frameMisses;}},
+  begin(){if(active===0){renderNo++;frameMisses=0;frameEss=0;firstLeft=FIRST_PER_FRAME;pollRound();}active++;},
+  end(){if(active>0){active--;if(active===0){lastMisses=frameMisses;lastEss=frameEss;}}},
   stats,
   isEssential:(o,cam,scene,geo)=>essentialDraw(o,cam,scene,geo),
   /** Behind the loading card: nothing blocks (essentials wait too), polls are generous. */
   prime(on:boolean){prime=on;},
   /** The last island frame drew every object with its own program (no skip, no stand-in). */
-  clean(){return lastMisses===0;},
+  clean(){return lastEss===0;},// noblock3: clean = no ESSENTIAL draw skipped (sky, sea, ground, player, ink); the rest appears as it completes
   /** Draws whose picture nobody sees this frame (warm prepare draws, a feed refreshed every frame): a pending program is skipped, never waited for. */
   soft<X>(fn:()=>X):X{soft++;try{return fn();}finally{soft--;}},
   waiting:()=>waiting.size,

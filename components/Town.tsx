@@ -38,7 +38,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {readCoinProgress,setPendingBallLesson} from '@/lib/town/coinProgress';
 import {createIslandSound} from '@/lib/audio/islandSound';
 import type {WaterSoundFrame} from '@/lib/audio/islandSound';
-const NB_HOLD_MS=4000;/* noblock2: the longest the loading card waits for frame 0's programs (lib/graphics/noBlockPrograms.ts) */
+const NB_HOLD_MS=1500;/* noblock3 (was 4000): the longest the loading card waits for frame 0's programs (lib/graphics/noBlockPrograms.ts) */
 const REEF_TINT_MS=650;// the reef dive's soft blend through the zone's water colour (app/globals.css .water-under.is-reef)
 const SWIM_SOUND_IN:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed:0,fast:false,lite:false,reduced:false};// reused every frame (lib/audio/waterSound.ts)
 const SWIM_SOUND_OFF:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed:0,fast:false,lite:false,reduced:false};// Oct 19 2026: fed every frame the swim block is skipped, so the wash stops when a jetpack take-off returns early
