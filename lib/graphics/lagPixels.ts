@@ -36,29 +36,57 @@ export function pxExempt(work:readonly number[]):boolean{
 /** Megapixels drawn at `ratio` on a `cssW` x `cssH` screen (2 decimals). */
 export const pxMp=(cssW:number,cssH:number,ratio:number)=>Math.round(cssW*cssH*ratio*ratio/1e4)/100;
 
+/** lag_pxmove (pace-real, Dec 2 2026; PACE-REAL-DEC2.md): the real iPhone 17 Pro Max measured standing frames at 18-19 ms but walking at 9
+ *  and flying at 7-9; the start-period samples were mostly standing, so it was capped (12 ms median, PX_FAST_WORK_MS 12). On: the exemption
+ *  samples MOVING frames only (walking / flying / riding: Town's pxMoving, no panel, no title, not standing), needs PX_MIN_SAMPLES of them
+ *  and judges them against PX_MOVE_WORK_MS. Not enough moving frames at the step-up -> the cap applies PROVISIONALLY and moving frames keep
+ *  being sampled; once the phone proves fast the cap is LIFTED (one way: capped -> exempt, never back). Beacons `px:fast <ms> move` /
+ *  `px:cap <ratio> <MP>` (+ ` wait` when provisional). */
+export const PX_MOVE_WORK_MS=11;
+let moving=false,moveOn:boolean|null=null,provisional=false,lifted=0;const moveWork:number[]=[];
+const pxMoveOn=()=>{if(moveOn===null){try{moveOn=lagOn('pxmove');}catch{moveOn=false;}}return moveOn;};
+/** Town, once per rendered island frame before heat.afterRender: is the player travelling (walk / fly / ride, play active)? */
+export function pxMoving(on:boolean){moving=on;}
+/** Moving-frame exemption: median of >= PX_MIN_SAMPLES moving frames <= PX_MOVE_WORK_MS. */
+export function pxMoveExempt(w:readonly number[]):boolean{if(w.length<PX_MIN_SAMPLES)return false;const s=[...w].sort((a,b)=>a-b);return s[s.length>>1]<=PX_MOVE_WORK_MS;}
+const med=(w:readonly number[])=>{const s=[...w].sort((a,b)=>a-b);return s[s.length>>1];};
+/** quality.ts reads this after a lift to re-apply the ladder (a counter: changes once). */
+export const pxLifted=()=>lifted;
+/** rc-lag2: the strong-phone answer lag_sharp shares with lag_px. lag_pxmove on: the moving-frame rule (null = pxmove off: use pxWork + pxExempt). */
+export const pxStrongNow=():boolean|null=>pxMoveOn()?pxMoveExempt(moveWork):null;
 let cap=Infinity,decided=false;const work:number[]=[];
 /** The cap in force (Infinity = none). quality.ts comicPhoneLadder clamps every ratio to it. */
 export const pxCapNow=()=>cap;
 /** The start period's frame-work samples (detailBudget.ts lag_sharp uses the same strong-phone rule). */
 export const pxWork=():readonly number[]=>work;
 /** islandHeat.afterRender (phones, real play frames, before the step-up): one rendered frame's work (ms). */
-export function pxSample(ms:number){if(decided||!(ms>=0))return;work.push(ms);if(work.length>PX_KEEP)work.shift();}
+export function pxSample(ms:number){
+ if(!(ms>=0))return;
+ if(pxMoveOn()){if(!moving||decided&&!provisional)return;moveWork.push(ms);if(moveWork.length>PX_KEEP)moveWork.shift();
+  if(provisional&&pxMoveExempt(moveWork)){provisional=false;cap=Infinity;lifted++;try{beacon(`px:fast ${med(moveWork).toFixed(1)} move`);}catch{}}return;}
+ if(decided)return;work.push(ms);if(work.length>PX_KEEP)work.shift();
+}
 /** quality.ts stepUpSharp (once, at the step-up): decide the cap. Inputs default to the page's (screen points: the largest the canvas can
  *  be; stable through rotation and toolbars). Returns the cap (Infinity = none). */
-export function pxDecide(o:{on?:boolean;cssW?:number;cssH?:number;dpr?:number;top?:number;work?:readonly number[]}={}):number{
+export function pxDecide(o:{on?:boolean;move?:boolean;cssW?:number;cssH?:number;dpr?:number;top?:number;work?:readonly number[]}={}):number{
  if(decided)return cap;decided=true;
  try{
   const on=o.on??lagOn('px');if(!on)return cap=Infinity;
   const w=o.cssW??(typeof screen!=='undefined'?screen.width:0),h=o.cssH??(typeof screen!=='undefined'?screen.height:0);
   const dpr=o.dpr??(typeof window!=='undefined'?window.devicePixelRatio||1:1),top=o.top??Math.min(dpr,3);
-  const c=pxCapFor(w,h,top);if(c===Infinity)return cap=Infinity;const wk=o.work??work;if(pxExempt(wk)){try{const s=[...wk].sort((a,b)=>a-b);beacon(`px:fast ${s[s.length>>1].toFixed(1)} ms ${s.length}`);}catch{}return cap=Infinity;}/* rc-lag1: an exempt phone says so (median work, samples): the data to tune PX_FAST_WORK_MS */
+  const c=pxCapFor(w,h,top);if(c===Infinity)return cap=Infinity;
+  if(o.move??pxMoveOn()){const mw=o.work??moveWork;if(pxMoveExempt(mw)){try{beacon(`px:fast ${med(mw).toFixed(1)} move`);}catch{}return cap=Infinity;}
+   provisional=mw.length<PX_MIN_SAMPLES;cap=c;try{beacon(`px:cap ${c.toFixed(2)} ${pxMp(w,h,c).toFixed(2)}${provisional?' wait':''}`);}catch{}return cap;}/* lag_pxmove: moving frames only; too few yet -> provisional cap, lifted by pxSample once fast */
+  const wk=o.work??work;if(pxExempt(wk)){try{const s=[...wk].sort((a,b)=>a-b);beacon(`px:fast ${s[s.length>>1].toFixed(1)} ms ${s.length}`);}catch{}return cap=Infinity;}/* rc-lag1: an exempt phone says so (median work, samples): the data to tune PX_FAST_WORK_MS */
   cap=c;try{beacon(`px:cap ${c.toFixed(2)} ${pxMp(w,h,c).toFixed(2)}`);}catch{}return cap;
  }catch{return cap=Infinity;}
 }
 /** Clamp a ladder rung (sharp + moving) to the cap. */
 export function pxClamp(r:{sharp:number;moving:number},c=cap){return c===Infinity?r:{sharp:Math.min(r.sharp,c),moving:Math.min(r.moving,c)};}
 /** Tests only. */
-export function pxResetForTest(){cap=Infinity;decided=false;work.length=0;}
+export function pxResetForTest(moveSwitch:boolean|null=null){cap=Infinity;decided=false;work.length=0;moveWork.length=0;moving=false;provisional=false;moveOn=moveSwitch;}
+/** Tests / readout: the cap is provisional (lag_pxmove waiting for moving frames). */
+export const pxProvisional=()=>provisional;
 
 /** lag_flyres: the step-up clock. `play` = visible play counted toward STEP_UP_AFTER_MS, `calm` = standing / walking in a row. */
 export type StepClock={play:number;calm:number};
@@ -68,3 +96,12 @@ export function stepClockTick(c:StepClock,dt:number,busy:boolean,on:boolean){if(
 export function stepUpDue(c:StepClock,settled:boolean,on:boolean,afterMs:number){return c.play>=afterMs&&(!on||c.calm>=FLY_CALM_MS)&&(settled||c.play>=2*afterMs);}
 /** Busy for lag_flyres: Town's activity ('fly' = jetpack / parachute, 'ride' = any ride or a car) or ground speed over FLY_FAST_MS. */
 export const stepBusy=(act:string,speed:number)=>act==='fly'||act==='ride'||speed>FLY_FAST_MS;
+/** lag_hover (pace-real, Dec 2 2026; PACE-REAL-DEC2.md F4): after the title the player arrives HOVERING (~28 m up, readout "flying"); the real
+ *  17 hovered 62 s and never got the step-up. On: for the step-up clock, airborne ('fly') but not travelling (ground speed under
+ *  HOVER_SLOW_MS, by both the walk velocity and the position's own travel) for HOVER_CALM_MS counts as calm; real flight (moving) still blocks. `h.ms`: time hovering in a row. */
+export const HOVER_SLOW_MS=2.5,HOVER_CALM_MS=2000;
+export function stepBusyHover(h:{ms:number},act:string,speed:number,travel:number,dt:number,on:boolean):boolean{
+ const busy=stepBusy(act,speed);if(!on)return busy;
+ if(act==='fly'&&speed<HOVER_SLOW_MS&&travel<HOVER_SLOW_MS){h.ms+=dt;return h.ms<HOVER_CALM_MS;}/* travel: ground speed from the position itself (m/s), so a flight whose speed is not in `velocity` never reads as a hover */
+ h.ms=0;return busy;
+}

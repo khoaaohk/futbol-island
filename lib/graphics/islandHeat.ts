@@ -9,6 +9,7 @@ import {isProductionHost} from '../dev/debugHooks';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
 import {pxSample} from './lagPixels';
+import {displayTickMs} from '../town/frameCap';
 import {fieldFrame} from '../perf/frameStats';
 import {stadiumResLimit} from '../town/stadiumLag';
 /** Start-up guard (heatTier.ts beginCalibration, Nov 30 2026): the session's calibrated start tier, so a reload starts there. */
@@ -28,7 +29,7 @@ export type IslandHeatTargets={renderer:ShadowRenderer;sun:Sun;resolution:{setLi
 
 export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,shadowFixed=false}:IslandHeatTargets){
  const govOn=typeof lagOn==='function'&&lagOn('gov'),govDesk=govOn&&!governed;/* lag_gov (default ON since Dec 2): the sustained-slowness rule; desktop (not governed): that rule alone, on raw frame times (never the 30 fps normalisation: a 60 fps desktop judged at its own pace would step down at 50 fps), floor tier 1 (1.5) */
- const governor=new ThermalGovernor(govDesk?{sustain:true,sustainOnly:true,govMaxTier:1}:{sustain:govOn});const hidden=new Set<Car>();
+ const governor=new ThermalGovernor(govDesk?{sustain:true,sustainOnly:true,govMaxTier:1}:{sustain:govOn,gov2:govOn&&lagOn('gov2')/* lag_gov2 (pace-real): step down only on real slowness (misses + work over budget, or >= 100 ms frames) */});const hidden=new Set<Car>();
  // Start-up guard: comic-look phones on the tier ladder only (resolution.laddered: not the owner's &res=), never under Battery saver or
  // the lost-page cap (playSession.ts: that tab already holds 2.0 / 1024, the calibration's floor); both keep precedence.
  const calibrate=governed&&!!resolution.laddered&&!batterySaverOn()&&!(typeof resumedThisSession==='function'&&resumedThisSession());
@@ -119,7 +120,7 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
    // which would otherwise read as "slow" (stepping down) and never as "calm" (never stepping back up).
    if(governed&&held){governor.sample(now,0,0,drawCalls,view);governor.calPause();}// held: the window restarts, nothing is judged
    else if(govDesk&&!held){if(batterySaverOn())governor.sample(now,0,0,drawCalls,view);else{const kd=Math.min(1,(1000/30)/Math.max(frameMsNow(),idleCap,1));/* rc-lag1: a deliberate rest slot (idle ride / foot rest 20 / 15 / 12 fps) is judged against 30 fps like phones, so a 60 fps desktop standing still never reads as slow; no slot = raw */const next=governor.sample(now,interval*kd,work*kd,drawCalls,view);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(typeof beacon==='function')beacon(why);}}}
-   else if(governed){if(view===''&&!governor.calibrating&&tier===0&&typeof pxSample==='function')pxSample(work);/* lag_px: frame work before the step-up (lagPixels.ts exempt rule) */const k=(1000/30)/Math.max(frameMsNow(),idleCap);const next=governor.sample(now,interval*k,work*k,drawCalls,view);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(why.startsWith('gov:')&&typeof beacon==='function')beacon(why);}
+   else if(governed){if(view===''&&!governor.calibrating&&tier===0&&typeof pxSample==='function')pxSample(work);/* lag_px: frame work before the step-up (lagPixels.ts exempt rule) */const slotMs=Math.max(frameMsNow(),idleCap),k=(1000/30)/slotMs;const next=governor.sample(now,interval*k,work*k,drawCalls,view,interval>=slotMs+(typeof displayTickMs==='function'?displayTickMs():1000/60)*.5/* lag_gov2: missed its slot by a display tick (frameCap.ts displayTickMs) */);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(why.startsWith('gov:')&&typeof beacon==='function')beacon(why);}
     if(calibrate&&governor.calibrated!==null&&governor.calibrated!==calStored){calStored=governor.calibrated;writeCalibrated(calStored);if(calStored>0)blockStepUp();/* the start-up guard stepped this phone down: no step-up to the screen ratio this session */}}
    try{fieldFrame(now,interval,Math.max(frameMsNow(),idleCap),tier,renderer as never,governor);}catch{/* lag field (lib/perf/frameStats.ts): never into the loop */}
    if(readout){frames++;if(now-readoutAt>=500){const g=governor.last,fps=frames*1000/Math.max(1,now-readoutAt);readout.textContent=`heat tier ${tier}${batterySaverOn()?' (saver)':''} · res ${renderer.getPixelRatio?.().toFixed(2)??'?'}\n${fps.toFixed(0)} fps · median ${g.median.toFixed(0)} ms · base ${g.baseline.toFixed(0)} · ${g.state}${calibrate?`\nstart tier ${governor.calibrated??'?'} · cal ${governor.calPhase}${governor.calMedian?` ${governor.calMedian.toFixed(0)} ms`:''} · floor ${governor.floor}`:''}\nphone ${phoneRatioState()}`;readoutAt=now;frames=0;}}},

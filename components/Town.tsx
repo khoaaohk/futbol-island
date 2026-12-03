@@ -47,7 +47,7 @@ import * as T from 'three';import '@/lib/graphics/safeCompileAsync';// guarded c
 import TravelIcon from './TravelIcon';
 import {createSpinGesture} from '@/lib/town/spinGesture';
 import {tapHaptic} from '@/lib/town/haptics';
-import {frameCapSlot,FRAME_DT_MAX,FRAME_LATE_MS,FRAME_SLOT_TOLERANCE_MS} from '@/lib/town/frameCap';
+import {frameCapSlot,FRAME_DT_MAX,FRAME_LATE_MS,FRAME_SLOT_TOLERANCE_MS,VsyncPacer} from '@/lib/town/frameCap';
 import {createIdleRide,IDLE_FOOT_AFTER_MS} from '@/lib/town/idleRide';
 import {createIslandHeat} from '@/lib/graphics/islandHeat';import {shadowSkipMode,shadowSkipWanted,SHADOW_SKIP_LIMITS} from '@/lib/graphics/shadowSkip';
 import {createFocusMode} from '@/lib/graphics/focusMode';
@@ -244,7 +244,7 @@ import {LiveJoinStack,LiveJoinActions,KnockoutLeave} from '@/components/LiveJoin
 import {KNOCKOUT_EXIT} from '@/lib/games/rooftopKnockout';
 import { DEFAULT_PLAYER_NUMBER } from '@/lib/graphics/shirtNumbers';
 import {sharpReport} from '@/lib/graphics/comicParts';import {bindCanvasRelease,canvasReleasedAny,createCanvasUploadGate,type CanvasUploadGate} from '@/lib/graphics/canvasRelease';
-import { stepClockTick, stepUpDue, stepBusy } from '@/lib/graphics/lagPixels';
+import { stepClockTick, stepUpDue, stepBusy, stepBusyHover, pxMoving, pxLifted } from '@/lib/graphics/lagPixels';
 import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, blockStepUp, phoneRatioState } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
 import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
@@ -1541,7 +1541,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // mutation that can restyle the page's :has() rules). Write only on change, like setUIHidden.
     const setCardInactive=(button:HTMLButtonElement)=>{if(!button.disabled)button.disabled=true;if(button.tabIndex!==-1)button.tabIndex=-1;};
     let uploadGate:UploadGate|null=null,groundGate:UploadGate|null=null;let canvasGate:CanvasUploadGate|null|undefined;const uploadDone=(st:UploadGate['stats'])=>{(window as Window&{__fiUpload?:unknown}).__fiUpload=st;};
-    const gridLate=lagOn('grid')?FRAME_LATE_MS:Infinity;// lag_grid: a late frame restarts the 33.3 ms grid (lib/town/frameCap.ts)
+    let pxLiftSeen=0;const pxAt={x:0,z:0};const gridLate=lagOn('grid')?FRAME_LATE_MS:Infinity;// lag_grid: a late frame restarts the 33.3 ms grid (lib/town/frameCap.ts)
+    const pacer=lagOn('vsync')?new VsyncPacer():null,capSlot=(now:number,last:number,interval:number)=>pacer?pacer.slot(now,last,interval,FRAME_SLOT_TOLERANCE_MS,gridLate):frameCapSlot(now,last,interval,FRAME_SLOT_TOLERANCE_MS,gridLate);// lag_vsync: count display ticks at 60 / 120 Hz (frameCap.ts VsyncPacer)
     const lagGc=lagOn('gc'),ballTargetList=createBallTargetList(),ballTargetSources={npcs:islandNpcs.entries,volley:volleyballGame.entries,volleyVisible:false,coach:coachPractice.entries,fields:games.entries};// lag_gc
     let warmQ:WarmQueue|null=null;disposers.add(()=>{if(warmQ){registerWarmQueue(renderer,null);warmQ.dispose();warmQ=null;}});// lag_warm: programs linked before first sight (lib/graphics/warmQueue.ts)
     let playCompile:PlayCompile|null=null,compileHold=false;// lag_compile: Town's real scene compiled behind the loading card (lib/graphics/playCompile.ts)
@@ -2167,9 +2168,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Step-up (option B, quality.ts COMIC_PHONE_CAP): after STEP_UP_AFTER_MS of visible tier-0 play, at a still, settled moment (no
     // hitch while moving), write the stepping-up mark, THEN lift the cap (the 3.0 targets are allocated on the next frame); clear the
     // mark after STEPUP_SAFE_MS alive. A heat step-down first blocks the step-up for the session. `&res=` (motionResolution.fix) skips it.
-    let visiblePlayMs=0,lastStepCheck=performance.now(),safeTimer=0;const stepClock={play:0,calm:0},flyRes=lagOn('flyres');
+    let visiblePlayMs=0,lastStepCheck=performance.now(),safeTimer=0;const stepClock={play:0,calm:0},flyRes=lagOn('flyres'),hoverOn=lagOn('hover'),hoverClock={ms:0,x:0,z:0};
     let stepTimer=0;const startStep=()=>{lastStepCheck=performance.now();stepTimer=window.setInterval(()=>{const t=performance.now(),dt=t-lastStepCheck;lastStepCheck=t;if(disposed||document.hidden||glGone)return;
-     if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}stepClockTick(stepClock,Math.min(dt,2000),stepBusy(recAct,Math.hypot(velocity.x,velocity.z)),flyRes);visiblePlayMs=stepClock.play;/* lag_flyres (lagPixels.ts): the clock holds while flying / riding / fast */
+     if(effectiveTier()>0){blockStepUp();clearInterval(stepTimer);return;}stepClockTick(stepClock,Math.min(dt,2000),stepBusyHover(hoverClock,recAct,Math.hypot(velocity.x,velocity.z),Math.hypot(location.x-hoverClock.x,location.z-hoverClock.z)*1000/Math.max(1,dt),Math.min(dt,2000),hoverOn)/* lag_hover: hovering >= 2 s (the arrival hover) is calm */,flyRes);hoverClock.x=location.x;hoverClock.z=location.z;visiblePlayMs=stepClock.play;/* lag_flyres (lagPixels.ts): the clock holds while flying / riding / fast */
      if(stepUpDue(stepClock,motionResolution.settled(t),flyRes,STEP_UP_AFTER_MS)/* today: STEP_UP_AFTER_MS at a settled moment, or 2x the wait if never still; lag_flyres: only after 2 s of standing / walking */&&stepUpAllowed()){clearInterval(stepTimer);stepping=true;crumb('stepup');beacon('s:stepup-3x');recWrite();markSteppingUp();stepUpSharp();motionResolution.setTier(effectiveTier());safeTimer=window.setTimeout(()=>{if(disposed)return;beacon('e:stepup-3x');stepping=false;clearSteppingUp();countStabilityOnce('q_3x',firstThisSession);},STEPUP_SAFE_MS);}},1000);};/* mem_calm: the step-up clock starts when the queue admits it (after the quiet window and a freeing pass) */if(quality.phone&&comicOn()&&!forcedRenderRatio()&&stepUpAllowed()){if(calmQ().calm)disposers.add(calmQ().admit('stepup',0,startStep,9));else startStep();/* prebuilt-3: calm off = the live line's immediate step-up clock */}
     disposers.add(()=>{clearTimeout(stableTimer);clearTimeout(clearTimer);clearInterval(stepTimer);clearTimeout(safeTimer);document.removeEventListener('visibilitychange',onHiddenLoad);clearLoading();/* Town gone (a room, the title): this page is not loading the island any more */});
     const onPageHide=()=>{saveArcadeDeparture.current();markLeft();clearSteppingUp();/* the load mark: lib/playSession.ts takes it down on pagehide, back on a bfcache restore */},onPageShow=(e:PageTransitionEvent)=>{if(e.persisted)beat();};
@@ -2252,7 +2253,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       loopSleeping=false;if(firstFrame){bootMark('town:frame0-start');loadDiag()?.armObjects(DIAG_OBJECT_CAP);}
       else{if(shoreLate&&!disposed&&!document.hidden&&!glGone&&now>=shoreAfter){bakeShore();shoreLate();shoreLate=null;}}/* fastload-1 fl_shore: the bake in the frame after frame 0 */
       if(disposed||isVideoPlaying()){last=now;accumulator=0;return;}frame=requestAnimationFrame(animate);
-      if(document.hidden||glGone){last=now;return;}
+      if(document.hidden||glGone){last=now;pacer?.reset();return;}pacer?.observe(now);
       const paused=(mapRef.current||settingsRef.current)&&!(onboardingRef.current&&onboardingNpcStep.current),quiz=fieldSession.current,quizWaiting=!paused&&Boolean(quiz?.quiz&&(quiz.answer===null||!teachingPoseAdvances(quiz,quizOutcomeStep(quiz))));
       // A frozen draw-the-pass aim sleeps like a waiting quiz; each stroke change (aimRevision) wakes one short burst.
       const aimWaiting=!paused&&!quizWaiting&&lessonRef.current==='aim'&&strokePointer<0;
@@ -2262,7 +2263,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         if(!idleSince||idleRevision!==resizeRevision||idleAppearance!==customizationRef.current||idleTimeOfDay!==timeRef.current||idleQuiz!==quizKey||quizWaiting&&cameraMoving){idleGrace=idleTimeOfDay!==timeRef.current?3000:quizWaiting||aimWaiting?1200:0;idleSince=now;idleRevision=resizeRevision;idleAppearance=customizationRef.current;idleTimeOfDay=timeRef.current;idleQuiz=quizKey;}
         if(now-idleSince>idleGrace){last=now;accumulator=0;renderStats.skipped++;renderStats.sleeps++;cancelAnimationFrame(frame);loopSleeping=true;return;}
       }
-      if(easel.frameMs){const slot=frameCapSlot(now,easelSlot,Math.max(easel.frameMs,heat.frameMs),FRAME_SLOT_TOLERANCE_MS,gridLate);if(slot<0)return;easelSlot=slot;}else easelSlot=0;// seated at the easel: the 20 fps idle cap
+      if(easel.frameMs){const slot=capSlot(now,easelSlot,Math.max(easel.frameMs,heat.frameMs));if(slot<0)return;easelSlot=slot;}else easelSlot=0;// seated at the easel: the 20 fps idle cap
       // Treading water or floating counts like an idle ride (docs/swimming-research.md §2.3): 20 fps after 4 s without input.
       // Explore (water P2; Explore v2 Oct 21 2026, user: "freeze everything else with the island while this is running"): under the water the
       // island is FROZEN. This branch runs before any island work, so nothing below it runs while diving: no island rest heuristics (the
@@ -2271,7 +2272,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // the player moved still moving → 20 fps after 3 s, 15 fps after 30 s), the heat governor fed with the room's frames (so heat tiers
       // and Battery saver keep adapting underwater), the motion resolution, the dive step and ONE room render (tests/explore-v2.cjs).
       if(dive.diving){const rest0=idleRide.interval(now,dive.resting,IDLE_FOOT_AFTER_MS,true);if(rest0>0){if(diveRestAt<0)diveRestAt=now;}else diveRestAt=-1;const restFrame=diveRestFrame(rest0,rest0>0?now-diveRestAt:0);/* Explore life: 12 fps after a minute's rest */heat.setRest(restFrame>0,restFrame);renderStats.idleRide=restFrame;
-        if(restFrame||coarse||heat.cap30){const slot=frameCapSlot(now,lastRendered,Math.max(restFrame,heat.frameMs),FRAME_SLOT_TOLERANCE_MS,gridLate);if(slot<0)return;lastRendered=slot;}else lastRendered=now;
+        if(restFrame||coarse||heat.cap30){const slot=capSlot(now,lastRendered,Math.max(restFrame,heat.frameMs));if(slot<0)return;lastRendered=slot;}else lastRendered=now;
         idleRide.sample(now,player.root.position,player.root.position);
         const ms=now-last;last=now;const dt=Math.max(0,Math.min(ms/1000,FRAME_DT_MAX)),active=!mapRef.current&&!settingsRef.current&&!vending.zooming&&!gashaPrompt.zooming;
         {comicMotionUpdate(now,!dive.resting,!active);const res=motionResolution.update(now,!dive.resting,!active,restFrame>0,divePixelCap(quality.phone,!dive.resting));/* Explore life: the soft fogged room draws at 1.25 moving / 1.5 still on phones */if(res){renderer.setPixelRatio(res);renderer.setViewport(0,0,viewportW,viewportH);}}
@@ -2289,11 +2290,12 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const idleFrame=idleRide.interval(now,rideRef.current!=='walk'||waterIdle||footRest,footRest?IDLE_FOOT_AFTER_MS:undefined,quietNear);heat.setRest(idleFrame>0&&quietNear,idleFrame);
       renderStats.idleRide=idleFrame;if(waterIdle&&idleFrame&&!waterIdleWas&&!dive.diving)countWaterIdleCap();waterIdleWas=waterIdle&&idleFrame>0;
       if(waterTintUntil&&now>=waterTintUntil){waterTintUntil=0;const tint=uiElement<HTMLElement>('[data-water-under]');if(tint){tint.hidden=true;tint.classList.remove('is-on','is-reef');tint.style.backgroundColor='';}}
-      if(idleFrame||coarse||heat.cap30){const slot=frameCapSlot(now,lastRendered,Math.max(idleFrame,heat.frameMs),FRAME_SLOT_TOLERANCE_MS,gridLate);if(slot<0)return;lastRendered=slot;}else lastRendered=now;
+      if(idleFrame||coarse||heat.cap30){const slot=capSlot(now,lastRendered,Math.max(idleFrame,heat.frameMs));if(slot<0)return;lastRendered=slot;}else lastRendered=now;
       idleRide.sample(now,player.root.position,camera.position);
       const ms=now-last;last=now;trainNowSec=trainFrameClock(now);
       const dt=Math.max(0,Math.min(ms/1000,FRAME_DT_MAX)),active=!mapRef.current&&!settingsRef.current&&!vending.zooming&&!gashaPrompt.zooming;
       if(rideScript.s)rideScriptStep(active?dt:0);
+      {const tr=ms>0?Math.hypot(location.x-pxAt.x,location.z-pxAt.z)*1000/ms:0;pxAt.x=location.x;pxAt.z=location.z;pxMoving(active&&(recAct==='ride'||tr>1));}if(pxLifted()!==pxLiftSeen){pxLiftSeen=pxLifted();motionResolution.setTier(effectiveTier());}/* lag_pxmove: moving frames feed the strong-phone rule; a proven-fast phone gets its cap lifted once (lagPixels.ts) */
       // The Bug squad's catch stage (Oct 21 2026; jobScene.ts stageFrame): a swing that connects plays on a sealed stage; the island is
       // neither stepped nor drawn while it does (one stage render instead). Menus hold it (dt 0).
       if(jobs.staging){if(active)elapsed+=dt;jobs.stageFrame(active?dt:0,elapsed);renderStats.rendered++;return;}

@@ -14,7 +14,7 @@
  */
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
-import {pxExempt,pxWork} from './lagPixels';
+import {pxExempt,pxWork,pxStrongNow,pxLifted} from './lagPixels';
 
 export const SHARP_TOP=2.5,SHARP_TOP_MOVING=2.0;
 let shift=0,decided=false;
@@ -25,12 +25,13 @@ export function sharpDecide(o:{on?:boolean;dpr?:number;work?:readonly number[]}=
   const on=o.on??lagOn('sharp');if(!on)return shift=0;
   const dpr=o.dpr??(typeof window!=='undefined'?window.devicePixelRatio||1:1);
   if(Math.min(dpr,3)<=SHARP_TOP)return shift=0;
-  const w=o.work??(typeof pxWork==='function'?pxWork():[]);if(pxExempt(w))return shift=0;
+  const strong=o.work===undefined&&typeof pxStrongNow==='function'?pxStrongNow():null;/* rc-lag2: with lag_pxmove the same moving-frame rule as lag_px */
+  if(strong!==null){if(strong)return shift=0;}else{const w=o.work??(typeof pxWork==='function'?pxWork():[]);if(pxExempt(w))return shift=0;}
   shift=1;try{beacon(`sharp:top ${SHARP_TOP.toFixed(2)} ${SHARP_TOP_MOVING.toFixed(2)}`);}catch{}return shift;
  }catch{return shift=0;}
 }
 /** The rung shift in force (0 = today's ladder). */
-export const sharpShiftNow=()=>shift;
+export const sharpShiftNow=()=>shift&&!(typeof pxLifted==='function'&&pxLifted()>0)?shift:0;/* rc-lag2: a phone lag_pxmove later proves fast loses the rung shift too (one way, like the px cap) */
 /** Tests only. */
 export function sharpResetForTest(){shift=0;decided=false;}
 

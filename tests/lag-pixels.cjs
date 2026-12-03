@@ -30,13 +30,13 @@ ok('cap is decided once (beacon once), never raises, never below 2.0 even on a h
  assert.equal(P.pxCapFor(1366,1024,3),2,'huge 3x screen: floor 2.0');assert.equal(P.pxCapFor(1024,1366,2),Infinity,'2x iPad Pro: 2.0 is the top, untouched');
  assert.deepEqual(J(P.pxClamp({sharp:2,moving:1.75},2.5)),{sharp:2,moving:1.75},'never raises');
 });
-ok('exempt: measured median frame work <= 12 ms over >= 150 frames keeps 3.0; slow / too few samples are capped',()=>{
- {const {P,beacons}=fresh();assert.equal(P.pxDecide({cssW:440,cssH:956,dpr:3,work:FAST}),Infinity,'17 Pro Max measured fast: 3.0');assert.deepEqual(beacons,['px:fast 8.0 ms 300'],'rc-lag1: an exempt phone beacons its median work');}
- assert.equal(fresh().P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(300).fill(12)}),Infinity,'12 ms exactly: exempt');
- assert.equal(fresh().P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(300).fill(12.5)}),2.5,'12.5 ms: capped');
- assert.equal(fresh().P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(100).fill(5)}),2.5,'only 100 samples: capped');
- const mix=[...Array(160).fill(6),...Array(140).fill(40)];assert.equal(fresh().P.pxDecide({cssW:430,cssH:932,dpr:3,work:mix}),Infinity,'median, not mean');
- const {P}=fresh();for(let i=0;i<700;i++)P.pxSample(i<100?50:7);P.pxDecide({cssW:430,cssH:932,dpr:3});assert.equal(P.pxCapNow(),Infinity,'keeps the last 600 samples');
+ok('exempt (lag_pxmove=0: the live rule, all frames): measured median frame work <= 12 ms over >= 150 frames keeps 3.0; slow / too few samples are capped',()=>{
+ {const {P,beacons}=fresh('?lag_pxmove=0');assert.equal(P.pxDecide({cssW:440,cssH:956,dpr:3,work:FAST}),Infinity,'17 Pro Max measured fast: 3.0');assert.deepEqual(beacons,['px:fast 8.0 ms 300'],'rc-lag1: an exempt phone beacons its median work');}
+ assert.equal(fresh('?lag_pxmove=0').P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(300).fill(12)}),Infinity,'12 ms exactly: exempt');
+ assert.equal(fresh('?lag_pxmove=0').P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(300).fill(12.5)}),2.5,'12.5 ms: capped');
+ assert.equal(fresh('?lag_pxmove=0').P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(100).fill(5)}),2.5,'only 100 samples: capped');
+ const mix=[...Array(160).fill(6),...Array(140).fill(40)];assert.equal(fresh('?lag_pxmove=0').P.pxDecide({cssW:430,cssH:932,dpr:3,work:mix}),Infinity,'median, not mean');
+ const {P}=fresh('?lag_pxmove=0');for(let i=0;i<700;i++)P.pxSample(i<100?50:7);P.pxDecide({cssW:430,cssH:932,dpr:3});assert.equal(P.pxCapNow(),Infinity,'keeps the last 600 samples');
  P.pxSample(99);// after the decision: ignored
 });
 ok('lag_px=0 / lag=0 pins today (no cap, no beacon); default on',()=>{
@@ -70,7 +70,7 @@ ok('lag_flyres: the clock holds while flying / riding / fast; step-up waits for 
 });
 ok('wiring: Town ticks the clock with recAct + velocity behind lag_flyres; stepUpSharp decides the cap; islandHeat samples work',()=>{
  const town=read('components/Town.tsx'),q=read('lib/graphics/quality.ts'),h=read('lib/graphics/islandHeat.ts');
- assert(/stepClockTick\(stepClock,Math\.min\(dt,2000\),stepBusy\(recAct,Math\.hypot\(velocity\.x,velocity\.z\)\),flyRes\)/.test(town));assert(/flyRes=lagOn\('flyres'\)/.test(town));assert(/stepUpDue\(stepClock,motionResolution\.settled\(t\),flyRes,STEP_UP_AFTER_MS\)/.test(town));
+ assert(/stepClockTick\(stepClock,Math\.min\(dt,2000\),stepBusyHover\(hoverClock,recAct,Math\.hypot\(velocity\.x,velocity\.z\),/.test(town));assert(/flyRes=lagOn\('flyres'\)/.test(town));assert(/stepUpDue\(stepClock,motionResolution\.settled\(t\),flyRes,STEP_UP_AFTER_MS\)/.test(town));
  assert(/steppedUp = true; if \(typeof pxDecide === 'function'\) pxDecide\(\)/.test(q));assert(/pxClamp\(rung\)/.test(q));assert(/pxSample\(work\)/.test(h));
 });
 console.log(failed?`lag-pixels: ${failed} FAILED`:'lag-pixels: ok');process.exit(failed?1:0);

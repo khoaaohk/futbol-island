@@ -54,10 +54,17 @@ export type GovernorOptions={
   *  over govSlowMs for govDownMs in a row -> one tier down (never below govMaxTier); at or under govCalmMs for govUpMs in a row -> one tier
   *  up (never above the tier it stepped down from); a step-down within flapMs of its own step-up doubles govUpMs (up to maxCalmMs). */
  sustain:boolean;/** desktop (lag_gov, Dec 2 owner: all devices): only the sustained rule runs (no start-up calibration, no learned-baseline / severe rules) */sustainOnly?:boolean;govWindowMs:number;govSlowMs:number;govDownMs:number;govCalmMs:number;govUpMs:number;govMaxTier:HeatTier;
+ /** lag_gov2 (pace-real, Dec 2 2026; PACE-REAL-DEC2.md): the sustained rule judges REAL slowness, not vsync quantisation. A real iPhone 17
+  *  Pro Max at 60 Hz rAF showed a 33 / 50 ms mix (p75 42-43 ms) with frame work p50 9-15 ms and was stepped down for nothing. On: over the
+  *  last govDownMs, step down only when (the share of frames that missed their slot by a display tick > gov2MissShare AND the p75 of the
+  *  (30 fps-normalised) frame WORK > gov2WorkMs) OR the share of frames >= 100 ms > gov2BigShare; calm (the 25 s step-up clock) = a window
+  *  whose work p75 <= gov2CalmWorkMs with no frame >= 100 ms. Phones only (Town's governed path); desktop keeps the p75 rule. */
+ gov2?:boolean;gov2MissShare:number;gov2WorkMs:number;gov2BigShare:number;gov2CalmWorkMs:number;
 };
 export const DEFAULT_GOVERNOR:GovernorOptions={budgetMs:1000/30,slowMs:12000,calmMs:75000,maxCalmMs:1200000,flapMs:120000,windowMs:2000,dwellMs:10000,learnMs:14000,creep:1.3,calmRatio:1.12,severeMs:100,baselineMemoryMs:300000,
  calSettleMs:6000,calResettleMs:3000,calMeasureMs:3000,calSlowMs:40,calFloor:2,calDeadlineMs:180000,floorCalmMs:600000,
- sustain:false,govWindowMs:1000,govSlowMs:40,govDownMs:7000,govCalmMs:36,govUpMs:25000,govMaxTier:2};
+ sustain:false,govWindowMs:1000,govSlowMs:40,govDownMs:7000,govCalmMs:36,govUpMs:25000,govMaxTier:2,
+ gov2:false,gov2MissShare:.4,gov2WorkMs:24,gov2BigShare:.03,gov2CalmWorkMs:20};
 type CalPhase='off'|'settle'|'measure'|'probe-settle'|'probe'|'done';
 
 /**
@@ -138,13 +145,13 @@ export class ThermalGovernor{
  }
  private calFinish(record:boolean){this.cal.phase='done';this.floor=this.tier;if(record)this.calibrated=this.tier;this.restart();this.slowFor=this.calmFor=0;}
  /** Returns the new tier when it changed, else -1. `work` is accepted for API compatibility and not judged (the GPU wait is not in it). */
- sample(now:number,interval:number,work:number,load:number,view=''):HeatTier|-1{
+ sample(now:number,interval:number,work:number,load:number,view='',missed=false):HeatTier|-1{
   void work;
   if(!(interval>0)||interval>250){this.restart();this.gov.list.length=0;this.gov.start=-1;if(this.calibrating)this.calPause();this.zonePause();return -1;}
-  if(this.o.sustainOnly&&this.o.sustain)return this.govSample(now,interval);
+  if(this.o.sustainOnly&&this.o.sustain)return this.o.gov2?this.gov2Sample(now,interval,work,missed):this.govSample(now,interval);
   const cal=this.calSample(now,interval,view);if(cal!==null)return cal;
-  {const zs=this.zoneSample(now,interval,view);if(zs!==-1)return zs;}// rc-lag2: stadium check (one-shot on entering / leaving) before lag_gov; one tier change per frame, one owner
-  if(this.o.sustain){const g=this.govSample(now,interval);if(g!==-1)return g;}
+  {const zs=this.zoneSample(now,interval,view);if(zs!==-1)return zs;}// rc-lag2: stadium check (one-shot on entering / leaving) before lag_gov / gov2; one tier change per frame, one owner
+  if(this.o.sustain){const g=this.o.gov2?this.gov2Sample(now,interval,work,missed):this.govSample(now,interval);if(g!==-1)return g;}
   if(this.o.sustainOnly)return -1;
   const bucket=view+'|'+Math.round(Math.log2(Math.max(0,load)+1)*3);
   if(bucket!==this.bucket){this.bucket=bucket;this.slowFor=this.calmFor=0;this.restart();}
@@ -192,6 +199,29 @@ export class ThermalGovernor{
    g.downs++;g.slow=g.calm=0;const t=this.set(now,(this.tier+1) as HeatTier,`gov:down ${this.tier+1} p75 ${Math.round(g.p75)} ms`);this.slowFor=this.calmFor=0;return t;
   }
   if(g.downs>0&&g.calm>=g.upNeeded&&this.tier>g.top&&this.tier>this.floor&&!this.zoneHolds()){/* rc-lag2: never above a stadium step while inside */g.ups++;g.slow=g.calm=0;g.lastUp=now;this.lastUp=now;return this.set(now,(this.tier-1) as HeatTier,`gov:up ${this.tier-1} p75 ${Math.round(g.p75)} ms`);}
+  return -1;
+ }
+ /** lag_gov2 state (readout / tests): the last judged miss share and work p75 over the rolling window. */
+ readonly gov2={ring:[] as {span:number;n:number;miss:number;big:number;works:number[]}[],n:0,miss:0,big:0,works:[] as number[],missShare:0,bigShare:0,work75:0};
+ private gov2Sample(now:number,interval:number,work:number,missed:boolean):HeatTier|-1{
+  const g=this.gov,o=this.o,v=this.gov2;if(!g.upNeeded)g.upNeeded=o.govUpMs;
+  if(g.start<0)g.start=now;g.list.push(interval);v.n++;if(missed)v.miss++;if(interval>=100)v.big++;v.works.push(work>=0?work:0);if(now-g.start<o.govWindowMs)return -1;
+  const span=now-g.start,sorted=[...g.list].sort((x,y)=>x-y);g.p75=sorted[Math.floor(sorted.length*.75)];g.list.length=0;g.start=now;
+  const win={span,n:v.n,miss:v.miss,big:v.big,works:v.works.slice()};v.n=v.miss=v.big=0;v.works.length=0;
+  if(now-this.lastChange<o.dwellMs*.3){v.ring.length=0;g.slow=g.calm=0;return -1;}// right after any change (a resolution switch reallocates targets)
+  v.ring.push(win);let total=0;for(const w of v.ring)total+=w.span;while(v.ring.length>1&&total-v.ring[0].span>=o.govDownMs){total-=v.ring[0].span;v.ring.shift();}
+  let n=0,miss=0,big=0;const all:number[]=[];for(const w of v.ring){n+=w.n;miss+=w.miss;big+=w.big;for(const x of w.works)all.push(x);}all.sort((x,y)=>x-y);
+  v.missShare=n?miss/n:0;v.bigShare=n?big/n:0;v.work75=all.length?all[Math.floor(all.length*.75)]:0;
+  const slow=total>=o.govDownMs&&(v.missShare>o.gov2MissShare&&v.work75>o.gov2WorkMs||v.bigShare>o.gov2BigShare);
+  const ww=win.works.sort((x,y)=>x-y),w75=ww.length?ww[Math.floor(ww.length*.75)]:0,calm=w75<=o.gov2CalmWorkMs&&win.big===0;
+  g.slow=slow?total:0;g.calm=calm?g.calm+span:0;
+  const line=()=>`p75 ${Math.round(g.p75)} ms work ${Math.round(v.work75)} miss ${Math.round(v.missShare*100)}%`;
+  if(slow&&this.tier<o.govMaxTier){
+   if(now-g.lastUp<o.flapMs)g.upNeeded=Math.min(o.maxCalmMs,g.upNeeded*2);
+   g.top=(g.downs===0?this.tier:Math.min(g.top,this.tier)) as HeatTier;
+   g.downs++;g.slow=g.calm=0;const why=`gov:down ${this.tier+1} ${line()}`;v.ring.length=0;const t=this.set(now,(this.tier+1) as HeatTier,why);this.slowFor=this.calmFor=0;return t;
+  }
+  if(g.downs>0&&g.calm>=g.upNeeded&&this.tier>g.top&&this.tier>this.floor&&!this.zoneHolds()){/* rc-lag2: never above a stadium step while inside */g.ups++;g.slow=g.calm=0;g.lastUp=now;this.lastUp=now;const why=`gov:up ${this.tier-1} ${line()}`;v.ring.length=0;return this.set(now,(this.tier-1) as HeatTier,why);}
   return -1;
  }
  private set(now:number,tier:HeatTier,reason:string){this.tier=tier;this.changes++;this.lastChange=now;this.slowFor=this.calmFor=0;this.log.push({at:now,tier,reason});if(this.log.length>20)this.log.shift();return tier;}
