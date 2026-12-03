@@ -164,7 +164,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   for(const x of due){if(n>=cap||now()-t1>=LW_POLL_BUDGET_MS)break;n++;
    const a=now();let ok=true;try{ok=!x.p.isReady||!!x.p.isReady();}catch{ok=true;}const d=now()-a;
    stats.polls++;if(d>stats.pollMaxMs)stats.pollMaxMs=d;if(d>pwMax)pwMax=d;x.polls++;
-   if(x.probe&&x.polls===1&&warmSamples<LW_WARM_N){warmSamples++;if(ok&&(a-x.issuedAt<=LW_WARM_MS||x.tick===tickNo-1&&a-x.issuedAt<=LW_WARM_TICK_MS))warmHits++;// complete at the very next tick: warm (slow frames: Chrome 4x ticks are 50+ ms apart)if(warmSamples===LW_WARM_N&&stats.warm<0)stats.warm=warmHits===LW_WARM_N?1:0;}
+   if(x.probe&&x.polls===1&&warmSamples<LW_WARM_N){warmSamples++;if(ok&&(a-x.issuedAt<=LW_WARM_MS||x.tick===tickNo-1&&a-x.issuedAt<=LW_WARM_TICK_MS))warmHits++;/* complete at the very next tick: warm (slow frames: Chrome 4x ticks are 50+ ms apart) */if(warmSamples===LW_WARM_N&&stats.warm<0)stats.warm=warmHits===LW_WARM_N?1:0;}
    x.lastPoll=a;
    if(ok){known.add(x.p as object);stats.complete++;if(x.tierA)stats.tierADone++;inFlight.splice(inFlight.indexOf(x),1);}
    if(d>LW_SLOW_POLL_MS){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;break;}}
