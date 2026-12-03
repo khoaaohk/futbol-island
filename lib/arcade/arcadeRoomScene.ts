@@ -1,4 +1,4 @@
-import * as T from 'three';
+import {noBlockSoft} from '../graphics/noBlockPrograms';import * as T from 'three';
 import {warmCompileAsync} from '@/lib/graphics/warmQueue';import {keepRoomPrograms} from '@/lib/graphics/roomKeep';import {lagOn} from '@/lib/lagSwitches';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {separateArcadeBody,arcadeFreeSpot,arcadeDetour} from './arcadeBodyCollision';
@@ -337,7 +337,7 @@ function restSoundLater(){clearTimeout(restSound);restSound=setTimeout(()=>{rest
     try{pending=keepRoomPrograms(renderer,()=>lagOn('warm')?warmCompileAsync(renderer,scene,camera,{target:warm??prev,enter:applyRoomState,exit:restoreIslandState,tag:'arcade'})/* lag_warm: one program per island frame, pinned (lib/graphics/warmQueue.ts) */:typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null))/* lag_roomkeep: the room's programs stay linked after a release (lib/graphics/roomKeep.ts) */;}finally{renderer.setRenderTarget(prev);}}
    finally{restoreIslandState();}
    if(pending)await pending.catch(()=>{});if(disposed){warm?.dispose();return;}
-   applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();warm?.dispose();}},
+   applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));/* noblock2: a pending program is skipped, never waited for */}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();warm?.dispose();}},
   /** The room becomes the page's view: its render state, listeners and loop; a fresh arrival at the door. */
   activate(){if(!hosted||disposed)return;applyRoomState();listen(true);arrive();covered=false;resize();},
   /** Back to the island: loop, sound timer and listeners stop, the island's render state comes back; the scene stays built. */

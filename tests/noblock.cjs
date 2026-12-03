@@ -20,7 +20,7 @@ function fake(parallel=true){
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},lightsKey:'day',polls:0,draws,firstUses,beacons,programs,
   now:()=>clock,tick(ms){clock+=ms;},
   acquire(key,name){let p=programs.find(x=>x.cacheKey===key);if(p)return p;let ready=false,used=false;
-   p={id:idN++,name,cacheKey:key,isReady(){r.polls++;return ready||!parallel;},getUniforms(){if(!used){used=true;firstUses.push({name,key,ready:ready||!parallel});}return {};},getAttributes(){return this.getUniforms();},link(){ready=true;}};
+   p={id:idN++,name,cacheKey:key,isReady(){r.polls++;return ready||!parallel;},getUniforms(){if(!used){used=true;firstUses.push({name,key,ready:ready||!parallel});}return {};},getAttributes(){return this.getUniforms();},link(){ready=true;},destroy(){}};
    programs.push(p);return p;},
   renderBufferDirect(cam,scene,geo,mat,obj){const mp=r.properties.get(mat);const key=mat.name+'|'+(obj.isSkinnedMesh?'S':'')+'|'+(r.rt?'rt':'')+'|'+r.lightsKey;
    if(mp.key!==key){mp.key=key;if(!mp.programs)mp.programs=new Map();let p=mp.programs.get(key);if(!p){p=r.acquire(key,mat.name);mp.programs.set(key,p);}mp.currentProgram=p;mp.uniformsList=null;}
@@ -38,13 +38,15 @@ ok('pending: not drawn, polled with isReady only; after completion drawn next fr
  const r=fake(),a=far('a');r.frame([a]);assert.equal(drawn(r,'a').length,0);assert.equal(r.firstUses.length,0);assert.equal(r.nb.stats.waited,1);
  for(let i=0;i<5;i++){r.tick(33);r.frame([a]);}assert.equal(drawn(r,'a').length,0);assert.equal(r.firstUses.length,0);
  r.programs[0].link();r.tick(33);r.frame([a]);assert.equal(drawn(r,'a').length,1);assert.deepEqual(blocking(r),[]);
- assert.ok(r.nb.stats.maxWaitMs>=190&&r.nb.stats.maxWaitMs<=200,String(r.nb.stats.maxWaitMs));assert.ok(r.beacons.includes('nb:ext 1'));assert.ok(r.beacons.some(b=>/^nb:skip 1 19\d$/.test(b)),r.beacons.join());assert.ok(r.beacons.some(b=>/^nb:wait poll \d+\/\d+ first \d+\/\d+$/.test(b)));
+ assert.ok(r.nb.stats.maxWaitMs>=190&&r.nb.stats.maxWaitMs<=200,String(r.nb.stats.maxWaitMs));assert.ok(r.beacons.includes('nb:ext 1'));assert.ok(r.beacons.some(b=>/^nb:skip 1 19\d$/.test(b)),r.beacons.join());assert.ok(r.beacons.some(b=>/^nb:wait poll \d+\/\d+\/\d+ first \d+\/\d+$/.test(b)));
  r.tick(33);r.frame([a]);assert.equal(drawn(r,'a').length,2);});
-ok('poll caps: one program drawn by 50 objects is polled once per render; 30 pending programs: <= POLLS_PER_RENDER polls per render',()=>{
+ok('poll caps (noblock2): never in the frame that issued the link; one program drawn by 50 objects = one poll per frame, at most every POLL_GAP_MS; 30 pending: <= POLLS_PER_RENDER per frame, oldest first (every one polled within ceil(30 / cap) frames)',()=>{
  const r=fake(),mat=new T.MeshStandardMaterial({name:'shared'}),list=[];for(let i=0;i<50;i++)list.push(far('s'+i,mat));
- r.frame(list);assert.equal(r.polls,1);r.tick(33);r.frame(list);assert.equal(r.polls,2);
- const r2=fake(),l2=[];for(let i=0;i<30;i++)l2.push(far('p'+i));r2.frame(l2);assert.ok(r2.polls<=NB.POLLS_PER_RENDER,String(r2.polls));
- r2.tick(33);r2.frame(l2);assert.ok(r2.polls<=2*NB.POLLS_PER_RENDER);assert.equal(r2.draws.length,0);});
+ r.frame(list);assert.equal(r.polls,0,'not in the issuing frame');r.tick(33);r.frame(list);assert.equal(r.polls,0,'not within FRESH_MS');r.tick(33);r.frame(list);assert.equal(r.polls,1);r.tick(33);r.frame(list);assert.equal(r.polls,1,'POLL_GAP_MS');r.tick(33);r.frame(list);assert.equal(r.polls,2);
+ const r2=fake(),l2=[];for(let i=0;i<30;i++)l2.push(far('p'+i));r2.frame(l2);assert.equal(r2.polls,0);
+ const seen=new Set(),isR=r2.programs.map(p=>p.isReady);r2.programs.forEach((p,i)=>{p.isReady=function(){seen.add(i);return isR[i].call(this);};});
+ const n=Math.ceil(30/NB.POLLS_PER_RENDER);for(let k=0;k<n;k++){const p0=r2.polls;r2.tick(60);r2.frame(l2);assert.ok(r2.polls-p0<=NB.POLLS_PER_RENDER,String(r2.polls-p0));}
+ assert.equal(seen.size,30,'fair: every pending program polled');assert.equal(r2.draws.length,0);});
 ok('timeout: a program still pending after 2 s takes the blocking path once (never invisible forever), nb:block <name> timeout',()=>{
  const r=fake(),a=far('slow');r.frame([a]);for(let t=0;t<NB.MAX_WAIT_MS-40;t+=33){r.tick(33);r.frame([a]);}assert.equal(drawn(r,'slow').length,0);
  r.tick(80);r.frame([a]);assert.equal(drawn(r,'slow').length,1);assert.equal(blocking(r).length,1);assert.ok(r.beacons.includes('nb:block slow timeout'));assert.equal(r.nb.stats.timeouts,1);});
@@ -66,16 +68,32 @@ ok('essential rule: main-character subtree, nbEssential, ortho camera, camera in
  assert.equal(NB.essentialDraw(h2,r2.cam,null),false);assert.equal(NB.essentialDraw(h2,r2.cam,r2.scene),true);});
 ok('stand-in: night lights switch on -> the DAY program draws until the night one is ready, then night; essential objects use the stand-in instead of blocking',()=>{
  const r=fake(),a=far('house'),root=new T.Group();root.name='main-character';const me=far('me');root.add(me);root.updateMatrixWorld(true);
- r.frame([a,me]);r.programs.forEach(p=>p.link());r.tick(33);r.frame([a,me]);const dayN=r.draws.length;assert.equal(drawn(r,'house').length,1);
+ r.frame([a,me]);r.programs.forEach(p=>p.link());r.tick(60);r.frame([a,me]);const dayN=r.draws.length;assert.equal(drawn(r,'house').length,1);
  r.lightsKey='night';const fu0=r.firstUses.length,b0=blocking(r).length;assert.equal(b0,1,'me: first sight with no stand-in blocks (essential)');r.tick(33);r.frame([a,me]);
  const d=r.draws.slice(dayN);assert.deepEqual(d.map(x=>x.key),['house|||day','me|||day']);assert.equal(r.firstUses.length,fu0,'no first use of the night programs');assert.equal(r.nb.stats.standIns,2);
  r.tick(33);r.frame([a,me]);assert.deepEqual(r.draws.slice(-2).map(x=>x.key),['house|||day','me|||day']);
- r.programs.filter(p=>/night/.test(p.cacheKey)).forEach(p=>p.link());r.tick(33);r.frame([a,me]);assert.deepEqual(r.draws.slice(-2).map(x=>x.key),['house|||night','me|||night']);assert.equal(blocking(r).length,b0,'no blocking first use at night fall');
+ r.programs.filter(p=>/night/.test(p.cacheKey)).forEach(p=>p.link());r.tick(60);r.frame([a,me]);assert.deepEqual(r.draws.slice(-2).map(x=>x.key),['house|||night','me|||night']);assert.equal(blocking(r).length,b0,'no blocking first use at night fall');
  const mp=r.properties.get(a.material);assert.equal(mp.currentProgram.cacheKey,'house|||night');});
 ok('stand-in only for the same kind of object (skinned vs not, screen vs target): otherwise skip',()=>{
- const r=fake(),mat=new T.MeshStandardMaterial({name:'skin'}),plain=far('plain',mat);r.frame([plain]);r.programs[0].link();r.tick(33);r.frame([plain]);
+ const r=fake(),mat=new T.MeshStandardMaterial({name:'skin'}),plain=far('plain',mat);r.frame([plain]);r.programs[0].link();r.tick(60);r.frame([plain]);
  const sk=far('sk',mat);sk.isSkinnedMesh=true;r.tick(33);r.frame([sk]);assert.equal(drawn(r,'sk').length,0);assert.equal(r.nb.stats.standIns,0);
  r.rt={};r.tick(33);r.frame([plain]);assert.equal(r.draws.length,1,'rt variant: no screen stand-in');});
+ok('noblock2 prime (behind the loading card): essentials are skipped too, clean() only after a frame drew everything; prime off = essentials block again',()=>{
+ const r=fake(),root=new T.Group();root.name='main-character';const me=far('me2');root.add(me);root.updateMatrixWorld(true);const a=far('a2');
+ r.nb.prime(true);r.frame([me,a]);assert.equal(r.draws.length,0);assert.equal(blocking(r).length,0,'nothing blocks behind the card');assert.equal(r.nb.clean(),false);assert.equal(r.nb.stats.primeSkips,2);
+ r.programs.forEach(p=>p.link());r.tick(60);r.frame([me,a]);assert.equal(r.draws.length,2);assert.equal(r.nb.clean(),true);assert.equal(blocking(r).length,0);
+ r.nb.prime(false);const b=far('b2');root.add(b);root.updateMatrixWorld(true);r.frame([b]);assert.equal(drawn(r,'b2').length,1,'essential blocks again in play');});
+ok('noblock2 soft (warm prepare draws, the stadium feed): a pending program is skipped and never waited for, even essential / ortho; ready = drawn; not counted as a visible skip',()=>{
+ const r=fake(),q=far('quad');const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ r.nb.soft(()=>r.render([q],ortho,r.scene));assert.equal(drawn(r,'quad').length,0);assert.equal(blocking(r).length,0);assert.equal(r.nb.stats.softSkips,1);assert.equal(r.nb.stats.skippedDraws,0);
+ r.programs[0].link();r.tick(60);r.nb.soft(()=>r.render([q],ortho,r.scene));assert.equal(drawn(r,'quad').length,1);assert.equal(blocking(r).length,0);
+ assert.equal(NB.noBlockSoft({},()=>7),7,'not installed: plain call');});
+ok('noblock2: a program three releases (destroy) leaves the poll set; nb:first <name> <ms> <mode> for a slow first use; preissue compiles nbPreissue objects',()=>{
+ const r=fake(),a=far('gone');r.frame([a]);assert.equal(r.nb.waiting(),1);r.programs[0].destroy();assert.equal(r.nb.waiting(),0);
+ const r2=fake(),s=far('slowfirst');const p0={id:99,name:'slowfirst',cacheKey:'x',isReady(){return false;},getUniforms(){r2.tick(40);return {};},getAttributes(){return {};},destroy(){}};r2.programs.push(p0);r2.tick(1);
+ const mp=r2.properties.get(s.material);mp.key=s.material.name+'|||day';mp.programs=new Map([[mp.key,p0]]);mp.currentProgram=p0;r2.render([s],r2.cam);assert.ok(r2.beacons.some(b=>/^nb:first slowfirst 4\d out$/.test(b)),r2.beacons.join());
+ const sc=new T.Scene(),h=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());h.visible=false;h.userData.nbPreissue=true;sc.add(h,new T.Mesh());const got=[];r2.compile=(o)=>got.push(o);
+ assert.equal(NB.noBlockPreissue(r2,sc,r2.cam),1);assert.deepEqual(got,[h]);});
 ok('no KHR_parallel_shader_compile: one blocking first use per render and per 250 ms, others wait; nb:ext 0',()=>{
  const r=fake(false),l=[];for(let i=0;i<5;i++)l.push(far('n'+i));r.frame(l);assert.equal(r.firstUses.length,1);assert.ok(r.beacons.includes('nb:ext 0'));
  r.tick(100);r.frame(l);assert.equal(r.firstUses.length,1);r.tick(160);r.frame(l);assert.equal(r.firstUses.length,2);
