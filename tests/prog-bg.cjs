@@ -81,13 +81,13 @@ async function queue(parallel){
 
  // ── 4. islandWarm wiring ──
  {const s=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8');
-  assert.match(s,/if\(renderer&&flOn\('prog'\)&&\(paceIdle\(\)\|\|prebuiltPathPacks\(\)\)\)/,'started from the first slice, behind the switch');
+  assert.match(s,/if\(renderer&&(?:!lw&&)?flOn\('prog'\)&&\(paceIdle\(\)\|\|prebuiltPathPacks\(\)\)\)/,'started from the first slice, behind the switch');
   assert.match(s,/progStep\(\);yield r\.value instanceof Promise/,'stepped once per build slice');
   assert.match(s,/gate\.step\(\);progStep\(\)/,'stepped in the upload slices');
   assert.match(s,/prog\.addDepth\(scene\)/,'island shadow-depth twins queued at the compile');
   assert.match(s,/flOn\('prelink'\)&&!prog/,'fl_prelink stand-ins only when fl_prog is off (same programs)');
   assert.match(s,/paceIdle\(\)/,'keeps going only in idle (title) slices after the build');
-  assert.match(s,/const progStep=\(\)=>\{if\(!prog\|\|!\(paceIdle\(\)\|\|prebuiltPathPacks\(\)\)\)return;/,'eager slices step it only on the packs path (device path: CPU-bound build)');
+  assert.match(s,/const progStep=\(\)=>\{(?:if\(lw\)try\{lw\.tick\([^)]*\);\}catch\{(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?\})?if\(!prog\|\|!\(paceIdle\(\)\|\|prebuiltPathPacks\(\)\)\)return;/,'eager slices step it only on the packs path (device path: CPU-bound build)');
   assert.match(s,/phase='taken';bootMark\('warm:taken'\);[\s\S]{0,400}prog\.dispose\(\)/,'Town taking the island drops the proxies');
   assert.match(s,/phase='disposed';build=null;prog\?\.dispose\(\)/,'dispose drops them too');}
 

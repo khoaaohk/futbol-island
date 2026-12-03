@@ -57,6 +57,6 @@ const tri=g=>(g.index?g.index.count:g.attributes.position.count)/3;
 // 6. wiring (source): the live batch uses the far body, the feed toggles it, Town passes the shadow cadence
 {const src=f=>fs.readFileSync(path.join(root,f),'utf8');
  assert(/playerBatch\(scene,1024,\{far:beanFarGeometry,userData:\{feedKeep:true\}\}\)/.test(src('lib/town/fieldRuntime.ts')));
- assert(/broadcastView\.draw\?\.\(true\)[\s\S]{0,200}renderer\.render\(scene,cam!\)[\s\S]{0,120}broadcastView\.draw\?\.\(false\)/.test(src('lib/town/stadiumFeed.ts')),'feed switches the batch around its render, restored in finally');
+ assert(/broadcastView\.draw\?\.\(true\)[\s\S]{0,320}renderer\.render\(scene,cam!\)[\s\S]{0,200}broadcastView\.draw\?\.\(false\)/.test(src('lib/town/stadiumFeed.ts')),'feed switches the batch around its render, restored in finally');
  assert(/renderer\.getRenderTarget\(\)!==null/.test(src('lib/graphics/comicLook.ts')),'comic look: a render into a target (the feed) takes the plain path (no composite / ink / smoother, no target resize)');
  console.log('PASS wiring');}
