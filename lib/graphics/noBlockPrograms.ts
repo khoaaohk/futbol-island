@@ -51,14 +51,16 @@ import {lagOn} from '../lagSwitches';
 export const NB_THREE_REVISION='169';
 /* noblock2: polls are rare and fair (POLL_GAP_MS per program, POLLS_PER_RENDER per island frame, oldest first, never a program issued
    less than FRESH_MS ago, at most POLL_BUDGET_MS of status reads per frame); MAX_WAIT_MS only for an object with no stand-in. */
-export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000,NEAR_M=40,NEAR_MIN_R=3,NEAR_SCREEN=.04;
+export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000,NEAR_M=40,NEAR_MIN_R=3,NEAR_SCREEN=.04,
+ /* noblock3 batch rules (real iPhone 13 Pro Max, Dec 3: ONE COMPLETION_STATUS poll waited 2.5 s right after night fall issued dozens of links) */
+ ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown;destroy?:()=>void};
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};compile?:(s:any,c:any,t?:any)=>unknown;
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
 export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean};
-export type NbStats={ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
+export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
  prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;waiting:()=>number};
 
@@ -126,15 +128,18 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  if(!Array.isArray(programs)||typeof renderer.renderBufferDirect!=='function'){console.error('lag_noblock: renderer shape changed: NOT installed');beacon('nb:shape');return null;}
  const production=opts.production??(typeof process!=='undefined'&&process.env&&process.env.NODE_ENV==='production');
  if(production&&renderer.debug)renderer.debug.checkShaderErrors=false;
- const stats:NbStats={ext:parallel?1:0,waited:0,maxWaitMs:0,skippedDraws:0,standIns:0,blocks:0,timeouts:0,pending:0,pollMs:0,pollMaxMs:0,polls:0,touches:0,touchMs:0,touchMaxMs:0,firstUseMs:0,firstUseMaxMs:0,slowFirst:0,softSkips:0,primeSkips:0};lastStats=stats;
+ const stats:NbStats={slowPolls:0,issued:0,deferred:0,queueMax:0,ext:parallel?1:0,waited:0,maxWaitMs:0,skippedDraws:0,standIns:0,blocks:0,timeouts:0,pending:0,pollMs:0,pollMaxMs:0,polls:0,touches:0,touchMs:0,touchMaxMs:0,firstUseMs:0,firstUseMaxMs:0,slowFirst:0,softSkips:0,primeSkips:0};lastStats=stats;
  let log:unknown[][]|null=null;try{if(typeof window!=='undefined'){(window as any).__fiNb=stats;if(/[?&]nb_log=1/.test(window.location.search))log=(window as any).__fiNbLog=[];}}catch{}// the measurement harness reads the counters (tiny, read-only use)
  const states=new WeakMap<Prog,PState>(),waiting=new Set<PState>();
  let active=0,soft=0,prime=false,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
  let firstLeft=FIRST_PER_FRAME,renderNo=0,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,firstBeacons=0,finishes=0,skipBeaconAt=-1e9,frameMisses=0,lastMisses=-1,frameEss=0,lastEss=-1;
+ let issuedThisFrame=0,lastIssueAt=-1e9,lastSlowPollAt=-1e9,pollBackoffUntil=-1e9,pwMax=0,pwN=0,pwAt=-1e9,lastFrameAt=-1e9,frameDt=1e9,curDefer=false,curShaders:any[]=[];
+ const deferred=new Map<any,any[]>();// gl program -> its shaders, compile + link not issued yet (issued a few per frame at the frame start)
+ let glc:any=null,compile0:any=null,link0:any=null;
  const mode=()=>soft?'soft':!active?'out':prime?'prime':'frame';
  const noteBlock=(S:PState,why:string)=>{stats.blocks++;if(log&&log.length<600)log.push([Math.round(now()),'BLOCK',S.p.name||'',why,Math.round(now()-S.born),cObj&&cObj.name||'']);if(why==='timeout')stats.timeouts++;if(blockBeacons<BLOCK_BEACONS){blockBeacons++;beacon(`nb:block ${S.p.name||'?'} ${why}`);}};
  const finish=(S:PState,t:number)=>{
-  if(S.done)return;S.done=true;waiting.delete(S);stats.pending=Math.max(0,stats.pending-1);if(cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());
+  if(S.done)return;if(S.p&&deferred.has((S.p as any).program))issue((S.p as any).program);S.done=true;waiting.delete(S);stats.pending=Math.max(0,stats.pending-1);if(cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());
   if(S.firstSkip>=0){const w=(t-S.lastSkip<=EPISODE_GAP_MS?t:S.lastSkip)-S.firstSkip;if(w>stats.maxWaitMs)stats.maxWaitMs=w;finishes++;
    if(log&&log.length<900&&S.maxFrac!==undefined)log.push([Math.round(t),'LATE',S.p.name||'',Math.round(w),+(100*S.maxFrac).toFixed(2),Math.round(S.minDist??-1),S.obj||'',S.inv?'inv':'stand']);
    if(finishes<=3||t-skipBeaconAt>=SKIP_BEACON_GAP_MS){skipBeaconAt=t;beacon(`nb:skip ${stats.waited} ${Math.round(stats.maxWaitMs)}`);beacon(`nb:wait poll ${Math.round(stats.pollMaxMs)}/${Math.round(stats.pollMs)}/${stats.polls} first ${Math.round(stats.firstUseMaxMs)}/${Math.round(stats.firstUseMs)}`);}}
@@ -148,15 +153,22 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   return best;
  };
  /** COMPLETION_STATUS_KHR through three's cached isReady (the one poller), timed: on WebKit a status read can wait behind the GPU process' queue. */
- const poll=(S:PState,t:number):boolean=>{S.lastPoll=t;const t0=now();let ready=true;try{ready=!S.p.isReady||!!S.p.isReady();}catch{ready=true;}const dt=now()-t0;stats.polls++;stats.pollMs+=dt;if(dt>stats.pollMaxMs)stats.pollMaxMs=dt;if(ready)S.ready=true;return ready;};
+ const poll=(S:PState,t:number):boolean=>{S.lastPoll=t;if(S.p&&deferred.has((S.p as any).program))return false;const t0=now();let ready=true;try{ready=!S.p.isReady||!!S.p.isReady();}catch{ready=true;}const dt=now()-t0;stats.polls++;stats.pollMs+=dt;if(dt>stats.pollMaxMs)stats.pollMaxMs=dt;pwN++;if(dt>pwMax)pwMax=dt;if(dt>SLOW_POLL_MS){lastSlowPollAt=now();pollBackoffUntil=lastSlowPollAt+SLOW_POLL_BACKOFF_MS;stats.slowPolls++;}if(ready)S.ready=true;return ready;};
+ /** noblock3: may a status read run now? Not within ISSUE_QUIET_MS of issuing links, not during the back-off after a slow read. */
+ const pollOk=(t:number)=>t-lastIssueAt>=ISSUE_QUIET_MS&&t>=pollBackoffUntil;
+ /** noblock3: issue one deferred program's compiles + link now. */
+ const issue=(glp:any)=>{const sh=deferred.get(glp);if(!sh)return;deferred.delete(glp);try{for(const x of sh)compile0.call(glc,x);link0.call(glc,glp);}catch{}lastIssueAt=now();stats.issued++;};
  /** Once per island frame, before it draws: poll the waiting programs fairly (oldest poll first), a few per frame, a frame after their links
   *  were issued (never in the task that issued a burst), within POLL_BUDGET_MS. The draws then only read the cached flag. */
  const pollRound=()=>{
-  if(!parallel||!waiting.size)return;const t=now(),cap=prime?PRIME_POLLS:POLLS_PER_RENDER;const due:PState[]=[],ready:PState[]=[];
+  const tf=now();frameDt=tf-lastFrameAt;lastFrameAt=tf;issuedThisFrame=0;
+  if(pwN&&tf-pwAt>=POLL_BEACON_MS){pwAt=tf;beacon(`nb:poll max ${Math.round(pwMax)} n ${pwN} slow ${stats.slowPolls} defer ${stats.deferred} qmax ${stats.queueMax}`);pwMax=0;pwN=0;}
+  if(deferred.size){const ic=frameDt<FAST_FRAME_MS?ISSUE_PER_FAST_FRAME:ISSUE_PER_FRAME;let k=0;for(const glp of Array.from(deferred.keys())){if(k++>=ic)break;issue(glp);issuedThisFrame++;}}// oldest first (Map order)
+  if(!parallel||!waiting.size)return;const t=now(),slow=t-lastSlowPollAt<SLOW_POLL_WINDOW_MS,cap=!pollOk(t)?0:slow?1:prime?PRIME_POLLS:POLLS_PER_RENDER;const due:PState[]=[],ready:PState[]=[];
   waiting.forEach(S=>{if(S.dead||S.done)return;if(S.ready)ready.push(S);else if(t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS)due.push(S);});
   const hot=(S:PState)=>S.hitRender>=renderNo-3?0:1;// programs an object is waiting for right now come first
   if(due.length){due.sort((a,b)=>hot(a)-hot(b)||a.lastPoll-b.lastPoll||a.born-b.born);
-   const t0=now();for(let i=0;i<due.length&&i<cap;i++){if(poll(due[i],t))ready.push(due[i]);if(now()-t0>=(prime?3*POLL_BUDGET_MS:POLL_BUDGET_MS))break;}}
+   const t0=now();for(let i=0;i<due.length&&i<cap;i++){if(poll(due[i],t))ready.push(due[i]);if(now()<pollBackoffUntil)break;if(now()-t0>=(prime?3*POLL_BUDGET_MS:POLL_BUDGET_MS))break;}}
   // the first use of a COMPLETED program (three's uniform + attribute queries) still waits for the GPU process to drain whatever this
   // frame queued before it (20-270 ms on Mac WebKit mid-frame): it runs HERE, before the frame queues any draw, a few per frame
   if(ready.length){ready.sort((a,b)=>hot(a)-hot(b)||a.born-b.born);const t1=now(),tc=prime?PRIME_TOUCH:TOUCH_PER_FRAME;
@@ -173,7 +185,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
    if(m==='frame'&&parallel&&(firstLeft<=0||waiting.has(S))&&!essentialDraw(cObj,cCam,cScene,cGeo,cMat)){remember(S,t);pendingHit=S;throw PENDING;}// touched at the next frame's start (pollRound)
    finish(S,t);return;}
   if(m==='out'){// a one-shot draw outside any frame (bake, preview, room frame): one status read; ready = a cheap first use, else today's wait
-   if(parallel&&t-S.lastPoll>=1&&poll(S,t)){finish(S,t);return;}finish(S,t);return;}
+   if(parallel&&t-S.lastPoll>=1&&pollOk(t)&&poll(S,t)){finish(S,t);return;}finish(S,t);return;}
   if(!parallel){
    if(m==='prime'){finish(S,t);return;}// behind the loading card: link now
    const f=renderNo;if(f!==spreadRender&&t-spreadAt>=SPREAD_MS){spreadAt=t;spreadRender=f;finish(S,t);return;}// no KHR: one per render and per SPREAD_MS
@@ -183,12 +195,12 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
    remember(S,t);pendingHit=S;throw PENDING;
   }
   remember(S,t);
-  if(m==='soft'&&t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS&&poll(S,t)){finish(S,t);return;}// rooms prepare with the island loop paused: their own gap-limited read
+  if(m==='soft'&&t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS&&pollOk(t)&&poll(S,t)){finish(S,t);return;}// rooms prepare with the island loop paused: their own gap-limited read
   if(m==='prime'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)){finish(S,t);return;}// noblock3: behind the card an ESSENTIAL draw links now (hidden, as OFF does), so frame 0 is whole and the card drops at once
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
-  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking
+  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&pollOk(t)&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking
    if(lastBySize&&(S.firstSkip<0||t-S.firstSkip<SIZE_WAIT_MS)){pendingHit=S;throw PENDING;}// big on screen only (a stand, a wall): up to SIZE_WAIT_MS late, then it blocks
    finish(S,t);noteBlock(S,'essential');return;}
   pendingHit=S;throw PENDING;
@@ -202,7 +214,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
     if(S.kind<0&&cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());return u;}
    if(S.kind<0&&cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());return gu.call(this);};
   p.getAttributes=function(this:Prog){if(!S.done)gate(S);return ga.call(this);};
-  if(typeof de==='function')p.destroy=function(this:Prog){S.dead=true;if(!S.done){S.done=true;stats.pending=Math.max(0,stats.pending-1);}waiting.delete(S);return de.call(this);};// released by three: never polled again
+  if(typeof de==='function')p.destroy=function(this:Prog){S.dead=true;deferred.delete((S.p as any).program);if(!S.done){S.done=true;stats.pending=Math.max(0,stats.pending-1);}waiting.delete(S);return de.call(this);};// released by three: never polled again
  };
  const push0=programs.push;
  for(const p of programs)wrap(p);// created before install (normally none): gate them too
@@ -233,6 +245,15 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   finally{cCam=pc;cScene=ps;cObj=po;cMat=pm;cGeo=pg;inDraw=pi;}
  };
  renderer.renderBufferDirect=rbd;
+ // noblock3: never issue a big batch of compiles + links in one island frame (night fall, a room, a match make dozens at once): the first
+ // ISSUE_PER_FRAME go now, the rest queue and go a few per frame at the frame start (pollRound); stand-ins draw meanwhile. Only in 'frame' mode
+ // with KHR_parallel_shader_compile; behind the card, warm draws and one-shot renders issue at once as before.
+ try{const gl=(renderer as any).getContext?.();if(parallel&&gl&&typeof gl.compileShader==='function'&&typeof gl.linkProgram==='function'){glc=gl;compile0=gl.compileShader;link0=gl.linkProgram;
+  gl.compileShader=function(this:any,sh:any){if(!curShaders.length)curDefer=mode()==='frame'&&issuedThisFrame>=(frameDt<FAST_FRAME_MS?ISSUE_PER_FAST_FRAME:ISSUE_PER_FRAME);
+   if(curDefer){curShaders.push(sh);return;}curShaders.push(null);return compile0.call(this,sh);};
+  gl.linkProgram=function(this:any,glp:any){const sh=curShaders.filter(x=>x);const d=curDefer;curShaders=[];curDefer=false;
+   if(d){deferred.set(glp,sh);stats.deferred++;if(deferred.size>stats.queueMax)stats.queueMax=deferred.size;return;}
+   issuedThisFrame++;lastIssueAt=now();return link0.call(this,glp);};}}catch{}
  const h:NbHandle={
   begin(){if(active===0){renderNo++;frameMisses=0;frameEss=0;firstLeft=FIRST_PER_FRAME;pollRound();}active++;},
   end(){if(active>0){active--;if(active===0){lastMisses=frameMisses;lastEss=frameEss;}}},

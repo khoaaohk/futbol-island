@@ -14,13 +14,15 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'../loadBeacon':{beacon(){}},'../lagSwitches':L});
-function fake(parallel=true,near=false){
+function fake(parallel=true,near=false,withGl=false){
  let clock=0,idN=0;const programs=[],props=new WeakMap(),draws=[],firstUses=[],beacons=[];
  const r={info:{programs,render:{frame:0}},extensions:{has:()=>parallel},debug:{checkShaderErrors:true},rt:null,getRenderTarget:()=>r.rt,
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},lightsKey:'day',polls:0,draws,firstUses,beacons,programs,
-  now:()=>clock,tick(ms){clock+=ms;},
+  now:()=>clock,tick(ms){clock+=ms;},slowPoll:0,
+  gl:withGl?{compiles:[],links:[],compileShader(sh){this.compiles.push(sh);},linkProgram(g){this.links.push(g);}}:null,getContext(){return r.gl;},
   acquire(key,name){let p=programs.find(x=>x.cacheKey===key);if(p)return p;let ready=false,used=false;
-   p={id:idN++,name,cacheKey:key,isReady(){r.polls++;return ready||!parallel;},getUniforms(){if(!used){used=true;firstUses.push({name,key,ready:ready||!parallel});}return {};},getAttributes(){return this.getUniforms();},link(){ready=true;},destroy(){}};
+   p={id:idN++,name,cacheKey:key,isReady(){r.polls++;clock+=r.slowPoll;return (ready&&(!r.gl||r.gl.links.includes(p.program)))||!parallel;},getUniforms(){if(!used){used=true;firstUses.push({name,key,ready:ready||!parallel});}return {};},getAttributes(){return this.getUniforms();},link(){ready=true;},destroy(){}};
+   if(r.gl){const g={id:p.id};r.gl.compileShader('vs'+p.id);r.gl.compileShader('fs'+p.id);r.gl.linkProgram(g);p.program=g;}
    programs.push(p);return p;},
   renderBufferDirect(cam,scene,geo,mat,obj){const mp=r.properties.get(mat);const key=mat.name+'|'+(obj.isSkinnedMesh?'S':'')+'|'+(r.rt?'rt':'')+'|'+r.lightsKey;
    if(mp.key!==key){mp.key=key;if(!mp.programs)mp.programs=new Map();let p=mp.programs.get(key);if(!p){p=r.acquire(key,mat.name);mp.programs.set(key,p);}mp.currentProgram=p;mp.uniformsList=null;}
@@ -92,6 +94,19 @@ ok('noblock3 near-essential (opt-in): a big opaque mesh near the camera blocks i
  const r2=fake(true,false),h2=mk('house2',0);r2.frame([h2]);assert.equal(drawn(r2,'house2').length,0,'default: skipped');
  const r3=fake(true,true),s3=far('pebble');r3.frame([s3]);assert.equal(drawn(r3,'pebble').length,0,'small far: skipped');
  assert.equal(NB.nearEssential(far('x'),r.cam,r.scene),false);});
+ok('noblock3 batch: at most ISSUE_PER_FRAME compiles + links issued per island frame, the rest a few per frame at the frame start; an essential issues its own at once; no status read within ISSUE_QUIET_MS of an issue',()=>{
+ const r=fake(true,false,true);const objs=[0,1,2,3,4,5].map(i=>far('b'+i));r.tick(33);r.frame(objs);
+ assert.equal(r.gl.links.length,NB.ISSUE_PER_FRAME,'only the first few linked in the frame');assert.equal(r.gl.compiles.length,2*NB.ISSUE_PER_FRAME);assert.equal(r.nb.stats.deferred,6-NB.ISSUE_PER_FRAME);
+ const p0=r.polls;r.tick(33);r.frame([]);assert.equal(r.gl.links.length,2*NB.ISSUE_PER_FRAME,'next frame start: two more');assert.equal(r.polls,p0,'no poll right after issuing');
+ const root=new T.Group();root.name='main-character';const me=far('me5');root.add(me);root.updateMatrixWorld(true);r.tick(33);r.frame([me]);
+ assert.ok(r.gl.links.length>=2*NB.ISSUE_PER_FRAME+1);const pm=r.programs.find(p=>p.name==='me5');assert.ok(r.gl.links.includes(pm.program),'essential: linked before its first use');
+ for(let i=0;i<6;i++){r.tick(33);r.frame([]);}assert.equal(r.nb.stats.deferred>0&&r.gl.links.length,r.programs.length,'queue drained');});
+ok('noblock3 slow poll: a status read > SLOW_POLL_MS backs polls off for SLOW_POLL_BACKOFF_MS, then one per frame for a second; nb:poll beacon every 10 s',()=>{
+ const r=fake();const objs=[0,1,2,3,4,5].map(i=>far('s'+i));r.frame(objs);r.slowPoll=10;r.tick(60);const a=r.polls;r.frame([]);assert.equal(r.polls-a,1,'the slow read stops the round');
+ r.slowPoll=0;r.tick(100);const b=r.polls;r.frame([]);assert.equal(r.polls,b,'backed off');
+ r.tick(200);const c=r.polls;r.frame([]);assert.equal(r.polls-c,1,'one per frame in the slow window');
+ r.tick(1100);const d=r.polls;r.frame([]);assert.ok(r.polls-d>1,'normal again');
+ r.tick(10000);r.frame([]);assert.ok(r.beacons.some(x=>/^nb:poll max \d+ n \d+/.test(x)),'nb:poll beacon');});
 ok('noblock2 soft (warm prepare draws, the stadium feed): a pending program is skipped and never waited for, even essential / ortho; ready = drawn; not counted as a visible skip',()=>{
  const r=fake(),q=far('quad');const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
  r.nb.soft(()=>r.render([q],ortho,r.scene));assert.equal(drawn(r,'quad').length,0);assert.equal(blocking(r).length,0);assert.equal(r.nb.stats.softSkips,1);assert.equal(r.nb.stats.skippedDraws,0);
