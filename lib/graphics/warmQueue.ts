@@ -36,6 +36,8 @@ const DEPTH_SIDE:Record<number,number>={[T.FrontSide]:T.BackSide,[T.BackSide]:T.
  *  - Late report: Town calls frameStart / frameEnd around its main render; programs made in between were linked at first sight anyway:
  *    `warm:late <name>` (first LATE_MAX names) in the load beacon.
  */
+/** Town: the warm pauses while a ride / the jetpack moves faster than this (m/s; walking ~5-7, flying ~34); hovering or parked warms. */
+export const WARM_RIDE_SPEED=9;
 export const SLICE_MS=2,ELAPSED_MS=10,ELAPSED_RATIO=1.25,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
 
 type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
