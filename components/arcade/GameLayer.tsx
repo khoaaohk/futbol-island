@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState,type ComponentType} from 'react';
 import type {WebGLRenderer} from 'three';
-import {createGameHost,gameFailForced,gameInpageOn,GAME_INPAGE_ALLOW,GAME_RENDER,type GameHost,type InpageGame} from '@/lib/arcade/gameHost';
+import {createGameHost,gameFailForced,gameInpageOn,gameInpageOpenAllowed,GAME_INPAGE_ALLOW,GAME_RENDER,type GameHost,type InpageGame} from '@/lib/arcade/gameHost';
 import {setGameRendererHost} from '@/lib/arcade/gameRendererHost';
 import {gameNeedsWarm,gameWarmReady,setGameWarmPaused,startGameWarm,waitGameWarm} from '@/lib/arcade/gameWarm';
 import {beacon} from '@/lib/loadBeacon';
@@ -38,6 +38,8 @@ export function arcadeGameHost():GameHost{
 }
 /** True when the cabinet opens in-page (switch on + converted). */
 export const gameOpensInpage=(id:string):id is InpageGame=>gameInpageOn(id);
+/** The tap's decision: in-page unless the switch is off or the session cap (gameHost GAME_INPAGE_SESSION_CAP) is used up (then today's navigation). */
+export const gameOpensInpageNow=(id:string):id is InpageGame=>gameInpageOpenAllowed(id,undefined,n=>beacon(`game:cap ${n}`));
 /** Room entry: warm the enabled games' code on idle (small chunks: 45-190 KB gzip each; nothing is built). */
 export function prefetchInpageGames(renderer?:WebGLRenderer|null){/* `&game_prep=0`: no warm-up (probe: cold taps) */try{if(new URLSearchParams(location.search).get('game_prep')==='0')return;}catch{}const h=arcadeGameHost();for(const id of GAME_INPAGE_ALLOW)if(gameInpageOn(id)){h.prefetch(id);
  /* Dec 2 (on for everyone): a 3D game's shader programs compiled ahead on idle frames once its code is in (lib/arcade/gameWarm.ts) */

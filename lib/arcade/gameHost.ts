@@ -48,6 +48,20 @@ export function gameInpageOn(id:string,q?:string):id is InpageGame{
  if(!first){const s=gamesInpageAt(search());if(typeof window!=='undefined')first=s;return s.has(id as InpageGame);}
  return first.has(id as InpageGame);
 }
+/** SAFETY VALVE (Dec 2 2026): every in-page game open leaves ~5-7 MB that is never freed (leak not found yet) and the in-page path never reloads the
+ * island. After this many in-page opens in one page session, further opens use today's path (navigation to /arcade?game=<id>; its return reloads the
+ * island and frees the memory). ROLLBACK of the valve only: set to 0 (= no cap). One device: `&game_inpage_cap=<n>` (0 = no cap). */
+export const GAME_INPAGE_SESSION_CAP=6;
+let inpageOpens=0,capNoted=false;
+/** Pure: the cap a query string asks for (`game_inpage_cap=<n>` overrides; bad value = the constant). */
+export function gameInpageCapAt(q:string):number{let v:string|null=null;try{v=new URLSearchParams(q).get('game_inpage_cap');}catch{v=null;}
+ if(v===null||!/^\d{1,4}$/.test(v))return GAME_INPAGE_SESSION_CAP;return parseInt(v,10);}
+/** In-page opens that actually started playing this page session (module level: only a real page load resets it). */
+export const gameInpageOpens=()=>inpageOpens;
+/** True when cabinet `id` should open in-page NOW: the switch is on for it AND the session cap is not used up. `onCap` fires once, the first time the cap sends an open to the fallback. */
+export function gameInpageOpenAllowed(id:string,q?:string,onCap?:(n:number)=>void):id is InpageGame{
+ if(!gameInpageOn(id,q))return false;const cap=gameInpageCapAt(q??search());
+ if(cap>0&&inpageOpens>=cap){if(!capNoted){capNoted=true;onCap?.(inpageOpens);}return false;}return true;}
 /** `&game_fail=1`: every in-page load fails (probe: proves the fallback navigation). */
 export const gameFailForced=(q?:string)=>{try{return new URLSearchParams(q??search()).get('game_fail')==='1';}catch{return false;}};
 
@@ -74,7 +88,7 @@ export function createGameHost(defs:Partial<Record<InpageGame,()=>Promise<unknow
   const my=++token,t0=now();stats.enters++;
   if(!loaded.has(id)){set('loading',id);try{await load(id);}catch(e){if(my!==token)return null;set('idle',null);stats.fallbacks++;ev.onFallback?.(id,`load:${(e as Error)?.message??'error'}`);return null;}
    if(my!==token||disposed)return null;/* cancelled while loading */}
-  stats.lastEnterMs=now()-t0;set('playing',id);return 'playing';}
+  stats.lastEnterMs=now()-t0;set('playing',id);inpageOpens++;return 'playing';}
  /** The game's Back: idle again (its code stays loaded for the next tap). */
  function leave(){if(phase!=='playing')return false;token++;set(loaded.size?'ready':'idle',null);return true;}
  /** Leave during the load (Exit, walking out): the late chunk never mounts. */

@@ -81,7 +81,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.match(stage,/const renderer=hostRenderer\?hostRenderer\(params\):new T\.WebGLRenderer\(params\);/,'stage: no host (the /arcade page) = its own WebGLRenderer, same params');
  assert.match(stage,/params=\{canvas,antialias:look\.renderer\.antialias,powerPreference:look\.renderer\.powerPreference\}/);
  const room=read('components/ArcadeRoom.tsx');
- assert.match(room,/if\(hosted\)\{if\(gameOpensInpage\(id\)\)\{inpageStart\.start\(id\);return;\}[^]*?leave\(`\/arcade\?game=\$\{id\}`\);return;\}/,'hosted Play: in-page only when the switch names the game, else today\'s navigation');
+ assert.match(room,/if\(hosted\)\{if\(gameOpensInpageNow\(id\)\)\{inpageStart\.start\(id\);return;\}[^]*?leave\(`\/arcade\?game=\$\{id\}`\);return;\}/,'hosted Play: in-page only when the switch names the game, else today\'s navigation');
  assert.match(room,/useInpageGameStart\(id=>setGame\(id\),id=>leave\(`\/arcade\?game=\$\{id\}`\),\(\)=>hosted\?\.renderer\)/,'a failed load falls back to today\'s navigation');
  // first-start warm (Dec 2): tennis' programs compiled ahead on idle frames; Play before it is done = the cabinet ring, then the game
  const warm=read('lib/arcade/gameWarm.ts'),layerW=read('components/arcade/GameLayer.tsx'),stand=read('lib/arcade/islandGameRenderer.ts');
@@ -112,5 +112,23 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.ok(!/arrive\(\)/.test(scene.slice(scene.indexOf('resume(){'),scene.indexOf('resume(){')+120)),'resume keeps the player where they stood');
  // Saves / coins: the games write the same module stores the island HUD reads (one page = one wallet store).
  assert.match(read('lib/arcade/arcadeWallet.ts'),/useSyncExternalStore\(subscribe,read/,'the wallet is one in-memory store: in-page coins reach the room + island HUD without a reload');
+ // 9. Session cap (Dec 2 2026): after GAME_INPAGE_SESSION_CAP in-page opens the host answers "use today's path".
+ {const fresh=()=>{delete require.cache[require.resolve('../lib/arcade/gameHost.ts')];return require('../lib/arcade/gameHost.ts');};
+  const open=async(M,h,id)=>{assert.equal(await h.enter(id),'playing');h.leave();};
+  let M=fresh();assert.equal(M.GAME_INPAGE_SESSION_CAP,6);assert.equal(M.gameInpageOpens(),0,'a fresh module starts at 0');
+  const defs={tennis:()=>Promise.resolve({}),snake:()=>Promise.resolve({}),kitrush:()=>Promise.reject(new Error('x'))};let h=M.createGameHost(defs),caps=[];
+  assert.equal(M.gameInpageCapAt(''),6);assert.equal(M.gameInpageCapAt('?game_inpage_cap=2'),2);assert.equal(M.gameInpageCapAt('?game_inpage_cap=0'),0);assert.equal(M.gameInpageCapAt('?game_inpage_cap=zz'),6);
+  h.prefetch('tennis');h.prefetch('kitrush');assert.equal(M.gameInpageOpens(),0,'prefetch / warm-up never counts');
+  assert.equal(await h.enter('kitrush'),null);assert.equal(M.gameInpageOpens(),0,'a failed load (fallback) does not count');
+  for(let i=1;i<=6;i++){assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),true,'open '+i+' in-page');await open(M,h,i%2?'tennis':'snake');assert.equal(M.gameInpageOpens(),i);}
+  assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),false,'7th open: today\'s path');
+  assert.equal(M.gameInpageOpenAllowed('snake','',n=>caps.push(n)),false);assert.deepEqual(caps,[6],'the cap beacon fires once');
+  assert.equal(M.gameInpageOpens(),6,'fallbacks do not count');
+  assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=0'),true,'cap=0: no cap');assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=7'),true,'override raises it');
+  assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=3'),false,'override lowers it');
+  assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage=0&game_inpage_cap=0'),false,'game_inpage=0 still means today everywhere');
+  M=fresh();assert.equal(M.gameInpageOpens(),0,'a new module instance (page load) resets');assert.equal(M.gameInpageOpenAllowed('tennis',''),true);
+  M=fresh();assert.equal(M.gameInpageOpenAllowed('pinball',''),false,'not converted: fallback, never counted');
+  assert.match(read('components/arcade/GameLayer.tsx'),/beacon\(`game:cap \$\{n\}`\)/);assert.match(read('components/ArcadeRoom.tsx'),/gameOpensInpageNow\(id\)\)\{inpageStart/);}
  console.log('PASS arcade games in-page: default ON (4 games) + =0 off pinned, first-start warm, host state machine, island stand-in renderer, stage hook, same components');
 })().catch(e=>{console.error(e);process.exit(1);});
