@@ -12,6 +12,8 @@ import {KNOCKOUT_ROOF} from '../games/rooftopKnockout';
 import {createPitchVisibility} from './pitchVisibility';
 import {SoftBoxGeometry,puffLevel,softLow} from '../graphics/softBox';
 import {comicOn} from '../graphics/comicLook';
+import {lagOn} from '../lagSwitches';
+import {singlePoolSpot,type PoolPitch} from './stadiumLag';
 /** Inflate pass 2 (owner shot 180: "make all the lights more rounded too instead of sharp corners"): floodlight banks, arms, bases
  *  and lens panels are puffed soft boxes (same sizes / positions / glow; same merged meshes: 0 draws). `?soft=0` = the old boxes. */
 const lightBox=(w:number,h:number,d:number,maxR?:[number,number,number])=>{const p=puffLevel();return p>0?new SoftBoxGeometry(w,h,d,{puff:p,seg:Math.min(w,h,d)<.15||softLow()?0:1,maxR,dome:maxR?-1:undefined/* flat faces where lenses lie */}):new T.BoxGeometry(w,h,d);};
@@ -96,7 +98,10 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
  // stadium out across the plaza and park (60 m past the bowl to switch on, 75 m to let go) and up to 40 m above the mast heads.
 /* see STADIUM_POOL_RANGE */ const nearStadium=(p:{x:number;y:number;z:number},margin:number)=>p.y<MAST_HEAD.y+40&&Math.abs(p.x-STADIUM.x)<=STADIUM.bowlW/2+margin&&Math.abs(p.z-STADIUM.z)<=STADIUM.bowlL/2+margin;
  const lightRoot=new T.Group();lightRoot.name='field-floodlight-pool';scene.add(lightRoot);
- const spots=[0,1,2,3].map(i=>{const light=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);light.name='shared-pitch-floodlight-'+i;light.castShadow=false;lightRoot.add(light,light.target);return light;});
+ // lag_lights (Dec 2 2026, lib/town/stadiumLag.ts; default ON since Dec 2 verify, &lag_lights=0 off): ONE real spot over the lit pitch instead of four (every lit program on
+ // the island carried the four at night: ~15 % of the GPU frame at the stadium); same mean brightness on the pitch, same night-only rule.
+ const oneSpot=lagOn('lights');
+ const spots=(oneSpot?[0]:[0,1,2,3]).map(i=>{const light=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);light.name='shared-pitch-floodlight-'+i;light.castShadow=false;lightRoot.add(light,light.target);return light;});
  const visibility=createPitchVisibility();let chosen:FieldEntry|undefined,lastMode='',blend=0,scanAge=1;
  let lightGain=0,strength=0,settled=false,teaching=false;goal.emissive.set('#fff0d5');
  function select(camera:T.Camera,isolated:Format|null,roofActive:boolean,player?:{x:number;y:number;z:number}){
@@ -112,6 +117,9 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
   return chosen&&currentScore<bestScore+.12?chosen:best;
  }
  function place(entry:FieldEntry){const v=entry.venue,y=(v.elevation??0)+entry.height;
+  if(oneSpot){const pitch:PoolPitch={x:v.x,z:v.z,ground:(v.elevation??0)+FIELD_SURFACE_Y,elevation:v.elevation??0,width:v.width,length:v.length,height:entry.height,reachX:entry.reach.x,reachZ:entry.reach.z,futsal:v.id==='futsal'};
+   const o=singlePoolSpot(pitch),sp=spots[0];sp.position.set(o.px,o.py,o.pz);sp.target.position.set(o.tx,o.ty,o.tz);sp.angle=o.angle;sp.penumbra=o.penumbra;sp.decay=o.decay;sp.distance=o.distance;sp.target.updateMatrixWorld();
+   strength=o.intensity;lightRoot.userData.format=v.id;return;}
   for(let i=0;i<4;i++){const hand=i%2?1:-1,end=i<2?-1:1;spots[i].position.set(v.x+hand*entry.reach.x,y,v.z+end*entry.reach.z);spots[i].target.position.set(v.x-hand*v.width*.12,(v.elevation??0)+FIELD_SURFACE_Y,v.z-end*v.length*.12);spots[i].distance=Math.hypot(v.width,v.length)+entry.height+15;}
   strength=Math.pow(Math.hypot(entry.reach.x,entry.reach.z,entry.height),2)*.85*(v.id==='futsal'?.82:.5);lightRoot.userData.format=v.id;
  }

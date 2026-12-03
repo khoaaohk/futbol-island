@@ -318,7 +318,7 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
  const hudSrc=fs.readFileSync('components/LiveJoinHud.tsx','utf8');assert.match(hudSrc,/<IslandSelect label="Position"/,'the island dropdown, not the native select');assert(!/<select/.test(hudSrc));assert.match(hudSrc,/<footer className=\{styles\.foot\}>\s*<BackButton[^>]*data-join-back[\s\S]*?data-join-start/,'Back bottom-left, Start right');
  assert.match(rt,/e\.key==='Escape'[^}]*press\('dismiss',true\)/,'Esc dismisses the card');assert.match(rt,/e\.key==='Enter'&&!e\.repeat&&venueAt\(lastX,lastZ,JOIN_PITCH_MARGIN\)\)\{[^}]*press\('play',true\)/,'Enter = Play on the pitch');assert.match(rt,/e\.key==='Enter'\|\|e\.key===' '\)\{[^}]*press\('start',true\)/,'Enter / Space = Start in the picker');
  assert.match(fr,/a joined field is never dormant: the joiner stands on it/,'the joined field never sleeps (the player is on it)');
- assert.match(fr,/e\.humans\.size>0;/,'and is never throttled');
+ assert.match(fr,/e\.humans\.size>0\)?;/,'and is never throttled');/* lag_matchidle wraps the line: idle needs !joined (stadiumWatched) */
  const tips=[...rt.slice(rt.indexOf('JOIN_TIPS={'),rt.indexOf('} as const;')).matchAll(/:'((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]);assert(tips.length>=8,'a lesson for every action');for(const t of tips)assert(t.length<80,'one-line lesson: '+t);
  assert(/pass into the space where they are running/i.test(rt)&&/open player/i.test(rt),'the assist captions name the idea');}
 

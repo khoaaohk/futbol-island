@@ -7,8 +7,8 @@ const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire
 const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
 const cache=new Map(),gradient={addColorStop(){}},store=new Map();
 const ctx=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
-const context=vm.createContext({console,Math,Set,Map,performance,Date,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,
- window:{addEventListener:()=>{},removeEventListener:()=>{},matchMedia:()=>({matches:false})},requestAnimationFrame:()=>1,setTimeout:()=>1,setInterval:()=>1,
+const context=vm.createContext({console,Math,Set,Map,performance,URLSearchParams,Date,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,
+ window:{location:{search:'?lag_feed=0'}/* the Nov 30 feed pinned (lag_feed is default ON since Dec 2: tests/stadium-lag.cjs) */,addEventListener:()=>{},removeEventListener:()=>{},matchMedia:()=>({matches:false})},requestAnimationFrame:()=>1,setTimeout:()=>1,setInterval:()=>1,
  localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v))},document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
 function load(name){const file=path.resolve(base,name);if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;vm.runInContext('(function(exports,module,require){'+code+'\n})',context)(mod.exports,mod,id=>id==='react'?{useSyncExternalStore:(_s,get)=>get()}:id==='three'?T:id.includes('BufferGeometryUtils')?utils:id.endsWith('.json')?require(path.resolve(path.dirname(file),id)):id.startsWith('@/')?load(id.slice(2)+'.ts'):id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):req(id));cache.set(file,mod.exports);return mod.exports;}
 const src=f=>fs.readFileSync(path.resolve(base,f),'utf8');
@@ -107,11 +107,11 @@ const S=L.STADIUM;
  const tgt=feed.target;tgt.addEventListener('dispose',()=>disposed.push('rt'));feed.dispose();phone.dispose();
  assert.deepEqual(disposed,['rt'],'teardown disposes the render target');assert(!parent.children.some(o=>o.name==='stadium-screen-back'),'meshes removed');
  const sit=src('lib/town/stadiumSit.ts'),town=src('components/Town.tsx');
- assert(/feed\.update\(renderer,scene,camera,nowMs,dc,live\?ball:null,tier,ports\.phone\?\[screen\.mesh,\.\.\.crowd\.meshes,crowd\.flags\]:\[screen\.mesh\],live\?score:null,held\(\),busy\)/.test(sit),'stadiumSit feeds dc, the live ball, the hide list (phones: the crowd and flags too) and the score');
+ assert(/feed\.update\(renderer,scene,camera,nowMs,dc,live\?ball:null,tier,ports\.phone\?\[screen\.mesh,\.\.\.crowd\.meshes,crowd\.flags\]:\[screen\.mesh\],live\?score:null,held\(\),busy,grounded\)/.test(sit),'stadiumSit feeds dc, the live ball, the hide list (phones: the crowd and flags too) and the score');
  assert(/frustum\.intersectsSphere\(sphere\)\|\|!!broadcastView\.frustum\?\.intersectsSphere\(sphere\)/.test(src('lib/town/fieldRuntime.ts'))&&/\|\|!!broadcastView\.frustum\?\.intersectsSphere\(playerView\)/.test(src('lib/town/fieldRuntime.ts')),'the matches draw for the feed camera too (no empty pitch)');
  // Nov 27 2026 (release-nov27): the tunnel's draw-frame block (bore camera clamp, lamp light, bump pose; all restored after the
  // render, no render of its own) now sits between the feed and the main render, so up to 14 lines may follow, none of them a render.
- assert(/stadiumSit\.feed\(renderer,scene,camera,now,heat\.tier,heat\.shadowDue\);[^\n]*\n((?![^\n]*\.render\()[^\n]*\n){0,14}?[^\n]*?if\(meTumble/.test(town),'Town calls it right before the main render');
+ assert(/stadiumSit\.feed\(renderer,scene,camera,now,heat\.tier,heat\.shadowDue,rideRef\.current==='walk'&&!rooftop\.state\.air&&!rooftop\.state\.falling\);[^\n]*\n((?![^\n]*\.render\()[^\n]*\n){0,14}?[^\n]*?if\(meTumble/.test(town),'Town calls it right before the main render');
  assert(/disposers\.add\(\(\)=>stadiumSit\.dispose\(\)\)/.test(town),'and disposes it');}
 
 // 4. Plaza flags: the twelve nations, alternating, never two alike side by side or across the walk.
