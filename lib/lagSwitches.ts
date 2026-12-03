@@ -23,10 +23,17 @@
  *                   pixels after the step-up stay <= 2.6 MP (never below 2.0; a phone measured fast at 2.0 is exempt; lib/graphics/lagPixels.ts)
  *   lag_flyres=0    the step-up clock runs while flying / riding and fires mid-flight after 40 s; on = it holds while flying, riding or
  *                   moving faster than 6.5 m/s and the step-up waits for 2 s of standing / walking (lagPixels.ts; LAG-PIXELS-DEC2.md)
+ *   detail-budget (Dec 2 2026, _recovery-nov20/DETAIL-BUDGET-DEC2.md; lib/graphics/detailBudget.ts), all default ON:
+ *   lag_seabed=0    the clear window's seabed sheet draws all of its 232 m square; on = only the cells under the see-through part of the sea
+ *   lag_ocean=0     the open clear window turns the WHOLE ocean see-through (blended); on = the ocean stays solid outside the see-through
+ *                   rectangle and only a hole quad over it is blended (swimming / fishing still blend everything, as before)
+ *   lag_inkfold=0   phones smooth the finished picture in its own pass (one more full-size target); on = the smoother runs inside the ink pass
+ *   lag_sharp=0     phones / tablets top out at 3.0 still / 2.5 moving after the step-up; on = 2.5 / 2.0, each heat tier one rung lower (quality.ts)
+ *   lag_shallows=0  phones use the tier-0 clear window (100 m, 200 coral); on = the tier-1 one (70 m, 70 coral)
  *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
  *                   2nd frame with doubled dt, rooftop.update once per rendered frame
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'px'|'flyres';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'px'|'flyres'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','gov'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
