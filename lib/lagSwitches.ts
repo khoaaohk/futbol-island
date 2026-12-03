@@ -15,8 +15,10 @@
  *   lag_gc=0        the per-frame ball-target lists are rebuilt as new arrays / objects every frame; on = reused scratch arrays
  *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
  *                   2nd frame with doubled dt, rooftop.update once per rendered frame
+ *   lag_progs=0     (Dec 2) comic fx: two-pass draws + one program per define value; on = fewer shader programs, same picture
+ *                   (lib/graphics/progMerge.ts)
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'progs';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}

@@ -21,6 +21,7 @@
  */
 import * as T from 'three';
 import {comicOn,urlSearch} from './comicLook';
+import {instanceColorAlways,progsOn,whiteInstanceColor} from './progMerge';
 
 let flag:boolean|null=null;
 /** The comic effects are on: the look is on and `&fx=0` is not set. */
@@ -102,7 +103,9 @@ export function fxQuad(cell:FxCell,half=1,hx=1):T.BufferGeometry{
 }
 export type FxOpts={color?:T.ColorRepresentation;opacity?:number;/** face the camera in the vertex shader */billboard?:boolean;/** billboard roll from the matrix's z rotation */spin?:boolean;
  /** opacity under this = gone (default .1) */cut?:number;/** keep a real fade (big fills only) */fade?:boolean;/** under this opacity the shape breaks into `dashN` dashes */dash?:number;dashN?:number;
- /** instanced: the instance's z scale is its opacity (pools with no per-instance opacity) */zfade?:boolean;vertexColors?:boolean;depthTest?:boolean;name?:string};
+ /** instanced: the instance's z scale is its opacity (pools with no per-instance opacity) */zfade?:boolean;vertexColors?:boolean;depthTest?:boolean;name?:string;
+ /** keep three's two-pass draw (back faces, then front faces) under lag_progs: an instanced pool whose quads are NOT all parallel, or
+  *  crossed / non-planar geometry, where the draw order of overlapping back / front faces is part of the picture (see fxMaterial) */twoPass?:boolean};
 /** Normal blend that leaves the target's alpha (the ink pass's ground marker) alone. */
 export const fxKeepAlpha=<M extends T.Material>(m:M):M=>{m.blending=T.CustomBlending;m.blendEquation=T.AddEquation;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;m.transparent=true;m.depthWrite=false;return m;};
 const f=(n:number)=>n.toFixed(4);
@@ -131,6 +134,7 @@ export function fxMaterial(o:FxOpts={}):T.MeshBasicMaterial{
  const m=fxKeepAlpha(new T.MeshBasicMaterial({color:o.color??'#ffffff',map:fxAtlas(),opacity:o.opacity??1,side:T.DoubleSide,toneMapped:false,vertexColors:!!o.vertexColors,depthTest:o.depthTest??true}));
  m.name=o.name??'comic-fx';m.userData.comicFx=true;
  const d:Record<string,string|number>={FX_CUT:f(o.cut??.1)};if(o.billboard)d.FX_BILLBOARD=1;if(o.spin)d.FX_SPIN=1;if(o.fade)d.FX_FADE=1;if(o.zfade)d.FX_ZFADE=1;if(o.dash){d.FX_DASH=f(o.dash);d.FX_DASHN=f(o.dashN??9);}
+ if(progsOn())return fxMaterialMerged(m,o);
  m.defines=d;const key='comic-fx|'+Object.entries(d).map(e=>e.join(':')).join('|');m.customProgramCacheKey=()=>key;
  m.onBeforeCompile=sh=>{
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 fxp;varying float vFxFade;varying vec3 vFxP;').replace('#include <project_vertex>',BILLBOARD);
@@ -153,6 +157,63 @@ if(fxA<.03)discard;diffuseColor.a=fxA;`)
  };
  return m;
 }
+/** lag_progs: the material's settings as uniforms (values exactly the old defines', `f()` rounded), one shared program key. */
+export type FxSettings={uFxCut:{value:number};uFxDash:{value:number};uFxDashN:{value:number};uFxMode:{value:T.Vector4}};
+export function fxSettings(o:FxOpts):FxSettings{
+ const v=(n:number)=>Number(f(n));
+ // dash off = 0: `fxO<0.` only for a negative opacity, which the cut / fade below discards anyway (the old no-dash result)
+ return {uFxCut:{value:v(o.cut??.1)},uFxDash:{value:o.dash?v(o.dash):0},uFxDashN:{value:o.dash?v(o.dashN??9):9},uFxMode:{value:new T.Vector4(o.billboard?1:0,o.spin?1:0,o.fade?1:0,o.zfade?1:0)}};
+}
+export const FX_MERGED_KEY='comic-fx|u1';
+const BILLBOARD_U=`
+#ifdef USE_INSTANCING
+ mat4 fxM=modelMatrix*instanceMatrix;
+#else
+ mat4 fxM=modelMatrix;
+#endif
+vFxFade=length(fxM[2].xyz);vFxP=fxp;
+vec4 mvPosition;
+if(uFxMode.x>.5){
+ vec2 fxS=vec2(length(fxM[0].xyz),length(fxM[1].xyz));
+ mvPosition=viewMatrix*vec4(fxM[3].xyz,1.);
+ vec2 fxQ=transformed.xy*fxS;
+ if(uFxMode.y>.5){
+  vec2 fxR=normalize(fxM[0].xy+vec2(1e-6,0.));fxQ=vec2(fxQ.x*fxR.x-fxQ.y*fxR.y,fxQ.x*fxR.y+fxQ.y*fxR.x);
+ }
+ mvPosition.xy+=fxQ;
+}else{
+ mvPosition=viewMatrix*fxM*vec4(transformed,1.);
+}
+gl_Position=projectionMatrix*mvPosition;`;
+/**
+ * lag_progs (Dec 2 2026, _recovery-nov20/FEWER-PROGRAMS-DEC2.md merges 1, 2, 6): the same shader with its settings as uniforms
+ * (every flag is a uniform branch: all pixels / vertices of a draw take the same path), so every comic-fx material shares one
+ * program per render state instead of one per (cut, dash, dashN, flags) value; drawn in ONE pass (forceSinglePass) instead of
+ * three's back-then-front pair for transparent DoubleSide, which also drops the `flipSided` twin program and the two
+ * `needsUpdate` key rebuilds per draw. One pass is the same picture when no back-facing fragment of the draw overlaps a
+ * front-facing one drawn after it: a billboard (always faces the camera), a single flat quad / ring mesh (one plane), or an
+ * instanced pool whose quads are all parallel (all face the same way). Pools that are not (tumbling / yawed quads, the crossed
+ * streak) pass `twoPass:true`. Instanced draws always carry an instanceColor (white = x 1.0), merging the with / without twins.
+ */
+function fxMaterialMerged(m:T.MeshBasicMaterial,o:FxOpts):T.MeshBasicMaterial{
+ const u=fxSettings(o);m.userData.fxSettings=u;m.defines={};m.customProgramCacheKey=()=>FX_MERGED_KEY;m.forceSinglePass=!o.twoPass;
+ instanceColorAlways(m);
+ m.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,u);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 fxp;varying float vFxFade;varying vec3 vFxP;uniform vec4 uFxMode;').replace('#include <project_vertex>',BILLBOARD_U);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFxFade;varying vec3 vFxP;uniform vec4 uFxMode;uniform float uFxCut,uFxDash,uFxDashN;')
+   .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( diffuse, 1.0 );')
+   .replace('#include <map_fragment>',`vec4 fxT=texture2D(map,vMapUv);float fxO=opacity,fxA=fxT.a;
+if(uFxMode.w>.5)fxO*=vFxFade;
+if(vFxP.z>.5&&fxO<uFxDash){float fxAng=atan(vFxP.y,vFxP.x);if(fract(fxAng*uFxDashN/6.2831853+.13)>.56)fxA=0.;}
+if(uFxMode.z>.5)fxA*=fxO;else fxA*=step(uFxCut,fxO);
+if(fxA<.03)discard;diffuseColor.a=fxA;`)
+   .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(vec3(.0168,.0103,.0273),mix(diffuseColor.rgb*mix(vec3(.62,.58,.84),vec3(1.),fxT.r),vec3(1.),fxT.b),fxT.g);');
+ };
+ return m;
+}
+/** lag_progs: an instanced pool of a comic-fx material gets its white instanceColor at creation (before any compile / warm). */
+export const fxInst=<M extends T.InstancedMesh>(mesh:M):M=>{const mt=mesh.material as T.Material;if(!Array.isArray(mt)&&mt.userData?.comicFx&&mt.userData.fxSettings)whiteInstanceColor(mesh);return mesh;};
 /**
  * A tapered stroke for ribbons (the kick trail): flat colour with an ink edge, the tail broken into speed-line dashes. The
  * geometry needs `uv` (u along the ribbon 0 head .. 1 tail, v across 0 / 1). One draw, the ribbon's own.
