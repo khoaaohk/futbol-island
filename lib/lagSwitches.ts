@@ -17,15 +17,15 @@
  * JS-frame fixes (Dec 2 2026, _recovery-nov20/JS-FRAME-PROFILE-DEC2.md + LAG-JS-DEC2.md), default ON, each the same picture and play as off:
  *   lag_npc=0       townsfolk routines search every actor for a partner / a body in the way with Math.hypot; on = the same decisions from
  *                   a list of free actors and squared distances (lib/town/npcBehavior.ts `lean`)
- *   lag_static=0    the renderer's matrix walk recomposes every node every frame; on = static subtrees are checked against a snapshot and
+ *   lag_static=1    (OFF by default: identical, but no measured gain, LAG-JS-DEC2) static subtrees are checked against a snapshot and
  *                   walked only when something in them changed (lib/graphics/staticTransforms.ts; dev check `?lag_static_check=1`)
- *   lag_shvis=0     the sun's shadow pass walks every visible subtree; on = static subtrees with no shadow caster are skipped
- *   lag_cull=0      three tests every static mesh against the camera; on = static regions whose box misses the camera are skipped first
+ *   lag_shvis=1     (OFF: no measured gain) the sun's shadow pass skips static subtrees with no shadow caster
+ *   lag_cull=1      (OFF: no measured gain) static regions whose box misses the camera are hidden before three's per-object cull
  *   lag_panels=0    panels as before; on = the backpack stays mounted after its first open, memoised HUD icons / minimap
  */
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'npcfar'|'static'|'shvis'|'cull'|'panels';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1) or not identical. */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar'];
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name);try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();
