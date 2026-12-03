@@ -3,7 +3,7 @@
 // 2. The flight-trail instanced meshes are not drawn while empty (no zero-instance draws before the first flight).
 // 3. Heat pass 6b: townsfolk shadows drawn as a few instanced depth draws (lib/graphics/npcShadowBatch.ts).
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=require('typescript'),T=require('three');
-const load=file=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:id=>id==='./comicFx'?{comicFx:()=>false}/* the comic effects kit is off in Node (Nov 29) */:require(id),Math});return m.exports;};
+const load=file=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:id=>id==='./comicFx'?{comicFx:()=>false,fxInst:m=>m}/* the comic effects kit is off in Node (Nov 29) */:require(id),Math});return m.exports;};
 const {createStaticShadowBatches}=load('lib/graphics/staticShadowBatches.ts'),{createShadowVisibility}=load('lib/graphics/shadowVisibility.ts');
 
 // 1. Wrapped in Town's order: batches first (inner), visibility second (outer).

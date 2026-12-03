@@ -192,6 +192,19 @@ export type ComicHighlight={update(hovered:boolean,dt:number,reduced:boolean,sta
 /** Dev-only review hook (never in production builds): window.__comicHi.force = {name, state} shows the highlight whose root is
  *  named `name` (or '*': all) in that state, whatever the pointer does; shots / review only. */
 export const HI_DEV:{force:{name:string;state:HiState}|null;/** review: a highlight on any facade-kit building by label (its massing), shown at once */demo?:(scene:T.Object3D,label:string,state:HiState)=>{top:T.Vector3|null;tris:number;dispose():void}|null;demoKind?:(scene:T.Object3D,kind:string,shapes:Box[],height:number,matrix:number[],state:HiState)=>{dispose():void};shapes?:typeof HI_SHAPES}={force:null};
+/** lag_warmlist (lag3): stand-ins with the highlight's two programs per variant (full outline: BackSide; compact edge: DoubleSide; marks),
+ *  built with the same constructors as build() below on a one-triangle geometry, so the warm queue can link them before the first hover
+ *  (on the XS `warm:late comic-highlight-outline / -marks` came on the first building hovered). Nothing is drawn; the caller drops them. */
+export function highlightWarmObjects():T.Object3D[]{
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3));
+ const ou={uRes:{value:new T.Vector2(1,1)},uPx:{value:HI_STYLE.px as number},uEdge:{value:HI_STYLE.edge as number},uRim:{value:new T.Color()},uInk:{value:new T.Color(HI_STYLE.ink)},uStrength:{value:0},uLocked:{value:0}};
+ const mu={uRim:ou.uRim,uInk:ou.uInk,uStrength:ou.uStrength,uTint:{value:.1},uState:{value:0},uTime:{value:0},uTick:{value:1},uTickOn:{value:1}};
+ const out:T.Object3D[]=[];
+ for(const compact of [false,true]){const om=keepAlpha(new T.ShaderMaterial({uniforms:ou,vertexShader:compact?EDGE_VERT:OUTLINE_VERT,fragmentShader:OUTLINE_FRAG,side:compact?T.DoubleSide:T.BackSide}));om.name='comic-highlight-outline';const o=new T.Mesh(g,om);o.name='warm-highlight';out.push(o);}
+ const mm=keepAlpha(new T.ShaderMaterial({uniforms:mu,vertexShader:MARKS_VERT,fragmentShader:MARKS_FRAG,side:T.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));mm.name='comic-highlight-marks';
+ const m=new T.Mesh(g,mm);m.name='warm-highlight';out.push(m);
+ for(const o of out)o.frustumCulled=false;return out;
+}
 /** A comic highlight on root, its parts asked for on the first hover (root space). */
 export function createComicHighlight(root:T.Object3D,partsOf:()=>readonly HiPart[],compact=false):ComicHighlight{
  let effect:T.Group|null=null,geo:HighlightGeometry|null=null,amount=0,time=0,pop=1,was=false,state:HiState='hover';

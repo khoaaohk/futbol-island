@@ -128,7 +128,7 @@ t('drawn layer: hidden, muted, shielded, indoors, fading, not shown and Battery 
 });
 
 t('wiring: remoteAvatars detects before its pass and overlays the rig, townBridge exposes the local overlay, Town applies it only around the render',()=>{
- const ra=read('lib/graphics/remoteAvatars.ts'),tb=read('lib/multiplayer/townBridge.ts'),town=read('components/Town.tsx'),pkg=read('package.json');
+ const ra=read('lib/graphics/remoteAvatars.ts'),tb=read('lib/multiplayer/townBridge.ts'),town=read('components/Town.tsx').replace(/noBlockBegin\(renderer\);try\{renderer\.render\(scene,camera\);\}finally\{noBlockEnd\(renderer\);\}(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?/,'renderer.render(scene,camera);')/* rc-lag3: lag_noblock's wrapper around the island render */,pkg=read('package.json');
  assert(ra.indexOf('bumps.detect(dt,list,poses,local,reduced,saver')>0&&ra.indexOf('bumps.detect(dt,list,poses,local,reduced,saver')<ra.search(/batch\.begin\(\);(?:ghost[^;]*;)*fields\.begin\(\);let shown=0;/)); // public island (Nov 11): saver||pub (no bumps between strangers), ghost batch begins beside it
  assert(/unBump\(root3,e\.bump\)/.test(ra)&&/applyBump\(root3,e\.bump,reduced,BODY_SCALE\*k\*e\.out\)/.test(ra)&&/bumps\.dispose\(\)/.test(ra));
  assert(/get localBump\(\) \{ return core\.live && meRingOn \? avatars\.localBump : null; \}/.test(tb));

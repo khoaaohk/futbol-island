@@ -14,7 +14,7 @@ function load(file,globals={}){const m={exports:{}};vm.runInNewContext(ts.transp
 // 2. Off-screen townsfolk step their routines at 10 Hz; on-screen, near, stunned, frozen and conversing ones every frame.
 {const npcs=read('lib/graphics/islandNpcs.ts');
  assert.match(npcs,/if\(!camera\|\|entry\.near\|\|entry\.stunned\|\|entry\.routine\.partner!==null\|\|frozen\.has\(entry\.id\)\)\{fastRoutine\.push\(entry\);continue;\}/);
- assert.match(npcs,/\(viewFrustum\.intersectsSphere\(viewSphere\)\?\(lagNpc&&entry\.distance>LAG_NPC_FAR_M&&!entry\.definition\.travel\?farRoutine:fastRoutine\):slowRoutine\)\.push\(entry\);/);// lag_npc (Dec 1 2026): far on-screen ones step every 2nd frame
+ assert.match(npcs,/\(viewFrustum\.intersectsSphere\(viewSphere\)\?\(lagNpcFar&&entry\.distance>LAG_NPC_FAR_M&&!entry\.definition\.travel\?farRoutine:fastRoutine\):slowRoutine\)\.push\(entry\);/);// lag_npcfar (was lag_npc until Dec 2, commit 26b401cc5): far on-screen ones step every 2nd frame
  assert.match(npcs,/slowRoutineDt>=\.1/);
  assert.match(npcs,/rig\.setBeanLook\(dress\.look,dress\.outfit\);releaseHiddenClassic\(rig\.root\);root\.add\(rig\.root\);/,'townsfolk release the classic body geometry the bean skin hides');
  // the release only touches skin-hidden meshes
@@ -31,7 +31,7 @@ function load(file,globals={}){const m={exports:{}};vm.runInNewContext(ts.transp
  assert.equal(longHair.parent,null,'the classic long-hair group leaves with its strands');
  // NPC heat fix 1: beyond 20 m walking and idle townsfolk pose at ~10 Hz, staggered; their root still follows the route every frame.
  assert.match(npcs,/const FAR_POSE=20,POSE_HZ=10,MOVING_RANGE=35;/);
- assert.match(npcs,/const bucket=Math\.floor\(\(poseClock\+entry\.poseSlot\)\*POSE_HZ\);if\(bucket===entry\.poseBucket&&!entry\.definition\.travel&&!entry\.stunned&&!truckWitnesses\.has\(entry\.id\)&&\(entry\.freestyle\?distance>32&&entry\.routine\.mode!=='walk'&&entry\.routine\.mode!=='approach':distance>FAR_POSE\)\)\{entry\.rig\.root\.position\.set\(entry\.position\.x,entry\.position\.y,entry\.position\.z\);continue;\}entry\.poseBucket=bucket;const poseDt=Math\.min\(entry\.rigElapsed,\.1\);entry\.rigElapsed=0;/);
+ assert.match(npcs,/const hz=entry\.freestyle\?POSE_HZ:rigFarHz\(distance,lagRigFar,rigFar,POSE_HZ\),bucket=hz\?Math\.floor\(\(poseClock\+entry\.poseSlot\)\*hz\):entry\.poseBucket;if\(bucket===entry\.poseBucket&&!entry\.definition\.travel&&!entry\.stunned&&!truckWitnesses\.has\(entry\.id\)&&\(entry\.freestyle\?distance>32&&entry\.routine\.mode!=='walk'&&entry\.routine\.mode!=='approach':distance>FAR_POSE\)\)\{entry\.rig\.root\.position\.set\(entry\.position\.x,entry\.position\.y,entry\.position\.z\);continue;\}entry\.poseBucket=bucket;const poseDt=Math\.min\(entry\.rigElapsed,\.1\);entry\.rigElapsed=0;/);/* lag_rigfar (4f1116c9d): rigFarHz returns POSE_HZ when off or near (tests/lag-rigs.cjs) */
  assert.match(npcs,/rigElapsed:0,poseSlot:\(index\*\.618034\)%1\/POSE_HZ,poseBucket:-1,/,'spread offsets');
  assert.match(npcs,/poseClock\+=paused\?0:dt;/,'one shared pose clock (stops while paused)');
  // The stagger holds under uneven frame times: simulate the phase lock for 89+100 townsfolk at 20, 30 and 60 fps with jitter.

@@ -42,9 +42,9 @@ export const DRAIN_MS=32,SLICE_MS=2,ELAPSED_MS=10,ELAPSED_RATIO=1.25,MAX_NEW=1,M
 
 type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
 type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
-type Item={o:T.Object3D;proxy:Proxy|T.Scene;camera:T.Camera;target:T.WebGLRenderTarget|null;depth?:DepthState;job?:Job};
+type Item={o:T.Object3D;proxy:Proxy|T.Scene;camera:T.Camera;target:T.WebGLRenderTarget|null;depth?:DepthState;job?:Job;at?:T.Object3D;hid?:boolean};
 type DepthState={side:T.Side;map:T.Texture|null;alphaMap:T.Texture|null;alphaTest:number;displacementMap:T.Texture|null;displacementScale:number};
-type Job={tag:string;items:Item[];out:number;enter?:()=>void;exit?:()=>void;pin:boolean;made:Prog[];start:number;lastStep:number;resolve:()=>void;done:boolean;
+type Job={tag:string;items:Item[];out:number;enter?:()=>void;exit?:()=>void;pin:boolean;made:Prog[];start:number;lastStep:number;resolve:()=>void;done:boolean;urgent?:boolean;
  scene:T.Object3D;camera:T.Camera;target:T.WebGLRenderTarget|null};
 export type WarmClock=()=>number;
 export type WarmStats={queued:number;compiled:number;programs:number;pinned:number;late:number;passes:number;msWork:number;maxStepMs:number;firstDoneMs:number;parallel:boolean};
@@ -56,6 +56,9 @@ export type WarmQueue={
  /** Compile `scene` one object at a time through the queue (rooms). */
  compileAsync(scene:T.Object3D,camera:T.Camera,opts?:{target?:T.WebGLRenderTarget|null;enter?:()=>void;exit?:()=>void;pin?:boolean;tag?:string}):Promise<void>;
  frameStart():void;frameEnd():void;
+ /** lag_warmlist: objects the island will draw later but that are not in the scene yet (made on demand: highlights, effects);
+  *  compiled with the island's lights / fog ahead of the scan's own items. */
+ add(objects:readonly T.Object3D[]):void;
  pending():number;
  readonly stats:WarmStats;
  dispose():void;
@@ -76,7 +79,20 @@ export function depthStateOf(m:T.Material&{map?:T.Texture|null;alphaMap?:T.Textu
  return {side,map:m.map??null,alphaMap:m.alphaMap??null,alphaTest:m.alphaTest,displacementMap:m.displacementMap??null,displacementScale:m.displacementScale??1};
 }
 
-export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:string)=>void;parallel?:boolean}={}):WarmQueue{
+/** lag_warmlist (lag3, Dec 2 2026; _recovery-nov20/LAG3-DEC2.md), `order: true`:
+ *  - the island's items are taken nearest-to-the-camera first (the player's surroundings and own effects before far districts),
+ *  - a room job past its deadline while the island loop is still stepping no longer compiles all its remaining objects in one task
+ *    (the iPhone XS's `warm:job arcade 38 646ms` / `konbini 2 606ms` stalls): it turns URGENT and takes one object per island frame
+ *    whatever the headroom / pause rules say, until done (a hard cap at 2 x the deadline keeps today's compile-the-rest),
+ *  - a rescan every PASS_GAP_ORDER_MS instead of PASS_GAP_MS,
+ *  - `add()` puts on-demand objects (comic highlight twins) at the front of the island queue.
+ *  Off = today's order, deadline and stall behaviour exactly. */
+export const URGENT_CAP_X=2;
+/** lag_warmlist: a new island scan pass 4 s after the last one (15 s off): things built on approach (the stadium's crowd / flags /
+ *  sponsor boards, area meshes) are queued before they come into view more often. A pass skips what it has seen: a cheap walk. */
+export const PASS_GAP_ORDER_MS=4000;
+export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:string)=>void;parallel?:boolean;order?:boolean}={}):WarmQueue{
+ const order=opts.order===true;
  const now=opts.now??(()=>performance.now());const beacon=opts.beacon??(()=>{});
  const parallel=opts.parallel??renderer.extensions.get('KHR_parallel_shader_compile')!==null;
  const stats:WarmStats={queued:0,compiled:0,programs:0,pinned:0,late:0,passes:0,msWork:0,maxStepMs:0,firstDoneMs:-1,parallel};
@@ -117,7 +133,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
  // ---- island scan: a time-sliced walk; one pass per PASS_GAP_MS; a changed light set clears what was seen
  const scan=(until:number)=>{
   const I=island!;
-  if(!I.scanning){if(now()<I.passEnd+PASS_GAP_MS)return;
+  if(!I.scanning){if(now()<I.passEnd+(order?PASS_GAP_ORDER_MS:PASS_GAP_MS))return;
    const lights:T.Object3D[]=[];let sig='';I.scene.traverseVisible(o=>{if((o as T.Light).isLight){lights.push(o);sig+=(o as T.Light).type[0]+((o as T.Light).castShadow?'s':'');}});
    sig+=renderer.shadowMap.enabled?'|S':'|-';
    if(sig!==I.sig){I.sig=sig;I.seen.clear();if(stats.passes>0)beacon(`warm:lights ${lights.length}`);}
@@ -125,12 +141,20 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
   while(I.stack.length&&now()<until){
    const o=I.stack.pop()!;for(let i=o.children.length-1;i>=0;i--)I.stack.push(o.children[i]);
    if(!drawable(o))continue;const k=itemKey(o);if(I.seen.has(k))continue;I.seen.add(k);
-   I.items.push({o,proxy:I.proxy,camera:I.camera,target:null});stats.queued++;
-   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of mats(o)){if(!m.visible)continue;const t=twinFor(c as never,m);if(t){I.items.push({o:t.o,proxy:I.depthProxy,camera:I.camera,target:null,depth:t.depth});stats.queued++;}}
+   const hid=order&&hiddenChain(o);I.items.push({o,proxy:I.proxy,camera:I.camera,target:null,hid});stats.queued++;
+   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of mats(o)){if(!m.visible)continue;const t=twinFor(c as never,m);if(t){I.items.push({o:t.o,proxy:I.depthProxy,camera:I.camera,target:null,depth:t.depth,at:o,hid});stats.queued++;}}
   }
   if(!I.stack.length){I.scanning=false;I.passEnd=now();}
  };
- const next=():Item|undefined=>{for(const j of jobs)if(!j.done&&j.items.length){j.lastStep=now();return j.items.shift();}return island?.items.shift();};
+ // hidden objects (pooled effects, markers, highlights: shown where the player is, at a moment nobody can predict) count as nearest:
+ // their pools sit at the origin, so by distance they would come last (the XS's comic-fx-stroke / match-ring late lines)
+ const hiddenChain=(o:T.Object3D):boolean=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(!x.visible)return true;return false;};
+ const cam=new T.Vector3();
+ const nearest=(items:Item[]):Item|undefined=>{// lag_warmlist: nearest object to the camera first (O(n), n = a few hundred, once per compile)
+  if(items.length<2)return items.shift();const c=island?.camera;if(!c)return items.shift();try{c.getWorldPosition(cam);}catch{return items.shift();}
+  let best=0,bd=Infinity;for(let i=0;i<items.length;i++){if(items[i].hid){best=i;break;}const e=(items[i].at??items[i].o).matrixWorld.elements,dx=e[12]-cam.x,dy=e[13]-cam.y,dz=e[14]-cam.z,d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}
+  return items.splice(best,1)[0];};
+ const next=():Item|undefined=>{for(const j of jobs)if(!j.done&&j.items.length){j.lastStep=now();return j.items.shift();}if(!island)return undefined;return order?nearest(island.items):island.items.shift();};
  const finishJob=(j:Job,why:string)=>{if(j.done)return;j.done=true;
   if(j.items.length){// the rest at once (today's behaviour)
    const rest=j.items.splice(0);for(const it of rest){const made=compileItem(it);noteMade(j,made);}}
@@ -147,7 +171,8 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
  const poll=()=>{for(let i=inFlight.length-1;i>=0;i--)if(ready(inFlight[i])){settled(inFlight[i]);inFlight.splice(i,1);}};
  const jobsReady=()=>{for(const j of jobs.slice()){if(j.done)continue;
    if(!j.items.length&&j.out<=0)finishJob(j,'');
-   else if(now()-j.start>JOB_DEADLINE_MS)finishJob(j,' deadline');}};
+   else if(order&&j.urgent){if(now()-j.start>JOB_DEADLINE_MS*URGENT_CAP_X)finishJob(j,' deadline');}
+   else if(now()-j.start>JOB_DEADLINE_MS){if(order&&now()-lastStepAt<STALL_MS){j.urgent=true;beacon(`warm:urgent ${j.tag} ${j.items.length}`);}else finishJob(j,' deadline');}}};
  // stall = the island loop stopped stepping (paused / hidden), not frames skipped for budget: those wait for the deadline
  const stallCheck=()=>{for(const j of jobs.slice())if(!j.done&&now()-Math.max(j.lastStep,lastStepAt)>STALL_MS)finishJob(j,' stall');};
  let stallTimer:ReturnType<typeof setInterval>|null=null;
@@ -168,6 +193,11 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
    if(disposed)return;const t=now();if(dt===undefined||!(dt>=0))dt=lastStepAt<0?0:t-lastStepAt;lastStepAt=t;
    if(t-t0<START_MS&&!jobs.length)return;
    poll();jobsReady();
+   // lag_warmlist: an urgent room job (past its deadline) takes one object per island frame whatever the headroom (instead of all at once)
+   if(order){const u=jobs.find(j=>!j.done&&j.urgent&&j.items.length);if(u&&(!parallel||inFlight.length<MAX_IN_FLIGHT)){u.lastStep=t;const uend=t+SLICE_MS;let um=0;
+    // objects whose programs are already cached cost ~nothing: keep taking them within the slice until ONE new program is made
+    while(u.items.length&&um<MAX_NEW&&now()<uend){const m=compileItem(u.items.shift()!);stats.compiled++;um+=m.length;noteMade(u,m);}
+    if(!parallel){const p=toTouch.pop();if(p){try{p.getUniforms?.();}catch{}settled(p);}}const w=now()-t;stats.msWork+=w;if(w>stats.maxStepMs)stats.maxStepMs=w;jobsReady();return;}}
    if(busy||dt>OVER_MS)return;
    if(frameT0!==undefined&&frameT0>=0){const e=t-frameT0,lim=Math.max(ELAPSED_MS,avgElapsed*ELAPSED_RATIO);avgElapsed=avgElapsed<0?e:avgElapsed*.9+e*.1;if(e>lim)return;}// a frame heavier than usual: compile in a lighter one
    // no KHR: force one earlier compile's link now (an idle frame), never more than one per TOUCH_GAP_MS
@@ -182,6 +212,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
    if(island&&!island.announced&&island.items.length){island.announced=true;beacon(`warm:queue ${island.items.length}`);}
    if(island&&island.announced&&stats.firstDoneMs<0&&!island.items.length&&!island.scanning&&!inFlight.length&&!toTouch.length){stats.firstDoneMs=Math.round(now()-t0);beacon(`warm:done ${stats.programs} ${stats.firstDoneMs}ms`);}
   },
+  add(objects){if(disposed||!island)return;const I=island;for(let i=objects.length-1;i>=0;i--){const o=objects[i];if(!drawable(o))continue;const k=itemKey(o);if(I.seen.has(k))continue;I.seen.add(k);I.items.unshift({o,proxy:I.proxy,camera:I.camera,target:null,at:I.camera,hid:true});stats.queued++;}},
   frameStart(){frameLen=progs(renderer).length;},
   frameEnd(){if(frameLen<0)return;const list=progs(renderer);if(list.length>frameLen){for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);if(lateNames.size<LATE_MAX&&!lateNames.has(n)){lateNames.add(n);beacon(`warm:late ${n}`);}}}frameLen=-1;},
   pending(){return (island?.items.length??0)+jobs.reduce((s,j)=>s+j.items.length,0)+inFlight.length+toTouch.length;},

@@ -11,7 +11,7 @@ function loadTs(file,map){const code=ts.transpileModule(fs.readFileSync(path.joi
 const A=loadTs('lib/town/areaPacks.ts',{}),L=loadTs('lib/town/islandPacks.ts',{}),PB=loadTs('lib/graphics/paceBudget.ts',{});
 const stub={beacon:()=>{}},VP={isVideoPlaying:()=>false,subscribeVideoPlayback:()=>()=>{}},TB={townShoreReady:()=>false},FL={flOn:()=>true,flFast:()=>false};
 const R=loadTs('lib/town/areaResidency.ts',{'./islandPacks':L,'./areaPacks':A,'../loadBeacon':stub,'./townBake':TB,'../videoPlayback':VP,'../fastload':FL,'../graphics/paceBudget':PB});
-const LS=loadTs('lib/lagSwitches.ts',{});
+const LS=loadTs('lib/lagSwitches.ts',{'./graphics/pxClass':loadTs('lib/graphics/pxClass.ts',{})});
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const setSearch=s=>{globalThis.location={search:s};};
 const B={bytes:4*1048576,ms:6};

@@ -72,7 +72,7 @@ async function world(search,tex){
  return {chunks,keys:chunks.map(c=>PM.chunkKeyOf(c,{order:PM.chunkMaterialOrder(chunks),keys})),canvases,steps,fetchCalls,imports,state:X.islandTexturesState(),compressed,scene,ms:Date.now()-t0,X,load};
 }
 // 1. switch off / classic: nothing changes, nothing is requested
-const A=await world('?look=comic',null);
+const A=await world('?look=comic&pb_all=0',null);/* P6 flip (09823a813, PREBUILT_DEFAULT_ON=true): desktop now takes the pre-built path (pb_tex / pb_snap default ON there); &pb_all=0 = the pre-flip rules this case pins */
 assert.equal(A.fetchCalls.length,0,'switch off: no request');assert.equal(A.imports,0,'switch off: no KTX2Loader');assert.equal(A.state.on,false);assert.equal(A.compressed.size,0);
 assert.ok(!A.steps.some(s=>s.startsWith('tex:')),'switch off: no tex beacon');
 ok(`switch off: today's path (${A.chunks.length} chunks, ${A.canvases.length} canvases, no request / loader / tex beacon; ${A.ms} ms)`);

@@ -20,7 +20,8 @@ assert(/get boreDepth\(\)/.test(read('lib/town/trainWorld.ts')),'trainWorld.ts b
 //    shared geometry / materials untouched, everything restored; near people unchanged; off (Infinity) = the old behaviour.
 {const vm=require('vm'),ts=require('typescript'),T=require('three');
  const src=ts.transpileModule(read('lib/graphics/npcShadowBatch.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- const m={exports:{}};vm.runInNewContext(src,{exports:m.exports,module:m,require:id=>id==='./beanSkin'?{BeanDepthMaterial:class{},BD:{lumbar:1}}:require(id)});
+ /* rc-lag2 (lag-progs): npcShadowBatch imports progMerge (-> lagSwitches -> pxClass) */const tl=(f,map={})=>{const x={exports:{}};vm.runInNewContext(ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:x.exports,module:x,require:id=>map[id]||require(id),URLSearchParams});return x.exports;};const progMerge=tl('lib/graphics/progMerge.ts',{'../lagSwitches':tl('lib/lagSwitches.ts',{'./graphics/pxClass':tl('lib/graphics/pxClass.ts')})});
+ const m={exports:{}};vm.runInNewContext(src,{exports:m.exports,module:m,require:id=>id==='./beanSkin'?{BeanDepthMaterial:class{},BD:{lumbar:1}}:id==='./progMerge'?progMerge:require(id)});
  const npc=read('lib/graphics/npcShadowBatch.ts');assert(!/farCast[^\n]*(setDrawRange|drawRange\.count|material\.visible\s*=)/.test(npc),'the far cut must not touch shared state');
  // NPC-SHADOW-BATCH-NOV29: the upload skip only compares and writes the batch's OWN instance buffer / row textures; nothing in the
  // batch may change a (shared) geometry's draw range or a source material's visibility.

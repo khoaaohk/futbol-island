@@ -19,6 +19,9 @@ ok('cap: at most BEACON_CAP entries (1200 since prebuilt-4: a pre-built load wri
  assert.equal(r.steps.length,B.BEACON_CAP);assert.equal(r.n,N);assert.equal(r.steps[0][0],'play');assert.equal(r.steps[B.BEACON_HEAD-1][0],'s'+(B.BEACON_HEAD-1));
  assert.equal(r.steps.at(-1)[0],'s'+(N-1));assert.equal(r.steps.at(-2)[0],'s'+(N-2));
  for(let i=1;i<r.steps.length;i++)assert.ok(r.steps[i][1]>r.steps[i-1][1]);});
+ok('rc-lag2: game:cap / game:fallback are kept after the 30 s marks (other game: lines are not)',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('alive:30s',30000,s);B.beacon('game:enter snake 0',40000,s);B.beacon('game:cap 6',50000,s);B.beacon('game:fallback snake load',60000,s);const r=JSON.parse(s.getItem(B.BEACON_KEY));const n=r.steps.map(x=>x[0]);assert(n.includes('game:cap 6'));assert(n.some(x=>x.startsWith('game:fallback')));assert(!n.includes('game:enter snake 0'));});
+ok('rc-lag3: nb: lines (lag_noblock skip / wait / block) are kept after the 30 s marks',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('alive:30s',30000,s);B.beacon('nb:skip 4 312',90000,s);B.beacon('nb:block ocean essential',95000,s);B.beacon('vs:fallback unstable',97000,s);B.beacon('late',99000,s);
+ assert.deepEqual(B.readBeacon(s).steps.map(x=>x[0]).slice(-3),['nb:skip 4 312','nb:block ocean essential','vs:fallback unstable']);/* + vsync2's vs: lines (rate re-measures / fallbacks can come minutes in; capped by frameCap.ts) */});
 ok('recording stops after alive:30s',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('alive:30s',30000,s);B.beacon('late',40000,s);
  assert.equal(B.readBeacon(s).steps.at(-1)[0],'alive:30s');});
 ok('never throws when storage throws or is missing',()=>{B.beaconResetForTest();const bad={getItem(){throw new Error('x');},setItem(){throw new Error('QuotaExceeded');}};
