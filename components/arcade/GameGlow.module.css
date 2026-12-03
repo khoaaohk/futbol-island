@@ -1,0 +1,13 @@
+/* The cabinet glow (components/arcade/GameGlow.tsx): ONE look for opening and leaving every arcade game (Dec 3 2026). Opacity only. */
+/* Open ("power on", in-page games since Dec 2 and /arcade page games since Dec 3): a light glow in the cabinet's colour that fades out
+ * (0.26 s). Light, so no frame is dark. */
+.powerOn{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff8e6 0,color-mix(in srgb,var(--cab,#ffd24a) 70%,#fff) 38%,transparent 75%);opacity:0;animation:powerOn .26s ease-out both}
+@keyframes powerOn{0%{opacity:.85}100%{opacity:0}}
+/* Leave (lib/arcade/gameExit.ts): the same glow, edge to edge so the room can draw under it, rises over the game (0.14 s ease-in),
+ * holds while the room's first frame comes, then fades off the room exactly like the power-on (0.26 s ease-out). */
+.exit{position:fixed;inset:0;z-index:120;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff8e6 0,color-mix(in srgb,var(--cab,#ffd24a) 70%,#fff) 38%,color-mix(in srgb,var(--cab,#ffd24a) 38%,#fff8e6) 100%);will-change:opacity}
+.exit[data-game-exit="cover"]{animation:exitCover .14s ease-in both}
+.exit[data-game-exit="hold"]{opacity:.85}
+.exit[data-game-exit="reveal"]{animation:powerOn .26s ease-out both}
+@keyframes exitCover{0%{opacity:0}100%{opacity:.85}}
+@media(prefers-reduced-motion:reduce){.powerOn{animation-duration:.01s}.exit{display:none}}

@@ -4,10 +4,6 @@
 /* 3D stage games draw on the island canvas UNDER this layer: everything between must be see-through (their own canvas never gets a
  * context, so it is transparent). Until the first game frame the room's last frame shows (light, never a black screen). */
 .layer[data-render="island3d"],.layer[data-render="island3d"] :global([data-arcade-kind]){background:transparent!important}
-/* The cabinet "power on": a light glow in the cabinet's colour that fades out (<= 0.26 s). Light, so no frame is dark. */
-.powerOn{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff8e6 0,color-mix(in srgb,var(--cab,#ffd24a) 70%,#fff) 38%,transparent 75%);opacity:0;animation:powerOn .26s ease-out both}
-@keyframes powerOn{0%{opacity:.85}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.powerOn{animation-duration:.01s}}
 /* The small cue while a game's code is still coming (never full-screen): a ring by the Play prompt, after 2 s a compact pill. */
 .cue{position:absolute;z-index:6;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom) + 150px));transform:translateX(-50%);width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#233a43e6;pointer-events:none}
 .pill{position:absolute;z-index:6;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom) + 150px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px 16px 9px 10px;border-radius:999px;background:#233a43f0;color:#fff0d0;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 20px #10202a55}
