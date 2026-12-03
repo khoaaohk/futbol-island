@@ -39,10 +39,10 @@ import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
 
 export const NB_THREE_REVISION='169';
-export const MAX_WAIT_MS=2000,POLL_GAP_MS=4,POLLS_PER_RENDER=12,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,SKIP_BEACON_GAP_MS=5000;
+export const MAX_WAIT_MS=2000,POLL_GAP_MS=12,EPISODE_GAP_MS=500,POLLS_PER_RENDER=12,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,SKIP_BEACON_GAP_MS=5000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown};
-type PState={born:number;done:boolean;lastPoll:number;firstSkip:number;kind:number;p:Prog};
+type PState={born:number;done:boolean;lastPoll:number;firstSkip:number;lastSkip:number;kind:number;p:Prog};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
 export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean};
@@ -99,10 +99,10 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  let active=0,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
  let renderNo=0,pollsLeft=POLLS_PER_RENDER,pollRender=-1,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,finishes=0,skipBeaconAt=-1e9;
  const renderStamp=()=>{const f=renderer.info.render?renderer.info.render.frame:renderNo;if(f!==pollRender){pollRender=f;pollsLeft=POLLS_PER_RENDER;}return f;};
- const noteBlock=(S:PState,why:string)=>{stats.blocks++;if(why==='timeout')stats.timeouts++;if(blockBeacons<BLOCK_BEACONS){blockBeacons++;beacon(`nb:block ${S.p.name||'?'} ${why}`);}};
+ const noteBlock=(S:PState,why:string)=>{stats.blocks++;if(log&&log.length<400)log.push([Math.round(now()),'BLOCK',S.p.name||'',why,Math.round(now()-S.born),cObj&&cObj.name||'']);if(why==='timeout')stats.timeouts++;if(blockBeacons<BLOCK_BEACONS){blockBeacons++;beacon(`nb:block ${S.p.name||'?'} ${why}`);}};
  const finish=(S:PState,t:number)=>{
   S.done=true;stats.pending=Math.max(0,stats.pending-1);S.kind=cObj?kindOf(cObj,cGeo,renderer.getRenderTarget()):-1;
-  if(S.firstSkip>=0){const w=t-S.firstSkip;if(w>stats.maxWaitMs)stats.maxWaitMs=w;finishes++;
+  if(S.firstSkip>=0){const w=(t-S.lastSkip<=EPISODE_GAP_MS?t:S.lastSkip)-S.firstSkip;if(w>stats.maxWaitMs)stats.maxWaitMs=w;finishes++;
    if(finishes<=3||t-skipBeaconAt>=SKIP_BEACON_GAP_MS){skipBeaconAt=t;beacon(`nb:skip ${stats.waited} ${Math.round(stats.maxWaitMs)}`);}}
  };
  /** A ready program of the same material for the same kind of object (the most recent one), or null. */
@@ -120,13 +120,13 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(parallel){
    if(t-S.lastPoll>=POLL_GAP_MS&&pollsLeft>0){S.lastPoll=t;pollsLeft--;let ready=true;try{ready=!S.p.isReady||!!S.p.isReady();}catch{ready=true;}if(ready){finish(S,t);return;}}
   }else if(f!==spreadRender&&t-spreadAt>=SPREAD_MS){spreadAt=t;spreadRender=f;finish(S,t);return;}// no KHR: one per render and per SPREAD_MS
-  if(t-S.born>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
+  if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
   if(standIn(S)){pendingHit=S;throw PENDING;}
   if(essentialDraw(cObj,cCam,cScene,cGeo)){if(!parallel){spreadAt=t;spreadRender=f;}finish(S,t);noteBlock(S,parallel?'essential':'spread');return;}
   pendingHit=S;throw PENDING;
  };
  const wrap=(p:Prog)=>{
-  if(!p||states.has(p))return;const S:PState={born:now(),done:false,lastPoll:-1e9,firstSkip:-1,kind:-1,p};states.set(p,S);stats.pending++;
+  if(!p||states.has(p))return;const S:PState={born:now(),done:false,lastPoll:-1e9,firstSkip:-1,lastSkip:-1e9,kind:-1,p};states.set(p,S);stats.pending++;
   const gu=p.getUniforms,ga=p.getAttributes;
   p.getUniforms=function(this:Prog){if(!S.done)gate(S);if(S.kind<0&&cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());return gu.call(this);};
   p.getAttributes=function(this:Prog){if(!S.done)gate(S);return ga.call(this);};
@@ -142,6 +142,8 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   catch(e){
    if(e!==PENDING)throw e;
    const S=pendingHit;pendingHit=null;const t=now();stats.skippedDraws++;
+   if(S&&S.firstSkip>=0&&t-S.lastSkip>EPISODE_GAP_MS)S.firstSkip=t;// a new episode (the object was out of view meanwhile)
+   if(S)S.lastSkip=t;
    if(S&&S.firstSkip<0){S.firstSkip=t;stats.waited++;if(log&&log.length<400)log.push([Math.round(t),object&&object.name||'',material&&material.name||'',S.p.name||'',scene===null?'shadow':'']);}
    const alt=S?standIn(S):null;
    if(alt){let mp:any=null;try{mp=renderer.properties.get(material);}catch{}

@@ -48,6 +48,9 @@ ok('poll caps: one program drawn by 50 objects is polled once per render; 30 pen
 ok('timeout: a program still pending after 2 s takes the blocking path once (never invisible forever), nb:block <name> timeout',()=>{
  const r=fake(),a=far('slow');r.frame([a]);for(let t=0;t<NB.MAX_WAIT_MS-40;t+=33){r.tick(33);r.frame([a]);}assert.equal(drawn(r,'slow').length,0);
  r.tick(80);r.frame([a]);assert.equal(drawn(r,'slow').length,1);assert.equal(blocking(r).length,1);assert.ok(r.beacons.includes('nb:block slow timeout'));assert.equal(r.nb.stats.timeouts,1);});
+ok('timeout counts continuous waiting: an object out of view for 3 s does not time out on its return; max wait = the visible episode',()=>{
+ const r=fake(),a=far('back');r.frame([a]);r.tick(33);r.frame([a]);r.tick(3000);r.frame([a]);assert.equal(drawn(r,'back').length,0);assert.equal(r.nb.stats.timeouts,0);
+ r.tick(33);r.frame([a]);r.programs[0].link();r.tick(33);r.frame([a]);assert.equal(drawn(r,'back').length,1);assert.ok(r.nb.stats.maxWaitMs<=70,String(r.nb.stats.maxWaitMs));});
 ok('essential rule: main-character subtree, nbEssential, ortho camera, camera inside, big on screen -> drawn (blocking, nb:block essential); shadow pass never',()=>{
  const r=fake(),root=new T.Group();root.name='main-character';const hat=far('hat');root.add(hat);hat.position.set(0,0,-200);root.updateMatrixWorld(true);
  r.frame([hat]);assert.equal(drawn(r,'hat').length,1);assert.ok(r.beacons.includes('nb:block hat essential'));
