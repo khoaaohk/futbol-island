@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {lagOn} from '../lagSwitches';
 type Region={meshes:T.Mesh[];box:T.Box3;swept:T.Box3};
 type Unit={radius:number};
 /** "Only what's in view" (heat audit, Sep 30 2026). The renderer walks every visible node three times a frame whatever the camera
@@ -25,7 +26,11 @@ export function createViewGate(renderer:{render:(scene:T.Scene,camera:T.Camera)=
  const stats={regions:regions.size,chunks:0,units:0};let enabled=true;
  /** Padding for limbs, falls, knock-backs and small rides beyond the pose the unit was first measured in (as shadowVisibility). */
  const POSE_MARGIN=2.5,MIN_RADIUS=3;
- const sweep=(box:T.Box3,out:T.Box3)=>{offset.copy(direction).multiplyScalar(Math.max(0,(box.max.y+8)/-direction.y));return out.copy(box).union(shifted.copy(box).translate(offset)).expandByScalar(1);};
+ /** lag_rigoff (LAG-RIGS-DEC2): a root that sets userData.shadowFloorDrop (the townsfolk) has its units' shadow volume swept only down to
+  * that many metres below each unit's origin instead of to y = -8: an off-view townsperson whose shadow cannot reach the view is then
+  * hidden for the render, so its rig is neither walked nor drawn into the shadow map (it is not posed off view already). */
+ const rigOff=lagOn('rigoff');
+ const sweep=(box:T.Box3,out:T.Box3,floor=-8)=>{offset.copy(direction).multiplyScalar(Math.max(0,(box.max.y-floor)/-direction.y));return out.copy(box).union(shifted.copy(box).translate(offset)).expandByScalar(1);};
  function unitFor(object:T.Object3D){
   let unit=units.get(object);if(unit)return unit;
   object.updateWorldMatrix(true,true);measure.setFromObject(object);center.setFromMatrixPosition(object.matrixWorld);let radius=MIN_RADIUS;
@@ -42,11 +47,11 @@ export function createViewGate(renderer:{render:(scene:T.Scene,camera:T.Camera)=
   camera.updateMatrixWorld();matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);
   for(const r of regions.values()){if(frustum.intersectsBox(r.swept))continue;for(const mesh of r.meshes)if(mesh.visible){mesh.visible=false;mesh.userData.viewGated=true;hidden.push(mesh);}/* viewGated: the comic shadow cache (scrollingShadowCache.ts) still draws it into a rebuild */}
   stats.chunks=hidden.length;
-  for(const root of roots){if(!root.visible)continue;
+  for(const root of roots){if(!root.visible)continue;const floorDrop=rigOff&&typeof root.userData.shadowFloorDrop==='number'?root.userData.shadowFloorDrop:0;
    for(const object of root.children){if(!object.visible)continue;const {radius}=unitFor(object);
     center.copy(object.position).applyMatrix4(root.matrixWorld);
     volume.min.set(center.x-radius,center.y-radius,center.z-radius);volume.max.set(center.x+radius,center.y+radius,center.z+radius);
-    if(!frustum.intersectsBox(sweep(volume,volume))){object.visible=false;hidden.push(object);}
+    if(!frustum.intersectsBox(sweep(volume,volume,floorDrop>0?center.y-floorDrop:-8))){object.visible=false;hidden.push(object);}
    }
   }
   stats.units=hidden.length-stats.chunks;

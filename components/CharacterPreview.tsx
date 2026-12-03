@@ -11,6 +11,7 @@ import {applyCelebrationArms} from '@/lib/graphics/celebrations';
 import {PREVIEW_MOVES,createPreviewDriver,moveBounds,stepBounds,type PreviewFrame,type PreviewProbe} from '@/lib/graphics/previewMoves';
 import {CUSTOMIZATION_OPTIONS,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,type CharacterCustomization} from '@/lib/town/customization';
 import {installComicPreviewLook,PREVIEW_STAGE} from '@/lib/graphics/comicPreviewLook';
+import {lagOn} from '@/lib/lagSwitches';
 import styles from './CharacterCustomizer.module.css';
 import stage from './ComicPreviewStage.module.css';
 
@@ -21,29 +22,28 @@ const IDLE_TAIL_MS=700;
 const FPS=24;
 /** Comic look only: the display stand's radius (the moves' travel stays on it). */
 const STAND_R=1.7;
-/**
- * Uses the exact island rig (bean style by default). One small renderer exists only while the host is open.
- * The rig performs the selected move in place (lib/graphics/previewMoves.ts): a few loops, then idle.
- * Heat: frames are drawn at ≤24 fps only while a move plays (or briefly after a change/resize/drag), never while the
- * page or the preview is hidden; once the move settles into idle the preview sleeps (no rAF). Reduced motion shows
- * one still key pose per move and never loops.
- */
-export default function CharacterPreview({open,value,move=0}:{open:boolean;value:CharacterCustomization;move?:number}){
- const host=useRef<HTMLDivElement>(null),appearance=useRef(value),refresh=useRef<(()=>void)|null>(null),selectMove=useRef<((index:number)=>void)|null>(null),moveRef=useRef(move);
- const [failed,setFailed]=useState(false);
- appearance.current=value;moveRef.current=move;
- // Wake only on a real appearance change: a parent re-render with an equal value object must not wake the loop.
- const valueKey=JSON.stringify(value);
- useEffect(()=>{refresh.current?.();},[valueKey]);
- useEffect(()=>{selectMove.current?.(move);},[move]);
- useEffect(()=>{
-  const element=host.current;if(!open||!element)return;
-  setFailed(false);
+/** lag_lookkeep (lib/lagSwitches.ts, Dec 2 2026, LAG-RIGS-DEC2): the stage (renderer, scene, comic look, lights, stand) of the last closed
+ * preview is kept, hidden, for the next opening or Look / Backpack switch, so its WebGL context and compiled shaders are reused instead of
+ * created again (362-619 ms per open at 4x). At most ONE kept stage (one extra context while nothing shows it); released after 5 minutes
+ * unused, when the page is hidden, or when its context is lost. Each opening gets a fresh rig, driver and frame state, so the picture is
+ * the one a new stage draws; the old rig is disposed after the new one's first frame (its programs stay cached). `&lag_lookkeep=0` = old. */
+type StageIO={appearance:{current:CharacterCustomization};moveRef:{current:number};refresh:{current:(()=>void)|null};selectMove:{current:((index:number)=>void)|null}};
+type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;readonly lost:boolean};
+const KEEP_MS=5*60_000;
+let kept:Stage|null=null,keptTimer:ReturnType<typeof setTimeout>|0=0;
+const hiddenRelease=()=>{if(document.hidden)releaseKept();};
+function releaseKept(){const s=kept;kept=null;if(keptTimer)clearTimeout(keptTimer);keptTimer=0;document.removeEventListener('visibilitychange',hiddenRelease);s?.dispose();}
+function takeKept():Stage|null{const s=kept;if(!s)return null;kept=null;if(keptTimer)clearTimeout(keptTimer);keptTimer=0;document.removeEventListener('visibilitychange',hiddenRelease);if(s.lost){s.dispose();return null;}return s;}
+function parkKept(s:Stage):boolean{if(kept||s.lost||document.hidden)return false;kept=s;keptTimer=setTimeout(releaseKept,KEEP_MS);document.addEventListener('visibilitychange',hiddenRelease);return true;}
+function buildStage():Stage|null{
+  let element:HTMLDivElement|null=null,appearance!:StageIO['appearance'],moveRef!:StageIO['moveRef'],io:StageIO|null=null,lost=false,uses=0,oldRig:{rig:ReturnType<typeof createPlayer>;pack:ReturnType<typeof wearBackpack>}|null=null;
+  const dropOldRig=()=>{if(!oldRig)return;oldRig.pack?.dispose();oldRig.rig.dispose();oldRig=null;};
+  let self:Stage|null=null;
   let renderer:T.WebGLRenderer;
-  try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch{setFailed(true);return;}
+  try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch{return null;}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-  const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');canvas.dataset.characterPreview='true';canvas.style.touchAction='pan-y';canvas.style.opacity='0';canvas.style.transition=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'opacity .24s ease-out';element.appendChild(canvas);
+  const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');canvas.dataset.characterPreview='true';canvas.style.touchAction='pan-y';canvas.style.opacity='0';canvas.style.transition=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'opacity .24s ease-out';canvas.addEventListener('webglcontextlost',()=>{lost=true;if(kept===self)releaseKept();});
   let revealed=false;
   const scene=new T.Scene();scene.background=new T.Color('#e8b98b');
   const camera=new T.PerspectiveCamera(32,1,.1,20);camera.position.set(2.2,1.85,4.7);camera.lookAt(0,.9,0);
@@ -52,9 +52,9 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   const turntable=new T.Group();
   // `?look=comic` (lib/graphics/comicPreviewLook.ts): the island's banded shading, studio lights, the ink pass (this is the one hero
   // canvas) and a display stand; the backdrop becomes a CSS halftone stage behind a transparent scene. Null without the switch.
-  const comic=installComicPreviewLook(renderer,scene,{ink:'pass',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element.clientHeight});
-  if(comic){scene.background=null;element.classList.add(stage.stage);}
-  const rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
+  const comic=installComicPreviewLook(renderer,scene,{ink:'pass',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
+  if(comic)scene.background=null;
+  let rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
   // No coloured ground (user, Sep 26 2026): the bean stands on the plain background. An invisible shadow catcher keeps
   // the sun's soft shadows (feet and ball), and a small radial blob under the player gives a contact shadow.
   const groundGeometry=new T.CircleGeometry(2.1,48),groundMaterial=new T.ShadowMaterial({color:comic?PREVIEW_STAGE.shade:'#1d3b33',opacity:comic?.3:.22});// comic: the look's lavender shade
@@ -64,7 +64,7 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   const blob=new T.Mesh(blobGeometry,blobMaterial);blob.rotation.x=-Math.PI/2;blob.position.y=-.005;blob.scale.set(.95,.7,1);blob.renderOrder=-1;turntable.add(blob);
   const ballMap=createMatchBallTexture(),ballGeometry=new T.SphereGeometry(.19,20,14),ballMaterial=new T.MeshStandardMaterial({map:ballMap,roughness:.8});
   const ball=new T.Mesh(ballGeometry,ballMaterial);ball.castShadow=true;ball.visible=false;ball.name='preview-ball';turntable.add(ball);
-  const driver=createPreviewDriver();
+  let driver=createPreviewDriver();
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const phone=window.matchMedia(phoneLayoutQuery(700));
   // Live limbs in the turntable's space, for the touches that follow a boot or the gloves.
@@ -127,12 +127,12 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   const poseStill=()=>{syncProbe();const f=driver.still(PREVIEW_MOVES[moveRef.current]?.id??'showcase',probe);for(let i=0;i<12;i++){elapsed+=1/60;apply(f,1/60,true);}still=true;};
   const draw=(dt=0)=>{
    if(!awake())return;
-   if(needsAppearance){const value=appearance.current,male=value.character!=='female';if(comic)element.dataset.comicTone=male?'sky':'coral';else scene.background=new T.Color(male?'#a9cfe5':'#e8b6aa');rig.setAppearance(value);rig.setBeanLook(beanLookFor(value),playerOutfit(value));/* Oct 21 2026: the always-worn pack follows the kit (docs/backpack.md) */if(pack)pack.refresh(playerOutfit(value));else pack=wearBackpack(rig.root,playerOutfit(value));needsAppearance=false;syncProbe();}
+   if(needsAppearance){const value=appearance.current,male=value.character!=='female';if(comic){if(element)element.dataset.comicTone=male?'sky':'coral';}else scene.background=new T.Color(male?'#a9cfe5':'#e8b6aa');rig.setAppearance(value);rig.setBeanLook(beanLookFor(value),playerOutfit(value));/* Oct 21 2026: the always-worn pack follows the kit (docs/backpack.md) */if(pack)pack.refresh(playerOutfit(value));else pack=wearBackpack(rig.root,playerOutfit(value));needsAppearance=false;syncProbe();}
    if(reduced.matches){if(!still)poseStill();}
    else{still=false;elapsed+=dt;syncProbe();apply(driver.step(dt,probe),dt,false);if(driver.id==='showcase'&&driver.stepIndex!==framedStep)needsFit=true;}
    if(needsFit){fit();needsFit=false;}
    if(!reduced.matches)easeCamera(dt);else{camera.position.copy(goal.position);look.copy(goal.target);camera.lookAt(look);}
-   renderer.render(scene,camera);
+   renderer.render(scene,camera);dropOldRig();/* lag_lookkeep: the previous opening's rig goes only after the new one drew (its programs stay cached) */
    // Fade the canvas in only once it holds a real frame (no blank or black flash while Make it yours opens).
    if(!revealed){revealed=true;requestAnimationFrame(()=>{canvas.style.opacity='1';});}
   };
@@ -153,14 +153,14 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   };
   const run=(ms=0)=>{wakeUntil=Math.max(wakeUntil,performance.now()+ms);if(!awake())return;if(reduced.matches){draw();return;}idleSince=-1;if(!frame&&!timer){last=performance.now();frame=requestAnimationFrame(tick);}};
   const resume=()=>{if(!awake()){stop();return;}draw();run(SETTLE_MS);};
-  const resize=()=>{const width=element.clientWidth,height=element.clientHeight;if(!width||!height)return;renderer.setSize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();needsFit=true;cameraSnap=true;draw();};
+  const resize=()=>{if(!element)return;const width=element.clientWidth,height=element.clientHeight;if(!width||!height)return;renderer.setSize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();needsFit=true;cameraSnap=true;draw();};
   // Appearance hot-swap (user, Sep 26 2026): Male/Female, colours, hair or face change the look on the running rig; the
   // move keeps its playback time and the camera keeps its frame. Only costume/build/headwear (which change the rig's
   // size) remeasure and reframe. Asleep: the short settle window redraws the new look, then sleeps again.
-  const sizeKey=(v:CharacterCustomization)=>`${v.costume??'none'}|${v.build}|${v.headwear}`;let fittedKey=sizeKey(appearance.current);
-  refresh.current=()=>{const key=sizeKey(appearance.current);if(key!==fittedKey){fittedKey=key;needsFit=true;needsMeasure=true;}needsAppearance=true;still=false;run(SETTLE_MS);if(!frame)draw();};
+  const sizeKey=(v:CharacterCustomization)=>`${v.costume??'none'}|${v.build}|${v.headwear}`;let fittedKey='';
+  const doRefresh=()=>{const key=sizeKey(appearance.current);if(key!==fittedKey){fittedKey=key;needsFit=true;needsMeasure=true;}needsAppearance=true;still=false;run(SETTLE_MS);if(!frame)draw();};
   // Arrows: switch at once (the driver walks back to the middle and blends into the new move) and reframe.
-  selectMove.current=index=>{const id=PREVIEW_MOVES[index]?.id;if(!id)return;if(!reduced.matches)driver.set(id);still=false;idleSince=-1;needsFit=true;if(reduced.matches){cameraSnap=true;draw();}else run();};
+  const doSelect=(index:number)=>{const id=PREVIEW_MOVES[index]?.id;if(!id)return;if(!reduced.matches)driver.set(id);still=false;idleSince=-1;needsFit=true;if(reduced.matches){cameraSnap=true;draw();}else run();};
   // Drag to turn: one coalesced frame per pointer move, nothing when idle.
   let dragX:number|null=null,pointer=-1,turnFrame=0;
   const turn=()=>{turnFrame=0;if(frame||timer)return;renderer.render(scene,camera);};
@@ -168,15 +168,56 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   const move=(e:PointerEvent)=>{if(dragX===null||e.pointerId!==pointer)return;const dx=e.clientX-dragX;if(Math.abs(dx)<1)return;if(!canvas.hasPointerCapture(pointer)&&Math.abs(dx)>4)canvas.setPointerCapture(pointer);turntable.rotation.y+=dx*.012;dragX=e.clientX;if(!turnFrame&&awake())turnFrame=requestAnimationFrame(turn);};
   const release=(e:PointerEvent)=>{if(e.pointerId===pointer){dragX=null;pointer=-1;}};
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
-  const observer=new ResizeObserver(resize);observer.observe(element);
-  const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;resume();});intersection.observe(element);
+  const observer=new ResizeObserver(resize);
+  const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;resume();});
   const motionChange=()=>{still=false;if(!reduced.matches)driver.set(PREVIEW_MOVES[moveRef.current]?.id??'showcase');resume();};
-  document.addEventListener('visibilitychange',resume);reduced.addEventListener('change',motionChange);
+  const attach=(host:HTMLDivElement,stageIO:StageIO)=>{
+   element=host;io=stageIO;appearance=stageIO.appearance;moveRef=stageIO.moveRef;
+   if(uses++>0){// a kept stage: everything an opening reads starts as on a new stage (fresh rig, driver, camera, frame state)
+    oldRig={rig,pack};turntable.remove(rig.root);rig=createPlayer('you','home');pack=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);
+    driver=createPreviewDriver();turntable.rotation.y=0;ball.visible=false;ball.position.set(0,0,0);ball.rotation.set(0,0,0);blob.position.set(0,-.005,0);
+    camera.position.set(2.2,1.85,4.7);look.set(0,.9,0);camera.lookAt(look);
+    needsFit=true;needsAppearance=true;needsMeasure=true;cameraSnap=true;framedStep=-9;
+    frame=0;last=0;elapsed=0;wakeUntil=0;idleSince=-1;visible=true;expression='neutral';still=false;timer=0;dragX=null;pointer=-1;turnFrame=0;
+    revealed=false;canvas.style.opacity='0';
+   }
+   disposed=false;if(comic)host.classList.add(stage.stage);host.appendChild(canvas);
+   fittedKey=sizeKey(appearance.current);stageIO.refresh.current=doRefresh;stageIO.selectMove.current=doSelect;
+   observer.observe(host);intersection.observe(host);
+   document.addEventListener('visibilitychange',resume);reduced.addEventListener('change',motionChange);
   driver.set(PREVIEW_MOVES[moveRef.current]?.id??'showcase');
   resize();resume();
   // Dev/test hook (strips): seek the current move to t seconds and draw one frame.
   (window as unknown as {__fiPreview?:unknown}).__fiPreview={seek:(t:number)=>{stop();driver.set(PREVIEW_MOVES[moveRef.current].id);for(let s=0;s<t;s+=1/30){elapsed+=1/30;syncProbe();apply(driver.step(1/30,probe),1/30,false);}needsFit=true;cameraSnap=true;fit();renderer.render(scene,camera);},get sleeping(){return frame===0&&timer===0;},get step(){return driver.finished?'idle':'playing';}};
-  return()=>{disposed=true;if(comic){comic.dispose();element.classList.remove(stage.stage);delete element.dataset.comicTone;}refresh.current=null;selectMove.current=null;stop();cancelAnimationFrame(turnFrame);observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',resume);reduced.removeEventListener('change',motionChange);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',release);canvas.removeEventListener('pointercancel',release);canvas.removeEventListener('lostpointercapture',release);delete (window as unknown as {__fiPreview?:unknown}).__fiPreview;pack?.dispose();rig.dispose();groundGeometry.dispose();groundMaterial.dispose();blobGeometry.dispose();blobMaterial.dispose();blobMap.dispose();ballGeometry.dispose();ballMaterial.dispose();ballMap.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
+  };
+  const detach=()=>{disposed=true;if(comic&&element){element.classList.remove(stage.stage);delete element.dataset.comicTone;}if(io){io.refresh.current=null;io.selectMove.current=null;}io=null;stop();cancelAnimationFrame(turnFrame);turnFrame=0;observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',resume);reduced.removeEventListener('change',motionChange);delete (window as unknown as {__fiPreview?:unknown}).__fiPreview;canvas.remove();element=null;dropOldRig();};
+  const dispose=()=>{disposed=true;if(comic)comic.dispose();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',release);canvas.removeEventListener('pointercancel',release);canvas.removeEventListener('lostpointercapture',release);dropOldRig();pack?.dispose();rig.dispose();groundGeometry.dispose();groundMaterial.dispose();blobGeometry.dispose();blobMaterial.dispose();blobMap.dispose();ballGeometry.dispose();ballMaterial.dispose();ballMap.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
+  self={attach,detach,dispose,get lost(){return lost;}};return self;
+}
+
+/**
+ * Uses the exact island rig (bean style by default). One small renderer exists only while the host is open (lag_lookkeep: the last
+ * one is kept hidden for the next opening; see buildStage).
+ * The rig performs the selected move in place (lib/graphics/previewMoves.ts): a few loops, then idle.
+ * Heat: frames are drawn at ≤24 fps only while a move plays (or briefly after a change/resize/drag), never while the
+ * page or the preview is hidden; once the move settles into idle the preview sleeps (no rAF). Reduced motion shows
+ * one still key pose per move and never loops.
+ */
+export default function CharacterPreview({open,value,move=0}:{open:boolean;value:CharacterCustomization;move?:number}){
+ const host=useRef<HTMLDivElement>(null),appearance=useRef(value),refresh=useRef<(()=>void)|null>(null),selectMove=useRef<((index:number)=>void)|null>(null),moveRef=useRef(move);
+ const [failed,setFailed]=useState(false);
+ appearance.current=value;moveRef.current=move;
+ // Wake only on a real appearance change: a parent re-render with an equal value object must not wake the loop.
+ const valueKey=JSON.stringify(value);
+ useEffect(()=>{refresh.current?.();},[valueKey]);
+ useEffect(()=>{selectMove.current?.(move);},[move]);
+ useEffect(()=>{
+  const element=host.current;if(!open||!element)return;
+  setFailed(false);
+  const keep=lagOn('lookkeep'),s=(keep?takeKept():null)??buildStage();
+  if(!s){setFailed(true);return;}
+  s.attach(element,{appearance,moveRef,refresh,selectMove});
+  return()=>{s.detach();if(!keep||!parkKept(s))s.dispose();};
  },[open]);
  const option=(key:keyof CharacterCustomization)=>CUSTOMIZATION_OPTIONS[key].find(item=>item.id===value[key])?.label.toLowerCase();
  const name=value.character==='female'?'female':'male',kit=option('clothing');

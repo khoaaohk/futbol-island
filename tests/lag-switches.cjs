@@ -7,9 +7,9 @@ const ROOT=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p
 const load=(p,req={})=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,URLSearchParams,Math,WeakMap,Map,Set,require:n=>req[n]??{}});return m.exports;};
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 
-ok('lagOn: res/free/players/gc/npc/panels default on (lag_<name>=0 off); compile/npcfar/static/shvis/cull default OFF (lag_<name>=1 on); lag=0 all off',()=>{
+ok('lagOn: res/free/players/gc/npc/panels/lookkeep/rigoff/rigfar default on (lag_<name>=0 off); compile/npcfar/static/shvis/cull default OFF (lag_<name>=1 on); lag=0 all off',()=>{
  const L=load('lib/lagSwitches.ts');
- for(const n of ['res','free','players','gc','npc','panels']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
+ for(const n of ['res','free','players','gc','npc','panels','lookkeep','rigoff','rigfar']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
  for(const n of ['compile','npcfar','static','shvis','cull']){assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
  assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npcfar','static','shvis','cull']);
 });
@@ -72,5 +72,10 @@ ok('wiring: each fix sits behind its switch',()=>{
  assert.match(icon,/export const Icon = lagOn\('panels'\) \? memo\(IconSvg\) : IconSvg;/);
  assert.match(cust,/keepBackpack=lagOn\('panels'\)&&\(backpackKept\|\|view==='backpack'\)/);assert.match(cust,/view==='backpack'\?\(keepBackpack\?null:<Backpack active=/);
  assert.match(bp,/style=\{hidden\?\{display:'none'\}:undefined\}/);assert.match(bp,/if\(wasHidden\.current&&!h\)\{setFilter\('all'\);setAllCards\(false\);setStatus\(''\);setFresh\(new Set\(\)\);setShows/);
+ // Dec 2 (LAG-RIGS-DEC2): the Look preview stage is kept between openings (lag_lookkeep); off = built and disposed per opening as before
+ const prev=read('components/CharacterPreview.tsx');
+ assert.match(prev,/const keep=lagOn\('lookkeep'\),s=\(keep\?takeKept\(\):null\)\?\?buildStage\(\);/);assert.match(prev,/return\(\)=>\{s\.detach\(\);if\(!keep\|\|!parkKept\(s\)\)s\.dispose\(\);\};/);
+ assert.match(prev,/function parkKept\(s:Stage\):boolean\{if\(kept\|\|s\.lost\|\|document\.hidden\)return false;kept=s;keptTimer=setTimeout\(releaseKept,KEEP_MS\);/);assert.match(prev,/const KEEP_MS=5\*60_000;/);
+ assert.match(prev,/renderer\.dispose\(\);renderer\.forceContextLoss\(\);canvas\.remove\(\);\}/);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('lag-switches: ok');

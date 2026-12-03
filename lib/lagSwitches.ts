@@ -22,8 +22,14 @@
  *   lag_shvis=1     (OFF: no measured gain) the sun's shadow pass skips static subtrees with no shadow caster
  *   lag_cull=1      (OFF: no measured gain) static regions whose box misses the camera are hidden before three's per-object cull
  *   lag_panels=0    panels as before; on = the backpack stays mounted after its first open, memoised HUD icons / minimap
+ * Rigs + Look preview (Dec 2 2026, _recovery-nov20/LAG-RIGS-DEC2.md):
+ *   lag_lookkeep=0  the Look preview builds a WebGL renderer + compiles its shaders on every open / Look-Backpack switch; on = the last
+ *                   closed preview stage is kept hidden (one extra context at most) and reused, fresh rig each opening (components/CharacterPreview.tsx)
+ *   lag_rigoff=0    townsfolk shadow volumes swept to y = -8 (viewGate); on = to 3 m under their feet, so more off-view rigs skip the walk + shadow
+ *   lag_rigfar=0    townsfolk pose at 10 Hz beyond 20 m at any distance; on (owner Dec 2) = 7.5 Hz beyond 88 m, pose held beyond 170 m
+ *                   (`&lag_rigfar_m=a,b`); NOT yet audited (animation audit gate)
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'npcfar'|'static'|'shvis'|'cull'|'panels';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1) or not identical. */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
