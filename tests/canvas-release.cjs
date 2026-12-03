@@ -95,7 +95,7 @@ ok('wiring: Town binds before baseRender, runs the gate before frame 0, counts i
  const town=fs.readFileSync(path.join(ROOT,'components/Town.tsx'),'utf8'),warm=fs.readFileSync(path.join(ROOT,'lib/town/islandWarm.ts'),'utf8');
  assert.ok(town.indexOf('bindCanvasRelease(renderer)')<town.indexOf('const baseRender=renderer.render'));
  assert.match(town,/createCanvasUploadGate\(renderer,scene\)/);assert.match(town,/freedAny=\(\)=>[^;]*canvasReleasedAny\(\)/);
- assert.match(warm,/configureIslandRenderer\(r:T\.WebGLRenderer\)\{\n(?: installNoBlock\(r\);[^\n]*\n)? bindCanvasRelease\(r\)/);
+ assert.match(warm,/configureIslandRenderer\(r:T\.WebGLRenderer\)\{\n(?: installShaderSalt\(\);[^\n]*\n)?(?: installNoBlock\(r\);[^\n]*\n)? bindCanvasRelease\(r\)/);
  const all=['lib','components'].flatMap(d=>fs.readdirSync(path.join(ROOT,d),{recursive:true}).filter(f=>/\.tsx?$/.test(f)).map(f=>path.join(d,f)));
  for(const f of all){const s=fs.readFileSync(path.join(ROOT,f),'utf8');assert.doesNotMatch(s,/cxTex\(|cxFreeAll|cxKeep|tex34|texnomip/,f);}
  for(const f of ['lib/graphics/vendingMachines.ts','lib/town/trainRunning.ts','lib/graphics/shopBallSkin.ts','lib/graphics/backNameTexture.ts','lib/graphics/shirtNumbers.ts','lib/graphics/comicFx.ts','lib/graphics/remoteAvatars.ts','lib/graphics/emoteBubbles.ts','lib/graphics/friendBump.ts','lib/graphics/beanCostumes.ts'])
