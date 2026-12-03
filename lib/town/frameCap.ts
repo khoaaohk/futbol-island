@@ -45,6 +45,10 @@ export const FRAME_DT_MAX = 1 / 15;
  *  grid's slot snapped to whole measured ticks and anchored on each frame shown (lag_grid's restart, every frame). While measuring: the time grid as before.
  *  `slot()` keeps frameCapSlot's contract (returns the value to store as the previous frame, or -1 to skip), so the simulation's dt
  *  (real timestamps) and fixed-step interpolation are untouched. */
+let tickNow=1000/60;
+/** The display's rAF tick as last measured by a VsyncPacer (ms; 16.7 until measured). lag_gov2 counts a frame as MISSED when it came
+ *  at least half a tick after its slot (lib/graphics/islandHeat.ts). */
+export const displayTickMs=()=>tickNow;
 export type VsyncClass=0|60|90|120|'other';
 export const VSYNC_MEASURE_MS=500,VSYNC_MIN_DELTAS=20;
 export function classifyRate(medianDeltaMs:number):VsyncClass{
@@ -66,7 +70,7 @@ export class VsyncPacer{
   const s=[...this.d].sort((a,b)=>a-b),med=s[s.length>>1];this.rate=classifyRate(med);
   if(this.rate===60||this.rate===120||this.rate===90)this.tick=1000/this.rate;
   else{const near=s.filter(x=>Math.abs(x-med)<=med*.25);this.tick=near.reduce((a,b)=>a+b,0)/Math.max(1,near.length);}
-  this.d.length=0;
+  this.d.length=0;if(this.tick>0)tickNow=this.tick;
  }
  /** frameCapSlot's contract: the value to store for this rendered frame, or -1 to skip. */
  slot(now:number,last:number,interval=PHONE_FRAME_MS,tolerance=FRAME_SLOT_TOLERANCE_MS,late=FRAME_LATE_MS):number{
