@@ -128,6 +128,8 @@ export function forcedShadowSize(): number | null {
 export const MOVING_PIXEL_RATIO = 1.5, SHARP_SETTLE_MS = 500;
 /** lag_res hysteresis (MotionResolution.useHysteresis). */
 export const LAG_DROP_MS = 0, LAG_SETTLE_MS = 1500, LAG_GAP_MS = 3000;
+/** lag_step (MotionResolution.useStepDelay). */
+export const STEP_DROP_MS = 1000, STEP_STILL_MS = 250, STEP_HOLD_MS = 6000;
 /** Heat offsets Oct 19 2026: once a rest (Town's 20 fps idle cap: no input, nothing travelling) has held this long, a phone draws at the
  *  REST_PIXEL_RATIO (1.75 -> 1.5, 27 % fewer pixels) until the next input or movement. Works on phones whose moving step is off. Tier 1+ already caps at 1.5, so this only bites a
  *  cool phone at tier 0; desktop (never enabled) is untouched. */
@@ -169,6 +171,13 @@ export class MotionResolution {
    *  and scene caps still apply at once. Off: the old rule (drop at once, sharp after settleMs). LAG_DROP_MS is kept for reference (0). */
   private hysteresis = false; private lastMoveSwitch = -Infinity;
   useHysteresis(on: boolean) { this.hysteresis = on; if (on) this.settleMs = Math.max(this.settleMs, LAG_SETTLE_MS); }
+  /** lag_step (first-step, Dec 2 2026; FIRST-STEP-DEC2.md): every ratio switch reallocates the canvas + the comic targets. On = (1) the
+   *  drop to the moving ratio waits for STEP_DROP_MS of continuous movement (a still gap under STEP_STILL_MS does not restart it), so the
+   *  first step after a rest never resizes and short moves never switch at all; (2) a heat-tier / ladder change that arrives while moving
+   *  at the moving ratio is held until the player stops (one resize instead of two) or STEP_HOLD_MS passed. Menus (sharpNow), a scene
+   *  cap and a LOWER heat limit still apply at once (heat first). */
+  private stepDelay = false; private movingSince = -1; private holdSince = -1; private dropped = false; private switchedDrop = false;
+  useStepDelay(on: boolean) { this.stepDelay = on; }
   update(now: number, moving: boolean, sharpNow = false, resting = false, cap = Infinity): number {
     if (!this.enabled && !this.restEnabled && this.limit === Infinity && cap === Infinity && this.current === this.sharp) return 0;
     let next = this.sharp;
@@ -176,9 +185,11 @@ export class MotionResolution {
       next = this.current;
       if (sharpNow) { next = this.sharp; this.stillSince = -1; }
       else if (moving) {
-        this.stillSince = -1; next = this.moving;
+        this.stillSince = -1;
+        if (!this.stepDelay) next = this.moving;
+        else { if (this.movingSince < 0) this.movingSince = now; if (this.dropped || now - this.movingSince >= STEP_DROP_MS) { this.dropped = true; next = this.moving; } }
       }
-      else { if (this.stillSince < 0) this.stillSince = now; if (now - this.stillSince >= this.settleMs && (!this.hysteresis || now - this.lastMoveSwitch >= LAG_GAP_MS)) next = this.sharp; }
+      else { if (this.stillSince < 0) this.stillSince = now; if (this.stepDelay && now - this.stillSince >= STEP_STILL_MS) { this.movingSince = -1; this.dropped = false; } if (now - this.stillSince >= this.settleMs && (!this.hysteresis || now - this.lastMoveSwitch >= LAG_GAP_MS)) next = this.sharp; }
       if (next !== this.current && !sharpNow && next === this.moving) this.lastMoveSwitch = now;
     }
     if (this.restEnabled) {
@@ -186,7 +197,13 @@ export class MotionResolution {
       else this.restSince = -1;
     }
     if (!this.fixed) next = Math.min(next, this.limit, cap);
+    if (this.stepDelay && this.enabled && moving && !sharpNow && cap === Infinity && next !== this.current && this.dropped && this.switchedDrop && !(next < this.current && this.limit < this.current)) {
+      if (this.holdSince < 0) this.holdSince = now;
+      if (now - this.holdSince < STEP_HOLD_MS) return 0;
+    }
+    this.holdSince = -1;
     if (next === this.current) return 0;
+    this.switchedDrop = this.stepDelay && moving && this.dropped;
     this.current = next; this.switches++; return next;
   }
 }
