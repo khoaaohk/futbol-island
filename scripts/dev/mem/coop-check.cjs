@@ -39,11 +39,11 @@ L.run('coop-check', async () => {
   const playCommits = out.reloadNavs.filter(x => /^\/play/.test(x[1]));
   out.bounced = out.reloadNavs.some(x => /mu-r\.html/.test(x[1]));
   { const iR = out.reloadNavs.findIndex(x => /mu-r\.html/.test(x[1])), back = iR >= 0 && out.reloadNavs.slice(iR + 1).find(x => /^\/play/.test(x[1])); out.bounceAddedMs = back ? back[0] - playCommits[0][0] : 0; }
-  out.histAfterReload = await p.evaluate(() => history.length); out.histSame = out.histAfterReload === h0;
+  out.hist0 = h0; out.histAfterReload = await p.evaluate(() => history.length); out.histSame = out.histAfterReload === h0; out.histLater = null;
   out.navType = await p.evaluate(() => performance.getEntriesByType('navigation')[0].type).catch(() => '?');
   out.ss_reload = await ss(p);
   out.play3 = (await L.play(p, { timeout: 150000 })).ok; await p.waitForTimeout(3000); out.alive3 = await alive(p);
-  await p.waitForTimeout(12000); out.navsAfter = navs.slice(n0).map(([t, u]) => [t - tr, u.slice(0, 50)]); // no loop: no more navigations while playing
+  await p.waitForTimeout(12000); out.histLater = await p.evaluate(() => history.length); out.navsAfter = navs.slice(n0).map(([t, u]) => [t - tr, u.slice(0, 50)]); // no loop: no more navigations while playing
   // Back from the game after the reload goes to /privacy (the bounce added no entry)
   await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(1500); out.backAfterReload = p.url().replace(/^https?:\/\/[^/]+/, '');
   out.ls = await p.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^fi2-(ld2:|crash|died|loading)|^probe-ph/.test(k)) o[k] = (localStorage.getItem(k) || '').slice(0, 160); } return o; }).catch(() => null);
