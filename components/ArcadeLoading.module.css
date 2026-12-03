@@ -28,3 +28,12 @@
 
 /* The game loader's Back (QA Oct 10 2026): where the room's header puts its Exit, above the grain. */
 .gameBack{position:absolute;z-index:3;top:max(18px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left))}
+
+/* rc-door (Dec 2 2026): on a game deep link the near-black room loader never shows and the game's card sits on the door light's
+   tint (see ArcadeRoom.module.css): plum lettering, pink track. Plain /arcade keeps the dark neon loader. */
+:global(html[data-arcade-deeplink]) .screen:not([data-arcade-game-loading]){display:none}
+:global(html[data-arcade-deeplink]) .screen[data-arcade-game-loading]{background:transparent;color:#4a1640}
+:global(html[data-arcade-deeplink]) .screen[data-arcade-game-loading]::after{opacity:.1}
+:global(html[data-arcade-deeplink]) .screen[data-arcade-game-loading] .copy h2{color:#4a1640;text-shadow:0 0 18px #ffffffcc,0 0 2px #ffffff}
+:global(html[data-arcade-deeplink]) .screen[data-arcade-game-loading] .copy :global(.island-loading-track){background:#4a164022}
+:global(html[data-arcade-deeplink]) .screen[data-arcade-game-loading] .copy :global(.island-loading-track)>span{background:#e0409f;box-shadow:none}

@@ -9,7 +9,9 @@ import type {IslandPartyBridge} from '../party/useRoomParty';
  * count a visit, start sound or move the scene) and flips it visible + `active` at the swap, so entry never waits for a React mount.
  * After Back the UI is remounted fresh (hidden) a moment later for the next visit.
  */
-export type RoomUiProps={instance:RoomInstance;active:boolean;onLeave:()=>void;islandParty:IslandPartyBridge|null;renderer:WebGLRenderer};
+export type RoomUiProps={instance:RoomInstance;active:boolean;onLeave:()=>void;
+ /** rooms-door: the room hands the player to a real page (an arcade cabinet's game): RoomLayer draws the door light until it goes. */
+ onDepart?:()=>void;islandParty:IslandPartyBridge|null;renderer:WebGLRenderer};
 export type RoomPlugin={
  /** Registry id = the room host key prefix (`museum` -> keys `museum:<door>`) and the room_inpage id. */
  id:string;
@@ -18,8 +20,6 @@ export type RoomPlugin={
  doors:Readonly<Record<string,{readonly x:number;readonly front:number}>>;
  def(door:string,renderer:WebGLRenderer):RoomDef<unknown>;
  loadUi():Promise<ComponentType<RoomUiProps>>;
- /** Played over the island during the 150 ms swap (the room's own door slide). */
- Opening?:ComponentType;
 };
 /** The island renderer for a room's sub-viewers (the museum's World Cup ball gallery, the 1891 penalty cabinet): null on the
  *  standalone pages, where each keeps its own renderer as before. */

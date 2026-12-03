@@ -137,7 +137,7 @@ function MuseumHall({counts,open,earned,hosted}:{counts:Counts;open:Record<strin
   check();const off=partyStore.subscribe(check);return()=>{off();clearTimeout(timer);};},[party]);
 
  // Done exits straight away (door slide, then the island), no walk to the door first (user, Oct 10 2026).
- const leave=()=>{if(leavingRef.current)return;leavingRef.current=true;ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);setWalkingOut(true);setGuideOpen(false);setCert(null);room.current?.clearInput();if(hosted){setLeaving(true);setTimeout(()=>hosted.onLeave(),matchMedia('(prefers-reduced-motion:reduce)').matches?60:240);return;}refreshMuseumDeparture();setLeaving(true);
+ const leave=()=>{if(leavingRef.current)return;leavingRef.current=true;ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);setWalkingOut(true);setGuideOpen(false);setCert(null);room.current?.clearInput();if(hosted){setLeaving(true);setTimeout(()=>hosted.onLeave(),0)/* rooms-door: hand over at once; RoomLayer draws the door light */;return;}refreshMuseumDeparture();setLeaving(true);
   setTimeout(()=>window.location.assign(withComicQuery(MUSEUM_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);};
  /** Look at a spot: zoom onto a case or wall; the guide opens their panel. */
  const look=(p:MuseumPoi|string)=>{const id=typeof p==='string'?p:p.id;if(id==='guide'){room.current?.greet();setGuideOpen(true);return;}if(id==='wc-balls'){setBalls('');return;}room.current?.zoomTo(id);};
@@ -277,7 +277,7 @@ function MuseumHall({counts,open,earned,hosted}:{counts:Counts;open:Record<strin
   {!zoom&&!covered&&<div className="touch-controls"><div className="joystick" data-edge="false" ref={joy} draggable={false} onDragStart={e=>e.preventDefault()} onContextMenu={e=>e.preventDefault()} role="group" aria-label="Move around the museum"
    onPointerDown={e=>{if(pointer.current!==null||!ready)return;e.preventDefault();pointer.current=e.pointerId;joyRect.current=null;e.currentTarget.setPointerCapture(e.pointerId);move(e);}} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}><i className="joystick-contact" aria-hidden="true"><i className="joystick-contact-arc"/></i><span aria-hidden="true"/></div></div>}
   {walkingOut&&!leaving&&<span className={styles.srOnly} role="status">Walking out to the island…</span>}
-  <MuseumDoorSlide mode={leaving?'leave':'arrive'} key={leaving?'leave':'arrive'} ready={firstFrame||failed}/>
+  {!hosted&&<MuseumDoorSlide mode={leaving?'leave':'arrive'} key={leaving?'leave':'arrive'} ready={firstFrame||failed}/>/* rooms-door: in-page the RoomLayer's door light does enter + leave */}
  </main></HostRendererContext.Provider>;
 }
 

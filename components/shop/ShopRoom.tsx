@@ -125,7 +125,7 @@ function ShopInterior({hosted}:{hosted?:ShopHostedProps}){
 
  // Done (or walking out of the doors) exits straight away: door slide, then the island at the shop door, like the Museum.
  const leave=useCallback(()=>{if(leavingRef.current)return;leavingRef.current=true;setStudio(null);setMyKit(false);setTalking(null);room.current?.clearInput();
-  if(hosted){setLeaving(true);ambience.current?.fadeOut(.24);setTimeout(()=>hosted.onLeave(),matchMedia('(prefers-reduced-motion:reduce)').matches?60:240);return;}// in-page: back to the island, no /play load
+  if(hosted){setLeaving(true);ambience.current?.fadeOut(.24);setTimeout(()=>hosted.onLeave(),0)/* rooms-door: hand over at once; RoomLayer draws the door light */;return;}// in-page: back to the island, no /play load
   refreshShopDeparture();setLeaving(true);
   ambience.current?.fadeOut(.4);setTimeout(()=>ambience.current?.dispose(),420);
   setTimeout(()=>window.location.assign(withComicQuery(SHOP_RETURN_URL)),matchMedia('(prefers-reduced-motion:reduce)').matches?60:520);
@@ -225,6 +225,6 @@ function ShopInterior({hosted}:{hosted?:ShopHostedProps}){
   <NpcConversation npc={talking??lastTalk.current} open={!!talking} onOpenChange={o=>{if(!o)setTalking(null);}} practice={false} actions={clerkActions}/>
   {toast&&<p className={styles.toast} data-tone={toast.tone} role="status" data-shop-toast>{toast.text}</p>}
   {failed&&<p className={styles.failed} role="alert">The shop lights didn’t switch on. <button type="button" onClick={leave}>Back to the island</button></p>}
-  {leaving?<ShopDoorSlide mode="leave"/>:<ShopDoorSlide mode="arrive" ready={firstFrame||failed}/>}
+  {!hosted&&(leaving?<ShopDoorSlide mode="leave"/>:<ShopDoorSlide mode="arrive" ready={firstFrame||failed}/>)/* rooms-door: in-page the RoomLayer's door light does enter + leave */}
  </main>;
 }

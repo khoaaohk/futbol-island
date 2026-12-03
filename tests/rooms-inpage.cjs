@@ -226,6 +226,7 @@ const R=require('../lib/rooms/rooms.ts');
  }
  await shopCases();
  await allCases({env,fakeDef});
+ await doorCases();
  console.log('rooms-inpage: switch off pinned (konbini + museum + shop + arcade), host machine, slices, proximity, same scene builder (konbini + museum), sub-viewers hosted, stale fix: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
 
@@ -348,6 +349,65 @@ async function allCases({env,fakeDef}){
  assert.equal((rl.match(/pushRoomEntry\(\);/g)||[]).length,2,'both enter paths (Konbini + plugins) push the room entry');
  assert.match(rl,/window\.history\.pushState\(\{\.\.\.\(window\.history\.state\?\?\{\}\),fiRoom:1\},''\)/,'same-URL entry (Next copies its router state: no reload on pop)');
  assert.match(rl,/addEventListener\('popstate',on\)/,'popstate = leave the room');assert.match(rl,/if\(h\?\.phase==='inside'\)backRef\.current\(\);/);
- assert.match(rl,/const back=\(\)=>\{const h=hostRef\.current;if\(!h\)return;popRoomEntry\(\);/,'own exits consume the entry');
+ assert.match(rl,/const back=\(\)=>\{const h=hostRef\.current;if\(!h\|\|leaving\.current\)return;[^\n]*\n[^\n]*swap:\(\)=>new Promise<void>\(done=>\{[^\n]*popRoomEntry\(\);h\.leave\(resume\);/,'own exits consume the entry, inside the door light swap (rc-door)');
  assert.match(ar,/hosted&&destination\.startsWith\('\/play\?from=arcade&store='\)/,'Store from the in-page arcade: in-page');assert.match(tw,/addEventListener\('fi:island-store',on\)/);
  console.log('rooms-inpage: leaving a room (history entry, popstate, arcade Store) pinned');}
+
+// rooms-door (Dec 2 2026, owner: "remove the loading screens ... it should have the door effect like the konbini" for all rooms):
+// ONE door light (components/rooms/RoomDoor.tsx + doorLight.ts) for every in-page room, both ways; the rooms' own slides / black
+// fades never render in-page; reduced motion = a plain 120 ms cross-fade; the page (switch-off) paths keep theirs.
+async function doorCases(){
+ const Dr=require('../components/rooms/doorLight.ts');
+ // 1. Enter / leave fire in order (door-open -> swap -> door-clear) for all four rooms, normal + reduced motion.
+ for(const room of ['konbini','museum','shop','arcade'])for(const reduced of [false,true]){
+  const log=[],waits=[];const set=ph=>log.push(ph??'gone'),wait=async ms=>{waits.push(ms);};
+  const ok=await Dr.doorEnter({set,wait,reduced,frames:async()=>log.push('frames'),swap:async()=>{log.push('swap');return true;}});
+  assert.equal(ok,true);assert.deepEqual(log,['open','swap','frames','reveal','gone'],room+': enter = door-open -> swap -> (room drawn) -> door-clear');
+  log.length=0;await Dr.doorLeave({set,wait,reduced,swap:async()=>{log.push('swap');}});
+  assert.deepEqual(log,['close','swap','clear','gone'],room+': leave = door-close -> swap -> door-clear');
+  if(reduced)assert.ok(waits.every(ms=>ms===Dr.DOOR_MS.reduced),'reduced motion: every step is the 120 ms cross-fade');
+  else{assert.equal(waits[0]+waits[2],Dr.DOOR_MS.open+Dr.DOOR_MS.close,'timings');assert.ok(Dr.DOOR_MS.open+Dr.DOOR_MS.reveal<=450&&Dr.DOOR_MS.open<=250&&Dr.DOOR_MS.close<=200,'cover <= ~0.35 s once ready');}
+  const t=Dr.doorTint(room);for(const c of [t.core,t.mid,t.edge]){const n=parseInt(c.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;
+   assert.ok((.2126*r+.7152*g+.0722*b)/255>.55,room+': the light is never dark ('+c+')');assert.ok(!(b>r+40&&b>g+20),room+': never blue ('+c+')');}
+ }
+ {const w=[];await Dr.doorEnter({set:()=>{},wait:async ms=>{w.push(ms);},reduced:false,held:true,frames:async()=>{},swap:async()=>true});assert.equal(w[0],Dr.DOOR_MS.openHeld,'held (not-ready) door: shorter open');}
+ // a failed / ignored swap stops before the reveal (the caller decides: fallback page = depart light, ignored = cleared)
+ {const log=[];await Dr.doorEnter({set:ph=>log.push(ph??'gone'),wait:async()=>{},reduced:false,frames:async()=>{},swap:async()=>false});assert.deepEqual(log,['open']);}
+ // the light covers the screen from any door spot (radius past the farthest corner at the gradient's solid 80 %)
+ for(const [x,y] of [[40,60],[195,422],[350,784],[1400,100]]){const w=x>400?1440:390,h=x>400?900:844,s=Dr.coverScale(x,y,w,h);
+  const far=Math.hypot(Math.max(x,w-x),Math.max(y,h-y));assert.ok(s*Dr.GLOW_PX/2*.8>=far-0.5,'covers every corner');}
+ assert.deepEqual(Dr.doorSpot(5,-5,390,844),{x:350,y:784},'door spot clamped on screen like the ring');
+ // 2. The component: transform + opacity only, no text / spinner, never dark; reduced motion = plain cross-fade.
+ const css=read('components/rooms/RoomDoor.module.css'),tsx=read('components/rooms/RoomDoor.tsx');
+ const props=[...css.matchAll(/@keyframes \w+\{([^]*?)\}\}/g)].flatMap(m=>[...m[1].matchAll(/([a-z-]+):/g)].map(x=>x[1]));
+ assert.ok(props.length&&props.every(p=>p==='transform'||p==='opacity'),'keyframes animate transform / opacity only: '+[...new Set(props)]);
+ assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\n \.slit\{display:none\}\n \.door \.glow\{transform:scale\(var\(--s\)\)!important\}[^]*fadeIn \.12s linear both[^]*fadeOut \.12s linear both/,'reduced motion: no travel, 120 ms fades');
+ assert.ok(!/#000|#15252f|black/i.test(css),'no black / navy cover');assert.match(tsx,/aria-hidden="true"/);assert.ok(!/<span|<p[ >]|<svg|role="status"/.test(tsx),'no text, no spinner');
+ // 3. RoomLayer: every enter / leave / not-ready / fallback / game hand-off goes through the door light; no old covers.
+ const L=read('components/rooms/RoomLayer.tsx'),Lc=read('components/rooms/RoomLayer.module.css');
+ assert.equal((L.match(/await doorEnter\(/g)||[]).length,2,'Konbini + plugin taps both use doorEnter');assert.match(L,/void doorLeave\(/,'Back uses doorLeave');
+ assert.equal((L.match(/set\('hold'\)/g)||[]).length,2,'not ready: the door holds partway (ring on it), Konbini + plugins');
+ assert.equal((L.match(/set\('depart'\);[^\n]*onFallback/g)||[]).length,2);assert.equal((L.match(/set\('depart'\);[^\n]*onRequestFallback/g)||[]).length,2,'failure: the light stays up while the room page loads');
+ assert.match(L,/\{dv&&<RoomDoor key=\{dv\.n\} view=\{dv\} from=\{dv\.from\}\/>\}/);
+ assert.ok(!/KonbiniDoorSlide|\.Opening|styles\.back/.test(L),'no Konbini slide / plugin Opening / dark Back fade in the layer');assert.ok(!/\.back\{|#15252f/.test(Lc),'the navy Back fade is gone');
+ for(const f of ['arcadePlugin','museumPlugin','shopPlugin'])assert.ok(!/Opening|DoorSlide|departure-fade/.test(read('components/rooms/'+f+'.tsx')),f+': no own opening cover');
+ // 4. Hosted rooms render none of their legacy overlays; the page paths keep them.
+ const kr=read('components/KonbiniRoom.tsx'),mr=read('components/MuseumRoom.tsx'),sr=read('components/shop/ShopRoom.tsx'),ar=read('components/ArcadeRoom.tsx'),ac=read('components/ArcadeRoom.module.css');
+ assert.match(kr,/\{!hosted&&<KonbiniDoorSlide mode=\{leaving\?'leave':'arrive'\}/,'Konbini: its door slide only on the page');
+ assert.match(mr,/\{!hosted&&<MuseumDoorSlide mode=\{leaving\?'leave':'arrive'\}/,'museum: its door slide only on the page');
+ assert.match(sr,/\{!hosted&&\(leaving\?<ShopDoorSlide mode="leave"\/>:<ShopDoorSlide mode="arrive"/,'Kit Shop: its door slide only on the page');
+ for(const [n,src] of [['konbini',kr],['museum',mr],['shop',sr],['arcade',ar]])assert.match(src,/setTimeout\(\(\)=>hosted\.onLeave\(\),0\)/,n+': hands over at once in-page (no 240 ms own leave slide)');
+ assert.match(ac,/\.root\[data-hosted\] \.fade\{display:none\}/,'arcade: no black exit fade in-page');
+ assert.match(kr,/if\(room\.current&&!hosted\)\{setWalkingOut\(true\);room\.current\.leave\(\);/,'rc-door: Konbini Done in-page hands over at once (no 1.2 s walk to the doors); the page keeps the walk-out');
+ {const pg=read('app/arcade/page.tsx'),alc=read('components/ArcadeLoading.module.css'),arc=read('components/ArcadeRoom.module.css');// rc-door: a game deep link opens on the door tint, no ArcadeLoading
+  assert.match(pg,/<script dangerouslySetInnerHTML=\{\{__html:ARCADE_DEEPLINK_BOOT\}\}\/><ArcadeRoom\/>/,'the deep-link mark is set before the room paints');assert.match(pg,/\[\?&\]game=\[a-z\]/);
+  assert.match(alc,/:global\(html\[data-arcade-deeplink\]\) \.screen:not\(\[data-arcade-game-loading\]\)\{display:none\}/,'deep link: no near-black room loader');
+  assert.match(arc,/:global\(html\[data-arcade-deeplink\]\) \.root:not\(\[data-hosted\]\),:global\(html\[data-arcade-deeplink\]\) \.game:has\(\[data-arcade-game-loading\]\)\{background:radial-gradient\([^)]*#fff6fc/,'deep link: the door light tint (room root + the game container while the card is up)');
+  assert.match(ar,/if\(failed\|\|game\)\{setRevealed\(true\);if\(game\)setEntryDone\(true\)/);assert.match(ar,/if\(hosted\|\|!queryReady\|\|game\)return;try\{document\.documentElement\.removeAttribute\('data-arcade-deeplink'\)/,'no game / back to the room: today\'s look');}
+ assert.match(ar,/useState\(!!hosted\),\[entryDone,setEntryDone\]=useState\(!!hosted\)/,'arcade: hosted = revealed + entry done (no ArcadeLoading)');assert.match(ar,/\{!entryDone&&<ArcadeLoading exiting=\{revealed\}\/>\}/);
+ assert.match(ar,/if\(hosted\)hosted\.onDepart\?\.\(\);[^\n]*\n  destination=keepSwitch\(destination\);/,'arcade: a game hand-off draws the door light until the page goes');
+ // page paths unchanged (switch off / direct links)
+ assert.match(kr,/refreshKonbiniDeparture\(door\);setLeaving\(true\);/);assert.match(ar,/matches\?60:hosted\?180:360\);\};/,'the page keeps its 360 ms exit');
+ assert.match(ac,/\.root\[data-exiting=true\] \.fade\{opacity:1;pointer-events:auto\}/,'the page keeps its exit fade');
+ console.log('  rooms-door: one door light (enter / leave / hold / depart) x 4 rooms, reduced motion, hosted overlays off: ok');
+}
