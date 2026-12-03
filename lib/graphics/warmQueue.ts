@@ -42,7 +42,7 @@ export const DRAIN_MS=32,SLICE_MS=2,ELAPSED_MS=10,ELAPSED_RATIO=1.25,MAX_NEW=1,M
 
 type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
 type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
-type Item={o:T.Object3D;proxy:Proxy|T.Scene;camera:T.Camera;target:T.WebGLRenderTarget|null;depth?:DepthState;job?:Job;at?:T.Object3D};
+type Item={o:T.Object3D;proxy:Proxy|T.Scene;camera:T.Camera;target:T.WebGLRenderTarget|null;depth?:DepthState;job?:Job;at?:T.Object3D;hid?:boolean};
 type DepthState={side:T.Side;map:T.Texture|null;alphaMap:T.Texture|null;alphaTest:number;displacementMap:T.Texture|null;displacementScale:number};
 type Job={tag:string;items:Item[];out:number;enter?:()=>void;exit?:()=>void;pin:boolean;made:Prog[];start:number;lastStep:number;resolve:()=>void;done:boolean;urgent?:boolean;
  scene:T.Object3D;camera:T.Camera;target:T.WebGLRenderTarget|null};
@@ -141,15 +141,18 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
   while(I.stack.length&&now()<until){
    const o=I.stack.pop()!;for(let i=o.children.length-1;i>=0;i--)I.stack.push(o.children[i]);
    if(!drawable(o))continue;const k=itemKey(o);if(I.seen.has(k))continue;I.seen.add(k);
-   I.items.push({o,proxy:I.proxy,camera:I.camera,target:null});stats.queued++;
-   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of mats(o)){if(!m.visible)continue;const t=twinFor(c as never,m);if(t){I.items.push({o:t.o,proxy:I.depthProxy,camera:I.camera,target:null,depth:t.depth,at:o});stats.queued++;}}
+   const hid=order&&hiddenChain(o);I.items.push({o,proxy:I.proxy,camera:I.camera,target:null,hid});stats.queued++;
+   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of mats(o)){if(!m.visible)continue;const t=twinFor(c as never,m);if(t){I.items.push({o:t.o,proxy:I.depthProxy,camera:I.camera,target:null,depth:t.depth,at:o,hid});stats.queued++;}}
   }
   if(!I.stack.length){I.scanning=false;I.passEnd=now();}
  };
+ // hidden objects (pooled effects, markers, highlights: shown where the player is, at a moment nobody can predict) count as nearest:
+ // their pools sit at the origin, so by distance they would come last (the XS's comic-fx-stroke / match-ring late lines)
+ const hiddenChain=(o:T.Object3D):boolean=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(!x.visible)return true;return false;};
  const cam=new T.Vector3();
  const nearest=(items:Item[]):Item|undefined=>{// lag_warmlist: nearest object to the camera first (O(n), n = a few hundred, once per compile)
   if(items.length<2)return items.shift();const c=island?.camera;if(!c)return items.shift();try{c.getWorldPosition(cam);}catch{return items.shift();}
-  let best=0,bd=Infinity;for(let i=0;i<items.length;i++){const e=(items[i].at??items[i].o).matrixWorld.elements,dx=e[12]-cam.x,dy=e[13]-cam.y,dz=e[14]-cam.z,d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}
+  let best=0,bd=Infinity;for(let i=0;i<items.length;i++){if(items[i].hid){best=i;break;}const e=(items[i].at??items[i].o).matrixWorld.elements,dx=e[12]-cam.x,dy=e[13]-cam.y,dz=e[14]-cam.z,d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}
   return items.splice(best,1)[0];};
  const next=():Item|undefined=>{for(const j of jobs)if(!j.done&&j.items.length){j.lastStep=now();return j.items.shift();}if(!island)return undefined;return order?nearest(island.items):island.items.shift();};
  const finishJob=(j:Job,why:string)=>{if(j.done)return;j.done=true;
@@ -209,7 +212,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
    if(island&&!island.announced&&island.items.length){island.announced=true;beacon(`warm:queue ${island.items.length}`);}
    if(island&&island.announced&&stats.firstDoneMs<0&&!island.items.length&&!island.scanning&&!inFlight.length&&!toTouch.length){stats.firstDoneMs=Math.round(now()-t0);beacon(`warm:done ${stats.programs} ${stats.firstDoneMs}ms`);}
   },
-  add(objects){if(disposed||!island)return;const I=island;for(let i=objects.length-1;i>=0;i--){const o=objects[i];if(!drawable(o))continue;const k=itemKey(o);if(I.seen.has(k))continue;I.seen.add(k);I.items.unshift({o,proxy:I.proxy,camera:I.camera,target:null,at:I.camera});stats.queued++;}},
+  add(objects){if(disposed||!island)return;const I=island;for(let i=objects.length-1;i>=0;i--){const o=objects[i];if(!drawable(o))continue;const k=itemKey(o);if(I.seen.has(k))continue;I.seen.add(k);I.items.unshift({o,proxy:I.proxy,camera:I.camera,target:null,at:I.camera,hid:true});stats.queued++;}},
   frameStart(){frameLen=progs(renderer).length;},
   frameEnd(){if(frameLen<0)return;const list=progs(renderer);if(list.length>frameLen){for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);if(lateNames.size<LATE_MAX&&!lateNames.has(n)){lateNames.add(n);beacon(`warm:late ${n}`);}}}frameLen=-1;},
   pending(){return (island?.items.length??0)+jobs.reduce((s,j)=>s+j.items.length,0)+inFlight.length+toTouch.length;},
