@@ -28,24 +28,29 @@ const DEPTH_SIDE:Record<number,number>={[T.FrontSide]:T.BackSide,[T.BackSide]:T.
  *    linked (the driver links off the main thread; completion is polled with COMPLETION_STATUS_KHR through three's isReady, never a
  *    synchronous status getter); without it (Firefox, maybe iOS) one compile per step and its link is forced (getUniforms) in a LATER
  *    step, at most one per TOUCH_GAP_MS, so the wait lands in an idle frame and not at first sight. No step while paused (a match, a
- *    lesson, a hidden tab, flying / riding: Town), on a frame over OVER_MS, or before START_MS after the first frame.
+ *    lesson, a hidden tab, flying / riding: Town), after a frame over OVER_MS, when this frame's work before the step (Town passes the
+ *    frame's start) is over max(ELAPSED_MS, ELAPSED_RATIO x its running average): only ordinary or light frames compile, never a frame
+ *    that is already heavier than usual (smooth-warm2), or before START_MS after the first frame.
+ *    Completion polling is O(pending): the <= MAX_IN_FLIGHT in-flight programs, each job's outstanding count.
  *  - Nothing is drawn, nothing uploaded, nothing allocated but the twins' depth materials (tiny) and one 1x1 target.
  *  - Late report: Town calls frameStart / frameEnd around its main render; programs made in between were linked at first sight anyway:
  *    `warm:late <name>` (first LATE_MAX names) in the load beacon.
  */
-export const SLICE_MS=2,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
+/** Town: the warm pauses while a ride / the jetpack moves faster than this (m/s; walking ~5-7, flying ~34); hovering or parked warms. */
+export const WARM_RIDE_SPEED=9;
+export const DRAIN_MS=32,SLICE_MS=2,ELAPSED_MS=10,ELAPSED_RATIO=1.25,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
 
 type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
 type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
 type Item={o:T.Object3D;proxy:Proxy|T.Scene;camera:T.Camera;target:T.WebGLRenderTarget|null;depth?:DepthState;job?:Job};
 type DepthState={side:T.Side;map:T.Texture|null;alphaMap:T.Texture|null;alphaTest:number;displacementMap:T.Texture|null;displacementScale:number};
-type Job={tag:string;items:Item[];enter?:()=>void;exit?:()=>void;pin:boolean;made:Prog[];start:number;lastStep:number;resolve:()=>void;done:boolean;
+type Job={tag:string;items:Item[];out:number;enter?:()=>void;exit?:()=>void;pin:boolean;made:Prog[];start:number;lastStep:number;resolve:()=>void;done:boolean;
  scene:T.Object3D;camera:T.Camera;target:T.WebGLRenderTarget|null};
 export type WarmClock=()=>number;
 export type WarmStats={queued:number;compiled:number;programs:number;pinned:number;late:number;passes:number;msWork:number;maxStepMs:number;firstDoneMs:number;parallel:boolean};
 export type WarmQueue={
  /** Once per island frame, after its render. `dt`: the frame's interval (ms); `busy`: a match / lesson / anything that must not be disturbed. */
- step(dt?:number,busy?:boolean):void;
+ step(dt?:number,busy?:boolean,frameT0?:number):void;
  /** The island scene to keep warm (Town's scene + camera). */
  watch(scene:T.Scene,camera:T.Camera):void;
  /** Compile `scene` one object at a time through the queue (rooms). */
@@ -75,10 +80,10 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
  const now=opts.now??(()=>performance.now());const beacon=opts.beacon??(()=>{});
  const parallel=opts.parallel??renderer.extensions.get('KHR_parallel_shader_compile')!==null;
  const stats:WarmStats={queued:0,compiled:0,programs:0,pinned:0,late:0,passes:0,msWork:0,maxStepMs:0,firstDoneMs:-1,parallel};
- const t0=now();let disposed=false,lastStepAt=-1;
+ const t0=now();let disposed=false,lastStepAt=-1,avgElapsed=-1;
  const jobs:Job[]=[];let island:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[];sig:string;seen:Set<string>;
   stack:T.Object3D[];items:Item[];passEnd:number;scanning:boolean;announced:boolean}|null=null;
- const inFlight:Prog[]=[],toTouch:Prog[]=[],pinned:Prog[]=[];let lastTouch=-1e9,frameLen=-1;const lateNames=new Set<string>();
+ const owner=new Map<Prog,Job>();const inFlight:Prog[]=[],toTouch:Prog[]=[],pinned:Prog[]=[];let lastTouch=-1e9,frameLen=-1;const lateNames=new Set<string>();
  let rt:T.WebGLRenderTarget|null=null;const plainTarget=()=>rt??(rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}));
  const one=(o:T.Object3D)=>({traverse:(cb:(x:T.Object3D)=>void)=>cb(o),traverseVisible:()=>{}}) as unknown as T.Object3D;
  /** Compile one item; returns the programs it made. Never throws. */
@@ -129,17 +134,22 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
  const finishJob=(j:Job,why:string)=>{if(j.done)return;j.done=true;
   if(j.items.length){// the rest at once (today's behaviour)
    const rest=j.items.splice(0);for(const it of rest){const made=compileItem(it);noteMade(j,made);}}
-  const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1);beacon(`warm:job ${j.tag} ${j.made.length} ${Math.round(now()-j.start)}ms${why}`);j.resolve();};
+  const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1);
+  // resolve only once the job's programs are linked (as three's compileAsync): the room's first draw then never waits on a link
+  // (smooth-warm2: a stalled job used to resolve at once and its prepare draw froze on up to 38 pending links, 1.9 s cold at 4x)
+  const t1=now();const settle=()=>{if(disposed||j.made.every(ready)||now()-t1>JOB_DEADLINE_MS||typeof setTimeout!=='function'){beacon(`warm:job ${j.tag} ${j.made.length} ${Math.round(now()-j.start)}ms${why}`);j.resolve();return;}setTimeout(settle,DRAIN_MS);};settle();};
  const noteMade=(j:Job|undefined,made:Prog[])=>{
   stats.programs+=made.length;
-  for(const p of made){if(parallel)inFlight.push(p);else toTouch.push(p);if(j){j.made.push(p);if(j.pin&&typeof p.usedTimes==='number'){p.usedTimes++;pinned.push(p);stats.pinned++;}}}
+  for(const p of made){if(parallel)inFlight.push(p);else toTouch.push(p);if(j){j.made.push(p);j.out++;owner.set(p,j);if(j.pin&&typeof p.usedTimes==='number'){p.usedTimes++;pinned.push(p);stats.pinned++;}}}
  };
  const ready=(p:Prog)=>{try{return !p.isReady||p.isReady();}catch{return true;}};
- const poll=()=>{for(let i=inFlight.length-1;i>=0;i--)if(ready(inFlight[i]))inFlight.splice(i,1);};
+ const settled=(p:Prog)=>{const j=owner.get(p);if(j){owner.delete(p);j.out--;}};
+ const poll=()=>{for(let i=inFlight.length-1;i>=0;i--)if(ready(inFlight[i])){settled(inFlight[i]);inFlight.splice(i,1);}};
  const jobsReady=()=>{for(const j of jobs.slice()){if(j.done)continue;
-   if(!j.items.length&&j.made.every(p=>!inFlight.includes(p)&&!toTouch.includes(p)))finishJob(j,'');
+   if(!j.items.length&&j.out<=0)finishJob(j,'');
    else if(now()-j.start>JOB_DEADLINE_MS)finishJob(j,' deadline');}};
- const stallCheck=()=>{for(const j of jobs.slice())if(!j.done&&now()-j.lastStep>STALL_MS)finishJob(j,' stall');};
+ // stall = the island loop stopped stepping (paused / hidden), not frames skipped for budget: those wait for the deadline
+ const stallCheck=()=>{for(const j of jobs.slice())if(!j.done&&now()-Math.max(j.lastStep,lastStepAt)>STALL_MS)finishJob(j,' stall');};
  let stallTimer:ReturnType<typeof setInterval>|null=null;
  const ensureStallTimer=()=>{if(stallTimer||typeof setInterval!=='function')return;stallTimer=setInterval(()=>{if(disposed||!jobs.length){if(stallTimer)clearInterval(stallTimer);stallTimer=null;return;}stallCheck();},STALL_MS/2);};
  const q:WarmQueue={stats,
@@ -148,19 +158,20 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
   compileAsync(scene,camera,o={}){
    if(disposed)return Promise.resolve();
    return new Promise<void>(resolve=>{
-    const j:Job={tag:o.tag??'job',items:[],enter:o.enter,exit:o.exit,pin:o.pin!==false,made:[],start:now(),lastStep:now(),resolve,done:false,scene,camera,target:o.target??null};
+    const j:Job={tag:o.tag??'job',items:[],out:0,enter:o.enter,exit:o.exit,pin:o.pin!==false,made:[],start:now(),lastStep:now(),resolve,done:false,scene,camera,target:o.target??null};
     // the scene's own state: its lights / fog (three's compile gathers them from the target scene), one object at a time
     scene.traverse(x=>{if(drawable(x))j.items.push({o:x,proxy:scene as T.Scene,camera,target:j.target,job:j});});
     stats.queued+=j.items.length;jobs.push(j);ensureStallTimer();
    });
   },
-  step(dt,busy=false){
+  step(dt,busy=false,frameT0){
    if(disposed)return;const t=now();if(dt===undefined||!(dt>=0))dt=lastStepAt<0?0:t-lastStepAt;lastStepAt=t;
    if(t-t0<START_MS&&!jobs.length)return;
    poll();jobsReady();
    if(busy||dt>OVER_MS)return;
+   if(frameT0!==undefined&&frameT0>=0){const e=t-frameT0,lim=Math.max(ELAPSED_MS,avgElapsed*ELAPSED_RATIO);avgElapsed=avgElapsed<0?e:avgElapsed*.9+e*.1;if(e>lim)return;}// a frame heavier than usual: compile in a lighter one
    // no KHR: force one earlier compile's link now (an idle frame), never more than one per TOUCH_GAP_MS
-   if(!parallel&&toTouch.length&&t-lastTouch>=TOUCH_GAP_MS){const p=toTouch.shift()!;try{p.getUniforms?.();}catch{}lastTouch=now();stats.msWork+=lastTouch-t;stats.maxStepMs=Math.max(stats.maxStepMs,lastTouch-t);jobsReady();return;}
+   if(!parallel&&toTouch.length&&t-lastTouch>=TOUCH_GAP_MS){const p=toTouch.shift()!;try{p.getUniforms?.();}catch{}settled(p);lastTouch=now();stats.msWork+=lastTouch-t;stats.maxStepMs=Math.max(stats.maxStepMs,lastTouch-t);jobsReady();return;}
    const end=t+SLICE_MS;let made=0;
    if(island&&!jobs.length)scan(t+.7);
    while(now()<end&&made<MAX_NEW&&(parallel?inFlight.length<MAX_IN_FLIGHT:toTouch.length===0)){
@@ -174,7 +185,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
   frameStart(){frameLen=progs(renderer).length;},
   frameEnd(){if(frameLen<0)return;const list=progs(renderer);if(list.length>frameLen){for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);if(lateNames.size<LATE_MAX&&!lateNames.has(n)){lateNames.add(n);beacon(`warm:late ${n}`);}}}frameLen=-1;},
   pending(){return (island?.items.length??0)+jobs.reduce((s,j)=>s+j.items.length,0)+inFlight.length+toTouch.length;},
-  dispose(){if(disposed)return;disposed=true;for(const j of jobs.splice(0)){j.done=true;j.resolve();}if(stallTimer)clearInterval(stallTimer);
+  dispose(){if(disposed)return;disposed=true;for(const j of jobs.splice(0)){j.done=true;j.resolve();}owner.clear();if(stallTimer)clearInterval(stallTimer);
    for(const p of pinned.splice(0))if(typeof p.usedTimes==='number'&&p.usedTimes>1)p.usedTimes--;island=null;inFlight.length=0;toTouch.length=0;try{rt?.dispose();}catch{}},
  };
  return q;

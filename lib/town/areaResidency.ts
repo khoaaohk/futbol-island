@@ -139,6 +139,8 @@ export function areaShoreHold(bake:()=>void):boolean{
 const allResident=()=>S.resident.size>=S.packs.length;
 
 /** Counters (the beacon carries them; tests read them). */
+/** lag_warm (smooth-warm2): true while area packs are being fetched / uploaded: the shader warm waits (no compile while streaming). */
+export function areaFilling():boolean{return S.phase!=='off'&&(S.queue.length>0||S.pending.size>0);}
 export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const p=S.byId.get(id);if(p){arr+=p.arr??0;chunks+=p.chunks.length;}}
  return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,...S.stats,popLog:S.popLog.slice(-12)};}
 

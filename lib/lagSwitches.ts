@@ -82,8 +82,13 @@
  *                   on = iPhones by DEVICE CLASS (2024+ screens 402x874 / 440x956 / 420x912 exempt, withdrawn one way if moving work > 14 ms;
  *                   every older iPhone capped whatever its work), iPads capped, others: moving frames <= 11 ms over >= 150 (lagPixels.ts PX_CLASS_SIZES)
  *   lag_hover=0     (pace-real) lag_flyres counts the arrival hover as flying (no step-up while hovering); on = airborne under 2.5 m/s for 2 s is calm
+ * smooth-warm2 (Dec 2 2026, SMOOTH-WARM-DEC2.md; rc-lag2: roomkeep ON, warm stays OFF by coordinator decision):
+ *   lag_roomkeep=0  (ON by default since Dec 2: smooth-warm2) off = a prepared room released at the next door disposes its materials and three
+ *                   deletes their programs, so every pass by a door links the same 16-39 programs again (462 of 666 programs on a tour);
+ *                   on = the programs a room's preparation links are kept (+1 use count, lib/graphics/roomKeep.ts): a room prepared again
+ *                   finds them in three's cache; bounded by the distinct room programs (~100), picture identical
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','warm','inkfold','feedfps','stadres'];/* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */
