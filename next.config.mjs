@@ -192,7 +192,7 @@ const BUILD_ID = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMM
 // /es/* (renders on request, reads public/learn through the Spanish hubs) keep it. Prerendered HTML is unchanged (it is rendered at build
 // time from the real public/ folder); only the function bundles shrink. A new public/ folder is traced as before until it is listed here.
 const PUBLIC_NOT_READ_AT_RUNTIME = ['voice', 'plays', 'players', 'books', 'games', 'museum', 'island', 'marketing', 'shop', 'vending', 'audio', 'tools', 'stadium', 'scan', 'coach', 'music', 'og', 'basis', 'stories/eleven', 'stories/island-tutorial', 'stories/narration', 'stories/paths'].map(d => `public/${d}/**`);
-// Route keys are matched anywhere in the route (picomatch `contains`); scripts/dev/release/trace-excludes-check.cjs proves none of these
+// Route keys are matched anywhere in the route (picomatch `contains`); the release tool trace-excludes-check.cjs proves none of these
 // matches a request-time route.
 const PRERENDERED_ONLY_FAMILIES = ['/books', '/cards', '/exhibits', '/fish', '/games', '/learn', '/tools', '/videos', '/about', '/library', '/marketing', '/safe-football-game-for-kids', '/sitemap', '/feed.xml'];
 export const TRACE_EXCLUDES = { '**': PUBLIC_NOT_READ_AT_RUNTIME, ...Object.fromEntries(PRERENDERED_ONLY_FAMILIES.map(k => [k, ['public/learn/**']])) };
