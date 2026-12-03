@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict'),T=require('three'),m={exports:{}};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/graphics/knockoutBallTrails.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:m,exports:m.exports,require:id=>id==='./comicFx'?{comicFx:()=>false}:require(id),Math});
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/graphics/knockoutBallTrails.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:m,exports:m.exports,require:id=>id==='./comicFx'?{comicFx:()=>false,fxInst:m=>m}:require(id),Math});
 const parent=new T.Group(),trail=m.exports.createKnockoutBallTrails(parent),balls=Array.from({length:6},(_,i)=>({x:i,z:0,vx:15,vz:0,life:10,heldBy:-1}));
 trail.update(1/30,balls,false);assert.equal(trail.mesh.count,0,'no trail bridge on first frame');
 for(let i=0;i<30;i++){balls.forEach(b=>b.x+=.5);trail.update(1/30,balls,false);assert(trail.mesh.count<=72);}assert(trail.mesh.count>0,'moving shots have trails');
