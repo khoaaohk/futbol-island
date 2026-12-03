@@ -219,6 +219,8 @@ export type LoadOptions={fetchImpl?:FetchLike;signal?:AbortSignal;retries?:numbe
  /** called before each retry with the try number and the error */onRetry?:(k:number,err:string)=>void;
  /** pb5 (Dec 1): called for every body chunk read (0 when the headers arrive) */onBytes?:(n:number)=>void};
 
+/** Dec 3 2026: navigator.onLine === false is not trusted alone: resilientPacks' offline give-up waits this long with no bytes first. */
+export const PACKS_OFFLINE_GRACE_MS=3000;
 const clock=()=>{try{return performance.now();}catch{return Date.now();}};
 /** pb5 (Dec 1): calls `onStall` once when `last()` (the time bytes last arrived) is more than `ms` old while the main thread runs
  *  (a gap of over 2 s between ticks is a blocked thread, not a stall, and is not counted). Returns a stop. */
@@ -454,7 +456,7 @@ export function resilientPacks(m:IslandManifest,open:(order?:string[],mm?:Island
   *  still needed is byte-identical there (`ch`), else 'stale-bake' (the caller falls back; not counted as a device failure). */refresh?:()=>Promise<IslandManifest|null>;onSwap?:(bakeId:string,m:IslandManifest)=>void;delayMs?:number;signal?:AbortSignal;onRestart?:(attempt:number,reason:string,delivered:number)=>void;
  /** pb5 (Dec 1, pb4 verify finding 3): give up at once (no restarts) when NO pack byte (network or cache) has arrived this long after the
   *  stream opened. Progress decides, not attempts: a dead network used to take 3 attempts x 5 tries (~80 s) to fall back. */noProgressMs?:number;
- /** pb5: true = the device says it is offline (navigator.onLine false): give up at once if nothing has arrived. */offline?:()=>boolean;
+ /** pb5: true = the device says it is offline (navigator.onLine false): give up at once if nothing has arrived. */offline?:()=>boolean;/** ms with no bytes before `offline` gives up (default PACKS_OFFLINE_GRACE_MS). */offlineGraceMs?:number;
  /** flipfix (Dec 1, verify F1 / F2): give up (no restarts) when no new pack byte and no new pack has arrived for this long AFTER some
   *  progress (a pack that stalls mid-stream, a connection that keeps resetting). Only time with a pack request running counts (a stream
   *  waiting for its consumer, maxAlive reached, is not stalled) and a blocked main thread (a gap of over 2 s) is not counted. */stallMs?:number;
@@ -476,7 +478,7 @@ export function resilientPacks(m:IslandManifest,open:(order?:string[],mm?:Island
    if(packBytesSeen!==seenB||done.size!==seenD){seenB=packBytesSeen;seenD=done.size;last=t;wall=t;}
    const any=packBytesSeen!==n0||done.size>0;let why='';
    if(!any){const errs=packErrs-e0;
-    if(o.offline?.())why='offline';
+    if(o.offline?.()&&t-from>(o.offlineGraceMs??PACKS_OFFLINE_GRACE_MS))why='offline';/* Dec 3 2026: onLine can lie (a desktop Chrome online with onLine false): give up only after a grace with no bytes */
     else if(o.noProgressMs&&t-from>o.noProgressMs)why=`no-progress ${Math.round((t-from)/1000)}s`;
     else if(o.fastErrors&&errs>=o.fastErrors&&t-from>=1500)why=`no-progress errors ${errs}`;}
    else if(o.stallMs&&t-last>o.stallMs)why=`stalled ${Math.round((t-last)/1000)}s ${done.size}/${mm.packs.length}`;

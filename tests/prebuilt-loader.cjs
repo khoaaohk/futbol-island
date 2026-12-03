@@ -98,7 +98,7 @@ assert.ok(mS.packs.length>=4,'several packs');
  assert.ok(err instanceof L.PrebuiltUnavailable&&err.reason==='fetch-failed'&&/no-progress/.test(err.message),String(err));assert.deepEqual(restarts,[]);assert.ok(dt<2000,'dead net gave up in '+dt);
  t=Date.now();const s2=L.resilientPacks(m,openD(dead),{attempts:3,noProgressMs:60000,offline:()=>true});
  let e2=null;try{for await(const p of s2)s2.release(p.id);}catch(e){e2=e;}const dt2=Date.now()-t;acs.forEach(a=>a.abort());
- assert.ok(e2&&/offline/.test(e2.message),String(e2));assert.ok(dt2<1500,'offline gave up in '+dt2);
+ assert.ok(e2&&/offline/.test(e2.message),String(e2));assert.ok(dt2>=2900&&dt2<4500,'offline gave up after the 3 s grace (onLine can lie, Dec 3 2026): '+dt2);
  // partial progress (one pack down for its first 6 tries): the restarts still happen and the stream completes
  const bad=mS.packs[2].file;let downFor=6;const r3=[];const s3=L.resilientPacks(m,order=>L.streamPacks(m,{order,fetchImpl:async(u,i)=>{if(u.endsWith(bad)&&downFor-->0)throw new TypeError('down');return base.fetch(u,i);},caches:null,backoffMs:1}),{attempts:3,delayMs:1,noProgressMs:600,onRestart:k=>r3.push(k)});
  const got=[];for await(const p of s3){got.push(p);s3.release(p.id);}verify(syn,got);assert.deepEqual(r3,[2,3]);

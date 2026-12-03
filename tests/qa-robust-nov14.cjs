@@ -58,8 +58,15 @@ const mem=()=>{const d=new Map();return {getItem:k=>d.has(k)?d.get(k):null,setIt
  {const listeners={};const nav={onLine:false};const win={addEventListener:(n,f)=>{(listeners[n]??=[]).push(f);}};
   const timers=[];const {load}=loader({window:win,navigator:nav,setTimeout:(f,ms)=>{timers.push([f,ms]);}});const {retryImport}=load('lib/retryImport.ts');
   let calls=0;const p=retryImport(()=>++calls===1?Promise.reject(Object.assign(new Error('Loading chunk 1 failed.'),{name:'ChunkLoadError'})):Promise.resolve('panel'));
-  await new Promise(r=>setImmediate(r));assert.equal(calls,1);assert.equal(listeners.online.length,1,'waits for online');assert.equal(timers.length,0,'no timer while offline');
+  await new Promise(r=>setImmediate(r));assert.equal(calls,1);assert.equal(listeners.online.length,1,'waits for online');assert.equal(timers.length,1,'one quiet retry timer while offline (onLine can lie, Dec 3 2026)');assert.equal(timers[0][1],5000);timers.length=0;
   nav.onLine=true;listeners.online[0]();assert.equal(await p,'panel');assert.equal(calls,2);
+  // Dec 3 2026: onLine stuck at false (no 'online' event ever): the timer retries; a failure keeps waiting, a success resolves.
+  {const L2={};const nav2={onLine:false},win2={addEventListener:(n,f)=>{(L2[n]??=[]).push(f);},removeEventListener:(n,f)=>{L2[n]=(L2[n]||[]).filter(g=>g!==f);}};const tm2=[];
+   const R2=loader({window:win2,navigator:nav2,setTimeout:(f,ms)=>{tm2.push([f,ms]);return tm2.length;},clearTimeout:()=>{}}).load('lib/retryImport.ts');
+   let n=0;const pr=R2.retryImport(()=>{n++;return n<3?Promise.reject(Object.assign(new Error('Loading chunk 2 failed.'),{name:'ChunkLoadError'})):Promise.resolve('ok');});
+   const tick=()=>new Promise(r=>setImmediate(r));await tick();assert.equal(n,1);assert.equal(tm2.length,1);assert.equal(R2.netWaitCount(),1);
+   tm2.shift()[0]();await tick();await tick();assert.equal(n,2,'timer retried');assert.equal(tm2.length,1,'failed: waits again (no error screen)');
+   tm2.shift()[0]();assert.equal(await pr,'ok');assert.equal(n,3);assert.equal(R2.netWaitCount(),0);assert.equal((L2.online||[]).length,0,'online listener removed');}
   let c2=0;const q=retryImport(()=>{c2++;return Promise.reject(new Error('Loading CSS chunk 9 failed.'));});
   await new Promise(r=>setImmediate(r));assert.equal(timers.length,1);assert.equal(timers[0][1],1500);timers[0][0]();
   await assert.rejects(q,/CSS chunk/);assert.equal(c2,2,'one retry, then the error screen as before');}

@@ -12,6 +12,8 @@
  */
 import {chunkFailedForUpdate} from './buildUpdate';
 export const RETRY_IMPORT_PAUSE_MS=1500;
+/** While the device says offline: a quiet retry this often as well as on the 'online' event (onLine can lie; Dec 3 2026). */
+export const RETRY_IMPORT_OFFLINE_MS=5000;
 /** How many lazy parts are waiting for the connection right now (components/NetSaveNotice.tsx shows "Waiting for internet…"). */
 let waitingOffline=0;
 const waitSubs=new Set<()=>void>();
@@ -26,8 +28,14 @@ export function retryImport<T>(load:()=>Promise<T>,pauseMs=RETRY_IMPORT_PAUSE_MS
   const fail=(err:unknown)=>{chunkFailedForUpdate(err).then(update=>{if(!update)reject(err);},()=>reject(err));};
   const again=()=>{load().then(resolve,fail);};
   if(typeof window!=='undefined'&&typeof navigator!=='undefined'&&navigator.onLine===false){
-   setWaiting(1);
-   window.addEventListener('online',()=>{setWaiting(-1);again();},{once:true});
+   // Dec 3 2026: navigator.onLine is not trusted (a desktop Chrome that was online reported false for a whole session, so no
+   // 'online' event ever came). Besides the event, a quiet retry every RETRY_IMPORT_OFFLINE_MS: success resolves; a failure keeps
+   // waiting (never the error screen while the device says offline). The 'online' event still runs the normal retry at once.
+   setWaiting(1);let over=false,tm:ReturnType<typeof setTimeout>|undefined;
+   const finish=()=>{if(over)return false;over=true;setWaiting(-1);try{window.removeEventListener('online',onLine);}catch{}if(tm!==undefined)clearTimeout(tm);return true;};
+   const onLine=()=>{if(finish())again();};
+   const poll=()=>{if(over)return;load().then(v=>{if(finish())resolve(v);},()=>{if(!over)tm=setTimeout(poll,RETRY_IMPORT_OFFLINE_MS);});};
+   window.addEventListener('online',onLine,{once:true});tm=setTimeout(poll,RETRY_IMPORT_OFFLINE_MS);
   }
   else setTimeout(again,pauseMs);
  }));
