@@ -75,7 +75,8 @@
  *                   (lib/graphics/progMerge.ts)
  * pace-real (Dec 2 2026, _recovery-nov20/PACE-REAL-DEC2.md), default ON:
  *   lag_vsync=0     (pace-real, Dec 2) the island's frame cap is the 33.3 ms time grid (rAF timestamp jitter on a real 60 Hz iPhone: 33 / 50 / 17 ms mix);
- *                   on = at a measured ~60 / ~120 Hz rAF it counts whole display ticks (30 fps = every 2nd / 4th, rest 3rd / 6th; lib/town/frameCap.ts VsyncPacer)
+ *                   on = v2 (vsync2, Dec 3): measures the display continuously (60 / 90 / 120 / 144 / Low Power 30 Hz) and counts whole periods (30 fps = every 2nd / 4th,
+ *                   rest 3rd / 6th), falling back to the time grid when unsure or when its own output is off; DEFAULT OFF until the phones pass `&lag_vsync=1` (lib/town/frameCap.ts VsyncPacer)
  *   lag_gov2=0      (pace-real) lag_gov's phone rule is p75 interval > 40 ms for 7 s (60 Hz 33 / 50 quantisation steps a cool iPhone 17 down);
  *                   on = down only when > 40 % of frames miss their slot by a display tick AND work p75 > 24 ms, or >= 100 ms frames > 3 % (heatTier.ts gov2Sample)
  *   lag_pxmove=0    (pace-real) lag_px's strong-phone rule samples every start-period frame (standing ones cost more on the 17), <= 12 ms;
@@ -91,17 +92,37 @@
  *   lag_step=1      (OFF by default: dark for real-phone tests) off = the moving ratio drops on the very first moving frame (a canvas + target reallocation on the first step);
  *                   on = the drop waits for 1 s of continuous movement and a heat-tier change while moving waits for the stop (<= 6 s)
  *                   (lib/graphics/quality.ts MotionResolution.useStepDelay)
+ * lag3 (Dec 2 2026, _recovery-nov20/LAG3-DEC2.md):
+ *   lag_music=0     the island music's src, first load and media-element routing start inside the first island input (WebKit: a
+ *                   58-227 ms frame gap on that input); on = they happen under the loading card (lib/audio/islandMusic.ts prepare), the
+ *                   first input only resumes the context + plays the loaded element; same sound, same settings
+ *   lag_warmlist=1  (OFF by default, lag3: dark: fewer warm:late but overdue room jobs seen more often on the salted tour) the warm queue (lag_warm) walks the island depth-first, rescans every 15 s, and a room job past its 8 s deadline
+ *                   compiles all its remaining objects in one task; on = nearest-to-the-camera first, a rescan every 4 s, an overdue
+ *                   room job takes one new program per island frame (cap 16 s), the hover highlight's programs queued first
+ *                   (lib/graphics/warmQueue.ts `order`); same programs, same picture
+ * lag4 (Dec 2 2026, _recovery-nov20/LAG4-DEC2.md):
+ *   lag_rt=0        (ON) every pixel-ratio change (standing <-> moving, the step-up, heat / governor steps) re-creates the comic look's
+ *                   screen-size targets in the switch frame (setSize: colour + float depth + post = 3 textures + 2 framebuffers, 11-23 MB);
+ *                   on = one target set per drawing size, at most 2 (standing + moving), made in idle time after the frame; Town holds a
+ *                   switch (<= 400 ms) until its set exists, so the switch frame allocates nothing but the canvas resize; an unused set
+ *                   is freed after 60 s or when a wanted size needs its room (lib/graphics/rtSets.ts); same picture. Default OFF on 2024+
+ *                   class iPhones (LAG_DEFAULT_OFF_CLASS_IPHONE: their second set is +31.5 MB); &lag_rt=1 forces it there
+ * noblock (Dec 2 2026, _recovery-nov20/NOBLOCK-DEC2.md):
+ *   lag_noblock=1   (OFF by default: dark for the real-phone A/B, NOBLOCK-DEC2.md) a new shader program's first use blocks the frame until the driver has linked it (200-500 ms per program on an A15 /
+ *                   iOS 27); on = inside the island frame an object whose program is not linked yet is not drawn (or drawn with the
+ *                   material's previous ready program, e.g. the day variant at night fall) until it is; essential objects / 2 s timeout
+ *                   block as before (lib/graphics/noBlockPrograms.ts; beacon nb:ext / nb:skip / nb:block)
  */
 import {strongIphonePage} from './graphics/pxClass';
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'step';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt'|'noblock';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres','step','progs','lookkeep'];/* rc-lag2 FINAL Dec 2 2026: progs dark (WebKit ABBA x3: memory within spread but frames > 52 ms higher in all 3 pairs, 38/27/15 vs 23/6/9) and lookkeep dark (the Look-preview memory check could not open the preview: rule = default OFF); &lag_progs=1 / &lag_lookkeep=1 per device *//* first-step stage 2: step ships dark (&lag_step=1 per device) *//* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['music','rt',/* push 3, Dec 3 2026 02:25 (coordinator): music + rt ship DARK: after the lag_vsync incident nothing new goes ON before a real iPhone has run it (&lag_music=1 / &lag_rt=1 per device); flip = remove from this list */'vsync',/* HOTFIX Dec 3 2026 00:35: on the real iPhone XS the tick pacer misreads the display rate from the heavy first frames (tick ~33 ms) and draws 17 / 67 ms frames (walking 19.5 fps); back to push 1's time grid (+ lag_grid) until the pacer measures on idle ticks; &lag_vsync=1 per device */'compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres','warmlist','step','progs','lookkeep','noblock'];/* noblock: dark until the real iPhones show it (&lag_noblock=1; NOBLOCK-DEC2.md) *//* rc-lag2 FINAL Dec 2 2026: progs dark (WebKit ABBA x3: memory within spread but frames > 52 ms higher in all 3 pairs, 38/27/15 vs 23/6/9) and lookkeep dark (the Look-preview memory check could not open the preview: rule = default OFF); &lag_progs=1 / &lag_lookkeep=1 per device *//* first-step stage 2: step ships dark (&lag_step=1 per device) *//* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 /** rc-lag2 (Dec 2 2026, coordinator, from the real iPhone XS: the warm halves first-tour freezes): default ON except on 2024+ class
  *  iPhones (graphics/pxClass.ts PX_CLASS_SIZES: no gain on the 17 Pro Max, no proof yet that the fixed warm is harmless there), where
  *  these stay default OFF. Per device &lag_warm=1 / =0 still forces. ROLLBACK for everyone: put 'warm' back in LAG_DEFAULT_OFF. */
-export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm'];
+export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm','rt'];/* lag4: rt off on 2024+ class iPhones (17 Pro Max: +31.5 MB for its 3.0 / 2.5 sets, no switch freeze measured there) */
 const classIphone=():boolean=>{try{return typeof strongIphonePage==='function'&&strongIphonePage();}catch{return false;}};
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name)||LAG_DEFAULT_OFF_CLASS_IPHONE.includes(name)&&classIphone();try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();

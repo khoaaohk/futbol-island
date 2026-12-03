@@ -52,4 +52,18 @@ ok('>= 100 ms frames over 3 % step down even when the work looks small (GPU-boun
 ok('a 20 fps rest slot (50 ms) at 50 / 67 with light work: no step (misses at rest are pacing)',()=>{
  const g=new ThermalGovernor({sustain:true,gov2:true});assert.equal(feed(g,synth(60,()=>({interval:rnd()<.4?66.7:50,work:14,slot:50}))).ch.length,0);
 });
+// vsync2 (Dec 3 2026; _recovery-nov20/VSYNC2-DEC2.md): the real iPhone XS on push 2 (lag_vsync v1 misread) presented 17 / 67 ms frames
+// (walking in town, ticks 1:42 2:192 4:350; standing 1:68 2:494 4:193) with work 11-15 ms. gov2's own rule must not step on that (work in
+// budget, tick 16.7 = the pacer off / in fallback). The XS's push-2 steps were the start-up and learned-baseline rules ("start-up: median
+// 45 ms", "throttling: median 45 ms vs baseline 26 ms"), which read the raw interval median: the fix is that the pacer never presents
+// 17 / 67 again (vsync-pace.cjs), so the same phone at 33 ms must not step either.
+const xsMix=w=>{const r=rnd()*(w?584:755);const k=w?(r<42?1:r<234?2:4):(r<68?1:r<562?2:4);return {interval:k*TICK,work:11+rnd()*4,slot:SLOT};};
+ok('XS push-2 trace (17 / 67 ms stretches, work 11-15 ms), walk + stand 3 min each: gov2\'s sustained rule never steps (tick 16.7)',()=>{
+ const fr=[...synth(180,()=>xsMix(true)),...synth(180,()=>xsMix(false))];const g=new ThermalGovernor({sustain:true,sustainOnly:true,gov2:true});const r=feed(g,fr);
+ assert.equal(r.ch.length,0,JSON.stringify(r.ch));
+ const full=new ThermalGovernor({sustain:true,gov2:true});const rf=feed(full,fr);console.log(`       the full phone governor on the same frames (start-up + learned-baseline rules, as on the XS): ${rf.ch.map(c=>c.why).join(' | ')||'no step'}`);
+});
+ok('the same XS work presented at 33 ms (what vsync2 should give): the full phone governor (start-up, baseline, gov2) never steps in 5 min',()=>{
+ const g=new ThermalGovernor({sustain:true,gov2:true});const r=feed(g,synth(300,()=>({interval:33.3,work:11+rnd()*4,slot:SLOT})));assert.equal(r.ch.length,0,JSON.stringify(r.ch));
+});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('gov2-real ok');

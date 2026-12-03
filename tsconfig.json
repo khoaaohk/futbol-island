@@ -39,7 +39,8 @@
     ".next-aaa-b/types/**/*.ts",
     ".next-train-dev/types/**/*.ts",
     ".next-g3/types/**/*.ts",
-    ".next-stadium2/types/**/*.ts"
+    ".next-stadium2/types/**/*.ts",
+    ".next-noblock/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

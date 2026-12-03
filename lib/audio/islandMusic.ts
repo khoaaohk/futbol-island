@@ -50,7 +50,7 @@ export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedCo
   // Anything that starts the element while music is not allowed (iOS resuming it after an interruption, a lock-screen play) stops at once.
   if(typeof audio.addEventListener==='function')audio.addEventListener('play',()=>{if(!allowed())audio.pause();});
   function fade(target:number,seconds:number){
-    if(!gain||!context||gainTarget===target)return;
+    if(!gain||!context||!unlocked||gainTarget===target)return;/* lag_music: a gain built before the first gesture stays at 0 until then (the first play fades in from 0 as before) */
     gainTarget=target;
     gain.gain.cancelScheduledValues(context.currentTime);
     gain.gain.setTargetAtTime(target,context.currentTime,seconds);
@@ -95,12 +95,26 @@ export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedCo
     // iOS requires media.play() in the actual tap, not after resume resolves.
     if(userGesture)start(true);
   }
+  /** lag_music (lag3, Dec 2 2026; _recovery-nov20/LAG3-DEC2.md): on WebKit the first island input stalled 58-227 ms only when the music
+   *  was on: the element's src, its first network load / demux / decoder setup and the media-element source all started inside that
+   *  input. Town calls this under the loading card instead: the src is set and loaded (preload auto), and the element is routed into
+   *  `ctx` (the island's prepared, still SUSPENDED context, the same one sharedContext() adopts later) at zero gain. Nothing plays:
+   *  play() still needs unlocked (the first gesture), which now only resumes + plays an element that is already loaded and connected. */
+  let prepared=false;
+  function prepare(ctx?:AudioContext|null){
+    if(prepared||disposed||!enabled||unlocked)return;prepared=true;
+    try{
+      if(!audio.getAttribute('src')){audio.preload='auto';audio.src=sources[sourceIndex];audio.load();}
+      if(!context&&ctx&&ctx.state!=='closed'){context=ctx;gain=ctx.createGain();gain.gain.value=0;source=ctx.createMediaElementSource(audio);source.connect(gain);gain.connect(ctx.destination);}
+    }catch{/* the first gesture builds what is missing, as before */}
+  }
   function unlock(){
     // The first real gesture always unlocks, even while music isn't allowed yet (the arrival replay, a menu, a duck): the old
     // early return threw those taps away, so music only started on a later tap that happened to land at an allowed moment
     // (e.g. the Paths icon). Unlocked, it starts as soon as it is allowed, including on the first move (Sep 30 2026).
     if(!enabled||disposed)return;
     try{
+      if(context&&prepared&&sharedContext)sharedContext();// lag_music: the prepared context is the shared spare; adopt it where the old path did
       if(!context){
         const AC=window.AudioContext||(window as unknown as {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
         if(!AC)return;
@@ -128,7 +142,7 @@ export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedCo
   const pageShow=()=>{pageActive=true;play();};
   if(timers){window.addEventListener('pagehide',pageHide);window.addEventListener('pageshow',pageShow);}
   return {
-    unlock,
+    unlock,prepare,
     setSceneActive(value:boolean){sceneActive=value;if(value)play();else pause(true);},
     setMediaPaused(value:boolean){mediaPaused=value;if(value)pause(true);else play();},
     setVolume(value:number){if(!Number.isFinite(value))return;volume=Math.max(0,Math.min(1,value));if(allowed())fade(level(),.08);},

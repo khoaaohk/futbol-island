@@ -12,7 +12,7 @@ const fresh=(q='')=>{const beacons=[];const P=load('lib/graphics/lagPixels.ts',{
 const S17={cssW:440,cssH:956,dpr:3};
 /** The real 17 Pro Max start period: mostly standing (18-19 ms), some walking (9 ms). */
 const play17=(P,stand,walk)=>{for(let i=0;i<stand;i++){P.pxMoving(false);P.pxSample(18.5);}for(let i=0;i<walk;i++){P.pxMoving(true);P.pxSample(9);}};
-ok('switches: pxmove + hover default on; &lag_pxmove=0 / &lag_hover=0 off',()=>{for(const n of ['pxmove','hover','vsync','gov2']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);}});
+ok('switches: pxmove + hover default on; &lag_pxmove=0 / &lag_hover=0 off',()=>{assert.equal(L.lagOn('vsync',''),false);assert.equal(L.lagOn('vsync','?lag_vsync=1'),true);/* hotfix Dec 3: vsync default off */for(const n of ['pxmove','hover','gov2']){assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);}});
 ok('live rule (lag_pxmove=0) on the 17\'s mostly-standing start: capped 2.45 (what the phone did tonight)',()=>{
  const {P,beacons}=fresh('?lag_pxmove=0');play17(P,250,100);assert.equal(P.pxDecide(S17),2.45);assert.match(beacons[0],/^px:cap 2\.45/);
 });
