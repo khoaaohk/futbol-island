@@ -57,9 +57,20 @@ function detachClassic(root:T.Object3D){const off:T.Object3D[]=[];const visit=(o
  * position every frame, so it glides smoothly; only the skeletal solve is spaced out (poseDt carries the time since the last
  * solve, so gait phase is unchanged). Riders and runners (travel), stunned townsfolk, truck witnesses and anyone within FAR_POSE
  * pose every frame; court freestylers keep the older 32 m rule (their ball follows the solved feet). */
-const FAR_POSE=20,POSE_HZ=10,MOVING_RANGE=35;
+const FAR_POSE=20,POSE_HZ=10,MOVING_RANGE=35;const FAR_POSE_M=FAR_POSE;
 /** lag_npc: on-screen townsfolk farther than this from the player step their routines every 2nd frame. */
 export const LAG_NPC_FAR_M=60;
+/** lag_rigoff (LAG-RIGS-DEC2): the townsfolk's shadow volume reaches this far below a townsperson's own feet (viewGate); the old sweep went to y = -8. */
+export const LAG_RIG_SHADOW_DROP=3;
+/** lag_rigfar (LAG-RIGS-DEC2, owner Dec 2: "only animate when the user is near"): beyond the first distance from the player a townsperson's
+ * pose is solved at RIGFAR_HZ (every 4th frame at 30 fps, instead of POSE_HZ = every 3rd), beyond the second the pose is held (the body
+ * still glides along its path; the held pose is the last solved frame, so nothing pops); within FAR_POSE (20 m) every frame as before.
+ * Defaults from the on-screen size measurement (iPhone 15 Plus): about 48 px tall at 88 m, 24 px at 170 m; `&lag_rigfar_m=a,b` tries
+ * other distances. Never: anyone near / talking / stunned / riding or running (travel) / truck witnesses / court freestylers (as POSE_HZ). */
+export const RIGFAR_HZ=7.5;
+export function rigFarMetres(q?:string):[number,number]{const d:[number,number]=[88,170];try{const v=new URLSearchParams(q??(typeof window!=='undefined'?window.location.search:'')).get('lag_rigfar_m');if(!v)return d;const [a,b]=v.split(',').map(Number);return a>=FAR_POSE_M&&b>=a?[a,b]:d;}catch{return d;}}
+/** The pose rate for a townsperson that may be thinned (beyond FAR_POSE): 0 = hold the last pose. */
+export function rigFarHz(distance:number,on:boolean,far:[number,number],baseHz:number):number{return !on||distance<=far[0]?baseHz:distance<=far[1]?RIGFAR_HZ:0;}
 /** Emote answer (user, Oct 22 2026): a raised arm for Wave / High five, a hop for Cheer / Well played; nothing while idle or with reduced motion (the bubble stays). */
 const HF_SKILL={type:'highFive' as const,progress:0,side:-1 as -1|1},HF_MOTION={skill:HF_SKILL as SkillMotion};
 /** The townsperson's half of Pass it / Juggle with me (lib/town/emotePass.ts): the rig's own strike (wind-up, planted foot, swing through, ball released on the contact frame), the trap and the keep-up touches. Reused object: no allocation per frame. */
@@ -86,7 +97,7 @@ export type NpcDefer={from:{x:number;z:number};nearM:number};
  *  safeNpcPath never run at load. Without `plan` everything is computed as before; the decisions are recorded either way (plan()). */
 export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:BallReactions,defer?:NpcDefer,plan?:Int32Array|null){
  const codes=new Int32Array(NPC_DIALOGUES.length*3);for(let i=0;i<NPC_DIALOGUES.length;i++){codes[i*3]=-1;codes[i*3+2]=-1;}
- const root=new T.Group();root.name='island-townsfolk';scene.add(root);
+ const root=new T.Group();root.name='island-townsfolk';scene.add(root);root.userData.shadowFloorDrop=LAG_RIG_SHADOW_DROP;/* lag_rigoff, read by viewGate */
  const textures:T.Texture[]=[],materials:T.Material[]=[],geometriesOwned:T.BufferGeometry[]=[];
  // Name tags (QA Nov 14 2026, overnight multiplayer round 3 memory pass): only ONE tag is ever visible (shownTag below), yet every
  // townsperson (~200) made its own 512 x 160 canvas, CanvasTexture and SpriteMaterial up front: ~63 MB of canvas pixels per tab, plus a
@@ -180,7 +191,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
  // lag_npc (lib/lagSwitches.ts, HITCHES-DEC1 item 8): on-screen townsfolk beyond LAG_NPC_FAR_M of the player (not near, stunned, talking,
  // frozen or riding) step their routines every 2nd frame with the two frames' dt: at 60 m+ a phone shows a 1.4 m/s walker's 2-frame
  // step (about 9 cm) as about one CSS pixel; their poses already run at 10 Hz beyond FAR_POSE.
- const lagNpc=lagOn('npc'),lagNpcFar=lagOn('npcfar'),farRoutine:typeof entries=[];let farRoutineDt=0,farParity=false;
+ const lagRigFar=lagOn('rigfar'),rigFar=rigFarMetres();const lagNpc=lagOn('npc'),lagNpcFar=lagOn('npcfar'),farRoutine:typeof entries=[];let farRoutineDt=0,farParity=false;
  // fewerAmbient (visible heat option, OFF by default; lib/graphics/heatTier HEAT_OPTIONS): 40% of townsfolk are not drawn, routined or talkable on phones.
  const thinAmbient=heatOptions().fewerAmbient&&typeof window!=='undefined'&&window.matchMedia('(pointer: coarse)').matches;let thinnedSet:Set<object>|null=null;const thinnedAmbient=(entry:object)=>thinAmbient&&(thinnedSet??=new Set(entries.filter(e=>(e.nIndex%5===1||e.nIndex%5===3)&&!e.definition.floor))).has(entry);
  // DRIP FC Stadium islanders (lib/town/stadiumNpcs.ts): only the first stadiumNpcBudget(phone, tier) by heatRank show, plus the first
@@ -225,7 +236,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   // Surf Shop read 0.11 low). Grounded townsfolk on raised ground take the ground's own height. Nothing to do on flat ground.
   if(elevationOn())for(const entry of neighborhood){if(entry.definition.floor||entry.swim||entry.routeTravel||groundLift(entry.position.x,entry.position.z)<=0)continue;const h=placement.heightAt(entry.position.x,entry.position.z);if(Math.abs(h-entry.position.y)<.25)entry.position.y=h;}
   for(const entry of entries){if(frozen.has(entry.id)||heldByFocus(entry))continue;const distance=entry.distance;entry.rig.root.visible=!isThinned(entry)&&distance<(drawLimit??(desktop?96:72));if(entry.ride)entry.ride.root.visible=entry.rig.root.visible&&!entry.stunned;entry.rigElapsed+=paused?0:dt;if(!entry.rig.root.visible&&!entry.stunned)continue;if(camera&&!entry.near&&!entry.stunned){viewSphere.center.set(entry.position.x,entry.position.y+1.5,entry.position.z);viewSphere.radius=5+Math.max(0,entry.position.y)*1.4;if(!viewFrustum.intersectsSphere(viewSphere)){entry.rig.root.position.set(entry.position.x,entry.position.y,entry.position.z);if(entry.ride)entry.ride.root.position.copy(entry.rig.root.position);stats.offscreenSkipped++;continue;}}if(entry.seat&&!entry.near&&!entry.stunned&&entry.seatHeld>=2&&(!entry.sm||entry.sm.state==='seated')&&!truckWitnesses.has(entry.id)){entry.rig.root.position.set(entry.position.x,entry.position.y,entry.position.z);continue;} // a still townsperson holds its solved sit / lie pose (two solves after any wave or bump)
-   const bucket=Math.floor((poseClock+entry.poseSlot)*POSE_HZ);if(bucket===entry.poseBucket&&!entry.definition.travel&&!entry.stunned&&!truckWitnesses.has(entry.id)&&(entry.freestyle?distance>32&&entry.routine.mode!=='walk'&&entry.routine.mode!=='approach':distance>FAR_POSE)){entry.rig.root.position.set(entry.position.x,entry.position.y,entry.position.z);continue;}entry.poseBucket=bucket;const poseDt=Math.min(entry.rigElapsed,.1);entry.rigElapsed=0;if(entry.seat)entry.seatHeld=entry.near||entry.stunned||truckWitnesses.has(entry.id)?0:entry.seatHeld+1;const r=entry.routine,stunned=reactions?.get('npc:'+entry.id),partner=r.partner===null?undefined:entryById.get(r.partner);
+   const hz=entry.freestyle?POSE_HZ:rigFarHz(distance,lagRigFar,rigFar,POSE_HZ),bucket=hz?Math.floor((poseClock+entry.poseSlot)*hz):entry.poseBucket;if(bucket===entry.poseBucket&&!entry.definition.travel&&!entry.stunned&&!truckWitnesses.has(entry.id)&&(entry.freestyle?distance>32&&entry.routine.mode!=='walk'&&entry.routine.mode!=='approach':distance>FAR_POSE)){entry.rig.root.position.set(entry.position.x,entry.position.y,entry.position.z);continue;}entry.poseBucket=bucket;const poseDt=Math.min(entry.rigElapsed,.1);entry.rigElapsed=0;if(entry.seat)entry.seatHeld=entry.near||entry.stunned||truckWitnesses.has(entry.id)?0:entry.seatHeld+1;const r=entry.routine,stunned=reactions?.get('npc:'+entry.id),partner=r.partner===null?undefined:entryById.get(r.partner);
    let facing=entry.near?Math.atan2(player.x-entry.position.x,player.z-entry.position.z):r.mode==='social'&&partner?Math.atan2(partner.position.x-entry.position.x,partner.position.z-entry.position.z):r.mode==='work'?entry.definition.workYaw:undefined;
    if(r.mode==='rest')facing=(entry.definition.workYaw??0)+(reduced?0:Math.sin(r.clock*.35)*.4);
    if(entry.definition.watch&&entry.fx.kind>=0&&entry.distance>=7)facing=entry.definition.workYaw; // a public-viewing fan cheers at the screen, not at you

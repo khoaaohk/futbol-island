@@ -1,7 +1,7 @@
 // View gate (heat audit Sep 30 2026, "only what's in view"): per render, static chunks and units whose sun-swept volume misses the
 // camera frustum are hidden, everything else is untouched, and visibility is restored exactly (also after an exception).
 const fs=require('fs'),path=require('path'),vm=require('vm'),ts=require('typescript'),T=require('three'),assert=require('node:assert/strict');
-const load=file=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require});return m.exports;};
+const load=file=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n==='../lagSwitches'?load('lib/lagSwitches.ts'):require(n),URLSearchParams});return m.exports;};// lag_rigoff (LAG-RIGS-DEC2): viewGate reads lagSwitches
 const {createViewGate}=load('lib/graphics/viewGate.ts');
 const scene=new T.Scene(),sun=new T.DirectionalLight();sun.position.set(-20,20,0);sun.target.position.set(0,0,0);scene.add(sun,sun.target);
 const camera=new T.PerspectiveCamera(50,1,.1,400);camera.position.set(0,10,20);camera.lookAt(0,0,0);camera.updateMatrixWorld();
