@@ -43,7 +43,7 @@ const load=(path,extra={})=>{const m={exports:{}};vm.runInNewContext(ts.transpil
 {
   const {createPositionStore}=load('lib/town/positionStore.ts');const store=createPositionStore({x:0,z:0});const seen=[];
   const off=store.subscribeFrame((x,z)=>seen.push([x,z]));store.frame(1,2);off();store.frame(3,4);assert.deepEqual(seen,[[1,2]]);
-  const town=read('components/Town.tsx'),overview=read('components/IslandOverview.tsx'),moving=read('components/MovingIslandMap.tsx');
+  const town=read('components/Town.tsx').replace(/noBlockBegin\(renderer\);try\{renderer\.render\(scene,camera\);\}finally\{noBlockEnd\(renderer\);\}(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?/,'renderer.render(scene,camera);')/* rc-lag3: lag_noblock's wrapper around the island render (noBlockPrograms.ts) */,overview=read('components/IslandOverview.tsx'),moving=read('components/MovingIslandMap.tsx');
   assert.match(town,/renderer\.render\(scene,camera\);(?:warmQ\?\.frameEnd\(\);)?(?:lowChaseEnd\(camera\);)?renderStats\.rendered\+\+;(?:(?:trainView|camera\.getWorldPosition\(trainCamPos\)|trainFrame\.(?:viewProj|camPos))[^;]*;)*(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?(heat\.afterRender\([^;]*\);)?positionStore\.frame\(location\.x,location\.z\);(?:areaFrame\([^;]*\);(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?)?(emitIslandFrame\(now\);)?islandFrameAt\.current=performance\.now\(\);if\(stickPaint\.current\)\{paintJoystick\(/,'minimap frame + coalesced thumb paint right after the island render');
   assert.match(town,/const setStick=\(\{x,y\}:\{x:number;y:number\}\)=>\{if\(x===0&&y===0\|\|performance\.now\(\)-islandFrameAt\.current>100\)\{stickPaint\.current=null;paintJoystick\(/,'thumb resets / sleeping island paint at once');
   assert.match(moving,/frames=\{props\.active===false\?undefined:store\.subscribeFrame\}/);
