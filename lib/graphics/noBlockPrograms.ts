@@ -93,7 +93,7 @@ export function installNoBlock(renderer:R,opts:NbOpts={}):NbHandle|null{
  const production=opts.production??(typeof process!=='undefined'&&process.env&&process.env.NODE_ENV==='production');
  if(production&&renderer.debug)renderer.debug.checkShaderErrors=false;
  const stats:NbStats={ext:parallel?1:0,waited:0,maxWaitMs:0,skippedDraws:0,standIns:0,blocks:0,timeouts:0,pending:0};lastStats=stats;
- try{if(typeof window!=='undefined')(window as any).__fiNb=stats;}catch{}// the measurement harness reads the counters (tiny, read-only use)
+ let log:unknown[][]|null=null;try{if(typeof window!=='undefined'){(window as any).__fiNb=stats;if(/[?&]nb_log=1/.test(window.location.search))log=(window as any).__fiNbLog=[];}}catch{}// the measurement harness reads the counters (tiny, read-only use)
  const states=new WeakMap<Prog,PState>();
  let active=0,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
  let renderNo=0,pollsLeft=POLLS_PER_RENDER,pollRender=-1,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,finishes=0,skipBeaconAt=-1e9;
@@ -141,7 +141,7 @@ export function installNoBlock(renderer:R,opts:NbOpts={}):NbHandle|null{
   catch(e){
    if(e!==PENDING)throw e;
    const S=pendingHit;pendingHit=null;const t=now();stats.skippedDraws++;
-   if(S&&S.firstSkip<0){S.firstSkip=t;stats.waited++;}
+   if(S&&S.firstSkip<0){S.firstSkip=t;stats.waited++;if(log&&log.length<400)log.push([Math.round(t),object&&object.name||'',material&&material.name||'',S.p.name||'',scene===null?'shadow':'']);}
    const alt=S?standIn(S):null;
    if(alt){let mp:any=null;try{mp=renderer.properties.get(material);}catch{}
     if(mp&&mp.currentProgram===S!.p){mp.currentProgram=alt.p;mp.uniformsList=null;stats.standIns++;
