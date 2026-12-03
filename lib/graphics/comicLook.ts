@@ -4,6 +4,7 @@ import {installShadowKernel} from './shadowKernel';import {beacon} from '../load
 import {isProductionHost} from '../dev/debugHooks';
 import {graphicsCrashLevel as crashLevel} from '../playSession';
 import {lagOn} from '../lagSwitches';
+import {TargetSets,rtKey,rtSize} from './rtSets';
 /**
  * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
  * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the
@@ -384,6 +385,14 @@ export function plainRender(renderer:T.WebGLRenderer):(scene:T.Object3D,camera:T
  * its plain render draws them; the comic-patched compile would cache comic programs under the same keys). */
 const plainCompiles=new WeakMap<T.WebGLRenderer,T.WebGLRenderer['compile']>();
 export function plainCompile(renderer:T.WebGLRenderer):T.WebGLRenderer['compile']{return plainCompiles.get(renderer)??renderer.compile.bind(renderer);}
+/** lag_rt (lib/graphics/rtSets.ts): Town announces the ratios it will draw at (`want`: standing + moving at the current tier) and asks
+ *  `ready` before a switch; the look allocates those target sets in idle time. Absent (switch off, no look): ready = true. */
+type RtApi={want(ratios:readonly number[]):void;ready(ratio:number):boolean;stats():Record<string,unknown>};
+const rtApis=new WeakMap<T.WebGLRenderer,RtApi>();
+export const rtStats={idleAllocs:0,lateAllocs:0};
+export function comicRtWant(renderer:T.WebGLRenderer,ratios:readonly number[]){rtApis.get(renderer)?.want(ratios);}
+export function comicRtReady(renderer:T.WebGLRenderer,ratio:number):boolean{const a=rtApis.get(renderer);return a?a.ready(ratio):true;}
+export function comicRtStats(renderer:T.WebGLRenderer){return rtApis.get(renderer)?.stats()??null;}
 export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(!comicOn())return false;
  const table=T.ShaderChunk as unknown as Chunks;
@@ -430,6 +439,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   const cam=camera as T.PerspectiveCamera;
   if(!passOn||renderer.getRenderTarget()!==null||!cam.isPerspectiveCamera||!(scene as T.Scene).isScene||scene===quadScene){comicStats.pass=false;return baseRender(scene,camera);}
   renderer.getCurrentViewport(vp);const w=Math.max(1,vp.z|0),h=Math.max(1,vp.w|0);
+  if(rt){rtRender(scene,camera,cam,w,h);return;}
   // aa=move / moveink: a second, MSAA-free target allocated with the first and resized with it; each frame picks one (no
   // re-allocation, no dispose on a switch). aa=ink: only the MSAA-free one. Default: only the MSAA one (as before).
   if(aa!=='msaa'){if(!targetNo){targetNo=makeTarget(w,h,0);}else if(targetNo.width!==w||targetNo.height!==h)targetNo.setSize(w,h);}
@@ -447,6 +457,37 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   else if(target.width!==w||target.height!==h)target.setSize(w,h);}
   if(aa==='ink'||post||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h,usePost);else pass(target!,scene,camera,cam,w,h,0);
  };
+ // lag_rt (lag4, lib/graphics/rtSets.ts): one target set per drawing size; a ratio change switches sets (allocated ahead in idle time)
+ type RtSet={no:T.WebGLRenderTarget|null;msaa:T.WebGLRenderTarget|null;post:T.WebGLRenderTarget|null;postUsed:number};
+ const rtWantPost=()=>post&&comicMotion.forcePost!==0;
+ const rtMake=(key:string):RtSet=>{const [w,h]=key.split('x').map(Number);
+  const set:RtSet={no:aa!=='msaa'?makeTarget(w,h,0):null,msaa:aa!=='ink'&&!post?makeTarget(w,h,samples):null,post:rtWantPost()?new T.WebGLRenderTarget(w,h,{samples:0,depthBuffer:false}):null,postUsed:-1e9};
+  return set;};
+ const rtFree=(set:RtSet)=>{set.no?.dispose();set.msaa?.dispose();set.post?.dispose();set.no=set.msaa=set.post=null;};
+ const rt=lagOn('rt')?new TargetSets<RtSet>(rtMake,rtFree):null;
+ let rtTimer:ReturnType<typeof setTimeout>|0=0,rtLastIdle=0;
+ const rtIdle=()=>{rtTimer=0;if(!rt)return;const now=performance.now();rtLastIdle=now;const k=rt.pending();const did=rt.idle(now);
+  if(did==='alloc'&&k){const set=rt.peek(k);if(set){for(const t of [set.no,set.msaa,set.post])if(t)try{renderer.initRenderTarget(t);}catch{}}rtStats.idleAllocs++;}
+  if(rt.pending())rtSchedule();};
+ const rtSchedule=()=>{if(!rtTimer)rtTimer=setTimeout(rtIdle,0);};
+ const rtSize2=(ratio:number)=>{renderer.getViewport(rtVp);return rtSize(rtVp.z,rtVp.w,ratio);};const rtVp=new T.Vector4();
+ if(rt)rtApis.set(renderer,{
+  want(ratios){if(!passOn)return;rt.setWanted(ratios.map(r=>{const [w,h]=rtSize2(r);return rtKey(w,h);}));if(rt.pending())rtSchedule();},
+  ready(ratio){if(!passOn)return true;const [w,h]=rtSize2(ratio),k=rtKey(w,h);if(rt.has(k))return true;rt.addWanted(k);rtSchedule();return false;},
+  stats(){return {...rtStats,keys:rt.keys(),misses:rt.misses,allocs:rt.allocs,frees:rt.frees};},
+ });
+ function rtRender(scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number){
+  const now=performance.now(),set=rt!.take(rtKey(w,h),now);
+  const usePost=post?postWanted():0;
+  if(post&&!postCompiled&&postMat){postCompiled=true;try{renderer.compile(postScene,quadCam);renderer.compile(liteScene,quadCam);}catch{}}
+  if(usePost){set.postUsed=now;if(!set.post){set.post=new T.WebGLRenderTarget(w,h,{samples:0,depthBuffer:false});rtStats.lateAllocs++;}}
+  else if(set.post&&!rtWantPost()&&now-set.postUsed>COMIC_POST_RELEASE_MS){set.post.dispose();set.post=null;}
+  if(aa!=='msaa'&&!set.no){set.no=makeTarget(w,h,0);rtStats.lateAllocs++;}
+  if(aa!=='ink'&&!post&&!set.msaa){set.msaa=makeTarget(w,h,samples);rtStats.lateAllocs++;}
+  targetNo=set.no;postTarget=set.post;target=set.msaa;comicStats.post=usePost>0;
+  if(aa==='ink'||post||(aa!=='msaa'&&!aaStill()))pass(targetNo!,scene,camera,cam,w,h,usePost);else pass(target!,scene,camera,cam,w,h,0);
+  if(rt!.pending()||now-rtLastIdle>1000)rtSchedule();
+ }
  function makeTarget(w:number,h:number,n:number){beacon('comic:targets');
   const t=new T.WebGLRenderTarget(w,h,{samples:n,depthBuffer:true,colorSpace:T.SRGBColorSpace});t.texture.internalFormat='RGBA8';
   (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);return t;}
@@ -484,7 +525,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  let lastTarget:T.WebGLRenderTarget|null=null;
  const aaStill=()=>comicMotion.force?comicMotion.force==='still':comicMotion.still;
  // dev-only measuring hook (heat A/B scripts: time the composite alone against the last frame's target)
- if(devHooks()){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>lastTarget??target;(dev as {motion?:typeof comicMotion}).motion=comicMotion;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
+ if(devHooks()){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>lastTarget??target;(dev as {motion?:typeof comicMotion}).motion=comicMotion;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};(dev as {rt?:()=>unknown}).rt=()=>rt?{...rtStats,keys:rt.keys(),misses:rt.misses,allocs:rt.allocs,frees:rt.frees}:null;try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
  renderer.render=withChunks(render);
  plainCompiles.set(renderer,renderer.compile.bind(renderer));
  renderer.compile=withChunks(renderer.compile.bind(renderer));

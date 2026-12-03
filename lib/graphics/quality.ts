@@ -158,6 +158,9 @@ export class MotionResolution {
   /** Heat pass 4: a hot-phone tier (lib/graphics/heatTier) caps the ratio, on every device; Infinity = no cap (default). */
   private limit = Infinity;
   setLimit(max: number) { if (!this.fixed) this.limit = max > 0 ? max : Infinity; }
+  /** lag_rt (lib/graphics/rtSets.ts): the ratios this device draws at next (standing + moving at the current tier, under the heat cap). */
+  get wantSharp() { return this.fixed ? this.sharp : Math.min(this.sharp, this.limit); }
+  get wantMoving() { return this.fixed || !this.enabled ? this.wantSharp : Math.min(this.moving, this.limit); }
   /** Call once per rendered frame before drawing. Returns the pixel ratio to switch to, or 0 when unchanged. `cap` (Explore life, Oct 2026):
    *  a scene's own ceiling (the reef room on a phone: lib/town/water/diveCurrent.ts divePixelCap). */
   /** Still and settled at the sharp ratio (a moment where a ratio change does not show as a hitch: Town's step-up). */
