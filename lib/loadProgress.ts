@@ -126,6 +126,7 @@ export function noteMilestone(name:string){
 function save(){try{if(st)writePlan(st.path,learned(marks,startMark,st.plan));}catch{}}
 /** The Play tap: the wait starts now, from what the title pre-start already finished. */
 export function startLoadProgress(path:LoadPath,t=now()):State{
+ try{(globalThis as {__fiLwTap?:()=>void}).__fiLwTap?.();}catch{/* lag_loadwarm: lw:tap (lib/graphics/loadWarm.ts) */}
  pathNow=()=>path;st=newState(path,readPlan(path),t,pre);startMark={stage:pre,t};marks=[];return st;
 }
 export function loadProgressState():State|null{return st;}
@@ -135,6 +136,9 @@ export const BYTE_SHARE=.85;
 export function noteBytes(f:number|null|undefined){
  try{if(!st||st.done||st.path!=='pb'||typeof f!=='number'||!(f>0))return;if(STAGES[st.stage]?.id!=='warm')return;subProgress(st,Math.min(1,f)*BYTE_SHARE,true);}catch{/* never throws */}
 }
+/** lag_loadwarm (lib/graphics/loadWarm.ts): the share of tier-A programs complete while Town holds the card before frame 0 (0..1): the
+ *  current stage's sub-progress follows it (only ever shortens the expected rest). */
+export function noteProgsHold(f:number){try{if(!st||st.done||!(f>=0))return;subProgress(st,Math.min(1,f)*.9);}catch{/* never throws */}}
 /** The displayed level now (0 before the tap). */
 export function loadLevel(t=now()):number{return st?step(st,t):0;}
 /** Tests only. */

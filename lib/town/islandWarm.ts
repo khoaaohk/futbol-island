@@ -11,7 +11,7 @@ import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
-import {createUploadGate} from '@/lib/graphics/uploadBudget';import {createProgWarm,type ProgWarm} from '@/lib/graphics/progWarm';import {setIslandTexturesRenderer} from './islandTextures';
+import {createUploadGate} from '@/lib/graphics/uploadBudget';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
 import {memOn} from '@/lib/memSwitches';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
@@ -55,10 +55,12 @@ export const COMPILE_SLICE_MS=8;
 export function townGone(){townClaimed=false;}
 /** prog-bg fl_prog (lib/graphics/progWarm.ts): Town's own programs, compiled from the warm's first slice. */
 let prog:ProgWarm|null=null;
+/** lag_loadwarm (lib/graphics/loadWarm.ts): the load set's compiles + links, issued a few per tick from the renderer's creation (title). */
+let lw:LoadWarm|null=null;
 // Stepped in idle (title) slices, and in eager slices only on the packs path, where the build waits on the pack stream: on the device
 // path an eager build is CPU-bound and three's synchronous half of each compile (source assembly, 10-40 ms a program at 4x CPU) was a
 // straight loss (Chrome Pixel 4x dwell 0: +1.7 to +6 s, measured); there the queue simply waits for the next idle slice or Town's gate.
-const progStep=()=>{if(!prog||!(paceIdle()||prebuiltPathPacks()))return;try{prog.step();}catch{prog.dispose();prog=null;}};
+const progStep=()=>{if(lw)try{lw.tick(paceIdle()?'title':'load');}catch{/* best effort */}if(!prog||!(paceIdle()||prebuiltPathPacks()))return;try{prog.step();}catch{prog.dispose();prog=null;}};
 /** The stand-in lights Town's frame 0 has (one hemisphere + one shadow-casting sun; at night with fl_prelink the 4-spot stadium pool). */
 function standInLights(shadowSize:number):T.Object3D[]{
  const hemi=new T.HemisphereLight('#ffe0aa','#9b785c',1.6),sun=new T.DirectionalLight('#ffc477',3.4);// intensities mirror the day preset (Nov 10 2026); they do not change the program
@@ -70,6 +72,7 @@ function standInLights(shadowSize:number):T.Object3D[]{
 
 /** Town's renderer settings (components/Town.tsx), applied before the compile so the program keys match. */
 export function configureIslandRenderer(r:T.WebGLRenderer){
+ installShaderSalt();// ?shader_salt=<n> only (phone cold tests, lib/graphics/shaderSalt.ts); nothing without the parameter
  installNoBlock(r);// lag_noblock: gate every program this renderer makes from its first one (lib/graphics/noBlockPrograms.ts)
  bindCanvasRelease(r);// mem_canvas: this renderer's uploads release their canvases (before anything captures r.render)
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;
@@ -86,12 +89,16 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  if(scene)disposeWarmIsland();// never two: anything left of an earlier warm goes first
  phase='building';slices=0;startedAt=performance.now();bootMark('warm:start');
  const quality=graphicsQuality();antialias=quality.antialias;
- installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);}catch{renderer=null;}
+ installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);}catch{renderer=null;}
  slices++;yield;
  // fl_prog: Town's own programs start compiling now (before the island exists), stepped once per warm slice below
- if(renderer&&flOn('prog')&&(paceIdle()||prebuiltPathPacks()))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
+ if(renderer&&!lw&&flOn('prog')&&(paceIdle()||prebuiltPathPacks()))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
   prog=createProgWarm(renderer,bg,fog,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight) as T.Light[]);progStep();slices++;yield;}catch{prog=null;}
  scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);// compiled with the haze Town uses (no recompile)
+ // lag_loadwarm: the world's materials join as the build makes them, under the stand-in lights (Town's frame-0 keys); Town's own object
+ // kinds through their real factories (progWarm's recipes) first
+ if(lw)try{const lc=new T.PerspectiveCamera(40,1,1,500);lc.updateMatrixWorld();lw.watch(scene,lc,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight));
+  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}lw.tick('title');}catch{/* today's path */}
  setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
  // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.
@@ -112,22 +119,23 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
   const camera=new T.PerspectiveCamera(40,1,1,500);standIns=standInLights(quality.shadowSize);
   scene.add(...standIns);
   // fl_prog: the island's shadow-depth programs join the background queue (frame 0's shadow pass linked them synchronously)
-  if(prog)try{bootMark(`prog:island-depth ${prog.addDepth(scene)}`);}catch{/* frame 0 links them as before */}
+  if(prog&&!lw)try{bootMark(`prog:island-depth ${prog.addDepth(scene)}`);}catch{/* frame 0 links them as before */}
   // fl_prelink: programs Town's first frame draws that the static world does not hold: the bean rig's four kinds (BeanMaterial,
   // customProgramCacheKey bean-<kind>-v3) and the sky dome. One hidden-from-play stand-in each, compiled with the world, removed
   // before the hand-over and NEVER disposed (a dispose would release the program Town is about to reuse; they are small).
-  if(flOn('prelink')&&!prog)try{const rig=createPlayer('warm-prelink','home',true,true);rig.setBeanLook(defaultBeanLookFor('warm-prelink'),DEFAULT_CASUAL_OUTFIT);/* dressed like every rig (tests/bean-looks.cjs): the bean programs Town's dressed player links */rig.root.name='warm-prelink-rig';standIns.push(rig.root);prelinkKeep.push(rig);
+  if(flOn('prelink')&&!prog&&!lw)try{const rig=createPlayer('warm-prelink','home',true,true);rig.setBeanLook(defaultBeanLookFor('warm-prelink'),DEFAULT_CASUAL_OUTFIT);/* dressed like every rig (tests/bean-looks.cjs): the bean programs Town's dressed player links */rig.root.name='warm-prelink-rig';standIns.push(rig.root);prelinkKeep.push(rig);
    const sky=createSkyDome(scene.background as T.Color);standIns.push(sky.mesh);prelinkKeep.push(sky);scene.add(rig.root,sky.mesh);bootMark('warm:prelink');}catch{/* the gate links them as before */}
    if(paceIdle()){slices++;yield;if((phase as Phase)!=='compiling')return false;}/* title-smooth: the stand-ins (bean rig, sky) and the first program links in separate title slices */
   // title-smooth (Dec 2 2026): on the title (idle slices) the programs link one object's material at a time, a few ms of work per
   // slice (WebKit has no parallel-compile extension: compileAsync linked every program in ONE ~130 ms task). After Play (eager)
   // compileAsync takes whatever is left in one call, as before; it finds the sliced programs in three's cache.
-  if(paceIdle()){const sc=scene!,seen=new Set<string>(),objs:T.Object3D[]=[];
+  if(paceIdle()&&!lw){const sc=scene!,seen=new Set<string>(),objs:T.Object3D[]=[];
    sc.traverseVisible(o=>{const m=(o as T.Mesh).material;if(!m)return;const k=(Array.isArray(m)?m.map(x=>x.id).join('.'):String(m.id))+o.type;if(!seen.has(k)){seen.add(k);objs.push(o);}});
    let i=0;while(i<objs.length&&paceIdle()){const t=performance.now();while(i<objs.length&&performance.now()-t<COMPILE_SLICE_MS){try{renderer.compile(objs[i],camera,sc);}catch{/* compileAsync below */}i++;}
     if(i<objs.length){slices++;yield;if((phase as Phase)!=='compiling')return false;}}
    bootMark(`warm:compile-sliced ${i}/${objs.length}`);}
-  const job=renderer.compileAsync(scene,camera).catch(()=>undefined).finally(()=>{if(compiling===job)compiling=null;bootMark('warm:compile-end');});
+  // lag_loadwarm: no one-batch compileAsync (every world program issued at once): the load warm issues them a few per tick
+  const job=(lw?Promise.resolve():renderer.compileAsync(scene,camera)).catch(()=>undefined).finally(()=>{if(compiling===job)compiling=null;bootMark('warm:compile-end');});
   compiling=job;yield job;
   if((phase as Phase)!=='compiling')return false;
   dropStandIns();
@@ -171,11 +179,11 @@ export function takeWarmIsland():WarmIsland|null{
  if(!world||!vending){disposeWarmIsland();return null;}
  // compiling: the in-flight compile's stand-in lights are removed when it settles; Town's own lights match them, so the programs
  // being compiled are the ones its first frame uses.
- dropStandIns();phase='taken';bootMark('warm:taken');
+ dropStandIns();phase='taken';bootMark('warm:taken');lw=null;/* lag_loadwarm: Town takes it with the renderer (loadWarmFor) */
  // fl_prog: what is still queued is left to Town's link gate (it compiles the real objects); compiled programs stay cached
  if(prog){if(prog.pending())bootMark(`prog:taken ${prog.stats.done}/${prog.stats.items}`);prog.dispose();prog=null;}
  // A renderer made with another antialias setting than Town would choose now (quality changed in between) is not reused.
- let r=renderer;if(r&&antialias!==graphicsQuality().antialias){r.dispose();r.forceContextLoss();r=null;}
+ let r=renderer;if(r&&antialias!==graphicsQuality().antialias){loadWarmFor(r)?.dispose();r.dispose();r.forceContextLoss();r=null;}
  // Taken mid-compile: three's compileAsync still polls this renderer's programs, so a dispose (Town's cleanup, e.g. React's dev
  // double mount) waits for it to settle instead of pulling the properties out from under the poll.
  const job=compiling;if(r&&job){const dispose=r.dispose.bind(r),lose=r.forceContextLoss.bind(r);r.dispose=()=>{void job.then(dispose);};r.forceContextLoss=()=>{void job.then(lose);};}// lose after dispose (registration order)
@@ -191,7 +199,7 @@ function disposeSceneOnly(sc:T.Scene){const textures=new Set<T.Texture>();
  textures.forEach(t=>t.dispose());sc.clear();}
 export function disposeWarmIsland(){
  if(phase==='taken'||phase==='idle'&&!scene)return;
- phase='disposed';build=null;prog?.dispose();prog=null;
+ phase='disposed';build=null;prog?.dispose();prog=null;lw?.dispose();lw=null;
  try{vending?.dispose();}catch{/* best effort */}
  try{world?.dispose();}catch{/* best effort */}
  const textures=new Set<T.Texture>();
