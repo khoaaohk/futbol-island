@@ -75,7 +75,8 @@
  *                   (lib/graphics/progMerge.ts)
  * pace-real (Dec 2 2026, _recovery-nov20/PACE-REAL-DEC2.md), default ON:
  *   lag_vsync=0     (pace-real, Dec 2) the island's frame cap is the 33.3 ms time grid (rAF timestamp jitter on a real 60 Hz iPhone: 33 / 50 / 17 ms mix);
- *                   on = at a measured ~60 / ~120 Hz rAF it counts whole display ticks (30 fps = every 2nd / 4th, rest 3rd / 6th; lib/town/frameCap.ts VsyncPacer)
+ *                   on = v2 (vsync2, Dec 3): measures the display continuously (60 / 90 / 120 / 144 / Low Power 30 Hz) and counts whole periods (30 fps = every 2nd / 4th,
+ *                   rest 3rd / 6th), falling back to the time grid when unsure or when its own output is off; DEFAULT OFF until the phones pass `&lag_vsync=1` (lib/town/frameCap.ts VsyncPacer)
  *   lag_gov2=0      (pace-real) lag_gov's phone rule is p75 interval > 40 ms for 7 s (60 Hz 33 / 50 quantisation steps a cool iPhone 17 down);
  *                   on = down only when > 40 % of frames miss their slot by a display tick AND work p75 > 24 ms, or >= 100 ms frames > 3 % (heatTier.ts gov2Sample)
  *   lag_pxmove=0    (pace-real) lag_px's strong-phone rule samples every start-period frame (standing ones cost more on the 17), <= 12 ms;
