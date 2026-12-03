@@ -41,7 +41,7 @@ for (const v of variants) if (!(v in VARIANTS)) { console.error('unknown variant
 const AREA_S = c.num('area-s', 60);
 for (const p of profs) if (!PROFILES[p]) { console.error('unknown profile ' + p + ' (' + Object.keys(PROFILES).join(',') + ')'); process.exit(2); }
 // local builds call the live party relay, which refuses a localhost origin (CORS): that noise is allowed on non-production hosts only
-const LOCAL_NOISE = /futbol-party-relay\.[\w.-]+\.workers\.dev.*(CORS|blocked)|^[\d.]+ Failed to load resource: net::ERR_FAILED$/;
+const LOCAL_NOISE = /futbol-party-relay\.[\w.-]+\.workers\.dev.*(CORS|blocked|access control checks)|^[\d.]+ Failed to load resource: net::ERR_FAILED$|^[\d.]+ (Failed to load resource: )?Origin https?:\/\/(localhost|127\.0\.0\.1|192\.168\.[\d.]+|10\.[\d.]+)(:\d+)? is not allowed by Access-Control-Allow-Origin/; // rc-lag6: + WebKit's wording ('Origin http://localhost:<port> is not allowed by Access-Control-Allow-Origin. Status code: 403', '... due to access control checks.')
 const ALLOW = c.str('allow-err', '') ? new RegExp(c.str('allow-err')) : (/^https?:\/\/(localhost|127\.|192\.168\.|10\.)/.test(BASE) ? LOCAL_NOISE : null);
 const { say, out } = L.reporter(c.opt);
 const PAGE = fs.readFileSync(path.join(__dirname, 'island-presence-page.js'), 'utf8');
@@ -87,12 +87,20 @@ async function inventory(p, tag, move) {
   if (move) {
     await walkMode(p); await p.waitForTimeout(600);
     for (const s of SPOTS) {
-      await tp(p, s.x, s.z + 12, 0); await areaIdle(p);
-      let own = await ev(p, s => window.__ipInv([s]), s);
-      for (let k = 0; k < 5 && own && own.spots && own.spots[s.id] && own.spots[s.id].slots > 0; k++) { await p.waitForTimeout(1000); own = await ev(p, s => window.__ipInv([s]), s); } // empty slots: give streaming up to 5 s more
-      const game = await ev(p, ([x, z, r]) => window.__ipGame(x, z, r, 2000), [s.x, s.z, s.r]);
-      const q = await pos(p), off = q && !q.__err ? Math.round(Math.hypot(q.x - s.x, q.z - s.z - 12)) : null;
-      visit[s.id] = { own: own && own.spots ? own.spots[s.id] : own, game, off };
+      // rc-lag6 (Dec 3 2026): a visit that did not arrive (iPhone rc-lag5: summit, 677 m away = the player was put back elsewhere while the
+      // far area streamed in) is retried up to 3 times with a longer settle; only then does the row fail
+      const offOf = async () => { const q = await pos(p); return q && !q.__err ? Math.round(Math.hypot(q.x - s.x, q.z - s.z - 12)) : null; };
+      let own = null, game = null, off = null, tries = 0;
+      for (; tries < 4; tries++) {
+        await tp(p, s.x, s.z + 12, 0); await areaIdle(p, tries ? 8000 : 5000, tries ? 2000 : 800);
+        off = await offOf(); if (off != null && off > 80) { await p.waitForTimeout(1500); continue; }
+        own = await ev(p, s => window.__ipInv([s]), s);
+        for (let k = 0; k < 5 && own && own.spots && own.spots[s.id] && own.spots[s.id].slots > 0; k++) { await p.waitForTimeout(1000); own = await ev(p, s => window.__ipInv([s]), s); } // empty slots: give streaming up to 5 s more
+        game = await ev(p, ([x, z, r]) => window.__ipGame(x, z, r, 2000), [s.x, s.z, s.r]);
+        off = await offOf(); if (off == null || off <= 80) break;
+      }
+      if (!own) own = await ev(p, s => window.__ipInv([s]), s);
+      visit[s.id] = { own: own && own.spots ? own.spots[s.id] : own, game, off, tries: tries + 1 };
       shots[s.id] = await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' }).catch(() => null);
     }
   }
@@ -135,7 +143,9 @@ async function mapTravel(p, re) {
   const lab = await ev(p, src => { const r = new RegExp(src, 'i'); const e = [...document.querySelectorAll('[aria-label^="Travel to"]')].find(x => r.test(x.getAttribute('aria-label'))); if (!e) return null; e.dispatchEvent(new MouseEvent('click', { bubbles: true })); return e.getAttribute('aria-label'); }, re.source);
   await p.waitForTimeout(4000); if (!lab) await p.keyboard.press('Escape').catch(() => {}); return lab;
 }
-const shown = (p, sel) => ev(p, s => { const e = document.querySelector(s); return !!e && !e.hidden; }, sel);
+// rc-lag6 (Dec 3 2026): any VISIBLE match; the RoomLayer keeps a pre-mounted room UI inside a parent `<div hidden>` (data-room-premount=standby),
+// so the old `!e.hidden` on the first match read 'still in the Arcade' after a real exit (the 'left: false' of every earlier run)
+const shown = (p, sel) => ev(p, s => [...document.querySelectorAll(s)].some(e => !e.closest('[hidden]') && e.getClientRects().length > 0), sel);
 async function train(p, move) {
   await walkMode(p); await p.waitForTimeout(800);
   // a train standing at a platform (its own timetable, nothing changed): go to that platform (teleport; map travel without hooks), Board
@@ -223,9 +233,13 @@ async function session(profile, query, mode, variant = 'normal') {
     // area streaming must reach 'resident' (desktop: every pack) within AREA_S s of the island being playable (the first frame + controls)
     { const tA = Date.now(); let a = null; const lowM = /iphone|pixel/.test(profile);
       while (Date.now() - tA < AREA_S * 1000) { a = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); if (!a || a.__err || a.phase === 'off' || (a.phase === 'resident' && (lowM || a.resident === a.packs))) break; await p.waitForTimeout(1000); }
-      const okA = !a || a.__err || a.phase === 'off' || (a.phase === 'resident' && (lowM || a.resident === a.packs));
-      res.areaLoad = a && !a.__err ? { phase: a.phase, resident: a.resident, packs: a.packs, fills: a.fills, s: Math.round((Date.now() - tA) / 1000) } : null;
-      if (!okA) res.rows.push({ spot: '(island)', kind: `area: resident${lowM ? '' : ' = packs'} within ${AREA_S} s of Play`, expected: lowM ? 'phase resident' : `${a.packs}/${a.packs} resident`, A: `${a.phase} ${a.resident}/${a.packs} fills ${a.fills}`, vs: '-' }); }
+      // rc-lag6 (Dec 3 2026): touch profiles keep ~55 of 96 packs BY DESIGN (areaResidency.ts: touch devices release past RELEASE_R), so their
+      // rule is "phase resident, 0 fails, nothing lost near the player" (a game frame around the player draws every live chunk in view)
+      let near = null; if (lowM && a && !a.__err && a.phase !== 'off') { const q = await pos(p); if (q && !q.__err) near = await ev(p, ([x, z]) => window.__ipGame(x, z, 150, 2000), [q.x, q.z]); }
+      const nearLost = near && !near.__err ? near.lost || 0 : 0;
+      const okA = !a || a.__err || a.phase === 'off' || (a.phase === 'resident' && (lowM ? !a.fails && !nearLost : a.resident === a.packs));
+      res.areaLoad = a && !a.__err ? { phase: a.phase, resident: a.resident, packs: a.packs, fills: a.fills, fails: a.fails || 0, nearLost: lowM ? nearLost : undefined, s: Math.round((Date.now() - tA) / 1000) } : null;
+      if (!okA) res.rows.push({ spot: '(island)', kind: `area: ${lowM ? 'phase resident, 0 fails, nothing lost near the player' : 'resident = packs'} within ${AREA_S} s of Play`, expected: lowM ? 'resident / fails 0 / lost 0' : `${a.packs}/${a.packs} resident`, A: `${a.phase} ${a.resident}/${a.packs} fills ${a.fills} fails ${a.fails || 0}${lowM ? ' lost ' + nearLost + ' ' + ((near && near.lostNames) || []).join(',') : ''}`, vs: '-' }); }
     await p.waitForTimeout(6000); // the arrival
     const move = (await canMove(p)) === true; if (!move) res.notes.push('no move hooks: observe-only, map travel');
     const A = c.opt['tour-only'] ? { obs: await ev(p, s => window.__ipInv(s), SPOTS), visit: {}, shots: {} } : await inventory(p, 'A', move); res.path = pathOf(A); res.A = slim(A);
@@ -252,7 +266,7 @@ async function session(profile, query, mode, variant = 'normal') {
     res.area = a2;
     if (a2 && !a2.__err && a2.phase !== 'off') {
       if (a2.pending && a1 && a1.pending === a2.pending && a1.fills === a2.fills) res.rows.push({ spot: '(island)', kind: 'area fills stuck', expected: 'pending 0', C: `pending ${a2.pending} fills ${a2.fills}`, vs: '-' });
-      if (a2.fails) res.notes.push('area fails ' + a2.fails);
+      if (a2.fails) { res.notes.push('area fails ' + a2.fails); if (/iphone|pixel/.test(profile)) res.rows.push({ spot: '(island)', kind: 'area: 0 fails at C (touch)', expected: 0, C: a2.fails, vs: '-' }); }
       if (!/iphone|pixel/.test(profile) && (a2.phase !== 'resident' || a2.resident !== a2.packs)) res.rows.push({ spot: '(island)', kind: 'area: every pack resident at C', expected: `${a2.packs}/${a2.packs}`, C: `${a2.phase} ${a2.resident}/${a2.packs}`, vs: '-' });
       for (const s of SPOTS) { const v = C.visit[s.id]; if (v && v.own && v.own.slots > 0) res.rows.push({ spot: s.id, kind: 'area: empty slots after visit', expected: 0, C: v.own.slots, vs: '-' }); }
     }
@@ -295,13 +309,16 @@ L.run('island-presence', async () => {
     if (rows.length) { console.log(L.table(rows, ['spot', 'kind', 'expected', 'A', 'vs'])); return { ok: false, line: `island-presence FAIL baseline: the pre-built island and the device build disagree at ${rows.length} checks (not written) json ${f}` }; }
     fs.writeFileSync(BASELINE, JSON.stringify(bl, null, 1)); return { ok: true, line: `island-presence baseline written ${BASELINE} (${profs.join(',')}; both paths agree) json ${f}` };
   }
-  for (const prof of profs) for (const v of variants) { say(`profile ${prof} ${v}`); const r = await session(prof, c.str('query', ''), 'tour', v); all.push(r); say(`  ${prof} ${v} ${(r.ms / 1000).toFixed(0)} s, ${r.rows.length} fails`); }
+  // rc-lag6 (Dec 3 2026): each profile x variant prints its result line (always, stdout) the moment it finishes, then its fail table
+  for (const prof of profs) for (const v of variants) {
+    say(`profile ${prof} ${v}`); const r = await session(prof, c.str('query', ''), 'tour', v); all.push(r);
+    console.log(`  ${prof} ${v} ${r.rows.length ? 'FAIL ' + r.rows.length : 'PASS'} ${(r.ms / 1000).toFixed(0)} s path ${r.path} area-load ${JSON.stringify(r.areaLoad)} laps ${r.flight ? r.flight.laps : '-'} train ${r.train ? r.train.rode : '-'} room ${JSON.stringify(r.room)}`);
+    out(`    ${r.profile} ${r.variant} flight ${JSON.stringify(r.flight)} chute ${JSON.stringify(r.chute)} train ${JSON.stringify(r.train)} loads ${r.loads} ${r.notes.join('; ')}`);
+    if (r.rows.length) { console.log(`FAIL ${r.profile} ${r.variant} (${r.path}):`); console.log(L.table(r.rows, ['spot', 'kind', 'expected', 'A', 'B', 'C', 'vs'])); if (r.shots.length) console.log('shots: ' + path.dirname(r.shots[0])); }
+    try { fs.writeFileSync(path.join(OUT, 'last.json'), JSON.stringify(all, null, 1)); } catch {}
+  }
   const f = L.saveJson(c.opt, 'island-presence', all.map(r => ({ ...r }))); fs.writeFileSync(path.join(OUT, 'last.json'), JSON.stringify(all, null, 1));
   const bad = all.filter(r => r.rows.length);
-  for (const r of all) {
-    out(`${r.profile} ${r.variant} path ${r.path} area-load ${JSON.stringify(r.areaLoad)} ${(r.ms / 1000).toFixed(0)} s flight ${JSON.stringify(r.flight)} chute ${JSON.stringify(r.chute)} train ${JSON.stringify(r.train)} room ${JSON.stringify(r.room)} loads ${r.loads} ${r.notes.join('; ')}`);
-    if (r.rows.length) { console.log(`FAIL ${r.profile} ${r.variant} (${r.path}):`); console.log(L.table(r.rows, ['spot', 'kind', 'expected', 'A', 'B', 'C', 'vs'])); if (r.shots.length) console.log('shots: ' + path.dirname(r.shots[0])); }
-  }
   const sum = all.map(r => `${r.profile}/${r.variant}/${r.path} ${r.rows.length ? 'FAIL ' + r.rows.length : 'ok'} ${(r.ms / 1000).toFixed(0)}s laps ${r.flight ? r.flight.laps : '-'}`).join(', ');
   return { ok: !bad.length, line: `island-presence ${bad.length ? 'FAIL' : 'PASS'} ${sum}${c.opt.sabotage ? ' (sabotage self-test: FAIL expected)' : ''} json ${f}` };
 });

@@ -47,7 +47,11 @@ L.run('gate', async () => {
     if (!base) { res.push({ name: 'island-presence', status: 'FAIL', s: 0, out: 'island-presence is required: pass --base=<served build> (e.g. http://localhost:9672)' }); console.log('FAIL island-presence 0s (no --base: the fly-around check is required)'); }
     else {
       const args = [path.join(__dirname, 'island-presence.cjs'), base, '--table', '--profiles=' + (c.opt.full ? 'desktop,bigdesk,deskwk,iphone,pixel' : 'desktop,iphone'), '--minutes=' + c.num('minutes', 4)];
-      const r = cp.spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 90 * 60 * 1000 });
+      // rc-lag6 (Dec 3 2026): streamed, not spawnSync: each profile x variant result line shows as it finishes (rc-lag5 printed nothing for 45 min)
+      const r = await new Promise(done => { const ch = cp.spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }); let buf = '', part = '';
+        const kill = setTimeout(() => ch.kill('SIGTERM'), 120 * 60 * 1000);
+        const eat = d => { const t = String(d); buf += t; part += t; const ls = part.split('\n'); part = ls.pop(); for (const l of ls) if (/^(island-presence|  (desktop|bigdesk|deskwk|iphone|pixel) \S+ (PASS|FAIL))/.test(l)) console.log('    ' + l); };
+        ch.stdout.on('data', eat); ch.stderr.on('data', d => { buf += String(d); }); ch.on('close', code => { clearTimeout(kill); done({ status: code, stdout: buf, stderr: '' }); }); });
       const out = (r.stdout || '') + (r.stderr || ''), status = r.status === 0 ? 'PASS' : 'FAIL', s = +((Date.now() - t) / 1000).toFixed(1);
       res.push({ name: 'island-presence', status, s, out: status === 'FAIL' ? out.split('\n').slice(-60).join('\n') : undefined });
       console.log(`${status} island-presence ${s}s`); if (status === 'FAIL') console.log(out.split('\n').slice(-60).map(l => '    ' + l).join('\n'));
