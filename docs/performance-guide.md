@@ -1,5 +1,16 @@
 # Performance reference for future Futbol Island updates
 
+## Detail budget: comic look toward the classic look's cost (Dec 2 2026, branch `detail-budget`, local, not deployed, no phone test)
+
+Plan + numbers: `.claude/worktrees/_recovery-nov20/COVE-COST-DEC2.md` (plan) and `DETAIL-BUDGET-DEC2.md` (results). Each item is a lag switch (`lib/lagSwitches.ts`), default ON, `&lag_<name>=0` = before:
+- **A2 `lag_ocean`** (`lib/graphics/oceanFrame.ts`, `clearWindow.ts`, `divePreview.ts`): this is rec. (b) of the Nov 10 entry below. The ocean plane becomes an 8-triangle frame that keeps its OPAQUE program; a 2-triangle hole quad over the see-through rectangle (`lib/town/water/seeRect.ts`: window radius x shallows band, sampled every 8 m with margins, plus the dive shoals' reach) draws with a clone of the ocean material (same `onBeforeCompile` + cache key = the old blended program). The clear window and the dive preview no longer blend the whole sea. Swimming and fishing still blend everything (the swim disc thins the whole sea), so those views are unchanged. Raycasts still hit the full plane.
+- **A1 `lag_seabed`**: the window's 232 m seabed sheet draws only the cells under that rectangle + 12 m (index rewrite + draw range when the cells change). The whole sheet draws while another blend holder is active (swimming, fishing).
+- **A3 `lag_inkfold`**: phones default to `aa=ink` with the post smoother's edge code inside the composite (`COMIC_FOLD_FRAG`): no smoother target, no extra pass. The smoothing happens before the ink is drawn, so the ink lines themselves are not smoothed. Check the pictures before keeping it.
+- **B1 `lag_sharp`** (`lib/graphics/detailBudget.ts`, `quality.ts comicPhoneLadder`): after the step-up the phone ladder moves one rung down (2.5 still / 2.0 moving; each heat tier keeps its step; the floor is unchanged). Composed with `lag_px` (the lower value wins). Strong phones under the `lag_px` exemption and screens at 2x keep the old ladder. Beacon `sharp:top 2.50 2.00`.
+- **B3 `lag_shallows`**: phones open the window at the tier-1 size (70 m, 70 coral).
+- Phones already drew the comic target without MSAA (`aa=auto` since Nov 30), so B2 needed no change.
+- Tests: `tests/detail-budget.cjs`, `tests/detail-budget-window.cjs`; `clear-window` and `dive-see-through` pin the switches-off behaviour.
+
 ## First-visit diet (Dec 1 2026, branch `diet-1`, local, not deployed, no phone test)
 Measured with `_recovery-nov20/first-visit-bytes/measure.cjs` (iPhone 13 profile, empty cache) against the same base (305ad513).
 - The /play title no longer blocks on the game's CSS: Next 14.2's `CssChunkingPlugin` merged small CSS modules across chunk groups,
