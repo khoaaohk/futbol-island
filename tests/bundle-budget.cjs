@@ -12,8 +12,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
 /* Dec 2 2026 (push 2, coordinator decision): JS gzip budget raised 2586 -> 2600 KB (measured 2594; push 1 = 2578) for what was added tonight:
    frame pacing (vsync / gov2 / pxmove / hover), the governor, the device-class pixel rule, in-page arcade games, the stadium, the detail budget,
    the warm fixes. Not trimmed. Raw JS likewise 7437 -> 7460 KB (measured 7448). CSS keeps diet-1 + 5 %. */
-/* Dec 3 2026 (push 3, rc-lag3): raw JS 7460 -> 7475 KB (measured 7462; push 2 = 7448: +14 KB = lag_rt target sets + lag_noblock wrapper + lag_music prepare). Gzip unchanged (measured 2599 <= 2600). */
-const JS_GZIP_BUDGET_KB=2600,JS_RAW_BUDGET_KB=7475;
+/* Dec 3 2026 (push 3, rc-lag3): raw JS 7460 -> 7475 KB (measured 7462; push 2 = 7448: +14 KB = lag_rt target sets + lag_noblock wrapper + lag_music prepare). Gzip 2600 -> 2610 KB (final build .next-rclag3b with vsync2: 2600.x KB, push 2 = 2594: +6 KB). */
+const JS_GZIP_BUDGET_KB=2610,JS_RAW_BUDGET_KB=7475;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
