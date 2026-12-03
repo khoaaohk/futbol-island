@@ -13,6 +13,7 @@
  */
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
+import {PX_CLASS_SIZES,pxClassSize} from './pxClass';
 /** Budget (megapixels drawn per frame) and the floor this rule never goes under. */
 export const PX_BUDGET_MP=2.6,PX_FLOOR=2.0;
 /** Exemption: median frame work at the 2.0 start cap at or under this (ms; a 33.3 ms slot at 30 fps: <= 12 ms leaves room for 2.25x the
@@ -48,12 +49,8 @@ export const pxMp=(cssW:number,cssH:number,ratio:number)=>Math.round(cssW*cssH*r
  *     too few at the step-up -> provisional cap (`px:cap ... wait`), lifted one way once proven fast (`px:fast <ms> move`).
  *  pxStrongNow() is the single "is this phone exempt" answer: lag_px's cap and lag_sharp's top (detailBudget.ts) both read it. */
 export const PX_MOVE_WORK_MS=11,PX_SLOW_WORK_MS=14;
-/** iPhone screens (CSS points, portrait w x h) that keep the uncapped ladder. 402x874: iPhone 16 Pro, 17, 17 Pro; 440x956: 16 Pro Max,
- *  17 Pro Max; 420x912: iPhone Air. Older sizes are CAPPED: 375x812 X / XS / 11 Pro / 12-13 mini, 414x896 XR / 11 / XS Max / 11 Pro Max,
- *  390x844 12 / 13 / 14 (+ Pro 12-13), 428x926 12-13 Pro Max / 14 Plus, 393x852 14 Pro / 15 / 15 Pro / 16, 430x932 14 Pro Max / 15 Plus /
- *  15 Pro Max / 16 Plus; and any size not listed. */
-export const PX_CLASS_SIZES:readonly (readonly [number,number])[]=[[402,874],[440,956],[420,912]];
-export function pxClassSize(w:number,h:number):boolean{const a=Math.min(w,h),b=Math.max(w,h);return PX_CLASS_SIZES.some(([x,y])=>x===a&&y===b);}
+/** The 2024+ iPhone screen class table + test live in ./pxClass.ts (rc-lag2: lagSwitches reads it for lag_warm's default). */
+export {PX_CLASS_SIZES,pxClassSize};
 type Kind='iphone'|'ipad'|'other';
 function pageKind():Kind{try{const n=typeof navigator!=='undefined'?navigator:null;const ua=n?.userAgent??'';if(/iPhone|iPod/.test(ua))return 'iphone';if(/iPad/.test(ua)||/Macintosh/.test(ua)&&(n?.maxTouchPoints??0)>1)return 'ipad';}catch{}return 'other';}
 let moving=false,moveOn:boolean|null=null,provisional=false,lifted=0,changes=0,strong:boolean|null=null,classWatch=false,kindNow:Kind|null=null,sizeNow:[number,number]|null=null,pendingCap=Infinity,sinceCheck=0;const moveWork:number[]=[];

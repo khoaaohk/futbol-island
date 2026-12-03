@@ -8,7 +8,7 @@ const ROOT=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p
 const load=(p,req={})=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,URLSearchParams,Math,Map,Set,require:n=>req[n]??{}});return m.exports;};
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const L=load('lib/lagSwitches.ts');
-const fresh=(q='')=>{const beacons=[];const P=load('lib/graphics/lagPixels.ts',{'../lagSwitches':{lagOn:n=>L.lagOn(n,q)},'../loadBeacon':{beacon:s=>beacons.push(s)}});return {P,beacons};};
+const fresh=(q='')=>{const beacons=[];const P=load('lib/graphics/lagPixels.ts',{'../lagSwitches':{lagOn:n=>L.lagOn(n,q)},'../loadBeacon':{beacon:s=>beacons.push(s)},'./pxClass':load('lib/graphics/pxClass.ts')});return {P,beacons};};
 const S17={cssW:440,cssH:956,dpr:3};
 /** The real 17 Pro Max start period: mostly standing (18-19 ms), some walking (9 ms). */
 const play17=(P,stand,walk)=>{for(let i=0;i<stand;i++){P.pxMoving(false);P.pxSample(18.5);}for(let i=0;i<walk;i++){P.pxMoving(true);P.pxSample(9);}};

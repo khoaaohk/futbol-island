@@ -10,7 +10,7 @@ const J=x=>JSON.parse(JSON.stringify(x));let failed=0;const ok=(name,fn)=>{try{f
 const L=load('lib/lagSwitches.ts');
 const SLOW=Array(300).fill(18),FAST=Array(300).fill(8);
 const stack=(q,work)=>{const beacons=[];const lag={lagOn:n=>L.lagOn(n,q)},lb={beacon:s=>beacons.push(s)};
- const P=load('lib/graphics/lagPixels.ts',{'../lagSwitches':lag,'../loadBeacon':lb});if(P.pxMoving)P.pxMoving(true);for(const w of work)P.pxSample(w);/* rc-lag2: lag_pxmove judges moving frames (pace-real) */
+ const P=load('lib/graphics/lagPixels.ts',{'../lagSwitches':lag,'../loadBeacon':lb,'./pxClass':load('lib/graphics/pxClass.ts')});if(P.pxMoving)P.pxMoving(true);for(const w of work)P.pxSample(w);/* rc-lag2: lag_pxmove judges moving frames (pace-real) */
  const D=load('lib/graphics/detailBudget.ts',{'../lagSwitches':lag,'../loadBeacon':lb,'./lagPixels':P});
  const Q=load('lib/graphics/quality.ts',{'./comicLook':{comicOn:()=>true,urlSearch:()=>''},'../playSession':{graphicsCrashLevel:()=>0,resumedThisSession:()=>false,stepUpPinned:()=>false},'./lagPixels':P,'./detailBudget':D});
  return {P,D,Q,beacons};};

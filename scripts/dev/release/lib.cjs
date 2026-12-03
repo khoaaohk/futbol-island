@@ -169,7 +169,9 @@ function throttleProxy(base, bytesPerSec) {
 const wcPids = () => { try { return cp.execSync("pgrep -f 'WebKitWebProcess|WebContent'").toString().trim().split(/\s+/).map(Number); } catch { return []; } };
 const footprintMB = pid => { try { const s = cp.execSync(`footprint -p ${pid} 2>/dev/null | grep -E "phys_footprint:"`).toString(); const m = /phys_footprint:\s+([\d.]+)\s+(KB|MB|GB|B)/.exec(s); return m ? +m[1] * ({ B: 1, KB: 1024, MB: 1048576, GB: 1073741824 }[m[2]]) / 1048576 : 0; } catch { return 0; } };
 // call before launching WebKit; sampler() sums the footprint (MB) of WebContent processes that appeared after
-function footprintSampler() { const before = new Set(wcPids()); const per = {}; return () => { let t = 0; for (const x of wcPids().filter(x => !before.has(x))) { const v = footprintMB(x); t += v; per[x] = Math.max(per[x] || 0, Math.round(v)); } return Math.round(t); }; }
+// rc-lag2 verify (Dec 2): only WebContent processes first seen within claimMs of the sampler start count (other agents' WebKit pages started
+// later on this shared Mac were added to the total: ~700 MB "peaks"). Call the sampler once right after newPage so the page's process is claimed.
+function footprintSampler(claimMs = 15000) { const before = new Set(wcPids()); const per = {}; const t0 = Date.now(), mine = new Set(), late = new Set(); const f = () => { let t = 0; for (const x of wcPids().filter(x => !before.has(x))) { if (!mine.has(x) && !late.has(x)) (Date.now() - t0 < claimMs ? mine : late).add(x); if (!mine.has(x)) continue; const v = footprintMB(x); t += v; per[x] = Math.max(per[x] || 0, Math.round(v)); } return Math.round(t); }; f.mine = () => mine.size; f.late = () => late.size; return f; }
 
 // ---------- output ----------
 function table(rows, cols) {

@@ -14,7 +14,7 @@ const at = c.str('at', '10,30,120').split(',').map(Number);
 async function oneRun() {
   const sample = L.footprintSampler(), b = await L.launch('webkit');
   try {
-    const ctx = await L.newContext(b, 'iphone', { welcome: true }), p = await ctx.newPage();
+    const ctx = await L.newContext(b, 'iphone', { welcome: true }), p = await ctx.newPage(); sample();
     await L.openTitle(p, base, query);
     const t0 = Date.now(), el = () => (Date.now() - t0) / 1000;
     if (c.opt.title) {
@@ -34,7 +34,7 @@ async function oneRun() {
       await p.waitForTimeout(200);
     }
     const pre = S.filter(s => f0 !== null && s[0] < f0).pop();
-    return { mode: 'play', ready: tReady !== null, title: before, beforeF0: pre ? pre[1] : null, peak: Math.max(...S.map(s => s[1])), plus20: S[S.length - 1][1], f0s: f0 && +f0.toFixed(1), readyS: tReady && +tReady.toFixed(1) };
+    return { mode: 'play', ready: tReady !== null, title: before, beforeF0: pre ? pre[1] : null, peak: Math.max(...S.map(s => s[1])), plus20: S[S.length - 1][1], procs: sample.mine(), otherProcs: sample.late(), f0s: f0 && +f0.toFixed(1), readyS: tReady && +tReady.toFixed(1) };
   } finally { await b.close(); }
 }
 L.run('webkit-mem', async () => {

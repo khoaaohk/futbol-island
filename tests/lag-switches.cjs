@@ -10,8 +10,8 @@ let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){f
 ok('lagOn: res/free/players/gc/npc/panels/lookkeep/rigoff/rigfar default on (lag_<name>=0 off); compile/npcfar/static/shvis/cull default OFF (lag_<name>=1 on); lag=0 all off',()=>{
  const L=load('lib/lagSwitches.ts');
   for(const n of ['res','free','players','gc','area','gov','px','flyres','seabed','ocean','sharp','shallows','feed','lights','matchidle','stadheat','npc','panels','lookkeep','rigoff','rigfar','grid','audio','progs','vsync','gov2','pxmove','hover','roomkeep']){/* lag-pixels Dec 2: px + flyres default on; detail-budget: seabed ocean sharp shallows */assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
-  for(const n of ['compile','npcfar','static','shvis','cull','warm','inkfold','feedfps','stadres']){/* rc-lag1: warm dark; detail-budget: inkfold dark */assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
-  assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npcfar','static','shvis','cull','warm','inkfold','feedfps','stadres']);
+  for(const n of ['compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres']){/* rc-lag1: warm dark; detail-budget: inkfold dark */assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
+  assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres']);assert.deepEqual([...L.LAG_DEFAULT_OFF_CLASS_IPHONE],['warm']);
   // Dec 2 (lag field, lib/perf/frameStats.ts): `field` is a measurement switch, default ON; lag_field=0 (or lag=0) sends nothing
   assert.equal(L.lagOn('field',''),true);assert.equal(L.lagOn('field','?lag_field=0'),false);assert.equal(L.lagOn('field','?lag=0'),false);
 });
@@ -80,4 +80,14 @@ ok('wiring: each fix sits behind its switch',()=>{
  assert.match(prev,/function parkKept\(s:Stage\):boolean\{if\(kept\|\|s\.lost\|\|document\.hidden\)return false;kept=s;keptTimer=setTimeout\(releaseKept,KEEP_MS\);/);assert.match(prev,/const KEEP_MS=5\*60_000;/);
  assert.match(prev,/renderer\.dispose\(\);renderer\.forceContextLoss\(\);canvas\.remove\(\);\}/);
 });
+ok('lag_warm default (rc-lag2 Dec 2): ON on older iPhones / desktop / Android, OFF on 2024+ class iPhones (pxClass PX_CLASS_SIZES); &lag_warm=1 / =0 force on any device',()=>{
+ const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
+ const AND='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',MAC='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+ const dev=(ua,w,h)=>{const g={navigator:{userAgent:ua},screen:{width:w,height:h}};const m={exports:{}};vm.runInNewContext(ts.transpileModule(read('lib/graphics/pxClass.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,...g});return load('lib/lagSwitches.ts',{'./graphics/pxClass':m.exports});};
+ const cases=[['XS 375x812',IOS,375,812,true],['428x926',IOS,428,926,true],['15 Plus 430x932',IOS,430,932,true],['17 Pro Max 440x956',IOS,440,956,false],['landscape 956x440',IOS,956,440,false],['17 402x874',IOS,402,874,false],['Air 420x912',IOS,420,912,false],['desktop',MAC,1440,900,true],['Android',AND,412,915,true],['Android at 440x956',AND,440,956,true]];
+ for(const [n,ua,w,h,want] of cases){const L=dev(ua,w,h);assert.equal(L.lagOn('warm',''),want,n);assert.equal(L.lagOn('warm','lag_warm=1'),true,n+' =1');assert.equal(L.lagOn('warm','lag_warm=0'),false,n+' =0');assert.equal(L.lagOn('warm','lag=0'),false,n+' lag=0');
+  assert.equal(L.lagOn('px',''),true,n+' other switches untouched');}
+ assert.equal(load('lib/graphics/lagPixels.ts',{'./pxClass':load('lib/graphics/pxClass.ts')}).PX_CLASS_SIZES.length,3,'lagPixels re-exports the one table');
+});
+
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('lag-switches: ok');
