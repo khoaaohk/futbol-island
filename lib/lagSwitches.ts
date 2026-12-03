@@ -87,9 +87,13 @@
  *                   deletes their programs, so every pass by a door links the same 16-39 programs again (462 of 666 programs on a tour);
  *                   on = the programs a room's preparation links are kept (+1 use count, lib/graphics/roomKeep.ts): a room prepared again
  *                   finds them in three's cache; bounded by the distinct room programs (~100), picture identical
+ * lag3 (Dec 2 2026, _recovery-nov20/LAG3-DEC2.md):
+ *   lag_music=0     the island music's src, first load and media-element routing start inside the first island input (WebKit: a
+ *                   58-227 ms frame gap on that input); on = they happen under the loading card (lib/audio/islandMusic.ts prepare), the
+ *                   first input only resumes the context + plays the loaded element; same sound, same settings
  */
 import {strongIphonePage} from './graphics/pxClass';
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'music';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres'];/* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */

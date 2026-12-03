@@ -73,6 +73,8 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
    *  resumes a context that already exists (that construction was the 170-250 ms freeze on the first joystick push). The spare is held
    *  SUSPENDED and is invisible to everything (getContext / ready / the music see no context) until the first unlock or getContext()
    *  adopts it, exactly where a context was constructed before: no sound can start earlier than today. */
+  /** lag_music: the context the music may route into before the first gesture (the prepared spare, or the live one); adopts nothing. */
+  function peekContext():AudioContext|null{return disposed?null:context??spare?.c??null;}
   function prepare(){
     if(disposed||context||spare)return;
     try{spare=build();if(spare&&spare.c.state==='running')void spare.c.suspend().catch(()=>{});}catch{spare=null;}
@@ -469,7 +471,7 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
   function dispose(){water.dispose();if(idleFadeTimer!==undefined)clearTimeout(idleFadeTimer);if(idleTimer!==undefined&&typeof clearTimeout==='function')clearTimeout(idleTimer);for(const type of INPUT_EVENTS)document.removeEventListener(type,markInput,{capture:true});document.removeEventListener('fi2-path-cue',pathCue);document.removeEventListener('fi2-job-cue',jobCue);document.removeEventListener('fi2-bottle-pop',bottlePop);document.removeEventListener('fi2-vending-cue',vendingCue);document.removeEventListener('fi2-story-cue',storyCue);disposed=true;debug.disposed=true;silence();if(spare){try{void spare.c.close().catch(()=>{});}catch{}spare=null;}if(context){context.onstatechange=null;void context.close().catch(()=>{});}debug.contextState='closed';}
   /** The sea, once per frame while swimming (a frame with `in:false` winds everything down). */
   function swim(dt:number,frame:WaterSoundFrame){if(frame.in&&idleSuspended&&context?.state==='suspended')wakeIdle();water.update(dt,frame);}
-  return {swim,stadiumCrowd,stadiumHost,waterPlunge:()=>water.plunge(),waterSurface:()=>water.surface(),setMediaPaused(value:boolean){mediaPaused=value;visibility();},debug,getContext,prepare,unlock,setMusicAudible,setIdle,ui,sceneHover,ride,move,stair,boundary,fall,land,impact,ball,match,boost,whaleSong,honk,truck,setVolume,setMuted,visibility,silence,dispose};
+  return {swim,stadiumCrowd,stadiumHost,waterPlunge:()=>water.plunge(),waterSurface:()=>water.surface(),setMediaPaused(value:boolean){mediaPaused=value;visibility();},debug,getContext,peekContext,prepare,unlock,setMusicAudible,setIdle,ui,sceneHover,ride,move,stair,boundary,fall,land,impact,ball,match,boost,whaleSong,honk,truck,setVolume,setMuted,visibility,silence,dispose};
 }
 
 // ---- lib/audio/waterSound (kept in this file: the tests load islandSound.ts alone) ----
