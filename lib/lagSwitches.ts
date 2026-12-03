@@ -99,12 +99,18 @@
  *                   compiles all its remaining objects in one task; on = nearest-to-the-camera first, a rescan every 4 s, an overdue
  *                   room job takes one new program per island frame (cap 16 s), the hover highlight's programs queued first
  *                   (lib/graphics/warmQueue.ts `order`); same programs, same picture
+ * lag4 (Dec 2 2026, _recovery-nov20/LAG4-DEC2.md):
+ *   lag_rt=0        (ON) every pixel-ratio change (standing <-> moving, the step-up, heat / governor steps) re-creates the comic look's
+ *                   screen-size targets in the switch frame (setSize: colour + float depth + post = 3 textures + 2 framebuffers, 11-23 MB);
+ *                   on = one target set per drawing size, at most 2 (standing + moving), made in idle time after the frame; Town holds a
+ *                   switch (<= 400 ms) until its set exists, so the switch frame allocates nothing but the canvas resize; an unused set
+ *                   is freed after 60 s or when a wanted size needs its room (lib/graphics/rtSets.ts); same picture
  */
 import {strongIphonePage} from './graphics/pxClass';
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt'|'areatex';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres','warmlist','step','rt','areatex'];/* first-step stage 2: step ships dark (&lag_step=1 per device) *//* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres','warmlist','step'];/* first-step stage 2: step ships dark (&lag_step=1 per device) *//* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 /** rc-lag2 (Dec 2 2026, coordinator, from the real iPhone XS: the warm halves first-tour freezes): default ON except on 2024+ class
  *  iPhones (graphics/pxClass.ts PX_CLASS_SIZES: no gain on the 17 Pro Max, no proof yet that the fixed warm is harmless there), where

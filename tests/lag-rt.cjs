@@ -8,6 +8,8 @@ const ROOT=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p
 const load=p=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,Map,Set,Number,String});return m.exports;};
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const R=load('lib/graphics/rtSets.ts');
+const LS=(()=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read('lib/lagSwitches.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:()=>({strongIphonePage:()=>false}),URLSearchParams});return m.exports;})();
+ok('lag_rt default ON; lag_rt=0 and lag=0 turn it off (today\'s path)',()=>{assert.equal(LS.lagOn('rt',''),true);assert.equal(LS.lagOn('rt','?lag_rt=0'),false);assert.equal(LS.lagOn('rt','?lag=0'),false);});
 const mk=()=>{const log=[];const S=new R.TargetSets(k=>{log.push('alloc '+k);return {k};},(s,k)=>log.push('free '+k));return {S,log};};
 
 ok('sizes as three rounds them; bytes per set (colour + float depth + post = 12 B/px)',()=>{
@@ -35,11 +37,17 @@ ok('free: unwanted and undrawn for 60 s -> freed in idle; the last drawn and the
  S.setWanted([]);S.take('b',61000);/* last = b */assert.equal(S.idle(200000),'free');assert.deepEqual([...S.keys()],['b']);
 });
 
-ok('heat tier: a tier\'s sizes are made when first announced and freed 60 s after the tier is left',()=>{
- const {S}=mk();S.take('t0s',0);S.setWanted(['t0s','t0m']);S.idle(1);
- S.setWanted(['t1s','t1m']);assert.equal(S.idle(2),'alloc');assert.equal(S.idle(3),'alloc');S.take('t1m',4);
- assert.equal(S.keys().length,4,'peak 4 sets only while both tiers are recent');
- S.idle(60004);assert.deepEqual([...S.keys()].sort(),['t1m','t1s']);
+ok('heat tier / step-up: never more than 2 sets; an unwanted set makes room in idle time; the switch frame allocates nothing',()=>{
+ const {S,log}=mk();let peak=0;const tick=t=>{S.idle(t);peak=Math.max(peak,S.size);};
+ // before the step-up: 2.0 standing / 1.75 moving
+ S.take('s20',0);S.setWanted(['s20','s175']);tick(1);S.take('s175',2);S.take('s20',3);
+ // step-up: 2.5 / 2.0 wanted; 1.75 (unwanted, not last) is freed first, then 2.5 is made; then the switch to 2.5 allocates nothing
+ S.setWanted(['s25','s20']);assert.equal(S.idle(4),'free');assert.equal(S.idle(5),'alloc');const n=log.length;S.take('s25',6);S.take('s20',7);S.take('s25',8);assert.equal(log.length,n);
+ // a heat step down to 2.0 / 1.75 while standing at 2.5: 2.0 exists (switch at once), 2.5 then makes room for 1.75
+ S.setWanted(['s20','s175']);S.take('s20',9);tick(10);tick(11);assert.deepEqual([...S.keys()].sort(),['s175','s20']);
+ assert.ok(peak<=2,'peak '+peak);assert.equal(S.misses,1,'only frame 0');
+ // the 60 s rule still frees a lone unwanted set
+ S.setWanted(['s20']);S.take('s20',12);assert.equal(S.idle(60000),null);assert.equal(S.idle(60011),'free');assert.deepEqual([...S.keys()],['s20']);
 });
 
 ok('RatioGate: waits until ready (one frame), applies at once when ready, gives up after 400 ms',()=>{

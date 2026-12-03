@@ -6,9 +6,12 @@
  *  - `wanted` keys (the device's standing + moving size at the current tier, and a size Town is about to switch to) are allocated in
  *    idle time (`idle()`, called from a task after the island's frame), at most one set per call.
  *  - `get` never allocates; `take` allocates only on a miss (counted: `misses`), i.e. a size nobody announced.
- *  - a set neither wanted nor drawn for `freeMs` (60 s) is freed; the set drawn last is never freed.
+ *  - a set neither wanted nor drawn for `freeMs` (60 s) is freed; at most RT_CAP (2) sets: an unwanted one makes room for a wanted one
+ *    (in idle time, never in a switch frame); the set drawn last is never freed.
  */
 export const RT_FREE_MS=60000;
+/** At most this many sets (today = 1): the standing + the moving size. */
+export const RT_CAP=2;
 export type RtKey=string;
 export const rtKey=(w:number,h:number):RtKey=>w+'x'+h;
 /** Drawing size of the island viewport (CSS px) at `ratio`, as three computes it (WebGLRenderer.setViewport: multiplyScalar(ratio).round()). */
@@ -19,7 +22,7 @@ export class TargetSets<S>{
  private sets=new Map<RtKey,{s:S;used:number}>();
  private want=new Set<RtKey>();
  misses=0;allocs=0;frees=0;last:RtKey|null=null;
- constructor(private alloc:(key:RtKey)=>S,private free:(s:S,key:RtKey)=>void,private freeMs=RT_FREE_MS){}
+ constructor(private alloc:(key:RtKey)=>S,private free:(s:S,key:RtKey)=>void,private freeMs=RT_FREE_MS,private cap=RT_CAP){}
  /** The sizes the device will draw at next (replaces the previous list; the old ones age out after freeMs). */
  setWanted(keys:readonly RtKey[]){if(keys.length===this.want.size&&keys.every(k=>this.want.has(k)))return;this.want=new Set(keys);}
  /** Add one size to the wanted list (Town is about to switch to it). */
@@ -34,13 +37,19 @@ export class TargetSets<S>{
  private make(key:RtKey,now:number):S{const s=this.alloc(key);this.allocs++;this.sets.set(key,{s,used:now});return s;}
  /** A wanted size without a set (the next idle allocation), or null. */
  pending():RtKey|null{for(const k of this.want)if(!this.sets.has(k))return k;return null;}
- /** Idle work: allocate ONE missing wanted set, else free the sets nobody wants or drew for freeMs. Returns what it did. */
+ /** Idle work, ONE step per call: (1) free a set nobody wants or drew for freeMs, or the least recently drawn unwanted set when a wanted
+  *  size needs room (at most `cap` sets: memory = today's largest set + one); (2) else allocate one missing wanted set. */
  idle(now:number):'alloc'|'free'|null{
-  const k=this.pending();if(k!==null){this.make(k,now);return 'alloc';}
-  let did:'free'|null=null;
-  for(const [key,e] of this.sets){if(key===this.last||this.want.has(key))continue;if(now-e.used>=this.freeMs){this.free(e.s,key);this.sets.delete(key);this.frees++;did='free';}}
-  return did;
+  const k=this.pending();let lru:RtKey|null=null,lruAt=Infinity;
+  for(const [key,e] of this.sets){if(key===this.last||this.want.has(key))continue;
+   if(now-e.used>=this.freeMs){this.drop(key);return 'free';}
+   if(e.used<lruAt){lruAt=e.used;lru=key;}}
+  if(k===null)return null;
+  if(this.sets.size>=this.cap){if(lru===null)return null;this.drop(lru);return 'free';}
+  this.make(k,now);return 'alloc';
  }
+ private drop(key:RtKey){const e=this.sets.get(key);if(!e)return;this.free(e.s,key);this.sets.delete(key);this.frees++;}
+ get size(){return this.sets.size;}
  keys(){return [...this.sets.keys()];}
  each(fn:(s:S,key:RtKey)=>void){for(const [k,e] of this.sets)fn(e.s,k);}
  clear(){for(const [k,e] of this.sets)this.free(e.s,k);this.sets.clear();}
