@@ -148,7 +148,11 @@ export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const
 const now=()=>{try{return performance.now();}catch{return Date.now();}};
 const hidden=()=>{try{return typeof document!=='undefined'&&!!document.hidden;}catch{return false;}};
 const islandPaused=()=>{try{return isVideoPlaying();}catch{return false;}};
-const offline=()=>{try{return typeof navigator!=='undefined'&&navigator.onLine===false;}catch{return false;}};
+/* Dec 3 2026: navigator.onLine is NOT trusted any more. A desktop Chrome that was online reported onLine === false for a whole session
+ * (seen on the owner's Mac): the planner then never fetched one pack after the arrival set, so 47 of 96 packs (the town's buildings, the
+ * pitches, the lighthouse) never arrived and stayed missing. A truly offline device costs only failed fetches, which already back off
+ * (RETRY_MIN_MS .. RETRY_MAX_MS), so the flag bought nothing. */
+const offline=()=>false;
 /** Packs holding a missing chunk the player needs NOW: within KEEP_R (ring) or in the walk camera's padded frustum within FILL_R. */
 function urgentPacks():Set<string>{
  const out=new Set<string>(),api=S.api;if(!api||!Number.isFinite(S.px))return out;
