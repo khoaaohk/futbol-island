@@ -36,4 +36,20 @@ ok('wiring: ROOT_VIEW_BOOT bounces first and skips the crash / resume boot on th
  assert.match(r('components/privacy/PrivacySheetPage.tsx'),/location\.assign\(keepMuCoop\('\/play'\)\)/);
  assert.match(r('next.config.mjs'),/const COOP_PLAY_FOR_EVERYONE = false;/);
 });
+ok('WebKit + ?mu_coop=1: beforeunload runs the page pagehide listeners once (a real pagehide after it is swallowed; pageshow re-arms); not in Chrome / without the switch',()=>{
+ const mk=(ua,search='?mu_coop=1')=>{const L={};const sb={location:{search,hash:'',replace(){}},navigator:{userAgent:ua},performance:{getEntriesByType:()=>[{type:'navigate'}]},sessionStorage:{getItem:()=>null,setItem(){}},Date};
+  sb.addEventListener=(t,f)=>{(L[t]=L[t]||[]).push(f);};
+  sb.PageTransitionEvent=class{constructor(t,o){this.type=t;this.persisted=o.persisted;this.isTrusted=false;this.stopped=false;}stopImmediatePropagation(){this.stopped=true;}};
+  sb.dispatchEvent=e=>{for(const f of L[e.type]||[]){if(e.stopped)break;f(e);}};sb.window=sb;vm.runInNewContext(M.MU_BOUNCE_BOOT,sb);return {L,sb};};
+ const SAFARI='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+ const {L,sb}=mk(SAFARI);let runs=0;sb.addEventListener('pagehide',()=>runs++);
+ const real=()=>{const e={type:'pagehide',isTrusted:true,stopped:false,stopImmediatePropagation(){this.stopped=true;}};sb.dispatchEvent(e);};
+ sb.dispatchEvent({type:'beforeunload',defaultPrevented:false});assert.equal(runs,1,'synthetic pagehide ran the listeners');
+ sb.dispatchEvent({type:'beforeunload',defaultPrevented:false});assert.equal(runs,1,'once');real();assert.equal(runs,1,'the real pagehide after it is swallowed');
+ sb.dispatchEvent({type:'pageshow'});real();assert.equal(runs,2,'after a restore a plain pagehide runs');
+ sb.dispatchEvent({type:'beforeunload',defaultPrevented:true});assert.equal(runs,2,'a cancelled leave runs nothing');
+ assert.equal(mk('Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36').L.beforeunload,undefined,'Chrome: none');
+ assert.equal(mk(SAFARI,'').L.beforeunload,undefined,'no switch: none');assert(mk(SAFARI,'?mu_coop=1&mu_bounce=0').L.beforeunload,'mu_bounce=0 keeps the pagehide fix');
+ assert(mk('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1').L.beforeunload,'Chrome on iOS is WebKit: on');
+});
 console.log(`mu-coop: ${n} passed`);

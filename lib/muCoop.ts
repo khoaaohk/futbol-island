@@ -11,8 +11,18 @@ export function keepMuCoop(url:string):string{if(!muCoopOn()||/[?&]mu_coop=/.tes
  * ways (no history entry). No loop: the page mu-r.html replaces back to is a 'navigate', not a 'reload', and a sessionStorage stamp
  * blocks a second bounce within 10 s. The rest of the pre-paint boot (crash marks, resume) is skipped on the page that bounces, so
  * it runs once, on the page that stays (lib/rootView.ts ROOT_VIEW_BOOT). Pre-paint, ES5.
+ *
+ * pagehide on a COOP leave (WebKit, measured Dec 3 2026, scripts/dev/mem/coop-check.cjs): when /play is left for a page in another
+ * browsing-context group (a process swap), WebKit fires ONLY beforeunload in the old page: no pagehide, no hidden visibilitychange, no
+ * unload. Every pagehide job (saves, the play marker's `left`, the load mark that the crash boot reads, the crash record, analytics,
+ * the multiplayer leave) was skipped: the next /play counted a false "died" load (fi2-crash-v1=1). Chrome fires pagehide as usual. So
+ * in WebKit with ?mu_coop=1, beforeunload dispatches ONE synthetic pagehide (persisted:false) to the page's own listeners, and a real
+ * pagehide after it (a same-process leave such as a reload) is swallowed so the jobs run once; a restore (pageshow) re-arms it.
  */
 export const MU_BOUNCE_PAGE='/mu-r.html',MU_BOUNCE_KEY='fi2-mu-bounce',MU_BOUNCE_GUARD_MS=10_000;
-export const MU_BOUNCE_BOOT=`var fiMB=0;try{var mq=location.search;if(/[?&]mu_coop=1(&|$)/.test(mq)&&!/[?&]mu_bounce=0(&|$)/.test(mq)){var mt='';try{mt=performance.getEntriesByType('navigation')[0].type}catch(e){}`
+export const MU_BOUNCE_BOOT=`var fiMB=0;try{var mq=location.search;if(/[?&]mu_coop=1(&|$)/.test(mq)){if(!/[?&]mu_bounce=0(&|$)/.test(mq)){var mt='';try{mt=performance.getEntriesByType('navigation')[0].type}catch(e){}`
  +`var mS=sessionStorage,mb=Number(mS.getItem(${JSON.stringify(MU_BOUNCE_KEY)}))||0,mn=Date.now();`
- +`if(mt==='reload'&&!(mn>=mb&&mn-mb<${MU_BOUNCE_GUARD_MS})&&(mS.getItem('fi2-playing-v1')||mS.getItem('fi2-in-game'))){mS.setItem(${JSON.stringify(MU_BOUNCE_KEY)},String(mn));fiMB=1;location.replace(${JSON.stringify(MU_BOUNCE_PAGE)}+mq+location.hash)}}}catch(e){}`;
+ +`if(mt==='reload'&&!(mn>=mb&&mn-mb<${MU_BOUNCE_GUARD_MS})&&(mS.getItem('fi2-playing-v1')||mS.getItem('fi2-in-game'))){mS.setItem(${JSON.stringify(MU_BOUNCE_KEY)},String(mn));fiMB=1;location.replace(${JSON.stringify(MU_BOUNCE_PAGE)}+mq+location.hash)}}`
+ +`if(!fiMB&&/AppleWebKit/.test(navigator.userAgent)&&!/Chrome\\//.test(navigator.userAgent)){var fiPH=0;`
+ +`addEventListener('pagehide',function(e){if(e.isTrusted&&fiPH){fiPH=0;e.stopImmediatePropagation()}},true);addEventListener('pageshow',function(){fiPH=0});`
+ +`addEventListener('beforeunload',function(e){if(e.defaultPrevented||fiPH)return;fiPH=1;try{dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false}))}catch(x){fiPH=0}})}}}catch(e){}`;
