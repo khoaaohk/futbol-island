@@ -7,7 +7,8 @@
  * own teardown runs (its disposers, the scene sweep, renderer.dispose: loops stop, references drop) WITHOUT losing the WebGL context
  * (measured: WEBGL_lose_context at pagehide made WebKit keep ~350 MB of GPU memory after the page went; `&mu_lose=1` to try it), the
  * title warm is released, and a page restored from the back / forward cache after that reloads its route (never a dead canvas).
- * `&mem_unload=0` (or `&mem=0`) = today's behaviour.
+ * OPT-IN since Dec 3 (`&mem_unload=1`; `&mem=0` wins): measured, the teardown made a same-tab reload stack the old heap 2 of 3 times
+ * (0 of 3 without it); COOP alone fixed every navigation kind.
  *
  * Order (owner rule: saves first): the teardown runs AFTER every pagehide listener of the page (the save sync, Town's departure /
  * play-mark writes, lib/playSession.ts load marks, analytics): pagehide only arms it; it runs on the hidden visibilitychange that the

@@ -42,15 +42,15 @@ async function oneRun() {
   try {
     const ctx = await L.newContext(b, 'iphone', { welcome: true }); await ctx.addInitScript(LOG); if (INJ === 'lose') await ctx.addInitScript(LOSE);
     let p = await ctx.newPage(); smp();
-    await L.openTitle(p, base); const l1 = await watchLoad(p, smp); R.peak1 = l1.peak; R.ready1 = l1.readyS;
+    await L.openTitle(p, base, process.env.MU_Q || ""); const l1 = await watchLoad(p, smp); R.peak1 = l1.peak; R.ready1 = l1.readyS;
     const h1 = await hold(p, smp, Math.max(0, PLAY - 20)); R.steady1 = h1.end;
     smp.claim(); if (kind === 'reload') { await p.evaluate(() => location.reload()); }
     else if (kind === 'privacy-back' || kind === 'privacy-link') { await p.goto(base + '/privacy', { waitUntil: 'load' }); R.away = (await hold(p, smp, 15)).end;
       if (kind === 'privacy-back') { smp.claim(); await p.goBack({ waitUntil: 'commit' }).catch(() => {}); }
       else { smp.claim(); await p.evaluate(() => { let a = document.querySelector('a[href="/play"]'); if (!a) { a = document.createElement('a'); a.href = '/play'; a.textContent = 'play'; document.body.appendChild(a); } a.click(); }); } }
     else if (kind === 'arcade-back') { await p.goto(base + '/arcade?game=kitrush', { waitUntil: 'load' }); R.away = (await hold(p, smp, 15)).end; smp.claim(); await p.goBack({ waitUntil: 'commit' }).catch(() => {}); }
-    else if (kind === 'blank90') { await p.goto('about:blank'); R.away5 = (await hold(p, smp, 5)).end; R.away = (await hold(p, smp, 85)).end; smp.claim(); await p.goto(base + '/play', { waitUntil: 'commit' }); }
-    else if (kind === 'newtab') { const old = p; await old.close(); await new Promise(r => setTimeout(r, 3000)); R.away = smp(); smp.claim(); p = await ctx.newPage(); await p.goto(base + "/play", { waitUntil: "commit" }); }
+    else if (kind === 'blank90') { await p.goto('about:blank'); R.away5 = (await hold(p, smp, 5)).end; R.away = (await hold(p, smp, 85)).end; smp.claim(); await p.goto(base + "/play" + (process.env.MU_Q ? "?" + process.env.MU_Q : ""), { waitUntil: "commit" }); }
+    else if (kind === 'newtab') { const old = p; await old.close(); await new Promise(r => setTimeout(r, 3000)); R.away = smp(); smp.claim(); p = await ctx.newPage(); await p.goto(base + "/play" + (process.env.MU_Q ? "?" + process.env.MU_Q : ""), { waitUntil: "commit" }); }
     const t2 = Date.now(); const l2 = await watchLoad(p, smp); R.peak2 = l2.peak; R.ready2 = l2.readyS; R.plus20b = l2.plus20; R.tl2 = l2.tl;
     R.log = await p.evaluate(() => sessionStorage.getItem('mu-log')).catch(() => null); R.procs = smp.mine(); R.secs2 = Math.round((Date.now() - t2) / 1000);
   } catch (e) { R.err = String(e).slice(0, 200); } finally { await b.close(); }
