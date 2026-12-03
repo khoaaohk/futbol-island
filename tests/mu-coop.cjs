@@ -53,4 +53,11 @@ ok('WebKit + ?mu_coop=1: beforeunload runs the page pagehide listeners once (a r
  assert.equal(mk(SAFARI,'').L.beforeunload,undefined,'no switch: none');assert(mk(SAFARI,'?mu_coop=1&mu_bounce=0').L.beforeunload,'mu_bounce=0 keeps the pagehide fix');
  assert(mk('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1').L.beforeunload,'Chrome on iOS is WebKit: on');
 });
+ok('the flip (NEXT_PUBLIC_MU_COOP_ALL=1, from next.config COOP_PLAY_FOR_EVERYONE): bounce + pagehide fix without the query; links unchanged',()=>{
+ process.env.NEXT_PUBLIC_MU_COOP_ALL='1';let A;try{A=load('lib/muCoop.ts');}finally{delete process.env.NEXT_PUBLIC_MU_COOP_ALL;}
+ assert.equal(A.MU_COOP_ALL,true);withSearch('',()=>{assert.equal(A.muCoopOn(),true);assert.equal(A.keepMuCoop('/play?from=arcade'),'/play?from=arcade');});
+ const m=new Map([['fi2-playing-v1','{}']]);let got=null;vm.runInNewContext(A.MU_BOUNCE_BOOT,{location:{search:'',hash:'',replace:u=>{got=u;}},navigator:{userAgent:'x'},performance:{getEntriesByType:()=>[{type:'reload'}]},sessionStorage:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,v)},Date});
+ assert.equal(got,'/mu-r.html');assert.match(r('next.config.mjs'),/NEXT_PUBLIC_MU_COOP_ALL: COOP_PLAY_FOR_EVERYONE && process\.env\.MEM_UNLOAD_COOP !== '0' \? '1' : ''/);
+ assert.equal(M.MU_COOP_ALL,false,'default build: dark');
+});
 console.log(`mu-coop: ${n} passed`);

@@ -1,8 +1,10 @@
 // mem_unload COOP test switch (Dec 3 2026, _recovery-nov20/MEM-UNLOAD-DEC2.md): next.config.mjs sends Cross-Origin-Opener-Policy
 // on /play only when the URL has ?mu_coop=1 (DARK until a real iPhone ran it). The game's own rebuilt links back to /play (room exits
 // through withComicQuery, the privacy page opened directly) carry it, so a phone test session keeps it on every return to the island.
-export function muCoopOn():boolean{try{return new URLSearchParams(location.search).get('mu_coop')==='1';}catch{return false;}}
-export function keepMuCoop(url:string):string{if(!muCoopOn()||/[?&]mu_coop=/.test(url))return url;const h=url.indexOf('#'),base=h<0?url:url.slice(0,h),hash=h<0?'':url.slice(h);return `${base}${base.includes('?')?'&':'?'}mu_coop=1${hash}`;}
+/** next.config.mjs COOP_PLAY_FOR_EVERYONE (the flip): COOP on every /play, so the client half runs without the query too. */
+export const MU_COOP_ALL=process.env.NEXT_PUBLIC_MU_COOP_ALL==='1';
+export function muCoopOn():boolean{if(MU_COOP_ALL)return true;try{return new URLSearchParams(location.search).get('mu_coop')==='1';}catch{return false;}}
+export function keepMuCoop(url:string):string{if(MU_COOP_ALL||!muCoopOn()||/[?&]mu_coop=/.test(url))return url;const h=url.indexOf('#'),base=h<0?url:url.slice(0,h),hash=h<0?'':url.slice(h);return `${base}${base.includes('?')?'&':'?'}mu_coop=1${hash}`;}
 /**
  * The reload case (Dec 3 2026): COOP gives /play a fresh web process when it is entered from, or left for, another page, but NOT on a
  * same-URL reload (same browsing-context group: WebKit keeps the process, so the old game's JS heap can stay under the new load).
@@ -20,7 +22,7 @@ export function keepMuCoop(url:string):string{if(!muCoopOn()||/[?&]mu_coop=/.tes
  * pagehide after it (a same-process leave such as a reload) is swallowed so the jobs run once; a restore (pageshow) re-arms it.
  */
 export const MU_BOUNCE_PAGE='/mu-r.html',MU_BOUNCE_KEY='fi2-mu-bounce',MU_BOUNCE_GUARD_MS=10_000;
-export const MU_BOUNCE_BOOT=`var fiMB=0;try{var mq=location.search;if(/[?&]mu_coop=1(&|$)/.test(mq)){if(!/[?&]mu_bounce=0(&|$)/.test(mq)){var mt='';try{mt=performance.getEntriesByType('navigation')[0].type}catch(e){}`
+export const MU_BOUNCE_BOOT=`var fiMB=0;try{var mq=location.search;if(${MU_COOP_ALL?'true':'/[?&]mu_coop=1(&|$)/.test(mq)'}){if(!/[?&]mu_bounce=0(&|$)/.test(mq)){var mt='';try{mt=performance.getEntriesByType('navigation')[0].type}catch(e){}`
  +`var mS=sessionStorage,mb=Number(mS.getItem(${JSON.stringify(MU_BOUNCE_KEY)}))||0,mn=Date.now();`
  +`if(mt==='reload'&&!(mn>=mb&&mn-mb<${MU_BOUNCE_GUARD_MS})&&(mS.getItem('fi2-playing-v1')||mS.getItem('fi2-in-game'))){mS.setItem(${JSON.stringify(MU_BOUNCE_KEY)},String(mn));fiMB=1;location.replace(${JSON.stringify(MU_BOUNCE_PAGE)}+mq+location.hash)}}`
  +`if(!fiMB&&/AppleWebKit/.test(navigator.userAgent)&&!/Chrome\\//.test(navigator.userAgent)){var fiPH=0;`
