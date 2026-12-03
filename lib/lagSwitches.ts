@@ -104,7 +104,8 @@
  *                   screen-size targets in the switch frame (setSize: colour + float depth + post = 3 textures + 2 framebuffers, 11-23 MB);
  *                   on = one target set per drawing size, at most 2 (standing + moving), made in idle time after the frame; Town holds a
  *                   switch (<= 400 ms) until its set exists, so the switch frame allocates nothing but the canvas resize; an unused set
- *                   is freed after 60 s or when a wanted size needs its room (lib/graphics/rtSets.ts); same picture
+ *                   is freed after 60 s or when a wanted size needs its room (lib/graphics/rtSets.ts); same picture. Default OFF on 2024+
+ *                   class iPhones (LAG_DEFAULT_OFF_CLASS_IPHONE: their second set is +31.5 MB); &lag_rt=1 forces it there
  */
 import {strongIphonePage} from './graphics/pxClass';
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt';
@@ -115,7 +116,7 @@ function search():string{try{if(typeof window==='undefined'||!window.location)re
 /** rc-lag2 (Dec 2 2026, coordinator, from the real iPhone XS: the warm halves first-tour freezes): default ON except on 2024+ class
  *  iPhones (graphics/pxClass.ts PX_CLASS_SIZES: no gain on the 17 Pro Max, no proof yet that the fixed warm is harmless there), where
  *  these stay default OFF. Per device &lag_warm=1 / =0 still forces. ROLLBACK for everyone: put 'warm' back in LAG_DEFAULT_OFF. */
-export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm'];
+export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm','rt'];/* lag4: rt off on 2024+ class iPhones (17 Pro Max: +31.5 MB for its 3.0 / 2.5 sets, no switch freeze measured there) */
 const classIphone=():boolean=>{try{return typeof strongIphonePage==='function'&&strongIphonePage();}catch{return false;}};
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name)||LAG_DEFAULT_OFF_CLASS_IPHONE.includes(name)&&classIphone();try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();
