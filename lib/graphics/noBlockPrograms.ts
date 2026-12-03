@@ -39,14 +39,14 @@ import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
 
 export const NB_THREE_REVISION='169';
-export const MAX_WAIT_MS=2000,POLL_GAP_MS=12,EPISODE_GAP_MS=500,POLLS_PER_RENDER=12,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,SKIP_BEACON_GAP_MS=5000;
+export const MAX_WAIT_MS=2000,POLL_GAP_MS=33,EPISODE_GAP_MS=500,POLLS_PER_RENDER=12,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,SKIP_BEACON_GAP_MS=5000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown};
 type PState={born:number;done:boolean;lastPoll:number;firstSkip:number;lastSkip:number;kind:number;p:Prog};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
 export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean};
-export type NbStats={ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number};
+export type NbStats={ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;firstUseMs:number;firstUseMaxMs:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean};
 
 const PENDING={nbPending:true};
@@ -64,10 +64,12 @@ export function kindOf(o:any,g:any,rt:unknown):number{
 
 const _s=new T.Sphere(),_c=new T.Vector3();
 /** The essential rule (see the header). Cheap enough: it only runs for a draw whose program is pending. */
-export function essentialDraw(o:any,cam:any,scene:unknown,geo?:any):boolean{
+export function essentialDraw(o:any,cam:any,scene:unknown,geo?:any,mat?:any):boolean{
  if(scene===null||scene===undefined)return false;// shadow map / depth passes
  if(cam&&cam.isOrthographicCamera)return true;// full-screen passes, HUD
  for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name==='main-character'||(a.userData&&a.userData.nbEssential))return true;}
+ // by size only an opaque Mesh (sky, sea, ground, a wall): never transparent decals / sparkles / glints, points or lines spread over an area
+ const m=mat||o.material;if(!o.isMesh||!m||(Array.isArray(m)?m.some((x:any)=>x&&x.transparent):m.transparent))return false;
  const g=geo||o.geometry;if(!g||!cam)return false;
  try{
   if(!g.boundingSphere)g.computeBoundingSphere();const bs=g.boundingSphere;if(!bs||!(bs.radius>=0))return false;
@@ -93,7 +95,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  if(!Array.isArray(programs)||typeof renderer.renderBufferDirect!=='function'){console.error('lag_noblock: renderer shape changed: NOT installed');beacon('nb:shape');return null;}
  const production=opts.production??(typeof process!=='undefined'&&process.env&&process.env.NODE_ENV==='production');
  if(production&&renderer.debug)renderer.debug.checkShaderErrors=false;
- const stats:NbStats={ext:parallel?1:0,waited:0,maxWaitMs:0,skippedDraws:0,standIns:0,blocks:0,timeouts:0,pending:0};lastStats=stats;
+ const stats:NbStats={ext:parallel?1:0,waited:0,maxWaitMs:0,skippedDraws:0,standIns:0,blocks:0,timeouts:0,pending:0,pollMs:0,pollMaxMs:0,firstUseMs:0,firstUseMaxMs:0};lastStats=stats;
  let log:unknown[][]|null=null;try{if(typeof window!=='undefined'){(window as any).__fiNb=stats;if(/[?&]nb_log=1/.test(window.location.search))log=(window as any).__fiNbLog=[];}}catch{}// the measurement harness reads the counters (tiny, read-only use)
  const states=new WeakMap<Prog,PState>();
  let active=0,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
@@ -103,7 +105,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  const finish=(S:PState,t:number)=>{
   S.done=true;stats.pending=Math.max(0,stats.pending-1);S.kind=cObj?kindOf(cObj,cGeo,renderer.getRenderTarget()):-1;
   if(S.firstSkip>=0){const w=(t-S.lastSkip<=EPISODE_GAP_MS?t:S.lastSkip)-S.firstSkip;if(w>stats.maxWaitMs)stats.maxWaitMs=w;finishes++;
-   if(finishes<=3||t-skipBeaconAt>=SKIP_BEACON_GAP_MS){skipBeaconAt=t;beacon(`nb:skip ${stats.waited} ${Math.round(stats.maxWaitMs)}`);}}
+   if(finishes<=3||t-skipBeaconAt>=SKIP_BEACON_GAP_MS){skipBeaconAt=t;beacon(`nb:skip ${stats.waited} ${Math.round(stats.maxWaitMs)}`);beacon(`nb:wait poll ${Math.round(stats.pollMaxMs)}/${Math.round(stats.pollMs)} first ${Math.round(stats.firstUseMaxMs)}/${Math.round(stats.firstUseMs)}`);}}
  };
  /** A ready program of the same material for the same kind of object (the most recent one), or null. */
  const standIn=(pending:PState):PState|null=>{
@@ -113,22 +115,25 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   map.forEach(p=>{const S=states.get(p);if(S&&S!==pending&&S.done&&S.kind===k&&(!best||(S.p.id??0)>(best.p.id??0)))best=S;});
   return best;
  };
+ /** COMPLETION_STATUS_KHR through three's cached isReady (the one poller), timed: on WebKit a status read can wait behind the GPU process' queue. */
+ const poll=(S:PState,t:number):boolean=>{S.lastPoll=t;const t0=now();let ready=true;try{ready=!S.p.isReady||!!S.p.isReady();}catch{ready=true;}const dt=now()-t0;stats.pollMs+=dt;if(dt>stats.pollMaxMs)stats.pollMaxMs=dt;return ready;};
  /** The gate in front of a pending program's first use. Returns normally = go ahead (first use runs); throws PENDING = skip. */
  const gate=(S:PState)=>{
   if(!active||!inDraw){S.done=true;stats.pending=Math.max(0,stats.pending-1);return;}// outside the island frame: today's path
   const t=now(),f=renderStamp();
   if(parallel){
-   if(t-S.lastPoll>=POLL_GAP_MS&&pollsLeft>0){S.lastPoll=t;pollsLeft--;let ready=true;try{ready=!S.p.isReady||!!S.p.isReady();}catch{ready=true;}if(ready){finish(S,t);return;}}
+   if(t-S.lastPoll>=POLL_GAP_MS&&pollsLeft>0){pollsLeft--;if(poll(S,t)){finish(S,t);return;}}
   }else if(f!==spreadRender&&t-spreadAt>=SPREAD_MS){spreadAt=t;spreadRender=f;finish(S,t);return;}// no KHR: one per render and per SPREAD_MS
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
   if(standIn(S)){pendingHit=S;throw PENDING;}
-  if(essentialDraw(cObj,cCam,cScene,cGeo)){if(!parallel){spreadAt=t;spreadRender=f;}finish(S,t);noteBlock(S,parallel?'essential':'spread');return;}
+  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)){if(parallel&&S.lastPoll!==t&&poll(S,t)){finish(S,t);return;}// essential: one poll past the budget before blocking
+  if(!parallel){spreadAt=t;spreadRender=f;}finish(S,t);noteBlock(S,parallel?'essential':'spread');return;}
   pendingHit=S;throw PENDING;
  };
  const wrap=(p:Prog)=>{
   if(!p||states.has(p))return;const S:PState={born:now(),done:false,lastPoll:-1e9,firstSkip:-1,lastSkip:-1e9,kind:-1,p};states.set(p,S);stats.pending++;
   const gu=p.getUniforms,ga=p.getAttributes;
-  p.getUniforms=function(this:Prog){if(!S.done)gate(S);if(S.kind<0&&cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());return gu.call(this);};
+  p.getUniforms=function(this:Prog){if(!S.done){gate(S);const t0=now(),u=gu.call(this),dt=now()-t0;stats.firstUseMs+=dt;if(dt>stats.firstUseMaxMs)stats.firstUseMaxMs=dt;if(S.kind<0&&cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());return u;}if(S.kind<0&&cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());return gu.call(this);};
   p.getAttributes=function(this:Prog){if(!S.done)gate(S);return ga.call(this);};
  };
  const push0=programs.push;

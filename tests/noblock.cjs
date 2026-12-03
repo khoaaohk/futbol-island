@@ -38,7 +38,7 @@ ok('pending: not drawn, polled with isReady only; after completion drawn next fr
  const r=fake(),a=far('a');r.frame([a]);assert.equal(drawn(r,'a').length,0);assert.equal(r.firstUses.length,0);assert.equal(r.nb.stats.waited,1);
  for(let i=0;i<5;i++){r.tick(33);r.frame([a]);}assert.equal(drawn(r,'a').length,0);assert.equal(r.firstUses.length,0);
  r.programs[0].link();r.tick(33);r.frame([a]);assert.equal(drawn(r,'a').length,1);assert.deepEqual(blocking(r),[]);
- assert.ok(r.nb.stats.maxWaitMs>=190&&r.nb.stats.maxWaitMs<=200,String(r.nb.stats.maxWaitMs));assert.ok(r.beacons.includes('nb:ext 1'));assert.ok(r.beacons.some(b=>/^nb:skip 1 19\d$/.test(b)),r.beacons.join());
+ assert.ok(r.nb.stats.maxWaitMs>=190&&r.nb.stats.maxWaitMs<=200,String(r.nb.stats.maxWaitMs));assert.ok(r.beacons.includes('nb:ext 1'));assert.ok(r.beacons.some(b=>/^nb:skip 1 19\d$/.test(b)),r.beacons.join());assert.ok(r.beacons.some(b=>/^nb:wait poll \d+\/\d+ first \d+\/\d+$/.test(b)));
  r.tick(33);r.frame([a]);assert.equal(drawn(r,'a').length,2);});
 ok('poll caps: one program drawn by 50 objects is polled once per render; 30 pending programs: <= POLLS_PER_RENDER polls per render',()=>{
  const r=fake(),mat=new T.MeshStandardMaterial({name:'shared'}),list=[];for(let i=0;i<50;i++)list.push(far('s'+i,mat));
@@ -59,6 +59,8 @@ ok('essential rule: main-character subtree, nbEssential, ortho camera, camera in
  const sky=new T.Mesh(new T.SphereGeometry(500),new T.MeshBasicMaterial({name:'sky'}));sky.name='sky';sky.updateMatrixWorld();r.frame([sky]);assert.equal(drawn(r,'sky').length,1);
  const wall=new T.Mesh(new T.BoxGeometry(20,20,1),new T.MeshBasicMaterial({name:'wall'}));wall.name='wall';wall.position.set(0,0,-12);wall.updateMatrixWorld();r.frame([wall]);assert.equal(drawn(r,'wall').length,1);
  const small=far('small');r.frame([small]);assert.equal(drawn(r,'small').length,0);
+ const decal=new T.Mesh(new T.PlaneGeometry(400,400),new T.MeshBasicMaterial({name:'decal',transparent:true}));decal.name='decal';decal.updateMatrixWorld();r.frame([decal]);assert.equal(drawn(r,'decal').length,0,'transparent: never essential by size');
+ const pts=new T.Points(new T.SphereGeometry(500),new T.PointsMaterial({name:'pts'}));pts.name='pts';pts.updateMatrixWorld();assert.equal(NB.essentialDraw(pts,r.cam,r.scene),false);
  const hat2=far('hat2');root.add(hat2);root.updateMatrixWorld(true);r.render([hat2],r.cam,null);/* outside begin/end: today's path */
  const r2=fake(),root2=new T.Group();root2.name='main-character';const h2=far('h2');root2.add(h2);root2.updateMatrixWorld(true);r2.frame([h2],r2.cam,null);assert.equal(drawn(r2,'h2').length,0,'shadow pass skips');
  assert.equal(NB.essentialDraw(h2,r2.cam,null),false);assert.equal(NB.essentialDraw(h2,r2.cam,r2.scene),true);});
