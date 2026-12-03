@@ -80,9 +80,9 @@ ok('no KHR_parallel_shader_compile: one blocking first use per render and per 25
  const r=fake(false),l=[];for(let i=0;i<5;i++)l.push(far('n'+i));r.frame(l);assert.equal(r.firstUses.length,1);assert.ok(r.beacons.includes('nb:ext 0'));
  r.tick(100);r.frame(l);assert.equal(r.firstUses.length,1);r.tick(160);r.frame(l);assert.equal(r.firstUses.length,2);
  for(let i=0;i<12;i++){r.tick(260);r.frame(l);}assert.equal(r.firstUses.length,5);assert.equal(r.draws.filter(d=>d.obj==='n4').length>0,true);});
-ok('outside the island frame = today (first use at once); lag_noblock default ON, =0 / lag=0 off: install returns null, nb:ext still sent, renderer untouched',()=>{
+ok('outside the island frame = today (first use at once); lag_noblock default OFF (dark), =1 on, lag=0 off: install returns null, nb:ext still sent, renderer untouched',()=>{
  const r=fake(),a=far('x');r.render([a],r.cam);assert.equal(drawn(r,'x').length,1);assert.equal(r.firstUses.length,1);
- assert.equal(L.lagOn('noblock',''),true);assert.equal(L.lagOn('noblock','?lag_noblock=0'),false);assert.equal(L.lagOn('noblock','?lag=0'),false);
+ assert.equal(L.lagOn('noblock',''),false,'dark by default');assert.equal(L.lagOn('noblock','?lag_noblock=1'),true);assert.equal(L.lagOn('noblock','?lag_noblock=0'),false);assert.equal(L.lagOn('noblock','?lag_noblock=1&lag=0'),false);
  const b=[],rr={info:{programs:[]},renderBufferDirect(){},properties:{get:()=>({})},extensions:{has:()=>true},getRenderTarget:()=>null},f=rr.renderBufferDirect;
  assert.equal(NB.installNoBlock(rr,{on:false,beacon:s=>b.push(s)}),null);assert.deepEqual(b,['nb:ext 1']);assert.equal(rr.renderBufferDirect,f);assert.equal(rr.info.programs.push,Array.prototype.push);});
 ok('three revision guard (fails loudly, not installed); production sets debug.checkShaderErrors=false, dev keeps it; dispose restores',()=>{
@@ -99,5 +99,5 @@ ok('three r169 source still has the points this relies on (setProgram getUniform
 ok('wiring pins: Town frame begin/try/finally end around renderer.render; Town + islandWarm install; fps readout line; lag switch doc',()=>{
  const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),warm=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8'),fps=fs.readFileSync(path.join(base,'lib/perf/fpsReadout.ts'),'utf8'),ls=fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8');
  assert.ok(town.includes('noBlockBegin(renderer);try{renderer.render(scene,camera);}finally{noBlockEnd(renderer);}'));assert.ok(town.includes('installNoBlock(renderer);'));
- assert.match(warm,/installNoBlock\(r\);[^\n]*\n bindCanvasRelease\(r\)/);assert.ok(fps.includes('noBlockStats()'));assert.ok(ls.includes("'noblock'")&&ls.includes('lag_noblock=0'));});
+ assert.match(warm,/installNoBlock\(r\);[^\n]*\n bindCanvasRelease\(r\)/);assert.ok(fps.includes('noBlockStats()'));assert.ok(ls.includes("'noblock'")&&ls.includes('lag_noblock=1'));});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('noblock: all ok');
