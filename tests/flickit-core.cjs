@@ -173,7 +173,7 @@ ok('wiring: a machine on the west wall (Nov 22 2026), its own all-time board, co
  const cat=read('lib/arcade/arcadeCatalog.ts'),room=read('components/ArcadeRoom.tsx'),A=require('../lib/arcade/arcadeCatalog.ts');
  assert.equal(A.arcadeUnplaced.length,0);{const c=A.arcadeCabinets.find(c=>c.id==='flickit');assert.ok(c&&c.x===-12.75&&c.z===-5.45&&Math.abs(c.yaw-Math.PI/3)<1e-9,'on the west wall');}assert.ok(!A.ARCADE_ROW.includes('flickit'));assert.equal(A.ARCADE_GAME_COUNT,15);
  assert.match(cat,/\{id:'flickit',name:'Flick It',short:'FLICK IT',lesson:'Laces for power\. Inside of the foot to bend it\.'/);
- assert.match(room,/const FlickIt=dynamic\(\(\)=>retryImport\(\(\)=>import\('\.\/games\/FlickItGame'\)\)/);assert.match(room,/flickit:\(\)=>import\('\.\/games\/FlickItGame'\)/);assert.match(room,/game==='flickit'\?<FlickIt onExit=\{back\}\/>/);
+ assert.match(room,/const FlickIt=dynamic\(\(\)=>retryImport\(\(\)=>import\('\.\/games\/FlickItGame'\)\)/);assert.match(room,/flickit:\(\)=>import\('\.\/games\/FlickItGame'\)/);assert.match(room,/game==='flickit'\?<FlickIt onExit=\{exitGame\}\/>/);
  const L=require('../lib/arcade/leaderboard.ts');assert.ok(L.BOARD_GAMES.includes('flickit'));assert.ok(L.HALL_MACHINES.includes('flickit'),'in the Hall');assert.ok(!L.BOARD_GAMES.some(g=>/flick.*daily|flickdaily/.test(g)),'no daily board (the owner removed daily boards)');
  const LS=require('../lib/arcade/lastScore.ts');assert.ok(LS.LAST_SCORE_GAMES.includes('flickit')&&LS.LAST_SCORE_GAMES.includes('flickit_daily'));
  assert.match(read('lib/arcade/arcadeWalletCore.ts'),/if\(game==='flickit'\)value=Math\.floor\(n\(s\.points\)\/1500\)/);assert.match(read('lib/saves/snapshot.ts'),/'fi2-flickit-v1'/);

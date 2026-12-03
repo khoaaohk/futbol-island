@@ -165,7 +165,7 @@ ok('arcade wiring: last in the back row, board, coins, save key, last score, roo
  assert.ok(L.BOARD_GAMES.includes('ballblaster')&&L.HALL_MACHINES.includes('ballblaster'),'one all-time board, in the Hall');assert.equal(L.BOARD_TIER_TABS.ballblaster,undefined,'no second (daily) board');
  assert.equal(arcadeCoinTarget('ballblaster',{points:8000}),4);assert.equal(arcadeCoinTarget('ballblaster',{points:1e7}),ARCADE_COIN_CAPS.ballblaster);assert.equal(C.ballblasterCoins(8000),4);
  assert.ok(isSyncKey('fi2-ballblaster-v1'),'the save travels with the player');assert.ok(LAST_SCORE_GAMES.includes('ballblaster')&&LAST_SCORE_GAMES.includes('ballblaster_daily'));
- const room=read('components/ArcadeRoom.tsx');assert.match(room,/import\('\.\/games\/BallBlasterGame'\)/);assert.match(room,/game==='ballblaster'\?<BallBlaster onExit=\{back\}\/>/);
+ const room=read('components/ArcadeRoom.tsx');assert.match(room,/import\('\.\/games\/BallBlasterGame'\)/);assert.match(room,/game==='ballblaster'\?<BallBlaster onExit=\{exitGame\}\/>/);
  assert.match(read('lib/analytics/islandIds.ts'),/'rollball','ballblaster'/);assert.match(read('lib/analytics/islandIds.ts'),/\['arcade_ballblaster','Arcade: Ball Blaster'\]/);
  assert.match(read('components/arcade/HighScoreEntry.tsx'),/'ballblaster'/,'results-first high-score strip');assert.match(read('components/games/skins/index.ts'),/ballblaster:ballblaster\.skin/);
  const own=read('docs/arcade-aaa/ballblaster-supabase.sql'),list=/check \(game in \(([^)]*)\)\)/.exec(own.replace(/--.*$/gm,''))[1].split(',').map(v=>v.trim().replace(/'/g,''));assert.deepEqual(list,[...L.BOARD_GAMES].filter(g=>list.includes(g)).length===list.length?list:[],'the owner file names known boards');

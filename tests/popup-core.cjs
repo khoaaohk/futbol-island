@@ -154,7 +154,7 @@ ok('wiring: unplaced (URL only), the board, coins, analytics ids, last score, sa
  assert.match(read('lib/arcade/arcadeWalletCore.ts'),/game==='popup'\)value=Math\.floor\(n\(s\.points\)\/1500\)/);assert.match(read('lib/economy.ts'),/popup:12/);
  assert.match(read('lib/analytics/islandIds.ts'),/'arcade_popup'/);assert.match(read('lib/analytics/countIds.ts'),/ENGAGE_ARCADE_GAMES=\[[^\]]*'popup'/);
  assert.match(read('lib/arcade/lastScore.ts'),/'popup'/);assert.match(read('lib/saves/snapshot.ts'),/fi2-popup-v1/);assert.equal(S.POPUP_KEY,'fi2-popup-v1');
- const room=read('components/ArcadeRoom.tsx');assert.match(room,/import\('\.\/games\/PopUpGame'\)/);assert.match(room,/game==='popup'\?<PopUp onExit=\{back\}\/>/);
+ const room=read('components/ArcadeRoom.tsx');assert.match(room,/import\('\.\/games\/PopUpGame'\)/);assert.match(room,/game==='popup'\?<PopUp onExit=\{exitGame\}\/>/);
  const sql=read('docs/arcade-aaa/new-games-nov22-supabase.sql')/* Nov 22 2026: the one owner file of the release */;for(const id of L.BOARD_GAMES)assert.ok(sql.includes(`'${id}'`),`SQL keeps board ${id}`);assert.match(sql,/'arcade_popup'/);assert.match(sql,/'arcade_holdtheline'/);assert.ok(!/drop table|delete from|truncate/i.test(sql),'additive');
  const shell=read('components/games/PopUpGame.tsx');assert.match(shell,/useArcadeEntry\('popup'\)/);assert.match(shell,/creditRun\(r\.id,'popup'/);assert.match(shell,/saveArcadeRecord\('popup'/);assert.match(shell,/beginBoardSession\('popup'\)/);assert.match(shell,/HighScoreEntry game="popup"/);
  assert.match(shell,/document\.hidden\)pause\(\)/);assert.match(shell,/frameCapSlot/);assert.ok(!/IslandBrush/.test(read('components/games/PopUpGame.module.css')),'no brush font on buttons');
