@@ -87,6 +87,6 @@ ok('fxQuad: UVs stay inside their cell; two triangles',()=>{K.FX_CELLS.forEach((
  for(let k=0;k<4;k++){assert(uv.getX(k)>u0&&uv.getX(k)<u0+.25,cell+' u');assert(uv.getY(k)>v0&&uv.getY(k)<v0+.25,cell+' v');}});});
 ok('fxCross: two quads, still one geometry',()=>{const g=K.fxCross('streak',1,.2);assert.equal(g.index.count,12);assert.equal(g.getAttribute('position').count,8);});
 ok('timing helpers: on twos, snap envelope ends at 0',()=>{assert.equal(K.fxStep(.26),.25);assert.equal(K.fxSnap(0),0);assert.equal(K.fxSnap(1),0);assert(K.fxSnap(.14)>1);assert.equal(K.fxOn(.05),0);assert.equal(K.fxOn(.5),1);});
-ok('fxMaterial: cut by default, a real fade only when asked',()=>{assert.equal(K.fxMaterial().defines.FX_FADE,undefined);assert.equal(K.fxMaterial({fade:true}).defines.FX_FADE,1);assert.equal(K.fxMaterial({billboard:true}).defines.FX_BILLBOARD,1);});
+ok('fxMaterial: cut by default, a real fade only when asked (lag_progs: as uniforms; old defines: tests/lag-progs.cjs)',()=>{const mode=o=>K.fxMaterial(o).userData.fxSettings.uFxMode.value;assert.equal(mode().z,0);assert.equal(mode({fade:true}).z,1);assert.equal(mode({billboard:true}).x,1);});
 
 console.log(failed?`comic-fx: ${failed} FAILED (${n} passed)`:`comic-fx: ${n} checks passed`);process.exit(failed?1:0);

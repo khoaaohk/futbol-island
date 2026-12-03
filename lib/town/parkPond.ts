@@ -2,7 +2,7 @@ import * as T from 'three';
 import {PARK_POND,POND_Y,pondQ,pondWade,pondShape} from './westParkLayout';
 import {reefFishModel} from '../graphics/diveFish';
 import {createBugModel} from '../graphics/bugModels';
-import {bugMaterial} from '../graphics/bugMaterial';
+import {bugInst,bugMaterial} from '../graphics/bugMaterial';
 import {BUG_SPECIES} from './jobs/bugSpecies';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {pushPondRipple} from '../graphics/pondWater';
@@ -67,7 +67,7 @@ export function createPondLife(scene:T.Scene,o:{phone:boolean;sink:PondSink}){
  const sp=BUG_SPECIES.find(s=>s.id==='dragonfly')??null,flyGeo=createBugModel(sp),nf=POND_LIFE.flies;
  const flap=new T.InstancedBufferAttribute(new Float32Array(nf*4),4),pose=new T.InstancedBufferAttribute(new Float32Array(nf*4),4);
  for(let i=0;i<nf;i++)flap.setXYZW(i,17,.28,.04,i*1.7);flyGeo.setAttribute('iFlap',flap);flyGeo.setAttribute('iPose',pose);
- const flyMat=bugMaterial({uTime:WATER_UNIFORMS.uWaterTime,uFade:{value:1}}),flies=new T.InstancedMesh(flyGeo,flyMat,nf);flies.name='park-pond-dragonflies';
+ const flyMat=bugMaterial({uTime:WATER_UNIFORMS.uWaterTime,uFade:{value:1}}),flies=bugInst(new T.InstancedMesh(flyGeo,flyMat,nf));flies.name='park-pond-dragonflies';
  flies.castShadow=false;flies.boundingSphere=new T.Sphere(new T.Vector3(cx,1,cz),Math.max(rx,rz)+4);flies.visible=false;scene.add(flies);
  const D={x:new Float32Array(nf),y:new Float32Array(nf),z:new Float32Array(nf),tx:new Float32Array(nf),ty:new Float32Array(nf),tz:new Float32Array(nf),hold:new Float32Array(nf),yaw:new Float32Array(nf),away:new Float32Array(nf)};
  for(let i=0;i<nf;i++){inside(.8);D.x[i]=D.tx[i]=pick.x;D.z[i]=D.tz[i]=pick.z;D.y[i]=D.ty[i]=.7+rnd()*.5;D.hold[i]=rnd()*2;}

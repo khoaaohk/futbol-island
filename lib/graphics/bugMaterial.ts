@@ -5,6 +5,10 @@
  */
 import * as T from 'three';
 import {comicOn} from './comicLook';
+import {instanceColorAlways,progsOn,whiteInstanceColor} from './progMerge';
+/** lag_progs: a bug pool always carries an instanceColor (white = x 1.0 on the vertex colour), so pools with and without per-bug
+ *  colours share ONE bug program (progMerge.ts). */
+export const bugInst=<M extends T.InstancedMesh>(m:M):M=>{if(progsOn())whiteInstanceColor(m);return m;};
 
 const SHADER_KEY='bug-swarm-shader-v1-rim';
 export type BugUniforms={uTime:{value:number};uFade:{value:number}};
@@ -37,7 +41,7 @@ vec3 bugP=position;
  totalEmissiveRadiance+=vSheen*vec3(.10,.34,.95)*(.12+1.3*fr*fr);
  /* readable from the follow camera (Oct 20 2026, user: "can't see bugs"): a warm rim light on every bug plus a little self-light of its own colour */
  totalEmissiveRadiance+=vec3(1.,.93,.7)*.75*fr*fr*fr+diffuseColor.rgb*.22;totalEmissiveRadiance+=vGlow*vec3(.85,1.,.35)*2.6;}`);};
- m.customProgramCacheKey=()=>SHADER_KEY;
+ m.customProgramCacheKey=()=>SHADER_KEY;if(progsOn())instanceColorAlways(m);
  return m;
 }
 /** Firefly glow: an additive camera-facing sprite per firefly, pulsing with the lantern.

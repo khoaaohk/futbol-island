@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad,fxRoll,fxStep} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxRoll,fxStep,fxInst} from './comicFx';
 /**
  * A small dust puff where a hop lands (Oct 13 2026, user: "when going down the mountain, have it jump off ledges and animate the
  * landing"). One instanced mesh of PUFFS low-poly puffs (one draw call, only while a puff plays, ~0.6 s), pooled: a new landing
@@ -11,7 +11,7 @@ export function createLandingDust(){
  // Comic look: scalloped cloud shapes (flat, inked, two tones) that pop and shrink on twos; the same 24-instance draw.
  const fx=comicFx(),geometry:T.BufferGeometry=fx?fxQuad('puff',.5):new T.IcosahedronGeometry(.45,0),material=fx?fxMaterial({color:'#ffffff',billboard:true,spin:true,name:'comic-fx-dust'}):new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.7,depthWrite:false});
  const Z=new T.Vector3(0,0,1),WHITE=new T.Color('#fff7e6');
- const mesh=new T.InstancedMesh(geometry,material,PUFFS);mesh.name='landing-dust';mesh.frustumCulled=false;mesh.visible=false;mesh.count=PUFFS;
+ const mesh=fxInst(new T.InstancedMesh(geometry,material,PUFFS));mesh.name='landing-dust';mesh.frustumCulled=false;mesh.visible=false;mesh.count=PUFFS;
  mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(PUFFS*3),3);
  const puffs=Array.from({length:PUFFS},()=>({age:LIFE,x:0,y:0,z:0,vx:0,vy:0,vz:0,size:1}));
  const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),C=new T.Color(),GRASS=new T.Color('#b9b48a'),SAND=new T.Color('#f3e3bd');

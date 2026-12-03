@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxInst} from './comicFx';
 // Join a live game (slice 1, Nov 4 2026): the on-pitch markers for the player who joined.
 // - Compass ring at your feet in your bib colour with ONE chevron pointing at the goal you attack (who am I + which way).
 // - The pass assist marker: a thin ring at the teammate a Pass reaches, and the compass shape (smaller) at the runner a
@@ -48,7 +48,7 @@ export function createJoinMarkers(scene:T.Scene){
   if(cx){const g=cx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.28,'rgba(255,255,255,.9)');g.addColorStop(.5,'rgba(255,255,255,.28)');g.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=g;cx.fillRect(0,0,64,64);cx.strokeStyle='rgba(255,255,255,.95)';cx.lineWidth=4;cx.beginPath();cx.arc(32,32,22,0,Math.PI*2);cx.stroke();}
   const aimTex=new T.CanvasTexture(cv);aimTex.colorSpace=T.SRGBColorSpace;
   const aimGeo:T.BufferGeometry=fx?fxQuad('target',.5):new T.PlaneGeometry(1,1),aimMat=fx?fxMaterial({color:'#ffffff',name:'comic-fx-join-aim'}):new T.MeshBasicMaterial({map:aimTex,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
-  const aims=new T.InstancedMesh(aimGeo,aimMat,5);aims.name='join-aim-marks';aims.visible=false;aims.renderOrder=4;aims.frustumCulled=false;scene.add(aims);
+  const aims=fxInst(new T.InstancedMesh(aimGeo,aimMat,5));aims.name='join-aim-marks';aims.visible=false;aims.renderOrder=4;aims.frustumCulled=false;scene.add(aims);
   const aimM=new T.Matrix4(),aimP=new T.Vector3(),aimS=new T.Vector3(),aimC=new T.Color(),AIM_ON=new T.Color('#fff4cf'),AIM_OFF=new T.Color('#e9b94a').multiplyScalar(.7);
   for(let i=0;i<5;i++)aims.setColorAt(i,AIM_OFF);
   let aimSel=-2;

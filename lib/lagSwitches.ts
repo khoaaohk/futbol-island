@@ -71,8 +71,10 @@
  *                   on = a frame later than 4 ms past its slot restarts the grid (lib/town/frameCap.ts FRAME_LATE_MS)
  *   lag_audio=0     (first-step, Dec 2) the island AudioContext is constructed on the first island touch (~170-250 ms in Chrome);
  *                   on = it is constructed suspended while the island loads and the first touch only resumes it (lib/audio/islandSound.ts prepare)
+ *   lag_progs=0     (Dec 2, LAG-PROGS-DEC2.md) comic fx: two-pass draws + one program per define value; on = fewer shader programs, same picture
+ *                   (lib/graphics/progMerge.ts)
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','warm','inkfold','feedfps','stadres'];/* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */

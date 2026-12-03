@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad,fxRoll} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxRoll,fxInst} from './comicFx';
 import type {CoinSpot} from '../town/coinQuest';
 /** Short-lived, fixed pools: no work or draw calls after the celebration settles. */
 export function createCoinEffects(ballGeometry:T.BufferGeometry){
  let activeFor=0;
  const root=new T.Group();root.name='ball-hunt-effects';
  const geometry=new T.BoxGeometry(1,1,1),material=new T.MeshBasicMaterial();
- const fragments=new T.InstancedMesh(geometry,material,36);fragments.name='broken-box-pieces';fragments.instanceMatrix.setUsage(T.DynamicDrawUsage);fragments.frustumCulled=false;fragments.count=0;fragments.visible=false;root.add(fragments);
+ const fragments=fxInst(new T.InstancedMesh(geometry,material,36));fragments.name='broken-box-pieces';fragments.instanceMatrix.setUsage(T.DynamicDrawUsage);fragments.frustumCulled=false;fragments.count=0;fragments.visible=false;root.add(fragments);
  // Comic look: pickup sparkles are four-point twinkles that blink on twos, the ground glow a drawn gold double ring.
  const fx=comicFx(),sparkleGeometry:T.BufferGeometry=fx?fxQuad('twinkle',2.5):new T.IcosahedronGeometry(1,0),sparkleMaterial=fx?fxMaterial({color:'#ffffff',billboard:true,spin:true,name:'comic-fx-pickup'}):new T.MeshBasicMaterial({color:'#ffffff',toneMapped:false});
- const sparkles=new T.InstancedMesh(sparkleGeometry,sparkleMaterial,72);sparkles.name='collected-ball-particles';sparkles.instanceMatrix.setUsage(T.DynamicDrawUsage);sparkles.frustumCulled=false;sparkles.count=0;sparkles.visible=false;root.add(sparkles);
+ const sparkles=fxInst(new T.InstancedMesh(sparkleGeometry,sparkleMaterial,72));sparkles.name='collected-ball-particles';sparkles.instanceMatrix.setUsage(T.DynamicDrawUsage);sparkles.frustumCulled=false;sparkles.count=0;sparkles.visible=false;root.add(sparkles);
  const sparkleColors=[new T.Color('#ffe18a'),new T.Color('#fffaf0'),new T.Color('#8fe6bb')];
  const sparks=Array.from({length:72},(_,n)=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,age:2,life:0,size:0,color:0,n}));let sparkCursor=0,sparksActive=false;
  const colors=[new T.Color('#c19861'),new T.Color('#e9c75f'),new T.Color('#477c6a')];

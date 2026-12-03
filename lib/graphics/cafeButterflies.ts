@@ -11,7 +11,7 @@
  */
 import * as T from 'three';
 import {createBugModel} from './bugModels';
-import {bugMaterial} from './bugMaterial';
+import {bugInst,bugMaterial} from './bugMaterial';
 import {BUG_SPECIES} from '../town/jobs/bugSpecies';
 import {WATER_UNIFORMS} from './waterSurface';
 import {CAFE_BUTTERFLIES as B,CAFE_BUTTERFLY_ID,CAFE_GARDEN,CAFE_GARDEN_AREA as A} from '../town/seasideCafe';
@@ -30,7 +30,7 @@ export function createCafeButterflies(scene:T.Object3D,phone=false){
  const sp=BUG_SPECIES.find(s=>s.id===CAFE_BUTTERFLY_ID)??null,geo=createBugModel(sp),n=B.count[phone?1:0];
  const flap=new T.InstancedBufferAttribute(new Float32Array(n*4),4),pose=new T.InstancedBufferAttribute(new Float32Array(n*4),4);
  flap.setUsage(T.DynamicDrawUsage);geo.setAttribute('iFlap',flap);geo.setAttribute('iPose',pose);
- const mat=bugMaterial({uTime:WATER_UNIFORMS.uWaterTime,uFade:{value:1}}),mesh=new T.InstancedMesh(geo,mat,n);mesh.name='cafe-garden-butterflies';
+ const mat=bugMaterial({uTime:WATER_UNIFORMS.uWaterTime,uFade:{value:1}}),mesh=bugInst(new T.InstancedMesh(geo,mat,n));mesh.name='cafe-garden-butterflies';
  mesh.castShadow=false;mesh.receiveShadow=false;mesh.boundingSphere=new T.Sphere(new T.Vector3(A.cx,1.2,A.cz),9);mesh.visible=false;scene.add(mesh);
  const rest=cafeRestPoints(),sphere=new T.Sphere(new T.Vector3(A.cx,1,A.cz),8),frustum=new T.Frustum(),pm=new T.Matrix4();
  // state: mode 0 fly, 1 rest, 2 flee

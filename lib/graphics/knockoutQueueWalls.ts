@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxInst} from './comicFx';
 import {ARENA_QUEUES} from '../games/rooftopKnockout';
 import {OUT_TELEPORT} from '../games/knockoutAnimation';
 
@@ -12,10 +12,10 @@ export function createKnockoutQueueWalls(parent:T.Group){
  for(let i=0;i<position.count;i++){const height=position.getY(i)+.5;colors[i*4]=red.r;colors[i*4+1]=red.g;colors[i*4+2]=red.b;colors[i*4+3]=.34*(1-height)**2;}
  geometry.setAttribute('color',new T.BufferAttribute(colors,4));
  const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false});material.forceSinglePass=true;
- const walls=new T.InstancedMesh(geometry,material,ARENA_QUEUES.length*4);walls.name='knockout-red-queue-walls';walls.instanceMatrix.setUsage(T.DynamicDrawUsage);walls.frustumCulled=false;walls.count=0;root.add(walls);
+ const walls=fxInst(new T.InstancedMesh(geometry,material,ARENA_QUEUES.length*4));walls.name='knockout-red-queue-walls';walls.instanceMatrix.setUsage(T.DynamicDrawUsage);walls.frustumCulled=false;walls.count=0;root.add(walls);
  // Comic look: the rising motes are inked shards (camera facing); the same one instanced draw. The wall itself stays the red wash.
  const fx=comicFx(),sparkGeometry:T.BufferGeometry=fx?fxQuad('shard',1.6):new T.OctahedronGeometry(1,0),sparkMaterial=fx?fxMaterial({color:'#ff797c',billboard:true,name:'comic-fx-queue-mote'}):new T.MeshBasicMaterial({color:'#ff797c',transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
- const sparks=new T.InstancedMesh(sparkGeometry,sparkMaterial,ARENA_QUEUES.length*12);sparks.name='knockout-red-queue-particles';sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);sparks.frustumCulled=false;sparks.count=0;sparks.visible=false;root.add(sparks);
+ const sparks=fxInst(new T.InstancedMesh(sparkGeometry,sparkMaterial,ARENA_QUEUES.length*12));sparks.name='knockout-red-queue-particles';sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);sparks.frustumCulled=false;sparks.count=0;sparks.visible=false;root.add(sparks);
  const dummy=new T.Object3D();let previousMask=-1,previousOccupied=0,elapsed=0,credit=0,lastReduced=false;
  return {root,update(dt:number,players:WaitingPlayer[],joined:boolean,reduced:boolean){
   if(dt<=0)return;

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {BeanDepthMaterial,BD} from './beanSkin';
+import {progsOn,whiteInstanceColor} from './progMerge';
 /**
  * Heat pass 6b (Oct 3 2026, user-approved): townsfolk shadows in a few instanced depth draws instead of one per body part.
  *
@@ -88,7 +89,10 @@ export function createNpcShadowBatch(renderer:T.WebGLRenderer,scene:T.Scene,enab
   instance.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(instance);instance.updateMatrixWorld(true);instance.matrixWorldAutoUpdate=false;
   if(kind){const source=mesh.userData.beanData as RowSource,fixedW=Math.min(source.width,source.staticWidth??BD.lumbar);
    const depth=new BeanDepthMaterial(kind);const fixed=rowTex(fixedW,32),pose=rowTex(Math.max(1,source.width-fixedW),32);depth.setBeanData(fixed.texture,pose.texture);
-   instance.customDepthMaterial=depth;group.bean={rows:32,fixed,pose,depth};}
+   instance.customDepthMaterial=depth;group.bean={rows:32,fixed,pose,depth};
+   // lag_progs: the bean batches of playerBatch carry an instanceColor; a depth shader never reads it, so a white one here shares
+   // their bean-depth-* programs instead of linking a twin per kind (progMerge.ts)
+   if(progsOn())whiteInstanceColor(instance);}
   group.mesh=instance;stats.groups++;return instance;
  }
  function partsOf(unit:T.Object3D){

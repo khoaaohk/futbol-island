@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad,fxRoll} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxRoll,fxInst} from './comicFx';
 /** Palette and particle shape are cosmetic; ground speed and handling stay consistent. */
 export const GROUND_TRAILS:Record<string,{color:string;stretch:number;rise:number;spread:number;wave:number;life:number}>={
  mint:{color:'#8be2bd',stretch:1.8,rise:.1,spread:.2,wave:.7,life:.48},
@@ -17,7 +17,7 @@ export const GROUND_TRAILS:Record<string,{color:string;stretch:number;rise:numbe
 export function createRideTrail(){
  // Comic look: small inked cloud puffs in the variant's colour (camera facing), the same 48-instance draw.
  const fx=comicFx(),count=48,geometry:T.BufferGeometry=fx?fxQuad('puff',2.1):new T.IcosahedronGeometry(1,0),material=fx?fxMaterial({color:'#e8d4ad',billboard:true,spin:true,name:'comic-fx-ride-trail'}):new T.MeshBasicMaterial({color:'#e8d4ad'});
- const root=new T.InstancedMesh(geometry,material,count);root.name='ride-dust-trail';root.frustumCulled=false;root.instanceMatrix.setUsage(T.DynamicDrawUsage);root.count=0;
+ const root=fxInst(new T.InstancedMesh(geometry,material,count));root.name='ride-dust-trail';root.frustumCulled=false;root.instanceMatrix.setUsage(T.DynamicDrawUsage);root.count=0;
  const particles=Array.from({length:count},(_,n)=>({x:0,y:0,z:0,age:1,life:0,size:0,n}));
  const dummy=new T.Object3D();let index=0,credit=0,lastX=NaN,lastZ=NaN,lastVariant='';
  function clear(){for(const p of particles)p.life=0;root.count=0;credit=0;}

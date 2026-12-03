@@ -13,7 +13,7 @@
  */
 import * as T from 'three';
 import {createBugModel} from './bugModels';
-import {bugMaterial,glowMaterial} from './bugMaterial';
+import {bugInst,bugMaterial,glowMaterial} from './bugMaterial';
 import {FLIGHT_PROFILES} from './bugFlight';
 import type {BugSpecies} from '../town/jobs/bugSpecies';
 
@@ -54,7 +54,7 @@ export function createCatchStage(o:{at:{x:number;y:number;z:number};look:StageLo
  const U={uTime:{value:0},uFade:{value:1}};
  const geo=own(createBugModel(o.species));geo.computeBoundingBox();const size=geo.boundingBox!.getSize(new T.Vector3()),longest=Math.max(size.x,size.y,size.z)||.3;
  const flap=new T.InstancedBufferAttribute(new Float32Array(4),4),pose=new T.InstancedBufferAttribute(new Float32Array(4),4);geo.setAttribute('iFlap',flap);geo.setAttribute('iPose',pose);
- const bug=new T.InstancedMesh(geo,own(bugMaterial(U)),1);bug.name='catch-stage-bug';bug.frustumCulled=false;scene.add(bug);
+ const bug=bugInst(new T.InstancedMesh(geo,own(bugMaterial(U)),1));bug.name='catch-stage-bug';bug.frustumCulled=false;scene.add(bug);
  const prof=FLIGHT_PROFILES[o.species?.move??'firefly-drift'];
  let glow:T.InstancedMesh|null=null;const lantern=new T.Vector3();
  if(!o.species){const pa=geo.getAttribute('position'),ma=geo.getAttribute('aMisc');let k=0;if(ma)for(let i=0;i<pa.count;i++)if(ma.getW(i)>0){lantern.x+=pa.getX(i);lantern.y+=pa.getY(i);lantern.z+=pa.getZ(i);k++;}if(k)lantern.multiplyScalar(1/k);

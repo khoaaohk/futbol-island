@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad,fxRoll} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxRoll,fxInst} from './comicFx';
 /** One small, bounded draw call; only moving balls emit. */
 export function createBallSparkles(){
  // Comic look: the same 24-instance draw as four-point twinkles (flat, inked, camera facing) that blink on twos instead of glowing.
  const fx=comicFx(),geometry:T.BufferGeometry=fx?fxQuad('twinkle',2.6):new T.IcosahedronGeometry(1,0),material=fx?fxMaterial({color:'#eee4c4',billboard:true,spin:true,name:'comic-fx-sparkle'}):new T.MeshBasicMaterial({color:'#eee4c4',transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
- const root=new T.InstancedMesh(geometry,material,24);root.name='ball-sparkle-trail';root.count=0;root.visible=false;root.frustumCulled=false;root.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ const root=fxInst(new T.InstancedMesh(geometry,material,24));root.name='ball-sparkle-trail';root.count=0;root.visible=false;root.frustumCulled=false;root.instanceMatrix.setUsage(T.DynamicDrawUsage);
  const pool=Array.from({length:24},()=>({x:0,y:0,z:0,age:1,life:0,size:0,vx:0,vz:0})),dummy=new T.Object3D();let cursor=0,credit=0,lastX=NaN,lastY=0,lastZ=NaN,lastColor='';
  function update(dt:number,p:{x:number;y:number;z:number},shot:boolean,enabled:boolean,reduced:boolean,color:string){
   if((!enabled||reduced)&&root.count===0){lastX=p.x;lastY=p.y;lastZ=p.z;credit=0;return;}
