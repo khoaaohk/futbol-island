@@ -16,7 +16,7 @@
 // flags, both screen faces (no recursion) and the score bug while it draws. Off, far away or idle: a distance compare per frame.
 // The first feed waits for renderer.compileAsync (the render-target variants of the stadium's programs compile in parallel, no
 // hitch); until then the card shows.
-import {STADIUM_BASE} from './westElevation';
+import {noBlockSoft} from '../graphics/noBlockPrograms';import {STADIUM_BASE} from './westElevation';
 import * as T from 'three';import '../graphics/safeCompileAsync';
 import {STADIUM} from './westParkLayout';
 import {SCREEN} from './stadiumSeats';
@@ -315,7 +315,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    try{renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;// this frame's shadow map, no shadow pass
     broadcastView.draw?.(true);// the live match: far bodies only, incl. the players only this camera sees
     fit(want);// lag_feed (d): resized right before it is drawn
-    renderer.setRenderTarget(target);renderer.render(scene,cam!);stats.renders++;}
+    renderer.setRenderTarget(target);noBlockSoft(renderer,()=>renderer.render(scene,cam!));/* noblock2: a feed frame skips a pending program (the next one has it) */stats.renders++;}
    finally{broadcastView.draw?.(false);renderer.setRenderTarget(prev);renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=needs;for(const h of hidden)h.visible=true;hidden.length=0;}
    showing='none';show('feed');
    return true;

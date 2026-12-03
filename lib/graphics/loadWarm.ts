@@ -1,0 +1,251 @@
+import * as T from 'three';
+import {itemKey,depthStateOf} from './warmQueue';
+import {beacon as loadBeacon} from '../loadBeacon';
+import {lagOn} from '../lagSwitches';
+
+/**
+ * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
+ *
+ * Real iPhone 13 Pro Max (A15, iOS 27, REAL-13PM-DEC2.md): with a COLD Safari shader cache (first visit, and the first session after a
+ * release that changes shader text) every program used at once freezes the game 200-500 ms. KHR_parallel_shader_compile exists there:
+ * after linkProgram a COMPLETION_STATUS_KHR poll normally returns in 0-1 ms and a program completes in the background in 60-89 ms
+ * (bean-body 393-699 ms); reading the status right after the link blocks 56-329 ms, and ONE poll after a big batch of links blocked 2.5 s.
+ *
+ * What this does (owner, Dec 3: "start at the title, tier the set, a 2 s cap"):
+ *  1. THE SET is built from the real scene, not a list: every drawable object (hidden ones too) x its program-relevant kind under the
+ *     current lights / fog (a light-only proxy scene, as lib/graphics/warmQueue.ts does), the shadow-depth twin of every caster, the
+ *     lazily made kinds through their real factories (progWarm's PROG_RECIPES: bean rig, sky, arrival, jet, trails ...), the comic ink
+ *     pass' full-screen programs, and whatever Town passes (highlight twins).
+ *  2. START AT THE TITLE: the title warm (lib/town/islandWarm.ts) installs this on the island renderer at its creation; the world's
+ *     materials join as the build makes them (with the warm's stand-in lights, the program keys Town's frame 0 uses) and are issued in
+ *     idle callbacks (never requestAnimationFrame on the title), a few per tick. A device with the title warm switched off
+ *     (fi2-titleoff-v1, lib/playSession.ts) gets no title warm, so nothing starts early there either.
+ *  3. ISSUE + POLL RULES: at most LW_K new programs per tick within a slice; polls at the START of a tick (before new links are issued),
+ *     only of programs issued in an earlier tick, oldest first, each at most every LW_POLL_GAP_MS, LW_POLL_BUDGET_MS per tick; never more
+ *     than LW_MAX_IN_FLIGHT incomplete (no big batch). A poll over LW_SLOW_POLL_MS starts a back-off (LW_BACKOFF_MS): one poll per tick,
+ *     none within LW_QUIET_MS of issuing, LW_BACKOFF_IN_FLIGHT in flight. Status is read ONLY through three's isReady
+ *     (COMPLETION_STATUS_KHR); LINK_STATUS / uniforms are never touched here (first use happens at the first draw, complete by then).
+ *  4. TIERS + HOLD (Town, before frame 0): tier A = what the first frames draw and cannot skip (objects in the spawn camera's view, the
+ *     player, sky / sea / ground, the arrival + jet effects, the ink pass) and their shadow twins; the loading card waits ONLY for tier A,
+ *     at most LW_CAP_MS (2 s) after the hold starts; tier B (hidden pools, the rest of the island, rig variants ...) continues after play
+ *     starts, at most LW_K_PLAY per frame in light frames, never blocking (lag_noblock's gate if that switch is on).
+ *  5. WARM CACHE: the first LW_WARM_N programs issued in frame ticks that complete at their FIRST poll within LW_WARM_MS mean a warm
+ *     cache (a returning player): the hold ends at once, the rest completes in the background.
+ *  6. No KHR_parallel_shader_compile: not installed (`lw:ext 0`): today's behaviour.
+ * Beacons: `lw:ext`, `lw:start <items>`, `lw:tap <complete>/<issued>`, `lw:set <tierA> <tierB> <complete>/<issued>`,
+ * `lw:hold <ms> <A done>/<A> clean|warm|cap`, `lw:cap <remaining>`, `lw:done <n> <ms> cold|warm`, `lw:late <name>` (first 2 s of play),
+ * `lw:poll max <ms> slow <n>`. `loadWarmStats()` feeds the ?fps=1 readout.
+ */
+export const LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST=2,LW_FAST_MS=20,LW_PLAY_BUSY_MS=34,LW_SLICE_MS=8,LW_TITLE_SLICE_MS=6,LW_PLAY_SLICE_MS=4,LW_TICK_MS=10,
+ LW_POLLS=8,LW_POLL_GAP_MS=16,LW_POLL_BUDGET_MS=4,LW_SLOW_POLL_MS=4,LW_QUIET_MS=100,LW_BACKOFF_MS=1000,LW_MAX_IN_FLIGHT=12,LW_BACKOFF_IN_FLIGHT=4,
+ LW_WARM_N=8,LW_WARM_MS=40,LW_WARM_TICK_MS=100,LW_CAP_MS=2000,LW_LATE_WINDOW_MS=2000,LW_LATE_MAX=16,LW_SCAN_MS=2,LW_IDLE_GAP_MS=50,LW_RESCAN_MS=400;
+
+type Prog={name?:string;cacheKey?:string;isReady?:()=>boolean};
+type DepthState=ReturnType<typeof depthStateOf>;
+type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
+export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean};
+type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean};
+export type LwStats={items:number;issued:number;complete:number;tierA:number;tierADone:number;polls:number;pollMaxMs:number;slowPolls:number;inFlight:number;
+ warm:-1|0|1;holdMs:number;holdWhy:string;late:number;doneMs:number;startedAt:number;tapComplete:number;tapIssued:number};
+export type LoadWarm={
+ /** The scene whose materials join the set (re-walked incrementally every LW_RESCAN_MS while it builds); `lights`: the light set to compile under (a proxy; null = the scene's own visible lights). */
+ watch(scene:T.Scene,camera:T.Camera,lights?:T.Object3D[]|null):void;
+ /** Lazily made object kinds (stand-ins): compiled under the watched scene's lights. `tierA`: the first frames need them. */
+ add(objects:readonly T.Object3D[],tierA:boolean):void;
+ /** Full-screen / render-target programs (comic ink): compiled with their own scene + camera. */
+ addScreen(scenes:readonly T.Object3D[],camera:T.Camera,rtFirst:boolean):void;
+ /** One tick (idle callback, warm slice or animation frame): polls, then issues. `mode`: 'title' | 'load' | 'play'. */
+ tick(mode?:'title'|'load'|'play',dt?:number):void;
+ /** Town, each frame before frame 0: true = keep the loading card up. The first call re-walks Town's real scene and fixes tier A. */
+ hold(scene:T.Scene,camera:T.Camera,isTierA?:(o:T.Object3D)=>boolean):boolean;
+ /** The Play tap (lib/loadProgress.ts startLoadProgress): logs how much was complete. */
+ tap():void;
+ frameStart():void;frameEnd():void;
+ pending():number;
+ progress():[number,number];
+ readonly stats:LwStats;
+ dispose():void;
+};
+type R={compile:(s:any,c:any,t?:any)=>unknown;getRenderTarget:()=>unknown;setRenderTarget:(t:any)=>void;info:{programs?:Prog[]|null};properties:{get:(m:object)=>any};
+ extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};shadowMap:{enabled:boolean}};
+
+const progsOf=(r:R):Prog[]=>(r.info.programs as Prog[]|null|undefined)??[];
+const drawable=(o:T.Object3D)=>{const m=o as T.Mesh&{isPoints?:boolean;isLine?:boolean;isSprite?:boolean};return !!(m.isMesh||m.isPoints||m.isLine||m.isSprite)&&!!m.material;};
+const matsOf=(o:T.Object3D):T.Material[]=>{const m=(o as T.Mesh).material;return !m?[]:Array.isArray(m)?m:[m];};
+const visibleChain=(o:T.Object3D)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(!x.visible)return false;return true;};
+const underNamed=(o:T.Object3D,name:string)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(x.name===name)return true;return false;};
+
+/** Town's tier-A rule for one object at the hold: the player's own rig / `userData.nbEssential`, or visible and inside the spawn camera's
+ *  frustum by three's own culling test (Frustum.intersectsObject: the bounding sphere frame 0 computes anyway) or never culled. */
+export function tierAOf(o:T.Object3D,frustum:T.Frustum):boolean{
+ if(underNamed(o,'main-character'))return true;
+ for(let x:T.Object3D|null=o;x;x=x.parent)if(x.userData&&x.userData.nbEssential)return true;
+ if(LW_A_NAMES.test(o.name||'')||matsOf(o).some(m=>LW_A_NAMES.test(m.name||'')))return true;// the arrival + jetpack effects (shown in the first second, pooled hidden)
+ if(!visibleChain(o))return false;
+ if(!o.frustumCulled)return true;
+ try{return frustum.intersectsObject(o);}catch{return false;}
+}
+/** Effects the first second of play shows (the arrival + jetpack; pooled hidden, so not in the camera test). */
+export const LW_A_NAMES=/^(comic-fx-arrival|comic-fx-jet|jetpack-downwash|character-teleport-arrival|sky-dome)/;
+/** Shadow twins: tier A when their caster is, or when a visible caster stands within this many metres of the camera (frame 0's shadow box). */
+export const LW_SHADOW_A_M=90;
+
+export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;idle?:(fn:()=>void)=>void}={}):LoadWarm|null{
+ const renderer=rendererIn as unknown as R;
+ const now=opts.now??(()=>performance.now()),beacon=opts.beacon??((s:string)=>{try{loadBeacon(s);}catch{}});
+ let parallel=opts.parallel;
+ if(parallel===undefined){try{parallel=renderer.extensions.has?!!renderer.extensions.has('KHR_parallel_shader_compile'):renderer.extensions.get?.('KHR_parallel_shader_compile')!=null;}catch{parallel=false;}}
+ beacon(`lw:ext ${parallel?1:0}`);if(!parallel)return null;
+ const t0=now();
+ const stats:LwStats={items:0,issued:0,complete:0,tierA:0,tierADone:0,polls:0,pollMaxMs:0,slowPolls:0,inFlight:0,warm:-1,holdMs:-1,holdWhy:'',late:0,doneMs:-1,startedAt:Math.round(t0),tapComplete:-1,tapIssued:-1};
+ try{if(typeof window!=='undefined')(window as any).__fiLw=stats;}catch{}
+ const qA:LwItem[]=[],qB:LwItem[]=[],seen=new Set<string>(),inFlight:Track[]=[],known=new WeakSet<object>(),tierAProgs=new Set<Prog>();
+ let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
+ let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
+ let W:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[]|null;tierRule:((o:T.Object3D)=>boolean)|null;camPos?:T.Vector3}|null=null;
+ const near=(o:T.Object3D,c:T.Vector3)=>{const e=o.matrixWorld.elements,dx=e[12]-c.x,dy=e[13]-c.y,dz=e[14]-c.z;return dx*dx+dy*dy+dz*dz<LW_SHADOW_A_M*LW_SHADOW_A_M;};
+ let rt:T.WebGLRenderTarget|null=null;const plainTarget=()=>rt??(rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}));
+ const one=(o:T.Object3D)=>({traverse:(cb:(x:T.Object3D)=>void)=>cb(o),traverseVisible:()=>{}}) as unknown as T.Object3D;
+ const proxyOf=(scene:T.Scene,lights:T.Object3D[]|null,depth:boolean):Proxy=>({isScene:true,get fog(){return depth?null:scene.fog;},get environment(){return depth?null:scene.environment;},get background(){return depth?null:scene.background;},
+  traverseVisible:cb=>{if(lights){for(const l of lights)cb(l);return;}scene.traverseVisible(o=>{if((o as T.Light).isLight)cb(o);});}} as Proxy);
+ const ready=(p:Prog)=>known.has(p as object);
+ const watchProg=(p:Prog|undefined|null,tierA:boolean,isNew:boolean)=>{
+  if(!p||typeof p!=='object')return;if(tierA&&!tierAProgs.has(p)){tierAProgs.add(p);stats.tierA++;if(ready(p))stats.tierADone++;}
+  if(ready(p)||inFlight.some(x=>x.p===p)){if(tierA)for(const x of inFlight)if(x.p===p)x.tierA=true;return;}
+  if(!isNew&&!p.isReady){known.add(p as object);stats.complete++;if(tierA)stats.tierADone++;return;}
+  inFlight.push({p,issuedAt:now(),tick:tickNo,lastPoll:-1e9,polls:0,tierA,probe:isNew&&curMode!=='title'});};
+ let curMode:'title'|'load'|'play'='load';
+ /** Compile one item (cache hits make no program); returns the number of NEW programs. */
+ const compileItem=(it:LwItem):number=>{
+  const list=progsOf(renderer),b=list.length,prev=renderer.getRenderTarget();
+  try{
+   const target=it.depth||it.rt?plainTarget():null;if(target!==prev)renderer.setRenderTarget(target);
+   if(it.depth){const m=(it.o as T.Mesh).material as any,s=it.depth;m.side=s.side;m.map=s.map;m.alphaMap=s.alphaMap;m.alphaTest=s.alphaTest;m.displacementMap=s.displacementMap;m.displacementScale=s.displacementScale;}
+   if(it.screen)renderer.compile(it.o,it.camera,it.o);else renderer.compile(one(it.o),it.camera,it.proxy as T.Scene);
+  }catch{/* links at its first draw, as before */}
+  finally{try{if(renderer.getRenderTarget()!==prev)renderer.setRenderTarget(prev);}catch{}}
+  const after=progsOf(renderer),made=after.length>b?after.slice(b):[];
+  for(const p of made){stats.issued++;watchProg(p,it.tierA,true);}
+  if(!it.screen){for(const m of matsOf(it.o)){let cp:Prog|undefined;try{cp=renderer.properties.get(m)?.currentProgram;}catch{}if(cp&&!made.includes(cp))watchProg(cp,it.tierA,false);}}
+  return made.length;
+ };
+ const twinFor=(o:T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4},m:T.Material,tierA:boolean):LwItem|null=>{
+  if(!W||o.isBatchedMesh)return null;const depth=depthStateOf(m as never),custom=o.customDepthMaterial;
+  const key='D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'',o.morphTargetInfluences?'M'+o.morphTargetInfluences.length:'',custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W.lights?'t':'s'].join('|');
+  if(seen.has(key))return null;seen.add(key);
+  const dm=(custom??new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})) as T.MeshDepthMaterial;let twin:T.Mesh;
+  if(o.isSkinnedMesh&&o.skeleton){const s=new T.SkinnedMesh(o.geometry,dm);s.bind(o.skeleton,o.bindMatrix);twin=s;}
+  else if(o.isInstancedMesh){const im=new T.InstancedMesh(o.geometry,dm,1);if(o.instanceColor)im.setColorAt(0,new T.Color(1,1,1));twin=im;}
+  else{twin=new T.Mesh(o.geometry,dm);if(o.morphTargetInfluences){twin.morphTargetInfluences=o.morphTargetInfluences;twin.morphTargetDictionary=o.morphTargetDictionary;}}
+  twin.name='lw-depth';return {o:twin,proxy:W.depthProxy,camera:W.camera,depth,tierA};
+ };
+ /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
+ const enqueue=(o:T.Object3D,tierA:boolean)=>{
+  if(!W||!drawable(o))return;const k=itemKey(o)+(W.lights?'|t':'|s');
+  if(seen.has(k)){if(tierA)promote(o);return;}seen.add(k);
+  (tierA?qA:qB).push({o,proxy:W.proxy,camera:W.camera,tierA});stats.items++;
+  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){(t.tierA?qA:qB).push(t);stats.items++;}}
+ };
+ /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
+ const promote=(o:T.Object3D)=>{const i=qB.findIndex(x=>x.o===o);if(i>=0){const it=qB.splice(i,1)[0];it.tierA=true;qA.push(it);}};
+ const scan=(until:number)=>{
+  if(!W)return;
+  if(!scanStack.length){if(curMode==='play'||now()-scanAt<LW_RESCAN_MS)return;scanStack.push(W.scene);}// in play: no new passes (heat): the hold's walk is the set
+  while(scanStack.length&&now()<until){const o=scanStack.pop()!;for(let i=o.children.length-1;i>=0;i--)scanStack.push(o.children[i]);
+   if(o.name==='lw-depth'||o.name==='warm-depth')continue;enqueue(o,W.tierRule?W.tierRule(o):false);}
+  if(!scanStack.length)scanAt=now();
+ };
+ const backoff=(t:number)=>t<backoffUntil;
+ const pollRound=(t:number)=>{
+  if(!inFlight.length)return;
+  const bo=backoff(t);if(bo&&t-lastIssueAt<LW_QUIET_MS)return;
+  const cap=bo?1:LW_POLLS,t1=now();let n=0;
+  const due=inFlight.filter(x=>x.tick<tickNo&&t-x.lastPoll>=LW_POLL_GAP_MS).sort((a,b)=>(a.tierA===b.tierA?0:a.tierA?-1:1)||a.lastPoll-b.lastPoll||a.issuedAt-b.issuedAt);
+  for(const x of due){if(n>=cap||now()-t1>=LW_POLL_BUDGET_MS)break;n++;
+   const a=now();let ok=true;try{ok=!x.p.isReady||!!x.p.isReady();}catch{ok=true;}const d=now()-a;
+   stats.polls++;if(d>stats.pollMaxMs)stats.pollMaxMs=d;if(d>pwMax)pwMax=d;x.polls++;
+   if(x.probe&&x.polls===1&&warmSamples<LW_WARM_N){warmSamples++;if(ok&&(a-x.issuedAt<=LW_WARM_MS||x.tick===tickNo-1&&a-x.issuedAt<=LW_WARM_TICK_MS))warmHits++;/* complete at the very next tick: warm (slow frames: Chrome 4x ticks are 50+ ms apart) */if(warmSamples===LW_WARM_N&&stats.warm<0)stats.warm=warmHits===LW_WARM_N?1:0;}
+   x.lastPoll=a;
+   if(ok){known.add(x.p as object);stats.complete++;if(x.tierA)stats.tierADone++;inFlight.splice(inFlight.indexOf(x),1);}
+   if(d>LW_SLOW_POLL_MS){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;break;}}
+  stats.inFlight=inFlight.length;
+ };
+ const issueRound=(t:number,k:number,sliceMs:number)=>{
+  const end=t+sliceMs,cap=backoff(t)?LW_BACKOFF_IN_FLIGHT:LW_MAX_IN_FLIGHT;let made=0;
+  while(made<k&&inFlight.length<cap&&now()<end){const it=qA.shift()??qB.shift();if(!it)break;const m=compileItem(it);if(m>0){made+=m;lastIssueAt=now();}}
+  stats.inFlight=inFlight.length;
+ };
+ const maybeDone=()=>{
+  if(doneSaid||!started||qA.length||qB.length||inFlight.length||scanStack.length||holdEnd<0)return;
+  doneSaid=true;stats.doneMs=Math.round(now()-t0);beacon(`lw:done ${stats.issued} ${stats.doneMs} ${stats.warm===1?'warm':'cold'}`);beacon(`lw:poll max ${Math.round(stats.pollMaxMs)} slow ${stats.slowPolls} n ${stats.polls}`);
+ };
+ const hidden=()=>{try{return typeof document!=='undefined'&&document.hidden;}catch{return false;}};
+ const idleKick=()=>{// title / load ticks: idle callbacks (never requestAnimationFrame on the title), until Town's hold takes over
+  if(idleArmed||disposed||holdEnd>=0)return;idleArmed=true;
+  const run=()=>{idleArmed=false;if(disposed||holdEnd>=0)return;if(!hidden())lw.tick(holdStart<0&&W&&W.lights?'title':'load');if(lw.pending()||scanStack.length||!W)idleKick();};
+  if(opts.idle)opts.idle(run);
+  else{const w=(typeof window!=='undefined'?window:null) as (Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number})|null;
+   if(w&&w.requestIdleCallback)w.requestIdleCallback(run,{timeout:120});else setTimeout(run,LW_IDLE_GAP_MS);}
+ };
+ const lw:LoadWarm={stats,
+  watch(scene,camera,lights=null){if(disposed)return;W={scene,camera,lights,proxy:proxyOf(scene,lights,false),depthProxy:proxyOf(scene,lights,true),tierRule:W?.tierRule??null};scanStack=[];scanAt=-1e9;
+   if(!started){started=true;beacon(`lw:start ${stats.items}`);}idleKick();},
+  add(objects,tierA){if(disposed||!W)return;for(const o of objects)o.traverse(x=>enqueue(x,tierA));idleKick();},
+  addScreen(scenes,camera,rtFirst){if(disposed)return;scenes.forEach((s,i)=>{const k='screen:'+s.uuid;if(seen.has(k))return;seen.add(k);qA.push({o:s,proxy:null,camera,screen:true,tierA:true});stats.items++;
+   if(rtFirst&&i===0){qA.push({o:s,proxy:null,camera,screen:true,rt:true,tierA:true});stats.items++;}});},
+  tick(mode='load',dt){
+   if(disposed)return;const t=now();if(t-lastTick<LW_TICK_MS)return;
+   if(mode==='play'&&dt!==undefined&&dt>LW_PLAY_BUSY_MS){return;}// a heavy frame: issue in a lighter one
+   lastTick=t;tickNo++;curMode=mode;
+   if(W)scan(t+(mode==='play'?.5:LW_SCAN_MS));
+   pollRound(t);
+   const k=mode==='play'?(dt!==undefined&&dt<LW_FAST_MS?LW_K_PLAY_FAST:LW_K_PLAY):LW_K;
+   issueRound(now(),k,mode==='title'?LW_TITLE_SLICE_MS:mode==='play'?LW_PLAY_SLICE_MS:LW_SLICE_MS);
+   if(t-pwAt>10000&&pwMax>0){pwAt=t;beacon(`lw:poll max ${Math.round(pwMax)} slow ${stats.slowPolls} n ${stats.polls}`);pwMax=0;}
+   maybeDone();
+  },
+  hold(scene,camera,isTierA){
+   if(disposed||holdEnd>=0)return false;const t=now();
+   if(holdStart<0){holdStart=t;
+    // Town's real scene, real lights, its spawn camera: what frame 0 draws is tier A (anything already issued under the same key is a cache hit)
+    try{scene.updateMatrixWorld();}catch{}camera.updateMatrixWorld();const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    const rule=isTierA??((o:T.Object3D)=>tierAOf(o,fr));
+    const tierRule=(o:T.Object3D)=>{try{return rule(o);}catch{return false;}};
+    W={scene,camera,lights:null,proxy:proxyOf(scene,null,false),depthProxy:proxyOf(scene,null,true),tierRule,camPos:cp};
+    scanStack=[scene];scan(now()+40);// one synchronous walk behind the card (bounded to 40 ms); the rest per tick
+    started=true;beacon(`lw:set ${qA.length} ${qB.length} ${stats.complete}/${stats.issued}`);}
+   lw.tick('load');
+   const aLeft=qA.length+inFlight.filter(x=>x.tierA).length;
+   const why=aLeft===0?'clean':stats.warm===1?'warm':t-holdStart>=LW_CAP_MS?'cap':'';
+   if(!why)return true;
+   holdEnd=now();stats.holdMs=Math.round(holdEnd-holdStart);stats.holdWhy=why;
+   if(why==='cap')beacon(`lw:cap ${aLeft}`);
+   beacon(`lw:hold ${stats.holdMs} ${stats.tierADone}/${stats.tierA} ${why}`);
+   return false;
+  },
+  tap(){if(stats.tapIssued>=0)return;stats.tapComplete=stats.complete;stats.tapIssued=stats.issued;beacon(`lw:tap ${stats.complete}/${stats.issued} q ${qA.length+qB.length}`);},
+  frameStart(){frameLen=holdEnd>=0&&now()-holdEnd<=LW_LATE_WINDOW_MS?progsOf(renderer).length:-1;},
+  frameEnd(){if(frameLen<0)return;const list=progsOf(renderer);if(list.length>frameLen)for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);
+   if(lateNames.size<LW_LATE_MAX&&!lateNames.has(n)){lateNames.add(n);beacon(`lw:late ${n}`);}}frameLen=-1;},
+  pending(){return qA.length+qB.length+inFlight.length+(scanStack.length?1:0);},
+  progress(){const a=stats.tierA+qA.length;return [Math.min(stats.tierADone,a),a];},
+  dispose(){if(disposed)return;disposed=true;qA.length=0;qB.length=0;inFlight.length=0;scanStack=[];W=null;try{rt?.dispose();}catch{}if(registry.get(rendererIn)===lw)registry.delete(rendererIn);if(last===lw)last=null;void lateNames;lateNames=new Set();},
+ };
+ return lw;
+}
+
+// ---- one per renderer: the title warm installs it at the renderer's creation, Town finds it (or installs it on its own renderer)
+const registry=new WeakMap<object,LoadWarm>();let last:LoadWarm|null=null;
+export function loadWarmFor(renderer:object):LoadWarm|null{return registry.get(renderer)??null;}
+export function loadWarmStats():LwStats|null{return last?.stats??null;}
+/** Install on a renderer when lag_loadwarm is on (idempotent; null without the switch or KHR_parallel_shader_compile). */
+export function installLoadWarm(renderer:object,on=lagOn('loadwarm')):LoadWarm|null{
+ if(!on)return null;const prev=registry.get(renderer);if(prev)return prev;
+ const lw=createLoadWarm(renderer);if(!lw)return null;registry.set(renderer,lw);last=lw;
+ try{if(typeof globalThis!=='undefined')(globalThis as any).__fiLwTap=()=>{try{lw.tap();}catch{}};}catch{}
+ return lw;
+}
+/** Town's main island render (around warmQ.frameStart / frameEnd): `lw:late` in the first 2 s of play and the background tier-B tick. */
+const frameAt=new WeakMap<object,number>();
+export function loadWarmFrameStart(renderer:object){const lw=registry.get(renderer);if(!lw)return;try{const t=performance.now(),p=frameAt.get(lw);frameAt.set(lw,t);if(lw.stats.holdMs>=0&&lw.pending())lw.tick('play',p===undefined?undefined:t-p);lw.frameStart();}catch{}}
+export function loadWarmFrameEnd(renderer:object){try{registry.get(renderer)?.frameEnd();}catch{}}

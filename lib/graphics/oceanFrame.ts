@@ -79,6 +79,9 @@ export function createOceanFrame(scene:T.Scene){
   },
   /** Part `key` no longer needs the frame; with no part left, the full opaque plane (hole hidden). */
   clear(key='win'){if(!parts.has(key))return;parts.delete(key);if(ocean&&hole)apply();},
+  /** noblock2: build the frame + hole now (hidden; the full plane looks the same) so the hole's own program (CustomBlending = not
+   *  `opaque` in three's program key) links behind the loading card instead of at the first shoal. Marks the hole `nbPreissue`. */
+  prepare(){if(!tried)init();if(hole)hole.userData.nbPreissue=true;return !!hole;},
   /** The ocean is framed now (some part holds it, possibly with an empty hole). */
   get active(){return parts.size>0&&!!ocean;},
   get hole(){return hole;},

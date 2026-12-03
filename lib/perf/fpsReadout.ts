@@ -6,7 +6,7 @@
  * shader-warm line, and what the lag field itself costs per frame. Fed by lib/perf/frameStats.ts (no frame loop of its own).
  * Buffers are allocated once when the readout is created.
  */
-import {readBeacon} from '../loadBeacon';import {noBlockStats} from '../graphics/noBlockPrograms';
+import {readBeacon} from '../loadBeacon';import {noBlockStats} from '../graphics/noBlockPrograms';import {loadWarmStats} from '../graphics/loadWarm';
 
 export type ReadoutInfo={now:number;ratio:number;mp:number;tier:number;zone:string;state:string;gov:string;cost:number;sending:boolean;vs?:string};
 const RING=1024,FREEZES=64;
@@ -46,6 +46,7 @@ export function createFpsReadout(doc:Document|null=typeof document!=='undefined'
     `${i.zone||'?'} · ${i.state||'?'}`,
     i.gov?`gov: ${i.gov.slice(0,48)}`:'gov: no step yet',
     warm?`warm: ${warm.slice(0,48)}`:'',
+    (()=>{const lw=loadWarmStats();return lw?`loadwarm: ${lw.complete}/${lw.issued} · A ${lw.tierADone}/${lw.tierA} · hold ${lw.holdMs} ms ${lw.holdWhy} · ${lw.warm===1?'warm':lw.warm===0?'cold':'?'} · late ${lw.late} · poll max ${Math.round(lw.pollMaxMs)}`:'';})(),
     (()=>{const nb=noBlockStats();return nb?`noblock: ${nb.waited} late · max ${Math.round(nb.maxWaitMs)} ms · ${nb.standIns} stand-in · ${nb.blocks} blocked · ext ${nb.ext}`:'';})(),
     i.vs?i.vs.slice(0,52):'',/* lag_vsync: measured rate + share of the last 120 frames on target (frameCap.ts vsyncStatus) */
     `lag field ${i.sending?'on':'off (not sending)'} · ${i.cost<.001?'< 0.001':i.cost.toFixed(3)} ms/frame`].filter(Boolean).join('\n');
