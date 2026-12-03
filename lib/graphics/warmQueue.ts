@@ -28,14 +28,15 @@ const DEPTH_SIDE:Record<number,number>={[T.FrontSide]:T.BackSide,[T.BackSide]:T.
  *    linked (the driver links off the main thread; completion is polled with COMPLETION_STATUS_KHR through three's isReady, never a
  *    synchronous status getter); without it (Firefox, maybe iOS) one compile per step and its link is forced (getUniforms) in a LATER
  *    step, at most one per TOUCH_GAP_MS, so the wait lands in an idle frame and not at first sight. No step while paused (a match, a
- *    lesson, a hidden tab, flying / riding: Town), after a frame over OVER_MS, when this frame has already used ELAPSED_MS of work before
- *    the step (Town passes the frame's start: only frames with headroom compile; smooth-warm2), or before START_MS after the first frame.
+ *    lesson, a hidden tab, flying / riding: Town), after a frame over OVER_MS, when this frame's work before the step (Town passes the
+ *    frame's start) is over max(ELAPSED_MS, ELAPSED_RATIO x its running average): only ordinary or light frames compile, never a frame
+ *    that is already heavier than usual (smooth-warm2), or before START_MS after the first frame.
  *    Completion polling is O(pending): the <= MAX_IN_FLIGHT in-flight programs, each job's outstanding count.
  *  - Nothing is drawn, nothing uploaded, nothing allocated but the twins' depth materials (tiny) and one 1x1 target.
  *  - Late report: Town calls frameStart / frameEnd around its main render; programs made in between were linked at first sight anyway:
  *    `warm:late <name>` (first LATE_MAX names) in the load beacon.
  */
-export const SLICE_MS=2,ELAPSED_MS=20,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
+export const SLICE_MS=2,ELAPSED_MS=10,ELAPSED_RATIO=1.25,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
 
 type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
 type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
@@ -77,7 +78,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
  const now=opts.now??(()=>performance.now());const beacon=opts.beacon??(()=>{});
  const parallel=opts.parallel??renderer.extensions.get('KHR_parallel_shader_compile')!==null;
  const stats:WarmStats={queued:0,compiled:0,programs:0,pinned:0,late:0,passes:0,msWork:0,maxStepMs:0,firstDoneMs:-1,parallel};
- const t0=now();let disposed=false,lastStepAt=-1;
+ const t0=now();let disposed=false,lastStepAt=-1,avgElapsed=-1;
  const jobs:Job[]=[];let island:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[];sig:string;seen:Set<string>;
   stack:T.Object3D[];items:Item[];passEnd:number;scanning:boolean;announced:boolean}|null=null;
  const owner=new Map<Prog,Job>();const inFlight:Prog[]=[],toTouch:Prog[]=[],pinned:Prog[]=[];let lastTouch=-1e9,frameLen=-1;const lateNames=new Set<string>();
@@ -162,7 +163,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
    if(t-t0<START_MS&&!jobs.length)return;
    poll();jobsReady();
    if(busy||dt>OVER_MS)return;
-   if(frameT0!==undefined&&frameT0>=0&&t-frameT0>ELAPSED_MS)return;// this frame has no headroom left: compile in a lighter one
+   if(frameT0!==undefined&&frameT0>=0){const e=t-frameT0,lim=Math.max(ELAPSED_MS,avgElapsed*ELAPSED_RATIO);avgElapsed=avgElapsed<0?e:avgElapsed*.9+e*.1;if(e>lim)return;}// a frame heavier than usual: compile in a lighter one
    // no KHR: force one earlier compile's link now (an idle frame), never more than one per TOUCH_GAP_MS
    if(!parallel&&toTouch.length&&t-lastTouch>=TOUCH_GAP_MS){const p=toTouch.shift()!;try{p.getUniforms?.();}catch{}settled(p);lastTouch=now();stats.msWork+=lastTouch-t;stats.maxStepMs=Math.max(stats.maxStepMs,lastTouch-t);jobsReady();return;}
    const end=t+SLICE_MS;let made=0;

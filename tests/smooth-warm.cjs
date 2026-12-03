@@ -66,9 +66,11 @@ ok('dedupe: shared materials compile once; casters get a depth twin with a plain
  ok('wiring: Town creates / steps / reports the queue behind lagOn(warm); rooms route prepareGpu through warmCompileAsync only with lag_warm',()=>{
   const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/lagOn\('warm'\)&&!warmQ\)try\{warmQ=createWarmQueue/);assert.match(town,/warmQ\?\.frameStart\(\);renderer\.render\(scene,camera\);warmQ\?\.frameEnd\(\)/);assert.match(town,/warmQ\.step\(undefined,/);
   for(const f of ['lib/museum/museumScene.ts','lib/konbini/konbiniScene.ts','lib/arcade/arcadeRoomScene.ts','lib/shop/shopScene.ts']){const s=fs.readFileSync(path.join(base,f),'utf8');assert.match(s,/lagOn\('warm'\)\??[^;]*warmCompileAsync\(renderer,scene,camera,\{target:/,f);assert.match(s,/renderer\.compileAsync\(scene,camera\)/,f+': lag_warm=0 keeps compileAsync');}});
- ok('headroom (smooth-warm2): no compile when this frame already used > ELAPSED_MS before the step; compiles when it has headroom',()=>{const {r,q}=island(6);r.tick(W.START_MS);
+ ok('headroom (smooth-warm2): no compile when this frame used more than max(ELAPSED_MS, ELAPSED_RATIO x average) before the step',()=>{const {r,q}=island(80);r.tick(W.START_MS);
   r.tick(33);q.step(33,false,r.now()-W.ELAPSED_MS-1);assert.equal(r.programs.length,0,'a heavy frame compiles nothing');
   r.tick(33);q.step(33,false,r.now()-5);assert.equal(r.programs.length,1,'a light frame compiles one');
+  for(let i=0;i<40;i++){r.tick(33);q.step(40,false,r.now()-22);for(const p of r.programs)p._done();}const n0=r.programs.length;r.tick(33);q.step(33,false,r.now()-24);assert.equal(r.programs.length,n0+1,'a slow device: an ordinary frame (24 ms, average 22) compiles');
+  r.tick(33);q.step(33,false,r.now()-30);assert.equal(r.programs.length,n0+1,'a frame 1.36x its average compiles nothing');
   const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(src,/trainRideStore\.get\(\)\.riding,now\);\/\* lag_warm/,'Town passes the frame start');});
  ok('room job completion is O(pending): counted per job, no scan of every made program',()=>{const src=fs.readFileSync(path.join(base,'lib/graphics/warmQueue.ts'),'utf8');assert.doesNotMatch(src,/made\.every/);assert.match(src,/j\.out<=0/);});
  ok('lag_roomkeep (smooth-warm2): default ON, &lag_roomkeep=0 / &lag=0 off; programs a room prepare links get +1 use, once; off = untouched',()=>{
