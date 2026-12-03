@@ -18,12 +18,40 @@ site are the last step of the checklist and nothing replaces them.
 
 ## gate.cjs + gate-tests.txt: the iteration gate
 - Purpose: the load-path unit / contract tests (pre-built path, packs, title -> Play, beacons, crash marks, switches, budgets) in sequence.
-- `node scripts/dev/release/gate.cjs [--bake-from=<other worktree>/public/island]` (`--list`, `--only=a,b`, `--stop`, `--timeout=s`). Runtime about 13 min on a busy Mac
+- `node scripts/dev/release/gate.cjs --base=<served build> [--full] [--minutes=4] [--bake-from=<other worktree>/public/island]` (the required island-presence fly-around runs last; without `--base` the gate FAILs), (`--list`, `--only=a,b`, `--stop`, `--timeout=s`). Runtime about 13 min on a busy Mac
   (`prebuilt-data` alone 4-8 min, `prebuilt-flipfix` / `-image` / `-island` about 1 min each). Several tests need the island bake
   (`public/island/current.json`): the gate copies it from `--bake-from` (same commit only) or runs the bake first (heavy lock).
 - Output: `PASS|FAIL|MISSING name seconds` per test, then `gate PASS n/m tests passed in S s`. Failure tails are printed under the test.
 - Limits: iteration gate only; **not** a replacement for the full suite (`npm run test:quiet`) before a push. Names missing on the branch are
   skipped (`load-progress`, `fastload` do not exist on flip-2). Add names to `gate-tests.txt` (one `tests/<name>.cjs` per line).
+
+## island-presence.cjs: fly around the island, nothing may go missing (REQUIRED, wired into gate.cjs)
+- Why (Dec 3 2026): the owner opened the live site on his desktop and the town's buildings, the pitches and the lighthouse were gone
+  (ground, roads, people, props, the train still there). Fresh loads and short camera views never saw it. Owner: "for any release, i need
+  you to fly around the island to make sure everything is still". A release cannot pass with parts of the island missing.
+- `node scripts/dev/release/island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q] [--table] [--verbose]`;
+  `--write-baseline` (re-write `island-presence-baseline.json` from `?prebuilt=0` AND `?prebuilt=1`; refuses if the two paths disagree);
+  `--sabotage` (self-test: hides the town's chunk meshes and disposes the lighthouse's mid-flight: must FAIL); `--second-tab`, `--reload-mid`.
+  Profiles: desktop (Chrome 1440x900), bigdesk (Chrome 2560x1300 @2), deskwk (WebKit 1440x900), iphone (WebKit), pixel (Chrome Pixel 7).
+- The session (ONE page load per profile): Play, the arrival, inventory A; jetpack tour over 18 waypoints that pass every landmark with the
+  boost dash (Space) tapped every 0.7 s, steered with held arrow keys (real key events) for --minutes; parachute (J) up + down; the train one
+  stop (South platform, the Board button); the Arcade in + out (its door prompt); back to town; inventory B; 60 s standing in town; inventory C.
+- Inventory = OBSERVE (our own off-screen camera over each of 25 spots, the player not moved: the state the tour left) + VISIT (teleport next
+  to each spot, wait for area streaming, count again + hook the game's own next frame). Per spot: `island-chunk-*` meshes present / filled
+  (vertices) / live (visible up the parent chain, material visible, layer on) / inside the frustum / drawn (a `renderBufferDirect` hook), chunk
+  triangles drawn, chunk pixel cover (the spot rendered into a small render target with and without the chunk meshes), non-chunk objects
+  drawn; plus named landmarks (`island-line-trains`, train cars, catenary, tunnel, lighthouse beam, stadium roofs / logo / nets /
+  floodlights, `pitch-surface` x4, ...) and `__fiArea()`.
+- FAIL: A below the baseline for the profile + path (device / prebuilt, read from `__fi2.prebuilt`); B or C below A at any spot (chunks
+  filled / drawn -12 %, triangles -12 %, pixel cover -30 %); any live chunk inside the frustum that was not drawn (own camera or the game's
+  frame); a named landmark gone or hidden; at C: area fills stuck or empty slots at a visited spot; console errors (localhost relay CORS
+  noise allowed); `pb:fallback` beacons. On FAIL: a table spot / kind / expected / A / B / C and one jpg per failing spot per inventory under
+  `--out` (default `.claude/worktrees/_recovery-nov20/island-presence/`).
+- Runtime: about 8-10 min per profile at the default 4 minutes of flight. Spots + the flight loop are tables at the top of the file: after
+  an intended island change, edit them if needed and re-run `--write-baseline` on the new build.
+- Production / preview hosts have no move hooks: the visit pass, teleports and the room leg are skipped; travel is by the map; one load.
+- Limits: headless GPUs; the owner's phones remain the last check. The baseline is per build content: a build that adds or removes
+  buildings on purpose needs a new baseline (look at the A shots first).
 
 ## vercel-fileset-sim.cjs
 - Purpose: prove the deploy's file set can build: `git ls-files` minus `.vercelignore` (media left out) is copied to a temp dir and the
@@ -90,7 +118,7 @@ Shared helpers: `cli`, `run` (summary line + cleanup + exit code), `launch` / `n
 desktop), `watch`, `play`, beacon parsing, `cdp` throttles, `throttleProxy`, WebKit `footprintSampler`, `heavyLock`, `table`, `saveJson`.
 
 ## Release checklist (in order)
-1. `gate.cjs` (10-15 min): load-path tests green.
+1. `gate.cjs --base=<served build>` (25-35 min): load-path tests green AND `island-presence.cjs` (required) on desktop + iPhone (`--full`: all five profiles).
 2. Build (take the heavy lock: `NEXT_PUBLIC_LOOK_DEFAULT=comic NEXT_DIST_DIR=.next-<name> npx next build`), serve with `next start -p <port>`.
 3. Full suite: `npm run test:quiet` (not replaced by the gate).
 4. `vercel-fileset-sim.cjs`: the deploy's file set bakes; same bake id as the local build.
