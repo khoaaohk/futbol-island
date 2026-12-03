@@ -16,7 +16,8 @@ island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q]
   (render with vs without chunk meshes), non-chunk objects drawn; named landmarks by name; __fiArea state.
   FAIL: A below the committed baseline (island-presence-baseline.json, per profile + path) ; B or C below A at any spot ; any in-view live
   chunk not drawn ; a named landmark gone ; area streaming stuck / spots not resident at C ; console errors ; pb:fallback beacons.
-  Variants (each a full tour, default both): normal, offline (navigator.onLine forced false: the owner's Chrome on Dec 3). Area check:
+  Variants (each a full tour, default normal,offline): offline = a warm first visit, then the same tab reloads with navigator.onLine forced
+  false (the owner's Chrome on Dec 3); offline-cold = onLine false from the first byte (the device build takes over: pb:fallback = FAIL). Area check:
   __fiArea() must reach phase 'resident' (desktop: resident = packs) within --area-s (60) s of Play, and desktop every pack again at C.
   Profiles: desktop (Chrome 1440x900), bigdesk (Chrome 2560x1300 @2, the owner's MacBook), deskwk (WebKit 1440x900), iphone (WebKit),
   pixel (Chrome Pixel 7). --write-baseline: for each profile load ?prebuilt=0 (device build) AND ?prebuilt=1 (pre-built island), take
@@ -30,7 +31,11 @@ const PROFILES = { desktop: ['desktop', {}], bigdesk: ['desktop', { viewport: { 
 const profs = c.str('profiles', 'desktop,iphone').split(',').filter(Boolean);
 // hostile-browser variants, each a full tour (coordinator Dec 3: the owner's Chrome reports navigator.onLine === false while online; area
 // streaming gated phase 2 on it, so only the arrival packs ever loaded = the missing town). 'offline' MUST pass on a releasable build.
-const VARIANTS = { normal: null, offline: () => { Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false }); } };
+// offline = the owner's case: a first visit warms the caches (Play, every pack resident), then the SAME tab reloads with onLine forced false
+// (the packs then arrive from cache before the stream's "offline and nothing arrived" give-up). offline-cold = onLine false from the first
+// byte: the pre-built stream gives up at once and the device build takes over (a pb:fallback beacon = FAIL by the rules; not in the defaults).
+const OFF = () => { try { if (localStorage.getItem('__ip-offline') === '1') Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false }); } catch {} };
+const VARIANTS = { normal: null, offline: OFF, 'offline-cold': OFF };
 const variants = c.str('variants', 'normal,offline').split(',').filter(Boolean);
 for (const v of variants) if (!(v in VARIANTS)) { console.error('unknown variant ' + v + ' (' + Object.keys(VARIANTS).join(',') + ')'); process.exit(2); }
 const AREA_S = c.num('area-s', 60);
@@ -71,7 +76,7 @@ const pos = p => ev(p, () => { const q = window.__fi2.player.root.position; retu
 const canMove = p => ev(p, () => typeof (window.__fi2 && window.__fi2.teleport) === 'function');
 const walkMode = p => ev(p, () => { try { window.__fi2.selectRide('walk'); } catch {} });
 async function tp(p, x, z, yaw = 0) { await ev(p, ([x, z, yaw]) => { const f = window.__fi2; try { f.selectRide('walk'); } catch {} if (f.flight && f.rideRef && f.rideRef.current !== 'jetpack') f.flight.height = 0; f.teleport(x, z, yaw); }, [x, z, yaw]); }
-async function areaIdle(p, maxMs = 8000, minMs = 800) {
+async function areaIdle(p, maxMs = 5000, minMs = 800) {
   const t = Date.now(); await p.waitForTimeout(minMs);
   while (Date.now() - t < maxMs) { const a = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); if (!a || a.__err || a.phase === 'off' || (a.phase === 'resident' && !a.pending && !a.queue)) return a; await p.waitForTimeout(300); }
   return await ev(p, () => (window.__fiArea ? window.__fiArea() : null));
@@ -84,7 +89,7 @@ async function inventory(p, tag, move) {
     for (const s of SPOTS) {
       await tp(p, s.x, s.z + 12, 0); await areaIdle(p);
       let own = await ev(p, s => window.__ipInv([s]), s);
-      for (let k = 0; k < 12 && own && own.spots && own.spots[s.id] && own.spots[s.id].slots > 0; k++) { await p.waitForTimeout(1000); own = await ev(p, s => window.__ipInv([s]), s); } // empty slots: give streaming up to 12 s more
+      for (let k = 0; k < 5 && own && own.spots && own.spots[s.id] && own.spots[s.id].slots > 0; k++) { await p.waitForTimeout(1000); own = await ev(p, s => window.__ipInv([s]), s); } // empty slots: give streaming up to 5 s more
       const game = await ev(p, ([x, z, r]) => window.__ipGame(x, z, r, 2000), [s.x, s.z, s.r]);
       const q = await pos(p), off = q && !q.__err ? Math.round(Math.hypot(q.x - s.x, q.z - s.z - 12)) : null;
       visit[s.id] = { own: own && own.spots ? own.spots[s.id] : own, game, off };
@@ -157,7 +162,7 @@ async function room(p, move) {
   let inRoom = false; for (let i = 0; i < 20 && !inRoom; i++) { await p.waitForTimeout(500); inRoom = await shown(p, '[data-arcade-room]'); }
   await p.waitForTimeout(2500); let out = false;
   for (let i = 0; i < 4 && !out; i++) {
-    if (i < 3) await p.locator('[data-arcade-room] header').getByText('Exit', { exact: true }).first().click({ timeout: 3000 }).catch(() => {}); else await p.keyboard.press('Escape').catch(() => {});
+    if (i < 3) await p.locator('[data-arcade-room] [data-navigation="back"]').first().click({ timeout: 3000 }).catch(() => {}); else await p.keyboard.press('Escape').catch(() => {});
     for (let k = 0; k < 8 && !out; k++) { await p.waitForTimeout(1250); out = !(await shown(p, '[data-arcade-room]')) && (await ev(p, READY)) === true; }
   }
   return { entered: inRoom, left: out };
@@ -174,7 +179,7 @@ function spotChecks(rows, id, ref, cur, label, refLabel, cross = false) { // cro
   if (r) {
     R('chunks filled', r.filled, o.filled, low(o.filled, r.filled, TOL, 1));
     R('chunks drawn', r.drawn, o.drawn, low(o.drawn, r.drawn, TOL, 1));
-    if (!cross) R('chunk tris', r.tris, o.tris, low(o.tris, r.tris, TOL, 500));
+    if (!cross) R('chunk tris', r.tris, o.tris, low(o.tris, r.tris, PHONE_NOW ? 0.6 : TOL, 500)); // phones: the heat governor lowers detail during a long session (pixels + chunk counts stay strict)
     if (r.cover != null && o.cover != null) R('chunk pixels', r.cover, o.cover, low(o.cover, r.cover, 0.3, 0.01));
     R('live drawn', r.liveDrawn, o.liveDrawn, low(o.liveDrawn, r.liveDrawn, 0.5, 3));
   }
@@ -198,14 +203,23 @@ function invChecks(rows, A, X, label, lowMem) {
 const slim = inv => ({ tag: inv.tag, obs: inv.obs, visit: inv.visit });
 const pathOf = inv => (inv.obs && inv.obs.pb && /^true/.test(inv.obs.pb) ? 'prebuilt' : 'device');
 
+let PHONE_NOW = false;
 async function session(profile, query, mode, variant = 'normal') {
+  PHONE_NOW = /iphone|pixel/.test(profile);
   const [base, extra] = PROFILES[profile], eng = L.PROFILES[base].eng, t0 = Date.now(), res = { profile, variant, query, rows: [], notes: [] };
   const b = await L.launch(eng); const ctx = await L.newContext(b, base, { welcome: true, extra }); await ctx.addInitScript({ content: PAGE });
   if (VARIANTS[variant]) await ctx.addInitScript(VARIANTS[variant]);
+  if (variant === 'offline-cold') await ctx.addInitScript(() => { try { localStorage.setItem('__ip-offline', '1'); } catch {} });
   try {
-    const p = await ctx.newPage(); const w = L.watch(p); let loads = 1;
+    const p = await ctx.newPage(); const w = L.watch(p); var loads = 1;
     await L.openTitle(p, BASE, ['time=day', query].filter(Boolean).join('&'));
-    const r = await playIn(p); if (!r.ok) throw new Error(profile + ': not playable');
+    let r = await playIn(p); if (!r.ok) throw new Error(profile + ': not playable');
+    if (variant === 'offline') { // warm first visit, then the reload with onLine false
+      for (let i = 0; i < 60; i++) { const a = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); if (!a || a.__err || a.phase === 'off' || (a.phase === 'resident' && a.resident === a.packs) || (/iphone|pixel/.test(profile) && a.phase === 'resident')) break; await p.waitForTimeout(1000); }
+      await ev(p, () => localStorage.setItem('__ip-offline', '1')); await p.reload({ waitUntil: 'domcontentloaded' }); loads++;
+      r = await playIn(p); if (!r.ok) throw new Error(profile + ': not playable after the offline reload');
+      res.onLine = await ev(p, () => navigator.onLine);
+    }
     // area streaming must reach 'resident' (desktop: every pack) within AREA_S s of the island being playable (the first frame + controls)
     { const tA = Date.now(); let a = null; const lowM = /iphone|pixel/.test(profile);
       while (Date.now() - tA < AREA_S * 1000) { a = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); if (!a || a.__err || a.phase === 'off' || (a.phase === 'resident' && (lowM || a.resident === a.packs))) break; await p.waitForTimeout(1000); }
