@@ -9,7 +9,11 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),
 const ROOT=path.join(__dirname,'..');
 // Budgets: the diet-1 build (Dec 1 2026) + 5 %. Raise them only on purpose, with a note in docs/performance-guide.md.
 const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 build .next-diet (before the diet, 305ad513: 2565 KB gzip / 7384 KB raw JS, 85 KB title CSS)
-const BUDGET={jsGzip:Math.round(MEASURED.jsGzip*1.05),jsRaw:Math.round(MEASURED.jsRaw*1.05),cssGzip:Math.round(MEASURED.cssGzip*1.05)};
+/* Dec 2 2026 (push 2, coordinator decision): JS gzip budget raised 2586 -> 2600 KB (measured 2594; push 1 = 2578) for what was added tonight:
+   frame pacing (vsync / gov2 / pxmove / hover), the governor, the device-class pixel rule, in-page arcade games, the stadium, the detail budget,
+   the warm fixes. Not trimmed. Raw JS likewise 7437 -> 7460 KB (measured 7448). CSS keeps diet-1 + 5 %. */
+const JS_GZIP_BUDGET_KB=2600,JS_RAW_BUDGET_KB=7460;
+const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
 const pick=()=>{const want=process.argv[2]||process.env.BUNDLE_DIST;if(want)return path.resolve(ROOT,want);
@@ -32,7 +36,7 @@ const J=size([...js].filter(f=>f.endsWith('.js'))),C=size(css);
 const kb=n=>(n/1024).toFixed(0)+' KB';
 console.log(`bundle-budget (${path.basename(dist)}): JS before first frame ${js.size} files ${kb(J.gz)} gzip / ${kb(J.raw)} raw; title CSS ${css.size} files ${kb(C.gz)} gzip`);
 if(process.env.BUNDLE_BUDGET_PRINT==='1')process.exit(0);
-assert(J.gz<=BUDGET.jsGzip,`JS before the first frame grew: ${kb(J.gz)} gzip > budget ${kb(BUDGET.jsGzip)} (diet-1 ${kb(MEASURED.jsGzip)} + 5 %)`);
+assert(J.gz<=BUDGET.jsGzip,`JS before the first frame grew: ${kb(J.gz)} gzip > budget ${kb(BUDGET.jsGzip)} (diet-1 ${kb(MEASURED.jsGzip)}; raised Dec 2 2026 for push 2)`);
 assert(J.raw<=BUDGET.jsRaw,`JS before the first frame grew: ${kb(J.raw)} raw > budget ${kb(BUDGET.jsRaw)}`);
 assert(C.gz<=BUDGET.cssGzip,`title-blocking CSS grew: ${kb(C.gz)} gzip > budget ${kb(BUDGET.cssGzip)}`);
 console.log('bundle-budget ok');
