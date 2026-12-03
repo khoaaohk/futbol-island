@@ -79,7 +79,8 @@
  *   lag_gov2=0      (pace-real) lag_gov's phone rule is p75 interval > 40 ms for 7 s (60 Hz 33 / 50 quantisation steps a cool iPhone 17 down);
  *                   on = down only when > 40 % of frames miss their slot by a display tick AND work p75 > 24 ms, or >= 100 ms frames > 3 % (heatTier.ts gov2Sample)
  *   lag_pxmove=0    (pace-real) lag_px's strong-phone rule samples every start-period frame (standing ones cost more on the 17), <= 12 ms;
- *                   on = moving frames only, <= 11 ms over >= 150; too few at the step-up -> provisional cap, lifted once proven fast (lagPixels.ts)
+ *                   on = iPhones by DEVICE CLASS (2024+ screens 402x874 / 440x956 / 420x912 exempt, withdrawn one way if moving work > 14 ms;
+ *                   every older iPhone capped whatever its work), iPads capped, others: moving frames <= 11 ms over >= 150 (lagPixels.ts PX_CLASS_SIZES)
  *   lag_hover=0     (pace-real) lag_flyres counts the arrival hover as flying (no step-up while hovering); on = airborne under 2.5 m/s for 2 s is calm
  */
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover';
