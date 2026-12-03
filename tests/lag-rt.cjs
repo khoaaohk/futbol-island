@@ -9,7 +9,7 @@ const load=p=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read(p
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const R=load('lib/graphics/rtSets.ts');
 const LS=(()=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read('lib/lagSwitches.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:()=>({strongIphonePage:()=>false}),URLSearchParams});return m.exports;})();
-ok('lag_rt default ON; lag_rt=0 and lag=0 turn it off (today\'s path)',()=>{assert.equal(LS.lagOn('rt',''),true);assert.equal(LS.lagOn('rt','?lag_rt=0'),false);assert.equal(LS.lagOn('rt','?lag=0'),false);});
+ok('lag_rt ships DARK in push 3 (Dec 3: phone check first): default off, lag_rt=1 on; lag_rt=0 and lag=0 off (today\'s path)',()=>{assert.equal(LS.lagOn('rt',''),false);assert.equal(LS.lagOn('rt','?lag_rt=1'),true);assert.equal(LS.lagOn('rt','?lag_rt=0'),false);assert.equal(LS.lagOn('rt','?lag=0'),false);});
 const mk=()=>{const log=[];const S=new R.TargetSets(k=>{log.push('alloc '+k);return {k};},(s,k)=>log.push('free '+k));return {S,log};};
 
 ok('sizes as three rounds them; bytes per set (colour + float depth + post = 12 B/px)',()=>{
