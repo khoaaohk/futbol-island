@@ -47,8 +47,8 @@ async function heavyLock() {
   for (;;) {
     try { fs.mkdirSync(HEAVY_LOCK); break; } catch {
       try { if (Date.now() - fs.statSync(HEAVY_LOCK).mtimeMs > 15 * 60 * 1000) { fs.rmdirSync(HEAVY_LOCK); continue; } } catch {}
-      if (Date.now() - t > 30 * 60 * 1000) throw new Error('heavy lock not free after 30 min');
-      await sleep(15000);
+      if (Date.now() - t > 120 * 60 * 1000) throw new Error('heavy lock not free after 120 min');
+      await sleep(1000);// rc-lag1: 15 s polling lost the lock to every other waiter for 50 min
     }
   }
   const rel = () => { try { fs.rmdirSync(HEAVY_LOCK); } catch {} };
