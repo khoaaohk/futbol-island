@@ -1,0 +1,102 @@
+/**
+ * Arcade GAMES in the island page (Dec 2 2026, _recovery-nov20/ARCADE-GAMES-INPAGE-HANDOFF.md): the game host.
+ *
+ * Today a cabinet in the in-page Arcade room navigates to `/arcade?game=<id>` (the island unloads; coming back = the standalone room,
+ * then a full island load). With the switch `game_inpage` a CONVERTED game instead opens over the paused arcade room in the same page:
+ *  - 2D-canvas games (Kit Rush, Squad Snake, Air Futbol, ...) mount their own React component in an overlay (a 2D context is not a
+ *    WebGL context; nothing else changes);
+ *  - 3D games built on the shared arcade stage (Futbol Tennis, ...) draw with the ISLAND'S renderer onto the island canvas under a
+ *    transparent game canvas (lib/arcade/islandGameRenderer.ts): one WebGL context for the page;
+ *  - Back = the game's own onExit: the overlay unmounts (the game disposes as on its page) and the arcade room resumes where the
+ *    player stood (no door arrival, no load).
+ * Switch (DEFAULT ON for GAME_INPAGE_DEFAULT since Dec 2 2026, owner; it shipped dark first):
+ *   absent                     the default list (GAME_INPAGE_DEFAULT; `[]` there = rollback for everyone).
+ *   `game_inpage=0` / `off`    every cabinet navigates to `/arcade?game=<id>` exactly as before (tests/arcade-games-inpage.cjs pins it).
+ *   `game_inpage=1`            every converted game (GAME_INPAGE_ALLOW) opens in-page.
+ *   `game_inpage=tennis,snake` only those (comma list; only allow-listed ids count).
+ * In-page games also need the in-page arcade ROOM (`room_inpage`, lib/rooms/roomSwitch.ts): the standalone /arcade page is unchanged.
+ *
+ * The host itself is a small state machine with no React / three imports (Node-testable):
+ *   idle -> loading (code chunk) -> ready -> playing -> idle ; `fail` at any load step -> the caller's fallback (today's navigation).
+ * `load(id)` is idempotent and shared (the chunk promise is cached for the page), so a prefetch on room entry / at a cabinet and the tap
+ * reuse one download. `enter(id)` resolves to 'playing' at once when ready, else waits for the load (the cabinet shows a small cue,
+ * never a full-screen loader); a second tap while loading or playing is ignored; `cancel()` during the load returns to idle and the
+ * late chunk never mounts; a failed load calls `onFallback(id)` once.
+ */
+export type GameRender='2d'|'island3d';
+export type InpageGame='tennis'|'kitrush'|'snake'|'airhockey';
+export type GameDef={id:InpageGame;render:GameRender;load:()=>Promise<unknown>};
+/** Games converted to the in-page host (first batch, Dec 2 2026). Order = conversion order. */
+export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
+export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d'};
+/** ON FOR EVERYONE (owner, Dec 2 2026): the games that open in the island page with no `game_inpage` in the URL. ROLLBACK for everyone:
+ * `[]` here (every cabinet navigates to /arcade?game=<id> as before). One device: `&game_inpage=0`. */
+export const GAME_INPAGE_DEFAULT:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
+function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
+/** Pure: which games a query string turns on. */
+export function gamesInpageAt(q:string):ReadonlySet<InpageGame>{
+ let v:string|null=null;try{v=new URLSearchParams(q).get('game_inpage');}catch{v=null;}
+ if(v===null||v==='')return new Set(GAME_INPAGE_DEFAULT);/* Dec 2: default ON */
+ if(v==='0'||v==='off')return new Set();
+ if(v==='1'||v==='on'||v==='all')return new Set(GAME_INPAGE_ALLOW);
+ return new Set(v.split(',').map(s=>s.trim()).filter((s):s is InpageGame=>(GAME_INPAGE_ALLOW as readonly string[]).includes(s)));
+}
+let first:ReadonlySet<InpageGame>|null=null;
+/** True when cabinet `id` opens in the island page. `q`: test a given query string instead of the page's (first read kept). */
+export function gameInpageOn(id:string,q?:string):id is InpageGame{
+ if(q!==undefined)return gamesInpageAt(q).has(id as InpageGame);
+ if(!first){const s=gamesInpageAt(search());if(typeof window!=='undefined')first=s;return s.has(id as InpageGame);}
+ return first.has(id as InpageGame);
+}
+/** SAFETY VALVE (Dec 2 2026): every in-page game open leaves ~5-7 MB that is never freed (leak not found yet) and the in-page path never reloads the
+ * island. After this many in-page opens in one page session, further opens use today's path (navigation to /arcade?game=<id>; its return reloads the
+ * island and frees the memory). ROLLBACK of the valve only: set to 0 (= no cap). One device: `&game_inpage_cap=<n>` (0 = no cap). */
+export const GAME_INPAGE_SESSION_CAP=6;
+let inpageOpens=0,capNoted=false;
+/** Pure: the cap a query string asks for (`game_inpage_cap=<n>` overrides; bad value = the constant). */
+export function gameInpageCapAt(q:string):number{let v:string|null=null;try{v=new URLSearchParams(q).get('game_inpage_cap');}catch{v=null;}
+ if(v===null||!/^\d{1,4}$/.test(v))return GAME_INPAGE_SESSION_CAP;return parseInt(v,10);}
+/** In-page opens that actually started playing this page session (module level: only a real page load resets it). */
+export const gameInpageOpens=()=>inpageOpens;
+/** True when cabinet `id` should open in-page NOW: the switch is on for it AND the session cap is not used up. `onCap` fires once, the first time the cap sends an open to the fallback. */
+export function gameInpageOpenAllowed(id:string,q?:string,onCap?:(n:number)=>void):id is InpageGame{
+ if(!gameInpageOn(id,q))return false;const cap=gameInpageCapAt(q??search());
+ if(cap>0&&inpageOpens>=cap){if(!capNoted){capNoted=true;onCap?.(inpageOpens);}return false;}return true;}
+/** `&game_fail=1`: every in-page load fails (probe: proves the fallback navigation). */
+export const gameFailForced=(q?:string)=>{try{return new URLSearchParams(q??search()).get('game_fail')==='1';}catch{return false;}};
+
+export type GamePhase='idle'|'loading'|'ready'|'playing';
+export type GameHostEvents={onPhase?:(phase:GamePhase,id:InpageGame|null)=>void;onFallback?:(id:InpageGame,why:string)=>void;now?:()=>number};
+export function createGameHost(defs:Partial<Record<InpageGame,()=>Promise<unknown>>>,ev:GameHostEvents={}){
+ const now=ev.now??(()=>Date.now());
+ const chunks=new Map<InpageGame,Promise<unknown>>(),loaded=new Map<InpageGame,unknown>(),failed=new Set<InpageGame>();
+ let phase:GamePhase='idle',current:InpageGame|null=null,token=0,disposed=false;
+ const stats={loads:0,enters:0,fallbacks:0,ignored:0,lastEnterMs:-1,lastLoadMs:-1};
+ const set=(p:GamePhase,id:InpageGame|null)=>{phase=p;current=id;ev.onPhase?.(p,id);};
+ /** Fetch a game's code (idempotent; shared by prefetch, cabinet and tap). Resolves to the module, rejects on failure. */
+ function load(id:InpageGame):Promise<unknown>{
+  let c=chunks.get(id);if(c)return c;const def=defs[id];
+  if(!def){const e=Promise.reject(new Error('no-def'));e.catch(()=>{});return e;}
+  const t0=now();stats.loads++;
+  c=def().then(m=>{loaded.set(id,m);stats.lastLoadMs=now()-t0;return m;},e=>{chunks.delete(id);failed.add(id);throw e;});
+  c.catch(()=>{});chunks.set(id,c);return c;}
+ /** Warm the code without changing the phase (room entry / walking up to a cabinet). Errors are swallowed (the tap retries). */
+ function prefetch(id:InpageGame){if(!disposed)void load(id).catch(()=>{});}
+ /** Tap: 'playing' now when the code is in, else after the load; null when ignored (busy) or the load failed (fallback called). */
+ async function enter(id:InpageGame):Promise<'playing'|null>{
+  if(disposed||phase==='loading'||phase==='playing'){stats.ignored++;return null;}
+  const my=++token,t0=now();stats.enters++;
+  if(!loaded.has(id)){set('loading',id);try{await load(id);}catch(e){if(my!==token)return null;set('idle',null);stats.fallbacks++;ev.onFallback?.(id,`load:${(e as Error)?.message??'error'}`);return null;}
+   if(my!==token||disposed)return null;/* cancelled while loading */}
+  stats.lastEnterMs=now()-t0;set('playing',id);inpageOpens++;return 'playing';}
+ /** The game's Back: idle again (its code stays loaded for the next tap). */
+ function leave(){if(phase!=='playing')return false;token++;set(loaded.size?'ready':'idle',null);return true;}
+ /** Leave during the load (Exit, walking out): the late chunk never mounts. */
+ function cancel(){if(phase!=='loading')return false;token++;set('idle',null);return true;}
+ /** Fail the current game after mount (e.g. the 3D stand-in could not draw): back to idle + today's navigation. */
+ function fail(why:string){const id=current;if(!id)return;token++;set('idle',null);stats.fallbacks++;ev.onFallback?.(id,why);}
+ function dispose(){disposed=true;token++;phase='idle';current=null;}
+ return {load,prefetch,enter,leave,cancel,fail,dispose,module:(id:InpageGame)=>loaded.get(id),isLoaded:(id:InpageGame)=>loaded.has(id),
+  get phase(){return phase;},get current(){return current;},get disposed(){return disposed;},stats};
+}
+export type GameHost=ReturnType<typeof createGameHost>;

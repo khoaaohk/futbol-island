@@ -200,7 +200,7 @@ const R=require('../lib/rooms/rooms.ts');
   assert.match(ar,/if\(!queryReady\|\|game\|\|!canvas\.current\|\|!active\)return;/,'a pre-mounted room never wakes the scene');
   assert.match(ar,/if\(hosted&&!activeRef\.current\)return;/,'a pre-mounted room never leaves');
   assert.match(ar,/if\(hosted&&destination==='\/play\?from=arcade'\)\{exitTimer\.current=setTimeout\(\(\)=>hosted\.onLeave\(\)/,'hosted Exit = the host swap, not /play');
-  assert.match(ar,/if\(hosted\)\{leave\(`\/arcade\?game=\$\{id\}`\);return;\}/,'hosted Play = the game page, as today');
+  assert.match(ar,/if\(hosted\)\{if\(gameOpensInpageNow\(id\)\)\{inpageStart\.start\(id\);return;\}[^]*?leave\(`\/arcade\?game=\$\{id\}`\);return;\}/,'hosted Play = the game page, as today (arcade-games-inpage Dec 2: unless game_inpage names a converted game; switch off pinned in tests/arcade-games-inpage.cjs)');
   assert.match(ar,/useEffect\(\(\)=>\{if\(hosted\|\|partyOn\|\|!queryReady\)return;/,'in-page the island owns the party connection');
   assert.match(ar,/useEffect\(\(\)=>\{if\(!hosted\|\|!active\)return;virtualPageview\('\/arcade'\);setViewerHost\(hosted\.renderer\);/,'page views + the toy viewer host only while the room is the view');
   assert.match(ar,/\{active&&<GashaponToyLayer room=\{!!hosted\}\/>/,'one toy layer at a time: the room claims shelf + viewer');assert.match(read('components/GashaponToyLayer.tsx'),/\{o\.shelf&&!shelfClaimed&&<Shelf/,'the island layer yields the shelf to the room');
@@ -347,7 +347,7 @@ async function allCases({env,fakeDef}){
 // Arcade's Coins panel Store leaves in-page and asks the island for its store ('fi:island-store'), no /play navigation.
 {const rl=read('components/rooms/RoomLayer.tsx'),ar=read('components/ArcadeRoom.tsx'),tw=read('components/Town.tsx');
  assert.equal((rl.match(/pushRoomEntry\(\);/g)||[]).length,2,'both enter paths (Konbini + plugins) push the room entry');
- assert.match(rl,/window\.history\.pushState\(\{fiRoom:1\},''\)/,'same-URL entry (Next copies its router state: no reload on pop)');
+ assert.match(rl,/window\.history\.pushState\(\{\.\.\.\(window\.history\.state\?\?\{\}\),fiRoom:1\},''\)/,'same-URL entry (Next copies its router state: no reload on pop)');
  assert.match(rl,/addEventListener\('popstate',on\)/,'popstate = leave the room');assert.match(rl,/if\(h\?\.phase==='inside'\)backRef\.current\(\);/);
  assert.match(rl,/const back=\(\)=>\{const h=hostRef\.current;if\(!h\|\|leaving\.current\)return;[^\n]*\n[^\n]*swap:\(\)=>new Promise<void>\(done=>\{[^\n]*popRoomEntry\(\);h\.leave\(resume\);/,'own exits consume the entry, inside the door light swap (rc-door)');
  assert.match(ar,/hosted&&destination\.startsWith\('\/play\?from=arcade&store='\)/,'Store from the in-page arcade: in-page');assert.match(tw,/addEventListener\('fi:island-store',on\)/);

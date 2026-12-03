@@ -143,7 +143,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
  // island's Back stays where it was.
  const roomHist=useRef({pushed:false,selfPop:false}),backRef=useRef<()=>void>(()=>{});
  backRef.current=back;
- const pushRoomEntry=()=>{const r=roomHist.current;if(r.pushed)return;try{window.history.pushState({fiRoom:1},'');r.pushed=true;beacon('room:hist push');}catch{/* no history: the room still works */}};
+ const pushRoomEntry=()=>{const r=roomHist.current;if(r.pushed)return;try{window.history.pushState({...(window.history.state??{}),fiRoom:1},'');r.pushed=true;/* keeps the island back-guard key (lib/town/backCloses): a pop landing here from an in-page game's entry is not chained further back */beacon('room:hist push');}catch{/* no history: the room still works */}};
  const popRoomEntry=()=>{const r=roomHist.current;if(!r.pushed)return;r.pushed=false;try{if((window.history.state as {fiRoom?:number}|null)?.fiRoom===1){r.selfPop=true;window.history.back();}}catch{r.selfPop=false;}};
  useEffect(()=>{const on=()=>{const r=roomHist.current;if(r.selfPop){r.selfPop=false;return;}
    if(!r.pushed)return;if((window.history.state as {fiRoom?:number}|null)?.fiRoom===1)return;r.pushed=false;beacon('room:hist back');

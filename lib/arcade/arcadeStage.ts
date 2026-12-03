@@ -5,12 +5,15 @@ import type {BeanDress} from '../town/beanLooks';
 export type {ArcadePoseOptions} from './arcadePlayerMotion';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {gameRendererHost} from './gameRendererHost';
 
 /** Shared arcade stage plumbing (renderer, primitives, players, particles, fit, pick, dispose). One sun, bounded effects, no
  * postprocessing chain. Everything that decides how a game LOOKS comes from its `look` (lib/arcade/looks/<game>.ts). */
 export function createArcadeStage(canvas:HTMLCanvasElement,look:ArcadeStageLook){
  const mobile=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const renderer=new T.WebGLRenderer({canvas,antialias:look.renderer.antialias,powerPreference:look.renderer.powerPreference});
+ const params={canvas,antialias:look.renderer.antialias,powerPreference:look.renderer.powerPreference},hostRenderer=gameRendererHost();
+ /* arcade games in-page (lib/arcade/gameHost.ts, switch game_inpage): a hosted game draws with the island's renderer; null (the /arcade page) = its own, as before */
+ const renderer=hostRenderer?hostRenderer(params):new T.WebGLRenderer(params);
  renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?look.renderer.pixelRatioCap.mobile:look.renderer.pixelRatioCap.desktop));renderer.shadowMap.enabled=look.renderer.shadows;renderer.shadowMap.type=look.renderer.shadowType;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=look.renderer.toneMapping;renderer.toneMappingExposure=look.renderer.exposure;
  const scene=new T.Scene();scene.background=new T.Color(look.background);scene.fog=new T.Fog(look.fog.color,look.fog.near,look.fog.far);
  const camera=new T.PerspectiveCamera(look.camera.fov,1,look.camera.near,look.camera.far),target=new T.Vector3();

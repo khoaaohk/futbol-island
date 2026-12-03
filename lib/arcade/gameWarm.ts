@@ -1,0 +1,72 @@
+import type * as T from 'three';
+import {beacon} from '@/lib/loadBeacon';
+import type {InpageGame} from './gameHost';
+/**
+ * Arcade games in-page, the first-start freeze (Dec 2 2026, "on for everyone"): Futbol Tennis' first start per browser froze 3.4-3.6 s
+ * (WebKit iPhone) / 3.35 s (Chrome 4x): 1.92 of 1.98 s was the court's shader programs linking synchronously on the island renderer
+ * (getProgramInfoLog in its first frame). This compiles those programs AHEAD, while the player stands in the Arcade room:
+ *  - the REAL game scene is built once off-screen (the game's own factory, so materials / object kinds / lights / fog are the ones its
+ *    first frame draws: the program cache keys match) through the island stand-in renderer (lib/arcade/islandGameRenderer.ts: the game's
+ *    tone mapping / colour space / shadow switch, the plain (non-comic) chunks) whose draw is switched off; nothing is drawn or uploaded;
+ *  - its objects go through lib/graphics/progWarm.ts (the island's own background compiler): one object at a time in <= 8 ms slices
+ *    with KHR_parallel_shader_compile (completion polled with COMPLETION_STATUS_KHR only, never a synchronous link), without it at most
+ *    one new program per slice and >= 60 ms apart; + the shadow-depth twins of every caster;
+ *  - slices run on idle callbacks (rAF when the player is waiting), never while a game layer is up; cancelled when the room leaves;
+ *  - after it the throwaway scene is dropped WITHOUT disposing its materials (a dispose would release the programs the game is about to
+ *    share); the game's own materials then find the programs cached (and keep them through its own dispose on Back).
+ * Play before it is done: the cabinet's small ring shows (lib/../components/arcade/GameLayer.tsx) until it is (cap WAIT_CAP_MS).
+ * `&game_warm=0` = no warm (today's in-page behaviour: the first start links in its first frame).
+ */
+export const WAIT_CAP_MS=4000;
+type Factory=(canvas:HTMLCanvasElement,onSound:(goal:boolean,cue?:string)=>void,audio?:()=>AudioContext|null)=>{stage:{scene:T.Scene}};
+/** 3D games drawn on the island renderer whose first start compiles more than ~150 ms of programs. */
+const FACTORIES:Partial<Record<InpageGame,()=>Promise<Factory>>>={
+ tennis:()=>import('./games/tennisGame').then(m=>m.createTennisGame as unknown as Factory),
+};
+export const gameNeedsWarm=(id:InpageGame)=>!!FACTORIES[id];
+type Job={id:InpageGame;done:Promise<void>;resolve:()=>void;cancelled:boolean;hurry:boolean;stop:()=>void;t0:number};
+const warmed=new Set<InpageGame>();let job:Job|null=null,paused=false;
+const stats={id:'',state:'idle' as 'idle'|'build'|'compile'|'done'|'cancelled'|'failed',buildMs:0,ms:0,programs:0,items:0,parallel:false,waits:0};
+if(typeof window!=='undefined')(window as unknown as {__gameWarm?:unknown}).__gameWarm={stats,warmed};// probe hook
+const off=()=>{try{return new URLSearchParams(location.search).get('game_warm')==='0';}catch{return false;}};
+/** True when this game's programs are ready (or it needs no warm / the warm is switched off). */
+export const gameWarmReady=(id:InpageGame)=>!FACTORIES[id]||warmed.has(id)||off();
+/** A game layer is up: no slices (its own frames come first). */
+export function setGameWarmPaused(p:boolean){paused=p;}
+/** Start (or hurry) the warm of `id` on the island renderer. Idempotent. */
+export function startGameWarm(id:InpageGame,real:T.WebGLRenderer,opts:{hurry?:boolean}={}):void{
+ if(gameWarmReady(id))return;
+ if(job){if(job.id===id){if(opts.hurry)job.hurry=true;return;}return;}
+ let resolve!:()=>void;const done=new Promise<void>(r=>{resolve=r;});
+ let timer:number|null=null,idle:number|null=null,raf:number|null=null,warm:{step():void;pending():boolean;dispose():void;stats:{programs:number;items:number;parallel:boolean}}|null=null,stand:T.WebGLRenderer|null=null;
+ const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number;cancelIdleCallback?:(h:number)=>void};
+ const stop=()=>{if(timer!==null)clearTimeout(timer);if(idle!==null)w.cancelIdleCallback?.(idle);if(raf!==null)cancelAnimationFrame(raf);timer=idle=raf=null;try{warm?.dispose();}catch{}try{stand?.dispose();}catch{}warm=null;stand=null;};
+ const j:Job={id,done,resolve,cancelled:false,hurry:!!opts.hurry,stop,t0:performance.now()};job=j;
+ Object.assign(stats,{id,state:'build',buildMs:0,ms:0,programs:0,items:0});beacon(`gw:start ${id}${j.hurry?' h':''}`);
+ const schedule=(fn:()=>void)=>{if(j.cancelled)return;if(j.hurry){raf=requestAnimationFrame(()=>{raf=null;fn();});return;}
+  if(w.requestIdleCallback)idle=w.requestIdleCallback(()=>{idle=null;fn();},{timeout:500});else timer=window.setTimeout(()=>{timer=null;fn();},40);};
+ const end=(state:'done'|'failed')=>{if(job!==j)return;stats.state=state;stats.ms=Math.round(performance.now()-j.t0);if(warm){stats.programs=warm.stats.programs;stats.items=warm.stats.items;}
+  if(state==='done')warmed.add(id);beacon(`gw:${state} ${id} ${stats.programs}p ${stats.ms}ms`);stop();job=null;resolve();};
+ Promise.all([FACTORIES[id]!(),import('./islandGameRenderer'),import('../graphics/progWarm'),import('./gameRendererHost')]).then(([create,isl,pw,host])=>{
+  const build=()=>{if(j.cancelled)return;if(paused&&!j.hurry){schedule(build);return;}
+   const tb=performance.now(),prev=host.gameRendererHost();let scene:T.Scene;
+   // the game's own factory, its stage made through a draw-less stand-in (synchronous: the factory point is restored before any other code runs)
+   host.setGameRendererHost(p=>{const r=isl.islandGameRenderer(real,p);(r as unknown as {render:()=>void}).render=()=>{};stand=r;return r;});
+   try{scene=create(document.createElement('canvas'),()=>{},()=>null).stage.scene;}catch{host.setGameRendererHost(prev);end('failed');return;}
+   host.setGameRendererHost(prev);
+   const lights:T.Light[]=[],objs:T.Object3D[]=[];for(const o of [...scene.children])((o as T.Light).isLight?lights:objs).push(o);
+   warm=pw.createProgWarm(stand!,(scene.background as T.Color)??null,scene.fog,lights,{recipes:[{id:`game-${id}`,make:()=>objs}],beacon:s=>beacon(`gw:${s}`)});
+   stats.buildMs=Math.round(performance.now()-tb);stats.parallel=warm.stats.parallel;stats.state='compile';
+   const tick=()=>{if(j.cancelled||!warm)return;if(!paused||j.hurry){warm.step();stats.programs=warm.stats.programs;}if(!warm.pending()){end('done');return;}schedule(tick);};
+   schedule(tick);};
+  schedule(build);
+ }).catch(()=>end('failed'));
+}
+/** The room left (or the page): stop; programs already made stay cached (harmless, reused next time). */
+export function cancelGameWarm(){const j=job;if(!j)return;j.cancelled=true;j.stop();job=null;stats.state='cancelled';beacon(`gw:cancel ${j.id}`);j.resolve();}
+/** Play was tapped: hurry the warm and resolve when it is done (or after WAIT_CAP_MS: then the rest links in the first frame). */
+export function waitGameWarm(id:InpageGame,cap=WAIT_CAP_MS):Promise<void>{
+ if(gameWarmReady(id)||!job||job.id!==id)return Promise.resolve();
+ job.hurry=true;stats.waits++;const d=job.done;
+ return new Promise<void>(r=>{const t=setTimeout(()=>{beacon(`gw:cap ${id}`);r();},cap);d.then(()=>{clearTimeout(t);r();});});
+}

@@ -380,6 +380,10 @@ export function comicWarmScenes(renderer:T.WebGLRenderer){return warmScenes.get(
  *  pass). The Kit Shop studios draw a design's exact colours on the island renderer through it. Unwrapped renderers: their render(). */
 const plainRenders=new WeakMap<T.WebGLRenderer,(scene:T.Object3D,camera:T.Camera)=>void>();
 export function plainRender(renderer:T.WebGLRenderer):(scene:T.Object3D,camera:T.Camera)=>void{return plainRenders.get(renderer)??renderer.render.bind(renderer);}
+/** The renderer's compile WITHOUT the comic chunks (arcade games in-page: lib/arcade/islandGameRenderer.ts compiles a game's programs as
+ * its plain render draws them; the comic-patched compile would cache comic programs under the same keys). */
+const plainCompiles=new WeakMap<T.WebGLRenderer,T.WebGLRenderer['compile']>();
+export function plainCompile(renderer:T.WebGLRenderer):T.WebGLRenderer['compile']{return plainCompiles.get(renderer)??renderer.compile.bind(renderer);}
 export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(!comicOn())return false;
  const table=T.ShaderChunk as unknown as Chunks;
@@ -482,6 +486,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  // dev-only measuring hook (heat A/B scripts: time the composite alone against the last frame's target)
  if(devHooks()){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>lastTarget??target;(dev as {motion?:typeof comicMotion}).motion=comicMotion;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
  renderer.render=withChunks(render);
+ plainCompiles.set(renderer,renderer.compile.bind(renderer));
  renderer.compile=withChunks(renderer.compile.bind(renderer));
  // compileAsync calls this.compile (wrapped above) synchronously, so it is not wrapped again
  return true;

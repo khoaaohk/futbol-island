@@ -342,6 +342,9 @@ function restSoundLater(){clearTimeout(restSound);restSound=setTimeout(()=>{rest
   activate(){if(!hosted||disposed)return;applyRoomState();listen(true);arrive();covered=false;resize();},
   /** Back to the island: loop, sound timer and listeners stop, the island's render state comes back; the scene stays built. */
   deactivate(){if(!hosted)return;covered=true;clear();if(claw.active){claw.close();claw.clearInput();}cancelAnimationFrame(frame);frame=0;clearTimeout(restSound);restSound=undefined;listen(false);restoreIslandState();},
+  /** Arcade games in-page (lib/arcade/gameHost.ts): back from a hosted game: the room's render state, listeners and loop again, the
+   *  player where they stood (activate() without the door arrival). Pair: deactivate() when the game opens. */
+  resume(){if(!hosted||disposed)return;applyRoomState();listen(true);covered=false;promptId=null;/* the room UI cleared its prompt while the game was up: re-announce the cabinet the player stands at */last=0;resize();wake();},
   /** Draw one frame now (the host's first frame at the door swap). */
   renderNow(){if(!disposed){draw(camera);draws++;}},
   /** Approximate GPU bytes (geometry attributes + textures with mips); a readout, not a measurement. */
