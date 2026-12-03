@@ -28,7 +28,7 @@ export function startAlivePlus(){
 export function beacon(step:string,now=Date.now(),s:Store|null=local(),build=BUILD){
  try{
   noteMilestone(String(step));// fl_fill: the Play water's progress follows these steps (lib/loadProgress.ts)
-  const late=/^(warm|gov|px):/.test(String(step));/* rc-lag1: px:cap / px:fast come at the step-up (20 s+ of calm play), after the 30 s marks */// smooth-15: the warm queue's and the governor's lines come after the 30 s marks (each capped by its writer)
+  const late=/^(warm|gov|px):|^game:(cap|fallback) /.test(String(step));/* rc-lag2 FINAL: game:cap (the 7th in-page open) / game:fallback come minutes in, after the 30 s marks: once per page each *//* rc-lag1: px:cap / px:fast come at the step-up (20 s+ of calm play), after the 30 s marks */// smooth-15: the warm queue's and the governor's lines come after the 30 s marks (each capped by its writer)
   if(done&&!late)return;const name=String(step).slice(0,/^(pb|sharp|fl|warm):/.test(String(step))?72:BEACON_NAME_MAX);// pb: lines carry a reason + a trimmed error
   if(!rec){if(!BEACON_STARTS.includes(name))return;rec={b:build,t0:now,n:0,steps:[]};}rec.n++;
   rec.steps.push([name,Math.max(0,Math.round(now-rec.t0))]);
