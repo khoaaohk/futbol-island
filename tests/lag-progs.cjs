@@ -58,7 +58,7 @@ const oldOf=m=>({cut:Number(m.defines.FX_CUT),dash:m.defines.FX_DASH!==undefined
  mode:[m.defines.FX_BILLBOARD?1:0,m.defines.FX_SPIN?1:0,m.defines.FX_FADE?1:0,m.defines.FX_ZFADE?1:0]});
 const newOf=m=>{const u=m.userData.fxSettings;return {cut:u.uFxCut.value,dash:u.uFxDash.value,dashN:u.uFxDashN.value,mode:u.uFxMode.value.toArray()};};
 ok('ON: same effects, same materials in the same order',()=>assert.deepEqual(on.map(d=>d.file+'|'+d.m.name),off.map(d=>d.file+'|'+d.m.name)));
-ok('ON: every effect material: uniforms == old define values, one key, no defines',()=>{on.forEach((d,i)=>{assert.deepEqual(newOf(d.m),oldOf(off[i].m),d.file+' '+d.m.name);assert.deepEqual(d.m.defines,{});assert.equal(d.m.customProgramCacheKey(),KN.FX_MERGED_KEY);});});
+ok('ON: every effect material: uniforms == old define values; key = comic-fx|u2 + vertex flags only',()=>{on.forEach((d,i)=>{assert.deepEqual(newOf(d.m),oldOf(off[i].m),d.file+' '+d.m.name);const od=off[i].m.defines,vd={};if(od.FX_BILLBOARD){vd.FX_BILLBOARD=1;if(od.FX_SPIN)vd.FX_SPIN=1;}assert.deepEqual(d.m.defines,vd,'only the vertex flags stay defines');assert.equal(d.m.customProgramCacheKey(),'comic-fx|u2'+(vd.FX_BILLBOARD?'|B':'')+(vd.FX_SPIN?'|S':''));});});
 // every literal fxMaterial({...}) call in lib/ (also the effects that need the game around them)
 const calls=[];(function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=path.join(d,e.name);if(e.isDirectory())walk(f);else if(/\.tsx?$/.test(e.name)&&!/comicFx\.ts$/.test(f))for(const m of fs.readFileSync(f,'utf8').matchAll(/fxMaterial\((\{[^}]*\})\)/g))calls.push([path.relative(ROOT,f),m[1]]);}})(path.join(ROOT,'lib'));
 const scope=new Proxy({},{has:()=>true,get:(_t,k)=>k===Symbol.unscopables?undefined:k in globalThis?globalThis[k]:0});
@@ -101,10 +101,10 @@ ok('ON: fragment result identical to the old one for every effect material (grid
  on.forEach((d,i)=>{const od=off[i].m.defines,u=d.m.userData.fxSettings;
   for(const op of ops)for(const fa of fades)for(const a of alphas)for(const ang of angs)for(const z of [0,1])
    assert.equal(newFrag(u,op,fa,a,ang,z),oldFrag(od,op,fa,a,ang,z),d.m.name+' op '+op+' fade '+fa+' a '+a+' ang '+ang+' z '+z);});});
-ok('ON: onBeforeCompile patches every hook on three\'s basic shader (vertex billboard branch, uniforms declared, no FX_ macro)',()=>{
+ok('ON: onBeforeCompile: vertex shader = the old one (billboard / spin defines), fragment hooks patched with uniforms, no value macro',()=>{
  for(const {m} of on.slice(0,6)){const sh={vertexShader:T.ShaderLib.basic.vertexShader,fragmentShader:T.ShaderLib.basic.fragmentShader,uniforms:{}};m.onBeforeCompile(sh);
   for(const s of ['#include <project_vertex>','#include <map_fragment>','vec4 diffuseColor = vec4( diffuse, opacity );'])assert(!sh.vertexShader.includes(s)&&!sh.fragmentShader.includes(s),s);
-  assert(/if\(uFxMode\.x>\.5\)/.test(sh.vertexShader));assert(!/FX_(CUT|DASH|BILLBOARD|SPIN|FADE|ZFADE)/.test(sh.vertexShader+sh.fragmentShader));
+  const sh0={vertexShader:T.ShaderLib.basic.vertexShader,fragmentShader:T.ShaderLib.basic.fragmentShader,uniforms:{}};KO.fxMaterial().onBeforeCompile(sh0);assert.equal(sh.vertexShader,sh0.vertexShader,'vertex shader byte-identical to the old one');assert(!/FX_(CUT|DASH|FADE|ZFADE)/.test(sh.fragmentShader));
   for(const k of ['uFxCut','uFxDash','uFxDashN','uFxMode'])assert.equal(sh.uniforms[k],m.userData.fxSettings[k]);}});
 
 // ---- 4. one pass only where it is the same picture ----

@@ -164,31 +164,15 @@ export function fxSettings(o:FxOpts):FxSettings{
  // dash off = 0: `fxO<0.` only for a negative opacity, which the cut / fade below discards anyway (the old no-dash result)
  return {uFxCut:{value:v(o.cut??.1)},uFxDash:{value:o.dash?v(o.dash):0},uFxDashN:{value:o.dash?v(o.dashN??9):9},uFxMode:{value:new T.Vector4(o.billboard?1:0,o.spin?1:0,o.fade?1:0,o.zfade?1:0)}};
 }
-export const FX_MERGED_KEY='comic-fx|u1';
-const BILLBOARD_U=`
-#ifdef USE_INSTANCING
- mat4 fxM=modelMatrix*instanceMatrix;
-#else
- mat4 fxM=modelMatrix;
-#endif
-vFxFade=length(fxM[2].xyz);vFxP=fxp;
-vec4 mvPosition;
-if(uFxMode.x>.5){
- vec2 fxS=vec2(length(fxM[0].xyz),length(fxM[1].xyz));
- mvPosition=viewMatrix*vec4(fxM[3].xyz,1.);
- vec2 fxQ=transformed.xy*fxS;
- if(uFxMode.y>.5){
-  vec2 fxR=normalize(fxM[0].xy+vec2(1e-6,0.));fxQ=vec2(fxQ.x*fxR.x-fxQ.y*fxR.y,fxQ.x*fxR.y+fxQ.y*fxR.x);
- }
- mvPosition.xy+=fxQ;
-}else{
- mvPosition=viewMatrix*fxM*vec4(transformed,1.);
-}
-gl_Position=projectionMatrix*mvPosition;`;
+/** The merged key: the VERTEX flags (billboard, spin) stay defines, so the vertex code is the old one byte for byte: with them as
+ *  uniform branches the GPU compiler (ANGLE / Metal fast math) fuses the billboard sums differently and 0.006 % of the sheet's bytes
+ *  moved by 1 / 255 (fx-sheet, Dec 2). Fragment settings (cut, dash, dashN, fade, zfade) are uniforms: bit-identical. */
+export const fxMergedKey=(o:FxOpts)=>'comic-fx|u2'+(o.billboard?'|B':'')+(o.billboard&&o.spin?'|S':'');
 /**
  * lag_progs (Dec 2 2026, _recovery-nov20/FEWER-PROGRAMS-DEC2.md merges 1, 2, 6): the same shader with its settings as uniforms
- * (every flag is a uniform branch: all pixels / vertices of a draw take the same path), so every comic-fx material shares one
- * program per render state instead of one per (cut, dash, dashN, flags) value; drawn in ONE pass (forceSinglePass) instead of
+ * (fade / zfade are uniform branches: all pixels of a draw take the same path; billboard / spin stay defines: vertex code unchanged),
+ * so the comic-fx materials share three programs per render state (plain / billboard / billboard+spin) instead of one per
+ * (cut, dash, dashN, flags) value; drawn in ONE pass (forceSinglePass) instead of
  * three's back-then-front pair for transparent DoubleSide, which also drops the `flipSided` twin program and the two
  * `needsUpdate` key rebuilds per draw. One pass is the same picture when no back-facing fragment of the draw overlaps a
  * front-facing one drawn after it: a billboard (always faces the camera), a single flat quad / ring mesh (one plane), or an
@@ -196,11 +180,12 @@ gl_Position=projectionMatrix*mvPosition;`;
  * streak) pass `twoPass:true`. Instanced draws always carry an instanceColor (white = x 1.0), merging the with / without twins.
  */
 function fxMaterialMerged(m:T.MeshBasicMaterial,o:FxOpts):T.MeshBasicMaterial{
- const u=fxSettings(o);m.userData.fxSettings=u;m.defines={};m.customProgramCacheKey=()=>FX_MERGED_KEY;m.forceSinglePass=!o.twoPass;
+ const u=fxSettings(o),d:Record<string,number>={};if(o.billboard){d.FX_BILLBOARD=1;if(o.spin)d.FX_SPIN=1;}m.userData.fxSettings=u;m.defines=d;
+ const key=fxMergedKey(o);m.customProgramCacheKey=()=>key;m.forceSinglePass=!o.twoPass;
  instanceColorAlways(m);
  m.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,u);
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 fxp;varying float vFxFade;varying vec3 vFxP;uniform vec4 uFxMode;').replace('#include <project_vertex>',BILLBOARD_U);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 fxp;varying float vFxFade;varying vec3 vFxP;').replace('#include <project_vertex>',BILLBOARD);
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFxFade;varying vec3 vFxP;uniform vec4 uFxMode;uniform float uFxCut,uFxDash,uFxDashN;')
    .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( diffuse, 1.0 );')
    .replace('#include <map_fragment>',`vec4 fxT=texture2D(map,vMapUv);float fxO=opacity,fxA=fxT.a;
