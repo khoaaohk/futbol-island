@@ -35,6 +35,7 @@ ok('wiring: ROOT_VIEW_BOOT bounces first and skips the crash / resume boot on th
  assert.match(r('lib/graphics/comicRoomLook.ts'),/withComicQuery\(url:string\):string\{url=keepMuCoop\(url\);/);
  assert.match(r('components/privacy/PrivacySheetPage.tsx'),/location\.assign\(keepMuCoop\('\/play'\)\)/);
  assert.match(r('next.config.mjs'),/const COOP_PLAY_FOR_EVERYONE = false;/);
+ assert.match(r('app/island-return/page.tsx'),/<script dangerouslySetInnerHTML=\{\{__html:MU_BOUNCE_BOOT\}\}\/><IslandReturnWarm\/>/,'the room-return / resume page (/play?from=…) has it too');
 });
 ok('WebKit + ?mu_coop=1: beforeunload runs the page pagehide listeners once (a real pagehide after it is swallowed; pageshow re-arms); not in Chrome / without the switch',()=>{
  const mk=(ua,search='?mu_coop=1')=>{const L={};const sb={location:{search,hash:'',replace(){}},navigator:{userAgent:ua},performance:{getEntriesByType:()=>[{type:'navigate'}]},sessionStorage:{getItem:()=>null,setItem(){}},Date};

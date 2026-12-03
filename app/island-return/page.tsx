@@ -6,4 +6,6 @@ import SaveSync from '@/components/saves/LazySaveSync';
 // the island with the player spawned outside the door they left by. Static, like /play.
 export const metadata:Metadata={robots:{index:false},alternates:{canonical:'/play'}};
 import {preloadIslandBrush} from '@/lib/islandBrushPreload';
-export default function IslandReturnPage() { preloadIslandBrush(); return <><IslandReturnWarm/><DevUnlock/><SaveSync/></>; }
+import {MU_BOUNCE_BOOT} from '@/lib/muCoop';
+// mem_unload (Dec 3 2026, lib/muCoop.ts): with ?mu_coop=1 (COOP on this URL too) the reload bounce and the WebKit pagehide fix run here as on /play.
+export default function IslandReturnPage() { preloadIslandBrush(); return <><script dangerouslySetInnerHTML={{__html:MU_BOUNCE_BOOT}}/><IslandReturnWarm/><DevUnlock/><SaveSync/></>; }
