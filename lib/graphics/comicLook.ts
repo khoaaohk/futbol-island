@@ -3,6 +3,7 @@ import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {installShadowKernel} from './shadowKernel';import {beacon} from '../loadBeacon';
 import {isProductionHost} from '../dev/debugHooks';
 import {graphicsCrashLevel as crashLevel} from '../playSession';
+import {lagOn} from '../lagSwitches';
 /**
  * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
  * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the
@@ -243,7 +244,10 @@ export const comicNativeRatio=(ratio:number,dpr:number)=>ratio>=(dpr||1)-COMIC_N
 /** Dev hooks on any non-production host (localhost `next start` too: the measuring scripts run on production builds). */
 const devHooks=()=>{if(process.env.NODE_ENV!=='production')return true;try{return !isProductionHost(window.location.hostname);}catch{return false;}};
 let aaFlag:ComicAa|null=null;
-export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. Nov 29 2026 (owner's first real-iPhone test: the ink was stair-stepped): phones default to 'post', the same smoother moved AFTER the ink (its own small pass; `&aa=ink` = the Nov 28 default). */let m:ComicAa=comicPhone()?(crashLevel()>=2?'ink'/* Nov 30 2026: two game loads in a row died here (lib/playSession.ts): no extra post target */:'auto'):'msaa';/* Nov 30 2026: 'auto' (post below the screen's ratio, no smoother at it) */try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa'||v==='post'||v==='auto'||v==='none'||v==='lite')m=v;}catch{}aaFlag=m;}return aaFlag;}
+export function comicAaMode():ComicAa{if(aaFlag===null){/* owner, Nov 28 2026 ("go with the ink one"): phones and tablets default to 'ink' (no MSAA target + the edge smoother: about 0.70 of the current look's GPU frame moving and at rest, against 1.29 with MSAA); desktop keeps MSAA. `&aa=msaa` forces the MSAA target back for comparison. Nov 29 2026 (owner's first real-iPhone test: the ink was stair-stepped): phones default to 'post', the same smoother moved AFTER the ink (its own small pass; `&aa=ink` = the Nov 28 default). */let m:ComicAa=comicPhone()?(crashLevel()>=2?'ink'/* Nov 30 2026: two game loads in a row died here (lib/playSession.ts): no extra post target */:(lagOn('inkfold')?(inkFold=true,'ink')/* detail-budget A3 (lag_inkfold): the smoother folded into the ink pass */:'auto')):'msaa';/* Nov 30 2026: 'auto' (post below the screen's ratio, no smoother at it) */try{const v=new URLSearchParams(urlSearch()).get('aa');if(v==='move'||v==='ink'||v==='moveink'||v==='msaa'||v==='post'||v==='auto'||v==='none'||v==='lite'){m=v;inkFold=false;}}catch{}aaFlag=m;}return aaFlag;}
+/** detail-budget A3 (Dec 2 2026, `lag_inkfold`, default ON on phones whose aa is not set by the URL): aa 'ink' with the post smoother's
+ *  edge code (COMIC_FOLD_FRAG: the wider pair too) inside the composite: no smoother target (-1 full-size RGBA8) and no extra pass. */
+let inkFold=false;export const comicInkFold=()=>{comicAaMode();return inkFold;};
 /** Town calls this once per frame with the SAME moving / sharp-now signals it gives MotionResolution. `still` turns true only after
  *  the settle (as MotionResolution's sharp step), false at once on movement. No-op cost when the flag is off. */
 const AA_SETTLE_MS=500;// = quality.ts SHARP_SETTLE_MS (not imported: quality.ts imports this file)
@@ -317,6 +321,15 @@ void main(){
 }`;
 export const COMIC_COMPOSITE_FRAG=COMPOSITE_FRAG;
 /** aa=ink / moveink only: the same composite with the smoother after the centre colour read (the default program is untouched). */
+/** lag_inkfold: the composite with the post smoother's edge code (4 corner reads, the wider pair on edge pixels) on the centre colour. */
+export const COMIC_FOLD_SMOOTH=/* glsl */`
+ if(uSmooth>0.){vec3 L=vec3(.299,.587,.114);vec2 t=uTexel;vec3 px=gl_FragColor.rgb;
+  float nw=dot(texture2D(tColor,vUv+t*vec2(-.5,.5)).rgb,L),ne=dot(texture2D(tColor,vUv+t*vec2(.5,.5)).rgb,L),
+   sw=dot(texture2D(tColor,vUv+t*vec2(-.5,-.5)).rgb,L),se=dot(texture2D(tColor,vUv+t*vec2(.5,-.5)).rgb,L),m=dot(px,L);
+  float lo=min(m,min(min(nw,ne),min(sw,se))),hi=max(m,max(max(nw,ne),max(sw,se)));
+  if(hi-lo>max(.04,hi*.125)){__EDGE__}
+  gl_FragColor.rgb=px;}
+`;
 export const COMIC_SMOOTH_FRAG=COMPOSITE_FRAG.replace('uniform vec3 uInk,uHaze;','uniform vec3 uInk,uHaze;uniform float uSmooth;').replace(PX_LINE,PX_LINE+SMOOTH_GLSL);
 /** aa=post (phones' default since Nov 29 2026, owner's first real-iPhone test: 'grainy', the ink stair-stepped even with MSAA): the
  *  composite writes to one more RGBA8 target and this pass smooths the FINISHED picture, ink included, on its way to the canvas. Same
@@ -331,6 +344,7 @@ const POST_EDGE=/* glsl */`
   vec3 b=a*.5+.25*(texture2D(tColor,vUv-dir*.5).rgb+texture2D(tColor,vUv+dir*.5).rgb);
   float la=dot(a,L),lb=dot(b,L);
   if(lb>=lo-.004&&lb<=hi+.004)px=b;else if(la>=lo-.004&&la<=hi+.004)px=a;`;
+export const COMIC_FOLD_FRAG=COMPOSITE_FRAG.replace('uniform vec3 uInk,uHaze;','uniform vec3 uInk,uHaze;uniform float uSmooth;').replace(PX_LINE,PX_LINE+COMIC_FOLD_SMOOTH.replace('__EDGE__',POST_EDGE));
 export const COMIC_POST_FRAG=/* glsl */`
 uniform sampler2D tColor;uniform vec2 uTexel;varying vec2 vUv;
 void main(){vec3 L=vec3(.299,.587,.114);vec2 t=uTexel;vec3 px=texture2D(tColor,vUv).rgb;
@@ -398,7 +412,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink',post=aa==='post'||aa==='auto'||aa==='none'||aa==='lite';
  // aa=post: the composite goes to postTarget (no depth, no MSAA), then the smoother pass draws it to the canvas
  let postTarget:T.WebGLRenderTarget|null=null;const postScene=new T.Scene(),postMat=post?new T.ShaderMaterial({toneMapped:false,vertexShader:POST_VERT,fragmentShader:COMIC_POST_FRAG,depthTest:false,depthWrite:false,uniforms:{tColor:{value:null},uTexel:{value:new T.Vector2()}}}):null;
- const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:smooth?COMIC_SMOOTH_FRAG:COMPOSITE_FRAG,depthTest:false,depthWrite:false,
+ const mat=new T.ShaderMaterial({toneMapped:false,vertexShader:COMPOSITE_VERT,fragmentShader:smooth?(comicInkFold()?COMIC_FOLD_FRAG:COMIC_SMOOTH_FRAG):COMPOSITE_FRAG,depthTest:false,depthWrite:false,
   uniforms:{tColor:{value:null},tDepth:{value:null},uTexel:{value:new T.Vector2()},uNear:{value:1},uFar:{value:500},uLin:{value:new T.Vector2(1,.998)},uW:{value:1},uGrain:{value:comicGrade2()?COMIC_GRAIN.grade2:comicPaperOld()?COMIC_GRAIN.old:COMIC_GRAIN.clean},uOld:{value:comicPaperOld()?1:0},uInk:{value:new T.Vector3(INK[0],INK[1],INK[2])},uSoft:{value:1},uDof:{value:0},uHaze:{value:new T.Vector3(.8,.85,.95)},uRange:{value:new T.Vector4(COMIC_DEPTH.from,COMIC_DEPTH.to,90,220)},uUw:{value:new T.Vector4(-1e9,0,.75,COMIC_DEPTH.mix)},uUwRow:{value:new T.Vector3()},...(smooth?{uSmooth:{value:1}}:{})}});
  const hazeTmp=new T.Color(),inkDive=new T.Vector3();
  const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
