@@ -9,18 +9,16 @@ const L = require('../release/lib.cjs'); const cp = require('child_process');
 const c = L.cli('second-load.cjs <base> <kind> [--runs=N] [--play=60] [--inject=lose]');
 const base = L.baseUrl(c.pos[0]), kind = c.pos[1] || 'privacy-back', N = c.num('runs', 1), PLAY = c.num('play', 60), INJ = c.str('inject', 'none');
 const pids = re => { try { return cp.execSync(`pgrep -f '${re}'`).toString().trim().split(/\s+/).map(Number); } catch { return []; } };
-const WC = 'WebKit.WebContent', GPU = 'WebKit.GPU';
-function sampler() { // other agents launch WebKit all the time on this Mac: claim ONE GPU + ONE WebContent process (the lowest new pids above
-  // my own Playwright browser pid) at the start, and at most ONE new WebContent within 3 s of f.claim() (my newPage / navigation); the rest are strays
-  const seen = new Set([...pids(WC), ...pids(GPU)]); const mine = { wc: new Set(), gpu: new Set() }; let open = Date.now() + 15000, quota = { wc: 1, gpu: 1 }, bpid = 0;
-  const f = () => { const now = Date.now(); if (!bpid) { try { const rows = cp.execSync('ps -axo pid=,ppid=,command=').toString().split('\n').map(l => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean).map(m => [+m[1], +m[2], m[3]]); const par = new Map(rows.map(r => [r[0], r[1]])); const mineP = x => { for (let i = 0; i < 6 && x > 1; i++) { x = par.get(x); if (x === process.pid) return true; } return false; }; const r = rows.find(r => /Playwright\.app\/Contents\/MacOS\/Playwright/.test(r[2]) && mineP(r[0])); bpid = r ? r[0] : 0; } catch {} }
-    for (const [re, k] of [[WC, 'wc'], [GPU, 'gpu']]) { const fresh = pids(re).filter(x => !seen.has(x)).sort((a, b) => a - b);
-      for (const x of fresh) { if (!bpid) continue; seen.add(x); if (now < open && quota[k] > 0 && x > bpid) { mine[k].add(x); quota[k]--; } else f.stray.push(x); } }
-    const alive = new Set([...pids(WC), ...pids(GPU)]); let wc = 0, gpu = 0, nwc = 0;
-    for (const x of mine.wc) if (alive.has(x)) { wc += L.footprintMB(x); nwc++; } for (const x of mine.gpu) if (alive.has(x)) gpu += L.footprintMB(x);
+// Other agents launch Playwright WebKit all the time on this Mac. This probe runs its OWN copy of the WebKit build (.mu-webkit/wk-mu,
+// a copy of ms-playwright/webkit-2359; MU_WEBKIT=<dir> to point elsewhere) so its WebContent / GPU processes have a unique path.
+const WKDIR = process.env.MU_WEBKIT || require('path').resolve(__dirname, '../../../.mu-webkit/wk-mu');
+const WC = 'wk-mu/com.apple.WebKit.WebContent', GPU = 'wk-mu/com.apple.WebKit.GPU';
+function sampler() {
+  const f = () => { let wc = 0, gpu = 0, nwc = 0; for (const x of pids(WC)) { wc += L.footprintMB(x); nwc++; f.seen.add(x); } for (const x of pids(GPU)) gpu += L.footprintMB(x);
     return { wc: Math.round(wc), gpu: Math.round(gpu), tot: Math.round(wc + gpu), nwc }; };
-  f.stray = []; f.claim = () => { open = Date.now() + 3000; quota = { wc: 1, gpu: 0 }; }; f.mine = () => ({ bpid, wc: [...mine.wc], gpu: [...mine.gpu], stray: f.stray.length }); return f;
+  f.seen = new Set(); f.claim = () => {}; f.mine = () => ({ wc: [...f.seen] }); return f;
 }
+const launchMine = () => L.pw().webkit.launch({ headless: true, executablePath: WKDIR + '/pw_run.sh' });
 const LOG = () => { const w = window, log = (e, x) => { try { const a = JSON.parse(sessionStorage.getItem('mu-log') || '[]'); a.push([e, Math.round(performance.now()), location.pathname, x]); sessionStorage.setItem('mu-log', JSON.stringify(a)); } catch {} };
   w.addEventListener('pagehide', e => log('pagehide', e.persisted)); w.addEventListener('pageshow', e => log('pageshow', e.persisted));
   w.addEventListener("freeze", () => log("freeze")); document.addEventListener("visibilitychange", () => log("vis", document.visibilityState)); log("ua", sessionStorage.getItem("fi2-unload-at")); try { log('nav', (performance.getEntriesByType('navigation')[0] || {}).type); } catch {} };
@@ -37,10 +35,10 @@ async function watchLoad(p, smp, maxS = 200) { // tap through to ready, sample; 
   return { peak, readyS: tReady && +tReady.toFixed(1), plus20: last, tl };
 }
 async function hold(p, smp, s) { let mx = { tot: 0 }, last; const t0 = Date.now(); while (Date.now() - t0 < s * 1000) { last = smp(); if (last.tot > mx.tot) mx = last; await p.waitForTimeout(1000); } return { max: mx, end: last }; }
-async function waitAlone() { const t0 = Date.now(); while (Date.now() - t0 < 60000) { if (!pids("Playwright.app/Contents/MacOS/Playwright").length) return; await new Promise(r => setTimeout(r, 5000)); } }
+async function waitAlone() { const t0 = Date.now(); while (Date.now() - t0 < 60000) { if (!pids(WC).length) return; await new Promise(r => setTimeout(r, 5000)); } }
 async function oneRun() {
   await waitAlone();
-  const smp = sampler(), b = await L.launch('webkit'); const R = { kind, inject: INJ };
+  const smp = sampler(), b = await launchMine(); const R = { kind, inject: INJ };
   try {
     const ctx = await L.newContext(b, 'iphone', { welcome: true }); await ctx.addInitScript(LOG); if (INJ === 'lose') await ctx.addInitScript(LOSE);
     let p = await ctx.newPage(); smp();

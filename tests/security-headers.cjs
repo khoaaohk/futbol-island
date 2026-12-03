@@ -40,6 +40,6 @@ const src=fs.readFileSync(path.join(ROOT,'next.config.mjs'),'utf8');
   assert(by('/players/:path*').headers.some(x=>x.key==='Cache-Control'));
   assert(rest.some(r=>/^\/:dir\(/.test(r.source)),'asset cache rules kept');
  }
- assert.match(src,/async headers\(\) \{ return \[securityHeaders\(phase === 'phase-development-server'\), ...frameHeaders\(phase === 'phase-development-server'\), \.\.\.cacheStatic\]; \}/,'security rule wired first');
+ assert.match(src,/async headers\(\) \{ return \[securityHeaders\(phase === 'phase-development-server'\), ...frameHeaders\(phase === 'phase-development-server'\), \.\.\.cacheStatic, \.\.\.playProcessHeaders\]; \}/,"security rule wired first (mem_unload: COOP on /play last, tests/mem-unload.cjs)");
  console.log('security-headers: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
