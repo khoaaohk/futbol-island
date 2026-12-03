@@ -49,9 +49,23 @@ site are the last step of the checklist and nothing replaces them.
   `--out` (default `.claude/worktrees/_recovery-nov20/island-presence/`).
 - Runtime: about 8-10 min per profile at the default 4 minutes of flight. Spots + the flight loop are tables at the top of the file: after
   an intended island change, edit them if needed and re-run `--write-baseline` on the new build.
+- VARIANTS (each a full tour; default `--variants=normal,offline`, both required in the gate): `offline` forces `navigator.onLine` to false
+  from an init script. Cause of the Dec 3 missing town (coordinator, proven in the owner's Chrome): his Chrome reported `onLine === false`
+  while online and `areaResidency.ts` gated phase-2 fetches on it, so only the 49 arrival packs (501 of 977 chunks) ever loaded. Push 4
+  FAILs this variant; the fix (829606615, branch `fix-online`) passes it.
+- AREA CHECK (own table line): `__fiArea()` must reach phase `resident` within `--area-s` (60) s of Play, and on desktop profiles
+  `resident = packs` (every pack) then and again at C. Phones (low-memory residency) only need phase `resident`.
 - Production / preview hosts have no move hooks: the visit pass, teleports and the room leg are skipped; travel is by the map; one load.
 - Limits: headless GPUs; the owner's phones remain the last check. The baseline is per build content: a build that adds or removes
   buildings on purpose needs a new baseline (look at the A shots first).
+
+### Hostile browsers (for later: add each as an island-presence variant, an init script / route rule)
+Real browsers lie or refuse in ways headless defaults never do. Each of these must still give the whole island:
+- `navigator.onLine === false` while online (done: variant `offline`).
+- Cache Storage unavailable: `caches` undefined or `caches.open` rejecting (private windows, some enterprise policies, storage full).
+- Slow network: CDP `Network.emulateNetworkConditions` (lib.cjs `NET.slow4g`) for Chrome; for WebKit `throttleProxy` on `/island/`.
+- Also worth adding: `localStorage` throwing (Safari private mode, quota), `navigator.deviceMemory <= 4` on a desktop (the phone budget),
+  `document.visibilityState` flipping hidden / visible mid-session (a real tab switch; headless stays visible), a stalled pack request.
 
 ## vercel-fileset-sim.cjs
 - Purpose: prove the deploy's file set can build: `git ls-files` minus `.vercelignore` (media left out) is copied to a temp dir and the

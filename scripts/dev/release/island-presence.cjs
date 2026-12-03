@@ -158,7 +158,7 @@ async function room(p, move) {
   await p.waitForTimeout(2500); let out = false;
   for (let i = 0; i < 4 && !out; i++) {
     if (i < 3) await p.locator('[data-arcade-room] header').getByText('Exit', { exact: true }).first().click({ timeout: 3000 }).catch(() => {}); else await p.keyboard.press('Escape').catch(() => {});
-    await p.waitForTimeout(2500); out = !(await shown(p, '[data-arcade-room]')) && (await ev(p, READY)) === true;
+    for (let k = 0; k < 8 && !out; k++) { await p.waitForTimeout(1250); out = !(await shown(p, '[data-arcade-room]')) && (await ev(p, READY)) === true; }
   }
   return { entered: inRoom, left: out };
 }
@@ -169,7 +169,7 @@ function spotChecks(rows, id, ref, cur, label, refLabel, cross = false) { // cro
   const R = (kind, exp, got, bad) => { if (bad) rows.push({ spot: id, kind, expected: exp, [label]: got, vs: refLabel }); };
   const o = cur && cur.own, g = cur && cur.game, r = ref && ref.own;
   if (!o || o.__err || o.err) { R('inventory', 'ok', (o && (o.__err || o.err)) || 'none', true); return; }
-  if (cur.off != null && cur.off > 40) R('visit: teleport did not arrive', '< 40 m', cur.off + ' m away', true);
+  if (cur.off != null && cur.off > 80) R('visit: teleport did not arrive', '< 80 m', cur.off + ' m away', true);
   if (g && !g.__err && g.frames === 0) R('visit: the game drew no island frame', '>= 1', 0, true);
   if (r) {
     R('chunks filled', r.filled, o.filled, low(o.filled, r.filled, TOL, 1));

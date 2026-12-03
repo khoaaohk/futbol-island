@@ -127,7 +127,7 @@
   window.__ipSabotage = function (x, z, r, mode) {
     const F = window.__fi2; let n = 0;
     for (const c of chunkList(F)) if (Math.hypot(c.c.x - x, c.c.z - z) <= r) {
-      if (mode === 'dispose') { try { c.o.geometry.dispose(); c.o.geometry = new c.o.geometry.constructor(); } catch (e) {} } else c.o.visible = false;
+      if (mode === 'dispose') { try { c.o.geometry.dispose(); c.o.geometry = new c.o.geometry.constructor(); } catch (e) {} } else c.o.layers.mask = 0; // (visible=false is undone by the game's own per-frame visibility code)
       n++;
     }
     return n;
