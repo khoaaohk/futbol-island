@@ -18,6 +18,7 @@ export const UI_CLICK={from:520,to:760,duration:.095,level:.1,attack:.009} as co
 /** Quiet, self-contained game Foley. One gesture-unlocked context, no downloads. */
 export function createIslandSound(initialMuted=false,initialVolume=.5){
   let context:AudioContext|null=null,master:GainNode|null=null,noise:AudioBuffer|null=null;
+  let spare:{c:AudioContext;m:GainNode;n:AudioBuffer}|null=null;/* lag_audio: prepare() below */
   let volume=Math.max(0,Math.min(1,initialVolume));
   let mediaPaused=false;
   let disposed=false,muted=initialMuted,hidden=document.hidden;
@@ -52,16 +53,29 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
     if(disposed)return null;
     try{
       if(!context){
-        try{const session=(navigator as Navigator&{audioSession?:{type:string}}).audioSession;if(session)session.type='playback';}catch{}
-        const Audio=window.AudioContext||(window as unknown as {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
-        if(!Audio)return null;
-        context=new Audio();master=context.createGain();master.gain.value=muted?0:ISLAND_SFX_MASTER*volume;master.connect(context.destination);
-        noise=context.createBuffer(1,context.sampleRate,context.sampleRate);
-        const samples=noise.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+        const built=spare??build();spare=null;if(!built)return null;
+        context=built.c;master=built.m;noise=built.n;master.gain.value=muted?0:ISLAND_SFX_MASTER*volume;
         context.onstatechange=()=>{if(context)debug.contextState=context.state;};
       }
       return context;
     }catch{return null;}
+  }
+  /** The context, its master and the noise buffer; nothing plays. `new AudioContext()` blocks the main thread ~170-270 ms in Chrome. */
+  function build(){
+    try{const session=(navigator as Navigator&{audioSession?:{type:string}}).audioSession;if(session)session.type='playback';}catch{}
+    const Audio=window.AudioContext||(window as unknown as {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+    if(!Audio)return null;
+    const c=new Audio(),m=c.createGain();m.gain.value=0;m.connect(c.destination);
+    const n=c.createBuffer(1,c.sampleRate,c.sampleRate),samples=n.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+    return {c,m,n};
+  }
+  /** lag_audio (first-step, Dec 2 2026; FIRST-STEP-DEC2.md): Town calls this while the island loads, so the first island touch only
+   *  resumes a context that already exists (that construction was the 170-250 ms freeze on the first joystick push). The spare is held
+   *  SUSPENDED and is invisible to everything (getContext / ready / the music see no context) until the first unlock or getContext()
+   *  adopts it, exactly where a context was constructed before: no sound can start earlier than today. */
+  function prepare(){
+    if(disposed||context||spare)return;
+    try{spare=build();if(spare&&spare.c.state==='running')void spare.c.suspend().catch(()=>{});}catch{spare=null;}
   }
   /** Heat pass 4 (user decision Sep 26 2026): the shared context suspends 2 s after nothing is audible (no music, one-shot, engine or
    * ride hum), so the audio thread sleeps; any input unlock, or a sound the game wants to play, resumes it. */
@@ -452,10 +466,10 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
   function setVolume(value:number){if(!Number.isFinite(value))return;volume=Math.max(0,Math.min(1,value));debug.volume=volume;if(volume===0)silence();else resumeRush();if(master&&context)master.gain.setTargetAtTime(level(),context.currentTime,.04);}
   function setMuted(value:boolean){muted=value;debug.muted=value;silence();if(master&&context)master.gain.setTargetAtTime(level(),context.currentTime,.04);if(!value)unlock();}
   function visibility(){hidden=document.hidden||mediaPaused;debug.hidden=hidden;silence(hidden);if(hidden){if(context?.state==='running')void context.suspend().catch(()=>{});}else if(debug.unlocked)unlock();}
-  function dispose(){water.dispose();if(idleFadeTimer!==undefined)clearTimeout(idleFadeTimer);if(idleTimer!==undefined&&typeof clearTimeout==='function')clearTimeout(idleTimer);for(const type of INPUT_EVENTS)document.removeEventListener(type,markInput,{capture:true});document.removeEventListener('fi2-path-cue',pathCue);document.removeEventListener('fi2-job-cue',jobCue);document.removeEventListener('fi2-bottle-pop',bottlePop);document.removeEventListener('fi2-vending-cue',vendingCue);document.removeEventListener('fi2-story-cue',storyCue);disposed=true;debug.disposed=true;silence();if(context){context.onstatechange=null;void context.close().catch(()=>{});}debug.contextState='closed';}
+  function dispose(){water.dispose();if(idleFadeTimer!==undefined)clearTimeout(idleFadeTimer);if(idleTimer!==undefined&&typeof clearTimeout==='function')clearTimeout(idleTimer);for(const type of INPUT_EVENTS)document.removeEventListener(type,markInput,{capture:true});document.removeEventListener('fi2-path-cue',pathCue);document.removeEventListener('fi2-job-cue',jobCue);document.removeEventListener('fi2-bottle-pop',bottlePop);document.removeEventListener('fi2-vending-cue',vendingCue);document.removeEventListener('fi2-story-cue',storyCue);disposed=true;debug.disposed=true;silence();if(spare){try{void spare.c.close().catch(()=>{});}catch{}spare=null;}if(context){context.onstatechange=null;void context.close().catch(()=>{});}debug.contextState='closed';}
   /** The sea, once per frame while swimming (a frame with `in:false` winds everything down). */
   function swim(dt:number,frame:WaterSoundFrame){if(frame.in&&idleSuspended&&context?.state==='suspended')wakeIdle();water.update(dt,frame);}
-  return {swim,stadiumCrowd,stadiumHost,waterPlunge:()=>water.plunge(),waterSurface:()=>water.surface(),setMediaPaused(value:boolean){mediaPaused=value;visibility();},debug,getContext,unlock,setMusicAudible,setIdle,ui,sceneHover,ride,move,stair,boundary,fall,land,impact,ball,match,boost,whaleSong,honk,truck,setVolume,setMuted,visibility,silence,dispose};
+  return {swim,stadiumCrowd,stadiumHost,waterPlunge:()=>water.plunge(),waterSurface:()=>water.surface(),setMediaPaused(value:boolean){mediaPaused=value;visibility();},debug,getContext,prepare,unlock,setMusicAudible,setIdle,ui,sceneHover,ride,move,stair,boundary,fall,land,impact,ball,match,boost,whaleSong,honk,truck,setVolume,setMuted,visibility,silence,dispose};
 }
 
 // ---- lib/audio/waterSound (kept in this file: the tests load islandSound.ts alone) ----

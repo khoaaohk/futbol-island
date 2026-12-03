@@ -1106,3 +1106,5 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}
 /* Rooms R2 (components/rooms/RoomLayer.tsx): while an in-page room is the view the island HUD hides; the scene canvas stays (the room draws into it). No layout change: the island comes back exactly as it was. */
 .town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]){visibility:hidden!important}
+/* ?hud=0 (first-step Dec 2 2026; dev measurement switch, never linked): the DOM HUD above the island canvas is not drawn (Town.tsx sets data-hud) */
+.town-app[data-hud="0"]>*:not(.town-scene),.town-app[data-hud="0"]>*:not(.town-scene) *{visibility:hidden!important}

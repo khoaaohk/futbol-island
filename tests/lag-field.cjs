@@ -208,5 +208,22 @@ await ok('cost: one frame of the lag field < 0.05 ms (measured), and the hooks n
  const fsrc=fs.readFileSync('lib/perf/frameStats.ts','utf8');assert(!/requestAnimationFrame|setInterval/.test(fsrc),'no loop or timer of its own');
 });
 
+await ok('minutes played (first-step Dec 2): m_<bucket> rows by session frame time, mh_<bucket>_<tier> shares, admin table, schema',()=>{
+ deq([0,119999,120000,299999,300000,600000,1199999,1200000,1e9].map(ID.minuteIndex),[0,0,1,1,2,3,3,4,4]);
+ const s=FS.createFrameStats();s.setWhere('street','walking');
+ for(let i=0;i<3600*4;i++)s.frame(1,33.3333333,0);// 8 min of 30 fps
+ s.frame(5,1200,1200);// a freeze in minute 8
+ const r=s.fold(DIMS,true,()=>.5);assertReportShape(r);
+ assert.equal(r['fs:m_0_2:t'],24);assert.equal(r['fs:m_2_5:t'],36);assert.equal(r['fs:m_5_10:t'],36,'3 min + the freeze');assert.equal(r['fs:m_10_20:t'],undefined);
+ assert.equal(r['fs:m_5_10:z1'],1);assert.equal(r['fs:m_0_2:z1'],undefined,'the freeze is in its own minute bucket');assert.equal(r['fs:m_5_10:w3'],1);
+ for(const bad of ['fs:m_3:t','fs:m_0_2:b1','fs:mh_0_2_5:t','fs:mh_20p_4:s36','fs:m_20:t'])assert(!ID.isFrameStatId(bad),'not allowlisted: '+bad);
+ for(const good of ['fs:m_20p:t','fs:m_10_20:s52','fs:mh_0_2_0:t','fs:mh_20p_4:t'])assert(ID.isFrameStatId(good)&&K.isCountId(good),'allowlisted: '+good);
+ s.share('mh_2_5_1',6000);const r2=s.fold(DIMS,true,()=>0);assertReportShape(r2);assert.equal(r2['fs:mh_2_5_1:t'],1);
+ const L5=loader(),SR=L5('lib/analytics/smoothReport.ts');
+ const sm=SR.buildSmooth({counts:{'fs:d_iphone_393x852:t':10,'fs:m_10_20:t':4,'fs:m_10_20:s36':2,'fs:m_0_2:t':6,'fs:mh_10_20_0:t':1,'fs:mh_10_20_2:t':3},countSessions:{}});
+ deq(sm.byMinutes.map(x=>[x.id,x.label]),[['m_0_2','Minutes 0–2'],['m_10_20','Minutes 10–20']]);assert.equal(sm.byMinutes[1].slow36,.5);
+ assert.equal(sm.minuteHeat.length,1);assert.equal(sm.minuteHeat[0].heat.find(x=>x.id==='mh_10_20_2').share,.75);
+});
+
 console.log(`lag-field: ${passed} passed`);
 })().catch(e=>{console.error(e);process.exit(1);});
