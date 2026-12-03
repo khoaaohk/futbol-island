@@ -74,3 +74,5 @@ ok('wiring: Town ticks the clock with recAct + velocity behind lag_flyres; stepU
  assert(/steppedUp = true; if \(typeof pxDecide === 'function'\) pxDecide\(\)/.test(q));assert(/pxClamp\(rung\)/.test(q));assert(/pxSample\(work\)/.test(h));
 });
 console.log(failed?`lag-pixels: ${failed} FAILED`:'lag-pixels: ok');process.exit(failed?1:0);
+// rc-lag1: px:cap / px:fast are written at the step-up (after the beacon's 30 s marks): the beacon must keep and pin them like warm: / gov:
+{const b=require('fs').readFileSync(require('path').join(__dirname,'../lib/loadBeacon.ts'),'utf8');require('assert').match(b,/const late=\/\^\(warm\|gov\|px\):\//);require('assert').match(b,/'warm:','gov:','px:'\]/);}
