@@ -33,8 +33,10 @@
  *                   on = a frame later than 4 ms past its slot restarts the grid (lib/town/frameCap.ts FRAME_LATE_MS)
  *   lag_audio=0     (first-step, Dec 2) the island AudioContext is constructed on the first island touch (~170-250 ms in Chrome);
  *                   on = it is constructed suspended while the island loads and the first touch only resumes it (lib/audio/islandSound.ts prepare)
+ *   lag_vsync=0     (pace-real, Dec 2) the island's frame cap is the 33.3 ms time grid (rAF timestamp jitter on a real 60 Hz iPhone: 33 / 50 / 17 ms mix);
+ *                   on = at a measured ~60 / ~120 Hz rAF it counts whole display ticks (30 fps = every 2nd / 4th, rest 3rd / 6th; lib/town/frameCap.ts VsyncPacer)
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'grid'|'audio';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'grid'|'audio'|'vsync'|'gov2'|'pxmove'|'hover';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','warm'];/* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device */
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
