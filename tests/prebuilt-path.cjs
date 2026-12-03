@@ -10,9 +10,10 @@ let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
 const P=load('lib/prebuiltPath.ts');
 const R=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',fail:null,died:false,defaultOn:true,...o});
 
-ok('ROLLOUT: shipped DARK (PREBUILT_DEFAULT_ON=false): off unless ?prebuilt=1 or NEXT_PUBLIC_PREBUILT_DEFAULT=1; the flip is that one constant',()=>{
- assert.equal(P.PREBUILT_DEFAULT_ON,false,'first push: dark');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_DEFAULT_ON=false;$/m);
- const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o});
+ok('ROLLOUT: P6 flipped ON for everyone (rc-lag2, owner Dec 2: PREBUILT_DEFAULT_ON=true); the dark rules (pb_all=0 / defaultOn false) stay as before; rollback = that one constant',()=>{
+ assert.equal(P.PREBUILT_DEFAULT_ON,true,'rc-lag2: on for everyone');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_DEFAULT_ON=true;$/m);
+ assert.deepEqual(P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1'}),{on:true,why:'default'},'no defaultOn input = the constant = on');
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',defaultOn:false,...o});
  assert.deepEqual(D({}),{on:false,why:'dark'});assert.deepEqual(D({search:'?prebuilt=1'}),{on:true,why:'forced'});assert.deepEqual(D({env:'1'}),{on:true,why:'default'});
  assert.deepEqual(D({search:'?prebuilt=0',env:'1'}),{on:false,why:'param'});assert.deepEqual(D({classic:true,search:'?prebuilt=1'}),{on:false,why:'classic'});
  assert.deepEqual(D({defaultOn:true}),{on:true,why:'default'},'after the flip');
@@ -38,7 +39,8 @@ ok('failure record: per build, capped, reasons; ignored reasons are not counted'
  for(const k of ['aborted','no-manifest','slow'])assert.ok(P.PB_FAIL_IGNORED.includes(k));
  assert.equal(P.PB_FAIL_KEY,'fi2-pb-fail-v1');assert.equal(P.PB_FAIL_LIMIT,2);
 });
-function page(search,{env={},store=new Map(),look='comic'}={}){
+function page(search,{env={},store=new Map(),look='comic',flipped=false}={}){
+ if(!flipped&&env.NEXT_PUBLIC_PREBUILT_DEFAULT===''&&!/pb_all=/.test(search))search+=(search?'&':'?')+'pb_all=0';// rc-lag2 flip: the 'dark build' rows = today's rules = &pb_all=0
  const ls={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
  const g=globalThis.window;globalThis.window={location:{search,hostname:'localhost'},localStorage:ls};
  const c={},M=load('lib/prebuiltPath.ts',{NEXT_PUBLIC_BUILD_ID:'B1',NEXT_PUBLIC_LOOK_DEFAULT:look,NEXT_PUBLIC_PREBUILT_DEFAULT:'1',...env},c);
@@ -73,6 +75,13 @@ ok('page: a death while loading pre-built = the device build ONCE (and one failu
 ok('page (dark build): no env, no param = device path from the start, no mark, no record; ?prebuilt=1 = wanted',()=>{
  const store=new Map();let p=page('',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'}});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'dark');assert.equal(p.M.prebuiltPath(),'device');assert.equal(store.size,0);p.done();
  p=page('?prebuilt=1',{store,env:{NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'}});assert.equal(p.M.prebuiltWanted(),true);assert.equal(p.M.prebuiltPath(),'undecided');p.done();
+});
+ok('rc-lag2 FLIP (owner Dec 2): no env, no param = the ready-made island for every device (why default); &pb_all=0 = today\'s dark rules',()=>{
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'};
+ let p=page('',{env:E,flipped:true});assert.equal(p.M.prebuiltWanted(),true);assert.equal(p.M.prebuiltDecision().why,'default');p.done();
+ p=page('?pb_all=0',{env:E,flipped:true});assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltDecision().why,'dark');p.done();
+ p=page('?prebuilt=0',{env:E,flipped:true});assert.equal(p.M.prebuiltWanted(),false);p.done();
+ p=page('',{env:{...E,NEXT_PUBLIC_PREBUILT_DEFAULT:'0'},flipped:true});assert.equal(p.M.prebuiltWanted(),false,'kill switch still wins');p.done();
 });
 ok('page: classic look, ?prebuilt=0 and the kill switch = device path from the start',()=>{
  for(const [q,env,look] of [['?look=classic',{},'comic'],['',{},''],['?prebuilt=0',{},'comic'],['',{NEXT_PUBLIC_PREBUILT_DEFAULT:'0'},'comic']]){
@@ -121,7 +130,7 @@ ok('a connection that already says device: no island request at all (connSaysDev
 });
 ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped true): pre-built only for a device that just failed on the device build',()=>{
  assert.equal(P.PREBUILT_RESCUE_ON,true,'rescue ON since Dec 1 (push 2)');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_RESCUE_ON=true;$/m);
- const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),F2={b:'B1',n:2,r:'died'};
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',defaultOn:false,...o}),F2={b:'B1',n:2,r:'died'};
  assert.deepEqual(D({rescueOn:false,crashed:true}),{on:false,why:'dark'},'rescue off: dark = today, even with a crash mark');
  assert.deepEqual(D({}),{on:false,why:'dark'},'shipped (constant true): unmarked device = dark');
  assert.deepEqual(D({crashed:true}),{on:true,why:'rescue'},'shipped: crash-marked device = rescue');
@@ -154,7 +163,7 @@ ok('crashmark-fix: a device that needed rescue STAYS on the pre-built island for
   store.clear();p=P2();assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'dark'},'never rescued, no mark: dark');p.M.setPrebuiltPath('device');p.M.notePrebuiltStable(globalThis.window.localStorage);p.M.clearPrebuiltLoading(globalThis.window.localStorage);p.done();assert.equal(store.has('fi2-pb-rescued-v1'),false,'a device-build success writes nothing');}
  assert.match(src('lib/playSession.ts'),/clearLoading\(l\);decayCrashMark\(l\);try\{stableHook\?\.\(\);\}catch\{\}\}/,'markStable tells prebuiltPath');
  assert.match(src('lib/prebuiltPath.ts'),/registerStableHook\(\(\)=>notePrebuiltStable\(\)\)/);
- const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o});assert.deepEqual(D({rescueOn:true,rescued:true}),{on:true,why:'rescued'});assert.deepEqual(D({rescueOn:false,rescued:true}),{on:false,why:'dark'},'rescue off: nothing');
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',defaultOn:false,...o});assert.deepEqual(D({rescueOn:true,rescued:true}),{on:true,why:'rescued'});assert.deepEqual(D({rescueOn:false,rescued:true}),{on:false,why:'dark'},'rescue off: nothing');
 });
 ok('page (dark build, NEXT_PUBLIC_PREBUILT_RESCUE=1): a crash mark of THIS build = wanted (rescue); an older build\'s mark is cleared first',()=>{
  const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'1'};
@@ -187,8 +196,8 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
 });
 ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{sha1\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
 ok('iOS DEFAULT (flip-2, owner Dec 1 "all iphones"): PREBUILT_IOS_ON=true, PREBUILT_DEFAULT_ON stays false; iPhone / iPad = wanted (why ios), Android / desktop = dark; every override wins',()=>{
- assert.equal(P.PREBUILT_DEFAULT_ON,false);assert.equal(P.PREBUILT_IOS_ON,true);assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_IOS_ON=true;$/m);
- const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),F2={b:'B1',n:2,r:'stall'};
+ assert.equal(P.PREBUILT_DEFAULT_ON,true/* rc-lag2 flip; the iOS rule below = the dark (pb_all=0) rules */);assert.equal(P.PREBUILT_IOS_ON,true);assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_IOS_ON=true;$/m);
+ const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',defaultOn:false,...o}),F2={b:'B1',n:2,r:'stall'};
  assert.deepEqual(D({ios:true}),{on:true,why:'ios'});assert.deepEqual(D({ios:false}),{on:false,why:'dark'},'Android / desktop');
  assert.deepEqual(D({ios:true,search:'?prebuilt=0'}),{on:false,why:'param'});assert.deepEqual(D({ios:true,env:'0'}),{on:false,why:'env'},'kill switch');
  assert.deepEqual(D({ios:true,classic:true}),{on:false,why:'classic'});assert.deepEqual(D({ios:true,fail:F2}),{on:false,why:'failed'});assert.deepEqual(D({ios:true,died:true}),{on:true,why:'ios'},'flip-2: a death stays pre-built (counted)');assert.deepEqual(D({ios:true,died:true,fail:F2}),{on:false,why:'failed'});
@@ -214,9 +223,9 @@ ok('iOS DEFAULT (flip-2, owner Dec 1 "all iphones"): PREBUILT_IOS_ON=true, PREBU
     st.set('fi2-pb-loading-v1','B1');p=page('',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' died #2: device');assert.equal(JSON.parse(st.get('fi2-pb-fail-v1')).n,2);p.done();}}});
 });
 ok('P6 everyone (pb_all, Dec 2 2026): DARK switch; the decision table per device class x failure state, pb_all on and off',()=>{
- assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_DEFAULT_ON=false;$/m,'the flip is this one constant (+ this pin)');
- assert.equal(P.pbAllFor(''),false,'no param: the constant (dark)');assert.equal(P.pbAllFor('?pb_all=1'),true);assert.equal(P.pbAllFor('?pb_all=0',true),false,'pb_all=0 after the flip = the dark rules');assert.equal(P.pbAllFor('',true),true,'after the flip');
- const D=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',...o}),ALL=o=>D({defaultOn:P.pbAllFor(o.search??'?pb_all=1'),...o,search:o.search??'?pb_all=1'});
+ assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_DEFAULT_ON=true;$/m,'the flip is this one constant (+ this pin); rc-lag2: ON');
+ assert.equal(P.pbAllFor(''),true,'no param: the constant (rc-lag2: on)');assert.equal(P.pbAllFor('',false),false,'dark constant: off');assert.equal(P.pbAllFor('?pb_all=1'),true);assert.equal(P.pbAllFor('?pb_all=0',true),false,'pb_all=0 after the flip = the dark rules');assert.equal(P.pbAllFor('',true),true,'after the flip');
+ const D=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',defaultOn:false,...o}),ALL=o=>D({defaultOn:P.pbAllFor(o.search??'?pb_all=1'),...o,search:o.search??'?pb_all=1'});
  const F1={b:'B1',n:1,r:'stall'},F2={b:'B1',n:2,r:'stall'};
  // [class, inputs] x [failure state] -> pb_all off, pb_all on
  const T=[

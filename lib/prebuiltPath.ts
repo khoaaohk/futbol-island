@@ -36,7 +36,7 @@ export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'defau
  *  build id, the failure record (PB_FAIL_LIMIT) or ?prebuilt=0. */
 export const PB_RESCUED_KEY='fi2-pb-rescued-v1';
 /** THE ROLLOUT SWITCH: false = dark (only ?prebuilt=1 / NEXT_PUBLIC_PREBUILT_DEFAULT=1); true = the pre-built island for everyone. */
-export const PREBUILT_DEFAULT_ON=false;
+export const PREBUILT_DEFAULT_ON=true;
 /** flipfix (Dec 1): the longest the Play fill / a return warm waits for a pre-built warm island before Town takes it (then 'taken-early':
  *  the device builds it). The loader bounds itself well inside this (manifest step 12 s, stall 15 s, stream budget 75 s of network
  *  time, then the device build); this is only the backstop (was 240 s). */
