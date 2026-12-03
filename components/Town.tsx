@@ -244,7 +244,7 @@ import {LiveJoinStack,LiveJoinActions,KnockoutLeave} from '@/components/LiveJoin
 import {KNOCKOUT_EXIT} from '@/lib/games/rooftopKnockout';
 import { DEFAULT_PLAYER_NUMBER } from '@/lib/graphics/shirtNumbers';
 import {sharpReport} from '@/lib/graphics/comicParts';import {bindCanvasRelease,canvasReleasedAny,createCanvasUploadGate,type CanvasUploadGate} from '@/lib/graphics/canvasRelease';
-import { stepClockTick, stepUpDue, stepBusy, stepBusyHover, pxMoving, pxLifted } from '@/lib/graphics/lagPixels';
+import { stepClockTick, stepUpDue, stepBusy, stepBusyHover, pxMoving, pxChanges } from '@/lib/graphics/lagPixels';
 import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, blockStepUp, phoneRatioState } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
 import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
@@ -2295,7 +2295,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const ms=now-last;last=now;trainNowSec=trainFrameClock(now);
       const dt=Math.max(0,Math.min(ms/1000,FRAME_DT_MAX)),active=!mapRef.current&&!settingsRef.current&&!vending.zooming&&!gashaPrompt.zooming;
       if(rideScript.s)rideScriptStep(active?dt:0);
-      {const tr=ms>0?Math.hypot(location.x-pxAt.x,location.z-pxAt.z)*1000/ms:0;pxAt.x=location.x;pxAt.z=location.z;pxMoving(active&&(recAct==='ride'||tr>1));}if(pxLifted()!==pxLiftSeen){pxLiftSeen=pxLifted();motionResolution.setTier(effectiveTier());}/* lag_pxmove: moving frames feed the strong-phone rule; a proven-fast phone gets its cap lifted once (lagPixels.ts) */
+      {const tr=ms>0?Math.hypot(location.x-pxAt.x,location.z-pxAt.z)*1000/ms:0;pxAt.x=location.x;pxAt.z=location.z;pxMoving(active&&(recAct==='ride'||tr>1));}if(pxChanges()!==pxLiftSeen){pxLiftSeen=pxChanges();motionResolution.setTier(effectiveTier());}/* lag_pxmove: moving frames feed the strong-phone rule; the cap lifted (Android proven fast) or withdrawn (a class iPhone measured slow) re-applies the ladder once (lagPixels.ts) */
       // The Bug squad's catch stage (Oct 21 2026; jobScene.ts stageFrame): a swing that connects plays on a sealed stage; the island is
       // neither stepped nor drawn while it does (one stage render instead). Menus hold it (dt 0).
       if(jobs.staging){if(active)elapsed+=dt;jobs.stageFrame(active?dt:0,elapsed);renderStats.rendered++;return;}
