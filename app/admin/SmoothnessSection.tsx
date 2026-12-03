@@ -48,11 +48,13 @@ export default function SmoothnessSection({report,rangeText}:{report:Pick<Report
   <Table title="By device and screen" rows={s.devices} kind="device" first="Device · screen"/>
   <Table title="By place" rows={s.places} kind="place" first="Place"/>
   <Table title="By what the player is doing" rows={s.states} kind="state" first="State"/>
+  {s.byMinutes?.length>0&&<Table title="By minutes played (this session)" rows={s.byMinutes} kind="minutes" first="Minutes played"/>}
   <Table title="By graphics path" rows={s.graphics} kind="graphics" first="Path · look"/>
   <Table title="By build" rows={s.builds} kind="build" first="Build"/>
   <div className={`${styles.card} ${styles.wide}`} data-smooth-shares>
    <p className={styles.note} style={{margin:0}}>Time at each sharpness: {shares(s.sharpness)}.</p>
    <p className={styles.note} style={{margin:0}}>Time at each heat tier: {shares(s.heat)}. Heat governor steps: {fmtInt(s.governor.down)} down (less sharp), {fmtInt(s.governor.up)} up.</p>
+   {s.minuteHeat?.map(m=><p key={m.id} className={styles.note} style={{margin:0}} data-smooth-minute-heat={m.id}>{m.label}: {shares(m.heat)}.</p>)}
    <p className={styles.note} style={{margin:0}}>Time is counted in {Math.round(s.unitMs/1000)}-second units; a session counts on a row once it has a unit there. Worst is the worst freeze any
     session reached on that row. Some phones show “≈” screens: a size bucket, not an exact screen. Daily raw totals are in the Export (counters named fs:).</p>
   </div>

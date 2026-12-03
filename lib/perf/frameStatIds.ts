@@ -14,6 +14,8 @@
  *   ids are not on this allowlist, so the server drops them if a stale client sends them.)
  *   q_<ratio>             sharpness: render pixel ratio (rounded to 0.25)  h_<tier>    heat tier 0..4
  *   gv                    governor steps (metrics up / down)
+ *   m_<minutes>           minutes played this session (MINUTES: 0-2 / 2-5 / 5-10 / 10-20 / 20+ min of frame time; first-step Dec 2)
+ *   mh_<minutes>_<tier>   time share per heat tier within each minutes-played bucket (metric t)
  * Metrics (values are whole units; time in UNIT_MS units, see below):
  *   t   time with frames drawn             b0..b5  time in frames of each FRAME_BUCKETS band (device rows only)
  *   s36 time in frames slower than 36 ms   s52     time in frames slower than 52 ms
@@ -47,10 +49,16 @@ export type MoveState=typeof STATES[number];
 export const STATE_LABEL:Record<string,string>={standing:'Standing still',walking:'Walking / running',riding:'Riding',flying:'Flying',swimming:'Swimming',
  match:'In a live match',watching:'Lesson / quiz / watching'};
 export const PATHS=['pb','dev','und'] as const;
+/** Minutes-played buckets (session frame time, hidden time excluded): edges in minutes, then the labels (first-step, Dec 2 2026). */
+export const MINUTE_EDGES=[2,5,10,20] as const;
+export const MINUTES=['0_2','2_5','5_10','10_20','20p'] as const;
+export const MINUTE_LABEL:Record<string,string>={'0_2':'Minutes 0–2','2_5':'Minutes 2–5','5_10':'Minutes 5–10','10_20':'Minutes 10–20','20p':'20+ minutes'};
+/** Bucket index (0..4) of a session's played frame time (ms). */
+export function minuteIndex(ms:number):number{let i=0;while(i<MINUTE_EDGES.length&&ms>=MINUTE_EDGES[i]*60000)i++;return i;}
 export const LOOKS=['comic','classic'] as const;
 export const ROW_METRICS={d:['t','b0','b1','b2','b3','b4','b5','z1','z2','w1','w2','w3','w4'],p:['t','s36','s52','z1','z2','w1','w2','w3','w4'],
  s:['t','s36','s52','z1','z2','w1','w2','w3','w4'],g:['t','s36','s52','z1','z2'],b:['t','s36','s52','z1','z2'],
- q:['t'],h:['t'],gv:['up','down']} as const;
+ q:['t'],h:['t'],gv:['up','down'],m:['t','s36','s52','z1','z2','w1','w2','w3','w4'],mh:['t']} as const;
 export type RowKind=keyof typeof ROW_METRICS;
 
 const SCREEN_RE=/^(\d{3,4}x\d{3,4}|s\d{3,4}x\d{3,4})$/;
@@ -59,6 +67,7 @@ const ROW_RES:Record<RowKind,RegExp>={
  p:new RegExp('^p_('+ZONES.join('|')+')$'),s:new RegExp('^s_('+STATES.join('|')+')$'),
  g:/^g_(pb|dev|und)_(comic|classic)$/,b:/^b_[A-Za-z0-9]{1,8}$/,
  q:/^q_[0-4](_(25|5|75))?$/,h:/^h_[0-4]$/,gv:/^gv$/,
+ m:new RegExp('^m_('+MINUTES.join('|')+')$'),mh:new RegExp('^mh_('+MINUTES.join('|')+')_[0-4]$'),
 };
 /** The row kind of a row label (the part between `fs:` and the metric), or null. */
 export function rowKind(row:string):RowKind|null{

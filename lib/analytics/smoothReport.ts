@@ -6,7 +6,7 @@
  * Shares are of play TIME (frame time), not of frame count: "% > 36 ms" = the share of play spent in frames slower than 36 ms.
  */
 import type {Merged} from './core';
-import {BUCKET_LABELS,FS_PREFIX,STATE_LABEL,UNIT_MS,WORST_LABELS,ZONE_LABEL,rowKind,type RowKind} from '../perf/frameStatIds';
+import {BUCKET_LABELS,FS_PREFIX,MINUTES,MINUTE_LABEL,STATE_LABEL,UNIT_MS,WORST_LABELS,ZONE_LABEL,rowKind,type RowKind} from '../perf/frameStatIds';
 
 export const SMOOTH_SINCE='2026-12-02';
 export type SmoothRow={id:string;label:string;sessions:number;minutes:number;
@@ -21,7 +21,9 @@ export type SmoothRow={id:string;label:string;sessions:number;minutes:number;
 export type SmoothReport={hasData:boolean;since:string;unitMs:number;bucketLabels:readonly string[];
  devices:SmoothRow[];places:SmoothRow[];states:SmoothRow[];graphics:SmoothRow[];builds:SmoothRow[];
  /** Time shares by render sharpness ratio and heat tier (0..1), and governor steps. */
- sharpness:{id:string;label:string;share:number}[];heat:{id:string;label:string;share:number}[];governor:{up:number;down:number}};
+ sharpness:{id:string;label:string;share:number}[];heat:{id:string;label:string;share:number}[];governor:{up:number;down:number};
+ /** first-step (Dec 2): rows by minutes played this session (bucket order), and the heat-tier shares within each bucket. */
+ byMinutes:SmoothRow[];minuteHeat:{id:string;label:string;heat:{id:string;label:string;share:number}[]}[]};
 
 const DEVICE_WORD:Record<string,string>={iphone:'iPhone',ipad:'iPad',android:'Android',desktop:'Desktop'};
 const GFX_WORD:Record<string,string>={pb:'Pre-built island',dev:'Device build',und:'Not decided yet'};
@@ -31,6 +33,7 @@ function labelOf(kind:RowKind,row:string):string{
   case 'd':{const [d,...s]=rest.split('_');const sc=s.join('_');return `${DEVICE_WORD[d]??d} · ${sc.startsWith('s')?'≈ '+sc.slice(1):sc}`;}
   case 'p':return ZONE_LABEL[rest]??rest;
   case 's':return STATE_LABEL[rest]??rest;
+  case 'm':return MINUTE_LABEL[rest]??rest;
   case 'g':{const [p,l]=rest.split('_');return `${GFX_WORD[p]??p} · ${l}`;}
   case 'b':return 'Build '+rest;
   default:return rest;
@@ -65,5 +68,8 @@ export function buildSmooth(merged:Pick<Merged,'counts'|'countSessions'>):Smooth
  return {hasData:devices.some(r=>r.minutes>0),since:SMOOTH_SINCE,unitMs:UNIT_MS,bucketLabels:BUCKET_LABELS,devices,places:of('p'),states:of('s'),graphics:of('g'),
   builds:of('b'),
   sharpness:shares('q',v=>'Sharpness '+v.replace('_','.').replace(/^(\d)\.(\d)$/,'$1.$2')),heat:shares('h',v=>'Heat tier '+v),
-  governor:{up:gv?n(gv,'up'):0,down:gv?n(gv,'down'):0}};
+  governor:{up:gv?n(gv,'up'):0,down:gv?n(gv,'down'):0},
+  byMinutes:of('m').sort((a,b)=>MINUTES.indexOf(a.id.slice(2) as typeof MINUTES[number])-MINUTES.indexOf(b.id.slice(2) as typeof MINUTES[number])),
+  minuteHeat:MINUTES.map(b=>{const list=[...rows].filter(([row,r])=>r.kind==='mh'&&row.startsWith('mh_'+b+'_')).map(([row,r])=>({id:row,label:'Heat tier '+row.slice(-1),t:n(r,'t')}));
+   const sum=list.reduce((a,x)=>a+x.t,0);return {id:b,label:MINUTE_LABEL[b],heat:list.map(x=>({id:x.id,label:x.label,share:sum>0?x.t/sum:0})).sort((a,c)=>a.id<c.id?-1:1)};}).filter(x=>x.heat.length>0)};
 }
