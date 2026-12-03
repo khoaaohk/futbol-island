@@ -673,6 +673,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   useEffect(()=>{
     const parent=host.current;if(!parent)return;
     bootMark('town:effect');
+    try{if(new URLSearchParams(window.location.search).get('hud')==='0')parent.parentElement?.setAttribute('data-hud','0');}catch{}/* ?hud=0 (first-step, dev only, never linked): the DOM HUD over the canvas is hidden (globals.css) to measure its compositing cost on a phone */
     /** prebuilt-3: pre-built pages (also after a fallback; release-2: not on production hosts) get the pre-built line's gl diagnostics (rt watch, first-draw diag, play beacons); the device-built default path does not. */
     const pbLine=(prebuiltOn()||prebuiltState()==='failed')&&(!isProductionHost(window.location.hostname)||new URLSearchParams(window.location.search).get('pbdiag')==='1');/* release-2: the pre-built island is the default; its gl diagnostics stay off on production hosts (as on live) unless &pbdiag=1 */
     const disposers=createTownDisposers();// lib/town/townCleanup.ts: each resource registers its cleanup where it is made; unmount runs them newest first
