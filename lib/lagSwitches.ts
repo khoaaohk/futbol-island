@@ -91,9 +91,14 @@
  *   lag_step=1      (OFF by default: dark for real-phone tests) off = the moving ratio drops on the very first moving frame (a canvas + target reallocation on the first step);
  *                   on = the drop waits for 1 s of continuous movement and a heat-tier change while moving waits for the stop (<= 6 s)
  *                   (lib/graphics/quality.ts MotionResolution.useStepDelay)
+ * noblock (Dec 2 2026, _recovery-nov20/NOBLOCK-DEC2.md):
+ *   lag_noblock=0   a new shader program's first use blocks the frame until the driver has linked it (200-500 ms per program on an A15 /
+ *                   iOS 27); on = inside the island frame an object whose program is not linked yet is not drawn (or drawn with the
+ *                   material's previous ready program, e.g. the day variant at night fall) until it is; essential objects / 2 s timeout
+ *                   block as before (lib/graphics/noBlockPrograms.ts; beacon nb:ext / nb:skip / nb:block)
  */
 import {strongIphonePage} from './graphics/pxClass';
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'step';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'hover'|'roomkeep'|'step'|'noblock';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
 export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','inkfold','feedfps','stadres','step'];/* first-step stage 2: step ships dark (&lag_step=1 per device) *//* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */
