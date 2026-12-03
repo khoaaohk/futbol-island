@@ -79,7 +79,8 @@ export function essentialDraw(o:any,cam:any,scene:unknown,geo?:any):boolean{
 }
 
 /** Patch one renderer (idempotent). Returns null when the switch is off or three is not r169 (then: today's path, loudly). */
-export function installNoBlock(renderer:R,opts:NbOpts={}):NbHandle|null{
+export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
+ const renderer=rendererIn as unknown as R;// a T.WebGLRenderer (typed loosely: the program internals are not in three's typings)
  const prev=handles.get(renderer);if(prev)return prev;
  const now=opts.now??(()=>performance.now()),beacon=opts.beacon??((s:string)=>{try{loadBeacon(s);}catch{}});
  let parallel=opts.parallel;
