@@ -78,15 +78,14 @@ ok('stand-in only for the same kind of object (skinned vs not, screen vs target)
  const r=fake(),mat=new T.MeshStandardMaterial({name:'skin'}),plain=far('plain',mat);r.frame([plain]);r.programs[0].link();r.tick(60);r.frame([plain]);
  const sk=far('sk',mat);sk.isSkinnedMesh=true;r.tick(33);r.frame([sk]);assert.equal(drawn(r,'sk').length,0);assert.equal(r.nb.stats.standIns,0);
  r.rt={};r.tick(33);r.frame([plain]);assert.equal(r.draws.length,1,'rt variant: no screen stand-in');});
-ok('noblock2 prime (behind the loading card): essentials are skipped too, clean() only after a frame drew everything; prime off = essentials block again',()=>{
+ok('noblock3 prime (behind the loading card): essentials link at once (hidden), the rest is skipped without blocking; clean() at once; prime off = essentials block again',()=>{
  const r=fake(),root=new T.Group();root.name='main-character';const me=far('me2');root.add(me);root.updateMatrixWorld(true);const a=far('a2');
- r.nb.prime(true);r.frame([me,a]);assert.equal(r.draws.length,0);assert.equal(blocking(r).length,0,'nothing blocks behind the card');assert.equal(r.nb.clean(),false);assert.equal(r.nb.stats.primeSkips,2);
- r.programs.forEach(p=>p.link());r.tick(60);r.frame([me,a]);assert.equal(r.draws.length,2);assert.equal(r.nb.clean(),true);assert.equal(blocking(r).length,0);
+ r.nb.prime(true);r.frame([me,a]);assert.equal(drawn(r,'me2').length,1,'essential drawn behind the card');assert.equal(drawn(r,'a2').length,0);assert.equal(r.nb.clean(),true);assert.equal(r.nb.stats.primeSkips,1);
+ r.programs.forEach(p=>p.link());r.tick(60);r.frame([me,a]);assert.equal(drawn(r,'a2').length,1);
  r.nb.prime(false);const b=far('b2');root.add(b);root.updateMatrixWorld(true);r.frame([b]);assert.equal(drawn(r,'b2').length,1,'essential blocks again in play');});
 ok('noblock3: clean() = no ESSENTIAL draw skipped (a pending small far object does not hold the card)',()=>{
- const r=fake(),root=new T.Group();root.name='main-character';const me=far('me3');root.add(me);root.updateMatrixWorld(true);const a=far('a3');
- r.nb.prime(true);r.frame([me,a]);assert.equal(r.nb.clean(),false,'player pending: not clean');
- r.programs[0].link();r.tick(60);r.frame([me,a]);assert.equal(drawn(r,'me3').length,1);assert.equal(drawn(r,'a3').length,0);assert.equal(r.nb.clean(),true,'only a non-essential pending: clean');});
+ const r=fake(),a=far('a3');r.nb.prime(true);r.frame([a]);assert.equal(drawn(r,'a3').length,0);assert.equal(r.nb.clean(),true,'only a non-essential pending: clean');
+ r.nb.prime(false);const q=far('ink3');r.frame([q],new T.OrthographicCamera(-1,1,1,-1,0,1));assert.equal(drawn(r,'ink3').length,1);});
 ok('noblock3 near-essential (opt-in): a big opaque mesh near the camera blocks instead of popping in late; off = skipped; small near / far meshes still skip',()=>{
  const mk=(n,x)=>{const m=new T.Mesh(new T.BoxGeometry(8,8,8),new T.MeshStandardMaterial({name:n}));m.name=n;m.position.set(x,0,-30);m.updateMatrixWorld();return m;};
  const r=fake(true,true),h=mk('house',0);r.frame([h]);assert.equal(drawn(r,'house').length,1,'near: blocks (drawn)');
