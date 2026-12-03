@@ -1,4 +1,5 @@
-import {CLEAR_WIN} from '../../graphics/waterSurface';
+import {CLEAR_WIN,DIVE_SHOAL} from '../../graphics/waterSurface';
+import {DIVE_BLOB_MAX} from './diveSpots';
 
 /**
  * A1 / A2: the world rectangle that holds every ocean pixel the clear window makes see-through (alpha < 1), i.e. where
@@ -20,3 +21,5 @@ export function seeRect(distance:(x:number,z:number)=>number,cx:number,cz:number
 }
 /** Grow `o` to hold the square of half-size `h` round (x, z). */
 export function rectAdd(o:{x0:number;x1:number;z0:number;z1:number},x:number,z:number,h:number){o.x0=Math.min(o.x0,x-h);o.x1=Math.max(o.x1,x+h);o.z0=Math.min(o.z0,z-h);o.z1=Math.max(o.z1,z+h);}
+/** A dive shoal's see-through reach (m) round its centre for a slot radius `r` (waterSurface.ts diveBlobQ: 2 = far beyond r x DIVE_BLOB_MAX x fade), + 2 m. */
+export const diveSeeR=(r:number)=>r*DIVE_BLOB_MAX*DIVE_SHOAL.fade+2;

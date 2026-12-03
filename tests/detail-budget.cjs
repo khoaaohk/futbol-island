@@ -91,7 +91,8 @@ ok('A2 ocean frame (three): 8-triangle frame + hole share corners, UVs match the
 });
 ok('A1/A2 wiring: clearWindow only holds the ocean blend when the frame is off / unavailable; bed draws all cells while swimming / fishing',()=>{
  const cw=read('lib/town/water/clearWindow.ts');
- assert.match(cw,/const framed=!!frame&&frame\.set\(ok\?rect:EMPTY\);if\(framed\)\{if\(blend\.held\)blend\.release\(\);\}else blend\.hold\(\);/);
+ assert.match(cw,/const framed=!!frame&&frame\.set\(ok\?rect:EMPTY,'win'\);/);assert.match(cw,/if\(framed\)\{if\(blend\.held\)blend\.release\(\);\}else blend\.hold\(\);/);
+ assert.match(read('lib/graphics/divePreview.ts'),/if\(frame&&any&&frame\.set\(fr,'dive'\)\)blend\.release\(\);else\{frame\?\.clear\('dive'\);if\(any\)blend\.hold\(\);else blend\.release\(\);\}/,'dive preview: frame part, else today');
  assert.match(cw,/\}else blend\.hold\(\);/,'both switches off: today (hold)');assert.match(cw,/if\(others>0\)bedCells\(0,n-1,0,n-1\)/);
  assert.match(cw,/seaOn=lagOn\('ocean'\),bedOn=lagOn\('seabed'\)/);
 });

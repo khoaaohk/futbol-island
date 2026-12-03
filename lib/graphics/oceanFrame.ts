@@ -12,12 +12,16 @@ import * as T from 'three';
  *    material that shares its onBeforeCompile and cache key, in the blended state (createOceanBlend's factors): the same program
  *    as the old blended ocean. The rectangle always holds every pixel whose alpha would be < 1 (clearWindow.ts seeRect), so on the
  *    frame side the blended program would have drawn alpha 1, i.e. exactly the opaque colour: no seam.
+ * Two parts ask for the hole (their union is shown): the clear window ('win') and the dive shoals' see-through ('dive',
+ * divePreview.ts, which used to blend the whole sea near a dive zone). One frame per scene (oceanFrameFor).
  * Swimming / fishing (other createOceanBlend holders) blend the frame as before; the hole is blended anyway: the same picture.
  * UVs / normals follow the old plane (the ripple map is linear in position; the ocean's per-vertex varyings are linear too, which
  * the old 2-triangle plane already relied on). Raycasts keep hitting the full plane. Never throws; inactive = the full plane.
  */
 export const OCEAN_HOLE_NAME='surrounding-ocean-hole';
 export type SeeRect={x0:number;x1:number;z0:number;z1:number};
+/** The scene's one frame (shared by the clear window and the dive preview). */
+export function oceanFrameFor(scene:T.Scene):OceanFrame{const u=scene.userData as {oceanFrame?:OceanFrame};return u.oceanFrame??=createOceanFrame(scene);}
 export function createOceanFrame(scene:T.Scene){
  let ocean:T.Mesh|null=null,full:T.BufferGeometry|null=null,frame:T.BufferGeometry|null=null,hole:T.Mesh|null=null,holeMat:T.MeshStandardMaterial|null=null,tried=false,on=false;
  let W=0,H=0,uMax=1,vMax=1;const inv=new T.Matrix4(),v=new T.Vector3();
@@ -58,19 +62,27 @@ export function createOceanFrame(scene:T.Scene){
   const hg=hole!.geometry;hg.getAttribute('position').needsUpdate=true;hg.getAttribute('uv').needsUpdate=true;
   hole!.visible=a1>a0;
  }
- let last={x0:NaN,x1:NaN,z0:NaN,z1:NaN};
+ let last={x0:NaN,x1:NaN,z0:NaN,z1:NaN};const parts=new Map<string,SeeRect|null>(),u={x0:0,x1:0,z0:0,z1:0};
+ function apply(){
+  let any=false;u.x0=u.z0=Infinity;u.x1=u.z1=-Infinity;
+  for(const r of parts.values())if(r){any=true;u.x0=Math.min(u.x0,r.x0);u.x1=Math.max(u.x1,r.x1);u.z0=Math.min(u.z0,r.z0);u.z1=Math.max(u.z1,r.z1);}
+  if(!any){if(on&&ocean){on=false;last={x0:NaN,x1:NaN,z0:NaN,z1:NaN};setRect(null);}return;}
+  if(!on||u.x0!==last.x0||u.x1!==last.x1||u.z0!==last.z0||u.z1!==last.z1){last={...u};setRect(u);}on=true;
+  hole!.renderOrder=Math.max(ocean!.renderOrder,.25)+.01;
+ }
  return {
-  /** Show the see-through rectangle (world x / z). False when the ocean could not be framed (the caller then blends the whole ocean). */
-  set(r:SeeRect):boolean{
+  /** Part `key` wants the see-through rectangle `r` (world x / z; an empty one, x1 < x0, = framed with nothing see-through).
+   *  False when the ocean could not be framed (the caller then blends the whole ocean as before). */
+  set(r:SeeRect,key='win'):boolean{
    if(!tried)init();if(!ocean||!hole)return false;
-   if(!on||r.x0!==last.x0||r.x1!==last.x1||r.z0!==last.z0||r.z1!==last.z1){last={...r};setRect(r);}on=true;
-   hole.renderOrder=Math.max(ocean.renderOrder,.25)+.01;return true;
+   parts.set(key,r.x1>r.x0&&r.z1>r.z0?{...r}:null);apply();return true;
   },
-  /** Back to the full opaque plane (hole hidden). */
-  clear(){if(on&&ocean){on=false;last={x0:NaN,x1:NaN,z0:NaN,z1:NaN};setRect(null);}},
-  get active(){return on;},
+  /** Part `key` no longer needs the frame; with no part left, the full opaque plane (hole hidden). */
+  clear(key='win'){if(!parts.has(key))return;parts.delete(key);if(ocean&&hole)apply();},
+  /** The ocean is framed now (some part holds it, possibly with an empty hole). */
+  get active(){return parts.size>0&&!!ocean;},
   get hole(){return hole;},
-  dispose(){try{if(ocean&&full){ocean.geometry=full;delete (ocean as {raycast?:unknown}).raycast;}hole?.removeFromParent();hole?.geometry.dispose();holeMat?.dispose();frame?.dispose();}catch{}ocean=null;hole=null;on=false;},
+  dispose(){parts.clear();try{if(ocean&&full){ocean.geometry=full;delete (ocean as {raycast?:unknown}).raycast;}hole?.removeFromParent();hole?.geometry.dispose();holeMat?.dispose();frame?.dispose();}catch{}ocean=null;hole=null;on=false;},
  };
 }
 export type OceanFrame=ReturnType<typeof createOceanFrame>;

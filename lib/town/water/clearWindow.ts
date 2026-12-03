@@ -12,10 +12,9 @@ import {comicOn} from '../../graphics/comicLook';
 import {FISH_PALETTE,REEF_PALETTE,comicCoral,comicGreen} from '../comicReef';
 import {lagOn} from '../../lagSwitches';
 import {budgetPhone,shallowsTier} from '../../graphics/detailBudget';
-import {createOceanFrame} from '../../graphics/oceanFrame';
-import {seeRect,rectAdd} from './seeRect';
-import {DIVE_SLOTS,DIVE_BLOB_MAX} from './diveSpots';
-import {DIVE_SHOAL} from '../../graphics/waterSurface';
+import {oceanFrameFor} from '../../graphics/oceanFrame';
+import {seeRect,rectAdd,diveSeeR} from './seeRect';
+import {DIVE_SLOTS} from './diveSpots';
 
 /**
  * The clear water window (Oct 19 2026, user: the turquoise bay water near the beaches should be see-through with a sea floor and
@@ -340,7 +339,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  // detail-budget (Dec 2 2026; lib/graphics/detailBudget.ts, DETAIL-BUDGET-DEC2.md): B3 lag_shallows (phones: the tier-1 window), A2 lag_ocean
  // (solid ocean outside the see-through rectangle: oceanFrame.ts), A1 lag_seabed (the bed draws only the cells under that rectangle,
  // + BED_MARGIN for the slant view through the water; all of it while swimming / fishing, which thin the whole sea).
- const phoneB=budgetPhone(),seaOn=lagOn('ocean'),bedOn=lagOn('seabed'),frame=seaOn?createOceanFrame(scene):null;
+ const phoneB=budgetPhone(),seaOn=lagOn('ocean'),bedOn=lagOn('seabed'),frame=seaOn?oceanFrameFor(scene):null;
  const SEE_TOL=2,BED_MARGIN=12,rect={x0:0,x1:0,z0:0,z1:0},base={x0:0,x1:0,z0:0,z1:0},EMPTY={x0:0,x1:-1,z0:0,z1:-1};let baseOk=false,rcx=NaN,rcz=NaN,rcr=NaN;
  const bedIdx=bedGeo.index!,bedFull=(bedIdx.array as Uint16Array|Uint32Array).slice();let bi0=0,bi1=n-1,bj0=0,bj1=n-1,bedDrawn=n*n*2;
  const bedCells=(i0:number,i1:number,j0:number,j1:number)=>{
@@ -348,7 +347,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
   const arr=bedIdx.array as Uint16Array|Uint32Array;let c=0;if(i1>=i0)for(let j=j0;j<=j1;j++){const a=(j*n+i0)*6,b=(j*n+i1+1)*6;arr.set(bedFull.subarray(a,b),c);c+=b-a;}
   bedGeo.setDrawRange(0,c);bedDrawn=c/3;bedIdx.clearUpdateRanges();bedIdx.addUpdateRange(0,Math.max(c,1));bedIdx.needsUpdate=true;};
  const oceanObj=()=>scene.getObjectByName('surrounding-ocean');
- const off=()=>{group.visible=false;U.z=0;uniforms.uFishK.value=0;blend.release();frame?.clear();};
+ const off=()=>{group.visible=false;U.z=0;uniforms.uFishK.value=0;blend.release();frame?.clear('win');};
  return {
   /**
    * Once per rendered frame: the player's (x, z), the effective heat tier (4 with Battery saver), whether a fishing session owns
@@ -383,8 +382,9 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
    if(seaOn||bedOn){// A1 / A2: the see-through rectangle (window x shallows band, + the dive shoals the blended sea also clears)
     if(!(Math.abs(lx-rcx)<=SEE_TOL&&Math.abs(lz-rcz)<=SEE_TOL&&Math.abs(winR-rcr)<=SEE_TOL)){rcx=lx;rcz=lz;rcr=winR;baseOk=seeRect((x,z)=>f.distance(x,z),lx,lz,winR+3*SEE_TOL,base);}
     let ok=baseOk;if(ok){rect.x0=base.x0;rect.x1=base.x1;rect.z0=base.z0;rect.z1=base.z1;}else{rect.x0=rect.z0=Infinity;rect.x1=rect.z1=-Infinity;}
-    const DS=WATER_UNIFORMS.uDiveSpots.value,DC=WATER_UNIFORMS.uDiveClear.value;for(let i=0;i<DIVE_SLOTS;i++){const sp=DS[i];if(sp.w>0&&DC[i]>0){rectAdd(rect,sp.x,sp.y,sp.z*DIVE_BLOB_MAX*DIVE_SHOAL.fade+2);ok=true;}}
-    const framed=!!frame&&frame.set(ok?rect:EMPTY);if(framed){if(blend.held)blend.release();}else blend.hold();
+    const framed=!!frame&&frame.set(ok?rect:EMPTY,'win');
+    // the bed also under the dive shoals' see-through (the dive preview frames those in the ocean itself: divePreview.ts)
+    const DS=WATER_UNIFORMS.uDiveSpots.value,DC=WATER_UNIFORMS.uDiveClear.value;for(let i=0;i<DIVE_SLOTS;i++){const sp=DS[i];if(sp.w>0&&DC[i]>0){rectAdd(rect,sp.x,sp.y,diveSeeR(sp.z));ok=true;}}if(framed){if(blend.held)blend.release();}else blend.hold();
     if(bedOn){const others=((oceanObj()?.userData.oceanBlend as number|undefined)??0)-(blend.held?1:0),c=CLEAR_BED.cell,h=CLEAR_BED.half;
      if(others>0)bedCells(0,n-1,0,n-1);else if(!ok)bedCells(0,-1,0,-1);
      else{const cl=(v:number)=>Math.max(0,Math.min(n-1,v));bedCells(cl(Math.floor((rect.x0-BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.x1+BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.z0-BED_MARGIN-cz+h)/c)),cl(Math.floor((rect.z1+BED_MARGIN-cz+h)/c)));}}

@@ -6,6 +6,9 @@ import {comicOn} from './comicLook';
 import {comicCoral,comicRock,smoothNormals} from '../town/comicReef';
 import {DIVE_SHOAL,WATER_UNIFORMS,clearWinNoise,diveShoreD} from './waterSurface';
 import {createOceanBlend} from './swimClear';
+import {lagOn} from '../lagSwitches';
+import {oceanFrameFor} from './oceanFrame';
+import {diveSeeR} from '../town/water/seeRect';
 import {seaTurtleBand} from './seaTurtle';
 import {DIVE_TELL_TINT,PITCH_TURF,SHOAL_DECAL,SHOAL_DEEP_LIN,SHOAL_GRASS,SHOAL_KELP_TOP,SHOAL_LANE_LIN,SHOAL_MUTED,SHOAL_PITCH,SHOAL_RAY,SHOAL_ROCK,SHOAL_TEAL_LIN,UNDER_SURFACE_Y,WATER_Y} from './waterTokens';
 
@@ -211,7 +214,7 @@ export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>numb
  dMat.customProgramCacheKey=()=>'dive-shoal-decal-v1';
  const decal=new T.Mesh(buildShoalDecals(spots),dMat);decal.name='dive-shoal-decals';decal.renderOrder=1;decal.castShadow=decal.receiveShadow=false;decal.matrixAutoUpdate=false;decal.raycast=()=>{};decal.visible=false;scene.add(decal);
  const U=WATER_UNIFORMS.uDiveSpots.value,CL=WATER_UNIFORMS.uDiveClear.value;
- let tris=0,decals=0;
+ let tris=0,decals=0;const frame=lagOn('ocean')?oceanFrameFor(scene):null,fr={x0:0,x1:0,z0:0,z1:0};
  return {
   /** Once per rendered frame, with the player's (x, z), the effective heat tier (Battery saver = 4) and whether the island is live (not diving). */
   update(dt:number,x:number,z:number,tier:number,live=true){
@@ -223,7 +226,9 @@ export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>numb
     k[i]=want>k[i]?Math.min(1,k[i]+dt/DIVE_PREVIEW.fade):want<k[i]?Math.max(0,k[i]-dt/DIVE_PREVIEW.fade):k[i];// (a full shoal holds: it no longer dips a step every other frame)
     const kk=k[i]*k[i]*(3-2*k[i]);CL[i]=kk;meshes[i].visible=kk>0;tellMeshes[i].visible=kk>.5&&(tellMeshes[i].geometry.getAttribute('position')?.count??0)>0;
     if(kk>0){any=true;tris+=(meshes[i].geometry.getAttribute('position')?.count??0)/3+(tellMeshes[i].visible?tellMeshes[i].geometry.getAttribute('position').count/3:0);}}
-   if(any)blend.hold();else blend.release();
+   // detail-budget A2 (lag_ocean, oceanFrame.ts): the shoals' see-through as a part of the ocean's blended hole, not the whole sea blended
+   if(frame&&any){fr.x0=fr.z0=Infinity;fr.x1=fr.z1=-Infinity;for(let i=0;i<DIVE_SLOTS;i++)if(CL[i]>0){const u=U[i],h=diveSeeR(u.z);fr.x0=Math.min(fr.x0,u.x-h);fr.x1=Math.max(fr.x1,u.x+h);fr.z0=Math.min(fr.z0,u.y-h);fr.z1=Math.max(fr.z1,u.y+h);}}
+   if(frame&&any&&frame.set(fr,'dive'))blend.release();else{frame?.clear('dive');if(any)blend.hold();else blend.release();}
    // The decals: every zone NOT in a slot, by distance (any heat tier: one cheap draw), off while diving.
    decals=0;const step=dt/DIVE_DECAL.fade;
    spots.forEach((s,j)=>{let slotted=false;for(let i=0;i<DIVE_SLOTS;i++)if(U[i].w>0&&U[i].x===s.x&&U[i].y===s.z)slotted=true;
@@ -233,7 +238,7 @@ export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>numb
   },
   get stats(){return {draws:meshes.filter(m=>m.visible).length,tells:tellMeshes.filter(m=>m.visible).length,decals,triangles:tris,built:cache.size,clear:[...CL]};},
   meshes,tellMeshes,decal,
-  dispose(){blend.release();for(let i=0;i<DIVE_SLOTS;i++){CL[i]=0;meshes[i].removeFromParent();tellMeshes[i].removeFromParent();}for(const g of cache.values()){g.geo.dispose();g.tells.dispose();}cache.clear();
+  dispose(){blend.release();frame?.clear('dive');for(let i=0;i<DIVE_SLOTS;i++){CL[i]=0;meshes[i].removeFromParent();tellMeshes[i].removeFromParent();}for(const g of cache.values()){g.geo.dispose();g.tells.dispose();}cache.clear();
    empty.dispose();emptyT.dispose();if(own)mat.dispose();tMat.dispose();decal.removeFromParent();decal.geometry.dispose();dMat.dispose();},
  };
 }

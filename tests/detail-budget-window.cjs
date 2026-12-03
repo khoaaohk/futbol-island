@@ -31,6 +31,13 @@ ok('swimming (another holder): the whole sea thins, so the whole bed draws; fram
  const swim=SC.createOceanBlend(scene);swim.hold();step(2,5,3,0);assert.equal(win.stats.bedDrawn,win.stats.bedTriangles);assert.equal(mat.blending,T.CustomBlending);
  swim.release();step(2,5,3,0);assert(win.stats.bedDrawn<win.stats.bedTriangles);assert.equal(mat.blending,T.NormalBlending);
 });
+ok('dive shoal near (divePreview, lag_ocean): its see-through joins the hole; the ocean stays opaque, no blend held; leaving restores',()=>{
+ const DS=load('lib/town/water/diveSpots.ts'),DP=load('lib/graphics/divePreview.ts');const s0=DS.DIVE_SPOTS[0];WS.setDiveSpots([s0]);
+ const dp=DP.createDivePreview(scene,()=>-3,undefined,[s0]);for(let i=0;i<120;i++)dp.update(1/60,s0.x,s0.z,0,true);
+ const hole=scene.getObjectByName('surrounding-ocean-hole');assert.equal(ocean.userData.oceanBlend||0,0,'no whole-sea blend');assert.equal(mat.blending,T.NormalBlending);assert(hole.visible,'hole shown');
+ const p=hole.geometry.getAttribute('position'),xs=[0,1,2].map(i=>p.getX(i)+350),zs=[0,1,2].map(i=>-p.getY(i)-90);assert(Math.min(...xs)<=s0.x&&Math.max(...xs)>=s0.x&&Math.min(...zs)<=s0.z&&Math.max(...zs)>=s0.z,'hole round the shoal');
+ for(let i=0;i<120;i++)dp.update(1/60,s0.x+5000,s0.z,0,true);dp.dispose();WS.setDiveSpots([]);
+});
 ok('close (tier 4): hole hidden, the full plane, no blend held',()=>{
  step(80,5,3,4);const hole=scene.getObjectByName('surrounding-ocean-hole');assert.equal(win.open,false);assert.equal(hole.visible,false);assert(Math.abs(area(ocean.geometry)-2100*1700)<1);assert.equal(ocean.userData.oceanBlend||0,0);assert.equal(mat.blending,T.NormalBlending);
  win.dispose();assert.equal(ocean.geometry,g,'dispose restores the plane');
