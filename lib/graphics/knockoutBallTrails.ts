@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxInst} from './comicFx';
 type Ball={x:number;z:number;vx:number;vz:number;life:number;heldBy:number};
 /** Six balls share one fixed trail pool and one draw call. */
 export function createKnockoutBallTrails(parent:T.Group){
  const fx=comicFx(),geometry:T.BufferGeometry=fx?fxQuad('dot',1.2):new T.IcosahedronGeometry(1,0),material=fx?fxMaterial({color:'#fff5db',billboard:true,name:'comic-fx-ko-trail'}):new T.MeshBasicMaterial({color:'#fff5db',transparent:true,opacity:.55,depthWrite:false,toneMapped:false});// comic look: flat inked discs
- const mesh=new T.InstancedMesh(geometry,material,72);mesh.name='knockout-ball-trails';mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);
+ const mesh=fxInst(new T.InstancedMesh(geometry,material,72));mesh.name='knockout-ball-trails';mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);
  const tracks=Array.from({length:6},()=>({x:NaN,z:NaN,cursor:0,credit:0}));
  const particles=Array.from({length:72},()=>({x:0,z:0,age:1,size:0}));const dummy=new T.Object3D();
  function reset(){for(const p of particles)p.age=1;for(const t of tracks){t.x=t.z=NaN;t.credit=0;}mesh.count=0;mesh.visible=false;}

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxInst} from './comicFx';
 
 // Flying friends' jet plumes (Oct 23 2026): the local jetpack's blue downwash (jetExhaust.ts) for up to REMOTE_JET_MAX friends at once.
 // Heat: ONE instanced mesh (one draw call) and one fixed particle pool shared by every friend, a lower emission rate than the local
@@ -26,7 +26,7 @@ export interface RemoteJets {
 export function createRemoteJets(): RemoteJets {
   // Comic look: the local pack's inked puffs (jetExhaust.ts), camera facing, in the same lightened colours; the same one draw.
   const fx = comicFx(), geometry: T.BufferGeometry = fx ? fxQuad('puff', 1.1) : new T.IcosahedronGeometry(1, 0), material = fx ? fxMaterial({ color: '#ffffff', billboard: true, name: 'comic-fx-remote-jet' }) : new T.MeshBasicMaterial({ color: '#ffffff' });
-  const root = new T.InstancedMesh(geometry, material, REMOTE_JET_POOL);
+  const root = fxInst(new T.InstancedMesh(geometry, material, REMOTE_JET_POOL));
   root.name = 'remote-jet-plumes'; root.frustumCulled = false; root.castShadow = false; root.receiveShadow = false; root.count = 0; root.visible = false;
   root.raycast = () => {}; root.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const p = { x: new Float32Array(REMOTE_JET_POOL), y: new Float32Array(REMOTE_JET_POOL), z: new Float32Array(REMOTE_JET_POOL), vx: new Float32Array(REMOTE_JET_POOL),

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad,fxRoll,fxStep} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxRoll,fxStep,fxInst} from './comicFx';
 
 /** Two short, pooled frame impacts: a soft ring and eight tiny sparks, no lights. */
 export function createGoalFrameBurst(){
@@ -9,7 +9,7 @@ export function createGoalFrameBurst(){
  const directions=Array.from({length:8},(_,i)=>new T.Vector3(Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4),i%2?.45:-.45).normalize());
  const pool=Array.from({length:2},()=>{
   const group=new T.Group(),material=fx?fxMaterial({color:'#ffe8af',opacity:0,billboard:true,spin:true,cut:.045,name:'comic-fx-frame-burst'}):new T.MeshBasicMaterial({color:'#ffe8af',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false});
-  const ring=new T.Mesh(ringGeometry,material),sparks=new T.InstancedMesh(sparkGeometry,material,8);
+  const ring=new T.Mesh(ringGeometry,material),sparks=fxInst(new T.InstancedMesh(sparkGeometry,material,8));
   sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);sparks.frustumCulled=false;
   group.add(ring,sparks);group.visible=false;root.add(group);return{group,material,ring,sparks,age:1};
  });let cursor=0;

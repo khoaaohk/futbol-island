@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicFx,fxMaterial,fxQuad} from './comicFx';
+import {comicFx,fxMaterial,fxQuad,fxInst} from './comicFx';
 import {OUT_TELEPORT,OUT_ARRIVAL,OUT_DISSOLVE,SHIELD_DURATION,knockoutPose} from '../games/knockoutAnimation';
 import {ARENA_QUEUES,createKnockout} from '../games/rooftopKnockout';
 /** Impact bursts (Oct 4 2026, A6): up to BURST_CAP extra sparks from the sim's fixed hit log, no new draw call. */
@@ -10,7 +10,7 @@ export function createKnockoutHitEffects(root:T.Group){
  // Comic look: inked two-tone stars and four-point twinkles (camera facing); same two instanced draws.
  const fx=comicFx(),starGeo:T.BufferGeometry=fx?fxQuad('star',1.25):new T.ShapeGeometry(shape),starMat=fx?fxMaterial({color:'#ffe578',billboard:true,name:'comic-fx-ko-star'}):new T.MeshBasicMaterial({color:'#ffe578',side:T.DoubleSide,depthWrite:false});
  const sparkGeo:T.BufferGeometry=fx?fxQuad('twinkle',2.2):new T.OctahedronGeometry(1,0),sparkMat=fx?fxMaterial({color:'#80d9ff',billboard:true,name:'comic-fx-ko-spark'}):new T.MeshBasicMaterial({color:'#80d9ff',depthWrite:false});
- const stars=new T.InstancedMesh(starGeo,starMat,21),sparks=new T.InstancedMesh(sparkGeo,sparkMat,112+BURST_CAP),dummy=new T.Object3D();
+ const stars=fxInst(new T.InstancedMesh(starGeo,starMat,21)),sparks=fxInst(new T.InstancedMesh(sparkGeo,sparkMat,112+BURST_CAP)),dummy=new T.Object3D();
  stars.name='knockout-daze-stars';sparks.name='knockout-hit-particles';
  for(const mesh of [stars,sparks]){mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.visible=false;root.add(mesh);}
  return {update(players:ReturnType<typeof createKnockout>['state']['players'],time:number,joined:boolean,camera:T.Camera,reduced:boolean,hits?:ReturnType<typeof createKnockout>['state']['hitLog']){

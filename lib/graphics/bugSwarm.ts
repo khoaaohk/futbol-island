@@ -19,7 +19,7 @@ import {SUMMIT_CENTER} from '../town/summitIsle';
 import {fieldSurfaceHeight} from '../town/venues';
 import {countWildFlutter} from '../analytics/summitEvents';
 import {createBugFarGeometry,createBugModel,triangleCount} from './bugModels';
-import {bugMaterial,glowMaterial} from './bugMaterial';
+import {bugInst,bugMaterial,glowMaterial} from './bugMaterial';
 import {Mode,createFlightBug,hideBug,startle as startleBug,stepBug,type FlightBug,type StepCtx} from './bugFlight';
 import {FIREFLY_SIZE,bugVisualSize,WILD_BUG_HINT,WILD_BUG_RANGE,WILD_FLEE,wildBugCount,FIREFLY_MAP_CAP,fullDetailRadius,FULL_DETAIL_HYST,NEAR_DETAIL_MAX,GARDEN_MOVES,gardenCompanyCount} from './wildBugsCore';
 import {bugMapCount,inBugNorthZone,onSummitSand} from '../town/jobs/bugSpecies';
@@ -112,7 +112,7 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
    fx=own(createBugSpotFx());root.add(fx.halo);fx.hide();
    for(const sl of slots){// one full-model mesh per species out today (drawn only while near; its garden company shares the draw)
     const cap=1+copies[sl.kind],g=own(createBugModel(sl.sp));tris+=triangleCount(g);const flap=attr(cap),pose=attr(cap);g.setAttribute('iFlap',flap);g.setAttribute('iPose',pose);
-    const mm=new T.InstancedMesh(g,material,cap);mm.name='bug-'+sl.bug.id;mm.instanceMatrix.setUsage(T.DynamicDrawUsage);mm.visible=false;mm.count=0;
+    const mm=bugInst(new T.InstancedMesh(g,material,cap));mm.name='bug-'+sl.bug.id;mm.instanceMatrix.setUsage(T.DynamicDrawUsage);mm.visible=false;mm.count=0;
     mm.boundingSphere=new T.Sphere(new T.Vector3(sl.bug.hx,floor(sl.bug.hx,sl.bug.hz)+2,sl.bug.hz),sl.bug.wander+8);kinds.push({mesh:mm,flap,pose,n:0,minD:Infinity,on:false});root.add(mm);}
   }else{
    // The eight calls at their homes first, then (Oct 21 2026, "more fireflies on the mountain island") ambient copies of the calls
@@ -125,7 +125,7 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
    const g=own(createBugModel(null));tris=triangleCount(g);farFlap=attr(n);farPose=attr(n);g.setAttribute('iFlap',farFlap);g.setAttribute('iPose',farPose);
    // The lantern's middle in model space (the glow-flagged vertices), where each glow sprite sits.
    const pa=g.getAttribute('position'),ma=g.getAttribute('aMisc');let k=0;lantern.set(0,0,0);for(let i=0;i<pa.count;i++)if(ma.getW(i)>0){lantern.x+=pa.getX(i);lantern.y+=pa.getY(i);lantern.z+=pa.getZ(i);k++;}if(k)lantern.multiplyScalar(1/k);
-   far=new T.InstancedMesh(g,material,n);far.name='firefly-bodies';far.instanceMatrix.setUsage(T.DynamicDrawUsage);far.count=0;
+   far=bugInst(new T.InstancedMesh(g,material,n));far.name='firefly-bodies';far.instanceMatrix.setUsage(T.DynamicDrawUsage);far.count=0;
    far.boundingSphere=new T.Sphere(new T.Vector3(SUMMIT_CENTER.x,30,SUMMIT_CENTER.z),220);root.add(far);
    glowMat=own(glowMaterial(U));const gg=own(new T.PlaneGeometry(1,1));gg.setAttribute('iPose',farPose);
    // Motion audit 2 (Nov 28): a STABLE seed per firefly for the comic glow's pulse rate and phase (iPose.y is the leg clock, 0 for
