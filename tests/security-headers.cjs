@@ -39,6 +39,11 @@ const src=fs.readFileSync(path.join(ROOT,'next.config.mjs'),'utf8');
   assert(by('/marketing/:path+').headers.some(x=>x.key==='X-Robots-Tag'));
   assert(by('/players/:path*').headers.some(x=>x.key==='Cache-Control'));
   assert(rest.some(r=>/^\/:dir\(/.test(r.source)),'asset cache rules kept');
+  // mem_unload (Dec 3 2026): COOP same-origin on /play is DARK: only when the request has ?mu_coop=1; on no other path.
+  {const coop=rules.filter(r=>r.headers.some(x=>x.key==='Cross-Origin-Opener-Policy'));assert.equal(coop.length,1,'one COOP rule');
+   assert.equal(coop[0].source,'/play');assert.deepEqual(coop[0].has,[{type:'query',key:'mu_coop',value:'1'}],'COOP only with ?mu_coop=1 (dark)');
+   assert.deepEqual(coop[0].headers,[{key:'Cross-Origin-Opener-Policy',value:'same-origin'}]);
+   for(const r of rules)if(r!==coop[0])assert(!r.headers.some(x=>/^cross-origin-/i.test(x.key)),'no other COI header');}
  }
  assert.match(src,/async headers\(\) \{ return \[securityHeaders\(phase === 'phase-development-server'\), ...frameHeaders\(phase === 'phase-development-server'\), \.\.\.cacheStatic, \.\.\.playProcessHeaders\]; \}/,"security rule wired first (mem_unload: COOP on /play last, tests/mem-unload.cjs)");
  console.log('security-headers: ok');

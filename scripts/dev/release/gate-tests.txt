@@ -40,3 +40,4 @@ bundle-budget
 link-skip
 upload-budget
 game-saves
+mu-coop

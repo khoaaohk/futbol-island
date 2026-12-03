@@ -84,7 +84,10 @@ const csp = (dev, frameAncestors = "'self'") => [
 // web process. Measured (WebKit iPhone profile): the old game page's JS heap (~500-900 MB of "WebKit malloc") stayed in the shared
 // process for 90 s+ and through the next island load (second-load peak +300..+1100 MB): the iPhone XS lost 3 of 3 second loads.
 // No window.opener use on the site (external links open noopener); iframes (YouTube, certificates) are unaffected. MEM_UNLOAD_COOP=0 at build = off.
-const playProcessHeaders = process.env.MEM_UNLOAD_COOP === '0' ? [] : [{ source: '/play', headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'same-origin' }] }];
+// DARK until a real iPhone has run it (Dec 3 2026 rule): the header is sent only when the request carries ?mu_coop=1 (default: no header =
+// the old behaviour for everyone). THE ONE-LINE FLIP: set COOP_PLAY_FOR_EVERYONE = true (the `has` rule goes away: every /play gets it).
+const COOP_PLAY_FOR_EVERYONE = false;
+const playProcessHeaders = process.env.MEM_UNLOAD_COOP === '0' ? [] : [{ source: '/play', ...(COOP_PLAY_FOR_EVERYONE ? {} : { has: [{ type: 'query', key: 'mu_coop', value: '1' }] }), headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'same-origin' }] }];
 const securityHeaders = dev => ({ source: '/:path*', headers: [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

@@ -1,0 +1,39 @@
+// mem_unload COOP test switch (lib/muCoop.ts, next.config.mjs, public/mu-r.html; MEM-UNLOAD-DEC2.md "FINISHED"). Run: node tests/mu-coop.cjs
+// COOP on /play is DARK (?mu_coop=1); the game's rebuilt links back to /play keep the switch; a reload of a tab that ran the game
+// bounces once through mu-r.html (replace both ways, no loop, nothing without the switch).
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript');
+const load=f=>{const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('exports','module','require',code)(m.exports,m,req);return m.exports;};
+const r=f=>fs.readFileSync(path.join(base,f),'utf8');let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
+const M=load('lib/muCoop.ts');
+const withSearch=(s,fn)=>{const w=globalThis.location;globalThis.location={search:s};try{return fn();}finally{globalThis.location=w;}};
+ok('keepMuCoop: adds mu_coop=1 only when this page has it; keeps hash; never twice',()=>{
+ withSearch('',()=>assert.equal(M.keepMuCoop('/play?from=arcade'),'/play?from=arcade'));
+ withSearch('?mu_coop=0',()=>assert.equal(M.keepMuCoop('/play'),'/play'));
+ withSearch('?beacon=1&mu_coop=1',()=>{assert.equal(M.keepMuCoop('/play?from=arcade'),'/play?from=arcade&mu_coop=1');assert.equal(M.keepMuCoop('/play'),'/play?mu_coop=1');
+  assert.equal(M.keepMuCoop('/play#x'),'/play?mu_coop=1#x');assert.equal(M.keepMuCoop('/play?mu_coop=1'),'/play?mu_coop=1');});
+});
+const runBoot=({search='?mu_coop=1',type='reload',ss={'fi2-playing-v1':'{}'},now=1e6})=>{const m=new Map(Object.entries(ss)),out={replaced:null};
+ const sb={location:{search,hash:'',replace:u=>{out.replaced=u;}},performance:{getEntriesByType:()=>[{type}]},sessionStorage:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v))},Date:{now:()=>now}};
+ sb.window=sb;vm.runInNewContext(M.MU_BOUNCE_BOOT,sb);out.flag=sb.fiMB;out.ss=m;return out;};
+ok('bounce: only a reload, with ?mu_coop=1, in a tab that ran the game; replace to mu-r.html with the same query',()=>{
+ let o=runBoot({search:'?mu_coop=1&beacon=1'});assert.equal(o.replaced,'/mu-r.html?mu_coop=1&beacon=1');assert.equal(o.flag,1);assert.equal(o.ss.get('fi2-mu-bounce'),'1000000');
+ assert.equal(runBoot({ss:{'fi2-in-game':'1'}}).replaced,'/mu-r.html?mu_coop=1');
+ for(const c of [{search:''},{search:'?mu_coop=0'},{search:'?mu_coop=1&mu_bounce=0'},{type:'navigate'},{type:'back_forward'},{ss:{}}]){const x=runBoot(c);assert.equal(x.replaced,null,JSON.stringify(c));assert.equal(x.flag,0);}
+});
+ok('bounce: no loop (a second reload within 10 s stays; after 10 s bounces again)',()=>{
+ assert.equal(runBoot({ss:{'fi2-playing-v1':'{}','fi2-mu-bounce':String(1e6-5000)}}).replaced,null);
+ assert.equal(runBoot({ss:{'fi2-playing-v1':'{}','fi2-mu-bounce':String(1e6-11000)}}).replaced,'/mu-r.html?mu_coop=1');
+ assert.equal(runBoot({ss:{'fi2-playing-v1':'{}','fi2-mu-bounce':String(1e6+60000)}}).replaced,'/mu-r.html?mu_coop=1','a clock moved back is not a guard');
+});
+ok('mu-r.html: replaces straight back to /play with the same query (+mu_coop=1), nothing else',()=>{
+ const h=r('public/mu-r.html'),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];assert.equal((h.match(/<script/g)||[]).length,1);assert.match(h,/noindex/);
+ for(const [s,want] of [['?mu_coop=1&fps=1','/play?mu_coop=1&fps=1'],['','/play?mu_coop=1']]){let got=null;vm.runInNewContext(js,{location:{search:s,hash:'',replace:u=>{got=u;}}});assert.equal(got,want);}
+});
+ok('wiring: ROOT_VIEW_BOOT bounces first and skips the crash / resume boot on the page that bounces; links keep the switch; COOP dark',()=>{
+ assert.match(r('lib/rootView.ts'),/ROOT_VIEW_BOOT=MU_BOUNCE_BOOT\+'if\(!fiMB\)\{'\+CRASH_BOOT\+RESUME_BOOT\+/);assert.match(r('lib/rootView.ts'),/`\+'\}';/);
+ assert.match(r('lib/graphics/comicRoomLook.ts'),/withComicQuery\(url:string\):string\{url=keepMuCoop\(url\);/);
+ assert.match(r('components/privacy/PrivacySheetPage.tsx'),/location\.assign\(keepMuCoop\('\/play'\)\)/);
+ assert.match(r('next.config.mjs'),/const COOP_PLAY_FOR_EVERYONE = false;/);
+});
+console.log(`mu-coop: ${n} passed`);
