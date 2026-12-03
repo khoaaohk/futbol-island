@@ -94,6 +94,10 @@ ok('noblock2: a program three releases (destroy) leaves the poll set; nb:first <
  const mp=r2.properties.get(s.material);mp.key=s.material.name+'|||day';mp.programs=new Map([[mp.key,p0]]);mp.currentProgram=p0;r2.render([s],r2.cam);assert.ok(r2.beacons.some(b=>/^nb:first slowfirst 4\d out$/.test(b)),r2.beacons.join());
  const sc=new T.Scene(),h=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());h.visible=false;h.userData.nbPreissue=true;sc.add(h,new T.Mesh());const got=[];r2.compile=(o)=>got.push(o);
  assert.equal(NB.noBlockPreissue(r2,sc,r2.cam),1);assert.deepEqual(got,[h]);});
+ok('noblock2 background: a program made outside any frame (warm compile) is polled from birth and its first use runs at a frame START (pollRound), not in a draw; a ready program drawn mid-frame before its touch waits one frame (non-essential)',()=>{
+ const r=fake(),p=r.acquire('warm|||day','warm');r.frame([]);assert.equal(r.firstUses.length,0);p.link();r.tick(60);r.frame([]);assert.equal(r.firstUses.length,1,'touched at frame start');assert.equal(r.nb.stats.touches,1);assert.equal(r.nb.waiting(),0);
+ const r2=fake(),progs=[];for(let i=0;i<5;i++)progs.push(r2.acquire('w'+i,'w'+i));progs.forEach(q=>q.link());r2.tick(60);r2.frame([]);assert.equal(r2.nb.stats.touches,NB.TOUCH_PER_FRAME,'TOUCH_PER_FRAME');
+ const a=far('mid');r2.frame([a]);r2.programs[r2.programs.length-1].link();r2.tick(60);r2.nb.prime(false);r2.frame([a]);assert.ok(drawn(r2,'mid').length<=1);r2.tick(60);r2.frame([a]);r2.tick(60);r2.frame([a]);assert.ok(drawn(r2,'mid').length>=1);assert.equal(blocking(r2).length,0);});
 ok('no KHR_parallel_shader_compile: one blocking first use per render and per 250 ms, others wait; nb:ext 0',()=>{
  const r=fake(false),l=[];for(let i=0;i<5;i++)l.push(far('n'+i));r.frame(l);assert.equal(r.firstUses.length,1);assert.ok(r.beacons.includes('nb:ext 0'));
  r.tick(100);r.frame(l);assert.equal(r.firstUses.length,1);r.tick(160);r.frame(l);assert.equal(r.firstUses.length,2);
