@@ -28,6 +28,7 @@ import styles from './ArcadeRoom.module.css';
 import {setArcadeBusy} from '@/lib/arcade/arcadeRoomHooks';
 // Arcade games in-page (Dec 2 2026, switch game_inpage, DEFAULT OFF): a converted cabinet opens its game over the paused in-page room.
 import GameLayer,{GameStartCue,gameOpensInpage,prefetchInpageGames,useInpageGameStart} from './arcade/GameLayer';
+import {cancelGameWarm} from '@/lib/arcade/gameWarm';
 // Party in rooms (docs/multiplayer-rooms-design.md Phase 3): friends in the Arcade walk about the hub; a friend in a game shows at its
 // cabinet in a force field. The layer lives for the PAGE (a game replaces the hub); Leave-only chip under the header.
 import {useArcadeRoomParty} from './party/useArcadeRoomParty';import type {RoomPartyHandle} from './party/useRoomParty';import {RoomPlayerCard,roomTapPlayer} from './party/RoomPlayerTap';
@@ -110,8 +111,8 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
   import('@/lib/arcade/arcadeRoomScene').then(({createArcadeRoomScene})=>{if(canceled)return;try{const scene=createArcadeRoomScene(node,setNear,position.current,(x,y,visible)=>{const button=machinePrompt.current;if(button){button.style.left=`${x}px`;button.style.top=`${y}px`;button.style.visibility=visible?'visible':'hidden';}},()=>leave(),setSocialNear,setGashaNear,(x,y,visible)=>{gashaAt.current={x,y,visible};placeGasha(gashaPrompt.current);});room.current=scene;(window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom=scene;setReady(true);}catch{setFailed(true);}}).catch(()=>!canceled&&setFailed(true));return()=>{canceled=true;if(room.current){const s=room.current.state;position.current={x:s.x,z:s.z};room.current.dispose();room.current=null;}delete (window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom;pointer.current=null;joyRect.current=null;};},[game,queryReady,active]);
  const play=(id:ArcadeCabinetId)=>{if(exitingRef.current)return;setList(false);if(hosted){if(gameOpensInpage(id)){inpageStart.start(id);return;}/* game_inpage: in this page (fallback: the line below) */leave(`/arcade?game=${id}`);return;}/* rooms R5: the games keep their page */setGame(id);history.replaceState(null,'',keepLook(`/arcade?game=${id}`));};
  const back=()=>{setGame(null);if(!hosted)history.replaceState(null,'',keepLook('/arcade'));};/* in-page game: the island's URL stays */
- const inpageStart=useInpageGameStart(id=>setGame(id),id=>leave(`/arcade?game=${id}`));
- useEffect(()=>{if(!hosted||!active)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};const t=setTimeout(()=>w.requestIdleCallback?w.requestIdleCallback(prefetchInpageGames,{timeout:2000}):prefetchInpageGames(),1200);return()=>{clearTimeout(t);inpageStart.cancel();};/* game_inpage: warm the converted games' code once the room is up */
+ const inpageStart=useInpageGameStart(id=>setGame(id),id=>leave(`/arcade?game=${id}`),()=>hosted?.renderer);
+ useEffect(()=>{if(!hosted||!active)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};const t=setTimeout(()=>{const go=()=>prefetchInpageGames(hosted.renderer);return w.requestIdleCallback?w.requestIdleCallback(go,{timeout:2000}):go();},1200);return()=>{clearTimeout(t);inpageStart.cancel();cancelGameWarm();};/* game_inpage: warm the converted games' code once the room is up */
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[active]);
  useEffect(()=>{if(hosted&&!active&&game)setGame(null);/* the room left the view (e.g. the browser Back) with a game up: close it without resuming the room */

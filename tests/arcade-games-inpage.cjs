@@ -10,9 +10,14 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
 const G=require('../lib/arcade/gameHost.ts');
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
- // 1. The switch: default OFF; allow-list only.
- for(const q of ['','?look=comic','?room_inpage=1','?game_inpage=0','?game_inpage=off','?game_inpage='])for(const id of ['tennis','kitrush','snake','airhockey','pinball','footgolf'])
-  assert.equal(G.gameInpageOn(id,q),false,`switch off (${q||'no query'}): ${id} navigates as today`);
+ // 1. The switch: DEFAULT ON for the four converted games (owner, Dec 2 2026); `=0` / `=off` = today's navigation; allow-list only.
+ assert.deepEqual([...G.GAME_INPAGE_DEFAULT],['tennis','kitrush','snake','airhockey'],'on for everyone: Futbol Tennis, Kit Rush, Squad Snake, Air Futbol');
+ for(const q of ['','?look=comic','?room_inpage=1','?game_inpage='])for(const id of ['tennis','kitrush','snake','airhockey'])
+  assert.equal(G.gameInpageOn(id,q),true,`default on (${q||'no query'}): ${id} opens in the island page`);
+ for(const q of ['','?look=comic','?game_inpage=1'])for(const id of ['pinball','footgolf','runner'])assert.equal(G.gameInpageOn(id,q),false,`not converted: ${id} navigates as today`);
+ for(const q of ['?game_inpage=0','?game_inpage=off','?look=comic&game_inpage=0'])for(const id of ['tennis','kitrush','snake','airhockey','pinball','footgolf'])
+  assert.equal(G.gameInpageOn(id,q),false,`switch off (${q}): ${id} navigates as today`);
+ assert.match(read('lib/arcade/gameHost.ts'),/if\(v===null\|\|v===''\)return new Set\(GAME_INPAGE_DEFAULT\);/,'no query = the default list (rollback: GAME_INPAGE_DEFAULT=[])');
  assert.deepEqual([...G.GAME_INPAGE_ALLOW],['tennis','kitrush','snake','airhockey'],'first batch: Futbol Tennis + three 2D games');
  for(const id of G.GAME_INPAGE_ALLOW)assert.equal(G.gameInpageOn(id,'?game_inpage=1'),true,'=1: '+id+' in-page');
  for(const id of ['pinball','runner','puzzle','footgolf','flickit','popup','rollball','ballblaster','keepyuppy','lineup','trophydrop'])assert.equal(G.gameInpageOn(id,'?game_inpage=1'),false,'not converted: '+id+' keeps its page');
@@ -77,7 +82,16 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.match(stage,/params=\{canvas,antialias:look\.renderer\.antialias,powerPreference:look\.renderer\.powerPreference\}/);
  const room=read('components/ArcadeRoom.tsx');
  assert.match(room,/if\(hosted\)\{if\(gameOpensInpage\(id\)\)\{inpageStart\.start\(id\);return;\}[^]*?leave\(`\/arcade\?game=\$\{id\}`\);return;\}/,'hosted Play: in-page only when the switch names the game, else today\'s navigation');
- assert.match(room,/useInpageGameStart\(id=>setGame\(id\),id=>leave\(`\/arcade\?game=\$\{id\}`\)\)/,'a failed load falls back to today\'s navigation');
+ assert.match(room,/useInpageGameStart\(id=>setGame\(id\),id=>leave\(`\/arcade\?game=\$\{id\}`\),\(\)=>hosted\?\.renderer\)/,'a failed load falls back to today\'s navigation');
+ // first-start warm (Dec 2): tennis' programs compiled ahead on idle frames; Play before it is done = the cabinet ring, then the game
+ const warm=read('lib/arcade/gameWarm.ts'),layerW=read('components/arcade/GameLayer.tsx'),stand=read('lib/arcade/islandGameRenderer.ts');
+ assert.match(warm,/tennis:\(\)=>import\('\.\/games\/tennisGame'\)/,'the warm builds the REAL tennis scene (its own factory)');
+ assert.match(warm,/createProgWarm\(stand!/,'compiled through the island stand-in with progWarm (KHR polling / paced, never a sync link)');
+ assert.doesNotMatch(warm,/\.dispose\(\)\s*;?\s*\/\/ materials|stage\.dispose|game\.dispose/,'the throwaway scene is never disposed (that would release the programs)');
+ assert.match(layerW,/if\(!gameFailForced\(\)&&!gameWarmReady\(id\)\)\{[^]*?setPending\(\{id,pill:false\}\)[^]*?waitGameWarm\(id\)\.then/,'Play before the warm = the ring, then the game');
+ assert.match(layerW,/setGameWarmPaused\(true\)/,'no warm slices while a game is up');
+ assert.match(room,/cancelGameWarm\(\);\};/,'the warm is cancelled when the room leaves');
+ assert.match(stand,/plainCompile\(real\)\(scene,camera,targetScene/,'the stand-in compiles with the plain chunks and the target scene (lights)');
  assert.match(room,/if\(!hosted\)history\.replaceState\(null,'',keepLook\('\/arcade'\)\)/,'in-page Back never rewrites the island URL; the page keeps its own');
  assert.match(room,/\{game&&hosted&&gameOpensInpage\(game\)\?<GameLayer /,'the layer only in the hosted room');
  assert.match(room,/useEffect\(\(\)=>trackArcadeGame\(game&&arcadeAnalyticsId\(game\)\),\[game\]\)/,'one play counted per launch in both modes (same game state)');
@@ -98,5 +112,5 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.ok(!/arrive\(\)/.test(scene.slice(scene.indexOf('resume(){'),scene.indexOf('resume(){')+120)),'resume keeps the player where they stood');
  // Saves / coins: the games write the same module stores the island HUD reads (one page = one wallet store).
  assert.match(read('lib/arcade/arcadeWallet.ts'),/useSyncExternalStore\(subscribe,read/,'the wallet is one in-memory store: in-page coins reach the room + island HUD without a reload');
- console.log('PASS arcade games in-page: switch off pinned, host state machine, island stand-in renderer, stage hook, same components');
+ console.log('PASS arcade games in-page: default ON (4 games) + =0 off pinned, first-start warm, host state machine, island stand-in renderer, stage hook, same components');
 })().catch(e=>{console.error(e);process.exit(1);});

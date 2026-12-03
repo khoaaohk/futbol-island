@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {plainRender} from '../graphics/comicLook';
+import {plainCompile,plainRender} from '../graphics/comicLook';
 /**
  * Arcade games in-page (lib/arcade/gameHost.ts): a stand-in WebGLRenderer for a FULL-SCREEN 3D arcade game (the shared arcade stage,
  * lib/arcade/arcadeStage.ts) that draws DIRECTLY onto the island's canvas with the island's renderer. One WebGL context for the page
@@ -44,7 +44,9 @@ export function islandGameRenderer(real:T.WebGLRenderer,params:T.WebGLRendererPa
  }
  let frames=0;
  const ownRender=(scene:T.Object3D,camera:T.Camera)=>{if(dead)return;run(()=>base(scene,camera),true);if(!logical)frames++;};
- const ownCompile=(scene:T.Object3D,camera:T.Camera)=>run(()=>real.compile(scene,camera),false);
+ /* plain chunks (as `base` draws) and the target scene passed on (lib/arcade/gameWarm.ts compiles one object at a time against the
+  * game scene's lights: dropping it compiled 0-light programs) */
+ const ownCompile=(scene:T.Object3D,camera:T.Camera,targetScene:T.Object3D|null=null)=>run(()=>plainCompile(real)(scene,camera,targetScene as T.Scene|null),false);
  const assignable:Record<string,unknown>={render:ownRender,compile:ownCompile};
  const overrides:Record<string|symbol,unknown>={
   domElement:canvas,shadowMap:shadow,
@@ -55,7 +57,7 @@ export function islandGameRenderer(real:T.WebGLRenderer,params:T.WebGLRendererPa
   getClearAlpha(){return clearAlpha;},setClearAlpha(a:number){clearAlpha=a;},
   setRenderTarget(t:T.WebGLRenderTarget|null){logical=t;},getRenderTarget(){return logical;},
   clear(color=true,depth=true,stencil=true){if(dead)return;run(()=>real.clear(color,depth,stencil),true);},
-  compileAsync(scene:T.Object3D,camera:T.Camera){ownCompile(scene,camera);return Promise.resolve(scene);},
+  compileAsync(scene:T.Object3D,camera:T.Camera,targetScene:T.Object3D|null=null){ownCompile(scene,camera,targetScene);return Promise.resolve(scene);},
   renderLists:{dispose(){/* the island's lists stay */},get:(...a:unknown[])=>(real.renderLists.get as (...x:unknown[])=>unknown)(...a)},
   dispose(){if(dead)return;dead=true;live--;},
   forceContextLoss(){/* never the island's context */},

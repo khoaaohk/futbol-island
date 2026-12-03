@@ -9,8 +9,9 @@
  *    transparent game canvas (lib/arcade/islandGameRenderer.ts): one WebGL context for the page;
  *  - Back = the game's own onExit: the overlay unmounts (the game disposes as on its page) and the arcade room resumes where the
  *    player stood (no door arrival, no load).
- * Switch (DEFAULT OFF, ships dark):
- *   absent / `game_inpage=0`   every cabinet navigates to `/arcade?game=<id>` exactly as before (tests/arcade-games-inpage.cjs pins it).
+ * Switch (DEFAULT ON for GAME_INPAGE_DEFAULT since Dec 2 2026, owner; it shipped dark first):
+ *   absent                     the default list (GAME_INPAGE_DEFAULT; `[]` there = rollback for everyone).
+ *   `game_inpage=0` / `off`    every cabinet navigates to `/arcade?game=<id>` exactly as before (tests/arcade-games-inpage.cjs pins it).
  *   `game_inpage=1`            every converted game (GAME_INPAGE_ALLOW) opens in-page.
  *   `game_inpage=tennis,snake` only those (comma list; only allow-listed ids count).
  * In-page games also need the in-page arcade ROOM (`room_inpage`, lib/rooms/roomSwitch.ts): the standalone /arcade page is unchanged.
@@ -28,11 +29,15 @@ export type GameDef={id:InpageGame;render:GameRender;load:()=>Promise<unknown>};
 /** Games converted to the in-page host (first batch, Dec 2 2026). Order = conversion order. */
 export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
 export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d'};
+/** ON FOR EVERYONE (owner, Dec 2 2026): the games that open in the island page with no `game_inpage` in the URL. ROLLBACK for everyone:
+ * `[]` here (every cabinet navigates to /arcade?game=<id> as before). One device: `&game_inpage=0`. */
+export const GAME_INPAGE_DEFAULT:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 /** Pure: which games a query string turns on. */
 export function gamesInpageAt(q:string):ReadonlySet<InpageGame>{
  let v:string|null=null;try{v=new URLSearchParams(q).get('game_inpage');}catch{v=null;}
- if(v===null||v===''||v==='0'||v==='off')return new Set();
+ if(v===null||v==='')return new Set(GAME_INPAGE_DEFAULT);/* Dec 2: default ON */
+ if(v==='0'||v==='off')return new Set();
  if(v==='1'||v==='on'||v==='all')return new Set(GAME_INPAGE_ALLOW);
  return new Set(v.split(',').map(s=>s.trim()).filter((s):s is InpageGame=>(GAME_INPAGE_ALLOW as readonly string[]).includes(s)));
 }

@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type ComponentType} from 'reac
 import type {WebGLRenderer} from 'three';
 import {createGameHost,gameFailForced,gameInpageOn,GAME_INPAGE_ALLOW,GAME_RENDER,type GameHost,type InpageGame} from '@/lib/arcade/gameHost';
 import {setGameRendererHost} from '@/lib/arcade/gameRendererHost';
+import {gameNeedsWarm,gameWarmReady,setGameWarmPaused,startGameWarm,waitGameWarm} from '@/lib/arcade/gameWarm';
 import {beacon} from '@/lib/loadBeacon';
 import {ARCADE_EXIT_EVENT} from '../RotateLock';
 import styles from './GameLayer.module.css';
@@ -38,17 +39,24 @@ export function arcadeGameHost():GameHost{
 /** True when the cabinet opens in-page (switch on + converted). */
 export const gameOpensInpage=(id:string):id is InpageGame=>gameInpageOn(id);
 /** Room entry: warm the enabled games' code on idle (small chunks: 45-190 KB gzip each; nothing is built). */
-export function prefetchInpageGames(){/* `&game_prep=0`: no warm-up (probe: cold taps) */try{if(new URLSearchParams(location.search).get('game_prep')==='0')return;}catch{}const h=arcadeGameHost();for(const id of GAME_INPAGE_ALLOW)if(gameInpageOn(id))h.prefetch(id);}
+export function prefetchInpageGames(renderer?:WebGLRenderer|null){/* `&game_prep=0`: no warm-up (probe: cold taps) */try{if(new URLSearchParams(location.search).get('game_prep')==='0')return;}catch{}const h=arcadeGameHost();for(const id of GAME_INPAGE_ALLOW)if(gameInpageOn(id)){h.prefetch(id);
+ /* Dec 2 (on for everyone): a 3D game's shader programs compiled ahead on idle frames once its code is in (lib/arcade/gameWarm.ts) */
+ if(renderer&&gameNeedsWarm(id)&&!gameFailForced())h.load(id).then(()=>startGameWarm(id,renderer)).catch(()=>{});}}
 
 /** The tap. Resolves the start: the caller mounts <GameLayer> on 'playing'; `onCue` drives the small cabinet cue while loading. */
-export function useInpageGameStart(onPlaying:(id:InpageGame)=>void,onFallback:(id:InpageGame)=>void){
- const [pending,setPending]=useState<{id:InpageGame;pill:boolean}|null>(null),live=useRef(true);
+export function useInpageGameStart(onPlaying:(id:InpageGame)=>void,onFallback:(id:InpageGame)=>void,renderer?:()=>WebGLRenderer|null|undefined){
+ const [pending,setPending]=useState<{id:InpageGame;pill:boolean}|null>(null),live=useRef(true),waiting=useRef(0);
  useEffect(()=>()=>{live.current=false;arcadeGameHost().cancel();},[]);
  useEffect(()=>{if(!pending||pending.pill)return;const t=setTimeout(()=>setPending(p=>p&&{...p,pill:true}),2000);return()=>clearTimeout(t);},[pending]);
- const start=(id:InpageGame)=>{const h=arcadeGameHost(),fb0=h.stats.fallbacks;if(!h.isLoaded(id))setPending({id,pill:false});
+ const start=(id:InpageGame)=>{const h=arcadeGameHost(),fb0=h.stats.fallbacks;
+  /* a 3D game whose programs are not compiled yet (lib/arcade/gameWarm.ts): the cabinet ring until they are (never a frozen frame) */
+  if(!gameFailForced()&&!gameWarmReady(id)){if(waiting.current)return;const r=renderer?.();if(r){const tok=++waiting.current;setPending({id,pill:false});beacon(`game:warmwait ${id}`);
+   h.prefetch(id);startGameWarm(id,r,{hurry:true});waitGameWarm(id).then(()=>{if(waiting.current!==tok)return;waiting.current=0;if(live.current)go();});return;}}
+  go();
+  function go(){if(!h.isLoaded(id))setPending({id,pill:false});
   h.enter(id).then(r=>{if(!live.current)return;setPending(null);if(r==='playing')onPlaying(id);
-   else if(h.stats.fallbacks>fb0){beacon(`game:fallback ${id}`);onFallback(id);}/* a failed load: today's navigation; an ignored double tap / a cancel: nothing */});};
- const cancel=()=>{if(arcadeGameHost().cancel())setPending(null);};
+   else if(h.stats.fallbacks>fb0){beacon(`game:fallback ${id}`);onFallback(id);}/* a failed load: today's navigation; an ignored double tap / a cancel: nothing */});}};
+ const cancel=()=>{if(waiting.current){waiting.current=0;setPending(null);}if(arcadeGameHost().cancel())setPending(null);};
  return {start,cancel,pending};
 }
 /** The small cue at the cabinet (a ring on the Play prompt; after 2 s a compact pill). Never full-screen. */
@@ -64,8 +72,8 @@ export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGam
  // 3D: the stage's renderer factory points at the island renderer only for this mount (set before the child's effect creates the stage).
  useLayoutEffect(()=>{if(!island3d)return;let dead=false;islandRendererModule().then(({islandGameRenderer})=>{if(dead)return;setGameRendererHost(p=>{const r=islandGameRenderer(renderer,p);(window as unknown as {__islandGame?:unknown}).__islandGame=r;/* probe: islandFrames */return r;});setReady(true);});
   return()=>{dead=true;setGameRendererHost(null);};},[island3d,renderer]);
- useEffect(()=>{const t0=performance.now();scene?.deactivate();/* the room sleeps (no loop, no listeners); its scene stays built */
-  return()=>{const back=backed.current;h.leave();beacon(`game:leave ${id} ${Math.round(performance.now()-t0)}`);
+ useEffect(()=>{const t0=performance.now();scene?.deactivate();setGameWarmPaused(true);/* the room sleeps (no loop, no listeners); its scene stays built */
+  return()=>{setGameWarmPaused(false);const back=backed.current;h.leave();beacon(`game:leave ${id} ${Math.round(performance.now()-t0)}`);
    if(back)setTimeout(()=>scene?.resume(),0);/* after the game's own cleanup (its stage disposed): the room wakes where the player stood */};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
