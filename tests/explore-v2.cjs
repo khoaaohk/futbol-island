@@ -19,7 +19,7 @@ ok('the island is frozen while under: the dive branch runs first in the frame an
  const end=body.indexOf('return;}',branch),seg=body.slice(branch,end);
  // What runs under the water: the room rest cap, the heat governor fed with the room's frames, the motion resolution, the dive step,
  // the reef sound bed, the stick paint. Nothing of the island.
- for(const need of ['heat.setRest(restFrame>0,restFrame)','frameCapSlot(','motionResolution.update(','dive.frame(','sound.swim(',"heat.afterRender(now,ms,performance.now()-now,renderer.info.render.calls,'dive')"])assert(seg.includes(need),'under the water: '+need);
+ for(const need of ['heat.setRest(restFrame>0,restFrame)','apSlot(now,lastRendered,'/* frameCapSlot( or capSlot( (pace-real lag_vsync wrapper, falls back to frameCapSlot when off) */,'motionResolution.update(','dive.frame(','sound.swim(',"heat.afterRender(now,ms,performance.now()-now,renderer.info.render.calls,'dive')"])assert(seg.includes(need),'under the water: '+need);
  for(const banned of ['renderer.render(','world.update','openSea.','wildBugs','bugSwarm','games.','streetTraffic','islandNpcs','water.step','waterStore.set'])assert(!seg.includes(banned),'nothing of the island in the dive branch: '+banned);
  // The frozen systems: each one's per-frame call sits AFTER the dive branch's early return (so it never runs while diving).
  const FROZEN={'island rest heuristics (players, cars, townsfolk)':'const restNear=','island render':'renderer.render(scene,camera)','water shader clock':'world.updateWater(',
