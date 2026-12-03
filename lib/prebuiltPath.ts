@@ -240,7 +240,7 @@ export const _cpuReset=()=>{cpuF=undefined;};
 /** P6 (`pb_all`): the island bytes before frame 0 on a first visit (arrival packs 5.6 MiB x PB_ALL_BYTES_X: pictures + snapshot ride
  *  along; islandPacks.ts prices the real manifest later) and the per-CPU-unit saving (islandPacks.ts PB_ALL_GAIN_MS). Kept here so the
  *  title bundle does not import the pack decoder; islandPacks.ts re-exports them. */
-export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_ALL_BYTES_X=1.9,PB_ALL_FIRST_BYTES=5.6*1048576*1.9;
+export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_ALL_BYTES_X=2.05,PB_ALL_FIRST_BYTES=5.6*1048576*2.05;/* rc-lag2 re-measure: 11.47 MiB before frame 0 */
 /** set once this browser has had every arrival pack in its cache (title prefetch done, or a pre-built load ready): the early "device"
  *  answer below is never given then (a warm cache wins on any line: the manifest is asked). Value = when. */
 export const PB_WARM_KEY='fi2-pb-warm-v1';

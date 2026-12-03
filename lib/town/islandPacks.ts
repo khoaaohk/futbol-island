@@ -590,7 +590,7 @@ export const PB_AREA_AFFORD_MS=15000;
 export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** P6: the island bytes before frame 0 per byte of arrival packs (the baked pictures + snapshot files come with them): measured Dec 2,
  *  comic-c80f9c5be8, pb_tex + pb_snap + pb_area on: 10.8 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs. */
-export const PB_ALL_BYTES_X=1.9;
+export const PB_ALL_BYTES_X=2.05;/* rc-lag2: re-measured on this bake (comic-c80f9c5be8 + tex-more pictures): 11.47 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs */
 /** P6: a throughput MEASURED by the title prefetch (real requests: overhead included) affords this much more than a pure estimate. */
 export const PB_ALL_METER_X=1.4;
 /** Chrome's Network Information answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps
