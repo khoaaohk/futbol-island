@@ -441,7 +441,7 @@ await ok('heat and UI wiring: drawing on the board only on pointer events, no Ba
  assert(/if\(easel\.holdPlayer\(input\.current\)\)\{velocity\.x=velocity\.z=0;return;\}/.test(town),'seated: no walking');
  assert(/const focusWanted=focusAllowed&&\(fishing\.focused\|\|easel\.focused\)/.test(town)&&/focus\.enter\(s\.x,s\.z,!easel\.focused&&/.test(town),'focus mode holds the background still (no backdrop, nothing hidden at the easel: the view is far)');
  assert(/const easelStill=!paused&&!quizWaiting&&!aimWaiting&&easel\.still\(reduced\|\|heat\.staticAmbience\)/.test(town)&&/if\(!paused&&!quizWaiting&&!aimWaiting&&!easelStill\)\{idleSince=0;/.test(town)&&/easelStill\?`easel:\$\{easel\.revision\}`/.test(town),'sleeps when nothing moves; a command wakes it');
- assert(/if\(easel\.frameMs\)\{const slot=frameCapSlot\(now,easelSlot,Math\.max\(easel\.frameMs,heat\.frameMs\)\);if\(slot<0\)return;easelSlot=slot;\}/.test(town),'the 20 fps cap while seated');
+ assert(/if\(easel\.frameMs\)\{const slot=(?:frameCapSlot|capSlot)\(now,easelSlot,Math\.max\(easel\.frameMs,heat\.frameMs\)(,FRAME_SLOT_TOLERANCE_MS,gridLate)?\);if\(slot<0\)return;easelSlot=slot;\}/.test(town),'the 20 fps cap while seated');
  assert(/easel\.applyCamera\(camera,dt,reduced\)/.test(town)&&/const easelWant=easel\.update\(/.test(town)&&/if\(easelWant\)cands\.push\(\{kind:'enter',key:easelWant\.key/.test(town),'camera, prompt and the HUD arbiter');
  assert(/easel\.dispose\(\)/.test(town)&&/<PaintEasel\/>/.test(town),'disposed; the UI mounted');
  assert(!/settingsRef\.current=[^;]*easel/i.test(town),'the island is not paused while painting (the view stays live)');
