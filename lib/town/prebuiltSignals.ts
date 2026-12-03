@@ -1,6 +1,6 @@
 /** pb5 (Dec 1 2026): tiny title -> loader signals for the packs-or-device choice (prebuiltIsland.ts). Kept apart from islandPacks.ts so
  *  the title bundle (components/root/islandPreload.ts) does not import the pack decoder. */
-import {currentDeviceFamily,isIosFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY} from '../prebuiltPath';
+import {currentDeviceFamily,isIosFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY,pbAllActive,cpuFactor,pbAllEarlyRule,packsWarmSeen} from '../prebuiltPath';
 let playAt=0,pf:'none'|'requested'|'done'='none';
 /** the Play pill was tapped (warmIsland 'play'). */
 export const notePlayTap=()=>{if(!playAt)playAt=Date.now();};
@@ -15,6 +15,7 @@ export const packPrefetchState=()=>pf;
 export function connSaysDevice(memory=false):string|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;if(!c)return null;
  if(c.saveData)return 'savedata';if(c.effectiveType&&(memory?/^(slow-2g|2g)$/:/^(slow-2g|2g|3g)$/).test(c.effectiveType))return 'ect-'+c.effectiveType;
  if(memory)return null;/* a memory-constrained device takes the packs on 3g / a slow downlink too (memoryWhy below) */
+ {let e=null;try{e=pbAllEarly(c);}catch{e=null;}if(e)return e;}
  if(typeof location!=='undefined'&&!/[?&]pb_area=0(&|$)/.test(location.search))return null;/* area-load (`pb_area`, on by default since Dec 2 2026; off with `&pb_area=0`): the downlink alone says nothing; choosePackPath prices the ARRIVAL bytes */
  if(typeof c.downlink==='number'&&c.downlink>0&&c.downlink<6)return 'downlink '+c.downlink;return null;}catch{return null;}}
 /** release-2 (Dec 1, a real iPhone XS on home Wi-Fi chose the device build as "too slow" and was then killed for memory): the pre-built
@@ -46,3 +47,8 @@ export const packProgress=()=>packFrac;
 let interactive=false;const onI:(()=>void)[]=[];
 export const noteInteractive=()=>{if(interactive)return;interactive=true;for(const f of onI.splice(0))try{f();}catch{}};
 export const whenInteractive=(f:()=>void)=>{if(interactive)f();else onI.push(f);};
+/** P6: the CPU probe, the early rule and the warm marker live in lib/prebuiltPath.ts (the resolver uses them); re-exported here. */
+export {CPU_PROBE_MS,CPU_PROBE_REF_ITERS,cpuProbeIters,cpuFactor,_cpuReset,PB_ALL_GAIN_MS,PB_ALL_CPU_MIN,PB_ALL_CPU_MAX,PB_ALL_BYTES_X,PB_ALL_FIRST_BYTES,PB_WARM_KEY,notePacksWarm,pbAllAfford,noSampleEstimate,pbAllEarlyRule} from '../prebuiltPath';
+function pbAllEarly(c:{effectiveType?:string;downlink?:number;rtt?:number}):string|null{
+ try{if(typeof location!=='undefined'&&/[?&]pb_choose=(0|speed)(&|$)/.test(location.search))return null;const all=pbAllActive();if(!all)return null;
+  return pbAllEarlyRule({all,warm:packsWarmSeen(),conn:c,cpu:cpuFactor()});}catch{return null;}}

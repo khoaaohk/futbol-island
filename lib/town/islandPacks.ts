@@ -571,18 +571,50 @@ export const PB_MOSTLY_CACHED=0.8;
 export const PB_SLOW_DOWNLINK_MBPS=6,PB_DOWNLINK_CAP_MBPS=10;
 /** the title prefetch's throughput is trusted from this many bytes on. */
 export const PB_MIN_SAMPLE_BYTES=256*1024;
-export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean};
+export type ConnInfo={effectiveType?:string;downlink?:number;saveData?:boolean;rtt?:number};
 /** release-2: a memory-constrained device (prebuiltSignals.ts memoryWhy) takes the packs unless the download would take longer than this. */
 export const PB_MEMORY_MAX_MS=45000;
 /** area-load (`&pb_area=1`, `area: true` = the bytes are the ARRIVAL set): the device build is not picked for a slow downlink alone; the
  *  packs win while the arrival bytes download within this long (Dec 1, Chrome Pixel 4x CPU: Fast 4G arrival 5.4 MiB ~12.6 s of download
  *  -> control 41.9 s vs device 45.7 s; Slow 4G ~32 s -> 75.0 vs 44.1 s: break-even ~16 s of download, 15 s taken). */
 export const PB_AREA_AFFORD_MS=15000;
-export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean}):{packs:boolean;reason:string;sure:boolean}{
- const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
+/** P6 everyone (`pb_all`, lib/prebuiltPath.ts pbAllActive): what the pre-built path saves over the device build, at CPU factor 1 (this
+ *  project's reference desktop, prebuiltSignals.ts cpuFactor), in ms of arrival-set download it can afford. Both builds scale with the
+ *  CPU, so the affordable download is PB_ALL_GAIN_MS x the factor (clamped to PB_ALL_CPU_MIN..MAX). Calibrated from the P6 table
+ *  (P6-EVERYONE-DEC2.md): see the constant's comment there. */
+// Calibration (P6 table, Dec 2, 3 runs each, forced packs vs device, Chrome): packs cold = packs warm + k x pure download (k 1.3-1.5:
+// many requests + latency); break-even download = (device - packs warm) / k: desktop 1x (7.5 - 3.0) / 1.4 = 3.2 s; Pixel 4x Wi-Fi
+// (24.7 - 10.0) / 1.45 = 10.1 s; Fast 4G 2x (23.6 - 8.0) / 1.27 = 12.3 s. Per CPU unit the lowest is ~2.6 s: at the edge the packs come
+// in within ~5 % of the device build (the "never > 10 % slower" rule).
+// (the same constants live in prebuiltSignals.ts for the title's early rule: this module stays import-free; tests/prebuilt-path.cjs pins them equal)
+export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
+/** P6: the island bytes before frame 0 per byte of arrival packs (the baked pictures + snapshot files come with them): measured Dec 2,
+ *  comic-c80f9c5be8, pb_tex + pb_snap + pb_area on: 10.8 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs. */
+export const PB_ALL_BYTES_X=1.9;
+/** P6: a throughput MEASURED by the title prefetch (real requests: overhead included) affords this much more than a pure estimate. */
+export const PB_ALL_METER_X=1.4;
+/** Chrome's Network Information answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps
+ *  (Chrome adds noise), rtt 100, '4g'): it says nothing about the line, so the title prefetch measures instead. */
+export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1&&c.downlink<=2.5;
+export const pbAllAffordMs=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null}):{packs:boolean;reason:string;sure:boolean}{
+ const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.all?pbAllAffordMs(i.cpu):i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
  if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
  if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
  const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
+ // P6 (`pb_all`): the ARRIVAL bytes (or all of them on an old bake) against the CPU-scaled saving; the measured title prefetch when
+ // the Network Information API says nothing (Safari, Firefox, Chrome at its 10 Mbps cap); 2g / Save-Data = the device build as today.
+ // A memory-constrained device keeps the memory rule below (iPhone / iPad, deviceMemory <= 4, a crash or death mark).
+ if(i.all&&!i.memory){const cf=Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof i.cpu==='number'&&i.cpu>0&&isFinite(i.cpu)?i.cpu:PB_ALL_CPU_MIN)),tag=` cpu ${cf.toFixed(1)} a${(afford/1000).toFixed(1)}`;
+  if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
+  const etaX=(mbps:number)=>PB_ALL_BYTES_X*eta(mbps);// the pictures + snapshot files ride with the arrival packs
+  const ns=noSampleEstimate(c),dl=!ns&&c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
+  const mt=i.meter,mtOk=!!(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0);
+  if(dl){const e=etaX(dl);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`+tag,sure:true};}
+  // the measured prefetch already includes the per-request overhead the k factor of PB_ALL_GAIN_MS prices (k ~1.4): no double count
+  if(mt&&mtOk){const mbps=mt.bytes*8/(mt.ms*1000),e=etaX(mbps);return {packs:e<=afford*PB_ALL_METER_X,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
+  if(c?.effectiveType==='3g')return {packs:false,reason:'ect-3g',sure:true};
+  return {packs:true,reason:(ns?'nosample':'nodata')+tag,sure:false};}
  // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow
  if(i.memory){const why='memory '+i.memory;
   if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};

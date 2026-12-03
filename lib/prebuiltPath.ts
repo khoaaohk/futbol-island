@@ -30,7 +30,7 @@ export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
  *  were in (taken-early: the load path's timing, not the device); packs-stable: a release mid-load (stale-bake). */
 export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early','stale-bake','snap'];/* snap-load: snapshot mode's failures count in their own record (recordSnapFailure) */
 export type PbFailRecord={b:string;n:number;r:string};
-export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue'|'rescued'|'ios';
+export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue'|'rescued'|'ios'|'slow';
 /** crashmark-fix (owner's iPhone XS, Dec 1 11:39: die -> rescue OK -> 120 s cleared the crash mark -> device build again -> died): a device
  *  that got in on the pre-built island BECAUSE of rescue stays on it for the rest of the build (value = build id). Cleared only by a new
  *  build id, the failure record (PB_FAIL_LIMIT) or ?prebuilt=0. */
@@ -50,7 +50,11 @@ export const PREBUILT_RESCUE_ON=true;
  *  on the device build. Every override still wins in the same order: classic, ?prebuilt=0 / =1, the kill switch
  *  NEXT_PUBLIC_PREBUILT_DEFAULT=0, 2 failures this build, a died-while-loading mark. Build env NEXT_PUBLIC_PREBUILT_IOS=1|0 overrides it. */
 export const PREBUILT_IOS_ON=true;
-export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean;rescued?:boolean;ios?:boolean;iosOn?:boolean;iosEnv?:string};
+/** P6 everyone (Dec 2 2026, `pb_all`): Android + desktop take the pre-built island too. DARK: `&pb_all=1` turns the default-ON state
+ *  on for THIS page (the resolver's default branch + the P6 chooser in lib/town/islandPacks.ts choosePackPath `all`), `&pb_all=0`
+ *  keeps today's dark rules even after the flip. THE FLIP is PREBUILT_DEFAULT_ON=true (+ its pin in tests/prebuilt-path.cjs). */
+export function pbAllFor(search:string,defaultOn:boolean=PREBUILT_DEFAULT_ON):boolean{let v:string|null=null;try{v=new URLSearchParams(search).get('pb_all');}catch{v=null;}if(v==='1')return true;if(v==='0')return false;return defaultOn;}
+export type PbInputs={search:string;env?:string;classic:boolean;build:string;fail?:PbFailRecord|null;died?:boolean;defaultOn?:boolean;rescueOn?:boolean;rescueEnv?:string;crashed?:boolean;rescued?:boolean;ios?:boolean;iosOn?:boolean;iosEnv?:string;slow?:string|null;lowMem?:boolean};
 export type PbDecision={on:boolean;why:PbWhy};
 
 /** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
@@ -72,7 +76,16 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
   return {on:true,why:i.crashed?'rescue':'rescued'};// as iOS: a death is counted, not a switch to the heavier device build
  }
  if(i.fail&&i.fail.b===i.build&&i.fail.n>=PB_FAIL_LIMIT)return {on:false,why:'failed'};
- if(i.died)return {on:false,why:'died'};
+ if(i.died){// P6: where the pre-built island is the SAFER path (an iPhone / iPad, a device that needed rescue) a death stays pre-built
+  // (counted in `fail`; the device build only at PB_FAIL_LIMIT), as in the dark rules; elsewhere the device build ONCE (flip-2 S3)
+  const ie=(i.iosEnv??'').trim(),re=(i.rescueEnv??'').trim();
+  if(i.ios&&(ie==='1'||(ie!=='0'&&(i.iosOn??PREBUILT_IOS_ON))))return {on:true,why:'ios'};
+  if((re==='1'||(re!=='0'&&(i.rescueOn??PREBUILT_RESCUE_ON)))&&(i.crashed||i.rescued))return {on:true,why:i.crashed?'rescue':'rescued'};
+  return {on:false,why:'died'};}
+ // P6: a first visit on a line too slow for the first-visit bytes (pbAllEarlyRule, measured Fast 4G / Slow 4G) = the device build from
+ // the start, exactly the dark device path (no manifest wait, no pre-built-only switches); never where the pre-built island is the
+ // SAFER path (iPhone / iPad, deviceMemory <= 4, a crash mark / rescue): those keep the memory rule in choosePackPath.
+ if(i.slow&&!i.ios&&!i.lowMem&&!i.crashed&&!i.rescued)return {on:false,why:'slow'};
  return {on:true,why:'default'};
 }
 
@@ -137,12 +150,17 @@ export function prebuiltDecision():PbDecision{
  let crashed=false;const re=RESCUE_ENV.trim();if(re==='1'||(re!=='0'&&PREBUILT_RESCUE_ON))try{crashBuildReset(l);crashed=crashLevel(l)>0||window.sessionStorage.getItem(DIED_KEY)==='load';}catch{crashed=false;}/* rescue off: no storage touched (live) */
  let rescued=false;try{const r=l?.getItem(PB_RESCUED_KEY);if(r!==null&&r!==undefined){const keep=r===BUILD&&!(fail&&fail.b===BUILD&&fail.n>=PB_FAIL_LIMIT)&&!/[?&]prebuilt=0(&|$)/.test(q);if(keep)rescued=true;else l?.removeItem(PB_RESCUED_KEY);}}catch{rescued=false;}
  let ios=false;try{ios=isIosFamily(currentDeviceFamily().family);}catch{ios=false;}
- lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV};
+ const all=pbAllFor(q);let slow:string|null=null,lowMem=false;
+ if(all&&!ios)try{const n=navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;rtt?:number;saveData?:boolean};deviceMemory?:number};const dm=n.deviceMemory;lowMem=typeof dm==='number'&&dm>0&&dm<=4;
+  if(!lowMem&&!/[?&]pb_choose=(0|speed)(&|$)/.test(q)){const c=n.connection??null;slow=c?.saveData?'savedata':c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType)?'ect-'+c.effectiveType:pbAllEarlyRule({all,warm:packsWarmSeen(),conn:c,cpu:cpuFactor()});}}catch{slow=null;}
+ lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,defaultOn:all,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV,slow,lowMem};
  pbDiedBuild=!!(fail&&fail.b===BUILD&&fail.n>0);decided=resolvePrebuilt(lastInputs);
  if(!decided.on)path='device';
  return decided;
 }
 export const prebuiltWanted=():boolean=>prebuiltDecision().on;
+/** P6: this page runs the everyone rules (`&pb_all=1`, or the flip): the P6 chooser prices the arrival set against a CPU-scaled device build. */
+export const pbAllActive=():boolean=>{try{return typeof window!=='undefined'&&pbAllFor(search());}catch{return false;}};
 /** A pre-built failure (death, wait cap, ...) of THIS build is on record (the title builds nothing extra before Play then). */
 export const prebuiltFailedThisBuild=():boolean=>{prebuiltDecision();return pbDiedBuild;};
 /* crashmark-fix (v): a crash-marked device whose next try is the pre-built island keeps normal graphics (lib/playSession.ts graphicsCrashLevel),
@@ -199,3 +217,43 @@ export function recordPrebuiltFailure(reason:string):PbFailRecord|null{
 export function clearPrebuiltLoading(l:Store|null=local()){try{l?.removeItem(PB_LOADING_KEY);}catch{}}
 /** Tests only. */
 export function _resetPrebuiltPath(){decided=null;lastInputs=null;pathByLoader=false;pbDiedBuild=false;path='undecided';}
+
+/** P6 everyone (Dec 2 2026): a quick CPU probe for the packs-or-device choice (islandPacks.ts choosePackPath `all`). Counts how many
+ *  iterations of a fixed float loop fit in CPU_PROBE_MS (bounded: never more than ~CPU_PROBE_MS of main thread, once per page) and
+ *  divides the reference count by it: 1 = the reference desktop, 4 = four times slower. Timer coarsening (Safari / Firefox 1 ms) costs
+ *  at most ~1 / CPU_PROBE_MS of error. `&pb_cpu=<n>` pins the factor (tests). Never throws; null when it cannot run. */
+export const CPU_PROBE_MS=8,CPU_PROBE_REF_ITERS=900_000/* headless Chrome + WebKit on the reference Mac (M-series, 10 cores), Dec 2: 0.86-0.99 M; Chrome 2x 0.42 M, 4x 0.22 M, 6x 0.15 M */;
+let cpuF:number|null|undefined;let probeSink=0;
+export function cpuProbeIters(ms:number=CPU_PROBE_MS,now:()=>number=()=>performance.now()):number{
+ const t0=now();let n=0,x=0.5;
+ for(;;){for(let k=0;k<1024;k++){x=x*1.0000001+Math.sqrt(k+x)*1e-9;}n+=1024;if(now()-t0>=ms)break;if(n>1e9)break;}
+ probeSink+=x;return n*ms/Math.max(ms,now()-t0);}
+export function cpuFactor():number|null{
+ if(cpuF!==undefined)return cpuF;
+ try{const p=typeof location!=='undefined'?new URLSearchParams(location.search).get('pb_cpu'):null;if(p&&Number(p)>0)return cpuF=Number(p);
+  if(typeof performance==='undefined')return cpuF=null;
+  cpuProbeIters(1);/* warm the loop (JIT) first; the better of two halves (a GC / another task in one half) */const it=2*Math.max(cpuProbeIters(CPU_PROBE_MS/2),cpuProbeIters(CPU_PROBE_MS/2));cpuF=it>0?CPU_PROBE_REF_ITERS/it:null;}
+ catch{cpuF=null;}
+ return cpuF;}
+export const _cpuReset=()=>{cpuF=undefined;};
+
+/** P6 (`pb_all`): the island bytes before frame 0 on a first visit (arrival packs 5.6 MiB x PB_ALL_BYTES_X: pictures + snapshot ride
+ *  along; islandPacks.ts prices the real manifest later) and the per-CPU-unit saving (islandPacks.ts PB_ALL_GAIN_MS). Kept here so the
+ *  title bundle does not import the pack decoder; islandPacks.ts re-exports them. */
+export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_ALL_BYTES_X=1.9,PB_ALL_FIRST_BYTES=5.6*1048576*1.9;
+/** set once this browser has had every arrival pack in its cache (title prefetch done, or a pre-built load ready): the early "device"
+ *  answer below is never given then (a warm cache wins on any line: the manifest is asked). Value = when. */
+export const PB_WARM_KEY='fi2-pb-warm-v1';
+export const notePacksWarm=()=>{try{local()?.setItem(PB_WARM_KEY,String(Date.now()));}catch{/* private mode: the manifest decides */}};
+export const packsWarmSeen=()=>{try{return !!local()?.getItem(PB_WARM_KEY);}catch{return false;}};
+export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
+/** Chrome's answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps, rtt 100, '4g'). */
+export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1&&c.downlink<=2.5;
+/** P6 (measured Fast 4G, Pixel 4x: choosing the device build only after current.json + the manifest cost ~3-7 s against the dark
+ *  device path): a first visit whose connection estimate (trusted: below Chrome's 10 Mbps cap, not the no-sample answer) cannot download
+ *  the first-visit bytes within the CPU-scaled saving takes the device build AT ONCE, before any island request. Pure + page reader. */
+export function pbAllEarlyRule(i:{all:boolean;warm:boolean;conn:{effectiveType?:string;downlink?:number;rtt?:number}|null;cpu:number|null}):string|null{
+ if(!i.all||i.warm||!i.conn||noSampleEstimate(i.conn))return null;
+ const dl=i.conn.downlink;if(typeof dl!=='number'||!(dl>0)||dl>=10)return null;
+ const eta=PB_ALL_FIRST_BYTES*8/(dl*1000),a=pbAllAfford(i.cpu);
+ return eta>a?`est eta ${(eta/1000).toFixed(1)}s dl ${dl} a${(a/1000).toFixed(1)}`:null;}
