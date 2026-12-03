@@ -21,8 +21,9 @@ const ladder=(q,w,h,dpr,work)=>{const s=stack(q,work);const before=[0,1,2,3,4].m
  // the step-up: lagPixels + detailBudget read the screen from these overrides
  s.P.pxDecide({cssW:w,cssH:h,dpr});s.D.sharpDecide({dpr});s.Q.stepUpSharp();return {before,after:[0,1,2,3,4].map(t=>s.Q.comicPhoneLadder(t,dpr)),beacons:s.beacons};};
 const fmt=r=>r.map(x=>x.sharp.toFixed(2)+'/'+x.moving.toFixed(2)).join(' ');
-ok('switches: seabed / ocean / inkfold / sharp / shallows default ON, `=0` and lag=0 turn each off',()=>{
- for(const n of ['seabed','ocean','inkfold','sharp','shallows']){assert.equal(L.lagOn(n,''),true,n);assert.equal(L.lagOn(n,`?lag_${n}=0`),false,n);assert.equal(L.lagOn(n,'?lag=0'),false,n);assert.equal(L.lagOn(n,`?lag_${n}=1`),true,n);}
+ok('switches: seabed / ocean / sharp / shallows default ON, `=0` and lag=0 turn each off; inkfold OFF unless `=1`',()=>{
+ assert.equal(L.lagOn('inkfold',''),false);assert.equal(L.lagOn('inkfold','?lag_inkfold=1'),true);assert.equal(L.lagOn('inkfold','?lag=0&lag_inkfold=1'),false);
+ for(const n of ['seabed','ocean','sharp','shallows']){assert.equal(L.lagOn(n,''),true,n);assert.equal(L.lagOn(n,`?lag_${n}=0`),false,n);assert.equal(L.lagOn(n,'?lag=0'),false,n);assert.equal(L.lagOn(n,`?lag_${n}=1`),true,n);}
  assert(!L.LAG_DEFAULT_OFF.includes('sharp'));
 });
 ok('B1 sharpness table (after the step-up, tiers 0-4 still/moving): lag_sharp=0 = today; on = one rung down, never raises; exempt / 2x screens untouched',()=>{
@@ -96,17 +97,17 @@ ok('A1/A2 wiring: clearWindow only holds the ocean blend when the frame is off /
  assert.match(cw,/\}else blend\.hold\(\);/,'both switches off: today (hold)');assert.match(cw,/if\(others>0\)bedCells\(0,n-1,0,n-1\)/);
  assert.match(cw,/seaOn=lagOn\('ocean'\),bedOn=lagOn\('seabed'\)/);
 });
-ok('A3 inkfold: phones default aa=ink with the folded post smoother; `&aa=` wins; lag_inkfold=0 = auto (today)',()=>{
+ok('A3 inkfold (OFF by default; `&lag_inkfold=1`): phones aa=ink with the folded post smoother; `&aa=` wins; off = auto (today)',()=>{
  const c=read('lib/graphics/comicLook.ts');assert.match(c,/lagOn\('inkfold'\)\?\(inkFold=true,'ink'\)/);assert.match(c,/m=v;inkFold=false;/);
  assert.match(c,/fragmentShader:smooth\?\(comicInkFold\(\)\?COMIC_FOLD_FRAG:COMIC_SMOOTH_FRAG\):COMPOSITE_FRAG/);
  const vmL=(q,phone)=>{const C=load('lib/graphics/comicLook.ts',{three:require(path.join(ROOT,'node_modules/three')),'./heatTier':{},'./shadowKernel':{},'../loadBeacon':{beacon(){}},'../dev/debugHooks':{isProductionHost:()=>false},'../playSession':{graphicsCrashLevel:()=>0},'../lagSwitches':{lagOn:n=>L.lagOn(n,q)}},
   {window:{location:{search:q},matchMedia:()=>({matches:phone}),devicePixelRatio:phone?3:1},process:{env:{NODE_ENV:'production'}}});return C;};
- let C;try{C=vmL('',true);}catch(e){console.log('     (comicLook not loadable in vm: source checks only) '+String(e).slice(0,80));return;}
+ let C;try{C=vmL('?lag_inkfold=1',true);}catch(e){console.log('     (comicLook not loadable in vm: source checks only) '+String(e).slice(0,80));return;}
  if(typeof C.comicAaMode!=='function')return;
  assert.equal(C.comicAaMode(),'ink');assert.equal(C.comicInkFold(),true);
- const o=vmL('?lag_inkfold=0',true);assert.equal(o.comicAaMode(),'auto');assert.equal(o.comicInkFold(),false);
- const u=vmL('?aa=auto',true);assert.equal(u.comicAaMode(),'auto');assert.equal(u.comicInkFold(),false);
- const d=vmL('',false);assert.equal(d.comicAaMode(),'msaa','desktop untouched');
+ const o=vmL('',true);assert.equal(o.comicAaMode(),'auto');assert.equal(o.comicInkFold(),false);
+ const u=vmL('?aa=auto&lag_inkfold=1',true);assert.equal(u.comicAaMode(),'auto');assert.equal(u.comicInkFold(),false);
+ const d=vmL('?lag_inkfold=1',false);assert.equal(d.comicAaMode(),'msaa','desktop untouched');
  assert.match(C.COMIC_FOLD_FRAG,/uniform float uSmooth;/);assert(C.COMIC_FOLD_FRAG.includes('dir*.5'),'the wider pair is in');
 });
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('all ok');
