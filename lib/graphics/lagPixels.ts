@@ -49,7 +49,7 @@ export function pxDecide(o:{on?:boolean;cssW?:number;cssH?:number;dpr?:number;to
   const on=o.on??lagOn('px');if(!on)return cap=Infinity;
   const w=o.cssW??(typeof screen!=='undefined'?screen.width:0),h=o.cssH??(typeof screen!=='undefined'?screen.height:0);
   const dpr=o.dpr??(typeof window!=='undefined'?window.devicePixelRatio||1:1),top=o.top??Math.min(dpr,3);
-  const c=pxCapFor(w,h,top);if(c===Infinity||pxExempt(o.work??work))return cap=Infinity;
+  const c=pxCapFor(w,h,top);if(c===Infinity)return cap=Infinity;const wk=o.work??work;if(pxExempt(wk)){try{const s=[...wk].sort((a,b)=>a-b);beacon(`px:fast ${s[s.length>>1].toFixed(1)} ms ${s.length}`);}catch{}return cap=Infinity;}/* rc-lag1: an exempt phone says so (median work, samples): the data to tune PX_FAST_WORK_MS */
   cap=c;try{beacon(`px:cap ${c.toFixed(2)} ${pxMp(w,h,c).toFixed(2)}`);}catch{}return cap;
  }catch{return cap=Infinity;}
 }

@@ -31,7 +31,7 @@ ok('cap is decided once (beacon once), never raises, never below 2.0 even on a h
  assert.deepEqual(J(P.pxClamp({sharp:2,moving:1.75},2.5)),{sharp:2,moving:1.75},'never raises');
 });
 ok('exempt: measured median frame work <= 12 ms over >= 150 frames keeps 3.0; slow / too few samples are capped',()=>{
- assert.equal(fresh().P.pxDecide({cssW:440,cssH:956,dpr:3,work:FAST}),Infinity,'17 Pro Max measured fast: 3.0');
+ {const {P,beacons}=fresh();assert.equal(P.pxDecide({cssW:440,cssH:956,dpr:3,work:FAST}),Infinity,'17 Pro Max measured fast: 3.0');assert.deepEqual(beacons,['px:fast 8.0 ms 300'],'rc-lag1: an exempt phone beacons its median work');}
  assert.equal(fresh().P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(300).fill(12)}),Infinity,'12 ms exactly: exempt');
  assert.equal(fresh().P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(300).fill(12.5)}),2.5,'12.5 ms: capped');
  assert.equal(fresh().P.pxDecide({cssW:430,cssH:932,dpr:3,work:Array(100).fill(5)}),2.5,'only 100 samples: capped');

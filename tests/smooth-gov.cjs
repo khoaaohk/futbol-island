@@ -50,5 +50,8 @@ ok('desktop (sustainOnly, govMaxTier 1): a 60 fps desktop never steps; a 25 fps 
  const jank=new ThermalGovernor({sustain:true,sustainOnly:true,govMaxTier:1});assert.equal(run(jank,120e3,(tier,t)=>({interval:t%2000<300?120:1000/60})).ch.length,0,'short spikes: p75 stays low');
  const slow=new ThermalGovernor({sustain:true,sustainOnly:true,govMaxTier:1});const r=run(slow,120e3,()=>({interval:45}));assert.equal(r.ch.length,1);assert.equal(r.ch[0].tier,1);assert(/^gov:down 1/.test(r.ch[0].why));
  const town=fs.readFileSync('lib/graphics/islandHeat.ts','utf8');assert.match(town,/govDesk\?\{sustain:true,sustainOnly:true,govMaxTier:1\}/);assert.match(town,/else if\(govDesk&&!held\)/);
+ // rc-lag1: the desktop judges a deliberate rest slot against 30 fps (the browser run stepped a 60 fps desktop down at the 20 fps idle rest)
+ assert.match(town,/const kd=Math\.min\(1,\(1000\/30\)\/Math\.max\(frameMsNow\(\),idleCap,1\)\);(?:\/\*[^*]*\*\/)?const next=governor\.sample\(now,interval\*kd,work\*kd,/);
+ {const kd=(slot)=>Math.min(1,(1000/30)/Math.max(slot,1));const rest=new ThermalGovernor({sustain:true,sustainOnly:true,govMaxTier:1});assert.equal(run(rest,120e3,()=>({interval:50*kd(50)})).ch.length,0,'20 fps rest on time: never steps');assert.equal(kd(1000/60),1,'no slot: raw');const late=new ThermalGovernor({sustain:true,sustainOnly:true,govMaxTier:1});assert.equal(run(late,120e3,()=>({interval:110*kd(50)})).ch.length,1,'rest frames 2x late still step');}
 });
 process.exitCode=failed?1:0;console.log(failed?failed+' failed':'all ok');
