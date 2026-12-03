@@ -25,12 +25,14 @@
  *                   (phones / tablets only unless `=1`; memPhoneOn)
  *   mem_links=0     the first frame links its programs all at once again, instead of one at a time behind the loading fill
  *                   (lib/graphics/linkGate.ts; phones / tablets only unless `=1`; memPhoneOn)
+ *   mem_unload=0    (Dec 3 2026) the game page keeps everything when it goes (pagehide) again, instead of tearing the island down and
+ *                   losing its WebGL contexts once its pagehide saves ran; a back / forward restore reloads the route (lib/memUnload.ts)
  *   The four pre-built-line switches above (freeup / slices / calm / links, prebuilt-3 merge Nov 30) are ON by default ONLY while the
  *   island actually took the pre-built PATH (lib/prebuiltPath.ts prebuiltPathPacks, release-2: decided before any builder runs; a
  *   fallback turns it off before the device rebuilds); a device-built page (chosen, fallen back, `?prebuilt=0`, kill switch) has them
  *   off unless `&mem_<name>=1`, so it is the live release-canvas path. The URL part is read once; the path part is read live.
  */
-export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas'|'freeup'|'slices'|'calm'|'links'|'lazyfx'|'rigshare';
+export type MemSwitch='warm'|'scratch'|'backdrop'|'gap'|'upload'|'canvas'|'freeup'|'slices'|'calm'|'links'|'lazyfx'|'rigshare'|'unload';
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 import {prebuiltPathPacks} from './prebuiltPath';import {flFast} from './fastload';
 /** fastload-1 fl_fast (lib/fastload.ts): a desktop / laptop with the memory loads unpaced: these switches are off unless `mem_<name>=1`. */

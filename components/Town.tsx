@@ -65,6 +65,7 @@ import {sweepGoalFrame,type FrameHit} from '@/lib/town/goalCollisions';
 import IslandSettingsHost from './IslandSettings';
 import IslandLoading from './IslandLoading';
 import {rememberInGame} from '@/lib/rootView';
+import {registerIslandTeardown} from '@/lib/memUnload';
 import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,graphicsCrashLevel as crashLevel,stepUpPinned} from '@/lib/playSession';
 import {countStability,countStabilityOnce,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
 import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';import {currentDeviceFamily} from '@/lib/analytics/deviceFamily';
@@ -3058,7 +3059,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>stopVideoSubscription());
     bootMark('town:built');
     camera.position.set(sceneSpawn.x+(initialFlying?16:18),23+initialHeight,sceneSpawn.z+(initialFlying?33:30));if(departure?.camera)camera.position.set(departure.camera.x,departure.camera.y,departure.camera.z);camera.lookAt(camera.position.x-16,initialHeight,camera.position.z-33);if(pbLine)installLoadDiag(renderer);/* (pre-built line only, prebuilt-3) fine-grained first-draw beacons (lib/graphics/loadDiag.ts); `&gate=geo` geometry only in the gate, `&gate=notex` real materials without textures */const makeTownGate=()=>{if(memOn('upload')){try{let gateMode='';try{gateMode=new URLSearchParams(window.location.search).get('gate')??'';}catch{}uploadGate=createUploadGate(renderer,baseRender,scene,null,sceneSpawn,{textures:gateMode!=='geo'&&gateMode!=='notex',view:camera,realMaterials:gateMode==='notex'},undefined,freeup?m=>freeChunksAfterUpload(scene,m):undefined);/* no ahead compile: per-slice compileAsync built ~47 programs the first frames never draw (163 vs 116 linked, +50 MB GPU), so programs still link at first draw */bootMark('town:upload-start');}catch{uploadGate=null;}}};if(shoreWait>0){try{groundGate=createUploadGate(renderer,baseRender,scene,null,sceneSpawn,{textures:false,view:null,only:shoreGround(scene),label:'ground'},undefined,freeup?m=>freeChunksAfterUpload(scene,m):undefined);}catch{groundGate=null;}if(!groundGate){bakeShore();makeTownGate();}}else makeTownGate();cancelAnimationFrame(frame);if(!isVideoPlaying())frame=requestAnimationFrame(animate);
-    return()=>{disposers.runAll();disposeTownSceneResources(scene);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();};
+    /* mem_unload (lib/memUnload.ts): the same teardown also runs when the page goes (after its pagehide saves), once */
+    return registerIslandTeardown(()=>{disposers.runAll();disposeTownSceneResources(scene);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();});
   },[]);
   useEffect(()=>{musicRef.current?.setDucked(Boolean(fieldCatalog||lesson));},[fieldCatalog,lesson]);
   // The card code (PlayerCard, PlayerArt, photo manifests, film registry) is no longer in the island bundle: warm it while

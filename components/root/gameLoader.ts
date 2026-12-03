@@ -2,6 +2,7 @@
 import {prebuiltWanted} from '@/lib/prebuiltPath';
 import type {ComponentType} from 'react';
 import {bootMark} from '@/lib/boot/perfMarks';
+import {secondLoadGate} from '@/lib/memUnload';
 
 /**
  * The game's code (Game.tsx → Town and its whole module graph), loaded once per page and shared by:
@@ -29,7 +30,9 @@ export function loadGameModule(idle=false):Promise<GameModule|null>{
  if(promise&&!idle){const p=promote;promote=null;p?.();}
  if(!promise)bootMark('game-chunk:start');
  if(!promise){let un:(()=>void)|null=null;const done=()=>{un?.();un=null;};/* site-push (Dec 1 2026): lib/crMathProbe + lib/crMath are fetched ONLY when the pre-built path is wanted, so the dark default's /play first load carries neither; installBakeMath returns null on engines whose Math is the bake's (Chrome, prebuilt-4). A failed probe download fails this load (retried like the game chunk) rather than evaluating the town with the wrong Math. */
-  const math=prebuiltMathWanted()?import('@/lib/crMathProbe').then(p=>{un=p.installBakeMath(Math);}):null;
+  /* mem_unload (lib/memUnload.ts): a load right after this tab's previous game page went waits a moment, so the old page's memory goes first */
+  const gate=secondLoadGate();if(gate)bootMark('mu:wait');
+  const math=prebuiltMathWanted()?(gate??Promise.resolve()).then(()=>import('@/lib/crMathProbe')).then(p=>{un=p.installBakeMath(Math);}):gate;
   const staged=idle&&stagesOn()?(math??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
   promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;

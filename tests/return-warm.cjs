@@ -18,7 +18,7 @@ ok('the return page mounts the warm wrapper, which hands Town the built island',
 });
 ok('Town cleanup: textures, shadow-pass materials and the context',()=>{
  // Nov 10 2026 split: the sweep lives in lib/town/townCleanup.ts and runs after every registered disposer, before the renderer.
- const t=read('components/Town.tsx'),c=read('lib/town/townCleanup.ts'),i=t.indexOf('return()=>{disposers.runAll();disposeTownSceneResources(scene);'),tail=t.slice(i,t.indexOf('};',t.indexOf('renderer.domElement.remove();',i))+2);
+ const t=read('components/Town.tsx'),c=read('lib/town/townCleanup.ts'),i=t.indexOf('return registerIslandTeardown(()=>{disposers.runAll();disposeTownSceneResources(scene);')/* mem_unload (Dec 3): the same teardown, once (lib/memUnload.ts) */,tail=t.slice(i,t.indexOf('};',t.indexOf('renderer.domElement.remove();',i))+2);
  const sweep=c.slice(c.indexOf('export function disposeTownSceneResources('));
  assert(i>0);assert(t.includes('disposers.add(()=>{swimClear.dispose();clearWin.dispose();});'));assert(sweep.includes('textures.forEach(t=>t.dispose());'));assert(sweep.includes('object.customDepthMaterial,object.customDistanceMaterial'));
  assert(/for\(let i=list\.length-1;i>=0;i--\)list\[i\]\(\)/.test(c),'disposers run newest first');
