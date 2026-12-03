@@ -1,5 +1,5 @@
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
-import {lagOn} from '../lagSwitches';
+import {lagOn} from '../lagSwitches';import {installNoBlock} from '../graphics/noBlockPrograms';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
@@ -70,6 +70,7 @@ function standInLights(shadowSize:number):T.Object3D[]{
 
 /** Town's renderer settings (components/Town.tsx), applied before the compile so the program keys match. */
 export function configureIslandRenderer(r:T.WebGLRenderer){
+ installNoBlock(r);// lag_noblock: gate every program this renderer makes from its first one (lib/graphics/noBlockPrograms.ts)
  bindCanvasRelease(r);// mem_canvas: this renderer's uploads release their canvases (before anything captures r.render)
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;
  applyGfxDevSwitches(r);// dev-only ?gfx= A/B switches (tone curve, shadow filter); a no-op without a flag and in production

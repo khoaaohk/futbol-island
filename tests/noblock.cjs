@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// noblock (Dec 2 2026): lag_noblock, lib/graphics/noBlockPrograms.ts on a fake renderer (three r169 setProgram semantics: a material keeps
+// currentProgram until its key changes; first use = getUniforms / getAttributes) + a fake clock + fake KHR completion.
+// (1) pending -> not drawn, polled with isReady only, drawn after completion with a non-blocking first use; (2) poll caps O(pending);
+// (3) 2 s timeout blocks once (nb:block timeout); (4) essential rule: main-character subtree / ortho camera / camera inside / big on
+// screen block (or stand-in), shadow passes never; (5) variant stand-in: day program draws until the night one is ready; not across
+// object kinds; (6) no KHR: one blocking first use per render and per 250 ms; (7) outside the island frame and lag_noblock=0 = today;
+// (8) revision guard, production checkShaderErrors, wiring pins (Town frame, islandWarm, fps readout, lag switch).
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three'),ts=req('typescript');
+function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const m={exports:{}};new Function('exports','module','require',code)(m.exports,m,id=>id==='three'?T:id in stubs?stubs[id]:req(id));return m.exports;}
+let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
+const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
+const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+function fake(parallel=true){
+ let clock=0,idN=0;const programs=[],props=new WeakMap(),draws=[],firstUses=[],beacons=[];
+ const r={info:{programs,render:{frame:0}},extensions:{has:()=>parallel},debug:{checkShaderErrors:true},rt:null,getRenderTarget:()=>r.rt,
+  properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},lightsKey:'day',polls:0,draws,firstUses,beacons,programs,
+  now:()=>clock,tick(ms){clock+=ms;},
+  acquire(key,name){let p=programs.find(x=>x.cacheKey===key);if(p)return p;let ready=false,used=false;
+   p={id:idN++,name,cacheKey:key,isReady(){r.polls++;return ready||!parallel;},getUniforms(){if(!used){used=true;firstUses.push({name,key,ready:ready||!parallel});}return {};},getAttributes(){return this.getUniforms();},link(){ready=true;}};
+   programs.push(p);return p;},
+  renderBufferDirect(cam,scene,geo,mat,obj){const mp=r.properties.get(mat);const key=mat.name+'|'+(obj.isSkinnedMesh?'S':'')+'|'+(r.rt?'rt':'')+'|'+r.lightsKey;
+   if(mp.key!==key){mp.key=key;if(!mp.programs)mp.programs=new Map();let p=mp.programs.get(key);if(!p){p=r.acquire(key,mat.name);mp.programs.set(key,p);}mp.currentProgram=p;mp.uniformsList=null;}
+   const p=mp.currentProgram;p.getUniforms();p.getAttributes();draws.push({obj:obj.name,key:p.cacheKey});},
+  render(list,cam,scene){r.info.render.frame++;for(const o of list)r.renderBufferDirect(cam,scene===undefined?r.scene:scene,o.geometry,o.material,o,null);}};
+ r.scene=new T.Scene();r.cam=new T.PerspectiveCamera(50,1,.1,1000);r.cam.updateMatrixWorld();
+ r.nb=NB.installNoBlock(r,{now:r.now,beacon:s=>beacons.push(s),parallel,production:false,on:true});
+ r.frame=(list,cam,scene)=>{r.nb.begin();try{r.render(list,cam||r.cam,scene);}finally{r.nb.end();}};
+ return r;}
+const far=(name,mat)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),mat||new T.MeshStandardMaterial({name}));m.name=name;m.position.set(0,0,-200);m.updateMatrixWorld();return m;};
+const drawn=(r,n)=>r.draws.filter(d=>d.obj===n);
+const blocking=r=>r.firstUses.filter(u=>!u.ready);
+
+ok('pending: not drawn, polled with isReady only; after completion drawn next frame with a non-blocking first use; nb:skip line',()=>{
+ const r=fake(),a=far('a');r.frame([a]);assert.equal(drawn(r,'a').length,0);assert.equal(r.firstUses.length,0);assert.equal(r.nb.stats.waited,1);
+ for(let i=0;i<5;i++){r.tick(33);r.frame([a]);}assert.equal(drawn(r,'a').length,0);assert.equal(r.firstUses.length,0);
+ r.programs[0].link();r.tick(33);r.frame([a]);assert.equal(drawn(r,'a').length,1);assert.deepEqual(blocking(r),[]);
+ assert.ok(r.nb.stats.maxWaitMs>=190&&r.nb.stats.maxWaitMs<=200,String(r.nb.stats.maxWaitMs));assert.ok(r.beacons.includes('nb:ext 1'));assert.ok(r.beacons.some(b=>/^nb:skip 1 19\d$/.test(b)),r.beacons.join());assert.ok(r.beacons.some(b=>/^nb:wait poll \d+\/\d+ first \d+\/\d+$/.test(b)));
+ r.tick(33);r.frame([a]);assert.equal(drawn(r,'a').length,2);});
+ok('poll caps: one program drawn by 50 objects is polled once per render; 30 pending programs: <= POLLS_PER_RENDER polls per render',()=>{
+ const r=fake(),mat=new T.MeshStandardMaterial({name:'shared'}),list=[];for(let i=0;i<50;i++)list.push(far('s'+i,mat));
+ r.frame(list);assert.equal(r.polls,1);r.tick(33);r.frame(list);assert.equal(r.polls,2);
+ const r2=fake(),l2=[];for(let i=0;i<30;i++)l2.push(far('p'+i));r2.frame(l2);assert.ok(r2.polls<=NB.POLLS_PER_RENDER,String(r2.polls));
+ r2.tick(33);r2.frame(l2);assert.ok(r2.polls<=2*NB.POLLS_PER_RENDER);assert.equal(r2.draws.length,0);});
+ok('timeout: a program still pending after 2 s takes the blocking path once (never invisible forever), nb:block <name> timeout',()=>{
+ const r=fake(),a=far('slow');r.frame([a]);for(let t=0;t<NB.MAX_WAIT_MS-40;t+=33){r.tick(33);r.frame([a]);}assert.equal(drawn(r,'slow').length,0);
+ r.tick(80);r.frame([a]);assert.equal(drawn(r,'slow').length,1);assert.equal(blocking(r).length,1);assert.ok(r.beacons.includes('nb:block slow timeout'));assert.equal(r.nb.stats.timeouts,1);});
+ok('timeout counts continuous waiting: an object out of view for 3 s does not time out on its return; max wait = the visible episode',()=>{
+ const r=fake(),a=far('back');r.frame([a]);r.tick(33);r.frame([a]);r.tick(3000);r.frame([a]);assert.equal(drawn(r,'back').length,0);assert.equal(r.nb.stats.timeouts,0);
+ r.tick(33);r.frame([a]);r.programs[0].link();r.tick(33);r.frame([a]);assert.equal(drawn(r,'back').length,1);assert.ok(r.nb.stats.maxWaitMs<=70,String(r.nb.stats.maxWaitMs));});
+ok('essential rule: main-character subtree, nbEssential, ortho camera, camera inside, big on screen -> drawn (blocking, nb:block essential); shadow pass never',()=>{
+ const r=fake(),root=new T.Group();root.name='main-character';const hat=far('hat');root.add(hat);hat.position.set(0,0,-200);root.updateMatrixWorld(true);
+ r.frame([hat]);assert.equal(drawn(r,'hat').length,1);assert.ok(r.beacons.includes('nb:block hat essential'));
+ const flag=far('flag');flag.userData.nbEssential=true;r.frame([flag]);assert.equal(drawn(r,'flag').length,1);
+ const quad=far('ink');r.frame([quad],new T.OrthographicCamera(-1,1,1,-1,0,1));assert.equal(drawn(r,'ink').length,1);
+ const sky=new T.Mesh(new T.SphereGeometry(500),new T.MeshBasicMaterial({name:'sky'}));sky.name='sky';sky.updateMatrixWorld();r.frame([sky]);assert.equal(drawn(r,'sky').length,1);
+ const wall=new T.Mesh(new T.BoxGeometry(20,20,1),new T.MeshBasicMaterial({name:'wall'}));wall.name='wall';wall.position.set(0,0,-12);wall.updateMatrixWorld();r.frame([wall]);assert.equal(drawn(r,'wall').length,1);
+ const small=far('small');r.frame([small]);assert.equal(drawn(r,'small').length,0);
+ const decal=new T.Mesh(new T.PlaneGeometry(400,400),new T.MeshBasicMaterial({name:'decal',transparent:true}));decal.name='decal';decal.updateMatrixWorld();r.frame([decal]);assert.equal(drawn(r,'decal').length,0,'transparent: never essential by size');
+ const pts=new T.Points(new T.SphereGeometry(500),new T.PointsMaterial({name:'pts'}));pts.name='pts';pts.updateMatrixWorld();assert.equal(NB.essentialDraw(pts,r.cam,r.scene),false);
+ const hat2=far('hat2');root.add(hat2);root.updateMatrixWorld(true);r.render([hat2],r.cam,null);/* outside begin/end: today's path */
+ const r2=fake(),root2=new T.Group();root2.name='main-character';const h2=far('h2');root2.add(h2);root2.updateMatrixWorld(true);r2.frame([h2],r2.cam,null);assert.equal(drawn(r2,'h2').length,0,'shadow pass skips');
+ assert.equal(NB.essentialDraw(h2,r2.cam,null),false);assert.equal(NB.essentialDraw(h2,r2.cam,r2.scene),true);});
+ok('stand-in: night lights switch on -> the DAY program draws until the night one is ready, then night; essential objects use the stand-in instead of blocking',()=>{
+ const r=fake(),a=far('house'),root=new T.Group();root.name='main-character';const me=far('me');root.add(me);root.updateMatrixWorld(true);
+ r.frame([a,me]);r.programs.forEach(p=>p.link());r.tick(33);r.frame([a,me]);const dayN=r.draws.length;assert.equal(drawn(r,'house').length,1);
+ r.lightsKey='night';const fu0=r.firstUses.length,b0=blocking(r).length;assert.equal(b0,1,'me: first sight with no stand-in blocks (essential)');r.tick(33);r.frame([a,me]);
+ const d=r.draws.slice(dayN);assert.deepEqual(d.map(x=>x.key),['house|||day','me|||day']);assert.equal(r.firstUses.length,fu0,'no first use of the night programs');assert.equal(r.nb.stats.standIns,2);
+ r.tick(33);r.frame([a,me]);assert.deepEqual(r.draws.slice(-2).map(x=>x.key),['house|||day','me|||day']);
+ r.programs.filter(p=>/night/.test(p.cacheKey)).forEach(p=>p.link());r.tick(33);r.frame([a,me]);assert.deepEqual(r.draws.slice(-2).map(x=>x.key),['house|||night','me|||night']);assert.equal(blocking(r).length,b0,'no blocking first use at night fall');
+ const mp=r.properties.get(a.material);assert.equal(mp.currentProgram.cacheKey,'house|||night');});
+ok('stand-in only for the same kind of object (skinned vs not, screen vs target): otherwise skip',()=>{
+ const r=fake(),mat=new T.MeshStandardMaterial({name:'skin'}),plain=far('plain',mat);r.frame([plain]);r.programs[0].link();r.tick(33);r.frame([plain]);
+ const sk=far('sk',mat);sk.isSkinnedMesh=true;r.tick(33);r.frame([sk]);assert.equal(drawn(r,'sk').length,0);assert.equal(r.nb.stats.standIns,0);
+ r.rt={};r.tick(33);r.frame([plain]);assert.equal(r.draws.length,1,'rt variant: no screen stand-in');});
+ok('no KHR_parallel_shader_compile: one blocking first use per render and per 250 ms, others wait; nb:ext 0',()=>{
+ const r=fake(false),l=[];for(let i=0;i<5;i++)l.push(far('n'+i));r.frame(l);assert.equal(r.firstUses.length,1);assert.ok(r.beacons.includes('nb:ext 0'));
+ r.tick(100);r.frame(l);assert.equal(r.firstUses.length,1);r.tick(160);r.frame(l);assert.equal(r.firstUses.length,2);
+ for(let i=0;i<12;i++){r.tick(260);r.frame(l);}assert.equal(r.firstUses.length,5);assert.equal(r.draws.filter(d=>d.obj==='n4').length>0,true);});
+ok('outside the island frame = today (first use at once); lag_noblock default OFF (dark), =1 on, lag=0 off: install returns null, nb:ext still sent, renderer untouched',()=>{
+ const r=fake(),a=far('x');r.render([a],r.cam);assert.equal(drawn(r,'x').length,1);assert.equal(r.firstUses.length,1);
+ assert.equal(L.lagOn('noblock',''),false,'dark by default');assert.equal(L.lagOn('noblock','?lag_noblock=1'),true);assert.equal(L.lagOn('noblock','?lag_noblock=0'),false);assert.equal(L.lagOn('noblock','?lag_noblock=1&lag=0'),false);
+ const b=[],rr={info:{programs:[]},renderBufferDirect(){},properties:{get:()=>({})},extensions:{has:()=>true},getRenderTarget:()=>null},f=rr.renderBufferDirect;
+ assert.equal(NB.installNoBlock(rr,{on:false,beacon:s=>b.push(s)}),null);assert.deepEqual(b,['nb:ext 1']);assert.equal(rr.renderBufferDirect,f);assert.equal(rr.info.programs.push,Array.prototype.push);});
+ok('three revision guard (fails loudly, not installed); production sets debug.checkShaderErrors=false, dev keeps it; dispose restores',()=>{
+ const e=console.error;let msg='';console.error=m=>{msg=String(m);};const rr={info:{programs:[]},renderBufferDirect(){},properties:{get:()=>({})},extensions:{has:()=>true},getRenderTarget:()=>null,debug:{checkShaderErrors:true}};
+ try{assert.equal(NB.installNoBlock(rr,{on:true,revision:'170',beacon:()=>{}}),null);}finally{console.error=e;}assert.match(msg,/r169.*r170/);
+ assert.equal(T.REVISION,NB.NB_THREE_REVISION,'three upgraded: re-check WebGLRenderer setProgram / WebGLProgram onFirstUse before bumping');
+ const f=rr.renderBufferDirect,h=NB.installNoBlock(rr,{on:true,production:true,beacon:()=>{}});assert.equal(rr.debug.checkShaderErrors,false);assert.equal(NB.installNoBlock(rr,{on:true}),h,'idempotent');
+ h.dispose();assert.equal(rr.renderBufferDirect,f);
+ const r=fake();assert.equal(r.debug.checkShaderErrors,true);});
+ok('three r169 source still has the points this relies on (setProgram getUniforms after getProgram; renderObject + shadow map via renderBufferDirect; programs.push)',()=>{
+ const src=f=>fs.readFileSync(path.join(base,'node_modules/three/src/renderers',f),'utf8');const R=src('WebGLRenderer.js'),P=src('webgl/WebGLPrograms.js'),S=src('webgl/WebGLShadowMap.js'),G=src('webgl/WebGLProgram.js');
+ assert.match(R,/program = getProgram\( material, scene, object \);[\s\S]{0,200}const p_uniforms = program\.getUniforms\(\)/);assert.match(R,/_this\.renderBufferDirect\( camera, scene, geometry, material, object, group \)/);
+ assert.match(R,/info\.programs = programCache\.programs/);assert.match(P,/programs\.push\( program \)/);assert.match(S,/renderer\.renderBufferDirect\( shadowCamera, null/);assert.match(G,/this\.isReady = function/);});
+ok('wiring pins: Town frame begin/try/finally end around renderer.render; Town + islandWarm install; fps readout line; lag switch doc',()=>{
+ const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),warm=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8'),fps=fs.readFileSync(path.join(base,'lib/perf/fpsReadout.ts'),'utf8'),ls=fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8');
+ assert.ok(town.includes('noBlockBegin(renderer);try{renderer.render(scene,camera);}finally{noBlockEnd(renderer);}'));assert.ok(town.includes('installNoBlock(renderer);'));
+ assert.match(warm,/installNoBlock\(r\);[^\n]*\n bindCanvasRelease\(r\)/);assert.ok(fps.includes('noBlockStats()'));assert.ok(ls.includes("'noblock'")&&ls.includes('lag_noblock=1'));});
+if(failed){console.log(failed+' failed');process.exit(1);}console.log('noblock: all ok');
