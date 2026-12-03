@@ -51,7 +51,7 @@ import {lagOn} from '../lagSwitches';
 export const NB_THREE_REVISION='169';
 /* noblock2: polls are rare and fair (POLL_GAP_MS per program, POLLS_PER_RENDER per island frame, oldest first, never a program issued
    less than FRESH_MS ago, at most POLL_BUDGET_MS of status reads per frame); MAX_WAIT_MS only for an object with no stand-in. */
-export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000;
+export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown;destroy?:()=>void};
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog};
@@ -76,8 +76,11 @@ export function kindOf(o:any,g:any,rt:unknown):number{
 }
 
 const _s=new T.Sphere(),_c=new T.Vector3();
+/** noblock2: the last essentialDraw() was true only by on-screen size (not the player, not ortho, not around the camera). */
+export let lastBySize=false;
 /** The essential rule (see the header). Cheap enough: it only runs for a draw whose program is pending. */
 export function essentialDraw(o:any,cam:any,scene:unknown,geo?:any,mat?:any):boolean{
+ lastBySize=false;
  if(scene===null||scene===undefined)return false;// shadow map / depth passes
  if(cam&&cam.isOrthographicCamera)return true;// full-screen passes, HUD
  for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name==='main-character'||(a.userData&&a.userData.nbEssential))return true;}
@@ -88,7 +91,7 @@ export function essentialDraw(o:any,cam:any,scene:unknown,geo?:any,mat?:any):boo
   if(!g.boundingSphere)g.computeBoundingSphere();const bs=g.boundingSphere;if(!bs||!(bs.radius>=0))return false;
   _s.copy(bs).applyMatrix4(o.matrixWorld);_c.setFromMatrixPosition(cam.matrixWorld);
   const d=_c.distanceTo(_s.center),r=_s.radius;if(d<=r*1.05)return true;// the camera is inside (sky, sea, ground under the player)
-  if(cam.isPerspectiveCamera){const tanHalf=Math.tan(cam.fov*Math.PI/360)/(cam.zoom||1);return r/Math.sqrt(Math.max(1e-6,d*d-r*r))>ESSENTIAL_SPAN*tanHalf;}
+  if(cam.isPerspectiveCamera){const tanHalf=Math.tan(cam.fov*Math.PI/360)/(cam.zoom||1);if(r/Math.sqrt(Math.max(1e-6,d*d-r*r))>ESSENTIAL_SPAN*tanHalf){lastBySize=true;return true;}}
  }catch{}
  return false;
 }
@@ -169,6 +172,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
   if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)){if(S.lastPoll<t&&t-S.born>=1&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking
+   if(lastBySize&&(S.firstSkip<0||t-S.firstSkip<SIZE_WAIT_MS)){pendingHit=S;throw PENDING;}// big on screen only (a stand, a wall): up to SIZE_WAIT_MS late, then it blocks
    finish(S,t);noteBlock(S,'essential');return;}
   pendingHit=S;throw PENDING;
  };

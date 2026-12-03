@@ -1,4 +1,4 @@
-import * as T from 'three';
+import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
@@ -218,9 +218,15 @@ export function prebuiltSlots(scene:T.Scene,materialByKey:ReadonlyMap<string,T.M
 }
 /** Upload one pack's meshes on the warm renderer (geometry buffers only: a colour-less override draw into a 1 px target). */
 let up:{holder:T.Scene;target:T.WebGLRenderTarget;cam:T.OrthographicCamera}|null=null;
+function ensureUp(){if(!up){const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});up={holder,target:new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam:new T.OrthographicCamera()};}}
+/** noblock2 (lag_noblock): the upload draw's one program is issued when the stream starts, so it links while the packs download instead
+ *  of blocking the first pack's upload (a 0.4-2.1 s first use on the title, Mac WebKit). Same key as the draw: the override material,
+ *  a position-only geometry, the 1 px target bound. */
+function preissueUpload(){const r=renderer;if(!r||!noBlockFor(r))return;try{ensureUp();const u=up!;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ const sc=new T.Scene(),m=new T.Mesh(g,u.holder.overrideMaterial as T.Material);sc.add(m);const prev=r.getRenderTarget();try{r.setRenderTarget(u.target);r.compile(sc,u.cam);}finally{r.setRenderTarget(prev);}sc.remove(m);g.dispose();}catch{/* the first upload links it as before */}}
 function upload(meshes:T.Mesh[]):boolean{
  const r=renderer;if(!r)return false;
- if(!up){const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});up={holder,target:new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam:new T.OrthographicCamera()};}
+ ensureUp();if(!up)return false;
  const saved=meshes.map(m=>({v:m.visible,f:m.frustumCulled,b:m.onBeforeRender}));const prev=r.getRenderTarget(),sh=r.shadowMap.enabled,ac=r.autoClear;
  for(const m of meshes){m.visible=true;m.frustumCulled=false;m.onBeforeRender=()=>{};}
  (up.holder as unknown as {children:T.Object3D[]}).children=meshes;
@@ -313,7 +319,7 @@ function areaSlotApi(list:Slot[],r:T.WebGLRenderer|null):AreaSlotApi{
  */
 export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{coarse?:boolean;keepCpu?:boolean}={}):Promise<void>{
  if(streamDone)return streamDone;
- streaming=true;const t0=performance.now();
+ streaming=true;const t0=performance.now();preissueUpload();
  streamDone=(async()=>{
   try{
    if(!iter||!first||!stream)throw new PrebuiltFallback('no-stream');

@@ -98,6 +98,10 @@ ok('noblock2 background: a program made outside any frame (warm compile) is poll
  const r=fake(),p=r.acquire('warm|||day','warm');r.frame([]);assert.equal(r.firstUses.length,0);p.link();r.tick(60);r.frame([]);assert.equal(r.firstUses.length,1,'touched at frame start');assert.equal(r.nb.stats.touches,1);assert.equal(r.nb.waiting(),0);
  const r2=fake(),progs=[];for(let i=0;i<5;i++)progs.push(r2.acquire('w'+i,'w'+i));progs.forEach(q=>q.link());r2.tick(60);r2.frame([]);assert.equal(r2.nb.stats.touches,NB.TOUCH_PER_FRAME,'TOUCH_PER_FRAME');
  const a=far('mid');r2.frame([a]);r2.programs[r2.programs.length-1].link();r2.tick(60);r2.nb.prime(false);r2.frame([a]);assert.ok(drawn(r2,'mid').length<=1);r2.tick(60);r2.frame([a]);r2.tick(60);r2.frame([a]);assert.ok(drawn(r2,'mid').length>=1);assert.equal(blocking(r2).length,0);});
+ok('noblock2 size-only essential (a stand filling the view, camera outside it): skipped up to SIZE_WAIT_MS, then blocks (nb:block essential)',()=>{
+ const r=fake(),big=new T.Mesh(new T.BoxGeometry(100,100,1),new T.MeshBasicMaterial({name:'stand'}));big.name='stand';big.position.set(0,0,-150);big.updateMatrixWorld();
+ r.frame([big]);assert.equal(drawn(r,'stand').length,0);assert.equal(NB.lastBySize,true);r.tick(200);r.frame([big]);assert.equal(drawn(r,'stand').length,0);
+ r.tick(250);r.frame([big]);assert.equal(drawn(r,'stand').length,1);assert.ok(r.beacons.includes('nb:block stand essential'));});
 ok('no KHR_parallel_shader_compile: one blocking first use per render and per 250 ms, others wait; nb:ext 0',()=>{
  const r=fake(false),l=[];for(let i=0;i<5;i++)l.push(far('n'+i));r.frame(l);assert.equal(r.firstUses.length,1);assert.ok(r.beacons.includes('nb:ext 0'));
  r.tick(100);r.frame(l);assert.equal(r.firstUses.length,1);r.tick(160);r.frame(l);assert.equal(r.firstUses.length,2);
