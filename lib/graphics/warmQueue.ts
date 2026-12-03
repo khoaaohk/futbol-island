@@ -38,7 +38,7 @@ const DEPTH_SIDE:Record<number,number>={[T.FrontSide]:T.BackSide,[T.BackSide]:T.
  */
 /** Town: the warm pauses while a ride / the jetpack moves faster than this (m/s; walking ~5-7, flying ~34); hovering or parked warms. */
 export const WARM_RIDE_SPEED=9;
-export const SLICE_MS=2,ELAPSED_MS=10,ELAPSED_RATIO=1.25,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
+export const DRAIN_MS=32,SLICE_MS=2,ELAPSED_MS=10,ELAPSED_RATIO=1.25,MAX_NEW=1,MAX_IN_FLIGHT=4,OVER_MS=45,START_MS=2000,PASS_GAP_MS=15000,TOUCH_GAP_MS=250,STALL_MS=600,JOB_DEADLINE_MS=8000,LATE_MAX=16;
 
 type Prog={name?:string;cacheKey?:string;usedTimes?:number;isReady?:()=>boolean;getUniforms?:()=>unknown};
 type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
@@ -134,7 +134,10 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
  const finishJob=(j:Job,why:string)=>{if(j.done)return;j.done=true;
   if(j.items.length){// the rest at once (today's behaviour)
    const rest=j.items.splice(0);for(const it of rest){const made=compileItem(it);noteMade(j,made);}}
-  const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1);beacon(`warm:job ${j.tag} ${j.made.length} ${Math.round(now()-j.start)}ms${why}`);j.resolve();};
+  const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1);
+  // resolve only once the job's programs are linked (as three's compileAsync): the room's first draw then never waits on a link
+  // (smooth-warm2: a stalled job used to resolve at once and its prepare draw froze on up to 38 pending links, 1.9 s cold at 4x)
+  const t1=now();const settle=()=>{if(disposed||j.made.every(ready)||now()-t1>JOB_DEADLINE_MS||typeof setTimeout!=='function'){beacon(`warm:job ${j.tag} ${j.made.length} ${Math.round(now()-j.start)}ms${why}`);j.resolve();return;}setTimeout(settle,DRAIN_MS);};settle();};
  const noteMade=(j:Job|undefined,made:Prog[])=>{
   stats.programs+=made.length;
   for(const p of made){if(parallel)inFlight.push(p);else toTouch.push(p);if(j){j.made.push(p);j.out++;owner.set(p,j);if(j.pin&&typeof p.usedTimes==='number'){p.usedTimes++;pinned.push(p);stats.pinned++;}}}
@@ -145,7 +148,8 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
  const jobsReady=()=>{for(const j of jobs.slice()){if(j.done)continue;
    if(!j.items.length&&j.out<=0)finishJob(j,'');
    else if(now()-j.start>JOB_DEADLINE_MS)finishJob(j,' deadline');}};
- const stallCheck=()=>{for(const j of jobs.slice())if(!j.done&&now()-j.lastStep>STALL_MS)finishJob(j,' stall');};
+ // stall = the island loop stopped stepping (paused / hidden), not frames skipped for budget: those wait for the deadline
+ const stallCheck=()=>{for(const j of jobs.slice())if(!j.done&&now()-Math.max(j.lastStep,lastStepAt)>STALL_MS)finishJob(j,' stall');};
  let stallTimer:ReturnType<typeof setInterval>|null=null;
  const ensureStallTimer=()=>{if(stallTimer||typeof setInterval!=='function')return;stallTimer=setInterval(()=>{if(disposed||!jobs.length){if(stallTimer)clearInterval(stallTimer);stallTimer=null;return;}stallCheck();},STALL_MS/2);};
  const q:WarmQueue={stats,
