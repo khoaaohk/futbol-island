@@ -47,7 +47,7 @@ import * as T from 'three';import '@/lib/graphics/safeCompileAsync';// guarded c
 import TravelIcon from './TravelIcon';
 import {createSpinGesture} from '@/lib/town/spinGesture';
 import {tapHaptic} from '@/lib/town/haptics';
-import {frameCapSlot,FRAME_DT_MAX} from '@/lib/town/frameCap';
+import {frameCapSlot,FRAME_DT_MAX,FRAME_LATE_MS,FRAME_SLOT_TOLERANCE_MS} from '@/lib/town/frameCap';
 import {createIdleRide,IDLE_FOOT_AFTER_MS} from '@/lib/town/idleRide';
 import {createIslandHeat} from '@/lib/graphics/islandHeat';import {shadowSkipMode,shadowSkipWanted,SHADOW_SKIP_LIMITS} from '@/lib/graphics/shadowSkip';
 import {createFocusMode} from '@/lib/graphics/focusMode';
@@ -1539,6 +1539,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // mutation that can restyle the page's :has() rules). Write only on change, like setUIHidden.
     const setCardInactive=(button:HTMLButtonElement)=>{if(!button.disabled)button.disabled=true;if(button.tabIndex!==-1)button.tabIndex=-1;};
     let uploadGate:UploadGate|null=null,groundGate:UploadGate|null=null;let canvasGate:CanvasUploadGate|null|undefined;const uploadDone=(st:UploadGate['stats'])=>{(window as Window&{__fiUpload?:unknown}).__fiUpload=st;};
+    const gridLate=lagOn('grid')?FRAME_LATE_MS:Infinity;// lag_grid: a late frame restarts the 33.3 ms grid (lib/town/frameCap.ts)
     const lagGc=lagOn('gc'),ballTargetList=createBallTargetList(),ballTargetSources={npcs:islandNpcs.entries,volley:volleyballGame.entries,volleyVisible:false,coach:coachPractice.entries,fields:games.entries};// lag_gc
     let warmQ:WarmQueue|null=null;disposers.add(()=>{if(warmQ){registerWarmQueue(renderer,null);warmQ.dispose();warmQ=null;}});// lag_warm: programs linked before first sight (lib/graphics/warmQueue.ts)
     let playCompile:PlayCompile|null=null,compileHold=false;// lag_compile: Town's real scene compiled behind the loading card (lib/graphics/playCompile.ts)
@@ -2259,7 +2260,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         if(!idleSince||idleRevision!==resizeRevision||idleAppearance!==customizationRef.current||idleTimeOfDay!==timeRef.current||idleQuiz!==quizKey||quizWaiting&&cameraMoving){idleGrace=idleTimeOfDay!==timeRef.current?3000:quizWaiting||aimWaiting?1200:0;idleSince=now;idleRevision=resizeRevision;idleAppearance=customizationRef.current;idleTimeOfDay=timeRef.current;idleQuiz=quizKey;}
         if(now-idleSince>idleGrace){last=now;accumulator=0;renderStats.skipped++;renderStats.sleeps++;cancelAnimationFrame(frame);loopSleeping=true;return;}
       }
-      if(easel.frameMs){const slot=frameCapSlot(now,easelSlot,Math.max(easel.frameMs,heat.frameMs));if(slot<0)return;easelSlot=slot;}else easelSlot=0;// seated at the easel: the 20 fps idle cap
+      if(easel.frameMs){const slot=frameCapSlot(now,easelSlot,Math.max(easel.frameMs,heat.frameMs),FRAME_SLOT_TOLERANCE_MS,gridLate);if(slot<0)return;easelSlot=slot;}else easelSlot=0;// seated at the easel: the 20 fps idle cap
       // Treading water or floating counts like an idle ride (docs/swimming-research.md §2.3): 20 fps after 4 s without input.
       // Explore (water P2; Explore v2 Oct 21 2026, user: "freeze everything else with the island while this is running"): under the water the
       // island is FROZEN. This branch runs before any island work, so nothing below it runs while diving: no island rest heuristics (the
@@ -2268,7 +2269,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // the player moved still moving → 20 fps after 3 s, 15 fps after 30 s), the heat governor fed with the room's frames (so heat tiers
       // and Battery saver keep adapting underwater), the motion resolution, the dive step and ONE room render (tests/explore-v2.cjs).
       if(dive.diving){const rest0=idleRide.interval(now,dive.resting,IDLE_FOOT_AFTER_MS,true);if(rest0>0){if(diveRestAt<0)diveRestAt=now;}else diveRestAt=-1;const restFrame=diveRestFrame(rest0,rest0>0?now-diveRestAt:0);/* Explore life: 12 fps after a minute's rest */heat.setRest(restFrame>0,restFrame);renderStats.idleRide=restFrame;
-        if(restFrame||coarse||heat.cap30){const slot=frameCapSlot(now,lastRendered,Math.max(restFrame,heat.frameMs));if(slot<0)return;lastRendered=slot;}else lastRendered=now;
+        if(restFrame||coarse||heat.cap30){const slot=frameCapSlot(now,lastRendered,Math.max(restFrame,heat.frameMs),FRAME_SLOT_TOLERANCE_MS,gridLate);if(slot<0)return;lastRendered=slot;}else lastRendered=now;
         idleRide.sample(now,player.root.position,player.root.position);
         const ms=now-last;last=now;const dt=Math.max(0,Math.min(ms/1000,FRAME_DT_MAX)),active=!mapRef.current&&!settingsRef.current&&!vending.zooming&&!gashaPrompt.zooming;
         {comicMotionUpdate(now,!dive.resting,!active);const res=motionResolution.update(now,!dive.resting,!active,restFrame>0,divePixelCap(quality.phone,!dive.resting));/* Explore life: the soft fogged room draws at 1.25 moving / 1.5 still on phones */if(res){renderer.setPixelRatio(res);renderer.setViewport(0,0,viewportW,viewportH);}}
@@ -2286,7 +2287,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const idleFrame=idleRide.interval(now,rideRef.current!=='walk'||waterIdle||footRest,footRest?IDLE_FOOT_AFTER_MS:undefined,quietNear);heat.setRest(idleFrame>0&&quietNear,idleFrame);
       renderStats.idleRide=idleFrame;if(waterIdle&&idleFrame&&!waterIdleWas&&!dive.diving)countWaterIdleCap();waterIdleWas=waterIdle&&idleFrame>0;
       if(waterTintUntil&&now>=waterTintUntil){waterTintUntil=0;const tint=uiElement<HTMLElement>('[data-water-under]');if(tint){tint.hidden=true;tint.classList.remove('is-on','is-reef');tint.style.backgroundColor='';}}
-      if(idleFrame||coarse||heat.cap30){const slot=frameCapSlot(now,lastRendered,Math.max(idleFrame,heat.frameMs));if(slot<0)return;lastRendered=slot;}else lastRendered=now;
+      if(idleFrame||coarse||heat.cap30){const slot=frameCapSlot(now,lastRendered,Math.max(idleFrame,heat.frameMs),FRAME_SLOT_TOLERANCE_MS,gridLate);if(slot<0)return;lastRendered=slot;}else lastRendered=now;
       idleRide.sample(now,player.root.position,camera.position);
       const ms=now-last;last=now;trainNowSec=trainFrameClock(now);
       const dt=Math.max(0,Math.min(ms/1000,FRAME_DT_MAX)),active=!mapRef.current&&!settingsRef.current&&!vending.zooming&&!gashaPrompt.zooming;

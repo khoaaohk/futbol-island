@@ -14,13 +14,19 @@ export const FRAME_SLOT_TOLERANCE_MS = 3;
 
 /** Returns the slot to store when the frame at `now` should render, or -1 to skip it.
  * `slot` is the value returned for the previous rendered frame (0 before the first one). */
-export function frameCapSlot(now: number, slot: number, interval = PHONE_FRAME_MS, tolerance = FRAME_SLOT_TOLERANCE_MS): number {
+export function frameCapSlot(now: number, slot: number, interval = PHONE_FRAME_MS, tolerance = FRAME_SLOT_TOLERANCE_MS, late = Infinity): number {
   if (!(slot > 0) || !Number.isFinite(slot)) return now;
   const gap = now - slot;
   if (gap < interval - tolerance) return -1;
-  if (gap < 2 * interval - tolerance) return slot + interval;
+  if (gap < Math.min(2 * interval - tolerance, interval + late)) return slot + interval;
   return now;
 }
+/** lag_grid (Dec 2 2026, FEEL-PACING-HUD-DEC2.md finding 3; FIRST-STEP-DEC2.md): pass as `late` and a frame that arrives more than this
+ *  many ms after its slot restarts the grid at `now` (as a missed slot always did) instead of keeping the old grid, where the next frame
+ *  came one vsync early to catch up (60 Hz: 50 -> 17 ms pairs; 120 Hz: 42 -> 25). 4 ms: above the timestamp jitter of an on-time
+ *  frame, below one vsync at 120 Hz (8.3 ms), so any frame late by a whole vsync (60 / 90 / 120 Hz) re-anchors. Default Infinity = the
+ *  old grid (every caller but the island loop, and `&lag_grid=0`). */
+export const FRAME_LATE_MS = 4;
 
 /** Town's largest frame step (s). It was 0.05 (one 20 fps frame), so every frame later than that (a missed refresh at the 24 fps
  *  tier: 58 ms; at the 30 fps cap: 50 ms + a few ms of timestamp wobble) silently dropped the excess: the fixed 60 Hz simulation
