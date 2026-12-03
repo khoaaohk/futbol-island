@@ -87,7 +87,7 @@ async function queue(parallel){
   assert.match(s,/prog\.addDepth\(scene\)/,'island shadow-depth twins queued at the compile');
   assert.match(s,/flOn\('prelink'\)&&!prog/,'fl_prelink stand-ins only when fl_prog is off (same programs)');
   assert.match(s,/paceIdle\(\)/,'keeps going only in idle (title) slices after the build');
-  assert.match(s,/const progStep=\(\)=>\{(?:if\(lw\)try\{lw\.tick\([^)]*\);\}catch\{(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?\})?if\(!prog\|\|!\(paceIdle\(\)\|\|prebuiltPathPacks\(\)\)\)return;/,'eager slices step it only on the packs path (device path: CPU-bound build)');
+  assert.match(s,/const progStep=\(\)=>\{(?:if\(lw\)try\{lw\.tick\([^;]*\);\}catch\{(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?\})?if\(!prog\|\|!\(paceIdle\(\)\|\|prebuiltPathPacks\(\)\)\)return;/,'eager slices step it only on the packs path (device path: CPU-bound build)');
   assert.match(s,/phase='taken';bootMark\('warm:taken'\);[\s\S]{0,400}prog\.dispose\(\)/,'Town taking the island drops the proxies');
   assert.match(s,/phase='disposed';build=null;prog\?\.dispose\(\)/,'dispose drops them too');}
 
