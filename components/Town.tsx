@@ -700,6 +700,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     disposers.add(()=>{sound.dispose();soundRef.current=null;});
     let savedMusic=true;try{savedMusic=localStorage.getItem('fi2-music-enabled')!=='false';}catch{}
     const music=createIslandMusic(savedMusic,initialMusicVolume,sound.getContext,sound.setMusicAudible,{active:()=>isVideoPlaying()||lessonVoiceSpeaking()||Boolean(fieldSession.current?.playing),onIdle:sound.setIdle});musicRef.current=music;setMusicEnabled(savedMusic);
+    if(lagOn('audio')&&!(savedMuted&&!savedMusic))sound.prepare();// lag_audio (first-step): build the AudioContext now, under the loading card (Chrome: ~200 ms), held suspended; the first island touch only resumes it
     disposers.add(()=>{music.dispose();musicRef.current=null;});
     const quality=graphicsQuality(),budget=new FrameBudget();renderer.setPixelRatio(quality.pixelRatio);
     // Phones/tablets: 1.5x pixel ratio while the view moves, full sharpness after 0.5 s still (heat audit pass 2, proposal A).
