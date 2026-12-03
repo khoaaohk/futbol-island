@@ -42,7 +42,7 @@ function build(load){
 }
 
 // ---- 1. the switch ----
-ok('lagOn(progs): default on, lag_progs=0 / lag=0 off',()=>{const L=world('')('lib/lagSwitches.ts');assert.equal(L.lagOn('progs',''),true);assert.equal(L.lagOn('progs','?lag_progs=0'),false);assert.equal(L.lagOn('progs','?lag=0'),false);assert.equal(L.lagOn('progs','?lag_progs=1'),true);assert(!L.LAG_DEFAULT_OFF.includes('progs'));});
+ok('lagOn(progs): default OFF since rc-lag2 FINAL (lag_progs=1 on), lag_progs=0 / lag=0 off',()=>{const L=world('')('lib/lagSwitches.ts');assert.equal(L.lagOn('progs',''),false);assert.equal(L.lagOn('progs','?lag_progs=0'),false);assert.equal(L.lagOn('progs','?lag=0'),false);assert.equal(L.lagOn('progs','?lag_progs=1'),true);assert(L.LAG_DEFAULT_OFF.includes('progs'));});
 
 // ---- 2. OFF pins today ----
 const loadOff=world('?look=comic&lag_progs=0'),KO=loadOff('lib/graphics/comicFx.ts'),off=build(loadOff);
@@ -53,7 +53,7 @@ const OFF_COLOURED=new Set(off.filter(d=>d.o.isInstancedMesh&&d.o.instanceColor)
 ok('OFF: no white instanceColor added (only the pools that make their own)',()=>{for(const {o,file} of off)if(o.isInstancedMesh&&o.instanceColor)assert(['landingDust','knockoutTelegraphs','matchFxRings','joinMarkers'].includes(file),file+' '+o.name);});
 
 // ---- 3. ON: uniforms equal the old defines ----
-const loadOn=world('?look=comic'),KN=loadOn('lib/graphics/comicFx.ts'),on=build(loadOn);
+const loadOn=world('?look=comic&lag_progs=1')/* rc-lag2 FINAL: progs ships dark, ON = &lag_progs=1 */,KN=loadOn('lib/graphics/comicFx.ts'),on=build(loadOn);
 const oldOf=m=>({cut:Number(m.defines.FX_CUT),dash:m.defines.FX_DASH!==undefined?Number(m.defines.FX_DASH):0,dashN:m.defines.FX_DASHN!==undefined?Number(m.defines.FX_DASHN):9,
  mode:[m.defines.FX_BILLBOARD?1:0,m.defines.FX_SPIN?1:0,m.defines.FX_FADE?1:0,m.defines.FX_ZFADE?1:0]});
 const newOf=m=>{const u=m.userData.fxSettings;return {cut:u.uFxCut.value,dash:u.uFxDash.value,dashN:u.uFxDashN.value,mode:u.uFxMode.value.toArray()};};
