@@ -5,7 +5,8 @@ import {DoneButton} from './DoneButton';
 import {COIN_QUEST,costumeUnlockBalls} from '@/lib/town/coinQuest';
 import {useCoinProgress} from '@/lib/town/coinProgress';
 import shell from './ModalShell.module.css';
-import {useEffect,useRef,useState} from 'react';
+import {memo,useEffect,useRef,useState} from 'react';
+import {lagOn} from '@/lib/lagSwitches';
 import type {TravelMode} from '@/lib/town/travelModes';
 import {CUSTOMIZATION_OPTIONS,FACE_STYLES,LOOK_PRESETS,MAIN_PLAYER_NUMBER,SHIRT_NUMBER_ROLES,applyCustomization,applyFace,applyLook,matchingLook,randomCustomization,isCustomizationUnlocked,graduateLockNote,type CharacterCustomization,type CustomizationKey} from '@/lib/town/customization';
 import {positionInfo} from '@/lib/town/playerPositions';
@@ -27,6 +28,9 @@ const PlayerPopUpBook=dynamic(()=>retryImport(()=>import('./PlayerPopUpBook')),{
 // Lazy-load pass (Oct 7 2026, docs/performance-guide.md): the Backpack tab (cards, Konbini collection, food art) loads when the
 // customizer opens, while the child is still on the Look tab, so this dialog's own chunk stays small enough to warm on idle.
 const Backpack=dynamic(()=>retryImport(()=>import('./Backpack')),{ssr:false});
+// lag_panels (LAG-JS-DEC2): after its first open the backpack stays mounted, hidden (display:none), so Look <-> Backpack does not rebuild
+// ~930 nodes; while it stays hidden it does not re-render. Its own state resets on every show, as a fresh mount did.
+const KeptBackpack=memo(Backpack,(a,b)=>a.hidden===true&&b.hidden===true);
 type Props={open:boolean;onOpenChange:(open:boolean)=>void;value:CharacterCustomization;onChange:(value:CharacterCustomization)=>void;completedQuizCount:number;totalQuizCount:number;onEquipRide?:(mode:TravelMode)=>void};
 const labels:Record<CustomizationKey,string>={costume:'Island costume',character:'Your character',face:'Face',body:'Body',clothing:'Kit',ball:'Dribbling ball',scooter:'Scooters',bike:'Bikes',moped:'Mopeds',jetpack:'Flight',bodyColor:'Body colour',skinTone:'Skin',eyes:'Eyes',mouth:'Mouth',hair:'Hair',hairColor:'Hair colour',build:'Build',headwear:'Headwear',headwearColor:'Headwear colour'};
 /** Rarely used fine-tuning, tucked behind More, in two-column order (Build | Headwear, Headwear colour | Body colour, Eyes | Mouth). */
@@ -67,6 +71,7 @@ export default function CharacterCustomizer({open,onOpenChange,value,onChange,co
  // Look | Backpack (user, Sep 28 2026). The backpack is a view of what the player owns (lib/town/backpack.ts); the starter kit is
  // granted once per save when the island first loads (this component mounts with the island).
  const [view,setView]=useState<'look'|'backpack'>('look');
+ const [backpackKept,setBackpackKept]=useState(false),keepBackpack=lagOn('panels')&&(backpackKept||view==='backpack');useEffect(()=>{if(view==='backpack'&&lagOn('panels'))setBackpackKept(true);},[view]);
  const [book,setBook]=useState<PlayerBookId|null>(null);
  useEffect(()=>{ensureStarterKit();},[]);
  const previews=useStorePreviews(open&&tab==='rides');
@@ -94,7 +99,8 @@ export default function CharacterCustomizer({open,onOpenChange,value,onChange,co
  <link rel="preload" as="image" href="/stories/paths/costume-coast.svg"/><link rel="preload" as="image" href="/stories/films/assets/entry-grain.png"/>
  <section className={`${styles.panel} ${shell.shell} ${shell.drawer}`}><header className={`${styles.header} ${shell.header}`}><div><h2 id="character-customizer-title">Make it yours</h2></div><DoneButton ref={close} className={styles.close} onDone={()=>onOpenChange(false)}/></header><div className={`${shell.body} ${styles.body}`}>
   <div className={styles.toggleLayout} data-view-toggle><CharacterToggle value={view} onChange={setView} label="Make it yours" options={[{value:'look',label:'Look'},{value:'backpack',label:'Backpack'}]}/></div>
-  {view==='backpack'?<Backpack active={open&&view==='backpack'} value={value} onEquip={(key,id)=>choose(key,id)} onWear={costume=>onChange({...value,costume})} onOpenBook={id=>setBook(id as PlayerBookId)} onShowCard={name=>{onOpenChange(false);showCardInBinder(name);}}/>:
+  {keepBackpack&&<KeptBackpack hidden={view!=='backpack'} active={open&&view==='backpack'} value={value} onEquip={(key,id)=>choose(key,id)} onWear={costume=>onChange({...value,costume})} onOpenBook={id=>setBook(id as PlayerBookId)} onShowCard={name=>{onOpenChange(false);showCardInBinder(name);}}/>}
+  {view==='backpack'?(keepBackpack?null:<Backpack active={open&&view==='backpack'} value={value} onEquip={(key,id)=>choose(key,id)} onWear={costume=>onChange({...value,costume})} onOpenBook={id=>setBook(id as PlayerBookId)} onShowCard={name=>{onOpenChange(false);showCardInBinder(name);}}/>):
   <div className={styles.layout} data-tab={tab}><div className={styles.previewColumn}>{tab==='character'?<CharacterPreview open={open} value={value} move={moveIndex}/>:<div className={styles.equipmentPreview} data-equipment-preview={previewItem.id}><StorePreview item={previewItem} src={previews[previewItem.id]}/></div>}
  <div className={styles.summary}><div><strong>{tab==='character'?`${preset==='female'?'Female':'Male'} · No. ${MAIN_PLAYER_NUMBER}`:previewItem.option.label}</strong><small>{tab==='character'?<><span className={styles.dragHint}>Drag the preview to turn. Your choices save automatically.</span>{costumed&&<span data-costume-note> Your island costume is on; choose No costume under More options to take it off.</span>}</>:`${labels[previewCategory]} · Select below to equip and save.`}</small></div></div>
  {tab==='character'&&<MoveArrows index={moveIndex} onChange={setMoveIndex}/>}

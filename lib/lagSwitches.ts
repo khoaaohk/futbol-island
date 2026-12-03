@@ -1,8 +1,8 @@
 /**
  * Play-lag switches (Dec 1 2026, comic-look audit/HITCHES-DEC1.md: measured causes of laggy play on a phone-class CPU). Each one removes a
  * hitch or per-frame cost with the same picture and the same play. res / free / players / gc default ON (`&lag_<name>=0` restores the old
- * behaviour for that one); compile and npc default OFF (release-2, Dec 1 bench: no gain / slightly worse; `&lag_compile=1` /
- * `&lag_npc=1` turn them on). `&lag=0` turns all off. The page's first read is kept (a later history.replaceState that drops the query does not flip a switch
+ * behaviour for that one); compile and npcfar default OFF (release-2, Dec 1 bench: no gain / slightly worse; `&lag_compile=1` /
+ * `&lag_npcfar=1` turn them on). `&lag=0` turns all off. The page's first read is kept (a later history.replaceState that drops the query does not flip a switch
  * mid-session); never throws (no window reads as "on").
  *   lag_res=0       the moving step changes renderer.setPixelRatio again at every start / stop of movement (canvas + render-target
  *                   reallocation, 50-83 ms each); on = hysteresis on the way up only: any movement or teleport drops at once (as
@@ -34,8 +34,6 @@
  *                   the finished picture in its own pass (one more full-size target); on = the smoother runs inside the ink pass
  *   lag_sharp=0     phones / tablets top out at 3.0 still / 2.5 moving after the step-up; on = 2.5 / 2.0, each heat tier one rung lower (quality.ts)
  *   lag_shallows=0  phones use the tier-0 clear window (100 m, 200 coral); on = the tier-1 one (70 m, 70 coral)
- *   lag_npc=1       (OFF by default; off = every townsperson updates every frame and rooftop.update runs at each call site); on = far townsfolk (> 60 m) every
- *                   2nd frame with doubled dt, rooftop.update once per rendered frame
  *   lag_field=0     (Dec 2) the lag field sends nothing (lib/perf/frameStats.ts: smoothness totals from real players' devices)
  *
  * Stadium lag (Dec 2 2026, _recovery-nov20/STADIUM-LAG-DEC2.md "fixes" + "verified"; rules in lib/town/stadiumLag.ts). feed, lights,
@@ -52,11 +50,21 @@
  *   lag_stadheat=0  (ON) the heat system's start-up check runs again on entering / leaving the stadium area (one existing tier down while
  *                   there if over budget, back up on leaving; never below tier 3, hysteresis)
  *   lag_stadres=1   (OFF, owner's call; superseded by the general pixel limit) phones above 2.0 draw at 2.0 inside the stadium area while a match is on; no effect at <= 2.0
+ *
+ *   lag_npcfar=1    (OFF by default: not identical; was lag_npc until Dec 2) far townsfolk (> 60 m) step their routine every 2nd frame with doubled dt
+ * JS-frame fixes (Dec 2 2026, _recovery-nov20/JS-FRAME-PROFILE-DEC2.md + LAG-JS-DEC2.md), default ON, each the same picture and play as off:
+ *   lag_npc=0       townsfolk routines search every actor for a partner / a body in the way with Math.hypot; on = the same decisions from
+ *                   a list of free actors and squared distances (lib/town/npcBehavior.ts `lean`)
+ *   lag_static=1    (OFF by default: identical, but no measured gain, LAG-JS-DEC2) static subtrees are checked against a snapshot and
+ *                   walked only when something in them changed (lib/graphics/staticTransforms.ts; dev check `?lag_static_check=1`)
+ *   lag_shvis=1     (OFF: no measured gain) the sun's shadow pass skips static subtrees with no shadow caster
+ *   lag_cull=1      (OFF: no measured gain) static regions whose box misses the camera are hidden before three's per-object cull
+ *   lag_panels=0    panels as before; on = the backpack stays mounted after its first open, memoised HUD icons / minimap
  */
-export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres';
+export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
-export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npc','warm','inkfold','feedfps','stadres'];/* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark */
+export const LAG_DEFAULT_OFF:readonly LagSwitch[]=['compile','npcfar','static','shvis','cull','warm','inkfold','feedfps','stadres'];/* rc-lag1 Dec 2: warm ships dark (no gain shown on the Mac, more flight hitches, +357 MB in one WebKit run): &lag_warm=1 per device; detail-budget: inkfold dark; lag-js: npc ON, npcfar/static/shvis/cull dark */
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name);try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();

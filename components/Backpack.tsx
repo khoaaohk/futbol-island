@@ -1,6 +1,6 @@
 'use client';
 import {OPEN_STAMP_BOOK,STAMPS} from '@/lib/town/islandStamps';
-import {useEffect,useMemo,useState,type ReactNode} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {bookReadable,type BackpackItem,type BackpackKind} from '@/lib/town/backpack';
 import {markBackpackSeen,useBackpack} from '@/lib/town/backpackStore';
 import {PLAYER_BOOKS} from '@/lib/books/catalog';
@@ -72,7 +72,7 @@ registerBackpackRenderer('trophy',trophyRenderer);
 const FALLBACK:Renderer={art:item=><span className={styles.fallback}>{item.label.slice(0,1)}</span>};
 
 const CARD_PREVIEW=12;
-export default function Backpack({active,...ctx}:BackpackActions&{active:boolean}){
+export default function Backpack({active,hidden,...ctx}:BackpackActions&{active:boolean;hidden?:boolean}){
  const {groups,seen,ready}=useBackpack();
  const [filter,setFilter]=useState<string>('all');
  const [allCards,setAllCards]=useState(false);
@@ -82,12 +82,15 @@ export default function Backpack({active,...ctx}:BackpackActions&{active:boolean
  const [fresh,setFresh]=useState<ReadonlySet<string>>(()=>new Set());
  useEffect(()=>{if(!active||!ready)return;const unseen=items.filter(i=>!seen.has(i.id)).map(i=>i.id);if(!unseen.length)return;
   setFresh(prev=>new Set([...prev,...unseen]));markBackpackSeen(unseen);},[active,ready,items,seen]);
+ // lag_panels: kept mounted while hidden (CharacterCustomizer); each show starts as a fresh mount did (state, Konbini / toy shelf remount).
+ const [shows,setShows]=useState(0),wasHidden=useRef(hidden===true);
+ useLayoutEffect(()=>{const h=hidden===true;if(wasHidden.current&&!h){setFilter('all');setAllCards(false);setStatus('');setFresh(new Set());setShows(n=>n+1);}wasHidden.current=h;},[hidden]);
  const needsGear=active&&groups.some(g=>g.kind==='ride'&&g.items.length>0);
  const needsCostumes=active&&groups.some(g=>g.kind==='costume'&&g.items.length>0);
  const gear=useGearCache(needsGear),costumes=useCostumePreviews(needsCostumes,ctx.value);
  const art={gear,costumes};
  const total=items.length,shown=filter==='all'?groups:groups.filter(g=>g.kind===filter);
- return <section className={styles.backpack} aria-labelledby="backpack-title" data-backpack>
+ return <section className={styles.backpack} aria-labelledby="backpack-title" data-backpack style={hidden?{display:'none'}:undefined}>
   <header className={styles.head}>
    <div><h3 id="backpack-title">Your backpack</h3><p>{total} {total===1?'item':'items'}. Everything you collect lands here: tap an item to use it.</p></div>
   </header>
@@ -101,7 +104,7 @@ export default function Backpack({active,...ctx}:BackpackActions&{active:boolean
     <div className={styles.groupHead}><h4 id={`backpack-${g.kind}`}>{g.label} <span className={styles.count}>{g.kind==='toy'?<ToyCount/>:g.items.length}</span></h4>
      {cards&&g.items.length>0&&<button type="button" className={styles.secondary} onClick={()=>ctx.onShowCard(g.items[0].ref)}>Open my binder</button>}</div>
     <p className={styles.lesson}>{g.items.length?g.lesson:g.emptyHint}</p>
-    {g.kind==='stamp'?<div className={styles.stamps} data-backpack-stamps><button type="button" className={styles.secondary} data-backpack-stamp-book onClick={()=>window.dispatchEvent(new CustomEvent(OPEN_STAMP_BOOK,{detail:{}}))}>Open Island stamp book · {g.items.length} of {STAMPS.length}</button>{g.items.length>0&&<p className={styles.lesson}>{g.items.map(i=>i.label).join(' · ')}</p>}</div>:g.kind==='konbini'?<KonbiniCollection/>:g.kind==='toy'?<div className={styles.toys} data-backpack-toys><ToyShelfGrid heading="h5" idPrefix="backpack-toy"/>{active&&<GashaponToyLayer nested/>/* the 3D viewer opens inside Make it yours (a modal dialog) */}</div>:g.items.length?<ul className={styles.grid} role="list">{list.map(item=>{const action=r.action?.(item,ctx)??null;const isNew=fresh.has(item.id);
+    {g.kind==='stamp'?<div className={styles.stamps} data-backpack-stamps><button type="button" className={styles.secondary} data-backpack-stamp-book onClick={()=>window.dispatchEvent(new CustomEvent(OPEN_STAMP_BOOK,{detail:{}}))}>Open Island stamp book · {g.items.length} of {STAMPS.length}</button>{g.items.length>0&&<p className={styles.lesson}>{g.items.map(i=>i.label).join(' · ')}</p>}</div>:g.kind==='konbini'?<KonbiniCollection key={shows}/>:g.kind==='toy'?<div className={styles.toys} data-backpack-toys><ToyShelfGrid key={shows} heading="h5" idPrefix="backpack-toy"/>{active&&<GashaponToyLayer nested/>/* the 3D viewer opens inside Make it yours (a modal dialog) */}</div>:g.items.length?<ul className={styles.grid} role="list">{list.map(item=>{const action=r.action?.(item,ctx)??null;const isNew=fresh.has(item.id);
      const source=item.source==='starter'?'Starter':item.source==='bought'?'Bought':'Earned';
      return <li key={item.id}><button type="button" className={styles.tile} data-backpack-item={item.id} data-kind={item.kind} data-active={action?.active||undefined}
       aria-label={`${item.label}${item.detail?`, ${item.detail}`:''}. ${source}.${isNew?' New.':''}${action?` ${action.verb}.`:''}`}
