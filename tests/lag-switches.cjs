@@ -9,11 +9,11 @@ let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){f
 
 ok('lagOn: res/free/players/gc default on (lag_<name>=0 off); compile/npc default OFF (lag_<name>=1 on); lag=0 all off',()=>{
  const L=load('lib/lagSwitches.ts');
- for(const n of ['res','free','players','gc','area','gov','px','flyres']){/* lag-pixels Dec 2: px + flyres default on */assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
- for(const n of ['compile','npc','warm']){/* rc-lag1: warm dark */assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
- assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npc','warm']);
- // Dec 2 (lag field, lib/perf/frameStats.ts): `field` is a measurement switch, default ON; lag_field=0 (or lag=0) sends nothing
- assert.equal(L.lagOn('field',''),true);assert.equal(L.lagOn('field','?lag_field=0'),false);assert.equal(L.lagOn('field','?lag=0'),false);
+  for(const n of ['res','free','players','gc','area','gov','px','flyres','seabed','ocean','sharp','shallows']){/* lag-pixels Dec 2: px + flyres default on; detail-budget: seabed ocean sharp shallows */assert.equal(L.lagOn(n,''),true);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=0'),true);}
+  for(const n of ['compile','npc','warm','inkfold']){/* rc-lag1: warm dark; detail-budget: inkfold dark */assert.equal(L.lagOn(n,''),false);assert.equal(L.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(L.lagOn(n,'?lag_'+n+'=1'),true);assert.equal(L.lagOn(n,'?lag_'+n+'=1&lag=0'),false);assert.equal(L.lagOn(n,'?lag_other=1'),false);}
+  assert.deepEqual([...L.LAG_DEFAULT_OFF],['compile','npc','warm','inkfold']);
+  // Dec 2 (lag field, lib/perf/frameStats.ts): `field` is a measurement switch, default ON; lag_field=0 (or lag=0) sends nothing
+  assert.equal(L.lagOn('field',''),true);assert.equal(L.lagOn('field','?lag_field=0'),false);assert.equal(L.lagOn('field','?lag=0'),false);
 });
 
 ok('lag_res: immediate drop / 1.5 s settle / 3 s from drop to rise; off = old behaviour; menus and caps immediate',()=>{

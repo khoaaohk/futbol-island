@@ -7,6 +7,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const {createLoader}=require('./summit-harness.cjs');
 const T=require('three');
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+// detail-budget (Dec 2 2026): these cases pin the window as it was (lag_ocean / lag_seabed / lag_shallows off); the frame path is in tests/detail-budget.cjs
+globalThis.window??={location:{search:'?lag_ocean=0&lag_seabed=0&lag_shallows=0'}};
 const load=createLoader();
 const WS=load('lib/graphics/waterSurface.ts'),SC=load('lib/graphics/swimClear.ts'),CW=load('lib/town/water/clearWindow.ts'),UW=load('lib/town/fishing/underwater.ts');
 

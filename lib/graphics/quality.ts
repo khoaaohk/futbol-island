@@ -1,5 +1,6 @@
 import { comicOn, urlSearch } from './comicLook';
 import { pxDecide, pxClamp } from './lagPixels';
+import { sharpDecide, sharpShiftNow, SHARP_TOP } from './detailBudget';
 import { graphicsCrashLevel as crashLevel, resumedThisSession, stepUpPinned } from '../playSession';/* crashmark-fix (v): no penalty while the pre-built island is the next try */
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
@@ -63,7 +64,7 @@ export const CRASH_TWICE_RATIO = 1.25, CRASH_TWICE_SHADOW = 512;
 export const COMIC_PHONE_CAP = 2.0, PHONE_STEP_UP = true, PHONE_FULL_FROM_START = false, STEP_UP_AFTER_MS = 20_000;
 let steppedUp = false, stepBlocked = false;
 /** Town: the session ran smoothly; lift the start cap (call motionResolution.setTier after; playSession.markSteppingUp first). */
-export function stepUpSharp() { if (!stepBlocked) { steppedUp = true; if (typeof pxDecide === 'function') pxDecide(); /* lag_px: the pixel budget (lagPixels.ts) */ } }
+export function stepUpSharp() { if (!stepBlocked) { steppedUp = true; if (typeof pxDecide === 'function') pxDecide(); /* lag_px: the pixel budget (lagPixels.ts) */ if (typeof sharpDecide === 'function') sharpDecide(); /* lag_sharp (detailBudget.ts) */ } }
 /** The heat governor / start-up guard stepped this session down: no step-up to the screen ratio for the rest of it. */
 export function blockStepUp() { stepBlocked = true; steppedUp = false; }
 export const stepUpAllowed = () => !sharpForced() && PHONE_STEP_UP && !PHONE_FULL_FROM_START && !steppedUp && !stepBlocked && !crashLevel() && !stepUpPinned() && !resumedThisSession();
@@ -108,7 +109,7 @@ export function forcedMoveStep(): number | null {
   try { const raw = new URLSearchParams(urlSearch()).get('step'); if (raw === null || raw === '') return null; const v = Number(raw); return [0, .25, .5, .75].includes(v) ? v : null; } catch { return null; }
 }
 export function comicPhoneLadder(tier: number, dpr: number) {
-  const t = Math.max(0, Math.min(4, tier | 0)), sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[t], lostPageCap()), step = forcedMoveStep() ?? (sharp > 2.25 ? COMIC_TIER_STEP[t] : COMIC_NOTCH)/* the 0.5 moving step was tuned for 3.0 / 2.5; at the 2.0 start cap and below, one notch (no grain while walking) */;
+  const t0 = Math.max(0, Math.min(4, tier | 0)), t = typeof sharpShiftNow === 'function' && sharpShiftNow() && lostPageCap() > SHARP_TOP ? Math.min(4, t0 + sharpShiftNow()) : t0/* lag_sharp: one rung lower after the step-up (detailBudget.ts) */, sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[t], lostPageCap()), step = forcedMoveStep() ?? (sharp > 2.25 ? COMIC_TIER_STEP[t] : COMIC_NOTCH)/* the 0.5 moving step was tuned for 3.0 / 2.5; at the 2.0 start cap and below, one notch (no grain while walking) */;
   const rung = { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - step)) };
   return typeof pxClamp === 'function' ? pxClamp(rung) : rung/* lag_px: <= 2.6 MP after the step-up (lagPixels.ts) */;
 }

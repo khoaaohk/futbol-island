@@ -39,6 +39,8 @@ export const pxMp=(cssW:number,cssH:number,ratio:number)=>Math.round(cssW*cssH*r
 let cap=Infinity,decided=false;const work:number[]=[];
 /** The cap in force (Infinity = none). quality.ts comicPhoneLadder clamps every ratio to it. */
 export const pxCapNow=()=>cap;
+/** The start period's frame-work samples (detailBudget.ts lag_sharp uses the same strong-phone rule). */
+export const pxWork=():readonly number[]=>work;
 /** islandHeat.afterRender (phones, real play frames, before the step-up): one rendered frame's work (ms). */
 export function pxSample(ms:number){if(decided||!(ms>=0))return;work.push(ms);if(work.length>PX_KEEP)work.shift();}
 /** quality.ts stepUpSharp (once, at the step-up): decide the cap. Inputs default to the page's (screen points: the largest the canvas can

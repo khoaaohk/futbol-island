@@ -6,7 +6,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),T=require('node:module').createRequire(base+'/package.json')('three');
-const G={Math,Map,Set,WeakMap,Uint8Array,Uint16Array,Uint32Array,Int8Array,Int16Array,Int32Array,Float32Array,Float64Array,console,JSON,Number,Object,Array,String,Symbol,Error,Promise,Date,RegExp,isFinite,parseFloat,parseInt,Infinity,NaN};
+const G={Math,Map,Set,WeakMap,Uint8Array,Uint16Array,Uint32Array,Int8Array,Int16Array,Int32Array,Float32Array,Float64Array,console,JSON,Number,Object,Array,String,Symbol,Error,Promise,Date,RegExp,isFinite,parseFloat,parseInt,Infinity,NaN,URLSearchParams};
 const loaded=new Map();function load(file){file=path.resolve(base,file);if(loaded.has(file))return loaded.get(file);const mod={exports:{}};loaded.set(file,mod.exports);
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText,{...G,exports:mod.exports,module:mod,
   require:id=>id==='three'?T:id.startsWith('@/')?load(resolveTs(path.resolve(base,id.slice(2)))):id.startsWith('.')?load(resolveTs(path.resolve(path.dirname(file),id))):require(id)});loaded.set(file,mod.exports);return mod.exports;}
@@ -14,6 +14,8 @@ const resolveTs=p=>fs.existsSync(p+'.ts')?p+'.ts':fs.existsSync(p+'.tsx')?p+'.ts
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 
+// detail-budget (Dec 2 2026): pins the dive preview's whole-sea blend (lag_ocean off); the frame path is in tests/detail-budget-window.cjs
+G.window={location:{search:'?lag_ocean=0&lag_seabed=0&lag_shallows=0'}};
 const D=load('lib/town/water/diveSpots.ts'),WS=load('lib/graphics/waterSurface.ts'),P=load('lib/graphics/divePreview.ts'),UW=load('lib/town/fishing/underwater.ts');
 
 ok('the ocean patch: a wide soft noise-broken edge (no rim line), see-through only by uDiveClear, light net over the shoal; still 2 slots',()=>{
