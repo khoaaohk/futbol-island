@@ -2,7 +2,7 @@ import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {lagOn} from '../lagSwitches';
+import {lagOn} from '../lagSwitches';import {machineTris} from './machineTris';
 import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './areaResidency';
 import {chunkToGeometry} from './islandPacksThree';
@@ -246,31 +246,15 @@ const tick=yieldTask;// prebuilt-5: a MessageChannel task (islandPacks.ts yieldT
  *  chunks are freed DURING the build, before the machines (and that reader) exist, so it saw no blocker (lift 0 instead of 0.1 m).
  *  Keep, before the free, each chunk's local-space triangles within MACHINE_KEEP_M of any machine (geometryCopies earlyKeptTris; the
  *  reader's own zones are the close-up wedges, all inside this box). */
-const MACHINE_KEEP_M=14,machineBoxes:T.Box3[]=[],IDENTITY4=new T.Matrix4();
+const MACHINE_KEEP_M=14,machineBoxes:T.Box3[]=[];
 /** pack-place: lag_packfast read once per page (the stream's hot loops ask per chunk). */
 let packFastQ:boolean|null=null;const packFastOn=()=>packFastQ??=lagOn('packfast');
 export function keepMachineTris(meshes:T.Mesh[]){
  if(!machineBoxes.length)for(const m of VENDING_MACHINES)machineBoxes.push(new T.Box3(new T.Vector3(m.x-MACHINE_KEEP_M,m.y-2,m.z-MACHINE_KEEP_M),new T.Vector3(m.x+MACHINE_KEEP_M,m.y+9,m.z+MACHINE_KEEP_M)));
- const bb=new T.Box3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),tb=new T.Box3();
+ const bb=new T.Box3();
  for(const mesh of meshes){const g=mesh.geometry,pos=g.getAttribute('position') as T.BufferAttribute|undefined,idx=g.index;if(!pos||earlyKeptTris.has(g)||isFreed(pos))continue;
   if(!g.boundingBox)g.computeBoundingBox();bb.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld);const near=machineBoxes.filter(z=>z.intersectsBox(bb));if(!near.length)continue;
-  const n=(idx?idx.count:pos.count)/3|0,out:number[]=[];
-  // pack-place (lag_packfast): identity world matrix + plain Float32 xyz: the same triangle test on the raw arrays (Box3.applyMatrix4 of
-  // an identity matrix returns the same box: 8 corner transforms + setFromPoints per triangle were ~60 ms of a Pixel-4x placement)
-  const pa=pos.array,ia=idx?.array;
-  if(packFastOn()&&pa instanceof Float32Array&&pos.itemSize===3&&!pos.normalized&&!(pos as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&mesh.matrixWorld.equals(IDENTITY4)&&(!ia||ia instanceof Uint16Array||ia instanceof Uint32Array)){
-   const nz=near.map(z=>[z.min.x,z.min.y,z.min.z,z.max.x,z.max.y,z.max.z]);
-   for(let t=0;t<n;t++){const i0=(ia?ia[t*3]:t*3)*3,i1=(ia?ia[t*3+1]:t*3+1)*3,i2=(ia?ia[t*3+2]:t*3+2)*3;
-    const ax=pa[i0],ay=pa[i0+1],az=pa[i0+2],bx=pa[i1],by=pa[i1+1],bz=pa[i1+2],cx=pa[i2],cy=pa[i2+1],cz=pa[i2+2];
-    const x0=Math.min(ax,bx,cx),x1=Math.max(ax,bx,cx),y0=Math.min(ay,by,cy),y1=Math.max(ay,by,cy),z0=Math.min(az,bz,cz),z1=Math.max(az,bz,cz);
-    let hit=false;for(const z of nz)if(x1>=z[0]&&x0<=z[3]&&y1>=z[1]&&y0<=z[4]&&z1>=z[2]&&z0<=z[5]){hit=true;break;}
-    if(hit)out.push(ax,ay,az,bx,by,bz,cx,cy,cz);}
-   if(out.length)earlyKeptTris.set(g,new Float32Array(out));continue;}
-  for(let t=0;t<n;t++){const i0=idx?idx.getX(t*3):t*3,i1=idx?idx.getX(t*3+1):t*3+1,i2=idx?idx.getX(t*3+2):t*3+2;
-   a.fromBufferAttribute(pos,i0);b.fromBufferAttribute(pos,i1);c.fromBufferAttribute(pos,i2);
-   tb.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c).applyMatrix4(mesh.matrixWorld);if(!near.some(z=>z.intersectsBox(tb)))continue;
-   out.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);}
-  if(out.length)earlyKeptTris.set(g,new Float32Array(out));}
+  const out=machineTris(pos,idx,mesh.matrixWorld,near,packFastOn());if(out)earlyKeptTris.set(g,out);}
 }
 /** `&pblazy=0`: the backdrop built during the stream as before (A/B). */
 const lazyBackdropOn=()=>{try{return new URLSearchParams(urlSearch()).get('pblazy')!=='0';}catch{return true;}};
