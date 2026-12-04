@@ -15,7 +15,12 @@ island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q]
   Counts per spot: island chunk meshes present / filled / live / in view / drawn (renderer hook), chunk triangles drawn, chunk pixel cover
   (render with vs without chunk meshes), non-chunk objects drawn; named landmarks by name; __fiArea state.
   FAIL: A below the committed baseline (island-presence-baseline.json, per profile + path) ; B or C below A at any spot ; any in-view live
-  chunk not drawn ; a named landmark gone ; area streaming stuck / spots not resident at C ; console errors ; pb:fallback beacons.
+  chunk not drawn ; a named landmark gone ; area streaming stuck / spots not resident at C ; console errors ; pb:fallback beacons ;
+  area-refill (Dec 4 2026): an EMPTY island chunk (slot with no vertices) within the keep ring (150 m) of the player or in the game
+  camera's view, at C (after 60 s standing) any = FAIL, at B (2 s after the tour stops) more than --empty-b (default 0) = FAIL.
+  --landing[=walk|stand|map]: the phone's flight only (AREA-REFILL-DEC4.md): fly --minutes round the island, fly back to the Arcade
+  street (100,-52.8) and land, then empty chunks near the player at landing / +2 / +10 / +30 / +60 / +120 s (stand, walk a loop or map
+  travel to the Square at +2 s); no inventories.
   Variants (each a full tour, default normal,offline): offline = a warm first visit, then the same tab reloads with navigator.onLine forced
   false (the owner's Chrome on Dec 3); offline-cold = onLine false from the first byte (the device build takes over: pb:fallback = FAIL). Area check:
   __fiArea() must reach phase 'resident' (desktop: resident = packs) within --area-s (60) s of Play, and desktop every pack again at C.
@@ -57,7 +62,7 @@ const SPOTS = [
   ['coral-cay', 612, -160, 60], ['west-park', -264, 14, 50, 4], ['harbour', 108, 196, 50],
 ].map(([id, x, z, r, y, cam]) => ({ id, x, z, r, y: y || 0, cam }));
 const LOOP = [[103, -20], [170, -177], [15, -204], [-205, -30], [-303, -30], [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
-const SPAWN = [103, -20];
+const SPAWN = [103, -20], LANDING = [100, -52.8], EMPTY_B = c.num('empty-b', 0);
 
 const READY = () => !!(document.querySelector('[data-job-wallet]') && window.__fi2 && window.__fi2.world && window.__fi2.scene && !document.querySelector('[data-island-return-loading]'));
 async function playIn(p, timeout = 200000) { // L.play without the teleport requirement (production hosts have no move hooks)
@@ -130,6 +135,21 @@ async function fly(p, ms, { boost = true, onHalf = null } = {}) {
   }
   await hold([]);
   return { s: Math.round((Date.now() - t) / 1000), laps, passed, skipped, wp: wi, of: LOOP.length, metres: Math.round(metres), taps };
+}
+async function flyTo(p, x, z, maxMs = 90000) { // jetpack steer to (x, z) (boost when far), then drop to the ground (walk)
+  let held = new Set(); const t = Date.now(); let lastTap = 0, tSet = 0;
+  const hold = async keys => { for (const k of held) if (!keys.includes(k)) await p.keyboard.up(k).catch(() => {}); for (const k of keys) if (!held.has(k)) await p.keyboard.down(k).catch(() => {}); held = new Set(keys); };
+  let q = null;
+  while (Date.now() - t < maxMs) {
+    await p.waitForTimeout(100); q = await pos(p); const f = await camFwd(p); if (!q || q.__err || !f || f.__err) continue;
+    const gx = x - q.x, gz = z - q.z, d = Math.hypot(gx, gz); if (d < 6) break;
+    if (d > 220 && Date.now() - lastTap >= 700) { lastTap = Date.now(); p.keyboard.press('Space', { delay: 60 }).catch(() => {}); }
+    const r = [-f[1], f[0]], dirs = COMBOS.map(k => { let vx = 0, vz = 0; for (const key of k) { const v = key === 'ArrowUp' ? f : key === 'ArrowDown' ? [-f[0], -f[1]] : key === 'ArrowRight' ? r : [-r[0], -r[1]]; vx += v[0]; vz += v[1]; } const l = Math.hypot(vx, vz) || 1; return (vx * gx + vz * gz) / (l * d); });
+    const keys = COMBOS[dirs.indexOf(Math.max(...dirs))]; if (keys.join() !== [...held].join() && Date.now() - tSet > (d < 40 ? 100 : 300)) { tSet = Date.now(); await hold(keys); }
+  }
+  await hold([]); await walkMode(p);
+  for (let i = 0; i < 60; i++) { await p.waitForTimeout(250); q = await pos(p); if (q && !q.__err && q.y < 1.5) break; }
+  return { s: Math.round((Date.now() - t) / 1000), at: q && !q.__err ? [Math.round(q.x), Math.round(q.y), Math.round(q.z)] : null };
 }
 async function parachute(p) {
   await ev(p, () => { const f = window.__fi2; if (f.rideRef && f.rideRef.current !== 'jetpack') f.selectRide('jetpack'); }); await p.waitForTimeout(2000);
@@ -252,15 +272,35 @@ async function session(profile, query, mode, variant = 'normal') {
       if (c.opt['reload-mid']) { await p.reload({ waitUntil: 'domcontentloaded' }); loads++; res.reload = await playIn(p); await p.waitForTimeout(6000); }
     };
     res.flight = await fly(p, MIN * 60000, { boost: true, onHalf: (c.opt.sabotage || c.opt['reload-mid']) ? onHalf : null }); say('  flight', JSON.stringify(res.flight));
+    if (c.opt.landing) { // area-refill: the phone's flight, then the landing timeline (no inventories)
+      const after = typeof c.opt.landing === 'string' ? c.opt.landing : 'stand';
+      res.back = await flyTo(p, ...LANDING); say('  landed', JSON.stringify(res.back)); res.after = after; res.timeline = []; const tL = Date.now();
+      let walking = null;
+      for (const at of [0, 2, 10, 30, 60, 120]) {
+        while (Date.now() - tL < at * 1000) await p.waitForTimeout(100);
+        const e = await ev(p, () => window.__ipEmpty(150, 220)); res.timeline.push({ at, ...e }); say(`  +${at}s`, JSON.stringify(e).slice(0, 400));
+        if (at === 2 && after === 'map') res.map = await mapTravel(p, /square/);
+        if (at === 2 && after === 'walk') walking = (async () => { const pts = [[100, -20], [60, -20], [60, -52], [100, -52.8]]; for (let i = 0; Date.now() - tL < 118000; i++) await flyTo(p, ...pts[i % pts.length], 20000).catch(() => {}); })(); // walk mode: steer on foot
+      }
+      if (walking) await walking.catch(() => {});
+      const tl = res.timeline, at = k => tl.find(r => r.at === k) || {};
+      for (const k of [10, 30, 60, 120]) { const r = at(k); if ((r.ring || 0) + (r.view || 0) > 0) res.rows.push({ spot: '(landing)', kind: `empty chunks near the player at +${k} s (ring / view)`, expected: 0, C: `${r.ring} / ${r.view} ${JSON.stringify(r.why || {}).slice(0, 160)}`, vs: '-' }); }
+      res.ms = Date.now() - t0; res.errs = w.errs; return res;
+    }
     res.chute = await parachute(p); say('  chute', JSON.stringify(res.chute));
     res.train = await train(p, move); say('  train', JSON.stringify(res.train));
     res.room = await room(p, move); say('  room', JSON.stringify(res.room));
     if (move) await tp(p, ...SPAWN); else res.back = await mapTravel(p, /square/);
     const gameB = await ev(p, ([x, z]) => window.__ipGame(x, z, 400, 2000), SPAWN); // the real frame first, before any visit
     if (c.opt['tour-only']) { res.ms = Date.now() - t0; res.errs = w.errs; return res; }
+    // area-refill (Dec 4 2026): 2 s after the tour stops, empty chunks in the keep ring / in view (B), before any visit moves the player
+    await p.waitForTimeout(2000); res.emptyB = await ev(p, () => window.__ipEmpty(150, 220));
     const B = await inventory(p, 'B', move); res.B = slim(B); res.gameB = gameB;
     if (move) await tp(p, ...SPAWN); await walkMode(p); await p.waitForTimeout(c.num("stand", 60) * 1000);
+    res.emptyC = await ev(p, () => window.__ipEmpty(150, 220)); // before the C visits move the player
     const C = await inventory(p, 'C', move); res.C = slim(C);
+    for (const [tag, e, max] of [['B', res.emptyB, EMPTY_B], ['C', res.emptyC, 0]]) if (e && !e.__err && (e.ring || 0) + (e.view || 0) > max)
+      res.rows.push({ spot: `(player ${e.x},${e.z})`, kind: `area: empty chunks in the keep ring / in view at ${tag}`, expected: max ? '<= ' + max : 0, [tag]: `ring ${e.ring} view ${e.view} n200 ${e.n200} ${JSON.stringify(e.why || e.keys).slice(0, 140)}`, vs: '-' });
     // area sanity at C: idle and not stuck (same pending count, no fill progress over 4 s), every spot's slots filled on its visit
     const a1 = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); await p.waitForTimeout(4000); const a2 = await ev(p, () => (window.__fiArea ? window.__fiArea() : null));
     res.area = a2;
@@ -313,6 +353,8 @@ L.run('island-presence', async () => {
   for (const prof of profs) for (const v of variants) {
     say(`profile ${prof} ${v}`); const r = await session(prof, c.str('query', ''), 'tour', v); all.push(r);
     console.log(`  ${prof} ${v} ${r.rows.length ? 'FAIL ' + r.rows.length : 'PASS'} ${(r.ms / 1000).toFixed(0)} s path ${r.path} area-load ${JSON.stringify(r.areaLoad)} laps ${r.flight ? r.flight.laps : '-'} train ${r.train ? r.train.rode : '-'} room ${JSON.stringify(r.room)}`);
+    const em = e => e && !e.__err ? `r${e.ring}/v${e.view}/n${e.n200}` : '-';
+    console.log(`    empty near the player (ring / view / 200 m): ${r.timeline ? r.timeline.map(t => '+' + t.at + 's ' + em(t)).join(' ') : 'B ' + em(r.emptyB) + ' C ' + em(r.emptyC)}`);
     out(`    ${r.profile} ${r.variant} flight ${JSON.stringify(r.flight)} chute ${JSON.stringify(r.chute)} train ${JSON.stringify(r.train)} loads ${r.loads} ${r.notes.join('; ')}`);
     if (r.rows.length) { console.log(`FAIL ${r.profile} ${r.variant} (${r.path}):`); console.log(L.table(r.rows, ['spot', 'kind', 'expected', 'A', 'B', 'C', 'vs'])); if (r.shots.length) console.log('shots: ' + path.dirname(r.shots[0])); }
     try { fs.writeFileSync(path.join(OUT, 'last.json'), JSON.stringify(all, null, 1)); } catch {}

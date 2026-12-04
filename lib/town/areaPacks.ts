@@ -167,7 +167,11 @@ export type ResidencyInput={packs:readonly (AreaPack&{arr?:number})[];resident:R
  /** packs the view needs now (missing chunks in the frustum) */urgent?:ReadonlySet<string>;
  /** false = fill only (desktop: everything ends resident, nothing released) */release:boolean;fillR?:number;releaseR?:number;keepR?:number;budget?:number;
  /** churn fix (Dec 1 night): packs filled too recently to release (minimum residency) */young?:ReadonlySet<string>;
- /** churn fix: distance release only while the resident decoded bytes pass this fraction of the budget (undefined = always) */pressure?:number};
+ /** churn fix: distance release only while the resident decoded bytes pass this fraction of the budget (undefined = always) */pressure?:number;
+ /** area-refill (Dec 4 2026, AREA-REFILL-DEC4.md): nearest first under the budget: a pack within fillR that does not fit may release
+  *  resident packs further than it by more than EVICT_MARGIN (never urgent / young, beyond keepR) to make room. Off while flying. */evict?:boolean};
+/** area-refill: a pack evicts only packs at least this much further than itself (no ping-pong between neighbours while walking). */
+export const EVICT_MARGIN=20;
 /**
  * One residency step: which packs to request (in order) and which to release. Fill: every pack within fillR (+extraR) of the player,
  * of the player `lead` s ahead, or within r of a point; with release off every pack is wanted (nearest first). Release (low-memory
@@ -193,7 +197,11 @@ export function planResidency(i:ResidencyInput):{fetch:string[];release:string[]
   if(used>budget)for(const r of res.filter(r=>!release.includes(r.p.id)&&r.d>keepR&&!urg(r.p.id)).sort((a,b)=>b.d-a.d)){if(used<=budget)break;release.push(r.p.id);used-=r.p.arr??0;}
   // 3 fill nearest first within fillR while the budget allows (urgent packs always): what the budget squeezed out is not refetched
   fetch=[];for(const id of order){const p=byId.get(id)!,a=p.arr??0;if(release.includes(id))continue;
-   if(!p.tile||urg(id)){fetch.push(id);used+=a;continue;}if(dist(p)<=fillR&&used+a<=budget){fetch.push(id);used+=a;}}
+   if(!p.tile||urg(id)){fetch.push(id);used+=a;continue;}const dp=dist(p);if(dp>fillR)continue;
+   if(used+a>budget&&i.evict){const take:{p:AreaPack&{arr?:number};d:number}[]=[];let free=0;
+    for(const r of res.filter(r=>!release.includes(r.p.id)&&!urg(r.p.id)&&r.d>keepR&&r.d>dp+EVICT_MARGIN).sort((x,y)=>y.d-x.d)){if(used-free+a<=budget)break;take.push(r);free+=r.p.arr??0;}
+    if(used-free+a<=budget)for(const r of take){release.push(r.p.id);used-=r.p.arr??0;}}
+   if(used+a<=budget){fetch.push(id);used+=a;}}
  }
  // points first (a travel hold / viewer waits on them), then the rest in phase-2 order
  if(pts.length){const near=fetch.filter(id=>{const p=byId.get(id)!;return pts.some(q=>packDistance(p,q.x,q.z)<=q.r);});const s=new Set(near);fetch=[...near,...fetch.filter(id=>!s.has(id))];}
