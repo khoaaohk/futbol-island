@@ -234,7 +234,6 @@ function ballTruth(kind,k,side,run){
 // 22-move table): listed here so the ratchet blocks NEW failures and each fixed move must delete it.
 const KNOWN={
  cruyffTurn:{fails:['A1', 'A2', 'A5', 'A22'],pen:0},
- stepover:{fails:['A1', 'A5'],pen:0}, // dec4g: A22 fixed (rolling ball, jog approach, low step); traded for an 8 mm berth of the stepping shin (needs 20, no contact) and a 36 mm knee (limit 35): open
  dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
  insideCut:{fails:['A5'],pen:0}, // dec4g: A22 fixed (rolling ball, jog in, 70 deg chop, exit 2.3 m/s); traded for a 40 mm knee at p 1.11 (the gait taking over at speed in the run-out): open
  bodyFeint:{fails:['A22'],pen:0},

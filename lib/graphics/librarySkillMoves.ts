@@ -203,18 +203,22 @@ const MOVES:Record<SkillMove,MoveDef>={
     // (dec4g, after the Dec 4 audit) jogs in at 2.5 m/s (entryV, lead-in) onto a ball that ROLLS from the first frame (rollBall: it
     // slows on the grass, nothing moves it until the other boot's touch); the bean slows into the move; the step is a LOW circle
     // (ankle <= ~15 cm) close round the front of the rolling ball, from its inside to its outside, never touching it.
+    // (dec4h) the circle clears the ball by >= 20 mm with the whole leg (A1, no KNOWN entry): the hips shift over the planted foot
+    // (travelX -.1, the support plants wider) so the stepping foot has room on the ball's inside; the ball (1.1 m/s, grass .4 m/s^2)
+    // is caught up to ~.22 m ahead of the hips as the foot crosses its front, and the hips dip (.09) there for reach; the circle's
+    // outward sweep is kept small so the drawn boot lands at .45 (not late across the ball); the touching boot turns in a little more.
     hold:[0,0,.15,0,.16,1,.44,1,.46,-1,.64,-1,.66,1,.82,1,.84,-1,.9,-1,.94,0],
-    s:{w:[0,0,.07,0,.16,1,.45,1,.62,1,.86,1,.94,0],x:[.16,.12,.2,0,.24,-.15,.28,-.18,.31,.12,.35,.36,.4,.33,.45,.3,.62,.31,.74,.2,.84,.12],z:[.16,-.12,.2,.06,.24,.23,.28,.48,.31,.63,.35,.44,.4,.28,.45,.28,.62,.1,.74,.2,.84,.3],lift:[.16,.04,.2,.06,.24,.07,.28,.07,.31,.065,.35,.06,.4,.04,.45,0,.62,0,.72,.12,.84,0],toe:[.16,0,.3,.35,.45,0],
+    s:{w:[0,0,.07,0,.16,1,.45,1,.62,1,.86,1,.94,0],x:[.16,.07,.2,-.03,.24,-.15,.28,-.16,.31,.12,.34,.38,.37,.42,.4,.35,.45,.3,.62,.16,.74,.2,.84,.12],z:[.16,-.04,.2,.13,.24,.26,.28,.4,.31,.56,.34,.52,.37,.36,.4,.29,.45,.28,.62,.25,.74,.2,.84,.3],lift:[.16,.06,.2,.1,.24,.08,.28,.07,.31,.065,.34,.06,.37,.045,.4,.02,.45,0,.62,0,.72,.12,.84,0],toe:[.16,0,.3,.35,.45,0],
       // (Feet) the boot wraps the ball as it circles: toe in across the front, sole tilted toward the ball, then it opens to land
       yaw:[.16,0,.22,-.3,.27,-.6,.32,-.8,.37,-.5,.41,0,.45,.35,.52,.2],roll:[.16,0,.24,-.2,.31,-.38,.38,-.1,.45,0]},
-    o:{w:[.03,0,.1,1,.7,1,.78,0],x:[.03,-.12,.12,-.17,.47,-.12,.53,-.08,.5797,PIN,.66,-.24],z:[.03,0,.12,.2,.47,-.2,.53,.04,.5797,PIN,.66,.32],lift:[.03,.04,.07,.06,.11,0,.47,0,.53,.08,.5797,PIN,.61,.035,.645,0],
-      yaw:[.47,0,.53,-.5,.58,-.7,.66,-.2,.74,0],roll:[.47,0,.58,-.28,.66,0]},
-    body:{pelvisDrop:[0,0,.3,.06,.46,.08,.58,.04,1,0],torsoRoll:[0,0,.16,.05,.3,-.12,.44,-.28,.56,-.2,.68,.14,.85,.05,1,0],torsoYaw:[0,0,.3,.15,.44,.3,.58,.1,.7,-.2,1,0],
+    o:{w:[.03,0,.1,1,.7,1,.78,0],x:[.03,-.12,.12,-.25,.47,-.12,.53,-.08,.5797,PIN,.66,-.24],z:[.03,0,.12,.2,.47,-.23,.53,.04,.5797,PIN,.66,.32],lift:[.03,.04,.07,.06,.11,0,.47,0,.53,.08,.5797,PIN,.61,.035,.645,0],
+      yaw:[.47,0,.53,-.6,.58,-.85,.66,-.2,.74,0],roll:[.47,0,.58,-.28,.66,0]},
+    body:{pelvisDrop:[0,0,.2,.02,.32,.09,.46,.08,.58,.04,1,0],torsoRoll:[0,0,.16,.05,.3,-.12,.44,-.28,.56,-.2,.68,.14,.85,.05,1,0],torsoYaw:[0,0,.3,.15,.44,.3,.58,.1,.7,-.2,1,0],
       pelvisYaw:[0,0,.3,.2,.44,.15,.66,-.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.18,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
     armS:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,-.3,.44,.1,.68,.3,.85,-.3],sz:[0,.25,.3,.6,.44,.8,.68,.35],el:[0,-.6,.44,-.5,.68,-1.1]},
     armO:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,.2,.44,-.1,.68,-.45,.85,.3],sz:[0,.25,.3,.5,.44,.3,.68,.5,.85,.3],el:[0,-.6,.68,-1.2]},
-    flow:true,entryV:[0,2.5],exitV:[-1.8,1.8],heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.3,0,.46,.14,.5797,.25,.64,.27,1,-.25],travelZ:[0,0,.16,.346,.2,.406,.24,.495,.28,.603,.31,.672,.35,.699,.4,.711,.46,.718,.58,.736,1,1.52],
-    ball:rollBall(1.15,0,.12,.55,0,1.25,[[.5797,-1.98,1.98]]),squash:[[.45,-1.6],[.58,.9]],
+    flow:true,entryV:[0,2.5],exitV:[-1.8,1.8],heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.12,0,.25,-.1,.36,0,.46,.14,.5797,.25,.64,.27,1,-.25],travelZ:[0,0,.16,.346,.2,.42,.24,.52,.28,.62,.31,.67,.35,.695,.4,.705,.46,.71,.58,.715,1,1.52],
+    ball:rollBall(1.15,0,.14,.53,0,1.1,[[.5797,-1.98,1.98]],.4),squash:[[.45,-1.6],[.58,.9]],
   },
   // Scissors: the active boot swings round the FRONT of the ball the other way (outside to inside) and lands across
   // it, the body leans across; then weight goes back to the other foot and the SAME boot takes it out with the outside.
