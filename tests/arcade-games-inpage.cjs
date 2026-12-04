@@ -14,13 +14,24 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.deepEqual([...G.GAME_INPAGE_DEFAULT],['tennis','kitrush','snake','airhockey'],'on for everyone: Futbol Tennis, Kit Rush, Squad Snake, Air Futbol');
  for(const q of ['','?look=comic','?room_inpage=1','?game_inpage='])for(const id of ['tennis','kitrush','snake','airhockey'])
   assert.equal(G.gameInpageOn(id,q),true,`default on (${q||'no query'}): ${id} opens in the island page`);
- for(const q of ['','?look=comic','?game_inpage=1'])for(const id of ['pinball','footgolf','runner'])assert.equal(G.gameInpageOn(id,q),false,`not converted: ${id} navigates as today`);
+ for(const q of ['','?look=comic','?game_inpage=1'])for(const id of ['pinball','zoo','runner'])assert.equal(G.gameInpageOn(id,q),q==='?game_inpage=1'&&id!=='zoo',`not converted: ${id} navigates as today`);
  for(const q of ['?game_inpage=0','?game_inpage=off','?look=comic&game_inpage=0'])for(const id of ['tennis','kitrush','snake','airhockey','pinball','footgolf'])
   assert.equal(G.gameInpageOn(id,q),false,`switch off (${q}): ${id} navigates as today`);
  assert.match(read('lib/arcade/gameHost.ts'),/if\(v===null\|\|v===''\)return new Set\(GAME_INPAGE_DEFAULT\);/,'no query = the default list (rollback: GAME_INPAGE_DEFAULT=[])');
- assert.deepEqual([...G.GAME_INPAGE_ALLOW],['tennis','kitrush','snake','airhockey'],'first batch: Futbol Tennis + three 2D games');
+ assert.deepEqual([...G.GAME_INPAGE_ALLOW],['tennis','kitrush','snake','airhockey','lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'],'first batch: Futbol Tennis + three 2D games; second batch (Dec 4): three more 2D games + pinball, runner; PART 2: the own-view 3D games');
+ // Dec 4 2026 (ARCADE-INPAGE2-DEC4.md): the second batch ships DARK: not in the default, on only when the URL names it
+ assert.deepEqual([...G.GAME_INPAGE_DARK],['lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'],'second batch = dark');
+ for(const id of G.GAME_INPAGE_DARK){assert.equal(G.GAME_INPAGE_DEFAULT.includes(id),false,'dark: '+id+' not in the default');
+  for(const q of ['','?look=comic','?game_inpage=','?game_inpage=0','?game_inpage=tennis'])assert.equal(G.gameInpageOn(id,q),false,'dark by default: '+id+' '+q);
+  for(const q of ['?game_inpage=%2B'+id,'?game_inpage=+'+id,'?game_inpage=1','?game_inpage='+id])assert.equal(G.gameInpageOn(id,q),true,'named: '+id+' '+q);}
+ for(const id of G.GAME_INPAGE_DEFAULT)assert.equal(G.gameInpageOn(id,'?game_inpage=+lineup'),true,'+list keeps the default: '+id);
+ assert.equal(G.gameInpageOn('tennis','?game_inpage=-tennis'),false,'-list: tennis back to its page');assert.equal(G.gameInpageOn('kitrush','?game_inpage=-tennis'),true,'-list keeps the rest');
+ assert.equal(G.gameInpageOn('zoo','?game_inpage=+zoo'),false,'+ never turns on an unconverted game');
  for(const id of G.GAME_INPAGE_ALLOW)assert.equal(G.gameInpageOn(id,'?game_inpage=1'),true,'=1: '+id+' in-page');
- for(const id of ['pinball','runner','puzzle','footgolf','flickit','popup','rollball','ballblaster','keepyuppy','lineup','trophydrop'])assert.equal(G.gameInpageOn(id,'?game_inpage=1'),false,'not converted: '+id+' keeps its page');
+ for(const id of ['zoo','puzzles'])assert.equal(G.gameInpageOn(id,'?game_inpage=1'),false,'not converted / unknown: '+id+' keeps its page');
+ {const css=read('components/arcade/GameLayer.module.css');for(const id of ['flickit','popup','footgolf','ballblaster','rollball'])assert.ok(css.includes(`[data-${id}-stage]`),id+': its stage colour is see-through over the island canvas in the layer');
+  assert.match(css,/:not\(\[data-phase="menu"\]\) \[data-rollball-stage\]/,'Roll It In draws nothing on its menu: the stage colour stays there (as on its page)');}
+ for(const id of G.GAME_INPAGE_ALLOW)if(G.GAME_RENDER[id]==='island3d')assert.match(read('lib/arcade/gameWarm.ts'),new RegExp('\\n '+id+':\\(\\)=>'),'3D in-page game '+id+': its programs warmed ahead (gameWarm FACTORIES)');
  assert.equal(G.gameInpageOn('tennis','?game_inpage=tennis,snake'),true);assert.equal(G.gameInpageOn('snake','?game_inpage=tennis,snake'),true);
  assert.equal(G.gameInpageOn('kitrush','?game_inpage=tennis,snake'),false,'a comma list names the games');
  assert.equal(G.gameInpageOn('zoo','?game_inpage=zoo'),false,'off the allow-list never turns on');
@@ -115,20 +126,27 @@ const tick=()=>new Promise(r=>setImmediate(r));
  // 9. Session cap (Dec 2 2026): after GAME_INPAGE_SESSION_CAP in-page opens the host answers "use today's path".
  {const fresh=()=>{delete require.cache[require.resolve('../lib/arcade/gameHost.ts')];return require('../lib/arcade/gameHost.ts');};
   const open=async(M,h,id)=>{assert.equal(await h.enter(id),'playing');h.leave();};
-  let M=fresh();assert.equal(M.GAME_INPAGE_SESSION_CAP,6);assert.equal(M.gameInpageOpens(),0,'a fresh module starts at 0');
+  let M=fresh();assert.equal(M.GAME_INPAGE_SESSION_CAP,24,'Dec 4: raised 6 -> 24 (ARCADE-INPAGE2-DEC4.md)');const CAP=M.GAME_INPAGE_SESSION_CAP;assert.equal(M.gameInpageOpens(),0,'a fresh module starts at 0');
   const defs={tennis:()=>Promise.resolve({}),snake:()=>Promise.resolve({}),kitrush:()=>Promise.reject(new Error('x'))};let h=M.createGameHost(defs),caps=[];
-  assert.equal(M.gameInpageCapAt(''),6);assert.equal(M.gameInpageCapAt('?game_inpage_cap=2'),2);assert.equal(M.gameInpageCapAt('?game_inpage_cap=0'),0);assert.equal(M.gameInpageCapAt('?game_inpage_cap=zz'),6);
+  assert.equal(M.gameInpageCapAt(''),CAP);assert.equal(M.gameInpageCapAt('?game_inpage_cap=2'),2);assert.equal(M.gameInpageCapAt('?game_inpage_cap=0'),0);assert.equal(M.gameInpageCapAt('?game_inpage_cap=zz'),CAP);
   h.prefetch('tennis');h.prefetch('kitrush');assert.equal(M.gameInpageOpens(),0,'prefetch / warm-up never counts');
   assert.equal(await h.enter('kitrush'),null);assert.equal(M.gameInpageOpens(),0,'a failed load (fallback) does not count');
-  for(let i=1;i<=6;i++){assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),true,'open '+i+' in-page');await open(M,h,i%2?'tennis':'snake');assert.equal(M.gameInpageOpens(),i);}
-  assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),false,'7th open: today\'s path');
-  assert.equal(M.gameInpageOpenAllowed('snake','',n=>caps.push(n)),false);assert.deepEqual(caps,[6],'the cap beacon fires once');
-  assert.equal(M.gameInpageOpens(),6,'fallbacks do not count');
-  assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=0'),true,'cap=0: no cap');assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=7'),true,'override raises it');
+  for(let i=1;i<=CAP;i++){assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),true,'open '+i+' in-page');await open(M,h,i%2?'tennis':'snake');assert.equal(M.gameInpageOpens(),i);}
+  assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),false,'open CAP+1: today\'s path');
+  assert.equal(M.gameInpageOpenAllowed('snake','',n=>caps.push(n)),false);assert.deepEqual(caps,[CAP],'the cap beacon fires once');
+  assert.equal(M.gameInpageOpens(),CAP,'fallbacks do not count');
+  assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=0'),true,'cap=0: no cap');assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=40'),true,'override raises it');
   assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=3'),false,'override lowers it');
   assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage=0&game_inpage_cap=0'),false,'game_inpage=0 still means today everywhere');
   M=fresh();assert.equal(M.gameInpageOpens(),0,'a new module instance (page load) resets');assert.equal(M.gameInpageOpenAllowed('tennis',''),true);
-  M=fresh();assert.equal(M.gameInpageOpenAllowed('pinball',''),false,'not converted: fallback, never counted');
+  M=fresh();assert.equal(M.gameInpageOpenAllowed('zoo',''),false,'not converted: fallback, never counted');
   assert.match(read('components/arcade/GameLayer.tsx'),/beacon\(`game:cap \$\{n\}`\)/);assert.match(read('components/ArcadeRoom.tsx'),/gameOpensInpageNow\(id\)\)\{inpageStart/);}
+ { // rc-lag11 (Dec 4 2026, merge with mu-return): lib/carryQuery.ts carries game_inpage through every page hop, its +id,id form included
+  const C=require('../lib/carryQuery.ts');
+  for(const src of ['?game_inpage=+lineup,pinball','?game_inpage=%2Blineup%2Cpinball','?beacon=1&game_inpage=+lineup,pinball']){
+   const hop1=C.carryQuery('/arcade?game=lineup',src),hop2=C.carryQuery('/play?from=arcade',hop1.slice(hop1.indexOf('?')));
+   for(const u of [hop1,hop2]){const q=u.slice(u.indexOf('?'));for(const id of ['lineup','pinball','tennis','kitrush','snake','airhockey'])assert.equal(G.gameInpageOn(id,q),true,'carried +list: '+id+' via '+u);assert.equal(G.gameInpageOn('runner',q),false,'carried +list adds only the named: '+u);}}
+  const one=C.carryQuery('/play','?game_inpage=1');assert.equal(G.gameInpageOn('puzzle',one.slice(5)),true,'game_inpage=1 carried');
+  assert.equal(C.carryQuery('/play?game_inpage=0','?game_inpage=1'),'/play?game_inpage=0','a hop that sets game_inpage keeps its own');}
  console.log('PASS arcade games in-page: default ON (4 games) + =0 off pinned, first-start warm, host state machine, island stand-in renderer, stage hook, same components');
 })().catch(e=>{console.error(e);process.exit(1);});

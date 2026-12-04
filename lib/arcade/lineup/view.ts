@@ -9,6 +9,7 @@
  * a glint on a ball just set down, paper bits from the stand, and an end that shows the gaps no shape fits.
  */
 import {LU,SHAPES,KIT,KIT_DARK,type LineUp,type LineEvent,type TeamLine} from './core';
+import {gameCanvas} from '../gameCanvas';
 
 const INK='#231a2e',PAPER='#fff3d6',SKIN='#ffd9a8',SUN='#ffc83a',RED='#f0452e',CHALK='#eaf6e2';
 /** How far (in cells) a piece may sit from a square where it fits and still be pulled onto it. */
@@ -122,7 +123,7 @@ export function createLineupView(bg:HTMLCanvasElement,fg:HTMLCanvasElement,opts:
  /** One sprite per ball type (and one referee) at the pitch cell size. AAA pass (Nov 18 2026): the tray, the lift and the fly-back
   *  all scale that one image, so no sprite is ever made in the middle of a drag (before, every fly-back frame drew new ones). */
  function sprite(kit:number){let sp=sprites.get(kit);if(sp)return sp;const s=L.cell;
-  sp=document.createElement('canvas');sp.width=sp.height=Math.ceil(s*dpr);const c=sp.getContext('2d')!;c.scale(dpr,dpr);if(kit<0)refTile(c,s);else ball(c,s,kit);sprites.set(kit,sp);return sp;}
+  sp=gameCanvas();sp.width=sp.height=Math.ceil(s*dpr);const c=sp.getContext('2d')!;c.scale(dpr,dpr);if(kit<0)refTile(c,s);else ball(c,s,kit);sprites.set(kit,sp);return sp;}
  const blit=(kit:number,x:number,y:number,s:number,scale=1,alpha=1)=>{const sp=sprite(kit);g.globalAlpha=alpha;if(scale===1)g.drawImage(sp,x,y,s,s);else{const d=s*scale;g.drawImage(sp,x+(s-d)/2,y+(s-d)/2,d,d);}g.globalAlpha=1;};
  const spun=(kit:number,cx:number,cy:number,s:number,rot:number,alpha:number)=>{g.save();g.translate(cx,cy);g.rotate(rot);g.globalAlpha=alpha;g.drawImage(sprite(kit),-s/2,-s/2,s,s);g.restore();g.globalAlpha=1;};
 

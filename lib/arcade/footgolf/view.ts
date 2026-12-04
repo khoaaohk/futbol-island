@@ -15,6 +15,7 @@
  * Pieces of Flick It's view (branch game-flickit: renderer setup, canvas textures, pools) were copied here, not imported.
  */
 import * as T from 'three';
+import {gameCanvas} from '../gameCanvas';/* in-page games: offscreen canvases freed on close (lib/arcade/gameCanvas.ts) */
 import {gameRendererHost} from '../gameRendererHost';
 import {createComicUniforms,comicDotCell,aimComicSun,comicMaterial,comicTree,COMIC_INK,COMIC_PAPER} from '../comic/shading';
 import {createIslandArcadePlayer} from '../islandArcadePlayer';
@@ -28,7 +29,7 @@ type Parts=T.BufferGeometry[];
 const box=(w:number,h:number,d:number)=>new T.BoxGeometry(w,h,d),cyl=(r0:number,r1:number,h:number,n=10)=>new T.CylinderGeometry(r0,r1,h,n),cone=(r:number,h:number,n=8)=>new T.ConeGeometry(r,h,n),ico=(r:number,d=1)=>new T.IcosahedronGeometry(r,d);
 function P(o:Parts,g:T.BufferGeometry,c:string,x:number,y:number,z:number,ry=0,rz=0,ink=.05,round=false){inkedPart(o,g,c,partAt(x,y,z,ry,rz),ink,round);}
 const seeded=(s:number)=>{let r=s>>>0||1;return()=>{r=(r*16807)%2147483647;return r/2147483647;};};
-function canvasTex(w:number,h:number,paint:(g:CanvasRenderingContext2D)=>void){const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d')!);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
+function canvasTex(w:number,h:number,paint:(g:CanvasRenderingContext2D)=>void){const c=gameCanvas();c.width=w;c.height=h;paint(c.getContext('2d')!);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 
 /* ---- the look of each place ---- */
 type Place={sky:Partial<ComicCoastPalette>;sunX:number;fog:string;far:string;hills:number;shade:[number,number,number];hemi:string;hemiG:string};
@@ -66,7 +67,7 @@ function groundTex(H:Hole,toSun:T.Vector3){const d=H.def,[x0,z0,x1,z1]=d.bounds,
  const X=(x:number)=>(x-x0)*ppm,Z=(z:number)=>(z-z0)*ppm,M=(m:number)=>m*ppm,rnd=seeded(H.ix*97+13);
  return canvasTex(CW,CH,g=>{
   // 1. surfaces at one pixel a metre, smoothed up (soft coasts and beaches)
-  const lw=Math.ceil(w),lh=Math.ceil(dd),lc=document.createElement('canvas');lc.width=lw;lc.height=lh;const lg=lc.getContext('2d')!,img=lg.createImageData(lw,lh);
+  const lw=Math.ceil(w),lh=Math.ceil(dd),lc=gameCanvas();lc.width=lw;lc.height=lh;const lg=lc.getContext('2d')!,img=lg.createImageData(lw,lh);
   const col=(s:number,y:number):[number,number,number]=>s===S.sand?[243,217,144]:s===S.water||y<FG.water?[60,170,170]:s===S.wood?[170,120,80]:[63+Math.min(30,y*3),154,80];
   for(let j=0;j<lh;j++)for(let i=0;i<lw;i++){const x=x0+i+.5,z=z0+j+.5,s=surfaceAt(H,x,z),y=heightAt(H,x,z),c=col(s===S.fairway||s===S.green||s===S.stone||s===S.tee?S.rough:s,y),o=(j*lw+i)*4;img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255;}
   lg.putImageData(img,0,0);g.imageSmoothingEnabled=true;g.drawImage(lc,0,0,CW,CH);
@@ -78,10 +79,10 @@ function groundTex(H:Hole,toSun:T.Vector3){const d=H.def,[x0,z0,x1,z1]=d.bounds,
   g.setLineDash([M(1.2),M(1.2)]);g.strokeStyle='rgba(255,243,214,.85)';g.lineWidth=M(.25);g.strokeRect(M(1.5),M(1.5),CW-M(3),CH-M(3));g.setLineDash([]);
   // 2. fairway: ink edge, colour, mown stripes clipped to it
   for(const c of d.fair){path(c);g.strokeStyle=COMIC_INK;g.lineWidth=M(c.w*2+.7);g.stroke();}
-  const fc=document.createElement('canvas');fc.width=CW;fc.height=CH;const f=fc.getContext('2d')!;f.fillStyle=FG_COLORS.fairway;f.fillRect(0,0,CW,CH);
+  const fc=gameCanvas();fc.width=CW;fc.height=CH;const f=fc.getContext('2d')!;f.fillStyle=FG_COLORS.fairway;f.fillRect(0,0,CW,CH);
   f.save();f.translate(CW/2,CH/2);f.rotate(.5);f.fillStyle='#74d576';for(let s=-CH*1.5;s<CH*1.5;s+=M(7))f.fillRect(-CW*1.5,s,CW*3,M(3.5));f.restore();
   // every fairway piece into one mask first (destination-in per piece would keep only where the pieces overlap: a split fairway vanished)
-  const mc=document.createElement('canvas');mc.width=CW;mc.height=CH;const mg=mc.getContext('2d')!;mg.lineCap='round';mg.lineJoin='round';for(const c of d.fair){mg.beginPath();mg.moveTo(X(c.p[0]),Z(c.p[1]));for(let i=2;i<c.p.length;i+=2)mg.lineTo(X(c.p[i]),Z(c.p[i+1]));mg.lineWidth=M(c.w*2);mg.stroke();}
+  const mc=gameCanvas();mc.width=CW;mc.height=CH;const mg=mc.getContext('2d')!;mg.lineCap='round';mg.lineJoin='round';for(const c of d.fair){mg.beginPath();mg.moveTo(X(c.p[0]),Z(c.p[1]));for(let i=2;i<c.p.length;i+=2)mg.lineTo(X(c.p[i]),Z(c.p[i+1]));mg.lineWidth=M(c.w*2);mg.stroke();}
   f.globalCompositeOperation='destination-in';f.drawImage(mc,0,0);
   g.drawImage(fc,0,0);
   // stadium: the pitch markings on its fairway
@@ -457,7 +458,7 @@ export function createFootgolfView(host:HTMLElement,o:{reduced:boolean;mobile:bo
   case 'wall':if(e.a>2)burst(e.x,e.y,e.z,5,['#d9c7a8','#fff3d6'],1.4,.06);break;
   case 'cup':kick.cheer=1;burst(H.cup[0],H.cupY+.15,H.cup[1],14,['#ffc83a','#f0452e','#19b5a5','#fff3d6'],2.2,.05);break;
   case 'tee':break;}}
- return{
+ return{/* arcade in-page warm (lib/arcade/gameWarm.ts) */get scene(){return scene;},
   setHole,render,resize,setPreview,onEvent,startFlyover,
   setAim(yaw:number,kind:KickKind){cam.yaw=yaw;cam.kind=kind;},
   /** The drag's power (0 = none): the kicker backs off into its run-up. */

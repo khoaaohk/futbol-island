@@ -12,6 +12,7 @@
  * The big word panels moved OFF the play area into the strip under the cabinet (they used to cover the pile and the drop guide).
  */
 import {TD,TIERS,BEACH,BEACH_R,type TrophyDrop,type TrophyEvent,type Body} from './core';
+import {gameCanvas} from '../gameCanvas';
 
 export const INK='#231a2e',PAPER='#fff3d6',SUN='#ffc83a',ORANGE='#ff8a3c',RED='#f0452e',TEAL='#19b5a5',VIOLET='#8f78b8';
 const WOOD='#b5683a',WOOD_D='#8a4a2a',BRASS='#e0a93a';
@@ -125,7 +126,7 @@ export function createTrophyView(bg:HTMLCanvasElement,fg:HTMLCanvasElement,opts:
  let shake=0,flash=0,word:{text:string;sub:string;t:number;life:number;color:string;mid:boolean}|null=null,clock=0,guideX=-1,swing=0,lastAim=-1;
  let stage=0,made=0,meterPulse=0,meterMiss=0,blinkT=0,blinkA=-1,blinkB=-1,spriteBytes=0;
  const reduced=!!opts.reduced;
- function sprite(r:number,draw:(c:Ctx,R:number,lw:number)=>void){const R=r*L.k,pad=Math.ceil(3*dpr+2),size=Math.ceil(R*2*dpr)+pad*2,cv=document.createElement('canvas');cv.width=cv.height=size;spriteBytes+=size*size*4;const c=cv.getContext('2d')!;
+ function sprite(r:number,draw:(c:Ctx,R:number,lw:number)=>void){const R=r*L.k,pad=Math.ceil(3*dpr+2),size=Math.ceil(R*2*dpr)+pad*2,cv=gameCanvas();cv.width=cv.height=size;spriteBytes+=size*size*4;const c=cv.getContext('2d')!;
   c.setTransform(dpr,0,0,dpr,size/2,size/2);draw(c,R,Math.max(1.6,Math.min(3.2,R*.12)));return cv;}
  function build(){
   spriteBytes=0;

@@ -9,6 +9,7 @@
  * The view makes its own canvas and frees everything in dispose().
  */
 import * as T from 'three';
+import {gameCanvas} from '../gameCanvas';/* in-page games: offscreen canvases freed on close (lib/arcade/gameCanvas.ts) */
 import {gameRendererHost} from '../gameRendererHost';
 import {createComicUniforms,comicDotCell,aimComicSun,comicMaterial,comicTree,COMIC_INK,COMIC_PAPER} from '../comic/shading';
 import {createIslandArcadePlayer} from '../islandArcadePlayer';
@@ -23,7 +24,7 @@ type Parts=T.BufferGeometry[];
 const box=(w:number,h:number,d:number)=>new T.BoxGeometry(w,h,d),cyl=(r0:number,r1:number,h:number,n=10)=>new T.CylinderGeometry(r0,r1,h,n),sph=(r:number,n=10)=>new T.SphereGeometry(r,n,Math.max(5,n-3)),cone=(r:number,h:number,n=8)=>new T.ConeGeometry(r,h,n);
 function P(o:Parts,g:T.BufferGeometry,c:string,x:number,y:number,z:number,ry=0,rz=0,ink=.035,round=false){inkedPart(o,g,c,partAt(x,y,z,ry,rz),ink,round);}
 const seeded=(s:number)=>{let r=s;return()=>{r=(r*16807)%2147483647;return r/2147483647;};};
-function canvasTex(w:number,h:number,paint:(g:CanvasRenderingContext2D)=>void){const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d')!);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
+function canvasTex(w:number,h:number,paint:(g:CanvasRenderingContext2D)=>void){const c=gameCanvas();c.width=w;c.height=h;paint(c.getContext('2d')!);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 
 /* ---- the look of each place ---- */
 type Place={sky:Partial<ComicCoastPalette>;sunX:number;fog:string;ground:string;sunI:number;hemi:string;hemiG:string;hemiI:number;shade:[number,number,number];blob:number};
@@ -462,7 +463,7 @@ export function createFlickitView(host:HTMLElement,o:{reduced:boolean;mobile:boo
    flutter.instanceMatrix.needsUpdate=true;}
   renderer.render(scene,camera);}
 
- return {resize,render,setStage,onEvent,
+ return {/* arcade in-page warm (lib/arcade/gameWarm.ts) */get scene(){return scene;},resize,render,setStage,onEvent,
   /** How this stage's camera turns a swipe into a kick (core.ts flickToShot). */
   flickCam:()=>flickCam,
   /** The aim ghost: flight points from core.ts predict (xyz), n of them; 0 hides it. */

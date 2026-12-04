@@ -8,6 +8,7 @@
  * re-dressed in the atlas when your kit changes, a foul shows your kit next to the one you hit, calls sit under the kit.
  */
 import {KR,KIND,KIT_KINDS,TEAMS,COPY_BASE,isCopy,callFor,type KitEvent,type KitRushState} from './core';
+import {gameCanvas} from '../gameCanvas';
 
 export const INK='#231a2e',PAPER='#fff3d6',SUN='#ffc83a',ORANGE='#ff8a3c',RED='#f0452e',TEAL='#19b5a5',VIOLET='#8f78b8';
 const SPR=1.42;// sprite half-size in item radii
@@ -182,7 +183,7 @@ const MATES=[[11.5,4.5,1.15],[9,23,.94],[7.8,37.5,.8],[7,49,.68]] as const;
 export type KitRushView=ReturnType<typeof createKitRushView>;
 export function createKitRushView(bg:HTMLCanvasElement,fg:HTMLCanvasElement,opts:{reduced:boolean}){
  const bctx=bg.getContext('2d',{alpha:false})!,ctx=fg.getContext('2d')!;
- let W=0,H=0,dpr=1,u=1,S=0,cols=8,tod=0,myTeam=0;const atlas=document.createElement('canvas'),actx=atlas.getContext('2d')!;
+ let W=0,H=0,dpr=1,u=1,S=0,cols=8,tod=0,myTeam=0;const atlas=gameCanvas(),actx=atlas.getContext('2d')!;
  const halves:Half[]=Array.from({length:28},()=>({on:false,spr:0,x:0,y:0,vx:0,vy:0,rot:0,vr:0,cut:0,side:1,life:0}));
  const bursts:Burst[]=Array.from({length:14},()=>({on:false,x:0,y:0,life:0,max:.2,color:SUN,size:1,rot:0}));
  const dots:Dot[]=Array.from({length:56},()=>({on:false,x:0,y:0,vx:0,vy:0,life:0,color:INK,r:1}));
@@ -204,7 +205,7 @@ export function createKitRushView(bg:HTMLCanvasElement,fg:HTMLCanvasElement,opts
  function paintCopies(){if(!copies||!cctx||!S)return;if(copies.width!==S*C_COLS||copies.height!==S*C_CELLS/C_COLS){copies.width=S*C_COLS;copies.height=S*C_CELLS/C_COLS;}
   for(let k=0;k<KIT_KINDS;k++)for(let p=0;p<4;p++){if(p===myTeam)continue;cellOn(cctx,k*3+copySlot(p),C_COLS);paintKit(cctx,k,myTeam,p);}cctx.setTransform(1,0,0,1,0,0);}
  /** Where sprite `i` lives: the main sheet, or the look-alike sheet (made on first use). */
- const sheetOf=(i:number):HTMLCanvasElement=>{if(i<A_COPY)return atlas;if(!copies){copies=document.createElement('canvas');cctx=copies.getContext('2d')!;paintCopies();}return copies;};
+ const sheetOf=(i:number):HTMLCanvasElement=>{if(i<A_COPY)return atlas;if(!copies){copies=gameCanvas();cctx=copies.getContext('2d')!;paintCopies();}return copies;};
  const cellX=(i:number)=>i<A_COPY?(i%cols)*S:((i-A_COPY)%C_COLS)*S,cellY=(i:number)=>i<A_COPY?Math.floor(i/cols)*S:Math.floor((i-A_COPY)/C_COLS)*S;
  /** Everything that wears YOUR kit is painted again when your kit changes: the look-alikes (your colour, the other patterns) and the team-mates. */
  function dress(team:number){myTeam=team;if(!S)return;paintCopies();for(let p=0;p<3;p++){cell(A_MATE+p);paintBean(actx,team,p);}actx.setTransform(1,0,0,1,0,0);}

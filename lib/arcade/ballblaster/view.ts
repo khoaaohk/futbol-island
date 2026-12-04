@@ -12,6 +12,7 @@
  * meets a lost context) and frees everything in dispose().
  */
 import * as T from 'three';
+import {gameCanvas} from '../gameCanvas';/* in-page games: offscreen canvases freed on close (lib/arcade/gameCanvas.ts) */
 import {gameRendererHost} from '../gameRendererHost';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createComicUniforms,comicDotCell,aimComicSun,comicMaterial,comicTree,COMIC_INK,COMIC_PAPER} from '../comic/shading';
@@ -46,7 +47,7 @@ const TOD=[
 ] as const;
 
 /* ---- canvas textures (made once) ---- */
-function canvasTex(w:number,h:number,paint:(g:CanvasRenderingContext2D)=>void){const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d')!);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
+function canvasTex(w:number,h:number,paint:(g:CanvasRenderingContext2D)=>void){const c=gameCanvas();c.width=w;c.height=h;paint(c.getContext('2d')!);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 const seeded=(s:number)=>{let r=s;return ()=>{r=(r*16807)%2147483647;return r/2147483647;};};
 /** The pitch, 30 m x 64 m (x -15..15, z 6..-58), 16 px a metre: mown checks, blade flecks, the lines, darker turf outside the boards. */
 function pitchTex(){const S=16;return canvasTex(30*S,64*S,g=>{const X=(x:number)=>(x+15)*S,Z=(z:number)=>(6-z)*S;

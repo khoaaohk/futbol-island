@@ -11,6 +11,7 @@
  * nothing drawn on the menus. Measured in headless Chrome (swiftshader) on the heaviest modules: see the direction doc.
  */
 import * as T from 'three';
+import {gameCanvas} from '../gameCanvas';/* in-page games: offscreen canvases freed on close (lib/arcade/gameCanvas.ts) */
 import {gameRendererHost} from '../gameRendererHost';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {comicOn} from '../../graphics/comicLook';
@@ -28,7 +29,7 @@ export const THEME_LOOK:Record<Theme,ThemeLook>={
 
 /* ---------------- procedural prints (made once per view) ---------------- */
 function canvasTex(size:number,draw:(g:CanvasRenderingContext2D,s:number)=>void,repeat=true,h=size){
- const c=document.createElement('canvas');c.width=size;c.height=h;const g=c.getContext('2d')!;draw(g,size);const t=new T.CanvasTexture(c);
+ const c=gameCanvas();c.width=size;c.height=h;const g=c.getContext('2d')!;draw(g,size);const t=new T.CanvasTexture(c);
  if(repeat){t.wrapS=t.wrapT=T.RepeatWrapping;}t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 function rng(seed:number){let a=seed>>>0;return()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
 /** a hash of a lattice point (0..1) and smooth value noise from it */
@@ -598,5 +599,5 @@ function render(s:RollState,now:number){
  function resize(w:number,h:number,dpr:number){cw=w;ch=h;renderer.setPixelRatio(Math.min(dpr,mobile?1.5:2));renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=baseFov=w/h<.75?62:50;camera.updateProjectionMatrix();}
  function snap(s:RollState){const b=s.ball;prev.x=b.x;prev.z=b.z;camPos.set(b.x*.6,Math.max(b.y,0)+5.8,b.z-6.4);camLook.set(b.x*.75,Math.max(RB.water+1,b.y),b.z+2.6);climb=0;lastT=0;lastMod=-1;for(const h of hist){h.x=b.x;h.y=b.y;h.z=b.z;}heat=0;}
  function dispose(){clearLevel();for(const p of [...dust,...drops])scene.remove(p.s);for(const r of rings)scene.remove(r.m);trail.dispose();gulls.dispose();for(const d of disposables)d.dispose();renderer.dispose();renderer.forceContextLoss();}
- return {render,onEvent,resize,project,snap,dispose,get renderer(){return renderer;},get info(){return renderer.info;}};
+ return {render,onEvent,resize,project,snap,dispose,get renderer(){return renderer;},get info(){return renderer.info;},/* arcade in-page warm (lib/arcade/gameWarm.ts) */get scene(){return scene;}};
 }

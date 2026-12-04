@@ -14,6 +14,8 @@
  *   `game_inpage=0` / `off`    every cabinet navigates to `/arcade?game=<id>` exactly as before (tests/arcade-games-inpage.cjs pins it).
  *   `game_inpage=1`            every converted game (GAME_INPAGE_ALLOW) opens in-page.
  *   `game_inpage=tennis,snake` only those (comma list; only allow-listed ids count).
+ *   `game_inpage=+lineup,keepyuppy` the default list PLUS those (Dec 4: how a phone tests the dark second batch, GAME_INPAGE_DARK).
+ *   `game_inpage=-tennis`      the default list WITHOUT those (one game back to its page on one device).
  * In-page games also need the in-page arcade ROOM (`room_inpage`, lib/rooms/roomSwitch.ts): the standalone /arcade page is unchanged.
  *
  * The host itself is a small state machine with no React / three imports (Node-testable):
@@ -24,11 +26,15 @@
  * late chunk never mounts; a failed load calls `onFallback(id)` once.
  */
 export type GameRender='2d'|'island3d';
-export type InpageGame='tennis'|'kitrush'|'snake'|'airhockey';
+export type InpageGame='tennis'|'kitrush'|'snake'|'airhockey'|'lineup'|'trophydrop'|'keepyuppy'|'pinball'|'runner'|'rollball'|'flickit'|'popup'|'footgolf'|'ballblaster'|'puzzle';
 export type GameDef={id:InpageGame;render:GameRender;load:()=>Promise<unknown>};
 /** Games converted to the in-page host (first batch, Dec 2 2026). Order = conversion order. */
-export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
-export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d'};
+export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey','lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'];
+export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d',lineup:'2d',trophydrop:'2d',keepyuppy:'2d',pinball:'island3d',runner:'island3d',rollball:'island3d',flickit:'island3d',popup:'island3d',footgolf:'island3d',ballblaster:'island3d',puzzle:'island3d'};
+/** SECOND BATCH (Dec 4 2026, _recovery-nov20/ARCADE-INPAGE2-DEC4.md): converted but DARK (default off) until a real iPhone has played them.
+ * They open in-page only when the URL names them: `&game_inpage=+lineup` (the default list PLUS these), `&game_inpage=1` (every converted
+ * game) or a plain comma list. To switch one ON for everyone: move it into GAME_INPAGE_DEFAULT below. */
+export const GAME_INPAGE_DARK:readonly InpageGame[]=['lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'];
 /** ON FOR EVERYONE (owner, Dec 2 2026): the games that open in the island page with no `game_inpage` in the URL. ROLLBACK for everyone:
  * `[]` here (every cabinet navigates to /arcade?game=<id> as before). One device: `&game_inpage=0`. */
 export const GAME_INPAGE_DEFAULT:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
@@ -39,7 +45,11 @@ export function gamesInpageAt(q:string):ReadonlySet<InpageGame>{
  if(v===null||v==='')return new Set(GAME_INPAGE_DEFAULT);/* Dec 2: default ON */
  if(v==='0'||v==='off')return new Set();
  if(v==='1'||v==='on'||v==='all')return new Set(GAME_INPAGE_ALLOW);
- return new Set(v.split(',').map(s=>s.trim()).filter((s):s is InpageGame=>(GAME_INPAGE_ALLOW as readonly string[]).includes(s)));
+ const ids=(t:string)=>t.split(',').map(s=>s.trim()).filter((s):s is InpageGame=>(GAME_INPAGE_ALLOW as readonly string[]).includes(s));
+ /* Dec 4: `+a,b` = the default list plus a, b (a phone test of the dark ports); `-a,b` = the default list without a, b (one game back to its page) */
+ if(v[0]==='+'||v[0]===' ')return new Set([...GAME_INPAGE_DEFAULT,...ids(v.slice(1))]);/* a raw `+` in a query string reads as a space */
+ if(v[0]==='-'){const off=new Set(ids(v.slice(1)));return new Set(GAME_INPAGE_DEFAULT.filter(g=>!off.has(g)));}
+ return new Set(ids(v));
 }
 let first:ReadonlySet<InpageGame>|null=null;
 /** True when cabinet `id` opens in the island page. `q`: test a given query string instead of the page's (first read kept). */
@@ -48,10 +58,12 @@ export function gameInpageOn(id:string,q?:string):id is InpageGame{
  if(!first){const s=gamesInpageAt(search());if(typeof window!=='undefined')first=s;return s.has(id as InpageGame);}
  return first.has(id as InpageGame);
 }
-/** SAFETY VALVE (Dec 2 2026): every in-page game open leaves ~5-7 MB that is never freed (leak not found yet) and the in-page path never reloads the
- * island. After this many in-page opens in one page session, further opens use today's path (navigation to /arcade?game=<id>; its return reloads the
- * island and frees the memory). ROLLBACK of the valve only: set to 0 (= no cap). One device: `&game_inpage_cap=<n>` (0 = no cap). */
-export const GAME_INPAGE_SESSION_CAP=6;
+/** SAFETY VALVE (Dec 2 2026; RAISED 6 -> 24 on Dec 4, _recovery-nov20/ARCADE-INPAGE2-DEC4.md): the ~5-7 MB per open measured on Dec 2 was not
+ * a held reference: Chrome (forced GC) is flat for every in-page game over 10 opens / visits; WebKit kept 1-2 DEAD game trees (canvas buffers
+ * included) until its lazy GC ran; GameLayer now frees a closed game's canvas buffers at once. The valve stays for anything still unmeasured on
+ * a real phone: after this many in-page opens in one page session, further opens use today's path (navigation to /arcade?game=<id>; its return
+ * reloads the island). ROLLBACK of the valve only: set to 0 (= no cap); back to Dec 2: 6. One device: `&game_inpage_cap=<n>` (0 = no cap). */
+export const GAME_INPAGE_SESSION_CAP=24;
 let inpageOpens=0,capNoted=false;
 /** Pure: the cap a query string asks for (`game_inpage_cap=<n>` overrides; bad value = the constant). */
 export function gameInpageCapAt(q:string):number{let v:string|null=null;try{v=new URLSearchParams(q).get('game_inpage_cap');}catch{v=null;}
