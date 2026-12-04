@@ -570,18 +570,11 @@ function nextSlice(fn:()=>void){const S=(globalThis as unknown as {scheduler?:{p
 export const SHORE_SLICE_MS=5;
 
 /** The island shoreline: call `bake` once with the renderer (Town, at mount). `group` is a scenery root (world.setVisible). */
-export function createIslandShore(group:T.Group){
- let noise:T.Texture|null=null,texture:T.Texture|null=null,cpu:IsleCpuField|null=null;const geometries:T.BufferGeometry[]=[];let material:T.MeshLambertMaterial|null=null;
- const stats={bakeMs:0,tiles:0,triangles:0,baked:false,path:''};
- let disposed=false;
- /** The GPU objects from the finished arrays (one code path for the sync bake, the sliced bake and the pre-baked file). */
- const apply=(f:ShoreField)=>{
-  texture=new T.DataTexture(f.tex,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
-  cpu=isleCpuField(f.coarse,f.high2);noise=laceNoise();
-  setIsleField(texture,new T.Vector4(MIN_X,MIN_Z,SIZE_X,SIZE_Z));
-  material=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+/** The shore water sheet's material (one per bake; lag_warmmiss builds a stand-in with it so the warm links the same program). */
+export function shoreWaterMaterial(noise:T.Texture|null):T.MeshLambertMaterial{
+  const material=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
   if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
-  const waterNoise=noise;
+  const waterNoise=noise;// any texture (or null: a warm stand-in): only a uniform value
   material.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,{uWaterNoise:{value:waterNoise}});
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float lift,shore,vis,open,beach;varying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;'+SHORE_GLSL+SHORE_PULL_GLSL+STRIP_VERT_GLSL)
@@ -591,6 +584,18 @@ export function createIslandShore(group:T.Group){
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=waterLight*vec3(1.,.97,.9)+waterGlow;');
   };
   material.customProgramCacheKey=()=>'island-shore-strip-v7';
+  return material;
+}
+export function createIslandShore(group:T.Group){
+ let noise:T.Texture|null=null,texture:T.Texture|null=null,cpu:IsleCpuField|null=null;const geometries:T.BufferGeometry[]=[];let material:T.MeshLambertMaterial|null=null;
+ const stats={bakeMs:0,tiles:0,triangles:0,baked:false,path:''};
+ let disposed=false;
+ /** The GPU objects from the finished arrays (one code path for the sync bake, the sliced bake and the pre-baked file). */
+ const apply=(f:ShoreField)=>{
+  texture=new T.DataTexture(f.tex,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
+  cpu=isleCpuField(f.coarse,f.high2);noise=laceNoise();
+  setIsleField(texture,new T.Vector4(MIN_X,MIN_Z,SIZE_X,SIZE_Z));
+  material=shoreWaterMaterial(noise);
   for(const tile of f.tiles){
    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(tile.positions,3));g.setAttribute('lift',new T.BufferAttribute(tile.lifts,1));g.setAttribute('shore',new T.BufferAttribute(tile.shores,1));g.setAttribute('vis',new T.BufferAttribute(tile.viss,1));g.setAttribute('open',new T.BufferAttribute(tile.opens,1));g.setAttribute('beach',new T.BufferAttribute(tile.beaches,1));
    g.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(tile.positions.length).map((_,i)=>i%3===1?1:0),3));g.setIndex(new T.BufferAttribute(tile.indices,1));g.computeBoundingSphere();geometries.push(g);

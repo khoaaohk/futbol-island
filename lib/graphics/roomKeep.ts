@@ -11,7 +11,7 @@ import {lagOn} from '@/lib/lagSwitches';
  */
 type Prog={usedTimes?:number};
 type R={info:{programs?:Prog[]|null}};
-const kept=new WeakMap<object,Set<Prog>>();
+const kept=new WeakMap<object,Set<Prog>>();let made=0;
 /** Run `fn` (a synchronous compile / draw of a room); the programs it created are kept when lag_roomkeep is on. `on` overrides the switch (tests). */
 export function keepRoomPrograms<T>(renderer:R,fn:()=>T,on:boolean=lagOn('roomkeep')):T{
  if(!on)return fn();
@@ -19,7 +19,8 @@ export function keepRoomPrograms<T>(renderer:R,fn:()=>T,on:boolean=lagOn('roomke
  try{return fn();}
  finally{
   if(before)try{const list=renderer.info.programs??[];let s=kept.get(renderer);
-   for(const p of list){if(before.has(p)||typeof p.usedTimes!=='number')continue;if(!s){s=new Set();kept.set(renderer,s);}if(!s.has(p)){p.usedTimes++;s.add(p);}}
+   for(const p of list){if(before.has(p)||typeof p.usedTimes!=='number')continue;made++;if(!s){s=new Set();kept.set(renderer,s);}if(!s.has(p)){p.usedTimes++;s.add(p);}}
+   if(typeof window!=='undefined')(window as unknown as {__fiRoomProgs?:number}).__fiRoomProgs=made;/* measurement read-out: programs linked inside room preparations so far */
   }catch{/* best effort: an unkept program links again, as before */}
  }
 }

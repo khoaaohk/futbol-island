@@ -1,4 +1,4 @@
-import * as T from 'three';import {beacon} from '../loadBeacon';import {loadDiag,DIAG_OBJECT_CAP} from './loadDiag';
+import * as T from 'three';import {beacon} from '../loadBeacon';import {loadDiag,DIAG_OBJECT_CAP} from './loadDiag';import {lagOn} from '../lagSwitches';
 /**
  * Budgeted GPU upload before the island's first frame (Nov 30 2026, lane B item 4, audit/MEMLOAD-NOV30.md "mem_upload").
  *
@@ -92,6 +92,19 @@ const doneGeo=new WeakSet<T.BufferGeometry>(),doneTex=new WeakSet<T.Texture>();
 export type UploadGate={pending():boolean;step():void;/** fl_pace: bytes of the next slice (0 when none left) */nextBytes():number;stats:{slices:number;done:number;bytes:number;meshes:number;textures:number;compileMs:number;ms:number;freed:number;maxSlice:number};dispose():void};
 /** Called right after each slice's upload with its meshes (mem_freeup: lib/graphics/freeAtUpload.ts frees their CPU copies before
  *  the next slice); returns the bytes it freed. */
+/** warm-miss part 2 (lag_warmmiss, Dec 3 2026): every upload draw (the pack stream's `up`, the warm gate, Town's ground + upload gates)
+ *  used its OWN colour-less MeshBasicMaterial and disposed it when done. three frees a program when its last material is disposed, so
+ *  each new gate re-linked the identical `basic,highp,srgb-linear` key; on WebKit the post-interactive one (Town's gate, ~4-6 s after
+ *  game:interactive) was the 1.2-2.7 s freeze of every cold run. With the switch: ONE shared override, never disposed (a material and a
+ *  ~2 KB program), so the key links once per renderer per session. Off: a fresh material per gate, disposed as before. */
+let sharedOverride:T.MeshBasicMaterial|null=null;
+export function uploadOverrideShared():boolean{return lagOn('warmmiss');}
+export function uploadOverride(shared=uploadOverrideShared()):T.MeshBasicMaterial{
+ if(!shared)return new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});
+ if(!sharedOverride){sharedOverride=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});sharedOverride.name='upload-override';}
+ return sharedOverride;}
+/** Disposes an upload override unless it is the shared one (kept for the session). */
+export function releaseUploadOverride(m:T.Material|null|undefined):void{if(m&&m!==sharedOverride)m.dispose();}
 export type AfterSlice=(meshes:T.Object3D[])=>number;
 /** `baseRender`: the renderer's own render, captured before any wrapper (the comic look, the view gate) replaced it. `camera`: the
  *  shader programs are compiled for it alongside the slices (null: no compile; the warm build compiled already). */
@@ -99,7 +112,7 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
  const entries=collect(scene,from,scope),slices=planUploadSlices(entries,budget);let upMB=0;
  const stats={slices:slices.length,done:0,bytes:entries.reduce((s,e)=>s+e.bytes,0),meshes:entries.length,textures:entries.reduce((s,e)=>s+e.textures.length,0),compileMs:0,ms:0,freed:0,maxSlice:0};
  beacon(`${scope.label??'gate'}:begin ${stats.meshes}it ${(stats.bytes/1048576).toFixed(0)}MB ${slices.length}sl`);
- const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;const override=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});holder.overrideMaterial=override;
+ const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;const override=uploadOverride();holder.overrideMaterial=override;
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam=new T.OrthographicCamera();
  const compileScene=new T.Scene();compileScene.matrixWorldAutoUpdate=false;
  let compiling=0,compileStart=0,lastSliceAt=0,disposed=false;
@@ -131,5 +144,5 @@ export function createUploadGate(renderer:T.WebGLRenderer,baseRender:(scene:T.Ob
     if(afterSlice){try{stats.freed+=afterSlice(slice.map(e=>e.mesh));}catch{/* nothing freed */}}
     beacon(`${scope.label??'gate'}:${stats.done} end f${(stats.freed/1048576).toFixed(1)}MB`);compileSlice(slice.map(e=>e.mesh).filter(m=>m.name!=='static-shadow-batch'));lastSliceAt=performance.now();}
    stats.ms+=performance.now()-t0;},
-  dispose(){disposed=true;target.dispose();(holder.overrideMaterial as T.Material).dispose();}};
+  dispose(){disposed=true;target.dispose();releaseUploadOverride(holder.overrideMaterial);}};
 }

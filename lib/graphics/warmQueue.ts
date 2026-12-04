@@ -91,7 +91,7 @@ export const URGENT_CAP_X=2;
 /** lag_warmlist: a new island scan pass 4 s after the last one (15 s off): things built on approach (the stadium's crowd / flags /
  *  sponsor boards, area meshes) are queued before they come into view more often. A pass skips what it has seen: a cheap walk. */
 export const PASS_GAP_ORDER_MS=4000;
-export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:string)=>void;parallel?:boolean;order?:boolean}={}):WarmQueue{
+export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:string)=>void;parallel?:boolean;order?:boolean;blockAware?:boolean}={}):WarmQueue{
  const order=opts.order===true;
  const now=opts.now??(()=>performance.now());const beacon=opts.beacon??(()=>{});
  const parallel=opts.parallel??renderer.extensions.get('KHR_parallel_shader_compile')!==null;
@@ -174,7 +174,10 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
    else if(order&&j.urgent){if(now()-j.start>JOB_DEADLINE_MS*URGENT_CAP_X)finishJob(j,' deadline');}
    else if(now()-j.start>JOB_DEADLINE_MS){if(order&&now()-lastStepAt<STALL_MS){j.urgent=true;beacon(`warm:urgent ${j.tag} ${j.items.length}`);}else finishJob(j,' deadline');}}};
  // stall = the island loop stopped stepping (paused / hidden), not frames skipped for budget: those wait for the deadline
- const stallCheck=()=>{for(const j of jobs.slice())if(!j.done&&now()-Math.max(j.lastStep,lastStepAt)>STALL_MS)finishJob(j,' stall');};
+ // lag_warmmiss: a timer tick that comes late (> STALL_MS after the previous one) means the main thread was BLOCKED (a freeze), not that
+ // the island loop paused: the loop had no chance to step either, so that is no stall (it was the `warm:job arcade 38 694ms stall` second freeze)
+ let lastTimerAt=-1;const stallCheck=()=>{const t=now(),late=opts.blockAware===true&&lastTimerAt>=0&&t-lastTimerAt>STALL_MS;lastTimerAt=t;if(late)return;
+  for(const j of jobs.slice())if(!j.done&&t-Math.max(j.lastStep,lastStepAt)>STALL_MS)finishJob(j,' stall');};
  let stallTimer:ReturnType<typeof setInterval>|null=null;
  const ensureStallTimer=()=>{if(stallTimer||typeof setInterval!=='function')return;stallTimer=setInterval(()=>{if(disposed||!jobs.length){if(stallTimer)clearInterval(stallTimer);stallTimer=null;return;}stallCheck();},STALL_MS/2);};
  const q:WarmQueue={stats,

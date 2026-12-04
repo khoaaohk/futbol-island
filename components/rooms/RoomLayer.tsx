@@ -7,7 +7,7 @@ import {konbiniRoomDef,proximityPick} from '@/lib/rooms/rooms';
 import type {KonbiniRoomCtx,KonbiniRoomInstance} from '@/lib/rooms/konbiniRoomModule';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {KONBINI_DOORS,type KonbiniDoor} from '@/lib/konbini/konbiniDoors';
-import {beacon} from '@/lib/loadBeacon';
+import {beacon} from '@/lib/loadBeacon';import {lagOn} from '@/lib/lagSwitches';import {loadWarmFor} from '@/lib/graphics/loadWarm';import {roomWarmNext,roomWarmHolds} from '@/lib/rooms/roomWarm';
 import {retryImport} from '@/lib/retryImport';
 import RoomDoor from './RoomDoor';
 import {doorEnter,doorLeave,doorSpot,type DoorPhase,type DoorView} from './doorLight';
@@ -151,8 +151,8 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
   window.addEventListener('popstate',on);return()=>window.removeEventListener('popstate',on);},[]);
  // R3 groundwork: proximity preparation + release (one room held).
  useEffect(()=>{
-  if(!prepOn())return;let next=0,hiddenAt=0;
-  nearRef.current=(x,z)=>{const t=performance.now();if(t<next)return;next=t+NEAR_EVERY_MS;
+  if(!prepOn())return;let next=0,hiddenAt=0,startAt=-1,warming:string|null=null;const warmOn=lagOn('warmmiss'),warmDone=new Set<string>();
+  nearRef.current=(x,z)=>{const t=performance.now();if(t<next)return;next=t+NEAR_EVERY_MS;if(startAt<0)startAt=t;
    const b=bridge.current,h=host();if(!b||h.phase==='inside'||h.entering||document.hidden)return;
    // every in-page door by host key (R4: the Konbini's two + each plugin's), one room held
    const doors:Record<string,{x:number;front:number}>={};if(konbini)for(const d of Object.keys(KONBINI_DOORS) as KonbiniDoor[])doors[`konbini:${d}`]=KONBINI_DOORS[d];
@@ -161,7 +161,13 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
    // R4: the held room was dressed for another outfit / time of day (or the museum's cases changed): build it again in the background
    if(held&&h.phase==='prepared'&&h.instance?.stale?.()){h.release('stale');return;}
    const pick=proximityPick(x,z,held,doors);
+   // lag_warmmiss (lib/rooms/roomWarm.ts): the background room warm's own preparation is not released as 'far'
+   if(roomWarmHolds(warming,h.key,h.phase,pick.want))return;
    if(pick.release&&!pick.want){h.release('far');heldDoor.current=null;return;}
+   if(warmOn&&!warming){let lwp=0;try{lwp=loadWarmFor(b.renderer)?.pending()??0;}catch{lwp=0;}
+    const k=roomWarmNext({on:true,sinceStartMs:t-startAt,lwPending:lwp,phase:h.phase,want:pick.want,blocked:b.blocked(),done:warmDone});
+    const d=k&&doors[k]?defByKey(k,b.renderer):null;
+    if(k){warmDone.add(k);if(d){warming=k;beacon(`room:warm ${k}`);void h.prepare(d).finally(()=>{if(warming===k)warming=null;});return;}}}
    if(pick.want&&(pick.want!==held||h.phase==='idle')&&!b.blocked()){const d=defByKey(pick.want,b.renderer);if(d)void h.prepare(d);}};
   const vis=()=>{if(document.hidden){hiddenAt=performance.now();return;}const h=hostRef.current;if(h&&hiddenAt&&performance.now()-hiddenAt>HIDDEN_RELEASE_MS&&h.phase!=='inside')h.release('hidden');hiddenAt=0;};
   document.addEventListener('visibilitychange',vis);

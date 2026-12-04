@@ -105,10 +105,12 @@ type Isle={island:BeachIsland;zones:typeof BEACH_ZONES[number][];box:{minX:numbe
  spots:BeachSpot[];mesh:T.Mesh|null;ranges:Map<string,[number,number]>;day:string};
 type Anim={spot:BeachSpot;mesh:T.Mesh;t:number;dur:number;mode:'basket'|'sea'|'look';from:T.Vector3};
 
+/** The beach finds' shared material (lag_warmmiss builds a stand-in with it). */
+export function beachFindsMaterial(){return new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true,flatShading:true,emissive:'#3a2a14',emissiveIntensity:.22});}
 export function createBeachFinds(scene:T.Scene,ports:Ports){
  const now=ports.now??(()=>Date.now()),cue=(k:string)=>ports.cue?.(k);
  const root=new T.Group();root.name='beach-finds';scene.add(root);
- const mat=new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true,flatShading:true,emissive:'#3a2a14',emissiveIntensity:.22});
+ const mat=beachFindsMaterial();
  let world:BeachWorld|null=null;const getWorld=()=>world??=beachWorld(ports.obstacles,ports.paved);
  const isles:Isle[]=(['main','cay','summit'] as BeachIsland[]).map(island=>{const zones=BEACH_ZONES.filter(z=>z.island===island);let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
   for(const z of zones)for(const c of zoneCandidates(z)){minX=Math.min(minX,c.x);maxX=Math.max(maxX,c.x);minZ=Math.min(minZ,c.z);maxZ=Math.max(maxZ,c.z);}
