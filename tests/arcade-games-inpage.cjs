@@ -18,9 +18,17 @@ const tick=()=>new Promise(r=>setImmediate(r));
  for(const q of ['?game_inpage=0','?game_inpage=off','?look=comic&game_inpage=0'])for(const id of ['tennis','kitrush','snake','airhockey','pinball','footgolf'])
   assert.equal(G.gameInpageOn(id,q),false,`switch off (${q}): ${id} navigates as today`);
  assert.match(read('lib/arcade/gameHost.ts'),/if\(v===null\|\|v===''\)return new Set\(GAME_INPAGE_DEFAULT\);/,'no query = the default list (rollback: GAME_INPAGE_DEFAULT=[])');
- assert.deepEqual([...G.GAME_INPAGE_ALLOW],['tennis','kitrush','snake','airhockey'],'first batch: Futbol Tennis + three 2D games');
+ assert.deepEqual([...G.GAME_INPAGE_ALLOW],['tennis','kitrush','snake','airhockey','lineup'],'first batch: Futbol Tennis + three 2D games; second batch (Dec 4): three more 2D games');
+ // Dec 4 2026 (ARCADE-INPAGE2-DEC4.md): the second batch ships DARK: not in the default, on only when the URL names it
+ assert.deepEqual([...G.GAME_INPAGE_DARK],['lineup'],'second batch = dark');
+ for(const id of G.GAME_INPAGE_DARK){assert.equal(G.GAME_INPAGE_DEFAULT.includes(id),false,'dark: '+id+' not in the default');
+  for(const q of ['','?look=comic','?game_inpage=','?game_inpage=0','?game_inpage=tennis'])assert.equal(G.gameInpageOn(id,q),false,'dark by default: '+id+' '+q);
+  for(const q of ['?game_inpage=%2B'+id,'?game_inpage=+'+id,'?game_inpage=1','?game_inpage='+id])assert.equal(G.gameInpageOn(id,q),true,'named: '+id+' '+q);}
+ for(const id of G.GAME_INPAGE_DEFAULT)assert.equal(G.gameInpageOn(id,'?game_inpage=+lineup'),true,'+list keeps the default: '+id);
+ assert.equal(G.gameInpageOn('tennis','?game_inpage=-tennis'),false,'-list: tennis back to its page');assert.equal(G.gameInpageOn('kitrush','?game_inpage=-tennis'),true,'-list keeps the rest');
+ assert.equal(G.gameInpageOn('pinball','?game_inpage=+pinball'),false,'+ never turns on an unconverted game');
  for(const id of G.GAME_INPAGE_ALLOW)assert.equal(G.gameInpageOn(id,'?game_inpage=1'),true,'=1: '+id+' in-page');
- for(const id of ['pinball','runner','puzzle','footgolf','flickit','popup','rollball','ballblaster','keepyuppy','lineup','trophydrop'])assert.equal(G.gameInpageOn(id,'?game_inpage=1'),false,'not converted: '+id+' keeps its page');
+ for(const id of ['pinball','runner','puzzle','footgolf','flickit','popup','rollball','ballblaster'])assert.equal(G.gameInpageOn(id,'?game_inpage=1'),false,'not converted: '+id+' keeps its page');
  assert.equal(G.gameInpageOn('tennis','?game_inpage=tennis,snake'),true);assert.equal(G.gameInpageOn('snake','?game_inpage=tennis,snake'),true);
  assert.equal(G.gameInpageOn('kitrush','?game_inpage=tennis,snake'),false,'a comma list names the games');
  assert.equal(G.gameInpageOn('zoo','?game_inpage=zoo'),false,'off the allow-list never turns on');

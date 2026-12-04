@@ -24,6 +24,8 @@ const LOADERS:Record<InpageGame,()=>Promise<{default:GameComponent}>>={
  kitrush:()=>import('../games/KitRushGame') as Promise<{default:GameComponent}>,
  snake:()=>import('../games/SquadSnakeGame') as Promise<{default:GameComponent}>,
  airhockey:()=>import('../games/AirFutbolGame') as Promise<{default:GameComponent}>,
+ // second batch (Dec 4 2026, DARK: gameHost GAME_INPAGE_DARK): 2D-canvas games, the same components as /arcade
+ lineup:()=>import('../games/LineUpGame') as Promise<{default:GameComponent}>,
 };
 /** Each 3D game also needs the stand-in renderer module (three is already the island's). */
 const islandRendererModule=()=>import('@/lib/arcade/islandGameRenderer');

@@ -14,6 +14,8 @@
  *   `game_inpage=0` / `off`    every cabinet navigates to `/arcade?game=<id>` exactly as before (tests/arcade-games-inpage.cjs pins it).
  *   `game_inpage=1`            every converted game (GAME_INPAGE_ALLOW) opens in-page.
  *   `game_inpage=tennis,snake` only those (comma list; only allow-listed ids count).
+ *   `game_inpage=+lineup,keepyuppy` the default list PLUS those (Dec 4: how a phone tests the dark second batch, GAME_INPAGE_DARK).
+ *   `game_inpage=-tennis`      the default list WITHOUT those (one game back to its page on one device).
  * In-page games also need the in-page arcade ROOM (`room_inpage`, lib/rooms/roomSwitch.ts): the standalone /arcade page is unchanged.
  *
  * The host itself is a small state machine with no React / three imports (Node-testable):
@@ -24,11 +26,15 @@
  * late chunk never mounts; a failed load calls `onFallback(id)` once.
  */
 export type GameRender='2d'|'island3d';
-export type InpageGame='tennis'|'kitrush'|'snake'|'airhockey';
+export type InpageGame='tennis'|'kitrush'|'snake'|'airhockey'|'lineup';
 export type GameDef={id:InpageGame;render:GameRender;load:()=>Promise<unknown>};
 /** Games converted to the in-page host (first batch, Dec 2 2026). Order = conversion order. */
-export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
-export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d'};
+export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey','lineup'];
+export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d',lineup:'2d'};
+/** SECOND BATCH (Dec 4 2026, _recovery-nov20/ARCADE-INPAGE2-DEC4.md): converted but DARK (default off) until a real iPhone has played them.
+ * They open in-page only when the URL names them: `&game_inpage=+lineup` (the default list PLUS these), `&game_inpage=1` (every converted
+ * game) or a plain comma list. To switch one ON for everyone: move it into GAME_INPAGE_DEFAULT below. */
+export const GAME_INPAGE_DARK:readonly InpageGame[]=['lineup'];
 /** ON FOR EVERYONE (owner, Dec 2 2026): the games that open in the island page with no `game_inpage` in the URL. ROLLBACK for everyone:
  * `[]` here (every cabinet navigates to /arcade?game=<id> as before). One device: `&game_inpage=0`. */
 export const GAME_INPAGE_DEFAULT:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
@@ -39,7 +45,11 @@ export function gamesInpageAt(q:string):ReadonlySet<InpageGame>{
  if(v===null||v==='')return new Set(GAME_INPAGE_DEFAULT);/* Dec 2: default ON */
  if(v==='0'||v==='off')return new Set();
  if(v==='1'||v==='on'||v==='all')return new Set(GAME_INPAGE_ALLOW);
- return new Set(v.split(',').map(s=>s.trim()).filter((s):s is InpageGame=>(GAME_INPAGE_ALLOW as readonly string[]).includes(s)));
+ const ids=(t:string)=>t.split(',').map(s=>s.trim()).filter((s):s is InpageGame=>(GAME_INPAGE_ALLOW as readonly string[]).includes(s));
+ /* Dec 4: `+a,b` = the default list plus a, b (a phone test of the dark ports); `-a,b` = the default list without a, b (one game back to its page) */
+ if(v[0]==='+'||v[0]===' ')return new Set([...GAME_INPAGE_DEFAULT,...ids(v.slice(1))]);/* a raw `+` in a query string reads as a space */
+ if(v[0]==='-'){const off=new Set(ids(v.slice(1)));return new Set(GAME_INPAGE_DEFAULT.filter(g=>!off.has(g)));}
+ return new Set(ids(v));
 }
 let first:ReadonlySet<InpageGame>|null=null;
 /** True when cabinet `id` opens in the island page. `q`: test a given query string instead of the page's (first read kept). */
