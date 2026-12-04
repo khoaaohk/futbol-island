@@ -1,3 +1,4 @@
+import type {RuleExtra} from './rules';
 import {lessonById,type SiteLesson} from './lessons';
 import type {Faq} from './safety';
 import {PLAYERS_PER_TEAM,type GuideFormat,type Line} from './pitch';
@@ -50,7 +51,8 @@ export type Weak={spot:string;cover:string;lesson?:string};
 export type Formation={slug:string;path:string;format:GuideFormat;shape:string;name:string;title:string;h1:string;desc:string;answer:string;best:string;watch:string;
  lines:Line[];roles:Role[];strengths:string[];weak:Weak[];attack:string;defend:string;suits:string;faq:Faq[];lessons:SiteLesson[];
  /** SEO batch C (Nov 25 2026): the "Best ages" cell of the at-a-glance table, from this page's own `suits` and the U.S. Soccer chart */ages:string;
- /** round 4F: the rule documents a page quotes (the 8v8 pages: fútbol 8 rules differ by region) */sources?:readonly Source[]};
+ /** round 4F: the rule documents a page quotes (the 8v8 pages: fútbol 8 rules differ by region) */sources?:readonly Source[];
+ /** Optional (Dec 4 2026, not-indexed pass batch 2): a worked example from a real match, written for this page only (GuideParts RuleExtraSection). English only. */example?:RuleExtra};
 export const FORMATIONS_HUB_PATH='/learn/soccer-formations';
 export const formationPath=(slug:string)=>`${FORMATIONS_HUB_PATH}/${slug}`;
 export const formatGuidePath=(f:GuideFormat)=>f==='futsal'?'/learn/futsal-for-kids':`/learn/${f}-soccer-formations`;

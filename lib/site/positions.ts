@@ -1,3 +1,4 @@
+import type {RuleExtra} from './rules';
 import {lessonById,type SiteLesson} from './lessons';
 import type {Faq} from './safety';
 /**
@@ -29,7 +30,8 @@ export type Habit={name:string;how:string};
 /** SEO batch C (Nov 25 2026): the at-a-glance table under the diagram, one line each: the job in attack, in defense, the key skills. */
 export type Glance={attack:string;defend:string;skills:string};
 export type Position={slug:string;path:string;name:string;short:string;numbers:string;numberLine:string;title:string;h1:string;desc:string;answer:string;job:string;suits:string;
- where:string;diagram:string;withBall:string[];withoutBall:string[];habits:Habit[];small:string;faq:Faq[];glance:Glance;lessons:SiteLesson[];cardRole:string;cardSkip:number;cardNote:string};
+ where:string;diagram:string;withBall:string[];withoutBall:string[];habits:Habit[];small:string;faq:Faq[];glance:Glance;lessons:SiteLesson[];cardRole:string;cardSkip:number;cardNote:string;
+ /** Optional (Dec 4 2026, not-indexed pass batch 2): a worked example from a real match, written for this page only (GuideParts RuleExtraSection). English only. */example?:RuleExtra};
 export const POSITIONS_HUB_PATH='/learn/soccer-positions';
 export const positionPath=(slug:string)=>`${POSITIONS_HUB_PATH}/${slug}`;
 const pick=(ids:string[])=>ids.map(id=>{const l=lessonById(id);if(!l)throw new Error(`position lesson ${id} is not in the lesson catalog`);return l;});

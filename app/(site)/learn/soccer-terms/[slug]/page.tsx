@@ -66,6 +66,7 @@ export default function TermPage({params}:{params:{slug:string}}){
   <Section id="diagram" title={`${t.name}: diagram`}><SceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>
   <Section id="how" title={t.howTitle}><ol>{t.how.map(h=><li key={h}>{h}</li>)}</ol></Section>
   {t.extra&&<RuleExtraSection x={t.extra}/>/* Nov 24 2026 (SEO quick wins) */}
+  {t.example&&<RuleExtraSection x={t.example}/>/* Dec 4 2026 (not-indexed pass): the page's own worked example */}
   {/* Nov 20 2026 (SEO foundation): the kinds of the move, the other side of it, a second meaning, then one drill and one lesson */}
   {t.kinds&&<Section id="types" title={t.kinds.title}><DataTable label={t.kinds.title} head={['Type','What it is']} rows={t.kinds.rows}/></Section>}
   <Section id="mistakes" title="Common mistakes"><Bullets items={t.mistakes}/></Section>

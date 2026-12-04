@@ -52,8 +52,11 @@ export type Rule={slug:string;path:string;name:string;title:string;h1:string;des
  bodies?:{title:string;checked:string;note:string;rows:{place:string;body:string;says:string;source:string;url:string}[]};
  /** Optional (SEO deep round, Nov 23 2026; pages at positions 20-70): one section that answers the page's how-to or "which
   *  one" query directly, as numbered steps or a table, under an H2 in the searcher's words. Same sources as the page. */
- extra?:RuleExtra};
-export type RuleExtra={id:string;title:string;intro?:string;steps?:string[];head?:string[];rows?:string[][];note?:string};
+ extra?:RuleExtra;
+ /** Optional (Dec 4 2026, not-indexed pass batch 2): a worked example from a real match, written for this page only. English only. */
+ example?:RuleExtra};
+export type RuleExtra={id:string;title:string;intro?:string;steps?:string[];head?:string[];rows?:string[][];note?:string;
+ /** Dec 4 2026 (not-indexed pass, batch 2): paragraphs after the steps or table, and 2-3 specific next pages */paras?:string[];links?:{path:string;name:string}[]};
 export const RULES_HUB_PATH='/learn/soccer-rules';
 export const rulePath=(slug:string)=>`${RULES_HUB_PATH}/${slug}`;
 const pick=(ids:string[])=>ids.map(id=>{const l=lessonById(id);if(!l)throw new Error(`rule lesson ${id} is not in the lesson catalog`);return l;});

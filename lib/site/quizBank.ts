@@ -9,6 +9,7 @@
  * The Spanish twin is lib/i18n/es/quizBank.ts: same slugs, same order, same right answers (tests/quizzes.cjs checks parity).
  * Pure data, no imports beyond the shared types.
  */
+import type {RuleExtra} from './rules';
 import type {BankSpot} from './quizPitch';
 import {MORE_QUESTIONS,NEW_QUIZZES} from './quizBank2';
 /** Nov 23 2026 (owner: "build more interactive quizzes"): 'spot' = tap the right place on a pitch drawing (lib/site/quizPitch.ts;
@@ -19,7 +20,8 @@ export type BankQuestion={kind:QuizKind;q:string;options:string[];correct:number
  /** kind 'spot': one target per option, in the options' order */spot?:BankSpot};
 export type QuizTopic='rules'|'positions'|'tactics'|'terms'|'history';
 export type BankQuiz={slug:string;topic:QuizTopic;name:string;title:string;desc:string;h1:string;intro:string;
- sources:{name:string;url:string}[];faq:{q:string;a:string}[];questions:BankQuestion[]};
+ sources:{name:string;url:string}[];faq:{q:string;a:string}[];questions:BankQuestion[];
+ /** Optional (Dec 4 2026, not-indexed pass batch 2): a worked example from a real match, written for this page only (GuideParts RuleExtraSection). English only. */example?:RuleExtra};
 
 const R=(s:string)=>`/learn/soccer-rules/${s}`,T=(s:string)=>`/learn/soccer-terms/${s}`,P=(s:string)=>`/learn/soccer-positions/${s}`,X=(s:string)=>`/exhibits/${s}`;
 const D=(f:string)=>`/learn/diagrams/${f}`;

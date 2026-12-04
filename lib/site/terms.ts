@@ -35,7 +35,8 @@ export type TermPage={slug:string;path:string;name:string;also?:string;title:str
  links?:{path:string;name:string;line:string}[];howFact?:{label:string;value:string};quizHow?:{q:string;why:string};
  /** Optional (SEO quick wins, Nov 24 2026): one extra section after the steps, the same shape and renderer as a rule page's
   *  extra (lib/site/rules.ts RuleExtra, GuideParts RuleExtraSection). The Spanish twin must have one too. */
- extra?:RuleExtra};
+ extra?:RuleExtra;
+ /** Optional (Dec 4 2026, not-indexed pass batch 2): a worked example from a real match, written for this page only (GuideParts RuleExtraSection). English only. */example?:RuleExtra};
 export type GlossaryEntry={term:string;id:string;def:string;to?:string;toName?:string};
 export const TERMS_HUB_PATH='/learn/soccer-terms';
 export const termPath=(slug:string)=>`${TERMS_HUB_PATH}/${slug}`;

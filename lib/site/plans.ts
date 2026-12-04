@@ -1,3 +1,4 @@
+import type {RuleExtra} from './rules';
 import type {Faq} from './safety';
 import type {SiteLesson} from './lessons';
 import {drill,pickLessons,type Age,type Drill,type DrillLink} from './drills';
@@ -29,7 +30,8 @@ import {G} from './drillLinks';
 export type Stage='Welcome'|'Play'|'Practice'|'Break'|'Finish';
 export type PlanRow={minutes:number;stage:Stage;activity:string;drill?:Drill;purpose:string;start:number;end:number};
 type RawRow=[number,Stage,string,string,string];/* minutes, stage, activity, drill slug or '', purpose */
-export type RawPlan={slug:string;age:Age;theme:string;title:string;desc:string;lead:string;goal:string;minutes:number;players:string;field:string;rows:RawRow[];equipment:string[];notes:string[];swap:{sign:string;instead:string};faq:Faq[];lessons:string[];links:DrillLink[]};
+export type RawPlan={slug:string;age:Age;theme:string;title:string;desc:string;lead:string;goal:string;minutes:number;players:string;field:string;rows:RawRow[];equipment:string[];notes:string[];swap:{sign:string;instead:string};faq:Faq[];lessons:string[];links:DrillLink[];
+ /** Optional (Dec 4 2026, not-indexed pass batch 2): a worked example from a real match, written for this page only (GuideParts RuleExtraSection). English only. */example?:RuleExtra};
 export type Plan=Omit<RawPlan,'rows'|'lessons'>&{path:string;name:string;h1:string;rows:PlanRow[];drills:Drill[];lessons:SiteLesson[];picture:string};
 export const PLANS_HUB_PATH='/learn/soccer-practice-plans';
 export const planPath=(slug:string)=>`${PLANS_HUB_PATH}/${slug}`;
