@@ -45,6 +45,12 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
    'Cuando el rival ataca por su banda: antes lo ayudaba su volante. Ahora, si el extremo rival lo supera, sale a cubrirlo el central del lado derecho. Al final del partido Mateo ha corrido más que nunca, y por eso un carrilero necesita mucho fondo.'],
   links:[{path:P+'fullback',name:'El lateral: qué hace'},{path:P+'wingback',name:'El carrilero: qué hace'},{path:F+'11v11-3-5-2',name:'La formación 3-5-2, con dos carrileros'}]},
  // ---- palabras ------------------------------------------------------------------------------------------------------------------
+ 'offside-trap':{id:'ejemplo',title:'Un ejemplo: la trampa en un tiro libre desde la banda',
+  paras:['Tiro libre para el rival cerca de la banda, a unos 35 metros del arco. Los cuatro defensas forman una línea al borde del área, y los delanteros rivales se colocan a su altura, listos para correr.',
+   'El central que manda grita «¡arriba!» justo cuando el lanzador echa la pierna atrás. Los cuatro dan dos pasos adelante a la vez. En el momento del golpeo, dos delanteros rivales se han quedado más cerca del arco que la línea. Uno de ellos remata y marca, pero el asistente levanta la bandera: fuera de juego. El gol no vale, y el equipo que defiende saca un tiro libre indirecto desde donde el delantero jugó el balón.',
+   'La misma jugada, otro día: el lateral izquierdo no oye el grito y se queda atrás. Con él ahí, todos los delanteros están en posición correcta, y uno se queda solo delante del portero. Así sale mal una trampa.',
+   'Por eso la trampa necesita una sola voz, un paso de todos a la vez y un portero atento por si falla.'],
+  links:[{path:R+'offside',name:'La regla del fuera de juego'},{path:T+'high-line',name:'La línea alta'},{path:R+'fouls-and-free-kicks',name:'Faltas y tiros libres'}]},
  // ---- formaciones y comparaciones ---------------------------------------------------------------------------------------------
  '11v11-4-3-3':{id:'ejemplo',title:'Un ejemplo: tres contra dos en el centro ante un 4-4-2',
   paras:['El rival juega 4-4-2: dos delanteros y dos mediocentros. Tu equipo juega 4-3-3 y tiene un saque de meta.',
