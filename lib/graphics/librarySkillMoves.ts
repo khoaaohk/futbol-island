@@ -102,6 +102,27 @@ type BallKey=[number,number,number,number,'h'|'s'|'l'|'o'|'b'|'r',number?,1?];
 export const SKILL_ROLL_DECEL=.8;
 /** The viewer's / gate's run-out for the ball: it rolls on at SKILL_ROLL_DECEL (not an exponential brake). */
 export function skillRollTail(v:{bx:number;bz:number},dt:number){const s=Math.hypot(v.bx,v.bz);if(s<=1e-9)return;const k=Math.max(0,s-SKILL_ROLL_DECEL*dt)/s;v.bx*=k;v.bz*=k;}
+/** (dec4i, audit dec4b V1 "the run-out undoes the last beat") The run-out after p 1, shared by the viewer, the gate and the tools.
+ *  It used to decay the bean's speed by exp(-2.4 t) while the ball rolled on, so the clip ended with the bean jogging at 0.4 m/s and
+ *  the ball 1.1-1.3 m ahead under the caption "Burst away". Now the bean BURSTS: it accelerates (RUN_A, up to RUN_VMAX) and steers
+ *  onto the ball's line, the ball rolls on (skillRollTail, no other speed change: A22), and the run-out ENDS the moment the bean has
+ *  caught up (root within RUN_GAP of the ball: its next stride would touch it), or after RUN_TMAX. `face` follows the run. World
+ *  frame, metres and m/s; `t` = seconds since p 1. Library moves only. */
+export type SkillRunOut={x:number;z:number;vx:number;vz:number;bx:number;bz:number;bvx:number;bvz:number;t:number;face:number;calm?:boolean;s0?:number;tmax?:number};
+const RUN_MIN=1.2,RUN_A=2.4,RUN_D=1.6,RUN_K=3,RUN_VMAX=3.1,RUN_GAP=.72,RUN_TMIN=.35,RUN_TMAX=.8,RUN_TURN=1.4,RUN_FACE=3,RUN_DIP=0,RUN_DIPT=.25;
+/** The run-out's cap for a move (MoveDef.runOut), seconds; undefined = the default (RUN_TMAX). */
+export const skillRunOutMax=(type:SkillMove)=>MOVES[type].runOut;
+export function skillRunOut(o:SkillRunOut,dt:number){
+  const s=Math.hypot(o.vx,o.vz);if(o.t===0){o.calm=s<RUN_MIN||!(Math.hypot(o.bvx,o.bvz)>.3);o.s0=s;}
+  // (the dip stays at 0: a slow-down at the hand-over popped the knees more than a steady burst)
+  // a move that does not leave running (a turn-back, a shield, a celebration) keeps the old eased stop for .8 s
+  if(o.calm){const k=Math.exp(-dt*2.4);o.x+=o.vx*dt;o.z+=o.vz*dt;o.vx*=k;o.vz*=k;const v={bx:o.bvx,bz:o.bvz};skillRollTail(v,dt);o.bvx=v.bx;o.bvz=v.bz;o.bx+=o.bvx*dt;o.bz+=o.bvz*dt;o.t+=dt;return;}
+  const ax=o.bx+o.bvx*.3-o.x,az=o.bz+o.bvz*.3-o.z,want=Math.atan2(ax,az);
+  let dir=s>1e-6?Math.atan2(o.vx,o.vz):want,d=Math.atan2(Math.sin(want-dir),Math.cos(want-dir));dir+=Math.max(-RUN_TURN*dt,Math.min(RUN_TURN*dt,d));
+  const gap=Math.hypot(o.bx-o.x,o.bz-o.z),vt=Math.min(RUN_VMAX,Math.hypot(o.bvx,o.bvz)+RUN_K*(gap-RUN_GAP)),s1=o.t<RUN_DIPT?(o.s0??s)*(1-RUN_DIP*Math.sin(Math.PI*(o.t+dt)/RUN_DIPT)):vt>s?Math.min(vt,s+RUN_A*dt):Math.max(vt,s-RUN_D*dt);o.vx=Math.sin(dir)*s1;o.vz=Math.cos(dir)*s1;o.x+=o.vx*dt;o.z+=o.vz*dt;
+  const f=Math.atan2(Math.sin(dir-o.face),Math.cos(dir-o.face));o.face+=Math.max(-RUN_FACE*dt,Math.min(RUN_FACE*dt,f));
+  const v={bx:o.bvx,bz:o.bvz};skillRollTail(v,dt);o.bvx=v.bx;o.bvz=v.bz;o.bx+=o.bvx*dt;o.bz+=o.bvz*dt;o.t+=dt;}
+export const skillRunOutDone=(o:SkillRunOut)=>o.calm?o.t>=.8-1e-9:o.t>=(o.tmax??RUN_TMAX)-1e-9||o.t>=Math.min(RUN_TMIN,o.tmax??1)&&Math.hypot(o.bx-o.x,o.bz-o.z)<=RUN_GAP+.03;
 /** (dec4g) Ball keys from PHYSICS: the ball starts at (x0, z0) (start frame, side +1) rolling with velocity (vx, vz) m/s at p0,
  *  rolls at a constant deceleration `a`, and changes velocity ONLY at the touches [p, vx, vz] (the boot's contact times: list
  *  the same p in spec.contacts so the boot is pinned onto the ball there). Keys end on a hold at p 1, so the run-out carries
@@ -132,6 +153,8 @@ type MoveDef={
   /** (dec4g, with `flow`) The root's travel velocity at p 0 (start frame, m/s, side +1): the move starts mid-jog. The host runs a
    *  lead-in before p 0 at this velocity (skillLeadIn), so the bean arrives already running and the ball already rolling. */
   entryV?:[number,number];
+  /** (dec4i) Cap on the burst run-out after p 1 (seconds): the clip ends there, still at full speed (skillRunOut). */
+  runOut?:number;
 };
 const R=SKILL_BALL_RADIUS;
 // Body channels mirrored with the side (lateral): x, yaw and roll flip for a left-footed move.
@@ -184,7 +207,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       pelvisYaw:[0,0,.36,.14,.52,.12,.64,-.18,1,0],torsoPitch:[0,.05,.4,.14,.62,.3,.85,.22,1,.08],headPitch:[0,.15,.3,.1,.52,.3,.62,0,1,0],headRoll:[0,0,.38,.14,.66,0]},
     armS:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,-.3,.62,.5,.8,-.4],sz:[0,.2,.38,.6,.62,.35],el:[0,-.5,.38,-.6,.62,-1.2]},
     armO:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,.35,.62,-.6,.8,.4],sz:[0,.2,.38,.4,.62,.55,.8,.3],el:[0,-.5,.62,-1.3]},
-    flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.24,.2,.43,.3,.55,.42,.61,.5556,.65,1,1.5],
+    runOut:.1,flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.24,.2,.43,.3,.55,.42,.61,.5556,.65,1,1.5],
     ball:rollBall(1.05,0,-.14,.75,-.19,1.0,[[.5556,-2.2,2.2]]),squash:[[.4,-1.4],[.5556,.9]],
   },
   // Stepover (pedalada): the active boot goes over the top and round the front of the ball, lands beside it and
@@ -219,7 +242,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       pelvisYaw:[0,0,.3,.2,.44,.15,.66,-.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.18,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
     armS:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,-.3,.44,.1,.68,.3,.85,-.3],sz:[0,.25,.3,.6,.44,.8,.68,.35],el:[0,-.6,.44,-.5,.68,-1.1]},
     armO:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,.2,.44,-.1,.68,-.45,.85,.3],sz:[0,.25,.3,.5,.44,.3,.68,.5,.85,.3],el:[0,-.6,.68,-1.2]},
-    flow:true,entryV:[0,2.5],exitV:[-1.8,1.8],heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.12,0,.25,-.1,.36,0,.46,.14,.5797,.25,.64,.27,1,-.25],travelZ:[0,0,.16,.346,.2,.42,.24,.52,.28,.62,.31,.67,.35,.695,.4,.705,.46,.71,.58,.715,1,1.52],
+    runOut:.1,flow:true,entryV:[0,2.5],exitV:[-1.8,1.8],heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.12,0,.25,-.1,.36,0,.46,.14,.5797,.25,.64,.27,1,-.25],travelZ:[0,0,.16,.346,.2,.42,.24,.52,.28,.62,.31,.67,.35,.695,.4,.705,.46,.71,.58,.715,1,1.52],
     ball:rollBall(1.15,0,.14,.53,0,1.1,[[.5797,-1.98,1.98]],.4),squash:[[.45,-1.6],[.58,.9]],
   },
   // Scissors: the active boot swings round the FRONT of the ball the other way (outside to inside) and lands across
@@ -339,7 +362,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     flow:true,entryV:[0,2.5],heading:[0,0,.6,0,1,-.3],travelX:[0,0,.3,0,.56,-.3,.66,-.33,1.3,-.56],travelZ:[0,0,.1,.24,.2,.41,.3,.52,.56,.6,.66,.66,1.3,1.689],
     // (dec4g, after the Dec 4 audit) the ball from PHYSICS: it rolls in, the first inside touch sends it across at ~2 m/s and it keeps
     // rolling (slowing only on the grass) into the second touch, which pushes it on past the tackle at ~2.1 m/s
-    ball:rollBall(1.05,0,.1,.75,0,1.14,[[.3016,-2.06,.36],[.5556,-.57,2.06]]),squash:[[.3,.6],[.56,.6]],
+    ball:rollBall(1.05,0,.1,.75,0,1.14,[[.3016,-2.06,.36],[.5556,-.74,2.68]]),squash:[[.3,.6],[.56,.6]],
   },
   // Elastico (flip-flap): the outside of the boot pushes the ball out and the hips go with it; the boot stays behind the ball,
   // the ankle turns from toe-in to toe-out and the inside of the same boot snaps it back across (polish 5: knees bent, no lunge).
@@ -514,7 +537,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,.3,.62,-.4],sz:[0,.25,.42,.8,.62,.5],el:[0,-.6,.62,-1.1]},
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.35,.62,.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-.6,.42,-.8,.62,-1.1]},
     flow:true,entryV:[0,2.5],exitV:[1.87,1.49],heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
-    ball:rollBall(1,0,.2,.7,.06,1.26,[[.4,1.8,1.43]]),squash:[[.18,-.6],[.4,.8]],
+    ball:rollBall(1,0,.2,.7,.06,1.26,[[.4,2.24,1.78]]),squash:[[.18,-.6],[.4,.8]],
   },
   // Fake shot (shot fake, then an inside cut): plant as if to shoot, full back-swing, the downswing checks just short of the
   // ball and the same boot goes straight round its outside: the inside cuts the ball across the body and he goes the other way.

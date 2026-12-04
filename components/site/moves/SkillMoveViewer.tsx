@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
 import {createPlayer,type PlayerMotion} from '@/lib/graphics/libraryPlayer';
-import {SKILL_MOVES,SKILL_ROLL_DECEL,applySkill,skillBall,skillDefender,skillLeadIn,skillRollTail,type SkillMove,type SkillSpec} from '@/lib/graphics/librarySkillMoves';
+import {SKILL_MOVES,applySkill,skillBall,skillDefender,skillLeadIn,skillRunOut,skillRunOutDone,skillRunOutMax,type SkillMove,type SkillRunOut,type SkillSpec} from '@/lib/graphics/librarySkillMoves';
 import {CLASSIC_GROUND} from '@/lib/graphics/freestyleTricks';
 import {SOLO_SKILLS,SOLO_GLOW_AT,SOLO_BALL_R,SOLO_LOOP_SECONDS,createSoloCtx,createSoloFrame,sampleSolo,soloBounds,soloClip,soloGlow,soloTouchCount,type SoloSkillId} from '@/lib/graphics/soloSkills';
 import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
@@ -21,7 +21,7 @@ import {createGhostDefender} from './ghostDefender';
  * on phones, 2 on desktop; asleep off-screen and in a hidden tab; stops after 3 plays until the visitor taps again; full dispose
  * and context loss on close. The move is simulated at a fixed 1/60 s of MOVE time, so 0.25× shows exactly the 1× poses, slower.
  */
-const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,TAIL_S=.8,WARM=40,SETTLE=6;
+const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,WARM=40,SETTLE=6,HOLD_S=.45,FADE_S=.16;
 const STORAGE_KEY='futbol-island-customization-v1';
 type View='front'|'side'|'behind'|'top';
 const SPEEDS=[.25,.5,1] as const;
@@ -90,7 +90,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // ---------------------------------------------------------------- the deterministic simulation
   // Foot side (viewer pass 2): sd is the move's rig side. The rig's `right-*` leg (+x) is the bean's anatomical LEFT (the bean
   // faces +z; beanSkin.ts: "π/2 = the bean's left, x+"), so the visitor's "Right foot" is sd −1. Default: the right foot.
-  let sd:-1|1=side,p=0,tail=0,elapsed=0,plays=0,playingNow=!reduced,rate=speed,loopClock=0;setPlaying(playingNow);setEnded(false);
+  let sd:-1|1=side,p=0,tail=0,hold=0,elapsed=0,plays=0,playingNow=!reduced,rate=speed,loopClock=0;setPlaying(playingNow);setEnded(false);
   // The clip source (adapter): a keyframed skill move, or a solo ball skill sampled from the freestyle-trick format. Both are pure
   // functions of progress; the solo one poses the rig through `motion.trick` and never moves the root.
   const legsK=rig.profile.legs,rootS=Math.abs(rig.root.scale.y)||1,pelvisRest=.88+(legsK-1)*.83;
@@ -110,7 +110,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    if(drop){drop.visible=airOn&&lift>.06;drop.position.set(bp.x,0,bp.z);drop.scale.y=Math.max(.01,bp.y-SOLO_BALL_R);}};
   const lead={x:0,z:0,facing:0};
   const reset=()=>{
-   p=0;tail=0;motion.skill=undefined;motion.facing=0;motion.turnSmoothing=60;apply(motion,0,sd,start,at,bp);motion.skill=undefined;
+   p=0;tail=0;roDone=false;hold=0;motion.skill=undefined;motion.facing=0;motion.turnSmoothing=60;apply(motion,0,sd,start,at,bp);motion.skill=undefined;
    // (dec4g) a move that starts mid-jog warms up on its lead-in line at that speed, the move held at p 0 (same as the gate)
    for(let i=0;i<WARM;i++){elapsed+=SIM_DT;if(!clip&&skillLeadIn(move!,sd,start,i,WARM,SIM_DT,lead))rig.update(lead.x,lead.z,SIM_DT,elapsed,false,{facing:lead.facing,turnSmoothing:60,skill:{type:move!,progress:0,side:sd},resumePose:i===0||undefined});
     else rig.update(0,0,SIM_DT,elapsed,false,clip?motion:{facing:0,turnSmoothing:60});}
@@ -124,14 +124,17 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     touch.set(bp.x,bp.y,bp.z);const dir=ankle.clone().sub(touch);dir.y=0;dir.normalize();touch.addScaledVector(dir,.2);touch.y=Math.max(.09,Math.min(bp.y,ankle.y+.06));marks[i].position.copy(touch);}});
    placeBall();blob.position.set(rig.root.position.x,-.004,rig.root.position.z);
   };
-  // After the move the player keeps running out (the move hands over at full speed) and the ball keeps rolling, both easing off.
-  const vel={x:0,z:0,bx:0,bz:0},prevAt={x:0,z:0},prevBp={x:0,z:0};
+  // After the move (dec4i, audit dec4b V1): the run-out is a real burst. The bean accelerates onto the ball's line while the ball
+  // rolls on (librarySkillMoves skillRunOut, the same rule the gate plays), and the clip ENDS the moment the bean has caught up with
+  // the ball (its next stride would touch it): it never eases off and lets the ball go. Fixed 1/60 s steps, like the gate.
+  const ro:SkillRunOut={x:0,z:0,vx:0,vz:0,bx:0,bz:0,bvx:0,bvz:0,t:0,face:0};let roAcc=0,roDone=false;const prevAt={x:0,z:0};
   const stepTail=(dt:number)=>{
-   if(tail===0){const q=SIM_DT;apply(motion,1-q/spec.seconds,sd,start,prevAt,bp);const px=prevAt.x,pz=prevAt.z;apply(motion,1,sd,start,at,bp);
-    vel.x=(at.x-px)/q;vel.z=(at.z-pz)/q;void prevBp;ballAt(1-q/spec.seconds,sd,tmpB);vel.bx=(bp.x-tmpB.x)/q;vel.bz=(bp.z-tmpB.z)/q;}
-   tail+=dt;motion.skill=undefined;elapsed+=dt;const k=Math.exp(-dt*2.4);
-   at.x+=vel.x*dt;at.z+=vel.z*dt;vel.x*=k;vel.z*=k;skillRollTail(vel,dt);bp.x+=vel.bx*dt;bp.z+=vel.bz*dt;placeBall();
-   rig.update(at.x,at.z,dt,elapsed,false,motion);blob.position.set(rig.root.position.x,-.004,rig.root.position.z);};
+   if(tail===0){const q=SIM_DT;apply(motion,1-q/spec.seconds,sd,start,prevAt,bp);const px=prevAt.x,pz=prevAt.z;ballAt(1-q/spec.seconds,sd,tmpB);apply(motion,1,sd,start,at,bp);
+    Object.assign(ro,{x:at.x,z:at.z,vx:(at.x-px)/q,vz:(at.z-pz)/q,bx:bp.x,bz:bp.z,bvx:(bp.x-tmpB.x)/q,bvz:(bp.z-tmpB.z)/q,t:0,face:motion.facing??0,calm:undefined,tmax:clip?undefined:skillRunOutMax(move!)});roAcc=0;roDone=false;}
+   tail+=dt;motion.skill=undefined;roAcc+=dt;
+   while(roAcc>=SIM_DT-1e-9&&!roDone){roAcc-=SIM_DT;elapsed+=SIM_DT;skillRunOut(ro,SIM_DT);at.x=ro.x;at.z=ro.z;bp.x=ro.bx;bp.z=ro.bz;if(!clip)motion.facing=ro.face;
+    rig.update(at.x,at.z,SIM_DT,elapsed,false,motion);roDone=skillRunOutDone(ro);}
+   placeBall();blob.position.set(rig.root.position.x,-.004,rig.root.position.z);};
   const tmpB={x:0,y:0,z:0};
   /** Advance the move to progress `target` in fixed 1/60 s move-time steps (a backward seek replays from the start). */
   const seekTo=(target:number)=>{target=Math.max(0,Math.min(1,target));const q=SIM_DT/spec.seconds;
@@ -260,10 +263,10 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    // solo stage: the bean (arms out) where it stands and the ball's whole reach up to its highest point, so head-height balls are in frame
    if(clip){const bb=soloBounds(clip,sd,sctx);box(0,0,.45,0,1.72);for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])out.push(new T.Vector3(x,y,z));return out;}
    for(let i=0;i<=60;i++){apply(m,i/60,sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
-   // the run-out: the tail decays the root's end velocity by exp(-2.4 t) for TAIL_S seconds of move time; the ball rolls on at SKILL_ROLL_DECEL
-   const k=(1-Math.exp(-2.4*TAIL_S))/2.4,r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
-   const bvx=(b.x-b0.x)/q,bvz=(b.z-b0.z)/q,bs=Math.hypot(bvx,bvz),A=SKILL_ROLL_DECEL,bd=bs>A*TAIL_S?bs*TAIL_S-.5*A*TAIL_S*TAIL_S:bs*bs/(2*A),bk=bs>1e-9?bd/bs:0;
-   box(r.x+(r.x-r0.x)/q*k,r.z+(r.z-r0.z)/q*k,.35,0,1.7);box(b.x+bvx*bk,b.z+bvz*bk,.19,0,.38);
+   // the run-out (dec4i): played with the same burst rule as the viewer and the gate; the bean's box every 0.1 s, the ball's end
+   {const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
+    const o:SkillRunOut={x:r.x,z:r.z,vx:(r.x-r0.x)/q,vz:(r.z-r0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,t:0,face:0,tmax:skillRunOutMax(move!)};
+    for(let i=1;i<200&&!skillRunOutDone(o);i++){skillRunOut(o,q);if(i%6===0)box(o.x,o.z,.35,0,1.7);}box(o.x,o.z,.35,0,1.7);box(o.bx,o.bz,.19,0,.38);}
    const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0,wide:0};for(let i=0;i<=20;i++){if(!skillDefender(move!,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
    return out;};
   let pts3=extents();
@@ -321,7 +324,10 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    if(playingNow&&looping){loopClock+=dt;if(loopClock>=SOLO_LOOP_SECONDS){playingNow=false;setPlaying(false);setEnded(true);}}
    if(playingNow){const md=dt*rate;
     if(p<1)seekTo(p+md/spec.seconds);
-    else{stepTail(md);if(tail>=TAIL_S){plays++;if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}else seekTo(0);}}}
+    else if(!roDone)stepTail(md);
+    // the burst's last frame: the last play stops on it; a replay holds it a beat, dips the picture out and back in (no pop)
+    else{const last=plays+1>=(looping?1:MAX_PLAYS);if(last){plays++;playingNow=false;setPlaying(false);setEnded(true);}
+     else{hold+=dt;if(hold>=HOLD_S-FADE_S&&!reduced)canvas.style.opacity='0';if(hold>=HOLD_S){plays++;seekTo(0);canvas.style.opacity='';}}}}
    if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;target.lerp(goalT,k);if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)+target.distanceTo(goalT)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);gliding=false;}}
    render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };

@@ -117,7 +117,9 @@ function playMove(type,side,dt){
  }
  // the viewer's run-out: the end velocity of the root decays by exp(-2.4 t) for TAIL_S; the ball rolls on at SKILL_ROLL_DECEL (dec4g)
  const v={x:(at.x-prev.x)/dt,z:(at.z-prev.z)/dt,bx:(ball.x-prevB.x)/dt,bz:(ball.z-prevB.z)/dt};
- for(let t=0;t<TAIL_S;t+=dt){const k=Math.exp(-dt*2.4);el+=dt;at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;if(S.skillRollTail)S.skillRollTail(v,dt);ball.x+=v.bx*dt;ball.z+=v.bz*dt;if(!S.skillRollTail){v.bx*=k;v.bz*=k;}const p=1+(t+dt)/spec.seconds;
+ // (dec4i) the burst run-out (librarySkillMoves skillRunOut: the bean accelerates onto the ball's line, ends when it has caught up)
+ const ro=S.skillRunOut?{x:at.x,z:at.z,vx:v.x,vz:v.z,bx:ball.x,bz:ball.z,bvx:v.bx,bvz:v.bz,t:0,face:m.facing??0,tmax:S.skillRunOutMax?.(type)}:null;
+ for(let t=0;ro?!S.skillRunOutDone(ro):t<TAIL_S;t+=dt){el+=dt;if(ro){S.skillRunOut(ro,dt);at.x=ro.x;at.z=ro.z;ball.x=ro.bx;ball.z=ro.bz;m.facing=ro.face;}else{const k=Math.exp(-dt*2.4);at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;if(S.skillRollTail)S.skillRollTail(v,dt);ball.x+=v.bx*dt;ball.z+=v.bz*dt;if(!S.skillRollTail){v.bx*=k;v.bz*=k;}}const p=1+(t+dt)/spec.seconds;
   r.update(at.x,at.z,dt,el,false,m);measure(run,b,ball,0,p,'run-out');snap(run,b,p,ball,{support:0,heading:S.skillFrame(type,1,side).heading,root:{...at}});
   if(TRACE===type&&side===TSIDE&&dt>.01&&Math.round(t/dt)%(TSTEP*2)===0&&p>=FROM&&p<=TO)trace(b,p,0);}
  r.dispose();return run;
