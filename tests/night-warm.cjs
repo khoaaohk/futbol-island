@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // lag_nightwarm (Dec 3 2026, _recovery-nov20/NIGHT-WARM-DEC3.md): night needs no new shader programs.
-// (1) the switch: default OFF (LAG_DEFAULT_OFF), &lag_nightwarm=1 on, lag=0 off; (2) the spot guard on three's real lights_fragment_begin:
+// (1) the switch: default ON since Dec 4 2026 (push 10), &lag_nightwarm=1 on, lag=0 off; (2) the spot guard on three's real lights_fragment_begin:
 // wraps exactly the spot loop body, balanced braces, idempotent, untouched elsewhere; (3) the island's real field lighting: with the switch
 // the VISIBLE light set (what three keys programs on: counts by type) is identical day / sunset / night and through the fade, so the night
 // switch links 0 new lit programs (and the warm queue's light signature does not change: no `warm:lights` re-warm); spots at intensity 0
@@ -16,8 +16,8 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
   function loadRaw(file){if(cache.has(file))return cache.get(file);const m={exports:{}};cache.set(file,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,Float32Array,URLSearchParams,document:{createElement:()=>({getContext:()=>ctx})},require:id=>id==='three'?T:id.includes('BufferGeometryUtils')?utils:id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):require(id)});return m.exports;}
   return load;}
  const chunk0=T.ShaderChunk.lights_fragment_begin;
- await ok('switch: dark by default, &lag_nightwarm=1 on, lag=0 off',()=>{const L=loader(null)('lib/lagSwitches.ts');
-  assert(L.LAG_DEFAULT_OFF.includes('nightwarm'));assert.equal(L.lagOn('nightwarm',''),false);assert.equal(L.lagOn('nightwarm','?lag_nightwarm=1'),true);assert.equal(L.lagOn('nightwarm','?lag=0&lag_nightwarm=1'),false);});
+ await ok('switch: ON by default (Dec 4 2026 push 10), &lag_nightwarm=0 off, lag=0 off',()=>{const L=loader(null)('lib/lagSwitches.ts');
+  assert(!L.LAG_DEFAULT_OFF.includes('nightwarm'));assert.equal(L.lagOn('nightwarm',''),true);assert.equal(L.lagOn('nightwarm','?lag_nightwarm=0'),false);assert.equal(L.lagOn('nightwarm','?lag_nightwarm=1'),true);assert.equal(L.lagOn('nightwarm','?lag=0&lag_nightwarm=1'),false);});
  await ok('spot guard: wraps the spot loop body only, balanced, idempotent',()=>{const NW=loader({nightwarm:true})('lib/graphics/nightWarm.ts');
   const g=NW.guardSpotChunk(chunk0);assert(g,'markers found in three r'+T.REVISION);
   const cnt=(s,c)=>s.split(c).length-1;assert.equal(cnt(g,'{')-cnt(chunk0,'{'),1);assert.equal(cnt(g,'}')-cnt(chunk0,'}'),1);
