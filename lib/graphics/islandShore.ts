@@ -2,10 +2,11 @@ import * as T from 'three';import {isUploaded} from './geometryCopies';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import {SHORE_FOAM_GLSL,SHORE_FOAM_UNIFORMS} from './shoreFoamFx';
 import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRoughRows} from './waterSurface';
-import {onLand} from '../town/landmass';
+import {onFixedLand} from '../town/landmass';
+import {deckContains} from '../town/landableDecks';
 import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
-import {trainLayout} from '../town/trainLayout';
+import {trainLayout,trestleDecks} from '../town/trainLayout';
 import {townShore,townBakeCheck,townCheck,townShoreReady,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
@@ -138,8 +139,12 @@ function liftFrom(pixels:Uint8Array){
  * Every water cell (landmass onLand false) under the line's sea rows and bridge heads goes back to open sea, then each pier
  * column's cell is a small island again: a soft foam ring at every pier foot instead of a stripe. Land cells are untouched.
  */
+/** The land the train-line clean-up keeps (lag_shore, Dec 3 2026): fixed ground and fixed decks, plus the trestle decks Town registers at
+ *  mount (taken from the layout itself, so the answer is the same whether the field is made at the bake, ahead of it or by the island
+ *  bake). It was onLand: a moored deep-sea boat built near the camera at that moment counted as land, so the field differed run to run. */
+function shoreLandTest(){let T0:ReturnType<typeof trestleDecks>=[];try{T0=trestleDecks();}catch{T0=[];}return (x:number,z:number)=>onFixedLand(x,z)||T0.some(d=>deckContains(d,x,z));}
 function clearTrainLine(lift:Float32Array){
- let L:ReturnType<typeof trainLayout>;try{L=trainLayout();}catch{return;}
+ let L:ReturnType<typeof trainLayout>;try{L=trainLayout();}catch{return;}const onLand=shoreLandTest();
  const K=L.profile.kind,n=TRACK.n,cell=(x:number,z:number)=>{const i=Math.floor(x-MIN_X),k=Math.floor(z-MIN_Z);return i>=0&&k>=0&&i<NX&&k<NZ?k*NX+i:-1;};
  for(let i=0;i<n;i++){const j=(i+1)%n,sea=K[i]===TrackKind.Sea||K[j]===TrackKind.Sea;if(!sea)continue;
   for(let f=0;f<1;f+=.25){const x=TRACK.x[i]+(TRACK.x[j]-TRACK.x[i])*f,z=TRACK.z[i]+(TRACK.z[j]-TRACK.z[i])*f,tx=TRACK.tx[i],tz=TRACK.tz[i];
@@ -349,11 +354,14 @@ function planeLiftSteps(planes:Uint8Array,set:(lift:Float32Array)=>void,interlea
   ...clearTrainLineSteps(()=>lift),
   ()=>{set(lift);}];
 }
+/** The lift from the planes in one go (the bake's checks). */
+export function shoreLiftSync(planes:Uint8Array){let l=new Float32Array(0);runShoreSync(planeLiftSteps(planes,x=>{l=x;}));return l;}
 /** clearTrainLine in steps (the track's segments in ranges): the same cells, the same order. */
 function clearTrainLineSteps(getLift:()=>Float32Array):ShoreStep[]{
  let L:ReturnType<typeof trainLayout>|null=null,lift:Float32Array;
  const cell=(x:number,z:number)=>{const i=Math.floor(x-MIN_X),k=Math.floor(z-MIN_Z);return i>=0&&k>=0&&i<NX&&k<NZ?k*NX+i:-1;};
- return [()=>{lift=getLift();try{L=trainLayout();}catch{L=null;}},
+ let onLand=(_x:number,_z:number)=>false;
+ return [()=>{lift=getLift();try{L=trainLayout();}catch{L=null;}onLand=shoreLandTest();},
   ()=>{if(!L)return;const K=L.profile.kind,n=TRACK.n;return job(n,(a,b)=>{for(let i=a;i<b;i++){const j=(i+1)%n,sea=K[i]===TrackKind.Sea||K[j]===TrackKind.Sea;if(!sea)continue;
    for(let f=0;f<1;f+=.25){const x=TRACK.x[i]+(TRACK.x[j]-TRACK.x[i])*f,z=TRACK.z[i]+(TRACK.z[j]-TRACK.z[i])*f,tx=TRACK.tx[i],tz=TRACK.tz[i];
     for(let v=-3.2;v<=3.2;v+=.5){const px=x+tz*v,pz=z-tx*v;if(onLand(px,pz))continue;const c=cell(px,pz);if(c>=0)lift[c]=-.5;}}}});},

@@ -8,9 +8,11 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),
 const base=path.resolve(__dirname,'../..'),args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(s=>s.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};
 function findPlanes(){const dirs=[path.join(base,'public/island/p'),...fs.readdirSync(path.join(base,'..')).map(d=>path.join(base,'..',d,'public/island/p'))];
  for(const d of dirs){try{const f=fs.readdirSync(d).filter(n=>/^town-shore-.*\.bin\.gz$/.test(n)).map(n=>path.join(d,n)).sort((a,b)=>fs.statSync(b).mtimeMs-fs.statSync(a).mtimeMs)[0];if(f)return f;}catch{}}return null;}
-const planesFile=arg('planes',null)||findPlanes();if(!planesFile){console.error('no town-shore-*.bin.gz found (run the island bake)');process.exit(2);}
+const planesFile=arg('planes',null)||findPlanes();console.error('planes: '+planesFile);if(!planesFile){console.error('no town-shore-*.bin.gz found (run the island bake)');process.exit(2);}
 const planes=new Uint8Array(zlib.gunzipSync(fs.readFileSync(planesFile)));
 global.location={search:'?pb_town=1'};
+// --crmath: Chrome's correctly rounded Math (scripts/crMath.cjs), as the island bake runs the shore field (bake-town.cjs)
+if(args.includes('--crmath'))require(path.join(base,'scripts/crMath.cjs')).install(Math);
 const T=require(path.join(base,'node_modules/three'));
 const cache=new Map();
 function load(file){file=path.resolve(file);for(const e of ['','.ts','.tsx','/index.ts'])if(fs.existsSync(file+e)&&fs.statSync(file+e).isFile()){file+=e;break;}
@@ -30,6 +32,9 @@ function fromObject(shore,group,G){const meshes=group.children.filter(o=>o.isMes
  return {coarse,high2,tiles};}
 const G={MIN_X:-422,MIN_Z:-322,NX:1302,NZ:626,TX:651,TZ:313,STEP:2,TILE:128};
 const out={};
+// the static landable decks the game has when the shore bakes (module-level: the seaside cafe, the East Pier; Town: the trestle decks),
+// as the island bake has them (bake-town.cjs townContext): clearTrainLine reads onLand, which includes them
+if(!args.includes('--no-decks')){load(path.join(base,'lib/town/seasideCafe.ts'));load(path.join(base,'lib/town/eastPier.ts'));const LD=load(path.join(base,'lib/town/landableDecks.ts'));for(const d of load(path.join(base,'lib/town/trainLayout.ts')).trestleDecks())LD.registerLandableDeck(d);}
 // (ref) the code at a git ref, in a temp copy beside the real one (same relative imports)
 const ref=arg('ref','origin/main');let refTmp=null;
 try{const src=cp.execFileSync('git',['show',ref+':lib/graphics/islandShore.ts'],{cwd:base,encoding:'utf8',maxBuffer:1<<26});refTmp=path.join(base,'lib/graphics/.islandShore-ref-tmp.ts');fs.writeFileSync(refTmp,src);
@@ -38,6 +43,7 @@ try{const src=cp.execFileSync('git',['show',ref+':lib/graphics/islandShore.ts'],
  const f=fromObject(o,grp,G);out.ref=C.shoreFieldSum({tex:texData,...f});o.dispose();}
 catch(e){out.ref='ERR '+e.message;}finally{if(refTmp)fs.rmSync(refTmp,{force:true});}
 const S=load(path.join(base,'lib/graphics/islandShore.ts')),W=load(path.join(base,'lib/graphics/waterSurface.ts'));
+if(process.env.FI_SHORE_DEBUG){const l=S.shoreLiftSync(planes),TT=load(path.join(base,'lib/town/trainTrack.ts')).TRACK,TLy=load(path.join(base,'lib/town/trainLayout.ts')).trainLayout();let s=0,n=0;for(let i=0;i<l.length;i++){s+=l[i];if(l[i]===-.5)n++;}console.error('[shore-debug] lift sum',s.toFixed(4),'sea',n,'track',TT.n,TT.x[7],'layout cols',TLy.columns.length);}
 // (sync) this code, lag_shore=0 / no document: the single-task bake
 {const grp=new T.Group(),o=S.createIslandShore(grp);const t0=Date.now();o.bake(null,null);out.syncMs=Date.now()-t0;out.syncPath=o.stats.path;
  const f=fromObject(o,grp,G);out.sync=C.shoreFieldSum({tex:W.WATER_UNIFORMS.uIsleTex.value.image.data,...f});o.dispose();}
