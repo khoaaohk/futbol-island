@@ -79,6 +79,9 @@ ok('inventory fixture: every start-area miss has a fix that exists in code (reci
   else if(f==='first'){const names=e.obj.split('<');assert.ok(names.some(n=>LW.WARM_MISS_FIRST.test(n)),'WARM_MISS_FIRST misses '+e.obj);}
   else if(f==='prime')assert.ok(/flOn\('prelink'\)\|\|warmMissOn\(\)\)fields\.primeLighting/.test(town));
   else if(f==='stall')assert.ok(/blockAware===true/.test(wq));
+  else if(f==='upload-override')assert.ok(src('lib/graphics/uploadBudget.ts').includes('const override=uploadOverride();'));
+  else if(f==='roomwarm')assert.ok(src('components/rooms/RoomLayer.tsx').includes('roomWarmNext(')&&src('lib/rooms/roomWarm.ts').includes("'arcade:main'"));
+  else if(f==='shadowbatch')assert.ok(wm.includes('beanShadowBatchStandIns(rig.root,tex)'));
   else assert.ok(f.startsWith('open:')&&f.length>8,'unknown fix '+f);}
 });
 
@@ -92,5 +95,47 @@ ok('wiring: title warm + Town queue the stand-ins once; Town primes the pool for
  for(const f of ['lib/graphics/islandShore.ts','lib/graphics/beachFinds.ts'])assert.ok(/export function (shoreWaterMaterial|beachFindsMaterial)/.test(src(f)));
  assert.ok(src('lib/graphics/islandShore.ts').includes('material=shoreWaterMaterial(noise);'),'the real sheet uses the same factory');
  assert.ok(src('lib/graphics/beachFinds.ts').includes('const mat=beachFindsMaterial();'));
+});
+
+// ---- PART 2 (Dec 3 2026): the shared upload override, the background room warm, the shadow-batch bean depth stand-ins ----
+function uploadMod(on){const Lq={lagOn:(n)=>n==='warmmiss'?on:L.lagOn(n,'')};return tsLoad('lib/graphics/uploadBudget.ts',{'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:0},'../lagSwitches':Lq});}
+/** three r169's program cache, modelled: a program per cache key, used by the materials drawn with it, deleted when its last material
+ *  is disposed (WebGLPrograms.releaseProgram via the material's dispose event); a draw with a key not in the cache links. */
+function programCache(){const progs=new Map();let links=0;const users=new Map();
+ return {get links(){return links;},draw(m,key){if(users.has(m))return;let p=progs.get(key);if(!p){p={users:0};progs.set(key,p);links++;}p.users++;users.set(m,key);
+  m.addEventListener('dispose',()=>{const k=users.get(m);users.delete(m);const q=progs.get(k);if(q&&--q.users===0)progs.delete(k);});}};}
+function uploadSession(U){// the pack stream's up, the title warm gate, Town's ground gate, Town's upload gate: one after the other
+ const cache=programCache();for(let i=0;i<4;i++){const m=U.uploadOverride();cache.draw(m,'basic,highp,srgb-linear,upload');U.releaseUploadOverride(m);}return cache.links;}
+ok('part 2: the upload key links ONCE per scripted session with the switch (shared override, never disposed); off = a re-link per gate',()=>{
+ const on=uploadMod(true),off=uploadMod(false);
+ assert.equal(uploadSession(on),1,'identical-key relink with the switch');
+ assert.equal(uploadSession(off),4,'off: today (each gate disposes its own)');
+ assert.equal(on.uploadOverride(),on.uploadOverride(),'one material');assert.notEqual(off.uploadOverride(),off.uploadOverride());
+ const m=on.uploadOverride();assert.equal(m.colorWrite,false);assert.equal(m.depthWrite,false);assert.equal(m.depthTest,false);
+ const b=src('lib/graphics/uploadBudget.ts'),pb=src('lib/town/prebuiltIsland.ts');
+ assert.ok(b.includes('const override=uploadOverride();')&&b.includes('releaseUploadOverride(holder.overrideMaterial)'),'gates use the shared override');
+ assert.ok(pb.includes('holder.overrideMaterial=uploadOverride();')&&pb.includes('releaseUploadOverride(up.holder.overrideMaterial)'),'the pack stream too');
+ assert.ok(!/new T\.MeshBasicMaterial\(\{colorWrite:false,depthWrite:false,depthTest:false\}\);(holder|up)/.test(b+pb),'no private override left');
+});
+const RW=tsLoad('lib/rooms/roomWarm.ts');
+ok('part 2: background room warm: the Arcade queued, only after the load warm + play time, host idle, no door wanted, not blocked; once',()=>{
+ assert.ok(RW.ROOM_WARM_KEYS.includes('arcade:main'));assert.equal(RW.ROOM_WARM_KEYS[0],'arcade:main');
+ const s={on:true,sinceStartMs:RW.ROOM_WARM_AFTER_MS,lwPending:0,phase:'idle',want:null,blocked:false,done:new Set()};
+ assert.equal(RW.roomWarmNext(s),'arcade:main');
+ for(const [k,v] of [['on',false],['sinceStartMs',RW.ROOM_WARM_AFTER_MS-1],['lwPending',3],['phase','prepared'],['phase','preparing'],['want','konbini:front'],['blocked',true]])
+  assert.equal(RW.roomWarmNext({...s,[k]:v}),null,k+'='+v);
+ assert.equal(RW.roomWarmNext({...s,done:new Set(['arcade:main'])}),null,'once');
+ assert.equal(RW.roomWarmHolds('arcade:main','arcade:main','preparing',null),true);assert.equal(RW.roomWarmHolds('arcade:main','arcade:main','prepared',null),false,'prepared: the proximity rule releases it');
+ assert.equal(RW.roomWarmHolds('arcade:main','arcade:main','loading','konbini:front'),false,'another door wins');assert.equal(RW.roomWarmHolds(null,'arcade:main','loading',null),false);
+ const rl=src('components/rooms/RoomLayer.tsx');
+ assert.ok(rl.indexOf('if(roomWarmHolds(warming,h.key,h.phase,pick.want))return;')<rl.indexOf("h.release('far')"),'hold before the far release');
+ assert.ok(rl.includes("warmOn=lagOn('warmmiss')")&&rl.includes('beacon(`room:warm ${k}`)')&&rl.includes('loadWarmFor(b.renderer)?.pending()'));
+ assert.ok(/export function keepRoomPrograms/.test(src('lib/graphics/roomKeep.ts'))&&src('lib/arcade/arcadeRoomScene.ts').includes('keepRoomPrograms(renderer'),'roomkeep keeps what the warm prepare links');
+});
+ok('part 2: the npc shadow batch bean depth stand-ins follow npcShadowBatch build() (basic colour-less, BeanDepthMaterial(kind), white instanceColor)',()=>{
+ const wm=src('lib/graphics/warmMiss.ts'),nb=src('lib/graphics/npcShadowBatch.ts');
+ assert.ok(wm.includes('out.push(...beanShadowBatchStandIns(rig.root,tex));'));
+ for(const frag of ['new T.MeshBasicMaterial({side:m.side,colorWrite:false});material.shadowSide=m.shadowSide;','new BeanDepthMaterial(kind)','whiteInstanceColor(instance)'])assert.ok(nb.includes(frag),'npcShadowBatch changed: re-check the stand-in ('+frag+')');
+ assert.ok(wm.includes("new T.MeshBasicMaterial({side:m.side,colorWrite:false});material.shadowSide=m.shadowSide;")&&wm.includes('if(progsOn())whiteInstanceColor(inst)'));
 });
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

@@ -16,7 +16,8 @@
  {"obj":"backpack-flame<backpack-nozzle-right<player","key":"basic, warmed with numSpotLights 1","cause":"spot pool visible at the hold (device path)","fix":"prime"},
  {"obj":"(many, Chrome device path)","key":"57 programs numSpotLights 1","cause":"spot pool visible at the hold","fix":"prime"},
  {"obj":"arcade room job","key":"warm:job arcade 38 694ms stall","cause":"stall timer fired after a freeze","fix":"stall"},
- {"obj":"arcade room set (toneMapping 0, |comic-1|rim|w1)","key":"22 programs at the door","cause":"room scene built at the door","fix":"open:room scene not built before the cover (see doc)"},
- {"obj":"island-chunk-*:...:true (basic srgb-linear, rt)","key":"same key re-linked","cause":"program released then re-made (a bake pass)","fix":"open:release/re-link, see doc"},
+ {"obj":"arcade room set (toneMapping 0, |comic-1|rim|w1)","key":"22 programs at the door","cause":"room scene built at the door","fix":"roomwarm"},
+ {"obj":"island-chunk-*:...:true (basic srgb-linear, rt)","key":"same key re-linked","cause":"each upload gate disposed its own override material: program released, the next gate re-linked it","fix":"upload-override"},
+ {"obj":"npc-shadow-batch<Scene (bean-depth-body/limbs/hat-v1, instanced, no morph)","key":"depth BEAN_ROW_TEXTURE (shadow batch kind)","cause":"no twin of the shadow-batch kind","fix":"shadowbatch"},
  {"obj":"Mesh<ball-flight-trail<live-effects-*<match-*","key":"comic-fx ball ghost / stroke / match ring","cause":"live match pools at a field (Chrome)","fix":"open:match pools re-keyed by the field's light / fog state"}
 ]}
