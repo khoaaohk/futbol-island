@@ -19,12 +19,20 @@ import type {InpageGame} from './gameHost';
  */
 export const WAIT_CAP_MS=4000;
 type Factory=(canvas:HTMLCanvasElement,onSound:(goal:boolean,cue?:string)=>void,audio?:()=>AudioContext|null)=>{stage:{scene:T.Scene}};
+/** Builds the game's REAL scene once (through the draw-less stand-in) in the state its first frame draws, and returns it. */
+type Build=(canvas:HTMLCanvasElement)=>T.Scene;
+const stageGame=(f:Factory):Build=>c=>f(c,()=>{},()=>null).stage.scene;
+/** The `view.ts` games make their canvas inside a host element: a detached one here (nothing is laid out or drawn). */
+const viewHost=()=>document.createElement('div');
+const viewOpts=()=>({reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,mobile:matchMedia('(pointer: coarse)').matches});
 /** 3D games drawn on the island renderer whose first start compiles more than ~150 ms of programs. */
-const FACTORIES:Partial<Record<InpageGame,()=>Promise<Factory>>>={
- tennis:()=>import('./games/tennisGame').then(m=>m.createTennisGame as unknown as Factory),
+const FACTORIES:Partial<Record<InpageGame,()=>Promise<Build>>>={
+ tennis:()=>import('./games/tennisGame').then(m=>stageGame(m.createTennisGame as unknown as Factory)),
  // second batch (Dec 4 2026, dark): the other two shared-stage games, same factory signature
- pinball:()=>import('./games/pinballGame').then(m=>m.createPinballGame as unknown as Factory),
- runner:()=>import('./games/runnerGame3d').then(m=>m.createRunnerGame3d as unknown as Factory),
+ pinball:()=>import('./games/pinballGame').then(m=>stageGame(m.createPinballGame as unknown as Factory)),
+ runner:()=>import('./games/runnerGame3d').then(m=>stageGame(m.createRunnerGame3d as unknown as Factory)),
+ // PART 2 (Dec 4, dark): the own-view games: the view, then the component's first-frame setup (maps / instances as its first draw has them)
+ rollball:()=>Promise.all([import('./rollball/view'),import('./rollball/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{const w=v.createRollballView(canvas,viewOpts());w.render(c.createRollBall({seed:1}).state,0);return w.scene;}),
 };
 export const gameNeedsWarm=(id:InpageGame)=>!!FACTORIES[id];
 type Job={id:InpageGame;done:Promise<void>;resolve:()=>void;cancelled:boolean;hurry:boolean;stop:()=>void;t0:number};
@@ -60,7 +68,7 @@ export function startGameWarm(id:InpageGame,real:T.WebGLRenderer,opts:{hurry?:bo
    const tb=performance.now(),prev=host.gameRendererHost();let scene:T.Scene;
    // the game's own factory, its stage made through a draw-less stand-in (synchronous: the factory point is restored before any other code runs)
    host.setGameRendererHost(p=>{const r=isl.islandGameRenderer(real,p);(r as unknown as {render:()=>void}).render=()=>{};stand=r;return r;});
-   try{scene=create(document.createElement('canvas'),()=>{},()=>null).stage.scene;}catch{host.setGameRendererHost(prev);end('failed');return;}
+   try{scene=create(document.createElement('canvas'));}catch{host.setGameRendererHost(prev);end('failed');return;}
    host.setGameRendererHost(prev);
    const lights:T.Light[]=[],objs:T.Object3D[]=[];for(const o of [...scene.children])((o as T.Light).isLight?lights:objs).push(o);
    warm=pw.createProgWarm(stand!,(scene.background as T.Color)??null,scene.fog,lights,{recipes:[{id:`game-${id}`,make:()=>objs}],beacon:s=>beacon(`gw:${s}`)});
