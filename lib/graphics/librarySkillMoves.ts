@@ -317,7 +317,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       steps:[
         {p:0,name:'Dribble in close',say:'Dribble toward the defender with small touches, the ball close, and wait for them to step in and reach for it.',show:.06},
         {p:.12,name:'Get low',say:'Bend your knees and get low, the ball just in front of your kicking foot. Keep your eyes on the ball and the defender\'s feet.',show:.2},
-        {p:.22,name:'Touch it across',say:'Use the inside of your kicking foot to push the ball sideways, across the front of your body, toward your other foot.',show:.31},
+        {p:.23,name:'Touch it across',say:'Use the inside of your kicking foot to push the ball sideways, across the front of your body, toward your other foot.',show:.31},
         {p:.36,name:'Shuffle with it',say:'Step sideways the same way as the ball, so your body stays over it. The defender\'s foot lands where the ball just was.',show:.46},
         {p:.5,name:'Second touch',say:'Before the ball runs away, the inside of your other foot meets it and pushes it forward, past the defender.',show:.57},
         {p:.64,name:'Burst away',say:'Run after the ball into the space the defender left, and lift your head to look for the next pass.',show:.86},
