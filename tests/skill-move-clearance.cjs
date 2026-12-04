@@ -22,7 +22,7 @@
 //  A2  limb-limb (polish 2): shins, boots and knees of the two legs never overlap; a hand never enters a thigh.
 //  A17 solo touch count (polish 2): the ball's bounces = the counter's touches.
 // NOT automated here (see the polish-2 HANDOFF): A12 step assertions, A13 commit timing (needs an authored fake peak), A18 camera visibility.
-// Run: node tests/skill-move-clearance.cjs [--report] [--only=a,b] [--json=file] [--why] [--trace=move --from= --to= --every= --side=]
+// Run: node tests/skill-move-clearance.cjs [--report] [--a5tab] [--only=a,b] [--json=file] [--why] [--trace=move --from= --to= --every= --side=]
 //      --report prints the tables and never fails;  MOVES_FILE=<path> measures another copy of skillMoves.ts (the "before" table).
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path'),T=require('three');
 const ROOT=path.resolve(__dirname,'..'),GRAPHICS=path.join(ROOT,'lib/graphics'),MOVES_TS=path.join(GRAPHICS,'librarySkillMoves.ts');
@@ -217,6 +217,7 @@ const KNOWN={
  crossover:{fails:['A1', 'A2', 'A5', 'A19'],pen:39},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
 };
+const A5TAB=process.argv.includes('--a5tab'),a5Rows=[];
 const mm=d=>d===Infinity?'   -':(d*1000).toFixed(0).padStart(4),surfRows=[],rateRows=[],rows=[],fails=[],json={},verdict=[],ratchet=[];
 const moves=[...GROUND.map(k=>['move',k]),...SO.SOLO_SKILL_IDS.map(k=>['solo',k])].filter(([,k])=>!ONLY||ONLY.includes(k));
 for(const [kind,k] of moves){const perSide={},bad=new Set();
@@ -244,6 +245,9 @@ for(const [kind,k] of moves){const perSide={},bad=new Set();
    {let m=0,at=0;const A=runs[0].frames,Bf=runs[1].frames;for(const h of [...runs[0].drawn,...runs[0].carry]){const i=A.findIndex(f=>Math.abs(f.p-h.at)<1e-9);if(i<0||i*4>=Bf.length)continue;const d=d3(A[i].ank[h.part],Bf[i*4].ank[h.part]);if(d>m){m=d;at=h.at;}}
     if(m>.005)fail('A21',`the touching boot is ${(m*1000).toFixed(0)} mm apart between the 1/60 s and the 1/240 s step at p ${at.toFixed(3)} (max 5)`);rateRows.push(`${k.padEnd(12)} ${side>0?'+1':'-1'} ${(m*1000).toFixed(1)} mm`);}
    surfRows.push(`${k.padEnd(12)} ${side>0?'+1':'-1'} | `+runs[0].drawn.map(h=>`${h.c.surface} p ${h.c.p}: patch ${(h.patch*1000).toFixed(0)} mesh ${(h.mesh*1000).toFixed(0)} mm tilt ${deg(h.tilt)}${h.c.surface==='sole'?' crown '+deg(h.crown):''}`).join(' | ')+(wc.c?` | carry worst ${(wc.patch*1000).toFixed(0)} mm @ ${wc.at.toFixed(2)}`:''));}
+  if(A5TAB){const res=(F,j)=>{let m=0,at=0;for(let i=1;i<F.length-1;i++)for(const s of (Array.isArray(F[i][j])?[0,1]:[-1])){const g=f=>s<0?f[j]:f[j][s],a=g(F[i-1]),q=g(F[i]),c=g(F[i+1]),r=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(r>m){m=r;at=F[i].p;}}return [m,at];};
+   const r30=kind==='move'?playMove(k,side,1/30):playSolo(k,side,1/30),cell=(F,j)=>{const [m,at]=res(F,j);return `${mmf(m).padStart(3)}@${at.toFixed(2)}`;};
+   a5Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | 60fps knee ${cell(runs[0].frames,'knee')} ank ${cell(runs[0].frames,'ank')} pelvis ${cell(runs[0].frames,'pelvis')} head ${cell(runs[0].frames,'head')} | 30fps knee ${cell(r30.frames,'knee')} ank ${cell(r30.frames,'ank')}`);}
   const mc=motionChecks(kind,k,side,runs[0],fail);for(const [id,msg] of Object.entries(mc))if(msg)fail(id,msg);
   const pen=Math.max(0,5e-3-wf.d,-wt.d),at=5e-3-wf.d>=-wt.d?wf:wt,ati=5e-3-wf.d>=-wt.d?wfi:wti;
   if(WHY)for(const r of runs)for(const w of r.why)console.log(`  ${tag} ${w.key} p ${w.p0.toFixed(2)}-${w.p1.toFixed(2)} worst ${(w.d*1000).toFixed(0)} mm at ${w.pw.toFixed(3)} (${w.at})`);
@@ -266,6 +270,7 @@ console.log(rows.join('\n'));console.log('\nverdict (all checks, both feet):\n'+
 if(process.argv.includes('--surf'))console.log('\nA21, the touching boot at its touches, 1/60 s vs 1/240 s:\n'+rateRows.join('\n'));
 if(process.argv.includes('--surf'))console.log('\nA20, the touch as drawn (1/60 s run):\n'+surfRows.join('\n'));
 if(process.argv.includes('--known'))console.log(moves.map(([,k])=>` ${k}:{fails:[${json[k].fails.sort((a,b)=>+a.slice(1)-+b.slice(1)).map(x=>`'${x}'`).join(', ')}],pen:${Math.max(json[k+' +1'].pen,json[k+' -1'].pen)>0?Math.ceil(Math.max(json[k+' +1'].pen,json[k+' -1'].pen))+2:0}},`).join('\n'));
+if(A5TAB)console.log('\nA5 table (max residual mm from the neighbours\' midpoint per frame; limits at 60 fps knee / ankle 35, pelvis 8, head 12):\n'+a5Rows.join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));
 if(REPORT){console.log(`\n${fails.length} check failures`+(process.argv.includes('--quiet')?'':':\n'+fails.join('\n')));}
 else{assert.equal(ratchet.length,0,'move-quality ratchet:\n'+ratchet.join('\n'));

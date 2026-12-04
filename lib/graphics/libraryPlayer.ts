@@ -809,6 +809,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const m=Math.hypot(ax,ay,az);if(m>A){const c=A/m;ax*=c;ay*=c;az*=c;}
     v.x+=ax*h;v.y+=ay*h;v.z+=az*h;p.addScaledVector(v,h);
   };
+  const kneeAir=[0,0],KNEE_S0=.92,KNEE_TOP=.99,KNEE_AIR0=.09,KNEE_AIR1=.05; // the knee singularity guard (dec4c): see the leg solve
   const driveW=[0,0],driveT=[new T.Vector3(),new T.Vector3()]; // the contact track's weight and the solved target of each boot this frame
   const skillBoot=(index:number,nx:number,ny:number,nz:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,dt:number,reset:boolean,locked:boolean,live:boolean,owned:boolean)=>{
     const p=bootP[index],v=bootV[index],tp=bootT[index];
@@ -849,7 +850,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         for(let i=1;i<=n;i++){const f=(i-1)/n,ex=p.x-(x0+gx*f),ey=p.y-(y0+gy*f),ez=p.z-(z0+gz*f),ux=v.x-tv.x,uy=v.y-tv.y,uz=v.z-tv.z,jx=ux+BACK_W*ex,jy=uy+BACK_W*ey,jz=uz+BACK_W*ez;
           p.x+=tv.x*h+(ex+jx*h)*dec-ex;p.y+=tv.y*h+(ey+jy*h)*dec-ey;p.z+=tv.z*h+(ez+jz*h)*dec-ez;v.set(tv.x+(ux-BACK_W*jx*h)*dec,tv.y+(uy-BACK_W*jy*h)*dec,tv.z+(uz-BACK_W*jz*h)*dec);}
         bootS[index]=Math.min(Math.hypot(gx,gy,gz)/dt,8*ws);
-        if(Math.hypot(p.x-fixV.x,p.y-fixV.y,p.z-fixV.z)<.002*ws&&Math.hypot(v.x-gx/dt,v.y-gy/dt,v.z-gz/dt)<.08*ws){bootOn[index]=false;bootBack[index]=false;}
+        if(!live&&Math.hypot(p.x-fixV.x,p.y-fixV.y,p.z-fixV.z)<.002*ws&&Math.hypot(v.x-gx/dt,v.y-gy/dt,v.z-gz/dt)<.08*ws){bootOn[index]=false;bootBack[index]=false;}
       }
       tp.copy(fixV);
     }
@@ -860,7 +861,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // before the touch, 1 from the touch to the end of a carried touch, eased out after) now also closes what is left of the chase:
     // drawn boot = chase + weight x (solved target - chase). At the touch the boot is exactly where the ball needs it, at any step.
     {const k=owned&&!locked&&skill.solved?driveW[index]:0;if(k>0)fixV.set(p.x+(driveT[index].x-p.x)*k,p.y+(driveT[index].y-p.y)*k,p.z+(driveT[index].z-p.z)*k);else fixV.copy(p);}
-    {const low=.075+(locked?0:.025*smooth((Math.hypot(v.x,v.z)/ws-2)/2));if(fixV.y<low)fixV.y=low;}
+    // (dec4c, audit A5) the fast boot's floor is SOFT (C1): a hard clamp at it stopped a skimming boot's fall in one frame (nutmeg .46 to .48: ankle 47 to 54 mm)
+    {const lift=locked?0:smooth((Math.hypot(v.x,v.z)/ws-2)/2),low=.075+.025*lift,e=.02*lift;if(e>1e-4){if(fixV.y<low+e)fixV.y=low+e*Math.exp((fixV.y-low)/e-1);}else if(fixV.y<low)fixV.y=low;}
     if(!locked&&live)clearShown(index,x,z,cosYaw,sinYaw,bootYaw,lag,false);
   };
   // Readable intent (pass puzzle): the "to me!" call, one-shot reactions and the torso squash spring.
@@ -874,7 +876,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   // `beanGaze` = [pitch, yaw] the bean shader bends the top of the bean by (beanSkin.ts, lumbar.w / chest.w texels):
   // the gaze (ball attention, look into turns, scans, header nods) plus a damped overlap spring that lags on a start,
   // overshoots on a stop and nods with each footfall. Preallocated; the spring sleeps once settled.
-  const beanGaze=new Float32Array(2);head.userData.beanGaze=beanGaze;root.userData.bootLag=bootLag;
+  const beanGaze=new Float32Array(2);head.userData.beanGaze=beanGaze;root.userData.bootLag=bootLag;const legDbg=new Float32Array(16);root.userData.legDbg=legDbg; // tests / tools: per leg [boot mode 0 off 1 held 2 hand-back, lock weight, reach / (thigh+shin), knee angle, contact weight, solve-frame reach before any limit, -, -]
   let neckX=0,neckV=0,neckActive=false,breathOn=false,breathMeshes:T.Object3D[]|undefined;
   let truckPreviousSpeed=0,truckLean=0,truckSway=0,truckPhase=0,wasTruckRiding=false;
   // Keeper dive / jump (lane B, docs/bean-characters/CONTRACT.md): pose from progress, faded out over ~.15 s
@@ -1945,24 +1947,42 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       footX=footTarget.x-side*.108;footY=footTarget.y;footZ=footTarget.z;
       // The planted support leg keeps solving its lateral offset through a kick (no sideways skid).
       const lateralSolve=supportLeg||action===0&&receive===0&&motion?.juggle===undefined,actionX=supportLeg?0:action,receiveX=supportLeg?0:receive;
+      // (Skill moves dec4c, audit A5) KNEE SINGULARITY GUARD. A two-bone knee bends violently for tiny target moves near full
+      // reach (at 97 to 99.8 % of the leg the knee angle changes 15 to 35 rad per metre of target): every knee pop the library
+      // measured on a swinging boot sat there. The knee is solved for a SOFT reach instead: identical below KNEE_S0 of the leg,
+      // then a C1 exponential saturation that never passes KNEE_TOP (no straight-knee snap, no clamp to enter or leave).
+      // Where the ankle goes: a boot in the AIR (KNEE_AIR0 + KNEE_AIR1 m up and more, eased by height, never on the ball) lands
+      // on that soft reach (pulled toward the hip along the hip -> target line, a few mm short where nobody sees it); a boot on
+      // the grass and a touching boot (the contact track's weight, a strike) keep their exact target, never further than the
+      // plain solve reached (maxReach): the two segments stretch by the difference (similar triangles: the same knee angle;
+      // at most ~3 % at full reach). Freestyle tricks pose their own legs: untouched.
+      let thighK=thigh,shinK=shin,stretchK=1;
+      {const dKnee=Math.hypot(lateralSolve?Math.hypot(footY,footX):footY,footZ),L=thigh+shin,s0=KNEE_S0*L,w=(KNEE_TOP-KNEE_S0)*L;
+        const air=kneeAir[index]=hardReset?0:smooth((shownFeet[index].y-KNEE_AIR0)/KNEE_AIR1);
+        const touch=Math.max(contactStrike?action:0,driveW[index]*(skilling?1:0));
+        if(dKnee>s0&&!motion?.trick&&trickFade<=0){ // a freestyle trick poses its own legs (solo skills: untouched)
+          const soft=s0+w*(1-Math.exp(-(dKnee-s0)/w)),exact=Math.min(dKnee,maxReach),da=exact+(soft-exact)*air*(1-touch);
+          stretchK=Math.max(1,da/soft);thighK=thigh*stretchK;shinK=shin*stretchK;const f=da/dKnee;footX*=f;footY*=f;footZ*=f;}
+        legs[index].knee.position.y=-.43*stretchK;legs[index].ankle.position.y=-.40*stretchK;}
       const sagittalY=lateralSolve?-Math.hypot(footY,footX):footY;
-      const reach = Math.max(.031, Math.min(Math.hypot(sagittalY,footZ), maxReach));
-      const hipAngle = Math.atan2(-footZ,-sagittalY)-Math.acos(T.MathUtils.clamp((thigh**2+reach**2-shin**2)/(2*thigh*reach),-1,1));
-      const kneeAngle = Math.PI-Math.acos(T.MathUtils.clamp((thigh**2+shin**2-reach**2)/(2*thigh*shin),-1,1));
+      const reach = Math.max(.031, Math.min(Math.hypot(sagittalY,footZ), maxReach*stretchK));
+      const hipAngle = Math.atan2(-footZ,-sagittalY)-Math.acos(T.MathUtils.clamp((thighK**2+reach**2-shinK**2)/(2*thighK*reach),-1,1));
+      const kneeAngle = Math.PI-Math.acos(T.MathUtils.clamp((thighK**2+shinK**2-reach**2)/(2*thighK*shinK),-1,1));
       hip.rotation.set(hipAngle, side===kickSide ? receive*side*.18+(motion?.actionKind==='pass'?side*.25*action:0) : 0, Math.atan2(footX*(1-actionX)*(1-receiveX),-footY)-side*.025*actionX,lateralSolve?'ZXY':'XYZ');
       knee.rotation.set(kneeAngle,0,0);
+      {const o=index*8;legDbg[o]=bootOn[index]?bootBack[index]?2:1:0;legDbg[o+1]=lockWeight;legDbg[o+2]=reach/(thighK+shinK);legDbg[o+3]=kneeAngle;legDbg[o+4]=driveW[index];legDbg[o+5]=stretchK;legDbg[o+6]=replant[index];legDbg[o+7]=(stance?1:0)+(liftOff[index]?2:0)+(planted[index]?4:0)+(footLocked[index]?8:0);}
       if(lateralSolve&&flowingBody&&!reduced){
         // Point knees into the stance/turn while solving the same ankle target.
         // This frees hip rotation without displacing a planted foot.
         kneePole.set(side*(.08+.25*compact+.1*readyBlend)+cutPreparation*.12,0,1).applyQuaternion(inversePelvis);
         footTarget.set(footX,footY,footZ);
-        solveContact(hip,knee,footTarget,kneePole,thigh,shin);
+        solveContact(hip,knee,footTarget,kneePole,thighK,shinK);
       }
       if(contactStrike){
         contactHip.copy(hip.quaternion);contactKnee.copy(knee.quaternion);
         footTarget.set(footX,footY,footZ);
         kneePole.set(Math.sin(kickSide*strike.open*.7),0,Math.cos(strike.open*.7)).applyQuaternion(inversePelvis);
-        solveContact(hip,knee,footTarget,kneePole,thigh,shin);
+        solveContact(hip,knee,footTarget,kneePole,thighK,shinK);
         hip.quaternion.slerp(contactHip,1-action);knee.quaternion.slerp(contactKnee,1-action);
       }
       // Flat sole under a pitched pelvis; toe-first backpedal steps and heels up in the ready stance.
