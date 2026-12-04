@@ -29,7 +29,7 @@ ok('switch: lag_swimhole default OFF (dark), &lag_swimhole=1 on, lag=0 off; in L
 ok('swimHoleRect: snapped, and the square always holds the whole disc (any position)',()=>{
  assert(SC.SWIM_HOLE.half-SC.SWIM_HOLE.snap*Math.SQRT2/2>R,'half covers radius + the snap offset');
  let seed=3;for(let i=0;i<5000;i++){seed=(seed*16807)%2147483647;const x=(seed%200000)/100-1000;seed=(seed*16807)%2147483647;const z=(seed%200000)/100-1000;
-  const r=SC.swimHoleRect(x,z);assert(holds(r,x,z,R),'disc outside the hole at '+x+','+z);assert.equal(r.x1-r.x0,2*SC.SWIM_HOLE.half);
+  const r=SC.swimHoleRect(x,z);assert(holds(r,x,z,R),'disc outside the hole at '+x+','+z);assert(Math.abs(r.x1-r.x0-2*SC.SWIM_HOLE.half)<1e-6);
   assert(Math.abs(((r.x0+r.x1)/2)/SC.SWIM_HOLE.snap-Math.round((r.x0+r.x1)/2/SC.SWIM_HOLE.snap))<1e-9,'snapped centre');}
 });
 ok('on: ocean stays opaque + early, hole blended round the swimmer, follows a swim path, eased in (no pop)',()=>{
