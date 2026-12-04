@@ -344,8 +344,8 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     if(p<1)seekTo(p+md/spec.seconds);
     else if(!roDone)stepTail(md);
     // the burst's last frame: the last play stops on it; a replay holds it a beat, dips the picture out and back in (no pop)
-    else{const last=plays+1>=(looping?1:MAX_PLAYS);if(last){plays++;playingNow=false;setPlaying(false);setEnded(true);}
-     else{hold+=dt;if(hold>=HOLD_S-FADE_S&&!reduced)canvas.style.opacity='0';if(hold>=HOLD_S){plays++;seekTo(0);canvas.style.opacity='';}}}}
+    else{if(hold===0){plays++;hold=1e-6;}if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}
+     else{hold+=dt;if(hold>=HOLD_S-FADE_S&&!reduced)canvas.style.opacity='0';if(hold>=HOLD_S){seekTo(0);canvas.style.opacity='';}}}}
    if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;target.lerp(goalT,k);if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)+target.distanceTo(goalT)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);gliding=false;}}
    render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };
