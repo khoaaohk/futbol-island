@@ -2,6 +2,7 @@ import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
+import {lagOn} from '../lagSwitches';
 import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './areaResidency';
 import {chunkToGeometry} from './islandPacksThree';
@@ -327,7 +328,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    // area-load: empty slots until their pack arrives (mask 0); a keepCpu slot keeps its position attribute object (placeholder)
    if(area)for(const s of slots){if(s.keepCpu&&!s.neon&&!inP1.has(s.meta.key)){const pos=new T.BufferAttribute(new Float32Array(0),3),old=s.mesh.geometry;s.mesh.geometry=placeholder(s.meta,pos);s.mesh.geometry.userData.areaPos=pos;old.dispose();}if(!inP1.has(s.meta.key))hideSlot(s);}
    // area-load: the static shadow proxies batch the phase-1 chunks only (a later chunk casts its own shadow; the sun's box is +-35 m)
-   const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>!area||inP1.has(c.key)?(c as unknown as {shadow:never}).shadow:null))):null;
+   const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>!area||inP1.has(c.key)?(c as unknown as {shadow:never}).shadow:null)),lagOn('packfast')):null;
    // prebuilt-2: the fishing backdrop is LAZY (built from the packs at the first fishing session, released after): `&pblazy=0` = the
    // Nov 30 build during the stream (held all session, ~180 MB of CPU arrays).
    const lazyBd=lazyBackdropOn(),m0=manifest!;
