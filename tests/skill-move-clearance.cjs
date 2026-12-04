@@ -197,7 +197,7 @@ const KNOWN={
  cruyffTurn:{fails:['A1', 'A2', 'A5'],pen:0},
  stepover:{fails:[],pen:0},
  dragBack:{fails:['A2', 'A5', 'A20'],pen:0},
- insideCut:{fails:['A5'],pen:0},
+ insideCut:{fails:[],pen:0},
  bodyFeint:{fails:[],pen:0},
  scissors:{fails:['A5'],pen:0},
  fakeShot:{fails:['A1', 'A5'],pen:3},
