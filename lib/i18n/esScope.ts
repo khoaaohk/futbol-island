@@ -14,5 +14,8 @@ export const ES_PENDING:readonly (readonly [string,RegExp])[]=[
  /* Dec 1 2026: the age-group game guides (lib/site/agePages.ts) follow US standards; a Spanish page needs the Spanish-speaking
     countries' own categories (benjamín, alevín, infantil) and fútbol 7 / 8 sizes, so it is a separate page to write, not a translation. */
  ['age-group-guides',/^\/learn\/soccer-age-groups\/u\d+$/],
+ /* Dec 4 2026 (seo-pages-dec4): the 7 explain pages (lib/site/explainPages.ts) are English-only for now; Spanish twins of futsal
+    positions and field markings are on the next list (written for Spanish speakers, regional words), not translations. */
+ ['explain-pages-dec4',/^\/learn\/soccer-rules\/(soccer-field-markings|goalkeeper-rules|referee-signals)$|^\/learn\/soccer-positions\/(futsal-positions|types-of-(midfielders|defenders|forwards))$/],
 ];
 export const esPendingFamily=(path:string)=>ES_PENDING.find(([,re])=>re.test(path))?.[0]??null;
