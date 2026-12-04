@@ -38,8 +38,20 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
    'Lo que cuenta es el momento del pase. Si Samuel ya había pasado la línea de los defensas cuando su compañero tocó el balón, es fuera de juego y tiro libre indirecto para el rival. Si estaba a la misma altura o por detrás, no lo es, aunque luego reciba el balón muy por delante de ellos.',
    'Esta vez sale bien: recibe solo y define cruzado y raso, lejos del portero. Si el pase no hubiera llegado, Samuel no se queda quieto lamentándose: el balón es del rival, y él es el primero que presiona.'],
   links:[{path:R+'offside',name:'La regla del fuera de juego'},{path:T+'through-ball',name:'El pase al hueco'},{path:T+'offside-trap',name:'La trampa del fuera de juego'}]},
+ 'fullback-vs-wingback':{id:'ejemplo',title:'Un ejemplo: Mateo pasa de lateral a carrilero',
+  paras:['Mateo juega de lateral derecho en un 4-4-2. Un sábado su entrenador cambia a un 3-5-2 y Mateo pasa a ser carrilero derecho. Su banda es la misma, pero su partido cambia en tres momentos.',
+   'Cuando su equipo tiene el balón: antes tenía un volante delante y subía por fuera de él solo de vez en cuando. Ahora nadie juega delante de él en esa banda, así que empieza más arriba, cerca de la mitad de la cancha, y es él quien da la amplitud por la derecha todo el partido.',
+   'Cuando su equipo pierde el balón por la otra banda: antes se quedaba en una línea de cuatro. Ahora corre hacia atrás hasta la línea de los tres centrales, y con el carrilero izquierdo forman una defensa de cinco.',
+   'Cuando el rival ataca por su banda: antes lo ayudaba su volante. Ahora, si el extremo rival lo supera, sale a cubrirlo el central del lado derecho. Al final del partido Mateo ha corrido más que nunca, y por eso un carrilero necesita mucho fondo.'],
+  links:[{path:P+'fullback',name:'El lateral: qué hace'},{path:P+'wingback',name:'El carrilero: qué hace'},{path:F+'11v11-3-5-2',name:'La formación 3-5-2, con dos carrileros'}]},
  // ---- palabras ------------------------------------------------------------------------------------------------------------------
  // ---- formaciones y comparaciones ---------------------------------------------------------------------------------------------
+ '11v11-4-3-3':{id:'ejemplo',title:'Un ejemplo: tres contra dos en el centro ante un 4-4-2',
+  paras:['El rival juega 4-4-2: dos delanteros y dos mediocentros. Tu equipo juega 4-3-3 y tiene un saque de meta.',
+   'Los dos centrales se abren hasta las esquinas del área y el portero juega con ellos: son tres contra los dos delanteros rivales. El pivote, el mediocentro más defensivo, se coloca delante de ellos. Los dos mediocentros rivales no pueden tapar a tus tres centrocampistas a la vez.',
+   'Si un mediocentro rival sale a por el pivote, se queda libre un interior. Si los dos se quedan atrás, el pivote recibe solo, se gira y pasa al interior. El interior busca al extremo, que está abierto y solo tiene delante al lateral rival: un uno contra uno en la banda.',
+   'Sin balón es al revés: los extremos bajan junto a los centrocampistas para que el 4-4-2 rival no tenga ventaja por las bandas.'],
+  links:[{path:F+'4-3-3-vs-4-4-2',name:'4-3-3 contra 4-4-2: la comparación'},{path:F+'11v11-4-4-2',name:'La formación 4-4-2'},{path:R+'goal-kick',name:'Saque de meta: la regla'}]},
  // ---- guía de ejercicios ---------------------------------------------------------------------------------------------------------
  // ---- ejercicios ---------------------------------------------------------------------------------------------------------------
  'throw-in-game':{id:'ejemplo',title:'Un ejemplo: el 3v3 de saques de banda, saque a saque',
