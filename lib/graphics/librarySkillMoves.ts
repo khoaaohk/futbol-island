@@ -459,7 +459,9 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.48,name:'Lean and push off',say:'Lean the way the ball went and push off your standing foot. Your body is now between the defender and the ball.',show:.58},
         {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space before the defender can turn round.',show:.86},
       ]},
-    hold:[0,1,.56,1,.58,-1,.64,-1,.68,0],
+    hold:[0,0,.12,0,.14,1,.56,1,.58,-1,.64,-1,.68,0],
+    // (dec4d) the standing foot steps in beside the ball first (it stood under the hips and was left 24 cm behind by .47: a support re-step hop)
+    o:{w:[0,0,.03,1,.13,1,.15,0],x:[0,-.12,.13,-.15],z:[0,0,.13,.2],lift:[0,0,.05,.07,.11,.015,.13,0]},
     s:{w:[.08,0,.14,1,.58,1,.66,0],x:[.14,.12,.26,.02,.34,.04,.4,PIN,.5,.12],z:[.14,0,.26,.16,.34,.24,.4,PIN,.5,.36],lift:[.14,0,.26,.08,.4,PIN,.46,.05,.52,0],toe:[.14,0,.26,.1,.4,.1,.52,0],
       // (Feet) toe in and down, inside edge up: the outside of the boot carries the ball away
     yaw:[.14,0,.3,-.3,.4,-.3,.52,0],roll:[.14,0,.4,-.2,.52,0]},
@@ -824,7 +826,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.3,.07,1.62,PI,'set'],[.74,.06,1.55,PI,'set'],[.86,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
   // comes from the inside (the other foot's side) to close the middle and reaches for the ball; the outside of the foot pushes
   // it away from the reach, to the open side; stuck on the reaching leg, the defender turns late and chases behind.
-  outsideCut:{keys:[[0,-.55,1.9,PI-.3,'set'],[.25,-.4,1.4,PI-.2,'set'],[.38,-.2,1.22,PI,'lunge'],[.5,-.2,1.21,PI,'lunge'],[.62,-.15,1.15,PI-.6,'set'],[.8,0,1.3,PI-1.2,'chase'],[1,0,1.5,PI-1.4,'chase']]},
+  outsideCut:{keys:[[0,-.55,1.9,PI-.3,'set'],[.25,-.4,1.4,PI-.2,'set'],[.39,-.14,1.14,PI-.1,'lean+'],[.47,-.19,1.22,PI-.23,'lunge'],[.56,-.22,1.25,PI-.23,'lunge'],[.66,-.1,1.15,PI-.6,'set'],[.8,0,1.3,PI-1.2,'chase'],[1,0,1.5,PI-1.4,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};

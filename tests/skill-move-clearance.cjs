@@ -202,7 +202,7 @@ const KNOWN={
  scissors:{fails:['A5'],pen:0},
  fakeShot:{fails:['A1', 'A5'],pen:3},
  nutmeg:{fails:['A5'],pen:0},
- outsideCut:{fails:['A5', 'A13'],pen:0},
+ outsideCut:{fails:['A5'],pen:0},
  croqueta:{fails:['A5', 'A21'],pen:0},
  roulette:{fails:['A5'],pen:0},
  elastico:{fails:['A2', 'A5'],pen:0},
