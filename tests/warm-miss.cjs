@@ -138,4 +138,12 @@ ok('part 2: the npc shadow batch bean depth stand-ins follow npcShadowBatch buil
  for(const frag of ['new T.MeshBasicMaterial({side:m.side,colorWrite:false});material.shadowSide=m.shadowSide;','new BeanDepthMaterial(kind)','whiteInstanceColor(instance)'])assert.ok(nb.includes(frag),'npcShadowBatch changed: re-check the stand-in ('+frag+')');
  assert.ok(wm.includes("new T.MeshBasicMaterial({side:m.side,colorWrite:false});material.shadowSide=m.shadowSide;")&&wm.includes('if(progsOn())whiteInstanceColor(inst)'));
 });
+ok('part 2: title room warm: the Arcade room prepared once on the warm renderer at warm:ready (switch + roomkeep), cancelled by Play, disposed after',()=>{
+ const iw=src('lib/town/islandWarm.ts'),tw=src('lib/rooms/titleRoomWarm.ts');
+ assert.ok(/if\(lagOn\('warmmiss'\)&&lagOn\('roomkeep'\)&&renderer\)/.test(iw),'switch + roomkeep gate');
+ assert.ok(iw.indexOf("bootMark('warm:ready');")<iw.indexOf("import('../rooms/titleRoomWarm')"),'after the warm is ready');
+ assert.ok(iw.includes("()=>currentPhase()==='ready'&&renderer===r"),'Play (taken) / dispose cancels');
+ assert.ok(tw.includes("import('./arcadeRoomModule')")&&tw.includes('inst?.dispose()')&&tw.includes('throw new RoomCancelled()'));
+ assert.ok(/doneOnce=how==='ok'/.test(tw),'once per page when it completed');
+});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

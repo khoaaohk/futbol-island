@@ -162,7 +162,10 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  }
  // fl_prog: a warm that finished on the title keeps preparing programs in its idle slices; Play (an eager slice) ends this at once
  while(prog&&prog.pending()&&paceIdle()&&(phase as Phase)==='compiling'){progStep();slices++;yield;}
- phase='ready';bootMark('warm:ready');return true;
+ phase='ready';bootMark('warm:ready');
+ // lag_warmmiss part 2 (lib/rooms/titleRoomWarm.ts): the Arcade room's programs behind the title (kept by lag_roomkeep), cancelled by Play
+ if(lagOn('warmmiss')&&lagOn('roomkeep')&&renderer){const r=renderer;void import('../rooms/titleRoomWarm').then(m=>{if(currentPhase()==='ready'&&renderer===r)m.startTitleRoomWarm(r,()=>currentPhase()==='ready'&&renderer===r,bootMark);}).catch(()=>{});}
+ return true;
 }
 const currentPhase=()=>phase;
 
