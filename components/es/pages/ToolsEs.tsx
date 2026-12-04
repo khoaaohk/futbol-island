@@ -47,6 +47,7 @@ import {TOOL_GROUPS} from '@/lib/site/tools/toolGroups';
 import {MORE_TOOLS_EN} from '@/lib/site/tools/moreTools';
 import {MORE_TOOLS_ES} from '@/lib/i18n/es/moreTools';
 import {moreToolElement} from '@/components/site/tools/moreToolElement';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
 import {DataTable,EsBreadcrumbs,EsPlayEnd,LinkList,QA,QuickAnswer,Section,esCrumbs,esLibCrumbs,type Fact} from '@/components/es/EsParts';
 import {esLd} from './GuidesEs';
 import site from '@/app/(site)/site.module.css';
@@ -302,6 +303,7 @@ function PlannerEs({p}:{p:PlannerPage}){
     <p><b>La regla:</b> minutos de cada uno = jugadores en la cancha × minutos del partido ÷ jugadores del plantel. Con {ex.input.players} jugadores, {ex.input.onField} en la cancha y un partido de {ex.gameMin} minutos, son {ex.input.onField} × {ex.gameMin} ÷ {ex.input.players}, unos {Math.round(ex.fairShare)} minutos cada uno.</p>
    </Section>}
    <Section id="about" title={p.format?`Repartir un partido de ${p.format}`:'Por qué planear los cambios'}>{e.intro.map(x=><p key={x}>{x}</p>)}</Section>
+   {e.example&&<RuleExtraSection x={e.example}/>/* Dec 4 2026 (not-indexed pass b5) */}
    <Section id="why" title="Por qué importan los minutos iguales a estas edades">
     <p>Los niños aprenden el juego jugándolo. Un niño de diez años en la banca no está aprendiendo a recibir un pase bajo presión, y a esa edad nadie puede saber quién será el mejor jugador a los dieciséis: los niños crecen y aprenden a velocidades muy distintas.</p>
     <p>El fútbol infantil de Estados Unidos pasó a los juegos reducidos (7v7, luego 9v9) para que cada niño toque más el balón. Repartir los minutos con justicia sigue la misma idea: más niños, más toques, más fútbol aprendido.{p.format?'':' Muchas ligas recreativas también fijan una parte mínima del partido para cada jugador, así que revisa las reglas de tu liga.'}</p>
