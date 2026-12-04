@@ -180,7 +180,7 @@ await ok('wiring: island + arcade mount the layer, the arcade covers its scene, 
  assert(/setVideoPlaying\(playing&&isFilmPlaying\(\)\)/.test(read('components/Town.tsx')),"a cover is not counted as 'films' time");
  {// Nov 9 2026 (owner: "the gashapon toys should live in the backpack"): a Toys section shows the shelf's own grid inline.
   const bp=read('components/Backpack.tsx'),shelf=read('components/GashaponToyShelf.tsx');
-  assert(/g\.kind==='toy'\?<div className=\{styles\.toys\} data-backpack-toys><ToyShelfGrid heading="h5"/.test(bp)&&/<ToyCount\/>/.test(bp)&&!/ToyShelfButton/.test(bp),'backpack: Toys section with the inline grid and N / 84');
+  assert(/g\.kind==='toy'\?<div className=\{styles\.toys\} data-backpack-toys><ToyShelfGrid (?:key=\{shows\} )?heading="h5"/.test(bp)&&/<ToyCount\/>/.test(bp)&&!/ToyShelfButton/.test(bp),'backpack: Toys section with the inline grid and N / 84');
   assert(/\{active&&<GashaponToyLayer nested\/>/.test(bp)&&/createPortal\(viewer,host\)/.test(read('components/GashaponToyLayer.tsx'))&&/\{!claimed&&viewer\}/.test(read('components/GashaponToyLayer.tsx')),'the viewer opens inside Make it yours (its modal dialog), one viewer at a time');
   assert(/export function ToyShelfGrid\(/.test(shelf)&&/<ToyShelfGrid\/>/.test(shelf),'one grid, shared by the shelf and the backpack');
   const BP=load('lib/town/backpack.ts'),g=BP.buildBackpack({owned:[],history:[],cards:[],packs:[],starter:null,toys:{'onigiri-ollie':{n:2,first:5},'nope':{n:1,first:1}}}),toys=g.find(x=>x.kind==='toy');
