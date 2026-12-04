@@ -18,9 +18,9 @@ const holeRect=hole=>{const p=hole.geometry.getAttribute('position'),xs=[],zs=[]
 const holds=(r,x,z,rad)=>x-rad>=r.x0-1e-6&&x+rad<=r.x1+1e-6&&z-rad>=r.z0-1e-6&&z+rad<=r.z1+1e-6;
 const area=gg=>{const p=gg.getAttribute('position'),ix=gg.index.array;let a=0;for(let k=0;k<ix.length;k+=3){const [A,B,C]=[ix[k],ix[k+1],ix[k+2]];a+=((p.getX(B)-p.getX(A))*(p.getY(C)-p.getY(A))-(p.getX(C)-p.getX(A))*(p.getY(B)-p.getY(A)))/2;}return a;};
 
-ok('switch: lag_swimhole default OFF (dark), &lag_swimhole=1 on, lag=0 off; in LAG_DEFAULT_OFF; wired in swimClear / clearWindow / Town',()=>{
- assert.equal(L.lagOn('swimhole',''),false);assert.equal(L.lagOn('swimhole','?lag_swimhole=0'),false);assert.equal(L.lagOn('swimhole','?lag_swimhole=1'),true);assert.equal(L.lagOn('swimhole','?lag_swimhole=1&lag=0'),false);
- assert(L.LAG_DEFAULT_OFF.includes('swimhole'));
+ok('switch: lag_swimhole default ON (Dec 4 2026 push 10), &lag_swimhole=0 off, lag=0 off; not in LAG_DEFAULT_OFF; wired in swimClear / clearWindow / Town',()=>{
+ assert.equal(L.lagOn('swimhole',''),true);assert.equal(L.lagOn('swimhole','?lag_swimhole=0'),false);assert.equal(L.lagOn('swimhole','?lag_swimhole=1'),true);assert.equal(L.lagOn('swimhole','?lag_swimhole=1&lag=0'),false);
+ assert(!L.LAG_DEFAULT_OFF.includes('swimhole'));
  const sc=fs.readFileSync('lib/graphics/swimClear.ts','utf8');assert.match(sc,/holeOn=opts\.hole\?\?lagOn\('swimhole'\)/);assert.match(sc,/frame\.set\(hr,'swim'\)/);
  const cw=fs.readFileSync('lib/town/water/clearWindow.ts','utf8');assert.match(cw,/oceanFrame\?\.part\('swim'\)/);
  const town=fs.readFileSync('components/Town.tsx','utf8');assert.match(town,/SWIM_CLEAR_UNIFORMS\.uSwimXZ\.value\.set\(px\+dx\*k,pz\+dz\*k\);swimClear\.holeAt\(px\+dx\*k,pz\+dz\*k\);/);
