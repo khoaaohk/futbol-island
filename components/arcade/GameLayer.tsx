@@ -68,15 +68,23 @@ export function GameStartCue({pending,name}:{pending:{id:InpageGame;pill:boolean
  return pending.pill?<div className={styles.pill} role="status" data-game-cue="pill"><span className={styles.ring}/>Starting {name}…</div>:<div className={styles.cue} role="status" aria-label={`Starting ${name}`} data-game-cue="ring"><span className={styles.ring}/></div>;
 }
 type RoomScene={deactivate():void;resume():void};
+/** Free the pixel buffers of a closed game's canvases (detached ones only; a 3D game's canvas never had a context: no-op). Exported for tests. */
+export function releaseGameCanvases(root:ParentNode):number{let n=0;
+ try{root.querySelectorAll('canvas').forEach(c=>{if(c.isConnected||(c.width<=1&&c.height<=1))return;c.width=1;c.height=1;n++;});}catch{/* nothing to free */}
+ try{const w=window as unknown as {__gameCanvasFreed?:number};w.__gameCanvasFreed=(w.__gameCanvasFreed??0)+n;/* probe hook */}catch{}return n;}
 /** The mounted game over the paused room. `scene` = the in-page Arcade room scene (paused while the game is up, resumed on Back). */
 export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGame;renderer:WebGLRenderer;scene:RoomScene|null;color?:string;onExit:()=>void}){
  const h=arcadeGameHost(),mod=h.module(id) as {default:GameComponent}|undefined,island3d=GAME_RENDER[id]==='island3d';
- const backed=useRef(false),[ready,setReady]=useState(!island3d);
+ const backed=useRef(false),[ready,setReady]=useState(!island3d),layerEl=useRef<HTMLDivElement>(null);
  // 3D: the stage's renderer factory points at the island renderer only for this mount (set before the child's effect creates the stage).
  useLayoutEffect(()=>{if(!island3d)return;let dead=false;islandRendererModule().then(({islandGameRenderer})=>{if(dead)return;setGameRendererHost(p=>{const r=islandGameRenderer(renderer,p);(window as unknown as {__islandGame?:unknown}).__islandGame=r;/* probe: islandFrames */return r;});setReady(true);});
   return()=>{dead=true;setGameRendererHost(null);};},[island3d,renderer]);
- useEffect(()=>{const t0=performance.now();scene?.deactivate();setGameWarmPaused(true);/* the room sleeps (no loop, no listeners); its scene stays built */
+ useEffect(()=>{const t0=performance.now(),el=layerEl.current;scene?.deactivate();setGameWarmPaused(true);/* the room sleeps (no loop, no listeners); its scene stays built */
   return()=>{setGameWarmPaused(false);const back=backed.current;h.leave();beacon(`game:leave ${id} ${Math.round(performance.now()-t0)}`);
+   /* Dec 4 2026 (ARCADE-INPAGE2-DEC4.md, the per-visit memory): the game's canvases are detached now; their pixel buffers (a 2D game:
+    * two full-screen canvases, ~10 MB at dpr 2) were only freed when WebKit's lazy GC got round to the dead game tree (measured: 1-2 dead
+    * trees held, freed at random later visits). Shrinking them frees the buffers NOW, whatever the GC does. After the game's own cleanup. */
+   if(el)setTimeout(()=>releaseGameCanvases(el),0);
    if(back)setTimeout(()=>scene?.resume(),0);/* after the game's own cleanup (its stage disposed): the room wakes where the player stood */};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
@@ -100,7 +108,7 @@ export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGam
  const Game=mod.default;
  // DOOR-TRANSITION: the cabinet "power on" glow below (components/arcade/GameGlow.tsx, <= 0.26 s, light) is shared with the /arcade page's
  // games; leaving plays its mirror (ArcadeRoom exitGame, lib/arcade/gameExit.ts). Swap a door transition in there (one module).
- return <div className={styles.layer} data-game-layer={id} data-render={GAME_RENDER[id]} style={color?{['--cab' as string]:color}:undefined}>
+ return <div ref={layerEl} className={styles.layer} data-game-layer={id} data-render={GAME_RENDER[id]} style={color?{['--cab' as string]:color}:undefined}>
   {ready&&<Game kind={id} onExit={()=>{backed.current=true;onExit();}}/>}
   <GamePowerOn color={color}/>
  </div>;
