@@ -303,7 +303,7 @@ export function PositionEsPage({p}:{p:EsPosition}){
    <p>{p.numberLine} Los números son una costumbre de cuando los titulares usaban del 1 al 11. Hoy los jugadores pueden usar cualquier número.</p>
   </Section>
   <Section id="small" title="En 7v7, 9v9 y futsal" fold><p>{p.small}</p></Section>
-  {esExample(p.slug)&&<RuleExtraSection x={esExample(p.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
+  {(esExample('soccer-positions/'+p.slug)??esExample(p.slug))&&<RuleExtraSection x={(esExample('soccer-positions/'+p.slug)??esExample(p.slug))!}/>/* Dec 4 2026 (not-indexed pass, batch 3; b5: a family-prefixed key where the slug is shared, e.g. goalkeeper = the drill guide too) */}
   <EsLocal k={`positions/${p.slug}`}/>
   <QA id="faq" title={`Preguntas sobre: ${lower}`} faq={p.faq}/>
   <EsCoachNotes name={p.name} notes={p.notes}/>

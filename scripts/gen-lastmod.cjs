@@ -116,7 +116,8 @@ function build(){
  for(const {path:p} of [...sitePaths(),...unlisted]){const deps=(DEPS.find(([re])=>re.test(p))||[,[]])[1];let fam=dateOf([...routeFiles(p),...deps].sort());
   // Dec 4 2026 (not-indexed pass, batch 3): a page whose Spanish twin has its own worked example (lib/i18n/es/examples.ts, keyed by slug)
   // shares that file's date too, so the shared sitemap date can move when only the Spanish page changed. Its fingerprint still decides.
-  {const seg=p.split('/').filter(Boolean).pop();if(seg&&ESX_KEYS.has(seg)&&ES_TWIN(p)){const dx=dateOf([ESX]);if(dx>fam)fam=dx;}}
+  {const parts=p.split('/').filter(Boolean),seg=parts[parts.length-1],seg2=parts.slice(-2).join('/');/* b5: or a family-prefixed key ('soccer-positions/goalkeeper') */
+   if(seg&&(ESX_KEYS.has(seg)||ESX_KEYS.has(seg2))&&ES_TWIN(p)){const dx=dateOf([ESX]);if(dx>fam)fam=dx;}}
   const h=fingerprint(p,deps),pin=pins[p]&&pins[p]<=fam?pins[p]:null;if(!h){out[p]=pin||fam;continue;}
   const d=pin||(prev[p]&&prev[p][0]===h&&prev[p][1]<=fam?prev[p][1]:fam);out[p]=d;entries[p]=[h,d];}
  build.entries=entries;
