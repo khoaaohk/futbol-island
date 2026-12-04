@@ -130,7 +130,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    if(tail===0){const q=SIM_DT;apply(motion,1-q/spec.seconds,sd,start,prevAt,bp);const px=prevAt.x,pz=prevAt.z;apply(motion,1,sd,start,at,bp);
     vel.x=(at.x-px)/q;vel.z=(at.z-pz)/q;void prevBp;ballAt(1-q/spec.seconds,sd,tmpB);vel.bx=(bp.x-tmpB.x)/q;vel.bz=(bp.z-tmpB.z)/q;}
    tail+=dt;motion.skill=undefined;elapsed+=dt;const k=Math.exp(-dt*2.4);
-   at.x+=vel.x*dt;at.z+=vel.z*dt;vel.x*=k;vel.z*=k;bp.x+=vel.bx*dt;bp.z+=vel.bz*dt;skillRollTail(vel,dt);placeBall();
+   at.x+=vel.x*dt;at.z+=vel.z*dt;vel.x*=k;vel.z*=k;skillRollTail(vel,dt);bp.x+=vel.bx*dt;bp.z+=vel.bz*dt;placeBall();
    rig.update(at.x,at.z,dt,elapsed,false,motion);blob.position.set(rig.root.position.x,-.004,rig.root.position.z);};
   const tmpB={x:0,y:0,z:0};
   /** Advance the move to progress `target` in fixed 1/60 s move-time steps (a backward seek replays from the start). */
