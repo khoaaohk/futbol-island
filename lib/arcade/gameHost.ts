@@ -31,13 +31,18 @@ export type GameDef={id:InpageGame;render:GameRender;load:()=>Promise<unknown>};
 /** Games converted to the in-page host (first batch, Dec 2 2026). Order = conversion order. */
 export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey','lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'];
 export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d',lineup:'2d',trophydrop:'2d',keepyuppy:'2d',pinball:'island3d',runner:'island3d',rollball:'island3d',flickit:'island3d',popup:'island3d',footgolf:'island3d',ballblaster:'island3d',puzzle:'island3d'};
-/** SECOND BATCH (Dec 4 2026, _recovery-nov20/ARCADE-INPAGE2-DEC4.md): converted but DARK (default off) until a real iPhone has played them.
+/** SECOND BATCH (Dec 4 2026, _recovery-nov20/ARCADE-INPAGE2-DEC4.md): shipped DARK in push 10; ON for everyone in push 11 (below). The dark mechanism stays:
  * They open in-page only when the URL names them: `&game_inpage=+lineup` (the default list PLUS these), `&game_inpage=1` (every converted
  * game) or a plain comma list. To switch one ON for everyone: move it into GAME_INPAGE_DEFAULT below. */
-export const GAME_INPAGE_DARK:readonly InpageGame[]=['lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'];
+/* Dec 4 2026 (push 11): EMPTY: the 11 second-batch games moved into GAME_INPAGE_DEFAULT below. A future converted game starts here, dark. */
+export const GAME_INPAGE_DARK:readonly InpageGame[]=[];
 /** ON FOR EVERYONE (owner, Dec 2 2026): the games that open in the island page with no `game_inpage` in the URL. ROLLBACK for everyone:
  * `[]` here (every cabinet navigates to /arcade?game=<id> as before). One device: `&game_inpage=0`. */
-export const GAME_INPAGE_DEFAULT:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
+/* Dec 4 2026 (push 11, _recovery-nov20/RC-LAG14-DEC4.md): ALL 15 ON. The 11 second-batch games (lineup ... puzzle) joined after the real
+ * iPhone XS (4 GB) opened all 15 in one session on live push 10: no death in 15 opens, Play -> playable 15-197 ms, no page load, exit glow +
+ * lands at the cabinet, the island resumes after leaving the room (walked 66 m). Why it matters: returning from a SEPARATE-PAGE game kills
+ * the tab on 4 GB iPhones (XS 3/3, iPhone 13 7/7). Un-flip: revert this one commit; one game: `&game_inpage=-<id>`; all: `&game_inpage=0`. */
+export const GAME_INPAGE_DEFAULT:readonly InpageGame[]=['tennis','kitrush','snake','airhockey','lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'];
 function search():string{try{if(typeof window==='undefined'||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
 /** Pure: which games a query string turns on. */
 export function gamesInpageAt(q:string):ReadonlySet<InpageGame>{

@@ -11,19 +11,20 @@ const G=require('../lib/arcade/gameHost.ts');
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
  // 1. The switch: DEFAULT ON for the four converted games (owner, Dec 2 2026); `=0` / `=off` = today's navigation; allow-list only.
- assert.deepEqual([...G.GAME_INPAGE_DEFAULT],['tennis','kitrush','snake','airhockey'],'on for everyone: Futbol Tennis, Kit Rush, Squad Snake, Air Futbol');
+ assert.deepEqual([...G.GAME_INPAGE_DEFAULT],[...G.GAME_INPAGE_ALLOW],'on for everyone (push 11, Dec 4 2026): all 15 converted games');
  for(const q of ['','?look=comic','?room_inpage=1','?game_inpage='])for(const id of ['tennis','kitrush','snake','airhockey'])
   assert.equal(G.gameInpageOn(id,q),true,`default on (${q||'no query'}): ${id} opens in the island page`);
- for(const q of ['','?look=comic','?game_inpage=1'])for(const id of ['pinball','zoo','runner'])assert.equal(G.gameInpageOn(id,q),q==='?game_inpage=1'&&id!=='zoo',`not converted: ${id} navigates as today`);
+ for(const q of ['','?look=comic','?game_inpage=1'])for(const id of ['pinball','zoo','runner'])assert.equal(G.gameInpageOn(id,q),id!=='zoo',`push 11: ${id} in-page by default; zoo (not converted) navigates as today`);
  for(const q of ['?game_inpage=0','?game_inpage=off','?look=comic&game_inpage=0'])for(const id of ['tennis','kitrush','snake','airhockey','pinball','footgolf'])
   assert.equal(G.gameInpageOn(id,q),false,`switch off (${q}): ${id} navigates as today`);
  assert.match(read('lib/arcade/gameHost.ts'),/if\(v===null\|\|v===''\)return new Set\(GAME_INPAGE_DEFAULT\);/,'no query = the default list (rollback: GAME_INPAGE_DEFAULT=[])');
  assert.deepEqual([...G.GAME_INPAGE_ALLOW],['tennis','kitrush','snake','airhockey','lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'],'first batch: Futbol Tennis + three 2D games; second batch (Dec 4): three more 2D games + pinball, runner; PART 2: the own-view 3D games');
  // Dec 4 2026 (ARCADE-INPAGE2-DEC4.md): the second batch ships DARK: not in the default, on only when the URL names it
- assert.deepEqual([...G.GAME_INPAGE_DARK],['lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle'],'second batch = dark');
- for(const id of G.GAME_INPAGE_DARK){assert.equal(G.GAME_INPAGE_DEFAULT.includes(id),false,'dark: '+id+' not in the default');
-  for(const q of ['','?look=comic','?game_inpage=','?game_inpage=0','?game_inpage=tennis'])assert.equal(G.gameInpageOn(id,q),false,'dark by default: '+id+' '+q);
-  for(const q of ['?game_inpage=%2B'+id,'?game_inpage=+'+id,'?game_inpage=1','?game_inpage='+id])assert.equal(G.gameInpageOn(id,q),true,'named: '+id+' '+q);}
+ // push 11 (Dec 4 2026, RC-LAG14-DEC4.md): the second batch moved into the default after the real iPhone XS run; DARK is empty
+ assert.deepEqual([...G.GAME_INPAGE_DARK],[],'nothing dark in push 11');
+ for(const id of ['lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster','puzzle']){assert.equal(G.GAME_INPAGE_DEFAULT.includes(id),true,'push 11: '+id+' in the default');
+  for(const q of ['','?look=comic','?game_inpage=','?game_inpage=%2B'+id,'?game_inpage=+'+id,'?game_inpage=1','?game_inpage='+id])assert.equal(G.gameInpageOn(id,q),true,'on: '+id+' '+q);
+  for(const q of ['?game_inpage=0','?game_inpage=off','?game_inpage=-'+id,'?game_inpage=tennis'])assert.equal(G.gameInpageOn(id,q),false,'off / own page: '+id+' '+q);}
  for(const id of G.GAME_INPAGE_DEFAULT)assert.equal(G.gameInpageOn(id,'?game_inpage=+lineup'),true,'+list keeps the default: '+id);
  assert.equal(G.gameInpageOn('tennis','?game_inpage=-tennis'),false,'-list: tennis back to its page');assert.equal(G.gameInpageOn('kitrush','?game_inpage=-tennis'),true,'-list keeps the rest');
  assert.equal(G.gameInpageOn('zoo','?game_inpage=+zoo'),false,'+ never turns on an unconverted game');
@@ -145,8 +146,8 @@ const tick=()=>new Promise(r=>setImmediate(r));
   const C=require('../lib/carryQuery.ts');
   for(const src of ['?game_inpage=+lineup,pinball','?game_inpage=%2Blineup%2Cpinball','?beacon=1&game_inpage=+lineup,pinball']){
    const hop1=C.carryQuery('/arcade?game=lineup',src),hop2=C.carryQuery('/play?from=arcade',hop1.slice(hop1.indexOf('?')));
-   for(const u of [hop1,hop2]){const q=u.slice(u.indexOf('?'));for(const id of ['lineup','pinball','tennis','kitrush','snake','airhockey'])assert.equal(G.gameInpageOn(id,q),true,'carried +list: '+id+' via '+u);assert.equal(G.gameInpageOn('runner',q),false,'carried +list adds only the named: '+u);}}
+   for(const u of [hop1,hop2]){const q=u.slice(u.indexOf('?'));for(const id of ['lineup','pinball','tennis','kitrush','snake','airhockey'])assert.equal(G.gameInpageOn(id,q),true,'carried +list: '+id+' via '+u);assert.equal(G.gameInpageOn('runner',q),true,'push 11: runner is in the default, carried +list keeps it: '+u);}}
   const one=C.carryQuery('/play','?game_inpage=1');assert.equal(G.gameInpageOn('puzzle',one.slice(5)),true,'game_inpage=1 carried');
   assert.equal(C.carryQuery('/play?game_inpage=0','?game_inpage=1'),'/play?game_inpage=0','a hop that sets game_inpage keeps its own');}
- console.log('PASS arcade games in-page: default ON (4 games) + =0 off pinned, first-start warm, host state machine, island stand-in renderer, stage hook, same components');
+ console.log('PASS arcade games in-page: default ON (all 15 games, push 11) + =0 off pinned, first-start warm, host state machine, island stand-in renderer, stage hook, same components');
 })().catch(e=>{console.error(e);process.exit(1);});
