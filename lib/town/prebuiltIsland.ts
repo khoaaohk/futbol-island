@@ -2,7 +2,7 @@ import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
+import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './areaResidency';
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';
@@ -294,7 +294,7 @@ function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{ad
  // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
  // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
  if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos){keepCpuAttr(pos as T.BufferAttribute);g.userData.areaPos=pos;}}
- s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp?.addChunk(s.mesh);s.filled=true;return g;
+ s.mesh.updateMatrixWorld(true);if(sp){const t=performance.now();sp.addChunk(s.mesh);packSteps.shadow+=performance.now()-t;packSteps.geom-=performance.now()-t;}fp?.addChunk(s.mesh);s.filled=true;return g;
 }
 /** Copies out every array still held that is a VIEW into a pack's decoded buffer (one survivor keeps the whole pack alive). */
 function unview(meshes:T.Mesh[]){for(const m of meshes){const g=m.geometry;for(const a of [...Object.values(g.attributes),g.index] as (T.BufferAttribute|null)[]){if(!a||isFreed(a))continue;const arr=a.array as T.TypedArray|undefined;
@@ -336,22 +336,27 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    extras.forEach((m,k)=>fp!.addChunk(m,'extra:'+k));
    let r=await first;first=null;let n=0,k=0,freed=0;
    while(!r.done){const pack=r.value,meshes:T.Mesh[]=[];
+    let ts=performance.now();const lap=(k:string)=>{const t=performance.now();packSteps[k]+=t-ts;ts=t;};
     for(const c of pack.chunks){const s=slotOf(c.key);if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
      if(c.count!==(s.meta as unknown as {count?:number}).count&&(s.meta as unknown as {count?:number}).count!==undefined)throw new PrebuiltFallback('count '+c.key);
      fillSlot(s,c,sp,fp);meshes.push(s.mesh);n++;}
+    lap('geom');
     if(!keepCpu)keepMachineTris(meshes);
-    if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
+    lap('machine');
+    if(!keepCpu&&upload(meshes)){lap('upload');freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));}
+    lap('free');
     // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
     // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
     if(!keepCpu)unview(meshes);
+    lap('unview');
     stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
-    await tick();r=await iter.next();}
+    await tick();ts=performance.now();r=await iter.next();lap('wait');}
    const want=area?inP1.size:slots.length;if(n!==want)throw new PrebuiltFallback(`chunks ${n}/${want}`);
    // area-load: phase 1 is in (frame 0 may go); phase 2 (the rest, nearest first) starts after the first frame + CALM_MS
    if(area){const done=new Set((swapped??m0).packs.map(p=>p.id));beginAreaResidency(swapped??m0,done,areaSlotApi(slots.slice(),renderer));whenInteractive(()=>setTimeout(startAreaPhase2,CALM_MS));}
    // the lazy fishing backdrop reads its packs itself, from the WHOLE manifest (area-load: not only the arrival set)
    setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,wholeManifest(swapped??m0),slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
-   beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
+   beacon(`pb:chunks ${n}`);beacon('pb:steps '+Object.entries(packSteps).map(([k,v])=>k+Math.round(v)).join(' '));try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
   finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
  })();

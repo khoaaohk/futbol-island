@@ -133,10 +133,13 @@ export function yieldTask():Promise<void>{
 }
 let MC_ON:boolean|null=null;
 export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6,len=buffer.byteLength):Promise<PackChunk[]>{
- const out:PackChunk[]=[],now=()=>(typeof performance!=='undefined'?performance.now():Date.now());let t=now();
- for(const step of decodePackSteps(buffer,id,len)){out.push(step);if(now()-t>budgetMs){await yieldTask();t=now();}}
+ const out:PackChunk[]=[],now=()=>(typeof performance!=='undefined'?performance.now():Date.now());let t=now(),busy=0;
+ for(const step of decodePackSteps(buffer,id,len)){out.push(step);if(now()-t>budgetMs){busy+=now()-t;await yieldTask();t=now();}}
+ busy+=now()-t;packSteps.decode+=busy;
  return out;
 }
+/** pack-place (Dec 3 2026): main-thread ms per placement step, summed over the stream (diagnostics: the `pb:steps` beacon line). */
+export const packSteps:Record<string,number>={gunzip:0,decode:0,geom:0,shadow:0,machine:0,upload:0,free:0,unview:0,wait:0,worker:0};
 /** `len`: the pack's bytes at the start of `buffer` (area-load pool: a pooled buffer may be longer). */
 function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLength):Generator<PackChunk>{
  if(len<8)throw new PrebuiltUnavailable('integrity',id+' short');
@@ -418,7 +421,7 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
    const k=next++,p=list[k];alive.add(p.id);peak=Math.max(peak,alive.size);inflight++;
    void (async()=>{
     try{const cache=await (cachePromise??=openCache(cacheKey(m),o.caches));
-     const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});const buf=await gunzipExact(gz,p.raw,p.id);const chunks=await decodePackSliced(buf,p.id);
+     const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});const tg=clock();const buf=await gunzipExact(gz,p.raw,p.id);packSteps.gunzip+=clock()-tg;const chunks=await decodePackSliced(buf,p.id);
      loaded+=p.bytes;try{o.onProgress?.(loaded,total);}catch{}results.set(k,{id:p.id,bytes:p.bytes,raw:p.raw,chunks});}
     catch(e){// a body that passed the length check but failed gunzip / decode (pb_skiphash: no hash) must not stay in Cache Storage,
      // or every restart (and every later visit) reads the same bad bytes and falls back
