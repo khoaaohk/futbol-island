@@ -15,6 +15,7 @@ import {BEAN_BODY,BEAN_MATH,FROUDE_RUN,MS,absorbHeadSteps,beanMathOn,follow2,fro
 export {setBeanMath,beanMathOn} from './beanMath';
 // Slot numbers and gains as plain locals: `MS.x` inside update() is two property loads per use, and update() sits at V8's 60 KB bytecode limit.
 const MS_a0=MS.a0,MS_a1=MS.a1,MS_a2=MS.a2,MS_a3=MS.a3,MS_a4=MS.a4,MS_a5=MS.a5,MS_a6=MS.a6,MS_air=MS.air,MS_drop=MS.drop,MS_dt=MS.dt,MS_headPitch=MS.headPitch,MS_headPitchV=MS.headPitchV,MS_headYaw=MS.headYaw,MS_inx=MS.inx,MS_inz=MS.inz,MS_lean=MS.lean,MS_pitch=MS.pitch,MS_plant=MS.plant,MS_roll=MS.roll,MS_scale=MS.scale,MS_size=MS.size,MS_skill=MS.skill,MS_yaw=MS.yaw,MS_wx=MS.wx,MS_wz=MS.wz,MS_wyaw=MS.wyaw,MS_wscale=MS.wscale,MS_sprint=MS.sprint;
+const POP_SPINE=30,POP_HEAD=60,POP_SHOULDER=200,POP_ELBOW=300; // pop guard limits, rad/s^2 (popGuard.ts; tuned Dec 4 2026 on the gate)
 const BMA_blendTime=BEAN_MATH.blendTime,BMA_leanRate=BEAN_MATH.leanRate,BMA_settleSquash=BEAN_MATH.settleSquash,BMA_sprintArms=BEAN_MATH.sprintArms,BMA_sprintWide=BEAN_MATH.sprintWide,BMA_sprintLean=BEAN_MATH.sprintLean,BMA_stanceDrop=BEAN_MATH.stanceDrop;
 const RIDE_KEYS:string[]=['scooter','bike','moped','jetpack'];
 import {strikePose,STRIKE_CONTACT,type StrikePose} from './strikeMotion';
@@ -26,6 +27,7 @@ import {attachBeanSkin} from './beanSkin';
 import {attachBeanCostumes} from './beanCostumes';
 import type {BeanLook,Outfit,BeanExpression} from './beanLook';
 import {libraryLookDefault} from './libraryLook';
+const POP_GUARD=libraryLookDefault('pops');// moves-on-main3: the pop guard runs on the library pages / labs only
 import {createSkillDriver,FEET,SKILL_FIX,type SkillMotion} from './skillMoves';
 import {SKILL_TYPES as SKILL_KEYS} from './skillMoves';
 import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
@@ -39,6 +41,7 @@ import {effectiveTier} from './heatTier';
 import {skyMoveWeights} from '../town/skyKeepUpMoves';
 // Sky keep-up trap / re-kick weights (lib/town/skyKeepUpMoves.ts), filled once per update: no allocation.
 const SKY_W={trap:0,kick:0};
+import {createPopState,popEuler} from './popGuard';
 import {copyTrickPose,createTrickPose,solveTrickLeg,type TrickPose,type TrickLegAngles} from './trickPose';
 
 export const PLAYER_KICK_CONTACT = STRIKE_CONTACT;
@@ -1214,6 +1217,18 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Only a seated, lying or bowing pose can reach the grass: the ground guard runs for those alone.
     return t.pelvisY<.88+(P.legs-1)*.83-.25||Math.abs(t.pelvisPitch)>.3;
   };
+  // (Skill moves phase B1, audit A5) The pop guard: while a library move plays and for POP_TAIL s after it hands back to the gait,
+  // the drawn spine, head and arms obey an acceleration limit and each knee's swivel about its hip-to-ankle line does too (the
+  // ankle and the boot stay exactly where the leg solve put them). See popGuard.ts. Off (and forgetting) everywhere else.
+  const popS=createPopState(24),POP_TAIL=.8;let popT=0;
+  const guardPops=(dt:number,on:boolean,reset:boolean)=>{
+    if(on)popT=POP_TAIL;else if(popT>0)popT=Math.max(0,popT-dt);
+    const off=popT<=0||reset;if(off&&popS[4]===0)return;
+    popEuler(popS,0,torso.rotation,dt,POP_SPINE,.25,off);popEuler(popS,3,lumbar.rotation,dt,POP_SPINE,.25,off);popEuler(popS,6,chest.rotation,dt,POP_SPINE,.25,off);popEuler(popS,9,head.rotation,dt,POP_HEAD,.3,off);
+    for(let i=0;i<2;i++){popEuler(popS,12+i*3,arms[i].shoulder.rotation,dt,POP_SHOULDER,.6,off);popEuler(popS,18+i*3,arms[i].elbow.rotation,dt,POP_ELBOW,.8,off);}
+    // The knee-swivel guard (popGuard.ts popSwivel) is NOT wired: tried Dec 4 2026, it left the knee pops as they were and put the
+    // inside cut's shin 8 mm into the ball at the touch (new A1). Knee / ankle pops need the lock release blended at the source.
+  };
   const update = (x: number, z: number, dt: number, time: number, reduced: boolean, motion?: PlayerMotion) => {
     // A seek/teleport must not look like a sprint. Cap integration after a suspended tab.
     dt = Math.max(0, Math.min(dt, .1));
@@ -2358,6 +2373,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       beanGaze[0]=T.MathUtils.clamp(.4*head.rotation.x+neckX+bobble,-.4,.45);
       beanGaze[1]=T.MathUtils.clamp(.7*head.rotation.y,-.5,.5);
     })();
+    if(POP_GUARD)guardPops(dt,skilling&&skill.solved,discontinuity||!!sample);// library pages only (game: one boolean)
     root.position.set(x, 0, z); root.rotation.y = yaw;
     // A rolling ball follows a quiet forward lane; the feet meet that lane.
     // Do not feed IK corrections back into the ball's trajectory.
