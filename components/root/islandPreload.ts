@@ -3,7 +3,7 @@ import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuilt
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {onUnload} from '@/lib/memUnload';
 import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
-import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS} from '@/lib/fastload';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
+import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS,paceWasCut,eagerPaceMs} from '@/lib/fastload';import {lagOn} from '@/lib/lagSwitches';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
  * Loading the island while the player is still on the title screen (preload pass, Oct 9 2026; user: "the tan screen takes a while,
@@ -187,22 +187,30 @@ function gate(w:Warm):Promise<void>{
   // paced like the phone's (an idle gap between slices: back-to-back 30 ms slices froze the desktop title for up to 0.7-1 s)
   if(flFast()&&w.mode==='eager'){cancel=whenVisible(()=>{const t=setTimeout(go,0);cancel=()=>clearTimeout(t);});return;}
   if(w.title&&w.mode==='idle'&&titleBusy()){const t=setTimeout(()=>{cancel();w.wake=null;resolve(gate(w));},TITLE_BUSY_WAIT_MS);cancel=()=>clearTimeout(t);return;}
-  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,!('requestIdleCallback' in window)?titleGapMs():2000)/* fastload-2: every idle warm is paced now (Start / Welcome back too), so Safari's gap is the short one for all */;});
+  cancel=whenVisible(()=>{cancel=w.mode==='eager'?(memOn('gap')&&!(eagerGapOn()&&!('requestIdleCallback' in window))/* load-time lag_eagergap (DARK): Safari has no idle callback, so this was a fixed 60 ms timer per eager slice */?whenIdle(go,GAP_MS):(()=>{const t=setTimeout(go,0);return()=>clearTimeout(t);})()):whenIdle(go,!('requestIdleCallback' in window)?titleGapMs():2000)/* fastload-2: every idle warm is paced now (Start / Welcome back too), so Safari's gap is the short one for all */;});
  });
 }
+/** load-time lag_eagerpace: the next task (a MessageChannel message: not a clamped timer, not an idle wait). */
+function nextTask():Promise<void>{return new Promise(r=>{try{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r();};c.port2.postMessage(0);}catch{setTimeout(r,0);}});}
+const eagerPaceOn=():boolean=>{try{return lagOn('eagerpace');}catch{return false;}};
+/** load-time lag_eagergap (DARK): without requestIdleCallback (Safari / iOS) an eager slice's mem_gap wait is the next task instead of
+ *  whenIdle's fixed GAP_MS (60 ms) timer: ~6-10 such waits after the Play tap = 0.35-0.6 s of a load spent idle (headless WebKit
+ *  `&mem_gap=0`: tap -> frame 0 2.42 -> 2.04 s). The GC window mem_gap gave is a real-phone memory question: test the peak first. */
+const eagerGapOn=():boolean=>{try{return lagOn('eagergap');}catch{return false;}};
 async function run(w:Warm):Promise<boolean>{
  game=await loadGameModule(w.mode==='idle');/* title-smooth: an idle warm never promotes a staged load (Play's own loadGame does) */
  if(!game||w.cancelled)return false;
  const steps=game.warmIslandSteps();
- let sliceAt=-1e9;
+ let cutLast=false;let sliceAt=-1e9;
  for(;;){
   const fast=flFast()&&w.mode==='eager';/* title-smooth: idle slices are paced on the fast path too */
-  if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return false;
+  if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){if(cutLast)await nextTask();else await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return false;
   let r:IteratorResult<void|Promise<unknown>,boolean>;
   // fastload-2: an idle (title) slice cuts itself every PACE_MS at the build's statement boundaries (lib/fastload.ts paceDue)
-  paceSlice(w.mode==='idle',w.mode==='idle'?idlePaceMs():PACE_MS);/* title-smooth: short idle slices */// fastload-2 fix (verify 5): the desktop fast path's idle slices are paced like the phone's (they ran unsplit: 0.6-1 s blocks)
+  const ep=w.mode==='eager'&&!fast&&eagerPaceOn();/* load-time lag_eagerpace (DARK): eager slices are paced too, and a cut one resumes in the next task (no idle gate) */
+  paceSlice(w.mode==='idle'||ep,w.mode==='idle'?idlePaceMs():ep?eagerPaceMs():PACE_MS,w.mode==='idle');/* title-smooth: short idle slices */// fastload-2 fix (verify 5): the desktop fast path's idle slices are paced like the phone's (they ran unsplit: 0.6-1 s blocks)
   try{r=steps.next();}catch{paceSlice(false);return false;}
-  paceSlice(false);
+  cutLast=ep&&paceWasCut();paceSlice(false);
   if(r.done){
    // fastload-2: built behind the title and still waiting for Play: no load is running, so the page holds no load mark (a second tab,
    // an iOS kill while the player reads the title are not load deaths: the owner's phone showed false crash marks this way, Dec 1).
