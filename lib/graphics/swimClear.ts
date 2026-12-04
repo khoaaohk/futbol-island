@@ -31,11 +31,13 @@ export const SWIM_BED={half:SWIM_CLEAR.radius+4,deep:1.02,shadow:.5,shadowR:[.55
  * although the see-through only exists inside the SWIM_CLEAR.radius disc (outside it the blended program writes alpha exactly 1).
  * On = the disc gets its own part ('swim') of the ocean picture frame (oceanFrame.ts, like the clear window's 'win' and the dive
  * shoals' 'dive'): the ocean stays OPAQUE and early-drawn outside a square of SWIM_HOLE.half round the disc centre (snapped to
- * SWIM_HOLE.snap so the frame's 12 vertices change at most every snap metres), and only the hole quad over that square blends.
+ * SWIM_HOLE.snap so the frame's vertices change at most every snap metres), and only the hole quad over that square blends.
  * Same picture: the hole always holds the whole disc (half - snap * sqrt(2) / 2 > radius). The clear window's seabed then draws
  * only the cells under the see-through parts (clearWindow.ts reads this part), not its whole 232 m sheet.
  */
-export const SWIM_HOLE={half:SWIM_CLEAR.radius+2.5,snap:2} as const;
+// Tight on purpose (Dec 3 measurement: from the swim camera a 24 m square still covered ~70 % of the screen): the square's half is the
+// disc radius + the worst snap offset (snap * sqrt(2) / 2 = 0.354) + 0.05 m, so the frame's edge stays where the disc's alpha is exactly 1.
+export const SWIM_HOLE={half:SWIM_CLEAR.radius+.4,snap:.5} as const;
 /** The 'swim' see-through square for a disc centred on (x, z): snapped centre +- SWIM_HOLE.half (writes `out`, returns it). */
 export function swimHoleRect(x:number,z:number,out:SeeRect={x0:0,x1:0,z0:0,z1:0}):SeeRect{
  const s=SWIM_HOLE.snap,cx=Math.round(x/s)*s,cz=Math.round(z/s)*s,h=SWIM_HOLE.half;out.x0=cx-h;out.x1=cx+h;out.z0=cz-h;out.z1=cz+h;return out;
