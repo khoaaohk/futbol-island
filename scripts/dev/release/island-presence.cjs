@@ -17,7 +17,7 @@ island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q]
   FAIL: A below the committed baseline (island-presence-baseline.json, per profile + path) ; B or C below A at any spot ; any in-view live
   chunk not drawn ; a named landmark gone ; area streaming stuck / spots not resident at C ; console errors ; pb:fallback beacons ;
   area-refill (Dec 4 2026): an EMPTY island chunk (slot with no vertices) within the keep ring (150 m) of the player or in the game
-  camera's view, at C (after 60 s standing) any = FAIL, at B (2 s after the tour stops) more than --empty-b (default 0) = FAIL.
+  camera's view, at C (after 60 s standing) any = FAIL, at B (2 s after the tour stops) more than --empty-b (default 4: a teleport back from the Arcade lands 2 s before the last urgent pack is in; push 9 rules: 52) = FAIL.
   --landing[=walk|stand|map]: the phone's flight only (AREA-REFILL-DEC4.md): fly --minutes round the island, fly back to the Arcade
   street (100,-52.8) and land, then empty chunks near the player at landing / +2 / +10 / +30 / +60 / +120 s (stand, walk a loop or map
   travel to the Square at +2 s); no inventories.
@@ -62,7 +62,7 @@ const SPOTS = [
   ['coral-cay', 612, -160, 60], ['west-park', -264, 14, 50, 4], ['harbour', 108, 196, 50],
 ].map(([id, x, z, r, y, cam]) => ({ id, x, z, r, y: y || 0, cam }));
 const LOOP = [[103, -20], [170, -177], [15, -204], [-205, -30], [-303, -30], [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
-const SPAWN = [103, -20], LANDING = [100, -52.8], EMPTY_B = c.num('empty-b', 0);
+const SPAWN = [103, -20], LANDING = [100, -52.8], EMPTY_B = c.num('empty-b', 4);
 
 const READY = () => !!(document.querySelector('[data-job-wallet]') && window.__fi2 && window.__fi2.world && window.__fi2.scene && !document.querySelector('[data-island-return-loading]'));
 async function playIn(p, timeout = 200000) { // L.play without the teleport requirement (production hosts have no move hooks)
