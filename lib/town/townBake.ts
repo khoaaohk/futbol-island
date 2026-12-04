@@ -45,7 +45,13 @@ export function setTownBake(b:unknown,gameplaySha:string|undefined,shoreBytes:Ui
  }catch{bake=null;shore=null;}
 }
 /** Tests only. */
-export function _townReset(){bake=null;shore=null;used=false;}
+export function _townReset(){bake=null;shore=null;used=false;shoreFile=null;}
+let shoreFile:Promise<Uint8Array|null>|null=null;
+/** lag_shore (Dec 3 2026): the pre-built shore field file (`shore-field` in world-index.json, lib/graphics/shoreFieldCodec.ts), its
+ *  download started by prebuiltIsland.ts beside the arrival set (never awaited there); islandShore.ts decodes it. */
+export function setShoreFieldFile(p:Promise<Uint8Array|null>|null){shoreFile=p;if(p)p.catch(()=>{});}
+/** The file's bytes (a promise), or null: only with the baked shore planes in use (the field was made from them). */
+export function shoreFieldFile():Promise<Uint8Array|null>|null{return off()||!shore||townBakeCheck()?null:shoreFile;}
 const off=()=>!townBakeOn()||!bake;
 function once(){if(!used){used=true;beacon('town:baked');}}
 

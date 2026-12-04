@@ -1,12 +1,15 @@
 import * as T from 'three';import {isUploaded} from './geometryCopies';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import {SHORE_FOAM_GLSL,SHORE_FOAM_UNIFORMS} from './shoreFoamFx';
-import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRough} from './waterSurface';
+import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRoughRows} from './waterSurface';
 import {onLand} from '../town/landmass';
 import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
 import {trainLayout} from '../town/trainLayout';
-import {townShore,townBakeCheck,townCheck} from '../town/townBake';
+import {townShore,townBakeCheck,townCheck,townShoreReady,shoreFieldFile} from '../town/townBake';
+import {lagOn} from '../lagSwitches';
+import {beacon} from '../loadBeacon';
+import {decodeShoreSteps,type ShoreFileParts} from './shoreFieldCodec';
 
 // Self-contained (the fishing shoreline in lib/town/fishing/shoreWater.ts has its own copies and its own owner).
 const WATER_Y=-.42,STRIP_Y=-.403;
@@ -96,6 +99,10 @@ function bakedPixels(planes:Uint8Array){const n=NX*NZ,px=new Uint8Array(n*4);for
 function sampleIslandHeights(renderer:T.WebGLRenderer,scene:T.Scene){
  const planes=townShore(NX,NZ),check=townBakeCheck();
  if(planes&&!check)return liftFrom(bakedPixels(planes));
+ return liftFrom(islandPixels(renderer,scene,planes,check));
+}
+/** The top-down render's readback (RGBA8, GL row order); with `check` (pb_town=check) also compared with the baked planes. */
+function islandPixels(renderer:T.WebGLRenderer,scene:T.Scene,planes:Uint8Array|null=null,check=false):Uint8Array{
  const target=new T.WebGLRenderTarget(NX,NZ,{depthBuffer:true}),camera=new T.OrthographicCamera(-SIZE_X/2,SIZE_X/2,SIZE_Z/2,-SIZE_Z/2,1,300);
  const cx=MIN_X+SIZE_X/2,cz=MIN_Z+SIZE_Z/2;camera.position.set(cx,200,cz);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);camera.updateMatrixWorld();
  const material=heightMaterial(),hidden:T.Object3D[]=[],shown:T.Object3D[]=[];
@@ -113,7 +120,7 @@ function sampleIslandHeights(renderer:T.WebGLRenderer,scene:T.Scene){
   renderer.setRenderTarget(prev.target);scene.overrideMaterial=prev.override;scene.background=prev.bg;renderer.setClearColor(prev.clear,prev.alpha);
   renderer.shadowMap.autoUpdate=prev.auto;renderer.shadowMap.needsUpdate=prev.needs;for(const o of hidden)o.visible=true;for(const o of shown)o.visible=false;target.dispose();material.dispose();
  }
- return liftFrom(pixels);
+ return pixels;
 }
 /** The readback bytes (RGBA8, GL row order) -> height above the water on the 1 m grid (+ the overhead / train-line clean-ups). */
 function liftFrom(pixels:Uint8Array){
@@ -145,13 +152,45 @@ function clearTrainLine(lift:Float32Array){
  */
 export function dropOverheadLines(lift:Float32Array,high:Uint8Array,drawn:Uint8Array,w:number,h:number){
  const core=new Uint8Array(w*h),top=lift.slice();
- for(let z=1;z<h-1;z++)for(let x=1;x<w-1;x++){let all=1;for(let dz=-1;dz<=1&&all;dz++)for(let dx=-1;dx<=1;dx++)if(!high[(z+dz)*w+x+dx]){all=0;break;}core[z*w+x]=all;}
- for(let z=0;z<h;z++)for(let x=0;x<w;x++){const k=z*w+x;if(!high[k])continue;
+ overheadCore(high,core,w,h,0,h);overheadApply(lift,high,drawn,core,top,w,h,0,h);
+ return lift;
+}
+/** dropOverheadLines in row ranges (lag_shore: the sliced bake): the 3×3 cores of rows [z0,z1), then the clean-up of rows [z0,z1). */
+function overheadCore(high:Uint8Array,core:Uint8Array,w:number,h:number,z0:number,z1:number){
+ for(let z=Math.max(1,z0);z<Math.min(h-1,z1);z++)for(let x=1;x<w-1;x++){let all=1;for(let dz=-1;dz<=1&&all;dz++)for(let dx=-1;dx<=1;dx++)if(!high[(z+dz)*w+x+dx]){all=0;break;}core[z*w+x]=all;}
+}
+function overheadApply(lift:Float32Array,high:Uint8Array,drawn:Uint8Array,core:Uint8Array,top:Float32Array,w:number,h:number,z0:number,z1:number){
+ for(let z=z0;z<z1;z++)for(let x=0;x<w;x++){const k=z*w+x;if(!high[k])continue;
   let kept=false;for(let dz=-1;dz<=1&&!kept;dz++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,zz=z+dz;if(xx>=0&&zz>=0&&xx<w&&zz<h&&core[zz*w+xx]){kept=true;break;}}
   if(kept)continue;
   let sum=0,n=0;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,zz=z+dz;if(xx<0||zz<0||xx>=w||zz>=h)continue;const i=zz*w+xx;if(high[i])continue;sum+=drawn[i]?top[i]:-.5;n++;}
   lift[k]=n?sum/n:-.5;}
- return lift;
+}
+/**
+ * lag_shore (Dec 3 2026, _recovery-nov20/SHORE-PREBAKE-DEC3.md): the CPU field is a list of steps. A step runs once and may return a
+ * ranged job (`n` units; `run(a,b)` does units [a,b): rows, columns, tiles), so the same arithmetic runs either in one go
+ * (runShoreSync: `&lag_shore=0`, today's single task) or sliced into short tasks (runShoreSliced). Same values either way.
+ */
+export type ShoreJob={n:number;run:(a:number,b:number)=>void};
+export type ShoreStep=()=>ShoreJob|void;
+const job=(n:number,run:(a:number,b:number)=>void):ShoreJob=>({n,run});
+export function runShoreSync(steps:readonly ShoreStep[]){for(const s of steps){const j=s();if(j&&j.n>0)j.run(0,j.n);}}
+/** Runs `steps` in tasks of about `budget` ms (`next` schedules the following task). Returns a cancel function. */
+export function runShoreSliced(steps:readonly ShoreStep[],o:{budget:number;next:(fn:()=>void)=>void;done:(s:{tasks:number;maxMs:number;workMs:number})=>void;fail?:(e:unknown)=>void}){
+ let si=0,cur:ShoreJob|null=null,at=0,tasks=0,maxMs=0,workMs=0,stop=false;
+ const tick=()=>{if(stop)return;const t0=performance.now();tasks++;
+  try{
+   for(;;){
+    if(!cur){if(si>=steps.length){const ms=performance.now()-t0;maxMs=Math.max(maxMs,ms);workMs+=ms;o.done({tasks,maxMs:Math.round(maxMs*10)/10,workMs:Math.round(workMs)});return;}
+     const j=steps[si++]();if(j&&j.n>0){cur=j;at=0;}}
+    // one unit (a row, a column, a tile) at a time with the clock read after each: the rows' cost is very uneven (open sea vs coast)
+    else{cur.run(at,at+1);at++;if(at>=cur.n)cur=null;}
+    if(performance.now()-t0>=o.budget)break;
+   }
+  }catch(e){stop=true;o.fail?.(e);return;}
+  const ms=performance.now()-t0;maxMs=Math.max(maxMs,ms);workMs+=ms;o.next(tick);};
+ o.next(tick);
+ return ()=>{stop=true;};
 }
 /** Felzenszwalb–Huttenlocher 1D squared distance transform over `n` samples. */
 function edt1(f:Float64Array,n:number,d:Float64Array,v:Int32Array,z:Float64Array){
@@ -159,43 +198,45 @@ function edt1(f:Float64Array,n:number,d:Float64Array,v:Int32Array,z:Float64Array
  for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=Infinity;}
  k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]];}
 }
-/** Euclidean distance (texels) to the nearest feature texel on a w×h grid. */
-function distanceTo(feature:Uint8Array,w:number,h:number){
- const INF=1e12,m=Math.max(w,h),out=new Float32Array(w*h),f=new Float64Array(m),d=new Float64Array(m),v=new Int32Array(m),z=new Float64Array(m+1);
- for(let i=0;i<w*h;i++)out[i]=feature[i]?0:INF;
- for(let x=0;x<w;x++){for(let y=0;y<h;y++)f[y]=out[y*w+x];edt1(f,h,d,v,z);for(let y=0;y<h;y++)out[y*w+x]=d[y];}
- for(let y=0;y<h;y++){for(let x=0;x<w;x++)f[x]=out[y*w+x];edt1(f,w,d,v,z);for(let x=0;x<w;x++)out[y*w+x]=Math.sqrt(d[x]);}
- return out;
+/** Euclidean distance (texels) to the nearest feature texel on a w×h grid (steps: init rows, columns, rows). */
+function distanceSteps(feature:()=>Uint8Array,w:number,h:number,set:(out:Float32Array)=>void):ShoreStep[]{
+ const INF=1e12,m=Math.max(w,h);let out:Float32Array,fe:Uint8Array|null=null,f:Float64Array,d:Float64Array,v:Int32Array,z:Float64Array;
+ return [
+  ()=>{const F=fe=feature();out=new Float32Array(w*h);f=new Float64Array(m);d=new Float64Array(m);v=new Int32Array(m);z=new Float64Array(m+1);return job(h,(a,b)=>{for(let i=a*w;i<b*w;i++)out[i]=F[i]?0:INF;});},
+  ()=>job(w,(a,b)=>{for(let x=a;x<b;x++){for(let y=0;y<h;y++)f[y]=out[y*w+x];edt1(f,h,d,v,z);for(let y=0;y<h;y++)out[y*w+x]=d[y];}}),
+  ()=>job(h,(a,b)=>{for(let y=a;y<b;y++){for(let x=0;x<w;x++)f[x]=out[y*w+x];edt1(f,w,d,v,z);for(let x=0;x<w;x++)out[y*w+x]=Math.sqrt(d[x]);}}),
+  ()=>{fe=null;set(out);}];
 }
-
-/** Signed distance (m, + sea) to the land cells of `land` (1 m grid). */
-function signedDistance(land:Uint8Array){
- const n=NX*NZ,water=new Uint8Array(n);for(let i=0;i<n;i++)water[i]=1-land[i];
- const toLand=distanceTo(land,NX,NZ),toWater=distanceTo(water,NX,NZ),sdf=new Float32Array(n);
- for(let i=0;i<n;i++)sdf[i]=land[i]?-(toWater[i]-.5):toLand[i]-.5;
- return {sdf,toWater};
+/** Signed distance (m, + sea) to the land cells of `land` (1 m grid); `set(sdf, toWater)`. */
+function signedSteps(land:()=>Uint8Array,set:(sdf:Float32Array,toWater:Float32Array)=>void):ShoreStep[]{
+ const n=NX*NZ;let L:Uint8Array,water:Uint8Array|null,toLand:Float32Array|null,toWater:Float32Array,sdf:Float32Array;
+ return [
+  ()=>{L=land();const W=water=new Uint8Array(n);return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++)W[i]=1-L[i];});},
+  ...distanceSteps(()=>L,NX,NZ,o=>{toLand=o;}),
+  ...distanceSteps(()=>water!,NX,NZ,o=>{toWater=o;}),
+  ()=>{const S=sdf=new Float32Array(n),A=toLand!,B=toWater;return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++)S[i]=L[i]?-(B[i]-.5):A[i]-.5;});},
+  ()=>{water=null;toLand=null;set(sdf,toWater);}];
 }
 /** Land for the drawn waterline: above the water, except the low sand skirts sloping into the sea (SHORE_VIS_LIFT) within 4 m of
  *  it (so a low ramp inland never becomes a pond). `toWater`: distance (m) to the true water.
  *  A boulder (or any rough ground over SHORE_HIGH) next to a gentle sand skirt isn't let spike that skirt's slope reading (it
  *  wasn't the skirt that got steep, the neighbour is just tall): such a neighbour reads as the cell's own height instead, so the
  *  skirt right round a rock still measures as the same gentle slope and counts as sea (Oct 13 2026, "sand sticking out in the
- *  water" round every boulder: without this, flat sand wedges stood past the foam, hard-edged, next to each rock). */
-function visibleLand(lift:Float32Array,toWater:Float32Array){
- const land=new Uint8Array(NX*NZ);
+ *  water" round every boulder: without this, flat sand wedges stood past the foam, hard-edged, next to each rock). Rows [z0,z1). */
+function visibleLandRows(lift:Float32Array,toWater:Float32Array,land:Uint8Array,z0:number,z1:number){
  const near=(i:number,h:number)=>lift[i]>SHORE_HIGH?h:lift[i];
- for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++){const i=z*NX+x,h=lift[i];if(h<=SHORE_LAND_LIFT)continue;if(h>=SHORE_VIS_LIFT||toWater[i]>4){land[i]=1;continue;}
+ for(let z=z0;z<z1;z++)for(let x=0;x<NX;x++){const i=z*NX+x,h=lift[i];if(h<=SHORE_LAND_LIFT)continue;if(h>=SHORE_VIS_LIFT||toWater[i]>4){land[i]=1;continue;}
   const gx=Math.abs(near(z*NX+Math.min(NX-1,x+1),h)-near(z*NX+Math.max(0,x-1),h))/2,gz=Math.abs(near(Math.min(NZ-1,z+1)*NX+x,h)-near(Math.max(0,z-1)*NX+x,h))/2,g=Math.max(gx,gz);
   land[i]=g>SHORE_VIS_SLOPE[0]&&g<SHORE_VIS_SLOPE[1]?0:1;}
- return land;
 }
 /** Two separable 1-2-1 passes (σ ≈ 1 m): the 1 m distance field's stair steps become one smooth curve. */
-function smooth121(f:Float32Array,w:number,h:number,passes:number){
- const tmp=new Float32Array(w*h);
- for(let p=0;p<passes;p++){
-  for(let y=0;y<h;y++){const r=y*w;for(let x=0;x<w;x++)tmp[r+x]=(f[r+Math.max(0,x-1)]+2*f[r+x]+f[r+Math.min(w-1,x+1)])/4;}
-  for(let y=0;y<h;y++){const a=Math.max(0,y-1)*w,b=y*w,c=Math.min(h-1,y+1)*w;for(let x=0;x<w;x++)f[b+x]=(tmp[a+x]+2*tmp[b+x]+tmp[c+x])/4;}
- }
+function smooth121Steps(field:()=>Float32Array,w:number,h:number,passes:number):ShoreStep[]{
+ let f:Float32Array,tmp:Float32Array|null=null;const out:ShoreStep[]=[()=>{f=field();tmp=new Float32Array(w*h);}];
+ for(let p=0;p<passes;p++)out.push(
+  ()=>{const t=tmp!;return job(h,(a,b)=>{for(let y=a;y<b;y++){const r=y*w;for(let x=0;x<w;x++)t[r+x]=(f[r+Math.max(0,x-1)]+2*f[r+x]+f[r+Math.min(w-1,x+1)])/4;}});},
+  ()=>{const t=tmp!;return job(h,(a0,b0)=>{for(let y=a0;y<b0;y++){const a=Math.max(0,y-1)*w,b=y*w,c=Math.min(h-1,y+1)*w;for(let x=0;x<w;x++)f[b+x]=(t[a+x]+2*t[b+x]+t[c+x])/4;}});});
+ out.push(()=>{tmp=null;});
+ return out;
 }
 /**
  * Exposure to the open sea (Nov 11 2026 sea state, docs/performance-guide.md "Sea state"), baked ONCE with the field: 0 = a
@@ -205,72 +246,118 @@ function smooth121(f:Float32Array,w:number,h:number,passes:number){
  * past ~40 m from land it eases to 1 by ~90 m. Returns the value per 2 m texel (tw×tz, texel centres at 2i+1 m), bilinear from the
  * lattice. About 6k lattice points × 16 rays × ~8 steps on the island: a few ms, once.
  */
-export function seaExposure(sdf:Float32Array,w:number,h:number,tw:number,tz:number,cell=8){
- const gw=Math.ceil(w/cell)+1,gh=Math.ceil(h/cell)+1,lat=new Float32Array(gw*gh).fill(NaN),R=16,MAX=200;
+export function seaExposure(sdf:Float32Array,w:number,h:number,tw:number,tz:number,cell=8){let r=new Float32Array(0);runShoreSync(seaExposureSteps(()=>sdf,w,h,tw,tz,cell,o=>{r=o;}));return r;}
+function seaExposureSteps(field:()=>Float32Array,w:number,h:number,tw:number,tz:number,cell:number,set:(out:Float32Array)=>void):ShoreStep[]{
+ const gw=Math.ceil(w/cell)+1,gh=Math.ceil(h/cell)+1,R=16,MAX=200;let lat:Float32Array,sdf:Float32Array,out:Float32Array;
  const at=(x:number,z:number)=>{const ix=Math.round(x),iz=Math.round(z);return ix<0||iz<0||ix>=w||iz>=h?1e3:sdf[iz*w+ix];};
  const sx=SEA_STATE.swell[0],sz=SEA_STATE.swell[1];
- for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const x=i*cell,z=j*cell,sd=at(x,z);if(sd<1)continue;if(sd>90){lat[j*gw+i]=1;continue;}
-  let sum=0,wsum=0;
-  for(let k=0;k<R;k++){const a=(k+.5)/R*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);let t=0;
-   for(let n=0;n<40&&t<MAX;n++){const v=at(x+dx*t,z+dz*t);if(v<.5)break;t+=Math.max(v,2);}
-   const wt=1-.45*(dx*sx+dz*sz);sum+=wt*Math.min(t,MAX)/MAX;wsum+=wt;}
-  const e=Math.min(1,Math.max(0,(sum/wsum-.18)/.55));lat[j*gw+i]=e+(1-e)*Math.min(1,Math.max(0,(sd-40)/50));}
- // Land and near-land lattice points: the mean of their sea neighbours (a few passes), else a middling .6.
- for(let pass=0;pass<4;pass++){const next=lat.slice();
+ const pass=()=>{const next=lat.slice();
   for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const k=j*gw+i;if(!Number.isNaN(lat[k]))continue;let s=0,n=0;
    for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=gw||jj>=gh)continue;const v=lat[jj*gw+ii];if(!Number.isNaN(v)){s+=v;n++;}}
    if(n)next[k]=s/n;}
-  lat.set(next);}
- const out=new Float32Array(tw*tz),v=(i:number,j:number)=>{const q=lat[j*gw+i];return Number.isNaN(q)?.6:q;};
- for(let y=0;y<tz;y++)for(let x=0;x<tw;x++){const fx=(2*x+1)/cell,fz=(2*y+1)/cell,ix=Math.min(gw-2,Math.floor(fx)),iz=Math.min(gh-2,Math.floor(fz)),tx=fx-ix,ty=fz-iz;
-  out[y*tw+x]=(v(ix,iz)*(1-tx)+v(ix+1,iz)*tx)*(1-ty)+(v(ix,iz+1)*(1-tx)+v(ix+1,iz+1)*tx)*ty;}
- return out;
+  lat.set(next);};
+ const v=(i:number,j:number)=>{const q=lat[j*gw+i];return Number.isNaN(q)?.6:q;};
+ return [
+  ()=>{sdf=field();lat=new Float32Array(gw*gh).fill(NaN);return job(gh,(a,b)=>{for(let j=a;j<b;j++)for(let i=0;i<gw;i++){const x=i*cell,z=j*cell,sd=at(x,z);if(sd<1)continue;if(sd>90){lat[j*gw+i]=1;continue;}
+   let sum=0,wsum=0;
+   for(let k=0;k<R;k++){const a=(k+.5)/R*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);let t=0;
+    for(let n=0;n<40&&t<MAX;n++){const v=at(x+dx*t,z+dz*t);if(v<.5)break;t+=Math.max(v,2);}
+    const wt=1-.45*(dx*sx+dz*sz);sum+=wt*Math.min(t,MAX)/MAX;wsum+=wt;}
+   const e=Math.min(1,Math.max(0,(sum/wsum-.18)/.55));lat[j*gw+i]=e+(1-e)*Math.min(1,Math.max(0,(sd-40)/50));}});},
+  // Land and near-land lattice points: the mean of their sea neighbours (a few passes), else a middling .6.
+  pass,pass,pass,pass,
+  ()=>{const o=out=new Float32Array(tw*tz);return job(tz,(a,b)=>{for(let y=a;y<b;y++)for(let x=0;x<tw;x++){const fx=(2*x+1)/cell,fz=(2*y+1)/cell,ix=Math.min(gw-2,Math.floor(fx)),iz=Math.min(gh-2,Math.floor(fz)),tx=fx-ix,ty=fz-iz;
+   o[y*tw+x]=(v(ix,iz)*(1-tx)+v(ix+1,iz)*tx)*(1-ty)+(v(ix,iz+1)*(1-tx)+v(ix+1,iz+1)*tx)*ty;}});},
+  ()=>{set(out);}];
 }
+/** valueNoise as steps; only the first `rows` rows of the n×n grid are filled (each row depends on the lattice alone). */
+function valueNoiseSteps(n:number,cell:number,seed:number,rows:number,set:(out:Float32Array)=>void):ShoreStep[]{
+ const g=Math.ceil(n/cell)+2;let lattice:Float32Array,out:Float32Array;
+ return [()=>{lattice=new Float32Array(g*g);let s=seed;for(let i=0;i<lattice.length;i++){s=(s*16807)%2147483647;lattice[i]=s/2147483647;}
+  const o=out=new Float32Array(n*n),L=lattice;return job(Math.min(n,rows),(a,b)=>{for(let y=a;y<b;y++)for(let x=0;x<n;x++){const fx=x/cell,fy=y/cell,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);
+   const a2=L[iy*g+ix],b2=L[iy*g+ix+1],c=L[(iy+1)*g+ix],d=L[(iy+1)*g+ix+1];o[y*n+x]=(a2*(1-sx)+b2*sx)*(1-sy)+(c*(1-sx)+d*sx)*sy;}});},
+  ()=>{set(out);}];
+}
+/** What the GPU objects are made from (the sync bake, the sliced bake and the pre-baked file all give exactly these arrays). */
+export type ShoreTile={positions:Float32Array;lifts:Float32Array;shores:Float32Array;viss:Float32Array;opens:Float32Array;beaches:Float32Array;indices:Uint16Array|Uint32Array};
+export type ShoreField={tex:Uint16Array;coarse:Float32Array;high2:Float32Array;tiles:ShoreTile[]};
+export const SHORE_GRID={MIN_X,MIN_Z,NX,NZ,TX,TZ,STEP,TILE} as const;
+type FieldParts={lift:Float32Array;sdf:Float32Array;sdfSmooth:Float32Array;vis:Float32Array;beach:Float32Array;tex:Uint16Array;coarse:Float32Array;high2:Float32Array};
 /**
- * The field: 1 m signed distances + lift (CPU, for the strip) and the 2 m texture (GPU, for the shaders).
+ * The field: 1 m signed distances + lift (CPU, for the strip) and the 2 m texture data (GPU, for the shaders).
  * Two waterlines (beach waves, Oct 12 2026: "the waves don't look good here"): `sdf` is the true one (where the ocean plane meets
  * the ground: the strip's drape and its fade into the ocean), `vis` the one drawn. Every beach ends in a sand skirt sloping 1–3 m
  * into the sea (fields.ts, coralCayWorld.ts); measured from the true waterline the foam lapped up that skirt and the skirt read as
  * a tan, faceted step between the foam and the sea. `vis` is the edge of the flat sand (the skirt counts as sea), so the water, the foam
  * and the ocean's depth gradient start there and the strip paints the skirt as shallow water.
  */
-function buildIslandField(renderer:T.WebGLRenderer,scene:T.Scene){
- const lift=sampleIslandHeights(renderer,scene);
- const n=NX*NZ,land=new Uint8Array(n);for(let i=0;i<n;i++)land[i]=lift[i]>SHORE_LAND_LIFT?1:0;
- const {sdf,toWater}=signedDistance(land),vis=signedDistance(visibleLand(lift,toWater)).sdf;
- // Rounded waterline (Nov 25 2026, owner: "the water is a sharp corner here when it should be more round"): where two beaches meet
- // (the sandbars and the causeway banks running onto a coast, a cove's inside corner) the flat sand's edge turns a hard angle, and the
- // foam, the swash and the strip's water followed it into a point. The drawn waterline is now the sea OPENED by SHORE_ROUND m (eroded,
- // then grown back: a wedge of water narrower than that radius is rounded off, straight and convex shores are unchanged), on the sand
- // skirt only: past the true waterline (sdf > 0, the ocean plane) the field eases back to the unrounded distance, so open water and
- // narrow channels read exactly as before. The rounded-off tip is still the skirt's wet sand under a few cm of clear water.
- // One more distance transform at the bake (once per page); nothing per frame.
- {const tight=new Uint8Array(n);for(let i=0;i<n;i++)tight[i]=vis[i]<SHORE_ROUND?1:0;const open=signedDistance(tight).sdf;
-  for(let i=0;i<n;i++){const t=Math.min(1,Math.max(0,(sdf[i]+.5)/2)),w=t*t*(3-2*t);vis[i]=Math.min(vis[i],open[i]+SHORE_ROUND+(vis[i]-open[i]-SHORE_ROUND)*w);}}
- smooth121(vis,NX,NZ,2);
- const hard=new Uint8Array(n);
- // A wall, kerb or deck within 3 m of the water: waves slap, they don't run up.
- for(let i=0;i<n;i++)hard[i]=sdf[i]<=0&&lift[i]>.4&&toWater[i]<=3?1:0;
- const toHard=distanceTo(hard,NX,NZ);
- // 2 m texture: 2×2 averages of the drawn waterline, then one light 3×3 pass.
- let coarse=new Float32Array(TX*TZ);const beach=new Float32Array(TX*TZ);
- for(let y=0;y<TZ;y++)for(let x=0;x<TX;x++){const a=(2*y)*NX+2*x,b=a+NX;coarse[y*TX+x]=(vis[a]+vis[a+1]+vis[b]+vis[b+1])/4;
-  const h=Math.min(toHard[a],toHard[a+1],toHard[b],toHard[b+1]);beach[y*TX+x]=Math.min(1,Math.max(0,(h-1.5)/2.5));}
- // Nov 11 2026 sea state: the texture's A is the exposure to the open sea (seaExposure); the beach flag went to the strip's own
- // vertex attribute (`beach`, the same 2 m values sampled per vertex), the only place it was read.
- const expo=seaExposure(sdf,NX,NZ,TX,TZ);
- {const next=new Float32Array(TX*TZ);for(let y=0;y<TZ;y++)for(let x=0;x<TX;x++){let sum=0,w=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=TX||yy>=TZ)continue;const k=dx||dy?1:2;sum+=coarse[yy*TX+xx]*k;w+=k;}next[y*TX+x]=sum/w;}coarse=next;}
- // Noise: ~14 m sets of waves along the shore (G) and ~5 m detail (B); A: exposure (0 sheltered .. 1 open sea).
- const big=valueNoise(TX,7,7),small=valueNoise(TX,2.5,11),data=new Uint16Array(TX*TZ*4),h16=T.DataUtils.toHalfFloat;
- for(let i=0;i<TX*TZ;i++){data[i*4]=h16(coarse[i]);data[i*4+1]=h16(big[i]);data[i*4+2]=h16(small[i]);data[i*4+3]=h16(expo[i]);}
- const texture=new T.DataTexture(data,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
- // The shader's copy of the true distance (the strip's fade into the ocean and its depth pull) is smoothed the same way.
- const sdfSmooth=sdf.slice();smooth121(sdfSmooth,NX,NZ,2);
- // The CPU copy of what the shaders read (Oct 19 2026, clear water window, lib/town/water/clearWindow.ts): the 2 m drawn-waterline
- // distance (the texture's R) and the highest ground in each 2 m cell (decks, rocks, sandbars). Two small arrays (~0.6 MB each).
- const high2=new Float32Array(TX*TZ);for(let y=0;y<TZ;y++)for(let x=0;x<TX;x++){const a=(2*y)*NX+2*x,b=a+NX;high2[y*TX+x]=Math.max(lift[a],lift[a+1],lift[b],lift[b+1]);}
- const cpu=isleCpuField(coarse,high2);
- return {sdf,sdfSmooth,vis,lift,texture,cpu,beach,box:new T.Vector4(MIN_X,MIN_Z,SIZE_X,SIZE_Z)};
+function fieldSteps(getLift:()=>Float32Array,set:(p:FieldParts)=>void):ShoreStep[]{
+ const n=NX*NZ;let lift:Float32Array,land:Uint8Array|null,sdf:Float32Array,toWater:Float32Array|null,visLand:Uint8Array|null,vis:Float32Array,tight:Uint8Array|null,open:Float32Array|null,hard:Uint8Array|null,toHard:Float32Array|null;
+ const none=new Float32Array(0);let coarse:Float32Array,beach:Float32Array,expo=none,blur:Float32Array,big=none,small=none,data:Uint16Array,sdfSmooth:Float32Array,high2:Float32Array;
+ return [
+  ()=>{lift=getLift();const L=land=new Uint8Array(n);return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++)L[i]=lift[i]>SHORE_LAND_LIFT?1:0;});},
+  ...signedSteps(()=>land!,(s,t)=>{sdf=s;toWater=t;land=null;}),
+  ()=>{const V=visLand=new Uint8Array(n),tw=toWater!;return job(NZ,(a,b)=>visibleLandRows(lift,tw,V,a,b));},
+  ...signedSteps(()=>visLand!,s=>{vis=s;visLand=null;}),
+  // Rounded waterline (Nov 25 2026, owner: "the water is a sharp corner here when it should be more round"): where two beaches meet
+  // (the sandbars and the causeway banks running onto a coast, a cove's inside corner) the flat sand's edge turns a hard angle, and the
+  // foam, the swash and the strip's water followed it into a point. The drawn waterline is now the sea OPENED by SHORE_ROUND m (eroded,
+  // then grown back: a wedge of water narrower than that radius is rounded off, straight and convex shores are unchanged), on the sand
+  // skirt only: past the true waterline (sdf > 0, the ocean plane) the field eases back to the unrounded distance, so open water and
+  // narrow channels read exactly as before. The rounded-off tip is still the skirt's wet sand under a few cm of clear water.
+  // One more distance transform at the bake (once per page); nothing per frame.
+  ()=>{const t=tight=new Uint8Array(n);return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++)t[i]=vis[i]<SHORE_ROUND?1:0;});},
+  ...signedSteps(()=>tight!,s=>{open=s;tight=null;}),
+  ()=>{const o=open!;return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++){const t=Math.min(1,Math.max(0,(sdf[i]+.5)/2)),w=t*t*(3-2*t);vis[i]=Math.min(vis[i],o[i]+SHORE_ROUND+(vis[i]-o[i]-SHORE_ROUND)*w);}});},
+  ()=>{open=null;},
+  ...smooth121Steps(()=>vis,NX,NZ,2),
+  // A wall, kerb or deck within 3 m of the water: waves slap, they don't run up.
+  ()=>{const H=hard=new Uint8Array(n),tw=toWater!;return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++)H[i]=sdf[i]<=0&&lift[i]>.4&&tw[i]<=3?1:0;});},
+  ...distanceSteps(()=>hard!,NX,NZ,o=>{toHard=o;hard=null;toWater=null;}),
+  // 2 m texture: 2×2 averages of the drawn waterline, then one light 3×3 pass.
+  ()=>{coarse=new Float32Array(TX*TZ);beach=new Float32Array(TX*TZ);const th=toHard!;return job(TZ,(a0,b0)=>{for(let y=a0;y<b0;y++)for(let x=0;x<TX;x++){const a=(2*y)*NX+2*x,b=a+NX;coarse[y*TX+x]=(vis[a]+vis[a+1]+vis[b]+vis[b+1])/4;
+   const h=Math.min(th[a],th[a+1],th[b],th[b+1]);beach[y*TX+x]=Math.min(1,Math.max(0,(h-1.5)/2.5));}});},
+  ()=>{toHard=null;},
+  // Nov 11 2026 sea state: the texture's A is the exposure to the open sea (seaExposure); the beach flag went to the strip's own
+  // vertex attribute (`beach`, the same 2 m values sampled per vertex), the only place it was read.
+  ...seaExposureSteps(()=>sdf,NX,NZ,TX,TZ,8,o=>{expo=o;}),
+  ()=>{const next=blur=new Float32Array(TX*TZ),c=coarse;return job(TZ,(a,b)=>{for(let y=a;y<b;y++)for(let x=0;x<TX;x++){let sum=0,w=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=TX||yy>=TZ)continue;const k=dx||dy?1:2;sum+=c[yy*TX+xx]*k;w+=k;}next[y*TX+x]=sum/w;}});},
+  ()=>{coarse=blur;},
+  // Noise: ~14 m sets of waves along the shore (G) and ~5 m detail (B); A: exposure (0 sheltered .. 1 open sea).
+  ...valueNoiseSteps(TX,7,7,TZ,o=>{big=o;}),...valueNoiseSteps(TX,2.5,11,TZ,o=>{small=o;}),
+  ()=>{data=new Uint16Array(TX*TZ*4);const h16=T.DataUtils.toHalfFloat;return job(TZ,(a,b)=>{for(let i=a*TX;i<b*TX;i++){data[i*4]=h16(coarse[i]);data[i*4+1]=h16(big[i]);data[i*4+2]=h16(small[i]);data[i*4+3]=h16(expo[i]);}});},
+  ()=>{big=small=expo=none;},
+  // The shader's copy of the true distance (the strip's fade into the ocean and its depth pull) is smoothed the same way.
+  ()=>{sdfSmooth=sdf.slice();},...smooth121Steps(()=>sdfSmooth,NX,NZ,2),
+  // The CPU copy of what the shaders read (Oct 19 2026, clear water window, lib/town/water/clearWindow.ts): the 2 m drawn-waterline
+  // distance (the texture's R) and the highest ground in each 2 m cell (decks, rocks, sandbars). Two small arrays (~0.6 MB each).
+  ()=>{const H=high2=new Float32Array(TX*TZ);return job(TZ,(a0,b0)=>{for(let y=a0;y<b0;y++)for(let x=0;x<TX;x++){const a=(2*y)*NX+2*x,b=a+NX;H[y*TX+x]=Math.max(lift[a],lift[a+1],lift[b],lift[b+1]);}});},
+  ()=>{set({lift,sdf,sdfSmooth,vis,beach,tex:data,coarse,high2});}];
+}
+/** The CPU lift from the 4 baked byte planes (pb_town) or the GPU readback, in row steps: bakedPixels + liftFrom, the same arithmetic. */
+function planeLiftSteps(planes:Uint8Array,set:(lift:Float32Array)=>void,interleaved=false):ShoreStep[]{
+ const n=NX*NZ;let lift:Float32Array,high:Uint8Array|null,drawn:Uint8Array|null,core:Uint8Array|null,top:Float32Array|null;
+ return [
+  ()=>{lift=new Float32Array(n);const H=high=new Uint8Array(n),D=drawn=new Uint8Array(n);
+   // bakedPixels' RGBA bytes are planes[c*n+i]; liftFrom's pixel row j is grid row NZ-1-j
+   // (interleaved: the GPU readback's RGBA bytes as they come)
+   if(interleaved)return job(NZ,(a,b)=>{for(let j=a;j<b;j++)for(let i=0;i<NX;i++){const p=(j*NX+i)*4,k=(NZ-1-j)*NX+i;lift[k]=(planes[p]+planes[p+1]/255)/255*2-.5;H[k]=planes[p+2]>127?1:0;D[k]=planes[p+3]>127?1:0;}});
+   return job(NZ,(a,b)=>{for(let j=a;j<b;j++)for(let i=0;i<NX;i++){const p=j*NX+i,k=(NZ-1-j)*NX+i;lift[k]=(planes[p]+planes[n+p]/255)/255*2-.5;H[k]=planes[2*n+p]>127?1:0;D[k]=planes[3*n+p]>127?1:0;}});},
+  ()=>{core=new Uint8Array(n);top=null;const H=high!,C=core;return job(NZ,(a,b)=>overheadCore(H,C,NX,NZ,a,b));},
+  ()=>{top=lift.slice();const H=high!,D=drawn!,C=core!,P=top;return job(NZ,(a,b)=>overheadApply(lift,H,D,C,P,NX,NZ,a,b));},
+  ()=>{high=drawn=core=top=null;},
+  ...clearTrainLineSteps(()=>lift),
+  ()=>{set(lift);}];
+}
+/** clearTrainLine in steps (the track's segments in ranges): the same cells, the same order. */
+function clearTrainLineSteps(getLift:()=>Float32Array):ShoreStep[]{
+ let L:ReturnType<typeof trainLayout>|null=null,lift:Float32Array;
+ const cell=(x:number,z:number)=>{const i=Math.floor(x-MIN_X),k=Math.floor(z-MIN_Z);return i>=0&&k>=0&&i<NX&&k<NZ?k*NX+i:-1;};
+ return [()=>{lift=getLift();try{L=trainLayout();}catch{L=null;}},
+  ()=>{if(!L)return;const K=L.profile.kind,n=TRACK.n;return job(n,(a,b)=>{for(let i=a;i<b;i++){const j=(i+1)%n,sea=K[i]===TrackKind.Sea||K[j]===TrackKind.Sea;if(!sea)continue;
+   for(let f=0;f<1;f+=.25){const x=TRACK.x[i]+(TRACK.x[j]-TRACK.x[i])*f,z=TRACK.z[i]+(TRACK.z[j]-TRACK.z[i])*f,tx=TRACK.tx[i],tz=TRACK.tz[i];
+    for(let v=-3.2;v<=3.2;v+=.5){const px=x+tz*v,pz=z-tx*v;if(onLand(px,pz))continue;const c=cell(px,pz);if(c>=0)lift[c]=-.5;}}}});},
+  ()=>{if(!L)return;for(let k=0;k<L.columns.length;k+=2){const c=cell(L.columns[k],L.columns[k+1]);if(c>=0&&!onLand(L.columns[k],L.columns[k+1]))lift[c]=Math.max(lift[c],.05);}}];
 }
 /** CPU lookups on the 2 m field, bilinear like the GPU's LinearFilter (texel centres), open sea (40 m) outside its rect. */
 export type IsleCpuField={distance(x:number,z:number):number;lift(x:number,z:number):number};
@@ -383,22 +470,22 @@ const STRIP_GLSL=/* glsl */`
  float waterLight=(foam*.2+sparkle*.275*max(cover*waterA,foam)+cau*.32*cover*(1.-foam)*clamp(1.2-.7*d,0.,1.))*own;
  vec3 waterGlow=(waterC*cover*.06+wet*(1.-cover)*vec3(.05,.065,.075))*own;`;
 
-/** The island shoreline: call `bake` once with the renderer (Town, at mount). `group` is a scenery root (world.setVisible). */
-export function createIslandShore(group:T.Group){
- let noise:T.Texture|null=null,texture:T.Texture|null=null,cpu:IsleCpuField|null=null;const geometries:T.BufferGeometry[]=[];let material:T.MeshLambertMaterial|null=null;
- const stats={bakeMs:0,tiles:0,triangles:0,baked:false};
- return {
-  stats,
-  /** The baked field on the CPU (null before the bake). */
-  get field(){return cpu;},
-  bake(renderer:T.WebGLRenderer,scene:T.Scene){
-   if(stats.baked)return;stats.baked=true;const t0=performance.now();
-   const field=buildIslandField(renderer,scene);texture=field.texture;cpu=field.cpu;noise=laceNoise();
-   setIsleField(field.texture,field.box);
-   const {sdf,sdfSmooth,vis,lift,beach}=field,
+/** The strip mesh data (quads in the band, bucketed into 128 m tiles) from the field, in row steps. `quads` (the bake's file writer):
+ *  1 at every quad's first cell, the replay key of lib/graphics/shoreFieldCodec.ts. */
+function stripSteps(getParts:()=>FieldParts,set:(tiles:ShoreTile[],quads:Uint8Array|null)=>void,wantQuads=false):ShoreStep[]{
+ type Acc={index:Map<number,number>;positions:number[];lifts:number[];shores:number[];viss:number[];opens:number[];beaches:number[];indices:number[]};
+ let P:FieldParts,rough:Uint8Array,wetRough:Uint8Array,tiles:Map<number,Acc>,quads:Uint8Array|null=null,out:ShoreTile[]=[];
+ return [
+  ()=>{P=getParts();rough=new Uint8Array(NX*NZ);return job(NZ,(a,b)=>shoreRoughRows(P.lift,NX,NZ,1,rough,a,b));},
+  // shoreDrape's `open` (the depth pull) is 0 within 2 m of any rough ground, so rocks and piles in the water keep their crisp
+  // edge. A boulder up on the dry beach isn't in the water: there the pull stays on, or the beach's slope creases poke little sand
+  // teeth through the unpulled strip beside it. Only rough ground within 1.5 m of the true waterline turns it off.
+  ()=>{const W=wetRough=new Uint8Array(NX*NZ),sdf=P.sdf;return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++)W[i]=rough[i]&&sdf[i]>-1.5?1:0;});},
+  ()=>{
+   const {sdf,sdfSmooth,vis,lift,beach}=P,
    // The 2 m beach flag (1 beach, 0 a wall / kerb / deck edge) at a 1 m vertex, bilinear like the texture it used to be read from.
    beachAt=(kx:number,kz:number)=>{const fx=Math.min(TX-1.001,Math.max(0,(kx+.5)/STEP-.5)),fz=Math.min(TZ-1.001,Math.max(0,(kz+.5)/STEP-.5)),ix=Math.floor(fx),iz=Math.floor(fz),tx=fx-ix,tz=fz-iz,i=iz*TX+ix;
-    return (beach[i]*(1-tx)+beach[i+1]*tx)*(1-tz)+(beach[i+TX]*(1-tx)+beach[i+TX+1]*tx)*tz;},rough=shoreRough(lift,NX,NZ,1),keepTall=(k:number)=>sdf[k]<=0&&lift[k]>.75;
+    return (beach[i]*(1-tx)+beach[i+1]*tx)*(1-tz)+(beach[i+TX]*(1-tx)+beach[i+TX+1]*tx)*tz;},keepTall=(k:number)=>sdf[k]<=0&&lift[k]>.75;
    // Sand skirts drawn as shallow water (vis > 0, above the true water): shoreDrape keeps the strip off a boulder or a kerb and off
    // the ground next to it, which cut a tan hole round every rock on the causeway banks. Here the strip stays draped on the skirt,
    // on a rock at its foot (the lowest beach ground in 3×3), and the rock stands up through the water.
@@ -417,51 +504,140 @@ export function createIslandShore(group:T.Group){
     let low=Infinity;
     for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,zz=z+dz;if(xx<0||zz<0||xx>=NX||zz>=NZ)continue;const i=zz*NX+xx;if(!rough[i])low=Math.min(low,Math.max(0,lift[i]));}
     return (skirt?low<SHORE_VIS_LIFT:low>DRY&&low<=SHORE_HIGH)?[WATER_Y+low+.02,low,0]:drape;};
-   // shoreDrape's `open` (the depth pull) is 0 within 2 m of any rough ground, so rocks and piles in the water keep their crisp
-   // edge. A boulder up on the dry beach isn't in the water: there the pull stays on, or the beach's slope creases poke little sand
-   // teeth through the unpulled strip beside it. Only rough ground within 1.5 m of the true waterline turns it off.
-   const wetRough=new Uint8Array(NX*NZ);for(let i=0;i<NX*NZ;i++)wetRough[i]=rough[i]&&sdf[i]>-1.5?1:0;
    const nearWetRough=(x:number,z:number)=>{for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,zz=z+dz;if(xx>=0&&zz>=0&&xx<NX&&zz<NZ&&wetRough[zz*NX+xx])return true;}return false;};
-   // Quads in the band, bucketed into 128 m tiles.
-   const tiles=new Map<number,{index:Map<number,number>;positions:number[];lifts:number[];shores:number[];viss:number[];opens:number[];beaches:number[];indices:number[]}>();
+   tiles=new Map();
    const tileOf=(x:number,z:number)=>{const key=Math.floor(x/TILE)*1000+Math.floor(z/TILE);let t=tiles.get(key);if(!t){t={index:new Map(),positions:[],lifts:[],shores:[],viss:[],opens:[],beaches:[],indices:[]};tiles.set(key,t);}return t;};
    // A boulder's rim on the dry beach (sand over DRY m beside it) isn't skipped like a deck: its quads are drawn on that sand (under
    // the rock), so the wet band and the foam run right up to the rock instead of stopping a texel short in a dry notch.
    const rockOnSand=(k:number)=>{if(vis[k]>0)return false;const x=k%NX,z=(k-x)/NX;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,zz=z+dz;if(xx<0||zz<0||xx>=NX||zz>=NZ)continue;const i=zz*NX+xx;if(!rough[i]&&lift[i]>DRY&&lift[i]<=SHORE_HIGH)return true;}return false;};
    const skip=(k:number)=>keepTall(k)&&!rockOnSand(k);
-   for(let z=0;z<NZ-1;z++)for(let x=0;x<NX-1;x++){
+   const Q=quads=wantQuads?new Uint8Array(NX*NZ):null;
+   return job(NZ-1,(z0,z1)=>{for(let z=z0;z<z1;z++)for(let x=0;x<NX-1;x++){
     const c0=z*NX+x,c1=c0+1,c2=c0+NX,c3=c2+1;
     // The band: from up the beach of the drawn waterline (the swash's reach) out past the true one (the fade into the ocean).
     const lo=Math.min(sdf[c0],sdf[c1],sdf[c2],sdf[c3]),hi=Math.max(vis[c0],vis[c1],vis[c2],vis[c3]);
     if(!(lo<BAND_OUT&&hi>BAND_IN)||skip(c0)||skip(c1)||skip(c2)||skip(c3))continue;
+    if(Q)Q[c0]=1;
     const tile=tileOf(x,z);
     const vertex=(k:number)=>{let i=tile.index.get(k);if(i===undefined){i=tile.positions.length/3;tile.index.set(k,i);const kx=k%NX,kz=(k-kx)/NX,[y,h,open]=skirtDrape(kx,kz,shoreDrape(lift,sdf,rough,NX,NZ,kx,kz,WATER_Y,STRIP_Y,2));
      tile.positions.push(MIN_X+kx+.5,y,MIN_Z+kz+.5);tile.lifts.push(h);tile.shores.push(sdfSmooth[k]);tile.viss.push(vis[k]);tile.opens.push(open||!nearWetRough(kx,kz)?1:0);tile.beaches.push(beachAt(kx,kz));}return i;};
     const a=vertex(c0),b=vertex(c1),c=vertex(c2),d=vertex(c3);tile.indices.push(a,c,b,b,c,d);
-   }
-   material=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-   if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
-   const waterNoise=noise;
-   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,{uWaterNoise:{value:waterNoise}});
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float lift,shore,vis,open,beach;varying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;'+SHORE_GLSL+SHORE_PULL_GLSL+STRIP_VERT_GLSL)
-     .replace('#include <project_vertex>','#include <project_vertex>\nvLift=lift;vWaterXZ=(modelMatrix*vec4(transformed,1.)).xz;vOpen=open;vVis=vis;vTrue=shore;vJoin='+STRIP_JOIN.alpha.toFixed(2)+'*smoothstep('+STRIP_JOIN.from.toFixed(1)+',0.,shore);/* per vertex (1 m grid): the cover over the skirt, see STRIP_GLSL */vFar=smoothstep('+STRIP_FAR.near.toFixed(1)+','+STRIP_FAR.far.toFixed(1)+',-mvPosition.z);shorePull(mvPosition,shore,open);{vec4 sh=isleSample(vWaterXZ);vSh=vec4(sh.gba,1.-uShore*shoreEdge(vWaterXZ));vBand=vec4(1.-smoothstep(.2,1.7,shore),1.-smoothstep(1.9,2.5,shore),mix(.3,1.5*(.75+.5*sh.b)*(.55+.6*sh.a),beach),vis+(sh.b-.5)*.32);swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);}');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;uniform sampler2D uWaterNoise;uniform float uSunGlitter;\n'+SHORE_GLSL+CLEAR_WIN_GLSL+SHORE_FOAM_GLSL)
-     .replace('#include <map_fragment>',STRIP_GLSL)
-     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=waterLight*vec3(1.,.97,.9)+waterGlow;');
-   };
-   material.customProgramCacheKey=()=>'island-shore-strip-v7';
-   for(const tile of tiles.values()){
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(tile.positions,3));g.setAttribute('lift',new T.Float32BufferAttribute(tile.lifts,1));g.setAttribute('shore',new T.Float32BufferAttribute(tile.shores,1));g.setAttribute('vis',new T.Float32BufferAttribute(tile.viss,1));g.setAttribute('open',new T.Float32BufferAttribute(tile.opens,1));g.setAttribute('beach',new T.Float32BufferAttribute(tile.beaches,1));
-    g.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(tile.positions.length).map((_,i)=>i%3===1?1:0),3));g.setIndex(tile.indices);g.computeBoundingSphere();geometries.push(g);
-    const mesh=new T.Mesh(g,material);mesh.name='island-shore-water';mesh.renderOrder=.5;mesh.matrixAutoUpdate=false;mesh.castShadow=mesh.receiveShadow=false;mesh.raycast=()=>{};mesh.updateMatrix();group.add(mesh);
-    stats.triangles+=tile.indices.length/3;
-   }
-   stats.tiles=tiles.size;stats.bakeMs=Math.round(performance.now()-t0);
+   }});},
+  ()=>{const list=[...tiles.values()];out=new Array(list.length);return job(list.length,(a,b)=>{for(let t=a;t<b;t++){const s=list[t];list[t]=null as unknown as Acc;
+   out[t]={positions:new Float32Array(s.positions),lifts:new Float32Array(s.lifts),shores:new Float32Array(s.shores),viss:new Float32Array(s.viss),opens:new Float32Array(s.opens),beaches:new Float32Array(s.beaches),indices:indexArray(s.indices)};}});},
+  ()=>{tiles.clear();set(out,quads);}];
+}
+/** Index array as three's setIndex(number[]) makes it (Uint32 when any index >= 65535: arrayNeedsUint32). */
+export function indexArray(a:ArrayLike<number>):Uint16Array|Uint32Array{for(let i=a.length-1;i>=0;--i)if(a[i]>=65535)return Uint32Array.from(a);return Uint16Array.from(a);}
+/** The whole CPU bake from a lift source: field + strip -> `set(field)`. `quads`: also hands the file writer its replay key. */
+export function shoreSteps(lift:()=>Float32Array,set:(f:ShoreField,quads:Uint8Array|null)=>void,wantQuads=false):ShoreStep[]{
+ let L:Float32Array;return shoreStepsLift([()=>{L=lift();}],()=>L,set,wantQuads);
+}
+/** The CPU bake from the 4 baked byte planes (or a GPU readback with `interleaved`), all in steps. The bake script uses this too. */
+export function shoreStepsFromPlanes(planes:Uint8Array,set:(f:ShoreField,quads:Uint8Array|null)=>void,o:{interleaved?:boolean;quads?:boolean}={}):ShoreStep[]{
+ let L:Float32Array;return shoreStepsLift(planeLiftSteps(planes,l=>{L=l;},!!o.interleaved),()=>L,set,!!o.quads);
+}
+function shoreStepsLift(head:ShoreStep[],lift:()=>Float32Array,set:(f:ShoreField,quads:Uint8Array|null)=>void,wantQuads:boolean):ShoreStep[]{
+ let parts:FieldParts;
+ return [...head,...fieldSteps(lift,p=>{parts=p;}),...stripSteps(()=>parts,(tiles,quads)=>set({tex:parts.tex,coarse:parts.coarse,high2:parts.high2,tiles},quads),wantQuads)];
+}
+
+/** The strip's two levels, for the file codec (y is stored as which one, when it is one of them). */
+export const SHORE_LEVELS={water:WATER_Y,strip:STRIP_Y} as const;
+/** The pre-baked file (lib/graphics/shoreFieldCodec.ts) -> the field, in steps: decode, then the texture rebuilt as the bake builds it
+ *  (R = h16(coarse), G / B the two value noises, A from the file). */
+export function shoreFileSteps(bytes:Uint8Array,set:(f:ShoreField)=>void):ShoreStep[]{
+ let parts:ShoreFileParts,big:Float32Array,small:Float32Array,data:Uint16Array;
+ return [...decodeShoreSteps(bytes,SHORE_GRID,SHORE_LEVELS,p=>{parts=p;}),
+  ...valueNoiseSteps(TX,7,7,TZ,o=>{big=o;}),...valueNoiseSteps(TX,2.5,11,TZ,o=>{small=o;}),
+  ()=>{const D=data=new Uint16Array(TX*TZ*4),h16=T.DataUtils.toHalfFloat,c=parts.coarse,e=parts.expo,g=big,sm=small;return job(TZ,(a,b)=>{for(let i=a*TX;i<b*TX;i++){D[i*4]=h16(c[i]);D[i*4+1]=h16(g[i]);D[i*4+2]=h16(sm[i]);D[i*4+3]=e[i];}});},
+  ()=>{set({tex:data,coarse:parts.coarse,high2:parts.high2,tiles:parts.tiles});}];
+}
+/** lag_shore: the bake's beacons (one line each; Town adds shore:bake / shore:baked round it). */
+const say=(s:string)=>{try{beacon(s.slice(0,72));}catch{/* beacons never throw */}};
+/** Next slice: a macrotask (setTimeout 0; postTask when the browser has it), so frames and input run between slices. */
+function nextSlice(fn:()=>void){const S=(globalThis as unknown as {scheduler?:{postTask?:(f:()=>void,o:{priority:string})=>Promise<unknown>}}).scheduler;
+ if(S&&typeof S.postTask==='function'){S.postTask(fn,{priority:'user-visible'}).catch(()=>{});return;}setTimeout(fn,0);}
+/** Slice budget (ms): no task from the shore over ~8 ms with the runner's overshoot. */
+export const SHORE_SLICE_MS=5;
+
+/** The island shoreline: call `bake` once with the renderer (Town, at mount). `group` is a scenery root (world.setVisible). */
+export function createIslandShore(group:T.Group){
+ let noise:T.Texture|null=null,texture:T.Texture|null=null,cpu:IsleCpuField|null=null;const geometries:T.BufferGeometry[]=[];let material:T.MeshLambertMaterial|null=null;
+ const stats={bakeMs:0,tiles:0,triangles:0,baked:false,path:''};
+ let disposed=false;
+ /** The GPU objects from the finished arrays (one code path for the sync bake, the sliced bake and the pre-baked file). */
+ const apply=(f:ShoreField)=>{
+  texture=new T.DataTexture(f.tex,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
+  cpu=isleCpuField(f.coarse,f.high2);noise=laceNoise();
+  setIsleField(texture,new T.Vector4(MIN_X,MIN_Z,SIZE_X,SIZE_Z));
+  material=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
+  const waterNoise=noise;
+  material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,{uWaterNoise:{value:waterNoise}});
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float lift,shore,vis,open,beach;varying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;'+SHORE_GLSL+SHORE_PULL_GLSL+STRIP_VERT_GLSL)
+    .replace('#include <project_vertex>','#include <project_vertex>\nvLift=lift;vWaterXZ=(modelMatrix*vec4(transformed,1.)).xz;vOpen=open;vVis=vis;vTrue=shore;vJoin='+STRIP_JOIN.alpha.toFixed(2)+'*smoothstep('+STRIP_JOIN.from.toFixed(1)+',0.,shore);/* per vertex (1 m grid): the cover over the skirt, see STRIP_GLSL */vFar=smoothstep('+STRIP_FAR.near.toFixed(1)+','+STRIP_FAR.far.toFixed(1)+',-mvPosition.z);shorePull(mvPosition,shore,open);{vec4 sh=isleSample(vWaterXZ);vSh=vec4(sh.gba,1.-uShore*shoreEdge(vWaterXZ));vBand=vec4(1.-smoothstep(.2,1.7,shore),1.-smoothstep(1.9,2.5,shore),mix(.3,1.5*(.75+.5*sh.b)*(.55+.6*sh.a),beach),vis+(sh.b-.5)*.32);swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);}');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;uniform sampler2D uWaterNoise;uniform float uSunGlitter;\n'+SHORE_GLSL+CLEAR_WIN_GLSL+SHORE_FOAM_GLSL)
+    .replace('#include <map_fragment>',STRIP_GLSL)
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=waterLight*vec3(1.,.97,.9)+waterGlow;');
+  };
+  material.customProgramCacheKey=()=>'island-shore-strip-v7';
+  for(const tile of f.tiles){
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(tile.positions,3));g.setAttribute('lift',new T.BufferAttribute(tile.lifts,1));g.setAttribute('shore',new T.BufferAttribute(tile.shores,1));g.setAttribute('vis',new T.BufferAttribute(tile.viss,1));g.setAttribute('open',new T.BufferAttribute(tile.opens,1));g.setAttribute('beach',new T.BufferAttribute(tile.beaches,1));
+   g.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(tile.positions.length).map((_,i)=>i%3===1?1:0),3));g.setIndex(new T.BufferAttribute(tile.indices,1));g.computeBoundingSphere();geometries.push(g);
+   const mesh=new T.Mesh(g,material);mesh.name='island-shore-water';mesh.renderOrder=.5;mesh.matrixAutoUpdate=false;mesh.castShadow=mesh.receiveShadow=false;mesh.raycast=()=>{};mesh.updateMatrix();group.add(mesh);
+   stats.triangles+=tile.indices.length/3;
+  }
+  stats.tiles=f.tiles.length;
+ };
+ // lag_shore: the field is made AHEAD of the bake when the world is built (behind the title / the cover): from the pre-built file
+ // (lib/graphics/shoreFieldCodec.ts, decoded in slices) or, without it, computed in slices from the baked shore planes. The bake then
+ // only makes the GPU objects. No file and no planes (the device build, desktops without the pre-built island): the bake's top-down
+ // render, then the same steps in slices. `&lag_shore=0`: today's single task.
+ let prepState:'idle'|'run'|'ready'|'off'='idle',prepField:ShoreField|null=null,prepWait:((f:ShoreField|null)=>void)|null=null,prepCancel:(()=>void)|null=null;
+ const slicedOn=()=>{try{return lagOn('shore')&&typeof setTimeout==='function'&&typeof document!=='undefined';}catch{return false;}};
+ const sliced=(steps:ShoreStep[],what:string,done:(f:ShoreField|null)=>void,getField:()=>ShoreField|null)=>{const t0=performance.now();
+  prepCancel=runShoreSliced(steps,{budget:SHORE_SLICE_MS,next:nextSlice,done:s=>{prepCancel=null;if(disposed)return;say(`shore:${what} ${s.tasks}t max ${s.maxMs}ms work ${s.workMs}ms in ${Math.round(performance.now()-t0)}ms`);done(getField());},
+   fail:e=>{prepCancel=null;if(disposed)return;say(`shore:${what} fail ${String((e as Error)?.message??e).slice(0,30)}`);done(null);}});};
+ const prepDone=(f:ShoreField|null)=>{prepField=f;prepState=f?'ready':'off';const w=prepWait;prepWait=null;w?.(f);};
+ const prepare=()=>{
+  if(prepState!=='idle')return;if(!slicedOn()||townBakeCheck()){prepState='off';return;}
+  const file=shoreFieldFile(),planesIn=townShoreReady();
+  if(!file&&!planesIn){prepState='off';return;}
+  prepState='run';
+  const fromPlanes=()=>{if(disposed)return;const p=townShoreReady()?townShore(NX,NZ):null;if(!p){prepDone(null);return;}
+   let out:ShoreField|null=null;sliced(shoreStepsFromPlanes(p,f=>{out=f;}),'prep planes',prepDone,()=>out);};
+  if(!file){fromPlanes();return;}
+  const t0=performance.now();
+  file.then(bytes=>{if(disposed)return;if(!bytes){say('shore:file none');fromPlanes();return;}
+   let out:ShoreField|null=null;
+   sliced(shoreFileSteps(bytes,f=>{out=f;}),'file',f=>{if(f){say(`shore:file ok ${(bytes.length/1024).toFixed(0)}KB ${Math.round(performance.now()-t0)}ms`);prepDone(f);}else fromPlanes();},()=>out);},
+   e=>{if(disposed)return;say(`shore:file fail ${String((e as Error)?.message??e).slice(0,30)}`);fromPlanes();});
+ };
+ try{prepare();}catch{prepState='off';}
+ return {
+  stats,
+  /** The baked field on the CPU (null before the bake). */
+  get field(){return cpu;},
+  /** `done` runs when the strip and the field are in (at once for `&lag_shore=0` / a field made ahead; later while it is still being made). */
+  bake(renderer:T.WebGLRenderer,scene:T.Scene,done?:(how:string)=>void){
+   if(stats.baked)return;stats.baked=true;const t0=performance.now();
+   const finish=(f:ShoreField,how:string)=>{if(disposed)return;const a=performance.now();apply(f);stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms ${stats.tiles} tiles`);done?.(how);};
+   const sync=()=>{let out:ShoreField|null=null;runShoreSync(shoreSteps(()=>sampleIslandHeights(renderer,scene),f=>{out=f;}));finish(out!,'sync');};
+   if(!slicedOn()||townBakeCheck()){sync();return;}
+   const gpu=()=>{if(disposed)return;const planes=townShore(NX,NZ);let out:ShoreField|null=null;
+    // the top-down render must happen now (the scene as it is); the CPU work after it is sliced
+    const src=planes?{b:planes,i:false}:{b:islandPixels(renderer,scene),i:true};
+    sliced(shoreStepsFromPlanes(src.b,f=>{out=f;},{interleaved:src.i}),planes?'planes':'gpu',f=>{if(f)finish(f,planes?'planes':'gpu');else sync();},()=>out);};
+   prepare();
+   if(prepState==='ready'){const f=prepField!;prepField=null;finish(f,'ahead');return;}
+   if(prepState==='run'){say('shore:wait');prepWait=f=>{if(f){prepField=null;finish(f,'ahead');}else gpu();};return;}
+   gpu();
   },
   /** Debug A/B only (`__fi2.islandWater.enabled=false`): hides the strip and the field. */
   set enabled(on:boolean){group.visible=on;setIsleField(on?texture:null,null);},
-  dispose(){setIsleField(null,null);for(const g of geometries)g.dispose();geometries.length=0;material?.dispose();texture?.dispose();noise?.dispose();group.clear();},
+  dispose(){disposed=true;prepCancel?.();prepCancel=null;prepField=null;prepWait=null;setIsleField(null,null);for(const g of geometries)g.dispose();geometries.length=0;material?.dispose();texture?.dispose();noise?.dispose();group.clear();},
  };
 }
 /** What the bake draws (mem_slices, Town): the top-level ground objects (sampleIslandHeights shows exactly these). */
