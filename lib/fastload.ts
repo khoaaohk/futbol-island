@@ -81,11 +81,18 @@ export function _flFastReset(){fastCached=null;}
 // slice has run PACE_MS, so a single builder step (300-460 ms on WebKit) is cut at its statement boundaries into ~PACE_MS tasks and a tap
 // is handled within about one of them. After Play (eager) or in Town's own build, pacing is off: paceDue() is false, no extra yields.
 export const PACE_MS=30;
-let paceOn=false,paceAt=0,paceMs=PACE_MS;const pnow=()=>typeof performance!=='undefined'?performance.now():Date.now();
-/** A warm slice starts (on = an idle title slice that should cut itself every `ms`, PACE_MS unless the caller says). */
-export function paceSlice(on:boolean,ms:number=PACE_MS){paceOn=on;paceAt=pnow();paceMs=ms;}
+let paceOn=false,paceAt=0,paceMs=PACE_MS,paceIdleOn=false,paceCut=false;const pnow=()=>typeof performance!=='undefined'?performance.now():Date.now();
+/** A warm slice starts (on = an idle title slice that should cut itself every `ms`, PACE_MS unless the caller says). load-time
+ *  lag_eagerpace: `idle` false = an EAGER slice (after Play) that is paced too; paceIdle() stays false for it. */
+export function paceSlice(on:boolean,ms:number=PACE_MS,idle:boolean=on){paceOn=on;paceAt=pnow();paceMs=ms;paceIdleOn=on&&idle;paceCut=false;}
 /** In the build: true when this slice has run its budget and should yield now. */
-export function paceDue():boolean{if(!paceOn)return false;return pnow()-paceAt>=paceMs;}
+export function paceDue():boolean{if(!paceOn)return false;const d=pnow()-paceAt>=paceMs;if(d)paceCut=true;return d;}
+/** load-time: the slice that just ended was cut by paceDue (not a step boundary of the build). */
+export function paceWasCut():boolean{return paceCut;}
+/** load-time lag_eagerpace (DARK, lib/lagSwitches.ts): an eager slice's budget. Long enough that the yields cost little (~40 of them
+ *  over the XS's ~1.5 s of world steps after Play), short enough that the loading card keeps animating (`&ep_ms=<ms>` measurements). */
+export const EAGER_PACE_MS=40;
+export function eagerPaceMs():number{try{const v=Number(new URLSearchParams(location.search).get('ep_ms'));return v>0?v:EAGER_PACE_MS;}catch{return EAGER_PACE_MS;}}
 /** title-smooth (Dec 2 2026): an idle (title) slice's budget. 30 ms slices plus one statement's overrun made 50-90 ms frames; a short
  *  slice leaves the frame its turn (`&ts_pace=<ms>` for measurements). */
 export const IDLE_PACE_MS=24;
@@ -93,7 +100,7 @@ export function idlePaceMs():number{try{const v=Number(new URLSearchParams(locat
 /** title-smooth (Dec 2 2026): run a builder generator (a `fn__steps` made by scripts/dev/title-smooth/stepify.cjs) to the end in one call. */
 export function drainSteps<R>(g:Generator<unknown,R,unknown>):R{for(;;){const r=g.next();if(r.done)return r.value;}}
 /** prog-bg: this slice is an idle (title) slice, not an eager one after Play. */
-export function paceIdle():boolean{return paceOn;}
+export function paceIdle():boolean{return paceIdleOn;}
 
 // ── fl:fast beacon: which fast-path parts ran on this load (lib/loadBeacon.ts readout, `?beacon=1`) ─────────────────────────────────
 // title: '-' off / 'a' armed / 's' warm started on the title / 'r' warm ready before the tap
@@ -106,4 +113,4 @@ export function flSummary():string{
   return `fl:fast ${flFast()?1:0} ${path} t${titleNote} ${lv||'-'}`;}catch{return 'fl:fast ?';}
 }
 /** Tests only. */
-export function _flPaceReset(){paceOn=false;paceAt=0;titleNote='-';}
+export function _flPaceReset(){paceOn=false;paceAt=0;paceIdleOn=false;paceCut=false;titleNote='-';}
