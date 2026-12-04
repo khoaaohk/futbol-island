@@ -194,11 +194,14 @@ export const SHORE_HIGH=.4;
 /** 1 where the ground is not beach: high (decks, kerbs, piers, walls) or steep (rocks and boulders: over 0.45 m rise per metre
  *  to a neighbour). Gentle slopes (the coast's and the cay's skirts, the causeway banks, the pier's armour) stay 0. */
 export function shoreRough(lift:Float32Array,n:number,rows:number,cell:number){
- const rough=new Uint8Array(n*rows),at=(x:number,z:number)=>Math.max(0,lift[z*n+x]);
- for(let z=0;z<rows;z++)for(let x=0;x<n;x++){const h=at(x,z);if(h>SHORE_HIGH){rough[z*n+x]=1;continue;}if(h<=.02)continue;
+ const rough=new Uint8Array(n*rows);shoreRoughRows(lift,n,rows,cell,rough,0,rows);return rough;
+}
+/** shoreRough for rows [z0,z1) into `rough` (lag_shore: the island bake in slices). */
+export function shoreRoughRows(lift:Float32Array,n:number,rows:number,cell:number,rough:Uint8Array,z0:number,z1:number){
+ const at=(x:number,z:number)=>Math.max(0,lift[z*n+x]);
+ for(let z=z0;z<z1;z++)for(let x=0;x<n;x++){const h=at(x,z);if(h>SHORE_HIGH){rough[z*n+x]=1;continue;}if(h<=.02)continue;
   let rise=0;if(x>0)rise=Math.max(rise,Math.abs(h-at(x-1,z)));if(x<n-1)rise=Math.max(rise,Math.abs(h-at(x+1,z)));if(z>0)rise=Math.max(rise,Math.abs(h-at(x,z-1)));if(z<rows-1)rise=Math.max(rise,Math.abs(h-at(x,z+1)));
   if(rise/cell>.45)rough[z*n+x]=1;}
- return rough;
 }
 /**
  * Where a shore-strip vertex sits (seam fix, Oct 12 2026). `lift` (height over the water, m), `sdf` (signed distance, + at sea)

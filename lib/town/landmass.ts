@@ -4,11 +4,13 @@
 import {onIsland,distanceToShore} from './shoreline';
 import {onFerryBoarding} from './ferryBoarding';
 import {onCayLand,distanceToCayLand} from './coralCay';
-import {onLandableDeck,distanceToLandableDeck} from './landableDecks';
+import {onLandableDeck,distanceToLandableDeck,onFixedLandableDeck} from './landableDecks';
 import {onSummitLand,distanceToSummitLand} from './summitIsle';
 import './eastPier'; // The East Pier's decks count as land (registered once in eastPier.ts).
 import './seasideCafe'; // The Café by the Sea's over-water deck counts as land (registered once in seasideCafe.ts).
 export const onLand=(x:number,z:number)=>onIsland(x,z)||onFerryBoarding(x,z)||onCayLand(x,z)||onLandableDeck(x,z)||onSummitLand(x,z);
+/** onLand without the floating decks (the moored deep-sea boats come and go with the camera): the island shore bake's land. */
+export const onFixedLand=(x:number,z:number)=>onIsland(x,z)||onFerryBoarding(x,z)||onCayLand(x,z)||onFixedLandableDeck(x,z)||onSummitLand(x,z);
 /** 0 on land; otherwise the distance to the nearest shore of either island, causeway or sandbar. */
 export function distanceToLand(x:number,z:number){
  if(onIsland(x,z)||onCayLand(x,z)||onLandableDeck(x,z)||onSummitLand(x,z))return 0;

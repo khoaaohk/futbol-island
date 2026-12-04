@@ -29,6 +29,11 @@ export function landableDeckAt(x:number,z:number):LandableDeck|null{
  return null;
 }
 export const onLandableDeck=(x:number,z:number)=>decks.length>0&&landableDeckAt(x,z)!==null;
+/** True when (x, z) is on `deck` (its rectangle and finer shape), registered or not. */
+export function deckContains(deck:LandableDeck,x:number,z:number){const r=reach(deck);if(Math.abs(x-deck.x)>r||Math.abs(z-deck.z)>r)return false;const {u,v}=local(deck,x,z);return Math.abs(u)<=deck.w/2&&Math.abs(v)<=deck.d/2&&(!deck.contains||deck.contains(x,z));}
+/** On a registered deck that is not `floating` (lag_shore, Dec 3 2026: the shore bake's land must not depend on which moored boats
+ *  happen to be built when it runs). */
+export const onFixedLandableDeck=(x:number,z:number)=>decks.some(d=>!d.floating&&deckContains(d,x,z));
 /** Deck floor height at x/z (0 when none). */
 export const landableDeckHeight=(x:number,z:number)=>{const deck=decks.length?landableDeckAt(x,z):null;return deck?deck.heightAt?deck.heightAt(x,z):deck.height:0;};
 /** Distance to the nearest deck edge (Infinity when none; 0 on a deck). `floating`: only floating decks (true), only fixed ones
