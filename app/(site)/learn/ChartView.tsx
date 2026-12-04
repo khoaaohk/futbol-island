@@ -6,7 +6,7 @@ import {QA} from '@/components/site/LessonHub';
 import {chartBySlug,type ChartPage} from '@/lib/site/sizes';
 import {diagramUrl,guideCrumbs} from '@/lib/site/guides';
 import {FAMILY_CHECKED} from '@/lib/site/checked';
-import {Bullets,DataTable,GuideEnd,GuideIntro,SceneDiagram,Section} from '@/lib/site/GuideParts';
+import {Bullets,DataTable,GuideEnd,GuideIntro,RuleExtraSection,SceneDiagram,Section} from '@/lib/site/GuideParts';
 import {scene} from '@/lib/site/scenes';
 import {articleLd,breadcrumbLd,faqLd,pageMeta} from '@/lib/site/seo';
 import {SITE_UPDATED} from '@/lib/site/updated';
@@ -37,6 +37,7 @@ export default function ChartView({slug}:{slug:string}){
    <div className={styles.pair}>{FIELDS.map((f,i)=><div key={f.title}><h3 className={styles.h3}>{f.title}</h3><SceneDiagram id={`f${i}`} scene={f} small/></div>)}</div>
   </Section>}
   {c.sections.map(s=><Section key={s.id} id={s.id} title={s.title}><Bullets items={s.items}/></Section>)}
+  {c.example&&<RuleExtraSection x={c.example}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   <QA id="faq" title={`Questions about ${c.crumb.toLowerCase()}`} faq={c.faq}/>
   <KeepReading groups={[{id:'lessons',label:'Free lesson',icon:'steps',links:lessonLinks(c.lessons)},{id:'related',links:[...c.links,{path:'/tools/soccer-playing-time-calculator',name:'Soccer playing time calculator',line:'Share the game fairly: a substitution plan for any squad',tag:'Coach tool'}]}]}/>
   <GuideEnd path={c.path} checked={FAMILY_CHECKED.sizes}/>

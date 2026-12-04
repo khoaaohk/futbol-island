@@ -10,7 +10,7 @@ import {G} from '@/lib/site/drillLinks';
 import {PLANS,PLANS_HUB,PLAN_SAFETY_LINE,PPP_LINE,PRACTICE_RANGE,clock,planBySlug,plansForAge} from '@/lib/site/plans';
 import {GUIDE_FOOT,diagramUrl,guideCrumbs} from '@/lib/site/guides';
 import {FAMILY_CHECKED} from '@/lib/site/checked';
-import {CheckedLine,Bullets,DataTable,GuideIntro,PlayEnd,Section} from '@/lib/site/GuideParts';
+import {CheckedLine,Bullets,DataTable,GuideIntro,PlayEnd,RuleExtraSection,Section} from '@/lib/site/GuideParts';
 import {Checklist,Glance} from '@/components/site/PageParts';
 import {DrillList,GridFigure} from '@/lib/site/DrillParts';
 import {AppLink} from '@/components/site/tools/ToolParts';
@@ -64,6 +64,7 @@ export default function PlanPage({params}:{params:{slug:string}}){
    </Section>
   </div>
   <div className={styles.noPrint}>
+   {p.example&&<RuleExtraSection x={p.example}/>/* Dec 4 2026 (not-indexed pass): the page's own worked example */}
    <Section id="structure" title="How this plan is built"><p>{PPP_LINE}</p><p>To print this plan on one page, use your browser’s Print command.</p></Section>
    <Section id="drills" title="Drills in this plan">
     <GridFigure id="s0" scene={shown.scene} image={diagramUrl(shown.picture)}/>

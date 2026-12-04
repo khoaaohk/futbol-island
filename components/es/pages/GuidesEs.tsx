@@ -37,6 +37,7 @@ import KeepReading from '@/components/site/KeepReading';
 import {Band,CardGrid,IconRows,shirtBadge} from '@/components/site/HubParts';
 import type {FactIconKind} from '@/components/site/FactIcons';
 import {RuleExtraSection} from '@/lib/site/GuideParts';
+import {esExample} from '@/lib/i18n/es/examples';
 import {PenaltyAreaDiagram,RefereeCards} from '@/components/site/visual/Visuals';
 import {TermVisualTop,TermVisualTry,CardHistory} from '@/components/site/visual/TermVisuals';
 import {CardRulesGame,CardRulesPages,CardRulesSources,CardRulesTop} from '@/components/site/CardRulesSections';
@@ -132,6 +133,7 @@ export function RuleEsPage({r}:{r:EsRule}){
     :<EsSceneDiagram id="s0" scene={r.scenes[0]} image={diagramUrl(r.picture)} animate={moving?r.name.toLowerCase():undefined}/>}
   </Section>
   {r.extra&&<RuleExtraSection x={r.extra}/>}
+  {esExample(r.slug)&&<RuleExtraSection x={esExample(r.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3): the Spanish page's own worked example */}
   {cards&&<CardRulesGame c={CARD_RULES_ES} lang="es"/>}
   {cards&&<CardHistory lang="es"/>/* Nov 26 2026 (SEO lift + visual pass) */}
   {play&&<RulePlayGame c={play} lang="es"/>}
@@ -212,6 +214,7 @@ export function TermEsPage({t}:{t:EsTerm}){
   <Section id="diagram" title={`${t.name}: diagrama`}><EsSceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>
   <Section id="how" title={t.howTitle}><ol>{t.how.map(h=><li key={h}>{h}</li>)}</ol></Section>
   {t.extra&&<RuleExtraSection x={t.extra}/>}
+  {esExample(t.slug)&&<RuleExtraSection x={esExample(t.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   <Section id="mistakes" title="Errores comunes"><Bullets items={t.mistakes}/></Section>
   <Section id="formats" title="En 7v7, 9v9, 11v11 y futsal" fold><p>{t.formats}</p></Section>
   <TermVisualTry slug={t.slug} lang="es"/>
@@ -300,6 +303,7 @@ export function PositionEsPage({p}:{p:EsPosition}){
    <p>{p.numberLine} Los números son una costumbre de cuando los titulares usaban del 1 al 11. Hoy los jugadores pueden usar cualquier número.</p>
   </Section>
   <Section id="small" title="En 7v7, 9v9 y futsal" fold><p>{p.small}</p></Section>
+  {esExample(p.slug)&&<RuleExtraSection x={esExample(p.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   <EsLocal k={`positions/${p.slug}`}/>
   <QA id="faq" title={`Preguntas sobre: ${lower}`} faq={p.faq}/>
   <EsCoachNotes name={p.name} notes={p.notes}/>

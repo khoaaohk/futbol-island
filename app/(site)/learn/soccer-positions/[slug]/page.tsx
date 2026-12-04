@@ -17,7 +17,7 @@ import {POSITIONS,POSITIONS_HUB,positionBySlug} from '@/lib/site/positions';
 import {NUMBERS_PATH} from '@/lib/site/positionNumbers';
 import {guideCrumbs,positionImage} from '@/lib/site/guides';
 import {FAMILY_CHECKED} from '@/lib/site/checked';
-import {Bullets,CoachNotesSection,Diagram,GuideEnd,GuideIntro,type Fact,Section,DataTable} from '@/lib/site/GuideParts';
+import {Bullets,CoachNotesSection,Diagram,GuideEnd,GuideIntro,type Fact,Section,DataTable,RuleExtraSection} from '@/lib/site/GuideParts';
 import {drillLinksFor} from '@/lib/site/drills';
 import {booksForRole,positionRuleLinks,positionTermLinks,positionToolLinks} from '@/lib/site/crossLinks';
 import {SITE_CARDS,cardPath} from '@/lib/site/cards';
@@ -65,6 +65,7 @@ export default function PositionPage({params}:{params:{slug:string}}){
   </Section>
   <Section id="with" title="With the ball"><Bullets items={p.withBall}/></Section>
   <Section id="without" title="Without the ball"><Bullets items={p.withoutBall}/></Section>
+  {p.example&&<RuleExtraSection x={p.example}/>/* Dec 4 2026 (not-indexed pass): the page's own worked example */}
   <Section id="habits" title="Three habits to practise">
    <ol className={styles.stack}>{p.habits.map(h=><li key={h.name} className={styles.card}><h3 className={styles.h3}>{h.name}</h3><p>{h.how}</p></li>)}</ol>
   </Section>

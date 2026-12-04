@@ -1,3 +1,4 @@
+import type {RuleExtra} from './rules';
 import {lessonById,type SiteLesson} from './lessons';
 import type {Faq} from './safety';
 import {grid,gridSize,type GridScene,type RawGrid} from './grid';
@@ -64,7 +65,8 @@ export const SKILLS:readonly {id:SkillId;name:string;line:string}[]=[
 ];
 export type DrillLink={path:string;name:string;line?:string};
 export type RawDrill={slug:string;name:string;h1?:string;skill:SkillId;ages:Age[];title:string;desc:string;answer:string;players:string;equipment:string;time:string;spaceNote?:string;scene:RawGrid;
- steps:string[];cues:string[];easier:string;harder:string;mistakes:string[];game:string;home?:string;lessons:string[];links?:DrillLink[];related:string[];faq:Faq[];heading?:true};
+ steps:string[];cues:string[];easier:string;harder:string;mistakes:string[];game:string;home?:string;lessons:string[];links?:DrillLink[];related:string[];faq:Faq[];heading?:true;
+ /** Optional (Dec 4 2026, not-indexed pass batch 3): a worked session or match moment written for this page only (GuideParts RuleExtraSection). English only: the Spanish page uses lib/i18n/es/examples.ts. */example?:RuleExtra};
 export type Drill=Omit<RawDrill,'scene'|'lessons'|'links'>&{path:string;h1:string;scene:GridScene;picture:string;space:string;agesText:string;lessons:SiteLesson[];cta:SiteLesson;links:DrillLink[]};
 export const DRILLS_HUB_PATH='/learn/soccer-drills';
 export const drillPath=(slug:string)=>`${DRILLS_HUB_PATH}/${slug}`;

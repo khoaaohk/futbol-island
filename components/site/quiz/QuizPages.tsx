@@ -2,7 +2,7 @@ import JsonLd from '@/components/seo/JsonLd';
 import RailNav from '@/components/site/shell/RailNav';
 import {QA} from '@/components/site/LessonHub';
 import {CardGrid,type HubCard} from '@/components/site/HubParts';
-import {GuideEnd,GuideIntro,LinkList,Section,type Fact} from '@/lib/site/GuideParts';
+import {GuideEnd,GuideIntro,LinkList,RuleExtraSection,Section,type Fact} from '@/lib/site/GuideParts';
 import {EsGuideEnd,EsIntro,esLibCrumbs} from '@/components/es/EsParts';
 import {guideCrumbs} from '@/lib/site/guides';
 import {hubRail,pageRail,sec} from '@/lib/site/railNavMore';
@@ -65,6 +65,7 @@ export function QuizPageView({quiz,lang}:{quiz:SiteQuiz;lang:Lang}){
   <Section id="covers" title={t.covers}><p>{QUIZ_FOR_WHO[quiz.topic][es?1:0]} {t.coversLine(quiz.covers.length)}</p>
    <LinkList links={quiz.covers.map(c=>({path:c.path,name:c.name,line:t.qN(c.n)}))}/></Section>
   {quiz.practise.length>0&&<Section id="practise" title={t.practise}><LinkList links={quiz.practise}/></Section>}
+  {!es&&quiz.example&&<RuleExtraSection x={quiz.example}/>/* Dec 4 2026 (not-indexed pass): the quiz's own worked example, English page only */}
   <section className={styles.section} aria-labelledby="answers">
    <h2 className={styles.h2} id="answers">{t.key}</h2>
    <details className={q.key} data-answer-key="">

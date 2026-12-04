@@ -139,7 +139,7 @@ export const CLOSE_WINS:Readonly<Record<string,CloseWin>>={
    rows:[['Rondo 3v1','Tres jugadores mantienen el balón lejos de uno en el centro de un cuadrado pequeño; quien lo pierde va al medio','Pases cortos, moverse a un espacio libre y un primer toque tranquilo'],
     ['Cinco pases, un punto','4v4 en un cuadrado sin porterías: cinco pases seguidos valen un punto, y la cuenta empieza otra vez','Que conservar el balón es la forma de marcar, y buscar al compañero libre']],
    note:'Usa un espacio pequeño con los más chicos y agrándalo cuando mejoren. Celebra el pase que conservó el balón, no solo el gol.',
-   links:[{path:'/es/learn/soccer-drills/rondo-3v1',name:'Ejercicio de rondo 3v1'},{path:'/es/learn/soccer-drills/teaching-kids-possession',name:'Cómo enseñar la posesión a los niños, por edad'}],
+   links:[{path:'/es/learn/soccer-drills/rondo-3v1',name:'Ejercicio de rondo 3v1'},{path:'/es/learn/soccer-drills/ensenar-la-posesion',name:'Cómo enseñar la posesión a los niños, por edad'}],
    qa:[{q:'¿Cómo se enseña a los niños la importancia de la posesión?',a:'Con juegos donde conservar el balón da puntos, como cinco pases un punto, y celebrando los buenos pases tanto como los goles.'},
     {q:'¿A qué edad pueden empezar los rondos?',a:'Los rondos sencillos funcionan desde los 7 u 8 años, con un cuadrado grande y más atacantes que defensores, como un 4v1.'}]}},
 };

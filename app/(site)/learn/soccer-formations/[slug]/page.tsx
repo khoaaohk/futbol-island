@@ -12,7 +12,7 @@ import {FORMATIONS,FORMATIONS_HUB,formationBySlug,formationsIn,formatGuide,withK
 import {POSITIONS_HUB,positionPath} from '@/lib/site/positions';
 import {formationImage,guideCrumbs} from '@/lib/site/guides';
 import {FAMILY_CHECKED} from '@/lib/site/checked';
-import {Bullets,CoachNotesSection,DataTable,Diagram,GuideEnd,GuideIntro,Section} from '@/lib/site/GuideParts';
+import {Bullets,CoachNotesSection,DataTable,Diagram,GuideEnd,GuideIntro,RuleExtraSection,Section} from '@/lib/site/GuideParts';
 import {lessonById,lessonPath} from '@/lib/site/lessons';
 import {PLAYERS_PER_TEAM} from '@/lib/site/pitch';
 import {articleLd,breadcrumbLd,faqLd,pageMeta} from '@/lib/site/seo';
@@ -79,6 +79,7 @@ export default function FormationPage({params}:{params:{slug:string}}){
     <div><h3 className={styles.h3}>When the other team has the ball</h3><Diagram id="defend" format={f.format} lines={f.lines} what={`${what} defending`} mode="defend" small/><p>{f.defend}</p></div>
    </div>
   </Section>
+  {f.example&&<RuleExtraSection x={f.example}/>/* Dec 4 2026 (not-indexed pass): the page's own worked example */}
   <Section id="suits" title="Who it suits"><p>{f.suits}</p></Section>
   <QA id="faq" title={`Questions about the ${f.shape}`} faq={f.faq}/>
   <CoachNotesSection name={f.name} notes={FORMATION_NOTES[f.slug]}/>
