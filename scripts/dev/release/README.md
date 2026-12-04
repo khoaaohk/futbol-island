@@ -31,6 +31,9 @@ site are the last step of the checklist and nothing replaces them.
   you to fly around the island to make sure everything is still". A release cannot pass with parts of the island missing.
 - `node scripts/dev/release/island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q] [--table] [--verbose]`;
   `--write-baseline` (re-write `island-presence-baseline.json` from `?prebuilt=0` AND `?prebuilt=1`; refuses if the two paths disagree);
+  `--landing[=stand|walk|map]` (the phones' flight only: fly --minutes, fly back to the Arcade street and land, then empty chunks near the
+  player at landing / +2 / +10 / +30 / +60 / +120 s with each pack's planner state from `__fiAreaWhy`; no inventories; FAIL on any empty
+  chunk in the keep ring / view from +10 s); `--empty-b=N`;
   `--sabotage` (self-test: hides the town's chunk meshes and disposes the lighthouse's mid-flight: must FAIL); `--second-tab`, `--reload-mid`.
   Profiles: desktop (Chrome 1440x900), bigdesk (Chrome 2560x1300 @2), deskwk (WebKit 1440x900), iphone (WebKit), pixel (Chrome Pixel 7).
 - The session (ONE page load per profile): Play, the arrival, inventory A; jetpack tour over 18 waypoints that pass every landmark with the
@@ -45,7 +48,9 @@ site are the last step of the checklist and nothing replaces them.
 - FAIL: A below the baseline for the profile + path (device / prebuilt, read from `__fi2.prebuilt`); B or C below A at any spot (chunks
   filled / drawn -12 %, triangles -12 %, pixel cover -30 %); any live chunk inside the frustum that was not drawn (own camera or the game's
   frame); a named landmark gone or hidden; at C: area fills stuck or empty slots at a visited spot; console errors (localhost relay CORS
-  noise allowed); `pb:fallback` beacons. On FAIL: a table spot / kind / expected / A / B / C and one jpg per failing spot per inventory under
+  noise allowed); `pb:fallback` beacons; area-refill (Dec 4 2026, `_recovery-nov20/AREA-REFILL-DEC4.md`): EMPTY island chunks (slot, no
+  vertices: a released / never refilled pack) within the keep ring (150 m) of the player or in the game camera's view, 2 s after the tour
+  stops (B, before the visits) more than `--empty-b` (default 4; push 9 rules: 52) and at C (60 s standing) any. On FAIL: a table spot / kind / expected / A / B / C and one jpg per failing spot per inventory under
   `--out` (default `.claude/worktrees/_recovery-nov20/island-presence/`).
 - Runtime: about 8-10 min per profile at the default 4 minutes of flight. Spots + the flight loop are tables at the top of the file: after
   an intended island change, edit them if needed and re-run `--write-baseline` on the new build.
