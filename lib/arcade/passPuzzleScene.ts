@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {gameCanvas} from './gameCanvas';/* in-page games: offscreen canvases freed on close (lib/arcade/gameCanvas.ts) */
 import {puzzleLook,PITCH,GROUND_Y,PUZZLE_SUN} from './looks/puzzle';
 import {aimComicSun,comicDotCell,comicMaterial,createComicUniforms} from './comic/shading';
 import {comicStarGeometry} from './comic/ink';
@@ -145,10 +146,10 @@ export function createPassPuzzleScene(canvas:HTMLCanvasElement){
  const zoneRing=flatMark(MARK.dashRing,PITCH.mark,.9);
  // Offside line (Law 11): a dashed ink line at the second-last defender while the pass is drawn,
  // plus a small paper flag over any teammate who would be offside. One mesh + a 3-sprite pool, built once.
- const dashCanvas=document.createElement('canvas');dashCanvas.width=64;dashCanvas.height=8;{const g=dashCanvas.getContext('2d')!;g.fillStyle=PITCH.ink;g.fillRect(0,0,42,8);g.fillStyle=PITCH.sun;g.fillRect(1.5,1.5,39,5);}
+ const dashCanvas=gameCanvas();dashCanvas.width=64;dashCanvas.height=8;{const g=dashCanvas.getContext('2d')!;g.fillStyle=PITCH.ink;g.fillRect(0,0,42,8);g.fillStyle=PITCH.sun;g.fillRect(1.5,1.5,39,5);}
  const dashTexture=new T.CanvasTexture(dashCanvas);dashTexture.wrapS=T.RepeatWrapping;dashTexture.colorSpace=T.SRGBColorSpace;
  const offsideLine=new T.Mesh(new T.PlaneGeometry(1,.4),new T.MeshBasicMaterial({map:dashTexture,transparent:true,depthWrite:false,toneMapped:false}));offsideLine.rotation.x=-Math.PI/2;offsideLine.renderOrder=3;offsideLine.visible=false;offsideLine.name='puzzle-offside-line';scene.add(offsideLine);
- const flagCanvas=document.createElement('canvas');flagCanvas.width=flagCanvas.height=64;{const g=flagCanvas.getContext('2d')!;g.fillStyle=PITCH.ink;g.fillRect(13,4,5,57);g.fillRect(16,6,40,30);g.fillStyle=PITCH.sun;g.fillRect(19,9,34,24);g.fillStyle=PITCH.red;g.fillRect(19,9,17,12);g.fillRect(36,21,17,12);}
+ const flagCanvas=gameCanvas();flagCanvas.width=flagCanvas.height=64;{const g=flagCanvas.getContext('2d')!;g.fillStyle=PITCH.ink;g.fillRect(13,4,5,57);g.fillRect(16,6,40,30);g.fillStyle=PITCH.sun;g.fillRect(19,9,34,24);g.fillStyle=PITCH.red;g.fillRect(19,9,17,12);g.fillRect(36,21,17,12);}
  const flagTexture=new T.CanvasTexture(flagCanvas);flagTexture.colorSpace=T.SRGBColorSpace;const flagMaterial=new T.SpriteMaterial({map:flagTexture,depthWrite:false,transparent:true,toneMapped:false,fog:false,sizeAttenuation:false});
  const flags=Array.from({length:3},()=>{const f=new T.Sprite(flagMaterial);f.scale.setScalar(.034);f.center.set(-.25,-.9);f.renderOrder=7;f.visible=false;f.name='puzzle-offside-flag';scene.add(f);return f;});
  let flagged:number[]=[],calledOffside=-1;
@@ -156,7 +157,7 @@ export function createPassPuzzleScene(canvas:HTMLCanvasElement){
  function lineOf(state:PuzzleState){const goalZ=(scenario?.pitch.length??0)/2;let a=state.keeper?state.keeper.p.z:goalZ,b=-1e9;for(const d of state.defenders){const z=d.p.z;if(z>a){b=a;a=z;}else if(z>b)b=z;}return b;}
  // Readable defender intent while aiming (what each defender WILL do when you pass): a pencilled paper tag over trap,
  // hunter and recovering defenders, and a tinted claim zone for a sweeper keeper. Built once, pooled.
- const intentCanvas=(glyph:'up'|'back'|'!',bg:string)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d')!;g.save();g.translate(32,32);g.rotate(-.07);g.fillStyle=PITCH.ink;g.fillRect(-22,-18,50,42);g.fillRect(-27,-23,50,42);g.fillStyle=PITCH.card;g.fillRect(-24,-20,44,36);g.fillStyle=bg;g.fillRect(-24,-20,44,8);g.strokeStyle=g.fillStyle=bg;g.lineWidth=5;g.lineCap=g.lineJoin='round';
+ const intentCanvas=(glyph:'up'|'back'|'!',bg:string)=>{const c=gameCanvas();c.width=c.height=64;const g=c.getContext('2d')!;g.save();g.translate(32,32);g.rotate(-.07);g.fillStyle=PITCH.ink;g.fillRect(-22,-18,50,42);g.fillRect(-27,-23,50,42);g.fillStyle=PITCH.card;g.fillRect(-24,-20,44,36);g.fillStyle=bg;g.fillRect(-24,-20,44,8);g.strokeStyle=g.fillStyle=bg;g.lineWidth=5;g.lineCap=g.lineJoin='round';
   // Pass 2: the marks are drawn, not typed (an arrow glyph can come out as an emoji on Android).
   if(glyph==='!'){g.font='800 30px "Arial Rounded MT Bold",system-ui,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('!',0,5);}
   else if(glyph==='up'){g.beginPath();g.moveTo(0,16);g.lineTo(0,-4);g.stroke();g.beginPath();g.moveTo(-9,2);g.lineTo(0,-8);g.lineTo(9,2);g.stroke();g.lineWidth=3;g.setLineDash([5,5]);g.beginPath();g.moveTo(-16,16);g.lineTo(16,16);g.stroke();}

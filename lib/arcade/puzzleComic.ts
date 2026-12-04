@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {gameCanvas} from './gameCanvas';/* in-page games: offscreen canvases freed on close (lib/arcade/gameCanvas.ts) */
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {PITCH,GROUND_Y,PUZZLE_SUN,pitchRandom} from './looks/puzzle';
 import {inkedPart,partAt,tint} from './comic/ink';
@@ -17,7 +18,7 @@ export const MARK={ring:0,hatch:1,cross:2,smudge:3,dashRing:4,ticks:5,streak:6,b
 export type MarkCell=typeof MARK[keyof typeof MARK];
 const CELL=128,COLS=4,ROWS=2,INK=PITCH.ink;
 export function marksAtlas(){
- const c=document.createElement('canvas');c.width=CELL*COLS;c.height=CELL*ROWS;const g=c.getContext('2d')!,rnd=pitchRandom(211);
+ const c=gameCanvas();c.width=CELL*COLS;c.height=CELL*ROWS;const g=c.getContext('2d')!,rnd=pitchRandom(211);
  const at=(cell:number)=>({x:(cell%COLS)*CELL+CELL/2,y:Math.floor(cell/COLS)*CELL+CELL/2});
  g.lineCap='round';g.lineJoin='round';
  /** One brush stroke: a fat ink pass under a white core. */
@@ -62,7 +63,7 @@ export function ribbonGeometry(points:number){const r=cellRect(MARK.streak,14),g
 /** Number badges: a tilted comic caption disc with an ink ring and a hard offset shadow, one 64 px cell per team and number (1-20). 8 x 8 cells. */
 export const FLAG_TEAMS=['attack','defend','keeper'] as const;export type FlagTeam=typeof FLAG_TEAMS[number];
 export function flagAtlas(){
- const S=64,c=document.createElement('canvas');c.width=c.height=S*8;const g=c.getContext('2d')!;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+ const S=64,c=gameCanvas();c.width=c.height=S*8;const g=c.getContext('2d')!;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
  const fill={attack:PITCH.attack,defend:PITCH.defend,keeper:PITCH.keeper},num={attack:PITCH.ink,defend:PITCH.card,keeper:PITCH.card};
  FLAG_TEAMS.forEach((team,t)=>{for(let n=1;n<=20;n++){if(team==='keeper'&&n>1)break;const i=t*20+n-1,x=(i%8)*S+S/2,y=Math.floor(i/8)*S;
   g.fillStyle=PITCH.ink;g.beginPath();g.moveTo(x-7,y+44);g.lineTo(x+1,y+62);g.lineTo(x+9,y+44);g.closePath();g.fill();// the tail that points at the player
