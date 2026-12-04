@@ -12,11 +12,24 @@ const D='/es/learn/soccer-drills/',R='/es/learn/soccer-rules/',T='/es/learn/socc
 
 export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
  // ---- reglas -------------------------------------------------------------------------------------------------------------------
+ 'throw-in':{id:'ejemplo',title:'Un ejemplo: cuatro saques de banda en un partido de fútbol 7',
+  paras:['Así se juzgan cuatro saques de banda de un mismo partido de U10. En todos, el árbitro mira lo mismo: los pies, las dos manos y que el balón salga desde detrás de la cabeza.',
+   'Primero: Lucía saca con el pie derecho sobre la línea y el izquierdo fuera de la cancha. Es correcto. Un rival se le planta a un metro para taparla, y eso no se puede: tiene que estar al menos a 2 metros del punto del saque. Si no se aparta, el árbitro puede mostrarle la tarjeta amarilla.',
+   'Segundo: Tomás levanta el pie de atrás justo al soltar el balón. El balón entra en la cancha, así que el saque pasa al otro equipo, desde el mismo sitio.',
+   'Tercero: el saque de Ana bota fuera y el balón nunca entra en la cancha. Ese saque se repite, y lo vuelve a hacer su equipo.',
+   'Cuarto: Mateo lanza fuerte hacia el área rival y el balón entra directo en el arco sin que nadie lo toque. No es gol: es saque de meta para el otro equipo. Si entrara directo en su propio arco, sería saque de esquina para el rival.'],
+  links:[{path:D+'throw-in-game',name:'El juego del saque de banda: practicarlo en parejas y en un 3v3'},{path:R+'goal-kick',name:'Saque de meta: la regla'},{path:R+'corner-kick',name:'Saque de esquina: la regla'}]},
  // ---- posiciones ---------------------------------------------------------------------------------------------------------------
  // ---- palabras ------------------------------------------------------------------------------------------------------------------
  // ---- formaciones y comparaciones ---------------------------------------------------------------------------------------------
  // ---- guía de ejercicios ---------------------------------------------------------------------------------------------------------
  // ---- ejercicios ---------------------------------------------------------------------------------------------------------------
+ 'throw-in-game':{id:'ejemplo',title:'Un ejemplo: el 3v3 de saques de banda, saque a saque',
+  paras:['Seis jugadores de U10 juegan 3v3. Cada vez que el balón sale, por cualquier línea, se sigue con un saque de banda.',
+   'Primer saque: Nico levanta el pie de atrás al soltar el balón. El entrenador para y dice solo «los dos pies abajo», y el saque pasa al otro equipo, como en un partido.',
+   'Segundo saque: Nico saca bien, pero sus dos compañeros están quietos y marcados. Lanza a los pies de uno y el rival se lo quita. Desde entonces, antes de cada saque, un compañero se acerca corriendo y el otro se aleja: uno corto y uno largo.',
+   'Tercer saque: Nico lanza al corto, entra en la cancha y recibe la devolución. Ya son tres contra tres otra vez. Puede tocar el balón porque antes lo tocó su compañero; si lo hubiera tocado él dos veces seguidas, sería tiro libre indirecto para el rival.'],
+  links:[{path:R+'throw-in',name:'Saque de banda: la regla'},{path:D+'thigh-and-chest-control',name:'Control con muslo y pecho'},{path:D+'give-and-go',name:'La pared: el ejercicio'}]},
  // ---- tablas de medidas y formatos --------------------------------------------------------------------------------------------
 
 };
