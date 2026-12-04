@@ -47,4 +47,11 @@ export const LESSON_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['Same movement, two different answers. The runner keeps running even when the ball goes to the pivot, because that run is what kept the last defender away.',
    'The trailing-option lesson is a counterattack, where you arrive late behind the first runners. Here the defence is already set, and you make the space yourself.'],
   links:[{path:T+'pivot',name:'Pivot: the futsal target player'},{path:T+'third-man-run',name:'Third-man run: the runner who gets the ball after the pivot'},{path:F+'futsal-3-1',name:'Futsal 3-1: the formation with one pivot'}]},
+ gapf_farpostdefense:{id:'far-runner-switch',title:'Who checks the far runner, before and after a switch',
+  intro:'The far-side defender’s first job is the runner across goal, not the ball. Stand goal-side of that runner, close enough to follow them, and turn your head between the ball and the runner. When the ball is switched, the two alas swap jobs.',
+  head:['Where the ball is','Slows the ball','Checks the far-post runner','In the middle'],
+  rows:[['On our left','Left ala','Right ala','Fixo'],['Switched to our right','Right ala','Left ala','Fixo'],['Carried wider on the right','Right ala, delaying','Left ala, still with the runner','Fixo; the goalkeeper moves across']],
+  paras:['The common mistake is the right ala watching the dribbler and drifting towards the ball. One pass across goal, and the runner at the far post is alone with an open net.',
+   'This is different from delay and cover, where both defenders work around the ball. Here one defender has to stay away from the ball on purpose, and that is the harder habit to learn.'],
+  links:[{path:T+'far-post',name:'Far post: what it means'},{path:T+'goal-side',name:'Goal-side: between the runner and your goal'},{path:D+'recover-goal-side',name:'Recover goal-side drill'}]},
 };
