@@ -271,10 +271,13 @@ async function session(profile, query, mode, variant = 'normal') {
       if (c.opt.sabotage) { res.sabotage = await ev(p, () => ({ town: window.__ipSabotage(60, -40, 90, 'hide'), lighthouse: window.__ipSabotage(343, 68, 25, 'dispose') })); }
       if (c.opt['reload-mid']) { await p.reload({ waitUntil: 'domcontentloaded' }); loads++; res.reload = await playIn(p); await p.waitForTimeout(6000); }
     };
+const gapsOn = () => p.evaluate(() => { const g = window.__ipGaps = { n: 0, worst: 0, over: 0, frames: 0, t0: performance.now() }; let last = performance.now(); const tick = now => { if (window.__ipGaps !== g) return; const dt = now - last; last = now; g.frames++; if (dt > 100) { g.n++; g.over += dt; } if (dt > g.worst) g.worst = dt; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }).catch(() => {});
+    const gapsRead = () => p.evaluate(() => { const g = window.__ipGaps; return g ? { gaps100: g.n, frozenMs: Math.round(g.over), worstMs: Math.round(g.worst), frames: g.frames, s: +((performance.now() - g.t0) / 1000).toFixed(0) } : null; }).catch(() => null);
+    if (c.opt.landing) await gapsOn(); // rc-lag12 (Dec 4 2026): frame gaps > 100 ms during the flight + landing, then while standing / walking after it
     res.flight = await fly(p, MIN * 60000, { boost: true, onHalf: (c.opt.sabotage || c.opt['reload-mid']) ? onHalf : null }); say('  flight', JSON.stringify(res.flight));
     if (c.opt.landing) { // area-refill: the phone's flight, then the landing timeline (no inventories)
       const after = typeof c.opt.landing === 'string' ? c.opt.landing : 'stand';
-      res.back = await flyTo(p, ...LANDING); say('  landed', JSON.stringify(res.back)); res.after = after; res.timeline = []; const tL = Date.now();
+      res.back = await flyTo(p, ...LANDING); res.flightGaps = await gapsRead(); await gapsOn(); say('  landed', JSON.stringify(res.back), 'flight gaps', JSON.stringify(res.flightGaps)); res.after = after; res.timeline = []; const tL = Date.now();
       let walking = null;
       for (const at of [0, 2, 10, 30, 60, 120]) {
         while (Date.now() - tL < at * 1000) await p.waitForTimeout(100);
@@ -283,6 +286,7 @@ async function session(profile, query, mode, variant = 'normal') {
         if (at === 2 && after === 'walk') walking = (async () => { const pts = [[100, -20], [60, -20], [60, -52], [100, -52.8]]; for (let i = 0; Date.now() - tL < 118000; i++) await flyTo(p, ...pts[i % pts.length], 20000).catch(() => {}); })(); // walk mode: steer on foot
       }
       if (walking) await walking.catch(() => {});
+      res.afterGaps = await gapsRead();
       const tl = res.timeline, at = k => tl.find(r => r.at === k) || {};
       for (const k of [10, 30, 60, 120]) { const r = at(k); if ((r.ring || 0) + (r.view || 0) > 0) res.rows.push({ spot: '(landing)', kind: `empty chunks near the player at +${k} s (ring / view)`, expected: 0, C: `${r.ring} / ${r.view} ${JSON.stringify(r.why || {}).slice(0, 160)}`, vs: '-' }); }
       res.ms = Date.now() - t0; res.errs = w.errs; return res;
@@ -354,6 +358,7 @@ L.run('island-presence', async () => {
     say(`profile ${prof} ${v}`); const r = await session(prof, c.str('query', ''), 'tour', v); all.push(r);
     console.log(`  ${prof} ${v} ${r.rows.length ? 'FAIL ' + r.rows.length : 'PASS'} ${(r.ms / 1000).toFixed(0)} s path ${r.path} area-load ${JSON.stringify(r.areaLoad)} laps ${r.flight ? r.flight.laps : '-'} train ${r.train ? r.train.rode : '-'} room ${JSON.stringify(r.room)}`);
     const em = e => e && !e.__err ? `r${e.ring}/v${e.view}/n${e.n200}` : '-';
+    if (r.flightGaps) console.log(`    frame gaps > 100 ms: flight + landing ${JSON.stringify(r.flightGaps)} after landing ${JSON.stringify(r.afterGaps)}; fills / releases / resident at +2 / +30 / +120 s: ${(r.timeline || []).filter(t => t.at === 2 || t.at === 30 || t.at === 120).map(t => t.area ? t.area.fills + '/' + t.area.releases + ' ' + t.area.residentMB + 'MB' : '-').join(' -> ')}`);
     console.log(`    empty near the player (ring / view / 200 m): ${r.timeline ? r.timeline.map(t => '+' + t.at + 's ' + em(t)).join(' ') : 'B ' + em(r.emptyB) + ' C ' + em(r.emptyC)}`);
     out(`    ${r.profile} ${r.variant} flight ${JSON.stringify(r.flight)} chute ${JSON.stringify(r.chute)} train ${JSON.stringify(r.train)} loads ${r.loads} ${r.notes.join('; ')}`);
     if (r.rows.length) { console.log(`FAIL ${r.profile} ${r.variant} (${r.path}):`); console.log(L.table(r.rows, ['spot', 'kind', 'expected', 'A', 'B', 'C', 'vs'])); if (r.shots.length) console.log('shots: ' + path.dirname(r.shots[0])); }
