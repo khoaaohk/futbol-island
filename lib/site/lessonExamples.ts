@@ -54,4 +54,13 @@ export const LESSON_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['The common mistake is the right ala watching the dribbler and drifting towards the ball. One pass across goal, and the runner at the far post is alone with an open net.',
    'This is different from delay and cover, where both defenders work around the ball. Here one defender has to stay away from the ball on purpose, and that is the harder habit to learn.'],
   links:[{path:T+'far-post',name:'Far post: what it means'},{path:T+'goal-side',name:'Goal-side: between the runner and your goal'},{path:D+'recover-goal-side',name:'Recover goal-side drill'}]},
+ next9_singleholder:{id:'holder-counting',title:'Count the players: why the holder needs help',
+  intro:'In a 9v9 3-1-3-1, one holding midfielder plays in front of three defenders. When the team loses the ball, the central attacking midfielder drops beside the holder for a moment, then goes back up as soon as the ball is won.',
+  head:['Moment','Blue attacks with','We defend with','In the middle'],
+  rows:[['We have just lost the ball','Three forwards and two midfielders','Three defenders and the holder','Two Blue midfielders against one holder'],
+   ['Our attacking midfielder drops','The same five','Three defenders, the holder and the attacking midfielder','Two against two'],
+   ['Our centre back wins the ball','Blue runs back','The holder offers a short pass','The attacking midfielder goes higher again']],
+  paras:['The numbers fit a 9v9 game: eight field players a side. A team in a 3-2-3 has two central midfielders and three forwards, so against it our back three each have a forward and the holder would be alone.',
+   'The other midfielders do their own jobs. The left one slows the ball, and the right one runs back on its own side, so the attacking midfielder is the only one who can reach the middle in time.'],
+  links:[{path:F+'9v9-3-1-3-1',name:'The 9v9 3-1-3-1 formation'},{path:'/learn/soccer-positions/defensive-midfielder',name:'Defensive midfielder: the holder’s job'},{path:'/tools/9v9-lineup-builder',name:'9v9 lineup builder'}]},
 };
