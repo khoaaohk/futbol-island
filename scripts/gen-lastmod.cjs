@@ -112,7 +112,11 @@ function build(){
  // lib/site/lastmodPins.json (Dec 1 2026): pages whose rendered content is identical to what is live keep the live date even though a
  // family file they share was touched for a sibling page. Remove a pin when its page really changes. Never later than the family date.
  const pins=fs.existsSync(PINS)?JSON.parse(fs.readFileSync(PINS,'utf8')):{};
- for(const {path:p} of [...sitePaths(),...unlisted]){const deps=(DEPS.find(([re])=>re.test(p))||[,[]])[1],fam=dateOf([...routeFiles(p),...deps].sort());
+ const ESX='lib/i18n/es/examples.ts',ESX_KEYS=new Set(Object.keys(load(path.join(root,ESX)).EXAMPLES_ES)),ES_TWIN=load(path.join(root,'lib/i18n/esPaths.ts')).hasEs;
+ for(const {path:p} of [...sitePaths(),...unlisted]){const deps=(DEPS.find(([re])=>re.test(p))||[,[]])[1];let fam=dateOf([...routeFiles(p),...deps].sort());
+  // Dec 4 2026 (not-indexed pass, batch 3): a page whose Spanish twin has its own worked example (lib/i18n/es/examples.ts, keyed by slug)
+  // shares that file's date too, so the shared sitemap date can move when only the Spanish page changed. Its fingerprint still decides.
+  {const seg=p.split('/').filter(Boolean).pop();if(seg&&ESX_KEYS.has(seg)&&ES_TWIN(p)){const dx=dateOf([ESX]);if(dx>fam)fam=dx;}}
   const h=fingerprint(p,deps),pin=pins[p]&&pins[p]<=fam?pins[p]:null;if(!h){out[p]=pin||fam;continue;}
   const d=pin||(prev[p]&&prev[p][0]===h&&prev[p][1]<=fam?prev[p][1]:fam);out[p]=d;entries[p]=[h,d];}
  build.entries=entries;

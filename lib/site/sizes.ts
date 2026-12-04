@@ -1,3 +1,4 @@
+import type {RuleExtra} from './rules';
 import {lessonById,type SiteLesson} from './lessons';
 import type {Faq} from './safety';
 import {FAMILY_CHECKED,longDate} from './checked';
@@ -38,7 +39,8 @@ export const SIZES_CHECKED=longDate(FAMILY_CHECKED.sizes);
 export type Table={id:string;title:string;intro?:string;head:string[];rows:string[][];note:string};
 export type ChartSection={id:string;title:string;items:string[]};
 export type ChartPage={slug:string;path:string;crumb:string;blurb:string;title:string;h1:string;description:string;lead:string;more:string;tables:Table[];sections:ChartSection[];fields?:boolean;
- faq:Faq[];lessons:SiteLesson[];links:{path:string;name:string;line:string}[];picture:string;pictureTitle:string;pictureSub:string};
+ faq:Faq[];lessons:SiteLesson[];links:{path:string;name:string;line:string}[];picture:string;pictureTitle:string;pictureSub:string;
+ /** Optional (Dec 4 2026, not-indexed pass batch 3): a worked example for this page only (GuideParts RuleExtraSection). English only. */example?:RuleExtra};
 const pick=(ids:string[])=>ids.map(id=>{const l=lessonById(id);if(!l)throw new Error(`size chart lesson ${id} is not in the lesson catalog`);return l;});
 const LEAGUE=`Typical US youth standards for the ${SIZES_SEASON} season; your league may differ. Checked on ${SIZES_CHECKED}.`;
 const BALL={path:'/learn/soccer-ball-size-by-age',name:'Soccer ball size by age',line:'Size 3, 4 or 5 for each age group, with a chart'};

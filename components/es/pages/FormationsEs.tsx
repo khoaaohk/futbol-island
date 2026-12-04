@@ -1,4 +1,6 @@
 import KeepReading from '@/components/site/KeepReading';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
+import {esExample} from '@/lib/i18n/es/examples';
 import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import {withMesh} from '@/lib/site/mesh';
@@ -117,6 +119,7 @@ export function FormationEsPage({f}:{f:EsFormation}){
    </div>
   </Section>
   <Section id="suits" title="A quién le sirve"><p>{f.suits}</p></Section>
+  {esExample(f.slug)&&<RuleExtraSection x={esExample(f.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   <QA id="faq" title={`Preguntas sobre el ${f.shapeEs}`} faq={f.faq}/>
   <EsCoachNotes name={f.name} notes={f.notes}/>
   {f.sources&&<Section id="sources" title="Fuentes">
@@ -206,6 +209,7 @@ export function CompareEsPage({c}:{c:EsComparison}){
   </Section>
   <Section id="fit" title="¿Cuál le queda a tu equipo?"><Bullets items={c.fit}/></Section>
   <Section id="switching" title="Cómo pasar de una a otra"><Bullets items={c.switching}/></Section>
+  {esExample(c.slug)&&<RuleExtraSection x={esExample(c.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   <QA id="faq" title="Preguntas" faq={c.faq}/>
   <KeepReading lang="es" title="Lee cada una, y más" groups={withMesh([{id:'related',links:[...links,...extra]}],c.path,'es')}/>
   <EsGuideEnd checked={pos?FAMILY_CHECKED.positions:FAMILY_CHECKED.formations}/>

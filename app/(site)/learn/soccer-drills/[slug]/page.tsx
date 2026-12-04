@@ -15,7 +15,7 @@ import {DRILL_GUIDES,SKILL_GUIDES,drillGuideBySlug,guidesForDrill,type DrillGuid
 import {PLANS_HUB,plansForAge,plansForDrill} from '@/lib/site/plans';
 import {diagramUrl,guideCrumbs} from '@/lib/site/guides';
 import {FAMILY_CHECKED} from '@/lib/site/checked';
-import {Bullets,CoachNotesSection,DataTable,GuideEnd,GuideIntro,LinkList,Section} from '@/lib/site/GuideParts';
+import {Bullets,CoachNotesSection,DataTable,GuideEnd,GuideIntro,LinkList,RuleExtraSection,Section} from '@/lib/site/GuideParts';
 import {DrillList,GridFigure,Steps} from '@/lib/site/DrillParts';
 import {Checklist,Glance} from '@/components/site/PageParts';
 import {lessonPath} from '@/lib/site/lessons';
@@ -66,6 +66,7 @@ function DrillPage({d}:{d:Drill}){
    <p>{d.game}</p>
    <p>The lesson that teaches it: <a href={lessonPath(d.cta.id)}>{d.cta.title}</a>.</p>
   </Section>
+  {d.example&&<RuleExtraSection x={d.example}/>/* Dec 4 2026 (not-indexed pass, batch 3): the page's own worked example */}
   <CoachNotesSection name={d.name} notes={{ages:drillAgeNotes(d)}}/>
   {d.home&&<Section id="home" title="Do it at home"><p>{d.home}</p></Section>}
   <QA id="faq" title={`Questions about ${d.name}`} faq={d.faq}/>
