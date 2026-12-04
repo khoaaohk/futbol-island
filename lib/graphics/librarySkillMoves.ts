@@ -328,16 +328,18 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.5,name:'Second touch',say:'Before the ball runs away, the inside of your other foot meets it and pushes it forward, past the defender.',show:.57},
         {p:.64,name:'Burst away',say:'Run after the ball into the space the defender left, and lift your head to look for the next pass.',show:.86},
       ]},
-    hold:[0,1,.36,1,.38,-1,.62,-1,.66,1,.78,1,.82,0],
+    // (dec4h) jogs in at 2.5 m/s (entryV); the ball rolls in from the first frame at 1.1 m/s (rollBall); the other foot is keyed to plant
+    // wide of the ball as the bean brakes into the first touch; defender 0.42 m further (touch times, speeds and shuffle unchanged).
+    hold:[0,0,.12,0,.13,1,.36,1,.38,-1,.62,-1,.66,1,.78,1,.82,0],
     s:{w:[0,0,.08,0,.14,1,.38,1,.46,0],x:[.14,.12,.24,.3,.3016,PIN,.36,.18],z:[.14,.04,.24,.26,.3016,PIN,.36,.3],lift:[.14,0,.22,.07,.3016,PIN,.33,.04,.36,0],toe:[.2,0,.3,-.05,.36,0],yaw:[.2,0,.3,.4,.36,.2],roll:[.2,0,.3,.2,.36,0]},
-    o:{w:[.37,0,.42,1,.7,1,.78,0],x:[.42,-.12,.5,-.3,.5556,PIN,.66,-.2],z:[.42,-.1,.5,.2,.5556,PIN,.66,.34],lift:[.42,0,.49,.07,.5556,PIN,.6,.04,.66,0],yaw:[.42,0,.56,.4,.63,.4,.72,.1],roll:[.42,0,.56,.2,.63,.2,.72,0]},
+    o:{w:[.02,0,.08,1,.7,1,.78,0],x:[.05,-.13,.11,-.18,.36,-.2,.42,-.12,.5,-.3,.5556,PIN,.66,-.2],z:[.05,.1,.11,.2,.36,-.06,.42,-.1,.5,.2,.5556,PIN,.66,.34],lift:[.05,.03,.08,.04,.11,0,.36,0,.42,0,.49,.07,.5556,PIN,.6,.04,.66,0],yaw:[.42,0,.56,.4,.63,.4,.72,.1],roll:[.42,0,.56,.2,.63,.2,.72,0]},
     body:{pelvisDrop:[0,0,.2,.08,.6,.08,.74,.02,1,0],torsoRoll:[0,0,.2,-.05,.4,.12,.6,.1,1,0],torsoYaw:[0,0,.3,-.12,.56,.1,1,0],torsoPitch:[0,.08,.3,.14,.6,.14,1,.08],headPitch:[0,.35,.6,.35,.8,.1,1,0]},
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.3,-.2,.56,.2,.8,-.3],sz:[0,.2,.3,.5,.56,.55,.74,.25],el:[0,-.6,.56,-.9,.8,-1.2]},
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.3,.2,.56,-.2,.8,.2],sz:[0,.2,.3,.55,.56,.4],el:[0,-.6,.56,-.9]},
-    flow:true,heading:[0,0,.6,0,1,-.3],travelX:[0,0,.3,0,.56,-.3,.66,-.33,1.3,-.56],travelZ:[0,0,.3,.1,.56,.18,.66,.24,1.3,1.269],
+    flow:true,entryV:[0,2.5],heading:[0,0,.6,0,1,-.3],travelX:[0,0,.3,0,.56,-.3,.66,-.33,1.3,-.56],travelZ:[0,0,.1,.24,.2,.41,.3,.52,.56,.6,.66,.66,1.3,1.689],
     // (dec4g, after the Dec 4 audit) the ball from PHYSICS: it rolls in, the first inside touch sends it across at ~2 m/s and it keeps
     // rolling (slowing only on the grass) into the second touch, which pushes it on past the tackle at ~2.1 m/s
-    ball:rollBall(1.05,0,.1,.5,0,.6,[[.3016,-2.06,.36],[.5556,-.57,2.06]]),squash:[[.3,.6],[.56,.6]],
+    ball:rollBall(1.05,0,.1,.75,0,1.14,[[.3016,-2.06,.36],[.5556,-.57,2.06]]),squash:[[.3,.6],[.56,.6]],
   },
   // Elastico (flip-flap): the outside of the boot pushes the ball out and the hips go with it; the boot stays behind the ball,
   // the ankle turns from toe-in to toe-out and the inside of the same boot snaps it back across (polish 5: knees bent, no lunge).
@@ -865,7 +867,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   scissors:{keys:[[0,0,1.7,PI,'set'],[.3,0,1.32,PI,'set'],[.43,-.18,1.2,PI+.05,'lean-'],[.56,-.22,1.2,PI,'lean-'],[.67,-.15,1.3,PI-.4,'set'],[.84,.05,1.75,PI-1.1,'chase'],[1,.15,2.05,PI-1.25,'chase']]},
   // steps in to tackle: closes from the front on the ball's side and stabs a foot at it; the first touch has already taken the ball
   // across and the second one past it, so the defender is left stuck on the wrong side, turns late and chases across.
-  croqueta:{keys:[[0,.32,1.65,PI,'set'],[.18,.32,1.4,PI,'set'],[.32,.3,1.16,PI+.1,'lunge'],[.46,.3,1.14,PI+.1,'lunge'],[.6,.32,1.3,PI+.4,'set'],[.8,.3,1.4,PI+1.1,'chase'],[1,.4,1.5,PI+1.4,'chase']]},
+  croqueta:{keys:[[0,.32,2.07,PI,'set'],[.18,.32,1.82,PI,'set'],[.32,.3,1.58,PI+.1,'lunge'],[.46,.3,1.56,PI+.1,'lunge'],[.6,.32,1.72,PI+.4,'set'],[.8,.3,1.82,PI+1.1,'chase'],[1,.4,1.92,PI+1.4,'chase']]},
   // presses you close from the front, on the side away from the spin, and stabs a foot at the ball as the sole takes it; the
   // spin puts the attacker's back between them and the ball, then the attacker comes out on the other side and goes past; the
   // defender turns late and chases.
