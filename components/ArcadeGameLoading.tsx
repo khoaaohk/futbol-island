@@ -1,4 +1,5 @@
 'use client';
+import {carryQuery} from '@/lib/carryQuery';
 import {arcadeCabinets,arcadeUnplaced,type ArcadePlayableId} from '@/lib/arcade/arcadeCatalog';
 import {NavigationButton} from './DoneButton';
 import styles from './ArcadeLoading.module.css';
@@ -11,7 +12,7 @@ import styles from './ArcadeLoading.module.css';
 export default function ArcadeGameLoading({game}:{game:ArcadePlayableId}){
  const name=[...arcadeCabinets,...arcadeUnplaced].find(c=>c.id===game)!.name;
  return <div className={styles.screen} data-arcade-game-loading={game}>
-  <div className={styles.gameBack}><NavigationButton back label="Back" data-arcade-loading-back onNavigate={()=>window.location.assign('/arcade')}/></div>
+  <div className={styles.gameBack}><NavigationButton back label="Back" data-arcade-loading-back onNavigate={()=>window.location.assign(carryQuery('/arcade'))}/></div>
   <div className={`${styles.copy} ${styles.gameCopy}`} role="status" aria-label={`Loading ${name}`}>
    <h2>{name}</h2>
    <span className="island-loading-track" aria-hidden="true"><span/></span>

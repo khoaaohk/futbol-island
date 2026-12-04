@@ -1,5 +1,6 @@
 'use client';
-import {keepMuCoop} from '@/lib/muCoop';
+import {carryQuery,withMuReturn} from '@/lib/carryQuery';
+import {lagOn} from '@/lib/lagSwitches';
 import {ARCADE_EXIT_EVENT} from './RotateLock';
 import dynamic from 'next/dynamic';
 import {retryImport} from '@/lib/retryImport';
@@ -69,8 +70,9 @@ function trackArcadeGame(game:string|null){if(!game)return;countArcadeGame(game)
 /** `?look=comic` (and a review `&time=`) stays on the room's own URL rewrites, so a reload after a game keeps the look (as withComicQuery in lib/graphics/comicRoomLook.ts; local so the room shell does not import three). */
 /** Rooms R5: the in-page switch (`room_inpage`, lib/rooms/roomSwitch.ts) rides along a trip out of the island page (a game, then the room,
  *  then Exit back to /play), so the island the player comes back to still has it; absent = the URL unchanged (switch off pinned). */
-const keepSwitch=(url:string)=>{try{const v=new URLSearchParams(location.search).get('room_inpage');return v&&v!=='0'&&!url.includes('room_inpage=')?`${url}${url.includes('?')?'&':'?'}room_inpage=${encodeURIComponent(v)}`:url;}catch{return url;}};
-const keepLook=(url:string)=>{url=keepSwitch(url);try{const q=new URLSearchParams(location.search);if(q.get('look')!=='comic')return url;const t=q.get('time');return `${url}${url.includes('?')?'&':'?'}look=comic${t?`&time=${t}`:''}`;}catch{return url;}};
+/* Dec 3 2026 (MU-RETURN-DEC3.md): one allow-list (lib/carryQuery.ts) replaces the room's own keepSwitch / keepLook: the game URL rewrites
+ *  below kept only room_inpage + look, so a test switch (mu_coop, lag_*, pb_*, beacon ...) was gone by the time Exit built the /play URL. */
+const keepLook=(url:string)=>carryQuery(url);
 /** Rooms R5 (in-page Arcade room, lib/rooms/arcadeRoomModule.ts): the SAME room UI over the island canvas. The scene is prepared by the
  *  room host on the island's renderer (already drawing at the swap); Exit / walking out -> onLeave (no navigation, no island reload);
  *  a cabinet's Play -> the game's own page (/arcade?game=<id>) as from the /arcade page; the party stays the island's (no second
@@ -106,7 +108,7 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
   if(hosted&&destination==='/play?from=arcade'){exitTimer.current=setTimeout(()=>hosted.onLeave(),0)/* rooms-door: hand over at once; RoomLayer draws the door light */;return;}/* rooms R5: back to the island in-page */
   if(hosted&&destination.startsWith('/play?from=arcade&store=')){/* rc-on (Dec 2 2026): the Coins panel's Store: back to the island in-page, then the island opens its store (Town 'fi:island-store'), no island reload */const store=new URLSearchParams(destination.split('?')[1]).get('store')??'';exitTimer.current=setTimeout(()=>{hosted.onLeave();setTimeout(()=>{try{window.dispatchEvent(new CustomEvent('fi:island-store',{detail:store}));}catch{/* old browser: the island stays */}},700);},0)/* rooms-door: hand over at once; RoomLayer draws the door light */;return;}
   if(hosted)hosted.onDepart?.();/* rooms-door: a game page follows: the door light covers until it goes (no black fade in-page) */
-  destination=keepSwitch(destination);exitTimer.current=setTimeout(()=>{/* the comic look follows the player out (the helper is in the room scene's chunk, already loaded) */import('@/lib/graphics/comicRoomLook').then(m=>window.location.assign(m.withComicQuery(destination))).catch(()=>window.location.assign(keepMuCoop(destination)));},matchMedia('(prefers-reduced-motion:reduce)').matches?60:hosted?180:360);};
+  destination=carryQuery(destination);if(!hosted)destination=withMuReturn(destination,lagOn('mureturn'));/* lag_mureturn (dark): the arcade PAGE's return to /play takes the COOP path */exitTimer.current=setTimeout(()=>{/* the comic look follows the player out (the helper is in the room scene's chunk, already loaded) */import('@/lib/graphics/comicRoomLook').then(m=>window.location.assign(m.withComicQuery(destination))).catch(()=>window.location.assign(carryQuery(destination)));},matchMedia('(prefers-reduced-motion:reduce)').matches?60:hosted?180:360);};
  useEffect(()=>()=>{if(exitTimer.current)clearTimeout(exitTimer.current);},[]);
  useEffect(()=>active?installGameGuard():undefined,[active]);// no Copy / Search with Google bar, magnifier or pinch zoom while a cabinet is open
  useEffect(()=>{if(hosted){setQueryReady(true);return;}/* rooms R5: the island's URL never opens a game in-page */const q=new URLSearchParams(location.search),raw=q.get('game'),id=raw==='live'?'kitrush':raw==='holdtheline'?'popup'/* Nov 22 2026: Hold the Line retired; its old links open Pop-Up Shot, which took its machine */:raw;/* old Strikers links open Kit Rush */if(arcadeCabinets.some(c=>c.id===id)||arcadeUnplaced.some(c=>c.id===id)){/* Nov 14 2026: ?today=1 (the Welcome back note's suggestion) opens today's challenge, like the Today card */if(q.get('today')==='1'&&(TODAY_CABINETS as readonly string[]).includes(id!))requestTodayLaunch(id as TodayCabinet);const mode=q.get('mode');if(mode)requestModeLaunch(id!,mode);/* Nov 15 2026: an elite tier */setGame(id as ArcadePlayableId);}setQueryReady(true);},[]);

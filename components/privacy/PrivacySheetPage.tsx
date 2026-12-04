@@ -1,4 +1,5 @@
 'use client';
+import {carryQuery} from '@/lib/carryQuery';
 import {keepMuCoop} from '@/lib/muCoop';
 import {BackButton} from '../BackButton';
 import shell from '../ModalShell.module.css';
@@ -15,7 +16,7 @@ export default function PrivacySheetPage(){
  const back=()=>{
   let same=false;
   try{same=!!document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1;}catch{}
-  if(same)history.back();else location.assign(keepMuCoop('/play'));
+  if(same)history.back();else location.assign(carryQuery(keepMuCoop('/play')));
  };
  return <main style={{minHeight:'100dvh',background:'#f7f0db'}}>
   <section className={`${shell.shell} ${shell.drawer} ${title.grownSheet}`} aria-labelledby="privacy-title" style={{maxHeight:'none',minHeight:'100dvh',height:'auto'}}>

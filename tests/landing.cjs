@@ -50,7 +50,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  {const lp=path.join(ROOT,'app/(site)/learn/page.tsx');/* seo-extras: /learn?q= is the noindex search, never the tour */
  assert(fs.existsSync(path.join(ROOT,'app/(site)/page.tsx'))&&(!fs.existsSync(lp)||/LearnSearch/.test(fs.readFileSync(lp,'utf8'))&&!/LearnTour|learn\.module\.css/.test(fs.readFileSync(lp,'utf8'))),'the tour is the home page');}
  assert.match(read('components/landing/LandingBack.tsx'),/window\.location\.assign\('\/'\)/,'the title screen Back goes to the home page /');
- assert.match(adapter,/window\.history\.replaceState\(window\.history\.state,'','\/play'\)/,'a restored save reloads /play');
+ assert.match(adapter,/window\.history\.replaceState\(window\.history\.state,'',carryQuery\('\/play'\)\)/,'a restored save reloads /play (test switches kept: lib/carryQuery.ts)');///,'a restored save reloads /play');
  for(const [f,v] of [['lib/shop/shopDoors.ts',"SHOP_RETURN_URL='/play?from=shop'"],['lib/konbini/konbiniDoors.ts',"KONBINI_RETURN_URL='/play?from=konbini'"],['lib/museum/museumDoors.ts',"MUSEUM_RETURN_URL='/play?from=museum'"],
   ['components/ArcadeRoom.tsx',"destination='/play?from=arcade'"],['lib/multiplayer/invite.ts','/play?party=${code}']])assert(read(f).includes(v),`${f}: ${v}`);
  const all=[];const walk=d=>{for(const e of fs.readdirSync(path.join(ROOT,d),{withFileTypes:true})){const f=`${d}/${e.name}`;if(e.isDirectory())walk(f);else if(/\.tsx?$/.test(e.name))all.push(f);}};
@@ -99,7 +99,7 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  assert.match(adapter,/export \{isSavingAvailable,getLocalCode\} from '@\/lib\/saves\/client';/);
  assert.match(adapter,/<RealCreate required autoStart /,'create: required (no "Not now"), starts on the Start tap');
  assert.match(adapter,/<RealRestore required /);
- assert.match(adapter,/if\(restored\)\{window\.history\.replaceState\(window\.history\.state,'','\/play'\);/,'a restore reloads a bare /play (no ?coffee=thanks counted twice)');
+ assert.match(adapter,/if\(restored\)\{window\.history\.replaceState\(window\.history\.state,'',carryQuery\('\/play'\)\);/,'a restore reloads a bare /play (no ?coffee=thanks counted twice)');
  assert.match(adapter,/ onPlay=\{onPlay\}/,'the water loader runs before the save is applied');
  for(const f of tsx.filter(f=>!f.endsWith('saveCodeAdapter.tsx')))assert(!/from '@\/(lib|components)\/saves/.test(read(f)),`${f}: only the adapter imports the save code`);
  // The only storage use: the one-shot hand-off flags for the reload path (handoffMotion.ts / waterLaunch.ts); the in-game flag is
