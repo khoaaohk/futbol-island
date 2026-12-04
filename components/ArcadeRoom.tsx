@@ -30,6 +30,9 @@ import {setArcadeBusy} from '@/lib/arcade/arcadeRoomHooks';
 // Arcade games in-page (Dec 2 2026, switch game_inpage, DEFAULT OFF): a converted cabinet opens its game over the paused in-page room.
 import GameLayer,{GameStartCue,gameOpensInpage,gameOpensInpageNow,prefetchInpageGames,useInpageGameStart} from './arcade/GameLayer';
 import {cancelGameWarm} from '@/lib/arcade/gameWarm';
+// ONE exit from every game into the room (owner, Dec 3 2026): the cabinet glow, in-page and on /arcade alike (lib/arcade/gameExit.ts).
+import {GameExitGlow,GamePowerOn} from './arcade/GameGlow';
+import {arcadeStandSpot,GAME_EXIT_COVER_MS,GAME_EXIT_HOLD_CAP_MS,GAME_EXIT_REVEAL_MS,type GameExitPhase} from '@/lib/arcade/gameExit';
 // Party in rooms (docs/multiplayer-rooms-design.md Phase 3): friends in the Arcade walk about the hub; a friend in a game shows at its
 // cabinet in a force field. The layer lives for the PAGE (a game replaces the hub); Leave-only chip under the header.
 import {useArcadeRoomParty} from './party/useArcadeRoomParty';import {useHostedArcadeParty} from './party/useHostedArcadeParty';import type {RoomPartyHandle} from './party/useRoomParty';import {RoomPlayerCard,roomTapPlayer} from './party/RoomPlayerTap';
@@ -114,17 +117,34 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
   import('@/lib/arcade/arcadeRoomScene').then(({createArcadeRoomScene})=>{if(canceled)return;try{const scene=createArcadeRoomScene(node,setNear,position.current,(x,y,visible)=>{const button=machinePrompt.current;if(button){button.style.left=`${x}px`;button.style.top=`${y}px`;button.style.visibility=visible?'visible':'hidden';}},()=>leave(),setSocialNear,setGashaNear,(x,y,visible)=>{gashaAt.current={x,y,visible};placeGasha(gashaPrompt.current);});room.current=scene;(window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom=scene;setReady(true);}catch{setFailed(true);}}).catch(()=>!canceled&&setFailed(true));return()=>{canceled=true;if(room.current){const s=room.current.state;position.current={x:s.x,z:s.z};room.current.dispose();room.current=null;}delete (window as unknown as {__arcadeRoom?:unknown}).__arcadeRoom;pointer.current=null;joyRect.current=null;};},[game,queryReady,active]);
  const play=(id:ArcadeCabinetId)=>{if(exitingRef.current)return;setList(false);if(hosted){if(gameOpensInpageNow(id)){inpageStart.start(id);return;}/* game_inpage: in this page (fallback: the line below) */leave(`/arcade?game=${id}`);return;}/* rooms R5: the games keep their page */setGame(id);history.replaceState(null,'',keepLook(`/arcade?game=${id}`));};
  const back=()=>{setGame(null);if(!hosted)history.replaceState(null,'',keepLook('/arcade'));};/* in-page game: the island's URL stays */
+ /* Dec 3 2026 (owner: every game leaves into the room with the same animation): EVERY game's Back runs through exitGame (the games'
+  * onExit, the rotate card's shared exit event, an in-page game's swipe / browser Back): the cabinet glow covers the game, the game
+  * closes (back), the glow holds until the room has drawn, then fades off it. A game opened by its own link lands at its cabinet. */
+ const [gameExit,setGameExit]=useState<{phase:GameExitPhase;color?:string}|null>(null),exitGameBusy=useRef(false),exitGameTimer=useRef<ReturnType<typeof setTimeout>>();
+ const exitGame=()=>{if(!gameOpen.current||exitGameBusy.current)return;const cab=arcadeCabinets.find(c=>c.id===game);
+  if(!hosted&&cab&&!position.current)position.current=arcadeStandSpot(cab);/* /arcade?game=<id>: stand at the game's cabinet, as in-page */
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){back();return;}
+  exitGameBusy.current=true;setGameExit({phase:'cover',color:cab?.color});clearTimeout(exitGameTimer.current);
+  exitGameTimer.current=setTimeout(()=>{exitGameBusy.current=false;back();setGameExit(e=>e&&{...e,phase:'hold'});
+   exitGameTimer.current=setTimeout(()=>setGameExit(e=>e&&e.phase==='hold'?{...e,phase:'reveal'}:e),GAME_EXIT_HOLD_CAP_MS);/* the room never drew: reveal anyway */},GAME_EXIT_COVER_MS);};
+ const exitGameRef=useRef(exitGame);exitGameRef.current=exitGame;
  const inpageStart=useInpageGameStart(id=>setGame(id),id=>leave(`/arcade?game=${id}`),()=>hosted?.renderer);
  useEffect(()=>{if(!hosted||!active)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};const t=setTimeout(()=>{const go=()=>prefetchInpageGames(hosted.renderer);return w.requestIdleCallback?w.requestIdleCallback(go,{timeout:2000}):go();},1200);return()=>{clearTimeout(t);inpageStart.cancel();cancelGameWarm();};/* game_inpage: warm the converted games' code once the room is up */
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[active]);
+ useEffect(()=>{if(gameExit?.phase!=='hold'||game||!ready||!room.current)return;/* the room is the view again: two frames, then the glow fades */let f=requestAnimationFrame(()=>{f=requestAnimationFrame(()=>{clearTimeout(exitGameTimer.current);setGameExit(e=>e&&{...e,phase:'reveal'});});});return()=>cancelAnimationFrame(f);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[gameExit?.phase,game,ready]);
+ useEffect(()=>{if(gameExit?.phase!=='reveal')return;const t=setTimeout(()=>setGameExit(null),GAME_EXIT_REVEAL_MS+250);/* no animationend (hidden tab) */return()=>clearTimeout(t);},[gameExit?.phase]);
+ useEffect(()=>{if(active)return;clearTimeout(exitGameTimer.current);exitGameBusy.current=false;setGameExit(null);},[active]);
+ useEffect(()=>()=>clearTimeout(exitGameTimer.current),[]);
  useEffect(()=>{if(hosted&&!active&&game)setGame(null);/* the room left the view (e.g. the browser Back) with a game up: close it without resuming the room */
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[active]);
  useEffect(()=>{if(hosted||!queryReady||game)return;try{document.documentElement.removeAttribute('data-arcade-deeplink');}catch{/* no DOM */}},[hosted,queryReady,game]);// rc-door: no (valid) game / back to the room = today's room look (app/arcade/page.tsx sets the mark)
  const gameOpen=useRef(false);gameOpen.current=!!game;const leaveRef=useRef(leave);leaveRef.current=leave;
  /* Back on either rotate card: an open game closes; in the room itself (portrait card, Nov 14 2026) it leaves to the island. */
- useEffect(()=>{const leave=()=>gameOpen.current?back():leaveRef.current();window.addEventListener(ARCADE_EXIT_EVENT,leave);return()=>window.removeEventListener(ARCADE_EXIT_EVENT,leave);},[]);
+ useEffect(()=>{const leave=()=>gameOpen.current?exitGameRef.current():leaveRef.current();window.addEventListener(ARCADE_EXIT_EVENT,leave);return()=>window.removeEventListener(ARCADE_EXIT_EVENT,leave);},[]);
  useEffect(()=>{if(game)return;const key=(e:KeyboardEvent)=>{if((e.code==='Enter'||e.code==='KeyE')&&near&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();play(near);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[game,near]);
  const stop=(e?:{pointerId:number})=>{if(e&&e.pointerId!==pointer.current)return;const id=pointer.current;pointer.current=null;joyRect.current=null;if(id!==null&&joy.current?.hasPointerCapture(id))joy.current.releasePointerCapture(id);room.current?.setStick(0,0);paintJoystick(joy.current,0,0);};
  const move=(e:PointerEvent<HTMLDivElement>)=>{if(pointer.current!==e.pointerId)return;e.preventDefault();const r=joyRect.current??(joyRect.current=e.currentTarget.getBoundingClientRect()),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,T=stickTravel(r.width),{px:x,py:y}=stickInput(dx,dy,T);room.current?.setStick(x/T,y/T);paintJoystick(joy.current,x,y,T);/* bounds-scaled: same feel at any ring size */};
@@ -139,7 +159,7 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
  const ArcadeGame=gameComponents[game==='tennis'||game==='runner'?game:'pinball'];
  return <main aria-label="The Arcade" className={styles.root} data-hosted={hosted?'':undefined} data-entering={!revealed} data-exiting={exiting} data-arcade-room={game?'playing':'room'} data-claw={clawOpen}>
  {partyOn&&<ArcadePartyLayer onParty={takeParty}/>}
- {game&&hosted&&gameOpensInpage(game)?<GameLayer id={game} renderer={hosted.renderer} scene={hostedScene} color={arcadeCabinets.find(c=>c.id===game)?.color} onExit={back}/>:game?<div className={styles.game}>{game==='footgolf'?<FootGolf onExit={back}/>:game==='flickit'?<FlickIt onExit={back}/>:game==='popup'?<PopUp onExit={back}/>:game==='keepyuppy'?<KeepyUppy onExit={back}/>:game==='kitrush'?<KitRush onExit={back}/>:game==='snake'?<SquadSnake onExit={back}/>:game==='airhockey'?<AirFutbol onExit={back}/>:game==='lineup'?<LineUp onExit={back}/>:game==='trophydrop'?<TrophyDrop onExit={back}/>:game==='rollball'?<RollBall onExit={back}/>:game==='ballblaster'?<BallBlaster onExit={back}/>:game==='puzzle'?<PassPuzzle onExit={back}/>:<ArcadeGame kind={game} onExit={back}/>}</div>:<>
+ {game&&hosted&&gameOpensInpage(game)?<GameLayer id={game} renderer={hosted.renderer} scene={hostedScene} color={arcadeCabinets.find(c=>c.id===game)?.color} onExit={exitGame}/>:game?<div className={styles.game}>{game==='footgolf'?<FootGolf onExit={exitGame}/>:game==='flickit'?<FlickIt onExit={exitGame}/>:game==='popup'?<PopUp onExit={exitGame}/>:game==='keepyuppy'?<KeepyUppy onExit={exitGame}/>:game==='kitrush'?<KitRush onExit={exitGame}/>:game==='snake'?<SquadSnake onExit={exitGame}/>:game==='airhockey'?<AirFutbol onExit={exitGame}/>:game==='lineup'?<LineUp onExit={exitGame}/>:game==='trophydrop'?<TrophyDrop onExit={exitGame}/>:game==='rollball'?<RollBall onExit={exitGame}/>:game==='ballblaster'?<BallBlaster onExit={exitGame}/>:game==='puzzle'?<PassPuzzle onExit={exitGame}/>:<ArcadeGame kind={game} onExit={exitGame}/>}<GamePowerOn color={arcadeCabinets.find(c=>c.id===game)?.color}/></div>:<>
  {/* Nov 17 2026 (owner: "remove the today slideout in arcade. only have scores and exit btns now"): Scores on the left, Exit on the right. */}<header className={styles.header}><div className={styles.headerActions}><button onClick={()=>{setList(false);setHall(true);}} aria-haspopup="dialog" data-arcade-scores><span className={styles.buttonFace}>Scores</span></button></div><NavigationButton back label="Exit" onNavigate={()=>leave()}/></header>
  {party&&<div className={styles.partySlot}><RoomPartyChip party={party} hidden={list||hall} align="right"/></div>}<RoomPlayerCard party={party} blocked={list||hall}/>
  <canvas ref={canvas} tabIndex={0} className={styles.canvas} aria-label="Walkable arcade room. Use WASD or arrow keys to walk, then Enter to play. You can also choose a machine from Coins." onPointerDown={e=>{tap.current={x:e.clientX,y:e.clientY};}} onPointerUp={e=>{const p=tap.current;tap.current=null;if(p&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<12){(document.activeElement as HTMLElement)?.blur?.();const onCabinet=room.current?.cabinetAt(e.clientX,e.clientY);room.current?.pick(e.clientX,e.clientY);if(!onCabinet)roomTapPlayer(party,e.clientX,e.clientY,e.currentTarget);}}}/>
@@ -156,6 +176,7 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
  <div className="touch-controls"><div className="joystick" data-edge="false" ref={joy} draggable={false} onDragStart={e=>e.preventDefault()} onContextMenu={e=>e.preventDefault()} role="group" aria-label="Move around the arcade" onPointerDown={e=>{if(pointer.current!==null||!ready)return;e.preventDefault();pointer.current=e.pointerId;joyRect.current=null;e.currentTarget.setPointerCapture(e.pointerId);move(e);}} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}><i className="joystick-contact" aria-hidden="true"><i className="joystick-contact-arc"/></i><span aria-hidden="true"/></div></div>
  </>}
  {!entryDone&&<ArcadeLoading exiting={revealed}/>}
+ {gameExit&&<GameExitGlow phase={gameExit.phase} color={gameExit.color} onDone={()=>setGameExit(null)}/>}
  <div className={styles.fade} aria-hidden="true"/>
  </main>;
 }

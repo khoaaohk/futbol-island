@@ -7,6 +7,7 @@ import {gameNeedsWarm,gameWarmReady,setGameWarmPaused,startGameWarm,waitGameWarm
 import {beacon} from '@/lib/loadBeacon';
 import {ARCADE_EXIT_EVENT} from '../RotateLock';
 import styles from './GameLayer.module.css';
+import {GamePowerOn} from './GameGlow';
 /**
  * Arcade games in the island page (lib/arcade/gameHost.ts, switch `game_inpage`, DEFAULT OFF): the overlay a converted cabinet game
  * mounts in over the paused in-page Arcade room. ONE host per page (module singleton): the room's prefetch, the cabinet's approach and
@@ -97,10 +98,10 @@ export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGam
  },[]);
  if(!mod){/* never mounted without its code (the start resolves first); defensive */return null;}
  const Game=mod.default;
- // DOOR-TRANSITION: the cabinet "power on" glow below is this job's own (<= 0.26 s, light). When rooms-door's transition component lands,
- // swap it in here (one call site).
+ // DOOR-TRANSITION: the cabinet "power on" glow below (components/arcade/GameGlow.tsx, <= 0.26 s, light) is shared with the /arcade page's
+ // games; leaving plays its mirror (ArcadeRoom exitGame, lib/arcade/gameExit.ts). Swap a door transition in there (one module).
  return <div className={styles.layer} data-game-layer={id} data-render={GAME_RENDER[id]} style={color?{['--cab' as string]:color}:undefined}>
   {ready&&<Game kind={id} onExit={()=>{backed.current=true;onExit();}}/>}
-  <div className={styles.powerOn} aria-hidden="true"/>
+  <GamePowerOn color={color}/>
  </div>;
 }

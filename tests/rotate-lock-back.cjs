@@ -6,5 +6,5 @@ assert(/mode === 'portrait' && inArcade && <button type="button" className=\{sty
 assert(/startsWith\('\/arcade'\)/.test(lock),'portrait Back scoped to /arcade');
 assert(/Back to arcade/.test(lock)&&/ARCADE_EXIT_EVENT/.test(lock),'button sends the exit event');
 assert(/\.leave\{[^}]*min-height:48px/.test(css),'thumb-sized button');
-assert(/addEventListener\(ARCADE_EXIT_EVENT,leave\)/.test(room)&&/const leave=\(\)=>gameOpen\.current\?back\(\):leaveRef\.current\(\)/.test(room),'arcade room leaves the game (or the room) on the event');
+assert(/addEventListener\(ARCADE_EXIT_EVENT,leave\)/.test(room)&&/const leave=\(\)=>gameOpen\.current\?exitGameRef\.current\(\):leaveRef\.current\(\)/.test(room),'arcade room leaves the game (or the room) on the event');
 console.log('Rotate card back button: passed.');
