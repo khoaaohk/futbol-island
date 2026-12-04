@@ -465,6 +465,14 @@ Vehicles and gear on bean bodies, plus falls and run-overs. The rig's ride poses
 
 **Owns:** new `lib/graphics/skillMoves.ts` (all move poses, ball paths, the rig driver and the host helpers), new `tests/skill-moves.cjs`, new `docs/player-moves/MOVES.md` (research catalogue, fine-tunes, API), and the dev demo page `app/skill-lab/page.tsx` + `components/SkillLab.tsx`. Twelve moves: bodyFeint, stepover, scissors, cruyffTurn, dragBack, croqueta, elastico, roulette, **rainbowFlick**, shield, shoulderCharge and scan. They are written into the rig's existing one-shot reaction channels, so lane B's leg solver, locks, spine and arm blending do the work. Every ball contact is pinned to the touching boot at load time (1–5 cm on the solved rig).
 
+**Feet, batch C (Nov 26 2026, branch `bean-feet`; grep `Feet, batch C`):** the one-shot channel layout grew by one block
+appended after the legs: `REACT.foot = 34` (+ index*2: foot yaw, foot roll, each × the leg's weight at `REACT.leg + index*6`),
+`size` 34 → 38; every older index is unchanged and `SKILL_CHANNELS` mirrors it (pinned in tests/skill-moves.cjs). A move's leg
+may carry `yaw` (+ toe out, − toe in) and `roll` (+ outside edge up, − inside edge up) keyframes; a contact's surface offset
+turns with the authored yaw when it is pinned. In the rig: heel-strike / toe-off gait feet (boot pivots about its heel or the
+ball of the foot; the ankle target is raised after the lock bookkeeping), a planted boot keeps its world heading, and the
+kick plant step lands .27 m behind the ball centre. `?feet=0` (`FEET` in skillMoves.ts) restores the old boots.
+
 **Hooks in `lib/graphics/player.ts`** (grep `skill moves lane` / `skill`; please keep them):
 1. `import {createSkillDriver,type SkillMotion} from './skillMoves';`
 2. `PlayerMotion.skill?: SkillMotion` (with a doc comment), right after `move`.

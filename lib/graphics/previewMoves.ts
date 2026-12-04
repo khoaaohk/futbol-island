@@ -174,11 +174,11 @@ function program(id:PreviewMoveId):Step[]{
   switch(id){
     case 'showcase':return [
       {k:'dribble',dur:1.8},reset(.2,.5),
-      {k:'skill',type:'bodyFeint',side:1},reset(.7,.5),
-      {k:'skill',type:'stepover',side:-1},reset(.8,.5),
+      {k:'skill',type:'bodyFeint',side:1},reset(1.3,.5),
+      {k:'skill',type:'stepover',side:-1},reset(1.3,.5), // (move polish, Nov 26 2026) the re-keyed moves run in behind a rolling ball: walk back further so each starts near the middle
       {k:'skill',type:'insideCut',side:1},reset(.8,.6),
       {k:'skill',type:'dragBack',side:1},reset(.3,.3),
-      {k:'skill',type:'cruyffTurn',side:-1},reset(.45,.6),
+      {k:'skill',type:'cruyffTurn',side:-1},reset(1.3,.6),
       {k:'skill',type:'fakeShot',side:-1},reset(.8,.6),
       {k:'ground',move:'soleRoll',side:1},reset(.2,.4),
       {k:'flickJuggle',side:1,touches:['foot','knee'],drop:{x:.1,y:R,z:.55}},{k:'reset',recentre:0,turn:0,dur:.5},

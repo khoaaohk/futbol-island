@@ -18,7 +18,7 @@ const {root,L,read,render,React}=require('./lib/tsLoad.cjs');process.chdir(root)
  assert.deepEqual(foot.FOOTER_GROUPS.map(g=>g.id),lib.LIBRARY_GROUP_ORDER,'footer columns = Library groups, same order');
  for(const g of foot.FOOTER_GROUPS)assert.deepEqual(g.links.map(x=>x[0]),lib.libraryItemsIn(g.id).map(i=>i.path),`footer column ${g.id}: the Library's items in its order`);
  for(const [p] of foot.FOOTER_HUBS)assert(foot.FOOTER_ES[p],`${p}: a Spanish footer name`);
- const PATHS=new Set(paths.sitePaths().map(p=>p.path));for(const c of cards)assert(PATHS.has(c.href),`${c.href} is a sitemap page`);
+ const PATHS=new Set([...paths.sitePaths().map(p=>p.path),...paths.noindexMovePaths()]/* Nov 26 2026: skill moves, noindex until SKILL_MOVES_PUBLIC */);for(const c of cards)assert(PATHS.has(c.href),`${c.href} is a sitemap page`);
  // 2
  const n={'/learn/lessons':L('lib/site/lessons.ts').LESSONS.length,'/learn/soccer-terms':L('lib/site/terms.ts').TERM_PAGES.length,'/learn/soccer-rules':L('lib/site/rules.ts').RULES.length,
   '/learn/soccer-drills':L('lib/site/drills.ts').DRILLS.length,'/books':L('lib/site/books.ts').BUILT_BOOKS.length,'/games':L('lib/site/games.ts').GAME_PAGES.length,'/cards':L('lib/site/cards.ts').SITE_CARDS.length};
@@ -89,7 +89,7 @@ const {root,L,read,render,React}=require('./lib/tsLoad.cjs');process.chdir(root)
  const es=L('components/es/routes.tsx').esRoute('/library'),em=es.meta(),eh=render(es.render()),E=L('components/es/pages/LibraryEs.tsx');
  assert(em.title.absolute.length<=60&&em.description.length>=120&&em.description.length<=155,`Spanish title ${em.title.absolute.length}, description ${em.description.length}`);
  assert.equal(em.alternates.canonical,'/es/library');assert.match(eh,/<h1[^>]*>Aprende fútbol: Educación de Futbol Island<\/h1>/);
- {const es=E.librarySectionsEs();assert.equal(es.length,16);/* Nov 23 2026: + Quizzes */for(const x of es){assert(eh.includes(`<section id="${x.id}"`)&&eh.includes(`href="#${x.id}"`),`es ${x.id}`);assert(eh.includes(`href="${x.href}">${x.cta}</a>`));
+ {const es=E.librarySectionsEs();assert.equal(es.length,17);/* Nov 23 2026: + Quizzes; Nov 26 2026: + Skill moves */for(const x of es){assert(eh.includes(`<section id="${x.id}"`)&&eh.includes(`href="#${x.id}"`),`es ${x.id}`);assert(eh.includes(`href="${x.href}">${x.cta}</a>`));
    assert(x.examples.length>=3,`es ${x.id}: examples`);for(const e of x.examples)assert(x.href.startsWith('/es/')?e.href.startsWith('/es/')&&ep.hasEs(ep.toEn(e.href.split('#')[0])):!e.href.startsWith('/es/'),`es ${x.id}: ${e.href}`);
    if(!x.href.startsWith('/es/'))assert(/\(en inglés\)$/.test(x.cta),`${x.href}: the button says English`);}
   assert(/<a href="#top"[^>]*data-on=""[^>]*>Resumen<\/a>/.test(eh));}

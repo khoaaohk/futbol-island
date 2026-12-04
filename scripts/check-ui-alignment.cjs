@@ -108,9 +108,9 @@ async function site(b, v) {
   const { ctx, p } = await newPage(b, v);
   const pathsArg = arg('paths', '');
   if (pathsArg) { for (const u of pathsArg.split(',')) { try { await go(p, u); await measure(p, u, v.name); } catch (e) { missed.push(`${u}/${v.name}: ${e.message.slice(0, 60)}`); } } await ctx.close(); return; }
-  const fixed = [['home', '/'], ['games', '/games'], ['library', '/library'], ['marketing', '/marketing'], ['books', '/books'], ['tools', '/tools']];
+  const fixed = [['home', '/'], ['games', '/games'], ['library', '/library'], ['marketing', '/marketing'], ['books', '/books'], ['tools', '/tools'], ['skill-moves', '/learn/soccer-skill-moves']/* Nov 26 2026: the skill-moves hub */];
   const discover = [['game-page', '/games', '/games/'], ['book', '/books', '/books/'], ['tool', '/tools', '/tools/'], ['rule', '/learn/soccer-rules', '/learn/soccer-rules/'],
-    ['term', '/learn/soccer-terms', '/learn/soccer-terms/'], ['quiz', '/learn/quizzes', '/learn/quizzes/'], ['es-home', null, '/es'], ['es-games', '/es', '/es/games'], ['es-learn', '/es', '/es/learn/']];
+    ['term', '/learn/soccer-terms', '/learn/soccer-terms/'], ['quiz', '/learn/quizzes', '/learn/quizzes/'], ['skill-move', '/learn/soccer-skill-moves', '/learn/soccer-skill-moves/'], ['es-home', null, '/es'], ['es-games', '/es', '/es/games'], ['es-learn', '/es', '/es/learn/']];
   for (const [name, u] of fixed) { try { await go(p, u); await measure(p, name, v.name); } catch (e) { missed.push(`${name}/${v.name}: ${e.message.slice(0, 60)}`); } }
   for (const [name, from, pre] of discover) {
     try { let u = pre; if (from) { await go(p, from); u = await firstLink(p, pre); } if (!u) { missed.push(`${name}/${v.name}: no ${pre} link`); continue; } await go(p, u); await measure(p, `${name} ${u}`, v.name); }

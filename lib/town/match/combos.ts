@@ -23,6 +23,7 @@ import type {MatchSim,SimPlayer,Team,Role,TouchKind,KickWindup} from './matchSim
 import type {PlayerMotion,SignatureMove} from '../../graphics/player';
 import {MOVE_CONTACT,MOVE_SECONDS} from './choreo';
 import {SKILL_MOVES,SKILL_BALL_RADIUS,skillBall,skillFrame,type SkillMove,type SkillMotion} from '../../graphics/skillMoves';
+import {skillSim} from './skillSim';
 
 /** Master switch (balance harnesses turn it off to measure the "before" game on the same code). */
 export const comboSettings={enabled:true,/** Futsal's creative layer (take-ons, the whole 1v1 library, flick volleys, the futsal finishing kit, back-heel lay-offs); false = the batch-2 game, for before/after reports. */futsalCreative:true,/** Balance experiments: override the per-format trailing boosts (NaN = use TUNE). */trail1:NaN,trail2:NaN,/** Balance experiments: override the per-format lead brakes (NaN = use TUNE). */brakeLead1:NaN,brakeLead2:NaN,/** Feature names switched off (balance attribution): rebound, box, layOff, through, skill, beat, kickIn, rotation, oneTwo. */off:{} as Record<string,boolean>};
@@ -40,10 +41,10 @@ export const SKILL_MOVE:Partial<Record<SkillKind,SkillMove>>={rainbow:'rainbowFl
 /** Live-match tempo (real seconds) where a match wants a quicker move than the lab's teaching tempo. The host drives
  * `SkillMotion.progress`, so this needs nothing from skillMoves.ts: the same poses and contacts, played faster. */
 export const LIVE_SKILL_SECONDS:Partial<Record<SkillKind,number>>={rainbow:1.3,fakeShot:1.1,nutmeg:1.3,roulette:1.1};
-const lastContact=(m:SkillMove)=>{const c=SKILL_MOVES[m].contacts;return c.length?c[c.length-1].p:SKILL_MOVES[m].phases[0];};
+// Seconds and contact come from the sim's pinned copy (skillSim.ts), never from the presentation keys: a re-keyed move must not move a touch.
 export const SKILL_TIMING=Object.fromEntries((['soleRoll','flickUp','rainbow','stepover','feint','dragBack','cruyff','croqueta','shield','insideCut','outsideCut','fakeShot','nutmeg','elastico','roulette','scissors'] as SkillKind[]).map(k=>{
  const m=SKILL_MOVE[k];
- return [k,m?{seconds:LIVE_SKILL_SECONDS[k]??SKILL_MOVES[m].seconds,contact:lastContact(m)}:{seconds:MOVE_SECONDS[k as 'soleRoll'|'flickUp'],contact:MOVE_CONTACT[k as 'soleRoll'|'flickUp']}];
+ return [k,m?{seconds:LIVE_SKILL_SECONDS[k]??skillSim(m).seconds,contact:skillSim(m).contact}:{seconds:MOVE_SECONDS[k as 'soleRoll'|'flickUp'],contact:MOVE_CONTACT[k as 'soleRoll'|'flickUp']}];
 })) as Record<SkillKind,{seconds:number;contact:number}>;
 /** Sim seconds from the start of a skill to its decisive ball contact at this playback rate. */
 export const skillLead=(k:SkillKind,rate:number)=>SKILL_TIMING[k].contact*SKILL_TIMING[k].seconds*rate;
@@ -345,7 +346,7 @@ export class Combos{
   // Facing: his run, else up the pitch. rig +x in sim terms is (f.y, −f.x) (fieldRuntime: sim right ≠ rig side).
   const fx=sp>6?o.vx/sp:0,fy=sp>6?o.vy/sp:dirY,rx=fy,ry=-fx;
   // The side whose exit goes away from the defender.
-  const end=skillBall(m,1,1,{x:0,y:0,z:0})||{x:0,y:0,z:1},fr=skillFrame(m,1,1),ex=end.x,lat=(f.x-o.x)*rx+(f.y-o.y)*ry;
+  const ss=skillSim(m),end={x:ss.endX,z:ss.endZ},fr={x:ss.runX,z:ss.runZ},ex=end.x,lat=(f.x-o.x)*rx+(f.y-o.y)*ry;
   const side=(Math.abs(ex)<.05?(r<.5?1:-1):-Math.sign(lat||1)*Math.sign(ex)) as -1|1;
   const exl=Math.hypot(end.x*side,end.z)||1,ux=(end.x*side)/exl,uz=end.z/exl,len=9+Math.hypot(fr.x,fr.z)*4;
   const lead=skillLead(kind,h.windupScale);
@@ -373,7 +374,7 @@ export class Combos{
   const won=this.rng()<pWin,d=dist(o.x,o.y,ps.land.x,ps.land.y);
   h.launch(o.id,ps.land.x,ps.land.y,paceFor(d,ps.dur,DRAG_AIR),0,won?o.id:null,ps.peak);
   // The rainbow leaves from the heel (the skill's ball path at the flick contact), the flick-up from the grass.
-  if(ps.kind==='rainbow'){const b=skillBall('rainbowFlick',SKILL_TIMING.rainbow.contact,1,{x:0,y:0,z:0});this.launchLift.kicks=h.kicks;this.launchLift.h=b?b.y-SKILL_BALL_RADIUS:0;}
+  if(ps.kind==='rainbow'){this.launchLift.kicks=h.kicks;this.launchLift.h=skillSim('rainbowFlick').contactY-SKILL_BALL_RADIUS;}
   h.loftDur=ps.dur;h.lastKick.dur=ps.dur;h.passIntended=null;o.kick=0;
   if(!won)h.ball.intBy=f.id;
   this.counts[ps.kind]++;if(won)this.counts.skillBeaten++;

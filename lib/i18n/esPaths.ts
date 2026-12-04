@@ -47,6 +47,12 @@ export const ES_QUIZ_SLUGS:Readonly<Record<string,string>>={'soccer-rules-quiz':
  /* Dec 1 2026, SEO part 2 */'handball-quiz':'quiz-de-la-mano','back-pass-rule-quiz':'quiz-del-pase-atras','build-out-line-quiz':'quiz-de-la-linea-de-salida','heading-rules-quiz':'quiz-del-cabeceo'};
 const QZ='/learn/quizzes';
 export const ES_QUIZ_PAGES:readonly string[]=[QZ,...Object.keys(ES_QUIZ_SLUGS).map(s=>`${QZ}/${s}`)];
+/** The skill-moves library (Nov 26 2026; lib/site/skillMovePages.ts, words in lib/i18n/es/skillMoves.ts): the hub and each move
+    with a Spanish record. Kept as plain slugs here (no imports); tests/skill-move-pages.cjs checks it against both data files. */
+export const ES_MOVE_SLUGS=['cruyff-turn','step-over','drag-back','inside-cut','body-feint','scissors','fake-shot','nutmeg','outside-cut','croqueta','roulette','elastico',
+ 'laces-keep-ups','toe-flick-up','thigh-keep-ups','around-the-world','alternating-keep-ups','foot-thigh-ladder','toe-stall','toe-bounce','crossover','heel-flick-up'] as const;
+const MV='/learn/soccer-skill-moves';
+export const ES_MOVE_PAGES:readonly string[]=[MV,...ES_MOVE_SLUGS.map(s=>`${MV}/${s}`)];
 /** English paths with a Spanish page. */
 /** Nov 20 2026: the Library (lib/site/library.ts), the hub of hubs. */
 export const ES_LIBRARY='/library';
@@ -55,7 +61,7 @@ export const ES_GAP_SLUGS:Readonly<Record<string,string>>={
  /* Nov 27 2026 (ai-visibility) */'/learn/soccer-drills/soccer-warm-up-for-kids':'/learn/soccer-drills/calentamiento-de-futbol-para-ninos','/learn/soccer-positions/what-position-should-my-child-play':'/learn/soccer-positions/que-posicion-debe-jugar-mi-hijo','/learn/soccer-positions/abbreviations':'/learn/soccer-positions/abreviaturas',
  '/learn/soccer-drills/solo-soccer-drills':'/learn/soccer-drills/ejercicios-de-futbol-solo','/learn/soccer-rules/futsal-vs-soccer':'/learn/soccer-rules/futsal-vs-futbol',
  '/learn/soccer-terms/types-of-dribbling':'/learn/soccer-terms/tipos-de-regate','/learn/soccer-drills/teaching-kids-possession':'/learn/soccer-drills/ensenar-la-posesion'};
-export const ES_PAGES:readonly string[]=['/',...Object.keys(ES_GAP_SLUGS),ES_LIBRARY,'/about','/about/how-we-check-facts',R,...ES_RULE_SLUGS.map(s=>`${R}/${s}`),T,...ES_TERM_SLUGS.map(s=>`${T}/${s}`),P,...ES_POSITION_SLUGS.map(s=>`${P}/${s}`),...ROUND2,...ES_LESSON_PAGES,...ES_HUB_PAGES,...ES_TOOL_PAGES,...ROUNDC,...ROUNDE,...ES_QUIZ_PAGES];
+export const ES_PAGES:readonly string[]=['/',...Object.keys(ES_GAP_SLUGS),ES_LIBRARY,'/about','/about/how-we-check-facts',R,...ES_RULE_SLUGS.map(s=>`${R}/${s}`),T,...ES_TERM_SLUGS.map(s=>`${T}/${s}`),P,...ES_POSITION_SLUGS.map(s=>`${P}/${s}`),...ROUND2,...ES_LESSON_PAGES,...ES_HUB_PAGES,...ES_TOOL_PAGES,...ROUNDC,...ROUNDE,...ES_QUIZ_PAGES,...ES_MOVE_PAGES];
 const SET=new Set(ES_PAGES);
 export const hasEs=(enPath:string)=>SET.has(enPath);
 /** Round 4D: the one exception to "English slug kept": a Spanish page with its own slug, because Spanish coaches search for

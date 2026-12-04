@@ -243,7 +243,7 @@ const jointsOf=r=>{const n=x=>r.root.getObjectByName(x);return {root:r.root,pelv
  const body=groups.find(o=>o.geometry.name==='bean-body'),v0=body.material.beanUniforms.beanData.value.version,p0=body.material.beanUniforms.beanDyn.value.version;frame(2/30);
  assert.equal(body.material.beanUniforms.beanData.value.version,v0,'appearance rows do not re-upload while players move');assert(body.material.beanUniforms.beanDyn.value.version>p0,'pose rows upload');
  const p1=body.material.beanUniforms.beanDyn.value.version;batch.begin();rigs.forEach(r=>batch.draw(r.root));batch.end();assert.equal(body.material.beanUniforms.beanDyn.value.version,p1,'no upload when nothing changed');
- assert.equal(body.material.beanUniforms.beanDyn.value.image.width*4*4*32+body.material.beanUniforms.beanData.value.image.width*0,2*16*32,'body pose upload: 2 texels per player');
+ assert.equal(body.material.beanUniforms.beanDyn.value.image.width*4*4*32+body.material.beanUniforms.beanData.value.image.width*0,8*16*32,'body pose upload: 8 texels per player');// Nov 26 2026 (bean form): was 2 (lumbar, chest); + 6 = the two arms as capsules in torso space for the body's contact shading (BD.armsT, +96 bytes per player per frame)
  const classic=new T.Scene(),cb=playerBatch(classic),cr=Array.from({length:32},(_,i)=>make('classic','c'+i,i%2?'away':'home',false));cb.begin();cr.forEach(r=>{r.update(0,0,.03,1,false);r.setShirtNumber(5);cb.draw(r.root);});cb.end();
  const classicDraws=classic.children.filter(o=>o.isInstancedMesh&&o.visible).length;assert(classicDraws>groups.length);
  batch.dispose();cb.dispose();rigs.forEach(r=>r.dispose());cr.forEach(r=>r.dispose());

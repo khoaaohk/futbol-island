@@ -1,7 +1,10 @@
 // Random starter look (Oct 23 2026): new players roll a random free Male/Female look once; saves stay untouched.
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),cache=new Map(),storage=new Map();
-function load(file){if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:mod.exports,module:mod,Math,console,localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},require:id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):req(id)});return mod.exports;}
+// One shared realm for every module (customization.ts re-exports tables from customizationLooks.ts, Nov 26): per-module realms give
+// objects different Object.prototypes, which deepStrictEqual treats as unequal even when the looks match.
+const ctx=vm.createContext({Math,console,localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)}});
+function load(file){if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);vm.runInContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})',ctx)(mod.exports,mod,id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):req(id));return mod.exports;}
 const C=load(base+'/lib/town/customization.ts'),KEY='futbol-island-customization-v1';
 // mulberry32: a small seeded rng so every roll is reproducible.
 const seeded=seed=>()=>{seed=(seed+0x6D2B79F5)>>>0;let t=seed;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
