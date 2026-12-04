@@ -32,6 +32,8 @@ const VIEWS:View[]=['front','side','behind','top'];
  *  Behind (from the side its wide step reads as a forward lunge); the cuts and the feint: Side. */
 type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>};
 const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}}},stepover:{view:'behind'},bodyFeint:{view:'side'},insideCut:{view:'side'},outsideCut:{view:'side'}};
+// Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
+const BEHIND={dt:.2,phi:.86};
 // Owner Nov 26 2026: the house bean wears no hair and no hat in the viewer (the brown cap hid the head's shape and tilt).
 const HOUSE:CharacterCustomization={...DEFAULT_CUSTOMIZATION,hair:'none',headwear:'none'};
 function savedLook():{look:CharacterCustomization;own:boolean}{
@@ -299,7 +301,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    return {c,r};};
   const cam=clip?undefined:MOVE_CAM[move!];
   const viewAngles=(v:View)=>{const a=v==='front'?{theta:0,phi:1.1}:v==='side'?{theta:sd*Math.PI/2,phi:1.08}:v==='behind'?{theta:Math.PI,phi:1.05}:{theta:sd*.35,phi:.16};
-   const j=cam?.adj?.[v];if(j){a.theta+=sd*(j.dt??0);if(j.phi!==undefined)a.phi=j.phi;}return a;};
+   const j=cam?.adj?.[v]??(v==='behind'&&!clip?BEHIND:undefined);if(j){a.theta+=sd*(j.dt??0);if(j.phi!==undefined)a.phi=j.phi;}return a;};
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
    const f=fit(a.theta,a.phi);goal.radius=f.r;goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
