@@ -72,8 +72,8 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const stageLights=addStageLights(scene);
   // Ground: a grass disc with a lighter mown ring, both flat colour; blob shadows instead of a shadow map.
   const own:{dispose():void}[]=[];const keep=<X extends {dispose():void}>(x:X)=>{own.push(x);return x;};
-  const grass=new T.Mesh(keep(new T.CircleGeometry(2.6,64)),keep(new T.MeshLambertMaterial({color:'#7fae62'})));grass.rotation.x=-Math.PI/2;grass.position.y=-.012;scene.add(grass);
-  const ring=new T.Mesh(keep(new T.RingGeometry(2.45,2.6,64)),keep(new T.MeshLambertMaterial({color:'#93bd75'})));ring.rotation.x=-Math.PI/2;ring.position.y=-.01;scene.add(ring);
+  const grass=new T.Mesh(keep(new T.CircleGeometry(4.6,72)),keep(new T.MeshLambertMaterial({color:'#7fae62'})));grass.rotation.x=-Math.PI/2;grass.position.y=-.012;scene.add(grass);
+  const ring=new T.Mesh(keep(new T.RingGeometry(4.45,4.6,72)),keep(new T.MeshLambertMaterial({color:'#93bd75'})));ring.rotation.x=-Math.PI/2;ring.position.y=-.01;scene.add(ring);
   const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(24,48,30,.42)');r.addColorStop(.6,'rgba(24,48,30,.16)');r.addColorStop(1,'rgba(24,48,30,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const blobMap=keep(new T.CanvasTexture(blobCanvas)),blobGeo=keep(new T.PlaneGeometry(1,1)),blobMat=keep(new T.MeshBasicMaterial({map:blobMap,transparent:true,depthWrite:false}));
   const blob=new T.Mesh(blobGeo,blobMat);blob.rotation.x=-Math.PI/2;blob.position.y=-.004;blob.scale.set(.95,.75,1);blob.renderOrder=-1;scene.add(blob);
