@@ -242,7 +242,7 @@ const KNOWN={
  fakeShot:{fails:['A22'],pen:0},
  nutmeg:{fails:['A5', 'A22'],pen:0},
  outsideCut:{fails:['A22'],pen:0},
- croqueta:{fails:['A22'],pen:0},
+ croqueta:{fails:[],pen:0},
  roulette:{fails:['A22'],pen:0},
  elastico:{fails:['A2', 'A22'],pen:0},
  lacesKeepUps:{fails:['A1', 'A5', 'A19'],pen:42},
