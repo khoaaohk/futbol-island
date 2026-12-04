@@ -19,7 +19,7 @@ export function ArcadeTopBar({game,onBack,backTitle,value,word,versus,bumpKey,li
  paused:boolean;canPause:boolean;onPause:()=>void;pauseLabel?:string;resumeLabel?:string;overlay?:boolean;className?:string}){
  const label=paused?resumeLabel:pauseLabel;
  return <header className={`${styles.bar}${className?` ${className}`:''}`} data-arcade-bar={game} data-overlay={overlay||undefined}>
-  <BackButton label="Arcade" title={backTitle} onBack={onBack}/>
+  <BackButton label="Arcade" title={backTitle} onBack={onBack} immediate/>{/* rc-lag9 Dec 3 2026: immediate = no 240 ms label fold before onBack: the exit glow (lib/arcade/gameExit.ts) starts on the tap (real iPhone 13: it began ~250 ms late) */}
   {versus?<p className={styles.pill} data-arcade-pill="versus" aria-label={`Gold ${versus.gold}, Blue ${versus.blue}, ${versus.clock}`}>
     <span>Gold</span><b key={'g'+versus.gold} className={styles.bump} data-side="gold">{versus.gold}</b><time>{versus.clock}</time><b key={'b'+versus.blue} className={styles.bump} data-side="blue">{versus.blue}</b><span>Blue</span>
    </p>

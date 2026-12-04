@@ -54,4 +54,8 @@ for(const c of arcadeCabinets){const s=X.arcadeStandSpot(c);assert.ok(Number.isF
  assert.ok(m,'the hold effect exists');assert.equal(m[1].replace(/\s/g,''),'gameExit?.phase,game','hold effect deps: phase + game only (not ready)');
  assert.match(m[0],/room\.current\?\.state\.draws\?\?0\)>0&&\+\+n>=2/,'reveal after two drawn frames of the live room');
  assert.match(m[0],/cancelAnimationFrame\(f\)/,'the poll stops on cleanup');}
+// rc-lag9 (Dec 3 2026): the top bar's Back fires on the tap (no NavigationButton 240 ms fold), so the cover starts on the same frame
+{const bar=read('components/arcade/ArcadeTopBar.tsx');assert.match(bar,/<BackButton label="Arcade"[^>]*\bimmediate\b[^>]*\/>/,'ArcadeTopBar Back is immediate (glow starts at the tap)');
+ const nav=read('components/DoneButton.tsx');assert.match(nav,/if\(immediate\|\|[^\n]*?\)\{onNavigate\(\);busy\.current=false;return;\}/,'NavigationButton immediate calls onNavigate synchronously');
+ const room=read('components/ArcadeRoom.tsx');assert.match(room,/exitGameBusy\.current=true;setGameExit\(\{phase:'cover'/,'exitGame sets the cover phase synchronously (no timer before the cover)');}
 console.log(`arcade-exit-shared: PASS (${exits.length} game exits, ${gameFiles.length} game files, ${arcadeCabinets.length} cabinets)`);

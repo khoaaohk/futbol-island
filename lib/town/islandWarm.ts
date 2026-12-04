@@ -1,5 +1,5 @@
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
-import {lagOn} from '../lagSwitches';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss} from '../graphics/warmMiss';
+import {lagOn} from '../lagSwitches';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss} from '../graphics/warmMiss';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
@@ -66,7 +66,7 @@ function standInLights(shadowSize:number):T.Object3D[]{
  const hemi=new T.HemisphereLight('#ffe0aa','#9b785c',1.6),sun=new T.DirectionalLight('#ffc477',3.4);// intensities mirror the day preset (Nov 10 2026); they do not change the program
  sun.castShadow=true;sun.shadow.mapSize.set(shadowSize,shadowSize);const out:T.Object3D[]=[hemi,sun,sun.target];
  // fl_prelink: at night Town's first frame also has the stadium spot pool (lib/town/fieldLighting.ts: 4 spots, no shadows) in every lit program
- if(flOn('prelink')&&readTimeOfDay()==='night')for(let i=0;i<(lagOn('lights')?1:4);i++){/* lag_lights: Town's pool is one spot */const sp=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);sp.castShadow=false;out.push(sp,sp.target);}
+ if(flOn('prelink')&&readTimeOfDay()==='night'||nightWarmOn()&&installSpotGuard())/* lag_nightwarm: Town's pool is in the light set day and night */for(let i=0;i<(lagOn('lights')?1:4);i++){/* lag_lights: Town's pool is one spot */const sp=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);sp.castShadow=false;out.push(sp,sp.target);}
  return out;
 }
 

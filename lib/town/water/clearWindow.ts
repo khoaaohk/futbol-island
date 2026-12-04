@@ -12,7 +12,7 @@ import {comicOn} from '../../graphics/comicLook';
 import {FISH_PALETTE,REEF_PALETTE,comicCoral,comicGreen} from '../comicReef';
 import {lagOn} from '../../lagSwitches';
 import {budgetPhone,shallowsTier} from '../../graphics/detailBudget';
-import {oceanFrameFor} from '../../graphics/oceanFrame';
+import {oceanFrameFor,type OceanFrame} from '../../graphics/oceanFrame';
 import {seeRect,rectAdd,diveSeeR} from './seeRect';
 import {DIVE_SLOTS} from './diveSpots';
 
@@ -384,7 +384,10 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
     let ok=baseOk;if(ok){rect.x0=base.x0;rect.x1=base.x1;rect.z0=base.z0;rect.z1=base.z1;}else{rect.x0=rect.z0=Infinity;rect.x1=rect.z1=-Infinity;}
     const framed=!!frame&&frame.set(ok?rect:EMPTY,'win');
     // the bed also under the dive shoals' see-through (the dive preview frames those in the ocean itself: divePreview.ts)
-    const DS=WATER_UNIFORMS.uDiveSpots.value,DC=WATER_UNIFORMS.uDiveClear.value;for(let i=0;i<DIVE_SLOTS;i++){const sp=DS[i];if(sp.w>0&&DC[i]>0){rectAdd(rect,sp.x,sp.y,diveSeeR(sp.z));ok=true;}}if(framed){if(blend.held)blend.release();}else blend.hold();
+    const DS=WATER_UNIFORMS.uDiveSpots.value,DC=WATER_UNIFORMS.uDiveClear.value;for(let i=0;i<DIVE_SLOTS;i++){const sp=DS[i];if(sp.w>0&&DC[i]>0){rectAdd(rect,sp.x,sp.y,diveSeeR(sp.z));ok=true;}}
+    // swim-hole (lag_swimhole, swimClear.ts): the swim disc frames its own part instead of blending the whole sea: the bed under it too
+    {const sw=(scene.userData as {oceanFrame?:OceanFrame}).oceanFrame?.part('swim');if(sw){rect.x0=Math.min(rect.x0,sw.x0);rect.x1=Math.max(rect.x1,sw.x1);rect.z0=Math.min(rect.z0,sw.z0);rect.z1=Math.max(rect.z1,sw.z1);ok=true;}}
+    if(framed){if(blend.held)blend.release();}else blend.hold();
     if(bedOn){const others=((oceanObj()?.userData.oceanBlend as number|undefined)??0)-(blend.held?1:0),c=CLEAR_BED.cell,h=CLEAR_BED.half;
      if(others>0)bedCells(0,n-1,0,n-1);else if(!ok)bedCells(0,-1,0,-1);
      else{const cl=(v:number)=>Math.max(0,Math.min(n-1,v));bedCells(cl(Math.floor((rect.x0-BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.x1+BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.z0-BED_MARGIN-cz+h)/c)),cl(Math.floor((rect.z1+BED_MARGIN-cz+h)/c)));}}

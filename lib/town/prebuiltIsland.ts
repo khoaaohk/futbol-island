@@ -38,7 +38,7 @@ const progressFns=new Set<(f:number)=>void>();let progress=0;
  *  NEXT_PUBLIC_PREBUILT_DEFAULT=0 kill switch, this browser's failure record / a death in pre-built mode). Read once per page; a
  *  fallback turns it off for good. */
 export function prebuiltOn():boolean{
- if(phase===null){let on=false;try{on=prebuiltWanted()&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';if(!on){setPrebuiltPath('device');if(prebuiltDecision().why==='env')void pruneIslandCaches('');/* kill switch: no old bake left in Cache Storage */}}
+ if(phase===null){let on=false;try{on=prebuiltWanted()&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';if(!on){setPrebuiltPath('device');if(prebuiltDecision().why==='env')void pruneIslandCaches('');/* kill switch: no old bake left in Cache Storage */{let w='?';try{const d=prebuiltDecision();w=!d.on?d.why:!comicOn()?'look':'nofetch';}catch{/* keep '?' */}beacon(('pb:off '+w).slice(0,32));}/* rc-lag9 Dec 3 2026: a RULE decided against the pre-built island (early slow line, kill switch, died, classic...): one line, so live beacons tell a rule from a failure (pb:fallback) */}}
  return phase!=='off'&&phase!=='failed';
 }
 export const prebuiltState=()=>phase;

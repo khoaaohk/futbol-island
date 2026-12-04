@@ -58,20 +58,20 @@ test('(b) the file round-trips exactly; deterministic; bad files are refused',as
  await refuse(bin.subarray(0,bin.length>>1),'a truncated file');
  console.log(`  ok   file raw ${(bin.length/1024).toFixed(0)} KB, gzip ${(zlib.gzipSync(bin,{level:9}).length/1024).toFixed(0)} KB; flipped byte / grid / version / truncated refused`);});
 
-test('(c0) push 8: shore ships DARK: default = today\'s single-task bake and no shore-field download; &lag_shore=1 = on',async()=>{
- const LS=loader('?pb_town=1')('lib/lagSwitches.ts');assert(LS.LAG_DEFAULT_OFF.includes('shore'),'shore in LAG_DEFAULT_OFF');
- assert.equal(LS.lagOn('shore','?pb_town=1'),false);assert.equal(LS.lagOn('shore','?lag_shore=1'),true);assert.equal(LS.lagOn('shore','?lag_shore=1&lag=0'),false);
- {const L=loader('?pb_town=1',{document:{}}),TB=L('lib/town/townBake.ts'),S=L('lib/graphics/islandShore.ts');
+test('(c0) Dec 3 2026 push 8: shore ON by default; &lag_shore=0 = the single-task bake and no shore-field download',async()=>{
+ const LS=loader('?pb_town=1')('lib/lagSwitches.ts');assert(!LS.LAG_DEFAULT_OFF.includes('shore'),'shore NOT in LAG_DEFAULT_OFF (ON)');
+ assert.equal(LS.lagOn('shore','?pb_town=1'),true);assert.equal(LS.lagOn('shore','?lag_shore=0'),false);assert.equal(LS.lagOn('shore','?lag_shore=1'),true);assert.equal(LS.lagOn('shore','?lag_shore=1&lag=0'),false);
+ {const L=loader('?pb_town=1&lag_shore=0',{document:{}}),TB=L('lib/town/townBake.ts'),S=L('lib/graphics/islandShore.ts');
   TB.setTownBake({v:TB.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);
   const g=new T.Group(),o=S.createIslandShore(g);let how=null;o.bake(null,null,h=>{how=h;});
-  assert.equal(how,'sync','default: done inside bake()');assert.equal(o.stats.path,'sync');assert(o.field&&g.children.length>0);o.dispose();}
+  assert.equal(how,'sync','lag_shore=0: done inside bake()');assert.equal(o.stats.path,'sync');assert(o.field&&g.children.length>0);o.dispose();}
  // the 817 KB download is started only behind the switch (the manifest step), and the file promise is the only way the shore reads it
  const pb=fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),i=pb.indexOf("files['shore-field']");
  assert(i>0);assert.equal(pb.split("files['shore-field']").length,2,'one reader of the shore-field entry');
  assert(/if\(town&&lagOn\('shore'\)\)\{[^\n]*files\['shore-field'\]/.test(pb),'the shore-field entry is read only inside the lag_shore branch');
  assert.equal((pb.match(/setShoreFieldFile\(/g)||[]).length,1,'one setShoreFieldFile call');
  const j=pb.indexOf('setShoreFieldFile('),k=pb.indexOf("if(town&&lagOn('shore'))");assert(j>k&&j<pb.indexOf('\n',pb.indexOf('\n',k)+1)+400,'setShoreFieldFile inside the gated branch');
- console.log('  ok   default: shore off, sync bake, download gated; &lag_shore=1 on');});
+ console.log('  ok   default: shore ON; lag_shore=0: sync bake, download gated');});
 
 test('(c) wiring: lag_shore=0 = one synchronous task; default = made ahead, bake applies it',async()=>{
  // the switch off: today's path (one task, inside bake())

@@ -10,6 +10,7 @@ import {STADIUM} from './westParkLayout';
 import {STADIUM_NIGHT,setStadiumNight} from './stadiumNight';
 import {KNOCKOUT_ROOF} from '../games/rooftopKnockout';
 import {createPitchVisibility} from './pitchVisibility';
+import {nightWarmOn,installSpotGuard,poolVisible} from '../graphics/nightWarm';
 import {SoftBoxGeometry,puffLevel,softLow} from '../graphics/softBox';
 import {comicOn} from '../graphics/comicLook';
 import {lagOn} from '../lagSwitches';
@@ -101,6 +102,7 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
  // lag_lights (Dec 2 2026, lib/town/stadiumLag.ts; default ON since Dec 2 verify, &lag_lights=0 off): ONE real spot over the lit pitch instead of four (every lit program on
  // the island carried the four at night: ~15 % of the GPU frame at the stadium); same mean brightness on the pitch, same night-only rule.
  const oneSpot=lagOn('lights');
+ const warmPool=nightWarmOn()&&installSpotGuard();// lag_nightwarm: the pool stays in every program's light set by day (intensity 0, skipped by the guard): night links no new programs
  const spots=(oneSpot?[0]:[0,1,2,3]).map(i=>{const light=new T.SpotLight('#fff0d5',0,180,1.18,.72,2);light.name='shared-pitch-floodlight-'+i;light.castShadow=false;lightRoot.add(light,light.target);return light;});
  const visibility=createPitchVisibility();let chosen:FieldEntry|undefined,lastMode='',blend=0,scanAge=1;
  let lightGain=0,strength=0,settled=false,teaching=false;goal.emissive.set('#fff0d5');
@@ -127,7 +129,7 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
   /** fastload-1 fl_prelink (Dec 1 2026): the spot pool's visibility for this time of day BEFORE the first update (Town's link gate runs
    *  before frame 0: with the pool visible by default it linked every lit program with 4 spot lights that a day / sunset frame never
    *  draws, and none of the warm island's programs matched). Same rule as update(): visible at night (blend is 0 before the first frame). */
-  prime(mode:string){lightRoot.visible=mode==='night'||blend>0;},
+  prime(mode:string){lightRoot.visible=poolVisible(mode==='night',blend,warmPool);},
   update(mode:string,camera:T.Camera,isolated:Format|null,dt:number,reduced=false,roofActive=false,player?:{x:number;y:number;z:number}){
   const nextTeaching=isolated!==null;
   if(teaching!==nextTeaching){
@@ -148,7 +150,7 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
   // the island would still evaluate them (about a third of the phone colour pass in emulation). Hiding the pool drops
   // them from the shader: pixel-identical, at the cost of one shader-variant switch when night starts and after it ends.
   // Within night (including zero-intensity teaching views) the pool stays visible, so lessons never recompile.
-  lightRoot.visible=night||blend>0;
+  lightRoot.visible=poolVisible(night,blend,warmPool);// lag_nightwarm: always in the light set (guarded by colour in the shader, lib/graphics/nightWarm.ts)
   stadiumGlow.visible=blend>0&&!teaching;
   if(changed||oldBlend!==blend){lenses.emissiveIntensity=blend*2.1;setStadiumNight(blend);glowMaterial.opacity=blend*.85;
   for(const entry of entries){if(!entry.surface)continue;entry.surface.color.copy(entry.dayColor).lerp(entry.nightColor,blend);entry.surface.emissive.copy(entry.nightEmission);entry.surface.emissiveIntensity=blend*(entry.venue.id==='futsal'?.246:.025);}
