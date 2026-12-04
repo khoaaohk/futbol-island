@@ -41,4 +41,10 @@ export const LESSON_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['The press fails when the pivot also runs at the ball. Then two of us are beside the touchline, the pass back inside is open, and Blue is through the middle with one pass.',
    'The diamond-defense lesson is about the whole team sliding across together. This one is only about two players near the ball and the one pass they must take away.'],
   links:[{path:T+'pressing',name:'Pressing: what it means'},{path:D+'pressure-and-cover-2v2',name:'Pressure and cover 2v2 drill'},{path:F+'futsal-1-2-1-diamond',name:'Futsal 1-2-1 diamond: who plays where'}]},
+ expf_replacepivot:{id:'pivot-two-attacks',title:'Two attacks: the marker follows, then the marker stays',
+  intro:'When the pivot comes short for the ball, look at the defender marking them. If that defender follows, run into the space behind. If that defender stays back, give the ball to the pivot.',
+  steps:['First attack. Our pivot runs back towards the fixo. Blue’s last defender follows, close behind.','There is now space between Blue’s defenders and their goalkeeper. Our right ala runs into it, starting from beyond the wide defender.','The fixo passes over the top into that space. There is no offside in futsal, so the run only has to be timed with the pass.','Second attack, a few minutes later. The pivot comes short again, but this time the last defender drops back to cover the run.','Now the pivot is free between the lines. The fixo plays into their feet, and the pivot turns to face the next pass.'],
+  paras:['Same movement, two different answers. The runner keeps running even when the ball goes to the pivot, because that run is what kept the last defender away.',
+   'The trailing-option lesson is a counterattack, where you arrive late behind the first runners. Here the defence is already set, and you make the space yourself.'],
+  links:[{path:T+'pivot',name:'Pivot: the futsal target player'},{path:T+'third-man-run',name:'Third-man run: the runner who gets the ball after the pivot'},{path:F+'futsal-3-1',name:'Futsal 3-1: the formation with one pivot'}]},
 };
