@@ -37,6 +37,7 @@ const DEPS=[
  [/^\/learn\/lessons\/./,[L+'lessons.ts','public/lessons',L+'related.ts',...SHARED]],
  [/^\/learn\/soccer-rules\/./,[X,L+'rules.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
  [/^\/learn\/soccer-terms\/./,[X,L+'terms.ts',L+'notesGuides.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
+ [/^\/learn\/soccer-rules\/(soccer-field-markings|goalkeeper-rules|referee-signals)$|^\/learn\/soccer-positions\/(futsal-positions|types-of-(midfielders|defenders|forwards))$/,[L+'explainPages.ts','components/site/visual/GapPageView.tsx','components/site/visual/FieldVisuals.tsx']],/* the explain pages (Dec 4 2026) */
  [/^\/learn\/soccer-positions\/.*-vs-|^\/learn\/soccer-formations\/.*-vs-/,[L+'comparisons.ts',L+'positions.ts',L+'formations.ts','components/site/ComparePage.tsx']],
  [/^\/learn\/soccer-positions\/numbers$/,[L+'positionNumbers.ts',L+'positions.ts',L+'formations.ts',...SHARED]],
  [/^\/learn\/soccer-positions\/./,[X,L+'positions.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'collections.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
