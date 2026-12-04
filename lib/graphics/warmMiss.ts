@@ -5,6 +5,8 @@ import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from './beanLook';
 import {shoreWaterMaterial} from './islandShore';
 import {beachFindsMaterial} from './beachFinds';
 import {createTruckLandingGlowAssets} from './truckLandingGlow';
+import {BeanDepthMaterial} from './beanSkin';
+import {progsOn,whiteInstanceColor} from './progMerge';
 
 /**
  * lag_warmmiss (Dec 3 2026, _recovery-nov20/WARM-MISS-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_warmmiss=1` = on).
@@ -52,6 +54,23 @@ export function beanRowStandIns():T.Object3D[]{
   inst.setColorAt(0,new T.Color(1,1,1));mat.setBeanData!(tex,tex);
   if(mesh.customDepthMaterial){const d=mesh.customDepthMaterial.clone() as BeanMat;d.setBeanData?.(tex,tex);inst.customDepthMaterial=d;}
   inst.castShadow=mesh.userData.batchShadow!==false;inst.receiveShadow=true;inst.frustumCulled=false;inst.name='warm-miss-bean-row';out.push(inst);});
+ out.push(...beanShadowBatchStandIns(rig.root,tex));
+ return out;
+}
+/** Part 2 (open #3: `bean-depth-body/limbs/hat-v1` still linked at ~9.6 / ~17 s on WebKit cold): npcShadowBatch's shadow-only bean
+ *  batch (npcShadowBatch.ts build(), ~lines 83-95) is a DIFFERENT kind from playerBatch's: the bean geometry with no instance morph, a
+ *  colour-less basic material, a fresh BeanDepthMaterial(kind) with row textures and (lag_progs) a white instanceColor. Same recipe here,
+ *  one per kind / side, so the load warm's depth twin (twinFor: the custom depth material) has the exact key the shadow pass draws. */
+export function beanShadowBatchStandIns(root:T.Object3D,tex:T.Texture):T.Object3D[]{
+ const out:T.Object3D[]=[];const seen=new Set<string>();
+ root.traverse(o=>{const mesh=o as T.Mesh&{customDepthMaterial?:T.Material&{beanKind?:string}};
+  if(!mesh.isMesh||mesh.userData.beanHidden||(o as T.InstancedMesh).isInstancedMesh||Array.isArray(mesh.material))return;
+  const kind=mesh.customDepthMaterial?.beanKind;if(kind!=='body'&&kind!=='limbs'&&kind!=='hat')return;
+  const m=mesh.material as T.Material,k=kind+'|'+m.side+'|'+m.shadowSide;if(seen.has(k))return;seen.add(k);
+  const material=new T.MeshBasicMaterial({side:m.side,colorWrite:false});material.shadowSide=m.shadowSide;
+  const inst=new T.InstancedMesh(mesh.geometry,material,1);inst.name='warm-miss-npc-shadow-batch';inst.castShadow=true;inst.receiveShadow=false;inst.frustumCulled=false;
+  const depth=new BeanDepthMaterial(kind);(depth as unknown as {setBeanData:(a:T.Texture,b:T.Texture)=>void}).setBeanData(tex,tex);inst.customDepthMaterial=depth;
+  if(progsOn())whiteInstanceColor(inst);out.push(inst);});
  return out;
 }
 /** All stand-ins (a failing recipe is skipped: that kind links at its first draw, as before). */
