@@ -87,7 +87,10 @@ function openPackStream(m:IslandManifest,order?:string[],whole?:IslandManifest):
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
  *  (the extra decodes run during the builders on the same thread) and held ~12 MB more. */
-function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:3;}
+function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:packWorkerOn()?WORKER_PACKS_AHEAD:3;}
+/** pack-place: with the worker decoding, packs ahead cost no main-thread time (only their arrays, ~2.5 MB each): 6 (WebKit merge -> ready
+ *  140-251 -> 118-160 ms, Chrome 4x pipeline wait 58 ms). */
+export const WORKER_PACKS_AHEAD=6;
 /** prebuilt-2 (Nov 30): a failed or stalled stream is opened again for the packs not yet in, up to STREAM_ATTEMPTS in all; only then
  *  does the island fall back to the device build (never both: the old iterator is closed before the new one opens). */
 export const STREAM_ATTEMPTS=3;
