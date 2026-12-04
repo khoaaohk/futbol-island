@@ -24,6 +24,7 @@ const FACTORIES:Partial<Record<InpageGame,()=>Promise<Factory>>>={
  tennis:()=>import('./games/tennisGame').then(m=>m.createTennisGame as unknown as Factory),
  // second batch (Dec 4 2026, dark): the other two shared-stage games, same factory signature
  pinball:()=>import('./games/pinballGame').then(m=>m.createPinballGame as unknown as Factory),
+ runner:()=>import('./games/runnerGame3d').then(m=>m.createRunnerGame3d as unknown as Factory),
 };
 export const gameNeedsWarm=(id:InpageGame)=>!!FACTORIES[id];
 type Job={id:InpageGame;done:Promise<void>;resolve:()=>void;cancelled:boolean;hurry:boolean;stop:()=>void;t0:number};
