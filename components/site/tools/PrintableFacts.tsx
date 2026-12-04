@@ -21,6 +21,13 @@ const inM=(r:readonly [number,number],u:Unit)=>u==='m'?'':` (about ${show(r[0],u
 const goal=(f:FieldFormat)=>{const g=f.goal,ft=g.u==='ft';return `${ft?`${g.w} x ${g.h} ft`:`${g.w} x ${g.h} m`}${ft?` (about ${showGoal(g.w,'ft','m')} x ${showGoal(g.h,'ft','m')} m)`:''}${f.goalRec?`, ${f.goalRec.w} x ${f.goalRec.h} ft recommended`:''}`;};
 const dist=(v:number,u:Unit)=>`${v} ${u==='yd'?'yards':'meters'}${u==='yd'?` (about ${show(v,'yd','m')} m)`:''}`;
 
+/** One closing line per game, so no paragraph repeats across the template pages (tests/seo-tools.cjs). Facts from fieldSizes.ts. */
+const CLOSE:Record<string,string>={
+ '7v7':'U.S. Soccer gives these as ranges, so leagues often choose one size for all their fields. In England, The FA recommends 55 x 37 meters for 7v7 at U10 and U11. Check your own league’s rules before you mark a field.',
+ '9v9':'The FA in England recommends 73 x 46 meters for 9v9 at U12 and U13, which is close to the top of the U.S. range. A smaller field inside the range means more touches for each player, so check what your league allows.',
+ '11v11':'These are the limits in the Laws of the Game for non-international matches; leagues and schools often play on smaller fields inside them.',
+ futsal:'A court near the small end of the range fits inside many school gyms. International matches need a bigger court: 38 to 42 meters long and 20 to 25 meters wide.',
+};
 function FieldFacts({f}:{f:FieldFormat}){
  const u=f.unit,ages=[f.ages.us&&`${f.ages.us} in the United States`,f.ages.en&&`${f.ages.en} in England`].filter(Boolean).join(', ');
  const fut=f.id==='futsal';
@@ -41,7 +48,7 @@ function FieldFacts({f}:{f:FieldFormat}){
    ?`A futsal court is ${range(f.length,u)} long and ${range(f.width,u)} wide, with goals ${f.goal.w} m wide and ${f.goal.h} m high. The penalty area is drawn ${f.penaltyArea?.depth} m from the goal, and there are two penalty marks: one at ${f.penaltyMark} m and a second one at ${f.secondMark} m. These are the sizes in the FIFA Futsal Laws of the Game; the template above keeps the same markings in proportion.`
    :`${f.id==='11v11'?'An':'A'} ${f.id} field is ${range(f.length,u)} long and ${range(f.width,u)} wide${inM(f.length,u)?`, about ${show(f.length[0],u,'m')} to ${show(f.length[1],u,'m')} meters long`:''}, ${f.id==='11v11'?'with goals 8 yards wide and 8 feet high':`with goals no bigger than ${f.goal.w} x ${f.goal.h} feet`}${ages?`. It is the game for ${ages}`:''}. The template above has the same markings in proportion, so what you draw on paper matches what the players see on the grass.`}</p>
   <DataTable label={`${FMT(f.id)} field sizes`} head={['Part of the field','Size']} rows={rows}/>
-  <p>{f.id==='11v11'?'These are the limits in the Laws of the Game for non-international matches; leagues and schools often play on smaller fields inside them.':'Leagues can set their own sizes inside these ranges, so check your league’s rules before you mark a field.'} The <a href="/tools/youth-soccer-field-size-guide">youth soccer field size guide</a> has every format side by side and a cone plan for marking one out.</p>
+  <p>{CLOSE[f.id]??''} The <a href="/tools/youth-soccer-field-size-guide">youth soccer field size guide</a> has every format side by side and a cone plan for marking one out.</p>
  </Section>;
 }
 
