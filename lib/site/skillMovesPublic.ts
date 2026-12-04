@@ -8,8 +8,28 @@
  * states. Plain data with no imports, so paths.ts, the sitemaps and the pages can all read it.
  */
 export const SKILL_MOVES_PUBLIC:boolean=false;
+/**
+ * Per-move switch (Dec 4 2026, B1 item 5): slugs listed here go public on their own while the rest stay hidden. A move belongs here
+ * ONLY after it passed the independent slow-motion audit and the owner's phone look (memory: futbol-animation-audit-gate). The hub
+ * becomes indexable as soon as one move is public; hidden moves stay `noindex, follow` and out of the sitemaps (EN and ES), and
+ * the hub still lists them (it links, it does not promote). SKILL_MOVES_PUBLIC=true still opens everything at once.
+ */
+export const PUBLIC_MOVES:readonly string[]=[];
+/** An indexing state: `all` (the one switch) or a set of public slugs. A plain boolean means all / none, as before. */
+export type MovesPublic={all:boolean;slugs:readonly string[]};
+export const MOVES_PUBLIC_NOW:MovesPublic={all:SKILL_MOVES_PUBLIC,slugs:PUBLIC_MOVES};
+const state=(p?:boolean|MovesPublic):MovesPublic=>p===undefined?MOVES_PUBLIC_NOW:typeof p==='boolean'?{all:p,slugs:[]}:p;
+/** Is this move (slug) indexable? */
+export const movePublic=(slug:string,p?:boolean|MovesPublic)=>{const s=state(p);return s.all||s.slugs.includes(slug);};
+/** Is the hub indexable? (at least one public move) */
+export const hubPublic=(p?:boolean|MovesPublic)=>{const s=state(p);return s.all||s.slugs.length>0;};
 /** The library's own content date (the sitemap lastmod fallback and JSON-LD dates). */
 export const SKILL_MOVES_UPDATED='2026-11-26';
 export const MOVES_HUB_PATH='/learn/soccer-skill-moves';
 /** robots for a skill-moves page (EN or ES), from the switch. */
 export const movesRobots=(pub:boolean=SKILL_MOVES_PUBLIC)=>pub?{index:true,follow:true}:{index:false,follow:true};
+/** Hub or move path (EN form) -> indexable in the given state. */
+export const movePathPublic=(path:string,p?:boolean|MovesPublic)=>path===MOVES_HUB_PATH?hubPublic(p):movePublic(path.slice(MOVES_HUB_PATH.length+1),p);
+/** robots for one move page / the hub, from the per-move state. */
+export const moveRobots=(slug:string)=>movesRobots(movePublic(slug));
+export const hubRobots=()=>movesRobots(hubPublic());

@@ -16,7 +16,7 @@ import {hubRail,pageRail,sec} from '@/lib/site/railNavMore';
 import {PLAY_PATH,articleLd,breadcrumbLd,collectionLd} from '@/lib/site/seo';
 import {toEs} from '@/lib/i18n/esPaths';
 import {MOVES_HUB_ES,MOVE_PAGES_ES} from '@/lib/i18n/es/skillMoves';
-import {SKILL_MOVES_PUBLIC,SKILL_MOVES_UPDATED} from '@/lib/site/skillMovesPublic';
+import {SKILL_MOVES_UPDATED,hubPublic,movePublic} from '@/lib/site/skillMovesPublic';
 import {MOVES_HUB_PATH,MOVE_BADGES,MOVE_GROUPS,MOVE_LEVELS,builtMoves,catalogMove,moveCardImage,moveNeighbours,movePageBySlug,movePath,moveSteps,type CatalogMove,type MoveBadge,type MovePage} from '@/lib/site/skillMovePages';
 /**
  * The skill-moves library's two templates, English and Spanish (Nov 26 2026): the move page (any MOVE_PAGES entry; the Cruyff
@@ -111,7 +111,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
    {nb.like.length>0&&<><h3>{t.like}</h3><LinkList links={nb.like.map(card)}/></>}
    <LinkList links={[{path:inLang(MOVES_HUB_PATH,lang),name:t.all,line:es?`${groupName(cat.group,'es')}, fintas, recortes y más, por nivel.`:`${groupName(cat.group,'en')}, feints, cuts and more, by level.`}]}/>
   </Section>
-  {SKILL_MOVES_PUBLIC&&(es?<EsGuideEnd cta={false}/>:<GuideEnd cta={false} path={page.path}/>)}
+  {movePublic(page.slug)&&(es?<EsGuideEnd cta={false}/>:<GuideEnd cta={false} path={page.path}/>)}
   {es?<EsPlayEnd label="Juega en la isla" bar={t.playBar(page.name,fem)}/>:<PlayEnd label="Play it on the island" bar={t.playBar(page.name)}/>}
  </>;
 }
@@ -119,7 +119,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
 /** The hub's own words (English; Spanish lead and meta in lib/i18n/es/skillMoves.ts). */
 export const MOVES_HUB_EN={
  title:'Soccer Skill Moves for Kids: Step by Step in 3D',
- desc:'Soccer skill moves for kids aged 7 to 12: turns, feints and cuts step by step, with a 3D player you can slow down, common mistakes and a drill for each move.',
+ desc:'Soccer skill moves for kids aged 7 to 12: turns, feints and cuts step by step, with a slow-motion 3D player, common mistakes and a drill for each.',
  h1:'Soccer skill moves for kids',
  lead:'A skill move is a way of moving the ball and your body to get past a defender: a turn, a feint or a cut. Each move here has its steps, a 3D player you can slow down and turn, the common mistakes and a drill to practise it.',
 };
@@ -189,7 +189,7 @@ export function MovesHubView({lang}:{lang:Lang}){
   </Section>
   <Section id="island" title={w.island}><div className={m.tryBox}><p>{w.islandLine}</p><p><a href={PLAY_PATH}>{w.islandBtn} ›</a></p></div></Section>
   <Section id="related" title={w.related}><LinkList links={related}/></Section>
-  {SKILL_MOVES_PUBLIC&&(es?<EsGuideEnd cta={false}/>:<GuideEnd cta={false} path={MOVES_HUB_PATH}/>)}
+  {hubPublic()&&(es?<EsGuideEnd cta={false}/>:<GuideEnd cta={false} path={MOVES_HUB_PATH}/>)}
   {es?<EsPlayEnd/>:<PlayEnd/>}
  </>;
 }

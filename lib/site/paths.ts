@@ -17,7 +17,7 @@ import {BOOKS_PATH,BUILT_BOOKS,bookPath} from './books';
 import {VIDEOS_PATH,VIDEOS_UPDATED,videoSitePaths} from './videos';
 import {pageModified} from './lastmod';
 import {LIBRARY_PATH} from './libraryPath';
-import {SKILL_MOVES_PUBLIC,SKILL_MOVES_UPDATED} from './skillMovesPublic';
+import {SKILL_MOVES_UPDATED,movePathPublic,type MovesPublic} from './skillMovesPublic';
 import {MOVE_SITE_PATHS,MOVES_HUB_PATH} from './skillMovePages';
 /**
  * Every public, indexable path (app/sitemap.ts, tests/seo-pages.cjs). Nov 3 2026 (owner): `/` is the home page (the feature tour,
@@ -42,10 +42,10 @@ export const NOINDEX_CARD_PATHS:readonly string[]=SITE_CARDS.map(c=>cardPath(c.n
 export const NOINDEX_FISH_PATHS:readonly string[]=SITE_FISH.filter(f=>!fishIndexed(f)).map(f=>fishPath(f.id));
 /** Every real page kept out of the sitemap on purpose (noindex, follow), for the link checks. */
 /** Nov 26 2026: the skill-moves library (hub + move pages) while lib/site/skillMovesPublic.ts SKILL_MOVES_PUBLIC is false. */
-export const noindexMovePaths=(pub:boolean=SKILL_MOVES_PUBLIC):readonly string[]=>pub?[]:MOVE_SITE_PATHS;
+export const noindexMovePaths=(pub?:boolean|MovesPublic):readonly string[]=>MOVE_SITE_PATHS.filter(p=>!movePathPublic(p,pub));/* Dec 4 2026: per move (PUBLIC_MOVES) */
 export const NOINDEX_PATHS:readonly string[]=[...NOINDEX_CARD_PATHS,...NOINDEX_FISH_PATHS,...noindexMovePaths()];
 /** The skill-moves library's sitemap rows, empty while it is not public (the one switch). */
-export const movePathsFor=(pub:boolean=SKILL_MOVES_PUBLIC)=>pub?MOVE_SITE_PATHS.map(path=>({path,priority:path===MOVES_HUB_PATH?.8:.6,lastmod:SKILL_MOVES_UPDATED})):[];
+export const movePathsFor=(pub?:boolean|MovesPublic)=>MOVE_SITE_PATHS.filter(p=>movePathPublic(p,pub)).map(path=>({path,priority:path===MOVES_HUB_PATH?.8:.6,lastmod:SKILL_MOVES_UPDATED}));
 /** Every path with its sitemap priority and its real content date (no build-time "now"). */
 export function sitePaths():{path:string;priority:number;lastmod:string}[]{
  return sectionPaths().map(x=>({...x,lastmod:pageModified(x.path,x.lastmod)}));

@@ -53,7 +53,8 @@ for(const p of SP.MOVE_PAGES){
  assert(eh.includes(e.h1)&&eh.includes(`href="/es${SP.MOVES_HUB_PATH}"`)&&eh.includes('Todos los movimientos'),`${tag}: Spanish page with its side nav`);
  assert(!/\b(the|and|with|your)\b/.test(e.steps.map(s=>s.say).join(' ')+e.answer),`${tag}: Spanish words are Spanish`);
  // robots follow the switch, on both languages
- assert.deepEqual(meta.robots,PUB.movesRobots(),`${tag}: EN robots from the switch`);assert.deepEqual(em.robots,PUB.movesRobots(),`${tag}: ES robots from the switch`);
+ assert.deepEqual(meta.robots,PUB.moveRobots(p.slug),`${tag}: EN robots from the switch`);assert.deepEqual(em.robots,PUB.moveRobots(p.slug),`${tag}: ES robots from the switch`);
+ assert(!/…$/.test(meta.title.absolute??meta.title)&&!/…$/.test(meta.description)&&!/…$/.test(em.title.absolute)&&!/…$/.test(em.description),`${tag}: titles and descriptions fit without a clip (Dec 4 2026)`);
 }
 assert.deepEqual([...EP.ES_MOVE_SLUGS].sort(),SP.MOVE_PAGES.map(p=>p.slug).filter(s=>ES.MOVE_PAGES_ES[s]).sort(),'ES_MOVE_SLUGS = the pages with a Spanish record');
 // the catalog: unique slugs, moves exist, rig moves have no move id, pages only for keyframed moves
@@ -89,7 +90,7 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
  assert(html.includes('href="/play"'),'hub: into the game');
  const dt=fs.existsSync(path.join(root,'app/(site)/learn/soccer-terms/types-of-dribbling/page.tsx'));assert.equal(html.includes('/learn/soccer-terms/types-of-dribbling'),dt,'hub: types-of-dribbling linked only when it exists');
  const r=routes.esRoute(SP.MOVES_HUB_PATH),eh=render(r.render()),em=r.meta();assert(eh.includes('Movimientos de fútbol para niños')&&em.title.absolute.length<=60&&em.description.length<=155,'hub: Spanish');
- assert.deepEqual(EnHub.metadata.robots,PUB.movesRobots(),'hub: EN robots');assert.deepEqual(em.robots,PUB.movesRobots(),'hub: ES robots');
+ assert.deepEqual(EnHub.metadata.robots,PUB.hubRobots(),'hub: EN robots');assert.deepEqual(em.robots,PUB.hubRobots(),'hub: ES robots');assert(!/…$/.test(EnHub.metadata.title.absolute??EnHub.metadata.title)&&!/…$/.test(EnHub.metadata.description)&&!/…$/.test(em.description),'hub: no clip');
  assert.deepEqual(em.alternates.languages,EnHub.metadata.alternates.languages,'hub: hreflang pair');}
 // the Library entry: a section with the count from the data, footer, rail, search
 {const s=lib.librarySections().find(x=>x.href===SP.MOVES_HUB_PATH);assert(s&&s.id==='skill-moves',`Library: the Skill moves section`);
@@ -107,6 +108,14 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
  assert(paths.movePathsFor(true).every(x=>x.lastmod===PUB.SKILL_MOVES_UPDATED),'public: lastmod from the library date');
  assert.deepEqual(paths.noindexMovePaths(true),[]);assert.deepEqual([...paths.noindexMovePaths(false)],[...SP.MOVE_SITE_PATHS]);
  for(const p of SP.MOVE_PAGES)assert.equal(sitemaps.familyOf(p.path),'moves',`${p.slug}: sitemap family moves`);
+ // per-move switch (Dec 4 2026): one public slug opens that page and the hub only
+ {const one={all:false,slugs:['inside-cut']},ic=SP.movePath('inside-cut');
+  assert.deepEqual(paths.movePathsFor(one).map(x=>x.path),[SP.MOVES_HUB_PATH,ic],'one public move: hub + that move in the sitemap rows');
+  assert.deepEqual([...paths.noindexMovePaths(one)],SP.MOVE_SITE_PATHS.filter(p=>p!==SP.MOVES_HUB_PATH&&p!==ic),'one public move: the rest stay noindex');
+  assert(PUB.movePublic('inside-cut',one)&&!PUB.movePublic('roulette',one)&&PUB.hubPublic(one)&&!PUB.hubPublic({all:false,slugs:[]}),'movePublic / hubPublic');
+  assert.deepEqual(paths.movePathsFor({all:true,slugs:[]}).map(x=>x.path),[...SP.MOVE_SITE_PATHS],'all: everything');
+  assert.deepEqual([...PUB.PUBLIC_MOVES],[],'nothing public yet (audit gate + owner phone look first)');
+  for(const p of SP.MOVE_PAGES)assert.deepEqual(PUB.moveRobots(p.slug),{index:false,follow:true},`${p.slug}: hidden now`);}
  // one switch: the routes and sitemap read only the constant (no second flag)
- assert(/movePathsFor\(\)/.test(read('lib/site/paths.ts'))&&/robots:movesRobots\(\)/.test(read('app/(site)/learn/soccer-skill-moves/[slug]/page.tsx'))&&/robots:movesRobots\(\)/.test(read('components/es/pages/MovesEs.tsx')),'one switch drives robots and sitemaps');}
+ assert(/movePathsFor\(\)/.test(read('lib/site/paths.ts'))&&/robots:moveRobots\(p\.slug\)/.test(read('app/(site)/learn/soccer-skill-moves/[slug]/page.tsx'))&&/robots:moveRobots\(slug\)/.test(read('components/es/pages/MovesEs.tsx'))&&/robots:hubRobots\(\)/.test(read('components/es/pages/MovesEs.tsx')),'one switch drives robots and sitemaps');}
 console.log(`skill-move-pages: ${SP.MOVE_PAGES.length} move page(s) of ${SP.MOVE_CATALOG.length} in the catalog, hub, Library entry, ES twins, indexing ${PUB.SKILL_MOVES_PUBLIC?'public':'noindex'} — all passed`);

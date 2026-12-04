@@ -1,7 +1,7 @@
 import {notFound} from 'next/navigation';
 import {MovePageView} from '@/components/site/moves/MovePages';
 import {MOVE_PAGES,movePageBySlug} from '@/lib/site/skillMovePages';
-import {movesRobots} from '@/lib/site/skillMovesPublic';
+import {moveRobots} from '@/lib/site/skillMovesPublic';
 import {pageMeta} from '@/lib/site/seo';
 /**
  * One skill move (Nov 26 2026): any entry of lib/site/skillMovePages.ts MOVE_PAGES, rendered by the one template
@@ -13,7 +13,7 @@ export const dynamicParams=false;
 export const generateStaticParams=()=>MOVE_PAGES.map(p=>({slug:p.slug}));
 export function generateMetadata({params}:{params:{slug:string}}){
  const p=movePageBySlug(params.slug);if(!p)return {};
- return {...pageMeta(p.title,p.desc,p.path,{image:{url:p.poster.src,alt:p.poster.alt}}),robots:movesRobots()};
+ return {...pageMeta(p.title,p.desc,p.path,{image:{url:p.poster.src,alt:p.poster.alt}}),robots:moveRobots(p.slug)};
 }
 export default function Page({params}:{params:{slug:string}}){
  if(!movePageBySlug(params.slug))notFound();

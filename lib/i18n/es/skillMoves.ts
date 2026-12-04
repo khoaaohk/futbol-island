@@ -20,8 +20,8 @@ export type MovePageEs={
  pl?:boolean;
 };
 export const MOVES_HUB_ES={
- title:'Movimientos de fútbol para niños: regates paso a paso en 3D',
- desc:'Movimientos de fútbol para niños de 7 a 12 años: giros, fintas y recortes paso a paso, con un jugador en 3D, errores comunes y un ejercicio para cada uno.',
+ title:'Movimientos de fútbol para niños: regates paso a paso 3D',
+ desc:'Movimientos de fútbol para niños de 7 a 12 años: giros, fintas y recortes paso a paso, con un jugador 3D, errores comunes y un ejercicio para cada uno.',
  h1:'Movimientos de fútbol para niños',crumb:'Movimientos',
  lead:'Un movimiento de habilidad es una forma de mover el balón y el cuerpo para dejar atrás a un defensa: un giro, una finta o un recorte. Aquí cada movimiento tiene sus pasos, un jugador en 3D que puedes frenar y girar, los errores más comunes y un ejercicio para practicarlo.',
 };
@@ -30,7 +30,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Giro de Cruyff',
   title:'Cómo hacer el giro de Cruyff: regate para niños en 3D',
   h1:'Cómo hacer el giro de Cruyff',
-  desc:'El giro de Cruyff para niños: amaga un pase, arrastra el balón detrás del pie de apoyo y sal hacia el otro lado. Seis pasos, un jugador 3D y un ejercicio.',
+  desc:'El giro de Cruyff para niños: amaga un pase, arrastra el balón detrás del pie de apoyo y sal al otro lado. Seis pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer el giro de Cruyff, haz como si fueras a pasar o a tirar, pero en vez de pegarle al balón, arrástralo hacia atrás, por detrás de tu pie de apoyo, con la parte de adentro del pie. Después gira sobre el pie de apoyo y sal corriendo hacia el otro lado, mientras el defensa sigue tapando un pase que nunca llegó.',
   facts:{who:'Johan Cruyff, 1974',foot:'Interior del pie',best:'Un defensa te tapa el pase'},
   steps:[
@@ -129,7 +129,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol rueda el balón hacia atrás con la suela de la bota en una pisada hacia atrás'},
  'inside-cut':{
   name:'Recorte hacia dentro',
-  title:'Cómo hacer el recorte hacia dentro: regate para niños en 3D',
+  title:'Cómo hacer el recorte hacia dentro: regate de niños en 3D',
   h1:'Cómo hacer el recorte hacia dentro',
   desc:'El recorte hacia dentro para niños: apoya junto al balón, crúzalo por delante de tu cuerpo con el interior del pie y arranca. Seis pasos y un ejercicio.',
   answer:'Para hacer el recorte hacia dentro, apoya el pie de apoyo al lado del balón, pasa el otro pie por la parte de afuera del balón y crúzalo de golpe por delante de tu cuerpo con la parte de adentro del pie. Después gira la cadera y corre detrás del balón, mientras el defensa sigue corriendo hacia el otro lado.',
@@ -369,7 +369,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Caño',
   title:'Cómo hacer un caño: regate para niños paso a paso en 3D',
   h1:'Cómo hacer un caño',
-  desc:'Cómo hacer un caño para niños: mira los pies del defensa, amaga un poco, pasa el balón por el hueco y rodéalo para recogerlo. Seis pasos y un ejercicio.',
+  desc:'Cómo hacer un caño para niños: mira los pies del defensa, amaga un poco, pasa el balón por el hueco y rodéalo. Seis pasos y un ejercicio.',
   answer:'Para hacer un caño (también lo llaman túnel), conduce cerca de un defensa que está de frente y con los pies bien abiertos. Amaga un poco con el hombro para que se quede quieto, y empuja el balón raso y firme con la parte de adentro del pie por el hueco entre sus pies. Rodéalo por el otro lado y llega tú primero al balón. Es un pase a ti mismo entre las piernas, no un truco para burlarte de nadie.',
   facts:{who:'',foot:'Interior del pie',best:'Un defensa de frente con los pies abiertos'},
   steps:[
