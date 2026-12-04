@@ -19,6 +19,12 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
    'Tercero: el saque de Ana bota fuera y el balón nunca entra en la cancha. Ese saque se repite, y lo vuelve a hacer su equipo.',
    'Cuarto: Mateo lanza fuerte hacia el área rival y el balón entra directo en el arco sin que nadie lo toque. No es gol: es saque de meta para el otro equipo. Si entrara directo en su propio arco, sería saque de esquina para el rival.'],
   links:[{path:D+'throw-in-game',name:'El juego del saque de banda: practicarlo en parejas y en un 3v3'},{path:R+'goal-kick',name:'Saque de meta: la regla'},{path:R+'corner-kick',name:'Saque de esquina: la regla'}]},
+ 'substitutions-and-game-length':{id:'ejemplo',title:'Un ejemplo: repartir 60 minutos de fútbol 9 entre 13 jugadores',
+  paras:['Un equipo U12 juega fútbol 9: dos tiempos de 30 minutos, 60 minutos de juego. Llegan 13 jugadores y uno de ellos es el portero, que juega el partido entero.',
+   'Quedan 8 puestos de campo durante 60 minutos: 8 × 60 = 480 minutos para repartir. Entre 12 jugadores de campo, tocan 40 minutos a cada uno.',
+   'La entrenadora divide el partido en seis bloques de 10 minutos, tres en cada tiempo. En cada bloque juegan 8 y descansan 4, y cada jugador juega cuatro bloques de los seis. Cambia en la primera parada después de los minutos 10, 20, 40 y 50, como un saque de banda o de meta, y en el descanso.',
+   'Un jugador que sale en el minuto 10 puede volver a entrar en el 20: en el fútbol juvenil se permiten los cambios de ida y vuelta, y en el de adultos no. El reloj no se para durante los cambios, así que cada bloque dura un poco más o un poco menos según cuándo salga el balón.'],
+  links:[{path:'/es/tools/soccer-playing-time-calculator',name:'Calculadora de minutos de juego'},{path:'/es/tools/9v9-substitution-rotation',name:'Rotación de cambios en fútbol 9'},{path:'/es/learn/9v9-soccer-formations',name:'Formaciones de fútbol 9'}]},
  // ---- posiciones ---------------------------------------------------------------------------------------------------------------
  // ---- palabras ------------------------------------------------------------------------------------------------------------------
  // ---- formaciones y comparaciones ---------------------------------------------------------------------------------------------
