@@ -124,7 +124,7 @@ await ok('outcome hooks',()=>{
  // The wiring at each moment.
  const ad=read('components/landing/saveCodeAdapter.tsx');
  assert(/onPhase=\{p=>\{startCreatePhase\(p\);onPhase\?\.\(p\);\}\}/.test(ad)&&/onPhase=\{p=>\{startRestorePhase\(p\);onPhase\?\.\(p\);\}\}/.test(ad));
- assert(/if\(c\)trackStart\('st:saved'\)/.test(ad)&&/if\(restored\)trackStart\('st:play_restored'\);if\(restored\)\{window\.history\.replaceState\(window\.history\.state,'','\/play'\)/.test(ad),'counted first, then the address is reset to a bare /play (a ?coffee=thanks is not counted again after the reload)');
+ assert(/if\(c\)trackStart\('st:saved'\)/.test(ad)&&/if\(restored\)trackStart\('st:play_restored'\);if\(restored\)\{window\.history\.replaceState\(window\.history\.state,'',carryQuery\('\/play'\)\)/.test(ad),'counted first, then the address is reset to a bare /play (a ?coffee=thanks is not counted again after the reload)');
  assert(/useEffect\(\(\)=>\{startTitleState\(state\);\},\[state\]\)/.test(read('components/landing/TitleActions.tsx')));
  assert(/onCancel=\{\(\)=>\{trackStart\('sg:gate_no'\);setStep\('closed'\);\}\} onPass=\{\(\)=>\{trackStart\('sg:gate_ok'\);setStep\('open'\);\}\}/.test(read('components/landing/Donate.tsx')));
  // The first-word check was removed (user, Oct 10 2026): st:word stays in the allowlist for past days but is no longer sent.
