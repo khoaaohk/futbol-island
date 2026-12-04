@@ -123,16 +123,16 @@ const tick=()=>new Promise(r=>setImmediate(r));
  // 9. Session cap (Dec 2 2026): after GAME_INPAGE_SESSION_CAP in-page opens the host answers "use today's path".
  {const fresh=()=>{delete require.cache[require.resolve('../lib/arcade/gameHost.ts')];return require('../lib/arcade/gameHost.ts');};
   const open=async(M,h,id)=>{assert.equal(await h.enter(id),'playing');h.leave();};
-  let M=fresh();assert.equal(M.GAME_INPAGE_SESSION_CAP,6);assert.equal(M.gameInpageOpens(),0,'a fresh module starts at 0');
+  let M=fresh();assert.equal(M.GAME_INPAGE_SESSION_CAP,24,'Dec 4: raised 6 -> 24 (ARCADE-INPAGE2-DEC4.md)');const CAP=M.GAME_INPAGE_SESSION_CAP;assert.equal(M.gameInpageOpens(),0,'a fresh module starts at 0');
   const defs={tennis:()=>Promise.resolve({}),snake:()=>Promise.resolve({}),kitrush:()=>Promise.reject(new Error('x'))};let h=M.createGameHost(defs),caps=[];
-  assert.equal(M.gameInpageCapAt(''),6);assert.equal(M.gameInpageCapAt('?game_inpage_cap=2'),2);assert.equal(M.gameInpageCapAt('?game_inpage_cap=0'),0);assert.equal(M.gameInpageCapAt('?game_inpage_cap=zz'),6);
+  assert.equal(M.gameInpageCapAt(''),CAP);assert.equal(M.gameInpageCapAt('?game_inpage_cap=2'),2);assert.equal(M.gameInpageCapAt('?game_inpage_cap=0'),0);assert.equal(M.gameInpageCapAt('?game_inpage_cap=zz'),CAP);
   h.prefetch('tennis');h.prefetch('kitrush');assert.equal(M.gameInpageOpens(),0,'prefetch / warm-up never counts');
   assert.equal(await h.enter('kitrush'),null);assert.equal(M.gameInpageOpens(),0,'a failed load (fallback) does not count');
-  for(let i=1;i<=6;i++){assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),true,'open '+i+' in-page');await open(M,h,i%2?'tennis':'snake');assert.equal(M.gameInpageOpens(),i);}
-  assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),false,'7th open: today\'s path');
-  assert.equal(M.gameInpageOpenAllowed('snake','',n=>caps.push(n)),false);assert.deepEqual(caps,[6],'the cap beacon fires once');
-  assert.equal(M.gameInpageOpens(),6,'fallbacks do not count');
-  assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=0'),true,'cap=0: no cap');assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=7'),true,'override raises it');
+  for(let i=1;i<=CAP;i++){assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),true,'open '+i+' in-page');await open(M,h,i%2?'tennis':'snake');assert.equal(M.gameInpageOpens(),i);}
+  assert.equal(M.gameInpageOpenAllowed('tennis','',n=>caps.push(n)),false,'open CAP+1: today\'s path');
+  assert.equal(M.gameInpageOpenAllowed('snake','',n=>caps.push(n)),false);assert.deepEqual(caps,[CAP],'the cap beacon fires once');
+  assert.equal(M.gameInpageOpens(),CAP,'fallbacks do not count');
+  assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=0'),true,'cap=0: no cap');assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=40'),true,'override raises it');
   assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage_cap=3'),false,'override lowers it');
   assert.equal(M.gameInpageOpenAllowed('tennis','?game_inpage=0&game_inpage_cap=0'),false,'game_inpage=0 still means today everywhere');
   M=fresh();assert.equal(M.gameInpageOpens(),0,'a new module instance (page load) resets');assert.equal(M.gameInpageOpenAllowed('tennis',''),true);

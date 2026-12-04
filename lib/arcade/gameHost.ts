@@ -58,10 +58,12 @@ export function gameInpageOn(id:string,q?:string):id is InpageGame{
  if(!first){const s=gamesInpageAt(search());if(typeof window!=='undefined')first=s;return s.has(id as InpageGame);}
  return first.has(id as InpageGame);
 }
-/** SAFETY VALVE (Dec 2 2026): every in-page game open leaves ~5-7 MB that is never freed (leak not found yet) and the in-page path never reloads the
- * island. After this many in-page opens in one page session, further opens use today's path (navigation to /arcade?game=<id>; its return reloads the
- * island and frees the memory). ROLLBACK of the valve only: set to 0 (= no cap). One device: `&game_inpage_cap=<n>` (0 = no cap). */
-export const GAME_INPAGE_SESSION_CAP=6;
+/** SAFETY VALVE (Dec 2 2026; RAISED 6 -> 24 on Dec 4, _recovery-nov20/ARCADE-INPAGE2-DEC4.md): the ~5-7 MB per open measured on Dec 2 was not
+ * a held reference: Chrome (forced GC) is flat for every in-page game over 10 opens / visits; WebKit kept 1-2 DEAD game trees (canvas buffers
+ * included) until its lazy GC ran; GameLayer now frees a closed game's canvas buffers at once. The valve stays for anything still unmeasured on
+ * a real phone: after this many in-page opens in one page session, further opens use today's path (navigation to /arcade?game=<id>; its return
+ * reloads the island). ROLLBACK of the valve only: set to 0 (= no cap); back to Dec 2: 6. One device: `&game_inpage_cap=<n>` (0 = no cap). */
+export const GAME_INPAGE_SESSION_CAP=24;
 let inpageOpens=0,capNoted=false;
 /** Pure: the cap a query string asks for (`game_inpage_cap=<n>` overrides; bad value = the constant). */
 export function gameInpageCapAt(q:string):number{let v:string|null=null;try{v=new URLSearchParams(q).get('game_inpage_cap');}catch{v=null;}
