@@ -6,6 +6,7 @@
  * calls render() from its own rAF while a round is on (menus, pause, results and a hidden tab draw nothing).
  */
 import {SN,RAMP,POS,POS_COLOR,POS_DARK,POS_LABEL,CAUSE_WORD,DX,DY,shapeOfCode,type SnakeEvent,type SnakeState,type SquadSnake} from './core';
+import {gameCanvas} from '../gameCanvas';
 /** Level-up note (Nov 17 2026): what the new level brings, read from RAMP (one string a level, made once). */
 const LEVEL_NOTES=RAMP.map((r,i)=>{const p=i?RAMP[i-1]:r;return i===RAMP.length-1?'Top speed!':r.cones>0&&!p.cones?'Cones! Steer round them':r.slide>0&&!p.slide?'Slide tackle! Keep out of his lane':r.press>p.press?(p.press?'One more pressing defender':'A pressing defender joins'):r.refs>p.refs?(p.refs?'One more referee':'A referee walks on'):r.cones>p.cones?'One more cone':'The captain runs faster';});
 /** AAA pass (Nov 18 2026): the venue changes with the level (one static repaint a level): golden hour, dusk, night under the lights, morning.
@@ -151,7 +152,7 @@ function paintScene(c:Ctx,W:number,H:number,L:{cell:number;x0:number;y0:number;p
 const MAX_STARS=72,MAX_POPS=10,MAX_GHOSTS=3,CRACK_N=7,CRACK_SEG=6;
 export type SnakeView=ReturnType<typeof createSnakeView>;
 export function createSnakeView(bg:HTMLCanvasElement,fg:HTMLCanvasElement,opts:{reduced?:boolean}={}){
- const b=bg.getContext('2d',{alpha:false})!,f=fg.getContext('2d')!,atlas=document.createElement('canvas'),a=atlas.getContext('2d')!;
+ const b=bg.getContext('2d',{alpha:false})!,f=fg.getContext('2d')!,atlas=gameCanvas(),a=atlas.getContext('2d')!;
  const reduced=!!opts.reduced;
  let W=1,H=1,dpr=1,cs=10,ox=0,oy=0,S=8,time=0,L=snakeLayout(390,844,112,false),theme=0,padOn=false,lastTick=-1,lastMoved=-1;
  // pools

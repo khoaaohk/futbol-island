@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type ComponentType} from 'reac
 import type {WebGLRenderer} from 'three';
 import {createGameHost,gameFailForced,gameInpageOn,gameInpageOpenAllowed,GAME_INPAGE_ALLOW,GAME_RENDER,type GameHost,type InpageGame} from '@/lib/arcade/gameHost';
 import {setGameRendererHost} from '@/lib/arcade/gameRendererHost';
+import {openGameCanvasScope} from '@/lib/arcade/gameCanvas';
 import {gameNeedsWarm,gameWarmReady,setGameWarmPaused,startGameWarm,waitGameWarm} from '@/lib/arcade/gameWarm';
 import {beacon} from '@/lib/loadBeacon';
 import {ARCADE_EXIT_EVENT} from '../RotateLock';
@@ -82,6 +83,8 @@ export function releaseGameCanvases(root:ParentNode):number{let n=0;
 export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGame;renderer:WebGLRenderer;scene:RoomScene|null;color?:string;onExit:()=>void}){
  const h=arcadeGameHost(),mod=h.module(id) as {default:GameComponent}|undefined,island3d=GAME_RENDER[id]==='island3d';
  const backed=useRef(false),[ready,setReady]=useState(!island3d),layerEl=useRef<HTMLDivElement>(null);
+ // the game's offscreen canvases (lib/arcade/gameCanvas.ts): recorded from its first render (child effects run before this layer's)
+ const canvasScope=useRef<(()=>number)|null>(null);if(!canvasScope.current)canvasScope.current=openGameCanvasScope();
  // 3D: the stage's renderer factory points at the island renderer only for this mount (set before the child's effect creates the stage).
  useLayoutEffect(()=>{if(!island3d)return;let dead=false;islandRendererModule().then(({islandGameRenderer})=>{if(dead)return;setGameRendererHost(p=>{const r=islandGameRenderer(renderer,p);(window as unknown as {__islandGame?:unknown}).__islandGame=r;/* probe: islandFrames */return r;});setReady(true);});
   return()=>{dead=true;setGameRendererHost(null);};},[island3d,renderer]);
@@ -90,7 +93,7 @@ export default function GameLayer({id,renderer,scene,color,onExit}:{id:InpageGam
    /* Dec 4 2026 (ARCADE-INPAGE2-DEC4.md, the per-visit memory): the game's canvases are detached now; their pixel buffers (a 2D game:
     * two full-screen canvases, ~10 MB at dpr 2) were only freed when WebKit's lazy GC got round to the dead game tree (measured: 1-2 dead
     * trees held, freed at random later visits). Shrinking them frees the buffers NOW, whatever the GC does. After the game's own cleanup. */
-   if(el)setTimeout(()=>releaseGameCanvases(el),0);
+   const closeScope=canvasScope.current;setTimeout(()=>{if(el)releaseGameCanvases(el);closeScope?.();},0);
    if(back)setTimeout(()=>scene?.resume(),0);/* after the game's own cleanup (its stage disposed): the room wakes where the player stood */};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
