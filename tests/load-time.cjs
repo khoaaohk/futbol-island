@@ -31,7 +31,7 @@ clock=139;assert.equal(F.paceDue(),false);assert.equal(F.paceWasCut(),false);clo
 F.paceSlice(false);assert.equal(F.paceDue(),false);assert.equal(F.paceIdle(),false);assert.equal(F.EAGER_PACE_MS,40);
 // ---- wiring pins ----
 const lag=fs.readFileSync('lib/lagSwitches.ts','utf8');
-const ON4=['eagergap'];for(const n of ['texpar','eagerpace','townslice','eagergap']){assert(new RegExp(`\\|'${n}'`).test(lag),'LagSwitch has '+n);const dark=new RegExp(`LAG_DEFAULT_OFF:readonly LagSwitch\\[\\]=\\[[^\\]]*'${n}'`).test(lag);assert(ON4.includes(n)?!dark:dark,n+(ON4.includes(n)?' ON (Dec 4 2026 push 10)':' ships DARK'));}
+const ON4=['eagergap','texpar'];for(const n of ['texpar','eagerpace','townslice','eagergap']){assert(new RegExp(`\\|'${n}'`).test(lag),'LagSwitch has '+n);const dark=new RegExp(`LAG_DEFAULT_OFF:readonly LagSwitch\\[\\]=\\[[^\\]]*'${n}'`).test(lag);assert(ON4.includes(n)?!dark:dark,n+(ON4.includes(n)?' ON (Dec 4 2026 push 10)':' ships DARK'));}
 const pre=fs.readFileSync('components/root/islandPreload.ts','utf8');
 assert(/const ep=w\.mode==='eager'&&!fast&&eagerPaceOn\(\)/.test(pre),'eagerpace only for eager, non-fast slices');
 assert(/paceSlice\(w\.mode==='idle'\|\|ep,[^;]*,w\.mode==='idle'\);/.test(pre),'paced eager slice keeps paceIdle false');
