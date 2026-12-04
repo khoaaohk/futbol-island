@@ -6,6 +6,9 @@
  * SOURCES: IFAB Laws of the Game (Law 3 substitutes, Law 7 duration, Law 11 offside, Law 15 throw-in, Law 16 goal kick), U.S. Soccer
  * small-sided standards and US Youth Soccer Rule 303 (formats, game length, ball sizes, return substitutions), the FIFA Futsal Laws
  * (futsal ball), all already listed in lib/site/rules.ts and lib/site/sizes.ts; age groups from lib/site/sizes.ts (August 1 cut-off).
+ * Batch 4 (drills) adds: Law 12 (the goalkeeper may not handle a teammate's deliberate kick back), the U.S. Soccer 7v7 standards (no punt or
+ * drop-kick: indirect free kick; the build-out line) and the FIFA Futsal Laws (the goalkeeper's 4 seconds in their own half, goal clearance
+ * by hand), all already listed in lib/site/rules.ts.
  */
 export type ExampleEs={id:string;title:string;intro?:string;steps?:string[];head?:string[];rows?:string[][];paras?:string[];links?:{path:string;name:string}[];note?:string};
 const D='/es/learn/soccer-drills/',R='/es/learn/soccer-rules/',T='/es/learn/soccer-terms/',P='/es/learn/soccer-positions/',F='/es/learn/soccer-formations/';
@@ -128,6 +131,8 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
    'La cancha es más larga, de 70 a 80 yardas en lugar de 55 a 65, y el partido también: dos tiempos de 30 minutos en lugar de 25. El balón sigue siendo el número 4.'],
   paras:['Su entrenador juega un 3-2-3. Leo, que jugaba por la banda en el 2-3-1, ahora es uno de los tres delanteros, con un compañero más en el centro para combinar.'],
   links:[{path:R+'build-out-line',name:'La línea de salida del fútbol 7'},{path:'/es/learn/9v9-soccer-formations',name:'Formaciones de fútbol 9'},{path:R+'offside',name:'La regla del fuera de juego'}]},
+ // ---- ejercicios, lote 4 (Dec 4 2026) ----------------------------------------------------------------------------------------
+ 'build-out-game':{"id":"ejemplo","title":"Un ejemplo: el rival presiona con uno, con dos o con tres","intro":"En un saque de meta de fútbol 7, el rival espera detrás de la línea de salida. El balón está en juego en cuanto se patea y se mueve, y desde ese momento el rival puede presionar. Lo que conviene hacer depende de cuántos rivales cruzan la línea.","head":["Cuántos rivales presionan","Quién queda libre","Qué hace el equipo"],"rows":[["Uno","Casi siempre uno de los defensas","El portero le pasa al defensa que el delantero no tapa, y ese defensa conduce hacia delante"],["Dos","El mediocentro, en el hueco entre los dos","El defensa recibe y juega rápido por dentro al mediocentro, que se gira si nadie lo sigue"],["Tres o más","Un compañero lejos, más allá de la línea","Atrás quedan menos rivales: un pase largo a un compañero libre también es una buena salida"]],"paras":["Si el defensa que recibe tiene a un rival encima, puede devolverle el balón al portero. Ese pase con el pie el portero no lo puede agarrar con las manos: lo juega con el pie, hacia el lado contrario a la presión."],"links":[{"path":"/es/learn/soccer-rules/build-out-line","name":"La línea de salida del fútbol 7"},{"path":"/es/learn/soccer-rules/goal-kick","name":"El saque de meta: la regla"},{"path":"/es/learn/soccer-drills/goalkeeper-distribution","name":"Distribución del portero: rodar, lanzar, pasar"}]},/* batch 4 */
 };
 /** The Spanish page's own worked example, by its slug (last path segment), or null. */
 export const esExample=(slug:string):ExampleEs|null=>EXAMPLES_ES[slug]??null;
