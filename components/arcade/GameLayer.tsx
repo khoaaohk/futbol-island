@@ -37,6 +37,7 @@ const LOADERS:Record<InpageGame,()=>Promise<{default:GameComponent}>>={
  popup:()=>import('../games/PopUpGame') as Promise<{default:GameComponent}>,
  footgolf:()=>import('../games/FootGolfGame') as Promise<{default:GameComponent}>,
  ballblaster:()=>import('../games/BallBlasterGame') as Promise<{default:GameComponent}>,
+ puzzle:()=>import('../games/PassPuzzleGame') as Promise<{default:GameComponent}>,// shared stage (createArcadeStage), its own fit / setViewOffset inside the canvas rect
 };
 /** Each 3D game also needs the stand-in renderer module (three is already the island's). */
 const islandRendererModule=()=>import('@/lib/arcade/islandGameRenderer');

@@ -37,6 +37,8 @@ const FACTORIES:Partial<Record<InpageGame,()=>Promise<Build>>>={
  popup:()=>import('./popup/view').then(v=>(canvas:HTMLCanvasElement)=>{void canvas;const w=v.createPopupView(viewHost(),viewOpts());w.setArena(0,false);w.render(null,0);return w.scene;}),
  footgolf:()=>Promise.all([import('./footgolf/view'),import('./footgolf/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{void canvas;const w=v.createFootgolfView(viewHost(),viewOpts());const idle=c.createFootGolf({mode:'hole',seed:3,hole:0});w.setHole(idle);w.render(idle,0);return w.scene;}),
  ballblaster:()=>Promise.all([import('./ballblaster/view'),import('./ballblaster/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{void canvas;const w=v.createBallblasterView(viewHost(),viewOpts());w.render(c.createBallBlaster({seed:1}),0);return w.scene;}),
+ // Pass Puzzles: shared stage made by its scene module; the level list's first puzzle is loaded (rigs, marks, pitch as its first frame)
+ puzzle:()=>Promise.all([import('./passPuzzleScene'),import('../passPuzzle/catalog')]).then(([m,c])=>(canvas:HTMLCanvasElement)=>{const p=m.createPassPuzzleScene(canvas);try{if(c.ALL_SCENARIOS[0])p.load(c.ALL_SCENARIOS[0]);}catch{/* the bare stage is still worth warming */}return p.stage.scene;}),
 };
 export const gameNeedsWarm=(id:InpageGame)=>!!FACTORIES[id];
 type Job={id:InpageGame;done:Promise<void>;resolve:()=>void;cancelled:boolean;hurry:boolean;stop:()=>void;t0:number};
