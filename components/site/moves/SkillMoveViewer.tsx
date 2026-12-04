@@ -82,10 +82,12 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const camera=new T.PerspectiveCamera(30,1,.1,40);
   // Bean form (Nov 26 2026): key + soft fill + a gentle warm rim (lib/graphics/beanFormStage.ts); ?form=0 = the flat set-up before.
   const stageLights=addStageLights(scene);
-  // Ground: a grass disc with a lighter mown ring, both flat colour; blob shadows instead of a shadow map.
+  // Ground: a flat-colour grass disc that fades out at its rim; blob shadows instead of a shadow map.
   const own:{dispose():void}[]=[];const keep=<X extends {dispose():void}>(x:X)=>{own.push(x);return x;};
-  const grass=new T.Mesh(keep(new T.CircleGeometry(4.6,72)),keep(new T.MeshLambertMaterial({color:'#7fae62'})));grass.rotation.x=-Math.PI/2;grass.position.y=-.012;scene.add(grass);
-  const ring=new T.Mesh(keep(new T.RingGeometry(4.45,4.6,72)),keep(new T.MeshLambertMaterial({color:'#93bd75'})));ring.rotation.x=-Math.PI/2;ring.position.y=-.01;scene.add(ring);
+  // (dec4k) The disc is 16 m across its radius and its outer half fades (alpha) into the backdrop, so a long run-out never shows a
+  // hard edge from any default view, phone or desktop (the old 4.6 m disc and its mown edge ring showed behind the burst).
+  const fadeCanvas=document.createElement('canvas');fadeCanvas.width=fadeCanvas.height=128;{const g=fadeCanvas.getContext('2d');if(g){const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'#fff');r.addColorStop(.45,'#fff');r.addColorStop(.8,'#555');r.addColorStop(1,'#000');g.fillStyle=r;g.fillRect(0,0,128,128);}}
+  const grass=new T.Mesh(keep(new T.CircleGeometry(16,96)),keep(new T.MeshLambertMaterial({color:'#7fae62',transparent:true,alphaMap:keep(new T.CanvasTexture(fadeCanvas))})));grass.rotation.x=-Math.PI/2;grass.position.y=-.012;grass.renderOrder=-1;scene.add(grass);
   const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(24,48,30,.42)');r.addColorStop(.6,'rgba(24,48,30,.16)');r.addColorStop(1,'rgba(24,48,30,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const blobMap=keep(new T.CanvasTexture(blobCanvas)),blobGeo=keep(new T.PlaneGeometry(1,1)),blobMat=keep(new T.MeshBasicMaterial({map:blobMap,transparent:true,depthWrite:false}));
   const blob=new T.Mesh(blobGeo,blobMat);blob.rotation.x=-Math.PI/2;blob.position.y=-.004;blob.scale.set(.95,.75,1);blob.renderOrder=-1;scene.add(blob);
