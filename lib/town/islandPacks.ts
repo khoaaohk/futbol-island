@@ -398,7 +398,8 @@ export type StreamOptions=LoadOptions&{
  /** parallel fetches (default 2). */ concurrency?:number;
  /** packs alive at once: fetching + decoded + handed out and not released (default 3; Infinity = hold everything). */ maxAlive?:number;
  caches?:CachesLike|null;
- /** packs-stable: the manifest the end-of-stream clean-up keeps (a stream of a SUBSET of the packs must pass the whole one). */pruneWith?:IslandManifest};
+ /** packs-stable: the manifest the end-of-stream clean-up keeps (a stream of a SUBSET of the packs must pass the whole one). */pruneWith?:IslandManifest;
+ /** pack-place (lag_packfast): gunzip + decode elsewhere (a worker); null = not available here, decode on this thread as before. */decode?:(gz:Uint8Array,raw:number,id:string)=>Promise<PackChunk[]|null>};
 export type PackStream=AsyncIterable<Pack>&{
  /** the consumer is done with a pack (all its chunks uploaded and freed): lets the next pack be fetched. */ release(packId:string):void;
  /** packs alive now and the most ever alive at once; `inflight` = pack requests running now (0 = the stream waits for its consumer). */ stats():{alive:number;peakAlive:number;loaded:number;total:number;fromCache:number;inflight?:number};
@@ -421,7 +422,8 @@ export function streamPacks(m:IslandManifest,o:StreamOptions={}):PackStream{
    const k=next++,p=list[k];alive.add(p.id);peak=Math.max(peak,alive.size);inflight++;
    void (async()=>{
     try{const cache=await (cachePromise??=openCache(cacheKey(m),o.caches));
-     const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});const tg=clock();const buf=await gunzipExact(gz,p.raw,p.id);packSteps.gunzip+=clock()-tg;const chunks=await decodePackSliced(buf,p.id);
+     const gz=await packBytes(m,p,cache,o,{},()=>{fromCache++;});let chunks=o.decode?await o.decode(gz,p.raw,p.id):null;
+     if(!chunks){const tg=clock();const buf=await gunzipExact(gz,p.raw,p.id);packSteps.gunzip+=clock()-tg;chunks=await decodePackSliced(buf,p.id);}else packSteps.worker++;
      loaded+=p.bytes;try{o.onProgress?.(loaded,total);}catch{}results.set(k,{id:p.id,bytes:p.bytes,raw:p.raw,chunks});}
     catch(e){// a body that passed the length check but failed gunzip / decode (pb_skiphash: no hash) must not stay in Cache Storage,
      // or every restart (and every later visit) reads the same bad bytes and falls back
