@@ -1,6 +1,7 @@
 // arcade-approach (Dec 4 2026, rc-lag12): tapping the FootGolf Island cabinet from the east walked the player into the air hockey table
 // and stopped there with no Play prompt (walking up by hand worked). Cause: walkTo()'s front point (1.3 m out in front of the play spot)
 // was INSIDE the table, and the removed north lounge's invisible collider still closed the way in from the north.
+// (the browser probe _recovery-nov20/rc-lag12/fg.cjs found the direct walk from (4,-2) / (0,-6) stuck at the table: from-line check)
 // 1 the old front point for FootGolf is inside the table (the bug); 2 arcadeApproachFront gives FootGolf a free front, a free line to the
 //   play spot and (from the east, along the aisle) a free line from the aisle; 3 every other upright keeps its usual front (no change);
 // 4 at FootGolf's play spot the Play prompt picks FootGolf (nearest(), arcadeRoomScene.ts); 5 the stale north lounge collider is gone.
@@ -22,7 +23,11 @@ const aisle=-2.2;/* GASHA_AISLE on the cabinet's side (dest.x < 0) */
 const f=A.arcadeApproachFront(fg.yaw,dest,free,aisle);assert.ok(f,'2 a free approach exists');
 assert.ok(free(f.x,f.z)&&A.arcadeLineFree(f,dest,free)&&A.arcadeLineFree({x:aisle,z:f.z},f,free),'2 front, front -> spot and aisle -> front are free');
 assert.ok(!inBox(f.x,f.z,boxes[0],.3),'2 the new front is outside the table (player radius)');
-const fb=A.arcadeApproachFront(fg.yaw,dest,free,null);assert.ok(fb&&A.arcadeLineFree(fb,dest,free),'2 from the back row too');
+// direct walks (player north of the gashapon line): the line from the player must be free too, else null = the aisle route
+for(const [px,pz] of [[0,-6],[4,-2],[-6,-6]]){const fd=A.arcadeApproachFront(fg.yaw,dest,free,null,1.3,{x:px,z:pz});
+ if(fd)assert.ok(A.arcadeLineFree({x:px,z:pz},fd,free,.25,.6)&&A.arcadeLineFree(fd,dest,free),`2 direct from (${px},${pz}): free line`);
+ else assert.ok(A.arcadeApproachFront(fg.yaw,dest,free,aisle),`2 direct from (${px},${pz}) blocked: the aisle route exists`);
+ console.log('2 direct from (%d, %d): %s',px,pz,fd?`front (${fd.x.toFixed(2)}, ${fd.z.toFixed(2)})`:'no free line: aisle route');}
 console.log('2 FootGolf approach from the east: aisle (%s, %s) -> front (%s, %s) -> spot (%s, %s), all free',aisle,f.z.toFixed(2),f.x.toFixed(2),f.z.toFixed(2),dest.x.toFixed(2),dest.z.toFixed(2));
 let same=0;for(const c of cabs){if(c.id===C.ARCADE_TABLE_ID||c.id==='footgolf')continue;const d={x:c.x+Math.sin(c.yaw)*1.8,z:c.z+Math.cos(c.yaw)*1.8},u={x:d.x+Math.sin(c.yaw)*1.3,z:d.z+Math.cos(c.yaw)*1.3};
  if(!free(u.x,u.z))continue;/* only cabinets whose usual front is free in this west-side model must be unchanged */
