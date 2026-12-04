@@ -462,7 +462,7 @@ export function createFlickitView(host:HTMLElement,o:{reduced:boolean;mobile:boo
    flutter.instanceMatrix.needsUpdate=true;}
   renderer.render(scene,camera);}
 
- return {resize,render,setStage,onEvent,
+ return {/* arcade in-page warm (lib/arcade/gameWarm.ts) */get scene(){return scene;},resize,render,setStage,onEvent,
   /** How this stage's camera turns a swipe into a kick (core.ts flickToShot). */
   flickCam:()=>flickCam,
   /** The aim ghost: flight points from core.ts predict (xyz), n of them; 0 hides it. */

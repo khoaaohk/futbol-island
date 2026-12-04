@@ -33,6 +33,7 @@ const FACTORIES:Partial<Record<InpageGame,()=>Promise<Build>>>={
  runner:()=>import('./games/runnerGame3d').then(m=>stageGame(m.createRunnerGame3d as unknown as Factory)),
  // PART 2 (Dec 4, dark): the own-view games: the view, then the component's first-frame setup (maps / instances as its first draw has them)
  rollball:()=>Promise.all([import('./rollball/view'),import('./rollball/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{const w=v.createRollballView(canvas,viewOpts());w.render(c.createRollBall({seed:1}).state,0);return w.scene;}),
+ flickit:()=>Promise.all([import('./flickit/view'),import('./flickit/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{void canvas;const w=v.createFlickitView(viewHost(),viewOpts());const idle=c.createFlickIt({mode:'stage',seed:1,stage:0});w.setStage(idle,false);w.render(idle,0);return w.scene;}),
 };
 export const gameNeedsWarm=(id:InpageGame)=>!!FACTORIES[id];
 type Job={id:InpageGame;done:Promise<void>;resolve:()=>void;cancelled:boolean;hurry:boolean;stop:()=>void;t0:number};
