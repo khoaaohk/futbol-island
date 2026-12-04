@@ -3,6 +3,7 @@
  * IDP v2 state hooks: the plan (synced-safe), the device-only text, and what the island saves show. Static reads on open and on
  * the `storage` event only: no polling, no timers. Island links close the dialog and open the lesson, arcade game, card or story.
  */
+import {carryQuery} from '@/lib/carryQuery';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {FORMAT_PATHS,FORMAT_PATH_LAUNCH,lessonEvidence} from '@/lib/paths/formatPaths';
 import {useQuestEvidence} from '@/lib/town/questProgress';
@@ -58,7 +59,7 @@ export function openIslandLink(e:Evidence['open'],onLaunch:()=>void,saves?:Islan
   const s=lessonEvidence(e.format,l,saves?.steps??new Set(),saves?.answers??new Set());
   endLearningPreview();onLaunch();
   window.dispatchEvent(new CustomEvent(FORMAT_PATH_LAUNCH,{detail:{format:e.format,lessonId:l.id,step:s.complete?0:s.step,quiz:!s.complete&&s.quiz,question:s.complete?0:s.question,nonce:Date.now()}}));
- }else if(e.kind==='arcade'){onLaunch();window.location.assign('/arcade?game='+encodeURIComponent(e.game));}
+ }else if(e.kind==='arcade'){onLaunch();window.location.assign(carryQuery('/arcade?game='+encodeURIComponent(e.game)));}
  else if(e.kind==='card'){onLaunch();showCardInBinder(e.name);}
  else{onLaunch();openEndgame({target:'paths',format:e.format});}
 }

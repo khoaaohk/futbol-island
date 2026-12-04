@@ -1,4 +1,5 @@
 import {keepMuCoop} from '@/lib/muCoop';
+import {carryQuery} from '@/lib/carryQuery';
 import * as T from 'three';
 import {comicOn,comicTimeOverride,installComicLook,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN,COMIC_DEPTH} from './comicLook';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
@@ -29,7 +30,7 @@ export function roomCompositeFrag(smooth:boolean):string|null{const src=smooth?C
 /** The time of day a room shows under the comic look: the review override (`&time=`) or the player's own island setting. */
 export function comicRoomTime():TimeOfDay{return comicTimeOverride()??readTimeOfDay();}
 /** Carry the look (and a review time) across a room door: rooms are separate pages and the switch is read from the URL. */
-export function withComicQuery(url:string):string{url=keepMuCoop(url);/* mem_unload test switch rides along (lib/muCoop.ts) */if(!comicOn())return url;const t=comicTimeOverride();return `${url}${url.includes('?')?'&':'?'}look=comic${t?`&time=${t}`:''}`;}
+export function withComicQuery(url:string):string{url=keepMuCoop(url);/* mem_unload test switch rides along (lib/muCoop.ts) */if(comicOn()&&!/[?&]look=/.test(url.split('#')[0])){const t=comicTimeOverride(),h=url.indexOf('#'),b=h<0?url:url.slice(0,h);url=`${b}${b.includes('?')?'&':'?'}look=comic${t&&!/[?&]time=/.test(b)?`&time=${t}`:''}${h<0?'':url.slice(h)}`;}return carryQuery(url);/* every per-device test switch rides along too (lib/carryQuery.ts, MU-RETURN-DEC3.md) */}
 /** The room canvas's own MSAA (pass it as the room renderer's `antialias`; Nov 28 2026, room heat). Under the comic look the canvas
  *  only ever receives ONE full-screen triangle (the composite), so its MSAA smooths nothing, yet it cost the canvas a 4x buffer and
  *  its resolve every frame: about half of what the look added indoors (comic / current GPU 1.7-1.8 -> 0.8-1.2 on a phone canvas,

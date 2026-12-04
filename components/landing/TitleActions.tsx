@@ -1,4 +1,5 @@
 'use client';
+import {carryQuery} from '@/lib/carryQuery';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {BackButton} from '../BackButton';
 import {NavigationButton} from '../DoneButton';
@@ -148,7 +149,7 @@ export default function TitleActions(){
   <div className={`${styles.card} ${styles.breakCard}`} data-title-card="fixing" role="status">
    <h2 className={styles.cardTitle}>We’re fixing this</h2>
    <p className={styles.cardBody}>The island isn’t loading on some phones right now. We’re working on it and it will be back very soon.</p>
-   <button type="button" className={styles.start} data-title-fixing-arcade onClick={()=>{window.location.assign('/arcade');}}><span>Arcade</span><small>Play the mini games</small></button>
+   <button type="button" className={styles.start} data-title-fixing-arcade onClick={()=>{window.location.assign(carryQuery('/arcade'));}}><span>Arcade</span><small>Play the mini games</small></button>
    <button type="button" className={styles.quiet} data-title-fixing-try onClick={()=>setFixing(false)}>Try the island anyway</button>
   </div>
  </div>;

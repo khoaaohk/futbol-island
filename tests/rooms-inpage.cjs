@@ -215,10 +215,10 @@ const R=require('../lib/rooms/rooms.ts');
   assert.match(hv,/set\(t,k,v\)\{[^\n]*if\(k in assignable\)\{assignable\[k as string\]=v;return true;\}/,'a look assigning render() never replaces the island renderer\'s');
   assert.match(hv,/forceContextLoss\(\)\{\/\* never the island's context \*\/\}/);
   // the switch rides along a game trip (island -> game page -> room -> Exit -> island with the switch)
-  const ks=new Function('location',ar.match(/const keepSwitch=(\(url:string\)=>\{[^\n]*\}\};)/)[1].replace(/:string/g,'').replace(/;$/,'').replace(/^/,'return ')+';')({search:'?room_inpage=1'});
-  assert.equal(ks('/arcade?game=pinball'),'/arcade?game=pinball&room_inpage=1');
-  const ksOff=new Function('location','return '+ar.match(/const keepSwitch=(\(url:string\)=>\{[^\n]*\}\});/)[1].replace(/:string/g,''))({search:''});
-  assert.equal(ksOff('/play?from=arcade'),'/play?from=arcade','switch off: URLs unchanged');
+  // (MU-RETURN-DEC3.md: the room's keepSwitch became the shared allow-list lib/carryQuery.ts; tests/mu-return.cjs pins every hop)
+  const CQ=require('../lib/carryQuery.ts');assert.match(ar,/const keepLook=\(url:string\)=>carryQuery\(url\);/);
+  assert.equal(CQ.carryQuery('/arcade?game=pinball','?room_inpage=1'),'/arcade?game=pinball&room_inpage=1');
+  assert.equal(CQ.carryQuery('/play?from=arcade',''),'/play?from=arcade','switch off: URLs unchanged');
   // proximity: arcade + square Konbini doors are 32 m apart: the nearest is held, the other released
   const withArcade={...all,'arcade:main':{x:103,front:-48}};
   assert.deepEqual(R.proximityPick(103,-40,null,withArcade),{want:'arcade:main',release:false},'at the arcade door: prepare the arcade');
@@ -405,7 +405,7 @@ async function doorCases(){
   assert.match(arc,/:global\(html\[data-arcade-deeplink\]\) \.root:not\(\[data-hosted\]\),:global\(html\[data-arcade-deeplink\]\) \.game:has\(\[data-arcade-game-loading\]\)\{background:radial-gradient\([^)]*#fff6fc/,'deep link: the door light tint (room root + the game container while the card is up)');
   assert.match(ar,/if\(failed\|\|game\)\{setRevealed\(true\);if\(game\)setEntryDone\(true\)/);assert.match(ar,/if\(hosted\|\|!queryReady\|\|game\)return;try\{document\.documentElement\.removeAttribute\('data-arcade-deeplink'\)/,'no game / back to the room: today\'s look');}
  assert.match(ar,/useState\(!!hosted\),\[entryDone,setEntryDone\]=useState\(!!hosted\)/,'arcade: hosted = revealed + entry done (no ArcadeLoading)');assert.match(ar,/\{!entryDone&&<ArcadeLoading exiting=\{revealed\}\/>\}/);
- assert.match(ar,/if\(hosted\)hosted\.onDepart\?\.\(\);[^\n]*\n  destination=keepSwitch\(destination\);/,'arcade: a game hand-off draws the door light until the page goes');
+ assert.match(ar,/if\(hosted\)hosted\.onDepart\?\.\(\);[^\n]*\n  destination=carryQuery\(destination\);/,'arcade: a game hand-off draws the door light until the page goes');
  // page paths unchanged (switch off / direct links)
  assert.match(kr,/refreshKonbiniDeparture\(door\);setLeaving\(true\);/);assert.match(ar,/matches\?60:hosted\?180:360\);\};/,'the page keeps its 360 ms exit');
  assert.match(ac,/\.root\[data-exiting=true\] \.fade\{opacity:1;pointer-events:auto\}/,'the page keeps its exit fade');

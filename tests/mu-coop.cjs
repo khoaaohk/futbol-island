@@ -33,7 +33,7 @@ ok('mu-r.html: replaces straight back to /play with the same query (+mu_coop=1),
 ok('wiring: ROOT_VIEW_BOOT bounces first and skips the crash / resume boot on the page that bounces; links keep the switch; COOP dark',()=>{
  assert.match(r('lib/rootView.ts'),/ROOT_VIEW_BOOT=MU_BOUNCE_BOOT\+'if\(!fiMB\)\{'\+CRASH_BOOT\+RESUME_BOOT\+/);assert.match(r('lib/rootView.ts'),/`\+'\}';/);
  assert.match(r('lib/graphics/comicRoomLook.ts'),/withComicQuery\(url:string\):string\{url=keepMuCoop\(url\);/);
- assert.match(r('components/privacy/PrivacySheetPage.tsx'),/location\.assign\(keepMuCoop\('\/play'\)\)/);
+ assert.match(r('components/privacy/PrivacySheetPage.tsx'),/location\.assign\(carryQuery\(keepMuCoop\('\/play'\)\)\)/);
  assert.match(r('next.config.mjs'),/const COOP_PLAY_FOR_EVERYONE = false;/);
  assert.match(r('app/island-return/page.tsx'),/<script dangerouslySetInnerHTML=\{\{__html:MU_BOUNCE_BOOT\}\}\/><IslandReturnWarm\/>/,'the room-return / resume page (/play?from=…) has it too');
 });
