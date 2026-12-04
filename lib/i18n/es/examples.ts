@@ -121,7 +121,13 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
    'Su hermano Diego nació en septiembre de 2018 y es U8, que juega con el número 3. Pero su club lo sube a jugar con el equipo U9, así que usa el balón de ese equipo: un número 4. Se compra el balón del equipo con el que se juega, no el de la edad.',
    'En total: un número 4 para los dos en el club, un balón de futsal para Sofía, y el número 3 de Diego se queda para jugar en casa con amigos de su edad.'],
   links:[{path:'/es/learn/soccer-age-groups',name:'Grupos de edad del fútbol juvenil'},{path:'/es/learn/futsal-for-kids',name:'Futsal para niños'},{path:'/es/learn/soccer-field-size-by-age',name:'Medidas de la cancha por edad'}]},
-
+ '7v7-9v9-11v11':{id:'ejemplo',title:'Un ejemplo: el primer partido de fútbol 9 de Leo',
+  intro:'Leo jugó dos temporadas de fútbol 7. Este año pasa a U11, que juega fútbol 9, y en su primer partido le sorprenden tres cosas.',
+  steps:['Le pitan fuera de juego en un sitio donde antes no podía estarlo. En el fútbol 7 de EE. UU. no hay fuera de juego entre la mitad de la cancha y la línea de salida. En fútbol 9 no hay línea de salida, y el fuera de juego cuenta desde la mitad de la cancha.',
+   'En el saque de meta, los rivales ya no se retiran detrás de una línea: solo tienen que estar fuera del área hasta que el balón está en juego. Sacar jugando desde atrás es más difícil y hay que pensarlo antes.',
+   'La cancha es más larga, de 70 a 80 yardas en lugar de 55 a 65, y el partido también: dos tiempos de 30 minutos en lugar de 25. El balón sigue siendo el número 4.'],
+  paras:['Su entrenador juega un 3-2-3. Leo, que jugaba por la banda en el 2-3-1, ahora es uno de los tres delanteros, con un compañero más en el centro para combinar.'],
+  links:[{path:R+'build-out-line',name:'La línea de salida del fútbol 7'},{path:'/es/learn/9v9-soccer-formations',name:'Formaciones de fútbol 9'},{path:R+'offside',name:'La regla del fuera de juego'}]},
 };
 /** The Spanish page's own worked example, by its slug (last path segment), or null. */
 export const esExample=(slug:string):ExampleEs|null=>EXAMPLES_ES[slug]??null;
