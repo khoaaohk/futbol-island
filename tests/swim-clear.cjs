@@ -13,7 +13,7 @@ const scene=new T.Scene(),mat=new T.MeshStandardMaterial();WS.patchOceanMaterial
 const ocean=new T.Mesh(new T.PlaneGeometry(1,1),mat);ocean.name='surrounding-ocean';scene.add(ocean);
 const snap=()=>({blendSrcAlpha:mat.blendSrcAlpha,blendDstAlpha:mat.blendDstAlpha,blendEquationAlpha:mat.blendEquationAlpha,blending:mat.blending,blendSrc:mat.blendSrc,blendDst:mat.blendDst,blendEquation:mat.blendEquation,depthWrite:mat.depthWrite,transparent:mat.transparent,renderOrder:ocean.renderOrder});
 const before=snap();
-const clear=SC.createSwimClear(scene),bed=scene.getObjectByName('swim-seabed');
+/* rc-lag11 Dec 4 2026: lag_swimhole is ON by default now; this file pins the whole-ocean path (hole:false = &lag_swimhole=0), tests/swim-hole.cjs covers the hole */const clear=SC.createSwimClear(scene,{hole:false}),bed=scene.getObjectByName('swim-seabed');
 const part={material:{beanUniforms:{beanUnder:{value:0}}}},body=[part],U=WS.SWIM_CLEAR_UNIFORMS,xz=U.uSwimXZ.value;
 const step=(w,n=1,dt=1/60)=>{for(let i=0;i<n;i++)clear.update(dt,10,-4,.3,w,1.6,-.43,1,body);};
 
@@ -59,7 +59,7 @@ ok('swim depth: root raised to 1.0, pinned to the pose water line; Town wiring',
  const src=fs.readFileSync('lib/graphics/swimClear.ts','utf8'),upd=src.slice(src.indexOf('update(dt'),src.indexOf('get strength'));assert(!/new |=\s*\[|\{\.\.\.|=>\s*\(\{/.test(upd),'update() allocates');
 });
 ok('dive: the disc clears early in the descent (head first is still seen), and the camera centres the diver on the view axis',()=>{
- const c=SC.createSwimClear(new T.Scene());U.uSwimDive.value=0;for(let i=0;i<60;i++)c.update(1/60,0,0,0,1,1.6,-.43,1,null,1/SC.SWIM_DIVE_CLEAR);
+ const c=SC.createSwimClear(new T.Scene(),{hole:false});U.uSwimDive.value=0;for(let i=0;i<60;i++)c.update(1/60,0,0,0,1,1.6,-.43,1,null,1/SC.SWIM_DIVE_CLEAR);
  assert(U.uSwimDive.value>.97,'full dive clear a third of the way under: '+U.uSwimDive.value);c.dispose();
  const town=fs.readFileSync('components/Town.tsx','utf8');assert(!/camTarget\.y-=water\.state\.dive/.test(town),'the root already carries the camera down: no second drop');
  assert.match(town,/camTarget\.x\+=\(visualLocation\.x\+16\*hy-camTarget\.x\)\*u;camTarget\.z\+=\(visualLocation\.z\+33\*hy-camTarget\.z\)\*u;/);

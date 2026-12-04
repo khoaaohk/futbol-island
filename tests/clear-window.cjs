@@ -84,7 +84,7 @@ ok('sea life: per tier counts, in water, one mesh per kind, off at tier 2 and re
 });
 ok('exact restore: eased out at tier 4, then every flag back; shared with the swim disc',()=>{
  step(5,5,3,4);assert.equal(win.open,true,'eases out');step(60,5,3,4);assert.equal(win.open,false);assert.deepEqual(snap(),before);assert.equal(group.visible,false);assert.equal(U.z,0);
- const swim=SC.createSwimClear(scene);step(60,5,3,0);swim.update(1/60,5,3,0,1,1.6,-.42,1,null);assert.equal(win.open&&swim.open,true);
+ const swim=SC.createSwimClear(scene,{hole:false});/* rc-lag11 Dec 4 2026: swimhole ON by default; the shared-disc restore pins the whole-ocean path */step(60,5,3,0);swim.update(1/60,5,3,0,1,1.6,-.42,1,null);assert.equal(win.open&&swim.open,true);
  step(60,5,3,4);assert.equal(win.open,false);assert.equal(mat.blending,T.CustomBlending,'the disc still holds the blend');assert(ocean.renderOrder>=.25);
  for(let i=0;i<60;i++)swim.update(1/60,5,3,0,0,1.6,-.42,1,null);assert.deepEqual(snap(),before);
  step(60,5,3,0);swim.update(1/60,5,3,0,1,1.6,-.42,1,null);for(let i=0;i<60;i++)swim.update(1/60,5,3,0,0,1.6,-.42,1,null);assert.equal(mat.blending,T.CustomBlending,'the window still holds it');
