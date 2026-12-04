@@ -10,7 +10,7 @@ import LineupBuilder from '@/components/site/tools/LineupBuilder';
 import RotationPlanner,{type Preset} from '@/components/site/tools/RotationPlanner';
 import {PrintStyle,Screen,ToolIntro} from '@/components/site/tools/ToolParts';
 import {FORMATIONS,formationBySlug,formationsIn,formatGuidePath} from '@/lib/site/formations';
-import {DataTable,GuideEnd,LinkList,Section,type Fact} from '@/lib/site/GuideParts';
+import {DataTable,GuideEnd,LinkList,RuleExtraSection,Section,type Fact} from '@/lib/site/GuideParts';
 import {GUIDE_FORMATS,PLAYERS_PER_TEAM,type GuideFormat} from '@/lib/site/pitch';
 import {positionPath} from '@/lib/site/positions';
 import {breadcrumbLd,faqLd,pageMeta} from '@/lib/site/seo';
@@ -76,6 +76,7 @@ function Lineup({p}:{p:LineupPage}){
     </ol>
    </Section>
    <Section id="about" title={p.format?`About ${FORMAT_WORD(format)} lineups`:'Why draw the lineup'}>{p.intro.map(x=><p key={x}>{x}</p>)}</Section>
+   {p.example&&<RuleExtraSection x={p.example}/>/* Dec 4 2026 (not-indexed pass b2) */}
    {/* SEO wave 2 (Nov 24 2026): the format landings get a game-day block: the format's sizes (lib/site/sizes.ts via gameLengths, sourced
        U.S. Soccer / US Youth Soccer; futsal from the FIFA Futsal Laws 2025-26, Laws 2, 3 and 7) and the tools for the same squad */}
    {p.format&&!eight&&<Section id="glance" title={`${format==='futsal'?'Futsal':format} game day at a glance`}>
@@ -146,6 +147,7 @@ function Planner({p}:{p:PlannerPage}){
     </ol>
    </Section>}
    <Section id="about" title={p.format?`Sharing a ${p.format} game`:'Why plan the changes'}>{p.intro.map(x=><p key={x}>{x}</p>)}</Section>
+   {p.example&&<RuleExtraSection x={p.example}/>/* Dec 4 2026 (not-indexed pass b2) */}
    <Section id="why" title="Why equal playing time matters at these ages">
     <p>Children learn the game by playing it. A ten-year-old on the bench is not learning to receive a pass under pressure, and nobody can tell at that age who will be the best player at sixteen: children grow and learn at very different speeds.</p>
     <p>US youth soccer moved to small-sided games (7v7, then 9v9) so that every child touches the ball more often. Sharing the minutes fairly follows the same idea: more children, more touches, more football learned.{p.format?'':' Many recreational leagues also set a minimum share of the game for every player, so check your league’s rules.'}</p>
