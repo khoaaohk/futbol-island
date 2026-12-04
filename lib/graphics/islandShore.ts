@@ -598,8 +598,8 @@ export function createIslandShore(group:T.Group){
  let prepState:'idle'|'run'|'ready'|'off'='idle',prepField:ShoreField|null=null,prepWait:((f:ShoreField|null)=>void)|null=null,prepCancel:(()=>void)|null=null;
  const slicedOn=()=>{try{return lagOn('shore')&&typeof setTimeout==='function'&&typeof document!=='undefined';}catch{return false;}};
  const sliced=(steps:ShoreStep[],what:string,done:(f:ShoreField|null)=>void,getField:()=>ShoreField|null)=>{const t0=performance.now();
-  prepCancel=runShoreSliced(steps,{budget:SHORE_SLICE_MS,next:nextSlice,done:s=>{prepCancel=null;if(disposed)return;say(`shore:${what} ${s.tasks}t max ${s.maxMs}ms work ${s.workMs}ms in ${Math.round(performance.now()-t0)}ms`);done(getField());},
-   fail:e=>{prepCancel=null;if(disposed)return;say(`shore:${what} fail ${String((e as Error)?.message??e).slice(0,30)}`);done(null);}});};
+  prepCancel=runShoreSliced(steps,{budget:SHORE_SLICE_MS,next:nextSlice,done:s=>{prepCancel=null;if(disposed)return;say(`shore:${what} ${s.tasks}t ${s.maxMs}/${s.workMs}/${Math.round(performance.now()-t0)}`);done(getField());},
+   fail:e=>{prepCancel=null;if(disposed)return;say(`shore:${what} fail ${String((e as Error)?.message??e).slice(0,16)}`);done(null);}});};
  const prepDone=(f:ShoreField|null)=>{prepField=f;prepState=f?'ready':'off';const w=prepWait;prepWait=null;w?.(f);};
  const prepare=()=>{
   if(prepState!=='idle')return;if(!slicedOn()||townBakeCheck()){prepState='off';return;}
@@ -607,15 +607,15 @@ export function createIslandShore(group:T.Group){
   if(!file&&!planesIn){prepState='off';return;}
   prepState='run';
   const fromPlanes=()=>{if(disposed)return;const p=townShoreReady()?townShore(NX,NZ):null;if(!p){prepDone(null);return;}
-   let out:ShoreField|null=null;sliced(shoreStepsFromPlanes(p,f=>{out=f;}),'prep planes',prepDone,()=>out);};
+   let out:ShoreField|null=null;sliced(shoreStepsFromPlanes(p,f=>{out=f;}),'pre',prepDone,()=>out);};
   if(!file){fromPlanes();return;}
   const t0=performance.now();
   file.then(bytes=>{if(disposed)return;if(!bytes){say('shore:file none');fromPlanes();return;}
    try{
    let out:ShoreField|null=null;
-   sliced(shoreFileSteps(bytes,f=>{out=f;}),'file',f=>{if(f){say(`shore:file ok ${(bytes.length/1024).toFixed(0)}KB ${Math.round(performance.now()-t0)}ms`);prepDone(f);}else fromPlanes();},()=>out);}
-   catch(e){say(`shore:file fail ${String((e as Error)?.message??e).slice(0,30)}`);fromPlanes();}},
-   e=>{if(disposed)return;say(`shore:file fail ${String((e as Error)?.message??e).slice(0,30)}`);fromPlanes();});
+   sliced(shoreFileSteps(bytes,f=>{out=f;}),'file',f=>{if(f){say(`shore:file ok ${Math.round(performance.now()-t0)}ms`);prepDone(f);}else fromPlanes();},()=>out);}
+   catch(e){say(`shore:file fail ${String((e as Error)?.message??e).slice(0,16)}`);fromPlanes();}},
+   e=>{if(disposed)return;say(`shore:file fail ${String((e as Error)?.message??e).slice(0,16)}`);fromPlanes();});
  };
  try{prepare();}catch{prepState='off';}
  return {
@@ -625,7 +625,7 @@ export function createIslandShore(group:T.Group){
   /** `done` runs when the strip and the field are in (at once for `&lag_shore=0` / a field made ahead; later while it is still being made). */
   bake(renderer:T.WebGLRenderer,scene:T.Scene,done?:(how:string)=>void){
    if(stats.baked)return;stats.baked=true;const t0=performance.now();
-   const finish=(f:ShoreField,how:string)=>{if(disposed)return;const a=performance.now();apply(f);stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms ${stats.tiles} tiles`);done?.(how);};
+   const finish=(f:ShoreField,how:string)=>{if(disposed)return;const a=performance.now();apply(f);stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms`);done?.(how);};
    const sync=()=>{let out:ShoreField|null=null;runShoreSync(shoreSteps(()=>sampleIslandHeights(renderer,scene),f=>{out=f;}));finish(out!,'sync');};
    if(!slicedOn()||townBakeCheck()){sync();return;}
    const gpu=()=>{if(disposed)return;const planes=townShore(NX,NZ);let out:ShoreField|null=null;
