@@ -499,18 +499,20 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.48,name:'Lean and push off',say:'Lean the way the ball went and push off your standing foot. Your body is now between the defender and the ball.',show:.58},
         {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space before the defender can turn round.',show:.86},
       ]},
+    // (dec4h) jogs in at 2.5 m/s (entryV) onto a ball rolling from the first frame (rollBall); the cut sends it ~51 deg at 2.3 m/s;
+    // root ends (.6, 1.48) at the old 2.4 m/s exit (the run-out hand-over meets the gait without a knee snap); a less hunched run.
     hold:[0,0,.12,0,.14,1,.56,1,.58,-1,.64,-1,.68,0],
     // (dec4d) the standing foot steps in beside the ball first (it stood under the hips and was left 24 cm behind by .47: a support re-step hop)
     o:{w:[0,0,.03,1,.13,1,.15,0],x:[0,-.12,.13,-.15],z:[0,0,.13,.2],lift:[0,0,.05,.07,.11,.015,.13,0]},
     s:{w:[.08,0,.14,1,.58,1,.66,0],x:[.14,.12,.26,.02,.34,.04,.4,PIN,.5,.12],z:[.14,0,.26,.16,.34,.24,.4,PIN,.5,.36],lift:[.14,0,.26,.08,.4,PIN,.46,.05,.52,0],toe:[.14,0,.26,.1,.4,.1,.52,0],
       // (Feet) toe in and down, inside edge up: the outside of the boot carries the ball away
     yaw:[.14,0,.3,-.3,.4,-.3,.52,0],roll:[.14,0,.4,-.2,.52,0]},
-    body:{pelvisDrop:[0,0,.2,.07,.45,.09,1,0],torsoRoll:[0,0,.2,.1,.4,-.25,.6,-.3,.8,-.1,1,0],torsoYaw:[0,0,.26,-.2,.42,.25,.62,.3,1,0],pelvisYaw:[0,0,.3,-.1,.5,.18,1,0],
-      torsoPitch:[0,.06,.3,.14,.6,.2,1,.08],headPitch:[0,.25,.4,.4,.6,.1,1,0]},
+    body:{pelvisDrop:[0,0,.2,.07,.45,.09,1,0],torsoRoll:[0,0,.2,.1,.4,-.25,.6,-.2,.8,-.06,1,0],torsoYaw:[0,0,.26,-.2,.42,.25,.62,.3,1,0],pelvisYaw:[0,0,.3,-.1,.5,.18,1,0],
+      torsoPitch:[0,.06,.3,.14,.6,.13,1,.06],headPitch:[0,.25,.4,.4,.6,.1,1,0]},
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,.3,.62,-.4],sz:[0,.25,.42,.8,.62,.5],el:[0,-.6,.62,-1.1]},
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.35,.62,.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-.6,.42,-.8,.62,-1.1]},
-    heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1.4,.871],travelZ:[0,0,.4,.16,.52,.24,1.4,1.496],
-    ball:[[0,.2,R,.5,'l'],[.4,.22,R,.7,'l'],[1,1.203,R,1.481,'h']],squash:[[.18,-.6],[.4,.8]],
+    flow:true,entryV:[0,2.5],exitV:[1.87,1.49],heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
+    ball:rollBall(1,0,.2,.7,.06,1.26,[[.4,1.8,1.43]]),squash:[[.18,-.6],[.4,.8]],
   },
   // Fake shot (shot fake, then an inside cut): plant as if to shoot, full back-swing, the downswing checks just short of the
   // ball and the same boot goes straight round its outside: the inside cuts the ball across the body and he goes the other way.
@@ -880,7 +882,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.22,.07,1.66,PI,'wide'],[.74,.06,1.55,PI,'wide'],[.86,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
   // comes from the inside (the other foot's side) to close the middle and reaches for the ball; the outside of the foot pushes
   // it away from the reach, to the open side; stuck on the reaching leg, the defender turns late and chases behind.
-  outsideCut:{keys:[[0,-.55,1.9,PI-.3,'set'],[.25,-.4,1.4,PI-.2,'set'],[.39,-.14,1.14,PI-.1,'lean+'],[.47,-.19,1.22,PI-.23,'lunge'],[.56,-.22,1.25,PI-.23,'lunge'],[.66,-.1,1.15,PI-.6,'set'],[.8,0,1.3,PI-1.2,'chase'],[1,0,1.5,PI-1.4,'chase']]},
+  outsideCut:{keys:[[0,-.55,2.34,PI-.3,'set'],[.22,-.42,1.86,PI-.2,'set'],[.34,-.18,1.62,PI-.1,'lean+'],[.4,-.16,1.52,PI-.25,'lean+'],[.47,-.21,1.6,PI-.35,'lunge'],[.55,-.26,1.66,PI-.45,'lunge'],[.64,-.12,1.62,PI-.6,'set'],[.8,-.06,1.8,PI-1.2,'chase'],[1,-.04,2,PI-1.4,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 // (dec4d) `wide`: square-on, ankles .92 m apart, hips up: the stance a nutmeg needs; the `set` stance is staggered and
