@@ -132,9 +132,11 @@ export default function ArcadeRoom({hosted}:{hosted?:ArcadeHostedProps}={}){
  useEffect(()=>{if(!hosted||!active)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};const t=setTimeout(()=>{const go=()=>prefetchInpageGames(hosted.renderer);return w.requestIdleCallback?w.requestIdleCallback(go,{timeout:2000}):go();},1200);return()=>{clearTimeout(t);inpageStart.cancel();cancelGameWarm();};/* game_inpage: warm the converted games' code once the room is up */
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[active]);
- useEffect(()=>{if(gameExit?.phase!=='hold'||game||!ready||!room.current)return;/* the room is the view again: two frames, then the glow fades */let f=requestAnimationFrame(()=>{f=requestAnimationFrame(()=>{clearTimeout(exitGameTimer.current);setGameExit(e=>e&&{...e,phase:'reveal'});});});return()=>cancelAnimationFrame(f);
- // eslint-disable-next-line react-hooks/exhaustive-deps
- },[gameExit?.phase,game,ready]);
+ useEffect(()=>{if(gameExit?.phase!=='hold'||game)return;/* the room is the view again: it has drawn two frames, then the glow fades.
+  * rc-lag7: polled, not keyed on `ready`: on /arcade a game opened from a built room keeps ready=true (the scene cleanup does not
+  * reset it), and setReady(false) + the rebuilt scene's setReady(true) batch into one render, so a ready-keyed effect never re-ran
+  * and the glow waited for GAME_EXIT_HOLD_CAP_MS. */let n=0,f=requestAnimationFrame(function tick(){if((room.current?.state.draws??0)>0&&++n>=2){clearTimeout(exitGameTimer.current);setGameExit(e=>e&&{...e,phase:'reveal'});return;}f=requestAnimationFrame(tick);});return()=>cancelAnimationFrame(f);
+ },[gameExit?.phase,game]);
  useEffect(()=>{if(gameExit?.phase!=='reveal')return;const t=setTimeout(()=>setGameExit(null),GAME_EXIT_REVEAL_MS+250);/* no animationend (hidden tab) */return()=>clearTimeout(t);},[gameExit?.phase]);
  useEffect(()=>{if(active)return;clearTimeout(exitGameTimer.current);exitGameBusy.current=false;setGameExit(null);},[active]);
  useEffect(()=>()=>clearTimeout(exitGameTimer.current),[]);
