@@ -34,7 +34,7 @@ const DEPS=[
  [/^\/exhibits\/./,[X,L+'exhibits.ts',L+'related.ts','components/site/RelatedLinks.tsx']],
  [/^\/(cards|fish|exhibits)$/,[L+'collections.ts']],
  [/^\/books(\/|$)/,[L+'books.ts','lib/books/stories','lib/books/messi.ts','components/site/books']],
- [/^\/learn\/lessons\/./,[L+'lessons.ts','public/lessons',L+'related.ts',...SHARED]],
+ [/^\/learn\/lessons\/./,[L+'lessons.ts','public/lessons',L+'related.ts',L+'lessonExamples.ts'/* b6 (Dec 4 2026): per-lesson worked examples */,...SHARED]],
  [/^\/learn\/soccer-rules\/./,[X,L+'rules.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
  [/^\/learn\/soccer-terms\/./,[X,L+'terms.ts',L+'notesGuides.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
  [/^\/learn\/soccer-positions\/.*-vs-|^\/learn\/soccer-formations\/.*-vs-/,[L+'comparisons.ts',L+'positions.ts',L+'formations.ts','components/site/ComparePage.tsx']],
