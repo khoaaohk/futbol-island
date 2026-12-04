@@ -35,6 +35,7 @@ const FACTORIES:Partial<Record<InpageGame,()=>Promise<Build>>>={
  rollball:()=>Promise.all([import('./rollball/view'),import('./rollball/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{const w=v.createRollballView(canvas,viewOpts());w.render(c.createRollBall({seed:1}).state,0);return w.scene;}),
  flickit:()=>Promise.all([import('./flickit/view'),import('./flickit/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{void canvas;const w=v.createFlickitView(viewHost(),viewOpts());const idle=c.createFlickIt({mode:'stage',seed:1,stage:0});w.setStage(idle,false);w.render(idle,0);return w.scene;}),
  popup:()=>import('./popup/view').then(v=>(canvas:HTMLCanvasElement)=>{void canvas;const w=v.createPopupView(viewHost(),viewOpts());w.setArena(0,false);w.render(null,0);return w.scene;}),
+ footgolf:()=>Promise.all([import('./footgolf/view'),import('./footgolf/core')]).then(([v,c])=>(canvas:HTMLCanvasElement)=>{void canvas;const w=v.createFootgolfView(viewHost(),viewOpts());const idle=c.createFootGolf({mode:'hole',seed:3,hole:0});w.setHole(idle);w.render(idle,0);return w.scene;}),
 };
 export const gameNeedsWarm=(id:InpageGame)=>!!FACTORIES[id];
 type Job={id:InpageGame;done:Promise<void>;resolve:()=>void;cancelled:boolean;hurry:boolean;stop:()=>void;t0:number};

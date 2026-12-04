@@ -457,7 +457,7 @@ export function createFootgolfView(host:HTMLElement,o:{reduced:boolean;mobile:bo
   case 'wall':if(e.a>2)burst(e.x,e.y,e.z,5,['#d9c7a8','#fff3d6'],1.4,.06);break;
   case 'cup':kick.cheer=1;burst(H.cup[0],H.cupY+.15,H.cup[1],14,['#ffc83a','#f0452e','#19b5a5','#fff3d6'],2.2,.05);break;
   case 'tee':break;}}
- return{
+ return{/* arcade in-page warm (lib/arcade/gameWarm.ts) */get scene(){return scene;},
   setHole,render,resize,setPreview,onEvent,startFlyover,
   setAim(yaw:number,kind:KickKind){cam.yaw=yaw;cam.kind=kind;},
   /** The drag's power (0 = none): the kicker backs off into its run-up. */
