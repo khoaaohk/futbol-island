@@ -218,6 +218,7 @@ export function PlanEsPage({p}:{p:EsPlan}){
    </Section>
   </div>
   <div className={styles.noPrint}>
+   {esExample(p.slug)&&<RuleExtraSection x={esExample(p.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 6) */}
    <Section id="structure" title="Cómo está hecho este plan"><p>{PPP_LINE_ES}</p><p>Para imprimir este plan en una página, usa la opción Imprimir de tu navegador.</p></Section>
    <Section id="drills" title="Ejercicios de este plan">
     <EsGridFigure id="s0" scene={shown.scene} image={diagramUrl(shown.picture)}/>
