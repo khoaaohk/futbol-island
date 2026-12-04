@@ -88,6 +88,10 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  if(townClaimed){bootMark('warm:skip-town');return false;}// Town builds (or holds) the island: never a second one
  if(scene)disposeWarmIsland();// never two: anything left of an earlier warm goes first
  phase='building';slices=0;startedAt=performance.now();bootMark('warm:start');
+ // load2 (Dec 4 2026): when the warm started on the page clock (s): now, window load, title prefetch, game code in, packs in, first paint;
+ // the beacon restarts at warm:start, so the phone's title chain is otherwise lost (LOAD2-DEC4.md)
+ try{const g=(n:string)=>{const e=performance.getEntriesByName(n);return e.length?(e[0].startTime/1000).toFixed(1):'-';},nv=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
+  bootMark(`wat ${(performance.now()/1000).toFixed(1)} L${nv&&nv.loadEventStart>0?(nv.loadEventStart/1000).toFixed(1):'-'} P${g('fi:prefetch:start')} G${g('fi:game-chunk:done')} D${g('fi:pb:prefetch-done')} F${g('first-contentful-paint')}`);}catch{/* a mark only */}
  const quality=graphicsQuality();antialias=quality.antialias;
  installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);}catch{renderer=null;}
  slices++;yield;

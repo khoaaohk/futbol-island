@@ -34,3 +34,5 @@ export function nearSpawnFirst(o:T.Object3D):boolean{
   if(s){const c=s.center;x=e[0]*c.x+e[4]*c.y+e[8]*c.z+e[12];z=e[2]*c.x+e[6]*c.y+e[10]*c.z+e[14];r=s.radius*Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[8],e[9],e[10]));}
   return Math.hypot(x-L2_SPAWN.x,z-L2_SPAWN.z)-r<L2_NEAR_M;}catch{return false;}
 }
+/** load2 c: the frame-0 prime's slices (Town): the scene's top-level children in this many groups, one group per frame behind the card. */
+export const L2_PRIME_SLICES=3;
