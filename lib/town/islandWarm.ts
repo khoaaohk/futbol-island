@@ -1,5 +1,5 @@
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
-import {lagOn} from '../lagSwitches';import {installNoBlock} from '../graphics/noBlockPrograms';
+import {lagOn} from '../lagSwitches';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss} from '../graphics/warmMiss';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
@@ -98,7 +98,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  // lag_loadwarm: the world's materials join as the build makes them, under the stand-in lights (Town's frame-0 keys); Town's own object
  // kinds through their real factories (progWarm's recipes) first
  if(lw)try{const lc=new T.PerspectiveCamera(40,1,1,500);lc.updateMatrixWorld();lw.watch(scene,lc,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight));
-  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}lw.tick('title');}catch{/* today's path */}
+  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}addWarmMiss(lw);/* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */lw.tick('title');}catch{/* today's path */}
  setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
  // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.

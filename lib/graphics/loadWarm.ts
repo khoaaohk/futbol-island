@@ -51,7 +51,7 @@ export type LoadWarm={
  /** The scene whose materials join the set (re-walked incrementally every LW_RESCAN_MS while it builds); `lights`: the light set to compile under (a proxy; null = the scene's own visible lights). */
  watch(scene:T.Scene,camera:T.Camera,lights?:T.Object3D[]|null):void;
  /** Lazily made object kinds (stand-ins): compiled under the watched scene's lights. `tierA`: the first frames need them. */
- add(objects:readonly T.Object3D[],tierA:boolean):void;
+ add(objects:readonly T.Object3D[],tierA:boolean,first?:boolean):void;
  /** Full-screen / render-target programs (comic ink): compiled with their own scene + camera. */
  addScreen(scenes:readonly T.Object3D[],camera:T.Camera,rtFirst:boolean):void;
  /** One tick (idle callback, warm slice or animation frame): polls, then issues. `mode`: 'title' | 'load' | 'play'. */
@@ -85,12 +85,16 @@ export function tierAOf(o:T.Object3D,frustum:T.Frustum):boolean{
  if(!o.frustumCulled)return true;
  try{return frustum.intersectsObject(o);}catch{return false;}
 }
+/** lag_warmmiss (lib/graphics/warmMiss.ts): objects under these names are issued right after tier A, before the rest of tier B (the first
+ *  seconds of play draw them: trains driving in, the townsfolk, the job badges, the foot ring ...; WARM-MISS-DEC3.md inventory). */
+export const WARM_MISS_FIRST=/^(island-line-trains|island-townsfolk|npc-shadow-batch|player-foot-ring|truck-landing-indicator|ride-change-light|island-jobs|beach-finds|island-shore-water|backpack-|warm-miss-)/;
+export function warmMissFirst(o:T.Object3D):boolean{for(let x:T.Object3D|null=o;x;x=x.parent)if(x.name&&WARM_MISS_FIRST.test(x.name))return true;return false;}
 /** Effects the first second of play shows (the arrival + jetpack; pooled hidden, so not in the camera test). */
 export const LW_A_NAMES=/^(comic-fx-arrival|comic-fx-jet|jetpack-downwash|character-teleport-arrival|sky-dome)/;
 /** Shadow twins: tier A when their caster is, or when a visible caster stands within this many metres of the camera (frame 0's shadow box). */
 export const LW_SHADOW_A_M=90;
 
-export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;idle?:(fn:()=>void)=>void}={}):LoadWarm|null{
+export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;idle?:(fn:()=>void)=>void;first?:((o:T.Object3D)=>boolean)|null}={}):LoadWarm|null{
  const renderer=rendererIn as unknown as R;
  const now=opts.now??(()=>performance.now()),beacon=opts.beacon??((s:string)=>{try{loadBeacon(s);}catch{}});
  let parallel=opts.parallel;
@@ -99,7 +103,8 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const t0=now();
  const stats:LwStats={items:0,issued:0,complete:0,tierA:0,tierADone:0,polls:0,pollMaxMs:0,slowPolls:0,inFlight:0,warm:-1,holdMs:-1,holdWhy:'',late:0,doneMs:-1,startedAt:Math.round(t0),tapComplete:-1,tapIssued:-1};
  try{if(typeof window!=='undefined')(window as any).__fiLw=stats;}catch{}
- const qA:LwItem[]=[],qB:LwItem[]=[],seen=new Set<string>(),inFlight:Track[]=[],known=new WeakSet<object>(),tierAProgs=new Set<Prog>();
+ const firstRule=opts.first??null;/* lag_warmmiss: qF = issued right after tier A, before the rest of tier B (never holds the card) */
+ const qA:LwItem[]=[],qF:LwItem[]=[],qB:LwItem[]=[],seen=new Set<string>(),inFlight:Track[]=[],known=new WeakSet<object>(),tierAProgs=new Set<Prog>();
  let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
  let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
  let W:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[]|null;tierRule:((o:T.Object3D)=>boolean)|null;camPos?:T.Vector3}|null=null;
@@ -140,14 +145,15 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   twin.name='lw-depth';return {o:twin,proxy:W.depthProxy,camera:W.camera,depth,tierA};
  };
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
- const enqueue=(o:T.Object3D,tierA:boolean)=>{
+ const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;const k=itemKey(o)+(W.lights?'|t':'|s');
   if(seen.has(k)){if(tierA)promote(o);return;}seen.add(k);
-  (tierA?qA:qB).push({o,proxy:W.proxy,camera:W.camera,tierA});stats.items++;
-  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){(t.tierA?qA:qB).push(t);stats.items++;}}
+  const fq=!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
+  q.push({o,proxy:W.proxy,camera:W.camera,tierA});stats.items++;
+  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){(t.tierA?qA:fq?qF:qB).push(t);stats.items++;}}
  };
  /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
- const promote=(o:T.Object3D)=>{const i=qB.findIndex(x=>x.o===o);if(i>=0){const it=qB.splice(i,1)[0];it.tierA=true;qA.push(it);}};
+ const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;qA.push(it);return;}}};
  const scan=(until:number)=>{
   if(!W)return;
   if(!scanStack.length){if(curMode==='play'||now()-scanAt<LW_RESCAN_MS)return;scanStack.push(W.scene);}// in play: no new passes (heat): the hold's walk is the set
@@ -172,11 +178,11 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  };
  const issueRound=(t:number,k:number,sliceMs:number)=>{
   const end=t+sliceMs,cap=backoff(t)?LW_BACKOFF_IN_FLIGHT:LW_MAX_IN_FLIGHT;let made=0;
-  while(made<k&&inFlight.length<cap&&now()<end){const it=qA.shift()??qB.shift();if(!it)break;const m=compileItem(it);if(m>0){made+=m;lastIssueAt=now();}}
+  while(made<k&&inFlight.length<cap&&now()<end){const it=qA.shift()??qF.shift()??qB.shift();if(!it)break;const m=compileItem(it);if(m>0){made+=m;lastIssueAt=now();}}
   stats.inFlight=inFlight.length;
  };
  const maybeDone=()=>{
-  if(doneSaid||!started||qA.length||qB.length||inFlight.length||scanStack.length||holdEnd<0)return;
+  if(doneSaid||!started||qA.length||qF.length||qB.length||inFlight.length||scanStack.length||holdEnd<0)return;
   doneSaid=true;stats.doneMs=Math.round(now()-t0);beacon(`lw:done ${stats.issued} ${stats.doneMs} ${stats.warm===1?'warm':'cold'}`);beacon(`lw:poll max ${Math.round(stats.pollMaxMs)} slow ${stats.slowPolls} n ${stats.polls}`);
  };
  const hidden=()=>{try{return typeof document!=='undefined'&&document.hidden;}catch{return false;}};
@@ -190,7 +196,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const lw:LoadWarm={stats,
   watch(scene,camera,lights=null){if(disposed)return;W={scene,camera,lights,proxy:proxyOf(scene,lights,false),depthProxy:proxyOf(scene,lights,true),tierRule:W?.tierRule??null};scanStack=[];scanAt=-1e9;
    if(!started){started=true;beacon(`lw:start ${stats.items}`);}idleKick();},
-  add(objects,tierA){if(disposed||!W)return;for(const o of objects)o.traverse(x=>enqueue(x,tierA));idleKick();},
+  add(objects,tierA,first=false){if(disposed||!W)return;for(const o of objects)o.traverse(x=>enqueue(x,tierA,first));idleKick();},
   addScreen(scenes,camera,rtFirst){if(disposed)return;scenes.forEach((s,i)=>{const k='screen:'+s.uuid;if(seen.has(k))return;seen.add(k);qA.push({o:s,proxy:null,camera,screen:true,tierA:true});stats.items++;
    if(rtFirst&&i===0){qA.push({o:s,proxy:null,camera,screen:true,rt:true,tierA:true});stats.items++;}});},
   tick(mode='load',dt){
@@ -223,13 +229,13 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    beacon(`lw:hold ${stats.holdMs} ${stats.tierADone}/${stats.tierA} ${why}`);
    return false;
   },
-  tap(){if(stats.tapIssued>=0)return;stats.tapComplete=stats.complete;stats.tapIssued=stats.issued;beacon(`lw:tap ${stats.complete}/${stats.issued} q ${qA.length+qB.length}`);},
+  tap(){if(stats.tapIssued>=0)return;stats.tapComplete=stats.complete;stats.tapIssued=stats.issued;beacon(`lw:tap ${stats.complete}/${stats.issued} q ${qA.length+qF.length+qB.length}`);},
   frameStart(){frameLen=holdEnd>=0&&now()-holdEnd<=LW_LATE_WINDOW_MS?progsOf(renderer).length:-1;},
   frameEnd(){if(frameLen<0)return;const list=progsOf(renderer);if(list.length>frameLen)for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);
    if(lateNames.size<LW_LATE_MAX&&!lateNames.has(n)){lateNames.add(n);beacon(`lw:late ${n}`);}}frameLen=-1;},
-  pending(){return qA.length+qB.length+inFlight.length+(scanStack.length?1:0);},
+  pending(){return qA.length+qF.length+qB.length+inFlight.length+(scanStack.length?1:0);},
   progress(){const a=stats.tierA+qA.length;return [Math.min(stats.tierADone,a),a];},
-  dispose(){if(disposed)return;disposed=true;qA.length=0;qB.length=0;inFlight.length=0;scanStack=[];W=null;try{rt?.dispose();}catch{}if(registry.get(rendererIn)===lw)registry.delete(rendererIn);if(last===lw)last=null;void lateNames;lateNames=new Set();},
+  dispose(){if(disposed)return;disposed=true;qA.length=0;qF.length=0;qB.length=0;inFlight.length=0;scanStack=[];W=null;try{rt?.dispose();}catch{}if(registry.get(rendererIn)===lw)registry.delete(rendererIn);if(last===lw)last=null;void lateNames;lateNames=new Set();},
  };
  return lw;
 }
@@ -241,7 +247,7 @@ export function loadWarmStats():LwStats|null{return last?.stats??null;}
 /** Install on a renderer when lag_loadwarm is on (idempotent; null without the switch or KHR_parallel_shader_compile). */
 export function installLoadWarm(renderer:object,on=lagOn('loadwarm')):LoadWarm|null{
  if(!on)return null;const prev=registry.get(renderer);if(prev)return prev;
- const lw=createLoadWarm(renderer);if(!lw)return null;registry.set(renderer,lw);last=lw;
+ const lw=createLoadWarm(renderer,{first:lagOn('warmmiss')?warmMissFirst:null});if(!lw)return null;registry.set(renderer,lw);last=lw;
  try{if(typeof globalThis!=='undefined')(globalThis as any).__fiLwTap=()=>{try{lw.tap();}catch{}};}catch{}
  return lw;
 }

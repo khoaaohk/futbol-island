@@ -1,0 +1,22 @@
+{"_about":"Programs first linked AFTER game:interactive in the 60 s start-area script (stand, Arcade street, first flight, map, Arcade room), cold (?shader_salt), lag_loadwarm + lag_noblock on, live d0a5b7651; headless WebKit iPhone 13 + Chrome Pixel 7 4x. Re-run: _recovery-nov20/warmmiss/inv.cjs + ana.cjs + near.cjs (WARM-MISS-DEC3.md). fix = recipe:<WARM_MISS_RECIPES id> | first (WARM_MISS_FIRST matches obj) | prime (light pool primed before the hold) | stall (warmQueue blockAware) | open:<why>",
+"entries":[
+ {"obj":"island-shore-water<island-shore-water<Scene","key":"lambert (island-shore-strip-v7)","cause":"made after the hold (shore bake)","fix":"recipe:shore-water"},
+ {"obj":"beach-finds-main<beach-finds<Scene","key":"lambert flat + vertex colours","cause":"made after the hold","fix":"recipe:beach-finds"},
+ {"obj":"Mesh<Scene","mat":"bean-body/bean-hair/bean-limbs/bean-hat","key":"physical BEAN_ROW_TEXTURE instanced+colour","cause":"crowd batch made after the hold","fix":"recipe:bean-rows"},
+ {"obj":"Mesh<Scene","mat":"depth bean-depth-*-v1","key":"depth BEAN_ROW_TEXTURE","cause":"crowd batch made after the hold","fix":"recipe:bean-rows"},
+ {"obj":"Mesh<truck-landing-indicator<matchday-pickup-0<island-street-cars<Scene","key":"ShaderMaterial x3","cause":"made after the hold","fix":"recipe:truck-landing"},
+ {"obj":"train-c<island-line-trains<Scene","key":"physical / depth instanced","cause":"tier B, drives into view at 2 s","fix":"first"},
+ {"obj":"train-glass<island-line-trains<Scene","key":"physical street-vehicle-v7-glass","cause":"tier B too late","fix":"first"},
+ {"obj":"train-night-glow<island-line-trains<Scene","key":"basic night-pool-comic-v5","cause":"tier B too late","fix":"first"},
+ {"obj":"Sprite<Group<island-townsfolk<Scene","key":"sprite alphaTest","cause":"tier B too late","fix":"first"},
+ {"obj":"player-foot-ring<Scene","key":"basic","cause":"tier B too late","fix":"first"},
+ {"obj":"job-badges<island-jobs<Scene","key":"physical instanced","cause":"tier B too late","fix":"first"},
+ {"obj":"npc-shadow-batch<Scene","key":"depth instanced","cause":"tier B too late","fix":"first"},
+ {"obj":"Mesh<ride-change-light<Scene","key":"comic-fx-ride-change","cause":"tier B too late / pool","fix":"first"},
+ {"obj":"backpack-flame<backpack-nozzle-right<player","key":"basic, warmed with numSpotLights 1","cause":"spot pool visible at the hold (device path)","fix":"prime"},
+ {"obj":"(many, Chrome device path)","key":"57 programs numSpotLights 1","cause":"spot pool visible at the hold","fix":"prime"},
+ {"obj":"arcade room job","key":"warm:job arcade 38 694ms stall","cause":"stall timer fired after a freeze","fix":"stall"},
+ {"obj":"arcade room set (toneMapping 0, |comic-1|rim|w1)","key":"22 programs at the door","cause":"room scene built at the door","fix":"open:room scene not built before the cover (see doc)"},
+ {"obj":"island-chunk-*:...:true (basic srgb-linear, rt)","key":"same key re-linked","cause":"program released then re-made (a bake pass)","fix":"open:release/re-link, see doc"},
+ {"obj":"Mesh<ball-flight-trail<live-effects-*<match-*","key":"comic-fx ball ghost / stroke / match ring","cause":"live match pools at a field (Chrome)","fix":"open:match pools re-keyed by the field's light / fog state"}
+]}
