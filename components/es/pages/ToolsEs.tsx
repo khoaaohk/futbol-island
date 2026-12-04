@@ -393,6 +393,22 @@ function PrintableEsPage({p}:{p:Printable}){
      rows={formationsIn(fmt).map(x=>{const f=esFormation(x.slug)!,s=x.shape.split('-').map(Number),mid=s.slice(1,-1).reduce((a,b)=>a+b,0);
       return [<a key={f.slug} href={f.esPath}>{f.shapeEs}</a>,String(s[0]),s.length>2?String(mid):'ninguno',String(s[s.length-1]),f.best,f.watch];})}/>
    </Section>}
+   {/* Dec 4 2026 (not-indexed pass, Search Console Nov 29: the futsal cheat sheet and the positions chart were not indexed; about
+       360 words of their own): the same blocks as the English page (components/site/tools/PrintableFacts.tsx), from the Spanish
+       formation and position data the site already has. */}
+   {p.kind==='cheat-sheet'&&fmt&&<Section id="who" title="Quién juega dónde en cada forma">
+    <p>Los números de la hoja siguen la costumbre de los entrenadores: el 1 es el portero, los defensas llevan los números bajos y los delanteros los altos. Aquí está cada forma de la hoja, línea por línea, con el número que lleva cada jugador en el diagrama, y la forma explicada en una frase.</p>
+    <DataTable label={`Quién juega dónde en cada forma de ${fmt}`} head={['Formación','Línea por línea (número en la hoja)','En una frase']}
+     rows={formationsIn(fmt).map(x=>{const f=esFormation(x.slug)!;return [<a key={f.slug} href={f.esPath}>{f.shapeEs}</a>,
+      esLines(x.lines).filter((l,i)=>!/keeper/i.test(x.lines[i].name)).map(l=>`${l.name}: ${l.spots.map(sp=>`${sp.label} ${sp.n}`).join(', ')}`).join(' · '),
+      f.answer.split(/(?<=\.)\s/)[0]];})}/>
+   </Section>}
+   {p.kind==='positions'&&<Section id="numbers" title="Los números del 1 al 11, uno por uno">
+    <p>En la costumbre de los entrenadores, el 1 es el portero, del 2 al 5 son los defensas y el 9 es el delantero centro. Es una costumbre, no una regla: un jugador puede llevar cualquier número, y algunos países usan los números de otra manera. Esta tabla es la hoja en palabras, con un enlace a la página de cada posición.</p>
+    <DataTable label="Posiciones del fútbol por número" head={['Número','Posición','Nombre corto en la hoja']}
+     rows={(()=>{const f=esFormation('11v11-4-3-3')!,en=place(f.lines),es=place(esLines(f.lines));return en.map((s,i)=>({s,e:es[i]})).sort((a,b)=>Number(a.s.n)-Number(b.s.n)).map(({s,e})=>{const ps=ES_POSITIONS().find(x=>x.slug===s.pos);
+      return [String(s.n),ps?<a key={s.n} href={ps.esPath}>{ps.name}</a>:'',e.label];});})()}/>
+   </Section>}
    <Section id="use" title="Cómo la usan los entrenadores">{e.use.map(x=><p key={x}>{x}</p>)}</Section>
   <KeepReading lang="es" title="Ve más allá" groups={[{id:'related',links:links([...p.links.map(l=>esLink(l.path,{key:true})),esLink(PRINTABLES_HUB_PATH,{name:'Todos los diagramas de cancha para imprimir'})])}]}/>
    <EsToolEnd/>
