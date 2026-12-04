@@ -260,7 +260,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    // the run-out: the tail decays its end velocity by exp(-2.4 t) for TAIL_S seconds of move time
    const k=(1-Math.exp(-2.4*TAIL_S))/2.4,r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
    box(r.x+(r.x-r0.x)/q*k,r.z+(r.z-r0.z)/q*k,.35,0,1.7);box(b.x+(b.x-b0.x)/q*k,b.z+(b.z-b0.z)/q*k,.19,0,.38);
-   const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0};for(let i=0;i<=20;i++){if(!skillDefender(move!,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
+   const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0,wide:0};for(let i=0;i<=20;i++){if(!skillDefender(move!,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
    return out;};
   let pts3=extents();
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
