@@ -177,7 +177,8 @@ const CHART_BY_PATH=new Map(CHARTS.map(c=>[c.path,c.slug]));
 export function hubsEsRoute(enPath:string):EsRoute|null{
  if(ES_LESSON_HUB_PATHS.includes(enPath)){
   const slug=enPath.replace(/^\/learn\//,''),h=esHub(slug)!;
-  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<><TeamSizesEs/><TeamSizesExampleEs/></>:null;
+  const own=slug!=='7v7-9v9-11v11'?esExample(slug):null;/* Dec 4 2026 (not-indexed pass b5): a lesson hub's own worked example */
+  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<><TeamSizesEs/><TeamSizesExampleEs/></>:own?<RuleExtraSection x={own}/>:null;
   return {meta:()=>esMeta(h.title,h.description,enPath),render:()=><LessonHubEs hub={h} extra={slug==='futsal-for-kids'?[sec('futsal-more','Reglas y formaciones')]:slug==='7v7-9v9-11v11'?[sec('compare','Comparados')]:[]}>{extra}</LessonHubEs>};
  }
  const chart=CHART_BY_PATH.get(enPath);
