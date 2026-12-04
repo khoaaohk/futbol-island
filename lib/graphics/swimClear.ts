@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {SHORE_GLSL,SEA_GLSL,SEA_SHALLOWS,SWIM_CLEAR,SWIM_CLEAR_UNIFORMS,WATER_UNIFORMS} from './waterSurface';
+import {oceanFrameFor,type OceanFrame,type SeeRect} from './oceanFrame';
+import {lagOn} from '../lagSwitches';
 
 /**
  * The swimmer's clear water (Oct 19 2026, docs/water-look-research.md §4, phase 1; docs/performance-guide.md "Swimmer clear disc").
@@ -23,6 +25,21 @@ export const SWIM_DIVE_CLEAR=3;
 /** The seabed quad: half-size (covers the disc plus the parallax of looking down through ~1.6 m of water), colour, shadow. */
 export const SWIM_BED={half:SWIM_CLEAR.radius+4,deep:1.02,shadow:.5,shadowR:[.55,.95] as const,floor:.55} as const;
 
+/**
+ * swim-hole (Dec 3 2026, `lag_swimhole`, DARK: _recovery-nov20/SWIM-HOLE-DEC3.md). Off = while swimming the WHOLE 2100 m ocean draws
+ * blended and late (createOceanBlend below): every sea pixel on screen pays a blend and loses Apple TBDR hidden-surface removal,
+ * although the see-through only exists inside the SWIM_CLEAR.radius disc (outside it the blended program writes alpha exactly 1).
+ * On = the disc gets its own part ('swim') of the ocean picture frame (oceanFrame.ts, like the clear window's 'win' and the dive
+ * shoals' 'dive'): the ocean stays OPAQUE and early-drawn outside a square of SWIM_HOLE.half round the disc centre (snapped to
+ * SWIM_HOLE.snap so the frame's 12 vertices change at most every snap metres), and only the hole quad over that square blends.
+ * Same picture: the hole always holds the whole disc (half - snap * sqrt(2) / 2 > radius). The clear window's seabed then draws
+ * only the cells under the see-through parts (clearWindow.ts reads this part), not its whole 232 m sheet.
+ */
+export const SWIM_HOLE={half:SWIM_CLEAR.radius+2.5,snap:2} as const;
+/** The 'swim' see-through square for a disc centred on (x, z): snapped centre +- SWIM_HOLE.half (writes `out`, returns it). */
+export function swimHoleRect(x:number,z:number,out:SeeRect={x0:0,x1:0,z0:0,z1:0}):SeeRect{
+ const s=SWIM_HOLE.snap,cx=Math.round(x/s)*s,cz=Math.round(z/s)*s,h=SWIM_HOLE.half;out.x0=cx-h;out.x1=cx+h;out.z0=cz-h;out.z1=cz+h;return out;
+}
 type Saved={blending:T.Blending;blendSrc:T.BlendingSrcFactor;blendDst:T.BlendingDstFactor;blendEquation:T.BlendingEquation;blendSrcAlpha:number|null;blendDstAlpha:number|null;blendEquationAlpha:number|null;renderOrder:number};
 /**
  * The ocean's blended state, shared by the swim disc and the clear water window (lib/town/water/clearWindow.ts): the first holder
@@ -54,7 +71,7 @@ export function createOceanBlend(scene:T.Scene){
 type BeanPart={material:T.Material|T.Material[]};
 const underOf=(m:T.Material|T.Material[])=>Array.isArray(m)?undefined:(m as {beanUniforms?:{beanUnder?:{value:number}}}).beanUniforms?.beanUnder;
 
-export function createSwimClear(scene:T.Scene){
+export function createSwimClear(scene:T.Scene,opts:{hole?:boolean}={}){
  let k=0,hideBed=false,lastBody:readonly BeanPart[]|null=null;
  const bedUniforms={uSwimShadow:{value:0}};
  // The ocean's own material values (world.ts oceanMat) and depth gradient (waterSurface.ts), so the blend matches the sea.
@@ -76,7 +93,19 @@ export function createSwimClear(scene:T.Scene){
  const bedGeo=new T.PlaneGeometry(SWIM_BED.half*2,SWIM_BED.half*2);bedGeo.rotateX(-Math.PI/2);
  const bed=new T.Mesh(bedGeo,bedMat);bed.name='swim-seabed';bed.visible=false;bed.castShadow=false;bed.receiveShadow=false;bed.frustumCulled=false;
  bed.matrixAutoUpdate=false;scene.add(bed);
- const blend=createOceanBlend(scene),open=()=>blend.hold(),close=()=>blend.release();
+ const blend=createOceanBlend(scene),holeOn=opts.hole??lagOn('swimhole'),hr:SeeRect={x0:0,x1:0,z0:0,z1:0};
+ let frame:OceanFrame|null=null,framed=false,hx=NaN,hz=NaN;
+ // swim-hole: frame the ocean round the disc centre; when the ocean cannot be framed, blend the whole sea as before.
+ const place=(x:number,z:number)=>{
+  if(!holeOn||blend.held&&!framed)return false;
+  frame??=oceanFrameFor(scene);swimHoleRect(x,z,hr);
+  if(framed&&hr.x0===hx&&hr.z0===hz)return true;
+  if(!frame.set(hr,'swim'))return false;framed=true;hx=hr.x0;hz=hr.z0;return true;
+ };
+ // px / pz: where the hole goes; after a holeAt() (the dive view) the next update keeps that centre (holeAt corrects it again),
+ // so the frame does not flip between the swimmer and the slid centre every frame.
+ let px=0,pz=0,followed=false;
+ const open=()=>{if(place(px,pz)){if(blend.held)blend.release();}else blend.hold();},close=()=>{blend.release();if(framed){framed=false;hx=hz=NaN;frame?.clear('swim');}};
  const setBody=(body:readonly BeanPart[]|null,v:number)=>{if(!body)return;for(let i=0;i<body.length;i++){const u=underOf(body[i].material);if(u&&u.value!==v)u.value=v;}};
  return {
   /**
@@ -88,7 +117,7 @@ export function createSwimClear(scene:T.Scene){
    const target=swimW>0?1:0;
    if(target===0&&k===0&&!blend.held){if(lastBody){setBody(lastBody,0);lastBody=null;}return;}
    k=target>k?Math.min(target,k+dt/SWIM_CLEAR_FADE):Math.max(target,k-dt/SWIM_CLEAR_FADE);
-   if(k>0)open();
+   if(k>0){if(!followed||!framed){px=x;pz=z;}followed=false;open();}
    const s=k*k*(3-2*k);
    SWIM_CLEAR_UNIFORMS.uSwimClear.value=s;SWIM_CLEAR_UNIFORMS.uSwimXZ.value.set(x,z);
    // Oct 19 2026: the disc clears as the head goes under (full at a third of the dive, eased fast), not at the bottom: on the way down
@@ -101,7 +130,11 @@ export function createSwimClear(scene:T.Scene){
    else{bed.visible=false;close();setBody(lastBody,0);lastBody=null;}
   },
   get strength(){return k;},
-  get open(){return blend.held;},
+  get open(){return blend.held||framed;},
+  /** swim-hole: the disc centre moved after update() (Town's dive view slides uSwimXZ toward the camera): the hole follows it. */
+  holeAt(x:number,z:number){if(!framed)return;px=x;pz=z;followed=true;place(x,z);},
+  /** swim-hole: the ocean is framed round the disc (no whole-sea blend). */
+  get framed(){return framed;},
   /** The clear water window draws its own seabed and coral: the disc's quad would cover them (clearWindow.ts). */
   set hideBed(v:boolean){hideBed=v;if(v)bed.visible=false;},
   dispose(){close();SWIM_CLEAR_UNIFORMS.uSwimClear.value=0;SWIM_CLEAR_UNIFORMS.uSwimDive.value=0;setBody(lastBody,0);bed.removeFromParent();bedGeo.dispose();bedMat.dispose();},

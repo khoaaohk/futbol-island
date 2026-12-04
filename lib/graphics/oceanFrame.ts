@@ -14,7 +14,9 @@ import * as T from 'three';
  *    frame side the blended program would have drawn alpha 1, i.e. exactly the opaque colour: no seam.
  * Two parts ask for the hole (their union is shown): the clear window ('win') and the dive shoals' see-through ('dive',
  * divePreview.ts, which used to blend the whole sea near a dive zone). One frame per scene (oceanFrameFor).
- * Swimming / fishing (other createOceanBlend holders) blend the frame as before; the hole is blended anyway: the same picture.
+ * Swimming (another createOceanBlend holder) blends the frame as before; the hole is blended anyway: the same picture. With
+ * lag_swimhole (Dec 3 2026, swimClear.ts SWIM_HOLE) the swim disc is a third part ('swim') instead. Fishing never blends the sea
+ * (fishing/underwater.ts createOceanClear only drops its depth write and draws it late).
  * UVs / normals follow the old plane (the ripple map is linear in position; the ocean's per-vertex varyings are linear too, which
  * the old 2-triangle plane already relied on). Raycasts keep hitting the full plane. Never throws; inactive = the full plane.
  */
@@ -82,6 +84,8 @@ export function createOceanFrame(scene:T.Scene){
   /** noblock2: build the frame + hole now (hidden; the full plane looks the same) so the hole's own program (CustomBlending = not
    *  `opaque` in three's program key) links behind the loading card instead of at the first shoal. Marks the hole `nbPreissue`. */
   prepare(){if(!tried)init();if(hole)hole.userData.nbPreissue=true;return !!hole;},
+  /** Part `key`'s current see-through rectangle (null = not held / empty). Read only (clearWindow.ts: the bed under the swim hole). */
+  part(key:string):Readonly<SeeRect>|null{return parts.get(key)??null;},
   /** The ocean is framed now (some part holds it, possibly with an empty hole). */
   get active(){return parts.size>0&&!!ocean;},
   get hole(){return hole;},
