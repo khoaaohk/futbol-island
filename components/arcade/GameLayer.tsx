@@ -28,6 +28,7 @@ const LOADERS:Record<InpageGame,()=>Promise<{default:GameComponent}>>={
  lineup:()=>import('../games/LineUpGame') as Promise<{default:GameComponent}>,
  trophydrop:()=>import('../games/TrophyDropGame') as Promise<{default:GameComponent}>,
  keepyuppy:()=>import('../games/KeepyUppyGame') as Promise<{default:GameComponent}>,
+ pinball:()=>import('../games/PinballGame3D') as Promise<{default:GameComponent}>,// 3D shared stage: drawn by the island renderer (stand-in), programs warmed (gameWarm)
 };
 /** Each 3D game also needs the stand-in renderer module (three is already the island's). */
 const islandRendererModule=()=>import('@/lib/arcade/islandGameRenderer');
