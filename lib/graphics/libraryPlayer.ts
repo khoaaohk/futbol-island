@@ -10,7 +10,23 @@ import type { FlightPose } from './flightMotion';
 import { flightChannel, FC, ORBIT_POSE } from './flightPoses';
 import type { TravelMode } from '../town/travelModes';
 import {createClubCostume} from './clubCostume';
-import {inertialResponse,poseResponse} from './poseResponse';
+import {poseResponse} from './poseResponse';
+/** (dec4e) poseResponse.ts's inertialResponse, velocity-continuous at a change of intent: there the offset was taken from the LAST
+ *  drawn value, so the frame of the change drew no motion along the target's own velocity (a one-frame stall, then a catch-up: the
+ *  scissors' hands popped 26 mm at p 1.04 when the brake crossed the .3 body-mode line). The offset is now taken from where the
+ *  target was heading, so the drawn value keeps its velocity through the change. Library rig only (the game keeps its file). */
+function inertialResponse(state:Float64Array,channel:number,target:number,dt:number,rate:number,reset:boolean,transition:boolean):number{
+ const i=channel*6;
+ if(reset){state[i]=state[i+2]=target;state[i+1]=state[i+3]=state[i+4]=state[i+5]=0;return target;}
+ if(dt<=0)return state[i];
+ rate*=.65;
+ const velocity=transition?state[i+3]:(target-state[i+2])/dt;
+ if(transition){state[i+4]=state[i]-target+velocity*dt;state[i+5]=state[i+1]-velocity;}
+ const error=state[i+4],impulse=state[i+5]+rate*error,decay=Math.exp(-rate*dt);
+ state[i+4]=(error+impulse*dt)*decay;state[i+5]=(state[i+5]-rate*impulse*dt)*decay;
+ const value=target+state[i+4];state[i+1]=(value-state[i])/dt;state[i]=value;state[i+2]=target;state[i+3]=velocity;
+ return value;
+}
 import {BEAN_BODY,BEAN_MATH,FROUDE_RUN,MS,absorbHeadSteps,beanMathOn,follow2,froude,froudeBob,froudeDuty,froudeStride,inertialWeight,stepLeanBank,stepResponse,stopDemand} from './beanMath';
 export {setBeanMath,beanMathOn} from './beanMath';
 // Slot numbers and gains as plain locals: `MS.x` inside update() is two property loads per use, and update() sits at V8's 60 KB bytecode limit.
@@ -619,7 +635,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   const spineResponse=new Float64Array(36);
   const bodyResponse=new Float64Array(132),supportResponse=new Float64Array(4);
   // Body mechanics (BEAN_MOTION): drive-lean envelope (one poseResponse channel), the bob last applied, the step squash flag.
-  const gaitResponse=new Float64Array(2);let bobNow=0,stepSqOn=false;
+  const BRAKE_RATE=18;const gaitResponse=new Float64Array(2),brakeResponse=new Float64Array(2);let bobNow=0,stepSqOn=false;
   const mathS=new Float64Array(MS_size); // maths phase 1 state (lib/graphics/beanMath.ts)
   let stridePersonality=1; // mathS[MS_drop]: m the hips ride lower so the stance leg reaches the Froude stride
   // The maths passes are their own functions: update() must stay under V8's 60 KB optimising limit (tests/rig-optimizable.cjs).
@@ -876,7 +892,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   // `beanGaze` = [pitch, yaw] the bean shader bends the top of the bean by (beanSkin.ts, lumbar.w / chest.w texels):
   // the gaze (ball attention, look into turns, scans, header nods) plus a damped overlap spring that lags on a start,
   // overshoots on a stop and nods with each footfall. Preallocated; the spring sleeps once settled.
-  const beanGaze=new Float32Array(2);head.userData.beanGaze=beanGaze;root.userData.bootLag=bootLag;const legDbg=new Float32Array(16);root.userData.legDbg=legDbg; // tests / tools: per leg [boot mode 0 off 1 held 2 hand-back, lock weight, reach / (thigh+shin), knee angle, contact weight, solve-frame reach before any limit, -, -]
+  const beanGaze=new Float32Array(2);head.userData.beanGaze=beanGaze;root.userData.bootLag=bootLag;const legDbg=new Float32Array(16);root.userData.legDbg=legDbg;const bodyDbg=new Float32Array(12);root.userData.bodyDbg=bodyDbg; // tests / tools: per leg [boot mode 0 off 1 held 2 hand-back, lock weight, reach / (thigh+shin), knee angle, contact weight, solve-frame reach before any limit, -, -]
   let neckX=0,neckV=0,neckActive=false,breathOn=false,breathMeshes:T.Object3D[]|undefined;
   let truckPreviousSpeed=0,truckLean=0,truckSway=0,truckPhase=0,wasTruckRiding=false;
   // Keeper dive / jump (lane B, docs/bean-characters/CONTRACT.md): pose from progress, faded out over ~.15 s
@@ -1411,7 +1427,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const brakeNow=anticipates&&!busy?Math.max(smooth(-drive/.7)*smooth((speed+Math.max(0,-drive)*1.2)/1.2),brakeRequest*smooth(speed/.5))*(MA?1-mathW+mathW*stopDemand(mathS,ws,P.legs):1):0;
     // The body takes ~.08 s to load into a brake (no one-frame pose snap), then dwells and eases out.
     if(!frozen)brakeHold=!anticipates||sample?0:brakeNow>brakeHold?Math.min(brakeNow,brakeHold+dt/.08):Math.max(brakeNow,brakeHold-dt*(P.agility/(.3*P.weight)+4*Math.max(0,drive)));
-    const brake=brakeHold;
+    // (dec4e) The drawn brake is the hold passed through a critically damped response: the hold itself ramps in linearly (.08 s),
+    // so its onset was a velocity step in the sink, the sit-back and the brake lean. Every library move slows its root at the end
+    // and the gait read that as a brake starting at p .94: the pelvis (sink) and head (lean) popped at .94 / .97 on step-over,
+    // body feint and scissors. C1 onset now (the hold still decides how much and how long).
+    const brake=poseResponse(brakeResponse,0,brakeHold,dt,BRAKE_RATE,discontinuity||!!sample||rideBase||!anticipates);
     if(brake>.05&&previousBrake<=.05)brakeFront=(lastFootZ[0]-lastFootZ[1])*gaitFwd>=0?0:1;
     if(M2&&!lite&&!motion?.zipline&&brake>.5&&previousBrake<=.5&&speed>2){squashV-=BM.brakeSquash;squashActive=true;}
     previousBrake=brake;
@@ -1420,7 +1440,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     let stride = gaitStride(run,compact,!!motion?.dribbling,drive,backpedal,strideScale,cutPreparation,opening);const strideShape=stride;
     // The new stride, bob and flight are for travelling forwards: sideways, diagonal and backward footwork keep their own gait.
     // A skill move owns its footwork (its keyframed steps were timed on the short stride).
-    const fwdGait=M2&&!skilling?smooth((gaitFwd-.75)/.2):0;
+    // (dec4e) ...and hands it back through the critically damped skill weight (C1), not on the frame the move ends: the gait's
+    // bob / stride switched on in one frame at the hand-over (fake shot p 1.08: an 8 mm bob step, pelvis A5 11 mm).
+    const fwdGait=M2?smooth((gaitFwd-.75)/.2)*(MA?1-skillW:skilling?0:1):0;
     if(M2)stride*=1+BM.strideRun*run*(1-compact)*fwdGait*(motion?.dribbling?BM.strideDribble:1);
     // Maths phase 1 (6.2): Froude-scaled gait. Stride, duty factor, flight and bob follow from speed and LEG LENGTH (world metres:
     // rig leg x profile legs x root scale), so a kid takes shorter, quicker steps for free. The touch, drive, cut and opening
@@ -1651,6 +1673,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // most ~2 cm per 1/60 s frame. Seeks, teleports, rides and authored samples still snap.
     if(!discontinuity&&!sample&&!rideBase)pelvis.position.y=pelvisY+T.MathUtils.clamp(pelvis.position.y-pelvisY,-1.2*dt,1.2*dt);
     pelvisY=pelvis.position.y;
+    bodyDbg[0]=brake;bodyDbg[1]=busy?1:0;bodyDbg[2]=skillW;bodyDbg[3]=lean;bodyDbg[4]=sitBack;bodyDbg[5]=effort;bodyDbg[6]=amount;bodyDbg[7]=action;bodyDbg[8]=sink;bodyDbg[9]=crouch;bodyDbg[10]=bobNow;bodyDbg[11]=skilling?1:0;
     torso.position.x = reduced||rideBase?0:-balanceShift*.3;
     pelvis.rotation.set(lean*.35-spinePulse*.3, hipLead-coil*(M2?BM.pelvisCoil:.5)-agilityFlow*.35+openingSide*opening*.22+cutPreparation*.055 + receive*.14*kickSide - plantSide*.2*plantBlend*defensive, -bank*.3 + plantSide*.06*plantBlend+weightShift*(M2?BM.hipDrop:.012));
     torso.rotation.set(lean*.65 + spinePulse + .08*receive - .035*action,
