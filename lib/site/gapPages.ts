@@ -1,5 +1,6 @@
 import type {FactIconKind} from '@/components/site/FactIcons';
 import type {DrillCardData,IconStep,PitchSpot,TryLink} from '@/components/site/visual/Visuals';
+import type {Marking,Signal} from '@/components/site/visual/FieldVisuals';
 import type {QuizQuestion} from './guideQuiz';
 import {diagramUrl,formationImage} from './guides';
 import {playLessonHref} from './playLinks';
@@ -23,13 +24,16 @@ import {playLessonHref} from './playLinks';
  *    kinds of dribbling" are a coaching way of sorting, not an official list: the page says so.
  */
 export type GapBlock=
- |{k:'pitch';id:string;title:string;intro?:string;spots:readonly PitchSpot[];pitchTitle:string;pitchDesc:string;more?:string}
+ |{k:'pitch';id:string;title:string;intro?:string;spots:readonly PitchSpot[];pitchTitle:string;pitchDesc:string;more?:string;/** Dec 4 2026 */court?:'futsal'}
  |{k:'table';id:string;title:string;intro?:string;head:readonly string[];rows:readonly (readonly string[])[];note?:string}
  |{k:'drills';id:string;title:string;intro?:string;drills:readonly DrillCardData[]}
  |{k:'steps';id:string;title:string;intro?:string;items:readonly IconStep[]}
  |{k:'list';id:string;title:string;intro?:string;items:readonly string[]}
  |{k:'callout';id:string;title:string;items?:readonly string[];text?:string;tone:'mistakes'|'tip'}
- |{k:'scale';id:string;title:string;intro?:string;caption:string};
+ |{k:'scale';id:string;title:string;intro?:string;caption:string}
+ /* Dec 4 2026 (lib/site/explainPages.ts): the to-scale field with numbered markings, and the referee's signals */
+ |{k:'markings';id:string;title:string;intro?:string;items:readonly Marking[];figTitle:string;figDesc:string;more?:string}
+ |{k:'signals';id:string;title:string;intro?:string;items:readonly Signal[];caption?:string};
 export type GapFact={icon:FactIconKind;label:string;value:string;href?:string};
 export type GapPage={key:string;path:string;hub:{name:string;path:string};crumb:string;rail:string;title:string;desc:string;h1:string;answer:string;
  facts:readonly GapFact[];blocks:readonly GapBlock[];faq:readonly {q:string;a:string}[];quizName:string;quiz:readonly QuizQuestion[];tryIt:readonly TryLink[];

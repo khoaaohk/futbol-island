@@ -13,6 +13,7 @@ import {guideQuizPart} from '@/lib/site/learningLd';
 import {hasEs,toEs} from '@/lib/i18n/esPaths';
 import {GAP_UPDATED,type GapBlock,type GapPage} from '@/lib/site/gapPages';
 import {Callout,CourtInField,DrillCards,IconSteps,PositionPitch,TryIt,VSection} from './Visuals';
+import {FieldMarkings,RefSignals} from './FieldVisuals';
 import site from '@/app/(site)/site.module.css';
 /**
  * One gap page (lib/site/gapPages.ts, Spanish lib/i18n/es/gapPages.ts; Nov 26 2026): the direct answer and key facts, then the
@@ -29,17 +30,25 @@ const NAV:Record<string,[en:string,es:string]>={pitch:['Tap a position','Toca un
  numbers:['Center back numbers','Dorsales del central'],drills:['The 9 drills','Los 9 ejercicios'],'by-age':['By age','Por edad'],'safe-spot':['A safe spot','Un sitio seguro'],
  'to-scale':['To scale','A escala'],differences:['Every difference','Las diferencias'],'what-it-teaches':['What futsal teaches','Qué enseña el futsal'],switching:['Switching','Cambiar de uno a otro'],
  moves:['Moves by type','Movimientos por tipo'],when:['Which type when','Cuál usar y cuándo'],'what-to-say':['What to say','Qué decir'],games:['3 possession games','3 juegos de posesión'],
- 'try-at-practice':['Try it at practice','En el entrenamiento']};
+ 'try-at-practice':['Try it at practice','En el entrenamiento'],
+ /* Dec 4 2026: the explain pages (lib/site/explainPages.ts) */
+ diagram:['Tap a number','Toca un número'],sizes:['Sizes','Medidas'],'line-rules':['Rules about lines','Reglas de las líneas'],court:['Tap a position','Toca una posición'],names:['The names','Los nombres'],
+ shapes:['By formation','Por sistema'],'with-ball':['With the ball','Con el balón'],flying:['Flying goalkeeper','Portero-jugador'],compare:['Side by side','Lado a lado'],formations:['By formation','Por sistema'],
+ 'which-suits':['Which suits you','Cuál te va'],where:['Where hands are OK','Dónde usar las manos'],'keeper-rules':['The rules','Las reglas'],protect:['Protecting the keeper','Proteger al portero'],'more-rules':['More rules','Más reglas'],
+ referee:['Referee signals','Señales del árbitro'],assistants:['Flag signals','Señales con bandera'],'all-signals':['All signals','Todas las señales'],whistle:['The whistle','El silbato'],
+ 'back-line':['Back three or four','Línea de tres o cuatro'],habits:['4 habits','4 hábitos'],'without-ball':['Without the ball','Sin el balón']};
 const short=(t:string,id?:string,es=false)=>{const n=id?NAV[id]:undefined;if(n)return n[es?1:0];const s=t.replace(/:.*$/,'');if(s.length<=26)return s;const c=s.slice(0,26);return c.slice(0,c.lastIndexOf(' '));};
 function Block({b,lang}:{b:GapBlock;lang:Lang}){
  const intro='intro' in b&&b.intro?<p>{b.intro}</p>:null;
  switch(b.k){
-  case 'pitch':return <VSection id={b.id} title={b.title}>{intro}<PositionPitch spots={b.spots.map(s=>({...s,href:s.href&&L(lang,s.href)}))} title={b.pitchTitle} desc={b.pitchDesc} more={b.more} lang={lang}/></VSection>;
+  case 'pitch':return <VSection id={b.id} title={b.title}>{intro}<PositionPitch spots={b.spots.map(s=>({...s,href:s.href&&L(lang,s.href)}))} title={b.pitchTitle} desc={b.pitchDesc} more={b.more} lang={lang} court={b.court}/></VSection>;
   case 'table':return <VSection id={b.id} title={b.title}>{intro}<DataTable label={b.title} head={b.head} rows={b.rows}/>{b.note&&<p className={site.caption}>{b.note}</p>}</VSection>;
   case 'drills':return <VSection id={b.id} title={b.title}>{intro}<DrillCards lang={lang} drills={b.drills.map(d=>({...d,setup:lang==='es'?{...d.setup,players:d.setup.players?.map(([x,y,l])=>[x,y,l==='You'?'Tú':l] as const)}:d.setup,link:d.link&&{...d.link,path:L(lang,d.link.path)}}))}/></VSection>;
   case 'steps':return <VSection id={b.id} title={b.title}>{intro}<IconSteps items={b.items}/></VSection>;
   case 'list':return <VSection id={b.id} title={b.title}>{intro}<ul>{b.items.map(t=><li key={t}>{t}</li>)}</ul></VSection>;
   case 'callout':return <Callout id={b.id} title={b.title} items={b.items} text={b.text} tone={b.tone}/>;
+  case 'markings':return <VSection id={b.id} title={b.title}>{intro}<FieldMarkings items={b.items.map(m=>({...m,href:m.href&&L(lang,m.href)}))} title={b.figTitle} desc={b.figDesc} more={b.more}/></VSection>;
+  case 'signals':return <VSection id={b.id} title={b.title}>{intro}<RefSignals items={b.items} caption={b.caption}/></VSection>;
   case 'scale':return <VSection id={b.id} title={b.title}>{intro}<CourtInField caption={b.caption} lang={lang}/></VSection>;
  }
 }
