@@ -6,7 +6,7 @@ function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  new Function('module','exports','require',code)(m,m.exports,n=>{if(n.startsWith('.')||n.startsWith('@/')){const base=n.startsWith('@/')?path.join(ROOT,n.slice(2)):path.resolve(path.dirname(file),n);for(const ext of ['.ts','.tsx','/index.ts',''])if(fs.existsSync(base+ext)&&fs.statSync(base+ext).isFile())return load(base+ext);}return require(n);});
  return m.exports;}
-const {createPlayer,setBeanMotion,beanMotionOn,BEAN_MOTION}=load(path.join(ROOT,'lib/graphics/player.ts'));
+const {createPlayer,setBeanMotion,beanMotionOn,BEAN_MOTION}=load(path.join(ROOT,'lib/graphics/libraryPlayer.ts'));
 const DT=1/60,J=(r,n)=>r.root.getObjectByName(n),v=new T.Vector3(),q=new T.Quaternion();
 // Grounding is judged by the SOLE, not the ankle (merge with the feet batch, Nov 26 2026): the boot now rolls heel → toe, so the ankle
 // rises while the toe is still on the grass. Lowest sole point (heel or ball, ankle-local) + the flat boot's .08 keeps the old thresholds.

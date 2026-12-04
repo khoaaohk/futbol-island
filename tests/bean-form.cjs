@@ -6,8 +6,8 @@ function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.ge
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,
   {module:m,exports:m.exports,Math,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+(fs.existsSync(path.resolve(path.dirname(file),id+'.ts'))?'.ts':'.tsx'))):require(id)});
  loaded.set(file,m.exports);return m.exports;}
-const CS=load('lib/graphics/characterStyle.ts'),P=load('lib/graphics/player.ts'),B=load('lib/graphics/beanSkin.ts'),S=load('lib/graphics/beanFormStage.ts'),H=load('lib/graphics/heatTier.ts');
-const src=fs.readFileSync('lib/graphics/beanSkin.ts','utf8');
+const CS=load('lib/graphics/characterStyle.ts'),P=load('lib/graphics/libraryPlayer.ts'),B=load('lib/graphics/libraryBeanSkin.ts'),S=load('lib/graphics/beanFormStage.ts'),H=load('lib/graphics/heatTier.ts');
+const src=fs.readFileSync('lib/graphics/libraryBeanSkin.ts','utf8');
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
 // 1. Row layout: six texels for the arms in torso space between the spine and the limbs; the body reads 24, hair / hat still 18.
 {assert.deepEqual([B.BD.armsT,B.BD.limbs,B.BD.frames,B.BD.size],[18,24,40,52]);assert.equal(B.BEAN_BODY_WIDTH,24);assert.equal(B.BEAN_STATIC_WIDTH,18);
@@ -69,5 +69,5 @@ console.log('BEAN_FORM_PASS');
  const re=new RegExp(src.match(/LIBRARY_LOOK_PATHS=\/(.*)\/;/)[1]);
  for(const p of ['/learn/soccer-skill-moves','/learn/soccer-skill-moves/inside-cut','/es/learn/soccer-skill-moves/roulette','/form-lab','/skill-lab'])assert(re.test(p),'library look on: '+p);
  for(const p of ['/','/play','/games','/library','/learn','/learn/soccer-skill-movesx','/es','/learn/soccer-drills/dribbling'])assert(!re.test(p),'game / site keeps main\'s bean: '+p);
- for(const f of ['player.ts','beanMath.ts','beanSkin.ts'])assert(/libraryLookDefault\('(motion|math|form)'\)/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/'+f),'utf8')),f+' default comes from libraryLookDefault');
+ for(const f of ['libraryPlayer.ts','beanMath.ts','libraryBeanSkin.ts'])assert(/libraryLookDefault\('(motion|math|form)'\)/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/'+f),'utf8')),f+' default comes from libraryLookDefault');
  console.log('LIBRARY_LOOK_PATHS_PASS');}

@@ -20,14 +20,12 @@ const groundPop=(samples,from=1)=>{let worst=0;for(let i=Math.max(1,from);i<samp
   const samples=drive(r,150,()=>[0,speed],()=>({facing:0,runIntensity:intensity}),rr=>({pitch:pitch(rr),lift:Math.max(world(rr,'left-ankle').y,world(rr,'right-ankle').y)-.075,head:joint(rr,'player-head').rotation.x,shift:joint(rr,'player-pelvis').position.x,counter:joint(rr,'armor-torso').position.x}),90);
   lean[name]={pitch:mean(samples.map(s=>s.pitch)),lift:Math.max(...samples.map(s=>s.lift)),head:mean(samples.map(s=>s.head)),shift:Math.max(...samples.map(s=>Math.abs(s.shift))),counter:mean(samples.map(s=>s.shift*s.counter))};r.dispose();
  }
- // Body mechanics A (Nov 26 2026): the lean now follows ACCELERATION; steady running is far more upright (a sprint ~.19 rad,
- // was ~.42), so the steady-speed gaps below are smaller on purpose. The acceleration lean is checked in tests/bean-motion.cjs.
- assert(lean.sprint.pitch>lean.jog.pitch+.04,'sprint leans further than a jog');
+ assert(lean.sprint.pitch>lean.jog.pitch+.1,'sprint leans further than a jog');
  assert(lean.jog.pitch>lean.stand.pitch+.05,'jog leans further than standing');
  assert(Math.abs(lean.stand.pitch)<.03,'standing is upright');
- assert(lean.sprint.pitch>.13&&lean.sprint.pitch<.27,'steady sprint pitch near .19 rad: '+lean.sprint.pitch);
+ assert(lean.sprint.pitch>.34&&lean.sprint.pitch<.5,'sprint pitch near .42 rad: '+lean.sprint.pitch);
  assert(lean.sprint.lift>.36,'sprint knee lift reaches ~.42 m: '+lean.sprint.lift);
- assert(lean.sprint.head<-.09,'head counter-pitches the sprint lean to keep the gaze level');
+ assert(lean.sprint.head<-.2,'head counter-pitches the sprint lean to keep the gaze level');
  // Body shift: the pelvis rides over each stance foot while the shoulders counterbalance.
  assert(lean.sprint.shift>.02&&lean.jog.shift>.02,'the hips shift side to side over the stance foot at speed: '+lean.sprint.shift);
  assert(lean.sprint.counter<0,'the torso counter-shifts against the pelvis');

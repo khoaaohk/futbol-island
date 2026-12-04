@@ -25,16 +25,16 @@
 // Run: node tests/skill-move-clearance.cjs [--report] [--only=a,b] [--json=file] [--why] [--trace=move --from= --to= --every= --side=]
 //      --report prints the tables and never fails;  MOVES_FILE=<path> measures another copy of skillMoves.ts (the "before" table).
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path'),T=require('three');
-const ROOT=path.resolve(__dirname,'..'),GRAPHICS=path.join(ROOT,'lib/graphics'),MOVES_TS=path.join(GRAPHICS,'skillMoves.ts');
+const ROOT=path.resolve(__dirname,'..'),GRAPHICS=path.join(ROOT,'lib/graphics'),MOVES_TS=path.join(GRAPHICS,'librarySkillMoves.ts');
 const loaded=new Map();
 function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);const dir=path.dirname(file);
  let src=fs.readFileSync(file===MOVES_TS&&process.env.MOVES_FILE?process.env.MOVES_FILE:file,'utf8');
  if(file===MOVES_TS&&!/export function skillSupport/.test(src))src+='\nexport function skillSupport(type:SkillMove,progress:number,side:-1|1):-1|0|1{const d=MOVES[type],hv=d.hold?kf(Math.min(1,Math.max(0,progress)),d.hold):0;return hv>.5?(-side as -1|1):hv<-.5?side:0;}\n';
  vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(dir,n+'.ts')):require(n),console,Math,Map,WeakMap,Set,Float64Array,Float32Array,URLSearchParams});return m.exports;}
 const style=load(path.join(GRAPHICS,'characterStyle.ts'));
-const {createPlayer}=load(path.join(GRAPHICS,'player.ts'));
+const {createPlayer}=load(path.join(GRAPHICS,'libraryPlayer.ts'));
 const S=load(MOVES_TS),SO=load(path.join(GRAPHICS,'soloSkills.ts')),FT=load(path.join(GRAPHICS,'freestyleTricks.ts'));
-const B=load(path.join(GRAPHICS,'beanSkin.ts')),C=load(path.join(GRAPHICS,'skillClearance.ts'));
+const B=load(path.join(GRAPHICS,'libraryBeanSkin.ts')),C=load(path.join(GRAPHICS,'skillClearance.ts'));
 // The limbs are measured AS DRAWN with the owner's default look (Nov 26 2026: thigh +22 %, kneecap, upper arm +22 %; beanSkin LOOK_DEFAULT on the
 // review branch). skillClearance reads the same uniform the limb shader does; on a base whose default is still 0 the gate sets it here. --look=0: the old thin limbs.
 {const v=B.BEAN_FORM.uBeanLimb.value;if(process.argv.includes('--look=0'))B.setBeanLimbLook({thigh:0,knee:0,arm:0,elbow:0});else if(v.x+v.y+v.z+v.w===0)B.setBeanLimbLook({thigh:.22,knee:1,arm:.22,elbow:0});}
@@ -43,7 +43,7 @@ const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1],REPOR
 const FINE=process.argv.includes('--fine'),RATE=process.argv.includes('--rate'),TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
 const GROUND=['cruyffTurn','stepover','dragBack','insideCut','bodyFeint','scissors','fakeShot','nutmeg','outsideCut','croqueta','roulette','elastico'];
 const R=S.SKILL_BALL_RADIUS,TAIL_S=.8,WARM=40,PARTS=C.CLEAR_PARTS,DT=1/60;
-{const E=C.BOOT_ELLIPSOID,n=v=>String(v).replace('0.','.');assert(fs.readFileSync(path.join(GRAPHICS,'beanSkin.ts'),'utf8').includes(`ellipsoidPart(0,${n(E.cy)},${n(E.cz)},${n(E.rx)},${n(E.ry)},${n(E.rz)},`),'BOOT_ELLIPSOID mirrors beanSkin\'s boot');}
+{const E=C.BOOT_ELLIPSOID,n=v=>String(v).replace('0.','.');assert(fs.readFileSync(path.join(GRAPHICS,'libraryBeanSkin.ts'),'utf8').includes(`ellipsoidPart(0,${n(E.cy)},${n(E.cz)},${n(E.rx)},${n(E.ry)},${n(E.rz)},`),'BOOT_ELLIPSOID mirrors beanSkin\'s boot');}
 for(const k of GROUND)assert(S.SKILL_MOVES[k]?.steps,k+': a built library move');
 assert(Object.keys(S.SKILL_MOVES).filter(k=>S.SKILL_MOVES[k].steps).every(k=>GROUND.includes(k)),'every library move (a move with steps) is in the list');
 

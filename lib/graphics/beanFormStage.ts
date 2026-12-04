@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {beanFormOn} from './beanSkin';
+import {beanFormOn} from './libraryBeanSkin';
 
 /*
  * Bean form (Nov 26 2026, AUDIT2 section 5, F1 + F3): the small stages that show ONE bean close up (the skill-move viewer and

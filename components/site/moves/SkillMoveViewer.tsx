@@ -1,14 +1,14 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
-import {createPlayer,type PlayerMotion} from '@/lib/graphics/player';
-import {SKILL_MOVES,applySkill,skillBall,skillDefender,type SkillMove,type SkillSpec} from '@/lib/graphics/skillMoves';
+import {createPlayer,type PlayerMotion} from '@/lib/graphics/libraryPlayer';
+import {SKILL_MOVES,applySkill,skillBall,skillDefender,type SkillMove,type SkillSpec} from '@/lib/graphics/librarySkillMoves';
 import {CLASSIC_GROUND} from '@/lib/graphics/freestyleTricks';
 import {SOLO_SKILLS,SOLO_GLOW_AT,SOLO_BALL_R,SOLO_LOOP_SECONDS,createSoloCtx,createSoloFrame,sampleSolo,soloBounds,soloClip,soloGlow,soloTouchCount,type SoloSkillId} from '@/lib/graphics/soloSkills';
 import {DEFAULT_CUSTOMIZATION,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,sanitizeLook,type CharacterCustomization} from '@/lib/town/customizationLooks';
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {addStageLights,createFootShadows} from '@/lib/graphics/beanFormStage';
-import {beanFormOn,beanSkinOf} from '@/lib/graphics/beanSkin';
+import {beanFormOn,beanSkinOf} from '@/lib/graphics/libraryBeanSkin';
 import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,createClearance,moveContactMask,soloContactMask} from '@/lib/graphics/skillClearance';
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';

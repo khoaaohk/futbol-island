@@ -1,4 +1,4 @@
-import {SKILL_MOVES,type SkillMove,type SkillStep} from '../graphics/skillMoves';
+import {SKILL_MOVES,type SkillMove,type SkillStep} from '../graphics/librarySkillMoves';
 import {MOVES_HUB_PATH} from './skillMovesPublic';
 import {SOLO_SKILLS,type SoloSkillId} from '../graphics/soloSkills';
 import {AIR_MOVE_PAGES} from './skillMovePagesAir';

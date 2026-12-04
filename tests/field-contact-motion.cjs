@@ -60,16 +60,11 @@ for(const side of[-1,1]){
   if(elapsed>=.35){
    const a=runner.root.getObjectByName('left-ankle').getWorldPosition(new T.Vector3()),b=runner.root.getObjectByName('right-ankle').getWorldPosition(new T.Vector3());
    low=Math.min(low,a.z-b.z);high=Math.max(high,a.z-b.z);
-   // Feet, batch C (Nov 26 2026): a support boot now rolls heel → toe, so its ANKLE rises while the heel or the ball of the
-   // foot stays down. Grounded = the lowest sole point (heel or ball of the foot, ankle-local) of either boot on the grass.
-   let sole=Infinity;for(const n of['left-ankle','right-ankle']){const m=runner.root.getObjectByName(n).matrixWorld;for(const pz of[-.06,.12])sole=Math.min(sole,new T.Vector3(0,-.08,pz).applyMatrix4(m).y);}
-   if(Math.abs(sole)<.015)grounded++;
+   if(Math.abs(Math.min(a.y,b.y)-.075)<.006)grounded++;
   }
  }
  assert(low<-.15&&high>.15,'both feet resume alternating strides after either-foot pass');
- // 27, was 30: the plant boot now stands .13 m nearer the ball, so when the gait takes it back it re-steps through the air
- // (a ~6 frame follow-through hop off the plant foot) instead of standing until its next stride. Still grounded 80 % of the run.
- assert(grounded>=27,'recovering run has a grounded support foot');runner.dispose();
+ assert(grounded>=30,'recovering run has a grounded support foot');runner.dispose();
 }
 // Each format advances its own live clock; recovery still takes the same real time.
 for(const format of ['futsal','7v7','9v9','11v11']){

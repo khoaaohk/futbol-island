@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typ
 const loaded=new Map();function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(path.dirname(file),n+'.ts')):require(n),console,Math,Map,WeakMap,Set});return m.exports;}
 const {createPlayer,ROLE_PROFILES,PROFILE_RANGES,profileFor}=load('lib/graphics/player.ts'),{playerBatch}=load('lib/graphics/playerBatch.ts'),{DEFAULT_CUSTOMIZATION:D}=load('lib/town/customization.ts');
 const IDENTITY={height:1,build:1,legs:1,stride:1,cadence:1,lean:1,armSwing:1,agility:1,weight:1,crouch:1};
-const soleV=new T.Vector3();const joint=(r,n)=>r.root.getObjectByName(n),world=(r,n)=>joint(r,n).getWorldPosition(new T.Vector3()),DT=1/60;
+const joint=(r,n)=>r.root.getObjectByName(n),world=(r,n)=>joint(r,n).getWorldPosition(new T.Vector3()),DT=1/60;
 
 // Seeded variance stays inside the bible ranges, within +-6 % of the preset, and is deterministic.
 {
@@ -58,13 +58,8 @@ const soleV=new T.Vector3();const joint=(r,n)=>r.root.getObjectByName(n),world=(
   const pelvisRest=joint(r,'player-pelvis').position.y;
   assert(r.profile.legs===1||Math.sign(pelvisRest-.88)===Math.sign(r.profile.legs-1),role+' pelvis rest height follows leg length');
   // A sprint has a flight phase (duty factor ~34 %): a boot touching down sits exactly on the pitch, never in it.
-  // Flight is judged by the SOLE, not the ankle (Nov 26 2026, the feet batch): the boot now rolls heel -> toe, so the ankle is above
-  // .081 while the toe is still on the grass (ankle count 72-83 of 119, sole count 22-39; live 9b0ce430: 25-40 by the ankle,
-  // 12-36 by the sole). Lowest sole point (heel or ball, ankle-local) + the flat boot's .08, as tests/bean-motion.cjs does.
-  // The two grounding checks below still read the ankle: a boot touching down is flat.
-  const sole=rr=>{let y=Infinity;for(const s of['left','right']){const m=joint(rr,s+'-ankle').matrixWorld;for(const pz of[-.06,.12])y=Math.min(y,soleV.set(0,-.08,pz).applyMatrix4(m).y);}return y+.08;};
   let maxError=0,flight=0;
-  for(let i=0;i<180;i++){r.update(0,i*.06,DT,1+i*DT,false,{facing:0,runIntensity:1});if(i>60){const low=Math.min(world(r,'left-ankle').y,world(r,'right-ankle').y)/h;if(low<.081)maxError=Math.max(maxError,Math.abs(low-.075));if(sole(r)/h>=.081)flight++;assert(low>.069,role+' boot never sinks into the pitch: '+low);}}
+  for(let i=0;i<180;i++){r.update(0,i*.06,DT,1+i*DT,false,{facing:0,runIntensity:1});if(i>60){const low=Math.min(world(r,'left-ankle').y,world(r,'right-ankle').y)/h;if(low<.081)maxError=Math.max(maxError,Math.abs(low-.075));else flight++;assert(low>.069,role+' boot never sinks into the pitch: '+low);}}
   assert(maxError<.006,role+' support foot sits on the ground while sprinting: '+maxError);
   assert(flight>5&&flight<70,role+' sprint shows a short flight phase: '+flight+' of 119 frames');
   report[role]={rest:+restL.toFixed(4),pelvisRest:+pelvisRest.toFixed(3),runError:+maxError.toFixed(4)};r.dispose();
@@ -91,7 +86,7 @@ const soleV=new T.Vector3();const joint=(r,n)=>r.root.getObjectByName(n),world=(
    brakeSink:Math.max(...brake.slice(30,90))-Math.min(...brake.slice(90)),crouch:joint(still,'player-pelvis').position.y-joint(q,'player-pelvis').position.y};
   r.dispose();b.dispose();q.dispose();still.dispose();
  }
- /* +.02 (body mechanics A, Nov 26 2026, was +.06): the steady sprint lean is ~.19 rad (was ~.42), so the same profile ratio is a smaller gap */assert(m.fwd.pitch>m.def.pitch+.02,'a forward leans further into the sprint than a defender');
+ assert(m.fwd.pitch>m.def.pitch+.06,'a forward leans further into the sprint than a defender');
  assert(m.fwd.stride>m.def.stride*1.02,'a forward strides longer (per unit of body size) than a defender');
  assert(m.fwd.steps>m.def.steps,'a forward turns the legs over quicker than a defender at their own top speeds');
  assert(m.fwd.arm>m.def.arm*1.1,'a forward pumps the arms harder than a defender');

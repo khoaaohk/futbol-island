@@ -107,7 +107,7 @@ for(const st of ['bean','classic'])for(const id of BATCH2){
   // The frame nearest the contact (a swinging boot moves several cm per frame).
   const cand=fr.filter(f=>f.motion.skill&&f.motion.skill.type===id&&f.motion.skill.side===side);assert(cand.length,`${st} ${id}: contact frame`);
   const f=cand.reduce((a,b)=>Math.abs(b.motion.skill.progress-c.p)<Math.abs(a.motion.skill.progress-c.p)?b:a);
-  const legSide=c.leg==='s'?side:-side,an=legSide<0?f.L:f.R,off=SM.skillSurfaceOffset(c.surface,legSide*side),fa=SM.skillFootYaw(id,c.p,c.leg)*legSide*side,ox=(off[0]*Math.cos(fa)+off[2]*Math.sin(fa))*side,oz=-off[0]*Math.sin(fa)+off[2]*Math.cos(fa),y=f.yaw; // the surface turns with the boot's authored yaw (as in tests/skill-moves.cjs)
+  const legSide=c.leg==='s'?side:-side,an=legSide<0?f.L:f.R,off=SM.skillSurfaceOffset(c.surface,legSide*side),ox=off[0]*side,oz=off[2],y=f.yaw;
   const pt=new T.Vector3(an.x+ox*Math.cos(y)+oz*Math.sin(y),an.y+off[1],an.z-ox*Math.sin(y)+oz*Math.cos(y)),d=pt.distanceTo(new T.Vector3(f.ball.x,f.ball.y,f.ball.z));
   assert(d<.1,`${st} ${id} side ${side}: ${c.leg} ${c.surface} meets the ball at ${c.p} (${d.toFixed(3)} m)`);
  }

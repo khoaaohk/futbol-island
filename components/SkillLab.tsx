@@ -6,11 +6,11 @@
 // playing (stops after three loops), pauses when hidden; `window.__fiSkill` seeks and renders single frames for strips.
 import {useEffect,useRef,useState} from 'react';
 import * as T from 'three';
-import {createPlayer,profileFor,type PlayerMotion} from '@/lib/graphics/player';
+import {createPlayer,profileFor,type PlayerMotion} from '@/lib/graphics/libraryPlayer';
 import {createIslandLighting} from '@/lib/graphics/islandLighting';
 import {createMatchBallTexture} from '@/lib/graphics/matchBallTexture';
 import {matchPlayerDress} from '@/lib/town/beanLooks';
-import {SKILL_MOVES,SKILL_TYPES,applySkill,skillFrame,type SkillMove} from '@/lib/graphics/skillMoves';
+import {SKILL_MOVES,SKILL_TYPES,applySkill,skillFrame,type SkillMove} from '@/lib/graphics/librarySkillMoves';
 import {createPreviewDriver,moveBounds,moveSeconds,type PreviewProbe} from '@/lib/graphics/previewMoves';
 import {applyCelebrationArms} from '@/lib/graphics/celebrations';
 import {CLASSIC_GROUND,FREESTYLE_TRICKS,createTrickCtx,createTrickFrame,sampleTrick,trickById,type TrickCtx} from '@/lib/graphics/freestyleTricks';

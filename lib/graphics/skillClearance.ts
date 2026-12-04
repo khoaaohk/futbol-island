@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {BD,BEAN_FORM,BEAN_LIMB_LOOK,LIMB_LEG,beanEggDistance,beanLimbAt,beanLimbCurve,beanRingFrame,type BeanLimbCurve} from './beanSkin';
+import {BD,BEAN_FORM,BEAN_LIMB_LOOK,LIMB_LEG,beanEggDistance,beanLimbAt,beanLimbCurve,beanRingFrame,type BeanLimbCurve} from './libraryBeanSkin';
 // Ball clearance for the bean (move library polish, Nov 26 2026): how far the ball's surface is from each boot, shin, thigh and
 // the body egg of a SOLVED bean, measured on the same data row the limb shader draws from (`beanSkinOf(rig).data` after
 // `sync()`, root space). Pure maths, no allocation per call. Two users:

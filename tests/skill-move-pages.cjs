@@ -7,7 +7,7 @@ const assert=require('assert'),fs=require('fs'),path=require('path');
 const {root,L,read,render,React,ldOf}=require('./lib/tsLoad.cjs');process.chdir(root);
 const SP=L('lib/site/skillMovePages.ts'),PUB=L('lib/site/skillMovesPublic.ts'),ES=L('lib/i18n/es/skillMoves.ts'),EP=L('lib/i18n/esPaths.ts');
 const SOLO=L('lib/graphics/soloSkills.ts'),FT=L('lib/graphics/freestyleTricks.ts');
-const SM=L('lib/graphics/skillMoves.ts'),V=L('components/site/moves/MovePages.tsx'),routes=L('components/es/routes.tsx'),paths=L('lib/site/paths.ts');
+const SM=L('lib/graphics/librarySkillMoves.ts'),V=L('components/site/moves/MovePages.tsx'),routes=L('components/es/routes.tsx'),paths=L('lib/site/paths.ts');
 const seo=L('lib/site/seo.ts'),sitemaps=L('lib/site/sitemaps.ts'),lib=L('lib/site/library.ts'),search=L('lib/site/searchIndex.ts');
 const EnPage=L('app/(site)/learn/soccer-skill-moves/[slug]/page.tsx'),EnHub=L('app/(site)/learn/soccer-skill-moves/page.tsx');
 const words=s=>(s.toLowerCase().match(/[\p{L}’'-]+/gu)||[]);

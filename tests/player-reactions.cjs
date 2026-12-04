@@ -66,9 +66,7 @@ function react(kind,{duration=.8,travel=kind,speed=speedFor(travel),side=1,until
   const d=dist(poseVector(r),poseVector(twin));settle[kind]=+d.toFixed(3);
   // .4 (A7, Oct 2026, was .35): at the slide's .75 m/s exit the gait now takes full-length, distance-matched steps, so
   // the same small phase offset from the twin reads as a larger joint distance (.27 -> .38); it still oscillates, never grows.
-  // .6 (body mechanics A, Nov 26 2026, was .4): the stride is no longer re-limited by the pelvis bob inside each step, so the
-  // slide leaves a different phase offset from the twin (.55 at 30 frames; .27 / .37 / .32 / .28 at 45 / 60 / 90 / 150: it settles).
-  assert(d<(kind==='slide'?.6:.35),kind+' settles back into the gait after the action: '+d.toFixed(3));
+  assert(d<(kind==='slide'?.4:.35),kind+' settles back into the gait after the action: '+d.toFixed(3));
   r.dispose();twin.dispose();
  }
  console.log('REACTION_SETTLE',JSON.stringify(settle));
@@ -161,13 +159,8 @@ function react(kind,{duration=.8,travel=kind,speed=speedFor(travel),side=1,until
  for(let i=0;i<120;i++){r.update(0,i*DT*2,DT,i*DT,false,{facing:0,lookX:1.5,lookZ:i*DT*2+5,called:i>=20&&i<80?1:0,runIntensity:.3});const [v,d]=jump(r,prev);prev=v;if(i>20)worst=Math.max(worst,d);if(i>=40&&i<80){const h=W(r,'right-hand').y-W(r,'player-head').y;handTop+=h;handPeak=Math.max(handPeak,h);handFrames++;}}
  handTop/=handFrames;
  // Ball at the rig's +x (right) side: the right hand waves up around head-top height and above.
- // (Maths phase 1: the hand's MEAN height over the head is unchanged, .138 against .136. The old peak of .20 was the wave (1.43 Hz)
- // riding the old gait's shoulder rise, which at this speed had almost the same frequency (1.45 strides a second). The Froude
- // stride is longer (1.25 a second), so the two no longer add up: the wave alone reaches .17 to .18.)
- assert(handTop>.1&&handPeak>.16,'called: the ball-side hand is raised above the head: mean '+handTop.toFixed(2)+' peak '+handPeak.toFixed(2));
- // .4 (body mechanics A, Nov 26 2026, was .35): the worst frame is the swing knee folding (.38 rad at 2 m/s now that a walk
- // rises at passing), not the called arm (the arm's worst frame is .25).
- assert(worst<.4,'called eases in and out without a snap: '+worst.toFixed(3));
+ assert(handTop>.1&&handPeak>.18,'called: the ball-side hand is raised above the head: mean '+handTop.toFixed(2)+' peak '+handPeak.toFixed(2));
+ assert(worst<.35,'called eases in and out without a snap: '+worst.toFixed(3));
  r.dispose();
  // The marker's graded ready stance sinks the hips like stance:'ready'.
  const still=m=>{const q=createPlayer('mark','away',false);for(let i=0;i<60;i++)q.update(0,0,DT,i*DT,false,{facing:0,...m});const y=J(q,'player-pelvis').position.y;q.dispose();return y;};

@@ -1,8 +1,8 @@
 'use client';
 import {useEffect,useRef} from 'react';
 import * as T from 'three';
-import {createPlayer} from '@/lib/graphics/player';
-import * as beanSkin from '@/lib/graphics/beanSkin';
+import {createPlayer} from '@/lib/graphics/libraryPlayer';
+import * as beanSkin from '@/lib/graphics/libraryBeanSkin';
 import * as looks from '@/lib/town/customizationLooks';
 import * as beanLook from '@/lib/graphics/beanLook';
 import * as beanCostumes from '@/lib/graphics/beanCostumes';

@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,type ComponentType} from 'react';
-import type {SkillMove} from '@/lib/graphics/skillMoves';
+import type {SkillMove} from '@/lib/graphics/librarySkillMoves';
 import type {SoloSkillId} from '@/lib/graphics/soloSkills';
 import {retryImport} from '@/lib/retryImport';
 import s from './moves.module.css';

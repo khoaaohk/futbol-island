@@ -13,7 +13,7 @@
 // Everything is a pure function of progress p (0..1): seeking backward gives the same pose, ball and touch count as playing forward.
 // Sides: `side` is the rig side of the trick foot, as in skillMoves.ts (the viewer's "Right foot" = -1).
 import {createTrickCtx,createTrickFrame,sampleTrick,TRICK_R,TRICK_REST,type TrickBeat,type TrickContact,type TrickCtx,type TrickDef,type TrickFrame,type TrickStance} from './freestyleTricks';
-import type {SkillStep} from './skillMoves';
+import type {SkillStep} from './librarySkillMoves';
 
 export type SoloSkillId='lacesKeepUps'|'toeFlick'|'thighKeepUps'|'aroundWorld'|'alternatingKeepUps'|'footThighLadder'|'toeStall'|'toeBounce'|'crossover'|'heelFlick';
 /** The body part a contact glows on (the viewer's touch glow and the tests). `toe` = the scoop that starts a flick-up. */
