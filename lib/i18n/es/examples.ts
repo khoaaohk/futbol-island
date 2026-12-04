@@ -100,6 +100,20 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
    'Segundo minuto: Emma ve venir al atrapador porque levanta la vista entre toque y toque. Frena el balón con la suela y sale hacia el otro lado, y el atrapador pasa de largo.',
    'Al final, el entrenador pregunta quién no fue atrapado ni una vez. Emma levanta la mano, y no es la más rápida del grupo: es la que más miró. Ese es el mensaje del juego.'],
   links:[{path:D+'busy-square-dribbling',name:'Regate en el cuadro lleno'},{path:D+'sharks-and-minnows',name:'Tiburones y pececitos'},{path:D+'simon-says-soccer',name:'Simón dice con balón'}]},
+ 'give-and-go':{id:'ejemplo',title:'Un ejemplo: la pared en un partido de fútbol 7, toque a toque',
+  intro:'Minuto 15. Marta lleva el balón por el centro y un defensa le sale al paso. Su compañero Iker está a su derecha, a la altura del defensa.',
+  steps:['Marta conduce hacia el defensa hasta que él da un paso hacia ella. Ese es el momento: ahora no puede girarse rápido.','Pasa raso a Iker y, sin quedarse a mirar el pase, corre por la izquierda del defensa, el lado contrario a Iker.',
+   'Iker devuelve de primera al espacio que hay detrás del defensa, no a los pies de Marta.','Marta recibe de cara al arco, con el defensa a su espalda, y puede tirar o pasar.'],
+  paras:['Si el defensa no sale a por ella, no hace falta la pared: el camino está libre y Marta sigue conduciendo.'],
+  links:[{path:T+'give-and-go',name:'La pared: qué es'},{path:D+'two-v-one-to-goal',name:'2v1 al arco'},{path:D+'rondo-3v1',name:'Rondo 3v1'}]},
+ 'turn-and-go':{id:'ejemplo',title:'Un ejemplo: qué giro usar en cada caso',
+  intro:'Para un jugador diestro. Con la izquierda, todo va al revés.',
+  head:['Lo que pasa','Giro','Por qué'],
+  rows:[['Un rival te espera de frente y te cierra el paso','Arrastre con la suela','El balón queda detrás de ti y sales en la dirección contraria'],
+   ['El rival llega por tu derecha','Gancho con el interior del pie derecho','El balón gira hacia tu izquierda, lejos del rival'],
+   ['El rival llega por tu izquierda','Gancho con el exterior del pie derecho','El balón gira hacia tu derecha, lejos del rival']],
+  paras:['En un partido: Pablo conduce hacia la línea de fondo y un defensa se le planta delante. Pone la suela encima del balón, lo arrastra hacia atrás, se gira y acelera tres pasos. El defensa, que esperaba el centro, ya no llega, y Pablo tiene espacio para pasar atrás a un compañero.'],
+  links:[{path:D+'receive-and-turn',name:'Recibir y girar'},{path:D+'cone-weave-dribbling',name:'Zigzag entre conos'},{path:D+'one-v-one-to-end-zones',name:'1v1 a las zonas finales'}]},
  // ---- tablas de medidas y formatos --------------------------------------------------------------------------------------------
 
 };
