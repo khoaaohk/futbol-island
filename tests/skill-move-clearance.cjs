@@ -19,6 +19,8 @@
 //  A20 the touch AS DRAWN (polish 5): at each contact the patch of the drawn boot the contact names is on the ball (<= 6 mm; <= 8 mm on
 //      every frame of a carried touch), faces it (<= 12 deg) and a sole sits on the crown (<= 20 deg). A1's "gap" is the NEAREST part of the boot.
 //  A21 one boot path at any step (polish 5): at each touch and through a carried touch the 1/60 s and 1/240 s runs agree within 5 mm.
+//  A22 ball truth between touches (dec4g): between touches the ball only rolls (slows 0.2-1.5 m/s^2, never speeds up or turns, rest is
+//      rest); a velocity change sits on a listed touch whose patch is on the ball (<= 1.5 mm) and goes along the boot's motion.
 //  A2  limb-limb (polish 2): shins, boots and knees of the two legs never overlap; a hand never enters a thigh.
 //  A17 solo touch count (polish 2): the ball's bounces = the counter's touches.
 // NOT automated here (see the polish-2 HANDOFF): A12 step assertions, A13 commit timing (needs an authored fake peak), A18 camera visibility.
@@ -86,7 +88,7 @@ function drawn({skin},part,surface){C.bootSurfaceContact(skin.data,part,S.skillS
  return {patch:bcon.patch,tilt:bcon.tilt,mesh:bcon.mesh,crown:Math.acos(Math.min(1,Math.max(-1,(bcon.y-bv.y)/k)))};}
 const blank=()=>PARTS.map(()=>({d:Infinity,p:0,phase:''}));
 const newRun=(name,side,legPlays,dt)=>({name,side,legPlays,dt,free:blank(),touch:blank(),idle:blank(),grass:{d:Infinity,p:0},net:{depth:0,p:0},hits:[],drawn:[],carry:[],why:[],frames:[]});
-function snap(run,{r,skin},p,ball,extra){if(run.dt<.01){run.frames.push({p,ank:[W(r,'left-ankle'),W(r,'right-ankle')]});return;}const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);
+function snap(run,{r,skin},p,ball,extra){if(run.dt<.01){run.frames.push({p,ball:{...ball},ank:[W(r,'left-ankle'),W(r,'right-ankle')]});return;}const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);
  const D=skin.data,f=B.BD.frames,fr=k=>{const o=f+3*k;return [0,1,2].map(i=>[D[(o+i)*4],D[(o+i)*4+1],D[(o+i)*4+2],D[(o+i)*4+3]]);};
  const toe=k=>{const M=fr(k);return r.root.localToWorld(new T.Vector3(M[0][3]+M[0][2]*.15+M[0][1]*-.03,M[1][3]+M[1][2]*.15+M[1][1]*-.03,M[2][3]+M[2][2]*.15+M[2][1]*-.03));};
  run.frames.push({p,toe:[toe(2),toe(3)],ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
@@ -95,7 +97,9 @@ function playMove(type,side,dt){
  const spec=S.SKILL_MOVES[type],b=bean('clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>spec.contacts.some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
  const start={x:0,z:0,yaw:0},at={x:0,z:0},ball={x:0,y:R,z:0},m={facing:0};let el=0;
  S.applySkill(m,type,0,side,start,at,ball);m.skill=undefined;
- for(let i=0;i<WARM;i++){el+=DT;r.update(0,0,DT,el,false,{facing:0,turnSmoothing:60});}
+ // (dec4g) a move that starts mid-jog (entryV) warms up on its lead-in line at that speed, the move held at p 0 (skillLeadIn)
+ const lead={x:0,z:0,facing:0};
+ for(let i=0;i<WARM;i++){el+=DT;if(S.skillLeadIn?.(type,side,start,i,WARM,DT,lead))r.update(lead.x,lead.z,DT,el,false,{facing:lead.facing,turnSmoothing:60,skill:{type,progress:0,side},resumePose:i===0||undefined});else r.update(0,0,DT,el,false,{facing:0,turnSmoothing:60});}
  const n=Math.round(spec.seconds/dt),prev={x:0,z:0},prevB={x:0,y:0,z:0};let lastP=-1;
  for(let i=0;i<=n;i++){const p=Math.min(1,i/n);
   if(i===n)S.applySkill(m,type,1-dt/spec.seconds,side,start,prev,prevB);
@@ -111,9 +115,9 @@ function playMove(type,side,dt){
    if(first)run.drawn.push({c,part,at:p,i:run.frames.length-1,...d});else if(!run.carry.some(x=>x.c===c&&x.patch>=d.patch))run.carry=[...run.carry.filter(x=>x.c!==c),{c,part,at:p,...d}];}
   lastP=p;
  }
- // the viewer's run-out: the end velocity of root and ball decays by exp(-2.4 t) for TAIL_S
+ // the viewer's run-out: the end velocity of the root decays by exp(-2.4 t) for TAIL_S; the ball rolls on at SKILL_ROLL_DECEL (dec4g)
  const v={x:(at.x-prev.x)/dt,z:(at.z-prev.z)/dt,bx:(ball.x-prevB.x)/dt,bz:(ball.z-prevB.z)/dt};
- for(let t=0;t<TAIL_S;t+=dt){const k=Math.exp(-dt*2.4);el+=dt;at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;ball.x+=v.bx*dt;ball.z+=v.bz*dt;v.bx*=k;v.bz*=k;const p=1+(t+dt)/spec.seconds;
+ for(let t=0;t<TAIL_S;t+=dt){const k=Math.exp(-dt*2.4);el+=dt;at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;ball.x+=v.bx*dt;ball.z+=v.bz*dt;if(S.skillRollTail)S.skillRollTail(v,dt);else{v.bx*=k;v.bz*=k;}const p=1+(t+dt)/spec.seconds;
   r.update(at.x,at.z,dt,el,false,m);measure(run,b,ball,0,p,'run-out');snap(run,b,p,ball,{support:0,heading:S.skillFrame(type,1,side).heading,root:{...at}});
   if(TRACE===type&&side===TSIDE&&dt>.01&&Math.round(t/dt)%(TSTEP*2)===0&&p>=FROM&&p<=TO)trace(b,p,0);}
  r.dispose();return run;
@@ -189,23 +193,58 @@ function motionChecks(kind,k,side,run,fail){
  return out;
 }
 
+
+// A22 ball truth between touches (dec4g, after the Dec 4 independent audit: the ball sped up and braked with NO touch while A7 / A11
+// stayed green). Both step rates (1/60 s and 1/240 s), the move and its run-out, the ball on the grass (y <= R + 5 mm; a ball in
+// the air follows its flight, not this rule). Between touches the ball only ROLLS: it never speeds up (> 0.05 m/s^2), never
+// changes direction (> 0.3 m/s^2 sideways above 0.1 m/s), slows at 0.2 to 1.5 m/s^2 (grass: rolling resistance mu*g, mu .02-.15;
+// the band's ends +/- 0.05 for rounding), and a ball at rest (< 0.02 m/s) stays at rest. A velocity change is allowed only on the
+// frames round a listed contact (the frame before / at / after the touch, and through a carried touch) and must be explained by
+// that touch: the named patch of the drawn boot on the ball (<= 1.5 mm, A20's own measure) and the change along the boot's motion
+// (cosine >= 0.5 with the boot's ground velocity; a boot moving < 0.3 m/s may only block: the ball leaves no faster than it came).
+const A22_LIM={up:.05,side:.3,max:1.5,min:.2,tol:.05,rest:.02,patch:.0015};
+function ballTruth(kind,k,side,run){
+ const F=run.frames,dt=run.dt,spec=kind==='move'?S.SKILL_MOVES[k]:null,clip=spec?null:SO.SOLO_SKILLS[k].rep,sec=spec?spec.seconds:clip.seconds,L=A22_LIM,G=R+.005;
+ const ends=spec?spec.contacts.map(c=>{let e=c.to??c.p;for(const x of spec.contacts)if(x.p>c.p&&x.leg===c.leg&&(x.p-c.p)*sec<C.CONTACT_CARRY)e=Math.max(e,x.p);return [c.p*sec,e*sec,c];}):[];
+ const touching=t=>spec?ends.some(([a,b])=>t>=a-2*dt-1e-9&&t<=b+2*dt+1e-9):[t-dt,t,t+dt].some(q=>C.soloContactMask(clip.def.beats,clip.def.starts,q,side));
+ const v=F.map((f,i)=>i&&f.ball&&F[i-1].ball&&f.ball.y<=G&&F[i-1].ball.y<=G?{x:(f.ball.x-F[i-1].ball.x)/dt,z:(f.ball.z-F[i-1].ball.z)/dt}:null);
+ const bad={};const note=(id,val,p,msg)=>{if(!bad[id]||val>bad[id].val)bad[id]={val,p,msg};};
+ for(let i=2;i<F.length;i++){const a=v[i-1],b=v[i];if(!a||!b)continue;const t=F[i-1].p*sec;if(touching(t))continue;
+  const s0=Math.hypot(a.x,a.z),s1=Math.hypot(b.x,b.z),p=F[i-1].p;
+  if(s0<L.rest){if(s1>L.rest+1e-4)note('rest',s1,p,`a ball at rest starts to roll by itself (${s1.toFixed(2)} m/s at p ${p.toFixed(3)})`);continue;}
+  const ax=(b.x-a.x)/dt,az=(b.z-a.z)/dt,ux=a.x/s0,uz=a.z/s0,dec=-(ax*ux+az*uz),lat=Math.abs(ax*uz-az*ux);
+  if(dec<-L.up)note('up',-dec,p,`ball speeds up with no touch (+${(-dec).toFixed(1)} m/s^2, ${s0.toFixed(2)} m/s at p ${p.toFixed(3)})`);
+  if(s0>.1&&lat>L.side)note('turn',lat,p,`ball turns with no touch (${lat.toFixed(1)} m/s^2 sideways at p ${p.toFixed(3)})`);
+  if(s1>1e-6&&dec>L.max+L.tol)note('brake',dec,p,`ball brakes with no touch at ${dec.toFixed(1)} m/s^2 (max ${L.max}; ${s0.toFixed(2)} m/s at p ${p.toFixed(3)})`);
+  if(dec>=-L.up&&dec<L.min-L.tol)note('creep',s0,p,`ball rolls without slowing (${dec.toFixed(2)} m/s^2, min ${L.min}; ${s0.toFixed(2)} m/s at p ${p.toFixed(3)})`);}
+ if(spec)for(const [ta,tb,c] of ends){const part=(c.leg==='s'?side:-side)<0?0:1;let i=-1,j=-1;
+  for(let q=1;q<F.length;q++){const t=F[q].p*sec;if(t<=ta+1e-9)i=q;if(j<0&&F[q-1].p*sec>=tb-1e-9)j=q;}
+  if(i<1||j<1||!v[i]||!v[j])continue;const dvx=v[j].x-v[i].x,dvz=v[j].z-v[i].z,dv=Math.hypot(dvx,dvz);if(dv<.3)continue;
+  const d=run.drawn.find(h=>h.c===c);if(d&&d.patch>L.patch)note('patch',d.patch,c.p,`the ball's velocity changes by ${dv.toFixed(1)} m/s at the touch p ${c.p} but the ${c.surface} is ${(d.patch*1000).toFixed(1)} mm off it (max ${L.patch*1000})`);
+  const q=F.findIndex(f=>f.p*sec>=ta-1e-9),A0=F[Math.max(0,q-1)].ank[part],A1=F[q].ank[part],bx=(A1.x-A0.x)/dt,bz=(A1.z-A0.z)/dt,bs=Math.hypot(bx,bz);
+  if(bs>=.3){const cos=(bx*dvx+bz*dvz)/(bs*dv);if(cos<.5)note('dir',1-cos,c.p,`touch p ${c.p}: the ball's change of velocity is ${(Math.acos(Math.max(-1,Math.min(1,cos)))*57.3).toFixed(0)} deg off the boot's motion (max 60)`);}
+  else{const si=Math.hypot(v[i].x,v[i].z),sj=Math.hypot(v[j].x,v[j].z);if(sj>si+.2)note('dir',sj-si,c.p,`touch p ${c.p}: a still boot (${bs.toFixed(2)} m/s) sends the ball off faster (${si.toFixed(1)} -> ${sj.toFixed(1)} m/s)`);}}
+ return ['up','turn','brake','creep','rest','patch','dir'].filter(x=>bad[x]).map(x=>bad[x].msg).join('; ');
+}
 // RATCHET (Nov 26 2026). The polish pass removed the gross interpenetration (worst 80 to 230 mm before, see skill-moves/polish/before.txt)
 // but no move passes EVERY check yet. KNOWN lists, per move, the checks that still fail and the worst penetration (mm, the
 // larger foot, rounded up + 2). The test fails when a move breaks a check that is NOT listed, penetrates deeper than its number,
 // or passes a listed check (then delete it here: the list only ever shrinks). A move is DONE when its entry is {fails:[],pen:0}.
+// dec4g: A22 (ball truth between touches) is new; every ground move failed it on the day it was added (resume-dec4g/HANDOFF.md, the
+// 22-move table): listed here so the ratchet blocks NEW failures and each fixed move must delete it.
 const KNOWN={
- cruyffTurn:{fails:['A1', 'A2', 'A5'],pen:0},
- stepover:{fails:[],pen:0},
- dragBack:{fails:['A2', 'A5', 'A20'],pen:0},
- insideCut:{fails:[],pen:0},
- bodyFeint:{fails:[],pen:0},
- scissors:{fails:[],pen:0},
- fakeShot:{fails:[],pen:0},
- nutmeg:{fails:['A5'],pen:0},
- outsideCut:{fails:[],pen:0},
- croqueta:{fails:[],pen:0},
- roulette:{fails:[],pen:0},
- elastico:{fails:['A2'],pen:0},
+ cruyffTurn:{fails:['A1', 'A2', 'A5', 'A22'],pen:0},
+ stepover:{fails:['A22'],pen:0},
+ dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
+ insideCut:{fails:['A22'],pen:0},
+ bodyFeint:{fails:['A22'],pen:0},
+ scissors:{fails:['A22'],pen:0},
+ fakeShot:{fails:['A22'],pen:0},
+ nutmeg:{fails:['A5', 'A22'],pen:0},
+ outsideCut:{fails:['A22'],pen:0},
+ croqueta:{fails:['A22'],pen:0},
+ roulette:{fails:['A22'],pen:0},
+ elastico:{fails:['A2', 'A22'],pen:0},
  lacesKeepUps:{fails:['A1', 'A5', 'A19'],pen:42},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
  thighKeepUps:{fails:['A1', 'A5', 'A19'],pen:50},
@@ -217,7 +256,7 @@ const KNOWN={
  crossover:{fails:['A1', 'A2', 'A5', 'A19'],pen:39},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
 };
-const A5TAB=process.argv.includes('--a5tab'),a5Rows=[];
+const A5TAB=process.argv.includes('--a5tab'),a5Rows=[],a22Rows=[];
 const mm=d=>d===Infinity?'   -':(d*1000).toFixed(0).padStart(4),surfRows=[],rateRows=[],rows=[],fails=[],json={},verdict=[],ratchet=[];
 const moves=[...GROUND.map(k=>['move',k]),...SO.SOLO_SKILL_IDS.map(k=>['solo',k])].filter(([,k])=>!ONLY||ONLY.includes(k));
 for(const [kind,k] of moves){const perSide={},bad=new Set();
@@ -248,6 +287,7 @@ for(const [kind,k] of moves){const perSide={},bad=new Set();
   if(A5TAB){const res=(F,j)=>{let m=0,at=0;for(let i=1;i<F.length-1;i++)for(const s of (Array.isArray(F[i][j])?[0,1]:[-1])){const g=f=>s<0?f[j]:f[j][s],a=g(F[i-1]),q=g(F[i]),c=g(F[i+1]),r=Math.hypot(q.x-(a.x+c.x)/2,q.y-(a.y+c.y)/2,q.z-(a.z+c.z)/2);if(r>m){m=r;at=F[i].p;}}return [m,at];};
    const r30=kind==='move'?playMove(k,side,1/30):playSolo(k,side,1/30),cell=(F,j)=>{const [m,at]=res(F,j);return `${mmf(m).padStart(3)}@${at.toFixed(2)}`;};
    a5Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | 60fps knee ${cell(runs[0].frames,'knee')} ank ${cell(runs[0].frames,'ank')} pelvis ${cell(runs[0].frames,'pelvis')} head ${cell(runs[0].frames,'head')} | 30fps knee ${cell(r30.frames,'knee')} ank ${cell(r30.frames,'ank')}`);}
+  {const t=runs.map(r=>ballTruth(kind,k,side,r));if(t[0]||t[1])fail('A22',(t[0]?'60 fps: '+t[0]:'')+(t[0]&&t[1]?' | ':'')+(t[1]?'240 fps: '+t[1]:''));a22Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | ${t[0]||'ok'}${t[1]&&t[1]!==t[0]?' || 240: '+t[1]:''}`);}
   const mc=motionChecks(kind,k,side,runs[0],fail);for(const [id,msg] of Object.entries(mc))if(msg)fail(id,msg);
   const pen=Math.max(0,5e-3-wf.d,-wt.d),at=5e-3-wf.d>=-wt.d?wf:wt,ati=5e-3-wf.d>=-wt.d?wfi:wti;
   if(WHY)for(const r of runs)for(const w of r.why)console.log(`  ${tag} ${w.key} p ${w.p0.toFixed(2)}-${w.p1.toFixed(2)} worst ${(w.d*1000).toFixed(0)} mm at ${w.pw.toFixed(3)} (${w.at})`);
@@ -270,6 +310,7 @@ console.log(rows.join('\n'));console.log('\nverdict (all checks, both feet):\n'+
 if(process.argv.includes('--surf'))console.log('\nA21, the touching boot at its touches, 1/60 s vs 1/240 s:\n'+rateRows.join('\n'));
 if(process.argv.includes('--surf'))console.log('\nA20, the touch as drawn (1/60 s run):\n'+surfRows.join('\n'));
 if(process.argv.includes('--known'))console.log(moves.map(([,k])=>` ${k}:{fails:[${json[k].fails.sort((a,b)=>+a.slice(1)-+b.slice(1)).map(x=>`'${x}'`).join(', ')}],pen:${Math.max(json[k+' +1'].pen,json[k+' -1'].pen)>0?Math.ceil(Math.max(json[k+' +1'].pen,json[k+' -1'].pen))+2:0}},`).join('\n'));
+if(process.argv.includes('--a22'))console.log('\nA22 ball truth between touches (60 fps; 240 fps when it differs):\n'+a22Rows.join('\n'));
 if(A5TAB)console.log('\nA5 table (max residual mm from the neighbours\' midpoint per frame; limits at 60 fps knee / ankle 35, pelvis 8, head 12):\n'+a5Rows.join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));
 if(REPORT){console.log(`\n${fails.length} check failures`+(process.argv.includes('--quiet')?'':':\n'+fails.join('\n')));}

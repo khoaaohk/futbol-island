@@ -94,7 +94,25 @@ type ArmDef={w:K;sx:K;sz:K;el:K};
 type Body=Partial<Record<'pelvisDrop'|'pelvisPitch'|'pelvisYaw'|'pelvisRoll'|'torsoPitch'|'torsoYaw'|'torsoRoll'|'headPitch'|'headYaw'|'headRoll'|'chestArch',K>>;
 /** Ball waypoint [p, x, y, z, ease to the next, bend]: h hold, s smooth, l linear, o ease-out (a pushed ball), b ballistic.
  *  `bend` (ballistic only, metres, + toward the side +1 leg) bows the flight sideways: a curled or swerving strike. */
-type BallKey=[number,number,number,number,'h'|'s'|'l'|'o'|'b',number?,1?];
+type BallKey=[number,number,number,number,'h'|'s'|'l'|'o'|'b'|'r',number?,1?];
+/** (dec4g, audit A22 "ball truth between touches") Grass rolling deceleration, m/s^2. A football on mown grass slows by
+ *  rolling resistance mu*g with mu ~ .05-.15 (0.5-1.5 m/s^2) plus a little air drag; .8 sits inside that and inside A22's band
+ *  (0.2-1.5). Key ease 'r' = a ROLLING segment: straight line, constant deceleration [5] (default this), so the speed at the
+ *  start follows from distance + time (v0 = D/T + aT/2) and a ball that would stop early stops and stays. */
+export const SKILL_ROLL_DECEL=.8;
+/** The viewer's / gate's run-out for the ball: it rolls on at SKILL_ROLL_DECEL (not an exponential brake). */
+export function skillRollTail(v:{bx:number;bz:number},dt:number){const s=Math.hypot(v.bx,v.bz);if(s<=1e-9)return;const k=Math.max(0,s-SKILL_ROLL_DECEL*dt)/s;v.bx*=k;v.bz*=k;}
+/** (dec4g) Ball keys from PHYSICS: the ball starts at (x0, z0) (start frame, side +1) rolling with velocity (vx, vz) m/s at p0,
+ *  rolls at a constant deceleration `a`, and changes velocity ONLY at the touches [p, vx, vz] (the boot's contact times: list
+ *  the same p in spec.contacts so the boot is pinned onto the ball there). Keys end on a hold at p 1, so the run-out carries
+ *  the last velocity on (skillRollTail). Library moves only. */
+function rollBall(seconds:number,p0:number,x0:number,z0:number,vx:number,vz:number,touches:readonly (readonly [number,number,number])[],a=SKILL_ROLL_DECEL):BallKey[]{
+  const keys:BallKey[]=[];let p=p0,x=x0,z=z0;
+  const go=(p1:number)=>{const T=(p1-p)*seconds,s=Math.hypot(vx,vz);keys.push([p,x,R,z,'r',a]);
+    if(s>1e-9){const d=s>a*T?s*T-.5*a*T*T:s*s/(2*a),s1=Math.max(0,s-a*T);x+=vx/s*d;z+=vz/s*d;vx*=s1/s;vz*=s1/s;}p=p1;};
+  for(const t of touches){go(t[0]);vx=t[1];vz=t[2];}
+  go(1);keys.push([1,x,R,z,'h']);return keys;
+}
 /** (Polish) A ball key written relative to the PLAYER at that moment (x to the side +1 leg's side, z ahead of the hips, in the
  *  root's own frame: travel and heading applied at module load), so the ball can be keyed to stay a believable, boot-clear
  *  distance from the feet while the body travels and turns: `[p, x, y, z, ease, bend, 1]`. */
@@ -111,6 +129,9 @@ type MoveDef={
   /** (dec4e, with `flow`) The root's travel speed at p 1 (start frame, m/s, side +1): the run-out carries it on (the viewer's tail
    *  decays it), so a move that ends running does not stop dead on its last key. Default 0 (the last key is reached at rest). */
   exitV?:[number,number];
+  /** (dec4g, with `flow`) The root's travel velocity at p 0 (start frame, m/s, side +1): the move starts mid-jog. The host runs a
+   *  lead-in before p 0 at this velocity (skillLeadIn), so the bean arrives already running and the ball already rolling. */
+  entryV?:[number,number];
 };
 const R=SKILL_BALL_RADIUS;
 // Body channels mirrored with the side (lateral): x, yaw and roll flip for a left-footed move.
@@ -752,8 +773,8 @@ function frame1(d:MoveDef,p:number,out:{x:number;z:number;heading:number}){
 const EXIT=new WeakMap<readonly number[],number[]>();
 /** A flow move's travel keys with one key past p 1 on the exit speed (so the spline leaves its last key at that speed, not 0). */
 function exitKeys(d:MoveDef,k:readonly number[],axis:0|1):readonly number[]{
-  const v=d.exitV?.[axis]??0;if(!v)return k;let e=EXIT.get(k);
-  if(!e){const n=k.length,h=.1;e=[...k,k[n-2]+h,k[n-1]+v*h*d.spec.seconds];EXIT.set(k,e);}return e;
+  const v=d.exitV?.[axis]??0,v0=d.entryV?.[axis]??0;if(!v&&!v0)return k;let e=EXIT.get(k);
+  if(!e){const n=k.length,h=.1;e=[...k];if(v)e.push(k[n-2]+h,k[n-1]+v*h*d.spec.seconds);if(v0)e.unshift(k[0]-h,k[1]-v0*h*d.spec.seconds);EXIT.set(k,e);}return e;
 }
 /** Ball centre in the start frame (side +1). */
 function ball1(d:MoveDef,p:number,out:{x:number;y:number;z:number}){
@@ -767,6 +788,12 @@ function ball1(d:MoveDef,p:number,out:{x:number;y:number;z:number}){
       // Ballistic: linear over the ground, gravity on y (real seconds from the move length).
       const T=(c[0]-a[0])*d.spec.seconds,t=u*T,vy=(c[2]-a[2]+.5*G*T*T)/T;
       out.x=a[1]+(c[1]-a[1])*u+(a[5]??0)*4*u*(1-u);out.z=a[3]+(c[3]-a[3])*u;out.y=a[2]+vy*t-.5*G*t*t;return out;
+    }
+    if(e==='r'){
+      // rolling: constant deceleration A over the segment's straight line (a ball that would stop early stops and stays)
+      const A=a[5]??SKILL_ROLL_DECEL,T=(c[0]-a[0])*d.spec.seconds,D=Math.hypot(c[1]-a[1],c[3]-a[3]),t=u*T;let q=1;
+      if(D>1e-9&&T>0){const v0=D/T+.5*A*T;if(v0-A*T>=0)q=(v0*t-.5*A*t*t)/D;else{const w=Math.sqrt(2*A*D),ts=w/A;q=t>=ts?1:(w*t-.5*A*t*t)/D;}}
+      out.x=a[1]+(c[1]-a[1])*q;out.y=a[2]+(c[2]-a[2])*q;out.z=a[3]+(c[3]-a[3])*q;return out;
     }
     const q=e==='s'?smooth(u):e==='o'?1-(1-u)*(1-u):u;
     out.x=a[1]+(c[1]-a[1])*q;out.y=a[2]+(c[2]-a[2])*q;out.z=a[3]+(c[3]-a[3])*q;return out;
@@ -868,6 +895,13 @@ export function skillFrame(type:SkillMove,progress:number,side:-1|1,out:{x:numbe
 /** Ball centre relative to where the move started (start frame: +z forward, +x the side +1 leg). False for body-only moves. */
 export function skillBall(type:SkillMove,progress:number,side:-1|1,out:{x:number;y:number;z:number}={x:0,y:0,z:0}):{x:number;y:number;z:number}|false{
   const d=MOVES[type];if(!d.ball)return false;ball1(d,Math.min(1,Math.max(0,progress)),out);out.x*=side;return out;
+}
+/** (dec4g) The lead-in before p 0 of a move that starts mid-jog (MoveDef.entryV): warm-up frame i of n (each `dt` seconds) puts the
+ *  root on the entry line, (n - i) dt before the start, and faces it along the start heading. False = the move starts from rest
+ *  (the host warms the rig standing still). Gate, viewer and tools all call this, so they play the same lead-in. */
+export function skillLeadIn(type:SkillMove,side:-1|1,start:{x:number;z:number;yaw:number},i:number,n:number,dt:number,out:{x:number;z:number;facing:number},scale=1):boolean{
+  const d=MOVES[type],v=d.entryV;if(!v)return false;const t=(n-i)*dt,lx=-v[0]*side*t*scale,lz=-v[1]*t*scale,c=Math.cos(start.yaw),s=Math.sin(start.yaw);
+  out.x=start.x+lx*c+lz*s;out.z=start.z-lx*s+lz*c;out.facing=start.yaw+(d.heading?d.heading[1]:0)*side;return true;
 }
 /** Start-frame point → world, for a move that started at (x, z) facing `yaw` (the rig's heading convention). */
 export function skillToWorld(start:{x:number;z:number;yaw:number},local:{x:number;z:number},scale:number,out:{x:number;z:number}){
