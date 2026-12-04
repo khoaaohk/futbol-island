@@ -135,13 +135,13 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // After the move (dec4i, audit dec4b V1): the run-out is a real burst. The bean accelerates onto the ball's line while the ball
   // rolls on (librarySkillMoves skillRunOut, the same rule the gate plays), and the clip ENDS the moment the bean has caught up with
   // the ball (its next stride would touch it): it never eases off and lets the ball go. Fixed 1/60 s steps, like the gate.
-  const ro:SkillRunOut={x:0,z:0,vx:0,vz:0,bx:0,bz:0,bvx:0,bvz:0,t:0,face:0};let roAcc=0,roDone=false;const prevAt={x:0,z:0};
+  const runo:SkillRunOut={x:0,z:0,vx:0,vz:0,bx:0,bz:0,bvx:0,bvz:0,t:0,face:0};let roAcc=0,roDone=false;const prevAt={x:0,z:0};
   const stepTail=(dt:number)=>{
    if(tail===0){const q=SIM_DT;apply(motion,1-q/spec.seconds,sd,start,prevAt,bp);const px=prevAt.x,pz=prevAt.z;ballAt(1-q/spec.seconds,sd,tmpB);apply(motion,1,sd,start,at,bp);
-    Object.assign(ro,{x:at.x,z:at.z,vx:(at.x-px)/q,vz:(at.z-pz)/q,bx:bp.x,bz:bp.z,bvx:(bp.x-tmpB.x)/q,bvz:(bp.z-tmpB.z)/q,t:0,face:motion.facing??0,calm:undefined,tmax:clip?undefined:skillRunOutMax(move!)});roAcc=0;roDone=false;}
+    Object.assign(runo,{x:at.x,z:at.z,vx:(at.x-px)/q,vz:(at.z-pz)/q,bx:bp.x,bz:bp.z,bvx:(bp.x-tmpB.x)/q,bvz:(bp.z-tmpB.z)/q,t:0,face:motion.facing??0,calm:undefined,tmax:clip?undefined:skillRunOutMax(move!)});roAcc=0;roDone=false;}
    tail+=dt;motion.skill=undefined;roAcc+=dt;
-   while(roAcc>=SIM_DT-1e-9&&!roDone){roAcc-=SIM_DT;elapsed+=SIM_DT;skillRunOut(ro,SIM_DT);at.x=ro.x;at.z=ro.z;bp.x=ro.bx;bp.z=ro.bz;if(!clip)motion.facing=ro.face;
-    rig.update(at.x,at.z,SIM_DT,elapsed,false,motion);roDone=skillRunOutDone(ro);}
+   while(roAcc>=SIM_DT-1e-9&&!roDone){roAcc-=SIM_DT;elapsed+=SIM_DT;skillRunOut(runo,SIM_DT);at.x=runo.x;at.z=runo.z;bp.x=runo.bx;bp.z=runo.bz;if(!clip)motion.facing=runo.face;
+    rig.update(at.x,at.z,SIM_DT,elapsed,false,motion);roDone=skillRunOutDone(runo);}
    placeBall();blob.position.set(rig.root.position.x,-.004,rig.root.position.z);};
   const tmpB={x:0,y:0,z:0};
   /** Advance the move to progress `target` in fixed 1/60 s move-time steps (a backward seek replays from the start). */
@@ -286,17 +286,35 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0,wide:0};for(let i=0;i<=20;i++){if(!skillDefender(move!,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
    return out;};
   let pts3=extents();
+  // (dec4i, audit V5) Phone framing: a phone-size frame (< 640 px wide) no longer fits the whole move path (the bean was a fifth of
+  // the canvas, feet and ball tiny). It frames a window round the feet + ball (about 1.7 m wide, the grass to the shoulders) and
+  // follows the move's own track: a smoothed mix of the root and the ball, a pure function of progress (stills and seeks agree).
+  // The head may leave the top briefly; the feet and ball stay in the safe area above the control bar. Desktop keeps the fit.
+  let track:{x:number;z:number}[]=[],trackTail:{x:number;z:number}[]=[];
+  const buildTrack=()=>{track=[];trackTail=[];if(clip)return;const m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60,raw:{x:number;z:number}[]=[];
+   const n=Math.max(2,Math.round(spec.seconds*60));for(let i=0;i<=n;i++){apply(m,i/n,sd,st,r,b);raw.push({x:.55*r.x+.45*b.x,z:.55*r.z+.45*b.z});}
+   const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
+   const o:SkillRunOut={x:r.x,z:r.z,vx:(r.x-r0.x)/q,vz:(r.z-r0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,t:0,face:0,tmax:skillRunOutMax(move!)},tl:{x:number;z:number}[]=[];
+   for(let i=0;i<120&&!skillRunOutDone(o);i++){skillRunOut(o,q);tl.push({x:.55*o.x+.45*o.bx,z:.55*o.z+.45*o.bz});}
+   const all=[...raw,...tl],W=9,sm=all.map((_,i)=>{let x=0,z=0,c=0;for(let j=Math.max(0,i-W);j<=Math.min(all.length-1,i+W);j++){x+=all[j].x;z+=all[j].z;c++;}return {x:x/c,z:z/c};});
+   track=sm.slice(0,raw.length);trackTail=sm.slice(raw.length);};
+  buildTrack();
+  const followAt=(o:T.Vector3)=>{if(!track.length)return o.set(0,0,0);
+   if(tail>0&&trackTail.length){const q=trackTail[Math.min(trackTail.length-1,Math.max(0,Math.round(runo.t*60)-1))];return o.set(q.x,0,q.z);}
+   const f=p*(track.length-1),i=Math.min(track.length-1,Math.floor(f)),u=f-i,a=track[i],c=track[Math.min(track.length-1,i+1)];return o.set(a.x+(c.x-a.x)*u,0,a.z+(c.z-a.z)*u);};
+  const FOLLOW_BOX:T.Vector3[]=[];for(const x of [-.85,.85])for(const z of [-.85,.85])for(const y of [0,1.45])FOLLOW_BOX.push(new T.Vector3(x,y,z));
+  const followOn=()=>!clip&&(el.clientWidth||0)>0&&el.clientWidth<640;const followOff=new T.Vector3(),_fw=new T.Vector3();
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
    const m=.1;return {lo:Math.min(-.2,-1+2*(bar+10)/h+m),hi:Math.max(.2,1-2*top/h-m),mx:1-m*h/w};};
-  const fit=(th:number,ph:number)=>{
+  const fit=(th:number,ph:number,P:T.Vector3[]=pts3)=>{
    const sp=Math.sin(ph),back=new T.Vector3(sp*Math.sin(th),Math.cos(ph),sp*Math.cos(th)),right=new T.Vector3().crossVectors(back.clone().negate(),new T.Vector3(0,1,0));
    if(right.lengthSq()<1e-6)right.set(Math.cos(th),0,-Math.sin(th));right.normalize();const up=new T.Vector3().crossVectors(right,back.clone().negate()).normalize();
    const tv=Math.tan(T.MathUtils.degToRad(camera.fov/2)),th_=tv*camera.aspect,{lo,hi,mx}=safe();
-   const c=new T.Box3().setFromPoints(pts3).getCenter(new T.Vector3());let r=4;const rel=new T.Vector3();
+   const c=new T.Box3().setFromPoints(P).getCenter(new T.Vector3());let r=4;const rel=new T.Vector3();
    for(let it=0;it<6;it++){
-    r=0;for(const q of pts3){rel.subVectors(q,c);const a=rel.dot(back),x=rel.dot(right),y=rel.dot(up);
+    r=0;for(const q of P){rel.subVectors(q,c);const a=rel.dot(back),x=rel.dot(right),y=rel.dot(up);
      r=Math.max(r,a+Math.abs(x)/(mx*th_),y>0?a+y/(hi*tv):a+y/(lo*tv),a+.5);}
-    let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;for(const q of pts3){rel.subVectors(q,c);const d=r-rel.dot(back),ny=rel.dot(up)/(tv*d),nx=rel.dot(right)/(th_*d);y0=Math.min(y0,ny);y1=Math.max(y1,ny);x0=Math.min(x0,nx);x1=Math.max(x1,nx);}
+    let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;for(const q of P){rel.subVectors(q,c);const d=r-rel.dot(back),ny=rel.dot(up)/(tv*d),nx=rel.dot(right)/(th_*d);y0=Math.min(y0,ny);y1=Math.max(y1,ny);x0=Math.min(x0,nx);x1=Math.max(x1,nx);}
     c.addScaledVector(up,((y0+y1)/2-(lo+hi)/2)*tv*r).addScaledVector(right,((x0+x1)/2)*th_*r);}
    return {c,r};};
   const cam=clip?undefined:MOVE_CAM[move!];
@@ -304,7 +322,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    const j=cam?.adj?.[v]??(v==='behind'&&!clip?BEHIND:undefined);if(j){a.theta+=sd*(j.dt??0);if(j.phi!==undefined)a.phi=j.phi;}return a;};
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
-   const f=fit(a.theta,a.phi);goal.radius=f.r;goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
+   const fo=followOn(),f=fit(a.theta,a.phi,fo?FOLLOW_BOX:pts3);goal.radius=f.r;if(fo){followOff.copy(f.c);goalT.copy(followAt(_fw)).add(followOff);}else goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
    if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);placeCamera();gliding=false;}else gliding=true;};
 
   // ---------------------------------------------------------------- the frame loop (sleeps whenever nothing changes)
@@ -329,7 +347,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    ball.position.set(bp.x+bq.x,Math.max(bp.y+bq.y,.19),bp.z+bq.z);ballBlob.position.set(ball.position.x,-.003,ball.position.z);
    if(process.env.NODE_ENV!=='production'&&Math.abs(p-netLog)>.02){netLog=p;console.debug(`[move viewer] clearance net: ${(over*1000).toFixed(1)} mm at p ${p.toFixed(3)}${tail>0?' (run-out)':''}`);}
   };
-  const render=()=>{placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
+  const render=()=>{if(followOn()){goalT.copy(followAt(_fw)).add(followOff);if(!gliding)target.copy(goalT);}placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
@@ -382,7 +400,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    seek(t){reveal=-1;playingNow=false;setPlaying(false);seekTo(t);syncStep();drawOnce();},
    stepTo(i){playingNow=false;setPlaying(false);seekTo(steps[i].show??steps[i].p);reveal=stepEnd(i);syncStep();drawOnce();},
    speed(v){rate=v;},
-   side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
+   side(v){const was=p;sd=v;pts3=extents();buildTrack();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
    view(v){setView_(v);wake();},
    defender(on){ghostOn=on;drawOnce();},
    air(on){airOn=on;airMesh.visible=on;placeBall();drawOnce();},
@@ -402,7 +420,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    /** Stills tool (_recovery-nov20/skill-moves/tools/stills.cjs): the pose at progress p in a view, framed by the view's own fitted
        default (the whole move) times k (k < 1 moves in), the extras on or off; returns a WebP data URL of the canvas. */
    shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean;air?:boolean;stepArrows?:boolean;/** Dec 4 2026 (B1 item 4): 'bean' aims the camera at the bean + ball of THIS frame (keeps the view's direction), `dist` metres away */target?:'bean'|'defender';dist?:number;/** Dec 4 2026 (resume-dec4b): the aim point's height (m; 'bean' default .55, 'defender' .2): a low auditor view, e.g. through the defender's legs */ty?:number;/** -1 right foot (default), 1 left */side?:-1|1}){stop();playingNow=false;setPlaying(false);
-    if(o.side!==undefined&&o.side!==sd){sd=o.side;pts3=extents();reset();buildTrail();}
+    if(o.side!==undefined&&o.side!==sd){sd=o.side;pts3=extents();buildTrack();reset();buildTrail();}
     if(o.air!==undefined){airOn=o.air;airMesh.visible=o.air;}if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined){uFeetOn=o.feet;pathMat.uniforms.uFeet.value=o.feet?1:0;}if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
     seekTo(o.p);reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);
     if(o.target==='bean'||o.target==='defender'&&ghost){const r=_shotA,bp=_shotB;if(o.target==='defender'&&ghost){ghost.getWorldPosition(r);r.y=o.ty??.2;}else{rig.root.getWorldPosition(r);ball.getWorldPosition(bp);r.multiplyScalar(.55).addScaledVector(bp,.45);r.y=o.ty??.55;}target.copy(r);goalT.copy(r);if(o.dist)radius=goal.radius=o.dist;placeCamera();camera.updateMatrixWorld(true);}
