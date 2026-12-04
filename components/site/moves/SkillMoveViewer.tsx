@@ -33,10 +33,14 @@ const VIEWS:View[]=['front','side','behind','top'];
  *  (dec4j) Inside cut: Behind, swung ~49 deg round to the side the ball is cut to (a rear three-quarter from the outside of the
  *  run-in). From Side the bean turned and ran AWAY from the camera after the cut and the chasing ghost filled the foreground; from
  *  here the run-in crosses the screen one way and the exit comes back across and TOWARD the camera (the cut reads as a V), and the
- *  defender stays on the far side of the bean the whole clip. */
+ *  defender stays on the far side of the bean the whole clip.
+ *  (dec4k) Body feint: the same fault in Side (the exit runs away from the camera, the ghost fills the foreground, feet near the bar),
+ *  so the same treatment: Behind swung ~43 deg toward the side the ball leaves to, a little lower (phi 1.0). The dip + wide step go
+ *  ACROSS the screen (~0.7 of their length) and the 40 deg exit crosses back; Front-three-quarter was not chosen because the ghost
+ *  stands between that camera and the bean through the whole sell. The lower camera also keeps the jogging hand off the ball. */
 /** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger). */
 type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number};
-const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}},box:.7},stepover:{view:'behind'},bodyFeint:{view:'side'},insideCut:{view:'behind',adj:{behind:{dt:.85,phi:.9}},box:.85},outsideCut:{view:'side'}};
+const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}},box:.7},stepover:{view:'behind'},bodyFeint:{view:'behind',adj:{behind:{dt:.75,phi:1}},box:.75},insideCut:{view:'behind',adj:{behind:{dt:.85,phi:.9}},box:.85},outsideCut:{view:'side'}};
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 const BEHIND={dt:.2,phi:.86};
 // Owner Nov 26 2026: the house bean wears no hair and no hat in the viewer (the brown cap hid the head's shape and tilt).
