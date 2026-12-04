@@ -115,6 +115,12 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
   paras:['En un partido: Pablo conduce hacia la línea de fondo y un defensa se le planta delante. Pone la suela encima del balón, lo arrastra hacia atrás, se gira y acelera tres pasos. El defensa, que esperaba el centro, ya no llega, y Pablo tiene espacio para pasar atrás a un compañero.'],
   links:[{path:D+'receive-and-turn',name:'Recibir y girar'},{path:D+'cone-weave-dribbling',name:'Zigzag entre conos'},{path:D+'one-v-one-to-end-zones',name:'1v1 a las zonas finales'}]},
  // ---- tablas de medidas y formatos --------------------------------------------------------------------------------------------
+ 'soccer-ball-size-by-age':{id:'ejemplo',title:'Un ejemplo: dos hermanos y tres balones',
+  paras:['Sofía nació en febrero de 2016. En la temporada 2026-27, con la fecha de corte del 1 de agosto, juega en U11: fútbol 9 con un balón número 4.',
+   'Los martes, Sofía juega futsal. Ese balón no es un número 4: mide parecido, de 62 a 64 cm de contorno, pero pesa de 400 a 440 gramos y bota menos. Para practicar futsal en casa necesita un balón de futsal.',
+   'Su hermano Diego nació en septiembre de 2018 y es U8, que juega con el número 3. Pero su club lo sube a jugar con el equipo U9, así que usa el balón de ese equipo: un número 4. Se compra el balón del equipo con el que se juega, no el de la edad.',
+   'En total: un número 4 para los dos en el club, un balón de futsal para Sofía, y el número 3 de Diego se queda para jugar en casa con amigos de su edad.'],
+  links:[{path:'/es/learn/soccer-age-groups',name:'Grupos de edad del fútbol juvenil'},{path:'/es/learn/futsal-for-kids',name:'Futsal para niños'},{path:'/es/learn/soccer-field-size-by-age',name:'Medidas de la cancha por edad'}]},
 
 };
 /** The Spanish page's own worked example, by its slug (last path segment), or null. */
