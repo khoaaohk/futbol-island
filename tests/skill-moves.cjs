@@ -166,9 +166,11 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
  for(const side of [1,-1]){const {frames}=K('bodyFeint',side),dip=at(frames,.4),end=at(frames,1);
   assert(localX(upOf(dip.torsoQ),0)*side>.2,`bodyFeint ${side}: chest leans to the fake side at the dip`);
   assert((end.root.x-1.5)*side<-.4,`bodyFeint ${side}: exit goes the other way`);}
- // Stepover: the active boot passes OVER the ball (sole above the ball top) without touching it.
+ // Stepover (dec4g, the Dec 4 audit's reference): the active boot goes LOW round the FRONT of the rolling ball (ankle <= 25 cm, in
+ // front of the ball's centre along the travel line) without touching it; it no longer rises over the top.
  {const {frames}=K('stepover');const over=frames.filter(f=>f.p>.26&&f.p<.35);
-  assert(over.some(f=>f.ankles[1].y-.075>R*2-.075+.02),'stepover: the boot rises over the top of the ball');
+  assert(over.some(f=>f.ankles[1].z>f.ball.z+R),'stepover: the boot passes round the front of the ball');
+  assert(over.every(f=>f.ankles[1].y<.25),'stepover: the step stays low (ankle under 25 cm)');
   const clear=Math.min(...frames.filter(f=>f.p>.18&&f.p<.44).map(f=>Math.hypot(f.ankles[1].x-f.ball.x,f.ankles[1].y-f.ball.y,f.ankles[1].z-f.ball.z)));
   assert(clear>R+.05,`stepover: the circling boot never hits the ball (${clear.toFixed(3)})`);}
  // Cruyff turn: faces the other way by the end; the ball ends up behind where he started.

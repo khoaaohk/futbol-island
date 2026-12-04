@@ -188,7 +188,7 @@ const MOVES:Record<SkillMove,MoveDef>={
   // Stepover (pedalada): the active boot goes over the top and round the front of the ball, lands beside it and
   // the body leans that way; the other boot takes it away with the outside.
   stepover:{
-    spec:{label:'Stepover',group:'dribble',seconds:1.15,phases:[.14,.44,.64],contacts:[{p:.58,leg:'o',surface:'outside'}],priority:1,ball:true,
+    spec:{label:'Stepover',group:'dribble',seconds:1.15,phases:[.14,.44,.64],contacts:[{p:.5797,leg:'o',surface:'outside'}],priority:1,ball:true,
       teach:'Your foot goes round the ball, not on it. Lean with it, then go the other way.',
       history:'Called the pedalada in Brazil; Ronaldo Nazário and Cristiano Ronaldo made the stepover a trademark.',
       trigger:'1v1 at walking or jogging pace with the defender in front.',
@@ -200,18 +200,21 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.52,name:'Take it the other way',say:'Now push the ball the other way with the outside of your other foot.',show:.58},
         {p:.66,name:'Burst away',say:'Run after the ball fast, before the defender can get back across. Two quick touches and you are gone.',show:.84},
       ]},
-    hold:[0,1,.44,1,.46,-1,.64,-1,.66,1,.82,1,.84,-1,.9,-1,.94,0],
-    s:{w:[0,0,.12,0,.16,1,.45,1,.62,1,.86,1,.94,0],x:[.16,.12,.22,-.01,.27,-.12,.32,0,.37,.22,.41,.3,.45,.31,.62,.31,.74,.2,.84,.12],z:[.16,0,.22,.29,.27,.38,.32,.66,.37,.64,.41,.42,.45,.27,.62,.1,.74,.2,.84,.3],lift:[.16,0,.22,.18,.27,.3,.32,.22,.37,.2,.41,.12,.45,0,.62,0,.72,.12,.84,0],toe:[.16,0,.3,.35,.45,0],
+    // (dec4g, after the Dec 4 audit) jogs in at 2.5 m/s (entryV, lead-in) onto a ball that ROLLS from the first frame (rollBall: it
+    // slows on the grass, nothing moves it until the other boot's touch); the bean slows into the move; the step is a LOW circle
+    // (ankle <= ~15 cm) close round the front of the rolling ball, from its inside to its outside, never touching it.
+    hold:[0,0,.15,0,.16,1,.44,1,.46,-1,.64,-1,.66,1,.82,1,.84,-1,.9,-1,.94,0],
+    s:{w:[0,0,.07,0,.16,1,.45,1,.62,1,.86,1,.94,0],x:[.16,.12,.2,0,.24,-.15,.28,-.18,.31,.12,.35,.36,.4,.33,.45,.3,.62,.31,.74,.2,.84,.12],z:[.16,-.12,.2,.06,.24,.23,.28,.48,.31,.63,.35,.44,.4,.28,.45,.28,.62,.1,.74,.2,.84,.3],lift:[.16,.04,.2,.06,.24,.07,.28,.07,.31,.065,.35,.06,.4,.04,.45,0,.62,0,.72,.12,.84,0],toe:[.16,0,.3,.35,.45,0],
       // (Feet) the boot wraps the ball as it circles: toe in across the front, sole tilted toward the ball, then it opens to land
       yaw:[.16,0,.22,-.3,.27,-.6,.32,-.8,.37,-.5,.41,0,.45,.35,.52,.2],roll:[.16,0,.24,-.2,.31,-.38,.38,-.1,.45,0]},
-    o:{w:[.44,0,.47,1,.7,1,.78,0],x:[.47,-.12,.53,-.09,.58,PIN,.66,-.12],z:[.47,-.2,.53,.1,.58,PIN,.66,.3],lift:[.47,0,.53,.08,.58,PIN,.62,.04,.66,0],
-      yaw:[.47,0,.53,-.5,.58,-.8,.66,-.2,.74,0],roll:[.47,0,.58,-.2,.66,0]},
+    o:{w:[.03,0,.1,1,.7,1,.78,0],x:[.03,-.12,.12,-.17,.47,-.12,.53,-.08,.5797,PIN,.66,-.24],z:[.03,0,.12,.2,.47,-.2,.53,.04,.5797,PIN,.66,.32],lift:[.03,.04,.07,.06,.11,0,.47,0,.53,.08,.5797,PIN,.61,.035,.645,0],
+      yaw:[.47,0,.53,-.5,.58,-.7,.66,-.2,.74,0],roll:[.47,0,.58,-.28,.66,0]},
     body:{pelvisDrop:[0,0,.3,.06,.46,.08,.58,.04,1,0],torsoRoll:[0,0,.16,.05,.3,-.12,.44,-.28,.56,-.2,.68,.14,.85,.05,1,0],torsoYaw:[0,0,.3,.15,.44,.3,.58,.1,.7,-.2,1,0],
       pelvisYaw:[0,0,.3,.2,.44,.15,.66,-.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.18,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
     armS:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,-.3,.44,.1,.68,.3,.85,-.3],sz:[0,.25,.3,.6,.44,.8,.68,.35],el:[0,-.6,.44,-.5,.68,-1.1]},
     armO:{w:[0,0,.14,1,.78,1,.95,0],sx:[0,0,.3,.2,.44,-.1,.68,-.45,.85,.3],sz:[0,.25,.3,.5,.44,.3,.68,.5,.85,.3],el:[0,-.6,.68,-1.2]},
-    flow:true,exitV:[-1.6,1.6],heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.3,0,.46,.14,.58,.13,1,-.6],travelZ:[0,0,.3,.16,.46,.24,.58,.26,1,.95],
-    ball:[[0,.1,R,.5,'s'],[.3,.1,R,.52,'s'],[.58,-.06,R,.76,'l'],[1,0,R,.95,'h',0,1]],squash:[[.45,-1.6],[.58,.9]],
+    flow:true,entryV:[0,2.5],exitV:[-1.8,1.8],heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.3,0,.46,.14,.5797,.25,.64,.27,1,-.25],travelZ:[0,0,.16,.346,.2,.406,.24,.495,.28,.603,.31,.672,.35,.699,.4,.711,.46,.718,.58,.736,1,1.52],
+    ball:rollBall(1.15,0,.12,.55,0,1.25,[[.5797,-1.98,1.98]]),squash:[[.45,-1.6],[.58,.9]],
   },
   // Scissors: the active boot swings round the FRONT of the ball the other way (outside to inside) and lands across
   // it, the body leans across; then weight goes back to the other foot and the SAME boot takes it out with the outside.
@@ -837,7 +840,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // the defender recovers and chases late, facing the way the attacker went.
   cruyffTurn:{keys:[[0,-.4,1.6,PI+.12,'set'],[.16,-.3,1.3,PI+.12,'set'],[.3,-.1,1,PI+.75,'lunge'],[.46,-.14,1.06,PI+.75,'lunge'],[.62,-.2,1.05,PI,'set'],[.78,-.18,.9,PI,'chase'],[1,-.12,.6,PI,'chase']]},
   // square on, waiting: bites on the step-over (weight to the fake side), then turns late and chases the other way.
-  stepover:{keys:[[0,0,1.6,PI,'set'],[.28,0,1.32,PI,'set'],[.42,.2,1.2,PI-.05,'lean+'],[.54,.24,1.2,PI,'lean+'],[.66,.16,1.3,PI+.4,'set'],[.82,.06,1.68,PI+1.1,'chase'],[1,0,1.72,PI+1.3,'chase']]},
+  stepover:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.77,PI,'set'],[.42,.2,1.78,PI-.05,'lean+'],[.54,.24,1.8,PI,'lean+'],[.66,.18,1.9,PI+.4,'set'],[.82,.12,2.2,PI+1.1,'chase'],[1,.1,2.27,PI+1.3,'chase']]},
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
   // hits nothing; the defender recovers and chases late.
   dragBack:{keys:[[0,.08,1.75,PI,'set'],[.18,.12,1.14,PI,'set'],[.3,.12,1.04,PI,'set'],[.42,.12,1.04,PI,'lunge'],[.5,.12,1.04,PI,'lunge'],[.62,.1,1.02,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},

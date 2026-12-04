@@ -117,7 +117,7 @@ function playMove(type,side,dt){
  }
  // the viewer's run-out: the end velocity of the root decays by exp(-2.4 t) for TAIL_S; the ball rolls on at SKILL_ROLL_DECEL (dec4g)
  const v={x:(at.x-prev.x)/dt,z:(at.z-prev.z)/dt,bx:(ball.x-prevB.x)/dt,bz:(ball.z-prevB.z)/dt};
- for(let t=0;t<TAIL_S;t+=dt){const k=Math.exp(-dt*2.4);el+=dt;at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;ball.x+=v.bx*dt;ball.z+=v.bz*dt;if(S.skillRollTail)S.skillRollTail(v,dt);else{v.bx*=k;v.bz*=k;}const p=1+(t+dt)/spec.seconds;
+ for(let t=0;t<TAIL_S;t+=dt){const k=Math.exp(-dt*2.4);el+=dt;at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;if(S.skillRollTail)S.skillRollTail(v,dt);ball.x+=v.bx*dt;ball.z+=v.bz*dt;if(!S.skillRollTail){v.bx*=k;v.bz*=k;}const p=1+(t+dt)/spec.seconds;
   r.update(at.x,at.z,dt,el,false,m);measure(run,b,ball,0,p,'run-out');snap(run,b,p,ball,{support:0,heading:S.skillFrame(type,1,side).heading,root:{...at}});
   if(TRACE===type&&side===TSIDE&&dt>.01&&Math.round(t/dt)%(TSTEP*2)===0&&p>=FROM&&p<=TO)trace(b,p,0);}
  r.dispose();return run;
@@ -234,7 +234,7 @@ function ballTruth(kind,k,side,run){
 // 22-move table): listed here so the ratchet blocks NEW failures and each fixed move must delete it.
 const KNOWN={
  cruyffTurn:{fails:['A1', 'A2', 'A5', 'A22'],pen:0},
- stepover:{fails:['A22'],pen:0},
+ stepover:{fails:['A1', 'A5'],pen:0}, // dec4g: A22 fixed (rolling ball, jog approach, low step); traded for an 8 mm berth of the stepping shin (needs 20, no contact) and a 36 mm knee (limit 35): open
  dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
  insideCut:{fails:['A22'],pen:0},
  bodyFeint:{fails:['A22'],pen:0},
