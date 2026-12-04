@@ -380,5 +380,8 @@ const flush=()=>new Promise(r=>setTimeout(r,0));
   console.log('ok   flip-2: a duplicated tab (opener still holds fi2-load:<page>) is not a pre-built death; n stays 0');n++;
  }
  assert.match(src('lib/playSession.ts'),/^let PAGE_ID='';$/m,'PAGE is lazy (no Math.random at import: tests/flight-turning.cjs)');assert.doesNotMatch(src('lib/playSession.ts'),/const PAGE=rid\(\)/);
+ ok('rc-lag9: prebuiltOn() logs ONE beacon pb:off <why> (<= 32 chars) when a rule decides against the pre-built island',()=>{const s=src('lib/town/prebuiltIsland.ts');const m=s.match(/export function prebuiltOn\(\):boolean\{[\s\S]*?\n\}/);assert.ok(m);
+  assert.match(m[0],/if\(phase===null\)\{[^\n]*if\(!on\)\{[^\n]*beacon\(\('pb:off '\+w\)\.slice\(0,32\)\)/,'inside the once-per-page branch, only when off');assert.match(m[0],/w=!d\.on\?d\.why:!comicOn\(\)\?'look':'nofetch'/,'why = the decision rule, else look / nofetch');
+  for(const w of ['slow','died','failed','env','dark','classic','default','look','nofetch'])assert.ok(('pb:off '+w).length<=32);});
  console.log(`prebuilt-path: ${n} passed`);
 })().catch(e=>{console.error(e);process.exit(1);});
