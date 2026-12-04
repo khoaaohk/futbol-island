@@ -48,4 +48,10 @@ assert.match(room,/if\(matchMedia\('\(prefers-reduced-motion:reduce\)'\)\.matche
 assert.match(room,/if\(!hosted&&cab&&!position\.current\)position\.current=arcadeStandSpot\(cab\);/);
 for(const c of arcadeCabinets){const s=X.arcadeStandSpot(c);assert.ok(Number.isFinite(s.x)&&Number.isFinite(s.z));
  assert.ok(Math.abs(Math.hypot(s.x-c.x,s.z-c.z)-arcadeStand(c.id))<1e-9,`${c.id}: stands arcadeStand() from the cabinet`);}
+// 7. rc-lag7: the hold ends when the room has drawn (polled), never keyed on `ready`: on /arcade a game opened from a built room keeps
+//    ready=true and the rebuild batches false->true into one render, so a ready-keyed effect waited the whole HOLD_CAP (lineup / rollball 1.6 s).
+{const m=room.match(/useEffect\(\(\)=>\{if\(gameExit\?\.phase!=='hold'\|\|game\)return;[\s\S]*?\},\[([^\]]*)\]\);/);
+ assert.ok(m,'the hold effect exists');assert.equal(m[1].replace(/\s/g,''),'gameExit?.phase,game','hold effect deps: phase + game only (not ready)');
+ assert.match(m[0],/room\.current\?\.state\.draws\?\?0\)>0&&\+\+n>=2/,'reveal after two drawn frames of the live room');
+ assert.match(m[0],/cancelAnimationFrame\(f\)/,'the poll stops on cleanup');}
 console.log(`arcade-exit-shared: PASS (${exits.length} game exits, ${gameFiles.length} game files, ${arcadeCabinets.length} cabinets)`);
