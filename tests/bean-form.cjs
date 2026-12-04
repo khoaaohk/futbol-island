@@ -49,7 +49,7 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
  assert(B.BEAN_SHADE.contact.every(v=>v>=.3),'contact shading is soft: never darker than 0.3 of the lit colour');
  assert.equal(B.BEAN_FORM.uBeanKit.value,0,'kit look off after setBeanKit(false)');B.setBeanKit(true);assert.equal(B.BEAN_FORM.uBeanKit.value,1);B.setBeanKit(false);
  assert(/if\(uBeanForm>0\.\)\{/.test(src)&&/bool form=uBeanForm>0\.;/.test(src),'the vertex work sits behind one uniform branch');
- assert(/if\(uBeanKit>\.5\)\{/.test(src),'kit landmarks behind uBeanKit');assert(/get\('form'\)|urlFlag\('form'\)!=='0'/.test(src),'?form=0');assert(/onFlag\('kit',LOOK_DEFAULT\.kit\)/.test(src)&&/LOOK_DEFAULT=\{kit:1,thigh:22,knee:1,arm:22,elbow:0\}/.test(src),'kit + limb look default on, each with a URL flag (?kit=0 …)');
+ assert(/if\(uBeanKit>\.5\)\{/.test(src),'kit landmarks behind uBeanKit');assert(/libraryLookDefault\('form'\)/.test(src),'?form=0 / library-only default (lib/graphics/libraryLook.ts, Dec 4 2026)');assert(/onFlag\('kit',LOOK_DEFAULT\.kit\)/.test(src)&&/LOOK_DEFAULT=\{kit:1,thigh:22,knee:1,arm:22,elbow:0\}/.test(src),'kit + limb look default on, each with a URL flag (?kit=0 …)');
  assert(!/sampler2D beanAO|beanOcc/.test(src),'no texture for the contact shading');
  // heat tiers 3 and 4 drop the form terms (a material's onBeforeRender applies the tier)
  const m=new B.BeanMaterial('body',new Float32Array(B.BD.size*4)),fake={getSize:v=>v.set(800,800)};
@@ -64,3 +64,10 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
  feet.update();const [l,r]=feet.quads;assert(l.visible&&l.material.opacity>.55,'planted boot: a firm contact shadow');assert(!r.visible||r.material.opacity<.02,'lifted boot (35 cm): no contact shadow');
  assert(l.position.x>a.position.x,'pushed away from the key light');assert.equal(l.material.map,r.material.map,'one shared texture');feet.dispose();assert.equal(scene.children.length,before);}
 console.log('BEAN_FORM_PASS');
+// moves-on-main3 (Dec 4 2026): the library's bean work is ON only on the library pages / labs; the game's pages keep main's bean.
+{const src=require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/libraryLook.ts'),'utf8');
+ const re=new RegExp(src.match(/LIBRARY_LOOK_PATHS=\/(.*)\/;/)[1]);
+ for(const p of ['/learn/soccer-skill-moves','/learn/soccer-skill-moves/inside-cut','/es/learn/soccer-skill-moves/roulette','/form-lab','/skill-lab'])assert(re.test(p),'library look on: '+p);
+ for(const p of ['/','/play','/games','/library','/learn','/learn/soccer-skill-movesx','/es','/learn/soccer-drills/dribbling'])assert(!re.test(p),'game / site keeps main\'s bean: '+p);
+ for(const f of ['player.ts','beanMath.ts','beanSkin.ts'])assert(/libraryLookDefault\('(motion|math|form)'\)/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/graphics/'+f),'utf8')),f+' default comes from libraryLookDefault');
+ console.log('LIBRARY_LOOK_PATHS_PASS');}
