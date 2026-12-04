@@ -281,6 +281,8 @@ function block(b:GapBlock,w:BlockWords|undefined):GapBlock{
   case 'list':return {...base,items:w.items!};
   case 'callout':return {...base,items:w.items,text:w.text};
   case 'scale':return {...base,caption:w.caption!};
+  /* Dec 4 2026: the explain pages' drawings (lib/site/explainPages.ts) have no Spanish pages yet */
+  case 'markings':case 'signals':throw new Error(`gapPages ES: block kind ${base.k} has no Spanish version yet`);
  }
 }
 function build(en:GapPage):GapPage{
