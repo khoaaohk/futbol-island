@@ -29,9 +29,13 @@ const VIEWS:View[]=['front','side','behind','top'];
 /** (dec4i, audit dec4b V2 / V6) Per-move camera: the view a move opens in (the one that shows its key beat) and per-view nudges
  *  (theta mirrored with the foot side, radians; phi = the polar angle, smaller = higher). The view buttons stay the same.
  *  Croqueta: the ball crosses between the feet, so a high front three-quarter (the ghost thins when it is in the way); step-over:
- *  Behind (from the side its wide step reads as a forward lunge); the cuts and the feint: Side. */
+ *  Behind (from the side its wide step reads as a forward lunge); the outside cut and the feint: Side.
+ *  (dec4j) Inside cut: Behind, swung ~49 deg round to the side the ball is cut to (a rear three-quarter from the outside of the
+ *  run-in). From Side the bean turned and ran AWAY from the camera after the cut and the chasing ghost filled the foreground; from
+ *  here the run-in crosses the screen one way and the exit comes back across and TOWARD the camera (the cut reads as a V), and the
+ *  defender stays on the far side of the bean the whole clip. */
 type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>};
-const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}}},stepover:{view:'behind'},bodyFeint:{view:'side'},insideCut:{view:'side'},outsideCut:{view:'side'}};
+const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}}},stepover:{view:'behind'},bodyFeint:{view:'side'},insideCut:{view:'behind',adj:{behind:{dt:.85,phi:.9}}},outsideCut:{view:'side'}};
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 const BEHIND={dt:.2,phi:.86};
 // Owner Nov 26 2026: the house bean wears no hair and no hat in the viewer (the brown cap hid the head's shape and tilt).
