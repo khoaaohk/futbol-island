@@ -1742,7 +1742,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const skyAmp=reduced?.5:1,skyWind=reduced?0:Math.max(0,Math.min(1,motion?.skyWindup??0)),skySide=motion?.skyKickSide??1,skyBal=Math.max(0,Math.min(1,motion?.skyBalance??0));
     // Flight belongs to a real run: walks, jogs under ~3 m/s and sideways shuffles always keep a boot on the grass.
     const airGate=M2?(MA?mathS[MS_air]:smooth((speed-2.8)/1.2))*(1-shuffle)*fwdGait:0;
-    const runArm=M2?smooth(run/.45):0,armOut=M2?BM.armCutOut*Math.min(1,Math.abs(bank)/.13):0;
+    // (dec4i, audit V4) a jog already carries the arms bent near 90 degrees (was loose until ~3.5 m/s: straight tubes in every burst)
+    const runArm=M2?Math.max(smooth(run/.45),smooth((speed-1.3)/1.4)):0,armOut=M2?BM.armCutOut*Math.min(1,Math.abs(bank)/.13):0;
     // (Feet, batch C) Gait feet weight (heel strike → roll → toe-off) and the swing boot's turn toward the travel on a cut.
     // Scalars only; zero for samples, reduced motion, strikes, receives, brakes, backpedals, shuffles, reactions and skill moves.
     const feetGait=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*Math.max(0,gaitFwd)**2*(1-backpedal)*(1-shuffle)*(1-action)*(1-receive)*(1-brake)*(MA?smooth(speed/.6):1):0; // maths: a stop's brace lets go early; no heel-toe roll at a stand
