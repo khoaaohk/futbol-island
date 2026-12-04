@@ -6,7 +6,9 @@
 .layer[data-render="island3d"],.layer[data-render="island3d"] :global([data-arcade-kind]){background:transparent!important}
 /* PART 2 (Dec 4): the own-view games put their canvas inside a stage element with its own sky colour: see-through too (the game's
  * opaque clear paints the same colour on the island canvas under it) */
-.layer[data-render="island3d"] :global(:is([data-rollball-stage],[data-flickit-stage],[data-popup-stage],[data-footgolf-stage],[data-ballblaster-stage])){background:transparent!important}
+.layer[data-render="island3d"] :global(:is([data-flickit-stage],[data-popup-stage],[data-footgolf-stage],[data-ballblaster-stage])){background:transparent!important}
+/* Roll It In draws nothing on its menu (its page shows the stage colour there): see-through only once a run is up */
+.layer[data-render="island3d"] :global([data-arcade-kind]:not([data-phase="menu"]) [data-rollball-stage]){background:transparent!important}
 /* The small cue while a game's code is still coming (never full-screen): a ring by the Play prompt, after 2 s a compact pill. */
 .cue{position:absolute;z-index:6;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom) + 150px));transform:translateX(-50%);width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#233a43e6;pointer-events:none}
 .pill{position:absolute;z-index:6;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom) + 150px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px 16px 9px 10px;border-radius:999px;background:#233a43f0;color:#fff0d0;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 20px #10202a55}

@@ -29,6 +29,8 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.equal(G.gameInpageOn('zoo','?game_inpage=+zoo'),false,'+ never turns on an unconverted game');
  for(const id of G.GAME_INPAGE_ALLOW)assert.equal(G.gameInpageOn(id,'?game_inpage=1'),true,'=1: '+id+' in-page');
  for(const id of ['zoo','puzzles'])assert.equal(G.gameInpageOn(id,'?game_inpage=1'),false,'not converted / unknown: '+id+' keeps its page');
+ {const css=read('components/arcade/GameLayer.module.css');for(const id of ['flickit','popup','footgolf','ballblaster','rollball'])assert.ok(css.includes(`[data-${id}-stage]`),id+': its stage colour is see-through over the island canvas in the layer');
+  assert.match(css,/:not\(\[data-phase="menu"\]\) \[data-rollball-stage\]/,'Roll It In draws nothing on its menu: the stage colour stays there (as on its page)');}
  for(const id of G.GAME_INPAGE_ALLOW)if(G.GAME_RENDER[id]==='island3d')assert.match(read('lib/arcade/gameWarm.ts'),new RegExp('\\n '+id+':\\(\\)=>'),'3D in-page game '+id+': its programs warmed ahead (gameWarm FACTORIES)');
  assert.equal(G.gameInpageOn('tennis','?game_inpage=tennis,snake'),true);assert.equal(G.gameInpageOn('snake','?game_inpage=tennis,snake'),true);
  assert.equal(G.gameInpageOn('kitrush','?game_inpage=tennis,snake'),false,'a comma list names the games');
