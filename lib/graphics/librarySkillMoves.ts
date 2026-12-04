@@ -434,7 +434,7 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.5,name:'Turn with it',say:'Your hips, shoulders and head follow the ball the new way. Bend low and push off your standing foot.',show:.58},
         {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space. The defender is still running the old way.',show:.86},
       ]},
-    hold:[0,0,.28,0,.3,1,.6,1,.62,-1,.74,-1,.78,0],
+    hold:[0,0,.28,0,.3,1,.6,1,.62,-1,.73,-1,.75,1,.8,1,.84,0],
     o:{w:[0,1,.72,1,.8,0],x:[0,-.12,.14,-.12,.25,-.31,.28,-.31,.6,-.22,.72,-.12],z:[0,0,.14,-.27,.2,-.06,.25,.13,.28,.13,.6,.22,.72,.3],lift:[0,0,.14,0,.16,.1,.2,.14,.24,.06,.255,0,.6,0,.615,.05,.66,.1,.72,0]},
     s:{w:[0,1,.66,1,.74,0],x:[0,.12,.28,.12,.33,.38,.37,.35,.42,PIN,.54,.2],z:[0,0,.07,.02,.14,.05,.28,-.22,.33,.04,.37,.13,.42,PIN,.54,.3],lift:[0,0,.07,.12,.14,0,.28,0,.34,.1,.38,.1,.42,PIN,.47,.06,.54,0],toe:[.25,0,.34,.1,.42,0,.5,0],
       // (Feet) the chop: the boot reaches past the ball and the inside cuts across it, toe turned a little in
