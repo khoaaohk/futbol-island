@@ -4,7 +4,8 @@
  *  `?math=0` (or setBeanMath(false)) restores the previous heuristics exactly. No allocation: state lives in one Float64Array per rig.
  *  Spec: .claude/worktrees/_recovery-nov20/bean-motion-audit-2/AUDIT2.md section 6. */
 
-let mathOn=!(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&new URLSearchParams(location.search).get('math')==='0');
+import {libraryLookDefault} from './libraryLook';
+let mathOn=libraryLookDefault('math');// moves-on-main3: library pages only
 /** Dev switch (also `?math=0`): false restores the motion before phase 1, to compare. */
 export function setBeanMath(on:boolean){mathOn=on;}
 export const beanMathOn=()=>mathOn;

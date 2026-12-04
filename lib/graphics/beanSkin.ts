@@ -5,6 +5,7 @@ import {shirtDigitAtlas,shirtInk,SHIRT_NUMBER_COVER_GLSL,BEAN_NUMBER_U,BEAN_DIGI
 import {styleIndexRange} from './playerBatch';
 import {WATER_UNIFORMS} from './waterSurface';
 import {effectiveTier} from './heatTier';
+import {libraryLookDefault} from './libraryLook';
 import {clubMarkTexture,wantClubMarks,clubCodeTexel,CLUB_PALETTE_GLSL} from './clubMark';
 import {BEAN_EYES,BEAN_MOUTHS,BEAN_EXPRESSIONS,defaultBeanLookFor,defaultOutfitForTeam,
  type BeanLook,type Outfit,type BeanExpression,type BeanBuild,type BeanEyes,type BeanMouth} from './beanLook';
@@ -41,12 +42,8 @@ export const BEAN_BODY_WIDTH=24;
 
 // ---------------------------------------------------------------- bean form (Nov 26 2026, AUDIT2 section 5: shading + how the parts sit together)
 const urlFlag=(k:string)=>typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search).get(k):null;
-/** moves-on-main3 (Dec 4 2026): the form look (form lighting, contact shading, limb seating, the thicker limbs) is ON only on the
- *  skill-move library's pages and its labs; the GAME keeps the bean exactly as main ships it (uBeanForm / uBeanSeat 0, no
- *  BEAN_LIMBLOOK define: no per-frame cost added, see resume-dec4/HANDOFF.md). `?form=1` turns it on anywhere, `?form=0` off. */
-const BEAN_FORM_PATHS=/^(\/es)?\/learn\/soccer-skill-moves(\/|$)|^\/(form|skill)-lab(\/|$)/;
-const formPath=()=>{try{return typeof location!=='undefined'&&BEAN_FORM_PATHS.test(location.pathname);}catch{return false;}};
-let beanFormWanted=urlFlag('form')==='1'||(urlFlag('form')!=='0'&&formPath());
+/** moves-on-main3 (Dec 4 2026): the form look is on by default only on the library pages and labs (lib/graphics/libraryLook.ts). */
+let beanFormWanted=libraryLookDefault('form');
 /** The bean's definition look, ON by default (owner, Nov 26 2026: "go with the agent's pick"): kit landmarks, thigh +22%, kneecap,
  *  upper arm +22%, no elbow cap. URL flags still override each (`?kit=0`, `?thigh=0|12|22`, `?knee=0`, `?arm=0`, `?elbow=1`),
  *  and `?form=0` (the old look) turns all of them off unless a flag asks for one. */

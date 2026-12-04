@@ -25,6 +25,7 @@ import {characterStyle} from './characterStyle';
 import {attachBeanSkin} from './beanSkin';
 import {attachBeanCostumes} from './beanCostumes';
 import type {BeanLook,Outfit,BeanExpression} from './beanLook';
+import {libraryLookDefault} from './libraryLook';
 import {createSkillDriver,FEET,SKILL_FIX,type SkillMotion} from './skillMoves';
 import {SKILL_TYPES as SKILL_KEYS} from './skillMoves';
 import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
@@ -278,7 +279,7 @@ export const BEAN_MOTION={
  headLeadMax:.6,     // rad, most the head may lead (it was .25)
  shoulderDrop:.022,  // m the inside shoulder drops (and the outside one lifts half as much) in a hard bank
 };
-let beanMotion=!(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&new URLSearchParams(location.search).get('motion')==='0');
+let beanMotion=libraryLookDefault('motion');// moves-on-main3: library pages only (lib/graphics/libraryLook.ts)
 /** Dev switch for body-mechanics batches A / B (also `?motion=0`): false restores the previous motion. */
 export function setBeanMotion(on:boolean){beanMotion=on;}
 export const beanMotionOn=()=>beanMotion;
