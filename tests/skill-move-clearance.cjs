@@ -195,7 +195,7 @@ function motionChecks(kind,k,side,run,fail){
 // or passes a listed check (then delete it here: the list only ever shrinks). A move is DONE when its entry is {fails:[],pen:0}.
 const KNOWN={
  cruyffTurn:{fails:['A1', 'A2', 'A5'],pen:0},
- stepover:{fails:['A2', 'A5'],pen:0},
+ stepover:{fails:[],pen:0},
  dragBack:{fails:['A2', 'A5', 'A20'],pen:0},
  insideCut:{fails:['A5'],pen:0},
  bodyFeint:{fails:['A5'],pen:0},
