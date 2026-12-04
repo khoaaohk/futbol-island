@@ -139,7 +139,7 @@ export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6,len=
  return out;
 }
 /** pack-place (Dec 3 2026): main-thread ms per placement step, summed over the stream (diagnostics: the `pb:steps` beacon line). */
-export const packSteps:Record<string,number>={gunzip:0,decode:0,geom:0,shadow:0,machine:0,upload:0,free:0,unview:0,wait:0,worker:0};
+export const packSteps:Record<string,number>={gunzip:0,decode:0,geom:0,shadow:0,machine:0,upload:0,unview:0,wait:0,worker:0};
 /** `len`: the pack's bytes at the start of `buffer` (area-load pool: a pooled buffer may be longer). */
 function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLength):Generator<PackChunk>{
  if(len<8)throw new PrebuiltUnavailable('integrity',id+' short');

@@ -249,7 +249,8 @@ const tick=yieldTask;// prebuilt-5: a MessageChannel task (islandPacks.ts yieldT
 const MACHINE_KEEP_M=14,machineBoxes:T.Box3[]=[];
 /** pack-place: lag_packfast read once per page (the stream's hot loops ask per chunk). */
 let packFastQ:boolean|null=null;const packFastOn=()=>packFastQ??=lagOn('packfast');
-export function keepMachineTris(meshes:T.Mesh[]){
+export function keepMachineTris(meshes:T.Mesh[]){const t0=performance.now();try{keepMachineTrisIn(meshes);}finally{packSteps.machine+=performance.now()-t0;}}
+function keepMachineTrisIn(meshes:T.Mesh[]){
  if(!machineBoxes.length)for(const m of VENDING_MACHINES)machineBoxes.push(new T.Box3(new T.Vector3(m.x-MACHINE_KEEP_M,m.y-2,m.z-MACHINE_KEEP_M),new T.Vector3(m.x+MACHINE_KEEP_M,m.y+9,m.z+MACHINE_KEEP_M)));
  const bb=new T.Box3();
  for(const mesh of meshes){const g=mesh.geometry,pos=g.getAttribute('position') as T.BufferAttribute|undefined,idx=g.index;if(!pos||earlyKeptTris.has(g)||isFreed(pos))continue;
@@ -343,11 +344,10 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
     for(const c of pack.chunks){const s=slotOf(c.key);if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
      if(c.count!==(s.meta as unknown as {count?:number}).count&&(s.meta as unknown as {count?:number}).count!==undefined)throw new PrebuiltFallback('count '+c.key);
      fillSlot(s,c,sp,fp);meshes.push(s.mesh);n++;}
-    lap('geom');
+    lap('geom');const m0=packSteps.machine;
     if(!keepCpu)keepMachineTris(meshes);
-    lap('machine');
-    if(!keepCpu&&upload(meshes)){lap('upload');freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));}
-    lap('free');
+    if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
+    lap('upload');packSteps.upload-=packSteps.machine-m0;
     // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
     // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
     if(!keepCpu)unview(meshes);
@@ -359,7 +359,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    if(area){const done=new Set((swapped??m0).packs.map(p=>p.id));beginAreaResidency(swapped??m0,done,areaSlotApi(slots.slice(),renderer));whenInteractive(()=>setTimeout(startAreaPhase2,CALM_MS));}
    // the lazy fishing backdrop reads its packs itself, from the WHOLE manifest (area-load: not only the arrival set)
    setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,wholeManifest(swapped??m0),slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
-   beacon(`pb:chunks ${n}`);{const S=packSteps,r=Math.round;beacon(`pb:steps w${r(S.wait)} d${r(S.decode)} g${r(S.gunzip)} u${r(S.upload)} m${r(S.machine)} s${r(S.shadow)} G${r(S.geom)} f${r(S.free)} v${r(S.unview)} k${S.worker}`);}try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
+   beacon(`pb:chunks ${n}`);{const S=packSteps,r=Math.round;beacon(`pb:steps w${r(S.wait)} d${r(S.decode)} g${r(S.gunzip)} u${r(S.upload)} m${r(S.machine)} s${r(S.shadow)} G${r(S.geom)} v${r(S.unview)} k${S.worker}`);}try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
   finally{void packDecodeMod?.then(m=>m?.stopPackWorkers());streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
  })();
