@@ -1,6 +1,5 @@
 {
 "/play": "2026-11-21",
-"/learn/soccer-positions/attacking-midfielder": "2026-11-26",
 "/learn/soccer-ball-size-by-age": "2026-11-25",
 "/learn/soccer-field-size-by-age": "2026-11-25",
 "/learn/soccer-age-groups": "2026-11-25",
@@ -23,5 +22,11 @@
 "/tools/soccer-field-diagrams/7v7-soccer-field-diagram-with-positions": "2026-12-01",
 "/tools/soccer-field-diagrams/9v9-soccer-field-diagram-with-positions": "2026-12-01",
 "/tools/soccer-field-diagrams/futsal-court-diagram-with-positions": "2026-12-01",
-"/learn/soccer-formations/11v11-4-3-3": "2026-11-25"
+"/learn/soccer-formations/11v11-4-3-3": "2026-11-25",
+"/learn/quizzes": "2026-12-01",
+"/tools/soccer-lineup-sheets/7v7-lineup-sheet": "2026-12-01",
+"/tools/soccer-lineup-sheets/9v9-lineup-sheet": "2026-12-01",
+"/tools/soccer-lineup-sheets/11v11-lineup-sheet": "2026-12-01",
+"/tools/soccer-lineup-sheets/futsal-lineup-sheet": "2026-12-01",
+"/tools/soccer-lineup-sheets": "2026-12-01"
 }
