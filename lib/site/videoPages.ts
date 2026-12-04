@@ -6,6 +6,7 @@ import {SAFE_FACTS,SPONSOR_BOARDS_LINE} from './safety';
 import {SITE_FISH} from './fish';
 import {GUIDE_VIDEOS} from './guideVideos';
 import {allWatchVideos,type WatchVideo} from './videos';
+import type {RuleExtra} from './rules';
 /**
  * What a watch page says and links below the clip's own words (SEO phase 2, Nov 20 2026). The 24 watch pages had 61 to 82
  * unique words and two links out, so they read as thin next to the game pages. Nothing here is written per page: the words
@@ -80,3 +81,23 @@ export function watchAbout(v:WatchVideo):WatchAbout{
 }
 /* Checked at load: every clip has links to at least three other pages. */
 for(const v of allWatchVideos())if(watchLinks(v).length<3)throw new Error(`videoPages: ${v.slug} has fewer than three links`);
+
+/** Dec 4 2026 (not-indexed pass b5): a clip page's own section, only where the clip needs one to be understood. The match-formats
+ *  clip shows five formats in a few seconds each; the table says what changes between them. SOURCES: U.S. Soccer small-sided
+ *  standards (7v7 for U9-U10, 9v9 for U11-U12, 11v11 from U13; the build-out line), already listed in lib/site/rules.ts and
+ *  lib/site/sizes.ts; IFAB Laws of the Game (Law 11 offside); FIFA Futsal Laws of the Game (Law 3: five players including the
+ *  goalkeeper; Law 7: two periods of 20 minutes, the clock stops when the ball is out of play); FIFA Beach Soccer Laws of the Game
+ *  (Law 3: five players including the goalkeeper; Law 7: three periods of 12 minutes). */
+const WATCH_EXTRA:Readonly<Record<string,RuleExtra>>={
+ 'futbol-island-match-formats':{id:'five-formats',title:'The five formats in the clip, side by side',
+  intro:'Each cut lasts only a few seconds, so here is what changes from one match to the next. The first three are the sizes children play as they grow up in U.S. youth soccer; futsal and beach soccer are games of their own, with their own rules.',
+  head:['Format','Players a side','Who plays it','What changes'],
+  rows:[['7v7','7, with the goalkeeper','U9 and U10','A short field, so two passes can reach the goal. On a goal kick the other team waits behind the build-out line.'],
+   ['9v9','9, with the goalkeeper','U11 and U12','A longer field and no build-out line. Offside counts in the whole of the other team’s half.'],
+   ['11v11','11, with the goalkeeper','U13 and older','The full game, played in the island’s stadium: the biggest field, with room to switch play from one wing to the other.'],
+   ['Futsal','5, with the goalkeeper','All ages, on a hard court','A smaller ball that bounces less, kick-ins instead of throw-ins, and two halves of 20 minutes on a clock that stops when the ball goes out.'],
+   ['Beach soccer','5, with the goalkeeper','All ages, on sand','The ball does not roll well on sand, so it spends more time in the air. A game is three periods of 12 minutes.']],
+  links:[{path:'/learn/soccer-rules/build-out-line',name:'The build-out line in 7v7'},{path:'/learn/soccer-rules/futsal-rules',name:'Futsal rules for kids'},{path:'/videos/beach-football-match',name:'A whole beach match on the island (video)'}],
+  note:'Leagues can change game lengths and some rules for their own age groups; the age groups are the usual U.S. Soccer ones.'},
+};
+export const watchExtra=(slug:string):RuleExtra|null=>WATCH_EXTRA[slug]??null;
