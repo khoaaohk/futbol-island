@@ -14,10 +14,13 @@ import {BEAN_SHAPES,beanPoint} from '@/lib/graphics/beanSkin';
 type V=[number,number,number];
 type Pose={h:number;ox:number;pitch:number;roll:number;yaw:number;feet:[V,V];hands:[V,V]};
 // Local metres, ghost facing +z. Feet are ankle points (ankle .075 above the grass). The left foot (−x) leads in the stance.
-const POSES:Record<'set'|'lunge'|'leanX'|'chase',Pose>={
+const POSES:Record<'set'|'lunge'|'leanX'|'chase'|'wide',Pose>={
  set:{h:.6,ox:0,pitch:.3,roll:0,yaw:.42,feet:[[-.24,.075,.22],[.22,.075,-.18]],hands:[[-.48,.62,.2],[.48,.68,-.04]]},
  lunge:{h:.5,ox:0,pitch:.55,roll:0,yaw:.16,feet:[[-.12,.075,.55],[.2,.075,-.32]],hands:[[-.44,.6,.32],[.46,.84,-.2]]},
  leanX:{h:.57,ox:.12,pitch:.24,roll:-.26,yaw:.3,feet:[[-.12,.075,.14],[.38,.075,-.04]],hands:[[-.5,.8,.12],[.52,.56,.04]]},
+ // (dec4d) square-on and wide (the nutmeg): the .38 m ball rolls between the legs, 32 mm clear of the thighs and more of the
+ // shins and boots (tools/nutlegs.cjs in _recovery-nov20/skill-moves/resume-dec4d measures it against these capsules per frame)
+ wide:{h:.6,ox:0,pitch:.15,roll:0,yaw:0,feet:[[-.46,.075,.04],[.46,.075,-.04]],hands:[[-.5,.66,.16],[.5,.66,.16]]},
  chase:{h:.78,ox:0,pitch:.32,roll:0,yaw:0,feet:[[-.1,.075,.34],[.12,.22,-.3]],hands:[[-.3,.78,-.16],[.28,.98,.26]]},
 };
 const THIGH=.43,SHIN=.40,UPPER=.28,FORE=.255,HIP_X=.108,SHOULDER:V=[.235,.45,0];
@@ -49,7 +52,7 @@ function poseGeometry(P:Pose){
  const g=mergeGeometries(parts)!;parts.forEach(x=>x.dispose());return g;
 }
 export function createGhostDefender(){
- const base=poseGeometry(POSES.set),targets=(['lunge','leanX','chase'] as const).map(k=>poseGeometry(POSES[k]));
+ const base=poseGeometry(POSES.set),targets=(['lunge','leanX','chase','wide'] as const).map(k=>poseGeometry(POSES[k]));
  base.morphAttributes.position=targets.map(t=>t.getAttribute('position') as T.BufferAttribute);
  base.morphAttributes.normal=targets.map(t=>t.getAttribute('normal') as T.BufferAttribute);
  const mat=new T.MeshLambertMaterial({color:'#5468d8',emissive:'#1f2c7a',transparent:true,opacity:.3,depthWrite:false,depthFunc:T.LessEqualDepth});
@@ -59,13 +62,13 @@ export function createGhostDefender(){
   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.1,.14,.42),rim*.55);gl_FragColor.a=min(1.,gl_FragColor.a*(.75+2.1*rim));`);};
  const depth=new T.MeshBasicMaterial({colorWrite:false});
  const group=new T.Group(),pre=new T.Mesh(base,depth),col=new T.Mesh(base,mat);pre.renderOrder=2;col.renderOrder=3;group.add(pre,col);
- const infl=[0,0,0];pre.morphTargetInfluences=infl;col.morphTargetInfluences=infl;
+ const infl=[0,0,0,0];pre.morphTargetInfluences=infl;col.morphTargetInfluences=infl;
  return {group,
   /** start-frame pose from skillDefender (side applied): x, z, face, lunge, lean (toward world +x), chase */
-  set(d:{x:number;z:number;face:number;lunge:number;lean:number;chase:number},side:-1|1){
+  set(d:{x:number;z:number;face:number;lunge:number;lean:number;chase:number;wide?:number},side:-1|1){
    group.position.set(d.x,0,d.z);group.rotation.set(0,d.face,0);group.scale.set(side,1,1);
    // lean is toward start-frame +x (side applied); the geometry's leanX target leans toward local +x, which the side mirror
    // flips: local = lean·side·cos(face) (the facing's sideways part)
-   infl[0]=d.lunge;infl[1]=d.lean*side*Math.cos(d.face);infl[2]=d.chase;},
+   infl[0]=d.lunge;infl[1]=d.lean*side*Math.cos(d.face);infl[2]=d.chase;infl[3]=d.wide??0;},
   dispose(){base.dispose();targets.forEach(t=>t.dispose());mat.dispose();depth.dispose();}};
 }

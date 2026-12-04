@@ -50,7 +50,7 @@ export type SkillSpec={
 };
 /** A ghost defender's pose: `set` = low side-on defending stance, `lunge` = steps in and stabs a foot at the ball,
  *  `lean+` / `lean-` = weight shifted toward start-frame +x / −x (biting on a fake), `chase` = turned and running. */
-export type DefenderPose='set'|'lunge'|'lean+'|'lean-'|'chase';
+export type DefenderPose='set'|'lunge'|'lean+'|'lean-'|'chase'|'wide';
 /** One defender key: at progress p, the defender's centre (x, z, start frame of side +1: +z is the attacker's forward, +x
  *  the side of the move's active rig leg), `face` (its rotation about y: π faces the attacker, π/2 faces +x) and its pose. */
 export type DefenderKey=readonly [p:number,x:number,z:number,face:number,pose:DefenderPose];
@@ -526,7 +526,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       ]},
     hold:[0,-1,.12,-1,.14,1,.42,1,.46,0],
     o:{w:[.02,0,.06,1,.42,1,.5,0],x:[.06,-.12,.14,-.24],z:[.06,0,.14,.3],lift:[.06,0,.1,.07,.14,0]},
-    s:{w:[.12,0,.16,1,.44,1,.52,0],x:[.16,.12,.26,.32,.34,PIN,.42,.24],z:[.16,0,.26,.12,.34,PIN,.42,.62],lift:[.16,0,.26,.12,.34,PIN,.42,.06,.46,0],toe:[.16,0,.26,-.1,.34,-.08,.46,0]},
+    s:{w:[.12,0,.16,1,.44,1,.52,0],x:[.16,.12,.26,.32,.34,PIN,.42,.24,.5,.18],z:[.16,0,.26,.12,.34,PIN,.42,.5,.5,.42],lift:[.16,0,.26,.12,.34,PIN,.42,.07,.5,0],toe:[.16,0,.26,-.1,.34,-.08,.46,0]},
     body:{pelvisDrop:[0,0,.16,.08,.34,.08,.6,.05,1,0],torsoRoll:[0,0,.1,-.2,.2,-.1,.34,.05,.5,0],torsoPitch:[0,.08,.2,.15,.34,.2,.6,.26,.85,.2,1,.1],headPitch:[0,.3,.34,.4,.5,.15,1,0],torsoYaw:[0,0,.2,.15,.34,.05,.5,0]},
     armS:{w:[0,0,.1,1,.5,1,.62,0],sx:[0,0,.2,-.3,.34,.2],sz:[0,.25,.2,.55,.34,.4],el:[0,-.6,.34,-.9]},
     armO:{w:[0,0,.1,1,.5,1,.62,0],sx:[0,0,.2,.3,.34,-.3],sz:[0,.25,.2,.4,.34,.7],el:[0,-.6,.34,-.9]},
@@ -823,21 +823,23 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.
-  nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.3,.07,1.62,PI,'set'],[.74,.06,1.55,PI,'set'],[.86,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
+  nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.22,.07,1.66,PI,'wide'],[.74,.06,1.55,PI,'wide'],[.86,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
   // comes from the inside (the other foot's side) to close the middle and reaches for the ball; the outside of the foot pushes
   // it away from the reach, to the open side; stuck on the reaching leg, the defender turns late and chases behind.
   outsideCut:{keys:[[0,-.55,1.9,PI-.3,'set'],[.25,-.4,1.4,PI-.2,'set'],[.39,-.14,1.14,PI-.1,'lean+'],[.47,-.19,1.22,PI-.23,'lunge'],[.56,-.22,1.25,PI-.23,'lunge'],[.66,-.1,1.15,PI-.6,'set'],[.8,0,1.3,PI-1.2,'chase'],[1,0,1.5,PI-1.4,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
-const POSE_W:Record<DefenderPose,readonly [number,number,number]>={set:[0,0,0],lunge:[1,0,0],'lean+':[0,1,0],'lean-':[0,-1,0],chase:[0,0,1]};
+// (dec4d) `wide`: square-on, ankles .92 m apart, hips up: the stance a nutmeg needs; the `set` stance is staggered and
+// .46 m wide, and the .38 m ball went THROUGH its left shin (131 mm at p .51, measured against the drawn capsules)
+const POSE_W:Record<DefenderPose,readonly [number,number,number,number]>={set:[0,0,0,0],lunge:[1,0,0,0],'lean+':[0,1,0,0],'lean-':[0,-1,0,0],chase:[0,0,1,0],wide:[0,0,0,1]};
 /** The ghost defender at progress p (side applied): centre x, z, `face` (rotation about y), and pose weights: lunge 0-1,
  *  lean −1..1 (toward start-frame +x, side applied), chase 0-1. False when the move has no defender track. */
-export function skillDefender(type:SkillMove,progress:number,side:-1|1,out={x:0,z:0,face:0,lunge:0,lean:0,chase:0}):typeof out|false{
+export function skillDefender(type:SkillMove,progress:number,side:-1|1,out={x:0,z:0,face:0,lunge:0,lean:0,chase:0,wide:0}):typeof out|false{
   const d=MOVES[type].spec.defender;if(!d)return false;const K=d.keys,p=Math.min(1,Math.max(0,progress));
   let a=K[0],b=K[0],u=0;
   if(p>=K[K.length-1][0])a=b=K[K.length-1];else for(let i=1;i<K.length;i++)if(p<=K[i][0]){a=K[i-1];b=K[i];u=smooth((p-a[0])/(b[0]-a[0]||1));break;}
   const wa=POSE_W[a[4]],wb=POSE_W[b[4]],m=(i:number)=>a[i] as number+((b[i] as number)-(a[i] as number))*u;
-  out.x=m(1)*side;out.z=m(2);out.face=m(3)*side;out.lunge=wa[0]+(wb[0]-wa[0])*u;out.lean=(wa[1]+(wb[1]-wa[1])*u)*side;out.chase=wa[2]+(wb[2]-wa[2])*u;return out;
+  out.x=m(1)*side;out.z=m(2);out.face=m(3)*side;out.lunge=wa[0]+(wb[0]-wa[0])*u;out.lean=(wa[1]+(wb[1]-wa[1])*u)*side;out.chase=wa[2]+(wb[2]-wa[2])*u;out.wide=wa[3]+(wb[3]-wa[3])*u;return out;
 }
 
 /** The weight-bearing rig side at progress p (−1 / +1, 0 = none: gait), as the driver hands it to the rig's support lock
