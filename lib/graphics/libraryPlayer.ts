@@ -825,7 +825,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const m=Math.hypot(ax,ay,az);if(m>A){const c=A/m;ax*=c;ay*=c;az*=c;}
     v.x+=ax*h;v.y+=ay*h;v.z+=az*h;p.addScaledVector(v,h);
   };
-  const kneeAir=[0,0],KNEE_S0=.92,KNEE_TOP=.99,KNEE_AIR0=.09,KNEE_AIR1=.05; // the knee singularity guard (dec4c): see the leg solve
+  let feetIn=1;const FEET_IN=.3;
+  const kneeAir=[0,0],KNEE_S0=.92,KNEE_TOP=.99,KNEE_AIR0=.09,KNEE_AIR1=.05,KNEE_RISE=.15; // the knee singularity guard (dec4c): see the leg solve
   const driveW=[0,0],driveT=[new T.Vector3(),new T.Vector3()]; // the contact track's weight and the solved target of each boot this frame
   const skillBoot=(index:number,nx:number,ny:number,nz:number,x:number,z:number,cosYaw:number,sinYaw:number,bootYaw:number,lag:number,dt:number,reset:boolean,locked:boolean,live:boolean,owned:boolean)=>{
     const p=bootP[index],v=bootV[index],tp=bootT[index];
@@ -1746,7 +1747,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const runArm=M2?Math.max(smooth(run/.45),smooth((speed-1.3)/1.4)):0,armOut=M2?BM.armCutOut*Math.min(1,Math.abs(bank)/.13):0;
     // (Feet, batch C) Gait feet weight (heel strike → roll → toe-off) and the swing boot's turn toward the travel on a cut.
     // Scalars only; zero for samples, reduced motion, strikes, receives, brakes, backpedals, shuffles, reactions and skill moves.
-    const feetGait=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*Math.max(0,gaitFwd)**2*(1-backpedal)*(1-shuffle)*(1-action)*(1-receive)*(1-brake)*(MA?smooth(speed/.6):1):0; // maths: a stop's brace lets go early; no heel-toe roll at a stand
+    // (dec4j, the rig hand-over) The heel-toe roll comes back over FEET_IN s after a move lets go (it was off while the move played
+    // and back at full in one frame: a planted boot at toe-off pitched .5 rad at once, ankle 42 / knee 52 mm at the run-out's
+    // first lift-off: the step-over / body-feint run-out pop). Entering a move it still goes at once (the move's own frames unchanged).
+    feetIn=reacting||hardReset?reacting?0:1:frozen?feetIn:Math.min(1,feetIn+dt/FEET_IN);
+    const feetGait=FEET&&!sample&&flowingBody&&!reacting?smooth(feetIn)*Math.min(1,stepAmount*1.5)*Math.max(0,gaitFwd)**2*(1-backpedal)*(1-shuffle)*(1-action)*(1-receive)*(1-brake)*(MA?smooth(speed/.6):1):0; // maths: a stop's brace lets go early; no heel-toe roll at a stand
     const feetCut=FEET&&!sample&&flowingBody&&!reacting?Math.min(1,stepAmount*1.5)*(1-shuffle)*Math.max(-.5,Math.min(.5,gaitSide))*Math.max(0,gaitFwd):0;
     const legPass=(index:number)=>{
       const { hip, knee, ankle } = legs[index];
@@ -1991,7 +1996,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // at most ~3 % at full reach). Freestyle tricks pose their own legs: untouched.
       let thighK=thigh,shinK=shin,stretchK=1;
       {const dKnee=Math.hypot(lateralSolve?Math.hypot(footY,footX):footY,footZ),L=thigh+shin,s0=KNEE_S0*L,w=(KNEE_TOP-KNEE_S0)*L;
-        const air=kneeAir[index]=hardReset?0:smooth((shownFeet[index].y-KNEE_AIR0)/KNEE_AIR1);
+        const airH=smooth((shownFeet[index].y-KNEE_AIR0)/KNEE_AIR1),air=kneeAir[index]=hardReset?0:airH>kneeAir[index]?Math.min(airH,kneeAir[index]+dt/KNEE_RISE):airH; // (dec4j) the air weight rises over at least KNEE_RISE s: a fast lift-off no longer pulls a stretched leg to its soft reach in two frames
         const touch=Math.max(contactStrike?action:0,driveW[index]*(skilling?1:0));
         if(dKnee>s0&&!motion?.trick&&trickFade<=0){ // a freestyle trick poses its own legs (solo skills: untouched)
           const soft=s0+w*(1-Math.exp(-(dKnee-s0)/w)),exact=Math.min(dKnee,maxReach),da=exact+(soft-exact)*air*(1-touch);
