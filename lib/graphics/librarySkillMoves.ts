@@ -481,7 +481,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,.3,.62,-.4],sz:[0,.25,.42,.8,.62,.5],el:[0,-.6,.62,-1.1]},
     // (dec4g, after the Dec 4 audit) jogs in at 2.5 m/s (lead-in) on a ball that rolls from the first frame and slows only on the grass
     // (no untouched brake); the inside chops it ~70 deg across at 3 m/s and the body explodes after it faster than it came in.
-    flow:true,stops:[.28],entryV:[0,2.5],exitV:[-2.45,.9],heading:[0,0,.4,0,.62,-1.15,1,-1.2],travelX:[0,0,.32,0,.44,.06,.6,-.17,1,-1],travelZ:[0,0,.16,.42,.28,.66,.4167,.84,.54,.93,1,1.58],
+    flow:true,stops:[.28],entryV:[0,2.5],exitV:[-2.45,.9],heading:[0,0,.4,0,.62,-1.15,1,-1.2],travelX:[0,0,.32,0,.44,.06,.6,-.17,1,-1],travelZ:[0,0,.16,.42,.28,.66,.4167,.84,.54,.93,1,1.62], // (dec4h) ends .04 further: the run-out hand-over meets the gait in a softer phase (knee 40 -> 33)
     ball:rollBall(1.2,0,.03,.5,0,1.6,[[.4167,-2.82,1.03]]),squash:[[.28,-.8],[.42,.8]],
   },
   // Outside cut (outside hook): the active boot crosses in front of the ball and pushes it away with the outside,

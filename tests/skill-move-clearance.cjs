@@ -235,7 +235,6 @@ function ballTruth(kind,k,side,run){
 const KNOWN={
  cruyffTurn:{fails:['A1', 'A2', 'A5', 'A22'],pen:0},
  dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
- insideCut:{fails:['A5'],pen:0}, // dec4g: A22 fixed (rolling ball, jog in, 70 deg chop, exit 2.3 m/s); traded for a 40 mm knee at p 1.11 (the gait taking over at speed in the run-out): open
  bodyFeint:{fails:['A22'],pen:0},
  scissors:{fails:['A22'],pen:0},
  fakeShot:{fails:['A22'],pen:0},
