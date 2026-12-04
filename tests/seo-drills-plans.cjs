@@ -157,7 +157,10 @@ for(const d of drills.DRILLS){const where=d.path,h=html.get(d.path),b=text(h.rep
  assert(/Why it matters in a game/.test(h)&&h.includes(`The lesson that teaches it: <a href="/learn/lessons/${d.cta.id}"`),`${where}: the game moment links the lesson that teaches it`);
  assert(d.related.length>=3&&d.related.every(r=>h.includes(`href="${DH}/${r}"`)),`${where}: related drills are linked`);
  if(d.home)assert(/Do it at home/.test(h),`${where}: at-home section`);
- const n=b.split(' ').length;assert(n<=1250,`${where}: no filler (${n} words)`);
+ /* Dec 4 2026 (not-indexed pass, batch 3): the page's own worked example (d.example, section id "example") is checked by itself, so the
+  template cap still guards the rest of the page */const ex=d.example?text((h.match(/<section[^>]*aria-labelledby="example"[\s\S]*?<\/section>/)||[''])[0]).split(' ').length:0;
+ if(d.example)assert(ex>=100&&ex<=400,`${where}: worked example is 100 to 400 words (${ex})`);
+ const n=b.split(' ').length-ex;assert(n<=1250,`${where}: no filler (${n} words without the worked example)`);
  // safety: no heading, no goalkeeper before U10, nobody sits out, no laps
  const own=[d.answer,...d.steps,...d.cues,d.easier,d.harder,d.game,d.home||''].join(' ');
  assert(!d.heading&&!/\bhead (it|the ball)\b|\bheaders?\b/i.test(own),`${where}: no heading in a drill (U.S. Soccer: none at 10 and under)`);
