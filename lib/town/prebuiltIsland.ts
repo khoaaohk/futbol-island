@@ -7,7 +7,7 @@ import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './are
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
-import type {WorldDataV1} from './prebuiltData';import {townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {lagOn} from '../lagSwitches';
+import type {WorldDataV1} from './prebuiltData';import {townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {lagOn} from '../lagSwitches';import {uploadOverride,releaseUploadOverride} from '../graphics/uploadBudget';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
 import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop,createLazyBackdrop,primeBackdropColors,type BackdropSourceInfo,type FishingBackdrop} from '../graphics/fishingBackdrop';
 import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr,earlyKeptTris} from '../graphics/geometryCopies';import {VENDING_MACHINES} from './vendingCatalog';
@@ -225,7 +225,7 @@ export function prebuiltSlots(scene:T.Scene,materialByKey:ReadonlyMap<string,T.M
 }
 /** Upload one pack's meshes on the warm renderer (geometry buffers only: a colour-less override draw into a 1 px target). */
 let up:{holder:T.Scene;target:T.WebGLRenderTarget;cam:T.OrthographicCamera}|null=null;
-function ensureUp(){if(!up){const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});up={holder,target:new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam:new T.OrthographicCamera()};}}
+function ensureUp(){if(!up){const holder=new T.Scene();holder.matrixWorldAutoUpdate=false;holder.overrideMaterial=uploadOverride();up={holder,target:new T.WebGLRenderTarget(1,1,{depthBuffer:false}),cam:new T.OrthographicCamera()};}}
 /** noblock2 (lag_noblock): the upload draw's one program is issued when the stream starts, so it links while the packs download instead
  *  of blocking the first pack's upload (a 0.4-2.1 s first use on the title, Mac WebKit). Same key as the draw: the override material,
  *  a position-only geometry, the 1 px target bound. */
@@ -360,7 +360,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,wholeManifest(swapped??m0),slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
    beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
-  finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
+  finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();releaseUploadOverride(up.holder.overrideMaterial);up=null;}}
  })();
  streamDone.catch(()=>{});
  return streamDone;
