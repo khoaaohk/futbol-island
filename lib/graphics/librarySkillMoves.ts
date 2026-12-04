@@ -453,7 +453,7 @@ const MOVES:Record<SkillMove,MoveDef>={
   // Inside cut (inside hook): plant the other boot beside the ball, hook the inside of the active boot round it and
   // cut it sharply across the body; the body follows it the other way.
   insideCut:{
-    spec:{label:'Inside cut',group:'dribble',seconds:1.2,phases:[.2,.46,.62],contacts:[{p:.42,leg:'s',surface:'inside'}],priority:1,ball:true,
+    spec:{label:'Inside cut',group:'dribble',seconds:1.2,phases:[.2,.46,.62],contacts:[{p:.4167,leg:'s',surface:'inside'}],priority:1,ball:true,
       teach:'Hook the inside of your foot round the ball and cut it across your body: a sharp change of direction leaves the defender running the wrong way.',
       trigger:'A dribbler with a defender running alongside or closing from the front.',
       steps:[
@@ -465,16 +465,18 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space. The defender is still running the old way.',show:.86},
       ]},
     hold:[0,0,.28,0,.3,1,.6,1,.62,-1,.73,-1,.75,1,.8,1,.84,0],
-    o:{w:[0,1,.72,1,.8,0],x:[0,-.12,.14,-.12,.25,-.31,.28,-.31,.6,-.22,.72,-.12],z:[0,0,.14,-.27,.2,-.06,.25,.13,.28,.13,.6,.22,.72,.3],lift:[0,0,.14,0,.16,.1,.2,.14,.24,.06,.255,0,.6,0,.615,.05,.66,.1,.72,0]},
-    s:{w:[0,1,.66,1,.74,0],x:[0,.12,.28,.12,.33,.38,.37,.35,.42,PIN,.54,.2],z:[0,0,.07,.02,.14,.05,.28,-.22,.33,.04,.37,.13,.42,PIN,.54,.3],lift:[0,0,.07,.12,.14,0,.28,0,.34,.1,.38,.1,.42,PIN,.47,.06,.54,0],toe:[.25,0,.34,.1,.42,0,.5,0],
+    o:{w:[0,0,.1,1,.72,1,.8,0],x:[0,-.12,.14,-.12,.25,-.31,.28,-.31,.6,-.22,.72,-.12],z:[0,0,.14,-.27,.2,-.06,.25,.13,.28,.13,.6,.22,.72,.3],lift:[0,0,.14,0,.16,.1,.2,.14,.24,.06,.255,0,.6,0,.615,.05,.66,.1,.72,0]},
+    s:{w:[0,0,.05,1,.66,1,.74,0],x:[0,.12,.1,.2,.28,.2,.33,.38,.37,.35,.4167,PIN,.54,.2],z:[0,0,.07,.02,.14,.05,.28,-.22,.33,.04,.37,.13,.4167,PIN,.54,.3],lift:[0,0,.07,.12,.14,0,.28,0,.34,.1,.38,.1,.4167,PIN,.47,.06,.54,0],toe:[.25,0,.34,.1,.42,0,.5,0],
       // (Feet) the chop: the boot reaches past the ball and the inside cuts across it, toe turned a little in
     yaw:[.3,0,.4,-.5,.42,-.5,.54,-.1,.62,0]},
     body:{pelvisDrop:[0,0,.24,.08,.46,.1,.7,.03,1,0],torsoRoll:[0,0,.2,-.08,.42,.22,.6,.3,.8,.1,1,0],torsoYaw:[0,0,.3,.1,.44,-.3,.62,-.35,1,0],pelvisYaw:[0,0,.44,-.15,.62,-.2,1,0],
       torsoPitch:[0,.06,.3,.16,.5,.2,.8,.16,1,.08],headPitch:[0,.25,.4,.4,.6,.1,1,0]},
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.35,.62,.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-.6,.42,-.8,.62,-1.1]},
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,.3,.62,-.4],sz:[0,.25,.42,.8,.62,.5],el:[0,-.6,.62,-1.1]},
-    flow:true,stops:[0,.28],heading:[0,0,.4,0,.62,-.78,1,-.8],travelX:[0,0,.32,0,.44,.07,.6,0,1.4,-.401],travelZ:[0,0,.16,.24,.28,.54,.42,.6,.54,.64,1.4,1.56],
-    ball:[[0,.03,R,.52,'l'],[.14,.03,R,.7,'o'],[.28,.03,R,.83,'l'],[.42,.03,R,.88,'l'],[1,-.831,R,1.741,'h']],squash:[[.28,-.8],[.42,.8]],
+    // (dec4g, after the Dec 4 audit) jogs in at 2.5 m/s (lead-in) on a ball that rolls from the first frame and slows only on the grass
+    // (no untouched brake); the inside chops it ~70 deg across at 3 m/s and the body explodes after it faster than it came in.
+    flow:true,stops:[.28],entryV:[0,2.5],exitV:[-2.45,.9],heading:[0,0,.4,0,.62,-1.15,1,-1.2],travelX:[0,0,.32,0,.44,.06,.6,-.17,1,-1],travelZ:[0,0,.16,.42,.28,.66,.4167,.84,.54,.93,1,1.58],
+    ball:rollBall(1.2,0,.03,.5,0,1.6,[[.4167,-2.82,1.03]]),squash:[[.28,-.8],[.42,.8]],
   },
   // Outside cut (outside hook): the active boot crosses in front of the ball and pushes it away with the outside,
   // the body leans after it and bursts that way; the body stays between the defender and the ball.
@@ -846,7 +848,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   dragBack:{keys:[[0,.08,1.75,PI,'set'],[.18,.12,1.14,PI,'set'],[.3,.12,1.04,PI,'set'],[.42,.12,1.04,PI,'lunge'],[.5,.12,1.04,PI,'lunge'],[.62,.1,1.02,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},
   // closes in from the front, on the outside of the cutting foot, and reaches for the ball; the cut takes it inside, away
   // from the reach; the defender overruns, turns late and chases across.
-  insideCut:{keys:[[0,.5,2.14,PI+.3,'set'],[.25,.48,1.54,PI+.3,'set'],[.42,.45,1.3,PI,'lunge'],[.5,.45,1.29,PI,'lunge'],[.6,.45,1.32,PI+.6,'set'],[.78,.48,1.56,PI+1,'chase'],[1,.4,1.8,PI+1.2,'chase']]},
+  insideCut:{keys:[[0,.5,2.44,PI+.3,'set'],[.25,.48,1.84,PI+.3,'set'],[.42,.45,1.6,PI,'lunge'],[.5,.45,1.59,PI,'lunge'],[.6,.45,1.62,PI+.6,'set'],[.78,.48,1.86,PI+1,'chase'],[1,.4,2.1,PI+1.2,'chase']]},
   // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
   bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.3,PI,'set'],[.38,.16,1.08,PI-.05,'lean+'],[.52,.2,1.08,PI,'lean+'],[.64,.18,1.24,PI+.4,'set'],[.82,-.02,1.55,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
