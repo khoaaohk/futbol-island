@@ -10,7 +10,7 @@ import {trainLayout,trestleDecks} from '../town/trainLayout';
 import {townShore,townBakeCheck,townCheck,townShoreReady,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
-import {decodeShoreSteps,type ShoreFileParts} from './shoreFieldCodec';
+import {decodeShoreSteps,shoreFieldSum,type ShoreFileParts} from './shoreFieldCodec';
 
 // Self-contained (the fishing shoreline in lib/town/fishing/shoreWater.ts has its own copies and its own owner).
 const WATER_Y=-.42,STRIP_Y=-.403;
@@ -633,7 +633,10 @@ export function createIslandShore(group:T.Group){
   /** `done` runs when the strip and the field are in (at once for `&lag_shore=0` / a field made ahead; later while it is still being made). */
   bake(renderer:T.WebGLRenderer,scene:T.Scene,done?:(how:string)=>void){
    if(stats.baked)return;stats.baked=true;const t0=performance.now();
-   const finish=(f:ShoreField,how:string)=>{if(disposed)return;const a=performance.now();apply(f);stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms`);done?.(how);};
+   const finish=(f:ShoreField,how:string)=>{if(disposed)return;
+    // `&shore_sum=1` (verification only): the field's checksum as made, before anything is uploaded / freed (scripts/dev/shore-browser-sum.cjs)
+    try{if(typeof window!=='undefined'&&/[?&]shore_sum=1/.test(window.location.search)){const sum=shoreFieldSum(f);(window as unknown as {__fiShoreSum?:unknown}).__fiShoreSum={sum,how};say('shore:sum '+sum);}}catch{/* verification only */}
+    const a=performance.now();apply(f);stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms`);done?.(how);};
    const sync=()=>{let out:ShoreField|null=null;runShoreSync(shoreSteps(()=>sampleIslandHeights(renderer,scene),f=>{out=f;}));finish(out!,'sync');};
    if(!slicedOn()||townBakeCheck()){sync();return;}
    const gpu=()=>{if(disposed)return;const planes=townShore(NX,NZ);let out:ShoreField|null=null;
