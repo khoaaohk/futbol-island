@@ -57,7 +57,7 @@ export const areaChurnFix=()=>q('pb_area_churn')!=='0';
 export const lagArea=()=>q('lag')!=='0'&&q('lag_area')!=='0';
 /** area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; DARK since push 11 / rc-lag12 (house rule: nothing new goes ON before a real iPhone has
  *  run it): default = the push 9 rules, `&lag_arearefill=1` enables the fix (`&lag=0` forces the old rules). FLIP = default ON
- *  (`!=='0'`) AND remove the island-presence waiver in scripts/dev/release/gate.cjs in the same commit (RC-LAG12-DEC4.md).
+ *  (`!=='0'`) AND remove the island-presence waiver arearefill-dark-B (GATE_WAIVERS in the release gate tool) in the same commit (RC-LAG12-DEC4.md).
  *  resident packs the player needs now (keep ring round the player and its landing prediction, or in view) are urgent = never released,
  *  and under the budget the nearest packs win (planResidency `evict`: a pack in fill range releases packs further away to fit). */
 export const areaRefill=()=>q('lag')!=='0'&&q('lag_arearefill')==='1';
