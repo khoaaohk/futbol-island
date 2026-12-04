@@ -611,8 +611,10 @@ export function createIslandShore(group:T.Group){
   if(!file){fromPlanes();return;}
   const t0=performance.now();
   file.then(bytes=>{if(disposed)return;if(!bytes){say('shore:file none');fromPlanes();return;}
+   try{
    let out:ShoreField|null=null;
-   sliced(shoreFileSteps(bytes,f=>{out=f;}),'file',f=>{if(f){say(`shore:file ok ${(bytes.length/1024).toFixed(0)}KB ${Math.round(performance.now()-t0)}ms`);prepDone(f);}else fromPlanes();},()=>out);},
+   sliced(shoreFileSteps(bytes,f=>{out=f;}),'file',f=>{if(f){say(`shore:file ok ${(bytes.length/1024).toFixed(0)}KB ${Math.round(performance.now()-t0)}ms`);prepDone(f);}else fromPlanes();},()=>out);}
+   catch(e){say(`shore:file fail ${String((e as Error)?.message??e).slice(0,30)}`);fromPlanes();}},
    e=>{if(disposed)return;say(`shore:file fail ${String((e as Error)?.message??e).slice(0,30)}`);fromPlanes();});
  };
  try{prepare();}catch{prepState='off';}

@@ -81,6 +81,9 @@ export function shoreFileHeader(b:Uint8Array):Header|null{try{const dv=new DataV
 /** Device: decode `b` in steps; `set(parts)` at the end (islandShore.ts rebuilds the texture from them). A bad file throws (in a step):
  *  the caller falls back to computing. */
 export function decodeShoreSteps(b:Uint8Array,g:ShoreGrid,lv:ShoreLevels,set:(f:ShoreFileParts)=>void):Step[]{
+ try{return decodeSteps(b,g,lv,set);}catch(e){return [()=>{throw e;}];}
+}
+function decodeSteps(b:Uint8Array,g:ShoreGrid,lv:ShoreLevels,set:(f:ShoreFileParts)=>void):Step[]{
  const head=shoreFileHeader(b),want=[g.MIN_X,g.MIN_Z,g.NX,g.NZ,g.TX,g.TZ,g.STEP,g.TILE];
  if(!head||head.v!==SHORE_FILE_V)return [()=>{throw new Error('header');}];
  if(!Array.isArray(head.grid)||head.grid.length!==want.length||head.grid.some((v,i)=>v!==want[i]))return [()=>{throw new Error('grid');}];
