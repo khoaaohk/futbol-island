@@ -2,7 +2,8 @@ import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
+import {lagOn} from '../lagSwitches';import {machineTris} from './machineTris';
+import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './areaResidency';
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';
@@ -72,16 +73,24 @@ function within<V>(p:Promise<V>,ms:number,fallback:V):Promise<V>{return new Prom
 let streamAbort:AbortController|null=null;
 /** flip-2: the manifest the stream swapped to after a pack 404 (packs-stable refresh), else null. */
 let swapped:IslandManifest|null=null;
+/** pack-place (lag_packfast; `&pp_worker=0` = off for A/B): packs are gunzipped + decoded on a worker pool (islandPackDecode.ts, loaded
+ *  on first use); any worker trouble = the main-thread decode as before. */
+const packWorkerOn=()=>{if(!packFastOn())return false;try{return new URLSearchParams(urlSearch()).get('pp_worker')!=='0';}catch{return true;}};
+let packDecodeMod:Promise<typeof import('./islandPackDecode')|null>|null=null;
+const packDecode=async(gz:Uint8Array,raw:number,id:string)=>{const m=await (packDecodeMod??=import('./islandPackDecode').catch(()=>null));return m?m.decodeOffThread(gz,raw,id):null;};
 function openPackStream(m:IslandManifest,order?:string[],whole?:IslandManifest):PackStream{
  streamAbort?.abort();const ac=new AbortController();streamAbort=ac;
  const want=order?new Set(order):null,before=want?m.packs.reduce((a,p)=>a+(want.has(p.id)?0:p.bytes),0):0;// a restart: the packs already in count as loaded
  const ahead=packsAhead();
- return streamPacks(m,{...(order?{order}:{}),pruneWith:whole??m,signal:ac.signal,maxAlive:ahead,concurrency:ahead>=FAST_PACKS_AHEAD?6:ahead>3?3:2,timeoutMs:180000,retries:2,backoffMs:500,stallMs:10000,/* flipfix: 2 quick retries per pack (0.5 s, 1 s), a stalled body retried after 10 s; the stream's own watchdogs bound the rest */onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;notePackProgress(progress);for(const f of progressFns)try{f(progress);}catch{}}});
+ return streamPacks(m,{...(order?{order}:{}),...(packWorkerOn()?{decode:packDecode}:{}),pruneWith:whole??m,signal:ac.signal,maxAlive:ahead,concurrency:ahead>=FAST_PACKS_AHEAD?6:ahead>3?3:2,timeoutMs:180000,retries:2,backoffMs:500,stallMs:10000,/* flipfix: 2 quick retries per pack (0.5 s, 1 s), a stalled body retried after 10 s; the stream's own watchdogs bound the rest */onRetry:(k,e)=>beacon(`pb:retry ${k} ${e.slice(0,40)}`),/* Nov 30: a phone's pack body stalled and nothing retried for 180 s: no bytes for 15 s of running main thread = retry *//* a phone's main thread is blocked by builder slices for seconds: a short abort timer fires although the network is fine */onProgress:(l)=>{progress=m.bytes?Math.min(1,(before+l)/m.bytes):1;notePackProgress(progress);for(const f of progressFns)try{f(progress);}catch{}}});
 }
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
  *  (the extra decodes run during the builders on the same thread) and held ~12 MB more. */
-function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:3;}
+function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:packWorkerOn()?WORKER_PACKS_AHEAD:3;}
+/** pack-place: with the worker decoding, packs ahead cost no main-thread time (only their arrays, ~2.5 MB each): 6 (WebKit merge -> ready
+ *  140-251 -> 118-160 ms, Chrome 4x pipeline wait 58 ms). */
+export const WORKER_PACKS_AHEAD=6;
 /** prebuilt-2 (Nov 30): a failed or stalled stream is opened again for the packs not yet in, up to STREAM_ATTEMPTS in all; only then
  *  does the island fall back to the device build (never both: the old iterator is closed before the new one opens). */
 export const STREAM_ATTEMPTS=3;
@@ -248,17 +257,15 @@ const tick=yieldTask;// prebuilt-5: a MessageChannel task (islandPacks.ts yieldT
  *  Keep, before the free, each chunk's local-space triangles within MACHINE_KEEP_M of any machine (geometryCopies earlyKeptTris; the
  *  reader's own zones are the close-up wedges, all inside this box). */
 const MACHINE_KEEP_M=14,machineBoxes:T.Box3[]=[];
-export function keepMachineTris(meshes:T.Mesh[]){
+/** pack-place: lag_packfast read once per page (the stream's hot loops ask per chunk). */
+let packFastQ:boolean|null=null;const packFastOn=()=>packFastQ??=lagOn('packfast');
+export function keepMachineTris(meshes:T.Mesh[]){const t0=performance.now();try{keepMachineTrisIn(meshes);}finally{packSteps.machine+=performance.now()-t0;}}
+function keepMachineTrisIn(meshes:T.Mesh[]){
  if(!machineBoxes.length)for(const m of VENDING_MACHINES)machineBoxes.push(new T.Box3(new T.Vector3(m.x-MACHINE_KEEP_M,m.y-2,m.z-MACHINE_KEEP_M),new T.Vector3(m.x+MACHINE_KEEP_M,m.y+9,m.z+MACHINE_KEEP_M)));
- const bb=new T.Box3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),tb=new T.Box3();
+ const bb=new T.Box3();
  for(const mesh of meshes){const g=mesh.geometry,pos=g.getAttribute('position') as T.BufferAttribute|undefined,idx=g.index;if(!pos||earlyKeptTris.has(g)||isFreed(pos))continue;
   if(!g.boundingBox)g.computeBoundingBox();bb.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld);const near=machineBoxes.filter(z=>z.intersectsBox(bb));if(!near.length)continue;
-  const n=(idx?idx.count:pos.count)/3|0,out:number[]=[];
-  for(let t=0;t<n;t++){const i0=idx?idx.getX(t*3):t*3,i1=idx?idx.getX(t*3+1):t*3+1,i2=idx?idx.getX(t*3+2):t*3+2;
-   a.fromBufferAttribute(pos,i0);b.fromBufferAttribute(pos,i1);c.fromBufferAttribute(pos,i2);
-   tb.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c).applyMatrix4(mesh.matrixWorld);if(!near.some(z=>z.intersectsBox(tb)))continue;
-   out.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);}
-  if(out.length)earlyKeptTris.set(g,new Float32Array(out));}
+  const out=machineTris(pos,idx,mesh.matrixWorld,near,packFastOn());if(out)earlyKeptTris.set(g,out);}
 }
 /** `&pblazy=0`: the backdrop built during the stream as before (A/B). */
 const lazyBackdropOn=()=>{try{return new URLSearchParams(urlSearch()).get('pblazy')!=='0';}catch{return true;}};
@@ -301,7 +308,7 @@ function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{ad
  // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
  // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
  if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos){keepCpuAttr(pos as T.BufferAttribute);g.userData.areaPos=pos;}}
- s.mesh.updateMatrixWorld(true);sp?.addChunk(s.mesh);fp?.addChunk(s.mesh);s.filled=true;return g;
+ s.mesh.updateMatrixWorld(true);if(sp){const t=performance.now();sp.addChunk(s.mesh);packSteps.shadow+=performance.now()-t;packSteps.geom-=performance.now()-t;}fp?.addChunk(s.mesh);s.filled=true;return g;
 }
 /** Copies out every array still held that is a VIEW into a pack's decoded buffer (one survivor keeps the whole pack alive). */
 function unview(meshes:T.Mesh[]){for(const m of meshes){const g=m.geometry;for(const a of [...Object.values(g.attributes),g.index] as (T.BufferAttribute|null)[]){if(!a||isFreed(a))continue;const arr=a.array as T.TypedArray|undefined;
@@ -334,7 +341,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    // area-load: empty slots until their pack arrives (mask 0); a keepCpu slot keeps its position attribute object (placeholder)
    if(area)for(const s of slots){if(s.keepCpu&&!s.neon&&!inP1.has(s.meta.key)){const pos=new T.BufferAttribute(new Float32Array(0),3),old=s.mesh.geometry;s.mesh.geometry=placeholder(s.meta,pos);s.mesh.geometry.userData.areaPos=pos;old.dispose();}if(!inP1.has(s.meta.key))hideSlot(s);}
    // area-load: the static shadow proxies batch the phase-1 chunks only (a later chunk casts its own shadow; the sun's box is +-35 m)
-   const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>!area||inP1.has(c.key)?(c as unknown as {shadow:never}).shadow:null))):null;
+   const sp=coarse?beginStaticShadowBatches(planStaticShadowBatches(meta.map(c=>!area||inP1.has(c.key)?(c as unknown as {shadow:never}).shadow:null)),packFastOn()):null;
    // prebuilt-2: the fishing backdrop is LAZY (built from the packs at the first fishing session, released after): `&pblazy=0` = the
    // Nov 30 build during the stream (held all session, ~180 MB of CPU arrays).
    const lazyBd=lazyBackdropOn(),m0=manifest!;
@@ -343,24 +350,28 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
    extras.forEach((m,k)=>fp!.addChunk(m,'extra:'+k));
    let r=await first;first=null;let n=0,k=0,freed=0;
    while(!r.done){const pack=r.value,meshes:T.Mesh[]=[];
+    let ts=performance.now();const lap=(k:string)=>{const t=performance.now();packSteps[k]+=t-ts;ts=t;};
     for(const c of pack.chunks){const s=slotOf(c.key);if(!s||s.filled)throw new PrebuiltFallback('chunk '+c.key);
      if(c.count!==(s.meta as unknown as {count?:number}).count&&(s.meta as unknown as {count?:number}).count!==undefined)throw new PrebuiltFallback('count '+c.key);
      fillSlot(s,c,sp,fp);meshes.push(s.mesh);n++;}
+    lap('geom');const m0=packSteps.machine;
     if(!keepCpu)keepMachineTris(meshes);
     if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
+    lap('upload');packSteps.upload-=packSteps.machine-m0;
     // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
     // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.
     if(!keepCpu)unview(meshes);
+    lap('unview');
     stream.release(pack.id);const st=stream.stats();beacon(`pb:pack ${k++} gz${(pack.bytes/1048576).toFixed(2)} raw${(pack.raw/1048576).toFixed(1)} alive${st.alive}`);
-    await tick();r=await iter.next();}
+    await tick();ts=performance.now();r=await iter.next();lap('wait');}
    const want=area?inP1.size:slots.length;if(n!==want)throw new PrebuiltFallback(`chunks ${n}/${want}`);
    // area-load: phase 1 is in (frame 0 may go); phase 2 (the rest, nearest first) starts after the first frame + CALM_MS
    if(area){const done=new Set((swapped??m0).packs.map(p=>p.id));beginAreaResidency(swapped??m0,done,areaSlotApi(slots.slice(),renderer));whenInteractive(()=>setTimeout(startAreaPhase2,CALM_MS));}
    // the lazy fishing backdrop reads its packs itself, from the WHOLE manifest (area-load: not only the arrival set)
    setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,wholeManifest(swapped??m0),slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
-   beacon(`pb:chunks ${n}`);try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
+   beacon(`pb:chunks ${n}`);{const S=packSteps,r=Math.round;beacon(`pb:steps w${r(S.wait)} d${r(S.decode)} g${r(S.gunzip)} u${r(S.upload)} m${r(S.machine)} s${r(S.shadow)} G${r(S.geom)} v${r(S.unview)} k${S.worker}`);}try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);
   }catch(e){const reason=e instanceof PrebuiltFallback?e.reason:e instanceof PrebuiltUnavailable?e.reason:'stream';try{if((globalThis as unknown as {__imgPoison?:unknown}).__imgPoison)console.warn((e as Error)?.stack);}catch{}fail(reason,e);throw e instanceof PrebuiltFallback?e:new PrebuiltFallback(reason);}
-  finally{streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
+  finally{void packDecodeMod?.then(m=>m?.stopPackWorkers());streaming=false;iter=null;stream=null;manifest=null;if(up){up.target.dispose();(up.holder.overrideMaterial as T.Material).dispose();up=null;}}
  })();
  streamDone.catch(()=>{});
  return streamDone;

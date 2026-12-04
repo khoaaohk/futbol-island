@@ -53,7 +53,9 @@ export type StaticShadowBatches={stats:{groups:number;casters:number;savedCalls:
 const disabled=():StaticShadowBatches=>({stats:{groups:0,casters:0,savedCalls:0},setEnabled(_value:boolean){},dispose(){}});
 
 /** Allocates every bucket at its final size; feed chunks with `addChunk` (any order), then `finish`. */
-export function beginStaticShadowBatches(plan:StaticShadowPlan){
+const IDENTITY=new T.Matrix4();
+/** `fast` (pack-place, lag_packfast): memcpy path for identity-matrix Float32 chunks (see addChunk). */
+export function beginStaticShadowBatches(plan:StaticShadowPlan,fast=false){
  const groups=plan.groups.map(g=>({positions:new Float32Array(g.vertexCount*3),indices:new Uint32Array(g.indexCount),members:new Array<Chunk|undefined>(g.members.length),left:g.members.length}));
  const slots=new Map<number|string,{group:number;member:number}>();
  plan.groups.forEach((g,gi)=>g.members.forEach((m,mi)=>slots.set(m.id,{group:gi,member:mi})));
@@ -70,8 +72,14 @@ export function beginStaticShadowBatches(plan:StaticShadowPlan){
    const p=mesh.geometry.getAttribute('position'),idx=mesh.geometry.index,n=Math.min(idx?.count??p.count,(mesh.userData.shadowCount as number|undefined)??Infinity);
    if(p.count!==pm.vertexCount||n!==pm.indexCount)throw new Error(`static shadow batches: chunk ${id} counts ${p.count}/${n} differ from the plan ${pm.vertexCount}/${pm.indexCount}`);
    mesh.updateMatrixWorld(true);const v=new T.Vector3(),out=group.positions;
-   for(let i=0,o=pm.vertex*3;i<p.count;i++,o+=3){v.fromBufferAttribute(p as T.BufferAttribute,i).applyMatrix4(mesh.matrixWorld);out[o]=v.x;out[o+1]=v.y;out[o+2]=v.z;}
-   const ix=group.indices;for(let i=0,k=pm.index;i<n;i++)ix[k++]=pm.vertex+(idx?idx.getX(i):i);
+   const pa=(p as T.BufferAttribute).array as ArrayLike<number>|undefined,ia=idx?.array as ArrayLike<number>|undefined;
+   // pack-place (lag_packfast): a plain Float32 xyz attribute on an identity world matrix (every pre-built chunk: the slots sit at the
+   // scene origin) is copied as is (one memcpy), and the index read straight from its array: the same numbers, no per-vertex Vector3 work
+   if(fast&&pa instanceof Float32Array&&p.itemSize===3&&!p.normalized&&!(p as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&mesh.matrixWorld.equals(IDENTITY)&&pa.length>=p.count*3)out.set(pa.subarray(0,p.count*3),pm.vertex*3);
+   else for(let i=0,o=pm.vertex*3;i<p.count;i++,o+=3){v.fromBufferAttribute(p as T.BufferAttribute,i).applyMatrix4(mesh.matrixWorld);out[o]=v.x;out[o+1]=v.y;out[o+2]=v.z;}
+   const ix=group.indices;
+   if(fast&&ia&&(ia instanceof Uint16Array||ia instanceof Uint32Array)){const b=pm.vertex;for(let i=0,k=pm.index;i<n;i++)ix[k++]=b+ia[i];}
+   else for(let i=0,k=pm.index;i<n;i++)ix[k++]=pm.vertex+(idx?idx.getX(i):i);
    group.members[slot.member]=mesh as Chunk;group.left--;pending--;return true;
   },
   /** Builds the proxies and wraps the shadow render: the same object `createStaticShadowBatches` returns. Throws if a chunk is missing. */

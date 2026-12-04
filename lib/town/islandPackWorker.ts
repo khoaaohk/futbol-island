@@ -1,0 +1,17 @@
+/**
+ * pack-place (Dec 3 2026, lag_packfast; _recovery-nov20/PACK-PLACE-DEC3.md): a pack's gunzip + decode OFF the main thread.
+ * In: {id, gz (ArrayBuffer, transferred), raw, pack}. Out: {id, chunks} with every array's buffer TRANSFERRED (the pack's decoded
+ * buffer, which the index / v1 views sit on, and each new Float32Array the q1 codec made), or {id, err:{reason, msg}}.
+ * The very same functions as the main-thread path (islandPacks.ts gunzipExact + decodePack): same bytes out.
+ */
+import {gunzipExact,decodePack,PrebuiltUnavailable,type PackChunk} from './islandPacks';
+
+type In={id:number;gz:ArrayBuffer;raw:number;pack:string};
+const scope=self as unknown as {onmessage:((e:MessageEvent<In>)=>void)|null;postMessage(m:unknown,t?:Transferable[]):void};
+scope.onmessage=async(e)=>{const {id,gz,raw,pack}=e.data;
+ try{const buf=await gunzipExact(new Uint8Array(gz),raw,pack);const chunks:PackChunk[]=decodePack(buf,pack);
+  const bufs=new Set<ArrayBuffer>();bufs.add(buf);
+  for(const c of chunks){for(const k in c.attributes)bufs.add(c.attributes[k].array.buffer as ArrayBuffer);if(c.index)bufs.add(c.index.array.buffer as ArrayBuffer);}
+  scope.postMessage({id,chunks},[...bufs]);}
+ catch(err){const reason=err instanceof PrebuiltUnavailable?err.reason:'integrity';scope.postMessage({id,err:{reason,msg:String((err as Error)?.message??err).slice(0,120)}});}
+};
