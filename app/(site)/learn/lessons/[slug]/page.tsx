@@ -2,7 +2,8 @@ import ReadNext from '@/components/site/ReadNext';
 import {notFound} from 'next/navigation';
 import JsonLd from '@/components/seo/JsonLd';
 import Breadcrumbs from '@/components/site/Breadcrumbs';
-import {PlayEnd} from '@/lib/site/GuideParts';
+import {PlayEnd,RuleExtraSection} from '@/lib/site/GuideParts';
+import {LESSON_EXAMPLES} from '@/lib/site/lessonExamples';
 import {playLessonHref} from '@/lib/site/playLinks';
 import {QA} from '@/components/site/LessonHub';
 import {hubsFor,SAFE_GUIDE} from '@/lib/site/hubs';
@@ -53,6 +54,7 @@ export default function LessonPage({params}:{params:{slug:string}}){
   <section className={`${styles.section} ${lx.wide}`} aria-labelledby="coach"><h2 className={`${styles.h2} ${rt.target}`} id="coach">What the coach says</h2>
    <CoachChapters lang="en" id={l.id} format={l.format} formatLabel={l.formatLabel} steps={l.steps}/>
   </section>
+  {LESSON_EXAMPLES[l.id]&&<RuleExtraSection x={LESSON_EXAMPLES[l.id]}/>/* Dec 4 2026 (not-indexed pass, batch 6): this lesson's own worked example (lib/site/lessonExamples.ts) */}
   {l.questions.length>0&&<section className={`${styles.section} ${lx.wide}`} aria-labelledby="quiz"><h2 className={`${styles.h2} ${rt.target}`} id="quiz">Quiz questions</h2>
    <p className={styles.caption}>Tap an answer, then Check. On the island you answer each one on the pitch.</p>
    <LessonQuiz lang="en" id={l.id} name={`${l.title} quiz`} url={abs(lessonPath(l.id))} questions={l.questions}

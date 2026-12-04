@@ -5,7 +5,8 @@ import JsonLd from '@/components/seo/JsonLd';
 import Breadcrumbs from '@/components/site/Breadcrumbs';
 import VideoThumbs from '@/components/site/videos/VideoThumbs';
 import KeepReading from '@/components/site/KeepReading';
-import {watchAbout,watchLinks} from '@/lib/site/videoPages';
+import {watchAbout,watchExtra,watchLinks} from '@/lib/site/videoPages';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
 import {allWatchVideos,isPortrait,moreVideos,VIDEOS_PATH,videoCrumbs,videoDateLabel,watchMetaDescription,watchVideoBySlug,watchVideoLd} from '@/lib/site/videos';
 import {breadcrumbLd,pageMeta} from '@/lib/site/seo';
 import site from '../../site.module.css';
@@ -66,6 +67,7 @@ export default function WatchPage({params}:{params:{slug:string}}){
    <h2 className={`${site.h2} ${tgt.target}`} id="about">{about.title}</h2>
    {about.lines.map(l=><p key={l.text}>{l.label&&<b>{l.label}: </b>}{l.text}</p>)}
   </section>
+  {watchExtra(v.slug)&&<RuleExtraSection x={watchExtra(v.slug)!}/>/* Dec 4 2026 (not-indexed pass b5) */}
   <KeepReading id="go" title="Where to go from this clip" groups={[{id:'clip-links',links}]}/>
   <section className={site.section} aria-labelledby="more">
    <h2 className={`${site.h2} ${tgt.target}`} id="more">More videos</h2>
