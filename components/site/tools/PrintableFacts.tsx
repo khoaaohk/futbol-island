@@ -52,10 +52,16 @@ function FieldFacts({f}:{f:FieldFormat}){
  </Section>;
 }
 
+const WHO_INTRO:Record<string,string>={
+ '7v7':'On this sheet the numbers match the ones the same jobs have in the full game: the right back is 2, the central midfielder 8 and the striker 9. So a player who moves up to 9v9 and 11v11 keeps the same number for the same job.',
+ '9v9':'Nine players is enough for three real lines. Count the players in each line below to see where a shape is strong: three at the back is safer, three up front attacks with more players.',
+ '11v11':'These are the numbers of the classic 1 to 11 system: 1 is the goalkeeper and 9 is a striker in every shape, and in the shapes with a back four, 2 to 5 are the four defenders.',
+ futsal:'Futsal positions have their own names: the fixo at the back, the alas on the sides and the pivot at the front. The letters on the sheet stand for those jobs, and players swap between them a lot during a game.',
+};
 function WhoPlaysWhere({format}:{format:Exclude<Printable['format'],undefined>}){
  const list=formationsIn(format);
  return <Section id="who" title="Who plays where in each shape">
-  <p>The numbers on the sheet follow the coaching custom: 1 is the goalkeeper, the defenders have the low numbers and the forwards the high ones. Here is every shape on the sheet line by line, with the number each player wears on the diagram, and what the shape is in one sentence.</p>
+  <p>{WHO_INTRO[format]} The table gives every shape on the sheet line by line, with the number or letter on each dot, and the shape in one sentence.</p>
   <DataTable label={`Who plays where in each ${FMT(format)} shape`} head={['Formation','Line by line (number on the sheet)','In one sentence']}
    rows={list.map(f=>[<a key={f.slug} href={f.path}>{f.shape}</a>,
     f.lines.filter(l=>!/keeper/i.test(l.name)).map(l=>`${l.name}: ${l.spots.map(s=>`${s.label} ${s.n}`).join(', ')}`).join(' · '),
