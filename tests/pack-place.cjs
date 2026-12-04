@@ -54,7 +54,7 @@ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
  console.log('worker: ok ('+list.length+' packs, '+chunks+' chunks bit-identical)');
  // ---- 4. wiring ----
  const lag=fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8'),pb=fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),ip=fs.readFileSync(path.join(base,'lib/town/islandPacks.ts'),'utf8');
- assert.ok(/\|'packfast'/.test(lag)&&/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\['packfast'/.test(lag),'packfast registered DARK');
+ assert.ok(/\|'packfast'/.test(lag)&&/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[[^;]*'packfast'/.test(lag),'packfast registered DARK');
  assert.ok(/const packWorkerOn=\(\)=>\{if\(!packFastOn\(\)\)return false;/.test(pb)&&/get\('pp_worker'\)!=='0'/.test(pb),'worker only behind packfast');
  assert.ok(/\.\.\.\(packWorkerOn\(\)\?\{decode:packDecode\}:\{\}\)/.test(pb),'stream gets the worker decode behind the switch');
  assert.ok(/let chunks=o\.decode\?await o\.decode\(gz,p\.raw,p\.id\):null;\n\s*if\(!chunks\)\{/.test(ip),'no worker = the main-thread decode');
