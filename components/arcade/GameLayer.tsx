@@ -36,6 +36,7 @@ const LOADERS:Record<InpageGame,()=>Promise<{default:GameComponent}>>={
  flickit:()=>import('../games/FlickItGame') as Promise<{default:GameComponent}>,
  popup:()=>import('../games/PopUpGame') as Promise<{default:GameComponent}>,
  footgolf:()=>import('../games/FootGolfGame') as Promise<{default:GameComponent}>,
+ ballblaster:()=>import('../games/BallBlasterGame') as Promise<{default:GameComponent}>,
 };
 /** Each 3D game also needs the stand-in renderer module (three is already the island's). */
 const islandRendererModule=()=>import('@/lib/arcade/islandGameRenderer');

@@ -26,15 +26,15 @@
  * late chunk never mounts; a failed load calls `onFallback(id)` once.
  */
 export type GameRender='2d'|'island3d';
-export type InpageGame='tennis'|'kitrush'|'snake'|'airhockey'|'lineup'|'trophydrop'|'keepyuppy'|'pinball'|'runner'|'rollball'|'flickit'|'popup'|'footgolf';
+export type InpageGame='tennis'|'kitrush'|'snake'|'airhockey'|'lineup'|'trophydrop'|'keepyuppy'|'pinball'|'runner'|'rollball'|'flickit'|'popup'|'footgolf'|'ballblaster';
 export type GameDef={id:InpageGame;render:GameRender;load:()=>Promise<unknown>};
 /** Games converted to the in-page host (first batch, Dec 2 2026). Order = conversion order. */
-export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey','lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf'];
-export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d',lineup:'2d',trophydrop:'2d',keepyuppy:'2d',pinball:'island3d',runner:'island3d',rollball:'island3d',flickit:'island3d',popup:'island3d',footgolf:'island3d'};
+export const GAME_INPAGE_ALLOW:readonly InpageGame[]=['tennis','kitrush','snake','airhockey','lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster'];
+export const GAME_RENDER:Record<InpageGame,GameRender>={tennis:'island3d',kitrush:'2d',snake:'2d',airhockey:'2d',lineup:'2d',trophydrop:'2d',keepyuppy:'2d',pinball:'island3d',runner:'island3d',rollball:'island3d',flickit:'island3d',popup:'island3d',footgolf:'island3d',ballblaster:'island3d'};
 /** SECOND BATCH (Dec 4 2026, _recovery-nov20/ARCADE-INPAGE2-DEC4.md): converted but DARK (default off) until a real iPhone has played them.
  * They open in-page only when the URL names them: `&game_inpage=+lineup` (the default list PLUS these), `&game_inpage=1` (every converted
  * game) or a plain comma list. To switch one ON for everyone: move it into GAME_INPAGE_DEFAULT below. */
-export const GAME_INPAGE_DARK:readonly InpageGame[]=['lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf'];
+export const GAME_INPAGE_DARK:readonly InpageGame[]=['lineup','trophydrop','keepyuppy','pinball','runner','rollball','flickit','popup','footgolf','ballblaster'];
 /** ON FOR EVERYONE (owner, Dec 2 2026): the games that open in the island page with no `game_inpage` in the URL. ROLLBACK for everyone:
  * `[]` here (every cabinet navigates to /arcade?game=<id> as before). One device: `&game_inpage=0`. */
 export const GAME_INPAGE_DEFAULT:readonly InpageGame[]=['tennis','kitrush','snake','airhockey'];
