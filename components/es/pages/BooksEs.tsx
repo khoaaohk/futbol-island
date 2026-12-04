@@ -6,7 +6,8 @@ import OpenBook from '@/components/site/books/OpenBook';
 import {FactIcon} from '@/components/site/FactIcons';
 import {BookMark,coverTone,GuideCover,SPREAD_H,SPREAD_W,spreadSrc} from '@/components/site/books/BookParts';
 import {QA} from '@/components/site/LessonHub';
-import {QuickAnswer,type Fact} from '@/lib/site/GuideParts';
+import {QuickAnswer,RuleExtraSection,type Fact} from '@/lib/site/GuideParts';
+import {esExample} from '@/lib/i18n/es/examples';
 import {EsBreadcrumbs,EsCheckedLine,EsPlayEnd,esLibCrumbs} from '../EsParts';
 import {BOOKS_PATH,BUILT_BOOKS,bookBySlug,bookImage,bookKeyFacts,bookPath,byPosition,chapterAnchor,readerBook,relatedBooks,shelf,SITE_BOOKS,type SiteBook} from '@/lib/site/books';
 import {bookGameLink} from '@/lib/site/crossLinks';
@@ -172,6 +173,7 @@ export function BookEsPage({book}:{book:SiteBook}){
    <h2 className={styles.h2} id="about">Sobre este libro</h2>
    <p>{restEs(w)?<>Este libro cuenta la historia de {restEs(w).replace(/\.$/,'')}. </>:null}{lessonEs(w)} Está escrito para niños de 7 a 12 años, se lee en unos 4 minutos y Coach Bella lo lee en voz alta (en inglés).{guide&&gw&&<> Su posición en el campo: <a href={hasEs(guide.path)?toEs(guide.path):guide.path}>{gw.name.toLowerCase()}</a>.</>}</p>
   </section>
+  {esExample(book.id)&&<RuleExtraSection x={esExample(book.id)!}/>/* Dec 4 2026 (not-indexed pass b5): the Spanish page's own section */}
   <FactTable id="key-facts" title={`Datos de ${book.title} para niños`} label={`Datos clave de ${book.player}`} head={['Dato','Detalle']} rows={keyFactRowsEs(book,w)}
    intro={<>Los datos clave de {book.player} que confirman las fuentes de este libro. Lo que las fuentes no dicen, no está.</>}/>
   <section className={`${styles.section} ${tgt.target}`} aria-labelledby="story-title" id="story">
