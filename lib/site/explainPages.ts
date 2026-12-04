@@ -105,8 +105,8 @@ const MARKINGS:GapPage={key:'soccer-field-markings',path:L.markings.path,hub:RUL
 const COURT:readonly PitchSpot[]=[
  {id:'gk',abbr:'GK',name:'Goalkeeper',x:50,y:4,job:'Stops shots and starts attacks with a throw or a pass. May use hands only in their own penalty area, and may control the ball in their own half for no more than four seconds.',also:'Spanish: portero or arquero. Portuguese: goleiro.',href:`${P}/goalkeeper`},
  {id:'fixo',abbr:'FIXO',name:'Fixo (the defender)',x:50,y:28,job:'The last court player, in front of the goalkeeper. Reads the play, wins the ball back, covers behind the alas and starts attacks with a pass.',also:'Spanish: cierre. In English often just “the defender”.'},
- {id:'ala',abbr:'ALA',name:'Alas (the wingers)',x:16,y:55,job:'One on each side. They stretch the court in attack, dribble 1v1 and shoot from the side, then track back down their side when the ball is lost.',also:'Spanish and Portuguese: ala, plural alas (“wing”).'},
- {id:'ala2',abbr:'ALA',name:'Ala',x:84,y:55,job:'',to:'ala'},
+ {id:'ala',abbr:'ALA',name:'Alas (the wingers)',x:16,y:60,job:'One on each side. They stretch the court in attack, dribble 1v1 and shoot from the side, then track back down their side when the ball is lost.',also:'Spanish and Portuguese: ala, plural alas (“wing”).'},
+ {id:'ala2',abbr:'ALA',name:'Ala',x:84,y:60,job:'',to:'ala'},
  {id:'pivot',abbr:'PIV',name:'Pivot',x:50,y:82,job:'The most advanced player. Receives with their back to goal, shields the ball, then turns to shoot or lays it off for an ala to shoot. The first to defend when the ball is lost.',also:'Spanish: pívot. Portuguese: pivô.',href:`${T}/pivot`},
 ];
 const FUTSAL:GapPage={key:'futsal-positions',path:L.futsal.path,hub:POS_HUB,crumb:'Futsal positions',rail:'Futsal positions',updated:EXPLAIN_UPDATED,

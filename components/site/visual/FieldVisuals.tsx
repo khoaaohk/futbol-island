@@ -62,7 +62,8 @@ export function FieldMarkings({items,title,desc,more}:{items:readonly Marking[];
 export type Pose={l:number;r:number;hold?:'flag-r'|'flag-both'|'yellow'|'red';forward?:boolean;screen?:boolean};
 export type Signal={id:string;name:string;who:string;means:string;next:string;pose:Pose};
 const SHX=36,SHY=30,ARM=24;
-const hand=(side:-1|1,a:number):[number,number]=>[SHX+side*ARM*Math.sin(a*Math.PI/180),SHY-ARM*Math.cos(a*Math.PI/180)*-1];
+/* each arm starts at its own shoulder, 10 units out from the spine, so a raised arm passes beside the head, not through it */
+const SH=10,hand=(side:-1|1,a:number):[number,number]=>[SHX+side*(SH+ARM*Math.sin(a*Math.PI/180)),SHY+ARM*Math.cos(a*Math.PI/180)];
 function Figure({pose}:{pose:Pose}){
  const s={stroke:INK,strokeWidth:5,strokeLinecap:'round' as const,fill:'none'};
  /* forward (advantage): seen from the side, both arms straight out in front, to the right of the drawing */
@@ -72,7 +73,8 @@ function Figure({pose}:{pose:Pose}){
   <circle cx={SHX} cy={16} r={7.5} fill={INK}/>
   <line {...s} x1={SHX} y1={26} x2={SHX} y2={56}/>
   <line {...s} x1={SHX} y1={56} x2={SHX-8} y2={86}/><line {...s} x1={SHX} y1={56} x2={SHX+8} y2={86}/>
-  <line {...s} x1={SHX} y1={SHY} x2={lx} y2={ly}/><line {...s} x1={SHX} y1={SHY} x2={rx} y2={ry}/>
+  {!pose.forward&&<line {...s} x1={SHX-SH} x2={SHX+SH} y1={SHY-2} y2={SHY-2}/>}
+  <line {...s} x1={pose.forward?SHX:SHX-SH} y1={SHY-2} x2={lx} y2={ly}/><line {...s} x1={pose.forward?SHX:SHX+SH} y1={SHY-2} x2={rx} y2={ry}/>
   {pose.forward&&<path d={`M${SHX+ARM+6} ${SHY+1.5}h9m-4 -4l4 4l-4 4`} stroke={GOLD} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round"/>}
   {pose.hold==='flag-r'&&<rect x={rx-1} y={ry-11} width={11} height={8} fill={GOLD} stroke={INK} strokeWidth={1.2}/>}
   {pose.hold==='flag-both'&&<rect x={lx} y={ly-9} width={rx-lx} height={7} fill={GOLD} stroke={INK} strokeWidth={1.2}/>}
@@ -83,7 +85,7 @@ function Figure({pose}:{pose:Pose}){
 export function RefSignals({items,caption}:{items:readonly Signal[];caption?:string}){
  return <figure className={v.fig} data-visual="referee-signals">
   <div className={v.cards}>{items.map(s=><div key={s.id} id={`sig-${s.id}`} className={v.cardRow}>
-   <svg viewBox="0 0 72 96" role="img" aria-label={`${s.name}: ${s.who}`}><title>{s.name}</title><desc>{`${s.who}. ${s.means}`}</desc><Figure pose={s.pose}/></svg>
+   <svg viewBox="0 -14 72 110" role="img" aria-label={`${s.name}: ${s.who}`}><title>{s.name}</title><desc>{`${s.who}. ${s.means}`}</desc><Figure pose={s.pose}/></svg>
    <div><b>{s.name}</b><p>{s.who}. {s.means}</p><p>{s.next}</p></div></div>)}</div>
   {caption&&<figcaption className={v.cap}>{caption}</figcaption>}
  </figure>;
