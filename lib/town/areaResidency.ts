@@ -55,10 +55,12 @@ export const areaChurnFix=()=>q('pb_area_churn')!=='0';
  *  unless resident bytes pass AIR_RELEASE_OVER x the budget (a release frees memory the next turn refills; releases are past 300 m,
  *  beyond the haze), and an over-budget release is still rate limited to RELEASE_MAX packs a tick unless past 2 x the budget. */
 export const lagArea=()=>q('lag')!=='0'&&q('lag_area')!=='0';
-/** area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; default ON, a correctness fix; `&lag_arearefill=0` or `&lag=0` = the push 9 rules):
+/** area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; DARK since push 11 / rc-lag12 (house rule: nothing new goes ON before a real iPhone has
+ *  run it): default = the push 9 rules, `&lag_arearefill=1` enables the fix (`&lag=0` forces the old rules). FLIP = default ON
+ *  (`!=='0'`) AND remove the island-presence waiver in scripts/dev/release/gate.cjs in the same commit (RC-LAG12-DEC4.md).
  *  resident packs the player needs now (keep ring round the player and its landing prediction, or in view) are urgent = never released,
  *  and under the budget the nearest packs win (planResidency `evict`: a pack in fill range releases packs further away to fit). */
-export const areaRefill=()=>q('lag')!=='0'&&q('lag_arearefill')!=='0';
+export const areaRefill=()=>q('lag')!=='0'&&q('lag_arearefill')==='1';
 export const AREA_FILL_MS=4,AREA_BEAT_BYTES=1048576,AIR_Y=8,FAST_MS=6,AIR_RELEASE_OVER=1.5;
 /** Low-memory residency (release past RELEASE_R, NEAR budget): touch devices (every iPhone / iPad, Android phones); desktop keeps all.
  *  `&pb_area_release=1|0` forces it. */
@@ -165,7 +167,7 @@ const islandPaused=()=>{try{return isVideoPlaying();}catch{return false;}};
  * (RETRY_MIN_MS .. RETRY_MAX_MS), so the flag bought nothing. */
 const offline=()=>false;
 /** Packs holding a missing chunk the player needs NOW: within KEEP_R (ring) or in the walk camera's padded frustum within FILL_R.
- *  area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; `&lag_arearefill=0` = the old rule): RESIDENT packs the player needs now count too
+ *  area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; DARK: `&lag_arearefill=1` = this rule, default = the old rule): RESIDENT packs the player needs now count too
  *  (fetch order only looks at missing packs, so this changes releases, not fetches). planResidency never
  *  releases an urgent pack, so the pack a release would empty in front of the player stays; before, a resident pack in view was
  *  released past 300 m / over the budget, came back as urgent the next tick and squeezed a nearer pack out = the 20 s churn of
