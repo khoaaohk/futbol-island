@@ -8,7 +8,7 @@ import {PrebuiltUnavailable,type PackChunk,type UnavailableReason} from './islan
 
 type Job={res:(c:PackChunk[]|null)=>void;rej:(e:unknown)=>void;w:Worker};
 let pool:Worker[]|null=null,dead=false,next=0,seq=0;const jobs=new Map<number,Job>();const busy=new Map<Worker,number>();
-function size():number{try{const v=Number(new URLSearchParams(location.search).get('pp_workers'));if(v>=1&&v<=4)return Math.round(v);}catch{/* default */}return 2;}
+function size():number{try{const v=Number(new URLSearchParams(location.search).get('pp_workers'));if(v>=1&&v<=4)return Math.round(v);}catch{/* default */}return 1;}/* load2 (Dec 4 2026): LEAN default = 1 worker (real XS q15-pf-lean: safe, same load time as 2); `&pp_workers=2` = the old full setting */
 function start():Worker[]|null{
  if(pool||dead)return pool;
  try{if(typeof Worker!=='function')throw new Error('no Worker');const n=size(),ws:Worker[]=[];
