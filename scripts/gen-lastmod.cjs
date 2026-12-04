@@ -34,9 +34,10 @@ const DEPS=[
  [/^\/exhibits\/./,[X,L+'exhibits.ts',L+'related.ts','components/site/RelatedLinks.tsx']],
  [/^\/(cards|fish|exhibits)$/,[L+'collections.ts']],
  [/^\/books(\/|$)/,[L+'books.ts','lib/books/stories','lib/books/messi.ts','components/site/books']],
- [/^\/learn\/lessons\/./,[L+'lessons.ts','public/lessons',L+'related.ts',...SHARED]],
+ [/^\/learn\/lessons\/./,[L+'lessons.ts','public/lessons',L+'related.ts',L+'lessonExamples.ts'/* b6 (Dec 4 2026): per-lesson worked examples */,...SHARED]],
  [/^\/learn\/soccer-rules\/./,[X,L+'rules.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
  [/^\/learn\/soccer-terms\/./,[X,L+'terms.ts',L+'notesGuides.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
+ [/^\/learn\/soccer-rules\/(soccer-field-markings|goalkeeper-rules|referee-signals)$|^\/learn\/soccer-positions\/(futsal-positions|types-of-(midfielders|defenders|forwards))$/,[L+'explainPages.ts','components/site/visual/GapPageView.tsx','components/site/visual/FieldVisuals.tsx']],/* the explain pages (Dec 4 2026) */
  [/^\/learn\/soccer-positions\/.*-vs-|^\/learn\/soccer-formations\/.*-vs-/,[L+'comparisons.ts',L+'positions.ts',L+'formations.ts','components/site/ComparePage.tsx']],
  [/^\/learn\/soccer-positions\/numbers$/,[L+'positionNumbers.ts',L+'positions.ts',L+'formations.ts',...SHARED]],
  [/^\/learn\/soccer-positions\/./,[X,L+'positions.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'collections.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
@@ -97,6 +98,8 @@ function fingerprint(p,deps){
  const scan=(v,depth)=>{if(!v||typeof v!=='object'||depth>2)return;
   if(Array.isArray(v)){for(const o of v)if(o&&typeof o==='object'&&!Array.isArray(o)&&(o.slug===seg||o.id===seg||o.path===p))hits.push(o);return;}
   if(Object.prototype.hasOwnProperty.call(v,seg)&&typeof v[seg]==='object')hits.push(v[seg]);
+  /* b5 (Dec 4 2026): a family-prefixed key ('soccer-positions/goalkeeper', lib/i18n/es/examples.ts) where the slug is shared */
+  {const seg2=p.split('/').filter(Boolean).slice(-2).join('/');if(seg2!==seg&&Object.prototype.hasOwnProperty.call(v,seg2)&&typeof v[seg2]==='object')hits.push(v[seg2]);}
   for(const x of Object.values(v))if(x&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype&&depth<1)scan(x,depth+1);};
  for(const rel of [...deps,...ES_MODS]){const m=mod(rel);if(m)for(const v of Object.values(m))scan(v,0);}
  if(!hits.length)return null;
@@ -112,7 +115,12 @@ function build(){
  // lib/site/lastmodPins.json (Dec 1 2026): pages whose rendered content is identical to what is live keep the live date even though a
  // family file they share was touched for a sibling page. Remove a pin when its page really changes. Never later than the family date.
  const pins=fs.existsSync(PINS)?JSON.parse(fs.readFileSync(PINS,'utf8')):{};
- for(const {path:p} of [...sitePaths(),...unlisted]){const deps=(DEPS.find(([re])=>re.test(p))||[,[]])[1],fam=dateOf([...routeFiles(p),...deps].sort());
+ const ESX='lib/i18n/es/examples.ts',ESX_KEYS=new Set(Object.keys(load(path.join(root,ESX)).EXAMPLES_ES)),ES_TWIN=load(path.join(root,'lib/i18n/esPaths.ts')).hasEs;
+ for(const {path:p} of [...sitePaths(),...unlisted]){const deps=(DEPS.find(([re])=>re.test(p))||[,[]])[1];let fam=dateOf([...routeFiles(p),...deps].sort());
+  // Dec 4 2026 (not-indexed pass, batch 3): a page whose Spanish twin has its own worked example (lib/i18n/es/examples.ts, keyed by slug)
+  // shares that file's date too, so the shared sitemap date can move when only the Spanish page changed. Its fingerprint still decides.
+  {const parts=p.split('/').filter(Boolean),seg=parts[parts.length-1],seg2=parts.slice(-2).join('/');/* b5: or a family-prefixed key ('soccer-positions/goalkeeper') */
+   if(seg&&(ESX_KEYS.has(seg)||ESX_KEYS.has(seg2))&&ES_TWIN(p)){const dx=dateOf([ESX]);if(dx>fam)fam=dx;}}
   const h=fingerprint(p,deps),pin=pins[p]&&pins[p]<=fam?pins[p]:null;if(!h){out[p]=pin||fam;continue;}
   const d=pin||(prev[p]&&prev[p][0]===h&&prev[p][1]<=fam?prev[p][1]:fam);out[p]=d;entries[p]=[h,d];}
  build.entries=entries;

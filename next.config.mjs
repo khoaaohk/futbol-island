@@ -152,6 +152,12 @@ const cacheStatic = [
   { source: '/games/clips/:file([a-z0-9-]+\\.webm)', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
   { source: '/:dir(voice|stories|music|lessons|museum)/:file(.+\\.(?:m4a|mp3|ogg|opus|wav))', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
   { source: '/:file(manifest\\.webmanifest)', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
+  // Dec 4 2026 (Search Console Nov 29, "Crawled, currently not indexed" 618: only 60 are pages): the rest of the non-page files
+  // Google fetched get the same header: 46 book narration data files (/voice/books/<id>/narration.json), the coach and scan app
+  // manifests (/coach/manifest.webmanifest, /scan/manifest.webmanifest) and the RSS feed (still read as a feed / sitemap).
+  { source: '/voice/:path*/:file([a-z0-9_-]+\\.json)', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
+  { source: '/:dir(coach|scan)/:file(manifest\\.webmanifest)', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
+  { source: '/:file(feed\\.xml)', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
 ];
 // The game is at /play (Nov 3 2026, owner: the feature tour is the home page `/`, the game moved from `/`). /play is prerendered
 // static (CDN-cached). The only query it used to read on the server, ?from=arcade|konbini|museum|shop (spawn outside that door,

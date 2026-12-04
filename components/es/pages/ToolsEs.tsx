@@ -47,6 +47,7 @@ import {TOOL_GROUPS} from '@/lib/site/tools/toolGroups';
 import {MORE_TOOLS_EN} from '@/lib/site/tools/moreTools';
 import {MORE_TOOLS_ES} from '@/lib/i18n/es/moreTools';
 import {moreToolElement} from '@/components/site/tools/moreToolElement';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
 import {DataTable,EsBreadcrumbs,EsPlayEnd,LinkList,QA,QuickAnswer,Section,esCrumbs,esLibCrumbs,type Fact} from '@/components/es/EsParts';
 import {esLd} from './GuidesEs';
 import site from '@/app/(site)/site.module.css';
@@ -302,6 +303,7 @@ function PlannerEs({p}:{p:PlannerPage}){
     <p><b>La regla:</b> minutos de cada uno = jugadores en la cancha × minutos del partido ÷ jugadores del plantel. Con {ex.input.players} jugadores, {ex.input.onField} en la cancha y un partido de {ex.gameMin} minutos, son {ex.input.onField} × {ex.gameMin} ÷ {ex.input.players}, unos {Math.round(ex.fairShare)} minutos cada uno.</p>
    </Section>}
    <Section id="about" title={p.format?`Repartir un partido de ${p.format}`:'Por qué planear los cambios'}>{e.intro.map(x=><p key={x}>{x}</p>)}</Section>
+   {e.example&&<RuleExtraSection x={e.example}/>/* Dec 4 2026 (not-indexed pass b5) */}
    <Section id="why" title="Por qué importan los minutos iguales a estas edades">
     <p>Los niños aprenden el juego jugándolo. Un niño de diez años en la banca no está aprendiendo a recibir un pase bajo presión, y a esa edad nadie puede saber quién será el mejor jugador a los dieciséis: los niños crecen y aprenden a velocidades muy distintas.</p>
     <p>El fútbol infantil de Estados Unidos pasó a los juegos reducidos (7v7, luego 9v9) para que cada niño toque más el balón. Repartir los minutos con justicia sigue la misma idea: más niños, más toques, más fútbol aprendido.{p.format?'':' Muchas ligas recreativas también fijan una parte mínima del partido para cada jugador, así que revisa las reglas de tu liga.'}</p>
@@ -392,6 +394,22 @@ function PrintableEsPage({p}:{p:Printable}){
     <DataTable label={`Formaciones de ${fmt} comparadas`} head={['Formación','Atrás','En el medio','Adelante','Ideal para','Cuidado con']}
      rows={formationsIn(fmt).map(x=>{const f=esFormation(x.slug)!,s=x.shape.split('-').map(Number),mid=s.slice(1,-1).reduce((a,b)=>a+b,0);
       return [<a key={f.slug} href={f.esPath}>{f.shapeEs}</a>,String(s[0]),s.length>2?String(mid):'ninguno',String(s[s.length-1]),f.best,f.watch];})}/>
+   </Section>}
+   {/* Dec 4 2026 (not-indexed pass, Search Console Nov 29: the futsal cheat sheet and the positions chart were not indexed; about
+       360 words of their own): the same blocks as the English page (components/site/tools/PrintableFacts.tsx), from the Spanish
+       formation and position data the site already has. */}
+   {p.kind==='cheat-sheet'&&fmt&&<Section id="who" title="Quién juega dónde en cada forma">
+    <p>{({'7v7':'En esta hoja los números coinciden con los del fútbol 11: el lateral derecho es el 2, el mediocampista central el 8 y el delantero el 9. Así, quien pasa al 9v9 o al fútbol 11 conserva el mismo número para la misma tarea.','9v9':'Con nueve jugadores ya hay tres líneas de verdad. Cuenta los jugadores de cada línea para ver dónde es fuerte cada forma: tres atrás da más seguridad y tres arriba ataca con más gente.','11v11':'Son los números del sistema clásico del 1 al 11: el 1 es el portero y el 9 un delantero en todas las formas, y en las formas con cuatro defensas, del 2 al 5 son los defensas.',futsal:'En futsal las posiciones tienen nombre propio: el cierre atrás, los alas a los lados y el pívot adelante. Las letras de la hoja son esas tareas, y los jugadores cambian mucho de una a otra durante el partido.'} as Record<string,string>)[fmt]} La tabla muestra cada forma de la hoja línea por línea, con el número o la letra de cada punto, y la forma en una frase.</p>
+    <DataTable label={`Quién juega dónde en cada forma de ${fmt}`} head={['Formación','Línea por línea (número en la hoja)','En una frase']}
+     rows={formationsIn(fmt).map(x=>{const f=esFormation(x.slug)!;return [<a key={f.slug} href={f.esPath}>{f.shapeEs}</a>,
+      esLines(x.lines).filter((l,i)=>!/keeper/i.test(x.lines[i].name)).map(l=>`${l.name}: ${l.spots.map(sp=>`${sp.label} ${sp.n}`).join(', ')}`).join(' · '),
+      f.answer.split(/(?<=\.)\s/)[0]];})}/>
+   </Section>}
+   {p.kind==='positions'&&<Section id="numbers" title="Los números del 1 al 11, uno por uno">
+    <p>En la costumbre de los entrenadores, el 1 es el portero, del 2 al 5 son los defensas y el 9 es el delantero centro. Es una costumbre, no una regla: un jugador puede llevar cualquier número, y algunos países usan los números de otra manera. Esta tabla es la hoja en palabras, con un enlace a la página de cada posición.</p>
+    <DataTable label="Posiciones del fútbol por número" head={['Número','Posición','Nombre corto en la hoja']}
+     rows={(()=>{const f=esFormation('11v11-4-3-3')!,en=place(f.lines),es=place(esLines(f.lines));return en.map((s,i)=>({s,e:es[i]})).sort((a,b)=>Number(a.s.n)-Number(b.s.n)).map(({s,e})=>{const ps=ES_POSITIONS().find(x=>x.slug===s.pos);
+      return [String(s.n),ps?<a key={s.n} href={ps.esPath}>{ps.name}</a>:'',e.label];});})()}/>
    </Section>}
    <Section id="use" title="Cómo la usan los entrenadores">{e.use.map(x=><p key={x}>{x}</p>)}</Section>
   <KeepReading lang="es" title="Ve más allá" groups={[{id:'related',links:links([...p.links.map(l=>esLink(l.path,{key:true})),esLink(PRINTABLES_HUB_PATH,{name:'Todos los diagramas de cancha para imprimir'})])}]}/>

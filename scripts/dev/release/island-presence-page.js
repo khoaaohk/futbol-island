@@ -123,6 +123,21 @@
       requestAnimationFrame(tick);
     });
   };
+  // area-refill (Dec 4 2026): EMPTY island-chunk slots near the player (a released / never refilled pack: the mesh is there, visible, with
+  // no vertices). ring = sphere edge within `ring` m of the player (KEEP_R 150); view = in the game camera's frustum within `far` m;
+  // n200 = centre within 200 m + radius (the phone script's 414-chunk set). Per pack (window.__fiAreaWhy, when the build has it).
+  window.__ipEmpty = function (ring, far) {
+    const F = window.__fi2; if (!F || !F.player) return null; const q = F.player.root.position, cam = F.camera;
+    try { cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); } catch (e) {}
+    const pl = planes(cam), out = { x: Math.round(q.x), z: Math.round(q.z), ring: 0, view: 0, n200: 0, keys: [] };
+    for (const c of chunkList(F)) { if (c.filled || !c.slot) continue; const d = Math.hypot(c.c.x - q.x, c.c.z - q.z);
+      const inRing = d - c.r <= (ring || 150), inView = d - c.r <= (far || 220) && inF(pl, c.c, c.r), n200 = d < 200 + c.r;
+      if (inRing) out.ring++; if (inView) out.view++; if (n200) out.n200++;
+      if (inRing || inView) out.keys.push([c.o.name.slice(CHUNK.length), Math.round(d - c.r), inRing ? 'ring' : 'view']); }
+    out.why = typeof window.__fiAreaWhy === 'function' ? window.__fiAreaWhy(out.keys.map(k => k[0])) : null; out.keys = out.keys.slice(0, 12);
+    out.area = window.__fiArea ? (({ phase, resident, residentMB, pending, queue, fills, releases }) => ({ phase, resident, residentMB: +(residentMB || 0).toFixed(1), pending, queue, fills, releases }))(window.__fiArea()) : null;
+    return out;
+  };
   // --sabotage self-test: hide (mode 'hide') or dispose (mode 'dispose') every chunk mesh within r of (x,z): the missing-town failure
   window.__ipSabotage = function (x, z, r, mode) {
     const F = window.__fi2; let n = 0;

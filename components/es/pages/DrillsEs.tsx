@@ -1,4 +1,6 @@
 import KeepReading from '@/components/site/KeepReading';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
+import {esExample} from '@/lib/i18n/es/examples';
 import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import {AppLink} from '@/components/site/tools/ToolParts';
 import {withMesh} from '@/lib/site/mesh';
@@ -113,6 +115,7 @@ export function DrillEsPage({d}:{d:EsDrill}){
   </Section>
   <Section id="mistakes" title={ES_UI.mistakes}><Bullets items={d.mistakes}/></Section>
   <Section id="game" title="Por qué importa en un partido"><p>{d.game}</p></Section>
+  {esExample(d.slug)&&<RuleExtraSection x={esExample(d.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   <EsCoachNotes name={d.name} notes={{coach:'',match:'',ages:d.ageNotes}}/>
   {d.home&&<Section id="home" title="Hazlo en casa"><p>{d.home}</p></Section>}
   <QA id="faq" title={`Preguntas sobre: ${d.name}`} faq={d.faq}/>
@@ -146,6 +149,7 @@ export function DrillGuideEsPage({g}:{g:EsDrillGuide}){
    <p>{featured.answer} <a href={featured.esPath}>Mira el ejercicio completo</a>.</p>
   </Section>
   {sections(g.after)}
+  {esExample(g.slug)&&<RuleExtraSection x={esExample(g.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   {plans.length>0&&<Section id="plans" title={`Planes de entrenamiento ${g.age}`}><LinkList links={plans}/></Section>}
   <QA id="faq" title={`Preguntas sobre: ${g.name.toLowerCase()}`} faq={g.faq}/>
   <KeepReading lang="es" groups={withMesh([{id:'related',links:[...others,...esDrillLinks(g.links),allDrills(),{path:P().path,name:P().h1,line:P().blurb}]}],g.path,'es')}/>
@@ -214,6 +218,7 @@ export function PlanEsPage({p}:{p:EsPlan}){
    </Section>
   </div>
   <div className={styles.noPrint}>
+   {esExample(p.slug)&&<RuleExtraSection x={esExample(p.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 6) */}
    <Section id="structure" title="Cómo está hecho este plan"><p>{PPP_LINE_ES}</p><p>Para imprimir este plan en una página, usa la opción Imprimir de tu navegador.</p></Section>
    <Section id="drills" title="Ejercicios de este plan">
     <EsGridFigure id="s0" scene={shown.scene} image={diagramUrl(shown.picture)}/>

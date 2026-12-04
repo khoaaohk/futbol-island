@@ -66,17 +66,28 @@ export function GoalStrip({lang='en'}:{lang?:Lang}){
 export type PitchSpot={id:string;abbr:string;name:string;job:string;x:number;y:number;also?:string;href?:string;/** a twin dot (the second CB, RB, RW) links to this row instead of having its own */to?:string};
 /** An 11v11 pitch (attacking up) with one dot per position. Each dot links to its row below (#pos-<id>), which lights up
  *  (CSS :target): tap a position to see its job. Without CSS or with a screen reader it is a list of links and a list. */
-export function PositionPitch({spots,title,desc,lang='en',more}:{spots:readonly PitchSpot[];title:string;desc:string;lang?:Lang;more?:string}){
- const W=240,H=340,M=10,X=(x:number)=>M+x/100*(W-2*M),Y=(y:number)=>H-M-y/100*(H-2*M);
+export function PositionPitch({spots,title,desc,lang='en',more,court}:{spots:readonly PitchSpot[];title:string;desc:string;lang?:Lang;more?:string;
+ /** Dec 4 2026: 'futsal' draws a 20 x 40 m futsal court (FIFA Futsal Law 1: 6 m penalty area, marks at 6 m and 10 m) instead of the field */court?:'futsal'}){
+ const W=240,H=340,M=10,F=court==='futsal',CM=40/* the court's side margin: 20 x 40 m at 8 px a metre */;
+ const X=(x:number)=>F?CM+x/100*(W-2*CM):M+x/100*(W-2*M),Y=(y:number)=>H-M-y/100*(H-2*M);
  const line={fill:'none',stroke:PAPER,strokeWidth:2,strokeOpacity:.85} as const,cx=W/2;
+ const futsalEnd=(top:boolean)=>{const k=8,g=top?M:H-M,s=top?1:-1,p=1.58*k,r=6*k;
+  return <g key={top?'t':'b'}><path {...line} d={`M${cx-p-r} ${g}A${r} ${r} 0 0 ${top?0:1} ${cx-p} ${g+s*r}H${cx+p}A${r} ${r} 0 0 ${top?0:1} ${cx+p+r} ${g}`}/>
+   <circle cx={cx} cy={g+s*6*k} r={2} fill={PAPER}/><circle cx={cx} cy={g+s*10*k} r={2} fill={PAPER}/></g>;};
  return <div className={v.posWrap} data-visual="position-pitch">
   <svg className={v.posSvg} viewBox={`0 0 ${W} ${H}`} role="group" aria-labelledby="pp-t pp-d">
    <title id="pp-t">{title}</title><desc id="pp-d">{desc}</desc>
    <rect x={0} y={0} width={W} height={H} rx={14} fill={GRASS}/>
+   {F?<>
+    <rect {...line} x={CM} y={M} width={W-2*CM} height={H-2*M}/>
+    <line {...line} x1={CM} x2={W-CM} y1={H/2} y2={H/2}/><circle {...line} cx={cx} cy={H/2} r={24}/>
+    {futsalEnd(true)}{futsalEnd(false)}
+   </>:<>
    <rect {...line} x={M} y={M} width={W-2*M} height={H-2*M}/>
    <line {...line} x1={M} x2={W-M} y1={H/2} y2={H/2}/><circle {...line} cx={cx} cy={H/2} r={28}/>
    <rect {...line} x={cx-62} y={M} width={124} height={50}/><rect {...line} x={cx-62} y={H-M-50} width={124} height={50}/>
    <rect {...line} x={cx-26} y={M} width={52} height={18}/><rect {...line} x={cx-26} y={H-M-18} width={52} height={18}/>
+   </>}
    {spots.map(s=><a key={s.id} href={`#pos-${s.to??s.id}`} className={v.dot} aria-label={`${s.abbr}: ${s.name}`}>
     <circle cx={X(s.x)} cy={Y(s.y)} r={17} fill={s.id==='gk'?PAPER:GOLD} stroke={INK} strokeWidth={1.5}/>
     <text x={X(s.x)} y={Y(s.y)} dy=".35em" textAnchor="middle" fontSize={s.abbr.length>3?9.5:11.5} fontWeight={800} fill={INK} fontFamily="system-ui,-apple-system,sans-serif">{s.abbr}</text>

@@ -22,6 +22,8 @@ import {ES_UI} from '@/lib/i18n/es/ui';
 import {ES_HUBS} from '@/lib/i18n/es/registry';
 import {ES_LESSON_HUB_PATHS,ES_LESSON_HUBS,esHub,TEAM_SIZES_ES,type EsHub} from '@/lib/i18n/es/hubs';
 import {CHART_FIELDS_ES,CHARTS_ES,LINKS_ES} from '@/lib/i18n/es/charts';
+import {esExample} from '@/lib/i18n/es/examples';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
 import {SAFE_FACTS_ES,SAFE_FAQ_ES,SAFE_GUIDE_ES,SAFE_TRUST_LINE_ES,ES_SAFE_GUIDE} from '@/lib/i18n/es/safety';
 import {Promises,ShortFaq,TrustTiles} from '@/components/site/PageParts';
 import {safePromises,SAFE_TRUST_ES} from '@/components/site/SafeLook';
@@ -114,6 +116,8 @@ function TeamSizesEs(){
   <LinkList links={links}/>
  </Section>;
 }
+/** Dec 4 2026 (not-indexed pass, batch 3): /es/learn/7v7-9v9-11v11's own worked example, after the comparison table. */
+function TeamSizesExampleEs(){const x=esExample('7v7-9v9-11v11');return x?<RuleExtraSection x={x}/>:null;}
 
 // ---- size charts ------------------------------------------------------------------------------------------------------------------
 function ChartEsPage({slug}:{slug:string}){
@@ -135,6 +139,7 @@ function ChartEsPage({slug}:{slug:string}){
    <div className={styles.pair}>{fields.map((f,i)=><div key={f.title}><h3 className={styles.h3}>{f.title}</h3><EsSceneDiagram id={`f${i}`} scene={f} small/></div>)}</div>
   </Section>}
   {c.sections.map((s,i)=><Section key={s.id} id={s.id} title={e.sections[i].title}><Bullets items={e.sections[i].items}/></Section>)}
+  {esExample(c.slug)&&<RuleExtraSection x={esExample(c.slug)!}/>/* Dec 4 2026 (not-indexed pass, batch 3) */}
   <QA id="faq" title={`Preguntas sobre: ${e.crumb.toLowerCase()}`} faq={e.faq}/>
   <KeepReading lang="es" groups={[{id:'lessons',label:'Lección gratis',icon:'steps',links:esLessonLinks(c.lessons)},{id:'related',links:related}]}/>
   <EsGuideEnd checked={FAMILY_CHECKED.sizes}/>
@@ -172,7 +177,8 @@ const CHART_BY_PATH=new Map(CHARTS.map(c=>[c.path,c.slug]));
 export function hubsEsRoute(enPath:string):EsRoute|null{
  if(ES_LESSON_HUB_PATHS.includes(enPath)){
   const slug=enPath.replace(/^\/learn\//,''),h=esHub(slug)!;
-  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<TeamSizesEs/>:null;
+  const own=slug!=='7v7-9v9-11v11'?esExample(slug):null;/* Dec 4 2026 (not-indexed pass b5): a lesson hub's own worked example */
+  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<><TeamSizesEs/><TeamSizesExampleEs/></>:own?<RuleExtraSection x={own}/>:null;
   return {meta:()=>esMeta(h.title,h.description,enPath),render:()=><LessonHubEs hub={h} extra={slug==='futsal-for-kids'?[sec('futsal-more','Reglas y formaciones')]:slug==='7v7-9v9-11v11'?[sec('compare','Comparados')]:[]}>{extra}</LessonHubEs>};
  }
  const chart=CHART_BY_PATH.get(enPath);

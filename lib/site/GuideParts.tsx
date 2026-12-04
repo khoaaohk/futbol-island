@@ -139,12 +139,15 @@ export function CoachNotesSection({name,notes}:{name:string;notes:{coach?:string
  </section>;
 }
 
-/** Nov 23 2026 (SEO deep round): a rule page's optional extra section (lib/site/rules.ts RuleExtra): numbered steps or a table. */
-export function RuleExtraSection({x}:{x:{id:string;title:string;intro?:string;steps?:readonly string[];head?:readonly string[];rows?:readonly (readonly string[])[];note?:string}}){
+/** Nov 23 2026 (SEO deep round): a rule page's optional extra section (lib/site/rules.ts RuleExtra): numbered steps or a table.
+ *  Dec 4 2026: also renders a page's own `example` (worked match example) on rule, term, position, formation, plan and quiz pages. */
+export function RuleExtraSection({x}:{x:{id:string;title:string;intro?:string;steps?:readonly string[];head?:readonly string[];rows?:readonly (readonly string[])[];note?:string;paras?:readonly string[];links?:readonly {path:string;name:string}[]}}){
  return <Section id={x.id} title={x.title}>
   {x.intro&&<p>{x.intro}</p>}
   {x.steps&&<ol>{x.steps.map(s=><li key={s}>{s}</li>)}</ol>}
   {x.head&&x.rows&&<DataTable label={x.title} head={x.head} rows={x.rows}/>}
+  {x.paras?.map(t=><p key={t}>{t}</p>)/* Dec 4 2026 (not-indexed pass, batch 2): a page's own worked example, after its steps or table */}
+  {x.links&&x.links.length>0&&<ul>{x.links.map(l=><li key={l.path}><a href={l.path}>{l.name}</a></li>)}</ul>}
   {x.note&&<p className={styles.caption}>{x.note}</p>}
  </Section>;
 }

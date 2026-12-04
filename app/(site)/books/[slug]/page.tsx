@@ -5,7 +5,7 @@ import {notFound} from 'next/navigation';
 import JsonLd from '@/components/seo/JsonLd';
 import Breadcrumbs from '@/components/site/Breadcrumbs';
 import {QA} from '@/components/site/LessonHub';
-import {CheckedLine,PlayEnd,QuickAnswer,type Fact} from '@/lib/site/GuideParts';
+import {CheckedLine,PlayEnd,QuickAnswer,RuleExtraSection,type Fact} from '@/lib/site/GuideParts';
 import {BOOKS_PATH,BUILT_BOOKS,bookBySlug,bookDescription,bookIntro,bookKeyFacts,bookLd,bookLinks,bookPath,bookStoryLine,readerBook,type SiteBook} from '@/lib/site/books';
 import {bookGameLink} from '@/lib/site/crossLinks';
 import {cardPath} from '@/lib/site/cards';
@@ -91,6 +91,7 @@ export default function BookPage({params}:{params:{slug:string}}){
    <h2 className={styles.h2} id="about">About this book</h2>
    <p>{intro.who} {intro.tail&&<>In six short chapters: {intro.tail} </>}{intro.lesson} It is written for children aged 7 to 12, takes about four minutes to read, and Coach Bella can read it aloud.{intro.guide&&intro.role&&<> To learn the position, read <a href={intro.guide.path}>{intro.guide.name.toLowerCase()}</a> on the pitch.</>}</p>
   </section>
+  {book.page.young&&<RuleExtraSection x={book.page.young}/>/* Dec 4 2026 (not-indexed pass b5): what the book gives a young player to try */}
   {/* SEO batch F (Nov 25 2026): the key facts as one table (born, country, position, clubs, famous for), each from the book's own checked facts */}
   <FactTable id="key-facts" title={`${book.title} facts for kids`} label={`Key facts about ${book.player}`} head={['Fact','Detail']} rows={keyFactRows(book)}
    intro={<>The key facts about {book.player} that this book’s sources confirm. A fact the sources do not state is left out.</>}/>

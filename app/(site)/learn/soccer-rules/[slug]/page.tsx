@@ -78,6 +78,7 @@ export default function RulePage({params}:{params:{slug:string}}){
     :<SceneDiagram id="s0" scene={r.scenes[0]} image={diagramUrl(r.picture)} animate={moving?r.name.toLowerCase():undefined}/>}
   </Section>
   {r.extra&&<RuleExtraSection x={r.extra}/>}
+  {r.example&&<RuleExtraSection x={r.example}/>/* Dec 4 2026 (not-indexed pass): the page's own worked example */}
   {cards&&<CardRulesGame c={CARD_RULES}/>}
   {cards&&<CardHistory/>/* Nov 26 2026 (SEO lift + visual pass): the cards' history and Try it row, lib/site/visualExtras.ts */}
   {play&&<RulePlayGame c={play}/>}

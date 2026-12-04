@@ -11,6 +11,7 @@ import {booksForCollection,collectionTopicLinks} from '@/lib/site/crossLinks';
 import styles from '@/app/(site)/site.module.css';
 import {CardThumbGrid} from '@/components/site/cards/GameCard';
 import {libraryCrumbs} from '@/lib/site/libraryPath';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
 const CARD_PAGE=/^\/cards\/\d+$/;
 /**
  * A collection hub (lib/site/collections.ts, Nov 15 2026): breadcrumb, h1, short intro, one list per group, the guide pages that
@@ -48,6 +49,7 @@ export default function CollectionHub({parent,slug,siblings}:{parent:'cards'|'fi
    rows={[...c.groups.map((g,i)=>({label:g.title,value:<><a href={`#${g.id??`g-${i}`}`}>{g.links.length} {parent==='cards'?(g.links.length===1?'card':'cards'):(g.links.length===1?'animal':'animals')}</a>{g.line?<>: {g.line.replace(/\.$/,'')}</>:null}</>})),
     ...(bks.length?[{label:'Pop-up books',value:<>{bks.slice(0,4).map((b,i)=><span key={b.path}>{i?', ':''}<a href={b.path}>{b.name}</a></span>)}{bks.length>4?<>, and <a href="#learn-more">{bks.length-4} more</a></>:null}</>}]:[]),
     ...c.learn.slice(0,1).map(l=>({label:'Learn',value:<><a href={l.path}>{l.name}</a>: {l.line.replace(/\.$/,'')}</>}))]}/>
+  {c.example&&<RuleExtraSection x={c.example}/>/* Dec 4 2026 (not-indexed pass b5) */}
   {c.groups.map((g,i)=>{const id=g.id??`g-${i}`;return <section key={id} className={styles.section} aria-labelledby={id}>
    <h2 className={`${styles.h2} ${tgt.target}`} id={id}>{g.title} <span className={styles.count}>({g.links.length})</span></h2>
    {g.line&&<p>{g.line}</p>}

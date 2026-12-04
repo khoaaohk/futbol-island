@@ -4,6 +4,7 @@ import {FISH_SPOTS,type FishSpecies} from '@/lib/town/fishing/fishCatalog';
 import {ROLE_LABELS} from '@/lib/town/cardCollection';
 import {WOMEN,WORLD_CUP_COACHES,WORLD_CUP_FUTSAL,WORLD_CUP_MEN,WORLD_CUP_WOMEN} from './cardGroups';
 import type {LinkGroup,SiteLink} from './related';
+import type {RuleExtra} from './rules';
 /**
  * Collection hubs (SEO, Nov 15 2026): pages that group the long tail of /cards/<n> and /fish/<id> by something people search
  * for ("famous strikers", "women's football legends", "World Cup winners", "sharks"), so each deep page has a topical parent
@@ -14,7 +15,8 @@ import type {LinkGroup,SiteLink} from './related';
  * (lib/site/related.ts) and the matching position guide. tests/seo-links.cjs checks all of it.
  */
 export type Collection={slug:string;path:string;parent:'cards'|'fish';crumb:string;h1:string;title:string;description:string;blurb:string;
- intro:string;more?:string;learn:{path:string;name:string;line:string}[];groups:LinkGroup[]};
+ intro:string;more?:string;learn:{path:string;name:string;line:string}[];groups:LinkGroup[];
+ /** Optional (Dec 4 2026, not-indexed pass b5): the hub's own section, from the cards' checked data (GuideParts RuleExtraSection) */example?:RuleExtra};
 /** When the hubs' content last changed (sitemap lastmod and CollectionPage dateModified). */
 export const COLLECTIONS_UPDATED='2026-11-15';
 const P='/learn/soccer-positions/';
@@ -44,7 +46,18 @@ export const CARD_COLLECTIONS:readonly Collection[]=([
   description:n=>`${n} famous wingers on Futbol Island player cards: the fast, wide attackers who dribble, cross and score, from today and all time.`,
   blurb:n=>`${n} wingers, today’s and all-time`,
   intro:'A winger attacks down the left or right side of the field. Wingers stretch the other team, dribble past defenders and cross the ball into the box. These are the wingers in the card binder.',
-  learn:[{path:P+'winger',name:'Winger in soccer',line:'Where the winger stands and three habits to practise'}],groups:eraGroups(role('winger'),'wingers')},
+  learn:[{path:P+'winger',name:'Winger in soccer',line:'Where the winger stands and three habits to practise'}],groups:eraGroups(role('winger'),'wingers'),
+  /* Dec 4 2026 (not-indexed pass b5): this hub's own section, each move from that winger's card (#175, #68, #19, #260, #110) */
+  example:{id:'beat-the-full-back',title:'Five ways to beat a full-back, from five winger cards',
+   intro:'Every winger card ends with one thing to copy. Put five of them side by side and you have the main ways a winger gets past a full-back.',
+   head:['Winger','The move on the card','When it works'],
+   rows:[['Stanley Matthews','Take on the full-back, reach the byline, cut the ball back across goal','The full-back backs off and leaves room down the line'],
+    ['Garrincha','Fake one way with your body, then go the other way fast','The defender is square on and leaning'],
+    ['Arjen Robben','From the right wing, cut inside onto the left foot and shoot','You play on the side opposite your stronger foot'],
+    ['Caroline Graham Hansen','Slow down to tempt the defender into a tackle, then burst past','The defender is close and keen to win the ball'],
+    ['Luís Figo','Beat the defender, then look up before you cross','You are past your man and teammates are arriving in the box']],
+   paras:['Matthews and Robben both played on the right wing and did opposite things: one went outside to cross, the other came inside to shoot. A full-back who knows which one you like can stop it, so the best wingers learn two of these moves and pick one after looking at the defender.'],
+   links:[{path:'/learn/soccer-terms/cutback',name:'The cutback, Matthews’ ball from the byline'},{path:'/learn/soccer-drills/one-v-one-to-end-zones',name:'1v1 to end zones: a drill for taking on a defender'},{path:'/learn/soccer-drills/crossing-and-finishing',name:'Crossing and finishing drill'}]}},
  {slug:'midfielders',crumb:'Midfielders',h1:'Famous midfielders: player cards',title:'Famous Midfielders for Kids: Player Cards',
   description:n=>`${n} famous midfielders on Futbol Island player cards: the passers and playmakers who link defense and attack, today and all time.`,
   blurb:n=>`${n} midfielders, today’s and all-time`,
@@ -68,7 +81,18 @@ export const CARD_COLLECTIONS:readonly Collection[]=([
   blurb:n=>`${n} head coaches, today’s and all-time`,
   intro:'A head coach picks the team, chooses the formation and plans how the team will play. Some of these coaches were great players too. These are the coach cards in the binder.',
   learn:[{path:'/learn/soccer-formations',name:'Soccer formations',line:'The shapes coaches choose, with diagrams'},{path:'/learn/soccer-practice-plans',name:'Soccer practice plans',line:'Ready-made sessions for youth coaches'}],
-  groups:eraGroups(SITE_CARDS.filter(c=>c.coach),'coaches')},
+  groups:eraGroups(SITE_CARDS.filter(c=>c.coach),'coaches'),
+  /* Dec 4 2026 (not-indexed pass b5): this hub's own section, every line from the coach cards (#426, #428, #429, #441, #422, #196/#407, #232/#429) */
+  example:{id:'coach-ideas',title:'Five coaches, five ideas: what their cards say',
+   intro:'A coach card does not show goals or saves. It shows how the coach wanted the team to play. Here are five very different ideas from the binder.',
+   head:['Coach','Known for, on the card','A trophy on the card'],
+   rows:[['Rinus Michels','Total Football: the whole team presses high and players swap positions','European Cup 1971 with Ajax; Euro 1988 with the Netherlands'],
+    ['Arrigo Sacchi','Compact zonal pressing and the offside trap','European Cup 1989 and 1990 with AC Milan, though he never played professionally'],
+    ['Johan Cruyff','Rondos, keeping the ball and an attacking 3-4-3','Barcelona’s first European Cup, in 1992'],
+    ['Valeriy Lobanovskyi','Planning with data, and a task for every player','Cup Winners’ Cup 1975 and 1986 with Dynamo Kyiv'],
+    ['Sarina Wiegman','Clear player roles and smart substitutions','Euro 2017 with the Netherlands; Euro 2022 and Euro 2025 with England']],
+   paras:['Two people in the binder have two cards. Zinedine Zidane has a player card (#196) and a coach card (#407): he won the 1998 World Cup as a player, then three Champions Leagues in a row as Real Madrid’s coach. Johan Cruyff has a winger card (#232) and a coach card (#429). As a player he is famous for the Cruyff turn; as a coach, for rondos and possession.'],
+   links:[{path:'/learn/soccer-drills/rondo-3v1',name:'The 3v1 rondo, the drill Cruyff’s teams were built on'},{path:'/learn/soccer-terms/offside-trap',name:'The offside trap, Sacchi’s favourite weapon'},{path:'/learn/soccer-terms/pressing',name:'Pressing as a team, for kids'}]}},
  {slug:'futsal',crumb:'Futsal stars',h1:'Futsal stars: player cards',title:'Futsal Stars: Famous Futsal Player Cards',
   description:n=>`${n} futsal stars on Futbol Island player cards: goleiros, fixos, alas and pivôs, the players who made five-a-side football famous.`,
   blurb:n=>`${n} goleiros, fixos, alas and pivôs`,
@@ -80,6 +104,19 @@ export const CARD_COLLECTIONS:readonly Collection[]=([
   blurb:n=>`${n} players and coaches`,
   intro:'Women have played football for more than 100 years. These cards are some of the best women players and coaches ever, from the first Women’s World Cup in 1991 to today’s Ballon d’Or winners.',
   learn:[{path:'/cards/world-cup-winners',name:'World Cup winners',line:'Cards of players and coaches who won a World Cup'}],
+  /* Dec 4 2026 (not-indexed pass b5): this hub's own section, every record from that player's or coach's card (#290, #275, #287, #282, #272, #248, #449) */
+  example:{id:'records',title:'Records and firsts on these cards',
+   intro:'Every line here comes from a card in the binder. Some of these records are for any player, man or woman.',
+   head:['Card','The record or first'],
+   rows:[['Michelle Akers','Ten goals at the first Women’s World Cup, in 1991, including both goals in the final'],
+    ['Marta','The all-time top scorer at Women’s World Cups, with 17 goals, and FIFA World Player of the Year six times'],
+    ['Formiga','Seven World Cups, a record for any player, man or woman'],
+    ['Christine Sinclair','190 goals for Canada, more international goals than any other player, man or woman'],
+    ['Ada Hegerberg','The first women’s Ballon d’Or, in 2018, and the top scorer in Champions League history'],
+    ['Aitana Bonmatí','The Ballon d’Or three years in a row: 2023, 2024 and 2025'],
+    ['Jill Ellis','Two Women’s World Cups in a row as the USA’s coach, in 2015 and 2019']],
+   paras:['Four of these players also have a free pop-up story on Futbol Island: Marta, Formiga, Christine Sinclair and Ada Hegerberg. The books tell what a card has no room for, such as Formiga being born at a time when girls in Brazil were not allowed to play.'],
+   links:[{path:'/books/formiga',name:'Formiga’s story: the ant who never stopped'},{path:'/books/sinclair',name:'Christine Sinclair’s story: heartbreak, then gold'},{path:'/learn/quizzes/womens-world-cup-quiz',name:'Women’s World Cup quiz'}]},
   groups:WOMEN_GROUPS.map(([title,roles])=>({title,links:WOMEN_CARDS.filter(c=>roles.includes(c.role)).map(cardLink)}))},
  {slug:'world-cup-winners',crumb:'World Cup winners',h1:'World Cup winners: player cards',title:'World Cup Winners: Player and Coach Cards',
   description:n=>`${n} World Cup winners on Futbol Island cards: men’s, women’s and futsal World Cup champions, and the coaches who led them.`,

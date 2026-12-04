@@ -10,6 +10,7 @@ import {breadcrumbLd,pageMeta} from '@/lib/site/seo';
 import {fileUrl,PRINTABLES,printableBySlug} from '@/lib/site/tools/printables';
 import {POSITION_SHEET_PAGES,positionSheetBySlug} from '@/lib/site/tools/positionSheets';
 import PositionSheetView from '@/components/site/tools/PositionSheetView';
+import PrintableFacts from '@/components/site/tools/PrintableFacts';
 import {printableLd,PRINTABLES_HUB,toolCrumbs} from '@/lib/site/tools/registry';
 import site from '../../../site.module.css';
 import t from '@/components/site/tools/tools.module.css';
@@ -57,6 +58,7 @@ export default function PrintablePage({params}:{params:{sheet:string}}){
      rows={formationsIn(p.format).map(f=>{const n=f.shape.split('-').map(Number),mid=n.slice(1,-1).reduce((a,b)=>a+b,0);
       return [<a key={f.slug} href={f.path}>{f.shape}</a>,String(n[0]),n.length>2?String(mid):'none',String(n[n.length-1]),f.best,f.watch];})}/>
    </Section>}
+   <PrintableFacts p={p}/>{/* Dec 4 2026 (not-indexed pass): one block of real content per sheet */}
    <Section id="use" title="How coaches use it">{p.use.map(x=><p key={x}>{x}</p>)}</Section>
    <KeepReading title="Go further" groups={[{id:'related',links:[...p.links,{path:PRINTABLES_HUB.path,name:'All printable field diagrams',line:PRINTABLES_HUB.blurb}]}]}/>
    <GuideEnd sticky={false}/>
