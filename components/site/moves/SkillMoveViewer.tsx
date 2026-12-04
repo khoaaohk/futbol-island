@@ -246,7 +246,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
-  const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View=view;const goal={theta,phi,radius};let gliding=false;
+  const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();const _shotA=new T.Vector3(),_shotB=new T.Vector3();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View=view;const goal={theta,phi,radius};let gliding=false;
   // Default framing (owner, Nov 26 2026: "zoom out more to see the entire move"): fitted from the move's own extents, so every
   // move frames itself. The points: the bean (a 0.7 m wide, 1.7 m tall box) along its whole root path, the ball along its path,
   // the run-out after the move (the tail's eased travel), and the ghost defender. Fitted per view to the frame's SAFE area: the
@@ -373,9 +373,11 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);},
    /** Stills tool (_recovery-nov20/skill-moves/tools/stills.cjs): the pose at progress p in a view, framed by the view's own fitted
        default (the whole move) times k (k < 1 moves in), the extras on or off; returns a WebP data URL of the canvas. */
-   shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean;air?:boolean;stepArrows?:boolean}){stop();playingNow=false;setPlaying(false);
+   shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean;air?:boolean;stepArrows?:boolean;/** Dec 4 2026 (B1 item 4): 'bean' aims the camera at the bean + ball of THIS frame (keeps the view's direction), `dist` metres away */target?:'bean';dist?:number}){stop();playingNow=false;setPlaying(false);
     if(o.air!==undefined){airOn=o.air;airMesh.visible=o.air;}if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined){uFeetOn=o.feet;pathMat.uniforms.uFeet.value=o.feet?1:0;}if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
-    seekTo(o.p);reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);render();return canvas.toDataURL('image/webp',.9);},
+    seekTo(o.p);reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);
+    if(o.target==='bean'){const r=_shotA,bp=_shotB;rig.root.getWorldPosition(r);ball.getWorldPosition(bp);r.multiplyScalar(.55).addScaledVector(bp,.45);r.y=.55;target.copy(r);goalT.copy(r);if(o.dist)radius=goal.radius=o.dist;placeCamera();camera.updateMatrixWorld(true);}
+    render();return canvas.toDataURL('image/webp',.9);},
    get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));},get stepStarts(){return steps.map(x=>x.p);},get side(){return sd;}};
   return()=>{disposed=true;stop();cancelAnimationFrame(once);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);
    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',moveP);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('wheel',wheel);
