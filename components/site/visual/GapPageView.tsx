@@ -32,7 +32,7 @@ const NAV:Record<string,[en:string,es:string]>={pitch:['Tap a position','Toca un
  moves:['Moves by type','Movimientos por tipo'],when:['Which type when','Cuál usar y cuándo'],'what-to-say':['What to say','Qué decir'],games:['3 possession games','3 juegos de posesión'],
  'try-at-practice':['Try it at practice','En el entrenamiento'],
  /* Dec 4 2026: the explain pages (lib/site/explainPages.ts) */
- diagram:['Tap a number','Toca un número'],sizes:['Sizes','Medidas'],'line-rules':['Rules about lines','Reglas de las líneas'],court:['Tap a position','Toca una posición'],names:['The names','Los nombres'],
+ markings:['Tap a number','Toca un número'],sizes:['Sizes','Medidas'],'line-rules':['Rules about lines','Reglas de las líneas'],court:['Tap a position','Toca una posición'],names:['The names','Los nombres'],
  shapes:['By formation','Por sistema'],'with-ball':['With the ball','Con el balón'],flying:['Flying goalkeeper','Portero-jugador'],compare:['Side by side','Lado a lado'],formations:['By formation','Por sistema'],
  'which-suits':['Which suits you','Cuál te va'],where:['Where hands are OK','Dónde usar las manos'],'keeper-rules':['The rules','Las reglas'],protect:['Protecting the keeper','Proteger al portero'],'more-rules':['More rules','Más reglas'],
  referee:['Referee signals','Señales del árbitro'],assistants:['Flag signals','Señales con bandera'],'all-signals':['All signals','Todas las señales'],whistle:['The whistle','El silbato'],
@@ -48,7 +48,7 @@ function Block({b,lang}:{b:GapBlock;lang:Lang}){
   case 'list':return <VSection id={b.id} title={b.title}>{intro}<ul>{b.items.map(t=><li key={t}>{t}</li>)}</ul></VSection>;
   case 'callout':return <Callout id={b.id} title={b.title} items={b.items} text={b.text} tone={b.tone}/>;
   case 'markings':return <VSection id={b.id} title={b.title}>{intro}<FieldMarkings items={b.items.map(m=>({...m,href:m.href&&L(lang,m.href)}))} title={b.figTitle} desc={b.figDesc} more={b.more}/></VSection>;
-  case 'signals':return <VSection id={b.id} title={b.title}>{intro}<RefSignals items={b.items} caption={b.caption}/></VSection>;
+  case 'signals':return <VSection id={b.id} title={b.title}>{/* intro in a div: the signal cards take the full width, not the figure-beside-text split (site.module.css) */}{intro&&<div>{intro}</div>}<RefSignals items={b.items} caption={b.caption}/></VSection>;
   case 'scale':return <VSection id={b.id} title={b.title}>{intro}<CourtInField caption={b.caption} lang={lang}/></VSection>;
  }
 }

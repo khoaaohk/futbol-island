@@ -66,9 +66,9 @@ const MARKINGS:GapPage={key:'soccer-field-markings',path:L.markings.path,hub:RUL
  desc:'Soccer field markings on a to-scale diagram: touchlines, halfway line, center circle, penalty area, six-yard box, penalty arc and corner arc, with sizes.',
  h1:'Soccer field markings: every line on the field and what it is for',
  answer:'A soccer field has a halfway line, a center circle, a penalty area and a smaller goal area at each end, a penalty mark with an arc, and a quarter circle in each corner, all inside the touchlines and goal lines. The Laws of the Game fix their sizes: the center circle and the penalty arc have a radius of 9.15 m (10 yards), the penalty area reaches 16.5 m (18 yards) out and the goal area 5.5 m (6 yards).',
- facts:[{icon:'diagram',label:'Diagram',value:'Tap a number',href:'#diagram'},{icon:'ruler',label:'Center circle',value:'9.15 m (10 yd)',href:'#sizes'},{icon:'goal',label:'Penalty mark',value:'11 m (12 yd)',href:'#sizes'},{icon:'quiz',label:'Quick quiz',value:'3 questions',href:'#quiz'}],
+ facts:[{icon:'diagram',label:'Diagram',value:'Tap a number',href:'#markings'},{icon:'ruler',label:'Center circle',value:'9.15 m (10 yd)',href:'#sizes'},{icon:'goal',label:'Penalty mark',value:'11 m (12 yd)',href:'#sizes'},{icon:'quiz',label:'Quick quiz',value:'3 questions',href:'#quiz'}],
  blocks:[
-  {k:'markings',id:'diagram',title:'Tap a number to see each marking',intro:'The field is drawn to scale: 105 x 68 m, the size used for many top matches, attacking up. Tap or click a number to jump to what that line is for.',
+  {k:'markings',id:'markings',title:'Tap a number to see each marking',intro:'The field is drawn to scale: 105 x 68 m, the size used for many top matches, attacking up. Tap or click a number to jump to what that line is for.',
    items:MARKS,figTitle:'Soccer field markings, to scale',figDesc:'A 105 by 68 metre soccer field with every marking numbered: touchlines, goal lines, halfway line, center circle and mark, penalty area, goal area, penalty mark, penalty arc, corner arcs, goals and corner flags.',
    more:'The lines are part of the areas they mark, so a ball on the line is still inside.'},
   {k:'table',id:'sizes',title:'Soccer field marking sizes',head:['Marking','Metres','Yards and feet'],rows:[
