@@ -58,6 +58,21 @@ test('(b) the file round-trips exactly; deterministic; bad files are refused',as
  await refuse(bin.subarray(0,bin.length>>1),'a truncated file');
  console.log(`  ok   file raw ${(bin.length/1024).toFixed(0)} KB, gzip ${(zlib.gzipSync(bin,{level:9}).length/1024).toFixed(0)} KB; flipped byte / grid / version / truncated refused`);});
 
+test('(c0) push 8: shore ships DARK: default = today\'s single-task bake and no shore-field download; &lag_shore=1 = on',async()=>{
+ const LS=loader('?pb_town=1')('lib/lagSwitches.ts');assert(LS.LAG_DEFAULT_OFF.includes('shore'),'shore in LAG_DEFAULT_OFF');
+ assert.equal(LS.lagOn('shore','?pb_town=1'),false);assert.equal(LS.lagOn('shore','?lag_shore=1'),true);assert.equal(LS.lagOn('shore','?lag_shore=1&lag=0'),false);
+ {const L=loader('?pb_town=1',{document:{}}),TB=L('lib/town/townBake.ts'),S=L('lib/graphics/islandShore.ts');
+  TB.setTownBake({v:TB.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);
+  const g=new T.Group(),o=S.createIslandShore(g);let how=null;o.bake(null,null,h=>{how=h;});
+  assert.equal(how,'sync','default: done inside bake()');assert.equal(o.stats.path,'sync');assert(o.field&&g.children.length>0);o.dispose();}
+ // the 817 KB download is started only behind the switch (the manifest step), and the file promise is the only way the shore reads it
+ const pb=fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),i=pb.indexOf("files['shore-field']");
+ assert(i>0);assert.equal(pb.split("files['shore-field']").length,2,'one reader of the shore-field entry');
+ assert(/if\(town&&lagOn\('shore'\)\)\{[^\n]*files\['shore-field'\]/.test(pb),'the shore-field entry is read only inside the lag_shore branch');
+ assert.equal((pb.match(/setShoreFieldFile\(/g)||[]).length,1,'one setShoreFieldFile call');
+ const j=pb.indexOf('setShoreFieldFile('),k=pb.indexOf("if(town&&lagOn('shore'))");assert(j>k&&j<pb.indexOf('\n',pb.indexOf('\n',k)+1)+400,'setShoreFieldFile inside the gated branch');
+ console.log('  ok   default: shore off, sync bake, download gated; &lag_shore=1 on');});
+
 test('(c) wiring: lag_shore=0 = one synchronous task; default = made ahead, bake applies it',async()=>{
  // the switch off: today's path (one task, inside bake())
  {const L=loader('?pb_town=1&lag_shore=0',{document:{}}),TB=L('lib/town/townBake.ts'),S=L('lib/graphics/islandShore.ts');
@@ -65,19 +80,19 @@ test('(c) wiring: lag_shore=0 = one synchronous task; default = made ahead, bake
   const g=new T.Group(),o=S.createIslandShore(g);let how=null;o.bake(null,null,h=>{how=h;});
   assert.equal(how,'sync','done called inside bake()');assert.equal(o.stats.path,'sync');assert(o.field&&g.children.length>0,'strip + field in at once');o.dispose();}
  // default: the field is made in slices from the planes as the shore object is created (the world build), the bake applies it
- {const L=loader('?pb_town=1',{document:{}}),TB=L('lib/town/townBake.ts'),S=L('lib/graphics/islandShore.ts'),C=L('lib/graphics/shoreFieldCodec.ts');
+ {const L=loader('?pb_town=1&lag_shore=1',{document:{}}),TB=L('lib/town/townBake.ts'),S=L('lib/graphics/islandShore.ts'),C=L('lib/graphics/shoreFieldCodec.ts');
   TB.setTownBake({v:TB.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);
   const g=new T.Group(),o=S.createIslandShore(g);let how=null;const done=new Promise(r=>o.bake(null,null,h=>{how=h;r();}));
   assert.equal(how,null,'not in the bake task');assert.equal(o.field,null,'readers take null until it is in');await done;
   assert.equal(how,'ahead');const ref=stepsField(S,planes).field;assert.equal(g.children.length,ref.tiles.length);o.dispose();
   // ... and with the file: decoded, not computed
-  const L2=loader('?pb_town=1',{document:{}}),TB2=L2('lib/town/townBake.ts'),S2=L2('lib/graphics/islandShore.ts'),C2=L2('lib/graphics/shoreFieldCodec.ts');
+  const L2=loader('?pb_town=1&lag_shore=1',{document:{}}),TB2=L2('lib/town/townBake.ts'),S2=L2('lib/graphics/islandShore.ts'),C2=L2('lib/graphics/shoreFieldCodec.ts');
   TB2.setTownBake({v:TB2.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);
   const {field,quads}=stepsField(S2,planes,{quads:true});TB2.setShoreFieldFile(Promise.resolve(C2.encodeShoreField(field,quads,S2.SHORE_GRID,S2.SHORE_LEVELS,'x')));
   const logs=[];L2('lib/loadBeacon.ts');const g2=new T.Group(),o2=S2.createIslandShore(g2);await new Promise(r=>o2.bake(null,null,h=>{how=h;r();}));
   assert.equal(how,'ahead');assert.equal(g2.children.length,field.tiles.length);void logs;void C;o2.dispose();
   // a broken file: falls back to the planes, same result
-  const L3=loader('?pb_town=1',{document:{}}),TB3=L3('lib/town/townBake.ts'),S3=L3('lib/graphics/islandShore.ts');
+  const L3=loader('?pb_town=1&lag_shore=1',{document:{}}),TB3=L3('lib/town/townBake.ts'),S3=L3('lib/graphics/islandShore.ts');
   TB3.setTownBake({v:TB3.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);TB3.setShoreFieldFile(Promise.reject(new Error('offline')));
   const g3=new T.Group(),o3=S3.createIslandShore(g3);await new Promise(r=>o3.bake(null,null,()=>r()));assert.equal(g3.children.length,field.tiles.length,'offline file -> computed from the planes');o3.dispose();}
  const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/world\.islandShore\.bake\(renderer,scene,how=>\{beacon\('shore:baked '\+how\)/,'Town beacons shore:baked when the field is in');
