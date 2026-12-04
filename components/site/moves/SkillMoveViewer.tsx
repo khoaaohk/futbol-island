@@ -34,8 +34,9 @@ const VIEWS:View[]=['front','side','behind','top'];
  *  run-in). From Side the bean turned and ran AWAY from the camera after the cut and the chasing ghost filled the foreground; from
  *  here the run-in crosses the screen one way and the exit comes back across and TOWARD the camera (the cut reads as a V), and the
  *  defender stays on the far side of the bean the whole clip. */
-type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>};
-const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}}},stepover:{view:'behind'},bodyFeint:{view:'side'},insideCut:{view:'behind',adj:{behind:{dt:.85,phi:.9}}},outsideCut:{view:'side'}};
+/** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger). */
+type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number};
+const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}},box:.7},stepover:{view:'behind'},bodyFeint:{view:'side'},insideCut:{view:'behind',adj:{behind:{dt:.85,phi:.9}},box:.85},outsideCut:{view:'side'}};
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 const BEHIND={dt:.2,phi:.86};
 // Owner Nov 26 2026: the house bean wears no hair and no hat in the viewer (the brown cap hid the head's shape and tilt).
@@ -306,7 +307,8 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const followAt=(o:T.Vector3)=>{if(!track.length)return o.set(0,0,0);
    if(tail>0&&trackTail.length){const q=trackTail[Math.min(trackTail.length-1,Math.max(0,Math.round(runo.t*60)-1))];return o.set(q.x,0,q.z);}
    const f=p*(track.length-1),i=Math.min(track.length-1,Math.floor(f)),u=f-i,a=track[i],c=track[Math.min(track.length-1,i+1)];return o.set(a.x+(c.x-a.x)*u,0,a.z+(c.z-a.z)*u);};
-  const FOLLOW_BOX:T.Vector3[]=[];for(const x of [-.85,.85])for(const z of [-.85,.85])for(const y of [0,1.45])FOLLOW_BOX.push(new T.Vector3(x,y,z));
+  // (dec4j, audit dec4b croqueta on a phone: the bean a third of the frame in its high front view) a move may shrink the window (Cam.box)
+  const FOLLOW_BOX:T.Vector3[]=[],fb=.85*((clip?undefined:MOVE_CAM[move!]?.box)??1);for(const x of [-fb,fb])for(const z of [-fb,fb])for(const y of [0,1.45])FOLLOW_BOX.push(new T.Vector3(x,y,z));
   const followOn=()=>!clip&&(el.clientWidth||0)>0&&el.clientWidth<640;const followOff=new T.Vector3(),_fw=new T.Vector3();
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
    const m=.1;return {lo:Math.min(-.2,-1+2*(bar+10)/h+m),hi:Math.max(.2,1-2*top/h-m),mx:1-m*h/w};};
