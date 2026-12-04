@@ -823,6 +823,17 @@ User: "some of the edges are not looking great. there's gaps" (close-up of a bea
 - **Cost:** no per-frame CPU, no new draws, textures or passes; a few vertex-shader ops and one extra float attribute per strip vertex; island strip 54,126 → 54,812 triangles. Phone 4× profile (production build, GPU timer medians; this host drifts ±1 ms, bimodal): North Beach GPU 1.65/1.66 → 1.65/1.02 ms, draws 46 → 45, triangles 40.1k → 37.9k; spawn 2.99/1.85 → 2.98/2.98 ms (noise), draws 220 → 221, triangles +0.16%; fishing West Cove 1.42/2.51 → 2.35/2.34 ms, draws 106–110 → 106, triangles +0.19%; Sharks Beach 2.76/1.71 → 1.64/1.64 ms, draws 89 → 86–89.
 - **Validation:** `npx tsc --noEmit`, full `npm test` (with `app/bits-lab` aside), `scripts/check-fishing-browser.cjs mobile west-cove` and `desktop sharks-beach`; before/after close-ups at North Beach, West Cove, Palm Coast, the Ferry Dock, East Pier, Sharks Beach and the causeway (island and fishing views, phone and desktop, day/sunset/night) in the session scratchpad `shore-seams/`. Side effect: the tiny flat tide-line pebbles on the causeway banks now sit under the wet-sand band (they were the row of "teeth" there).
 
+## Shore field pre-baked / sliced (`lag_shore`) — December 3, 2026 (branch shore-prebake, not deployed)
+
+The island shore bake (lib/graphics/islandShore.ts) was one 610-700 ms main-thread task ~0.9 s after `game:interactive` on a real iPhone XS.
+It is now a list of resumable steps: the island bake writes the finished field losslessly (`/island/p/shore-field-*.bin.gz`,
+lib/graphics/shoreFieldCodec.ts, 817 KB gzip), the device downloads it beside the packs and decodes it in ~5 ms slices behind the cover;
+without it the same steps run in slices (from the town-shore planes, or after the top-down GPU render on the device path). The bake
+then only makes the GPU objects (4 ms WebKit, 14 ms Chrome 4x). Same field values (checksum `1a55a7f3:5366844` on both paths in WebKit
+and Chrome). Longest stall in the 5 s after interactive, headless: WebKit iPhone 237 -> 56 ms, Chrome Pixel 4x 1018 -> 139 ms, desktop
+270 -> 52 ms; time to controllable unchanged. Not a real-phone or thermal measurement. `&lag_shore=0` = the old single task.
+Details: .claude/worktrees/_recovery-nov20/SHORE-PREBAKE-DEC3.md.
+
 ## Island-wide moving water ("tier B") — October 12, 2026 (local, not deployed)
 
 User-approved follow-up to the fishing water: "moving and washing ashore", "more realistic", "while keeping heat down", in an Animal Crossing style everywhere.
