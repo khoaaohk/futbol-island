@@ -55,11 +55,15 @@ export function createGhostDefender(){
  const base=poseGeometry(POSES.set),targets=(['lunge','leanX','chase','wide'] as const).map(k=>poseGeometry(POSES[k]));
  base.morphAttributes.position=targets.map(t=>t.getAttribute('position') as T.BufferAttribute);
  base.morphAttributes.normal=targets.map(t=>t.getAttribute('normal') as T.BufferAttribute);
+ // (dec4i, audit V3) uFade 0..1: the body thins to a faint Fresnel outline while the ghost stands between the camera and the
+ // bean / ball (the viewer sets it per frame), so the move stays visible and the defender is still there to beat.
+ const fade={value:0};
  const mat=new T.MeshLambertMaterial({color:'#5468d8',emissive:'#1f2c7a',transparent:true,opacity:.3,depthWrite:false,depthFunc:T.LessEqualDepth});
  // Fresnel edge: the rim of the silhouette is denser and a little deeper in colour, so the shape reads on any background.
  mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
   float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.1,.14,.42),rim*.55);gl_FragColor.a=min(1.,gl_FragColor.a*(.75+2.1*rim));`);};
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.1,.14,.42),rim*.55);gl_FragColor.a=min(1.,gl_FragColor.a*(.75*(1.-.88*uFade)+2.1*rim*(1.-.45*uFade)));`);
+  sh.uniforms.uFade=fade;sh.fragmentShader='uniform float uFade;\n'+sh.fragmentShader;};
  const depth=new T.MeshBasicMaterial({colorWrite:false});
  const group=new T.Group(),pre=new T.Mesh(base,depth),col=new T.Mesh(base,mat);pre.renderOrder=2;col.renderOrder=3;group.add(pre,col);
  const infl=[0,0,0,0];pre.morphTargetInfluences=infl;col.morphTargetInfluences=infl;
@@ -70,5 +74,7 @@ export function createGhostDefender(){
    // lean is toward start-frame +x (side applied); the geometry's leanX target leans toward local +x, which the side mirror
    // flips: local = lean·side·cos(face) (the facing's sideways part)
    infl[0]=d.lunge;infl[1]=d.lean*side*Math.cos(d.face);infl[2]=d.chase;infl[3]=d.wide??0;},
+  /** 0 = full ghost, 1 = faint outline (it hides the move from this camera) */
+  fade(k:number){fade.value=k;},
   dispose(){base.dispose();targets.forEach(t=>t.dispose());mat.dispose();depth.dispose();}};
 }

@@ -255,7 +255,15 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=3;if(clip)scene.add(glowSprite);
   let ghostOn=defender;
   const dg={x:0,z:1.5,face:Math.PI,lunge:0,lean:0,chase:0,wide:0};
-  const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=dg.wide=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;};
+  const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=dg.wide=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;ghostDef.fade(ghostOn?ghostCover():0);};
+  // (dec4i, audit V3) How much the ghost hides the move from the camera, 0..1, a continuous function of this frame's geometry (a
+  // still or a seek gives the same value): the ghost is nearer the camera than the bean / ball and its body overlaps them on screen.
+  const _gc=new T.Vector3(),_gp=new T.Vector3(),_gq=new T.Vector3();
+  const ghostCover=()=>{if(!ghost)return 0;camera.updateMatrixWorld();_gc.set(dg.x*sd,.75,dg.z);ghost.getWorldPosition(_gc);_gc.y=.75;
+   const dG=_gc.distanceTo(camera.position),tx=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect,half=.42/(Math.max(.5,dG)*tx);_gp.copy(_gc).project(camera);let k=0;
+   for(const [x,y,z] of [[rig.root.position.x,.45,rig.root.position.z],[bp.x,bp.y,bp.z]]){_gq.set(x,y,z);const dB=_gq.distanceTo(camera.position);_gq.project(camera);
+    const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,camera.aspect)*.6)/half,sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
+    k=Math.max(k,sm(1.35,.75,nd)*sm(-.05,.35,dB-dG));}return k;};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
   const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();const _shotA=new T.Vector3(),_shotB=new T.Vector3();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View=view;const goal={theta,phi,radius};let gliding=false;
@@ -319,7 +327,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    ball.position.set(bp.x+bq.x,Math.max(bp.y+bq.y,.19),bp.z+bq.z);ballBlob.position.set(ball.position.x,-.003,ball.position.z);
    if(process.env.NODE_ENV!=='production'&&Math.abs(p-netLog)>.02){netLog=p;console.debug(`[move viewer] clearance net: ${(over*1000).toFixed(1)} mm at p ${p.toFixed(3)}${tail>0?' (run-out)':''}`);}
   };
-  const render=()=>{placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
+  const render=()=>{placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
