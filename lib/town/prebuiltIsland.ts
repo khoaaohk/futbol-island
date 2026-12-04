@@ -8,7 +8,7 @@ import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './are
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
-import type {WorldDataV1} from './prebuiltData';import {townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {lagOn} from '../lagSwitches';
+import type {WorldDataV1} from './prebuiltData';import {townBakeOn,setTownBake,setShoreFieldFile} from './townBake';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
 import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop,createLazyBackdrop,primeBackdropColors,type BackdropSourceInfo,type FishingBackdrop} from '../graphics/fishingBackdrop';
 import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr,earlyKeptTris} from '../graphics/geometryCopies';import {VENDING_MACHINES} from './vendingCatalog';
