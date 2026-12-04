@@ -28,17 +28,18 @@ const R = loadTs('lib/town/areaResidency.ts', { './islandPacks': IP, './areaPack
   '../graphics/paceBudget': { PACE_PHONE: {}, PACE_DESKTOP: {}, paceSliceBytes: () => 1 } });
 const spheres = new Map(meta.map(c => [c.key, c.sphere])), packOf = new Map(); for (const p of raw.packs) for (const k of p.chunks) packOf.set(k, p.id);
 const filled = new Set();
+let LANDED = -1; const relAfter = new Set();
 const TRACE = process.env.TRACE ? new Set(process.env.TRACE.split(",")) : null, ev = [];
-const api = { spheres, filled: k => filled.has(k), fill: c => { if (filled.has(c.key)) return -1; filled.add(c.key); if (TRACE && (TRACE.has("all") ? T > 270000 : TRACE.has(packOf.get(c.key)))) ev.push(["fill", packOf.get(c.key), T]); return 1000; }, flush: () => {}, release: k => { if (!filled.has(k)) return 0; filled.delete(k); if (TRACE && (TRACE.has("all") ? T > 270000 : TRACE.has(packOf.get(k)))) ev.push(["rel", packOf.get(k), T]); return 1000; } };
+const api = { spheres, filled: k => filled.has(k), fill: c => { if (filled.has(c.key)) return -1; filled.add(c.key); if (TRACE && (TRACE.has("all") ? T > 270000 : TRACE.has(packOf.get(c.key)))) ev.push(["fill", packOf.get(c.key), T]); return 1000; }, flush: () => {}, release: k => { if (!filled.has(k)) return 0; filled.delete(k); if (LANDED >= 0 && T > LANDED + 20000) relAfter.add(packOf.get(k)); if (TRACE && (TRACE.has("all") ? T > 270000 : TRACE.has(packOf.get(k)))) ev.push(["rel", packOf.get(k), T]); return 1000; } };
 // the arrival (spawn set + globals) is in; phase 2 from there
 const glob = raw.packs.filter(p => p.area === 'global').map(p => p.id), arr = new Set([...raw.arrival.spawn.packs, ...glob]);
 for (const id of arr) for (const k of raw.packs.find(p => p.id === id).chunks) filled.add(k);
 const view = { ...raw, packs: raw.packs.filter(p => arr.has(p.id)), full: raw };
 R.beginAreaResidency(view, [...arr], api);
-let px = 103, pz = -20, py = 0;
+let px = 103, pz = -20, py = 0, mover = null;
 async function step(ms) { // 50 ms frames: Town's areaFrame, the plan timer every 400 ms, fetch timers; uploads run synchronously (no rAF)
   const end = T + ms;
-  while (T < end) { T += 50; R.areaFrame(px, pz, py, false); if (T % 400 === 0) R.planTick();
+  while (T < end) { T += 50; if (mover) mover(); R.areaFrame(px, pz, py, false); if (T % 400 === 0) R.planTick();
     for (let i = 0; i < timers.length; i++) if (timers[i].at <= T) { const t = timers.splice(i--, 1)[0]; t.f(); }
     await null; await null; }
 }
@@ -62,11 +63,12 @@ function inventory(tag) {
   // fly back to the start and come down
   for (;;) { const [tx, tz] = START, d = Math.hypot(tx - px, tz - pz); if (d < 1) break; const s = Math.min(d, V * 0.05); px += (tx - px) / d * s; pz += (tz - pz) / d * s; py = Math.max(0, Math.min(py, d / 4)); await step(50); }
   py = 0; res.metres = Math.round(metres);
-  res.landed = inventory('landed');
+  res.landed = inventory('landed'); LANDED = T;
   for (const [tag, ms] of [['+2', 2000], ['+10', 8000], ['+30', 20000], ['+60', 30000], ['+120', 60000]]) {
-    if (STAND === 'walk') { const a = T / 3000; px = START[0] + 20 * Math.cos(a); pz = START[1] + 20 * Math.sin(a); }
+    if (STAND === 'walk' && !mover) { const t1 = T; mover = () => { const a = (T - t1) / 6000; px = START[0] - 30 + 30 * Math.cos(a); pz = START[1] + 30 * Math.sin(a); }; } // 5 m/s, a 30 m circle
     await step(ms); res[tag] = inventory(tag); }
+  res.churn = [...relAfter]; // packs released later than 20 s after the landing (a player standing / walking a small loop)
   if (JSONOUT) { console.log(JSON.stringify(res)); return; }
   for (const k of ['start', 'landed', '+2', '+10', '+30', '+60', '+120']) { const r = res[k]; console.log(`${k.padEnd(7)} empty ring ${r.ring} view ${r.view} near200 ${r.near200} | resident ${r.resident} ${r.residentMB}MB pending ${r.pending} | ${Object.entries(r.packs).slice(0, 8).map(([id, v]) => `${id}:${v.n}@${v.d}${v.w[0]}`).join(' ')}`); }
-  console.log('flight', res.metres, 'm', 'landed at', res.landed.t); if (TRACE) { const seen = new Set(); console.log(ev.filter(e => { const k = e.join(); const kk = e[0] + e[1] + Math.round(e[2] / 1000); if (seen.has(kk)) return false; seen.add(kk); return true; }).map(e => e[0] + ' ' + e[1] + ' ' + (e[2] / 1000).toFixed(1)).join(' | ')); }
+  console.log('flight', res.metres, 'm', 'landed at', res.landed.t, 'released after +20 s:', res.churn.join(',') || 'none'); if (TRACE) { const seen = new Set(); console.log(ev.filter(e => { const k = e.join(); const kk = e[0] + e[1] + Math.round(e[2] / 1000); if (seen.has(kk)) return false; seen.add(kk); return true; }).map(e => e[0] + ' ' + e[1] + ' ' + (e[2] / 1000).toFixed(1)).join(' | ')); }
 })();

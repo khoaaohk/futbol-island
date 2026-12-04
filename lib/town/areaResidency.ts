@@ -151,7 +151,7 @@ export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const
  return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,...S.stats,popLog:S.popLog.slice(-12)};}
 
 export function areaWhy(keys:readonly string[]){const of=new Map<string,string>();for(const p of S.packs)for(const k of p.chunks)of.set(k,p.id);
- const urg=S.api&&S.phase!=='off'?urgentPacks(S.train?TRAIN_LEAD_S:WALK_LEAD_S):new Set<string>(),out:Record<string,{n:number;resident:boolean;pending:boolean;queued:boolean;urgent:boolean;failed:number;ageS:number|null}>={};
+ const urg=S.api&&S.phase!=='off'?urgentPacks():new Set<string>(),out:Record<string,{n:number;resident:boolean;pending:boolean;queued:boolean;urgent:boolean;failed:number;ageS:number|null}>={};
  for(const k of keys){const id=of.get(k)??'?';const o=out[id]??(out[id]={n:0,resident:S.resident.has(id),pending:S.pending.has(id),queued:S.queue.some(j=>j.pack===id),urgent:urg.has(id),failed:S.fails.get(id)?.n??0,ageS:S.filledAt.has(id)?Math.round((now()-S.filledAt.get(id)!)/1000):null});o.n++;}
  return out;}
 
@@ -165,17 +165,24 @@ const islandPaused=()=>{try{return isVideoPlaying();}catch{return false;}};
  * (RETRY_MIN_MS .. RETRY_MAX_MS), so the flag bought nothing. */
 const offline=()=>false;
 /** Packs holding a missing chunk the player needs NOW: within KEEP_R (ring) or in the walk camera's padded frustum within FILL_R.
- *  area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; `&lag_arearefill=0` = the old rule): RESIDENT packs the player needs now count too, and
- *  the ring is also taken round where the player will be (the lead prediction: the landing spot of a flight). planResidency never
+ *  area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; `&lag_arearefill=0` = the old rule): RESIDENT packs the player needs now count too
+ *  (fetch order only looks at missing packs, so this changes releases, not fetches). planResidency never
  *  releases an urgent pack, so the pack a release would empty in front of the player stays; before, a resident pack in view was
  *  released past 300 m / over the budget, came back as urgent the next tick and squeezed a nearer pack out = the 20 s churn of
  *  emptied town chunks after a long flight (iPhone 13 / XS, 6 of 414). */
-function urgentPacks(lead:number):Set<string>{
+function urgentPacks():Set<string>{
  const out=new Set<string>(),api=S.api;if(!api||!Number.isFinite(S.px))return out;const all=areaRefill();
- const pose=followPose(S.px,S.pz,S.py,{far:FILL_R}),pl=frustumPlanes(pose),fx=S.px+S.vx*lead,fz=S.pz+S.vz*lead;
+ const pose=followPose(S.px,S.pz,S.py,{far:FILL_R}),pl=frustumPlanes(pose);
  for(const p of S.packs){if((!all&&S.resident.has(p.id))||!p.tile)continue;
-  for(const k of p.chunks){const s=api.spheres.get(k);if(!s)continue;const d=Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3];
-   if(d<=KEEP_R||(all&&Math.hypot(s[0]-fx,s[2]-fz)-s[3]<=KEEP_R)||sphereInFrustum(pl,s[0],s[1],s[2],s[3])){out.add(p.id);break;}}}
+  for(const k of p.chunks){const s=api.spheres.get(k);if(!s)continue;const d=Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3];if(d<=KEEP_R||sphereInFrustum(pl,s[0],s[1],s[2],s[3])){out.add(p.id);break;}}}
+ return out;
+}
+/** area-refill: RESIDENT packs with a chunk within KEEP_R of where the player will be `lead` s ahead (the landing spot of a flight):
+ *  never released (protected like a travel hold's set); not fetched early because of it (no budget bypass while flying). */
+function landingKeep(lead:number):Set<string>{
+ const out=new Set<string>(),api=S.api;if(!api||!areaRefill()||!Number.isFinite(S.px))return out;const fx=S.px+S.vx*lead,fz=S.pz+S.vz*lead;
+ for(const p of S.packs){if(!S.resident.has(p.id)||!p.tile)continue;
+  for(const k of p.chunks){const s=api.spheres.get(k);if(s&&Math.hypot(s[0]-fx,s[2]-fz)-s[3]<=KEEP_R){out.add(p.id);break;}}}
  return out;
 }
 export function planTick(){
@@ -187,10 +194,10 @@ export function planTick(){
  if(!S.holds.length)pill(false);
  if(hidden()||islandPaused())return;
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
- const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks(lead);for(const h of S.holds)for(const id of h.packs)urgent.add(id);
+ const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
  // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
  // in: the player is still at the departure point, so the budget release would otherwise free the destination's packs first
- const protect=new Set<string>();for(const h of S.holds)for(const id of h.all)protect.add(id);if(t<S.guard.until)for(const id of S.guard.packs)protect.add(id);
+ const protect=landingKeep(lead);for(const h of S.holds)for(const id of h.all)protect.add(id);if(t<S.guard.until)for(const id of S.guard.packs)protect.add(id);
  const plan=planResidency({packs:S.packs,resident:S.resident,pending:S.pending,px,pz,vx:S.vx,vz:S.vz,lead,
   extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep,evict:areaRefill()&&!airborne(),
   young:S.churn?new Set([...youngPacks(t),...protect]):protect,...(S.churn?{pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
