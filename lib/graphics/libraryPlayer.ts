@@ -635,7 +635,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   const spineResponse=new Float64Array(36);
   const bodyResponse=new Float64Array(132),supportResponse=new Float64Array(4);
   // Body mechanics (BEAN_MOTION): drive-lean envelope (one poseResponse channel), the bob last applied, the step squash flag.
-  const BRAKE_RATE=18;const gaitResponse=new Float64Array(2),brakeResponse=new Float64Array(2);let bobNow=0,stepSqOn=false;
+  const BRAKE_RATE=18;const gaitResponse=new Float64Array(2),brakeResponse=new Float64Array(2),gaitHandResponse=new Float64Array(6);let bobNow=0,stepSqOn=false;
   const mathS=new Float64Array(MS_size); // maths phase 1 state (lib/graphics/beanMath.ts)
   let stridePersonality=1; // mathS[MS_drop]: m the hips ride lower so the stance leg reaches the Froude stride
   // The maths passes are their own functions: update() must stay under V8's 60 KB optimising limit (tests/rig-optimizable.cjs).
@@ -1442,7 +1442,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // A skill move owns its footwork (its keyframed steps were timed on the short stride).
     // (dec4e) ...and hands it back through the critically damped skill weight (C1), not on the frame the move ends: the gait's
     // bob / stride switched on in one frame at the hand-over (fake shot p 1.08: an 8 mm bob step, pelvis A5 11 mm).
-    const fwdGait=M2?smooth((gaitFwd-.75)/.2)*(MA?1-skillW:skilling?0:1):0;
+    // (dec4e) A move that has let go of BOTH legs (no support leg, no keyed leg: a run-round, an exit sprint) runs on the real
+    // forward gait too: the short skill stride at 3-4 m/s made the nutmeg's run hop (pelvis +-40 mm, both boots down at once).
+    const skillLegs=skilling&&(skillSupport!==0||react[REACT.leg]>1e-5||react[REACT.leg+6]>1e-5);
+    const gaitHand=poseResponse(gaitHandResponse,0,skillLegs?0:1,dt,20,discontinuity||!!sample||rideBase);
+    const fwdGait=M2?smooth((gaitFwd-.75)/.2)*(MA?gaitHand:skilling?0:1):0;
     if(M2)stride*=1+BM.strideRun*run*(1-compact)*fwdGait*(motion?.dribbling?BM.strideDribble:1);
     // Maths phase 1 (6.2): Froude-scaled gait. Stride, duty factor, flight and bob follow from speed and LEG LENGTH (world metres:
     // rig leg x profile legs x root scale), so a kid takes shorter, quicker steps for free. The touch, drive, cut and opening
@@ -1552,7 +1556,12 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     const plantQ=plantSide!==0&&plantTotal>0?1-plantTimer/plantTotal:0,plantRaw=plantSide!==0?smooth(plantQ/.3)*(1-smooth((plantQ-.55)/.45)):0,
       // Maths phase 1: a plant cut short (the cut began, the boot let go) used to drop its blend in one frame, and the balance arms with it
       // (a 50 to 65 degree shoulder snap). The blend now lets go over 1/8 s (linear in time: the same at any frame rate).
-      plantBlend=MA&&!hardReset?(mathS[MS_plant]=Math.max(plantRaw,mathS[MS_plant]-8*dt)):plantRaw;
+      plantBlend0=MA&&!hardReset?(mathS[MS_plant]=Math.max(plantRaw,mathS[MS_plant]-8*dt)):plantRaw;
+    // (dec4e) ...and is drawn through a critically damped response (C1 both ways): a plant that starts mid-run or is cut short
+    // stepped the sink 2 cm in a frame (nutmeg run-round p .78, head 24 mm). Library rig only.
+    const plantBlend=poseResponse(gaitHandResponse,1,plantBlend0,dt,26,hardReset);
+    // The side the plant leans to is filtered WITH it (plantSide flips / clears in one frame while the drawn blend is still easing).
+    const plantSided=poseResponse(gaitHandResponse,2,plantSide*plantBlend0,dt,26,hardReset);
     // BRAKE: a hard stop plants the front foot ahead and the rear foot under the hips.
     const braking=footLocked[0]&&footLocked[1]&&plantSide===0&&recoveryRemaining===0;
     // Feet are anchored around where the body will come to REST (raw speed and deceleration), not
@@ -1675,10 +1684,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     pelvisY=pelvis.position.y;
     bodyDbg[0]=brake;bodyDbg[1]=busy?1:0;bodyDbg[2]=skillW;bodyDbg[3]=lean;bodyDbg[4]=sitBack;bodyDbg[5]=effort;bodyDbg[6]=amount;bodyDbg[7]=action;bodyDbg[8]=sink;bodyDbg[9]=crouch;bodyDbg[10]=bobNow;bodyDbg[11]=skilling?1:0;
     torso.position.x = reduced||rideBase?0:-balanceShift*.3;
-    pelvis.rotation.set(lean*.35-spinePulse*.3, hipLead-coil*(M2?BM.pelvisCoil:.5)-agilityFlow*.35+openingSide*opening*.22+cutPreparation*.055 + receive*.14*kickSide - plantSide*.2*plantBlend*defensive, -bank*.3 + plantSide*.06*plantBlend+weightShift*(M2?BM.hipDrop:.012));
+    pelvis.rotation.set(lean*.35-spinePulse*.3, hipLead-coil*(M2?BM.pelvisCoil:.5)-agilityFlow*.35+openingSide*opening*.22+cutPreparation*.055 + receive*.14*kickSide - .2*plantSided*defensive, -bank*.3 + .06*plantSided+weightShift*(M2?BM.hipDrop:.012));
     torso.rotation.set(lean*.65 + spinePulse + .08*receive - .035*action,
       chestCoil*(1.3+.5*(1-brake))+agilityFlow+cutLean*.65-openingSide*opening*.12+sideways*.1*backpedal + (turn*.08+turnLead)*effort - hipLead*BM.chestTrail - .12*receive*kickSide - Math.sin(kick*Math.PI*2)*.13*action*kickSide,
-      -bank-cutLean-agilityFlow*.25 + chestSway - sideways*.085*shuffle + weightShift*.045 - turnBalance*.35 - kickSide*.07*action + plantSide*.16*plantBlend);
+      -bank-cutLean-agilityFlow*.25 + chestSway - sideways*.085*shuffle + weightShift*.045 - turnBalance*.35 - kickSide*.07*action + .16*plantSided);
     head.rotation.y = reduced ? 0 : (M2?T.MathUtils.clamp(turn*BM.headLead,-BM.headLeadMax,BM.headLeadMax):T.MathUtils.clamp(turn*.25,-.25,.25))*amount + Math.sin(time*.7+seed)*.05*(1-amount);
     head.rotation.x = -lean*.72 - .02*effort + .04*receive - .06*backpedal - .05*readyBlend*(1-amount) - (reduced?0:Math.sin(phase*2-.4)*.012*effort);
     if(action>0){(()=>{

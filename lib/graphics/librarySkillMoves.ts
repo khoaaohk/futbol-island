@@ -105,6 +105,12 @@ type MoveDef={
   heading?:K;travelX?:K;travelZ?:K;ball?:BallKey[];squash?:[number,number][];
   /** (Maths phase 1) HOLD flags: key times every pose channel reaches at rest (zero velocity), e.g. a sole held on the ball. */
   stops?:number[];
+  /** (dec4e) Root travel (and heading) flow THROUGH their keys as a monotone C1 spline instead of the per-key smoothstep that
+   *  stops the root dead at every key; a key that is a real turn-back or hold (the travel reverses or stays) still stops. */
+  flow?:boolean;
+  /** (dec4e, with `flow`) The root's travel speed at p 1 (start frame, m/s, side +1): the run-out carries it on (the viewer's tail
+   *  decays it), so a move that ends running does not stop dead on its last key. Default 0 (the last key is reached at rest). */
+  exitV?:[number,number];
 };
 const R=SKILL_BALL_RADIUS;
 // Body channels mirrored with the side (lateral): x, yaw and roll flip for a left-footed move.
@@ -530,8 +536,8 @@ const MOVES:Record<SkillMove,MoveDef>={
     body:{pelvisDrop:[0,0,.16,.08,.34,.08,.6,.05,1,0],torsoRoll:[0,0,.1,-.2,.2,-.1,.34,.05,.5,0],torsoPitch:[0,.08,.2,.15,.34,.2,.6,.26,.85,.2,1,.1],headPitch:[0,.3,.34,.4,.5,.15,1,0],torsoYaw:[0,0,.2,.15,.34,.05,.5,0]},
     armS:{w:[0,0,.1,1,.5,1,.62,0],sx:[0,0,.2,-.3,.34,.2],sz:[0,.25,.2,.55,.34,.4],el:[0,-.6,.34,-.9]},
     armO:{w:[0,0,.1,1,.5,1,.62,0],sx:[0,0,.2,.3,.34,-.3],sz:[0,.25,.2,.4,.34,.7],el:[0,-.6,.34,-.9]},
-    heading:[0,0,.46,0,.56,-.55,.72,-.1,.88,.3,1,0],travelX:[0,0,.4,-.02,.6,-.78,.78,-.88,.9,-.5,1,-.08],travelZ:[0,0,.36,.06,.6,.8,.78,1.5,.9,1.95,1,2.3],
-    ball:[[0,.08,R,.5,'l'],[.34,.08,R,.6,'l'],[1,.03,R,3.07,'h']],squash:[[.14,-.6],[.34,.7]],
+    flow:true,exitV:[.5,2],heading:[0,0,.34,0,.52,-.42,.6,-.4,.7,-.05,.8,.25,.9,.45,1,.35],travelX:[0,0,.4,-.03,.5,-.33,.6,-.66,.7,-.85,.8,-.8,.9,-.5,1,-.12],travelZ:[0,0,.36,.06,.4,.11,.5,.4,.6,.8,.7,1.25,.8,1.72,.9,2.12,1,2.45],
+    ball:[[0,.08,R,.5,'l'],[.34,.08,R,.6,'l'],[1,.03,R,3.25,'h']],squash:[[.14,-.6],[.34,.7]],
   },
   // ------------------------------------------------------------------------------------- finishing and passing
   // Chip: plant beside the ball, a short back-swing, stab the toe under the ball and lean back: it floats up and
@@ -739,7 +745,15 @@ export const SKILL_MOVES:Record<SkillMove,SkillSpec>=Object.fromEntries(SKILL_TY
 const G=9.81;
 /** Travel (x, z in the start frame, metres) and heading offset (radians, + toward +x) for side +1. */
 function frame1(d:MoveDef,p:number,out:{x:number;z:number;heading:number}){
-  out.x=d.travelX?kf(p,d.travelX):0;out.z=d.travelZ?kf(p,d.travelZ):0;out.heading=d.heading?kf(p,d.heading):0;return out;
+  if(!d.flow){out.x=d.travelX?kf(p,d.travelX):0;out.z=d.travelZ?kf(p,d.travelZ):0;out.heading=d.heading?kf(p,d.heading):0;return out;}
+  out.x=d.travelX?splineKeys(p,exitKeys(d,d.travelX,0),d.stops):0;out.z=d.travelZ?splineKeys(p,exitKeys(d,d.travelZ,1),d.stops):0;
+  out.heading=d.heading?splineKeys(p,d.heading,d.stops):0;return out;
+}
+const EXIT=new WeakMap<readonly number[],number[]>();
+/** A flow move's travel keys with one key past p 1 on the exit speed (so the spline leaves its last key at that speed, not 0). */
+function exitKeys(d:MoveDef,k:readonly number[],axis:0|1):readonly number[]{
+  const v=d.exitV?.[axis]??0;if(!v)return k;let e=EXIT.get(k);
+  if(!e){const n=k.length,h=.1;e=[...k,k[n-2]+h,k[n-1]+v*h*d.spec.seconds];EXIT.set(k,e);}return e;
 }
 /** Ball centre in the start frame (side +1). */
 function ball1(d:MoveDef,p:number,out:{x:number;y:number;z:number}){
