@@ -7,7 +7,7 @@ import {konbiniRoomDef,proximityPick} from '@/lib/rooms/rooms';
 import type {KonbiniRoomCtx,KonbiniRoomInstance} from '@/lib/rooms/konbiniRoomModule';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {KONBINI_DOORS,type KonbiniDoor} from '@/lib/konbini/konbiniDoors';
-import {beacon} from '@/lib/loadBeacon';import {lagOn} from '@/lib/lagSwitches';import {loadWarmFor} from '@/lib/graphics/loadWarm';import {roomWarmNext,roomWarmHolds} from '@/lib/rooms/roomWarm';
+import {beacon} from '@/lib/loadBeacon';import {lagOn} from '@/lib/lagSwitches';import {load2On} from '@/lib/graphics/load2';import {loadWarmFor} from '@/lib/graphics/loadWarm';import {roomWarmNext,roomWarmHolds} from '@/lib/rooms/roomWarm';
 import {retryImport} from '@/lib/retryImport';
 import RoomDoor from './RoomDoor';
 import {doorEnter,doorLeave,doorSpot,type DoorPhase,type DoorView} from './doorLight';
@@ -151,7 +151,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
   window.addEventListener('popstate',on);return()=>window.removeEventListener('popstate',on);},[]);
  // R3 groundwork: proximity preparation + release (one room held).
  useEffect(()=>{
-  if(!prepOn())return;let next=0,hiddenAt=0,startAt=-1,warming:string|null=null;const warmOn=lagOn('warmmiss'),warmDone=new Set<string>();
+  if(!prepOn())return;let next=0,hiddenAt=0,startAt=-1,warming:string|null=null;const warmOn=lagOn('warmmiss')||load2On('b'),warmDone=new Set<string>();
   nearRef.current=(x,z)=>{const t=performance.now();if(t<next)return;next=t+NEAR_EVERY_MS;if(startAt<0)startAt=t;
    const b=bridge.current,h=host();if(!b||h.phase==='inside'||h.entering||document.hidden)return;
    // every in-page door by host key (R4: the Konbini's two + each plugin's), one room held

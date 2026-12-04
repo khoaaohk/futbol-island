@@ -1,5 +1,5 @@
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
-import {lagOn} from '../lagSwitches';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss} from '../graphics/warmMiss';
+import {lagOn} from '../lagSwitches';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
@@ -98,7 +98,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  // lag_loadwarm: the world's materials join as the build makes them, under the stand-in lights (Town's frame-0 keys); Town's own object
  // kinds through their real factories (progWarm's recipes) first
  if(lw)try{const lc=new T.PerspectiveCamera(40,1,1,500);lc.updateMatrixWorld();lw.watch(scene,lc,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight));
-  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}addWarmMiss(lw);/* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */lw.tick('title');}catch{/* today's path */}
+  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}if(!load2On('b'))addWarmMiss(lw);/* load2 b: after the world (warm:built) *//* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */lw.tick('title');}catch{/* today's path */}
  setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
  // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.
@@ -112,6 +112,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  if(paceIdle()){slices++;yield;}
  if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);
  builtMs=performance.now()-startedAt;bootMark('warm:built');
+ if(lw&&load2On('b'))try{addWarmMiss(lw);}catch{/* they link at their first draw */}/* load2 b: the warm-miss stand-ins queue AFTER the world's own programs (lag_warmmiss put them first: the XS linked 18 world programs before frame 0) */
  yield;
  if(currentPhase()!=='building')return false;
  if(renderer){
@@ -164,10 +165,16 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  while(prog&&prog.pending()&&paceIdle()&&(phase as Phase)==='compiling'){progStep();slices++;yield;}
  phase='ready';bootMark('warm:ready');
  // lag_warmmiss part 2 (lib/rooms/titleRoomWarm.ts): the Arcade room's programs behind the title (kept by lag_roomkeep), cancelled by Play
- if(lagOn('warmmiss')&&lagOn('roomkeep')&&renderer){const r=renderer;void import('../rooms/titleRoomWarm').then(m=>{if(currentPhase()==='ready'&&renderer===r)m.startTitleRoomWarm(r,()=>currentPhase()==='ready'&&renderer===r,bootMark);}).catch(()=>{});}
+ if(warmMissOn()&&lagOn('roomkeep')&&renderer){const r=renderer,l2=load2On('b');
+  // load2 b: the room warm starts only once the title's program queue is drained (the load warm's set first: Town's tier A is in it),
+  // re-checked every L2_ROOM_POLL_MS while the warm stays parked on the title; Play before that = no room build started, nothing wasted
+  const go=()=>{void import('../rooms/titleRoomWarm').then(m=>{if(currentPhase()==='ready'&&renderer===r)m.startTitleRoomWarm(r,()=>currentPhase()==='ready'&&renderer===r,bootMark);}).catch(()=>{});};
+  if(!l2)go();else{const t0=performance.now();const wait=()=>{if(currentPhase()!=='ready'||renderer!==r){bootMark('room:titlewarm arcade skip play');return;}const q=lw?.pending()??0;if(q>0){setTimeout(wait,L2_ROOM_POLL_MS);return;}bootMark(`room:titlewarm wait ${Math.round(performance.now()-t0)}`);go();};wait();}}
  return true;
 }
 const currentPhase=()=>phase;
+/** load2 b: how often a parked title warm re-checks that its program queue is drained before the room warm starts. */
+export const L2_ROOM_POLL_MS=300;
 
 /** Town, on mount: the warm island, finishing any slices still to run. Null when nothing was warmed (a reload, /island-return). */
 export function takeWarmIsland():WarmIsland|null{

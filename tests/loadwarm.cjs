@@ -13,7 +13,8 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const WQ=tsLoad('lib/graphics/warmQueue.ts');
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+const L2=tsLoad('lib/graphics/load2.ts');/* load2 (Dec 4 2026) */
+const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L});
 
 function fake({parallel=true,latency=80,slowPoll=0}={}){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[],idle=[];

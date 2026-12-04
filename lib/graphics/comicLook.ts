@@ -393,6 +393,9 @@ export const rtStats={idleAllocs:0,lateAllocs:0};
 export function comicRtWant(renderer:T.WebGLRenderer,ratios:readonly number[]){rtApis.get(renderer)?.want(ratios);}
 export function comicRtReady(renderer:T.WebGLRenderer,ratio:number):boolean{const a=rtApis.get(renderer);return a?a.ready(ratio):true;}
 export function comicRtStats(renderer:T.WebGLRenderer){return rtApis.get(renderer)?.stats()??null;}
+/** load2 c (lib/graphics/load2.ts; Town's frame-0 prime): while on, the comic pass logs no frame0:* beacons (the prime is not frame 0). */
+let primeQuiet=false;
+export function comicPrimeQuiet(on:boolean){primeQuiet=on;}
 export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(!comicOn())return false;
  const table=T.ShaderChunk as unknown as Chunks;
@@ -500,11 +503,12 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   let dpr=1;try{dpr=window.devicePixelRatio||1;}catch{}return comicNativeRatio(renderer.getPixelRatio(),dpr)?COMIC_NATIVE_POST:1;
  }
  let diagPassed=false;// load beacons for the first comic frame (lib/graphics/loadDiag.ts)
+ // load2 c (Town): the frame-0 prime behind the card is not frame 0: its draw leaves the frame0:* beacons to the real first frame
  function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number,usePost:0|1|2){
   if(smooth)mat.uniforms.uSmooth.value=comicMotion.forceSmooth??(aa==='ink'||!aaStill()?1:0);
-  if(!diagPassed)beacon('frame0:comic-scene');
+  if(!diagPassed&&!primeQuiet)beacon('frame0:comic-scene');
   renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
-  if(!diagPassed){diagPassed=true;beacon('frame0:ink');}
+  if(!diagPassed&&!primeQuiet){diagPassed=true;beacon('frame0:ink');}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
   renderer.setRenderTarget(null);
   const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;u.uLin.value.set(1/cam.near,(cam.far-cam.near)/(cam.near*cam.far));
