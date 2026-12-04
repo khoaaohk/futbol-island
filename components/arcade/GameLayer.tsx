@@ -34,6 +34,7 @@ const LOADERS:Record<InpageGame,()=>Promise<{default:GameComponent}>>={
  // Dec 4 PART 2 (DARK): the own-`view.ts` 3D games: their view asks gameRendererHost() for its renderer = the island stand-in while mounted
  rollball:()=>import('../games/RollBallGame') as Promise<{default:GameComponent}>,
  flickit:()=>import('../games/FlickItGame') as Promise<{default:GameComponent}>,
+ popup:()=>import('../games/PopUpGame') as Promise<{default:GameComponent}>,
 };
 /** Each 3D game also needs the stand-in renderer module (three is already the island's). */
 const islandRendererModule=()=>import('@/lib/arcade/islandGameRenderer');

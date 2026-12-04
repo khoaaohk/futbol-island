@@ -445,7 +445,7 @@ export function createPopupView(host:HTMLElement,o:{reduced:boolean;mobile:boole
    stars.count=n;stars.visible=n>0;if(n){stars.instanceMatrix.needsUpdate=true;stars.instanceColor!.needsUpdate=true;}}
   renderer.render(scene,camera);}
 
- return {resize,render,setArena,onEvent,
+ return {/* arcade in-page warm (lib/arcade/gameWarm.ts) */get scene(){return scene;},resize,render,setArena,onEvent,
   /** True while the fly-in, a nudge, a shake or bits are still moving (the shell keeps drawing on a card). */
   busy:()=>introT<1,
   get arena(){return arena;},
