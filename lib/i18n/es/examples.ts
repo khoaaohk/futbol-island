@@ -26,6 +26,18 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
    'Un jugador que sale en el minuto 10 puede volver a entrar en el 20: en el fútbol juvenil se permiten los cambios de ida y vuelta, y en el de adultos no. El reloj no se para durante los cambios, así que cada bloque dura un poco más o un poco menos según cuándo salga el balón.'],
   links:[{path:'/es/tools/soccer-playing-time-calculator',name:'Calculadora de minutos de juego'},{path:'/es/tools/9v9-substitution-rotation',name:'Rotación de cambios en fútbol 9'},{path:'/es/learn/9v9-soccer-formations',name:'Formaciones de fútbol 9'}]},
  // ---- posiciones ---------------------------------------------------------------------------------------------------------------
+ 'winger':{id:'ejemplo',title:'Un ejemplo: el extremo del lado contrario en un 4-3-3',
+  paras:['El balón está en la banda izquierda. Valeria juega de extremo derecho, en el otro lado de la cancha. ¿Qué hace mientras el balón no le llega?',
+   'Se queda abierta, cerca de la línea de banda y a la altura del último defensa rival. Así el lateral izquierdo rival tiene que quedarse con ella, y en el centro hay un defensa menos para tapar a sus compañeros.',
+   'Cuando su lateral llega a la línea de fondo por la izquierda, Valeria entra corriendo hacia el segundo palo. El pase raso cruza el área y ella llega sola, porque los defensas miraban el balón. Remata con el interior del pie, sin pensarlo.',
+   'Si su equipo cambia el juego con un pase largo hacia su lado, ya está abierta y recibe con espacio para encarar al lateral uno contra uno. Y si su equipo pierde el balón, su primer trabajo es volver con el lateral rival que sube por su banda.'],
+  links:[{path:T+'far-post',name:'El segundo palo'},{path:F+'11v11-4-3-3',name:'La formación 4-3-3 (fútbol 11)'},{path:D+'crossing-and-finishing',name:'Centros y definición: el ejercicio'}]},
+ 'striker':{id:'ejemplo',title:'Un ejemplo: un desmarque al espacio sin caer en fuera de juego',
+  paras:['Minuto 20 de un partido de fútbol 11. El equipo de Samuel, el 9, recupera el balón en el centro de la cancha. Los defensas rivales están en línea, a unos 30 metros de su arco, con el portero detrás.',
+   'Samuel no sale disparado hacia el arco. Primero se mueve de lado, a la misma altura que los centrales, donde no está en fuera de juego. Cuando su mediocentro levanta la cabeza para pasar, arranca en curva por la espalda del central derecho.',
+   'Lo que cuenta es el momento del pase. Si Samuel ya había pasado la línea de los defensas cuando su compañero tocó el balón, es fuera de juego y tiro libre indirecto para el rival. Si estaba a la misma altura o por detrás, no lo es, aunque luego reciba el balón muy por delante de ellos.',
+   'Esta vez sale bien: recibe solo y define cruzado y raso, lejos del portero. Si el pase no hubiera llegado, Samuel no se queda quieto lamentándose: el balón es del rival, y él es el primero que presiona.'],
+  links:[{path:R+'offside',name:'La regla del fuera de juego'},{path:T+'through-ball',name:'El pase al hueco'},{path:T+'offside-trap',name:'La trampa del fuera de juego'}]},
  // ---- palabras ------------------------------------------------------------------------------------------------------------------
  // ---- formaciones y comparaciones ---------------------------------------------------------------------------------------------
  // ---- guía de ejercicios ---------------------------------------------------------------------------------------------------------
