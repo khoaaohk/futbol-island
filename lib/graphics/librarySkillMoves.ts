@@ -159,7 +159,7 @@ const MOVES:Record<SkillMove,MoveDef>={
   // Matthews feint: dip the shoulder and fake a step toward the active side (the weight really goes there), push
   // off it and take the ball away the other way with the outside of the other boot.
   bodyFeint:{
-    spec:{label:'Body feint',group:'dribble',seconds:1.05,phases:[.16,.56,.7],contacts:[{p:.56,leg:'o',surface:'outside'}],priority:1,ball:true,
+    spec:{label:'Body feint',group:'dribble',seconds:1.05,phases:[.16,.56,.7],contacts:[{p:.5556,leg:'o',surface:'outside'}],priority:1,ball:true,
       teach:'Sell it with your body: make the defender lean one way, then go the other way.',
       history:'Sir Stanley Matthews made the shoulder-drop feint famous: dip one way, burst away with the outside of the other foot.',
       trigger:'A dribbler meets a defender square on, 1.5 to 3 m away.',
@@ -171,19 +171,21 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.52,name:'Outside touch',say:'Touch the ball the other way with the outside of your other foot, into the side the defender has just left.',show:.57},
         {p:.66,name:'Burst away',say:'Sprint after the ball with big pushes, before the defender gets their balance back.',show:.85},
       ]},
-    hold:[0,1,.38,1,.41,-1,.67,-1,.69,1,.84,1,.86,-1,.92,-1,.96,0],
+    // (dec4h) jogs in at 2.5 m/s (entryV) onto a ball rolling from the first frame (rollBall, untouched until the outside touch);
+    // the other foot is keyed to plant wide of the ball as the bean brakes into the dip; touch on a frame (.5556); defender 0.5 m further.
+    hold:[0,0,.15,0,.16,1,.38,1,.41,-1,.67,-1,.69,1,.84,1,.86,-1,.92,-1,.96,0],
     s:{w:[0,0,.15,0,.2,1,.42,1,.66,1,.86,1,.94,0],x:[.2,.12,.3,.28,.39,.33,.66,.33,.76,.2,.86,.12],z:[.2,0,.39,.14,.66,0,.76,.18,.86,.3],lift:[.2,0,.29,.12,.39,0,.66,0,.75,.12,.86,0],toe:[.2,0,.3,.15,.39,0],
       // (Feet) the fake step lands toe-out, pointing where the dribbler pretends to go
       yaw:[.2,0,.3,.35,.42,.3,.5,0]},
-    o:{w:[.39,0,.43,1,.72,1,.8,0],x:[.43,-.13,.5,-.11,.56,PIN,.68,-.13],z:[.43,0,.5,.17,.56,PIN,.68,.36],lift:[.43,0,.5,.07,.56,PIN,.62,.05,.68,0],toe:[.43,0,.56,.05,.68,0],
+    o:{w:[.02,0,.08,1,.72,1,.8,0],x:[.05,-.14,.12,-.25,.38,-.41,.45,-.2,.5,-.11,.5556,PIN,.68,-.13],z:[.05,.1,.12,.2,.38,-.06,.45,0,.5,.17,.5556,PIN,.68,.36],lift:[.05,.03,.09,.04,.12,0,.38,0,.45,.05,.5,.07,.5556,PIN,.62,.05,.68,0],toe:[.43,0,.56,.05,.68,0],
       // (Feet) the escape touch: toe turned in, inside edge up, so the OUTSIDE of the boot pushes the ball away
       yaw:[.43,0,.5,-.2,.56,-.3,.68,0],roll:[.43,0,.56,-.2,.68,0]},
     body:{pelvisDrop:[0,0,.3,.1,.44,.09,.56,.04,.7,.04,1,0],torsoRoll:[0,0,.18,0,.38,-.26,.46,-.25,.66,.1,.84,.05,1,0],torsoYaw:[0,0,.38,.32,.5,.26,.62,-.24,.85,-.06,1,0],pelvisRoll:[0,0,.38,-.07,.5,-.06,.62,.05,1,0],
       pelvisYaw:[0,0,.36,.14,.52,.12,.64,-.18,1,0],torsoPitch:[0,.05,.4,.14,.62,.3,.85,.22,1,.08],headPitch:[0,.15,.3,.1,.52,.3,.62,0,1,0],headRoll:[0,0,.38,.14,.66,0]},
     armS:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,-.3,.62,.5,.8,-.4],sz:[0,.2,.38,.6,.62,.35],el:[0,-.5,.38,-.6,.62,-1.2]},
     armO:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,.35,.62,-.6,.8,.4],sz:[0,.2,.38,.4,.62,.55,.8,.3],el:[0,-.5,.62,-1.3]},
-    flow:true,exitV:[-1.25,1.55],heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.42,.06,.56,.1,1,.95],
-    ball:[[0,-.14,R,.5,'s'],[.56,-.22,R,.66,'l'],[1,0,R,.95,'h',0,1]],squash:[[.4,-1.4],[.56,.9]],
+    flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.24,.2,.43,.3,.55,.42,.61,.5556,.65,1,1.5],
+    ball:rollBall(1.05,0,-.14,.75,-.19,1.0,[[.5556,-2.2,2.2]]),squash:[[.4,-1.4],[.5556,.9]],
   },
   // Stepover (pedalada): the active boot goes over the top and round the front of the ball, lands beside it and
   // the body leans that way; the other boot takes it away with the outside.
@@ -856,7 +858,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // from the reach; the defender overruns, turns late and chases across.
   insideCut:{keys:[[0,.5,2.44,PI+.3,'set'],[.25,.48,1.84,PI+.3,'set'],[.42,.45,1.6,PI,'lunge'],[.5,.45,1.59,PI,'lunge'],[.6,.45,1.62,PI+.6,'set'],[.78,.48,1.86,PI+1,'chase'],[1,.4,2.1,PI+1.2,'chase']]},
   // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
-  bodyFeint:{keys:[[0,0,1.5,PI,'set'],[.2,0,1.3,PI,'set'],[.38,.16,1.08,PI-.05,'lean+'],[.52,.2,1.08,PI,'lean+'],[.64,.18,1.24,PI+.4,'set'],[.82,-.02,1.55,PI+1.2,'chase'],[1,-.12,1.7,PI+1.3,'chase']]},
+  bodyFeint:{keys:[[0,0,2.05,PI,'set'],[.2,0,1.82,PI,'set'],[.38,.16,1.55,PI-.05,'lean+'],[.52,.2,1.56,PI,'lean+'],[.64,.18,1.78,PI+.4,'set'],[.82,-.02,2.08,PI+1.2,'chase'],[1,-.12,2.24,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
   scissors:{keys:[[0,0,1.7,PI,'set'],[.3,0,1.32,PI,'set'],[.43,-.18,1.2,PI+.05,'lean-'],[.56,-.22,1.2,PI,'lean-'],[.67,-.15,1.3,PI-.4,'set'],[.84,.05,1.75,PI-1.1,'chase'],[1,.15,2.05,PI-1.25,'chase']]},
   // steps in to tackle: closes from the front on the ball's side and stabs a foot at it; the first touch has already taken the ball
