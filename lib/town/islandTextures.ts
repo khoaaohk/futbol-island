@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {beacon} from '../loadBeacon';
+import {lagOn} from '../lagSwitches';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {resolveIslandBase,loadManifest,islandSideFile,pruneIslandSideFiles,type IslandManifest} from './islandPacks';
@@ -97,24 +98,36 @@ function supportSource():unknown{
 }
 function loader():Promise<Ktx2>{
  if(!loaderP)loaderP=import('three/examples/jsm/loaders/KTX2Loader.js').then(M=>{loaderMade++;
-  const L=new (M.KTX2Loader as unknown as new()=>Ktx2)();L.setTranscoderPath(TRANSCODER_PATH).setWorkerLimit(phone()?1:2);L.detectSupport(supportSource());return L;});
+  const L=new (M.KTX2Loader as unknown as new()=>Ktx2)();L.setTranscoderPath(TRANSCODER_PATH).setWorkerLimit(phone()&&!texParOn()?1:TEX_PAR_LANES);/* load-time lag_texpar: 2 workers on phones too */L.detectSupport(supportSource());return L;});
  return loaderP;
 }
 function disposeLoader(){const p=loaderP;loaderP=null;if(p)void p.then(L=>{try{L.dispose();}catch{/* workers gone */}},()=>{});}
 
-let pumping=false;
-/** Transcodes atlases whose bytes are here, one at a time (the worker pool is 1-2 workers anyway). */
-async function pump(){
- if(pumping)return;pumping=true;
- try{for(;;){const e=entries.filter(x=>x.state==='bytes').sort((a,b)=>rank(a.atlas.name)-rank(b.atlas.name))[0];if(!e)break;const bytes=pending.get(e);pending.delete(e);
+// load-time (Dec 3 2026, `&lag_texpar=1`, DARK: _recovery-nov20/LOAD-TIME-DEC3.md): the transcodes ran ONE at a time (one awaited parse per
+// loop turn), so even the desktop's 2 workers never overlapped and a phone's 23 atlases took ~1.3-2.0 s back to back (iPhone XS
+// `tex:ready 23 1320..2035`), while the island build waits for them at w:begin (world.ts texWaiting) and the Play tap often lands in
+// that wait. On: TEX_PAR_LANES transcodes in flight on TEX_PAR_LANES workers (phones too; the loader and its workers are disposed at
+// tex:ready as before). Same files, same order of preference, same textures. Off = exactly the old single lane.
+export const TEX_PAR_LANES=2;
+export const texParOn=():boolean=>{try{return lagOn('texpar');}catch{return false;}};
+let pumping=0;const claimed=new Set<Entry>();
+/** Transcodes atlases whose bytes are here: one lane (old), or TEX_PAR_LANES lanes with lag_texpar. */
+function pump():void{
+ const lanes=texParOn()?TEX_PAR_LANES:1;
+ while(pumping<lanes&&entries.some(x=>x.state==='bytes'&&!claimed.has(x))){pumping++;void lane();}
+}
+async function lane(){
+ try{for(;;){const e=entries.filter(x=>x.state==='bytes'&&!claimed.has(x)).sort((a,b)=>rank(a.atlas.name)-rank(b.atlas.name))[0];if(!e)break;claimed.add(e);const bytes=pending.get(e);pending.delete(e);
+   try{
    if(e.atlas.codec==='raw-gz'){try{e.px=await gunzip(bytes!);if(e.px.byteLength!==e.atlas.w*e.atlas.h*4)throw new Error('size '+e.px.byteLength);e.state='ready';}
     catch(err){e.state='failed';e.why='raw';e.px=null;try{console.warn('pb_tex: '+e.atlas.name+' failed',err);}catch{/* */}}settle();continue;}
    try{const L=await loader();const buf=bytes!.byteOffset===0&&bytes!.byteLength===bytes!.buffer.byteLength?bytes!.buffer as ArrayBuffer:bytes!.slice().buffer as ArrayBuffer;
     e.tex=await new Promise<T.CompressedTexture>((ok,err)=>L.parse(buf,ok,err));e.tex.name='tex:'+e.atlas.name;
     if(e.tex.image.width!==e.atlas.w||e.tex.image.height!==e.atlas.h)throw new Error('size '+e.tex.image.width+'x'+e.tex.image.height);e.state='ready';}
    catch(err){e.state='failed';e.why='transcode';e.tex=null;try{console.warn('pb_tex: '+e.atlas.name+' failed',err);}catch{/* */}}
-   settle();}}
- finally{pumping=false;}
+   settle();}
+   finally{claimed.delete(e);}}}
+ finally{pumping--;}/* synchronous with the last check: a pump() right after sees the lane gone */
 }
 const pending=new Map<Entry,Uint8Array>();
 /** raw-gz atlases: the browser's own gzip (DecompressionStream: iOS 16.4+, Chrome 80+); missing = that atlas fails = drawn as before. */
