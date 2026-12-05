@@ -1,5 +1,5 @@
 import {Vector3,type PerspectiveCamera as Camera} from 'three';
-import {SKILL_MOVES,type SkillMove,skillEnd} from '@/lib/graphics/librarySkillMoves';
+import {SKILL_MOVES,type SkillMove,skillAllContacts,skillEnd} from '@/lib/graphics/librarySkillMoves';
 /** The viewer's camera views (shared by SkillMoveViewer and the off-screen visibility tool, so both use the same numbers). */
 export type View='front'|'side'|'behind'|'top';
 /** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger).
@@ -35,7 +35,12 @@ export const camAngles=(move:SkillMove|undefined,v:View,sd:number,solo=false)=>{
 export const CLIP_TAIL_S=.25;
 /** (dec4m) A move with a solved run-out (touches in the gait: the second touch in stride) plays to just after that touch (skillEnd)
  *  and then holds + fades; the take-away cut below stays the fallback for a move without one. */
-export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];if(skillEnd(move)>1)return skillEnd(move);if(!s?.ball||!s.contacts.length||!s.steps?.length||!MOVE_CAM[move])return 1;
+/** (dec4p item 3, audit dec4d: body feint / croqueta ended with the ball ~0.5 m+ ahead) A solved run-out's hold frame: the run-out
+ *  touch + HOLD_AFTER_TOUCH s, i.e. the frame just after the boot has played the ball, while it is still at his feet (<= 0.6 m from
+ *  the hips, checked by tests/skill-move-framing.cjs f), never past the solved end. The motion is unchanged; only where the clip stops. */
+export const HOLD_AFTER_TOUCH=.05;
+const _ends=new Map<SkillMove,number>();
+export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];const e=skillEnd(move);if(e>1){let v=_ends.get(move);if(v===undefined){const t=skillAllContacts(move).filter(c=>c.p>1);v=t.length?Math.min(e,t[t.length-1].p+HOLD_AFTER_TOUCH/s.seconds):e;_ends.set(move,v);}return v;}if(!s?.ball||!s.contacts.length||!s.steps?.length||!MOVE_CAM[move])return 1;
  const last=s.contacts[s.contacts.length-1].p,lastStep=s.steps[s.steps.length-1].p;return Math.min(1,Math.max(last+CLIP_TAIL_S/s.seconds,lastStep+.06));};
 /** (dec4l item 3c, audit dec4c P3 "the ghost overlaps the key beat in 4 of 5 default views") How much the ghost defender hides the
  *  move on screen, 0..1 (1 = thin it to a faint outline): its silhouette (centre `g` at 0.75 m, ~0.42 m half-width) overlaps the
