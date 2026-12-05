@@ -76,7 +76,7 @@ const _gp=new Vector3(),_gq=new Vector3();
  *  GHOST_OUT_S s after it (smoothstep), before the ball's screen path reaches it. 0..1, multiplies the ghost's opacity; a pure
  *  function of progress (stills, seeks and framecheck agree). Per-move times in GHOST_OUT (s before, s after the touch). */
 export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
-const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={};
+const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={roulette:[-1.1,1.6]};
 export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
  const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
