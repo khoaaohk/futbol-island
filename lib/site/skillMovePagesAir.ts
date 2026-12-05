@@ -43,7 +43,7 @@ const laces:MovePage={
 
 const flick:MovePage={
  slug:'toe-flick-up',move:null,solo:'toeFlick',path:P('toe-flick-up'),name:'Pull-back toe flick',
- title:'How to Flick a Soccer Ball Up: The Toe Flick for Kids in 3D',
+ title:'How to Flick a Soccer Ball Up: The Toe Flick for Kids',
  h1:'How to flick the ball up with your toe',
  desc:'The pull-back toe flick for kids: roll the ball back with your sole, slide your toe under it and lift. Six steps in 3D, mistakes and a counting drill.',
  answer:'To flick the ball up, put your sole on top of it and roll it back toward you. As it rolls, drop your foot behind it, slide your toe under the ball and lift your foot. The ball rolls up onto your foot and pops into the air, ready for your first keep-up.',
@@ -69,7 +69,7 @@ const flick:MovePage={
 
 const thigh:MovePage={
  slug:'thigh-keep-ups',move:null,solo:'thighKeepUps',path:P('thigh-keep-ups'),name:'Thigh keep-ups',
- title:'Thigh Keep-Ups: How to Juggle With Your Thigh, Kids in 3D',
+ title:'Thigh Keep-Ups: How to Juggle With Your Thigh, for Kids',
  h1:'How to do keep-ups with your thigh',
  desc:'Thigh juggling for kids: lift your knee so your thigh is flat and let the ball bounce off the middle. Six steps in 3D, mistakes and a counting drill.',
  answer:'To do thigh keep-ups, lift your knee until your thigh is flat like a table and let the ball land in the middle of it. Do not swing up at the ball: the thigh is big and soft, so a small lift is enough to send it back up in front of your face. Put your foot down, then lift again for the next one.',
@@ -95,7 +95,7 @@ const thigh:MovePage={
 
 const atw:MovePage={
  slug:'around-the-world',move:null,solo:'aroundWorld',path:P('around-the-world'),name:'Around the world',
- title:'Around the World Soccer Trick: How to Do It, Kids in 3D',
+ title:'Around the World Soccer Trick: How to Do It, for Kids',
  h1:'How to do around the world',
  desc:'Around the world for kids: kick the ball up, circle your foot around it and touch it again before it lands. Six steps in slow 3D, mistakes, a drill.',
  answer:'To do around the world, tap the ball up to about waist height, then swing the same foot in one quick circle around the ball while it is in the air, and bring it back underneath to touch the ball again before it lands. It is a hard trick. Learn steady keep-ups first, and expect it to take many days of practice.',
@@ -171,7 +171,7 @@ const ladder:MovePage={
 };
 const stall:MovePage={
  slug:'toe-stall',move:null,solo:'toeStall',path:P('toe-stall'),name:'Toe stall',
- title:'Toe Stall: How to Stop the Ball on Your Foot, for Kids in 3D',
+ title:'Toe Stall: How to Stop the Ball on Your Foot, for Kids',
  h1:'How to do a toe stall',
  desc:'The toe stall for kids: lift your foot under a dropping ball and let it stop dead on top of your foot. Six steps in 3D, mistakes and a drill you can count.',
  answer:'To do a toe stall, take a couple of small keep-ups, then lift your foot a little under the falling ball with your toes slightly up. Keep the foot still and let it give a tiny bit as the ball lands, so the ball stops on top of your foot instead of bouncing off. Hold it for a count of three, then pop it up and play on.',
@@ -246,7 +246,7 @@ const crossover:MovePage={
 };
 const heel:MovePage={
  slug:'heel-flick-up',move:null,solo:'heelFlick',path:P('heel-flick-up'),name:'Heel flick-up',
- title:'Heel Flick-Up: Lift the Ball Over Your Head, for Kids in 3D',
+ title:'Heel Flick-Up: Lift the Ball Over Your Head, for Kids',
  h1:'How to do a heel flick-up',
  desc:'The heel flick-up for kids: roll the ball behind you, then flick it up and over your head with your heel. Six steps in slow 3D, safety tips, a drill.',
  answer:'To do a heel flick-up, roll the ball back beside you with your sole until it is just behind your heels. Lift your sole off, set your heel against the ball low down, then kick your heel up fast behind you. The ball pops up behind you and drops over your head to the front, where you meet it with your laces. Use a soft ball at first.',

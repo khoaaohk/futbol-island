@@ -20,7 +20,7 @@ export type MovePageEs={
  pl?:boolean;
 };
 export const MOVES_HUB_ES={
- title:'Movimientos de fútbol para niños: regates paso a paso 3D',
+ title:'Movimientos de fútbol para niños: regates paso a paso',
  desc:'Movimientos de fútbol para niños de 7 a 12 años: fintas, recortes y la croqueta paso a paso, con un jugador 3D, errores comunes y un ejercicio.',
  h1:'Movimientos de fútbol para niños',crumb:'Movimientos',
  lead:'Un movimiento de habilidad es una forma de mover el balón y el cuerpo para dejar atrás a un defensa: un giro, una finta o un recorte. Aquí cada movimiento tiene sus pasos, un jugador en 3D que puedes frenar y girar, los errores más comunes y un ejercicio para practicarlo.',
@@ -28,7 +28,7 @@ export const MOVES_HUB_ES={
 export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
  'cruyff-turn':{
   name:'Giro de Cruyff',
-  title:'Cómo hacer el giro de Cruyff: regate para niños en 3D',
+  title:'Cómo hacer el giro de Cruyff: regate para niños',
   h1:'Cómo hacer el giro de Cruyff',
   desc:'El giro de Cruyff para niños: amaga un pase, arrastra el balón detrás del pie de apoyo y sal al otro lado. Seis pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer el giro de Cruyff, haz como si fueras a pasar o a tirar, pero en vez de pegarle al balón, arrástralo hacia atrás, por detrás de tu pie de apoyo, con la parte de adentro del pie. Después gira sobre el pie de apoyo y sal corriendo hacia el otro lado, mientras el defensa sigue tapando un pase que nunca llegó.',
@@ -62,7 +62,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol arrastra el balón por detrás del pie de apoyo en un giro de Cruyff'},
  'step-over':{
   name:'Bicicleta',fem:true,
-  title:'Cómo hacer la bicicleta: regate para niños en 3D',
+  title:'Cómo hacer la bicicleta: regate para niños',
   h1:'Cómo hacer la bicicleta',
   desc:'La bicicleta para niños: pasa el pie alrededor del balón, inclínate hacia un lado y sal por el otro. Seis pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer la bicicleta, conduce hacia el defensa y pasa un pie por encima y por delante del balón, sin tocarlo. Apoya ese pie abierto, al lado del balón, e inclina el cuerpo hacia ese lado para que el defensa se mueva. Después empuja el balón hacia el otro lado con la parte de afuera del otro pie y sal corriendo.',
@@ -96,7 +96,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol pasa un pie por encima del balón en una bicicleta'},
  'drag-back':{
   name:'Pisada hacia atrás',fem:true,
-  title:'Cómo hacer la pisada hacia atrás: regate para niños en 3D',
+  title:'Cómo hacer la pisada hacia atrás: regate para niños',
   h1:'Cómo hacer la pisada hacia atrás',
   desc:'La pisada hacia atrás para niños: apoya la suela en el balón, llévalo atrás cuando el defensa entra y gira. Seis pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer la pisada hacia atrás, frena el balón apoyando la suela del pie encima y hazlo rodar hacia ti, por debajo de tu cuerpo. La entrada del defensa llega adonde estaba el balón. Después gira y llévate el balón hacia el otro lado, al espacio que acabas de abrir.',
@@ -129,7 +129,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol rueda el balón hacia atrás con la suela de la bota en una pisada hacia atrás'},
  'inside-cut':{
   name:'Recorte hacia dentro',
-  title:'Cómo hacer el recorte hacia dentro: regate de niños en 3D',
+  title:'Cómo hacer el recorte hacia dentro: regate para niños',
   h1:'Cómo hacer el recorte hacia dentro',
   desc:'El recorte hacia dentro para niños: apoya junto al balón, crúzalo por delante de tu cuerpo con el interior del pie y arranca. Seis pasos y un ejercicio.',
   answer:'Para hacer el recorte hacia dentro, apoya el pie de apoyo al lado del balón, pasa el otro pie por la parte de afuera del balón y crúzalo de golpe por delante de tu cuerpo con la parte de adentro del pie. Después gira la cadera y corre detrás del balón, mientras el defensa sigue corriendo hacia el otro lado.',
@@ -165,7 +165,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
  // is (the bicicleta the other way round, "bicicleta inversa") and that the ball never leaves the ground.
  'body-feint':{
   name:'Finta de cuerpo',fem:true,
-  title:'Cómo hacer la finta de cuerpo: regate para niños en 3D',
+  title:'Cómo hacer la finta de cuerpo: regate para niños',
   h1:'Cómo hacer la finta de cuerpo',
   desc:'La finta de cuerpo para niños: baja el hombro, amaga hacia un lado y sal por el otro con el exterior del pie. Seis pasos y un jugador 3D.',
   answer:'Para hacer la finta de cuerpo, conduce hacia el defensa, baja el hombro y da un paso hacia un lado como si fueras a salir por ahí. Cuando el defensa se inclina contigo, empuja con ese pie y llévate el balón hacia el otro lado con el exterior del otro pie. Mientras amagas, el balón no se mueve: todo el engaño lo hace tu cuerpo. En muchos países a este regate también lo llaman amague.',
@@ -199,7 +199,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol baja el hombro y da un paso hacia un lado en una finta de cuerpo'},
  'scissors':{
   name:'Tijera',fem:true,
-  title:'Cómo hacer la tijera: regate para niños en 3D',
+  title:'Cómo hacer la tijera: regate para niños',
   h1:'Cómo hacer la tijera (regate)',
   desc:'La tijera para niños: cruza el pie por delante del balón, inclínate y sácalo hacia el otro lado. Siete pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer la tijera, saca tu pie bueno hacia fuera y crúzalo por delante del balón, de fuera hacia dentro, sin tocarlo, y apóyalo al otro lado. Inclínate hacia ese lado para que el defensa te siga; después vuelve a poner el peso en el otro pie y saca el balón hacia el otro lado con el exterior del mismo pie. Es como una bicicleta al revés, por eso también la llaman bicicleta inversa. No es la tijera de remate por el aire: aquí el balón nunca sale del suelo.',
@@ -232,7 +232,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol cruza el pie por delante del balón en una tijera'},
  'croqueta':{
   name:'Croqueta',fem:true,
-  title:'Cómo hacer la croqueta: regate para niños en 3D',
+  title:'Cómo hacer la croqueta: regate para niños',
   h1:'Cómo hacer la croqueta',
   desc:'La croqueta para niños: pasa el balón de la parte de adentro de un pie al otro, supera la entrada y arranca. Seis pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer la croqueta, empuja el balón de lado con la parte de adentro del pie que patea, por delante de tu cuerpo, y recíbelo enseguida con la parte de adentro del otro pie para llevarlo hacia delante, más allá del defensa. Son dos toques rápidos, uno con cada pie, mientras te desplazas de lado con el balón. El pie del defensa llega adonde estaba el balón un momento antes.',
@@ -265,7 +265,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol pasa el balón de la parte de adentro de un pie al otro en una croqueta'},
  'roulette':{
   name:'Ruleta',fem:true,
-  title:'Cómo hacer la ruleta: regate para niños en 3D',
+  title:'Cómo hacer la ruleta: regate para niños',
   h1:'Cómo hacer la ruleta',
   desc:'La ruleta para niños: suela sobre el balón, gira de espaldas al defensa, sigue con la otra suela y supéralo. Seis pasos, un jugador 3D y un ejercicio.',
   answer:'Para hacer la ruleta, frena el balón con la suela del pie más cercano al defensa y arrástralo hacia atrás mientras empiezas a girar alejándote de él. Apoya ese pie al otro lado del balón, de espaldas al defensa. Después, la suela del otro pie hace rodar el balón hacia delante mientras completas la vuelta entera. Terminas mirando otra vez hacia delante, al otro lado del defensa, con tu cuerpo entre él y el balón durante todo el giro. También la llaman giro de Marsella o giro de Zidane.',
@@ -298,7 +298,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol gira con la suela sobre el balón en una ruleta'},
  'elastico':{
   name:'Elástica',fem:true,
-  title:'Cómo hacer la elástica: regate para niños en 3D',
+  title:'Cómo hacer la elástica: regate para niños',
   h1:'Cómo hacer la elástica',
   desc:'La elástica para niños: saca el balón con la parte de afuera del pie y devuélvelo con la de adentro del mismo pie. Seis pasos y un ejercicio.',
   answer:'Para hacer la elástica, empuja el balón hacia un lado con la parte de afuera del pie que patea y, en el mismo movimiento, gira la punta hacia fuera alrededor del balón y devuélvelo hacia el otro lado con la parte de adentro del mismo pie. El pie se queda todo el tiempo justo detrás del balón y las rodillas siguen dobladas. El defensa sigue el primer toque y tú te vas por el otro lado. En inglés la llaman elastico o flip flap.',
@@ -333,7 +333,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
  // site already uses (body feint page); in Spain the same move is the "amago de tiro", which the answer mentions.
  'fake-shot':{
   name:'Amague de tiro',
-  title:'Cómo hacer el amague de tiro: regate para niños en 3D',
+  title:'Cómo hacer el amague de tiro: regate para niños',
   h1:'Cómo hacer el amague de tiro',
   desc:'El amague de tiro para niños: apoya, arma la pierna como para patear, frena el pie antes del balón y recórtalo hacia dentro. Seis pasos y un ejercicio.',
   answer:'Para hacer el amague de tiro (en España, amago de tiro), pon el pie de apoyo al lado del balón y arma la pierna hacia atrás como si fueras a patear fuerte. Bájala rápido, pero no le pegues: frena el pie justo antes del balón, un poco por fuera. Mientras el defensa saca la pierna o se da la vuelta para tapar, el mismo pie rodea el balón por fuera sin esperar y su parte de adentro lo cruza por delante de tu cuerpo. Arranca y patea o pasa desde el nuevo sitio.',
@@ -367,7 +367,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
  // word in Spain and Mexico). The term page says what a caño is; this page is how to do one.
  'nutmeg':{
   name:'Caño',
-  title:'Cómo hacer un caño: regate para niños paso a paso en 3D',
+  title:'Cómo hacer un caño: regate para niños paso a paso',
   h1:'Cómo hacer un caño',
   desc:'Cómo hacer un caño para niños: mira los pies del defensa, amaga un poco, pasa el balón por el hueco y rodéalo. Seis pasos y un ejercicio.',
   answer:'Para hacer un caño (también lo llaman túnel), conduce cerca de un defensa que está de frente y con los pies bien abiertos. Amaga un poco con el hombro para que se quede quieto, y empuja el balón raso y firme con la parte de adentro del pie por el hueco entre sus pies. Rodéalo por el otro lado y llega tú primero al balón. Es un pase a ti mismo entre las piernas, no un truco para burlarte de nadie.',
@@ -402,7 +402,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
  // dentro"); the answer adds "recorte con el exterior", how coaches often say it. Body text: "parte de afuera" like the site.
  'outside-cut':{
   name:'Recorte hacia fuera',
-  title:'Cómo hacer el recorte hacia fuera: regate para niños en 3D',
+  title:'Cómo hacer el recorte hacia fuera: regate para niños',
   h1:'Cómo hacer el recorte hacia fuera',
   desc:'El recorte hacia fuera para niños: lleva el pie al lado de adentro del balón, empújalo con el exterior de la bota y arranca. Cinco pasos y un ejercicio.',
   answer:'Para hacer el recorte hacia fuera (o recorte con el exterior), lleva el pie de tocar al lado de adentro del balón, con la punta hacia abajo, y empuja el balón lejos del defensa con la parte de afuera del pie. Inclínate hacia el mismo lado, empuja con el pie de apoyo y corre detrás del balón. Es el espejo del recorte hacia dentro: el recorte hacia dentro cruza el balón por delante de tu cuerpo; el recorte hacia fuera lo aleja de tu cuerpo, hacia el lado del pie con el que tocas.',

@@ -139,7 +139,7 @@ export type MovePage={
 };
 const cruyff:MovePage={
  slug:'cruyff-turn',move:'cruyffTurn',path:`${MOVES_HUB_PATH}/cruyff-turn`,name:'Cruyff turn',
- title:'How to Do the Cruyff Turn: Soccer Skill for Kids in 3D',
+ title:'How to Do the Cruyff Turn: Soccer Skill for Kids',
  h1:'How to do the Cruyff turn',
  desc:'The Cruyff turn for kids: fake a pass, drag the ball behind your standing leg and turn away. Six steps, a slow-motion 3D player, mistakes and a drill.',
  answer:'To do a Cruyff turn, pretend you are going to pass or shoot, but instead of kicking the ball, drag it back behind your standing leg with the inside of your foot. Then spin on your standing foot and run away the other way, while the defender is still blocking the kick that never came.',
@@ -170,7 +170,7 @@ const cruyff:MovePage={
 };
 const stepOver:MovePage={
  slug:'step-over',move:'stepover',path:`${MOVES_HUB_PATH}/step-over`,name:'Step-over',
- title:'How to Do a Step-Over: Soccer Skill for Kids in 3D',
+ title:'How to Do a Step-Over: Soccer Skill for Kids',
  h1:'How to do a step-over',
  desc:'The step-over for kids: swing your foot round the ball, lean one way, then take it the other. Six steps, a 3D player to slow down, mistakes and a drill.',
  answer:'To do a step-over, dribble at the defender, then swing one foot over the top and round the front of the ball without touching it. Put that foot down wide and lean your body the same way, so the defender moves. Then push the ball the other way with the outside of your other foot and run.',
@@ -201,7 +201,7 @@ const stepOver:MovePage={
 };
 const dragBack:MovePage={
  slug:'drag-back',move:'dragBack',path:`${MOVES_HUB_PATH}/drag-back`,name:'Drag-back',
- title:'How to Do a Drag-Back: Soccer Skill for Kids in 3D',
+ title:'How to Do a Drag-Back: Soccer Skill for Kids',
  h1:'How to do a drag-back',
  desc:'The drag-back for kids: rest your sole on the ball, roll it back as the defender tackles, then turn away. Six steps, a 3D player, mistakes and a drill.',
  answer:'To do a drag-back, stop the ball by resting the sole of your foot on top of it, then roll it back toward you, under your body. The defender’s tackle lands where the ball used to be. Then turn and take the ball away the other way, into the space you just made.',
@@ -231,7 +231,7 @@ const dragBack:MovePage={
 };
 const insideCut:MovePage={
  slug:'inside-cut',move:'insideCut',path:`${MOVES_HUB_PATH}/inside-cut`,name:'Inside cut',
- title:'How to Do an Inside Cut: Soccer Skill for Kids in 3D',
+ title:'How to Do an Inside Cut: Soccer Skill for Kids',
  h1:'How to do an inside cut',
  desc:'The inside cut for kids: plant beside the ball, hook it across your body with the inside of your foot and burst away. Six steps, a 3D player and a drill.',
  answer:'To do an inside cut, plant your standing foot beside the ball, reach your other foot round the outside of the ball and hook it sharply across your body with the inside of your foot. Then turn your hips and sprint after it, while the defender is still running the old way.',
@@ -261,7 +261,7 @@ const insideCut:MovePage={
 // Batch B (Nov 26 2026): body feint + scissors, one block in catalog order (the step-over / drag-back / inside cut batch merges above it).
 const bodyFeint:MovePage={
  slug:'body-feint',move:'bodyFeint',path:`${MOVES_HUB_PATH}/body-feint`,name:'Body feint',
- title:'How to Do the Body Feint: Soccer Skill for Kids in 3D',
+ title:'How to Do the Body Feint: Soccer Skill for Kids',
  h1:'How to do the body feint',
  desc:'The body feint for kids: dip your shoulder, step one way, then take the ball the other way with the outside of your foot. Six steps, a 3D player, a drill.',
  answer:'To do a body feint, dribble at the defender, then drop your shoulder and step out to one side as if you are going that way. When the defender leans with you, push off that foot and take the ball the other way with the outside of your other foot. The ball does not move during the fake: your body does all the fooling.',
@@ -292,7 +292,7 @@ const bodyFeint:MovePage={
 };
 const scissors:MovePage={
  slug:'scissors',move:'scissors',path:`${MOVES_HUB_PATH}/scissors`,name:'Scissors',
- title:'How to Do the Scissors: Soccer Skill for Kids in 3D',
+ title:'How to Do the Scissors: Soccer Skill for Kids',
  h1:'How to do the scissors',
  desc:'The scissors for kids: swing your foot across the front of the ball, lean that way, then take it the other way. Seven steps, a 3D player and a drill.',
  answer:'To do the scissors, swing your kicking foot out and then across the front of the ball, from the outside in, without touching it, and land it on the far side. Lean that way so the defender follows, then shift your weight back and push the ball out the other way with the outside of the same foot. Think of it as the step-over turned around: in a step-over your foot circles from the inside out and your other foot takes the ball, while in the scissors your foot cuts from the outside in, across the front, and the same foot takes it. It is also called a reverse step-over.',
@@ -322,7 +322,7 @@ const scissors:MovePage={
 // Batch C (Nov 26 2026): fake shot.
 const fakeShot:MovePage={
  slug:'fake-shot',move:'fakeShot',path:`${MOVES_HUB_PATH}/fake-shot`,name:'Fake shot',
- title:'How to Do a Fake Shot: Soccer Skill for Kids in 3D',
+ title:'How to Do a Fake Shot: Soccer Skill for Kids',
  h1:'How to do a fake shot',
  desc:'The fake shot for kids: plant, swing back like a real shot, stop just short of the ball, then cut it inside. Six steps, a 3D player and a drill.',
  answer:'To do a fake shot, plant your standing foot beside the ball and swing your kicking leg back as if you are going to shoot hard. Swing it down fast, but do not strike: stop your foot just short of the ball, a little to its outside. As the defender throws out a leg or turns away to block, the same foot goes straight round the outside of the ball and its inside pulls the ball across your body. Push off and shoot or pass from the new spot.',
@@ -352,7 +352,7 @@ const fakeShot:MovePage={
 // Batch C (Nov 26 2026): nutmeg. The term page /learn/soccer-terms/nutmeg says what a nutmeg is; this page is how to do one.
 const nutmeg:MovePage={
  slug:'nutmeg',move:'nutmeg',path:`${MOVES_HUB_PATH}/nutmeg`,name:'Nutmeg',
- title:'How to Do a Nutmeg: Soccer Skill for Kids in 3D',
+ title:'How to Do a Nutmeg: Soccer Skill for Kids',
  h1:'How to do a nutmeg',
  desc:'How to nutmeg for kids: read the defender’s feet, sell a small dip, slide the ball through the gap and run round to collect it. Six steps and a drill.',
  answer:'To do a nutmeg, dribble close to a defender who stands square on with their feet wide apart. Dip your shoulder a little so they stay rooted, then push the ball low and firm with the inside of your foot through the gap between their feet. Run round them on the other side and reach the ball first. It is a pass to yourself through the legs, not a trick to show someone up.',
@@ -383,7 +383,7 @@ const nutmeg:MovePage={
 // Batch C (Nov 26 2026): outside cut (after the croqueta / roulette / elastico block in catalog order).
 const outsideCut:MovePage={
  slug:'outside-cut',move:'outsideCut',path:`${MOVES_HUB_PATH}/outside-cut`,name:'Outside cut',
- title:'How to Do an Outside Cut: Soccer Skill for Kids in 3D',
+ title:'How to Do an Outside Cut: Soccer Skill for Kids',
  h1:'How to do an outside cut',
  desc:'The outside cut for kids: bring your foot inside the ball, push it away with the outside of your boot and burst into space. Five steps and a drill.',
  answer:'To do an outside cut, bring your kicking foot to the inside of the ball with your toe pointed down, then push the ball away from the defender with the outside of your foot. Lean the same way, push off and sprint after it. It is the mirror of the inside cut: the inside cut takes the ball across your body, the outside cut takes it away from your body, to the side of your kicking foot.',
@@ -413,7 +413,7 @@ const outsideCut:MovePage={
 /** The built pages, in the library's teaching order (the catalog's order). */
 const croqueta:MovePage={
  slug:'croqueta',move:'croqueta',path:`${MOVES_HUB_PATH}/croqueta`,name:'Croqueta',
- title:'How to Do La Croqueta: Soccer Skill for Kids in 3D',
+ title:'How to Do La Croqueta: Soccer Skill for Kids',
  h1:'How to do la croqueta',
  desc:'La croqueta for kids: slide the ball from the inside of one foot to the other, past the tackle, then burst away. Six steps, a 3D player and a drill.',
  answer:'To do la croqueta, use the inside of your kicking foot to push the ball sideways across your body, then meet it straight away with the inside of your other foot and push it forward, past the defender. It is two quick touches, one with each foot, while you shuffle sideways with the ball. The defender’s foot comes in where the ball was a moment ago.',
@@ -443,7 +443,7 @@ const croqueta:MovePage={
 };
 const roulette:MovePage={
  slug:'roulette',move:'roulette',path:`${MOVES_HUB_PATH}/roulette`,name:'Roulette',
- title:'How to Do the Roulette: Soccer Skill for Kids in 3D',
+ title:'How to Do the Roulette: Soccer Skill for Kids',
  h1:'How to do the roulette',
  desc:'The roulette for kids: sole on the ball, spin with your back to the defender, roll it on with your other sole and go. Six steps, a 3D player and a drill.',
  answer:'To do the roulette, stop the ball with the sole of the foot nearest the defender and drag it back as you start to spin away from them. Step that foot down on the far side of the ball, so your back is to the defender. Then the sole of your other foot rolls the ball on as you finish the full circle. You come out facing forward again, on the other side of the defender, with your body between them and the ball all the way round.',
@@ -473,7 +473,7 @@ const roulette:MovePage={
 };
 const elastico:MovePage={
  slug:'elastico',move:'elastico',path:`${MOVES_HUB_PATH}/elastico`,name:'Elastico',
- title:'How to Do the Elastico: Soccer Skill for Kids in 3D',
+ title:'How to Do the Elastico: Soccer Skill for Kids',
  h1:'How to do the elastico',
  desc:'The elastico (flip flap) for kids: push the ball out with the outside of your foot, then snap it back with the inside of that foot. Six steps and a drill.',
  answer:'To do the elastico, push the ball out to the side with the outside of your kicking foot, then, in the same movement, turn your toes out round the ball and snap it back the other way with the inside of the same foot. Your foot stays right behind the ball the whole time and your knees stay bent. The defender follows the first touch, and you go the other way. It is also called the flip flap.',
@@ -524,7 +524,7 @@ export const listedMoves=()=>hubPublic()?builtMoves().filter(c=>movePublic(c.slu
 export const moveLinkOk=(path:string)=>!path.startsWith(MOVES_HUB_PATH+'/')||listedMoves().some(c=>movePath(c.slug)===path);
 /** The hub's own words (English; Spanish lead and meta in lib/i18n/es/skillMoves.ts). */
 export const MOVES_HUB_EN={
- title:'Soccer Skill Moves for Kids: Step by Step in 3D',
+ title:'Soccer Skill Moves for Kids: Step by Step',
  desc:'Soccer skill moves for kids aged 7 to 12: feints, cuts and la croqueta step by step, with a slow-motion 3D player, common mistakes and a drill for each.',
  h1:'Soccer skill moves for kids',
  lead:'A skill move is a way of moving the ball and your body to get past a defender: a turn, a feint or a cut. Each move here has its steps, a 3D player you can slow down and turn, the common mistakes and a drill to practise it.',
