@@ -124,7 +124,7 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows,arc){/* arc: p -> [
   const bq=px(f.ball),br=rpx(f.ball,R);if(bq.x-br<0||bq.x+br>Wd||bq.y-br<0||bq.y+br>barTop)res.b.push(f.p);
   // the ghost + its fade (the viewer's ghostCover: ghost centre at 0.75 m, the root at .4 and 1, the ball)
   // the ghost's drawn weight: the viewer's thinning (ghostFade: 1 = full body, .12 = faint outline) x its fade-out after the take-away (ghostOut)
-  let fade=0;if(f.d)fade=C.ghostFade(cam,new V(f.d.x,.75,f.d.z),[new V(f.root.x,.4,f.root.z),new V(f.root.x,1,f.root.z),f.ball]);const gOut=f.d?C.ghostOut(type,f.p):0,gW=f.d?(1-.92*fade)*gOut:0;
+  let fade=0;if(f.d)fade=C.ghostThin(type,C.ghostFade(cam,new V(f.d.x,.75,f.d.z),[new V(f.root.x,.4,f.root.z),new V(f.root.x,1,f.root.z),f.ball]));const gOut=f.d?C.ghostOut(type,f.p):0,gW=f.d?(1-.92*fade)*gOut:0;
   if(f.d){res.gN=(res.gN??0)+1;if(gW>=.5)res.gSolidN=(res.gSolidN??0)+1;}
   const gp=f.d?ghostProject(f.d,side,cam,Wd,Ht):null,gz=(X,Y)=>gp?ghostAt(X,Y):Infinity;
   // its visible body under the control bar: more than its boots' depth (12 px) of the drawn ghost below the bar's top

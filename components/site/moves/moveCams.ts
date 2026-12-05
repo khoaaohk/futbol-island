@@ -74,7 +74,7 @@ const _gp=new Vector3(),_gq=new Vector3();
  *  function of progress (stills, seeks and framecheck agree). Per-move times in GHOST_OUT (s before, s after the touch). */
 export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
 const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={};
-export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
+export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length||GHOST_STAY[move])return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
  const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
  *  follow window's height (m): the grass to the hips, so legs + ball fill the frame and the head may crop (was 1.45, the shoulders). */
@@ -83,3 +83,11 @@ const _arc0=[0,0] as const;
 /** (dec4r item 3) the clip's camera move at progress p (MOVE_CAM arc): [dtheta, dphi] added to the default view's angles on a phone */
 export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):readonly [number,number]{const c=move?MOVE_CAM[move]:undefined,a=c?.arc;if(!a||v!==c!.view)return _arc0;
  const u=Math.min(1,Math.max(0,(p-a.p0)/Math.max(1e-6,a.p1-a.p0))),k=u*u*(3-2*u);return [sd*a.dt*k,a.dphi*k];}
+/** (nutmeg, Dec 5 2026) THE DEFENDER IS THE MOVE: a per-move exception to "thin the ghost when it hides the move, fade it out after the
+ *  take-away". For these moves the ghost stays drawn for the whole clip and the run-out (ghostOut = 1) and its thinning is capped
+ *  (`thin`: the most of ghostFade's 0..1 it takes; 1 - .92 x thin of its body opacity stays), so the dark navy defender with its
+ *  feet apart reads on every frame. The camera is chosen so the ghost is never drawn over the ball outside the short window in which
+ *  the ball rolls between its feet (tests/skill-move-framing.cjs: GHOST_WINDOW). */
+export const GHOST_STAY:Partial<Record<SkillMove,{thin:number}>>={nutmeg:{thin:.35}};
+/** the viewer's thinning for a move: ghostFade's k, capped for a GHOST_STAY move */
+export const ghostThin=(move:SkillMove|undefined,k:number)=>{const g=move?GHOST_STAY[move]:undefined;return g?Math.min(g.thin,k):k;};
