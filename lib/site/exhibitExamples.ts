@@ -23,4 +23,13 @@ export const EXHIBIT_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['That last row is old history too. The Laws first allowed a goal straight from a corner in 1924, and that same year Argentina’s Cesáreo Onzari scored one against Uruguay, the Olympic champions. That is why Spanish speakers still call it a gol olímpico.',
    'Try it: a right-footed player who strikes with the inside of the foot bends the ball from right to left. Take five corners from the left side and five from the right, and notice which side makes the ball swing in towards the goal and which makes it swing away.'],
   links:[{path:T+'free-kick-wall',name:'Free kick wall: how far away it stands'},{path:R+'corner-kick',name:'Corner kick rule'},{path:'/games/soccer-free-kick-game',name:'Free kick game: bend it round the wall'}]},
+ boots:{id:'boots-and-the-laws',title:'Boots and the Laws of the Game today',
+  intro:'Football boots are not just a choice of style: the Laws of the Game make footwear part of every player’s compulsory kit, with the shirt, shorts, socks and shinguards (Law 4). The referee can stop a player who wears something dangerous.',
+  steps:['Footwear and shinguards are compulsory, and the shinguards must be covered by the socks.',
+   'All jewellery is forbidden, even taped over. Take off earrings, watches and bracelets before the game.',
+   'If a boot comes off by accident, the player can keep playing but must put it back on no later than the next time the ball goes out of play. A goal scored before then still counts.',
+   'Nothing a player wears may be dangerous to anyone. Studs that are broken or sharp can be checked by the referee before the game.'],
+  paras:['What a young player can notice: the history in the case is about weight and grip. The old nailed leather boots were heavy, so long kicking mattered more than quick touches. Light boots with a choice of soles make it easier to turn and change pace, but only on the surface they were made for.',
+   'Try it: before your next practice, check three things. Laces tied in a double knot, shinguards under the socks, and the right soles for the pitch you will play on.'],
+  links:[{path:R+'futsal-rules',name:'Futsal rules: playing on a hard court'},{path:R+'referee-signals',name:'Referee signals: what the referee shows'},{path:D+'toe-taps-and-foundations',name:'Toe taps: get used to new boots with the ball'}]},
 };
