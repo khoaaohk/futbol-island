@@ -505,7 +505,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     body:{pelvisDrop:[0,0,.24,.08,.46,.1,.7,.03,1,0],torsoRoll:[0,0,.2,-.08,.42,.22,.6,.3,.8,.1,1,0],torsoYaw:[0,0,.3,.1,.44,-.3,.62,-.35,1,0],pelvisYaw:[0,0,.44,-.15,.62,-.2,1,0],
       torsoPitch:[0,.06,.3,.16,.5,.2,.8,.16,1,.08],headPitch:[0,.25,.4,.4,.6,.1,1,0]},
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.3,.62,.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-1.2,.42,-1.1,.62,-1.5]},
-    armO:{w:[0,.7,.15,1,.8,1,.95,0],sx:[0,-.7,.3,.3,.48,.3,.62,-.3],sz:[0,.15,.3,1.0,.48,1.0,.62,.5],el:[0,-1.2,.3,-.5,.48,-.5,.62,-1.5]},
+    armO:{w:[0,.7,.15,1,.8,1,.95,0],sx:[0,-.7,.3,-.6,.48,-.6,.62,-.3],sz:[0,.15,.3,.5,.48,.5,.62,.5],el:[0,-1.2,.3,-1.5,.48,-1.5,.62,-1.5]}, // (dec4l) bent and forward at the cut: the wide straight arm hid 36 % of the ball (whole forearm, visible.cjs)
     // (dec4g, after the Dec 4 audit) jogs in at 2.5 m/s (lead-in) on a ball that rolls from the first frame and slows only on the grass
     // (no untouched brake); the inside chops it ~70 deg across at 3 m/s and the body explodes after it faster than it came in.
     flow:true,stops:[.28],entryV:[0,2.5],exitV:[-2.45,.9],heading:[0,0,.4,0,.62,-1.15,1,-1.2],travelX:[0,0,.32,0,.44,.06,.6,-.17,1,-1],travelZ:[0,0,.16,.42,.28,.66,.4167,.84,.54,.93,1,1.62], // (dec4h) ends .04 further: the run-out hand-over meets the gait in a softer phase (knee 40 -> 33)

@@ -328,7 +328,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;for(const q of P){rel.subVectors(q,c);const d=r-rel.dot(back),ny=rel.dot(up)/(tv*d),nx=rel.dot(right)/(th_*d);y0=Math.min(y0,ny);y1=Math.max(y1,ny);x0=Math.min(x0,nx);x1=Math.max(x1,nx);}
     c.addScaledVector(up,((y0+y1)/2-(lo+hi)/2)*tv*r).addScaledVector(right,((x0+x1)/2)*th_*r);}
    return {c,r};};
-  const viewAngles=(v:View)=>camAngles(move,v,sd,!!clip);
+  const viewAngles=(v:View)=>camAngles(move??undefined,v,sd,!!clip);
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
    const fo=followOn(),f=fit(a.theta,a.phi,fo?FOLLOW_BOX:pts3);goal.radius=f.r;if(fo){followOff.copy(f.c);goalT.copy(followAt(_fw)).add(followOff);}else goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
