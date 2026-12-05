@@ -24,6 +24,12 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
 // the other boot's outside), inside cut from behind (the inside of the boot faces the ball, the ball beyond it). Search tables:
 // _recovery-nov20/skill-moves/resume-dec4p/search/.
 export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:.75,phi:1.35},behind:{dt:1.23,phi:.6}},arc:{p0:.3016,p1:.5556,dt:.7,dphi:.1}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},scissors:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
+// (nutmeg2, Dec 5 2026) nutmeg: a rear quarter on the KICKING side, a little high (behind dt -1.15, phi 1.1): the inside of the poking
+// boot faces the ball on the near side (poke 100 % boot, 77 % ball), the defender's open feet and the ball rolling between them are
+// beyond it, and the run-out touch with the other foot is seen past the body (100 %). Searched with tests/skill-move-framing.cjs CAMS
+// (_recovery-nov20/skill-moves/nutmeg2-dec5): straight behind / high behind hid the ball under the body at the start; the front
+// quarters (either side) put the ghost over the bean and hid the poking boot; the pass side hid the poking boot behind the ball.
+Object.assign(MOVE_CAM,{nutmeg:{view:'behind',adj:{behind:{dt:-1.15,phi:1.1}}}});
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
@@ -74,7 +80,7 @@ const _gp=new Vector3(),_gq=new Vector3();
  *  function of progress (stills, seeks and framecheck agree). Per-move times in GHOST_OUT (s before, s after the touch). */
 export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
 const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={};
-export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length||GHOST_STAY[move])return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
+export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];const gs=GHOST_STAY[move];if(gs?.out){const u=Math.min(1,Math.max(0,(p-gs.out[0])/Math.max(1e-6,gs.out[1]-gs.out[0])));return 1-u*u*(3-2*u);}if(!s?.contacts.length||gs)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
  const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
  *  follow window's height (m): the grass to the hips, so legs + ball fill the frame and the head may crop (was 1.45, the shoulders). */
@@ -87,7 +93,9 @@ export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):reado
  *  take-away". For these moves the ghost stays drawn for the whole clip and the run-out (ghostOut = 1) and its thinning is capped
  *  (`thin`: the most of ghostFade's 0..1 it takes; 1 - .92 x thin of its body opacity stays), so the dark navy defender with its
  *  feet apart reads on every frame. The camera is chosen so the ghost is never drawn over the ball outside the short window in which
- *  the ball rolls between its feet (tests/skill-move-framing.cjs: GHOST_WINDOW). */
-export const GHOST_STAY:Partial<Record<SkillMove,{thin:number}>>={nutmeg:{thin:.35}};
+ *  the ball rolls between its feet (tests/skill-move-framing.cjs: BA_SKIP).
+ *  (nutmeg2) `out`: [p0, p1] the ghost fades out over this progress window (smoothstep), once the attacker is past him and he has
+ *  turned to chase: the follow camera then runs on with the attacker and the beaten defender would sit under the control bar. */
+export const GHOST_STAY:Partial<Record<SkillMove,{thin:number;out?:[number,number]}>>={nutmeg:{thin:.35,out:[.62,.72]}};
 /** the viewer's thinning for a move: ghostFade's k, capped for a GHOST_STAY move */
 export const ghostThin=(move:SkillMove|undefined,k:number)=>{const g=move?GHOST_STAY[move]:undefined;return g?Math.min(g.thin,k):k;};

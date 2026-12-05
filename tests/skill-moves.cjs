@@ -62,13 +62,17 @@ assert(S.SKILL_MOVES.cruyffTurn.steps?.length>=5,'cruyffTurn: named teaching ste
   for(const side of [1,-1]){const sec=S.SKILL_MOVES[k].seconds,q=1/60,K=(1-Math.exp(-2.4*.8))/2.4;
    const a1=S.skillFrame(k,1,side),a0=S.skillFrame(k,1-q/sec,side),b1=S.skillBall(k,1,side),b0=S.skillBall(k,1-q/sec,side);
    const runOut={x:a1.x+(a1.x-a0.x)/q*K,z:a1.z+(a1.z-a0.z)/q*K},ballOut={x:b1.x+(b1.x-b0.x)/q*K,z:b1.z+(b1.z-b0.z)/q*K};
-   let minBall=9,minBody=9,minFoot=9;
+   let minBall=9,minBody=9,minFoot=9,through=false;
    for(let i=0;i<=121;i++){const p=Math.min(1,i/120),g=S.skillDefender(k,p,side),a=i>120?runOut:S.skillFrame(k,p,side),b=i>120?ballOut:S.skillBall(k,p,side);
     const tip={x:g.x+(Math.sin(g.face)*.55+Math.cos(g.face)*-.12*side)*g.lunge,z:g.z+(Math.cos(g.face)*.55-Math.sin(g.face)*-.12*side)*g.lunge};
     // The nutmeg (batch C) is the one track the ball goes THROUGH: it may pass the centre only rolling on the grass, between
     // the feet of the planted stance (dec4d: the nutmeg uses the square-on `wide` stance, ankles at local x ±.46; the ball within
     // .04 m of the middle line; the real capsule clearance, 32 mm at worst, is measured by resume-dec4d/tools/nutlegs.cjs).
-    const legs=THROUGH_LEGS.has(k)&&g.lunge<.02&&Math.abs(g.lean)<.02&&g.chase<.02&&(b.y===undefined||b.y<R+.02)&&Math.abs((b.x-g.x)*Math.cos(g.face)-(b.z-g.z)*Math.sin(g.face))<.04;
+    // (nutmeg2, Dec 5) once the ball has gone through the middle (within .1 m of his centre), a defender still in his planted stance
+    // may start to turn (too late) while it leaves; the real clearance is gated by A26 in tests/skill-move-clearance.cjs (the ghost
+    // AS DRAWN, >= 30 mm, 60 + 240 fps).
+    const still=THROUGH_LEGS.has(k)&&g.lunge<.02&&Math.abs(g.lean)<.02&&g.chase<.02&&(b.y===undefined||b.y<R+.02),mid=Math.abs((b.x-g.x)*Math.cos(g.face)-(b.z-g.z)*Math.sin(g.face))<.04;
+    if(still&&mid&&Math.hypot(g.x-b.x,g.z-b.z)<.1)through=true;const legs=still&&(mid||through);
     if(!legs)minBall=Math.min(minBall,Math.hypot(g.x-b.x,g.z-b.z));minBody=Math.min(minBody,Math.hypot(g.x-a.x,g.z-a.z));
     if(g.lunge>.05)minFoot=Math.min(minFoot,Math.hypot(tip.x-b.x,tip.z-b.z),Math.hypot(tip.x-a.x,tip.z-a.z)-.2);}
    assert(minBall>=.5,k+` side ${side}: the defender stays clear of the ball (${minBall.toFixed(2)} m)`);
@@ -227,10 +231,15 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
    const near=Math.min(...frames.filter(f=>f.p>.43&&f.p<.47).map(f=>ank(f).distanceTo(B(f))));assert(near<.5&&near>.3,`fakeShot ${side}: the downswing stops just short of the ball (${near.toFixed(2)})`);
    const end=at(frames,1);assert(end.yaw*side<-.7,`fakeShot ${side}: cuts away from the fake`);}
   // Nutmeg: the ball goes straight on (through the legs) while he runs round and collects it.
-  {const {frames}=K('nutmeg',side),end=at(frames,1);assert(end.ball.z-frames[0].ball.z>2,`nutmeg ${side}: the ball goes straight on through`);
-   assert(Math.max(...frames.map(f=>Math.abs(f.ball.x-1.5)))<.2,`nutmeg ${side}: in a straight line`);
+  // (nutmeg2, Dec 5) redesigned: the poke sends the ball through the legs at an angle (~14 deg toward his passing side) on ONE straight
+  // line; he takes one side-step past the defender's shoulder and runs STRAIGHT onto it; the solved run-out touch (p > 1) collects it.
+  {const {frames}=K('nutmeg',side),end=at(frames,1),pk=S.SKILL_MOVES.nutmeg.contacts[0].p,a=at(frames,pk+.02);assert(end.ball.z-frames[0].ball.z>2,`nutmeg ${side}: the ball goes on through`);
+   const ux=end.ball.x-a.ball.x,uz=end.ball.z-a.ball.z,L=Math.hypot(ux,uz);
+   assert(Math.max(...frames.filter(f=>f.p>=pk+.02).map(f=>Math.abs((f.ball.x-a.ball.x)*uz-(f.ball.z-a.ball.z)*ux)/L))<.02,`nutmeg ${side}: in a straight line`);
+   assert(Math.abs(Math.atan2(ux,uz))<.35,`nutmeg ${side}: forward, a little across`);
    assert(Math.max(...frames.map(f=>Math.abs(f.root.x-1.5)))>.7,`nutmeg ${side}: he runs round the defender`);
-   const gap=end.ball.z-end.root.z;assert(gap>.3&&gap<.8&&Math.abs(end.ball.x-end.root.x)<.3,`nutmeg ${side}: collects it in front (${gap.toFixed(2)})`);}
+   const gap=end.ball.z-end.root.z;assert(gap>.3&&gap<1.1&&Math.abs(end.ball.x-end.root.x)<.3,`nutmeg ${side}: the ball is ahead on his line at p 1 (${gap.toFixed(2)})`);
+   assert(S.skillAllContacts('nutmeg').some(c=>c.p>1&&c.gait),`nutmeg ${side}: he collects it with a touch in stride`);}
   // Chip: the ball rises high (over a keeper) and drops well out; the body leans back after the stab.
   {const {frames}=K('chipShot',side),apex=Math.max(...frames.map(f=>f.ball.y));assert(apex>1.8&&apex<3.2,`chipShot ${side}: a high floated arc (${apex.toFixed(2)} m)`);
    assert(at(frames,1).ball.z-frames[0].ball.z>6,`chipShot ${side}: drops well out`);assert(new T.Vector3(0,0,1).dot(upOf(at(frames,.42).torsoQ))<.05,`chipShot ${side}: leans back`);}

@@ -352,10 +352,10 @@ const fakeShot:MovePage={
 // Batch C (Nov 26 2026): nutmeg. The term page /learn/soccer-terms/nutmeg says what a nutmeg is; this page is how to do one.
 const nutmeg:MovePage={
  slug:'nutmeg',move:'nutmeg',path:`${MOVES_HUB_PATH}/nutmeg`,name:'Nutmeg',
- title:'How to Nutmeg: Soccer Skill Move for Kids in 3D',
+ title:'How to Nutmeg in Soccer: Step by Step for Kids',
  h1:'How to do a nutmeg',
  desc:'How to nutmeg for kids: read the defender’s feet, sell a small dip, slide the ball through the gap and run round to collect it. Six steps and a drill.',
- answer:'To do a nutmeg, dribble close to a defender who stands square on with their feet wide apart. Dip your shoulder a little so they stay rooted, then push the ball low and firm with the inside of your foot through the gap between their feet. Run round them on the other side and reach the ball first. It is a pass to yourself through the legs, not a trick to show someone up. In street football and futsal a nutmeg is also called a panna.',
+ answer:'To do a nutmeg, dribble close to a defender who stands square on with their feet wide apart. Dip your shoulder a little so they stay rooted, then push the ball low and firm with the inside of your foot through the gap between their feet, a little toward the side you will run. Take one big side-step past their shoulder and run straight onto the ball behind them. It is a pass to yourself through the legs, not a trick to show someone up. In street football and futsal a nutmeg is also called a panna.',
  facts:{who:'',foot:'Inside of the foot',best:'A defender stands square with feet wide apart'},
  when:{intro:'Use the nutmeg when a defender is close, faces you flat on, and has their feet wide apart: the gap between their feet is the shortest way past them. You also need space behind them, so you can get to the ball first.',
   items:['A defender stands square in front of you, feet wide, and is too close to close the gap in time.','A defender stretches a leg out to reach for the ball: as the leg goes out, the gap opens.','You are in a tight space near the touchline and there is no room to go round. The legs are the only way through.','You want to pass to a teammate behind the defender and the gap between the feet is the clear line. A nutmeg can be a pass, too.','Do not use it when the defender stands side-on, one foot in front of the other: there is no gap. Do not try it near your own goal, where losing the ball costs a goal, or when a teammate is free for an easy pass.']},

@@ -313,7 +313,6 @@ const KNOWN={
  cruyffTurn:{fails:['A1', 'A2', 'A5', 'A22'],pen:0},
  dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
  fakeShot:{fails:['A22'],pen:0},
- nutmeg:{fails:['A5', 'A22'],pen:0},
  croqueta:{fails:[],pen:0},
  roulette:{fails:['A22'],pen:0},
  elastico:{fails:['A2', 'A22'],pen:0},
