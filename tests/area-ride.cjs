@@ -51,5 +51,16 @@ function run(query, lat = 10) {
   assert.equal(out.on.ringC, 0); assert.equal(out.off.ringC, 0);
   assert(out.on.standRel <= out.off.standRel && out.on.standFills <= out.off.standFills, 'no churn while standing: ' + JSON.stringify([out.on.standRel, out.off.standRel]));
   assert(out.on.mb <= out.off.mb + 0.1, 'resident MB not higher after the refill: ' + out.on.mb + ' vs ' + out.off.mb);
+  // rc-lag19 (Dec 5 2026): the release gate's honest presence tour (ISLAND-PRESENCE-DEC3.md "Dec 5"): source pins
+  { const fs = require('fs'), path = require('path'), rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const ip = rd('scripts/dev/release/island-presence.cjs'), gate = rd('scripts/dev/release/gate.cjs');
+    assert(/EMPTY_B = c\.num\('empty-b', 0\)/.test(ip), 'gate B limit is 0 (no "<= 4" allowance)');
+    assert(/trainFromFor = v => \(TRAIN_FROM === 'random' \? null : TRAIN_FROM \|\| \(v === 'normal' \? 'south' : 'summit'\)\)/.test(ip), 'the tour boards at a far station: south (normal) / summit (offline)');
+    assert(/res\.back = await mapTravel\(p, \/\^Travel to ARCADE\$\/\)/.test(ip), 'the tour returns by map travel to the Arcade (the map label is ARCADE)');
+    assert(/\[data-area-hold\]/.test(ip), 'map travel waits for the Loading area pill');
+    assert(/outside a travel hold \(ar:stuck/.test(ip), 'ar:stuck over the tour is a FAIL row');
+    assert(/NOT GATING debug-teleport return/.test(ip) && !/kind: [^\n]*debug-teleport/.test(ip), 'the debug-teleport return is reported, not a row');
+    assert(/const GATE_WAIVERS = \[\];/.test(gate), 'no gate waivers');
+    console.log('area-ride: gate pins ok'); }
   console.log('area-ride: ok');
 })().catch(e => { console.error(e); process.exit(1); });

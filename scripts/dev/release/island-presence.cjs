@@ -17,7 +17,14 @@ island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q]
   FAIL: A below the committed baseline (island-presence-baseline.json, per profile + path) ; B or C below A at any spot ; any in-view live
   chunk not drawn ; a named landmark gone ; area streaming stuck / spots not resident at C ; console errors ; pb:fallback beacons ;
   area-refill (Dec 4 2026): an EMPTY island chunk (slot with no vertices) within the keep ring (150 m) of the player or in the game
-  camera's view, at C (after 60 s standing) any = FAIL, at B (2 s after the tour stops) more than --empty-b (default 4: a teleport back from the Arcade lands 2 s before the last urgent pack is in; push 9 rules: 52) = FAIL.
+  camera's view, at C (after 60 s standing) any = FAIL, at B more than --empty-b (default 0) = FAIL.
+  HONEST TOUR (Dec 5 2026, rc-lag19, ISLAND-PRESENCE-DEC3.md "Dec 5"): the train leg boards at a FAR station (normal: south, offline
+  variants: summit; --train-from=<id> forces one, --train-from=random = the old random station), reached by MAP TRAVEL like a player
+  (then a few metres to the platform); the return is MAP TRAVEL to the Arcade ("Travel to ARCADE"), waiting for the "Loading area"
+  pill to clear; B = 0 empty chunks in the keep ring / in view 2 s after that arrival AND 2 s after the Arcade visit (no teleport).
+  ar:stuck: __fiArea().stuck (an urgent pack neither resident nor pending for > 1 s; arearide's clock: restarts after a room cover) is
+  sampled every 200 ms over the tour (flight .. B) and the 60 s stand; any > 0 outside a travel hold (the pill) = FAIL.
+  Not gating (reported): one return by the DEBUG teleport (far station -> spawn), honest threshold 0 empty at +5 s (the refill rate).
   --landing[=walk|stand|map]: the phone's flight only (AREA-REFILL-DEC4.md): fly --minutes round the island, fly back to the Arcade
   street (100,-52.8) and land, then empty chunks near the player at landing / +2 / +10 / +30 / +60 / +120 s (stand, walk a loop or map
   travel to the Square at +2 s); no inventories.
@@ -37,7 +44,12 @@ const profs = c.str('profiles', 'desktop,iphone').split(',').filter(Boolean);
 // --train-from=south|summit|north|west|cay (Dec 5 2026, RC-LAG16B-DEC5.md): board only a train standing at that station, so the train leg (and
 // the B check after it) is deterministic; default (unset) = today's behaviour: whichever train stands at a platform first (random station).
 const TRAIN_FROM = c.str('train-from', '') || null;
-if (TRAIN_FROM && !['north', 'west', 'south', 'summit', 'cay'].includes(TRAIN_FROM)) { console.error('--train-from must be north|west|south|summit|cay'); process.exit(2); }
+if (TRAIN_FROM && !['north', 'west', 'south', 'summit', 'cay', 'random'].includes(TRAIN_FROM)) { console.error('--train-from must be north|west|south|summit|cay|random'); process.exit(2); }
+// rc-lag19 (Dec 5 2026): the standard tour always boards at a FAR station (the far release is always exercised: AREA-RIDE-DEC5.md):
+// normal = south, offline variants = summit. --train-from=random = the old behaviour (whichever train stands at a platform first).
+const trainFromFor = v => (TRAIN_FROM === 'random' ? null : TRAIN_FROM || (v === 'normal' ? 'south' : 'summit'));
+const STATION_NAME = { north: 'North', west: 'West Beach', south: 'South', summit: 'Summit Isle', cay: 'Coral Cay' }; // trainTrack.ts TRAIN_STATIONS: the map says "Travel to <name> station"
+const stationRe = id => new RegExp('^Travel to ' + STATION_NAME[id] + ' station$', 'i');
 // hostile-browser variants, each a full tour (coordinator Dec 3: the owner's Chrome reports navigator.onLine === false while online; area
 // streaming gated phase 2 on it, so only the arrival packs ever loaded = the missing town). 'offline' MUST pass on a releasable build.
 // offline = the owner's case: a first visit warms the caches (Play, every pack resident), then the SAME tab reloads with onLine forced false
@@ -68,7 +80,7 @@ const SPOTS = [
 const LOOP = [[103, -20], [170, -177], [15, -204], [-205, -30], [-303, -30], [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
 // --only=train-return (area-ride, Dec 5 2026): the short repro (no inventories, no flight unless --fly): train leg + the tour's return + timeline
 const ONLY = c.str('only', '') || null; if (ONLY && ONLY !== 'train-return') { console.error('--only must be train-return'); process.exit(2); }
-const SPAWN = [103, -20], LANDING = [100, -52.8], EMPTY_B = c.num('empty-b', 4);
+const SPAWN = [103, -20], LANDING = [100, -52.8], EMPTY_B = c.num('empty-b', 0); // rc-lag19: 0 (was 4: the debug-teleport return's refill rate)
 
 const READY = () => !!(document.querySelector('[data-job-wallet]') && window.__fi2 && window.__fi2.world && window.__fi2.scene && !document.querySelector('[data-island-return-loading]'));
 async function playIn(p, timeout = 200000) { // L.play without the teleport requirement (production hosts have no move hooks)
@@ -164,30 +176,51 @@ async function parachute(p) {
     if (ymax < y0 + 5 && tries < 4 && Date.now() - t >= tries * 3000) { tries++; await p.keyboard.press('KeyJ', { delay: 80 }); } await p.waitForTimeout(250); const q = await pos(p); if (!q || q.__err) continue; if (q.y > ymax) ymax = q.y; if (!down && q.y > y0 + 20 && q.y < ymax - 3) down = true; if (down) { still = Math.abs(q.y - prev) < .05 ? still + 1 : 0; if (still >= 5) break; } prev = q.y; }
   return { up: Math.round(ymax - y0), landed: still >= 5, tries, s: Math.round((Date.now() - t) / 1000) };
 }
+// rc-lag19 (Dec 5 2026): travel the way a player does and wait like one: open the map, tap the place, then wait while the "Loading area"
+// pill (areaResidency travel hold, [data-area-hold]) shows, then for the trip to land (READY, the player moved and stands still).
+// Returns { label, pill, holdMs, ms, moved, at }; label null = no such place on the map (nothing moved).
 async function mapTravel(p, re) {
+  const from = await pos(p);
   await ev(p, () => { const b = document.getElementById('corner-map'); if (b) b.click(); }); await p.waitForTimeout(1500);
+  const t0 = Date.now();
   const lab = await ev(p, src => { const r = new RegExp(src, 'i'); const e = [...document.querySelectorAll('[aria-label^="Travel to"]')].find(x => r.test(x.getAttribute('aria-label'))); if (!e) return null; e.dispatchEvent(new MouseEvent('click', { bubbles: true })); return e.getAttribute('aria-label'); }, re.source);
-  await p.waitForTimeout(4000); if (!lab) await p.keyboard.press('Escape').catch(() => {}); return lab;
+  if (!lab || lab.__err) { await p.keyboard.press('Escape').catch(() => {}); return { label: null }; }
+  let pillSeen = false, tPill = null, tGone = null;
+  while (Date.now() - t0 < 20000) { await p.waitForTimeout(100); const on = (await ev(p, () => !!document.querySelector('[data-area-hold]'))) === true; if (on) { pillSeen = true; if (!tPill) tPill = Date.now(); } else if (pillSeen || Date.now() - t0 > 1500) { tGone = Date.now(); break; } }
+  let q = null, prev = null, still = 0;
+  for (let i = 0; i < 80; i++) { await p.waitForTimeout(250); q = await pos(p); const ready = (await ev(p, READY)) === true, moved = q && !q.__err && from && !from.__err ? Math.hypot(q.x - from.x, q.z - from.z) : 0;
+    still = prev && q && !q.__err && Math.hypot(q.x - prev.x, q.z - prev.z) < 0.3 ? still + 1 : 0; prev = q; if (ready && moved > 20 && still >= 2) break; }
+  const moved = q && !q.__err && from && !from.__err ? Math.round(Math.hypot(q.x - from.x, q.z - from.z)) : null;
+  return { label: lab, pill: pillSeen, holdMs: tPill ? (tGone || Date.now()) - tPill : 0, ms: Date.now() - t0, moved, at: q && !q.__err ? [Math.round(q.x), Math.round(q.z)] : null };
 }
+// rc-lag19: arearide's invariant, sampled in the page every 200 ms: __fiArea().stuck (urgent packs waiting > 1 s, the clock restarts after
+// a room cover), per tour phase; samples while the travel pill shows (a hold: the destination's packs are urgent by design) kept apart.
+const stuckOn = (p, phase) => ev(p, ph => { let g = window.__ipStuck; if (!g) { g = window.__ipStuck = { phase: ph, by: {}, t0: performance.now() }; g.t = setInterval(() => { try { const a = window.__fiArea && window.__fiArea(); if (!a || !g.phase) return; const hold = !!document.querySelector('[data-area-hold]'), s = a.stuck || 0, o = g.by[g.phase] || (g.by[g.phase] = { max: 0, hold: 0, n: 0, at: null }); o.n++; if (hold) { if (s > o.hold) o.hold = s; } else if (s > o.max) { o.max = s; o.at = Math.round(performance.now()); } } catch {} }, 200); } g.phase = ph; return true; }, phase);
+const stuckOff = p => ev(p, () => { const g = window.__ipStuck; if (!g) return null; clearInterval(g.t); window.__ipStuck = null; return { by: g.by, t0: Math.round(g.t0) }; });
+// wait until the planner has caught up after a DEBUG teleport (nothing pending / queued, nothing waiting): measurement set-up only
+async function settle(p, maxMs = 20000) { const t = Date.now(); let ok = 0; await p.waitForTimeout(800); while (Date.now() - t < maxMs) { const a = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); if (!a || a.__err || a.phase === 'off') return; ok = !a.pending && !a.queue && !a.stuck ? ok + 1 : 0; if (ok >= 3) return; await p.waitForTimeout(400); } }
 // rc-lag6 (Dec 3 2026): any VISIBLE match; the RoomLayer keeps a pre-mounted room UI inside a parent `<div hidden>` (data-room-premount=standby),
 // so the old `!e.hidden` on the first match read 'still in the Arcade' after a real exit (the 'left: false' of every earlier run)
 const shown = (p, sel) => ev(p, s => [...document.querySelectorAll(s)].some(e => !e.closest('[hidden]') && e.getClientRects().length > 0), sel);
-async function train(p, move) {
+async function train(p, move, from = TRAIN_FROM === 'random' ? null : TRAIN_FROM) {
   await walkMode(p); await p.waitForTimeout(800);
   // a train standing at a platform (its own timetable, nothing changed): go to that platform (teleport; map travel without hooks), Board
-  let how = null; const t = Date.now(); let boarded = false, lastAt = null;
-  while (Date.now() - t < (TRAIN_FROM ? 300000 : 120000) && !boarded) { // --train-from: wait (up to 5 min) for a train standing at THAT station
+  // rc-lag19: a forced station (`from`) is reached by MAP TRAVEL like a player (the far jump waits behind the travel pill); the in-loop
+  // teleport then only moves the player a few metres onto the platform when a train stands there
+  let how = null; const t = Date.now(); let boarded = false, lastAt = null, go = null;
+  if (from) { go = await mapTravel(p, stationRe(from)); await walkMode(p); }
+  while (Date.now() - t < (from ? 300000 : 120000) && !boarded) { // a forced station: wait (up to 5 min) for a train standing at THAT station
     const at = await ev(p, ([mv, want]) => { const f = window.__fi2, s = f.trains.sched, ids = ['north', 'west', 'south', 'summit', 'cay'];
-      for (const st of f.trains.states) if (st.at >= 0) { const id = s.stops[st.at].station.id, si = ids.indexOf(id); if (si < 0 || (want && id !== want)) continue; if (mv) { const sp = f.trainRide.stationSpot(si, 0); f.teleport(sp.x, sp.z, sp.yaw + Math.PI); } return id; } return null; }, [move, TRAIN_FROM]);
-    if (at && at !== lastAt) { lastAt = at; how = (move ? 'teleport ' : 'standing at ') + at; if (!move) await mapTravel(p, new RegExp(at + ' station')); }
+      for (const st of f.trains.states) if (st.at >= 0) { const id = s.stops[st.at].station.id, si = ids.indexOf(id); if (si < 0 || (want && id !== want)) continue; if (mv) { const sp = f.trainRide.stationSpot(si, 0); f.teleport(sp.x, sp.z, sp.yaw + Math.PI); } return id; } return null; }, [move, from]);
+    if (at && at !== lastAt) { lastAt = at; how = (go && go.label ? 'map ' : move ? 'teleport ' : 'standing at ') + at; if (!move && !(go && go.label)) await mapTravel(p, stationRe(at)); }
     if (at) for (let i = 0; i < 6 && !boarded; i++) { await p.waitForTimeout(700); if (await shown(p, '[data-train-board]')) { await p.locator('[data-train-board]').first().click({ timeout: 2000, force: true }).catch(() => {}); await p.waitForTimeout(1500); boarded = (await ev(p, () => window.__fi2.trainRide.train)) >= 0; } }
     else await p.waitForTimeout(1000);
   }
-  if (!boarded) return { how, boarded: false, waited: Math.round((Date.now() - t) / 1000) };
+  if (!boarded) return { how, go, boarded: false, waited: Math.round((Date.now() - t) / 1000) };
   const t1 = Date.now(); let left = false, arrived = false;
   while (Date.now() - t1 < 75000) { const at = await ev(p, () => { const f = window.__fi2, k = f.trainRide.train; return k >= 0 && f.trains && f.trains.states[k] ? f.trains.states[k].at : -2; }); if (at === -1) left = true; if (left && at >= 0) { arrived = true; break; } await p.waitForTimeout(700); }
   await ev(p, () => { try { window.__fi2.trainRide.finish(); } catch {} }); await p.waitForTimeout(2500);
-  return { how, boarded, rode: arrived, s: Math.round((Date.now() - t1) / 1000) };
+  return { how, go, boarded, rode: arrived, s: Math.round((Date.now() - t1) / 1000) };
 }
 async function room(p, move) {
   if (!move) return { skipped: 'no move hooks' };
@@ -275,7 +308,7 @@ async function session(profile, query, mode, variant = 'normal') {
       const tT = await ev(p, () => performance.now()); res.train = await train(p, move); say('  train', JSON.stringify(res.train));
       res.trainEnd = await ev(p, () => ({ ...window.__ipEmpty(150, 220), at: (() => { const q = window.__fi2.player.root.position; return [Math.round(q.x), Math.round(q.z)]; })() }));
       const ret = c.str('return', 'tour'); res.ret = ret; const tR0 = await ev(p, () => performance.now());
-      if (ret === 'tour') { res.room = await room(p, move); say('  room', JSON.stringify(res.room)); if (move) await tp(p, ...SPAWN); else res.back = await mapTravel(p, /square/); }
+      if (ret === 'tour') { res.room = await room(p, move); say('  room', JSON.stringify(res.room)); if (move) await tp(p, ...SPAWN); else res.back = await mapTravel(p, /arcade/); }
       else if (ret === 'tp') await tp(p, ...SPAWN); else res.back = await mapTravel(p, new RegExp(c.str('map-to', 'arcade')));
       const tR = await ev(p, () => performance.now()), tL = Date.now(); res.timeline = [];
       for (const at of [0, 2, 5, 10, 30]) {
@@ -291,7 +324,8 @@ async function session(profile, query, mode, variant = 'normal') {
     }
     const A = c.opt['tour-only'] ? { obs: await ev(p, s => window.__ipInv(s), SPOTS), visit: {}, shots: {} } : await inventory(p, 'A', move); res.path = pathOf(A); res.A = slim(A);
     if (mode === 'baseline') { res.ms = Date.now() - t0; res.errs = w.errs; await ctx.close(); return res; }
-    if (move) await tp(p, ...SPAWN); await p.waitForTimeout(1500);
+    if (move) { await tp(p, ...SPAWN); await settle(p); } await p.waitForTimeout(1500);
+    const STUCK = !c.opt.landing && !c.opt['tour-only']; if (STUCK) await stuckOn(p, 'flight'); // rc-lag19: ar:stuck over the tour
     let p2 = null;
     if (c.opt['second-tab']) { p2 = await ctx.newPage(); await L.openTitle(p2, BASE, ['time=day', query].filter(Boolean).join('&')); res.tab2 = await playIn(p2); await p.bringToFront(); }
     const onHalf = async () => {
@@ -309,7 +343,7 @@ const gapsOn = () => p.evaluate(() => { const g = window.__ipGaps = { n: 0, wors
       for (const at of [0, 2, 10, 30, 60, 120]) {
         while (Date.now() - tL < at * 1000) await p.waitForTimeout(100);
         const e = await ev(p, () => window.__ipEmpty(150, 220)); res.timeline.push({ at, ...e }); say(`  +${at}s`, JSON.stringify(e).slice(0, 400));
-        if (at === 2 && after === 'map') res.map = await mapTravel(p, /square/);
+        if (at === 2 && after === 'map') res.map = await mapTravel(p, /arcade/); // rc-lag19: the Square's map label is ARCADE (/square/ matched nothing)
         if (at === 2 && after === 'walk') walking = (async () => { const pts = [[100, -20], [60, -20], [60, -52], [100, -52.8]]; for (let i = 0; Date.now() - tL < 118000; i++) await flyTo(p, ...pts[i % pts.length], 20000).catch(() => {}); })(); // walk mode: steer on foot
       }
       if (walking) await walking.catch(() => {});
@@ -318,20 +352,36 @@ const gapsOn = () => p.evaluate(() => { const g = window.__ipGaps = { n: 0, wors
       for (const k of [10, 30, 60, 120]) { const r = at(k); if ((r.ring || 0) + (r.view || 0) > 0) res.rows.push({ spot: '(landing)', kind: `empty chunks near the player at +${k} s (ring / view)`, expected: 0, C: `${r.ring} / ${r.view} ${JSON.stringify(r.why || {}).slice(0, 160)}`, vs: '-' }); }
       res.ms = Date.now() - t0; res.errs = w.errs; return res;
     }
+    if (STUCK) await stuckOn(p, 'chute');
     res.chute = await parachute(p); say('  chute', JSON.stringify(res.chute));
-    res.train = await train(p, move); say('  train', JSON.stringify(res.train));
-    res.room = await room(p, move); say('  room', JSON.stringify(res.room));
-    if (move) await tp(p, ...SPAWN); else res.back = await mapTravel(p, /square/);
-    const gameB = await ev(p, ([x, z]) => window.__ipGame(x, z, 400, 2000), SPAWN); // the real frame first, before any visit
-    if (c.opt['tour-only']) { res.ms = Date.now() - t0; res.errs = w.errs; return res; }
-    // area-refill (Dec 4 2026): 2 s after the tour stops, empty chunks in the keep ring / in view (B), before any visit moves the player
+    if (STUCK) await stuckOn(p, 'train');
+    res.trainFrom = trainFromFor(variant); res.train = await train(p, move, res.trainFrom); say('  train', JSON.stringify(res.train));
+    // rc-lag19 (Dec 5 2026): back to town the way a player does: MAP TRAVEL to the Arcade, waiting for the "Loading area" pill to clear
+    // (the old debug teleport back is the test artefact of AREA-RIDE-DEC5.md); B = 2 s after that arrival, then the Arcade in / out
+    // (room() moves the player a few metres to the door), B2 = 2 s after the exit. No teleport between the far station and B.
+    if (STUCK) await stuckOn(p, 'return');
+    res.back = await mapTravel(p, /^Travel to ARCADE$/); say('  back', JSON.stringify(res.back));
+    if (!res.back || !res.back.label || !(res.back.moved > 20)) res.rows.push({ spot: '(return)', kind: 'map travel to the Arcade did not move the player', expected: 'moved > 20 m', B: JSON.stringify(res.back).slice(0, 140), vs: '-' });
+    if (STUCK) await stuckOn(p, 'B');
     await p.waitForTimeout(2000); res.emptyB = await ev(p, () => window.__ipEmpty(150, 220));
+    if (STUCK) await stuckOn(p, 'room');
+    res.room = await room(p, move); say('  room', JSON.stringify(res.room));
+    if (STUCK) await stuckOn(p, 'B2');
+    await p.waitForTimeout(2000); res.emptyB2 = move ? await ev(p, () => window.__ipEmpty(150, 220)) : null;
+    const gameB = await ev(p, ([x, z]) => window.__ipGame(x, z, 400, 2000), SPAWN); // the real frame first, before any visit
+    if (STUCK) { const st = await stuckOff(p); res.stuck = st ? st.by : null; if (!st) res.notes.push('ar:stuck sampler lost (page reloaded)'); }
+    if (c.opt['tour-only']) { res.ms = Date.now() - t0; res.errs = w.errs; return res; }
     const B = await inventory(p, 'B', move); res.B = slim(B); res.gameB = gameB;
-    if (move) await tp(p, ...SPAWN); await walkMode(p); await p.waitForTimeout(c.num("stand", 60) * 1000);
+    if (move) { await tp(p, ...SPAWN); await settle(p); } await walkMode(p); // the debug teleport back from the last B visit: let it land first
+    if (STUCK) await stuckOn(p, 'stand');
+    await p.waitForTimeout(c.num("stand", 60) * 1000);
     res.emptyC = await ev(p, () => window.__ipEmpty(150, 220)); // before the C visits move the player
+    if (STUCK) { const st = await stuckOff(p); if (st && res.stuck) Object.assign(res.stuck, st.by); }
+    res.stuckMaxPage = await ev(p, () => (window.__fiArea ? window.__fiArea().stuckMax : null)); // arearide's own counter (whole page life, incl. the visits' debug teleports): reported only
     const C = await inventory(p, 'C', move); res.C = slim(C);
-    for (const [tag, e, max] of [['B', res.emptyB, EMPTY_B], ['C', res.emptyC, 0]]) if (e && !e.__err && (e.ring || 0) + (e.view || 0) > max)
-      res.rows.push({ spot: `(player ${e.x},${e.z})`, kind: `area: empty chunks in the keep ring / in view at ${tag}`, expected: max ? '<= ' + max : 0, [tag]: `ring ${e.ring} view ${e.view} n200 ${e.n200} ${JSON.stringify(e.why || e.keys).slice(0, 140)}`, vs: '-' });
+    for (const [tag, e, max] of [['B', res.emptyB, EMPTY_B], ['B2', res.emptyB2, EMPTY_B], ['C', res.emptyC, 0]]) if (e && !e.__err && (e.ring || 0) + (e.view || 0) > max)
+      res.rows.push({ spot: `(player ${e.x},${e.z})`, kind: `area: empty chunks in the keep ring / in view at ${tag}${tag === 'B' ? ' (2 s after the map travel back)' : tag === 'B2' ? ' (2 s after the Arcade exit)' : ''}`, expected: max ? '<= ' + max : 0, [tag === 'B2' ? 'B' : tag]: `ring ${e.ring} view ${e.view} n200 ${e.n200} ${JSON.stringify(e.why || e.keys).slice(0, 140)}`, vs: '-' });
+    if (res.stuck) { const bad = Object.entries(res.stuck).filter(([, o]) => o.max > 0); if (bad.length) { res.rows.push({ spot: '(tour)', kind: 'area: an urgent pack waited > 1 s outside a travel hold (ar:stuck / __fiArea().stuck)', expected: 0, C: bad.map(([k, o]) => `${k} ${o.max}`).join(', '), vs: '-' }); res.stuckLog = await ev(p, () => (window.__fiAreaLog ? window.__fiAreaLog(0) : null)); } }
     // area sanity at C: idle and not stuck (same pending count, no fill progress over 4 s), every spot's slots filled on its visit
     const a1 = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); await p.waitForTimeout(4000); const a2 = await ev(p, () => (window.__fiArea ? window.__fiArea() : null));
     res.area = a2;
@@ -341,6 +391,12 @@ const gapsOn = () => p.evaluate(() => { const g = window.__ipGaps = { n: 0, wors
       if (!/iphone|pixel/.test(profile) && (a2.phase !== 'resident' || a2.resident !== a2.packs)) res.rows.push({ spot: '(island)', kind: 'area: every pack resident at C', expected: `${a2.packs}/${a2.packs}`, C: `${a2.phase} ${a2.resident}/${a2.packs}`, vs: '-' });
       for (const s of SPOTS) { const v = C.visit[s.id]; if (v && v.own && v.own.slots > 0) res.rows.push({ spot: s.id, kind: 'area: empty slots after visit', expected: 0, C: v.own.slots, vs: '-' }); }
     }
+    // rc-lag19 (e): ONE return by the DEBUG teleport (no travel hold: no player can do this), REPORTED, NOT GATING: stand at the far
+    // station 12 s (the phone budget releases the town), teleport to spawn, empty ring / view at +0 / +2 / +5 s; honest threshold 0 at +5 s
+    if (move) { const st = SPOTS.find(x => x.id === 'station-' + (res.trainFrom || 'south')); await tp(p, st.x, st.z + 12); await settle(p); await p.waitForTimeout(12000);
+      await tp(p, ...SPAWN); const tT = Date.now(), tl = [];
+      for (const at of [0, 2, 5]) { while (Date.now() - tT < at * 1000) await p.waitForTimeout(100); const e = await ev(p, () => window.__ipEmpty(150, 220)); tl.push({ at, ring: e.ring, view: e.view, n200: e.n200 }); }
+      res.tpReturn = { from: st.id, timeline: tl, ok5: (tl[2].ring || 0) + (tl[2].view || 0) === 0, ok2: (tl[1].ring || 0) + (tl[1].view || 0) === 0 }; }
     if (gameB && gameB.lost > 0) res.rows.push({ spot: '(where the tour ended)', kind: 'in view not drawn (game frame)', expected: 0, B: gameB.lost + ' ' + gameB.lostNames.join(','), vs: '-' });
     const lowMem = !!(A.obs.area && A.obs.area.phase !== 'off' && /iphone|pixel/.test(profile));
     invChecks(res.rows, A, B, 'B', lowMem); invChecks(res.rows, A, C, 'C', lowMem);
@@ -387,7 +443,9 @@ L.run('island-presence', async () => {
     const em = e => e && !e.__err ? `r${e.ring}/v${e.view}/n${e.n200}` : '-';
     if (r.flightGaps) console.log(`    frame gaps > 100 ms: flight + landing ${JSON.stringify(r.flightGaps)} after landing ${JSON.stringify(r.afterGaps)}; fills / releases / resident at +2 / +30 / +120 s: ${(r.timeline || []).filter(t => t.at === 2 || t.at === 30 || t.at === 120).map(t => t.area ? t.area.fills + '/' + t.area.releases + ' ' + t.area.residentMB + 'MB' : '-').join(' -> ')}`);
     if (r.ret) console.log(`    return ${r.ret} from ${r.train && r.train.how} (train end at ${r.trainEnd && r.trainEnd.at}); stuckMax ${Math.max(0, ...(r.timeline || []).map(t => (t.st && t.st.stuckMax) || 0))}; resident/pending/queue at +0: ${r.timeline && r.timeline[0] && r.timeline[0].area ? [r.timeline[0].area.resident, r.timeline[0].area.pending, r.timeline[0].area.queue].join('/') : '-'}`);
-    console.log(`    empty near the player (ring / view / 200 m): ${r.timeline ? r.timeline.map(t => '+' + t.at + 's ' + em(t)).join(' ') : 'B ' + em(r.emptyB) + ' C ' + em(r.emptyC)}`);
+    console.log(`    empty near the player (ring / view / 200 m): ${r.timeline ? r.timeline.map(t => '+' + t.at + 's ' + em(t)).join(' ') : 'B ' + em(r.emptyB) + ' B2 ' + em(r.emptyB2) + ' C ' + em(r.emptyC)}`);
+    if (r.stuck) console.log(`    ar:stuck max per phase (outside / inside travel holds): ${Object.entries(r.stuck).map(([k, o]) => k + ' ' + o.max + '/' + o.hold).join(', ')}; page stuckMax ${r.stuckMaxPage}; train from ${r.trainFrom} (${r.train && r.train.how}, map ${r.train && r.train.go ? r.train.go.holdMs + ' ms hold' : '-'}); back ${r.back ? (r.back.label + ' hold ' + r.back.holdMs + ' ms moved ' + r.back.moved + ' m') : '-'}`);
+    if (r.tpReturn) console.log(`    NOT GATING debug-teleport return from ${r.tpReturn.from}: ${r.tpReturn.timeline.map(t => '+' + t.at + 's r' + t.ring + '/v' + t.view).join(' ')} -> ${r.tpReturn.ok5 ? 'ok' : 'OVER'} (0 at +5 s)`);
     out(`    ${r.profile} ${r.variant} flight ${JSON.stringify(r.flight)} chute ${JSON.stringify(r.chute)} train ${JSON.stringify(r.train)} loads ${r.loads} ${r.notes.join('; ')}`);
     if (r.rows.length) { console.log(`FAIL ${r.profile} ${r.variant} (${r.path}):`); console.log(L.table(r.rows, ['spot', 'kind', 'expected', 'A', 'B', 'C', 'vs'])); if (r.shots.length) console.log('shots: ' + path.dirname(r.shots[0])); }
     try { fs.writeFileSync(path.join(OUT, 'last.json'), JSON.stringify(all, null, 1)); } catch {}
