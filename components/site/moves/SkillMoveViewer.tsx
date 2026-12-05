@@ -376,7 +376,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     else if(END===1&&!roDone)stepTail(md);
     // the burst's last frame: the last play stops on it; a replay holds it a beat, dips the picture out and back in (no pop)
     else{if(hold===0){plays++;hold=1e-6;}if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}
-     else{hold+=dt;if(hold>=HOLD_S-FADE_S&&!reduced)canvas.style.opacity='0';if(hold>=HOLD_S){seekTo(START);canvas.style.opacity='';}}}}
+     else{hold+=dt;/* (dec4p item 4, audit dec4d: the full fade to the backdrop read as a flash) a quick dip, never to full */if(hold>=HOLD_S-FADE_S&&!reduced)canvas.style.opacity='.6';if(hold>=HOLD_S){seekTo(START);canvas.style.opacity='';}}}}
    if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;target.lerp(goalT,k);if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)+target.distanceTo(goalT)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);gliding=false;}}
    render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };
