@@ -30,4 +30,24 @@ ok('1 the rest predicate (Town footRest, evaluated): rod out -> no rest with the
  assert.equal(pred(base({fishActive:false,fishing:{live:true,focused:true}})),false,'=0: the arrived camera still blocks it (unchanged)');
 });
 
+const R=load('lib/town/roomExitSettle.ts',{react:{useEffect(){},useState(v){return [v,()=>{}];}}});
+ok('2 room exit: the offer waits for island frames AND 800 ms; 5 s safety net',()=>{
+ assert.equal(R.ROOM_SETTLE_MS,800);assert.equal(R.ROOM_SETTLE_FRAMES,3);
+ assert.equal(R.roomSettleDone(0,0),false,'the room-exit render');
+ assert.equal(R.roomSettleDone(900,0),false,'time alone is not enough');
+ assert.equal(R.roomSettleDone(900,2),false);assert.equal(R.roomSettleDone(500,20),false,'frames alone are not enough');
+ assert.equal(R.roomSettleDone(800,3),true);assert.equal(R.roomSettleDone(5000,0),true,'never held forever');
+});
+ok('2 room exit: the hook reports settling IN the room-exit render (child effects in that commit see blocked)',()=>{
+ // a tiny useState stand-in that keeps state across "renders" like React does for one component
+ let st=[],i=0;const react={useState(v){const k=i++;if(!(k in st))st[k]=v;return [st[k],n=>{st[k]=n;}];},useEffect(){}};
+ const H=load('lib/town/roomExitSettle.ts',{react}),render=open=>{i=0;return H.useRoomExitSettle(open,()=>0);};
+ assert.equal(render(true),false,'inside the room');assert.equal(render(true),false);
+ assert.equal(render(false),true,'the Exit render: blocked');assert.equal(render(false),true,'still settling until the effect clears it');
+ const host=town.match(/<CardOfferHost blocked=\{([^}]*)\}/);assert.ok(host&&/^roomSettling/.test(host[1]),'CardOfferHost blocked starts with roomSettling');
+ assert.match(town,/useRoomExitSettle\(arcadeOpen\|\|museumOpen\|\|shopOpen\|\|!!konbiniDoor,islandFrames\)/);
+ assert.match(town,/islandFramesRef\.current=\(\)=>renderStats\.rendered/);
+ const card=read('components/CardOffer.tsx');assert.ok(!/Choose later/i.test(card.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,'').replace(/no "Choose later"/gi,'')),'still no "choose later"');
+});
+
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('game-smalls: ok');
