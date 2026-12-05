@@ -292,24 +292,24 @@ const bodyFeint:MovePage={
 };
 const scissors:MovePage={
  slug:'scissors',move:'scissors',path:`${MOVES_HUB_PATH}/scissors`,name:'Scissors',
- title:'How to Do the Scissors: Soccer Skill for Kids in 3D',
+ title:'How to Do the Scissors: Soccer Skill Move for Kids in 3D',
  h1:'How to do the scissors',
- desc:'The scissors for kids: swing your foot across the front of the ball, lean that way, then take it the other way. Seven steps, a 3D player and a drill.',
- answer:'To do the scissors, swing your kicking foot out and then across the front of the ball, from the outside in, without touching it, and land it on the far side. Lean that way so the defender follows, then shift your weight back and push the ball out the other way with the outside of the same foot. Think of it as the step-over turned around: in a step-over your foot circles from the inside out and your other foot takes the ball, while in the scissors your foot cuts from the outside in, across the front, and the same foot takes it. It is also called a reverse step-over.',
- facts:{who:'A classic wing move',foot:'Outside of the same foot',best:'A defender backs off in front of you'},
+ desc:'How to do the scissors (reverse step-over): sweep your foot round the front of the ball, lean, then take it away with your other foot. 3D and a drill.',
+ answer:'To do the scissors, dribble at the defender with the ball rolling just in front of you. Bring your kicking foot to the inside of the ball and sweep it round the front of the ball, from the inside to the outside, low and close, without touching it. Land that foot wide and lean that way so the defender follows. Then push the ball the other way with the outside of your OTHER foot and sprint after it. It is also called a reverse step-over, and many coaches use the two names for nearly the same trick: in the step-over on this site your foot goes over the top of the ball, in the scissors it sweeps round the front.',
+ facts:{who:'A classic wing move',foot:'Outside of the other foot',best:'A defender backs off in front of you'},
  when:{intro:'Use the scissors when you are running at a defender who is backing off in front of you, and you want to make them lean one way before you go the other.',
-  items:['A defender is backing off as you dribble at them, keeping their distance and waiting.','The defender has already seen your step-over once. The scissors moves the other way round the ball, so it looks different.','You are on the wing and want to go down the line, but first need the defender to lean inside.','You have a little space and time: the scissors needs one big swing of the leg.','Do not use it when a defender is already touching distance away, or chasing you from behind. Then use a quick touch or pass instead.']},
- mistakes:['Touching the ball with the swinging foot. The foot goes across the front of the ball, close to it but never on it.','A tiny swing. If the foot only wiggles, the defender does not move. Make the swing big enough to look like a real touch.','Not leaning. The swing alone is not the fake: your shoulders and hips have to go with the foot.','Crossing the foot behind the ball. In the scissors the foot goes across the FRONT, between the ball and the defender.','Running out of balance. After the swing, put your weight back on your other foot before you push the ball away, or you fall over.'],
+  items:['A defender is backing off as you dribble at them, keeping their distance and waiting.','The defender has already seen your step-over once. The scissors sweeps round the front of the ball instead of over it, so it looks different.','You are on the wing and want to go down the line, but first need the defender to lean inside.','You have a little space and time: the scissors needs one big sweep of the leg round the ball.','Do not use it when a defender is already touching distance away, or chasing you from behind. Then use a quick touch or pass instead.']},
+ mistakes:['Touching the ball with the sweeping foot. The foot goes round the front of the ball, close to it but never on it.','A tiny sweep. If the foot only wiggles, the defender does not move. Make it big enough to look like a real touch.','Not leaning. The sweep alone is not the fake: your shoulders and hips have to go with the foot.','Taking the ball with the same foot. In the scissors the sweeping foot lands and holds your weight; your OTHER foot takes the ball away with its outside.','Stopping after the touch. Touch it on again with that same foot as you sprint, or the defender gets back.'],
  drill:{name:'Scissors slalom',setup:'Four cones in a line, 3 yards apart, with a cone gate on each side at the end. Each player has a ball.',
-  steps:['Walk the ball up to the first cone and do a slow scissors: swing out, across the front, land, then take it out the other way.','Dribble to the next cone and do one with the other foot.','After the last cone, finish with a scissors and go out through the gate on the side you took the ball.','When it feels easy, speed up. Then try it against a partner who walks backward in front of you.'],
-  coach:'Say it out loud at first: out, across, land, out. Saying the rhythm helps the feet learn the order.',
+  steps:['Walk the ball up to the first cone and do a slow scissors: foot to the inside, round the front, land wide, then take it the other way with the outside of your other foot.','Dribble to the next cone and do one with the other foot.','After the last cone, finish with a scissors and go out through the gate on the side you took the ball.','When it feels easy, speed up. Then try it against a partner who walks backward in front of you.'],
+  coach:'Say it out loud at first: in, round, land, go. Saying the rhythm helps the feet learn the order.',
   map:{cones:[[150,160],[150,130],[150,100],[150,70],[70,36],[110,36],[190,36],[230,36]],defenders:[],player:[150,200],ball:[150,186],
    paths:[{d:'M150 180 Q124 170 130 160 T150 145 T170 130 T150 115 T130 100 T150 85 T170 70 T150 56',kind:'dribble'},{d:'M150 56 L124 46',kind:'fake'},{d:'M150 56 C172 52 192 48 206 42',kind:'move',head:'M195 35 L208 41 L198 50'}],
    labels:[{x:70,y:22,t:'Gate',big:true},{x:190,y:22,t:'Gate',big:true},{x:184,y:154,t:'Cones',big:true},{x:14,y:120,t:'One scissors'},{x:14,y:136,t:'at every cone'},{x:184,y:84,t:'Last one:'},{x:184,y:100,t:'out the gate'}],
    alt:'Drill set-up: a line of four cones with a gate on each side at the end. The player dribbles up the line doing a scissors at each cone, then takes the ball out through a gate.'}},
  history:[],sources:[],
  links:[
-  {path:'/learn/soccer-terms/step-over',name:'What is a step-over?',line:'The scissors’ twin: the foot goes round the ball the other way.'},
+  {path:'/learn/soccer-terms/step-over',name:'What is a step-over?',line:'The scissors’ twin: the foot goes over the top of the ball instead of round the front.'},
   {path:'/learn/soccer-terms/dummy',name:'What is a dummy?',line:'A fake that makes a defender move the wrong way.'},
   {path:'/learn/soccer-terms/jockeying',name:'What is jockeying?',line:'Why a defender who backs off can be fooled.'},
   {path:'/learn/soccer-terms/weak-foot',name:'What is your weak foot?',line:'Practise the scissors with both feet.'},
@@ -317,7 +317,7 @@ const scissors:MovePage={
  ],
  play:{line:'On Futbol Island your player uses the scissors in island matches to beat a defender who is waiting square on, and in the arcade room you can do one with your own ball.',
   where:'Walk into the arcade on the island, then tap Scissors (or press C) to do one with your ball while you walk between the machines.'},
- poster:{src:'/moves/scissors/poster.webp',width:1280,height:800,alt:'A bean player swings a foot across the front of the ball in a scissors'},
+ poster:{src:'/moves/scissors/poster.webp',width:1280,height:800,alt:'A bean player sweeps a foot round the front of the ball in a scissors'},
 };
 // Batch C (Nov 26 2026): fake shot.
 const fakeShot:MovePage={

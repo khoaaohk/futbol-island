@@ -230,8 +230,10 @@ const ACROSS={croqueta:.6};
 /** (hh, dec4s) moves gated on the kicking side's hand above its hip in the touch window (the others are reported) */
 const HH_GATED=new Set(['outsideCut']);
 /** (al, dec4t) moves gated on 'arm reads as an arm' over the whole clip (the others are reported) */
-const AL_GATED=new Set(['outsideCut']);
-const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
+// (batch2, Dec 5) the moves built after the five are gated on al (and o) for the WHOLE clip from the start (BATCH2)
+const BATCH2=['scissors'];
+const AL_GATED=new Set(['outsideCut',...BATCH2]);
+const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'],GATED=[...FIVE,...BATCH2];
 /** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */
 function camAt(clip,type,side,w,h,bar){const cam=C.MOVE_CAM[type],a=C.camAngles(type,cam.view,side),arc=p=>C.camArc(type,cam.view,p,side),tv=Math.tan((w/h<1.1?36:30)/2*Math.PI/180),P=F.beanPath(clip.samples,a.theta,a.phi,tv,w/h,F.safeBand(w,h,bar),12,i=>arc(clip.START+i*clip.q)),tg=new V();
  return p=>{const r=F.pathAt(P,(p-clip.START)/clip.q,tg),ar=arc(p),th=a.theta+ar[0],ph=a.phi+ar[1],sp=Math.sin(ph);return [tg.x+r*sp*Math.sin(th),tg.y+r*Math.cos(ph),tg.z+r*sp*Math.cos(th),r];};}
@@ -297,13 +299,13 @@ if(require.main===module){
   const a=C.camAngles(type,view,side);for(const st of (stA?[stA]:['390','375'])){const e=evaluate(clip,type,side,a.theta,a.phi,st,!!process.env.ROWS,view===cam.view?p=>C.camArc(type,view,p,side):undefined);
    if(process.env.AL)console.log(e.alRows.join('\n'));if(process.env.ROWS)console.log(e.rows.filter((_,i)=>i%Number(process.env.ROWS)===0).join('\n'));console.log(e.line);for(const x of e.fails)console.log('   '+x);}process.exit(0);}
  // the gate: the five moves' DEFAULT views, both feet, both phones. A failing move fails visibly (no known-failures list).
- const bad=[];for(const m of FIVE)for(const side of [-1,1]){const clip=play(m,side),cam=C.MOVE_CAM[m],a=C.camAngles(m,cam.view,side);
+ const bad=[];for(const m of GATED)for(const side of [-1,1]){const clip=play(m,side),cam=C.MOVE_CAM[m],a=C.camAngles(m,cam.view,side);
   // (h, dec4q item 2) the foot switch: this foot's camera path recorded on a rig that played the OTHER foot first = the fresh path (<= 5 mm)
   {const hc=play(m,side,{before:-side}),A=camAt(clip,m,side,...STAGES[390]),Bc=camAt(hc,m,side,...STAGES[390]);let mx=0;for(const f of clip.frames){const u=A(f.p),v=Bc(f.p);mx=Math.max(mx,Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]));}
    console.log(`${m} ${side<0?'R':'L'} h: camera after the other foot vs fresh, max ${(mx*1000).toFixed(1)} mm`);if(mx>.005)bad.push(`${m} ${side<0?'R':'L'} h (${(mx*1000).toFixed(0)} mm)`);}
   for(const st of ['390','375']){const e=evaluate(clip,m,side,a.theta,a.phi,st,false,p=>C.camArc(m,cam.view,p,side));console.log(e.line);for(const x of e.fails){console.log('   '+x);}if(e.fails.length)bad.push(`${m} ${side<0?'R':'L'} ${st}`);}}
  // (s, dec4r item 1) the session: loops + foot switches through the viewer's own camera controller, from frame 0 of every loop
- for(const m of FIVE)for(const st of ['390','375']){const o=session(m,st,!!process.env.LEGACY_CAM);const segs=[...new Set(o.bad.map(b=>b.split(' ')[0]))];
+ for(const m of GATED)for(const st of ['390','375']){const o=session(m,st,!!process.env.LEGACY_CAM);const segs=[...new Set(o.bad.map(b=>b.split(' ')[0]))];
   console.log(`${m} ${st} s: ${o.frames} frames over loops + 2 foot switches, min margin ${(o.minMarg*100).toFixed(1)}%, loop-start margins min ${Math.min(...o.loopStarts.map(x=>+x.split(':')[1])).toFixed(1)}%${o.bad.length?` FAIL ${o.bad.length} frames (${segs.join(', ')}): ${o.bad.slice(0,3).join(' ; ')}`:''}`);
   if(o.bad.length)bad.push(`${m} ${st} s (${segs.join('/')})`);}
  if(bad.length){console.log(`skill-move-framing: FAIL ${bad.length} (move x foot x phone, h = foot-switch camera): ${bad.join(', ')}`);process.exit(1);}
