@@ -37,7 +37,7 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
  assert.match(c,/renderer\.getViewport\(vp\);const \[w,h\]=stableSize\(vp\.z,vp\.w,renderer\.getPixelRatio\(\)\);/);
  assert.doesNotMatch(c,/getCurrentViewport\(vp\)/);
  assert.match(c,/rtStable\(rtCur,w0,h0\)/);assert.match(c,/beacon\(`rt:resize \$\{s\[0\]\}x\$\{s\[1\]\} \$\{rtResizes\}`\)/);
- assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\|wt\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
+ assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\|wt(\|fps60\|cw)?\):\|\^rt:resize \|/);/* rc-lag19: bfbd9fb53 added fps60|cw (push 14; this pin failed since) *//* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
 });
 
 // ---- switches
