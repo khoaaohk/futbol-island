@@ -83,6 +83,8 @@ const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces
 const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.12},{part:'laces',s:1,rise:.72},{part:'thigh',s:-1,rise:.12},{part:'laces',s:-1,rise:.72}],lean:-.28};
 /** (batch 4b) tiny low taps foot to foot: the ball between ankle and knee height */
 const BOUNCE:JuggleSpec={id:'jugBounce',label:'Toe bounce',touches:[{part:'laces',s:1,rise:.12,low:true},{part:'laces',s:-1,rise:.12,low:true}],lean:.1,apexRange:['ankle','knee']};
+/** (batch 4b) one normal touch, then a high pop: the trick foot goes down and the OTHER leg circles the ball, then the trick foot again */
+const CROSS:JuggleSpec={id:'jugCross',label:'Crossover',touches:[{part:'laces',s:1,rise:.62,fx:'cross'},{part:'laces',s:1,rise:.42}],lean:.04,};
 const LACES:JuggleSpec={id:'jugLaces',label:'Laces keep-ups',touches:[{part:'laces',s:1,rise:.42}],lean:.07};
 // ------------------------------------------------------------------------------------------------ the skills
 // Step times: p = seconds into the clip / the clip's length. Intro: sole drag 0-.38 s, the boot goes behind the ball .38-.68 s,
@@ -105,9 +107,6 @@ const altRep=mkDef('soloAlt','Alternating-feet keep-ups','One touch on each foot
 const altLoop=mkDef('soloAltLoop','Alternating-feet keep-ups','Count your touches.',loopBeats(intro(),[L1(.5,.45),L2(.5,.45)],outro()));
 const stallRep=mkDef('soloStall','Toe stall','Stop a dropping ball dead on your foot.',[...intro(),L1(.5,.45),L1(.5,.5),H('laces',1,1.4),L1(.5,.5),L1(.5,.45),...outro()]);
 const stallLoop=mkDef('soloStallLoop','Toe stall','Count your touches.',loopBeats(intro(),[L1(.5,.45),L1(.5,.45),L1(.5,.45),L1(.5,.5),H('laces',1,.8)],[L1(.5,.45),...outro()],16));
-const cross=()=>L1(.68,.6,'stand',{fx:'cross'});
-const crossRep=mkDef('soloCross','Crossover','The other leg circles the ball in the air.',[...intro(),L1(.5,.45),cross(),L1(.5,.45),...outro()]);
-const crossLoop=mkDef('soloCrossLoop','Crossover','Count your touches.',loopBeats(intro(),[L1(.5,.45),cross(),L1(.5,.45)],outro(),18));
 const heelRep=mkDef('soloHeel','Heel flick-up','Roll the ball behind you and flick it over your head with your heel.',
  [H('sole',1,.45,'stand',{at:R0,to:[.32,.19,.18]}),H('sole',1,.5,'stand',{at:[.32,.19,.18],to:[.27,.19,-.47]}),J('ground',0,.4,0,'stand',{at:[.27,.19,-.47]}),
   J('heel',1,1.05,2.15,'stand',{at:[.27,.19,-.47],fx:'late'}),L1(.5,.45),L2(.55,.4),...outro()]);
@@ -186,14 +185,14 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [5,-.08,'Count them','Count each touch out loud. 6 in a row is a good start, then 12, then 20.',0]])),
   loop:jclip(BOUNCE,10,()=>LOOP_STEP('Tap, tap, tap','Tiny touches, foot to foot. Count each one out loud.'))},
  crossover:{id:'crossover',label:'Crossover',teach:'Tap the ball up, then swing the OTHER leg around it before it lands.',view:'front',
-  rep:clip(crossRep,st(crossRep.seconds,[
-   [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],
-   [1.1,'One easy touch','Take one normal touch on your laces first, to set your rhythm.',1.18],
-   [1.6,'Pop it up','Touch the next one a little higher, straight up, to about waist height. Put that foot down.',1.68],
-   [1.76,'Other leg around','While the ball is up, swing your other leg around it in one circle: over the top and back.',2],
-   [2.2,'Touch it again','Bring that leg back down and touch the ball up again with your first foot before it drops.',2.36],
-   [2.86,'Finish','Let the ball land in front of you and step on it. One circle and a clean touch is one crossover.',3.4]])),
-  loop:clip(crossLoop,LOOP_STEP('Keep it going','Two normal touches, then one crossover. Count your touches out loud.'))},
+  rep:jclip(CROSS,2,jst([
+   [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
+   [0,-.12,'Pop it high','Meet it on your laces and lift it higher than usual, straight up, to about your belly. Put that foot straight back down.',0],
+   [0,.3,'Other leg around','Now stand on that foot. Swing your OTHER leg around the ball in one circle: up, over the top and back under.',.42],
+   [1,-.12,'First foot again','That leg goes back down. Bring your first foot under the ball and touch it up again before it drops.',0],
+   [2,-.12,'Pop and circle','A high touch again, first foot down, and the other leg goes round the ball once more.',.42],
+   [3,-.12,'Clean touch','Touch it up again. One circle and a clean touch is one crossover. Can you do 3?',0]])),
+  loop:jclip(CROSS,9,()=>LOOP_STEP('Keep it going','One normal touch, then a high pop and the other leg goes round. Count your touches out loud.'))},
  heelFlick:{id:'heelFlick',label:'Heel flick-up',teach:'Roll the ball behind your standing leg, then flick it up and over with your heel.',view:'side',
   rep:clip(heelRep,st(heelRep.seconds,[
    [0,'Sole on the ball','Rest the sole of your kicking foot on top of the ball. Roll it a little out to the side.',.2],

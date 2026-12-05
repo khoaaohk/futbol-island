@@ -98,20 +98,20 @@ function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
  const n=J.t.length,T=J.T;let prev=-1,next=-1;
  for(let k=0;k<n;k++)if(J.touches[k].s*side===σL){if(J.t[k]<=c)prev=k;if(next<0&&J.t[k]>c)next=k;}
  o.w=1;
- if(prev<0&&next<0){o.x=σL*REST.x;o.y=REST.y;o.z=REST.z;o.toe=0;return 0;}
+ if(prev<0&&next<0){o.x=σL*REST.x;o.y=REST.y;o.z=REST.z;o.toe=0;crossLeg(J,c,side,σL,o);return o.y;}
  // cyclic neighbours
  let ta:number,tb:number,ka:number,kb:number;
  {let first=-1,last=-1;for(let k=0;k<n;k++)if(J.touches[k].s*side===σL){if(first<0)first=k;last=k;}
   ka=prev>=0?prev:last;ta=prev>=0?J.t[prev]:J.t[last]-T;kb=next>=0?next:first;tb=next>=0?J.t[next]:J.t[first]+T;}
  const A=J.touches[ka],B=J.touches[kb];juggleContact(A.part,σL,cc,kA,cA,A.low);juggleContact(B.part,σL,cc,kB,cB,B.low);
- const D=tb-ta,s=c-ta;let other=false;for(let k=0;k<n;k++){if(J.touches[k].s*side===σL)continue;const tk=J.t[k],tk2=tk-T,tk3=tk+T;if([tk,tk2,tk3].some(x=>x>ta+1e-9&&x<tb-1e-9))other=true;}
+ const D=tb-ta,s=c-ta;let other=A.fx==='cross';for(let k=0;k<n;k++){if(J.touches[k].s*side===σL)continue;const tk=J.t[k],tk2=tk-T,tk3=tk+T;if([tk,tk2,tk3].some(x=>x>ta+1e-9&&x<tb-1e-9))other=true;}
  const vA=A.low?VUP*.55:A.part==='laces'?VUP:VUP*.8,vB=B.low?VUP*.55:B.part==='laces'?VUP:VUP*.8;
  if(other){// down to the grass, stand on it, back up into the next touch
-  const dn=Math.min(.3,D*.42),up=Math.min(.32,D*.45);
+  const dn=A.fx==='cross'?CROSS_DN:Math.min(.3,D*.42),up=A.fx==='cross'?CROSS_UP:Math.min(.32,D*.45);
   if(s<=dn){const u=s/dn;o.x=herm(kA.x,0,σL*REST.x,0,u,dn);o.y=herm(kA.y,vA,REST.y,0,u,dn);o.z=herm(kA.z,VFWD,REST.z,0,u,dn);o.toe=herm(kA.toe,0,0,0,u,dn);}
   else if(s>=D-up){const u=(s-(D-up))/up;o.x=herm(σL*REST.x,0,kB.x,0,u,up);o.y=herm(REST.y,0,kB.y,vB,u,up);o.z=herm(REST.z,0,kB.z,VFWD,u,up);o.toe=herm(0,0,kB.toe,0,u,up);}
   else{o.x=σL*REST.x;o.y=REST.y;o.z=REST.z;o.toe=0;}
-  return o.y;}
+  crossLeg(J,c,side,σL,o);return o.y;}
  // same foot again: hover low and a little back while the ball is up
  const h=D/2,hy=HOVER.y,hz=HOVER.z,hx=σL*HOVER.x;
  if(s<=h){const u=s/h;o.x=herm(kA.x,0,hx,0,u,h);o.y=herm(kA.y,vA,hy,0,u,h);o.z=herm(kA.z,VFWD,hz,0,u,h);o.toe=herm(kA.toe,0,HOVER.toe,0,u,h);}
@@ -121,6 +121,20 @@ function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
   const x=tmpB.x+σL*r*Math.sin(ang),y=Math.max(.075,tmpB.y-r*Math.cos(ang)-.05),z=tmpB.z-.12;
   o.x+=(x-o.x)*w;o.y+=(y-o.y)*w;o.z+=(z-o.z)*w;o.toe+=(.1-o.toe)*w;}
  return o.y;
+}
+/** (batch 4b) Crossover: in a 'cross' flight the trick foot pops the ball high and goes straight back down to the grass (CROSS_DN);
+ *  once it carries the weight, the OTHER leg circles the ball: in from its own side, up and OVER the top, down the far side and back
+ *  under, clear of the ball, and is back on the grass before the trick foot rises into the next touch (CROSS_UP). */
+const CROSS_DN=.14,CROSS_UP=.16;
+function crossLeg(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg){
+ const i=flightAt(J,c),A=J.touches[i];if(A.fx!=='cross'||A.s*side===σL)return;
+ const s=c-J.t[i],D=J.d[i],a0=CROSS_DN-.04,a1=D-CROSS_UP+.03,w=sm((s-a0)/.1)*(1-sm((s-(a1-.16))/.16)),q=sm((s-a0-.03)/(a1-a0-.17));if(w<=0)return;
+ ballAt(J,c,side,tmpB);const ang=Math.PI/2+2*Math.PI*q,r=.33;
+ // in from σL's own side at the ball's height (never under the falling ball at the start or the end), over the top (pi), the far
+ // side (3 pi/2), under (2 pi), back out on its own side
+ // over the top the toes come UP (the forefoot arches over the ball) and the foot stays a little behind the ball's centre
+ const x=tmpB.x+σL*r*Math.sin(ang),y=Math.max(.075,tmpB.y-r*Math.cos(ang)-.05),z=tmpB.z-.16,toe=.1-.55*Math.max(0,-Math.cos(ang));
+ o.x+=(x-o.x)*w;o.y+=(y-o.y)*w;o.z+=(z-o.z)*w;o.toe+=(toe-o.toe)*w;
 }
 /** Pose + ball at clip time τ (0..T). Writes into `out`. */
 export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:TrickFrame):TrickFrame{

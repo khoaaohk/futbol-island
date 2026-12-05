@@ -282,10 +282,10 @@ function airTruth(k,side,run){
  for(const y of tops)if((y<lo-.01||y>hi+.01)&&msgs.length<4)msgs.push(`apex ${y.toFixed(2)} m outside ${ra} ${lo.toFixed(2)} .. ${rb} ${hi.toFixed(2)} m`);
  // (4) around the world: in each 'atw' flight the touching foot (the drawn ankle, 1/60 s run) really goes AROUND the ball: its angle
  //     about the ball in the front plane sweeps >= 330 deg and the ankle rises above the ball's centre (over the top)
- let circ='';if(run)for(let i=1;i<clip.def.beats.length;i++){const b=clip.def.beats[i];if(b.fx!=='atw')continue;const p0=clip.def.starts[i]/TS,p1=p0+b.d/TS,leg=b.s*side<0?0:1,σ=b.s*side;let sw=0,prev=null,up=-9;
+ let circ='';if(run)for(let i=1;i<clip.def.beats.length;i++){const b=clip.def.beats[i];if(b.fx!=='atw'&&b.fx!=='cross')continue;/* (batch 4b) crossover: the OTHER leg circles */const σ=(b.fx==='cross'?-1:1)*b.s*side,p0=clip.def.starts[i]/TS,p1=p0+b.d/TS,leg=σ<0?0:1;let sw=0,prev=null,up=-9;
   for(const f of run.frames){if(f.p<p0||f.p>p1)continue;const a=Math.atan2(f.ank[leg].y-f.ball.y,σ*(f.ank[leg].x-f.ball.x));if(prev!==null){let d=a-prev;d=Math.atan2(Math.sin(d),Math.cos(d));sw+=d;}prev=a;up=Math.max(up,f.ank[leg].y-f.ball.y);}
   circ+=` | circle p ${p0.toFixed(2)}: ${(Math.abs(sw)*57.3).toFixed(0)} deg, ankle up to ${(up*1000).toFixed(0)} mm over the ball centre`;
-  if((Math.abs(sw)<330/57.3||up<.1)&&msgs.length<4)msgs.push(`around the world p ${p0.toFixed(2)}: the foot sweeps ${(Math.abs(sw)*57.3).toFixed(0)} deg round the ball (min 330) and rises ${(up*1000).toFixed(0)} mm over its centre (min 100)`);}
+  if((Math.abs(sw)<330/57.3||up<.1)&&msgs.length<4)msgs.push(`${b.fx==='cross'?'crossover':'around the world'} p ${p0.toFixed(2)}: the foot sweeps ${(Math.abs(sw)*57.3).toFixed(0)} deg round the ball (min 330) and rises ${(up*1000).toFixed(0)} mm over its centre (min 100)`);}
  a25Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | g error ${worst.toFixed(3)} m/s^2 | contact gaps ${gaps.map(d=>(d*1000).toFixed(1)).join(' ')} mm | air ${[...new Set(air.map(x=>x.toFixed(3)))].join(' / ')} s | apex ${[...new Set(tops.map(x=>x.toFixed(2)))].join(' / ')} m (${ra} ${lo.toFixed(2)} .. ${rb} ${hi.toFixed(2)})${circ}`);
  return msgs.join('; ');
 }
@@ -302,11 +302,11 @@ const KNOWN={
  fakeShot:{fails:['A22'],pen:0},
  nutmeg:{fails:['A5', 'A22'],pen:0},
  croqueta:{fails:[],pen:0},
+ crossover:{fails:['A5'],pen:0},
  roulette:{fails:['A22'],pen:0},
  elastico:{fails:['A2', 'A22'],pen:0},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
  toeStall:{fails:['A1', 'A5', 'A19'],pen:42},
- crossover:{fails:['A1', 'A2', 'A5', 'A19'],pen:39},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
 };
 const A5TAB=process.argv.includes('--a5tab'),a5Rows=[],a22Rows=[],a24Rows=[];
