@@ -40,4 +40,13 @@ export const EXHIBIT_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['England lined up with eight forwards, and most of them went after the ball. Scotland spread their players out and passed. You can see the same thing in a 7v7 game today: when five players chase the ball together, the space they leave is where the opponent passes to.',
    'Try it in your next game: when your team has the ball, count how many teammates are near it. If it is more than two, move away into space, so the ball carrier has someone to pass to. That is the Scottish idea from 1872.'],
   links:[{path:'/learn/passing-and-support',name:'Passing and support: how to be the free player'},{path:T+'give-and-go',name:'Give-and-go: pass and move in one'},{path:D+'triangle-passing',name:'Triangle passing drill'}]},
+ 'formations-history':{id:'why-shapes-changed',title:'Why the shapes changed: rules, then ideas',
+  intro:'Formations change when the game around them changes. The biggest push came from a rule: in 1925 the offside law changed, and teams had to rebuild their defence.',
+  head:['Change','When','What teams did'],
+  rows:[['Offside: an attacker needed three opponents between them and the goal line','Until 1925','Two backs could play an attacker offside by stepping up together'],
+   ['Offside: only two opponents needed','From 1925 (the Law still uses two today)','Forwards could stay higher, goals went up, and teams added a third defender: the WM'],
+   ['Four defenders in a line','1958 World Cup','Brazil won it with a 4-2-4, and the back four spread round the world']],
+  paras:['The numbers in a formation always add up to the field players: ten in 11v11, eight in 9v9, six in 7v7. So a 2-3-1 in 7v7 has the same idea as a back line, a midfield and a striker in 11v11, just with fewer players in each line.',
+   'Try it: next time you watch a match, count the defenders when the other team has the ball. A team that looks like a 4-3-3 when attacking often defends as a 4-5-1, with the wingers dropping back. The shape on the team sheet is only the start.'],
+  links:[{path:R+'offside',name:'Offside rule today'},{path:F+'11v11-4-4-2',name:'The 4-4-2 formation'},{path:F+'7v7-2-3-1',name:'The 7v7 2-3-1 formation'}]},
 };
