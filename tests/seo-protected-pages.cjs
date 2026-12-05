@@ -74,7 +74,8 @@ async function pageFacts(env,p){
  const heads=[...body.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map(m=>norm(m[2]));
  // everything that is not a link: links appended to a related / keep-reading list are allowed, new text or sections are not
  const rest=norm(body.replace(/<style[\s\S]*?<\/style>/g,' ').replace(/<a\b[^>]*>[\s\S]*?<\/a>/g,' ')).replace(/ ?(Show|Ver) \d+ (more|más)/g,'').replace(/\d{4}-\d{2}-\d{2}/g,'D').replace(/(Dec|Nov|Oct)[a-z]*\.? \d{1,2},? 2026/g,'D').replace(/\d{1,2} de (dic|nov|oct)[a-z]* de 2026/g,'D');
- return {title:norm(title),desc:norm(meta.description),h1:norm(h1),intro,heads,rest};
+ const hrefs=[...body.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m=>m[1]);
+ return {title:norm(title),desc:norm(meta.description),h1:norm(h1),intro,heads,rest,hrefs};
 }
 const firstDiff=(a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return `...${a.slice(Math.max(0,i-40),i+90)} | NOW: ${b.slice(Math.max(0,i-40),i+90)}`;};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -82,6 +83,9 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const OWNER_APPROVED={'/play':{/* owner, Dec 4 2026: no "3D" in the /play title + description (seo-play-title 6f8c859ff) */
  title:['Play Futbol Island: Free 3D Soccer Game in Your Browser','Play Futbol Island: Free Soccer Game in Your Browser'],
  desc:['Play a free 3D soccer game for kids in your browser, no download. Start your island or use your save code, then learn 7v7, 9v9, 11v11 and futsal.','Play a free soccer game for kids in your browser, no download. Start your island or use your save code, then learn 7v7, 9v9, 11v11 and futsal.']}};
+// Owner-approved link additions to a protected page (exact set of hrefs added vs live). Inert once live has them; delete after.
+const APPROVED_LINKS={'/learn/soccer-positions':[/* owner-delegated decision D, Dec 4 2026 (seo-decisions-dec4): the four position explainers appended to the hub's Keep reading list */
+ '/learn/soccer-positions/types-of-midfielders','/learn/soccer-positions/types-of-defenders','/learn/soccer-positions/types-of-forwards','/learn/soccer-positions/futsal-positions']};
 const approved=(p,k,a,b)=>{const o=OWNER_APPROVED[p]&&OWNER_APPROVED[p][k];return !!o&&a===o[0]&&b===o[1];};
 (async()=>{
  const live=exportRef(),envLive=makeLoader(live.dir),envNow=makeLoader(here);
@@ -95,6 +99,10 @@ const approved=(p,k,a,b)=>{const o=OWNER_APPROVED[p]&&OWNER_APPROVED[p][k];retur
   const diffs=['title','desc','h1','intro','heads','rest'].filter(k=>!same(a[k],b[k])&&!ok.includes(k));
   if(!diffs.length&&ok.length){rows.push([p,'identical (owner-approved change: '+ok.join(',')+')']);continue;}
   if(diffs.length){bad++;rows.push([p,'CHANGED '+diffs.join(','),diffs.map(k=>k==='rest'?`\n   rest (non-link text) differs: ${firstDiff(a.rest,b.rest)}`:`\n   ${k} live: ${JSON.stringify(a[k]).slice(0,300)}\n   ${k} now : ${JSON.stringify(b[k]).slice(0,300)}`).join('')]);}
+  else if(APPROVED_LINKS[p]){const live=new Set(a.hrefs),add=[...new Set(b.hrefs.filter(h=>!live.has(h)))].sort(),want=[...APPROVED_LINKS[p]].sort();
+   if(same(add,[])&&want.every(h=>live.has(h)))rows.push([p,'identical']);
+   else if(same(add,want))rows.push([p,'identical (owner-approved links added: '+add.length+')']);
+   else{bad++;rows.push([p,'CHANGED links','\n   added: '+add.join(' ')+'\n   approved: '+want.join(' ')]);}}
   else rows.push([p,'identical']);
  }
  if(process.argv.includes('--table')||bad)for(const r of rows)console.log(r.join('  '));
