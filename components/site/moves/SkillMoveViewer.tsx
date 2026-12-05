@@ -302,7 +302,8 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // The head may leave the top briefly; the feet and ball stay in the safe area above the control bar. Desktop keeps the fit.
   let track:{x:number;z:number}[]=[],trackTail:{x:number;z:number}[]=[];
   const buildTrack=()=>{track=[];trackTail=[];if(clip)return;const m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60,raw:{x:number;z:number}[]=[];
-   const n=Math.max(2,Math.round(spec.seconds*60));for(let i=0;i<=n;i++){apply(m,i/n,sd,st,r,b);raw.push({x:.55*r.x+.45*b.x,z:.55*r.z+.45*b.z});}
+   // (dec4m) the track runs to the clip's end: past p 1 through a move's solved run-out (the second touch in stride)
+   const PE=Math.max(1,END),n=Math.max(2,Math.round(spec.seconds*60*PE));for(let i=0;i<=n;i++){apply(m,i/n*PE,sd,st,r,b);raw.push({x:.55*r.x+.45*b.x,z:.55*r.z+.45*b.z});}
    const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
    const o:SkillRunOut={x:r.x,z:r.z,vx:(r.x-r0.x)/q,vz:(r.z-r0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,t:0,face:0,tmax:skillRunOutMax(move!)},tl:{x:number;z:number}[]=[];
    for(let i=0;i<120&&END===1&&!skillRunOutDone(o);i++){skillRunOut(o,q);tl.push({x:.55*o.x+.45*o.bx,z:.55*o.z+.45*o.bz});}
@@ -311,7 +312,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   buildTrack();
   const followAt=(o:T.Vector3)=>{if(!track.length)return o.set(0,0,0);
    if(tail>0&&trackTail.length){const q=trackTail[Math.min(trackTail.length-1,Math.max(0,Math.round(runo.t*60)-1))];return o.set(q.x,0,q.z);}
-   const f=p*(track.length-1),i=Math.min(track.length-1,Math.floor(f)),u=f-i,a=track[i],c=track[Math.min(track.length-1,i+1)];return o.set(a.x+(c.x-a.x)*u,0,a.z+(c.z-a.z)*u);};
+   const f=p/Math.max(1,END)*(track.length-1),i=Math.min(track.length-1,Math.floor(f)),u=f-i,a=track[i],c=track[Math.min(track.length-1,i+1)];return o.set(a.x+(c.x-a.x)*u,0,a.z+(c.z-a.z)*u);};
   // (dec4j, audit dec4b croqueta on a phone: the bean a third of the frame in its high front view) a move may shrink the window (Cam.box)
   const FOLLOW_BOX:T.Vector3[]=[],fb=.85*((clip?undefined:MOVE_CAM[move!]?.box)??1);for(const x of [-fb,fb])for(const z of [-fb,fb])for(const y of [0,FOLLOW_TOP])FOLLOW_BOX.push(new T.Vector3(x,y,z));
   const followOn=()=>!clip&&(el.clientWidth||0)>0&&el.clientWidth<640;const followOff=new T.Vector3(),_fw=new T.Vector3();
