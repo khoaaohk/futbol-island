@@ -257,10 +257,16 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // in the vertex shader, revealed by the one progress uniform, built once per clip / foot side), one for the drop line, one
   // sprite for the glow: 3 draws, nothing allocated per frame.
   let airOn=air,glowOn=glow;
-  const airMat=keep(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uP:{value:0},uFade:{value:.25/spec.seconds}},
-   vertexShader:`attribute vec3 aTan,aCol;attribute vec2 aOff,aUv;attribute float aT,aEnd,aKind,aSide;varying vec2 vUv;varying float vT,vEnd,vKind;varying vec3 vCol;
+  // (fix-air, audit dec5d C: "the height marker is drawn THROUGH the ball" in alternating / thigh / toe bounce) The trail is a
+  // camera-facing ribbon through the ball's centre: near a touch the part of it on the camera's side of the ball is NEARER than the
+  // ball's front, so drawn after the ball it passed the depth test and showed as a cream arch / pole / sliver inside the ball. Every
+  // helper overlay (trail, up-arrows, drop line, touch glow, the ground path + x-ray, the gold touch marks) now draws BEFORE the
+  // ball, and the ball (opaque, depth written) covers all of them wherever it is on screen (tests/skill-move-ball-occludes.cjs).
+  const AIR_ORDER=1.6,DROP_ORDER=1.4;
+  const airMat=keep(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uP:{value:0},uFade:{value:.25/spec.seconds},uBody:{value:new T.Vector3(0,.9,0)}},
+   vertexShader:`uniform vec3 uBody;attribute vec3 aTan,aCol;attribute vec2 aOff,aUv;attribute float aT,aEnd,aKind,aSide;varying vec2 vUv;varying float vT,vEnd,vKind;varying vec3 vCol;
     void main(){vUv=aUv;vT=aT;vEnd=aEnd;vKind=aKind;vCol=aCol;vec4 mv=modelViewMatrix*vec4(position,1.);
-     if(aKind<.5){vec3 t=(modelViewMatrix*vec4(aTan,0.)).xyz;vec2 n=vec2(-t.y,t.x);float l=length(n);n=l>1e-4?n/l:vec2(1.,0.);mv.xy+=n*aSide*.034;}else mv.xy+=aOff;
+     if(aKind<.5){vec3 t=(modelViewMatrix*vec4(aTan,0.)).xyz;vec2 n=vec2(-t.y,t.x);float l=length(n);n=l>1e-4?n/l:vec2(1.,0.);mv.xy+=n*aSide*.034;}else{/* (fix-air) the up-arrow sits on the side of the ball AWAY from the body on screen (never over a shin / knee) */vec4 bv=modelViewMatrix*vec4(uBody,1.);float sg=mv.x>=bv.x?1.:-1.;mv.xy+=vec2(aOff.x*sg,aOff.y);}
      gl_Position=projectionMatrix*mv;}`,
    fragmentShader:`uniform float uP,uFade;varying vec2 vUv;varying float vT,vEnd,vKind;varying vec3 vCol;
     void main(){float a=1.-smoothstep(vEnd,vEnd+uFade,uP);
@@ -283,10 +289,10 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     }// (batch 4c, audit dec5b) no apex bar any more: the pale bar over the apex read as a stick in the hand / a plank across the chest; the trail's top shows the height
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.position,3));g.setAttribute('aTan',new T.Float32BufferAttribute(A.aTan,3));g.setAttribute('aCol',new T.Float32BufferAttribute(A.aCol,3));
    g.setAttribute('aOff',new T.Float32BufferAttribute(A.aOff,2));g.setAttribute('aUv',new T.Float32BufferAttribute(A.aUv,2));for(const n of ['aT','aEnd','aKind','aSide'])g.setAttribute(n,new T.Float32BufferAttribute(A[n],1));g.setIndex(idx);
-   airMesh=new T.Mesh(g,airMat);airMesh.renderOrder=2;airMesh.frustumCulled=false;airMesh.visible=airOn;scene.add(airMesh);
+   airMesh=new T.Mesh(g,airMat);airMesh.renderOrder=AIR_ORDER;airMesh.frustumCulled=false;airMesh.visible=airOn;scene.add(airMesh);
   };
-  const drop=clip?new T.Mesh(keep(new T.CylinderGeometry(.007,.007,1,6).translate(0,.5,0)),keep(new T.MeshBasicMaterial({color:'#fff6dc',transparent:true,opacity:.5,depthWrite:false}))):null;if(drop){drop.visible=false;scene.add(drop);}
-  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;{const g=glowCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,214,70,.5)');r.addColorStop(.42,'rgba(255,214,70,.3)');r.addColorStop(.6,'rgba(255,221,90,1)');r.addColorStop(.78,'rgba(255,221,90,.9)');r.addColorStop(1,'rgba(255,221,90,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
+  const drop=clip?new T.Mesh(keep(new T.CylinderGeometry(.007,.007,1,6).translate(0,.5,0)),keep(new T.MeshBasicMaterial({color:'#fff6dc',transparent:true,opacity:.5,depthWrite:false}))):null;if(drop){drop.visible=false;drop.renderOrder=DROP_ORDER;scene.add(drop);}
+  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;{const g=glowCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);/* (fix-air, audit dec5d C: the glow turned the black boot cream for 2-3 frames) a thin ring only: the middle stays clear, so the boot under it stays black */r.addColorStop(0,'rgba(255,221,90,0)');r.addColorStop(.48,'rgba(255,221,90,0)');r.addColorStop(.62,'rgba(255,221,90,.85)');r.addColorStop(.74,'rgba(255,221,90,.75)');r.addColorStop(.88,'rgba(255,221,90,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=1.5;if(clip)scene.add(glowSprite);
   // (batch 4c, audit dec5b "foot inside the ball") the glow draws through the body (depthTest off) but NEVER over the ball: the ball
   // is queued after it (transparent queue, opacity 1, depth written and tested), so it covers the glow wherever the ball is in front
@@ -382,7 +388,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const render=()=>{if(followOn()){goal.radius=followR();camFollow(camS,goal,goalT);}placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
-    if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
+    if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.7*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar((.46-.14*gl.k)*(clip.contacts[gl.i].part==='thigh'?.62:1));}}
    spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();feetUpdate?.();renderer.render(scene,camera);frames++;
    syncStep();const v=Math.round((p-START)/(END-START)*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
