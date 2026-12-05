@@ -445,6 +445,16 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
   paras:['El que saca no puede volver a tocar el balón hasta que lo toque otro jugador. Por eso el plan necesita al cierre en medio: es el que convierte el saque en un pase hacia adelante para el que sacó.',
    'En futsal no hay fuera de juego, así que el que corre puede arrancar antes que el pase sin problema. Lo que importa es que el cierre lo vea y que el pase llegue antes que el defensa.'],
   links:[{path:T+'third-man-run',name:'La carrera del tercer hombre'},{path:R+'futsal-rules',name:'Reglas del futsal'},{path:F+'futsal-1-2-1-diamond',name:'El rombo 1-2-1 de futsal'}]},
+ next7_offsideboundary:{id:'en-un-partido',title:'Fuera de juego con línea de salida: cuatro casos',
+  intro:'Con la regla de la lección (como en AYSO), el delantero puede esperar entre la mitad de la cancha y la línea de salida rival sin estar en fuera de juego. Pasada esa línea, la Regla 11 vuelve a contar.',
+  head:['Dónde está el delantero en el momento del pase','¿Fuera de juego?'],
+  rows:[['En su propia mitad','No, nunca'],
+   ['Entre la mitad y la línea de salida rival, aunque esté detrás de los defensas','No, con la regla de esta liga'],
+   ['Pasada la línea de salida, detrás del último defensa y por delante del balón','Sí'],
+   ['Pasada la línea, pero en línea con el penúltimo rival','No']],
+  paras:['La decisión del delantero es dónde esperar. Entre la mitad y la línea de salida puede quedarse tranquilo; pasada la línea, tiene que mirar a los defensas y arrancar en el momento del pase.',
+   'Cada liga escribe sus propias reglas de fútbol 7. Antes de la temporada, pregúntale a tu entrenador si tu liga usa la línea de salida para el fuera de juego.'],
+  links:[{path:R+'build-out-line',name:'La línea de salida'},{path:R+'offside',name:'El fuera de juego'},{path:D+'build-out-game',name:'Ejercicio: el juego de la línea de salida'}]},
 };
 /** The Spanish page's own worked example, by its slug (last path segment), or null. */
 export const esExample=(slug:string):ExampleEs|null=>EXAMPLES_ES[slug]??null;
