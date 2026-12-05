@@ -276,7 +276,7 @@ async function session(profile, query, mode, variant = 'normal') {
       res.trainEnd = await ev(p, () => ({ ...window.__ipEmpty(150, 220), at: (() => { const q = window.__fi2.player.root.position; return [Math.round(q.x), Math.round(q.z)]; })() }));
       const ret = c.str('return', 'tour'); res.ret = ret; const tR0 = await ev(p, () => performance.now());
       if (ret === 'tour') { res.room = await room(p, move); say('  room', JSON.stringify(res.room)); if (move) await tp(p, ...SPAWN); else res.back = await mapTravel(p, /square/); }
-      else if (ret === 'tp') await tp(p, ...SPAWN); else res.back = await mapTravel(p, /square/);
+      else if (ret === 'tp') await tp(p, ...SPAWN); else res.back = await mapTravel(p, new RegExp(c.str('map-to', 'arcade')));
       const tR = await ev(p, () => performance.now()), tL = Date.now(); res.timeline = [];
       for (const at of [0, 2, 5, 10, 30]) {
         while (Date.now() - tL < at * 1000) await p.waitForTimeout(100);

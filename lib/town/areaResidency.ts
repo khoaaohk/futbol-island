@@ -116,7 +116,7 @@ export function startAreaPhase2(){
  // rc-area (rooms in-page / films / full-screen covers): while the island is paused (lib/videoPlayback isVideoPlaying: room_inpage's
  // RoomLayer holds an island cover) no pack request starts and nothing is uploaded (the room may be drawing on the shared renderer);
  // in-flight fetches land in the queue and are uploaded after the cover goes (area:pause / area:resume)
- try{S.unsub=subscribeVideoPlayback(p=>{if(p===S.paused||S.phase==='off')return;S.paused=p;beacon(p?'area:pause':'area:resume');alog(p?'pause':'resume',`q${S.queue.length} p${S.pending.size}`);if(!p){if(S.queue.length)kick();planTick();}});}catch{S.unsub=null;}
+ try{S.unsub=subscribeVideoPlayback(p=>{if(p===S.paused||S.phase==='off')return;S.paused=p;beacon(p?'area:pause':'area:resume');alog(p?'pause':'resume',`q${S.queue.length} p${S.pending.size}`);if(!p)S.waitSince.clear();/* area-ride: a room cover pauses requests on purpose: the stuck clock restarts */if(!p){if(S.queue.length)kick();planTick();}});}catch{S.unsub=null;}
  if(typeof setInterval==='function')S.timer=setInterval(planTick,PLAN_MS);planTick();
 }
 export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;}
