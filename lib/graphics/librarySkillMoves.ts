@@ -1083,7 +1083,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // presses you close from the front, on the side away from the spin, and stabs a foot at the ball as the sole takes it; the
   // spin puts the attacker's back between them and the ball, then the attacker comes out on the other side and goes past; the
   // defender turns late and chases.
-  roulette:{keys:[[0,-.5,1.95,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.4,.95,PI-1.6,'chase'],[1,.3,1.05,PI-2.8,'chase']]},
+  roulette:{keys:[[0,-.5,1.95,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.55,.85,PI-1.6,'chase'],[1,0,.6,PI-2.8,'chase']]},
   // square on and close: leans with the outside touch (weight to +x, the way the ball goes first), the inside touch snaps
   // the ball back the other way; the defender turns late and chases across.
   elastico:{keys:[[0,0,1.7,PI,'set'],[.28,.08,1.44,PI,'set'],[.44,.5,1.36,PI-.05,'lean+'],[.54,.62,1.36,PI,'lean+'],[.66,.6,1.4,PI+.4,'set'],[.84,.5,1.46,PI+1.1,'chase'],[1,.4,1.5,PI+1.3,'chase']]},
