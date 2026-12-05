@@ -26,7 +26,7 @@ const C=load(path.join(ROOT,'components/site/moves/moveCams.ts')),MF=load(path.j
 {const v=B.BEAN_FORM.uBeanLimb.value;if(v.x+v.y+v.z+v.w===0)B.setBeanLimbLook({thigh:.22,knee:1,arm:.22,elbow:0});}
 const V=T.Vector3,DT=1/60,R=SO.SOLO_BALL_R;
 /** stage (px): width, height, control bar offsetHeight; the close row (.top: 10 px + 44 px buttons) */
-const STAGES={390:[358,448,106],375:[343,367,106]},TOP=54,JUG_BOX=.3,JUG_TOP=1.8; // JUG_BOX / JUG_TOP: SkillMoveViewer.tsx
+const STAGES={390:[358,448,106],375:[343,335,106]},TOP=54,JUG_BOX=.3,JUG_TOP=1.8; // JUG_BOX / JUG_TOP: SkillMoveViewer.tsx
 /** the air moves this gate holds (juggling clips that pass the motion gate); the rest are reported with `id` on the command line */
 const AIR_GATED=['lacesKeepUps','thighKeepUps','alternatingKeepUps','aroundWorld','footThighLadder','toeBounce'];
 const JN=['player-pelvis','player-head','left-hip','left-knee','left-ankle','right-hip','right-knee','right-ankle','left-shoulder','left-elbow','left-hand','right-shoulder','right-elbow','right-hand'];

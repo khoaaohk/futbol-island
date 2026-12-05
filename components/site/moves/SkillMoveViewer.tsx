@@ -280,7 +280,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     for(let i=0;i<=N;i++){const q=f.p0+(f.p1-f.p0)*i/N;ballAt(q,sd,o);ballAt(Math.min(1,q+(f.p1-f.p0)/N*.5),sd,o2);let tx=o2.x-o.x,ty=o2.y-o.y,tz=o2.z-o.z;const l=Math.hypot(tx,ty,tz);if(l<1e-5){tx=0;ty=i<N/2?1:-1;tz=0;}else{tx/=l;ty/=l;tz/=l;}
      const a=v(o.x,o.y,o.z,[tx,ty,tz],AIR_CREAM,[0,0],[-1,i/N],q,f.p1,0,-1);v(o.x,o.y,o.z,[tx,ty,tz],AIR_CREAM,[0,0],[1,i/N],q,f.p1,0,1);if(prev>=0)idx.push(prev,prev+1,a,prev+1,a+1,a);prev=a;}
     ballAt(f.p0,sd,o);quad(o.x,o.y+.1,o.z,.34,0,.11,AIR_GOLD,f.p0,f.pTop,1);// the up-arrow beside the ball where the lift starts
-    ballAt(f.pTop,sd,o);quad(o.x,o.y+SOLO_BALL_R+.05,o.z,0,0,.17,AIR_CREAM,f.p0,f.p1,2);}// the apex bar just above the ball's highest point
+    }// (batch 4c, audit dec5b) no apex bar any more: the pale bar over the apex read as a stick in the hand / a plank across the chest; the trail's top shows the height
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.position,3));g.setAttribute('aTan',new T.Float32BufferAttribute(A.aTan,3));g.setAttribute('aCol',new T.Float32BufferAttribute(A.aCol,3));
    g.setAttribute('aOff',new T.Float32BufferAttribute(A.aOff,2));g.setAttribute('aUv',new T.Float32BufferAttribute(A.aUv,2));for(const n of ['aT','aEnd','aKind','aSide'])g.setAttribute(n,new T.Float32BufferAttribute(A[n],1));g.setIndex(idx);
    airMesh=new T.Mesh(g,airMat);airMesh.renderOrder=2;airMesh.frustumCulled=false;airMesh.visible=airOn;scene.add(airMesh);

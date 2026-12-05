@@ -162,6 +162,8 @@ html.fullLock,html.fullLock body{overflow:hidden}
    the space left under the header + h1 (never under 300 px; the viewer sizes its canvas and follow window from the frame) */
 @media(max-width:640px) and (orientation:portrait){
  .moveHero .viewer:not(.full):not(:fullscreen)>.stage{aspect-ratio:auto;height:min(calc((100vw - 2 * var(--gutter,16px)) * 1.25),max(300px,calc(100svh - 300px)))}
+ /* (batch 4c, audit dec5b) a solo / air page's h1 runs to two lines: the speed / view row ended 10 px under the fold at 375x667 */
+ .moveHero[data-solo] .viewer:not(.full):not(:fullscreen)>.stage{height:min(calc((100vw - 2 * var(--gutter,16px)) * 1.25),max(300px,calc(100svh - 332px)))}
 }
 @media(min-width:1100px){
  .moveTop{grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);column-gap:var(--s4,40px);row-gap:0;align-items:start}

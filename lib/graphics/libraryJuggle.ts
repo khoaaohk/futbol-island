@@ -160,10 +160,12 @@ export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:T
  // the raised knee / shin pass in front of the belly, not through it (A26)
  if(J.touches[i].fx==='atw'){const aw=atwW(cy-J.t[i],J.d[i]),σ=J.touches[i].s*side;pose.torsoPitch+=JUGGLE_ATW.lean*aw;pose.pelvisRoll+=σ*JUGGLE_ATW.roll*aw;}
  // arms out for balance, the arm on the lifted leg's other side a little forward
- for(let a=0;a<2;a++){const A=pose.arms[a],other=a===0?l1:l0;A.sx=-.08-.2*other;A.sz=.95+.1*(a===0?l0:l1);A.el=-.5;A.w=1;}
+ // (batch 4c, audit dec5b: "the near arm hangs bent with a fist forward") wider and straighter: out to the sides like a tightrope walker
+ for(let a=0;a<2;a++){const A=pose.arms[a],other=a===0?l1:l0;A.sx=-.08-.2*other;A.sz=1.15+.1*(a===0?l0:l1);A.el=-.28;A.w=1;}
  // head follows the ball (the trick look, same law)
  const f=pose.pelvisPitch+pose.torsoPitch,dz=Math.max(.25,ball.z-pose.pelvisZ),eye=pose.pelvisY+.95*Math.cos(f);
- pose.headPitch=clamp(Math.atan2(eye-ball.y,dz)-f,-.8,.9)*.8+pose.headPitch*.2;pose.headYaw=clamp(Math.atan2(ball.x,dz),-.5,.5);
+ // (batch 4c, audit dec5b: the head barely turned) the full angle, a wider range
+ pose.headPitch=clamp(Math.atan2(eye-ball.y,dz)-f,-.9,1);pose.headYaw=clamp(Math.atan2(ball.x,dz),-.7,.7);
  out.look.x=ball.x;out.look.y=ball.y;out.look.z=ball.z;out.air=true;out.contact=null;
  const s=cy-J.t[i];if(s<.02)out.contact=J.touches[i].part;
  return out;

@@ -87,7 +87,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
   <RailNav rail={rail} current="#top"/>
   <div className={m.moveTop} data-move-top="">
    <Intro top toc={false} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}
-    media={<div className={`${m.moveHero} ${rt.target}`} id="watch" role="region" aria-label={t.watch(page.name,fem)}>
+    media={<div className={`${m.moveHero} ${rt.target}`} id="watch" data-solo={page.solo?'':undefined} role="region" aria-label={t.watch(page.name,fem)}>
      <MoveViewerLauncher move={page.move} solo={page.solo} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
      <div className={m.badges} data-move-badges=""><MoveBadges level={cat.level} badges={cat.badges} lang={lang}/></div>
     </div>}/>
