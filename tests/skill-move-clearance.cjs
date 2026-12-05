@@ -293,6 +293,58 @@ function airTruth(k,side,run){
  a25Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | g error ${worst.toFixed(3)} m/s^2 | contact gaps ${gaps.map(d=>(d*1000).toFixed(1)).join(' ')} mm | air ${[...new Set(air.map(x=>x.toFixed(3)))].join(' / ')} s | apex ${[...new Set(tops.map(x=>x.toFixed(2)))].join(' / ')} m (${ra} ${lo.toFixed(2)} .. ${rb} ${hi.toFixed(2)})${circ}`);
  return msgs.join('; ');
 }
+// (nutmeg, Dec 5 2026; ids A28 / A29 since moves-next: the nutmeg lane called them A26 / A27, batch 4c's A26 = leg vs body) THE GHOST IS THE MOVE. For a through-the-legs move (GHOST_LEGS: the nutmeg) the ghost defender is measured AS
+// DRAWN: components/site/moves/ghostDefender.ts builds each pose's two-bone legs (thigh capsule r .095, shin r .072, boot ellipsoid
+// .08 x .06 x .155 at the ankle + .06 forward, .025 down) and its bean body (beanSkin's regular bean: x +-.255, y -.13..+.86 in body
+// space, here a capsule r .255 from y .12 to .61) and the viewer blends the poses as morph targets (influences lunge, lean, chase,
+// wide; group at the defender's x z, rotation face, scale.x = side). The same legs are rebuilt here from the same numbers (the pose
+// table is asserted against the source) and blended by the same influences.
+//  A28 ghost legs: on every frame of BOTH runs (1/60 s and 1/240 s), move and run-out, the ball keeps >= 30 mm of air from each of
+//      the ghost's shins and boots (thighs >= 5 mm), and while the ball passes under the ghost (ghost-local |z| <= .3 m) the insides
+//      of the two boots at the grass are >= 0.45 m apart (the gap is open).
+//  A29 around, not through: on every frame of the 1/60 s run the bean's capsules (body pelvis -> head r .25, thighs r .07, shins r
+//      .055, boots r .06 at the toe) keep >= 30 mm of air from the ghost's capsules (body, thighs, shins, boots).
+const GHOST_LEGS=new Set(['nutmeg']);
+const GHOST_SRC=fs.readFileSync(path.join(ROOT,'components/site/moves/ghostDefender.ts'),'utf8');
+const GHOST_POSES={set:{h:.6,ox:0,pitch:.3,roll:0,yaw:.42,feet:[[-.24,.075,.22],[.22,.075,-.18]]},lunge:{h:.5,ox:0,pitch:.55,roll:0,yaw:.16,feet:[[-.12,.075,.55],[.2,.075,-.32]]},
+ leanX:{h:.57,ox:.12,pitch:.24,roll:-.26,yaw:.3,feet:[[-.12,.075,.14],[.38,.075,-.04]]},wide:{h:.6,ox:0,pitch:.15,roll:0,yaw:0,feet:[[-.46,.075,.04],[.46,.075,-.04]]},
+ chase:{h:.78,ox:0,pitch:.32,roll:0,yaw:0,feet:[[-.1,.075,.34],[.12,.22,-.3]]}};
+for(const [k,P] of Object.entries(GHOST_POSES)){const n=v=>String(v).replace(/^(-?)0\./,'$1.'),f=P.feet.map(a=>`[${a.map(n).join(',')}]`).join(',');
+ assert(GHOST_SRC.includes(`${k}:{h:${n(P.h)},ox:${n(P.ox)},pitch:${n(P.pitch)},roll:${n(P.roll)},yaw:${n(P.yaw)},feet:[${f}]`),`A28: the ${k} pose mirrors ghostDefender.ts`);}
+assert(/limb\(hip,knee,\.095\);limb\(knee,foot,\.072\)/.test(GHOST_SRC)&&GHOST_SRC.includes('new T.Vector3(.08,.06,.155)'),'A28: the leg radii and the boot mirror ghostDefender.ts');
+function ghostPoseParts(P){const body=new T.Matrix4().compose(new T.Vector3(P.ox,P.h,0),new T.Quaternion().setFromEuler(new T.Euler(P.pitch,P.yaw,P.roll,'YXZ')),new T.Vector3(1,1,1));
+ const fwd=new T.Vector3(Math.sin(P.yaw),0,Math.cos(P.yaw)),pts=[new T.Vector3(0,.12,0).applyMatrix4(body),new T.Vector3(0,.61,0).applyMatrix4(body)];
+ P.feet.forEach((f,i)=>{const hip=new T.Vector3(i?.108:-.108,0,0).applyMatrix4(body),ank=new T.Vector3(...f),d=ank.clone().sub(hip),L=Math.min(d.length(),.43+.40-.005);d.normalize();
+  const along=(L*L+.43*.43-.40*.40)/(2*L),up=Math.sqrt(Math.max(0,.43*.43-along*along)),sd=fwd.clone().addScaledVector(d,-fwd.dot(d)).normalize();
+  const knee=hip.clone().addScaledVector(d,along).addScaledVector(sd,up),foot=hip.clone().addScaledVector(d,L);
+  pts.push(hip,knee,foot,foot.clone().add(new T.Vector3(fwd.x*.06,-.025,fwd.z*.06)),fwd.clone());});return pts;}
+const GHOST_PARTS=Object.fromEntries(Object.entries(GHOST_POSES).map(([k,P])=>[k,ghostPoseParts(P)]));
+// the drawn ghost at progress p (world): body capsule, per leg {hip, knee, foot, boot centre, boot forward}
+function ghostAt(type,p,side){const g=S.skillDefender(type,p,side);if(!g)return null;const w=[g.lunge,g.lean*side*Math.cos(g.face),g.chase,g.wide??0],B0=GHOST_PARTS.set,TG=[GHOST_PARTS.lunge,GHOST_PARTS.leanX,GHOST_PARTS.chase,GHOST_PARTS.wide];
+ const M=new T.Matrix4().compose(new T.Vector3(g.x,0,g.z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),g.face),new T.Vector3(side,1,1));
+ const P=B0.map((v,i)=>{const o=v.clone();TG.forEach((t,j)=>o.addScaledVector(t[i].clone().sub(v),w[j]));return o;});
+ const W=i=>P[i].clone().applyMatrix4(M),dir=i=>P[i].clone().multiply(new T.Vector3(side,1,1)).applyAxisAngle(new T.Vector3(0,1,0),g.face).normalize();
+ return {g,body:[W(0),W(1)],legs:[0,1].map(l=>{const o=2+l*5;return {hip:W(o),knee:W(o+1),foot:W(o+2),boot:W(o+3),fwd:dir(o+4)};})};}
+// the gap to the boot ellipsoid (radial approximation, as resume-dec4d/tools/nutlegs.cjs): the ellipsoid in its own frame (forward = fwd)
+function bootGap(pt,leg){const l=pt.clone().sub(leg.boot),f=leg.fwd,x=l.x*f.z-l.z*f.x,z=l.x*f.x+l.z*f.z,k=Math.hypot(x/.08,l.y/.06,z/.155);return Math.hypot(x,l.y,z)*(1-1/k);}
+const segP=(p,a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,p.clone().sub(a).dot(ab)/Math.max(1e-12,ab.lengthSq())));return p.distanceTo(a.clone().addScaledVector(ab,t));};
+function ghostChecks(k,side,runs){const out={A28:'',A29:''},sec=SPEC(k).seconds;let wl={d:9},wt={d:9},gapMin={d:9},wb={d:9};const bv=new T.Vector3();
+ for(const run of runs)for(const f of run.frames){const G=ghostAt(k,f.p,side);if(!G)continue;bv.set(f.ball.x,f.ball.y,f.ball.z);
+  for(const [l,L] of G.legs.entries()){const sh=segP(bv,L.knee,L.foot)-.072-R,bo=bootGap(bv,L)-R,th=segP(bv,L.hip,L.knee)-.095-R;
+   if(Math.min(sh,bo)<wl.d)wl={d:Math.min(sh,bo),p:f.p,part:(sh<bo?'shin':'boot')+(l?'+':'-'),fps:run.dt<.01?240:60};if(th<wt.d)wt={d:th,p:f.p,fps:run.dt<.01?240:60};}
+  // under the ghost: ghost-local z of the ball
+  const lz=(bv.x-G.g.x)*Math.sin(G.g.face)+(bv.z-G.g.z)*Math.cos(G.g.face);
+  if(Math.abs(lz)<=.3&&f.ball.y<R+.03){const a=G.legs[0],b=G.legs[1],ins=a.foot.distanceTo(b.foot)-2*.08;if(ins<gapMin.d)gapMin={d:ins,p:f.p};}
+  if(run.dt>.01&&f.pelvis){const caps=[[f.pelvis.clone().add(new T.Vector3(0,.12,0)),f.head,.25,'body'],...[0,1].flatMap(s=>[[f.pelvis,f.knee[s],.07,'thigh'],[f.knee[s],f.ank[s],.055,'shin'],[f.toe[s],f.toe[s],.06,'boot']])];
+   const gc=[[G.body[0],G.body[1],.255,'ghost body'],...G.legs.flatMap(L=>[[L.hip,L.knee,.095,'ghost thigh'],[L.knee,L.foot,.072,'ghost shin'],[L.foot,L.boot.clone().addScaledVector(L.fwd,.09),.06,'ghost boot']])];
+   for(const [a0,a1,ra,na] of caps)for(const [b0,b1,rb,nb] of gc){const d=segseg(a0,a1,b0,b1)-ra-rb;if(d<wb.d)wb={d,p:f.p,what:`bean ${na} / ${nb}`};}}}
+ if(wl.d<.03)out.A28=`the ball passes ${mmf(wl.d)} mm from the ghost's ${wl.part} at p ${wl.p.toFixed(3)} (${wl.fps} fps; needs 30)`;
+ else if(wt.d<.005)out.A28=`the ball passes ${mmf(wt.d)} mm from a ghost thigh at p ${wt.p.toFixed(3)} (needs 5)`;
+ else if(gapMin.d<.45)out.A28=`the ghost's boots are ${mmf(gapMin.d)} mm apart (insides) while the ball passes under it at p ${gapMin.p.toFixed(3)} (needs 450)`;
+ if(wb.d<.03)out.A29=`${wb.what}: ${mmf(wb.d)} mm of air at p ${wb.p.toFixed(3)} (needs 30)`;
+ ghostRows.push(`${k} ${side>0?'+1':'-1'} ghost legs: ball to shin / boot min ${mmf(wl.d)} mm (${wl.part} p ${(wl.p??0).toFixed(3)}, ${wl.fps} fps), to thigh ${mmf(wt.d)} mm, boots' insides under the ball ${gapMin.d<9?mmf(gapMin.d)+' mm':'-'}; bean to ghost min ${mmf(wb.d)} mm (${wb.what} p ${(wb.p??0).toFixed(3)})`);
+ return out;}
+const ghostRows=[];
 // RATCHET (Nov 26 2026). The polish pass removed the gross interpenetration (worst 80 to 230 mm before, see skill-moves/polish/before.txt)
 // but no move passes EVERY check yet. KNOWN lists, per move, the checks that still fail and the worst penetration (mm, the
 // larger foot, rounded up + 2). The test fails when a move breaks a check that is NOT listed, penetrates deeper than its number,
@@ -303,7 +355,6 @@ const KNOWN={
  cruyffTurn:{fails:[],pen:0},
  dragBack:{fails:[],pen:0},
  fakeShot:{fails:[],pen:0},
- nutmeg:{fails:['A5', 'A22'],pen:0},
  croqueta:{fails:[],pen:0},
  crossover:{fails:['A5','A26'],pen:0},// batch 4c: A26 is a NEW check (leg vs body); the circling leg's knee is 133 mm in the belly (not in the batch 4c scope)
  roulette:{fails:[],pen:0},
@@ -351,6 +402,7 @@ for(const [kind,k] of moves){const perSide={},bad=new Set();
   // 1/60 s and 1/240 s, as drawn (audit dec5b: around the world's leg went into the belly over the top of the circle)
   if(kind==='solo'&&SO.SOLO_SKILLS[k].rep.jug){const w=runs.map(r=>r.legBody).reduce((a,b)=>b.d<a.d?b:a);a26Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | closest leg-body ${(w.d*1000).toFixed(1)} mm (${w.leg} ${w.part}, p ${w.p.toFixed(3)})`);
    if(w.d<0)fail('A26',`the ${w.leg} ${w.part} is ${(-w.d*1000).toFixed(0)} mm inside the body at p ${w.p.toFixed(3)} (min 0)`);}
+  if(kind==='move'&&GHOST_LEGS.has(k))for(const [id,msg] of Object.entries(ghostChecks(k,side,runs)))if(msg)fail(id,msg); // (nutmeg) A28 / A29 (were A26 / A27 in the nutmeg lane)
   const pen=Math.max(0,5e-3-wf.d,-wt.d),at=5e-3-wf.d>=-wt.d?wf:wt,ati=5e-3-wf.d>=-wt.d?wfi:wti;
   if(WHY)for(const r of runs)for(const w of r.why)console.log(`  ${tag} ${w.key} p ${w.p0.toFixed(2)}-${w.p1.toFixed(2)} worst ${(w.d*1000).toFixed(0)} mm at ${w.pw.toFixed(3)} (${w.at})`);
   rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | ${(pen>.005?(pen-.005)*1000:0).toFixed(0).padStart(4)} mm ${pen>.005?PARTS[ati].padEnd(6)+' p '+at.p.toFixed(2):'              '} | free ${mm(wf.d+.005)} ${PARTS[wfi].padEnd(6)} | touch ${mm(wt.d)} | idle leg ${mm(wi.d)} | contact gap ${gapMax===-Infinity?'   -':mm(gapMax)} | net ${(net.depth*1000).toFixed(1).padStart(5)}`);
@@ -376,6 +428,7 @@ if(process.argv.includes('--a22'))console.log('\nA22 ball truth between touches 
 if(REPORT||process.argv.includes('--a25'))if(a25Rows.length)console.log('\nA25 air ball truth (juggling clips):\n'+a25Rows.join('\n'));
 if(REPORT||process.argv.includes('--a25'))if(a26Rows.length)console.log('\nA26 leg vs body (juggling clips, 60 + 240 fps):\n'+a26Rows.join('\n'));
 if(a24Rows.length)console.log('\n'+a24Rows.join('\n'));
+if(ghostRows.length&&(REPORT||process.argv.includes('--ghost')))console.log('\n'+ghostRows.join('\n'));
 if(A5TAB)console.log('\nA5 table (max residual mm from the neighbours\' midpoint per frame; limits at 60 fps knee / ankle 35, pelvis 8, head 12):\n'+a5Rows.join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));
 // (dec4p) the gate also runs FRAMECHECK (tests/skill-move-framing.cjs): the five moves' DEFAULT views in the PLAYING viewer, both

@@ -217,7 +217,7 @@ type MoveDef={
 };
 const R=SKILL_BALL_RADIUS;
 /** (dec4m) dev: which gait leg plays each move's run-out touch (tuned on the rig's phase at p 1) */
-const TL:Record<string,['s'|'o']>={bodyFeint:['o'],scissors:['o'],stepover:['o'],croqueta:['o'],insideCut:['o'],outsideCut:['o']};
+const TL:Record<string,['s'|'o']>={bodyFeint:['o'],nutmeg:['s'],scissors:['o'],stepover:['o'],croqueta:['o'],insideCut:['o'],outsideCut:['o']};
 // Body channels mirrored with the side (lateral): x, yaw and roll flip for a left-footed move.
 const LATERAL=new Set(['pelvisYaw','pelvisRoll','torsoYaw','torsoRoll','headYaw','headRoll']);
 
@@ -703,28 +703,30 @@ const MOVES:Record<SkillMove,MoveDef>={
     flow:true,entryV:[0,1.8],heading:[0,0,.5,0,.54,-.2,.64,-.75,1,-.8],travelX:[0,0,.4,0,.5,.09,1.3,-.75],travelZ:[0,0,.13,.27,.27,.54,.5,.6,1.3,1.67],
     ball:[[0,.03,R,.52,'r',1.4],[.5,.03,R,.8727,'r',.8],[1,-.8544,R,2.0292,'h']],tail:{leg:'o',surface:'instep',gap:.53},squash:[[.445,.9],[.5,.6]],
   },
-  // Nutmeg: sell a little dip, then side-foot the ball straight on (through the defender's legs) and run round him
-  // to collect it.
+  // Nutmeg: sell a little dip, side-foot the ball through the defender's legs a little across (toward the passing side), ONE keyed
+  // side-step past his shoulder, then a STRAIGHT run onto it and a touch in stride with the other foot (nutmeg2, Dec 5 2026: the
+  // shared gait only runs on the straight; the curved run round him popped the knees and head wherever the curvature changed).
   nutmeg:{
-    spec:{label:'Nutmeg',group:'dribble',seconds:1.6,phases:[.18,.36,.6],contacts:[{p:.34,leg:'s',surface:'inside'}],priority:2,ball:true,
-      teach:'Watch the defender\'s feet: when they open, slide the ball through the legs and run round to collect it.',
+    spec:{label:'Nutmeg',group:'dribble',seconds:1.7,phases:[.1506,.32,.5412],contacts:[{p:.32,leg:'s',surface:'inside'}],priority:2,ball:true,
+      teach:'Watch the defender\'s feet: when they open, slide the ball through the legs, step past their shoulder and run straight onto it.',
       trigger:'A tight 1v1 with the defender square on and the feet wide apart.',
       steps:[
-        {p:0,name:'Watch the feet',say:'Dribble up close to the defender and look at their feet. You want both feet side by side and wide apart: that gap is your way through.',show:.06},
-        {p:.08,name:'Sell a dip',say:'Dip your shoulder a little, as if you might go one way. Your standing foot steps down beside the ball.',show:.11},
-        {p:.16,name:'Line it up',say:'Bring your kicking foot out to the side of the ball and turn it out, so the inside of your foot faces the gap.',show:.27},
-        {p:.3,name:'Slide it through',say:'Push the ball with the inside of your foot, low and firm, straight between the defender\'s feet.',show:.38},
-        {p:.42,name:'Run round',say:'Do not stop to watch it. Run round the defender on the other side, fast, while they turn to look for the ball.',show:.55},
-        {p:.8,name:'Collect it',say:'Reach the ball first behind them and carry it on. A nutmeg only counts if you keep the ball.',show:.92},
+        {p:0,name:'Get close',say:'Dribble up close to the defender, about one big step away, and look at their feet. You want both feet side by side and wide apart: that gap is your way through.',show:.04},
+        {p:.09,name:'Plant and dip',say:'Step your standing foot down beside the ball and dip a shoulder a little, as if you might go round. The defender stays planted.',show:.14},
+        {p:.17,name:'Line it up',say:'Bring your kicking foot out to the side of the ball and turn it out, so the inside of your foot faces the gap.',show:.26},
+        {p:.3,name:'Slide it through',say:'Push the ball with the inside of your foot, low and firm, between the defender\'s feet. Aim it a little toward the side you will run past.',show:.42},
+        {p:.44,name:'Step past',say:'Do not stop to watch it. As the ball goes through, take one big side-step past the defender\'s shoulder on that side.',show:.54},
+        {p:.62,name:'Run straight to it',say:'Run straight onto the ball behind the defender and touch it on with your other foot. They turned too late. A nutmeg only counts if you keep the ball.',show:.95},
       ]},
-    hold:[0,-1,.12,-1,.14,1,.42,1,.46,0],
-    o:{w:[.02,0,.06,1,.42,1,.5,0],x:[.06,-.12,.14,-.24],z:[.06,0,.14,.3],lift:[.06,0,.1,.07,.14,0]},
-    s:{w:[.12,0,.16,1,.44,1,.52,0],x:[.16,.12,.26,.32,.34,PIN,.42,.24,.5,.18],z:[.16,0,.26,.12,.34,PIN,.42,.5,.5,.42],lift:[.16,0,.26,.12,.34,PIN,.42,.07,.5,0],toe:[.16,0,.26,-.1,.34,-.08,.46,0]},
-    body:{pelvisDrop:[0,0,.16,.08,.34,.08,.6,.05,1,0],torsoRoll:[0,0,.1,-.2,.2,-.1,.34,.05,.5,0],torsoPitch:[0,.08,.2,.15,.34,.2,.6,.26,.85,.2,1,.1],headPitch:[0,.3,.34,.4,.5,.15,1,0],torsoYaw:[0,0,.2,.15,.34,.05,.5,0]},
-    armS:{w:[0,0,.1,1,.5,1,.62,0],sx:[0,0,.2,-.3,.34,.2],sz:[0,.25,.2,.55,.34,.4],el:[0,-.6,.34,-.9]},
-    armO:{w:[0,0,.1,1,.5,1,.62,0],sx:[0,0,.2,.3,.34,-.3],sz:[0,.25,.2,.4,.34,.7],el:[0,-.6,.34,-.9]},
-    flow:true,exitV:[.5,2],heading:[0,0,.34,0,.52,-.42,.6,-.4,.7,-.05,.8,.25,.92,.38,1,.38],travelX:[0,0,.4,-.03,.5,-.33,.6,-.66,.7,-.85,.8,-.8,.9,-.5,1,-.12],travelZ:[0,0,.36,.06,.4,.11,.5,.4,.6,.8,.7,1.25,.8,1.72,.9,2.12,1,2.45],
-    ball:[[0,.08,R,.5,'l'],[.34,.08,R,.6,'l'],[1,.03,R,3.25,'h']],squash:[[.14,-.6],[.34,.7]],
+    hold:[0,-1,.1129,-1,.1318,1,.3882,1,.4,-1,.5294,-1,.5412,1,.6471,1,.6588,-1,.6941,-1,.7059,0],
+    o:{w:[.0188,0,.0565,1,.7059,1,.8588,0],x:[.0565,-.12,.1318,-.24,.4,-.0707,.5412,-.1978,.6588,.0588,.8588,.0588],z:[.0565,0,.1318,.3,.4,.0892,.5412,.222,.6588,-.1851,.8588,-.9426],lift:[.0565,0,.0941,.07,.1318,0,.4118,0,.4706,.14,.5412,0,.6588,0,.8588,.08]},
+    s:{w:[.1129,0,.1506,1,.7059,1,.8588,0],x:[.1506,.12,.2447,.32,.32,PIN,.3529,.22,.4,.1477,.5412,.4909,.6588,.1094,.7059,.1094],z:[.1506,0,.2447,.12,.32,PIN,.3529,.45,.4,.2453,.5412,-.1121,.6588,.3125,.7059,.1165],lift:[.1506,0,.2447,.12,.32,PIN,.3529,.08,.4,0,.5529,0,.6,.14,.6588,0],toe:[.1506,0,.2447,-.1,.32,-.08,.4353,0]},
+    body:{pelvisDrop:[0,0,.1506,.08,.32,.08,.4,.1,.5412,.05,1,0],torsoRoll:[0,0,.0941,-.2,.1882,-.1,.32,.05,.4588,.15,.6,0],torsoPitch:[0,.08,.1882,.15,.32,.2,.5412,.22,1,.12],headPitch:[0,.3,.32,.4,.5412,.15,1,0],torsoYaw:[0,0,.1882,.15,.32,.05,.4,0]},
+    armS:{w:[0,1,.7647,1,.8824,0],sx:[0,-.3,.2612,-.1,.32,.1,.5412,-.5,.7059,-.5],sz:[0,1.8,.2612,1.775,.32,1.75,.5412,1.7,.7059,1.7],el:[0,-1.9,.2612,-1.8,.32,-1.7,.5412,-2,.7059,-2]},
+    armO:{w:[0,1,.7647,1,.8824,0],sx:[0,-.4,.2612,-.55,.32,-.7,.5412,-.2,.7059,-.2],sz:[0,1.5,.2612,1.55,.32,1.6,.5412,1.8,.7059,1.8],el:[0,-1.9,.2612,-1.9,.32,-1.9,.5412,-1.8,.7059,-1.8]},
+    armRun:{sx:-.5,sz:1.75,el:-2.0,amp:.25,elS:.2,rest:[-.3,1.5,-1.9],settle:.12},
+    flow:true,entryV:[0,0],exitV:[.2795,2.786],tail:{leg:'o',surface:'instep',pace:2.7,push:.2},heading:[0,0,.32,0,.4706,-.2,.6588,.1,1,.1],travelX:[0,0,.1882,0,.32,-.04,.4,-.16,.5412,-.54,.6588,-.8,.7441,-.7645,.8294,-.7276,.9147,-.6893,1,-.6495],travelZ:[0,0,.1882,.03,.32,.07,.4,.24,.5412,.56,.6588,.95,.7441,1.3035,.8294,1.6714,.9147,2.0537,1,2.4505],
+    ball:rollBall(1.7,0,.08,.38,0,.62,[[.32,-.7258,2.9109]]),squash:[[.1318,-.6],[.32,.7]],
   },
   // ------------------------------------------------------------------------------------- finishing and passing
   // Chip: plant beside the ball, a short back-swing, stab the toe under the ball and lean back: it floats up and
@@ -1151,7 +1153,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.
-  nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.22,.07,1.66,PI,'wide'],[.74,.06,1.55,PI,'wide'],[.86,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
+  nutmeg:{keys:[[0,-.0499,1.45,PI-.244,'set'],[.1706,-.0499,1.12,PI-.244,'wide'],[.4471,-.0499,1.1,PI-.244,'wide'],[.5353,.0301,1.12,PI+.456,'wide'],[.6765,.1001,1.37,PI+1.756,'chase'],[1,.1501,1.92,PI+2.356,'chase']]},
   // comes from the inside (the other foot's side) to close the middle and reaches for the ball; the outside of the foot pushes
   // it away from the reach, to the open side; stuck on the reaching leg, the defender turns late and chases behind.
   outsideCut:{keys:[[0,-.55,2.34,PI-.3,'set'],[.22,-.42,1.86,PI-.2,'set'],[.3,-.24,1.76,PI-.1,'lean+'],[.37,-.2,1.51,PI,'set'],[.44,-.28,1.7,PI-.3,'lunge'],[.51,-.24,1.63,PI-.42,'lunge'],[.58,-.24,1.66,PI-.5,'set'],[.64,-.12,1.62,PI-.6,'set'],[.8,-.06,1.8,PI-1.2,'chase'],[1,-.04,2,PI-1.4,'chase']]},

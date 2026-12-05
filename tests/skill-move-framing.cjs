@@ -125,7 +125,7 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows,arc){/* arc: p -> [
   const bq=px(f.ball),br=rpx(f.ball,R);if(bq.x-br<0||bq.x+br>Wd||bq.y-br<0||bq.y+br>barTop)res.b.push(f.p);
   // the ghost + its fade (the viewer's ghostCover: ghost centre at 0.75 m, the root at .4 and 1, the ball)
   // the ghost's drawn weight: the viewer's thinning (ghostFade: 1 = full body, .12 = faint outline) x its fade-out after the take-away (ghostOut)
-  let fade=0;if(f.d)fade=C.ghostFade(cam,new V(f.d.x,.75,f.d.z),[new V(f.root.x,.4,f.root.z),new V(f.root.x,1,f.root.z),f.ball]);const gOut=f.d?C.ghostOut(type,f.p):0,gW=f.d?(1-.92*fade)*gOut:0;
+  let fade=0;if(f.d)fade=C.ghostThin(type,C.ghostFade(cam,new V(f.d.x,.75,f.d.z),[new V(f.root.x,.4,f.root.z),new V(f.root.x,1,f.root.z),f.ball]));const gOut=f.d?C.ghostOut(type,f.p):0,gW=f.d?(1-.92*fade)*gOut:0;
   if(f.d){res.gN=(res.gN??0)+1;if(gW>=.5)res.gSolidN=(res.gSolidN??0)+1;}
   const gp=f.d?ghostProject(f.d,side,cam,Wd,Ht):null,gz=(X,Y)=>gp?ghostAt(X,Y):Infinity;
   // its visible body under the control bar: more than its boots' depth (12 px) of the drawn ghost below the bar's top
@@ -133,11 +133,15 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows,arc){/* arc: p -> [
   // (info, not a hard check) the ghost over the ball on ANY frame (audit dec4d: step-over .6-1.0): share of the ball's disc, any depth, x how solid
   //  i (dec4q item 1b) after the take-away (the move's last contact) the ball's screen disc never overlaps a ghost drawn at > 10 %
   //    (any depth, any sample of the disc); the info numbers: the drawn ghost over the ball on ANY frame (unweighted / x weight)
-  if(gp){let r2=0;for(const [sx,sy] of SUN)if(isFinite(gz(bq.x+sx*br,bq.y+sy*br)))r2++;const rv=r2/SUN.length,v=rv*gW;res.gAll=Math.max(res.gAll??0,v);if(rv>.1)(res.gRaw??=[]).push(f.p);if(v>.1)(res.gAllF??=[]).push(f.p);
+  // (nutmeg2) a GHOST_STAY move (the defender IS the move: drawn dark, the ball rolls to, between and past his feet): d counts only a
+  //  ghost drawn IN FRONT of the ball / boot (a ball drawn over his legs reads), and i / i2 are replaced by ba (the ball >= 60 %
+  //  visible on every frame with the ghost in front weighted by how solid it is drawn, except its short BALL_ALL window)
+  const gStay=!!C.GHOST_STAY[type],bZ=gStay?ndcZ(f.ball,cam):0;
+  if(gp){let r2=0;for(const [sx,sy] of SUN){const g=gz(bq.x+sx*br,bq.y+sy*br);if(isFinite(g)&&(!gStay||g<bZ))r2++;}const rv=r2/SUN.length,v=rv*gW;res.gAll=Math.max(res.gAll??0,v);if(rv>.1)(res.gRaw??=[]).push(f.p);if(v>.1)(res.gAllF??=[]).push(f.p);
    if(r2&&gW>.1)(res.gSolid??=[]).push(`${f.p.toFixed(2)}:${(rv*100).toFixed(0)}/${(gW*100).toFixed(0)}`);
    //  i2 (dec4q) and on ANY frame (outside cut .32-.38 before the cut): never more than 3 % of the ball's disc over a ghost drawn > 10 %
-   if(rv>.03&&gW>.1)res.i2.push(`${f.p.toFixed(3)}(${(rv*100).toFixed(0)}% of the ball, ghost ${(gW*100).toFixed(0)}%)`);
-   if(r2&&gW>.1&&f.p>clip.spec.contacts[clip.spec.contacts.length-1].p+1e-9)res.i.push(`${f.p.toFixed(3)}(${(rv*100).toFixed(0)}% of the ball, ghost ${(gW*100).toFixed(0)}%)`);}
+   if(rv>.03&&gW>.1&&!gStay)res.i2.push(`${f.p.toFixed(3)}(${(rv*100).toFixed(0)}% of the ball, ghost ${(gW*100).toFixed(0)}%)`);
+   if(r2&&gW>.1&&!gStay&&f.p>clip.spec.contacts[clip.spec.contacts.length-1].p+1e-9)res.i.push(`${f.p.toFixed(3)}(${(rv*100).toFixed(0)}% of the ball, ghost ${(gW*100).toFixed(0)}%)`);}
   if(f.p>=owA-1e-9&&f.p<=owB+1e-9){
    // ow: the nearest drawn part along each ray through the ball's disc (body, head, both legs + boots, both arms); an arm / hand counts
    const nm=['body','head','left thigh','left shin','left boot','right thigh','right shin','right boot'],
@@ -198,7 +202,7 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows,arc){/* arc: p -> [
    const arms=['left','right'].flatMap(s=>[[J[s+'-shoulder'],J[s+'-elbow'],.055],[J[s+'-elbow'],J[s+'-hand'],.048],[J[s+'-hand'],.05]]);
    const ray=new T.Raycaster();let vis=0,gOv=0,n=0;
    for(const [sx,sy] of SUN){const X=bq.x+sx*br,Y=bq.y+sy*br;ray.setFromCamera(new T.Vector2(X/Wd*2-1,1-Y/Ht*2),cam);const o=ray.ray.origin,d=ray.ray.direction,tb=rs(o,d,f.ball,R);if(!isFinite(tb))continue;n++;
-    const bl=hit(o,d,body)<tb||hit(o,d,arms)<tb||Y>barTop,g=gz(X,Y),gh=isFinite(g);vis+=bl?0:(gh&&g<ndcZ(o.clone().addScaledVector(d,tb),cam)?1-gW:1);gOv+=gh?gW:0;}
+    const bl=hit(o,d,body)<tb||hit(o,d,arms)<tb||Y>barTop,g=gz(X,Y),gh=isFinite(g);vis+=bl?0:(gh&&g<ndcZ(o.clone().addScaledVector(d,tb),cam)?1-gW:1);gOv+=gh&&(!gStay||g<ndcZ(o.clone().addScaledVector(d,tb),cam))?gW:0;}
    const ballV=n?vis/n:0,ballG=n?gOv/n:0;
     //  o (dec4r item 2, audit dec4e: "the arm lies across the top of the ball at the cut") at the touches (+-3 frames) no part of the
     //    bean that is not a leg (arms, hands, head, body) covers the ball's screen disc (drawn in front of it) by > 5 %. Legs are
@@ -215,7 +219,7 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows,arc){/* arc: p -> [
    const bc=boot(t.ank),toCam=cam.position.clone().sub(bc).normalize(),own=t.ank.split('-')[0],others=body.filter((_,i)=>!(i>=2&&((own==='left'&&i>=2&&i<=4)||(own==='right'&&i>=5&&i<=7))));
    const u=new V().crossVectors(toCam,new V(0,1,0)).normalize(),w=new V().crossVectors(u,toCam);let bv=0,bg=0,N=0;
    for(const [sx,sy] of SUN.slice(0,40)){const pt=bc.clone().addScaledVector(u,sx*.07).addScaledVector(w,sy*.06).addScaledVector(toCam,.05),d=pt.clone().sub(cam.position),L=d.length();d.normalize();N++;
-    const q=px(pt);if(q.y>barTop)continue;const g=gz(q.x,q.y);bg+=isFinite(g)?gW:0;if(Math.min(hit(cam.position,d,others),hit(cam.position,d,arms),rs(cam.position,d,f.ball,R))<L-.01)continue;bv+=g<ndcZ(pt,cam)?1-gW:1;}
+    const q=px(pt);if(q.y>barTop)continue;const g=gz(q.x,q.y);bg+=isFinite(g)&&(!gStay||g<ndcZ(pt,cam))?gW:0;if(Math.min(hit(cam.position,d,others),hit(cam.position,d,arms),rs(cam.position,d,f.ball,R))<L-.01)continue;bv+=g<ndcZ(pt,cam)?1-gW:1;}
    const bootV=bv/N,bootG=bg/N;res.bootV.push(bootV);res.ballV.push(ballV);(res.ballT??={})[t.p]=Math.min(res.ballT[t.p]??1,ballV);(res.bootT??={})[t.p]=Math.min(res.bootT[t.p]??1,bootV);res.ghostOv.push(Math.max(ballG,bootG));
    if(bootV<.7||ballV<.7)res.c.push(`${f.p.toFixed(3)}(boot ${(bootV*100).toFixed(0)} ball ${(ballV*100).toFixed(0)})`);
    if(Math.max(ballG,bootG)>.1)res.d.push(`${f.p.toFixed(3)}(${(Math.max(ballG,bootG)*100).toFixed(0)}%)`);
@@ -259,9 +263,9 @@ const CIRCLE={scissors:[.2,.43]};
 const HH_GATED=new Set(['outsideCut']);
 /** (al, dec4t) moves gated on 'arm reads as an arm' over the whole clip (the others are reported) */
 const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
-/** (moves-next, Dec 5) ONE gated list: every finished move after the five (was BATCH2 / BATCH2R / BATCH3 / BATCH3A / BATCH3C in the lanes):
+/** (moves-next, Dec 5) ONE gated list: every finished move after the five (was BATCH2 / BATCH2R / BATCH3 / BATCH3A / BATCH3C / NUTMEG2 in the lanes):
  *  default views, both feet, both phones, the session, al (and o) gated on the whole clip. Add a finished move HERE. */
-const GATED_NEW=['fakeShot','cruyffTurn','scissors','roulette','dragBack'];
+const GATED_NEW=['fakeShot','cruyffTurn','scissors','roulette','dragBack','nutmeg'];
 const AL_GATED=new Set(['outsideCut',...GATED_NEW]);
 const GATED=[...FIVE,...GATED_NEW];
 /** (ba: ONE implementation, moves-next Dec 5; b3c's name, b3d's rays incl. the stage edges + BAWHO, roulette2's window) the ball's
@@ -269,7 +273,8 @@ const GATED=[...FIVE,...GATED_NEW];
  *  >= 60 % on every frame, each with its ONE named occlusion window [p0, p1] (<= 0.25 s at 1x) where the body may turn over the ball
  *  (reported, not failed); [1, 0] = none */
 // cruyffTurn (b3c), fakeShot + dragBack (batch3a/3d): no window. roulette: >= 94 % visible on every frame from its fixed side view: none.
-const BALL_ALL=new Map([['cruyffTurn',[1,0]],['roulette',[1,0]],['fakeShot',[1,0]],['dragBack',[1,0]]]);
+// nutmeg (nutmeg2): its window is the ball rolling between the defender's feet, p .374-.4755 (0.17 s at 1x; was BA_SKIP in the lane).
+const BALL_ALL=new Map([['cruyffTurn',[1,0]],['roulette',[1,0]],['fakeShot',[1,0]],['dragBack',[1,0]],['nutmeg',[.374,.4755]]]);
 /** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */
 function camAt(clip,type,side,w,h,bar){const cam=C.MOVE_CAM[type],a=C.camAngles(type,cam.view,side),arc=p=>C.camArc(type,cam.view,p,side),tv=Math.tan((w/h<1.1?36:30)/2*Math.PI/180),P=F.beanPath(clip.samples,a.theta,a.phi,tv,w/h,F.safeBand(w,h,bar),12,i=>arc(clip.START+i*clip.q)),tg=new V();
  return p=>{const r=F.pathAt(P,(p-clip.START)/clip.q,tg),ar=arc(p),th=a.theta+ar[0],ph=a.phi+ar[1],sp=Math.sin(ph);return [tg.x+r*sp*Math.sin(th),tg.y+r*Math.cos(ph),tg.z+r*sp*Math.cos(th),r];};}
