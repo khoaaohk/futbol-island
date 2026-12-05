@@ -17,7 +17,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
 /* Dec 3 2026 (push 8, rc-lag8): raw JS 7500 -> 7525 KB (measured 7507 in .next-rclag8; push 6 = 7488: +19 KB = lag_shore's sliced shore steps + the shore-field decoder (islandShore.ts, shoreFieldCodec.ts), shipped dark) + the arcade exit. Gzip 2620 -> 2630 KB (measured 2617). */
 /* Dec 4 2026 (push 12, rc-lag15): raw JS 7525 -> 7545 KB (measured 7526 in .next-rclag15; push 11 = 7522: +4 KB = lag_load2 a/b/c (lib/graphics/load2.ts, shipped dark) + the wat beacon). Gzip unchanged (measured 2624). */
 /* Dec 5 2026 (push 14, rc-lag17): raw JS 7545 -> 7560 KB, gzip 2630 -> 2640 KB (measured 7553 / 2635 in .next-rclag17; push 13 = 7535 / 2627: +18 / +8 KB = coldfreeze (lib/graphics/coldFreeze.ts, warmTrim.ts, calmSplit.ts + loadWarm / noblock changes, all DARK except the render-target size fix) + chunkwave's list (components/root/chunkWave.ts, DARK)). */
-const JS_GZIP_BUDGET_KB=2640,JS_RAW_BUDGET_KB=7560;
+/* Dec 5 2026 (push 15, rc-lag19): raw JS 7560 -> 7570 KB (measured 7561 / 2638 in .next-rclag19; push 14 = 7558 / 2637: +3 / +1 KB = area-ride (the urgent refill chain, planner event log, ar:stuck invariant; shipped DARK) + arearefill ON); gzip budget unchanged */
+const JS_GZIP_BUDGET_KB=2640,JS_RAW_BUDGET_KB=7570;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
