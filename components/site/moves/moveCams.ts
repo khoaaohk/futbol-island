@@ -32,6 +32,9 @@ Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:.1,phi:1.45}}}} 
 // (b3c, Dec 5) the Cruyff turn's default view, searched with tests/skill-move-framing.cjs CAMS= (both feet, 390 + 375), in its own
 // statement so the batch-3 builders merge without touching the lines above.
 Object.assign(MOVE_CAM,{cruyffTurn:{view:'side',adj:{side:{dt:.3,phi:1.35}}}} satisfies Partial<Record<SkillMove,Cam>>);
+// (roulette, Dec 5 2026) a FIXED side view from the side of the first (dragging) sole, a little high (phi .95): the camera never orbits
+// with the spin; both sole touches show the sole on top of the ball and the run-out touch shows the boot (framecheck c), mirrored per foot.
+Object.assign(MOVE_CAM,{roulette:{view:'side',adj:{side:{dt:-3.4,phi:1.15}}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // (scissors-dec5, audit dec5a) scissors re-keyed as its own move (the kicking boot circles outside -> front -> across, its OWN outside
@@ -87,6 +90,8 @@ export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
 // (scissors-dec5, audit dec5a POLISH 'the ghost is gone before the take-away, defender beaten is never shown') the scissors' ghost
 // stays drawn, wrong-footed on the side of the fake, ~0.35 s after the take-away (the ball leaves the other way, never over it: framecheck i / i2)
 const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={scissors:[.04,.35]};
+// (roulette2, Dec 5 2026) the roulette's beaten defender chases from behind: [-.95, 1.3] s around the last touch (was gone at p .61)
+Object.assign(GHOST_OUT,{roulette:[-.95,1.3]} satisfies Partial<Record<SkillMove,[number,number]>>);
 export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
  const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
