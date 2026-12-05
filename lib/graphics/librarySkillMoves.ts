@@ -644,17 +644,19 @@ const MOVES:Record<SkillMove,MoveDef>={
     s:{w:[0,1,.72,1,.8,0],x:[0,.12,.27,.12,.365,.14,.415,.15,.44,.18,.46,.22,.5,PIN,.6,.2],
     z:[0,0,.07,.02,.13,.05,.27,-.22,.35,-.6,.375,-.62,.4,-.5,.425,-.24,.44,-.15,.46,-.1,.5,PIN,.6,.3],
     lift:[0,0,.07,.12,.13,0,.27,0,.35,.58,.375,.6,.4,.44,.425,.17,.44,.11,.46,.1,.5,PIN,.55,.06,.6,0],toe:[.27,0,.35,.7,.375,.7,.44,.4,.5,0],
-    yaw:[.445,0,.49,-.62,.5,-.62,.6,-.1,.68,0]},
-    body:{pelvisDrop:[0,.05,.07,.03,.13,.07,.19,.04,.245,.09,.27,.08,.375,.06,.445,.13,.5,.15,.7,.05,1,0],torsoPitch:[0,.24,.13,.26,.2,.24,.27,.16,.35,.16,.375,.16,.445,.36,.5,.34,.58,.26,.75,.18,1,.08],headPitch:[0,-.05,.14,-.05,.27,.3,.35,.25,.375,.25,.445,.45,.5,.4,.62,.1,.75,0],
+    yaw:[.445,0,.49,-.95,.5,-.95,.6,-.1,.68,0]},
+    // (batch3d) margin at the cut: the boot turned further (yaw -.95, was -.62) and the hips a little higher (pelvisDrop .1 at .5, was
+    // .15): the kicking shin clears the ball by 14 mm (was 5); the run-out touch a touch further out (tail gap .53, was .5): >= 10 mm
+    body:{pelvisDrop:[0,.05,.07,.03,.13,.07,.19,.04,.245,.09,.27,.08,.375,.06,.445,.13,.5,.1,.7,.05,1,0],torsoPitch:[0,.24,.13,.26,.2,.24,.27,.16,.35,.16,.375,.16,.445,.36,.5,.34,.58,.26,.75,.18,1,.08],headPitch:[0,-.05,.14,-.05,.27,.3,.35,.25,.375,.25,.445,.45,.5,.4,.62,.1,.75,0],
       // the chest opens and the trunk leans over the plant foot at the top; then everything drives down at the ball, checks, and turns away with the cut
       pelvisYaw:[0,0,.27,0,.35,.4,.375,.4,.445,0,.5,-.1,.6,-.25,1,0],torsoYaw:[0,0,.27,0,.35,-.38,.375,-.38,.445,.18,.5,-.1,.6,-.35,.8,0],torsoRoll:[0,0,.35,.18,.375,.18,.445,.05,.5,.15,.6,.25,.75,.08,1,0],chestArch:[.27,0,.35,.16,.375,.16,.445,0]},
     // wind-up: the standing-side arm forward and out with a soft elbow, the kicking-side arm back and lower; they swap on the downswing
     armS:{w:[0,1,.7,1,.84,0],sx:[0,-.15,.09,.05,.2,-.6,.27,-.25,.35,.7,.375,.7,.445,-.4,.5,.1,.6,.25,.7,-.35],sz:[0,1.3,.13,1.15,.2,.65,.3,.7,.375,.7,.445,.6,.52,1.0,.62,.95,.75,1.05],el:[0,-2.1,.09,-2.15,.2,-1.7,.27,-1.2,.35,-.6,.375,-.6,.445,-.9,.52,-1.5,.62,-1.4,.75,-1.7]},
-    armO:{w:[0,1,.7,1,.84,0],sx:[0,-.15,.09,-.6,.2,.2,.27,.05,.35,-.6,.375,-.6,.445,.35,.5,-.1,.6,-.1,.7,.45],sz:[0,.45,.2,.45,.3,.9,.35,1.1,.375,1.1,.445,.9,.52,1.1,.62,1.5,.75,1.4],el:[0,-1.6,.09,-1.6,.2,-1.95,.27,-1.1,.35,-.35,.375,-.35,.445,-.9,.52,-1.6,.62,-2.15,.75,-2.1]},
+    armO:{w:[0,1,.7,1,.84,0],sx:[0,-.15,.09,-.6,.2,.2,.27,.05,.35,-.6,.375,-.6,.445,.35,.5,-.1,.6,-.1,.7,.45],sz:[0,.45,.2,.55,.3,.95,.35,1.1,.375,1.1,.445,.9,.52,1.1,.62,1.5,.75,1.4],el:[0,-1.6,.09,-1.6,.2,-1.95,.27,-1.1,.35,-.35,.375,-.35,.445,-.9,.52,-1.6,.62,-2.15,.75,-2.1]},
     armRun:{sx:-.1,sz:1.1,el:-1.7,amp:.5,elS:.3,rest:[-.1,1.0,-1.55],settle:.12},
     stops:[0,.13,.27], // the strides land; THE CHECK: the swing stops short of the ball for one beat, then the cut
     flow:true,entryV:[0,1.8],heading:[0,0,.5,0,.54,-.2,.64,-.75,1,-.8],travelX:[0,0,.4,0,.5,.09,1.3,-.75],travelZ:[0,0,.13,.27,.27,.54,.5,.6,1.3,1.67],
-    ball:[[0,.03,R,.52,'r',1.4],[.5,.03,R,.8727,'r',.8],[1,-.8544,R,2.0292,'h']],tail:{leg:'o',surface:'instep',gap:.5},squash:[[.445,.9],[.5,.6]],
+    ball:[[0,.03,R,.52,'r',1.4],[.5,.03,R,.8727,'r',.8],[1,-.8544,R,2.0292,'h']],tail:{leg:'o',surface:'instep',gap:.53},squash:[[.445,.9],[.5,.6]],
   },
   // Nutmeg: sell a little dip, then side-foot the ball straight on (through the defender's legs) and run round him
   // to collect it.
@@ -1077,7 +1079,10 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   elastico:{keys:[[0,0,1.7,PI,'set'],[.28,.08,1.44,PI,'set'],[.44,.5,1.36,PI-.05,'lean+'],[.54,.62,1.36,PI,'lean+'],[.66,.6,1.4,PI+.4,'set'],[.84,.5,1.46,PI+1.1,'chase'],[1,.4,1.5,PI+1.3,'chase']]},
   // between you and goal: closes down, and on the backswing lunges a foot in front of the ball to block the shot; the ball
   // is cut back across, the blocker is stuck on that leg, gets up late and chases the other way.
-  fakeShot:{keys:[[0,.3,2.74,PI,'set'],[.24,.3,1.99,PI,'set'],[.36,.3,1.64,PI-.5,'set'],[.445,.3,1.43,PI-.6,'lunge'],[.56,.3,1.42,PI-.6,'lunge'],[.68,.4,1.5,PI+.2,'set'],[.84,.5,1.72,PI+.9,'chase'],[1,.55,1.9,PI+1.1,'chase']]},
+  // (batch3d) re-placed ~2.2-3.4 m out so it is ON STAGE beside the bean (not behind him, not off the edge) and drawn solid
+  // (>= 45 %) from frame 0 to 0.3 s after the cut, both feet, both phones: it closes down on the standing side, steps across and
+  // LUNGES out at the shot on the downswing (.42), is stuck there through the cut and turns to chase the other way as it fades.
+  fakeShot:{keys:[[0,-.6,2.3,PI,'set'],[.28,-.55,2.2,PI,'set'],[.32,-.5,2.3,PI-.1,'set'],[.35,-.38,2.75,PI-.2,'set'],[.39,.1,2.7,PI-.4,'set'],[.425,.4,1.7,PI-.5,'lunge'],[.45,.32,1.36,PI-.5,'lunge'],[.5,.36,1.38,PI-.5,'lunge'],[.55,.62,1.9,PI-.3,'set'],[.61,1.1,2.35,PI-.1,'set'],[.67,1.38,2.5,PI,'set'],[.72,1.3,2.15,PI+.3,'set'],[.84,1.4,2.3,PI+.9,'chase'],[1,1.3,2.5,PI+1.1,'chase']]},
   // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.

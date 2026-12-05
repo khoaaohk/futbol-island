@@ -85,8 +85,9 @@ function ghostProject(d,side,cam,Wd,Ht){const w=[d.lunge,d.lean*side*Math.cos(d.
  for(let i=0;i<GN;i++){let x=GB[i*3],y=GB[i*3+1],z=GB[i*3+2];for(let k=0;k<4;k++)if(w[k]){const t=GT[k];x+=w[k]*(t[i*3]-GB[i*3]);y+=w[k]*(t[i*3+1]-GB[i*3+1]);z+=w[k]*(t[i*3+2]-GB[i*3+2]);}
   const cw=e[3]*x+e[7]*y+e[11]*z+e[15],nx=(e[0]*x+e[4]*y+e[8]*z+e[12])/cw,ny=(e[1]*x+e[5]*y+e[9]*z+e[13])/cw,nz=(e[2]*x+e[6]*y+e[10]*z+e[14])/cw;
   gScr[i*3]=(nx+1)/2*Wd;gScr[i*3+1]=(1-ny)/2*Ht;gScr[i*3+2]=nz;ymax=Math.max(ymax,gScr[i*3+1]);}
+ let gx0=1e9,gx1=-1e9,gy0=1e9;for(let i=0;i<GN;i++){gx0=Math.min(gx0,gScr[i*3]);gx1=Math.max(gx1,gScr[i*3]);gy0=Math.min(gy0,gScr[i*3+1]);}
  for(let t=0;t<GN/3;t++){const a=t*9;gBB[t*4]=Math.min(gScr[a],gScr[a+3],gScr[a+6]);gBB[t*4+1]=Math.max(gScr[a],gScr[a+3],gScr[a+6]);gBB[t*4+2]=Math.min(gScr[a+1],gScr[a+4],gScr[a+7]);gBB[t*4+3]=Math.max(gScr[a+1],gScr[a+4],gScr[a+7]);}
- return {ymax};}
+ return {ymax,gx0,gx1,gy0};}
 /** the drawn ghost's nearest NDC z at stage point (X, Y), Infinity where the ghost does not cover it */
 function ghostAt(X,Y){let best=Infinity;for(let t=0;t<GN/3;t++){if(X<gBB[t*4]||X>gBB[t*4+1]||Y<gBB[t*4+2]||Y>gBB[t*4+3])continue;const a=t*9,x0=gScr[a],y0=gScr[a+1],x1=gScr[a+3],y1=gScr[a+4],x2=gScr[a+6],y2=gScr[a+7];
   const den=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2);if(Math.abs(den)<1e-9)continue;const l0=((y1-y2)*(X-x2)+(x2-x1)*(Y-y2))/den,l1=((y2-y0)*(X-x2)+(x0-x2)*(Y-y2))/den,l2=1-l0-l1;
@@ -223,7 +224,7 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows,arc){/* arc: p -> [
   if(f.p>=clip.spec.contacts[0].p-1e-9&&!res.acrossA)res.acrossA={w:f.ball.clone(),cam:cam.clone()};
   if(f.p>=clip.spec.contacts[clip.spec.contacts.length-1].p-1e-9&&!res.acrossB){const A=res.acrossA.w,dx=f.ball.x-A.x,c2=res.acrossA.cam,q1=A.clone().project(c2),q2=A.clone().add(new V(dx,0,0)).project(c2),sq=Math.abs(dx)*(Ht/2)/(tv*c2.position.distanceTo(A));
    res.acrossB=Math.abs(dx)<.05?1:Math.hypot((q2.x-q1.x)*Wd/2,(q2.y-q1.y)*Ht/2)/Math.max(1e-6,sq);}
-  if(wantRows)rows.push(`p ${f.p.toFixed(3)} head ${y0.toFixed(0)} boots ${y1.toFixed(0)} x ${x0.toFixed(0)}-${x1.toFixed(0)} bar ${barTop} | marg ${(marg*100).toFixed(1)}% | ball ${bq.x.toFixed(0)},${bq.y.toFixed(0)} r${br.toFixed(0)} | bean ${(hgt*100).toFixed(0)}% | ghost w ${gW.toFixed(2)}${t?' | TOUCH':''}`);
+  if(wantRows)rows.push(`p ${f.p.toFixed(3)} head ${y0.toFixed(0)} boots ${y1.toFixed(0)} x ${x0.toFixed(0)}-${x1.toFixed(0)} bar ${barTop} | marg ${(marg*100).toFixed(1)}% | ball ${bq.x.toFixed(0)},${bq.y.toFixed(0)} r${br.toFixed(0)} | bean ${(hgt*100).toFixed(0)}% | ghost w ${gW.toFixed(2)}${process.env.GROWS&&gp?` box x ${gp.gx0.toFixed(0)}-${gp.gx1.toFixed(0)} y ${gp.gy0.toFixed(0)}-${gp.ymax.toFixed(0)} fade ${fade.toFixed(2)} out ${gOut.toFixed(2)}`:''}${t?' | TOUCH':''}`);
  });
  const across=typeof res.acrossB==='number'&&clip.spec.contacts.length>1?Math.min(1,res.acrossB):1;
  for(const h of res.hgtT)if(h.h<.45)res.e.push(`${h.t.toFixed(3)}(${(h.h*100).toFixed(0)}%)`);

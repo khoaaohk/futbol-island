@@ -38,7 +38,9 @@ export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj
 // through the plant; the wind-up seen as the view swings round behind (the heel drawn up, the foot stopping over the ball); the
 // cut from the low rear quarter on the kicking side (dt .1, phi 1.45: the inside of the boot faces the lens); after the cut it
 // eases round to the kicking side (dt .4) so the pushing-off standing leg does not hide the ball in the run-out.
-Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:-1,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.2,0,0],[.245,-.15,-.05],[.3,0,0],[.36,.4,.2],[.42,1.1,.45],[.56,1.1,.45],[.7,1.4,.35]]}}} satisfies Partial<Record<SkillMove,Cam>>);
+// (batch3d) margin at the cut: the camera eases back toward behind (dt .65) for the cut itself (.47-.53: the shin no longer
+// hides the ball, 81 % visible at the touch, was 70 %), then on round to the kicking side as before.
+Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:-1,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.2,0,0],[.245,-.15,-.05],[.3,0,0],[.36,.4,.2],[.42,.95,.4],[.47,.65,.45],[.53,.65,.45],[.6,1.1,.45],[.7,1.4,.35]]}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (batch3a) drag back: a HIGH SIDE view on the dragging foot's side (side, phi 1). (batch3d, al gated on the whole clip) From the
 // side the near forearm lay across the near thigh on ~99 frames whatever the arms did (a high side camera projects the near arm down
 // onto the legs). Now keyed: the REAR QUARTER (dt 1.2) for the sole on the ball, the roll and the start of the turn (the arms out
@@ -95,8 +97,9 @@ const _gp=new Vector3(),_gq=new Vector3();
  *  function of progress (stills, seeks and framecheck agree). Per-move times in GHOST_OUT (s before, s after the touch). */
 export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
 const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={};
-// (batch3a) the fake shot's defender is seen BEATEN: it stays ~0.35 s after the cut (chasing the wrong way), then fades
-Object.assign(GHOST_OUT,{fakeShot:[.04,.4]});
+// (batch3d) the fake shot's defender is seen SOLD and BEATEN: drawn full until 0.3 s after the cut (lead -.3: the fade starts after
+// the touch), gone 0.5 s after it
+Object.assign(GHOST_OUT,{fakeShot:[-.3,.5]});
 export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
  const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
