@@ -158,6 +158,17 @@ ok('1 pause: the load warm issues nothing while paused (polls continue), resumes
  const r=fakeLw(null);holdOut(r);r.lw.pause(true);assert.equal(play(r,30,16,false),0);r.lw.pause(false);assert.ok(play(r,30,16,false)>0);
 });
 
+ok('1c: essready tier A: hidden beach-finds / backpack objects make the hold wait (off: tier B); &lw_cap=<ms> tunes the cap',()=>{
+ assert.equal(CF.lwCapQuery(''),null);assert.equal(CF.lwCapQuery('?lw_cap=4000'),4000);assert.equal(CF.lwCapQuery('?lw_cap=99999'),8000);assert.equal(CF.lwCapQuery('?lw_cap=x'),null);
+ const mk=(essA,capMs)=>{let clock=0;const programs=[],props=new WeakMap(),beacons=[];
+  const r={info:{programs},extensions:{has:()=>true},shadowMap:{enabled:false},rt:null,getRenderTarget:()=>r.rt,setRenderTarget:t=>{r.rt=t;},properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},
+   compile(target){target.traverse(o=>{if(!o.material)return;const key=o.material.uuid;let p=programs.find(x=>x.cacheKey===key);if(!p){const born=clock;p={cacheKey:key,isReady:()=>clock-born>=(o.name==='beach-finds-main'?3000:50)};programs.push(p);}r.properties.get(o.material).currentProgram=p;});}};
+  const lw=LW.createLoadWarm(r,{now:()=>clock,beacon:s=>beacons.push(s),parallel:true,idle:()=>{},pace:null,essA,capMs});
+  const sc=new T.Scene();const bf=box('beach-finds-main',300);bf.visible=false;sc.add(box('inview',-10),bf);sc.updateMatrixWorld();const cam=new T.PerspectiveCamera(50,1,.1,1000);cam.updateMatrixWorld();
+  let n=0;while(lw.hold(sc,cam)&&n++<1000)clock+=16;return {ms:n*16,beacons};};
+ const off=mk(false,2000),on=mk(true,2000),on4=mk(true,4000);
+ assert.ok(off.ms<500,'off: '+off.ms);assert.ok(on.ms>=1990&&on.ms<2100,'on capped: '+on.ms);assert.ok(on4.ms>=2990&&on4.ms<3200,'on, lw_cap 4000: waits for it: '+on4.ms);
+});
 // ---- lag_calmsplit (coordinator, Dec 4 night: the +11 s gap on calm:admit)
 const CS=tsLoad('lib/graphics/calmSplit.ts'),CQ=tsLoad('lib/calmQueue.ts');
 ok('calmsplit: DARK; =1 on, =log log, lag=0 off; registered in LAG_DEFAULT_OFF',()=>{

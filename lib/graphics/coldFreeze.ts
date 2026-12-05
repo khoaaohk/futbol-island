@@ -47,6 +47,13 @@ export function warmPaceFrontMs(q?:string):number{
  let v:string|null=null;try{v=new URLSearchParams(s).get('lag_warmpace');}catch{v=null;}
  const m=v?/^front:(\d+)$/.exec(v):null;if(!m)return WP_FRONT_MS;return Math.max(WP_FRONT_MIN_MS,Math.min(WP_FRONT_MAX_MS,+m[1]));
 }
+/** lag_essready: tier-A names (real XS, Dec 4 night: beach-finds-main blocked 0.88-1.38 s at +0.2-0.4 s in 7 of 8 runs = the worst frame;
+ *  backpack-flame 0.22-0.33 s at +1.5-2.2 s): the load warm's hold waits for them too (hidden pools: not in the camera test). */
+export const ESS_TIER_A=/^(beach-finds|backpack-)/;
+export function essTierA(o:T.Object3D):boolean{for(let x:T.Object3D|null=o;x;x=x.parent)if(x.name&&ESS_TIER_A.test(x.name))return true;return false;}
+/** `&lw_cap=<ms>` (measurement query, any build): the load warm hold's cap instead of LW_CAP_MS (clamped 500..8000). */
+export function lwCapQuery(q?:string):number|null{let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
+ let v:string|null=null;try{v=new URLSearchParams(s).get('lw_cap');}catch{v=null;}if(!v||!/^\d+$/.test(v))return null;return Math.max(500,Math.min(8000,+v));}
 export const WP_FRONT_MIN_MS=250,WP_FRONT_MAX_MS=10000;
 export const ESS_CAP_MS=2000,ESS_POLLS=6,ESS_TOUCH=4,ESS_BUDGET_MS=12,ESS_MAX_OBJECTS=400,
  WP_SLOW_EVERY=4,WP_SLOW_BEAT_MS=36,WP_SLOW_IN_FLIGHT=3,WP_IDLE_STILL_MS=400,WP_FRONT_MS=2500,WP_LOG_MS=5000;
