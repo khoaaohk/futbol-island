@@ -67,6 +67,7 @@ export const FPS60_GOV={
   *  at least quickMinN frames (instead of enterMs); a heavy block drops only after heavyFrames frames in a row and never sooner than
   *  minOnMs after entering 60, so a short burst cannot flip the rate twice in a second. */quickResumeMs:1000,quickMinN:30,heavyFrames:3,minOnMs:1000,
  /** ROUND 2 `fps60_sw`: an area counts as heavy only when its fills ran at least this many main-thread ms since the last frame. */areaCostMs:3,
+ /** ROUND 2 `fps60_sw`: frames up to this long after an area stream or a new shader program link are not judged (Town: soft). */softTailMs:1500,
 };
 export type Fps60State='wait'|'on'|'cool'|'off';
 /** One rendered frame. `rest`: an idle cap (20 / 15 fps rest) paced it: neither counts nor drops. `block`: a reason this frame may not
