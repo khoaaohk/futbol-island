@@ -575,7 +575,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     flow:true,runOut:.3,entryV:[0,2.5],exitV:[1.87,1.49],tail:{leg:TL.outsideCut[0],surface:'instep',min:.45,push:.5,gap:.5},heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
     // (dec4l item 6) take-away 2.86 -> 2.3 m/s at the same ~51 deg: the bean ends ~0.73 m behind it at the clip's end (was 0.87-0.9);
     // runOut .3: the gate's run-out stops before the bean, now closer, would run onto the ball (the viewer ends at p .72, no run-out)
-    ball:rollBall(1,0,.2,.7,.06,1.26,[[.4,1.8,1.43]]),squash:[[.18,-.6],[.4,.8]],
+    ball:rollFrom(1,.3,.45,.2,.7,.06,1.26,[[.4,1.8,1.43]]),lead:{leg:'s',surface:'instep',gap:.55,ph:3.0,pre:.35},squash:[[.18,-.6],[.4,.8]],
   },
   // Fake shot (shot fake, then an inside cut): plant as if to shoot, full back-swing, the downswing checks just short of the
   // ball and the same boot goes straight round its outside: the inside cuts the ball across the body and he goes the other way.
@@ -1039,7 +1039,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.22,.07,1.66,PI,'wide'],[.74,.06,1.55,PI,'wide'],[.86,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
   // comes from the inside (the other foot's side) to close the middle and reaches for the ball; the outside of the foot pushes
   // it away from the reach, to the open side; stuck on the reaching leg, the defender turns late and chases behind.
-  outsideCut:{keys:[[0,-.55,2.34,PI-.3,'set'],[.22,-.42,1.86,PI-.2,'set'],[.3,-.24,1.76,PI-.1,'lean+'],[.37,-.2,1.53,PI,'set'],[.44,-.28,1.7,PI-.3,'lunge'],[.51,-.24,1.63,PI-.42,'lunge'],[.58,-.24,1.66,PI-.5,'set'],[.64,-.12,1.62,PI-.6,'set'],[.8,-.06,1.8,PI-1.2,'chase'],[1,-.04,2,PI-1.4,'chase']]},
+  outsideCut:{keys:[[0,-.55,2.34,PI-.3,'set'],[.22,-.42,1.86,PI-.2,'set'],[.3,-.24,1.76,PI-.1,'lean+'],[.37,-.2,1.51,PI,'set'],[.44,-.28,1.7,PI-.3,'lunge'],[.51,-.24,1.63,PI-.42,'lunge'],[.58,-.24,1.66,PI-.5,'set'],[.64,-.12,1.62,PI-.6,'set'],[.8,-.06,1.8,PI-1.2,'chase'],[1,-.04,2,PI-1.4,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 // (dec4d) `wide`: square-on, ankles .92 m apart, hips up: the stance a nutmeg needs; the `set` stance is staggered and
