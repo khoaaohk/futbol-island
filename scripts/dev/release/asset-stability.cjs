@@ -31,7 +31,7 @@ function pageFiles(dist,keys,html){
  const bm=JSON.parse(fs.readFileSync(path.join(dist,'build-manifest.json'),'utf8'));
  for(const f of [...(bm.rootMainFiles||[]),...(bm.polyfillFiles||[])])add(f);
  const am=JSON.parse(fs.readFileSync(path.join(dist,'app-build-manifest.json'),'utf8')).pages;
- let known=false;for(const k of keys)if(am[k]){known=true;for(const f of am[k])add(f);}
+ let known=!!am[keys[keys.length-1]];for(const k of keys)if(am[k])for(const f of am[k])add(f);// the route exists when its page does
  const hp=html&&path.join(dist,'server/app',html);
  if(hp&&fs.existsSync(hp)){known=true;for(const m of fs.readFileSync(hp,'utf8').matchAll(RX))add(decodeURI(m[1].replace(/\\/g,'')),m[2]||'');}
  return known?out:null;
