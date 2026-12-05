@@ -20,7 +20,9 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
 // the kicking side (the outside of the boot faces it), step-over and body feint a rear quarter on the other side (the take-away is
 // the other boot's outside), inside cut from behind (the inside of the boot faces the ball, the ball beyond it). Search tables:
 // _recovery-nov20/skill-moves/resume-dec4p/search/.
-export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'behind',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35},behind:{dt:1.23,phi:.6}}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.1}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'behind',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35},behind:{dt:1.23,phi:.6}}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
+// (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
+// boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 export const BEHIND={dt:.2,phi:.86};
 /** The base angles of a view (theta round the move's start frame, phi from straight up), before a move's `adj`. */
