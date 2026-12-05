@@ -84,6 +84,9 @@ const OWNER_APPROVED={};/* empty since Dec 4 2026 (push 12): the /play entry (se
 // Owner-approved link additions to a protected page (exact set of hrefs added vs live). Inert once live has them; delete after.
 const APPROVED_LINKS={'/learn/soccer-positions':[/* owner-delegated decision D, Dec 4 2026 (seo-decisions-dec4): the four position explainers appended to the hub's Keep reading list */
  '/learn/soccer-positions/types-of-midfielders','/learn/soccer-positions/types-of-defenders','/learn/soccer-positions/types-of-forwards','/learn/soccer-positions/futsal-positions']};
+/* Owner-approved TEXT changes on protected pages: path -> [exact old sentence(s), exact new sentence(s)]; the page's non-link text may differ from live ONLY by that replacement. Dec 5 2026 (owner: "yes"): the step-over term page's FAQ said a scissors goes inside to outside; the scissors move page (re-keyed as a different move) shows outside to inside. Delete the entry once it is live. */
+const APPROVED_REST={'/learn/soccer-terms/step-over':['Most coaches use the two names for the same move. Some call it a scissors when the foot goes around the ball from the inside to the outside.','They are close cousins, and many coaches mix up the two names. In a step-over the foot goes around the front of the ball from the inside to the outside. In a scissors it goes the other way, from the outside to the inside.']};
+const approvedRest=(p,a,b)=>{const o=APPROVED_REST[p];return !!o&&typeof a==='string'&&typeof b==='string'&&a.includes(o[0])&&a.split(o[0]).join(o[1])===b;};
 const approved=(p,k,a,b)=>{const o=OWNER_APPROVED[p]&&OWNER_APPROVED[p][k];return !!o&&a===o[0]&&b===o[1];};
 (async()=>{
  const live=exportRef(),envLive=makeLoader(live.dir),envNow=makeLoader(here);
@@ -93,7 +96,7 @@ const approved=(p,k,a,b)=>{const o=OWNER_APPROVED[p]&&OWNER_APPROVED[p][k];retur
   const a=await pageFacts(envLive,p),b=await pageFacts(envNow,p);
   if(a.error&&b.error){rows.push([p,'skip ('+b.error+')']);skipped++;continue;}
   if(a.error||b.error){rows.push([p,'MISMATCH',`live: ${a.error||'ok'} / now: ${b.error||'ok'}`]);bad++;continue;}
-  const ok=['title','desc'].filter(k=>!same(a[k],b[k])&&approved(p,k,a[k],b[k]));
+  const ok=['title','desc'].filter(k=>!same(a[k],b[k])&&approved(p,k,a[k],b[k]));if(!same(a.rest,b.rest)&&approvedRest(p,a.rest,b.rest))ok.push('rest');
   const diffs=['title','desc','h1','intro','heads','rest'].filter(k=>!same(a[k],b[k])&&!ok.includes(k));
   if(!diffs.length&&ok.length){rows.push([p,'identical (owner-approved change: '+ok.join(',')+')']);continue;}
   if(diffs.length){bad++;rows.push([p,'CHANGED '+diffs.join(','),diffs.map(k=>k==='rest'?`\n   rest (non-link text) differs: ${firstDiff(a.rest,b.rest)}`:`\n   ${k} live: ${JSON.stringify(a[k]).slice(0,300)}\n   ${k} now : ${JSON.stringify(b[k]).slice(0,300)}`).join('')]);}
