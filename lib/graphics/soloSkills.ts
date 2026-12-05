@@ -79,6 +79,10 @@ const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip)
 const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.29},{part:'thigh',s:-1,rise:.29}],lean:-.12};
 const ALT:JuggleSpec={id:'jugAlt',label:'Alternating-feet keep-ups',touches:[{part:'laces',s:1,rise:.42},{part:'laces',s:-1,rise:.42}],lean:.07};
 const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces',s:1,rise:.6,fx:'atw'},{part:'laces',s:1,rise:.42}],lean:.07};
+/** (batch 4b) thigh (a small lift) -> laces of the same leg (more lift, back up to thigh height) -> the same pair on the other leg */
+const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.12},{part:'laces',s:1,rise:.72},{part:'thigh',s:-1,rise:.12},{part:'laces',s:-1,rise:.72}],lean:-.28};
+/** (batch 4b) tiny low taps foot to foot: the ball between ankle and knee height */
+const BOUNCE:JuggleSpec={id:'jugBounce',label:'Toe bounce',touches:[{part:'laces',s:1,rise:.12,low:true},{part:'laces',s:-1,rise:.12,low:true}],lean:.1,apexRange:['ankle','knee']};
 const LACES:JuggleSpec={id:'jugLaces',label:'Laces keep-ups',touches:[{part:'laces',s:1,rise:.42}],lean:.07};
 // ------------------------------------------------------------------------------------------------ the skills
 // Step times: p = seconds into the clip / the clip's length. Intro: sole drag 0-.38 s, the boot goes behind the ball .38-.68 s,
@@ -99,14 +103,8 @@ const atwLoop=mkDef('soloAtwLoop','Around the world','Count your touches.',loopB
 // crossover :67, heelFlick :69, thighFoot :74); only the order and the heights / durations of existing beats are chosen here.
 const altRep=mkDef('soloAlt','Alternating-feet keep-ups','One touch on each foot: the quickest way to train your weaker foot.',[...intro(),L1(.5,.45),L2(.5,.45),L1(.5,.45),L2(.55,.4),...outro()]);
 const altLoop=mkDef('soloAltLoop','Alternating-feet keep-ups','Count your touches.',loopBeats(intro(),[L1(.5,.45),L2(.5,.45)],outro()));
-const tl=(s:-1|1)=>J('thigh',s,.6,.4,'low'),fl=(s:-1|1)=>J('laces',s,.55,.55,'low');
-const ladderRep=mkDef('soloLadder','Foot-thigh ladder','Pick the surface that fits the height: thigh for a high ball, foot for a low one.',[...intro('low'),tl(1),fl(1),tl(-1),fl(-1),tl(1),L1(.5,.45),L2(.55,.4),...outro()]);
-const ladderLoop=mkDef('soloLadderLoop','Foot-thigh ladder','Count your touches.',loopBeats(intro('low'),[tl(1),fl(1),tl(-1),fl(-1)],[tl(1),L1(.5,.45),...outro()],SOLO_LOOP_TOUCHES-2));
 const stallRep=mkDef('soloStall','Toe stall','Stop a dropping ball dead on your foot.',[...intro(),L1(.5,.45),L1(.5,.5),H('laces',1,1.4),L1(.5,.5),L1(.5,.45),...outro()]);
 const stallLoop=mkDef('soloStallLoop','Toe stall','Count your touches.',loopBeats(intro(),[L1(.5,.45),L1(.5,.45),L1(.5,.45),L1(.5,.5),H('laces',1,.8)],[L1(.5,.45),...outro()],16));
-const tb=(s:-1|1,d=.36,h=.22)=>J('laces',s,d,h);
-const bounceRep=mkDef('soloBounce','Toe bounce','Very low, quick touches from foot to foot.',[...intro(),tb(1,.4,.3),tb(-1),tb(1),tb(-1),tb(1),tb(-1,.4,.25),...outro()]);
-const bounceLoop=mkDef('soloBounceLoop','Toe bounce','Count your touches.',loopBeats(intro(),[tb(1),tb(-1)],outro()));
 const cross=()=>L1(.68,.6,'stand',{fx:'cross'});
 const crossRep=mkDef('soloCross','Crossover','The other leg circles the ball in the air.',[...intro(),L1(.5,.45),cross(),L1(.5,.45),...outro()]);
 const crossLoop=mkDef('soloCrossLoop','Crossover','Count your touches.',loopBeats(intro(),[L1(.5,.45),cross(),L1(.5,.45)],outro(),18));
@@ -161,15 +159,14 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [3,-.12,'Count them','Touch number four, two on each foot. Can you do 5 in a row? Then 10?',0]])),
   loop:jclip(ALT,10,()=>LOOP_STEP('Keep it up','Count each touch out loud. First foot, other foot, every time.'))},
  footThighLadder:{id:'footThighLadder',label:'Foot-thigh ladder',teach:'Thigh, foot, thigh, foot: pick the surface that fits the height of the ball.',view:'side',
-  rep:clip(ladderRep,st(ladderRep.seconds,[
-   [0,'Get the ball up','Flick the ball up with your toe, a little higher than for a foot touch. You can also drop it from your hands.',.78],
-   [1.1,'Thigh first','The ball drops at waist height, so meet it on the flat top of your thigh. A small lift is enough.',1.2],
-   [1.7,'Then the foot','Let it fall below your knee and tap it with the laces of the same leg, a bit harder, so it rises again for a thigh touch.',1.8],
-   [2.25,'Switch legs','Now the same pair on your other leg: thigh, then foot. Put each foot down after its touch.',2.4],
-   [3.4,'One more pair','Thigh, then laces again. High ball: thigh. Low ball: foot.',3.5],
-   [4.5,'Low to finish','One small touch on each foot brings the ball down low and under control.',4.62],
-   [5.1,'Land and count','Let the ball land and put your sole on it. Count every touch, thigh and foot.',5.6]])),
-  loop:clip(ladderLoop,LOOP_STEP('Keep it up','Thigh, foot, other thigh, other foot. Count every touch out loud.'))},
+  rep:jclip(LADDER,2,jst([
+   [-1,0,'Watch it drop','The ball is at the top, about chest high. A high ball is a thigh ball. Eyes on it, arms out.',.02],
+   [0,-.12,'Thigh first','Lift your knee until your thigh is flat and meet the ball on top of it. A small, soft touch.',0],
+   [1,-.12,'Then the foot','The ball drops below your knee: tap it on the laces of the same leg, a bit harder, so it rises to thigh height again.',0],
+   [2,-.12,'Switch legs','Put that foot down. Now the same pair on your other leg: flat thigh first.',0],
+   [3,-.12,'Other foot','Then the laces of that leg, a bit harder again. High ball: thigh. Low ball: foot.',0],
+   [4,-.12,'Count them','Thigh, foot, other thigh, other foot. Count every touch out loud. Can you do 8?',0]])),
+  loop:jclip(LADDER,5,()=>LOOP_STEP('Keep it up','Thigh, foot, other thigh, other foot. Count every touch out loud.'))},
  toeStall:{id:'toeStall',label:'Toe stall',teach:'Raise the foot under a dropping ball and let it stop on top of the foot.',view:'side',
   rep:clip(stallRep,st(stallRep.seconds,[
    [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],
@@ -180,14 +177,14 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [4.05,'Land it','One more touch, then let it land and step on it with your sole.',4.6]])),
   loop:clip(stallLoop,LOOP_STEP('Touch, then stall','Four touches, then stop the ball on your foot. Count the touches; try to hold every stall.'))},
  toeBounce:{id:'toeBounce',label:'Toe bounce',teach:'Very low, quick touches from one foot to the other.',view:'front',
-  rep:clip(bounceRep,st(bounceRep.seconds,[
-   [0,'Get the ball up','Flick the ball up with your toe, only a little. You can also drop it from your hands.',.74],
-   [1.1,'Stay on your toes','Stand light, knees bent. Tap the ball with the front of your foot, no higher than your knee.',1.2],
-   [1.55,'Quick swap','Before the ball drops far, the other foot taps it. The ball hardly goes up at all.',1.62],
-   [1.9,'Tiny and fast','Keep every touch tiny. The lower the ball, the faster your feet have to move.',2],
-   [2.6,'Same rhythm','Tap, tap, tap: try to make every touch the same height and the same beat.',2.7],
-   [3.0,'Land and count','Let the ball land and step on it. Count the touches: 6 in a row is a good start.',3.7]])),
-  loop:clip(bounceLoop,LOOP_STEP('Tap, tap, tap','Tiny touches, foot to foot. Count each one out loud.'))},
+  rep:jclip(BOUNCE,3,jst([
+   [-1,0,'Light feet','The ball is up at about shin height. Stand light on the balls of your feet, knees bent, arms out.',.02],
+   [0,-.08,'Tiny tap','Tap the ball with the front of your foot, just off the grass. It goes up no higher than your knee.',0],
+   [1,-.08,'Quick swap','Put that foot down, and the other foot taps the ball before it drops far. It hardly goes up at all.',0],
+   [2,-.08,'Tiny and fast','Keep every touch tiny. The lower the ball, the faster your feet have to move.',0],
+   [3,-.08,'Same rhythm','Tap, tap, tap: try to make every touch the same height and the same beat.',0],
+   [5,-.08,'Count them','Count each touch out loud. 6 in a row is a good start, then 12, then 20.',0]])),
+  loop:jclip(BOUNCE,10,()=>LOOP_STEP('Tap, tap, tap','Tiny touches, foot to foot. Count each one out loud.'))},
  crossover:{id:'crossover',label:'Crossover',teach:'Tap the ball up, then swing the OTHER leg around it before it lands.',view:'front',
   rep:clip(crossRep,st(crossRep.seconds,[
    [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],

@@ -22,8 +22,11 @@ export const JUGGLE_G=9.81;
 export type JugglePart='laces'|'thigh';
 /** One touch of the cycle. `s` 1 = the trick foot, -1 = the other foot. `rise` = how far the ball's centre rises above where this
  *  touch meets it (the apex). `fx` 'atw': the same foot circles the ball (out, over the top, back under) in this touch's flight. */
-export type JuggleTouch={part:JugglePart;s:-1|1;rise:number;fx?:'atw'};
-export type JuggleSpec={id:string;label:string;touches:readonly JuggleTouch[];/** forward lean of the torso (+ = forward) */lean?:number};
+export type JuggleTouch={part:JugglePart;s:-1|1;rise:number;fx?:'atw'|'cross';/** (batch 4b) a LOW laces touch (toe bounce): the foot just off the grass */low?:boolean};
+/** Where a clip's apexes may sit (A25, tests/skill-move-clearance.cjs): bean landmarks, default knee .. chest. */
+export type JuggleLandmark='ankle'|'knee'|'chest'|'head';
+export type JuggleSpec={id:string;label:string;touches:readonly JuggleTouch[];/** forward lean of the torso (+ = forward) */lean?:number;
+ /** (batch 4b) the A25 apex band for this move (toe bounce: ankle .. knee) */apexRange?:readonly [JuggleLandmark,JuggleLandmark]};
 type V3={x:number;y:number;z:number};
 /** A built clip: the cycle unrolled, contact ball centres for the reference bean, flight times, the clip's start shift. */
 export type JuggleClip={spec:JuggleSpec;touches:readonly JuggleTouch[];/** cycle time of each touch */t:readonly number[];d:readonly number[];T:number;shift:number;
@@ -37,6 +40,9 @@ const LACES_OFF=[.203,.168] as const;
  *  clears the shin), toe a touch UP (locked ankle, toe slightly up: backspin, the ball comes back to you). */
 export const JUGGLE_LACES={hip:52*Math.PI/180,knee:11*Math.PI/180,toe:-.06,x:.12} as const;
 /** Thigh touch: thigh flat (90 deg), shin hanging straight down; the ball meets the top of the thigh `at` of the way to the knee. */
+/** (batch 4b) Low touch (toe bounce): thigh 40 deg forward, knee 10 deg, toes pointed down 17 deg so the ball sits on the front of
+ *  the foot, low and forward of the shin (it clears the shin), ~9 cm off the grass. */
+export const JUGGLE_LOW={hip:40*Math.PI/180,knee:10*Math.PI/180,toe:.3,x:.12} as const;
 export const JUGGLE_THIGH={hip:Math.PI/2,knee:Math.PI/2,toe:.35,x:.108,at:.95,top:.0635} as const;
 const HOVER={y:.15,z:.3,toe:.3,x:.13},REST={y:.075,z:.02,x:.12};
 /** Leg speed through a contact (m/s): up with the ball, a little forward. */
@@ -45,9 +51,9 @@ const VUP=.9,VFWD=.15;
 type Ctx={legs:number;pelvisY:number};
 const pelvisOf=(ctx:TrickCtx)=>ctx.pelvisRest-.03-.035;
 /** Ankle target + toe for a touch of `part` on leg side σ, and the ball centre it meets. */
-export function juggleContact(part:JugglePart,σ:number,c:Ctx,leg:TrickLeg,ball:V3){
+export function juggleContact(part:JugglePart,σ:number,c:Ctx,leg:TrickLeg,ball:V3,low=false){
  const L1=TRICK_RIG.thigh*c.legs,L2=TRICK_RIG.shin*c.legs;
- if(part==='laces'){const q=JUGGLE_LACES,φ=q.hip-q.knee;
+ if(part==='laces'){const q=low?JUGGLE_LOW:JUGGLE_LACES,φ=q.hip-q.knee;
   leg.x=σ*q.x;leg.y=c.pelvisY-L1*Math.cos(q.hip)-L2*Math.cos(φ);leg.z=L1*Math.sin(q.hip)+L2*Math.sin(φ);leg.toe=q.toe;leg.w=1;
   const a=q.toe,cy=Math.cos(a),sy=Math.sin(a);ball.x=leg.x;ball.y=leg.y+LACES_OFF[0]*cy-LACES_OFF[1]*sy;ball.z=leg.z+LACES_OFF[0]*sy+LACES_OFF[1]*cy;return;}
  const q=JUGGLE_THIGH;leg.x=σ*q.x;leg.y=c.pelvisY-L1*Math.cos(q.hip)-L2*Math.cos(q.hip-q.knee);leg.z=L1*Math.sin(q.hip)+L2*Math.sin(q.hip-q.knee);leg.toe=q.toe;leg.w=1;
@@ -63,7 +69,7 @@ export const juggleFlight=(y0:number,rise:number,y1:number)=>{const vy=Math.sqrt
 export function buildJuggle(spec:JuggleSpec,reps:number):JuggleClip{
  const touches:JuggleTouch[]=[];for(let r=0;r<reps;r++)touches.push(...spec.touches);
  const n=touches.length,t:number[]=[],d:number[]=[];let T=0;
- for(let i=0;i<n;i++){const a=touches[i],b=touches[(i+1)%n];juggleContact(a.part,a.s,REF,tl,b0);juggleContact(b.part,b.s,REF,tl,b1);
+ for(let i=0;i<n;i++){const a=touches[i],b=touches[(i+1)%n];juggleContact(a.part,a.s,REF,tl,b0,a.low);juggleContact(b.part,b.s,REF,tl,b1,b.low);
   t.push(T);const di=juggleFlight(b0.y,a.rise,b1.y);d.push(di);T+=di;}
  const shift=t[n-1]+Math.sqrt(2*G*touches[n-1].rise)/G,at=t.map(x=>((x-shift)%T+T)%T).sort((x,y)=>x-y);
  return {spec,touches,t,d,T,shift,at};
@@ -83,7 +89,7 @@ const flightAt=(J:JuggleClip,c:number)=>{let i=J.t.length-1;while(i>0&&J.t[i]>c)
 /** Ball centre at cycle time c (exact ballistic flight between the two contacts that bound it). */
 function ballAt(J:JuggleClip,c:number,side:number,o:V3){
  const n=J.t.length,i=flightAt(J,c),a=J.touches[i],b=J.touches[(i+1)%n],s=c-J.t[i],d=J.d[i];
- juggleContact(a.part,a.s*side,cc,kA,cA);juggleContact(b.part,b.s*side,cc,kB,cB);
+ juggleContact(a.part,a.s*side,cc,kA,cA,a.low);juggleContact(b.part,b.s*side,cc,kB,cB,b.low);
  o.x=cA.x+(cB.x-cA.x)*s/d;o.z=cA.z+(cB.z-cA.z)*s/d;o.y=cA.y+((cB.y-cA.y)/d+G*d/2)*s-G*s*s/2;return i;
 }
 const tmpB:V3={x:0,y:0,z:0};
@@ -97,9 +103,9 @@ function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
  let ta:number,tb:number,ka:number,kb:number;
  {let first=-1,last=-1;for(let k=0;k<n;k++)if(J.touches[k].s*side===σL){if(first<0)first=k;last=k;}
   ka=prev>=0?prev:last;ta=prev>=0?J.t[prev]:J.t[last]-T;kb=next>=0?next:first;tb=next>=0?J.t[next]:J.t[first]+T;}
- const A=J.touches[ka],B=J.touches[kb];juggleContact(A.part,σL,cc,kA,cA);juggleContact(B.part,σL,cc,kB,cB);
+ const A=J.touches[ka],B=J.touches[kb];juggleContact(A.part,σL,cc,kA,cA,A.low);juggleContact(B.part,σL,cc,kB,cB,B.low);
  const D=tb-ta,s=c-ta;let other=false;for(let k=0;k<n;k++){if(J.touches[k].s*side===σL)continue;const tk=J.t[k],tk2=tk-T,tk3=tk+T;if([tk,tk2,tk3].some(x=>x>ta+1e-9&&x<tb-1e-9))other=true;}
- const vA=A.part==='laces'?VUP:VUP*.8,vB=B.part==='laces'?VUP:VUP*.8;
+ const vA=A.low?VUP*.55:A.part==='laces'?VUP:VUP*.8,vB=B.low?VUP*.55:B.part==='laces'?VUP:VUP*.8;
  if(other){// down to the grass, stand on it, back up into the next touch
   const dn=Math.min(.3,D*.42),up=Math.min(.32,D*.45);
   if(s<=dn){const u=s/dn;o.x=herm(kA.x,0,σL*REST.x,0,u,dn);o.y=herm(kA.y,vA,REST.y,0,u,dn);o.z=herm(kA.z,VFWD,REST.z,0,u,dn);o.toe=herm(kA.toe,0,0,0,u,dn);}

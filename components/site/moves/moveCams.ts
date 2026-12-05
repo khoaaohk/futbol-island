@@ -95,5 +95,7 @@ export const SOLO_CAM:Readonly<Record<string,{[v in View]?:{dt:number;phi:number
  thighKeepUps:{side:{dt:-.17,phi:1.4}},
  alternatingKeepUps:{front:{dt:1,phi:1.4}},
  aroundWorld:{front:{dt:.7,phi:1.4}},
+ footThighLadder:{side:{dt:-.17,phi:1.4}},
+ toeBounce:{front:{dt:1.3,phi:1.45}},
 };
 export const soloCamAngles=(id:string,v:View,sd:number)=>{const a=viewBase(v,sd),j=SOLO_CAM[id]?.[v];if(j){a.theta+=sd*j.dt;a.phi=j.phi;}return a;};

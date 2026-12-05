@@ -43,6 +43,7 @@ const B=load(path.join(GRAPHICS,'libraryBeanSkin.ts')),C=load(path.join(GRAPHICS
 // review branch). skillClearance reads the same uniform the limb shader does; on a base whose default is still 0 the gate sets it here. --look=0: the old thin limbs.
 {const v=B.BEAN_FORM.uBeanLimb.value;if(process.argv.includes('--look=0'))B.setBeanLimbLook({thigh:0,knee:0,arm:0,elbow:0});else if(v.x+v.y+v.z+v.w===0)B.setBeanLimbLook({thigh:.22,knee:1,arm:.22,elbow:0});}
 const LIMB_T=B.BEAN_FORM.uBeanLimb.value.x,SHIN2=.1*(1+LIMB_T*B.BEAN_LIMB_LOOK.calf); // A2: two shins (r 50 mm each, + the look's calf)
+// RIG_ID=<id> (batch 2 + 4b, test-only): every bean is built with that rig id (e.g. RIG_ID=you, the viewer's own bean) instead of the per-move ids
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1],REPORT=process.argv.includes('--report'),ONLY=arg('only')?.split(',');
 const FINE=process.argv.includes('--fine'),RATE=process.argv.includes('--rate'),TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
 const GROUND=['cruyffTurn','stepover','dragBack','insideCut','bodyFeint','scissors','fakeShot','nutmeg','outsideCut','croqueta','roulette','elastico'];
@@ -100,7 +101,7 @@ function snap(run,{r,skin},p,ball,extra){if(run.dt<.01){run.frames.push({p,ball:
  run.frames.push({p,toe:[toe(2),toe(3)],ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
 
 function playMove(type,side,dt){
- const spec=SPEC(type),b=bean('clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>allc(spec).some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
+ const spec=SPEC(type),b=bean(process.env.RIG_ID||'clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>allc(spec).some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
  const start={x:0,z:0,yaw:0},at={x:0,z:0},ball={x:0,y:R,z:0},m={facing:0};let el=0;
  S.applySkill(m,type,0,side,start,at,ball);m.skill=undefined;
  // (dec4g) a move that starts mid-jog (entryV) warms up on its lead-in line at that speed, the move held at p 0 (skillLeadIn)
@@ -135,7 +136,7 @@ function playMove(type,side,dt){
  r.dispose();return run;
 }
 function playSolo(id,side,dt){
- const sk=SO.SOLO_SKILLS[id],clip=sk.rep,b=bean('clr-'+id),r=b.r,legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
+ const sk=SO.SOLO_SKILLS[id],clip=sk.rep,b=bean(process.env.RIG_ID||'clr-'+id),r=b.r,legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
  const cx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:r.headTop!==undefined?r.headTop/sc:pr+1.01,ground:r.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame();
  const beats=clip.def.beats,run=newRun(id,side,[0,1].map(i=>beats.some(q=>q.s!==0&&q.c!=='ground'&&(q.s*side>0?1:0)===i)),dt);
  const n=Math.round(clip.seconds/dt),m={facing:0},ball={x:0,y:0,z:0};
@@ -261,10 +262,11 @@ function ballTruth(kind,k,side,run){
 //      the clip itself: its velocity changes only at a contact;
 //  (2) at every contact, on the SOLVED house bean posed at that exact instant (8 settle steps), the named surface meets the ball:
 //      touching part (boot for laces, thigh for thigh) between 8 mm pressed and 6 mm of air;
-//  (3) every apex (ball centre) between the bean's knee and its chest (pelvis + .5 m). Returns '' or the first failure; rows for --report.
+//  (3) every apex (ball centre) between the bean's knee and its chest (pelvis + .5 m), or the move's own JuggleSpec.apexRange
+//      (batch 4b; landmarks ankle / knee / chest / head on the bean at rest). Returns '' or the first failure; rows for --report.
 const a25Rows=[];
 function airTruth(k,side,run){
- const sk=SO.SOLO_SKILLS[k],clip=sk?.rep;if(!clip?.jug)return '';const J=clip.jug,TS=clip.seconds,{r,skin}=bean('a25-'+k),legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
+ const sk=SO.SOLO_SKILLS[k],clip=sk?.rep;if(!clip?.jug)return '';const J=clip.jug,TS=clip.seconds,{r,skin}=bean(process.env.RIG_ID||'a25-'+k),legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
  const cx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:r.headTop!==undefined?r.headTop/sc:pr+1.01,ground:r.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame(),G=9.81;
  const at=p=>{SO.sampleSolo(clip,p,side,cx,f);return {...f.ball};},cts=clip.contacts.map(c=>c.p*TS),h=1/240,msgs=[];let worst=0;
  for(let t=h;t<TS-h;t+=h){if(cts.some(c=>Math.abs(c-t)<=h*1.01))continue;const a=at((t-h)/TS),b=at(t/TS),c=at((t+h)/TS),ax=(a.x-2*b.x+c.x)/h/h,ay=(a.y-2*b.y+c.y)/h/h,az=(a.z-2*b.z+c.z)/h/h,e=Math.max(Math.abs(ay+G),Math.abs(ax),Math.abs(az));if(e>worst)worst=e;
@@ -273,16 +275,18 @@ function airTruth(k,side,run){
  for(const ct of clip.contacts){SO.sampleSolo(clip,ct.p,side,cx,f);for(let i=0;i<8;i++)r.update(0,0,DT,100+ct.p*TS,false,{facing:0,trick:f.pose});r.root.updateMatrixWorld(true);skin.sync();inv.copy(r.root.matrixWorld).invert();v.set(f.ball.x,f.ball.y,f.ball.z).applyMatrix4(inv);
   C.beanClearance(skin.data,v.x,v.y,v.z,R,cl,1);const σ=ct.s*side,leg=σ<0?0:1,part=ct.part==='thigh'?4+leg:leg,d=cl.d[part];gaps.push(d);
   if((d<-C.CONTACT_OVERLAP-.0005||d>.006)&&msgs.length<3)msgs.push(`contact p ${ct.p.toFixed(3)}: the ${ct.part} (${PARTS[part]}) is ${d<0?(-d*1000).toFixed(0)+' mm into':(d*1000).toFixed(0)+' mm off'} the ball (8 mm in .. 6 mm off)`);}
- for(let i=0;i<40;i++)r.update(0,0,DT,200+i*DT,false,{facing:0});r.root.updateMatrixWorld(true);const knee=Math.min(W(r,'right-knee').y,W(r,'left-knee').y),chest=W(r,'player-pelvis').y+.5;r.dispose();
+ for(let i=0;i<40;i++)r.update(0,0,DT,200+i*DT,false,{facing:0});r.root.updateMatrixWorld(true);const knee=Math.min(W(r,'right-knee').y,W(r,'left-knee').y),chest=W(r,'player-pelvis').y+.5,LM={ankle:Math.min(W(r,'right-ankle').y,W(r,'left-ankle').y),knee,chest,head:W(r,'player-head').y};r.dispose();
+ // (batch 4b) a move may set its own apex band (JuggleSpec.apexRange: toe bounce = ankle .. knee); default knee .. chest
+ const [ra,rb]=J.spec.apexRange??['knee','chest'],lo=LM[ra],hi=LM[rb];
  const tops=clip.flights.filter(x=>x.p0>0).map(x=>x.top),air=J.d;
- for(const y of tops)if((y<knee-.01||y>chest+.01)&&msgs.length<4)msgs.push(`apex ${y.toFixed(2)} m outside knee ${knee.toFixed(2)} .. chest ${chest.toFixed(2)} m`);
+ for(const y of tops)if((y<lo-.01||y>hi+.01)&&msgs.length<4)msgs.push(`apex ${y.toFixed(2)} m outside ${ra} ${lo.toFixed(2)} .. ${rb} ${hi.toFixed(2)} m`);
  // (4) around the world: in each 'atw' flight the touching foot (the drawn ankle, 1/60 s run) really goes AROUND the ball: its angle
  //     about the ball in the front plane sweeps >= 330 deg and the ankle rises above the ball's centre (over the top)
  let circ='';if(run)for(let i=1;i<clip.def.beats.length;i++){const b=clip.def.beats[i];if(b.fx!=='atw')continue;const p0=clip.def.starts[i]/TS,p1=p0+b.d/TS,leg=b.s*side<0?0:1,σ=b.s*side;let sw=0,prev=null,up=-9;
   for(const f of run.frames){if(f.p<p0||f.p>p1)continue;const a=Math.atan2(f.ank[leg].y-f.ball.y,σ*(f.ank[leg].x-f.ball.x));if(prev!==null){let d=a-prev;d=Math.atan2(Math.sin(d),Math.cos(d));sw+=d;}prev=a;up=Math.max(up,f.ank[leg].y-f.ball.y);}
   circ+=` | circle p ${p0.toFixed(2)}: ${(Math.abs(sw)*57.3).toFixed(0)} deg, ankle up to ${(up*1000).toFixed(0)} mm over the ball centre`;
   if((Math.abs(sw)<330/57.3||up<.1)&&msgs.length<4)msgs.push(`around the world p ${p0.toFixed(2)}: the foot sweeps ${(Math.abs(sw)*57.3).toFixed(0)} deg round the ball (min 330) and rises ${(up*1000).toFixed(0)} mm over its centre (min 100)`);}
- a25Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | g error ${worst.toFixed(3)} m/s^2 | contact gaps ${gaps.map(d=>(d*1000).toFixed(1)).join(' ')} mm | air ${[...new Set(air.map(x=>x.toFixed(3)))].join(' / ')} s | apex ${[...new Set(tops.map(x=>x.toFixed(2)))].join(' / ')} m (knee ${knee.toFixed(2)}, chest ${chest.toFixed(2)})${circ}`);
+ a25Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | g error ${worst.toFixed(3)} m/s^2 | contact gaps ${gaps.map(d=>(d*1000).toFixed(1)).join(' ')} mm | air ${[...new Set(air.map(x=>x.toFixed(3)))].join(' / ')} s | apex ${[...new Set(tops.map(x=>x.toFixed(2)))].join(' / ')} m (${ra} ${lo.toFixed(2)} .. ${rb} ${hi.toFixed(2)})${circ}`);
  return msgs.join('; ');
 }
 // RATCHET (Nov 26 2026). The polish pass removed the gross interpenetration (worst 80 to 230 mm before, see skill-moves/polish/before.txt)
@@ -301,9 +305,7 @@ const KNOWN={
  roulette:{fails:['A22'],pen:0},
  elastico:{fails:['A2', 'A22'],pen:0},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
- footThighLadder:{fails:['A1', 'A5', 'A19'],pen:50},
  toeStall:{fails:['A1', 'A5', 'A19'],pen:42},
- toeBounce:{fails:['A1', 'A5', 'A19'],pen:42},
  crossover:{fails:['A1', 'A2', 'A5', 'A19'],pen:39},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
 };

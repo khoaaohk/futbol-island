@@ -148,7 +148,7 @@ const ladder:MovePage={
  slug:'foot-thigh-ladder',move:null,solo:'footThighLadder',path:P('foot-thigh-ladder'),name:'Foot-thigh ladder',
  title:'Foot-Thigh Juggling Ladder: Pick the Right Surface, for Kids',
  h1:'How to juggle foot to thigh',
- desc:'The foot-thigh juggling ladder for kids: thigh for a high ball, laces for a low one, then switch legs. Seven steps in 3D, a touch counter and a drill.',
+ desc:'The foot-thigh juggling ladder for kids: thigh for a high ball, laces for a low one, then switch legs. Six steps in 3D, a touch counter and a drill.',
  answer:'To juggle foot to thigh, meet a ball that drops at waist height on the flat top of your thigh, and a ball that drops below your knee on your laces. Give the laces touch a little more lift so the ball rises high enough for a thigh touch, then switch legs: thigh, foot, other thigh, other foot. The height of the ball tells you which surface to use.',
  facts:{who:'',foot:'Thigh and laces, both legs',best:'Your laces and thigh keep-ups are steady'},
  when:{intro:'The ladder trains one real match decision: which part of your body should meet this ball? A pass that drops at waist height is a thigh ball; one that drops near your feet is a foot ball. Here you make that choice many times a minute. It is control practice, not a trick to beat a defender.',
