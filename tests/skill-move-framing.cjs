@@ -63,7 +63,7 @@ const joints=P=>{const body=new T.Matrix4().compose(new V(P.ox,P.h,0),new T.Quat
 const JP={};for(const k in POSES)JP[k]=joints(POSES[k]);
 const defCaps=(d,side)=>{const w=[d.lunge,d.lean*side*Math.cos(d.face),d.chase,d.wide??0],keys=['lunge','leanX','chase','wide'],J=JP.set.map((b,i)=>{const v=b.clone();keys.forEach((k,j)=>v.addScaledVector(JP[k][i].clone().sub(b),w[j]));return v;});
  const M=new T.Matrix4().compose(new V(d.x,0,d.z),new T.Quaternion().setFromAxisAngle(new V(0,1,0),d.face),new V(side,1,1));J.forEach(v=>v.applyMatrix4(M));
- return [[J[0],J[1],.27],[J[2],J[3],.095],[J[3],J[4],.072],[J[5],J[6],.095],[J[6],J[7],.072],[J[8],J[9],.068],[J[9],J[10],.054],[J[11],J[12],.068],[J[12],J[13],.054]];};
+ return [[J[0],J[1],.27],[J[2],J[3],.095],[J[3],J[4],.072],[J[5],J[6],.095],[J[6],J[7],.072],[J[8],J[9],.068],[J[9],J[10],.054],[J[11],J[12],.068],[J[12],J[13],.054],[J[4],.11],[J[7],.11]];}; // + the boots (the mesh's foot ellipsoids, missed by visible.cjs)
 const rs=(o,d,c,rad)=>{const ox=o.x-c.x,oy=o.y-c.y,oz=o.z-c.z,b=ox*d.x+oy*d.y+oz*d.z,cc=ox*ox+oy*oy+oz*oz-rad*rad,h=b*b-cc;if(h<0)return Infinity;const t=-b-Math.sqrt(h);return t>0?t:Infinity;};
 const rc=(o,d,a,bb,rad)=>{const ba=bb.clone().sub(a),oa=o.clone().sub(a),baba=ba.dot(ba),bard=ba.dot(d),baoa=ba.dot(oa),rdoa=d.dot(oa),oaoa=oa.dot(oa),A=baba-bard*bard,Bq=baba*rdoa-baoa*bard,Cq=baba*oaoa-baoa*baoa-rad*rad*baba,h=Bq*Bq-A*Cq;
  if(h>=0&&A>1e-9){const t=(-Bq-Math.sqrt(h))/A,y=baoa+t*bard;if(y>0&&y<baba&&t>0)return t;}return Math.min(rs(o,d,a,rad),rs(o,d,bb,rad));};
@@ -75,7 +75,11 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
  const path_=F.beanPath(clip.samples,theta,phi,tv,Wd/Ht,F.safeBand(Wd,Ht,BAR)),barTop=Ht-BAR-6,mY=.04*Ht,mX=.04*Wd,tg=new V(),sp=Math.sin(phi);
  const res={a:[],b:[],c:[],d:[],dbar:[],e:[],f:null,minMarg:Infinity,hgtT:[],bootV:[],ballV:[],ghostOv:[]},rows=[];
  const nearT=f=>clip.touches.find(t=>Math.abs(t.p-f.p)<=3*clip.q+1e-9);
- clip.frames.forEach((f,fi)=>{const r=F.pathAt(path_,(f.p-clip.START)/clip.q,tg);cam.position.set(tg.x+r*sp*Math.sin(theta),tg.y+r*Math.cos(phi),tg.z+r*sp*Math.cos(theta));cam.lookAt(tg);cam.updateMatrixWorld(true);
+ // LIVECAM=<live/<slug>-<R|L>-cam.json>: use the REAL viewer's drawn camera (polled during a screencast of playback; position +
+ // aim point by progress, linearly interpolated) instead of the computed path: framecheck on exactly what the child saw
+ const live=process.env.LIVECAM?JSON.parse(fs.readFileSync(process.env.LIVECAM,'utf8')).log.map(q=>q.slice(2)).filter((q,i,A)=>!i||q[0]>A[i-1][0]):null;
+ const liveAt=p=>{let i=0;while(i<live.length-2&&live[i+1][0]<p)i++;const a=live[i],b=live[i+1],u=Math.max(0,Math.min(1,(p-a[0])/Math.max(1e-9,b[0]-a[0])));return a.map((v,k)=>v+(b[k]-v)*u);};
+ clip.frames.forEach((f,fi)=>{if(live){const q=liveAt(f.p);cam.position.set(q[1],q[2],q[3]);tg.set(q[4],q[5],q[6]);}else{const r=F.pathAt(path_,(f.p-clip.START)/clip.q,tg);cam.position.set(tg.x+r*sp*Math.sin(theta),tg.y+r*Math.cos(phi),tg.z+r*sp*Math.cos(theta));}cam.lookAt(tg);cam.updateMatrixWorld(true);
   const px=v=>{const q=v.clone().project(cam);return {x:(q.x+1)/2*Wd,y:(1-q.y)/2*Ht};},rpx=(c,rad)=>rad*(Ht/2)/(tv*cam.position.distanceTo(c));
   const J=f.j,fwd=new V(Math.sin(f.facing),0,Math.cos(f.facing)),boot=n=>J[n].clone().add(new V(0,-.03,0)).addScaledVector(fwd,.06),headC=J['player-head'].clone().add(new V(0,.12,0));
   // (a) the bean's silhouette extremes: head sphere r .17, boots r .09, hands r .06
@@ -85,7 +89,10 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
   const bq=px(f.ball),br=rpx(f.ball,R);if(bq.x-br<0||bq.x+br>Wd||bq.y-br<0||bq.y+br>barTop)res.b.push(f.p);
   // the ghost + its fade (the viewer's ghostCover: ghost centre at 0.75 m, the root at .4 and 1, the ball)
   const dc=f.d?defCaps(f.d,side):[];let fade=0;if(f.d)fade=C.ghostFade(cam,new V(f.d.x,.75,f.d.z),[new V(f.root.x,.4,f.root.z),new V(f.root.x,1,f.root.z),f.ball]);const gW=f.d?1-.88*fade:0;
-  if(f.d&&gW>.2&&dc.some(c=>[c[0],c[1]].some(e=>px(e).y+rpx(e,c[2])*.5>barTop)))res.dbar.push(f.p);
+  if(f.d&&gW>.2&&dc.some(c=>(c.length===3?[c[0],c[1]]:[c[0]]).some(e=>px(e).y+rpx(e,c.length===3?c[2]:c[1])*.5>barTop)))res.dbar.push(f.p);
+  // (info, not a hard check) the ghost over the ball on ANY frame (audit dec4d: step-over .6-1.0): share of the ball's disc, any depth, x how solid
+  if(f.d&&gW>.05){const ray=new T.Raycaster();let g2=0,n2=0,r2=0;for(const [sx,sy] of SUN.slice(0,32)){ray.setFromCamera(new T.Vector2((bq.x+sx*br)/Wd*2-1,1-(bq.y+sy*br)/Ht*2),cam);if(!isFinite(rs(ray.ray.origin,ray.ray.direction,f.ball,R)))continue;n2++;if(isFinite(hit(ray.ray.origin,ray.ray.direction,dc))){g2+=gW;r2++;}}
+   const v=n2?g2/n2:0;res.gAll=Math.max(res.gAll??0,v);const rv=n2?r2/n2:0;if(rv>.1)(res.gRaw??=[]).push(f.p);if(v>.1)(res.gAllF??=[]).push(f.p);}
   const t=nearT(f),hgt=(y1-y0)/Ht;
   if(t){const body=[[J['player-pelvis'].clone().add(new V(0,.05,0)),J['player-head'],.22],[headC,.17],...['left','right'].flatMap(s=>[[J[s+'-hip'],J[s+'-knee'],.085],[J[s+'-knee'],J[s+'-ankle'],.065],[boot(s+'-ankle'),.075]])];
    const arms=['left','right'].flatMap(s=>[[J[s+'-shoulder'],J[s+'-elbow'],.055],[J[s+'-elbow'],J[s+'-hand'],.048],[J[s+'-hand'],.05]]);
@@ -117,12 +124,15 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
   res.d.length&&`d: ghost over ball / boot ${res.d.slice(0,4).join(' ')}`,res.dbar.length&&`d: ghost under the control bar on ${res.dbar.length} frames (${res.dbar[0].toFixed(2)}..)`,
   res.e.length&&`e: bean < 45 % of the stage at ${res.e.join(' ')}`,gap>.6&&`f: ball ${gap.toFixed(2)} m from the hips at the last frame`,across<(ACROSS[type]??0)&&`g: the knock between the touches runs ${(across*100).toFixed(0)} % across the screen (< ${ACROSS[type]*100} %)`].filter(Boolean);
  const mn=a=>a.length?Math.min(...a):1,mxv=a=>a.length?Math.max(...a):0;
- const line=`${type} ${side<0?'R':'L'} ${stageKey} th ${theta.toFixed(2)} ph ${phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch boot min ${(mn(res.bootV)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% ghost max ${(mxv(res.ghostOv)*100).toFixed(0)}% | bean at touches ${res.hgtT.map(h=>(h.h*100).toFixed(0)).join('/')}% | end gap ${gap.toFixed(2)} m | across ${(across*100).toFixed(0)}% | ${fails.length?'FAIL':'PASS'}`;
+ const line=`${type} ${side<0?'R':'L'} ${stageKey} th ${theta.toFixed(2)} ph ${phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch boot min ${(mn(res.bootV)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% ghost max ${(mxv(res.ghostOv)*100).toFixed(0)}% | bean at touches ${res.hgtT.map(h=>(h.h*100).toFixed(0)).join('/')}% | end gap ${gap.toFixed(2)} m | across ${(across*100).toFixed(0)}% | ghost over ball any frame max ${((res.gAll??0)*100).toFixed(0)}% (silhouette, unweighted, > 10 % on ${(res.gRaw??[]).length} frames${res.gRaw?` ${res.gRaw[0].toFixed(2)}..${res.gRaw[res.gRaw.length-1].toFixed(2)}`:''})${res.gAllF?` (>10 %: ${res.gAllF.length} frames ${res.gAllF[0].toFixed(2)}..${res.gAllF[res.gAllF.length-1].toFixed(2)})`:''} | ${fails.length?'FAIL':'PASS'}`;
  return {fails,line,rows,score:mn(res.bootV)+mn(res.ballV)-mxv(res.ghostOv)+Math.min(.6,mn(res.hgtT.map(h=>h.h)))+Math.min(.04,res.minMarg)*5-(res.dbar.length?1:0)-(across<(ACROSS[type]??0)?1:0)};}
 /** (g, dec4p) a move whose teaching beat is a sideways knock must show it ACROSS the screen (croqueta: the ball between the feet) */
 const ACROSS={croqueta:.6};
 const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
-module.exports={play,evaluate,STAGES,FIVE};
+/** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */
+function camAt(clip,type,side,w,h,bar){const cam=C.MOVE_CAM[type],a=C.camAngles(type,cam.view,side),tv=Math.tan((w/h<1.1?36:30)/2*Math.PI/180),P=F.beanPath(clip.samples,a.theta,a.phi,tv,w/h,F.safeBand(w,h,bar)),tg=new V(),sp=Math.sin(a.phi);
+ return p=>{const r=F.pathAt(P,(p-clip.START)/clip.q,tg);return [tg.x+r*sp*Math.sin(a.theta),tg.y+r*Math.cos(a.phi),tg.z+r*sp*Math.cos(a.theta),r];};}
+module.exports={play,evaluate,camAt,STAGES,FIVE};
 if(require.main===module){
  const [type,sideA,viewA,stA]=process.argv.slice(2);
  if(type){const side=Number(sideA??-1),cam=C.MOVE_CAM[type]||{view:'side'},view=viewA&&viewA!=='default'?viewA:cam.view,clip=play(type,side);
