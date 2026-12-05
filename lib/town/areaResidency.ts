@@ -100,7 +100,7 @@ const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlot
  viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],popLog:[] as [string,string,number,number][],guard:{packs:new Set<string>(),until:0},shore:null as null|(()=>void),
  timer:null as ReturnType<typeof setInterval>|null,unsub:null as null|(()=>void),paused:false,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
  stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0},townAt:-1e9,townGap:1000/30,beats:0,
- log:[] as [number,string,string][],urgent:new Set<string>(),waitSince:new Map<string,number>(),lastWait:'',lastStuckBeacon:-1e9,soon:false};
+ log:[] as [number,string,string][],urgent:new Set<string>() as ReadonlySet<string>,waitSince:new Map<string,number>(),lastWait:'',lastStuckBeacon:-1e9,soon:false};
 
 /** Called by prebuiltIsland.ts once phase 1 is in (the slots of the arrival packs are filled): remembers the whole manifest, the packs
  *  already resident and the slot API; phase 2 starts with `startAreaPhase2` (after the first frame + CALM_MS). */
