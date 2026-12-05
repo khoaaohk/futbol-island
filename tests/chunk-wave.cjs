@@ -60,7 +60,7 @@ if(process.env.CW_BASE){
    const p=await ctx.newPage();const net=new Map();
    p.on('requestfinished',async r=>{const u=r.url();if(!/\/_next\/static\/chunks\/.*\.js/.test(u))return;try{const s=await r.sizes();const k=u.replace(/^https?:\/\/[^/]+/,'');const v=net.get(k)||{n:0,bytes:0};if(s.responseBodySize>0||!(await r.response()).fromServiceWorker()){v.n+=s.responseBodySize>0?1:0;v.bytes+=s.responseBodySize;}net.set(k,v);}catch{}});
    await p.goto(B+'/play?lag_chunkwave=1&beacon=1',{waitUntil:'domcontentloaded',timeout:120000});
-   const list=await p.waitForFunction(()=>performance.getEntriesByType('mark').find(m=>m.name.startsWith('fi:cw:preload ')),null,{timeout:60000}).then(()=>p.evaluate(()=>[...document.querySelectorAll('link[rel="preload"][as="script"]')].map(l=>l.href.replace(/^https?:\/\/[^/]+/,''))));
+   const list=await p.waitForFunction(()=>performance.getEntriesByType('mark').find(m=>m.name.startsWith('fi:cw:preload ')),null,{timeout:60000}).then(()=>p.evaluate(()=>[...document.querySelectorAll('link[rel="preload"][as="script"][data-cw]')].map(l=>l.href.replace(/^https?:\/\/[^/]+/,''))));
    assert.ok(list.length>20,'preloads injected: '+list.length);
    const t=Date.now();
    for(;;){const r=await p.evaluate(()=>!!document.querySelector('[data-job-wallet]')).catch(()=>false);if(r)break;if(Date.now()-t>180000)throw new Error('never interactive');
@@ -72,12 +72,17 @@ if(process.env.CW_BASE){
    const pageFiles=await p.evaluate(()=>[...document.querySelectorAll('script[src]')].map(s=>s.src.replace(/^https?:\/\/[^/]+/,'')));
    const ls=new Set(list);
    const fetchedAfterP=await p.evaluate(()=>{const P=performance.getEntriesByName('fi:prefetch:start')[0];const g=performance.getEntriesByName('fi:game:interactive')[0];return performance.getEntriesByType('resource').filter(e=>/\/_next\/static\/chunks\/.*\.js/.test(e.name)&&e.startTime>=(P?P.startTime:0)&&e.startTime<=(g?g.startTime:1e12)&&e.initiatorType==='script').map(e=>e.name.replace(/^https?:\/\/[^/]+/,''));});
-   const missing=fetchedAfterP.filter(f=>!ls.has(f));
-   console.log(`  list ${list.length}, JS before interactive ${before.files.length}, fetched by script after P and not listed: ${missing.length} ${missing.slice(0,6).join(' ')}`);
+   // rooms / the arcade room warm (titleRoomWarm, roomWarm after play) and the first-frame picture module are deliberately not listed
+   let later=new Set();
+   if(dist){const lm=JSON.parse(fs.readFileSync(path.join(dist,'react-loadable-manifest.json'),'utf8'));const LATER=/rooms\/|Room\.tsx|arcadePlugin|arcadeRoom|Gashapon|toyViewer|toyModels|gameFirstFrame|konbini|museum|shop\//;
+    const byFile=new Map();for(const [k,v] of Object.entries(lm))for(const f of v.files){const a=byFile.get(f)||[];a.push(k);byFile.set(f,a);}
+    for(const [f,ks] of byFile)if(ks.every(k=>LATER.test(k)))later.add(f);}
+   const missing=fetchedAfterP.filter(f=>!ls.has(f)&&!later.has(f.replace(/^\/_next\//,'').replace(/\?.*$/,'')));
+   console.log(`  list ${list.length}, JS before interactive ${before.files.length}, fetched by script after P and not listed (rooms excluded): ${missing.length} ${missing.slice(0,6).join(' ')}`);
    await p.waitForTimeout(30000);
-   const used=new Set(await p.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.initiatorType!=='link').map(e=>e.name.replace(/^https?:\/\/[^/]+/,''))));
-   const used2=await p.evaluate(()=>[...document.querySelectorAll('script[src]')].map(s=>s.src.replace(/^https?:\/\/[^/]+/,'')));for(const u of used2)used.add(u);
-   const unused=list.filter(u=>!used.has(u));const wasted=unused.reduce((a,u)=>a+((net.get(u)||{}).bytes||0),0);
+   const loaded=new Set(await p.evaluate(()=>(window.webpackChunk_N_E||[]).flatMap(e=>e[0]).map(String)));
+   const links=await p.evaluate(()=>[...document.querySelectorAll('link[rel="preload"][as="script"][data-cw]')].map(l=>[l.dataset.cw,l.href.replace(/^https?:\/\/[^/]+/,'')]));
+   const unused=links.filter(([id])=>!loaded.has(id)).map(x=>x[1]);const wasted=unused.reduce((a,u)=>a+((net.get(u)||{}).bytes||0),0);
    const dup=[...net].filter(([,v])=>v.n>1);
    console.log(`  unused after 30 s: ${unused.length} files ${(wasted/1024).toFixed(0)} KB; downloaded twice: ${dup.length}`);
    assert.equal(missing.length,0,'chunks fetched after P but not in the list: '+missing.join(' '));

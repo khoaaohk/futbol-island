@@ -8,7 +8,8 @@
 //
 // Seeds (the async chunk groups the list is made of):
 //  - components/root/gameLoader.ts: './gameStages' (wave 0), '@/lib/crMathProbe' (wave 0, the pre-built path only), './Game' (last wave);
-//  - components/root/gameStages.ts: each `import()` line is one stage, in source order (one wave per line; Promise.all lines share one).
+//  - components/root/gameStages.ts: each `import()` is one stage, in source order (the wave numbers are the build's, for the report);
+//  - LATE (below): the welcome card and the save sync (the last wave); PACK (below): the pre-built island's KTX2 loader + pack decoder (wave 0).
 // A chunk belongs to the earliest wave whose group contains it. Chunks of the /play page's own entry (already loaded) are left out.
 // The list replaces the string literal '__FI_CHUNKWAVE_LIST__' (components/root/chunkWave.ts) BEFORE minification and real content
 // hashing, so the file that carries it is named by its final content (a new list = a new file name). No placeholder found = no list
@@ -19,6 +20,13 @@ import path from 'node:path';
 export const CHUNKWAVE_PLACEHOLDER = '__FI_CHUNKWAVE_LIST__';
 const LOADER = /components[\\/]root[\\/]gameLoader\.tsx?$/;
 const STAGES = /components[\\/]root[\\/]gameStages\.tsx?$/;
+// The small in-game parts every cold load fetches before `game:interactive` (headless cold load, tests/chunk-wave.cjs): the returning
+// player's welcome card and the save sync. Rooms / the arcade room warm (lib/rooms/titleRoomWarm.ts, roomWarm after play) stay out: they
+// are only needed later and have their own warm.
+const LATE = [[/components[\\/]Town\.tsx$/, './WelcomeBack'], [/components[\\/]saves[\\/]LazySaveSync\.tsx$/, './SaveSync']];
+// The pre-built island's loaders, asked for by the pack / texture prefetch that starts at the same moment (P): the KTX2 loader
+// (lib/town/islandTextures.ts) and the pack decoder (lib/town/prebuiltIsland.ts). Wave 0; ~80 KB unused on the classic path.
+const PACK = [[/lib[\\/]town[\\/]islandTextures\.ts$/, 'three/examples/jsm/loaders/KTX2Loader.js'], [/lib[\\/]town[\\/]prebuiltIsland\.ts$/, './islandPackDecode']];
 // Entries whose chunks are on the page before the title runs (never preloaded again)
 const PAGE_ENTRY = /^(main-app|webpack|app\/layout|app\/play\/(page|layout)|app\/global-error|app\/not-found|app\/_not-found)/;
 
@@ -82,11 +90,13 @@ function collect(compilation) {
         if (o.request === './gameStages' || o.request === '@/lib/crMathProbe') found.push({ kind: 'pre', group, req: o.request, line });
         else if (o.request === './Game') found.push({ kind: 'game', group, req: o.request, line });
       } else if (STAGES.test(res)) { found.push({ kind: 'stage', group, req: o.request, line }); stageLines.add(line); }
+      else if (LATE.some(([f, r]) => f.test(res) && o.request === r)) found.push({ kind: 'late', group, req: o.request, line });
+      else if (PACK.some(([f, r]) => f.test(res) && o.request === r)) found.push({ kind: 'pre', group, req: o.request, line });
     }
   }
   const lines = [...stageLines].sort((a, b) => a - b);
   for (const f of found) {
-    const wave = f.kind === 'pre' ? 0 : f.kind === 'stage' ? 1 + lines.indexOf(f.line) : 1 + lines.length;
+    const wave = f.kind === 'pre' ? 0 : f.kind === 'stage' ? 1 + lines.indexOf(f.line) : f.kind === 'game' ? 1 + lines.length : 2 + lines.length;
     seeds.push({ wave, group: f.group, req: f.req });
   }
   const best = new Map(); // chunk -> wave

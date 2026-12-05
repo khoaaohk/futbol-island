@@ -60,15 +60,15 @@ export function preloadGameChunks():number{
  if(!ok){bootMark('cw:nopreload');return 0;}
  const have=new Set<string>();
  try{for(const e of performance.getEntriesByType('resource'))have.add(e.name);for(const s of document.querySelectorAll<HTMLScriptElement>('script[src]'))have.add(s.src);for(const l of document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="script"]'))have.add(l.href);}catch{/* best effort */}
- const queue:{url:string;high:boolean}[]=[];
- waves.forEach((w,i)=>{for(const id of w){const url=chunkUrl(id);if(url&&!have.has(url)){have.add(url);queue.push({url,high:i<CW_HIGH_WAVES});}}});
+ const queue:{url:string;high:boolean;id:string|number}[]=[];
+ waves.forEach((w,i)=>{for(const id of w){const url=chunkUrl(id);if(url&&!have.has(url)){have.add(url);queue.push({url,high:i<CW_HIGH_WAVES,id});}}});
  if(!queue.length){bootMark('cw:none');return 0;}
  let inFlight=0,next=0;const t0=performance.now(),cap=concurrency();
  const pump=()=>{
   while(inFlight<cap&&next<queue.length){
-   const {url,high}=queue[next++];inFlight++;
+   const {url,high,id}=queue[next++];inFlight++;
    const l=document.createElement('link') as HTMLLinkElement&{fetchPriority?:string};
-   l.rel='preload';l.as='script';if(high)l.fetchPriority='high';l.href=url;
+   l.rel='preload';l.as='script';if(high)l.fetchPriority='high';l.href=url;l.dataset.cw=String(id);/* tests/chunk-wave.cjs: preloaded vs loaded chunk ids */
    const done=()=>{inFlight--;if(next>=queue.length&&inFlight===0)bootMark(`cw:preloaded ${queue.length} ${Math.round(performance.now()-t0)}ms`);pump();};
    l.onload=done;l.onerror=done;document.head.appendChild(l);
   }
