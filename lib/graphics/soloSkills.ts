@@ -76,7 +76,9 @@ function jclip(spec:JuggleSpec,reps:number,steps:(J:JuggleClip)=>SkillStep[]):So
 }
 /** Steps for a juggling clip, timed on its touches: [touch index (-1 = the clip start), seconds after it, name, say, show (s after the touch)]. */
 const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip):SkillStep[]=>rows.map(([k,dt,name,say,show])=>{const t0=k<0?0:J.at[k];return {p:+((t0+dt)/J.T).toFixed(4),name,say,show:+((t0+show)/J.T).toFixed(4)};});
-const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.29},{part:'thigh',s:-1,rise:.29}],lean:-.12};
+// (batch 4c) lower apex (24 cm: chest, under the chin) and the body leans back so the ball on the thigh (knee turned out, JUGGLE_THIGH)
+// stays clear of the belly with the viewer's own bean (A1 with RIG_ID=you)
+const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.24},{part:'thigh',s:-1,rise:.24}],lean:-.38};
 const ALT:JuggleSpec={id:'jugAlt',label:'Alternating-feet keep-ups',touches:[{part:'laces',s:1,rise:.42},{part:'laces',s:-1,rise:.42}],lean:.07};
 const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces',s:1,rise:.6,fx:'atw'},{part:'laces',s:1,rise:.42}],lean:.07};
 /** (batch 4b) thigh (a small lift) -> laces of the same leg (more lift, back up to thigh height) -> the same pair on the other leg */
@@ -132,8 +134,8 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   loop:null},
  thighKeepUps:{id:'thighKeepUps',label:'Thigh keep-ups',teach:'Lift the knee so the thigh is flat, and let the ball bounce softly off the top of it.',view:'side',
   rep:jclip(THIGH,2,jst([
-   [-1,0,'Watch it drop','The ball is at the top, about chest high. Eyes on it, arms out, both feet on the ground.',.02],
-   [0,-.12,'Make a table','Lift your knee until your thigh is flat like a table. Meet the ball on top of your thigh, not on your knee.',0],
+   [-1,0,'Watch it drop','The ball is at the top, about chest high. Eyes on it, arms out to the sides, both feet on the ground.',.02],
+   [0,-.12,'Make a table','Lift your knee, a little out to the side, until your thigh is flat like a table. Lean back a little. Meet the ball on top of your thigh, not on your knee.',0],
    [0,.06,'Soft bounce','Let the ball bounce up gently, to about your chest. Do not kick up at it with your knee.',.28],
    [1,-.12,'Other thigh','Put that foot down and lift your other thigh under the ball. Flat thigh, soft bounce.',0],
    [2,-.12,'Keep swapping','One thigh, then the other. Each foot goes back down so you always have a leg to stand on.',0],

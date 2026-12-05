@@ -43,7 +43,7 @@ export const JUGGLE_LACES={hip:52*Math.PI/180,knee:11*Math.PI/180,toe:-.06,x:.12
 /** (batch 4b) Low touch (toe bounce): thigh 40 deg forward, knee 10 deg, toes pointed down 17 deg so the ball sits on the front of
  *  the foot, low and forward of the shin (it clears the shin), ~9 cm off the grass. */
 export const JUGGLE_LOW={hip:40*Math.PI/180,knee:10*Math.PI/180,toe:.3,x:.12} as const;
-export const JUGGLE_THIGH={hip:Math.PI/2,knee:Math.PI/2,toe:.35,x:.108,at:.95,top:.0635} as const;
+export const JUGGLE_THIGH={hip:Math.PI/2,knee:Math.PI/2,toe:.35,x:.108,at:.86,top:.078,out:.16} as const;
 const HOVER={y:.15,z:.3,toe:.3,x:.13},REST={y:.075,z:.02,x:.12};
 /** Leg speed through a contact (m/s): up with the ball, a little forward. */
 const VUP=.9,VFWD=.15;
@@ -56,8 +56,10 @@ export function juggleContact(part:JugglePart,σ:number,c:Ctx,leg:TrickLeg,ball:
  if(part==='laces'){const q=low?JUGGLE_LOW:JUGGLE_LACES,φ=q.hip-q.knee;
   leg.x=σ*q.x;leg.y=c.pelvisY-L1*Math.cos(q.hip)-L2*Math.cos(φ);leg.z=L1*Math.sin(q.hip)+L2*Math.sin(φ);leg.toe=q.toe;leg.w=1;
   const a=q.toe,cy=Math.cos(a),sy=Math.sin(a);ball.x=leg.x;ball.y=leg.y+LACES_OFF[0]*cy-LACES_OFF[1]*sy;ball.z=leg.z+LACES_OFF[0]*sy+LACES_OFF[1]*cy;return;}
- const q=JUGGLE_THIGH;leg.x=σ*q.x;leg.y=c.pelvisY-L1*Math.cos(q.hip)-L2*Math.cos(q.hip-q.knee);leg.z=L1*Math.sin(q.hip)+L2*Math.sin(q.hip-q.knee);leg.toe=q.toe;leg.w=1;
- ball.x=leg.x;ball.y=c.pelvisY+q.top*c.legs+R;ball.z=L1*q.at;
+ // (batch 4c) the knee turned OUT by `out` (hip opened): the thigh points forward and a little outward, so the ball on its top sits
+ // beside the belly instead of against it (A1 with the viewer's bean); cy = the thigh's forward share
+ const q=JUGGLE_THIGH,cyw=Math.sqrt(Math.max(0,1-(q.out/L1)**2));leg.x=σ*(q.x+q.out*c.legs);leg.y=c.pelvisY-L1*Math.cos(q.hip)-L2*Math.cos(q.hip-q.knee);leg.z=(L1*Math.sin(q.hip)+L2*Math.sin(q.hip-q.knee))*cyw;leg.toe=q.toe;leg.w=1;
+ ball.x=σ*(q.x+q.out*c.legs*q.at);ball.y=c.pelvisY+q.top*c.legs+R;ball.z=L1*q.at*cyw;
 }
 const REF:Ctx={legs:1,pelvisY:.88-.065};
 const tl:TrickLeg={x:0,y:0,z:0,toe:0,w:1},b0:V3={x:0,y:0,z:0},b1:V3={x:0,y:0,z:0};

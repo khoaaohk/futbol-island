@@ -14,6 +14,7 @@
 //     contact's tangent plane), and the ball >= 70 % visible
 //  e  the bean's height >= 45 % of the stage height at the touches
 //  o  at the touches no arm / hand / head / body over the ball's disc > 5 %
+//  f  (batch 4c) on every frame the ball's disc stays >= 2 px off the head's disc (never against the face)
 //  l  the loop: the second pass's first frame = the first pass's last frame + one step (no visible reset: joints <= 35 mm apart, as A5)
 // usage: node tests/skill-move-framing-air.cjs [id] [side] [390|375]   (SOLOCAM='dt,phi' tries another camera)
 const path=require('node:path'),fs=require('node:fs'),ROOT=path.resolve(process.env.REPO||path.join(__dirname,'..')),ts=require(path.join(ROOT,'node_modules/typescript')),vm=require('node:vm'),T=require(path.join(ROOT,'node_modules/three'));
@@ -37,7 +38,7 @@ const BOOT={cy:-.03,cz:.052,rx:.072,ry:.058,rz:.132},CONTACT_ELEV=+(process.env.
 const NS=64,SUN=[];for(let i=0;i<NS;i++){const rr=Math.sqrt((i+.5)/NS),a=i*2.39996;SUN.push([rr*Math.cos(a),rr*Math.sin(a)]);}
 
 function play(id,side){
- style.setCharacterStyle('bean');const rig=createPlayer('you','home');style.setCharacterStyle(undefined);
+ style.setCharacterStyle('bean');const rig=createPlayer(process.env.RIG_ID||'you','home');style.setCharacterStyle(undefined);
  const sk=SO.SOLO_SKILLS[id],clip=sk.rep,legs=rig.profile.legs,sc=Math.abs(rig.root.scale.y)||1,pr=.88+(legs-1)*.83;
  const ctx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:rig.headTop!==undefined?rig.headTop/sc:pr+1.01,ground:rig.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame(),m={facing:0};
  const W=()=>{rig.root.updateMatrixWorld(true);const o={};for(const n of JN)o[n]=rig.root.getObjectByName(n).getWorldPosition(new V());return o;};
@@ -61,11 +62,14 @@ function fitCam(bb,theta,phi,Wd,Ht,BAR){const cam=new T.PerspectiveCamera(Wd/Ht<
 function evaluate(run,id,side,stageKey){
  const [Wd,Ht,BAR]=STAGES[stageKey],view=run.sk.view,a=process.env.SOLOCAM?(()=>{const [dt,ph]=process.env.SOLOCAM.split(',').map(Number),b=C.viewBase(view,side);b.theta+=side*dt;b.phi=ph;return b;})():C.soloCamAngles(id,view,side),{cam,tv}=fitCam(run.bb,a.theta,a.phi,Wd,Ht,BAR),barTop=Ht-BAR-6;
  const px=v=>{const q=v.clone().project(cam);return {x:(q.x+1)/2*Wd,y:(1-q.y)/2*Ht};},rpx=(c,rad)=>rad*(Ht/2)/(tv*cam.position.distanceTo(c));
- const res={a:[],b:[],c:[],e:[],o:[],minMarg:Infinity,surf:[],elev:[],ballV:[],hgt:[],oMax:0};const ray=new T.Raycaster();
+ const res={a:[],b:[],c:[],e:[],o:[],f:[],fMin:Infinity,minMarg:Infinity,surf:[],elev:[],ballV:[],hgt:[],oMax:0};const ray=new T.Raycaster();
  run.frames.forEach(f=>{const J=f.j,boot=n=>J[n].clone().add(new V(0,-.03,.06)),headC=J['player-head'].clone().add(new V(0,.12,0));
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [c,rad] of [[headC,.17],[boot('left-ankle'),.09],[boot('right-ankle'),.09],[J['left-hand'],.06],[J['right-hand'],.06]]){const q=px(c),rp=rpx(c,rad);x0=Math.min(x0,q.x-rp);x1=Math.max(x1,q.x+rp);y0=Math.min(y0,q.y-rp);y1=Math.max(y1,q.y+rp);}
   const marg=Math.min(x0/Wd,(Wd-x1)/Wd,y0/Ht,(barTop-y1)/Ht);res.minMarg=Math.min(res.minMarg,marg);if(marg<.04)res.a.push(f.p);
   const bq=px(f.ball),br=rpx(f.ball,R);if(bq.x-br<0||bq.x+br>Wd||bq.y-br<0||bq.y+br>barTop)res.b.push(f.p);
+  // f (batch 4c, audit dec5b: the thigh keep-ups' ball sat against the face at its apex): on EVERY frame the ball's disc stays off the
+  // head's disc in the picture (head = the same .17 m sphere as check a), with a 2 px gap
+  {const hq=px(headC),hr=rpx(headC,.17),gap=Math.hypot(bq.x-hq.x,bq.y-hq.y)-br-hr;if(gap<res.fMin)res.fMin=gap;if(gap<2)res.f.push(f.p);}
   const t=run.touches.find(t=>Math.abs(t.p-f.p)<=3*run.q+1e-9);if(!t)return;
   const hgt=(y1-y0)/Ht;res.hgt.push(hgt);if(hgt<.45)res.e.push(f.p);
   const body=[[J['player-pelvis'].clone().add(new V(0,.05,0)),J['player-head'],.22],[headC,.17],...['left','right'].flatMap(s=>[[J[s+'-hip'],J[s+'-knee'],.085],[J[s+'-knee'],J[s+'-ankle'],.065],[boot(s+'-ankle'),.075]])];
@@ -106,9 +110,10 @@ function evaluate(run,id,side,stageKey){
  const mn=a=>a.length?Math.min(...a):1,fails=[];
  if(bSeam>.001||vSeam>.05)fails.push(`l: ball seam ${(bSeam*1000).toFixed(2)} mm / ${vSeam.toFixed(3)} m/s (max 1 mm / 0.05)`);
  if(res.a.length)fails.push(`a: bean margin < 4 % on ${res.a.length} frames (min ${(res.minMarg*100).toFixed(1)} %)`);if(res.b.length)fails.push(`b: ball out on ${res.b.length} frames`);
+ if(res.f.length)fails.push(`f: ball over the head's disc on ${res.f.length} frames (closest ${res.fMin.toFixed(1)} px)`);
  if(res.c.length)fails.push(`c: ${res.c.slice(0,4).join(' ')}`);if(res.e.length)fails.push(`e: bean < 45 % at ${res.e.length} touch frames`);if(res.o.length)fails.push(`o: ${res.o.slice(0,4).join(' ')}`);
  if(seam>.035)fails.push(`l: loop seam residual ${(seam*1000).toFixed(0)} mm (max 35)`);
- const line=`${id} ${side<0?'R':'L'} ${stageKey} ${view} th ${a.theta.toFixed(2)} ph ${a.phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch surface min ${(mn(res.surf)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% | contact elev max ${Math.max(...res.elev).toFixed(0)}deg | o max ${(res.oMax*100).toFixed(0)}% | bean ${(mn(res.hgt)*100).toFixed(0)}% | seam ${(seam*1000).toFixed(1)} mm, ball ${(res.bSeam*1000).toFixed(2)} mm ${res.vSeam.toFixed(3)} m/s`;
+ const line=`${id} ${side<0?'R':'L'} ${stageKey} ${view} th ${a.theta.toFixed(2)} ph ${a.phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch surface min ${(mn(res.surf)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% | contact elev max ${Math.max(...res.elev).toFixed(0)}deg | o max ${(res.oMax*100).toFixed(0)}% | bean ${(mn(res.hgt)*100).toFixed(0)}% | head gap ${res.fMin.toFixed(0)} px | seam ${(seam*1000).toFixed(1)} mm, ball ${(res.bSeam*1000).toFixed(2)} mm ${res.vSeam.toFixed(3)} m/s`;
  return {fails,line};}
 
 module.exports={play,evaluate,AIR_GATED};
@@ -116,4 +121,4 @@ if(require.main===module){
  const [idA,sideA,stA]=process.argv.slice(2),ids=idA?[idA]:AIR_GATED,bad=[];
  for(const id of ids)for(const side of (sideA?[Number(sideA)]:[-1,1])){const run=play(id,side);for(const st of (stA?[stA]:['390','375'])){const e=evaluate(run,id,side,st);console.log(e.line);for(const x of e.fails)console.log('   '+x);if(e.fails.length)bad.push(`${id} ${side<0?'R':'L'} ${st}`);}}
  if(bad.length){console.log(`skill-move-framing-air: FAIL ${bad.length}: ${bad.join(', ')}`);process.exit(idA?0:1);}
- console.log(`skill-move-framing-air: ${ids.join(', ')} pass a, b, c, e, o, l in their default views, both feet, 390x844 + 375x667`);}
+ console.log(`skill-move-framing-air: ${ids.join(', ')} pass a, b, c, e, f, o, l in their default views, both feet, 390x844 + 375x667`);}
