@@ -72,7 +72,9 @@ export type Fps60State='wait'|'on'|'cool'|'off';
 /** One rendered frame. `rest`: an idle cap (20 / 15 fps rest) paced it: neither counts nor drops. `block`: a reason this frame may not
  *  be at 60 ('' = none): hard blocks ('tier', 'lowpower', 'saver', 'sharp') drop with a cool-down; a heavy scene ('swim', 'match',
  *  'dive', ...) drops with no penalty and holds the wait clock at zero. */
-export type Fps60Frame={now:number;interval:number;work:number;rest:boolean;block:string};
+export type Fps60Frame={now:number;interval:number;work:number;rest:boolean;block:string;
+ /** ROUND 2 quick mode: an area is streaming (queued / fetching) this frame: its interval and work are not judged (a miss or a slow frame
+  *  then is the stream's, which round 1 avoided by dropping for the whole stream); a fill that really costs is the 'area' block. */soft?:boolean};
 export const FPS60_HARD=new Set(['tier','lowpower','saver','sharp']);
 const p95=(a:Float64Array,n:number,tmp:Float64Array)=>{if(!n)return 0;const s=tmp.subarray(0,n);s.set(a.subarray(0,n));s.sort();return s[Math.min(n-1,Math.floor(n*.95))];};
 export class Fps60Governor{
@@ -110,9 +112,9 @@ export class Fps60Governor{
    if(f.block&&!this.force){const hard=FPS60_HARD.has(f.block);
     if(hard||!this.quick||f.block==='demo'){this.drop(f.now,f.block,hard);return;}
     /* quick mode: a heavy scene must last heavyFrames frames and the rate must have been 60 for minOnMs */
-    if(++this.heavyN>=G.heavyFrames&&f.now-this.onAt>=G.minOnMs){this.drop(f.now,f.block,false);return;}}
-   else this.heavyN=0;
-   const m=f.interval>FPS60_MS*(1+G.missLate)?1:0;this.miss+=m-this.mi[this.h];this.mi[this.h]=m;this.wk[this.h]=f.work;this.h=(this.h+1)%G.windowN;if(this.n<G.windowN)this.n++;
+    if((this.heavyN+=1)>=G.heavyFrames&&f.now-this.onAt>=G.minOnMs){this.drop(f.now,f.block,false);return;}}
+   else this.heavyN=Math.max(0,this.heavyN-.34);/* heavy frames add up while they are over ~1 in 4 frames */
+   const sf=this.quick&&!!f.soft,m=!sf&&f.interval>FPS60_MS*(1+G.missLate)?1:0;this.miss+=m-this.mi[this.h];this.mi[this.h]=m;this.wk[this.h]=sf?0:f.work;this.h=(this.h+1)%G.windowN;if(this.n<G.windowN)this.n++;
    this.beat=1-this.miss/this.n;
    if(this.n>=G.minN){this.workP95=p95(this.wk,this.n,this.tmp);
     if(this.force)return;

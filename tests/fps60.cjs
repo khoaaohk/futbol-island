@@ -27,7 +27,7 @@ ok('busy frames now and then do not read as Low Power Mode',()=>{const m=new Raf
 
 // 3. GOVERNOR
 /** Run frames: fn(t) -> {interval, work, block?, rest?}; returns the governor and its log. */
-function run(g,from,secs,fn){let t=from;const end=from+secs*1000;while(t<end){const f=fn(t,g);t+=f.interval;g.sample({now:t,interval:f.interval,work:f.work,rest:!!f.rest,block:f.block||''});}return t;}
+function run(g,from,secs,fn){let t=from;const end=from+secs*1000;while(t<end){const f=fn(t,g);t+=f.interval;g.sample({now:t,interval:f.interval,work:f.work,rest:!!f.rest,block:f.block||'',soft:!!f.soft});}return t;}
 const at30=w=>()=>({interval:1000/30,work:w});
 const phone=(w30,w60,late60=0)=>(t,g)=>g.on?{interval:w60>16.2||late60&&Math.random()<late60?33.3:FPS60_MS,work:w60}:{interval:1000/30,work:w30};
 ok('wait -> on after enterMs of stable 30 with work p95 <= 11 ms',()=>{const log=[];const g=new Fps60Governor(l=>log.push(l));let t=run(g,0,5,at30(8));assert.equal(g.state,'wait');t=run(g,t,1.5,at30(8));assert.equal(g.state,'on');assert.match(log[0],/^fps60:on/);return log[0];});
@@ -85,6 +85,8 @@ ok('quick (fps60_sw): a 1-2 frame heavy burst does not drop; 3 frames in a row a
  assert.ok(g.switches>=3);return `switches ${g.switches}`;});
 ok('quick: no flip twice in a second (heavy right after entering waits out minOnMs)',()=>{const g=new Fps60Governor();g.quick=true;let t=onAt(g);const s0=g.switches;
  t=run(g,t,.8,()=>({interval:16.7,work:6,block:'swim'}));assert.equal(g.on,true);t=run(g,t,.3,()=>({interval:16.7,work:6,block:'swim'}));assert.equal(g.on,false);assert.equal(g.switches-s0,1);});
+ok('quick: frames while an area streams (soft) are not judged: slow / late stream frames do not drop; without quick they would',()=>{for(const q of [true,false]){const g=new Fps60Governor();g.quick=q;let t=onAt(g);let k=0;
+ t=run(g,t,3,()=>({interval:k++%3?16.7:40,work:k%3?6:19,soft:true}));assert.equal(g.on,q,String(q));}});
 ok('quick: hard blocks and misses keep round 1 rules (cool-down, no quick resume)',()=>{const g=new Fps60Governor();g.quick=true;let t=onAt(g);
  t=run(g,t,.02,()=>({interval:16.7,work:6,block:'tier'}));assert.equal(g.state,'cool');t=run(g,t,5,()=>({interval:33.3,work:6}));assert.equal(g.on,false);});
 ok('demo: block drops at once in quick mode; kick goes back to 60 at once',()=>{const g=new Fps60Governor();g.quick=true;let t=onAt(g);
