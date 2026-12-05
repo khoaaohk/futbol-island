@@ -17,8 +17,8 @@ import {hubRail,pageRail,sec} from '@/lib/site/railNavMore';
 import {PLAY_PATH,articleLd,breadcrumbLd,collectionLd} from '@/lib/site/seo';
 import {toEs} from '@/lib/i18n/esPaths';
 import {MOVES_HUB_ES,MOVE_PAGES_ES} from '@/lib/i18n/es/skillMoves';
-import {SKILL_MOVES_UPDATED,hubPublic,movePublic} from '@/lib/site/skillMovesPublic';
-import {MOVES_HUB_PATH,MOVE_BADGES,MOVE_GROUPS,MOVE_LEVELS,builtMoves,catalogMove,moveCardImage,moveNeighbours,movePageBySlug,movePath,moveSteps,type CatalogMove,type MoveBadge,type MovePage} from '@/lib/site/skillMovePages';
+import {SKILL_MOVES_FIRST,SKILL_MOVES_UPDATED,hubPublic,movePublic} from '@/lib/site/skillMovesPublic';
+import {MOVES_HUB_EN,MOVES_HUB_PATH,MOVE_BADGES,MOVE_GROUPS,MOVE_LEVELS,listedMoves,moveLinkOk,catalogMove,moveCardImage,moveNeighbours,movePageBySlug,movePath,moveSteps,type CatalogMove,type MoveBadge,type MovePage} from '@/lib/site/skillMovePages';
 /**
  * The skill-moves library's two templates, English and Spanish (Nov 26 2026): the move page (any MOVE_PAGES entry; the Cruyff
  * turn prototype's layout) and the hub. Side nav per the site rule: Back + Overview + the page's own sections (pageRail / hubRail).
@@ -75,7 +75,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
  const er=es?MOVE_PAGES_ES[slug]:undefined,fem=er?(er.pl?(er.fem?'las':'los'):er.fem?'la':'el'):undefined;
  const rail=pageRail(t.onPage(page.name),{href:inLang(MOVES_HUB_PATH,lang),name:t.all},[sec('watch',t.railWatch),sec('steps',t.railSteps),sec('when',t.when),sec('mistakes',t.railMistakes),sec('drill',t.railDrill),...(page.history.length?[sec('history',t.railHistory)]:[]),sec('related',t.related),sec('try',t.railTry),sec('more-moves',t.railMore)],es);
  const facts:Fact[]=[{icon:'steps',label:t.steps_,value:t.stepsV(steps.length),href:'#steps'},...(page.history.length?[{icon:'tag' as const,label:t.who,value:page.facts.who,href:'#history'}]:[{icon:'tag' as const,label:t.level,value:levelName(cat.level,lang)}]),{icon:'link',label:t.foot,value:page.facts.foot},{icon:'diagram',label:t.best,value:page.facts.best,href:'#when'}];
- const ld=articleLd({headline:page.title,path:url,description:page.desc,published:SKILL_MOVES_UPDATED,modified:SKILL_MOVES_UPDATED,about:es?`${page.name} (movimiento de fútbol)`:`${page.name} (soccer skill move)`,teaches:page.answer});
+ const ld=articleLd({headline:page.title,path:url,description:page.desc,published:SKILL_MOVES_FIRST,modified:SKILL_MOVES_UPDATED,about:es?`${page.name} (movimiento de fútbol)`:`${page.name} (soccer skill move)`,teaches:page.answer});
  const Intro=es?EsIntro:GuideIntro;
  const card=(c:CatalogMove)=>({path:inLang(movePath(c.slug),lang),name:moveName(c,lang),line:`${levelName(c.level,lang)} · ${t.useWhen.toLowerCase()} ${c.use[es?1:0]}`});
  return <>
@@ -108,7 +108,7 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
    {page.history.map(x=><p key={x.slice(0,20)}>{x}</p>)}
    <p className={m.note}>{t.sources}: {page.sources.map((x,i)=><span key={x.url}>{i>0?' · ':''}<a href={x.url}>{x.name}</a></span>)}</p>
   </Section>}
-  <Section id="related" title={t.related}><LinkList links={page.links.map(l=>({...l,path:inLang(l.path,lang)}))}/></Section>
+  <Section id="related" title={t.related}><LinkList links={page.links.filter(l=>!movePublic(page.slug)||moveLinkOk(l.path)).map(l=>({...l,path:inLang(l.path,lang)}))}/></Section>
   <Section id="try" title={t.try}>
    <div className={m.tryBox}><p>{page.play.line}</p><p>{page.play.where}</p></div>
   </Section>
@@ -125,24 +125,18 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
  </>;
 }
 
-/** The hub's own words (English; Spanish lead and meta in lib/i18n/es/skillMoves.ts). */
-export const MOVES_HUB_EN={
- title:'Soccer Skill Moves for Kids: Step by Step in 3D',
- desc:'Soccer skill moves for kids aged 7 to 12: turns, feints and cuts step by step, with a slow-motion 3D player, common mistakes and a drill for each.',
- h1:'Soccer skill moves for kids',
- lead:'A skill move is a way of moving the ball and your body to get past a defender: a turn, a feint or a cut. Each move here has its steps, a 3D player you can slow down and turn, the common mistakes and a drill to practise it.',
-};
+export {MOVES_HUB_EN};
 const WHAT={
  en:{title:'What skill moves are, and when to learn them',
   p:['Every move has a job. A turn changes direction and leaves the defender facing the wrong way. A feint fools the defender with your body or a fake touch. A cut takes the ball across the defender with one sharp touch. Pick the move for the problem in front of you, not the one that looks best.'],
-  items:['Kids can start simple moves from their first practices. A turn like the Cruyff turn needs only a ball and a little space.','Learn one move at a time, slowly, with both feet. Speed comes after the footwork is right.','Close control comes first: a move only works when the ball stays near your feet.','Use a move when there is a defender to beat. With space ahead, just run with the ball. With a teammate free, pass.','Practise on grass or another soft surface first, and never try a move that could hurt another player.'],
+  items:['Kids can start simple moves from their first practices. A cut like the inside cut needs only a ball and a little space.','Learn one move at a time, slowly, with both feet. Speed comes after the footwork is right.','Close control comes first: a move only works when the ball stays near your feet.','Use a move when there is a defender to beat. With space ahead, just run with the ball. With a teammate free, pass.','Practise on grass or another soft surface first, and never try a move that could hurt another player.'],
   start:'Start here',startLine:'New to skill moves? Learn these in order. Each one teaches a piece the next one uses.',
   all:'All the moves',allLine:'Grouped by the job they do on the pitch. Tap a level to see only those moves.',byLevel:'Moves by level',filter:'Show moves by level',any:'All levels',
   island:'Try them on the island',islandLine:'Every move here is one your player does on Futbol Island, in island matches and in the lessons hidden around the island. Learn the steps on this page, then play and use them against real defenders.',islandBtn:'Play Futbol Island',
   related:'Keep learning',dribbling:{name:'Types of dribbling',line:'Close control, speed dribbling and the moves in between.'}},
  es:{title:'Qué son los movimientos y cuándo aprenderlos',
   p:['Cada movimiento tiene una función. Un giro cambia de dirección y deja al defensa mirando hacia el otro lado. Una finta engaña al defensa con el cuerpo o con un toque falso. Un recorte lleva el balón por delante del defensa con un toque seco. Elige el movimiento para el problema que tienes delante, no el que queda más bonito.'],
-  items:['Los niños pueden empezar con movimientos sencillos desde los primeros entrenamientos. Un giro como el de Cruyff solo necesita un balón y un poco de espacio.','Aprende un movimiento cada vez, despacio y con los dos pies. La velocidad llega cuando el gesto sale bien.','Primero, el control: un movimiento solo funciona si el balón va pegado al pie.','Usa un movimiento cuando hay un defensa que superar. Si tienes espacio delante, conduce. Si un compañero está libre, pásala.','Practica primero en pasto o en una superficie blanda, y nunca intentes un movimiento que pueda lastimar a otro jugador.'],
+  items:['Los niños pueden empezar con movimientos sencillos desde los primeros entrenamientos. Un recorte como el recorte hacia dentro solo necesita un balón y un poco de espacio.','Aprende un movimiento cada vez, despacio y con los dos pies. La velocidad llega cuando el gesto sale bien.','Primero, el control: un movimiento solo funciona si el balón va pegado al pie.','Usa un movimiento cuando hay un defensa que superar. Si tienes espacio delante, conduce. Si un compañero está libre, pásala.','Practica primero en pasto o en una superficie blanda, y nunca intentes un movimiento que pueda lastimar a otro jugador.'],
   start:'Empieza aquí',startLine:'¿Eres nuevo en esto? Apréndelos en este orden. Cada uno enseña algo que usa el siguiente.',
   all:'Todos los movimientos',allLine:'Agrupados por lo que hacen en la cancha. Toca un nivel para ver solo esos movimientos.',byLevel:'Movimientos por nivel',filter:'Ver movimientos por nivel',any:'Todos los niveles',
   island:'Pruébalos en la isla',islandLine:'Cada movimiento de esta página lo hace tu jugador en Futbol Island, en los partidos de la isla y en las lecciones escondidas por la isla. Aprende los pasos aquí y después juega y úsalos contra defensas de verdad.',islandBtn:'Juega a Futbol Island',
@@ -162,12 +156,12 @@ function MoveCard({c,lang}:{c:CatalogMove;lang:Lang}){
 
 export function MovesHubView({lang}:{lang:Lang}){
  const es=lang==='es',t=T[lang],w=WHAT[lang],H=es?MOVES_HUB_ES:MOVES_HUB_EN,url=inLang(MOVES_HUB_PATH,lang),crumbs=crumbsFor(lang);
- const built=builtMoves(),groups=MOVE_GROUPS.filter(g=>built.some(c=>c.group===g.id)),levels=MOVE_LEVELS.filter(l=>built.some(c=>c.level===l.id));
+ const built=listedMoves(),groups=MOVE_GROUPS.filter(g=>built.some(c=>c.group===g.id)),levels=MOVE_LEVELS.filter(l=>built.some(c=>c.level===l.id));
  // the main "start here" list is the ground moves; a ladder group (juggling, flick-ups) carries its own numbered list
  const ladders=new Set(MOVE_GROUPS.filter(g=>g.ladder).map(g=>g.id)),start=built.filter(c=>c.level==='beginner'&&!ladders.has(c.group));
  const rail=<RailNav rail={hubRail(es?'Movimientos de fútbol':'Skill moves',[{items:[sec('what',es?'Qué son':'What they are'),...(start.length?[sec('start-here',w.start)]:[]),...groups.map(g=>sec(g.id,es?g.es:g.en)),sec('by-level',es?'Por nivel':'By level'),sec('island',es?'En la isla':'On the island'),sec('related',w.related)]}],es)} current="#top"/>;
  const facts:Fact[]=[{icon:'steps',label:t.moves,value:String(built.length),href:'#all-moves'},{icon:'tag',label:t.levels,value:levels.map(l=>es?l.es:l.en).join(', '),href:'#by-level'},{icon:'kid',label:t.ages,value:t.agesV}];
- const ld=collectionLd({name:H.h1,path:url,description:H.desc,published:SKILL_MOVES_UPDATED,modified:SKILL_MOVES_UPDATED,items:built.map(c=>({name:moveName(c,lang),path:inLang(movePath(c.slug),lang)}))});
+ const ld=collectionLd({name:H.h1,path:url,description:H.desc,published:SKILL_MOVES_FIRST,modified:SKILL_MOVES_UPDATED,items:built.map(c=>({name:moveName(c,lang),path:inLang(movePath(c.slug),lang)}))});
  const Intro=es?EsIntro:GuideIntro;
  const related=[...(hasDribblingTypes()?[{path:DRIBBLING_TYPES,...w.dribbling}]:[]),
   {path:inLang('/learn/soccer-terms/dribble',lang),name:es?'¿Qué es un regate?':'What is a dribble?',line:es?'Avanzar con el balón controlado.':'Running with the ball under control.'},

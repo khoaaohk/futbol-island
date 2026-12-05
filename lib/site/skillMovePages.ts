@@ -1,5 +1,5 @@
 import {SKILL_MOVES,type SkillMove,type SkillStep} from '../graphics/librarySkillMoves';
-import {MOVES_HUB_PATH} from './skillMovesPublic';
+import {MOVES_HUB_PATH,hubPublic,movePublic} from './skillMovesPublic';
 import {SOLO_SKILLS,type SoloSkillId} from '../graphics/soloSkills';
 import {AIR_MOVE_PAGES} from './skillMovePagesAir';
 /**
@@ -516,9 +516,23 @@ export function moveSteps(page:MovePage):(SkillStep&{img:string})[]{
  const steps=(page.solo?SOLO_SKILLS[page.solo].rep.steps:page.move?SKILL_MOVES[page.move].steps:undefined)??[];
  return steps.map((x,i)=>({...x,img:`/moves/${page.slug}/step-${i+1}.webp`}));
 }
-/** Previous / next in teaching order (none past the ends), and up to 3 more moves of the same group, then of the same level. */
+/** The moves the site LISTS and links (Dec 5 2026): once any move is public, only the public ones (hub, Library card, search,
+ *  llms.txt, the feed, prev / next and "more like this"); before that (preview) every built move, as the hub always did. */
+export const listedMoves=()=>hubPublic()?builtMoves().filter(c=>movePublic(c.slug)):builtMoves();
+/** A path a page may link to: anything outside the library, or a library page that is listed (no link from a public page to a
+ *  hidden move). */
+export const moveLinkOk=(path:string)=>!path.startsWith(MOVES_HUB_PATH+'/')||listedMoves().some(c=>movePath(c.slug)===path);
+/** The hub's own words (English; Spanish lead and meta in lib/i18n/es/skillMoves.ts). */
+export const MOVES_HUB_EN={
+ title:'Soccer Skill Moves for Kids: Step by Step in 3D',
+ desc:'Soccer skill moves for kids aged 7 to 12: feints, cuts and la croqueta step by step, with a slow-motion 3D player, common mistakes and a drill for each.',
+ h1:'Soccer skill moves for kids',
+ lead:'A skill move is a way of moving the ball and your body to get past a defender: a turn, a feint or a cut. Each move here has its steps, a 3D player you can slow down and turn, the common mistakes and a drill to practise it.',
+};
+/** Previous / next in teaching order (none past the ends), and up to 3 more moves of the same group, then of the same level.
+ *  A public move's neighbours are public moves only; a hidden page (reached by URL) keeps the whole built list. */
 export function moveNeighbours(slug:string):{prev?:CatalogMove;next?:CatalogMove;like:CatalogMove[]}{
- const b=builtMoves(),i=b.findIndex(c=>c.slug===slug),me=b[i];if(i<0)return {like:[]};
+ const b=listedMoves().some(c=>c.slug===slug)?listedMoves():builtMoves(),i=b.findIndex(c=>c.slug===slug),me=b[i];if(i<0)return {like:[]};
  const others=b.filter(c=>c.slug!==slug);
  const like=[...others.filter(c=>c.group===me.group),...others.filter(c=>c.group!==me.group&&c.level===me.level)].slice(0,3);
  return {prev:b[i-1],next:b[i+1],like};

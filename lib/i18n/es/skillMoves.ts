@@ -21,7 +21,7 @@ export type MovePageEs={
 };
 export const MOVES_HUB_ES={
  title:'Movimientos de fútbol para niños: regates paso a paso 3D',
- desc:'Movimientos de fútbol para niños de 7 a 12 años: giros, fintas y recortes paso a paso, con un jugador 3D, errores comunes y un ejercicio para cada uno.',
+ desc:'Movimientos de fútbol para niños de 7 a 12 años: fintas, recortes y la croqueta paso a paso, con un jugador 3D, errores comunes y un ejercicio.',
  h1:'Movimientos de fútbol para niños',crumb:'Movimientos',
  lead:'Un movimiento de habilidad es una forma de mover el balón y el cuerpo para dejar atrás a un defensa: un giro, una finta o un recorte. Aquí cada movimiento tiene sus pasos, un jugador en 3D que puedes frenar y girar, los errores más comunes y un ejercicio para practicarlo.',
 };

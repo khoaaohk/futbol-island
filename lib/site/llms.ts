@@ -10,6 +10,8 @@ import {TOOL_HUBS} from './tools/registry';
 import {GAME_LISTINGS} from './games';
 import {TERM_PAGES} from './terms';
 import {RULES} from './rules';
+import {MOVES_HUB_EN,MOVES_HUB_PATH,listedMoves,movePageBySlug} from './skillMovePages';
+import {hubPublic} from './skillMovesPublic';
 import {NUMBERS_PAGE} from './positionNumbers';
 import {POSITIONS,POSITIONS_HUB} from './positions';
 import {drillGuideBySlug} from './drillGuides';
@@ -69,7 +71,10 @@ export function llmsText():string{
   `- [Football lessons](https://futbolisland.app/learn/lessons): every lesson (${LESSONS.length}) in 7v7, 9v9, 11v11 and futsal, each with the coach's teaching text and its quiz questions (the answers are not marked).`,
   `- [Soccer quizzes by topic](https://futbolisland.app${QUIZZES_PATH}): ${QUIZZES.length} quizzes for kids with ${QUIZ_QUESTIONS} questions (rules, offside, cards, penalties, positions, shirt numbers, soccer terms, futsal, 7v7 and World Cup history), played on the page, each with an answer key that gives the right answer and the reason. Spanish: https://futbolisland.app/es/learn/preguntas-de-futbol`,
   ...['football-rules-for-kids','soccer-quiz-for-kids','passing-and-support','futsal-for-kids','7v7-9v9-11v11'].map(slug=>{const h=hub(slug);return `- [${h.h1}](https://futbolisland.app${h.path}): ${h.blurb}.`;}),
-  ...GUIDE_HUBS.map(g=>`- [${g.name[0].toUpperCase()+g.name.slice(1)}](https://futbolisland.app${g.path}): ${g.blurb}.`),'',
+  ...GUIDE_HUBS.map(g=>`- [${g.name[0].toUpperCase()+g.name.slice(1)}](https://futbolisland.app${g.path}): ${g.blurb}.`),
+  /* Dec 5 2026: the skill-moves library, its public moves only (lib/site/skillMovesPublic.ts PUBLIC_MOVES) */
+  ...(hubPublic()?[`- [${MOVES_HUB_EN.h1[0].toUpperCase()+MOVES_HUB_EN.h1.slice(1)}](https://futbolisland.app${MOVES_HUB_PATH}): ${MOVES_HUB_EN.desc}`,
+   ...listedMoves().map(c=>{const p=movePageBySlug(c.slug)!;return `- [${p.h1}](https://futbolisland.app${p.path}): ${p.answer}`;})]:[]),'',
   '## Short answers','',
   ...answers(),'',
   '## Fish','',

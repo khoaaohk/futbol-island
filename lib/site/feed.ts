@@ -6,6 +6,7 @@ import {GAME_LISTINGS} from './games';
 import {COLLECTIONS} from './collections';
 import {HUBS} from './hubs';
 import {LESSONS,lessonDescription,lessonPath,lessonTitle} from './lessons';
+import {MOVES_HUB_EN,MOVES_HUB_PATH,MOVE_PAGES} from './skillMovePages';
 /**
  * /feed.xml (SEO, Nov 21 2026, owner approved: "a feed of new/updated pages"): an Atom feed of the FEED_SIZE most recently
  * updated indexable English pages, for crawlers and feed readers that watch for change. Dates are the sitemap's own <lastmod>
@@ -26,6 +27,8 @@ function infoMap():Map<string,Info>{
  for(const c of COLLECTIONS)put(c.path,c.title,c.description);
  for(const h of HUBS)put(h.path,h.title,h.description);
  for(const l of LESSONS)put(lessonPath(l.id),lessonTitle(l),lessonDescription(l));
+ /* Dec 5 2026: the skill-moves library; sitePaths() holds only its public pages, so hidden moves never reach the feed */
+ put(MOVES_HUB_PATH,MOVES_HUB_EN.title,MOVES_HUB_EN.desc);for(const p of MOVE_PAGES)put(p.path,p.title,p.desc);
  return m;
 }
 export type FeedEntry={path:string;updated:string;title:string;summary:string};

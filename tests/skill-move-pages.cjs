@@ -75,18 +75,22 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
  assert(!SP.MOVE_PAGES.some(p=>(SP.catalogMove(p.slug).badges||[]).includes('age11')),'no heading page is built in this session');
  // the hub's ladders: Juggling and Flick-ups, each a numbered start-here list in catalog order, both languages
  const hub=render(React.createElement(V.MovesHubView,{lang:'en'})),hubEs=render(React.createElement(V.MovesHubView,{lang:'es'}));
- for(const g of ['juggling','flickups']){const order=SP.builtMoves().filter(c=>c.group===g).map(c=>c.slug),m=hub.match(new RegExp(`data-move-ladder="${g}">(.*?)</ol>`,'s'));
+ // Dec 5 2026: the ladders show only when their moves are listed (public); while hidden, the hub has no juggling / flick-up group
+ if(!SP.listedMoves().some(c=>c.group==='juggling'||c.group==='flickups'))assert(!hub.includes('data-move-ladder=')&&!hub.includes('id="juggling"'),'hub: no hidden ladder');
+ else{for(const g of ['juggling','flickups']){const order=SP.listedMoves().filter(c=>c.group===g).map(c=>c.slug),m=hub.match(new RegExp(`data-move-ladder="${g}">(.*?)</ol>`,'s'));
   assert(m&&order.length>=1,`hub: the ${g} ladder`);const at=order.map(s=>m[1].indexOf(`/learn/soccer-skill-moves/${s}"`));assert(at.every((x,i)=>x>=0&&(i===0||x>at[i-1])),`hub: the ${g} ladder lists its built moves in catalog order`);}
  assert(hub.includes('id="juggling"')&&hub.includes('id="flickups"')&&hub.includes('href="#juggling"')&&hubEs.includes('Dominadas')&&hubEs.includes('Levantadas'),'hub: the two groups, in the side nav, in Spanish too');
- assert(hub.includes('data-badge="soft"')&&hub.includes('Grass first'),'hub: the short badge on the card');
+ assert(hub.includes('data-badge="soft"')&&hub.includes('Grass first'),'hub: the short badge on the card');}
  const ladder=SP.MOVE_CATALOG.filter(c=>c.group==='juggling').map(c=>c.slug);assert.deepEqual(ladder.slice(0,4),['bounce-juggling','laces-keep-ups','alternating-keep-ups','thigh-keep-ups'],'catalog: the juggling ladder order');
  assert.equal(SP.MOVE_CATALOG.find(c=>c.group==='flickups').slug,'toe-flick-up','catalog: the flick-up ladder starts with the toe flick');}
 // the hub: only built moves, both languages, side nav, filters as anchors
-{const html=render(React.createElement(V.MovesHubView,{lang:'en'})),built=SP.builtMoves();
- assert.equal((html.match(/data-move-card=""/g)||[]).length,built.length,'hub: one card per built move, no coming-soon cards');
+{const html=render(React.createElement(V.MovesHubView,{lang:'en'})),built=SP.listedMoves();
+ assert.equal((html.match(/data-move-card=""/g)||[]).length,built.length,'hub: one card per listed move, no coming-soon cards');
+ // Dec 5 2026: once a move is public the hub lists ONLY the public moves (no link to a hidden page)
+ if(PUB.hubPublic()&&!PUB.SKILL_MOVES_PUBLIC)for(const c of SP.builtMoves().filter(c=>!PUB.movePublic(c.slug)))assert(!html.includes(`/learn/soccer-skill-moves/${c.slug}"`),`hub: no link to hidden ${c.slug}`);
  for(const c of SP.MOVE_CATALOG.filter(c=>!SP.movePageBySlug(c.slug)))assert(!html.includes(`/learn/soccer-skill-moves/${c.slug}"`),`hub: no card for unbuilt ${c.slug}`);
  assert(html.includes(`href="/library"`)&&html.includes('href="#start-here"')&&html.includes('href="#level-beginner"')&&html.includes('id="level-beginner"'),'hub: side nav, start here, level anchors');
- assert(html.includes('/moves/cruyff-turn/card.webp')&&!/<canvas/.test(html),'hub: stills, no 3D');
+ assert(html.includes(`/moves/${built[0].slug}/card.webp`)&&!/<canvas/.test(html),'hub: stills, no 3D');
  assert(html.includes('href="/play"'),'hub: into the game');
  const dt=fs.existsSync(path.join(root,'app/(site)/learn/soccer-terms/types-of-dribbling/page.tsx'));assert.equal(html.includes('/learn/soccer-terms/types-of-dribbling'),dt,'hub: types-of-dribbling linked only when it exists');
  const r=routes.esRoute(SP.MOVES_HUB_PATH),eh=render(r.render()),em=r.meta();assert(eh.includes('Movimientos de fútbol para niños')&&em.title.absolute.length<=60&&em.description.length<=155,'hub: Spanish');
@@ -94,15 +98,17 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
  assert.deepEqual(em.alternates.languages,EnHub.metadata.alternates.languages,'hub: hreflang pair');}
 // the Library entry: a section with the count from the data, footer, rail, search
 {const s=lib.librarySections().find(x=>x.href===SP.MOVES_HUB_PATH);assert(s&&s.id==='skill-moves',`Library: the Skill moves section`);
- assert.equal(lib.LIBRARY_COUNTS[SP.MOVES_HUB_PATH],SP.builtMoves().length,'Library: count from the built pages');assert(s.examples.length>=3,'Library: examples');
+ assert.equal(lib.LIBRARY_COUNTS[SP.MOVES_HUB_PATH],SP.listedMoves().length,'Library: count from the listed pages');
+ assert(s.examples.every(x=>SP.moveLinkOk(x.href.split('#')[0])),'Library: examples link listed moves only');assert(s.examples.length>=3,'Library: examples');
  assert(L('lib/site/railNav.ts').RAIL_ORDER.includes(SP.MOVES_HUB_PATH),'Library side nav order');
- assert(search.buildSearchIndex().some(x=>x.t==='Move'&&x.p===SP.MOVE_PAGES[0].path),'search: move pages');}
+ {const ix=search.buildSearchIndex().filter(x=>x.t==='Move').map(x=>x.p);assert.deepEqual(ix.sort(),SP.listedMoves().map(c=>SP.movePath(c.slug)).sort(),'search: the listed move pages only');}}
 // indexing switch: current state, and both states through the same functions the sitemap and robots use
 {const sm=sitemaps.sitemapEntries().map(x=>x.url),site=paths.sitePaths().map(x=>x.path);
  for(const p of SP.MOVE_SITE_PATHS){
-  assert.equal(site.includes(p),PUB.SKILL_MOVES_PUBLIC,`${p}: in sitePaths only when public`);
-  assert.equal(sm.includes(seo.abs(p))&&sm.includes(seo.abs(EP.toEs(p))),PUB.SKILL_MOVES_PUBLIC,`${p}: EN + ES sitemap entries only when public`);
-  assert.equal(paths.NOINDEX_PATHS.includes(p),!PUB.SKILL_MOVES_PUBLIC,`${p}: in the noindex list only when not public`);}
+  const pub=PUB.movePathPublic(p);
+  assert.equal(site.includes(p),pub,`${p}: in sitePaths only when public`);
+  assert.equal(sm.includes(seo.abs(p)),pub,`${p}: EN sitemap entry only when public`);assert.equal(sm.includes(seo.abs(EP.toEs(p))),pub,`${p}: ES sitemap entry only when public`);
+  assert.equal(paths.NOINDEX_PATHS.includes(p),!pub,`${p}: in the noindex list only when not public`);}
  assert.deepEqual(PUB.movesRobots(false),{index:false,follow:true});assert.deepEqual(PUB.movesRobots(true),{index:true,follow:true});
  assert.deepEqual(paths.movePathsFor(false),[]);assert.deepEqual(paths.movePathsFor(true).map(x=>x.path),[...SP.MOVE_SITE_PATHS]);
  assert(paths.movePathsFor(true).every(x=>x.lastmod===PUB.SKILL_MOVES_UPDATED),'public: lastmod from the library date');
@@ -114,8 +120,15 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
   assert.deepEqual([...paths.noindexMovePaths(one)],SP.MOVE_SITE_PATHS.filter(p=>p!==SP.MOVES_HUB_PATH&&p!==ic),'one public move: the rest stay noindex');
   assert(PUB.movePublic('inside-cut',one)&&!PUB.movePublic('roulette',one)&&PUB.hubPublic(one)&&!PUB.hubPublic({all:false,slugs:[]}),'movePublic / hubPublic');
   assert.deepEqual(paths.movePathsFor({all:true,slugs:[]}).map(x=>x.path),[...SP.MOVE_SITE_PATHS],'all: everything');
-  assert.deepEqual([...PUB.PUBLIC_MOVES],[],'nothing public yet (audit gate + owner phone look first)');
-  for(const p of SP.MOVE_PAGES)assert.deepEqual(PUB.moveRobots(p.slug),{index:false,follow:true},`${p.slug}: hidden now`);}
+  // Dec 5 2026 (owner: "just ship the skills move"): the five audited moves are public, every other move stays hidden
+  const FIVE=['step-over','inside-cut','body-feint','outside-cut','croqueta'];
+  assert.deepEqual([...PUB.PUBLIC_MOVES].sort(),[...FIVE].sort(),'public: exactly the five audited moves (audit-dec4f + audit-dec4h)');
+  assert(!PUB.SKILL_MOVES_PUBLIC,'the all-moves switch stays off');
+  for(const p of SP.MOVE_PAGES)assert.deepEqual(PUB.moveRobots(p.slug),{index:FIVE.includes(p.slug),follow:true},`${p.slug}: ${FIVE.includes(p.slug)?'public':'hidden'} now`);
+  assert.deepEqual(PUB.hubRobots(),{index:true,follow:true},'hub: public');
+  // a public page links no hidden move (its own links, prev / next, "more like this")
+  for(const slug of FIVE){const h=render(React.createElement(V.MovePageView,{slug,lang:'en'}))+render(React.createElement(V.MovePageView,{slug,lang:'es'}));
+   for(const c of SP.builtMoves().filter(c=>!FIVE.includes(c.slug)))assert(!h.includes(`/learn/soccer-skill-moves/${c.slug}"`),`${slug}: links hidden ${c.slug}`);}}
  // one switch: the routes and sitemap read only the constant (no second flag)
  assert(/movePathsFor\(\)/.test(read('lib/site/paths.ts'))&&/robots:moveRobots\(p\.slug\)/.test(read('app/(site)/learn/soccer-skill-moves/[slug]/page.tsx'))&&/robots:moveRobots\(slug\)/.test(read('components/es/pages/MovesEs.tsx'))&&/robots:hubRobots\(\)/.test(read('components/es/pages/MovesEs.tsx')),'one switch drives robots and sitemaps');}
-console.log(`skill-move-pages: ${SP.MOVE_PAGES.length} move page(s) of ${SP.MOVE_CATALOG.length} in the catalog, hub, Library entry, ES twins, indexing ${PUB.SKILL_MOVES_PUBLIC?'public':'noindex'} — all passed`);
+console.log(`skill-move-pages: ${SP.MOVE_PAGES.length} move page(s) of ${SP.MOVE_CATALOG.length} in the catalog, hub, Library entry, ES twins, indexing ${PUB.SKILL_MOVES_PUBLIC?"all public":`${PUB.PUBLIC_MOVES.length} public + hub, the rest noindex`} — all passed`);
