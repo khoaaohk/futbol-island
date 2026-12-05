@@ -31,9 +31,11 @@ export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];if(!s?.
  *  only thinned it when nearer, so it stayed solid behind the bean's torso in the body feint's sell). A continuous function of the
  *  frame's geometry, so stills, seeks and the visibility tool agree. */
 export function ghostFade(cam:Camera,g:Vector3,pts:readonly Vector3[]):number{
- const dG=g.distanceTo(cam.position),tx=Math.tan(cam.fov/2*Math.PI/180)*cam.aspect,half=.42/(Math.max(.5,dG)*tx);_gp.copy(g).project(cam);let k=0;
+ // two points down the ghost: its body (0.75 m) and its legs (0.2 m), so a ball beside its feet counts too
+ const dG=g.distanceTo(cam.position),tx=Math.tan(cam.fov/2*Math.PI/180)*cam.aspect,half=.42/(Math.max(.5,dG)*tx);let k=0;
  const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
- for(const q of pts){_gq.copy(q).project(cam);const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,cam.aspect)*.6)/half;k=Math.max(k,sm(1.45,.85,nd));}return k;}
+ for(const gy of [g.y,.2]){_gp.set(g.x,gy,g.z).project(cam);
+  for(const q of pts){_gq.copy(q).project(cam);const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,cam.aspect)*.6)/half;k=Math.max(k,sm(1.8,1.1,nd));}}return k;}
 const _gp=new Vector3(),_gq=new Vector3();
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
  *  follow window's height (m): the grass to the hips, so legs + ball fill the frame and the head may crop (was 1.45, the shoulders). */
