@@ -155,9 +155,62 @@ const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
 /** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */
 function camAt(clip,type,side,w,h,bar){const cam=C.MOVE_CAM[type],a=C.camAngles(type,cam.view,side),tv=Math.tan((w/h<1.1?36:30)/2*Math.PI/180),P=F.beanPath(clip.samples,a.theta,a.phi,tv,w/h,F.safeBand(w,h,bar)),tg=new V(),sp=Math.sin(a.phi);
  return p=>{const r=F.pathAt(P,(p-clip.START)/clip.q,tg);return [tg.x+r*sp*Math.sin(a.theta),tg.y+r*Math.cos(a.phi),tg.z+r*sp*Math.cos(a.theta),r];};}
-module.exports={play,evaluate,camAt,STAGES,FIVE};
+// ---- (dec4r item 1, audit dec4e: "LEFT FOOT, every loop: for the first ~0.1 of the clip the camera is not on the bean") SESSION:
+// the viewer as a child uses it. A fresh phone viewer (init: reset, buildTrail, snapped view) plays the clip in 1/30 s ticks through
+// loop restarts (hold HOLD_S, then back to the start; after 3 plays it stops and the child presses Play), with the menu's foot switch
+// MID-LOOP (side(): reset, buildTrail, seek back to the same progress, the view re-set) and a speed change, exactly the sequence of
+// the auditor's rec2.cjs: R 0.5x -> L 0.5x -> L 0.25x -> R 0.25x, >= 3 loops each. The camera is the viewer's OWN controller
+// (moveFraming.ts camGlide / camFollow, ticked like SkillMoveViewer's tick + render). Check s: the whole bean (head top, boots,
+// hands) inside the stage with >= 4 % margin (above the bar) and the ball inside, on EVERY frame, from frame 0 of every loop.
+// LEGACY_CAM=1 replays the dec4q controller (aim point + radius lerped while gliding, followed only when not gliding; the foot switch
+// glides): it must FAIL on the left foot (that is the blocker the auditor saw), proof the check catches it.
+const HOLD_S=.45,MAX_PLAYS=3;
+function session(type,stageKey,legacy){
+ style.setCharacterStyle('bean');const rig=createPlayer('you','home');style.setCharacterStyle(undefined);
+ const spec=S.SKILL_MOVES[type],q=SIM_DT/spec.seconds,START=S.skillStart(type),END=C.clipEnd(type);
+ const motion={facing:0},start={x:0,z:0,yaw:0},at={x:0,z:0},bp={x:0,y:.19,z:.34},lead={x:0,z:0,facing:0};let p=0,elapsed=0,side=-1,hold=0,plays=0,rate=.5;
+ const reset=()=>{p=START;hold=0;motion.skill=undefined;motion.facing=0;motion.turnSmoothing=60;
+  if(START<0){const w0=S.skillWarm(type),nw=Math.round((START-w0)/q);for(let i=0;i<nw;i++){elapsed+=SIM_DT;S.applySkill(motion,type,START-(nw-i)*q,side,start,at,bp);motion.resumePose=i===0||undefined;rig.update(at.x,at.z,SIM_DT,elapsed,false,motion);}
+   motion.resumePose=undefined;S.applySkill(motion,type,START,side,start,at,bp);return;}
+  S.applySkill(motion,type,0,side,start,at,bp);motion.skill=undefined;
+  for(let i=0;i<WARM;i++){elapsed+=SIM_DT;if(S.skillLeadIn(type,side,start,i,WARM,SIM_DT,lead))rig.update(lead.x,lead.z,SIM_DT,elapsed,false,{facing:lead.facing,turnSmoothing:60,skill:{type,progress:0,side},resumePose:i===0||undefined});
+   else rig.update(0,0,SIM_DT,elapsed,false,{facing:0,turnSmoothing:60});}};
+ const snap=()=>{elapsed=0;motion.skill=undefined;motion.facing=0;rig.update(0,0,SIM_DT,0,false,{facing:0,turnSmoothing:60,resumePose:true,samplePose:{speed:0,distance:0,heading:0}});};
+ const stepSim=dp=>{p=Math.min(Math.max(1,END),p+dp);const alive=S.applySkill(motion,type,p,side,start,at,bp);rig.update(at.x,at.z,dp*spec.seconds,elapsed+=dp*spec.seconds,false,motion);if(!alive&&p>=END-1e-9)motion.skill=undefined;};
+ const seekTo=t=>{t=Math.max(START,Math.min(END,t));if(t<p-1e-6)reset();let g=0;while(p<t-1e-6&&g++<400)stepSim(Math.min(q,t-p));};
+ let samples=[];const W=()=>{rig.root.updateMatrixWorld(true);const o={};for(const n of JN)o[n]=rig.root.getObjectByName(n).getWorldPosition(new V());return o;};
+ const samp=()=>{const j=W(),o=new Float32Array(F.SAMPLE_SPHERES*4);F.writeSample(o,j['player-head'],j['left-ankle'],j['right-ankle'],j['left-hand'],j['right-hand'],bp,motion.facing??0,.19);samples.push(o);};
+ const buildTrail=()=>{snap();reset();reset();samples=[];samp();let g=0;while(p<END-1e-6&&g++<900){stepSim(Math.min(q,END-p));samp();}reset();};
+ const [Wd,Ht,BAR]=STAGES[stageKey],cam=new T.PerspectiveCamera(Wd/Ht<1.1?36:30,Wd/Ht,.1,60),tv=Math.tan(cam.fov/2*Math.PI/180),sf=F.safeBand(Wd,Ht,BAR),barTop=Ht-BAR-6;
+ const c={theta:Math.PI/2,phi:1.08,radius:4.1,target:new V(-.03,.8,-.05),gliding:false},goal={theta:c.theta,phi:c.phi,radius:c.radius},goalT=c.target.clone();let P=null;
+ const view=C.MOVE_CAM[type].view,followR=()=>F.pathAt(P,(p-START)/q,goalT);
+ const setView=snapIt=>{const a=C.camAngles(type,view,side);let d=a.theta-c.theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=c.theta+d;goal.phi=a.phi;
+  P=F.beanPath(samples,a.theta,a.phi,tv,Wd/Ht,sf);goal.radius=followR();if(snapIt){c.theta=goal.theta;c.phi=goal.phi;c.radius=goal.radius;c.target.copy(goalT);c.gliding=false;}else c.gliding=true;};
+ const glide=dt=>{if(!legacy)return F.camGlide(c,goal,goalT,dt,true);if(!c.gliding)return;const k=1-Math.exp(-dt*7);c.theta+=(goal.theta-c.theta)*k;c.phi+=(goal.phi-c.phi)*k;c.radius+=(goal.radius-c.radius)*k;c.target.lerp(goalT,k);
+  if(Math.abs(goal.theta-c.theta)+Math.abs(goal.phi-c.phi)+Math.abs(goal.radius-c.radius)+c.target.distanceTo(goalT)<.002){c.theta=goal.theta;c.phi=goal.phi;c.radius=goal.radius;c.target.copy(goalT);c.gliding=false;}};
+ const out={frames:0,bad:[],loopStarts:[],minMarg:Infinity,seg:''};let loopIdx=0,fresh=true;
+ const render=()=>{goal.radius=followR();if(legacy){if(!c.gliding){c.target.copy(goalT);c.radius=goal.radius;}}else F.camFollow(c,goal,goalT);F.camPlace(c,cam.position);cam.lookAt(c.target);cam.updateMatrixWorld(true);
+  const J=W(),fwd=new V(Math.sin(motion.facing??0),0,Math.cos(motion.facing??0)),boot=n=>J[n].clone().add(new V(0,-.03,0)).addScaledVector(fwd,.06);
+  const px=v=>{const r=v.clone().project(cam);return {x:(r.x+1)/2*Wd,y:(1-r.y)/2*Ht};},rpx=(v,rad)=>rad*(Ht/2)/(tv*cam.position.distanceTo(v));
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [v,rad] of [[J['player-head'].clone().add(new V(0,.12,0)),.17],[boot('left-ankle'),.09],[boot('right-ankle'),.09],[J['left-hand'],.06],[J['right-hand'],.06]]){const r=px(v),rp=rpx(v,rad);x0=Math.min(x0,r.x-rp);x1=Math.max(x1,r.x+rp);y0=Math.min(y0,r.y-rp);y1=Math.max(y1,r.y+rp);}
+  const marg=Math.min(x0/Wd,(Wd-x1)/Wd,y0/Ht,(barTop-y1)/Ht),bv=new V(bp.x,bp.y,bp.z),bq=px(bv),br=rpx(bv,R),ballOut=bq.x-br<0||bq.x+br>Wd||bq.y-br<0||bq.y+br>barTop;
+  out.frames++;out.minMarg=Math.min(out.minMarg,marg);if(fresh){out.loopStarts.push(`${out.seg}#${loopIdx}:${(marg*100).toFixed(1)}`);fresh=false;}
+  if(marg<.04||ballOut)out.bad.push(`${out.seg} loop ${loopIdx} p ${p.toFixed(3)} marg ${(marg*100).toFixed(1)}%${ballOut?' ball out':''}`);};
+ const tick=dt=>{if(p<END-1e-9)seekTo(p+dt*rate/spec.seconds);
+  else{if(hold===0){plays++;hold=1e-6;}if(plays>=MAX_PLAYS){/* the viewer stopped; the child presses Play: play() seeks to the start */seekTo(START);plays=0;loopIdx++;fresh=true;}
+   else{hold+=dt;if(hold>=HOLD_S){seekTo(START);loopIdx++;fresh=true;}}}
+  glide(dt);render();};
+ const runLoops=(n,thenTo)=>{const L0=loopIdx;let g=0;while(loopIdx<L0+n&&g++<20000)tick(1/30);if(thenTo!==undefined){g=0;while(p<thenTo&&g++<2000)tick(1/30);}};
+ const footSwitch=v=>{const was=p;side=v;reset();buildTrail();seekTo(was);setView(!legacy);loopIdx++;fresh=true;render();};
+ // init (fresh page, right foot): reset, buildTrail, the snapped view (and resize's snapped re-fit)
+ reset();buildTrail();setView(true);setView(true);out.seg='R0.5';render();
+ const mid=START+.5*(END-START);
+ runLoops(3,mid);out.seg='L0.5';footSwitch(1);runLoops(3);out.seg='L0.25';rate=.25;runLoops(3,mid);out.seg='R0.25';footSwitch(-1);runLoops(3);
+ rig.dispose?.();return out;}
+module.exports={play,evaluate,camAt,session,STAGES,FIVE};
 if(require.main===module){
  const [type,sideA,viewA,stA]=process.argv.slice(2);
+ if(type&&process.env.SESSION){for(const st of (stA?[stA]:['390','375'])){const o=session(type,st,!!process.env.LEGACY_CAM);console.log(`${type} ${st} s: ${o.frames} frames, min margin ${(o.minMarg*100).toFixed(1)}%, loop starts ${o.loopStarts.join(' ')}`);for(const b of o.bad.slice(0,12))console.log('   '+b);if(o.bad.length)console.log(`   FAIL ${o.bad.length} frames`);}process.exit(0);}
  if(type){const side=Number(sideA??-1),cam=C.MOVE_CAM[type]||{view:'side'},view=viewA&&viewA!=='default'?viewA:cam.view,clip=play(type,side);
   if(process.env.CAMS){const base=C.viewBase(view,side);const out=[];for(const s of process.env.CAMS.split(';')){const [dt,ph]=s.split(',').map(Number);for(const st of (stA?[stA]:['390','375'])){const e=evaluate(clip,type,side,base.theta+side*dt,ph,st,false);out.push({s,st,e});}}
    for(const o of out.sort((a,b)=>b.e.score-a.e.score))console.log(`[${o.s}] score ${o.e.score.toFixed(2)} ${o.e.line}${o.e.fails.length?' :: '+o.e.fails.join(' ; '):''}`);process.exit(0);}
@@ -169,5 +222,9 @@ if(require.main===module){
   {const hc=play(m,side,{before:-side}),A=camAt(clip,m,side,...STAGES[390]),Bc=camAt(hc,m,side,...STAGES[390]);let mx=0;for(const f of clip.frames){const u=A(f.p),v=Bc(f.p);mx=Math.max(mx,Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]));}
    console.log(`${m} ${side<0?'R':'L'} h: camera after the other foot vs fresh, max ${(mx*1000).toFixed(1)} mm`);if(mx>.005)bad.push(`${m} ${side<0?'R':'L'} h (${(mx*1000).toFixed(0)} mm)`);}
   for(const st of ['390','375']){const e=evaluate(clip,m,side,a.theta,a.phi,st,false);console.log(e.line);for(const x of e.fails){console.log('   '+x);}if(e.fails.length)bad.push(`${m} ${side<0?'R':'L'} ${st}`);}}
+ // (s, dec4r item 1) the session: loops + foot switches through the viewer's own camera controller, from frame 0 of every loop
+ for(const m of FIVE)for(const st of ['390','375']){const o=session(m,st,!!process.env.LEGACY_CAM);const segs=[...new Set(o.bad.map(b=>b.split(' ')[0]))];
+  console.log(`${m} ${st} s: ${o.frames} frames over loops + 2 foot switches, min margin ${(o.minMarg*100).toFixed(1)}%, loop-start margins min ${Math.min(...o.loopStarts.map(x=>+x.split(':')[1])).toFixed(1)}%${o.bad.length?` FAIL ${o.bad.length} frames (${segs.join(', ')}): ${o.bad.slice(0,3).join(' ; ')}`:''}`);
+  if(o.bad.length)bad.push(`${m} ${st} s (${segs.join('/')})`);}
  if(bad.length){console.log(`skill-move-framing: FAIL ${bad.length} (move x foot x phone, h = foot-switch camera): ${bad.join(', ')}`);process.exit(1);}
- console.log('skill-move-framing: the five moves pass a-f in their default views, both feet, 390x844 + 375x667 (20 of 20) + h: the foot-switch camera = the fresh one (<= 5 mm, 10 of 10)');}
+ console.log('skill-move-framing: the five moves pass a-f in their default views, both feet, 390x844 + 375x667 (20 of 20) + h: the foot-switch camera = the fresh one (<= 5 mm, 10 of 10) + s: loops and foot switches in the viewer\'s own camera, whole bean from frame 0 of every loop (10 of 10)');}

@@ -56,3 +56,24 @@ export const SAMPLE_SPHERES=6;
 export function writeSample(o:FrameSample,head:Vector3,ankR:Vector3,ankL:Vector3,handR:Vector3,handL:Vector3,ball:{x:number;y:number;z:number},facing:number,ballR:number){
  const fx=Math.sin(facing)*.06,fz=Math.cos(facing)*.06;let k=0;const put=(x:number,y:number,z:number,r:number)=>{o[k++]=x;o[k++]=y;o[k++]=z;o[k++]=r;};
  put(head.x,head.y+.12,head.z,.19);put(ankR.x+fx,ankR.y-.03,ankR.z+fz,.13);put(ankL.x+fx,ankL.y-.03,ankL.z+fz,.13);put(handR.x,handR.y,handR.z,.08);put(handL.x,handL.y,handL.z,.08);put(ball.x,ball.y,ball.z,ballR);}
+/**
+ * (dec4r item 1, audit dec4e "LEFT FOOT, every loop: for the first ~0.1 of the clip the camera is not on the bean") The viewer's
+ * camera controller, shared with tests/skill-move-framing.cjs (its session check plays loops + foot switches through it).
+ * Cause of the blocker: a foot switch (and Replay, a view change) set `gliding`, and the glide lerped the aim point and radius toward
+ * the path's while the path kept moving with the bean, so the glide never converged while the clip played: from the first foot switch
+ * on the camera trailed the bean, and at every loop restart (the path jumps back to the clip's first frame, metres away) it took
+ * ~0.3 s to catch up: grass, ball and ghost first, then the bean sliding in. On a phone (follow mode) the aim point and the radius
+ * now ARE the path's on every frame, gliding or not; only the view angles glide (a foot switch snaps them: a new clip).
+ */
+export type CamRig={theta:number;phi:number;radius:number;target:Vector3;gliding:boolean};
+export type CamGoal={theta:number;phi:number;radius:number};
+/** one tick of the view glide (dt s). Follow mode: the angles ease, the aim point + radius are the path's (camFollow). */
+export function camGlide(c:CamRig,g:CamGoal,goalT:Vector3,dt:number,follow:boolean){if(!c.gliding)return;const k=1-Math.exp(-dt*7);
+ c.theta+=(g.theta-c.theta)*k;c.phi+=(g.phi-c.phi)*k;
+ if(follow){c.radius=g.radius;c.target.copy(goalT);if(Math.abs(g.theta-c.theta)+Math.abs(g.phi-c.phi)<.002){c.theta=g.theta;c.phi=g.phi;c.gliding=false;}return;}
+ c.radius+=(g.radius-c.radius)*k;c.target.lerp(goalT,k);
+ if(Math.abs(g.theta-c.theta)+Math.abs(g.phi-c.phi)+Math.abs(g.radius-c.radius)+c.target.distanceTo(goalT)<.002){c.theta=g.theta;c.phi=g.phi;c.radius=g.radius;c.target.copy(goalT);c.gliding=false;}}
+/** the render's follow step (phone): the aim point and the radius are the path's at this frame, every frame */
+export function camFollow(c:CamRig,g:CamGoal,goalT:Vector3){c.target.copy(goalT);c.radius=g.radius;}
+/** the camera position for the rig's angles, radius and aim point */
+export function camPlace(c:CamRig,out:Vector3){const sp=Math.sin(c.phi);return out.set(c.target.x+c.radius*sp*Math.sin(c.theta),c.target.y+c.radius*Math.cos(c.phi),c.target.z+c.radius*sp*Math.cos(c.theta));}

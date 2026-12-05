@@ -14,7 +14,7 @@ import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
 import {MOVE_CAM,camAngles,clipEnd,ghostFade,ghostOut,type View} from './moveCams';
-import {SAMPLE_SPHERES,beanPath,pathAt,safeBand,writeSample,type CamPath,type FrameSample} from './moveFraming';
+import {SAMPLE_SPHERES,beanPath,camFollow,camGlide,pathAt,safeBand,writeSample,type CamPath,type CamRig,type FrameSample} from './moveFraming';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
  * one skill move (lib/graphics/skillMoves.ts) on a small grass disc, with the ball, a blob shadow, a ball-path trail, the touch
@@ -298,6 +298,8 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
   const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();const _shotA=new T.Vector3(),_shotB=new T.Vector3();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View=view;const goal={theta,phi,radius};let gliding=false;
+  // (dec4r item 1) the shared camera controller (moveFraming.ts camGlide / camFollow) works on these same variables
+  const camS:CamRig={get theta(){return theta;},set theta(v){theta=v;},get phi(){return phi;},set phi(v){phi=v;},get radius(){return radius;},set radius(v){radius=v;},target,get gliding(){return gliding;},set gliding(v){gliding=v;}};
   // Default framing (owner, Nov 26 2026: "zoom out more to see the entire move"): fitted from the move's own extents, so every
   // move frames itself. The points: the bean (a 0.7 m wide, 1.7 m tall box) along its whole root path, the ball along its path,
   // the run-out after the move (the tail's eased travel), and the ghost defender. Fitted per view to the frame's SAFE area: the
@@ -367,7 +369,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    ball.position.set(bp.x+bq.x,Math.max(bp.y+bq.y,.19),bp.z+bq.z);ballBlob.position.set(ball.position.x,-.003,ball.position.z);
    if(process.env.NODE_ENV!=='production'&&Math.abs(p-netLog)>.02){netLog=p;console.debug(`[move viewer] clearance net: ${(over*1000).toFixed(1)} mm at p ${p.toFixed(3)}${tail>0?' (run-out)':''}`);}
   };
-  const render=()=>{if(followOn()){goal.radius=followR();if(!gliding){target.copy(goalT);radius=goal.radius;}}placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
+  const render=()=>{if(followOn()){goal.radius=followR();camFollow(camS,goal,goalT);}placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
@@ -384,7 +386,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     // the burst's last frame: the last play stops on it; a replay holds it a beat, dips the picture out and back in (no pop)
     else{if(hold===0){plays++;hold=1e-6;}if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}
      else{hold+=dt;/* (dec4p item 4, audit dec4d: the full fade to the backdrop read as a flash) a quick dip, never to full */if(hold>=HOLD_S-FADE_S&&!reduced)canvas.style.opacity='.6';if(hold>=HOLD_S){seekTo(START);canvas.style.opacity='';}}}}
-   if(gliding){const k=1-Math.exp(-dt*7);theta+=(goal.theta-theta)*k;phi+=(goal.phi-phi)*k;radius+=(goal.radius-radius)*k;target.lerp(goalT,k);if(Math.abs(goal.theta-theta)+Math.abs(goal.phi-phi)+Math.abs(goal.radius-radius)+target.distanceTo(goalT)<.002){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);gliding=false;}}
+   camGlide(camS,goal,goalT,dt,followOn());
    render();cost+=performance.now()-t0;costN++;if(wants())schedule();
   };
   const schedule=()=>{if(raf||timer||disposed)return;timer=setTimeout(()=>{timer=0;if(awake())raf=requestAnimationFrame(tick);},Math.max(0,1000/FPS-(performance.now()-slot)));};
@@ -420,7 +422,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    seek(t){reveal=-1;playingNow=false;setPlaying(false);seekTo(t);syncStep();drawOnce();},
    stepTo(i){playingNow=false;setPlaying(false);seekTo(steps[i].show??steps[i].p);reveal=stepEnd(i);syncStep();drawOnce();},
    speed(v){rate=v;},
-   side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
+   side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);/* (dec4r item 1) a new clip: the mirrored view snaps (no glide across the bean) */setView_(curView,true);drawOnce();if(wants())wake();},
    view(v){setView_(v);wake();},
    defender(on){ghostOn=on;drawOnce();},
    air(on){airOn=on;airMesh.visible=on;placeBall();drawOnce();},
