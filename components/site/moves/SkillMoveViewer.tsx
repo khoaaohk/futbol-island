@@ -28,7 +28,7 @@ const STORAGE_KEY='futbol-island-customization-v1';
 const SPEEDS=[.25,.5,1] as const;
 const VIEWS:View[]=['front','side','behind','top'];
 /** (batch 4) half-width of the bean's box in a juggling clip's framing (tests/skill-move-framing-air.cjs mirrors it) */
-const JUG_BOX=.3;
+const JUG_BOX=.3,JUG_TOP=1.8;
 /** (dec4i, audit dec4b V2 / V6) Per-move camera: the view a move opens in (the one that shows its key beat) and per-view nudges
  *  (theta mirrored with the foot side, radians; phi = the polar angle, smaller = higher). The view buttons stay the same.
  *  Croqueta: the ball crosses between the feet, so a high front three-quarter (the ghost thins when it is in the way); step-over:
@@ -310,7 +310,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    const out:T.Vector3[]=[],m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60;
    const box=(x:number,z:number,w:number,y0:number,y1:number)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])out.push(new T.Vector3(x+dx,y,z+dz));};
    // solo stage: the bean (arms out) where it stands and the ball's whole reach up to its highest point, so head-height balls are in frame
-   if(clip){const bb=soloBounds(clip,sd,sctx);/* (batch 4) a juggling clip frames the bean tighter (arms out sit inside .3 m in its front views; tests/skill-move-framing-air.cjs) */box(0,0,clip.jug?JUG_BOX:.45,0,1.72);for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])out.push(new T.Vector3(x,y,z));return out;}
+   if(clip){const bb=soloBounds(clip,sd,sctx);/* (batch 4) a juggling clip frames the bean tighter (arms out sit inside .3 m in its front views; tests/skill-move-framing-air.cjs) */box(0,0,clip.jug?JUG_BOX:.45,0,clip.jug?JUG_TOP:1.72);for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])out.push(new T.Vector3(x,y,z));return out;}
    for(let i=0;i<=60;i++){apply(m,START+i/60*(END-START),sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
    // the run-out (dec4i): played with the same burst rule as the viewer and the gate; the bean's box every 0.1 s, the ball's end
    if(END===1){const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);

@@ -296,7 +296,6 @@ const KNOWN={
  elastico:{fails:['A2', 'A22'],pen:0},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
  aroundWorld:{fails:['A1', 'A5', 'A19'],pen:63},
- alternatingKeepUps:{fails:['A1', 'A5', 'A19'],pen:42},
  footThighLadder:{fails:['A1', 'A5', 'A19'],pen:50},
  toeStall:{fails:['A1', 'A5', 'A17', 'A19'],pen:42},
  toeBounce:{fails:['A1', 'A5', 'A19'],pen:42},

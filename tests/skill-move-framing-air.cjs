@@ -23,7 +23,7 @@ const C=load(path.join(ROOT,'components/site/moves/moveCams.ts')),MF=load(path.j
 {const v=B.BEAN_FORM.uBeanLimb.value;if(v.x+v.y+v.z+v.w===0)B.setBeanLimbLook({thigh:.22,knee:1,arm:.22,elbow:0});}
 const V=T.Vector3,DT=1/60,R=SO.SOLO_BALL_R;
 /** stage (px): width, height, control bar offsetHeight; the close row (.top: 10 px + 44 px buttons) */
-const STAGES={390:[358,448,106],375:[343,367,106]},TOP=54,JUG_BOX=.3; // JUG_BOX: SkillMoveViewer.tsx
+const STAGES={390:[358,448,106],375:[343,367,106]},TOP=54,JUG_BOX=.3,JUG_TOP=1.8; // JUG_BOX / JUG_TOP: SkillMoveViewer.tsx
 /** the air moves this gate holds (juggling clips that pass the motion gate); the rest are reported with `id` on the command line */
 const AIR_GATED=['lacesKeepUps','thighKeepUps','alternatingKeepUps'];
 const JN=['player-pelvis','player-head','left-hip','left-knee','left-ankle','right-hip','right-knee','right-ankle','left-shoulder','left-elbow','left-hand','right-shoulder','right-elbow','right-hand'];
@@ -45,7 +45,7 @@ function play(id,side){
  return {sk,clip,frames,bb,touches:clip.contacts.map(c=>({p:c.p,part:c.part,leg:(c.s*side)<0?'left':'right'})),q:1/n};}
 
 function fitCam(bb,theta,phi,Wd,Ht,BAR){const cam=new T.PerspectiveCamera(Wd/Ht<1.1?36:30,Wd/Ht,.1,60),tv=Math.tan(cam.fov/2*Math.PI/180),th_=tv*cam.aspect;
- const P=[];const box=(x,z,w,y0,y1)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])P.push(new V(x+dx,y,z+dz));};box(0,0,JUG_BOX,0,1.72);
+ const P=[];const box=(x,z,w,y0,y1)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])P.push(new V(x+dx,y,z+dz));};box(0,0,JUG_BOX,0,JUG_TOP);
  for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])P.push(new V(x,y,z));
  const {lo,hi,mx}=MF.safeBand(Wd,Ht,BAR); // the viewer's jugSafe() on a phone
  const sp=Math.sin(phi),back=new V(sp*Math.sin(theta),Math.cos(phi),sp*Math.cos(theta)),right=new V().crossVectors(back.clone().negate(),new V(0,1,0)).normalize(),up=new V().crossVectors(right,back.clone().negate()).normalize();
