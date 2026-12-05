@@ -29,6 +29,9 @@ export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj
 // (behind dt .1, phi 1.45): the backswing comes toward the camera, the inside of the boot faces it at the cut (boot 100 %), the
 // ball clear of the standing leg after the cut (>= 70 %).
 Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:.1,phi:1.45}}}} satisfies Partial<Record<SkillMove,Cam>>);
+// (b3c, Dec 5) the Cruyff turn's default view, searched with tests/skill-move-framing.cjs CAMS= (both feet, 390 + 375), in its own
+// statement so the batch-3 builders merge without touching the lines above.
+Object.assign(MOVE_CAM,{cruyffTurn:{view:'side',adj:{side:{dt:.3,phi:1.35}}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.

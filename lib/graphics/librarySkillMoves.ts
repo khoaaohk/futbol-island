@@ -340,7 +340,7 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.28,name:'Shape to pass or shoot',say:'Swing your kicking leg back as if you are going to pass or shoot. Arms out, eyes up. The defender must believe it.',show:.34},
         {p:.42,name:'Drag it behind',say:'Instead of kicking, swing your foot past the ball, turn your toe in and pull the ball back behind your standing leg with the inside of your foot.',show:.5},
         {p:.54,name:'Turn',say:'Spin on your standing foot, hips and shoulders turning the same way as the ball. Your kicking foot lands beside it.',show:.64},
-        {p:.8,name:'Accelerate away',say:'Push off and run after the ball the new way. Touch it on in your stride, then again, before the defender can turn.',show:.9},
+        {p:.8,name:'Accelerate away',say:'Push off and run after the ball the new way. Touch it on with your kicking foot in your stride, before the defender can turn round.',show:.9},
       ]},
     hold:[0,0,.11,0,.12,-1,.25,-1,.26,1,.77,1,.79,-1,.87,-1,.91,0],
     // one stride in (o stance keyed against the root's travel, then the s boot lands and takes the weight), the standing foot plants at
@@ -352,7 +352,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     // along the ball's exit); then it lifts clear, rides round with the body on its own side and lands beside the standing foot (.75)
     s:{w:[0,1,.88,1,.94,0],x:[0,.12,.12,.2,.26,.2,.3,.19,.32,.18,.34,.18,.38,.34,.41,.42,.45,.38,.49,PIN,.53,.3,.58,.2,.7,.15,.77,.14],
       z:[0,0,.06,.04,.12,.04,.26,-.12,.3,-.24,.32,-.3,.34,-.3,.38,-.05,.41,.3,.45,.42,.49,PIN,.53,.3,.58,.1,.7,-.04,.77,.04],
-      lift:[0,0,.06,.12,.12,0,.26,0,.3,.2,.32,.3,.34,.31,.38,.18,.41,.08,.45,.03,.49,PIN,.53,.09,.58,.1,.7,.07,.77,0],toe:[.26,0,.32,.6,.34,.6,.41,.1,.45,0],
+      lift:[0,0,.06,.12,.12,0,.26,0,.3,.2,.32,.3,.34,.31,.38,.3,.41,.2,.45,.05,.49,PIN,.53,.09,.58,.1,.7,.07,.77,0],toe:[.26,0,.32,.6,.34,.6,.41,.1,.45,0],
       yaw:[.35,0,.38,-.1,.41,-.6,.45,-1.35,.49,-1.45,.53,-1,.58,-.3,.7,0],roll:[.41,0,.47,.15,.53,.15,.6,0]},
     // (b3c) THE PIVOT: the planted foot (start frame -.24, .90) stays on its own side of the hips through the turn: from (-.24, .06)
     // in the body's frame at the drag to (-.12, 0) as the hips come over it and (-.13, -.06) when the turn ends; the boot turns with the body
@@ -364,10 +364,10 @@ const MOVES:Record<SkillMove,MoveDef>={
       torsoRoll:[0,0,.35,.15,.43,.05,.49,.12,.6,.22,.76,.06,1,0],
       // eyes up at the fake's target, down to the ball for the drag, then the head leads the turn
       headPitch:[0,0,.2,-.05,.35,0,.43,.4,.52,.42,.62,.15,.74,0,1,0],headYaw:[0,0,.48,0,.53,-.4,.62,-.5,.72,-.15,.82,0]},
-    // wind-up arms (fakeShot's): the standing-side arm forward and out, the kicking-side arm back and lower; they swap on the swing;
-    // bent and out through the drag and the turn; armRun owns the run-in and the run-out
-    armS:{w:[0,0,.18,0,.26,1,.88,1,.96,0],sx:[.26,0,.34,.7,.36,.7,.43,-.4,.49,.1,.62,-.1,.8,-.2,.9,0],sz:[.26,.7,.34,.7,.36,.7,.43,.6,.5,1.1,.7,1.0,.9,1.2],el:[.26,-1.0,.34,-.6,.36,-.6,.43,-.9,.5,-1.6,.9,-1.7]},
-    armO:{w:[0,0,.18,0,.26,1,.88,1,.96,0],sx:[.26,0,.34,-.6,.36,-.6,.43,.35,.49,-.1,.62,.1,.8,.2,.9,0],sz:[.26,.7,.34,1.1,.36,1.1,.43,.9,.5,1.1,.7,1.0,.9,1.2],el:[.26,-1.0,.34,-.35,.36,-.35,.43,-.9,.5,-1.6,.9,-1.7]},
+    // wind-up arms: the standing-side arm forward and out, the kicking-side arm OUT wide and up (from the side a low arm lay across the
+    // swinging leg: framecheck al); bent and out through the drag and the turn (off the thighs); armRun owns the run-in and the run-out
+    armS:{w:[0,0,.18,0,.26,1,.88,1,.96,0],sx:[.26,0,.34,.3,.36,.3,.43,-.3,.49,0,.62,-.1,.8,-.2,.9,0],sz:[.26,.9,.34,1.5,.36,1.5,.43,1.2,.5,1.2,.7,1.3,.9,1.2],el:[.26,-1.2,.34,-1.3,.36,-1.3,.43,-1.2,.5,-1.6,.9,-1.7]},
+    armO:{w:[0,0,.18,0,.26,1,.88,1,.96,0],sx:[.26,0,.34,-.6,.36,-.6,.43,.2,.49,-.1,.62,.1,.8,0,.9,0],sz:[.26,1.1,.34,1.3,.36,1.3,.43,1.1,.5,1.2,.66,1.6,.8,1.55,.9,1.2],el:[.26,-1.2,.34,-.6,.36,-.6,.43,-1.0,.5,-1.6,.9,-1.7]},
     armRun:{sx:-.25,sz:1.2,el:-1.75,amp:.35,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},
     // the turn (.49-.76) is written by the pivot helper (pivotKeys): these keys are the run-in and the run-out only
     flow:true,entryV:[0,1.8],exitV:[-0.55,-2.23],heading:[0,0,.49,0,.78,-2.9,1,-2.9],travelX:[0,0,.38,0,.49,0,.76,0,1,-0.508],travelZ:[0,0,.12,.32,.26,.48,.38,.6,.49,.7,.76,0,1,0.364],
