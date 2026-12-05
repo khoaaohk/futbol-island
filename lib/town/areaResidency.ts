@@ -12,7 +12,7 @@
  * Three.js-free: the slot work (geometry in / out, upload, free) is prebuiltIsland.ts's, handed in as `AreaSlotApi`.
  */
 import {fetchAreaPack,wholeManifest,setAreaView,type IslandManifest,type PackChunk,type Pack} from './islandPacks';
-import {pickArrival,arrivalView,areaPack,planResidency,frustumPlanes,followPose,sphereInFrustum,travelArrivalPoint,packsByRule,KEEP_R,FILL_R,NEAR_BUDGET,type AreaPack} from './areaPacks';
+import {pickArrival,arrivalView,areaPack,planResidency,packDistance,frustumPlanes,followPose,sphereInFrustum,travelArrivalPoint,packsByRule,KEEP_R,FILL_R,NEAR_BUDGET,type AreaPack} from './areaPacks';
 import {beacon} from '../loadBeacon';
 import {townShoreReady} from './townBake';
 import {isVideoPlaying,subscribeVideoPlayback} from '../videoPlayback';
@@ -61,12 +61,15 @@ export const lagArea=()=>q('lag')!=='0'&&q('lag_area')!=='0';
  *  resident packs the player needs now (keep ring round the player and its landing prediction, or in view) are urgent = never released,
  *  and under the budget the nearest packs win (planResidency `evict`: a pack in fill range releases packs further away to fit). */
 export const areaRefill=()=>q('lag')!=='0'&&q('lag_arearefill')==='1';
-/** area-ride (Dec 5 2026, AREA-RIDE-DEC5.md): after a far ride (train from south / summit) and a jump home, the packs of the keep ring were
- *  missing and URGENT, but the AREA_REQUESTS (2) request slots were held by packs fetched for the old place, so the urgent ones waited
- *  (urgent, not pending, not queued). On: urgent packs take request slots up to URGENT_REQUESTS whatever else is pending, jump the
- *  upload queue (jobs not started yet), upload with URGENT_SKIPS late-frame skips, and a jump (> JUMP_M) plans at once. */
+/** area-ride (Dec 5 2026, AREA-RIDE-DEC5.md; DARK: `&lag_arearide=1`): requests started ONLY on the PLAN_MS tick, AREA_REQUESTS (2) per
+ *  tick. A pack arrives + uploads in ~50 ms (cache) so the slots sat idle ~350 of every 400 ms: refill ran at 5 packs/s. After a far ride
+ *  (train from south / summit: the low-memory budget released ~25 town packs while the player was 250-500 m away) and a jump home, the keep
+ *  ring took 5 s to refill (urgent, not pending, not queued = waiting for the next tick) and the release gate's B (2 s) saw 6 empty chunks.
+ *  On: missing URGENT packs (keep ring / view) are requested at once, nearest first, up to URGENT_REQUESTS pending, on a jump (> JUMP_M), on
+ *  every finished upload and on each tick (a chain; no release / plan is run for it: urgent packs already ignore the budget in
+ *  planResidency, releases stay on the tick), and jump the upload queue (jobs not started yet). Non-urgent fills keep the old pace. */
 export const areaRide=()=>q('lag')!=='0'&&q('lag_arearide')==='1';
-export const URGENT_REQUESTS=6,URGENT_SKIPS=2,JUMP_M=40,STUCK_MS=1000;
+export const URGENT_REQUESTS=4,JUMP_M=40,STUCK_MS=1000;
 export const AREA_FILL_MS=4,AREA_BEAT_BYTES=1048576,AIR_Y=8,FAST_MS=6,AIR_RELEASE_OVER=1.5;
 /** Low-memory residency (release past RELEASE_R, NEAR budget): touch devices (every iPhone / iPad, Android phones); desktop keeps all.
  *  `&pb_area_release=1|0` forces it. */
@@ -127,8 +130,8 @@ export function areaFrame(x:number,z:number,y=0,train=false){
  const jump=Number.isFinite(S.px)?Math.hypot(x-S.px,z-S.pz):0;
  S.px=x;S.pz=z;S.py=y;S.lt=t;S.train=train;
  if(jump>JUMP_M){alog('jump',`${Math.round(jump)}m to ${Math.round(x)},${Math.round(z)} y${Math.round(y)}${train?' train':''}`);
-  // area-ride: an arrival (teleport, map travel, train exit) plans now, not up to PLAN_MS later
-  if(areaRide()&&!S.soon&&S.phase!=='phase1'&&typeof setTimeout==='function'){S.soon=true;setTimeout(()=>{S.soon=false;planTick();},0);}}
+  // area-ride: an arrival (teleport, map travel, train exit) requests the ring's missing packs now, not on the next PLAN_MS tick
+  if(areaRide())refillSoon();}
  const gap=t-S.townAt;if(gap>0&&gap<250)S.townGap+=(gap-S.townGap)*.2;S.townAt=t;
 }
 /** An extra viewer (stadium big screen, paint easel camera) while it is active: its near set stays resident. */
@@ -227,9 +230,8 @@ export function planTick(){
  if(freedN)S.lastRel=t;
  if(freedN){S.stats.releases+=freedN;beacon(`area:release ${freedN} ${(freedArr/1048576).toFixed(1)}MB`);alog('rel',`${plan.release.filter(id=>!S.resident.has(id)).slice(0,freedN).join(',')} p ${Math.round(px)},${Math.round(pz)}`);}
  // fetch (offline: wait; failed packs wait for their backoff)
- // area-ride: an urgent pack takes a slot up to URGENT_REQUESTS whatever is pending (the 2 slots may hold packs fetched for where the
- // player WAS, still queued for upload); off = the old rule (the first AREA_REQUESTS of the plan, urgent or not)
- if(!offline())for(const id of plan.fetch){const u=ride&&urgent.has(id);if(S.pending.size>=(u?URGENT_REQUESTS:AREA_REQUESTS)){if(ride)continue;break;}const f=S.fails.get(id);if(f&&t<f.at)continue;startFetch(id,urgent.has(id));}
+ // area-ride: missing urgent packs first, up to URGENT_REQUESTS pending (then the plan's AREA_REQUESTS as before)
+ if(!offline()){if(ride)urgentRefill(urgent);for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;if(S.pending.has(id))continue;const f=S.fails.get(id);if(f&&t<f.at)continue;startFetch(id,urgent.has(id));}}
  waitCheck(t,urgent);
  if(S.phase==='phase2'&&!S.pending.size&&!S.queue.length&&!plan.fetch.length){S.phase='resident';beacon(`area:phase2-done ${S.resident.size}/${S.packs.length}`);}
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
@@ -254,6 +256,17 @@ function waitCheck(t:number,urgent:ReadonlySet<string>){
  if(line!==S.lastWait){S.lastWait=line;alog('tick',line||'no wait');}
  if(stuck&&t-S.lastStuckBeacon>5000){S.lastStuckBeacon=t;beacon(`ar:stuck ${stuck}`);}
 }
+/** area-ride: request the missing urgent packs (nearest first, not pending, not in a retry backoff) up to URGENT_REQUESTS pending. No plan,
+ *  no release: urgent packs are fetched past the budget by planResidency anyway; the tick's releases bring memory back. Cheap (the
+ *  urgentPacks sphere scan, ~1000 chunks). */
+function urgentRefill(urg?:ReadonlySet<string>){
+ if(!S.api||S.phase==='off'||S.phase==='phase1'||offline()||hidden()||islandPaused()||S.pending.size>=URGENT_REQUESTS)return;
+ const u=urg??urgentPacks();S.urgent=u;const t=now(),miss:{id:string;d:number}[]=[];
+ for(const p of S.packs){if(!u.has(p.id)||S.resident.has(p.id)||S.pending.has(p.id))continue;const f=S.fails.get(p.id);if(f&&t<f.at)continue;miss.push({id:p.id,d:packDistance(p,S.px,S.pz)});}
+ miss.sort((a,b)=>a.d-b.d||(a.id<b.id?-1:1));for(const m of miss){if(S.pending.size>=URGENT_REQUESTS)break;startFetch(m.id,true);}
+}
+/** area-ride: one urgentRefill after the current task (a jump seen in Town's frame, an upload finished in the area rAF). */
+function refillSoon(){if(S.soon||typeof setTimeout!=='function')return;S.soon=true;setTimeout(()=>{S.soon=false;try{urgentRefill();}catch{/* next tick */}},0);}
 /** area-ride: queue jobs not started yet, urgent first (stable); a started job keeps its place (its slots are half filled). */
 function urgentFirst(){const head=S.queue.filter(j=>j.k>0),rest=S.queue.filter(j=>j.k===0);const u=rest.filter(j=>S.urgent.has(j.pack)),o=rest.filter(j=>!S.urgent.has(j.pack));S.queue=[...head,...u,...o];}
 function youngPacks(t:number){const y=new Set<string>();for(const [id,at] of S.filledAt)if(t-at<MIN_RES_MS)y.add(id);return y;}
@@ -268,7 +281,7 @@ function startFetch(id:string,urg=false){
 function kick(){if(S.raf||typeof requestAnimationFrame!=='function'){if(typeof requestAnimationFrame!=='function')while(S.queue.length)uploadSlice(Infinity);return;}S.lastRaf=now();S.raf=requestAnimationFrame(frame);}
 function frame(){
  S.raf=0;if(islandPaused())return;/* rc-area: resumed by the cover listener (startAreaPhase2) */const t=now(),dt=t-S.lastRaf;S.lastRaf=t;
- if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b,areaRide()&&!!S.queue.length&&S.urgent.has(S.queue[0].pack)?URGENT_SKIPS:MAX_SKIPS);if(plan.skip)S.skips++;else{S.skips=0;S.beats++;uploadSlice(plan.bytes,plan.ms);}}
+ if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b);if(plan.skip)S.skips++;else{S.skips=0;S.beats++;uploadSlice(plan.bytes,plan.ms);}}
  else if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}
  if(S.queue.length)S.raf=requestAnimationFrame(frame);
 }
@@ -276,10 +289,10 @@ function frame(){
  *  Town not drawing (no frame for 250 ms: a menu, a cover) = every beat is spare. A beat right after Town's frame (since < 0.6 x gap)
  *  is spare: AREA_FILL_MS / AREA_BEAT_BYTES (or less: the pace budget). Otherwise (Town draws in this beat) or a late frame: skip, at
  *  most MAX_SKIPS in a row, then ONE chunk (bytes 1: the first fill of a slice always runs). Pure (tests). */
-export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number},maxSkips=MAX_SKIPS):{skip:boolean;bytes:number;ms:number}{
+export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number}):{skip:boolean;bytes:number;ms:number}{
  const spare=since>=250||since<Math.max(4,gap*.6),late=dt>LATE_FRAME_MS;
  if(spare&&!late)return {skip:false,bytes:Math.min(b.bytes,AREA_BEAT_BYTES),ms:Math.min(b.ms,AREA_FILL_MS)};
- if(skips<maxSkips)return {skip:true,bytes:0,ms:0};
+ if(skips<MAX_SKIPS)return {skip:true,bytes:0,ms:0};
  return {skip:false,bytes:1,ms:AREA_FILL_MS};
 }
 /** rc-area: with `fl_pace=1` a phase-2 frame stays inside fl_pace's per-frame upload budget (lib/graphics/paceBudget.ts: bytes per slice
@@ -292,12 +305,13 @@ export function frameBudget():{bytes:number;ms:number}{
 /** Fill chunks from the queue until `budget` decoded bytes moved (or `ms` passed: fl_pace), upload them, mark finished packs resident.
  *  Exported for tests. */
 export function uploadSlice(budget:number,ms=Infinity){
- const api=S.api;if(!api)return;let used=0;const finished:(()=>void)[]=[],t0=now(),inTime=()=>used===0||now()-t0<ms;
+ const api=S.api;if(!api)return;let used=0,done=0;const finished:(()=>void)[]=[],t0=now(),inTime=()=>used===0||now()-t0<ms;
  while(S.queue.length&&used<budget&&inTime()){const job=S.queue[0];
   while(job.k<job.chunks.length&&used<budget&&inTime()){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
    if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;S.popLog.push([c.key,job.pack,Math.round(Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]),Math.round(now())]);if(S.popLog.length>40)S.popLog.shift();}}}
-  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;alog('up',`${job.pack}${S.urgent.has(job.pack)?' !':''} q${S.queue.length}`);if(job.done)finished.push(job.done);}}
+  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;done++;alog('up',`${job.pack}${S.urgent.has(job.pack)?' !':''} q${S.queue.length}`);if(job.done)finished.push(job.done);}}
  if(used)api.flush();
+ if(done&&areaRide())refillSoon();// area-ride: a slot is free: the next missing urgent pack now
  // the pack's decode buffer goes back to the pool only after the flush (upload + free + unview: no array views it any more)
  for(const f of finished)try{f();}catch{/* pool */}
 }

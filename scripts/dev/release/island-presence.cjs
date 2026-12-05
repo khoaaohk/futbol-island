@@ -287,7 +287,7 @@ async function session(profile, query, mode, variant = 'normal') {
       const at = k => res.timeline.find(r => r.at === k) || {};
       { const r = at(2); if ((r.ring || 0) + (r.view || 0) > EMPTY_B) res.rows.push({ spot: '(return)', kind: 'empty chunks near the player at +2 s (ring / view)', expected: '<= ' + EMPTY_B, B: `${r.ring} / ${r.view}`, vs: '-' }); }
       for (const k of [10, 30]) { const r = at(k); if ((r.ring || 0) + (r.view || 0) > 0) res.rows.push({ spot: '(return)', kind: `empty chunks near the player at +${k} s (ring / view)`, expected: 0, C: `${r.ring} / ${r.view} ${JSON.stringify(r.why || {}).slice(0, 160)}`, vs: '-' }); }
-      res.ms = Date.now() - t0; res.errs = w.errs; return res;
+      res.ms = Date.now() - t0; res.errs = w.errs; res.shots = []; res.path = 'train-return'; return res;
     }
     const A = c.opt['tour-only'] ? { obs: await ev(p, s => window.__ipInv(s), SPOTS), visit: {}, shots: {} } : await inventory(p, 'A', move); res.path = pathOf(A); res.A = slim(A);
     if (mode === 'baseline') { res.ms = Date.now() - t0; res.errs = w.errs; await ctx.close(); return res; }
