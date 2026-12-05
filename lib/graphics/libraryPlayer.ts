@@ -45,6 +45,11 @@ import type {BeanLook,Outfit,BeanExpression} from './beanLook';
 import {libraryLookDefault} from './libraryLook';
 const POP_GUARD=libraryLookDefault('pops');// moves-on-main3: the pop guard runs on the library pages / labs only
 import {createSkillDriver,FEET,SKILL_FIX,type SkillMotion} from './librarySkillMoves';
+/** (dec4m, touches in the gait) The gait phase (rad, this rig's convention: the +x leg in late swing, ~0.27 m ahead of the hips and
+ *  ~0.13 m up, its world speed a little above the body's) at which a boot meets the ball in stride; the -x leg half a cycle on. */
+const GAIT_TOUCH=2.55;
+/** Most the stride may shorten / lengthen (share) to bring a planned touch onto that phase, and how fast that share may change (1/s). */
+const GAIT_STEER=.2,GAIT_STEER_RATE=1.6,GAIT_TOUCH_TOE=.6,GAIT_TOE_OUT=.14;
 import {SKILL_TYPES as SKILL_KEYS} from './librarySkillMoves';
 import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
 import type {JobPose} from '../town/jobs/jobMoves';
@@ -887,7 +892,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   let calledBlend=0,calledSide:-1|1=1;
   let reactKind:PlayerReaction|undefined,reactP=0,reactSide:-1|1=1,reactFade=0;
   let prevKind:PlayerReaction|undefined,prevP=0,prevSide:-1|1=1,prevFade=0,reacting=false;
-  const react=new Float64Array(REACT.size);
+  const react=new Float64Array(REACT.size),tailReact=new Float64Array(REACT.size),touchToe=[0,0];let steerK=0; // touchToe: the toe-down weight of a touch in the gait, eased out over GAIT_TOE_OUT s
   let squashX=0,squashV=0,squashSeen:number|undefined,squashActive=false;
   // Bean neck (body pass, Oct 10 2026): the bean's face lives on the torso, so player-head rotation never showed.
   // `beanGaze` = [pitch, yaw] the bean shader bends the top of the bean by (beanSkin.ts, lumbar.w / chest.w texels):
@@ -1272,6 +1277,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // wherever the cycle happened to stand, so the two feet of one move differed by up to 7 cm of hip sway. Nothing shows at rest.
     if(skill.input(airAllowed?motion?.skill:undefined,dt,airJump||!airAllowed)&&speed<.3)phase=skill.side>0?2.2:2.2-Math.PI;
     const skilling=skill.active; // skill moves lane
+    const tailLive=skill.tail; // (dec4m) a move's solved run-out: the gait runs, its ball and touches stay live
     const dx = x - previousX, dz = z - previousZ, distance = Math.hypot(dx, dz);
     const discontinuity = !initialized || !!motion?.resumePose || distance > (motion?.travelMode && motion.travelMode !== 'walk' ? 3 : 1.2);
     const velocity = motion?.truckRiding || discontinuity || dt <= 0 ? 0 : Math.min(distance / dt, 8);
@@ -1402,7 +1408,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       if(diveLegs)diveFootwork(react,smooth(diveFade));
       if(skilling)skillSupport=skill.write(react,reduced);
       reacting=true;moveReact=true;
-    }
+    }else if(tailLive)skill.write(tailReact,reduced); // weights are 0 here: only the move's ball + clearance modes for the boots
     const DK_=DIVE_KINDS[diveKind];
     const airFree=diving&&diveFade>.3&&diveP>=DK_.lift&&diveP<DK_.up-.02||jumping&&jumpFade>.3&&jumpP>=JUMP_PHASE.takeoff-.03&&jumpP<JUMP_PHASE.land||airMove&&moveFade>.3&&moveP>=.12&&moveP<.9;
     const reactFree0=reacting&&react[REACT.leg+5]>0||airFree,reactFree1=reacting&&react[REACT.leg+11]>0||airFree;
@@ -1472,6 +1478,13 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     dutyState=sample||discontinuity?dutyTarget:dutyState+T.MathUtils.clamp(dutyTarget-dutyState,-1.5*dt,1.5*dt);
     const duty=dutyState;
     stride=Math.min(stride,sweepLimit/duty);
+    // (dec4m) Touches in the gait: a planned touch (skill.gaitNext: seconds ahead, which boot) pulls the stride short or long, within
+    // GAIT_STEER and smoothly, so that boot reaches GAIT_TOUCH (late swing) on the touch frame: cadence x stride stays the speed, no
+    // stutter step. Feedback every frame on the natural arrival phase; library rigs only (the game's player.ts has no tail).
+    {const g=skill.active||tailLive?skill.gaitNext():undefined,adv=distance/stride*Math.PI*2;let want=0;
+      if(g&&g.t>.03&&adv>1e-6&&dt>0&&!discontinuity&&!sample){const w=adv/dt,e0=(g.side>0?GAIT_TOUCH:GAIT_TOUCH+Math.PI)-(phase+w*g.t);const e=Math.atan2(Math.sin(e0),Math.cos(e0));want=T.MathUtils.clamp(e/(w*g.t),-GAIT_STEER,GAIT_STEER);}
+      else if(g&&g.t>=0&&g.t<=.03)want=steerK;
+      steerK=discontinuity||sample?0:steerK+T.MathUtils.clamp(want-steerK,-GAIT_STEER_RATE*dt,GAIT_STEER_RATE*dt);if(steerK!==0)stride/=1+steerK;}
     if (!discontinuity) phase += motion?.travelMode==='bike'
       ?dt*(.8+.85*Math.min(speed/8,1))*Math.PI*2*amount
       :distance / stride * Math.PI * 2;
@@ -1955,7 +1968,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       {
         const ox=pelvis.position.x+footX+side*.108,oz=pelvis.position.z+footZ;
         let nx=x+(ox*cosYaw+oz*sinYaw)*ws,ny=footY+pelvis.position.y,nz=z+(oz*cosYaw-ox*sinYaw)*ws;
-        if(skilling||bootOn[index]){soleNow[0]=reactToe;soleNow[1]=reactRoll;skillBoot(index,nx,ny,nz,x,z,cosYaw,sinYaw,reactYaw,skilling&&motion?.facing!==undefined?yaw-motion.facing:0,dt,hardReset,lockWeight>0,skilling,skilling&&(react[REACT.leg+index*6]>1e-5||skillSupport===side));nx=fixV.x;ny=fixV.y;nz=fixV.z;
+        if(skilling||bootOn[index]||tailLive){soleNow[0]=reactToe;soleNow[1]=reactRoll;skillBoot(index,nx,ny,nz,x,z,cosYaw,sinYaw,reactYaw,(skilling||tailLive)&&motion?.facing!==undefined?yaw-motion.facing:0,dt,hardReset,lockWeight>0,skilling||tailLive,skilling&&(react[REACT.leg+index*6]>1e-5||skillSupport===side));nx=fixV.x;ny=fixV.y;nz=fixV.z;
           const wx=(nx-x)/ws,wz=(nz-z)/ws;footX=wx*cosYaw-wz*sinYaw-pelvis.position.x-side*.108;footZ=wx*sinYaw+wz*cosYaw-pelvis.position.z;footY=ny-pelvis.position.y;}
         if(hardReset)footVelocity[index].set(0,0,0);
         else if(dt>0){footVelocity[index].set((nx-shownFeet[index].x)/dt,(ny-shownFeet[index].y)/dt,(nz-shownFeet[index].z)/dt);footVelocity[index].clampLength(0,6*ws);}
@@ -1973,8 +1986,11 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       if(feetGait>0){
         const heel=-.38+.24*run,off=.5+.2*run;
         gaitToe=(stance?heel*(1-smooth(t/.22))+off*smooth((t-.55)/.45):off*(1-smooth(t/.4))+heel*smooth((t-.6)/.4))*feetGait;
+        // (dec4m) a touch in the gait: the boot meets the ball toe DOWN (a laces / outside dribble touch, GAIT_TOUCH_TOE) and is pinned
+        // AT THE ANKLE (the contact track solved it there), so the heel-toe pivot's ankle shift fades out with the contact weight
+        const dk=touchToe[index]=tailLive&&!hardReset?Math.max(Math.min(1,driveW[index]/.55),touchToe[index]-dt/GAIT_TOE_OUT):0;if(dk>0)gaitToe+=(GAIT_TOUCH_TOE*feetGait-gaitToe)*dk;
         // Ankle = pivot + R(pitch)·(pivot → ankle): arm .12 m to the ball of the foot, −.06 m to the heel, sole .08 m below.
-        const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe),reach=(.08*sn+arm*vc)*P.legs;footY+=(arm*sn-.08*vc)*P.legs; // the boot is scaled with the leg
+        const arm=gaitToe>0?.12:-.06,sn=Math.sin(gaitToe),vc=1-Math.cos(gaitToe),reach=(.08*sn+arm*vc)*P.legs*(1-dk);footY+=(arm*sn-.08*vc)*P.legs*(1-dk); // the boot is scaled with the leg
         // (Nov 26) The arm points along the BOOT, which keeps its world heading while the body turns over it (up to .7 rad off the
         // body's): along the body's heading the pivot slid up to 12 mm a frame in a cut (planted support drift, motion study).
         const ly=bootLocalYaw(index,openingSide*opening*.25+side*(.045+.1*compact)+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
@@ -1997,7 +2013,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       let thighK=thigh,shinK=shin,stretchK=1;
       {const dKnee=Math.hypot(lateralSolve?Math.hypot(footY,footX):footY,footZ),L=thigh+shin,s0=KNEE_S0*L,w=(KNEE_TOP-KNEE_S0)*L;
         const airH=smooth((shownFeet[index].y-KNEE_AIR0)/KNEE_AIR1),air=kneeAir[index]=hardReset?0:airH>kneeAir[index]?Math.min(airH,kneeAir[index]+dt/KNEE_RISE):airH; // (dec4j) the air weight rises over at least KNEE_RISE s: a fast lift-off no longer pulls a stretched leg to its soft reach in two frames
-        const touch=Math.max(contactStrike?action:0,driveW[index]*(skilling?1:0));
+        const touch=Math.max(contactStrike?action:0,driveW[index]*(skilling||tailLive?1:0));
         if(dKnee>s0&&!motion?.trick&&trickFade<=0){ // a freestyle trick poses its own legs (solo skills: untouched)
           const soft=s0+w*(1-Math.exp(-(dKnee-s0)/w)),exact=Math.min(dKnee,maxReach),da=exact+(soft-exact)*air*(1-touch);
           stretchK=Math.max(1,da/soft);thighK=thigh*stretchK;shinK=shin*stretchK;const f=da/dKnee;footX*=f;footY*=f;footZ*=f;}
@@ -2025,12 +2041,12 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       }
       // Flat sole under a pitched pelvis; toe-first backpedal steps and heels up in the ready stance.
       const toe=(1-action)*(1-receive)*(backpedal*(stance?.06:.3*swing)+.14*still)+reactToe+soleW*feel.footToe+gaitToe;
-      ankle.rotation.x = -hipAngle-kneeAngle-pelvisPitch + (stance ? 0 : -.12*swing*effort) + toe;
+      ankle.rotation.x = -hipAngle-kneeAngle-pelvisPitch + (stance ? 0 : -.12*swing*effort*(1-touchToe[index])) + toe; // (dec4m) a touch in the gait holds ONE pitch (the pin reads last frame's)
       // Cancel the whole parent rotation, not only its sagittal angles. Abducted hips and
       // banking otherwise tip the support boot onto its edge (especially in a wide jockey).
       // Retain deliberate toe pitch and leave striking/receiving and special action feet alone.
       if(lateralSolve&&motion?.shotStep===undefined&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat){
-        const solePitch=(lockWeight>0?0:stance?0:-.12*swing*effort)+toe;
+        const solePitch=(lockWeight>0?0:stance?0:-.12*swing*effort*(1-touchToe[index]))+toe;
         const freeAnkle=lockWeight===0&&!stance&&shownFeet[index].y>.13&&!reduced;soleP[index]=solePitch-reactToe;
         let soleYaw=openingSide*opening*.25+side*(.045+.1*compact);
         if(FEET){

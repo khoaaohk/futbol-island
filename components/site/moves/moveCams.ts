@@ -1,5 +1,5 @@
 import {Vector3,type PerspectiveCamera as Camera} from 'three';
-import {SKILL_MOVES,type SkillMove} from '@/lib/graphics/librarySkillMoves';
+import {SKILL_MOVES,type SkillMove,skillEnd} from '@/lib/graphics/librarySkillMoves';
 /** The viewer's camera views (shared by SkillMoveViewer and the off-screen visibility tool, so both use the same numbers). */
 export type View='front'|'side'|'behind'|'top';
 /** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger).
@@ -23,7 +23,9 @@ export const camAngles=(move:SkillMove|undefined,v:View,sd:number,solo=false)=>{
  *  bean is never seen jogging behind a loose ball. Why not a second touch in stride: the library rig has no contact / lock track
  *  after the move (see resume-dec4l/HANDOFF.md item 1). The gate still plays the whole move + run-out (the motion is unchanged). */
 export const CLIP_TAIL_S=.25;
-export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];if(!s?.ball||!s.contacts.length||!s.steps?.length||!MOVE_CAM[move])return 1;
+/** (dec4m) A move with a solved run-out (touches in the gait: the second touch in stride) plays to just after that touch (skillEnd)
+ *  and then holds + fades; the take-away cut below stays the fallback for a move without one. */
+export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];if(skillEnd(move)>1)return skillEnd(move);if(!s?.ball||!s.contacts.length||!s.steps?.length||!MOVE_CAM[move])return 1;
  const last=s.contacts[s.contacts.length-1].p,lastStep=s.steps[s.steps.length-1].p;return Math.min(1,Math.max(last+CLIP_TAIL_S/s.seconds,lastStep+.06));};
 /** (dec4l item 3c, audit dec4c P3 "the ghost overlaps the key beat in 4 of 5 default views") How much the ghost defender hides the
  *  move on screen, 0..1 (1 = thin it to a faint outline): its silhouette (centre `g` at 0.75 m, ~0.42 m half-width) overlaps the

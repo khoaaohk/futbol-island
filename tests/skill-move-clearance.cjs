@@ -44,7 +44,11 @@ const LIMB_T=B.BEAN_FORM.uBeanLimb.value.x,SHIN2=.1*(1+LIMB_T*B.BEAN_LIMB_LOOK.c
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1],REPORT=process.argv.includes('--report'),ONLY=arg('only')?.split(',');
 const FINE=process.argv.includes('--fine'),RATE=process.argv.includes('--rate'),TRACE=arg('trace'),TSTEP=Number(arg('every')??3),TSIDE=Number(arg('side')??1),WHY=process.argv.includes('--why'),FROM=Number(arg('from')??-1),TO=Number(arg('to')??9);
 const GROUND=['cruyffTurn','stepover','dragBack','insideCut','bodyFeint','scissors','fakeShot','nutmeg','outsideCut','croqueta','roulette','elastico'];
-const R=S.SKILL_BALL_RADIUS,TAIL_S=.8,WARM=40,PARTS=C.CLEAR_PARTS,DT=1/60;
+// (dec4m) every touch of a move: its keyed contacts AND its touches in the gait (skillTouches: the run-out's second touch, p > 1)
+// (dec4m) LAB = test-only moves (librarySkillMoves SKILL_LAB: the plain straight dribble), played and checked like a move, must pass everything
+const LAB=Object.keys(S.SKILL_LAB??{}),SPEC=k=>S.SKILL_MOVES[k]??S.SKILL_LAB?.[k];
+const ALLC=new Map([...GROUND,...LAB].map(k=>[SPEC(k),S.skillAllContacts?S.skillAllContacts(k):SPEC(k).contacts])),allc=sp=>ALLC.get(sp)??sp.contacts;
+const UNDER_END=.6,R=S.SKILL_BALL_RADIUS,TAIL_S=.8,WARM=40,PARTS=C.CLEAR_PARTS,DT=1/60;
 {const E=C.BOOT_ELLIPSOID,n=v=>String(v).replace('0.','.');assert(fs.readFileSync(path.join(GRAPHICS,'libraryBeanSkin.ts'),'utf8').includes(`ellipsoidPart(0,${n(E.cy)},${n(E.cz)},${n(E.rx)},${n(E.ry)},${n(E.rz)},`),'BOOT_ELLIPSOID mirrors beanSkin\'s boot');}
 for(const k of GROUND)assert(S.SKILL_MOVES[k]?.steps,k+': a built library move');
 assert(Object.keys(S.SKILL_MOVES).filter(k=>S.SKILL_MOVES[k].steps).every(k=>GROUND.includes(k)),'every library move (a move with steps) is in the list');
@@ -94,21 +98,23 @@ function snap(run,{r,skin},p,ball,extra){if(run.dt<.01){run.frames.push({p,ball:
  run.frames.push({p,toe:[toe(2),toe(3)],ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
 
 function playMove(type,side,dt){
- const spec=S.SKILL_MOVES[type],b=bean('clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>spec.contacts.some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
+ const spec=SPEC(type),b=bean('clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>allc(spec).some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
  const start={x:0,z:0,yaw:0},at={x:0,z:0},ball={x:0,y:R,z:0},m={facing:0};let el=0;
  S.applySkill(m,type,0,side,start,at,ball);m.skill=undefined;
  // (dec4g) a move that starts mid-jog (entryV) warms up on its lead-in line at that speed, the move held at p 0 (skillLeadIn)
  const lead={x:0,z:0,facing:0};
  for(let i=0;i<WARM;i++){el+=DT;if(S.skillLeadIn?.(type,side,start,i,WARM,DT,lead))r.update(lead.x,lead.z,DT,el,false,{facing:lead.facing,turnSmoothing:60,skill:{type,progress:0,side},resumePose:i===0||undefined});else r.update(0,0,DT,el,false,{facing:0,turnSmoothing:60});}
  const n=Math.round(spec.seconds/dt),prev={x:0,z:0},prevB={x:0,y:0,z:0};let lastP=-1;
- for(let i=0;i<=n;i++){const p=Math.min(1,i/n);
+ // (dec4m) a move with a solved run-out (skillEnd > 1) plays ON through it with the skill field set (its touches in the gait live)
+ const END=S.skillEnd?S.skillEnd(type):1,nEnd=Math.round(END*n);
+ for(let i=0;i<=nEnd;i++){const p=i<=n?Math.min(1,i/n):Math.min(END,i/n);
   if(i===n)S.applySkill(m,type,1-dt/spec.seconds,side,start,prev,prevB);
-  const alive=S.applySkill(m,type,p,side,start,at,ball);el+=dt;r.update(at.x,at.z,dt,el,false,m);if(!alive)m.skill=undefined;
-  const mask=C.moveContactMask(spec.contacts,spec.seconds,p,side);measure(run,b,ball,mask,p,'move');
+  const alive=S.applySkill(m,type,p,side,start,at,ball);el+=dt;r.update(at.x,at.z,dt,el,false,m);if(!alive&&p>=END-1e-9)m.skill=undefined;
+  const mask=C.moveContactMask(allc(spec),spec.seconds,p,side);measure(run,b,ball,mask,p,p>1?'run-out':'move');
   snap(run,b,p,ball,{support:S.skillSupport(type,p,side),heading:S.skillFrame(type,p,side).heading,def:S.skillDefender(type,p,side)&&{...S.skillDefender(type,p,side)},root:{...at}});
   if(arg('lag')===type&&side>0&&dt>.01){const L=r.root.userData.bootLag;if((L[0]>.006||L[1]>.006)&&p>=FROM&&p<=TO)console.log(`lag p ${p.toFixed(3)} L ${(L[0]*1000).toFixed(0)} R ${(L[1]*1000).toFixed(0)} mm`);L[0]=L[1]=0;} // --lag=<move>: where the acceleration limit leaves a held boot behind its keyed target
   if(TRACE===type&&side===TSIDE&&(dt>.01)!==FINE&&i%(FINE?TSTEP*4:TSTEP)===0&&p>=FROM&&p<=TO)trace(b,p,mask);
-  for(const c of spec.contacts){const part=(c.leg==='s'?side:-side)<0?0:1,at=Math.abs(p-c.p)<.5/n;let end=c.to??c.p;for(const x of spec.contacts)if(x.p>c.p&&x.leg===c.leg&&x.surface===c.surface&&(x.p-c.p)*spec.seconds<C.CONTACT_CARRY){end=Math.max(end,x.p);break;}
+  for(const c of allc(spec)){const part=(c.leg==='s'?side:-side)<0?0:1,at=Math.abs(p-c.p)<.5/n;let end=c.to??c.p;for(const x of allc(spec))if(x.p>c.p&&x.leg===c.leg&&x.surface===c.surface&&(x.p-c.p)*spec.seconds<C.CONTACT_CARRY){end=Math.max(end,x.p);break;}
    if(at)run.hits.push({p:c.p,part,gap:c1.d[part],c,i:run.frames.length-1});
    // A20 is read on the first frame AT OR AFTER the touch (a touch falls between two frames; on the frame before it the ball still has its old velocity and the boot is on its way in)
    const first=p>=c.p-1e-9&&lastP<c.p-1e-9;if(!first&&!(p>c.p&&p<=end+1e-9))continue;const d=drawn(b,part,c.surface);
@@ -118,8 +124,8 @@ function playMove(type,side,dt){
  // the viewer's run-out: the end velocity of the root decays by exp(-2.4 t) for TAIL_S; the ball rolls on at SKILL_ROLL_DECEL (dec4g)
  const v={x:(at.x-prev.x)/dt,z:(at.z-prev.z)/dt,bx:(ball.x-prevB.x)/dt,bz:(ball.z-prevB.z)/dt};
  // (dec4i) the burst run-out (librarySkillMoves skillRunOut: the bean accelerates onto the ball's line, ends when it has caught up)
- const ro=S.skillRunOut?{x:at.x,z:at.z,vx:v.x,vz:v.z,bx:ball.x,bz:ball.z,bvx:v.bx,bvz:v.bz,t:0,face:m.facing??0,tmax:S.skillRunOutMax?.(type)}:null;
- for(let t=0;ro?!S.skillRunOutDone(ro):t<TAIL_S;t+=dt){el+=dt;if(ro){S.skillRunOut(ro,dt);at.x=ro.x;at.z=ro.z;ball.x=ro.bx;ball.z=ro.bz;m.facing=ro.face;}else{const k=Math.exp(-dt*2.4);at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;if(S.skillRollTail)S.skillRollTail(v,dt);ball.x+=v.bx*dt;ball.z+=v.bz*dt;if(!S.skillRollTail){v.bx*=k;v.bz*=k;}}const p=1+(t+dt)/spec.seconds;
+ const ro=END>1?null:S.skillRunOut?{x:at.x,z:at.z,vx:v.x,vz:v.z,bx:ball.x,bz:ball.z,bvx:v.bx,bvz:v.bz,t:0,face:m.facing??0,tmax:S.skillRunOutMax?.(type)}:null;
+ for(let t=0;END>1?false:ro?!S.skillRunOutDone(ro):t<TAIL_S;t+=dt){el+=dt;if(ro){S.skillRunOut(ro,dt);at.x=ro.x;at.z=ro.z;ball.x=ro.bx;ball.z=ro.bz;m.facing=ro.face;}else{const k=Math.exp(-dt*2.4);at.x+=v.x*dt;at.z+=v.z*dt;v.x*=k;v.z*=k;if(S.skillRollTail)S.skillRollTail(v,dt);ball.x+=v.bx*dt;ball.z+=v.bz*dt;if(!S.skillRollTail){v.bx*=k;v.bz*=k;}}const p=1+(t+dt)/spec.seconds;
   r.update(at.x,at.z,dt,el,false,m);measure(run,b,ball,0,p,'run-out');snap(run,b,p,ball,{support:0,heading:S.skillFrame(type,1,side).heading,root:{...at}});
   if(TRACE===type&&side===TSIDE&&dt>.01&&Math.round(t/dt)%(TSTEP*2)===0&&p>=FROM&&p<=TO)trace(b,p,0);}
  r.dispose();return run;
@@ -141,7 +147,7 @@ function segseg(p1,q1,p2,q2){const d1=new T.Vector3().subVectors(q1,p1),d2=new T
  return new T.Vector3().copy(p1).addScaledVector(d1,s).sub(new T.Vector3().copy(p2).addScaledVector(d2,t)).length();}
 const hd=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),mmf=v=>(v*1000).toFixed(0);
 function motionChecks(kind,k,side,run,fail){
- const F=run.frames,spec=kind==='move'?S.SKILL_MOVES[k]:null,sec=spec?spec.seconds:SO.SOLO_SKILLS[k].rep.seconds,out={};
+ const F=run.frames,spec=kind==='move'?SPEC(k):null,sec=spec?spec.seconds:SO.SOLO_SKILLS[k].rep.seconds,out={};
  // A5 pops
  const lim={pelvis:.008,head:.012,hand:.025,knee:.035,ank:.035},pop={v:0};
  for(let i=1;i<F.length-1;i++)for(const j of Object.keys(lim))for(const [a,q,c] of (Array.isArray(F[i][j])?[0,1].map(s=>[F[i-1][j][s],F[i][j][s],F[i+1][j][s]]):[[F[i-1][j],F[i][j],F[i+1][j]]])){
@@ -158,7 +164,7 @@ function motionChecks(kind,k,side,run,fail){
   out.A19=worst*DT<=.1?'':`nothing moves for ${(worst*DT).toFixed(2)} s up to p ${at.toFixed(2)}`;}
  // A7 ball continuity (speed jump > 1 m/s per step away from a contact)
  const sp=F.map((f,i)=>i?d3(f.ball,F[i-1].ball)/DT:0);
- if(spec){let bad='';for(let i=2;i<F.length;i++){const dv=sp[i]-sp[i-1];if(Math.abs(dv)>1&&!spec.contacts.some(c=>Math.abs(F[i].p-c.p)*sec<=2.2*DT)){bad=`ball speed ${sp[i-1].toFixed(1)} -> ${sp[i].toFixed(1)} m/s at p ${F[i].p.toFixed(3)} with no touch`;break;}}out.A7=bad;}
+ if(spec){let bad='';for(let i=2;i<F.length;i++){const dv=sp[i]-sp[i-1];if(Math.abs(dv)>1&&!allc(spec).some(c=>Math.abs(F[i].p-c.p)*sec<=2.2*DT)){bad=`ball speed ${sp[i-1].toFixed(1)} -> ${sp[i].toFixed(1)} m/s at p ${F[i].p.toFixed(3)} with no touch`;break;}}out.A7=bad;}
  // A2 limb-limb (radii with the drawn limb look: calf + 7.7 %, thigh + 22 % at the hip tapering to + 10 % at the knee): shins (r 50 mm), boots (ankle to toe, r 50), knees (r 55): the two legs never overlap; a hand (r 45) never enters a thigh's line (knee to pelvis side, r 70)
  {let worst=0,at='';const chk=(d,need,what,p)=>{if(need-d>worst){worst=need-d;at=`${what} overlap ${mmf(need-d)} mm at p ${p.toFixed(3)}`;}};
   for(const f of F){if(f.p>1)break;chk(segseg(f.knee[0],f.ank[0],f.knee[1],f.ank[1]),SHIN2,'shin / shin',f.p);chk(d3(f.knee[0],f.knee[1]),.11,'knee / knee',f.p);chk(segseg(f.ank[0],f.toe[0],f.ank[1],f.toe[1]),.1,'boot / boot',f.p);
@@ -172,6 +178,21 @@ function motionChecks(kind,k,side,run,fail){
  {let worst=0,at=0;for(const leg of [0,1]){let ref=null,n=0;for(let i=1;i<F.length;i++){const f=F[i];if(f.p>1)break;
    if(f.support!==(leg?1:-1)||f.ank[leg].y>.085){ref=null;n=0;continue;}if(++n<3)continue;if(!ref){ref=f.ank[leg];continue;}const d=hd(f.ank[leg],ref);if(d>worst){worst=d;at=f.p;}}}
   out.A4=worst<=.01?'':`support boot drifts ${mmf(worst)} mm (p ${at.toFixed(2)})`;}
+ // (dec4m) A24 gait foot skate in the solved run-out (p > 1, the touches in the gait): a boot down on the grass (ankle <= 85 mm for 3+
+ // frames) stays where it landed (<= 15 mm; the heel-toe roll lifts the ankle above 85 mm before the boot leaves). Window: from 0.3 s
+ // before the first touch in the gait to the end (the plain run's own floor is 7 mm; the hand-back glide right after p 1, 30-42 mm
+ // before dec4m too, is reported by --report as 'A24 hand-back' and not gated here)
+ {const g0=Math.min(...allc(spec).filter(c=>c.gait).map(c=>c.p))-.3/sec;let worst=0,at=0,hb=0,hbAt=0;for(const leg of [0,1]){let ref=null,n=0;for(let i=1;i<F.length;i++){const f=F[i];if(f.p<=1){ref=null;n=0;continue;}
+   if(f.ank[leg].y>.085){ref=null;n=0;continue;}if(++n<3)continue;if(!ref){ref=f.ank[leg];continue;}const d=hd(f.ank[leg],ref);if(f.p<g0){if(d>hb){hb=d;hbAt=f.p;}}else if(d>worst){worst=d;at=f.p;}}}
+  // REPORTED, NOT GATED (dec4m): every built move reads 28-32 mm here and read 30-42 mm over its run-out before the touches in the gait
+  // existed (the plain run: 7 mm), so it is an open run-out defect, not this feature's; printed with --report / --a24
+  if(hb>.015)run.handBack={hb,hbAt};if(worst>.015&&(REPORT||process.argv.includes('--a24'))&&run.dt>.01)a24Rows.push(`${k} ${run.side>0?'+1':'-1'} A24 (not gated): run-out boot skates ${mmf(worst)} mm on the grass (p ${at.toFixed(3)})${hb>.015?`; hand-back glide ${mmf(hb)} mm (p ${hbAt.toFixed(3)})`:''}`);}
+ // (dec4m) A23 ball under control: from the first touch in the gait to the clip's end the ball stays within 0.9 m of the hips and
+ // AHEAD of them (along the bean's heading), and at the last frame within UNDER_END of the hips (centre, horizontal)
+ {const g=allc(spec).filter(c=>c.gait).map(c=>c.p),p0=g.length?Math.min(...g):Infinity;let far=0,farAt=0,behind='',last=null;
+  for(const f of F){if(f.p<p0-1e-9)continue;const dx=f.ball.x-f.pelvis.x,dz=f.ball.z-f.pelvis.z,d=Math.hypot(dx,dz),h=(f.heading??0)+0;if(d>far){far=d;farAt=f.p;}
+   if(!behind&&dx*Math.sin(h)+dz*Math.cos(h)<=0)behind=`the ball is behind the hips at p ${f.p.toFixed(3)}`;last=d;}
+  if(Number.isFinite(p0)){run.ctl={far,farAt,last};out.A23=far>.9?`ball ${mmf(far)} mm from the hips at p ${farAt.toFixed(3)} (max 900)`:behind?behind:last>UNDER_END?`ball ${mmf(last)} mm from the hips at the clip's end (max ${mmf(UNDER_END)})`:'';}}
  // A6 turn rate
  {let worst=0,at=0,swap='';for(let i=1;i<F.length;i++){if(F[i].p>1)break;const rate=Math.abs(F[i].heading-F[i-1].heading)/DT;if(rate>worst){worst=rate;at=F[i].p;}if(F[i].support!==F[i-1].support&&rate>200*Math.PI/180)swap=`support swap at p ${F[i].p.toFixed(2)} while turning ${(rate*180/Math.PI).toFixed(0)} deg/s`;}
   out.A6=worst>540*Math.PI/180?`turn ${(worst*180/Math.PI).toFixed(0)} deg/s at p ${at.toFixed(2)}`:swap;}
@@ -180,17 +201,17 @@ function motionChecks(kind,k,side,run,fail){
  for(const h of run.hits){const i=h.i,c=h.c;if(i<1||i+2>=F.length)continue;const leg=h.part,a=F[i].ank[leg],a0=F[i-1].ank[leg];
   const vx=(F[i+2].ball.x-F[i].ball.x)/(2*DT),vz=(F[i+2].ball.z-F[i].ball.z)/(2*DT),v=Math.hypot(vx,vz),bx=(a.x-a0.x)/DT,bz=(a.z-a0.z)/DT,bs=Math.hypot(bx,bz);
   if(v>.3){const along=(bx*vx+bz*vz)/v,ratio=along/v,cos=bs>1e-6?along/bs:0;if(ratio<.8||ratio>1.3||cos<(c.surface==='sole'?.5:.7))out.A8=out.A8||`touch p ${c.p}: boot ${bs.toFixed(1)} m/s (${along.toFixed(1)} along the exit, cos ${cos.toFixed(2)}) vs ball ${v.toFixed(1)} m/s`;}
-  const next=Math.min(...spec.contacts.filter(x=>x.p>c.p+1e-6).map(x=>x.p),9);
+  const next=Math.min(...allc(spec).filter(x=>x.p>c.p+1e-6).map(x=>x.p),9);
   for(let q=i+1;q<F.length&&F[q].p<next&&d3(F[q].ball,F[i].ball)<.5;q++){const d=d3(F[q].ank[leg],F[q].ball);if(d<R+.068){out.A9=out.A9||`after the touch p ${c.p} the ankle is ${mmf(d)} mm from the ball centre at p ${F[q].p.toFixed(3)} (min ${mmf(R+.07)})`;break;}}
   const M=F[i].boot[leg],px=F[i].bl.x-M[0][3],py=F[i].bl.y-M[1][3],pz=F[i].bl.z-M[2][3],loc=[0,1,2].map(col=>M[0][col]*px+M[1][col]*py+M[2][col]*pz),off=S.skillSurfaceOffset(c.surface,leg?1:-1),e=Math.hypot(loc[0]-off[0],loc[1]-off[1],loc[2]-off[2]);
   if(process.argv.includes('--a10')&&side>0){const yawOf=Math.atan2(M[0][2],M[2][2])-F[i].heading*0,pit=Math.asin(-M[1][2]);console.log(`a10 ${k} p ${c.p} ${c.surface}: ball in the drawn boot frame ${loc.map(mmf).join(' ')} | authored ${off.map(mmf).join(' ')} | miss ${mmf(e)} mm | boot yaw (root) ${(Math.atan2(M[0][2],M[2][2])*57.3).toFixed(1)} pitch ${(pit*57.3).toFixed(1)} roll ${(Math.asin(M[1][0])*57.3).toFixed(1)} authored yaw ${(S.skillFootYaw(k,c.p,c.leg)*57.3).toFixed(1)}`);}
   if(e>.04)out.A10=out.A10||`touch p ${c.p}: the ball is ${mmf(e)} mm from the ${c.surface} of the boot`;}
  // A11 live ball before the first touch
- {const first=Math.min(...spec.contacts.map(c=>c.p),1);let dead=0,n=0;for(let i=1;i<F.length;i++){if(F[i].p>1)break;n++;if(F[i].p<first&&sp[i]<.05)dead++;}out.A11=dead/n<=.15?'':`ball dead for ${(dead/n*100).toFixed(0)} % of the move before the first touch`;}
+ {const first=Math.min(...allc(spec).map(c=>c.p),1);let dead=0,n=0;for(let i=1;i<F.length;i++){if(F[i].p>1)break;n++;if(F[i].p<first&&sp[i]<.05)dead++;}out.A11=dead/n<=.15?'':`ball dead for ${(dead/n*100).toFixed(0)} % of the move before the first touch`;}
  if(arg('def')===k&&side>0)for(const f of F)if(f.def&&Math.round(f.p*200)%8===0)console.log(`def p ${f.p.toFixed(2)} ball ${f.ball.x.toFixed(2)} ${f.ball.z.toFixed(2)} | def ${f.def.x.toFixed(2)} ${f.def.z.toFixed(2)} | root ${f.root.x.toFixed(2)} ${f.root.z.toFixed(2)} | def-ball ${hd(f.def,f.ball).toFixed(2)} def-root ${hd(f.def,f.root).toFixed(2)}`); // --def=<move>: the defender against the ball and the attacker
  // A13 the defender challenges, A14 ends beaten
  {let min=9;for(const f of F)if(f.def)min=Math.min(min,hd(f.def,f.ball));const e=F.findLast(f=>f.p<=1);
-  out.A13=k==='nutmeg'||min<=.6?'':`the defender never comes within 0.6 m of the ball (closest ${min.toFixed(2)} m)`;
+  out.A13=k==='nutmeg'||LAB.includes(k)||min<=.6?'':`the defender never comes within 0.6 m of the ball (closest ${min.toFixed(2)} m)`;
   out.A14=e.def&&hd(e.def,e.ball)<=hd(e.root,e.ball)?`at the end the defender is nearer the ball (${hd(e.def,e.ball).toFixed(2)} m) than the attacker`:'';}
  return out;
 }
@@ -206,8 +227,8 @@ function motionChecks(kind,k,side,run,fail){
 // (cosine >= 0.5 with the boot's ground velocity; a boot moving < 0.3 m/s may only block: the ball leaves no faster than it came).
 const A22_LIM={up:.05,side:.3,max:1.5,min:.2,tol:.05,rest:.02,patch:.0015};
 function ballTruth(kind,k,side,run){
- const F=run.frames,dt=run.dt,spec=kind==='move'?S.SKILL_MOVES[k]:null,clip=spec?null:SO.SOLO_SKILLS[k].rep,sec=spec?spec.seconds:clip.seconds,L=A22_LIM,G=R+.005;
- const ends=spec?spec.contacts.map(c=>{let e=c.to??c.p;for(const x of spec.contacts)if(x.p>c.p&&x.leg===c.leg&&(x.p-c.p)*sec<C.CONTACT_CARRY)e=Math.max(e,x.p);return [c.p*sec,e*sec,c];}):[];
+ const F=run.frames,dt=run.dt,spec=kind==='move'?SPEC(k):null,clip=spec?null:SO.SOLO_SKILLS[k].rep,sec=spec?spec.seconds:clip.seconds,L=A22_LIM,G=R+.005;
+ const ends=spec?allc(spec).map(c=>{let e=c.to??c.p;for(const x of allc(spec))if(x.p>c.p&&x.leg===c.leg&&(x.p-c.p)*sec<C.CONTACT_CARRY)e=Math.max(e,x.p);return [c.p*sec,e*sec,c];}):[];
  const touching=t=>spec?ends.some(([a,b])=>t>=a-2*dt-1e-9&&t<=b+2*dt+1e-9):[t-dt,t,t+dt].some(q=>C.soloContactMask(clip.def.beats,clip.def.starts,q,side));
  const v=F.map((f,i)=>i&&f.ball&&F[i-1].ball&&f.ball.y<=G&&F[i-1].ball.y<=G?{x:(f.ball.x-F[i-1].ball.x)/dt,z:(f.ball.z-F[i-1].ball.z)/dt}:null);
  const bad={};const note=(id,val,p,msg)=>{if(!bad[id]||val>bad[id].val)bad[id]={val,p,msg};};
@@ -254,13 +275,14 @@ const KNOWN={
  crossover:{fails:['A1', 'A2', 'A5', 'A19'],pen:39},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
 };
-const A5TAB=process.argv.includes('--a5tab'),a5Rows=[],a22Rows=[];
+const A5TAB=process.argv.includes('--a5tab'),a5Rows=[],a22Rows=[],a24Rows=[];
 const mm=d=>d===Infinity?'   -':(d*1000).toFixed(0).padStart(4),surfRows=[],rateRows=[],rows=[],fails=[],json={},verdict=[],ratchet=[];
-const moves=[...GROUND.map(k=>['move',k]),...SO.SOLO_SKILL_IDS.map(k=>['solo',k])].filter(([,k])=>!ONLY||ONLY.includes(k));
+// (dec4m) the LAB dribble runs with --lab (it does not pass yet: resume-dec4m/HANDOFF.md)
+const moves=[...GROUND.map(k=>['move',k]),...(process.argv.includes('--lab')||ONLY?.some(k=>LAB.includes(k))?LAB.map(k=>['move',k]):[]),...SO.SOLO_SKILL_IDS.map(k=>['solo',k])].filter(([,k])=>!ONLY||ONLY.includes(k));
 for(const [kind,k] of moves){const perSide={},bad=new Set();
  for(const side of [1,-1]){
   const runs=[DT,1/240].map(dt=>kind==='move'?playMove(k,side,dt):playSolo(k,side,dt)),tag=`${k} ${side>0?'+1':'-1'}`,fail=(id,msg)=>{fails.push(`${tag} ${id}: ${msg}`);bad.add(id);};
-  if(RATE&&side>0&&kind==='move'){let m=0,at=0,all=0;const A=runs[0].frames,Bf=runs[1].frames,sp=S.SKILL_MOVES[k];for(let i=0;i<A.length&&i*4<Bf.length;i++)for(const l of [0,1]){const d=d3(A[i].ank[l],Bf[i*4].ank[l]);if(A[i].p<=1&&d>all)all=d;if(sp.contacts.some(c=>((c.leg==='s'?1:-1)<0?0:1)===l&&A[i].p>=c.p-.12/sp.seconds&&A[i].p<=(c.to??c.p)+.05/sp.seconds)&&d>m){m=d;at=A[i].p;}}console.log(`rate ${k}: touching boot within 0.12 s of its contacts: 1/60 s vs 1/240 s differ by up to ${mmf(m)} mm (p ${at.toFixed(3)}); any ankle over the move ${mmf(all)} mm`);} // --rate: step-rate independence of the solved boots
+  if(RATE&&side>0&&kind==='move'){let m=0,at=0,all=0;const A=runs[0].frames,Bf=runs[1].frames,sp=SPEC(k);for(let i=0;i<A.length&&i*4<Bf.length;i++)for(const l of [0,1]){const d=d3(A[i].ank[l],Bf[i*4].ank[l]);if(A[i].p<=1&&d>all)all=d;if(sp.contacts.some(c=>((c.leg==='s'?1:-1)<0?0:1)===l&&A[i].p>=c.p-.12/sp.seconds&&A[i].p<=(c.to??c.p)+.05/sp.seconds)&&d>m){m=d;at=A[i].p;}}console.log(`rate ${k}: touching boot within 0.12 s of its contacts: 1/60 s vs 1/240 s differ by up to ${mmf(m)} mm (p ${at.toFixed(3)}); any ankle over the move ${mmf(all)} mm`);} // --rate: step-rate independence of the solved boots
   const worst=(slot,i)=>runs.map(r=>r[slot][i]).reduce((a,b)=>b.d<a.d?b:a);
   let wf={d:Infinity},wfi=0,wt={d:Infinity},wti=0,wi={d:Infinity},wii=0;
   for(let i=0;i<7;i++){const f=worst('free',i),t=worst('touch',i),id=worst('idle',i);if(f.d<wf.d){wf=f;wfi=i;}if(t.d<wt.d){wt=t;wti=i;}if(id.d<wi.d){wi=id;wii=i;}
@@ -309,6 +331,7 @@ if(process.argv.includes('--surf'))console.log('\nA21, the touching boot at its 
 if(process.argv.includes('--surf'))console.log('\nA20, the touch as drawn (1/60 s run):\n'+surfRows.join('\n'));
 if(process.argv.includes('--known'))console.log(moves.map(([,k])=>` ${k}:{fails:[${json[k].fails.sort((a,b)=>+a.slice(1)-+b.slice(1)).map(x=>`'${x}'`).join(', ')}],pen:${Math.max(json[k+' +1'].pen,json[k+' -1'].pen)>0?Math.ceil(Math.max(json[k+' +1'].pen,json[k+' -1'].pen))+2:0}},`).join('\n'));
 if(process.argv.includes('--a22'))console.log('\nA22 ball truth between touches (60 fps; 240 fps when it differs):\n'+a22Rows.join('\n'));
+if(a24Rows.length)console.log('\n'+a24Rows.join('\n'));
 if(A5TAB)console.log('\nA5 table (max residual mm from the neighbours\' midpoint per frame; limits at 60 fps knee / ankle 35, pelvis 8, head 12):\n'+a5Rows.join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));
 if(REPORT){console.log(`\n${fails.length} check failures`+(process.argv.includes('--quiet')?'':':\n'+fails.join('\n')));}
