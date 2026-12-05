@@ -686,9 +686,9 @@ const MOVES:Record<SkillMove,MoveDef>={
     // (polish 5) ONE swing: the wind-up reaches the top at .35 and floats there to .375 (still moving a little: not a statue), the leg
     // drives down and forward in 0.10 s and checks at .44 with the toe just short of the back of the ball, a little to its outside;
     // from there the same boot goes straight round the outside and its inside takes the ball at .5 (0.10 s after the check: no wait).
-    s:{w:[0,1,.72,1,.8,0],x:[0,.12,.27,.12,.365,.14,.415,.15,.44,.18,.46,.22,.5,PIN,.6,.2],
+    s:{w:[0,1,.72,1,.8,0],x:[0,.12,.27,.12,.365,.2,.415,.32,.44,.34,.47,.3,.5,PIN,.6,.2],
     z:[0,0,.07,.02,.13,.05,.27,-.22,.35,-.6,.375,-.62,.4,-.5,.425,-.24,.44,-.15,.46,-.1,.5,PIN,.6,.3],
-    lift:[0,0,.07,.12,.13,0,.27,0,.35,.58,.375,.6,.4,.44,.425,.17,.44,.11,.46,.1,.5,PIN,.55,.06,.6,0],toe:[.27,0,.35,.7,.375,.7,.44,.4,.5,0],
+    lift:[0,0,.07,.12,.13,0,.27,0,.35,.6,.375,.63,.4,.5,.425,.2,.44,.11,.46,.1,.5,PIN,.55,.06,.6,0],toe:[.27,0,.35,.7,.375,.7,.44,.4,.5,0],
     yaw:[.445,0,.49,-.95,.5,-.95,.6,-.1,.68,0]},
     // (batch3d) margin at the cut: the boot turned further (yaw -.95, was -.62) and the hips a little higher (pelvisDrop .1 at .5, was
     // .15): the kicking shin clears the ball by 14 mm (was 5); the run-out touch a touch further out (tail gap .53, was .5): >= 10 mm
@@ -697,7 +697,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       pelvisYaw:[0,0,.27,0,.35,.4,.375,.4,.445,0,.5,-.1,.6,-.25,1,0],torsoYaw:[0,0,.27,0,.35,-.38,.375,-.38,.445,.18,.5,-.1,.6,-.35,.8,0],torsoRoll:[0,0,.35,.18,.375,.18,.445,.05,.5,.15,.6,.25,.75,.08,1,0],chestArch:[.27,0,.35,.16,.375,.16,.445,0]},
     // wind-up: the standing-side arm forward and out with a soft elbow, the kicking-side arm back and lower; they swap on the downswing
     armS:{w:[0,1,.7,1,.84,0],sx:[0,-.15,.09,.05,.2,-.6,.27,-.25,.35,.7,.375,.7,.445,-.4,.5,.1,.6,.25,.7,-.35],sz:[0,1.3,.13,1.15,.2,.65,.3,.7,.375,.7,.445,.6,.52,1.0,.62,.95,.75,1.05],el:[0,-2.1,.09,-2.15,.2,-1.7,.27,-1.2,.35,-.6,.375,-.6,.445,-.9,.52,-1.5,.62,-1.4,.75,-1.7]},
-    armO:{w:[0,1,.7,1,.84,0],sx:[0,-.15,.09,-.6,.2,.2,.27,.05,.35,-.6,.375,-.6,.445,.35,.5,-.1,.6,-.1,.7,.45],sz:[0,.45,.2,.55,.3,.95,.35,1.1,.375,1.1,.445,.9,.52,1.1,.62,1.5,.75,1.4],el:[0,-1.6,.09,-1.6,.2,-1.95,.27,-1.1,.35,-.35,.375,-.35,.445,-.9,.52,-1.6,.62,-2.15,.75,-2.1]},
+    armO:{w:[0,1,.7,1,.84,0],sx:[0,-.15,.09,-.6,.2,.2,.27,.05,.35,-.6,.375,-.6,.445,.35,.5,-.1,.6,-.1,.7,.45],sz:[0,.45,.2,.55,.3,.95,.35,1.2,.375,1.3,.41,1.3,.445,1.0,.52,1.1,.62,1.5,.75,1.4],el:[0,-1.6,.09,-1.6,.2,-1.95,.27,-1.1,.35,-.35,.375,-.35,.445,-.9,.52,-1.6,.62,-2.15,.75,-2.1]},
     armRun:{sx:-.1,sz:1.1,el:-1.7,amp:.5,elS:.3,rest:[-.1,1.0,-1.55],settle:.12},
     stops:[0,.13,.27], // the strides land; THE CHECK: the swing stops short of the ball for one beat, then the cut
     flow:true,entryV:[0,1.8],heading:[0,0,.5,0,.54,-.2,.64,-.75,1,-.8],travelX:[0,0,.4,0,.5,.09,1.3,-.75],travelZ:[0,0,.13,.27,.27,.54,.5,.6,1.3,1.67],

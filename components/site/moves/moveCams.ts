@@ -46,7 +46,7 @@ Object.assign(MOVE_CAM,{roulette:{view:'side',adj:{side:{dt:-3.4,phi:1.15}}}} sa
 // eases round to the kicking side (dt .4) so the pushing-off standing leg does not hide the ball in the run-out.
 // (batch3d) margin at the cut: the camera eases back toward behind (dt .65) for the cut itself (.47-.53: the shin no longer
 // hides the ball, 81 % visible at the touch, was 70 %), then on round to the kicking side as before.
-Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:-1,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.2,0,0],[.245,-.15,-.05],[.3,0,0],[.36,.4,.2],[.42,.95,.4],[.47,.65,.45],[.53,.65,.45],[.6,1.1,.45],[.7,1.4,.35]]}}} satisfies Partial<Record<SkillMove,Cam>>);
+Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:-1,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.2,0,0],[.245,-.15,-.05],[.3,0,.1],[.36,.4,.55],[.42,.95,.55],[.47,.65,.45],[.53,.65,.45],[.6,1.1,.45],[.7,1.4,.35]]}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (batch3a) drag back: a HIGH SIDE view on the dragging foot's side (side, phi 1). (batch3d, al gated on the whole clip) From the
 // side the near forearm lay across the near thigh on ~99 frames whatever the arms did (a high side camera projects the near arm down
 // onto the legs). Now keyed: the REAR QUARTER (dt 1.2) for the sole on the ball, the roll and the start of the turn (the arms out
