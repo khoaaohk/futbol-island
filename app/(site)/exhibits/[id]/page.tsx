@@ -12,6 +12,8 @@ import {breadcrumbLd,creativeWorkLd,firstSentence,ogPath,pageMeta,fullDescriptio
 import {ExhibitStamp,ExhibitTileGroup,Hero,isDated,StoryTimeline} from '@/components/site/cards/CardParts';
 import styles from '../../site.module.css';
 import {libraryCrumbs} from '@/lib/site/libraryPath';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
+import {EXHIBIT_EXAMPLES} from '@/lib/site/exhibitExamples';
 
 /** One museum case as plain text: era, facts, the experience's story text and the sources (titles only, no outside links).
  *  Nov 17 2026 (visual pass, AUDIT.md #8): the share picture as the hero <img>, a year / gallery stamp, the story as a vertical
@@ -49,6 +51,7 @@ export default function ExhibitPage({params}:{params:{id:string}}){
   {e.story.length>0&&<section className={styles.section} aria-labelledby="story"><h2 className={`${styles.h2} ${tgt.target}`} id="story">The story</h2>
    {timeline?<StoryTimeline lines={e.story}/>:<ul>{e.story.map((s,i)=><li key={i}>{s.head&&<b>{s.head}: </b>}{s.text}</li>)}</ul>}
   </section>}
+  {EXHIBIT_EXAMPLES[e.id]&&<RuleExtraSection x={EXHIBIT_EXAMPLES[e.id]}/>/* Dec 4 2026 (owner-delegated decision A): this case's own section (lib/site/exhibitExamples.ts) */}
   <section className={styles.card} aria-labelledby="game"><h2 className={`${styles.h2} ${tgt.target}`} id="game">Take it to your game</h2><p>{e.forYourGame}</p></section>
   {e.sources.length>0&&<section className={styles.section} aria-labelledby="sources"><h2 className={`${styles.h3} ${tgt.target}`} id="sources">Sources</h2>
    <ul className={styles.caption}>{e.sources.map(s=><li key={s.url}>{s.title}</li>)}</ul>
