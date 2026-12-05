@@ -76,7 +76,7 @@ const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 const herm=(p0:number,v0:number,p1:number,v1:number,u:number,dur:number)=>{const u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*p0+(u3-2*u2+u)*v0*dur+(-2*u3+3*u2)*p1+(u3-u2)*v1*dur;};
 const cA:V3={x:0,y:0,z:0},cB:V3={x:0,y:0,z:0},kA:TrickLeg={x:0,y:0,z:0,toe:0,w:1},kB:TrickLeg={x:0,y:0,z:0,toe:0,w:1};
 let ctxKey=-1;const cc:Ctx={legs:1,pelvisY:REF.pelvisY};
-const useCtx=(ctx:TrickCtx)=>{const k=ctx.legs*1e4+ctx.pelvisRest;if(k!==ctxKey){ctxKey=k;cc.legs=ctx.legs;cc.pelvisY=pelvisOf(ctx);}return cc;};
+const ctxFor=(ctx:TrickCtx)=>{const k=ctx.legs*1e4+ctx.pelvisRest;if(k!==ctxKey){ctxKey=k;cc.legs=ctx.legs;cc.pelvisY=pelvisOf(ctx);}return cc;};
 const wrap=(x:number,T:number)=>((x%T)+T)%T;
 /** Index of the touch whose flight holds cycle time c. */
 const flightAt=(J:JuggleClip,c:number)=>{let i=J.t.length-1;while(i>0&&J.t[i]>c)i--;return i;};
@@ -118,7 +118,7 @@ function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
 }
 /** Pose + ball at clip time τ (0..T). Writes into `out`. */
 export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:TrickFrame):TrickFrame{
- const c=useCtx(ctx),T=J.T,cy=wrap(τ+J.shift,T),pose=out.pose,ball=out.ball;
+ const c=ctxFor(ctx),T=J.T,cy=wrap(τ+J.shift,T),pose=out.pose,ball=out.ball;
  stancePose('stand',ctx,pose);pose.pelvisY=c.pelvisY;
  const i=ballAt(J,cy,side,ball);
  const y0=legAt(J,cy,side,-1,pose.legs[0]),y1=legAt(J,cy,side,1,pose.legs[1]);
