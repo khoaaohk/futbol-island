@@ -15,7 +15,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
 /* Dec 3 2026 (push 3, rc-lag3): raw JS 7460 -> 7475 KB (measured 7462; push 2 = 7448: +14 KB = lag_rt target sets + lag_noblock wrapper + lag_music prepare). Gzip 2600 -> 2610 KB (final build .next-rclag3b with vsync2: 2600.x KB, push 2 = 2594: +6 KB). */
 /* Dec 3 2026 (push 5, rc-lag5): raw JS 7475 -> 7500 KB (measured 7487 in .next-rclag5: +12 KB = lag_loadwarm (loadWarm.ts), ?shader_salt (shaderSalt.ts), noblock3 batching; all dark). Gzip 2610 -> 2620 KB (measured 2609). */
 /* Dec 3 2026 (push 8, rc-lag8): raw JS 7500 -> 7525 KB (measured 7507 in .next-rclag8; push 6 = 7488: +19 KB = lag_shore's sliced shore steps + the shore-field decoder (islandShore.ts, shoreFieldCodec.ts), shipped dark) + the arcade exit. Gzip 2620 -> 2630 KB (measured 2617). */
-const JS_GZIP_BUDGET_KB=2630,JS_RAW_BUDGET_KB=7525;
+/* Dec 4 2026 (push 12, rc-lag15): raw JS 7525 -> 7545 KB (measured 7526 in .next-rclag15; push 11 = 7522: +4 KB = lag_load2 a/b/c (lib/graphics/load2.ts, shipped dark) + the wat beacon). Gzip unchanged (measured 2624). */
+const JS_GZIP_BUDGET_KB=2630,JS_RAW_BUDGET_KB=7545;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
