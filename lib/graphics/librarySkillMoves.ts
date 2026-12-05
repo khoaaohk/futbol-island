@@ -155,6 +155,12 @@ type MoveDef={
   spec:SkillSpec;s?:LegDef;o?:LegDef;
   /** Weight-bearing leg over progress: +1 = the other (o) leg, −1 = the active (s) leg, 0 = none (gait). Stepwise. */
   hold?:K;body:Body;armS?:ArmDef;armO?:ArmDef;
+  /** (dec4u, audit dec4g: the outside cut's near forearm hanging across the thigh in the hand-over into the run gait) The move's own
+   *  arms OWN the lead-in, the hand-over after p 1 and the run-out to the clip's hold frame: a bent sprint swing driven by the rig's
+   *  gait phase (opposite the legs, the gait's own phase law), centre sx / out sz / elbow el, swing amp (+ = back) and elbow swing
+   *  elS; over the last `settle` s before the clip end it calms to `rest` [sx, sz, el]. The keyed armS / armO blend over it by
+   *  their own weight. Library rig only (libraryPlayer's `runArm`); a move without it keeps the run gait's arms. */
+  armRun?:{sx:number;sz:number;el:number;amp:number;elS:number;rest:[number,number,number];settle:number};
   heading?:K;travelX?:K;travelZ?:K;ball?:BallKey[];squash?:[number,number][];
   /** (Maths phase 1) HOLD flags: key times every pose channel reaches at rest (zero velocity), e.g. a sole held on the ball. */
   stops?:number[];
@@ -587,8 +593,9 @@ const MOVES:Record<SkillMove,MoveDef>={
     // (from Behind it read as a straight wing). Free arm in the run-out: up and forward (sz .45, el -1.6), not across its thigh.
     // Both arms keep full weight to p 1 (bent, hand above the hip) and hand over to the gait in the pose's own 0.15 s fade: with
     // the old .8-1 weight fade the near arm hung straight down beside the leg at p .95-1.1 (acceptance dec4t, first build)
-    armS:{w:[0,0,.15,1],sx:[0,0,.22,.1,.36,-.05,.5,-.3,.6,-.2,.75,-.2,.9,.2,1,.35],sz:[0,.25,.22,1.25,.36,1.3,.5,2.3,.75,2.3,.9,1.3,1,1.0],el:[0,-1.2,.22,-1.75,.36,-1.75,.5,-1.6,.6,-1.5,.75,-1.6,.9,-2.0,1,-2.2]},
-    armO:{w:[0,0,.15,1],sx:[0,0,.4,-.3,.58,-.55,.85,.1,1,-.3],sz:[0,.25,.42,.45,.62,.3,.85,.45,1,.3],el:[0,-1.2,.42,-1.0,.6,-1.45,.85,-1.6,1,-1.5]},
+    armS:{w:[0,0,.15,1],sx:[0,0,.22,.1,.36,-.05,.5,-.3,.6,-.2,.75,-.2,.9,0,1,-.1],sz:[0,.25,.22,1.25,.36,1.3,.5,2.3,.75,2.3,.9,1.45,1,1.4],el:[0,-1.2,.22,-1.75,.36,-1.75,.5,-1.6,.6,-1.5,.75,-1.6,.9,-2.0,1,-2.1]},
+    armO:{w:[0,0,.15,1],sx:[0,0,.4,-.25,.5,.2,.62,.4,.75,.3,.88,-.1,1,-.3],sz:[0,.25,.42,.45,.62,.5,.75,.6,.88,.45,1,.3],el:[0,-1.2,.42,-1.0,.6,-1.35,.85,-1.6,1,-1.5]},
+    armRun:{sx:-.25,sz:1.2,el:-1.75,amp:.35,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},
     flow:true,runOut:.3,entryV:[0,2.5],exitV:[1.87,1.49],tail:{leg:TL.outsideCut[0],surface:'instep',min:.45,push:.5,gap:.5},heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
     // (dec4l item 6) take-away 2.86 -> 2.3 m/s at the same ~51 deg: the bean ends ~0.73 m behind it at the clip's end (was 0.87-0.9);
     // runOut .3: the gate's run-out stops before the bean, now closer, would run onto the ball (the viewer ends at p .72, no run-out)
@@ -1289,9 +1296,19 @@ export function createSkillDriver(){
         if(FEET){const f=C.foot+(σ<0?0:1)*2;if(L.yaw)out[f]+=k*σ*ks(pp,L.yaw);if(L.roll)out[f+1]+=k*σ*ks(pp,L.roll);}
       };
       leg(d.s,s);leg(d.o,o);
-      const arm=(A:ArmDef|undefined,σ:-1|1)=>{if(!A)return;const k=kf(pp,A.w)*wb;if(k<=0)return;const b=C.arm+(σ<0?0:1)*4;out[b]+=k;out[b+1]+=k*ks(pp,A.sx);out[b+2]+=k*σ*ks(pp,A.sz);out[b+3]+=k*ks(pp,A.el);};
+      const wa=d.armRun?smooth(fade)*(p>1?smooth(1-(p-1)*d.spec.seconds/.12):1)*(reduced?.6:1):wb;
+      const arm=(A:ArmDef|undefined,σ:-1|1)=>{if(!A)return;const k=kf(pp,A.w)*wa;if(k<=0)return;const b=C.arm+(σ<0?0:1)*4;out[b]+=k;out[b+1]+=k*ks(pp,A.sx);out[b+2]+=k*σ*ks(pp,A.sz);out[b+3]+=k*ks(pp,A.el);};
       arm(d.armS,s);arm(d.armO,o);
       return support;
+    },
+    /** (dec4u) A move with `armRun`: the swing target for rig arm `index` (0 = left) at the rig's gait `phase`, in `o` (shoulder x / z,
+     *  elbow x); returns its weight (0 = none). The rig applies it under the keyed arms (see armRun). */
+    runArm(index:0|1,phase:number,reduced:boolean,o:{x:number;z:number;e:number}):number{
+      const d=MOVES[type],R=d.armRun;if(fade<=0||!R)return 0;
+      const sec=d.spec.seconds,c=p>1?smooth((skillEnd(type)-p)*sec/R.settle):1,a=R.amp*(reduced?.5:1)*c,ph=phase+(1-index)*Math.PI;
+      o.x=R.rest[0]+(R.sx-R.rest[0])*c+a*Math.sin(ph-.32);o.z=(index?1:-1)*(R.rest[1]+(R.sz-R.rest[1])*c);
+      o.e=R.rest[2]+(R.el-R.rest[2])*c+R.elS*c*(reduced?.5:1)*Math.sin(ph-.55);
+      return smooth(fade);
     },
     /** Squash-spring impulse for contacts crossed since the last call (one each); 0 on a cut or a held frame. */
     squash(cut:boolean,dt:number){

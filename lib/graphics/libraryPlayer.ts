@@ -535,6 +535,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   cap.scale.set(.131, seed % 3 === 0 ? .15 : .125, .13);
   const legs: { hip: T.Group; knee: T.Group; ankle: T.Group }[] = [];
   const arms: { shoulder: T.Group; elbow: T.Group; hand:T.Group }[] = [];
+  const runArmT={x:0,z:0,e:0}; // (dec4u) skill.runArm's target
   for (const side of [-1,1]) {
     const hip = new T.Group(); hip.name=side<0?'left-hip':'right-hip'; hip.position.set(side * .108, 0, 0); pelvis.add(hip);
     segment(hip, shorts, .23, .108, .095);
@@ -2374,6 +2375,10 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
         torso.rotation.z-=s*.05*k;head.rotation.z+=s*.04*k;
       }
     })();
+    // (dec4u) a library move that owns its run arms (armRun: the outside cut) swings them here, under its keyed arms (the react block)
+    for(let i=0;i<2;i++){const k=skill.runArm(i as 0|1,phase,reduced,runArmT);if(k<=0)continue;const arm=arms[i];
+      arm.shoulder.rotation.x+=(runArmT.x-arm.shoulder.rotation.x)*k;arm.shoulder.rotation.y*=1-k;arm.shoulder.rotation.z+=(runArmT.z-arm.shoulder.rotation.z)*k;
+      arm.elbow.rotation.x+=(runArmT.e-arm.elbow.rotation.x)*k;arm.elbow.rotation.y*=1-k;}
     if(reacting)(()=>{
       head.rotation.x+=react[REACT.headPitch];head.rotation.y+=react[REACT.headYaw];head.rotation.z+=react[REACT.headRoll];
       for(let i=0;i<2;i++){
