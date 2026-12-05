@@ -3,7 +3,7 @@
 // area-ride (Dec 5 2026, AREA-RIDE-DEC5.md): the phone residency planner (lib/town/areaResidency.ts, low memory) on a fake clock on the real
 // bake: settle at spawn, go to the south station, ride east, jump home (the release gate's train leg + return). The keep ring's missing
 // packs are URGENT; old rule: requests only on the 400 ms plan tick, 2 per tick = ~5 packs/s (the gate's 6 empty chunks at +2 s).
-// `&lag_arearide=1`: requested at once (jump, every finished upload, each tick) up to URGENT_REQUESTS; never urgent-and-waiting > 1 s.
+// lag_arearide (ON by default since Dec 5 2026; `&lag_arearide=0` = old rule): requested at once (jump, every finished upload, each tick) up to URGENT_REQUESTS; never urgent-and-waiting > 1 s.
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), assert = require('node:assert');
 const base = path.resolve(__dirname, '..'), req = require('node:module').createRequire(base + '/package.json');
 const pub = path.join(base, 'public'); let cur;
@@ -32,7 +32,7 @@ function run(query, lat = 10) {
 }
 (async () => {
   const out = {};
-  for (const [arm, q] of [['off', ''], ['on', 'lag_arearide=1']]) {
+  for (const [arm, q] of [['off', 'lag_arearide=0'], ['on', '']]) { // Dec 5 2026 (push 16): arearide ON by default, =0 = the old rule
     const s = run(q); s.R.startAreaPhase2(); await s.step(30000);
     assert.equal(s.ringEmpty(), 0, arm + ': ring full at spawn after 30 s');
     s.move(160, 221); await s.step(20000); // the south station (the gate's teleport), then the ride east along the south line

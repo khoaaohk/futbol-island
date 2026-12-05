@@ -62,14 +62,17 @@ export const lagArea=()=>q('lag')!=='0'&&q('lag_area')!=='0';
  *  resident packs the player needs now (keep ring round the player and its landing prediction, or in view) are urgent = never released,
  *  and under the budget the nearest packs win (planResidency `evict`: a pack in fill range releases packs further away to fit). */
 export const areaRefill=()=>q('lag')!=='0'&&q('lag_arearefill')!=='0';
-/** area-ride (Dec 5 2026, AREA-RIDE-DEC5.md; DARK: `&lag_arearide=1`): requests started ONLY on the PLAN_MS tick, AREA_REQUESTS (2) per
+/** area-ride (Dec 5 2026, AREA-RIDE-DEC5.md; ON since push 16, `&lag_arearide=0` = off; was DARK `&lag_arearide=1`): requests started ONLY on the PLAN_MS tick, AREA_REQUESTS (2) per
  *  tick. A pack arrives + uploads in ~50 ms (cache) so the slots sat idle ~350 of every 400 ms: refill ran at 5 packs/s. After a far ride
  *  (train from south / summit: the low-memory budget released ~25 town packs while the player was 250-500 m away) and a jump home, the keep
  *  ring took 5 s to refill (urgent, not pending, not queued = waiting for the next tick) and the release gate's B (2 s) saw 6 empty chunks.
  *  On: missing URGENT packs (keep ring / view) are requested at once, nearest first, up to URGENT_REQUESTS pending, on a jump (> JUMP_M), on
  *  every finished upload and on each tick (a chain; no release / plan is run for it: urgent packs already ignore the budget in
  *  planResidency, releases stay on the tick), and jump the upload queue (jobs not started yet). Non-urgent fills keep the old pace. */
-export const areaRide=()=>q('lag')!=='0'&&q('lag_arearide')==='1';
+/* Dec 5 2026 (push 16): ON by default. Real iPhone XS on live push 15, def / ar / ar / def far rides (south / summit train, map travel
+ *  back): the "Loading area" pill 5.7-6.0 s -> 3.1-3.2 s, far-ring empties at arrival 17 -> 0, ring / view 0 in every run; the real 13 Pro
+ *  Max saw no holes either way. `&lag_arearide=0` (or `&lag=0`) restores the tick-only requests. */
+export const areaRide=()=>q('lag')!=='0'&&q('lag_arearide')!=='0';
 export const URGENT_REQUESTS=4,JUMP_M=40,STUCK_MS=1000;
 export const AREA_FILL_MS=4,AREA_BEAT_BYTES=1048576,AIR_Y=8,FAST_MS=6,AIR_RELEASE_OVER=1.5;
 /** Low-memory residency (release past RELEASE_R, NEAR budget): touch devices (every iPhone / iPad, Android phones); desktop keeps all.
