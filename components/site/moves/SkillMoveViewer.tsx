@@ -287,7 +287,10 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   };
   const drop=clip?new T.Mesh(keep(new T.CylinderGeometry(.007,.007,1,6).translate(0,.5,0)),keep(new T.MeshBasicMaterial({color:'#fff6dc',transparent:true,opacity:.5,depthWrite:false}))):null;if(drop){drop.visible=false;scene.add(drop);}
   const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;{const g=glowCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,214,70,.5)');r.addColorStop(.42,'rgba(255,214,70,.3)');r.addColorStop(.6,'rgba(255,221,90,1)');r.addColorStop(.78,'rgba(255,221,90,.9)');r.addColorStop(1,'rgba(255,221,90,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}}
-  const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=3;if(clip)scene.add(glowSprite);
+  const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=1.5;if(clip)scene.add(glowSprite);
+  // (batch 4c, audit dec5b "foot inside the ball") the glow draws through the body (depthTest off) but NEVER over the ball: the ball
+  // is queued after it (transparent queue, opacity 1, depth written and tested), so it covers the glow wherever the ball is in front
+  ball.material.transparent=true;ball.renderOrder=1.8;
   let ghostOn=defender;
   const dg={x:0,z:1.5,face:Math.PI,lunge:0,lean:0,chase:0,wide:0};
   const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=dg.wide=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;ghostDef.fade(ghostOn?ghostCover():0);ghostDef.out(ghostOut(move!,tail>0?9:p));};
