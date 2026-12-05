@@ -112,7 +112,7 @@ for(const format of ['futsal','7v7','9v9','11v11']){
 
 // ---- Every createPlayer call site dresses its rig (or is intentionally left, with a reason).
 {
- const LEFT={'components/MotionLab.tsx':'dev motion study','components/CostumePreviews.tsx':'costumes render the classic body (contract)','components/CharacterPreview.tsx':'lane D builder preview','lib/graphics/player.ts':'definition'};
+ const LEFT={'components/MotionLab.tsx':'dev motion study','components/CostumePreviews.tsx':'costumes render the classic body (contract)','components/CharacterPreview.tsx':'lane D builder preview','lib/graphics/player.ts':'definition','lib/graphics/libraryPlayer.ts':'definition (the skill-move library copy)'};
  const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):/\.tsx?$/.test(e.name)?[path.join(d,e.name)]:[]);
  const sites=[...walk('components'),...walk('lib'),...(fs.existsSync('app')?walk('app'):[])].filter(f=>/createPlayer\(/.test(fs.readFileSync(f,'utf8')));
  for(const file of sites){if(LEFT[file])continue;const src=fs.readFileSync(file,'utf8');assert.ok(/setBeanLook\(/.test(src),`${file} creates a player rig without setBeanLook`);}
