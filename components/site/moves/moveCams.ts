@@ -13,8 +13,9 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
 // body feint Behind swung further (.9); inside cut a front-quarter Side (the rear three-quarter hid the ball behind the legs in the
 // run-in, 29-51 %); outside cut Side as before.
 // (dec4o item 3) croqueta: a HIGH FRONT view (phi .35, whole bean: top 1.6): the knock between the feet goes ACROSS the screen (98 %
-// of its screen travel; Side showed it toward the camera), the ghost over the ball <= 8 % x opacity, ball >= 92 % visible, head in. Other views keep their earlier adjustments.
-export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35}},box:.8,top:1.6},stepover:{view:'side',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.3,phi:.95}}},bodyFeint:{view:'behind',adj:{behind:{dt:.9,phi:.95}},box:.75},insideCut:{view:'side',adj:{side:{dt:-.6,phi:1.1},behind:{dt:.75,phi:.85}},box:.85},outsideCut:{view:'side'}};
+// of its screen travel; Side showed it toward the camera), the ghost over the ball <= 8 % x opacity, ball >= 92 % visible, head in.
+// (dec4o item 4) body feint Behind swung to a rear quarter (dt 1.3): the jog's ball (p .06) was 52 % hidden behind the body at dt .9. Other views keep their earlier adjustments.
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35}},box:.8,top:1.6},stepover:{view:'side',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.3,phi:.95}}},bodyFeint:{view:'behind',adj:{behind:{dt:1.3,phi:.95}},box:.75},insideCut:{view:'side',adj:{side:{dt:-.6,phi:1.1},behind:{dt:.75,phi:.85}},box:.85},outsideCut:{view:'side'}};
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 export const BEHIND={dt:.2,phi:.86};
 /** The base angles of a view (theta round the move's start frame, phi from straight up), before a move's `adj`. */

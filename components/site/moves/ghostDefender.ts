@@ -57,12 +57,13 @@ export function createGhostDefender(){
  base.morphAttributes.normal=targets.map(t=>t.getAttribute('normal') as T.BufferAttribute);
  // (dec4i, audit V3) uFade 0..1: the body thins to a faint Fresnel outline while the ghost stands between the camera and the
  // bean / ball (the viewer sets it per frame), so the move stays visible and the defender is still there to beat.
+ // (dec4o item 4) the faded rim is lighter (x .3 at full fade, was x .55): the outline over the body feint's torso read as a shape.
  const fade={value:0};
  const mat=new T.MeshLambertMaterial({color:'#5468d8',emissive:'#1f2c7a',transparent:true,opacity:.3,depthWrite:false,depthFunc:T.LessEqualDepth});
  // Fresnel edge: the rim of the silhouette is denser and a little deeper in colour, so the shape reads on any background.
  mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
   float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.1,.14,.42),rim*.55);gl_FragColor.a=min(1.,gl_FragColor.a*(.75*(1.-.88*uFade)+2.1*rim*(1.-.45*uFade)));`);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.1,.14,.42),rim*.55);gl_FragColor.a=min(1.,gl_FragColor.a*(.75*(1.-.88*uFade)+2.1*rim*(1.-.7*uFade)));`);
   sh.uniforms.uFade=fade;sh.fragmentShader='uniform float uFade;\n'+sh.fragmentShader;};
  const depth=new T.MeshBasicMaterial({colorWrite:false});
  const group=new T.Group(),pre=new T.Mesh(base,depth),col=new T.Mesh(base,mat);pre.renderOrder=2;col.renderOrder=3;group.add(pre,col);
