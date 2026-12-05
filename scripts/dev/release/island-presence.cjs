@@ -7,7 +7,7 @@ const DEF_OUT = path.join(L.REPO, '.claude/worktrees/_recovery-nov20/island-pres
 const BASELINE = path.join(__dirname, 'island-presence-baseline.json');
 const c = L.cli(`
 island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q] [--write-baseline] [--sabotage] [--second-tab]
-                    [--reload-mid] [--train-from=south|summit|north|west] [--variants=normal,offline] [--area-s=60] [--out=dir] [--stand=60] [--tol=0.12] [--allow-err=regex] [--no-baseline] [--table] [--json=file] [--verbose]
+                    [--reload-mid] [--train-from=south|summit|north|west] [--only=train-return [--return=tour|tp|map] [--fly]] [--variants=normal,offline] [--area-s=60] [--out=dir] [--stand=60] [--tol=0.12] [--allow-err=regex] [--no-baseline] [--table] [--json=file] [--verbose]
   Loads /play once per profile, takes a landmark INVENTORY (A), flies a long jetpack tour over every landmark with the boost dash tapped
   every 0.7 s (Space, real key events) for --minutes (default 4), parachutes (J), rides the train one stop, enters + leaves the Arcade,
   returns to town, inventory B, stands 60 s in town, inventory C. Each inventory = OBSERVE (our own camera over every spot, the player
@@ -66,6 +66,8 @@ const SPOTS = [
   ['coral-cay', 612, -160, 60], ['west-park', -264, 14, 50, 4], ['harbour', 108, 196, 50],
 ].map(([id, x, z, r, y, cam]) => ({ id, x, z, r, y: y || 0, cam }));
 const LOOP = [[103, -20], [170, -177], [15, -204], [-205, -30], [-303, -30], [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
+// --only=train-return (area-ride, Dec 5 2026): the short repro (no inventories, no flight unless --fly): train leg + the tour's return + timeline
+const ONLY = c.str('only', '') || null; if (ONLY && ONLY !== 'train-return') { console.error('--only must be train-return'); process.exit(2); }
 const SPAWN = [103, -20], LANDING = [100, -52.8], EMPTY_B = c.num('empty-b', 4);
 
 const READY = () => !!(document.querySelector('[data-job-wallet]') && window.__fi2 && window.__fi2.world && window.__fi2.scene && !document.querySelector('[data-island-return-loading]'));
@@ -266,6 +268,27 @@ async function session(profile, query, mode, variant = 'normal') {
       if (!okA) res.rows.push({ spot: '(island)', kind: `area: ${lowM ? 'phase resident, 0 fails, nothing lost near the player' : 'resident = packs'} within ${AREA_S} s of Play`, expected: lowM ? 'resident / fails 0 / lost 0' : `${a.packs}/${a.packs} resident`, A: `${a.phase} ${a.resident}/${a.packs} fills ${a.fills} fails ${a.fails || 0}${lowM ? ' lost ' + nearLost + ' ' + ((near && near.lostNames) || []).join(',') : ''}`, vs: '-' }); }
     await p.waitForTimeout(6000); // the arrival
     const move = (await canMove(p)) === true; if (!move) res.notes.push('no move hooks: observe-only, map travel');
+    if (ONLY === 'train-return') { // area-ride (Dec 5 2026, AREA-RIDE-DEC5.md): spawn -> board at --train-from -> ride one stop -> get off ->
+      // return the way the tour does (--return=tour: Arcade street teleport + room in / out + teleport to spawn; tp: straight teleport; map: map travel)
+      if (move) await tp(p, ...SPAWN); await p.waitForTimeout(1500);
+      if (c.opt.fly) { res.flight = await fly(p, MIN * 60000, { boost: true }); say('  flight', JSON.stringify(res.flight)); }
+      const tT = await ev(p, () => performance.now()); res.train = await train(p, move); say('  train', JSON.stringify(res.train));
+      res.trainEnd = await ev(p, () => ({ ...window.__ipEmpty(150, 220), at: (() => { const q = window.__fi2.player.root.position; return [Math.round(q.x), Math.round(q.z)]; })() }));
+      const ret = c.str('return', 'tour'); res.ret = ret; const tR0 = await ev(p, () => performance.now());
+      if (ret === 'tour') { res.room = await room(p, move); say('  room', JSON.stringify(res.room)); if (move) await tp(p, ...SPAWN); else res.back = await mapTravel(p, /square/); }
+      else if (ret === 'tp') await tp(p, ...SPAWN); else res.back = await mapTravel(p, new RegExp(c.str('map-to', 'arcade')));
+      const tR = await ev(p, () => performance.now()), tL = Date.now(); res.timeline = [];
+      for (const at of [0, 2, 5, 10, 30]) {
+        while (Date.now() - tL < at * 1000) await p.waitForTimeout(100);
+        const e = await ev(p, () => ({ ...window.__ipEmpty(150, 220), st: window.__fiArea ? (({ stuck, stuckMax }) => ({ stuck, stuckMax }))(window.__fiArea()) : null }));
+        res.timeline.push({ at, ...e }); say(`  +${at}s`, `r${e.ring}/v${e.view}/n${e.n200}`, JSON.stringify(e.area), JSON.stringify(e.st), JSON.stringify(e.why || {}).slice(0, 300));
+      }
+      res.log = await ev(p, t => (window.__fiAreaLog ? window.__fiAreaLog(t) : null), tT); res.tReturn = [Math.round(tR0), Math.round(tR)];
+      const at = k => res.timeline.find(r => r.at === k) || {};
+      { const r = at(2); if ((r.ring || 0) + (r.view || 0) > EMPTY_B) res.rows.push({ spot: '(return)', kind: 'empty chunks near the player at +2 s (ring / view)', expected: '<= ' + EMPTY_B, B: `${r.ring} / ${r.view}`, vs: '-' }); }
+      for (const k of [10, 30]) { const r = at(k); if ((r.ring || 0) + (r.view || 0) > 0) res.rows.push({ spot: '(return)', kind: `empty chunks near the player at +${k} s (ring / view)`, expected: 0, C: `${r.ring} / ${r.view} ${JSON.stringify(r.why || {}).slice(0, 160)}`, vs: '-' }); }
+      res.ms = Date.now() - t0; res.errs = w.errs; res.shots = []; res.path = 'train-return'; return res;
+    }
     const A = c.opt['tour-only'] ? { obs: await ev(p, s => window.__ipInv(s), SPOTS), visit: {}, shots: {} } : await inventory(p, 'A', move); res.path = pathOf(A); res.A = slim(A);
     if (mode === 'baseline') { res.ms = Date.now() - t0; res.errs = w.errs; await ctx.close(); return res; }
     if (move) await tp(p, ...SPAWN); await p.waitForTimeout(1500);
@@ -363,6 +386,7 @@ L.run('island-presence', async () => {
     console.log(`  ${prof} ${v} ${r.rows.length ? 'FAIL ' + r.rows.length : 'PASS'} ${(r.ms / 1000).toFixed(0)} s path ${r.path} area-load ${JSON.stringify(r.areaLoad)} laps ${r.flight ? r.flight.laps : '-'} train ${r.train ? r.train.rode : '-'} room ${JSON.stringify(r.room)}`);
     const em = e => e && !e.__err ? `r${e.ring}/v${e.view}/n${e.n200}` : '-';
     if (r.flightGaps) console.log(`    frame gaps > 100 ms: flight + landing ${JSON.stringify(r.flightGaps)} after landing ${JSON.stringify(r.afterGaps)}; fills / releases / resident at +2 / +30 / +120 s: ${(r.timeline || []).filter(t => t.at === 2 || t.at === 30 || t.at === 120).map(t => t.area ? t.area.fills + '/' + t.area.releases + ' ' + t.area.residentMB + 'MB' : '-').join(' -> ')}`);
+    if (r.ret) console.log(`    return ${r.ret} from ${r.train && r.train.how} (train end at ${r.trainEnd && r.trainEnd.at}); stuckMax ${Math.max(0, ...(r.timeline || []).map(t => (t.st && t.st.stuckMax) || 0))}; resident/pending/queue at +0: ${r.timeline && r.timeline[0] && r.timeline[0].area ? [r.timeline[0].area.resident, r.timeline[0].area.pending, r.timeline[0].area.queue].join('/') : '-'}`);
     console.log(`    empty near the player (ring / view / 200 m): ${r.timeline ? r.timeline.map(t => '+' + t.at + 's ' + em(t)).join(' ') : 'B ' + em(r.emptyB) + ' C ' + em(r.emptyC)}`);
     out(`    ${r.profile} ${r.variant} flight ${JSON.stringify(r.flight)} chute ${JSON.stringify(r.chute)} train ${JSON.stringify(r.train)} loads ${r.loads} ${r.notes.join('; ')}`);
     if (r.rows.length) { console.log(`FAIL ${r.profile} ${r.variant} (${r.path}):`); console.log(L.table(r.rows, ['spot', 'kind', 'expected', 'A', 'B', 'C', 'vs'])); if (r.shots.length) console.log('shots: ' + path.dirname(r.shots[0])); }
