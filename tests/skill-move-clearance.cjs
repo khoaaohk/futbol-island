@@ -102,15 +102,17 @@ function playMove(type,side,dt){
  const start={x:0,z:0,yaw:0},at={x:0,z:0},ball={x:0,y:R,z:0},m={facing:0};let el=0;
  S.applySkill(m,type,0,side,start,at,ball);m.skill=undefined;
  // (dec4g) a move that starts mid-jog (entryV) warms up on its lead-in line at that speed, the move held at p 0 (skillLeadIn)
- const lead={x:0,z:0,facing:0};
- for(let i=0;i<WARM;i++){el+=DT;if(S.skillLeadIn?.(type,side,start,i,WARM,DT,lead))r.update(lead.x,lead.z,DT,el,false,{facing:lead.facing,turnSmoothing:60,skill:{type,progress:0,side},resumePose:i===0||undefined});else r.update(0,0,DT,el,false,{facing:0,turnSmoothing:60});}
+ const lead={x:0,z:0,facing:0},START=S.skillStart?S.skillStart(type):0;
+ // (dec4n) a move with a solved lead-in dribble warms up on its own table (skillWarm .. skillStart, not measured) and is measured from skillStart
+ if(START<0){const n0=Math.round(spec.seconds/dt),W0=S.skillWarm(type),iW=Math.round(W0*n0),iS=Math.round(START*n0);for(let i=iW;i<iS;i++){el+=dt;S.applySkill(m,type,i/n0,side,start,at,ball);m.resumePose=i===iW||undefined;r.update(at.x,at.z,dt,el,false,m);}m.resumePose=undefined;}
+ else for(let i=0;i<WARM;i++){el+=DT;if(S.skillLeadIn?.(type,side,start,i,WARM,DT,lead))r.update(lead.x,lead.z,DT,el,false,{facing:lead.facing,turnSmoothing:60,skill:{type,progress:0,side},resumePose:i===0||undefined});else r.update(0,0,DT,el,false,{facing:0,turnSmoothing:60});}
  const n=Math.round(spec.seconds/dt),prev={x:0,z:0},prevB={x:0,y:0,z:0};let lastP=-1;
  // (dec4m) a move with a solved run-out (skillEnd > 1) plays ON through it with the skill field set (its touches in the gait live)
  const END=S.skillEnd?S.skillEnd(type):1,nEnd=Math.round(END*n);
- for(let i=0;i<=nEnd;i++){const p=i<=n?Math.min(1,i/n):Math.min(END,i/n);
+ for(let i=Math.round(START*n);i<=nEnd;i++){const p=i<=n?Math.min(1,i/n):Math.min(END,i/n);
   if(i===n)S.applySkill(m,type,1-dt/spec.seconds,side,start,prev,prevB);
   const alive=S.applySkill(m,type,p,side,start,at,ball);el+=dt;r.update(at.x,at.z,dt,el,false,m);if(!alive&&p>=END-1e-9)m.skill=undefined;
-  const mask=C.moveContactMask(allc(spec),spec.seconds,p,side);measure(run,b,ball,mask,p,p>1?'run-out':'move');
+  const mask=C.moveContactMask(allc(spec),spec.seconds,p,side);measure(run,b,ball,mask,p,p>1?'run-out':p<0?'lead-in':'move');
   snap(run,b,p,ball,{support:S.skillSupport(type,p,side),heading:S.skillFrame(type,p,side).heading,def:S.skillDefender(type,p,side)&&{...S.skillDefender(type,p,side)},root:{...at}});
   if(arg('lag')===type&&side>0&&dt>.01){const L=r.root.userData.bootLag;if((L[0]>.006||L[1]>.006)&&p>=FROM&&p<=TO)console.log(`lag p ${p.toFixed(3)} L ${(L[0]*1000).toFixed(0)} R ${(L[1]*1000).toFixed(0)} mm`);L[0]=L[1]=0;} // --lag=<move>: where the acceleration limit leaves a held boot behind its keyed target
   if(TRACE===type&&side===TSIDE&&(dt>.01)!==FINE&&i%(FINE?TSTEP*4:TSTEP)===0&&p>=FROM&&p<=TO)trace(b,p,mask);

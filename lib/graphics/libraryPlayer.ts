@@ -47,7 +47,7 @@ const POP_GUARD=libraryLookDefault('pops');// moves-on-main3: the pop guard runs
 import {createSkillDriver,FEET,SKILL_FIX,type SkillMotion} from './librarySkillMoves';
 /** (dec4m, touches in the gait) The gait phase (rad, this rig's convention: the +x leg in late swing, ~0.27 m ahead of the hips and
  *  ~0.13 m up, its world speed a little above the body's) at which a boot meets the ball in stride; the -x leg half a cycle on. */
-const GAIT_TOUCH=2.55;
+const GAIT_TOUCH=2.75;
 /** Most the stride may shorten / lengthen (share) to bring a planned touch onto that phase, and how fast that share may change (1/s). */
 const GAIT_STEER=.2,GAIT_STEER_RATE=1.6,GAIT_TOUCH_TOE=.6,GAIT_TOE_OUT=.14;
 import {SKILL_TYPES as SKILL_KEYS} from './librarySkillMoves';
@@ -1482,7 +1482,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // GAIT_STEER and smoothly, so that boot reaches GAIT_TOUCH (late swing) on the touch frame: cadence x stride stays the speed, no
     // stutter step. Feedback every frame on the natural arrival phase; library rigs only (the game's player.ts has no tail).
     {const g=skill.active||tailLive?skill.gaitNext():undefined,adv=distance/stride*Math.PI*2;let want=0;
-      if(g&&g.t>.03&&adv>1e-6&&dt>0&&!discontinuity&&!sample){const w=adv/dt,e0=(g.side>0?GAIT_TOUCH:GAIT_TOUCH+Math.PI)-(phase+w*g.t);const e=Math.atan2(Math.sin(e0),Math.cos(e0));want=T.MathUtils.clamp(e/(w*g.t),-GAIT_STEER,GAIT_STEER);}
+      if(g&&g.t>.03&&adv>1e-6&&dt>0&&!discontinuity&&!sample){const w=adv/dt,gt=Number.isFinite(g.ph)?g.ph:GAIT_TOUCH,e0=(g.side>0?gt:gt+Math.PI)-(phase+w*g.t);const e=Math.atan2(Math.sin(e0),Math.cos(e0));want=T.MathUtils.clamp(e/(w*g.t),-GAIT_STEER,GAIT_STEER);}
       else if(g&&g.t>=0&&g.t<=.03)want=steerK;
       steerK=discontinuity||sample?0:steerK+T.MathUtils.clamp(want-steerK,-GAIT_STEER_RATE*dt,GAIT_STEER_RATE*dt);if(steerK!==0)stride/=1+steerK;}
     if (!discontinuity) phase += motion?.travelMode==='bike'

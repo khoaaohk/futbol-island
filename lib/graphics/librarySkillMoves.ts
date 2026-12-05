@@ -31,7 +31,9 @@ export type SkillGroup='dribble'|'shoot'|'defend'|'keeper'|'celebrate'|'vision';
 /** `to` (optional): the touch is a ROLL that lasts until this progress: the boot stays on the ball (a sole drag) and the ball moves with it. */
 export type SkillContact={p:number;leg:'s'|'o';surface:SkillSurface;to?:number;
   /** (dec4m) a touch IN STRIDE: the leg is the gait's (no keys), the rig steers its stride so this boot arrives in late swing at p */
-  gait?:1};
+  gait?:1;
+  /** (dec4n) the gait phase its boot is steered to (default the rig's GAIT_TOUCH) */
+  ph?:number};
 /** A named teaching step (the move library's pages and 3D viewer, Nov 26 2026): starts at progress `p`; `show` is the
  *  progress of its still picture (default `p`). Steps rise, sit inside the move, and every contact falls in one. */
 export type SkillStep={p:number;name:string;say:string;show?:number};
@@ -72,7 +74,7 @@ const SURFACE:Record<SkillSurface,(σ:number)=>[number,number,number]>={
 };
 export const skillSurfaceOffset=(surface:SkillSurface,legSide:number):[number,number,number]=>SURFACE[surface](legSide);
 /** Authored foot yaw (radians, + toe out, for that leg) at progress p: 0 when the move has none or feet are off. */
-export const skillFootYaw=(type:SkillMove,p:number,leg:'s'|'o')=>{const L=MOVES[type][leg];STOPS=MOVES[type].stops;return FEET&&L?.yaw?ks(p,L.yaw):0;};
+export const skillFootYaw=(type:SkillMove,p:number,leg:'s'|'o')=>{const L=MOVES[type][leg];STOPS=MOVES[type].stops;return FEET&&L?.yaw?ks(p<0?0:p,L.yaw):0;};
 /** Reaction channel layout (mirrors REACT in player.ts; tests/skill-moves.cjs asserts they match). */
 export const SKILL_CHANNELS={pelvisPitch:0,pelvisYaw:1,pelvisRoll:2,pelvisDrop:3,torsoPitch:4,torsoYaw:5,torsoRoll:6,headPitch:7,headYaw:8,headRoll:9,chestArch:10,lumbarBend:11,toesUp:12,hold:13,arm:14,leg:22,foot:34,size:38} as const;
 /** (Feet, batch C) Dev switch: `?feet=0` restores the old flat, forward-pointing boots (no foot yaw / roll, no heel-toe gait,
@@ -80,7 +82,7 @@ export const SKILL_CHANNELS={pelvisPitch:0,pelvisYaw:1,pelvisRoll:2,pelvisDrop:3
 export const FEET=!(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&new URLSearchParams(location.search).get('feet')==='0');
 
 /** (Polish 3) Authored boot pitch (toe, + = pointed) and roll at p for a library move's leg: the touch surface turns with them. [0,0] otherwise. */
-export const skillFootTilt=(type:SkillMove,p:number,leg:'s'|'o'):[number,number]=>{const d=MOVES[type],L=d[leg];return FEET&&L&&d.spec.steps?[L.toe?kf(p,L.toe):0,L.roll?kf(p,L.roll):0]:[0,0];};
+export const skillFootTilt=(type:SkillMove,p:number,leg:'s'|'o'):[number,number]=>{const d=MOVES[type],L=d[leg];return FEET&&L&&d.spec.steps?[L.toe?kf(p<0?0:p,L.toe):0,L.roll?kf(p<0?0:p,L.roll):0]:[0,0];};
 type K=number[];
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
 /** Smoothstep keyframes [t0,v0,t1,v1,…]; holds the end values outside. */
@@ -140,6 +142,12 @@ function rollBall(seconds:number,p0:number,x0:number,z0:number,vx:number,vz:numb
   for(const t of touches){go(t[0]);vx=t[1];vz=t[2];}
   go(1);keys.push([1,x,R,z,'h']);return keys;
 }
+/** (dec4n) rollBall from a NEW p 0 spot (xs, zs): the ball reaches the same place at the first touch as the original keys (start
+ *  x0 z0, velocity vx vz, decel a) did, rolling straight there, so the move's first keyed touch is untouched. */
+function rollFrom(seconds:number,xs:number,zs:number,x0:number,z0:number,vx:number,vz:number,touches:readonly (readonly [number,number,number])[],a=SKILL_ROLL_DECEL):BallKey[]{
+  const T=touches[0][0]*seconds,s=Math.hypot(vx,vz),d=s>a*T?s*T-.5*a*T*T:s*s/(2*a),fx=x0+vx/s*d,fz=z0+vz/s*d,D=Math.hypot(fx-xs,fz-zs),s1=D/T+.5*a*T;
+  return rollBall(seconds,0,xs,zs,(fx-xs)/D*s1,(fz-zs)/D*s1,touches,a);
+}
 /** (Polish) A ball key written relative to the PLAYER at that moment (x to the side +1 leg's side, z ahead of the hips, in the
  *  root's own frame: travel and heading applied at module load), so the ball can be keyed to stay a believable, boot-clear
  *  distance from the feet while the body travels and turns: `[p, x, y, z, ease, bend, 1]`. */
@@ -168,7 +176,18 @@ type MoveDef={
     /** earliest touch, seconds after p 1 (default TOUCH_MIN): time for the gait to settle and the stride steering to work */
     min?:number;
     /** touches in the run-out (default 1), each when the ball is TOUCH_GAP ahead again at least `every` s after the last (the same leg: one per stride) */
-    n?:number;every?:number};
+    n?:number;every?:number;
+    /** (dec4n) a steady dribble: the bean holds this speed (m/s) on its line instead of the burst rule */
+    pace?:number;
+    /** (dec4n) touches after the first exactly every `cycle` s (a whole number of gait cycles at `pace`: the boot comes round in
+     *  late swing without a stutter); the push then brings the ball back to TOUCH_GAP for the next touch */
+    cycle?:number};
+  /** (dec4n, "the lead-in dribble") a SOLVED approach before p 0: the bean jogs in at entryV and plays the ball once in stride with
+   *  the gait's `leg` (`surface`) when it is TOUCH_GAP ahead of the hips, `push` m/s along the run; the ball then rolls into the
+   *  move's own p 0 state (keyed by rollFrom: ~0.42 m ahead, the speed its first touch needs). `pre`: seconds of jog shown before it. */
+  lead?:{leg:'s'|'o';surface:SkillSurface;push?:number;pre?:number;gap?:number;
+    /** the gait phase the boot is steered to at the touch (default: the rig's GAIT_TOUCH; the lead-in jogs in the move's gait) */
+    ph?:number};
 };
 const R=SKILL_BALL_RADIUS;
 /** (dec4m) dev: which gait leg plays each move's run-out touch (tuned on the rig's phase at p 1) */
@@ -212,19 +231,19 @@ const MOVES:Record<SkillMove,MoveDef>={
       ]},
     // (dec4h) jogs in at 2.5 m/s (entryV) onto a ball rolling from the first frame (rollBall, untouched until the outside touch);
     // the other foot is keyed to plant wide of the ball as the bean brakes into the dip; touch on a frame (.5556); defender 0.5 m further.
-    hold:[0,0,.15,0,.16,1,.38,1,.41,-1,.67,-1,.69,1,.84,1,.86,-1,.92,-1,.96,0],
+    hold:[0,0,.15,0,.16,1,.38,1,.41,-1,.64,-1,.66,1,.84,1,.86,-1,.92,-1,.96,0],
     s:{w:[0,0,.06,0,.16,1,.42,1,.66,1,.86,1,.94,0],x:[.2,.12,.3,.28,.39,.33,.66,.33,.76,.2,.86,.12],z:[.2,0,.39,.14,.66,0,.76,.18,.86,.3],lift:[.2,0,.29,.12,.39,0,.66,0,.75,.12,.86,0],toe:[.2,0,.3,.15,.39,0],
       // (Feet) the fake step lands toe-out, pointing where the dribbler pretends to go
       yaw:[.2,0,.3,.35,.42,.3,.5,0]},
-    o:{w:[.02,0,.08,1,.72,1,.8,0],x:[.05,-.14,.12,-.25,.38,-.41,.45,-.2,.5,-.11,.5556,PIN,.68,-.13],z:[.05,.1,.12,.2,.38,-.06,.45,0,.5,.17,.5556,PIN,.68,.36],lift:[.05,.03,.09,.04,.12,0,.38,0,.45,.05,.5,.07,.5556,PIN,.62,.05,.68,0],toe:[.43,0,.56,.05,.68,0],
+    o:{w:[.02,0,.08,1,.72,1,.8,0],x:[.05,-.14,.12,-.25,.38,-.41,.45,-.2,.5,-.11,.5556,PIN,.68,-.13],z:[.05,.1,.12,.2,.38,-.06,.45,0,.5,.17,.5556,PIN,.68,.44],lift:[.05,.03,.09,.04,.12,0,.38,0,.45,.05,.5,.07,.5556,PIN,.62,.05,.68,0],toe:[.43,0,.56,.05,.68,0],
       // (Feet) the escape touch: toe turned in, inside edge up, so the OUTSIDE of the boot pushes the ball away
       yaw:[.43,0,.5,-.2,.56,-.3,.68,0],roll:[.43,0,.56,-.2,.68,0]},
     body:{pelvisDrop:[0,0,.3,.1,.44,.09,.56,.04,.7,.04,1,0],torsoRoll:[0,0,.18,0,.38,-.26,.46,-.25,.66,.1,.84,.05,1,0],torsoYaw:[0,0,.38,.32,.5,.26,.62,-.24,.85,-.06,1,0],pelvisRoll:[0,0,.38,-.07,.5,-.06,.62,.05,1,0],
       pelvisYaw:[0,0,.36,.14,.52,.12,.64,-.18,1,0],torsoPitch:[0,.05,.4,.14,.62,.3,.85,.22,1,.08],headPitch:[0,.15,.3,.1,.52,.3,.62,0,1,0],headRoll:[0,0,.38,.14,.66,0]},
     armS:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,-.3,.62,-.35,.8,.2],sz:[0,.2,.38,.6,.62,.3],el:[0,-1.2,.38,-.9,.62,-1.5]},
     armO:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,.35,.62,.4,.8,-.3],sz:[0,.2,.38,.4,.62,.3,.8,.3],el:[0,-1.2,.38,-.95,.62,-1.55]},
-    flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],tail:{leg:TL.bodyFeint[0],surface:'instep'},heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.24,.2,.43,.3,.55,.42,.61,.5556,.65,1,1.5],
-    ball:rollBall(1.05,0,0,.62,-.34,1.1,[[.5556,-2.2,2.2]]),squash:[[.4,-1.4],[.5556,.9]],
+    flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],tail:{leg:TL.bodyFeint[0],surface:'instep',push:.2,gap:.38},heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.245,.2,.47,.3,.66,.42,.84,.5556,1,.68,1.17,1,1.8],
+    ball:rollFrom(1.05,.02,.45,0,.97,-.34,1.1,[[.5556,-2.2,2.2]]),lead:{leg:'s',surface:'instep',gap:.55,ph:2.6},squash:[[.4,-1.4],[.5556,.9]],
   },
   // Stepover (pedalada): the active boot goes over the top and round the front of the ball, lands beside it and
   // the body leans that way; the other boot takes it away with the outside.
@@ -826,6 +845,7 @@ const G=9.81;
 /** Travel (x, z in the start frame, metres) and heading offset (radians, + toward +x) for side +1. */
 function frame1(d:MoveDef,p:number,out:{x:number;z:number;heading:number}){
   if(p>1){const t=TAILS.get(d);if(t){tailAt(t,(p-1)*d.spec.seconds,0,out);return out;}}
+  if(p<0&&d.lead&&d.entryV){out.x=d.entryV[0]*p*d.spec.seconds;out.z=d.entryV[1]*p*d.spec.seconds;out.heading=0;return out;}
   if(!d.flow){out.x=d.travelX?kf(p,d.travelX):0;out.z=d.travelZ?kf(p,d.travelZ):0;out.heading=d.heading?kf(p,d.heading):0;return out;}
   out.x=d.travelX?splineKeys(p,exitKeys(d,d.travelX,0),d.stops):0;out.z=d.travelZ?splineKeys(p,exitKeys(d,d.travelZ,1),d.stops):0;
   out.heading=d.heading?splineKeys(p,d.heading,d.stops):0;return out;
@@ -839,6 +859,7 @@ function exitKeys(d:MoveDef,k:readonly number[],axis:0|1):readonly number[]{
 /** Ball centre in the start frame (side +1). */
 function ball1(d:MoveDef,p:number,out:{x:number;y:number;z:number}){
   if(p>1){const t=TAILS.get(d);if(t){tailAt(t,(p-1)*d.spec.seconds,3,out);out.y=R;return out;}}
+  if(p<0){const t=LEADS.get(d);if(t){tailAt(t,t.end+p*d.spec.seconds,3,out);out.y=R;return out;}}
   const b=d.ball!;
   if(p<=b[0][0]){out.x=b[0][1];out.y=b[0][2];out.z=b[0][3];return out;}
   for(let i=0;i<b.length-1;i++){
@@ -916,7 +937,7 @@ function solveTail(d:MoveDef){
       if(tcs.some(x=>Math.abs(t-x)<1e-7)){const s=Math.hypot(vx,vz)||1,ux=vx/s,uz=vz/s,want=s+push,b=bvx*ux+bvz*uz,c=bvx*bvx+bvz*bvz-want*want,k=Math.max(.3,-b+Math.sqrt(Math.max(0,b*b-c)));bvx+=ux*k;bvz+=uz*k;}
       const s=Math.hypot(vx,vz),ax=bx+bvx*.3-x,az=bz+bvz*.3-z,want=Math.atan2(ax,az);
       let dir=s>1e-6?Math.atan2(vx,vz):want;const dd=Math.atan2(Math.sin(want-dir),Math.cos(want-dir));dir+=Math.max(-RUN_TURN*TAIL_DT,Math.min(RUN_TURN*TAIL_DT,dd));
-      const gap=Math.hypot(bx-x,bz-z),vt=Math.min(RUN_VMAX,Math.hypot(bvx,bvz)+RUN_K*(gap-G)),s1=vt>s?Math.min(vt,s+RUN_A*TAIL_DT):Math.max(vt,s-RUN_D*TAIL_DT);
+      const gap=Math.hypot(bx-x,bz-z),vt=tl.pace??Math.min(RUN_VMAX,Math.hypot(bvx,bvz)+RUN_K*(gap-G)),s1=vt>s?Math.min(vt,s+RUN_A*TAIL_DT):Math.max(vt,s-RUN_D*TAIL_DT);
       vx=Math.sin(dir)*s1;vz=Math.cos(dir)*s1;x+=vx*TAIL_DT;z+=vz*TAIL_DT;
       const fd=Math.atan2(Math.sin(dir-face),Math.cos(dir-face));face+=Math.max(-RUN_FACE*TAIL_DT,Math.min(RUN_FACE*TAIL_DT,fd));
       const v={bx:bvx,bz:bvz};skillRollTail(v,TAIL_DT);bvx=v.bx;bvz=v.bz;bx+=bvx*TAIL_DT;bz+=bvz*TAIL_DT;t+=TAIL_DT;
@@ -925,32 +946,57 @@ function solveTail(d:MoveDef){
     }
     return hit;};
   const tcs:number[]=[];
-  for(let k=0;k<(tl.n??1);k++){const lim=(tcs.length?tcs[tcs.length-1]+(tl.every??.6):0)+TOUCH_MAX;let tc=run(tcs,lim);if(tc<0)tc=lim;tcs.push(Math.round(tc*60)/60);}
+  for(let k=0;k<(tl.n??1);k++){if(k&&tl.cycle){tcs.push(Math.round((tcs[k-1]+tl.cycle)*60)/60);continue;}const lim=(tcs.length?tcs[tcs.length-1]+(tl.every??.6):0)+TOUCH_MAX;let tc=run(tcs,lim);if(tc<0)tc=lim;tcs.push(Math.round(tc*60)/60);}
   const tc=tcs[tcs.length-1],rows:number[]=[];run(tcs,tc+after+.05,rows);
   TAILS.set(d,{tab:Float64Array.from(rows),n:rows.length/5,end:tc+after});
   GAITC.set(d,tcs.map(x=>({p:1+x/sec,leg:tl.leg,surface:tl.surface,gait:1 as const})));
 }
 for(const k of SKILL_TYPES)if(MOVES[k].tail&&MOVES[k].ball)solveTail(MOVES[k]);
+// (dec4n) THE LEAD-IN DRIBBLE: the run-out's machinery in reverse. From the move's own p 0 (root at 0 jogging at entryV, the ball
+// ~0.42 m ahead at the speed its first touch needs: rollFrom) the ball is rolled BACK in time (SKILL_ROLL_DECEL: faster the earlier)
+// to the 1/60 s frame where it is TOUCH_GAP ahead of the hips: the touch in stride (a SkillContact with `gait`, p < 0); before it the
+// ball rolled `push` m/s slower along the bean's run (the touch's only velocity change: A22). Table rows from LEAD_W s before the
+// shown start (the hosts' warm-up plays them, so the stride steering brings that boot round in late swing) to p 0. `t.end` = the
+// table's length (s): row time = t.end + p * seconds.
+/** (dec4n) the lead-in jogs in the plain gait (like the run-out) and the move's p 0 pose fades in over its last LEAD_FADE s */
+const LEAD_FADE=.15,LEAD_W=1.4,LEADS=new WeakMap<MoveDef,Tail>(),LEADC=new WeakMap<MoveDef,SkillContact[]>(),LSTART=new WeakMap<MoveDef,number>();
+function solveLead(d:MoveDef){
+  const ld=d.lead!,sec=d.spec.seconds,vz=d.entryV![1],vx0=d.entryV![0],a=SKILL_ROLL_DECEL,G=ld.gap??TOUCH_GAP,push=ld.push??.5,e=1/(240*sec);
+  ball1(d,0,tmpB);let bx=tmpB.x,bz=tmpB.z;ball1(d,e,tmpB);let bvx=(tmpB.x-bx)*240,bvz=(tmpB.z-bz)*240;
+  const rows:number[]=[];let t=0,t1=-1;const stepBack=()=>{const sp=Math.hypot(bvx,bvz);if(sp>1e-9){const k=(sp+a*TAIL_DT)/sp;bvx*=k;bvz*=k;}bx-=bvx*TAIL_DT;bz-=bvz*TAIL_DT;t-=TAIL_DT;};
+  rows.push(bx,bz);
+  for(let i=0;i<240*3;i++){stepBack();rows.push(bx,bz);
+    if(t1<0&&Math.abs(t*60-Math.round(t*60))<1e-6&&bz-vz*t>=G){t1=-t;bvz-=push;if(bvz<.3)bvz=.3;}
+    if(t1>=0&&-t>=t1+(ld.pre??.25)+LEAD_W-1e-9)break;}
+  const n=rows.length/2,tab=new Float64Array(n*5);for(let i=0;i<n;i++){const r=n-1-i,tt=-(r*TAIL_DT);tab[i*5]=vx0*tt;tab[i*5+1]=vz*tt;tab[i*5+2]=0;tab[i*5+3]=rows[r*2];tab[i*5+4]=rows[r*2+1];}
+  const end=(n-1)*TAIL_DT;LEADS.set(d,{tab,n,end});
+  LEADC.set(d,[{p:-t1/sec,leg:ld.leg,surface:ld.surface,gait:1 as const,...(ld.ph!==undefined?{ph:ld.ph}:{})}]);LSTART.set(d,-(t1+(ld.pre??.25))/sec);
+}
+for(const k of SKILL_TYPES)if(MOVES[k].lead&&MOVES[k].ball&&MOVES[k].entryV)solveLead(MOVES[k]);
 /** (dec4m) LAB, tests only: a plain straight dribble, the touches in the gait on their own. A jog onto a ball rolling 0.45 m ahead
  *  (1 s of 'move': no keys, the stride steering's lead), then the solved run-out: the bean keeps the ball 0.42-0.55 m ahead and plays it in stride with the
  *  same boot once a stride (3 touches, ~6 m). Not in SKILL_TYPES / SKILL_MOVES: no page, no viewer. */
 const LAB:Record<string,MoveDef>={dribbleLab:{spec:{label:'Dribble (lab)',seconds:1,group:'dribble',phases:[.1,.5,.9],contacts:[],priority:3,teach:'',trigger:'',ball:true,steps:[{p:0,name:'Dribble',say:''}]},
-  body:{},flow:true,entryV:[0,2.5],exitV:[0,2.5],travelZ:[0,0,1,2.5],ball:rollBall(1,0,0,.5,0,2.9,[]),tail:{leg:'o',surface:'instep',n:3,every:.55,gap:.45,push:.35,min:.1}}};
+  body:{},flow:true,entryV:[0,2.5],exitV:[0,2.5],travelZ:[0,0,1,2.5],ball:rollBall(1,0,-.11,.4,0,3.2,[]),tail:{leg:'o',surface:'instep',n:3,cycle:1.25,push:.5,pace:2.5,min:.45,after:.1}}};
 for(const k in LAB){(MOVES as Record<string,MoveDef>)[k]=LAB[k];solveTail(LAB[k]);}
 /** (dec4m) the lab moves' specs (tests): played like a move by the gate, never listed. */
 export const SKILL_LAB:Record<string,SkillSpec>=Object.fromEntries(Object.keys(LAB).map(k=>[k,LAB[k].spec]));
 const NOC:SkillContact[]=[],ALLC=new WeakMap<MoveDef,SkillContact[]>();
 /** Every touch the rig plays for a move: its keyed contacts (p 0-1) and its touches in the gait (dec4m, p > 1). */
-function allC(d:MoveDef){let a=ALLC.get(d);if(!a){a=[...d.spec.contacts,...(GAITC.get(d)??NOC)];ALLC.set(d,a);}return a;}
+function allC(d:MoveDef){let a=ALLC.get(d);if(!a){a=[...(LEADC.get(d)??NOC),...d.spec.contacts,...(GAITC.get(d)??NOC)];ALLC.set(d,a);}return a;}
 /** (dec4m) The touches in the gait of a move (p > 1, after the keyed move: the run-out's second touch). Empty for most moves. */
-export const skillTouches=(type:SkillMove):readonly SkillContact[]=>GAITC.get(MOVES[type])??NOC;
+export const skillTouches=(type:SkillMove):readonly SkillContact[]=>[...(LEADC.get(MOVES[type])??NOC),...(GAITC.get(MOVES[type])??NOC)];
+/** (dec4n) The progress a host's clip starts at: 0, or before it (< 0) through the solved lead-in dribble. The host warms up from
+ *  skillWarm (the table's first row: the stride steering's lead) to here without showing it. */
+export const skillStart=(type:SkillMove)=>LSTART.get(MOVES[type])??0;
+export const skillWarm=(type:SkillMove)=>{const d=MOVES[type],t=LEADS.get(d);return t?-t.end/d.spec.seconds:0;};
 /** (dec4m) Every touch: spec.contacts then skillTouches. Gate, viewer and tools measure / mark these. */
 export const skillAllContacts=(type:SkillMove):readonly SkillContact[]=>allC(MOVES[type]);
 /** (dec4m) The progress a host plays to: 1, or past it through the solved run-out (tail) to just after the second touch. */
 export const skillEnd=(type:SkillMove)=>{const d=MOVES[type],t=TAILS.get(d);return t?1+t.end/d.spec.seconds:1;};
 /** (dec4m) Next touch in the gait from progress p for the rig's stride steering: seconds until it (GAIT_NEXT.t, -1 = none within
  *  1.5 s) and the rig side of the boot that plays it (GAIT_NEXT.side). */
-export const GAIT_NEXT={t:-1,side:0 as -1|0|1};
+export const GAIT_NEXT={t:-1,side:0 as -1|0|1,ph:NaN};
 
 // ------------------------------------------------------------------------------------------------ ghost defenders
 // The move library's ghost defender (Nov 26 2026, viewer pass 2): one scripted track per built move, authored for side +1
@@ -971,7 +1017,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // from the reach; the defender overruns, turns late and chases across.
   insideCut:{keys:[[0,.5,2.44,PI+.3,'set'],[.25,.48,1.84,PI+.3,'set'],[.42,.47,1.6,PI,'lunge'],[.5,.47,1.59,PI,'lunge'],[.6,.45,1.62,PI+.6,'set'],[.78,.48,1.86,PI+1,'chase'],[1,.4,2.1,PI+1.2,'chase']]},
   // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
-  bodyFeint:{keys:[[0,0,2.05,PI,'set'],[.2,0,1.82,PI,'set'],[.38,.16,1.55,PI-.05,'lean+'],[.56,.2,1.56,PI,'lean+'],[.74,.16,1.84,PI+.4,'set'],[.86,-.02,2.1,PI+1.2,'chase'],[1,-.12,2.24,PI+1.3,'chase']]},
+  bodyFeint:{keys:[[0,0,2.25,PI,'set'],[.2,0,2.08,PI,'set'],[.38,.16,1.86,PI-.05,'lean+'],[.56,.2,1.9,PI,'lean+'],[.74,.16,2.18,PI+.4,'set'],[.86,-.02,2.44,PI+1.2,'chase'],[1,-.12,2.58,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
   scissors:{keys:[[0,0,1.7,PI,'set'],[.3,0,1.32,PI,'set'],[.43,-.18,1.2,PI+.05,'lean-'],[.56,-.22,1.2,PI,'lean-'],[.67,-.15,1.3,PI-.4,'set'],[.84,.05,1.75,PI-1.1,'chase'],[1,.15,2.05,PI-1.25,'chase']]},
   // steps in to tackle: closes from the front on the ball's side and stabs a foot at it; the first touch has already taken the ball
@@ -1016,11 +1062,11 @@ export function skillSupport(type:SkillMove,progress:number,side:-1|1):-1|0|1{
 }
 /** Where the host puts the root and which way it faces, relative to where the move started (side applied). */
 export function skillFrame(type:SkillMove,progress:number,side:-1|1,out:{x:number;z:number;heading:number}={x:0,z:0,heading:0}){
-  frame1(MOVES[type],Math.min(skillEnd(type),Math.max(0,progress)),out);out.x*=side;out.heading*=side;return out;
+  frame1(MOVES[type],Math.min(skillEnd(type),Math.max(skillWarm(type),progress)),out);out.x*=side;out.heading*=side;return out;
 }
 /** Ball centre relative to where the move started (start frame: +z forward, +x the side +1 leg). False for body-only moves. */
 export function skillBall(type:SkillMove,progress:number,side:-1|1,out:{x:number;y:number;z:number}={x:0,y:0,z:0}):{x:number;y:number;z:number}|false{
-  const d=MOVES[type];if(!d.ball)return false;ball1(d,Math.min(skillEnd(type),Math.max(0,progress)),out);out.x*=side;return out;
+  const d=MOVES[type];if(!d.ball)return false;ball1(d,Math.min(skillEnd(type),Math.max(skillWarm(type),progress)),out);out.x*=side;return out;
 }
 /** (dec4g) The lead-in before p 0 of a move that starts mid-jog (MoveDef.entryV): warm-up frame i of n (each `dt` seconds) puts the
  *  root on the entry line, (n - i) dt before the start, and faces it along the start heading. False = the move starts from rest
@@ -1040,7 +1086,7 @@ const tmpW={x:0,z:0};
  *  the move is over (progress ≥ 1): clear `motion.skill` then. */
 export function applySkill(motion:{skill?:SkillMotion;facing?:number;turnSmoothing?:number},type:SkillMove,progress:number,side:-1|1,
   start:{x:number;z:number;yaw:number},root:{x:number;z:number},ball?:{x:number;y:number;z:number},scale=1){
-  const p=Math.min(skillEnd(type),Math.max(0,progress));
+  const p=Math.min(skillEnd(type),Math.max(skillWarm(type),progress));
   if(motion.skill){motion.skill.type=type;motion.skill.progress=p;motion.skill.side=side;}else motion.skill={type,progress:p,side};
   skillFrame(type,p,side,tmpF);motion.facing=start.yaw+tmpF.heading;motion.turnSmoothing=30;skillToWorld(start,tmpF,scale,root);
   if(ball){const b=skillBall(type,p,side,tmpB);if(b){skillToWorld(start,b,scale,tmpW);ball.x=tmpW.x;ball.z=tmpW.z;ball.y=R+(b.y-R)*scale;}}
@@ -1175,7 +1221,7 @@ export function createSkillDriver(){
     /** Reads the host's field; `snap` (teleport/resume/rides) drops a cleared move at once. Returns true on the frame a move
      *  STARTS (the rig then mirrors its resting gait phase with the move's foot side, see player.ts). */
     input(m:SkillMotion|undefined,dt:number,snap:boolean):boolean{
-      if(m&&MOVES[m.type]){const hi=skillEnd(m.type),np=m.progress<0?0:m.progress>hi?hi:m.progress,fresh=fade===0||m.type!==type||np<p-.3;if(fresh)last=-1;
+      if(m&&MOVES[m.type]){const hi=skillEnd(m.type),lo=skillWarm(m.type),np=m.progress<lo?lo:m.progress>hi?hi:m.progress,fresh=fade===0||m.type!==type||np<p-.3;if(fresh)last=-1;
         fade=fresh&&np>.05&&!snap?Math.min(1,dt/.08):fade>0&&fade<1&&!fresh?Math.min(1,fade+dt/.08):1;type=m.type;p=np;side=m.side<0?-1:1;return fresh;}
       else if(fade>0){fade=snap?0:Math.max(0,fade-dt/.15);if(fade===0)last=-1;}
       return false;
@@ -1183,11 +1229,11 @@ export function createSkillDriver(){
     /** Past p 1 (a solved run-out, dec4m) the move's pose fades out over .15 s exactly as when the host clears the field; the rig
      *  is then NOT skilling (its gait, lean and heel-toe roll run as in any run-out) but the ball, the contact track and the
      *  clearance stay live (`tail`) for the touches in the gait. */
-    get active(){return fade>0&&!(p>1&&(p-1)*MOVES[type].spec.seconds>=.15);},
-    get tail(){return fade>0&&p>1&&!!MOVES[type].ball&&!!MOVES[type].spec.steps;},
+    get active(){return fade>0&&!(p>1&&(p-1)*MOVES[type].spec.seconds>=.15)&&!(p<0&&p*MOVES[type].spec.seconds<=-LEAD_FADE&&LEADS.has(MOVES[type]));},
+    get tail(){return fade>0&&(p>1||p<0&&LEADS.has(MOVES[type]))&&!!MOVES[type].ball&&!!MOVES[type].spec.steps;},
     /** (dec4m) Fills GAIT_NEXT: the next touch in the gait (seconds ahead, rig side of its boot). */
-    gaitNext(){GAIT_NEXT.t=-1;GAIT_NEXT.side=0;if(fade<=0)return GAIT_NEXT;const d=MOVES[type],sec=d.spec.seconds;
-      for(const c of allC(d))if(c.gait&&c.p>p-1e-9){const t=(c.p-p)*sec;if(t<1.5){GAIT_NEXT.t=t;GAIT_NEXT.side=c.leg==='s'?side:-side as -1|1;}break;}
+    gaitNext(){GAIT_NEXT.t=-1;GAIT_NEXT.side=0;GAIT_NEXT.ph=NaN;if(fade<=0)return GAIT_NEXT;const d=MOVES[type],sec=d.spec.seconds;
+      for(const c of allC(d))if(c.gait&&c.p>p-1e-9){const t=(c.p-p)*sec;if(t<1.5){GAIT_NEXT.t=t;GAIT_NEXT.side=c.leg==='s'?side:-side as -1|1;GAIT_NEXT.ph=c.ph??NaN;}break;}
       return GAIT_NEXT;},
     /** True while the move playing has a solved ball (a library move): the rig's boot follow and clearance run against it. */
     get solved(){return cbOn;},
@@ -1195,9 +1241,9 @@ export function createSkillDriver(){
     /** Adds the pose to the reaction channels. Returns the weight-bearing rig side (−1/+1) or 0 (gait/none).
      *  Reduced motion calms the body and arms (×.6); the legs keep full reach so boot and ball still meet. */
     write(out:Float64Array,reduced:boolean):-1|0|1{
-      const d=MOVES[type],w=smooth(fade)*(p>1?smooth(1-(p-1)*d.spec.seconds/.15):1),wb=w*(reduced?.6:1),s=side,o=-s as -1|1;
-      STOPS=d.stops;for(const key in d.body){const k=d.body[key as keyof Body]!,ch=C[key as keyof typeof C];out[ch]+=ks(p,k)*(LATERAL.has(key)?s:1)*wb;}
-      const hv=d.hold?kf(p,d.hold):0,support:-1|0|1=hv>.5?o:hv<-.5?s:0;
+      const d=MOVES[type],pp=p<0?0:p,w=smooth(fade)*(p>1?smooth(1-(p-1)*d.spec.seconds/.15):p<0?smooth(1+p*d.spec.seconds/LEAD_FADE):1),wb=w*(reduced?.6:1),s=side,o=-s as -1|1;
+      STOPS=d.stops;for(const key in d.body){const k=d.body[key as keyof Body]!,ch=C[key as keyof typeof C];out[ch]+=ks(pp,k)*(LATERAL.has(key)?s:1)*wb;}
+      const hv=d.hold?kf(pp,d.hold):0,support:-1|0|1=hv>.5?o:hv<-.5?s:0;
       if(support!==0)out[C.hold]+=w;
       // the move's ball in the rig's frame (side +1 space), for the clearance pass on the leg targets. Library moves only (a move
       // with teaching steps): their surfaces are solved against the drawn boot; the other moves keep their authored pins untouched.
@@ -1210,20 +1256,20 @@ export function createSkillDriver(){
       const leg=(L:LegDef|undefined,σ:-1|1)=>{
         // A weight-bearing leg belongs to the rig's support lock (planted where the boot stood when it took the
         // weight, i.e. on this target): no target of ours may drag it while the body travels or turns over it.
-        if(!L||support===σ)return;let k=kf(p,L.w)*w;if(k<=0)return;
+        if(!L||support===σ)return;let k=kf(pp,L.w)*w;if(k<=0)return;
         const σ1=σ*s;
-        const b=C.leg+(σ<0?0:1)*6;let x1=L.x?ks(p,L.x):σ1*.12,z1=L.z?ks(p,L.z):0,l1=L.lift?ks(p,L.lift):0;
-        if(hasBall){clearLeg(x1,z1,l1,FEET&&L.yaw?ks(p,L.yaw)*σ1:0,blx,bly,blz,legMode(d,σ1>0?'s':'o',p),FEET&&L.toe?ks(p,L.toe):0,FEET&&L.roll?ks(p,L.roll)*σ1:0);x1=CL.x;z1=CL.z;l1=CL.l;}
+        const b=C.leg+(σ<0?0:1)*6;let x1=L.x?ks(pp,L.x):σ1*.12,z1=L.z?ks(pp,L.z):0,l1=L.lift?ks(pp,L.lift):0;
+        if(hasBall){clearLeg(x1,z1,l1,FEET&&L.yaw?ks(pp,L.yaw)*σ1:0,blx,bly,blz,legMode(d,σ1>0?'s':'o',p),FEET&&L.toe?ks(pp,L.toe):0,FEET&&L.roll?ks(pp,L.roll)*σ1:0);x1=CL.x;z1=CL.z;l1=CL.l;}
         const ax=x1*s;
         // While a free leg blends between its target and wherever the gait or a lock left it, the boot lifts (a step,
         // never a skid): the rig blends height first, so the hand-over happens in the air.
         const clear=.07*4*k*(1-k);
-        out[b]+=k;out[b+1]+=k*(ax-σ*.108);out[b+2]+=k*z1;out[b+3]+=k*(l1+clear);out[b+4]+=k*(L.toe?ks(p,L.toe):0);
+        out[b]+=k;out[b+1]+=k*(ax-σ*.108);out[b+2]+=k*z1;out[b+3]+=k*(l1+clear);out[b+4]+=k*(L.toe?ks(pp,L.toe):0);
         out[b+5]=Math.max(out[b+5],k);
-        if(FEET){const f=C.foot+(σ<0?0:1)*2;if(L.yaw)out[f]+=k*σ*ks(p,L.yaw);if(L.roll)out[f+1]+=k*σ*ks(p,L.roll);}
+        if(FEET){const f=C.foot+(σ<0?0:1)*2;if(L.yaw)out[f]+=k*σ*ks(pp,L.yaw);if(L.roll)out[f+1]+=k*σ*ks(pp,L.roll);}
       };
       leg(d.s,s);leg(d.o,o);
-      const arm=(A:ArmDef|undefined,σ:-1|1)=>{if(!A)return;const k=kf(p,A.w)*wb;if(k<=0)return;const b=C.arm+(σ<0?0:1)*4;out[b]+=k;out[b+1]+=k*ks(p,A.sx);out[b+2]+=k*σ*ks(p,A.sz);out[b+3]+=k*ks(p,A.el);};
+      const arm=(A:ArmDef|undefined,σ:-1|1)=>{if(!A)return;const k=kf(pp,A.w)*wb;if(k<=0)return;const b=C.arm+(σ<0?0:1)*4;out[b]+=k;out[b+1]+=k*ks(pp,A.sx);out[b+2]+=k*σ*ks(pp,A.sz);out[b+3]+=k*ks(pp,A.el);};
       arm(d.armS,s);arm(d.armO,o);
       return support;
     },
