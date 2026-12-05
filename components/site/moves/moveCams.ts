@@ -35,3 +35,6 @@ export function ghostFade(cam:Camera,g:Vector3,pts:readonly Vector3[]):number{
  const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
  for(const q of pts){_gq.copy(q).project(cam);const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,cam.aspect)*.6)/half;k=Math.max(k,sm(1.45,.85,nd));}return k;}
 const _gp=new Vector3(),_gq=new Vector3();
+/** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
+ *  follow window's height (m): the grass to the hips, so legs + ball fill the frame and the head may crop (was 1.45, the shoulders). */
+export const FOLLOW_TOP=.8;

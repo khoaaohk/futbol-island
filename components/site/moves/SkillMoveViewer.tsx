@@ -13,7 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {MOVE_CAM,camAngles,clipEnd,ghostFade,type View} from './moveCams';
+import {FOLLOW_TOP,MOVE_CAM,camAngles,clipEnd,ghostFade,type View} from './moveCams';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
  * one skill move (lib/graphics/skillMoves.ts) on a small grass disc, with the ball, a blob shadow, a ball-path trail, the touch
@@ -313,7 +313,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    if(tail>0&&trackTail.length){const q=trackTail[Math.min(trackTail.length-1,Math.max(0,Math.round(runo.t*60)-1))];return o.set(q.x,0,q.z);}
    const f=p*(track.length-1),i=Math.min(track.length-1,Math.floor(f)),u=f-i,a=track[i],c=track[Math.min(track.length-1,i+1)];return o.set(a.x+(c.x-a.x)*u,0,a.z+(c.z-a.z)*u);};
   // (dec4j, audit dec4b croqueta on a phone: the bean a third of the frame in its high front view) a move may shrink the window (Cam.box)
-  const FOLLOW_BOX:T.Vector3[]=[],fb=.85*((clip?undefined:MOVE_CAM[move!]?.box)??1);for(const x of [-fb,fb])for(const z of [-fb,fb])for(const y of [0,1.45])FOLLOW_BOX.push(new T.Vector3(x,y,z));
+  const FOLLOW_BOX:T.Vector3[]=[],fb=.85*((clip?undefined:MOVE_CAM[move!]?.box)??1);for(const x of [-fb,fb])for(const z of [-fb,fb])for(const y of [0,FOLLOW_TOP])FOLLOW_BOX.push(new T.Vector3(x,y,z));
   const followOn=()=>!clip&&(el.clientWidth||0)>0&&el.clientWidth<640;const followOff=new T.Vector3(),_fw=new T.Vector3();
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
    const m=.1;return {lo:Math.min(-.2,-1+2*(bar+10)/h+m),hi:Math.max(.2,1-2*top/h-m),mx:1-m*h/w};};

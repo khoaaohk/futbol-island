@@ -135,3 +135,15 @@ html.fullLock,html.fullLock body{overflow:hidden}
 .filter a.filterChip[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 @media(hover:hover){.filterChip:hover{background:color-mix(in srgb,var(--gold) 30%,var(--surface))}.filterChip[aria-pressed=true]:hover{background:var(--ink)}}
 .filterChip:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+/* (dec4l, audit dec4c P1) The move page's hero: the 3D viewer right under the h1, above the answer, so a phone shows it on the
+   first screen (390x844 and 375x667). Wide screens put the steps beside the intro + viewer. */
+.top{display:grid;gap:var(--gap,40px)}
+.top>*{min-width:0}
+.hero{display:grid;gap:var(--s2);width:100%;margin:var(--s1) 0 var(--s2)}
+.hero .badges{margin:0}
+@media(min-width:1100px){
+ .top{grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);column-gap:var(--s4,40px);align-items:start}
+ .top>*{grid-column:1}
+ .top>.topSteps{grid-column:2;grid-row:1/span 3;padding-top:calc(var(--s4,40px)*2.4)}
+ .topSteps .step{grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:var(--s1,8px) var(--s2,16px);align-items:start}
+}
