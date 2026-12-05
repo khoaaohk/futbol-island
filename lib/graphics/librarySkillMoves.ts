@@ -612,32 +612,33 @@ const MOVES:Record<SkillMove,MoveDef>={
       teach:'Shape to shoot and swing, but stop your foot before the ball. When the defender blocks or dives in, cut it inside and go.',
       trigger:'In shooting range with a defender stretching or sliding to block the shot.',
       steps:[
-        {p:0,name:'Run at goal',say:'Dribble at goal with the ball rolling a little in front of your kicking foot. Look up at the goal, as if you have picked your corner.',show:.08},
+        {p:0,name:'Run at goal',say:'Run at goal behind the ball, rolling a little in front of your kicking foot. Look up at the goal, as if you have picked your corner.',show:.08},
         {p:.14,name:'Plant to shoot',say:'Take a long last stride and step your standing foot down beside the ball, toes pointing at goal, just like a real shot. Eyes on the ball.',show:.265},
         {p:.28,name:'Big backswing',say:'Swing your kicking leg right back, heel up high behind you, your other arm out and your chest over the ball. The defender has to believe the shot is coming.',show:.36},
         {p:.38,name:'Swing and stop',say:'Drive your foot down fast at the ball, but stop it just short, a little to the outside. The defender throws a leg in to block a shot that never comes.',show:.45},
         {p:.47,name:'Cut it inside',say:'Do not wait. The same foot goes straight round the outside of the ball and its inside pulls the ball across your body, past the blocking leg.',show:.51},
-        {p:.6,name:'Go the new way',say:'Stay low, turn with the ball and push off hard. Now shoot from the new angle, or pass, before the defender gets back up.',show:.78},
+        {p:.6,name:'Go the new way',say:'Stay low, turn with the ball and push off hard. Touch it on with your other foot in your next stride, then shoot from the new angle, or pass, before the defender gets back up.',show:.78},
       ]},
     hold:[0,0,.26,0,.28,1,.66,1,.68,-1,.76,-1,.8,0],
     // two keyed running strides (no support lock: each standing boot is keyed against the root's travel, so it stays on its spot), then the plant
-    o:{w:[0,1,.76,1,.84,0],x:[0,-.12,.13,-.12,.24,-.3,.27,-.3,.66,-.22,.76,-.12],z:[0,0,.13,-.27,.19,-.06,.24,.13,.27,.13,.66,.21,.76,.3],lift:[0,0,.13,0,.15,.1,.19,.14,.23,.06,.245,0,.66,0,.675,.05,.71,.1,.76,0]},
+    o:{w:[0,1,.76,1,.84,0],x:[0,-.12,.13,-.12,.24,-.32,.27,-.32,.66,-.22,.76,-.12],z:[0,0,.13,-.27,.19,-.06,.24,.13,.27,.13,.66,.21,.76,.3],lift:[0,0,.13,0,.15,.1,.19,.14,.23,.06,.245,0,.66,0,.675,.05,.71,.1,.76,0]},
     // (polish 5) ONE swing: the wind-up reaches the top at .35 and floats there to .375 (still moving a little: not a statue), the leg
     // drives down and forward in 0.10 s and checks at .44 with the toe just short of the back of the ball, a little to its outside;
     // from there the same boot goes straight round the outside and its inside takes the ball at .5 (0.10 s after the check: no wait).
     s:{w:[0,1,.72,1,.8,0],x:[0,.12,.27,.12,.365,.14,.415,.15,.44,.18,.46,.22,.5,PIN,.6,.2],
     z:[0,0,.07,.02,.13,.05,.27,-.22,.35,-.6,.375,-.62,.4,-.5,.425,-.24,.44,-.15,.46,-.1,.5,PIN,.6,.3],
     lift:[0,0,.07,.12,.13,0,.27,0,.35,.54,.375,.56,.4,.42,.425,.17,.44,.11,.46,.1,.5,PIN,.55,.06,.6,0],toe:[.27,0,.35,.7,.375,.7,.44,.4,.5,0],
-    yaw:[.445,0,.49,-.5,.5,-.5,.6,-.1,.68,0]},
+    yaw:[.445,0,.49,-.62,.5,-.62,.6,-.1,.68,0]},
     body:{pelvisDrop:[0,0,.27,.07,.375,.06,.445,.13,.5,.15,.7,.05,1,0],torsoPitch:[0,.12,.27,.14,.35,.16,.375,.16,.445,.36,.5,.34,.58,.26,.75,.18,1,.08],headPitch:[0,-.05,.14,-.05,.27,.3,.35,.25,.375,.25,.445,.45,.5,.4,.62,.1,.75,0],
       // the chest opens and the trunk leans over the plant foot at the top; then everything drives down at the ball, checks, and turns away with the cut
       pelvisYaw:[0,0,.27,0,.35,.4,.375,.4,.445,0,.5,-.1,.6,-.25,1,0],torsoYaw:[0,0,.27,0,.35,-.38,.375,-.38,.445,.18,.5,-.1,.6,-.35,.8,0],torsoRoll:[0,0,.35,.18,.375,.18,.445,.05,.5,.15,.6,.25,.75,.08,1,0],chestArch:[.27,0,.35,.16,.375,.16,.445,0]},
     // wind-up: the standing-side arm forward and out with a soft elbow, the kicking-side arm back and lower; they swap on the downswing
-    armS:{w:[0,0,.2,0,.27,1,.72,1,.85,0],sx:[.27,0,.35,.7,.375,.7,.445,-.4,.5,.2,.7,-.2],sz:[.27,.3,.35,.55,.375,.55,.445,.45,.52,.4],el:[.27,-.5,.35,-.6,.375,-.6,.445,-.5,.52,-1]},
-    armO:{w:[0,0,.2,0,.27,1,.72,1,.85,0],sx:[.27,0,.35,-.6,.375,-.6,.445,.35,.5,-.2,.7,.3],sz:[.27,.3,.35,1.1,.375,1.1,.445,.7,.52,.5],el:[.27,-.4,.35,-.35,.375,-.35,.445,-.6,.52,-1]},
+    armS:{w:[0,0,.2,0,.27,1],sx:[.27,0,.35,.7,.375,.7,.445,-.4,.5,.1,.7,-.2,.9,0],sz:[.27,.7,.35,.7,.375,.7,.445,.6,.52,1.1,.9,1.2],el:[.27,-1.0,.35,-.6,.375,-.6,.445,-.9,.52,-1.6,.9,-1.7]},
+    armO:{w:[0,0,.2,0,.27,1],sx:[.27,0,.35,-.6,.375,-.6,.445,.35,.5,-.1,.7,.3,.9,0],sz:[.27,.7,.35,1.1,.375,1.1,.445,.9,.52,1.1,.9,1.2],el:[.27,-1.0,.35,-.35,.375,-.35,.445,-.9,.52,-1.6,.9,-1.7]},
+    armRun:{sx:-.25,sz:1.2,el:-1.75,amp:.35,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},
     stops:[0,.13,.27], // the strides land; THE CHECK: the swing stops short of the ball for one beat, then the cut
-    heading:[0,0,.5,0,.54,-.2,.64,-.75,1,-.8],travelX:[0,0,.4,0,.5,.09,1.3,-.75],travelZ:[0,0,.13,.27,.27,.54,.5,.6,1.3,1.67],
-    ball:[[0,.03,R,.52,'l'],[.13,.03,R,.7,'o'],[.27,.03,R,.83,'l'],[.5,.03,R,.88,'l'],[.8,-.81,R,1.75,'o'],[1,-1.09,R,2.04,'h']],squash:[[.445,.9],[.5,.6]],
+    flow:true,entryV:[0,1.8],heading:[0,0,.5,0,.54,-.2,.64,-.75,1,-.8],travelX:[0,0,.4,0,.5,.09,1.3,-.75],travelZ:[0,0,.13,.27,.27,.54,.5,.6,1.3,1.67],
+    ball:[[0,.03,R,.52,'r',1.4],[.5,.03,R,.8727,'r',.8],[1,-.8544,R,2.0292,'h']],tail:{leg:'o',surface:'instep',gap:.5},squash:[[.445,.9],[.5,.6]],
   },
   // Nutmeg: sell a little dip, then side-foot the ball straight on (through the defender's legs) and run round him
   // to collect it.
@@ -1059,7 +1060,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   elastico:{keys:[[0,0,1.7,PI,'set'],[.28,.08,1.44,PI,'set'],[.44,.5,1.36,PI-.05,'lean+'],[.54,.62,1.36,PI,'lean+'],[.66,.6,1.4,PI+.4,'set'],[.84,.5,1.46,PI+1.1,'chase'],[1,.4,1.5,PI+1.3,'chase']]},
   // between you and goal: closes down, and on the backswing lunges a foot in front of the ball to block the shot; the ball
   // is cut back across, the blocker is stuck on that leg, gets up late and chases the other way.
-  fakeShot:{keys:[[0,.3,2.74,PI,'set'],[.24,.3,1.99,PI,'set'],[.36,.3,1.64,PI-.5,'set'],[.445,.3,1.43,PI-.6,'lunge'],[.56,.3,1.42,PI-.6,'lunge'],[.68,.3,1.46,PI+.2,'set'],[.84,.35,1.66,PI+.9,'chase'],[1,.35,1.8,PI+1.1,'chase']]},
+  fakeShot:{keys:[[0,.3,2.74,PI,'set'],[.24,.3,1.99,PI,'set'],[.36,.3,1.64,PI-.5,'set'],[.445,.3,1.43,PI-.6,'lunge'],[.56,.3,1.42,PI-.6,'lunge'],[.68,.4,1.5,PI+.2,'set'],[.84,.5,1.72,PI+.9,'chase'],[1,.55,1.9,PI+1.1,'chase']]},
   // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.

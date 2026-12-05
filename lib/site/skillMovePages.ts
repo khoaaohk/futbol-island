@@ -322,9 +322,9 @@ const scissors:MovePage={
 // Batch C (Nov 26 2026): fake shot.
 const fakeShot:MovePage={
  slug:'fake-shot',move:'fakeShot',path:`${MOVES_HUB_PATH}/fake-shot`,name:'Fake shot',
- title:'How to Do a Fake Shot: Soccer Skill for Kids in 3D',
+ title:'Fake Shot Soccer Move: How to Do It, Step by Step in 3D',
  h1:'How to do a fake shot',
- desc:'The fake shot for kids: plant, swing back like a real shot, stop just short of the ball, then cut it inside. Six steps, a 3D player and a drill.',
+ desc:'How to do a fake shot in soccer: plant, swing back like a real shot, stop just short of the ball, cut it inside and go. Six steps, a 3D player and a drill.',
  answer:'To do a fake shot, plant your standing foot beside the ball and swing your kicking leg back as if you are going to shoot hard. Swing it down fast, but do not strike: stop your foot just short of the ball, a little to its outside. As the defender throws out a leg or turns away to block, the same foot goes straight round the outside of the ball and its inside pulls the ball across your body. Push off and shoot or pass from the new spot.',
  facts:{who:'',foot:'Inside of the same foot',best:'A defender rushes out to block your shot'},
  when:{intro:'Use the fake shot near goal, when a defender is between you and the goal and is ready to block. A defender who is sure a shot is coming will stick out a leg, slide, or turn their back to protect their face. That is your moment.',
