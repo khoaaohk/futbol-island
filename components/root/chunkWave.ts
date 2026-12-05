@@ -1,6 +1,6 @@
 'use client';
 /**
- * chunkwave (Dec 4 2026, _recovery-nov20/CHUNK-WAVE-DEC4.md; DARK: lag_chunkwave, LAG_DEFAULT_OFF until a real iPhone runs it).
+ * chunkwave (Dec 4 2026, _recovery-nov20/CHUNK-WAVE-DEC4.md; ON by default since Dec 5 2026 (push 16), `&lag_chunkwave=0` = off).
  *
  * The real iPhone XS loaded the game's code (`game-chunk:start` -> done) as 10 SERIAL network waves: gameStages.ts imports its stages
  * one after another and './Game' last, so each stage's files were requested only after the previous stage arrived (9 extra round trips,
@@ -10,7 +10,7 @@
  * __webpack_require__.u, which carries Vercel's `?dpl=`), no `crossorigin` (as webpack's tags), so the later import() takes the
  * preloaded response instead of fetching again. Wave 0-1 files get fetchpriority=high. Nothing is evaluated here.
  *
- * `&lag_chunkwave=1` = preload + log; `&lag_chunkwave=log` = only log the waves (`cw:` beacons at game-chunk:done); `&lag=0` = off.
+ * default / `&lag_chunkwave=1` = preload + log; `&lag_chunkwave=0` = today's prefetch path (no preloads, no cw: lines); `&lag_chunkwave=log` = only log the waves (`cw:` beacons at game-chunk:done); `&lag=0` = off.
  * Safe failure: no list (placeholder left), no webpack runtime, no rel=preload support = nothing happens (today's behaviour).
  */
 import {bootMark} from '@/lib/boot/perfMarks';
@@ -34,7 +34,7 @@ export function chunkWaveMode(q?:string):ChunkWaveMode{
  let v:string|null=null;
  try{const p=new URLSearchParams(q??(typeof location!=='undefined'?location.search:''));if(p.get('lag')==='0')v='0';else v=p.get('lag_chunkwave');}catch{v=null;}
  if(q===undefined){try{if(v!==null)sessionStorage.setItem('fi_lag_chunkwave',v);else v=sessionStorage.getItem('fi_lag_chunkwave');}catch{/* private mode */}}
- const m:ChunkWaveMode=v==='1'?'on':v==='log'?'log':'off';
+ const m:ChunkWaveMode=v==='0'?'off':v==='log'?'log':'on';/* Dec 5 2026: ON by default (lib/lagSwitches.ts comment); &lag_chunkwave=0 (or &lag=0) = the old prefetch path */
  if(q===undefined)modeCache=m;
  return m;
 }
@@ -50,7 +50,7 @@ function chunkUrl(id:string|number):string|null{
   return new URL(__webpack_require__.p+__webpack_require__.u(id),location.href).href;}catch{return null;}
 }
 let started=false;
-/** P: request every game chunk now (lag_chunkwave=1). Returns how many preloads were started. */
+/** P: request every game chunk now (lag_chunkwave on, the default since Dec 5 2026). Returns how many preloads were started. */
 export function preloadGameChunks():number{
  if(started)return 0;
  const mode=chunkWaveMode();if(mode!=='on')return 0;

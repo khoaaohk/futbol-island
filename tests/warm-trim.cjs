@@ -41,7 +41,7 @@ const names=r=>r.programs.map(p=>p.name);
 ok('switch: DARK (LAG_DEFAULT_OFF); values log|1|2; lag=0 off; wt_budget default 1500, clamped 250..10000',()=>{
  assert.ok(L.LAG_DEFAULT_OFF.includes('warmtrim'));
  assert.equal(WT.warmTrim(''),null);for(const v of ['log','1','2'])assert.equal(WT.warmTrim('?lag_warmtrim='+v),v);
- assert.equal(WT.warmTrim('?lag_warmtrim=3'),null);assert.equal(WT.warmTrim('?lag_warmtrim=1&lag=0'),null);
+ assert.equal(WT.warmTrim('?lag_warmtrim=4'),null);assert.equal(WT.warmTrim('?lag_warmtrim=3'),'3');assert.equal(WT.wtBudgetMs('',WT.WT_BUDGET3_MS),400);assert.equal(WT.warmTrim('?lag_warmtrim=1&lag=0'),null);
  assert.equal(WT.wtBudgetMs(''),1500);assert.equal(WT.wtBudgetMs('?wt_budget=4000'),4000);assert.equal(WT.wtBudgetMs('?wt_budget=99999'),10000);assert.equal(WT.wtBudgetMs('?wt_budget=1'),250);
 });
 ok('classes: the measured lists (a = first-minute names; b by mode for pooled ones; visible = by place; else c); names / paths; twins by caster',()=>{
@@ -89,7 +89,7 @@ ok('wiring: Town passes the player place + mode flags only with the switch; the 
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);
  assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed\);/);
  assert.match(t,/const wtF=wtOn\?\(water\.inWater\?WT_SWIM:0\)\|/);
- const b=src('lib/loadBeacon.ts');assert.match(b,/\|cj\|wt(\|fps60\|cw)?\):/);/* rc-lag19: bfbd9fb53 added fps60|cw */assert.match(b,/\(pb\|sharp\|fl\|warm\|wt\):/);
+ const b=src('lib/loadBeacon.ts');assert.match(b,/\|cj\|wt[|)]/);assert.match(b,/\(pb\|sharp\|fl\|warm\|wt[|)]/);
  assert.match(src('lib/graphics/loadWarm.ts'),/const it=qA\.shift\(\)\?\?nextB\(\);/);
 });
 console.log(failed?`warm-trim: ${failed} FAILED`:'warm-trim: all ok');process.exit(failed?1:0);

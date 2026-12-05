@@ -4,8 +4,7 @@ import * as T from 'three';
 import {comicOn,comicTimeOverride,installComicLook,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN,COMIC_DEPTH} from './comicLook';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {readTimeOfDay,type TimeOfDay} from '../town/fishing/timeOfDay';
-import {noBlockSoft} from './noBlockPrograms';
-import {lagOn} from '../lagSwitches';
+import {noBlockSoft,essMode} from './noBlockPrograms';
 /**
  * The comic look inside a walk-in ROOM (Nov 28 2026; first user: the Konbini, lib/konbini/konbiniScene.ts; the Arcade room and the
  * Museum next). The rooms are their own pages with their own renderer and an ORTHOGRAPHIC dollhouse camera, so the island's
@@ -79,7 +78,7 @@ export function installComicRoomLook(renderer:T.WebGLRenderer,opts:{wrap?:boolea
   inner(quadScene,quadCam);renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;drew=true;
  };
  const look:ComicRoomLook={get pass(){return drew;},render:draw,
-  warm(sc,cam,w,h){/* prepare-time only, never per frame */const prev=renderer.getRenderTarget();if(!target)target=makeTarget(Math.max(1,w|0),Math.max(1,h|0));renderer.setRenderTarget(target);try{if(lagOn('essready'))noBlockSoft(renderer,()=>inner(sc,cam));/* coldfreeze b (lib/graphics/coldFreeze.ts): a still-compiling program is skipped in this prepare draw, never waited for (XS: gashapon-glass 0.76-1.33 s at the Arcade door) */else inner(sc,cam);}finally{renderer.setRenderTarget(prev);}
+  warm(sc,cam,w,h){/* prepare-time only, never per frame */const prev=renderer.getRenderTarget();if(!target)target=makeTarget(Math.max(1,w|0),Math.max(1,h|0));renderer.setRenderTarget(target);try{if(essMode()>0)noBlockSoft(renderer,()=>inner(sc,cam));/* coldfreeze b (lib/graphics/coldFreeze.ts): a still-compiling program is skipped in this prepare draw, never waited for (XS: gashapon-glass 0.76-1.33 s at the Arcade door) */else inner(sc,cam);}finally{renderer.setRenderTarget(prev);}
    try{renderer.compile(quadScene,quadCam);}catch{/* compiled at the first draw */}},
   dispose(){unsub();target?.depthTexture?.dispose();target?.dispose();target=null;geo.dispose();mat.dispose();}};
  if(opts.wrap!==false&&!hostRenderers.has(renderer))renderer.render=draw;
