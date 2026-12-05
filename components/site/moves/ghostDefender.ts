@@ -67,7 +67,10 @@ export function createGhostDefender(){
   float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);
   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.04,.06,.22),rim*.6);gl_FragColor.a=min(1.,gl_FragColor.a*(.75*(1.-.88*uFade)+2.1*rim*(1.-.7*uFade)));`);
   sh.uniforms.uFade=fade;sh.fragmentShader='uniform float uFade;\n'+sh.fragmentShader;};
- const depth=new T.MeshBasicMaterial({colorWrite:false});
+ // (dec4p 2b) the depth pre-pass is TRANSPARENT so it renders in three's transparent list, after the (transparent, alpha-mapped)
+ // grass: as an opaque material it drew first, its depth then hid the grass behind the ghost, and the translucent ghost blended over
+ // the pale stage backdrop (#cfe3dc): the "pale shape" of audits dec4c / dec4d, worst when faded (seen in resume-dec4p/live strips)
+ const depth=new T.MeshBasicMaterial({colorWrite:false,transparent:true});
  const group=new T.Group(),pre=new T.Mesh(base,depth),col=new T.Mesh(base,mat);pre.renderOrder=2;col.renderOrder=3;group.add(pre,col);
  const infl=[0,0,0,0];pre.morphTargetInfluences=infl;col.morphTargetInfluences=infl;
  return {group,
