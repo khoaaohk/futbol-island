@@ -14,10 +14,11 @@ const src=r=>fs.readFileSync(path.join(base,r),'utf8');
 let fails=0;const ok=async(name,fn)=>{try{await fn();console.log('ok   '+name);}catch(e){fails++;console.log('FAIL '+name+'\n  '+String(e&&e.stack||e).split('\n').slice(0,3).join('\n  '));}};
 const CW=tsLoad('components/root/chunkWave.ts',{'@/lib/boot/perfMarks':{bootMark(){}}});
 (async()=>{
-await ok('switch: off by default; =1 on; =log log; lag=0 off; registered DARK',()=>{
- assert.equal(CW.chunkWaveMode(''),'off');assert.equal(CW.chunkWaveMode('?lag_chunkwave=1'),'on');assert.equal(CW.chunkWaveMode('?lag_chunkwave=log'),'log');
+await ok('switch: ON by default (Dec 5 2026); =1 on; =log log; =0 off; lag=0 off; not in LAG_DEFAULT_OFF',()=>{
+ assert.equal(CW.chunkWaveMode(''),'on');assert.equal(CW.chunkWaveMode('?lag_chunkwave=x'),'on');assert.equal(CW.chunkWaveMode('?lag_chunkwave=1'),'on');assert.equal(CW.chunkWaveMode('?lag_chunkwave=log'),'log');
  assert.equal(CW.chunkWaveMode('?lag_chunkwave=1&lag=0'),'off');assert.equal(CW.chunkWaveMode('?lag_chunkwave=0'),'off');
- assert.ok(/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[(?:\/\*[^*]*\*\/)?'chunkwave'/.test(src('lib/lagSwitches.ts'))/* rc-lag17: push 13 turned load2 ON (its comment heads the list) */,'chunkwave in LAG_DEFAULT_OFF');
+ const ls=src('lib/lagSwitches.ts'),off=ls.match(/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[([\s\S]*?)\];/)[1].replace(/\/\*[\s\S]*?\*\//g,'');assert.ok(!/'chunkwave'/.test(off),'chunkwave NOT in LAG_DEFAULT_OFF (ON since Dec 5 2026)');assert.match(ls,/Dec 5 2026: ON after the real iPhone 13 Pro Max on live push 14/);
+ assert.match(src('components/root/chunkWave.ts'),/const m:ChunkWaveMode=v==='0'\?'off':v==='log'\?'log':'on';/);
 });
 await ok('list: placeholder / malformed = null (today\'s behaviour); a good list parses',()=>{
  assert.equal(CW.chunkWaveList('__FI_CHUNKWAVE_LIST__'),null);assert.equal(CW.chunkWaveList('{'),null);assert.equal(CW.chunkWaveList('[]'),null);

@@ -89,7 +89,7 @@ function lowFetch(url:string){
 export function prefetchIslandNow(){
  if(prefetchState==='done'||!prefetchAllowed())return;
  prefetchState='done';bootMark('prefetch:start');
- // chunkwave (lag_chunkwave=1, DARK; chunkWave.ts): every game chunk is preloaded now, not in 10 serial waves. Then the Game chunk set's
+ // chunkwave (ON since Dec 5 2026, `&lag_chunkwave=0` = off; chunkWave.ts): every game chunk is preloaded now, not in 10 serial waves. Then the Game chunk set's
  // own prefetch is skipped: Safari's low fetches below (and Chrome's prefetch links) were a SECOND download of the same files (headless
  // WebKit: 60 of 62 files fetched twice; the script tags of the stages ask while those fetches are still in flight).
  const cw=preloadGameChunks()>0;
