@@ -143,6 +143,18 @@ html.fullLock,html.fullLock body{overflow:hidden}
    viewer's absolute top-right controls (the reverted 25c060f02 reused it for this wrapper and the page head went absolute). */
 .moveTop{display:grid;gap:var(--gap,40px);min-width:0}
 .moveTop>*{min-width:0}
+/* (dec4s, audit dec4f) Spanish move pages at 375: "Inicio › Educación › Movimientos › <move>" wrapped to two lines and pushed the
+   viewer's speed / view / More row 10 px below the first screen. On phones the crumbs stay on one line: the parents keep their width,
+   the current page's name shrinks with an ellipsis when needed (its full name is the h1 right below). English fits and is not
+   touched. (contain, not overflow:hidden: the links' enlarged tap areas stay unclipped.) */
+@media(max-width:640px){
+ /* the nav takes the column's width and gives no intrinsic width of its own (a nowrap line would widen the .intro grid and the page) */
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"]{contain:inline-size;width:100%;justify-self:stretch}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] ol{flex-wrap:nowrap!important}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] li{flex:none;white-space:nowrap}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] li:last-child{flex:0 1 auto;min-width:0}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] li:last-child>[aria-current]{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 .moveHero{display:grid;gap:var(--s2);justify-self:stretch;width:100%;min-width:0}
 .moveHero .badges{margin:0}
 .moveTop [data-quick-answer]{max-width:none;margin-inline:0}
