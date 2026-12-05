@@ -37,7 +37,7 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
  assert.match(c,/renderer\.getViewport\(vp\);const \[w,h\]=stableSize\(vp\.z,vp\.w,renderer\.getPixelRatio\(\)\);/);
  assert.doesNotMatch(c,/getCurrentViewport\(vp\)/);
  assert.match(c,/rtStable\(rtCur,w0,h0\)/);assert.match(c,/beacon\(`rt:resize \$\{s\[0\]\}x\$\{s\[1\]\} \$\{rtResizes\}`\)/);
- assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
+ assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
 });
 
 // ---- switches
@@ -158,4 +158,29 @@ ok('1 pause: the load warm issues nothing while paused (polls continue), resumes
  const r=fakeLw(null);holdOut(r);r.lw.pause(true);assert.equal(play(r,30,16,false),0);r.lw.pause(false);assert.ok(play(r,30,16,false)>0);
 });
 
+// ---- lag_calmsplit (coordinator, Dec 4 night: the +11 s gap on calm:admit)
+const CS=tsLoad('lib/graphics/calmSplit.ts'),CQ=tsLoad('lib/calmQueue.ts');
+ok('calmsplit: DARK; =1 on, =log log, lag=0 off; registered in LAG_DEFAULT_OFF',()=>{
+ assert.equal(CS.calmSplitMode(''),null);assert.equal(CS.calmSplitMode('?lag_calmsplit=1'),'on');assert.equal(CS.calmSplitMode('?lag_calmsplit=log'),'log');assert.equal(CS.calmSplitMode('?lag_calmsplit=1&lag=0'),null);
+ assert.ok(L.LAG_DEFAULT_OFF.includes('calmsplit'));
+});
+ok('calmsplit: splitCompile compiles a few objects per frame (<= CS_STEP_MS each), waits for completion with <= 2 reads per frame, beacons',()=>{
+ let clock=0;const q=[],programs=[],compiled=[],beacons=[];let shown=0;
+ const r={info:{programs},compile(o){o.traverse(x=>{compiled.push(x.name);clock+=4;const born=clock;programs.push({isReady:()=>clock-born>=100});});}};
+ const root=new T.Group();for(let i=0;i<20;i++)root.add(box('car'+i));
+ let done=false;CS.splitCompile(r,root,persp,new T.Scene(),{name:'train-warm',beacon:s=>beacons.push(s),now:()=>clock,frame:fn=>q.push(fn),enter:()=>shown++,exit:()=>shown--}).then(()=>{done=true;});
+ const perFrame=[];let n=0;while(q.length&&n++<500){const b=compiled.length;q.shift()();perFrame.push(compiled.length-b);clock+=16;}
+ assert.equal(compiled.length,20);assert.ok(Math.max(...perFrame)<=2,'per frame '+perFrame.join(','));assert.equal(shown,0,'enter/exit balanced');
+ void done;assert.ok(/^cj:train-warm split 20 20 \d+ \d+$/.test(beacons[0]),beacons[0]);
+});
+ok('calmsplit: calm queue timing = cj:<name> <sync> <total> per job; off = no cj line',()=>{
+ for(const timing of [true,false]){let clock=0;const b=[],timers=[];const cq=CQ.createCalmQueue({calm:true,beacon:s=>b.push(s),gap:fn=>{fn();return ()=>{};},setTimer:(fn)=>{timers.push(fn);return timers.length;},clearTimer:()=>{},timing,now:()=>clock});
+  cq.admit('train-warm',0,()=>{clock+=700;});cq.open();timers.shift()();
+  if(timing)assert.ok(b.includes('cj:train-warm 700 700'),b.join('|'));else assert.ok(!b.some(x=>/^cj:/.test(x)));}
+});
+ok('calmsplit wiring: Town routes train-warm + splash-warm through splitCompile only when on; timing when set',()=>{
+ const t=src('components/Town.tsx');assert.match(t,/timing:calmSplitMode\(\)!==null/);
+ assert.match(t,/job=calmSplitMode\(\)==='on'\?splitCompile\(renderer,tr\.root,camera,scene,\{name:'train-warm'/);
+ assert.match(t,/job=calmSplitMode\(\)==='on'\?splitCompile\(renderer,m,camera,scene,\{name:'splash-warm'/);
+});
 if(failed){console.log(`cold-freeze: ${failed} FAILED`);process.exit(1);}console.log('cold-freeze: all ok');
