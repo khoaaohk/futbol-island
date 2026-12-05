@@ -302,7 +302,7 @@ const KNOWN={
  elastico:{fails:['A2', 'A22'],pen:0},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
  footThighLadder:{fails:['A1', 'A5', 'A19'],pen:50},
- toeStall:{fails:['A1', 'A5', 'A17', 'A19'],pen:42},
+ toeStall:{fails:['A1', 'A5', 'A19'],pen:42},
  toeBounce:{fails:['A1', 'A5', 'A19'],pen:42},
  crossover:{fails:['A1', 'A2', 'A5', 'A19'],pen:39},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
