@@ -580,8 +580,13 @@ const MOVES:Record<SkillMove,MoveDef>={
     // back the forearm points down and the hand drops to the hip and over the leg from the rear-quarter camera; the torso's counter-yaw
     // carries the shoulders instead. Run-out (.62-1): both arms swing bent and opposite to the legs (free arm back as its leg strides),
     // fading into the gait's swing by p 1 (it held the free arm stiff forward .45-.95)
-    armS:{w:[0,0,.15,1,.8,1,1,0],sx:[0,0,.22,.1,.36,-.05,.5,-.5,.58,-.45,.68,.1,.85,-.5],sz:[0,.25,.22,1.25,.36,1.3,.5,1.25,.58,1.2,.68,.7,.8,.25],el:[0,-1.2,.22,-1.45,.36,-1.5,.5,-1.45,.58,-1.45,.68,-1.6,.85,-1.5]},
-    armO:{w:[0,0,.15,1,.8,1,1,0],sx:[0,0,.4,-.3,.58,-.55,.85,.45],sz:[0,.25,.42,.45,.62,.3,.85,.25],el:[0,-1.2,.42,-1.0,.6,-1.45,.85,-1.4]},
+    // (dec4t, audit dec4g: from the cut to push-off, p .50-.80, that forearm lay flat across the lifted thigh, pink on pink: at phone
+    // size a raised second knee) the arm is RAISED as the knee lifts: elbow above the shoulder (sz 2.3) from .5 to .75, forearm bent
+    // forward at shoulder height, clear sky between it and either thigh on screen (the lean drops the near shoulder to hip height on
+    // screen, so 'out to the side' alone stays over the thigh); then down and back into the run (.89-.97). Elbow bent more at .22-.36
+    // (from Behind it read as a straight wing). Free arm in the run-out: up and forward (sz .45, el -1.6), not across its thigh
+    armS:{w:[0,0,.15,1,.8,1,1,0],sx:[0,0,.22,.1,.36,-.05,.5,-.3,.6,-.2,.75,-.2,.9,-.5],sz:[0,.25,.22,1.25,.36,1.3,.5,2.3,.75,2.3,.89,1.4,.97,.4],el:[0,-1.2,.22,-1.75,.36,-1.75,.5,-1.6,.6,-1.5,.75,-1.6,.9,-1.5]},
+    armO:{w:[0,0,.15,1,.8,1,1,0],sx:[0,0,.4,-.3,.58,-.55,.85,.1],sz:[0,.25,.42,.45,.62,.3,.85,.45],el:[0,-1.2,.42,-1.0,.6,-1.45,.85,-1.6]},
     flow:true,runOut:.3,entryV:[0,2.5],exitV:[1.87,1.49],tail:{leg:TL.outsideCut[0],surface:'instep',min:.45,push:.5,gap:.5},heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
     // (dec4l item 6) take-away 2.86 -> 2.3 m/s at the same ~51 deg: the bean ends ~0.73 m behind it at the clip's end (was 0.87-0.9);
     // runOut .3: the gate's run-out stops before the bean, now closer, would run onto the ball (the viewer ends at p .72, no run-out)
@@ -1002,6 +1007,9 @@ export const skillStart=(type:SkillMove)=>LSTART.get(MOVES[type])??0;
 export const skillWarm=(type:SkillMove)=>{const d=MOVES[type],t=LEADS.get(d);return t?-t.end/d.spec.seconds:0;};
 /** (dec4m) Every touch: spec.contacts then skillTouches. Gate, viewer and tools measure / mark these. */
 export const skillAllContacts=(type:SkillMove):readonly SkillContact[]=>allC(MOVES[type]);
+/** (dec4t, framecheck al) the weight of the move's own arm keys on one arm ('s' = the active leg's side, 'o' = the other) at
+ *  progress p: 0 = the rig's run gait drives that arm (lead-in, run-out), 1 = the move's pose */
+export const skillArmWeight=(type:SkillMove,arm:'s'|'o',p:number):number=>{const A=arm==='s'?MOVES[type].armS:MOVES[type].armO;return A&&p>=0&&p<=1?kf(p,A.w):0;};
 /** (dec4m) The progress a host plays to: 1, or past it through the solved run-out (tail) to just after the second touch. */
 export const skillEnd=(type:SkillMove)=>{const d=MOVES[type],t=TAILS.get(d);return t?1+t.end/d.spec.seconds:1;};
 /** (dec4m) Next touch in the gait from progress p for the rig's stride steering: seconds until it (GAIT_NEXT.t, -1 = none within
