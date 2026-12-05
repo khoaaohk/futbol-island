@@ -23,6 +23,7 @@ import {prebuiltPath} from '../prebuiltPath';
 import {comicOn} from '../graphics/comicLook';
 import {createFpsReadout,type FpsReadout} from './fpsReadout';
 import {vsyncStatus} from '../town/frameCap';
+import {fps60Status} from '../town/fps60';
 
 /** Share of sessions measured (1 = every session). Lower it if the counters ever cost too much storage. */
 export const SAMPLE_RATE=1;
@@ -151,7 +152,7 @@ export function fieldFrame(now:number,interval:number,slotMs:number,tier:HeatTie
    ratio=renderer?.getPixelRatio?.()??0;
    if(span<GAP_MS){if(ratio>0)stats.share('q_'+ratioLabel(ratio),span);stats.share('h_'+tier,span);stats.share('mh_'+stats.minute+'_'+tier,span);}
    if(readout){const el=renderer?.domElement,mp=el?el.width*el.height/1e6:0;const g=governor?.log[governor.log.length-1];
-    readout.render({now,ratio,mp,tier,zone:stats.zone,state:stats.state,gov:g?`${g.tier} ${g.reason}`:'',cost:costN?costSum/costN:0,sending:!!on,vs:typeof vsyncStatus==='function'?vsyncStatus():''});costSum=0;costN=0;}
+    readout.render({now,ratio,mp,tier,zone:stats.zone,state:stats.state,gov:g?`${g.tier} ${g.reason}`:'',cost:costN?costSum/costN:0,sending:!!on,vs:typeof vsyncStatus==='function'?vsyncStatus():'',f60:typeof fps60Status==='function'?fps60Status():''});costSum=0;costN=0;}
   }
   if(readout){costSum+=performance.now()-t0;costN++;}
  }catch{/* never into the game loop */}

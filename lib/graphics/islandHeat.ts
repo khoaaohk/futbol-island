@@ -45,7 +45,11 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
  let resting=false,idleCap=0;
  // Comic look, water-heavy places (lib/graphics/shadowSkip.ts, Nov 28 2026): every 2nd frame too, while nothing the eye follows moves fast.
  let skipping=false;
- const shadowEvery=()=>Math.max(settings.shadowEvery,focused||resting||skipping?2:1);
+ // lag_fps60 (lib/town/fps60.ts): at 60 the map refreshes on Town's odd frames (f60Due) while nothing fast moves (f60Half). lag_px keeps its
+ // samples at 60 (per-frame work at 60 is within ~1 ms of 30's, FPS60-DEC4.md): starving it left a 60 fps phone at the capped ratio
+ // (views-diff: lower sharpness at 60), the one trade this version must not make.
+ let f60On=false,f60Half=false,f60Due=false;
+ const shadowEvery=()=>Math.max(settings.shadowEvery,focused||resting||skipping||f60Half?2:1);
  // fewerAmbient (visible option, off): every 5th-and-3rd ordinary car (40%) is not drawn. Enabling it for real also needs them out of the traffic sim.
  const thinned=(car:Car)=>options.fewerAmbient&&governed&&!car.pickup&&(car.index%5===1||car.index%5===3);
  // comic look on phones (quality.ts comicPhoneLadder): the tier sets the ladder's step (setTier in apply), not a cap
@@ -91,12 +95,15 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
   get skipping(){return skipping;},
   /** Will this frame's render draw the shadow map (asked before beforeRender, e.g. by the stadium feed, which then waits a frame
    *  so its extra render never lands on a shadow frame when the map is refreshed every 2nd frame)? */
-  shadowDue(){return renderer.shadowMap.autoUpdate||renderer.shadowMap.needsUpdate||shadowEvery()>1&&frame%shadowEvery()===0;},
+  shadowDue(){return renderer.shadowMap.autoUpdate||renderer.shadowMap.needsUpdate||(f60Half&&shadowEvery()===2&&!focused&&!resting&&!skipping?f60Due:shadowEvery()>1&&frame%shadowEvery()===0);},
+  /** lag_fps60 (Town, every frame while the switch is on): at 60 now; shadow map at half rate; this frame is a shadow frame. */
+  /** lag_fps60: at 60 now (as last told by Town). */get fps60(){return f60On;},
+  setFps60(on:boolean,half:boolean,due:boolean){f60On=on;f60Due=due;if(half===f60Half)return;f60Half=half;renderer.shadowMap.autoUpdate=shadowEvery()<=1;renderer.shadowMap.needsUpdate=true;frame=0;},
   /** Right before renderer.render: shadow refresh cadence and far-traffic thinning (render only; every car keeps driving). */
   beforeRender(player:{x:number;z:number},isSpectating=false){
    if(isSpectating!==spectating){spectating=isSpectating;applyLimit();}
    if(options.fewerAmbient&&governed)for(const car of traffic.cars)if(thinned(car)&&car.group.visible){car.group.visible=false;hidden.add(car);}
-   const every=shadowEvery();if(every>1){if(frame%every===0)renderer.shadowMap.needsUpdate=true;frame++;}
+   const every=shadowEvery();if(f60Half&&every===2&&!focused&&!resting&&!skipping){if(f60Due)renderer.shadowMap.needsUpdate=true;}else if(every>1){if(frame%every===0)renderer.shadowMap.needsUpdate=true;frame++;}
    const limit=settings.trafficDrawDistance;if(limit===null)return;
    for(const car of traffic.cars){const far=!car.pickup&&car.index!==traffic.rider.index&&Math.hypot(car.group.position.x-player.x,car.group.position.z-player.z)>limit;
     if(far&&!hidden.has(car)&&car.group.visible){car.group.visible=false;hidden.add(car);}else if(!far&&hidden.has(car)){car.group.visible=true;hidden.delete(car);}}
