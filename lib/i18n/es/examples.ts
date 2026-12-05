@@ -11,6 +11,10 @@
  * by hand), all already listed in lib/site/rules.ts.
  * Batch 6 (the U6 first practice plan) adds: the U.S. Soccer small-sided standards for U6 (no goalkeepers) and the ball size by age in
  * lib/site/sizes.ts (size 3 for U6).
+ * Decision B (Dec 4 2026, owner-delegated: the 31 Spanish lessons Google had not indexed): each lesson, keyed by lesson id, gets a match
+ * moment of its own, in Spanish, not a translation of its English twin. Facts: Laws 11, 12, 15 (no offside from a throw-in; the thrower
+ * may not touch the ball again first), the FIFA Futsal Laws (kick-in and goal clearance within four seconds, opponents 5 m away, a late
+ * kick-in goes to the other team, no offside), U.S. Soccer (7v7 no punt; no heading at 10 and under), all already listed in lib/site/rules.ts.
  */
 export type ExampleEs={id:string;title:string;intro?:string;steps?:string[];head?:string[];rows?:string[][];paras?:string[];links?:{path:string;name:string}[];note?:string};
 const D='/es/learn/soccer-drills/',R='/es/learn/soccer-rules/',T='/es/learn/soccer-terms/',P='/es/learn/soccer-positions/',F='/es/learn/soccer-formations/';
@@ -172,6 +176,33 @@ export const EXAMPLES_ES:Readonly<Record<string,ExampleEs>>={
   paras:['Al final, la pregunta “¿cuál fue tu juego favorito?” sirve para el próximo día: si casi todos dicen Piratas y tesoro, ese juego vuelve la semana siguiente.',
    'El plan de tiro U6 es para más adelante en la temporada, cuando los niños ya se conocen y saben parar el balón. El primer día solo busca que cada niño toque mucho el balón y se aprenda los nombres de los demás.'],
   links:[{path:D+'simon-says-soccer',name:'Simón dice con balón: el ejercicio paso a paso'},{path:D+'three-v-three-game',name:'El partido 3v3 con arcos pequeños'},{path:'/es/learn/soccer-ball-size-by-age',name:'Qué balón usar: número 3 para U6'}]},/* batch 6 */
+ // ---- lecciones (decisión B, Dec 4 2026) ----------------------------------------------------------------------------------------
+ next7_dribblein:{id:'en-un-partido',title:'En un partido: tres reanudaciones desde la banda',
+  intro:'Si tu liga reanuda con los pies, cada vez que el balón sale por la banda tienes que leer qué ruta dejó libre el rival. Así pueden salir tres reanudaciones seguidas en un partido de fútbol 7 de menores de diez.',
+  head:['Qué hace el rival','Qué eliges','Qué hacen tus compañeros'],
+  rows:[['Tapa el pase al centro','Entras conduciendo por la banda','Se separan para dejarte espacio y dos pases para después'],
+   ['Cuida la banda y deja libre el centro','Pasas hacia adentro','El que recibe se perfila y tú entras a la cancha para la devolución'],
+   ['Tapa las dos rutas cercanas','Pasas atrás al defensa','El equipo vuelve a empezar por el otro lado']],
+  paras:['Fíjate en la tercera fila: no siempre hay que ir hacia adelante. Si el rival se acerca mucho, deja espacio detrás, y un pase atrás lo obliga a moverse otra vez.',
+   'En la mayoría de los partidos el balón vuelve al juego con un saque de banda con las manos (Regla 15). Pregúntale a tu entrenador cuál usa tu liga antes del primer partido: la idea de elegir la ruta libre sirve para las dos.'],
+  links:[{path:R+'throw-in',name:'Saque de banda: la regla'},{path:D+'one-v-one-to-end-zones',name:'Uno contra uno a zonas de gol: para practicar la entrada conduciendo'},{path:D+'cone-weave-dribbling',name:'Ejercicio: zigzag entre conos'}]},
+ bld_11_whenlong:{id:'en-un-partido',title:'Un partido de fútbol 11: el central decide antes del pase',
+  intro:'El defensa central tiene el balón y un rival sale a presionar. Antes de pasar, el central mira dónde está ese rival: esa mirada decide la ruta, por dentro o por fuera.',
+  steps:['Primer intento: el rival se mete en el centro. El central pasa al lateral, por fuera, y el lateral recibe de frente.',
+   'Segundo intento: el mismo rival sale hacia el lateral. Ahora el pase entra al seis, por dentro, que puede girarse.',
+   'Tercer intento: el rival se queda entre los dos y tapa los dos pases. El central conduce unos metros hacia él para obligarlo a decidir, y pasa al lado que deja libre.'],
+  paras:['El tercer caso no está en la lección, pero usa la misma idea: si el defensa no se mueve, haz que se mueva. Conducir hacia él unos pasos lo obliga a elegir entre el balón y el pase.',
+   'Un consejo para el que recibe: si el pase te llega por fuera, mira enseguida hacia dentro. El rival que tapaba el centro ahora corre hacia ti y deja libre el carril de dentro.'],
+  links:[{path:T+'build-up',name:'Salida de balón: qué es'},{path:P+'defensive-midfielder',name:'Mediocampista defensivo: el seis'},{path:D+'rondo-4v2',name:'Rondo 4 contra 2: elegir el pase libre'}]},
+ gap11_runoncue:{id:'en-un-partido',title:'Fuera de juego en el momento del pase: tres carreras del nueve',
+  intro:'El árbitro asistente mira dónde estás en el momento en que tu compañero toca el balón, no cuando lo recibes (Regla 11). Por eso la buena carrera arranca con el pase, no antes.',
+  head:['Carrera','¿Habilitado?','Por qué'],
+  rows:[['Sales cuando el seis levanta la cabeza, antes del pase','No: fuera de juego','En el momento del pase ya estás detrás del último defensa'],
+   ['Sales justo cuando el balón deja el pie del seis','Sí','En el momento del pase estás en línea con el penúltimo rival'],
+   ['Empiezas en tu propia mitad y luego corres','Sí','En tu mitad de la cancha nunca hay fuera de juego']],
+  paras:['Y si el pase está tapado, correr al espacio no sirve. Lo útil es acercarte en diagonal, como en la lección, para que el seis tenga una línea. Después de devolver el balón, vuelves a la altura de los defensas y esperas el siguiente momento.',
+   'Para practicarlo con un amigo: él cuenta en voz alta «uno, dos» y pasa en el «dos». Tú solo puedes arrancar con el sonido del pase.'],
+  links:[{path:R+'offside',name:'La regla del fuera de juego'},{path:T+'through-ball',name:'Pase al hueco'},{path:T+'offside-trap',name:'La trampa del fuera de juego'}]},
 };
 /** The Spanish page's own worked example, by its slug (last path segment), or null. */
 export const esExample=(slug:string):ExampleEs|null=>EXAMPLES_ES[slug]??null;
