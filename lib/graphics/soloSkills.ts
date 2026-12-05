@@ -22,7 +22,8 @@ export type SoloPart='laces'|'thigh'|'head'|'chest'|'neck'|'sole'|'inside'|'outs
 export type SoloContact={p:number;t:number;part:SoloPart;/** -1 | 1 = which leg relative to the trick foot (1 = the trick foot), 0 = no leg */s:-1|0|1;/** counts as a keep-up touch */counts:boolean;hold:boolean};
 /** One flight of the ball (a beat that sends it through the air): from p0 to p1, apex height `top` (ball centre, metres) at pTop. */
 export type SoloFlight={p0:number;p1:number;pTop:number;top:number};
-export type SoloClip={def:TrickDef;seconds:number;contacts:readonly SoloContact[];touches:readonly number[];flights:readonly SoloFlight[];steps:readonly SkillStep[];/** (batch 4) a juggling clip (libraryJuggle.ts): ballistic ball, seamless loop; `def` is its beats twin */jug?:JuggleClip};
+export type SoloClip={def:TrickDef;seconds:number;contacts:readonly SoloContact[];touches:readonly number[];flights:readonly SoloFlight[];steps:readonly SkillStep[];/** (batch 4) a juggling clip (libraryJuggle.ts): ballistic ball, seamless loop; `def` is its beats twin */jug?:JuggleClip;
+ /** (batch 4b) frame 0 = the last frame (pose, ball and its velocity): the viewer wraps straight to the start, no hold, no dip */seamless?:boolean};
 export type SoloSkill={id:SoloSkillId;label:string;teach:string;/** the view the viewer opens in */view:'side'|'front';rep:SoloClip;loop:SoloClip|null};
 
 export const SOLO_LOOP_TOUCHES=20,SOLO_LOOP_SECONDS=30;
@@ -71,7 +72,7 @@ function jclip(spec:JuggleSpec,reps:number,steps:(J:JuggleClip)=>SkillStep[]):So
  const top=(p:number)=>sampleJuggle(J,p*T,1,c,f).ball.y;
  flights.push({p0:0,p1:contacts[0].p,pTop:1e-6,top:top(0)});
  contacts.forEach((ct,i)=>{const p1=i+1<contacts.length?contacts[i+1].p:1;let best=ct.p,y=0;for(let k=1;k<=48;k++){const q=ct.p+(p1-ct.p)*k/48,v=top(q);if(v>y){y=v;best=q;}}flights.push({p0:ct.p,p1,pTop:best,top:y});});
- return {def,seconds:T,contacts,touches:contacts.map(x=>x.p),flights,steps:steps(J),jug:J};
+ return {def,seconds:T,contacts,touches:contacts.map(x=>x.p),flights,steps:steps(J),jug:J,seamless:true};
 }
 /** Steps for a juggling clip, timed on its touches: [touch index (-1 = the clip start), seconds after it, name, say, show (s after the touch)]. */
 const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip):SkillStep[]=>rows.map(([k,dt,name,say,show])=>{const t0=k<0?0:J.at[k];return {p:+((t0+dt)/J.T).toFixed(4),name,say,show:+((t0+show)/J.T).toFixed(4)};});

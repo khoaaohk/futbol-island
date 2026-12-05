@@ -115,7 +115,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const END=clip?1:clipEnd(move!);endRef.current=END;
   // (dec4n) a move with a solved lead-in dribble starts BEFORE p 0 (skillStart < 0): the clip shows the jog and the touch in stride
   const START=clip?0:skillStart(move!);startRef.current=START;
-  let sd:-1|1=side,p=0,tail=0,hold=0,elapsed=0,plays=0,playingNow=!reduced,rate=speed,loopClock=0;setPlaying(playingNow);setEnded(false);
+  let sd:-1|1=side,p=0,lap=0,tail=0,hold=0,elapsed=0,plays=0,playingNow=!reduced,rate=speed,loopClock=0;setPlaying(playingNow);setEnded(false);
   // The clip source (adapter): a keyframed skill move, or a solo ball skill sampled from the freestyle-trick format. Both are pure
   // functions of progress; the solo one poses the rig through `motion.trick` and never moves the root.
   const legsK=rig.profile.legs,rootS=Math.abs(rig.root.scale.y)||1,pelvisRest=.88+(legsK-1)*.83;
@@ -154,7 +154,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const snap=()=>{elapsed=0;motion.skill=undefined;motion.facing=0;rig.update(0,0,SIM_DT,0,false,{facing:0,turnSmoothing:60,resumePose:true,samplePose:SNAP_POSE});};
   const stepSim=(dp:number)=>{
    const before=p;p=Math.min(Math.max(1,END),p+dp);const alive=apply(motion,p,sd,start,at,bp); // (dec4m) END > 1: the move's solved run-out (touch in stride) plays on with the skill field set
-   rig.update(at.x,at.z,dp*spec.seconds,clip?(elapsed=100+p*spec.seconds):(elapsed+=dp*spec.seconds),false,motion);
+   rig.update(at.x,at.z,dp*spec.seconds,clip?(elapsed=100+(p+lap)*spec.seconds):(elapsed+=dp*spec.seconds),false,motion);
    if(!alive&&p>=END-1e-9)motion.skill=undefined;
    spec.contacts.forEach((c,i)=>{if(before<c.p&&p>=c.p){rig.root.updateMatrixWorld(true);rig.root.getObjectByName((c.leg==='s'?sd:-sd)<0?'left-ankle':'right-ankle')?.getWorldPosition(ankle);
     touch.set(bp.x,bp.y,bp.z);const dir=ankle.clone().sub(touch);dir.y=0;dir.normalize();touch.addScaledVector(dir,.2);touch.y=Math.max(.09,Math.min(bp.y,ankle.y+.06));marks[i].position.copy(touch);}});
@@ -176,7 +176,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const seekTo=(target:number)=>{target=Math.max(START,Math.min(END,target));const q=SIM_DT/spec.seconds;
    // A solo clip is a pure function of p (the trick pose is absolute), so any jump lands 6 fixed steps before the target and
    // settles there: a 12 s keep-up loop scrubs backward at the cost of 6 steps, and forward / backward seeks give the same frame.
-   if(clip){if(target<p-1e-6||target-p>8*q||tail>0){tail=0;p=Math.max(0,target-6*q);elapsed=100+p*spec.seconds;apply(motion,p,sd,start,at,bp);motion.resumePose=true;rig.update(0,0,SIM_DT,elapsed,false,motion);motion.resumePose=undefined;for(let i=0;i<SETTLE;i++)rig.update(0,0,SIM_DT,elapsed,false,motion);/* snap: the rig drops its smoothed state, so the frame does not depend on where the seek came from */prevBall.set(bp.x,bp.y,bp.z);placeBall();}}
+   if(clip){if(target<p-1e-6||target-p>8*q||tail>0){tail=0;p=Math.max(0,target-6*q);elapsed=100+(p+lap)*spec.seconds;apply(motion,p,sd,start,at,bp);motion.resumePose=true;rig.update(0,0,SIM_DT,elapsed,false,motion);motion.resumePose=undefined;for(let i=0;i<SETTLE;i++)rig.update(0,0,SIM_DT,elapsed,false,motion);/* snap: the rig drops its smoothed state, so the frame does not depend on where the seek came from */prevBall.set(bp.x,bp.y,bp.z);placeBall();}}
    else if(target<p-1e-6||tail>0)reset();let guard=0;while(p<target-1e-6&&guard++<400)stepSim(Math.min(q,target-p));};
   // Foot paths + ball path (owner, Nov 26 2026: "arrows that show the movement of the feet ... see through ... draw out the
   // direction"): one ribbon mesh on the grass, built once per move / foot side from the solved boot positions (the rig is run
@@ -388,7 +388,11 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    raf=0;if(!awake())return;const t0=performance.now();void time;/* one clock for dt (wake() seeds `last` from performance.now; the rAF stamp can sit behind it, e.g. after CPU throttling, which gave dt < 0 and a move stuck at its end, drawing forever) */const dt=Math.max(0,Math.min(.1,(t0-last)/1000));last=t0;slot=t0;
    if(playingNow&&looping){loopClock+=dt;if(loopClock>=SOLO_LOOP_SECONDS){playingNow=false;setPlaying(false);setEnded(true);}}
    if(playingNow){const md=dt*rate;
-    if(p<END-1e-9)seekTo(p+md/spec.seconds);
+    // (batch 4b) a seamless clip (juggling: frame 0 = the last frame) wraps straight on: no hold, no dip, the rig is NOT reset (its
+    // last frame IS the first), the clock runs on (lap); each wrap is a play. Ground moves keep the hold + dip below.
+    if(clip?.seamless&&p+md/spec.seconds>=END-1e-9){const over=p+md/spec.seconds-END;seekTo(END);plays++;
+     if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}else{p=START;lap++;seekTo(START+Math.min(over,.5));}}
+    else if(p<END-1e-9)seekTo(p+md/spec.seconds);
     else if(END===1&&!roDone)stepTail(md);
     // the burst's last frame: the last play stops on it; a replay holds it a beat, dips the picture out and back in (no pop)
     else{if(hold===0){plays++;hold=1e-6;}if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}

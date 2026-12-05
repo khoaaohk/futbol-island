@@ -45,7 +45,7 @@ function play(id,side){
  const n=Math.round(clip.seconds/DT),frames=[];
  for(let pass=0;pass<2;pass++)for(let i=pass?1:0;i<=n;i++){const p=i/n;SO.sampleSolo(clip,p,side,ctx,f);m.trick=f.pose;rig.update(0,0,DT,100+(pass+p)*clip.seconds,false,m);frames.push({p,pass,j:W(),ball:new V(f.ball.x,f.ball.y,f.ball.z),toe:[f.pose.legs[0].toe,f.pose.legs[1].toe]});}
  const bb=SO.soloBounds(clip,side,ctx);rig.dispose?.();
- return {sk,clip,frames,bb,touches:clip.contacts.map(c=>({p:c.p,part:c.part,leg:(c.s*side)<0?'left':'right'})),q:1/n};}
+ return {sk,clip,ctx,frames,bb,touches:clip.contacts.map(c=>({p:c.p,part:c.part,leg:(c.s*side)<0?'left':'right'})),q:1/n};}
 
 function fitCam(bb,theta,phi,Wd,Ht,BAR){const cam=new T.PerspectiveCamera(Wd/Ht<1.1?36:30,Wd/Ht,.1,60),tv=Math.tan(cam.fov/2*Math.PI/180),th_=tv*cam.aspect;
  const P=[];const box=(x,z,w,y0,y1)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])P.push(new V(x+dx,y,z+dz));};box(0,0,JUG_BOX,0,JUG_TOP);
@@ -95,11 +95,20 @@ function evaluate(run,id,side,stageKey){
  // l: the loop seam (pass 1's last frame -> pass 2's first frame moves like any other step)
  const i1=run.frames.findIndex(f=>f.pass===1),A=run.frames[i1-1],Bf=run.frames[i1],Cf=run.frames[i1+1];let seam=0;
  for(const nme of JN){const a=A.j[nme],b=Bf.j[nme],c=Cf.j[nme];seam=Math.max(seam,Math.hypot(b.x-(a.x+c.x)/2,b.y-(a.y+c.y)/2,b.z-(a.z+c.z)/2));}
+ // (batch 4b) the BALL across the viewer's seam (SkillMoveViewer wraps a seamless clip straight from p 1 to p 0): at 0.5x and 0.25x
+ // (one drawn frame at 30 fps = 1/60 s / 1/120 s of clip time) the frame across the seam moves like its neighbours: position
+ // second difference vs the in-flight one (g h^2) <= 1 mm, velocity jump (one-sided differences) <= 0.05 m/s.
+ let bSeam=0,vSeam=0;if(run.clip.seamless){const ff=SO.createSoloFrame(),ctx=run.ctx,at=p=>{SO.sampleSolo(run.clip,p,side,ctx,ff);return new V(ff.ball.x,ff.ball.y,ff.ball.z);};
+  for(const rate of [.5,.25]){const h=rate/30,q=h/run.clip.seconds,a=at(1-q),b=at(1),c=at(q),b0=at(0);
+   bSeam=Math.max(bSeam,b.distanceTo(b0),Math.abs(c.clone().add(a).sub(b.clone().multiplyScalar(2)).length()-9.81*h*h));
+   const va=b.clone().sub(a).divideScalar(h),vc=c.clone().sub(b0).divideScalar(h);vSeam=Math.max(vSeam,va.distanceTo(vc)-9.81*h);}}
+ res.bSeam=bSeam;res.vSeam=vSeam;
  const mn=a=>a.length?Math.min(...a):1,fails=[];
+ if(bSeam>.001||vSeam>.05)fails.push(`l: ball seam ${(bSeam*1000).toFixed(2)} mm / ${vSeam.toFixed(3)} m/s (max 1 mm / 0.05)`);
  if(res.a.length)fails.push(`a: bean margin < 4 % on ${res.a.length} frames (min ${(res.minMarg*100).toFixed(1)} %)`);if(res.b.length)fails.push(`b: ball out on ${res.b.length} frames`);
  if(res.c.length)fails.push(`c: ${res.c.slice(0,4).join(' ')}`);if(res.e.length)fails.push(`e: bean < 45 % at ${res.e.length} touch frames`);if(res.o.length)fails.push(`o: ${res.o.slice(0,4).join(' ')}`);
  if(seam>.035)fails.push(`l: loop seam residual ${(seam*1000).toFixed(0)} mm (max 35)`);
- const line=`${id} ${side<0?'R':'L'} ${stageKey} ${view} th ${a.theta.toFixed(2)} ph ${a.phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch surface min ${(mn(res.surf)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% | contact elev max ${Math.max(...res.elev).toFixed(0)}deg | o max ${(res.oMax*100).toFixed(0)}% | bean ${(mn(res.hgt)*100).toFixed(0)}% | seam ${(seam*1000).toFixed(1)} mm`;
+ const line=`${id} ${side<0?'R':'L'} ${stageKey} ${view} th ${a.theta.toFixed(2)} ph ${a.phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch surface min ${(mn(res.surf)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% | contact elev max ${Math.max(...res.elev).toFixed(0)}deg | o max ${(res.oMax*100).toFixed(0)}% | bean ${(mn(res.hgt)*100).toFixed(0)}% | seam ${(seam*1000).toFixed(1)} mm, ball ${(res.bSeam*1000).toFixed(2)} mm ${res.vSeam.toFixed(3)} m/s`;
  return {fails,line};}
 
 module.exports={play,evaluate,AIR_GATED};
