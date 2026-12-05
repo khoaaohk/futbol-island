@@ -49,4 +49,12 @@ export const EXHIBIT_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['The numbers in a formation always add up to the field players: ten in 11v11, eight in 9v9, six in 7v7. So a 2-3-1 in 7v7 has the same idea as a back line, a midfield and a striker in 11v11, just with fewer players in each line.',
    'Try it: next time you watch a match, count the defenders when the other team has the ball. A team that looks like a 4-3-3 when attacking often defends as a 4-5-1, with the wingers dropping back. The shape on the team sheet is only the start.'],
   links:[{path:R+'offside',name:'Offside rule today'},{path:F+'11v11-4-4-2',name:'The 4-4-2 formation'},{path:F+'7v7-2-3-1',name:'The 7v7 2-3-1 formation'}]},
+ shirts:{id:'numbers-then-and-now',title:'What the numbers meant then and what they often mean now',
+  intro:'The Laws of the Game ask for colours that tell the teams, the goalkeepers and the referees apart; they say nothing about numbers. Numbers come from competition rules, and their meaning grew out of the 1928 line-up.',
+  head:['Number','In the 2-3-5 of 1928','Often today (4-3-3 or 4-4-2)'],
+  rows:[['1','Goalkeeper','Goalkeeper'],['2 and 3','Right back and left back','Right back and left back'],['4, 5 and 6','The three half-backs','Center backs or a holding midfielder'],
+   ['7 and 11','Outside right and outside left','Wingers or wide midfielders'],['8 and 10','Inside forwards','Central midfielder and playmaker'],['9','Centre-forward','Striker']],
+  paras:['From the 1993–94 season the Premier League gave each player a squad number of their own, with the name on the back. That is why a defender can wear 23 and a striker 14: the number belongs to the player, not the position.',
+   'What happens when colours clash: the referee asks one team to change, and in youth games one team often puts on bibs. Try it: before kick-off, look at both teams and both goalkeepers. If you can’t tell them apart at a glance, tell your coach before the game starts.'],
+  links:[{path:P+'numbers',name:'Soccer positions by number'},{path:P+'goalkeeper',name:'Goalkeeper: why the keeper wears another colour'},{path:'/tools/soccer-lineup-builder',name:'Lineup builder: put numbers on your team'}]},
 };
