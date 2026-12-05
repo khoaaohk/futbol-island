@@ -15,7 +15,12 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
 // (dec4o item 3) croqueta: a HIGH FRONT view (phi .35, whole bean: top 1.6): the knock between the feet goes ACROSS the screen (98 %
 // of its screen travel; Side showed it toward the camera), the ghost over the ball <= 8 % x opacity, ball >= 92 % visible, head in.
 // (dec4o item 4) body feint Behind swung to a rear quarter (dt 1.3): the jog's ball (p .06) was 52 % hidden behind the body at dt .9. Other views keep their earlier adjustments.
-export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35}},box:.8,top:1.6},stepover:{view:'side',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.3,phi:.95}}},bodyFeint:{view:'behind',adj:{behind:{dt:1.3,phi:.95}},box:.75},insideCut:{view:'side',adj:{side:{dt:-.6,phi:1.1},behind:{dt:.75,phi:.85}},box:.85},outsideCut:{view:'side'}};
+// (dec4p item 1) Defaults re-chosen with tests/skill-move-framing.cjs (the PLAYING viewer's frames, whole-bean camera path, both
+// phones, both feet): each camera faces the TOUCHING SURFACE (mirrored per foot by camAngles' sd): outside cut a rear quarter on
+// the kicking side (the outside of the boot faces it), step-over and body feint a rear quarter on the other side (the take-away is
+// the other boot's outside), inside cut from behind (the inside of the boot faces the ball, the ball beyond it). Search tables:
+// _recovery-nov20/skill-moves/resume-dec4p/search/.
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'behind',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35},behind:{dt:1.23,phi:.6}}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.1}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 export const BEHIND={dt:.2,phi:.86};
 /** The base angles of a view (theta round the move's start frame, phi from straight up), before a move's `adj`. */

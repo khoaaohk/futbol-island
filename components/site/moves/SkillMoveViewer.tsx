@@ -13,7 +13,8 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {FOLLOW_TOP,MOVE_CAM,camAngles,clipEnd,ghostFade,type View} from './moveCams';
+import {MOVE_CAM,camAngles,clipEnd,ghostFade,type View} from './moveCams';
+import {SAMPLE_SPHERES,beanPath,pathAt,safeBand,writeSample,type CamPath,type FrameSample} from './moveFraming';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
  * one skill move (lib/graphics/skillMoves.ts) on a small grass disc, with the ball, a blob shadow, a ball-path trail, the touch
@@ -191,13 +192,18 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   xrayMat.fragmentShader=pathMat.fragmentShader.replace('gl_FragColor=vec4(vCol,a);','gl_FragColor=vec4(vCol,a*.4);');
   let pathMesh:T.Mesh|null=null,xrayMesh:T.Mesh|null=null;
   const GOLD=new T.Color('#ffe066'),MINT=new T.Color('#b8f0e0'),CREAM=new T.Color('#fff6dc');
+  // (dec4p) one recorded frame's spheres for the phone camera path (moveFraming.ts): head, boots, hands, ball
+  let samples:FrameSample[]=[],tailSamples:FrameSample[]=[];const _sj=[0,1,2,3,4].map(()=>new T.Vector3());
+  const sample=(into:FrameSample[]=samples)=>{rig.root.updateMatrixWorld(true);['player-head','left-ankle','right-ankle','left-hand','right-hand'].forEach((n,i)=>rig.root.getObjectByName(n)?.getWorldPosition(_sj[i]));
+   const o=new Float32Array(SAMPLE_SPHERES*4);writeSample(o,_sj[0],_sj[1],_sj[2],_sj[3],_sj[4],bp,motion.facing??0,.19);into.push(o);};
   const buildTrail=()=>{
    if(clip){reset();buildAir();return;}
    if(pathMesh){scene.remove(pathMesh,xrayMesh!);pathMesh.geometry.dispose();}
    // 1. run the move once and record both boots (x, z, progress)
    reset();const rec:{L:number[][];R:number[][]}={L:[],R:[]},w=new T.Vector3(),q=SIM_DT/spec.seconds;
    const grab=()=>{rig.root.updateMatrixWorld(true);for(const [k,n] of [['R','left-ankle'],['L','right-ankle']] as const)/* R / L = the bean's own right / left foot (the rig's names are mirrored) */{rig.root.getObjectByName(n)?.getWorldPosition(w);rec[k].push([w.x,w.z,p]);}};
-   grab();let guard=0;while(p<1-1e-6&&guard++<600){stepSim(Math.min(q,1-p));grab();}
+   samples=[];tailSamples=[];grab();sample();let guard=0;while(p<END-1e-6&&guard++<900){stepSim(Math.min(q,END-p));if(p<=1+1e-9)grab();sample();}
+   if(END===1){while(!roDone&&guard++<1400){stepTail(SIM_DT);sample(tailSamples);}}
    reset();
    const stepEnds=steps.map(x=>x.p).slice(1);const fadeAt=(t:number)=>stepEnds.find(e=>e>t+1e-4)??9;
    const A:Record<string,number[]>={position:[],aT:[],aV:[],aD:[],aU:[],aFade:[],aK:[],aDash:[],aHead:[],aBall:[],aCol:[]};const idx:number[]=[];
@@ -306,22 +312,11 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // the canvas, feet and ball tiny). It frames a window round the feet + ball (about 1.7 m wide, the grass to the shoulders) and
   // follows the move's own track: a smoothed mix of the root and the ball, a pure function of progress (stills and seeks agree).
   // The head may leave the top briefly; the feet and ball stay in the safe area above the control bar. Desktop keeps the fit.
-  let track:{x:number;z:number}[]=[],trackTail:{x:number;z:number}[]=[];
-  const buildTrack=()=>{track=[];trackTail=[];if(clip)return;const m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60,raw:{x:number;z:number}[]=[];
-   // (dec4m) the track runs to the clip's end: past p 1 through a move's solved run-out (the second touch in stride)
-   const PE=Math.max(1,END),n=Math.max(2,Math.round(spec.seconds*60*(PE-START)));for(let i=0;i<=n;i++){apply(m,START+i/n*(PE-START),sd,st,r,b);raw.push({x:.55*r.x+.45*b.x,z:.55*r.z+.45*b.z});}
-   const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
-   const o:SkillRunOut={x:r.x,z:r.z,vx:(r.x-r0.x)/q,vz:(r.z-r0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,t:0,face:0,tmax:skillRunOutMax(move!)},tl:{x:number;z:number}[]=[];
-   for(let i=0;i<120&&END===1&&!skillRunOutDone(o);i++){skillRunOut(o,q);tl.push({x:.55*o.x+.45*o.bx,z:.55*o.z+.45*o.bz});}
-   const all=[...raw,...tl],W=9,sm=all.map((_,i)=>{let x=0,z=0,c=0;for(let j=Math.max(0,i-W);j<=Math.min(all.length-1,i+W);j++){x+=all[j].x;z+=all[j].z;c++;}return {x:x/c,z:z/c};});
-   track=sm.slice(0,raw.length);trackTail=sm.slice(raw.length);};
-  buildTrack();
-  const followAt=(o:T.Vector3)=>{if(!track.length)return o.set(0,0,0);
-   if(tail>0&&trackTail.length){const q=trackTail[Math.min(trackTail.length-1,Math.max(0,Math.round(runo.t*60)-1))];return o.set(q.x,0,q.z);}
-   const f=(p-START)/(Math.max(1,END)-START)*(track.length-1),i=Math.min(track.length-1,Math.floor(f)),u=f-i,a=track[i],c=track[Math.min(track.length-1,i+1)];return o.set(a.x+(c.x-a.x)*u,0,a.z+(c.z-a.z)*u);};
-  // (dec4j, audit dec4b croqueta on a phone: the bean a third of the frame in its high front view) a move may shrink the window (Cam.box)
-  const FOLLOW_BOX:T.Vector3[]=[],fb=.85*((clip?undefined:MOVE_CAM[move!]?.box)??1);for(const x of [-fb,fb])for(const z of [-fb,fb])for(const y of [0,(clip?undefined:MOVE_CAM[move!]?.top)??FOLLOW_TOP])FOLLOW_BOX.push(new T.Vector3(x,y,z));
-  const followOn=()=>!clip&&(el.clientWidth||0)>0&&el.clientWidth<640;const followOff=new T.Vector3(),_fw=new T.Vector3();
+  // (dec4p, audit dec4d: head out of frame through the lead-in / sell) the phone camera path: fitted per recorded frame to the whole
+  // bean (head top, boots, hands) + the ball inside the stage minus the control bar (moveFraming.ts; the framecheck tool uses it too)
+  let camPath:CamPath={n:0,cx:new Float32Array(0),cy:new Float32Array(0),cz:new Float32Array(0),r:new Float32Array(0)},tailPath=camPath,userK=1;
+  const followOn=()=>!clip&&(el.clientWidth||0)>0&&el.clientWidth<640;const qS=SIM_DT/spec.seconds;
+  const followR=()=>(tail>0&&tailPath.n?pathAt(tailPath,runo.t*60-1,goalT):pathAt(camPath,(p-START)/qS,goalT))*userK;
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
    const m=.1;return {lo:Math.min(-.2,-1+2*(bar+10)/h+m),hi:Math.max(.2,1-2*top/h-m),mx:1-m*h/w};};
   const fit=(th:number,ph:number,P:T.Vector3[]=pts3)=>{
@@ -338,7 +333,9 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const viewAngles=(v:View)=>camAngles(move??undefined,v,sd,!!clip);
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
-   const fo=followOn(),f=fit(a.theta,a.phi,fo?FOLLOW_BOX:pts3);goal.radius=f.r;if(fo){followOff.copy(f.c);goalT.copy(followAt(_fw)).add(followOff);}else goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
+   const fo=followOn();userK=1;if(fo){const h=el.clientHeight||1,w=el.clientWidth||1,sf=safeBand(w,h,el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0),tv=Math.tan(T.MathUtils.degToRad(camera.fov/2));
+    camPath=beanPath(samples,a.theta,a.phi,tv,camera.aspect,sf);tailPath=beanPath(tailSamples,a.theta,a.phi,tv,camera.aspect,sf);goal.radius=followR();maxR=Math.max(7.5,goal.radius*1.6);}
+   else{const f=fit(a.theta,a.phi,pts3);goal.radius=f.r;goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);}
    if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);placeCamera();gliding=false;}else gliding=true;};
 
   // ---------------------------------------------------------------- the frame loop (sleeps whenever nothing changes)
@@ -363,7 +360,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    ball.position.set(bp.x+bq.x,Math.max(bp.y+bq.y,.19),bp.z+bq.z);ballBlob.position.set(ball.position.x,-.003,ball.position.z);
    if(process.env.NODE_ENV!=='production'&&Math.abs(p-netLog)>.02){netLog=p;console.debug(`[move viewer] clearance net: ${(over*1000).toFixed(1)} mm at p ${p.toFixed(3)}${tail>0?' (run-out)':''}`);}
   };
-  const render=()=>{if(followOn()){goalT.copy(followAt(_fw)).add(followOff);if(!gliding)target.copy(goalT);}placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
+  const render=()=>{if(followOn()){goal.radius=followR();if(!gliding){target.copy(goalT);radius=goal.radius;}}placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
@@ -394,10 +391,10 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const moveP=(e:PointerEvent)=>{const q=pts.get(e.pointerId);if(!q)return;
    if(pts.size===1){theta-=(e.clientX-q.x)*.009;phi=Math.max(.12,Math.min(1.5,phi-(e.clientY-q.y)*.007));}
    q.x=e.clientX;q.y=e.clientY;
-   if(pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0)radius=clampR(radius*pinch/d);pinch=d;}
+   if(pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0){if(followOn())userK=Math.max(.5,Math.min(2.5,userK*pinch/d));else radius=clampR(radius*pinch/d);}pinch=d;}
    goal.theta=theta;goal.phi=phi;goal.radius=radius;drawOnce();};
   const up=(e:PointerEvent)=>{pts.delete(e.pointerId);pinch=0;};
-  const wheel=(e:WheelEvent)=>{e.preventDefault();radius=clampR(radius*Math.exp(e.deltaY*.0012));goal.radius=radius;drawOnce();};
+  const wheel=(e:WheelEvent)=>{e.preventDefault();if(followOn())userK=Math.max(.5,Math.min(2.5,userK*Math.exp(e.deltaY*.0012)));else{radius=clampR(radius*Math.exp(e.deltaY*.0012));goal.radius=radius;}drawOnce();};
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',moveP);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('wheel',wheel,{passive:false});
   const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;
    // A tall (phone) frame keeps the whole move in view: back the camera off a little.
@@ -416,29 +413,29 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    seek(t){reveal=-1;playingNow=false;setPlaying(false);seekTo(t);syncStep();drawOnce();},
    stepTo(i){playingNow=false;setPlaying(false);seekTo(steps[i].show??steps[i].p);reveal=stepEnd(i);syncStep();drawOnce();},
    speed(v){rate=v;},
-   side(v){const was=p;sd=v;pts3=extents();buildTrack();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
+   side(v){const was=p;sd=v;pts3=extents();reset();buildTrail();seekTo(was);setView_(curView);drawOnce();if(wants())wake();},
    view(v){setView_(v);wake();},
    defender(on){ghostOn=on;drawOnce();},
    air(on){airOn=on;airMesh.visible=on;placeBall();drawOnce();},
    glow(on){glowOn=on;drawOnce();},
    trail(on){pathMat.uniforms.uBall.value=on?1:0;drawOnce();},
    feet(on){uFeetOn=on;pathMat.uniforms.uFeet.value=on?1:0;drawOnce();},
-   zoom(f){goal.radius=clampR(radius*f);gliding=true;wake();},
+   zoom(f){if(followOn())userK=Math.max(.5,Math.min(2.5,userK*f));else goal.radius=clampR(radius*f);gliding=true;wake();},
   };
   reset();buildTrail();setView_(view,true);resize();
   if(reduced)seekTo(steps[0].show??steps[0].p);
   render();if(playingNow)wake();
   // Test hook (strips, idle proof): frames drawn so far, seek + capture one still, the loop's state.
-  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},/* dev-only handle for the gate-truth captures (polish 5): the drawn rig, ball, camera and the clearance maths */...(process.env.NODE_ENV!=='production'?{dbg:{T,rig,ball,camera,scene,renderer,canvas,skin:beanSkinOf(rig),beanClearance,createClearance,bootSurfaceContact,createBootContact,draw:()=>{feetUpdate?.();renderer.render(scene,camera);return canvas.toDataURL('image/png');}}}:{}),get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},get touches(){return shownTouches;},get mode(){return clip?(looping?'loop':'rep'):'move';},get hasDefender(){return !!ghostDef;},
+  (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer={get frames(){return frames;},/* dev-only handle for the gate-truth captures (polish 5): the drawn rig, ball, camera and the clearance maths */...(process.env.NODE_ENV!=='production'?{dbg:{T,rig,ball,camera,scene,renderer,canvas,skin:beanSkinOf(rig),beanClearance,createClearance,bootSurfaceContact,createBootContact,draw:()=>{feetUpdate?.();renderer.render(scene,camera);return canvas.toDataURL('image/png');}}}:{}),get tickMs(){return costN?cost/costN:0;},resetCost(){cost=0;costN=0;},get playing(){return playingNow;},get sleeping(){return raf===0&&timer===0;},get progress(){return p;},/* (dec4p) the drawn camera (framecheck parity: tests/skill-move-framing.cjs) */get cam(){return [p,camera.position.x,camera.position.y,camera.position.z,target.x,target.y,target.z,radius];},get touches(){return shownTouches;},get mode(){return clip?(looping?'loop':'rep'):'move';},get hasDefender(){return !!ghostDef;},
    /** framing proof (tests): the ball's highest point in normalised screen coordinates, with the safe band of the frame */
    apexFrame(v?:View){if(!clip)return null;if(v)setView_(v,true);placeCamera();camera.updateMatrixWorld(true);const bb=soloBounds(clip,sd,sctx),q=new T.Vector3((bb.x0+bb.x1)/2,bb.top,(bb.z0+bb.z1)/2).project(camera),sf=safe();return {x:q.x,y:q.y,lo:sf.lo,hi:sf.hi,mx:sf.mx};},
    still(t:number,v?:View,r?:number,th?:number,ph?:number){stop();playingNow=false;setPlaying(false);seekTo(t);if(v){setView_(v,true);}if(r){radius=goal.radius=r;}if(th!==undefined){theta=goal.theta=th;}if(ph!==undefined){phi=goal.phi=ph;}render();return canvas.toDataURL('image/webp',.86);},
    /** Stills tool (_recovery-nov20/skill-moves/tools/stills.cjs): the pose at progress p in a view, framed by the view's own fitted
        default (the whole move) times k (k < 1 moves in), the extras on or off; returns a WebP data URL of the canvas. */
    shot(o:{p:number;view?:View;k?:number;theta?:number;phi?:number;defender?:boolean;feet?:boolean;trail?:boolean;air?:boolean;stepArrows?:boolean;/** Dec 4 2026 (B1 item 4): 'bean' aims the camera at the bean + ball of THIS frame (keeps the view's direction), `dist` metres away */target?:'bean'|'defender';dist?:number;/** Dec 4 2026 (resume-dec4b): the aim point's height (m; 'bean' default .55, 'defender' .2): a low auditor view, e.g. through the defender's legs */ty?:number;/** -1 right foot (default), 1 left */side?:-1|1;/** (dec4i) seconds into the run-out after p 1 (captures of the burst) */tail?:number}){stop();playingNow=false;setPlaying(false);
-    if(o.side!==undefined&&o.side!==sd){sd=o.side;pts3=extents();buildTrack();reset();buildTrail();}
+    if(o.side!==undefined&&o.side!==sd){sd=o.side;pts3=extents();reset();buildTrail();}
     if(o.air!==undefined){airOn=o.air;airMesh.visible=o.air;}if(o.defender!==undefined)ghostOn=o.defender;if(o.feet!==undefined){uFeetOn=o.feet;pathMat.uniforms.uFeet.value=o.feet?1:0;}if(o.trail!==undefined)pathMat.uniforms.uBall.value=o.trail?1:0;
-    seekTo(o.p);if(o.tail&&o.p>=1&&!clip&&END===1){stepTail(o.tail);}reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);
+    seekTo(o.p);if(o.tail&&o.p>=1&&!clip&&END===1){stepTail(o.tail);}reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);if(followOn()){userK=o.k??1;}
     if(o.target==='bean'||o.target==='defender'&&ghost){const r=_shotA,bp=_shotB;if(o.target==='defender'&&ghost){ghost.getWorldPosition(r);r.y=o.ty??.2;}else{rig.root.getWorldPosition(r);ball.getWorldPosition(bp);r.multiplyScalar(.55).addScaledVector(bp,.45);r.y=o.ty??.55;}target.copy(r);goalT.copy(r);if(o.dist)radius=goal.radius=o.dist;placeCamera();camera.updateMatrixWorld(true);}
     render();return canvas.toDataURL('image/webp',.9);},
    /* (dec4l) the clip's end progress */get end(){return END;},/* (dec4n) its start (< 0: the lead-in dribble) */get start(){return START;},get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));},/* (dec4i) the run-out's length for captures */get runOut(){if(clip||END!==1)return 0;const r:SkillRunOut={x:0,z:0,vx:0,vz:0,bx:0,bz:0,bvx:0,bvz:0,t:0,face:0};const m:PlayerMotion={facing:0},st={x:0,z:0,yaw:0},a={x:0,z:0},b={x:0,y:0,z:0},a0={x:0,z:0},b0={x:0,y:0,z:0},q=1/60;apply(m,1-q/spec.seconds,sd,st,a0,b0);apply(m,1,sd,st,a,b);Object.assign(r,{x:a.x,z:a.z,vx:(a.x-a0.x)/q,vz:(a.z-a0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,tmax:skillRunOutMax(move!)});let i=0;while(!skillRunOutDone(r)&&i++<200)skillRunOut(r,q);return r.t;},get stepStarts(){return steps.map(x=>x.p);},get side(){return sd;}};
