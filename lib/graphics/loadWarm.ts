@@ -2,6 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
+import {nbMarkReady} from './noBlockPrograms';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -56,6 +57,8 @@ export type LoadWarm={
  addScreen(scenes:readonly T.Object3D[],camera:T.Camera,rtFirst:boolean):void;
  /** One tick (idle callback, warm slice or animation frame): polls, then issues. `mode`: 'title' | 'load' | 'play'. */
  tick(mode?:'title'|'load'|'play',dt?:number):void;
+ /** coldfreeze lag_essready: no new issues while on (polls continue): Town's essential wait behind the card wants a quiet GPU process. */
+ pause(on:boolean):void;
  /** Town, each frame before frame 0: true = keep the loading card up. The first call re-walks Town's real scene and fixes tier A. */
  hold(scene:T.Scene,camera:T.Camera,isTierA?:(o:T.Object3D)=>boolean):boolean;
  /** The Play tap (lib/loadProgress.ts startLoadProgress): logs how much was complete. */
@@ -106,6 +109,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const firstRule=opts.first??null;/* lag_warmmiss: qF = issued right after tier A, before the rest of tier B (never holds the card) */
  const qA:LwItem[]=[],qF:LwItem[]=[],qB:LwItem[]=[],seen=new Set<string>(),inFlight:Track[]=[],known=new WeakSet<object>(),tierAProgs=new Set<Prog>();
  let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
+ let paused=false;
  let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
  let W:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[]|null;tierRule:((o:T.Object3D)=>boolean)|null;camPos?:T.Vector3}|null=null;
  const near=(o:T.Object3D,c:T.Vector3)=>{const e=o.matrixWorld.elements,dx=e[12]-c.x,dy=e[13]-c.y,dz=e[14]-c.z;return dx*dx+dy*dy+dz*dz<LW_SHADOW_A_M*LW_SHADOW_A_M;};
@@ -172,7 +176,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    stats.polls++;if(d>stats.pollMaxMs)stats.pollMaxMs=d;if(d>pwMax)pwMax=d;x.polls++;
    if(x.probe&&x.polls===1&&warmSamples<LW_WARM_N){warmSamples++;if(ok&&(a-x.issuedAt<=LW_WARM_MS||x.tick===tickNo-1&&a-x.issuedAt<=LW_WARM_TICK_MS))warmHits++;/* complete at the very next tick: warm (slow frames: Chrome 4x ticks are 50+ ms apart) */if(warmSamples===LW_WARM_N&&stats.warm<0)stats.warm=warmHits===LW_WARM_N?1:0;}
    x.lastPoll=a;
-   if(ok){known.add(x.p as object);stats.complete++;if(x.tierA)stats.tierADone++;inFlight.splice(inFlight.indexOf(x),1);}
+   if(ok){known.add(x.p as object);nbMarkReady(x.p as object);stats.complete++;if(x.tierA)stats.tierADone++;inFlight.splice(inFlight.indexOf(x),1);}
    if(d>LW_SLOW_POLL_MS){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;break;}}
   stats.inFlight=inFlight.length;
  };
@@ -206,7 +210,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(W)scan(t+(mode==='play'?.5:LW_SCAN_MS));
    pollRound(t);
    const k=mode==='play'?(dt!==undefined&&dt<LW_FAST_MS?LW_K_PLAY_FAST:LW_K_PLAY):LW_K;
-   issueRound(now(),k,mode==='title'?LW_TITLE_SLICE_MS:mode==='play'?LW_PLAY_SLICE_MS:LW_SLICE_MS);
+   if(!paused)issueRound(now(),k,mode==='title'?LW_TITLE_SLICE_MS:mode==='play'?LW_PLAY_SLICE_MS:LW_SLICE_MS);
    if(t-pwAt>10000&&pwMax>0){pwAt=t;beacon(`lw:poll max ${Math.round(pwMax)} slow ${stats.slowPolls} n ${stats.polls}`);pwMax=0;}
    maybeDone();
   },
@@ -229,6 +233,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    beacon(`lw:hold ${stats.holdMs} ${stats.tierADone}/${stats.tierA} ${why}`);
    return false;
   },
+  pause(on){paused=on;},
   tap(){if(stats.tapIssued>=0)return;stats.tapComplete=stats.complete;stats.tapIssued=stats.issued;beacon(`lw:tap ${stats.complete}/${stats.issued} q ${qA.length+qF.length+qB.length}`);},
   frameStart(){frameLen=holdEnd>=0&&now()-holdEnd<=LW_LATE_WINDOW_MS?progsOf(renderer).length:-1;},
   frameEnd(){if(frameLen<0)return;const list=progsOf(renderer);if(list.length>frameLen)for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);
@@ -254,4 +259,6 @@ export function installLoadWarm(renderer:object,on=lagOn('loadwarm')):LoadWarm|n
 /** Town's main island render (around warmQ.frameStart / frameEnd): `lw:late` in the first 2 s of play and the background tier-B tick. */
 const frameAt=new WeakMap<object,number>();
 export function loadWarmFrameStart(renderer:object){const lw=registry.get(renderer);if(!lw)return;try{const t=performance.now(),p=frameAt.get(lw);frameAt.set(lw,t);if(lw.stats.holdMs>=0&&lw.pending())lw.tick('play',p===undefined?undefined:t-p);lw.frameStart();}catch{}}
+/** coldfreeze lag_essready: pause / resume the load warm's issuing (Town's essential wait behind the card). */
+export function loadWarmPause(renderer:object,on:boolean){try{registry.get(renderer)?.pause(on);}catch{}}
 export function loadWarmFrameEnd(renderer:object){try{registry.get(renderer)?.frameEnd();}catch{}}

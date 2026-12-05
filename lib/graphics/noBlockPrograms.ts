@@ -59,12 +59,18 @@ type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUnif
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};compile?:(s:any,c:any,t?:any)=>unknown;
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
-export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean};
+export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean;ess?:boolean};
 export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
- prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number};
+ prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number;
+ /** coldfreeze lag_essready (lib/graphics/coldFreeze.ts): behind the card, poll (up to `polls`) and first-use (up to `touches`) these
+  *  programs within `budgetMs`; returns how many are not first-used yet. */
+ settle:(progs:readonly object[],polls:number,touches:number,budgetMs:number)=>number};
 
 const PENDING={nbPending:true};
+/** coldfreeze lag_essready: programs another poller (the load warm) has seen COMPLETE; noblock counts them ready without its own read. */
+const knownReady=new WeakSet<object>();
+export function nbMarkReady(p:object|null|undefined){if(p&&typeof p==='object')knownReady.add(p);}
 let lastStats:NbStats|null=null;
 const handles=new WeakMap<object,NbHandle>();
 /** Live counters of the most recently installed island renderer (the ?fps=1 readout line); null when not installed. */
@@ -121,6 +127,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  if(parallel===undefined){try{parallel=renderer.extensions.has?!!renderer.extensions.has('KHR_parallel_shader_compile'):renderer.extensions.get?.('KHR_parallel_shader_compile')!=null;}catch{parallel=false;}}
  beacon(`nb:ext ${parallel?1:0}`);
  const on=opts.on??lagOn('noblock');if(!on)return null;
+ const essOn=opts.ess??lagOn('essready');/* coldfreeze (lib/graphics/coldFreeze.ts): shared completion + an essential draw may read the status inside the quiet window */
  let near=!!opts.near;try{if(opts.near===undefined&&typeof window!=='undefined')near=/[?&]nb_near=1/.test(window.location.search);}catch{}
  const rev=opts.revision??T.REVISION;
  if(rev!==NB_THREE_REVISION){console.error(`lag_noblock: built for three r${NB_THREE_REVISION}, found r${rev}: NOT installed (re-check WebGLRenderer setProgram / WebGLProgram onFirstUse)`);beacon(`nb:rev ${rev}`);return null;}
@@ -165,7 +172,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(pwN&&tf-pwAt>=POLL_BEACON_MS){pwAt=tf;beacon(`nb:poll max ${Math.round(pwMax)} n ${pwN} slow ${stats.slowPolls} defer ${stats.deferred} qmax ${stats.queueMax}`);pwMax=0;pwN=0;}
   if(deferred.size){const ic=frameDt<FAST_FRAME_MS?ISSUE_PER_FAST_FRAME:ISSUE_PER_FRAME;let k=0;for(const glp of Array.from(deferred.keys())){if(k++>=ic)break;issue(glp);issuedThisFrame++;}}// oldest first (Map order)
   if(!parallel||!waiting.size)return;const t=now(),slow=t-lastSlowPollAt<SLOW_POLL_WINDOW_MS,cap=!pollOk(t)?0:slow?1:prime?PRIME_POLLS:POLLS_PER_RENDER;const due:PState[]=[],ready:PState[]=[];
-  waiting.forEach(S=>{if(S.dead||S.done)return;if(S.ready)ready.push(S);else if(t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS)due.push(S);});
+  waiting.forEach(S=>{if(S.dead||S.done)return;if(essOn&&!S.ready&&knownReady.has(S.p))S.ready=true;if(S.ready)ready.push(S);else if(t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS)due.push(S);});
   const hot=(S:PState)=>S.hitRender>=renderNo-3?0:1;// programs an object is waiting for right now come first
   if(due.length){due.sort((a,b)=>hot(a)-hot(b)||a.lastPoll-b.lastPoll||a.born-b.born);
    const t0=now();for(let i=0;i<due.length&&i<cap;i++){if(poll(due[i],t))ready.push(due[i]);if(now()<pollBackoffUntil)break;if(now()-t0>=(prime?3*POLL_BUDGET_MS:POLL_BUDGET_MS))break;}}
@@ -179,6 +186,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  /** The gate in front of a pending program's first use. Returns normally = go ahead (first use runs); throws PENDING = skip. */
  const gate=(S:PState)=>{
   const t=now(),m=mode();
+  if(essOn&&!S.ready&&knownReady.has(S.p))S.ready=true;// coldfreeze: the load warm saw it complete
   // load2 c (lib/graphics/load2.ts): Town's frame-0 prime behind the card: a COMPLETE program (one status read) is first-used now (its
   // driver first-use cost paid here, not in frame 0); one still compiling is skipped, never waited for
   if(l2p&&soft){if(S.ready||parallel&&poll(S,t)){finish(S,t);return;}remember(S,t);pendingHit=S;throw PENDING;}
@@ -203,7 +211,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
-  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&pollOk(t)&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking
+  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&(pollOk(t)||essOn)&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking (coldfreeze: even in the quiet window: a read is never worse than the block)
    if(lastBySize&&(S.firstSkip<0||t-S.firstSkip<SIZE_WAIT_MS)){pendingHit=S;throw PENDING;}// big on screen only (a stand, a wall): up to SIZE_WAIT_MS late, then it blocks
    finish(S,t);noteBlock(S,'essential');return;}
   pendingHit=S;throw PENDING;
@@ -270,6 +278,14 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   soft<X>(fn:()=>X):X{soft++;try{return fn();}finally{soft--;}},
   primeSoft<X>(fn:()=>X):X{soft++;l2p++;try{return fn();}finally{soft--;l2p--;}},
   waiting:()=>waiting.size,
+  settle(list,maxPolls,maxTouch,budgetMs){const t0=now();let polls=0,touches=0,left=0;
+   for(const p of list){const S=states.get(p as Prog);if(!S||S.done||S.dead)continue;
+    const glp=(S.p as any).program;if(deferred.has(glp))issue(glp);
+    if(!S.ready&&knownReady.has(S.p))S.ready=true;
+    if(!S.ready&&parallel&&polls<maxPolls&&now()-t0<budgetMs&&now()-S.born>=FRESH_MS){polls++;poll(S,now());}
+    if((S.ready||!parallel)&&touches<maxTouch&&now()-t0<budgetMs){touches++;touch(S);continue;}// behind the card: first use now (no KHR: the link wait too)
+    S.hitRender=renderNo;left++;}
+   return left;},
   dispose(){if(renderer.renderBufferDirect===rbd)renderer.renderBufferDirect=rbd0;try{delete (programs as any).push;}catch{}handles.delete(renderer);if(lastStats===stats)lastStats=null;},
  };
  handles.set(renderer,h);return h;

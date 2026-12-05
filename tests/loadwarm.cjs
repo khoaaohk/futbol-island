@@ -14,7 +14,7 @@ let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const WQ=tsLoad('lib/graphics/warmQueue.ts');
 const L2=tsLoad('lib/graphics/load2.ts');/* load2 (Dec 4 2026) */
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}}});/* coldfreeze (Dec 4 2026) */
 
 function fake({parallel=true,latency=80,slowPoll=0}={}){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[],idle=[];
