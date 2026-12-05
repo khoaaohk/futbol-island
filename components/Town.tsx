@@ -1569,7 +1569,11 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
          probe:null as null|(()=>void),
          record(t:number,iv:number,wk:number,on:boolean){const i=rec.n%R;rec.t[i]=t;rec.iv[i]=iv;rec.wk[i]=wk;rec.on[i]=on?1:0;rec.n++;}};
        if(o.badge)disposers.add(()=>o.badge?.dispose());
-       (window as unknown as {__fiFps60?:unknown}).__fiFps60={gov,meter:o.meter,rec,o,get npcs(){return islandNpcs;},get player(){return player;}};return o;})():null;
+       (window as unknown as {__fiFps60?:unknown}).__fiFps60={gov,meter:o.meter,rec,o,get npcs(){return islandNpcs;},get player(){return player;},get camera(){return camera;},get games(){return games;},get scene(){return scene;}};return o;})():null;
+     /** ROUND 2 `fps60_cov` (FPS60-DEC4.md ROUND 2 item 4): the Scene root stops auto-updating its own (identity) matrix, so the matrix walk no
+      *  longer forces every static child's matrixWorld to be recomputed each frame (JS-FRAME-PROFILE-DEC2.md ablation: -0.65 ms / frame at
+      *  4x, 23 % of updateMatrixWorld); movers still update through their own matrixAutoUpdate. Nothing moves the Scene root. */
+     if(f60?.parts.cov){scene.matrixAutoUpdate=false;scene.updateMatrix();scene.updateMatrixWorld(true);}
      /** ROUND 2 `fps60_ip`: the townsfolk rig roots in entry order (entries only grow: fillFar appends). */
      let ipRoots:InterpRoot[]=[],ipLen=-1;const ipR=()=>{const E=islandNpcs.entries;if(E.length!==ipLen){ipLen=E.length;ipRoots=E.map(e=>e.rig.root);}return ipRoots;};
      /** lag_fps60 split rate: called once per island frame before the townsfolk step; true = step them now with f60NpcDt (the summed dt). */
