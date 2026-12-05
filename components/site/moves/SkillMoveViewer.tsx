@@ -13,7 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {MOVE_CAM,camAngles,camArc,clipEnd,ghostFade,ghostOut,type View} from './moveCams';
+import {MOVE_CAM,camAngles,soloCamAngles,camArc,clipEnd,ghostFade,ghostOut,type View} from './moveCams';
 import {SAMPLE_SPHERES,beanPath,camFollow,camGlide,pathAt,safeBand,writeSample,type CamPath,type CamRig,type FrameSample} from './moveFraming';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
@@ -27,6 +27,8 @@ const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,WARM=40,SETTLE=6,HOLD_S=.45,FADE_S=.16;
 const STORAGE_KEY='futbol-island-customization-v1';
 const SPEEDS=[.25,.5,1] as const;
 const VIEWS:View[]=['front','side','behind','top'];
+/** (batch 4) half-width of the bean's box in a juggling clip's framing (tests/skill-move-framing-air.cjs mirrors it) */
+const JUG_BOX=.3;
 /** (dec4i, audit dec4b V2 / V6) Per-move camera: the view a move opens in (the one that shows its key beat) and per-view nudges
  *  (theta mirrored with the foot side, radians; phi = the polar angle, smaller = higher). The view buttons stay the same.
  *  Croqueta: the ball crosses between the feet, so a high front three-quarter (the ghost thins when it is in the way); step-over:
@@ -308,7 +310,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    const out:T.Vector3[]=[],m:PlayerMotion={facing:0},r={x:0,z:0},b={x:0,y:.19,z:.34},st={x:0,z:0,yaw:0},q=1/60;
    const box=(x:number,z:number,w:number,y0:number,y1:number)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])out.push(new T.Vector3(x+dx,y,z+dz));};
    // solo stage: the bean (arms out) where it stands and the ball's whole reach up to its highest point, so head-height balls are in frame
-   if(clip){const bb=soloBounds(clip,sd,sctx);box(0,0,.45,0,1.72);for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])out.push(new T.Vector3(x,y,z));return out;}
+   if(clip){const bb=soloBounds(clip,sd,sctx);/* (batch 4) a juggling clip frames the bean tighter (arms out sit inside .3 m in its front views; tests/skill-move-framing-air.cjs) */box(0,0,clip.jug?JUG_BOX:.45,0,1.72);for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])out.push(new T.Vector3(x,y,z));return out;}
    for(let i=0;i<=60;i++){apply(m,START+i/60*(END-START),sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
    // the run-out (dec4i): played with the same burst rule as the viewer and the gate; the bean's box every 0.1 s, the ball's end
    if(END===1){const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
@@ -328,10 +330,13 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const followR=()=>(tail>0&&tailPath.n?pathAt(tailPath,runo.t*60-1,goalT):pathAt(camPath,(p-START)/qS,goalT))*userK;
   const safe=()=>{const h=el.clientHeight||1,w=el.clientWidth||1,bar=el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0,top=el.querySelector<HTMLElement>('[data-top]')?.offsetHeight??0;
    const m=.1;return {lo:Math.min(-.2,-1+2*(bar+10)/h+m),hi:Math.max(.2,1-2*top/h-m),mx:1-m*h/w};};
+  /** (batch 4) a juggling clip on a phone fits the phone band the ground moves' follow path uses (the close row overlays only a
+   *  corner): the bean >= 45 % of the stage (tests/skill-move-framing-air.cjs) */
+  const jugSafe=()=>{const w=el.clientWidth||0;return clip?.jug&&w>0&&w<640?safeBand(w,el.clientHeight||1,el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0):safe();};
   const fit=(th:number,ph:number,P:T.Vector3[]=pts3)=>{
    const sp=Math.sin(ph),back=new T.Vector3(sp*Math.sin(th),Math.cos(ph),sp*Math.cos(th)),right=new T.Vector3().crossVectors(back.clone().negate(),new T.Vector3(0,1,0));
    if(right.lengthSq()<1e-6)right.set(Math.cos(th),0,-Math.sin(th));right.normalize();const up=new T.Vector3().crossVectors(right,back.clone().negate()).normalize();
-   const tv=Math.tan(T.MathUtils.degToRad(camera.fov/2)),th_=tv*camera.aspect,{lo,hi,mx}=safe();
+   const tv=Math.tan(T.MathUtils.degToRad(camera.fov/2)),th_=tv*camera.aspect,{lo,hi,mx}=jugSafe();
    const c=new T.Box3().setFromPoints(P).getCenter(new T.Vector3());let r=4;const rel=new T.Vector3();
    for(let it=0;it<6;it++){
     r=0;for(const q of P){rel.subVectors(q,c);const a=rel.dot(back),x=rel.dot(right),y=rel.dot(up);
@@ -339,7 +344,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;for(const q of P){rel.subVectors(q,c);const d=r-rel.dot(back),ny=rel.dot(up)/(tv*d),nx=rel.dot(right)/(th_*d);y0=Math.min(y0,ny);y1=Math.max(y1,ny);x0=Math.min(x0,nx);x1=Math.max(x1,nx);}
     c.addScaledVector(up,((y0+y1)/2-(lo+hi)/2)*tv*r).addScaledVector(right,((x0+x1)/2)*th_*r);}
    return {c,r};};
-  const viewAngles=(v:View)=>camAngles(move??undefined,v,sd,!!clip);
+  const viewAngles=(v:View)=>solo&&clip?.jug?soloCamAngles(solo,v,sd):camAngles(move??undefined,v,sd,!!clip);
   // (dec4r item 3) on a phone the default view's clip arc (moveCams.camArc) turns the camera with the move's progress
   const placeCamera=()=>{const ar=!clip&&followOn()?camArc(move??undefined,curView,tail>0?END:p,sd):null,th=theta+(ar?ar[0]:0),ph=phi+(ar?ar[1]:0),sp=Math.sin(ph);camera.position.set(target.x+radius*sp*Math.sin(th),target.y+radius*Math.cos(ph),target.z+radius*sp*Math.cos(th));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;

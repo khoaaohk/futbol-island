@@ -14,6 +14,7 @@
 // Sides: `side` is the rig side of the trick foot, as in skillMoves.ts (the viewer's "Right foot" = -1).
 import {createTrickCtx,createTrickFrame,sampleTrick,TRICK_R,TRICK_REST,type TrickBeat,type TrickContact,type TrickCtx,type TrickDef,type TrickFrame,type TrickStance} from './freestyleTricks';
 import type {SkillStep} from './librarySkillMoves';
+import {buildJuggle,juggleDef,sampleJuggle,type JuggleClip,type JuggleSpec} from './libraryJuggle';
 
 export type SoloSkillId='lacesKeepUps'|'toeFlick'|'thighKeepUps'|'aroundWorld'|'alternatingKeepUps'|'footThighLadder'|'toeStall'|'toeBounce'|'crossover'|'heelFlick';
 /** The body part a contact glows on (the viewer's touch glow and the tests). `toe` = the scoop that starts a flick-up. */
@@ -21,7 +22,7 @@ export type SoloPart='laces'|'thigh'|'head'|'chest'|'neck'|'sole'|'inside'|'outs
 export type SoloContact={p:number;t:number;part:SoloPart;/** -1 | 1 = which leg relative to the trick foot (1 = the trick foot), 0 = no leg */s:-1|0|1;/** counts as a keep-up touch */counts:boolean;hold:boolean};
 /** One flight of the ball (a beat that sends it through the air): from p0 to p1, apex height `top` (ball centre, metres) at pTop. */
 export type SoloFlight={p0:number;p1:number;pTop:number;top:number};
-export type SoloClip={def:TrickDef;seconds:number;contacts:readonly SoloContact[];touches:readonly number[];flights:readonly SoloFlight[];steps:readonly SkillStep[]};
+export type SoloClip={def:TrickDef;seconds:number;contacts:readonly SoloContact[];touches:readonly number[];flights:readonly SoloFlight[];steps:readonly SkillStep[];/** (batch 4) a juggling clip (libraryJuggle.ts): ballistic ball, seamless loop; `def` is its beats twin */jug?:JuggleClip};
 export type SoloSkill={id:SoloSkillId;label:string;teach:string;/** the view the viewer opens in */view:'side'|'front';rep:SoloClip;loop:SoloClip|null};
 
 export const SOLO_LOOP_TOUCHES=20,SOLO_LOOP_SECONDS=30;
@@ -62,6 +63,19 @@ function clip(def:TrickDef,steps:readonly SkillStep[]):SoloClip{
 const loopBeats=(head:B[],cycle:B[],tail:B[],n=SOLO_LOOP_TOUCHES):B[]=>{const out=[...head];let k=0;const per=cycle.filter(b=>!b.hold&&COUNTED.includes(b.c)).length||1;while(k+per<=n){out.push(...cycle);k+=per;}return [...out,...tail];};
 const LOOP_STEP=(name:string,say:string):SkillStep[]=>[{p:0,name,say}];
 
+// ------------------------------------------------------------------------------------------------ (batch 4) juggling clips
+// The air moves on the JUGGLING FOUNDATION (libraryJuggle.ts): a whole number of touch cycles, ballistic ball, loops with no reset.
+function jclip(spec:JuggleSpec,reps:number,steps:(J:JuggleClip)=>SkillStep[]):SoloClip{
+ const J=buildJuggle(spec,reps),def=juggleDef(J,spec.id,spec.label),T=J.T,contacts:SoloContact[]=[],flights:SoloFlight[]=[],f=createTrickFrame(),c=createTrickCtx();
+ def.beats.forEach((b,i)=>{if(i===0)return;contacts.push({p:def.starts[i]/T,t:def.starts[i],part:b.c as SoloPart,s:b.s,counts:true,hold:false});});
+ const top=(p:number)=>sampleJuggle(J,p*T,1,c,f).ball.y;
+ flights.push({p0:0,p1:contacts[0].p,pTop:1e-6,top:top(0)});
+ contacts.forEach((ct,i)=>{const p1=i+1<contacts.length?contacts[i+1].p:1;let best=ct.p,y=0;for(let k=1;k<=48;k++){const q=ct.p+(p1-ct.p)*k/48,v=top(q);if(v>y){y=v;best=q;}}flights.push({p0:ct.p,p1,pTop:best,top:y});});
+ return {def,seconds:T,contacts,touches:contacts.map(x=>x.p),flights,steps:steps(J),jug:J};
+}
+/** Steps for a juggling clip, timed on its touches: [touch index (-1 = the clip start), seconds after it, name, say, show (s after the touch)]. */
+const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip):SkillStep[]=>rows.map(([k,dt,name,say,show])=>{const t0=k<0?0:J.at[k];return {p:+((t0+dt)/J.T).toFixed(4),name,say,show:+((t0+show)/J.T).toFixed(4)};});
+const LACES:JuggleSpec={id:'jugLaces',label:'Laces keep-ups',touches:[{part:'laces',s:1,rise:.42}],lean:.07};
 // ------------------------------------------------------------------------------------------------ the skills
 // Step times: p = seconds into the clip / the clip's length. Intro: sole drag 0-.38 s, the boot goes behind the ball .38-.68 s,
 // the toe lifts it at .68 s, first touch at 1.18 s.
@@ -97,15 +111,15 @@ const heelRep=mkDef('soloHeel','Heel flick-up','Roll the ball behind you and fli
   J('heel',1,1.05,2.15,'stand',{at:[.27,.19,-.47],fx:'late'}),L1(.5,.45),L2(.55,.4),...outro()]);
 
 export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
- lacesKeepUps:{id:'lacesKeepUps',label:'Laces keep-ups',teach:'Small touches on the laces with a locked ankle keep the ball up.',view:'side',
-  rep:clip(lacesRep,st(lacesRep.seconds,[
-   [0,'Get the ball up','Pull the ball back with your sole and flick it up with your toe. You can also drop it from your hands.',.74],
-   [1.1,'Lock your ankle','Point your toes a little and hold your ankle firm. Meet the ball on your laces, low, below your knee.',1.18],
-   [1.45,'Keep it small','Tap it up no higher than your waist. A small touch is easy to reach again.',1.5],
-   [2.1,'Watch the ball','Keep your eyes on the ball and your arms out for balance. Bend your standing knee a little.',2.18],
-   [2.6,'Same foot again','Touch it again with the same foot each time it drops. Try to make every touch the same height.',2.68],
-   [3.18,'Let it land','Let the ball drop in front of you and put your sole on it. Now count how many touches you made.',3.7]])),
-  loop:clip(lacesLoop,LOOP_STEP('Keep it up','Count each touch out loud. Small touches, locked ankle, eyes on the ball.'))},
+ lacesKeepUps:{id:'lacesKeepUps',label:'Laces keep-ups',teach:'Small touches on the laces with a locked ankle keep the ball up.',view:'front',
+  rep:jclip(LACES,4,jst([
+   [-1,0,'Watch it drop','The ball is at the top, about waist high. Keep your eyes on it, arms out, standing knee a little bent.',.02],
+   [0,-.06,'Lock your ankle','Lift your foot under the ball, toes a little up, ankle firm. Meet it on your laces, just below your knee.',0],
+   [0,.08,'Keep it small','The ball goes straight up, no higher than your waist. A small touch is easy to reach again.',.3],
+   [1,-.06,'Same foot again','Bring the same foot back under the ball and touch it up again. Keep your standing foot still.',0],
+   [2,-.06,'Same height','Try to make every touch the same height. Count each touch out loud.',.15],
+   [3,-.06,'And again','Touch number four. Can you do 5 in a row? Then 10?',0]])),
+  loop:jclip(LACES,20,()=>LOOP_STEP('Keep it up','Count each touch out loud. Small touches, locked ankle, eyes on the ball.'))},
  toeFlick:{id:'toeFlick',label:'Pull-back toe flick',teach:'Roll the ball back with the sole, slip the toe under it and lift.',view:'side',
   rep:clip(flickRep,st(flickRep.seconds,[
    [0,'Sole on the ball','Stand over the ball and rest the sole of your kicking foot on top of it. Bend your standing knee a little.',.04],
@@ -197,7 +211,7 @@ export type SoloFrame=TrickFrame;
 export const createSoloFrame=createTrickFrame;
 export const createSoloCtx=(o:Partial<TrickCtx>={})=>createTrickCtx(o);
 /** Pose and ball at progress p (0..1) of a clip, trick foot `side`. Writes into `out` (no allocation). */
-export function sampleSolo(c:SoloClip,p:number,side:-1|1,ctx:TrickCtx,out:SoloFrame):SoloFrame{return sampleTrick(c.def,(p<0?0:p>1?1:p)*c.seconds,side,ctx,out);}
+export function sampleSolo(c:SoloClip,p:number,side:-1|1,ctx:TrickCtx,out:SoloFrame):SoloFrame{if(c.jug)return sampleJuggle(c.jug,(p<0?0:p>1?1:p)*c.seconds,side,ctx,out);return sampleTrick(c.def,(p<0?0:p>1?1:p)*c.seconds,side,ctx,out);}
 /** Keep-up touches made by progress p (the viewer's counter): a pure count of the clip's touch times, so it is the same
  *  whether the clip was played or scrubbed to p from either direction. */
 export function soloTouchCount(c:SoloClip,p:number){let n=0;for(let i=0;i<c.touches.length;i++)if(c.touches[i]<=p+1e-9)n++;return n;}

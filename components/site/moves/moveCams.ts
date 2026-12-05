@@ -83,3 +83,15 @@ const _arc0=[0,0] as const;
 /** (dec4r item 3) the clip's camera move at progress p (MOVE_CAM arc): [dtheta, dphi] added to the default view's angles on a phone */
 export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):readonly [number,number]{const c=move?MOVE_CAM[move]:undefined,a=c?.arc;if(!a||v!==c!.view)return _arc0;
  const u=Math.min(1,Math.max(0,(p-a.p0)/Math.max(1e-6,a.p1-a.p0))),k=u*u*(3-2*u);return [sd*a.dt*k,a.dphi*k];}
+
+// ---------------------------------------------------------------------------------------------- (batch 4) juggling cameras
+/** (Dec 5 2026, the juggling foundation) Default cameras for the air moves (solo clips on libraryJuggle.ts). Each view's angles are
+ *  the shared viewBase plus a per-move adjustment: `dt` turns the camera toward the TRICK foot's side (mirrored per foot by sd),
+ *  `phi` = the polar angle (1.57 = level with the grass). Front three-quarter, a little above the knee line: the laces / thigh that
+ *  touch, the whole flight to the apex, the standing leg, never the ball behind a leg (tests/skill-move-framing-air.cjs). */
+export const SOLO_CAM:Readonly<Record<string,{[v in View]?:{dt:number;phi:number}}>>={
+ lacesKeepUps:{front:{dt:.7,phi:1.22}},
+ thighKeepUps:{front:{dt:.75,phi:1.2}},
+ alternatingKeepUps:{front:{dt:.25,phi:1.22}},
+};
+export const soloCamAngles=(id:string,v:View,sd:number)=>{const a=viewBase(v,sd),j=SOLO_CAM[id]?.[v];if(j){a.theta+=sd*j.dt;a.phi=j.phi;}return a;};

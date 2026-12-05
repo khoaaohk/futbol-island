@@ -21,7 +21,7 @@ const laces:MovePage={
  title:'How to Juggle a Soccer Ball: Keep-Ups for Kids, Step by Step',
  h1:'How to do keep-ups with your laces',
  desc:'Soccer juggling for kids: keep the ball up with small touches on your laces. Six steps in 3D, a touch counter, common mistakes and a counting drill.',
- answer:'To do keep-ups, lock your ankle, point your toes a little and tap the ball up with your laces, no higher than your waist. Let it drop, and tap it again with the same foot before it lands. Small, soft touches are the secret: the lower the ball goes, the easier the next touch is.',
+ answer:'To do keep-ups, lock your ankle with your toes a little up and tap the ball up with your laces, no higher than your waist. Let it drop, and tap it again with the same foot before it lands. Small, soft touches are the secret: the lower the ball goes, the easier the next touch is.',
  facts:{who:'',foot:'Laces, ankle locked',best:'You want a softer first touch'},
  when:{intro:'Keep-ups are practice, not a match move. You will almost never juggle in a game, but every touch teaches your foot how hard to meet the ball, and that is what makes your first touch soft when a pass arrives.',
   items:['At home or before training, with one ball and two steps of space. Five minutes a day beats one long session a week.','To warm up your touch before a game: ten small touches with each foot.','To train your weak foot. It will feel clumsy at first. Count its touches on their own and try to beat that number.','To learn balance: you stand on one leg for every touch, the same way you do when you pass or shoot.','Do not juggle in a match when a teammate is free or a defender is close. Control the ball and play.']},
