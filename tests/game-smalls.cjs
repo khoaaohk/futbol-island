@@ -50,4 +50,22 @@ ok('2 room exit: the hook reports settling IN the room-exit render (child effect
  const card=read('components/CardOffer.tsx');assert.ok(!/Choose later/i.test(card.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,'').replace(/no "Choose later"/gi,'')),'still no "choose later"');
 });
 
+const S=load('lib/graphics/swimRes.ts',{'../lagSwitches':L});
+ok('3 lag_swimres: class + state -> ratio table; other classes untouched; dark by default',()=>{
+ const cls=(w,h,dpr=3,iphone=true)=>S.swimResClass({iphone,w,h,dpr});
+ assert.equal(cls(375,812),true,'X / XS / 11 Pro / 12 mini');assert.equal(cls(812,375),true,'landscape');assert.equal(cls(414,896),true,'XS Max / 11 Pro Max');
+ for(const [w,h] of [[390,844],[393,852],[428,926],[430,932],[402,874],[440,956],[375,667]])assert.equal(cls(w,h),false,w+'x'+h);
+ assert.equal(cls(414,896,2),false,'XR / 11 (@2)');assert.equal(cls(375,812,3,false),false,'not an iPhone');
+ assert.equal(S.swimResTarget(''),null,'DARK');assert.equal(S.swimResTarget('?lag_swimres=1'),1.75);assert.equal(S.swimResTarget('?lag_swimres=1.5'),1.5);
+ assert.equal(S.swimResTarget('?lag_swimres=0'),null);assert.equal(S.swimResTarget('?lag_swimres=1&lag=0'),null);assert.equal(S.swimResTarget('?lag_swimres=2.5'),null);
+ assert.ok(L.LAG_DEFAULT_OFF.includes('swimres'));
+ const t0=1000,r=new S.SwimRes(1.75,t0),A=S.SWIM_RES_AFTER_LOAD_MS;
+ assert.equal(r.cap(t0+100,true),Infinity,'never in the first seconds after load');
+ assert.equal(r.cap(t0+A,true),Infinity,'enters: waits the hold');assert.equal(r.want,1.75,'lag_rt prepares the water set during the hold');
+ assert.equal(r.cap(t0+A+299,true),Infinity);assert.equal(r.cap(t0+A+300,true),1.75,'in the water: 1.75 (one switch)');
+ assert.equal(r.cap(t0+A+400,false),1.75,'a hop out does not flap');assert.equal(r.want,Infinity,'leaving: the normal sets come back first');
+ assert.equal(r.cap(t0+A+500,true),1.75);assert.equal(r.cap(t0+A+600,false),1.75);assert.equal(r.cap(t0+A+900,false),Infinity,'out for 0.3 s: back');
+ const off=new S.SwimRes(null,0);assert.equal(off.cap(1e6,true),Infinity,'other classes / switch off: no cap');assert.equal(off.want,Infinity);
+ assert.match(town,/idleFrame>0,swimRes\.cap\(now,water\.inWater\)/);assert.ok(town.includes('new SwimRes(swimResForPage(),performance.now())'));
+});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('game-smalls: ok');
