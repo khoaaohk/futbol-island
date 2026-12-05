@@ -20,7 +20,8 @@ const ROUTES=[
  ['/learn/soccer-positions',['/layout','/(site)/layout','/(site)/learn/soccer-positions/page'],'learn/soccer-positions.html'],
  ['drill',['/layout','/(site)/layout','/(site)/learn/soccer-drills/[slug]/page'],'learn/soccer-drills/at-home.html'],
  ['term',['/layout','/(site)/layout','/(site)/learn/soccer-terms/[slug]/page'],'learn/soccer-terms/assist.html'],
- ['skill moves',['/layout','/(site)/layout','/(site)/learn/skill-moves/page'],'learn/skill-moves.html'],
+ ['skill moves hub',['/layout','/(site)/layout','/(site)/learn/soccer-skill-moves/page'],'learn/soccer-skill-moves.html'],
+ ['skill move',['/layout','/(site)/layout','/(site)/learn/soccer-skill-moves/[slug]/page'],'learn/soccer-skill-moves/step-over.html'],/* push 16: the move page; its lazily loaded 3D viewer chunks are checked in the browser (RC-FINAL16-DEC5.md) */
  ['/es/*',['/layout','/es/layout','/es/[[...path]]/page'],null],
 ];
 const RX=/\/_next\/(static\/[A-Za-z0-9_\-./()[\]@%~]+?\.(?:js|css))(\?[^"'\\\s]*)?/g;

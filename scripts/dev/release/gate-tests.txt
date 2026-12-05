@@ -41,3 +41,10 @@ link-skip
 upload-budget
 game-saves
 mu-coop
+
+# marketing asset stability (Dec 5 2026, push 16; ~/Desktop/SEO/Futbol SEO releases vs crawling Dec 5.md). Always: the wiring (no Next ?dpl=,
+# build id in the webpack runtime only, the game pins its own lazy chunks). With ASSET_DIST_A=<build> it also checks that build (no ?dpl=,
+# no build id outside the runtime); with ASSET_DIST_A + ASSET_DIST_B = two builds of the SAME worktree path (B = A + a game-only change, a
+# different NEXT_DEPLOYMENT_ID / VERCEL_DEPLOYMENT_ID) it fails when a marketing page renames CSS or any JS besides the webpack runtime.
+# Do NOT compare against push 15 (e8510596b) or older: those builds carry ?dpl= everywhere and fail by design.
+marketing-assets-stable
