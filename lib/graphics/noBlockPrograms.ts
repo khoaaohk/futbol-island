@@ -59,15 +59,39 @@ type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUnif
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};compile?:(s:any,c:any,t?:any)=>unknown;
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
-export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean;ess?:boolean};
+export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean;ess?:boolean;ess2?:boolean};
 export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
  prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number;
+ /** round 2: true while noblock has not first-used this program (ess:left names). */
+ pendingOf:(p:object)=>boolean;
  /** coldfreeze lag_essready (lib/graphics/coldFreeze.ts): behind the card, poll (up to `polls`) and first-use (up to `touches`) these
   *  programs within `budgetMs`; returns how many are not first-used yet. */
  settle:(progs:readonly object[],polls:number,touches:number,budgetMs:number)=>number};
 
 const PENDING={nbPending:true};
+/** coldfreeze `&lag_essready=1|2` (2 = round 2, COLD-FREEZE-DEC4.md "ROUND 2"): 0 off, 1 = round 1, 2 = v2 (named list, early start,
+ *  decor demoted to the non-blocking path). Parsed here (the lowest module) so noblock, the load warm and the room warm share it. */
+export function essMode(q?:string):0|1|2{
+ let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
+ try{const p=new URLSearchParams(s);if(p.get('lag')==='0')return 0;const v=p.get('lag_essready');return v==='1'?1:v==='2'?2:0;}catch{return 0;}
+}
+/** essready=2 (1d): what an essential draw may SKIP after interactive instead of blocking (a few frames late, never a freeze). The real
+ *  iPhone 13 Pro Max blockers (live push 14, nb_log): beach-finds-main (camera inside the beach's instanced sphere), backpack-flame (the
+ *  player's jetpack flame, hidden until the first take-off), stadium-stand-flags / stadium-sponsors-ring (big on screen: the size rule's
+ *  400 ms wait then a block, +40 / +95 s). Decor, gear effects and instanced props spread over an area are never what makes the frame
+ *  wrong; the sky, the sea, the ground chunks, the player's own body, the full-screen passes stay essential. */
+export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gashapon-|pickup-|plaza-flags|vending-|comic-fx-|jetpack-|lantern-|train-)/;
+export function softEssential(o:any):boolean{
+ if(!o)return false;let inPlayer=false;
+ for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name&&ESS_SOFT.test(a.name))return true;if(a.name==='main-character')inPlayer=true;}
+ if(inPlayer)return false;// the player's own body: essential
+ return !!(o.isInstancedMesh||o.isBatchedMesh||o.isPoints||o.isLine);// spread over an area: the camera inside its sphere is not 'on screen'
+}
+/** A short label for the drawn object (nb:block's third token): its name, else its first named ancestor, else its three type. */
+export function nbObjLabel(o:any,mat?:any):string{
+ try{for(let a=o,i=0;a&&i<6;a=a.parent,i++)if(a.name)return String(a.name).slice(0,28);if(mat&&mat.name)return String(mat.name).slice(0,28);return o&&o.type?String(o.type):'-';}catch{return '-';}
+}
 /** coldfreeze lag_essready: programs another poller (the load warm) has seen COMPLETE; noblock counts them ready without its own read. */
 const knownReady=new WeakSet<object>();
 export function nbMarkReady(p:object|null|undefined){if(p&&typeof p==='object')knownReady.add(p);}
@@ -127,7 +151,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  if(parallel===undefined){try{parallel=renderer.extensions.has?!!renderer.extensions.has('KHR_parallel_shader_compile'):renderer.extensions.get?.('KHR_parallel_shader_compile')!=null;}catch{parallel=false;}}
  beacon(`nb:ext ${parallel?1:0}`);
  const on=opts.on??lagOn('noblock');if(!on)return null;
- const essOn=opts.ess??lagOn('essready');/* coldfreeze (lib/graphics/coldFreeze.ts): shared completion + an essential draw may read the status inside the quiet window */
+ const essOn=opts.ess??essMode()>0,ess2=opts.ess2??essMode()===2;/* coldfreeze (lib/graphics/coldFreeze.ts): shared completion + an essential draw may read the status inside the quiet window */
  let near=!!opts.near;try{if(opts.near===undefined&&typeof window!=='undefined')near=/[?&]nb_near=1/.test(window.location.search);}catch{}
  const rev=opts.revision??T.REVISION;
  if(rev!==NB_THREE_REVISION){console.error(`lag_noblock: built for three r${NB_THREE_REVISION}, found r${rev}: NOT installed (re-check WebGLRenderer setProgram / WebGLProgram onFirstUse)`);beacon(`nb:rev ${rev}`);return null;}
@@ -144,7 +168,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  const deferred=new Map<any,any[]>();// gl program -> its shaders, compile + link not issued yet (issued a few per frame at the frame start)
  let glc:any=null,compile0:any=null,link0:any=null;
  const mode=()=>soft?'soft':!active?'out':prime?'prime':'frame';
- const noteBlock=(S:PState,why:string)=>{stats.blocks++;if(log&&log.length<600)log.push([Math.round(now()),'BLOCK',S.p.name||'',why,Math.round(now()-S.born),cObj&&cObj.name||'']);if(why==='timeout')stats.timeouts++;if(blockBeacons<BLOCK_BEACONS){blockBeacons++;beacon(`nb:block ${S.p.name||'?'} ${why}`);}};
+ const noteBlock=(S:PState,why:string)=>{stats.blocks++;if(log&&log.length<600)log.push([Math.round(now()),'BLOCK',S.p.name||'',why,Math.round(now()-S.born),cObj&&cObj.name||'']);if(why==='timeout')stats.timeouts++;if(blockBeacons<BLOCK_BEACONS){blockBeacons++;/* round 2 (1a): the drawn object's name too (the phone's '? essential' was unnamed: most materials have no name) */const ol=cObj?nbObjLabel(cObj,cMat):'';const pn=S.p.name||cMat&&cMat.name||'?';beacon(`nb:block ${pn} ${why}${ol&&ol!==pn?' '+ol:''}`);}};
  const finish=(S:PState,t:number)=>{
   if(S.done)return;if(S.p&&deferred.has((S.p as any).program))issue((S.p as any).program);S.done=true;waiting.delete(S);stats.pending=Math.max(0,stats.pending-1);if(cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());
   if(S.firstSkip>=0){const w=(t-S.lastSkip<=EPISODE_GAP_MS?t:S.lastSkip)-S.firstSkip;if(w>stats.maxWaitMs)stats.maxWaitMs=w;finishes++;
@@ -214,6 +238,9 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
+  // essready=2 (1d): decor / gear / instanced props skip until complete (polled meanwhile; the 2 s timeout above still bounds them), and a
+  // draw essential only by its size on screen keeps skipping (no SIZE_WAIT_MS block: the stadium flags / sponsor ring on the phone)
+  if(ess2&&m==='frame'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)&&(lastBySize||softEssential(cObj))){pendingHit=S;throw PENDING;}
   if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&(pollOk(t)||essOn)&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking (coldfreeze: even in the quiet window: a read is never worse than the block)
    if(lastBySize&&(S.firstSkip<0||t-S.firstSkip<SIZE_WAIT_MS)){pendingHit=S;throw PENDING;}// big on screen only (a stand, a wall): up to SIZE_WAIT_MS late, then it blocks
    finish(S,t);noteBlock(S,'essential');return;}
@@ -281,6 +308,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   soft<X>(fn:()=>X):X{soft++;try{return fn();}finally{soft--;}},
   primeSoft<X>(fn:()=>X):X{soft++;l2p++;try{return fn();}finally{soft--;l2p--;}},
   waiting:()=>waiting.size,
+  pendingOf:(p:object)=>{const S=states.get(p as Prog);return !!S&&!S.done&&!S.dead;},
   settle(list,maxPolls,maxTouch,budgetMs){const t0=now();let polls=0,touches=0,left=0;
    for(const p of list){const S=states.get(p as Prog);if(!S||S.done||S.dead)continue;
     const glp=(S.p as any).program;if(deferred.has(glp))issue(glp);

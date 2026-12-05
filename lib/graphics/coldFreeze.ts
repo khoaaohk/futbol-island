@@ -1,6 +1,5 @@
 import type * as T from 'three';
-import {lagOn} from '../lagSwitches';
-import {essentialDraw,noBlockFor} from './noBlockPrograms';
+import {essentialDraw,noBlockFor,essMode,nbObjLabel} from './noBlockPrograms';
 /**
  * coldfreeze (Dec 4 2026, _recovery-nov20/COLD-FREEZE-DEC4.md). Real iPhone XS, cold shader cache (live push 12, `&lag_load2=1`): the
  * first 90 s after frame 0 were frozen 6.4-9.0 s, ~80 % in the first ~27 s. Two causes, two DARK switches (LAG_DEFAULT_OFF):
@@ -30,7 +29,25 @@ import {essentialDraw,noBlockFor} from './noBlockPrograms';
  * attribute stalls; `&lag_warmpace=log` = today's pace with the same lines. The warm itself is never removed (without it programs block
  * on first sight later).
  */
-export function essReadyOn(q?:string):boolean{return lagOn('essready',q);}
+export function essReadyOn(q?:string):boolean{return essMode(q)>0;}
+/** 1 = round 1 (the whole tier-A camera set, cap ESS_CAP_MS), 2 = round 2 (ESS2 list, cap `&ess_cap`, decor demoted in noblock). */
+export function essReadyMode(q?:string):0|1|2{return essMode(q);}
+/**
+ * ROUND 2 (`&lag_essready=2`, Dec 5 2026; real iPhone 13 Pro Max, live push 14: round 1's wait ran into its cap in EVERY run
+ * (`ess:wait 2600 34 5 cap`), +2.3 s of card for no gain). v2 waits ONLY for what the first seconds draw AND would block, by name (the
+ * phone's nb_log blockers at +0.2-8 s): the beach finds, the backpack (its flame shows at the first take-off, program made 0 ms before
+ * the block = never issued: the hold was capped / paused), the arrival + jet effects. Their compiles start FIRST on the title
+ * (lib/town/islandWarm.ts, ahead of the world), so the wait is normally 0; cap ESS2_CAP_MS (`&ess_cap=<ms>` 100..4000). Everything else
+ * that is still compiling at first use goes through noblock's non-blocking path (lib/graphics/noBlockPrograms.ts softEssential).
+ */
+export const ESS2_SRC='^(beach-finds|backpack-|comic-fx-arrival|comic-fx-jet|jetpack-downwash)';
+export const ESS2_RE=new RegExp(ESS2_SRC);
+export const ESS2_CAP_MS=800;
+export function essCapMs(q?:string):number{
+ let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
+ let v:string|null=null;try{v=new URLSearchParams(s).get('ess_cap');}catch{v=null;}if(!v||!/^\d+$/.test(v))return ESS2_CAP_MS;return Math.max(100,Math.min(4000,+v));
+}
+const ess2Of=(o:T.Object3D)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(x.name&&ESS2_RE.test(x.name))return true;return false;};
 export type WarmPace='slow'|'idle'|'front'|'log';
 let paceCached:WarmPace|null|undefined;
 export function warmPace(q?:string):WarmPace|null{
@@ -76,21 +93,25 @@ export type EssWait={programs:number;objects:number;step:()=>boolean;left:number
  * Town (lag_essready): made once when the nb hold starts (frame 0 drawn, card still up). `step()` once per hold frame: polls + touches
  * the set's programs through noblock (budgeted); true = keep the card up. Ends when every program is first-used or at ESS_CAP_MS.
  */
-export function createEssWait(rendererIn:object,scene:T.Scene,camera:T.Camera,opts:{now?:()=>number;beacon?:(s:string)=>void;extra?:{scenes:readonly T.Object3D[];camera:T.Camera}|null}={}):EssWait{
- const renderer=rendererIn as unknown as R,now=opts.now??(()=>performance.now()),beacon=opts.beacon??(()=>{});
- const t0=now(),progs=new Set<Prog>(),list=renderer.info.programs??[];let objects=0;
- const take=(o:T.Object3D)=>{const ms=(o as T.Mesh).material;for(const m of Array.isArray(ms)?ms:[ms]){if(!m)continue;try{const p=renderer.properties.get(m)?.currentProgram;if(p)progs.add(p);}catch{}}};
+export function createEssWait(rendererIn:object,scene:T.Scene,camera:T.Camera,opts:{now?:()=>number;beacon?:(s:string)=>void;extra?:{scenes:readonly T.Object3D[];camera:T.Camera}|null;mode?:1|2;capMs?:number}={}):EssWait{
+ const renderer=rendererIn as unknown as R,now=opts.now??(()=>performance.now()),beacon=opts.beacon??(()=>{});const v2=opts.mode===2,cap=opts.capMs??(v2?ESS2_CAP_MS:ESS_CAP_MS);
+ const t0=now(),progs=new Set<Prog>(),list=renderer.info.programs??[],label=new Map<Prog,string>();let objects=0;
+ const take=(o:T.Object3D)=>{const ms=(o as T.Mesh).material;for(const m of Array.isArray(ms)?ms:[ms]){if(!m)continue;try{const p=renderer.properties.get(m)?.currentProgram;if(p){progs.add(p);if(!label.has(p))label.set(p,nbObjLabel(o,m));}}catch{}}};
  const objs:T.Object3D[]=[];try{scene.updateMatrixWorld();camera.updateMatrixWorld();}catch{}
  const hiddenOwn:T.Object3D[]=[];
- scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&essObject(o,camera,scene))objs.push(o);else if(drawable(o)&&playerOwn(o))hiddenOwn.push(o);});
- for(const o of objs){const b=list.length;try{renderer.compile(o,camera,scene);}catch{}objects++;for(let i=b;i<list.length;i++)progs.add(list[i]);take(o);}// a cache hit makes nothing: its existing program is taken
+ if(v2)scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&drawable(o)&&ess2Of(o))objs.push(o);});// round 2: the named list only, hidden ones too (compiled with Town's scene: the real key)
+ else scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&essObject(o,camera,scene))objs.push(o);else if(drawable(o)&&playerOwn(o))hiddenOwn.push(o);});
+ for(const o of objs){const b=list.length;try{renderer.compile(o,camera,scene);}catch{}objects++;for(let i=b;i<list.length;i++){progs.add(list[i]);if(!label.has(list[i]))label.set(list[i],nbObjLabel(o));}take(o);}// a cache hit makes nothing: its existing program is taken
  for(const o of hiddenOwn)take(o);// the player's hidden parts: never compiled here, but a program they already made (the backpack flame, XS +0.2 s) is waited for
- if(opts.extra)for(const s of opts.extra.scenes){const b=list.length;try{renderer.compile(s,opts.extra.camera);}catch{}for(let i=b;i<list.length;i++)progs.add(list[i]);s.traverse(take);}
+ if(opts.extra&&!v2)for(const s of opts.extra.scenes){const b=list.length;try{renderer.compile(s,opts.extra.camera);}catch{}for(let i=b;i<list.length;i++)progs.add(list[i]);s.traverse(take);}
  const all=[...progs];let done=false;
  const w:EssWait={programs:all.length,objects,left:all.length,ms:0,
   step(){if(done)return false;const nb=noBlockFor(rendererIn);const left=nb?nb.settle(all,ESS_POLLS,ESS_TOUCH,ESS_BUDGET_MS):0;w.left=left;const t=now();w.ms=Math.round(t-t0);
-   if(left===0||t-t0>=ESS_CAP_MS){done=true;beacon(`ess:wait ${w.ms} ${all.length} ${left} ${left===0?'done':'cap'}`);return false;}return true;},
+   if(left===0||t-t0>=cap){done=true;beacon(`ess:wait ${w.ms} ${all.length} ${left} ${left===0?'done':'cap'}`);
+    // round 2 (1a): which programs were still pending at the cap (the phone's 5 of 34 were unnamed)
+    if(left>0&&nb){const names:string[]=[];for(const p of all)if(nb.pendingOf(p))names.push((p as {name?:string}).name||label.get(p)||'?');beacon(`ess:left ${[...new Set(names)].join(',')}`.slice(0,72));}
+    return false;}return true;},
  };
- beacon(`ess:set ${objects} ${all.length}`);
+ beacon(`ess:set${v2?'2':''} ${objects} ${all.length}`);
  return w;
 }

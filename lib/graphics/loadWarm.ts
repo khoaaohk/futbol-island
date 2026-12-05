@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,type WarmPace} from './coldFreeze';
+import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -45,7 +45,7 @@ type Prog={name?:string;cacheKey?:string;isReady?:()=>boolean};
 type DepthState=ReturnType<typeof depthStateOf>;
 type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
 export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean};
-type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean};
+type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean;dest?:boolean};
 export type LwStats={items:number;issued:number;complete:number;tierA:number;tierADone:number;polls:number;pollMaxMs:number;slowPolls:number;inFlight:number;
  warm:-1|0|1;holdMs:number;holdWhy:string;late:number;doneMs:number;startedAt:number;tapComplete:number;tapIssued:number};
 export type LoadWarm={
@@ -69,6 +69,10 @@ export type LoadWarm={
  where(p:{x:number;y:number;z:number},flags:number,speed:number,dt?:number):void;
  /** lag_warmtrim: class-b programs parked until their place / mode is approached. */
  parked():number;
+ /** round 2 (=3): map travel chose (x, z): its parked 'near' items go first, issued a few per frame for WT_DEST_MS; returns how many. */
+ dest(x:number,z:number):number;
+ /** round 2: destination items not issued yet + their programs still compiling. */
+ destLeft():number;
  progress():[number,number];
  readonly stats:LwStats;
  dispose():void;
@@ -114,11 +118,13 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const qA:LwItem[]=[],qF:LwItem[]=[],qB:LwItem[]=[],seen=new Set<string>(),inFlight:Track[]=[],known=new WeakSet<object>(),tierAProgs=new Set<Prog>();
  let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
  /* coldfreeze lag_warmpace (lib/graphics/coldFreeze.ts): the tier-B pace after the hold; p5 = the per-5 s log window */
- const capMs=opts.capMs??lwCapQuery()??LW_CAP_MS,essA=opts.essA??lagOn('essready');/* coldfreeze: &lw_cap=<ms>; essready: beach finds + backpack in tier A */
+ const capMs=opts.capMs??lwCapQuery()??LW_CAP_MS,essA=opts.essA??essReadyOn();/* coldfreeze: &lw_cap=<ms>; essready: beach finds + backpack in tier A */
  const pace=opts.pace===undefined?warmPace():opts.pace,frontMs=opts.frontMs??(pace==='front'?warmPaceFrontMs():0);let paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
  let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
  /* lag_warmtrim (lib/graphics/warmTrim.ts): the first-draw table (log), the parked class-b items, the approach queue qR */
- const trim=opts.trim===undefined?warmTrim():opts.trim,trimOn=trim==='1'||trim==='2',wtBudget=opts.wtBudget??(trim==='2'?wtBudgetMs():0);
+ const trim=opts.trim===undefined?warmTrim():opts.trim,trimOn=trim==='1'||trim==='2'||trim==='3',wtBudget=opts.wtBudget??(trim==='2'?wtBudgetMs():trim==='3'?wtBudgetMs(undefined,WT_BUDGET3_MS):0);
+ /* round 2 (=3): on the title, class a (by name) is issued right after load2's near-spawn items, ahead of the rest (qTA; moved to qB's head at the hold) */
+ const qTA:LwItem[]=[];const destSet=new Set<LwItem>();let destUntil=-1e9;
  type WtRec={n:string;k:string;t:'A'|'F'|'B';ph:string;i:number;u:number;said?:boolean};type Park={it:LwItem;trig:WtTrigger;place:{x:number;y:number;z:number;r:number}|null};
  const wtRecs:WtRec[]=[],wtByGl=new WeakMap<object,WtRec>(),wtUsedQ:WtRec[]=[],wtLines:string[]=[],parkedL:Park[]=[],qR:LwItem[]=[];
  let wtDropped=0,wtParkedN=0,wtReleased=0,wtIssuedR=0,wtFrontStart=-1,wtFrontI0=0,wtFrontSaid=false,wtCheckAt=-1e9,wtLastDt=0,wtGap=0,wtSumSaid=false,wtParkSaid=false,wtCSaid=false;
@@ -134,7 +140,9 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   const rule=wtRule(wtKey(it));if(rule==='a'){it.wt=true;return true;}const place=wtPlace(it.src??it.o);
   if(place){if(W?.camPos&&wtNear(W.camPos,place,0)){it.wt=true;return true;}parkedL.push({it,trig:'near',place});wtParkedN++;return false;}
   if(rule){parkedL.push({it,trig:rule,place:null});wtParkedN++;return false;}wtDropped++;return false;};
- const nextB=():LwItem|undefined=>{for(;;){const it=qF.shift()??qB.shift();if(!it||!trimOn||holdStart<0)return it;if(wtKeep(it))return it;}};
+ /** =3: a title-time tier-B item of class a (by name; before the hold only). */
+ const titleA=(it:LwItem):boolean=>trim==='3'&&holdStart<0&&wtRule(wtKey(it))==='a';
+ const nextB=():LwItem|undefined=>{for(;;){const it=qF.shift()??qTA.shift()??qB.shift();if(!it||!trimOn||holdStart<0)return it;if(wtKeep(it))return it;}};
  /** trim: classify the queues ahead of issuing (a time budget per tick), so tier B holds only what will be issued (=2's front ends when class a is done). */
  const wtSift=(until:number)=>{for(const q of [qF,qB]){let w=0;for(let i=0;i<q.length;i++){const it=q[i];if(!it.wt&&now()<until&&!wtKeep(it))continue;q[w++]=it;}q.length=w;}};
  let W:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[]|null;tierRule:((o:T.Object3D)=>boolean)|null;camPos?:T.Vector3}|null=null;
@@ -180,8 +188,8 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(!W||!drawable(o))return;const k=itemKey(o)+(W.lights?'|t':'|s');
   if(seen.has(k)){if(tierA)promote(o);return;}seen.add(k);
   const fq=!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
-  q.push({o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined});stats.items++;
-  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;(t.tierA?qA:fq?qF:qB).push(t);stats.items++;}}
+  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};(q===qB&&titleA(it0)?qTA:q).push(it0);stats.items++;
+  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&titleA(t)?qTA:tq).push(t);stats.items++;}}
  };
  /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
  const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;qA.push(it);return;}}};
@@ -250,7 +258,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   },
   hold(scene,camera,isTierA){
    if(disposed||holdEnd>=0)return false;const t=now();
-   if(holdStart<0){holdStart=t;
+   if(holdStart<0){holdStart=t;if(qTA.length){qB.unshift(...qTA);qTA.length=0;}/* =3: class a left over from the title goes first */
     // Town's real scene, real lights, its spawn camera: what frame 0 draws is tier A (anything already issued under the same key is a cache hit)
     try{scene.updateMatrixWorld();}catch{}camera.updateMatrixWorld();const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
     const rule=isTierA??((o:T.Object3D)=>tierAOf(o,fr)||essA&&essTierA(o));
@@ -263,7 +271,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    const why=aLeft===0?'clean':stats.warm===1?'warm':t-holdStart>=capMs?'cap':'';
    if(!why)return true;
    // lag_warmtrim=2: tier A is done (or capped): keep the card up while class a is issued, for up to wt_budget ms
-   if(trim==='2'&&why!=='warm'&&!wtFrontSaid){if(wtFrontStart<0){wtFrontStart=t;wtFrontI0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
+   if((trim==='2'||trim==='3')&&why!=='warm'&&!wtFrontSaid){/* =3: the same front with a small budget (WT_BUDGET3_MS 400): class a was linked on the title */if(wtFrontStart<0){wtFrontStart=t;wtFrontI0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
     if(left>0&&t-wtFrontStart<wtBudget)return true;wtFrontSaid=true;beacon(`wt:front ${Math.round(t-wtFrontStart)} ${stats.issued-wtFrontI0} ${left}`);}
    // coldfreeze lag_warmpace=front: tier A is done (or capped): keep the card up and issue tier B at the load pace for up to WP_FRONT_MS
    if(pace==='front'&&why!=='warm'){if(frontStart<0){frontStart=t;frontIssued0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
@@ -278,15 +286,25 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   frameStart(){frameLen=holdEnd>=0&&now()-holdEnd<=LW_LATE_WINDOW_MS?progsOf(renderer).length:-1;},
   frameEnd(){if(frameLen<0)return;const list=progsOf(renderer);if(list.length>frameLen)for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);
    if(lateNames.size<LW_LATE_MAX&&!lateNames.has(n)){lateNames.add(n);beacon(`lw:late ${n}`);}}frameLen=-1;},
-  pending(){return qA.length+qF.length+qB.length+qR.length+inFlight.length+(scanStack.length?1:0);},
+  pending(){return qA.length+qF.length+qTA.length+qB.length+qR.length+inFlight.length+(scanStack.length?1:0);},
   parked(){return parkedL.length;},
+  dest(x,z){if(disposed||!trimOn||holdEnd<0)return 0;const at={x,y:0,z},hit:LwItem[]=[];
+   for(let i=parkedL.length-1;i>=0;i--){const e=parkedL[i];if(e.trig==='near'&&e.place&&wtNear(at,e.place,0)){parkedL.splice(i,1);hit.push(e.it);wtReleased++;}}
+   for(const it of hit)destSet.add(it);qR.unshift(...hit);destUntil=now()+WT_DEST_MS;return hit.length;},
+  destLeft(){let n=0;for(const it of qR)if(destSet.has(it))n++;for(const x of inFlight)if(x.dest)n++;return n;},
   where(p,flags,speed,dt){
    if(disposed||!trim||holdEnd<0)return;const t=now(),late=dt!==undefined&&dt>WT_BEAT_MS,calm=!late&&wtLastDt<=WT_BEAT_MS;wtLastDt=dt??0;
    // releases: the place / mode is approached (checked every WT_CHECK_MS; one array walk over the parked items)
+   // round 2 (=3): a teleport / map arrival reads as thousands of m/s for a frame: x 3-6 s of lead released everything (headless: 93 items
+   // at the stadium arrival); above WT_TELEPORT_SPEED the speed counts as 0 (the destination warm covers map travel)
+   const sp=trim==='3'&&speed>WT_TELEPORT_SPEED?0:speed;
    if(parkedL.length&&t-wtCheckAt>=WT_CHECK_MS){wtCheckAt=t;const hits:Record<string,number>={};
-    for(let i=parkedL.length-1;i>=0;i--){const x=parkedL[i];const go=x.trig==='near'?!!x.place&&wtNear(p,x.place,speed):wtModeHit(x.trig,flags);
+    for(let i=parkedL.length-1;i>=0;i--){const x=parkedL[i];const go=x.trig==='near'?!!x.place&&wtNear(p,x.place,sp,trim==='3'):wtModeHit(x.trig,flags);
      if(go){parkedL.splice(i,1);qR.push(x.it);wtReleased++;hits[x.trig]=(hits[x.trig]||0)+1;}}
     for(const k in hits)beacon(`wt:rel ${k} ${hits[k]}`);}
+   // round 2 (=3): a map-travel destination: its items a few per frame for WT_DEST_MS (the "Loading area" moment), calm or not
+   if(destSet.size&&t<destUntil&&!paused){let k=0;while(k<WT_DEST_PER_FRAME&&inFlight.length<WT_DEST_IN_FLIGHT&&qR.length&&destSet.has(qR[0])){const it=qR.shift()!;destSet.delete(it);const n0=inFlight.length,m=compileItem(it);for(let i=n0;i<inFlight.length;i++)inFlight[i].dest=true;if(m>0){wtIssuedR+=m;lastIssueAt=now();k++;}}}
+   else if(destSet.size&&t>=destUntil)destSet.clear();
    // the approach queue: ONE new program on a calm frame (this one and the last on the beat), few compiling, never paused
    if(qR.length&&!paused&&(++wtGap)>=WT_GAP_FRAMES&&calm&&inFlight.length<WT_IN_FLIGHT){wtGap=0;while(qR.length){const it=qR.shift()!;const m=compileItem(it);if(m>0){wtIssuedR+=m;lastIssueAt=now();break;}}}
    // log: one first-draw line per frame; never-drawn (class c) at +180 s; the summary
@@ -296,7 +314,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
     wtLines.push(`wt:sum a${a} b${b} c${c} park${parkedL.length} drop${wtDropped} rel${wtReleased} r${wtIssuedR}`);}
   },
   progress(){const a=stats.tierA+qA.length;return [Math.min(stats.tierADone,a),a];},
-  dispose(){if(disposed)return;disposed=true;qA.length=0;qF.length=0;qB.length=0;qR.length=0;parkedL.length=0;inFlight.length=0;scanStack=[];W=null;try{rt?.dispose();}catch{}if(registry.get(rendererIn)===lw)registry.delete(rendererIn);if(last===lw)last=null;void lateNames;lateNames=new Set();},
+  dispose(){if(disposed)return;disposed=true;qA.length=0;qF.length=0;qTA.length=0;qB.length=0;qR.length=0;parkedL.length=0;inFlight.length=0;scanStack=[];W=null;try{rt?.dispose();}catch{}if(registry.get(rendererIn)===lw)registry.delete(rendererIn);if(last===lw)last=null;void lateNames;lateNames=new Set();},
  };
  return lw;
 }
@@ -315,6 +333,20 @@ export function installLoadWarm(renderer:object,on=lagOn('loadwarm')):LoadWarm|n
 /** Town's main island render (around warmQ.frameStart / frameEnd): `lw:late` in the first 2 s of play and the background tier-B tick. */
 const frameAt=new WeakMap<object,number>();
 export function loadWarmFrameStart(renderer:object,still?:boolean,pos?:{x:number;y:number;z:number},flags=0,speed=0){const lw=registry.get(renderer);if(!lw)return;try{const t=performance.now(),p=frameAt.get(lw);frameAt.set(lw,t);if(lw.stats.holdMs>=0&&lw.pending())lw.tick('play',p===undefined?undefined:t-p,still);if(pos&&lw.stats.holdMs>=0)lw.where(pos,flags,speed,p===undefined?undefined:t-p);lw.frameStart();}catch{}}
+/**
+ * round 2 (=3, item 3): map travel to (x, z). The trim parks a place's programs until the player is within WT_NEAR_M; map travel
+ * arrives at once (13 Pro Max push 14: the first stadium arrival linked 3-12 programs, 0.8-1.6 s of freezes in 3 of 5 trim runs). The
+ * destination's parked items are released at once and issued a few per frame; `commit` (the arrival) waits until they are linked and
+ * complete or `maxMs` (WT_DEST_MS 600), after the area pill's own pack wait. Without =3 (or no load warm): commit at once.
+ * Beacon `wt:dest <items> <ms> <left>`.
+ */
+export function loadWarmDest(x:number,z:number,commit:()=>void,maxMs=WT_DEST_MS){
+ const lw=last;let n=0;try{n=lw&&warmTrim()==='3'?lw.dest(x,z):0;}catch{n=0;}
+ if(!lw||n===0){commit();return;}
+ const t0=performance.now();const step=()=>{let left=0;try{left=lw.destLeft();}catch{left=0;}const ms=performance.now()-t0;
+  if(left===0||ms>=maxMs){try{loadBeacon(`wt:dest ${n} ${Math.round(ms)} ${left}`);}catch{}commit();return;}setTimeout(step,50);};
+ setTimeout(step,50);
+}
 /** coldfreeze lag_essready: pause / resume the load warm's issuing (Town's essential wait behind the card). */
 export function loadWarmPause(renderer:object,on:boolean){try{registry.get(renderer)?.pause(on);}catch{}}
 export function loadWarmFrameEnd(renderer:object){try{registry.get(renderer)?.frameEnd();}catch{}}

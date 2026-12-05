@@ -11,7 +11,7 @@ import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
-import {createUploadGate} from '@/lib/graphics/uploadBudget';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
+import {createUploadGate,uploadOverride} from '@/lib/graphics/uploadBudget';import {WARM_MISS_RECIPES} from '@/lib/graphics/warmMiss';import {createBackpack} from '@/lib/graphics/backpack';import {essReadyMode} from '@/lib/graphics/coldFreeze';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
 import {memOn} from '@/lib/memSwitches';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
@@ -62,6 +62,22 @@ let lw:LoadWarm|null=null;
 // straight loss (Chrome Pixel 4x dwell 0: +1.7 to +6 s, measured); there the queue simply waits for the next idle slice or Town's gate.
 const progStep=()=>{if(lw)try{lw.tick(paceIdle()?'title':'load');}catch{/* best effort */}if(!prog||!(paceIdle()||prebuiltPathPacks()))return;try{prog.step();}catch{prog.dispose();prog=null;}};
 /** The stand-in lights Town's frame 0 has (one hemisphere + one shadow-casting sun; at night with fl_prelink the 4-spot stadium pool). */
+/**
+ * essready=2 (1c, COLD-FREEZE-DEC4.md "ROUND 2"): the programs the first seconds of play draw and would block on, issued FIRST on the
+ * title (tier-A queue of the title's load warm, ahead of the world): the beach finds, the backpack (mesh + the jetpack flame, hidden until
+ * the first take-off: the 13 Pro Max blocked on it at +1.5-3 s, program made 0 ms before), the arrival + jet effects come with
+ * PROG_RECIPES' tier A. Plus the upload gate's override (13 Pro Max: `nb:first upload-override 500-1000 out` on the TITLE page): linked in
+ * the background at the renderer's creation, with the gate's own key (empty scene, a render target, ortho camera).
+ */
+function essTitleFirst():T.Object3D[]{const out:T.Object3D[]=[];
+ try{const bf=WARM_MISS_RECIPES.find(r=>r.id==='beach-finds');if(bf)out.push(...bf.make());}catch{/* links later */}
+ try{const b=createBackpack() as unknown as {root?:T.Object3D};if(b&&b.root)out.push(b.root);}catch{/* links later */}
+ for(const o of out)o.updateMatrixWorld(true);return out;}
+function essUploadKey(r:T.WebGLRenderer){
+ const h=new T.Scene(),g=new T.BoxGeometry(1,1,1),m=uploadOverride(),rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),prev=r.getRenderTarget();
+ h.add(new T.Mesh(g,m),new T.InstancedMesh(g,m,1));
+ try{r.setRenderTarget(rt);r.compile(h,new T.OrthographicCamera());}catch{/* links at the gate */}finally{try{r.setRenderTarget(prev);}catch{}rt.dispose();g.dispose();}
+}
 function standInLights(shadowSize:number):T.Object3D[]{
  const hemi=new T.HemisphereLight('#ffe0aa','#9b785c',1.6),sun=new T.DirectionalLight('#ffc477',3.4);// intensities mirror the day preset (Nov 10 2026); they do not change the program
  sun.castShadow=true;sun.shadow.mapSize.set(shadowSize,shadowSize);const out:T.Object3D[]=[hemi,sun,sun.target];
@@ -102,6 +118,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  // lag_loadwarm: the world's materials join as the build makes them, under the stand-in lights (Town's frame-0 keys); Town's own object
  // kinds through their real factories (progWarm's recipes) first
  if(lw)try{const lc=new T.PerspectiveCamera(40,1,1,500);lc.updateMatrixWorld();lw.watch(scene,lc,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight));
+  if(essReadyMode()===2){try{essUploadKey(renderer!);}catch{}lw.add(essTitleFirst(),true);bootMark('ess:title');}/* essready=2 (1c): first on the title */
   for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}if(!load2On('b'))addWarmMiss(lw);/* load2 b: after the world (warm:built) *//* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */lw.tick('title');}catch{/* today's path */}
  setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
