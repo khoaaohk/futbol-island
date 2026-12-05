@@ -286,45 +286,39 @@ const MOVES:Record<SkillMove,MoveDef>={
     flow:true,entryV:[0,2.5],exitV:[-1.8,1.8],tail:{leg:TL.stepover[0],surface:'instep'},heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.12,0,.25,-.1,.36,0,.46,.14,.5797,.25,.64,.27,1,-.25],travelZ:[0,0,.16,.346,.2,.42,.24,.52,.28,.62,.31,.67,.35,.695,.4,.705,.46,.71,.58,.715,1,1.52],
     ball:rollBall(1.15,0,.14,.53,0,1.1,[[.5797,-1.98,1.98]],.4),squash:[[.45,-1.6],[.58,.9]],
   },
-  // Scissors: the active boot swings round the FRONT of the ball the other way (outside to inside) and lands across
-  // it, the body leans across; then weight goes back to the other foot and the SAME boot takes it out with the outside.
+  // Scissors (reverse step-over): the kicking boot goes OUT past the ball's outside, sweeps round the FRONT of the rolling ball the
+  // other way (outside to inside, the opposite of the step-over) and lands ACROSS the body on the ball's far side, the shoulders drop
+  // that way; then the SAME boot takes the ball back the other way with its outside (the game's own scissors in skillMoves.ts).
   scissors:{
-    spec:{label:'Scissors',group:'dribble',seconds:1.15,phases:[.14,.44,.64],contacts:[{p:.5797,leg:'o',surface:'outside'}],priority:2,ball:true,
-      teach:'Your foot sweeps round the front of the rolling ball, from the inside out, without touching it. Lean with it, then take it the other way with your other foot.',
+    spec:{label:'Scissors',group:'dribble',seconds:1.15,phases:[.14,.4,.6],contacts:[{p:.52,leg:'s',surface:'outside'}],priority:2,ball:true,
+      teach:'Your foot sweeps round the front of the rolling ball from the outside in, without touching it, and lands across your body. Lean that way, then take the ball back out with the outside of the same foot.',
       trigger:'1v1 at a jog with the defender backing off in front of you.',
       steps:[
         {p:0,name:'Dribble at the defender',say:'Dribble at the defender at a jog, the ball rolling just in front of you. Get close, about two big steps away.',show:.08},
-        {p:.14,name:'Foot to the inside',say:'Lift your kicking foot and bring it to the inside of the ball. Your other foot holds all your weight.',show:.24},
-        {p:.28,name:'Round the front',say:'Sweep that foot round the front of the ball, from the inside to the outside, low and close. Do not touch the ball.',show:.34},
-        {p:.4,name:'Land and lean',say:'Put the foot down wide, beside the ball, and lean your body and shoulders that way. The defender thinks you are going there.',show:.46},
-        {p:.52,name:'Other foot takes it',say:'Push the ball the other way with the outside of your other foot.',show:.58},
-        {p:.66,name:'Burst away',say:'Sprint after the ball and touch it on again with that same foot, past the side the defender has just left.',show:.84},
+        {p:.14,name:'Foot to the outside',say:'Lift your kicking foot and take it out past the outside of the ball. Your other foot holds all your weight.',show:.22},
+        {p:.26,name:'Round the front',say:'Sweep that foot round the front of the ball, from the outside to the inside, a big circle. Do not touch the ball.',show:.31},
+        {p:.37,name:'Land across and lean',say:'Put the foot down across your body, on the far side of the ball, and drop your shoulder that way. The defender thinks you are going there.',show:.44},
+        {p:.48,name:'Same foot takes it',say:'Now push the ball back the other way with the outside of that same foot.',show:.53},
+        {p:.64,name:'Burst away',say:'Sprint after the ball and touch it on again, away from the side the defender leaned to.',show:.84},
       ]},
-    // (batch2, Dec 5) RE-KEYED on the audited step-over's solved keys (moves-audit8-pass): the brief's scissors is the same football
-    // action (the kicking foot circles from the inside of the ball round its FRONT to the outside, never touching it; the OTHER foot's
-    // outside takes it away). Kept: the plant, the circle that clears the ball by >= 20 mm, the take-away touch and the run-out.
-    // (dec4g, after the Dec 4 audit) jogs in at 2.5 m/s (entryV, lead-in) onto a ball that ROLLS from the first frame (rollBall: it
-    // slows on the grass, nothing moves it until the other boot's touch); the bean slows into the move; the step is a LOW circle
-    // (ankle <= ~15 cm) close round the front of the rolling ball, from its inside to its outside, never touching it.
-    // (dec4h) the circle clears the ball by >= 20 mm with the whole leg (A1, no KNOWN entry): the hips shift over the planted foot
-    // (travelX -.1, the support plants wider) so the stepping foot has room on the ball's inside; the ball (1.1 m/s, grass .4 m/s^2)
-    // is caught up to ~.22 m ahead of the hips as the foot crosses its front, and the hips dip (.09) there for reach; the circle's
-    // outward sweep is kept small so the drawn boot lands at .45 (not late across the ball); the touching boot turns in a little more.
-    hold:[0,0,.15,0,.16,1,.44,1,.46,-1,.64,-1,.66,1,.82,1,.84,-1,.9,-1,.94,0],
-    s:{w:[0,0,.07,0,.16,1,.45,1,.62,1,.86,1,.94,0],x:[.16,.07,.2,-.03,.24,-.15,.28,-.16,.31,.12,.34,.38,.37,.42,.4,.35,.45,.3,.62,.16,.74,.2,.84,.12],z:[.16,-.04,.2,.13,.24,.26,.28,.42,.31,.59,.34,.55,.37,.39,.4,.29,.45,.28,.62,.25,.74,.2,.84,.3],lift:[.16,.07,.2,.12,.24,.08,.28,.07,.31,.065,.34,.06,.37,.045,.4,.02,.45,0,.62,0,.72,.12,.84,0],toe:[.16,0,.3,.35,.45,0],
-      // (Feet) the boot wraps the ball as it circles: toe in across the front, sole tilted toward the ball, then it opens to land
-      yaw:[.16,0,.22,-.3,.27,-.6,.32,-.8,.37,-.5,.41,0,.45,.35,.52,.2],roll:[.16,0,.24,-.2,.31,-.38,.38,-.1,.45,0]},
-    o:{w:[.03,0,.1,1,.7,1,.78,0],x:[.03,-.12,.12,-.25,.47,-.12,.53,-.08,.5797,PIN,.66,-.24],z:[.03,0,.12,.2,.47,-.23,.53,.04,.5797,PIN,.66,.32],lift:[.03,.04,.07,.06,.11,0,.47,0,.53,.08,.5797,PIN,.61,.035,.645,0],
-      yaw:[.47,0,.53,-.6,.58,-.85,.66,-.2,.74,0],roll:[.47,0,.58,-.28,.66,0]},
-    body:{pelvisDrop:[0,0,.2,.02,.32,.09,.46,.06,.58,.02,1,0],torsoRoll:[0,0,.16,.05,.3,-.12,.44,-.28,.56,-.2,.68,.14,.85,.05,1,0],torsoYaw:[0,0,.3,.15,.44,.3,.58,.1,.7,-.2,1,0],
-      pelvisYaw:[0,0,.3,.2,.44,.15,.66,-.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.18,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
-    // (batch2) arms own the whole clip (armRun, as the outside cut): bent ~95 deg and held OUT to the side for balance (sz 1.2-1.4),
-    // hands at waist-chest height, never hanging beside a leg (framecheck al gated on every frame)
-    armS:{w:[0,0,.15,1],sx:[0,0,.3,-.15,.45,.1,.6,.2,.8,-.1,1,-.1],sz:[0,1.0,.3,1.1,.45,1.1,.6,1.0,.8,1.0,1,1.0],el:[0,-1.8,.3,-1.75,.6,-1.85,1,-1.8]},
-    armO:{w:[0,0,.15,1],sx:[0,0,.3,.15,.45,-.2,.58,-.7,.8,-.75,1,-.65],sz:[0,1.0,.3,1.1,.45,1.3,.58,1.9,.8,2.0,1,1.85],el:[0,-1.8,.3,-1.75,.58,-1.95,.8,-2.05,1,-2.05]},
-    armRun:{sx:-.6,sz:1.85,el:-2.05,amp:.12,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},
-    flow:true,entryV:[0,2.5],exitV:[-1.8,1.8],tail:{leg:TL.scissors[0],surface:'instep'},heading:[0,0,.5,0,.8,-.76,1,-.76],travelX:[0,0,.12,0,.25,-.1,.36,0,.46,.14,.5797,.25,.64,.27,1,-.25],travelZ:[0,0,.16,.346,.2,.42,.24,.52,.28,.62,.31,.67,.35,.695,.4,.705,.46,.71,.58,.715,1,1.52],
-    ball:rollBall(1.15,0,.14,.53,0,1.1,[[.5797,-1.98,1.98]],.4),squash:[[.45,-1.6],[.58,.9]],
+    // (scissors-dec5, audit dec5a: the batch2 clip was the step-over's animation) RE-KEYED as its own move. Jogs in at 2.5 m/s onto a
+    // ball that ROLLS from the first frame (rollBall, no touch until the take-away); the other foot plants and holds the weight while
+    // the kicking boot goes out wide (.2-.25), round the front of the ball LIFTED (ankle ~.2 m up: a big circle a phone can read) and
+    // lands across the body on the ball's far side (.43), weight still on the other foot; the body sells it that way (torsoRoll +,
+    // torsoYaw -); the same boot's outside takes the ball out to its own side (.52); the run-out goes that way.
+    hold:[0,0,.14,0,.16,1,.6,1,.62,-1,.72,-1,.76,0],
+    s:{w:[.04,0,.12,1,.66,1,.74,0],x:[.12,.12,.2,.3,.25,.4,.3,.32,.34,.1,.38,-.08,.43,-.06,.48,-.02,.52,PIN,.56,.2,.6,.3],z:[.12,0,.2,.1,.25,.3,.3,.5,.34,.62,.38,.54,.43,.22,.48,.26,.52,PIN,.56,.38,.6,.34],
+      lift:[.12,0,.2,.14,.25,.18,.3,.2,.34,.2,.38,.12,.43,0,.47,0,.5,.03,.52,PIN,.56,.04,.6,0],toe:[.14,0,.25,.3,.38,.2,.43,0,.52,.1,.6,0],
+      // (Feet) toe leads the sweep across the front (turned in), lands pointing ahead; the take-away: toe in, inside edge up (outside leads)
+      yaw:[.12,0,.22,.2,.28,-.2,.34,-.6,.4,-.4,.44,-.15,.52,-.3,.59,0],roll:[.3,0,.38,-.15,.44,0,.52,-.2,.59,0]},
+    o:{w:[.03,0,.1,1,.58,1,.7,0],x:[.03,-.12,.12,-.24,.58,-.18],z:[.03,0,.12,.26,.58,-.2],lift:[.03,.04,.07,.06,.11,0]},
+    body:{pelvisDrop:[0,0,.2,.02,.32,.06,.46,.08,.56,.04,1,0],torsoRoll:[0,0,.16,-.05,.3,.08,.44,.26,.52,.18,.62,-.02,.8,-.02,1,0],torsoYaw:[0,0,.3,-.15,.44,-.3,.56,-.05,.7,.2,1,0],
+      pelvisYaw:[0,0,.3,-.15,.44,-.15,.62,.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.16,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
+    armS:{w:[0,0,.15,1],sx:[0,0,.3,.15,.45,-.1,.55,-.2,.62,-.3,.72,-.9,.8,-1.35,.9,-1.3,1,-1.0],sz:[0,.6,.3,.9,.45,1.0,.55,1.0,.62,1.3,.72,.9,.8,.7,1,.5],el:[0,-1.6,.3,-1.5,.55,-1.7,.65,-2.0,.8,-2.5,.9,-2.5,1,-2.3]},
+    armO:{w:[0,0,.15,1],sx:[0,0,.3,-.15,.45,.15,.55,.2,.7,-.2,.85,-0.9,1,-0.9],sz:[0,.6,.3,.7,.45,.6,.55,.7,.7,.7,1,0.5],el:[0,-1.6,.3,-1.5,.55,-1.6,1,-2.2]},
+    armRun:{sx:-1.2,sz:.5,el:-2.3,amp:.2,elS:.15,rest:[-.7,.5,-1.8],settle:.12},
+    flow:true,entryV:[0,2.5],exitV:[1.6,1.7],tail:{leg:TL.scissors[0],surface:'instep'},heading:[0,0,.5,0,.6,.15,.8,.7,1,.75],travelX:[0,0,.2,0,.3,-.03,.45,-.14,.52,-.13,.6,-.1,1,.55],travelZ:[0,0,.16,.346,.2,.42,.24,.52,.28,.62,.31,.67,.35,.695,.4,.705,.46,.71,.52,.72,.6,.76,1,1.45],
+    ball:rollBall(1.15,0,.12,.57,0,1.1,[[.52,1.9,1.7]],.4),squash:[[.43,-1.2],[.52,.9]],
   },
   // Cruyff turn: shape to pass or cross, then drag the ball back behind the standing leg with the inside of the
   // boot, pivot on the standing foot and go the other way.
@@ -1059,7 +1053,9 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
   bodyFeint:{keys:[[0,0,2.25,PI,'set'],[.2,0,2.08,PI,'set'],[.38,.16,1.86,PI-.05,'lean+'],[.56,.2,1.9,PI,'lean+'],[.74,.16,2.18,PI+.4,'set'],[.86,-.02,2.44,PI+1.2,'chase'],[1,-.12,2.58,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
-  scissors:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.85,PI,'set'],[.42,.2,1.85,PI-.05,'lean+'],[.6,.24,1.84,PI,'lean+'],[.78,.2,2.02,PI+.4,'set'],[.88,.14,2.24,PI+1.1,'chase'],[1,.1,2.27,PI+1.3,'chase']]},
+  // (scissors-dec5) the fake goes ACROSS (-x: the foot lands across, the shoulders drop that way): the defender bites that way (lean-),
+  // is wrong-footed as the ball goes back out to +x, turns late and chases (it stays drawn ~0.35 s after the take-away: GHOST_OUT)
+  scissors:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.75,PI,'set'],[.46,-.16,1.58,PI+.05,'lean-'],[.6,-.24,1.6,PI,'lean-'],[.76,-.22,1.8,PI-.3,'set'],[.88,-.12,2.08,PI-1.0,'chase'],[1,-.05,2.2,PI-1.3,'chase']]},
   // steps in to tackle: closes from the front on the ball's side and stabs a foot at it; the first touch has already taken the ball
   // across and the second one past it, so the defender is left stuck on the wrong side, turns late and chases across.
   croqueta:{keys:[[0,.32,2.07,PI,'set'],[.27,.32,1.78,PI,'set'],[.38,.3,1.57,PI+.1,'lunge'],[.5,.3,1.56,PI+.1,'lunge'],[.64,.32,1.74,PI+.4,'set'],[.8,.3,1.82,PI+1.1,'chase'],[1,.4,1.92,PI+1.4,'chase']]},
