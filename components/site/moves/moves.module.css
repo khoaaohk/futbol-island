@@ -48,6 +48,9 @@
 .stepper{grid-area:steps;display:flex;align-items:center}
 .count{min-width:34px;text-align:center;font:800 15px/1 var(--sans);font-variant-numeric:tabular-nums}
 @container (max-width:330px){.count{display:none}}
+/* (dec4p, audit dec4d: at 375 the stepper ran under the Speed button by 13 px with the wider "Behind" label) a narrow frame drops
+   the n/N count (the caption under the frame says it too) and tightens the menu buttons; every control stays 44 px */
+@container (max-width:400px){.count{display:none}.menuBtn{padding:0 6px 0 8px}}
 .scrubBox{grid-area:scrub;position:relative;min-width:0;padding-bottom:10px}
 .scrub{display:block;width:100%;margin:0;height:34px;accent-color:var(--ov-ink);cursor:pointer}
 @media(pointer:coarse){.scrub{height:44px}}

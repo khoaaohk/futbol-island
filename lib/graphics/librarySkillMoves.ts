@@ -222,12 +222,12 @@ const MOVES:Record<SkillMove,MoveDef>={
       history:'Sir Stanley Matthews made the shoulder-drop feint famous: dip one way, burst away with the outside of the other foot.',
       trigger:'A dribbler meets a defender square on, 1.5 to 3 m away.',
       steps:[
-        {p:0,name:'Approach',say:'Dribble straight at the defender with the ball close. Keep your head up and wait until they are about two big steps away.',show:.06},
+        {p:0,name:'Approach',say:'Dribble straight at the defender with the ball close, a small touch with your kicking foot. Keep your head up and wait until they are about two big steps away.',show:.06},
         {p:.16,name:'Dip and step',say:'Drop your shoulder and step your kicking foot out wide, beside the ball, as if you are going that way.',show:.27},
         {p:.34,name:'Sell it',say:'Let your weight really land on that foot and lean over it, head and eyes going that way too. The defender leans with you.',show:.4},
         {p:.44,name:'Push off',say:'Push off hard from that foot, back the other way. Your other foot comes across to the ball.',show:.5},
         {p:.52,name:'Outside touch',say:'Touch the ball the other way with the outside of your other foot, into the side the defender has just left.',show:.57},
-        {p:.66,name:'Burst away',say:'Sprint after the ball with big pushes, before the defender gets their balance back.',show:.85},
+        {p:.66,name:'Burst away',say:'Sprint after the ball with big pushes and touch it on again with that same foot, before the defender gets their balance back.',show:.85},
       ]},
     // (dec4h) jogs in at 2.5 m/s (entryV) onto a ball rolling from the first frame (rollBall, untouched until the outside touch);
     // the other foot is keyed to plant wide of the ball as the bean brakes into the dip; touch on a frame (.5556); defender 0.5 m further.
@@ -258,7 +258,7 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.28,name:'Step over the ball',say:'Swing your foot over the top and round the front of the ball, from the inside to the outside. Do not touch the ball.',show:.34},
         {p:.4,name:'Land and lean',say:'Put that foot down wide, beside the ball, and lean your body and shoulders the same way. The defender thinks you are going there.',show:.46},
         {p:.52,name:'Take it the other way',say:'Now push the ball the other way with the outside of your other foot.',show:.58},
-        {p:.66,name:'Burst away',say:'Run after the ball fast, before the defender can get back across. Two quick touches and you are gone.',show:.84},
+        {p:.66,name:'Burst away',say:'Run after the ball fast and touch it on again with that same foot, before the defender can get back across. Two quick touches and you are gone.',show:.84},
       ]},
     // (dec4g, after the Dec 4 audit) jogs in at 2.5 m/s (entryV, lead-in) onto a ball that ROLLS from the first frame (rollBall: it
     // slows on the grass, nothing moves it until the other boot's touch); the bean slows into the move; the step is a LOW circle
@@ -384,7 +384,7 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.23,name:'Touch it across',say:'Use the inside of your kicking foot to push the ball sideways, across the front of your body, toward your other foot.',show:.31},
         {p:.36,name:'Shuffle with it',say:'Step sideways the same way as the ball, so your body stays over it. The defender\'s foot lands where the ball just was.',show:.46},
         {p:.5,name:'Second touch',say:'Before the ball runs away, the inside of your other foot meets it and pushes it forward, past the defender.',show:.57},
-        {p:.64,name:'Burst away',say:'Run after the ball into the space the defender left, and lift your head to look for the next pass.',show:.86},
+        {p:.64,name:'Burst away',say:'Run after the ball into the space the defender left, touch it on with your kicking foot, and lift your head to look for the next pass.',show:.86},
       ]},
     // (dec4h) jogs in at 2.5 m/s (entryV); the ball rolls in from the first frame at 1.1 m/s (rollBall); the other foot is keyed to plant
     // wide of the ball as the bean brakes into the first touch; defender 0.42 m further (touch times, speeds and shuffle unchanged).
@@ -530,7 +530,7 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.25,name:'Reach round the ball',say:'Swing your cutting foot past the ball to its outside, with your toe turned in a little.',show:.34},
         {p:.38,name:'Cut it across',say:'Hook the inside of your foot round the ball and cut it sharply across your body, in front of your standing foot.',show:.44},
         {p:.5,name:'Turn with it',say:'Your hips, shoulders and head follow the ball the new way. Bend low and push off your standing foot.',show:.58},
-        {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space. The defender is still running the old way.',show:.86},
+        {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space and touch it on with your other foot. The defender is still running the old way.',show:.86},
       ]},
     hold:[0,0,.28,0,.3,1,.6,1,.62,-1,.73,-1,.75,1,.8,1,.84,0],
     o:{w:[0,0,.1,1,.72,1,.8,0],x:[0,-.12,.14,-.12,.25,-.31,.28,-.31,.6,-.22,.72,-.12],z:[0,0,.14,-.27,.2,-.06,.25,.13,.28,.13,.6,.22,.72,.3],lift:[0,0,.14,0,.16,.1,.2,.14,.24,.06,.255,0,.6,0,.615,.05,.66,.1,.72,0]},
@@ -553,11 +553,11 @@ const MOVES:Record<SkillMove,MoveDef>={
       teach:'Push it away with the outside of your foot and go with it: your body stays between the defender and the ball.',
       trigger:'A dribbler with space on the side of the ball away from the defender.',
       steps:[
-        {p:0,name:'Dribble and look',say:'Run with the ball in front of you, head up. The defender is coming from your inside; the open space is on your outside.',show:.06},
+        {p:0,name:'Dribble and look',say:'Run with the ball in front of you, head up, and give it a small touch on with your kicking foot. The defender is coming from your inside; the open space is on your outside.',show:.06},
         {p:.1,name:'Foot inside the ball',say:'Lift your kicking foot and bring it to the inside of the ball, toe pointed down and turned in a little.',show:.26},
         {p:.34,name:'Push it out',say:'Push the ball away from the defender with the outside of your foot, the little-toe side of your boot.',show:.41},
         {p:.48,name:'Lean and push off',say:'Lean the way the ball went and push off your standing foot. Your body is now between the defender and the ball.',show:.58},
-        {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space before the defender can turn round.',show:.86},
+        {p:.66,name:'Accelerate away',say:'Sprint after the ball into the open space and touch it on with your other foot, before the defender can turn round.',show:.86},
       ]},
     // (dec4h) jogs in at 2.5 m/s (entryV) onto a ball rolling from the first frame (rollBall); the cut sends it ~51 deg at 2.3 m/s;
     // root ends (.6, 1.48) at the old 2.4 m/s exit (the run-out hand-over meets the gait without a knee snap); a less hunched run.
