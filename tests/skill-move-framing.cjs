@@ -232,6 +232,8 @@ const HH_GATED=new Set(['outsideCut']);
 /** (al, dec4t) moves gated on 'arm reads as an arm' over the whole clip (the others are reported) */
 // (batch2, Dec 5) the moves built after the five are gated on al (and o) for the WHOLE clip from the start (BATCH2)
 const BATCH2=['scissors'];
+// (roulette, Dec 5) NOT gated yet: framecheck roulette fails al at its first frame (no lead-in: the rest arms hang over the thighs) and f
+// (ball 0.62-0.64 m from the hips at the hold); run it by hand: node tests/skill-move-framing.cjs roulette -1 default 390
 const AL_GATED=new Set(['outsideCut',...BATCH2]);
 const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'],GATED=[...FIVE,...BATCH2];
 /** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */

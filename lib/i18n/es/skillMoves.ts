@@ -264,9 +264,9 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol pasa el balón de la parte de adentro de un pie al otro en una croqueta'},
  'roulette':{
   name:'Ruleta',fem:true,
-  title:'Cómo hacer la ruleta: regate para niños en 3D',
+  title:'Cómo hacer la ruleta (la marsellesa) en 3D',
   h1:'Cómo hacer la ruleta',
-  desc:'La ruleta para niños: suela sobre el balón, gira de espaldas al defensa, sigue con la otra suela y supéralo. Seis pasos, un jugador 3D y un ejercicio.',
+  desc:'Cómo hacer la ruleta, también llamada la marsellesa o 360: suela sobre el balón, gira de espaldas al defensa, sigue con la otra suela y supéralo.',
   answer:'Para hacer la ruleta, frena el balón con la suela del pie más cercano al defensa y arrástralo hacia atrás mientras empiezas a girar alejándote de él. Apoya ese pie al otro lado del balón, de espaldas al defensa. Después, la suela del otro pie hace rodar el balón hacia delante mientras completas la vuelta entera. Terminas mirando otra vez hacia delante, al otro lado del defensa, con tu cuerpo entre él y el balón durante todo el giro. También la llaman giro de Marsella o giro de Zidane.',
   facts:{who:'Diego Maradona, Zinedine Zidane',foot:'Suela de los dos pies',best:'Un defensa te presiona de cerca'},
   steps:[
@@ -275,7 +275,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
    {name:'Arrastra y gira',say:'Arrastra el balón hacia ti con esa suela y empieza a girar alejándote del defensa. Primero tu hombro y después tu espalda quedan hacia él.'},
    {name:'Pasa por encima',say:'Levanta el pie del balón y apóyalo al otro lado. Ahora estás encima del balón, de espaldas al defensa, que no puede alcanzarlo.'},
    {name:'La otra suela',say:'Sigue girando. La suela del pie que patea baja encima del balón y lo hace rodar hacia donde ibas.'},
-   {name:'Termina y sal',say:'Termina el giro hasta mirar otra vez hacia delante, con el defensa detrás de tu hombro. Impúlsate y sal rápido detrás del balón.'}],
+   {name:'Termina y sal',say:'Termina el giro hasta mirar otra vez hacia delante, con el defensa detrás de tu hombro. Impúlsate, corre detrás del balón y vuelve a tocarlo en tu zancada.'}],
   when:{intro:'Usa la ruleta cuando un defensa te presiona de cerca por delante y quieres pasarlo, no alejarte de él. Es un movimiento avanzado: aprende antes la pisada hacia atrás y el giro de Cruyff, y practica rodar el balón con la suela. Todas las buenas ruletas empezaron siendo lentas y torpes, así que tómate tu tiempo.',
    items:['Un defensa sale a presionarte de frente y mete el pie para quitarte el balón. Gira alrededor de su entrada y sigue.','Un defensa te llega un poco de lado. Gira hacia el lado contrario, para que tu espalda quede entre él y el balón.','Quieres seguir hacia delante. La pisada hacia atrás o el giro de Cruyff te devuelven por donde viniste; la ruleta te da la vuelta entera y te deja pasar al defensa.','En espacios pequeños, como en el futsal o con el medio campo lleno, cuando no hay sitio para adelantar el balón y correr.','No la uses si hay otro jugador cerca detrás de ti o en el lado hacia el que giras. Durante un momento no ves nada y giras justo hacia él. Mira por encima del hombro antes.']},
   mistakes:['Girar con los pies planos o las piernas rectas. Giras despacio y pierdes el equilibrio. Apóyate en la parte de delante de los pies, con las rodillas dobladas y el cuerpo bajo, encima del balón.','Patear el balón con la suela. Apoya la suela encima y hazlo rodar, para que el balón siga cerca y gire contigo.','Alejarte del balón al girar. Los pies tienen que quedarse al lado del balón durante toda la vuelta, o el defensa entra y te lo quita.','No mirar antes de girar. A mitad de la vuelta no ves la cancha, así que fíjate en lo que tienes detrás antes de empezar.','Hacerla cuando el defensa todavía está lejos. Espera a que termines el giro. Hazla cuando se acerca para quitarte el balón.'],
@@ -284,7 +284,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
    coach:'Fíjate en los pies durante el giro. Si se quedan justo al lado del balón, el jugador no lo pierde; si el balón se aleja, gira más despacio.',
    labels:['Puerta','Compañero','Salida','Gira alrededor,','y sal'],
    alt:'Montaje del ejercicio: un compañero en el medio y una puerta de conos detrás de él. El jugador conduce hasta el compañero, gira alrededor de él con una ruleta por un lado y pasa conduciendo por la puerta.'},
-  history:['Nadie sabe con seguridad dónde empezó la ruleta. Tiene muchos nombres, entre ellos giro de Marsella, 360, giro y doble pisada hacia atrás. El delantero francés Yves Mariot la hizo popular en Europa en los años setenta.','Dos de los jugadores más conocidos que la usaron fueron Diego Maradona, de Argentina, y Zinedine Zidane, de Francia, por eso también se la llama giro de Maradona o giro de Zidane. Cuando corría rápido, Zidane a veces hacía la primera parte con la parte de adentro del pie en lugar de la suela.'],
+  history:['La ruleta tiene muchos nombres, entre ellos la marsellesa, giro de Marsella, 360 y doble pisada hacia atrás.','A menudo la llaman giro de Zidane o giro de Maradona, por Zinedine Zidane, de Francia, y Diego Maradona, de Argentina, dos de los jugadores más conocidos que la usaron.'],
   sources:[{name:'Wikipedia (inglés): Marseille turn',url:'https://en.wikipedia.org/wiki/Marseille_turn'}],
   links:[
    {path:'/learn/soccer-skill-moves/drag-back',name:'Cómo hacer la pisada hacia atrás',line:'El primer toque con la suela de la ruleta, como movimiento de principiante.'},
