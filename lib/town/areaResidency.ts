@@ -148,6 +148,9 @@ const allResident=()=>S.resident.size>=S.packs.length;
 
 /** Counters (the beacon carries them; tests read them). */
 /** lag_warm (smooth-warm2): true while area packs are being fetched / uploaded: the shader warm waits (no compile while streaming). */
+/** lag_fps60 round 2 (FPS60-DEC4.md ROUND 2, `fps60_sw`): main-thread ms spent in uploadSlice (fills + GPU upload) since the last call.
+ *  The 60 fps governor treats an area as heavy only when a fill actually ran this long, not while a pack is merely fetched / queued. */
+let upMsAcc=0;export function areaUploadMsTake():number{const v=upMsAcc;upMsAcc=0;return v;}
 export function areaFilling():boolean{return S.phase!=='off'&&(S.queue.length>0||S.pending.size>0);}
 export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const p=S.byId.get(id);if(p){arr+=p.arr??0;chunks+=p.chunks.length;}}
  return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,...S.stats,popLog:S.popLog.slice(-12)};}
@@ -265,7 +268,7 @@ export function uploadSlice(budget:number,ms=Infinity){
   while(job.k<job.chunks.length&&used<budget&&inTime()){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
    if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;S.popLog.push([c.key,job.pack,Math.round(Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]),Math.round(now())]);if(S.popLog.length>40)S.popLog.shift();}}}
   if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;if(job.done)finished.push(job.done);}}
- if(used)api.flush();
+ if(used)api.flush();upMsAcc+=now()-t0;/* lag_fps60 round 2 (fps60_sw): main-thread ms of fills + upload, read by areaUploadMsTake */
  // the pack's decode buffer goes back to the pool only after the flush (upload + free + unview: no array views it any more)
  for(const f of finished)try{f();}catch{/* pool */}
 }

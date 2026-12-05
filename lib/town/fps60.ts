@@ -63,6 +63,10 @@ export const FPS60_GOV={
  /** ... or when the window's work p95 is above this (ms): no headroom left for the GPU. */exitWorkP95:15,
  /** cool-downs after the 1st, 2nd, 3rd, 4th+ drop inside flapMs; maxDrops drops inside flapMs = off for the session. */coolMs:[20000,60000,180000,600000] as readonly number[],flapMs:600000,maxDrops:4,
  /** Frames further apart than this are a stall (hidden tab, a menu, a blocked main thread): not judged, and the wait clock restarts. */stallMs:250,
+ /** ROUND 2 `fps60_sw` (quick mode) only: after a heavy-scene drop (no penalty) back to 60 once the block has been clear this long with
+  *  at least quickMinN frames (instead of enterMs); a heavy block drops only after heavyFrames frames in a row and never sooner than
+  *  minOnMs after entering 60, so a short burst cannot flip the rate twice in a second. */quickResumeMs:1000,quickMinN:30,heavyFrames:3,minOnMs:1000,
+ /** ROUND 2 `fps60_sw`: an area counts as heavy only when its fills ran at least this many main-thread ms since the last frame. */areaCostMs:3,
 };
 export type Fps60State='wait'|'on'|'cool'|'off';
 /** One rendered frame. `rest`: an idle cap (20 / 15 fps rest) paced it: neither counts nor drops. `block`: a reason this frame may not
@@ -73,6 +77,8 @@ export const FPS60_HARD=new Set(['tier','lowpower','saver','sharp']);
 const p95=(a:Float64Array,n:number,tmp:Float64Array)=>{if(!n)return 0;const s=tmp.subarray(0,n);s.set(a.subarray(0,n));s.sort();return s[Math.min(n-1,Math.floor(n*.95))];};
 export class Fps60Governor{
  state:Fps60State='wait';why='';until=0;drops:number[]=[];changes=0;
+ /** ROUND 2: quick mode (`fps60_sw`), the last drop's reason (readout badge), switches between 60 and 30 (on <-> not on). */
+ quick=false;lastDrop='';switches=0;private onAt=0;private heavyN=0;private heavyWait=false;
  private waitFrom=-1;private w=new Float64Array(512);private wn=0;private tmp=new Float64Array(512);
  private mi=new Uint8Array(FPS60_GOV.windowN);private wk=new Float64Array(FPS60_GOV.windowN);private h=0;private n=0;private miss=0;
  /** Last window figures (readout / beacons). */beat=NaN;workP95=0;enterP95=0;
@@ -81,23 +87,31 @@ export class Fps60Governor{
  /** At 60 now? (The pacer's interval for the next frame.) */
  get on(){return this.state==='on';}
  private clearWin(){this.h=this.n=this.miss=0;this.mi.fill(0);this.beat=NaN;this.workP95=0;}
- private to(s:Fps60State,now:number,why:string){this.state=s;this.why=why;this.changes++;this.clearWin();this.wn=0;this.waitFrom=-1;
+ private to(s:Fps60State,now:number,why:string){const prev=this.state;this.state=s;this.why=why;this.changes++;this.clearWin();this.wn=0;this.waitFrom=-1;
+  if((s==='on')!==(prev==='on'))this.switches++;if(s==='on')this.onAt=now;this.heavyN=0;
   if(s==='on')this.log(`fps60:on${this.force?' force':''} p95 ${this.enterP95.toFixed(1)}`);else if(s==='off')this.log(`fps60:off ${why}`);else if(s==='cool')this.log(`fps60:off ${why} · cool ${Math.round((this.until-now)/1000)}s`);}
  /** Drop to 30. Hard reasons and misses get a growing cool-down; a heavy scene does not. */
  drop(now:number,why:string,penalty:boolean){
-  if(this.state!=='on')return;
-  if(!penalty){this.to('wait',now,why);this.log(`fps60:off ${why}`);return;}
+  if(this.state!=='on')return;this.lastDrop=why;
+  if(penalty)this.heavyWait=false;
+  if(!penalty){this.heavyWait=this.quick;this.to('wait',now,why);this.log(`fps60:off ${why}`);return;}
   while(this.drops.length&&now-this.drops[0]>FPS60_GOV.flapMs)this.drops.shift();this.drops.push(now);
   if(this.drops.length>=FPS60_GOV.maxDrops&&!this.force){this.to('off',now,'flap');return;}
   this.until=now+FPS60_GOV.coolMs[Math.min(this.drops.length-1,FPS60_GOV.coolMs.length-1)];this.to('cool',now,why);
  }
+ /** ROUND 2 demo (`&fps60_demo=1`, the owner's triple-tap on the `?fps=1` badge): back to 60 at once, no wait. */
+ kick(now:number){if(this.state==='wait'||this.state==='cool'){this.heavyWait=false;this.to('on',now,'');}}
  sample(f:Fps60Frame){
   const G=FPS60_GOV;if(this.state==='off')return;
   if(f.rest)return;
   if(f.interval>G.stallMs||!(f.interval>0)){if(this.state==='wait'){this.waitFrom=-1;this.wn=0;}return;}
   if(this.state==='cool'){if(f.now<this.until)return;this.state='wait';this.waitFrom=-1;this.wn=0;}
   if(this.state==='on'){
-   if(f.block&&!this.force){this.drop(f.now,f.block,FPS60_HARD.has(f.block));return;}
+   if(f.block&&!this.force){const hard=FPS60_HARD.has(f.block);
+    if(hard||!this.quick||f.block==='demo'){this.drop(f.now,f.block,hard);return;}
+    /* quick mode: a heavy scene must last heavyFrames frames and the rate must have been 60 for minOnMs */
+    if(++this.heavyN>=G.heavyFrames&&f.now-this.onAt>=G.minOnMs){this.drop(f.now,f.block,false);return;}}
+   else this.heavyN=0;
    const m=f.interval>FPS60_MS*(1+G.missLate)?1:0;this.miss+=m-this.mi[this.h];this.mi[this.h]=m;this.wk[this.h]=f.work;this.h=(this.h+1)%G.windowN;if(this.n<G.windowN)this.n++;
    this.beat=1-this.miss/this.n;
    if(this.n>=G.minN){this.workP95=p95(this.wk,this.n,this.tmp);
@@ -110,9 +124,10 @@ export class Fps60Governor{
   if(f.block&&!this.force){this.waitFrom=-1;this.wn=0;this.why=f.block;return;}
   if(this.waitFrom<0){this.waitFrom=f.now;this.wn=0;this.why='';}
   if(this.wn<this.w.length)this.w[this.wn++]=f.work;else{this.w.copyWithin(0,1);this.w[this.w.length-1]=f.work;}
-  if(this.force||f.now-this.waitFrom>=G.enterMs&&this.wn>=G.enterMinN){
+  const quick=this.quick&&this.heavyWait;
+  if(this.force||f.now-this.waitFrom>=(quick?G.quickResumeMs:G.enterMs)&&this.wn>=(quick?G.quickMinN:G.enterMinN)){
    this.enterP95=p95(this.w,this.wn,this.tmp);
-   if(this.force||this.enterP95<=G.enterWorkP95)this.to('on',f.now,'');
+   if(this.force||this.enterP95<=G.enterWorkP95){this.heavyWait=false;this.to('on',f.now,'');}
    else{this.why=`p95 ${this.enterP95.toFixed(1)}`;this.waitFrom=f.now;this.wn=0;}
   }
  }
@@ -138,3 +153,45 @@ let active:Fps60Governor|null=null;
 export function setActiveFps60(g:Fps60Governor|null){active=g;}
 /** `?fps=1` readout line ('' while lag_fps60 is off). */
 export const fps60Status=()=>active?active.status(typeof performance!=='undefined'?performance.now():0):'';
+
+/** ROUND 2 (FPS60-DEC4.md "ROUND 2"): sub-switches under lag_fps60, all OFF by default (= round 1 byte for byte). `&fps60_v=2` turns
+ *  every part on; `&fps60_<part>=1|0` sets one part and wins over v. ip = townsfolk drawn interpolated at 60; shd = the shadow map at
+ *  60 whenever a fast caster near moves (cars, train, the player at any walking speed, the ball); sw = clean switching (quick resume
+ *  after a heavy scene, area heavy only when a fill really ran, debounce, `fps60:sw` beacons); cov = the pitch / stadium splits;
+ *  badge = the `?fps=1` live 60 / 30 badge; demo (`&fps60_demo=1` only, never by v) = its triple-tap toggle. */
+export type Fps60Parts={ip:boolean;shd:boolean;sw:boolean;cov:boolean;badge:boolean;demo:boolean};
+export function fps60Parts(q:{get(k:string):string|null}):Fps60Parts{
+ const v2=q.get('fps60_v')==='2',p=(k:string)=>{const s=q.get('fps60_'+k);return s===null?v2:s==='1';};
+ return {ip:p('ip'),shd:p('shd'),sw:p('sw'),cov:p('cov'),badge:p('badge'),demo:q.get('fps60_demo')==='1'};
+}
+
+/** ROUND 2 `fps60_ip`: townsfolk drawn interpolated between their last two 30 Hz simulation states on the 60 fps frames in between.
+ *  The simulation state is the rig root AFTER islandNpcs.update (rig.update writes it from entry.position); on the step frame the
+ *  root is drawn half way back towards the previous state, on the next (skipped) frame it is put back exactly where the simulation
+ *  left it, so islandNpcs.update always starts from its own value. Drawn positions then advance evenly every 16.7 ms (one frame of
+ *  latency on half the frames: 8 ms average, a townsperson at walking pace). Position + yaw of the rig root only; the pose stays at
+ *  30. A jump over SNAP_M (teleport, sit / stand snaps) is not interpolated. No allocation per frame. */
+export type InterpRoot={visible:boolean;position:{x:number;y:number;z:number};rotation:{y:number}};
+export const INTERP_SNAP_M=1.5;
+export class NpcInterp{
+ private cur=new Float64Array(0);private ok=new Uint8Array(0);private mod=new Uint8Array(0);n=0;
+ private grow(n:number){if(n<=this.ok.length)return;const c=new Float64Array(n*4),o=new Uint8Array(n),m=new Uint8Array(n);c.set(this.cur);o.set(this.ok);m.set(this.mod);this.cur=c;this.ok=o;this.mod=m;}
+ /** Every island frame, right BEFORE islandNpcs.update (stepped or not): roots drawn half way are put back on their simulation state. */
+ restore(roots:readonly InterpRoot[]){const n=Math.min(roots.length,this.mod.length);for(let i=0;i<n;i++)if(this.mod[i]){const r=roots[i],k=i*4;r.position.x=this.cur[k];r.position.y=this.cur[k+1];r.position.z=this.cur[k+2];r.rotation.y=this.cur[k+3];this.mod[i]=0;}}
+ /** Right after: `active` = at 60 with the split on; `stepped` = islandNpcs.update ran this frame. Returns the roots drawn half way. */
+ after(roots:readonly InterpRoot[],active:boolean,stepped:boolean):number{
+  const n=roots.length;this.grow(n);
+  if(!active){this.ok.fill(0);this.n=0;return 0;}
+  if(!stepped)return 0;let moved=0;
+  for(let i=0;i<n;i++){const r=roots[i],k=i*4;if(!r.visible){this.ok[i]=0;continue;}
+   const x=r.position.x,y=r.position.y,z=r.position.z,a=r.rotation.y;
+   if(this.ok[i]){const px=this.cur[k],py=this.cur[k+1],pz=this.cur[k+2],pa=this.cur[k+3];
+    if(Math.abs(x-px)+Math.abs(y-py)+Math.abs(z-pz)<INTERP_SNAP_M&&(x!==px||z!==pz||y!==py||a!==pa)){
+     let d=a-pa;d-=Math.round(d/(2*Math.PI))*2*Math.PI;r.position.x=(x+px)/2;r.position.y=(y+py)/2;r.position.z=(z+pz)/2;r.rotation.y=pa+d/2;this.mod[i]=1;moved++;}}
+   this.cur[k]=x;this.cur[k+1]=y;this.cur[k+2]=z;this.cur[k+3]=a;this.ok[i]=1;}
+  this.n=moved;return moved;
+ }
+}
+/** ROUND 2 `fps60_shd`: below these speeds (m/s) the player / a loose ball do not need the shadow map at 60 (round 1's limits are the
+ *  shadowSkip ones: 2.2 / 3; a 1 m/s walker moves 1.7 cm per 60 fps frame, under one shadow texel). */
+export const FPS60_SHD={player:.3,ball:.5};

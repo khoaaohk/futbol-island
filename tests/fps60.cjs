@@ -67,4 +67,35 @@ ok('decay30: a per-30-fps-frame constant applied over dt gives the same decay at
 ok('split rate: townsfolk stepped every 2nd frame with the summed dt advance as far as every frame',()=>{let a=0,b=0,acc=0,p=0;for(let i=0;i<600;i++){const dt=1/60;a+=1.3*dt;p^=1;acc+=dt;if(p===0){b+=1.3*acc;acc=0;}}assert.ok(Math.abs(a-b)<1e-9);});
 ok('animation durations: a 0.8 s clip clocked by dt ends on the same wall time at 30 and 60',()=>{const end=fps=>{let t=0,n=0;while(t<.8-1e-9){t+=1/fps;n++;}return n/fps;};assert.ok(Math.abs(end(30)-end(60))<=1/30+1e-9);return `${end(30).toFixed(3)} / ${end(60).toFixed(3)} s`;});
 
+// 5. ROUND 2 (FPS60-DEC4.md ROUND 2)
+const {fps60Parts,NpcInterp,INTERP_SNAP_M,FPS60_SHD}=F;
+const Q=s=>new URLSearchParams(s);
+const onAt=(g,t=0)=>{for(let i=0;i<400&&!g.on;i++)t=run(g,t,1/30,()=>({interval:33.3,work:6}));assert.equal(g.on,true);return t;};
+ok('round 2 parts: all off by default (= round 1); v=2 turns all but demo on; one part on its own; a part wins over v',()=>{
+ const d=fps60Parts(Q(''));for(const k of ['ip','shd','sw','cov','badge','demo'])assert.equal(d[k],false,k);
+ const v=fps60Parts(Q('fps60_v=2'));for(const k of ['ip','shd','sw','cov','badge'])assert.equal(v[k],true,k);assert.equal(v.demo,false);
+ assert.equal(JSON.stringify(fps60Parts(Q('fps60_ip=1'))),JSON.stringify({ip:true,shd:false,sw:false,cov:false,badge:false,demo:false}));
+ assert.equal(fps60Parts(Q('fps60_v=2&fps60_shd=0')).shd,false);assert.equal(fps60Parts(Q('fps60_demo=1')).demo,true);assert.ok(FPS60_SHD.player<1&&FPS60_SHD.ball<1);});
+ok('round 1 governor unchanged with quick off: a heavy block drops at once and needs the full 6 s back',()=>{const g=new Fps60Governor();let t=onAt(g);
+ t=run(g,t,.05,()=>({interval:16.7,work:6,block:'area'}));assert.equal(g.state,'wait');t=run(g,t,3,()=>({interval:33.3,work:6}));assert.equal(g.on,false);t=run(g,t,3.5,()=>({interval:33.3,work:6}));assert.equal(g.on,true);});
+ok('quick (fps60_sw): a 1-2 frame heavy burst does not drop; 3 frames in a row after 1 s at 60 do; back to 60 after 1 s clear',()=>{const g=new Fps60Governor();g.quick=true;let t=onAt(g);
+ t=run(g,t,1.2,()=>({interval:16.7,work:6}));let k=0;t=run(g,t,.6,()=>({interval:16.7,work:6,block:k++%10<2?'area':''}));assert.equal(g.on,true,'short bursts');
+ t=run(g,t,.06,()=>({interval:16.7,work:6,block:'area'}));assert.equal(g.on,false);assert.equal(g.lastDrop,'area');
+ t=run(g,t,.5,()=>({interval:33.3,work:6}));assert.equal(g.on,false,'not before 1 s');t=run(g,t,.7,()=>({interval:33.3,work:6}));assert.equal(g.on,true,'back after ~1 s');
+ assert.ok(g.switches>=3);return `switches ${g.switches}`;});
+ok('quick: no flip twice in a second (heavy right after entering waits out minOnMs)',()=>{const g=new Fps60Governor();g.quick=true;let t=onAt(g);const s0=g.switches;
+ t=run(g,t,.8,()=>({interval:16.7,work:6,block:'swim'}));assert.equal(g.on,true);t=run(g,t,.3,()=>({interval:16.7,work:6,block:'swim'}));assert.equal(g.on,false);assert.equal(g.switches-s0,1);});
+ok('quick: hard blocks and misses keep round 1 rules (cool-down, no quick resume)',()=>{const g=new Fps60Governor();g.quick=true;let t=onAt(g);
+ t=run(g,t,.02,()=>({interval:16.7,work:6,block:'tier'}));assert.equal(g.state,'cool');t=run(g,t,5,()=>({interval:33.3,work:6}));assert.equal(g.on,false);});
+ok('demo: block drops at once in quick mode; kick goes back to 60 at once',()=>{const g=new Fps60Governor();g.quick=true;let t=onAt(g);
+ t=run(g,t,.02,()=>({interval:16.7,work:6,block:'demo'}));assert.equal(g.on,false);t=run(g,t,2,()=>({interval:33.3,work:6,block:'demo'}));assert.equal(g.on,false);g.kick(t);assert.equal(g.on,true);});
+const root=(x,z,a=0)=>({visible:true,position:{x,y:0,z},rotation:{y:a}});
+ok('NpcInterp: a 30 Hz walker is drawn evenly every 60 fps frame; restore puts the simulation state back exactly',()=>{const ip=new NpcInterp(),r=[root(0,0)];const v=1.5,drawn=[];let simX=0;
+ for(let f=0;f<40;f++){ip.restore(r);assert.equal(r[0].position.x,simX);const step=f%2===0;if(step){simX+=v*2/60;r[0].position.x=simX;}ip.after(r,true,step);drawn.push(r[0].position.x);}
+ const d=drawn.slice(4).map((x,i,a)=>i?x-a[i-1]:null).slice(1);for(const x of d)assert.ok(Math.abs(x-v/60)<1e-9,String(x));return `per-frame step ${(d[0]*100).toFixed(2)} cm, spread ${Math.max(...d)-Math.min(...d)}`;});
+ok('NpcInterp: yaw takes the short way round; a jump over the snap distance is not interpolated; inactive = untouched',()=>{const ip=new NpcInterp(),r=[root(0,0,3.1)];ip.after(r,true,true);r[0].rotation.y=-3.1;ip.after(r,true,true);assert.ok(Math.abs(Math.abs(r[0].rotation.y)-Math.PI)<1e-6);
+ ip.restore(r);r[0].position.x=INTERP_SNAP_M+.1;ip.after(r,true,true);assert.equal(r[0].position.x,INTERP_SNAP_M+.1);
+ const r2=[root(0,0)];const ip2=new NpcInterp();ip2.after(r2,false,true);r2[0].position.x=.05;ip2.after(r2,false,true);assert.equal(r2[0].position.x,.05);});
+ok('NpcInterp cost: 200 townsfolk, restore + after, < 0.15 ms a frame here (budget 0.3)',()=>{const ip=new NpcInterp(),r=Array.from({length:200},(_,i)=>root(i,0));const t0=process.hrtime.bigint();for(let f=0;f<2000;f++){ip.restore(r);for(const o of r)o.position.x+=.05*(f%2?0:1);ip.after(r,true,f%2===0);}const ms=Number(process.hrtime.bigint()-t0)/1e6/2000;assert.ok(ms<.15,String(ms));return `${(ms*1000).toFixed(1)} us/frame`;});
+
 if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nfps60: all passed');
