@@ -25,7 +25,7 @@ const V=T.Vector3,DT=1/60,R=SO.SOLO_BALL_R;
 /** stage (px): width, height, control bar offsetHeight; the close row (.top: 10 px + 44 px buttons) */
 const STAGES={390:[358,448,106],375:[343,367,106]},TOP=54,JUG_BOX=.3,JUG_TOP=1.8; // JUG_BOX / JUG_TOP: SkillMoveViewer.tsx
 /** the air moves this gate holds (juggling clips that pass the motion gate); the rest are reported with `id` on the command line */
-const AIR_GATED=['lacesKeepUps','thighKeepUps','alternatingKeepUps'];
+const AIR_GATED=['lacesKeepUps','thighKeepUps','alternatingKeepUps','aroundWorld'];
 const JN=['player-pelvis','player-head','left-hip','left-knee','left-ankle','right-hip','right-knee','right-ankle','left-shoulder','left-elbow','left-hand','right-shoulder','right-elbow','right-hand'];
 const rs=(o,d,c,rad)=>{const ox=o.x-c.x,oy=o.y-c.y,oz=o.z-c.z,b=ox*d.x+oy*d.y+oz*d.z,cc=ox*ox+oy*oy+oz*oz-rad*rad,h=b*b-cc;if(h<0)return Infinity;const t=-b-Math.sqrt(h);return t>0?t:Infinity;};
 const rc=(o,d,a,bb,rad)=>{const ba=bb.clone().sub(a),oa=o.clone().sub(a),baba=ba.dot(ba),bard=ba.dot(d),baoa=ba.dot(oa),rdoa=d.dot(oa),oaoa=oa.dot(oa),A=baba-bard*bard,Bq=baba*rdoa-baoa*bard,Cq=baba*oaoa-baoa*baoa-rad*rad*baba,h=Bq*Bq-A*Cq;

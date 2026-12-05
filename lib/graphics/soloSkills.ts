@@ -77,6 +77,7 @@ function jclip(spec:JuggleSpec,reps:number,steps:(J:JuggleClip)=>SkillStep[]):So
 const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip):SkillStep[]=>rows.map(([k,dt,name,say,show])=>{const t0=k<0?0:J.at[k];return {p:+((t0+dt)/J.T).toFixed(4),name,say,show:+((t0+show)/J.T).toFixed(4)};});
 const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.29},{part:'thigh',s:-1,rise:.29}],lean:-.12};
 const ALT:JuggleSpec={id:'jugAlt',label:'Alternating-feet keep-ups',touches:[{part:'laces',s:1,rise:.42},{part:'laces',s:-1,rise:.42}],lean:.07};
+const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces',s:1,rise:.6,fx:'atw'},{part:'laces',s:1,rise:.42}],lean:.07};
 const LACES:JuggleSpec={id:'jugLaces',label:'Laces keep-ups',touches:[{part:'laces',s:1,rise:.42}],lean:.07};
 // ------------------------------------------------------------------------------------------------ the skills
 // Step times: p = seconds into the clip / the clip's length. Intro: sole drag 0-.38 s, the boot goes behind the ball .38-.68 s,
@@ -141,14 +142,14 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [3,-.12,'Count them','Touch number four. Can you do 5 in a row? Then 10?',0]])),
   loop:jclip(THIGH,10,()=>LOOP_STEP('Keep it up','Count each touch out loud. One thigh, then the other: flat thigh, soft bounce.'))},
  aroundWorld:{id:'aroundWorld',label:'Around the world',teach:'Kick the ball up, circle the same foot around it, and touch it again before it lands.',view:'front',
-  rep:clip(atwRep,st(atwRep.seconds,[
-   [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],
-   [1.1,'One easy touch','Take one normal touch on your laces first, to set your rhythm.',1.18],
-   [1.6,'Pop it up','Give the next touch a little more lift, straight up, to about waist height. This buys you time.',1.68],
-   [1.76,'Circle the ball','While the ball is in the air, swing the same foot around it in one quick circle: out, over the top and back under.',2],
-   [2.2,'Back underneath','Bring your foot back under the ball before it drops, and touch it up again with your laces.',2.36],
-   [2.86,'Finish','Let the ball land in front of you and step on it. One circle and a clean touch is a full around the world.',3.4]])),
-  loop:clip(atwLoop,LOOP_STEP('Keep it going','Two normal touches, then one circle. Count your touches out loud.'))},
+  rep:jclip(ATW,2,jst([
+   [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
+   [0,-.12,'Pop it up','Meet it on your laces and give it a little more lift, straight up, to about your belly. This buys you time.',0],
+   [0,.08,'Circle the ball','While the ball is up, swing the same foot around it in one quick circle: out, over the top and back under.',.3],
+   [1,-.12,'Back underneath','Bring your foot back under the ball before it drops and touch it up again with your laces.',0],
+   [2,-.12,'Pop and circle','A higher touch again, and the same foot goes round the ball once more. Keep your eyes on the ball.',.3],
+   [3,-.12,'Clean touch','Touch it up again. One circle and a clean touch is one around the world. Can you do 3?',0]])),
+  loop:jclip(ATW,9,()=>LOOP_STEP('Keep it going','One normal touch, then one circle. Count your touches out loud.'))},
  alternatingKeepUps:{id:'alternatingKeepUps',label:'Alternating-feet keep-ups',teach:'One touch on each foot in turn: first foot, other foot, first foot.',view:'front',
   rep:jclip(ALT,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high and a little toward your first foot. Eyes on it, arms out.',.02],
