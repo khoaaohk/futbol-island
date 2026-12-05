@@ -15,6 +15,8 @@
 //  f  at the last frame before the hold the ball <= 0.6 m from the hips
 //  h  (dec4q) the foot switch: the camera path recorded after playing the other foot = the fresh path (<= 5 mm)
 //  i  (dec4q) after the take-away (the move's last contact) the ball's disc never overlaps a ghost drawn at > 10 % (any depth);
+//  o  (dec4r) at the touches no arm / hand / head / body over the ball's disc > 5 % (see evaluate)
+//  s  (dec4r) loops + foot switches in the viewer's own camera controller (see session)
 //  i2 on any frame, at most 3 % of the ball's disc over a ghost drawn at > 10 %. The ghost is the DRAWN mesh (ghostDefender.ts),
 //     its weight = the viewer's thinning (ghostFade) x its fade-out after the take-away (ghostOut)
 // usage: node tests/skill-move-framing.cjs                      the five moves' DEFAULT views, both feet, both phones (the gate)
@@ -87,7 +89,7 @@ const NS=64,SUN=[];for(let i=0;i<NS;i++){const rr=Math.sqrt((i+.5)/NS),a=i*2.399
 function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
  const [Wd,Ht,BAR]=STAGES[stageKey],cam=new T.PerspectiveCamera(Wd/Ht<1.1?36:30,Wd/Ht,.1,60),tv=Math.tan(cam.fov/2*Math.PI/180);
  const path_=F.beanPath(clip.samples,theta,phi,tv,Wd/Ht,F.safeBand(Wd,Ht,BAR)),barTop=Ht-BAR-6,mY=.04*Ht,mX=.04*Wd,tg=new V(),sp=Math.sin(phi);
- const res={a:[],b:[],c:[],d:[],dbar:[],e:[],i:[],i2:[],f:null,minMarg:Infinity,hgtT:[],bootV:[],ballV:[],ghostOv:[]},rows=[];
+ const res={a:[],b:[],c:[],d:[],dbar:[],e:[],i:[],i2:[],o:[],oMax:0,oPart:'',f:null,minMarg:Infinity,hgtT:[],bootV:[],ballV:[],ghostOv:[]},rows=[];
  const nearT=f=>clip.touches.find(t=>Math.abs(t.p-f.p)<=3*clip.q+1e-9);
  // LIVECAM=<live/<slug>-<R|L>-cam.json>: use the REAL viewer's drawn camera (polled during a screencast of playback; position +
  // aim point by progress, linearly interpolated) instead of the computed path: framecheck on exactly what the child saw
@@ -123,6 +125,17 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
    for(const [sx,sy] of SUN){const X=bq.x+sx*br,Y=bq.y+sy*br;ray.setFromCamera(new T.Vector2(X/Wd*2-1,1-Y/Ht*2),cam);const o=ray.ray.origin,d=ray.ray.direction,tb=rs(o,d,f.ball,R);if(!isFinite(tb))continue;n++;
     const bl=hit(o,d,body)<tb||hit(o,d,arms)<tb||Y>barTop,g=gz(X,Y),gh=isFinite(g);vis+=bl?0:(gh&&g<ndcZ(o.clone().addScaledVector(d,tb),cam)?1-gW:1);gOv+=gh?gW:0;}
    const ballV=n?vis/n:0,ballG=n?gOv/n:0;
+    //  o (dec4r item 2, audit dec4e: "the arm lies across the top of the ball at the cut") at the touches (+-3 frames) no part of the
+    //    bean that is not a leg (arms, hands, head, body) covers the ball's screen disc (drawn in front of it) by > 5 %. Legs are
+    //    reported, not gated ('leg' = the touching leg's thigh + shin, 'other' = the other leg): from any camera above the ball the
+    //    touching shin lies over an outside / inside-foot touch and the standing leg is beside it (9-27 % on all five moves, incl. the
+    //    three the auditor passed on the right foot), which reads as the feet playing the ball, not as a hand on it
+    {const own=t.ank.split('-')[0],bootI=own==='left'?4:7,shinI=bootI-1,names=['body','head','left thigh','left shin','left boot','right thigh','right shin','right boot'];
+     const parts=[...body.map((b,i)=>[names[i],b]).filter((_,i)=>i!==bootI),...arms.map((a,i)=>[(i<3?'left':'right')+' arm',a])];let cov=0,nn=0;const by={};
+     for(const [sx,sy] of SUN){const X=bq.x+sx*br,Y=bq.y+sy*br;ray.setFromCamera(new T.Vector2(X/Wd*2-1,1-Y/Ht*2),cam);const o=ray.ray.origin,d=ray.ray.direction,tb=rs(o,d,f.ball,R);if(!isFinite(tb))continue;nn++;
+      let best=Infinity,who='';for(const [nm,c] of parts){const h=hit(o,d,[c]);if(h<best){best=h;who=nm;}}if(best<tb){by[who]=(by[who]??0)+1;if(who==='body'||who==='head'||who.endsWith(' arm'))cov++;}}
+     const legN=(by[own+' thigh']??0)+(by[own+' shin']??0),oth=own==='left'?'right':'left',othN=(by[oth+' thigh']??0)+(by[oth+' shin']??0)+(by[oth+' boot']??0);res.othMax=Math.max(res.othMax??0,nn?othN/nn:0);res.legMax=Math.max(res.legMax??0,nn?legN/nn:0);const ov=nn?cov/nn:0;if(ov>res.oMax){res.oMax=ov;res.oPart=Object.entries(by).filter(([k])=>k==='body'||k==='head'||k.endsWith(' arm')).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${(v/nn*100).toFixed(0)}`).join('/');res.oP=f.p;}
+     if(ov>.05)res.o.push(`${f.p.toFixed(3)}(${(ov*100).toFixed(0)}%: ${Object.entries(by).filter(([k])=>k==='body'||k==='head'||k.endsWith(' arm')).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${(v/nn*100).toFixed(0)}`).join('/')})`);}
    // the touching boot: samples on its camera-facing side vs the other leg, the body, the arms, the ball (and the ghost in front)
    const bc=boot(t.ank),toCam=cam.position.clone().sub(bc).normalize(),own=t.ank.split('-')[0],others=body.filter((_,i)=>!(i>=2&&((own==='left'&&i>=2&&i<=4)||(own==='right'&&i>=5&&i<=7))));
    const u=new V().crossVectors(toCam,new V(0,1,0)).normalize(),w=new V().crossVectors(u,toCam);let bv=0,bg=0,N=0;
@@ -144,10 +157,10 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
  const L=clip.frames[clip.frames.length-1],gap=Math.hypot(L.ball.x-L.root.x,L.ball.z-L.root.z);res.f=gap;
  const fails=[res.a.length&&`a: bean margin < 4 % on ${res.a.length} frames (${res.a[0].toFixed(2)}..${res.a[res.a.length-1].toFixed(2)}), min ${(res.minMarg*100).toFixed(1)} %`,
   res.b.length&&`b: ball off the stage on ${res.b.length} frames (${res.b[0].toFixed(2)}..)`,res.c.length&&`c: touch frames ${res.c.slice(0,40).join(' ')}${res.c.length>4?' ...':''}`,
-  res.d.length&&`d: ghost over ball / boot ${res.d.slice(0,4).join(' ')}`,res.dbar.length&&`d: ghost under the control bar on ${res.dbar.length} frames (${res.dbar[0].toFixed(2)}..)`,
+  res.o.length&&`o: arm / hand / head / body over the ball at a touch on ${res.o.length} frames: ${res.o.slice(0,4).join(' ')}`,res.d.length&&`d: ghost over ball / boot ${res.d.slice(0,4).join(' ')}`,res.dbar.length&&`d: ghost under the control bar on ${res.dbar.length} frames (${res.dbar[0].toFixed(2)}..)`,
   res.e.length&&`e: bean < 45 % of the stage at ${res.e.join(' ')}`,res.i2.length&&`i2: the ball's disc over a ghost drawn > 10 % on ${res.i2.length} frames: ${res.i2.slice(0,4).join(' ')}`,res.i.length&&`i: the ball's disc over a ghost drawn > 10 % after the take-away on ${res.i.length} frames: ${res.i.slice(0,4).join(' ')}`,gap>.6&&`f: ball ${gap.toFixed(2)} m from the hips at the last frame`,across<(ACROSS[type]??0)&&`g: the knock between the touches runs ${(across*100).toFixed(0)} % across the screen (< ${ACROSS[type]*100} %)`].filter(Boolean);
  const mn=a=>a.length?Math.min(...a):1,mxv=a=>a.length?Math.max(...a):0;
- const line=`${type} ${side<0?'R':'L'} ${stageKey} th ${theta.toFixed(2)} ph ${phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch boot min ${(mn(res.bootV)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% (${Object.values(res.ballT??{}).map(v=>(v*100).toFixed(0)).join('/')}) ghost max ${(mxv(res.ghostOv)*100).toFixed(0)}% | bean at touches ${res.hgtT.map(h=>(h.h*100).toFixed(0)).join('/')}% | end gap ${gap.toFixed(2)} m | across ${(across*100).toFixed(0)}% | ghost over ball any frame max ${((res.gAll??0)*100).toFixed(0)}% (silhouette, unweighted, > 10 % on ${(res.gRaw??[]).length} frames${res.gRaw?` ${res.gRaw[0].toFixed(2)}..${res.gRaw[res.gRaw.length-1].toFixed(2)}`:''})${res.gAllF?` (>10 %: ${res.gAllF.length} frames ${res.gAllF[0].toFixed(2)}..${res.gAllF[res.gAllF.length-1].toFixed(2)})`:''} | ghost drawn >= 50 % on ${Math.round(100*(res.gSolidN??0)/Math.max(1,res.gN??0))} % of the frames${process.env.GSOLID&&res.gSolid?` [ball on a ghost drawn > 10 %, p:ball%/ghost%: ${res.gSolid.join(' ')}]`:''} | ${fails.length?'FAIL':'PASS'}`;
+ const line=`${type} ${side<0?'R':'L'} ${stageKey} th ${theta.toFixed(2)} ph ${phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch boot min ${(mn(res.bootV)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% (${Object.values(res.ballT??{}).map(v=>(v*100).toFixed(0)).join('/')}) ghost max ${(mxv(res.ghostOv)*100).toFixed(0)}% | bean at touches ${res.hgtT.map(h=>(h.h*100).toFixed(0)).join('/')}% | end gap ${gap.toFixed(2)} m | across ${(across*100).toFixed(0)}% | ghost over ball any frame max ${((res.gAll??0)*100).toFixed(0)}% (silhouette, unweighted, > 10 % on ${(res.gRaw??[]).length} frames${res.gRaw?` ${res.gRaw[0].toFixed(2)}..${res.gRaw[res.gRaw.length-1].toFixed(2)}`:''})${res.gAllF?` (>10 %: ${res.gAllF.length} frames ${res.gAllF[0].toFixed(2)}..${res.gAllF[res.gAllF.length-1].toFixed(2)})`:''} | ghost drawn >= 50 % on ${Math.round(100*(res.gSolidN??0)/Math.max(1,res.gN??0))} % of the frames${process.env.GSOLID&&res.gSolid?` [ball on a ghost drawn > 10 %, p:ball%/ghost%: ${res.gSolid.join(' ')}]`:''} | ${fails.length?'FAIL':'PASS'} | over ball at touches max ${(res.oMax*100).toFixed(0)}% (${res.oPart||'-'} @${(res.oP??0).toFixed(3)}) leg ${((res.legMax??0)*100).toFixed(0)}% other ${((res.othMax??0)*100).toFixed(0)}%`;
  return {fails,line,rows,score:mn(res.bootV)+mn(res.ballV)-mxv(res.ghostOv)+Math.min(.6,mn(res.hgtT.map(h=>h.h)))+Math.min(.04,res.minMarg)*5-(res.dbar.length?1:0)-(across<(ACROSS[type]??0)?1:0)};}
 /** (g, dec4p) a move whose teaching beat is a sideways knock must show it ACROSS the screen (croqueta: the ball between the feet) */
 const ACROSS={croqueta:.6};
@@ -227,4 +240,4 @@ if(require.main===module){
   console.log(`${m} ${st} s: ${o.frames} frames over loops + 2 foot switches, min margin ${(o.minMarg*100).toFixed(1)}%, loop-start margins min ${Math.min(...o.loopStarts.map(x=>+x.split(':')[1])).toFixed(1)}%${o.bad.length?` FAIL ${o.bad.length} frames (${segs.join(', ')}): ${o.bad.slice(0,3).join(' ; ')}`:''}`);
   if(o.bad.length)bad.push(`${m} ${st} s (${segs.join('/')})`);}
  if(bad.length){console.log(`skill-move-framing: FAIL ${bad.length} (move x foot x phone, h = foot-switch camera): ${bad.join(', ')}`);process.exit(1);}
- console.log('skill-move-framing: the five moves pass a-f in their default views, both feet, 390x844 + 375x667 (20 of 20) + h: the foot-switch camera = the fresh one (<= 5 mm, 10 of 10) + s: loops and foot switches in the viewer\'s own camera, whole bean from frame 0 of every loop (10 of 10)');}
+ console.log('skill-move-framing: the five moves pass a-f + o (no arm / hand / head / body over the ball at a touch) in their default views, both feet, 390x844 + 375x667 (20 of 20) + h: the foot-switch camera = the fresh one (<= 5 mm, 10 of 10) + s: loops and foot switches in the viewer\'s own camera, whole bean from frame 0 of every loop (10 of 10)');}

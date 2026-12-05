@@ -570,7 +570,10 @@ const MOVES:Record<SkillMove,MoveDef>={
     body:{pelvisDrop:[0,0,.2,.07,.45,.09,1,0],torsoRoll:[0,0,.2,.1,.4,-.25,.6,-.2,.8,-.06,1,0],torsoYaw:[0,0,.26,-.2,.42,.25,.62,.3,1,0],pelvisYaw:[0,0,.3,-.1,.5,.18,1,0],
       torsoPitch:[0,.06,.3,.14,.6,.13,1,.06],headPitch:[0,.25,.4,.4,.6,.1,1,0]},
     // (dec4i, audit item 4) the ball-side arm stays up and out to the side in the push-off: from Behind its hand was drawn over the ball (a 'handball')
-    armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,.3,.62,.6,.8,.35],sz:[0,.25,.42,.6,.62,.4,.8,.3],el:[0,-1.2,.42,-1.0,.62,-1.4]},
+    // (dec4r item 2, audit dec4e: the arm out to the side lay across the top of the ball at the cut, from the rear quarter) the
+    // ball-side arm COUNTER-SWINGS BACK as that leg reaches across and pushes out (shoulder back .5-.75, close to the body), out
+    // again for balance in the push-off: framecheck o (arm / hand / body over the ball at the touches) 14-17 % -> 0 %
+    armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.3,.5,.45,.75,.62,.6,.8,.35],sz:[0,.25,.3,.2,.45,.15,.62,.3,.8,.3],el:[0,-1.2,.42,-1.1,.62,-1.4]},
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.3,.62,-.5,.8,-.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-1.2,.42,-1.0,.62,-1.5]},
     flow:true,runOut:.3,entryV:[0,2.5],exitV:[1.87,1.49],tail:{leg:TL.outsideCut[0],surface:'instep',min:.45,push:.5,gap:.5},heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
     // (dec4l item 6) take-away 2.86 -> 2.3 m/s at the same ~51 deg: the bean ends ~0.73 m behind it at the clip's end (was 0.87-0.9);
