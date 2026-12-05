@@ -25,6 +25,8 @@
 //  A17 solo touch count (polish 2): the ball's bounces = the counter's touches.
 //  A25 air ball truth (batch 4): a juggling clip's ball flies under one g between contacts, each contact's surface meets the ball
 //      on the solved bean (8 mm in .. 6 mm off), apexes between knee and chest (see airTruth).
+//  A26 leg vs body (batch 4c): in a juggling clip no knee, shin or drawn boot of either leg enters the body egg
+//      (the bean's thighs sit inside the egg by construction).
 // NOT automated here (see the polish-2 HANDOFF): A12 step assertions, A13 commit timing (needs an authored fake peak), A18 camera visibility.
 // Run: node tests/skill-move-clearance.cjs [--report] [--a5tab] [--only=a,b] [--json=file] [--why] [--trace=move --from= --to= --every= --side=]
 //      --report prints the tables and never fails;  MOVES_FILE=<path> measures another copy of skillMoves.ts (the "before" table).
@@ -94,7 +96,8 @@ const bcon=C.createBootContact();
 function drawn({skin},part,surface){C.bootSurfaceContact(skin.data,part,S.skillSurfaceOffset(surface,part?1:-1),bv.x,bv.y,bv.z,R,bcon);const k=Math.hypot(bcon.x-bv.x,bcon.y-bv.y,bcon.z-bv.z)||1;
  return {patch:bcon.patch,tilt:bcon.tilt,mesh:bcon.mesh,crown:Math.acos(Math.min(1,Math.max(-1,(bcon.y-bv.y)/k)))};}
 const blank=()=>PARTS.map(()=>({d:Infinity,p:0,phase:''}));
-const newRun=(name,side,legPlays,dt)=>({name,side,legPlays,dt,free:blank(),touch:blank(),idle:blank(),grass:{d:Infinity,p:0},net:{depth:0,p:0},hits:[],drawn:[],carry:[],why:[],frames:[]});
+const lbTmp={d:0,side:0,part:'thigh'};
+const newRun=(name,side,legPlays,dt)=>({name,side,legPlays,dt,legBody:{d:Infinity,p:0,part:'',leg:''},free:blank(),touch:blank(),idle:blank(),grass:{d:Infinity,p:0},net:{depth:0,p:0},hits:[],drawn:[],carry:[],why:[],frames:[]});
 function snap(run,{r,skin},p,ball,extra){if(run.dt<.01){run.frames.push({p,ball:{...ball},ank:[W(r,'left-ankle'),W(r,'right-ankle')]});return;}const a=new T.Vector3(),h=new T.Vector3();r.handPositions(a,h);
  const D=skin.data,f=B.BD.frames,fr=k=>{const o=f+3*k;return [0,1,2].map(i=>[D[(o+i)*4],D[(o+i)*4+1],D[(o+i)*4+2],D[(o+i)*4+3]]);};
  const toe=k=>{const M=fr(k);return r.root.localToWorld(new T.Vector3(M[0][3]+M[0][2]*.15+M[0][1]*-.03,M[1][3]+M[1][2]*.15+M[1][1]*-.03,M[2][3]+M[2][2]*.15+M[2][1]*-.03));};
@@ -142,7 +145,8 @@ function playSolo(id,side,dt){
  const n=Math.round(clip.seconds/dt),m={facing:0},ball={x:0,y:0,z:0};
  SO.sampleSolo(clip,0,side,cx,f);m.trick=f.pose;for(let i=0;i<WARM;i++)r.update(0,0,DT,100,false,m);
  for(let i=0;i<=n;i++){const p=i/n;SO.sampleSolo(clip,p,side,cx,f);m.trick=f.pose;r.update(0,0,dt,100+p*clip.seconds,false,m);
-  ball.x=f.ball.x;ball.y=f.ball.y;ball.z=f.ball.z;measure(run,b,ball,C.soloContactMask(beats,clip.def.starts,p*clip.seconds,side),p,'move');snap(run,b,p,ball,{});}
+  ball.x=f.ball.x;ball.y=f.ball.y;ball.z=f.ball.z;measure(run,b,ball,C.soloContactMask(beats,clip.def.starts,p*clip.seconds,side),p,'move');snap(run,b,p,ball,{});
+  if(clip.jug){C.legBodyClearance(b.skin.data,lbTmp);if(lbTmp.d<run.legBody.d)run.legBody={d:lbTmp.d,p,part:lbTmp.part,leg:lbTmp.side?'right':'left'};}}
  r.dispose();return run;
 }
 
@@ -264,7 +268,7 @@ function ballTruth(kind,k,side,run){
 //      touching part (boot for laces, thigh for thigh) between 8 mm pressed and 6 mm of air;
 //  (3) every apex (ball centre) between the bean's knee and its chest (pelvis + .5 m), or the move's own JuggleSpec.apexRange
 //      (batch 4b; landmarks ankle / knee / chest / head on the bean at rest). Returns '' or the first failure; rows for --report.
-const a25Rows=[];
+const a25Rows=[],a26Rows=[];
 function airTruth(k,side,run){
  const sk=SO.SOLO_SKILLS[k],clip=sk?.rep;if(!clip?.jug)return '';const J=clip.jug,TS=clip.seconds,{r,skin}=bean(process.env.RIG_ID||'a25-'+k),legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
  const cx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:r.headTop!==undefined?r.headTop/sc:pr+1.01,ground:r.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame(),G=9.81;
@@ -302,7 +306,7 @@ const KNOWN={
  fakeShot:{fails:['A22'],pen:0},
  nutmeg:{fails:['A5', 'A22'],pen:0},
  croqueta:{fails:[],pen:0},
- crossover:{fails:['A5'],pen:0},
+ crossover:{fails:['A5','A26'],pen:0},// batch 4c: A26 is a NEW check (leg vs body); the circling leg's knee is 133 mm in the belly (not in the batch 4c scope)
  roulette:{fails:['A22'],pen:0},
  elastico:{fails:['A2', 'A22'],pen:0},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
@@ -344,6 +348,10 @@ for(const [kind,k] of moves){const perSide={},bad=new Set();
   {const t=runs.map(r=>ballTruth(kind,k,side,r));if(t[0]||t[1])fail('A22',(t[0]?'60 fps: '+t[0]:'')+(t[0]&&t[1]?' | ':'')+(t[1]?'240 fps: '+t[1]:''));a22Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | ${t[0]||'ok'}${t[1]&&t[1]!==t[0]?' || 240: '+t[1]:''}`);}
   const mc=motionChecks(kind,k,side,runs[0],fail);for(const [id,msg] of Object.entries(mc))if(msg)fail(id,msg);
   if(kind==='solo'){const m=airTruth(k,side,runs[0]);if(m)fail('A25',m);}
+  // A26 (batch 4c) LEG vs BODY for the air moves: no knee, shin or drawn boot inside the body egg (face included),
+  // 1/60 s and 1/240 s, as drawn (audit dec5b: around the world's leg went into the belly over the top of the circle)
+  if(kind==='solo'&&SO.SOLO_SKILLS[k].rep.jug){const w=runs.map(r=>r.legBody).reduce((a,b)=>b.d<a.d?b:a);a26Rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | closest leg-body ${(w.d*1000).toFixed(1)} mm (${w.leg} ${w.part}, p ${w.p.toFixed(3)})`);
+   if(w.d<0)fail('A26',`the ${w.leg} ${w.part} is ${(-w.d*1000).toFixed(0)} mm inside the body at p ${w.p.toFixed(3)} (min 0)`);}
   const pen=Math.max(0,5e-3-wf.d,-wt.d),at=5e-3-wf.d>=-wt.d?wf:wt,ati=5e-3-wf.d>=-wt.d?wfi:wti;
   if(WHY)for(const r of runs)for(const w of r.why)console.log(`  ${tag} ${w.key} p ${w.p0.toFixed(2)}-${w.p1.toFixed(2)} worst ${(w.d*1000).toFixed(0)} mm at ${w.pw.toFixed(3)} (${w.at})`);
   rows.push(`${k.padEnd(19)} ${side>0?'+1':'-1'} | ${(pen>.005?(pen-.005)*1000:0).toFixed(0).padStart(4)} mm ${pen>.005?PARTS[ati].padEnd(6)+' p '+at.p.toFixed(2):'              '} | free ${mm(wf.d+.005)} ${PARTS[wfi].padEnd(6)} | touch ${mm(wt.d)} | idle leg ${mm(wi.d)} | contact gap ${gapMax===-Infinity?'   -':mm(gapMax)} | net ${(net.depth*1000).toFixed(1).padStart(5)}`);
@@ -367,6 +375,7 @@ if(process.argv.includes('--surf'))console.log('\nA20, the touch as drawn (1/60 
 if(process.argv.includes('--known'))console.log(moves.map(([,k])=>` ${k}:{fails:[${json[k].fails.sort((a,b)=>+a.slice(1)-+b.slice(1)).map(x=>`'${x}'`).join(', ')}],pen:${Math.max(json[k+' +1'].pen,json[k+' -1'].pen)>0?Math.ceil(Math.max(json[k+' +1'].pen,json[k+' -1'].pen))+2:0}},`).join('\n'));
 if(process.argv.includes('--a22'))console.log('\nA22 ball truth between touches (60 fps; 240 fps when it differs):\n'+a22Rows.join('\n'));
 if(REPORT||process.argv.includes('--a25'))if(a25Rows.length)console.log('\nA25 air ball truth (juggling clips):\n'+a25Rows.join('\n'));
+if(REPORT||process.argv.includes('--a25'))if(a26Rows.length)console.log('\nA26 leg vs body (juggling clips, 60 + 240 fps):\n'+a26Rows.join('\n'));
 if(a24Rows.length)console.log('\n'+a24Rows.join('\n'));
 if(A5TAB)console.log('\nA5 table (max residual mm from the neighbours\' midpoint per frame; limits at 60 fps knee / ankle 35, pelvis 8, head 12):\n'+a5Rows.join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));

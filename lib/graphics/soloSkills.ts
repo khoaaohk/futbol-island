@@ -80,7 +80,9 @@ const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip)
 // stays clear of the belly with the viewer's own bean (A1 with RIG_ID=you)
 const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.24},{part:'thigh',s:-1,rise:.24}],lean:-.38};
 const ALT:JuggleSpec={id:'jugAlt',label:'Alternating-feet keep-ups',touches:[{part:'laces',s:1,rise:.42},{part:'laces',s:-1,rise:.42}],lean:.07};
-const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces',s:1,rise:.6,fx:'atw'},{part:'laces',s:1,rise:.42}],lean:.07};
+// (batch 4c) the circle's pop is met further out (thigh 60 deg) and lower (30 cm): over the top the leg is long and the knee stays in
+// front of the belly (A26; the old 60 cm pop met at the usual reach folded the knee into it)
+const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces',s:1,rise:.3,fx:'atw',hip:60*Math.PI/180},{part:'laces',s:1,rise:.42}],lean:.07};
 /** (batch 4b) thigh (a small lift) -> laces of the same leg (more lift, back up to thigh height) -> the same pair on the other leg */
 const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.12},{part:'laces',s:1,rise:.72},{part:'thigh',s:-1,rise:.12},{part:'laces',s:-1,rise:.72}],lean:-.28};
 /** (batch 4b) tiny low taps foot to foot: the ball between ankle and knee height */
@@ -117,7 +119,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  lacesKeepUps:{id:'lacesKeepUps',label:'Laces keep-ups',teach:'Small touches on the laces with a locked ankle keep the ball up.',view:'front',
   rep:jclip(LACES,4,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Keep your eyes on it, arms out, standing knee a little bent.',.02],
-   [0,-.06,'Lock your ankle','Lift your foot under the ball, toes a little up, ankle firm. Meet it on your laces, just below your knee.',0],
+   [0,-.06,'Lock your ankle','Lift your foot under the ball, toes a little up, ankle firm. Meet it on your laces when it has dropped to about knee height.',0],
    [0,.08,'Keep it small','The ball goes straight up, no higher than your waist. A small touch is easy to reach again.',.3],
    [1,-.06,'Same foot again','Bring the same foot back under the ball and touch it up again. Keep your standing foot still.',0],
    [2,-.06,'Same height','Try to make every touch the same height. Count each touch out loud.',.15],
@@ -144,10 +146,10 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  aroundWorld:{id:'aroundWorld',label:'Around the world',teach:'Kick the ball up, circle the same foot around it, and touch it again before it lands.',view:'front',
   rep:jclip(ATW,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
-   [0,-.12,'Pop it up','Meet it on your laces and give it a little more lift, straight up, to about your belly. This buys you time.',0],
-   [0,.08,'Circle the ball','While the ball is up, swing the same foot around it in one quick circle: out, over the top and back under.',.3],
+   [0,-.12,'Pop it up','Meet it a little further out in front, on your laces, and send it straight up to about your waist. Lean back a little.',0],
+   [0,.08,'Circle the ball','While the ball is up, swing the same foot round it in one quick circle: out away from your standing leg, over the top, back under. The usual (outside) way.',.3],
    [1,-.12,'Back underneath','Bring your foot back under the ball before it drops and touch it up again with your laces.',0],
-   [2,-.12,'Pop and circle','A higher touch again, and the same foot goes round the ball once more. Keep your eyes on the ball.',.3],
+   [2,-.12,'Pop and circle','The pop touch again, and the same foot goes round the ball once more. Keep your eyes on the ball.',.3],
    [3,-.12,'Clean touch','Touch it up again. One circle and a clean touch is one around the world. Can you do 3?',0]])),
   loop:jclip(ATW,9,()=>LOOP_STEP('Keep it going','One normal touch, then one circle. Count your touches out loud.'))},
  alternatingKeepUps:{id:'alternatingKeepUps',label:'Alternating-feet keep-ups',teach:'One touch on each foot in turn: first foot, other foot, first foot.',view:'front',
