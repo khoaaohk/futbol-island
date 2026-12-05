@@ -16,6 +16,18 @@ export type RtKey=string;
 export const rtKey=(w:number,h:number):RtKey=>w+'x'+h;
 /** Drawing size of the island viewport (CSS px) at `ratio`, as three computes it (WebGLRenderer.setViewport: multiplyScalar(ratio).round()). */
 export function rtSize(cssW:number,cssH:number,ratio:number):[number,number]{return [Math.max(1,Math.round(cssW*ratio)),Math.max(1,Math.round(cssH*ratio))];}
+/**
+ * coldfreeze item 0 (Dec 4 2026, real XS: the comic targets flipped 656x1109 <-> 656x1110 every 0.5-1 s while walking, ~110
+ * reallocations of 2.8 MB in 30 s). Cause: the comic pass read three's CURRENT viewport, which three rounds in setViewport
+ * (`multiplyScalar(ratio).round()`) but floors in setRenderTarget(null) (`.floor()`): 634 css x 1.75 = 1109.5 -> 1110 after Town's
+ * setViewport, 1109 after any target switch. The comic look now sizes its targets from the CSS viewport x ratio with rtSize (one
+ * rounding everywhere) and keeps the current size for a +-RT_WOBBLE_PX change (hysteresis): a real resize (rotation, a ratio step)
+ * moves far more than 1 px.
+ */
+export const RT_WOBBLE_PX=1;
+export function rtStable(prev:readonly [number,number]|null,w:number,h:number):[number,number]{
+ if(prev&&Math.abs(w-prev[0])<=RT_WOBBLE_PX&&Math.abs(h-prev[1])<=RT_WOBBLE_PX)return [prev[0],prev[1]];return [w,h];
+}
 /** Bytes of one set: colour RGBA8 (4) + float depth (4) [+ post smoother RGBA8 (4)]. */
 export function rtSetBytes(w:number,h:number,post:boolean):number{return w*h*(post?12:8);}
 export class TargetSets<S>{
