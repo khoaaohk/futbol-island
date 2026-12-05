@@ -336,6 +336,10 @@ if(process.argv.includes('--a22'))console.log('\nA22 ball truth between touches 
 if(a24Rows.length)console.log('\n'+a24Rows.join('\n'));
 if(A5TAB)console.log('\nA5 table (max residual mm from the neighbours\' midpoint per frame; limits at 60 fps knee / ankle 35, pelvis 8, head 12):\n'+a5Rows.join('\n'));
 if(arg('json'))fs.writeFileSync(arg('json'),JSON.stringify(json,null,1));
+// (dec4p) the gate also runs FRAMECHECK (tests/skill-move-framing.cjs): the five moves' DEFAULT views in the PLAYING viewer, both
+// feet, 390x844 + 375x667, checks a-f(+g). A failing move fails the gate (it has no known-failures list).
+{const r=require('node:child_process').spawnSync(process.execPath,[require('node:path').join(__dirname,'skill-move-framing.cjs')],{encoding:'utf8'});const last=(r.stdout||'').trim().split('\n').pop();
+ console.log(last);if(r.status!==0)ratchet.push('framecheck: '+last);}
 if(REPORT){console.log(`\n${fails.length} check failures`+(process.argv.includes('--quiet')?'':':\n'+fails.join('\n')));}
 else{assert.equal(ratchet.length,0,'move-quality ratchet:\n'+ratchet.join('\n'));
  const done=verdict.filter(v=>v.endsWith('PASS')).length;
