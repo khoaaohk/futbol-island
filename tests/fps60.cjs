@@ -100,4 +100,25 @@ ok('NpcInterp: yaw takes the short way round; a jump over the snap distance is n
  const r2=[root(0,0)];const ip2=new NpcInterp();ip2.after(r2,false,true);r2[0].position.x=.05;ip2.after(r2,false,true);assert.equal(r2[0].position.x,.05);});
 ok('NpcInterp cost: 200 townsfolk, restore + after, < 0.15 ms a frame here (budget 0.3)',()=>{const ip=new NpcInterp(),r=Array.from({length:200},(_,i)=>root(i,0));const t0=process.hrtime.bigint();for(let f=0;f<2000;f++){ip.restore(r);for(const o of r)o.position.x+=.05*(f%2?0:1);ip.after(r,true,f%2===0);}const ms=Number(process.hrtime.bigint()-t0)/1e6/2000;assert.ok(ms<.15,String(ms));return `${(ms*1000).toFixed(1)} us/frame`;});
 
+// HEAT FIX (Dec 5 2026, a real iPhone 13 Pro Max on push 13): the heat governor learned its baseline from 60 fps frames (17 ms; frameMsNow()
+// stays 33.3) and read the next 30 fps stretch as throttling -> tier 1 for the session (a hard block on 60). islandHeat.ts now judges a
+// frame at 60 against the 16.7 ms slot (k = 2) and holds the window F60_HOLD_MS after every slot change.
+{const store=new Map(),localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};const cache={};
+ const hl=(path,extra={})=>{if(cache[path])return cache[path];const m={exports:{}};cache[path]=m.exports;
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,localStorage,Math,...extra,require:n=>n==='./heatTier'?hl('lib/graphics/heatTier.ts'):n==='three'?require('three'):n==='../lagSwitches'?{lagOn:()=>false}:n==='../town/stadiumLag'?{stadiumResLimit:()=>Infinity}:{}});
+  return cache[path]=m.exports;};
+ const H=hl('lib/graphics/heatTier.ts'),IH=hl('lib/graphics/islandHeat.ts',{window:undefined,document:undefined});
+ const mk=()=>{H.forceHeatTier(null);H.setGovernorTier(0);return IH.createIslandHeat({renderer:{shadowMap:{autoUpdate:true,needsUpdate:false}},sun:{shadow:{mapSize:{x:1536,set(x){this.x=x;}},map:{dispose(){}}}},resolution:{setLimit(){}},npcs:{setDrawDistance(){}},traffic:{cars:[],rider:{index:-1}},governed:true});};
+ // legs: [secs, mode ('60' | '30' | 'rest'), interval ms]; f60: Town calls setFps60 (switch on); work per frame identical everywhere
+ const sess=(legs,f60=true)=>{const h=mk();let t=0;const tiers=new Set();for(const [secs,mode,iv] of legs){const end=t+secs*1000;for(;t<end;t+=iv){if(f60)h.setFps60(mode==='60',false,false);h.setRest(mode==='rest',mode==='rest'?50:0);h.afterRender(t,iv,6,40,'');tiers.add(H.effectiveTier());}}const r=H.effectiveTier();h.dispose();H.setGovernorTier(0);return {tier:r,max:Math.max(...tiers)};};
+ const MIX=[[60,'60',1000/60],[30,'rest',50],[60,'60',1000/60],[30,'30',1000/30]],ALL30=[[60,'30',1000/30],[30,'rest',50],[60,'30',1000/30],[30,'30',1000/30]];
+ ok('heat fix: 60 s at 60 -> 30 s rest at 20 -> 60 s at 60 -> 30 s at 30 keeps tier 0, the same as an all-30 session',()=>{const a=sess(MIX),b=sess(ALL30);assert.equal(a.max,0,'60 session: tier 0 throughout');assert.equal(b.max,0);assert.equal(a.tier,b.tier,'same tier (= ratio) as all-30');return `fps60 max tier ${a.max}, all-30 ${b.max}`;});
+ ok('heat fix: the bug it fixes: the same 60 fps session judged against the 30 fps slot (no setFps60 = the old code path) steps down (tier >= 1)',()=>{const a=sess(MIX,false);assert.ok(a.max>=1,'stepped down');return `old judgement tier ${a.max}`;});
+ ok('heat fix: a genuine slowdown (work doubles) still raises the tier at 60 and at 30',()=>{
+  const s60=sess([[30,'60',1000/60],[40,'60',1000/30]]),s30=sess([[30,'30',1000/30],[40,'30',2000/30]]);assert.equal(s60.tier,1,'at 60: 33 ms frames on a 16.7 ms slot');assert.equal(s30.tier,1,'at 30: 67 ms frames');return `60 -> ${s60.tier}, 30 -> ${s30.tier}`;});
+ ok('heat fix: wiring (only after setFps60; hold on every slot change; default path unchanged)',()=>{const src=fs.readFileSync('lib/graphics/islandHeat.ts','utf8');
+  assert.match(src,/const govSlot=\(\)=>f60On&&!idleCap\?FPS60_SLOT_MS:Math\.max\(frameMsNow\(\),idleCap\);/);assert.match(src,/if\(governed&&\(held\|\|f60Seen&&f60Hold\(now\)\)\)/);
+  assert.match(src,/setFps60\(on:boolean,half:boolean,due:boolean\)\{f60Seen=true;/);assert.equal(IH.FPS60_SLOT_MS,FPS60_MS);assert.equal(IH.F60_HOLD_MS,2000);});
+}
+
 if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nfps60: all passed');

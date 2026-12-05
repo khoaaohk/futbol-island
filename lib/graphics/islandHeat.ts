@@ -19,6 +19,8 @@ const writeCalibrated=(t:HeatTier)=>{try{sessionStorage.setItem(CALIBRATED_TIER_
 /** Not real play yet: the loading card, the title screen or a modal dialog covers the island (the calibration waits). */
 const CAL_BLOCKERS='[data-island-return-loading],[data-title-start],[role="dialog"][aria-modal="true"]';
 /** Only a SHOWN blocker counts (the party / live-join dialog stays in the page, hidden, the whole session). */
+/** lag_fps60 heat fix: the 60 fps slot (= fps60.ts FPS60_MS) and the hold after a rate change. */
+export const FPS60_SLOT_MS=1000/60,F60_HOLD_MS=2000;
 const calBlocked=()=>{for(const el of Array.from(document.querySelectorAll(CAL_BLOCKERS))){const e=el as HTMLElement&{checkVisibility?:()=>boolean};if(e.checkVisibility?e.checkVisibility():e.getClientRects().length>0)return true;}return false;};
 type ShadowRenderer={shadowMap:{autoUpdate:boolean;needsUpdate:boolean};getPixelRatio?:()=>number};
 type Sun={shadow:{mapSize:{x:number;set:(x:number,y:number)=>unknown};map:{dispose():void}|null;normalBias?:number}};
@@ -49,6 +51,12 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
  // samples at 60 (per-frame work at 60 is within ~1 ms of 30's, FPS60-DEC4.md): starving it left a 60 fps phone at the capped ratio
  // (views-diff: lower sharpness at 60), the one trade this version must not make.
  let f60On=false,f60Half=false,f60Due=false;
+ // lag_fps60 heat fix (Dec 5 2026, a real iPhone 13 Pro Max on push 13): at 60 the frame slot is 16.7 ms but frameMsNow() stays 33.3, so 17 ms
+ // frames entered the heat governor unscaled and became its baseline; the first 30 fps stretch after (the 20 fps rest, a heavy scene) read
+ // "median 33 vs base 18 = slow" -> tier 1, which never came back and hard-blocked 60 for the session. Now (only once Town has called
+ // setFps60, i.e. only with the switch on): the slot at 60 is FPS60_SLOT_MS (k = 2: a 17 ms frame counts as a healthy 33 ms one), and
+ // every slot change (60 <-> 30, into / out of a rest) holds the governor's window for F60_HOLD_MS so no window spans two rates.
+ let f60Seen=false,f60Slot=0,f60HoldUntil=-1;
  const shadowEvery=()=>Math.max(settings.shadowEvery,focused||resting||skipping||f60Half?2:1);
  // fewerAmbient (visible option, off): every 5th-and-3rd ordinary car (40%) is not drawn. Enabling it for real also needs them out of the traffic sim.
  const thinned=(car:Car)=>options.fewerAmbient&&governed&&!car.pickup&&(car.index%5===1||car.index%5===3);
@@ -71,6 +79,10 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
  let readout:HTMLElement|null=null,readoutAt=0,frames=0;
  if(typeof window!=='undefined'&&typeof document!=='undefined'&&new URLSearchParams(window.location.search).get('heat')==='1'){readout=document.createElement('div');readout.dataset.heatReadout='';readout.setAttribute('aria-hidden','true');Object.assign(readout.style,{position:'fixed',left:'8px',top:'calc(env(safe-area-inset-top,0px) + 76px)',zIndex:'60',font:'600 11px/1.35 ui-monospace,Menlo,monospace',color:'#fff8e1',background:'rgba(20,32,28,.78)',padding:'5px 7px',borderRadius:'6px',pointerEvents:'none',whiteSpace:'pre'});document.body.appendChild(readout);}
  const frameMsNow=()=>spectating&&options.spectate24&&governed?Math.max(settings.frameMs,1000/24):settings.frameMs;
+ /** The slot this frame was paced to (the governor judges each frame against it). lag_fps60: 16.7 ms while at 60 and not resting. */
+ const govSlot=()=>f60On&&!idleCap?FPS60_SLOT_MS:Math.max(frameMsNow(),idleCap);
+ /** lag_fps60 only (after setFps60): true for F60_HOLD_MS after every slot change (60 <-> 30, a rest starting or ending). */
+ const f60Hold=(now:number)=>{const s=govSlot();if(s!==f60Slot){f60Slot=s;f60HoldUntil=now+F60_HOLD_MS;}return now<f60HoldUntil;};
  apply(tier);const unsubscribe=subscribeHeatTier(apply);
  return {
   governor,
@@ -98,7 +110,7 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
   shadowDue(){return renderer.shadowMap.autoUpdate||renderer.shadowMap.needsUpdate||(f60Half&&shadowEvery()===2&&!focused&&!resting&&!skipping?f60Due:shadowEvery()>1&&frame%shadowEvery()===0);},
   /** lag_fps60 (Town, every frame while the switch is on): at 60 now; shadow map at half rate; this frame is a shadow frame. */
   /** lag_fps60: at 60 now (as last told by Town). */get fps60(){return f60On;},
-  setFps60(on:boolean,half:boolean,due:boolean){f60On=on;f60Due=due;if(half===f60Half)return;f60Half=half;renderer.shadowMap.autoUpdate=shadowEvery()<=1;renderer.shadowMap.needsUpdate=true;frame=0;},
+  setFps60(on:boolean,half:boolean,due:boolean){f60Seen=true;f60On=on;f60Due=due;if(half===f60Half)return;f60Half=half;renderer.shadowMap.autoUpdate=shadowEvery()<=1;renderer.shadowMap.needsUpdate=true;frame=0;},
   /** Right before renderer.render: shadow refresh cadence and far-traffic thinning (render only; every car keeps driving). */
   beforeRender(player:{x:number;z:number},isSpectating=false){
    if(isSpectating!==spectating){spectating=isSpectating;applyLimit();}
@@ -125,11 +137,11 @@ export function createIslandHeat({renderer,sun,resolution,npcs,traffic,governed,
    if(governed&&governor.calibrating&&now-calCheckAt>=500){calCheckAt=now;if(typeof document!=='undefined'&&calBlocked())governor.calPause();}
    // Normalise to the 30 fps budget the governor judges against: at a 24 fps slot (tier 4, spectate24) every healthy frame is 41.7 ms,
    // which would otherwise read as "slow" (stepping down) and never as "calm" (never stepping back up).
-   if(governed&&held){governor.sample(now,0,0,drawCalls,view);governor.calPause();}// held: the window restarts, nothing is judged
+   if(governed&&(held||f60Seen&&f60Hold(now))){governor.sample(now,0,0,drawCalls,view);governor.calPause();}// held (or lag_fps60 just changed rate): the window restarts, nothing is judged
    else if(govDesk&&!held){if(batterySaverOn())governor.sample(now,0,0,drawCalls,view);else{const kd=Math.min(1,(1000/30)/Math.max(frameMsNow(),idleCap,1));/* rc-lag1: a deliberate rest slot (idle ride / foot rest 20 / 15 / 12 fps) is judged against 30 fps like phones, so a 60 fps desktop standing still never reads as slow; no slot = raw */const next=governor.sample(now,interval*kd,work*kd,drawCalls,view);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(typeof beacon==='function')beacon(why);}}}
-   else if(governed){if(view===''&&!governor.calibrating&&tier===0&&typeof pxSample==='function')pxSample(work);/* lag_px: frame work before the step-up (lagPixels.ts exempt rule) */const slotMs=Math.max(frameMsNow(),idleCap),k=(1000/30)/slotMs;const next=governor.sample(now,interval*k,work*k,drawCalls,view,interval>=slotMs+(typeof displayTickMs==='function'?displayTickMs():1000/60)*.5/* lag_gov2: missed its slot by a display tick (frameCap.ts displayTickMs) */);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(why.startsWith('gov:')&&typeof beacon==='function')beacon(why);}
+   else if(governed){if(view===''&&!governor.calibrating&&tier===0&&typeof pxSample==='function')pxSample(work);/* lag_px: frame work before the step-up (lagPixels.ts exempt rule) */const slotMs=govSlot(),k=(1000/30)/slotMs;/* lag_fps60: the 60 fps slot (k = 2) */const next=governor.sample(now,interval*k,work*k,drawCalls,view,interval>=slotMs+(typeof displayTickMs==='function'?displayTickMs():1000/60)*.5/* lag_gov2: missed its slot by a display tick (frameCap.ts displayTickMs) */);if(next!==-1){setGovernorTier(next);const why=governor.log[governor.log.length-1]?.reason??'';if(why.startsWith('gov:')&&typeof beacon==='function')beacon(why);}
     if(calibrate&&governor.calibrated!==null&&governor.calibrated!==calStored){calStored=governor.calibrated;writeCalibrated(calStored);if(calStored>0)blockStepUp();/* the start-up guard stepped this phone down: no step-up to the screen ratio this session */}}
-   try{fieldFrame(now,interval,Math.max(frameMsNow(),idleCap),tier,renderer as never,governor);}catch{/* lag field (lib/perf/frameStats.ts): never into the loop */}
+   try{fieldFrame(now,interval,govSlot()/* = the old slot unless lag_fps60 is at 60 */,tier,renderer as never,governor);}catch{/* lag field (lib/perf/frameStats.ts): never into the loop */}
    if(readout){frames++;if(now-readoutAt>=500){const g=governor.last,fps=frames*1000/Math.max(1,now-readoutAt);readout.textContent=`heat tier ${tier}${batterySaverOn()?' (saver)':''} · res ${renderer.getPixelRatio?.().toFixed(2)??'?'}\n${fps.toFixed(0)} fps · median ${g.median.toFixed(0)} ms · base ${g.baseline.toFixed(0)} · ${g.state}${calibrate?`\nstart tier ${governor.calibrated??'?'} · cal ${governor.calPhase}${governor.calMedian?` ${governor.calMedian.toFixed(0)} ms`:''} · floor ${governor.floor}`:''}\nphone ${phoneRatioState()}`;readoutAt=now;frames=0;}}},
   dispose(){readout?.remove();unsubscribe();restoreTraffic();resolution.setLimit(Infinity);npcs.setDrawDistance(null);renderer.shadowMap.autoUpdate=true;}
  };
