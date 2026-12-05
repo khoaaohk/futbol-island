@@ -258,7 +258,7 @@ function ballTruth(kind,k,side,run){
 // dec4g: A22 (ball truth between touches) is new; every ground move failed it on the day it was added (resume-dec4g/HANDOFF.md, the
 // 22-move table): listed here so the ratchet blocks NEW failures and each fixed move must delete it.
 const KNOWN={
- cruyffTurn:{fails:['A1', 'A2', 'A5', 'A22'],pen:0},
+ cruyffTurn:{fails:[],pen:0},
  dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
  scissors:{fails:['A22'],pen:0},
  fakeShot:{fails:[],pen:0},

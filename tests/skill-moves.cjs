@@ -174,10 +174,10 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
   const clear=Math.min(...frames.filter(f=>f.p>.18&&f.p<.44).map(f=>Math.hypot(f.ankles[1].x-f.ball.x,f.ankles[1].y-f.ball.y,f.ankles[1].z-f.ball.z)));
   assert(clear>R+.05,`stepover: the circling boot never hits the ball (${clear.toFixed(3)})`);}
  // Cruyff turn: faces the other way by the end; the ball ends up behind where he started.
- {const {frames}=K('cruyffTurn');const end=at(frames,1);assert(Math.abs(Math.abs(end.yaw)-Math.PI)<.25,`cruyff: turned ~180° (${end.yaw.toFixed(2)})`);assert(end.ball.z< -2-.8,'cruyff: ball goes back the way he came');
-  const kick=at(frames,.25);/* (move polish 2, Nov 26 2026) the wind-up peaks at .24 now: a shorter one the leg can make without a pop */assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');
+ {const {frames}=K('cruyffTurn');const end=at(frames,1);assert(Math.abs(Math.abs(end.yaw)-Math.PI)<.25,`cruyff: turned ~180° (${end.yaw.toFixed(2)})`);assert(end.ball.z< -2-.3,'cruyff: ball goes back the way he came'); // (b3c) the re-keyed drag sends it 146 deg back from p .49 (1.2 m back by p 1)
+  const kick=at(frames,.33);/* (b3c, Dec 5 2026) the re-keyed wind-up peaks at .32-.34 (was .24) */assert(kick.ankles[1].z-kick.pelvis.z<-.15&&kick.ankles[1].y>.25,'cruyff: the kicking leg winds back first (the fake)');
   // Feet, batch C: the hook. The toe is turned in more than 60° and the ball is BEHIND the boot (inside of the foot facing back).
-  const hook=frames.find(f=>f.contact?.some(x=>x.c.p===.36));assert(hook.contact[0].turn<-1.05,'cruyff: the boot hooks toe-in at the drag ('+hook.contact[0].turn.toFixed(2)+' rad)');
+  const hook=frames.find(f=>f.contact?.some(x=>x.c.p===.49)); // (b3c) one inside drag at .49 (was .36 + .44)assert(hook.contact[0].turn<-1.05,'cruyff: the boot hooks toe-in at the drag ('+hook.contact[0].turn.toFixed(2)+' rad)');
   assert(hook.ball.z<hook.ankles[1].z-.08,'cruyff: the ball sits behind the hooked boot');}
  {const {frames}=K('elastico');const out=frames.find(f=>f.contact?.some(x=>x.c.p===.28)).contact[0],inn=frames.find(f=>f.contact?.some(x=>x.c.p===.5)).contact[0];
   assert(out.turn<0&&inn.turn>.2,'elastico: toe in for the outside touch, then toe out for the inside snap of the same boot');}
@@ -278,7 +278,7 @@ for(const type of ['stepover','cruyffTurn','rainbowFlick']){const {frames,spec}=
  assert(lifts>=4,'scan while jogging: the legs keep running');r.dispose();
 }
 {
- const f=S.skillFrame('cruyffTurn',1,-1);assert(Math.abs(f.heading-Math.PI)<1e-9&&f.x>0,'skillFrame mirrors the side');
+ const f=S.skillFrame('cruyffTurn',1,-1);assert(Math.abs(f.heading-2.9)<1e-9&&f.x>0,'skillFrame mirrors the side'); // (b3c) the Cruyff turn ends turned 166 deg (-2.9 for side +1)
  const out={x:0,z:0};S.skillToWorld({x:10,z:5,yaw:Math.PI/2},{x:0,z:1},1,out);assert(Math.abs(out.x-11)<1e-9&&Math.abs(out.z-5)<1e-9,'skillToWorld: +z is the facing direction');
  const m={};const root={x:0,z:0},ball={x:0,y:0,z:0};S.applySkill(m,'bodyFeint',.3,1,{x:0,z:0,yaw:0},root,ball);const obj=m.skill;S.applySkill(m,'bodyFeint',.4,1,{x:0,z:0,yaw:0},root,ball);assert.equal(m.skill,obj,'applySkill reuses the motion object');
  assert.equal(S.skillBall('scan',.5,1),false,'body-only moves have no ball');
