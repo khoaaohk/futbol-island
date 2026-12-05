@@ -28,8 +28,8 @@ const V=T.Vector3,SIM_DT=1/60,WARM=40,R=S.SKILL_BALL_RADIUS;
 const STAGES={390:[358,448,106],375:[343,367,106]};
 const JN=['player-pelvis','player-head','left-hip','left-knee','left-ankle','right-hip','right-knee','right-ankle','left-shoulder','left-elbow','left-hand','right-shoulder','right-elbow','right-hand'];
 // ---- play one clip the way the viewer does; record per frame what the checks need
-function play(type,side){
- style.setCharacterStyle('bean');const rig=createPlayer('pop','home');style.setCharacterStyle(undefined);
+function play(type,sideFinal,opts={}){let side=opts.before??sideFinal;
+ style.setCharacterStyle('bean');const rig=createPlayer('you','home');style.setCharacterStyle(undefined);
  const spec=S.SKILL_MOVES[type],q=SIM_DT/spec.seconds,START=S.skillStart(type),END=C.clipEnd(type);
  const motion={facing:0},start={x:0,z:0,yaw:0},at={x:0,z:0},bp={x:0,y:.19,z:.34},lead={x:0,z:0,facing:0};let p=0,elapsed=0;
  const reset=()=>{p=START;motion.skill=undefined;motion.facing=0;motion.turnSmoothing=60;
@@ -38,11 +38,16 @@ function play(type,side){
   S.applySkill(motion,type,0,side,start,at,bp);motion.skill=undefined;
   for(let i=0;i<WARM;i++){elapsed+=SIM_DT;if(S.skillLeadIn(type,side,start,i,WARM,SIM_DT,lead))rig.update(lead.x,lead.z,SIM_DT,elapsed,false,{facing:lead.facing,turnSmoothing:60,skill:{type,progress:0,side},resumePose:i===0||undefined});
    else rig.update(0,0,SIM_DT,elapsed,false,{facing:0,turnSmoothing:60});}};
+ // (dec4q item 2) SkillMoveViewer's snap(): buildTrail starts from a history-free rig (clock 0, one samplePose + resumePose frame at rest)
+ const snap=()=>{elapsed=0;motion.skill=undefined;motion.facing=0;rig.update(0,0,SIM_DT,0,false,{facing:0,turnSmoothing:60,resumePose:true,samplePose:{speed:0,distance:0,heading:0}});};
  const stepSim=dp=>{p=Math.min(Math.max(1,END),p+dp);const alive=S.applySkill(motion,type,p,side,start,at,bp);rig.update(at.x,at.z,dp*spec.seconds,elapsed+=dp*spec.seconds,false,motion);if(!alive&&p>=END-1e-9)motion.skill=undefined;};
  const W=()=>{rig.root.updateMatrixWorld(true);const o={};for(const n of JN)o[n]=rig.root.getObjectByName(n).getWorldPosition(new V());return o;};
+ // (dec4q item 2) HISTORY: opts.before = the other foot played first on the same rig (the viewer's side switch: reset + buildTrail on a
+ // rig that has been playing), opts.loops of it; the viewer's foot switch then rebuilds the path (reset, buildTrail) like its init
+ if(opts.before!==undefined){reset();for(let l=0;l<(opts.loops??2);l++){reset();let gq=0;while(p<END-1e-9&&gq++<900)stepSim(Math.min(q,END-p));}side=sideFinal;}
  // 1. buildTrail's run (the camera path's frames): reset, then full q steps to the clip end
  const samples=[];const samp=()=>{const j=W(),o=new Float32Array(F.SAMPLE_SPHERES*4);F.writeSample(o,j['player-head'],j['left-ankle'],j['right-ankle'],j['left-hand'],j['right-hand'],bp,motion.facing??0,.19);samples.push(o);};
- reset();/* the viewer's init: reset(), then buildTrail's own reset() + run, then reset() for playback */reset();samp();let g=0;while(p<END-1e-6&&g++<900){stepSim(Math.min(q,END-p));samp();}
+ reset();/* the viewer's init (and foot switch): reset(), then buildTrail's snap() + reset() x2 + run, then reset() for playback */snap();reset();reset();samp();let g=0;while(p<END-1e-6&&g++<900){stepSim(Math.min(q,END-p));samp();}
  // 2. playback: reset, one tick per 1/30 s at 0.5x = 1/60 s of move per tick (seekTo: steps of q, the last one partial)
  reset();const frames=[];const dg={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0,wide:0};
  const rec=()=>{const j=W(),hasD=!!S.skillDefender(type,p,side,dg);frames.push({p,j,ball:new V(bp.x,bp.y,bp.z),root:new V(rig.root.position.x,0,rig.root.position.z),facing:motion.facing??0,d:hasD?{...dg}:null});};
@@ -142,6 +147,9 @@ if(require.main===module){
    if(process.env.ROWS)console.log(e.rows.filter((_,i)=>i%Number(process.env.ROWS)===0).join('\n'));console.log(e.line);for(const x of e.fails)console.log('   '+x);}process.exit(0);}
  // the gate: the five moves' DEFAULT views, both feet, both phones. A failing move fails visibly (no known-failures list).
  const bad=[];for(const m of FIVE)for(const side of [-1,1]){const clip=play(m,side),cam=C.MOVE_CAM[m],a=C.camAngles(m,cam.view,side);
+  // (h, dec4q item 2) the foot switch: this foot's camera path recorded on a rig that played the OTHER foot first = the fresh path (<= 5 mm)
+  {const hc=play(m,side,{before:-side}),A=camAt(clip,m,side,...STAGES[390]),Bc=camAt(hc,m,side,...STAGES[390]);let mx=0;for(const f of clip.frames){const u=A(f.p),v=Bc(f.p);mx=Math.max(mx,Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]));}
+   console.log(`${m} ${side<0?'R':'L'} h: camera after the other foot vs fresh, max ${(mx*1000).toFixed(1)} mm`);if(mx>.005)bad.push(`${m} ${side<0?'R':'L'} h (${(mx*1000).toFixed(0)} mm)`);}
   for(const st of ['390','375']){const e=evaluate(clip,m,side,a.theta,a.phi,st,false);console.log(e.line);for(const x of e.fails){console.log('   '+x);}if(e.fails.length)bad.push(`${m} ${side<0?'R':'L'} ${st}`);}}
- if(bad.length){console.log(`skill-move-framing: FAIL ${bad.length} of 20 (move x foot x phone): ${bad.join(', ')}`);process.exit(1);}
- console.log('skill-move-framing: the five moves pass a-f in their default views, both feet, 390x844 + 375x667 (20 of 20)');}
+ if(bad.length){console.log(`skill-move-framing: FAIL ${bad.length} (move x foot x phone, h = foot-switch camera): ${bad.join(', ')}`);process.exit(1);}
+ console.log('skill-move-framing: the five moves pass a-f in their default views, both feet, 390x844 + 375x667 (20 of 20) + h: the foot-switch camera = the fresh one (<= 5 mm, 10 of 10)');}

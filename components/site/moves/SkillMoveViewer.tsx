@@ -143,6 +143,13 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     else rig.update(0,0,SIM_DT,elapsed,false,clip?motion:{facing:0,turnSmoothing:60});}
    prevBall.set(bp.x,bp.y,bp.z);placeBall();for(const m of marks)m.visible=false;blob.position.set(0,-.004,0);
   };
+  // (dec4q item 2) The camera path must not depend on what played before: after a foot switch the path was recorded on a rig that had
+  // been playing the other foot (its gait phase, clock and smoothers), 7-109 mm mean / up to 0.65 m off the fresh viewer's path. snap()
+  // puts the rig in a history-free state (clock 0, one samplePose + resumePose frame at rest: gait phase = the rig's seed, every
+  // smoother reset); buildTrail starts from it, so a foot switch records exactly the fresh viewer's path (and playback after it
+  // continues exactly as after the first load). Mirrored in tests/skill-move-framing.cjs (check h: <= 5 mm).
+  const SNAP_POSE={speed:0,distance:0,heading:0};
+  const snap=()=>{elapsed=0;motion.skill=undefined;motion.facing=0;rig.update(0,0,SIM_DT,0,false,{facing:0,turnSmoothing:60,resumePose:true,samplePose:SNAP_POSE});};
   const stepSim=(dp:number)=>{
    const before=p;p=Math.min(Math.max(1,END),p+dp);const alive=apply(motion,p,sd,start,at,bp); // (dec4m) END > 1: the move's solved run-out (touch in stride) plays on with the skill field set
    rig.update(at.x,at.z,dp*spec.seconds,clip?(elapsed=100+p*spec.seconds):(elapsed+=dp*spec.seconds),false,motion);
@@ -200,7 +207,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    if(clip){reset();buildAir();return;}
    if(pathMesh){scene.remove(pathMesh,xrayMesh!);pathMesh.geometry.dispose();}
    // 1. run the move once and record both boots (x, z, progress)
-   reset();const rec:{L:number[][];R:number[][]}={L:[],R:[]},w=new T.Vector3(),q=SIM_DT/spec.seconds;
+   snap();reset();reset();const rec:{L:number[][];R:number[][]}={L:[],R:[]},w=new T.Vector3(),q=SIM_DT/spec.seconds;
    const grab=()=>{rig.root.updateMatrixWorld(true);for(const [k,n] of [['R','left-ankle'],['L','right-ankle']] as const)/* R / L = the bean's own right / left foot (the rig's names are mirrored) */{rig.root.getObjectByName(n)?.getWorldPosition(w);rec[k].push([w.x,w.z,p]);}};
    samples=[];tailSamples=[];grab();sample();let guard=0;while(p<END-1e-6&&guard++<900){stepSim(Math.min(q,END-p));if(p<=1+1e-9)grab();sample();}
    if(END===1){while(!roDone&&guard++<1400){stepTail(SIM_DT);sample(tailSamples);}}
