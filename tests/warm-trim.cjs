@@ -89,7 +89,7 @@ ok('wiring: Town passes the player place + mode flags only with the switch; the 
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);
  assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed\);/);
  assert.match(t,/const wtF=wtOn\?\(water\.inWater\?WT_SWIM:0\)\|/);
- const b=src('lib/loadBeacon.ts');assert.match(b,/\|cj\|wt\):/);assert.match(b,/\(pb\|sharp\|fl\|warm\|wt\):/);
+ const b=src('lib/loadBeacon.ts');assert.match(b,/\|cj\|wt[|)]/);assert.match(b,/\(pb\|sharp\|fl\|warm\|wt[|)]/);
  assert.match(src('lib/graphics/loadWarm.ts'),/const it=qA\.shift\(\)\?\?nextB\(\);/);
 });
 console.log(failed?`warm-trim: ${failed} FAILED`:'warm-trim: all ok');process.exit(failed?1:0);

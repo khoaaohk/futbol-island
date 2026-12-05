@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,type WarmPace} from './coldFreeze';
+import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -114,7 +114,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const qA:LwItem[]=[],qF:LwItem[]=[],qB:LwItem[]=[],seen=new Set<string>(),inFlight:Track[]=[],known=new WeakSet<object>(),tierAProgs=new Set<Prog>();
  let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
  /* coldfreeze lag_warmpace (lib/graphics/coldFreeze.ts): the tier-B pace after the hold; p5 = the per-5 s log window */
- const capMs=opts.capMs??lwCapQuery()??LW_CAP_MS,essA=opts.essA??lagOn('essready');/* coldfreeze: &lw_cap=<ms>; essready: beach finds + backpack in tier A */
+ const capMs=opts.capMs??lwCapQuery()??LW_CAP_MS,essA=opts.essA??essReadyOn();/* coldfreeze: &lw_cap=<ms>; essready: beach finds + backpack in tier A */
  const pace=opts.pace===undefined?warmPace():opts.pace,frontMs=opts.frontMs??(pace==='front'?warmPaceFrontMs():0);let paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
  let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
  /* lag_warmtrim (lib/graphics/warmTrim.ts): the first-draw table (log), the parked class-b items, the approach queue qR */

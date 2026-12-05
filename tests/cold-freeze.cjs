@@ -37,7 +37,7 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
  assert.match(c,/renderer\.getViewport\(vp\);const \[w,h\]=stableSize\(vp\.z,vp\.w,renderer\.getPixelRatio\(\)\);/);
  assert.doesNotMatch(c,/getCurrentViewport\(vp\)/);
  assert.match(c,/rtStable\(rtCur,w0,h0\)/);assert.match(c,/beacon\(`rt:resize \$\{s\[0\]\}x\$\{s\[1\]\} \$\{rtResizes\}`\)/);
- assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\|wt\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
+ assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\|wt(\|[a-z0-9]+)*\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
 });
 
 // ---- switches
@@ -100,7 +100,7 @@ ok('1a: createEssWait: hidden sky (camera inside) and the shown player part join
  assert.equal(CF.essObject(sky,cam,sc),true);assert.equal(CF.essObject(body,cam,sc),true);assert.equal(CF.essObject(hat,cam,sc),false);assert.equal(CF.essObject(sc.children[2],cam,sc),false);
  let clock=0,left=2;const beacons=[],compiled=[],programs=[],props=new WeakMap();
  const r={info:{programs},properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},compile(o){o.traverse(x=>{if(!x.material)return;compiled.push(x.name);const p={k:x.material.name};programs.push(p);r.properties.get(x.material).currentProgram=p;});}};
- const CF2=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:NB.essentialDraw,noBlockFor:()=>({settle:()=>left})}});
+ const CF2=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:NB.essentialDraw,essMode:NB.essMode,nbObjLabel:NB.nbObjLabel,noBlockFor:()=>({settle:()=>left,pendingOf:()=>true})}});
  const w=CF2.createEssWait(r,sc,cam,{now:()=>clock,beacon:s=>beacons.push(s)});
  assert.deepEqual(compiled.sort(),['body','sky']);assert.equal(w.programs,2);assert.ok(beacons.includes('ess:set 2 2'));
  const hp={k:'hat'};r.properties.get(hat.material).currentProgram=hp;const w3=CF2.createEssWait(r,sc,cam,{now:()=>clock,beacon:()=>{}});assert.equal(w3.programs,3,'the hidden hat\'s existing program joins (not compiled)');assert.ok(!compiled.includes('hat'));
@@ -109,11 +109,11 @@ ok('1a: createEssWait: hidden sky (camera inside) and the shown player part join
 });
 ok('1 wiring: Town makes the wait in the nb hold (card up), pauses the load warm meanwhile, the fallback timer covers the cap; room warm soft',()=>{
  const t=src('components/Town.tsx');
- assert.match(t,/if\(essOn&&!essW\)\{try\{essW=createEssWait\(renderer,scene,camera,\{beacon,extra:lwComicScenes\(renderer\)\}\);loadWarmPause\(renderer,true\);\}/);
+ assert.match(t,/if\(essOn&&!essW\)\{try\{essW=createEssWait\(renderer,scene,camera,\{beacon,extra:lwComicScenes\(renderer\)[^}]*\}\);\/\*[^*]*\*\/loadWarmPause\(renderer,true\);\}/);
  assert.match(t,/const essHold=!!essW&&essW\.step\(\);\s*if\(!essHold&&\(noBlockClean\(renderer\)\|\|performance\.now\(\)-nbHold>NB_HOLD_MS\)\)/);
  assert.match(t,/NB_HOLD_MS\+1500\+\(essOn\?ESS_CAP_MS:0\)\)/);assert.match(t,/essOn=essReadyOn\(\)/);
- assert.match(src('lib/graphics/comicRoomLook.ts'),/if\(lagOn\('essready'\)\)noBlockSoft\(renderer,\(\)=>inner\(sc,cam\)\);[^]*?else inner\(sc,cam\);/);
- assert.match(src('lib/graphics/noBlockPrograms.ts'),/const essOn=opts\.ess\?\?lagOn\('essready'\)/);
+ assert.match(src('lib/graphics/comicRoomLook.ts'),/if\(essMode\(\)>0\)noBlockSoft\(renderer,\(\)=>inner\(sc,cam\)\);[^]*?else inner\(sc,cam\);/);
+ assert.match(src('lib/graphics/noBlockPrograms.ts'),/const essOn=opts\.ess\?\?essMode\(\)>0/);
  assert.match(src('lib/graphics/loadWarm.ts'),/if\(ok\)\{known\.add\(x\.p as object\);nbMarkReady\(x\.p as object\);/);
 });
 
