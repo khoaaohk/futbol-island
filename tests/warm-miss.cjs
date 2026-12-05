@@ -99,7 +99,7 @@ ok('wiring: title warm + Town queue the stand-ins once; Town primes the pool for
 });
 
 // ---- PART 2 (Dec 3 2026): the shared upload override, the background room warm, the shadow-batch bean depth stand-ins ----
-function uploadMod(on){const Lq={lagOn:(n)=>n==='warmmiss'?on:L.lagOn(n,'')};return tsLoad('lib/graphics/uploadBudget.ts',{'./load2':L2,'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:0},'../lagSwitches':Lq});}
+function uploadMod(on){const Lq={lagOn:(n)=>n==='warmmiss'?on:L.lagOn(n,'')};return tsLoad('lib/graphics/uploadBudget.ts',{'./load2':{...L2,load2On:()=>false}/* load2 ON by default since Dec 5 2026 (its b shares the override): this part tests warmmiss alone */,'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:0},'../lagSwitches':Lq});}
 /** three r169's program cache, modelled: a program per cache key, used by the materials drawn with it, deleted when its last material
  *  is disposed (WebGLPrograms.releaseProgram via the material's dispose event); a draw with a key not in the cache links. */
 function programCache(){const progs=new Map();let links=0;const users=new Map();

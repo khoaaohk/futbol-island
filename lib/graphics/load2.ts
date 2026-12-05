@@ -1,7 +1,10 @@
 import type * as T from 'three';
 /**
- * lag_load2 (Dec 4 2026, _recovery-nov20/LOAD2-DEC4.md; DARK: LAG_DEFAULT_OFF until a real iPhone runs it). The first visit / cold load
- * on phones, from the real iPhone XS runs of Dec 4 afternoon (push 10). `&lag_load2=1` = all three parts; `&lag_load2=a,c` = some.
+ * lag_load2 (Dec 4 2026, _recovery-nov20/LOAD2-DEC4.md). The first visit / cold load on phones, from the real iPhone XS runs of Dec 4
+ * afternoon (push 10). Dec 5 2026: ON after two real iPhones on live push 12: XS (A12), 14 loads all alive: Play -> controllable cold
+ * 5 s dwell 14.5-15.8 -> 8.9-10.6 s, 10 s dwell 15.4 -> 8.2 s, warm 7.9 -> 5.9 s, no added freezing; 13 Pro Max (A15), cold:
+ * 10.2 / 16.3 -> 10.1 / 8.6 s, 10 s dwell 8.3 -> 5.9 s; frame-0 gap halves on both (RC-LAG16B-DEC5.md). Default (no param) = all three
+ * parts; `&lag_load2=0` (or `&lag=0`) = the push 12 path; `&lag_load2=a,c` = some parts.
  *  a  the title's shader warm starts as soon as the title is up (not after the window load event + the whole pack download), its
  *     queue puts what is near the spawn first, and Town's tier-A hold starts at Town's first gate frame (overlapping the ground /
  *     upload / canvas gates) instead of after them, so its 2 s cap is no longer a pure wait at the end
@@ -15,14 +18,14 @@ import type * as T from 'three';
 export type Load2Part='a'|'b'|'c';
 let cached:string|null|undefined;
 function param(q?:string):string|null{
- if(q!==undefined){try{const p=new URLSearchParams(q);return p.get('lag')==='0'?null:p.get('lag_load2');}catch{return null;}}
+ if(q!==undefined){try{const p=new URLSearchParams(q);return p.get('lag')==='0'?'0':p.get('lag_load2');}catch{return null;}}
  if(cached!==undefined)return cached;
- let v:string|null=null;try{if(typeof window!=='undefined'&&window.location){const p=new URLSearchParams(window.location.search);v=p.get('lag')==='0'?null:p.get('lag_load2');}}catch{v=null;}
+ let v:string|null=null;try{if(typeof window!=='undefined'&&window.location){const p=new URLSearchParams(window.location.search);v=p.get('lag')==='0'?'0':p.get('lag_load2');}}catch{v=null;}
  if(typeof window!=='undefined')cached=v;return v;
 }
 /** True when the `part` of lag_load2 is on (`q`: test a given query string instead of the page's). */
 export function load2On(part:Load2Part,q?:string):boolean{
- const v=param(q);if(!v||v==='0')return false;if(v==='1')return true;
+ const v=param(q);if(v===null||v==='1'||v==='')return true;/* ON by default since Dec 5 2026 */if(v==='0')return false;
  return v.split(',').map(s=>s.trim()).includes(part);
 }
 /** load2 a: the spawn (lib/town/areaPacks.ts SPAWN_POINT) and the radius whose programs the title issues first. */

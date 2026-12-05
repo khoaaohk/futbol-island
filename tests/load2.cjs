@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// load2 (Dec 4 2026, _recovery-nov20/LOAD2-DEC4.md): lag_load2 (DARK) parts a / b / c: switch parsing, the title order rule, wiring pins.
+// load2 (Dec 4 2026, _recovery-nov20/LOAD2-DEC4.md): lag_load2 (ON since Dec 5 2026; =0 = push 12) parts a / b / c: switch parsing, the title order rule, wiring pins.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three'),ts=req('typescript');
 function tsLoad(rel,mocks={}){const src=fs.readFileSync(path.join(base,rel),'utf8');const out=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText;
@@ -8,11 +8,12 @@ const src=r=>fs.readFileSync(path.join(base,r),'utf8');
 let fails=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){fails++;console.log('FAIL '+name+'\n  '+String(e&&e.stack||e).split('\n').slice(0,3).join('\n  '));}};
 const L2=tsLoad('lib/graphics/load2.ts');
 ok('switch: off without the query; =1 all parts; =a,c some; lag=0 off; =0 off',()=>{
- for(const p of ['a','b','c'])assert.equal(L2.load2On(p,''),false);
+ for(const p of ['a','b','c'])assert.equal(L2.load2On(p,''),true);/* ON by default since Dec 5 2026 */
+ for(const p of ['a','b','c'])assert.equal(L2.load2On(p,'?lag_load2=0'),false);
  for(const p of ['a','b','c'])assert.equal(L2.load2On(p,'?lag_load2=1'),true);
  assert.deepEqual(['a','b','c'].map(p=>L2.load2On(p,'?lag_load2=a,c')),[true,false,true]);
  assert.equal(L2.load2On('a','?lag_load2=1&lag=0'),false);assert.equal(L2.load2On('b','?lag_load2=0'),false);
- const lag=src('lib/lagSwitches.ts');assert.ok(/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\['load2'/.test(lag),'registered DARK');
+ const lag=src('lib/lagSwitches.ts');assert.ok(!/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[[^\]]*'load2'/.test(lag),'not DARK: ON since Dec 5 2026');
 });
 ok('a: title order rule = near the spawn (bounds within L2_NEAR_M), far away = not first',()=>{
  const g=new T.BoxGeometry(2,2,2);g.computeBoundingSphere();
