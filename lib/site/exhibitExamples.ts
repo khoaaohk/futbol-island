@@ -57,4 +57,12 @@ export const EXHIBIT_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['From the 1993–94 season the Premier League gave each player a squad number of their own, with the name on the back. That is why a defender can wear 23 and a striker 14: the number belongs to the player, not the position.',
    'What happens when colours clash: the referee asks one team to change, and in youth games one team often puts on bibs. Try it: before kick-off, look at both teams and both goalkeepers. If you can’t tell them apart at a glance, tell your coach before the game starts.'],
   links:[{path:P+'numbers',name:'Soccer positions by number'},{path:P+'goalkeeper',name:'Goalkeeper: why the keeper wears another colour'},{path:'/tools/soccer-lineup-builder',name:'Lineup builder: put numbers on your team'}]},
+ 'telstar-1970':{id:'world-cup-1970',title:'The 1970 World Cup: the ball and the firsts around it',
+  intro:'The Telstar was the ball of a World Cup that changed what fans saw. Mexico 1970 was shown live around the world by satellite, and it was the first World Cup where the referee could show yellow and red cards.',
+  steps:['Yellow and red cards were used at a World Cup for the first time in 1970, so players and fans in any language could see a caution or a sending-off.',
+   'It was also the first World Cup where teams could make substitutions during a match: two each.',
+   'Brazil won it, beating Italy 4–1 in the final in Mexico City. It was Brazil’s third World Cup, so they kept the Jules Rimet trophy.'],
+  paras:['The Laws still set the ball’s size: a full-size ball is 68 to 70 cm round and weighs 410 to 450 g when the game starts (Law 2). That is a size 5. Younger players use a size 3 or 4, which is smaller and lighter, so a clean strike is easier.',
+   'Try it: take a ball with clear panels, like the Telstar, and kick it with no spin through the middle. Watch the panels: if they hardly turn, you hit it clean. If they spin fast, you struck it off-centre.'],
+  links:[{path:'/learn/soccer-ball-size-by-age',name:'Soccer ball size by age'},{path:R+'yellow-and-red-cards',name:'Yellow and red cards'},{path:'/books/pele',name:'Pelé: the pop-up book'}]},
 };
