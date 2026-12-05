@@ -65,4 +65,12 @@ export const EXHIBIT_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['The Laws still set the ball’s size: a full-size ball is 68 to 70 cm round and weighs 410 to 450 g when the game starts (Law 2). That is a size 5. Younger players use a size 3 or 4, which is smaller and lighter, so a clean strike is easier.',
    'Try it: take a ball with clear panels, like the Telstar, and kick it with no spin through the middle. Watch the panels: if they hardly turn, you hit it clean. If they spin fast, you struck it off-centre.'],
   links:[{path:'/learn/soccer-ball-size-by-age',name:'Soccer ball size by age'},{path:R+'yellow-and-red-cards',name:'Yellow and red cards'},{path:'/books/pele',name:'Pelé: the pop-up book'}]},
+ 'wwc-1991':{id:'since-1991',title:'Every Women’s World Cup since 1991',
+  intro:'The first Women’s World Cup in 1991 started a tournament held every four years. Matches are 90 minutes now, not 80, the same as the men’s game, and the number of teams has grown from 12 to 32.',
+  head:['Year','Host','Winner'],
+  rows:[['1991','China','USA'],['1995','Sweden','Norway'],['1999','USA','USA'],['2003','USA','Germany'],['2007','China','Germany'],['2011','Germany','Japan'],
+   ['2015','Canada','USA'],['2019','France','USA'],['2023','Australia and New Zealand','Spain']],
+  paras:['The 1999 final at the Rose Bowl in California ended 0–0, and the USA beat China on penalties. Women’s football joined the Olympic Games in 1996, so since then there are two big tournaments to aim for.',
+   'What a young player can notice: Michelle Akers scored ten goals in 1991 because her team kept finding her. Try it: in your next game, notice who on your team finishes best, and look for that player early when you win the ball.'],
+  links:[{path:'/books/marta',name:'Marta: the pop-up book'},{path:P+'striker',name:'Striker: the player who finishes'},{path:R+'substitutions-and-game-length',name:'Game length by age: why youth games are shorter'}]},
 };
