@@ -1055,7 +1055,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
   // hits nothing; the defender recovers and chases late.
   // (batch3a) the defender rushes in square on, stabs at where the ball WAS as the sole pulls it back (the tackle hits nothing), then turns late and chases
-  dragBack:{keys:[[0,.1,1.9,PI,'set'],[.16,.18,1.25,PI,'set'],[.24,.2,1.2,PI,'set'],[.36,.2,1.38,PI,'lunge'],[.46,.2,1.36,PI,'lunge'],[.6,.15,1.2,PI-.6,'set'],[.8,.1,1,PI-1.6,'chase'],[1,0,.7,PI-2.4,'chase']]},
+  dragBack:{keys:[[0,.1,1.9,PI,'set'],[.16,.18,1.25,PI,'set'],[.24,.2,1.2,PI,'set'],[.36,.2,1.38,PI,'lunge'],[.46,.2,1.36,PI,'lunge'],[.6,0,1.2,PI+.4,'set'],[.8,-.35,1.05,PI+1.2,'chase'],[1,-.5,.8,PI+1.8,'chase']]},
   // closes in from the front, on the outside of the cutting foot, and reaches for the ball; the cut takes it inside, away
   // from the reach; the defender overruns, turns late and chases across.
   insideCut:{keys:[[0,.5,2.44,PI+.3,'set'],[.25,.48,1.84,PI+.3,'set'],[.42,.47,1.6,PI,'lunge'],[.5,.47,1.59,PI,'lunge'],[.6,.45,1.62,PI+.6,'set'],[.78,.48,1.86,PI+1,'chase'],[1,.4,2.1,PI+1.2,'chase']]},
