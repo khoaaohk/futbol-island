@@ -264,7 +264,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol pasa el balón de la parte de adentro de un pie al otro en una croqueta'},
  'roulette':{
   name:'Ruleta',fem:true,
-  title:'Cómo hacer la ruleta (la marsellesa) en 3D',
+  title:'Cómo hacer la ruleta (la marsellesa) paso a paso',
   h1:'Cómo hacer la ruleta',
   desc:'Cómo hacer la ruleta, también llamada la marsellesa o 360: suela sobre el balón, gira de espaldas al defensa, sigue con la otra suela y supéralo.',
   answer:'Para hacer la ruleta, frena el balón con la suela del pie más cercano al defensa y arrástralo hacia atrás mientras empiezas a girar alejándote de él. Apoya ese pie al otro lado del balón, de espaldas al defensa. Después, la suela del otro pie hace rodar el balón hacia delante mientras completas la vuelta entera. Terminas mirando otra vez hacia delante, al otro lado del defensa, con tu cuerpo entre él y el balón durante todo el giro. También la llaman giro de Marsella o giro de Zidane.',
