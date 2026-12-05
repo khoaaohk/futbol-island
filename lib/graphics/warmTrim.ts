@@ -20,20 +20,25 @@ import * as T from 'three';
  *                      `wt:rel <trigger> <n>` per release, `wt:sum` at +180 s.
  * `&lag_warmtrim=2`    = 1 + class a moved BEFORE frame 0: after tier A the hold keeps the card up and issues class a for up to
  *                      `&wt_budget=<ms>` (250..10000, default WT_BUDGET_MS 1500); `wt:front <ms> <issued> <left>`.
+ * `&lag_warmtrim=3`    ROUND 2 (COLD-FREEZE-DEC4.md "ROUND 2"; 13 Pro Max on push 14: =2's front under the card + essready's wait =
+ *                      +2.4 s of card, and `wt:front 1506 0 669` = it issued nothing in its 1.5 s): = 1 + class a linked on the TITLE
+ *                      (the title queue issues load2's near-spawn items, then class a by name, then the rest), and under the card
+ *                      only what is left, bounded by `&wt_budget` (default WT_BUDGET3_MS 400). Plus the map-travel destination
+ *                      warm (loadWarmDest) and the speed-aware approach lead (WT_LEAD_BOOST_S at boost speed).
  */
-export type WarmTrim='log'|'1'|'2';
+export type WarmTrim='log'|'1'|'2'|'3';
 let trimCached:WarmTrim|null|undefined;
 export function warmTrim(q?:string):WarmTrim|null{
- const parse=(s:string):WarmTrim|null=>{try{const p=new URLSearchParams(s);if(p.get('lag')==='0')return null;const v=p.get('lag_warmtrim')||'';return v==='log'||v==='1'||v==='2'?v:null;}catch{return null;}};
+ const parse=(s:string):WarmTrim|null=>{try{const p=new URLSearchParams(s);if(p.get('lag')==='0')return null;const v=p.get('lag_warmtrim')||'';return v==='log'||v==='1'||v==='2'||v==='3'?v:null;}catch{return null;}};
  if(q!==undefined)return parse(q);if(trimCached!==undefined)return trimCached;
  let v:WarmTrim|null=null;try{if(typeof window!=='undefined'&&window.location)v=parse(window.location.search);}catch{v=null;}
  if(typeof window!=='undefined')trimCached=v;return v;
 }
-export function wtBudgetMs(q?:string):number{
+export function wtBudgetMs(q?:string,def=WT_BUDGET_MS):number{
  let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
- let v:string|null=null;try{v=new URLSearchParams(s).get('wt_budget');}catch{v=null;}if(!v||!/^\d+$/.test(v))return WT_BUDGET_MS;return Math.max(250,Math.min(10000,+v));
+ let v:string|null=null;try{v=new URLSearchParams(s).get('wt_budget');}catch{v=null;}if(!v||!/^\d+$/.test(v))return def;return Math.max(250,Math.min(10000,+v));
 }
-export const WT_BUDGET_MS=1500,WT_SIFT_MS=6,WT_SIFT_PLAY_MS=1,WT_A_MS=60000,WT_LOG_MS=180000,WT_NEAR_M=150,WT_LEAD_S=3,WT_CHECK_MS=500,WT_BEAT_MS=36,WT_IN_FLIGHT=2,WT_GAP_FRAMES=2;
+export const WT_BUDGET3_MS=400,WT_LEAD_BOOST_S=6,WT_BOOST_SPEED=35,WT_DEST_MS=600,WT_DEST_PER_FRAME=2,WT_DEST_IN_FLIGHT=6,WT_BUDGET_MS=1500,WT_SIFT_MS=6,WT_SIFT_PLAY_MS=1,WT_A_MS=60000,WT_LOG_MS=180000,WT_NEAR_M=150,WT_LEAD_S=3,WT_CHECK_MS=500,WT_BEAT_MS=36,WT_IN_FLIGHT=2,WT_GAP_FRAMES=2;
 
 const matsOf=(o:T.Object3D):T.Material[]=>{const m=(o as T.Mesh).material;return !m?[]:Array.isArray(m)?m:[m];};
 /** The program's name for the table: the item's material name (= three's program name), else its first named ancestor; depth twins `D:<caster>`. */
@@ -87,6 +92,8 @@ export function wtPlace(o:T.Object3D):{x:number;y:number;z:number;r:number}|null
 export const WT_SWIM=1,WT_TRAIN=2,WT_RIDE=4;
 export function wtModeHit(trig:WtTrigger,flags:number):boolean{return trig==='swim'?(flags&WT_SWIM)!==0:trig==='train'?(flags&WT_TRAIN)!==0:trig==='ride'?(flags&WT_RIDE)!==0:false;}
 /** 'near' release test: distance to the object's sphere under the radius (bigger at speed: a boost covers ~90 m/s). */
-export function wtNear(p:{x:number;y:number;z:number},place:{x:number;y:number;z:number;r:number},speed:number):boolean{
- const d=Math.hypot(p.x-place.x,p.z-place.z)-place.r;return d<WT_NEAR_M+Math.max(0,speed)*WT_LEAD_S;
+export function wtNear(p:{x:number;y:number;z:number},place:{x:number;y:number;z:number;r:number},speed:number,boostLead=false):boolean{
+ const d=Math.hypot(p.x-place.x,p.z-place.z)-place.r,v=Math.max(0,speed);
+ // round 2 (=3): at boost speed the lead is WT_LEAD_BOOST_S (6 s of travel), else WT_LEAD_S (3 s)
+ return d<WT_NEAR_M+v*(boostLead&&v>=WT_BOOST_SPEED?WT_LEAD_BOOST_S:WT_LEAD_S);
 }

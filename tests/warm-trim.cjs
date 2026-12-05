@@ -41,7 +41,7 @@ const names=r=>r.programs.map(p=>p.name);
 ok('switch: DARK (LAG_DEFAULT_OFF); values log|1|2; lag=0 off; wt_budget default 1500, clamped 250..10000',()=>{
  assert.ok(L.LAG_DEFAULT_OFF.includes('warmtrim'));
  assert.equal(WT.warmTrim(''),null);for(const v of ['log','1','2'])assert.equal(WT.warmTrim('?lag_warmtrim='+v),v);
- assert.equal(WT.warmTrim('?lag_warmtrim=3'),null);assert.equal(WT.warmTrim('?lag_warmtrim=1&lag=0'),null);
+ assert.equal(WT.warmTrim('?lag_warmtrim=4'),null);assert.equal(WT.warmTrim('?lag_warmtrim=3'),'3');assert.equal(WT.wtBudgetMs('',WT.WT_BUDGET3_MS),400);assert.equal(WT.warmTrim('?lag_warmtrim=1&lag=0'),null);
  assert.equal(WT.wtBudgetMs(''),1500);assert.equal(WT.wtBudgetMs('?wt_budget=4000'),4000);assert.equal(WT.wtBudgetMs('?wt_budget=99999'),10000);assert.equal(WT.wtBudgetMs('?wt_budget=1'),250);
 });
 ok('classes: the measured lists (a = first-minute names; b by mode for pooled ones; visible = by place; else c); names / paths; twins by caster',()=>{
