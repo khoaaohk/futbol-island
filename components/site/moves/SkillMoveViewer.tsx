@@ -13,6 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
+import {MOVE_CAM,camAngles,clipEnd,type View} from './moveCams';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
  * one skill move (lib/graphics/skillMoves.ts) on a small grass disc, with the ball, a blob shadow, a ball-path trail, the touch
@@ -23,7 +24,6 @@ import {createGhostDefender} from './ghostDefender';
  */
 const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,WARM=40,SETTLE=6,HOLD_S=.45,FADE_S=.16;
 const STORAGE_KEY='futbol-island-customization-v1';
-type View='front'|'side'|'behind'|'top';
 const SPEEDS=[.25,.5,1] as const;
 const VIEWS:View[]=['front','side','behind','top'];
 /** (dec4i, audit dec4b V2 / V6) Per-move camera: the view a move opens in (the one that shows its key beat) and per-view nudges
@@ -41,11 +41,7 @@ const VIEWS:View[]=['front','side','behind','top'];
  *  (dec4k, hand over the ball) Step-over's Behind is swung .3 (was .2) and a touch lower (phi .95, was .86), and the inside cut's
  *  is .75 / .85 (was .85 / .9): with the re-keyed arms (librarySkillMoves) no hand is drawn over the ball in any frame of either
  *  default view, both feet (tools/handball.cjs in resume-dec4k: step-over R hand -1.03 -> +0.22 ball radii, inside cut -0.76 -> +0.36). */
-/** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger). */
-type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number};
-const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}},box:.7},stepover:{view:'behind',adj:{behind:{dt:.3,phi:.95}}},bodyFeint:{view:'behind',adj:{behind:{dt:.75,phi:1}},box:.75},insideCut:{view:'behind',adj:{behind:{dt:.75,phi:.85}},box:.85},outsideCut:{view:'side'}};
-// Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
-const BEHIND={dt:.2,phi:.86};
+// (dec4l) MOVE_CAM / BEHIND / the view angles live in ./moveCams (the visibility tool reads the same numbers).
 // Owner Nov 26 2026: the house bean wears no hair and no hat in the viewer (the brown cap hid the head's shape and tilt).
 const HOUSE:CharacterCustomization={...DEFAULT_CUSTOMIZATION,hair:'none',headwear:'none'};
 function savedLook():{look:CharacterCustomization;own:boolean}{
@@ -65,7 +61,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
  const moveName=name??spec.label;
  // eslint-disable-next-line react-hooks/exhaustive-deps
  const steps=useMemo(()=>{if(looping)return [{p:0,name:W.loopName,say:W.loopSay}];const b=spec.steps??[{p:0,name:spec.label,say:spec.teach}];return labels?b.map((x,i)=>({...x,...(labels[i]??{})})):b;},[move,solo,looping,labels]);
- const host=useRef<HTMLDivElement>(null),scrub=useRef<HTMLInputElement>(null),api=useRef<Api|null>(null),root=useRef<HTMLDivElement>(null);
+ const host=useRef<HTMLDivElement>(null),scrub=useRef<HTMLInputElement>(null),endRef=useRef(1),api=useRef<Api|null>(null),root=useRef<HTMLDivElement>(null);
  const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const [playing,setPlaying]=useState(!reduced),[speed,setSpeed]=useState<number>(.5),[side,setSide]=useState<-1|1>(-1),[view,setView]=useState<View>(soloSkill?.view??(move?MOVE_CAM[move]?.view:undefined)??'side');
  const [air,setAir]=useState(true),[glow,setGlow]=useState(true),[touches,setTouches]=useState(0);
@@ -112,6 +108,8 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // ---------------------------------------------------------------- the deterministic simulation
   // Foot side (viewer pass 2): sd is the move's rig side. The rig's `right-*` leg (+x) is the bean's anatomical LEFT (the bean
   // faces +z; beanSkin.ts: "π/2 = the bean's left, x+"), so the visitor's "Right foot" is sd −1. Default: the right foot.
+  // (dec4l item 1) the clip's end: a ground move stops on the take-away + 0.25 s and fades (moveCams.clipEnd); 1 = play on + run-out
+  const END=clip?1:clipEnd(move!);endRef.current=END;
   let sd:-1|1=side,p=0,tail=0,hold=0,elapsed=0,plays=0,playingNow=!reduced,rate=speed,loopClock=0;setPlaying(playingNow);setEnded(false);
   // The clip source (adapter): a keyframed skill move, or a solo ball skill sampled from the freestyle-trick format. Both are pure
   // functions of progress; the solo one poses the rig through `motion.trick` and never moves the root.
@@ -159,7 +157,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    placeBall();blob.position.set(rig.root.position.x,-.004,rig.root.position.z);};
   const tmpB={x:0,y:0,z:0};
   /** Advance the move to progress `target` in fixed 1/60 s move-time steps (a backward seek replays from the start). */
-  const seekTo=(target:number)=>{target=Math.max(0,Math.min(1,target));const q=SIM_DT/spec.seconds;
+  const seekTo=(target:number)=>{target=Math.max(0,Math.min(END,target));const q=SIM_DT/spec.seconds;
    // A solo clip is a pure function of p (the trick pose is absolute), so any jump lands 6 fixed steps before the target and
    // settles there: a 12 s keep-up loop scrubs backward at the cost of 6 steps, and forward / backward seeks give the same frame.
    if(clip){if(target<p-1e-6||target-p>8*q||tail>0){tail=0;p=Math.max(0,target-6*q);elapsed=100+p*spec.seconds;apply(motion,p,sd,start,at,bp);motion.resumePose=true;rig.update(0,0,SIM_DT,elapsed,false,motion);motion.resumePose=undefined;for(let i=0;i<SETTLE;i++)rig.update(0,0,SIM_DT,elapsed,false,motion);/* snap: the rig drops its smoothed state, so the frame does not depend on where the seek came from */prevBall.set(bp.x,bp.y,bp.z);placeBall();}}
@@ -292,9 +290,9 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    const box=(x:number,z:number,w:number,y0:number,y1:number)=>{for(const dx of [-w,w])for(const dz of [-w,w])for(const y of [y0,y1])out.push(new T.Vector3(x+dx,y,z+dz));};
    // solo stage: the bean (arms out) where it stands and the ball's whole reach up to its highest point, so head-height balls are in frame
    if(clip){const bb=soloBounds(clip,sd,sctx);box(0,0,.45,0,1.72);for(const x of [bb.x0-.19,bb.x1+.19])for(const z of [bb.z0-.19,bb.z1+.19])for(const y of [0,bb.top+.12])out.push(new T.Vector3(x,y,z));return out;}
-   for(let i=0;i<=60;i++){apply(m,i/60,sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
+   for(let i=0;i<=60;i++){apply(m,i/60*END,sd,st,r,b);box(r.x,r.z,.35,0,1.7);box(b.x,b.z,.19,Math.max(0,b.y-.19),b.y+.19);}
    // the run-out (dec4i): played with the same burst rule as the viewer and the gate; the bean's box every 0.1 s, the ball's end
-   {const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
+   if(END>=1){const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
     const o:SkillRunOut={x:r.x,z:r.z,vx:(r.x-r0.x)/q,vz:(r.z-r0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,t:0,face:0,tmax:skillRunOutMax(move!)};
     for(let i=1;i<200&&!skillRunOutDone(o);i++){skillRunOut(o,q);if(i%6===0)box(o.x,o.z,.35,0,1.7);}box(o.x,o.z,.35,0,1.7);box(o.bx,o.bz,.19,0,.38);}
    const d={x:0,z:1.5,face:0,lunge:0,lean:0,chase:0,wide:0};for(let i=0;i<=20;i++){if(!skillDefender(move!,i/20,sd,d))d.x=0;box(d.x,d.z,.42,0,1.55);}
@@ -309,7 +307,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    const n=Math.max(2,Math.round(spec.seconds*60));for(let i=0;i<=n;i++){apply(m,i/n,sd,st,r,b);raw.push({x:.55*r.x+.45*b.x,z:.55*r.z+.45*b.z});}
    const r0={x:0,z:0},b0={x:0,y:0,z:0};apply(m,1-q/spec.seconds,sd,st,r0,b0);apply(m,1,sd,st,r,b);
    const o:SkillRunOut={x:r.x,z:r.z,vx:(r.x-r0.x)/q,vz:(r.z-r0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,t:0,face:0,tmax:skillRunOutMax(move!)},tl:{x:number;z:number}[]=[];
-   for(let i=0;i<120&&!skillRunOutDone(o);i++){skillRunOut(o,q);tl.push({x:.55*o.x+.45*o.bx,z:.55*o.z+.45*o.bz});}
+   for(let i=0;i<120&&END>=1&&!skillRunOutDone(o);i++){skillRunOut(o,q);tl.push({x:.55*o.x+.45*o.bx,z:.55*o.z+.45*o.bz});}
    const all=[...raw,...tl],W=9,sm=all.map((_,i)=>{let x=0,z=0,c=0;for(let j=Math.max(0,i-W);j<=Math.min(all.length-1,i+W);j++){x+=all[j].x;z+=all[j].z;c++;}return {x:x/c,z:z/c};});
    track=sm.slice(0,raw.length);trackTail=sm.slice(raw.length);};
   buildTrack();
@@ -332,9 +330,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;for(const q of P){rel.subVectors(q,c);const d=r-rel.dot(back),ny=rel.dot(up)/(tv*d),nx=rel.dot(right)/(th_*d);y0=Math.min(y0,ny);y1=Math.max(y1,ny);x0=Math.min(x0,nx);x1=Math.max(x1,nx);}
     c.addScaledVector(up,((y0+y1)/2-(lo+hi)/2)*tv*r).addScaledVector(right,((x0+x1)/2)*th_*r);}
    return {c,r};};
-  const cam=clip?undefined:MOVE_CAM[move!];
-  const viewAngles=(v:View)=>{const a=v==='front'?{theta:0,phi:1.1}:v==='side'?{theta:sd*Math.PI/2,phi:1.08}:v==='behind'?{theta:Math.PI,phi:1.05}:{theta:sd*.35,phi:.16};
-   const j=cam?.adj?.[v]??(v==='behind'&&!clip?BEHIND:undefined);if(j){a.theta+=sd*(j.dt??0);if(j.phi!==undefined)a.phi=j.phi;}return a;};
+  const viewAngles=(v:View)=>camAngles(move,v,sd,!!clip);
   const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
    const fo=followOn(),f=fit(a.theta,a.phi,fo?FOLLOW_BOX:pts3);goal.radius=f.r;if(fo){followOff.copy(f.c);goalT.copy(followAt(_fw)).add(followOff);}else goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);
@@ -367,15 +363,15 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.95*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar(.46-.14*gl.k);}}
    spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();feetUpdate?.();renderer.render(scene,camera);frames++;
-   syncStep();const v=Math.round(p*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
+   syncStep();const v=Math.round(p/END*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
   const tick=(time:number)=>{
    raf=0;if(!awake())return;const t0=performance.now();void time;/* one clock for dt (wake() seeds `last` from performance.now; the rAF stamp can sit behind it, e.g. after CPU throttling, which gave dt < 0 and a move stuck at its end, drawing forever) */const dt=Math.max(0,Math.min(.1,(t0-last)/1000));last=t0;slot=t0;
    if(playingNow&&looping){loopClock+=dt;if(loopClock>=SOLO_LOOP_SECONDS){playingNow=false;setPlaying(false);setEnded(true);}}
    if(playingNow){const md=dt*rate;
-    if(p<1)seekTo(p+md/spec.seconds);
-    else if(!roDone)stepTail(md);
+    if(p<END-1e-9)seekTo(p+md/spec.seconds);
+    else if(END>=1&&!roDone)stepTail(md);
     // the burst's last frame: the last play stops on it; a replay holds it a beat, dips the picture out and back in (no pop)
     else{if(hold===0){plays++;hold=1e-6;}if(plays>=(looping?1:MAX_PLAYS)){playingNow=false;setPlaying(false);setEnded(true);}
      else{hold+=dt;if(hold>=HOLD_S-FADE_S&&!reduced)canvas.style.opacity='0';if(hold>=HOLD_S){seekTo(0);canvas.style.opacity='';}}}}
@@ -409,7 +405,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
 
   api.current={
    toggle(){if(playingNow)this.pause();else this.play();},
-   play(){reveal=-1;if(p>=1)seekTo(0);plays=0;loopClock=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
+   play(){reveal=-1;if(p>=END-1e-9)seekTo(0);plays=0;loopClock=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    pause(){playingNow=false;setPlaying(false);drawOnce();},
    replay(){reveal=-1;setView_(curView);reset();plays=0;loopClock=0;playingNow=true;setPlaying(true);setEnded(false);wake();},
    seek(t){reveal=-1;playingNow=false;setPlaying(false);seekTo(t);syncStep();drawOnce();},
@@ -440,7 +436,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     seekTo(o.p);if(o.tail&&o.p>=1&&!clip){stepTail(o.tail);}reveal=o.stepArrows===false?-1:stepEnd(stepAt(o.p));setView_(o.view??curView,true);if(o.theta!==undefined)theta=goal.theta=o.theta;if(o.phi!==undefined)phi=goal.phi=o.phi;radius=goal.radius=goal.radius*(o.k??1);
     if(o.target==='bean'||o.target==='defender'&&ghost){const r=_shotA,bp=_shotB;if(o.target==='defender'&&ghost){ghost.getWorldPosition(r);r.y=o.ty??.2;}else{rig.root.getWorldPosition(r);ball.getWorldPosition(bp);r.multiplyScalar(.55).addScaledVector(bp,.45);r.y=o.ty??.55;}target.copy(r);goalT.copy(r);if(o.dist)radius=goal.radius=o.dist;placeCamera();camera.updateMatrixWorld(true);}
     render();return canvas.toDataURL('image/webp',.9);},
-   get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));},/* (dec4i) the run-out's length for captures */get runOut(){if(clip)return 0;const r:SkillRunOut={x:0,z:0,vx:0,vz:0,bx:0,bz:0,bvx:0,bvz:0,t:0,face:0};const m:PlayerMotion={facing:0},st={x:0,z:0,yaw:0},a={x:0,z:0},b={x:0,y:0,z:0},a0={x:0,z:0},b0={x:0,y:0,z:0},q=1/60;apply(m,1-q/spec.seconds,sd,st,a0,b0);apply(m,1,sd,st,a,b);Object.assign(r,{x:a.x,z:a.z,vx:(a.x-a0.x)/q,vz:(a.z-a0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,tmax:skillRunOutMax(move!)});let i=0;while(!skillRunOutDone(r)&&i++<200)skillRunOut(r,q);return r.t;},get stepStarts(){return steps.map(x=>x.p);},get side(){return sd;}};
+   /* (dec4l) the clip's end progress */get end(){return END;},get steps(){return steps.map(x=>({p:x.show??x.p,name:x.name}));},/* (dec4i) the run-out's length for captures */get runOut(){if(clip||END<1)return 0;const r:SkillRunOut={x:0,z:0,vx:0,vz:0,bx:0,bz:0,bvx:0,bvz:0,t:0,face:0};const m:PlayerMotion={facing:0},st={x:0,z:0,yaw:0},a={x:0,z:0},b={x:0,y:0,z:0},a0={x:0,z:0},b0={x:0,y:0,z:0},q=1/60;apply(m,1-q/spec.seconds,sd,st,a0,b0);apply(m,1,sd,st,a,b);Object.assign(r,{x:a.x,z:a.z,vx:(a.x-a0.x)/q,vz:(a.z-a0.z)/q,bx:b.x,bz:b.z,bvx:(b.x-b0.x)/q,bvz:(b.z-b0.z)/q,tmax:skillRunOutMax(move!)});let i=0;while(!skillRunOutDone(r)&&i++<200)skillRunOut(r,q);return r.t;},get stepStarts(){return steps.map(x=>x.p);},get side(){return sd;}};
   return()=>{disposed=true;stop();cancelAnimationFrame(once);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);
    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',moveP);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('wheel',wheel);
    delete (window as unknown as {__fiMoveViewer?:unknown}).__fiMoveViewer;api.current=null;
@@ -511,7 +507,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
      <button type="button" className={s.icon} onClick={()=>go(step+1)} disabled={step===steps.length-1} aria-label={W.next} data-ctl="next"><Ico d="M9 5l7 7-7 7"/></button>
     </div>}
     <div className={s.scrubBox}>
-     <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label={W.timeline} aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000)} data-ctl="scrub"/>
+     <input ref={scrub} className={s.scrub} type="range" min={0} max={1000} step={1} defaultValue={0} aria-label={W.timeline} aria-valuetext={`${cur.name}`} onInput={e=>api.current?.seek(Number((e.target as HTMLInputElement).value)/1000*endRef.current)} data-ctl="scrub"/>
      <div className={s.ticks} aria-hidden="true">{steps.map((x,i)=><span key={x.name} className={i===step?`${s.tick} ${s.tickOn}`:s.tick} ref={el=>{if(el)el.style.left=`${x.p*100}%`;}}/* set by ref: tests/seo-design.cjs bans inline style props in site templates *//>)}</div>
     </div>
     <div className={s.menus}>

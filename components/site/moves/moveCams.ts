@@ -1,0 +1,21 @@
+import {SKILL_MOVES,type SkillMove} from '@/lib/graphics/librarySkillMoves';
+/** The viewer's camera views (shared by SkillMoveViewer and the off-screen visibility tool, so both use the same numbers). */
+export type View='front'|'side'|'behind'|'top';
+/** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger).
+ *  `end`: (dec4l) the viewer's clip ends at this move progress (a freeze + fade, no run-out); undefined = play to p 1 + run-out. */
+export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number};
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{front:{dt:-.42,phi:.78}},box:.7},stepover:{view:'behind',adj:{behind:{dt:.3,phi:.95}}},bodyFeint:{view:'behind',adj:{behind:{dt:.75,phi:1}},box:.75},insideCut:{view:'behind',adj:{behind:{dt:.75,phi:.85}},box:.85},outsideCut:{view:'side'}};
+// Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
+export const BEHIND={dt:.2,phi:.86};
+/** The base angles of a view (theta round the move's start frame, phi from straight up), before a move's `adj`. */
+export const viewBase=(v:View,sd:number)=>v==='front'?{theta:0,phi:1.1}:v==='side'?{theta:sd*Math.PI/2,phi:1.08}:v==='behind'?{theta:Math.PI,phi:1.05}:{theta:sd*.35,phi:.16};
+export const camAngles=(move:SkillMove|undefined,v:View,sd:number,solo=false)=>{const a=viewBase(v,sd),cam=move&&!solo?MOVE_CAM[move]:undefined;
+ const j=cam?.adj?.[v]??(v==='behind'&&!solo?BEHIND:undefined);if(j){a.theta+=sd*(j.dt??0);if(j.phi!==undefined)a.phi=j.phi;}return a;};
+/** (dec4l, audit dec4c P2 "every ending reads as chasing a loose ball") Where the viewer's clip of a ground move ENDS (move
+ *  progress): the take-away touch + 0.25 s (the burst's first strides, the ball just leaving the boot), and never before the
+ *  last teaching step has had 0.06 of the move on screen. The clip then holds that frame and fades (no run-out is shown), so the
+ *  bean is never seen jogging behind a loose ball. Why not a second touch in stride: the library rig has no contact / lock track
+ *  after the move (see resume-dec4l/HANDOFF.md item 1). The gate still plays the whole move + run-out (the motion is unchanged). */
+export const CLIP_TAIL_S=.25;
+export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];if(!s?.ball||!s.contacts.length||!s.steps?.length||!MOVE_CAM[move])return 1;
+ const last=s.contacts[s.contacts.length-1].p,lastStep=s.steps[s.steps.length-1].p;return Math.min(1,Math.max(last+CLIP_TAIL_S/s.seconds,lastStep+.06));};
