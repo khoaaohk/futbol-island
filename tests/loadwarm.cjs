@@ -14,7 +14,8 @@ let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const WQ=tsLoad('lib/graphics/warmQueue.ts');
 const L2=tsLoad('lib/graphics/load2.ts');/* load2 (Dec 4 2026) */
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}}});/* coldfreeze (Dec 4 2026) */
+const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:()=>false,noBlockFor:()=>null}});/* coldfreeze (Dec 4 2026) */
+const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF});
 
 function fake({parallel=true,latency=80,slowPoll=0}={}){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[],idle=[];
@@ -89,7 +90,7 @@ ok('switch: lag_loadwarm default ON since push 6 (Dec 3 2026), &lag_loadwarm=0 o
 ok('wiring: Town holds before the link gate + frame hooks; islandWarm installs at creation, no one-batch compileAsync when on; readout; tap',()=>{
  const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),iw=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8');
  assert.match(town,/const lwH=installLoadWarm\(renderer\);/);assert.match(town,/lwH\.hold\(scene,camera\)\)\{frame=requestAnimationFrame\(animate\);[^\n]*\n {6}if\(firstFrame&&!linkTried\)\{/);
- assert.match(town,/loadWarmFrameStart\(renderer\);noBlockBegin\(renderer\);/);assert.match(town,/warmQ\?\.frameEnd\(\);loadWarmFrameEnd\(renderer\);/);
+ assert.match(town,/loadWarmFrameStart\(renderer[^)]*\);(?:\/\*[^*]*\*\/)?noBlockBegin\(renderer\);/);assert.match(town,/warmQ\?\.frameEnd\(\);loadWarmFrameEnd\(renderer\);/);
  assert.match(iw,/configureIslandRenderer\(renderer\);lw=installLoadWarm\(renderer\);/);assert.match(iw,/\(lw\?Promise\.resolve\(\):renderer\.compileAsync\(scene,camera\)\)/);
  assert.match(fs.readFileSync(path.join(base,'lib/perf/fpsReadout.ts'),'utf8'),/loadWarmStats\(\)/);assert.match(fs.readFileSync(path.join(base,'lib/loadProgress.ts'),'utf8'),/__fiLwTap/);
 });
