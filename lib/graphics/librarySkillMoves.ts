@@ -242,7 +242,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       pelvisYaw:[0,0,.36,.14,.52,.12,.64,-.18,1,0],torsoPitch:[0,.05,.4,.14,.62,.3,.85,.22,1,.08],headPitch:[0,.15,.3,.1,.52,.3,.62,0,1,0],headRoll:[0,0,.38,.14,.66,0]},
     armS:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,-.3,.62,-.35,.8,.2],sz:[0,.2,.38,.6,.62,.3],el:[0,-1.2,.38,-.9,.62,-1.5]},
     armO:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,.35,.62,.4,.8,-.3],sz:[0,.2,.38,.4,.62,.3,.8,.3],el:[0,-1.2,.38,-.95,.62,-1.55]},
-    flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],tail:{leg:TL.bodyFeint[0],surface:'instep',push:.2,gap:.38},heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.245,.2,.47,.3,.66,.42,.84,.5556,1,.68,1.17,1,1.8],
+    flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],tail:{leg:TL.bodyFeint[0],surface:'instep',push:.2,gap:.36},heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.24,.2,.43,.3,.6,.42,.8,.5556,1,.68,1.14,1,1.8],
     ball:rollFrom(1.05,.02,.45,0,.97,-.34,1.1,[[.5556,-2.2,2.2]]),lead:{leg:'s',surface:'instep',gap:.55,ph:2.6},squash:[[.4,-1.4],[.5556,.9]],
   },
   // Stepover (pedalada): the active boot goes over the top and round the front of the ball, lands beside it and
