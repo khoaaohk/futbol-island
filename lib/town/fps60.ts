@@ -77,6 +77,7 @@ export class Fps60Governor{
  private mi=new Uint8Array(FPS60_GOV.windowN);private wk=new Float64Array(FPS60_GOV.windowN);private h=0;private n=0;private miss=0;
  /** Last window figures (readout / beacons). */beat=NaN;workP95=0;enterP95=0;
  constructor(private log:(line:string)=>void=()=>{},private force=false,ineligible=''){if(ineligible){this.state='off';this.why=ineligible;}}
+ /** `force` (`&fps60_force=1` on an eligible device; the budget measurement): on at once, ignores blocks and misses. */
  /** At 60 now? (The pacer's interval for the next frame.) */
  get on(){return this.state==='on';}
  private clearWin(){this.h=this.n=this.miss=0;this.mi.fill(0);}
@@ -96,7 +97,7 @@ export class Fps60Governor{
   if(f.interval>G.stallMs||!(f.interval>0)){if(this.state==='wait'){this.waitFrom=-1;this.wn=0;}return;}
   if(this.state==='cool'){if(f.now<this.until)return;this.state='wait';this.waitFrom=-1;this.wn=0;}
   if(this.state==='on'){
-   if(f.block){this.drop(f.now,f.block,FPS60_HARD.has(f.block));return;}
+   if(f.block&&!this.force){this.drop(f.now,f.block,FPS60_HARD.has(f.block));return;}
    const m=f.interval>FPS60_MS*(1+G.missLate)?1:0;this.miss+=m-this.mi[this.h];this.mi[this.h]=m;this.wk[this.h]=f.work;this.h=(this.h+1)%G.windowN;if(this.n<G.windowN)this.n++;
    this.beat=1-this.miss/this.n;
    if(this.n>=G.minN){this.workP95=p95(this.wk,this.n,this.tmp);
@@ -106,7 +107,7 @@ export class Fps60Governor{
    return;
   }
   // wait: stable 30 with headroom
-  if(f.block){this.waitFrom=-1;this.wn=0;this.why=f.block;return;}
+  if(f.block&&!this.force){this.waitFrom=-1;this.wn=0;this.why=f.block;return;}
   if(this.waitFrom<0){this.waitFrom=f.now;this.wn=0;this.why='';}
   if(this.wn<this.w.length)this.w[this.wn++]=f.work;else{this.w.copyWithin(0,1);this.w[this.w.length-1]=f.work;}
   if(this.force||f.now-this.waitFrom>=G.enterMs&&this.wn>=G.enterMinN){

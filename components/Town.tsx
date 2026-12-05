@@ -50,7 +50,6 @@ import {createSpinGesture} from '@/lib/town/spinGesture';
 import {tapHaptic} from '@/lib/town/haptics';
 import {frameCapSlot,FRAME_DT_MAX,FRAME_LATE_MS,FRAME_SLOT_TOLERANCE_MS,VsyncPacer} from '@/lib/town/frameCap';
 import {FPS60_MS,FPS60_HEAVY,Fps60Governor,RafMeter,fps60Eligible,setActiveFps60,decay30} from '@/lib/town/fps60';
-import {SHADOW_SKIP_LIMITS} from '@/lib/graphics/shadowSkip';
 import {createIdleRide,IDLE_FOOT_AFTER_MS} from '@/lib/town/idleRide';
 import {createIslandHeat} from '@/lib/graphics/islandHeat';import {shadowSkipMode,shadowSkipWanted,SHADOW_SKIP_LIMITS} from '@/lib/graphics/shadowSkip';
 import {createFocusMode} from '@/lib/graphics/focusMode';
