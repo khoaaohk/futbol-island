@@ -537,8 +537,10 @@ const MOVES:Record<SkillMove,MoveDef>={
     // (dec4i, audit item 4) the ball-side arm stays up and out to the side in the push-off: from Behind its hand was drawn over the ball (a 'handball')
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,.3,.62,.6,.8,.35],sz:[0,.25,.42,.6,.62,.4,.8,.3],el:[0,-1.2,.42,-1.0,.62,-1.4]},
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.3,.62,-.5,.8,-.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-1.2,.42,-1.0,.62,-1.5]},
-    flow:true,entryV:[0,2.5],exitV:[1.87,1.49],heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
-    ball:rollBall(1,0,.2,.7,.06,1.26,[[.4,2.24,1.78]]),squash:[[.18,-.6],[.4,.8]],
+    flow:true,runOut:.3,entryV:[0,2.5],exitV:[1.87,1.49],heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
+    // (dec4l item 6) take-away 2.86 -> 2.3 m/s at the same ~51 deg: the bean ends ~0.73 m behind it at the clip's end (was 0.87-0.9);
+    // runOut .3: the gate's run-out stops before the bean, now closer, would run onto the ball (the viewer ends at p .72, no run-out)
+    ball:rollBall(1,0,.2,.7,.06,1.26,[[.4,1.8,1.43]]),squash:[[.18,-.6],[.4,.8]],
   },
   // Fake shot (shot fake, then an inside cut): plant as if to shoot, full back-swing, the downswing checks just short of the
   // ball and the same boot goes straight round its outside: the inside cuts the ball across the body and he goes the other way.
