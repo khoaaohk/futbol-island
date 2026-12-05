@@ -2,7 +2,7 @@
 // game-smalls (Dec 4 2026, _recovery-nov20/GAME-SMALLS-DEC4.md). Run: node tests/game-smalls.cjs
 //  1 lag_fishactive (default ON): the rod out (fishing.live) is never the on-foot rest and keeps the moving ratio; =0 = today's rules
 //  2 the card offer waits after a room closes: blocked in the room-exit render, open after ROOM_SETTLE_FRAMES island frames + ROOM_SETTLE_MS
-//  3 lag_swimres (DARK): older @3 iPhones (375x812 / 414x896) cap the ratio in the water; other classes untouched
+//  3 lag_swimres (ON at 1.5 since Dec 5 2026): older @3 iPhones (375x812 / 414x896) cap the ratio in the water; other classes untouched
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm'),ts=require('typescript');
 const ROOT=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
@@ -51,14 +51,17 @@ ok('2 room exit: the hook reports settling IN the room-exit render (child effect
 });
 
 const S=load('lib/graphics/swimRes.ts',{'../lagSwitches':L});
-ok('3 lag_swimres: class + state -> ratio table; other classes untouched; dark by default',()=>{
+ok('3 lag_swimres: class + state -> ratio table; other classes untouched; ON at 1.5 by default; swimming / diving only',()=>{
  const cls=(w,h,dpr=3,iphone=true)=>S.swimResClass({iphone,w,h,dpr});
  assert.equal(cls(375,812),true,'X / XS / 11 Pro / 12 mini');assert.equal(cls(812,375),true,'landscape');assert.equal(cls(414,896),true,'XS Max / 11 Pro Max');
  for(const [w,h] of [[390,844],[393,852],[428,926],[430,932],[402,874],[440,956],[375,667]])assert.equal(cls(w,h),false,w+'x'+h);
  assert.equal(cls(414,896,2),false,'XR / 11 (@2)');assert.equal(cls(375,812,3,false),false,'not an iPhone');
- assert.equal(S.swimResTarget(''),null,'DARK');assert.equal(S.swimResTarget('?lag_swimres=1'),1.75);assert.equal(S.swimResTarget('?lag_swimres=1.5'),1.5);
- assert.equal(S.swimResTarget('?lag_swimres=0'),null);assert.equal(S.swimResTarget('?lag_swimres=1&lag=0'),null);assert.equal(S.swimResTarget('?lag_swimres=2.5'),null);
- assert.ok(L.LAG_DEFAULT_OFF.includes('swimres'));
+ assert.equal(S.swimResTarget(''),1.5,'ON at 1.5 (Dec 5 2026)');assert.equal(S.swimResTarget('?lag_swimres=1'),1.5);assert.equal(S.swimResTarget('?lag_swimres=1.75'),1.75,'the milder cap');assert.equal(S.swimResTarget('?lag_swimres=1.5'),1.5);
+ assert.equal(S.swimResTarget('?lag_swimres=0'),null);assert.equal(S.swimResTarget('?lag_swimres=1&lag=0'),null);assert.equal(S.swimResTarget('?lag_swimres=2.5'),1.5,'out of range: the default');
+ assert.ok(!L.LAG_DEFAULT_OFF.includes('swimres'));assert.equal(S.SWIM_RES_DEFAULT,1.5);
+ /* Dec 5 2026: the cap follows swimming / diving only: wading at the waterline (phase wade) and land are not water for the cap */
+ for(const p of ['swim','under','surface'])assert.equal(S.swimResWater(p),true,p);for(const p of ['land','wade'])assert.equal(S.swimResWater(p),false,p);
+ {const r=new S.SwimRes(1.5,0),A=S.SWIM_RES_AFTER_LOAD_MS;r.cap(A,S.swimResWater('swim'));assert.equal(r.cap(A+300,S.swimResWater('swim')),1.5);r.cap(A+400,S.swimResWater('wade'));assert.equal(r.cap(A+700,S.swimResWater('wade')),Infinity,'wading back onto the beach: no cap');for(let t=A+800;t<A+5000;t+=100)assert.equal(r.cap(t,S.swimResWater('wade')),Infinity,'standing in the shallows: no cap');}
  const t0=1000,r=new S.SwimRes(1.75,t0),A=S.SWIM_RES_AFTER_LOAD_MS;
  assert.equal(r.cap(t0+100,true),Infinity,'never in the first seconds after load');
  assert.equal(r.cap(t0+A,true),Infinity,'enters: waits the hold');assert.equal(r.want,1.75,'lag_rt prepares the water set during the hold');
@@ -66,6 +69,6 @@ ok('3 lag_swimres: class + state -> ratio table; other classes untouched; dark b
  assert.equal(r.cap(t0+A+400,false),1.75,'a hop out does not flap');assert.equal(r.want,Infinity,'leaving: the normal sets come back first');
  assert.equal(r.cap(t0+A+500,true),1.75);assert.equal(r.cap(t0+A+600,false),1.75);assert.equal(r.cap(t0+A+900,false),Infinity,'out for 0.3 s: back');
  const off=new S.SwimRes(null,0);assert.equal(off.cap(1e6,true),Infinity,'other classes / switch off: no cap');assert.equal(off.want,Infinity);
- assert.match(town,/idleFrame>0,swimRes\.cap\(now,water\.inWater\)/);assert.ok(town.includes('new SwimRes(swimResForPage(),performance.now())'));
+ assert.match(town,/idleFrame>0,swimRes\.cap\(now,swimResWater\(water\.state\.phase\)\)/);assert.ok(town.includes('new SwimRes(swimResForPage(),performance.now())'));
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('game-smalls: ok');
