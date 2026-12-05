@@ -205,6 +205,15 @@ const LATERAL=new Set(['pelvisYaw','pelvisRoll','torsoYaw','torsoRoll','headYaw'
 // Conventions (side +1): the active foot is the +x leg (lane x ≈ +.12), the other foot the −x leg (−.12).
 // Leg x/z are rig-local ankle positions (metres), lift is the ankle height above standing (.075), toe + = pointed.
 // torsoRoll − leans the chest toward +x; torsoYaw/pelvisYaw/headYaw + turn toward +x; heading + turns toward +x.
+// ------------------------------------------------------------------------------------------------ (batch3a) carried ball
+/** (batch3a, Dec 5: the drag back's sole left the ball, A20, and its ball was keyed, A22) A ball CARRIED by a boot from p1 to p2 (a sole
+ *  roll): a cubic Hermite from (x1, z1) moving (vx1, vz1) m/s to (x2, z2) moving (vx2, vz2), written as n linear keys, so the ball's
+ *  velocity is continuous inside the carry and changes only while the boot is on it (both ends are listed contacts of that boot).
+ *  Start frame, side +1. Returns the keys from p1 up to (not including) p2. */
+function carryBall(seconds:number,p1:number,x1:number,z1:number,vx1:number,vz1:number,p2:number,x2:number,z2:number,vx2:number,vz2:number,n=12):BallKey[]{
+  const T=(p2-p1)*seconds,h=(u:number,a:number,b:number,va:number,vb:number)=>{const u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*a+(u3-2*u2+u)*T*va+(-2*u3+3*u2)*b+(u3-u2)*T*vb;};
+  const keys:BallKey[]=[];for(let i=0;i<n;i++){const u=i/n;keys.push([p1+(p2-p1)*u,h(u,x1,x2,vx1,vx2),R,h(u,z1,z2,vz1,vz2),'l']);}return keys;
+}
 const MOVES:Record<SkillMove,MoveDef>={
   highFive:{
     spec:{label:'High five',group:'celebrate',seconds:1.5,phases:[.18,.52,.82],contacts:[],priority:1,ball:false,teach:'Acknowledge a teammate and celebrate together.',trigger:'Face a teammate and meet their raised hand.'},
@@ -354,29 +363,34 @@ const MOVES:Record<SkillMove,MoveDef>={
   },
   // Drag-back (pull-back): sole on top of the ball, roll it back under the body while stepping back, then turn.
   dragBack:{
-    spec:{label:'Drag-back',group:'dribble',seconds:1.3,phases:[.14,.34,.6],contacts:[{p:.26,leg:'s',surface:'sole'},{p:.46,leg:'s',surface:'sole'}],priority:1,ball:true,
+    // (batch3a, Dec 5) RE-KEYED. The sole lands on top of the rolling ball and rolls it BACK with continuous contact (the boot moves
+    // back with the ball: carryBall, the ball's velocity changes only under the sole), the weight shifts over the standing foot, the
+    // body turns 180 deg on that foot while the ball rolls back on its own (physics), the dragging foot lands, and the STANDING foot,
+    // now free, plays it on the other way with its outside; then the solved run-out's second touch in the new direction.
+    spec:{label:'Drag-back',group:'dribble',seconds:1.5,phases:[.16,.38,.82],contacts:[{p:.2,leg:'s',surface:'sole'},{p:.38,leg:'s',surface:'sole'},{p:.78,leg:'o',surface:'outside'}],priority:1,ball:true,
       teach:'Sole on top, pull it back: the defender\'s tackle hits nothing.',
       history:'Ferenc Puskás\'s drag-back beat England captain Billy Wright at Wembley in 1953 (England 3–6 Hungary).',
       trigger:'A defender lunges in, or the carrier needs to change direction.',
       steps:[
         {p:0,name:'Dribble in close',say:'Dribble toward the defender with small touches, the ball close to your foot, so you can stop it at any moment.',show:.06},
-        {p:.12,name:'Lift your foot',say:'Stop running. Your standing foot takes all your weight while you lift your other foot up above the ball.',show:.2},
-        {p:.22,name:'Sole on top',say:'Put the sole of your boot on top of the ball, toes up a little. Do not stamp on it: just rest it there and start to roll.',show:.27},
-        {p:.4,name:'Roll it back',say:'Pull the ball back under your body with the sole, your weight moving back over your standing leg. The tackle hits nothing.',show:.45},
-        {p:.5,name:'Turn',say:'Turn your hips and head away from the defender and swing round to face the other way, the ball still close.',show:.6},
-        {p:.7,name:'Go the other way',say:'Push the ball into the space behind you and run after it, keeping your body between the defender and the ball.',show:.86},
+        {p:.13,name:'Sole on top',say:'Plant your standing foot beside the ball and put the sole of your other boot on top of it, toes up a little. Do not stamp: just rest it there.',show:.2},
+        {p:.31,name:'Roll it back',say:'Pull the ball back toward you with the sole, keeping your foot on it, your weight moving back over your standing leg. The tackle hits nothing.',show:.34},
+        {p:.4,name:'Turn',say:'Let the ball roll back past you and spin on your standing foot, hips and head first, until you face the other way.',show:.56},
+        {p:.72,name:'Play it the other way',say:'Put your dragging foot down and push the ball on with the outside of your other foot, away from the defender.',show:.78},
+        {p:.84,name:'Run with it',say:'Run after it and touch it on again in your next strides, your body between the defender and the ball.',show:.95},
       ]},
-    // (polish 3) the turn is ONE pivot on the standing foot: the dragging foot stays off the grass until the body has turned (no weight swap mid-turn)
-    hold:[0,1,.8,1,.84,0],
-    s:{w:[0,0,.03,0,.09,1,.8,1,.88,0],x:[.07,.12,.26,PIN,.46,PIN,.6,.3,.8,.2],z:[.07,0,.18,.2,.26,PIN,.46,PIN,.6,-.15,.8,.2],lift:[.07,0,.19,.4,.26,PIN,.46,PIN,.52,.3,.62,.12,.74,.08,.8,0],toe:[.07,0,.2,-.3,.46,-.3,.6,0],
-      // (Feet) the sole sits on top with the boot a little open (the natural angle for a roll back)
-      yaw:[.07,0,.26,.22,.46,.3,.6,0]},
-    body:{pelvisDrop:[0,0,.2,.03,.4,.08,.62,.06,1,0],torsoPitch:[0,.06,.26,-.04,.46,-.1,.62,.12,.85,.18,1,.08],torsoYaw:[0,0,.3,.08,.5,.12,.64,-.3,.8,0],pelvisYaw:[0,0,.5,.05,.64,-.25,.8,0],
-      headPitch:[0,.3,.26,.45,.5,.35,.66,0,1,0],headYaw:[0,0,.5,0,.6,-.4,.75,0]},
-    armS:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.26,-.25,.46,-.35,.66,.3,.85,-.3],sz:[0,.2,.26,.5,.46,.6,.66,.4],el:[0,-.5,.46,-.7,.66,-1.1]},
-    armO:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.26,-.2,.46,-.3,.66,-.4,.85,.3],sz:[0,.2,.26,.45,.46,.6,.66,.5],el:[0,-.5,.46,-.7,.66,-1.1]},
-    heading:[0,0,.42,0,.78,-2.8,1,-2.9],travelX:[0,0,.46,0,.68,-.06,1.3,-.3],travelZ:[0,0,.26,.18,.46,-.06,.68,-.16,1.3,-.95],
-    ball:[[0,.2,R,.5,'l'],[.26,.2,R,.56,'l'],[.46,.2,R,-.02,'l'],[.68,-.1,R,-.5,'l'],[1,-.35,R,-1.33,'h']],squash:[[.26,-.9],[.62,.8]],
+    hold:[0,0,.17,0,.19,1,.69,1,.71,-1,.84,-1,.88,0],
+    o:{w:[.06,0,.14,1,.88,1,.92,0],x:[.06,-.12,.18,-.12,.69,-.12,.73,-.1,.78,PIN,.84,-.12],z:[.06,0,.18,0,.69,0,.73,.08,.78,PIN,.84,.18],lift:[.06,0,.12,.08,.18,0,.69,0,.73,.1,.78,PIN,.82,.05,.84,0],roll:[.71,0,.78,-.3,.84,0]},
+    s:{w:[0,0,.02,1,.7,1,.76,0],x:[.03,.12,.15,.24,.2,PIN,.38,PIN,.46,.34,.56,.32,.66,.28],z:[.03,0,.15,.25,.2,PIN,.38,PIN,.46,.3,.56,.12,.66,0],lift:[.03,0,.15,.38,.2,PIN,.38,PIN,.43,.5,.5,.45,.58,.22,.64,.03,.66,0],toe:[.03,0,.16,-.3,.38,-.3,.5,0],
+      yaw:[.08,0,.2,.15,.38,.2,.5,0]},
+    body:{pelvisDrop:[0,0,.2,.04,.38,.08,.6,.09,.74,.07,1,.03],torsoPitch:[0,.08,.2,0,.38,-.04,.52,.12,.74,.16,1,.1],torsoYaw:[0,0,.3,.06,.42,-.25,.58,-.35,.72,-.1,.85,0],pelvisYaw:[0,0,.38,.02,.5,-.2,.66,-.1,.8,0],
+      headPitch:[0,.3,.2,.45,.38,.4,.5,.2,.7,.3,.85,.05,1,0],headYaw:[0,0,.38,0,.46,-.45,.6,-.3,.72,0]},
+    armS:{w:[0,1,.8,1,.92,0],sx:[0,-.1,.2,-.2,.38,-.3,.55,.1,.74,-.2,.85,.2],sz:[0,1.0,.2,1.1,.38,1.2,.55,1.2,.74,1.1,.85,1.0],el:[0,-1.6,.38,-1.7,.74,-1.8]},
+    armO:{w:[0,1,.8,1,.92,0],sx:[0,.1,.2,-.1,.38,-.2,.55,-.3,.74,.3,.85,-.2],sz:[0,1.0,.2,1.15,.38,1.3,.55,1.25,.74,1.2,.85,1.0],el:[0,-1.6,.38,-1.7,.74,-1.8]},
+    armRun:{sx:-.1,sz:1.1,el:-1.7,amp:.5,elS:.3,rest:[-.1,1.0,-1.55],settle:.12},
+    flow:true,entryV:[0,1.4],exitV:[.25,-2.3],tail:{leg:'o',surface:'instep',gap:.55,min:.45,push:.4},
+    heading:[0,0,.38,0,.46,-.7,.54,-1.6,.62,-2.5,.7,-Math.PI,1,-Math.PI],travelX:[0,0,.2,0,.38,-.1,.78,-.1,1,-.02],travelZ:[0,0,.2,.26,.38,.2,.66,.22,.78,.2,1,-.18],
+    ball:[[0,.23,R,.42,'r',1.2],...carryBall(1.5,.2,.23,.636,0,-.35,.38,.23,.47,0,-1.2),[.38,.23,R,.47,'r',.8],[.78,.23,R,-.106,'r',.8],[1,.38,R,-.66,'h']],squash:[[.2,-.9],[.78,.8]],
   },
   // La Croqueta: the inside of one boot pushes the ball across to the inside of the other, past the tackle.
   croqueta:{
@@ -1040,7 +1054,8 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   stepover:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.85,PI,'set'],[.42,.2,1.85,PI-.05,'lean+'],[.6,.24,1.84,PI,'lean+'],[.78,.2,2.02,PI+.4,'set'],[.88,.14,2.24,PI+1.1,'chase'],[1,.1,2.27,PI+1.3,'chase']]},
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
   // hits nothing; the defender recovers and chases late.
-  dragBack:{keys:[[0,.08,1.75,PI,'set'],[.18,.12,1.14,PI,'set'],[.3,.12,1.04,PI,'set'],[.42,.12,1.04,PI,'lunge'],[.5,.12,1.04,PI,'lunge'],[.62,.1,1.02,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},
+  // (batch3a) the defender rushes in square on, stabs at where the ball WAS as the sole pulls it back (the tackle hits nothing), then turns late and chases
+  dragBack:{keys:[[0,.1,1.9,PI,'set'],[.16,.18,1.25,PI,'set'],[.24,.2,1.2,PI,'set'],[.36,.2,1.38,PI,'lunge'],[.46,.2,1.36,PI,'lunge'],[.6,.15,1.2,PI-.6,'set'],[.8,.1,1,PI-1.6,'chase'],[1,0,.7,PI-2.4,'chase']]},
   // closes in from the front, on the outside of the cutting foot, and reaches for the ball; the cut takes it inside, away
   // from the reach; the defender overruns, turns late and chases across.
   insideCut:{keys:[[0,.5,2.44,PI+.3,'set'],[.25,.48,1.84,PI+.3,'set'],[.42,.47,1.6,PI,'lunge'],[.5,.47,1.59,PI,'lunge'],[.6,.45,1.62,PI+.6,'set'],[.78,.48,1.86,PI+1,'chase'],[1,.4,2.1,PI+1.2,'chase']]},

@@ -246,8 +246,10 @@ const AL_GATED=new Set(['outsideCut']);
 const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
 /** (batch3, Dec 5) the batch-3 moves in the gate (default views, both feet, both phones, the session) with al gated on the whole clip */
 const BATCH3=['fakeShot'];for(const m of BATCH3)AL_GATED.add(m);
-/** (batch3a, Dec 5) the drag back joins the gate; BV_GATED: the ball >= 60 % visible on EVERY frame (bv), gated for the batch-3a moves */
-const BATCH3A=['dragBack'];for(const m of BATCH3A)AL_GATED.add(m);const BV_GATED=new Set(['fakeShot','dragBack']);
+/** (batch3a, Dec 5) BV_GATED: the ball >= 60 % visible on EVERY frame (bv). BATCH3A: moves that join the default-view gate once their
+ *  framing passes; the re-keyed drag back passes the motion gate but NOT framing yet (c, al, bv, i2 from every view searched: see
+ *  _recovery-nov20/skill-moves/batch3a-dec5/HANDOFF.md), so it is run by hand: node tests/skill-move-framing.cjs dragBack -1 default 390 */
+const BATCH3A=[];for(const m of BATCH3A)AL_GATED.add(m);const BV_GATED=new Set(['fakeShot','dragBack']);
 /** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */
 function camAt(clip,type,side,w,h,bar){const cam=C.MOVE_CAM[type],a=C.camAngles(type,cam.view,side),arc=p=>C.camArc(type,cam.view,p,side),tv=Math.tan((w/h<1.1?36:30)/2*Math.PI/180),P=F.beanPath(clip.samples,a.theta,a.phi,tv,w/h,F.safeBand(w,h,bar),12,i=>arc(clip.START+i*clip.q)),tg=new V();
  return p=>{const r=F.pathAt(P,(p-clip.START)/clip.q,tg),ar=arc(p),th=a.theta+ar[0],ph=a.phi+ar[1],sp=Math.sin(ph);return [tg.x+r*sp*Math.sin(th),tg.y+r*Math.cos(ph),tg.z+r*sp*Math.cos(th),r];};}

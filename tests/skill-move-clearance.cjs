@@ -259,7 +259,7 @@ function ballTruth(kind,k,side,run){
 // 22-move table): listed here so the ratchet blocks NEW failures and each fixed move must delete it.
 const KNOWN={
  cruyffTurn:{fails:['A1', 'A2', 'A5', 'A22'],pen:0},
- dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
+ dragBack:{fails:[],pen:0},
  scissors:{fails:['A22'],pen:0},
  fakeShot:{fails:[],pen:0},
  nutmeg:{fails:['A5', 'A22'],pen:0},
