@@ -7,7 +7,7 @@ const DEF_OUT = path.join(L.REPO, '.claude/worktrees/_recovery-nov20/island-pres
 const BASELINE = path.join(__dirname, 'island-presence-baseline.json');
 const c = L.cli(`
 island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q] [--write-baseline] [--sabotage] [--second-tab]
-                    [--reload-mid] [--variants=normal,offline] [--area-s=60] [--out=dir] [--stand=60] [--tol=0.12] [--allow-err=regex] [--no-baseline] [--table] [--json=file] [--verbose]
+                    [--reload-mid] [--train-from=south|summit|north|west] [--variants=normal,offline] [--area-s=60] [--out=dir] [--stand=60] [--tol=0.12] [--allow-err=regex] [--no-baseline] [--table] [--json=file] [--verbose]
   Loads /play once per profile, takes a landmark INVENTORY (A), flies a long jetpack tour over every landmark with the boost dash tapped
   every 0.7 s (Space, real key events) for --minutes (default 4), parachutes (J), rides the train one stop, enters + leaves the Arcade,
   returns to town, inventory B, stands 60 s in town, inventory C. Each inventory = OBSERVE (our own camera over every spot, the player
@@ -34,6 +34,10 @@ island-presence.cjs <base> [--profiles=desktop,iphone] [--minutes=4] [--query=q]
 const BASE = L.baseUrl(c.pos[0]), MIN = c.num('minutes', 4), TOL = c.num('tol', 0.12), OUT = path.resolve(c.str('out', DEF_OUT));
 const PROFILES = { desktop: ['desktop', {}], bigdesk: ['desktop', { viewport: { width: 2560, height: 1300 }, deviceScaleFactor: 2 }], deskwk: ['deskwk', {}], iphone: ['iphone', {}], pixel: ['pixel', {}] };
 const profs = c.str('profiles', 'desktop,iphone').split(',').filter(Boolean);
+// --train-from=south|summit|north|west|cay (Dec 5 2026, RC-LAG16B-DEC5.md): board only a train standing at that station, so the train leg (and
+// the B check after it) is deterministic; default (unset) = today's behaviour: whichever train stands at a platform first (random station).
+const TRAIN_FROM = c.str('train-from', '') || null;
+if (TRAIN_FROM && !['north', 'west', 'south', 'summit', 'cay'].includes(TRAIN_FROM)) { console.error('--train-from must be north|west|south|summit|cay'); process.exit(2); }
 // hostile-browser variants, each a full tour (coordinator Dec 3: the owner's Chrome reports navigator.onLine === false while online; area
 // streaming gated phase 2 on it, so only the arrival packs ever loaded = the missing town). 'offline' MUST pass on a releasable build.
 // offline = the owner's case: a first visit warms the caches (Play, every pack resident), then the SAME tab reloads with onLine forced false
@@ -170,9 +174,9 @@ async function train(p, move) {
   await walkMode(p); await p.waitForTimeout(800);
   // a train standing at a platform (its own timetable, nothing changed): go to that platform (teleport; map travel without hooks), Board
   let how = null; const t = Date.now(); let boarded = false, lastAt = null;
-  while (Date.now() - t < 120000 && !boarded) {
-    const at = await ev(p, mv => { const f = window.__fi2, s = f.trains.sched, ids = ['north', 'west', 'south', 'summit', 'cay'];
-      for (const st of f.trains.states) if (st.at >= 0) { const id = s.stops[st.at].station.id, si = ids.indexOf(id); if (si < 0) continue; if (mv) { const sp = f.trainRide.stationSpot(si, 0); f.teleport(sp.x, sp.z, sp.yaw + Math.PI); } return id; } return null; }, move);
+  while (Date.now() - t < (TRAIN_FROM ? 300000 : 120000) && !boarded) { // --train-from: wait (up to 5 min) for a train standing at THAT station
+    const at = await ev(p, ([mv, want]) => { const f = window.__fi2, s = f.trains.sched, ids = ['north', 'west', 'south', 'summit', 'cay'];
+      for (const st of f.trains.states) if (st.at >= 0) { const id = s.stops[st.at].station.id, si = ids.indexOf(id); if (si < 0 || (want && id !== want)) continue; if (mv) { const sp = f.trainRide.stationSpot(si, 0); f.teleport(sp.x, sp.z, sp.yaw + Math.PI); } return id; } return null; }, [move, TRAIN_FROM]);
     if (at && at !== lastAt) { lastAt = at; how = (move ? 'teleport ' : 'standing at ') + at; if (!move) await mapTravel(p, new RegExp(at + ' station')); }
     if (at) for (let i = 0; i < 6 && !boarded; i++) { await p.waitForTimeout(700); if (await shown(p, '[data-train-board]')) { await p.locator('[data-train-board]').first().click({ timeout: 2000, force: true }).catch(() => {}); await p.waitForTimeout(1500); boarded = (await ev(p, () => window.__fi2.trainRide.train)) >= 0; } }
     else await p.waitForTimeout(1000);
