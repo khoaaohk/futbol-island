@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {lagOn} from '../lagSwitches';
+import {lagOn} from '../lagSwitches';import {load2On} from './load2';
 import {createPlayer} from './player';
 import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from './beanLook';
 import {shoreWaterMaterial} from './islandShore';
@@ -29,7 +29,7 @@ import {progsOn,whiteInstanceColor} from './progMerge';
  *     `warm:job arcade 38 694ms stall` second freeze. Fix (warmQueue.ts): a late timer tick means a blocked thread, not a paused loop.
  * Off: nothing here runs; the warm, the hold and the stall rule are byte-for-byte today's.
  */
-export function warmMissOn():boolean{return lagOn('warmmiss');}
+export function warmMissOn():boolean{return lagOn('warmmiss')||load2On('b');}/* load2 b: lag_warmmiss v2 (lib/graphics/load2.ts) */
 export {WARM_MISS_FIRST,warmMissFirst} from './loadWarm';
 /** The stand-in recipes (real factories). Each returns objects whose programs equal the ones the game links later. */
 export const WARM_MISS_RECIPES:readonly {id:string;make:()=>T.Object3D[]}[]=[
@@ -78,5 +78,5 @@ export function warmMissObjects():T.Object3D[]{const out:T.Object3D[]=[];for(con
 const added=new WeakSet<object>();
 /** Queue the stand-ins on a load warm once (the title warm, or Town's own when the title warm did not run). True when queued now. */
 export function addWarmMiss(lw:{add(objects:readonly T.Object3D[],tierA:boolean,first?:boolean):void}|null,on=warmMissOn()):boolean{
- if(!on||!lw||added.has(lw))return false;added.add(lw);try{lw.add(warmMissObjects(),false,true);return true;}catch{return false;}
+ if(!on||!lw||added.has(lw))return false;added.add(lw);try{lw.add(warmMissObjects(),false,!load2On('b'));/* load2 b: queued after what is already there (the world), never ahead of it */return true;}catch{return false;}
 }

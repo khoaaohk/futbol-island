@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {itemKey,depthStateOf} from './warmQueue';
+import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
 
@@ -247,7 +247,7 @@ export function loadWarmStats():LwStats|null{return last?.stats??null;}
 /** Install on a renderer when lag_loadwarm is on (idempotent; null without the switch or KHR_parallel_shader_compile). */
 export function installLoadWarm(renderer:object,on=lagOn('loadwarm')):LoadWarm|null{
  if(!on)return null;const prev=registry.get(renderer);if(prev)return prev;
- const lw=createLoadWarm(renderer,{first:lagOn('warmmiss')?warmMissFirst:null});if(!lw)return null;registry.set(renderer,lw);last=lw;
+ const lw=createLoadWarm(renderer,{first:load2On('a')?nearSpawnFirst/* load2 a: what is near the spawn first */:load2On('b')?null/* load2 b: no queue jumping */:lagOn('warmmiss')?warmMissFirst:null});if(!lw)return null;registry.set(renderer,lw);last=lw;
  try{if(typeof globalThis!=='undefined')(globalThis as any).__fiLwTap=()=>{try{lw.tap();}catch{}};}catch{}
  return lw;
 }

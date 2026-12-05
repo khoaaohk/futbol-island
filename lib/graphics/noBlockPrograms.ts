@@ -62,7 +62,7 @@ type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:a
 export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean};
 export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
- prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;waiting:()=>number};
+ prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number};
 
 const PENDING={nbPending:true};
 let lastStats:NbStats|null=null;
@@ -131,7 +131,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  const stats:NbStats={slowPolls:0,issued:0,deferred:0,queueMax:0,ext:parallel?1:0,waited:0,maxWaitMs:0,skippedDraws:0,standIns:0,blocks:0,timeouts:0,pending:0,pollMs:0,pollMaxMs:0,polls:0,touches:0,touchMs:0,touchMaxMs:0,firstUseMs:0,firstUseMaxMs:0,slowFirst:0,softSkips:0,primeSkips:0};lastStats=stats;
  let log:unknown[][]|null=null;try{if(typeof window!=='undefined'){(window as any).__fiNb=stats;if(/[?&]nb_log=1/.test(window.location.search))log=(window as any).__fiNbLog=[];}}catch{}// the measurement harness reads the counters (tiny, read-only use)
  const states=new WeakMap<Prog,PState>(),waiting=new Set<PState>();
- let active=0,soft=0,prime=false,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
+ let l2p=0;/* load2 c: the frame-0 prime (Town) */let active=0,soft=0,prime=false,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
  let firstLeft=FIRST_PER_FRAME,renderNo=0,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,firstBeacons=0,finishes=0,skipBeaconAt=-1e9,frameMisses=0,lastMisses=-1,frameEss=0,lastEss=-1;
  let issuedThisFrame=0,lastIssueAt=-1e9,lastSlowPollAt=-1e9,pollBackoffUntil=-1e9,pwMax=0,pwN=0,pwAt=-1e9,lastFrameAt=-1e9,frameDt=1e9,curDefer=false,curShaders:any[]=[];
  const deferred=new Map<any,any[]>();// gl program -> its shaders, compile + link not issued yet (issued a few per frame at the frame start)
@@ -179,6 +179,9 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  /** The gate in front of a pending program's first use. Returns normally = go ahead (first use runs); throws PENDING = skip. */
  const gate=(S:PState)=>{
   const t=now(),m=mode();
+  // load2 c (lib/graphics/load2.ts): Town's frame-0 prime behind the card: a COMPLETE program (one status read) is first-used now (its
+  // driver first-use cost paid here, not in frame 0); one still compiling is skipped, never waited for
+  if(l2p&&soft){if(S.ready||parallel&&poll(S,t)){finish(S,t);return;}remember(S,t);pendingHit=S;throw PENDING;}
   if(S.ready){
    // a completed program's first use still costs its uniform / attribute queries (20-120 ms on Mac WebKit behind a busy GPU process):
    // at most FIRST_PER_FRAME per island frame; the rest wait a frame (stand-in or skip), essentials never wait
@@ -265,6 +268,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   clean(){return lastEss===0;},// noblock3: clean = no ESSENTIAL draw skipped (sky, sea, ground, player, ink); the rest appears as it completes
   /** Draws whose picture nobody sees this frame (warm prepare draws, a feed refreshed every frame): a pending program is skipped, never waited for. */
   soft<X>(fn:()=>X):X{soft++;try{return fn();}finally{soft--;}},
+  primeSoft<X>(fn:()=>X):X{soft++;l2p++;try{return fn();}finally{soft--;l2p--;}},
   waiting:()=>waiting.size,
   dispose(){if(renderer.renderBufferDirect===rbd)renderer.renderBufferDirect=rbd0;try{delete (programs as any).push;}catch{}handles.delete(renderer);if(lastStats===stats)lastStats=null;},
  };
@@ -280,6 +284,8 @@ export function noBlockPrime(renderer:object,on:boolean){handles.get(renderer)?.
 export function noBlockClean(renderer:object):boolean{const h=handles.get(renderer);return !h||h.clean();}
 /** A draw nobody looks at this frame (a room's warm prepare draw, the stadium feed): a pending program is skipped. Plain call when not installed. */
 export function noBlockSoft<X>(renderer:object,fn:()=>X):X{const h=handles.get(renderer);return h?h.soft(fn):fn();}
+/** load2 c: Town's frame-0 prime: like noBlockSoft, but a program that is complete (one status read) is first-used now. */
+export function noBlockPrimeSoft<X>(renderer:object,fn:()=>X):X{const h=handles.get(renderer);return h?h.primeSoft(fn):fn();}
 /**
  * Issue (compile + link, no first use) the programs of objects the first frames do not draw but play will need at once: every object under
  * `scene` with `userData.nbPreissue` (dive previews, the ocean's see-through hole). With KHR_parallel_shader_compile they link in the

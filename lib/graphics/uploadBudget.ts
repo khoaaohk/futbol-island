@@ -1,4 +1,4 @@
-import * as T from 'three';import {beacon} from '../loadBeacon';import {loadDiag,DIAG_OBJECT_CAP} from './loadDiag';import {lagOn} from '../lagSwitches';
+import * as T from 'three';import {beacon} from '../loadBeacon';import {loadDiag,DIAG_OBJECT_CAP} from './loadDiag';import {lagOn} from '../lagSwitches';import {load2On} from './load2';
 /**
  * Budgeted GPU upload before the island's first frame (Nov 30 2026, lane B item 4, audit/MEMLOAD-NOV30.md "mem_upload").
  *
@@ -98,7 +98,7 @@ export type UploadGate={pending():boolean;step():void;/** fl_pace: bytes of the 
  *  game:interactive) was the 1.2-2.7 s freeze of every cold run. With the switch: ONE shared override, never disposed (a material and a
  *  ~2 KB program), so the key links once per renderer per session. Off: a fresh material per gate, disposed as before. */
 let sharedOverride:T.MeshBasicMaterial|null=null;
-export function uploadOverrideShared():boolean{return lagOn('warmmiss');}
+export function uploadOverrideShared():boolean{return lagOn('warmmiss')||load2On('b');}
 export function uploadOverride(shared=uploadOverrideShared()):T.MeshBasicMaterial{
  if(!shared)return new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});
  if(!sharedOverride){sharedOverride=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});sharedOverride.name='upload-override';}
