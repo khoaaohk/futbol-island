@@ -182,7 +182,7 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
  {const {frames}=K('elastico');const out=frames.find(f=>f.contact?.some(x=>x.c.p===.28)).contact[0],inn=frames.find(f=>f.contact?.some(x=>x.c.p===.5)).contact[0];
   assert(out.turn<0&&inn.turn>.2,'elastico: toe in for the outside touch, then toe out for the inside snap of the same boot');}
  // Drag-back: sole on top of the ball, then it rolls back under the body.
- {const {frames}=K('dragBack');const top=at(frames,.26);assert(top.ankles[1].y>.4,'dragBack: sole on top of the ball');assert(at(frames,.46).ball.z<top.ball.z-.3,'dragBack: the ball rolls back');}
+ {const {frames}=K('dragBack');const top=at(frames,.26);assert(top.ankles[1].y>.4,'dragBack: sole on top of the ball');assert(at(frames,.5).ball.z<top.ball.z-.3,'dragBack: the ball rolls back');} // (batch3a) the re-keyed drag back releases at .38: read the roll-back at .5
  // La Croqueta: the ball crosses from one foot to the other.
  {const {frames}=K('croqueta');assert(at(frames,.3).ball.x-at(frames,.56).ball.x>.3,'croqueta: the ball crosses between the feet');}
  // Elastico: out, then back in with the same boot.

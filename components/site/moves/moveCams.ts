@@ -9,7 +9,10 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
  top?:number;
  /** (dec4r item 3) a gentle camera move during the clip, on the phone's default view only: from progress p0 to p1 (smoothstep) the
   *  view angles turn by dt (mirrored with the foot, like adj) and dphi; held before p0 and after p1 (camArc) */
- arc?:{p0:number;p1:number;dt:number;dphi:number}};
+ arc?:{p0:number;p1:number;dt:number;dphi:number;
+  /** (batch3a) a KEYED camera move instead of the one p0..p1 sweep: [p, dt, dphi] keys (offsets from the default view, dt mirrored
+   *  with the foot), smoothstep between keys, held outside them (p0 / p1 / dt / dphi are then unused) */
+  k?:readonly (readonly [number,number,number])[]}};
 // (dec4l item 4) Defaults re-chosen with resume-dec4l/tools/visible.cjs (504 cameras: 3 views x 7 swings x 3 heights, both feet): the
 // camera with the most ball + contact-boot visible over the key frames at phone size, minus the defender drawn over the legs.
 // Step-over Side (Behind hid half the ball behind the legs .46-.60); croqueta a high Side (the Front ghost sat on touch 1);
@@ -28,13 +31,28 @@ export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj
 // own statement so the three batches merge without touching the line above. Fake shot: a LOW rear quarter on the kicking side
 // (behind dt .1, phi 1.45): the backswing comes toward the camera, the inside of the boot faces it at the cut (boot 100 %), the
 // ball clear of the standing leg after the cut (>= 70 %).
-Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:.1,phi:1.45}}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (b3c, Dec 5) the Cruyff turn's default view, searched with tests/skill-move-framing.cjs CAMS= (both feet, 390 + 375), in its own
 // statement so the batch-3 builders merge without touching the lines above.
 Object.assign(MOVE_CAM,{cruyffTurn:{view:'side',adj:{side:{dt:.3,phi:1.35}}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (roulette, Dec 5 2026) a FIXED side view from the side of the first (dragging) sole, a little high (phi .95): the camera never orbits
 // with the spin; both sole touches show the sole on top of the ball and the run-out touch shows the boot (framecheck c), mirrored per foot.
 Object.assign(MOVE_CAM,{roulette:{view:'side',adj:{side:{dt:-3.4,phi:1.15}}}} satisfies Partial<Record<SkillMove,Cam>>);
+// (batch3a, Dec 5: the builder's own look found the ball HIDDEN behind the bean p 0-.17 from that low rear view, the wind-up seen only
+// from behind and the ghost's block behind the bean) a KEYED camera move, searched with tests/skill-move-framing.cjs (the new
+// whole-clip check bv: ball >= 60 % visible on every frame) + a / c / o / al / i, both feet, both phones: the run-up from a HIGH rear
+// quarter on the STANDING-foot side (dt -1, phi 1: the ball beside the body from the first frame, the defender beside him), held
+// through the plant; the wind-up seen as the view swings round behind (the heel drawn up, the foot stopping over the ball); the
+// cut from the low rear quarter on the kicking side (dt .1, phi 1.45: the inside of the boot faces the lens); after the cut it
+// eases round to the kicking side (dt .4) so the pushing-off standing leg does not hide the ball in the run-out.
+// (batch3d) margin at the cut: the camera eases back toward behind (dt .65) for the cut itself (.47-.53: the shin no longer
+// hides the ball, 81 % visible at the touch, was 70 %), then on round to the kicking side as before.
+Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:-1,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.2,0,0],[.245,-.15,-.05],[.3,0,0],[.36,.4,.2],[.42,.95,.4],[.47,.65,.45],[.53,.65,.45],[.6,1.1,.45],[.7,1.4,.35]]}}} satisfies Partial<Record<SkillMove,Cam>>);
+// (batch3a) drag back: a HIGH SIDE view on the dragging foot's side (side, phi 1). (batch3d, al gated on the whole clip) From the
+// side the near forearm lay across the near thigh on ~99 frames whatever the arms did (a high side camera projects the near arm down
+// onto the legs). Now keyed: the REAR QUARTER (dt 1.2) for the sole on the ball, the roll and the start of the turn (the arms out
+// beside the body, sole boot 100 %, ball >= 80 % every frame), swinging with the turn to the front quarter for the outside touch
+// (boot 100 %) and sinking lower (dphi +.3) for the run-out, where the bent run swing stays clear of the legs (min 0.44 forearm widths).
+Object.assign(MOVE_CAM,{dragBack:{view:'side',adj:{side:{dt:0,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,1.2,0],[.42,1.2,0],[.74,-.75,.15],[.92,-.9,.3]]}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // (scissors-dec5, audit dec5a) scissors re-keyed as its own move (the kicking boot circles outside -> front -> across, its OWN outside
@@ -92,6 +110,9 @@ export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
 const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={scissors:[.04,.35]};
 // (roulette2, Dec 5 2026) the roulette's beaten defender chases from behind: [-.95, 1.3] s around the last touch (was gone at p .61)
 Object.assign(GHOST_OUT,{roulette:[-.95,1.3]} satisfies Partial<Record<SkillMove,[number,number]>>);
+// (batch3d) the fake shot's defender is seen SOLD and BEATEN: drawn full until 0.3 s after the cut (lead -.3: the fade starts after
+// the touch), gone 0.5 s after it
+Object.assign(GHOST_OUT,{fakeShot:[-.3,.5]});
 export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
  const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
@@ -100,6 +121,7 @@ export const FOLLOW_TOP=.8;
 const _arc0=[0,0] as const;
 /** (dec4r item 3) the clip's camera move at progress p (MOVE_CAM arc): [dtheta, dphi] added to the default view's angles on a phone */
 export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):readonly [number,number]{const c=move?MOVE_CAM[move]:undefined,a=c?.arc;if(!a||v!==c!.view)return _arc0;
+ if(a.k)return camArcKeys(a.k,p,sd);
  const u=Math.min(1,Math.max(0,(p-a.p0)/Math.max(1e-6,a.p1-a.p0))),k=u*u*(3-2*u);return [sd*a.dt*k,a.dphi*k];}
 
 // ---------------------------------------------------------------------------------------------- (batch 4) juggling cameras
@@ -118,3 +140,7 @@ export const SOLO_CAM:Readonly<Record<string,{[v in View]?:{dt:number;phi:number
  crossover:{front:{dt:.7,phi:1.4}},
 };
 export const soloCamAngles=(id:string,v:View,sd:number)=>{const a=viewBase(v,sd),j=SOLO_CAM[id]?.[v];if(j){a.theta+=sd*j.dt;a.phi=j.phi;}return a;};
+/** (batch3a) a keyed camera move (Cam.arc.k): [dtheta, dphi] at progress p, smoothstep between the keys, held outside them */
+export function camArcKeys(K:readonly (readonly [number,number,number])[],p:number,sd:number):readonly [number,number]{
+ if(p<=K[0][0])return [sd*K[0][1],K[0][2]];for(let i=1;i<K.length;i++)if(p<=K[i][0]){const a=K[i-1],b=K[i],u=(p-a[0])/Math.max(1e-6,b[0]-a[0]),k=u*u*(3-2*u);return [sd*(a[1]+(b[1]-a[1])*k),a[2]+(b[2]-a[2])*k];}
+ const l=K[K.length-1];return [sd*l[1],l[2]];}
