@@ -61,6 +61,12 @@ export const lagArea=()=>q('lag')!=='0'&&q('lag_area')!=='0';
  *  resident packs the player needs now (keep ring round the player and its landing prediction, or in view) are urgent = never released,
  *  and under the budget the nearest packs win (planResidency `evict`: a pack in fill range releases packs further away to fit). */
 export const areaRefill=()=>q('lag')!=='0'&&q('lag_arearefill')==='1';
+/** area-ride (Dec 5 2026, AREA-RIDE-DEC5.md): after a far ride (train from south / summit) and a jump home, the packs of the keep ring were
+ *  missing and URGENT, but the AREA_REQUESTS (2) request slots were held by packs fetched for the old place, so the urgent ones waited
+ *  (urgent, not pending, not queued). On: urgent packs take request slots up to URGENT_REQUESTS whatever else is pending, jump the
+ *  upload queue (jobs not started yet), upload with URGENT_SKIPS late-frame skips, and a jump (> JUMP_M) plans at once. */
+export const areaRide=()=>q('lag')!=='0'&&q('lag_arearide')==='1';
+export const URGENT_REQUESTS=6,URGENT_SKIPS=2,JUMP_M=40,STUCK_MS=1000;
 export const AREA_FILL_MS=4,AREA_BEAT_BYTES=1048576,AIR_Y=8,FAST_MS=6,AIR_RELEASE_OVER=1.5;
 /** Low-memory residency (release past RELEASE_R, NEAR budget): touch devices (every iPhone / iPad, Android phones); desktop keeps all.
  *  `&pb_area_release=1|0` forces it. */
@@ -79,13 +85,19 @@ type Phase='off'|'phase1'|'phase2'|'resident';
 try{(globalThis as unknown as {__fiArea?:unknown}).__fiArea=()=>areaStats();}catch{/* frozen global */}
 /** area-refill read-out (island-presence `__ipEmpty`): for chunk keys whose slot is empty, their pack's planner state. */
 try{(globalThis as unknown as {__fiAreaWhy?:unknown}).__fiAreaWhy=(keys:string[])=>areaWhy(keys);}catch{/* frozen global */}
+/** area-ride read-out: the planner's event log (ring of LOG_MAX: [ms, kind, text]); `__fiAreaLog(sinceMs)`. Events only (fetch start / got /
+ *  uploaded / release / jump / pause), plus a tick line when the urgent-but-waiting set changes: no per-frame cost. */
+try{(globalThis as unknown as {__fiAreaLog?:unknown}).__fiAreaLog=(since=0)=>S.log.filter(e=>e[0]>=since);}catch{/* frozen global */}
+const LOG_MAX=400;
+function alog(kind:string,txt:string){S.log.push([Math.round(now()),kind,txt]);if(S.log.length>LOG_MAX)S.log.splice(0,S.log.length-LOG_MAX);}
 type Hold={packs:Set<string>;all:Set<string>;until:number;commit:()=>void;name:string;t0:number};
 const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlotApi|null,packs:[] as (AreaPack&{arr?:number})[],byId:new Map<string,{id:string;chunks:string[];arr?:number;bytes:number}>(),
  resident:new Set<string>(),pending:new Set<string>(),fails:new Map<string,{n:number;at:number}>(),
  queue:[] as {pack:string;chunks:PackChunk[];k:number;done?:()=>void}[],px:NaN,pz:NaN,py:0,vx:0,vz:0,lt:0,train:false,
  viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],popLog:[] as [string,string,number,number][],guard:{packs:new Set<string>(),until:0},shore:null as null|(()=>void),
  timer:null as ReturnType<typeof setInterval>|null,unsub:null as null|(()=>void),paused:false,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
- stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0},townAt:-1e9,townGap:1000/30,beats:0};
+ stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0},townAt:-1e9,townGap:1000/30,beats:0,
+ log:[] as [number,string,string][],urgent:new Set<string>(),waitSince:new Map<string,number>(),lastWait:'',lastStuckBeacon:-1e9,soon:false};
 
 /** Called by prebuiltIsland.ts once phase 1 is in (the slots of the arrival packs are filled): remembers the whole manifest, the packs
  *  already resident and the slot API; phase 2 starts with `startAreaPhase2` (after the first frame + CALM_MS). */
@@ -93,7 +105,7 @@ export function beginAreaResidency(m:IslandManifest,have:Iterable<string>,api:Ar
  stopAreaResidency();const w=wholeManifest(m);
  S.m=w;S.api=api;S.packs=w.packs.map(p=>({...areaPack(p),arr:p.arr}));S.byId=new Map(w.packs.map(p=>[p.id,p]));
  S.resident=new Set(have);S.churn=areaChurnFix();S.filledAt=new Map([...S.resident].map(id=>[id,now()]));S.lastRel=-1e9;S.pending.clear();S.fails.clear();S.queue=[];S.low=areaLowMemory()&&!areaKeep();S.keep=areaKeep();S.phase='phase1';
- S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0};
+ S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0};S.waitSince.clear();S.urgent=new Set();
  beacon(`area:phase1 ${S.resident.size}/${w.packs.length} ${m.areaPoint??'rule'}${S.low?' low':''}`);
 }
 export function startAreaPhase2(){
@@ -101,7 +113,7 @@ export function startAreaPhase2(){
  // rc-area (rooms in-page / films / full-screen covers): while the island is paused (lib/videoPlayback isVideoPlaying: room_inpage's
  // RoomLayer holds an island cover) no pack request starts and nothing is uploaded (the room may be drawing on the shared renderer);
  // in-flight fetches land in the queue and are uploaded after the cover goes (area:pause / area:resume)
- try{S.unsub=subscribeVideoPlayback(p=>{if(p===S.paused||S.phase==='off')return;S.paused=p;beacon(p?'area:pause':'area:resume');if(!p){if(S.queue.length)kick();planTick();}});}catch{S.unsub=null;}
+ try{S.unsub=subscribeVideoPlayback(p=>{if(p===S.paused||S.phase==='off')return;S.paused=p;beacon(p?'area:pause':'area:resume');alog(p?'pause':'resume',`q${S.queue.length} p${S.pending.size}`);if(!p){if(S.queue.length)kick();planTick();}});}catch{S.unsub=null;}
  if(typeof setInterval==='function')S.timer=setInterval(planTick,PLAN_MS);planTick();
 }
 export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;}
@@ -112,7 +124,11 @@ export const areaActive=()=>S.phase!=='off';
 export function areaFrame(x:number,z:number,y=0,train=false){
  if(S.phase==='off')return;const t=now();
  if(Number.isFinite(S.px)){const dt=(t-S.lt)/1000;if(dt>0&&dt<1){const jx=(x-S.px)/dt,jz=(z-S.pz)/dt;if(Math.hypot(x-S.px,z-S.pz)>40){S.vx=0;S.vz=0;}else{S.vx+=(jx-S.vx)*.2;S.vz+=(jz-S.vz)*.2;}}}
+ const jump=Number.isFinite(S.px)?Math.hypot(x-S.px,z-S.pz):0;
  S.px=x;S.pz=z;S.py=y;S.lt=t;S.train=train;
+ if(jump>JUMP_M){alog('jump',`${Math.round(jump)}m to ${Math.round(x)},${Math.round(z)} y${Math.round(y)}${train?' train':''}`);
+  // area-ride: an arrival (teleport, map travel, train exit) plans now, not up to PLAN_MS later
+  if(areaRide()&&!S.soon&&S.phase!=='phase1'&&typeof setTimeout==='function'){S.soon=true;setTimeout(()=>{S.soon=false;planTick();},0);}}
  const gap=t-S.townAt;if(gap>0&&gap<250)S.townGap+=(gap-S.townGap)*.2;S.townAt=t;
 }
 /** An extra viewer (stadium big screen, paint easel camera) while it is active: its near set stays resident. */
@@ -194,9 +210,10 @@ export function planTick(){
  for(const h of [...S.holds]){for(const id of h.packs)if(S.resident.has(id))h.packs.delete(id);
   if(!h.packs.size||t>=h.until){S.holds.splice(S.holds.indexOf(h),1);S.guard={packs:new Set([...(t<S.guard.until?S.guard.packs:[]),...h.all]),until:t+ARRIVAL_GUARD_MS};beacon(`area:travel ${h.name} ${Math.round(t-h.t0)}ms miss${h.packs.size}`);try{h.commit();}catch{/* Town's own */}}}
  if(!S.holds.length)pill(false);
- if(hidden()||islandPaused())return;
+ if(hidden()||islandPaused()){if(S.lastWait!=='paused'){S.lastWait='paused';alog('skip',hidden()?'hidden':'paused');}return;}
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
+ const ride=areaRide();S.urgent=urgent;if(ride&&S.queue.length>1)urgentFirst();
  // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
  // in: the player is still at the departure point, so the budget release would otherwise free the destination's packs first
  const protect=landingKeep(lead);for(const h of S.holds)for(const id of h.all)protect.add(id);if(t<S.guard.until)for(const id of S.guard.packs)protect.add(id);
@@ -208,9 +225,12 @@ export function planTick(){
  for(const id of plan.release){if(freedN>=cap)break;if(protect.has(id)||S.pending.has(id))continue;const p=S.byId.get(id);if(!p)continue;
   for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}
  if(freedN)S.lastRel=t;
- if(freedN){S.stats.releases+=freedN;beacon(`area:release ${freedN} ${(freedArr/1048576).toFixed(1)}MB`);}
+ if(freedN){S.stats.releases+=freedN;beacon(`area:release ${freedN} ${(freedArr/1048576).toFixed(1)}MB`);alog('rel',`${plan.release.filter(id=>!S.resident.has(id)).slice(0,freedN).join(',')} p ${Math.round(px)},${Math.round(pz)}`);}
  // fetch (offline: wait; failed packs wait for their backoff)
- if(!offline())for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;const f=S.fails.get(id);if(f&&t<f.at)continue;startFetch(id);}
+ // area-ride: an urgent pack takes a slot up to URGENT_REQUESTS whatever is pending (the 2 slots may hold packs fetched for where the
+ // player WAS, still queued for upload); off = the old rule (the first AREA_REQUESTS of the plan, urgent or not)
+ if(!offline())for(const id of plan.fetch){const u=ride&&urgent.has(id);if(S.pending.size>=(u?URGENT_REQUESTS:AREA_REQUESTS)){if(ride)continue;break;}const f=S.fails.get(id);if(f&&t<f.at)continue;startFetch(id,urgent.has(id));}
+ waitCheck(t,urgent);
  if(S.phase==='phase2'&&!S.pending.size&&!S.queue.length&&!plan.fetch.length){S.phase='resident';beacon(`area:phase2-done ${S.resident.size}/${S.packs.length}`);}
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
  if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
@@ -224,19 +244,31 @@ export function releaseCap(churn:boolean,arr:number,sinceRel:number,lag:boolean,
 }
 /** lag_area: the player is flying (AIR_Y m over the ground... y is the height Town reports) or moving faster than walking. */
 function airborne(){return S.py>AIR_Y||Math.hypot(S.vx,S.vz)>FAST_MS;}
+/** area-ride invariant: an urgent pack (keep ring / view) that is neither resident nor pending (fetching or queued) and not waiting for a
+ *  retry backoff, for more than STUCK_MS = `ar:stuck <n>` (beacon, at most every 5 s; `stats.stuck` now, `stats.stuckMax`). Logs the set. */
+function waitCheck(t:number,urgent:ReadonlySet<string>){
+ const wait:string[]=[];for(const id of urgent){if(S.resident.has(id)||S.pending.has(id)){S.waitSince.delete(id);continue;}const f=S.fails.get(id);if(f&&t<f.at){S.waitSince.delete(id);continue;}if(!S.waitSince.has(id))S.waitSince.set(id,t);wait.push(id);}
+ for(const id of [...S.waitSince.keys()])if(!wait.includes(id))S.waitSince.delete(id);
+ let stuck=0;for(const id of wait)if(t-S.waitSince.get(id)!>STUCK_MS)stuck++;S.stats.stuck=stuck;if(stuck>S.stats.stuckMax)S.stats.stuckMax=stuck;
+ const line=wait.length?`wait ${wait.join(',')} | pend ${[...S.pending].map(id=>id+(S.queue.some(j=>j.pack===id)?'q':'')+(urgent.has(id)?'!':'')).join(',')} | p ${Math.round(S.px)},${Math.round(S.pz)} y${Math.round(S.py)}${S.train?' train':''}${airborne()?' air':''}`:'';
+ if(line!==S.lastWait){S.lastWait=line;alog('tick',line||'no wait');}
+ if(stuck&&t-S.lastStuckBeacon>5000){S.lastStuckBeacon=t;beacon(`ar:stuck ${stuck}`);}
+}
+/** area-ride: queue jobs not started yet, urgent first (stable); a started job keeps its place (its slots are half filled). */
+function urgentFirst(){const head=S.queue.filter(j=>j.k>0),rest=S.queue.filter(j=>j.k===0);const u=rest.filter(j=>S.urgent.has(j.pack)),o=rest.filter(j=>!S.urgent.has(j.pack));S.queue=[...head,...u,...o];}
 function youngPacks(t:number){const y=new Set<string>();for(const [id,at] of S.filledAt)if(t-at<MIN_RES_MS)y.add(id);return y;}
 function residentArr(){let n=0;for(const id of S.resident)n+=S.byId.get(id)?.arr??0;return n;}
-function startFetch(id:string){
- const m=S.m;if(!m)return;S.pending.add(id);const t0=now();
+function startFetch(id:string,urg=false){
+ const m=S.m;if(!m)return;S.pending.add(id);const t0=now();alog('start',`${id}${urg?' !':''} p${S.pending.size} q${S.queue.length}`);
  fetchAreaPack(m,id).then((pack:Pack)=>{if(!S.m||S.m!==m){return;}S.stats.bytesIn+=pack.bytes;S.fails.delete(id);
-  S.queue.push({pack:id,chunks:pack.chunks,k:0,done:pack.done});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);kick();},
- (e:unknown)=>{if(S.m!==m)return;S.pending.delete(id);S.stats.fails++;const f=S.fails.get(id)??{n:0,at:0};f.n++;f.at=now()+Math.min(RETRY_MAX_MS,RETRY_MIN_MS*2**(f.n-1));S.fails.set(id,f);
+  S.queue.push({pack:id,chunks:pack.chunks,k:0,done:pack.done});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);alog('got',`${id} ${Math.round(now()-t0)}ms ${pack.chunks.length}c q${S.queue.length}`);if(areaRide()&&S.queue.length>1)urgentFirst();kick();},
+ (e:unknown)=>{if(S.m!==m)return;S.pending.delete(id);S.stats.fails++;alog('fail',id);const f=S.fails.get(id)??{n:0,at:0};f.n++;f.at=now()+Math.min(RETRY_MAX_MS,RETRY_MIN_MS*2**(f.n-1));S.fails.set(id,f);
   beacon(('area:retry '+id+' '+f.n+' '+String((e as Error)?.message??e)).slice(0,72));});
 }
 function kick(){if(S.raf||typeof requestAnimationFrame!=='function'){if(typeof requestAnimationFrame!=='function')while(S.queue.length)uploadSlice(Infinity);return;}S.lastRaf=now();S.raf=requestAnimationFrame(frame);}
 function frame(){
  S.raf=0;if(islandPaused())return;/* rc-area: resumed by the cover listener (startAreaPhase2) */const t=now(),dt=t-S.lastRaf;S.lastRaf=t;
- if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b);if(plan.skip)S.skips++;else{S.skips=0;S.beats++;uploadSlice(plan.bytes,plan.ms);}}
+ if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b,areaRide()&&!!S.queue.length&&S.urgent.has(S.queue[0].pack)?URGENT_SKIPS:MAX_SKIPS);if(plan.skip)S.skips++;else{S.skips=0;S.beats++;uploadSlice(plan.bytes,plan.ms);}}
  else if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}
  if(S.queue.length)S.raf=requestAnimationFrame(frame);
 }
@@ -244,10 +276,10 @@ function frame(){
  *  Town not drawing (no frame for 250 ms: a menu, a cover) = every beat is spare. A beat right after Town's frame (since < 0.6 x gap)
  *  is spare: AREA_FILL_MS / AREA_BEAT_BYTES (or less: the pace budget). Otherwise (Town draws in this beat) or a late frame: skip, at
  *  most MAX_SKIPS in a row, then ONE chunk (bytes 1: the first fill of a slice always runs). Pure (tests). */
-export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number}):{skip:boolean;bytes:number;ms:number}{
+export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number},maxSkips=MAX_SKIPS):{skip:boolean;bytes:number;ms:number}{
  const spare=since>=250||since<Math.max(4,gap*.6),late=dt>LATE_FRAME_MS;
  if(spare&&!late)return {skip:false,bytes:Math.min(b.bytes,AREA_BEAT_BYTES),ms:Math.min(b.ms,AREA_FILL_MS)};
- if(skips<MAX_SKIPS)return {skip:true,bytes:0,ms:0};
+ if(skips<maxSkips)return {skip:true,bytes:0,ms:0};
  return {skip:false,bytes:1,ms:AREA_FILL_MS};
 }
 /** rc-area: with `fl_pace=1` a phase-2 frame stays inside fl_pace's per-frame upload budget (lib/graphics/paceBudget.ts: bytes per slice
@@ -264,7 +296,7 @@ export function uploadSlice(budget:number,ms=Infinity){
  while(S.queue.length&&used<budget&&inTime()){const job=S.queue[0];
   while(job.k<job.chunks.length&&used<budget&&inTime()){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
    if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;S.popLog.push([c.key,job.pack,Math.round(Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]),Math.round(now())]);if(S.popLog.length>40)S.popLog.shift();}}}
-  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;if(job.done)finished.push(job.done);}}
+  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;alog('up',`${job.pack}${S.urgent.has(job.pack)?' !':''} q${S.queue.length}`);if(job.done)finished.push(job.done);}}
  if(used)api.flush();
  // the pack's decode buffer goes back to the pool only after the flush (upload + free + unview: no array views it any more)
  for(const f of finished)try{f();}catch{/* pool */}
