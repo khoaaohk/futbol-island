@@ -180,6 +180,9 @@ type MoveDef={
   /** (dec4g, with `flow`) The root's travel velocity at p 0 (start frame, m/s, side +1): the move starts mid-jog. The host runs a
    *  lead-in before p 0 at this velocity (skillLeadIn), so the bean arrives already running and the ball already rolling. */
   entryV?:[number,number];
+  /** (roulette2, Dec 5 2026) a move that starts from rest (no entryV) but warms up IN its own p 0 pose (skillLeadIn returns the start
+   *  point, standing): the keyed arms (armS / armO / armRun) own frame 0, so the rest arms never hang over the thighs for a frame */
+  standIn?:true;
   /** (dec4i) Cap on the burst run-out after p 1 (seconds): the clip ends there, still at full speed (skillRunOut). */
   runOut?:number;
   /** (dec4m, "touches in the gait") The run-out's SECOND TOUCH: after p 1 the bean bursts onto the ball (the skillRunOut rule, closing
@@ -487,7 +490,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     // over the ball; armRun owns the run-out (as the scissors: the ball-side arm out and rolled up)
     armS:{w:[0,1],sx:[0,-.8,1,-.8],sz:[0,2,1,2],el:[0,-2.1,1,-2.1]},
     armO:{w:[0,1],sx:[0,-.8,1,-.8],sz:[0,2,1,2],el:[0,-2.1,1,-2.1]},
-    armRun:{sx:-.6,sz:1.85,el:-2.05,amp:.12,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},
+    armRun:{sx:-.6,sz:1.85,el:-2.05,amp:.12,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},standIn:true,
     flow:true,exitV:[-.3,2.2],stops:[.46],tail:{leg:'o',surface:'instep',min:.4,gap:.42,push:.1,after:.25},heading:[0,0,.24,0,.46,2.3562,.81,6.2832,1,6.2832],travelX:[0,0,.24,.03,.46,.1,.64,.17,.81,.3,1,.22],travelZ:[0,0,.24,.27,.46,.62,.64,.85,.81,1.04,1,1.66],
     ball:rollBall(2,0,-.19,.42,0,.8,[[.25,.15,-.9],[.31,.03,-.25],[67/120,-.2,.9],[.58,-.15,1.2],[.6,-.05,1.7],[.63,.6,3.2]]),squash:[[.25,-.4],[67/120,-.4]],
   },
@@ -1124,7 +1127,7 @@ export function skillBall(type:SkillMove,progress:number,side:-1|1,out:{x:number
  *  root on the entry line, (n - i) dt before the start, and faces it along the start heading. False = the move starts from rest
  *  (the host warms the rig standing still). Gate, viewer and tools all call this, so they play the same lead-in. */
 export function skillLeadIn(type:SkillMove,side:-1|1,start:{x:number;z:number;yaw:number},i:number,n:number,dt:number,out:{x:number;z:number;facing:number},scale=1):boolean{
-  const d=MOVES[type],v=d.entryV;if(!v)return false;const t=(n-i)*dt,lx=-v[0]*side*t*scale,lz=-v[1]*t*scale,c=Math.cos(start.yaw),s=Math.sin(start.yaw);
+  const d=MOVES[type],v=d.entryV??(d.standIn?[0,0]:undefined);if(!v)return false;const t=(n-i)*dt,lx=-v[0]*side*t*scale,lz=-v[1]*t*scale,c=Math.cos(start.yaw),s=Math.sin(start.yaw);
   out.x=start.x+lx*c+lz*s;out.z=start.z-lx*s+lz*c;out.facing=start.yaw+(d.heading?d.heading[1]:0)*side;return true;
 }
 /** Start-frame point → world, for a move that started at (x, z) facing `yaw` (the rig's heading convention). */
