@@ -573,8 +573,15 @@ const MOVES:Record<SkillMove,MoveDef>={
     // (dec4r item 2, audit dec4e: the arm out to the side lay across the top of the ball at the cut, from the rear quarter) the
     // ball-side arm COUNTER-SWINGS BACK as that leg reaches across and pushes out (shoulder back .5-.75, close to the body), out
     // again for balance in the push-off: framecheck o (arm / hand / body over the ball at the touches) 14-17 % -> 0 %
-    armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.3,.5,.45,.75,.62,.6,.8,.35],sz:[0,.25,.3,.2,.45,.15,.62,.3,.8,.3],el:[0,-1.2,.42,-1.1,.62,-1.4]},
-    armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.4,-.3,.62,-.5,.8,-.3],sz:[0,.25,.42,.45,.62,.35],el:[0,-1.2,.42,-1.0,.62,-1.5]},
+    // (dec4s, audit dec4f: that arm hung straight down beside the kicking leg to knee height, pink like the tights: a THIRD LEG at
+    // phone size, and its hand on the ball's edge at p .35-.37) from foot-lift to push-off the ball-side arm is BENT ~85 deg and held
+    // OUT to the side (sz 1.2-1.3), hand 14-23 cm above the hip (waist to chest), >= 0.5 m from the ball, clear of the ball's and
+    // the kicking leg's silhouettes on screen (framecheck ow / hh). Not BACK: the elbow is a forward hinge, so with the upper arm swung
+    // back the forearm points down and the hand drops to the hip and over the leg from the rear-quarter camera; the torso's counter-yaw
+    // carries the shoulders instead. Run-out (.62-1): both arms swing bent and opposite to the legs (free arm back as its leg strides),
+    // fading into the gait's swing by p 1 (it held the free arm stiff forward .45-.95)
+    armS:{w:[0,0,.15,1,.8,1,1,0],sx:[0,0,.22,.1,.36,-.05,.5,-.5,.58,-.45,.68,.1,.85,-.5],sz:[0,.25,.22,1.25,.36,1.3,.5,1.25,.58,1.2,.68,.7,.8,.25],el:[0,-1.2,.22,-1.45,.36,-1.5,.5,-1.45,.58,-1.45,.68,-1.6,.85,-1.5]},
+    armO:{w:[0,0,.15,1,.8,1,1,0],sx:[0,0,.4,-.3,.58,-.55,.85,.45],sz:[0,.25,.42,.45,.62,.3,.85,.25],el:[0,-1.2,.42,-1.0,.6,-1.45,.85,-1.4]},
     flow:true,runOut:.3,entryV:[0,2.5],exitV:[1.87,1.49],tail:{leg:TL.outsideCut[0],surface:'instep',min:.45,push:.5,gap:.5},heading:[0,0,.4,0,.44,.2,.56,.8,1,.9],travelX:[0,0,.4,.04,.52,.1,1,.6],travelZ:[0,0,.1,.24,.2,.42,.3,.53,.4,.6,.52,.68,1,1.48],
     // (dec4l item 6) take-away 2.86 -> 2.3 m/s at the same ~51 deg: the bean ends ~0.73 m behind it at the clip's end (was 0.87-0.9);
     // runOut .3: the gate's run-out stops before the bean, now closer, would run onto the ball (the viewer ends at p .72, no run-out)
