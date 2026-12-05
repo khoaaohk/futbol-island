@@ -1,0 +1,26 @@
+import type {RuleExtra} from './rules';
+/**
+ * The museum case pages' own sections (Dec 4 2026, owner-delegated decision A: "enrich each exhibit individually with checked facts").
+ * One entry per case page (app/(site)/exhibits/[id]), keyed by exhibit id so scripts/gen-lastmod.cjs sees the change in that page's
+ * fingerprint only. Rendered by the existing GuideParts RuleExtraSection after "The story": what the case means on a pitch today,
+ * 2 to 3 checked facts about the real football history it shows, something a young player can notice or try, and 2 to 3 next pages.
+ * The case data itself (lib/endgame/museum.ts, components/museum/experiences/*) is game data and is not edited.
+ * SOURCES (facts used here and not already on the case): IFAB Laws of the Game (Law 2 the ball: 68-70 cm round, 410-450 g; Law 4:
+ * footwear and shinguards are compulsory, shinguards covered by the socks, no jewellery, a boot lost by accident; Law 13: opponents
+ * 9.15 m from a free kick, attackers 1 m from a wall of three or more since 2019; Law 17: a goal may be scored directly from a corner;
+ * Law 11: the 1925 change from three to two opponents); FIFA (World Cup and Women's World Cup results, the 1970 finals: first World
+ * Cup with yellow and red cards and with substitutes); Wikipedia: "Olympico goal" (Onzari, 1924), "England v Scotland (1873)",
+ * "Squad number (association football)" (Premier League squad numbers and names from 1993-94).
+ */
+const R='/learn/soccer-rules/',T='/learn/soccer-terms/',P='/learn/soccer-positions/',F='/learn/soccer-formations/',D='/learn/soccer-drills/';
+export const EXHIBIT_EXAMPLES:Readonly<Record<string,RuleExtra>>={
+ 'ball-curve':{id:'curve-in-a-match',title:'Curve in a real match: round the wall and straight from a corner',
+  intro:'In a game, spin is how you get the ball round something in the way: a wall at a free kick, or a goalkeeper at the near post. Where the ball starts and which foot strikes it decide which way it bends.',
+  head:['Set piece','What the Laws say','How curve helps'],
+  rows:[['Free kick near the box','The wall must stand at least 9.15 m (10 yards) from the ball (Law 13)','The ball starts outside the end of the wall and bends back in'],
+   ['Free kick with a wall of three or more','Since 2019, attackers must stay at least 1 m from that wall','The kicker cannot hide a teammate in the wall, so the curve has to do the work'],
+   ['Corner kick','A goal can be scored straight from a corner (Law 17)','An inswinger bends towards the goal; the keeper has to come and catch it']],
+  paras:['That last row is old history too. The Laws first allowed a goal straight from a corner in 1924, and that same year Argentina’s Cesáreo Onzari scored one against Uruguay, the Olympic champions. That is why Spanish speakers still call it a gol olímpico.',
+   'Try it: a right-footed player who strikes with the inside of the foot bends the ball from right to left. Take five corners from the left side and five from the right, and notice which side makes the ball swing in towards the goal and which makes it swing away.'],
+  links:[{path:T+'free-kick-wall',name:'Free kick wall: how far away it stands'},{path:R+'corner-kick',name:'Corner kick rule'},{path:'/games/soccer-free-kick-game',name:'Free kick game: bend it round the wall'}]},
+};
