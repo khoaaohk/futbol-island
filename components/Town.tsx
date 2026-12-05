@@ -1552,6 +1552,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
      // lag_fps60 (DARK, FPS60-DEC4.md; lib/town/fps60.ts): 60 fps on eligible phones with a governor; split rate (townsfolk on even frames, the shadow map on odd ones).
      const f60=lagOn('fps60')?(()=>{let q:URLSearchParams;try{q=new URLSearchParams(window.location.search);}catch{q=new URLSearchParams();}
        const v=fps60Eligible({ua:navigator.userAgent,w:screen.width,h:screen.height,reducedMotion:window.matchMedia('(prefers-reduced-motion: reduce)').matches,extra:q.get('fps60_class')});
+       {const hv=q.get('fps60_heavy');if(hv!==null)for(const k of Object.keys(FPS60_HEAVY))FPS60_HEAVY[k]=hv.split(',').includes(k);}/* phone A/B: `&fps60_heavy=swim,dive` = only those scenes stay at 30 (default: FPS60_HEAVY) */
        const gov=new Fps60Governor(l=>beacon(l),q.get('fps60_force')==='1'&&v.ok,v.ok?'':`${v.why}${v.cls?' '+v.cls:''}`);beacon(v.ok?`fps60:class ${v.cls}`:`fps60:off ${gov.why}`);setActiveFps60(gov);disposers.add(()=>setActiveFps60(null));
        const R=4096,rec={t:new Float64Array(R),iv:new Float32Array(R),wk:new Float32Array(R),on:new Uint8Array(R),n:0};
        const o={gov,meter:new RafMeter(),split:q.get('fps60_split')!=='0',npc60:q.get('fps60_npc')==='60',sh:q.get('fps60_sh'),parity:0,npcAcc:0,npcDt:0,fast:true,px0:-1,wasOn:false,rec,
