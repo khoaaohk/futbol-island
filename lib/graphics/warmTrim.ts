@@ -38,7 +38,7 @@ export function wtBudgetMs(q?:string,def=WT_BUDGET_MS):number{
  let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
  let v:string|null=null;try{v=new URLSearchParams(s).get('wt_budget');}catch{v=null;}if(!v||!/^\d+$/.test(v))return def;return Math.max(250,Math.min(10000,+v));
 }
-export const WT_BUDGET3_MS=400,WT_LEAD_BOOST_S=6,WT_BOOST_SPEED=35,WT_DEST_MS=600,WT_DEST_PER_FRAME=2,WT_DEST_IN_FLIGHT=6,WT_BUDGET_MS=1500,WT_SIFT_MS=6,WT_SIFT_PLAY_MS=1,WT_A_MS=60000,WT_LOG_MS=180000,WT_NEAR_M=150,WT_LEAD_S=3,WT_CHECK_MS=500,WT_BEAT_MS=36,WT_IN_FLIGHT=2,WT_GAP_FRAMES=2;
+export const WT_TELEPORT_SPEED=150,WT_BUDGET3_MS=400,WT_LEAD_BOOST_S=6,WT_BOOST_SPEED=35,WT_DEST_MS=600,WT_DEST_PER_FRAME=2,WT_DEST_IN_FLIGHT=6,WT_BUDGET_MS=1500,WT_SIFT_MS=6,WT_SIFT_PLAY_MS=1,WT_A_MS=60000,WT_LOG_MS=180000,WT_NEAR_M=150,WT_LEAD_S=3,WT_CHECK_MS=500,WT_BEAT_MS=36,WT_IN_FLIGHT=2,WT_GAP_FRAMES=2;
 
 const matsOf=(o:T.Object3D):T.Material[]=>{const m=(o as T.Mesh).material;return !m?[]:Array.isArray(m)?m:[m];};
 /** The program's name for the table: the item's material name (= three's program name), else its first named ancestor; depth twins `D:<caster>`. */

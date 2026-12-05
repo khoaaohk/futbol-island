@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
+import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -295,8 +295,11 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   where(p,flags,speed,dt){
    if(disposed||!trim||holdEnd<0)return;const t=now(),late=dt!==undefined&&dt>WT_BEAT_MS,calm=!late&&wtLastDt<=WT_BEAT_MS;wtLastDt=dt??0;
    // releases: the place / mode is approached (checked every WT_CHECK_MS; one array walk over the parked items)
+   // round 2 (=3): a teleport / map arrival reads as thousands of m/s for a frame: x 3-6 s of lead released everything (headless: 93 items
+   // at the stadium arrival); above WT_TELEPORT_SPEED the speed counts as 0 (the destination warm covers map travel)
+   const sp=trim==='3'&&speed>WT_TELEPORT_SPEED?0:speed;
    if(parkedL.length&&t-wtCheckAt>=WT_CHECK_MS){wtCheckAt=t;const hits:Record<string,number>={};
-    for(let i=parkedL.length-1;i>=0;i--){const x=parkedL[i];const go=x.trig==='near'?!!x.place&&wtNear(p,x.place,speed,trim==='3'):wtModeHit(x.trig,flags);
+    for(let i=parkedL.length-1;i>=0;i--){const x=parkedL[i];const go=x.trig==='near'?!!x.place&&wtNear(p,x.place,sp,trim==='3'):wtModeHit(x.trig,flags);
      if(go){parkedL.splice(i,1);qR.push(x.it);wtReleased++;hits[x.trig]=(hits[x.trig]||0)+1;}}
     for(const k in hits)beacon(`wt:rel ${k} ${hits[k]}`);}
    // round 2 (=3): a map-travel destination: its items a few per frame for WT_DEST_MS (the "Loading area" moment), calm or not
