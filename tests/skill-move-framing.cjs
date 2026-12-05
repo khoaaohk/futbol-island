@@ -25,7 +25,7 @@
 //  al (dec4t, audit dec4g: the outside cut's forearm across the lifted thigh p .50-.80 read as an extra leg) on EVERY frame: each forearm +
 //     hand vs every leg capsule on screen <= 5 % of its area unless that hand is above its hip on screen; from p .45 to .85 >= 0.25
 //     forearm widths between each forearm and either thigh. Gated on AL_GATED (the outside cut) where the move's arm keys drive the
-//     arm (skillArmWeight >= .5); the rig's run gait (lead-in, run-out, hold) and the other four moves are reported. AL=1: per-frame rows
+//     arm (skillArmWeight = 1); the rig's run gait (lead-in, run-out, hold) and the other four moves are reported. AL=1: per-frame rows
 //  s  (dec4r) loops + foot switches in the viewer's own camera controller (see session)
 //  i2 on any frame, at most 3 % of the ball's disc over a ghost drawn at > 10 %. The ghost is the DRAWN mesh (ghostDefender.ts),
 //     its weight = the viewer's thinning (ghostFade) x its fade-out after the take-away (ghostOut)
@@ -161,14 +161,14 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows,arc){/* arc: p -> [
   //    boot r .075) projected as screen capsules; the share of the forearm + hand's screen area inside any leg's silhouette <= 5 %, except
   //    while that hand is above its own hip joint's screen height (a running arm swing passing the hip); and from p .45 to .85 the
   //    screen gap between each forearm + hand and either thigh >= 0.25 forearm widths (no exception). Gated on the frames the move's
-  //    own arm keys drive (skillArmWeight >= .5 on that arm); where the rig's run gait drives it (lead-in, the hand-over into the
-  //    run-out, run-out, hold: the 'normal running arm swing', the game's gait, not library code) it is measured and REPORTED as 'gait'
+  //    own arm keys fully drive (skillArmWeight = 1 on that arm); where the rig's run gait drives it or is blended in (lead-in, the
+  //    0.15 s hand-over after p 1, run-out, hold: the 'normal running arm swing', the game's gait, not library code) it is measured and REPORTED as 'gait'
   {const sd=(P,A,B)=>{const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,u=L2>1e-9?Math.max(0,Math.min(1,((P.x-A.x)*dx+(P.y-A.y)*dy)/L2)):0;return Math.hypot(P.x-A.x-u*dx,P.y-A.y-u*dy);};
    const legs=['left','right'].flatMap(s=>{const h=J[s+'-hip'],k=J[s+'-knee'],a=J[s+'-ankle'],b=boot(s+'-ankle');return [[px(h),px(k),rpx(h.clone().lerp(k,.5),.085),s+' thigh'],[px(k),px(a),rpx(k.clone().lerp(a,.5),.065),s+' shin'],[px(b),px(b),rpx(b,.075),s+' boot']];});
    for(const as of ['left','right']){const E=px(J[as+'-elbow']),H=px(J[as+'-hand']),rf=rpx(J[as+'-elbow'].clone().lerp(J[as+'-hand'],.5),.048),rh=rpx(J[as+'-hand'],.05),st=rf/5;
     let n=0,inn=0;const x0=Math.min(E.x-rf,H.x-rh),x1=Math.max(E.x+rf,H.x+rh),y0=Math.min(E.y-rf,H.y-rh),y1=Math.max(E.y+rf,H.y+rh);
     for(let X=x0;X<=x1;X+=st)for(let Y=y0;Y<=y1;Y+=st){const P={x:X,y:Y};if(sd(P,E,H)>rf&&Math.hypot(X-H.x,Y-H.y)>rh)continue;n++;if(legs.some(([A,B,r])=>sd(P,A,B)<=r))inn++;}
-    const ov=n?inn/n:0,up=H.y<px(J[as+'-hip']).y,role=as===kickAt(f.p)?'ball-side':'free',gait=S.skillArmWeight(type,as===(side<0?'left':'right')?'s':'o',f.p)<.5;
+    const ov=n?inn/n:0,up=H.y<px(J[as+'-hip']).y,role=as===kickAt(f.p)?'ball-side':'free',gait=S.skillArmWeight(type,as===(side<0?'left':'right')?'s':'o',f.p)<.999;
     if(gait){if(!up&&ov>(res.agMax??0)){res.agMax=ov;res.agP=f.p;}if(!up&&ov>.05)res.agN=(res.agN??0)+1;}
     else{if(!up&&ov>res.alMax){res.alMax=ov;res.alP=f.p;res.alS=`${role} ${as}`;}if(!up&&ov>.05)res.al.push(`${f.p.toFixed(3)}(${role} ${(ov*100).toFixed(0)}%)`);}
     if(f.p>=.45-1e-9&&f.p<=.85+1e-9){let g=Infinity,who='';for(const [A,B,r,nm] of legs){if(!nm.endsWith('thigh'))continue;for(let u=0;u<=1.001;u+=.1){const P={x:E.x+(H.x-E.x)*u,y:E.y+(H.y-E.y)*u},gg=(sd(P,A,B)-r-(u>.99?Math.max(rf,rh):rf))/(2*rf);if(gg<g){g=gg;who=nm;}}}
