@@ -13,7 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {MOVE_CAM,camAngles,clipEnd,type View} from './moveCams';
+import {MOVE_CAM,camAngles,clipEnd,ghostFade,type View} from './moveCams';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
  * one skill move (lib/graphics/skillMoves.ts) on a small grass disc, with the ball, a blob shadow, a ball-path trail, the touch
@@ -272,12 +272,10 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=dg.wide=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;ghostDef.fade(ghostOn?ghostCover():0);};
   // (dec4i, audit V3) How much the ghost hides the move from the camera, 0..1, a continuous function of this frame's geometry (a
   // still or a seek gives the same value): the ghost is nearer the camera than the bean / ball and its body overlaps them on screen.
-  const _gc=new T.Vector3(),_gp=new T.Vector3(),_gq=new T.Vector3();
-  const ghostCover=()=>{if(!ghost)return 0;camera.updateMatrixWorld();_gc.set(dg.x*sd,.75,dg.z);ghost.getWorldPosition(_gc);_gc.y=.75;
-   const dG=_gc.distanceTo(camera.position),tx=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect,half=.42/(Math.max(.5,dG)*tx);_gp.copy(_gc).project(camera);let k=0;
-   for(const [x,y,z] of [[rig.root.position.x,.45,rig.root.position.z],[bp.x,bp.y,bp.z]]){_gq.set(x,y,z);const dB=_gq.distanceTo(camera.position);_gq.project(camera);
-    const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,camera.aspect)*.6)/half,sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
-    k=Math.max(k,sm(1.35,.75,nd)*sm(-.05,.35,dB-dG));}return k;};
+  const _gc=new T.Vector3();
+  const _gb=[new T.Vector3(),new T.Vector3(),new T.Vector3()];
+  const ghostCover=()=>{if(!ghost)return 0;camera.updateMatrixWorld();ghost.getWorldPosition(_gc);_gc.y=.75;
+   _gb[0].set(rig.root.position.x,.4,rig.root.position.z);_gb[1].set(rig.root.position.x,1,rig.root.position.z);_gb[2].set(bp.x,bp.y,bp.z);return ghostFade(camera,_gc,_gb);};
 
   // ---------------------------------------------------------------- camera: orbit around the move's middle
   const target=new T.Vector3(-.03,.8,-.05),goalT=target.clone();const _shotA=new T.Vector3(),_shotB=new T.Vector3();let theta=Math.PI/2,phi=1.08,radius=4.1,maxR=7.5,curView:View=view;const goal={theta,phi,radius};let gliding=false;

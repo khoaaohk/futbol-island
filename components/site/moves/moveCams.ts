@@ -1,3 +1,4 @@
+import {Vector3,type PerspectiveCamera as Camera} from 'three';
 import {SKILL_MOVES,type SkillMove} from '@/lib/graphics/librarySkillMoves';
 /** The viewer's camera views (shared by SkillMoveViewer and the off-screen visibility tool, so both use the same numbers). */
 export type View='front'|'side'|'behind'|'top';
@@ -19,3 +20,13 @@ export const camAngles=(move:SkillMove|undefined,v:View,sd:number,solo=false)=>{
 export const CLIP_TAIL_S=.25;
 export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];if(!s?.ball||!s.contacts.length||!s.steps?.length||!MOVE_CAM[move])return 1;
  const last=s.contacts[s.contacts.length-1].p,lastStep=s.steps[s.steps.length-1].p;return Math.min(1,Math.max(last+CLIP_TAIL_S/s.seconds,lastStep+.06));};
+/** (dec4l item 3c, audit dec4c P3 "the ghost overlaps the key beat in 4 of 5 default views") How much the ghost defender hides the
+ *  move on screen, 0..1 (1 = thin it to a faint outline): its silhouette (centre `g` at 0.75 m, ~0.42 m half-width) overlaps the
+ *  bean's legs, the bean's body or the ball (`pts`) in this camera, WHETHER IT STANDS NEARER THE CAMERA OR BEYOND (the dec4i rule
+ *  only thinned it when nearer, so it stayed solid behind the bean's torso in the body feint's sell). A continuous function of the
+ *  frame's geometry, so stills, seeks and the visibility tool agree. */
+export function ghostFade(cam:Camera,g:Vector3,pts:readonly Vector3[]):number{
+ const dG=g.distanceTo(cam.position),tx=Math.tan(cam.fov/2*Math.PI/180)*cam.aspect,half=.42/(Math.max(.5,dG)*tx);_gp.copy(g).project(cam);let k=0;
+ const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
+ for(const q of pts){_gq.copy(q).project(cam);const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,cam.aspect)*.6)/half;k=Math.max(k,sm(1.45,.85,nd));}return k;}
+const _gp=new Vector3(),_gq=new Vector3();

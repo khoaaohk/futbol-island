@@ -878,20 +878,20 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // the defender recovers and chases late, facing the way the attacker went.
   cruyffTurn:{keys:[[0,-.4,1.6,PI+.12,'set'],[.16,-.3,1.3,PI+.12,'set'],[.3,-.1,1,PI+.75,'lunge'],[.46,-.14,1.06,PI+.75,'lunge'],[.62,-.2,1.05,PI,'set'],[.78,-.18,.9,PI,'chase'],[1,-.12,.6,PI,'chase']]},
   // square on, waiting: bites on the step-over (weight to the fake side), then turns late and chases the other way.
-  stepover:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.77,PI,'set'],[.42,.2,1.78,PI-.05,'lean+'],[.6,.24,1.8,PI,'lean+'],[.7,.18,1.9,PI+.4,'set'],[.82,.12,2.2,PI+1.1,'chase'],[1,.1,2.27,PI+1.3,'chase']]},
+  stepover:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.85,PI,'set'],[.42,.2,1.85,PI-.05,'lean+'],[.6,.24,1.84,PI,'lean+'],[.78,.2,2.02,PI+.4,'set'],[.88,.14,2.24,PI+1.1,'chase'],[1,.1,2.27,PI+1.3,'chase']]},
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
   // hits nothing; the defender recovers and chases late.
   dragBack:{keys:[[0,.08,1.75,PI,'set'],[.18,.12,1.14,PI,'set'],[.3,.12,1.04,PI,'set'],[.42,.12,1.04,PI,'lunge'],[.5,.12,1.04,PI,'lunge'],[.62,.1,1.02,PI,'set'],[.75,.05,.92,PI,'chase'],[1,0,.55,PI,'chase']]},
   // closes in from the front, on the outside of the cutting foot, and reaches for the ball; the cut takes it inside, away
   // from the reach; the defender overruns, turns late and chases across.
-  insideCut:{keys:[[0,.5,2.44,PI+.3,'set'],[.25,.48,1.84,PI+.3,'set'],[.42,.45,1.6,PI,'lunge'],[.5,.45,1.59,PI,'lunge'],[.6,.45,1.62,PI+.6,'set'],[.78,.48,1.86,PI+1,'chase'],[1,.4,2.1,PI+1.2,'chase']]},
+  insideCut:{keys:[[0,.5,2.44,PI+.3,'set'],[.25,.48,1.84,PI+.3,'set'],[.42,.47,1.6,PI,'lunge'],[.5,.47,1.59,PI,'lunge'],[.6,.45,1.62,PI+.6,'set'],[.78,.48,1.86,PI+1,'chase'],[1,.4,2.1,PI+1.2,'chase']]},
   // square on: leans with the shoulder dip (weight to the fake side), then turns late and chases the other way.
-  bodyFeint:{keys:[[0,0,2.05,PI,'set'],[.2,0,1.82,PI,'set'],[.38,.16,1.55,PI-.05,'lean+'],[.52,.2,1.56,PI,'lean+'],[.64,.18,1.78,PI+.4,'set'],[.82,-.02,2.08,PI+1.2,'chase'],[1,-.12,2.24,PI+1.3,'chase']]},
+  bodyFeint:{keys:[[0,0,2.05,PI,'set'],[.2,0,1.82,PI,'set'],[.38,.16,1.55,PI-.05,'lean+'],[.56,.2,1.56,PI,'lean+'],[.74,.16,1.84,PI+.4,'set'],[.86,-.02,2.1,PI+1.2,'chase'],[1,-.12,2.24,PI+1.3,'chase']]},
   // backing off: retreats, leans with the fake (the foot lands on the far side, −x), then turns late and chases to +x.
   scissors:{keys:[[0,0,1.7,PI,'set'],[.3,0,1.32,PI,'set'],[.43,-.18,1.2,PI+.05,'lean-'],[.56,-.22,1.2,PI,'lean-'],[.67,-.15,1.3,PI-.4,'set'],[.84,.05,1.75,PI-1.1,'chase'],[1,.15,2.05,PI-1.25,'chase']]},
   // steps in to tackle: closes from the front on the ball's side and stabs a foot at it; the first touch has already taken the ball
   // across and the second one past it, so the defender is left stuck on the wrong side, turns late and chases across.
-  croqueta:{keys:[[0,.32,2.07,PI,'set'],[.18,.32,1.82,PI,'set'],[.32,.3,1.58,PI+.1,'lunge'],[.46,.3,1.56,PI+.1,'lunge'],[.6,.32,1.72,PI+.4,'set'],[.8,.3,1.82,PI+1.1,'chase'],[1,.4,1.92,PI+1.4,'chase']]},
+  croqueta:{keys:[[0,.32,2.07,PI,'set'],[.27,.32,1.78,PI,'set'],[.38,.3,1.57,PI+.1,'lunge'],[.5,.3,1.56,PI+.1,'lunge'],[.64,.32,1.74,PI+.4,'set'],[.8,.3,1.82,PI+1.1,'chase'],[1,.4,1.92,PI+1.4,'chase']]},
   // presses you close from the front, on the side away from the spin, and stabs a foot at the ball as the sole takes it; the
   // spin puts the attacker's back between them and the ball, then the attacker comes out on the other side and goes past; the
   // defender turns late and chases.
@@ -908,7 +908,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   nutmeg:{keys:[[0,.07,1.95,PI,'set'],[.22,.07,1.66,PI,'wide'],[.74,.06,1.55,PI,'wide'],[.86,.2,1.6,PI-1.2,'set'],[1,.55,1.85,PI-2.3,'chase']]},
   // comes from the inside (the other foot's side) to close the middle and reaches for the ball; the outside of the foot pushes
   // it away from the reach, to the open side; stuck on the reaching leg, the defender turns late and chases behind.
-  outsideCut:{keys:[[0,-.55,2.34,PI-.3,'set'],[.22,-.42,1.86,PI-.2,'set'],[.3,-.18,1.62,PI-.1,'lean+'],[.37,-.16,1.5,PI-.2,'lean+'],[.44,-.24,1.64,PI-.3,'lunge'],[.51,-.2,1.58,PI-.42,'lunge'],[.58,-.24,1.66,PI-.5,'set'],[.64,-.12,1.62,PI-.6,'set'],[.8,-.06,1.8,PI-1.2,'chase'],[1,-.04,2,PI-1.4,'chase']]},
+  outsideCut:{keys:[[0,-.55,2.34,PI-.3,'set'],[.22,-.42,1.86,PI-.2,'set'],[.3,-.24,1.76,PI-.1,'lean+'],[.37,-.2,1.53,PI,'set'],[.44,-.28,1.7,PI-.3,'lunge'],[.51,-.24,1.63,PI-.42,'lunge'],[.58,-.24,1.66,PI-.5,'set'],[.64,-.12,1.62,PI-.6,'set'],[.8,-.06,1.8,PI-1.2,'chase'],[1,-.04,2,PI-1.4,'chase']]},
 };
 for(const k of Object.keys(DEFENDERS) as SkillMove[])MOVES[k].spec.defender=DEFENDERS[k];
 // (dec4d) `wide`: square-on, ankles .92 m apart, hips up: the stance a nutmeg needs; the `set` stance is staggered and
