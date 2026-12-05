@@ -6,7 +6,10 @@ export type View='front'|'side'|'behind'|'top';
  *  `end`: (dec4l) the viewer's clip ends at this move progress (a freeze + fade, no run-out); undefined = play to p 1 + run-out. */
 export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number;
  /** (dec4o) the phone follow window's top (m) for this move (default FOLLOW_TOP, the hips): croqueta frames the whole bean (head in) */
- top?:number};
+ top?:number;
+ /** (dec4r item 3) a gentle camera move during the clip, on the phone's default view only: from progress p0 to p1 (smoothstep) the
+  *  view angles turn by dt (mirrored with the foot, like adj) and dphi; held before p0 and after p1 (camArc) */
+ arc?:{p0:number;p1:number;dt:number;dphi:number}};
 // (dec4l item 4) Defaults re-chosen with resume-dec4l/tools/visible.cjs (504 cameras: 3 views x 7 swings x 3 heights, both feet): the
 // camera with the most ball + contact-boot visible over the key frames at phone size, minus the defender drawn over the legs.
 // Step-over Side (Behind hid half the ball behind the legs .46-.60); croqueta a high Side (the Front ghost sat on touch 1);
@@ -20,11 +23,16 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
 // the kicking side (the outside of the boot faces it), step-over and body feint a rear quarter on the other side (the take-away is
 // the other boot's outside), inside cut from behind (the inside of the boot faces the ball, the ball beyond it). Search tables:
 // _recovery-nov20/skill-moves/resume-dec4p/search/.
-export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'behind',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35},behind:{dt:1.23,phi:.6}}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:.75,phi:1.35},behind:{dt:1.23,phi:.6}},arc:{p0:.3016,p1:.5556,dt:.7,dphi:.1}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 export const BEHIND={dt:.2,phi:.86};
+// (dec4r item 3, audit dec4e: croqueta "a big egg on short legs" from high behind, knock 1's boot not seen) croqueta: a LOW FRONT
+// quarter on the side the knock travels from (front dt .75, phi 1.35: ~13 deg above the grass, a player's proportions) that turns
+// gently (arc: 40 deg round toward the side + 6 deg lower, smoothstep from knock 1 to knock 2): knock 1's inside surface meeting the
+// ball is seen from the front quarter, knock 2's and the run-out touch from the side. No single view shows both knocks low: the
+// two inside surfaces face opposite ways and from the front the ball hides one boot (search: resume-dec4r/croqueta-search.txt).
 /** The base angles of a view (theta round the move's start frame, phi from straight up), before a move's `adj`. */
 export const viewBase=(v:View,sd:number)=>v==='front'?{theta:0,phi:1.1}:v==='side'?{theta:sd*Math.PI/2,phi:1.08}:v==='behind'?{theta:Math.PI,phi:1.05}:{theta:sd*.35,phi:.16};
 export const camAngles=(move:SkillMove|undefined,v:View,sd:number,solo=false)=>{const a=viewBase(v,sd),cam=move&&!solo?MOVE_CAM[move]:undefined;
@@ -71,3 +79,7 @@ export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[mov
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
  *  follow window's height (m): the grass to the hips, so legs + ball fill the frame and the head may crop (was 1.45, the shoulders). */
 export const FOLLOW_TOP=.8;
+const _arc0=[0,0] as const;
+/** (dec4r item 3) the clip's camera move at progress p (MOVE_CAM arc): [dtheta, dphi] added to the default view's angles on a phone */
+export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):readonly [number,number]{const c=move?MOVE_CAM[move]:undefined,a=c?.arc;if(!a||v!==c!.view)return _arc0;
+ const u=Math.min(1,Math.max(0,(p-a.p0)/Math.max(1e-6,a.p1-a.p0))),k=u*u*(3-2*u);return [sd*a.dt*k,a.dphi*k];}

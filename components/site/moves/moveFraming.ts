@@ -33,12 +33,15 @@ function centre(S:readonly FrameSample[],i0:number,i1:number,tv:number,th:number
   out.addScaledVector(_u,((ny0+ny1)/2-(sf.lo+sf.hi)/2)*tv*r).addScaledVector(_r,((nx0+nx1)/2)*th*r);}
 }
 /** The camera path for view angles (theta, phi), vertical fov tan `tv`, aspect, safe band. W = smoothing half-window (frames). */
-export function beanPath(S:readonly FrameSample[],theta:number,phi:number,tv:number,aspect:number,sf:Safe,W=12):CamPath{
+/** (dec4r item 3) `arc`: a per-frame offset of the view angles (frame i -> [dtheta, dphi]; moveCams.camArc), for a camera that moves
+ *  gently during the clip; each frame's centre and radius are solved in that frame's own camera. */
+export function beanPath(S:readonly FrameSample[],theta:number,phi:number,tv:number,aspect:number,sf:Safe,W=12,arc?:(i:number)=>readonly [number,number]):CamPath{
  const n=S.length,th=tv*aspect,cx=new Float32Array(n),cy=new Float32Array(n),cz=new Float32Array(n),r=new Float32Array(n);if(!n)return {n,cx,cy,cz,r};basis(theta,phi);
- const w=4;for(let i=0;i<n;i++){centre(S,Math.max(0,i-w),Math.min(n-1,i+w),tv,th,sf,_c);cx[i]=_c.x;cy[i]=_c.y;cz[i]=_c.z;}
+ const at=(i:number)=>{if(arc){const a=arc(i);basis(theta+a[0],phi+a[1]);}};
+ const w=4;for(let i=0;i<n;i++){at(i);centre(S,Math.max(0,i-w),Math.min(n-1,i+w),tv,th,sf,_c);cx[i]=_c.x;cy[i]=_c.y;cz[i]=_c.z;}
  const box=(a:Float32Array)=>{const o=new Float32Array(n);for(let i=0;i<n;i++){let s=0,c=0;for(let j=Math.max(0,i-W);j<=Math.min(n-1,i+W);j++){s+=a[j];c++;}o[i]=s/c;}return o;};
  const sx=box(cx),sy=box(cy),sz=box(cz);
- const need=new Float32Array(n);for(let i=0;i<n;i++){_c.set(sx[i],sy[i],sz[i]);need[i]=needR(S,i,i,_c,tv,th,sf);}
+ const need=new Float32Array(n);for(let i=0;i<n;i++){at(i);_c.set(sx[i],sy[i],sz[i]);need[i]=needR(S,i,i,_c,tv,th,sf);}
  const mx=new Float32Array(n);for(let i=0;i<n;i++){let m=0;for(let j=Math.max(0,i-W);j<=Math.min(n-1,i+W);j++)m=Math.max(m,need[j]);mx[i]=m;}
  // the first frames after a reset blend the rig out of its previous state (each loop starts a little differently): 15 % more room
  // at the clip first frame, easing to none by frame 12 (a gentle push-in)
@@ -75,5 +78,5 @@ export function camGlide(c:CamRig,g:CamGoal,goalT:Vector3,dt:number,follow:boole
  if(Math.abs(g.theta-c.theta)+Math.abs(g.phi-c.phi)+Math.abs(g.radius-c.radius)+c.target.distanceTo(goalT)<.002){c.theta=g.theta;c.phi=g.phi;c.radius=g.radius;c.target.copy(goalT);c.gliding=false;}}
 /** the render's follow step (phone): the aim point and the radius are the path's at this frame, every frame */
 export function camFollow(c:CamRig,g:CamGoal,goalT:Vector3){c.target.copy(goalT);c.radius=g.radius;}
-/** the camera position for the rig's angles, radius and aim point */
-export function camPlace(c:CamRig,out:Vector3){const sp=Math.sin(c.phi);return out.set(c.target.x+c.radius*sp*Math.sin(c.theta),c.target.y+c.radius*Math.cos(c.phi),c.target.z+c.radius*sp*Math.cos(c.theta));}
+/** the camera position for the rig's angles (+ the clip's arc offset, camArc), radius and aim point */
+export function camPlace(c:CamRig,out:Vector3,dth=0,dph=0){const t=c.theta+dth,f=c.phi+dph,sp=Math.sin(f);return out.set(c.target.x+c.radius*sp*Math.sin(t),c.target.y+c.radius*Math.cos(f),c.target.z+c.radius*sp*Math.cos(t));}

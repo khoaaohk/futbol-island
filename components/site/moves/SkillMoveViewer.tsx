@@ -13,7 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {MOVE_CAM,camAngles,clipEnd,ghostFade,ghostOut,type View} from './moveCams';
+import {MOVE_CAM,camAngles,camArc,clipEnd,ghostFade,ghostOut,type View} from './moveCams';
 import {SAMPLE_SPHERES,beanPath,camFollow,camGlide,pathAt,safeBand,writeSample,type CamPath,type CamRig,type FrameSample} from './moveFraming';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
@@ -340,10 +340,12 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     c.addScaledVector(up,((y0+y1)/2-(lo+hi)/2)*tv*r).addScaledVector(right,((x0+x1)/2)*th_*r);}
    return {c,r};};
   const viewAngles=(v:View)=>camAngles(move??undefined,v,sd,!!clip);
-  const placeCamera=()=>{const sp=Math.sin(phi);camera.position.set(target.x+radius*sp*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*sp*Math.cos(theta));camera.lookAt(target);};
+  // (dec4r item 3) on a phone the default view's clip arc (moveCams.camArc) turns the camera with the move's progress
+  const placeCamera=()=>{const ar=!clip&&followOn()?camArc(move??undefined,curView,tail>0?END:p,sd):null,th=theta+(ar?ar[0]:0),ph=phi+(ar?ar[1]:0),sp=Math.sin(ph);camera.position.set(target.x+radius*sp*Math.sin(th),target.y+radius*Math.cos(ph),target.z+radius*sp*Math.cos(th));camera.lookAt(target);};
   const setView_=(v:View,snap=false)=>{curView=v;const a=viewAngles(v);let d=a.theta-theta;d=Math.atan2(Math.sin(d),Math.cos(d));goal.theta=theta+d;goal.phi=a.phi;
    const fo=followOn();userK=1;if(fo){const h=el.clientHeight||1,w=el.clientWidth||1,sf=safeBand(w,h,el.querySelector<HTMLElement>('[data-bar]')?.offsetHeight??0),tv=Math.tan(T.MathUtils.degToRad(camera.fov/2));
-    camPath=beanPath(samples,a.theta,a.phi,tv,camera.aspect,sf);tailPath=beanPath(tailSamples,a.theta,a.phi,tv,camera.aspect,sf);goal.radius=followR();maxR=Math.max(7.5,goal.radius*1.6);}
+    /* (dec4r item 3) the clip's camera move (croqueta's gentle arc) is part of the path: each frame solved in its own camera */const mv=move??undefined;
+    camPath=beanPath(samples,a.theta,a.phi,tv,camera.aspect,sf,12,i=>camArc(mv,v,START+i*qS,sd));tailPath=beanPath(tailSamples,a.theta,a.phi,tv,camera.aspect,sf,12,()=>camArc(mv,v,END,sd));goal.radius=followR();maxR=Math.max(7.5,goal.radius*1.6);}
    else{const f=fit(a.theta,a.phi,pts3);goal.radius=f.r;goalT.copy(f.c);maxR=Math.max(7.5,f.r*1.35);}
    if(snap||reduced){theta=goal.theta;phi=goal.phi;radius=goal.radius;target.copy(goalT);placeCamera();gliding=false;}else gliding=true;};
 
