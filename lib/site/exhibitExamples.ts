@@ -32,4 +32,12 @@ export const EXHIBIT_EXAMPLES:Readonly<Record<string,RuleExtra>>={
   paras:['What a young player can notice: the history in the case is about weight and grip. The old nailed leather boots were heavy, so long kicking mattered more than quick touches. Light boots with a choice of soles make it easier to turn and change pace, but only on the surface they were made for.',
    'Try it: before your next practice, check three things. Laces tied in a double knot, shinguards under the socks, and the right soles for the pitch you will play on.'],
   links:[{path:R+'futsal-rules',name:'Futsal rules: playing on a hard court'},{path:R+'referee-signals',name:'Referee signals: what the referee shows'},{path:D+'toe-taps-and-foundations',name:'Toe taps: get used to new boots with the ball'}]},
+ 'first-international-1872':{id:'after-1872',title:'What happened after the first international',
+  intro:'The 0–0 in Glasgow was the start of international football, and the two styles in it, dribbling and passing, are still the choice every player makes on the ball today.',
+  steps:['8 March 1873: the return match was played at the Kennington Oval in London, and England won 4–2.',
+   '1876: Wales played their first international match, against Scotland, so three nations were now playing each other.',
+   '1904: FIFA was founded in Paris to look after football between countries.'],
+  paras:['England lined up with eight forwards, and most of them went after the ball. Scotland spread their players out and passed. You can see the same thing in a 7v7 game today: when five players chase the ball together, the space they leave is where the opponent passes to.',
+   'Try it in your next game: when your team has the ball, count how many teammates are near it. If it is more than two, move away into space, so the ball carrier has someone to pass to. That is the Scottish idea from 1872.'],
+  links:[{path:'/learn/passing-and-support',name:'Passing and support: how to be the free player'},{path:T+'give-and-go',name:'Give-and-go: pass and move in one'},{path:D+'triangle-passing',name:'Triangle passing drill'}]},
 };
