@@ -191,6 +191,8 @@ type MoveDef={
   tail?:{leg:'s'|'o';surface:SkillSurface;push?:number;after?:number;gap?:number;
     /** earliest touch, seconds after p 1 (default TOUCH_MIN): time for the gait to settle and the stride steering to work */
     min?:number;
+    /** (roulette2) the ball's distance ahead of the hips (m, along the bean's facing) when the gait's boot plays it (default TOUCH_GAP) */
+    reach?:number;
     /** touches in the run-out (default 1), each when the ball is TOUCH_GAP ahead again at least `every` s after the last (the same leg: one per stride) */
     n?:number;every?:number;
     /** (dec4n) a steady dribble: the bean holds this speed (m/s) on its line instead of the burst rule */
@@ -491,8 +493,8 @@ const MOVES:Record<SkillMove,MoveDef>={
     armS:{w:[0,1],sx:[0,-.8,1,-.8],sz:[0,2,1,2],el:[0,-2.1,1,-2.1]},
     armO:{w:[0,1],sx:[0,-.8,1,-.8],sz:[0,2,1,2],el:[0,-2.1,1,-2.1]},
     armRun:{sx:-.6,sz:1.85,el:-2.05,amp:.12,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},standIn:true,
-    flow:true,exitV:[-.3,2.2],stops:[.46],tail:{leg:'o',surface:'instep',min:.4,gap:.42,push:.1,after:.25},heading:[0,0,.24,0,.46,2.3562,.81,6.2832,1,6.2832],travelX:[0,0,.24,.03,.46,.1,.64,.17,.81,.3,1,.22],travelZ:[0,0,.24,.27,.46,.62,.64,.85,.81,1.04,1,1.66],
-    ball:rollBall(2,0,-.19,.42,0,.8,[[.25,.15,-.9],[.31,.03,-.25],[67/120,-.2,.9],[.58,-.15,1.2],[.6,-.05,1.7],[.63,.6,3.2]]),squash:[[.25,-.4],[67/120,-.4]],
+    flow:true,exitV:[-.3,2.2],stops:[.46],tail:{leg:'o',surface:'instep',min:.4,gap:.42,push:.1,after:.25,reach:.57},heading:[0,0,.24,0,.46,2.3562,.81,6.2832,1,6.2832],travelX:[0,0,.24,.03,.46,.1,.64,.17,.81,.3,1,.22],travelZ:[0,0,.24,.27,.46,.62,.64,.85,.81,1.04,1,1.66],
+    ball:rollBall(2,0,-.19,.42,0,.8,[[.25,.15,-.9],[.31,.03,-.25],[67/120,-.2,.9],[.58,-.15,1.2],[.6,-.05,1.7],[.63,.6,2.9]]),squash:[[.25,-.4],[67/120,-.4]],
   },
   // Rainbow flick (lambreta): the ball is trapped behind the active heel, the other boot rolls it up the back of the
   // active calf, then the active heel flicks it up and over the head; land, look up and run on to it.
@@ -994,7 +996,7 @@ function solveTail(d:MoveDef){
       const fd=Math.atan2(Math.sin(dir-face),Math.cos(dir-face));face+=Math.max(-RUN_FACE*TAIL_DT,Math.min(RUN_FACE*TAIL_DT,fd));
       const v={bx:bvx,bz:bvz};skillRollTail(v,TAIL_DT);bvx=v.bx;bvz=v.bz;bx+=bvx*TAIL_DT;bz+=bvz*TAIL_DT;t+=TAIL_DT;
       // the touch: the ball TOUCH_GAP ahead of the hips (in the bean's own run direction), on a 1/60 s frame
-      if(hit<0&&t>=(tcs.length?tcs[tcs.length-1]+(tl.every??.6):tl.min??TOUCH_MIN)-1e-9&&Math.abs(t*60-Math.round(t*60))<1e-6&&((bx-x)*Math.sin(face)+(bz-z)*Math.cos(face))<=TOUCH_GAP)hit=t;
+      if(hit<0&&t>=(tcs.length?tcs[tcs.length-1]+(tl.every??.6):tl.min??TOUCH_MIN)-1e-9&&Math.abs(t*60-Math.round(t*60))<1e-6&&((bx-x)*Math.sin(face)+(bz-z)*Math.cos(face))<=(tl.reach??TOUCH_GAP))hit=t;
     }
     return hit;};
   const tcs:number[]=[];
