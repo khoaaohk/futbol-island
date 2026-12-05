@@ -37,7 +37,7 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
  assert.match(c,/renderer\.getViewport\(vp\);const \[w,h\]=stableSize\(vp\.z,vp\.w,renderer\.getPixelRatio\(\)\);/);
  assert.doesNotMatch(c,/getCurrentViewport\(vp\)/);
  assert.match(c,/rtStable\(rtCur,w0,h0\)/);assert.match(c,/beacon\(`rt:resize \$\{s\[0\]\}x\$\{s\[1\]\} \$\{rtResizes\}`\)/);
- assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
+ assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\|wt\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
 });
 
 // ---- switches
@@ -119,7 +119,7 @@ ok('1 wiring: Town makes the wait in the nb hold (card up), pauses the load warm
 
 // ---- item 2: the load warm's pace
 const WQ=tsLoad('lib/graphics/warmQueue.ts'),L2=tsLoad('lib/graphics/load2.ts');
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF});
+const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});
 function fakeLw(pace,latency=300){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[];
  const r={info:{programs},extensions:{has:()=>true},shadowMap:{enabled:false},rt:null,beacons,programs,getRenderTarget:()=>r.rt,setRenderTarget:t=>{r.rt=t;},
