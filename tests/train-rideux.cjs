@@ -105,7 +105,7 @@ console.log('train-rideux camera: ok');
 {assert(R.FADE_NEAR>=.6&&R.FADE_FAR<=1.2&&R.FADE_NEAR<R.FADE_FAR,'0.6 … 1.2 m');
  assert.equal(R.bodyDist(0,1,0,0,0,0),0,'inside the body');assert(Math.abs(R.bodyDist(0,3,0,0,0,0)-(3-1.35))<1e-9,'over the head');assert(Math.abs(R.bodyDist(.9,.8,0,0,0,0)-.9)<1e-9,'beside it');
  assert(R.nearHide(false,.5)&&!R.nearHide(false,.9)&&R.nearHide(true,.9)&&!R.nearHide(true,1.3),'hysteresis');
- const Tn=read('components/Town.tsx');const i=Tn.indexOf('meNearHid=nearHide(meNearHid'),j=Tn.indexOf('renderer.render(scene,camera)');
+ const Tn=read('components/Town.tsx');const i=Tn.indexOf('meNearHid=nearHide(meNearHid'),j=Tn.indexOf('renderer.render(scene,camera)',i)/* the frame's render after the hide (load2 c's frame-0 prime renders earlier in the file, behind the loading card) */;
  assert(i>0&&j>i&&/if\(meNearHid\)player\.root\.visible=false/.test(Tn)&&/if\(kenjiNearHid\)kr\.visible=false/.test(Tn),'Town hides me / Kenji near the camera before the render');}
 console.log('train-rideux fade: ok');
 // 5. the side shot on a station's platform side rises over the station house (a little extra elevation) instead of pulling in

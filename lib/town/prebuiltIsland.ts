@@ -87,7 +87,11 @@ function openPackStream(m:IslandManifest,order?:string[],whole?:IslandManifest):
 /** prebuilt-4 (Dec 1 2026): packs alive at once (fetched + decoded, waiting for chunk-merge). `&pb_ahead=<n>` (1-64) sets it for
  *  measurement. Default 3 (prebuilt-3): 8 was tried (the merge idles ~0.45 s on pack reads) but measured 0.5-1 s SLOWER in Chrome 4x
  *  (the extra decodes run during the builders on the same thread) and held ~12 MB more. */
-function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:packWorkerOn()?WORKER_PACKS_AHEAD:3;}
+function packsAhead():number{try{const v=Number(new URLSearchParams(urlSearch()).get('pb_ahead'));if(v>=1&&v<=64)return Math.round(v);}catch{/* default */}return flFast()?FAST_PACKS_AHEAD:packWorkerOn()?LEAN_PACKS_AHEAD:3;}
+/** load2 (Dec 4 2026, LOAD2-DEC4.md): packfast is ON in the LEAN setting: 3 packs ahead with the worker (real iPhone XS q15-pf-lean x3:
+ *  tap->first 7.3 s vs 7.8 s default, ~0.6 s of decode off the main thread, safe; the full 6 ahead + 2 workers gave no faster load and holds
+ *  more arrays). The full setting stays reachable: `&pp_workers=2&pb_ahead=6`. */
+export const LEAN_PACKS_AHEAD=3;
 /** pack-place: with the worker decoding, packs ahead cost no main-thread time (only their arrays, ~2.5 MB each): 6 (WebKit merge -> ready
  *  140-251 -> 118-160 ms, Chrome 4x pipeline wait 58 ms). */
 export const WORKER_PACKS_AHEAD=6;

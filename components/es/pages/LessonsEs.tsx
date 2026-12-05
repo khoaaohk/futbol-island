@@ -31,6 +31,8 @@ import RailNav from '@/components/site/shell/RailNav';
 import {lessonRail,lessonsIndexRail} from '@/lib/site/railNavMore';
 import rt from '@/components/site/railTarget.module.css';
 import HubQuizLinks from '@/components/site/quiz/HubQuizLinks';
+import {RuleExtraSection} from '@/lib/site/GuideParts';
+import {esExample} from '@/lib/i18n/es/examples';
 /**
  * The Spanish lessons (Spanish round D, Nov 16 2026): /es/learn/lessons (index), /es/learn/lessons/<id> (96 reading pages) and
  * the Spanish guide search /es/learn?q= (not a sitemap page; noindex, like /learn). Same sections and classes as
@@ -121,6 +123,7 @@ export function LessonEsPage({l}:{l:EsLesson}){
   <section className={`${styles.section} ${lx.wide}`} aria-labelledby="coach"><h2 className={`${styles.h2} ${rt.target}`} id="coach">Lo que dice el entrenador</h2>
    <CoachChapters lang="es" id={l.id} format={l.format} formatLabel={fmtWord(l.formatLabel)} steps={l.steps}/>
   </section>
+  {esExample(l.id)&&<RuleExtraSection x={esExample(l.id)!}/>/* Dec 4 2026 (owner-delegated decision B): the Spanish lesson's own match moment, written in Spanish (lib/i18n/es/examples.ts) */}
   {l.questions.length>0&&<section className={`${styles.section} ${lx.wide}`} aria-labelledby="quiz"><h2 className={`${styles.h2} ${rt.target}`} id="quiz">Preguntas de la prueba</h2>
    <p className={styles.caption}>Toca una respuesta y luego Comprobar. En la isla respondes cada una en la cancha.</p>
    <LessonQuiz lang="es" id={l.id} name={`Quiz de “${l.title}”`} url={abs(l.esPath)} questions={l.questions}

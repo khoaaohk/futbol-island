@@ -309,6 +309,8 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
  return {update,spots:FISH_SPOTS,
   /** A session is on and its camera has arrived: Town freezes the background (lib/graphics/focusMode.ts). */
   get focused(){return fishing&&cam.arrived;},
+  /** The rod is out: a session is on (cast -> waiting -> bite -> reel), camera arrived or not (lag_fishactive: Town treats it as active). */
+  get live(){return fishing;},
   /** Where the angler stands (valid while `focused`). */
   get stand(){return stand;},
   /** Call right after the follow camera is placed (like vending.applyCamera): eases to the low shoreline shot while fishing. */

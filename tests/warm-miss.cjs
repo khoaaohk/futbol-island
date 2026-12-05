@@ -12,7 +12,9 @@ let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;
 const src=f=>fs.readFileSync(path.join(base,f),'utf8');
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const WQ=tsLoad('lib/graphics/warmQueue.ts');
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+const L2=tsLoad('lib/graphics/load2.ts');/* load2 (Dec 4 2026) */
+const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:()=>false,noBlockFor:()=>null}});
+const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});/* coldfreeze (Dec 4 2026) */
 
 ok('switch: warmmiss default OFF, &lag_warmmiss=1 on, lag=0 off; listed in LAG_DEFAULT_OFF',()=>{
  assert.equal(L.lagOn('warmmiss',''),false);assert.equal(L.lagOn('warmmiss','?lag_warmmiss=1'),true);assert.equal(L.lagOn('warmmiss','?lag=0'),false);
@@ -90,7 +92,7 @@ ok('wiring: title warm + Town queue the stand-ins once; Town primes the pool for
  assert.ok(/addWarmMiss\(lw\)/.test(iw));assert.ok(/addWarmMiss\(lwH\)/.test(town));
  assert.equal((town.match(/flOn\('prelink'\)\|\|warmMissOn\(\)/g)||[]).length,2);
  assert.ok(town.includes("blockAware:lagOn('warmmiss')"));
- assert.ok(lw.includes("first:lagOn('warmmiss')?warmMissFirst:null"));
+ assert.ok(lw.includes(":lagOn('warmmiss')?warmMissFirst:null"));/* load2 (Dec 4 2026): a / b rules come first, see tests/load2.cjs */
  assert.ok(/if\(!on\|\|!lw\|\|added\.has\(lw\)\)return false/.test(wm),'addWarmMiss: off = nothing, once per warm');
  for(const f of ['lib/graphics/islandShore.ts','lib/graphics/beachFinds.ts'])assert.ok(/export function (shoreWaterMaterial|beachFindsMaterial)/.test(src(f)));
  assert.ok(src('lib/graphics/islandShore.ts').includes('material=shoreWaterMaterial(noise);'),'the real sheet uses the same factory');
@@ -98,7 +100,7 @@ ok('wiring: title warm + Town queue the stand-ins once; Town primes the pool for
 });
 
 // ---- PART 2 (Dec 3 2026): the shared upload override, the background room warm, the shadow-batch bean depth stand-ins ----
-function uploadMod(on){const Lq={lagOn:(n)=>n==='warmmiss'?on:L.lagOn(n,'')};return tsLoad('lib/graphics/uploadBudget.ts',{'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:0},'../lagSwitches':Lq});}
+function uploadMod(on){const Lq={lagOn:(n)=>n==='warmmiss'?on:L.lagOn(n,'')};return tsLoad('lib/graphics/uploadBudget.ts',{'./load2':{...L2,load2On:()=>false}/* load2 ON by default since Dec 5 2026 (its b shares the override): this part tests warmmiss alone */,'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:0},'../lagSwitches':Lq});}
 /** three r169's program cache, modelled: a program per cache key, used by the materials drawn with it, deleted when its last material
  *  is disposed (WebGLPrograms.releaseProgram via the material's dispose event); a draw with a key not in the cache links. */
 function programCache(){const progs=new Map();let links=0;const users=new Map();
@@ -140,7 +142,7 @@ ok('part 2: the npc shadow batch bean depth stand-ins follow npcShadowBatch buil
 });
 ok('part 2: title room warm: the Arcade room prepared once on the warm renderer at warm:ready (switch + roomkeep), cancelled by Play, disposed after',()=>{
  const iw=src('lib/town/islandWarm.ts'),tw=src('lib/rooms/titleRoomWarm.ts');
- assert.ok(/if\(lagOn\('warmmiss'\)&&lagOn\('roomkeep'\)&&renderer\)/.test(iw),'switch + roomkeep gate');
+ assert.ok(/if\(warmMissOn\(\)&&lagOn\('roomkeep'\)&&renderer\)/.test(iw),'switch + roomkeep gate');/* load2 b: warmMissOn() = lag_warmmiss || load2 b */
  assert.ok(iw.indexOf("bootMark('warm:ready');")<iw.indexOf("import('../rooms/titleRoomWarm')"),'after the warm is ready');
  assert.ok(iw.includes("()=>currentPhase()==='ready'&&renderer===r"),'Play (taken) / dispose cancels');
  assert.ok(tw.includes("import('./arcadeRoomModule')")&&tw.includes('inst?.dispose()')&&tw.includes('throw new RoomCancelled()'));

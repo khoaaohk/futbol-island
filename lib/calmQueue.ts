@@ -23,6 +23,9 @@ export type CalmDeps={
  quietMs?:number;
  /** Called before each job starts (calm only): Town runs a geometry-freeing pass. */
  before?:(name:string)=>void;
+ /** lag_calmsplit (lib/graphics/calmSplit.ts): beacon `cj:<name> <sync ms> <total ms>` per job (the run's synchronous part, then until it settles). */
+ timing?:boolean;
+ now?:()=>number;
 };
 type Job={name:string;run:CalmRun;delayMs:number;rank:number;cancelled:boolean;timer?:Timer};
 export type CalmQueue=ReturnType<typeof createCalmQueue>;
@@ -34,8 +37,9 @@ export function createCalmQueue(d:CalmDeps){
  // One job: beacons around it; a promise holds the queue until it settles (or JOB_WAIT_MS).
  const exec=(j:Job,done:()=>void)=>{
   const row={name:j.name,start:Date.now()-t0,end:-1};log.push(row);d.beacon('s:'+j.name);
-  let finished=false;const fin=()=>{if(finished)return;finished=true;row.end=Date.now()-t0;d.beacon('e:'+j.name);done();};
-  let r:unknown;try{r=j.run();}catch{r=undefined;}
+  const clock=d.now??(()=>typeof performance!=='undefined'?performance.now():Date.now()),c0=clock();let sync=0;
+  let finished=false;const fin=()=>{if(finished)return;finished=true;row.end=Date.now()-t0;d.beacon('e:'+j.name);if(d.timing)d.beacon(`cj:${j.name} ${Math.round(sync)} ${Math.round(clock()-c0)}`);done();};
+  let r:unknown;try{r=j.run();}catch{r=undefined;}sync=clock()-c0;
   if(r&&typeof (r as Promise<unknown>).then==='function'){const t=setT(fin,JOB_WAIT_MS);(r as Promise<unknown>).then(()=>{clearT(t);fin();},()=>{clearT(t);fin();});}
   else fin();
  };

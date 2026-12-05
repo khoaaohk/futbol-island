@@ -53,18 +53,24 @@ export const NB_THREE_REVISION='169';
    less than FRESH_MS ago, at most POLL_BUDGET_MS of status reads per frame); MAX_WAIT_MS only for an object with no stand-in. */
 export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000,NEAR_M=40,NEAR_MIN_R=3,NEAR_SCREEN=.04,
  /* noblock3 batch rules (real iPhone 13 Pro Max, Dec 3: ONE COMPLETION_STATUS poll waited 2.5 s right after night fall issued dozens of links) */
- ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
+ ESS_STARVE_MS=250,ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown;destroy?:()=>void};
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};compile?:(s:any,c:any,t?:any)=>unknown;
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
-export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean};
+export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean;ess?:boolean};
 export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
- prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;waiting:()=>number};
+ prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number;
+ /** coldfreeze lag_essready (lib/graphics/coldFreeze.ts): behind the card, poll (up to `polls`) and first-use (up to `touches`) these
+  *  programs within `budgetMs`; returns how many are not first-used yet. */
+ settle:(progs:readonly object[],polls:number,touches:number,budgetMs:number)=>number};
 
 const PENDING={nbPending:true};
+/** coldfreeze lag_essready: programs another poller (the load warm) has seen COMPLETE; noblock counts them ready without its own read. */
+const knownReady=new WeakSet<object>();
+export function nbMarkReady(p:object|null|undefined){if(p&&typeof p==='object')knownReady.add(p);}
 let lastStats:NbStats|null=null;
 const handles=new WeakMap<object,NbHandle>();
 /** Live counters of the most recently installed island renderer (the ?fps=1 readout line); null when not installed. */
@@ -121,6 +127,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  if(parallel===undefined){try{parallel=renderer.extensions.has?!!renderer.extensions.has('KHR_parallel_shader_compile'):renderer.extensions.get?.('KHR_parallel_shader_compile')!=null;}catch{parallel=false;}}
  beacon(`nb:ext ${parallel?1:0}`);
  const on=opts.on??lagOn('noblock');if(!on)return null;
+ const essOn=opts.ess??lagOn('essready');/* coldfreeze (lib/graphics/coldFreeze.ts): shared completion + an essential draw may read the status inside the quiet window */
  let near=!!opts.near;try{if(opts.near===undefined&&typeof window!=='undefined')near=/[?&]nb_near=1/.test(window.location.search);}catch{}
  const rev=opts.revision??T.REVISION;
  if(rev!==NB_THREE_REVISION){console.error(`lag_noblock: built for three r${NB_THREE_REVISION}, found r${rev}: NOT installed (re-check WebGLRenderer setProgram / WebGLProgram onFirstUse)`);beacon(`nb:rev ${rev}`);return null;}
@@ -131,9 +138,9 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  const stats:NbStats={slowPolls:0,issued:0,deferred:0,queueMax:0,ext:parallel?1:0,waited:0,maxWaitMs:0,skippedDraws:0,standIns:0,blocks:0,timeouts:0,pending:0,pollMs:0,pollMaxMs:0,polls:0,touches:0,touchMs:0,touchMaxMs:0,firstUseMs:0,firstUseMaxMs:0,slowFirst:0,softSkips:0,primeSkips:0};lastStats=stats;
  let log:unknown[][]|null=null;try{if(typeof window!=='undefined'){(window as any).__fiNb=stats;if(/[?&]nb_log=1/.test(window.location.search))log=(window as any).__fiNbLog=[];}}catch{}// the measurement harness reads the counters (tiny, read-only use)
  const states=new WeakMap<Prog,PState>(),waiting=new Set<PState>();
- let active=0,soft=0,prime=false,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
+ let l2p=0;/* load2 c: the frame-0 prime (Town) */let active=0,soft=0,prime=false,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
  let firstLeft=FIRST_PER_FRAME,renderNo=0,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,firstBeacons=0,finishes=0,skipBeaconAt=-1e9,frameMisses=0,lastMisses=-1,frameEss=0,lastEss=-1;
- let issuedThisFrame=0,lastIssueAt=-1e9,lastSlowPollAt=-1e9,pollBackoffUntil=-1e9,pwMax=0,pwN=0,pwAt=-1e9,lastFrameAt=-1e9,frameDt=1e9,curDefer=false,curShaders:any[]=[];
+ let lastPollAt=-1e9,issuedThisFrame=0,lastIssueAt=-1e9,lastSlowPollAt=-1e9,pollBackoffUntil=-1e9,pwMax=0,pwN=0,pwAt=-1e9,lastFrameAt=-1e9,frameDt=1e9,curDefer=false,curShaders:any[]=[];
  const deferred=new Map<any,any[]>();// gl program -> its shaders, compile + link not issued yet (issued a few per frame at the frame start)
  let glc:any=null,compile0:any=null,link0:any=null;
  const mode=()=>soft?'soft':!active?'out':prime?'prime':'frame';
@@ -164,11 +171,14 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   const tf=now();frameDt=tf-lastFrameAt;lastFrameAt=tf;issuedThisFrame=0;
   if(pwN&&tf-pwAt>=POLL_BEACON_MS){pwAt=tf;beacon(`nb:poll max ${Math.round(pwMax)} n ${pwN} slow ${stats.slowPolls} defer ${stats.deferred} qmax ${stats.queueMax}`);pwMax=0;pwN=0;}
   if(deferred.size){const ic=frameDt<FAST_FRAME_MS?ISSUE_PER_FAST_FRAME:ISSUE_PER_FRAME;let k=0;for(const glp of Array.from(deferred.keys())){if(k++>=ic)break;issue(glp);issuedThisFrame++;}}// oldest first (Map order)
-  if(!parallel||!waiting.size)return;const t=now(),slow=t-lastSlowPollAt<SLOW_POLL_WINDOW_MS,cap=!pollOk(t)?0:slow?1:prime?PRIME_POLLS:POLLS_PER_RENDER;const due:PState[]=[],ready:PState[]=[];
-  waiting.forEach(S=>{if(S.dead||S.done)return;if(S.ready)ready.push(S);else if(t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS)due.push(S);});
+  if(!parallel||!waiting.size)return;const t=now(),slow=t-lastSlowPollAt<SLOW_POLL_WINDOW_MS;
+  // coldfreeze lag_essready: the load warm links tier B every frame after the hold, so the quiet window never ended and noblock never polled
+  // (XS / headless: programs born 7-9 s earlier still 'pending' -> nb:block timeout): starved longer than ESS_STARVE_MS = one read per frame
+  const cap=!pollOk(t)?(essOn&&t>=pollBackoffUntil&&t-lastPollAt>=ESS_STARVE_MS?1:0):slow?1:prime?PRIME_POLLS:POLLS_PER_RENDER;const due:PState[]=[],ready:PState[]=[];
+  waiting.forEach(S=>{if(S.dead||S.done)return;if(essOn&&!S.ready&&knownReady.has(S.p))S.ready=true;if(S.ready)ready.push(S);else if(t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS)due.push(S);});
   const hot=(S:PState)=>S.hitRender>=renderNo-3?0:1;// programs an object is waiting for right now come first
   if(due.length){due.sort((a,b)=>hot(a)-hot(b)||a.lastPoll-b.lastPoll||a.born-b.born);
-   const t0=now();for(let i=0;i<due.length&&i<cap;i++){if(poll(due[i],t))ready.push(due[i]);if(now()<pollBackoffUntil)break;if(now()-t0>=(prime?3*POLL_BUDGET_MS:POLL_BUDGET_MS))break;}}
+   const t0=now();if(cap>0)lastPollAt=t;for(let i=0;i<due.length&&i<cap;i++){if(poll(due[i],t))ready.push(due[i]);if(now()<pollBackoffUntil)break;if(now()-t0>=(prime?3*POLL_BUDGET_MS:POLL_BUDGET_MS))break;}}
   // the first use of a COMPLETED program (three's uniform + attribute queries) still waits for the GPU process to drain whatever this
   // frame queued before it (20-270 ms on Mac WebKit mid-frame): it runs HERE, before the frame queues any draw, a few per frame
   if(ready.length){ready.sort((a,b)=>hot(a)-hot(b)||a.born-b.born);const t1=now(),tc=prime?PRIME_TOUCH:TOUCH_PER_FRAME;
@@ -179,6 +189,10 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  /** The gate in front of a pending program's first use. Returns normally = go ahead (first use runs); throws PENDING = skip. */
  const gate=(S:PState)=>{
   const t=now(),m=mode();
+  if(essOn&&!S.ready&&knownReady.has(S.p))S.ready=true;// coldfreeze: the load warm saw it complete
+  // load2 c (lib/graphics/load2.ts): Town's frame-0 prime behind the card: a COMPLETE program (one status read) is first-used now (its
+  // driver first-use cost paid here, not in frame 0); one still compiling is skipped, never waited for
+  if(l2p&&soft){if(S.ready||parallel&&poll(S,t)){finish(S,t);return;}remember(S,t);pendingHit=S;throw PENDING;}
   if(S.ready){
    // a completed program's first use still costs its uniform / attribute queries (20-120 ms on Mac WebKit behind a busy GPU process):
    // at most FIRST_PER_FRAME per island frame; the rest wait a frame (stand-in or skip), essentials never wait
@@ -200,7 +214,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
-  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&pollOk(t)&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking
+  if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&(pollOk(t)||essOn)&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking (coldfreeze: even in the quiet window: a read is never worse than the block)
    if(lastBySize&&(S.firstSkip<0||t-S.firstSkip<SIZE_WAIT_MS)){pendingHit=S;throw PENDING;}// big on screen only (a stand, a wall): up to SIZE_WAIT_MS late, then it blocks
    finish(S,t);noteBlock(S,'essential');return;}
   pendingHit=S;throw PENDING;
@@ -265,7 +279,16 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   clean(){return lastEss===0;},// noblock3: clean = no ESSENTIAL draw skipped (sky, sea, ground, player, ink); the rest appears as it completes
   /** Draws whose picture nobody sees this frame (warm prepare draws, a feed refreshed every frame): a pending program is skipped, never waited for. */
   soft<X>(fn:()=>X):X{soft++;try{return fn();}finally{soft--;}},
+  primeSoft<X>(fn:()=>X):X{soft++;l2p++;try{return fn();}finally{soft--;l2p--;}},
   waiting:()=>waiting.size,
+  settle(list,maxPolls,maxTouch,budgetMs){const t0=now();let polls=0,touches=0,left=0;
+   for(const p of list){const S=states.get(p as Prog);if(!S||S.done||S.dead)continue;
+    const glp=(S.p as any).program;if(deferred.has(glp))issue(glp);
+    if(!S.ready&&knownReady.has(S.p))S.ready=true;
+    if(!S.ready&&parallel&&polls<maxPolls&&now()-t0<budgetMs&&now()-S.born>=FRESH_MS){polls++;poll(S,now());}
+    if((S.ready||!parallel)&&touches<maxTouch&&now()-t0<budgetMs){touches++;touch(S);continue;}// behind the card: first use now (no KHR: the link wait too)
+    S.hitRender=renderNo;left++;}
+   return left;},
   dispose(){if(renderer.renderBufferDirect===rbd)renderer.renderBufferDirect=rbd0;try{delete (programs as any).push;}catch{}handles.delete(renderer);if(lastStats===stats)lastStats=null;},
  };
  handles.set(renderer,h);return h;
@@ -280,6 +303,8 @@ export function noBlockPrime(renderer:object,on:boolean){handles.get(renderer)?.
 export function noBlockClean(renderer:object):boolean{const h=handles.get(renderer);return !h||h.clean();}
 /** A draw nobody looks at this frame (a room's warm prepare draw, the stadium feed): a pending program is skipped. Plain call when not installed. */
 export function noBlockSoft<X>(renderer:object,fn:()=>X):X{const h=handles.get(renderer);return h?h.soft(fn):fn();}
+/** load2 c: Town's frame-0 prime: like noBlockSoft, but a program that is complete (one status read) is first-used now. */
+export function noBlockPrimeSoft<X>(renderer:object,fn:()=>X):X{const h=handles.get(renderer);return h?h.primeSoft(fn):fn();}
 /**
  * Issue (compile + link, no first use) the programs of objects the first frames do not draw but play will need at once: every object under
  * `scene` with `userData.nbPreissue` (dive previews, the ocean's see-through hole). With KHR_parallel_shader_compile they link in the

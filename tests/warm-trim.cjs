@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// warm-trim (Dec 4 2026 night, _recovery-nov20/COLD-FREEZE-DEC4.md "TRIM"): lag_warmtrim=log|1|2 on the load warm's fake renderer.
+// DARK; log = the same issues as today + first-draw lines; 1 = tier B keeps class a, parks class b until the place / mode is approached
+// (one program per calm frame), drops class c; 2 = 1 + class a before frame 0 within wt_budget; tier A is never trimmed. Run: node tests/warm-trim.cjs
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three'),ts=req('typescript');
+function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const m={exports:{}};new Function('exports','module','require',code)(m.exports,m,id=>id==='three'?T:id in stubs?stubs[id]:req(id));return m.exports;}
+const src=p=>fs.readFileSync(path.join(base,p),'utf8');
+let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
+const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
+const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':NB});
+const WT=tsLoad('lib/graphics/warmTrim.ts');
+const WQ=tsLoad('lib/graphics/warmQueue.ts'),L2=tsLoad('lib/graphics/load2.ts');
+const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':WT});
+
+const box=(name,z,x=0,mat=name)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());m.material.name=mat;m.name=name;m.position.set(x,0,z);return m;};
+// tier B: 10 class a (bean-*), 10 class b by place (stadium-* visible at x=2000), 10 class b by mode (swim-pool-* hidden), 10 class c (junk-* hidden)
+function fakeLw(trim,latency=200,budget){
+ let clock=0;const programs=[],props=new WeakMap(),beacons=[],used=[];
+ const gl={useProgram(p){used.push(p);}};
+ const r={info:{programs},extensions:{has:()=>true},shadowMap:{enabled:false},rt:null,beacons,programs,getContext:()=>gl,getRenderTarget:()=>r.rt,setRenderTarget:t=>{r.rt=t;},
+  properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},now:()=>clock,tick(ms){clock+=ms;},gl,used,
+  compile(target){target.traverse(o=>{const ms=o.material?[o.material]:[];for(const m of ms){const key=m.uuid;let p=programs.find(x=>x.cacheKey===key);if(!p){const born=clock;p={name:m.name,cacheKey:key,program:{k:key},isReady(){return clock-born>=latency;}};programs.push(p);}r.properties.get(m).currentProgram=p;}});}};
+ r.lw=LW.createLoadWarm(r,{now:r.now,beacon:s=>beacons.push(s),parallel:true,idle:()=>{},pace:null,trim,wtBudget:budget??(trim==='2'?WT.WT_BUDGET_MS:0)});
+ const sc=new T.Scene();sc.add(new T.DirectionalLight());const cam=new T.PerspectiveCamera(50,1,.1,1000);cam.updateMatrixWorld();
+ sc.add(box('inview',-10,0,'comic-fx-x-inview'));
+ for(let i=0;i<10;i++)sc.add(box('a'+i,200+i,0,'bean-'+i));
+ for(let i=0;i<10;i++)sc.add(box('s'+i,0,2000+i,'stadium-'+i));
+ for(let i=0;i<10;i++){const b=box('p'+i,0,0,'swim-pool-'+i);b.visible=false;sc.add(b);}
+ for(let i=0;i<10;i++){const c=box('c'+i,300+i,0,'junk-'+i);c.visible=false;sc.add(c);}
+ sc.add(box('nearby',40,0,'nearby-prop'));// visible, behind the camera, within WT_NEAR_M of the spawn: issued as today
+ sc.updateMatrixWorld();r.lw.watch(sc,cam,null);r.sc=sc;r.cam=cam;return r;}
+const holdOut=r=>{let n=0;while(r.lw.hold(r.sc,r.cam)&&n++<5000)r.tick(16);return n;};
+const P0={x:0,y:0,z:0};
+const play=(r,frames,dt,pos=P0,flags=0,speed=1)=>{const b=r.programs.length;for(let i=0;i<frames;i++){r.tick(dt);if(r.lw.pending())r.lw.tick('play',dt,speed<.2);r.lw.where(pos,flags,speed,dt);}return r.programs.length-b;};
+const names=r=>r.programs.map(p=>p.name);
+
+ok('switch: DARK (LAG_DEFAULT_OFF); values log|1|2; lag=0 off; wt_budget default 1500, clamped 250..10000',()=>{
+ assert.ok(L.LAG_DEFAULT_OFF.includes('warmtrim'));
+ assert.equal(WT.warmTrim(''),null);for(const v of ['log','1','2'])assert.equal(WT.warmTrim('?lag_warmtrim='+v),v);
+ assert.equal(WT.warmTrim('?lag_warmtrim=3'),null);assert.equal(WT.warmTrim('?lag_warmtrim=1&lag=0'),null);
+ assert.equal(WT.wtBudgetMs(''),1500);assert.equal(WT.wtBudgetMs('?wt_budget=4000'),4000);assert.equal(WT.wtBudgetMs('?wt_budget=99999'),10000);assert.equal(WT.wtBudgetMs('?wt_budget=1'),250);
+});
+ok('classes: the measured lists (a = first-minute names; b by mode for pooled ones; visible = by place; else c); names / paths; twins by caster',()=>{
+ WT.wtResetForTest();
+ for(const n of ['bean-body','comic-fx-ball-energy','comic-highlight-outline','dive-buoys','gashapon-glass','ocean-hole','pickup-glint','shirt-number','D:bean-body','?','D:?'])assert.equal(WT.wtRule(n+' x'),'a',n);
+ assert.equal(WT.wtRule('junk-3 c3'),null);assert.equal(WT.wtRule('swim-x p'),'swim');assert.equal(WT.wtRule('train-talk-tag t'),'train');assert.equal(WT.wtRule('player-parachute p'),'ride');assert.equal(WT.wtRule('comic-fx-join-aim j'),null);
+ const g=new T.Group();g.name='grp';const m=box('obj',0,0,'');g.add(m);assert.equal(WT.wtName(m),'obj');assert.equal(WT.wtPath(m),'obj/grp');assert.equal(WT.wtName(new T.Mesh(),m),'D:obj');
+});
+ok('default (no trim): no wt lines, no gl wrap, everything issued as today',()=>{
+ const r=fakeLw(null);holdOut(r);play(r,300,16);assert.equal(r.programs.length,42);assert.ok(!r.beacons.some(b=>/^wt:/.test(b)));assert.equal(Object.prototype.hasOwnProperty.call(r.gl,'useProgram'),true);
+ const u=r.gl.useProgram;assert.ok(/used\.push/.test(String(u)),'not wrapped');
+});
+ok('log: the same issues as default (no behaviour change); first draws -> wt:a lines (one per frame); +180 s -> wt:c + wt:sum',()=>{
+ const d=fakeLw(null),r=fakeLw('log');holdOut(d);holdOut(r);play(d,300,16);play(r,300,16);assert.deepEqual(names(r),names(d));
+ const bean=r.programs.find(p=>p.name==='bean-3');r.gl.useProgram(bean.program);r.gl.useProgram(bean.program);
+ play(r,3,16);assert.equal(r.beacons.filter(b=>/^wt:a bean-3 -?\d+$/.test(b)).length,1,r.beacons.filter(b=>/^wt:/.test(b)).join('|'));
+ r.tick(WT.WT_LOG_MS);play(r,80,16);const c=r.beacons.filter(b=>/^wt:c /.test(b));assert.equal(c.length,40,'every never-drawn tier-B program');
+ assert.ok(r.beacons.some(b=>/^wt:sum a1 b0 c40 /.test(b)),r.beacons.filter(b=>/^wt:sum/.test(b)).join('|'));assert.ok(r.beacons.includes('wt:mode log'));
+});
+ok('1: after the hold tier B issues class a only; b parked, c dropped; tier A (in view) untouched; wt:park at lw:done',()=>{
+ const r=fakeLw('1');holdOut(r);assert.ok(r.lw.pending()<=12,'sifted: only what will be issued is left: '+r.lw.pending());const before=new Set(names(r));play(r,400,16,{x:0,y:0,z:0});
+ const n=names(r);assert.ok(n.includes('comic-fx-x-inview'));assert.ok(n.includes('nearby-prop'),'near the spawn: as today');for(let i=0;i<10;i++)assert.ok(n.includes('bean-'+i),'class a '+i);
+ for(let i=0;i<10;i++){assert.ok(!n.includes('junk-'+i)||before.has('junk-'+i),'class c dropped');assert.ok(!n.includes('stadium-'+i)||before.has('stadium-'+i),'class b parked');}
+ assert.ok(r.lw.parked()>=10,'parked '+r.lw.parked());assert.ok(r.beacons.some(b=>/^wt:park \d+ \d+$/.test(b)),r.beacons.join('|'));
+});
+ok('1: approaching the place releases its programs: one per calm frame, none on late frames; pooled ones on their mode flag',()=>{
+ const r=fakeLw('1');holdOut(r);play(r,400,16);const b0=r.programs.length;
+ const near={x:1900,y:0,z:0};assert.equal(play(r,40,WT.WT_BEAT_MS+10,near),0,'late frames: nothing');
+ assert.ok(r.beacons.some(b=>/^wt:rel near 10$/.test(b)),r.beacons.filter(b=>/^wt:/.test(b)).join('|'));
+ const got=[];for(let i=0;i<60;i++){got.push(play(r,1,16,near));}assert.ok(got.every(x=>x<=1),'one per frame');assert.equal(r.programs.length-b0,10,'all the stadium programs');
+ const nPool=r.programs.length;play(r,50,16,near,WT.WT_TRAIN|WT.WT_RIDE);assert.equal(r.programs.length,nPool,'other modes: swim pools stay parked');
+ play(r,400,16,near,WT.WT_SWIM);assert.equal(r.programs.length-nPool,10,'in the water: the swim pools');assert.ok(r.beacons.some(b=>/^wt:rel swim 10$/.test(b)));assert.equal(r.lw.parked(),0);
+});
+ok('1: a fast player releases from further away (speed x WT_LEAD_S); mode flags release swim / train / ride rules',()=>{
+ const pl={x:2000,y:0,z:0,r:5};assert.equal(WT.wtNear({x:2000-WT.WT_NEAR_M-100,y:0,z:0},pl,0),false);assert.equal(WT.wtNear({x:2000-WT.WT_NEAR_M-100,y:0,z:0},pl,90),true);
+ assert.equal(WT.wtModeHit('swim',WT.WT_SWIM),true);assert.equal(WT.wtModeHit('swim',WT.WT_TRAIN),false);assert.equal(WT.wtModeHit('train',WT.WT_TRAIN|WT.WT_RIDE),true);assert.equal(WT.wtModeHit('ride',0),false);
+});
+ok('2: the hold keeps the card up after tier A until class a is issued (<= wt_budget), wt:front line; nothing class a left for play',()=>{
+ const d=fakeLw('1'),r=fakeLw('2');const nd=holdOut(d),nr=holdOut(r);assert.ok(nr>nd,`2 holds longer: ${nr} vs ${nd}`);
+ assert.ok(r.beacons.some(b=>/^wt:front \d+ \d+ 0$/.test(b)),r.beacons.filter(b=>/^(wt|lw):/.test(b)).join('|'));
+ for(let i=0;i<10;i++)assert.ok(names(r).includes('bean-'+i));
+ const s=fakeLw('2',5000,250);const ns=holdOut(s);assert.ok(ns*16<=250+LW.LW_CAP_MS+64,'budget bounds the hold: '+ns);assert.ok(s.beacons.some(b=>/^wt:front \d+ \d+ [1-9]\d*$/.test(b)));
+});
+ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
+ const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);
+ assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed\);/);
+ assert.match(t,/const wtF=wtOn\?\(water\.inWater\?WT_SWIM:0\)\|/);
+ const b=src('lib/loadBeacon.ts');assert.match(b,/\|cj\|wt(\|fps60\|cw)?\):/);/* rc-lag19: bfbd9fb53 added fps60|cw */assert.match(b,/\(pb\|sharp\|fl\|warm\|wt\):/);
+ assert.match(src('lib/graphics/loadWarm.ts'),/const it=qA\.shift\(\)\?\?nextB\(\);/);
+});
+console.log(failed?`warm-trim: ${failed} FAILED`:'warm-trim: all ok');process.exit(failed?1:0);

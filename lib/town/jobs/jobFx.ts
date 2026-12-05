@@ -5,6 +5,7 @@
  * Reduced motion: callers pass `reduced` and skip arcs/wobbles (the end state is applied at once), so the mechanics still work.
  */
 import * as T from 'three';
+import {lagOn} from '../../lagSwitches';
 export type Tween={t:number;dur:number;fn:(k:number)=>void;end?:()=>void};
 const PARTICLES=36;
 export const ease={out:(k:number)=>1-(1-k)*(1-k),inOut:(k:number)=>k<.5?2*k*k:1-2*(1-k)*(1-k)};
@@ -30,6 +31,7 @@ export function createJobFx(root:T.Object3D){
  function arc(set:(x:number,y:number,z:number,k:number)=>void,a:{x:number;y:number;z:number},b:{x:number;y:number;z:number},height:number,dur:number,end?:()=>void){
   return tween(dur,k=>set(a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k+4*height*k*(1-k),a.z+(b.z-a.z)*k,k),end);
  }
+ const fps60Dt=lagOn('fps60');
  function update(dt:number){
   const step=Math.min(dt,.05);
   // Jobs upgrade (Oct 25 2026): no arrays or vectors made per frame. Tweens added by an `end` callback during the walk land after
@@ -38,7 +40,7 @@ export function createJobFx(root:T.Object3D){
    for(let i=0;i<n;i++){const tw=list[i];tw.t+=step;const k=Math.min(1,tw.t/tw.dur);tw.fn(k);if(k<1)list[w++]=tw;else tw.end?.();}
    if(tweens===list){const extra=list.length-n;for(let i=0;i<extra;i++)list[w+i]=list[n+i];list.length=w+extra;}}
   if(alive){for(let i=0;i<PARTICLES;i++){const p=live[i];if(!p)continue;p.age+=step;if(p.age>=p.life){live[i]=null;alive--;parts.setMatrixAt(i,hidden);continue;}
-    if(p.float){p.vy-=3*step;p.vx*=.96;p.vz*=.96;if(p.vy<-.8)p.vy=-.8;}else p.vy-=9.8*step;
+    if(p.float){p.vy-=3*step;const dr=fps60Dt?Math.pow(.96,step*30):.96;/* lag_fps60: the drag per 30 fps frame, the same at 60 */p.vx*=dr;p.vz*=dr;if(p.vy<-.8)p.vy=-.8;}else p.vy-=9.8*step;
     p.x+=p.vx*step;p.y+=p.vy*step;p.z+=p.vz*step;const s=p.size*(1-p.age/p.life*.5);
     m.compose(pv.set(p.x,p.y,p.z),q.setFromEuler(e.set(p.age*p.spin,p.age*p.spin*.7,0)),sv.set(s,p.float?s*.25:s,s));parts.setMatrixAt(i,m);}
    parts.instanceMatrix.needsUpdate=true;if(!alive)parts.visible=false;}

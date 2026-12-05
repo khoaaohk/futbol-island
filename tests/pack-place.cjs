@@ -1,4 +1,4 @@
-// pack-place (Dec 3 2026, _recovery-nov20/PACK-PLACE-DEC3.md): lag_packfast, DARK. Same numbers on and off:
+// pack-place (Dec 3 2026, _recovery-nov20/PACK-PLACE-DEC3.md): lag_packfast, ON by default since Dec 4 2026 in the LEAN setting (LOAD2-DEC4.md). Same numbers on and off:
 //   1. static shadow batches: the identity-matrix memcpy path == the per-vertex path (positions + indices), a moved chunk still transforms
 //   2. machine triangles (lib/town/machineTris.ts): raw-array path == the Box3 path (random chunks, indexed / not, near zones)
 //   3. the pack worker (lib/town/islandPackWorker.ts) on real arrival packs == decodePack on this thread, bit for bit; every array's buffer
@@ -54,7 +54,9 @@ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
  console.log('worker: ok ('+list.length+' packs, '+chunks+' chunks bit-identical)');
  // ---- 4. wiring ----
  const lag=fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8'),pb=fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),ip=fs.readFileSync(path.join(base,'lib/town/islandPacks.ts'),'utf8');
- assert.ok(/\|'packfast'/.test(lag)&&/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[[^;]*'packfast'/.test(lag),'packfast registered DARK');
+ assert.ok(/\|'packfast'/.test(lag)&&!/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[[^;]*'packfast'/.test(lag),'packfast registered and ON by default (load2, Dec 4 2026: the XS approved the lean setting)');
+ {const dec=fs.readFileSync(path.join(base,'lib/town/islandPackDecode.ts'),'utf8');assert.ok(/catch\{\/\* default \*\/\}return 1;\}/.test(dec),'LEAN: 1 worker by default (pp_workers=2 = full)');
+  assert.ok(/packWorkerOn\(\)\?LEAN_PACKS_AHEAD:3;\}/.test(pb)&&/export const LEAN_PACKS_AHEAD=3;/.test(pb),'LEAN: 3 packs ahead with the worker (pb_ahead=6 = full)');}
  assert.ok(/const packWorkerOn=\(\)=>\{if\(!packFastOn\(\)\)return false;/.test(pb)&&/get\('pp_worker'\)!=='0'/.test(pb),'worker only behind packfast');
  assert.ok(/\.\.\.\(packWorkerOn\(\)\?\{decode:packDecode\}:\{\}\)/.test(pb),'stream gets the worker decode behind the switch');
  assert.ok(/let chunks=o\.decode\?await o\.decode\(gz,p\.raw,p\.id\):null;\n\s*if\(!chunks\)\{/.test(ip),'no worker = the main-thread decode');

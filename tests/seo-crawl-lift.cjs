@@ -9,7 +9,11 @@ const assert=require('node:assert/strict');const {L}=require('./lib/tsLoad.cjs')
 const mesh=L('lib/site/mesh.ts'),cl=L('lib/site/crawlLift.ts'),paths=L('lib/site/paths.ts'),ep=L('lib/i18n/esPaths.ts');
 const lm=new Map(paths.sitePaths().map(p=>[p.path,p.lastmod]));
 assert.equal(cl.CRAWL_DISCOVERED_EN.length,108,'108 pages');assert.equal(new Set(cl.CRAWL_DISCOVERED_EN).size,108,'none twice');
-for(const t of cl.CRAWL_DISCOVERED_EN)assert(/^\d{4}-\d{2}-\d{2}/.test(lm.get(t)||''),`${t}: in the sitemap with a lastmod`);
+/* Dec 4 2026 (owner-delegated decision C): the 28 fish in the report are now noindex and out of the sitemap (lib/site/fish.ts
+   NOINDEX_FISH_DEC4); they were never lifted. Every other page in the report stays a sitemap page with a lastmod. */
+const noFish=new Set(paths.NOINDEX_FISH_PATHS);
+for(const t of cl.CRAWL_DISCOVERED_EN)if(noFish.has(t))assert(!lm.has(t),`${t}: noindex fish, out of the sitemap`);else assert(/^\d{4}-\d{2}-\d{2}/.test(lm.get(t)||''),`${t}: in the sitemap with a lastmod`);
+assert.equal(cl.CRAWL_DISCOVERED_EN.filter(t=>noFish.has(t)).length,28,'the 28 noindexed fish of the report');
 const plan=mesh.liftPlan(),inn=new Map();
 for(const [s,ts] of plan){assert(cl.STRONG_PAGES.includes(s),`${s}: a strong page`);assert(ts.length<=cl.LIFT_PER_SOURCE,`${s}: at most ${cl.LIFT_PER_SOURCE}`);
  for(const t of ts){assert(!cl.LIFT_SKIP(t),`${t}: not lifted`);inn.set(t,(inn.get(t)??0)+1);}}

@@ -3,6 +3,7 @@ import {prebuiltWanted} from '@/lib/prebuiltPath';
 import type {ComponentType} from 'react';
 import {bootMark} from '@/lib/boot/perfMarks';
 import {secondLoadGate} from '@/lib/memUnload';
+import {logChunkWaves} from './chunkWave';
 
 /**
  * The game's code (Game.tsx → Town and its whole module graph), loaded once per page and shared by:
@@ -34,7 +35,7 @@ export function loadGameModule(idle=false):Promise<GameModule|null>{
   const gate=secondLoadGate();if(gate)bootMark('mu:wait');
   const math=prebuiltMathWanted()?(gate??Promise.resolve()).then(()=>import('@/lib/crMathProbe')).then(p=>{un=p.installBakeMath(Math);}):gate;
   const staged=idle&&stagesOn()?(math??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
-  promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
+  promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;
 }
 export function loadGame():Promise<Game|null>{return loadGameModule().then(m=>m?.default??null);}

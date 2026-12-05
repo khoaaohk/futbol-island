@@ -28,7 +28,12 @@ export const fishPath=(id:string)=>`/fish/${id}`;
  *  goes back in the index and the sitemap. common-dab: 548 impressions at position 10.1, Nov 9-29 ("common dab" 521). The only noindex
  *  fish with 100+ impressions (all fish pages together: 694). Add an id here only with the same evidence. */
 export const INDEXED_FISH_EXCEPTIONS:ReadonlySet<string>=new Set(['common-dab']);
-export const fishIndexed=(f:Pick<FishSpecies,'rarity'|'id'>)=>f.rarity==='rare'||f.rarity==='legendary'||INDEXED_FISH_EXCEPTIONS.has(f.id);
+/** Dec 4 2026 (owner-delegated decision C, "make your best judgment"): the 28 rare / legendary species Google had not indexed
+ *  (Search Console "Discovered / Crawled, not indexed", Dec 4 export) are game collectibles nobody searches a football site for.
+ *  Same mechanism as the common fish: the pages stay for players, robots noindex, follow, out of sitemap.xml and
+ *  sitemap-images.xml. The rare / legendary pages Google did index stay indexed; /fish and the Fishbook hubs are unchanged. */
+export const NOINDEX_FISH_DEC4:ReadonlySet<string>=new Set(['albacore','bigeye-tuna','black-scabbardfish','blacktip','blue-shark','bull-shark','coconut-crab','coelacanth','dusky-shark','greenland-shark','hammerhead','mako','moray','oarfish','ocean-sunfish','oceanic-whitetip','patagonian-toothfish','reef-shark','reef-squid','sand-tiger','seahorse','shark','sixgill-shark','spider-crab','swordfish','thresher','tiger-shark','zebra-shark']);
+export const fishIndexed=(f:Pick<FishSpecies,'rarity'|'id'>)=>!NOINDEX_FISH_DEC4.has(f.id)&&(f.rarity==='rare'||f.rarity==='legendary'||INDEXED_FISH_EXCEPTIONS.has(f.id));
 export const INDEXED_FISH:FishSpecies[]=SITE_FISH.filter(fishIndexed);
 /** The drawing as a picture (Nov 10 2026): /fish/<id>/art.png, built at build time (app/(site)/fish/[id]/art.png/route.tsx). */
 export const fishArtPath=(id:string)=>`/fish/${id}/art.png`;

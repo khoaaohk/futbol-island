@@ -4,7 +4,10 @@ import {installShadowKernel} from './shadowKernel';import {beacon} from '../load
 import {isProductionHost} from '../dev/debugHooks';
 import {graphicsCrashLevel as crashLevel} from '../playSession';
 import {lagOn} from '../lagSwitches';
-import {TargetSets,rtKey,rtSize} from './rtSets';
+import {TargetSets,rtKey,rtSize,rtStable} from './rtSets';
+/** coldfreeze item 0: comic target size changes this page (all renderers); beacons capped (then every 25th). */
+let rtResizes=0;const RT_RESIZE_BEACONS=40;
+export function comicRtResizes():number{return rtResizes;}
 /**
  * Comic / cel look STYLE PROTOTYPE (Nov 27 2026, owner: "the style I want my app and game to look more like", shown a skate world
  * built in three.js). Our own illustrated look, the cheap way. Switch: `?look=comic` (default OFF; read once per page). Without the
@@ -393,6 +396,9 @@ export const rtStats={idleAllocs:0,lateAllocs:0};
 export function comicRtWant(renderer:T.WebGLRenderer,ratios:readonly number[]){rtApis.get(renderer)?.want(ratios);}
 export function comicRtReady(renderer:T.WebGLRenderer,ratio:number):boolean{const a=rtApis.get(renderer);return a?a.ready(ratio):true;}
 export function comicRtStats(renderer:T.WebGLRenderer){return rtApis.get(renderer)?.stats()??null;}
+/** load2 c (lib/graphics/load2.ts; Town's frame-0 prime): while on, the comic pass logs no frame0:* beacons (the prime is not frame 0). */
+let primeQuiet=false;
+export function comicPrimeQuiet(on:boolean){primeQuiet=on;}
 export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(!comicOn())return false;
  const table=T.ShaderChunk as unknown as Chunks;
@@ -434,11 +440,19 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(liteMat){const lq=new T.Mesh(geo,liteMat);lq.frustumCulled=false;liteScene.add(lq);}
  warmScenes.set(renderer,{scenes:post?[quadScene,postScene,liteScene]:[quadScene],camera:quadCam,post});// prog-bg: compiled ahead (lib/graphics/progWarm.ts)
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
+ let rtCur:[number,number]|null=null;
+ /** The comic targets' size for this frame; a change of it (= a target reallocation) is counted: beacon `rt:resize <w>x<h> <n>`. */
+ const stableSize=(cssW:number,cssH:number,ratio:number):[number,number]=>{const [w0,h0]=rtSize(cssW,cssH,ratio),s=rtStable(rtCur,w0,h0);
+  if(!rtCur||s[0]!==rtCur[0]||s[1]!==rtCur[1]){if(rtCur){rtResizes++;if(rtResizes<=RT_RESIZE_BEACONS||rtResizes%25===0)beacon(`rt:resize ${s[0]}x${s[1]} ${rtResizes}`);}rtCur=s;
+   try{(window as unknown as {__fiRtResize?:number}).__fiRtResize=rtResizes;}catch{}}
+  return rtCur;};
  const baseRender=renderer.render.bind(renderer);plainRenders.set(renderer,baseRender);// rooms R4: the shop studios draw on the island renderer without the look
  const render=(scene:T.Object3D,camera:T.Camera)=>{
   const cam=camera as T.PerspectiveCamera;
   if(!passOn||renderer.getRenderTarget()!==null||!cam.isPerspectiveCamera||!(scene as T.Scene).isScene||scene===quadScene){comicStats.pass=false;return baseRender(scene,camera);}
-  renderer.getCurrentViewport(vp);const w=Math.max(1,vp.z|0),h=Math.max(1,vp.w|0);
+  // coldfreeze item 0 (rtSets.ts rtStable): the size comes from the CSS viewport x ratio (one rounding, = rtSize) with a 1 px hysteresis,
+  // never from three's current viewport (rounded by setViewport, floored by setRenderTarget(null): 1109 <-> 1110 every few frames)
+  renderer.getViewport(vp);const [w,h]=stableSize(vp.z,vp.w,renderer.getPixelRatio());
   if(rt){rtRender(scene,camera,cam,w,h);return;}
   // aa=move / moveink: a second, MSAA-free target allocated with the first and resized with it; each frame picks one (no
   // re-allocation, no dispose on a switch). aa=ink: only the MSAA-free one. Default: only the MSAA one (as before).
@@ -500,11 +514,12 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   let dpr=1;try{dpr=window.devicePixelRatio||1;}catch{}return comicNativeRatio(renderer.getPixelRatio(),dpr)?COMIC_NATIVE_POST:1;
  }
  let diagPassed=false;// load beacons for the first comic frame (lib/graphics/loadDiag.ts)
+ // load2 c (Town): the frame-0 prime behind the card is not frame 0: its draw leaves the frame0:* beacons to the real first frame
  function pass(target:T.WebGLRenderTarget,scene:T.Object3D,camera:T.Camera,cam:T.PerspectiveCamera,w:number,h:number,usePost:0|1|2){
   if(smooth)mat.uniforms.uSmooth.value=comicMotion.forceSmooth??(aa==='ink'||!aaStill()?1:0);
-  if(!diagPassed)beacon('frame0:comic-scene');
+  if(!diagPassed&&!primeQuiet)beacon('frame0:comic-scene');
   renderer.setRenderTarget(target);COMIC_GROUND_MARK.value=comicPaperOld()?1:0;try{baseRender(scene,camera);}finally{COMIC_GROUND_MARK.value=1;}
-  if(!diagPassed){diagPassed=true;beacon('frame0:ink');}
+  if(!diagPassed&&!primeQuiet){diagPassed=true;beacon('frame0:ink');}
   const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
   renderer.setRenderTarget(null);
   const u=mat.uniforms;u.tColor.value=target.texture;u.tDepth.value=target.depthTexture;u.uTexel.value.set(1/w,1/h);u.uNear.value=cam.near;u.uFar.value=cam.far;u.uLin.value.set(1/cam.near,(cam.far-cam.near)/(cam.near*cam.far));

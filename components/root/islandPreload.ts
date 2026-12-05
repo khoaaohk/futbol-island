@@ -1,8 +1,8 @@
 'use client';
-import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';
+import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {onUnload} from '@/lib/memUnload';
-import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
+import {bootMark} from '@/lib/boot/perfMarks';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS,paceWasCut,eagerPaceMs} from '@/lib/fastload';import {lagOn} from '@/lib/lagSwitches';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
@@ -73,7 +73,9 @@ export function prefetchIslandWhenSettled():()=>void{
   // (two animation frames), instead of SETTLE_MS (the entrance's length, from before the title warm was cut into PACE_MS slices)
   if(flOn('pace')&&typeof requestAnimationFrame==='function'){let id=requestAnimationFrame(()=>{id=requestAnimationFrame(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,PACE_IDLE_MS);});});});cancel=()=>cancelAnimationFrame(id);return;}
   const t=setTimeout(()=>{cancel=whenVisible(()=>{cancel=whenIdle(prefetchIslandNow,fast?200:4000);});},fast?FAST_SETTLE_MS:SETTLE_MS);cancel=()=>clearTimeout(t);};
- if(document.readyState==='complete')afterLoad();
+ // load2 a (lib/graphics/load2.ts): the title chain starts at the title's own first frames, not at the window load event (every image /
+ // font of the page: late on a phone); fl_pace's two animation frames + idle wait below still keep it out of the title's first paint
+ if(document.readyState==='complete'||load2On('a')){if(document.readyState!=='complete')bootMark('l2:title-start');afterLoad();}
  else{const on=()=>afterLoad();window.addEventListener('load',on,{once:true});cancel=()=>window.removeEventListener('load',on);}
  return()=>{cancel();leaveTitleWarm();cancelPackPrefetch();if(prefetchState==='scheduled')prefetchState='none';};
 }
@@ -87,12 +89,16 @@ function lowFetch(url:string){
 export function prefetchIslandNow(){
  if(prefetchState==='done'||!prefetchAllowed())return;
  prefetchState='done';bootMark('prefetch:start');
+ // chunkwave (lag_chunkwave=1, DARK; chunkWave.ts): every game chunk is preloaded now, not in 10 serial waves. Then the Game chunk set's
+ // own prefetch is skipped: Safari's low fetches below (and Chrome's prefetch links) were a SECOND download of the same files (headless
+ // WebKit: 60 of 62 files fetched twice; the script tags of the stages ask while those fetches are still in flight).
+ const cw=preloadGameChunks()>0;
  prefetchPrebuiltPacks();
  armTitleWarm();
  const native=supportsPrefetch();
- void import('./gamePrefetch').then(({FIRST_FRAME_IMAGES})=>{
+ void (cw?import('./gameFirstFrame'):import('./gamePrefetch')).then(({FIRST_FRAME_IMAGES})=>{
   for(const src of FIRST_FRAME_IMAGES){const img=new Image() as HTMLImageElement&{fetchPriority?:string};img.decoding='async';img.fetchPriority='low';img.src=src;}
-  if(native)return;
+  if(native||cw)return;
   for(const link of document.querySelectorAll<HTMLLinkElement>('link[rel="prefetch"][as="script"]'))if(link.href.includes('/_next/static/'))lowFetch(link.href);
  },()=>{});
 }
@@ -129,6 +135,9 @@ function prefetchPrebuiltPacks(){
   void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await import('@/lib/town/areaResidency');/* area-load: registers the phase-1 manifest view first */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
    try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
+    // load2 a: a SURE packs choice (mostly cached, or a connection that affords them) starts the title warm now: its build's stream joins
+    // this prefetch's requests (islandPacks.ts in-flight map), so the shader warm no longer waits for the whole download
+    if(load2On('a')&&c.packs&&c.sure){bootMark('l2:title-early');titlePacksReady();}
     // tex-load (`pb_tex`, on by default on the pre-built path since Dec 2 2026; `&pb_tex=0` off): the baked pictures start with the
     // packs (lib/town/islandTextures.ts startIslandTextures decides: nothing is requested with pb_tex AND pb_snap off). Not tied to
     // this prefetch's abort.
