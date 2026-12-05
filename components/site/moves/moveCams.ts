@@ -91,7 +91,7 @@ export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):reado
  *  touch, the whole flight to the apex, the standing leg, never the ball behind a leg (tests/skill-move-framing-air.cjs). */
 export const SOLO_CAM:Readonly<Record<string,{[v in View]?:{dt:number;phi:number}}>>={
  lacesKeepUps:{front:{dt:.7,phi:1.22}},
- thighKeepUps:{front:{dt:.75,phi:1.2}},
+ thighKeepUps:{side:{dt:-.17,phi:1.4}},
  alternatingKeepUps:{front:{dt:.25,phi:1.22}},
 };
 export const soloCamAngles=(id:string,v:View,sd:number)=>{const a=viewBase(v,sd),j=SOLO_CAM[id]?.[v];if(j){a.theta+=sd*j.dt;a.phi=j.phi;}return a;};

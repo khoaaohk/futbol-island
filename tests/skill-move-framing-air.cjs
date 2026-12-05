@@ -13,7 +13,7 @@
 //  e  the bean's height >= 45 % of the stage height at the touches
 //  o  at the touches no arm / hand / head / body over the ball's disc > 5 %
 //  l  the loop: the second pass's first frame = the first pass's last frame + one step (no visible reset: joints <= 35 mm apart, as A5)
-// usage: node tests/skill-move-framing-air.cjs [id] [side] [390|375]
+// usage: node tests/skill-move-framing-air.cjs [id] [side] [390|375]   (SOLOCAM='dt,phi' tries another camera)
 const path=require('node:path'),fs=require('node:fs'),ROOT=path.resolve(process.env.REPO||path.join(__dirname,'..')),ts=require(path.join(ROOT,'node_modules/typescript')),vm=require('node:vm'),T=require(path.join(ROOT,'node_modules/three'));
 const G=path.join(ROOT,'lib/graphics'),loaded=new Map();
 function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);const dir=path.dirname(file);
@@ -56,7 +56,7 @@ function fitCam(bb,theta,phi,Wd,Ht,BAR){const cam=new T.PerspectiveCamera(Wd/Ht<
  cam.position.set(c.x+r*sp*Math.sin(theta),c.y+r*Math.cos(phi),c.z+r*sp*Math.cos(theta));cam.lookAt(c);cam.updateMatrixWorld(true);return {cam,tv};}
 
 function evaluate(run,id,side,stageKey){
- const [Wd,Ht,BAR]=STAGES[stageKey],view=run.sk.view,a=C.soloCamAngles(id,view,side),{cam,tv}=fitCam(run.bb,a.theta,a.phi,Wd,Ht,BAR),barTop=Ht-BAR-6;
+ const [Wd,Ht,BAR]=STAGES[stageKey],view=run.sk.view,a=process.env.SOLOCAM?(()=>{const [dt,ph]=process.env.SOLOCAM.split(',').map(Number),b=C.viewBase(view,side);b.theta+=side*dt;b.phi=ph;return b;})():C.soloCamAngles(id,view,side),{cam,tv}=fitCam(run.bb,a.theta,a.phi,Wd,Ht,BAR),barTop=Ht-BAR-6;
  const px=v=>{const q=v.clone().project(cam);return {x:(q.x+1)/2*Wd,y:(1-q.y)/2*Ht};},rpx=(c,rad)=>rad*(Ht/2)/(tv*cam.position.distanceTo(c));
  const res={a:[],b:[],c:[],e:[],o:[],minMarg:Infinity,surf:[],ballV:[],hgt:[],oMax:0};const ray=new T.Raycaster();
  run.frames.forEach(f=>{const J=f.j,boot=n=>J[n].clone().add(new V(0,-.03,.06)),headC=J['player-head'].clone().add(new V(0,.12,0));

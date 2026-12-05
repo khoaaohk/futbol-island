@@ -75,6 +75,7 @@ function jclip(spec:JuggleSpec,reps:number,steps:(J:JuggleClip)=>SkillStep[]):So
 }
 /** Steps for a juggling clip, timed on its touches: [touch index (-1 = the clip start), seconds after it, name, say, show (s after the touch)]. */
 const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip):SkillStep[]=>rows.map(([k,dt,name,say,show])=>{const t0=k<0?0:J.at[k];return {p:+((t0+dt)/J.T).toFixed(4),name,say,show:+((t0+show)/J.T).toFixed(4)};});
+const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.29},{part:'thigh',s:-1,rise:.29}],lean:-.12};
 const LACES:JuggleSpec={id:'jugLaces',label:'Laces keep-ups',touches:[{part:'laces',s:1,rise:.42}],lean:.07};
 // ------------------------------------------------------------------------------------------------ the skills
 // Step times: p = seconds into the clip / the clip's length. Intro: sole drag 0-.38 s, the boot goes behind the ball .38-.68 s,
@@ -129,15 +130,15 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [1.12,'First touch','Meet the ball on your laces with a locked ankle. That is your first keep-up.',1.18],
    [1.68,'Bring it down','Let the ball land in front of you and step on it with your sole. Then try the flick again.',2.2]])),
   loop:null},
- thighKeepUps:{id:'thighKeepUps',label:'Thigh keep-ups',teach:'Lift the knee so the thigh is flat, and let the ball bounce softly off the middle of it.',view:'side',
-  rep:clip(thighRep,st(thighRep.seconds,[
-   [0,'Get the ball up','Flick the ball up with your toe, a little higher than for your foot. You can also drop it from your hands.',.78],
-   [1.1,'Make a table','Lift your knee until your thigh is flat like a table. Meet the ball in the middle of your thigh, not on your knee.',1.18],
-   [1.45,'Soft bounce','Let the ball bounce gently, no higher than your head. Do not kick up at it with your knee.',1.48],
-   [1.78,'Foot down, then up','Put your foot back down after each touch, then lift your thigh again under the ball.',2.08],
-   [2.38,'Last one lower','Make the last touch smaller so the ball drops toward your foot.',2.68],
-   [2.98,'Foot, then land','Take one touch on your laces, let the ball land and put your sole on it.',2.98]])),
-  loop:clip(thighLoop,LOOP_STEP('Keep it up','Count each touch out loud. One thigh, then the other: flat thigh, soft bounce.'))},
+ thighKeepUps:{id:'thighKeepUps',label:'Thigh keep-ups',teach:'Lift the knee so the thigh is flat, and let the ball bounce softly off the top of it.',view:'side',
+  rep:jclip(THIGH,2,jst([
+   [-1,0,'Watch it drop','The ball is at the top, about chest high. Eyes on it, arms out, both feet on the ground.',.02],
+   [0,-.12,'Make a table','Lift your knee until your thigh is flat like a table. Meet the ball on top of your thigh, not on your knee.',0],
+   [0,.06,'Soft bounce','Let the ball bounce up gently, to about your chest. Do not kick up at it with your knee.',.28],
+   [1,-.12,'Other thigh','Put that foot down and lift your other thigh under the ball. Flat thigh, soft bounce.',0],
+   [2,-.12,'Keep swapping','One thigh, then the other. Each foot goes back down so you always have a leg to stand on.',0],
+   [3,-.12,'Count them','Touch number four. Can you do 5 in a row? Then 10?',0]])),
+  loop:jclip(THIGH,10,()=>LOOP_STEP('Keep it up','Count each touch out loud. One thigh, then the other: flat thigh, soft bounce.'))},
  aroundWorld:{id:'aroundWorld',label:'Around the world',teach:'Kick the ball up, circle the same foot around it, and touch it again before it lands.',view:'front',
   rep:clip(atwRep,st(atwRep.seconds,[
    [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],

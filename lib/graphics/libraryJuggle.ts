@@ -37,7 +37,7 @@ const LACES_OFF=[.203,.168] as const;
  *  clears the shin), toe a touch UP (locked ankle, toe slightly up: backspin, the ball comes back to you). */
 export const JUGGLE_LACES={hip:52*Math.PI/180,knee:11*Math.PI/180,toe:-.06,x:.12} as const;
 /** Thigh touch: thigh flat (90 deg), shin hanging straight down; the ball meets the top of the thigh `at` of the way to the knee. */
-export const JUGGLE_THIGH={hip:Math.PI/2,knee:Math.PI/2,toe:.35,x:.108,at:.86,top:.084} as const;
+export const JUGGLE_THIGH={hip:Math.PI/2,knee:Math.PI/2,toe:.35,x:.108,at:.95,top:.0635} as const;
 const HOVER={y:.15,z:.3,toe:.3,x:.13},REST={y:.075,z:.02,x:.12};
 /** Leg speed through a contact (m/s): up with the ball, a little forward. */
 const VUP=.9,VFWD=.15;

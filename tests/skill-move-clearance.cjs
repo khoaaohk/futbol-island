@@ -295,7 +295,6 @@ const KNOWN={
  roulette:{fails:['A22'],pen:0},
  elastico:{fails:['A2', 'A22'],pen:0},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
- thighKeepUps:{fails:['A1', 'A5', 'A19'],pen:50},
  aroundWorld:{fails:['A1', 'A5', 'A19'],pen:63},
  alternatingKeepUps:{fails:['A1', 'A5', 'A19'],pen:42},
  footThighLadder:{fails:['A1', 'A5', 'A19'],pen:50},
