@@ -8,7 +8,7 @@ import * as T from 'three';
  *  class a  first drawn in the first 60 s of a normal start (headless tours + the XS's 36 common names): tier B keeps them (today's pace)
  *  class b  drawn only in a place / mode (stadium, summit, the train, swimming, rides ...): parked; warmed WHEN THE PLACE / MODE IS
  *           APPROACHED (player within WT_NEAR_M + speed x WT_LEAD_S of the object, or the mode flag: in the water / train near / on a
- *           ride; pooled hidden ones without a place: after WT_IDLE_MS standing still), ONE program at a time on calm frames (this and the
+ *           ride; visible objects near the spawn camera are issued as today), ONE program at a time on calm frames (this and the
  *           previous frame <= WT_BEAT_MS, <= WT_IN_FLIGHT compiling), never right after a late frame
  *  class c  never drawn in the tour: never warmed (first use goes through noblock's non-blocking path, as any program not warmed)
  * Tier A (what frame 0 draws + essready's names) is never trimmed; the title's idle ticks still issue everything (free: before Play).
@@ -33,7 +33,7 @@ export function wtBudgetMs(q?:string):number{
  let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
  let v:string|null=null;try{v=new URLSearchParams(s).get('wt_budget');}catch{v=null;}if(!v||!/^\d+$/.test(v))return WT_BUDGET_MS;return Math.max(250,Math.min(10000,+v));
 }
-export const WT_BUDGET_MS=1500,WT_A_MS=60000,WT_LOG_MS=180000,WT_NEAR_M=300,WT_LEAD_S=4,WT_CHECK_MS=500,WT_BEAT_MS=36,WT_IN_FLIGHT=2,WT_IDLE_MS=2000,WT_GAP_FRAMES=2;
+export const WT_BUDGET_MS=1500,WT_A_MS=60000,WT_LOG_MS=180000,WT_NEAR_M=150,WT_LEAD_S=3,WT_CHECK_MS=500,WT_BEAT_MS=36,WT_IN_FLIGHT=2,WT_GAP_FRAMES=2;
 
 const matsOf=(o:T.Object3D):T.Material[]=>{const m=(o as T.Mesh).material;return !m?[]:Array.isArray(m)?m:[m];};
 /** The program's name for the table: the item's material name (= three's program name), else its first named ancestor; depth twins `D:<caster>`. */
@@ -49,11 +49,14 @@ export function wtPath(o:T.Object3D):string{const out:string[]=[];for(let x:T.Ob
  * The measured classes (headless cold tours on the TRIM build + the real XS's 36 common first-seen names; COLD-FREEZE-DEC4.md "TRIM").
  * Matched against `<name> <path>` (wtName + ' ' + wtPath, depth twins by their caster's). Everything in neither list is class c.
  */
-export const WT_A_SRC='^(?:D:)?(?:bean-|comic-fx-|comic-highlight-|dive-buoys|dive-shoal-decal|dive-tells|gashapon-glass|ocean-hole|pickup-glint|shirt-number)';
-export type WtTrigger='near'|'swim'|'train'|'ride'|'idle';
-/** Class b: [name / path rule, trigger]; 'near' = by the object's own position (falls back to 'idle' for a pooled object with no place). */
+export const WT_A_SRC='^(?:D:)?(?:\\?|bean-|comic-fx-(?:ride-trail|stroke|match-ring|crater-|boundary|ball-ghost|ball-ring|ball-energy|ride-change|sonic|dust|landing-pool|sparkle)|comic-highlight-|half-time-cafe-signs|train-catenary|decals-main-island|surrounding-ocean|island-grounding|vending-machine|manhole-|teaching-ground-markings|remote-force-fields|train-crossing|beach-finds|island-shore-water|train-a|train-glass|train-wraps|train-night-glow|job-offer-ring|join-compass|ride-splash|swim-seabed|dive-buoys|dive-shoal-decal|dive-tells|ocean-hole|gashapon-glass|pickup-glint|shirt-number)';
+export type WtTrigger='near'|'swim'|'train'|'ride';
+/** Class b by MODE (pooled hidden objects with no place): [name rule, trigger]. A visible object with a place is class b by 'near'
+ *  (its own position; near the spawn camera = issued as today). A hidden object in neither list is class c. */
 export const WT_B_SRC:readonly (readonly [string,WtTrigger])[]=[
- ['^(?:D:)?(?:summit-|stadium-|train-|station-)','near'],
+ ['^(?:D:)?(?:swim-|clear-window-|zone-life|manta-|shark-|summit-whale-shark|open-sea-|park-pond-droplets|dive-)','swim'],
+ ['^(?:D:)?train-','train'],
+ ['^(?:D:)?(?:comic-fx-flight-streak|comic-fx-heli-wake|player-parachute|truck-landing-indicator)','ride'],
 ];
 type Lists={a:RegExp;b:(readonly [RegExp,WtTrigger])[]};
 let lists:Lists|null=null;
@@ -65,8 +68,9 @@ export function wtLists():Lists{
  lists={a:new RegExp(a),b:b.map(([s,t])=>[new RegExp(s),t] as const)};return lists;
 }
 export function wtResetForTest(){lists=null;trimCached=undefined;}
-export function wtClassOf(key:string):{c:'a'|'b'|'c';trig?:WtTrigger}{
- const L=wtLists();if(L.a.test(key))return {c:'a'};for(const [r,t] of L.b)if(r.test(key))return {c:'b',trig:t};return {c:'c'};
+/** 'a' = class a by name; a mode trigger = class b by mode; null = by place (a visible object: 'near') or class c (hidden, no rule). */
+export function wtRule(key:string):'a'|WtTrigger|null{
+ const L=wtLists();if(L.a.test(key))return 'a';for(const [r,t] of L.b)if(r.test(key))return t;return null;
 }
 /** World centre + radius of an object (bounding sphere; once per parked item). null = no place (a pool parked at the origin, hidden). */
 export function wtPlace(o:T.Object3D):{x:number;y:number;z:number;r:number}|null{

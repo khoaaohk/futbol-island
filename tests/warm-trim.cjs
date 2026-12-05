@@ -17,7 +17,7 @@ const WQ=tsLoad('lib/graphics/warmQueue.ts'),L2=tsLoad('lib/graphics/load2.ts');
 const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':WT});
 
 const box=(name,z,x=0,mat=name)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());m.material.name=mat;m.name=name;m.position.set(x,0,z);return m;};
-// tier B: 10 class a (bean-*), 10 class b far away (stadium-* at x=2000), 10 class b pooled hidden (stadium-pool-*), 10 class c (junk-*)
+// tier B: 10 class a (bean-*), 10 class b by place (stadium-* visible at x=2000), 10 class b by mode (swim-pool-* hidden), 10 class c (junk-* hidden)
 function fakeLw(trim,latency=200,budget){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[],used=[];
  const gl={useProgram(p){used.push(p);}};
@@ -29,8 +29,9 @@ function fakeLw(trim,latency=200,budget){
  sc.add(box('inview',-10,0,'comic-fx-x-inview'));
  for(let i=0;i<10;i++)sc.add(box('a'+i,200+i,0,'bean-'+i));
  for(let i=0;i<10;i++)sc.add(box('s'+i,0,2000+i,'stadium-'+i));
- for(let i=0;i<10;i++){const b=box('p'+i,0,0,'stadium-pool-'+i);b.visible=false;sc.add(b);}
- for(let i=0;i<10;i++)sc.add(box('c'+i,300+i,0,'junk-'+i));
+ for(let i=0;i<10;i++){const b=box('p'+i,0,0,'swim-pool-'+i);b.visible=false;sc.add(b);}
+ for(let i=0;i<10;i++){const c=box('c'+i,300+i,0,'junk-'+i);c.visible=false;sc.add(c);}
+ sc.add(box('nearby',40,0,'nearby-prop'));// visible, behind the camera, within WT_NEAR_M of the spawn: issued as today
  sc.updateMatrixWorld();r.lw.watch(sc,cam,null);r.sc=sc;r.cam=cam;return r;}
 const holdOut=r=>{let n=0;while(r.lw.hold(r.sc,r.cam)&&n++<5000)r.tick(16);return n;};
 const P0={x:0,y:0,z:0};
@@ -43,36 +44,36 @@ ok('switch: DARK (LAG_DEFAULT_OFF); values log|1|2; lag=0 off; wt_budget default
  assert.equal(WT.warmTrim('?lag_warmtrim=3'),null);assert.equal(WT.warmTrim('?lag_warmtrim=1&lag=0'),null);
  assert.equal(WT.wtBudgetMs(''),1500);assert.equal(WT.wtBudgetMs('?wt_budget=4000'),4000);assert.equal(WT.wtBudgetMs('?wt_budget=99999'),10000);assert.equal(WT.wtBudgetMs('?wt_budget=1'),250);
 });
-ok('classes: the measured lists (a = first-minute names incl. the XS 36; b by place; else c); names / paths; depth twins by caster',()=>{
+ok('classes: the measured lists (a = first-minute names; b by mode for pooled ones; visible = by place; else c); names / paths; twins by caster',()=>{
  WT.wtResetForTest();
- for(const n of ['bean-body','comic-fx-ball-energy','comic-highlight-outline','dive-buoys','gashapon-glass','ocean-hole','pickup-glint','shirt-number','D:bean-body'])assert.equal(WT.wtClassOf(n+' x').c,'a',n);
- assert.equal(WT.wtClassOf('junk-3 c3').c,'c');
+ for(const n of ['bean-body','comic-fx-ball-energy','comic-highlight-outline','dive-buoys','gashapon-glass','ocean-hole','pickup-glint','shirt-number','D:bean-body','?','D:?'])assert.equal(WT.wtRule(n+' x'),'a',n);
+ assert.equal(WT.wtRule('junk-3 c3'),null);assert.equal(WT.wtRule('swim-x p'),'swim');assert.equal(WT.wtRule('train-talk-tag t'),'train');assert.equal(WT.wtRule('player-parachute p'),'ride');assert.equal(WT.wtRule('comic-fx-join-aim j'),null);
  const g=new T.Group();g.name='grp';const m=box('obj',0,0,'');g.add(m);assert.equal(WT.wtName(m),'obj');assert.equal(WT.wtPath(m),'obj/grp');assert.equal(WT.wtName(new T.Mesh(),m),'D:obj');
 });
 ok('default (no trim): no wt lines, no gl wrap, everything issued as today',()=>{
- const r=fakeLw(null);holdOut(r);play(r,300,16);assert.equal(r.programs.length,41);assert.ok(!r.beacons.some(b=>/^wt:/.test(b)));assert.equal(Object.prototype.hasOwnProperty.call(r.gl,'useProgram'),true);
+ const r=fakeLw(null);holdOut(r);play(r,300,16);assert.equal(r.programs.length,42);assert.ok(!r.beacons.some(b=>/^wt:/.test(b)));assert.equal(Object.prototype.hasOwnProperty.call(r.gl,'useProgram'),true);
  const u=r.gl.useProgram;assert.ok(/used\.push/.test(String(u)),'not wrapped');
 });
 ok('log: the same issues as default (no behaviour change); first draws -> wt:a lines (one per frame); +180 s -> wt:c + wt:sum',()=>{
  const d=fakeLw(null),r=fakeLw('log');holdOut(d);holdOut(r);play(d,300,16);play(r,300,16);assert.deepEqual(names(r),names(d));
  const bean=r.programs.find(p=>p.name==='bean-3');r.gl.useProgram(bean.program);r.gl.useProgram(bean.program);
  play(r,3,16);assert.equal(r.beacons.filter(b=>/^wt:a bean-3 -?\d+$/.test(b)).length,1,r.beacons.filter(b=>/^wt:/.test(b)).join('|'));
- r.tick(WT.WT_LOG_MS);play(r,80,16);const c=r.beacons.filter(b=>/^wt:c /.test(b));assert.equal(c.length,39,'every never-drawn tier-B program');
- assert.ok(r.beacons.some(b=>/^wt:sum a1 b0 c39 /.test(b)),r.beacons.filter(b=>/^wt:sum/.test(b)).join('|'));assert.ok(r.beacons.includes('wt:mode log'));
+ r.tick(WT.WT_LOG_MS);play(r,80,16);const c=r.beacons.filter(b=>/^wt:c /.test(b));assert.equal(c.length,40,'every never-drawn tier-B program');
+ assert.ok(r.beacons.some(b=>/^wt:sum a1 b0 c40 /.test(b)),r.beacons.filter(b=>/^wt:sum/.test(b)).join('|'));assert.ok(r.beacons.includes('wt:mode log'));
 });
 ok('1: after the hold tier B issues class a only; b parked, c dropped; tier A (in view) untouched; wt:park at lw:done',()=>{
  const r=fakeLw('1');holdOut(r);const before=new Set(names(r));play(r,400,16,{x:0,y:0,z:0});
- const n=names(r);assert.ok(n.includes('comic-fx-x-inview'));for(let i=0;i<10;i++)assert.ok(n.includes('bean-'+i),'class a '+i);
+ const n=names(r);assert.ok(n.includes('comic-fx-x-inview'));assert.ok(n.includes('nearby-prop'),'near the spawn: as today');for(let i=0;i<10;i++)assert.ok(n.includes('bean-'+i),'class a '+i);
  for(let i=0;i<10;i++){assert.ok(!n.includes('junk-'+i)||before.has('junk-'+i),'class c dropped');assert.ok(!n.includes('stadium-'+i)||before.has('stadium-'+i),'class b parked');}
  assert.ok(r.lw.parked()>=10,'parked '+r.lw.parked());assert.ok(r.beacons.some(b=>/^wt:park \d+ \d+$/.test(b)),r.beacons.join('|'));
 });
-ok('1: approaching the place releases its programs: one per calm frame, none on late frames; pooled ones release on idle',()=>{
+ok('1: approaching the place releases its programs: one per calm frame, none on late frames; pooled ones on their mode flag',()=>{
  const r=fakeLw('1');holdOut(r);play(r,400,16);const b0=r.programs.length;
  const near={x:1900,y:0,z:0};assert.equal(play(r,40,WT.WT_BEAT_MS+10,near),0,'late frames: nothing');
  assert.ok(r.beacons.some(b=>/^wt:rel near 10$/.test(b)),r.beacons.filter(b=>/^wt:/.test(b)).join('|'));
  const got=[];for(let i=0;i<60;i++){got.push(play(r,1,16,near));}assert.ok(got.every(x=>x<=1),'one per frame');assert.equal(r.programs.length-b0,10,'all the stadium programs');
- const nPool=r.programs.length;play(r,50,16,near,0,5);assert.equal(r.programs.length,nPool,'moving: pools stay parked');
- play(r,400,16,near,0,0);assert.equal(r.programs.length-nPool,10,'standing still: the pooled ones');
+ const nPool=r.programs.length;play(r,50,16,near,WT.WT_TRAIN|WT.WT_RIDE);assert.equal(r.programs.length,nPool,'other modes: swim pools stay parked');
+ play(r,400,16,near,WT.WT_SWIM);assert.equal(r.programs.length-nPool,10,'in the water: the swim pools');assert.ok(r.beacons.some(b=>/^wt:rel swim 10$/.test(b)));assert.equal(r.lw.parked(),0);
 });
 ok('1: a fast player releases from further away (speed x WT_LEAD_S); mode flags release swim / train / ride rules',()=>{
  const pl={x:2000,y:0,z:0,r:5};assert.equal(WT.wtNear({x:2000-WT.WT_NEAR_M-100,y:0,z:0},pl,0),false);assert.equal(WT.wtNear({x:2000-WT.WT_NEAR_M-100,y:0,z:0},pl,90),true);

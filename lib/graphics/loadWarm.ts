@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,wtName,wtPath,wtClassOf,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_IDLE_MS,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,type WarmPace} from './coldFreeze';
+import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -121,17 +121,19 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const trim=opts.trim===undefined?warmTrim():opts.trim,trimOn=trim==='1'||trim==='2',wtBudget=opts.wtBudget??(trim==='2'?wtBudgetMs():0);
  type WtRec={n:string;k:string;t:'A'|'F'|'B';ph:string;i:number;u:number;said?:boolean};type Park={it:LwItem;trig:WtTrigger;place:{x:number;y:number;z:number;r:number}|null};
  const wtRecs:WtRec[]=[],wtByGl=new WeakMap<object,WtRec>(),wtUsedQ:WtRec[]=[],wtLines:string[]=[],parkedL:Park[]=[],qR:LwItem[]=[];
- let wtDropped=0,wtParkedN=0,wtReleased=0,wtIssuedR=0,wtFrontStart=-1,wtFrontI0=0,wtFrontSaid=false,wtCheckAt=-1e9,wtLastDt=0,wtGap=0,wtStillSince=-1,wtSumSaid=false,wtParkSaid=false,wtCSaid=false;
+ let wtDropped=0,wtParkedN=0,wtReleased=0,wtIssuedR=0,wtFrontStart=-1,wtFrontI0=0,wtFrontSaid=false,wtCheckAt=-1e9,wtLastDt=0,wtGap=0,wtSumSaid=false,wtParkSaid=false,wtCSaid=false;
  if(trim){beacon(`wt:mode ${trim}`);try{const gl=renderer.getContext?.() as {useProgram?:(p:unknown)=>void}|undefined;if(gl&&gl.useProgram){const u0=gl.useProgram;
   gl.useProgram=function(this:unknown,p:unknown){if(p&&typeof p==='object'){const r=wtByGl.get(p as object);if(r&&r.u<0){r.u=now();if(r.t!=='A')wtUsedQ.push(r);}}return u0.call(this,p);};}}catch{/* no table */}
   try{if(typeof window!=='undefined')(window as any).__fiWt={recs:wtRecs,get f0(){return holdEnd;},get t0(){return t0;},get parked(){return parkedL.map(x=>[wtName(x.it.o,x.it.src),x.trig,x.place?Math.round(x.place.x):null,x.place?Math.round(x.place.z):null]);},get stats(){return {dropped:wtDropped,parked:wtParkedN,released:wtReleased,issuedR:wtIssuedR,left:parkedL.length,qR:qR.length};}};}catch{}}
  const wtKey=(it:LwItem)=>wtName(it.o,it.src)+' '+wtPath(it.src??it.o);
  const wtNote=(made:Prog[],it:LwItem)=>{const n=wtName(it.o,it.src),k=wtPath(it.src??it.o),tt:'A'|'F'|'B'=it.tierA?'A':it.f?'F':'B';
   for(const p of made){const g=(p as {program?:unknown}).program;const r:WtRec={n,k,t:tt,ph:curMode[0],i:Math.round(now()-t0),u:-1};wtRecs.push(r);if(g&&typeof g==='object')wtByGl.set(g as object,r);}};
- /** From the hold on (trim 1 / 2): the next tier-F/B item that is class a; class b items are parked (by place / mode), class c dropped. */
+ /** From the hold on (trim 1 / 2): the next tier-F/B item to issue: class a by name, or a visible object near the spawn camera; other
+  *  visible objects are parked by place ('near'), hidden ones by a mode rule (swim / train / ride); hidden ones with no rule (class c) dropped. */
  const nextB=():LwItem|undefined=>{for(;;){const it=qF.shift()??qB.shift();if(!it||!trimOn||holdStart<0||it.screen)return it;
-  const c=wtClassOf(wtKey(it));if(c.c==='a')return it;if(c.c==='c'){wtDropped++;continue;}
-  const place=c.trig==='near'?wtPlace(it.src??it.o):null;parkedL.push({it,trig:c.trig==='near'&&!place?'idle':c.trig!,place});wtParkedN++;}};
+  const rule=wtRule(wtKey(it));if(rule==='a')return it;const place=wtPlace(it.src??it.o);
+  if(place){if(W?.camPos&&wtNear(W.camPos,place,0))return it;parkedL.push({it,trig:'near',place});wtParkedN++;continue;}
+  if(rule){parkedL.push({it,trig:rule,place:null});wtParkedN++;continue;}wtDropped++;}};
  let W:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[]|null;tierRule:((o:T.Object3D)=>boolean)|null;camPos?:T.Vector3}|null=null;
  const near=(o:T.Object3D,c:T.Vector3)=>{const e=o.matrixWorld.elements,dx=e[12]-c.x,dy=e[13]-c.y,dz=e[14]-c.z;return dx*dx+dy*dy+dz*dz<LW_SHADOW_A_M*LW_SHADOW_A_M;};
  let rt:T.WebGLRenderTarget|null=null;const plainTarget=()=>rt??(rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}));
@@ -276,10 +278,9 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   parked(){return parkedL.length;},
   where(p,flags,speed,dt){
    if(disposed||!trim||holdEnd<0)return;const t=now(),late=dt!==undefined&&dt>WT_BEAT_MS,calm=!late&&wtLastDt<=WT_BEAT_MS;wtLastDt=dt??0;
-   if(speed<.2){if(wtStillSince<0)wtStillSince=t;}else wtStillSince=-1;
    // releases: the place / mode is approached (checked every WT_CHECK_MS; one array walk over the parked items)
    if(parkedL.length&&t-wtCheckAt>=WT_CHECK_MS){wtCheckAt=t;const hits:Record<string,number>={};
-    for(let i=parkedL.length-1;i>=0;i--){const x=parkedL[i];const go=x.trig==='near'?!!x.place&&wtNear(p,x.place,speed):x.trig==='idle'?wtStillSince>=0&&t-wtStillSince>=WT_IDLE_MS:wtModeHit(x.trig,flags);
+    for(let i=parkedL.length-1;i>=0;i--){const x=parkedL[i];const go=x.trig==='near'?!!x.place&&wtNear(p,x.place,speed):wtModeHit(x.trig,flags);
      if(go){parkedL.splice(i,1);qR.push(x.it);wtReleased++;hits[x.trig]=(hits[x.trig]||0)+1;}}
     for(const k in hits)beacon(`wt:rel ${k} ${hits[k]}`);}
    // the approach queue: ONE new program on a calm frame (this one and the last on the beat), few compiling, never paused
