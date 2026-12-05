@@ -394,7 +394,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     body:{pelvisDrop:[0,0,.2,.08,.6,.08,.74,.02,1,0],torsoRoll:[0,0,.2,-.05,.4,.12,.6,.1,1,0],torsoYaw:[0,0,.3,-.12,.56,.1,1,0],torsoPitch:[0,.08,.3,.14,.6,.14,1,.08],headPitch:[0,.35,.6,.35,.8,.1,1,0]},
     armS:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.3,-.2,.56,.2,.8,-.25],sz:[0,.2,.3,.5,.56,.55,.74,.25],el:[0,-1.2,.3,-.95,.56,-1.0,.8,-1.5]},
     armO:{w:[0,0,.15,1,.8,1,.95,0],sx:[0,0,.3,.2,.56,-.2,.8,.2],sz:[0,.2,.3,.55,.56,.4],el:[0,-1.2,.3,-.95,.56,-1.0,.8,-1.5]},
-    flow:true,entryV:[0,2.5],heading:[0,0,.6,0,1,-.3],tail:{leg:TL.croqueta[0],surface:'instep',push:.4,gap:.48},travelX:[0,0,.3,0,.56,-.3,.66,-.33,1.3,-.56],travelZ:[0,0,.1,.24,.2,.41,.3,.52,.56,.6,.66,.66,1.3,1.689],
+    flow:true,entryV:[0,2.5],heading:[0,0,.6,0,1,-.3],tail:{leg:'s',surface:'instep',push:.4,gap:.4},travelX:[0,0,.3,0,.56,-.3,.66,-.33,1.3,-.56],travelZ:[0,0,.1,.24,.2,.41,.3,.52,.56,.6,.66,.7,1.3,1.95],
     // (dec4g, after the Dec 4 audit) the ball from PHYSICS: it rolls in, the first inside touch sends it across at ~2 m/s and it keeps
     // rolling (slowing only on the grass) into the second touch, which pushes it on past the tackle at ~2.1 m/s
     ball:rollBall(1.05,0,.1,.75,0,1.14,[[.3016,-2.06,.36],[.5556,-.74,2.68]]),squash:[[.3,.6],[.56,.6]],
