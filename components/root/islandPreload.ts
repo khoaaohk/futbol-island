@@ -2,7 +2,7 @@
 import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {onUnload} from '@/lib/memUnload';
-import {bootMark} from '@/lib/boot/perfMarks';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
+import {bootMark} from '@/lib/boot/perfMarks';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS,paceWasCut,eagerPaceMs} from '@/lib/fastload';import {lagOn} from '@/lib/lagSwitches';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
@@ -89,12 +89,16 @@ function lowFetch(url:string){
 export function prefetchIslandNow(){
  if(prefetchState==='done'||!prefetchAllowed())return;
  prefetchState='done';bootMark('prefetch:start');
+ // chunkwave (lag_chunkwave=1, DARK; chunkWave.ts): every game chunk is preloaded now, not in 10 serial waves. Then the Game chunk set's
+ // own prefetch is skipped: Safari's low fetches below (and Chrome's prefetch links) were a SECOND download of the same files (headless
+ // WebKit: 60 of 62 files fetched twice; the script tags of the stages ask while those fetches are still in flight).
+ const cw=preloadGameChunks()>0;
  prefetchPrebuiltPacks();
  armTitleWarm();
  const native=supportsPrefetch();
- void import('./gamePrefetch').then(({FIRST_FRAME_IMAGES})=>{
+ void (cw?import('./gameFirstFrame'):import('./gamePrefetch')).then(({FIRST_FRAME_IMAGES})=>{
   for(const src of FIRST_FRAME_IMAGES){const img=new Image() as HTMLImageElement&{fetchPriority?:string};img.decoding='async';img.fetchPriority='low';img.src=src;}
-  if(native)return;
+  if(native||cw)return;
   for(const link of document.querySelectorAll<HTMLLinkElement>('link[rel="prefetch"][as="script"]'))if(link.href.includes('/_next/static/'))lowFetch(link.href);
  },()=>{});
 }
