@@ -65,8 +65,10 @@ export function createEssWait(rendererIn:object,scene:T.Scene,camera:T.Camera,op
  const t0=now(),progs=new Set<Prog>(),list=renderer.info.programs??[];let objects=0;
  const take=(o:T.Object3D)=>{const ms=(o as T.Mesh).material;for(const m of Array.isArray(ms)?ms:[ms]){if(!m)continue;try{const p=renderer.properties.get(m)?.currentProgram;if(p)progs.add(p);}catch{}}};
  const objs:T.Object3D[]=[];try{scene.updateMatrixWorld();camera.updateMatrixWorld();}catch{}
- scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&essObject(o,camera,scene))objs.push(o);});
+ const hiddenOwn:T.Object3D[]=[];
+ scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&essObject(o,camera,scene))objs.push(o);else if(drawable(o)&&playerOwn(o))hiddenOwn.push(o);});
  for(const o of objs){const b=list.length;try{renderer.compile(o,camera,scene);}catch{}objects++;for(let i=b;i<list.length;i++)progs.add(list[i]);take(o);}// a cache hit makes nothing: its existing program is taken
+ for(const o of hiddenOwn)take(o);// the player's hidden parts: never compiled here, but a program they already made (the backpack flame, XS +0.2 s) is waited for
  if(opts.extra)for(const s of opts.extra.scenes){const b=list.length;try{renderer.compile(s,opts.extra.camera);}catch{}for(let i=b;i<list.length;i++)progs.add(list[i]);s.traverse(take);}
  const all=[...progs];let done=false;
  const w:EssWait={programs:all.length,objects,left:all.length,ms:0,

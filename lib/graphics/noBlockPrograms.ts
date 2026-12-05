@@ -53,7 +53,7 @@ export const NB_THREE_REVISION='169';
    less than FRESH_MS ago, at most POLL_BUDGET_MS of status reads per frame); MAX_WAIT_MS only for an object with no stand-in. */
 export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000,NEAR_M=40,NEAR_MIN_R=3,NEAR_SCREEN=.04,
  /* noblock3 batch rules (real iPhone 13 Pro Max, Dec 3: ONE COMPLETION_STATUS poll waited 2.5 s right after night fall issued dozens of links) */
- ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
+ ESS_STARVE_MS=250,ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown;destroy?:()=>void};
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
@@ -140,7 +140,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  const states=new WeakMap<Prog,PState>(),waiting=new Set<PState>();
  let l2p=0;/* load2 c: the frame-0 prime (Town) */let active=0,soft=0,prime=false,inDraw=false,cCam:any=null,cScene:unknown=null,cObj:any=null,cMat:any=null,cGeo:any=null,pendingHit:PState|null=null;
  let firstLeft=FIRST_PER_FRAME,renderNo=0,spreadAt=-1e9,spreadRender=-1,blockBeacons=0,firstBeacons=0,finishes=0,skipBeaconAt=-1e9,frameMisses=0,lastMisses=-1,frameEss=0,lastEss=-1;
- let issuedThisFrame=0,lastIssueAt=-1e9,lastSlowPollAt=-1e9,pollBackoffUntil=-1e9,pwMax=0,pwN=0,pwAt=-1e9,lastFrameAt=-1e9,frameDt=1e9,curDefer=false,curShaders:any[]=[];
+ let lastPollAt=-1e9,issuedThisFrame=0,lastIssueAt=-1e9,lastSlowPollAt=-1e9,pollBackoffUntil=-1e9,pwMax=0,pwN=0,pwAt=-1e9,lastFrameAt=-1e9,frameDt=1e9,curDefer=false,curShaders:any[]=[];
  const deferred=new Map<any,any[]>();// gl program -> its shaders, compile + link not issued yet (issued a few per frame at the frame start)
  let glc:any=null,compile0:any=null,link0:any=null;
  const mode=()=>soft?'soft':!active?'out':prime?'prime':'frame';
@@ -171,11 +171,14 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   const tf=now();frameDt=tf-lastFrameAt;lastFrameAt=tf;issuedThisFrame=0;
   if(pwN&&tf-pwAt>=POLL_BEACON_MS){pwAt=tf;beacon(`nb:poll max ${Math.round(pwMax)} n ${pwN} slow ${stats.slowPolls} defer ${stats.deferred} qmax ${stats.queueMax}`);pwMax=0;pwN=0;}
   if(deferred.size){const ic=frameDt<FAST_FRAME_MS?ISSUE_PER_FAST_FRAME:ISSUE_PER_FRAME;let k=0;for(const glp of Array.from(deferred.keys())){if(k++>=ic)break;issue(glp);issuedThisFrame++;}}// oldest first (Map order)
-  if(!parallel||!waiting.size)return;const t=now(),slow=t-lastSlowPollAt<SLOW_POLL_WINDOW_MS,cap=!pollOk(t)?0:slow?1:prime?PRIME_POLLS:POLLS_PER_RENDER;const due:PState[]=[],ready:PState[]=[];
+  if(!parallel||!waiting.size)return;const t=now(),slow=t-lastSlowPollAt<SLOW_POLL_WINDOW_MS;
+  // coldfreeze lag_essready: the load warm links tier B every frame after the hold, so the quiet window never ended and noblock never polled
+  // (XS / headless: programs born 7-9 s earlier still 'pending' -> nb:block timeout): starved longer than ESS_STARVE_MS = one read per frame
+  const cap=!pollOk(t)?(essOn&&t>=pollBackoffUntil&&t-lastPollAt>=ESS_STARVE_MS?1:0):slow?1:prime?PRIME_POLLS:POLLS_PER_RENDER;const due:PState[]=[],ready:PState[]=[];
   waiting.forEach(S=>{if(S.dead||S.done)return;if(essOn&&!S.ready&&knownReady.has(S.p))S.ready=true;if(S.ready)ready.push(S);else if(t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS)due.push(S);});
   const hot=(S:PState)=>S.hitRender>=renderNo-3?0:1;// programs an object is waiting for right now come first
   if(due.length){due.sort((a,b)=>hot(a)-hot(b)||a.lastPoll-b.lastPoll||a.born-b.born);
-   const t0=now();for(let i=0;i<due.length&&i<cap;i++){if(poll(due[i],t))ready.push(due[i]);if(now()<pollBackoffUntil)break;if(now()-t0>=(prime?3*POLL_BUDGET_MS:POLL_BUDGET_MS))break;}}
+   const t0=now();if(cap>0)lastPollAt=t;for(let i=0;i<due.length&&i<cap;i++){if(poll(due[i],t))ready.push(due[i]);if(now()<pollBackoffUntil)break;if(now()-t0>=(prime?3*POLL_BUDGET_MS:POLL_BUDGET_MS))break;}}
   // the first use of a COMPLETED program (three's uniform + attribute queries) still waits for the GPU process to drain whatever this
   // frame queued before it (20-270 ms on Mac WebKit mid-frame): it runs HERE, before the frame queues any draw, a few per frame
   if(ready.length){ready.sort((a,b)=>hot(a)-hot(b)||a.born-b.born);const t1=now(),tc=prime?PRIME_TOUCH:TOUCH_PER_FRAME;

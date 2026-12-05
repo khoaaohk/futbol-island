@@ -37,7 +37,7 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
  assert.match(c,/renderer\.getViewport\(vp\);const \[w,h\]=stableSize\(vp\.z,vp\.w,renderer\.getPixelRatio\(\)\);/);
  assert.doesNotMatch(c,/getCurrentViewport\(vp\)/);
  assert.match(c,/rtStable\(rtCur,w0,h0\)/);assert.match(c,/beacon\(`rt:resize \$\{s\[0\]\}x\$\{s\[1\]\} \$\{rtResizes\}`\)/);
- assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|rt\|ess\|wp\):/);
+ assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
 });
 
 // ---- switches
@@ -79,6 +79,14 @@ ok('1a: ON: the essential draw reads the status even in the quiet window: comple
 ok('1a: ON: a program the load warm saw complete (nbMarkReady) counts as complete without a status read',()=>{
  const r=scenario(true,true);const polls=r.polls;assert.ok(!r.beacons.some(b=>/^nb:block/.test(b)));assert.ok(polls<=1,'polls '+polls);
 });
+ok('1a: poll starvation: links every frame (the load warm) kept noblock from ever polling -> timeout; ON: one read per frame after 250 ms',()=>{
+ const run=ess=>{const r=fakeNb(ess),sc=new T.Scene(),x=box('x');r.frame([x],persp,sc);r.programs[0].link();let drawnAt=-1;
+  for(let i=0;i<80;i++){r.tick(30);r.acquire('o'+i,'o'+i);r.tick(5);const n=r.firstUses.length;r.frame([x],persp,sc);if(drawnAt<0&&r.firstUses.some(u=>u.name==='x'))drawnAt=r.now();}
+  return {drawnAt,blocks:r.beacons.filter(b=>/^nb:block x/.test(b))};};
+ const off=run(false),on=run(true);
+ assert.deepEqual(off.blocks,['nb:block x timeout'],'today: the 2 s timeout blocks');assert.ok(off.drawnAt>=2000);
+ assert.deepEqual(on.blocks,[]);assert.ok(on.drawnAt>0&&on.drawnAt<=600,'drawn at '+on.drawnAt);
+});
 ok('1a: settle(): behind the card, polls + first-uses the given programs within budget; returns how many are not first-used',()=>{
  const r=fakeNb(true),sc=new T.Scene(),a=box('a'),b=box('b');r.frame([a,b],persp,sc);r.tick(200);
  const [pa,pb]=r.programs;pa.link();assert.equal(r.nb.settle([pa,pb],6,4,50),1);assert.equal(r.firstUses.filter(u=>u.name==='a').length,1,'a first-used now');
@@ -95,6 +103,7 @@ ok('1a: createEssWait: hidden sky (camera inside) and the shown player part join
  const CF2=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:NB.essentialDraw,noBlockFor:()=>({settle:()=>left})}});
  const w=CF2.createEssWait(r,sc,cam,{now:()=>clock,beacon:s=>beacons.push(s)});
  assert.deepEqual(compiled.sort(),['body','sky']);assert.equal(w.programs,2);assert.ok(beacons.includes('ess:set 2 2'));
+ const hp={k:'hat'};r.properties.get(hat.material).currentProgram=hp;const w3=CF2.createEssWait(r,sc,cam,{now:()=>clock,beacon:()=>{}});assert.equal(w3.programs,3,'the hidden hat\'s existing program joins (not compiled)');assert.ok(!compiled.includes('hat'));
  clock=100;assert.equal(w.step(),true);left=0;clock=300;assert.equal(w.step(),false);assert.ok(beacons.includes('ess:wait 300 2 0 done'),beacons.join('|'));assert.equal(w.step(),false);
  left=5;clock=0;const w2=CF2.createEssWait(r,sc,cam,{now:()=>clock,beacon:s=>beacons.push(s)});clock=CF2.ESS_CAP_MS;assert.equal(w2.step(),false);assert.ok(beacons.some(b=>/^ess:wait 2000 \d+ 5 cap$/.test(b)));
 });
