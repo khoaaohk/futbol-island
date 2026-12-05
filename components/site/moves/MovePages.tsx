@@ -4,6 +4,7 @@ import JsonLd from '@/components/seo/JsonLd';
 import RailNav from '@/components/site/shell/RailNav';
 import MoveViewerLauncher from './MoveViewerLauncher';
 import DrillMap from './DrillMap';
+import OnThisPage from '@/components/site/OnThisPage';
 import MoveFilter from './MoveFilter';
 import m from './moves.module.css';
 import styles from '@/app/(site)/site.module.css';
@@ -79,17 +80,25 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
  const card=(c:CatalogMove)=>({path:inLang(movePath(c.slug),lang),name:moveName(c,lang),line:`${levelName(c.level,lang)} · ${t.useWhen.toLowerCase()} ${c.use[es?1:0]}`});
  return <>
   <JsonLd data={es?esLd(ld):ld}/>
-  <Intro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}/>
-  <Section id="watch" title={t.watch(page.name,fem)}>
-   <p className={m.badges} data-move-badges=""><MoveBadges level={cat.level} badges={cat.badges} lang={lang}/></p>
-   <MoveViewerLauncher move={page.move} solo={page.solo} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
-  </Section>
-  <Section id="steps" title={t.steps}>
-   <ol className={m.steps}>{steps.map(x=><li key={x.name} className={m.step}>
-    <img src={x.img} width={400} height={300} alt={t.stepAlt(x.name)} loading="lazy" decoding="async"/>
-    <div><h3>{x.name}</h3><p>{x.say}</p></div>
-   </li>)}</ol>
-  </Section>
+  {/* (dec4n, audit dec4c P1: on a phone the viewer started ~1080 px down) the 3D viewer is the page's hero, right under the h1 and
+      above the answer; from 1100 px the steps sit beside it (m.moveTop). The rail and "On this page" ([data-toc]) stay direct
+      children of .main: site.module.css hides [data-toc] on rail pages only as `.main>[data-toc]`. (The reverted 25c060f02 named
+      its wrapper m.top, the viewer's own absolute top-right controls class in this module: the page head went position:absolute.) */}
+  <RailNav rail={rail} current="#top"/>
+  <div className={m.moveTop} data-move-top="">
+   <Intro top toc={false} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}
+    media={<div className={`${m.moveHero} ${rt.target}`} id="watch" role="region" aria-label={t.watch(page.name,fem)}>
+     <MoveViewerLauncher move={page.move} solo={page.solo} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
+     <div className={m.badges} data-move-badges=""><MoveBadges level={cat.level} badges={cat.badges} lang={lang}/></div>
+    </div>}/>
+   <div className={m.moveSteps}><Section id="steps" title={t.steps}>
+    <ol className={m.steps}>{steps.map(x=><li key={x.name} className={m.step}>
+     <img src={x.img} width={400} height={300} alt={t.stepAlt(x.name)} loading="lazy" decoding="async"/>
+     <div><h3>{x.name}</h3><p>{x.say}</p></div>
+    </li>)}</ol>
+   </Section></div>
+  </div>
+  <OnThisPage lang={lang}/>
   <Section id="when" title={t.when}><p>{page.when.intro}</p><Bullets items={page.when.items}/></Section>
   <Section id="mistakes" title={t.mistakes}><Bullets items={page.mistakes}/></Section>
   <Section id="drill" title={t.drill(page.drill.name)}>

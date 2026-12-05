@@ -35,10 +35,11 @@ export function OnwardRow({o}:{o:Onward}){
 }
 /** `top`: the head is #top, the Overview entry of a hub's in-page rail (layout batch 3, Nov 20 2026). */
 /** `names={false}` drops the "Soccer is called football…" caption (owner, Nov 26 2026: not on the skill-moves hub). */
-export function GuideIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,game,top,names=true}:{crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;/** Dec 1 2026: the term pages' game card (components/site/GameCard.tsx), shown in place of the onward row */game?:React.ReactNode;top?:boolean;names?:boolean}){
+export function GuideIntro({crumbs,h1,lead,more,cta,facts,toc=!cta,rail,onward,game,top,names=true,media}:{/** (dec4n) a block right under the h1, before the answer (the skill-move pages' 3D viewer: the page's hero) */media?:React.ReactNode;crumbs:readonly Crumb[];h1:string;lead:string;more?:React.ReactNode;cta?:boolean;facts?:readonly Fact[];toc?:boolean;rail?:React.ReactNode;onward?:Onward;/** Dec 1 2026: the term pages' game card (components/site/GameCard.tsx), shown in place of the onward row */game?:React.ReactNode;top?:boolean;names?:boolean}){
  return <>{rail}<header className={top?`${styles.intro} ${rt.target}`:styles.intro} id={top?'top':undefined}>
   <Breadcrumbs crumbs={crumbs}/>
   <h1 className={styles.title}>{h1}</h1>
+  {media}
   <QuickAnswer lead={lead} facts={facts}/>
   {/* after the direct answer, not between it and the H1 (Nov 20 2026 review: the answer must be the first paragraph after the H1, for search snippets) */}
   {game??(onward&&<OnwardRow o={onward}/>)}

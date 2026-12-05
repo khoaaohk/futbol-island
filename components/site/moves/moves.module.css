@@ -135,3 +135,26 @@ html.fullLock,html.fullLock body{overflow:hidden}
 .filter a.filterChip[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 @media(hover:hover){.filterChip:hover{background:color-mix(in srgb,var(--gold) 30%,var(--surface))}.filterChip[aria-pressed=true]:hover{background:var(--ink)}}
 .filterChip:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+/* (dec4n, audit dec4c P1) The move page's hero: the 3D viewer right under the h1, above the answer, so a phone shows it on the
+   first screen (390x844, 375x667); from 1100 px the steps sit beside the head + viewer. Unique class names: .top above is the
+   viewer's absolute top-right controls (the reverted 25c060f02 reused it for this wrapper and the page head went absolute). */
+.moveTop{display:grid;gap:var(--gap,40px);min-width:0}
+.moveTop>*{min-width:0}
+.moveHero{display:grid;gap:var(--s2);justify-self:stretch;width:100%;min-width:0}
+.moveHero .badges{margin:0}
+.moveTop [data-quick-answer]{max-width:none;margin-inline:0}
+/* a short phone (375x667) keeps the whole 3D frame, controls included, on the first screen: the 4/5 portrait frame gives way to
+   the space left under the header + h1 (never under 300 px; the viewer sizes its canvas and follow window from the frame) */
+@media(max-width:640px) and (orientation:portrait){
+ .moveHero .viewer:not(.full):not(:fullscreen)>.stage{aspect-ratio:auto;height:min(calc((100vw - 2 * var(--gutter,16px)) * 1.25),max(300px,calc(100svh - 300px)))}
+}
+@media(min-width:1100px){
+ .moveTop{grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);column-gap:var(--s4,40px);row-gap:0;align-items:start}
+ .moveTop>.moveSteps{padding-top:var(--move-steps-top,96px)}
+ .moveSteps .step{grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:var(--s1,8px) var(--s2,16px);align-items:start}
+ .moveSteps .step h3{font-size:20px}
+ /* site.module.css `.main:has(>[data-toc]) .intro .quick` (0,4,0) splits the answer box in two columns: in this narrower head
+    column the answer runs full width with the facts in a row under it (doubled selectors: wins whatever the CSS order) */
+ .moveTop.moveTop>header [data-quick-answer][data-quick-answer]{grid-template-columns:minmax(0,1fr);padding:var(--s3,24px)}
+ .moveTop.moveTop>header [data-quick-answer][data-quick-answer]>[data-key-facts]{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+}
