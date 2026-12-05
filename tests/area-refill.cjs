@@ -5,7 +5,7 @@
 //   EVICT_MARGIN further, never young / urgent); nothing when evict is off (flying) or when only nearer packs could make room
 // 3 the phone planner (areaResidency.ts, low memory) on a fake clock (scripts/dev/area-refill-sim.cjs): 4 and 8 minute boost flights,
 //   landing in the Arcade street: 0 empty chunks in the keep ring / in view at landing, +2, +10, +60 s, and standing still no pack is
-//   released later than 20 s after the landing (default ON since Dec 4 2026; &lag_arearefill=0 = push 9 rules: the 20 s release / refill churn that emptied the 6
+//   released later than 20 s after the landing (with &lag_arearefill=1; DARK since push 11, so the default = push 9 rules: the 20 s release / refill churn that emptied the 6
 //   chunks of pack s012c4703 171-194 m from the player, the phones' "6 of 414 emptied")
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),{execFileSync}=require('node:child_process');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json');
@@ -36,10 +36,10 @@ const near=tile('near',-25,40),a=tile('a',160,30),b=tile('b',200,30),far=tile('f
  console.log('2 evict: a pack in fill range takes the budget from packs %d+ m further (never young / urgent / nearer): ok',A.EVICT_MARGIN);}
 {// 3 the phone planner after a flight
  const sim=path.join(base,'scripts/dev/area-refill-sim.cjs'),run=(args)=>JSON.parse(execFileSync(process.execPath,[sim,'--json',...args],{encoding:'utf8',maxBuffer:1<<26}));
- for(const m of [4,8]){const r=run(['--minutes='+m]);/* ON by default since Dec 4 2026 */
+ for(const m of [4,8]){const r=run(['--minutes='+m,'--query=lag_arearefill=1']);/* DARK since push 11: the fix needs the switch */
   for(const k of ['landed','+2','+10','+60'])assert.equal(r[k].ring+r[k].view,0,`${m} min: empty near chunks at ${k}: ${JSON.stringify(r[k].packs)}`);
   assert.deepEqual(r.churn,[],`${m} min: standing, packs released after +20 s: ${r.churn}`);assert.ok(r['+60'].residentMB<=100.5,'the budget holds');
   console.log('3 %d min flight (%d m): landed / +2 / +10 / +60 s 0 empty in the keep ring / view; standing: no release after +20 s; %s MB resident: ok',m,r.metres,r['+60'].residentMB);}
- const old=run(['--minutes=4','--query=lag_arearefill=0']);/* =0 = push 9 rules */assert.ok(old.churn.includes('s012c4703'),'push 9 rules churn (=0 reproduces it)');
- const src=fs.readFileSync(path.join(base,'lib/town/areaResidency.ts'),'utf8');assert.ok(/areaRefill=\(\)=>q\('lag'\)!=='0'&&q\('lag_arearefill'\)!=='0'/.test(src),'pin: default ON, =0 / lag=0 off');assert.ok(!/arearefill-dark-B'/.test(fs.readFileSync(path.join(base,'scripts/dev/release/gate.cjs'),'utf8')),'the gate waiver is gone');
- console.log('3 lag_arearefill=0 / lag=0 (push 9 rules): %d packs released and refilled while standing (s012c4703 = the phones\' 6 emptied): reproduced',old.churn.length);}
+ const old=run(['--minutes=4']);/* default (DARK) = push 9 rules */assert.ok(old.churn.includes('s012c4703'),'push 9 rules churn (the default, switch dark, reproduces it)');
+ const off=run(['--minutes=4','--query=lag_arearefill=0']);assert.ok(off.churn.includes('s012c4703'),'=0 stays the old rules');
+ console.log('3 default / lag_arearefill=0 (push 9 rules, DARK): %d packs released and refilled while standing (s012c4703 = the phones\' 6 emptied): reproduced',old.churn.length);}

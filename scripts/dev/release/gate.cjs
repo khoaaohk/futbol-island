@@ -18,8 +18,17 @@ gate.cjs --base=<served build> [--no-waivers] [--full] [--minutes=4] [--list] [-
   This is the iteration gate, NOT a replacement for the full suite (npm run test:quiet) before a push. Run it from the checkout under test.`);
 const ROOT = L.ROOT;
 // Known, accepted island-presence failures (explicit + dated). REMOVE an entry in the commit that flips its fix ON.
-// 2026-12-04: arearefill-dark-B deleted (lag_arearefill flipped ON, GAME-SMALLS-DEC4.md): island-presence must pass with no waiver.
-const GATE_WAIVERS = [];
+// 2026-12-04 (rc-lag12 / push 11, RC-LAG12-DEC4.md): with lag_arearefill DARK (default = push 9 streaming rules) the phone profiles show
+// empty chunks in the keep ring / view 2 s after the tour (B: 36 / 16 at push 9 rules). That is the known bug the dark fix repairs, not a
+// regression; the fix arm (--query=lag_arearefill=1) must pass. Guard: only while areaResidency.ts still reads the switch as dark (==='1');
+// once flipped the waiver stops applying and the gate says to delete it. The C rule (60 s standing) and every other row stay enforced.
+// Dec 5 2026: kept: the B failure after far train rides is being fixed on branch `arearide`; delete with that fix (RC-LAG16B-DEC5.md;
+// rc-lag16 showed it with lag_arearefill ON too, after rides from the south / summit stations).
+const GATE_WAIVERS = [
+  { id: 'arearefill-dark-B', date: '2026-12-04', kind: /^area: empty chunks in the keep ring \/ in view at B$/, profiles: ['iphone', 'pixel'],
+    guard: () => /q\('lag_arearefill'\)===\s*'1'/.test(fs.readFileSync(path.join(ROOT, 'lib/town/areaResidency.ts'), 'utf8')),
+    note: 'lag_arearefill is DARK (push 9 rules): empty chunks at B on the phone profiles are the known bug; remove when lag_arearefill flips ON' },
+];
 function waive(json) { // -> null (no waiver applies) or { ids, rows } when every failing row is covered
   if (c.opt['no-waivers']) return null;
   let all; try { all = JSON.parse(fs.readFileSync(json, 'utf8')); } catch { return null; }
