@@ -4,6 +4,10 @@ import type {ComponentType} from 'react';
 import {bootMark} from '@/lib/boot/perfMarks';
 import {secondLoadGate} from '@/lib/memUnload';
 import {logChunkWaves} from './chunkWave';
+import {pinGameChunks} from '@/lib/gameDeployPin';
+
+// Dec 5 2026: the game's lazy chunks stay on the deployment that served this page (Vercel Skew Protection, lib/gameDeployPin.ts).
+pinGameChunks();
 
 /**
  * The game's code (Game.tsx → Town and its whole module graph), loaded once per page and shared by:
