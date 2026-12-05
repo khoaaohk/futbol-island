@@ -20,6 +20,8 @@ export function deployPinSuffix(build:string):string{return /^dpl_[A-Za-z0-9]+$/
 export function pinGameChunks(build:string=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||''):boolean{
  const q=deployPinSuffix(build);
  try{
+  /* browser only: on the server (prerender, SSR) the same `u` resolves require('./chunks/<id>.js'), which a query breaks */
+  if(typeof window==='undefined')return false;
   if(!q||typeof __webpack_require__==='undefined'||!__webpack_require__||__webpack_require__.fiPinned)return false;
   const w=__webpack_require__;
   if(typeof w.u==='function'){const u=w.u;w.u=(...a)=>encodeURI(u(...a)+q);}

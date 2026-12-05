@@ -16,7 +16,7 @@ assert.match(read('components/root/gameLoader.ts'),/^pinGameChunks\(\);$/m,'the 
 
 // lib/gameDeployPin.ts
 const src=ts.transpileModule(read('lib/gameDeployPin.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2019}}).outputText;
-const load=wr=>{const m={exports:{}};vm.runInNewContext(src,{module:m,exports:m.exports,process:{env:{}},encodeURI,__webpack_require__:wr});return m.exports;};
+const load=(wr,server=false)=>{const m={exports:{}},g={module:m,exports:m.exports,process:{env:{}},encodeURI,__webpack_require__:wr};if(!server)g.window={};vm.runInNewContext(src,g);return m.exports;};
 const fake=()=>({u:id=>`static/chunks/${id}.abc.js`,k:id=>`static/css/${id}.css`,miniCssF:id=>`static/css/m${id}.css`});
 {const w=fake(),P=load(w);
  assert.equal(P.deployPinSuffix('dpl_AbC123'),'?dpl=dpl_AbC123');
@@ -25,6 +25,7 @@ const fake=()=>({u:id=>`static/chunks/${id}.abc.js`,k:id=>`static/css/${id}.css`
  assert.equal(P.pinGameChunks('dpl_X1'),true);
  assert.equal(w.u(7),'static/chunks/7.abc.js?dpl=dpl_X1');assert.equal(w.k(3),'static/css/3.css?dpl=dpl_X1');assert.equal(w.miniCssF(3),'static/css/m3.css?dpl=dpl_X1');
  assert.equal(P.pinGameChunks('dpl_X2'),false,'once per page');assert.equal(w.u(7),'static/chunks/7.abc.js?dpl=dpl_X1','no double suffix');}
+{const w=fake(),P=load(w,true);assert.equal(P.pinGameChunks('dpl_X1'),false,'server (prerender): never, require() of ./chunks/<id>.js would break');assert.equal(w.u(7),'static/chunks/7.abc.js');}
 {const P=load(undefined);assert.equal(P.pinGameChunks('dpl_X1'),false,'no webpack runtime (server / tests): nothing');}
 
 const A=process.env.ASSET_DIST_A,B=process.env.ASSET_DIST_B;
