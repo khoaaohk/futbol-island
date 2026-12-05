@@ -62,7 +62,7 @@ ok('log: the same issues as default (no behaviour change); first draws -> wt:a l
  assert.ok(r.beacons.some(b=>/^wt:sum a1 b0 c40 /.test(b)),r.beacons.filter(b=>/^wt:sum/.test(b)).join('|'));assert.ok(r.beacons.includes('wt:mode log'));
 });
 ok('1: after the hold tier B issues class a only; b parked, c dropped; tier A (in view) untouched; wt:park at lw:done',()=>{
- const r=fakeLw('1');holdOut(r);const before=new Set(names(r));play(r,400,16,{x:0,y:0,z:0});
+ const r=fakeLw('1');holdOut(r);assert.ok(r.lw.pending()<=12,'sifted: only what will be issued is left: '+r.lw.pending());const before=new Set(names(r));play(r,400,16,{x:0,y:0,z:0});
  const n=names(r);assert.ok(n.includes('comic-fx-x-inview'));assert.ok(n.includes('nearby-prop'),'near the spawn: as today');for(let i=0;i<10;i++)assert.ok(n.includes('bean-'+i),'class a '+i);
  for(let i=0;i<10;i++){assert.ok(!n.includes('junk-'+i)||before.has('junk-'+i),'class c dropped');assert.ok(!n.includes('stadium-'+i)||before.has('stadium-'+i),'class b parked');}
  assert.ok(r.lw.parked()>=10,'parked '+r.lw.parked());assert.ok(r.beacons.some(b=>/^wt:park \d+ \d+$/.test(b)),r.beacons.join('|'));
