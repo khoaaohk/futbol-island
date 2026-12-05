@@ -34,11 +34,20 @@ export function essReadyOn(q?:string):boolean{return lagOn('essready',q);}
 export type WarmPace='slow'|'idle'|'front'|'log';
 let paceCached:WarmPace|null|undefined;
 export function warmPace(q?:string):WarmPace|null{
- const parse=(s:string):WarmPace|null=>{try{const p=new URLSearchParams(s);if(p.get('lag')==='0')return null;const v=p.get('lag_warmpace');if(v==='1')return 'slow';return v==='slow'||v==='idle'||v==='front'||v==='log'?v:null;}catch{return null;}};
+ const parse=(s:string):WarmPace|null=>{try{const p=new URLSearchParams(s);if(p.get('lag')==='0')return null;const v=(p.get('lag_warmpace')||'').split(':')[0];if(v==='1')return 'slow';return v==='slow'||v==='idle'||v==='front'||v==='log'?v:null;}catch{return null;}};
  if(q!==undefined)return parse(q);if(paceCached!==undefined)return paceCached;
  let v:WarmPace|null=null;try{if(typeof window!=='undefined'&&window.location)v=parse(window.location.search);}catch{v=null;}
  if(typeof window!=='undefined')paceCached=v;return v;
 }
+/** `&lag_warmpace=front:<ms>`: the front budget (default WP_FRONT_MS, clamped to WP_FRONT_MIN_MS..WP_FRONT_MAX_MS). Real XS (coordinator,
+ *  Dec 4 night): a 20 s title dwell was the best arm (102 links after frame 0 vs 173-203, frozen 4.58 s vs 6.4-9.0): what links before
+ *  Play does not freeze the game, so the phone tries several budgets. */
+export function warmPaceFrontMs(q?:string):number{
+ let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
+ let v:string|null=null;try{v=new URLSearchParams(s).get('lag_warmpace');}catch{v=null;}
+ const m=v?/^front:(\d+)$/.exec(v):null;if(!m)return WP_FRONT_MS;return Math.max(WP_FRONT_MIN_MS,Math.min(WP_FRONT_MAX_MS,+m[1]));
+}
+export const WP_FRONT_MIN_MS=250,WP_FRONT_MAX_MS=10000;
 export const ESS_CAP_MS=2000,ESS_POLLS=6,ESS_TOUCH=4,ESS_BUDGET_MS=12,ESS_MAX_OBJECTS=400,
  WP_SLOW_EVERY=4,WP_SLOW_BEAT_MS=36,WP_SLOW_IN_FLIGHT=3,WP_IDLE_STILL_MS=400,WP_FRONT_MS=2500,WP_LOG_MS=5000;
 

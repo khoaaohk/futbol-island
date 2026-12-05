@@ -147,6 +147,10 @@ ok('2 front: the hold keeps the card up after tier A for tier B (<= WP_FRONT_MS)
  assert.ok(nf>nd,`front holds longer: ${nf} vs ${nd} frames`);assert.ok(nf*16<=CF.WP_FRONT_MS+LW.LW_CAP_MS+100);
  assert.ok(f.beacons.some(b=>/^wp:front \d+ \d+ \d+$/.test(b)),f.beacons.join('|'));assert.ok(f.lw.pending()<d.lw.pending());
 });
+ok('2 front:<ms>: the budget is tunable by query (clamped 250..10000 ms); a bigger budget leaves less for play',()=>{
+ assert.equal(CF.warmPace('?lag_warmpace=front:6000'),'front');assert.equal(CF.warmPaceFrontMs('?lag_warmpace=front:6000'),6000);
+ assert.equal(CF.warmPaceFrontMs('?lag_warmpace=front'),CF.WP_FRONT_MS);assert.equal(CF.warmPaceFrontMs('?lag_warmpace=front:99999'),10000);assert.equal(CF.warmPaceFrontMs('?lag_warmpace=front:5'),250);
+});
 ok('2 log: lw:p5 +<s> i c q lines every 5 s of play while tier B runs (pace=log keeps today\'s pace)',()=>{
  const r=fakeLw('log',2000);holdOut(r);const n=play(r,700,16,false);assert.ok(n>=20);const p5=r.beacons.filter(b=>/^lw:p5 \+\d+ i\d+ c\d+ q\d+$/.test(b));assert.ok(p5.length>=1,r.beacons.join('|'));
 });

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_FRONT_MS,WP_LOG_MS,type WarmPace} from './coldFreeze';
+import {nbMarkReady} from './noBlockPrograms';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -97,7 +97,7 @@ export const LW_A_NAMES=/^(comic-fx-arrival|comic-fx-jet|jetpack-downwash|charac
 /** Shadow twins: tier A when their caster is, or when a visible caster stands within this many metres of the camera (frame 0's shadow box). */
 export const LW_SHADOW_A_M=90;
 
-export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;idle?:(fn:()=>void)=>void;first?:((o:T.Object3D)=>boolean)|null;pace?:WarmPace|null}={}):LoadWarm|null{
+export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;idle?:(fn:()=>void)=>void;first?:((o:T.Object3D)=>boolean)|null;pace?:WarmPace|null;frontMs?:number}={}):LoadWarm|null{
  const renderer=rendererIn as unknown as R;
  const now=opts.now??(()=>performance.now()),beacon=opts.beacon??((s:string)=>{try{loadBeacon(s);}catch{}});
  let parallel=opts.parallel;
@@ -110,7 +110,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const qA:LwItem[]=[],qF:LwItem[]=[],qB:LwItem[]=[],seen=new Set<string>(),inFlight:Track[]=[],known=new WeakSet<object>(),tierAProgs=new Set<Prog>();
  let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
  /* coldfreeze lag_warmpace (lib/graphics/coldFreeze.ts): the tier-B pace after the hold; p5 = the per-5 s log window */
- const pace=opts.pace===undefined?warmPace():opts.pace;let paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
+ const pace=opts.pace===undefined?warmPace():opts.pace,frontMs=opts.frontMs??(pace==='front'?warmPaceFrontMs():0);let paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
  let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
  let W:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[]|null;tierRule:((o:T.Object3D)=>boolean)|null;camPos?:T.Vector3}|null=null;
  const near=(o:T.Object3D,c:T.Vector3)=>{const e=o.matrixWorld.elements,dx=e[12]-c.x,dy=e[13]-c.y,dz=e[14]-c.z;return dx*dx+dy*dy+dz*dz<LW_SHADOW_A_M*LW_SHADOW_A_M;};
@@ -237,7 +237,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(!why)return true;
    // coldfreeze lag_warmpace=front: tier A is done (or capped): keep the card up and issue tier B at the load pace for up to WP_FRONT_MS
    if(pace==='front'&&why!=='warm'){if(frontStart<0){frontStart=t;frontIssued0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
-    if(left>0&&t-frontStart<WP_FRONT_MS)return true;beacon(`wp:front ${Math.round(t-frontStart)} ${stats.issued-frontIssued0} ${left}`);}
+    if(left>0&&t-frontStart<frontMs)return true;beacon(`wp:front ${Math.round(t-frontStart)} ${stats.issued-frontIssued0} ${left}`);}
    holdEnd=now();stats.holdMs=Math.round(holdEnd-holdStart);stats.holdWhy=why;
    if(why==='cap')beacon(`lw:cap ${aLeft}`);
    beacon(`lw:hold ${stats.holdMs} ${stats.tierADone}/${stats.tierA} ${why}`);
