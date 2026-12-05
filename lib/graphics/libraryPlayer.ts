@@ -536,6 +536,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   const legs: { hip: T.Group; knee: T.Group; ankle: T.Group }[] = [];
   const arms: { shoulder: T.Group; elbow: T.Group; hand:T.Group }[] = [];
   const runArmT={x:0,z:0,e:0}; // (dec4u) skill.runArm's target
+  const pivotT={y:0}; // (b3c) skill.pivot's planted-boot heading
   for (const side of [-1,1]) {
     const hip = new T.Group(); hip.name=side<0?'left-hip':'right-hip'; hip.position.set(side * .108, 0, 0); pelvis.add(hip);
     segment(hip, shorts, .23, .108, .095);
@@ -2055,7 +2056,9 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
           // a free boot eases to the travel direction. Then the authored foot yaw / roll of a skill move or reaction.
           // In the air the boot turns to its new line; a free boot on the grass only creeps there (never a spin on the spot).
           // An authored (reacting) boot follows the body at once: its yaw is the move's, even through a spin.
-          const local=bootLocalYaw(index,soleYaw+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
+          const held=bootLocalYaw(index,soleYaw+feetCut,lockWeight>=.5,Math.min(1,dt*(shownFeet[index].y>.09?22:5)+reactW),hardReset);
+          // (b3c) THE PIVOT: a move's planted boot turns WITH the body (on its heel: the ankle stays locked) instead of keeping its world heading
+          const pv=skill.pivot(index,pivotT),local=pv>0?held+(pivotT.y-held)*pv:held;
           footYaw[index]=yaw+local;soleYaw=local+reactYaw;soleOwn[index]=local;
         }
         soleTarget.setFromEuler(soleEuler.set(solePitch,soleYaw,(freeAnkle?side*.055*swing*effort*smooth((shownFeet[index].y-.13)/.08):0)+reactRoll,'YXZ'));soleR[index]=soleEuler.z-reactRoll;

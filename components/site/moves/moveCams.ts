@@ -24,6 +24,14 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
 // the other boot's outside), inside cut from behind (the inside of the boot faces the ball, the ball beyond it). Search tables:
 // _recovery-nov20/skill-moves/resume-dec4p/search/.
 export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:.75,phi:1.35},behind:{dt:1.23,phi:.6}},arc:{p0:.3016,p1:.5556,dt:.7,dphi:.1}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
+// (batch3, Dec 5) BATCH 3 moves' default views, searched with tests/skill-move-framing.cjs CAMS= (both feet, 390 + 375). Kept in their
+// own statement so the three batches merge without touching the line above. Fake shot: a LOW rear quarter on the kicking side
+// (behind dt .1, phi 1.45): the backswing comes toward the camera, the inside of the boot faces it at the cut (boot 100 %), the
+// ball clear of the standing leg after the cut (>= 70 %).
+Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:.1,phi:1.45}}}} satisfies Partial<Record<SkillMove,Cam>>);
+// (b3c, Dec 5) the Cruyff turn's default view, searched with tests/skill-move-framing.cjs CAMS= (both feet, 390 + 375), in its own
+// statement so the batch-3 builders merge without touching the lines above.
+Object.assign(MOVE_CAM,{cruyffTurn:{view:'side',adj:{side:{dt:.3,phi:1.35}}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
