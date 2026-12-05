@@ -79,22 +79,17 @@ export function MovePageView({slug,lang}:{slug:string;lang:Lang}){
  const card=(c:CatalogMove)=>({path:inLang(movePath(c.slug),lang),name:moveName(c,lang),line:`${levelName(c.level,lang)} · ${t.useWhen.toLowerCase()} ${c.use[es?1:0]}`});
  return <>
   <JsonLd data={es?esLd(ld):ld}/>
-  {/* (dec4l, audit dec4c P1: on a phone the viewer started ~1080 px down) the 3D viewer is the page's hero, right under the h1 and
-      above the answer; on a wide screen the steps sit beside it (m.top grid) */}
-  <RailNav rail={rail} current="#top"/>
-  <div className={m.top} data-move-top="">
-  <Intro top crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}
-   media={<div className={`${m.hero} ${rt.target}`} id="watch" role="region" aria-label={t.watch(page.name,fem)}>
-    <MoveViewerLauncher move={page.move} solo={page.solo} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
-    <div className={m.badges} data-move-badges=""><MoveBadges level={cat.level} badges={cat.badges} lang={lang}/></div>
-   </div>}/>
-  <div className={m.topSteps}><Section id="steps" title={t.steps}>
+  <Intro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={page.h1} lead={page.answer} facts={facts} onward={{play:{href:PLAY_PATH,label:t.try},library:{href:inLang(LIBRARY_PATH,lang),name:es?'Todo en la Biblioteca':'Everything in the Library'}}}/>
+  <Section id="watch" title={t.watch(page.name,fem)}>
+   <p className={m.badges} data-move-badges=""><MoveBadges level={cat.level} badges={cat.badges} lang={lang}/></p>
+   <MoveViewerLauncher move={page.move} solo={page.solo} poster={page.poster} alt={page.posterAlt} labels={page.stepWords} es={es} name={page.name}/>
+  </Section>
+  <Section id="steps" title={t.steps}>
    <ol className={m.steps}>{steps.map(x=><li key={x.name} className={m.step}>
     <img src={x.img} width={400} height={300} alt={t.stepAlt(x.name)} loading="lazy" decoding="async"/>
     <div><h3>{x.name}</h3><p>{x.say}</p></div>
    </li>)}</ol>
-  </Section></div>
-  </div>
+  </Section>
   <Section id="when" title={t.when}><p>{page.when.intro}</p><Bullets items={page.when.items}/></Section>
   <Section id="mistakes" title={t.mistakes}><Bullets items={page.mistakes}/></Section>
   <Section id="drill" title={t.drill(page.drill.name)}>
