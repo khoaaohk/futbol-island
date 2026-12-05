@@ -80,7 +80,7 @@ export class Fps60Governor{
  /** `force` (`&fps60_force=1` on an eligible device; the budget measurement): on at once, ignores blocks and misses. */
  /** At 60 now? (The pacer's interval for the next frame.) */
  get on(){return this.state==='on';}
- private clearWin(){this.h=this.n=this.miss=0;this.mi.fill(0);}
+ private clearWin(){this.h=this.n=this.miss=0;this.mi.fill(0);this.beat=NaN;this.workP95=0;}
  private to(s:Fps60State,now:number,why:string){this.state=s;this.why=why;this.changes++;this.clearWin();this.wn=0;this.waitFrom=-1;
   if(s==='on')this.log(`fps60:on${this.force?' force':''} p95 ${this.enterP95.toFixed(1)}`);else if(s==='off')this.log(`fps60:off ${why}`);else if(s==='cool')this.log(`fps60:off ${why} · cool ${Math.round((this.until-now)/1000)}s`);}
  /** Drop to 30. Hard reasons and misses get a growing cool-down; a heavy scene does not. */
@@ -118,7 +118,7 @@ export class Fps60Governor{
  }
  status(now:number){
   if(this.state==='off')return `fps60:off ${this.why}`;
-  if(this.state==='on')return `fps60:on · beat ${Number.isNaN(this.beat)?'-':Math.round(this.beat*100)+'%'} (${this.n}) · work p95 ${this.workP95.toFixed(1)}`;
+  if(this.state==='on')return `fps60:on · beat ${Number.isNaN(this.beat)?'-':Math.round(this.beat*100)+'%'} (${this.n}) · work p95 ${this.n>=FPS60_GOV.minN?this.workP95.toFixed(1):'-'}`;
   if(this.state==='cool')return `fps60:off ${this.why} · cool ${Math.max(0,Math.round((this.until-now)/1000))}s`;
   return `fps60:wait ${this.waitFrom<0?'-':((now-this.waitFrom)/1000).toFixed(0)+'s'}${this.why?' · '+this.why:''}`;
  }
