@@ -54,8 +54,20 @@ export function ghostFade(cam:Camera,g:Vector3,pts:readonly Vector3[]):number{
  const dG=g.distanceTo(cam.position),tx=Math.tan(cam.fov/2*Math.PI/180)*cam.aspect,half=.42/(Math.max(.5,dG)*tx);let k=0;
  const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
  for(const gy of [g.y,.2]){_gp.set(g.x,gy,g.z).project(cam);
-  for(const q of pts){_gq.copy(q).project(cam);const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,cam.aspect)*.6)/half;k=Math.max(k,sm(1.8,1.1,nd));}}return k;}
+  for(let i=0;i<pts.length;i++){_gq.copy(pts[i]).project(cam);const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,cam.aspect)*.6)/half,ball=i===pts.length-1&&pts.length>2;k=Math.max(k,ball?sm(BALL_FADE[0],BALL_FADE[1],nd):sm(1.8,1.1,nd));}}return k;}
+/** (dec4q item 1) the ball's own thinning ramp (in ghost half-widths, start -> full): wider than the bean's (1.8 -> 1.1), so the
+ *  ghost is already a faint outline (<= 8 % body) when the ball's disc reaches its DRAWN silhouette (framecheck i2: 0 frames over
+ *  3 % of the ball on a ghost drawn > 10 %; with 1.8 -> 1.1 the step-over's ball crossed a 67-11 % ghost .36-.51). */
+export const BALL_FADE=[2.3,1.5];
 const _gp=new Vector3(),_gq=new Vector3();
+/** (dec4q item 1b, audit dec4d: "the ball rolls over the ghost after the take-away", step-over .63-.83) Once the take-away touch
+ *  (the move's last contact) has beaten the defender, the ghost fades OUT: full until GHOST_OUT_LEAD s before that touch, gone
+ *  GHOST_OUT_S s after it (smoothstep), before the ball's screen path reaches it. 0..1, multiplies the ghost's opacity; a pure
+ *  function of progress (stills, seeks and framecheck agree). Per-move times in GHOST_OUT (s before, s after the touch). */
+export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
+const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={};
+export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
+ const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
  *  follow window's height (m): the grass to the hips, so legs + ball fill the frame and the head may crop (was 1.45, the shoulders). */
 export const FOLLOW_TOP=.8;

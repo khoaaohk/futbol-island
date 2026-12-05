@@ -58,15 +58,18 @@ export function createGhostDefender(){
  // (dec4i, audit V3) uFade 0..1: the body thins to a faint Fresnel outline while the ghost stands between the camera and the
  // bean / ball (the viewer sets it per frame), so the move stays visible and the defender is still there to beat.
  // (dec4o item 4) the faded rim is lighter (x .3 at full fade, was x .55): the outline over the body feint's torso read as a shape.
+ // (dec4q item 1) thinner when faded: body x .08 (was .12), rim x .2 (was .3), so a ball over a thinned ghost sits on <= 8 % navy.
  const fade={value:0};
+ // (dec4q item 1b) uOut 0..1: the whole ghost fades out once the take-away has beaten it (moveCams.ghostOut); 0 = hidden
+ const out={value:1};
  // (dec4p item 2, audit dec4d: "white ball on a pale shape") a DARK navy tint instead of the pale blue: the white ball and the
  // boots read on top of it (contrast vs the white ball ~3.5:1 over grass, ~2.2:1 over the backdrop; the pale fill was ~1.3:1)
  const mat=new T.MeshLambertMaterial({color:'#1c2a66',emissive:'#0b1238',transparent:true,opacity:.42,depthWrite:false,depthFunc:T.LessEqualDepth});
  // Fresnel edge: the rim of the silhouette is denser and a little deeper in colour, so the shape reads on any background.
  mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
   float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.04,.06,.22),rim*.6);gl_FragColor.a=min(1.,gl_FragColor.a*(.75*(1.-.88*uFade)+2.1*rim*(1.-.7*uFade)));`);
-  sh.uniforms.uFade=fade;sh.fragmentShader='uniform float uFade;\n'+sh.fragmentShader;};
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.04,.06,.22),rim*.6);gl_FragColor.a=min(1.,gl_FragColor.a*(.75*(1.-.92*uFade)+2.1*rim*(1.-.8*uFade)))*uOut;`);
+  sh.uniforms.uFade=fade;sh.uniforms.uOut=out;sh.fragmentShader='uniform float uFade,uOut;\n'+sh.fragmentShader;};
  // (dec4p 2b) the depth pre-pass is TRANSPARENT so it renders in three's transparent list, after the (transparent, alpha-mapped)
  // grass: as an opaque material it drew first, its depth then hid the grass behind the ghost, and the translucent ghost blended over
  // the pale stage backdrop (#cfe3dc): the "pale shape" of audits dec4c / dec4d, worst when faded (seen in resume-dec4p/live strips)
@@ -82,5 +85,7 @@ export function createGhostDefender(){
    infl[0]=d.lunge;infl[1]=d.lean*side*Math.cos(d.face);infl[2]=d.chase;infl[3]=d.wide??0;},
   /** 0 = full ghost, 1 = faint outline (it hides the move from this camera) */
   fade(k:number){fade.value=k;},
+  /** (dec4q) 1 = drawn, 0 = gone (the defender has been beaten); the group hides itself below 1 % */
+  out(k:number){out.value=k;group.visible=group.visible&&k>.01;},
   dispose(){base.dispose();targets.forEach(t=>t.dispose());mat.dispose();depth.dispose();}};
 }

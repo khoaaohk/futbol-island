@@ -13,7 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {MOVE_CAM,camAngles,clipEnd,ghostFade,type View} from './moveCams';
+import {MOVE_CAM,camAngles,clipEnd,ghostFade,ghostOut,type View} from './moveCams';
 import {SAMPLE_SPHERES,beanPath,pathAt,safeBand,writeSample,type CamPath,type FrameSample} from './moveFraming';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
@@ -288,7 +288,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const glowMat=keep(new T.SpriteMaterial({map:keep(new T.CanvasTexture(glowCanvas)),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:0})),glowSprite=new T.Sprite(glowMat);glowSprite.visible=false;glowSprite.renderOrder=3;if(clip)scene.add(glowSprite);
   let ghostOn=defender;
   const dg={x:0,z:1.5,face:Math.PI,lunge:0,lean:0,chase:0,wide:0};
-  const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=dg.wide=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;ghostDef.fade(ghostOn?ghostCover():0);};
+  const placeGhost=()=>{if(!ghostDef||!ghost)return;if(!skillDefender(move!,tail>0?1:p,sd,dg)){dg.x=0;dg.z=1.5;dg.face=Math.PI;dg.lunge=dg.lean=dg.chase=dg.wide=0;}ghostDef.set(dg,sd);ghost.visible=ghostOn;ghostDef.fade(ghostOn?ghostCover():0);ghostDef.out(ghostOut(move!,tail>0?9:p));};
   // (dec4i, audit V3) How much the ghost hides the move from the camera, 0..1, a continuous function of this frame's geometry (a
   // still or a seek gives the same value): the ghost is nearer the camera than the bean / ball and its body overlaps them on screen.
   const _gc=new T.Vector3();

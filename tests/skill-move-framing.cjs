@@ -13,13 +13,17 @@
 //     depth, weighted by how solid it is drawn), and its visible body never sits under the control bar (any frame)
 //  e  the bean's height >= 45 % of the stage height at the touches
 //  f  at the last frame before the hold the ball <= 0.6 m from the hips
+//  h  (dec4q) the foot switch: the camera path recorded after playing the other foot = the fresh path (<= 5 mm)
+//  i  (dec4q) after the take-away (the move's last contact) the ball's disc never overlaps a ghost drawn at > 10 % (any depth);
+//  i2 on any frame, at most 3 % of the ball's disc over a ghost drawn at > 10 %. The ghost is the DRAWN mesh (ghostDefender.ts),
+//     its weight = the viewer's thinning (ghostFade) x its fade-out after the take-away (ghostOut)
 // usage: node tests/skill-move-framing.cjs                      the five moves' DEFAULT views, both feet, both phones (the gate)
 //        node tests/skill-move-framing.cjs <move> <side> [view] [390|375] [ROWS=n]   one clip, a per-frame table
 //        CAMS='dt,phi;dt,phi' node ... <move> <side> <view> 390   a camera search (adjustments on the view's base angles)
 const path=require('node:path'),fs=require('node:fs'),ROOT=path.resolve(process.env.REPO||path.join(__dirname,'..')),ts=require(path.join(ROOT,'node_modules/typescript')),vm=require('node:vm'),T=require(path.join(ROOT,'node_modules/three'));
 const G=path.join(ROOT,'lib/graphics'),loaded=new Map();
 function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.get(file);const m={exports:{}};loaded.set(file,m.exports);const dir=path.dirname(file);
- const src=fs.readFileSync(file,'utf8');vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(dir,n+'.ts')):n.startsWith('@/')?load(path.join(ROOT,n.slice(2)+'.ts')):require(path.join(ROOT,'node_modules',n)),console,Math,Map,WeakMap,Set,Float64Array,Float32Array,URLSearchParams});return m.exports;}
+ const src=fs.readFileSync(file,'utf8');vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n.startsWith('.')?load(path.resolve(dir,n+'.ts')):n.startsWith('@/')?load(path.join(ROOT,n.slice(2)+'.ts')):n.startsWith('three/examples/')?load(path.join(ROOT,'node_modules',n)):require(path.join(ROOT,'node_modules',n)),console,Math,Map,WeakMap,Set,Float64Array,Float32Array,Uint16Array,Uint32Array,Int32Array,Array,Object,Number,Symbol,URLSearchParams});return m.exports;}
 const style=load(path.join(G,'characterStyle.ts')),{createPlayer}=load(path.join(G,'libraryPlayer.ts')),S=load(path.join(G,'librarySkillMoves.ts')),B=load(path.join(G,'libraryBeanSkin.ts'));
 const C=load(path.join(ROOT,'components/site/moves/moveCams.ts')),F=load(path.join(ROOT,'components/site/moves/moveFraming.ts'));
 {const v=B.BEAN_FORM.uBeanLimb.value;if(v.x+v.y+v.z+v.w===0)B.setBeanLimbLook({thigh:.22,knee:1,arm:.22,elbow:0});}
@@ -55,20 +59,25 @@ function play(type,sideFinal,opts={}){let side=opts.before??sideFinal;
  rig.dispose?.();
  const touches=S.skillAllContacts(type).map(c=>({p:c.p,ank:(c.leg==='s'?side:-side)<0?'left-ankle':'right-ankle',leg:c.leg})).filter(t=>t.p>=START-1e-9&&t.p<=END+1e-9);
  return {spec,q,START,END,samples,frames,touches};}
-// ---- the ghost defender's capsules (ghostDefender.ts POSES + its joint maths, morphs blended linearly like the mesh)
-const POSES={set:{h:.6,ox:0,pitch:.3,roll:0,yaw:.42,feet:[[-.24,.075,.22],[.22,.075,-.18]],hands:[[-.48,.62,.2],[.48,.68,-.04]]},lunge:{h:.5,ox:0,pitch:.55,roll:0,yaw:.16,feet:[[-.12,.075,.55],[.2,.075,-.32]],hands:[[-.44,.6,.32],[.46,.84,-.2]]},
- leanX:{h:.57,ox:.12,pitch:.24,roll:-.26,yaw:.3,feet:[[-.12,.075,.14],[.38,.075,-.04]],hands:[[-.5,.8,.12],[.52,.56,.04]]},wide:{h:.6,ox:0,pitch:.15,roll:0,yaw:0,feet:[[-.46,.075,.04],[.46,.075,-.04]],hands:[[-.5,.66,.16],[.5,.66,.16]]},
- chase:{h:.78,ox:0,pitch:.32,roll:0,yaw:0,feet:[[-.1,.075,.34],[.12,.22,-.3]],hands:[[-.3,.78,-.16],[.28,.98,.26]]}};
-const joints=P=>{const body=new T.Matrix4().compose(new V(P.ox,P.h,0),new T.Quaternion().setFromEuler(new T.Euler(P.pitch,P.yaw,P.roll,'YXZ')),new V(1,1,1)),atp=v=>new V(...v).applyMatrix4(body),out=[];
- out.push(atp([0,.05,0]),atp([0,.62,0]));const fwd=new V(Math.sin(P.yaw),0,Math.cos(P.yaw));
- P.feet.forEach((f,i)=>{const hip=atp([i?.108:-.108,0,0]),ank=new V(...f),d=ank.clone().sub(hip),L=Math.min(d.length(),.825);d.normalize();const along=(L*L+.43*.43-.4*.4)/(2*L),up=Math.sqrt(Math.max(0,.43*.43-along*along)),sd2=fwd.clone().addScaledVector(d,-fwd.dot(d)).normalize();
-  out.push(hip,hip.clone().addScaledVector(d,along).addScaledVector(sd2,up),hip.clone().addScaledVector(d,L));});
- P.hands.forEach((h,i)=>{const sh=atp([i?.235:-.235,.45,0]),hand=new V(...h),d=hand.clone().sub(sh),L=Math.min(d.length(),.53);d.normalize();const along=(L*L+.28*.28-.255*.255)/(2*L),off=Math.sqrt(Math.max(0,.28*.28-along*along)),o0=new V(i?1:-1,-.6,0),o=o0.clone().addScaledVector(d,-o0.dot(d)).normalize();
-  out.push(sh,sh.clone().addScaledVector(d,along).addScaledVector(o,off),sh.clone().addScaledVector(d,L));});return out;};
-const JP={};for(const k in POSES)JP[k]=joints(POSES[k]);
-const defCaps=(d,side)=>{const w=[d.lunge,d.lean*side*Math.cos(d.face),d.chase,d.wide??0],keys=['lunge','leanX','chase','wide'],J=JP.set.map((b,i)=>{const v=b.clone();keys.forEach((k,j)=>v.addScaledVector(JP[k][i].clone().sub(b),w[j]));return v;});
- const M=new T.Matrix4().compose(new V(d.x,0,d.z),new T.Quaternion().setFromAxisAngle(new V(0,1,0),d.face),new V(side,1,1));J.forEach(v=>v.applyMatrix4(M));
- return [[J[0],J[1],.27],[J[2],J[3],.095],[J[3],J[4],.072],[J[5],J[6],.095],[J[6],J[7],.072],[J[8],J[9],.068],[J[9],J[10],.054],[J[11],J[12],.068],[J[12],J[13],.054],[J[4],.11],[J[7],.11]];}; // + the boots (the mesh's foot ellipsoids, missed by visible.cjs)
+// ---- the ghost defender AS DRAWN (dec4q item 1c): the viewer's own mesh (components/site/moves/ghostDefender.ts: the same merged
+// geometry, the same 4 morph targets and influences, the same group transform), projected to the stage per frame. Coverage of a
+// stage point = inside any projected triangle; depth = that triangle's NDC z at the point (z is affine across a projected triangle).
+// (dec4p's capsules from visible.cjs under-counted the drawn ghost: legs, bean body and boots are wider than the capsules.)
+const GD=load(path.join(ROOT,'components/site/moves/ghostDefender.ts')).createGhostDefender(),GG=GD.group.children[1].geometry,GB=GG.getAttribute('position').array,GT=GG.morphAttributes.position.map(a=>a.array),GN=GB.length/3;
+const gScr=new Float32Array(GN*3),gBB=new Float32Array(GN/3*4),_gm=new T.Matrix4(),_gq=new T.Quaternion(),_gv=new T.Vector4(),_Y=new V(0,1,0);
+/** project the drawn ghost for pose d (skillDefender), foot side, camera; returns {ymax} and fills gScr (px x, px y, ndc z) + gBB */
+function ghostProject(d,side,cam,Wd,Ht){const w=[d.lunge,d.lean*side*Math.cos(d.face),d.chase,d.wide??0];
+ _gm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).multiply(new T.Matrix4().compose(new V(d.x,0,d.z),_gq.setFromAxisAngle(_Y,d.face),new V(side,1,1)));const e=_gm.elements;let ymax=-1e9;
+ for(let i=0;i<GN;i++){let x=GB[i*3],y=GB[i*3+1],z=GB[i*3+2];for(let k=0;k<4;k++)if(w[k]){const t=GT[k];x+=w[k]*(t[i*3]-GB[i*3]);y+=w[k]*(t[i*3+1]-GB[i*3+1]);z+=w[k]*(t[i*3+2]-GB[i*3+2]);}
+  const cw=e[3]*x+e[7]*y+e[11]*z+e[15],nx=(e[0]*x+e[4]*y+e[8]*z+e[12])/cw,ny=(e[1]*x+e[5]*y+e[9]*z+e[13])/cw,nz=(e[2]*x+e[6]*y+e[10]*z+e[14])/cw;
+  gScr[i*3]=(nx+1)/2*Wd;gScr[i*3+1]=(1-ny)/2*Ht;gScr[i*3+2]=nz;ymax=Math.max(ymax,gScr[i*3+1]);}
+ for(let t=0;t<GN/3;t++){const a=t*9;gBB[t*4]=Math.min(gScr[a],gScr[a+3],gScr[a+6]);gBB[t*4+1]=Math.max(gScr[a],gScr[a+3],gScr[a+6]);gBB[t*4+2]=Math.min(gScr[a+1],gScr[a+4],gScr[a+7]);gBB[t*4+3]=Math.max(gScr[a+1],gScr[a+4],gScr[a+7]);}
+ return {ymax};}
+/** the drawn ghost's nearest NDC z at stage point (X, Y), Infinity where the ghost does not cover it */
+function ghostAt(X,Y){let best=Infinity;for(let t=0;t<GN/3;t++){if(X<gBB[t*4]||X>gBB[t*4+1]||Y<gBB[t*4+2]||Y>gBB[t*4+3])continue;const a=t*9,x0=gScr[a],y0=gScr[a+1],x1=gScr[a+3],y1=gScr[a+4],x2=gScr[a+6],y2=gScr[a+7];
+  const den=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2);if(Math.abs(den)<1e-9)continue;const l0=((y1-y2)*(X-x2)+(x2-x1)*(Y-y2))/den,l1=((y2-y0)*(X-x2)+(x0-x2)*(Y-y2))/den,l2=1-l0-l1;
+  if(l0<0||l1<0||l2<0)continue;const z=l0*gScr[a+2]+l1*gScr[a+5]+l2*gScr[a+8];if(z<best)best=z;}return best;}
+const ndcZ=(v,cam)=>v.clone().project(cam).z;
 const rs=(o,d,c,rad)=>{const ox=o.x-c.x,oy=o.y-c.y,oz=o.z-c.z,b=ox*d.x+oy*d.y+oz*d.z,cc=ox*ox+oy*oy+oz*oz-rad*rad,h=b*b-cc;if(h<0)return Infinity;const t=-b-Math.sqrt(h);return t>0?t:Infinity;};
 const rc=(o,d,a,bb,rad)=>{const ba=bb.clone().sub(a),oa=o.clone().sub(a),baba=ba.dot(ba),bard=ba.dot(d),baoa=ba.dot(oa),rdoa=d.dot(oa),oaoa=oa.dot(oa),A=baba-bard*bard,Bq=baba*rdoa-baoa*bard,Cq=baba*oaoa-baoa*baoa-rad*rad*baba,h=Bq*Bq-A*Cq;
  if(h>=0&&A>1e-9){const t=(-Bq-Math.sqrt(h))/A,y=baoa+t*bard;if(y>0&&y<baba&&t>0)return t;}return Math.min(rs(o,d,a,rad),rs(o,d,bb,rad));};
@@ -78,7 +87,7 @@ const NS=64,SUN=[];for(let i=0;i<NS;i++){const rr=Math.sqrt((i+.5)/NS),a=i*2.399
 function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
  const [Wd,Ht,BAR]=STAGES[stageKey],cam=new T.PerspectiveCamera(Wd/Ht<1.1?36:30,Wd/Ht,.1,60),tv=Math.tan(cam.fov/2*Math.PI/180);
  const path_=F.beanPath(clip.samples,theta,phi,tv,Wd/Ht,F.safeBand(Wd,Ht,BAR)),barTop=Ht-BAR-6,mY=.04*Ht,mX=.04*Wd,tg=new V(),sp=Math.sin(phi);
- const res={a:[],b:[],c:[],d:[],dbar:[],e:[],f:null,minMarg:Infinity,hgtT:[],bootV:[],ballV:[],ghostOv:[]},rows=[];
+ const res={a:[],b:[],c:[],d:[],dbar:[],e:[],i:[],i2:[],f:null,minMarg:Infinity,hgtT:[],bootV:[],ballV:[],ghostOv:[]},rows=[];
  const nearT=f=>clip.touches.find(t=>Math.abs(t.p-f.p)<=3*clip.q+1e-9);
  // LIVECAM=<live/<slug>-<R|L>-cam.json>: use the REAL viewer's drawn camera (polled during a screencast of playback; position +
  // aim point by progress, linearly interpolated) instead of the computed path: framecheck on exactly what the child saw
@@ -93,23 +102,32 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
   const marg=Math.min(x0/Wd,(Wd-x1)/Wd,y0/Ht,(barTop-y1)/Ht);res.minMarg=Math.min(res.minMarg,marg);if(marg<.04)res.a.push(f.p);
   const bq=px(f.ball),br=rpx(f.ball,R);if(bq.x-br<0||bq.x+br>Wd||bq.y-br<0||bq.y+br>barTop)res.b.push(f.p);
   // the ghost + its fade (the viewer's ghostCover: ghost centre at 0.75 m, the root at .4 and 1, the ball)
-  const dc=f.d?defCaps(f.d,side):[];let fade=0;if(f.d)fade=C.ghostFade(cam,new V(f.d.x,.75,f.d.z),[new V(f.root.x,.4,f.root.z),new V(f.root.x,1,f.root.z),f.ball]);const gW=f.d?1-.88*fade:0;
-  if(f.d&&gW>.2&&dc.some(c=>(c.length===3?[c[0],c[1]]:[c[0]]).some(e=>px(e).y+rpx(e,c.length===3?c[2]:c[1])*.5>barTop)))res.dbar.push(f.p);
+  // the ghost's drawn weight: the viewer's thinning (ghostFade: 1 = full body, .12 = faint outline) x its fade-out after the take-away (ghostOut)
+  let fade=0;if(f.d)fade=C.ghostFade(cam,new V(f.d.x,.75,f.d.z),[new V(f.root.x,.4,f.root.z),new V(f.root.x,1,f.root.z),f.ball]);const gOut=f.d?C.ghostOut(type,f.p):0,gW=f.d?(1-.92*fade)*gOut:0;
+  if(f.d){res.gN=(res.gN??0)+1;if(gW>=.5)res.gSolidN=(res.gSolidN??0)+1;}
+  const gp=f.d?ghostProject(f.d,side,cam,Wd,Ht):null,gz=(X,Y)=>gp?ghostAt(X,Y):Infinity;
+  // its visible body under the control bar: more than its boots' depth (12 px) of the drawn ghost below the bar's top
+  if(gp&&gW>.2&&gp.ymax>barTop+12)res.dbar.push(f.p);
   // (info, not a hard check) the ghost over the ball on ANY frame (audit dec4d: step-over .6-1.0): share of the ball's disc, any depth, x how solid
-  if(f.d&&gW>.05){const ray=new T.Raycaster();let g2=0,n2=0,r2=0;for(const [sx,sy] of SUN.slice(0,32)){ray.setFromCamera(new T.Vector2((bq.x+sx*br)/Wd*2-1,1-(bq.y+sy*br)/Ht*2),cam);if(!isFinite(rs(ray.ray.origin,ray.ray.direction,f.ball,R)))continue;n2++;if(isFinite(hit(ray.ray.origin,ray.ray.direction,dc))){g2+=gW;r2++;}}
-   const v=n2?g2/n2:0;res.gAll=Math.max(res.gAll??0,v);const rv=n2?r2/n2:0;if(rv>.1)(res.gRaw??=[]).push(f.p);if(v>.1)(res.gAllF??=[]).push(f.p);}
+  //  i (dec4q item 1b) after the take-away (the move's last contact) the ball's screen disc never overlaps a ghost drawn at > 10 %
+  //    (any depth, any sample of the disc); the info numbers: the drawn ghost over the ball on ANY frame (unweighted / x weight)
+  if(gp){let r2=0;for(const [sx,sy] of SUN)if(isFinite(gz(bq.x+sx*br,bq.y+sy*br)))r2++;const rv=r2/SUN.length,v=rv*gW;res.gAll=Math.max(res.gAll??0,v);if(rv>.1)(res.gRaw??=[]).push(f.p);if(v>.1)(res.gAllF??=[]).push(f.p);
+   if(r2&&gW>.1)(res.gSolid??=[]).push(`${f.p.toFixed(2)}:${(rv*100).toFixed(0)}/${(gW*100).toFixed(0)}`);
+   //  i2 (dec4q) and on ANY frame (outside cut .32-.38 before the cut): never more than 3 % of the ball's disc over a ghost drawn > 10 %
+   if(rv>.03&&gW>.1)res.i2.push(`${f.p.toFixed(3)}(${(rv*100).toFixed(0)}% of the ball, ghost ${(gW*100).toFixed(0)}%)`);
+   if(r2&&gW>.1&&f.p>clip.spec.contacts[clip.spec.contacts.length-1].p+1e-9)res.i.push(`${f.p.toFixed(3)}(${(rv*100).toFixed(0)}% of the ball, ghost ${(gW*100).toFixed(0)}%)`);}
   const t=nearT(f),hgt=(y1-y0)/Ht;
   if(t){const body=[[J['player-pelvis'].clone().add(new V(0,.05,0)),J['player-head'],.22],[headC,.17],...['left','right'].flatMap(s=>[[J[s+'-hip'],J[s+'-knee'],.085],[J[s+'-knee'],J[s+'-ankle'],.065],[boot(s+'-ankle'),.075]])];
    const arms=['left','right'].flatMap(s=>[[J[s+'-shoulder'],J[s+'-elbow'],.055],[J[s+'-elbow'],J[s+'-hand'],.048],[J[s+'-hand'],.05]]);
    const ray=new T.Raycaster();let vis=0,gOv=0,n=0;
    for(const [sx,sy] of SUN){const X=bq.x+sx*br,Y=bq.y+sy*br;ray.setFromCamera(new T.Vector2(X/Wd*2-1,1-Y/Ht*2),cam);const o=ray.ray.origin,d=ray.ray.direction,tb=rs(o,d,f.ball,R);if(!isFinite(tb))continue;n++;
-    const bl=hit(o,d,body)<tb||hit(o,d,arms)<tb||Y>barTop,gh=isFinite(hit(o,d,dc));vis+=bl?0:(gh&&hit(o,d,dc)<tb?1-gW:1);gOv+=gh?gW:0;}
+    const bl=hit(o,d,body)<tb||hit(o,d,arms)<tb||Y>barTop,g=gz(X,Y),gh=isFinite(g);vis+=bl?0:(gh&&g<ndcZ(o.clone().addScaledVector(d,tb),cam)?1-gW:1);gOv+=gh?gW:0;}
    const ballV=n?vis/n:0,ballG=n?gOv/n:0;
    // the touching boot: samples on its camera-facing side vs the other leg, the body, the arms, the ball (and the ghost in front)
    const bc=boot(t.ank),toCam=cam.position.clone().sub(bc).normalize(),own=t.ank.split('-')[0],others=body.filter((_,i)=>!(i>=2&&((own==='left'&&i>=2&&i<=4)||(own==='right'&&i>=5&&i<=7))));
    const u=new V().crossVectors(toCam,new V(0,1,0)).normalize(),w=new V().crossVectors(u,toCam);let bv=0,bg=0,N=0;
    for(const [sx,sy] of SUN.slice(0,40)){const pt=bc.clone().addScaledVector(u,sx*.07).addScaledVector(w,sy*.06).addScaledVector(toCam,.05),d=pt.clone().sub(cam.position),L=d.length();d.normalize();N++;
-    const q=px(pt);if(q.y>barTop)continue;const gh=hit(cam.position,d,dc);bg+=isFinite(gh)?gW:0;if(Math.min(hit(cam.position,d,others),hit(cam.position,d,arms),rs(cam.position,d,f.ball,R))<L-.01)continue;bv+=gh<L-.01?1-gW:1;}
+    const q=px(pt);if(q.y>barTop)continue;const g=gz(q.x,q.y);bg+=isFinite(g)?gW:0;if(Math.min(hit(cam.position,d,others),hit(cam.position,d,arms),rs(cam.position,d,f.ball,R))<L-.01)continue;bv+=g<ndcZ(pt,cam)?1-gW:1;}
    const bootV=bv/N,bootG=bg/N;res.bootV.push(bootV);res.ballV.push(ballV);(res.ballT??={})[t.p]=Math.min(res.ballT[t.p]??1,ballV);res.ghostOv.push(Math.max(ballG,bootG));
    if(bootV<.7||ballV<.7)res.c.push(`${f.p.toFixed(3)}(boot ${(bootV*100).toFixed(0)} ball ${(ballV*100).toFixed(0)})`);
    if(Math.max(ballG,bootG)>.1)res.d.push(`${f.p.toFixed(3)}(${(Math.max(ballG,bootG)*100).toFixed(0)}%)`);
@@ -127,9 +145,9 @@ function evaluate(clip,type,side,theta,phi,stageKey,wantRows){
  const fails=[res.a.length&&`a: bean margin < 4 % on ${res.a.length} frames (${res.a[0].toFixed(2)}..${res.a[res.a.length-1].toFixed(2)}), min ${(res.minMarg*100).toFixed(1)} %`,
   res.b.length&&`b: ball off the stage on ${res.b.length} frames (${res.b[0].toFixed(2)}..)`,res.c.length&&`c: touch frames ${res.c.slice(0,40).join(' ')}${res.c.length>4?' ...':''}`,
   res.d.length&&`d: ghost over ball / boot ${res.d.slice(0,4).join(' ')}`,res.dbar.length&&`d: ghost under the control bar on ${res.dbar.length} frames (${res.dbar[0].toFixed(2)}..)`,
-  res.e.length&&`e: bean < 45 % of the stage at ${res.e.join(' ')}`,gap>.6&&`f: ball ${gap.toFixed(2)} m from the hips at the last frame`,across<(ACROSS[type]??0)&&`g: the knock between the touches runs ${(across*100).toFixed(0)} % across the screen (< ${ACROSS[type]*100} %)`].filter(Boolean);
+  res.e.length&&`e: bean < 45 % of the stage at ${res.e.join(' ')}`,res.i2.length&&`i2: the ball's disc over a ghost drawn > 10 % on ${res.i2.length} frames: ${res.i2.slice(0,4).join(' ')}`,res.i.length&&`i: the ball's disc over a ghost drawn > 10 % after the take-away on ${res.i.length} frames: ${res.i.slice(0,4).join(' ')}`,gap>.6&&`f: ball ${gap.toFixed(2)} m from the hips at the last frame`,across<(ACROSS[type]??0)&&`g: the knock between the touches runs ${(across*100).toFixed(0)} % across the screen (< ${ACROSS[type]*100} %)`].filter(Boolean);
  const mn=a=>a.length?Math.min(...a):1,mxv=a=>a.length?Math.max(...a):0;
- const line=`${type} ${side<0?'R':'L'} ${stageKey} th ${theta.toFixed(2)} ph ${phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch boot min ${(mn(res.bootV)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% (${Object.values(res.ballT??{}).map(v=>(v*100).toFixed(0)).join('/')}) ghost max ${(mxv(res.ghostOv)*100).toFixed(0)}% | bean at touches ${res.hgtT.map(h=>(h.h*100).toFixed(0)).join('/')}% | end gap ${gap.toFixed(2)} m | across ${(across*100).toFixed(0)}% | ghost over ball any frame max ${((res.gAll??0)*100).toFixed(0)}% (silhouette, unweighted, > 10 % on ${(res.gRaw??[]).length} frames${res.gRaw?` ${res.gRaw[0].toFixed(2)}..${res.gRaw[res.gRaw.length-1].toFixed(2)}`:''})${res.gAllF?` (>10 %: ${res.gAllF.length} frames ${res.gAllF[0].toFixed(2)}..${res.gAllF[res.gAllF.length-1].toFixed(2)})`:''} | ${fails.length?'FAIL':'PASS'}`;
+ const line=`${type} ${side<0?'R':'L'} ${stageKey} th ${theta.toFixed(2)} ph ${phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch boot min ${(mn(res.bootV)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% (${Object.values(res.ballT??{}).map(v=>(v*100).toFixed(0)).join('/')}) ghost max ${(mxv(res.ghostOv)*100).toFixed(0)}% | bean at touches ${res.hgtT.map(h=>(h.h*100).toFixed(0)).join('/')}% | end gap ${gap.toFixed(2)} m | across ${(across*100).toFixed(0)}% | ghost over ball any frame max ${((res.gAll??0)*100).toFixed(0)}% (silhouette, unweighted, > 10 % on ${(res.gRaw??[]).length} frames${res.gRaw?` ${res.gRaw[0].toFixed(2)}..${res.gRaw[res.gRaw.length-1].toFixed(2)}`:''})${res.gAllF?` (>10 %: ${res.gAllF.length} frames ${res.gAllF[0].toFixed(2)}..${res.gAllF[res.gAllF.length-1].toFixed(2)})`:''} | ghost drawn >= 50 % on ${Math.round(100*(res.gSolidN??0)/Math.max(1,res.gN??0))} % of the frames${process.env.GSOLID&&res.gSolid?` [ball on a ghost drawn > 10 %, p:ball%/ghost%: ${res.gSolid.join(' ')}]`:''} | ${fails.length?'FAIL':'PASS'}`;
  return {fails,line,rows,score:mn(res.bootV)+mn(res.ballV)-mxv(res.ghostOv)+Math.min(.6,mn(res.hgtT.map(h=>h.h)))+Math.min(.04,res.minMarg)*5-(res.dbar.length?1:0)-(across<(ACROSS[type]??0)?1:0)};}
 /** (g, dec4p) a move whose teaching beat is a sideways knock must show it ACROSS the screen (croqueta: the ball between the feet) */
 const ACROSS={croqueta:.6};
