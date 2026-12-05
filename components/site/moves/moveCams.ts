@@ -23,7 +23,7 @@ export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;b
 // the kicking side (the outside of the boot faces it), step-over and body feint a rear quarter on the other side (the take-away is
 // the other boot's outside), inside cut from behind (the inside of the boot faces the ball, the ball beyond it). Search tables:
 // _recovery-nov20/skill-moves/resume-dec4p/search/.
-export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:.75,phi:1.35},behind:{dt:1.23,phi:.6}},arc:{p0:.3016,p1:.5556,dt:.7,dphi:.1}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:.75,phi:1.35},behind:{dt:1.23,phi:.6}},arc:{p0:.3016,p1:.5556,dt:.7,dphi:.1}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},scissors:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:-.5,phi:1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
 // (batch3, Dec 5) BATCH 3 moves' default views, searched with tests/skill-move-framing.cjs CAMS= (both feet, 390 + 375). Kept in their
 // own statement so the three batches merge without touching the line above. Fake shot: a LOW rear quarter on the kicking side
 // (behind dt .1, phi 1.45): the backswing comes toward the camera, the inside of the boot faces it at the cut (boot 100 %), the
@@ -34,6 +34,9 @@ Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:.1,phi:1.45}}}} 
 Object.assign(MOVE_CAM,{cruyffTurn:{view:'side',adj:{side:{dt:.3,phi:1.35}}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
+// (scissors-dec5, audit dec5a) scissors re-keyed as its own move (the kicking boot circles outside -> front -> across, its OWN outside
+// takes the ball): a rear quarter on the KICKING side, higher (behind dt -.5, phi 1.0): the circling boot >= 94 % visible on every
+// frame of the circle (framecheck cv), the touching boot 100 %, the ball >= 94 % (search: scissors-dec5/gate/cam-search.txt).
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 export const BEHIND={dt:.2,phi:.86};
 // (dec4r item 3, audit dec4e: croqueta "a big egg on short legs" from high behind, knock 1's boot not seen) croqueta: a LOW FRONT
@@ -81,7 +84,9 @@ const _gp=new Vector3(),_gq=new Vector3();
  *  GHOST_OUT_S s after it (smoothstep), before the ball's screen path reaches it. 0..1, multiplies the ghost's opacity; a pure
  *  function of progress (stills, seeks and framecheck agree). Per-move times in GHOST_OUT (s before, s after the touch). */
 export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
-const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={};
+// (scissors-dec5, audit dec5a POLISH 'the ghost is gone before the take-away, defender beaten is never shown') the scissors' ghost
+// stays drawn, wrong-footed on the side of the fake, ~0.35 s after the take-away (the ball leaves the other way, never over it: framecheck i / i2)
+const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={scissors:[.04,.35]};
 export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
  const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
 /** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone

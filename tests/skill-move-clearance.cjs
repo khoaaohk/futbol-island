@@ -98,7 +98,7 @@ function snap(run,{r,skin},p,ball,extra){if(run.dt<.01){run.frames.push({p,ball:
  run.frames.push({p,toe:[toe(2),toe(3)],ball:{...ball},bl:bv.clone(),ank:[W(r,'left-ankle'),W(r,'right-ankle')],knee:[W(r,'left-knee'),W(r,'right-knee')],pelvis:W(r,'player-pelvis'),head:W(r,'player-head'),hand:[a,h],boot:[fr(2),fr(3)],...extra});}
 
 function playMove(type,side,dt){
- const spec=SPEC(type),b=bean('clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>allc(spec).some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
+ const spec=SPEC(type),b=bean(process.env.RIG_ID||'clr-'+type),r=b.r,run=newRun(type,side,[0,1].map(i=>allc(spec).some(c=>((c.leg==='s'?side:-side)<0?0:1)===i)),dt);
  const start={x:0,z:0,yaw:0},at={x:0,z:0},ball={x:0,y:R,z:0},m={facing:0};let el=0;
  S.applySkill(m,type,0,side,start,at,ball);m.skill=undefined;
  // (dec4g) a move that starts mid-jog (entryV) warms up on its lead-in line at that speed, the move held at p 0 (skillLeadIn)
@@ -260,7 +260,6 @@ function ballTruth(kind,k,side,run){
 const KNOWN={
  cruyffTurn:{fails:[],pen:0},
  dragBack:{fails:['A2', 'A5', 'A20', 'A22'],pen:0},
- scissors:{fails:['A22'],pen:0},
  fakeShot:{fails:[],pen:0},
  nutmeg:{fails:['A5', 'A22'],pen:0},
  croqueta:{fails:[],pen:0},
