@@ -39,10 +39,12 @@ export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj
 // cut from the low rear quarter on the kicking side (dt .1, phi 1.45: the inside of the boot faces the lens); after the cut it
 // eases round to the kicking side (dt .4) so the pushing-off standing leg does not hide the ball in the run-out.
 Object.assign(MOVE_CAM,{fakeShot:{view:'behind',adj:{behind:{dt:-1,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.2,0,0],[.245,-.15,-.05],[.3,0,0],[.36,.4,.2],[.42,1.1,.45],[.56,1.1,.45],[.7,1.4,.35]]}}} satisfies Partial<Record<SkillMove,Cam>>);
-// (batch3a) drag back: a HIGH SIDE view on the dragging foot's side (side, phi 1): the sole on top of the ball and the roll back run
-// across the screen (boot 100 %, ball 95-97 % at both sole touches, ball >= 94 % on every frame); after the turn (p .6 -> .74) it
-// swings ~30 deg round to the front quarter, so the outside of the other boot is seen playing the ball the other way (boot 88-90 %).
-Object.assign(MOVE_CAM,{dragBack:{view:'side',adj:{side:{dt:0,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.6,0,0],[.74,-.53,-.15]]}}} satisfies Partial<Record<SkillMove,Cam>>);
+// (batch3a) drag back: a HIGH SIDE view on the dragging foot's side (side, phi 1). (batch3d, al gated on the whole clip) From the
+// side the near forearm lay across the near thigh on ~99 frames whatever the arms did (a high side camera projects the near arm down
+// onto the legs). Now keyed: the REAR QUARTER (dt 1.2) for the sole on the ball, the roll and the start of the turn (the arms out
+// beside the body, sole boot 100 %, ball >= 80 % every frame), swinging with the turn to the front quarter for the outside touch
+// (boot 100 %) and sinking lower (dphi +.3) for the run-out, where the bent run swing stays clear of the legs (min 0.44 forearm widths).
+Object.assign(MOVE_CAM,{dragBack:{view:'side',adj:{side:{dt:0,phi:1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,1.2,0],[.42,1.2,0],[.74,-.75,.15],[.92,-.9,.3]]}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.

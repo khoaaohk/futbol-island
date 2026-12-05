@@ -246,10 +246,11 @@ const AL_GATED=new Set(['outsideCut']);
 const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
 /** (batch3, Dec 5) the batch-3 moves in the gate (default views, both feet, both phones, the session) with al gated on the whole clip */
 const BATCH3=['fakeShot'];for(const m of BATCH3)AL_GATED.add(m);
-/** (batch3a, Dec 5) the re-keyed drag back joins the gate (default view, both feet, both phones, the session). al is REPORTED for it,
- *  not gated yet: from the high side view its arms cross the legs' silhouettes on ~100 frames (batch3a HANDOFF); add it to AL_GATED
- *  when they are re-keyed. BA_GATED: the ball >= 60 % visible on EVERY frame (ba; the same check and name as batch3c's), gated for the batch-3a moves, reported for the others */
-const BATCH3A=['dragBack'];const BA_GATED=new Set(['fakeShot','dragBack']);
+/** (batch3a, Dec 5) the re-keyed drag back joins the gate (default view, both feet, both phones, the session). (batch3d) al GATED on the
+ *  whole clip: the arms re-keyed (out and bent through the roll, the turn-side arm leads the turn, outside-cut run swing) and the camera
+ *  arc starts from the rear quarter and ends lower in the front quarter, so no forearm / hand crosses a leg. BA_GATED: the ball >= 60 %
+ *  visible on EVERY frame (ba; the same check and name as batch3c's), gated for the batch-3a moves, reported for the others */
+const BATCH3A=['dragBack'];for(const m of BATCH3A)AL_GATED.add(m);const BA_GATED=new Set(['fakeShot','dragBack']);
 /** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */
 function camAt(clip,type,side,w,h,bar){const cam=C.MOVE_CAM[type],a=C.camAngles(type,cam.view,side),arc=p=>C.camArc(type,cam.view,p,side),tv=Math.tan((w/h<1.1?36:30)/2*Math.PI/180),P=F.beanPath(clip.samples,a.theta,a.phi,tv,w/h,F.safeBand(w,h,bar),12,i=>arc(clip.START+i*clip.q)),tg=new V();
  return p=>{const r=F.pathAt(P,(p-clip.START)/clip.q,tg),ar=arc(p),th=a.theta+ar[0],ph=a.phi+ar[1],sp=Math.sin(ph);return [tg.x+r*sp*Math.sin(th),tg.y+r*Math.cos(ph),tg.z+r*sp*Math.cos(th),r];};}
