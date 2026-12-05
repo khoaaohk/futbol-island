@@ -208,7 +208,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     armS:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,-.3,.62,-.35,.8,.2],sz:[0,.2,.38,.6,.62,.3],el:[0,-1.2,.38,-.9,.62,-1.5]},
     armO:{w:[0,0,.18,1,.75,1,.95,0],sx:[0,0,.38,.35,.62,.4,.8,-.3],sz:[0,.2,.38,.4,.62,.3,.8,.3],el:[0,-1.2,.38,-.95,.62,-1.55]},
     flow:true,entryV:[0,2.5],exitV:[-1.25,1.55],heading:[0,0,.5,0,.8,-.7,1,-.7],travelX:[0,0,.14,0,.46,.21,.64,.06,1,-.62],travelZ:[0,0,.1,.24,.2,.43,.3,.55,.42,.61,.5556,.65,1,1.5],
-    ball:rollBall(1.05,0,-.14,.75,-.19,1.0,[[.5556,-2.2,2.2]]),squash:[[.4,-1.4],[.5556,.9]],
+    ball:rollBall(1.05,0,0,.62,-.34,1.1,[[.5556,-2.2,2.2]]),squash:[[.4,-1.4],[.5556,.9]],
   },
   // Stepover (pedalada): the active boot goes over the top and round the front of the ball, lands beside it and
   // the body leans that way; the other boot takes it away with the outside.
