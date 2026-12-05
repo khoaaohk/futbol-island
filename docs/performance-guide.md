@@ -402,6 +402,77 @@ Owner: "all of them are the same. give them variety in shape and styles". The Oc
 - The full map's "You" marker moved out of the memoized terrain (drawn after the friend dots), so the terrain no longer rebuilds when the map's own marker moves.
 - Validation: `tests/friend-map-dots.cjs`, `scripts/check-friend-map-live.cjs` (dev relay, 3 scripted friends, phone). Reduced work only; no iPhone thermal measurement.
 
+## Bean form: shading and how the parts sit together (Nov 26 2026, branch `bean-form`, local, not deployed)
+Owner: "each view looks different and can't tell its exact position ... the way it's shaded and placed together". Spec: bean-motion-audit-2
+`AUDIT2.md` section 5. Everything is behind ONE switch, `?form=0` / `setBeanForm(false)` (`BEAN_FORM.uBeanForm`, `lib/graphics/beanSkin.ts`):
+with it off the skill-move viewer's resting frame is pixel-identical to the build before (0 of 1,364,904 channels differ, `identity.cjs`).
+- **No new render pass, no shadow map, no texture read, no draw call in the game.** The skill-move viewer (one bean) gains one directional
+  light (a warm rim) and two small blended quads (a contact shadow per boot, one shared 64 px data texture), `lib/graphics/beanFormStage.ts`.
+- **Fragment (every bean):** the clay block's weights are blended on the CPU into two uniforms (`uBeanShade`, `uBeanCool`), so the switch
+  costs no per-fragment mixes. Added work, hand-counted from the GLSL (not from a compiler): about 20 arithmetic instructions per bean
+  fragment (n·key, two smoothsteps, the key-strength clamp, two multiply-adds, one vec3 mix for contact shading), inside one uniform branch;
+  with the form off or dropped only the two multiply-adds and the mix remain (about 6). No texture reads.
+- **Vertex (every bean), all behind `if(uBeanForm>0.)`:** body about +110 instructions and +6 row reads per vertex (each arm as two
+  capsules: 4 occluders, plus a closed-form under-egg term); limbs about +120 and +7 row reads (the egg as one capsule, evaluated twice:
+  seating flare and normal blend / occlusion; the other leg as two capsules; a ground term on boots). 10 occluders per character in all.
+- **Per-frame data:** the body's dynamic row grew from 2 to 8 texels (`BD.armsT`: the arms in torso space), +96 bytes per bean per frame;
+  the full row from 46 to 52 texels. Pin updated in `tests/bean-skin.cjs` with a dated note. No per-frame allocations (module temporaries).
+- **Measured (desktop only: Apple M4, ANGLE Metal, `/form-lab`, 1000x800, every frame forced to finish; `cost.cjs`):** 30 individually
+  drawn beans 3.44 ms -> 3.60 ms per frame (+0.16 ms, +4.6 %; a second run 3.06 -> 3.19, +4 %), draws 84 -> 86 (the two viewer quads),
+  triangles unchanged; one bean filling the frame 1.47 -> 1.51 ms (+3 %). These numbers were taken before the fragment terms moved behind
+  the uniform branch; the form-on path is the same work. **Not measured on a phone. No thermal claim.**
+- **Tiers:** heat tiers 0 to 2: all terms on every bean (shader only). Heat tiers 3 and 4: `uBeanForm` goes to 0 in
+  `BeanMaterial.onBeforeRender` (the vertex block and the fragment branch are skipped; the look steps back to the earlier one, no
+  recompile). Viewer only: the three-light set-up and the foot contact shadows. The game adds no foot quads: the shadow map already
+  places the feet and a flat quad would cut into sloped ground; the boot's ground term is the all-characters version.
+- **Not done here (possible saving):** distant beans (under about 34 px tall) still run the vertex terms; they could be gated on the
+  projected size the way small parts already are.
+- Kit-look sub-switch `?kit=1` (`uBeanKit`, default OFF, awaiting the owner): one uniform branch in the body and boot fragment shaders,
+  about 25 instructions when on, none when off.
+- Validation: `tests/bean-form.cjs` (layout, switch exactness, tier rule, seating flare, stage lights, foot shadows; not yet in the
+  `npm test` chain: add it at merge), `tests/bean-skin.cjs` (GPU / CPU limb parity with the flare). Sheets, metric and tools:
+  `.claude/worktrees/_recovery-nov20/bean-form/`.
+
+## Bean seat: limb tubes right side out, no flare, limb definition options (Nov 26 2026, branch `bean-seat`, local, not deployed)
+Owner: "the shoulder / arm areas looks like it's see through". Cause: the four limb tubes were indexed inside out (triangle ring i,
+ring i+1, next angle faces INTO the tube), so with back faces culled only the far inner wall drew: a thin cup with spiked tips wherever a
+limb left the body, and the body visible "through" the arm. It was always so; the form's radius flare (x 1.30 / 1.26) made it obvious.
+- **Fix, no geometry or index change:** with the form wanted (`uBeanSeat`, NOT dropped by heat tiers) the limb vertex shader mirrors the
+  ring angle, which turns the tubes right side out. `?form=0` keeps the old winding, so it stays bit-exact (0 of 84 frames, 268.8 M
+  channels, differ from the build before: `bean-seat/tools/seat.cjs ... id`). Recommended follow-up once the owner accepts: flip the index
+  order in `limbGeometry` and drop the uniform.
+- **Flare removed** (saves one `exp` and one distance evaluation per limb vertex). The limbs' analytic egg is now a tapered spheroid
+  fitted to the body (was a capsule up to 6 cm outside it at the hips): about +8 arithmetic instructions per evaluation, hand-counted;
+  same row reads + 1 (`armsT.w`). It only shades (normal blend + occlusion), as before. No row layout change: two spare `w` channels of
+  the arm texels now carry the torso's x scale and a costume flag (already uploaded bytes).
+- **Limb definition (`setBeanLimbLook`, URL `?thigh=12|22`, `?knee=1`, `?arm=12|22`, `?elbow=1`, all default OFF):** compiled in only
+  while one is on (`BEAN_LIMBLOOK` define on the limbs materials: one program recompile when first switched on, none otherwise), so
+  the default limbs program has zero added instructions. On: about +25 vertex instructions per limb vertex (two smoothstep / polynomial
+  terms, one `exp`, one dot) and, with a cap on, about +14 fragment instructions per limb-tube fragment (two `exp`, no texture read).
+- **Draws / passes / textures / triangles:** unchanged (30 beans on `/form-lab`: 86 calls, 158,000 triangles before and after).
+  Frame cost, M4 desktop, 30 beans: 1.40 to 1.42 ms before, 1.40 to 1.42 ms after, 1.42 to 1.46 ms with every limb option on (inside
+  the run-to-run noise of about 3 %); one bean filling the frame 0.85 before, 0.83 to 0.96 after (noisy). Not measured on a phone.
+- With correct winding the GPU now shades the near wall of each limb instead of the far wall, so limbs are lit from the right side
+  (visible as slightly brighter, rounder arms and legs at every distance) and limb fragments hidden behind the body are rejected by
+  depth as before: no extra overdraw.
+
+## Bean body mechanics A + B: the run and the bending bean (Nov 26 2026, local, not deployed)
+Presentation only (`lib/graphics/player.ts`, constants in `BEAN_MOTION`, dev switch `?motion=0` / `setBeanMotion(false)`): the lean follows
+acceleration, strides / flight / pelvis bob change with speed, elbows hold near 90 degrees running, and about a third of the lean, bank and
+twist moves from the carrier into the lumbar / chest joints (the bean shader already bends on all three axes). Hips and head lead turns.
+- Added work: scalar terms inside the existing `update()` and its `legPass`; one more `poseResponse` channel (a 2-float buffer made once per
+  rig). No mesh, draw call, texture, timer, per-frame allocation or extra loop. Far townsfolk, culled match players and friends keep their
+  existing 10 / 5 Hz pose cadence and rig caps: nothing was raised to show the motion off.
+- Heat tier 3+ (`effectiveTier()>=3`) drops the extra bob amplitude, the per-step squash and the plant / brake squash impulses. Reduced
+  motion keeps its still path (no drive lean, no squash). Sideways / backward footwork, skill moves, rides, swimming and the zipline keep
+  their previous gait.
+- Measured (desktop Node 25, 30 rigs, mixed walk / jog / sprint with turning, 1/60 s steps, a busy machine so +/- 1 us of noise): about
+  7.0 to 8.1 us per rig update on origin/main, 7.0 to 7.8 with the switch off, 8.0 to 9.5 with it on: roughly +1 us per rig (+0.03 ms per
+  frame for 30 rigs). `tests/rig-optimizable.cjs` still passes (the update stays in V8's optimising tier). Not measured on a phone; no
+  thermal claim.
+- Validation: `tests/bean-motion.cjs` (lean by acceleration, flight, cadence, planted-boot slip under 1.2 cm per frame, spine bend, rest
+  pose unchanged) and the parity fixtures run with the switch off (`tests/player-dive-jump.cjs`, `tests/skill-moves.cjs`).
+
 ## Heat QA: rig update back in V8's optimising tier, Arcade hub and Kit Shop sleep (Oct 22 2026, local, not deployed)
 Measured first (headless Chrome, production build with the multiplayer flag, desktop 1280x800, a dev relay + bots; rAF callbacks,
 rendered frames, CDP TaskDuration and a heap *sampling* profile that counts collected objects too). Script: /tmp/qa-heat-scripts.
@@ -7604,3 +7675,65 @@ all default ON, `&lag_<name>=0` restores the old behaviour, `&lag=0` all off. Te
 - `lag_gc` (`lib/town/ballTargetList.ts`): the per-frame ball-target list refills one pooled array.
 - `lag_npc` (islandNpcs.ts): on-screen townsfolk beyond 60 m step their routines every 2nd frame with the two frames' dt.
   `rooftop.update` was NOT changed: it is the 60 Hz fixed-step player physics (2 ticks per 30 fps frame); once per frame would change play.
+
+## Nov 26 2026: Bean feet, batch C (branch `bean-feet`, local, not deployed)
+
+Presentation only: no input, gameplay, network or relay change; no new mesh, draw, texture, loop or per-frame allocation.
+
+- **What runs.** Scalar terms inside the existing leg pass (`lib/graphics/player.ts`, `legPass`): a heel-strike / toe-off pitch
+  with a pivot correction (2 trig calls per leg while walking or running on foot), a held world heading per boot (one wrap and
+  one clamp per leg) and two new one-shot channels per leg (foot yaw, foot roll: `REACT.foot`, 34 → 38 values in the per-rig
+  Float64Array that already existed). Per update, before the leg pass: two products (`feetGait`, `feetCut`). State added per
+  rig: two numbers for the boots' headings and two for the kick progress, created with the rig.
+- **Who gets it.** Every rig on the ordinary update path. Gait feet are zero for samples, reduced motion, rides, swimming,
+  flight, juggling, strikes, receives, brakes, backpedals, shuffles, reactions and skill moves. Far townsfolk and friends keep
+  their 10 Hz / 5 Hz pose rate; nothing here needs every frame.
+- **Measured (desktop Node, vm context, machine under load, 30 rigs running, median of 7 × 600 frames, three rounds each):**
+  31.2 to 32.4 µs per rig update with `?feet=0`, 32.2 to 32.7 µs with feet on: about +0.7 µs (2 %), inside the run-to-run
+  noise. `tests/rig-optimizable.cjs` still reports `update()` optimised and no growth in bytes allocated per update.
+- **Not measured on a phone. No thermal claim.**
+- **Off switch:** `?feet=0` (read once at module load in `lib/graphics/skillMoves.ts`, `FEET`) restores the old boots; with it
+  the rig is frame-identical to the previous parity fixture.
+- **Move viewer download:** the look tables moved to `lib/town/customizationLooks.ts` (no unlock imports) so the on-tap viewer
+  no longer pulls ball-hunt and fishing data; see the bean-feet handoff for the measured size.
+
+## Nov 26 2026: Bean maths phase 1 (branch `bean-math`, local, not deployed)
+
+Presentation only, behind `?math=0` (`setBeanMath`): lean and bank from one filtered root acceleration, Froude-scaled gait, capture-point stop sizing, an exact second-order head follower, spline skill keys and inertialized ride / parachute / swim switches (`lib/graphics/beanMath.ts`, hooks in `lib/graphics/player.ts`).
+
+- Work added per posed near rig per frame: about 6 `exp`, 2 `atan2`, 3 `tanh`, 1 `pow`, about 8 `sqrt`, 15 quaternion copies (60 float stores). The switch blend (15 slerps, and two leg solves when the switch is onto the feet) runs only for 0.22 s after a pose-source switch. Reduced / far / sampled rigs skip all of it (`mathEnd(false)`, filters reset); reduced motion keeps the old gait.
+- `update()` stays in V8's optimising tier (`tests/rig-optimizable.cjs` passes) but only just: 60 918 bytes of bytecode against the 61 440 limit (57 363 before the branch). Slot numbers and gains are module locals (`MS_x`, `BMA_x`) because `MS.x` inside `update()` costs two property loads each. Keep new terms out of its top-level body; `bean-math/tmp/bc.cjs` prints the size.
+- No double crosses a function call in the new code (state and arguments go through one `Float64Array(60)` per rig; no `Math.hypot`). Sampled allocation per update with 30 rigs: 6 524 B on the base, 6 194 to 6 642 B on the branch (inside the sampling noise).
+- Measured in Node (Mac under load, 30 rigs, optimised tier, `bean-math/tmp/alloc.cjs`): 5.5 to 7.7 us per rig on the base, 6.1 to 8.6 us on the branch in the same sessions (+0.7 to +0.9 us). Not measured on a phone; no thermal claim.
+
+## Move viewer: solo ball skills (Nov 26 2026, branch `moves-air`, not deployed)
+
+The library viewer (`components/site/moves/SkillMoveViewer.tsx`) now also plays solo ball skills (juggling, flick-ups) from the
+freestyle-trick format (`lib/graphics/soloSkills.ts`, pure maths, no allocation per sample). Runtime cost, measured on a
+production build with headless Chrome at 4x CPU throttle (desktop emulation, not an iPhone; no thermal claim):
+
+- **Same loop rules as before:** 30 fps cap, frames only while playing / scrubbing / dragging, asleep off-screen and in a hidden
+  tab, full dispose on close. Solo pages: 23.5-24.5 fps drawn, 1.17-1.37 ms sim + render per frame, idle 0 frames, off-screen 0.
+- **Draw calls on a solo stage:** +3 (one mesh for the height trail, lift arrows and apex bars, revealed by one uniform; one
+  drop line; one glow sprite) and -4 against a ground move (no ghost defender: 2, no foot / ball ribbons + x-ray: 2; no touch
+  markers). All built once per clip / foot side.
+- **Keep-up loop:** one play, capped at 20 touches and 30 s of wall time, then it stops like any move (idle 0 frames). The
+  touch counter is a React state write only when the count changes (at most 20 per loop).
+- **Seeking:** a solo clip is a pure function of progress, so a seek jumps (one rig snap + 6 settle steps + 6 fixed steps)
+  instead of replaying from the start: scrubbing a 12 s loop backward costs 13 rig updates per input event, not ~700.
+- **Download:** the viewer chunk grows by about 16 KB encoded (the freestyle sampler + the solo clips): 466 KB on open
+  (around-the-world, measured), was 445-450 KB.
+- Foot shadows in the viewer are now placed before the renderer refreshes matrices (they drew one render late), no extra pass.
+
+## Skill moves: ball clearance pass and the viewer's safety net (Nov 26 2026, branch `moves-polish`)
+
+- **Driver (`lib/graphics/skillMoves.ts`, `clearLeg` / `legMode`)**: for LIBRARY moves only (a move with teaching `steps`), each keyed
+  leg target is pushed clear of the move's own ball before it reaches the rig: one boot-ellipsoid distance (26 bisection steps) and
+  three sphere tests per keyed leg, two iterations, scalars only, no allocation. It runs only while such a move plays (a few times
+  a match per rig; continuously only in the move viewer). `tests/rig-optimizable.cjs`: update() still optimised (6.3 kB per update,
+  inside its budget). Other moves (shots, keeper, celebrations) take the old path unchanged.
+- **Move viewer (`components/site/moves/SkillMoveViewer.tsx`, `clearanceNet`)**: once per DRAWN frame (30 fps cap, 0 when asleep) the
+  drawn ball is measured against both legs and the body on the skin's data row (`lib/graphics/skillClearance.ts`: 28 capsule
+  segments + 2 ellipsoids, plus one extra `skin.sync()`), and nudged out of any non-contact overlap. Viewer only; the game never
+  runs it. Not measured on a phone; the added work is far below the rig update it follows.
+- Presentation only: `tests/presentation-only.cjs` (simulation byte-identical), `live-mechanics`, `live-balance` unchanged.

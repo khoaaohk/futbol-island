@@ -1,0 +1,85 @@
+import {Vector3,type PerspectiveCamera as Camera} from 'three';
+import {SKILL_MOVES,type SkillMove,skillAllContacts,skillEnd} from '@/lib/graphics/librarySkillMoves';
+/** The viewer's camera views (shared by SkillMoveViewer and the off-screen visibility tool, so both use the same numbers). */
+export type View='front'|'side'|'behind'|'top';
+/** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger).
+ *  `end`: (dec4l) the viewer's clip ends at this move progress (a freeze + fade, no run-out); undefined = play to p 1 + run-out. */
+export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number;
+ /** (dec4o) the phone follow window's top (m) for this move (default FOLLOW_TOP, the hips): croqueta frames the whole bean (head in) */
+ top?:number;
+ /** (dec4r item 3) a gentle camera move during the clip, on the phone's default view only: from progress p0 to p1 (smoothstep) the
+  *  view angles turn by dt (mirrored with the foot, like adj) and dphi; held before p0 and after p1 (camArc) */
+ arc?:{p0:number;p1:number;dt:number;dphi:number}};
+// (dec4l item 4) Defaults re-chosen with resume-dec4l/tools/visible.cjs (504 cameras: 3 views x 7 swings x 3 heights, both feet): the
+// camera with the most ball + contact-boot visible over the key frames at phone size, minus the defender drawn over the legs.
+// Step-over Side (Behind hid half the ball behind the legs .46-.60); croqueta a high Side (the Front ghost sat on touch 1);
+// body feint Behind swung further (.9); inside cut a front-quarter Side (the rear three-quarter hid the ball behind the legs in the
+// run-in, 29-51 %); outside cut Side as before.
+// (dec4o item 3) croqueta: a HIGH FRONT view (phi .35, whole bean: top 1.6): the knock between the feet goes ACROSS the screen (98 %
+// of its screen travel; Side showed it toward the camera), the ghost over the ball <= 8 % x opacity, ball >= 92 % visible, head in.
+// (dec4o item 4) body feint Behind swung to a rear quarter (dt 1.3): the jog's ball (p .06) was 52 % hidden behind the body at dt .9. Other views keep their earlier adjustments.
+// (dec4p item 1) Defaults re-chosen with tests/skill-move-framing.cjs (the PLAYING viewer's frames, whole-bean camera path, both
+// phones, both feet): each camera faces the TOUCHING SURFACE (mirrored per foot by camAngles' sd): outside cut a rear quarter on
+// the kicking side (the outside of the boot faces it), step-over and body feint a rear quarter on the other side (the take-away is
+// the other boot's outside), inside cut from behind (the inside of the boot faces the ball, the ball beyond it). Search tables:
+// _recovery-nov20/skill-moves/resume-dec4p/search/.
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:.75,phi:1.35},behind:{dt:1.23,phi:.6}},arc:{p0:.3016,p1:.5556,dt:.7,dphi:.1}},stepover:{view:'behind',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.83,phi:1.1}}},bodyFeint:{view:'behind',adj:{behind:{dt:.83,phi:1.23}}},insideCut:{view:'behind',adj:{side:{dt:-.6,phi:1.1},behind:{dt:-.07,phi:1.35}}},outsideCut:{view:'behind',adj:{behind:{dt:-.37,phi:1.1}}}};
+// (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
+// boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
+// Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
+export const BEHIND={dt:.2,phi:.86};
+// (dec4r item 3, audit dec4e: croqueta "a big egg on short legs" from high behind, knock 1's boot not seen) croqueta: a LOW FRONT
+// quarter on the side the knock travels from (front dt .75, phi 1.35: ~13 deg above the grass, a player's proportions) that turns
+// gently (arc: 40 deg round toward the side + 6 deg lower, smoothstep from knock 1 to knock 2): knock 1's inside surface meeting the
+// ball is seen from the front quarter, knock 2's and the run-out touch from the side. No single view shows both knocks low: the
+// two inside surfaces face opposite ways and from the front the ball hides one boot (search: resume-dec4r/croqueta-search.txt).
+/** The base angles of a view (theta round the move's start frame, phi from straight up), before a move's `adj`. */
+export const viewBase=(v:View,sd:number)=>v==='front'?{theta:0,phi:1.1}:v==='side'?{theta:sd*Math.PI/2,phi:1.08}:v==='behind'?{theta:Math.PI,phi:1.05}:{theta:sd*.35,phi:.16};
+export const camAngles=(move:SkillMove|undefined,v:View,sd:number,solo=false)=>{const a=viewBase(v,sd),cam=move&&!solo?MOVE_CAM[move]:undefined;
+ const j=cam?.adj?.[v]??(v==='behind'&&!solo?BEHIND:undefined);if(j){a.theta+=sd*(j.dt??0);if(j.phi!==undefined)a.phi=j.phi;}return a;};
+/** (dec4l, audit dec4c P2 "every ending reads as chasing a loose ball") Where the viewer's clip of a ground move ENDS (move
+ *  progress): the take-away touch + 0.25 s (the burst's first strides, the ball just leaving the boot), and never before the
+ *  last teaching step has had 0.06 of the move on screen. The clip then holds that frame and fades (no run-out is shown), so the
+ *  bean is never seen jogging behind a loose ball. Why not a second touch in stride: the library rig has no contact / lock track
+ *  after the move (see resume-dec4l/HANDOFF.md item 1). The gate still plays the whole move + run-out (the motion is unchanged). */
+export const CLIP_TAIL_S=.25;
+/** (dec4m) A move with a solved run-out (touches in the gait: the second touch in stride) plays to just after that touch (skillEnd)
+ *  and then holds + fades; the take-away cut below stays the fallback for a move without one. */
+/** (dec4p item 3, audit dec4d: body feint / croqueta ended with the ball ~0.5 m+ ahead) A solved run-out's hold frame: the run-out
+ *  touch + HOLD_AFTER_TOUCH s, i.e. the frame just after the boot has played the ball, while it is still at his feet (<= 0.6 m from
+ *  the hips, checked by tests/skill-move-framing.cjs f), never past the solved end. The motion is unchanged; only where the clip stops. */
+export const HOLD_AFTER_TOUCH=.05;
+const _ends=new Map<SkillMove,number>();
+export const clipEnd=(move:SkillMove):number=>{const s=SKILL_MOVES[move];const e=skillEnd(move);if(e>1){let v=_ends.get(move);if(v===undefined){const t=skillAllContacts(move).filter(c=>c.p>1);v=t.length?Math.min(e,t[t.length-1].p+HOLD_AFTER_TOUCH/s.seconds):e;_ends.set(move,v);}return v;}if(!s?.ball||!s.contacts.length||!s.steps?.length||!MOVE_CAM[move])return 1;
+ const last=s.contacts[s.contacts.length-1].p,lastStep=s.steps[s.steps.length-1].p;return Math.min(1,Math.max(last+CLIP_TAIL_S/s.seconds,lastStep+.06));};
+/** (dec4l item 3c, audit dec4c P3 "the ghost overlaps the key beat in 4 of 5 default views") How much the ghost defender hides the
+ *  move on screen, 0..1 (1 = thin it to a faint outline): its silhouette (centre `g` at 0.75 m, ~0.42 m half-width) overlaps the
+ *  bean's legs, the bean's body or the ball (`pts`) in this camera, WHETHER IT STANDS NEARER THE CAMERA OR BEYOND (the dec4i rule
+ *  only thinned it when nearer, so it stayed solid behind the bean's torso in the body feint's sell). A continuous function of the
+ *  frame's geometry, so stills, seeks and the visibility tool agree. */
+export function ghostFade(cam:Camera,g:Vector3,pts:readonly Vector3[]):number{
+ // two points down the ghost: its body (0.75 m) and its legs (0.2 m), so a ball beside its feet counts too
+ const dG=g.distanceTo(cam.position),tx=Math.tan(cam.fov/2*Math.PI/180)*cam.aspect,half=.42/(Math.max(.5,dG)*tx);let k=0;
+ const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
+ for(const gy of [g.y,.2]){_gp.set(g.x,gy,g.z).project(cam);
+  for(let i=0;i<pts.length;i++){_gq.copy(pts[i]).project(cam);const nd=Math.hypot(_gq.x-_gp.x,(_gq.y-_gp.y)/Math.max(1e-3,cam.aspect)*.6)/half,ball=i===pts.length-1&&pts.length>2;k=Math.max(k,ball?sm(BALL_FADE[0],BALL_FADE[1],nd):sm(1.8,1.1,nd));}}return k;}
+/** (dec4q item 1) the ball's own thinning ramp (in ghost half-widths, start -> full): wider than the bean's (1.8 -> 1.1), so the
+ *  ghost is already a faint outline (<= 8 % body) when the ball's disc reaches its DRAWN silhouette (framecheck i2: 0 frames over
+ *  3 % of the ball on a ghost drawn > 10 %; with 1.8 -> 1.1 the step-over's ball crossed a 67-11 % ghost .36-.51). */
+export const BALL_FADE=[2.3,1.5];
+const _gp=new Vector3(),_gq=new Vector3();
+/** (dec4q item 1b, audit dec4d: "the ball rolls over the ghost after the take-away", step-over .63-.83) Once the take-away touch
+ *  (the move's last contact) has beaten the defender, the ghost fades OUT: full until GHOST_OUT_LEAD s before that touch, gone
+ *  GHOST_OUT_S s after it (smoothstep), before the ball's screen path reaches it. 0..1, multiplies the ghost's opacity; a pure
+ *  function of progress (stills, seeks and framecheck agree). Per-move times in GHOST_OUT (s before, s after the touch). */
+export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
+const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={};
+export function ghostOut(move:SkillMove,p:number):number{const s=SKILL_MOVES[move];if(!s?.contacts.length)return 1;const [lead,after]=GHOST_OUT[move]??[GHOST_OUT_LEAD,GHOST_OUT_S];
+ const t=s.contacts[s.contacts.length-1].p,a=t-lead/s.seconds,b=t+after/s.seconds,u=Math.min(1,Math.max(0,(p-a)/Math.max(1e-6,b-a)));return 1-u*u*(3-2*u);}
+/** (dec4l item 5, audit dec4c P5 "the bean fills ~35-40 % of the stage; the boot is too small to see which part touches") The phone
+ *  follow window's height (m): the grass to the hips, so legs + ball fill the frame and the head may crop (was 1.45, the shoulders). */
+export const FOLLOW_TOP=.8;
+const _arc0=[0,0] as const;
+/** (dec4r item 3) the clip's camera move at progress p (MOVE_CAM arc): [dtheta, dphi] added to the default view's angles on a phone */
+export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):readonly [number,number]{const c=move?MOVE_CAM[move]:undefined,a=c?.arc;if(!a||v!==c!.view)return _arc0;
+ const u=Math.min(1,Math.max(0,(p-a.p0)/Math.max(1e-6,a.p1-a.p0))),k=u*u*(3-2*u);return [sd*a.dt*k,a.dphi*k];}

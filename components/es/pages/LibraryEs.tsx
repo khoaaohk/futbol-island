@@ -13,8 +13,10 @@ import {GAME_PAGES} from '@/lib/site/games';
 import {SITE_BOOKS} from '@/lib/site/books';
 import {breadcrumbLd,collectionLd} from '@/lib/site/seo';
 import {SITE_UPDATED} from '@/lib/site/updated';
+import {listedMoves} from '@/lib/site/skillMovePages';
 import {ES_FORMATION_SLUGS,ES_PLAN_SLUGS,ES_POSITION_SLUGS,ES_RULE_SLUGS,ES_TERM_SLUGS,hasEs,toEs} from '@/lib/i18n/esPaths';
 import {esMeta} from '@/lib/i18n/es/seo';
+import {MOVE_PAGES_ES} from '@/lib/i18n/es/skillMoves';
 import {EsBreadcrumbs,esCrumbs} from '@/components/es/EsParts';
 import {esLd} from './GuidesEs';
 import type {EsRoute} from '../routes';
@@ -25,7 +27,7 @@ import type {EsRoute} from '../routes';
  * for now, so they sit in one last group that says so and links to the English pages, as the Spanish footer does.
  */
 const ES_COUNTS:Readonly<Record<string,number>>={'/learn/lessons':LESSONS.length,'/learn/quizzes':QUIZZES_ES.length,'/learn/soccer-rules':ES_RULE_SLUGS.length,'/learn/soccer-positions':ES_POSITION_SLUGS.length,
- '/learn/soccer-formations':ES_FORMATION_SLUGS.length,'/learn/soccer-terms':ES_TERM_SLUGS.length,'/learn/soccer-drills':DRILLS.length,'/learn/soccer-practice-plans':ES_PLAN_SLUGS.length,
+ '/learn/soccer-formations':ES_FORMATION_SLUGS.length,'/learn/soccer-terms':ES_TERM_SLUGS.length,'/learn/soccer-drills':DRILLS.length,'/learn/soccer-skill-moves':listedMoves().length/* Dec 5 2026: the public moves */,'/learn/soccer-practice-plans':ES_PLAN_SLUGS.length,
  '/games':GAME_PAGES.length,'/books':SITE_BOOKS.length,'/tools':TOOL_PAGES.filter(t=>t.kind!=='hub'&&t.kind!=='printables'&&hasEs(t.path)).length};
 const W:Omit<LibraryWords,'groups'>&{groups:Record<'game'|'train'|'more',{title:string;line:string}>}={
  /* Nov 20 2026 (new layout SEO): like the English page, the title leads with the search ("aprende fútbol para niños"). */
@@ -48,6 +50,7 @@ const W:Omit<LibraryWords,'groups'>&{groups:Record<'game'|'train'|'more',{title:
   '/learn/soccer-terms':{name:'Términos del fútbol',alt:'Cuatro jugadas en la cancha con pases y desmarques: pared, desdoble, pase al hueco y cambio de juego',line:'Palabras del fútbol explicadas en una o dos frases. Para quien empieza a conocer el juego.',count:n=>`${n} términos`,more:'Cada palabra tiene un diagrama, cómo se hace, los errores comunes y cómo funciona en 7v7, 9v9, 11v11 y futsal.',cta:n=>`Ver los ${n} términos`},
   '/learn/soccer-age-groups':{name:'Categorías por edad',alt:'Los cuatro tamaños de partido por los que pasan los niños, 4v4, 7v7, 9v9 y 11v11, dibujados a la misma escala',line:'Qué significan U6, U8, U10 y U12 y cómo cambia el juego con la edad. Para padres.',more:'Una tabla de la temporada 2026-27 muestra cada categoría por año de nacimiento, cómo encontrar la de tu hijo y qué partido juega cada una.',cta:()=>'Abrir la tabla de categorías'},
   '/learn/soccer-drills':{name:'Ejercicios',alt:'Dos cuadrados de práctica con conos, puertas y flechas: un zigzag de conducción y pases entre puertas',line:'Ejercicios divertidos con un diagrama y puntos clave. Para entrenadores y padres.',count:n=>`${n} ejercicios`,more:'Cada uno dice también cómo hacerlo y cómo hacerlo más fácil o más difícil.',cta:n=>`Abrir los ${n} ejercicios`},
+  '/learn/soccer-skill-moves':{name:'Movimientos de fútbol',alt:'Un jugador frijol en el visor 3D pasa el pie por encima del balón en una bicicleta, con flechas doradas que marcan el camino de los pies',line:'Fintas y recortes paso a paso, con un jugador en 3D. Para niños que quieren superar a un defensa.',count:n=>n===1?'1 movimiento':`${n} movimientos`,more:'Cada movimiento tiene sus pasos con una imagen, un jugador en 3D que puedes frenar y girar, cuándo usarlo, los errores comunes y un ejercicio.',cta:n=>n===1?'Ver los movimientos':`Ver los ${n} movimientos`},
   '/learn/soccer-practice-plans':{name:'Planes de práctica',alt:'Una práctica en orden: cuatro cuadrados de práctica de izquierda a derecha, cada uno con una barra tan larga como sus minutos',line:'Prácticas completas, del calentamiento al partido final. Para entrenadores voluntarios.',count:n=>`${n} planes`,more:'Cada plan es una práctica con tiempos, el material, notas para el entrenador y qué hacer si algo no funciona. Hay planes para U6, U8, U10 y U12.',cta:n=>`Abrir los ${n} planes`},
   '/tools':{name:'Herramientas',alt:'Una hoja de alineación: una alineación de 9v9 en la cancha junto a una tabla de minutos con una fila por jugador',line:'La app del entrenador gratis, alineaciones, minutos de juego, cronómetro de partido, planes de práctica y diagramas de cancha para imprimir. Para entrenadores y familias.',count:n=>`${n} herramientas`,more:'Son gratis, sin cuenta, y los nombres de tus jugadores se quedan en tu dispositivo.',cta:()=>'Abrir las herramientas'},
   '/games':{name:'Juegos',alt:'Cuatro juegos de arcade en pantallas de teléfono: Kit Rush, Ball Blaster, Futbol Pinball y Futbol Tennis',line:'Juegos de arcade gratis sobre pases, formas de equipo y pensar rápido. Para niños.',count:n=>`${n} juegos`,more:'Cada juego tiene su página con cómo jugar en un teléfono o una computadora, las reglas y la idea de fútbol que enseña.',cta:n=>`Ver los ${n} juegos`},
@@ -65,12 +68,14 @@ export function libraryGroupsEs():LibraryGroup[]{
 /** Spanish names of the example pages, by English path: a Spanish section's examples link to the Spanish pages; an English-only
  * section keeps its English examples (English pages), as its button does. */
 const AGE_ES:Readonly<Record<string,string>>={chart:'La tabla de categorías',how:'Encuentra la categoría de tu hijo',formats:'Qué partido juega cada categoría',faq:'Preguntas sobre las categorías'};
+const MOVES_PARTS_ES:Readonly<Record<string,string>>={'start-here':'Por dónde empezar','by-level':'Movimientos por nivel','what':'Cuándo aprender movimientos'};
 function esName(en:string):string|undefined{
- const [path,hash]=en.split('#');if(hash)return AGE_ES[hash];
+ const [path,hash]=en.split('#');if(hash)return path==='/learn/soccer-skill-moves'?MOVES_PARTS_ES[hash]:AGE_ES[hash];
  if(path.startsWith('/learn/quizzes/'))return quizBySlug(path.slice('/learn/quizzes/'.length),'es')?.h1;
  const slug=path.split('/').pop()!;
  const all:{path:string;name?:string;title?:string}[]=[...ES_RULES(),...ES_TERMS(),...ES_POSITIONS(),...ES_FORMATIONS(),...ES_DRILLS(),...ES_PLANS()];
  const hit=all.find(x=>x.path===path);if(hit)return hit.name??hit.title;
+ const mv=path.startsWith('/learn/soccer-skill-moves/')?MOVE_PAGES_ES[slug]:undefined;if(mv)return mv.name;
  const lesson=ES_LESSONS().find(x=>`/learn/lessons/${x.id}`===path);if(lesson)return lesson.title;
  return (LINEUP_PAGES_ES[slug]??PLANNER_PAGES_ES[slug]??PRINTABLES_ES[slug])?.crumb;
 }

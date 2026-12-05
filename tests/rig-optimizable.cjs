@@ -27,6 +27,18 @@ assert.equal(r.status,0,r.stderr);
 const {status,bytes}=JSON.parse(line);
 assert(status&(1<<4),`rig.update reaches the optimised tier (status ${status.toString(2)}): keep it under V8's 60 KB bytecode limit`);
 assert(bytes<12000,`rig.update allocates ${bytes.toFixed(0)} B per call (was ~25 KB unoptimised)`);
+// Bytecode budget (Nov 26 2026). V8 refuses to optimise a function over 60 KB of bytecode (61 440 bytes): past it every float
+// boxes again. update() reached 61 355 after today's motion merges (85 bytes to spare: one more line and every rig falls out of
+// the optimised tier, with nothing but the status check above to say why). Ten cold blocks (dive / move entry, hard reset,
+// strike hand-over, brake step, strike prep, sky trap, moped stand, wall splat, squash spring) now run as called arrows:
+// 54 922. The pin keeps 4 KB of headroom: when this fails, move another cold block out of update(), do not raise the number.
+{
+ const bc=spawnSync(process.execPath,['--print-bytecode','--print-bytecode-filter=update','-e',probe.split('const status=')[0].replace('for(let i=0;i<30000;i++)step();','for(let i=0;i<50;i++)step();')],{cwd:ROOT,encoding:'utf8',timeout:120000,maxBuffer:1<<28,env:{...process.env,NODE_PATH:path.join(ROOT,'node_modules')}});
+ const sizes=[...(bc.stdout||'').matchAll(/Bytecode length: (\d+)/g)].map(m=>+m[1]),size=Math.max(0,...sizes);
+ assert(size>30000,`found the rig's update() bytecode (${sizes.join(', ')}): ${String(bc.stderr).slice(0,300)}`);
+ assert(size<=57440,`rig.update is ${size} bytes of bytecode: keep it at or under 57 440 (4 KB below V8's 61 440 optimisation limit)`);
+ console.log(`RIG_BYTECODE_PASS update() ${size} of 61440 bytes (budget 57440)`);
+}
 // The emote camera's ray test: no closure per ray x solid, no Math.hypot (it boxes its arguments).
 const cam=require('node:fs').readFileSync(path.join(ROOT,'lib/town/emoteCamClear.ts'),'utf8');
 assert(!/const slab = \(/.test(cam)&&/const T01 = new Float64Array\(2\)/.test(cam)&&!/Math\.hypot/.test(cam),'emoteCamClear allocates nothing per ray');

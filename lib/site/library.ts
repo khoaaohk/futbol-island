@@ -17,6 +17,7 @@ import {GALLERIES,SITE_EXHIBITS,exhibitPath} from './exhibits';
 import {CARD_COLLECTIONS,FISH_COLLECTIONS} from './collections';
 import {BUILT_BOOKS,SITE_BOOKS,bookImage,bookPath} from './books';
 import {learnUrl} from './learnMedia';
+import {listedMoves,movePath} from './skillMovePages';
 /**
  * The Library at /library (owner, Nov 20 2026: one page that houses every item of the footer's link row). The items and their
  * paths are the footer's own list (lib/site/footerHubs.ts); this file adds the group, the icon, one plain line and a count.
@@ -29,14 +30,14 @@ export type LibraryGroupId='game'|'train'|'play'|'collect';
 export type LibraryItem={path:string;label:string;group:LibraryGroupId;icon:FactIconKind;count?:number};
 /** What each count counts, by path (the same data the linked hub lists). */
 export const LIBRARY_COUNTS:Readonly<Record<string,number>>={
- '/learn/lessons':LESSONS.length,'/learn/quizzes':QUIZZES.length,'/learn/soccer-drills':DRILLS.length,'/learn/soccer-practice-plans':PLANS.length,'/learn/soccer-formations':FORMATIONS.length,
+ '/learn/lessons':LESSONS.length,'/learn/quizzes':QUIZZES.length,'/learn/soccer-drills':DRILLS.length,'/learn/soccer-skill-moves':listedMoves().length/* Nov 26 2026: moves with a page; Dec 5 2026: the public ones */,'/learn/soccer-practice-plans':PLANS.length,'/learn/soccer-formations':FORMATIONS.length,
  '/learn/soccer-positions':POSITIONS.length,'/learn/soccer-rules':RULES.length,'/learn/soccer-terms':TERM_PAGES.length,
  '/tools':TOOL_PAGES.filter(t=>t.kind!=='hub'&&t.kind!=='printables').length,'/games':GAME_PAGES.length,'/videos':allWatchVideos().length,
  '/cards':SITE_CARDS.length,'/fish':SITE_FISH.length,'/exhibits':SITE_EXHIBITS.length,'/books':BUILT_BOOKS.length};
 const PLACE:Readonly<Record<string,readonly [LibraryGroupId,FactIconKind]>>={
  '/learn/lessons':['game','quiz'],'/learn/quizzes':['game','quiz'],'/learn/soccer-rules':['game','law'],'/learn/soccer-positions':['game','shirt'],'/learn/soccer-formations':['game','lineup'],
  '/learn/soccer-terms':['game','tag'],'/learn/soccer-age-groups':['game','kid'],
- '/learn/soccer-drills':['train','cone'],'/learn/soccer-practice-plans':['train','clock'],'/tools':['train','whistle'],
+ '/learn/soccer-drills':['train','cone'],'/learn/soccer-skill-moves':['train','ball'],'/learn/soccer-practice-plans':['train','clock'],'/tools':['train','whistle'],
  '/games':['play','ball'],'/videos':['play','eye'],
  '/cards':['collect','cards'],'/fish':['collect','fish'],'/exhibits':['collect','star'],'/books':['collect','book']};
 export const LIBRARY_GROUP_ORDER:readonly LibraryGroupId[]=['game','train','play','collect'];
@@ -61,7 +62,7 @@ const firstBook=SITE_BOOKS.find(b=>BUILT_BOOKS.includes(b.id));
 export const LIBRARY_PICS:Readonly<Record<string,LibraryPic|undefined>>={
  '/learn/lessons':still('/learn/slide_stories.webp',1600,900),'/learn/quizzes':still('/learn/quiz_question.webp',780,1688,'50% 40%')/* Nov 23 2026: a quiz question in the game */,'/learn/soccer-rules':S('rules'),'/learn/soccer-positions':still('/learn/sections/positions-game.webp',1440,900),
  '/learn/soccer-formations':still('/learn/sections/formations-game.webp',1440,900),'/learn/soccer-terms':S('terms'),'/learn/soccer-age-groups':S('ages'),
- '/learn/soccer-drills':S('drills'),'/learn/soccer-practice-plans':S('plans'),'/tools':S('tools'),
+ '/learn/soccer-drills':S('drills'),'/learn/soccer-skill-moves':{src:'/moves/step-over/poster.webp',w:1280,h:800}/* a still from the move viewer: the bean in a step-over (Dec 5 2026: a public move) */,'/learn/soccer-practice-plans':S('plans'),'/tools':S('tools'),
  '/games':S('games')/* four of today's arcade phone screens on sage (Nov 20 2026: the neon pitch still did not say "arcade games") */,
  '/videos':{...S('videos'),video:true}/* a frame of the /games lead clip, a live 7v7 match, with the play mark (was a town-square still) */,
  '/cards':still('/learn/player_cards.webp',780,1688,'50% 38%')/* the card binder (the wide clip's still showed the town square, no cards) */,
@@ -107,6 +108,7 @@ export const LIBRARY_EN:LibraryWords={
   '/learn/soccer-terms':{alt:'Four moves on the pitch with passes and runs: give-and-go, overlap, through ball and switch of play',name:'Soccer terms',line:'Football words explained in one or two sentences. For anyone new to the game.',count:n=>`${n} soccer terms`,more:'Each word has a diagram, how to do it, the common mistakes and how it works in 7v7, 9v9, 11v11 and futsal.',cta:n=>`See all ${n} soccer terms`},
   '/learn/soccer-age-groups':{alt:'The four game sizes kids grow through, 4v4, 7v7, 9v9 and 11v11, drawn to the same scale',name:'Age groups',line:'What U6, U8, U10 and U12 mean and how the game grows with age. For parents.',more:'A chart for the 2026-27 season shows each age group by birth year, how to find your child’s group and which size of game each one plays.',cta:()=>'Open the age group chart'},
   '/learn/soccer-drills':{alt:'Two practice grids with cones, gates and arrows: a dribbling weave and passing through gates',name:'Drills',line:'Fun drills with a setup diagram and coaching points. For coaches and parents.',count:n=>`${n} drills`,more:'Each one also says how to run it and how to make it easier or harder. They are sorted by skill, from dribbling to goalkeeping.',cta:n=>`Open the ${n} drills`},
+  '/learn/soccer-skill-moves':{alt:'A bean player in the move viewer swings one foot over the ball in a step-over, with gold foot-path arrows',name:'Skill moves',line:'Feints and cuts, step by step with a 3D player. For kids who want to beat a defender.',count:n=>n===1?'1 move':`${n} moves`,more:'Each move has its steps with a picture, a 3D player you can slow down and turn, when to use it, the common mistakes and a drill. Sorted by level, from the first moves to learn.',cta:n=>n===1?'Open the skill moves':`Open the ${n} skill moves`},
   '/learn/soccer-practice-plans':{alt:'A practice in order: four small practice grids left to right, each with a bar as long as its minutes',name:'Practice plans',line:'Full practices from warm-up to final game, ready to run. For volunteer coaches.',count:n=>`${n} practice plans`,more:'Each plan is a timed practice with the equipment, coach notes and what to do if it is going badly. There are plans for U6, U8, U10 and U12.',cta:n=>`Open the ${n} practice plans`},
   '/tools':{alt:'A lineup sheet: a 9v9 lineup on the pitch beside a playing-time grid with a row for each player',name:'Coach tools',line:'The free Coach app, lineup builders, playing time planners, a match timer, practice plans and field diagrams to print. For coaches and parents.',count:n=>`${n} tools and printables`,more:'They are free, need no account and keep your players’ names on your own device. A scanning trainer helps players learn to look around.',cta:()=>'Open the coach tools'},
   '/games':{alt:'Four arcade games on phone screens: Kit Rush, Ball Blaster, Futbol Pinball and Futbol Tennis',name:'Games',line:'Free arcade games about passing, shape and quick thinking. For kids.',count:n=>`${n} games`,more:'Each game has its own page with how to play on a phone or a computer, the rules and the football idea it teaches.',cta:n=>`See all ${n} games`},
@@ -137,10 +139,12 @@ export const libraryGroups=():LibraryGroup[]=>LIBRARY_GROUP_ORDER.map(g=>({id:g,
 export type LibraryLink={href:string;name:string};
 export type LibrarySection=LibraryCard&{id:string;more:string;cta:string;examples:LibraryLink[]};
 /** The section's anchor on the Library (#rules, #story-books ...): the same in both languages. */
-export const LIBRARY_IDS:Readonly<Record<string,string>>={'/learn/lessons':'lessons','/learn/quizzes':'quizzes','/learn/soccer-rules':'rules','/learn/soccer-terms':'soccer-terms','/learn/soccer-drills':'drills',
+export const LIBRARY_IDS:Readonly<Record<string,string>>={'/learn/lessons':'lessons','/learn/quizzes':'quizzes','/learn/soccer-rules':'rules','/learn/soccer-terms':'soccer-terms','/learn/soccer-drills':'drills','/learn/soccer-skill-moves':'skill-moves',
  '/learn/soccer-positions':'positions','/learn/soccer-formations':'formations','/learn/soccer-practice-plans':'practice-plans','/tools':'coach-tools','/learn/soccer-age-groups':'age-groups',
  '/games':'games','/videos':'videos','/cards':'player-cards','/books':'story-books','/fish':'fishbook','/exhibits':'museum'};
 const firstOfEach=<T,K>(xs:readonly T[],key:(x:T)=>K,n=4)=>xs.filter((x,i)=>xs.findIndex(y=>key(y)===key(x))===i).slice(0,n);
+/** The skill-moves hub's sections used as Library examples while few moves are built (Spanish names in LibraryEs.tsx). */
+export const MOVES_HUB_PARTS:readonly (readonly [string,string])[]=[['start-here','Where to start'],['by-level','Moves by level'],['what','When to learn skill moves']];
 const CARD_PICKS=['strikers','goalkeepers','women','world-cup-winners'];
 /** The example pages of a section (English names and paths). */
 export function libraryExamples(path:string):LibraryLink[]{
@@ -150,6 +154,8 @@ export function libraryExamples(path:string):LibraryLink[]{
   case '/learn/soccer-rules':return RULES_HUB.groups.slice(0,4).map(g=>({href:g.rules[0].path,name:g.rules[0].name}));
   case '/learn/soccer-terms':return TERM_PAGES.slice(0,4).map(x=>({href:x.path,name:x.name}));
   case '/learn/soccer-drills':return SKILLS.map(k=>drillsBySkill(k.id)[0]).filter(Boolean).slice(0,4).map(x=>({href:x.path,name:x.name}));
+  case '/learn/soccer-skill-moves':{/* the built moves first, then the hub's own parts, so there are always 3 to 4 */const mv=listedMoves().slice(0,4).map(c=>({href:movePath(c.slug),name:c.name}));
+   return [...mv,...MOVES_HUB_PARTS.map(([id,name])=>({href:`${path}#${id}`,name}))].slice(0,Math.max(3,mv.length));}
   case '/learn/soccer-positions':return POSITIONS.slice(0,4).map(x=>({href:x.path,name:x.name}));
   case '/learn/soccer-formations':return firstOfEach(FORMATIONS,x=>x.format).map(x=>({href:x.path,name:x.name}));
   case '/learn/soccer-practice-plans':return firstOfEach(PLANS,x=>x.age).map((a,k)=>{const of=PLANS.filter(x=>x.age===a.age),x=of[k%of.length];return {href:x.path,name:x.name};});// one plan per age, a different theme each

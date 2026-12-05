@@ -10,6 +10,8 @@ import {NUMBERS_PAGE} from './positionNumbers';
 import {RULES} from './rules';
 import {GLOSSARY,TERMS_HUB_PATH} from './terms';
 import {TOOL_HUBS} from './tools/registry';
+import {MOVE_PAGES,listedMoves} from './skillMovePages';
+import {MOVES_HUB_PATH} from './skillMovesPublic';
 /**
  * /learn search (seo-extras, Nov 15 2026): one small JSON index of the reading pages, built at build time from the same
  * registries the pages are made from (served static at /learn/search-index.json; read by components/site/LearnSearch.tsx).
@@ -29,6 +31,8 @@ export function buildSearchIndex():SearchEntry[]{
  for(const f of FORMATIONS)add({t:'Formation',n:`${f.name} formation`,p:f.path,s:f.answer,k:`${f.format} ${f.shape} ${f.best}`});
  for(const d of DRILLS)add({t:'Drill',n:d.name,p:d.path,s:d.answer,k:`${d.agesText} ${d.equipment}`});
  for(const p of PLANS)add({t:'Plan',n:p.h1,p:p.path,s:p.lead,k:`${p.minutes} minutes ${p.goal}`});
+ for(const m of MOVE_PAGES.filter(x=>listedMoves().some(c=>c.slug===x.slug)))add({t:'Move',n:m.name,p:m.path,s:m.answer,k:`skill move ${m.facts.best} ${m.facts.who}`});/* Nov 26 2026: the skill-moves library */
+ add({t:'Guide',n:'Soccer skill moves for kids',p:MOVES_HUB_PATH,s:'Feints, cuts and la croqueta step by step, with a 3D player you can slow down.',k:'skill moves dribbling tricks'});
  for(const l of LESSONS)add({t:'Lesson',n:`${l.title} (${l.formatLabel})`,p:lessonPath(l.id),s:l.concept,k:[l.formatLabel,l.category,l.chapter].filter(Boolean).join(' ')});
  for(const h of HUBS)add({t:'Guide',n:h.h1,p:h.path,s:h.lead,k:h.blurb});
  for(const g of GUIDE_HUBS)add({t:'Guide',n:cap(g.name),p:g.path,s:g.description,k:g.blurb});

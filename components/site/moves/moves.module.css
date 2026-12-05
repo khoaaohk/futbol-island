@@ -1,0 +1,180 @@
+/* Move library (Nov 26 2026): the 3D viewer, its poster and the move page's own parts. Tokens from app/(site)/site.module.css
+   (.page) and the game buttons from app/globals.css (--btn-*). Buttons: the UI sans at 800, never IslandBrush (AGENTS.md). */
+.frame{display:grid;gap:var(--s2);margin:0}
+.poster{position:relative;display:block;aspect-ratio:16/10;border-radius:var(--r-lg);overflow:hidden;background:#cfe3dc}
+.poster img{display:block;width:100%;height:100%;object-fit:cover}
+/* Dec 5 2026 (launch, no layout shift): the poster reserves the 3D frame's own box, so the swap to the viewer (it opens as soon as the
+   block is on screen) moves nothing under it: the same aspect ratios as .stage, and on a portrait phone the same height rule. */
+@media(max-width:640px){.poster{aspect-ratio:4/5}}
+@media(max-width:640px) and (orientation:landscape){.poster{aspect-ratio:16/10}}
+@media(max-width:640px) and (orientation:portrait){.moveHero .poster{aspect-ratio:auto;height:min(calc((100vw - 2 * var(--gutter,16px)) * 1.25),max(300px,calc(100svh - 300px)))}}
+.posterBar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.posterNote{margin:0;font-size:var(--t-cap);color:var(--ink-soft)}
+.frame a.open,.open{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:var(--btn-height-lg,48px);padding:0 26px 2px;border:var(--btn-rim-width,3px) solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--btn-gold,#e9c16b);color:var(--btn-ink,#244d40);box-shadow:0 var(--btn-lift,5px) 0 var(--btn-gold-edge,#a8863d);font:800 17px/1 var(--sans);text-decoration:none;cursor:pointer}
+.open:active{translate:0 var(--btn-press,3px);box-shadow:0 2px 0 var(--btn-gold-edge,#a8863d)}
+.open:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+.open[aria-busy]{opacity:.8;cursor:progress}
+
+.viewer{display:grid;gap:12px;outline:none}
+/* The 3D frame and its overlaid controls (Nov 26 2026). The frame is a size container so the bar lays itself out by the
+   FRAME's width (one row when wide, two when narrow). Overlays sit in a dark ink bar, readable over sky and grass; only the
+   controls themselves take pointer events, so a drag anywhere else still orbits the camera. */
+.stage{position:relative;aspect-ratio:16/10;border-radius:var(--r-lg);background:#cfe3dc;touch-action:none;container-type:inline-size;
+  --ov:rgba(20,34,29,.74);--ov-ink:#fff3d2;--ov-hover:rgba(255,243,210,.14)}
+@media(max-width:640px){.stage{aspect-ratio:4/5}}
+@media(max-width:640px) and (orientation:landscape){.stage{aspect-ratio:16/10}}
+.canvas{display:block;width:100%;height:100%;border-radius:var(--r-lg);cursor:grab;touch-action:none;transition:opacity .16s ease}
+@media (prefers-reduced-motion:reduce){.canvas{transition:none}}
+.canvas:active{cursor:grabbing}
+.fail{position:absolute;inset:16px 16px auto;z-index:3;margin:0;padding:12px 14px;border-radius:var(--r-sm);background:var(--paper);font-size:var(--t-cap)}
+.top{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:8px;pointer-events:none}
+.bar{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"play steps scrub menus";
+  align-items:center;gap:4px 10px;padding:6px 8px;border-radius:20px;background:var(--ov);color:var(--ov-ink);pointer-events:none}
+.top>*,.bar>*{pointer-events:auto}
+/* Keep-up loop: the touch count, top left, in the same ink bar as the controls (a big numeral: IslandBrush is allowed there) */
+.counter{position:absolute;top:10px;left:10px;z-index:2;display:flex;align-items:baseline;gap:8px;margin:0;padding:8px 16px 10px;border-radius:20px;background:var(--ov);color:var(--ov-ink);pointer-events:none;max-width:none}
+.counterN{min-width:1.2em;text-align:right;font:400 40px/1 IslandBrush,var(--sans);font-variant-numeric:tabular-nums}
+.counterL{font:800 15px/1 var(--sans)}
+@container (max-width:560px){
+  .bar{left:6px;right:6px;bottom:6px;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"play scrub scrub" "steps steps menus";padding:4px 6px;gap:0 8px;border-radius:18px}
+  .menuBtn{padding:0 8px}
+}
+.icon,.menuBtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;height:44px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ov-ink);font:800 15px/1 var(--sans);cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.top .icon{background:var(--ov)}
+.icon svg{width:22px;height:22px}
+.menuBtn{gap:4px;padding:0 10px 0 12px}
+.chev{width:12px;height:12px;opacity:.75}
+.play{grid-area:play;justify-self:start;background:var(--ov-ink);color:#14221d}
+.icon:hover,.menuBtn:hover,.menuBtn[aria-expanded=true],.icon[aria-expanded=true]{background:var(--ov-hover)}
+.play:hover{background:#fff}
+.icon:disabled{opacity:.35;cursor:default;background:transparent}
+.icon:focus-visible,.menuBtn:focus-visible,.item:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:2px}
+.icon:active:not(:disabled),.menuBtn:active{scale:.94}
+.stepper{grid-area:steps;display:flex;align-items:center}
+.count{min-width:34px;text-align:center;font:800 15px/1 var(--sans);font-variant-numeric:tabular-nums}
+@container (max-width:330px){.count{display:none}}
+/* (dec4p, audit dec4d: at 375 the stepper ran under the Speed button by 13 px with the wider "Behind" label) a narrow frame drops
+   the n/N count (the caption under the frame says it too) and tightens the menu buttons; every control stays 44 px */
+@container (max-width:400px){.count{display:none}.menuBtn{padding:0 6px 0 8px}}
+.scrubBox{grid-area:scrub;position:relative;min-width:0;padding-bottom:10px}
+.scrub{display:block;width:100%;margin:0;height:34px;accent-color:var(--ov-ink);cursor:pointer}
+@media(pointer:coarse){.scrub{height:44px}}
+.ticks{position:absolute;left:10px;right:10px;bottom:2px;height:8px;pointer-events:none}
+.tick{position:absolute;top:0;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:rgba(255,243,210,.45)}
+.tickOn{width:8px;height:8px;margin:-1px 0 0 -4px;background:var(--ov-ink)}
+.menus{grid-area:menus;display:flex;align-items:center;gap:2px}
+.menuWrap{position:relative}
+/* the menu floats (the one place a shadow is allowed) and opens upward, right-aligned to its button */
+.menu{position:absolute;right:0;bottom:calc(100% + 10px);z-index:4;display:grid;gap:2px;min-width:190px;padding:6px;border-radius:16px;background:var(--paper,#fbf7ee);color:var(--ink,#14221d);box-shadow:0 10px 30px rgba(20,34,29,.28)}
+.menuGroup{display:grid}
+.menuGroup+.menuGroup{margin-top:4px;padding-top:4px;border-top:6px solid transparent}
+.menuTitle{margin:0;padding:6px 12px 2px 40px;font:700 13px/1.2 var(--sans);color:var(--ink-soft,#5b675f)}
+.item{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 8px;border:0;border-radius:10px;background:transparent;color:inherit;font:800 15px/1 var(--sans);text-align:left;cursor:pointer;white-space:nowrap}
+.item:hover,.item:focus-visible{background:var(--surface,#ecefdf)}
+.mark{display:inline-flex;width:26px;justify-content:center;color:#244d40}
+.mark svg{width:18px;height:18px}
+@media(prefers-reduced-motion:reduce){.icon:active:not(:disabled),.menuBtn:active{scale:none}}
+.caption{margin:0;min-height:3.1em;font-size:var(--t-body);line-height:1.45;max-width:none}
+.caption strong{font-weight:800}
+.note{margin:0;font-size:var(--t-cap);color:var(--ink-soft)}
+/* Full screen (Nov 26 2026): the Fullscreen API on the viewer, or pinned over the page where that is missing (iPhone Safari).
+   inset:0 alone sizes the box (no dvh height: it would over-constrain and ignore bottom). The stage takes all the height
+   left by the step caption; safe areas kept for notches in landscape. */
+.full{position:fixed;inset:0;z-index:100001;box-sizing:border-box;width:auto;height:auto;max-height:none;margin:0;
+ padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+ grid-template-rows:minmax(0,1fr) auto;gap:6px;background:var(--paper,#fbf7ee)}
+.full .stage{aspect-ratio:auto;height:100%;min-height:0}
+.full .caption{min-height:0;font-size:var(--t-cap,15px);line-height:1.35}
+.full .note{display:none}
+html.fullLock,html.fullLock body{overflow:hidden}
+@media(hover:none){.keys{display:none}}
+
+/* the written steps, each with its still from the viewer */
+.steps{list-style:none;padding:0!important;margin:0;display:grid;gap:var(--s3);counter-reset:step}
+.step{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:var(--s2) var(--s3);align-items:center;counter-increment:step}
+.step img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-md);background:#cfe3dc}
+.step h3{margin:0 0 6px;font-size:var(--t-h3);line-height:1.2}
+.step h3::before{content:counter(step) ". ";color:var(--accent)}
+.step p{margin:0}
+@media(max-width:560px){.step{grid-template-columns:minmax(0,1fr)}}
+.drill{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
+.drill svg{width:100%;height:auto;border-radius:var(--r-md);background:#7fae62}
+@media(max-width:640px){.drill{grid-template-columns:minmax(0,1fr)}}
+.tryBox{display:grid;gap:var(--s2);padding:var(--pad-box);border-radius:var(--r-lg);background:var(--surface)}
+.tryBox p{margin:0}
+
+/* The hub (Nov 26 2026): move cards with a still from the viewer (no 3D on the hub: heat), the level chips, the beginner path and the
+   level filter. Surfaces step in tone (paper on surface), no shadows at rest; chip and button text centred (check:ui-align). */
+.moveGrid{list-style:none;padding:0!important;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--s3)}
+.moveCard{margin:0!important}
+.moveCard[hidden],.group[hidden]{display:none}
+.moveGrid a.moveLink{display:grid;gap:8px;height:100%;padding:10px 10px 16px;box-sizing:border-box;border-radius:var(--r-lg);background:var(--surface);color:var(--ink);text-decoration:none;transition:background-color .16s,translate .16s}
+.moveLink img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-md);background:#cfe3dc;margin-bottom:4px}
+@media(hover:hover){.moveLink:hover{background:color-mix(in srgb,var(--gold) 22%,var(--surface));translate:0 -2px}}
+.moveLink:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+.moveName{font-size:var(--t-h3);line-height:1.2;font-weight:800;padding:0 6px}
+.moveUse{font-size:var(--t-cap);line-height:1.4;color:var(--ink);padding:0 6px}
+.moveLink .chip{margin-left:0}
+.cardChips{display:flex;flex-wrap:wrap;gap:6px;padding:0 6px}
+/* badges (data: MOVE_CATALOG badges): the level chip's own language, in a quiet tone; the age badge reads stronger */
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 var(--s2);max-width:none}
+.chip[data-badge]{background:var(--surface);color:var(--ink)}
+.chip[data-badge=age11]{background:var(--ink);color:var(--paper)}
+.badges .chip{min-height:30px;padding:0 14px;font-size:14px}
+.chip{display:inline-flex;align-items:center;justify-content:center;justify-self:start;box-sizing:border-box;min-height:26px;padding:0 12px;border-radius:999px;font:800 13px/1 var(--sans);background:#d7ead0;color:#1f4a2c}
+.chip[data-level=intermediate]{background:#f6e2ad;color:#5c4210}
+.chip[data-level=advanced]{background:#f3cfd4;color:#6d1f2c}
+.group{display:grid;gap:var(--s2);margin-top:var(--s4)}
+.groupTitle{margin:0;font-size:var(--t-h3);line-height:1.2}
+.groupLine{margin:0}
+.path{list-style:none;padding:0!important;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:var(--s2);counter-reset:path}
+.path li{margin:0!important;counter-increment:path}
+.path li a{display:grid;gap:6px;height:100%;padding:14px 16px;box-sizing:border-box;border-radius:var(--r-md);background:var(--surface);color:var(--ink);text-decoration:none}
+.path a .moveName::before{content:counter(path) ". ";color:var(--accent)}
+.path a .moveName,.path a .moveUse{padding:0}
+@media(hover:hover){.path a:hover{background:color-mix(in srgb,var(--gold) 22%,var(--surface))}}
+.path a:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--s3)}
+.level{display:grid;gap:var(--s1);align-content:start;scroll-margin-top:96px}
+.level h3{margin:0}
+.level p{margin:0}
+.filter{display:flex;flex-wrap:wrap;gap:8px;margin:var(--s2) 0 0}
+.filter a.filterChip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:var(--tap,44px);padding:0 18px;border-radius:999px;background:var(--surface);color:var(--ink);font:800 15px/1 var(--sans);text-decoration:none;cursor:pointer}
+.filter a.filterChip[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+@media(hover:hover){.filterChip:hover{background:color-mix(in srgb,var(--gold) 30%,var(--surface))}.filterChip[aria-pressed=true]:hover{background:var(--ink)}}
+.filterChip:focus-visible{outline:var(--btn-focus,3px solid #ffd451);outline-offset:3px}
+/* (dec4n, audit dec4c P1) The move page's hero: the 3D viewer right under the h1, above the answer, so a phone shows it on the
+   first screen (390x844, 375x667); from 1100 px the steps sit beside the head + viewer. Unique class names: .top above is the
+   viewer's absolute top-right controls (the reverted 25c060f02 reused it for this wrapper and the page head went absolute). */
+.moveTop{display:grid;gap:var(--gap,40px);min-width:0}
+.moveTop>*{min-width:0}
+/* (dec4s, audit dec4f) Spanish move pages at 375: "Inicio › Educación › Movimientos › <move>" wrapped to two lines and pushed the
+   viewer's speed / view / More row 10 px below the first screen. On phones the crumbs stay on one line: the parents keep their width,
+   the current page's name shrinks with an ellipsis when needed (its full name is the h1 right below). English fits and is not
+   touched. (contain, not overflow:hidden: the links' enlarged tap areas stay unclipped.) */
+@media(max-width:640px){
+ /* the nav takes the column's width and gives no intrinsic width of its own (a nowrap line would widen the .intro grid and the page) */
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"]{contain:inline-size;width:100%;justify-self:stretch}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] ol{flex-wrap:nowrap!important}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] li{flex:none;white-space:nowrap}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] li:last-child{flex:0 1 auto;min-width:0}
+ .moveTop:lang(es) nav[aria-label="Ruta de navegación"] li:last-child>[aria-current]{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+.moveHero{display:grid;gap:var(--s2);justify-self:stretch;width:100%;min-width:0}
+.moveHero .badges{margin:0}
+.moveTop [data-quick-answer]{max-width:none;margin-inline:0}
+/* a short phone (375x667) keeps the whole 3D frame, controls included, on the first screen: the 4/5 portrait frame gives way to
+   the space left under the header + h1 (never under 300 px; the viewer sizes its canvas and follow window from the frame) */
+@media(max-width:640px) and (orientation:portrait){
+ .moveHero .viewer:not(.full):not(:fullscreen)>.stage{aspect-ratio:auto;height:min(calc((100vw - 2 * var(--gutter,16px)) * 1.25),max(300px,calc(100svh - 300px)))}
+}
+@media(min-width:1100px){
+ .moveTop{grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);column-gap:var(--s4,40px);row-gap:0;align-items:start}
+ .moveTop>.moveSteps{padding-top:var(--move-steps-top,96px)}
+ .moveSteps .step{grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:var(--s1,8px) var(--s2,16px);align-items:start}
+ .moveSteps .step h3{font-size:20px}
+ /* site.module.css `.main:has(>[data-toc]) .intro .quick` (0,4,0) splits the answer box in two columns: in this narrower head
+    column the answer runs full width with the facts in a row under it (doubled selectors: wins whatever the CSS order) */
+ .moveTop.moveTop>header [data-quick-answer][data-quick-answer]{grid-template-columns:minmax(0,1fr);padding:var(--s3,24px)}
+ .moveTop.moveTop>header [data-quick-answer][data-quick-answer]>[data-key-facts]{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+}
