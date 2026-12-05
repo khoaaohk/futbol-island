@@ -4,13 +4,17 @@ import {SKILL_MOVES,type SkillMove,skillEnd} from '@/lib/graphics/librarySkillMo
 export type View='front'|'side'|'behind'|'top';
 /** `box`: (dec4j) the phone follow window's ground size as a fraction of the default ~1.7 m (smaller = the bean bigger).
  *  `end`: (dec4l) the viewer's clip ends at this move progress (a freeze + fade, no run-out); undefined = play to p 1 + run-out. */
-export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number};
+export type Cam={view:View;adj?:Partial<Record<View,{dt?:number;phi?:number}>>;box?:number;
+ /** (dec4o) the phone follow window's top (m) for this move (default FOLLOW_TOP, the hips): croqueta frames the whole bean (head in) */
+ top?:number};
 // (dec4l item 4) Defaults re-chosen with resume-dec4l/tools/visible.cjs (504 cameras: 3 views x 7 swings x 3 heights, both feet): the
 // camera with the most ball + contact-boot visible over the key frames at phone size, minus the defender drawn over the legs.
 // Step-over Side (Behind hid half the ball behind the legs .46-.60); croqueta a high Side (the Front ghost sat on touch 1);
 // body feint Behind swung further (.9); inside cut a front-quarter Side (the rear three-quarter hid the ball behind the legs in the
-// run-in, 29-51 %); outside cut Side as before. Other views keep their earlier adjustments.
-export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'side',adj:{side:{dt:0,phi:.8},front:{dt:-.42,phi:.78}},box:.7},stepover:{view:'side',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.3,phi:.95}}},bodyFeint:{view:'behind',adj:{behind:{dt:.9,phi:.95}},box:.75},insideCut:{view:'side',adj:{side:{dt:-.6,phi:1.1},behind:{dt:.75,phi:.85}},box:.85},outsideCut:{view:'side'}};
+// run-in, 29-51 %); outside cut Side as before.
+// (dec4o item 3) croqueta: a HIGH FRONT view (phi .35, whole bean: top 1.6): the knock between the feet goes ACROSS the screen (98 %
+// of its screen travel; Side showed it toward the camera), the ghost over the ball <= 8 % x opacity, ball >= 92 % visible, head in. Other views keep their earlier adjustments.
+export const MOVE_CAM:Partial<Record<SkillMove,Cam>>={croqueta:{view:'front',adj:{side:{dt:0,phi:.8},front:{dt:0,phi:.35}},box:.8,top:1.6},stepover:{view:'side',adj:{side:{dt:-.3,phi:1.1},behind:{dt:.3,phi:.95}}},bodyFeint:{view:'behind',adj:{behind:{dt:.9,phi:.95}},box:.75},insideCut:{view:'side',adj:{side:{dt:-.6,phi:1.1},behind:{dt:.75,phi:.85}},box:.85},outsideCut:{view:'side'}};
 // Behind, every move: higher and a little off the kicking side, so the ball shows between the legs instead of under the body.
 export const BEHIND={dt:.2,phi:.86};
 /** The base angles of a view (theta round the move's start frame, phi from straight up), before a move's `adj`. */
