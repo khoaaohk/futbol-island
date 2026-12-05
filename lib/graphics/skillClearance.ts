@@ -187,3 +187,36 @@ export function clearanceNudge(c:Clearance,mask:number,out:{x:number;y:number;z:
  if(out.y<0)out.y=0; // never into the grass
  return worst;
 }
+
+// ------------------------------------------------------------------------------------------------ the LEG vs the BODY (batch 4c)
+// Why (audit dec5b, around the world: over the top of the circle the playing leg went INTO the belly, a red patch on the shirt and
+// the boot coming out of the chest): beanClearance measures limbs against the BALL only. This measures each leg against the body
+// egg (beanEggDistance: the egg is the whole bean, face included) on the same data row, as drawn (margin 1, the owner's limb look).
+// The bean's thighs live INSIDE the egg by construction (standing, the thigh is 30-100 mm inside it up to 85 % of its straight part,
+// rig id `you`), so the measured leg is what shows below / in front of the body: the knee arc, the shin and the drawn boot (its
+// 16 x 10 mesh vertices). Dec 5 baseline: every juggling clip clears by >= 41 mm except around the world (knee 135-190 mm IN).
+export type LegBody={d:number;side:number;part:'thigh'|'knee'|'shin'|'boot'};
+const LB_SEC:readonly [number,number][]=[[2,.25],[2,.5],[2,.75],[3,0],[3,.25],[3,.5],[3,.75],[3,1]];
+let _bootV:Float32Array|undefined;
+const _lbp=new T.Vector3();
+/** Worst (most negative) gap between either leg and the body egg: metres, < 0 = the leg is inside the body by that much. */
+export function legBodyClearance(data:Float32Array,out:LegBody):LegBody{
+ const w=(k:number)=>data[k*4+3],L=BD.limbs;out.d=Infinity;
+ if(!_bootV){const E=BOOT_ELLIPSOID,g=new T.SphereGeometry(1,16,10),p=g.getAttribute('position');_bootV=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){_bootV[i*3]=p.getX(i)*E.rx;_bootV[i*3+1]=p.getY(i)*E.ry+E.cy;_bootV[i*3+2]=p.getZ(i)*E.rz+E.cz;}g.dispose();}
+ const LL=BEAN_LIMB_LOOK,lt=BEAN_FORM.uBeanLimb.value.x;
+ for(let side=0;side<2;side++){
+  const base=L+4*(2+side);
+  _curve=beanLimbCurve(tx(data,base,_a),tx(data,base+1,_b),tx(data,base+2,_c),tx(data,base+3,_h),w(base+3),LIMB_LEG.K,LIMB_LEG.RHO,_curve);
+  const r0=w(base)||LIMB_LEG.r0,r1=w(base+1)||LIMB_LEG.r1,bulge=w(base+2),thick=w(BD.shape1)||1;
+  for(const [sec,t] of LB_SEC){
+   const s=beanLimbAt(_curve,sec,t,_c,_t),f=s/_curve.S;let r=Math.max((r0+(r1-r0)*f)*(1+bulge*Math.sin(Math.PI*f)),.015)*thick;
+   if(lt>0){const u1=s/Math.max(_curve.l1,1e-3),u2=Math.min(1,Math.max(0,(s-_curve.l1)/Math.max(_curve.l2,1e-3))),sm=Math.min(1,Math.max(0,(u1-LL.blend[0])/(LL.blend[1]-LL.blend[0])));
+    r*=1+lt*((1+(LL.upper-1)*Math.min(u1,1))*(1-sm*sm*(3-2*sm))+LL.calf*6.75*u2*(1-u2)*(1-u2));}
+   const d=beanEggDistance(data,_c)-r;if(d<out.d){out.d=d;out.side=side;out.part=sec<1.5?'thigh':sec<2.5?'knee':'shin';}
+  }
+  const f=BD.frames+3*(2+side),m=(row:number,col:number)=>data[(f+row)*4+col],V=_bootV;
+  for(let i=0;i<V.length;i+=3){const x=V[i],y=V[i+1],z=V[i+2];_lbp.set(m(0,0)*x+m(0,1)*y+m(0,2)*z+m(0,3),m(1,0)*x+m(1,1)*y+m(1,2)*z+m(1,3),m(2,0)*x+m(2,1)*y+m(2,2)*z+m(2,3));
+   const d=beanEggDistance(data,_lbp);if(d<out.d){out.d=d;out.side=side;out.part='boot';}}
+ }
+ return out;
+}

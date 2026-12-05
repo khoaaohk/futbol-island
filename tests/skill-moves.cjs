@@ -326,7 +326,8 @@ for(const type of ['stepover','cruyffTurn','rainbowFlick']){const {frames,spec}=
    const N=90,fwd=[],f=SO.createSoloFrame();for(let i=0;i<=N;i++)fwd.push(snap(SO.sampleSolo(c,i/N,1,ctx,f)));
    for(let i=N;i>=0;i--)assert.equal(snap(SO.sampleSolo(c,i/N,1,ctx,f)),fwd[i],tag+': the same frame after seeking back to '+i/N);
    for(const i of [37,3,88,0,61,12,90,45])assert.equal(snap(SO.sampleSolo(c,i/N,1,ctx,f)),fwd[i],tag+': the same frame after a jump');
-   const g=FT.createTrickFrame();for(const i of [0,17,44,90])assert.equal(snap(FT.sampleTrick(c.def,i/N*c.seconds,1,ctx,g)),fwd[i],tag+': the adapter plays the game\'s own sampleTrick');
+   // (batch 4) a juggling clip (libraryJuggle.ts) is sampled by its own ballistic sampler, not the game's tricks; its beats are a twin for masks / counter
+   const g=FT.createTrickFrame();if(!c.jug)for(const i of [0,17,44,90])assert.equal(snap(FT.sampleTrick(c.def,i/N*c.seconds,1,ctx,g)),fwd[i],tag+': the adapter plays the game\'s own sampleTrick');
    // mirror: the other foot is the same clip mirrored in x
    const a=SO.sampleSolo(c,.4,1,ctx,SO.createSoloFrame()).ball,b=SO.sampleSolo(c,.4,-1,ctx,SO.createSoloFrame()).ball;assert(Math.abs(a.x+b.x)<1e-9&&a.y===b.y&&a.z===b.z,tag+': mirrored for the other foot');
    // touch counter = the trick data: one per counted, non-held contact beat, never decreasing, the same from either direction
@@ -334,7 +335,7 @@ for(const type of ['stepover','cruyffTurn','rainbowFlick']){const {frames,spec}=
    assert.equal(SO.soloTouchCount(c,1),want,tag+': the counter ends on the beat count');assert.equal(SO.soloTouchCount(c,0),0,tag+': the counter starts at 0');
    let prev=0;for(let i=0;i<=400;i++){const n=SO.soloTouchCount(c,i/400);assert(n>=prev&&n-prev<=1,tag+': the count rises one touch at a time');prev=n;}
    c.touches.forEach((p,i)=>{assert.equal(SO.soloTouchCount(c,p-1e-4),i,tag+': not counted before touch '+(i+1));assert.equal(SO.soloTouchCount(c,p+1e-4),i+1,tag+': counted at touch '+(i+1));});
-   for(const t of FT.trickContacts(c.def).filter(x=>!x.hold&&COUNTED.includes(x.c)))assert(c.touches.some(p=>Math.abs(p*c.seconds-t.t)<1e-9),tag+': every trickContacts touch is counted');
+   if(!c.jug)for(const t of FT.trickContacts(c.def).filter(x=>!x.hold&&COUNTED.includes(x.c)))assert(c.touches.some(p=>Math.abs(p*c.seconds-t.t)<1e-9),tag+': every trickContacts touch is counted');
    // flights and framing: the bounds the viewer fits contain every apex (ball top), for both feet
    assert(c.flights.length>=1,tag+': at least one flight');
    for(const sd of [1,-1]){const bb=SO.soloBounds(c,sd,ctx);for(const fl of c.flights){assert(fl.p0<fl.pTop&&fl.pTop<=fl.p1+1e-9,tag+': apex inside its flight');assert(bb.top>=fl.top+SO.SOLO_BALL_R-1e-6,tag+': framing bounds contain the apex');}
@@ -342,12 +343,12 @@ for(const type of ['stepover','cruyffTurn','rainbowFlick']){const {frames,spec}=
    // the glow: on at each contact, off between touches
    const gl={k:0,i:-1};for(const [i,ct] of c.contacts.entries()){SO.soloGlow(c,ct.p,gl);assert(gl.k>.95&&gl.i===i&&SO.SOLO_GLOW_AT[ct.part],tag+': glow at contact '+i);}
    // starts and ends standing with the sole on the ball (so reps and loops chain)
-   const s0=SO.sampleSolo(c,0,1,ctx,SO.createSoloFrame()).ball,s1=SO.sampleSolo(c,1,1,ctx,SO.createSoloFrame()).ball;assert(Math.hypot(s0.x-s1.x,s0.y-s1.y,s0.z-s1.z)<1e-6&&Math.abs(s0.y-SO.SOLO_BALL_R)<1e-6,tag+': loops cleanly (same rest at both ends)');
+   const s0=SO.sampleSolo(c,0,1,ctx,SO.createSoloFrame()).ball,s1=SO.sampleSolo(c,1,1,ctx,SO.createSoloFrame()).ball;assert(Math.hypot(s0.x-s1.x,s0.y-s1.y,s0.z-s1.z)<1e-6&&(c.jug||Math.abs(s0.y-SO.SOLO_BALL_R)<1e-6),tag+': loops cleanly (same rest at both ends; a juggling clip: the same apex at both ends, mid-air)');
   }
   // the teaching rep: 5-7 steps, rising from 0, `show` inside its step, every contact inside a step, unique names
   const st=sk.rep.steps;assert(st.length>=5&&st.length<=7&&st[0].p===0,id+': 5-7 steps from p 0');assert.equal(new Set(st.map(x=>x.name)).size,st.length,id+': step names unique');
   st.forEach((x,i)=>{const end=st[i+1]?.p??1;assert(i===0||x.p>st[i-1].p,id+': steps rise');assert(x.show===undefined||(x.show>=x.p-1e-9&&x.show<end),`${id}: step ${i+1} shows a pose inside itself`);assert(x.name.split(' ').length<=4&&x.say.length<=170,id+': kid-sized step '+(i+1));});
-  assert(sk.rep.touches.length>=1&&sk.rep.touches.every(p=>p>st[1].p-1e-9),id+': the first step is the lift, the touches come after it');
+  assert(sk.rep.touches.length>=1&&(sk.rep.jug?sk.rep.touches.every(p=>p>st[0].p):sk.rep.touches.every(p=>p>st[1].p-1e-9)),id+': the first step is the lift, the touches come after it (a juggling clip starts mid-air at the apex)');
   // the loop: capped at about 20 touches and well inside 30 s at the default half speed
   if(sk.loop){assert(sk.loop.touches.length>=16&&sk.loop.touches.length<=SO.SOLO_LOOP_TOUCHES,id+': loop capped at about 20 touches');assert(sk.loop.seconds*2<=SO.SOLO_LOOP_SECONDS,id+': the loop fits 30 s at 0.5x');}
   // contacts on the SOLVED bean rig (the viewer's own set-up: the rig's measurements feed the context, the pose goes in as motion.trick)
