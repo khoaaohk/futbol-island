@@ -14,7 +14,7 @@ export const SKILL_MOVES_PUBLIC:boolean=false;
  * becomes indexable as soon as one move is public; hidden moves stay `noindex, follow` and out of the sitemaps (EN and ES), and
  * (Dec 5 2026) the hub, the Library card, search, llms.txt, the feed and every public page's links list ONLY the public moves (lib/site/skillMovePages.ts listedMoves); hidden pages are reached by URL only. SKILL_MOVES_PUBLIC=true still opens everything at once.
  */
-export const PUBLIC_MOVES:readonly string[]=['step-over','inside-cut','body-feint','outside-cut','croqueta'];/* Dec 5 2026 (owner: "just ship the skills move"): the five that passed the independent audits on both feet (audit-dec4f, audit-dec4h). Hide one again: take its slug out of this line. */
+export const PUBLIC_MOVES:readonly string[]=['step-over','inside-cut','body-feint','outside-cut','croqueta',/* Dec 5 2026 batch 2 (push 17; audit-dec5d A/B/C + audit-dec5e, both feet): */'cruyff-turn','drag-back','scissors','roulette',/* audit-dec5f re-audit */'fake-shot','laces-keep-ups','around-the-world','alternating-keep-ups','toe-bounce','thigh-keep-ups','foot-thigh-ladder'];/* Dec 5 2026 (owner: "just ship the skills move"): the five that passed the independent audits on both feet (audit-dec4f, audit-dec4h). Hide one again: take its slug out of this line. */
 /** An indexing state: `all` (the one switch) or a set of public slugs. A plain boolean means all / none, as before. */
 export type MovesPublic={all:boolean;slugs:readonly string[]};
 export const MOVES_PUBLIC_NOW:MovesPublic={all:SKILL_MOVES_PUBLIC,slugs:PUBLIC_MOVES};
@@ -24,7 +24,7 @@ export const movePublic=(slug:string,p?:boolean|MovesPublic)=>{const s=state(p);
 /** Is the hub indexable? (at least one public move) */
 export const hubPublic=(p?:boolean|MovesPublic)=>{const s=state(p);return s.all||s.slugs.length>0;};
 /** The library's own content date (the sitemap lastmod fallback and JSON-LD dates). */
-export const SKILL_MOVES_UPDATED='2026-12-05';/* Dec 5 2026: the first five moves went public */
+export const SKILL_MOVES_UPDATED='2026-12-05';/* Dec 5 2026: the first five moves went public (push 16), then ten more (push 17) */
 /** The library's first build (JSON-LD datePublished). */
 export const SKILL_MOVES_FIRST='2026-11-26';
 export const MOVES_HUB_PATH='/learn/soccer-skill-moves';

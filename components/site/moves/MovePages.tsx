@@ -26,12 +26,12 @@ import {MOVES_HUB_EN,MOVES_HUB_PATH,MOVE_BADGES,MOVE_GROUPS,MOVE_LEVELS,listedMo
  */
 type Lang='en'|'es';
 const T={
- en:{hub:'Skill moves',all:'All skill moves',onPage:(n:string)=>`${n}: on this page`,watch:(n:string)=>`Watch the ${mid(n)} in 3D`,railWatch:'See it in 3D',steps:'How to do it, step by step',railSteps:'Step by step',
+ en:{hub:'Skill moves',all:'All skill moves',onPage:(n:string)=>`${n}: on this page`,watch:(n:string)=>`Watch the ${mid(n)}`,railWatch:'Watch the move',steps:'How to do it, step by step',railSteps:'Step by step',
   when:'When to use it',mistakes:'Common mistakes',railMistakes:'Mistakes',drill:(n:string)=>`Practice drill: ${n.toLowerCase()}`,railDrill:'Practice drill',history:(n:string)=>`Where the ${mid(n)} comes from`,railHistory:'History',
   related:'Keep learning',try:'Try it in the game',railTry:'Try it',more:'More skill moves',railMore:'More moves',prev:'Previous move',next:'Next move',like:'More moves like this',
   sources:'Sources',stepAlt:(s:string)=>`Step: ${s.toLowerCase()}`,steps_:'Steps',stepsV:(n:number)=>`${n} steps`,who:'Made famous by',foot:'Touch',best:'Use it when',level:'Level',group:'Type of move',
   playBar:(n:string)=>`Try the ${mid(n)} on the island`,useWhen:'Use it when',moves:'Moves',levels:'Levels',ages:'Ages',agesV:'7 to 12'},
- es:{hub:'Movimientos',all:'Todos los movimientos',onPage:(n:string)=>`${n}: en esta página`,watch:(n:string,a?:string)=>`Mira ${a??'el'} ${lc1(n)} en 3D`,railWatch:'Velo en 3D',steps:'Cómo hacerlo, paso a paso',railSteps:'Paso a paso',
+ es:{hub:'Movimientos',all:'Todos los movimientos',onPage:(n:string)=>`${n}: en esta página`,watch:(n:string,a?:string)=>`Mira ${a??'el'} ${lc1(n)}`,railWatch:'Mira el movimiento',steps:'Cómo hacerlo, paso a paso',railSteps:'Paso a paso',
   when:'Cuándo usarlo',mistakes:'Errores comunes',railMistakes:'Errores',drill:(n:string)=>`Ejercicio: ${n.toLowerCase()}`,railDrill:'Ejercicio',history:(n:string,a?:string)=>`De dónde viene ${a??'el'} ${lc1(n)}`,railHistory:'Historia',
   related:'Sigue aprendiendo',try:'Pruébalo en el juego',railTry:'Pruébalo',more:'Más movimientos',railMore:'Más movimientos',prev:'Movimiento anterior',next:'Movimiento siguiente',like:'Movimientos parecidos',
   sources:'Fuentes',stepAlt:(s:string)=>`Paso: ${s.toLowerCase()}`,steps_:'Pasos',stepsV:(n:number)=>`${n} pasos`,who:'Lo hizo famoso',foot:'Toque',best:'Úsalo cuando',level:'Nivel',group:'Tipo',

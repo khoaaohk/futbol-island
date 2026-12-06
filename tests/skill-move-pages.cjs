@@ -77,9 +77,9 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
  const hub=render(React.createElement(V.MovesHubView,{lang:'en'})),hubEs=render(React.createElement(V.MovesHubView,{lang:'es'}));
  // Dec 5 2026: the ladders show only when their moves are listed (public); while hidden, the hub has no juggling / flick-up group
  if(!SP.listedMoves().some(c=>c.group==='juggling'||c.group==='flickups'))assert(!hub.includes('data-move-ladder=')&&!hub.includes('id="juggling"'),'hub: no hidden ladder');
- else{for(const g of ['juggling','flickups']){const order=SP.listedMoves().filter(c=>c.group===g).map(c=>c.slug),m=hub.match(new RegExp(`data-move-ladder="${g}">(.*?)</ol>`,'s'));
+ else{for(const g of ['juggling','flickups'].filter(g=>SP.listedMoves().some(c=>c.group===g))/* push 17: juggling public, flick-ups still hidden */){const order=SP.listedMoves().filter(c=>c.group===g).map(c=>c.slug),m=hub.match(new RegExp(`data-move-ladder="${g}">(.*?)</ol>`,'s'));
   assert(m&&order.length>=1,`hub: the ${g} ladder`);const at=order.map(s=>m[1].indexOf(`/learn/soccer-skill-moves/${s}"`));assert(at.every((x,i)=>x>=0&&(i===0||x>at[i-1])),`hub: the ${g} ladder lists its built moves in catalog order`);}
- assert(hub.includes('id="juggling"')&&hub.includes('id="flickups"')&&hub.includes('href="#juggling"')&&hubEs.includes('Dominadas')&&hubEs.includes('Levantadas'),'hub: the two groups, in the side nav, in Spanish too');
+ {const fl=SP.listedMoves().some(c=>c.group==='flickups');/* push 17: juggling public, flick-ups hidden */assert(hub.includes('id="juggling"')&&hub.includes('href="#juggling"')&&hubEs.includes('Dominadas')&&(fl?hub.includes('id="flickups"')&&hubEs.includes('Levantadas'):!hub.includes('id="flickups"')),'hub: the listed ladder groups, in the side nav, in Spanish too');}
  assert(hub.includes('data-badge="soft"')&&hub.includes('Grass first'),'hub: the short badge on the card');}
  const ladder=SP.MOVE_CATALOG.filter(c=>c.group==='juggling').map(c=>c.slug);assert.deepEqual(ladder.slice(0,4),['bounce-juggling','laces-keep-ups','alternating-keep-ups','thigh-keep-ups'],'catalog: the juggling ladder order');
  assert.equal(SP.MOVE_CATALOG.find(c=>c.group==='flickups').slug,'toe-flick-up','catalog: the flick-up ladder starts with the toe flick');}
@@ -121,8 +121,8 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
   assert(PUB.movePublic('inside-cut',one)&&!PUB.movePublic('roulette',one)&&PUB.hubPublic(one)&&!PUB.hubPublic({all:false,slugs:[]}),'movePublic / hubPublic');
   assert.deepEqual(paths.movePathsFor({all:true,slugs:[]}).map(x=>x.path),[...SP.MOVE_SITE_PATHS],'all: everything');
   // Dec 5 2026 (owner: "just ship the skills move"): the five audited moves are public, every other move stays hidden
-  const FIVE=['step-over','inside-cut','body-feint','outside-cut','croqueta'];
-  assert.deepEqual([...PUB.PUBLIC_MOVES].sort(),[...FIVE].sort(),'public: exactly the five audited moves (audit-dec4f + audit-dec4h)');
+  const FIVE=['step-over','inside-cut','body-feint','outside-cut','croqueta','cruyff-turn','drag-back','scissors','roulette','fake-shot','laces-keep-ups','around-the-world','alternating-keep-ups','toe-bounce','thigh-keep-ups','foot-thigh-ladder'];/* the public set (name kept): push 16's five + push 17's ten */
+  assert.deepEqual([...PUB.PUBLIC_MOVES].sort(),[...FIVE].sort(),'public: exactly the audited moves (audit-dec4f + dec4h; dec5d + dec5e)');
   assert(!PUB.SKILL_MOVES_PUBLIC,'the all-moves switch stays off');
   for(const p of SP.MOVE_PAGES)assert.deepEqual(PUB.moveRobots(p.slug),{index:FIVE.includes(p.slug),follow:true},`${p.slug}: ${FIVE.includes(p.slug)?'public':'hidden'} now`);
   assert.deepEqual(PUB.hubRobots(),{index:true,follow:true},'hub: public');

@@ -9,7 +9,7 @@ import s from './moves.module.css';
  * don't have to click a btn"): as soon as this block is on screen (or about to be) it fetches the 3D viewer (./SkillMoveViewer,
  * its own chunk with three.js and the bean rig) and swaps it in for the poster. The poster still and the link to the written
  * steps are what shows with no script, while the chunk loads, when the fetch fails, with Save-Data on, and after the visitor
- * closes the viewer (then "See it in 3D" opens it again). Heat: nothing of three.js is fetched until the block nears the
+ * closes the viewer (then "Watch the move" opens it again; push 17: no "3D" in the page words). Heat: nothing of three.js is fetched until the block nears the
  * screen; the viewer itself sleeps off-screen and in a hidden tab, stops after 3 plays and disposes everything on close.
  */
 type Labels=readonly {name:string;say:string}[];
@@ -40,7 +40,7 @@ export default function MoveViewerLauncher({move,solo,poster,alt,labels,es,name}
  <figure className={s.frame} data-move-3d="poster">
   <a href="#steps" className={s.poster} onClick={go} tabIndex={-1} aria-hidden="true"><img src={poster.src} width={poster.width} height={poster.height} alt="" fetchPriority="high"/></a>
   <figcaption className={s.posterBar}>
-   <a ref={btn} href="#steps" className={s.open} onClick={go} aria-busy={busy||undefined} data-open-3d="">{busy?(es?'Cargando la vista 3D…':'Loading the 3D view…'):(es?'Velo en 3D':'See it in 3D')}</a>
+   <a ref={btn} href="#steps" className={s.open} onClick={go} aria-busy={busy||undefined} data-open-3d="">{busy?(es?'Cargando el movimiento…':'Loading the move…'):(es?'Mira el movimiento':'Watch the move')}</a>
    <span className={s.posterNote}>{alt}. {es?'Gira la cámara, acércate y frénalo a 0,25×.':'Turn the camera, zoom in and slow it down to 0.25×.'}</span>
   </figcaption>
  </figure>}</div>;
