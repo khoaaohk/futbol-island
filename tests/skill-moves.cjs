@@ -238,7 +238,11 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
    assert(Math.max(...frames.filter(f=>f.p>=pk+.02).map(f=>Math.abs((f.ball.x-a.ball.x)*uz-(f.ball.z-a.ball.z)*ux)/L))<.02,`nutmeg ${side}: in a straight line`);
    assert(Math.abs(Math.atan2(ux,uz))<.35,`nutmeg ${side}: forward, a little across`);
    assert(Math.max(...frames.map(f=>Math.abs(f.root.x-1.5)))>.7,`nutmeg ${side}: he runs round the defender`);
-   const gap=end.ball.z-end.root.z;assert(gap>.3&&gap<1.1&&Math.abs(end.ball.x-end.root.x)<.3,`nutmeg ${side}: the ball is ahead on his line at p 1 (${gap.toFixed(2)})`);
+   // (nutmeg2-dec6) restaged: he goes round on the CAMERA side (wide of the defender) and runs a straight diagonal back onto the ball's
+   // line, so at p 1 he is still converging (ball ahead, up to ~0.8 m across); the same 'ahead on his line' rule is asserted at the
+   // collecting touch in stride (the run-out), where he has reached the line.
+   const gap=end.ball.z-end.root.z;assert(gap>.3&&gap<1.1,`nutmeg ${side}: the ball is ahead of him at p 1 (${gap.toFixed(2)})`);
+   {const tc=S.skillAllContacts('nutmeg').find(c=>c.p>1&&c.gait),fr=S.skillFrame('nutmeg',tc.p,side),bl=S.skillBall('nutmeg',tc.p,side),dx=bl.x-fr.x,dz=bl.z-fr.z;assert(dz>.3&&dz<1.1&&Math.abs(dx)<.3,`nutmeg ${side}: the ball is ahead on his line at the collect (${dz.toFixed(2)}, across ${dx.toFixed(2)})`);}
    assert(S.skillAllContacts('nutmeg').some(c=>c.p>1&&c.gait),`nutmeg ${side}: he collects it with a touch in stride`);}
   // Chip: the ball rises high (over a keeper) and drops well out; the body leans back after the stab.
   {const {frames}=K('chipShot',side),apex=Math.max(...frames.map(f=>f.ball.y));assert(apex>1.8&&apex<3.2,`chipShot ${side}: a high floated arc (${apex.toFixed(2)} m)`);

@@ -311,7 +311,9 @@ const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
 // (fix2-dec5) the nutmeg is HELD (out of the gate, hidden as on the live site): at this tip it fails gs (the two figures merge on
 // screen, audit dec5d B); no version found that passes gs + ba + d + al + the motion gate together (_recovery-nov20/skill-moves/
 // fix2-dec5/HANDOFF.md, nutmeg-wip/candidate-B.patch). It is still MEASURED: `node tests/skill-move-framing.cjs nutmeg -1`.
-const GATED_NEW=['fakeShot','cruyffTurn','scissors','roulette','dragBack'];
+// (nutmeg2-dec6) the nutmeg is back IN the gate: restaged (attacker round the camera side, side camera that swings to the front as
+// he goes round); its ba window is the frames the ball is within .25 m of the ghost's centre (p .438-.565, 0.22 s at 1x).
+const GATED_NEW=['fakeShot','cruyffTurn','scissors','roulette','dragBack','nutmeg'];
 const AL_GATED=new Set(['outsideCut',...GATED_NEW]);
 const GATED=[...FIVE,...GATED_NEW];
 /** (ba: ONE implementation, moves-next Dec 5; b3c's name, b3d's rays incl. the stage edges + BAWHO, roulette2's window) the ball's
@@ -319,8 +321,8 @@ const GATED=[...FIVE,...GATED_NEW];
  *  >= 60 % on every frame, each with its ONE named occlusion window [p0, p1] (<= 0.25 s at 1x) where the body may turn over the ball
  *  (reported, not failed); [1, 0] = none */
 // cruyffTurn (b3c), fakeShot + dragBack (batch3a/3d): no window. roulette: >= 94 % visible on every frame from its fixed side view: none.
-// nutmeg (nutmeg2): its window is the ball rolling between the defender's feet, p .374-.4755 (0.17 s at 1x; was BA_SKIP in the lane).
-const BALL_ALL=new Map([['cruyffTurn',[1,0]],['roulette',[1,0]],['fakeShot',[1,0]],['dragBack',[1,0]],['nutmeg',[.374,.4755]]]);
+// nutmeg: its window is the ball rolling between the defender's feet, p .438-.565 (0.22 s at 1x; nutmeg2-dec6; was .374-.4755).
+const BALL_ALL=new Map([['cruyffTurn',[1,0]],['roulette',[1,0]],['fakeShot',[1,0]],['dragBack',[1,0]],['nutmeg',[.438,.565]]]);
 /** (parity with the real viewer) the camera framecheck uses at progress p, for a stage w x h with bar height `bar` */
 function camAt(clip,type,side,w,h,bar){const cam=C.MOVE_CAM[type],a=C.camAngles(type,cam.view,side),arc=p=>C.camArc(type,cam.view,p,side),tv=Math.tan((w/h<1.1?36:30)/2*Math.PI/180),P=F.beanPath(clip.samples,a.theta,a.phi,tv,w/h,F.safeBand(w,h,bar),12,i=>arc(clip.START+i*clip.q)),tg=new V();
  return p=>{const r=F.pathAt(P,(p-clip.START)/clip.q,tg),ar=arc(p),th=a.theta+ar[0],ph=a.phi+ar[1],sp=Math.sin(ph);return [tg.x+r*sp*Math.sin(th),tg.y+r*Math.cos(ph),tg.z+r*sp*Math.cos(th),r];};}
