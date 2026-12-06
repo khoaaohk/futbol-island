@@ -136,18 +136,25 @@ function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
  *  ball's centre, lift lowers the path. */
 export const JUGGLE_ATW={w0:.03,w1:.12,q0:.08,q1:.14,r:.34,out:0,z:0,lift:.03,toe:.1,lean:-.2,roll:0,wr:.14};
 const atwW=(s:number,D:number)=>{const K=JUGGLE_ATW;return sm((s-K.w0)/K.wr)*(1-sm((s-(D-K.w1))/.1));};
-/** (batch 4b) Crossover: in a 'cross' flight the trick foot pops the ball high and goes straight back down to the grass (CROSS_DN);
- *  once it carries the weight, the OTHER leg circles the ball: in from its own side, up and OVER the top, down the far side and back
- *  under, clear of the ball, and is back on the grass before the trick foot rises into the next touch (CROSS_UP). */
+/** (batch 4b) Crossover: in a 'cross' flight the trick foot pops the ball and goes straight back down to the grass (CROSS_DN); once it
+ *  carries the weight, the OTHER leg goes round the ball.
+ *  (air2, Dec 5) the crossing leg now ENDS the flight with the touch (the next touch of the cycle is that leg's): up on the INSIDE
+ *  (between the feet), OVER THE TOP from the inside out, down the outside and back under the ball, where it meets it on its laces.
+ *  JUGGLE_CROSS: it eases in from the grass along the circle (win s; the circle starts low on the inside, `th0`), so it no longer
+ *  jumps up to the ball's height (A5 was 67-84 mm); the circle ends under the ball `q1` s before the touch and hands over to the
+ *  leg's own rise into the contact (w1 / wr1, as around the world); the circle sits out in front in the ball's plane (`z`), a little
+ *  toward the crossing leg's side (`out`), an ellipse (`rx` across, `r` up), and the body leans back (`lean`) while the leg is up,
+ *  so the knee passes in front of the belly (A26). */
+export const JUGGLE_CROSS={a0:.038,win:.179,q1:.051,w1:.174,wr1:.131,th0:.34,r:.4,rx:.33,out:.004,z:.024,lift:.038,toe:.1,lean:-.288,/** pelvis pitch added (+ forward) */pitch:-.101,/** pelvis moved back (m) */pz:0,/** pelvis roll toward the crossing leg's hip (up) */roll:.027,/** share of constant angular speed in the circle's timing (0 = smoothstep) */ql:.15};
 const CROSS_DN=.14,CROSS_UP=.16;
+const crossW=(s:number,D:number)=>{const K=JUGGLE_CROSS;return sm((s-K.a0)/K.win)*(1-sm((s-(D-K.w1))/K.wr1));};
 function crossLeg(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg){
  const i=flightAt(J,c),A=J.touches[i];if(A.fx!=='cross'||A.s*side===σL)return;
- const s=c-J.t[i],D=J.d[i],a0=CROSS_DN-.04,a1=D-CROSS_UP+.03,w=sm((s-a0)/.1)*(1-sm((s-(a1-.16))/.16)),q=sm((s-a0-.03)/(a1-a0-.17));if(w<=0)return;
- ballAt(J,c,side,tmpB);const ang=Math.PI/2+2*Math.PI*q,r=.33;
- // in from σL's own side at the ball's height (never under the falling ball at the start or the end), over the top (pi), the far
- // side (3 pi/2), under (2 pi), back out on its own side
- // over the top the toes come UP (the forefoot arches over the ball) and the foot stays a little behind the ball's centre
- const x=tmpB.x+σL*r*Math.sin(ang),y=Math.max(.075,tmpB.y-r*Math.cos(ang)-.05),z=tmpB.z-.16,toe=.1-.55*Math.max(0,-Math.cos(ang));
+ const K=JUGGLE_CROSS,s=c-J.t[i],D=J.d[i],w=crossW(s,D);if(w<=0)return;
+ const u=clamp((s-K.a0)/(D-K.q1-K.a0),0,1),q=(1-K.ql)*sm(u)+K.ql*u,ang=K.th0+(2*Math.PI-K.th0)*q;ballAt(J,c,side,tmpB);
+ // th0 low on the crossing leg's own side of the ball (the inside), pi/2 level with the centre, pi over the top, 3 pi/2 the far
+ // (outside) side, 2 pi under the ball; over the top the toes come up (the forefoot arches over the ball)
+ const x=tmpB.x+σL*(K.out+K.rx*Math.sin(ang)),y=Math.max(.075,tmpB.y-K.r*Math.cos(ang)-K.lift),z=tmpB.z+K.z,toe=K.toe-.55*Math.max(0,-Math.cos(ang));
  o.x+=(x-o.x)*w;o.y+=(y-o.y)*w;o.z+=(z-o.z)*w;o.toe+=(toe-o.toe)*w;
 }
 /** Pose + ball at clip time τ (0..T). Writes into `out`. */
@@ -167,6 +174,8 @@ export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:T
  // (batch 4c) around the world: lean the body back and tip the hips away from the circling leg while the foot goes over the top, so
  // the raised knee / shin pass in front of the belly, not through it (A26)
  if(J.touches[i].fx==='atw'){const aw=atwW(cy-J.t[i],J.d[i]),σ=J.touches[i].s*side;pose.torsoPitch+=JUGGLE_ATW.lean*aw;pose.pelvisRoll+=σ*JUGGLE_ATW.roll*aw;}
+ // (air2) crossover: lean back while the other leg is up and round the ball (the knee passes in front of the belly, A26)
+ if(J.touches[i].fx==='cross'){const K=JUGGLE_CROSS,cw=crossW(cy-J.t[i],J.d[i]),σ=-J.touches[i].s*side;pose.torsoPitch+=K.lean*cw;pose.pelvisPitch+=K.pitch*cw;pose.pelvisZ-=K.pz*cw;pose.pelvisRoll+=σ*K.roll*cw;}
  // arms out for balance, the arm on the lifted leg's other side a little forward
  // (batch 4c, audit dec5b: "the near arm hangs bent with a fist forward") wider and straighter: out to the sides like a tightrope walker
  for(let a=0;a<2;a++){const A=pose.arms[a],other=a===0?l1:l0;A.sx=-.08-.2*other;A.sz=1.15+.1*(a===0?l0:l1);A.el=-.28;A.w=1;}
