@@ -20,8 +20,8 @@ export const FPS60_CLASSES:readonly Fps60Class[]=[
  {id:'fast',sizes:[[402,874],[440,956],[420,912]],on:true,note:'2024+ (A18 / A19: 16 Pro, 16 Pro Max, 17, 17 Pro, 17 Pro Max, Air): 17 Pro Max holds ratio 3.0 at 30 with large headroom (REAL-17-DEC2.md)'},
  {id:'a16',sizes:[[393,852],[430,932]],on:false,note:'14 Pro / 15 / 15 Pro / 16 and 14 Pro Max / 15 Plus / 15 Pro Max / 16 Plus (A16-A18): not measured'},
  {id:'a15',sizes:[[390,844],[428,926]],on:false,note:'12 / 13 / 14 and 12-13 Pro Max / 14 Plus (A14 or A15): A15 work 8-13 ms at 30 (REAL-13PM-DEC2.md)'},
- /* TABPX-DEC6.md (Dec 6 2026): not a screen size. A tablet (lib/graphics/tabPx.ts isTablet) is in this class ONLY while lag_tabpx /
-    lag_tabwater holds it to the pixel budget (Town passes `tablet`), so 60 is never tried at the unbudgeted 2.0 / 1.75 (the A16 iPad
+ /* TABPX-DEC6.md (Dec 6 2026): not a screen size. A tablet (lib/graphics/tabPx.ts isTablet) is in this class ONLY while lag_tabpx
+    holds it to the pixel budget (Town passes `tablet`), so 60 is never tried at the unbudgeted 2.0 / 1.75 (the A16 iPad
     is GPU-bound there at 30 already). Real A16 iPad at a fixed 1.0: v2 76-79 % of active frames on the 16.7 ms beat, tier 0. */
  {id:'tablet',sizes:[],on:true,note:'tablets under lag_tabpx only (iPad A16 at res 1.0: fps60 v2 on, tier 0; REAL-IPAD-NIGHT-DEC5.md shift 2)'},
 ];
