@@ -80,7 +80,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   facts:{who:'',foot:'Parte plana del muslo',best:'Te cae un balón a la cintura'},
   steps:[
    {name:'Mira cómo cae',say:'El balón está arriba, a la altura del pecho. No le quites los ojos, abre los brazos a los lados, con los dos pies en el suelo.'},
-   {name:'Haz una mesa',say:'Sube la rodilla, un poco hacia fuera, hasta que el muslo quede plano como una mesa. Échate un poco hacia atrás. Recibe el balón encima del muslo, no en la rodilla.'},
+   {name:'Haz una mesa',say:'Sube la rodilla hasta que el muslo quede plano como una mesa. Gira un poco la cadera hacia ese lado y échate un poco atrás. Recibe el balón en medio del muslo, no en la rodilla.'},
    {name:'Rebote suave',say:'Deja que el balón rebote suave, hasta el pecho más o menos. No le pegues hacia arriba con la rodilla.'},
    {name:'El otro muslo',say:'Baja ese pie al suelo y sube el otro muslo debajo del balón. Muslo plano, rebote suave.'},
    {name:'Cambia cada vez',say:'Un muslo y después el otro. Cada pie vuelve al suelo, así siempre tienes una pierna para apoyarte.'},

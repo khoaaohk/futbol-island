@@ -138,7 +138,7 @@ export function camArc(move:SkillMove|undefined,v:View,p:number,sd:number):reado
  *  top, both feet's touches read, the whole flight to the apex, never the ball behind a leg (tests/skill-move-framing-air.cjs c). */
 export const SOLO_CAM:Readonly<Record<string,{[v in View]?:{dt:number;phi:number}}>>={
  lacesKeepUps:{front:{dt:.9,phi:1.4}},
- thighKeepUps:{side:{dt:-.17,phi:1.4}},
+ thighKeepUps:{side:{dt:-.17,phi:1.45}},// fix-air: a little lower, the flat top of the thigh shows under the ball (framing-air c 100 %)
  alternatingKeepUps:{front:{dt:1,phi:1.4}},
  aroundWorld:{front:{dt:.8,phi:1.4}},// batch 4c: .8 (the lower, further-out pop hid 31 % of the boot top at .7)
  footThighLadder:{side:{dt:-.17,phi:1.4}},
