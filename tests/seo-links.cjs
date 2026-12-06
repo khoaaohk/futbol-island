@@ -150,6 +150,8 @@ assert(/alternates:\{canonical:path\}/.test(code('lib/site/seo.ts')),'pageMeta s
  for(const [hub,list] of Object.entries(kids))for(const p of list)set(p,(D.get(hub)??9)+1);
  /* Dec 1 2026: the age-group game guides are linked from the drills, plans and formation pages of their age (lib/site/specificLinks.ts, rendered by the mesh) */
  for(const [src,list] of Object.entries(L('lib/site/specificLinks.ts').SPECIFIC_INLINKS))if(D.has(src))for(const l of list)set(l.path,D.get(src)+1);
+ /* Dec 5 2026 (rc-18): the explain pages (Dec 4) and the question pages (Dec 5, lib/site/askPages.ts) are linked the same way from the mesh's Keep reading group */
+ for(const m of [L('lib/site/explainLinks.ts').EXPLAIN_INLINKS,L('lib/site/askPages.ts').ASK_INLINKS])for(const [src,list] of Object.entries(m))if(D.has(src))for(const l of list)set(l.path,D.get(src)+1);
  const deep=[...D.entries()].filter(([,d])=>d>3);assert.equal(deep.length,0,`deeper than 3: ${deep.slice(0,5).join(' ')}`);
  const modelled=SP.filter(x=>D.has(x.path)).length;assert(modelled/SP.length>=.9/* Nov 20 2026: the 450 single card pages left the sitemap, so /books and /games children are modelled to keep the bar */,`the model covers ${modelled}/${SP.length} pages (the crawl checks the rest)`);}
 

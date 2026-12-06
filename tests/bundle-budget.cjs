@@ -21,7 +21,10 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
 /* Dec 5 2026 (push 16, rc-final16): gzip 2640 -> 2645 KB, raw 7570 -> 7580 KB (measured 2642 / 7572 in .next-final16; push 15 = 2638 / 7561:
    +4 / +11 KB = coldfreeze2 round 2 code, DARK (rc-lag20 measured +1 / +5 alone) + asset-stable (lib/gameDeployPin.ts in the game loader, the build-id
    runtime module) + chunkwave ON wiring + the swimres / arearide flips; a 3-5 KB headroom, not a new feature allowance) */
-const JS_GZIP_BUDGET_KB=2645,JS_RAW_BUDGET_KB=7580;
+/* Dec 5 2026 (push 18, rc-18): gzip 2645 -> 2650 KB, raw 7580 -> 7595 KB (measured 2645 / 7583 in .next-rc18; push 17 = 2642 / 7572:
+   +3 / +11 KB = three DARK lanes in the first-frame JS: arrive (lib/town/arrivePrep.ts + the stadpre generator), dl-area (lib/town/dlArea.ts),
+   fishres (ActivityRes); a 5-12 KB headroom, not a new feature allowance; give it back when the dark switches are flipped or removed) */
+const JS_GZIP_BUDGET_KB=2650,JS_RAW_BUDGET_KB=7595;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
